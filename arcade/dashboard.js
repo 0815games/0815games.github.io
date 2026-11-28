@@ -8,14 +8,52 @@
   const choices = [...document.querySelectorAll('[data-game-select]')];
   const counter = document.getElementById('switch-count');
   const mobile = matchMedia('(max-width: 640px)');
-  let active = 0;
+  const motionClasses = ['slide-out-up', 'slide-out-down', 'slide-in-from-top', 'slide-in-from-bottom'];
+  let active = null;
+  let transitionTimer = null;
   let touchStart = null;
 
-  function select(index, focusGame = false) {
-    active = (index + cards.length) % cards.length;
-    cards.forEach((card, i) => card.classList.toggle('is-selected', i === active));
-    choices.forEach((button, i) => button.setAttribute('aria-pressed', String(i === active)));
+  function updateControls() {
+    choices.forEach((button, index) => button.setAttribute('aria-pressed', String(index === active)));
     counter.textContent = `${String(active + 1).padStart(2, '0')} / ${String(cards.length).padStart(2, '0')}`;
+  }
+
+  function settleTransition() {
+    if (transitionTimer !== null) clearTimeout(transitionTimer);
+    transitionTimer = null;
+    cards.forEach((card, index) => {
+      card.classList.remove(...motionClasses);
+      card.classList.toggle('is-selected', index === active);
+    });
+  }
+
+  function select(index, focusGame = false) {
+    const next = (index + cards.length) % cards.length;
+    if (active === null) {
+      active = next;
+      cards.forEach((card, i) => card.classList.toggle('is-selected', i === active));
+      updateControls();
+    } else if (next !== active) {
+      settleTransition();
+      const previous = active;
+      const forwardSteps = (next - previous + cards.length) % cards.length;
+      const backwardSteps = (previous - next + cards.length) % cards.length;
+      const direction = forwardSteps <= backwardSteps ? 1 : -1;
+
+      if (mobile.matches) {
+        const outgoing = cards[previous];
+        const incoming = cards[next];
+        outgoing.classList.add(direction > 0 ? 'slide-out-up' : 'slide-out-down');
+        incoming.classList.add('is-selected', direction > 0 ? 'slide-in-from-bottom' : 'slide-in-from-top');
+        active = next;
+        transitionTimer = setTimeout(settleTransition, 620);
+      } else {
+        active = next;
+        cards.forEach((card, i) => card.classList.toggle('is-selected', i === active));
+      }
+      updateControls();
+    }
+
     if (focusGame) cards[active].querySelector('.card-link').focus({preventScroll: true});
   }
 
