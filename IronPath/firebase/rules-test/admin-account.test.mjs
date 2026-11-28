@@ -40,11 +40,14 @@ function annotate(title,error){
  const text=String(error&&error.stack||error).replace(/\r?\n/g,' | ');
  console.error(`::error title=${title}::${text}`);
 }
-function phase(name,fn){
- return test(name,async(...args)=>{
+function phase(name,...rest){
+ const fn=rest[rest.length-1];
+ if(typeof fn!=='function')return test(name,...rest);
+ rest[rest.length-1]=async(...args)=>{
   try{return await fn(...args);}
   catch(error){annotate(name,error);throw error;}
- });
+ };
+ return test(name,...rest);
 }
 const adminDb=()=>env.authenticatedContext(ADMIN,adminOptions).database();
 const playerDb=uid=>env.authenticatedContext(uid,authOptions).database();
