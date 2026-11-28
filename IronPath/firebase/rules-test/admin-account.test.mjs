@@ -10,6 +10,7 @@ import {initializeTestEnvironment,assertSucceeds} from '@firebase/rules-unit-tes
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {ref,get,set,update} from 'firebase/database';
+import {characterNameKey} from '../../core/character-name.mjs';
 
 const ADMIN='fKrII8AGsHPhKlrS3IWy0LXQ3cp1';
 // Two clocks, like the original suite: JWT claims count in seconds, the
@@ -21,6 +22,12 @@ const authOptions={iat:now,auth_time:now-100,firebase:{sign_in_provider:'passwor
 // firebase v10 rejects a 'uid' claim inside the options (it wants 'sub').
 const ALICE='beta-user';
 const BETA='gamma-player';
+// Claim keys are hex digests of the display name (characterNameKey), exactly
+// what the game writes - the live rules reject any other shape.
+const KEY_R=characterNameKey('Richtlinie');
+const KEY_B=characterNameKey('BetaTest');
+const KEY_NEW=characterNameKey('Brandneu');
+const KEY_ADMIN_NEW=characterNameKey('Neuliche');
 let env=null;
 function testRulesetPath(relative){
  return fileURLToPath(new URL(relative,import.meta.url));
@@ -60,8 +67,8 @@ async function seed(){
   await set(ref(db,'_ironpathMaintenance'),{format:1,mode:'open',authAfterMs:0});
   await set(ref(db,`players/${ALICE}`),{name:'Richtlinie',gender:'female',xp:3400,avatar:'g:f|face:f1|hair:crop'});
   await set(ref(db,`players/${BETA}`),{name:'BetaTest',gender:'male',xp:900,skills:'v2;assault;2;1;11000000000000',avatar:'g:m|face:m1|hair:buzz'});
-  await set(ref(db,'characterNames/richtlinie'),{uid:ALICE,name:'Richtlinie',at:clock-2000});
-  await set(ref(db,'characterNames/betatest'),{uid:BETA,name:'BetaTest',at:clock-2000});
+  await set(ref(db,`characterNames/${KEY_R}`),{uid:ALICE,name:'Richtlinie',at:clock-2000});
+  await set(ref(db,`characterNames/${KEY_B}`),{uid:BETA,name:'BetaTest',at:clock-2000});
  });
 }
 
@@ -121,10 +128,14 @@ phase('gives the operator any XP while players stay monotone',{timeout:25000},as
  await assertDenied(()=>set(ref(beta,`players/${BETA}/xp`),900));
 });
 
-phase('keeps names immutable for players but movable for the operator',{timeout:25000},async()=>{
+phase('lets owners rename themselves but never a foreign account',{timeout:25000},async()=>{
  console.error('[phase] name start');
  await seed();
- await assertDenied(()=>set(ref(playerDb(BETA),`players/${BETA}/name`),'BetaTest2'));
+ const beta=playerDb(BETA);
+ // Live rule: the owner may move their own name when the friend-search key is
+ // not published (the character-rename flow); foreign names stay closed.
+ await assertSucceeds(set(ref(beta,`players/${BETA}/name`),'BetaTest2'));
+ await assertDenied(()=>set(ref(beta,`players/${ALICE}/name`),'Hacked'));
  const admin=adminDb();
  await assertSucceeds(set(ref(admin,`players/${BETA}/name`),'BetaNeu'));
  await assertSucceeds(set(ref(admin,`players/${ALICE}/name`),'Richtlinie'));
@@ -164,20 +175,20 @@ phase('keeps the live name-claim flow readable and writable for players',{timeou
  console.error('[phase] claim flow start');
  await seed();
  const beta=playerDb(BETA);
- await assertSucceeds(get(ref(beta,'characterNames/richtlinie')));
- await assertSucceeds(set(ref(beta,'characterNames/brandneu'),{uid:BETA,name:'Brandneu',at:clock}));
- await assertDenied(()=>update(ref(beta,'characterNames/richtlinie'),{uid:BETA}));
- await assertDenied(()=>update(ref(beta,'characterNames/betatest'),{uid:ALICE,name:'Gestohlen',at:clock}));
- await assertSucceeds(update(ref(beta,'characterNames/betatest'),{uid:BETA,name:'BetaTest',at:clock}));
+ await assertSucceeds(get(ref(beta,`characterNames/${KEY_R}`)));
+ await assertSucceeds(set(ref(beta,`characterNames/${KEY_NEW}`),{uid:BETA,name:'Brandneu',at:clock}));
+ await assertDenied(()=>update(ref(beta,`characterNames/${KEY_R}`),{uid:BETA}));
+ await assertDenied(()=>update(ref(beta,`characterNames/${KEY_B}`),{uid:ALICE,name:'Gestohlen',at:clock}));
+ await assertSucceeds(update(ref(beta,`characterNames/${KEY_B}`),{uid:BETA,name:'BetaTest',at:clock}));
 });
 
 phase('lets the operator rename a reservation and release the old key',{timeout:25000},async()=>{
  console.error('[phase] operator rename start');
  await seed();
  const admin=adminDb();
- await assertSucceeds(update(ref(admin,'characterNames/richtlinie'),{uid:ALICE,name:'Richtlinie',at:clock}));
- await assertDenied(()=>set(ref(admin,'characterNames/richtlinie'),{uid:ALICE}));
- await assertSucceeds(update(ref(admin,`players/${ALICE}/name`),'Neuliche'));
- await assertSucceeds(update(ref(admin,'characterNames/neuliche'),{uid:ALICE,name:'Neuliche',at:clock}));
- await assertSucceeds(set(ref(admin,'characterNames/richtlinie'),null));
+ await assertSucceeds(update(ref(admin,`characterNames/${KEY_R}`),{uid:ALICE,name:'Richtlinie',at:clock}));
+ await assertDenied(()=>set(ref(admin,`characterNames/${KEY_R}`),{uid:ALICE}));
+ await assertSucceeds(set(ref(admin,`players/${ALICE}/name`),'Neuliche'));
+ await assertSucceeds(set(ref(admin,`characterNames/${KEY_ADMIN_NEW}`),{uid:ALICE,name:'Neuliche',at:clock}));
+ await assertSucceeds(set(ref(admin,`characterNames/${KEY_R}`),null));
 });
