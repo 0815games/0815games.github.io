@@ -1,7 +1,8 @@
 import {getWeaponVisual} from './character.js';
 
 const SUPPORTED=new Set([
- 'goblin','skeleton','rat','slime','bat','lord'
+ 'goblin','skeleton','rat','slime','bat','lord',
+ 'spider','zombie','wraith','imp','golem','demon'
 ]);
 
 export function figureKind(value,hero){
@@ -413,7 +414,250 @@ export function createFigureFactory(T){
   };
  }
 
+ // Spinne: acht Beine, bauchiger Korper mit Kopf und Augen.
+ function spiderRig(root,value){
+  const core=pivot(root),facing=pivot(core);
+  const legs=[];
+  const body=material(color(value.color,0x4e342e));
+  const dark=material(0x1a1210);
+  const eye=material(0xff5b3a,0,0x8a1a00);
+
+  const abdomen=ball(
+   facing,.2,body,0,.22,0,'abdomen'
+  );
+  abdomen.scale.set(1,.85,1.25);
+  ball(facing,.13,body,0,.24,.19,'thorax');
+  ball(facing,.08,body,0,.2,.32,'head');
+
+  for(const sign of[-1,1]){
+   for(const z of[-.16,0,.16]){
+    const leg=pivot(facing,sign*.1,.24,z*.9);
+    legs.push(leg);
+    mesh(
+     leg,'CylinderGeometry',[.022,.016,.34,5],
+     dark,0,-.17,-.12
+    ).rotation.z=sign*.5;
+    mesh(
+     leg,'CylinderGeometry',[.016,.012,.2,5],
+     dark,0,-.34,.12
+    );
+   }
+  }
+
+  ball(facing,.018,eye,.05,.26,.34,'eye');
+  ball(facing,.018,eye,-.05,.26,.34,'eye');
+
+  return{core,facing,legs,arms:[],height:.5,style:'spider'};
+ }
+
+ // Uberwucherer: humanoide, verweste Gestalt mit herabhangenden Armen.
+ function zombieRig(root,value){
+  const core=pivot(root),facing=pivot(core);
+  const legs=[],arms=[];
+  const skin=material(color(value.color,0x7cb342));
+  const cloth=material(0x4a4030);
+  const dark=material(0x1c2018);
+  const red=material(0x8a1a1a,0,0x5a0c0c);
+
+  box(facing,.3,.34,.18,cloth,0,.66,0,'torso');
+
+  for(const sign of[-1,1]){
+   const arm=pivot(facing,sign*.2,.82,.1);
+   arms.push(arm);
+   mesh(
+    arm,'CylinderGeometry',[.045,.04,.3,6],
+    skin,0,-.15,0
+   );
+   ball(arm,.05,skin,0,-.32,.04,'hand');
+  }
+
+  for(const sign of[-1,1]){
+   const leg=pivot(facing,sign*.085,.47,0);
+   legs.push(leg);
+   mesh(
+    leg,'CylinderGeometry',[.05,.045,.32,6],
+    skin,0,-.16,0
+   );
+   box(leg,.12,.1,.2,dark,0,-.35,.03,'foot');
+  }
+
+  const head=pivot(facing,0,.98,.05);
+  ball(head,.12,skin,0,.02,-.02,'head');
+  ball(head,.013,red,.045,.04,.12,'eye');
+  ball(head,.013,red,-.045,.04,.12,'eye');
+
+  return{core,facing,legs,arms,height:1.3,style:'humanoid'};
+ }
+
+ // Schattenwraith: schwebende, durchscheinende Gestalt mit Hut und Umhang.
+ function wraithRig(root,value){
+  const core=pivot(root),facing=pivot(core);
+  const arms=[];
+  const cloth=material(color(value.color,0x5c6bc0),0,0x2a2f6a);
+  const dark=material(0x141830,0,0x1c2344);
+  const eye=material(0xb3c4ff,0,0x7086d8);
+
+  // Untere Robe: Kegel mit Spitze unten (nach unten gedreht).
+  const robe=mesh(
+   facing,'ConeGeometry',[.24,.7,10],cloth,0,.45,0,'robe'
+  );
+  robe.rotation.x=Math.PI;
+  robe.castShadow=false;
+
+  const head=pivot(facing,0,1.05,0);
+  ball(head,.15,dark,0,.03,-.02,'hood');
+  ball(head,.105,cloth,0,.01,.02,'head');
+  ball(head,.016,eye,.045,.04,.11,'eye');
+  ball(head,.016,eye,-.045,.04,.11,'eye');
+
+  for(const sign of[-1,1]){
+   const arm=pivot(facing,sign*.22,.82,.05);
+   arms.push(arm);
+   mesh(
+    arm,'CylinderGeometry',[.05,.07,.32,6],
+    cloth,0,-.15,.02,'sleeve'
+   );
+   ball(arm,.06,dark,0,-.33,.02,'claw');
+  }
+
+  return{core,facing,legs:[],arms,height:1.2,style:'wraith'};
+ }
+
+ // Feuerimp: kleine, glubende Dämonengestalt mit HORNERn und Flügeln.
+ function impRig(root,value){
+  const core=pivot(root),facing=pivot(core);
+  const legs=[],arms=[];
+  const skin=material(color(value.color,0xff7043));
+  const dark=material(0x24140c);
+  const glow=material(0xffd08d,0,0xff5a1a);
+  const horn=material(0xe8d9c0);
+
+  for(const sign of[-1,1]){
+   const w=mesh(
+    facing,'ConeGeometry',[.16,.02,3],skin,
+    sign*.13,.78,-.12,'wing'
+   );
+   w.rotation.y=sign*.5;
+   w.castShadow=false;
+  }
+
+  box(facing,.26,.3,.16,skin,0,.62,0,'torso');
+
+  for(const sign of[-1,1]){
+   const leg=pivot(facing,sign*.07,.44,0);
+   legs.push(leg);
+   mesh(leg,'CylinderGeometry',[.04,.035,.28,6],skin,0,-.14,0);
+   ball(leg,.045,dark,0,-.28,.02,'foot');
+
+   const arm=pivot(facing,sign*.2,.78,0);
+   arms.push(arm);
+   mesh(arm,'CylinderGeometry',[.035,.03,.24,6],skin,0,-.12,0);
+   ball(arm,.042,dark,0,-.25,.02,'claw');
+  }
+
+  const head=pivot(facing,0,.96,0);
+  ball(head,.1,skin,0,.02,0,'head');
+  for(const sign of[-1,1]){
+   const h=mesh(
+    head,'ConeGeometry',[.028,.14,4],horn,
+    sign*.05,.1,sign*.05,'horn'
+   );
+   h.rotation.z=sign*-.4;
+  }
+  ball(head,.014,glow,.035,.04,.1,'eye');
+  ball(head,.014,glow,-.035,.04,.1,'eye');
+
+  root.scale.set(.85,.85,.85);
+  return{core,facing,legs,arms,height:.95,style:'humanoid'};
+ }
+
+ // Runengolem: grosse, klobige Steinfigur.
+ function golemRig(root,value){
+  const core=pivot(root),facing=pivot(core);
+  const legs=[],arms=[];
+  const stone=material(color(value.color,0x78909c));
+  const dark=material(0x3a3f44);
+  const glow=material(0x9fb4c8,0,0x4a5a66);
+
+  box(facing,.5,.55,.34,stone,0,.7,0,'torso');
+
+  for(const sign of[-1,1]){
+   const leg=pivot(facing,sign*.13,.4,0);
+   legs.push(leg);
+   box(leg,.22,.38,.26,stone,0,-.18,.02,'leg');
+   box(leg,.26,.12,.3,dark,0,-.4,.04,'foot');
+
+   const arm=pivot(facing,sign*.3,.95,0);
+   arms.push(arm);
+   box(arm,.16,.42,.18,stone,0,-.2,0,'arm');
+   box(arm,.18,.14,.18,dark,0,-.44,.02,'fist');
+  }
+
+  const head=pivot(facing,0,1.25,0);
+  box(head,.26,.22,.24,stone,0,0,0,'head');
+  ball(head,.03,glow,.06,.05,.13,'eye');
+  ball(head,.03,glow,-.06,.05,.13,'eye');
+
+  return{core,facing,legs,arms,height:1.65,style:'humanoid'};
+ }
+
+ // Abgrunddämon: grosse humanoide Dämonengestalt mit HORNERn und Flügeln.
+ function demonRig(root,value){
+  const core=pivot(root),facing=pivot(core);
+  const legs=[],arms=[];
+  const skin=material(color(value.color,0xd32f2f));
+  const dark=material(0x1a0a0a);
+  const glow=material(0xffd08d,0,0xff3a1a);
+  const horn=material(0xe8d9c0,0,0x4a2a2a);
+
+  for(const sign of[-1,1]){
+   const w=mesh(
+    facing,'ConeGeometry',[.3,.03,4],skin,
+    sign*.2,.9,-.16,'wing'
+   );
+   w.rotation.y=sign*.5;
+   w.castShadow=false;
+  }
+
+  box(facing,.42,.48,.28,skin,0,.72,0,'torso');
+
+  for(const sign of[-1,1]){
+   const leg=pivot(facing,sign*.1,.48,0);
+   legs.push(leg);
+   mesh(leg,'CylinderGeometry',[.07,.06,.36,6],skin,0,-.18,0);
+   box(leg,.16,.12,.26,dark,0,-.4,.04,'foot');
+
+   const arm=pivot(facing,sign*.26,.98,0);
+   arms.push(arm);
+   mesh(arm,'CylinderGeometry',[.06,.055,.34,6],skin,0,-.17,0);
+   ball(arm,.07,dark,0,-.35,.02,'claw');
+  }
+
+  const head=pivot(facing,0,1.18,0);
+  ball(head,.14,skin,0,.02,0,'head');
+  for(const sign of[-1,1]){
+   const h=mesh(
+    head,'ConeGeometry',[.04,.22,5],horn,
+    sign*.07,.14,sign*.07,'horn'
+   );
+   h.rotation.z=sign*-.35;
+  }
+  ball(head,.02,glow,.05,.05,.13,'eye');
+  ball(head,.02,glow,-.05,.05,.13,'eye');
+
+  return{core,facing,legs,arms,height:1.7,style:'humanoid'};
+ }
+
  function creature(root,value,kind){
+  // Die sechs weiteren Monster-Arten haben eigene Rigs, damit die 3D-Ansicht
+  // in jeder Karte vollständig ist (vorher: flache 2D-Sticker).
+  if(kind==='spider')return spiderRig(root,value);
+  if(kind==='zombie')return zombieRig(root,value);
+  if(kind==='wraith')return wraithRig(root,value);
+  if(kind==='imp')return impRig(root,value);
+  if(kind==='golem')return golemRig(root,value);
+  if(kind==='demon')return demonRig(root,value);
+
   const core=pivot(root),facing=pivot(core);
   const legs=[],arms=[];
 
@@ -621,6 +865,11 @@ export function createFigureFactory(T){
    rig.core.position.y=still?0:
     walking?Math.abs(gait)*.025:
     Math.sin(time*2)*.008;
+
+   // Wraith schwebt: der ganze Korper hlaat sanft auf und ab.
+   if(rig.style==='wraith'){
+    rig.core.position.y=still?0:Math.sin(time*2.2)*.06;
+   }
 
    const hurt=!still&&time-hurtAt<.25
     ?Math.sin((time-hurtAt)*35)*.12:0;

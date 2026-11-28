@@ -172,7 +172,8 @@ assert.notEqual(
 );
 
 for(const shape of[
- 'goblin','skeleton','rat','slime','bat'
+ 'goblin','skeleton','rat','slime','bat',
+ 'spider','zombie','wraith','imp','golem','demon'
 ]){
  const monster=freeze({
   x:2,y:3,shape,color:'#628d58',
@@ -182,6 +183,7 @@ for(const shape of[
 
  assert.equal(factory.supports(monster,false),true);
  const model=factory.create(monster,false);
+ assert.ok(model,'Figur fuer '+shape);
  model.update(monster,3);
 
  assert.ok(named(model.node,'health'));
@@ -190,11 +192,12 @@ for(const shape of[
  model.dispose();
 }
 
+// Eine nicht unterstuetzte Art bleibt auf den 2D-Sticker-Fallback.
 assert.equal(
- factory.supports({shape:'wraith'},false),false
+ factory.supports({shape:'dragon'},false),false
 );
 assert.equal(
- factory.create({shape:'wraith'},false),null
+ factory.create({shape:'dragon'},false),null
 );
 
 const number=resources.length;
