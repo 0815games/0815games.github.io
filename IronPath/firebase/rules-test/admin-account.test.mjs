@@ -17,7 +17,8 @@ const ADMIN='fKrII8AGsHPhKlrS3IWy0LXQ3cp1';
 const now=Math.floor(Date.now()/1000);
 const clock=Date.now();
 const authOptions={iat:now,auth_time:now-100,firebase:{sign_in_provider:'password',identities:{}}};
-const adminOptions={...authOptions,uid:ADMIN,email:'admin@example.test'};
+// The uid travels as the first authenticatedContext argument; mockUserToken in
+// firebase v10 rejects a 'uid' claim inside the options (it wants 'sub').
 const ALICE='beta-user';
 const BETA='gamma-player';
 let env=null;
@@ -49,7 +50,7 @@ function phase(name,...rest){
  };
  return test(name,...rest);
 }
-const adminDb=()=>env.authenticatedContext(ADMIN,adminOptions).database();
+const adminDb=()=>env.authenticatedContext(ADMIN,authOptions).database();
 const playerDb=uid=>env.authenticatedContext(uid,authOptions).database();
 const guestDb=()=>env.unauthenticatedContext().database();
 
