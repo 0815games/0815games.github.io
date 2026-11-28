@@ -1386,3 +1386,11 @@ Ereignis ergänzt.
 - Fehlende Münzen: Knöpfe gesperrt, mit Hinweis, wie viel fehlt.
 - Browser-Test nicht durchgeführt (Sandbox ohne lauffähige Oberfläche). Bitte in der Vorschau prüfen.
 - Nächste Schritte: 2. Bot-Regel für Wandlung messen, 3. Balance-Matrix.
+
+### TTT-0092 – Bot-Regel Geländewandel (Schritt 2): verworfen
+
+- Regel: Der Bot wandelt eine freie Wiese in Wasser oder Fels, wenn danach ein Gebäude dort möglich wird, das auf Wiese nicht geht. Ab Stadtlevel 5, nur mit dem Doppelten der Kosten an Münzen, mit halbem Wert gegenüber einem normalen Bau.
+- Messung (60 Szenarien, 30 Tage): **9 Verstöße** (vorher 7). Invarianten 0.
+- Wirkung: Riverlands 12/777 baut jetzt Steinbrüche (2 statt 0), Stufe 10 bleibt aber bei 14,25 h. Hochland wird zu schnell (9,8 bis 10,6 h). Der Wandel bringt dort zusätzlichen Wert, den das Ziel nicht verträgt.
+- Verworfen, Code zurückgesetzt. Die Regel ist keine Verbesserung und wurde nicht an die Messung angepasst.
+- Befund: Der Hebel „Wandel durch den Bot“ wirkt auf das falsche Biom stark. Ein Bot-Wert allein trägt nicht.
