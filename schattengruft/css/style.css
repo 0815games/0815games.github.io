@@ -1,6 +1,6 @@
 /* v0.4.0 – Mobile Edition & Episches Intro */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
+html,body{height:100%;overflow-x:hidden}
 body{margin:0;background:#08090e;color:#e8e4d9;font-family:Georgia,serif;user-select:none;overscroll-behavior:none;padding-bottom:env(safe-area-inset-bottom)}
 button,input{font:inherit;user-select:auto}
 .hidden{display:none!important}

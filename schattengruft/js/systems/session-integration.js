@@ -21,7 +21,31 @@ async function verify(){
  }
  if(renewing)return renewing;const currentRef=ref,version=epoch;renewing=(async()=>{try{const snapshot=await currentRef.once('value');if(!owned(snapshot.val())){pause('Dieses Konto wurde auf einem anderen Gerät angemeldet. Hier wurde die Sitzung beendet. Bitte melde dich neu an, wenn du hier weiterspielen willst.');return false;}const r=await currentRef.transaction(v=>{if(!owned(v))return;return{id,expiresAt:now()+120000};},undefined,false);if(!r.committed){const latest=await currentRef.once('value');pause(owned(latest.val())?'Sitzung vorübergehend nicht bestätigt. Bitte erneut prüfen.':'Deine Sitzung ist abgelaufen oder wird von einem anderen Fenster gehalten.');return false;}valid=connected&&!closing&&ref===currentRef&&epoch===version;if(valid&&overlay)overlay.hidden=true;return valid;}catch(e){pause('Sitzung konnte nicht geprüft werden. Bitte Verbindung prüfen.');console.warn('Sitzungsprüfung:',e);return false;}})();try{return await renewing;}finally{renewing=null;}}
 async function release(){closing=true;valid=false;epoch++;if(renewing)await renewing;const old=ref,listener=keeper;ref=null;keeper=null;if(overlay)overlay.hidden=true;try{if(old&&connected){await old.once('value');await old.transaction(v=>v?.id===id?null:undefined,undefined,false);}}finally{if(old&&listener)old.off('value',listener);closing=false;}}
-async function failedLogin(error){await release().catch(e=>console.warn('Eigene Sperre freigeben:',e));await cloud.auth.signOut().catch(console.warn);state.user=null;for(const name of ['game','slot-screen','class-screen','death-screen','combat','levelup-overlay','floor-overlay'])byId(name)?.classList.add('hidden');const shop=byId('preparation-shop');if(shop)shop.hidden=true;byId('login-screen')?.classList.remove('hidden');const box=byId('auth-error');if(box){box.textContent=error.message||'Anmeldung konnte nicht abgeschlossen werden.';box.classList.remove('hidden');}}
+// Sitzungs-/Anmelde-Fehler behandeln. Der Button-Text wird auf den Standard
+// zurückgesetzt – sonst hängt nach einem Rücksprung "⏳ Siegel werden geprüft..."
+// ("wird geladen") am Button, weil main.js den Text nur im eigenen catch setzt.
+function resetAuthButton(){
+ const button=byId('auth-submit');
+ if(!button)return;
+ const mode=document.querySelector('.auth-tab.active')?.dataset.mode;
+ button.textContent=mode==='register'?'🛡️ ACCOUNT ERSTELLEN':'⚔️ IN DIE GRUFT HERABSTEIGEN';
+}
+async function failedLogin(error){
+ // Wenn das Spiel bereits läuft (Charakterwahl abgeschlossen), keinen
+ // Login-Rücksprung: Ein nachlaufender Sitzungsfehler würde den laufenden
+ // Spiel-Start abbrechen und den Button auf "wird geladen" hängen lassen.
+ // Stattdessen nur den Fehler werfen; der Aufrufer entscheidet.
+ if(!byId('game')?.classList.contains('hidden'))return;
+ await release().catch(e=>console.warn('Eigene Sperre freigeben:',e));
+ await cloud.auth.signOut().catch(console.warn);
+ state.user=null;
+ for(const name of ['game','slot-screen','class-screen','death-screen','combat','levelup-overlay','floor-overlay'])byId(name)?.classList.add('hidden');
+ const shop=byId('preparation-shop');
+ if(shop)shop.hidden=true;
+ byId('login-screen')?.classList.remove('hidden');
+ resetAuthButton();
+ const box=byId('auth-error');
+ if(box){box.textContent=error.message||'Anmeldung konnte nicht abgeschlossen werden.';box.classList.remove('hidden');}}
 const originalInit=cloud.init.bind(cloud);
 cloud.init=function(){if(this.sessionInitialized)return this.ready;if(!originalInit())return false;const app=firebase.initializeApp(firebase.app().options,'tab-'+id);this.auth=app.auth();this.db=app.database();this.sessionInitialized=true;this.db.ref('.info/serverTimeOffset').on('value',s=>offset=Number(s.val())||0);this.db.ref('.info/connected').on('value',s=>{connected=s.val()===true;if(connected){for(const done of [...waiters])done();if(ref&&!busy&&!closing)verify();}else pause('Verbindung unterbrochen. Das Spiel pausiert.');});return true;};
 for(const method of ['login','register']){const original=cloud[method].bind(cloud);cloud[method]=async function(...args){if(busy)throw new Error('Anmeldung wird bereits geprüft. Bitte warte.');busy=true;const button=byId('auth-submit');if(button)button.disabled=true;let candidate=null,listener=null,user=null;try{if(ref)await release();await this.auth.setPersistence(firebase.auth.Auth.Persistence.NONE);user=await original(...args);await waitConnected();const time=await this.db.ref('.info/serverTimeOffset').once('value');offset=Number(time.val())||0;candidate=this.db.ref('dark_rpg/sessions/'+user.uid);listener=()=>{};candidate.on('value',listener);await candidate.once('value');const r=await candidate.transaction(v=>{if(v&&v.id!==id&&v.expiresAt>now())return;return{id,expiresAt:now()+120000};},undefined,false);if(!r.committed){const busy=new Error('Dieses Konto ist gerade auf einem anderen Gerät oder in einem anderen Browserfenster angemeldet.');busy.code='SESSION_BUSY';throw busy;}ref=candidate;keeper=listener;epoch++;state.user=user;valid=connected;if(overlay)overlay.hidden=valid;return user;}catch(e){

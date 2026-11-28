@@ -4,6 +4,7 @@ html body #boss-loot-dialog {
   width: min(900px, calc(100% - 32px));
   max-width: calc(100% - 32px);
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   margin: auto;
   padding: clamp(16px, 3vw, 28px);
