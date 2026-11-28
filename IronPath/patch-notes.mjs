@@ -20,7 +20,7 @@
 //     generated from Git, so an entry is only true once the matching commit,
 //     merge and Pages run are proven - see docs/PATCH-LOG.md.
 
-import {getLanguage} from './language.mjs?v=20261121-adminacc1';
+import {getLanguage} from './language.mjs?v=20261128-admfull1';
 
 // Status chips for the planned list. `active` is the block being worked on,
 // `next` is the one after it, `planned` is agreed but not started.
@@ -44,6 +44,17 @@ export const PATCH_LABELS=Object.freeze({
 // value that shipped in release-version.json, or null when no manifest existed
 // yet at that time (PR #286 predates it - verified against the repository).
 export const RELEASED_PATCHES=Object.freeze([
+  {
+    id:'admfull1',build:'20261128-admfull1',pr:563,
+    title:{en:'Operations · One Toggle Switch and the Full Character Menu',de:'Betrieb · Ein Wippenschalter und das volle Charakter-Menü'},
+    shipped:[
+      {en:'Reported: \"Admin panel sauberer gestalten. Wippen Schalter für Wartung und online. Dann komplett Menü inkl. Gesichtern von Charakteren. Alle die existieren mit Filterungen und alles einstellbar, welche Fähigkeit wie stark bla bla. Volles admin PROGRAM.\" The two maintenance buttons became one rocker switch (same ids, same confirm flow, the pressed half shows the current mode), and the dashboard gained the full roster of every existing account: LISTE LADEN shows portrait, name, level, class, gender and XP with filters for name/UID, gender, class and sort order; tapping a row loads the editor below. The editor now covers XP, name, gender (the avatar re-encodes for the new gender), every skill point (class, rank, synergy and the 14 nodes against the level budget min(17, level-1), written as the published V2 string) and the look (face, hair, beard, colour with a live portrait preview). Cache wave 20261128-admfull1.',de:'Gemeldet: „Admin panel sauberer gestalten. Wippen Schalter für Wartung und online. Dann komplett Menü inkl. Gesichtern von Charakteren. Alle die existieren mit Filterungen und alles einstellbar, welche Fähigkeit wie stark bla bla. Volles admin PROGRAM.\" Die beiden Wartungsknöpfe wurden zu einem Wippenschalter (gleiche IDs, gleicher Bestätigungsfluss, die gedrückte Hälfte zeigt den aktuellen Modus), und das Dashboard bekam das vollständige Roster aller bestehenden Konten: LISTE LADEN zeigt Porträt, Name, Stufe, Klasse, Geschlecht und XP mit Filtern nach Name/UID, Geschlecht, Klasse und Sortierung; ein Tippen auf eine Zeile lädt den Bearbeitungsblock darunter. Der Editor umfasst jetzt XP, Name, Geschlecht (der Avatar wird für das neue Geschlecht neu kodiert), alle Skillpunkte (Klasse, Rang, Synergie und die 14 Knoten gegen das Stufenbudget min(17, level-1), geschrieben als publizierter V2-String) und den Look (Gesicht, Frisur, Bart, Farbe mit lebender Porträtvorschau). Cache-Welle 20261128-admfull1.'},
+      {en:'ADMIN-ACCOUNT-RULES-TO-PUBLISH.json is rebuilt on the live rules instead of the older BLOCK9D base: the tutorial subtree and the complete player name-claim flow in characterNames stay as published, and only operator deltas are added - players/.read for the roster, an admin write branch that keeps full field validation but may change the gender, gender/xp/name validates that yield to the operator, and an admin OR on the characterNames key (read, write, uid validate) so renames and releases work. The emulator suite follows the live semantics: players can read and create claims, cannot touch foreign ones, and the operator passes every editor path.',de:'ADMIN-ACCOUNT-RULES-TO-PUBLISH.json wurde auf den Live-Regeln statt auf der älteren BLOCK9D-Basis neu gebaut: der Tutorial-Teilbaum und der komplette Spieler-Claim-Flow in characterNames bleiben wie veröffentlicht, dazu kommen nur Operator-Deltas - players/.read für das Roster, ein Admin-Write-Zweig mit voller Formvalidierung, der aber das Geschlecht ändern darf, Gender-/xp-/name-Validates, die für den Operator weichen, und ein Admin-OR auf dem characterNames-Key (Read/Write/uid-Validate), damit Umbenennung und Freigabe funktionieren. Der Emulator-Test folgt der Live-Semantik: Spieler dürfen Claims lesen und anlegen, fremde frische Claims nicht antasten, und der Operator besteht jeden Editor-Pfad.'},
+    ],
+    open:[
+      {en:'Operator check: flip the rocker both ways, load the roster, change a test account gender, spend skill points up to the level budget and restyle its face - publish the account rules first.',de:'Betreuer-Prüfung: Wippe beide Richtungen durchschalten, Roster laden, einem Testkonto das Geschlecht ändern, Skillpunkte bis zum Stufenbudget verteilen und das Gesicht umstylen - zuerst die Account-Rules publizieren.'},
+    ]
+  },
   {
     id:'adminacc1',build:'20261121-adminacc1',pr:548,
     title:{en:'Operations · The Betriebssteuerung Edits Accounts and Characters',de:'Betrieb · Die Betriebssteuerung bearbeitet Konten und Charaktere'},

@@ -22,6 +22,7 @@ export function createAdminPanel({document,window,auth,db,sdk,databaseUrl,fetche
   $('adminLoginMessage').textContent=loginMessage;$('adminIdentity').textContent=session?.email||session?.uid||'';
   $('adminLogout').disabled=logoutBusy||operation;$('adminRefresh').disabled=!authorized||refreshBusy||operation;
   const ready=!!synchronized()&&!refreshBusy&&!operation;
+  const rocker=$('adminPowerSwitch');if(rocker)rocker.dataset.state=control?.mode||'unknown';
   $('adminEnable').disabled=!ready||control?.mode!=='open';$('adminDisable').disabled=!ready||control?.mode!=='maintenance';
   $('adminConfirmAction').disabled=!ready||!confirmTarget||control?.mode===confirmTarget;
   const card=$('adminStatusCard');

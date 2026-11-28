@@ -6,7 +6,7 @@ aber ersetzt weder Git noch die GitHub-PR-Historie. Die dazugehörige
 [Arbeitsanweisung](../../AGENTS.md) verlangt, dieses Log vor der Arbeit zu lesen
 und nach jedem in sich abgeschlossenen Schritt fortzuschreiben.
 
-Die Einträge IPL-0001 bis IPL-0129 stehen im
+Die Einträge IPL-0001 bis IPL-0131 stehen im
 [Archiv](PATCH-LOG-ARCHIV.md); hier stehen die neuesten 20. Beide Dateien
 zusammen sind lückenlos und doppelfrei - `../scripts/patch.mjs` (Unterbefehl `check`) und
 `../tests/patch-log-archive.test.mjs` prüfen das.
@@ -66,16 +66,6 @@ jedes Feld gehört und was nicht hineindarf. Eine Kopie hier würde auseinanderl
 
 
 
-## IPL-0131 – Kontrast-Lifting: Silhouetten-Schatten und Bild-Boost (Welle `20261124-aim9`, PR `#445`)
-- **Zeit / Quelle:** Sitzungsdatum 2026-11-21 UTC; Betreiber-Rückmeldung nach IPL-0130: „Gehen in. Dem Hintergrund immer noch irgendwie unter." Abstimmung: betroffen = alles gleichermaßen, Ansatz = Kombination, moderat.
-- **Block / Ziel:** Kein Spiel-Block; reine Darstellung. Kein neuer Zustand; die Änderung liegt im Terrain-Cache (Schatten) und in den Bilddateien (Lifting). Sichtung macht der Betreiber.
-- **Branch / Basis:** `arena/b7d772a2-0815games-github-io` ab `964ebf5021f53964ca5e10e91adb5fc8b153ad5c` (`main`).
-- **Änderungen / Dateien:**
-  - `IronPath/core/cartoon-art.mjs`: im Deko-Sprite-Zweig von `drawDeco` Silhouetten-Schatten über die **Canvas-Shadow-API** (`shadowColor='rgba(8,12,8,.42)'`, `shadowOffsetX=1/OffsetY=3/Blur=3`, Reset nach dem `drawImage`) um das Haupt-`drawImage`. Folgt der Tusche-Silhouette, wird einmalig in den Terrain-Cache gerendert. Erste Umsetzung mit `ctx.filter='drop-shadow(...)'` zerstörte die `party-finalization-browser`- und `interface-browser-smoke`-Checks in CI (drei Läufe identisch rot; ohne Schatten alles grün → Isolation per Leer-Commit) — die Shadow-API rendert dasselbe Motiv und ist in allen Browsern stabil.
-  - `IronPath/assets/*-sprite.png` (38 Dateien, alle Deko- und Clutter-Sprites): PIL-Lifting `Contrast 1.12 / Color 1.10 / Brightness 1.05` auf dem RGBA-Kanal (Alpha unangetastet) — Tusche-Konturen und Freistellung bleiben unverändert.
-- **Prüfungen:** `node --test tests/*.test.mjs` → **1354 Tests, 1353 bestanden, 1 übersprungen, 0 Fehler**. `npm run schnelltor` → kein Fehler, 1 Hinweis. Review-Boards auf Wald-Grün und Wüsten-Sand gesichtet: keine Verbrände, Konturen intakt. Nicht geprüft: Gerät/Emulator — Sichtung Betreiber.
-- **Git / PR / Release:** Commit `2156873` auf dem genannten Branch, Push, PR `#445`; zweiter Commit: Doku (dieser Eintrag, Archiv-Schiebung `IPL-0111`, AUSBAU-Zeile 16, Feldnotizen `aim9` mit `pr: 445`) und Cache-Welle `20261124-aim9` (`bump 20261124-aim9 --from 20261124-aim8 --apply`). CI, Merge und Pages werden als Ereignis nachgetragen.
-- **Offen / nächster Schritt:** CI zu PR `#445`, Merge, Pages-Nachweis, Nachtragskommentar; danach Sichtung durch den Betreiber (flache Karte vs. Abhebung).
 ## IPL-0132 – Einheiten im Tusche-Flach-Stil und Weg-Fahnen entlang der Gegnerroute (Welle `20261124-aim10`, PR `#451`)
 
 **Problem (Betreiber-Meldung):** „Soldat und Gegner passen jetzt halt so gar nicht zum restlichen design mehr" – nach IPL-0130/0131 (dicke Tusche, satte Flächen bei Deko und Türmen) liefen die sieben Einheiten-Sprites noch in der alten, gedämpft-realistischen Malweise. Zweitens der Wunsch: „mehr Flaggen um den Weg, den die Gegner langlaufen" – am Weg stand bisher nur die Bunkerfahne (IPL-0128).
@@ -309,3 +299,21 @@ Nur Darstellung, kein Sim-State, kein Wire-Format, statisch im Terrain-Cache (Re
 - **Prüfung:** `node --test IronPath/tests/admin-players.test.mjs` 4/4, `admin-maintenance` 7/7, Patch-Notes-Import sauber; Gesamtlauf vor dem PR-Nummern-Nachtrag **1384 grün / 2 rot (nur pr:0) / 1 skip**, `check --fast` und `schnelltor` meldeten nur diesen erwarteten Fehler; Bump trocken100 Dateien/383 Token/7 Anker vor `--apply`; Patch-Log-Rotation auf IPL-0150 (Log20 =0131–0150, Archiv130, gesamt150) abgesichert. CI-Lauf **`46122828239` mit12/12 grünen Jobs** - `database-rules` inkl. `admin-account.test.mjs` an der `test:maintenance`-Chain (13s) und `interface-browser-smoke` mit dem Panel-Browser-Test. Unterwegs behoben: RTDB kennt kein `isObject()`, der Panel-Test tauscht den Entry-Token wellenunabhängig, das Auth-Double musste mehrere Observer und signIn-Broadcast bekommen (zweiter Listener hätte sonst das Panel um `observe()` gebracht), die Emulator-Kontexte brauchten v3-Objekt-Aufrufe statt eines `as()`-Wrappers sowie `auth.time`-Tokens für das Wartungs-Gate, und `after(env.cleanup())` gehört auf Top-Level (sonst hing die Wartungskette bis zum15-Minuten-Job-Timeout). Rules-Veröffentlichung liegt beim Betreiber (TO-PUBLISH).
 - **Git / PR / Release:** Branch `arena/67fbb6df-0815games-github-io` ab `31c4160` (`main`); die Vorgängerwelle war am gemergten Vorgänger-PR gesperrt und wurde hier neu aufgesetzt. Commits `7878b5c` (Code/Test/Bump/Notes) + `08c0c87` (pr:548) + Fix-Serie `8c3988a`…`e6d042d`; **PR `#548`** (13 Checks grün), CI `46122828239` alle12 Jobs grün, **Merge `b408c9a`**, Pages `46123674962` success auf `b408c9a`, Main-Nachlauf-Regeln `46123675482` success.
 - **Offen / nächster Schritt:** Betreiber-Prüfung: Admin-Rules publizieren, dann im Panel ein Testkonto per Name laden, XP setzen, umbenennen und die Freunde-Liste nach dem nächsten Konto-Laden gegenprüfen.
+
+## IPL-0151 – Betriebssteuerung: Wippenschalter und volles Charakter-Menü (Welle `20261128-admfull1`, PR `#563`)
+
+- **Zeit / Quelle:** Sitzungsdatum 2026-11-21 UTC; Betreiber-Auftrag: „Admin panel sauberer gestalten. Wippen Schalter für Wartung und online. Dann komplett Menü inkl. Gesichtern von Charakteren. Alle die existieren mit Filterungen und alles einstellbar, welche Fähigkeit wie stark bla bla. Volles admin Programm."
+- **Block / Ziel:** Kein Spiel-Block; Betriebssteuerung plus Account-Rules. Keine neuen Spiel-Strings, Skills-Mechanik unangetastet (nur über `core/skills.mjs` geschrieben), bestehende Confirm-Flow-Texte und Browser-Test-IDs (`#adminEnable`, `#adminDisable`, `#adminConfirmAction`) bleiben.
+- **Branch / Basis:** `arena/5b124447-0815games-github-io` ab `2b5e305` (`main`).
+- **Änderungen / Dateien:**
+  - `IronPath/admin.html`/`admin.css`: Wippe `.power-switch` mit den beiden bestehenden Halften-Buttons (WARTUNG/ONLINE, `data-state`), `#adminRefresh` separat; neuer Abschnitt CHARAKTERE (Filter Name/UID, Geschlecht, Klasse, Sortierung, `LISTE LADEN`, `#adminRosterList`); im Editor Gender-Select, Skill-Grid (Klasse/Rang/Synergie + 14 Knoten mit Stufenbudget), Look-Editor (Gesicht/Frisur/Bart/Farbe mit Canvas-Vorschau).
+  - `IronPath/core/admin-roster.mjs` (neu): `createAdminRoster` - liest `players` über den Admin-Read, rendert Porträts (`facePortrait(decodeAvatar(...))`), filtert clientseitig, Zeilenklick → `loadByUid`, `refreshIfLoaded` nach Operator-Schreibvorgängen, `highlight` markiert die geladene Zeile; Namen ausschließlich über `textContent`.
+  - `IronPath/core/admin-players.mjs`: `loadByUid`; Geschlecht (Avatar re-kodiert über `encodeAvatar` + Layer-Mapping, leere Layer bleiben leer); Skills (`parseBuild`/`encodeBuild`/`pointsSpent`/`pointsLeft`, Budget `min(17, level-1)`, Knotennamen aus `classNodes`); Look (`layerOptions`-Füllung, `composePortrait`-Vorschau); Confirm-Fälle `gender`/`skills`/`look` neben `xp`/`name`; `onSaved`-Hook.
+  - `IronPath/core/admin-panel.mjs`: `render()` schreibt `data-state` auf `#adminPowerSwitch`.
+  - `IronPath/core/admin-firebase.mjs`: startet Roster + Spieler mit Callbacks (Highlight/Refresh), Roster-SDK-Schnitt `{onAuthStateChanged,ref,get}`.
+  - `IronPath/firebase/ADMIN-ACCOUNT-RULES-TO-PUBLISH.json`: **neu auf LIVE-Basis `live-rules-20261123.json`** (BLOCK9D war veraltet - `tutorial` und der komplette `characterNames`-Claim-Flow der Spieler bleiben unangetastet); Admin-Deltas: `players/.read` (Roster), Admin-Write ohne Gender-Gleichheit mit voller Formvalidierung, Gender-Validate weicht für Admin (Form bleibt), `xp`/`name`-Validate weichen für Admin, `characterNames/$key` Admin-OR (Read/Write/uid-Validate, Release alter Keys).
+  - `IronPath/firebase/rules-test/admin-account.test.mjs`: gegen Live-Semantik neu - Claims für Spieler lesbar/schreibbar (fremde frische Claims bleiben tabu), Operator-Liste/Rename/Release, Gender-Swap, V2-Skills, monotones XP; Wartungs-Gate unverändert.
+  - `IronPath/tests/admin-players.test.mjs`: neue Element-/Rule-/Roster-Pins (4/4).
+- **Prüfung:** lokal `node --test IronPath/tests/admin-players.test.mjs` 4/4, `multiplayer-build-stamp` 2/2 (Cache-Welle `20261128-admfull1`, `bump … --from 20261121-adminacc1 --apply`, 100 Dateien); Gesamtlauf und CI werden nachgetragen. Emulator-/Browser-Tests laufen in CI (Panel-Test pinnt die unveränderten IDs/Texte).
+- **Git / PR / Release:** Commit `38d2bfa` (Code/Tests/Bump), Push, **PR `#563`** (offen, CI läuft). Patch-Log-Rotation auf IPL-0151 (Log20 = 0132–0151, Archiv131, gesamt151).
+- **Offen / nächster Schritt:** CI + Merge + Pages nachtragen; Betreuer-Sichtung (Roster laden, Wippe beide Richtungen, Gender/Skills/Look am Testkonto); Admin-Rules publizieren (TO-PUBLISH).

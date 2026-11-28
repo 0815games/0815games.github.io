@@ -187,3 +187,78 @@ dialog::backdrop{background:#07100de6}
 .player-edit{margin-top:14px}
 .player-edit label{margin-top:0}
 .player-edit .player-lookup-row button{min-height:50px}
+
+/* Wippen-Schalter: one rocker, the pressed half is the current state. */
+.switch-block{display:grid;gap:10px;margin-top:16px}
+.power-switch{
+  display:grid;grid-template-columns:1fr 1fr;gap:4px;
+  padding:4px;border:1px solid #73896f;background:#0e1d15;
+}
+.power-half{
+  min-height:58px;border:1px solid #7d9079;border-radius:2px;
+  background:#152a1f;color:#aebfa9;
+  font-size:12px;font-weight:700;letter-spacing:.18em;
+  transition:background .15s,color .15s,box-shadow .15s,filter .15s;
+}
+.power-half:not(:disabled):hover{filter:brightness(1.12)}
+.power-switch[data-state="maintenance"] #adminEnable,
+.power-switch[data-state="open"] #adminDisable{
+  background:#e2ce96;color:#18271c;border-color:#efdfb0;
+  box-shadow:inset 0 3px 0 #b9a063,inset 0 -2px 0 #f6ecca;
+}
+.power-switch[data-state="unknown"] .power-half{opacity:.6}
+.power-switch .power-half:disabled{opacity:1}
+.power-switch[data-state="maintenance"] #adminDisable:not(:disabled),
+.power-switch[data-state="open"] #adminEnable:not(:disabled){background:#22382a;color:#dce5d2}
+.power-switch[data-state="maintenance"] #adminDisable:disabled,
+.power-switch[data-state="open"] #adminEnable:disabled{opacity:.45}
+#adminRefresh{justify-content:center;text-align:center}
+
+/* Charakter-Liste: filterbar, einzeilig, Gesicht als Anker. */
+.roster-tools{margin-top:22px;padding-top:16px;border-top:1px solid #87967750}
+.roster-filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.roster-filters input{flex:1 1 190px;min-width:0;min-height:44px}
+.roster-filters select{flex:0 1 auto;min-height:44px;padding:8px 10px;border:1px solid #789078;border-radius:3px;background:#102018;color:#dce5d2;font-size:11px;font-weight:700;letter-spacing:.06em}
+.roster-filters button{flex:0 0 auto;min-height:44px}
+.roster-count{min-height:1.2em;margin:10px 0 0;color:#9dad99;font-size:11px;letter-spacing:.06em}
+.roster-count:empty{display:none}
+.roster-list{display:grid;gap:6px;margin-top:8px;max-height:340px;overflow:auto;padding-right:2px}
+.roster-row{
+  display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;
+  width:100%;min-height:56px;padding:6px 12px;text-align:left;
+  border:1px solid #73896f;background:#102219;color:var(--cream);
+}
+.roster-row:hover{filter:brightness(1.12)}
+.roster-row[aria-current="true"]{border-color:#e2ce96;background:#1b3123}
+.roster-face{width:44px;height:44px;object-fit:cover;border:1px solid #7d9079;background:#0e1d15;image-rendering:auto}
+.roster-face.placeholder{display:grid;place-items:center;color:#8fa38b;font-size:16px}
+.roster-id{min-width:0;display:grid;gap:2px}
+.roster-id strong{font-size:14px;overflow-wrap:anywhere}
+.roster-id small{color:#9dad99;font-size:10px;letter-spacing:.06em;overflow-wrap:anywhere}
+.roster-tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.roster-tag{padding:3px 7px;border:1px solid #7d9079;background:#152a1f;color:#c8d3c0;font-size:9px;font-weight:700;letter-spacing:.1em;white-space:nowrap}
+.roster-tag.class{border-color:#cda278;color:#eac59d}
+.roster-empty{padding:16px;border:1px dashed #73896f;color:#9dad99;font-size:12px;text-align:center}
+.roster-list:empty::after{content:"Noch nicht geladen – LISTE LADEN drücken.";display:block;padding:16px;border:1px dashed #73896f;color:#9dad99;font-size:12px;text-align:center}
+
+/* Fähigkeiten & Look innerhalb der Karte. */
+.skill-editor,.look-editor{margin-top:16px;padding-top:14px;border-top:1px solid #87967750}
+.skill-editor .eyebrow,.look-editor .eyebrow{margin-bottom:6px}
+.skill-head{margin-bottom:10px}
+.skill-head select{flex:1 1 120px;min-width:0;min-height:44px;padding:8px 10px;border:1px solid #789078;border-radius:3px;background:#102018;color:#dce5d2;font-size:11px;font-weight:700}
+.skill-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-bottom:10px}
+.skill-node{display:flex;gap:8px;align-items:flex-start;padding:7px 9px;border:1px solid #73896f;background:#102219;font-size:11px;line-height:1.35;color:#c8d3c0;cursor:pointer}
+.skill-node input{width:auto;min-height:0;margin-top:2px;accent-color:#e2ce96}
+.skill-node:has(input:checked){border-color:#e2ce96;background:#1b3123;color:#f4ecd8}
+.skill-node:has(input:disabled){opacity:.5;cursor:not-allowed}
+.skill-node .slot{color:#8fa38b;font-size:9px;letter-spacing:.08em}
+.look-row{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+#adminLookCanvas{width:96px;height:96px;flex:none;border:1px solid #7d9079;background:#0e1d15}
+.look-controls{display:grid;gap:8px;flex:1 1 180px;min-width:0}
+.look-controls select{min-height:44px;padding:8px 10px;border:1px solid #789078;border-radius:3px;background:#102018;color:#dce5d2;font-size:12px}
+@media(max-width:800px){
+  .roster-row{grid-template-columns:40px minmax(0,1fr);grid-template-areas:"face id" "tags tags"}
+  .roster-face{grid-area:face}
+  .roster-id{grid-area:id}
+  .roster-tags{grid-area:tags;justify-content:flex-start}
+}
