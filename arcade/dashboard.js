@@ -7,10 +7,13 @@
   const cards = [...grid.querySelectorAll('[data-game-card]')];
   const choices = [...document.querySelectorAll('[data-game-select]')];
   const counter = document.getElementById('switch-count');
-  const mobile = matchMedia('(max-width: 640px)');
+  const mobile = matchMedia('(max-width: 640px), (orientation: landscape) and (max-height: 900px) and (pointer: coarse)');
   const motionClasses = ['slide-out-up', 'slide-out-down', 'slide-in-from-top', 'slide-in-from-bottom'];
   let active = null;
   let transitionTimer = null;
+  let transitioning = false;
+  let pendingSelection = null;
+  let pendingFocusGame = false;
   let touchStart = null;
 
   function updateControls() {
@@ -21,20 +24,33 @@
   function settleTransition() {
     if (transitionTimer !== null) clearTimeout(transitionTimer);
     transitionTimer = null;
+    transitioning = false;
     cards.forEach((card, index) => {
       card.classList.remove(...motionClasses);
       card.classList.toggle('is-selected', index === active);
     });
+
+    const queued = pendingSelection;
+    const focusQueued = pendingFocusGame;
+    pendingSelection = null;
+    pendingFocusGame = false;
+    if (queued !== null && queued !== active) select(queued, focusQueued);
+    else if (focusQueued) cards[active].querySelector('.card-link').focus({preventScroll: true});
   }
 
   function select(index, focusGame = false) {
     const next = (index + cards.length) % cards.length;
+    if (transitioning) {
+      pendingSelection = next;
+      pendingFocusGame ||= focusGame;
+      return;
+    }
+
     if (active === null) {
       active = next;
       cards.forEach((card, i) => card.classList.toggle('is-selected', i === active));
       updateControls();
     } else if (next !== active) {
-      settleTransition();
       const previous = active;
       const forwardSteps = (next - previous + cards.length) % cards.length;
       const backwardSteps = (previous - next + cards.length) % cards.length;
@@ -43,10 +59,11 @@
       if (mobile.matches) {
         const outgoing = cards[previous];
         const incoming = cards[next];
+        transitioning = true;
         outgoing.classList.add(direction > 0 ? 'slide-out-up' : 'slide-out-down');
         incoming.classList.add('is-selected', direction > 0 ? 'slide-in-from-bottom' : 'slide-in-from-top');
         active = next;
-        transitionTimer = setTimeout(settleTransition, 620);
+        transitionTimer = setTimeout(settleTransition, 1000);
       } else {
         active = next;
         cards.forEach((card, i) => card.classList.toggle('is-selected', i === active));
@@ -62,6 +79,9 @@
   }
 
   grid.dataset.mobileReady = 'true';
+  grid.addEventListener('animationend', event => {
+    if (event.target.matches('[data-game-card]') && event.animationName.startsWith('mobile-slide-in-')) settleTransition();
+  });
   choices.forEach((button, index) => button.addEventListener('click', () => select(index)));
   document.getElementById('previous-game').addEventListener('click', () => select(active - 1));
   document.getElementById('next-game').addEventListener('click', () => select(active + 1));
