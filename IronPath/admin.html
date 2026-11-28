@@ -12,7 +12,7 @@
   <meta name="ironpath-admin-app-id" content="1:305063261861:web:8ec54d8318a983fce3ff4c">
   <title>Iron Path · Betriebssteuerung</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=20261031-loading1">
-  <link rel="stylesheet" href="admin.css?v=20261121-adminacc1">
+  <link rel="stylesheet" href="admin.css?v=20261128-admfull1">
 </head>
 <body>
   <div class="admin-shell">
@@ -50,17 +50,51 @@
             <div class="status-label"><span class="status-light"></span><span id="adminStatusLabel">STATUS WIRD GEPRÜFT</span></div>
             <p id="adminStatusDetail">Der aktuelle Zustand wird frisch aus der Datenbank abgerufen.</p>
           </div>
-          <div class="actions">
-            <button id="adminEnable" class="danger" type="button" disabled>WARTUNG AKTIVIEREN <span aria-hidden="true">↗</span></button>
-            <button id="adminDisable" class="primary" type="button" disabled>WARTUNG BEENDEN <span aria-hidden="true">↗</span></button>
+          <div class="switch-block">
+            <div class="power-switch" id="adminPowerSwitch" data-state="unknown" aria-label="Betriebszustand umschalten">
+              <button id="adminEnable" class="power-half" data-target="maintenance" type="button" aria-label="Wartung aktivieren" disabled>WARTUNG</button>
+              <button id="adminDisable" class="power-half" data-target="open" type="button" aria-label="Wartung beenden" disabled>ONLINE</button>
+            </div>
             <button id="adminRefresh" class="secondary" type="button">STATUS ERNEUT PRÜFEN <span aria-hidden="true">↻</span></button>
           </div>
           <p id="adminMessage" class="feedback" role="status" aria-live="polite"></p>
           <div class="warning"><span aria-hidden="true">!</span><p><strong>Wichtig vor dem Einschalten</strong> Laufende Online-Partien werden gestoppt. Noch nicht bestätigte Speicherungen können verloren gehen. Offline-Geräte reagieren erst bei erneuter Verbindung.</p></div>
           <p class="footnote">Der Schalter bleibt bei unbekanntem Status gesperrt. Änderungen an Rules und Website erfolgen separat.</p>
+          <div class="roster-tools" aria-label="Alle Charaktere">
+            <div class="dashboard-head"><p class="eyebrow">CHARAKTERE</p><h2>Alle Bestandsfiguren</h2></div>
+            <p class="player-note">Die vollständige Liste aller Konten mit Gesicht, Stufe und Klasse. Tippen auf eine Zeile lädt den Bearbeitungsblock darunter.</p>
+            <div class="roster-filters">
+              <input id="adminRosterSearch" type="search" autocomplete="off" placeholder="Name oder UID filtern" aria-label="Name oder UID filtern">
+              <select id="adminRosterGender" aria-label="Geschlecht filtern">
+                <option value="">GESCHLECHT: ALLE</option>
+                <option value="female">WEIBLICH</option>
+                <option value="male">MÄNNLICH</option>
+              </select>
+              <select id="adminRosterClass" aria-label="Klasse filtern">
+                <option value="">KLASSE: ALLE</option>
+                <option value="none">OHNE BAUM</option>
+                <option value="assault">ASSAULT</option>
+                <option value="engineer">ENGINEER</option>
+                <option value="logistics">LOGISTICS</option>
+                <option value="medic">MEDIC</option>
+                <option value="recon">RECON</option>
+                <option value="airDefense">AIR DEFENSE</option>
+                <option value="legacy">LEGACY-SKILLS</option>
+              </select>
+              <select id="adminRosterSort" aria-label="Sortierung">
+                <option value="xp">SORTIERUNG: XP</option>
+                <option value="level">STUFE</option>
+                <option value="name">NAME</option>
+                <option value="enlisted">DIENSTBEGINN</option>
+              </select>
+              <button id="adminRosterLoad" class="secondary" type="button" disabled>LISTE LADEN <span aria-hidden="true">↻</span></button>
+            </div>
+            <p class="roster-count" id="adminRosterCount" role="status" aria-live="polite"></p>
+            <div class="roster-list" id="adminRosterList" role="list"></div>
+          </div>
           <div class="player-tools" aria-label="Konto und Charakter">
-            <div class="dashboard-head"><p class="eyebrow">KONTO &amp; CHARAKTER</p><h2>Spieler bearbeiten</h2></div>
-            <p class="player-note">Suche nach Charaktername oder UID. XP und Name wirken sofort und sind endgültig; die veröffentlichten Rules prüfen die Admin-UID bei jedem Schreibvorgang.</p>
+            <div class="dashboard-head"><p class="eyebrow">KONTO &amp; CHARAKTER</p><h2>Ausgewählten Spieler bearbeiten</h2></div>
+            <p class="player-note">Über die Liste oben oder die Suche. Jede Änderung fragt nach Bestätigung; die veröffentlichten Rules prüfen die Admin-UID bei jedem Schreibvorgang.</p>
             <div class="player-lookup">
               <label for="adminPlayerLookup">CHARAKTERNAME ODER UID</label>
               <div class="player-lookup-row">
@@ -85,6 +119,58 @@
                   <button id="adminNameApply" class="secondary" type="button" disabled>NAME ÄNDERN</button>
                 </div>
               </div>
+              <div class="player-edit">
+                <label for="adminGenderSelect">GESCHLECHT</label>
+                <div class="player-lookup-row">
+                  <select id="adminGenderSelect">
+                    <option value="female">WEIBLICH</option>
+                    <option value="male">MÄNNLICH</option>
+                  </select>
+                  <button id="adminGenderApply" class="secondary" type="button" disabled>GESCHLECHT ÄNDERN</button>
+                </div>
+              </div>
+              <div class="skill-editor" aria-label="Fähigkeiten bearbeiten">
+                <p class="eyebrow">FÄHIGKEITEN</p>
+                <p class="player-note" id="skillPointsLine">Klasse, Rang und freigeschaltete Knoten – das Punktebudget folgt der Stufe.</p>
+                <div class="player-lookup-row skill-head">
+                  <select id="adminSkillClass" aria-label="Klasse">
+                    <option value="none">KLASSE: KEINE</option>
+                    <option value="assault">ASSAULT</option>
+                    <option value="engineer">ENGINEER</option>
+                    <option value="logistics">LOGISTICS</option>
+                    <option value="medic">MEDIC</option>
+                    <option value="recon">RECON</option>
+                    <option value="airDefense">AIR DEFENSE</option>
+                  </select>
+                  <select id="adminSkillRank" aria-label="Rang">
+                    <option value="1">RANG 1</option>
+                    <option value="2">RANG 2</option>
+                    <option value="3">RANG 3</option>
+                  </select>
+                  <select id="adminSkillVariant" aria-label="Synergie-Stufe">
+                    <option value="0">OHNE SYNERGIE</option>
+                    <option value="1">SYNERGIE I</option>
+                    <option value="2">SYNERGIE II</option>
+                  </select>
+                </div>
+                <div class="skill-grid" id="adminSkillGrid"></div>
+                <div class="player-lookup-row">
+                  <button id="adminSkillApply" class="secondary" type="button" disabled>SKILLS ANWENDEN</button>
+                </div>
+              </div>
+              <div class="look-editor" aria-label="Gesicht bearbeiten">
+                <p class="eyebrow">GESICHT &amp; LOOK</p>
+                <div class="look-row">
+                  <canvas id="adminLookCanvas" width="96" height="96" aria-label="Porträtvorschau"></canvas>
+                  <div class="look-controls">
+                    <select id="adminLookFace" aria-label="Gesicht"></select>
+                    <select id="adminLookHair" aria-label="Frisur"></select>
+                    <select id="adminLookColor" aria-label="Haarfarbe"></select>
+                    <select id="adminLookBeard" aria-label="Bart"></select>
+                    <button id="adminLookApply" class="secondary" type="button" disabled>LOOK ANWENDEN</button>
+                  </div>
+                </div>
+              </div>
             </div>
             <p id="adminPlayerMessage" class="feedback" role="status" aria-live="polite"></p>
           </div>
@@ -99,6 +185,6 @@
   <dialog id="adminPlayerConfirm" aria-labelledby="adminPlayerConfirmTitle" aria-describedby="adminPlayerConfirmDetail">
     <div class="confirm-card"><p class="eyebrow">BESTÄTIGUNG ERFORDERLICH</p><h2 id="adminPlayerConfirmTitle"></h2><p id="adminPlayerConfirmDetail"></p><div class="confirm-actions"><button id="adminPlayerConfirmCancel" class="secondary" type="button">ABBRECHEN</button><button id="adminPlayerConfirmAction" class="primary" type="button">BESTÄTIGEN</button></div></div>
   </dialog>
-  <script type="module" src="admin-entry.mjs?v=20261121-adminacc1"></script>
+  <script type="module" src="admin-entry.mjs?v=20261128-admfull1"></script>
 </body>
 </html>
