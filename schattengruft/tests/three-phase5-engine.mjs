@@ -87,13 +87,13 @@ engine.resize(320,240);
 
 const camera=nodes.find(n=>n instanceof Cam);
 
-// --- Erkundung ---
-engine.render(w,p,1,fx,'explore',null);
+// --- Erkundung (Zeit in Millisekunden, wie renderer._visualTime liefert) ---
+engine.render(w,p,1000,fx,'explore',null);
 assert.ok(Math.abs(camera.position.x-1.5)<1e-6,'Erkundung: Kamera auf Held');
 assert.ok(Math.abs(camera.zoom-1)<1e-9,'Erkundung: Zoom 1');
 
 // --- Kampf: mehrere Frames fuer den Uebergang ---
-for(let i=2;i<40;i++)engine.render(w,p,i*.1,fx,'combat',enemy);
+for(let i=2;i<40;i++)engine.render(w,p,i*100,fx,'combat',enemy);
 const centerX=(1.5+7.5)/2;
 assert.ok(Math.abs(camera.position.x-centerX)<.05,'Kampf: Kamera in der Mitte, ist '+camera.position.x);
 assert.ok(camera.zoom>1.5,'Kampf: herangezoomt, zoom='+camera.zoom);
@@ -115,11 +115,11 @@ assert.ok(spots.enemy.x<7.5,'Gegner wurde von seiner Kachel herangeholt');
 assert.ok(spots.hero.x>1.5,'Held wurde von seiner Kachel herangeholt');
 
 // --- Rueckfall: Kampf ohne Gegner ---
-engine.render(w,p,9,fx,'combat',null);
+engine.render(w,p,9000,fx,'combat',null);
 assert.ok(nodes.filter(n=>n instanceof Sprite&&n.visible).length>=1,'kein Absturz ohne Gegner');
 
 // --- Zurueck in die Erkundung ---
-for(let i=0;i<80;i++)engine.render(w,p,10+i*.1,fx,'explore',null);
+for(let i=0;i<80;i++)engine.render(w,p,10000+i*100,fx,'explore',null);
 assert.ok(Math.abs(camera.position.x-1.5)<.05,'Rueckkehr: Kamera wieder auf Held');
 assert.ok(Math.abs(camera.zoom-1)<.01,'Rueckkehr: Zoom wieder 1, zoom='+camera.zoom);
 

@@ -341,9 +341,10 @@ export function createEngine(T,canvas){
 
  const cells=new Map(),actors=new Map(),chests=new Map();
  let tiles=null,seed=null,stairs=null,size='',closed=false,themeKey='';
- let cameraX=null,cameraZ=null;
+ let cameraX=null,cameraZ=null,lastCameraTime=0;
 
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const coarse=matchMedia('(pointer: coarse)');
  const ray=new T.Raycaster();
  const pointer=new T.Vector2();
  const plane=new T.Plane(new T.Vector3(0,1,0),0);
@@ -871,12 +872,23 @@ export function createEngine(T,canvas){
 
   // Übergang nur bei echter Bewegung, damit ein ruhender Kampf nicht
   // jeden Frame neu berechnet.
-  const still=reduced.matches;
+  // Zeitbasiert: Die Geschwindigkeit hängt nicht von der Framerate ab –
+  // eine pro-Frame-Anpassung ruckelt auf Handy mit variabler Framerate.
+  // Auf Handy (coarse pointer) oder bei reduzierter Bewegung direkt snappen.
+  const now=time||0;
+  let dt=lastCameraTime?now-lastCameraTime:0;
+  // Nicht-monotonische Zeiten (z. B. in Tests) oder der erste Frame: einen
+  // Standard-Frame annehmen, damit die Interpolation weiterläuft.
+  if(!(dt>0))dt=1/60;
+  dt=Math.min(0.05,dt);
+  lastCameraTime=now;
+  const still=reduced.matches||coarse.matches;
+  const ease=Math.min(1,dt*8);
   if(still){
    cameraX=target.x;cameraZ=target.z;
   }else{
-   cameraX=approach(cameraX,target.x);
-   cameraZ=approach(cameraZ,target.z);
+   cameraX=approach(cameraX,target.x,ease);
+   cameraZ=approach(cameraZ,target.z,ease);
   }
 
   camera.position.set(cameraX,target.height,cameraZ+target.depth);
@@ -884,7 +896,7 @@ export function createEngine(T,canvas){
   camera.updateMatrixWorld();
 
   if(Math.abs(camera.zoom-target.zoom)>.001){
-   camera.zoom=still?target.zoom:approach(camera.zoom,target.zoom);
+   camera.zoom=still?target.zoom:approach(camera.zoom,target.zoom,ease);
    camera.updateProjectionMatrix();
   }
 

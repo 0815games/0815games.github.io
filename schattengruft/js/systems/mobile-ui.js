@@ -1,6 +1,8 @@
 import { state } from '../core/state.js';
 import { ITEMS } from '../data/items.js';
-const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('../../css/mobile-hotfix-v041.css?v=0.4.1',import.meta.url).href;document.head.append(link);
+// Das iPhone-Intro-Hotfix (mobile-hotfix-v041.css) wird direkt in <head>
+// geladen (siehe index.html), nicht mehr dynamisch hier. Dynamisches
+// Laden verursachte einen sichtbaren Layout-Wechsel beim ersten Paint.
 const style=document.createElement('style');style.textContent=`
 #game,#layout,#mapbox,aside,.panel,.name-row,.name-row input{min-width:0;max-width:100%}
 .screen,aside,#items,#logs{overflow-x:hidden;overflow-y:auto;touch-action:pan-y}

@@ -149,8 +149,8 @@ assert.ok(
  'Rückfall bei Kampf ohne Gegner'
 );
 assert.ok(
- raw.includes("camera.zoom=still?target.zoom:approach(camera.zoom,target.zoom)"),
- 'Zoom wird weich überblendet'
+ raw.includes("camera.zoom=still?target.zoom:approach(camera.zoom,target.zoom,ease)"),
+ 'Zoom wird zeitbasiert weich überblendet'
 );
 assert.ok(
  raw.includes("state.inCombat===true"),

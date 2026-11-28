@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <script src="js/startup-diagnostics.js?rev=1"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#08090e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Chroniken der Schattengruft – v0.10.5</title>
@@ -11,6 +11,10 @@
   <link rel="alternate icon" type="image/x-icon" href="assets/icons/favicon.ico?v=0.10.5">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=0.10.5">
   <link rel="manifest" href="assets/icons/manifest.webmanifest?v=0.10.5">
+  <!-- Mobiles Intro-Hotfix direkt in <head> laden: vorher wurde es dynamisch
+       über mobile-ui.js geladen, was einen sichtbaren Layout-Wechsel (Skalieren)
+       beim ersten Paint verursachte. -->
+  <link rel="stylesheet" href="css/mobile-hotfix-v041.css?v=0.4.1">
   <meta name="apple-mobile-web-app-title" content="Schattengruft">
   <meta name="application-name" content="Schattengruft">
   <meta name="og:title" content="Chroniken der Schattengruft">
