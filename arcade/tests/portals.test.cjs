@@ -15,9 +15,9 @@ assert.equal(games.length, 4, 'die Spielzentrale enthält genau vier Titel');
 assert.deepEqual(games.map(game => game.id), ['pipboy', 'tiny-tycoon-towns', 'ironpath', 'schattengruft']);
 assert.ok(!/<iframe\b/i.test(html), 'Spiele werden nicht in eingebetteten Frames geladen');
 assert.ok(!source.includes('createElement(\'iframe\')'));
-assert.match(html, /data-dashboard-version="3\.6\.0"/);
-assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=3\.6\.0"/);
-assert.match(html, /arcade\/mobile-fullscreen\.css\?v=3\.6\.0/);
+assert.match(html, /data-dashboard-version="3\.7\.0"/);
+assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=3\.7\.0"/);
+assert.match(html, /arcade\/mobile-fullscreen\.css\?v=3\.7\.0/);
 assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
 assert.match(html, /rel="apple-touch-icon" sizes="180x180"/);
 assert.equal(manifest.name, '0815 Games');
@@ -28,7 +28,7 @@ assert.equal(manifest.icons.length, 3, 'Manifest enthält 192px-, 512px- und Mas
 assert.equal(manifest.shortcuts.length, 4, 'Manifest-Kurzbefehle verlinken alle vier Spiele');
 assert.match(serviceWorker, /caches\.open\(CACHE_NAME\)/);
 assert.match(serviceWorker, /\.\/arcade\/art\/schattengruft-artwork\.jpg/);
-assert.match(serviceWorker, /\.\/arcade\/mobile-fullscreen\.css\?v=3\.6\.0/);
+assert.match(serviceWorker, /\.\/arcade\/mobile-fullscreen\.css\?v=3\.7\.0/);
 assert.match(serviceWorker, /\.\/IronPath\/assets\/fonts\/black-ops-one\.woff2/);
 assert.ok(fs.existsSync(path.join(root, 'IronPath/assets/fonts/black-ops-one.woff2')));
 assert.match(source, /serviceWorker\.register\('\.\/sw\.js'/);
@@ -62,6 +62,8 @@ assert.match(source, /max-height: 900px/);
 assert.match(mobileCss, /760ms cubic-bezier\(\.2,\.68,\.16,1\)/);
 assert.match(mobileCss, /will-change:transform,opacity/);
 assert.match(mobileCss, /@keyframes mobile-slide-in-bottom/);
+assert.ok(mobileCss.includes('.game-towns .card-info{background:linear-gradient(0deg,#244c38f5'), 'Tiny Tycoon hat einen weichen, farblich passenden Fade statt eines schwarzen Balkens');
+assert.ok(mobileCss.includes('.town-sign{display:none}'), 'das Zusatzschild überlagert die mobile Tycoon-Kachel nicht');
 for (const brand of ['pipboy', 'towns', 'iron', 'shadow']) assert.ok(html.includes(`wordmark-${brand}`), `${brand} hat ein eigenes Artwork-Logo`);
 assert.match(mobileCss, /mobile-slide-out-up/);
 assert.match(mobileCss, /mobile-slide-in-bottom/);
@@ -90,6 +92,6 @@ for (const game of games) {
   assert.ok(html.includes(`href="${game.path}"`), `Spiel ist auf der Startseite verlinkt: ${game.path}`);
 }
 assert.ok(html.includes('src="arcade/art/schattengruft-artwork.jpg"'), 'Schattengruft nutzt die neue Artwork-Datei');
-for (const asset of ['dashboard.css', 'mobile-fullscreen.css', 'dashboard.js']) assert.ok(html.includes(`arcade/${asset}?v=3.6.0`));
+for (const asset of ['dashboard.css', 'mobile-fullscreen.css', 'dashboard.js']) assert.ok(html.includes(`arcade/${asset}?v=3.7.0`));
 assert.ok(html.includes('arcade/favicon.svg?v=3.2.0'));
 console.log('Dashboard-Tests bestanden: vier Spielwelten, Artwork-Wortmarken, Desktop-Grid und flüssige Mobile-Navigation.');
