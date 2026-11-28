@@ -624,7 +624,6 @@ export function theme3D(name){
 
 export function themeDetailSites(w,p,limit=16,stageTiles=null){
  const kind=theme3D(w.theme).key;
- if(kind==='katakomben')return [];
 
  const sites=[];
 
@@ -691,6 +690,8 @@ export function createThemeDetails(T,scene){
  const ice=material(0xbee6f5,0x153547);
  const hot=material(0xfda15d,0xa13512);
  const rune=material(0xcfabea,0x492366);
+ const altar=material(0x6b6f74);
+ const altarTrim=material(0x8a8677);
  const pools=[];
 
  function mesh(parent,index,mat,x,y,z,sx,sy,sz){
@@ -708,7 +709,7 @@ export function createThemeDetails(T,scene){
   const views={};
 
   for(const key of[
-   'pilzwald','frostgruft',
+   'katakomben','pilzwald','frostgruft',
    'feuerschrein','schattenarena'
   ]){
    const g=new T.Group();
@@ -763,6 +764,16 @@ export function createThemeDetails(T,scene){
    views.schattenarena,0,rune,
    .05,.017,.05,.018,.012,.18
   ).castShadow=false;
+
+  // Katakomben-Altar: Sarkophag-Fragment (Basis + Deckplatte).
+  mesh(
+   views.katakomben,0,altar,
+   0,.07,0,.42,.15,.28
+  );
+  mesh(
+   views.katakomben,0,altarTrim,
+   0,.16,0,.46,.04,.3
+  );
 
   node.visible=false;
   pools.push({node,views});

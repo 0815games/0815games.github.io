@@ -355,6 +355,29 @@ for(const name of[
  );
 }
 
+// Katakomben hatten bisher keine themenspezifische Boden-Dekoration in 3D.
+// Grosse, vollständig erkundete Flaechen-Welt: hier liegen definitiv Detail-
+// Standorte vor (vorher wurde katakomben grundsatzlich auf [] gesetzt).
+const detailWorld=freeze({
+ tiles:Array.from({length:9},()=>Array(9).fill(0)),
+ discovered:Array.from({length:9},()=>Array(9).fill(true)),
+ theme:'katakomben',seed:1,chests:[],stairs:null,monsters:[]
+});
+const katakombenSites=helperModule.themeDetailSites(
+ detailWorld,{x:4,y:4}
+);
+assert.ok(
+ katakombenSites.length>0,
+ 'Katakomben liefern themenspezifische Detail-Standorte'
+);
+assert.deepEqual(
+ katakombenSites,
+ helperModule.themeDetailSites(
+  {...detailWorld,theme:'feuerschrein'},{x:4,y:4}
+ ),
+ 'Katakomben nutzen denselben Standort-Filter wie andere Themen'
+);
+
 assert.equal(
  liveResources(),themeResources,
  'theme switching reuses GPU resources'

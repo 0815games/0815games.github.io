@@ -1,5 +1,22 @@
 # CHANGELOG – Chroniken der Schattengruft
 
+## v0.10.6 – 2026-11-28 – 3D in jeder Karte fertig: neue Monster-Figuren, Katakomben-Dekor
+
+- **3D-Figuren für alle Monster-Arten („3D war in jeder Karte nicht fertig"):**
+  Die 3D-Figuren-Factory hatte nur 6 von 12 Monster-Arten als echte Modelle;
+  alle weiteren wurden als flache 2D-Sticker in die 3D-Welt gesetzt. Jetzt
+  liegen 3D-Figuren für **Spinnen, Untote, Wraiths, Imps, Golems und Dämonen**
+  vor – mit der gleichen Animations-Schnittstelle (Laufen, Treffer-Reaktion,
+  HP-Balken, Elite-Ring). Die Elite-/Namensvarianten (Frost-Golem,
+  Asch-Kultist, Obsidian-Garde etc.) nutzen die Basis-Figuren und sind
+  automatisch abgedeckt. Die 3D-Ansicht ist damit in jeder Karte vollständig.
+- **Katakomben-Boden-Dekoration in 3D:** Die Katakomben (die häufigste Karte)
+  hatten bisher keine themenspezifischen Detailobjekte auf dem Boden – die
+  2D-Karte zeigt dort Altar-/Sarkophag-Fragmente. Die 3D-Ansicht setzt sie
+  jetzt als Sarkophag-Fragmente um; der Standort-Filter gilt einheitlich für
+  alle Themen.
+- **Version:** v0.10.5 → v0.10.6 (Cache-Revision 6).
+
 ## v0.10.5 – 2026-11-27 – 3D-Erkundung: restliche Karteninhalte in 3D umgesetzt
 
 - **Wanddekoration (Banner & Schilder):** Die 2D-Karte zeigt an den Wänden
