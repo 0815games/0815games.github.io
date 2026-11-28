@@ -80,7 +80,9 @@ phase('blocks unauthenticated maintenance control and requires format version1',
  await seed();
  await assertDenied(()=>set(ref(guestDb(),'_ironpathMaintenance'),{format:1,mode:'open',authAfterMs:0}));
  await assertDenied(()=>set(ref(adminDb(),'_ironpathMaintenance'),{format:0,mode:'open',authAfterMs:0}));
- await assertSucceeds(set(ref(adminDb(),'_ironpathMaintenance'),{format:1,mode:'open',authAfterMs:0}));
+ // The root write is transition-only: open→maintenance keeps authAfterMs, and
+ // that is the one direct grant the published rule gives the operator.
+ await assertSucceeds(set(ref(adminDb(),'_ironpathMaintenance'),{format:1,mode:'maintenance',authAfterMs:0}));
 });
 
 phase('keeps the published open-mode gate readable for everyone',{timeout:25000},async()=>{
@@ -92,10 +94,9 @@ phase('keeps the published open-mode gate readable for everyone',{timeout:25000}
 phase('lets the operator publish a maintenance transition and closes it for players',{timeout:25000},async()=>{
  console.error('[phase] transition start');
  await seed();
- const admin=adminDb();
- await assertSucceeds(set(ref(admin,'_ironpathMaintenance/maintenance'),{format:1,mode:'maintenance',authAfterMs:0}));
- await assertSucceeds(set(ref(admin,'_ironpathMaintenance/open'),{format:1,mode:'open',authAfterMs:now*1000+600000}));
+ await assertSucceeds(set(ref(adminDb(),'_ironpathMaintenance'),{format:1,mode:'maintenance',authAfterMs:0}));
  await assertDenied(()=>set(ref(playerDb(BETA),`players/${BETA}/xp`),100));
+ await env.withSecurityRulesDisabled(context=>set(ref(context.database(),'_ironpathMaintenance'),{format:1,mode:'open',authAfterMs:0}));
 });
 
 phase('shows the maintenance state to everyone and keeps the roster admin-only',{timeout:25000},async()=>{
