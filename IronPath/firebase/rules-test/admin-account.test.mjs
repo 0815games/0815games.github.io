@@ -34,6 +34,18 @@ async function assertDenied(run){
  // Emulator messages vary: 'Permission denied', 'permission_denied', …
  assert.match(outcome,/permission[ _]denied/i,`denial expected, got: ${outcome}`);
 }
+// Emit a GitHub annotation on any failure: the CI job log lives on a host the
+// sandbox cannot reach, annotations are the readable channel for diagnosis.
+function annotate(title,error){
+ const text=String(error&&error.stack||error).replace(/\r?\n/g,' | ');
+ console.error(`::error title=${title}::${text}`);
+}
+function phase(name,fn){
+ return test(name,async(...args)=>{
+  try{return await fn(...args);}
+  catch(error){annotate(name,error);throw error;}
+ });
+}
 const adminDb=()=>env.authenticatedContext(ADMIN,adminOptions).database();
 const playerDb=uid=>env.authenticatedContext(uid,authOptions).database();
 const guestDb=()=>env.unauthenticatedContext().database();
@@ -50,14 +62,16 @@ async function seed(){
 }
 
 before(async()=>{
- env=await initializeTestEnvironment({
-  projectId:'demo-ironpath',
-  database:{host:'127.0.0.1',port:9000,rules:readFileSync(testRulesetPath('../ADMIN-ACCOUNT-RULES-TO-PUBLISH.json'),'utf8')},
- });
+ try{
+  env=await initializeTestEnvironment({
+   projectId:'demo-ironpath',
+   database:{host:'127.0.0.1',port:9000,rules:readFileSync(testRulesetPath('../ADMIN-ACCOUNT-RULES-TO-PUBLISH.json'),'utf8')},
+  });
+ }catch(error){annotate('admin-account env init',error);throw error;}
 });
 after(async()=>{if(env)await env.cleanup();});
 
-test('blocks unauthenticated maintenance control and requires format version1',{timeout:25000},async()=>{
+phase('blocks unauthenticated maintenance control and requires format version1',{timeout:25000},async()=>{
  console.error('[phase] maintenance gate start');
  await seed();
  await assertDenied(()=>set(ref(guestDb(),'_ironpathMaintenance'),{format:1,mode:'open',authAfterMs:0}));
@@ -65,13 +79,13 @@ test('blocks unauthenticated maintenance control and requires format version1',{
  await assertSucceeds(set(ref(adminDb(),'_ironpathMaintenance'),{format:1,mode:'open',authAfterMs:0}));
 });
 
-test('keeps the published open-mode gate readable for everyone',{timeout:25000},async()=>{
+phase('keeps the published open-mode gate readable for everyone',{timeout:25000},async()=>{
  console.error('[phase] gate readable start');
  await seed();
  await assertSucceeds(get(ref(guestDb(),'_ironpathMaintenance')));
 });
 
-test('lets the operator publish a maintenance transition and closes it for players',{timeout:25000},async()=>{
+phase('lets the operator publish a maintenance transition and closes it for players',{timeout:25000},async()=>{
  console.error('[phase] transition start');
  await seed();
  const admin=adminDb();
@@ -80,7 +94,7 @@ test('lets the operator publish a maintenance transition and closes it for playe
  await assertDenied(()=>set(ref(playerDb(BETA),`players/${BETA}/xp`),100));
 });
 
-test('shows the maintenance state to everyone and keeps the roster admin-only',{timeout:25000},async()=>{
+phase('shows the maintenance state to everyone and keeps the roster admin-only',{timeout:25000},async()=>{
  console.error('[phase] roster read start');
  await seed();
  await assertSucceeds(get(ref(guestDb(),'_ironpathMaintenance/mode')));
@@ -90,7 +104,7 @@ test('shows the maintenance state to everyone and keeps the roster admin-only',{
  await assertSucceeds(get(ref(playerDb(BETA),`players/${BETA}`)));
 });
 
-test('gives the operator any XP while players stay monotone',{timeout:25000},async()=>{
+phase('gives the operator any XP while players stay monotone',{timeout:25000},async()=>{
  console.error('[phase] xp start');
  await seed();
  const admin=adminDb();
@@ -102,7 +116,7 @@ test('gives the operator any XP while players stay monotone',{timeout:25000},asy
  await assertDenied(()=>set(ref(beta,`players/${BETA}/xp`),900));
 });
 
-test('keeps names immutable for players but movable for the operator',{timeout:25000},async()=>{
+phase('keeps names immutable for players but movable for the operator',{timeout:25000},async()=>{
  console.error('[phase] name start');
  await seed();
  await assertDenied(()=>set(ref(playerDb(BETA),`players/${BETA}/name`),'BetaTest2'));
@@ -111,7 +125,7 @@ test('keeps names immutable for players but movable for the operator',{timeout:2
  await assertSucceeds(set(ref(admin,`players/${ALICE}/name`),'Richtlinie'));
 });
 
-test('keeps the gender immutable for players and swappable by the operator',{timeout:25000},async()=>{
+phase('keeps the gender immutable for players and swappable by the operator',{timeout:25000},async()=>{
  console.error('[phase] gender start');
  await seed();
  const beta=playerDb(BETA);
@@ -122,7 +136,7 @@ test('keeps the gender immutable for players and swappable by the operator',{tim
  await assertDenied(()=>set(ref(admin,`players/${BETA}/gender`),'sonstiges'));
 });
 
-test('writes operator skills in the V2 format and rejects broken strings',{timeout:25000},async()=>{
+phase('writes operator skills in the V2 format and rejects broken strings',{timeout:25000},async()=>{
  console.error('[phase] skills start');
  await seed();
  const admin=adminDb();
@@ -133,7 +147,7 @@ test('writes operator skills in the V2 format and rejects broken strings',{timeo
  await assertDenied(()=>set(ref(beta,`players/${BETA}/skills`),'v2;recon;1;0;1000000000000X'));
 });
 
-test('lets players read their own account but never a foreign one',{timeout:25000},async()=>{
+phase('lets players read their own account but never a foreign one',{timeout:25000},async()=>{
  console.error('[phase] own/foreign start');
  await seed();
  const beta=playerDb(BETA);
@@ -141,7 +155,7 @@ test('lets players read their own account but never a foreign one',{timeout:2500
  await assertDenied(()=>get(ref(beta,`players/${ALICE}`)));
 });
 
-test('keeps the live name-claim flow readable and writable for players',{timeout:25000},async()=>{
+phase('keeps the live name-claim flow readable and writable for players',{timeout:25000},async()=>{
  console.error('[phase] claim flow start');
  await seed();
  const beta=playerDb(BETA);
@@ -152,7 +166,7 @@ test('keeps the live name-claim flow readable and writable for players',{timeout
  await assertSucceeds(update(ref(beta,'characterNames/betatest'),{uid:BETA,name:'BetaTest',at:clock}));
 });
 
-test('lets the operator rename a reservation and release the old key',{timeout:25000},async()=>{
+phase('lets the operator rename a reservation and release the old key',{timeout:25000},async()=>{
  console.error('[phase] operator rename start');
  await seed();
  const admin=adminDb();
