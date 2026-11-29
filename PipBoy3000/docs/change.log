@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v14.0.41 (Einladungstest für Freunde, 2026-11-24)
+- [BETA] Testeinladungen zwischen bestätigten Freunden mit Annahme, Ablehnung, Rückzug, Ablauf und Beenden im Pip-Boy-Freundemenü. Die aktualisierten Datenbankregeln müssen separat veröffentlicht werden.
+- [HINWEIS] Der Einladungstest öffnet noch keine gemeinsame Welt und garantiert noch keine exklusive Truppbelegung; Status manuell aktualisieren.
+- [TEST] Einladungsregeln, echte Firebase-Clients und isolierte Gast-Speicherversuche abgesichert. Koop und sichere Gastwelt bleiben offen.
+
 ## v14.0.40 (Grundlage für den Zweiertrupp, 2026-11-24)
 - [BETA] Pip-Boy-Freundesansicht für Namensregistrierung, Anfragen und bestätigte Freunde; braucht separat veröffentlichte Beta-Regeln und ist nicht gleichbedeutend mit gemeinsamem Spielen.
 - [PLAN] Vereinbarte Mehrspieler-Regeln und offene Aufgaben für Freundschaft, Weltbeitritt, Kämpfe, Beute und Sicherheit dokumentiert. Gemeinsames Spielen ist noch nicht umgesetzt.

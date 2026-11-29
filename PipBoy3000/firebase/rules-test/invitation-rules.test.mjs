@@ -67,3 +67,9 @@ test('gleichzeitige Einladungen erzeugen höchstens einen offenen Vorgang', asyn
   const result = await Promise.allSettled([set(ref(alice,path),invite('alice','pending','A',end)),set(ref(bob,path),invite('bob','pending','B',end))]);
   assert.equal(result.filter(r => r.status === 'fulfilled').length, 1);
 });
+
+test('Bestätigter Test läuft ab und blockiert keine spätere Einladung', async () => {
+  await friends();
+  await env.withSecurityRulesDisabled(async context => set(ref(context.database(),path),invite('alice','accepted','A',Date.now()-1000)));
+  await assertSucceeds(set(ref(bob,path),invite('bob','pending','B',Date.now()+60000)));
+});

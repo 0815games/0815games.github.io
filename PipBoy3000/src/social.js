@@ -76,6 +76,44 @@ window.Social = {
         await Network.db.ref(`experimentalFriendPairs/${pair}`).set({sender:record.sender,status,session:ctx.session});
         this.nochAktiv(ctx);
     },
+    // Einladungstest: Die Zusage betritt noch keine Welt. Nur Statussignale,
+    // die Firebase-Regeln prüfen Freundschaft, Sitzung und Ablauf unabhängig.
+    einladungLaden: async function(other) {
+        const ctx = this.zugang(), path = `experimentalInvitations/${this.paar(ctx.uid, other)}`;
+        const values = await Promise.all(['sender','status','expiresAt'].map(k => Network.db.ref(`${path}/${k}`).once('value')));
+        this.nochAktiv(ctx);
+        const [sender,status,expiresAt] = values.map(s => s.val());
+        return {sender,status,expiresAt};
+    },
+    serverZeit: async function(ctx) {
+        const offset = (await Network.db.ref('.info/serverTimeOffset').once('value')).val();
+        this.nochAktiv(ctx);
+        if (typeof offset !== 'number' || !Number.isFinite(offset)) throw new Error('Serverzeit nicht verfügbar. Bitte Verbindung prüfen.');
+        return Date.now() + offset;
+    },
+    einladungSenden: async function(other) {
+        const ctx = this.zugang(), pair = this.paar(ctx.uid,other);
+        const friendship = await this.ladePaar(ctx.uid,other);
+        this.nochAktiv(ctx);
+        if (friendship.status !== 'accepted') throw new Error('Einladungen gehen nur an bestätigte Freunde.');
+        const now = await this.serverZeit(ctx);
+        const current = await this.einladungLaden(other);
+        this.nochAktiv(ctx);
+        if ((current.status === 'pending' || current.status === 'accepted') && current.expiresAt > now)
+            throw new Error('Für diesen Freund ist bereits ein Einladungstest offen.');
+        await Network.db.ref(`experimentalInvitations/${pair}`).set({sender:ctx.uid,status:'pending',expiresAt:Math.floor(now+90000),session:ctx.session});
+        this.nochAktiv(ctx);
+    },
+    einladungEntscheiden: async function(other, status) {
+        const ctx = this.zugang(), pair = this.paar(ctx.uid,other);
+        if (!['accepted','declined','cancelled','ended'].includes(status)) throw new Error('Ungültige Aktion.');
+        const current = await this.einladungLaden(other), now = await this.serverZeit(ctx);
+        this.nochAktiv(ctx);
+        if (!current.sender || !Number.isFinite(current.expiresAt) || current.expiresAt <= now)
+            throw new Error('Einladung abgelaufen. Bitte aktualisieren.');
+        await Network.db.ref(`experimentalInvitations/${pair}`).set({sender:current.sender,status,expiresAt:current.expiresAt,session:ctx.session});
+        this.nochAktiv(ctx);
+    },
     liste: async function() {
         const ctx = this.zugang();
         const index = (await Network.db.ref(`experimentalFriendIndex/${ctx.uid}`).once('value')).val() || {};

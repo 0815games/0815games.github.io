@@ -17,6 +17,11 @@
     aktiviereName: async () => { const d=read(); d.registered[user]=true; save(d); return names[user]; },
     sende: async name => { const d=read(); const other = Object.keys(names).find(id => names[id] === name); if (!other || !d.registered[other]) throw new Error('Kein registrierter Charakter mit diesem Namen gefunden.'); if (other === user) throw new Error('Du kannst dich nicht selbst hinzufügen.'); if (d.pair && ['pending','accepted'].includes(d.pair.status)) throw new Error('Anfrage oder Freundschaft besteht bereits.'); d.pair={sender:user,status:'pending'}; save(d); },
     entscheide: async (other,status) => { const d=read(); if (!d.pair) throw new Error('Anfrage nicht mehr vorhanden.'); const p=d.pair; const allowed = p.status === 'pending' && ((p.sender !== user && ['accepted','declined'].includes(status)) || (p.sender === user && status === 'cancelled')) || p.status === 'accepted' && status === 'removed'; if (!allowed) throw new Error('Aktion nicht möglich.'); p.status=status; save(d); },
+    zugang: () => ({}),
+    serverZeit: async () => Date.now(),
+    einladungLaden: async () => read().invitation || {},
+    einladungSenden: async () => { const d=read(); d.invitation={sender:user,status:'pending',expiresAt:Date.now()+90000}; save(d); },
+    einladungEntscheiden: async (_other,status) => { const d=read(); if(!d.invitation) throw new Error('Test nicht vorhanden.'); d.invitation.status=status; save(d); },
     liste: async () => { const d=read(), p=d.pair; if (!p || !['pending','accepted'].includes(p.status)) return []; const other=user === 'alice' ? 'bob' : 'alice'; return [{uid:other,sender:p.sender,status:p.status,name:names[other],online:true}]; }
   };
   document.getElementById('demo-user').onchange = e => { user=e.target.value; Network.myId=user; UI.renderFriends(); };

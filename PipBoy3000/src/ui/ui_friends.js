@@ -25,16 +25,21 @@ Object.assign(UI, {
             catch (e) {
                 const code = e && e.code;
                 melden(code === 'PERMISSION_DENIED' || code === 'permission-denied'
-                    ? 'Zugriff verweigert. Name bereits belegt, Sitzung geändert oder Beta-Regeln nicht aktiv.'
+                    ? 'Zugriff verweigert. Sitzung geändert, Aktion veraltet oder Beta-Regeln nicht aktiv.'
                     : (e && e.message) || 'Verbindung fehlgeschlagen.', true);
             } finally { busy = false; register.disabled = refresh.disabled = false; form.querySelector('button').disabled = false; }
         };
         const anzeigen = async () => {
             const eintraege = await Social.liste();
+            const serverNow = await Social.serverZeit(Social.zugang()).catch(() => null);
+            const invites = await Promise.all(eintraege.map(async e => {
+                if (e.status !== 'accepted') return null;
+                try { return await Social.einladungLaden(e.uid); } catch (_) { return {error:true}; }
+            }));
             if (!sichtbar()) return;
             list.replaceChildren();
             if (!eintraege.length) { melden('Noch keine Freunde oder offenen Anfragen.'); return; }
-            for (const eintrag of eintraege) {
+            for (const [index, eintrag] of eintraege.entries()) {
                 const row = document.createElement('section');
                 row.className = 'border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-center';
                 const beschreibung = document.createElement('div'); beschreibung.className = 'flex-1 min-w-[12rem]';
@@ -55,7 +60,29 @@ Object.assign(UI, {
                 };
                 if (eintrag.status === 'pending' && eintrag.sender !== Network.myId) { knopf('ANNEHMEN','accepted'); knopf('ABLEHNEN','declined'); }
                 else if (eintrag.status === 'pending') knopf('ZURÜCKZIEHEN','cancelled');
-                else if (eintrag.status === 'accepted') knopf('ENTFERNEN','removed');
+                else if (eintrag.status === 'accepted') {
+                    const invitation = invites[index];
+                    const note = document.createElement('span'); note.className = 'block text-xs text-green-300 mt-1';
+                    beschreibung.appendChild(note);
+                    const inviteButton = (label, action) => {
+                        const button = document.createElement('button'); button.type = 'button'; button.className = 'action-button text-sm'; button.textContent = label;
+                        button.onclick = () => running(async () => {
+                            if (action === 'send') await Social.einladungSenden(eintrag.uid);
+                            else await Social.einladungEntscheiden(eintrag.uid, action);
+                            await anzeigen();
+                        }, 'Einladungstest aktualisiert.');
+                        row.appendChild(button);
+                    };
+                    if (invitation && invitation.error || serverNow === null) {
+                        note.textContent = 'Einladungstest nicht verfügbar. Regeln oder Verbindung prüfen.';
+                    } else if (invitation && invitation.expiresAt > serverNow && invitation.status === 'pending') {
+                        if (invitation.sender === Network.myId) { note.textContent = 'TEST-EINLADUNG GESENDET'; inviteButton('ZURÜCKZIEHEN','cancelled'); }
+                        else { note.textContent = 'TEST-EINLADUNG ERHALTEN · KEIN WELTBEITRITT'; inviteButton('TEST ANNEHMEN','accepted'); inviteButton('ABLEHNEN','declined'); }
+                    } else if (invitation && invitation.expiresAt > serverNow && invitation.status === 'accepted') {
+                        note.textContent = 'TEST BESTÄTIGT · NOCH KEINE GEMEINSAME WELT'; inviteButton('TEST BEENDEN','ended');
+                    } else { note.textContent = 'Einladungstest verfügbar.'; inviteButton('TEST-EINLADUNG','send'); }
+                    knopf('ENTFERNEN','removed');
+                }
                 list.appendChild(row);
             }
             melden('Stand aktualisiert.');
