@@ -4,6 +4,16 @@
 
 export const RELEASED_PATCHES = [
   {
+    build: '20261129-alle1',
+    date: '2026-11-29',
+    items: [
+      {
+        de: 'Grafik für alle: Die neue Grafik ist jetzt im Spiel, ohne Zusatz in der Adresse. Rauch, Wasser, Staub beim Bauen, wehende Bäume und Gebäudeschatten gehören dazu.',
+        en: 'Graphics for everyone: the new graphics are now in the game, no address suffix needed. Smoke, water, dust when building, swaying trees and building shadows are included.',
+      },
+    ],
+  },
+  {
     build: '20261129-schatt1',
     date: '2026-11-29',
     items: [

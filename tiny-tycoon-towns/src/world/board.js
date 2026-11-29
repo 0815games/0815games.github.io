@@ -1,11 +1,11 @@
 // DOM-Brücke für die Weltansicht: Canvas, Kamera (Ziehen, Zoom), Tastatur, Animation.
 // Der Spielzustand kommt von außen (main.js). Diese Datei verändert ihn nie.
-import { toScreen } from './iso.js?v=20261129-schatt1';
-import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-schatt1';
-import { sizeOf } from '../domain/grid.js?v=20261129-schatt1';
+import { toScreen } from './iso.js?v=20261129-alle1';
+import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-alle1';
+import { sizeOf } from '../domain/grid.js?v=20261129-alle1';
 
-// Neue Grafik nur mit ?grafik=neu in der Adresse. Ohne Schalter bleibt alles wie bisher.
-const FANCY = typeof location !== 'undefined' && new URLSearchParams(location.search).get('grafik') === 'neu';
+// Neue Grafik ist für alle aktiv (Entscheidung nach Vorschau mit ?grafik=neu).
+const FANCY = true;
 
 const DRAG_PX = 6;
 const K_MIN = 0.45;
@@ -293,7 +293,7 @@ export function createBoard(container, opts) {
       dirty = true;
       if (reduce) drawOnce();
     },
-    /** Staubwolke über einer frisch gebauten Kachel (nur ?grafik=neu, nicht bei reduzierter Bewegung). */
+    /** Staubwolke über einer frisch gebauten Kachel (nicht bei reduzierter Bewegung). */
     dust(x, y) {
       if (!FANCY || reduce) return;
       const p = toScreen(x + 0.5, y + 0.5, 6);
