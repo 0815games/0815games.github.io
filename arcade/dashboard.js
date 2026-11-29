@@ -6,7 +6,7 @@
 
   const worlds = [...board.querySelectorAll('.world-node')];
   const themeButtons = [...document.querySelectorAll('[data-atlas-theme-choice]')];
-  const themes = new Set(['atlas', 'orbit', 'field']);
+  const themes = new Set(['atlas', 'arcade', 'dossier', 'terminal', 'cinema']);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   function setTheme(theme, persist = true) {

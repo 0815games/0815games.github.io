@@ -16,14 +16,14 @@ assert.equal((html.match(/class="world-node world-/g) || []).length, 4, 'alle vi
 assert.ok(!/<iframe\b/i.test(html), 'Spiele werden direkt geöffnet und nicht eingebettet');
 assert.ok(!fs.existsSync(path.join(root, '2')), 'die frühere Testversion /2 ist entfernt');
 assert.ok(!html.includes('/2/'), 'die Startseite verweist nicht mehr auf eine separate Testversion');
-assert.match(html, /data-dashboard-version="4\.1\.0"/);
+assert.match(html, /data-dashboard-version="4\.2\.0"/);
 assert.match(html, /<title>0815 Games — Spielwelten-Atlas<\/title>/);
-assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=4\.1\.0"/);
-assert.match(html, /arcade\/dashboard\.css\?v=4\.1\.0/);
-assert.match(html, /arcade\/dashboard\.js\?v=4\.1\.0/);
+assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=4\.2\.0"/);
+assert.match(html, /arcade\/dashboard\.css\?v=4\.2\.0/);
+assert.match(html, /arcade\/dashboard\.js\?v=4\.2\.0/);
 assert.match(html, /data-atlas-theme="atlas"/);
-assert.equal((html.match(/data-atlas-theme-choice=/g) || []).length, 3, 'oben rechts stehen drei Designvarianten zum Umschalten');
-for (const theme of ['atlas', 'orbit', 'field']) assert.ok(html.includes(`data-atlas-theme-choice="${theme}"`), `Designvariante ${theme} ist auswählbar`);
+assert.equal((html.match(/data-atlas-theme-choice=/g) || []).length, 5, 'oben rechts stehen fünf Designvarianten zum Umschalten');
+for (const theme of ['atlas', 'arcade', 'dossier', 'terminal', 'cinema']) assert.ok(html.includes(`data-atlas-theme-choice="${theme}"`), `Designvariante ${theme} ist auswählbar`);
 assert.ok(!html.includes('mobile-fullscreen.css'));
 assert.ok(!html.includes('href=""'), 'keine leeren Stylesheet-Links');
 assert.match(html, /id="atlas-board"/);
@@ -51,8 +51,12 @@ assert.match(css, /pointer:coarse/);
 assert.match(css, /prefers-reduced-motion:reduce/);
 assert.match(css, /\.world-node:hover/);
 assert.match(css, /\.atlas-board\.is-launching/);
-assert.match(css, /body\[data-atlas-theme="orbit"\]/);
-assert.match(css, /body\[data-atlas-theme="field"\]/);
+for (const theme of ['arcade', 'dossier', 'terminal', 'cinema']) {
+  assert.match(css, new RegExp(`body\\[data-atlas-theme="${theme}"\\]`), `${theme} besitzt eigene Layoutregeln`);
+}
+assert.match(css, /data-focus="towns"/);
+assert.match(css, /grid-template-rows:repeat\(4,minmax\(0,1fr\)\)/, 'Terminal zeigt eine vierzeilige Listenansicht');
+assert.match(css, /\.world-pipboy\{grid-column:1;grid-row:1\/4\}/, 'Cinema zeigt eine große Feature-Kachel mit Nebenangeboten');
 assert.match(css, /route-arrive/);
 assert.match(css, /url\('\.\.\/IronPath\/assets\/fonts\/black-ops-one\.woff2'\)/);
 assert.ok(fs.existsSync(path.join(root, 'IronPath/assets/fonts/black-ops-one.woff2')));
@@ -83,11 +87,11 @@ for (const iconPath of ['arcade/icons/apple-touch-icon.png', 'arcade/icons/favic
   assert.ok(fs.existsSync(path.join(root, iconPath)), `iOS-/Browser-Icon vorhanden: ${iconPath}`);
 }
 
-assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}4\.1\.0`/);
-assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=4\.1\.0/);
-assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=4\.1\.0/);
+assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}4\.2\.0`/);
+assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=4\.2\.0/);
+assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=4\.2\.0/);
 assert.ok(!serviceWorker.includes('mobile-fullscreen.css'));
 assert.match(serviceWorker, /\.\/IronPath\/assets\/fonts\/black-ops-one\.woff2/);
 assert.match(serviceWorker, /\.\/arcade\/art\/schattengruft-artwork\.jpg/);
 assert.match(serviceWorker, /caches\.open\(CACHE_NAME\)/);
-console.log('Dashboard-Tests bestanden: vier Atlas-Welten, drei umschaltbare Designs, responsive Ansicht und PWA-Shell.');
+console.log('Dashboard-Tests bestanden: vier Spielwelten, fünf Layouts, responsive Ansicht und PWA-Shell.');
