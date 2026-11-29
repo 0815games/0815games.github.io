@@ -48,8 +48,10 @@ Wiederherstellungsverfahren geklärt und getestet sind.
 Zusätzlich: Der isolierte Entwurf erprobt einen Zustandsautomaten für ein
 Account-Paar (Anfrage, Annahme/Ablehnung, Rückzug und Entfernen). Er ist noch
 nicht produktionsreif: Es fehlt eine datensparsame, zuverlässige Inbox/Indexierung
-für beide Seiten und eine sichere Bindung an die aktive Sitzung bei
-Sitzungsübernahme. Es gibt noch keinen Spielclient oder Freundesliste.
+für beide Seiten, ein Wiederverbindungsprotokoll und eine durchgehende Prüfung
+der Sitzungsübernahme im echten Client. Der Entwurf prüft den aktuellen
+Sitzungsmarker bei Änderungen, ohne ihn an die andere Seite offenzulegen.
+Es gibt noch keinen Spielclient oder Freundesliste.
 
 - [ ] Verlässliches, eindeutig zuordenbares und datensparsames Namensverzeichnis
       entwerfen; bestehende Namen und mehrere Charaktere je Account beachten.
