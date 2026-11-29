@@ -1,4 +1,4 @@
-# 0815 Games — Spielwelten-Atlas 5.0.0
+# 0815 Games — Spielwelten-Atlas 5.1.0
 
 Die Startseite bietet fünf eigenständige Art-Directions für dieselben vier direkt erreichbaren Spielwelten. Nicht nur Farben, sondern Komposition, Typografie, Oberflächen, Bewegungen und Interaktionsfeedback unterscheiden sich: Kartenatlas, Neon-Arcade-Automat, redaktionelle Expeditionsakten, phosphorgrünes Terminal und Cinema-Posterwand. Die Auswahl oben rechts wird im Browser gespeichert.
 
