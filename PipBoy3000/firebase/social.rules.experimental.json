@@ -17,11 +17,13 @@
     },
     "experimentalSocialNames": {
       "$name": {
-        ".read": "auth != null && (!data.exists() || (root.child('saves').child(data.child('uid').val()).child(data.child('slot').val()).child('playerName').val() === $name && root.child('saves').child(data.child('uid').val()).child(data.child('slot').val()).child('_deleted').val() !== true))",
         ".write": "auth != null && newData.exists() && (!data.exists() || data.child('uid').val() === auth.uid)",
         ".validate": "newData.hasChildren(['uid', 'slot', 'session']) && newData.child('uid').isString() && newData.child('uid').val() === auth.uid && newData.child('slot').isString() && (newData.child('slot').val() === '0' || newData.child('slot').val() === '1' || newData.child('slot').val() === '2' || newData.child('slot').val() === '3' || newData.child('slot').val() === '4') && newData.child('session').isString() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val() && root.child('saves').child(auth.uid).child(newData.child('slot').val()).child('playerName').val() === $name && root.child('saves').child(auth.uid).child(newData.child('slot').val()).child('_deleted').val() !== true",
         "$other": {
           ".validate": "$other === 'uid' || $other === 'slot' || $other === 'session'"
+        },
+        "uid": {
+          ".read": "auth != null && (!data.parent().exists() || (root.child('saves').child(data.parent().child('uid').val()).child(data.parent().child('slot').val()).child('playerName').val() === $name && root.child('saves').child(data.parent().child('uid').val()).child(data.parent().child('slot').val()).child('_deleted').val() !== true))"
         }
       }
     },

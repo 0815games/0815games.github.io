@@ -29,9 +29,12 @@ async function vorbereiten(db, uid, id, slot, name) {
 test('Namenseintrag benötigt eigenen gespeicherten Charakter und aktuelle Sitzung', async () => {
   await vorbereiten(alice, 'alice', 'A', '0', 'ADA');
   await assertSucceeds(set(ref(alice,'experimentalSocialNames/ADA'), profile('alice','0','A')));
-  assert.equal((await assertSucceeds(get(ref(bob,'experimentalSocialNames/ADA')))).val().uid, 'alice');
-  await assertFails(get(ref(anon,'experimentalSocialNames/ADA')));
+  assert.equal((await assertSucceeds(get(ref(bob,'experimentalSocialNames/ADA/uid')))).val(), 'alice');
+  await assertFails(get(ref(anon,'experimentalSocialNames/ADA/uid')));
   await assertFails(get(ref(bob,'experimentalSocialNames')));
+  await assertFails(get(ref(bob,'experimentalSocialNames/ADA')));
+  await assertFails(get(ref(bob,'experimentalSocialNames/ADA/session')));
+  await assertFails(get(ref(bob,'experimentalSocialNames/ADA/slot')));
   await assertFails(set(ref(alice,'experimentalSocialNames/FALSCH'), profile('alice','0','A')));
   await assertFails(set(ref(alice,'experimentalSocialNames/ADA'), profile('bob','0','A')));
   await assertFails(set(ref(alice,'experimentalSocialNames/ADA'), {...profile('alice','0','A'), email:'nicht erlaubt'}));
@@ -51,9 +54,9 @@ test('veralteter Charaktereintrag ist nach Löschen oder Ersetzen nicht mehr les
   await vorbereiten(alice,'alice','A','0','ADA');
   await assertSucceeds(set(ref(alice,'experimentalSocialNames/ADA'), profile('alice','0','A')));
   await assertSucceeds(set(ref(alice,'saves/alice/0'), {_session:'A',_deleted:true}));
-  await assertFails(get(ref(bob,'experimentalSocialNames/ADA')));
+  await assertFails(get(ref(bob,'experimentalSocialNames/ADA/uid')));
   await assertSucceeds(set(ref(alice,'saves/alice/0'), {_session:'A',playerName:'BEA'}));
-  await assertFails(get(ref(bob,'experimentalSocialNames/ADA')));
+  await assertFails(get(ref(bob,'experimentalSocialNames/ADA/uid')));
   await assertSucceeds(set(ref(alice,'experimentalSocialNames/BEA'), profile('alice','0','A')));
 });
 
@@ -62,9 +65,22 @@ test('Sitzungswechsel sperrt alte Marker; fünf Slots können ein Konto abbilden
   await assertSucceeds(set(ref(alice,'saves/alice/4'), {_session:'A',playerName:'BEA'}));
   await assertSucceeds(set(ref(alice,'experimentalSocialNames/ADA'), profile('alice','0','A')));
   await assertSucceeds(set(ref(alice,'experimentalSocialNames/BEA'), profile('alice','4','A')));
-  assert.equal((await get(ref(bob,'experimentalSocialNames/ADA'))).val().uid, (await get(ref(bob,'experimentalSocialNames/BEA'))).val().uid);
+  assert.equal((await get(ref(bob,'experimentalSocialNames/ADA/uid'))).val(), (await get(ref(bob,'experimentalSocialNames/BEA/uid'))).val());
   await assertSucceeds(set(ref(alice,'sessions/alice'), session('B')));
   await assertFails(set(ref(alice,'experimentalSocialNames/ADA'), profile('alice','0','A')));
   await assertSucceeds(set(ref(alice,'experimentalSocialNames/ADA'), profile('alice','0','B')));
   await assertFails(set(ref(alice,'experimentalSocialNames/BEA'), profile('alice','5','B')));
+});
+
+
+test('gleichzeitige Ansprüche erzeugen genau einen Eigentümer', async () => {
+  await vorbereiten(alice,'alice','A','0','ADA');
+  await vorbereiten(bob,'bob','B','0','ADA');
+  const ergebnisse = await Promise.allSettled([
+    set(ref(alice,'experimentalSocialNames/ADA'), profile('alice','0','A')),
+    set(ref(bob,'experimentalSocialNames/ADA'), profile('bob','0','B'))
+  ]);
+  assert.equal(ergebnisse.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(ergebnisse.filter(r => r.status === 'rejected').length, 1);
+  assert.ok(['alice','bob'].includes((await get(ref(alice,'experimentalSocialNames/ADA/uid'))).val()));
 });

@@ -36,7 +36,8 @@ keine Geräte- oder Produktionsabnahme.
 
 Vorarbeit: `firebase/social.rules.experimental.json` und
 `firebase/rules-test/social-rules.test.mjs` untersuchen Namensbindung an einen
-Speicherslot und die aktuelle Sitzung. Sie sind ausdrücklich **kein**
+Speicherslot und die aktuelle Sitzung; Suche liest nur die zugeordnete UID,
+nicht den Sitzungsmarker. Sie sind ausdrücklich **kein**
 Produktivregelwerk und keine fertige Freundesfunktion. Offene Probleme: alte
 oder frei gewordene Namen lassen sich noch nicht sicher freigeben; Namenssuche
 ist exakt und ohne Behandlung vorhandener Sonderzeichen; selbst manipulierte
