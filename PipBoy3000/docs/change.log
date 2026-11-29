@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## v14.0.43 (Freundemenü aktualisiert sich selbst, 2026-11-24)
+- [FREUNDE] Das geöffnete Freundemenü aktualisiert Anfragen und Test-Einladungen alle zehn Sekunden; manuelle Aktualisierung bleibt möglich. Unveränderte Einträge behalten den Tastaturfokus.
+- [TEST] Automatische Aktualisierung, ablaufende Einladungen und Schutz gegen verspätete Antworten beim Verlassen geprüft. Kein Weltbeitritt oder gemeinsamer Kampf.
+
 ## v14.0.42 (Freundemenü repariert, 2026-11-24)
 - [FIX] Fehlerhafter Aufruf einer nicht vorhandenen Menüfunktion beim Wechsel auf Freunde und andere Ansichten entfernt; das Menü wird weiterhin beim Ansichtswechsel geschlossen.
 - [TEST] Burger-Menü-Klicks einschließlich Freunde erfassen jetzt auch Laufzeitfehler statt sie durch die stumme Testkonsole zu übersehen.

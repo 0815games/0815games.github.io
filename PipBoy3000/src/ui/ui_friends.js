@@ -1,6 +1,10 @@
 // UI der Freundschafts-Beta. Fremde Daten werden ausschließlich als Text
 // eingesetzt; Spiel- und Firebase-Berechtigung bleiben unabhängig von der UI.
 Object.assign(UI, {
+    stopFriendsRefresh: function() {
+        if (this._friendsRefreshStop) this._friendsRefreshStop();
+        this._friendsRefreshStop = null;
+    },
     renderFriends: function() {
         const message = document.getElementById('friends-message');
         const list = document.getElementById('friends-list');
@@ -9,9 +13,11 @@ Object.assign(UI, {
         const form = document.getElementById('friends-search');
         const name = document.getElementById('friends-name');
         if (!message || !list || !register || !refresh || !form || !name) return;
+        this.stopFriendsRefresh();
         const ctxState = Game.state;
-        const sichtbar = () => Game.state === ctxState && Game.state && Game.state.view === 'friends' && message.isConnected;
-        let busy = false;
+        let disposed = false, busy = false, polling = false, revision = 0, lastSignature = null, autoFehler = false;
+        const sichtbar = () => !disposed && Game.state === ctxState && Game.state && Game.state.view === 'friends' && message.isConnected;
+
         const melden = (text, fehler = false) => {
             if (!sichtbar()) return;
             message.textContent = text;
@@ -29,19 +35,33 @@ Object.assign(UI, {
                     : (e && e.message) || 'Verbindung fehlgeschlagen.', true);
             } finally { busy = false; register.disabled = refresh.disabled = false; form.querySelector('button').disabled = false; }
         };
-        const anzeigen = async () => {
+        const anzeigen = async (automatic = false) => {
+            const callRevision = ++revision;
             const eintraege = await Social.liste();
             const serverNow = await Social.serverZeit(Social.zugang()).catch(() => null);
             const invites = await Promise.all(eintraege.map(async e => {
                 if (e.status !== 'accepted') return null;
                 try { return await Social.einladungLaden(e.uid); } catch (_) { return {error:true}; }
             }));
-            if (!sichtbar()) return;
+            if (!sichtbar() || callRevision !== revision || (automatic && busy)) return;
+            const signature = JSON.stringify([eintraege, invites, serverNow === null,
+                invites.map(i => !!(i && i.expiresAt > serverNow))]);
+            if (automatic && signature === lastSignature) {
+                if (autoFehler) { autoFehler = false; melden('Verbindung wiederhergestellt.'); }
+                return;
+            }
+            autoFehler = false;
+            lastSignature = signature;
+            const focused = list.contains(document.activeElement) ? document.activeElement : null;
+            const focusedRow = focused && focused.closest('section');
+            const focusedUid = focusedRow && focusedRow.dataset.friendUid;
+            const focusedText = focused && focused.textContent;
             list.replaceChildren();
-            if (!eintraege.length) { melden('Noch keine Freunde oder offenen Anfragen.'); return; }
+            if (!eintraege.length) { if (focused) refresh.focus(); melden('Noch keine Freunde oder offenen Anfragen.'); return; }
             for (const [index, eintrag] of eintraege.entries()) {
                 const row = document.createElement('section');
                 row.className = 'border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-center';
+                row.dataset.friendUid = eintrag.uid;
                 const beschreibung = document.createElement('div'); beschreibung.className = 'flex-1 min-w-[12rem]';
                 const titel = document.createElement('strong'); titel.className = 'block text-green-300';
                 titel.textContent = eintrag.name;
@@ -85,7 +105,12 @@ Object.assign(UI, {
                 }
                 list.appendChild(row);
             }
-            melden('Stand aktualisiert.');
+            if (focusedUid) {
+                const row = [...list.children].find(el => el.dataset.friendUid === focusedUid);
+                const next = row && [...row.querySelectorAll('button')].find(b => b.textContent === focusedText);
+                (next || refresh).focus();
+            }
+            if (!automatic) melden('Stand aktualisiert.');
         };
         register.onclick = () => running(async () => { const registriert = await Social.aktiviereName(); melden(`Name registriert: ${registriert}`); });
         refresh.onclick = () => running(anzeigen);
@@ -95,5 +120,16 @@ Object.assign(UI, {
             running(async () => { await Social.sende(wert); name.value = ''; await anzeigen(); }, 'Anfrage gesendet.');
         };
         running(anzeigen);
+        // Nur solange die Ansicht sichtbar ist, nie parallele Polls starten.
+        // Manuelle Aktionen haben Vorrang vor verzögerten automatischen Antworten.
+        const timer = setInterval(async () => {
+            if (!sichtbar()) { this.stopFriendsRefresh(); return; }
+            if (busy || polling) return;
+            polling = true;
+            try { await anzeigen(true); }
+            catch (_) { if (sichtbar() && !busy) { autoFehler = true; melden('Aktualisierung fehlgeschlagen. Bitte Verbindung prüfen oder erneut aktualisieren.', true); } }
+            finally { polling = false; }
+        }, 10000);
+        this._friendsRefreshStop = () => { disposed = true; ++revision; clearInterval(timer); };
     }
 });

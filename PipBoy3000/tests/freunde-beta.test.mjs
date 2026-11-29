@@ -138,3 +138,39 @@ test('Freundemenü erklärt Einladungstest ohne Weltbeitritt und bietet Annahme'
   [...list.querySelectorAll('button')].find(b=>b.textContent==='TEST ANNEHMEN').click();
   await new Promise(resolve=>setTimeout(resolve,0)); assert.equal(action,'accepted'); dom.window.close();
 });
+
+test('Freundesansicht aktualisiert Einladungen automatisch und beendet den Timer', async () => {
+  const {w,dom,write} = setup(); write('.info/serverTimeOffset',0);
+  w.document.body.innerHTML=readFileSync(root+'templates/friends.html','utf8');
+  const entries=[{uid:'bob',sender:'alice',status:'accepted',name:'BEA',online:true}];
+  let invite = {sender:null,status:null,expiresAt:null}, tick, stopped = false;
+  w.setInterval=(fn,ms)=>{assert.equal(ms,10000); tick=fn; return 123;};
+  w.clearInterval=id=>{assert.equal(id,123);stopped=true;};
+  w.Social.liste=async()=>entries;
+  w.Social.einladungLaden=async()=>invite;
+  w.UI.renderFriends(); await new Promise(resolve=>setTimeout(resolve,0));
+  const list=w.document.getElementById('friends-list');
+  const button=[...list.querySelectorAll('button')].find(b=>b.textContent==='TEST-EINLADUNG');
+  assert.ok(button); button.focus(); await tick();
+  assert.equal(w.document.activeElement,button,'unveränderte Ansicht darf Fokus nicht verlieren');
+  invite={sender:'bob',status:'pending',expiresAt:Date.now()+60000};
+  await tick(); assert.match(list.textContent,/TEST-EINLADUNG ERHALTEN/);
+  assert.equal(w.document.activeElement,w.document.getElementById('friends-refresh'));
+  invite.expiresAt=Date.now()-1;
+  await tick(); assert.match(list.textContent,/Einladungstest verfügbar/);
+  assert.ok([...list.querySelectorAll('button')].some(b=>b.textContent==='TEST-EINLADUNG'));
+  w.UI.stopFriendsRefresh(); assert.equal(stopped,true);
+  dom.window.close();
+});
+
+test('Verspätete Aktualisierung nach Verlassen der Ansicht verändert keine Oberfläche', async () => {
+  const {w,dom,write}=setup(); write('.info/serverTimeOffset',0);
+  w.document.body.innerHTML=readFileSync(root+'templates/friends.html','utf8');
+  let tick, resolvePoll; w.setInterval=fn=>{tick=fn;return 8;}; w.clearInterval=()=>{};
+  let n=0; w.Social.liste=async()=>{n++; if(n===1)return []; return new Promise(r=>{resolvePoll=r;});};
+  w.UI.renderFriends(); await new Promise(resolve=>setTimeout(resolve,0));
+  const list=w.document.getElementById('friends-list'); const pending=tick();
+  w.UI.stopFriendsRefresh(); w.Game.state.view='map';
+  resolvePoll([{uid:'bob',sender:'bob',status:'pending',name:'BEA'}]); await pending;
+  assert.equal(list.children.length,0); dom.window.close();
+});

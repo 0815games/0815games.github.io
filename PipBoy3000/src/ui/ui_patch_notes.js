@@ -33,6 +33,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.43',
+    datum: '2026-11-24',
+    title: 'Freundemenü aktualisiert sich selbst',
+    punkte: [
+      'Im geöffneten Freundemenü aktualisieren sich Anfragen und Test-Einladungen alle zehn Sekunden automatisch; AKTUALISIEREN bleibt für eine sofortige Prüfung verfügbar.',
+      'Einladungstests öffnen noch keine gemeinsame Welt. Die Onlineanzeige kann weiterhin nachlaufen.'
+    ]
+  },
+  {
     version: '14.0.42',
     datum: '2026-11-24',
     title: 'Freundemenü repariert',

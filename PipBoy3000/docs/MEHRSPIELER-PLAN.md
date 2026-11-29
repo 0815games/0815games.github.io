@@ -53,7 +53,7 @@ autoritativer Hinweis; der Paarstatus bleibt die einzige Entscheidungsquelle.
 Nach abgebrochenem Versand repariert erneutes Aktualisieren ausstehende Hinweise.
 Die Betreiberin oder der Betreiber veröffentlicht die Regeln selbst;
 die Regeln sind nicht automatisch live. Vorher ein Datenbank-Backup anlegen. Die Zeitübersicht der Presence kann
-bis zu zwei Minuten verzögert sein; Aktualisieren ist manuell.
+bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert sich regelmäßig.
 
 - [ ] Verlässliches, eindeutig zuordenbares und datensparsames Namensverzeichnis
       entwerfen; bestehende Namen und mehrere Charaktere je Account beachten.
@@ -66,7 +66,7 @@ bis zu zwei Minuten verzögert sein; Aktualisieren ist manuell.
       Rate-Limits vor produktiver Freigabe lösen.
 - [ ] Account-/Charakterwechsel, Logout und verwaiste Presence mit zwei echten
       Geräten prüfen. Online-Status derzeit nur näherungsweise (bis zu zwei
-      Minuten Verzögerung) und manuell aktualisiert; Datenschutz und gewünschte
+      Minuten Verzögerung) und nur bei geöffnetem Menü regelmäßig aktualisiert; Datenschutz und gewünschte
       Echtzeit-Aktualisierung vor Produktivfreigabe prüfen.
 - [ ] Geräteabnahme für Pip-Boy-Freundesmenü auf Mobilgerät und Desktop;
       Tastatur, Offline-Zustände und Verbindungsabbrüche im echten Spiel prüfen.
