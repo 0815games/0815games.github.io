@@ -65,6 +65,8 @@ Object.assign(UI, {
         const refresh = document.getElementById('friends-refresh');
         const form = document.getElementById('friends-search');
         const name = document.getElementById('friends-name');
+        const activeTeam = document.getElementById('friends-team-active');
+        const releaseTeam = document.getElementById('friends-team-release');
         const preview = document.getElementById('friends-preview');
         const previewStatus = document.getElementById('friends-preview-status');
         const previewCanvas = document.getElementById('friends-preview-canvas');
@@ -138,13 +140,18 @@ Object.assign(UI, {
                 if (e.status !== 'accepted') return null;
                 try { return await Social.einladungLaden(e.uid); } catch (_) { return {error:true}; }
             }));
+            let ownTeam = null;
+            if (serverNow !== null && typeof Social.truppLease === 'function') {
+                try { ownTeam = await Social.truppLease(Network.myId,serverNow); } catch (_) { /* manuell erneut versuchen */ }
+            }
             const teams = await Promise.all(eintraege.map(async (e,i) => {
                 if (e.status !== 'accepted' || !invites[i] || invites[i].status !== 'accepted' || serverNow === null || invites[i].expiresAt <= serverNow) return null;
                 try { return await Social.truppStatus(e.uid,invites[i],serverNow); } catch (_) { return {status:'error'}; }
             }));
             if (!sichtbar() || callRevision !== revision || (automatic && busy)) return;
+            if (activeTeam) activeTeam.hidden = !ownTeam || ownTeam.state !== 'held';
             if (previewHost && !eintraege.some((e,i) => e.uid === previewHost && e.status === 'accepted' && invites[i] && invites[i].status === 'accepted' && invites[i].sender === previewHost && invites[i].expiresAt > serverNow)) closePreview();
-            const signature = JSON.stringify([eintraege, invites, teams, serverNow === null,
+            const signature = JSON.stringify([eintraege, invites, teams, ownTeam, serverNow === null,
                 invites.map(i => !!(i && i.expiresAt > serverNow))]);
             if (automatic && signature === lastSignature) {
                 if (autoFehler) { autoFehler = false; melden('Verbindung wiederhergestellt.'); }
@@ -188,7 +195,7 @@ Object.assign(UI, {
                         const button = document.createElement('button'); button.type = 'button'; button.className = 'action-button text-sm'; button.textContent = label;
                         button.onclick = () => running(async () => {
                             if (action === 'send') await Social.einladungSenden(eintrag.uid);
-                            else await Social.einladungEntscheiden(eintrag.uid, action);
+                            else { if (action === 'ended') await Social.truppVerlassen(eintrag.uid); await Social.einladungEntscheiden(eintrag.uid, action); }
                             await anzeigen();
                         }, 'Einladungstest aktualisiert.');
                         row.appendChild(button);
@@ -230,6 +237,7 @@ Object.assign(UI, {
             }
             if (!automatic) melden('Stand aktualisiert.');
         };
+        if (releaseTeam) releaseTeam.onclick = () => running(async () => { await Social.truppVerlassen(); await anzeigen(); }, 'Reservierung gelöst.');
         register.onclick = () => running(async () => { const registriert = await Social.aktiviereName(); melden(`Name registriert: ${registriert}`); });
         refresh.onclick = () => running(anzeigen);
         form.onsubmit = event => {

@@ -290,3 +290,16 @@ test('Freundemenü bietet echte gegenseitige Reservierung ausdrücklich ohne Wel
   assert.match(list.textContent,/WARTE AUF FREUND/); assert.match(list.textContent,/NOCH KEINE GEMEINSAME WELT/);
   dom.window.close();
 });
+
+test('Reservierung bleibt auch nach Einladungsende löschbar und Logout gibt bekannte Reservierung frei', async () => {
+  const {w,dom,read,write}=setup();
+  write('experimentalTeamLeases/alice',{peer:'bob',state:'held',until:Date.now()+60000,session:'A'});
+  await w.Social.truppVerlassen('carol'); assert.equal(read('experimentalTeamLeases/alice/state'),'held');
+  await w.Social.truppVerlassen('bob'); assert.equal(read('experimentalTeamLeases/alice/state'),'released');
+  const until=Date.now()+60000;
+  write('experimentalTeamLeases/alice',{peer:'bob',state:'held',until,session:'A'});
+  w.Social._teamReservation={uid:'alice',session:'A',peer:'bob',until};
+  await w.Social.truppBeimLogoutFreigeben();
+  assert.equal(read('experimentalTeamLeases/alice/state'),'released'); assert.equal(w.Social._teamReservation,null);
+  dom.window.close();
+});

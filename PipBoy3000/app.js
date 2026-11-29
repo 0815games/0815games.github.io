@@ -1521,6 +1521,78 @@
       await Network.db.ref(`experimentalInvitations/${pair}`).set({ sender: current.sender, status, expiresAt: current.expiresAt, session: ctx.session });
       this.nochAktiv(ctx);
     },
+    // Zeitlich begrenzte Trupp-Reservierung. Gegenseitige Reservierungen sind
+    // Voraussetzung für "bereit"; sie betreten noch keine gemeinsame Welt.
+    truppLease: async function(uid, now) {
+      const ctx = this.zugang();
+      if (uid !== ctx.uid) this.paar(ctx.uid, uid);
+      const path = `experimentalTeamLeases/${uid}`;
+      const read = async (key) => (await Network.db.ref(`${path}/${key}`).once("value")).val();
+      const [state, until] = await Promise.all(["state", "until"].map(read));
+      this.nochAktiv(ctx);
+      if (state !== "held" || !Number.isFinite(until) || until <= now) return { state: "free" };
+      const peer = await read("peer");
+      const session = uid === ctx.uid ? await read("session") : null;
+      this.nochAktiv(ctx);
+      return { state, until, peer, session };
+    },
+    truppStatus: async function(other, invitation, now) {
+      const ctx = this.zugang();
+      this.paar(ctx.uid, other);
+      if (!invitation || invitation.status !== "accepted" || invitation.expiresAt <= now) return { status: "inactive" };
+      const own = await this.truppLease(ctx.uid, now);
+      this.nochAktiv(ctx);
+      if (own.state === "held" && own.session !== ctx.session) return { status: "old", reserved: true };
+      if (own.state === "held") this._teamReservation = { uid: ctx.uid, session: ctx.session, peer: own.peer, until: own.until };
+      if (own.state === "held" && (own.peer !== other || own.until !== invitation.expiresAt)) return { status: "own-busy", reserved: true };
+      let remote;
+      try {
+        remote = await this.truppLease(other, now);
+      } catch (e) {
+        if (e && (e.code === "PERMISSION_DENIED" || e.code === "permission-denied")) return { status: "peer-busy", reserved: own.state === "held" };
+        throw e;
+      }
+      this.nochAktiv(ctx);
+      if (remote.state === "held" && (remote.peer !== ctx.uid || remote.until !== invitation.expiresAt)) return { status: "peer-busy", reserved: own.state === "held" };
+      if (own.state === "held") {
+        this._teamReservation = { uid: ctx.uid, session: ctx.session, peer: other, until: own.until };
+        return { status: remote.state === "held" ? "ready" : "waiting" };
+      }
+      return { status: "available" };
+    },
+    truppReservieren: async function(other) {
+      const ctx = this.zugang(), invitation = await this.einladungLaden(other), now = await this.serverZeit(ctx);
+      const current = await this.truppStatus(other, invitation, now);
+      this.nochAktiv(ctx);
+      if (current.status !== "available") throw new Error(current.status === "inactive" ? "Test-Einladung ist abgelaufen." : "Truppreservierung nicht verfügbar. Bitte aktualisieren.");
+      const record = { peer: other, state: "held", until: invitation.expiresAt, session: ctx.session };
+      await Network.db.ref(`experimentalTeamLeases/${ctx.uid}`).set(record);
+      this.nochAktiv(ctx);
+      this._teamReservation = { uid: ctx.uid, session: ctx.session, peer: other, until: record.until };
+    },
+    truppVerlassen: async function(expectedPeer) {
+      const ctx = this.zugang(), path = `experimentalTeamLeases/${ctx.uid}`;
+      const keys = ["peer", "state", "until"];
+      const parts = await Promise.all(keys.map((k) => Network.db.ref(`${path}/${k}`).once("value")));
+      this.nochAktiv(ctx);
+      const [peer, state, until] = parts.map((p) => p.val());
+      if (state !== "held") {
+        this._teamReservation = null;
+        return;
+      }
+      if (expectedPeer && peer !== expectedPeer) return;
+      this.paar(ctx.uid, peer);
+      if (!Number.isFinite(until)) throw new Error("Ungültige Truppreservierung.");
+      await Network.db.ref(path).set({ peer, state: "released", until, session: ctx.session });
+      this.nochAktiv(ctx);
+      this._teamReservation = null;
+    },
+    truppBeimLogoutFreigeben: async function() {
+      const ctx = this.zugang(), record = this._teamReservation;
+      if (!record || record.uid !== ctx.uid || record.session !== ctx.session) return;
+      await Network.db.ref(`experimentalTeamLeases/${ctx.uid}`).set({ peer: record.peer, state: "released", until: record.until, session: ctx.session });
+      if (this._teamReservation === record) this._teamReservation = null;
+    },
     // Lesende Kartenvorschau: niemals Game.state des Gastes verändern.
     // Nur die vom Gastgeber tatsächlich sichtbaren Felder werden übertragen.
     vorschauSenden: async function(other, invitation, now) {
@@ -2085,6 +2157,10 @@
     logout: async function(msg, skipSave = false) {
       if (typeof this.stopFriendsRefresh === "function") this.stopFriendsRefresh();
       if (typeof this.stopSocialNotice === "function") this.stopSocialNotice();
+      if (typeof Social !== "undefined" && Social._teamReservation && !skipSave) {
+        await Promise.race([Social.truppBeimLogoutFreigeben().catch(() => {
+        }), new Promise((resolve) => setTimeout(resolve, 1e3))]);
+      }
       if (typeof this._cancelVaultCinematic === "function") this._cancelVaultCinematic();
       this.loginBusy = false;
       this.selectedSlot = -1;
@@ -9025,6 +9101,8 @@
       const refresh = document.getElementById("friends-refresh");
       const form = document.getElementById("friends-search");
       const name = document.getElementById("friends-name");
+      const activeTeam = document.getElementById("friends-team-active");
+      const releaseTeam = document.getElementById("friends-team-release");
       const preview = document.getElementById("friends-preview");
       const previewStatus = document.getElementById("friends-preview-status");
       const previewCanvas = document.getElementById("friends-preview-canvas");
@@ -9122,11 +9200,29 @@
             return { error: true };
           }
         }));
+        let ownTeam = null;
+        if (serverNow !== null && typeof Social.truppLease === "function") {
+          try {
+            ownTeam = await Social.truppLease(Network.myId, serverNow);
+          } catch (_) {
+          }
+        }
+        const teams = await Promise.all(eintraege.map(async (e, i) => {
+          if (e.status !== "accepted" || !invites[i] || invites[i].status !== "accepted" || serverNow === null || invites[i].expiresAt <= serverNow) return null;
+          try {
+            return await Social.truppStatus(e.uid, invites[i], serverNow);
+          } catch (_) {
+            return { status: "error" };
+          }
+        }));
         if (!sichtbar2() || callRevision !== revision || automatic && busy) return;
+        if (activeTeam) activeTeam.hidden = !ownTeam || ownTeam.state !== "held";
         if (previewHost && !eintraege.some((e, i) => e.uid === previewHost && e.status === "accepted" && invites[i] && invites[i].status === "accepted" && invites[i].sender === previewHost && invites[i].expiresAt > serverNow)) closePreview();
         const signature = JSON.stringify([
           eintraege,
           invites,
+          teams,
+          ownTeam,
           serverNow === null,
           invites.map((i) => !!(i && i.expiresAt > serverNow))
         ]);
@@ -9194,7 +9290,10 @@
               button.textContent = label;
               button.onclick = () => running(async () => {
                 if (action === "send") await Social.einladungSenden(eintrag.uid);
-                else await Social.einladungEntscheiden(eintrag.uid, action);
+                else {
+                  if (action === "ended") await Social.truppVerlassen(eintrag.uid);
+                  await Social.einladungEntscheiden(eintrag.uid, action);
+                }
                 await anzeigen();
               }, "Einladungstest aktualisiert.");
               row.appendChild(button);
@@ -9212,6 +9311,40 @@
               }
             } else if (invitation && invitation.expiresAt > serverNow && invitation.status === "accepted") {
               note.textContent = "TEST BESTÄTIGT · NOCH KEINE GEMEINSAME WELT";
+              const team = teams[index] || { status: "error" };
+              const teamNote = document.createElement("span");
+              teamNote.className = "block text-xs text-yellow-400 mt-1";
+              teamNote.textContent = {
+                available: "TRUPPTEST: BEIDE MÜSSEN RESERVIEREN",
+                waiting: "TRUPPTEST: WARTE AUF FREUND",
+                ready: "TRUPPTEST: BEIDE RESERVIERT · KEIN WELTBEITRITT",
+                old: "ALTE RESERVIERUNG BITTE FREIGEBEN",
+                "own-busy": "DU BIST BEREITS FÜR EINEN ANDEREN TRUPP RESERVIERT",
+                "peer-busy": "FREUND BELEGT ODER NICHT VERFÜGBAR",
+                error: "TRUPPTEST NICHT VERFÜGBAR · REGELN ODER VERBINDUNG PRÜFEN"
+              }[team.status] || "TRUPPTEST ABGELAUFEN";
+              beschreibung.appendChild(teamNote);
+              if (team.status === "available") {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "action-button text-sm";
+                button.textContent = "TRUPPTEST RESERVIEREN";
+                button.onclick = () => running(async () => {
+                  await Social.truppReservieren(eintrag.uid);
+                  await anzeigen();
+                }, "Trupptest reserviert.");
+                row.appendChild(button);
+              } else if (["waiting", "ready", "old", "own-busy"].includes(team.status) || team.reserved) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "action-button text-sm";
+                button.textContent = "RESERVIERUNG LÖSEN";
+                button.onclick = () => running(async () => {
+                  await Social.truppVerlassen();
+                  await anzeigen();
+                }, "Reservierung gelöst.");
+                row.appendChild(button);
+              }
               if (invitation.sender === eintrag.uid && preview) {
                 const button = document.createElement("button");
                 button.type = "button";
@@ -9236,6 +9369,10 @@
         }
         if (!automatic) melden("Stand aktualisiert.");
       };
+      if (releaseTeam) releaseTeam.onclick = () => running(async () => {
+        await Social.truppVerlassen();
+        await anzeigen();
+      }, "Reservierung gelöst.");
       register.onclick = () => running(async () => {
         const registriert = await Social.aktiviereName();
         melden(`Name registriert: ${registriert}`);
@@ -11606,6 +11743,15 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.46",
+      datum: "2026-11-24",
+      title: "Zweiertrupp-Reservierung testen",
+      punkte: [
+        "Nach einer bestätigten Test-Einladung können beide Freunde jeweils eine zeitlich begrenzte Truppreservierung setzen und wieder lösen. Der Test benötigt separat aktualisierte Firebase-Regeln.",
+        "Die Anzeige meldet, wenn beide füreinander reserviert haben. Das ist noch kein Weltbeitritt; die Testreservierung endet spätestens mit der Einladung."
+      ]
+    },
     {
       version: "14.0.45",
       datum: "2026-11-24",

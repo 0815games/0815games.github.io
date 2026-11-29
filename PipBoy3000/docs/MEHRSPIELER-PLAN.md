@@ -177,3 +177,18 @@ Test-Einladungen einen kurzlebigen Blick auf die sichtbare Umgebung des Hosts.
 Sie schaltet keine Gastwelt um und schreibt keinen Gastspielstand. Die hierfür
 ergänzten Zugriffsregeln müssen separat veröffentlicht werden. Weltzustand,
 exklusive Truppmitgliedschaft, Gastbewegung, Kisten und Kämpfe bleiben offen.
+
+### Befristeter Trupptest
+
+Bestätigte Freunde können im Spiel ihre Teilnahme unabhängig voneinander
+reservieren; erst passende Reservierungen beider Accounts zeigen 2/2 an. Der
+Accountknoten lässt serverseitig nicht gleichzeitig zwei aktive Partner zu.
+Dies ist ein Test für maximal die Restlaufzeit der 90-Sekunden-Einladung,
+keine dauerhafte oder autoritative Welt-/Kampfsitzung. Gegenseitige Zustände
+werden getrennt gelesen und die Anzeige kann kurz veraltet sein; spätere
+Spielaktionen müssen Mitgliedschaft und Sitzungsmarker serverseitig erneut
+prüfen. Bei Logout wird die eigene Reservierung nach Möglichkeit gelöst,
+ansonsten läuft sie automatisch ab. Manipulierte Clients, mehrfaches Reservieren
+durch erneutes Freigeben sowie Netzwerkabbrüche erfordern weiter eine vollständige
+Truppverwaltung. Geräteabnahme, Weltbeitritt und alle oben gelisteten
+Teilaufgaben bleiben offen.

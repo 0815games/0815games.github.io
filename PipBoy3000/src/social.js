@@ -135,6 +135,7 @@ window.Social = {
         const own = await this.truppLease(ctx.uid,now);
         this.nochAktiv(ctx);
         if (own.state === 'held' && own.session !== ctx.session) return {status:'old',reserved:true};
+        if (own.state === 'held') this._teamReservation = {uid:ctx.uid,session:ctx.session,peer:own.peer,until:own.until};
         if (own.state === 'held' && (own.peer !== other || own.until !== invitation.expiresAt)) return {status:'own-busy',reserved:true};
         let remote;
         try { remote = await this.truppLease(other,now); }
@@ -160,13 +161,14 @@ window.Social = {
         this.nochAktiv(ctx);
         this._teamReservation = {uid:ctx.uid,session:ctx.session,peer:other,until:record.until};
     },
-    truppVerlassen: async function() {
+    truppVerlassen: async function(expectedPeer) {
         const ctx = this.zugang(), path = `experimentalTeamLeases/${ctx.uid}`;
         const keys = ['peer','state','until'];
         const parts = await Promise.all(keys.map(k => Network.db.ref(`${path}/${k}`).once('value')));
         this.nochAktiv(ctx);
         const [peer,state,until] = parts.map(p=>p.val());
         if (state !== 'held') { this._teamReservation = null; return; }
+        if (expectedPeer && peer !== expectedPeer) return;
         this.paar(ctx.uid,peer);
         if (!Number.isFinite(until)) throw new Error('Ungültige Truppreservierung.');
         await Network.db.ref(path).set({peer,state:'released',until,session:ctx.session});
