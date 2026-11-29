@@ -1445,6 +1445,7 @@
       const uid = (await Network.db.ref(`experimentalSocialNames/${name}/uid`).once("value")).val();
       this.nochAktiv(ctx);
       if (!uid) throw new Error("Kein registrierter Charakter mit diesem Namen gefunden.");
+      if (uid === ctx.uid) throw new Error("Du kannst dich nicht selbst als Freund hinzufügen.");
       this.paar(ctx.uid, uid);
       return uid;
     },
@@ -1459,6 +1460,10 @@
     sende: async function(name) {
       const ctx = this.zugang(), other = await this.suche(name);
       const pair = this.paar(ctx.uid, other);
+      const vorhanden = await this.ladePaar(ctx.uid, other);
+      this.nochAktiv(ctx);
+      if (vorhanden.status === "accepted") throw new Error("Ihr seid bereits befreundet.");
+      if (vorhanden.status === "pending") throw new Error(vorhanden.sender === ctx.uid ? "Eine Anfrage an diesen Account ist bereits offen." : "Dieser Account hat dir bereits eine Anfrage gesendet.");
       await this.hinweis(ctx.uid, other);
       this.nochAktiv(ctx);
       await Network.db.ref(`experimentalFriendPairs/${pair}`).set({ sender: ctx.uid, status: "pending", session: ctx.session });

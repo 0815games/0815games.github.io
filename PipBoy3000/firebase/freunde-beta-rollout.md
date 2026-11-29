@@ -1,8 +1,7 @@
 # Freunde-Beta: Test und Grenzen
 
-Die Oberfläche und der vollständige Regelkandidat `database.rules.freunde-beta.json`
-sind für einen begrenzten Test vorbereitet, nicht automatisch live. Die
-bestehende `database.rules.json` wurde nicht geändert. Den Beta-Kandidaten
+Die Oberfläche und `database.rules.json` sind für einen begrenzten Online-Test
+vorbereitet, aber nicht automatisch live. Den Beta-Kandidaten
 nicht mit `social.rules.experimental.json` verwechseln: Letztere ist nur ein
 unvollständiges isoliertes Laborregelwerk.
 
@@ -14,13 +13,12 @@ nicht umfassend gelöst. Bei Unklarheit Anfrage nicht annehmen, sondern Identit�
 außerhalb des Spiels bestätigen. Reines Firebase-Clientrecht kann einen
 kontrollierten, vertrauenswürdigen Identitätsdienst nicht ersetzen.
 
-Test möglichst mit separatem Firebase-Projekt und zwei Testaccounts; die normale
+Für den vereinbarten Online-Test zwei separate Testaccounts verwenden; die
 Website verwendet in `src/network.js` das bestehende produktive Projekt. Vor
 jeder Änderung im Echtprojekt vollständiges Datenbank-Backup erstellen und die
 Risiken bewusst abwägen. Die Regeln und Website müssen separat veröffentlicht
-werden; nur wenn beide vorhanden sind, funktioniert die Freunde-Beta. Ein
-Rückwechsel auf `database.rules.json` sperrt die Beta-Pfade wieder, löscht aber
-keine bereits angelegten Beta-Daten.
+werden; nur wenn beide vorhanden sind, funktioniert die Freunde-Beta. Ein Rückwechsel auf die Regeln aus dem Commit vor der Freunde-Beta sperrt
+die Beta-Pfade wieder, löscht aber keine bereits angelegten Beta-Daten.
 
 Testablauf: Zwei Accounts mit gespeicherten Charakteren im Spiel anmelden.
 Im Menü FREUNDE jeweils NAMEN REGISTRIEREN. Ein Account sendet eine Anfrage mit
@@ -33,5 +31,7 @@ wiederholte Registrierungen blockieren; die Beta nicht als verbindliches
 Namensverzeichnis für wertvolle Accounts verwenden.
 
 Zwei Tabs mit demselben Account sind wegen des vorhandenen Ein-Gerät-Schutzes
-kein Zweiertrupp. Es müssen zwei unterschiedliche Accounts sein. Gemeinsame
+kein Zweiertrupp. Es müssen zwei unterschiedliche Accounts sein; dafür zwei
+verschiedene Browser, ein privates Fenster oder zwei Geräte verwenden, weil
+Firebase-Anmeldungen zwischen Tabs desselben Browserprofils geteilt werden. Gemeinsame
 Welten und Kämpfe sind nicht Teil dieser Beta.

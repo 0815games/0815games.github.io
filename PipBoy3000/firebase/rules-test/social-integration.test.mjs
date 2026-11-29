@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const firebase = require('firebase8/app');
 require('firebase8/auth'); require('firebase8/database');
 const source = await readFile(new URL('../../src/social.js', import.meta.url), 'utf8');
-const rules = await readFile(new URL('../database.rules.freunde-beta.json', import.meta.url), 'utf8');
+const rules = await readFile(new URL('../database.rules.json', import.meta.url), 'utf8');
 const config = {apiKey:'demo-key',authDomain:'demo-pipboy.firebaseapp.com',projectId:'demo-pipboy',databaseURL:'http://127.0.0.1:9000?ns=demo-pipboy'};
 const limit = p => Promise.race([p, new Promise((_,reject) => setTimeout(() => reject(new Error('Zeitüberschreitung')), 8000))]);
 

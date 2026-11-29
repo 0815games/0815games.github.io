@@ -34,6 +34,7 @@ test('Namen aktivieren, auf anderem Account finden und Anfrage annehmen', async 
   await w.Social.entscheide('alice','accepted');
   asAlice(); list = await w.Social.liste();
   assert.equal(list[0].status,'accepted'); assert.equal(list[0].name,'BEA');
+  await assert.rejects(w.Social.sende('BEA'), /bereits befreundet/);
   await w.Social.entscheide('bob','removed');
   assert.equal((await w.Social.liste()).length,0);
   dom.window.close();
@@ -43,7 +44,7 @@ test('Namen validieren, offline und Selbstanfrage verhindern', async () => {
   const {w,dom} = setup();
   assert.throws(() => w.Social.namePruefen('AB.C'), /Name nicht geeignet/);
   await w.Social.aktiviereName();
-  await assert.rejects(w.Social.sende('ADA'), /Account-Paar/);
+  await assert.rejects(w.Social.sende('ADA'), /selbst als Freund/);
   await assert.rejects(w.Social.suche('NICHTDA'), /Kein registrierter/);
   w.Network.active = false;
   await assert.rejects(w.Social.liste(), /Online-Spielsitzung/);

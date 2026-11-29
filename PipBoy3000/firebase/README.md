@@ -70,3 +70,12 @@ die neue Website ausliefern. Bis dahin gilt das bisherige Live-Regelwerk;
 ein neuer Admin-Login kann damit noch nicht auf die Daten zugreifen. Nach dem
 Rollout Admin-Login, Ablehnung eines anderen Accounts, eigenes Spiel-Speichern
 und Erstellen/Löschen eines Bugberichts testen.
+
+
+## Freunde-Beta
+
+`database.rules.json` enthält die Regeln für den begrenzten Online-Test der
+Freundesansicht. Die Website kann Anfragen erst nach Veröffentlichung dieser
+Regeln anzeigen. Beachte vor dem Test die Identitäts- und Rollback-Hinweise
+in `freunde-beta-rollout.md`. Gemeinsames Erkunden und Kämpfen sind noch nicht
+Teil der Freunde-Beta.

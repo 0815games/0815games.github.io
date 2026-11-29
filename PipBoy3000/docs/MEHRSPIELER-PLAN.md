@@ -45,14 +45,14 @@ eigene Spielstände können nicht als vertrauenswürdiger Identitätsbeweis gelt
 Nicht in die aktiven Regeln übernehmen, bevor die Identitätsfragen und ein
 Wiederherstellungsverfahren geklärt und getestet sind.
 
-Ein erster testbarer Spielclient und ein gesonderter vollständiger Regelkandidat
-`firebase/database.rules.freunde-beta.json` sind in Arbeit. Das System ist noch
-nicht produktionsreif: Namensbindung und Wiederherstellung müssen gegen die
+Der erste testbare Spielclient und die Regeln in `firebase/database.rules.json`
+sind für den begrenzten Online-Test vorgesehen. Das System ist noch
+nicht für eine breite Freigabe bereit: Namensbindung und Wiederherstellung müssen gegen die
 unten beschriebenen Fälle gehärtet werden. Die Indexierung ist ein nicht
 autoritativer Hinweis; der Paarstatus bleibt die einzige Entscheidungsquelle.
 Nach abgebrochenem Versand repariert erneutes Aktualisieren ausstehende Hinweise.
-Vor Einsatz mit echten Accounts Testprojekt und ausdrückliche Beta-Freigabe;
-die Regeln sind nicht automatisch live. Die Zeitübersicht der Presence kann
+Die Betreiberin oder der Betreiber veröffentlicht die Regeln selbst;
+die Regeln sind nicht automatisch live. Vorher ein Datenbank-Backup anlegen. Die Zeitübersicht der Presence kann
 bis zu zwei Minuten verzögert sein; Aktualisieren ist manuell.
 
 - [ ] Verlässliches, eindeutig zuordenbares und datensparsames Namensverzeichnis
