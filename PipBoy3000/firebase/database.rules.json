@@ -70,6 +70,26 @@
           ".write": "auth != null && $owner !== $other && newData.val() === true && (auth.uid === $owner || (auth.uid === $other && (($owner < $other && root.child('experimentalFriendPairs').child($owner).child($other).exists()) || ($other < $owner && root.child('experimentalFriendPairs').child($other).child($owner).exists()))))"
         }
       }
+    },
+    "experimentalInvitations": {
+      "$a": {
+        "$b": {
+          ".write": "auth != null && $a < $b && (auth.uid === $a || auth.uid === $b) && newData.exists() && root.child('experimentalFriendPairs').child($a).child($b).child('status').val() === 'accepted' && (((!data.exists() || data.child('status').val() === 'declined' || data.child('status').val() === 'cancelled' || data.child('status').val() === 'ended' || ((data.child('status').val() === 'pending' || data.child('status').val() === 'accepted') && data.child('expiresAt').val() <= now)) && newData.child('status').val() === 'pending' && newData.child('sender').val() === auth.uid && newData.child('expiresAt').val() > now && newData.child('expiresAt').val() <= now + 120000) || (data.child('status').val() === 'pending' && now < data.child('expiresAt').val() && newData.child('sender').val() === data.child('sender').val() && newData.child('expiresAt').val() === data.child('expiresAt').val() && ((auth.uid !== data.child('sender').val() && (newData.child('status').val() === 'accepted' || newData.child('status').val() === 'declined')) || (auth.uid === data.child('sender').val() && newData.child('status').val() === 'cancelled'))) || (data.child('status').val() === 'accepted' && newData.child('status').val() === 'ended' && newData.child('sender').val() === data.child('sender').val() && newData.child('expiresAt').val() === data.child('expiresAt').val()))",
+          ".validate": "newData.hasChildren(['sender','status','expiresAt','session']) && (newData.child('sender').val() === $a || newData.child('sender').val() === $b) && newData.child('status').isString() && newData.child('expiresAt').isNumber() && newData.child('session').isString() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()",
+          "$other": {
+            ".validate": "$other === 'sender' || $other === 'status' || $other === 'expiresAt' || $other === 'session'"
+          },
+          "sender": {
+            ".read": "auth != null && $a < $b && (auth.uid === $a || auth.uid === $b)"
+          },
+          "status": {
+            ".read": "auth != null && $a < $b && (auth.uid === $a || auth.uid === $b)"
+          },
+          "expiresAt": {
+            ".read": "auth != null && $a < $b && (auth.uid === $a || auth.uid === $b)"
+          }
+        }
+      }
     }
   }
 }

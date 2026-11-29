@@ -96,3 +96,45 @@ test('abgebrochene Zustellung wird beim nächsten Aktualisieren repariert', asyn
   assert.equal(read('experimentalFriendIndex/bob/alice'),true);
   dom.window.close();
 });
+
+test('Einladungstest senden, empfangen, bestätigen und beenden', async () => {
+  const {w,dom,read,write,asBob,asAlice} = setup();
+  write('.info/serverTimeOffset',0);
+  asBob(); await w.Social.aktiviereName(); asAlice(); await w.Social.sende('BEA');
+  asBob(); await w.Social.entscheide('alice','accepted'); asAlice();
+  await w.Social.einladungSenden('bob');
+  assert.equal(read('experimentalInvitations/alice/bob/status'),'pending');
+  await assert.rejects(w.Social.einladungSenden('bob'),/bereits/);
+  asBob(); let invitation = await w.Social.einladungLaden('alice');
+  assert.equal(invitation.sender,'alice'); assert.equal(invitation.status,'pending');
+  await w.Social.einladungEntscheiden('alice','accepted'); asAlice();
+  assert.equal((await w.Social.einladungLaden('bob')).status,'accepted');
+  await w.Social.einladungEntscheiden('bob','ended');
+  assert.equal((await w.Social.einladungLaden('bob')).status,'ended');
+  dom.window.close();
+});
+
+test('Einladungstest nur in aktiver Sitzung für Freunde und mit Serverzeit', async () => {
+  const {w,dom,write} = setup();
+  await assert.rejects(w.Social.einladungSenden('bob'),/bestätigte Freunde/);
+  write('experimentalFriendPairs/alice/bob',{status:'accepted',sender:'alice'});
+  await assert.rejects(w.Social.einladungSenden('bob'),/Serverzeit/);
+  write('.info/serverTimeOffset',0); await w.Social.einladungSenden('bob');
+  write('experimentalInvitations/alice/bob/expiresAt', Date.now()-1);
+  await assert.rejects(w.Social.einladungEntscheiden('bob','cancelled'),/abgelaufen/);
+  w.Network.active=false; await assert.rejects(w.Social.einladungSenden('bob'),/Online-Spielsitzung/);
+  dom.window.close();
+});
+
+test('Freundemenü erklärt Einladungstest ohne Weltbeitritt und bietet Annahme', async () => {
+  const {w,dom,write} = setup(); write('.info/serverTimeOffset',0);
+  w.document.body.innerHTML=readFileSync(root+'templates/friends.html','utf8');
+  w.Social.liste=async()=>[{uid:'bob',sender:'alice',status:'accepted',name:'BEA',online:true}];
+  w.Social.einladungLaden=async()=>({sender:'bob',status:'pending',expiresAt:Date.now()+60000});
+  let action; w.Social.einladungEntscheiden=async (_uid,s)=>{action=s;};
+  w.UI.renderFriends(); await new Promise(resolve=>setTimeout(resolve,0));
+  assert.match(w.document.body.textContent,/kein Weltbeitritt/i);
+  const list=w.document.getElementById('friends-list'); assert.match(list.textContent,/TEST-EINLADUNG ERHALTEN/);
+  [...list.querySelectorAll('button')].find(b=>b.textContent==='TEST ANNEHMEN').click();
+  await new Promise(resolve=>setTimeout(resolve,0)); assert.equal(action,'accepted'); dom.window.close();
+});

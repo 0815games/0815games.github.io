@@ -43,6 +43,12 @@ test('zwei echte Firebase-8-Clients: Name, Anfrage, Annahme und Entfernen', {tim
     await limit(b.social.entscheide(a.uid,'accepted'));
     let aList = await limit(a.social.liste());
     assert.equal(aList[0].name,'BEA'); assert.equal(aList[0].status,'accepted');
+    await limit(a.social.einladungSenden(b.uid));
+    assert.equal((await limit(b.social.einladungLaden(a.uid))).status,'pending');
+    await limit(b.social.einladungEntscheiden(a.uid,'accepted'));
+    assert.equal((await limit(a.social.einladungLaden(b.uid))).status,'accepted');
+    await limit(a.social.einladungEntscheiden(b.uid,'ended'));
+    assert.equal((await limit(b.social.einladungLaden(a.uid))).status,'ended');
     await limit(a.social.entscheide(b.uid,'removed'));
     assert.equal((await limit(b.social.liste())).length,0);
   } finally {

@@ -1483,6 +1483,44 @@
       await Network.db.ref(`experimentalFriendPairs/${pair}`).set({ sender: record.sender, status, session: ctx.session });
       this.nochAktiv(ctx);
     },
+    // Einladungstest: Die Zusage betritt noch keine Welt. Nur Statussignale,
+    // die Firebase-Regeln prüfen Freundschaft, Sitzung und Ablauf unabhängig.
+    einladungLaden: async function(other) {
+      const ctx = this.zugang(), path = `experimentalInvitations/${this.paar(ctx.uid, other)}`;
+      const values = await Promise.all(["sender", "status", "expiresAt"].map((k) => Network.db.ref(`${path}/${k}`).once("value")));
+      this.nochAktiv(ctx);
+      const [sender, status, expiresAt] = values.map((s) => s.val());
+      return { sender, status, expiresAt };
+    },
+    serverZeit: async function(ctx) {
+      const offset = (await Network.db.ref(".info/serverTimeOffset").once("value")).val();
+      this.nochAktiv(ctx);
+      if (typeof offset !== "number" || !Number.isFinite(offset)) throw new Error("Serverzeit nicht verfügbar. Bitte Verbindung prüfen.");
+      return Date.now() + offset;
+    },
+    einladungSenden: async function(other) {
+      const ctx = this.zugang(), pair = this.paar(ctx.uid, other);
+      const friendship = await this.ladePaar(ctx.uid, other);
+      this.nochAktiv(ctx);
+      if (friendship.status !== "accepted") throw new Error("Einladungen gehen nur an bestätigte Freunde.");
+      const now = await this.serverZeit(ctx);
+      const current = await this.einladungLaden(other);
+      this.nochAktiv(ctx);
+      if ((current.status === "pending" || current.status === "accepted") && current.expiresAt > now)
+        throw new Error("Für diesen Freund ist bereits ein Einladungstest offen.");
+      await Network.db.ref(`experimentalInvitations/${pair}`).set({ sender: ctx.uid, status: "pending", expiresAt: Math.floor(now + 9e4), session: ctx.session });
+      this.nochAktiv(ctx);
+    },
+    einladungEntscheiden: async function(other, status) {
+      const ctx = this.zugang(), pair = this.paar(ctx.uid, other);
+      if (!["accepted", "declined", "cancelled", "ended"].includes(status)) throw new Error("Ungültige Aktion.");
+      const current = await this.einladungLaden(other), now = await this.serverZeit(ctx);
+      this.nochAktiv(ctx);
+      if (!current.sender || !Number.isFinite(current.expiresAt) || current.expiresAt <= now)
+        throw new Error("Einladung abgelaufen. Bitte aktualisieren.");
+      await Network.db.ref(`experimentalInvitations/${pair}`).set({ sender: current.sender, status, expiresAt: current.expiresAt, session: ctx.session });
+      this.nochAktiv(ctx);
+    },
     liste: async function() {
       const ctx = this.zugang();
       const index = (await Network.db.ref(`experimentalFriendIndex/${ctx.uid}`).once("value")).val() || {};
@@ -8871,7 +8909,7 @@
           if (erfolg) melden(erfolg);
         } catch (e) {
           const code = e && e.code;
-          melden(code === "PERMISSION_DENIED" || code === "permission-denied" ? "Zugriff verweigert. Name bereits belegt, Sitzung geändert oder Beta-Regeln nicht aktiv." : e && e.message || "Verbindung fehlgeschlagen.", true);
+          melden(code === "PERMISSION_DENIED" || code === "permission-denied" ? "Zugriff verweigert. Sitzung geändert, Aktion veraltet oder Beta-Regeln nicht aktiv." : e && e.message || "Verbindung fehlgeschlagen.", true);
         } finally {
           busy = false;
           register.disabled = refresh.disabled = false;
@@ -8880,13 +8918,22 @@
       };
       const anzeigen = async () => {
         const eintraege = await Social.liste();
+        const serverNow = await Social.serverZeit(Social.zugang()).catch(() => null);
+        const invites = await Promise.all(eintraege.map(async (e) => {
+          if (e.status !== "accepted") return null;
+          try {
+            return await Social.einladungLaden(e.uid);
+          } catch (_) {
+            return { error: true };
+          }
+        }));
         if (!sichtbar2()) return;
         list.replaceChildren();
         if (!eintraege.length) {
           melden("Noch keine Freunde oder offenen Anfragen.");
           return;
         }
-        for (const eintrag of eintraege) {
+        for (const [index, eintrag] of eintraege.entries()) {
           const row = document.createElement("section");
           row.className = "border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-center";
           const beschreibung = document.createElement("div");
@@ -8918,7 +8965,43 @@
             knopf("ANNEHMEN", "accepted");
             knopf("ABLEHNEN", "declined");
           } else if (eintrag.status === "pending") knopf("ZURÜCKZIEHEN", "cancelled");
-          else if (eintrag.status === "accepted") knopf("ENTFERNEN", "removed");
+          else if (eintrag.status === "accepted") {
+            const invitation = invites[index];
+            const note = document.createElement("span");
+            note.className = "block text-xs text-green-300 mt-1";
+            beschreibung.appendChild(note);
+            const inviteButton = (label, action) => {
+              const button = document.createElement("button");
+              button.type = "button";
+              button.className = "action-button text-sm";
+              button.textContent = label;
+              button.onclick = () => running(async () => {
+                if (action === "send") await Social.einladungSenden(eintrag.uid);
+                else await Social.einladungEntscheiden(eintrag.uid, action);
+                await anzeigen();
+              }, "Einladungstest aktualisiert.");
+              row.appendChild(button);
+            };
+            if (invitation && invitation.error || serverNow === null) {
+              note.textContent = "Einladungstest nicht verfügbar. Regeln oder Verbindung prüfen.";
+            } else if (invitation && invitation.expiresAt > serverNow && invitation.status === "pending") {
+              if (invitation.sender === Network.myId) {
+                note.textContent = "TEST-EINLADUNG GESENDET";
+                inviteButton("ZURÜCKZIEHEN", "cancelled");
+              } else {
+                note.textContent = "TEST-EINLADUNG ERHALTEN · KEIN WELTBEITRITT";
+                inviteButton("TEST ANNEHMEN", "accepted");
+                inviteButton("ABLEHNEN", "declined");
+              }
+            } else if (invitation && invitation.expiresAt > serverNow && invitation.status === "accepted") {
+              note.textContent = "TEST BESTÄTIGT · NOCH KEINE GEMEINSAME WELT";
+              inviteButton("TEST BEENDEN", "ended");
+            } else {
+              note.textContent = "Einladungstest verfügbar.";
+              inviteButton("TEST-EINLADUNG", "send");
+            }
+            knopf("ENTFERNEN", "removed");
+          }
           list.appendChild(row);
         }
         melden("Stand aktualisiert.");
@@ -11268,6 +11351,15 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.41",
+      datum: "2026-11-24",
+      title: "Einladungstest für Freunde",
+      punkte: [
+        "Bestätigte Freunde können Einladungen testweise senden, annehmen, ablehnen und beenden. Die aktualisierten Firebase-Regeln müssen separat veröffentlicht werden.",
+        "Der Test öffnet noch keine gemeinsame Welt. Einladungen laufen nach 90 Sekunden ab; die Anzeige wird manuell aktualisiert."
+      ]
+    },
     {
       version: "14.0.40",
       datum: "2026-11-24",

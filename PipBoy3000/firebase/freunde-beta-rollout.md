@@ -35,3 +35,18 @@ kein Zweiertrupp. Es müssen zwei unterschiedliche Accounts sein; dafür zwei
 verschiedene Browser, ein privates Fenster oder zwei Geräte verwenden, weil
 Firebase-Anmeldungen zwischen Tabs desselben Browserprofils geteilt werden. Gemeinsame
 Welten und Kämpfe sind nicht Teil dieser Beta.
+
+## Einladungstest
+
+Der vollständige Regelstand in `database.rules.json` muss nach einem Backup
+separat veröffentlicht werden. Die Datei `invitation.rules.experimental.json`
+ist nur ein Teilentwurf und darf nicht als vollständiges Regelwerk eingesetzt
+werden. Zwei bestätigte Freunde öffnen mit aktiven Charakteren das Freunde-Menü.
+Account A tippt TEST-EINLADUNG; Account B tippt AKTUALISIEREN und TEST ANNEHMEN
+oder ABLEHNEN. A aktualisiert anschließend. Zurückziehen und TEST BEENDEN
+prüfen; nach 90 Sekunden läuft ein Test ab. Status ist nicht automatisch live.
+Das ist ausdrücklich nur ein Signaltest ohne Weltbeitritt oder Truppbelegung.
+Mehrere parallele Paare pro Account sind möglich; die Einladungsanzeige ist keine
+exklusive Reservierung. Nach Freundschaftsentfernung kann ein offener Test erst
+nach Wiederherstellen der Freundschaft oder seinem Ablauf ersetzt werden.
+Manipulierte Clients können Präsenz und eigene Saves fälschen.

@@ -33,6 +33,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.41',
+    datum: '2026-11-24',
+    title: 'Einladungstest für Freunde',
+    punkte: [
+      'Bestätigte Freunde können Einladungen testweise senden, annehmen, ablehnen und beenden. Die aktualisierten Firebase-Regeln müssen separat veröffentlicht werden.',
+      'Der Test öffnet noch keine gemeinsame Welt. Einladungen laufen nach 90 Sekunden ab; die Anzeige wird manuell aktualisiert.'
+    ]
+  },
+  {
     version: '14.0.40',
     datum: '2026-11-24',
     title: 'Grundlage für den Zweiertrupp',
