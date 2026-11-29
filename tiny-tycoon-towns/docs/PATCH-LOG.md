@@ -1394,3 +1394,19 @@ Ereignis ergänzt.
 - Wirkung: Riverlands 12/777 baut jetzt Steinbrüche (2 statt 0), Stufe 10 bleibt aber bei 14,25 h. Hochland wird zu schnell (9,8 bis 10,6 h). Der Wandel bringt dort zusätzlichen Wert, den das Ziel nicht verträgt.
 - Verworfen, Code zurückgesetzt. Die Regel ist keine Verbesserung und wurde nicht an die Messung angepasst.
 - Befund: Der Hebel „Wandel durch den Bot“ wirkt auf das falsche Biom stark. Ein Bot-Wert allein trägt nicht.
+
+### TTT-0093 – inkfall aus dem Repo entfernt
+
+- Das Projekt `inkfall/` gehört nicht zu diesem Spiel. Es war aus dem Basis-Commit übernommen (115 Dateien, darunter `firebase-config.js` mit einem Google-API-Schlüssel). Der Hauptzweig enthält es nicht mehr.
+- Entfernt auf diesem Branch. Der Schlüssel sollte, falls er öffentlich war, beim Projektinhaber rotiert werden. Das ist außerhalb des Repos.
+- Patch-Prüfung `check --fast`: kein Fehler mehr.
+
+### TTT-0094 – Stein in Flusslanden teilweise verkaufbar (Option A): verworfen
+
+- Drei Varianten, je 60 Szenarien, 30 Tage. Jede Messung auf dem Stand mit Stein-Verkauf:
+  - Reserve Karg 150, Stein verkaufbar: **17 Verstöße**. Flusslande zu schnell (8 bis 10,5 h).
+  - Reserve Karg 500: **17**. Die Reserve wirkt kaum, Stein steigt schnell über 500.
+  - Reserve 150 und halber Preis für Karg-Verkauf: **17**. Der Preis ändert das Ergebnis nicht.
+- Befund: Stein-Verkauf bringt Riverlands auf eine Stufe, die schon bei kleiner Menge zu schnell ist. Ohne Verkauf ist es zu langsam. Zwischen beiden gibt es mit diesen Hebeln keine Stelle, die im Korridor liegt.
+- Verworfen, Code und Daten auf den Stand von TTT-0092 zurückgesetzt.
+- Offen: Eine andere Art der Stellgröße, etwa die Stein-Menge pro Umsatz oder ein Verkaufsfenster je Stunde, oder die Entscheidung, Riverlands-Zeiten zu verbreitern (Option B).
