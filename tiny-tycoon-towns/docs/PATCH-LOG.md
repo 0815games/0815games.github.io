@@ -1424,3 +1424,15 @@ Ereignis ergänzt.
 
 - Nutzer: „Passt so.“ Das Fenster 10 bis 14 h für Stadtlevel 10 und der eine Restverstoß (Riverlands, Karte 12, Seed 777, 14,3 h) sind damit bewusst akzeptiert.
 - Zum Testen im Spiel freigegeben: Geländewandel im Feldmenü (TTT-0091), Vorschau auf Port 8080.
+
+### TTT-0096 – Grafik Schritt 1: Messung der Zeichenkosten (lokal)
+
+- Ziel: vor jeder Grafikänderung die Kosten je Bild messen, Obergrenze 30 fps.
+- Befund aus dem Code: `src/world/board.js` zeichnet reine Zeitanimationen schon mit höchstens 30 Bildern pro Sekunde und nur bei Änderung. Die 30 fps sind also bereits die Obergrenze. Jede zusätzliche Arbeit senkt die Bildrate unter 30.
+- Messung (`scripts/bench-render.mjs`, Proxy-Kontext, Zählung der Zeichenbefehle je Bild, kein fps-Wert):
+  - Karte 10×10, Zoom 1: **13.999 Befehle je Bild**, davon Pfadbefehle (beginPath, lineTo, moveTo, stroke, quadraticCurveTo, fill) am meisten.
+  - Karte 16×16, Zoom 1: **16.835 Befehle je Bild**.
+- Nicht gemessen: echte Bildrate im Browser. Die Sandbox hat keine lauffähige Canvas-Umgebung (natives Paket lässt sich nicht bauen). Die fps müssen auf dem Gerät gemessen werden.
+- Grenze: Die Zählung zeigt die Menge, nicht die Zeit je Befehl. Ein Befehl kann viel oder wenig kosten.
+- Nächster Schritt (Grafik 2): Zwischenspeicherung der statischen Kachelebene. Braucht Umbau von `art.js`, damit Zeitabhängiges getrennt bleibt. Erst nach fps-Messung auf dem Gerät.
+- Tests: 203 von 203 grün.
