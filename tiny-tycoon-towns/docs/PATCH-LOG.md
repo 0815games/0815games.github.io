@@ -1436,3 +1436,23 @@ Ereignis ergänzt.
 - Grenze: Die Zählung zeigt die Menge, nicht die Zeit je Befehl. Ein Befehl kann viel oder wenig kosten.
 - Nächster Schritt (Grafik 2): Zwischenspeicherung der statischen Kachelebene. Braucht Umbau von `art.js`, damit Zeitabhängiges getrennt bleibt. Erst nach fps-Messung auf dem Gerät.
 - Tests: 203 von 203 grün.
+
+### TTT-0097 – Grafik Schritt 2: Rauch aus der Sägerei (hinter Schalter)
+
+- Ziel: Erster sichtbarer Schritt der Animationen, ohne das Standardbild zu ändern.
+- Schalter: `?grafik=neu` in der Adresse. Ohne Schalter bleibt alles wie bisher (`src/world/board.js`, Konstante `FANCY`).
+- Umfang: drei Rauchwolken aus dem Schornstein der Sägerei (`src/world/art.js`, `smoke()`, `SMOKE`). Das Gebäude selbst bleibt unverändert.
+- Kosten: Der Schalter fügt 9 Zeichenbefehle je Bild hinzu (gemessen mit `scripts/bench-render.mjs`, Testkarte mit Sägerei: 13.982 ohne, 13.991 mit Schalter).
+- Die Zeitanimation läuft schon mit höchstens 30 Bildern pro Sekunde (TTT-0096), dadurch bleibt der Rauch innerhalb der Grenze.
+- Nachweisgrad: Unit-Tests 203 von 203 grün. Zählung der Befehle gemessen. **Aussehen im Browser nicht geprüft**, die Sandbox kann keinen Browser starten. Bitte auf dem Gerät mit `?grafik=neu` prüfen.
+- Nächster Schritt: Rückmeldung zum Aussehen abwarten, dann Animationen für weitere Gebäude.
+
+### TTT-0097 – Grafik Schritt 2: Rauch aus der Sägerei (hinter Schalter)
+
+- Ziel: Erster sichtbarer Schritt der Animationen, ohne das Standardbild zu ändern.
+- Schalter: `?grafik=neu` in der Adresse. Ohne Schalter bleibt alles wie bisher (`src/world/board.js`, Konstante `FANCY`).
+- Umfang: drei Rauchwolken aus dem Schornstein der Sägerei (`src/world/art.js`, `smoke()`, `SMOKE`). Das Gebäude selbst bleibt unverändert.
+- Kosten: Der Schalter fügt 9 Zeichenbefehle je Bild hinzu (gemessen mit `scripts/bench-render.mjs`, Testkarte mit Sägerei: 13.982 ohne, 13.991 mit Schalter).
+- Die Zeitanimation läuft schon mit höchstens 30 Bildern pro Sekunde (TTT-0096), dadurch bleibt der Rauch innerhalb der Grenze.
+- Nachweisgrad: Unit-Tests 203 von 203 grün. Zählung der Befehle gemessen. **Aussehen im Browser nicht geprüft**, die Sandbox kann keinen Browser starten. Bitte auf dem Gerät mit `?grafik=neu` prüfen.
+- Nächster Schritt: Rückmeldung zum Aussehen abwarten, dann Animationen für weitere Gebäude.

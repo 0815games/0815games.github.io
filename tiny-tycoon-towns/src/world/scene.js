@@ -139,7 +139,7 @@ function seaColors(day) {
 }
 
 /** Zeichnet die ganze Szene. view = { x, y, zoom } in Weltpixeln, model = { state, data, selected, unlocked }. */
-export function renderWorld(ctx, { W, H, view, model, time, day, fx, hover }) {
+export function renderWorld(ctx, { W, H, view, model, time, day, fx, hover, fancy = false }) {
   const night = 1 - day;
   // Meer
   const sea = seaColors(day);
@@ -190,7 +190,7 @@ export function renderWorld(ctx, { W, H, view, model, time, day, fx, hover }) {
       if (tile?.building && !locked) {
         const cfg = model.data?.economy?.settlements;
         const stage = cfg ? stageFor(tile.building.level, cfg).index : 1;
-        drawBuilding(ctx, tile.building.id, x, y, tile.building.level, time, { night, day, stage });
+        drawBuilding(ctx, tile.building.id, x, y, tile.building.level, time, { night, day, stage, fancy });
       }
       // Tutorial: Vorschau des Gebäudes auf dem markierten freien Feld, halb durchsichtig
       if (model.hint && model.hint.ghost && model.hint.x === x && model.hint.y === y && !locked && !tile?.building) {

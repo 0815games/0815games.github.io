@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const load = (f) => JSON.parse(readFileSync(join(here, '..', 'data', f), 'utf8'));
 const data = { resources: load('resources.json'), biomes: load('biomes.json'), buildings: load('buildings.json'), economy: load('economy.json'), merchant: load('merchant.json'), npcs: load('npcs.json') };
 
-export function countOps({ mapSize = 10, biome = 'riverlands', seed = 777, zoom = 1, W = 1280, H = 800 } = {}) {
+export function countOps({ mapSize = 10, biome = 'riverlands', seed = 777, zoom = 1, W = 1280, H = 800, fancy = false } = {}) {
   let ops = 0;
   const byName = {};
   const grad = { addColorStop() {} };
@@ -24,13 +24,16 @@ export function countOps({ mapSize = 10, biome = 'riverlands', seed = 777, zoom 
     set(t, k, v) { t[k] = v; return true; },
   });
   const s = createTown({ name: 'B', biome, seed, now: 0, data, mapSize });
+  // Testgebäude: eine Sägerei (Schornstein) auf der Hall-Nachbarkachel, damit der Rauch gemessen wird.
+  const hx = Math.floor(mapSize / 2) - 1;
+  s.tiles[`${hx},${hx}`].building = { id: 'sawmill', level: 1 };
   setBoardSize(sizeOf(s));
   const model = {
     state: { ...s, coins: 0 }, data,
     unlocked: (x, y) => isUnlocked(x, y, s.townLevel, data, sizeOf(s)),
     reduceMotion: false, selected: null, hint: null,
   };
-  renderWorld(ctx, { W, H, view: { x: 0, y: 0, zoom }, model, time: 1, day: 1, fx: { items: [] }, hover: null });
+  renderWorld(ctx, { W, H, view: { x: 0, y: 0, zoom }, model, time: 1, day: 1, fx: { items: [] }, hover: null, fancy });
   return { ops, byName };
 }
 
