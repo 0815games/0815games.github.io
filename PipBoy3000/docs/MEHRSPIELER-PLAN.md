@@ -125,3 +125,21 @@ bis zu zwei Minuten verzögert sein; Aktualisieren ist manuell.
       Dungeon-Instanzen, Loot, Rückkehr, Cooldowns und Verbindungsabbrüchen.
 - [ ] Gemeinsame Missionen, Handel oder Trupplager nur nach gesonderter Planung
       und Zustimmung; keine Annahme, dass sie bereits Bestandteil des MVP sind.
+
+### Einladungs-Labor (noch nicht spielbar)
+
+`firebase/invitation.rules.experimental.json` ist ausschließlich ein
+Regelentwurf für paarweise Einladungssignale. Die produktiven Regeln bleiben
+unverändert. Der Emulator ergänzt den Entwurf nur für eigene Tests. Die Regeln
+prüfen Freundschaft, beteiligte Accounts, aktuelle Sitzung und Ablauf; sie sind
+noch keine Trupp- oder Weltverwaltung. Insbesondere können mehrere Paare
+parallel Einladungen an denselben Account senden; eine atomare Belegungsprüfung
+fehlt. Annahme erzeugt keinen Weltbeitritt. Nicht produktiv ausrollen, bevor
+Truppbelegung, Bereinigung, Zugriff, Wiederverbindung und die sichere
+Gastwelt-Rückkehr umgesetzt und getestet sind.
+
+Aktuell speichert `Game.performSave` den gesamten Spielzustand sowohl lokal als
+auch über `Network.saveToSlot` in einem Stück. Ein direkter Austausch von Seed,
+Position oder Karte vor dem Speichern würde deshalb den Gastspielstand
+überschreiben. Erst ein absturzsicheres, serverseitig geprüftes Konzept für
+getrennte Welt- und Charakterdaten darf den Weltwechsel freigeben.
