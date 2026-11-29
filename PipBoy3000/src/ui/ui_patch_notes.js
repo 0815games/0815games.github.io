@@ -33,6 +33,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.42',
+    datum: '2026-11-24',
+    title: 'Freundemenü repariert',
+    punkte: [
+      'Der Klick auf FREUNDE und andere Menüansichten löst keinen Fehler durch eine fehlende Menüfunktion mehr aus.',
+      'Der Menütest prüft jetzt auch die Freundeansicht und JavaScript-Fehler während der Klicks.'
+    ]
+  },
+  {
     version: '14.0.41',
     datum: '2026-11-24',
     title: 'Einladungstest für Freunde',

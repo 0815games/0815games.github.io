@@ -199,20 +199,26 @@ test('jedes Burger-Menue-Fenster oeffnet unter dem Header in #main-content und s
     const nav = document.getElementById('main-nav');
     const pause = ms => new Promise(r => setTimeout(r, ms));
 
-    // 1. Alle fuenf Ansichts-Punkte (laden in #view-container innerhalb #main-content)
+    // Alle Ansichts-Punkte (laden in #view-container innerhalb #main-content).
+    // jsdom meldet Fehler aus onclick sonst nur an seine stumme VirtualConsole.
+    const runtimeFehler = [];
+    window.addEventListener('error', event => runtimeFehler.push(event.error || event.message));
     const ansichten = [
       {btn: 'btn-inv', view: 'inventory'},
       {btn: 'btn-char', view: 'char'},
       {btn: 'btn-map', view: 'worldmap'},
       {btn: 'btn-quests', view: 'quests'},
-      {btn: 'btn-wiki', view: 'wiki'}
+      {btn: 'btn-wiki', view: 'wiki'},
+      {btn: 'btn-friends', view: 'friends'}
     ];
     for (const {btn, view} of ansichten) {
       window.UI.toggleMenu();
       assert.equal(istSichtbar(window, nav), true, `${btn}: Menue liess sich nicht oeffnen`);
       document.getElementById(btn).click();
-      await pause(80);
+      const bis = Date.now() + 5000;
+      while (window.Game.state.view !== view && Date.now() < bis) await pause(20);
 
+      assert.deepEqual(runtimeFehler, [], `${btn}: JavaScript-Fehler beim Klick: ${runtimeFehler.map(String).join(', ')}`);
       assert.equal(istSichtbar(window, nav), false, `${btn}: Burger-Menue blieb nach Klick offen`);
       assert.equal(window.Game.state.view, view, `${btn}: falsche Ansicht geladen`);
       const vc = document.getElementById('view-container');

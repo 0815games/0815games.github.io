@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## v14.0.42 (Freundemenü repariert, 2026-11-24)
+- [FIX] Fehlerhafter Aufruf einer nicht vorhandenen Menüfunktion beim Wechsel auf Freunde und andere Ansichten entfernt; das Menü wird weiterhin beim Ansichtswechsel geschlossen.
+- [TEST] Burger-Menü-Klicks einschließlich Freunde erfassen jetzt auch Laufzeitfehler statt sie durch die stumme Testkonsole zu übersehen.
+
 ## v14.0.41 (Einladungstest für Freunde, 2026-11-24)
 - [BETA] Testeinladungen zwischen bestätigten Freunden mit Annahme, Ablehnung, Rückzug, Ablauf und Beenden im Pip-Boy-Freundemenü. Die aktualisierten Datenbankregeln müssen separat veröffentlicht werden.
 - [HINWEIS] Der Einladungstest öffnet noch keine gemeinsame Welt und garantiert noch keine exklusive Truppbelegung; Status manuell aktualisieren.
