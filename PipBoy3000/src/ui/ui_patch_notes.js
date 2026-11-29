@@ -33,6 +33,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.46',
+    datum: '2026-11-24',
+    title: 'Zweiertrupp-Reservierung testen',
+    punkte: [
+      'Nach einer bestätigten Test-Einladung können beide Freunde jeweils eine zeitlich begrenzte Truppreservierung setzen und wieder lösen. Der Test benötigt separat aktualisierte Firebase-Regeln.',
+      'Die Anzeige meldet, wenn beide füreinander reserviert haben. Das ist noch kein Weltbeitritt; die Testreservierung endet spätestens mit der Einladung.'
+    ]
+  },
+  {
     version: '14.0.45',
     datum: '2026-11-24',
     title: 'Gastgeberkarte als Vorschau',

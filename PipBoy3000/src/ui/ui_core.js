@@ -501,6 +501,11 @@ const UI = {
     logout: async function(msg, skipSave = false) {
         if (typeof this.stopFriendsRefresh === 'function') this.stopFriendsRefresh();
         if (typeof this.stopSocialNotice === 'function') this.stopSocialNotice();
+        // Freigabe ist best effort: offline blockiert Logout nicht. Nach Ablauf
+        // der Test-Einladung verfällt die Reservierung auch serverseitig.
+        if (typeof Social !== 'undefined' && Social._teamReservation && !skipSave) {
+            await Promise.race([Social.truppBeimLogoutFreigeben().catch(() => {}), new Promise(resolve => setTimeout(resolve, 1000))]);
+        }
         if (typeof this._cancelVaultCinematic === 'function') this._cancelVaultCinematic();
         this.loginBusy = false;
         this.selectedSlot = -1; 

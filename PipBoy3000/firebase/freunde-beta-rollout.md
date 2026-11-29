@@ -73,3 +73,17 @@ Die Regeln verweigern dann den Zugriff, und eine neue Aufnahme desselben Paars
 Backup administrativ bereinigen. Wer der Vorschau zustimmt, teilt seinen
 sichtbaren Ausschnitt mit dem jeweiligen Freund; kein Einsatz für vertrauliche
 oder manipulationssichere Daten.
+
+## Befristeter Trupptest
+
+Nach Datenbank-Backup vollständige `database.rules.json` separat veröffentlichen.
+Zwei befreundete Accounts nehmen eine Test-Einladung an und wählen beide
+TRUPPTEST RESERVIEREN. Danach erscheint nach Aktualisierung „BEIDE RESERVIERT“.
+Eine eigene Reservierung kann mit RESERVIERUNG LÖSEN beendet werden; beim
+Abmelden wird sie nach Möglichkeit gelöst, sonst verfällt sie mit der Einladung
+nach spätestens 90 Sekunden. Das ist kein Weltbeitritt. Die beiden Kontoknoten
+sind keine atomare gemeinsame Sitzung; die Anzeige kann kurz veraltet sein und
+darf noch nicht als Sicherheitsnachweis für Welt- oder Kampfaktionen gelten.
+Die Einträge unter `experimentalTeamLeases` verbleiben nach Ablauf in der
+Datenbank und können nach Backup administrativ bereinigt werden; sie enthalten
+Account-UIDs und den sitzungsgeschützten Marker, keine Spielstände.

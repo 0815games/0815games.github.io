@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v14.0.46 (Zweiertrupp-Reservierung testen, 2026-11-24)
+- [BETA] Beide Freunde können nach einer bestätigten Test-Einladung ihre Teilnahme befristet reservieren. Pro Account lässt die Datenbank nur eine aktive Reservierung zu; beide passenden Reservierungen werden angezeigt.
+- [SICHERHEIT] Ablaufen, Freigabe und Sitzungswechsel durch Firebase-Regeln geschützt. Abmelden versucht die eigene Reservierung freizugeben; bei Verbindungsproblemen läuft sie spätestens mit der Einladung aus. Aktualisierte Regeln separat veröffentlichen.
+- [OFFEN] Es handelt sich noch nicht um eine autoritative dauerhafte Trupp- oder Weltsitzung und es findet kein Weltbeitritt statt. Die Anzeige ist zeitverzögert und muss für künftige Spielaktionen serverseitig erneut geprüft werden.
+
 ## v14.0.45 (Gastgeberkarte als Vorschau, 2026-11-24)
 - [BETA] Nach bestätigter Test-Einladung kann der Gast eine kurzlebige Momentaufnahme der sichtbaren Gastgeberumgebung betrachten. Der Spielstand des Gastes wird dabei nicht geändert.
 - [SICHERHEIT] Zugriff nur für das eingeladene Freundespaar während des gültigen Tests; aktuelle Sitzung und begrenzte Kartengröße werden in den separat zu veröffentlichenden Datenbankregeln geprüft.

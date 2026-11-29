@@ -55,6 +55,14 @@ test('zwei echte Firebase-8-Clients: Name, Anfrage, Annahme und Entfernen', {tim
     const image=await limit(b.social.vorschauLaden(a.uid));
     assert.equal(image.map.length,2500); assert.equal(image.map[0],' '); assert.equal(image.map[25*50+25],'.');
     assert.equal(image.x,25); assert.equal(image.sectorX,4); assert.equal(JSON.stringify(b.Game.state),guestBefore);
+    await limit(a.social.truppReservieren(b.uid));
+    assert.equal((await limit(a.social.truppStatus(b.uid,invitation,now))).status,'waiting');
+    await limit(b.social.truppReservieren(a.uid));
+    assert.equal((await limit(a.social.truppStatus(b.uid,invitation,now))).status,'ready');
+    assert.equal((await limit(b.social.truppStatus(a.uid,invitation,now))).status,'ready');
+    await limit(b.social.truppVerlassen());
+    assert.equal((await limit(a.social.truppStatus(b.uid,invitation,now))).status,'waiting');
+    await limit(a.social.truppVerlassen());
     await limit(a.social.einladungEntscheiden(b.uid,'ended'));
     assert.equal((await limit(b.social.einladungLaden(a.uid))).status,'ended');
     await limit(a.social.entscheide(b.uid,'removed'));
