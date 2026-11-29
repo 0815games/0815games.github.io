@@ -45,6 +45,12 @@ eigene Spielstände können nicht als vertrauenswürdiger Identitätsbeweis gelt
 Nicht in die aktiven Regeln übernehmen, bevor die Identitätsfragen und ein
 Wiederherstellungsverfahren geklärt und getestet sind.
 
+Zusätzlich: Der isolierte Entwurf erprobt einen Zustandsautomaten für ein
+Account-Paar (Anfrage, Annahme/Ablehnung, Rückzug und Entfernen). Er ist noch
+nicht produktionsreif: Es fehlt eine datensparsame, zuverlässige Inbox/Indexierung
+für beide Seiten und eine sichere Bindung an die aktive Sitzung bei
+Sitzungsübernahme. Es gibt noch keinen Spielclient oder Freundesliste.
+
 - [ ] Verlässliches, eindeutig zuordenbares und datensparsames Namensverzeichnis
       entwerfen; bestehende Namen und mehrere Charaktere je Account beachten.
       Die bisherige Bestenliste ist keine vertrauenswürdige Eigentumsprüfung:

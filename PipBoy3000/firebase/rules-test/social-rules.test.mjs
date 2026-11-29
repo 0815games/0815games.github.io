@@ -84,3 +84,52 @@ test('gleichzeitige Ansprüche erzeugen genau einen Eigentümer', async () => {
   assert.equal(ergebnisse.filter(r => r.status === 'rejected').length, 1);
   assert.ok(['alice','bob'].includes((await get(ref(alice,'experimentalSocialNames/ADA/uid'))).val()));
 });
+
+// Paare werden lexikographisch sortiert gespeichert. Der Entwurf enthält
+// bewusst noch KEIN Sitzungsmarker-Protokoll und keine Inbox zum Auflisten.
+const pair = 'experimentalFriendPairs/alice/bob';
+const beziehung = (sender, status) => ({sender, status});
+
+test('nur die angesprochene Person kann eine Anfrage annehmen oder ablehnen', async () => {
+  await assertSucceeds(set(ref(alice,pair), beziehung('alice','pending')));
+  assert.equal((await assertSucceeds(get(ref(bob,pair)))).val().status, 'pending');
+  await assertFails(set(ref(alice,pair), beziehung('alice','accepted')));
+  await assertFails(set(ref(alice,pair), beziehung('alice','declined')));
+  await assertFails(set(ref(bob,pair), beziehung('bob','accepted')));
+  await assertSucceeds(set(ref(bob,pair), beziehung('alice','accepted')));
+  assert.equal((await get(ref(alice,pair))).val().status, 'accepted');
+  await assertFails(set(ref(bob,pair), beziehung('alice','accepted')));
+  await assertSucceeds(set(ref(alice,pair), beziehung('alice','removed')));
+  await assertSucceeds(set(ref(bob,pair), beziehung('bob','pending')));
+  await assertSucceeds(set(ref(alice,pair), beziehung('bob','declined')));
+});
+
+test('nur Teilnehmer dürfen sehen und ändern; Selbstanfragen, Rohdaten und umgekehrter Schlüssel sind verboten', async () => {
+  const mallory = env.authenticatedContext('mallory').database();
+  await assertFails(set(ref(anon,pair), beziehung('alice','pending')));
+  await assertFails(set(ref(alice,'experimentalFriendPairs/alice/alice'), beziehung('alice','pending')));
+  await assertFails(set(ref(bob,'experimentalFriendPairs/bob/alice'), beziehung('bob','pending')));
+  await assertFails(set(ref(alice,pair), beziehung('bob','pending')));
+  await assertFails(set(ref(alice,pair), {...beziehung('alice','pending'), mail:'x'}));
+  await assertSucceeds(set(ref(alice,pair), beziehung('alice','pending')));
+  await assertFails(get(ref(anon,pair)));
+  await assertFails(get(ref(mallory,pair)));
+  await assertFails(get(ref(alice,'experimentalFriendPairs')));
+  await assertFails(set(ref(mallory,pair), beziehung('alice','accepted')));
+  await assertFails(remove(ref(alice,pair)));
+  await assertFails(set(ref(bob,pair), beziehung('alice','cancelled')));
+  await assertSucceeds(set(ref(alice,pair), beziehung('alice','cancelled')));
+});
+
+test('zeitgleiche gegenseitige Anfragen erzeugen nur eine ausstehende Anfrage', async () => {
+  const result = await Promise.allSettled([
+    set(ref(alice,pair), beziehung('alice','pending')),
+    set(ref(bob,pair), beziehung('bob','pending'))
+  ]);
+  assert.equal(result.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(result.filter(r => r.status === 'rejected').length, 1);
+  const state = (await get(ref(alice,pair))).val();
+  assert.equal(state.status, 'pending');
+  const recipient = state.sender === 'alice' ? bob : alice;
+  await assertSucceeds(set(ref(recipient,pair), beziehung(state.sender,'accepted')));
+});
