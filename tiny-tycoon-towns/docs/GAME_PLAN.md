@@ -314,6 +314,7 @@ Dies sind Startannahmen, die die Simulation (Abschnitt 8.2) justiert.
 | Erster automatischer Verkauf | ≤ 3 min nach erstem Hof |
 | 5 Gebäude | ≤ 15 min aktive Spielzeit |
 | Stadtlevel 5 | 4 bis 8 h |
+| Stadtlevel 10 | 10 bis 14 h (Ziel 12, einheitlich für alle Biome) |
 | Erster Freibrief | 36 bis 72 h |
 | Alle 28 Perk-Punkte | 2 bis 4 Wochen |
 | Händlerpreis für Karg-Ressourcen | ≤ 3,0 × Basispreis |

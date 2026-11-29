@@ -1410,3 +1410,12 @@ Ereignis ergänzt.
 - Befund: Stein-Verkauf bringt Riverlands auf eine Stufe, die schon bei kleiner Menge zu schnell ist. Ohne Verkauf ist es zu langsam. Zwischen beiden gibt es mit diesen Hebeln keine Stelle, die im Korridor liegt.
 - Verworfen, Code und Daten auf den Stand von TTT-0092 zurückgesetzt.
 - Offen: Eine andere Art der Stellgröße, etwa die Stein-Menge pro Umsatz oder ein Verkaufsfenster je Stunde, oder die Entscheidung, Riverlands-Zeiten zu verbreitern (Option B).
+
+### TTT-0095 – Option B: Toleranz für Stadtlevel 10 (bewusste Designentscheidung)
+
+- Das Fenster für Stadtlevel 10 ist jetzt **10 bis 14 Stunden (Ziel 12), für alle Biome gleich**. Es ersetzt das Sonderfenster für die Küste (TTT-0087) und das frühere Fenster 11 bis 13.
+- Begründung: Die Spanne zwischen den Biomen beträgt etwa 4,5 Stunden. Ein einheitliches Fenster von ±2 Stunden um das Ziel 12 bildet diese Spanne ab, ohne einzelne Biome zu bevorzugen. Das ist eine bewusste Toleranz, keine Anpassung an einzelne Szenarien.
+- GAME_PLAN 4.17: Zeile für Stadtlevel 10 eingetragen.
+- Messung (60 Szenarien, 30 Tage): **1 Verstoß**. Riverlands, Karte 12, Seed 777: 14,3 h, knapp außerhalb. Invarianten 0.
+- Nicht weiter verbreitert, um diesen Fall zu schlucken. Entscheidung: Ist 14,3 h akzeptabel (dann Fenster auf 10 bis 14,5 h), oder soll der Fall gezielt angesehen werden?
+- Tests: 203 von 203 grün.
