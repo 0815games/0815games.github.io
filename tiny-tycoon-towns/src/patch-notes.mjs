@@ -4,6 +4,16 @@
 
 export const RELEASED_PATCHES = [
   {
+    build: '20261129-schatt1',
+    date: '2026-11-29',
+    items: [
+      {
+        de: 'Grafik (Vorschau, ?grafik=neu): Gebäude werfen einen weichen Schatten auf den Boden. Ohne den Zusatz bleibt alles wie bisher.',
+        en: 'Graphics (preview, ?grafik=neu): buildings cast a soft shadow on the ground. Without the suffix, everything stays as before.',
+      },
+    ],
+  },
+  {
     build: '20261129-anim1',
     date: '2026-11-29',
     items: [

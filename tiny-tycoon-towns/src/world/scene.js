@@ -1,10 +1,10 @@
 // Weltansicht: Insel im Meer, Kamera, Eingabe, Partikel und Tag-Nacht.
 // renderWorld() zeichnet nur auf einen Kontext und ist deshalb auch ohne Browser prüfbar.
 // createScene() verbindet sie mit einem <canvas> im DOM.
-import { HW, HH, toScreen, toTile, hash } from './iso.js?v=20261129-anim1';
-import { drawTile, drawBuilding, fillPoly, shade, mix, P } from './art.js?v=20261129-anim1';
-import { stageFor } from '../domain/settlement.js?v=20261129-anim1';
-import { hallOf } from '../domain/grid.js?v=20261129-anim1';
+import { HW, HH, toScreen, toTile, hash } from './iso.js?v=20261129-schatt1';
+import { drawTile, drawBuilding, fillPoly, shade, mix, P } from './art.js?v=20261129-schatt1';
+import { stageFor } from '../domain/settlement.js?v=20261129-schatt1';
+import { hallOf } from '../domain/grid.js?v=20261129-schatt1';
 
 // Spielbares Raster und Rathaus der Stadt, die gerade gezeichnet wird. Mit setBoardSize() gesetzt
 // (Kartengröße je Stadt, siehe src/domain/grid.js). Standard: 10 × 10 wie bisher.

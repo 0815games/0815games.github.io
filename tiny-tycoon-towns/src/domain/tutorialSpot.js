@@ -1,6 +1,6 @@
 // Tutorial: ein freies, passendes Feld für ein Gebäude finden. Nur Lesen, verändert den Stand nicht.
-import { hallOf, parseKey, isUnlocked, sizeOf } from './grid.js?v=20261129-anim1';
-import { checkPlacement } from './placement.js?v=20261129-anim1';
+import { hallOf, parseKey, isUnlocked, sizeOf } from './grid.js?v=20261129-schatt1';
+import { checkPlacement } from './placement.js?v=20261129-schatt1';
 
 /**
  * Das nächste freie Feld am Rathaus, auf dem `buildingId` gebaut werden darf.

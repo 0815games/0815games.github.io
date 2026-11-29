@@ -1,7 +1,7 @@
 // Zeichnung der Weltansicht: Gelände, Wasser, Bäume, Gebäude und Animationen.
 // Reine Canvas-2D-Funktionen ohne DOM-Zugriff. Jede Funktion bekommt den Kontext,
 // den Mittelpunkt einer Kachel auf dem Bildschirm und die Zeit in Sekunden.
-import { HW, HH, toScreen, hash } from './iso.js?v=20261129-anim1';
+import { HW, HH, toScreen, hash } from './iso.js?v=20261129-schatt1';
 
 // ---------- Farbe ----------
 
@@ -261,6 +261,21 @@ export function drawTile(ctx, x, y, terrain, t, env) {
 // ---------- Gebäude ----------
 
 /** Lichtschein über einem Gebäude in der Dämmerung. */
+/** Weicher Schatten unter einem Gebäude, leicht nach rechts unten (Licht von links oben). Nur mit ?grafik=neu. */
+function softShadow(ctx, c) {
+  ctx.save();
+  ctx.translate(c.x + 6, c.y + 4);
+  ctx.scale(1, 0.5);
+  const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 30);
+  g.addColorStop(0, 'rgba(20,30,20,0.28)');
+  g.addColorStop(1, 'rgba(20,30,20,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 function glow(ctx, c, night, r) {
   if (night < 0.05) return;
   const g = ctx.createRadialGradient(c.x, c.y - 20, 2, c.x, c.y - 20, r);
@@ -875,6 +890,7 @@ export function drawBuilding(ctx, id, x, y, level, t, env) {
     ctx.scale(s, s);
     ctx.translate(-c.x, -c.y);
   }
+  if (env.fancy) softShadow(ctx, c);
   glow(ctx, c, env.night, 70);
   draw(ctx, c, t, env);
   stageDecor(ctx, c, id, env.stage ?? 1, t, env);

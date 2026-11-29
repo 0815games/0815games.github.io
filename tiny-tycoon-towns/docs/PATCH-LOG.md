@@ -1480,3 +1480,13 @@ Ereignis ergänzt.
 - Versionswechsel: `20261129-anim1` (`node scripts/patch.mjs bump 20261129-anim1 --apply`). Stadtchronik DE und EN ergänzt.
 - Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
 - Offen (Schritt 5): fünf Stufen pro Gebäude und weiche Schatten.
+
+### TTT-0100 – Grafik Schritt 5: weiche Gebäudeschatten (hinter Schalter)
+
+- Befund: Die fünf Stufen (Hütte, Haus, Villa, Stadthaus, Turm) und ihre Aufbauten gibt es schon im Spiel (`stageDecor`, `data/economy.json`). Dieser Schritt ergänzt nur die Schatten.
+- Umfang: weicher Schatten unter jedem Gebäude, leicht nach rechts unten (`src/world/art.js`, `softShadow()`, Aufruf in `drawBuilding` nur mit `env.fancy`).
+- Kosten: 63 Zeichenbefehle je Bild mehr bei Karte 16×16 mit Schalter, bei einem Testgebäude (`scripts/bench-render.mjs`: 16.818 ohne, 16.881 mit). Ein Gradient je Gebäude.
+- Nachweisgrad: Unit-Tests 203 von 203 grün. Befehlszählung gemessen. **Aussehen im Browser nicht geprüft.**
+- Versionswechsel: `20261129-anim1` → `20261129-schatt1` (`node scripts/patch.mjs bump 20261129-schatt1 --from 20261129-anim1 --apply`). Stadtchronik DE und EN ergänzt.
+- Hinweis: Schatten werden in Zeichenreihenfolge gezeichnet. Ein Schatten kann einen früher gezeichneten Nachbarn überdecken. Das ist mit dem Auge zu prüfen.
+- Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
