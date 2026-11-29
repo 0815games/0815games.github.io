@@ -44,9 +44,11 @@ ist nur ein Teilentwurf und darf nicht als vollständiges Regelwerk eingesetzt
 werden. Zwei bestätigte Freunde öffnen mit aktiven Charakteren das Freunde-Menü.
 Account A tippt TEST-EINLADUNG; Account B tippt AKTUALISIEREN und TEST ANNEHMEN
 oder ABLEHNEN. A aktualisiert anschließend. Zurückziehen und TEST BEENDEN
-prüfen; nach 90 Sekunden läuft ein Test ab. Status ist nicht automatisch live.
+prüfen; nach 90 Sekunden läuft ein Test ab. Die geöffnete Ansicht prüft den Status alle zehn Sekunden; die Aktualisierung kann bei schlechter Verbindung länger dauern.
 Das ist ausdrücklich nur ein Signaltest ohne Weltbeitritt oder Truppbelegung.
 Mehrere parallele Paare pro Account sind möglich; die Einladungsanzeige ist keine
 exklusive Reservierung. Nach Freundschaftsentfernung kann ein offener Test erst
 nach Wiederherstellen der Freundschaft oder seinem Ablauf ersetzt werden.
 Manipulierte Clients können Präsenz und eigene Saves fälschen.
+
+Die automatische Aktualisierung läuft nur im geöffneten Freundemenü, nicht als globale Benachrichtigung.

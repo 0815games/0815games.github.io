@@ -2025,6 +2025,7 @@
       if (typeof Network !== "undefined") Network.startPresence();
     },
     logout: async function(msg, skipSave = false) {
+      if (typeof this.stopFriendsRefresh === "function") this.stopFriendsRefresh();
       if (typeof this._cancelVaultCinematic === "function") this._cancelVaultCinematic();
       this.loginBusy = false;
       this.selectedSlot = -1;
@@ -8881,6 +8882,10 @@
 
   // src/ui/ui_friends.js
   Object.assign(UI, {
+    stopFriendsRefresh: function() {
+      if (this._friendsRefreshStop) this._friendsRefreshStop();
+      this._friendsRefreshStop = null;
+    },
     renderFriends: function() {
       const message = document.getElementById("friends-message");
       const list = document.getElementById("friends-list");
@@ -8889,9 +8894,10 @@
       const form = document.getElementById("friends-search");
       const name = document.getElementById("friends-name");
       if (!message || !list || !register || !refresh || !form || !name) return;
+      this.stopFriendsRefresh();
       const ctxState = Game.state;
-      const sichtbar2 = () => Game.state === ctxState && Game.state && Game.state.view === "friends" && message.isConnected;
-      let busy = false;
+      let disposed = false, busy = false, polling = false, revision = 0, lastSignature = null, autoFehler = false;
+      const sichtbar2 = () => !disposed && Game.state === ctxState && Game.state && Game.state.view === "friends" && message.isConnected;
       const melden = (text, fehler = false) => {
         if (!sichtbar2()) return;
         message.textContent = text;
@@ -8915,7 +8921,8 @@
           form.querySelector("button").disabled = false;
         }
       };
-      const anzeigen = async () => {
+      const anzeigen = async (automatic = false) => {
+        const callRevision = ++revision;
         const eintraege = await Social.liste();
         const serverNow = await Social.serverZeit(Social.zugang()).catch(() => null);
         const invites = await Promise.all(eintraege.map(async (e) => {
@@ -8926,15 +8933,36 @@
             return { error: true };
           }
         }));
-        if (!sichtbar2()) return;
+        if (!sichtbar2() || callRevision !== revision || automatic && busy) return;
+        const signature = JSON.stringify([
+          eintraege,
+          invites,
+          serverNow === null,
+          invites.map((i) => !!(i && i.expiresAt > serverNow))
+        ]);
+        if (automatic && signature === lastSignature) {
+          if (autoFehler) {
+            autoFehler = false;
+            melden("Verbindung wiederhergestellt.");
+          }
+          return;
+        }
+        autoFehler = false;
+        lastSignature = signature;
+        const focused = list.contains(document.activeElement) ? document.activeElement : null;
+        const focusedRow = focused && focused.closest("section");
+        const focusedUid = focusedRow && focusedRow.dataset.friendUid;
+        const focusedText = focused && focused.textContent;
         list.replaceChildren();
         if (!eintraege.length) {
+          if (focused) refresh.focus();
           melden("Noch keine Freunde oder offenen Anfragen.");
           return;
         }
         for (const [index, eintrag] of eintraege.entries()) {
           const row = document.createElement("section");
           row.className = "border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-center";
+          row.dataset.friendUid = eintrag.uid;
           const beschreibung = document.createElement("div");
           beschreibung.className = "flex-1 min-w-[12rem]";
           const titel = document.createElement("strong");
@@ -9003,7 +9031,12 @@
           }
           list.appendChild(row);
         }
-        melden("Stand aktualisiert.");
+        if (focusedUid) {
+          const row = [...list.children].find((el) => el.dataset.friendUid === focusedUid);
+          const next = row && [...row.querySelectorAll("button")].find((b) => b.textContent === focusedText);
+          (next || refresh).focus();
+        }
+        if (!automatic) melden("Stand aktualisiert.");
       };
       register.onclick = () => running(async () => {
         const registriert = await Social.aktiviereName();
@@ -9020,6 +9053,29 @@
         }, "Anfrage gesendet.");
       };
       running(anzeigen);
+      const timer = setInterval(async () => {
+        if (!sichtbar2()) {
+          this.stopFriendsRefresh();
+          return;
+        }
+        if (busy || polling) return;
+        polling = true;
+        try {
+          await anzeigen(true);
+        } catch (_) {
+          if (sichtbar2() && !busy) {
+            autoFehler = true;
+            melden("Aktualisierung fehlgeschlagen. Bitte Verbindung prüfen oder erneut aktualisieren.", true);
+          }
+        } finally {
+          polling = false;
+        }
+      }, 1e4);
+      this._friendsRefreshStop = () => {
+        disposed = true;
+        ++revision;
+        clearInterval(timer);
+      };
     }
   });
 
@@ -9173,6 +9229,7 @@
       }
     },
     switchView: async function(name) {
+      if (typeof this.stopFriendsRefresh === "function") this.stopFriendsRefresh();
       this.stopJoystick();
       this.focusIndex = -1;
       if (typeof this.schliesseMenueUndUnterfenster === "function") {
@@ -11350,6 +11407,15 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.43",
+      datum: "2026-11-24",
+      title: "Freundemenü aktualisiert sich selbst",
+      punkte: [
+        "Im geöffneten Freundemenü aktualisieren sich Anfragen und Test-Einladungen alle zehn Sekunden automatisch; AKTUALISIEREN bleibt für eine sofortige Prüfung verfügbar.",
+        "Einladungstests öffnen noch keine gemeinsame Welt. Die Onlineanzeige kann weiterhin nachlaufen."
+      ]
+    },
     {
       version: "14.0.42",
       datum: "2026-11-24",

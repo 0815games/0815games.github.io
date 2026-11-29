@@ -498,6 +498,7 @@ const UI = {
     },
 
     logout: async function(msg, skipSave = false) {
+        if (typeof this.stopFriendsRefresh === 'function') this.stopFriendsRefresh();
         if (typeof this._cancelVaultCinematic === 'function') this._cancelVaultCinematic();
         this.loginBusy = false;
         this.selectedSlot = -1; 

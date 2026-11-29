@@ -183,6 +183,7 @@ Object.assign(UI, {
     },
 
     switchView: async function(name) {
+        if (typeof this.stopFriendsRefresh === 'function') this.stopFriendsRefresh();
         this.stopJoystick();
         this.focusIndex = -1;
 
