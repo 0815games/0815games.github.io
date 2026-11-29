@@ -6690,7 +6690,6 @@
         if (el) el.onclick = () => {
           if (view === "char") this.charTab = "status";
           this.switchView(view);
-          this.toggleNav(false);
         };
       }
       document.addEventListener("click", (e) => {
@@ -11351,6 +11350,15 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.42",
+      datum: "2026-11-24",
+      title: "Freundemenü repariert",
+      punkte: [
+        "Der Klick auf FREUNDE und andere Menüansichten löst keinen Fehler durch eine fehlende Menüfunktion mehr aus.",
+        "Der Menütest prüft jetzt auch die Freundeansicht und JavaScript-Fehler während der Klicks."
+      ]
+    },
     {
       version: "14.0.41",
       datum: "2026-11-24",

@@ -202,8 +202,8 @@ Object.assign(UI, {
             const el = document.getElementById(id);
             if(el) el.onclick = () => { 
                 if(view === 'char') this.charTab = 'status'; 
-                this.switchView(view); 
-                this.toggleNav(false); 
+                // switchView schließt das Menü bereits über schliesseMenueUndUnterfenster.
+                this.switchView(view);
             };
         }
 
