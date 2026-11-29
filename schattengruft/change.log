@@ -15,6 +15,12 @@
   2D-Karte zeigt dort Altar-/Sarkophag-Fragmente. Die 3D-Ansicht setzt sie
   jetzt als Sarkophag-Fragmente um; der Standort-Filter gilt einheitlich für
   alle Themen.
+- **3D-Polish: Idle-Bewegungen & Heldenglow:** Die 6 neuen 3D-Figuren
+  (Spinne, Untoter, Imp, Golem, Dämon)standen bisher beim Stillstand wie
+  statische Statuen. Sie haben jetzt eigenständige Idle-Bewegungen (Spinne
+  Bein-Zucken/Bob, Untoter Schwanken, Imp/Dämon/Golem sanftes Boben); die
+  Arme schwingen auch beim Laufen. Zusätzlich fåttel die 3D-Ansicht jetzt
+  den 2D-Heldenglow unter der Spielerfigur (warmes Radial-Glühen).
 - **Version:** v0.10.5 → v0.10.6 (Cache-Revision 6).
 
 ## v0.10.5 – 2026-11-27 – 3D-Erkundung: restliche Karteninhalte in 3D umgesetzt

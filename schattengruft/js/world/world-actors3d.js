@@ -486,7 +486,7 @@ export function createFigureFactory(T){
   ball(head,.013,red,.045,.04,.12,'eye');
   ball(head,.013,red,-.045,.04,.12,'eye');
 
-  return{core,facing,legs,arms,height:1.3,style:'humanoid'};
+  return{core,facing,legs,arms,height:1.3,style:'zombie'};
  }
 
  // Schattenwraith: schwebende, durchscheinende Gestalt mit Hut und Umhang.
@@ -568,7 +568,7 @@ export function createFigureFactory(T){
   ball(head,.014,glow,-.035,.04,.1,'eye');
 
   root.scale.set(.85,.85,.85);
-  return{core,facing,legs,arms,height:.95,style:'humanoid'};
+  return{core,facing,legs,arms,height:.95,style:'imp'};
  }
 
  // Runengolem: grosse, klobige Steinfigur.
@@ -598,7 +598,7 @@ export function createFigureFactory(T){
   ball(head,.03,glow,.06,.05,.13,'eye');
   ball(head,.03,glow,-.06,.05,.13,'eye');
 
-  return{core,facing,legs,arms,height:1.65,style:'humanoid'};
+  return{core,facing,legs,arms,height:1.65,style:'golem'};
  }
 
  // Abgrunddämon: grosse humanoide Dämonengestalt mit HORNERn und Flügeln.
@@ -645,7 +645,7 @@ export function createFigureFactory(T){
   ball(head,.02,glow,.05,.05,.13,'eye');
   ball(head,.02,glow,-.05,.05,.13,'eye');
 
-  return{core,facing,legs,arms,height:1.7,style:'humanoid'};
+  return{core,facing,legs,arms,height:1.7,style:'demon'};
  }
 
  function creature(root,value,kind){
@@ -858,8 +858,10 @@ export function createFigureFactory(T){
     part.rotation.x=(i%2?1:-1)*gait;
    });
    rig.arms.forEach((part,i)=>{
-    part.rotation.x=rig.style==='humanoid'
-     ?(i%2?-1:1)*gait*.65:0;
+    part.rotation.x=(rig.style==='humanoid'
+     ||rig.style==='zombie'||rig.style==='imp'
+     ||rig.style==='golem'||rig.style==='demon')
+    ?(i%2?-1:1)*gait*.65:0;
    });
 
    rig.core.position.y=still?0:
@@ -869,6 +871,26 @@ export function createFigureFactory(T){
    // Wraith schwebt: der ganze Korper hlaat sanft auf und ab.
    if(rig.style==='wraith'){
     rig.core.position.y=still?0:Math.sin(time*2.2)*.06;
+   }
+
+   // Idle-Bewegung der weiteren Figuren, wenn sie gerade nicht laufen –
+   // sonst stehen die neuen Modelle wie statische Statuen.
+   if(!still&&!walking){
+    if(rig.style==='spider'){
+     rig.core.position.y=Math.sin(time*2)*.03;
+     rig.legs.forEach((part,i)=>{
+      part.rotation.x=Math.sin(time*2.5+i*.5)*.06;
+     });
+    }else if(rig.style==='zombie'){
+     rig.core.rotation.z=Math.sin(time*1.5)*.04;
+     rig.core.position.y=Math.sin(time*1.5)*.015;
+    }else if(rig.style==='imp'){
+     rig.core.position.y=Math.sin(time*3)*.02;
+    }else if(rig.style==='golem'){
+     rig.core.position.y=Math.sin(time*1.2)*.01;
+    }else if(rig.style==='demon'){
+     rig.core.position.y=Math.sin(time*2)*.02;
+    }
    }
 
    const hurt=!still&&time-hurtAt<.25

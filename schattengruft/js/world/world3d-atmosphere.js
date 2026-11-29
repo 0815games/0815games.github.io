@@ -304,6 +304,31 @@ export function createDungeonAtmosphere(T,scene,gpu,sun){
  stairsLight.visible=false;
  scene.add(stairsLight);
 
+ // Heldenglow: warmes Radial-Glühen unter dem Helden – entspricht dem 2D-Glow
+ // unter der Spielerfigur. Followed in update() dem Helden.
+ const heroGlowCv=document.createElement('canvas');
+ heroGlowCv.width=heroGlowCv.height=128;
+ const heroGlowCtx=heroGlowCv.getContext('2d');
+ const heroGlowGrad=heroGlowCtx.createRadialGradient(64,64,0,64,64,64);
+ heroGlowGrad.addColorStop(0,'#ffe0aa88');
+ heroGlowGrad.addColorStop(.28,'#ffe0aa44');
+ heroGlowGrad.addColorStop(1,'#ffe0aa00');
+ heroGlowCtx.fillStyle=heroGlowGrad;
+ heroGlowCtx.fillRect(0,0,128,128);
+ const heroGlowTexture=new T.CanvasTexture(heroGlowCv);
+ heroGlowTexture.colorSpace=T.SRGBColorSpace;
+ heroGlowTexture.wrapS=heroGlowTexture.wrapT=T.ClampToEdgeWrapping;
+ textures.push(heroGlowTexture);
+ const heroGlowMat=new T.SpriteMaterial({
+  map:heroGlowTexture,transparent:true,depthWrite:false,
+  opacity:.55
+ });
+ mats.push(heroGlowMat);
+ const heroGlow=new T.Sprite(heroGlowMat);
+ heroGlow.scale.set(2.4,2.4,1);
+ heroGlow.renderOrder=5;
+ scene.add(heroGlow);
+
  const particleGeo=geometry(
   new T.BoxGeometry(1,1,1)
  );
@@ -451,6 +476,11 @@ export function createDungeonAtmosphere(T,scene,gpu,sun){
    stairsLight.position.set(s.x+.5,.22,s.y+.5);
   }
 
+  // Heldenglow folgt der Spielerfigur. Im Kampf deckt das Kampffeld die
+  // 3D-Welt ab, daher ist der Glow dort nicht sichtbar.
+  heroGlow.visible=true;
+  heroGlow.position.set(p.x+.5,.1,p.y+.5);
+
   particles.forEach((mesh,i)=>{
    const v=effects?.particles?.[i];
    const ok=!still&&i<profile.particles
@@ -551,6 +581,7 @@ export function createDungeonAtmosphere(T,scene,gpu,sun){
   }
 
   scene.remove(stairsLight);
+  scene.remove(heroGlow);
   scene.remove(sun.target);
 
   for(const node of[
