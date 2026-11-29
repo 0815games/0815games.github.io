@@ -167,7 +167,7 @@ function peaks(ctx, base, s, colorBase) {
 }
 
 /** Wasser mit wandernden Wellen und Glitzern. */
-function waves(ctx, c, x, y, t, day) {
+function waves(ctx, c, x, y, t, day, fancy = false) {
   ctx.strokeStyle = `rgba(255,255,255,${0.18 + 0.12 * day})`;
   ctx.lineWidth = 1.2;
   for (let i = 0; i < 2; i++) {
@@ -179,6 +179,17 @@ function waves(ctx, c, x, y, t, day) {
     ctx.beginPath();
     ctx.moveTo(a.x + off * 6, a.y + Math.sin(off * 6) * 0.5);
     ctx.quadraticCurveTo((a.x + b.x) / 2, a.y - 3 + Math.sin(t + i) * 1.5, b.x - off * 6, b.y);
+    ctx.stroke();
+  }
+  // Neue Grafik (?grafik=neu): eine zweite, langsamere Welle mit Schimmer. Ein Strich je Wasserkachel.
+  if (fancy) {
+    const off = (t * 0.12 + hash(x, y, 75)) % 1;
+    const a = P(c, -0.1, 0.22 - off * 0.3, 0);
+    const b = P(c, 0.28, 0.22 - off * 0.3, 0);
+    ctx.strokeStyle = `rgba(230,250,255,${(0.10 + 0.08 * day).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.quadraticCurveTo((a.x + b.x) / 2, a.y - 2 + Math.sin(t * 0.7 + x) * 1.2, b.x, b.y);
     ctx.stroke();
   }
   const sp = (Math.sin(t * 2.6 + hash(x, y, 80) * 12) + 1) / 2;
@@ -211,7 +222,7 @@ export function drawTile(ctx, x, y, terrain, t, env) {
 
   if (terrain === 'water') {
     // Wellen nur bei ausreichendem Zoom: weit herausgezoomt sind sie unter 1 px groß.
-    if (env.waves !== false) waves(ctx, c, x, y, t, env.day);
+    if (env.waves !== false) waves(ctx, c, x, y, t, env.day, !!env.fancy);
     return;
   }
   // Kleine Details (Gras, Blumen, Sandlinien, Zweitbäume und -felsen) nur bei ausreichendem Zoom.

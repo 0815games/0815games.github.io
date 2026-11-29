@@ -1456,3 +1456,13 @@ Ereignis ergänzt.
 - Die Zeitanimation läuft schon mit höchstens 30 Bildern pro Sekunde (TTT-0096), dadurch bleibt der Rauch innerhalb der Grenze.
 - Nachweisgrad: Unit-Tests 203 von 203 grün. Zählung der Befehle gemessen. **Aussehen im Browser nicht geprüft**, die Sandbox kann keinen Browser starten. Bitte auf dem Gerät mit `?grafik=neu` prüfen.
 - Nächster Schritt: Rückmeldung zum Aussehen abwarten, dann Animationen für weitere Gebäude.
+
+### TTT-0098 – Grafik Schritt 3: Wasser-Animation (hinter Schalter)
+
+- Ziel: Wasser lebendiger, ohne das Standardbild zu ändern.
+- Schalter: `?grafik=neu` (wie TTT-0097).
+- Umfang: eine zusätzliche, langsamere Wellenlinie mit leichtem Schimmer je Wasserkachel (`src/world/art.js`, `waves()`, Parameter `fancy`). Plumbing über `env.fancy` in `src/world/scene.js`.
+- Kosten: 65 Zeichenbefehle je Bild mehr bei Karte 16×16 (gemessen mit `scripts/bench-render.mjs`: 16.818 ohne, 16.883 mit Schalter).
+- Nachweisgrad: Unit-Tests 203 von 203 grün. Befehlszählung gemessen. **Aussehen im Browser nicht geprüft**, bitte mit `?grafik=neu` auf dem Gerät ansehen.
+- Stadtchronik (`src/patch-notes.mjs`): noch nicht fortgeschrieben, weil der Schalter für Spielende nicht sichtbar ist. Vor einer Zusammenführung in `main` nachholen (DE und EN).
+- Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.

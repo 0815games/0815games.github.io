@@ -185,6 +185,7 @@ export function renderWorld(ctx, { W, H, view, model, time, day, fx, hover, fanc
         detail: view.zoom >= DETAIL_MIN_ZOOM,
         field: !!model.state?.tiles?.[`${x},${y}`]?.field,
         waves: inGrid(x, y) && view.zoom >= DETAIL_MIN_ZOOM,
+        fancy,
       });
       const tile = inGrid(x, y) ? model.state?.tiles?.[`${x},${y}`] : null;
       if (tile?.building && !locked) {
