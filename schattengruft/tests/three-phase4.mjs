@@ -262,7 +262,7 @@ assert.equal(
  nodes.filter(
   n=>n instanceof Sprite&&n.parent&&n.visible
  ).length,
- 4,'hero, known monster, effect text, Vignette'
+ 5,'hero glow, hero, known monster, effect text, Vignette'
 );
 
 const nr=liveResources();
