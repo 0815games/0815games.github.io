@@ -31,6 +31,44 @@ export class Renderer{
   this.text(text,x,y,'#ffd54f',30,1.6);
  }
  burst(x,y){for(let i=0;i<24;i++){const a=Math.random()*Math.PI*2,s=30+Math.random()*80;this.particles.push({x:x*this.tile+16,y:y*this.tile+16,vx:Math.cos(a)*s,vy:Math.sin(a)*s-25,a:1,c:i%2?'#ffca28':'#ff9800'});}}
+
+ // 3D-Kampf-Effekte: nutzen die bestehende Effekt-Liste (Partikel/Wellen/Text),
+// damit die 3D-Engine sie – shiftet auf die Bühnenplätze – rendert. Kachel-
+// Koordinaten. Im 2D-Kampf werden diese Methoden nichtgerufen; dort steuern
+// battle-fx.js die DOM-Animationen an den Porträts.
+ _burst(x,y,color,n,smin,smax){
+  for(let i=0;i<n;i++){
+   const a=Math.random()*Math.PI*2,s=smin+Math.random()*(smax-smin);
+   this.particles.push({
+    x:x*this.tile+16,y:y*this.tile+16,
+    vx:Math.cos(a)*s,vy:Math.sin(a)*s-30,
+    a:1,c:color,size:2+Math.random()*2
+   });
+  }
+ }
+ combatSlash(x,y,color='#f7d590'){this._burst(x,y,color,8,40,70);this.shockwave(x,y,color);}
+ combatHit(x,y,color='#f7d590'){this.shockwave(x,y,color);this._burst(x,y,color,10,30,80);}
+ combatHeal(x,y){
+  for(let i=0;i<10;i++){
+   this.particles.push({
+    x:(x+(Math.random()-.5)*.4)*this.tile+16,y:y*this.tile+16,
+    vx:(Math.random()-.5)*24,vy:-55-Math.random()*45,
+    a:1,c:'#8ce5af',size:2+Math.random()*2,gravity:0
+   });
+  }
+  this.shockwave(x,y,'#8ce5af');
+ }
+ combatEscape(x,y){this._burst(x,y,'#d8c5a5',10,30,60);}
+ combatProjectile(fx,fy,tx,ty,color='#ffa85f'){
+  const sx=fx*this.tile+16,sy=fy*this.tile+16,
+   ex=tx*this.tile+16,ey=ty*this.tile+16;
+  const dx=ex-sx,dy=ey-sy,dist=Math.hypot(dx,dy)||1,sp=430;
+  this.particles.push({
+   x:sx,y:sy,vx:dx/dist*sp,vy:dy/dist*sp,
+   a:1,c:color,size:4,gravity:0
+  });
+ }
+ combatGlyph(x,y,color='#cfabea'){this.shockwave(x,y,color);this.text('✦',x,y,color,18,.5);}
  loop(){
   let last=performance.now(),drawn=-Infinity;
   const frame=time=>{
