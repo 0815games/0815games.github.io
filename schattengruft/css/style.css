@@ -34,7 +34,7 @@ small{display:block;color:#838a9d;font-size:11px;margin-top:10px}
 #intro-screen::after{content:"";position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,190,80,.25) 1px,transparent 1.6px);background-size:26px 26px;opacity:.25;animation:emberDrift 14s linear infinite}
 .intro-box{position:relative;z-index:2;width:min(720px,92vw);padding:34px 20px;text-align:center;border:1px solid rgba(201,156,66,.4);border-radius:22px;background:rgba(8,9,14,.72);box-shadow:0 0 70px #000,inset 0 0 45px rgba(201,156,66,.07);backdrop-filter:blur(8px)}
 .intro-crest{font-size:42px;color:#e2bd67;text-shadow:0 0 24px rgba(255,180,60,.55)}.intro-crest span{font-size:52px;margin:0 8px}
-.intro-title{margin:8px 0 0;font-size:clamp(38px,12vw,82px);letter-spacing:clamp(4px,2vw,14px);color:#fff;text-shadow:0 0 28px rgba(255,190,80,.45),0 0 70px rgba(155,20,45,.45)}
+.intro-title{margin:8px 0 0;font-size:clamp(24px,8.5vw,72px);letter-spacing:clamp(1px,1vw,12px);color:#fff;text-shadow:0 0 28px rgba(255,190,80,.45),0 0 70px rgba(155,20,45,.45);white-space:nowrap}
 .intro-sub{margin:6px 0 0;color:#d4a94d;font-size:clamp(13px,4vw,20px);letter-spacing:clamp(2px,1vw,8px)}
 .intro-lore{max-width:540px;margin:24px auto;color:#c7b299;font-size:clamp(12px,3.4vw,15px);line-height:1.75}
 .intro-lore p{margin:5px 0;opacity:0;animation:loreIn 1s ease forwards}

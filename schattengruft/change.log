@@ -1,5 +1,41 @@
 # CHANGELOG – Chroniken der Schattengruft
 
+## v0.10.10 – 2026-11-26 – Ladebildschirm, Rüstkammer-Redesign & 3D-Bewegung
+
+- **Ladebildschirm (Aufgabe 1):** Der Titelabschneidungs-Bug ist behoben. Die
+  Endlessly-Bewegung des Titels ist bereits entfernt; die zu große, abgeschnittene
+  Typografie passt nun dank responsiver `clamp()`-Größe und `white-space:nowrap`
+  auf jeden Bildschirm (`.intro-title` in `css/style.css`).
+- **Rüstkammer des Orden neu gestaltet (Aufgabe 2):**
+  - **Layout:** Auf Handys (≤ 639 px) ist der **Charakterbereich oben auf
+    max. 30 vH** begrenzt, sodass der **Kaufbereich unten mehr Platz** bekommt
+    (vorher war die Charakterdarstellung mit 42 vH zu groß und der Kaufbereich
+    zu klein). Desktop-Layout bleibt erhalten.
+  - **Style-Konflikt beseitigt:** Bisher injizierten zwei Dateien konkurrierende
+    Style-Blöcke für das Shop-Panel. Der Überlapp ist aufgelöst – der
+    Layout-Style liegt jetzt **einzig** in `preparation-shop-layout.js`,
+    `preparation-shop.js` injiziert keinen eigenen `<style>` mehr.
+  - **Item-/Preis-Balance:** Das Angebot war zu gering und zu günstig → Geld
+    wurde zu schnell aufgebaut. **Ordnungs-Waffen** jetzt `70 + tier*40`,
+    **Ordnungs-Rüstung** `60 + tier*35` (Brust) bzw. `35 + tier*22` (andere
+    Slots).
+  - **Goldfluss drosseln:** Boss-Besiegung gibt jetzt **+25** statt +50
+    Ordensgold; bei der Gold-Konvertierung am Laufende fließen **60 %** des
+    Run-Golds in den Ordensschatz (**Ordenssteuer**).
+  - **Mehr Items:** Drei neue Ausrüstungs-Specialitems im Angebot –
+    **Schattenklinge der Nacht** (Waffe), **Vampirring der Tiefe** (Reliquie)
+    und **Bunkerhelm der Wacht** (Helm), mit Level-Requirement, in die
+    Kaufkategorien Waffe/Rüstung integriert und im Shop je nach Heldenlevel
+    gefiltert.
+- **3D-Bewegung (Aufgabe 3):** In den 3D-Karten wirkte die Heldenbewegung wie
+  Feld-zu-Feld-Springen. Die figurbewegliche Interpolation in `figure.update()`
+  (`world-actors3d.js`) ist von **0.17 s auf 0.30 s** verlängert (Gait-Dauer
+  entsprechend auf 0.30 s alignet) – die Figuren gleiten nun sichtbar und flüssig
+  ans Ziel.
+- **Test:** Neu: `tests/armory-balance-and-movement.mjs` prüft Layout,
+  Style-Entflechtung, Preis-/Gold-Balance, Special-Items und die 0.30-s-Gleitdauer.
+- **Version:** v0.10.9 → v0.10.10 (Cache-Revision 9).
+
 ## v0.10.9 – 2026-11-26 – Kämpfe in 3D: Kampf-Effekte auf der Bühne
 
 - **Kämpfe vollständig in 3D:** Die 3D-Kampfbühne (Held links, Gegner rechts,

@@ -838,8 +838,10 @@ export function createFigureFactory(T){
    }
    lastHP=next.hp;
 
+   // Gleit-Dauer pro Kachel: 0.30 s gibt einen sichtbar flüssigen Slide
+   // zwischen den Feldern. Zu kurz (0.17 s) wirkte daslike Tile-Sprung.
    const progress=still?1:
-    Math.max(0,Math.min(1,(time-moveAt)/.17));
+    Math.max(0,Math.min(1,(time-moveAt)/.30));
    const ease=progress*progress*(3-2*progress);
 
    node.position.set(
@@ -850,7 +852,7 @@ export function createFigureFactory(T){
 
    rig.facing.rotation.y=heading;
 
-   const walking=!still&&time-moveAt<.24;
+   const walking=!still&&time-moveAt<.30;
    const gait=walking
     ?Math.sin((time-moveAt)*30)*.65:0;
 

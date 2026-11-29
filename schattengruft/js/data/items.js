@@ -11,7 +11,10 @@ export const ITEMS = {
   iron_helmet: { name: 'Eisenhelm der Wache', type: 'helmet', category: 'Rüstung', icon: '⛑️', slot: 'head', val: 3, price: 35, stack: 1, desc: '+3 Schutz (Kopf).' },
   leather_boots: { name: 'Feste Lederstiefel', type: 'boots', category: 'Rüstung', icon: '🥾', slot: 'feet', val: 2, price: 25, stack: 1, desc: '+2 Schutz (Füße).' },
   ruby_ring: { name: 'Rubinring des Ordens', type: 'ring', category: 'Reliquie', icon: '💍', slot: 'ring', val: 5, stat: 'atk', price: 60, stack: 1, desc: '+5 Schlagkraft (Reliquie).' },
-  soul_shard: { name: 'Schattensplitter', type: 'loot', category: 'Material', icon: '💎', val: 0, price: 8, stack: 99, desc: 'Glühendes Seelenfragment.' }
+  soul_shard: { name: 'Schattensplitter', type: 'loot', category: 'Material', icon: '💎', val: 0, price: 8, stack: 99, desc: 'Glühendes Seelenfragment.' },
+  shadow_blade: { name: 'Schattenklinge der Nacht', type: 'weapon', category: 'Waffe', icon: '🗡️', slot: 'mainhand', val: 16, price: 240, stack: 1, desc: '+16 Schlagkraft (Haupthand). Schimmernde Klinge aus Schattenstahl.' },
+  vampiric_ring: { name: 'Vampirring der Tiefe', type: 'ring', category: 'Reliquie', icon: '💍', slot: 'ring', val: 7, stat: 'atk', price: 200, stack: 1, desc: '+7 Schlagkraft (Reliquie). Ein wärmendes, blutrotes Zeichen.' },
+  bulwark_helm: { name: 'Bunkerhelm der Wacht', type: 'helmet', category: 'Rüstung', icon: '⛑️', slot: 'head', val: 7, price: 170, stack: 1, desc: '+7 Schutz (Kopf). Schwer, aber unermüdlich.' }
 };
 
 // Einheitliche Grundausrüstung: Anforderungen v0.6.2
@@ -19,13 +22,16 @@ export const ITEMS = {
 const BASE_REQUIREMENTS = {
  iron_sword:{minLevel:3},
  runic_blade:{minLevel:5},
+ shadow_blade:{minLevel:7},
  dagger:{minLevel:1},
  chainmail:{minLevel:1},
  knight_armor:{minLevel:5},
  iron_shield:{minLevel:1},
  iron_helmet:{minLevel:1},
  leather_boots:{minLevel:1},
- ruby_ring:{minLevel:3}
+ ruby_ring:{minLevel:3},
+ vampiric_ring:{minLevel:6},
+ bulwark_helm:{minLevel:6}
 };
 for(const [id,requirements] of Object.entries(BASE_REQUIREMENTS)){
  if(ITEMS[id])Object.assign(ITEMS[id],requirements);
