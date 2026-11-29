@@ -1,5 +1,29 @@
 # CHANGELOG – Chroniken der Schattengruft
 
+## v0.10.8 – 2026-11-26 – Dungeons und Welt komplett in 3D: thementypische Umgebung
+
+- **Jedes Dungeon bekommt eine vollständige, thementypische 3D-Umgebung:**
+  Bisher hatte jede Karte nur ein einziges Dekor-Objekt auf dem Boden. Die
+  3D-Ansicht setzt jetzt für **alle 5 Dungeon-Themen** ein eigenständiges
+  signaturhaftes Umgebungs-Cluster um (mehrere Meshes pro Standort):
+  - **Katakomben:** Sarkophag (Basis + Deckel), Knochenhaufen, Fackel mit
+    glühende Flamme.
+  - **Pilzwald:** Riesenpilz, kleiner Pilz, glühende Spore, umgestürzter Stamm.
+  - **Frostgruft:** Eispilz, Eiszapfen, Frostballen.
+  - **Feuerschrein:** Braser mit Flamme, Lava-Ring, Obsidian-Pfeiler.
+  - **Schattenarena:** Runenpfeiler mit Basis-Rune, schwebende Rune,
+    Arena-Stumpf.
+- **Flacker-Animation:** Die emissiven Dekore (Flammen, Sporen, Runen) flackern
+  sanft, damit Feuer und glühende Motive lebendig wirken – ohne zusätzliche
+  Punktlichter (Performance bleibt erhalten).
+- **Volle 3D-Abdeckung bestätigt:** Alle 19 Gegner-Arten mappen auf die 12
+  3D-Figuren-Shapes (keine 2D-Sticker mehr); Böden, Wände, Wand-Dekor
+  (Banner/Schilder), Truhen (mit Animation), Treppen (mit Licht), Boss und
+  Heldenglow sind in 3D umgesetzt.
+- **Test:** Neu: `tests/three-theme-decor.mjs` prüft die reichere Umgebung
+  aller 5 Themes und die Flacker-Animation.
+- **Version:** v0.10.6 → v0.10.8 (Cache-Revision 7).
+
 ## v0.10.7 – 2026-11-26 – Doppel-Login behoben: Auth-Button  hängt nicht mehr
 
 - **Fehlerbild:** Charakter lädt im Dungeon (Name sichtbar), dann springt die
