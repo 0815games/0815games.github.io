@@ -1,7 +1,7 @@
 // Zeichnung der Weltansicht: Gelände, Wasser, Bäume, Gebäude und Animationen.
 // Reine Canvas-2D-Funktionen ohne DOM-Zugriff. Jede Funktion bekommt den Kontext,
 // den Mittelpunkt einer Kachel auf dem Bildschirm und die Zeit in Sekunden.
-import { HW, HH, toScreen, hash } from './iso.js?v=20261129-grafik1';
+import { HW, HH, toScreen, hash } from './iso.js?v=20261129-anim1';
 
 // ---------- Farbe ----------
 
@@ -103,8 +103,8 @@ function flowers(ctx, c, x, y) {
 }
 
 /** Baum mit leicht schwankender Krone. base = Fußpunkt, s = Größe. */
-export function tree(ctx, base, s, t, phase, dark = false) {
-  const sway = Math.sin(t * 1.3 + phase) * 1.6 * s;
+export function tree(ctx, base, s, t, phase, dark = false, amp = 1) {
+  const sway = Math.sin(t * 1.3 + phase) * 1.6 * s * amp;
   ctx.fillStyle = '#6b4a2b';
   ctx.fillRect(base.x - 1.6 * s, base.y - 8 * s, 3.2 * s, 9 * s);
   const top = dark ? '#3f7a3a' : '#5fae4f';
@@ -242,8 +242,10 @@ export function drawTile(ctx, x, y, terrain, t, env) {
   } else if (terrain === 'mountain') {
     peaks(ctx, P(c, -0.1, 0.12), 1, base);
   } else if (terrain === 'forest') {
-    tree(ctx, P(c, -0.18, 0.12), 1, t, hash(x, y, 93) * 6);
-    if (detail && hash(x, y, 94) > 0.45) tree(ctx, P(c, 0.2, -0.16), 0.8, t, hash(x, y, 95) * 6, true);
+    // Neue Grafik: Bäume wehen etwas stärker (amp 1.8), Standard unverändert.
+    const amp = env.fancy ? 1.8 : 1;
+    tree(ctx, P(c, -0.18, 0.12), 1, t, hash(x, y, 93) * 6, false, amp);
+    if (detail && hash(x, y, 94) > 0.45) tree(ctx, P(c, 0.2, -0.16), 0.8, t, hash(x, y, 95) * 6, true, amp);
   } else if (detail) {
     for (let i = 0; i < 3; i++) if (hash(x, y, 100 + i) > 0.35) tuft(ctx, c, t, hash(x, y, 110 + i) * 10);
     if (hash(x, y, 120) > 0.72) flowers(ctx, c, x, y);
@@ -657,26 +659,6 @@ function house(ctx, c, t, env) {
   void t;
 }
 
-/** Schornstein-Spitze je Gebäude (Anker in Kachel-Koordinaten und Höhe), für Rauch. */
-const SMOKE = {
-  sawmill: { u: -0.2, v: 0.12, z: 46 },
-};
-
-/** Rauchwolken: steigen, werden größer und blasser. Drei Wolken, jede mit eigener Phase. */
-function smoke(ctx, c, t, at) {
-  const base = P(c, at.u, at.v, at.z);
-  for (let i = 0; i < 3; i++) {
-    const phase = (t * 0.35 + i / 3) % 1;
-    const x = base.x + Math.sin(t * 1.1 + i * 2) * 2 + phase * 4;
-    const y = base.y - phase * 28;
-    const r = 2.5 + phase * 5;
-    ctx.fillStyle = `rgba(120,120,125,${(0.42 * (1 - phase)).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
 const DRAW = {
   townHall, house, farm, sawmill, quarry, warehouse, apiary, fishery, marketSquare, saltworks, mine, pearlHut,
 };
@@ -896,8 +878,6 @@ export function drawBuilding(ctx, id, x, y, level, t, env) {
   glow(ctx, c, env.night, 70);
   draw(ctx, c, t, env);
   stageDecor(ctx, c, id, env.stage ?? 1, t, env);
-  // Neue Grafik (Schalter ?grafik=neu): Rauch aus dem Schornstein. Ohne Schalter nichts.
-  if (env.fancy && SMOKE[id]) smoke(ctx, c, t, SMOKE[id]);
   ctx.restore();
   // Stufenpunkte am vorderen Kachelrand
   if (id !== 'townHall') {

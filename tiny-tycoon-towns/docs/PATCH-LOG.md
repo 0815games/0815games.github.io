@@ -1468,3 +1468,15 @@ Ereignis ergänzt.
 - Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
 - Versionswechsel: Cache-Welle `20261127-karten1` → `20261129-grafik1` (`node scripts/patch.mjs bump 20261129-grafik1 --apply`, 21 Dateien, alle 5 Anker geprüft). Damit laden Browser die neue Version.
 - Stadtchronik (DE und EN) für die Grafik-Vorschau ergänzt (`src/patch-notes.mjs`, Build `20261129-grafik1`).
+
+### TTT-0099 – Grafik Schritt 4: Staub beim Bauen und stärker wehende Bäume (hinter Schalter)
+
+- Ziel: Animationen, Rest von Schritt 2. Alles hinter `?grafik=neu`.
+- Staub: beim erfolgreichen Bauen sechs kleine Staubwolken über der Kachel (`src/world/board.js`, `dust()`; Aufruf in `src/main.js` nach `placeBuilding`, nur bei Erfolg). Bewegung in `src/world/scene.js` (`stepFx`), Zeichnung im Partikel-Zyklus. Keine Staubwolken bei reduzierter Bewegung.
+- Bäume: Wehen mit Faktor 1,8 statt 1,0 (`src/world/art.js`, `tree()`, Parameter `amp`), nur mit Schalter.
+- **Korrektur zu TTT-0097:** Der Rauch aus der Sägerei war schon vorher da, ohne Schalter (Schornstein-Wolken über `CHIMNEYS` in `scene.js`). Mein Zusatz hat sie unter dem Schalter doppelt gezeichnet. Entfernt. Der Schalter ändert am Rauch nichts mehr.
+- Kosten: 56 Zeichenbefehle je Bild mehr bei Karte 16×16 mit Schalter (gemessen mit `scripts/bench-render.mjs`: 16.818 ohne, 16.874 mit). Staub ist nur ein kurzer Einmal-Effekt.
+- Nachweisgrad: Unit-Tests 203 von 203 grün. Befehlszählung gemessen. **Aussehen im Browser nicht geprüft.**
+- Versionswechsel: `20261129-anim1` (`node scripts/patch.mjs bump 20261129-anim1 --apply`). Stadtchronik DE und EN ergänzt.
+- Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
+- Offen (Schritt 5): fünf Stufen pro Gebäude und weiche Schatten.

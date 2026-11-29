@@ -1,6 +1,6 @@
 // Pure formulas from GAME_PLAN.md section 4.5 - 4.7. No state mutation here.
-import { inBounds, keyOf, sizeOf } from './grid.js?v=20261129-grafik1';
-import { fieldsOf } from './placement.js?v=20261129-grafik1';
+import { inBounds, keyOf, sizeOf } from './grid.js?v=20261129-anim1';
+import { fieldsOf } from './placement.js?v=20261129-anim1';
 
 export const RESOURCE_CLASSES = ['abundant', 'neutral', 'scarce'];
 

@@ -1,8 +1,8 @@
 // DOM-Brücke für die Weltansicht: Canvas, Kamera (Ziehen, Zoom), Tastatur, Animation.
 // Der Spielzustand kommt von außen (main.js). Diese Datei verändert ihn nie.
-import { toScreen } from './iso.js?v=20261129-grafik1';
-import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-grafik1';
-import { sizeOf } from '../domain/grid.js?v=20261129-grafik1';
+import { toScreen } from './iso.js?v=20261129-anim1';
+import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-anim1';
+import { sizeOf } from '../domain/grid.js?v=20261129-anim1';
 
 // Neue Grafik nur mit ?grafik=neu in der Adresse. Ohne Schalter bleibt alles wie bisher.
 const FANCY = typeof location !== 'undefined' && new URLSearchParams(location.search).get('grafik') === 'neu';
@@ -292,6 +292,20 @@ export function createBoard(container, opts) {
       clampCam();
       dirty = true;
       if (reduce) drawOnce();
+    },
+    /** Staubwolke über einer frisch gebauten Kachel (nur ?grafik=neu, nicht bei reduzierter Bewegung). */
+    dust(x, y) {
+      if (!FANCY || reduce) return;
+      const p = toScreen(x + 0.5, y + 0.5, 6);
+      for (let i = 0; i < 6; i++) {
+        fx.items.push({
+          kind: 'dust', life: 0, max: 0.9,
+          x: p.x + (Math.random() - 0.5) * 18, y: p.y,
+          vx: (Math.random() - 0.5) * 30, vy: -10 - Math.random() * 14,
+        });
+      }
+      if (fx.items.length > 220) fx.items.splice(0, fx.items.length - 220);
+      dirty = true;
     },
     /** Neu zeichnen nach einer Zustandsänderung (Auswahl, Bau, Level). */
     redraw() {

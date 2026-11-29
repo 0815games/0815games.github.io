@@ -4,6 +4,16 @@
 
 export const RELEASED_PATCHES = [
   {
+    build: '20261129-anim1',
+    date: '2026-11-29',
+    items: [
+      {
+        de: 'Grafik (Vorschau, ?grafik=neu): Beim Bauen steigt eine kurze Staubwolke auf, und Bäume wehen etwas stärker. Ohne den Zusatz bleibt alles wie bisher.',
+        en: 'Graphics (preview, ?grafik=neu): building raises a short cloud of dust, and trees sway a little more. Without the suffix, everything stays as before.',
+      },
+    ],
+  },
+  {
     build: '20261129-grafik1',
     date: '2026-11-29',
     items: [
