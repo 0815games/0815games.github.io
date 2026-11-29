@@ -212,7 +212,7 @@ nav button,
    „Bewegung reduzieren") erhalten eine statische, flicker-freie Darstellung:
    Animationen und Übergänge werden global auf ein Minimum reduziert und
    Scrollen wird sofort (keine smooth-Animation). */
-@media (prefers-reduced-motion: reduce){
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}
   *,*::before,*::after{
     animation-duration:.001ms!important;
     animation-iteration-count:1!important;
@@ -247,7 +247,6 @@ nav button,
    (overscroll) in Overlays. */
 html{scroll-behavior:smooth}
 .changelog-body,#log-body,#inventory-grid,#skill-list,#mapbox{overscroll-behavior:contain}
-@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
 
 /* ============================================================
    v0.10.13 – UI/UX-Polish II: Screen-Wechsel, Toast/Modal & Leere-Zustände

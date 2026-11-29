@@ -1,5 +1,22 @@
 # CHANGELOG – Chroniken der Schattengruft
 
+## v0.10.15 – 2026-11-29 – CSS-Konsolidierung: reduzierte-Motion-Blöcke zusammengefasst
+
+- **Konsolidierung der Motion-Reduktion-Blöcke:** Die drei zuvor getrennten
+  `@media (prefers-reduced-motion: reduce)`-Blöcke in `css/style.css`
+  (globale Regeln + Intro-Animationen, `html`-Scrollen, Screen/Dialog/
+  Leere-Zustände) wurden **auf zwei Blöcke zusammengefasst** – die
+  Barrierefreiheit-Regeln sind jetzt strukturell zusammengehörig und einfacher
+  zu pflegen.
+- **Gesamtes Verhalten bleibt erhalten:** Globale Animations-/Übergang-Reduktion,
+  Intro-Animationen aus, sofortiges Scrollen, Screen-/Dialog-Animationen aus
+  – alles weiterhin voll funktionsfähig.
+- **Test-Adjustierung:** `tests/ui-ux-accessibility.mjs` wurde toleranter
+  formuliert (html-Scrollen im zusammengefassten Block erkennen), neu:
+  `tests/css-konsolidierung.mjs` verifiziert die Zusammenfassung (2 Blöcke)
+  und die Klammern-Balance. **39/39 Tests grün.**
+- **Version:** v0.10.14 → v0.10.15 (Cache-Revision 14).
+
 ## v0.10.14 – 2026-11-29 – Barrierefreiheit III: ARIA-Tab-Rohr & Tastatur-Navigation
 
 - **ARIA-Tab-Rohr für die Seitenleiste:** Die Spiel-Seitenleiste (Rucksack,
