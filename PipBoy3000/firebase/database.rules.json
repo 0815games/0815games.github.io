@@ -122,6 +122,24 @@
           }
         }
       }
+    },
+    "experimentalTeamLeases": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && newData.exists() && ((newData.child('state').val() === 'held' && (!data.exists() || data.child('state').val() === 'released' || data.child('until').val() <= now || (data.child('peer').val() === newData.child('peer').val() && data.child('until').val() === newData.child('until').val())) && (($uid < newData.child('peer').val() && (root.child('experimentalFriendPairs').child($uid).child(newData.child('peer').val()).child('status').val() === 'accepted' && root.child('experimentalInvitations').child($uid).child(newData.child('peer').val()).child('status').val() === 'accepted' && root.child('experimentalInvitations').child($uid).child(newData.child('peer').val()).child('expiresAt').val() === newData.child('until').val() && root.child('experimentalInvitations').child($uid).child(newData.child('peer').val()).child('expiresAt').val() > now)) || (newData.child('peer').val() < $uid && (root.child('experimentalFriendPairs').child(newData.child('peer').val()).child($uid).child('status').val() === 'accepted' && root.child('experimentalInvitations').child(newData.child('peer').val()).child($uid).child('status').val() === 'accepted' && root.child('experimentalInvitations').child(newData.child('peer').val()).child($uid).child('expiresAt').val() === newData.child('until').val() && root.child('experimentalInvitations').child(newData.child('peer').val()).child($uid).child('expiresAt').val() > now)))) || (newData.child('state').val() === 'released' && data.exists() && data.child('peer').val() === newData.child('peer').val() && data.child('until').val() === newData.child('until').val()))",
+        ".validate": "newData.hasChildren(['peer','state','until','session']) && newData.child('peer').isString() && newData.child('peer').val() !== $uid && newData.child('state').isString() && newData.child('until').isNumber() && newData.child('session').isString() && newData.child('session').val() === root.child('sessions').child($uid).child('id').val()",
+        "$other": {
+          ".validate": "$other === 'peer' || $other === 'state' || $other === 'until' || $other === 'session'"
+        },
+        "state": {
+          ".read": "auth != null && (auth.uid === $uid || !data.parent().exists() || (data.parent().child('peer').val() === auth.uid && data.parent().child('session').val() === root.child('sessions').child($uid).child('id').val()) || data.parent().child('until').val() <= now)"
+        },
+        "until": {
+          ".read": "auth != null && (auth.uid === $uid || !data.parent().exists() || (data.parent().child('peer').val() === auth.uid && data.parent().child('session').val() === root.child('sessions').child($uid).child('id').val()) || data.parent().child('until').val() <= now)"
+        },
+        "peer": {
+          ".read": "auth != null && (auth.uid === $uid || !data.parent().exists() || (data.parent().child('peer').val() === auth.uid && data.parent().child('session').val() === root.child('sessions').child($uid).child('id').val()))"
+        }
+      }
     }
   }
 }
