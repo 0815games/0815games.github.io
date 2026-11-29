@@ -14,11 +14,18 @@
         </label>
         <button type="submit" class="action-button">ANFRAGE SENDEN</button>
     </form>
-    <p class="text-xs text-yellow-400 border border-yellow-700 p-2">EINLADUNGSTEST: Nur Statusmeldungen, kein Weltbeitritt. Einladungen laufen nach 90 Sekunden ab. Diese Ansicht aktualisiert sich alle 10 Sekunden; AKTUALISIEREN prüft sofort.</p>
+    <p class="text-xs text-yellow-400 border border-yellow-700 p-2">EINLADUNGSTEST: Nach Zusage wird der sichtbare Kartenausschnitt des Einladenden vorübergehend geteilt. Nur Vorschau, kein Weltbeitritt. Einladungen laufen nach 90 Sekunden ab. Diese Ansicht aktualisiert sich alle 10 Sekunden; AKTUALISIEREN prüft sofort.</p>
     <div class="flex items-center justify-between gap-2 border-b border-green-800 pb-2">
         <h2 class="font-bold text-yellow-400">ANFRAGEN &amp; FREUNDE</h2>
         <button type="button" id="friends-refresh" class="action-button">AKTUALISIEREN</button>
     </div>
     <p id="friends-message" role="status" aria-live="polite" class="text-sm text-green-300"></p>
+    <section id="friends-preview" hidden class="border border-green-600 bg-green-950/30 p-3">
+        <h2 class="font-bold text-green-300">GASTGEBERKARTE · VORSCHAU</h2>
+        <p class="text-xs text-yellow-400">Nur ansehen – deine Welt und Position bleiben unverändert.</p>
+        <p id="friends-preview-status" role="status" aria-live="polite" class="text-xs my-2"></p>
+        <canvas id="friends-preview-canvas" width="300" height="300" aria-label="Kartenausschnitt des Gastgebers" class="border border-green-800 w-full max-w-[300px]" style="image-rendering:pixelated"></canvas>
+        <div class="flex gap-2 mt-2"><button type="button" id="friends-preview-refresh" class="action-button">VORSCHAU AKTUALISIEREN</button><button type="button" id="friends-preview-close" class="action-button">SCHLIESSEN</button></div>
+    </section>
     <div id="friends-list" class="flex flex-col gap-2"></div>
 </div>

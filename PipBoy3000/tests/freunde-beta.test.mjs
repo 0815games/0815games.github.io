@@ -213,3 +213,38 @@ test('Keine Anzeige bei Offline, fremder Sitzung oder verspäteter Antwort nach 
   assert.equal(notice.hidden,true); assert.equal(w.document.getElementById('btn-menu-toggle').getAttribute('aria-label'),'Menü öffnen');
   dom.window.close();
 });
+
+test('Kartenvorschau teilt nur sichtbare Felder und verändert den Gastspielstand nicht', async () => {
+  const {w,dom,write,asBob,asAlice} = setup(); write('.info/serverTimeOffset',0);
+  asBob(); await w.Social.aktiviereName(); asAlice(); await w.Social.sende('BEA');
+  asBob(); await w.Social.entscheide('alice','accepted'); asAlice(); await w.Social.einladungSenden('bob');
+  asBob(); await w.Social.einladungEntscheiden('alice','accepted'); asAlice();
+  w.Game.state.currentMap=Array.from({length:50},()=>Array(50).fill('.'));
+  w.Game.state.player={x:25,y:25}; w.Game.state.sector={x:4,y:4}; w.Game.checkLineOfSight=(_px,_py,x)=>x<=25;
+  const invitation=await w.Social.einladungLaden('bob');
+  assert.equal(await w.Social.vorschauSenden('bob',invitation,Date.now()),true);
+  asBob(); const before=JSON.stringify(w.Game.state), preview=await w.Social.vorschauLaden('alice');
+  assert.equal(preview.map[25*50+25],'.'); assert.equal(preview.map[25*50+26],' '); assert.equal(preview.map[0],' ');
+  assert.equal(JSON.stringify(w.Game.state),before);
+  await w.Social.einladungEntscheiden('alice','ended');
+  await assert.rejects(w.Social.vorschauLaden('alice'),/Keine bestätigte/);
+  dom.window.close();
+});
+
+test('Kartenvorschau im Freundemenü zeigt Hinweis, ohne Gastwelt zu wechseln', async () => {
+  const {w,dom,write}=setup(); write('.info/serverTimeOffset',0);
+  w.document.body.innerHTML=readFileSync(root+'templates/friends.html','utf8');
+  w.Game.state.view='friends';
+  w.Social.liste=async()=>[{uid:'bob',sender:'bob',status:'accepted',name:'BEA',online:true}];
+  w.Social.einladungLaden=async()=>({sender:'bob',status:'accepted',expiresAt:Date.now()+60000});
+  w.Social.vorschauLaden=async()=>({map:'.'.repeat(2500),x:25,y:25,sectorX:4,sectorY:4});
+  w.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},fillStyle:''});
+  const before=JSON.stringify(w.Game.state); w.UI.renderFriends(); await new Promise(r=>setTimeout(r,0));
+  const button=[...w.document.querySelectorAll('#friends-list button')].find(b=>b.textContent==='KARTE ANSEHEN');
+  assert.ok(button); button.click(); await new Promise(r=>setTimeout(r,0));
+  assert.equal(w.document.getElementById('friends-preview').hidden,false);
+  assert.match(w.document.getElementById('friends-preview-status').textContent,/SEKTOR 4,4/);
+  assert.equal(JSON.stringify(w.Game.state),before);
+  w.document.getElementById('friends-preview-close').click(); assert.equal(w.document.getElementById('friends-preview').hidden,true);
+  dom.window.close();
+});

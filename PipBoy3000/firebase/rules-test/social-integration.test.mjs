@@ -21,12 +21,12 @@ async function client(label, name, session) {
   await limit(db.ref(`sessions/${user.uid}`).set({id:session,lastSeen:Date.now()}));
   await limit(db.ref(`saves/${user.uid}/0`).set({_session:session,playerName:name}));
   await limit(db.ref(`players/${user.uid}`).set({_session:session,name,lastSeen:Date.now()}));
-  const Game = {state:{playerName:name,saveSlot:0,view:'friends',isGameOver:false}};
+  const Game = {checkLineOfSight:()=>true, state:{playerName:name,saveSlot:0,view:'friends',isGameOver:false}};
   const Network = {active:true,myId:user.uid,sessionId:session,auth,db};
   const window = {Network,Game};
   const context = vm.createContext({window,Network,Game,Date,Promise,Error});
   vm.runInContext(source,context);
-  return {app,auth,db,uid:user.uid,social:window.Social};
+  return {app,auth,db,uid:user.uid,social:window.Social,Game};
 }
 
 test('zwei echte Firebase-8-Clients: Name, Anfrage, Annahme und Entfernen', {timeout:40000}, async () => {
@@ -47,6 +47,14 @@ test('zwei echte Firebase-8-Clients: Name, Anfrage, Annahme und Entfernen', {tim
     assert.equal((await limit(b.social.einladungLaden(a.uid))).status,'pending');
     await limit(b.social.einladungEntscheiden(a.uid,'accepted'));
     assert.equal((await limit(a.social.einladungLaden(b.uid))).status,'accepted');
+    Object.assign(a.Game.state,{currentMap:Array.from({length:50},()=>Array(50).fill('.')),player:{x:25,y:25},sector:{x:4,y:4}});
+    const invitation = await limit(a.social.einladungLaden(b.uid));
+    const now = await limit(a.social.serverZeit(a.social.zugang()));
+    assert.equal(await limit(a.social.vorschauSenden(b.uid,invitation,now)),true);
+    const guestBefore=JSON.stringify(b.Game.state);
+    const image=await limit(b.social.vorschauLaden(a.uid));
+    assert.equal(image.map.length,2500); assert.equal(image.map[0],' '); assert.equal(image.map[25*50+25],'.');
+    assert.equal(image.x,25); assert.equal(image.sectorX,4); assert.equal(JSON.stringify(b.Game.state),guestBefore);
     await limit(a.social.einladungEntscheiden(b.uid,'ended'));
     assert.equal((await limit(b.social.einladungLaden(a.uid))).status,'ended');
     await limit(a.social.entscheide(b.uid,'removed'));

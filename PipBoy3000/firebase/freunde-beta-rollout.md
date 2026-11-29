@@ -52,3 +52,24 @@ nach Wiederherstellen der Freundschaft oder seinem Ablauf ersetzt werden.
 Manipulierte Clients können Präsenz und eigene Saves fälschen.
 
 Zusätzlich prüft das Spiel bei aktivem Online-Charakter regelmäßig, ob Test-Einladungen eingegangen sind, und zeigt sie am Menüknopf an. Bei Verbindungsverlust wird das Signal ausgeblendet; Hintergrund-Tabs oder Mobilgeräte können die Prüfung verzögern. Die Freundesliste selbst aktualisiert sich nur im geöffneten Menü.
+
+## Gastgeberkarten-Vorschau
+
+Die vollständigen `database.rules.json` müssen nach einem Backup getrennt
+veröffentlicht werden. Nach Test-Einladung und Zusage veröffentlicht der
+Einladende automatisch etwa alle zehn Sekunden einen sichtbaren Kartenausschnitt,
+solange er auf der Karte oder im Freundemenü und nicht im Dungeon ist. Der Gast
+wählt KARTE ANSEHEN; wenn noch keine Momentaufnahme vorliegt, einige Sekunden
+warten und VORSCHAU AKTUALISIEREN. Nur mit bestätigter, noch gültiger Einladung
+ist der Ausschnitt lesbar; er verfällt spätestens nach 30 Sekunden bzw. beim
+Ende der Einladung. Es werden keine Gast-Saves geändert und kein Weltbeitritt
+durchgeführt. Hintergrund-Tabs können den Versand verzögern. Eine Einladung
+ist weiterhin keine exklusive Truppbelegung. Die Regeln begrenzen Zugriff und
+Datengröße; sie können manipulierte eigene Spielstände nicht verhindern.
+
+Die abgelaufene Momentaufnahme wird in Firebase nicht automatisch gelöscht:
+Die Regeln verweigern dann den Zugriff, und eine neue Aufnahme desselben Paars
+überschreibt sie. Betreiber können alte `experimentalWorldPreview`-Einträge nach
+Backup administrativ bereinigen. Wer der Vorschau zustimmt, teilt seinen
+sichtbaren Ausschnitt mit dem jeweiligen Freund; kein Einsatz für vertrauliche
+oder manipulationssichere Daten.

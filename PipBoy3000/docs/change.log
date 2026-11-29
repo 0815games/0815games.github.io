@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v14.0.45 (Gastgeberkarte als Vorschau, 2026-11-24)
+- [BETA] Nach bestätigter Test-Einladung kann der Gast eine kurzlebige Momentaufnahme der sichtbaren Gastgeberumgebung betrachten. Der Spielstand des Gastes wird dabei nicht geändert.
+- [SICHERHEIT] Zugriff nur für das eingeladene Freundespaar während des gültigen Tests; aktuelle Sitzung und begrenzte Kartengröße werden in den separat zu veröffentlichenden Datenbankregeln geprüft.
+- [OFFEN] Kein Weltbeitritt, keine Bewegung und kein gemeinsamer Kampf. Die Vorschau ist kein exklusiver Zweiertrupp; Accountinhaber können eigene Spieldaten manipulieren.
+
 ## v14.0.44 (Einladungssignal im Spiel, 2026-11-24)
 - [FREUNDE] Eingehende Test-Einladungen zeigen im laufenden Online-Spiel ein Signal am Menü und im Menüpunkt FREUNDE. Es öffnet keinen Dialog und unterbricht das Spiel nicht.
 - [TEST] Annahme, Ablauf, Offlinezustand und Abmelden während verzögerter Antworten getestet. Eine Test-Einladung ist weiterhin kein gemeinsamer Weltbeitritt.
