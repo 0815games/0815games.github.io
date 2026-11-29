@@ -1521,6 +1521,63 @@
       await Network.db.ref(`experimentalInvitations/${pair}`).set({ sender: current.sender, status, expiresAt: current.expiresAt, session: ctx.session });
       this.nochAktiv(ctx);
     },
+    // Lesende Kartenvorschau: niemals Game.state des Gastes verändern.
+    // Nur die vom Gastgeber tatsächlich sichtbaren Felder werden übertragen.
+    vorschauSenden: async function(other, invitation, now) {
+      const ctx = this.zugang(), state = ctx.state;
+      this.paar(ctx.uid, other);
+      if (!invitation || invitation.status !== "accepted" || invitation.sender !== ctx.uid || invitation.expiresAt <= now || state.dungeonLevel || !["map", "friends"].includes(state.view)) return false;
+      if (!Array.isArray(state.currentMap) || state.currentMap.length !== 50 || !state.player || !state.sector || !Number.isInteger(state.player.x) || !Number.isInteger(state.player.y) || state.player.x < 0 || state.player.x >= 50 || state.player.y < 0 || state.player.y >= 50 || typeof Game.checkLineOfSight !== "function") return false;
+      let map = "";
+      for (let y = 0; y < 50; y++) {
+        if (!Array.isArray(state.currentMap[y]) || state.currentMap[y].length !== 50) return false;
+        for (let x = 0; x < 50; x++) {
+          const tile = state.currentMap[y][x];
+          if (typeof tile !== "string" || tile.length !== 1) return false;
+          const visible = Math.hypot(x - state.player.x, y - state.player.y) <= 10 && Game.checkLineOfSight(state.player.x, state.player.y, x, y);
+          map += visible ? tile : " ";
+        }
+      }
+      const data = {
+        map,
+        x: state.player.x,
+        y: state.player.y,
+        sectorX: state.sector.x,
+        sectorY: state.sector.y,
+        updatedAt: Math.floor(now),
+        expiresAt: invitation.expiresAt,
+        session: ctx.session
+      };
+      this.nochAktiv(ctx);
+      await Network.db.ref(`experimentalWorldPreview/${ctx.uid}/${other}`).set(data);
+      this.nochAktiv(ctx);
+      return true;
+    },
+    vorschauLaden: async function(host) {
+      const ctx = this.zugang();
+      this.paar(ctx.uid, host);
+      const invitation = await this.einladungLaden(host), now = await this.serverZeit(ctx);
+      if (invitation.status !== "accepted" || invitation.sender !== host || invitation.expiresAt <= now)
+        throw new Error("Keine bestätigte Test-Einladung für diese Vorschau.");
+      const path = `experimentalWorldPreview/${host}/${ctx.uid}`;
+      const keys = ["map", "x", "y", "sectorX", "sectorY", "updatedAt", "expiresAt"];
+      let values;
+      try {
+        values = await Promise.all(keys.map((k) => Network.db.ref(`${path}/${k}`).once("value")));
+      } catch (_) {
+        throw new Error("Noch keine aktuelle Vorschau verfügbar. Bitte in wenigen Sekunden erneut versuchen.");
+      }
+      this.nochAktiv(ctx);
+      const latest = await this.einladungLaden(host), latestNow = await this.serverZeit(ctx);
+      this.nochAktiv(ctx);
+      if (latest.status !== "accepted" || latest.sender !== host || latest.expiresAt !== invitation.expiresAt || latest.expiresAt <= latestNow)
+        throw new Error("Test-Einladung ist nicht mehr aktiv.");
+      const result = Object.fromEntries(keys.map((k, i) => [k, values[i].val()]));
+      if (typeof result.map !== "string" || result.map.length !== 2500 || result.expiresAt !== invitation.expiresAt || !Number.isFinite(result.updatedAt) || latestNow - result.updatedAt >= 3e4 || result.updatedAt > latestNow + 3e4 || !Number.isInteger(result.x) || !Number.isInteger(result.y) || result.x < 0 || result.x >= 50 || result.y < 0 || result.y >= 50 || !Number.isInteger(result.sectorX) || !Number.isInteger(result.sectorY))
+        throw new Error("Noch keine aktuelle Vorschau verfügbar. Bitte in wenigen Sekunden erneut versuchen.");
+      result.remainingMs = Math.max(0, Math.min(result.expiresAt - latestNow, result.updatedAt + 3e4 - latestNow));
+      return result;
+    },
     liste: async function() {
       const ctx = this.zugang();
       const index = (await Network.db.ref(`experimentalFriendIndex/${ctx.uid}`).once("value")).val() || {};
@@ -8943,6 +9000,7 @@
           if (!valid()) return;
           const count = invitations.filter((i, index) => i.status === "pending" && i.sender === accepted[index].uid && Number.isFinite(i.expiresAt) && i.expiresAt > now).length;
           this.socialNoticeAnzeige(count);
+          await Promise.allSettled(accepted.map((f, i) => invitations[i].status === "accepted" && invitations[i].sender === ctx.uid && invitations[i].expiresAt > now ? Social.vorschauSenden(f.uid, invitations[i], now) : Promise.resolve()));
         } catch (_) {
           if (valid()) this.socialNoticeAnzeige(0);
         } finally {
@@ -8967,11 +9025,68 @@
       const refresh = document.getElementById("friends-refresh");
       const form = document.getElementById("friends-search");
       const name = document.getElementById("friends-name");
+      const preview = document.getElementById("friends-preview");
+      const previewStatus = document.getElementById("friends-preview-status");
+      const previewCanvas = document.getElementById("friends-preview-canvas");
+      const previewRefresh = document.getElementById("friends-preview-refresh");
+      const previewClose = document.getElementById("friends-preview-close");
       if (!message || !list || !register || !refresh || !form || !name) return;
       this.stopFriendsRefresh();
       const ctxState = Game.state;
       let disposed = false, busy = false, polling = false, revision = 0, lastSignature = null, autoFehler = false;
       const sichtbar2 = () => !disposed && Game.state === ctxState && Game.state && Game.state.view === "friends" && message.isConnected;
+      let previewHost = null, previewRevision = 0, previewTimer = null;
+      const closePreview = () => {
+        previewHost = null;
+        ++previewRevision;
+        if (previewTimer) clearTimeout(previewTimer);
+        previewTimer = null;
+        if (preview) preview.hidden = true;
+      };
+      const drawPreview = (data) => {
+        const ctx = previewCanvas.getContext("2d");
+        if (!ctx) throw new Error("Kartenvorschau auf diesem Gerät nicht verfügbar.");
+        ctx.fillStyle = "#020b02";
+        ctx.fillRect(0, 0, 300, 300);
+        for (let y = 0; y < 50; y++) for (let x = 0; x < 50; x++) {
+          const t = data.map[y * 50 + x];
+          if (t === " ") continue;
+          ctx.fillStyle = "~bp".includes(t) ? "#428d9c" : "#^Y".includes(t) ? "#7d9173" : "X?".includes(t) ? "#f4d657" : "VCGSHARK".includes(t) ? "#c5ef94" : 't"'.includes(t) ? "#288f43" : "#385b35";
+          ctx.fillRect(x * 6, y * 6, 6, 6);
+        }
+        ctx.fillStyle = "#f5ee51";
+        ctx.fillRect(data.x * 6, data.y * 6, 6, 6);
+        previewCanvas.hidden = false;
+        previewStatus.textContent = `MOMENTAUFNAHME · SEKTOR ${data.sectorX},${data.sectorY} · GELB = GASTGEBER · NUR SICHTBARE UMGEBUNG`;
+      };
+      const loadPreview = async (host) => {
+        if (!preview || !previewStatus || !previewCanvas) return;
+        previewHost = host;
+        const token = ++previewRevision;
+        preview.hidden = false;
+        if (previewTimer) clearTimeout(previewTimer);
+        previewTimer = null;
+        previewCanvas.hidden = true;
+        previewStatus.textContent = "KARTENAUSSCHNITT WIRD GELADEN …";
+        try {
+          const data = await Social.vorschauLaden(host);
+          if (sichtbar2() && previewHost === host && previewRevision === token) {
+            drawPreview(data);
+            const remaining = Number.isFinite(data.remainingMs) ? data.remainingMs : 3e4;
+            previewTimer = setTimeout(() => {
+              if (!sichtbar2() || previewHost !== host || previewRevision !== token) return;
+              previewCanvas.hidden = true;
+              previewStatus.textContent = "MOMENTAUFNAHME ABGELAUFEN · BITTE AKTUALISIEREN";
+            }, remaining);
+          }
+        } catch (e) {
+          if (sichtbar2() && previewHost === host && previewRevision === token) previewStatus.textContent = e && e.message || "Vorschau nicht verfügbar.";
+        }
+      };
+      if (previewRefresh) previewRefresh.onclick = () => {
+        if (previewHost) loadPreview(previewHost);
+      };
+      if (previewClose) previewClose.onclick = closePreview;
       const melden = (text, fehler = false) => {
         if (!sichtbar2()) return;
         message.textContent = text;
@@ -9008,6 +9123,7 @@
           }
         }));
         if (!sichtbar2() || callRevision !== revision || automatic && busy) return;
+        if (previewHost && !eintraege.some((e, i) => e.uid === previewHost && e.status === "accepted" && invites[i] && invites[i].status === "accepted" && invites[i].sender === previewHost && invites[i].expiresAt > serverNow)) closePreview();
         const signature = JSON.stringify([
           eintraege,
           invites,
@@ -9096,6 +9212,14 @@
               }
             } else if (invitation && invitation.expiresAt > serverNow && invitation.status === "accepted") {
               note.textContent = "TEST BESTÄTIGT · NOCH KEINE GEMEINSAME WELT";
+              if (invitation.sender === eintrag.uid && preview) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "action-button text-sm";
+                button.textContent = "KARTE ANSEHEN";
+                button.onclick = () => loadPreview(eintrag.uid);
+                row.appendChild(button);
+              }
               inviteButton("TEST BEENDEN", "ended");
             } else {
               note.textContent = "Einladungstest verfügbar.";
@@ -9148,6 +9272,7 @@
       this._friendsRefreshStop = () => {
         disposed = true;
         ++revision;
+        closePreview();
         clearInterval(timer);
       };
     }
@@ -11481,6 +11606,15 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.45",
+      datum: "2026-11-24",
+      title: "Gastgeberkarte als Vorschau",
+      punkte: [
+        "Nach einer bestätigten Test-Einladung kann der Gast im Freundemenü den sichtbaren Kartenausschnitt des Gastgebers ansehen. Die aktualisierten Firebase-Regeln müssen separat veröffentlicht werden.",
+        "Nur eine kurzlebige Momentaufnahme: kein Beitritt und keine Bewegung. Der eigene Spielstand und die eigene Position bleiben unverändert."
+      ]
+    },
     {
       version: "14.0.44",
       datum: "2026-11-24",

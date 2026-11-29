@@ -33,6 +33,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.45',
+    datum: '2026-11-24',
+    title: 'Gastgeberkarte als Vorschau',
+    punkte: [
+      'Nach einer bestätigten Test-Einladung kann der Gast im Freundemenü den sichtbaren Kartenausschnitt des Gastgebers ansehen. Die aktualisierten Firebase-Regeln müssen separat veröffentlicht werden.',
+      'Nur eine kurzlebige Momentaufnahme: kein Beitritt und keine Bewegung. Der eigene Spielstand und die eigene Position bleiben unverändert.'
+    ]
+  },
+  {
     version: '14.0.44',
     datum: '2026-11-24',
     title: 'Einladungssignal im Spiel',

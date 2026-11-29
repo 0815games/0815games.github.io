@@ -114,6 +114,58 @@ window.Social = {
         await Network.db.ref(`experimentalInvitations/${pair}`).set({sender:current.sender,status,expiresAt:current.expiresAt,session:ctx.session});
         this.nochAktiv(ctx);
     },
+    // Lesende Kartenvorschau: niemals Game.state des Gastes verändern.
+    // Nur die vom Gastgeber tatsächlich sichtbaren Felder werden übertragen.
+    vorschauSenden: async function(other, invitation, now) {
+        const ctx = this.zugang(), state = ctx.state;
+        this.paar(ctx.uid,other);
+        if (!invitation || invitation.status !== 'accepted' || invitation.sender !== ctx.uid ||
+            invitation.expiresAt <= now || state.dungeonLevel || !['map','friends'].includes(state.view)) return false;
+        if (!Array.isArray(state.currentMap) || state.currentMap.length !== 50 || !state.player || !state.sector ||
+            !Number.isInteger(state.player.x) || !Number.isInteger(state.player.y) ||
+            state.player.x < 0 || state.player.x >= 50 || state.player.y < 0 || state.player.y >= 50 ||
+            typeof Game.checkLineOfSight !== 'function') return false;
+        let map = '';
+        for (let y=0; y<50; y++) {
+            if (!Array.isArray(state.currentMap[y]) || state.currentMap[y].length !== 50) return false;
+            for (let x=0; x<50; x++) {
+                const tile = state.currentMap[y][x];
+                if (typeof tile !== 'string' || tile.length !== 1) return false;
+                const visible = Math.hypot(x-state.player.x,y-state.player.y) <= 10 && Game.checkLineOfSight(state.player.x,state.player.y,x,y);
+                map += visible ? tile : ' ';
+            }
+        }
+        const data = {map,x:state.player.x,y:state.player.y,sectorX:state.sector.x,sectorY:state.sector.y,
+            updatedAt:Math.floor(now),expiresAt:invitation.expiresAt,session:ctx.session};
+        this.nochAktiv(ctx);
+        await Network.db.ref(`experimentalWorldPreview/${ctx.uid}/${other}`).set(data);
+        this.nochAktiv(ctx);
+        return true;
+    },
+    vorschauLaden: async function(host) {
+        const ctx = this.zugang(); this.paar(ctx.uid,host);
+        const invitation = await this.einladungLaden(host), now = await this.serverZeit(ctx);
+        if (invitation.status !== 'accepted' || invitation.sender !== host || invitation.expiresAt <= now)
+            throw new Error('Keine bestätigte Test-Einladung für diese Vorschau.');
+        const path = `experimentalWorldPreview/${host}/${ctx.uid}`;
+        const keys = ['map','x','y','sectorX','sectorY','updatedAt','expiresAt'];
+        let values;
+        try { values = await Promise.all(keys.map(k => Network.db.ref(`${path}/${k}`).once('value'))); }
+        catch (_) { throw new Error('Noch keine aktuelle Vorschau verfügbar. Bitte in wenigen Sekunden erneut versuchen.'); }
+        this.nochAktiv(ctx);
+        const latest = await this.einladungLaden(host), latestNow = await this.serverZeit(ctx);
+        this.nochAktiv(ctx);
+        if (latest.status !== 'accepted' || latest.sender !== host || latest.expiresAt !== invitation.expiresAt || latest.expiresAt <= latestNow)
+            throw new Error('Test-Einladung ist nicht mehr aktiv.');
+        const result = Object.fromEntries(keys.map((k,i)=>[k,values[i].val()]));
+        if (typeof result.map !== 'string' || result.map.length !== 2500 || result.expiresAt !== invitation.expiresAt ||
+            !Number.isFinite(result.updatedAt) || latestNow - result.updatedAt >= 30000 || result.updatedAt > latestNow + 30000 ||
+            !Number.isInteger(result.x) || !Number.isInteger(result.y) || result.x < 0 || result.x >= 50 || result.y < 0 || result.y >= 50 ||
+            !Number.isInteger(result.sectorX) || !Number.isInteger(result.sectorY))
+            throw new Error('Noch keine aktuelle Vorschau verfügbar. Bitte in wenigen Sekunden erneut versuchen.');
+        result.remainingMs = Math.max(0, Math.min(result.expiresAt - latestNow, result.updatedAt + 30000 - latestNow));
+        return result;
+    },
     liste: async function() {
         const ctx = this.zugang();
         const index = (await Network.db.ref(`experimentalFriendIndex/${ctx.uid}`).once('value')).val() || {};

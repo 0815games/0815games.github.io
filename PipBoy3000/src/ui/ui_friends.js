@@ -42,6 +42,11 @@ Object.assign(UI, {
                 const count = invitations.filter((i, index) => i.status === 'pending' &&
                     i.sender === accepted[index].uid && Number.isFinite(i.expiresAt) && i.expiresAt > now).length;
                 this.socialNoticeAnzeige(count);
+                // Nur der Einladende veröffentlicht seine sichtbare Umgebung;
+                // ein Fehler darf das Einladungssignal nicht unterdrücken.
+                await Promise.allSettled(accepted.map((f,i) =>
+                    invitations[i].status === 'accepted' && invitations[i].sender === ctx.uid && invitations[i].expiresAt > now
+                        ? Social.vorschauSenden(f.uid, invitations[i], now) : Promise.resolve()));
             } catch (_) { if (valid()) this.socialNoticeAnzeige(0); }
             finally { pending = false; }
         };
@@ -60,12 +65,54 @@ Object.assign(UI, {
         const refresh = document.getElementById('friends-refresh');
         const form = document.getElementById('friends-search');
         const name = document.getElementById('friends-name');
+        const preview = document.getElementById('friends-preview');
+        const previewStatus = document.getElementById('friends-preview-status');
+        const previewCanvas = document.getElementById('friends-preview-canvas');
+        const previewRefresh = document.getElementById('friends-preview-refresh');
+        const previewClose = document.getElementById('friends-preview-close');
         if (!message || !list || !register || !refresh || !form || !name) return;
         this.stopFriendsRefresh();
         const ctxState = Game.state;
         let disposed = false, busy = false, polling = false, revision = 0, lastSignature = null, autoFehler = false;
         const sichtbar = () => !disposed && Game.state === ctxState && Game.state && Game.state.view === 'friends' && message.isConnected;
 
+        let previewHost = null, previewRevision = 0, previewTimer = null;
+        const closePreview = () => { previewHost = null; ++previewRevision; if (previewTimer) clearTimeout(previewTimer); previewTimer = null; if (preview) preview.hidden = true; };
+        const drawPreview = data => {
+            const ctx = previewCanvas.getContext('2d');
+            if (!ctx) throw new Error('Kartenvorschau auf diesem Gerät nicht verfügbar.');
+            ctx.fillStyle='#020b02'; ctx.fillRect(0,0,300,300);
+            for (let y=0; y<50; y++) for (let x=0; x<50; x++) {
+                const t=data.map[y*50+x]; if (t === ' ') continue;
+                ctx.fillStyle = '~bp'.includes(t) ? '#428d9c' : '#^Y'.includes(t) ? '#7d9173' : 'X?'.includes(t) ? '#f4d657' : 'VCGSHARK'.includes(t) ? '#c5ef94' : 't"'.includes(t) ? '#288f43' : '#385b35';
+                ctx.fillRect(x*6,y*6,6,6);
+            }
+            ctx.fillStyle='#f5ee51'; ctx.fillRect(data.x*6,data.y*6,6,6);
+            previewCanvas.hidden = false;
+            previewStatus.textContent = `MOMENTAUFNAHME · SEKTOR ${data.sectorX},${data.sectorY} · GELB = GASTGEBER · NUR SICHTBARE UMGEBUNG`;
+        };
+        const loadPreview = async host => {
+            if (!preview || !previewStatus || !previewCanvas) return;
+            previewHost = host; const token = ++previewRevision; preview.hidden = false;
+            if (previewTimer) clearTimeout(previewTimer); previewTimer = null;
+            previewCanvas.hidden = true;
+            previewStatus.textContent = 'KARTENAUSSCHNITT WIRD GELADEN …';
+            try {
+                const data = await Social.vorschauLaden(host);
+                if (sichtbar() && previewHost === host && previewRevision === token) {
+                    drawPreview(data);
+                    const remaining = Number.isFinite(data.remainingMs) ? data.remainingMs : 30000;
+                    previewTimer = setTimeout(() => {
+                        if (!sichtbar() || previewHost !== host || previewRevision !== token) return;
+                        previewCanvas.hidden = true;
+                        previewStatus.textContent = 'MOMENTAUFNAHME ABGELAUFEN · BITTE AKTUALISIEREN';
+                    }, remaining);
+                }
+            }
+            catch (e) { if (sichtbar() && previewHost === host && previewRevision === token) previewStatus.textContent = (e && e.message) || 'Vorschau nicht verfügbar.'; }
+        };
+        if (previewRefresh) previewRefresh.onclick = () => { if (previewHost) loadPreview(previewHost); };
+        if (previewClose) previewClose.onclick = closePreview;
         const melden = (text, fehler = false) => {
             if (!sichtbar()) return;
             message.textContent = text;
@@ -92,6 +139,7 @@ Object.assign(UI, {
                 try { return await Social.einladungLaden(e.uid); } catch (_) { return {error:true}; }
             }));
             if (!sichtbar() || callRevision !== revision || (automatic && busy)) return;
+            if (previewHost && !eintraege.some((e,i) => e.uid === previewHost && e.status === 'accepted' && invites[i] && invites[i].status === 'accepted' && invites[i].sender === previewHost && invites[i].expiresAt > serverNow)) closePreview();
             const signature = JSON.stringify([eintraege, invites, serverNow === null,
                 invites.map(i => !!(i && i.expiresAt > serverNow))]);
             if (automatic && signature === lastSignature) {
@@ -147,7 +195,12 @@ Object.assign(UI, {
                         if (invitation.sender === Network.myId) { note.textContent = 'TEST-EINLADUNG GESENDET'; inviteButton('ZURÜCKZIEHEN','cancelled'); }
                         else { note.textContent = 'TEST-EINLADUNG ERHALTEN · KEIN WELTBEITRITT'; inviteButton('TEST ANNEHMEN','accepted'); inviteButton('ABLEHNEN','declined'); }
                     } else if (invitation && invitation.expiresAt > serverNow && invitation.status === 'accepted') {
-                        note.textContent = 'TEST BESTÄTIGT · NOCH KEINE GEMEINSAME WELT'; inviteButton('TEST BEENDEN','ended');
+                        note.textContent = 'TEST BESTÄTIGT · NOCH KEINE GEMEINSAME WELT';
+                        if (invitation.sender === eintrag.uid && preview) {
+                            const button = document.createElement('button'); button.type = 'button'; button.className = 'action-button text-sm'; button.textContent = 'KARTE ANSEHEN';
+                            button.onclick = () => loadPreview(eintrag.uid); row.appendChild(button);
+                        }
+                        inviteButton('TEST BEENDEN','ended');
                     } else { note.textContent = 'Einladungstest verfügbar.'; inviteButton('TEST-EINLADUNG','send'); }
                     knopf('ENTFERNEN','removed');
                 }
@@ -178,6 +231,6 @@ Object.assign(UI, {
             catch (_) { if (sichtbar() && !busy) { autoFehler = true; melden('Aktualisierung fehlgeschlagen. Bitte Verbindung prüfen oder erneut aktualisieren.', true); } }
             finally { polling = false; }
         }, 10000);
-        this._friendsRefreshStop = () => { disposed = true; ++revision; clearInterval(timer); };
+        this._friendsRefreshStop = () => { disposed = true; ++revision; closePreview(); clearInterval(timer); };
     }
 });

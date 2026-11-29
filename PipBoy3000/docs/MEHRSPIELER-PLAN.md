@@ -171,3 +171,9 @@ Das Spiel zeigt eingehende Test-Einladungen während einer aktiven Online-
 Spielsitzung am Menüknopf an. Dies ist ein nicht-blockierendes Signal, keine
 Truppbelegung und kein Weltbeitritt; bei Verbindungsverlust wird es ausgeblendet,
 Hintergrund-Tabs können die Prüfung verzögern. Geräteabnahme bleibt offen.
+
+Eine ausdrücklich lesende Gastgeberkarten-Vorschau erlaubt während bestätigter
+Test-Einladungen einen kurzlebigen Blick auf die sichtbare Umgebung des Hosts.
+Sie schaltet keine Gastwelt um und schreibt keinen Gastspielstand. Die hierfür
+ergänzten Zugriffsregeln müssen separat veröffentlicht werden. Weltzustand,
+exklusive Truppmitgliedschaft, Gastbewegung, Kisten und Kämpfe bleiben offen.
