@@ -202,3 +202,49 @@ nav button,
 .equip-slot-box,
 .auth-tab,
 .combat-buttons button{transition:border-color .15s ease,background .15s ease,box-shadow .15s ease,color .15s ease}
+
+/* ============================================================
+   v0.10.12 – Barrierefreiheit II: Motion-Reduktion & Touch-Ziele
+   ============================================================ */
+
+/* 1. Globale Motion-Reduktion ----------------------------------------
+   Nutzer mit Bewegungsempfindlichkeit (System-Einstellung
+   „Bewegung reduzieren") erhalten eine statische, flicker-freie Darstellung:
+   Animationen und Übergänge werden global auf ein Minimum reduziert und
+   Scrollen wird sofort (keine smooth-Animation). */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{
+    animation-duration:.001ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.001ms!important;
+    transition-timing-function:linear!important;
+    scroll-behavior:auto!important;
+  }
+  /* Intro-Atmosphären-Animationen explizit aus */
+  #intro-screen::before,#intro-screen::after,
+  .intro-lore p,.intro-hint,.exp-popup{
+    animation:none!important;
+    opacity:1!important;
+    transform:none!important;
+  }
+}
+
+/* 2. Touch-Ziele für Touch-Geräte (hover:none) ----------------------
+   Auf Touch-Geräten sollen interaktive Elemente eine ausreichende
+   Angriffsfläche (min. 44x44px) haben – Barrierefreiheit auf Mobile. */
+@media (hover:none){
+  button,[role=button],summary,a,input,select,textarea,
+  .auth-tab,.class,.item,.skill-node,.combat-buttons button,.btn-learn{
+    min-height:44px;min-width:44px;
+  }
+  /* Flächen-Hitzone von kleinen Icon-Buttons erweitern, ohne das
+     Icon visuell zu vergrößern */
+  button:focus-visible{outline-offset:3px}
+}
+
+/* 3. Scroll-Fließverhalten – sanftes, barrierefreies Scrollen ----------
+   Übergang zwischen Scroll-Flächen fließend, aber ohne Scroll-Ketten-Effekt
+   (overscroll) in Overlays. */
+html{scroll-behavior:smooth}
+.changelog-body,#log-body,#inventory-grid,#skill-list,#mapbox{overscroll-behavior:contain}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
