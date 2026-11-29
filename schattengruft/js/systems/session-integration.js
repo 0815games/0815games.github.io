@@ -29,6 +29,7 @@ function resetAuthButton(){
  if(!button)return;
  const mode=document.querySelector('.auth-tab.active')?.dataset.mode;
  button.textContent=mode==='register'?'🛡️ ACCOUNT ERSTELLEN':'⚔️ IN DIE GRUFT HERABSTEIGEN';
+ button.disabled=false;
 }
 async function failedLogin(error){
  // Wenn das Spiel bereits läuft (Charakterwahl abgeschlossen), keinen
