@@ -51,4 +51,4 @@ exklusive Reservierung. Nach Freundschaftsentfernung kann ein offener Test erst
 nach Wiederherstellen der Freundschaft oder seinem Ablauf ersetzt werden.
 Manipulierte Clients können Präsenz und eigene Saves fälschen.
 
-Die automatische Aktualisierung läuft nur im geöffneten Freundemenü, nicht als globale Benachrichtigung.
+Zusätzlich prüft das Spiel bei aktivem Online-Charakter regelmäßig, ob Test-Einladungen eingegangen sind, und zeigt sie am Menüknopf an. Bei Verbindungsverlust wird das Signal ausgeblendet; Hintergrund-Tabs oder Mobilgeräte können die Prüfung verzögern. Die Freundesliste selbst aktualisiert sich nur im geöffneten Menü.

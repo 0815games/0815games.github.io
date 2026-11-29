@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## v14.0.44 (Einladungssignal im Spiel, 2026-11-24)
+- [FREUNDE] Eingehende Test-Einladungen zeigen im laufenden Online-Spiel ein Signal am Menü und im Menüpunkt FREUNDE. Es öffnet keinen Dialog und unterbricht das Spiel nicht.
+- [TEST] Annahme, Ablauf, Offlinezustand und Abmelden während verzögerter Antworten getestet. Eine Test-Einladung ist weiterhin kein gemeinsamer Weltbeitritt.
+
 ## v14.0.43 (Freundemenü aktualisiert sich selbst, 2026-11-24)
 - [FREUNDE] Das geöffnete Freundemenü aktualisiert Anfragen und Test-Einladungen alle zehn Sekunden; manuelle Aktualisierung bleibt möglich. Unveränderte Einträge behalten den Tastaturfokus.
 - [TEST] Automatische Aktualisierung, ablaufende Einladungen und Schutz gegen verspätete Antworten beim Verlassen geprüft. Kein Weltbeitritt oder gemeinsamer Kampf.

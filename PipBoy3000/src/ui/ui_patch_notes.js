@@ -33,6 +33,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.44',
+    datum: '2026-11-24',
+    title: 'Einladungssignal im Spiel',
+    punkte: [
+      'Eine eingehende Test-Einladung zeigt ein gelbes Signal am Menü und bei FREUNDE. Die Prüfung läuft während einer aktiven Online-Spielsitzung etwa alle zehn Sekunden.',
+      'Das Signal öffnet keinen Dialog und unterbricht keinen Kampf. Test-Einladungen führen noch nicht in eine gemeinsame Welt.'
+    ]
+  },
+  {
     version: '14.0.43',
     datum: '2026-11-24',
     title: 'Freundemenü aktualisiert sich selbst',

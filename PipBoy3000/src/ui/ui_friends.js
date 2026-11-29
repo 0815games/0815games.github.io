@@ -1,6 +1,54 @@
 // UI der Freundschafts-Beta. Fremde Daten werden ausschließlich als Text
 // eingesetzt; Spiel- und Firebase-Berechtigung bleiben unabhängig von der UI.
 Object.assign(UI, {
+    socialNoticeAnzeige: function(anzahl) {
+        const badge = document.getElementById('friend-notice');
+        const menu = document.getElementById('friend-notice-menu');
+        const toggle = document.getElementById('btn-menu-toggle');
+        if (badge) badge.hidden = !anzahl;
+        if (menu) { menu.hidden = !anzahl; menu.textContent = anzahl === 1 ? 'TEST-EINLADUNG!' : `${anzahl} TEST-EINLADUNGEN!`; }
+        if (toggle) {
+            const label = anzahl ? `Menü öffnen – ${anzahl} offene Test-Einladung${anzahl === 1 ? '' : 'en'}` : 'Menü öffnen';
+            toggle.setAttribute('aria-label', label); toggle.title = label;
+        }
+    },
+    stopSocialNotice: function() {
+        if (this._socialNoticeStop) this._socialNoticeStop();
+        this._socialNoticeStop = null;
+        this.socialNoticeAnzeige(0);
+    },
+    startSocialNotice: function() {
+        this.stopSocialNotice();
+        let ctx;
+        try { ctx = Social.zugang(); } catch (_) { return; }
+        let stopped = false, pending = false;
+        const valid = () => {
+            if (stopped || !Game.state || Game.state.isGameOver) return false;
+            try { Social.nochAktiv(ctx); return true; } catch (_) { return false; }
+        };
+        const check = async () => {
+            if (!valid()) { if (!stopped) this.stopSocialNotice(); return; }
+            if (pending) return;
+            pending = true;
+            try {
+                const connected = (await Network.db.ref('.info/connected').once('value')).val();
+                if (!valid()) return;
+                if (connected !== true) { this.socialNoticeAnzeige(0); return; }
+                const friends = await Social.liste();
+                const now = await Social.serverZeit(ctx);
+                const accepted = friends.filter(f => f.status === 'accepted');
+                const invitations = await Promise.all(accepted.map(f => Social.einladungLaden(f.uid)));
+                if (!valid()) return;
+                const count = invitations.filter((i, index) => i.status === 'pending' &&
+                    i.sender === accepted[index].uid && Number.isFinite(i.expiresAt) && i.expiresAt > now).length;
+                this.socialNoticeAnzeige(count);
+            } catch (_) { if (valid()) this.socialNoticeAnzeige(0); }
+            finally { pending = false; }
+        };
+        const timer = setInterval(check, 10000);
+        this._socialNoticeStop = () => { stopped = true; clearInterval(timer); };
+        check();
+    },
     stopFriendsRefresh: function() {
         if (this._friendsRefreshStop) this._friendsRefreshStop();
         this._friendsRefreshStop = null;

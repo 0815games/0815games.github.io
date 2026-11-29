@@ -2023,9 +2023,11 @@
       Game.init(saveData, null, slotIndex, newName);
       if (this.isMobile() && isNewGame) this.showMobileControlsHint();
       if (typeof Network !== "undefined") Network.startPresence();
+      if (typeof this.startSocialNotice === "function") this.startSocialNotice();
     },
     logout: async function(msg, skipSave = false) {
       if (typeof this.stopFriendsRefresh === "function") this.stopFriendsRefresh();
+      if (typeof this.stopSocialNotice === "function") this.stopSocialNotice();
       if (typeof this._cancelVaultCinematic === "function") this._cancelVaultCinematic();
       this.loginBusy = false;
       this.selectedSlot = -1;
@@ -8882,6 +8884,78 @@
 
   // src/ui/ui_friends.js
   Object.assign(UI, {
+    socialNoticeAnzeige: function(anzahl) {
+      const badge = document.getElementById("friend-notice");
+      const menu = document.getElementById("friend-notice-menu");
+      const toggle = document.getElementById("btn-menu-toggle");
+      if (badge) badge.hidden = !anzahl;
+      if (menu) {
+        menu.hidden = !anzahl;
+        menu.textContent = anzahl === 1 ? "TEST-EINLADUNG!" : `${anzahl} TEST-EINLADUNGEN!`;
+      }
+      if (toggle) {
+        const label = anzahl ? `Menü öffnen – ${anzahl} offene Test-Einladung${anzahl === 1 ? "" : "en"}` : "Menü öffnen";
+        toggle.setAttribute("aria-label", label);
+        toggle.title = label;
+      }
+    },
+    stopSocialNotice: function() {
+      if (this._socialNoticeStop) this._socialNoticeStop();
+      this._socialNoticeStop = null;
+      this.socialNoticeAnzeige(0);
+    },
+    startSocialNotice: function() {
+      this.stopSocialNotice();
+      let ctx;
+      try {
+        ctx = Social.zugang();
+      } catch (_) {
+        return;
+      }
+      let stopped = false, pending = false;
+      const valid = () => {
+        if (stopped || !Game.state || Game.state.isGameOver) return false;
+        try {
+          Social.nochAktiv(ctx);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      };
+      const check = async () => {
+        if (!valid()) {
+          if (!stopped) this.stopSocialNotice();
+          return;
+        }
+        if (pending) return;
+        pending = true;
+        try {
+          const connected = (await Network.db.ref(".info/connected").once("value")).val();
+          if (!valid()) return;
+          if (connected !== true) {
+            this.socialNoticeAnzeige(0);
+            return;
+          }
+          const friends = await Social.liste();
+          const now = await Social.serverZeit(ctx);
+          const accepted = friends.filter((f) => f.status === "accepted");
+          const invitations = await Promise.all(accepted.map((f) => Social.einladungLaden(f.uid)));
+          if (!valid()) return;
+          const count = invitations.filter((i, index) => i.status === "pending" && i.sender === accepted[index].uid && Number.isFinite(i.expiresAt) && i.expiresAt > now).length;
+          this.socialNoticeAnzeige(count);
+        } catch (_) {
+          if (valid()) this.socialNoticeAnzeige(0);
+        } finally {
+          pending = false;
+        }
+      };
+      const timer = setInterval(check, 1e4);
+      this._socialNoticeStop = () => {
+        stopped = true;
+        clearInterval(timer);
+      };
+      check();
+    },
     stopFriendsRefresh: function() {
       if (this._friendsRefreshStop) this._friendsRefreshStop();
       this._friendsRefreshStop = null;
@@ -11407,6 +11481,15 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.44",
+      datum: "2026-11-24",
+      title: "Einladungssignal im Spiel",
+      punkte: [
+        "Eine eingehende Test-Einladung zeigt ein gelbes Signal am Menü und bei FREUNDE. Die Prüfung läuft während einer aktiven Online-Spielsitzung etwa alle zehn Sekunden.",
+        "Das Signal öffnet keinen Dialog und unterbricht keinen Kampf. Test-Einladungen führen noch nicht in eine gemeinsame Welt."
+      ]
+    },
     {
       version: "14.0.43",
       datum: "2026-11-24",

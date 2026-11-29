@@ -55,6 +55,7 @@
     font-variant-numeric: tabular-nums;
 }
 #game-header #btn-menu-toggle {
+    position: relative;
     grid-area: menu;
     box-sizing: border-box;
     width: 3rem;
@@ -63,6 +64,13 @@
     padding: 0;
     line-height: 1;
 }
+#friend-notice {
+    position: absolute; top: -0.25rem; right: -0.2rem; min-width: 1.1rem; height: 1.1rem;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid #021602; border-radius: 50%; background: #ffe34d; color: #041004;
+    font: bold 0.8rem monospace; box-shadow: 0 0 8px #ffe34d;
+}
+#friend-notice[hidden], #friend-notice-menu[hidden] { display: none; }
 .hud-xp { flex-shrink: 0; }
 @media (max-width: 540px) {
     .hud-leiste {

@@ -166,3 +166,8 @@ mit Fehlerbehandlung liefern; `pendingSaves` allein beweist dies bisher nicht,
 weil fehlgeschlagene Operationen nach ihrem Abschluss daraus entfernt werden.
 Ein nicht bestätigter letzter Fortschritt kann bei einem Absturz verloren gehen;
 das Protokoll darf daher noch nicht als vollständig absturzsicher gelten.
+
+Das Spiel zeigt eingehende Test-Einladungen während einer aktiven Online-
+Spielsitzung am Menüknopf an. Dies ist ein nicht-blockierendes Signal, keine
+Truppbelegung und kein Weltbeitritt; bei Verbindungsverlust wird es ausgeblendet,
+Hintergrund-Tabs können die Prüfung verzögern. Geräteabnahme bleibt offen.
