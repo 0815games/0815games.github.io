@@ -1,5 +1,28 @@
 # CHANGELOG – Chroniken der Schattengruft
 
+## v0.10.12 – 2026-11-29 – Barrierefreiheit II: Motion-Reduktion & Touch-Ziele
+
+- **Globale Motion-Reduktion:** Nutzer mit Bewegungsempfindlichkeit (System-
+  Einstellung „Bewegung reduzieren") erhalten jetzt eine **statische,
+  flicker-freie Darstellung**. Animationen und Übergänge werden global auf ein
+  Minimum reduziert, Scrollen ist sofort (keine smooth-Animation).
+- **Intro-Atmosphären-Animationen aus:** Die Intro-Hintergrund-Pulsation
+  (`introPulse`), der Feuerfunken-Drift (`emberDrift`), der Lore-Einstieg
+  (`loreIn`), das Pulsieren des Hinweises und der XP-Aufsteiger-Popup werden
+  bei reduzierter Bewegung **explizit abgeschaltet** (statt nur gedrosselt).
+- **Touch-Ziele für Touch-Geräte:** Auf `hover:none`-Geräten haben
+  interaktive Elemente (Buttons, Tabs, Klassen-/Item-Knoten, Skill-Knoten,
+  Kampf-Buttons) jetzt eine **sufficiente Angriffsfläche von min. 44×44px** –
+  Barrierefreiheit auf Mobile.
+- **Sanftes, barrierefreies Scrollen:** `scroll-behavior: smooth` global,
+  aber bei reduzierter Bewegung sofort. Übergänge zwischen Scroll-Flächen
+  fließend, **ohne Scroll-Ketten-Effekt** (`overscroll-behavior: contain`)
+  in Overlays.
+- **Test:** Neu: `tests/ui-ux-accessibility.mjs` (globale Motion-Reduktion,
+  Intro-Animationen aus, 44px-Touch-Ziele, Scroll-Fließen).
+  **36/36 Tests grün.**
+- **Version:** v0.10.11 → v0.10.12 (Cache-Revision 11).
+
 ## v0.10.11 – 2026-11-29 – UI/UX-Polish: Barrieren, Fokus & Dunkles-Theme-Optik
 
 - **Barrieren / Barrierefreiheit:** Bisher hatten Buttons nur einen `:hover`-Zustand
