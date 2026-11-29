@@ -19,10 +19,10 @@
 
     <div id="camp-main-actions" class="grid grid-cols-2 gap-4 w-full flex-grow">
         
-        <button class="flex flex-col items-center justify-center border border-blue-500 text-blue-400 hover:bg-blue-900/30 p-4 transition-all" onclick="Game.restInCamp()">
+        <button class="flex flex-col items-center justify-center border border-blue-500 text-blue-400 hover:bg-blue-900/30 p-4 transition-all" onclick="UI.schlafBestaetigen()">
             <span class="text-3xl mb-1">💤</span>
             <span class="font-bold">SCHLAFEN</span>
-            <span class="text-xs opacity-70">HP heilen</span>
+            <span id="camp-sleep-hint" class="text-xs opacity-70">Heilung und Strahlung prüfen</span>
         </button>
 
         <button class="flex flex-col items-center justify-center border border-orange-500 text-orange-400 hover:bg-orange-900/30 p-4 transition-all" onclick="UI.renderCampCooking()">

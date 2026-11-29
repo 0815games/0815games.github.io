@@ -2552,10 +2552,10 @@
       const now = Date.now();
       if (!this.state.shop) this.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1e3 };
       if (now >= this.state.shop.nextRestock) {
-        const stock = {};
-        stock["stimpack"] = 2 + Math.floor(Math.random() * 4);
-        stock["radaway"] = 1 + Math.floor(Math.random() * 3);
-        stock["nuka_cola"] = 3 + Math.floor(Math.random() * 5);
+        const stock2 = {};
+        stock2["stimpack"] = 2 + Math.floor(Math.random() * 4);
+        stock2["radaway"] = 1 + Math.floor(Math.random() * 3);
+        stock2["nuka_cola"] = 3 + Math.floor(Math.random() * 5);
         this.state.shop.ammoStock = 30 + Math.floor(Math.random() * 9) * 10;
         this.state.shop.ammoStockByType = {
           ammo: 30 + Math.floor(Math.random() * 9) * 10,
@@ -2565,11 +2565,16 @@
           ammo_micro: 20 + Math.floor(Math.random() * 8) * 10,
           ammo_cell: 10 + Math.floor(Math.random() * 3) * 10
         };
-        stock["camp_kit"] = 1;
+        stock2["camp_kit"] = 1;
+        for (const id of ["junk_metal", "cloth", "duct_tape", "screws", "gears", "adhesive", "springs", "circuit", "nuclear_mat"]) stock2[id] = 10;
         this.state.shop.merchantCaps = 500 + Math.floor(Math.random() * 1e3);
-        this.state.shop.stock = stock;
+        this.state.shop.stock = stock2;
         this.state.shop.nextRestock = now + 36e5;
         if (typeof UI !== "undefined") UI.log("Händler hat neue Ware.", "text-green-500");
+      }
+      const stock = this.state.shop.stock || (this.state.shop.stock = {});
+      for (const id of ["camp_kit", "junk_metal", "cloth", "duct_tape", "screws", "gears", "adhesive", "springs", "circuit", "nuclear_mat"]) {
+        if (stock[id] === void 0) stock[id] = id === "camp_kit" ? 1 : 10;
       }
     },
     // Würfelt beim Fund einer Waffe ein Präfix aus. Die Prozente stehen als
@@ -2632,6 +2637,17 @@
       }
       return repariert;
     },
+    // Einmalige Nachrüstung auch bei vollem Inventar: nichts wird verdrängt.
+    nachruestenZelt: function() {
+      const state = this.state;
+      if (!state || state.zeltStarthilfeErhalten) return false;
+      if (!Array.isArray(state.inventory)) state.inventory = [];
+      const listen = [state.inventory, state.savedCampStorage, state.camp && state.camp.storage];
+      const vorhanden = listen.some((liste) => Array.isArray(liste) && liste.some((item) => item && item.id === "camp_kit" && (item.count === void 0 || item.count > 0)));
+      if (!vorhanden) state.inventory.push({ id: "camp_kit", count: 1, isNew: true });
+      state.zeltStarthilfeErhalten = true;
+      return !vorhanden;
+    },
     init: function(saveData, spawnTarget = null, slotIndex = 0, newName = null) {
       this.worldData = {};
       this.initCache();
@@ -2664,10 +2680,16 @@
           if (!this.state.equip) this.state.equip = { weapon: null, body: null };
           this.heileAusruestung();
           this.state.saveSlot = slotIndex;
+          const zeltMigration = !this.state.zeltStarthilfeErhalten;
+          const zeltErhalten = this.nachruestenZelt();
           this.checkNewQuests();
           this.syncAmmo();
           this.recalcStats();
-          if (typeof UI !== "undefined") UI.log(">> Spielstand geladen.", "text-cyan-400");
+          if (typeof UI !== "undefined") {
+            UI.log(">> Spielstand geladen.", "text-cyan-400");
+            if (zeltErhalten) UI.log("Vault-Tec Starthilfe: Zelt-Bausatz erhalten!", "text-green-400 font-bold");
+          }
+          if (zeltMigration) this.saveGame();
         } else {
           isNewGame = true;
           const seed = Date.now();
@@ -2697,6 +2719,7 @@
             perkPoints: 0,
             perks: {},
             camp: null,
+            zeltStarthilfeErhalten: true,
             rads: 0,
             kills: 0,
             view: "map",
@@ -2712,6 +2735,7 @@
             shop: { nextRestock: 0, stock: {}, merchantCaps: 1e3 },
             startTime: Date.now()
           };
+          this.state.inventory.push({ id: "camp_kit", count: 1, isNew: true });
           this.state.inventory.push({ id: "stimpack", count: 1, isNew: true });
           this.state.inventory.push({ id: "ammo", count: 10, isNew: true });
           this.syncAmmo();
@@ -5222,9 +5246,8 @@
         UI.log("Hier nicht möglich!", "text-red-500");
         return;
       }
-      const cost = 100;
-      if (this.state.caps < cost) {
-        UI.log(`Benötigt ${cost} Kronkorken für Aufbau.`, "text-red-500");
+      if (!Array.isArray(this.state.inventory) || !this.state.inventory.some((item) => item.id === "camp_kit" && (item.count || 0) > 0)) {
+        UI.log("Du benötigst einen Zelt-Bausatz.", "text-red-500");
         return;
       }
       if (!confirmed) {
@@ -5234,9 +5257,9 @@
                     <div class="bg-black/95 border-2 border-yellow-400 p-6 rounded-lg shadow-[0_0_20px_#ffd700] text-center max-w-sm pointer-events-auto relative z-50">
                         <div class="text-4xl mb-4">⛺</div>
                         <h3 class="text-xl font-bold text-yellow-400 mb-2">LAGER ERRICHTEN?</h3>
-                        <p class="text-gray-300 text-sm mb-6 leading-relaxed">Der Aufbau kostet Material im Wert von <span class="text-yellow-400 font-bold">${cost} Kronkorken</span>.</p>
+                        <p class="text-gray-300 text-sm mb-6 leading-relaxed">Der Aufbau ist kostenlos. Der Bausatz bleibt wiederverwendbar im Inventar.</p>
                         <div class="flex gap-4 justify-center">
-                            <button onclick="Game.deployCamp(${invIndex}, true); UI.els.dialog.style.display='none'; UI.els.dialog.innerHTML='';" class="border-2 border-green-500 bg-green-900/40 text-green-400 px-6 py-2 rounded font-bold hover:bg-green-500 hover:text-black transition-all">BAUEN</button>
+                            <button onclick="Game.deployCamp(null, true); UI.els.dialog.style.display='none'; UI.els.dialog.innerHTML='';" class="border-2 border-green-500 bg-green-900/40 text-green-400 px-6 py-2 rounded font-bold hover:bg-green-500 hover:text-black transition-all">BAUEN</button>
                             <button onclick="UI.els.dialog.style.display='none'; UI.els.dialog.innerHTML='';" class="border-2 border-red-500 bg-red-900/40 text-red-400 px-6 py-2 rounded font-bold hover:bg-red-500 hover:text-black transition-all">ABBRECHEN</button>
                         </div>
                     </div>
@@ -5244,7 +5267,6 @@
         }
         return;
       }
-      this.state.caps -= cost;
       const startLevel = this.state.savedCampLevel || 1;
       this.state.camp = {
         sector: { x: this.state.sector.x, y: this.state.sector.y },
@@ -5403,10 +5425,28 @@
       this.saveGame();
       return true;
     },
+    campSchlafVorschau: function() {
+      if (!this.state || !this.state.camp || this.state.isGameOver) return null;
+      const state = this.state;
+      const dosis = this.strahlungsDosis(5, true);
+      const radDanach = Math.min(state.maxHp, Math.max(0, (state.rads || 0) + dosis));
+      const maxDanach = Math.max(0, state.maxHp - radDanach);
+      const hpDanachRad = Math.min(state.hp, maxDanach);
+      const toedlich = dosis > 0 && hpDanachRad <= 0;
+      const lvl = state.camp.level || 1;
+      const prozent = lvl >= 10 ? 100 : Math.min(100, 30 + (lvl - 1) * 8);
+      const hpDanach = toedlich ? 0 : Math.min(maxDanach, hpDanachRad + Math.floor(maxDanach * prozent / 100));
+      return { dosis, radDanach, maxDanach, hpDanach, toedlich };
+    },
     restInCamp: function() {
-      if (!this.state || !this.state.camp) return;
+      if (!this.state || !this.state.camp || this.state.isGameOver) return;
       const lvl = this.state.camp.level || 1;
+      const dosis = this.strahlungsDosis(5, true);
       this.addRadiation(5);
+      if (this.state.isGameOver) {
+        this.saveGame(true);
+        return;
+      }
       const effectiveMax = this.state.maxHp - (this.state.rads || 0);
       let healPct = 30 + (lvl - 1) * 8;
       if (lvl >= 10) healPct = 100;
@@ -5416,9 +5456,10 @@
       this.state.hp = Math.min(effectiveMax, this.state.hp + healAmount);
       const healed = Math.floor(this.state.hp - oldHp);
       UI.log(`Geschlafen (Lager Stufe ${lvl}).`, "text-blue-300");
-      UI.log(`Regeneration: ${healPct}% (+${healed} TP) / +5 RADS`, "text-green-400 font-bold");
+      UI.log(`Regeneration: ${healPct}% (+${healed} TP) / +${dosis} RADS`, "text-green-400 font-bold");
       UI.update();
       if (typeof UI.renderCamp === "function") UI.renderCamp();
+      this.saveGame(true);
     },
     rest: function() {
       if (!this.state) return;
@@ -5441,7 +5482,7 @@
     // wieder 4. Der Schutz waere bei jeder kleinen Dosis wirkungslos
     // (docs/BALANCE_BEFUNDE.md, Nachtrag WOLKEN). Deshalb wird der Rest
     // gesammelt und erst ab einem ganzen Punkt ausgezahlt.
-    strahlungsDosis: function(amount) {
+    strahlungsDosis: function(amount, vorschau = false) {
       if (!this.state || amount <= 0) return amount;
       const perkLvl = this.getPerkLevel("rad_resistant");
       let reduction = perkLvl * 0.1;
@@ -5452,14 +5493,11 @@
       reduction = Math.min(0.9, reduction);
       const rest = amount * (1 - reduction);
       const ganz = Math.floor(rest);
-      if (typeof this.state.radRest === "undefined") this.state.radRest = 0;
-      this.state.radRest += rest - ganz;
-      if (this.state.radRest >= 1) {
-        const extra = Math.floor(this.state.radRest);
-        this.state.radRest -= extra;
-        return ganz + extra;
-      }
-      return ganz;
+      let radRest = (this.state.radRest || 0) + (rest - ganz);
+      const extra = Math.floor(radRest);
+      radRest -= extra;
+      if (!vorschau) this.state.radRest = radRest;
+      return ganz + extra;
     },
     addRadiation: function(amount) {
       if (!this.state) return;
@@ -5527,8 +5565,8 @@
       return 1 - stufe / 100;
     },
     buyItem: function(id, qtyMode = 1) {
-      if (id === "camp_kit") {
-        if (typeof UI !== "undefined") UI.error("Nicht käuflich!");
+      if (id === "camp_kit" && this.state.inventory.some((i) => i.id === "camp_kit")) {
+        if (typeof UI !== "undefined") UI.error("Du hast bereits einen Zelt-Bausatz.");
         return;
       }
       const item = Game.items[id];
@@ -7879,7 +7917,6 @@
       };
       Object.keys(stock).forEach((key) => {
         if (key === "fists" || key === "vault_suit" || key === "mele") return;
-        if (key === "camp_kit") return;
         if (stock[key] <= 0) return;
         const item = Game.items[key];
         if (!item) return;
@@ -8381,7 +8418,7 @@
         if (healPct > 100) healPct = 100;
         let costStr = '<span class="text-gray-600">-</span>';
         if (l === 1) {
-          costStr = '<span class="text-gray-500">Start (100 KK)</span>';
+          costStr = '<span class="text-gray-500">Start (kostenlos)</span>';
         } else {
           const cost = Game.getCampUpgradeCost(l - 1);
           if (cost) {
@@ -8410,11 +8447,39 @@
                 ${rows}
             </div>
             <div class="text-[10px] text-gray-500 text-center italic">
-                Höhere Stufen heilen effektiver und vergrößern den Lagertruhe<br>
-                (10 Plätze auf Stufe 1, +5 je Stufe). Strahlung (+5) beim Schlafen bleibt konstant.
+                Höhere Stufen heilen effektiver und vergrößern die Lagertruhe<br>
+                (10 Plätze auf Stufe 1, +5 je Stufe). Schlafen verursacht 5 RAD vor Schutz.
             </div>
         `;
       this.showInfoDialog("LAGER INFO", content);
+    },
+    // Vorschau ist rein lesend; Strahlungsreste werden erst beim Schlafen verbraucht.
+    schlafBestaetigen: async function() {
+      const state = Game.state;
+      const camp = state && state.camp;
+      const vorher = Game.campSchlafVorschau();
+      if (!vorher || !window.PipDialog) return;
+      const warnung = vorher.toedlich ? " WARNUNG: Diese Strahlung ist tödlich!" : vorher.maxDanach <= state.maxHp * 0.25 ? " WARNUNG: Deine Strahlung ist gefährlich hoch." : "";
+      const dialogVorher = state.inDialog;
+      state.inDialog = true;
+      let bestaetigt;
+      try {
+        bestaetigt = await window.PipDialog.confirm({
+          titel: "IM LAGER SCHLAFEN?",
+          text: `Sofortige Ruhe: TP ${state.hp} → ${vorher.hpDanach}; Strahlung +${vorher.dosis} RAD (danach ${vorher.radDanach}/${state.maxHp}). Maximale TP danach: ${vorher.maxDanach}.${warnung}`,
+          bestaetigen: "SCHLAFEN",
+          abbrechen: "ABBRECHEN"
+        });
+      } finally {
+        if (Game.state === state) state.inDialog = dialogVorher;
+      }
+      if (!bestaetigt || Game.state !== state || state.camp !== camp || state.view !== "camp") return;
+      const aktuell = Game.campSchlafVorschau();
+      if (!aktuell || JSON.stringify(aktuell) !== JSON.stringify(vorher)) {
+        UI.log("Dein Zustand hat sich geändert. Bitte Schlafen erneut prüfen.", "text-yellow-400");
+        return;
+      }
+      Game.restInCamp();
     },
     // Haupt-Render Funktion
     renderCamp: function(resetToMain = false) {
@@ -8455,6 +8520,9 @@
       let healPct = 30 + (lvl - 1) * 8;
       if (lvl >= 10) healPct = 100;
       if (healPct > 100) healPct = 100;
+      const schlafHint = document.getElementById("camp-sleep-hint");
+      const schlaf = Game.campSchlafVorschau();
+      if (schlafHint && schlaf) schlafHint.textContent = `TP ${Game.state.hp} → ${schlaf.hpDanach} · +${schlaf.dosis} RAD${schlaf.toedlich ? " · TÖDLICH!" : ""}`;
       const schrankHint = document.getElementById("camp-storage-hint");
       if (schrankHint) schrankHint.textContent = `${Game.getCampStorageUsed()} / ${Game.getCampStorageSlots()} Plätze`;
       if (statusBox) {
@@ -10987,6 +11055,16 @@
   ];
   window.GameData.RELEASED_PATCHES = [
     {
+      version: "14.0.39",
+      datum: "2026-11-24",
+      title: "Früher ins Lager",
+      punkte: [
+        "Neue Charaktere starten mit einem wiederverwendbaren Zelt-Bausatz; ältere Spielstände erhalten bei Bedarf einmalig einen. Aufbau und Umzug kosten keine Kronkorken.",
+        "Der Händler führt Ausbau-Material. Vor dem Schlafen siehst du Heilung und Strahlung; bei Gefahr erscheint eine Warnung. Schlafen speichert sofort.",
+        "Admin-Zugang über das eigene Firebase-Spielkonto und eine festgelegte UID statt hinterlegter Zugangsdaten. Die neuen Firebase-Regeln müssen separat veröffentlicht werden."
+      ]
+    },
+    {
       version: "14.0.38",
       datum: "2026-11-24",
       title: "Materialien richtig stapeln",
@@ -11855,7 +11933,7 @@
     {
       id: "fertig",
       titel: "RAUS INS ÖDLAND",
-      text: "Das war es. Sammle, kämpfe, komm zurück. Im Handbuch steht der Rest.",
+      text: "Dein Zelt-Bausatz liegt im Inventar. Im Ödland baust du ihn kostenlos über das Zelt-Symbol auf; beim Abbau bleibt er erhalten. Im Handbuch steht der Rest.",
       ziel: null,
       weiter: "FERTIG",
       pruefung: null

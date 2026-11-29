@@ -767,9 +767,9 @@
 
   // src/admin.js
   var Admin = window.Admin = {
-    gatePass: "bimbo123",
-    adminUser: "admin@pipboy-system.com",
-    adminPass: "zintel1992",
+    // UID ist öffentlich und keine Zugangsdaten. Die Firebase-Regeln setzen
+    // die tatsächliche Berechtigung unabhängig von dieser Anzeige durch.
+    adminUid: "y7leFkzBmqN05Dj5M2f49fP3v0a2",
     dbData: {},
     bugData: {},
     lbData: {},
@@ -777,20 +777,81 @@
     currentUserData: null,
     itemsList: [],
     isLoaded: false,
-    invFilter: {
-      search: "",
-      category: "ALL"
+    authStarted: false,
+    generation: 0,
+    refs: [],
+    invFilter: { search: "", category: "ALL" },
+    escape: function(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
     },
-    unlock: function() {
-      const input = document.getElementById("gate-pass").value;
+    resetAdmin: function() {
+      this.generation++;
+      this.refs.forEach((ref) => ref.off("value"));
+      this.refs = [];
+      this.dbData = {};
+      this.bugData = {};
+      this.lbData = {};
+      this.currentPath = null;
+      this.currentUserData = null;
+      this.isLoaded = false;
+      document.getElementById("app-ui").classList.add("hidden");
+      document.getElementById("admin-loader").classList.add("hidden");
+      document.getElementById("gate-screen").classList.remove("hidden");
+      document.getElementById("editor-content").classList.add("hidden");
+      document.getElementById("no-selection").classList.remove("hidden");
+      for (const id of ["user-list", "bug-list", "lb-list"]) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = "";
+      }
+      for (const id of ["bug-overlay", "lb-overlay", "admin-confirm-overlay"]) {
+        const el = document.getElementById(id);
+        if (el) el.classList.add("hidden");
+      }
+    },
+    startAuth: function() {
+      if (this.authStarted) return;
+      try {
+        Network.init();
+        if (!Network.auth || !Network.db) throw new Error("Firebase nicht erreichbar");
+        this.authStarted = true;
+        Network.auth.onAuthStateChanged((user) => {
+          this.resetAdmin();
+          const msg = document.getElementById("gate-msg");
+          if (!user) {
+            msg.textContent = "Bitte mit deinem Spielkonto anmelden.";
+            return;
+          }
+          if (user.uid !== this.adminUid) {
+            msg.textContent = "Dieses Konto hat keinen Admin-Zugriff. Anmeldung mit anderem Spielkonto möglich.";
+            return;
+          }
+          document.getElementById("gate-screen").classList.add("hidden");
+          document.getElementById("admin-loader").classList.remove("hidden");
+          this.updateLoader(30, "BERECHTIGUNG WIRD GEPRÜFT...");
+          this.initData();
+        }, () => {
+          this.authStarted = false;
+          this.resetAdmin();
+          document.getElementById("gate-msg").textContent = "Anmeldung konnte nicht geprüft werden. Bitte erneut versuchen.";
+        });
+      } catch (e) {
+        this.authStarted = false;
+        document.getElementById("gate-msg").textContent = "Firebase nicht erreichbar. Bitte Verbindung prüfen und erneut versuchen.";
+      }
+    },
+    unlock: async function() {
+      this.startAuth();
+      if (!this.authStarted) return;
+      const email = document.getElementById("gate-email").value.trim();
+      const pass = document.getElementById("gate-pass");
       const msg = document.getElementById("gate-msg");
-      if (input === this.gatePass) {
-        msg.className = "mt-4 h-6 text-green-500 font-bold";
-        msg.textContent = "ACCESS GRANTED. ESTABLISHING UPLINK...";
-        this.connectFirebase();
-      } else {
-        msg.textContent = "ACCESS DENIED.";
-        document.getElementById("gate-pass").value = "";
+      try {
+        msg.textContent = "Anmeldung läuft...";
+        await Network.auth.signInWithEmailAndPassword(email, pass.value);
+      } catch (e) {
+        msg.textContent = Network.fehlerText && Network.fehlerText(e) || "Anmeldung fehlgeschlagen.";
+      } finally {
+        pass.value = "";
       }
     },
     updateLoader: function(percent, text) {
@@ -799,34 +860,24 @@
       if (bar) bar.style.width = percent + "%";
       if (status) status.textContent = text;
     },
-    connectFirebase: async function() {
-      if (typeof Network !== "undefined" && !Network.db) {
-        try {
-          if (typeof Network.init === "function") Network.init();
-        } catch (e) {
-        }
-      }
-      try {
-        document.getElementById("gate-screen").classList.add("hidden");
-        document.getElementById("admin-loader").classList.remove("hidden");
-        this.updateLoader(10, "AUTHENTICATING...");
-        await Network.auth.signInWithEmailAndPassword(this.adminUser, this.adminPass);
-        this.updateLoader(30, "DOWNLOADING SECURE DATA...");
-        document.getElementById("conn-dot").classList.replace("bg-red-500", "bg-green-500");
-        document.getElementById("conn-dot").classList.remove("animate-pulse");
-        this.initData();
-      } catch (e) {
-        document.getElementById("admin-loader").classList.add("hidden");
-        document.getElementById("gate-screen").classList.remove("hidden");
-        document.getElementById("gate-msg").textContent = "UPLINK FAILED: " + e.code;
-        console.error(e);
-      }
+    listen: function(path, callback, generation) {
+      if (generation !== this.generation) return;
+      const ref = Network.db.ref(path);
+      this.refs.push(ref);
+      ref.on("value", (snap) => {
+        if (generation === this.generation) callback(snap);
+      }, () => {
+        if (generation !== this.generation) return;
+        this.resetAdmin();
+        document.getElementById("gate-msg").textContent = "Zugriff verweigert oder Datenbank nicht erreichbar. Firebase-Regeln prüfen.";
+      });
     },
     initData: function() {
       const items = typeof Game !== "undefined" && Game.items ? Game.items : window.GameData ? window.GameData.items : {};
       this.itemsList = Object.entries(items).map(([k, v]) => ({ id: k, ...v }));
       this.updateLoader(50, "LISTENING TO VAULT-TEC FREQUENCIES...");
-      Network.db.ref("saves").on("value", (snap) => {
+      const generation = this.generation;
+      this.listen("saves", (snap) => {
         this.dbData = snap.val() || {};
         this.renderUserList();
         if (this.currentPath) {
@@ -838,15 +889,12 @@
         if (!this.isLoaded) {
           this.isLoaded = true;
           this.updateLoader(100, "SYSTEM READY.");
-          setTimeout(() => {
-            document.getElementById("admin-loader").classList.add("hidden");
-            const app = document.getElementById("app-ui");
-            app.classList.remove("hidden");
-            setTimeout(() => app.classList.remove("opacity-0"), 50);
-          }, 800);
+          document.getElementById("admin-loader").classList.add("hidden");
+          const app = document.getElementById("app-ui");
+          app.classList.remove("hidden", "opacity-0");
         }
-      });
-      Network.db.ref("bug_reports").on("value", (snap) => {
+      }, generation);
+      this.listen("bug_reports", (snap) => {
         this.bugData = snap.val() || {};
         const count = Object.keys(this.bugData).length;
         const counter = document.getElementById("bug-count");
@@ -859,13 +907,13 @@
         if (!document.getElementById("bug-overlay").classList.contains("hidden")) {
           this.renderBugs();
         }
-      });
-      Network.db.ref("leaderboard").on("value", (snap) => {
+      }, generation);
+      this.listen("leaderboard", (snap) => {
         this.lbData = snap.val() || {};
         if (document.getElementById("lb-overlay") && !document.getElementById("lb-overlay").classList.contains("hidden")) {
           this.renderLeaderboard();
         }
-      });
+      }, generation);
     },
     toggleSystemMenu: function() {
       const menu = document.getElementById("system-menu");
@@ -891,7 +939,7 @@
       el.innerHTML = `
             <div class="font-mono text-xs font-bold mr-4 uppercase tracking-widest flex items-center gap-2">
                 <span>${type === "warning" ? "⚠️" : type === "error" ? "❌" : "ℹ️"}</span>
-                ${msg}
+                ${this.escape(msg)}
             </div>
             <button class="text-xs opacity-50 hover:opacity-100 font-bold px-1">X</button>
         `;
@@ -966,7 +1014,7 @@
       const list = document.getElementById("lb-list");
       if (!list) return;
       list.innerHTML = "";
-      const entries = Object.entries(this.lbData).map(([key, val]) => ({ key, ...val }));
+      const entries = Object.entries(this.lbData).map(([key, val]) => ({ ...val, key }));
       entries.sort((a, b) => b.lvl - a.lvl || b.xp - a.xp);
       entries.forEach((entry) => {
         const isDead = entry.status === "dead";
@@ -975,22 +1023,25 @@
         const statusColor = isDead ? "text-red-500" : "text-green-500";
         const statusIcon = isDead ? "❌ DEAD" : "💚 ALIVE";
         div.innerHTML = `
-                <div class="col-span-3 text-white font-bold truncate" title="${entry.name}">${entry.name}</div>
-                <div class="col-span-1 text-gray-300">${entry.lvl}</div>
-                <div class="col-span-2 text-gray-500 text-xs">${entry.xp}</div>
+                <div class="col-span-3 text-white font-bold truncate" title="${this.escape(entry.name)}">${this.escape(entry.name)}</div>
+                <div class="col-span-1 text-gray-300">${this.escape(entry.lvl)}</div>
+                <div class="col-span-2 text-gray-500 text-xs">${this.escape(entry.xp)}</div>
                 <div class="col-span-2 ${statusColor} font-bold text-xs">${statusIcon}</div>
                 <div class="col-span-4 text-right flex gap-1 justify-end">
-                    ${!isDead ? `<button onclick="Admin.lbAction('${entry.key}', 'kill')" class="bg-red-900/30 text-red-400 border border-red-900 px-2 py-1 text-[10px] hover:bg-red-500 hover:text-black">☠️ KILL</button>` : `<button onclick="Admin.lbAction('${entry.key}', 'revive')" class="bg-green-900/30 text-green-400 border border-green-900 px-2 py-1 text-[10px] hover:bg-green-500 hover:text-black">❤️ REVIVE</button>`}
-                    <button onclick="Admin.lbAction('${entry.key}', 'delete')" class="bg-gray-800 text-gray-400 border border-gray-600 px-2 py-1 text-[10px] hover:bg-gray-200 hover:text-black">🗑️ DEL</button>
+                    ${!isDead ? `<button data-action="kill" class="bg-red-900/30 text-red-400 border border-red-900 px-2 py-1 text-[10px] hover:bg-red-500 hover:text-black">☠️ KILL</button>` : `<button data-action="revive" class="bg-green-900/30 text-green-400 border border-green-900 px-2 py-1 text-[10px] hover:bg-green-500 hover:text-black">❤️ REVIVE</button>`}
+                    <button data-action="delete" class="bg-gray-800 text-gray-400 border border-gray-600 px-2 py-1 text-[10px] hover:bg-gray-200 hover:text-black">🗑️ DEL</button>
                 </div>
             `;
+        div.querySelectorAll("[data-action]").forEach((button) => {
+          button.onclick = () => this.lbAction(entry.key, button.dataset.action);
+        });
         list.appendChild(div);
       });
     },
     lbAction: function(key, action) {
       const ref = Network.db.ref("leaderboard/" + key);
       if (action === "kill") {
-        this.confirm("MARK AS DEAD", `Mark <b>${key}</b> as DEAD?<br>This frees the name for new players.`, () => {
+        this.confirm("MARK AS DEAD", `Mark <b>${this.escape(key)}</b> as DEAD?<br>This frees the name for new players.`, () => {
           ref.update({ status: "dead", deathTime: Date.now() });
           this.showToast("LEGEND MARKED DEAD", "warning");
         });
@@ -998,7 +1049,7 @@
         ref.update({ status: "alive" });
         this.showToast("LEGEND REVIVED");
       } else if (action === "delete") {
-        this.confirm("DELETE LEGEND", `PERMANENTLY DELETE <b>${key}</b> from highscores?<br>This cannot be undone.`, () => {
+        this.confirm("DELETE LEGEND", `PERMANENTLY DELETE <b>${this.escape(key)}</b> from highscores?<br>This cannot be undone.`, () => {
           ref.remove();
           this.showToast("LEGEND DELETED", "error");
         });
@@ -1015,7 +1066,7 @@
       list.innerHTML = "";
       const reports = [];
       for (let key in this.bugData) {
-        reports.push({ id: key, ...this.bugData[key] });
+        reports.push({ ...this.bugData[key], id: key });
       }
       reports.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
       if (reports.length === 0) {
@@ -1030,21 +1081,25 @@
         div.innerHTML = `
                 <div class="flex justify-between items-start mb-2 border-b border-red-800 pb-2">
                     <div>
-                        <span class="text-red-400 font-bold text-lg block">${bug.error || "UNKNOWN ERROR"}</span>
-                        <div class="text-xs text-gray-400">${date} | Player: <span class="text-white font-bold">${bug.playerName}</span></div>
+                        <span class="text-red-400 font-bold text-lg block">${this.escape(bug.error || "UNKNOWN ERROR")}</span>
+                        <div class="text-xs text-gray-400">${date} | Player: <span class="text-white font-bold">${this.escape(bug.playerName)}</span></div>
                     </div>
                     <div class="flex gap-2">
-                        <button onclick="Admin.copyBugReport(this)" data-bug='${copyData}' class="btn border-cyan-500 text-cyan-500 text-xs px-2 py-1 hover:bg-cyan-900">COPY JSON</button>
-                        <button onclick="Admin.deleteBug('${bug.id}')" class="btn btn-danger text-xs px-2 py-1">DELETE</button>
+                        <button data-action="copy" class="btn border-cyan-500 text-cyan-500 text-xs px-2 py-1 hover:bg-cyan-900">COPY JSON</button>
+                        <button data-action="delete" class="btn btn-danger text-xs px-2 py-1">DELETE</button>
                     </div>
                 </div>
                 <div class="text-sm text-gray-300 font-mono mb-2 bg-black/50 p-2 border border-red-900/50">
-                    <span class="text-red-600 font-bold">DESC:</span> ${bug.description}
+                    <span class="text-red-600 font-bold">DESC:</span> ${this.escape(bug.description)}
                 </div>
                 <div class="text-[10px] text-gray-500 font-mono bg-black p-2 border border-gray-800">
-                    LOC: ${bug.gameState?.sector || "Unknown"} | VIEW: ${bug.gameState?.view} | CAPS: ${bug.gameState?.caps || 0} | AGENT: ${bug.userAgent}
+                    LOC: ${this.escape(bug.gameState?.sector || "Unknown")} | VIEW: ${this.escape(bug.gameState?.view)} | CAPS: ${this.escape(bug.gameState?.caps || 0)} | AGENT: ${this.escape(bug.userAgent)}
                 </div>
             `;
+        const copyButton = div.querySelector('[data-action="copy"]');
+        copyButton.setAttribute("data-bug", copyData);
+        copyButton.onclick = () => this.copyBugReport(copyButton);
+        div.querySelector('[data-action="delete"]').onclick = () => this.deleteBug(bug.id);
         list.appendChild(div);
       });
     },
@@ -1103,12 +1158,12 @@
           };
           div.innerHTML = `
                     <div class="flex flex-col overflow-hidden">
-                        <span class="truncate uppercase">${isDead ? "💀 " : ""}${save.playerName || "NO_NAME"}</span>
-                        <span class="text-[10px] opacity-60 font-mono">${save._userEmail || uid.substr(0, 8)}</span>
+                        <span class="truncate uppercase">${isDead ? "💀 " : ""}${this.escape(save.playerName || "NO_NAME")}</span>
+                        <span class="text-[10px] opacity-60 font-mono">${this.escape(save._userEmail || uid.substr(0, 8))}</span>
                     </div>
                     <div class="text-right text-xs">
-                        <div>LVL ${save.lvl || 1}</div>
-                        <div>SEC ${save.sector ? `${save.sector.x},${save.sector.y}` : "?,?"}</div>
+                        <div>LVL ${this.escape(save.lvl || 1)}</div>
+                        <div>SEC ${save.sector ? `${this.escape(save.sector.x)},${this.escape(save.sector.y)}` : "?,?"}</div>
                     </div>
                 `;
           list.appendChild(div);
@@ -1118,6 +1173,10 @@
       document.getElementById("user-count").textContent = count;
     },
     selectUser: function(path, silent = false) {
+      if (path.split("/")[1] === this.adminUid) {
+        if (!silent) this.showToast("Eigener Spielstand: Bearbeitung nur im Spiel.", "warning");
+        return;
+      }
       try {
         this.currentPath = path;
         const parts = path.split("/");
@@ -1159,8 +1218,8 @@
       const container = document.getElementById("special-container");
       container.innerHTML = "";
       const stats = d.stats || { STR: 1, PER: 1, END: 1, CHA: 1, INT: 1, AGI: 1, LUC: 1 };
-      for (let key in stats) {
-        const val = stats[key];
+      for (let key of ["STR", "PER", "END", "CHA", "INT", "AGI", "LUC"]) {
+        const val = Number(stats[key]) || 1;
         const div = document.createElement("div");
         div.className = "panel-box p-2 flex justify-between items-center";
         div.innerHTML = `
@@ -1183,7 +1242,7 @@
           perkContainer.innerHTML = '<div class="col-span-2 text-gray-500">No Perk Definitions found via GameData.</div>';
         } else {
           allPerks.forEach((p) => {
-            let lvl = userPerks[p.id] || 0;
+            let lvl = Number(userPerks[p.id]) || 0;
             if (Array.isArray(userPerks)) lvl = userPerks.includes(p.id) ? 1 : 0;
             const maxLvl = p.max || 1;
             const div = document.createElement("div");
@@ -1234,7 +1293,7 @@
             <div class="flex flex-col h-full gap-2">
                 <div class="flex justify-between items-center px-2 py-1 bg-[#001100] border border-[#1a551a]">
                     <span class="text-[10px] text-green-600">INVENTORY LOAD (CALC)</span>
-                    <span class="text-xs font-bold ${loadColor}">${usedSlots} / ${maxSlots}</span>
+                    <span class="text-xs font-bold ${loadColor}">${usedSlots} / ${this.escape(maxSlots)}</span>
                 </div>
                 <div class="panel-box p-2 shrink-0">
                     <h3 class="text-yellow-400 font-bold border-b border-[#1a551a] mb-1 text-xs">EQUIPPED</h3>
@@ -1246,7 +1305,7 @@
                             <input type="text" id="admin-item-search" 
                                 class="w-full bg-black border border-green-500 text-green-300 text-xs p-1 uppercase font-mono"
                                 placeholder="SEARCH..." 
-                                value="${this.invFilter.search}"
+                                value="${this.escape(this.invFilter.search)}"
                                 onkeyup="Admin.updateItemFilter(this.value)">
                         </div>
                         <div class="flex flex-wrap gap-1 justify-center" id="filter-btns"></div>
@@ -1285,9 +1344,10 @@
             const div = document.createElement("div");
             div.className = "flex justify-between items-center bg-black/50 p-1 border border-[#1a551a]";
             div.innerHTML = `
-                        <div class="truncate"><span class="text-gray-500 mr-1">${slot.substr(0, 1).toUpperCase()}:</span><span class="text-green-300">${item.name}</span></div>
-                        <button onclick="Admin.forceUnequip('${slot}')" class="text-red-500 hover:text-white ml-1 font-bold">×</button>
+                        <div class="truncate"><span class="text-gray-500 mr-1">${this.escape(slot.substr(0, 1).toUpperCase())}:</span><span class="text-green-300">${this.escape(item.name)}</span></div>
+                        <button data-action="unequip" class="text-red-500 hover:text-white ml-1 font-bold">×</button>
                     `;
+            div.querySelector('[data-action="unequip"]').onclick = () => this.forceUnequip(slot);
             equipList.appendChild(div);
           }
         }
@@ -1302,8 +1362,8 @@
         if (items[item.id]) name = items[item.id].name;
         if (item.props && item.props.name) name = item.props.name + "*";
         tr.innerHTML = `
-                <td class="p-1 truncate max-w-[120px]" title="${name}">${name}</td>
-                <td class="p-1 text-center text-yellow-500">${item.count}</td>
+                <td class="p-1 truncate max-w-[120px]" title="${this.escape(name)}">${this.escape(name)}</td>
+                <td class="p-1 text-center text-yellow-500">${this.escape(item.count)}</td>
                 <td class="p-1 text-right">
                     <button onclick="Admin.invDelete(${idx})" class="text-red-500 hover:text-white font-bold px-1">DEL</button>
                 </td>
@@ -1408,14 +1468,14 @@
                 <div class="panel-box p-3 border border-gray-700 mb-4">
                     <label class="block text-xs text-gray-500 mb-1">STORED CAMP LEVEL</label>
                     <div class="flex items-center gap-2">
-                         <input type="number" value="${savedLvl}" class="text-xl font-bold w-16 text-center bg-black border border-gray-600 text-gray-300" onchange="Admin.saveVal('savedCampLevel', this.value)">
+                         <input type="number" value="${this.escape(savedLvl)}" class="text-xl font-bold w-16 text-center bg-black border border-gray-600 text-gray-300" onchange="Admin.saveVal('savedCampLevel', this.value)">
                          <span class="text-[10px] text-gray-600">Persisted Level</span>
                     </div>
                 </div>
             `;
         html += `<button onclick="Admin.action('force-camp')" class="btn border-yellow-500 text-yellow-500 w-full text-sm">FORCE DEPLOY (Using Stored Lvl)</button>`;
       } else {
-        html += `<div class="grid grid-cols-2 gap-4"><div><label class="block text-xs text-green-600 mb-1">LEVEL</label><input type="number" value="${d.camp.level || 1}" class="text-2xl font-bold w-20 text-center" onchange="Admin.saveVal('camp/level', this.value)"></div><div><label class="block text-xs text-green-600 mb-1">LOCATION</label><div class="text-xs text-gray-500">Sector: ${d.camp.sector.x},${d.camp.sector.y}</div></div></div><button onclick="Admin.action('destroy-camp')" class="btn btn-danger w-full mt-4">DESTROY CAMP</button>`;
+        html += `<div class="grid grid-cols-2 gap-4"><div><label class="block text-xs text-green-600 mb-1">LEVEL</label><input type="number" value="${this.escape(d.camp.level || 1)}" class="text-2xl font-bold w-20 text-center" onchange="Admin.saveVal('camp/level', this.value)"></div><div><label class="block text-xs text-green-600 mb-1">LOCATION</label><div class="text-xs text-gray-500">Sector: ${this.escape(d.camp.sector.x)},${this.escape(d.camp.sector.y)}</div></div></div><button onclick="Admin.action('destroy-camp')" class="btn btn-danger w-full mt-4">DESTROY CAMP</button>`;
       }
       container.innerHTML = html;
     },
@@ -1437,13 +1497,13 @@
         const progress = q.progress !== void 0 ? `${q.progress}/${q.max}` : "?";
         const div = document.createElement("div");
         div.className = "flex justify-between border-b border-[#1a331a] p-2 text-sm bg-yellow-900/20";
-        div.innerHTML = `<div><span class="font-bold text-yellow-400">${id}</span><div class="text-xs opacity-70">Progress: ${progress}</div></div><span class="text-yellow-500 text-xs">ACTIVE</span>`;
+        div.innerHTML = `<div><span class="font-bold text-yellow-400">${this.escape(id)}</span><div class="text-xs opacity-70">Progress: ${this.escape(progress)}</div></div><span class="text-yellow-500 text-xs">ACTIVE</span>`;
         qList.appendChild(div);
       });
       completed.forEach((qid) => {
         const div = document.createElement("div");
         div.className = "flex justify-between border-b border-[#1a331a] p-2 text-sm opacity-60";
-        div.innerHTML = `<span class="text-gray-400">${qid}</span><span class="text-green-500 text-xs">DONE</span>`;
+        div.innerHTML = `<span class="text-gray-400">${this.escape(qid)}</span><span class="text-green-500 text-xs">DONE</span>`;
         qList.appendChild(div);
       });
     },
@@ -1554,7 +1614,7 @@
       });
     },
     forceUnequip: function(slot) {
-      this.confirm("UNEQUIP", `${slot} ablegen?`, () => {
+      this.confirm("UNEQUIP", `${this.escape(slot)} ablegen?`, () => {
         const item = this.currentUserData.equip[slot];
         if (!item) return;
         const inv = [...this.currentUserData.inventory || []];
@@ -1576,5 +1636,6 @@
       }
     }
   };
+  Admin.startAuth();
   setTimeout(() => Admin.setupMenuClose(), 1e3);
 })();

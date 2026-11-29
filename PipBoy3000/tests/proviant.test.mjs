@@ -210,6 +210,7 @@ test('ein neu aufgeschlagenes Lager bringt den Schrank zurück', () => {
   const {Game, state} = camp();
   // Zustand wie nach packCamp():
   state.camp = null;
+  state.inventory = [{id: 'camp_kit', count: 1}];
   state.savedCampStorage = [{id: 'gears', count: 4}];
   state.savedCampLevel = 3;
   state.caps = 500;
@@ -267,4 +268,165 @@ test('Nuka Cola heilt 15 TP wie in den Daten und wird gespeichert', () => {
   assert.equal(state.rads, 5);
   assert.equal(state.caps, 1001);
   assert.ok(speicherungen > 0);
+});
+
+test('Bausatz erforderlich, kostenloser Aufbau und Umzug erhalten Stufe und Inhalt', () => {
+  const {Game, UI, state} = freshGame({caps: 0, camp: null});
+  UI.switchView = () => {};
+  Game.deployCamp(undefined, true);
+  assert.equal(state.camp, null);
+  state.inventory.push({id: 'camp_kit', count: 1});
+  Game.deployCamp(undefined, true);
+  assert.ok(state.camp);
+  assert.equal(state.caps, 0);
+  state.camp.level = 2;
+  state.camp.storage = [{id: 'cloth', count: 2}];
+  Game.packCamp();
+  Game.deployCamp(undefined, true);
+  assert.equal(state.camp.level, 2);
+  assert.equal(state.camp.storage[0].count, 2);
+  assert.equal(state.inventory[0].id, 'camp_kit');
+});
+
+test('Schlafen speichert und heilt nach tödlicher Strahlung nicht', () => {
+  const {Game, state} = camp({hp: 50});
+  let saves = 0;
+  Game.saveGame = () => saves++;
+  Game.restInCamp();
+  assert.equal(saves, 1);
+  assert.equal(state.rads, 5);
+  assert.equal(state.hp, 78);
+  state.rads = 99; state.hp = 1;
+  Game.restInCamp();
+  assert.equal(state.isGameOver, true);
+  assert.equal(state.hp, 0);
+  assert.equal(saves, 2);
+});
+
+test('Händler ergänzt alte Bestände und verkauft alle Ausbau-Materialien und Bausatz', () => {
+  const {Game, UI, state} = freshGame({shop: {nextRestock: Date.now() + 3600000, stock: {cloth: 0}, merchantCaps: 1000}});
+  UI.error = () => {};
+  Game.checkShopRestock();
+  assert.equal(state.shop.stock.cloth, 0);
+  for (let level = 1; level < 10; level++) {
+    const cost = Game.getCampUpgradeCost(level);
+    assert.ok(Object.hasOwn(state.shop.stock, cost.id), cost.id);
+    assert.ok(Game.items[cost.id]);
+  }
+  Game.buyItem('camp_kit', 1);
+  assert.equal(state.inventory.filter(i => i.id === 'camp_kit').length, 1);
+  const caps = state.caps;
+  Game.buyItem('camp_kit', 1);
+  assert.equal(state.caps, caps);
+});
+
+test('neuer Charakter startet unmittelbar mit einem Zelt-Bausatz', async () => {
+  const {window, Game, UI} = freshGame();
+  Game.initCache = () => {};
+  Game.syncAmmo = () => {};
+  Game.recalcStats = () => {};
+  Game.checkNewQuests = () => {};
+  Game.loadSector = () => {};
+  UI.switchView = () => Promise.resolve();
+  UI.els.gameOver = null;
+  UI.showPermadeathWarning = () => {};
+  Game.init(null, null, 0, 'Test');
+  assert.ok(Game.state.inventory.some(i => i.id === 'camp_kit' && i.count === 1));
+  assert.equal(Game.state.caps, 50);
+  window.close();
+});
+
+test('Aufbaubestätigung vom Kartensymbol funktioniert ohne Inventarindex', () => {
+  const {Game, UI, state} = freshGame({camp: null, caps: 0, inventory: [{id: 'camp_kit', count: 1}]});
+  UI.switchView = () => {};
+  UI.els.dialog = {style: {}, innerHTML: ''};
+  Game.deployCamp();
+  assert.equal(state.camp, null);
+  assert.match(UI.els.dialog.innerHTML, /Game\.deployCamp\(null, true\)/);
+  assert.match(UI.els.dialog.innerHTML, /kostenlos/);
+  Game.deployCamp(null, true);
+  assert.ok(state.camp);
+});
+
+test('Zelt-Starthilfe ist einmalig, auch bei vollem Inventar und bestehendem Lager', () => {
+  const {Game, state} = freshGame({inventory: Array.from({length: 50}, () => ({id:'junk_metal', count:1})), camp: {level: 2, storage: []}});
+  assert.equal(Game.nachruestenZelt(), true);
+  assert.equal(state.inventory.length, 51);
+  assert.equal(state.inventory.at(-1).id, 'camp_kit');
+  state.inventory.pop();
+  assert.equal(Game.nachruestenZelt(), false);
+  assert.equal(state.inventory.length, 50);
+});
+
+test('Zelt-Starthilfe dupliziert weder vorhandenen noch eingelagerten Bausatz', () => {
+  for (const key of ['inventory', 'savedCampStorage', 'campStorage']) {
+    const {Game, state} = freshGame({camp: {level: 1, storage: []}});
+    const bausatz = {id: 'camp_kit', count: 1, uid: 'alt'};
+    if (key === 'campStorage') state.camp.storage.push(bausatz);
+    else state[key] = [bausatz];
+    assert.equal(Game.nachruestenZelt(), false);
+    assert.equal(state.zeltStarthilfeErhalten, true);
+    assert.deepEqual(JSON.parse(JSON.stringify(bausatz)), {id:'camp_kit', count:1, uid:'alt'});
+    assert.equal(state.inventory.filter(i => i.id === 'camp_kit').length, key === 'inventory' ? 1 : 0);
+  }
+});
+
+test('Schlafvorschau rechnet Schutz und Rundungsrest ohne Änderung und stimmt mit Schlaf überein', () => {
+  const {Game, state} = camp({hp: 20, rads: 10, radRest: 0.75});
+  Game.equipBonus = key => key === 'RAD_RESIST' ? 30 : 0;
+  Game.buffBonus = () => 0;
+  const vorher = Game.campSchlafVorschau();
+  assert.equal(vorher.dosis, 4);
+  assert.equal(state.radRest, 0.75);
+  Game.restInCamp();
+  assert.equal(state.rads, vorher.radDanach);
+  assert.equal(state.hp, vorher.hpDanach);
+  assert.equal(state.radRest, 0.25);
+});
+
+test('Schlafdialog warnt vor tödlicher Strahlung und Abbrechen ändert nichts', async () => {
+  const {window, Game, UI, state} = camp({view:'camp', hp: 1, rads: 99});
+  let options;
+  window.PipDialog = {confirm: async opt => { options = opt; return false; }};
+  await UI.schlafBestaetigen();
+  assert.match(options.text, /tödlich/);
+  assert.match(options.text, /TP 1 → 0/);
+  assert.equal(state.hp, 1);
+  assert.equal(state.rads, 99);
+  assert.equal(state.inDialog, undefined);
+});
+
+test('Schlafdialog führt nur bestätigte und unveränderte Vorschau aus', async () => {
+  const {window, UI, state} = camp({view:'camp', hp: 40});
+  window.PipDialog = {confirm: async () => true};
+  await UI.schlafBestaetigen();
+  assert.equal(state.rads, 5);
+  assert.equal(state.hp, 68);
+  state.hp = 40;
+  window.PipDialog.confirm = async () => { state.rads = 20; return true; };
+  await UI.schlafBestaetigen();
+  assert.equal(state.hp, 40);
+  assert.equal(state.rads, 20);
+});
+
+test('Laden eines alten Spielstands vergibt und speichert die einmalige Starthilfe', () => {
+  const {window, Game, UI, state} = freshGame({camp: null, inventory: [{id:'cloth', count:3}]});
+  Game.initCache = () => {};
+  Game.heileAusruestung = () => {};
+  Game.syncAmmo = () => {};
+  Game.recalcStats = () => {};
+  Game.checkNewQuests = () => {};
+  Game.loadSector = () => {};
+  UI.switchView = () => Promise.resolve();
+  UI.els.gameOver = null;
+  let saves = 0;
+  Game.saveGame = () => saves++;
+  Game.init(state, null, 0);
+  assert.equal(state.inventory.filter(i => i.id === 'camp_kit').length, 1);
+  assert.equal(state.zeltStarthilfeErhalten, true);
+  assert.equal(saves, 1);
+  Game.init(state, null, 0);
+  assert.equal(state.inventory.filter(i => i.id === 'camp_kit').length, 1);
+  assert.equal(saves, 1);
+  window.close();
 });

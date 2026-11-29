@@ -96,7 +96,7 @@ const SCHRITTE = [
   {
     id: 'fertig',
     titel: 'RAUS INS ÖDLAND',
-    text: 'Das war es. Sammle, kämpfe, komm zurück. Im Handbuch steht der Rest.',
+    text: 'Dein Zelt-Bausatz liegt im Inventar. Im Ödland baust du ihn kostenlos über das Zelt-Symbol auf; beim Abbau bleibt er erhalten. Im Handbuch steht der Rest.',
     ziel: null,
     weiter: 'FERTIG',
     pruefung: null

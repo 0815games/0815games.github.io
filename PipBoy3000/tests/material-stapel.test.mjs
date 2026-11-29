@@ -114,7 +114,7 @@ test('beim Laden eines bestehenden Spielstands werden einfache Materialien zusam
   const {g,w,dom} = setup();
   const state = g.state;
   state.inventory = [{id:'bone',count:2},{id:'bone',count:3},{id:'acid',count:1},{id:'acid',count:4}];
-  Object.assign(state, {worldSeed:123, sector:{x:4,y:4}, explored:{}, quests:[], knownRecipes:[], hp:50, maxHp:100, rads:0});
+  Object.assign(state, {worldSeed:123, sector:{x:4,y:4}, explored:{}, quests:[], knownRecipes:[], hp:50, maxHp:100, rads:0, zeltStarthilfeErhalten:true});
   g.initCache=()=>{}; g.loadSector=()=>{}; g.checkNewQuests=()=>{}; g.recalcStats=()=>{};
   w.UI.switchView=()=>Promise.resolve();
   g.init(state, null, 0);

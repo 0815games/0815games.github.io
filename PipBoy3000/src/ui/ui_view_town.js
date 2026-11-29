@@ -543,9 +543,6 @@ Object.assign(UI, {
         Object.keys(stock).forEach(key => {
             if (key === 'fists' || key === 'vault_suit' || key === 'mele') return;
             
-            // [FIX] Zelt-Kit nie im Shop anzeigen
-            if (key === 'camp_kit') return;
-            
             if(stock[key] <= 0) return;
             
             const item = Game.items[key];

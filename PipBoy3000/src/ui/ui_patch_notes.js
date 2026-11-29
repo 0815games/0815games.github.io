@@ -33,6 +33,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.39',
+    datum: '2026-11-24',
+    title: 'Früher ins Lager',
+    punkte: [
+      'Neue Charaktere starten mit einem wiederverwendbaren Zelt-Bausatz; ältere Spielstände erhalten bei Bedarf einmalig einen. Aufbau und Umzug kosten keine Kronkorken.',
+      'Der Händler führt Ausbau-Material. Vor dem Schlafen siehst du Heilung und Strahlung; bei Gefahr erscheint eine Warnung. Schlafen speichert sofort.',
+      'Admin-Zugang über das eigene Firebase-Spielkonto und eine festgelegte UID statt hinterlegter Zugangsdaten. Die neuen Firebase-Regeln müssen separat veröffentlicht werden.'
+    ]
+  },
+  {
     version: '14.0.38',
     datum: '2026-11-24',
     title: 'Materialien richtig stapeln',
