@@ -61,13 +61,13 @@ bis zu zwei Minuten verzögert sein; Aktualisieren ist manuell.
       derzeit darf jeder angemeldete Account dort schreiben. Kollisionen,
       gleichzeitige Reservierung, Namen mit Sonderzeichen und bereits existierende
       Spielstände behandeln. Keine Zuordnung über frei manipulierbare Fremddaten.
-- [ ] Suche nach Charakternamen, Anfrage senden, annehmen, ablehnen, zurückziehen,
-      Freund entfernen; Selbstanfrage, Duplikate, unberechtigte Änderungen und
-      gleichzeitige Anfragen sicher behandeln. Freundschaft dem Account zuordnen.
-- [ ] Freundesliste mit aktuellem Charakter und Online-Status; Schutz vor alten
-      oder verwaisten Presence-Daten, Account-/Charakterwechsel und Logout.
-      Status nur angemessen freigeben; keine E-Mail, Spielstände oder UID unnötig
-      im Interface zeigen. Namenssuche und Sichtbarkeit transparent erklären.
+- [ ] Beta-Suche für Namenskonflikte und Sonderzeichen sowie Wiederherstellung
+      veralteter Reservierungen härten; missbräuchliche Registrierung und
+      Rate-Limits vor produktiver Freigabe lösen.
+- [ ] Account-/Charakterwechsel, Logout und verwaiste Presence mit zwei echten
+      Geräten prüfen. Online-Status derzeit nur näherungsweise (bis zu zwei
+      Minuten Verzögerung) und manuell aktualisiert; Datenschutz und gewünschte
+      Echtzeit-Aktualisierung vor Produktivfreigabe prüfen.
 - [ ] Geräteabnahme für Pip-Boy-Freundesmenü auf Mobilgerät und Desktop;
       Tastatur, Offline-Zustände und Verbindungsabbrüche im echten Spiel prüfen.
 - [ ] Serverregeln und Emulator-Tests: erlaubte und abgelehnte Zugriffe, echte

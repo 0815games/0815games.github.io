@@ -1,0 +1,37 @@
+# Freunde-Beta: Test und Grenzen
+
+Die Oberfläche und der vollständige Regelkandidat `database.rules.freunde-beta.json`
+sind für einen begrenzten Test vorbereitet, nicht automatisch live. Die
+bestehende `database.rules.json` wurde nicht geändert. Den Beta-Kandidaten
+nicht mit `social.rules.experimental.json` verwechseln: Letztere ist nur ein
+unvollständiges isoliertes Laborregelwerk.
+
+**Noch keine produktionsreife Identitätsgarantie:** Die Zuordnung wird mit dem
+aktuellen Spielstand geprüft. Ein Kontoinhaber kann aber seine eigenen Saves
+bewusst manipulieren und einen noch nicht registrierten fremden Namen anmelden.
+Bestehende doppelte Namen, Freigabe alter Einträge und Namenskonflikte sind
+nicht umfassend gelöst. Bei Unklarheit Anfrage nicht annehmen, sondern Identität
+außerhalb des Spiels bestätigen. Reines Firebase-Clientrecht kann einen
+kontrollierten, vertrauenswürdigen Identitätsdienst nicht ersetzen.
+
+Test möglichst mit separatem Firebase-Projekt und zwei Testaccounts; die normale
+Website verwendet in `src/network.js` das bestehende produktive Projekt. Vor
+jeder Änderung im Echtprojekt vollständiges Datenbank-Backup erstellen und die
+Risiken bewusst abwägen. Die Regeln und Website müssen separat veröffentlicht
+werden; nur wenn beide vorhanden sind, funktioniert die Freunde-Beta. Ein
+Rückwechsel auf `database.rules.json` sperrt die Beta-Pfade wieder, löscht aber
+keine bereits angelegten Beta-Daten.
+
+Testablauf: Zwei Accounts mit gespeicherten Charakteren im Spiel anmelden.
+Im Menü FREUNDE jeweils NAMEN REGISTRIEREN. Ein Account sendet eine Anfrage mit
+dem exakten Namen, der andere klickt AKTUALISIEREN und ANNEHMEN. Beide Seiten
+aktualisieren, Freund entfernen, Anfrage ablehnen/zurückziehen und erneute
+Anfrage ausprobieren. Falls die Zustellung nach einem Abbruch aussteht, muss
+der Absender aktualisieren. Die Onlineanzeige kann bis zu zwei Minuten
+nachlaufen. Invalidierte/altere Namensreservierungen bleiben offen und können
+wiederholte Registrierungen blockieren; die Beta nicht als verbindliches
+Namensverzeichnis für wertvolle Accounts verwenden.
+
+Zwei Tabs mit demselben Account sind wegen des vorhandenen Ein-Gerät-Schutzes
+kein Zweiertrupp. Es müssen zwei unterschiedliche Accounts sein. Gemeinsame
+Welten und Kämpfe sind nicht Teil dieser Beta.

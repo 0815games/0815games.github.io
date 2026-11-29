@@ -73,3 +73,25 @@ test('Pip-Boy-Ansicht zeigt Daten als Text und reagiert auf Anfragen', async () 
   assert.equal(decision,'accepted');
   dom.window.close();
 });
+
+test('abgebrochene Zustellung wird beim nächsten Aktualisieren repariert', async () => {
+  const {w,dom,read,asBob,asAlice} = setup();
+  asBob(); await w.Social.aktiviereName(); asAlice();
+  const ref = w.Network.db.ref;
+  let offline = true;
+  w.Network.db.ref = path => {
+    const r = ref(path);
+    if (path === 'experimentalFriendIndex/bob/alice') {
+      const set = r.set;
+      r.set = async value => { if (offline) throw new Error('offline'); return set(value); };
+    }
+    return r;
+  };
+  await assert.rejects(w.Social.sende('BEA'), /Zustellung offen/);
+  assert.equal(read('experimentalFriendIndex/alice/bob'),true);
+  assert.equal(read('experimentalFriendIndex/bob/alice'),null);
+  offline = false;
+  await w.Social.liste();
+  assert.equal(read('experimentalFriendIndex/bob/alice'),true);
+  dom.window.close();
+});
