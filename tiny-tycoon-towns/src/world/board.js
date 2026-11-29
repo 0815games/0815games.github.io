@@ -1,8 +1,8 @@
 // DOM-Brücke für die Weltansicht: Canvas, Kamera (Ziehen, Zoom), Tastatur, Animation.
 // Der Spielzustand kommt von außen (main.js). Diese Datei verändert ihn nie.
-import { toScreen } from './iso.js?v=20261127-karten1';
-import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261127-karten1';
-import { sizeOf } from '../domain/grid.js?v=20261127-karten1';
+import { toScreen } from './iso.js?v=20261129-grafik1';
+import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-grafik1';
+import { sizeOf } from '../domain/grid.js?v=20261129-grafik1';
 
 // Neue Grafik nur mit ?grafik=neu in der Adresse. Ohne Schalter bleibt alles wie bisher.
 const FANCY = typeof location !== 'undefined' && new URLSearchParams(location.search).get('grafik') === 'neu';

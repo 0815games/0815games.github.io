@@ -1466,3 +1466,5 @@ Ereignis ergänzt.
 - Nachweisgrad: Unit-Tests 203 von 203 grün. Befehlszählung gemessen. **Aussehen im Browser nicht geprüft**, bitte mit `?grafik=neu` auf dem Gerät ansehen.
 - Stadtchronik (`src/patch-notes.mjs`): noch nicht fortgeschrieben, weil der Schalter für Spielende nicht sichtbar ist. Vor einer Zusammenführung in `main` nachholen (DE und EN).
 - Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
+- Versionswechsel: Cache-Welle `20261127-karten1` → `20261129-grafik1` (`node scripts/patch.mjs bump 20261129-grafik1 --apply`, 21 Dateien, alle 5 Anker geprüft). Damit laden Browser die neue Version.
+- Stadtchronik (DE und EN) für die Grafik-Vorschau ergänzt (`src/patch-notes.mjs`, Build `20261129-grafik1`).

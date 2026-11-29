@@ -4,39 +4,39 @@ import {
   createTown, newSeed, chooseBiome, placeBuilding, upgradeBuilding,
   toggleSell, buyOffer, advance, hydrateTown, setTutorialStep, settleConvoyAction,
   plantField, removeField, renewField, setWorkerAssignment, staffing,
-} from './domain/engine.js?v=20261127-karten1';
-import { forestHealth, fishStock, fishingGround, soilOf, FULL } from './domain/economy.js?v=20261127-karten1';
-import { TERRAINS, conversionCost, convertTerrain } from './domain/engine.js?v=20261127-karten1';
+} from './domain/engine.js?v=20261129-grafik1';
+import { forestHealth, fishStock, fishingGround, soilOf, FULL } from './domain/economy.js?v=20261129-grafik1';
+import { TERRAINS, conversionCost, convertTerrain } from './domain/engine.js?v=20261129-grafik1';
 import {
   checkPlacement, placementHint, fieldsOf, plantableNeighbours, fieldSlots,
-} from './domain/placement.js?v=20261127-karten1';
-import { startConvoy } from './domain/convoys.js?v=20261127-karten1';
-import { tradeFormHtml, convoyListHtml, previewFor } from './trade-ui.js?v=20261127-karten1';
+} from './domain/placement.js?v=20261129-grafik1';
+import { startConvoy } from './domain/convoys.js?v=20261129-grafik1';
+import { tradeFormHtml, convoyListHtml, previewFor } from './trade-ui.js?v=20261129-grafik1';
 import {
   productionMultiplier, ratePerMin, buildCost, storageCap, classOf,
-} from './domain/economy.js?v=20261127-karten1';
-import { keyOf, inBounds, isUnlocked, gridSize, sizeOf, hallOf, mapSizeFor, START_MAP } from './domain/grid.js?v=20261127-karten1';
-import { merchantOffers, localDateKey } from './domain/merchant.js?v=20261127-karten1';
-import { RELEASED_PATCHES, OPEN_ITEMS } from './patch-notes.mjs?v=20261127-karten1';
+} from './domain/economy.js?v=20261129-grafik1';
+import { keyOf, inBounds, isUnlocked, gridSize, sizeOf, hallOf, mapSizeFor, START_MAP } from './domain/grid.js?v=20261129-grafik1';
+import { merchantOffers, localDateKey } from './domain/merchant.js?v=20261129-grafik1';
+import { RELEASED_PATCHES, OPEN_ITEMS } from './patch-notes.mjs?v=20261129-grafik1';
 import {
   PERKS, canFoundCharter, grantCharters, buyPerk, perkEffect, perkLevel, availableCharters, emptyCharter,
   applyCharterToData, reconcileCrowns,
-} from './domain/charters.js?v=20261127-karten1';
+} from './domain/charters.js?v=20261129-grafik1';
 const SEEN_NOTES_KEY = 'ttt:notes-seen';
-import { withTimeout } from './async-util.js?v=20261127-karten1';
-import { checkTownName } from './town-names.js?v=20261127-karten1';
-import { friendsShell, mountFriends } from './friends-ui.js?v=20261127-karten1';
-import { createBoard } from './world/board.js?v=20261127-karten1';
-import { createLoginScene } from './world/login-scene.js?v=20261127-karten1';
-import { TUTORIAL_STEPS, HELP_SECTIONS, CHECK_LABELS, STATE_TASKS, tutorialResume, tutorialStored } from './tutorial.js?v=20261127-karten1';
-import { tutorialSpot, builtSpot } from './domain/tutorialSpot.js?v=20261127-karten1';
-import { createVersionUI } from './version-ui.mjs?v=20261127-karten1';
-import { startAfkWatch, showAfkOverlay } from './afk.js?v=20261127-karten1';
-import { fullResources, fillPercent } from './stock-dock.js?v=20261127-karten1';
-import { nextRequestToShow, requestBadgeLabel, canShowRequestPopup } from './friend-requests.js?v=20261127-karten1';
-import { houseCapacity, staffFactor, tutorialTaskDone } from './domain/settlement.js?v=20261127-karten1';
+import { withTimeout } from './async-util.js?v=20261129-grafik1';
+import { checkTownName } from './town-names.js?v=20261129-grafik1';
+import { friendsShell, mountFriends } from './friends-ui.js?v=20261129-grafik1';
+import { createBoard } from './world/board.js?v=20261129-grafik1';
+import { createLoginScene } from './world/login-scene.js?v=20261129-grafik1';
+import { TUTORIAL_STEPS, HELP_SECTIONS, CHECK_LABELS, STATE_TASKS, tutorialResume, tutorialStored } from './tutorial.js?v=20261129-grafik1';
+import { tutorialSpot, builtSpot } from './domain/tutorialSpot.js?v=20261129-grafik1';
+import { createVersionUI } from './version-ui.mjs?v=20261129-grafik1';
+import { startAfkWatch, showAfkOverlay } from './afk.js?v=20261129-grafik1';
+import { fullResources, fillPercent } from './stock-dock.js?v=20261129-grafik1';
+import { nextRequestToShow, requestBadgeLabel, canShowRequestPopup } from './friend-requests.js?v=20261129-grafik1';
+import { houseCapacity, staffFactor, tutorialTaskDone } from './domain/settlement.js?v=20261129-grafik1';
 
-const BUILD = '20261127-karten1';
+const BUILD = '20261129-grafik1';
 console.info(`Tiny Tycoon Towns ${BUILD}`);
 const LAST_BIOME_KEY = 'ttt.lastBiome';
 const LOCAL_KEY = (uid) => `ttt.save.v1.${uid}`;
@@ -130,7 +130,7 @@ const REMOTE_TIMEOUT_MS = 10_000;
 async function loadData() {
   const names = ['resources', 'biomes', 'buildings', 'economy', 'merchant', 'npcs'];
   const parts = await Promise.all(names.map((n) =>
-    fetch(`data/${n}.json?v=20261127-karten1`).then((r) => {
+    fetch(`data/${n}.json?v=20261129-grafik1`).then((r) => {
       if (!r.ok) throw new Error(`data/${n}.json: HTTP ${r.status}`);
       return r.json();
     })));
@@ -176,7 +176,7 @@ async function boot() {
   window.addEventListener('offline', updateSync);
 
   try {
-    cloud = await import('./cloud.js?v=20261127-karten1');
+    cloud = await import('./cloud.js?v=20261129-grafik1');
   } catch {
     showFatal('Das Konto-System konnte nicht geladen werden. Ohne Anmeldung lässt sich nicht spielen. Bitte Verbindung prüfen und neu laden.');
     return;
