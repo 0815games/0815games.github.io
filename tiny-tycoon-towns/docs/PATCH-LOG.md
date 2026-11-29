@@ -1424,3 +1424,47 @@ Ereignis ergänzt.
 
 - Nutzer: „Passt so.“ Das Fenster 10 bis 14 h für Stadtlevel 10 und der eine Restverstoß (Riverlands, Karte 12, Seed 777, 14,3 h) sind damit bewusst akzeptiert.
 - Zum Testen im Spiel freigegeben: Geländewandel im Feldmenü (TTT-0091), Vorschau auf Port 8080.
+
+### TTT-0096 – Grafik Schritt 1: Messung der Zeichenkosten (lokal)
+
+- Ziel: vor jeder Grafikänderung die Kosten je Bild messen, Obergrenze 30 fps.
+- Befund aus dem Code: `src/world/board.js` zeichnet reine Zeitanimationen schon mit höchstens 30 Bildern pro Sekunde und nur bei Änderung. Die 30 fps sind also bereits die Obergrenze. Jede zusätzliche Arbeit senkt die Bildrate unter 30.
+- Messung (`scripts/bench-render.mjs`, Proxy-Kontext, Zählung der Zeichenbefehle je Bild, kein fps-Wert):
+  - Karte 10×10, Zoom 1: **13.999 Befehle je Bild**, davon Pfadbefehle (beginPath, lineTo, moveTo, stroke, quadraticCurveTo, fill) am meisten.
+  - Karte 16×16, Zoom 1: **16.835 Befehle je Bild**.
+- Nicht gemessen: echte Bildrate im Browser. Die Sandbox hat keine lauffähige Canvas-Umgebung (natives Paket lässt sich nicht bauen). Die fps müssen auf dem Gerät gemessen werden.
+- Grenze: Die Zählung zeigt die Menge, nicht die Zeit je Befehl. Ein Befehl kann viel oder wenig kosten.
+- Nächster Schritt (Grafik 2): Zwischenspeicherung der statischen Kachelebene. Braucht Umbau von `art.js`, damit Zeitabhängiges getrennt bleibt. Erst nach fps-Messung auf dem Gerät.
+- Tests: 203 von 203 grün.
+
+### TTT-0097 – Grafik Schritt 2: Rauch aus der Sägerei (hinter Schalter)
+
+- Ziel: Erster sichtbarer Schritt der Animationen, ohne das Standardbild zu ändern.
+- Schalter: `?grafik=neu` in der Adresse. Ohne Schalter bleibt alles wie bisher (`src/world/board.js`, Konstante `FANCY`).
+- Umfang: drei Rauchwolken aus dem Schornstein der Sägerei (`src/world/art.js`, `smoke()`, `SMOKE`). Das Gebäude selbst bleibt unverändert.
+- Kosten: Der Schalter fügt 9 Zeichenbefehle je Bild hinzu (gemessen mit `scripts/bench-render.mjs`, Testkarte mit Sägerei: 13.982 ohne, 13.991 mit Schalter).
+- Die Zeitanimation läuft schon mit höchstens 30 Bildern pro Sekunde (TTT-0096), dadurch bleibt der Rauch innerhalb der Grenze.
+- Nachweisgrad: Unit-Tests 203 von 203 grün. Zählung der Befehle gemessen. **Aussehen im Browser nicht geprüft**, die Sandbox kann keinen Browser starten. Bitte auf dem Gerät mit `?grafik=neu` prüfen.
+- Nächster Schritt: Rückmeldung zum Aussehen abwarten, dann Animationen für weitere Gebäude.
+
+### TTT-0097 – Grafik Schritt 2: Rauch aus der Sägerei (hinter Schalter)
+
+- Ziel: Erster sichtbarer Schritt der Animationen, ohne das Standardbild zu ändern.
+- Schalter: `?grafik=neu` in der Adresse. Ohne Schalter bleibt alles wie bisher (`src/world/board.js`, Konstante `FANCY`).
+- Umfang: drei Rauchwolken aus dem Schornstein der Sägerei (`src/world/art.js`, `smoke()`, `SMOKE`). Das Gebäude selbst bleibt unverändert.
+- Kosten: Der Schalter fügt 9 Zeichenbefehle je Bild hinzu (gemessen mit `scripts/bench-render.mjs`, Testkarte mit Sägerei: 13.982 ohne, 13.991 mit Schalter).
+- Die Zeitanimation läuft schon mit höchstens 30 Bildern pro Sekunde (TTT-0096), dadurch bleibt der Rauch innerhalb der Grenze.
+- Nachweisgrad: Unit-Tests 203 von 203 grün. Zählung der Befehle gemessen. **Aussehen im Browser nicht geprüft**, die Sandbox kann keinen Browser starten. Bitte auf dem Gerät mit `?grafik=neu` prüfen.
+- Nächster Schritt: Rückmeldung zum Aussehen abwarten, dann Animationen für weitere Gebäude.
+
+### TTT-0098 – Grafik Schritt 3: Wasser-Animation (hinter Schalter)
+
+- Ziel: Wasser lebendiger, ohne das Standardbild zu ändern.
+- Schalter: `?grafik=neu` (wie TTT-0097).
+- Umfang: eine zusätzliche, langsamere Wellenlinie mit leichtem Schimmer je Wasserkachel (`src/world/art.js`, `waves()`, Parameter `fancy`). Plumbing über `env.fancy` in `src/world/scene.js`.
+- Kosten: 65 Zeichenbefehle je Bild mehr bei Karte 16×16 (gemessen mit `scripts/bench-render.mjs`: 16.818 ohne, 16.883 mit Schalter).
+- Nachweisgrad: Unit-Tests 203 von 203 grün. Befehlszählung gemessen. **Aussehen im Browser nicht geprüft**, bitte mit `?grafik=neu` auf dem Gerät ansehen.
+- Stadtchronik (`src/patch-notes.mjs`): noch nicht fortgeschrieben, weil der Schalter für Spielende nicht sichtbar ist. Vor einer Zusammenführung in `main` nachholen (DE und EN).
+- Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
+- Versionswechsel: Cache-Welle `20261127-karten1` → `20261129-grafik1` (`node scripts/patch.mjs bump 20261129-grafik1 --apply`, 21 Dateien, alle 5 Anker geprüft). Damit laden Browser die neue Version.
+- Stadtchronik (DE und EN) für die Grafik-Vorschau ergänzt (`src/patch-notes.mjs`, Build `20261129-grafik1`).

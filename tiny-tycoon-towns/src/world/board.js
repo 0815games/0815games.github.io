@@ -1,8 +1,11 @@
 // DOM-Brücke für die Weltansicht: Canvas, Kamera (Ziehen, Zoom), Tastatur, Animation.
 // Der Spielzustand kommt von außen (main.js). Diese Datei verändert ihn nie.
-import { toScreen } from './iso.js?v=20261127-karten1';
-import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261127-karten1';
-import { sizeOf } from '../domain/grid.js?v=20261127-karten1';
+import { toScreen } from './iso.js?v=20261129-grafik1';
+import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-grafik1';
+import { sizeOf } from '../domain/grid.js?v=20261129-grafik1';
+
+// Neue Grafik nur mit ?grafik=neu in der Adresse. Ohne Schalter bleibt alles wie bisher.
+const FANCY = typeof location !== 'undefined' && new URLSearchParams(location.search).get('grafik') === 'neu';
 
 const DRAG_PX = 6;
 const K_MIN = 0.45;
@@ -244,7 +247,7 @@ export function createBoard(container, opts) {
     if ((hasState || dirty || fx.items.length) && due) {
       const time = (now - t0) / 1000;
       const day = dayFactor(new Date());
-      renderWorld(ctx, { W, H, view: view(), model: m, time, day, fx, hover });
+      renderWorld(ctx, { W, H, view: view(), model: m, time, day, fx, hover, fancy: FANCY });
       dirty = false;
       lastPaint = now;
     }
@@ -256,7 +259,7 @@ export function createBoard(container, opts) {
     const now = performance.now();
     last = now;
     const m = model();
-    renderWorld(ctx, { W, H, view: view(), model: m, time: (now - t0) / 1000, day: dayFactor(new Date()), fx, hover });
+    renderWorld(ctx, { W, H, view: view(), model: m, time: (now - t0) / 1000, day: dayFactor(new Date()), fx, hover, fancy: FANCY });
   }
 
   const ro = new ResizeObserver(() => {

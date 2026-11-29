@@ -1,7 +1,7 @@
 // Zeichnung der Weltansicht: Gelände, Wasser, Bäume, Gebäude und Animationen.
 // Reine Canvas-2D-Funktionen ohne DOM-Zugriff. Jede Funktion bekommt den Kontext,
 // den Mittelpunkt einer Kachel auf dem Bildschirm und die Zeit in Sekunden.
-import { HW, HH, toScreen, hash } from './iso.js?v=20261127-karten1';
+import { HW, HH, toScreen, hash } from './iso.js?v=20261129-grafik1';
 
 // ---------- Farbe ----------
 
@@ -167,7 +167,7 @@ function peaks(ctx, base, s, colorBase) {
 }
 
 /** Wasser mit wandernden Wellen und Glitzern. */
-function waves(ctx, c, x, y, t, day) {
+function waves(ctx, c, x, y, t, day, fancy = false) {
   ctx.strokeStyle = `rgba(255,255,255,${0.18 + 0.12 * day})`;
   ctx.lineWidth = 1.2;
   for (let i = 0; i < 2; i++) {
@@ -179,6 +179,17 @@ function waves(ctx, c, x, y, t, day) {
     ctx.beginPath();
     ctx.moveTo(a.x + off * 6, a.y + Math.sin(off * 6) * 0.5);
     ctx.quadraticCurveTo((a.x + b.x) / 2, a.y - 3 + Math.sin(t + i) * 1.5, b.x - off * 6, b.y);
+    ctx.stroke();
+  }
+  // Neue Grafik (?grafik=neu): eine zweite, langsamere Welle mit Schimmer. Ein Strich je Wasserkachel.
+  if (fancy) {
+    const off = (t * 0.12 + hash(x, y, 75)) % 1;
+    const a = P(c, -0.1, 0.22 - off * 0.3, 0);
+    const b = P(c, 0.28, 0.22 - off * 0.3, 0);
+    ctx.strokeStyle = `rgba(230,250,255,${(0.10 + 0.08 * day).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.quadraticCurveTo((a.x + b.x) / 2, a.y - 2 + Math.sin(t * 0.7 + x) * 1.2, b.x, b.y);
     ctx.stroke();
   }
   const sp = (Math.sin(t * 2.6 + hash(x, y, 80) * 12) + 1) / 2;
@@ -211,7 +222,7 @@ export function drawTile(ctx, x, y, terrain, t, env) {
 
   if (terrain === 'water') {
     // Wellen nur bei ausreichendem Zoom: weit herausgezoomt sind sie unter 1 px groß.
-    if (env.waves !== false) waves(ctx, c, x, y, t, env.day);
+    if (env.waves !== false) waves(ctx, c, x, y, t, env.day, !!env.fancy);
     return;
   }
   // Kleine Details (Gras, Blumen, Sandlinien, Zweitbäume und -felsen) nur bei ausreichendem Zoom.
@@ -646,6 +657,26 @@ function house(ctx, c, t, env) {
   void t;
 }
 
+/** Schornstein-Spitze je Gebäude (Anker in Kachel-Koordinaten und Höhe), für Rauch. */
+const SMOKE = {
+  sawmill: { u: -0.2, v: 0.12, z: 46 },
+};
+
+/** Rauchwolken: steigen, werden größer und blasser. Drei Wolken, jede mit eigener Phase. */
+function smoke(ctx, c, t, at) {
+  const base = P(c, at.u, at.v, at.z);
+  for (let i = 0; i < 3; i++) {
+    const phase = (t * 0.35 + i / 3) % 1;
+    const x = base.x + Math.sin(t * 1.1 + i * 2) * 2 + phase * 4;
+    const y = base.y - phase * 28;
+    const r = 2.5 + phase * 5;
+    ctx.fillStyle = `rgba(120,120,125,${(0.42 * (1 - phase)).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 const DRAW = {
   townHall, house, farm, sawmill, quarry, warehouse, apiary, fishery, marketSquare, saltworks, mine, pearlHut,
 };
@@ -865,6 +896,8 @@ export function drawBuilding(ctx, id, x, y, level, t, env) {
   glow(ctx, c, env.night, 70);
   draw(ctx, c, t, env);
   stageDecor(ctx, c, id, env.stage ?? 1, t, env);
+  // Neue Grafik (Schalter ?grafik=neu): Rauch aus dem Schornstein. Ohne Schalter nichts.
+  if (env.fancy && SMOKE[id]) smoke(ctx, c, t, SMOKE[id]);
   ctx.restore();
   // Stufenpunkte am vorderen Kachelrand
   if (id !== 'townHall') {

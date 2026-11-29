@@ -1,10 +1,10 @@
 // Weltansicht: Insel im Meer, Kamera, Eingabe, Partikel und Tag-Nacht.
 // renderWorld() zeichnet nur auf einen Kontext und ist deshalb auch ohne Browser prüfbar.
 // createScene() verbindet sie mit einem <canvas> im DOM.
-import { HW, HH, toScreen, toTile, hash } from './iso.js?v=20261127-karten1';
-import { drawTile, drawBuilding, fillPoly, shade, mix, P } from './art.js?v=20261127-karten1';
-import { stageFor } from '../domain/settlement.js?v=20261127-karten1';
-import { hallOf } from '../domain/grid.js?v=20261127-karten1';
+import { HW, HH, toScreen, toTile, hash } from './iso.js?v=20261129-grafik1';
+import { drawTile, drawBuilding, fillPoly, shade, mix, P } from './art.js?v=20261129-grafik1';
+import { stageFor } from '../domain/settlement.js?v=20261129-grafik1';
+import { hallOf } from '../domain/grid.js?v=20261129-grafik1';
 
 // Spielbares Raster und Rathaus der Stadt, die gerade gezeichnet wird. Mit setBoardSize() gesetzt
 // (Kartengröße je Stadt, siehe src/domain/grid.js). Standard: 10 × 10 wie bisher.
@@ -139,7 +139,7 @@ function seaColors(day) {
 }
 
 /** Zeichnet die ganze Szene. view = { x, y, zoom } in Weltpixeln, model = { state, data, selected, unlocked }. */
-export function renderWorld(ctx, { W, H, view, model, time, day, fx, hover }) {
+export function renderWorld(ctx, { W, H, view, model, time, day, fx, hover, fancy = false }) {
   const night = 1 - day;
   // Meer
   const sea = seaColors(day);
@@ -185,12 +185,13 @@ export function renderWorld(ctx, { W, H, view, model, time, day, fx, hover }) {
         detail: view.zoom >= DETAIL_MIN_ZOOM,
         field: !!model.state?.tiles?.[`${x},${y}`]?.field,
         waves: inGrid(x, y) && view.zoom >= DETAIL_MIN_ZOOM,
+        fancy,
       });
       const tile = inGrid(x, y) ? model.state?.tiles?.[`${x},${y}`] : null;
       if (tile?.building && !locked) {
         const cfg = model.data?.economy?.settlements;
         const stage = cfg ? stageFor(tile.building.level, cfg).index : 1;
-        drawBuilding(ctx, tile.building.id, x, y, tile.building.level, time, { night, day, stage });
+        drawBuilding(ctx, tile.building.id, x, y, tile.building.level, time, { night, day, stage, fancy });
       }
       // Tutorial: Vorschau des Gebäudes auf dem markierten freien Feld, halb durchsichtig
       if (model.hint && model.hint.ghost && model.hint.x === x && model.hint.y === y && !locked && !tile?.building) {

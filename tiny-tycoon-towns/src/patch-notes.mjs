@@ -4,6 +4,16 @@
 
 export const RELEASED_PATCHES = [
   {
+    build: '20261129-grafik1',
+    date: '2026-11-29',
+    items: [
+      {
+        de: 'Grafik (Vorschau): Mit ?grafik=neu am Ende der Adresse siehst du Rauch aus der Sägerei und eine lebendigere Wasseroberfläche. Ohne den Zusatz bleibt alles wie bisher.',
+        en: 'Graphics (preview): add ?grafik=neu to the address to see smoke from the sawmill and livelier water. Without it, everything stays as before.',
+      },
+    ],
+  },
+  {
     build: '20261127-karten1',
     date: '2026-11-27',
     items: [
