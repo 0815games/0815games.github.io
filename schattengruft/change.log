@@ -1,5 +1,23 @@
 # CHANGELOG – Chroniken der Schattengruft
 
+## v0.10.13 – 2026-11-29 – UI/UX-Polish II: Screen-Wechsel, Toast/Modal & Leere-Zustände
+
+- **Sanfte Screen-Wechsel-Animation:** Jeder Screen (Intro, Login, Slots,
+  Klasse, Tod) **gleitet beim Einblenden sanft ein** (Opacity + leichter
+  Versatz) statt hartem Aufblitzen. Bei reduzierter Bewegung sofort.
+- **Toast-Animationen ausgeweitet:** Erfolgs-Toasts haben jetzt eine zusätzliche
+  **sanfte „Aufleuchten"-Glüh-Animation** (`toastGlow`), damit
+  Success-Feedback stärker wahrnehmbar ist.
+- **Modal-/Dialog-Übergänge:** Native `<dialog>`-Overlays (Bossbeute,
+  Lösch-Dialog, Changelog) blenden **sanft ein** (Fade + Schatten) statt
+  hartem Erscheinen; auch das Backdrop.
+- **Leere-Zustände (Empty States):** Leere Inventar-, Chronik- und
+  Skillflächen zeigen jetzt eine **klar gestaltete Leere-Darstellung**
+  (Symbol, Titel, Hinweis) statt nur leeren Raum.
+- **Test:** Neu: `tests/ui-ux-screen-flow.mjs` (Screen-Wechsel,
+  Toast-Animationen, Dialog-Übergänge, Leere-Zustände). **37/37 Tests grün.**
+- **Version:** v0.10.12 → v0.10.13 (Cache-Revision 12).
+
 ## v0.10.12 – 2026-11-29 – Barrierefreiheit II: Motion-Reduktion & Touch-Ziele
 
 - **Globale Motion-Reduktion:** Nutzer mit Bewegungsempfindlichkeit (System-

@@ -248,3 +248,84 @@ nav button,
 html{scroll-behavior:smooth}
 .changelog-body,#log-body,#inventory-grid,#skill-list,#mapbox{overscroll-behavior:contain}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+
+/* ============================================================
+   v0.10.13 – UI/UX-Polish II: Screen-Wechsel, Toast/Modal & Leere-Zustände
+   ============================================================ */
+
+/* 1. Sanfte Screen-Wechsel-Animation ---------------------------------
+   Jedes Screen (Intro, Login, Slots, Klasse, Tod) gleitet beim Einblenden
+   sanft ein (Opacity + leichter Versatz). Bei reduzierter Bewegung sofort. */
+.screen:not(.hidden){
+  animation:screenIn .4s cubic-bezier(.2,.9,.2,1) both;
+}
+@keyframes screenIn{
+  from{opacity:0;transform:translateY(14px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+/* 2. Toast-Animationen ausgeweitet ------------------------------------
+   Zusätzlich zu Enter/Exit eine sanfte „Aufleuchten"-Glüh-Animation für
+   Erfolgs-Toasts, damit Success-Feedback stärker wahrnehmbar ist. */
+#toast .toast.success{animation:toast-enter .35s cubic-bezier(.2,.9,.2,1),toastGlow 2.4s ease-in-out 3.8s 2,toast-exit .45s ease-in 3.75s forwards}
+@keyframes toastGlow{
+  0%,100%{box-shadow:0 0 34px #000c,0 0 26px #c99c4255,0 10px 28px #000a}
+  50%{box-shadow:0 0 42px #000c,0 0 40px #c99c4299,0 12px 34px #000a}
+}
+
+/* 3. Modal-/Dialog-Übergänge -----------------------------------------
+   Native <dialog>-Overlays sanft ein-/ausblenden (Fade + Schatten). */
+dialog[open]{
+  animation:dialogIn .28s cubic-bezier(.2,.9,.2,1) both;
+}
+@keyframes dialogIn{
+  from{opacity:0;transform:translateY(10px) scale(.985)}
+  to{opacity:1;transform:none}
+}
+dialog[open]::backdrop{
+  animation:backdropIn .28s ease both;
+}
+@keyframes backdropIn{
+  from{opacity:0}
+  to{opacity:1}
+}
+
+/* 4. Leere-Zustände (Empty States) ------------------------------------
+   Wenn Inventar, Chronik oder Skillliste leer sind, zeigt das Spiel jetzt
+   eine klare, freundliche Leere-Darstellung statt nur leeren Raum. */
+.empty-state{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  padding:32px 20px;
+  text-align:center;
+  color:#8b93a5;
+  border:1px dashed #3b4258;
+  border-radius:12px;
+  background:rgba(23,27,40,.4);
+  animation:screenIn .35s ease both;
+}
+.empty-state__icon{
+  font-size:30px;
+  line-height:1;
+  filter:grayscale(.2);
+  opacity:.85;
+}
+.empty-state__title{
+  margin:0;
+  color:#b6bac6;
+  font-size:15px;
+  font-weight:700;
+}
+.empty-state__hint{
+  margin:0;
+  font-size:12px;
+  letter-spacing:.04em;
+  opacity:.8;
+}
+@media (prefers-reduced-motion: reduce){
+  .screen:not(.hidden),dialog[open],dialog[open]::backdrop,
+  .empty-state{animation:none}
+}
