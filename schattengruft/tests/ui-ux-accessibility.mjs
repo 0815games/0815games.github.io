@@ -69,7 +69,7 @@ assert.ok(
   'Barrierefreiheit II: fehlt das sanfte Scroll-Fließverhalten.'
 );
 assert.ok(
-  /@media \(prefers-reduced-motion: reduce\)\{html\{scroll-behavior:auto\}\}/.test(css),
+  /@media \(prefers-reduced-motion: reduce\)\{[\s\S]*?html\{scroll-behavior:auto/.test(css),
   'Barrierefreiheit II: sanftes Scrollen ist bei reduzierter Bewegung nicht abschaltbar.'
 );
 // Kein Scroll-Ketten-Effekt in Overlays.
