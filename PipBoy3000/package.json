@@ -10,7 +10,7 @@
   "scripts": {
     "build": "node build.mjs",
     "build:check": "node build.mjs --check",
-    "test": "node --test --test-force-exit tests/*.test.mjs",
+    "test": "node --test --test-concurrency=4 --test-force-exit tests/*.test.mjs",
     "test:balance": "node --test --test-force-exit tests/balance.test.mjs",
     "verify": "npm run build:check && npm test",
     "patch": "node tools/patch.mjs check",

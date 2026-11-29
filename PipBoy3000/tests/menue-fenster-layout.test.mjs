@@ -215,7 +215,8 @@ test('jedes Burger-Menue-Fenster oeffnet unter dem Header in #main-content und s
       window.UI.toggleMenu();
       assert.equal(istSichtbar(window, nav), true, `${btn}: Menue liess sich nicht oeffnen`);
       document.getElementById(btn).click();
-      await pause(80);
+      const bis = Date.now() + 5000;
+      while (window.Game.state.view !== view && Date.now() < bis) await pause(20);
 
       assert.deepEqual(runtimeFehler, [], `${btn}: JavaScript-Fehler beim Klick: ${runtimeFehler.map(String).join(', ')}`);
       assert.equal(istSichtbar(window, nav), false, `${btn}: Burger-Menue blieb nach Klick offen`);
