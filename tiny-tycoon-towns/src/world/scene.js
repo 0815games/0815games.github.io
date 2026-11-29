@@ -1,10 +1,10 @@
 // Weltansicht: Insel im Meer, Kamera, Eingabe, Partikel und Tag-Nacht.
 // renderWorld() zeichnet nur auf einen Kontext und ist deshalb auch ohne Browser prüfbar.
 // createScene() verbindet sie mit einem <canvas> im DOM.
-import { HW, HH, toScreen, toTile, hash } from './iso.js?v=20261129-grafik1';
-import { drawTile, drawBuilding, fillPoly, shade, mix, P } from './art.js?v=20261129-grafik1';
-import { stageFor } from '../domain/settlement.js?v=20261129-grafik1';
-import { hallOf } from '../domain/grid.js?v=20261129-grafik1';
+import { HW, HH, toScreen, toTile, hash } from './iso.js?v=20261129-schatt1';
+import { drawTile, drawBuilding, fillPoly, shade, mix, P } from './art.js?v=20261129-schatt1';
+import { stageFor } from '../domain/settlement.js?v=20261129-schatt1';
+import { hallOf } from '../domain/grid.js?v=20261129-schatt1';
 
 // Spielbares Raster und Rathaus der Stadt, die gerade gezeichnet wird. Mit setBoardSize() gesetzt
 // (Kartengröße je Stadt, siehe src/domain/grid.js). Standard: 10 × 10 wie bisher.
@@ -63,6 +63,7 @@ export function stepFx(fx, dt, model) {
     it.life += dt;
     if (it.kind === 'puff') { it.y -= 14 * dt; it.x += it.drift * dt; }
     else if (it.kind === 'float') { it.y -= 26 * dt; }
+    else if (it.kind === 'dust') { it.x += it.vx * dt; it.y += it.vy * dt; it.vy += 18 * dt; }
   }
   fx.items = fx.items.filter((it) => it.life < it.max);
   if (!model?.state || model.reduceMotion) return;
@@ -228,7 +229,13 @@ export function renderWorld(ctx, { W, H, view, model, time, day, fx, hover, fanc
   if (fx) {
     for (const it of fx.items) {
       const k = it.life / it.max;
-      if (it.kind === 'puff') {
+      if (it.kind === 'dust') {
+        // Staubwolke beim Bauen (?grafik=neu): wird größer, blasser, sinkt zu Boden.
+        ctx.fillStyle = `rgba(190,170,130,${(0.5 * (1 - k)).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(it.x, it.y, 2 + k * 7, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (it.kind === 'puff') {
         ctx.fillStyle = `rgba(255,255,255,${0.55 * (1 - k)})`;
         ctx.beginPath();
         ctx.arc(it.x, it.y, 3 + k * 7, 0, Math.PI * 2);
