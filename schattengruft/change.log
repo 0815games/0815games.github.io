@@ -1,5 +1,28 @@
 # CHANGELOG – Chroniken der Schattengruft
 
+## v0.10.7 – 2026-11-26 – Doppel-Login behoben: Auth-Button  hängt nicht mehr
+
+- **Fehlerbild:** Charakter lädt im Dungeon (Name sichtbar), dann springt die
+  Seite zurück zum Login-Screen. Der Button steht auf „⏳ Siegel werden
+  geprüft", aber es passiert nichts weiter. Auch auf dem Desktop reproduzierbar.
+- **Diagnose (Script-Fehler, kein Firebase-Fehler):** Der Button-Text
+  „⏳ Siegel werden geprüft..." wurde **einzig** im `onsubmit`-Pfad gesetzt und
+  **auf keinem** Pfad zurückgesetzt. Der Erfolgs-Pfad (`openSlotScreen`) und
+  die 10-Minuten-Inaktivitäts-Abmeldung (`performAfkLogout`) ließen ihn am
+  Login-Screen hängen. Firebase hat keinen Auto-SignOut und keinen
+  `onAuthStateChanged`-Handler – ein Token-Ablauf zeigt nicht den Login-Screen,
+  sondern das Pausen-Overlay. RTDB-Regeln und Session-Lease sind gültig. Der
+  „Doppel-Login"- Eindruck entsteht, weil nach der (AFK- oder ladebedingten)
+  Rückkehr zum Login der Button noch den alten „⏳"-Text zeigt und man sich
+  erneut anmelden muss.
+- **Behebung:** Neue zentrale `resetAuthSubmit()`-Funktion in `main.js`
+  setzt Button-Text und `disabled`-Status auf allen Login-Show-Pfaden wieder
+  her: nach erfolgreicher Anmeldung, im Fehler-Pfad, bei der
+  10-Min-AFK-Abmeldung und bei der Sitzungsübernahme. `resetAuthButton()` in
+  `session-integration.js` setzt zusätzlich `disabled=false`.
+- **Test:** Neu: `tests/auth-button-reset.mjs` prüft alle vier Reset-Pfade
+  als Quelltext-Assertion.
+
 ## v0.10.6 – 2026-11-28 – 3D in jeder Karte fertig: neue Monster-Figuren, Katakomben-Dekor
 
 - **3D-Figuren für alle Monster-Arten („3D war in jeder Karte nicht fertig"):**
