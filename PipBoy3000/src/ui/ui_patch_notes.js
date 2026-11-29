@@ -33,6 +33,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.40',
+    datum: '2026-11-24',
+    title: 'Grundlage für den Zweiertrupp',
+    punkte: [
+      'Die Freunde-Beta bietet Namensregistrierung, Anfragen und eine Freundesliste im Pip-Boy-Stil. Sie benötigt separate Beta-Datenbankregeln; gemeinsames Spielen ist noch nicht verfügbar.',
+      'Die bisherigen Einzelspieler-Würfel für Erfahrung und Gegner-Drops sind separat testbar – als Grundlage für spätere gemeinsame Kämpfe.',
+      'Der Mehrspieler-Plan hält Einladungen, Weltbeitritt, gemeinsame Kämpfe und die vereinbarte Beuteverteilung fest.'
+    ]
+  },
+  {
     version: '14.0.39',
     datum: '2026-11-24',
     title: 'Früher ins Lager',

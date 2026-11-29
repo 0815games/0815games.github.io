@@ -1,0 +1,58 @@
+{
+  "rules": {
+    "sessions": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['id', 'lastSeen']) && newData.child('id').isString() && newData.child('lastSeen').isNumber()"
+      }
+    },
+    "saves": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$slot": {
+          ".write": "auth != null && auth.uid === $uid && newData.exists() && newData.child('_session').isString() && newData.child('_session').val() === root.child('sessions').child($uid).child('id').val()"
+        }
+      }
+    },
+    "experimentalSocialNames": {
+      "$name": {
+        ".write": "auth != null && newData.exists() && (!data.exists() || data.child('uid').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['uid', 'slot', 'session']) && newData.child('uid').isString() && newData.child('uid').val() === auth.uid && newData.child('slot').isString() && (newData.child('slot').val() === '0' || newData.child('slot').val() === '1' || newData.child('slot').val() === '2' || newData.child('slot').val() === '3' || newData.child('slot').val() === '4') && newData.child('session').isString() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val() && root.child('saves').child(auth.uid).child(newData.child('slot').val()).child('playerName').val() === $name && root.child('saves').child(auth.uid).child(newData.child('slot').val()).child('_deleted').val() !== true",
+        "$other": {
+          ".validate": "$other === 'uid' || $other === 'slot' || $other === 'session'"
+        },
+        "uid": {
+          ".read": "auth != null && (!data.parent().exists() || (root.child('saves').child(data.parent().child('uid').val()).child(data.parent().child('slot').val()).child('playerName').val() === $name && root.child('saves').child(data.parent().child('uid').val()).child(data.parent().child('slot').val()).child('_deleted').val() !== true))"
+        }
+      }
+    },
+    ".read": false,
+    ".write": false,
+    "experimentalFriendPairs": {
+      "$a": {
+        "$b": {
+          ".write": "auth != null && $a < $b && (auth.uid === $a || auth.uid === $b) && newData.exists() && ((!data.exists() && newData.child('status').val() === 'pending' && newData.child('sender').val() === auth.uid) || (data.exists() && data.child('status').val() === 'pending' && newData.child('sender').val() === data.child('sender').val() && ((auth.uid !== data.child('sender').val() && (newData.child('status').val() === 'accepted' || newData.child('status').val() === 'declined')) || (auth.uid === data.child('sender').val() && newData.child('status').val() === 'cancelled'))) || (data.child('status').val() === 'accepted' && newData.child('sender').val() === data.child('sender').val() && newData.child('status').val() === 'removed') || ((data.child('status').val() === 'declined' || data.child('status').val() === 'cancelled' || data.child('status').val() === 'removed') && newData.child('status').val() === 'pending' && newData.child('sender').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['sender', 'status', 'session']) && newData.child('sender').isString() && (newData.child('sender').val() === $a || newData.child('sender').val() === $b) && newData.child('status').isString() && newData.child('session').isString() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()",
+          "$other": {
+            ".validate": "$other === 'sender' || $other === 'status' || $other === 'session'"
+          },
+          "sender": {
+            ".read": "auth != null && (auth.uid === $a || auth.uid === $b)"
+          },
+          "status": {
+            ".read": "auth != null && (auth.uid === $a || auth.uid === $b)"
+          }
+        }
+      }
+    },
+    "experimentalFriendIndex": {
+      "$owner": {
+        ".read": "auth != null && auth.uid === $owner",
+        "$other": {
+          ".write": "auth != null && $owner !== $other && newData.val() === true && (auth.uid === $owner || (auth.uid === $other && (($owner < $other && root.child('experimentalFriendPairs').child($owner).child($other).exists()) || ($other < $owner && root.child('experimentalFriendPairs').child($other).child($owner).exists()))))"
+        }
+      }
+    }
+  }
+}

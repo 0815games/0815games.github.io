@@ -1,0 +1,72 @@
+// UI der Freundschafts-Beta. Fremde Daten werden ausschließlich als Text
+// eingesetzt; Spiel- und Firebase-Berechtigung bleiben unabhängig von der UI.
+Object.assign(UI, {
+    renderFriends: function() {
+        const message = document.getElementById('friends-message');
+        const list = document.getElementById('friends-list');
+        const register = document.getElementById('friends-register');
+        const refresh = document.getElementById('friends-refresh');
+        const form = document.getElementById('friends-search');
+        const name = document.getElementById('friends-name');
+        if (!message || !list || !register || !refresh || !form || !name) return;
+        const ctxState = Game.state;
+        const sichtbar = () => Game.state === ctxState && Game.state && Game.state.view === 'friends' && message.isConnected;
+        let busy = false;
+        const melden = (text, fehler = false) => {
+            if (!sichtbar()) return;
+            message.textContent = text;
+            message.className = fehler ? 'text-sm text-red-400' : 'text-sm text-green-300';
+        };
+        const running = async (fn, erfolg) => {
+            if (busy) return;
+            busy = true; register.disabled = refresh.disabled = true;
+            form.querySelector('button').disabled = true;
+            try { melden('VERBINDUNG LÄUFT …'); await fn(); if(erfolg) melden(erfolg); }
+            catch (e) {
+                const code = e && e.code;
+                melden(code === 'PERMISSION_DENIED' || code === 'permission-denied'
+                    ? 'Zugriff verweigert. Name bereits belegt, Sitzung geändert oder Beta-Regeln nicht aktiv.'
+                    : (e && e.message) || 'Verbindung fehlgeschlagen.', true);
+            } finally { busy = false; register.disabled = refresh.disabled = false; form.querySelector('button').disabled = false; }
+        };
+        const anzeigen = async () => {
+            const eintraege = await Social.liste();
+            if (!sichtbar()) return;
+            list.replaceChildren();
+            if (!eintraege.length) { melden('Noch keine Freunde oder offenen Anfragen.'); return; }
+            for (const eintrag of eintraege) {
+                const row = document.createElement('section');
+                row.className = 'border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-center';
+                const beschreibung = document.createElement('div'); beschreibung.className = 'flex-1 min-w-[12rem]';
+                const titel = document.createElement('strong'); titel.className = 'block text-green-300';
+                titel.textContent = eintrag.name;
+                const status = document.createElement('span'); status.className = 'text-xs text-yellow-400';
+                status.textContent = eintrag.status === 'accepted' ? (eintrag.online ? 'ONLINE · aktueller Charakter' : 'OFFLINE · zuletzt gespielter Charakter') :
+                    (eintrag.sender === Network.myId ? 'ANFRAGE GESENDET' : 'FREUNDSCHAFTSANFRAGE');
+                beschreibung.append(titel,status); row.appendChild(beschreibung);
+                const knopf = (label, aktion) => {
+                    const button = document.createElement('button'); button.type = 'button'; button.className = 'action-button text-sm'; button.textContent = label;
+                    button.onclick = async () => {
+                        if (aktion === 'removed' && !(await window.PipDialog.confirm({titel:'FREUNDSCHAFT ENTFERNEN?', text:`${eintrag.name} aus deiner Freundesliste entfernen?`, bestaetigen:'ENTFERNEN', abbrechen:'ABBRECHEN'}))) return;
+                        if (!sichtbar()) return;
+                        running(async () => { await Social.entscheide(eintrag.uid, aktion); await anzeigen(); }, 'Aktualisiert.');
+                    };
+                    row.appendChild(button);
+                };
+                if (eintrag.status === 'pending' && eintrag.sender !== Network.myId) { knopf('ANNEHMEN','accepted'); knopf('ABLEHNEN','declined'); }
+                else if (eintrag.status === 'pending') knopf('ZURÜCKZIEHEN','cancelled');
+                else if (eintrag.status === 'accepted') knopf('ENTFERNEN','removed');
+                list.appendChild(row);
+            }
+            melden('Stand aktualisiert.');
+        };
+        register.onclick = () => running(async () => { const registriert = await Social.aktiviereName(); melden(`Name registriert: ${registriert}`); });
+        refresh.onclick = () => running(anzeigen);
+        form.onsubmit = event => {
+            event.preventDefault();
+            const wert = name.value.trim();
+            running(async () => { await Social.sende(wert); name.value = ''; await anzeigen(); }, 'Anfrage gesendet.');
+        };
+        running(anzeigen);
+    }
+});

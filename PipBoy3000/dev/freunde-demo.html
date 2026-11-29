@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pip-Boy – Freunde-Demo</title><link rel="stylesheet" href="../app.css"><link rel="stylesheet" href="../style.css">
+<style>body{background:#020b02;color:#39ff14;font-family:monospace}.demo-shell{max-width:850px;margin:16px auto;padding:12px;border:2px solid #39ff14;background:#020802;box-shadow:0 0 18px #174917}.demo-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px;border-bottom:1px solid #1a551a}.demo-toolbar select,.demo-toolbar button{color:#39ff14;background:#001500;border:1px solid #39ff14;padding:8px}#view-container{min-height:400px;max-height:75vh;overflow:auto}</style></head>
+<body><main class="demo-shell"><div class="demo-toolbar"><strong>FREUNDE · LOKALE DEMO</strong><span>Keine echten Konten oder Firebase-Daten.</span><label>Testkonto <select id="demo-user"><option value="alice">ADA</option><option value="bob">BEA</option></select></label><button id="demo-reset">DEMO ZURÜCKSETZEN</button></div><div id="view-container"></div></main>
+<script src="../shell/pip-dialog.js"></script><script>
+(() => {
+  const key = 'pipboy-freunde-demo-v1';
+  let user = 'alice';
+  const names = {alice:'ADA', bob:'BEA'};
+  const read = () => { try { return JSON.parse(localStorage.getItem(key)) || {registered:{},pair:null}; } catch (_) { return {registered:{},pair:null}; } };
+  const save = data => localStorage.setItem(key, JSON.stringify(data));
+  window.Game = {state:{view:'friends'}};
+  window.Network = {myId:user};
+  window.UI = {switchView: () => UI.renderFriends()};
+  window.Social = {
+    aktiviereName: async () => { const d=read(); d.registered[user]=true; save(d); return names[user]; },
+    sende: async name => { const d=read(); const other = Object.keys(names).find(id => names[id] === name); if (!other || !d.registered[other]) throw new Error('Kein registrierter Charakter mit diesem Namen gefunden.'); if (other === user) throw new Error('Du kannst dich nicht selbst hinzufügen.'); if (d.pair && ['pending','accepted'].includes(d.pair.status)) throw new Error('Anfrage oder Freundschaft besteht bereits.'); d.pair={sender:user,status:'pending'}; save(d); },
+    entscheide: async (other,status) => { const d=read(); if (!d.pair) throw new Error('Anfrage nicht mehr vorhanden.'); const p=d.pair; const allowed = p.status === 'pending' && ((p.sender !== user && ['accepted','declined'].includes(status)) || (p.sender === user && status === 'cancelled')) || p.status === 'accepted' && status === 'removed'; if (!allowed) throw new Error('Aktion nicht möglich.'); p.status=status; save(d); },
+    liste: async () => { const d=read(), p=d.pair; if (!p || !['pending','accepted'].includes(p.status)) return []; const other=user === 'alice' ? 'bob' : 'alice'; return [{uid:other,sender:p.sender,status:p.status,name:names[other],online:true}]; }
+  };
+  document.getElementById('demo-user').onchange = e => { user=e.target.value; Network.myId=user; UI.renderFriends(); };
+  document.getElementById('demo-reset').onclick = async () => { if (await PipDialog.confirm({titel:'DEMO ZURÜCKSETZEN?',text:'Die lokalen Demo-Daten werden gelöscht.',bestaetigen:'ZURÜCKSETZEN'})) { localStorage.removeItem(key); UI.renderFriends(); } };
+  window.addEventListener('storage', e => { if(e.key === key && window.UI.renderFriends) UI.renderFriends(); });
+  fetch('../templates/friends.html').then(r=>r.text()).then(html => { document.getElementById('view-container').innerHTML=html; const script=document.createElement('script'); script.src='../src/ui/ui_friends.js'; script.onload=()=>UI.renderFriends(); document.body.appendChild(script); }).catch(() => { document.getElementById('view-container').textContent='Demo konnte nicht geladen werden.'; });
+})();
+</script></body></html>

@@ -61,7 +61,15 @@ jobs:
 
       - name: Tests fahren
         working-directory: PipBoy3000
-        run: npm test
+        shell: bash
+        run: |
+          if npm test > /tmp/pipboy-test-output.log 2>&1; then
+            cat /tmp/pipboy-test-output.log
+          else
+            cat /tmp/pipboy-test-output.log
+            python3 -c "from pathlib import Path; s=Path('/tmp/pipboy-test-output.log').read_text().splitlines(); i=[n for n,l in enumerate(s) if l.startswith('not ok')]; t='\n'.join('\n'.join(s[n:n+24]) for n in i) if i else '\n'.join(s[-30:]); print('::error title=Pip-Boy test output::'+t[:6000].replace('%','%25').replace('\r','%0D').replace('\n','%0A'))"
+            exit 1
+          fi
 
       - name: Erzeugte Dateien sind aktuell
         run: |

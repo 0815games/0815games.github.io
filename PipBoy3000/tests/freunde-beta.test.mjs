@@ -1,0 +1,98 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {loadBundle} from './helpers/load-bundle.mjs';
+const root = fileURLToPath(new URL('../', import.meta.url));
+
+function setup() {
+  const {window:w,dom} = loadBundle(root + 'app.js');
+  const store = {};
+  const parts = path => path.split('/');
+  const read = path => parts(path).reduce((v,k) => v && v[k], store) ?? null;
+  const write = (path, value) => { const p = parts(path), key = p.pop(); let parent = store; for (const k of p) parent = parent[k] ||= {}; parent[key] = value; };
+  w.Network.db = {ref(path) { return {once: async () => ({val:() => read(path)}), set: async value => {write(path,value);}}; }};
+  w.Network.auth = {currentUser:{uid:'alice'}};
+  Object.assign(w.Network, {active:true,myId:'alice',sessionId:'A'});
+  w.Game.state = {playerName:'ADA',saveSlot:0,view:'friends',isGameOver:false};
+  write('saves/alice/0',{playerName:'ADA'}); write('saves/bob/0',{playerName:'BEA'});
+  const asBob = () => { Object.assign(w.Network,{myId:'bob',sessionId:'B'}); w.Network.auth.currentUser.uid='bob'; w.Game.state = {playerName:'BEA',saveSlot:0,view:'friends'}; };
+  const asAlice = () => { Object.assign(w.Network,{myId:'alice',sessionId:'A'}); w.Network.auth.currentUser.uid='alice'; w.Game.state = {playerName:'ADA',saveSlot:0,view:'friends'}; };
+  return {w,dom,store,read,write,asBob,asAlice};
+}
+
+test('Namen aktivieren, auf anderem Account finden und Anfrage annehmen', async () => {
+  const {w,dom,read,write,asBob,asAlice} = setup();
+  await w.Social.aktiviereName();
+  asBob(); await w.Social.aktiviereName();
+  write('players/alice',{name:'ADA',lastSeen:Date.now()});
+  write('players/bob',{name:'BEA',lastSeen:Date.now()});
+  asAlice(); await w.Social.sende('BEA');
+  assert.equal(read('experimentalFriendIndex/bob/alice'), true);
+  asBob(); let list = await w.Social.liste();
+  assert.equal(list[0].name,'ADA'); assert.equal(list[0].status,'pending'); assert.equal(list[0].online,true);
+  await w.Social.entscheide('alice','accepted');
+  asAlice(); list = await w.Social.liste();
+  assert.equal(list[0].status,'accepted'); assert.equal(list[0].name,'BEA');
+  await assert.rejects(w.Social.sende('BEA'), /bereits befreundet/);
+  await w.Social.entscheide('bob','removed');
+  assert.equal((await w.Social.liste()).length,0);
+  dom.window.close();
+});
+
+test('Namen validieren, offline und Selbstanfrage verhindern', async () => {
+  const {w,dom} = setup();
+  assert.throws(() => w.Social.namePruefen('AB.C'), /Name nicht geeignet/);
+  await w.Social.aktiviereName();
+  await assert.rejects(w.Social.sende('ADA'), /selbst als Freund/);
+  await assert.rejects(w.Social.suche('NICHTDA'), /Kein registrierter/);
+  w.Network.active = false;
+  await assert.rejects(w.Social.liste(), /Online-Spielsitzung/);
+  dom.window.close();
+});
+
+test('Sitzungswechsel während Namenssuche stoppt den Vorgang', async () => {
+  const {w,dom} = setup();
+  w.Network.db.ref = () => ({once: async () => {w.Network.sessionId='neu'; return {val:()=> 'bob'};}});
+  await assert.rejects(w.Social.suche('BEA'), /Sitzung geändert/);
+  dom.window.close();
+});
+
+test('Pip-Boy-Ansicht zeigt Daten als Text und reagiert auf Anfragen', async () => {
+  const {w,dom} = setup();
+  w.document.body.innerHTML = readFileSync(root + 'templates/friends.html','utf8');
+  w.Social.liste = async () => [{uid:'bob',sender:'bob',status:'pending',name:'<img src=x onerror=alert(1)>',online:true}];
+  let decision;
+  w.Social.entscheide = async (_uid, status) => {decision=status;};
+  w.UI.renderFriends();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  const list = w.document.getElementById('friends-list');
+  assert.equal(list.querySelector('img'),null);
+  assert.match(list.textContent, /FREUNDSCHAFTSANFRAGE/);
+  [...list.querySelectorAll('button')].find(b=>b.textContent==='ANNEHMEN').click();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(decision,'accepted');
+  dom.window.close();
+});
+
+test('abgebrochene Zustellung wird beim nächsten Aktualisieren repariert', async () => {
+  const {w,dom,read,asBob,asAlice} = setup();
+  asBob(); await w.Social.aktiviereName(); asAlice();
+  const ref = w.Network.db.ref;
+  let offline = true;
+  w.Network.db.ref = path => {
+    const r = ref(path);
+    if (path === 'experimentalFriendIndex/bob/alice') {
+      const set = r.set;
+      r.set = async value => { if (offline) throw new Error('offline'); return set(value); };
+    }
+    return r;
+  };
+  await assert.rejects(w.Social.sende('BEA'), /Zustellung offen/);
+  assert.equal(read('experimentalFriendIndex/alice/bob'),true);
+  assert.equal(read('experimentalFriendIndex/bob/alice'),null);
+  offline = false;
+  await w.Social.liste();
+  assert.equal(read('experimentalFriendIndex/bob/alice'),true);
+  dom.window.close();
+});

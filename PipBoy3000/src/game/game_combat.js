@@ -364,6 +364,26 @@ window.Combat = {
         this.render();
     },
 
+    // Einmal pro Begegnung würfeln; ein künftiger Koop-Kampf kann denselben
+    // Wert allen Teilnehmern geben. Keine Spielstände werden hier verändert.
+    wuerfleKampfErfahrung: function(enemy, zufall = Math.random) {
+        let xp = 5;
+        if (enemy && enemy.xp !== undefined) {
+            if (Array.isArray(enemy.xp) && enemy.xp.length >= 2) {
+                xp = Number(enemy.xp[0]) + Math.floor(zufall() * (Number(enemy.xp[1]) - Number(enemy.xp[0])));
+            } else xp = Number(enemy.xp) || 5;
+        }
+        return isNaN(xp) ? 5 : xp;
+    },
+
+    // Für jeden Teilnehmer separat aufrufen – keine geteilte Beuteliste.
+    // Diese Funktion prüft nur einen Eintrag und vergibt noch keine Gegenstände.
+    wuerfleGegnerDrop: function(drop, zufall = Math.random) {
+        if (!drop || !drop.id) return false;
+        const chance = drop.c !== undefined ? Number(drop.c) : 1;
+        return !(zufall() >= chance);
+    },
+
     win: function() {
         try {
             this.repairState(); // Sicherheitshalber vor dem Speichern nochmal reparieren
@@ -371,16 +391,7 @@ window.Combat = {
             const enemyName = (this.enemy && this.enemy.name) ? String(this.enemy.name) : "Kreatur";
             this.log(`${enemyName} besiegt!`, 'text-yellow-400 font-bold');
             
-            let xpBase = 5;
-            if (this.enemy && this.enemy.xp !== undefined) {
-                if (Array.isArray(this.enemy.xp) && this.enemy.xp.length >= 2) {
-                    xpBase = Number(this.enemy.xp[0]) + Math.floor(Math.random()*(Number(this.enemy.xp[1])-Number(this.enemy.xp[0])));
-                } else {
-                    xpBase = Number(this.enemy.xp) || 5;
-                }
-            }
-            // Falls Number() versagt hat, auf 5 zurücksetzen
-            if (isNaN(xpBase)) xpBase = 5;
+            const xpBase = this.wuerfleKampfErfahrung(this.enemy);
 
             if(typeof Game.gainExp === 'function') Game.gainExp(xpBase);
             
@@ -396,9 +407,7 @@ window.Combat = {
             if(this.enemy && this.enemy.drops) {
                 let dropsArr = Array.isArray(this.enemy.drops) ? this.enemy.drops : [this.enemy.drops];
                 dropsArr.forEach(d => {
-                    if (!d || !d.id) return;
-                    let chance = (d.c !== undefined) ? Number(d.c) : 1;
-                    if (Math.random() >= chance) return;
+                    if (!this.wuerfleGegnerDrop(d)) return;
                     // Kronkorken sind kein Item, sondern die Währung. Roh ins
                     // Inventar gelegt landeten sie als unsichtbarer Eintrag ohne
                     // Item-Definition und das Guthaben blieb unverändert

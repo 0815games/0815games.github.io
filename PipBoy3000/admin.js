@@ -741,7 +741,7 @@
       if (!this.active || !this.myId || !this.sessionId || !this.auth.currentUser) return;
       const id = this.sessionId;
       this.sessionRef.transaction((current) => current && current.id === id ? { ...current, lastSeen: Date.now() } : void 0, void 0, false).catch((e) => console.error("Session heartbeat:", e));
-      if (typeof Game !== "undefined" && Game.state && Game.state.view === "map") {
+      if (typeof Game !== "undefined" && Game.state && !Game.state.isGameOver && Game.state.player && Game.state.sector) {
         this.db.ref("players/" + this.myId).set({
           _session: id,
           lastSeen: Date.now(),

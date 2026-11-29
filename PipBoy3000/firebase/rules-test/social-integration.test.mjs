@@ -1,0 +1,53 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import vm from 'node:vm';
+import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
+
+const require = createRequire(import.meta.url);
+const firebase = require('firebase8/app');
+require('firebase8/auth'); require('firebase8/database');
+const source = await readFile(new URL('../../src/social.js', import.meta.url), 'utf8');
+const rules = await readFile(new URL('../database.rules.json', import.meta.url), 'utf8');
+const config = {apiKey:'demo-key',authDomain:'demo-pipboy.firebaseapp.com',projectId:'demo-pipboy',databaseURL:'http://127.0.0.1:9000?ns=demo-pipboy'};
+const limit = p => Promise.race([p, new Promise((_,reject) => setTimeout(() => reject(new Error('Zeitüberschreitung')), 8000))]);
+
+async function client(label, name, session) {
+  const app = firebase.initializeApp(config,label);
+  const auth = app.auth(); auth.useEmulator('http://127.0.0.1:9099/');
+  const db = app.database(); db.useEmulator('127.0.0.1',9000);
+  const user = (await limit(auth.createUserWithEmailAndPassword(`${label}@example.invalid`, 'test-password-123'))).user;
+  await limit(db.ref(`sessions/${user.uid}`).set({id:session,lastSeen:Date.now()}));
+  await limit(db.ref(`saves/${user.uid}/0`).set({_session:session,playerName:name}));
+  await limit(db.ref(`players/${user.uid}`).set({_session:session,name,lastSeen:Date.now()}));
+  const Game = {state:{playerName:name,saveSlot:0,view:'friends',isGameOver:false}};
+  const Network = {active:true,myId:user.uid,sessionId:session,auth,db};
+  const window = {Network,Game};
+  const context = vm.createContext({window,Network,Game,Date,Promise,Error});
+  vm.runInContext(source,context);
+  return {app,auth,db,uid:user.uid,social:window.Social};
+}
+
+test('zwei echte Firebase-8-Clients: Name, Anfrage, Annahme und Entfernen', {timeout:40000}, async () => {
+  const env = await initializeTestEnvironment({projectId:'demo-pipboy',database:{host:'127.0.0.1',port:9000,rules}});
+  let a,b;
+  try {
+    await env.clearDatabase();
+    a = await client('friends-a','ADA','A'); b = await client('friends-b','BEA','B');
+    assert.equal(await limit(a.social.aktiviereName()),'ADA');
+    assert.equal(await limit(b.social.aktiviereName()),'BEA');
+    await limit(a.social.sende('BEA'));
+    let bList = await limit(b.social.liste());
+    assert.equal(bList.length,1); assert.equal(bList[0].name,'ADA'); assert.equal(bList[0].status,'pending');
+    await limit(b.social.entscheide(a.uid,'accepted'));
+    let aList = await limit(a.social.liste());
+    assert.equal(aList[0].name,'BEA'); assert.equal(aList[0].status,'accepted');
+    await limit(a.social.entscheide(b.uid,'removed'));
+    assert.equal((await limit(b.social.liste())).length,0);
+  } finally {
+    if(a) await limit(a.app.delete()).catch(()=>{});
+    if(b) await limit(b.app.delete()).catch(()=>{});
+    await env.cleanup();
+  }
+});

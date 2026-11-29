@@ -8,3 +8,12 @@ nicht als Fehler- oder Fallbackpfad. Für systemweite Bestätigungen und Hinweis
 `window.PipDialog` verwenden; bei komplexen Eingaben ein zugängliches
 spielinternes Overlay gestalten. Tastatur, Abbrechen, Fokus und bestehende
 Funktionen berücksichtigen. Änderungen mit passenden Tests absichern.
+
+## Mehrspieler-Arbeitsliste
+
+Für die Entwicklung des Zweiertrupps `docs/MEHRSPIELER-PLAN.md` beachten.
+Vereinbarte Spielregeln bleiben als Referenz erhalten. Erledigte Aufgaben erst
+nach Implementierung und passenden Tests aus der offenen Liste entfernen; offene
+Teilaufgaben und ungeprüfte Produktions-/Geräteabnahme nicht als fertig melden.
+Fortschritt im Changelog festhalten. Keine fertigen Multiplayer-Funktionen
+vortäuschen, solange die entsprechenden Komponenten nicht umgesetzt sind.

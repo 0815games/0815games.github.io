@@ -1,0 +1,23 @@
+<div class="h-full w-full flex flex-col p-4 bg-black text-green-400 font-mono gap-3 overflow-y-auto custom-scroll">
+    <header class="flex items-center justify-between border-b-2 border-green-500 pb-3 gap-2">
+        <div><h1 class="text-2xl font-bold text-green-300">☢ FREUNDE</h1><p class="text-xs text-yellow-400">BETA · FREUNDESLISTE, NOCH KEIN KOOP</p></div>
+        <button type="button" class="action-button" onclick="UI.switchView('map')">ZURÜCK</button>
+    </header>
+    <p class="text-sm text-green-300">Registriere deinen aktuellen Charakter für die Namenssuche. Eine Freundschaft gilt für den Account. Einladungen und gemeinsame Kämpfe folgen später. Namen sind in dieser Testversion noch nicht gegen absichtliche Manipulation geschützt.</p>
+    <div class="border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-center">
+        <button type="button" id="friends-register" class="action-button">NAMEN REGISTRIEREN</button>
+        <span class="text-xs text-green-300">Der exakte Charaktername wird für angemeldete Spieler auffindbar.</span>
+    </div>
+    <form id="friends-search" class="border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-end">
+        <label class="flex-1 min-w-[12rem] text-sm">CHARAKTERNAME
+            <input id="friends-name" type="text" maxlength="80" autocomplete="off" required class="w-full bg-black border border-green-600 text-green-300 p-2 mt-1" placeholder="Exakter Name">
+        </label>
+        <button type="submit" class="action-button">ANFRAGE SENDEN</button>
+    </form>
+    <div class="flex items-center justify-between gap-2 border-b border-green-800 pb-2">
+        <h2 class="font-bold text-yellow-400">ANFRAGEN &amp; FREUNDE</h2>
+        <button type="button" id="friends-refresh" class="action-button">AKTUALISIEREN</button>
+    </div>
+    <p id="friends-message" role="status" aria-live="polite" class="text-sm text-green-300"></p>
+    <div id="friends-list" class="flex flex-col gap-2"></div>
+</div>
