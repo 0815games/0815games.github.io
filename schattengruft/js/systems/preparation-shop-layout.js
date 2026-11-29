@@ -25,6 +25,9 @@ function install(){
 @media(min-width:640px){#preparation-shop[role="dialog"] .shop-list{grid-template-columns:repeat(2,minmax(0,1fr))}#preparation-shop[role="dialog"] article{grid-template-columns:minmax(0,1fr)}#preparation-shop[role="dialog"] article button{width:100%}}
 @media(min-width:960px){#preparation-shop[role="dialog"]{grid-template-columns:280px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;padding:20px;gap:20px}#preparation-shop[role="dialog"] header{grid-column:1;grid-row:1;max-height:none;overflow:auto;padding:0 18px 0 0;border-bottom:0;border-right:1px solid #75613b}#preparation-shop[role="dialog"] .shop-list{grid-column:2;grid-row:1}#preparation-shop[role="dialog"] footer{grid-column:1/-1;grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr))}#preparation-shop[role="dialog"] footer p,#preparation-shop[role="dialog"] [data-start]{grid-column:1/-1}}
 @media(max-height:640px){#preparation-shop[role="dialog"]{display:block;overflow:auto}#preparation-shop[role="dialog"] header{max-height:none;overflow:visible;border-right:0;border-bottom:1px solid #75613b;padding:0 0 12px;margin-bottom:12px}#preparation-shop[role="dialog"] .shop-list{overflow:visible;min-height:0;margin-bottom:12px}#preparation-shop[role="dialog"] footer{max-height:none;overflow:visible}}
+/* Handy: Charakterbereich (header) kompakter, Kaufbereich (shop-list) bekommt
+   mehr Platz – vorher war der Charakterbereich mit 42vh zu groß. */
+@media(max-width:639px){#preparation-shop[role="dialog"] header{max-height:30vh}#preparation-shop[role="dialog"] .shop-list{min-height:0}#preparation-shop[role="dialog"] article{padding:12px}}
 @media(hover:hover){#preparation-shop[role="dialog"] button:not(:disabled):hover{border-color:#ffe1a4;filter:brightness(1.1)}}
 `;document.head.append(style);
  const panel=document.getElementById('preparation-shop');if(!panel)return;

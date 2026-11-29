@@ -19,7 +19,9 @@ export function processRunDeath(player,meta,depth){
  if(player.needsPreparation||player.deathReceipt?.runId===runId)return null;
  const gold=Number.isFinite(player.gold)?Math.max(0,player.gold):0;
  const receipt={runId,gold,depth:Number.isFinite(depth)?Math.max(1,depth):1};
- meta.gold=(Number.isFinite(meta.gold)?Math.max(0,meta.gold):0)+gold;
+ // Ordenssteuer: Nur 60 % des gesammelten Run-Golds fließen in den
+ // Ordensschatz – sonst accumulate das Geld zu schnell (Preis/Geld-Balance).
+ meta.gold=(Number.isFinite(meta.gold)?Math.max(0,meta.gold):0)+Math.floor(gold*.6);
  meta.bestDepth=Math.max(meta.bestDepth||1,receipt.depth);
  player.deathReceipt=receipt;
  player.lastRunGold=gold;
