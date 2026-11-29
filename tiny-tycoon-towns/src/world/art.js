@@ -1,7 +1,7 @@
 // Zeichnung der Weltansicht: Gelände, Wasser, Bäume, Gebäude und Animationen.
 // Reine Canvas-2D-Funktionen ohne DOM-Zugriff. Jede Funktion bekommt den Kontext,
 // den Mittelpunkt einer Kachel auf dem Bildschirm und die Zeit in Sekunden.
-import { HW, HH, toScreen, hash } from './iso.js?v=20261129-schatt1';
+import { HW, HH, toScreen, hash } from './iso.js?v=20261129-alle1';
 
 // ---------- Farbe ----------
 
@@ -181,7 +181,7 @@ function waves(ctx, c, x, y, t, day, fancy = false) {
     ctx.quadraticCurveTo((a.x + b.x) / 2, a.y - 3 + Math.sin(t + i) * 1.5, b.x - off * 6, b.y);
     ctx.stroke();
   }
-  // Neue Grafik (?grafik=neu): eine zweite, langsamere Welle mit Schimmer. Ein Strich je Wasserkachel.
+  // Neue Grafik: eine zweite, langsamere Welle mit Schimmer. Ein Strich je Wasserkachel.
   if (fancy) {
     const off = (t * 0.12 + hash(x, y, 75)) % 1;
     const a = P(c, -0.1, 0.22 - off * 0.3, 0);
@@ -261,7 +261,7 @@ export function drawTile(ctx, x, y, terrain, t, env) {
 // ---------- Gebäude ----------
 
 /** Lichtschein über einem Gebäude in der Dämmerung. */
-/** Weicher Schatten unter einem Gebäude, leicht nach rechts unten (Licht von links oben). Nur mit ?grafik=neu. */
+/** Weicher Schatten unter einem Gebäude, leicht nach rechts unten (Licht von links oben). */
 function softShadow(ctx, c) {
   ctx.save();
   ctx.translate(c.x + 6, c.y + 4);

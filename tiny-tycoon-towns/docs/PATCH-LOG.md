@@ -1490,3 +1490,12 @@ Ereignis ergänzt.
 - Versionswechsel: `20261129-anim1` → `20261129-schatt1` (`node scripts/patch.mjs bump 20261129-schatt1 --from 20261129-anim1 --apply`). Stadtchronik DE und EN ergänzt.
 - Hinweis: Schatten werden in Zeichenreihenfolge gezeichnet. Ein Schatten kann einen früher gezeichneten Nachbarn überdecken. Das ist mit dem Auge zu prüfen.
 - Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
+
+### TTT-0101 – Grafik für alle (Schalter entfernt)
+
+- Entscheidung des Nutzers: Die neue Grafik gilt für alle, nicht nur mit `?grafik=neu`.
+- Umsetzung: `FANCY = true` in `src/world/board.js`, Standard `fancy = true` in `src/world/scene.js`, Beispiel `scripts/bench-render.mjs` ebenfalls auf neu. Der Zusatz in der Adresse hat keine Wirkung mehr. Staubwolke beim Bauen bleibt bei reduzierter Bewegung aus.
+- Kosten: 63 Zeichenbefehle je Bild mehr bei Karte 16×16 (gemessen: 16.818 alt, 16.881 neu).
+- Nachweisgrad: Unit-Tests 203 von 203 grün. Befehlszählung gemessen. **Aussehen im Browser nicht geprüft.** Der Nutzer hat die Vorschau mit `?grafik=neu` gesehen und zugestimmt.
+- Versionswechsel: `20261129-schatt1` → `20261129-alle1`. Stadtchronik DE und EN ergänzt.
+- Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
