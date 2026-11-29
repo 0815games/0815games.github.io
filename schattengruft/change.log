@@ -1,5 +1,28 @@
 # CHANGELOG – Chroniken der Schattengruft
 
+## v0.10.11 – 2026-11-29 – UI/UX-Polish: Barrieren, Fokus & Dunkles-Theme-Optik
+
+- **Barrieren / Barrierefreiheit:** Bisher hatten Buttons nur einen `:hover`-Zustand
+  und keinen Fokus-Ring für die Tastaturnavigation. Jetzt gibt es einen
+  klaren, thema-konsistenten **Gold-Fokus-Ring** (`:focus-visible`) für Buttons,
+  Eingaben und alle interaktiven Elemente — für Maus/Touch unsichtbar, für
+  Tastatur-Nutzer deutlich sichtbar.
+- **Thema-konsistente Scrollbalken:** Statt des OS-Standard-Scrollbalkens
+  zeichnen sich alle Scrollflächen (Seitenleiste, Chronik, Rucksack,
+  Skillbaum, Formulare) in der **Dunklen-Theme-Optik** mit schmalem Track und
+  Gold-Thumb bei Hover ab. Firefox-Fallback via `scrollbar-width/color`.
+- **Deaktivierungs-Feedback:** Deaktivierte Buttons (Kampf-Buttons,
+  Skill-Lernbutton, Tränke) sind jetzt **deutlich ausgegraut**
+  (`opacity`, `cursor:not-allowed`) und **glitzern beim Hover nicht** mehr.
+- **HUD-Balken als Gradienten:** TP/MP/EP-Balken verwenden **sanfte
+  Vertikal-Gradients** (Rot/Blau/Violett) statt flacher Farben und
+  **glattzahlige Wertwechsel** (`transition`) für flüssigere Animationen.
+- **Glutte Übergänge:** Tab-Wechsel, Item-/Klassen-Auswahl, Skill-Knoten und
+  Kampf-Buttons haben jetzt **sanfte Übergänge** für Border/Hintergrund/Schatten.
+- **Test:** Neu: `tests/ui-ux-polish.mjs` prüft Fokus-Ring, Scrollbalken,
+  Deaktivierung, HUD-Gradients und Übergänge. **35/35 Tests grün.**
+- **Version:** v0.10.10 → v0.10.11 (Cache-Revision 10).
+
 ## v0.10.10 – 2026-11-26 – Ladebildschirm, Rüstkammer-Redesign & 3D-Bewegung
 
 - **Ladebildschirm (Aufgabe 1):** Der Titelabschneidungs-Bug ist behoben. Die

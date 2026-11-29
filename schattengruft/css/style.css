@@ -140,3 +140,65 @@ nav button.active{color:#ffd36c;border-color:#c99c42;background:#222739}
   .classes{gap:8px}
   .class{min-height:60px;padding:10px}
 }
+
+/* ============================================================
+   v0.10.11 – UI/UX-Polish: Barrieren, Fokus, Scrollbalken, HUD
+   ============================================================ */
+
+/* 1. Thema-konsistente Scrollbalken (Dunkles Theme) -------------------- */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:#0d0f16}
+::-webkit-scrollbar-thumb{background:#3a4157;border:2px solid #0d0f16;border-radius:999px}
+::-webkit-scrollbar-thumb:hover{background:#c99c42}
+::-webkit-scrollbar-corner{background:#0d0f16}
+*{scrollbar-width:thin;scrollbar-color:#3a4157 #0d0f16}
+
+/* 2. Barrieren / Fokus-Ring für Tastaturnavigation ------------------- */
+/* Bisher hatten Buttons nur :hover – jetzt ein klarer, thema-konsistenter
+   Fokus-Ring (gold) für Maus-/Touch-nutzer unsichtbar, für Tastatur sichtbar. */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role=button]:focus-visible,
+[tabindex]:focus-visible{
+  outline:2px solid #ffe082;
+  outline-offset:2px;
+  box-shadow:0 0 0 3px rgba(201,156,66,.25);
+  transition:box-shadow .15s ease,outline-color .15s ease;
+}
+
+/* 3. Deaktivierte Buttons: klares Feedback, kein hover-Glitzern ------- */
+button:disabled,button[disabled]{
+  opacity:.42;
+  cursor:not-allowed;
+  filter:saturate(.55);
+}
+button:disabled:hover,button[disabled]:hover{
+  border-color:inherit;
+  color:inherit;
+  background:inherit;
+  box-shadow:none;
+  filter:saturate(.55);
+}
+/* Skill-/Lernbutton und Kampf-Buttons besonders明显的 deaktiviert */
+.btn-learn:disabled{opacity:.42}
+.combat-buttons button:disabled{opacity:.42}
+
+/* 4. HUD-Balken: sanfte Gradienten + glatte Wertwechsel --------------- */
+.bars i i{
+  background:linear-gradient(180deg,#e24b55,#c8323b);
+  transition:width .2s ease;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18);
+}
+.bars i i.mana{background:linear-gradient(180deg,#4aa0ec,#2879cf)}
+.bars i i.xp{background:linear-gradient(180deg,#c04ed8,#8e24aa)}
+
+/* 5. Glutte Übergänge für Aktiv-/Hover-Zustände ------------------------ */
+nav button,
+.item,
+.class,
+.skill-node,
+.equip-slot-box,
+.auth-tab,
+.combat-buttons button{transition:border-color .15s ease,background .15s ease,box-shadow .15s ease,color .15s ease}
