@@ -143,3 +143,13 @@ auch über `Network.saveToSlot` in einem Stück. Ein direkter Austausch von Seed
 Position oder Karte vor dem Speichern würde deshalb den Gastspielstand
 überschreiben. Erst ein absturzsicheres, serverseitig geprüftes Konzept für
 getrennte Welt- und Charakterdaten darf den Weltwechsel freigeben.
+
+`src/multiplayer/guest-save.mjs` erprobt die konservative Zusammenführung:
+Der eigene Snapshot behält alle Felder, einschließlich unbekannter neuer
+Weltfelder; nur ausdrücklich aufgelisteter Charakterfortschritt wird übernommen.
+Das Modul ist **nicht ins Spiel eingebunden** und bietet allein weder dauerhafte
+Absturzsicherung noch Host-Synchronisation oder eine Lösung für Permadeath.
+Vor Integration müssen insbesondere der Status persistiert und account-/slot- und
+sitzungsgebunden wiederhergestellt, ausstehende Cloud-Saves atomar geordnet,
+Quest-/Lager-/Händlersemantik sowie Tod und Charakterwechsel geklärt und mit
+realen Clients getestet werden. Das ist keine fertige Gastwelt.
