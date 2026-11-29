@@ -37,7 +37,16 @@ test('Alte Vorschau bleibt auch nach erneuter Einladung verborgen und Sitzungsta
  const end2=end+1000; await set(ref(alice,invite),{sender:'alice',status:'pending',session:'A',expiresAt:end2});
  await set(ref(bob,invite),{sender:'alice',status:'accepted',session:'B',expiresAt:end2});
  await assertFails(get(ref(bob,preview+'/map')));
- await set(ref(alice,'sessions/alice'),{id:'A2',lastSeen:1}); await assertFails(set(ref(alice,preview),sample(end2)));
+ await set(ref(alice,'sessions/alice'),{id:'A2',lastSeen:1}); await assertFails(get(ref(bob,preview+'/map'))); await assertFails(set(ref(alice,preview),sample(end2)));
  await assertSucceeds(set(ref(alice,preview),{...sample(end2),session:'A2'}));
+ await assertSucceeds(get(ref(bob,preview+'/map')));
+});
+
+
+test('Ein veralteter Kartenausschnitt darf nicht mehr gelesen werden',async()=>{
+ const end=Date.now()+60000; await accepted(end);
+ await env.withSecurityRulesDisabled(async ctx=>set(ref(ctx.database(),preview),{...sample(end),updatedAt:Date.now()-31000}));
+ await assertFails(get(ref(bob,preview+'/map')));
+ await assertSucceeds(set(ref(alice,preview),sample(end)));
  await assertSucceeds(get(ref(bob,preview+'/map')));
 });
