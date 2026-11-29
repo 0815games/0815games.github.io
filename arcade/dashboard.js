@@ -2,8 +2,26 @@
 
 (() => {
   const board = document.getElementById('atlas-board');
+  if (!board) return;
+
   const worlds = [...board.querySelectorAll('.world-node')];
+  const themeButtons = [...document.querySelectorAll('[data-atlas-theme-choice]')];
+  const themes = new Set(['atlas', 'orbit', 'field']);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function setTheme(theme, persist = true) {
+    if (!themes.has(theme)) theme = 'atlas';
+    document.body.dataset.atlasTheme = theme;
+    themeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.atlasThemeChoice === theme)));
+    if (persist) {
+      try { localStorage.setItem('0815-atlas-theme', theme); } catch {}
+    }
+  }
+
+  let savedTheme = 'atlas';
+  try { savedTheme = localStorage.getItem('0815-atlas-theme') || savedTheme; } catch {}
+  setTheme(savedTheme, false);
+  themeButtons.forEach(button => button.addEventListener('click', () => setTheme(button.dataset.atlasThemeChoice)));
 
   function focusWorld(world) {
     board.dataset.focus = world.dataset.world;

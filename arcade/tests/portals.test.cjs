@@ -16,11 +16,14 @@ assert.equal((html.match(/class="world-node world-/g) || []).length, 4, 'alle vi
 assert.ok(!/<iframe\b/i.test(html), 'Spiele werden direkt geöffnet und nicht eingebettet');
 assert.ok(!fs.existsSync(path.join(root, '2')), 'die frühere Testversion /2 ist entfernt');
 assert.ok(!html.includes('/2/'), 'die Startseite verweist nicht mehr auf eine separate Testversion');
-assert.match(html, /data-dashboard-version="4\.0\.0"/);
+assert.match(html, /data-dashboard-version="4\.1\.0"/);
 assert.match(html, /<title>0815 Games — Spielwelten-Atlas<\/title>/);
-assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=4\.0\.0"/);
-assert.match(html, /arcade\/dashboard\.css\?v=4\.0\.0/);
-assert.match(html, /arcade\/dashboard\.js\?v=4\.0\.0/);
+assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=4\.1\.0"/);
+assert.match(html, /arcade\/dashboard\.css\?v=4\.1\.0/);
+assert.match(html, /arcade\/dashboard\.js\?v=4\.1\.0/);
+assert.match(html, /data-atlas-theme="atlas"/);
+assert.equal((html.match(/data-atlas-theme-choice=/g) || []).length, 3, 'oben rechts stehen drei Designvarianten zum Umschalten');
+for (const theme of ['atlas', 'orbit', 'field']) assert.ok(html.includes(`data-atlas-theme-choice="${theme}"`), `Designvariante ${theme} ist auswählbar`);
 assert.ok(!html.includes('mobile-fullscreen.css'));
 assert.ok(!html.includes('href=""'), 'keine leeren Stylesheet-Links');
 assert.match(html, /id="atlas-board"/);
@@ -48,11 +51,15 @@ assert.match(css, /pointer:coarse/);
 assert.match(css, /prefers-reduced-motion:reduce/);
 assert.match(css, /\.world-node:hover/);
 assert.match(css, /\.atlas-board\.is-launching/);
+assert.match(css, /body\[data-atlas-theme="orbit"\]/);
+assert.match(css, /body\[data-atlas-theme="field"\]/);
 assert.match(css, /route-arrive/);
 assert.match(css, /url\('\.\.\/IronPath\/assets\/fonts\/black-ops-one\.woff2'\)/);
 assert.ok(fs.existsSync(path.join(root, 'IronPath/assets/fonts/black-ops-one.woff2')));
 assert.match(source, /route-\$\{world\.dataset\.world\}/);
 assert.match(source, /window\.location\.assign/);
+assert.match(source, /data-atlas-theme-choice/);
+assert.match(source, /localStorage\.setItem\('0815-atlas-theme'/);
 assert.match(source, /prefers-reduced-motion/);
 assert.match(source, /navigator\.serviceWorker\.register\('\.\/sw\.js'/);
 
@@ -76,11 +83,11 @@ for (const iconPath of ['arcade/icons/apple-touch-icon.png', 'arcade/icons/favic
   assert.ok(fs.existsSync(path.join(root, iconPath)), `iOS-/Browser-Icon vorhanden: ${iconPath}`);
 }
 
-assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}4\.0\.0`/);
-assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=4\.0\.0/);
-assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=4\.0\.0/);
+assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}4\.1\.0`/);
+assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=4\.1\.0/);
+assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=4\.1\.0/);
 assert.ok(!serviceWorker.includes('mobile-fullscreen.css'));
 assert.match(serviceWorker, /\.\/IronPath\/assets\/fonts\/black-ops-one\.woff2/);
 assert.match(serviceWorker, /\.\/arcade\/art\/schattengruft-artwork\.jpg/);
 assert.match(serviceWorker, /caches\.open\(CACHE_NAME\)/);
-console.log('Dashboard-Tests bestanden: Atlas-Routen, vier direkte Spiele, responsive Ansicht und PWA-Shell.');
+console.log('Dashboard-Tests bestanden: vier Atlas-Welten, drei umschaltbare Designs, responsive Ansicht und PWA-Shell.');
