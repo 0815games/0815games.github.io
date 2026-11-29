@@ -29,7 +29,25 @@ function setup(){queueMicrotask(()=>{
  const display=document.createElement('div');display.id='combat-display';
  function unit(side){const box=document.createElement('div');box.className='battle-unit';box.innerHTML=`<h3></h3><canvas width="112" height="112" aria-hidden="true"></canvas><span class="battle-label hp-label"></span><div class="battle-meter"><span></span></div>${side==='hero'?'<span class="battle-label mp-label"></span><div class="battle-meter mana"><span></span></div>':''}<div class="battle-values"></div>${side==='enemy'?'<span class="battle-defeat-label" role="status" hidden>Besiegt</span>':''}`;display.append(box);return box;}
  const hero=unit('hero'),enemy=unit('enemy');el('combat-info').after(display);
- const fx=createBattleFX(combat);let busy=false,closing=false,shownMonster=null,ticket=null,unlockTimer=null,animTimers=[];
+ const domFx=createBattleFX(combat);
+ // 3D-Kampf: Die DOM-Effekte (battle-fx) verankern an den 2D-Kampf-Porträts,
+ // die im 3D-Kampf nicht auf der Bühne liegen. In der 3D-Ansicht werden die
+ // Kampf-Effekte stattdessen als 3D-Partikel/Wellen/Text auf die Bühne rendert
+ // (Renderer.combat*). Der Wrapper entscheidet pro Aufruf dynamisch.
+ const r3d=()=>window.__rpg?.renderer;
+ const threeD=()=>!!r3d()?.world3d?.active;
+ const fx={
+  clear:()=>domFx.clear(),
+  later:(fn,ms)=>domFx.later(fn,ms),
+  react:(box,hero)=>{if(!threeD())domFx.react(box,hero)},
+  slash:(...a)=>{if(threeD()){const m=state.activeMonster;if(m)r3d().combatSlash(m.x,m.y);return}domFx.slash(...a)},
+  hit:(pos,color)=>{if(threeD()){const m=state.activeMonster;if(m)r3d().combatHit(m.x,m.y,color);return}domFx.hit(pos,color)},
+  heal:(...a)=>{if(threeD()){const p=state.player;if(p)r3d().combatHeal(p.x,p.y);return}domFx.heal(...a)},
+  projectile:(...a)=>{if(threeD()){const p=state.player,m=state.activeMonster;if(p&&m)r3d().combatProjectile(p.x,p.y,m.x,m.y);return}domFx.projectile(...a)},
+  escape:(...a)=>{if(threeD()){const p=state.player;if(p)r3d().combatEscape(p.x,p.y);return}domFx.escape(...a)},
+  number:(text,pos,color)=>{if(threeD()){const t=String(text);if(/^(KRIT -|-)\d/.test(t))return;const p=state.player,m=state.activeMonster;const who=/TP|MP/i.test(t)?p:(/FLUCHT/i.test(t)?p:m);r3d().text(t,who?who.x:0,who?who.y:0,color);return}domFx.number(text,pos,color)}
+ };
+ let busy=false,closing=false,shownMonster=null,ticket=null,unlockTimer=null,animTimers=[];
  function clearAnims(){for(const timer of animTimers)clearTimeout(timer);animTimers=[];for(const box of [hero,enemy])box.removeAttribute('data-anim');}
  function animate(box,kind,delay=0){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const run=()=>{if(!box.isConnected)return;box.removeAttribute('data-anim');void box.offsetWidth;box.setAttribute('data-anim',kind);if(kind!=='death')animTimers.push(setTimeout(()=>box.removeAttribute('data-anim'),240));};if(delay)animTimers.push(setTimeout(run,delay));else run();}
  function animateDeath(box){if(!box.isConnected)return;box.removeAttribute('data-anim');void box.offsetWidth;box.setAttribute('data-anim','death');}

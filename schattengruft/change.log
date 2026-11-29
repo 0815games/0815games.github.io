@@ -1,5 +1,30 @@
 # CHANGELOG – Chroniken der Schattengruft
 
+## v0.10.9 – 2026-11-26 – Kämpfe in 3D: Kampf-Effekte auf der Bühne
+
+- **Kämpfe vollständig in 3D:** Die 3D-Kampfbühne (Held links, Gegner rechts,
+  Kamera-Zoom, Effekt-Verschiebung auf die Bühnenplätze) war bereits
+  implementiert. Bisher wurden die Kampf-Effekte aber als **DOM-Animationen an
+  den 2D-Kampf-Porträts** gezeichnet – im 3D-Kampf lagen sie nicht auf der
+  Bühne und Schadzahlen erschienen doppelt (einmal via `gfx.text` auf der Bühne,
+  einmal als DOM-Zahl am Porträt).
+- **Behebung:** Neue **3D-Kampf-Effekte** im Renderer (`combatSlash`,
+  `combatHit`, `combatHeal`, `combatEscape`, `combatProjectile`, `combatGlyph`),
+  die die bestehende 3D-Effekt-Pipeline nutzen (Partikel/Wellen/Text) und so
+  auf die Bühnenplätze verschoben werden:
+  - `combat-effects.js`: dynamischer `fx`-Wrapper lenkt Slash/Hit/Heil/
+    Flucht/Projectile im 3D-Kampf an die Renderer-Methoden (mit Tile-Koordinaten
+    von Held/Gegner); Schadenszahlen werden nicht doppelt angezeigt, Wertzahlen
+    (+TP/+MP/Flucht) via `text()` auf die Bühne gesetzt.
+  - `ability-animations.js`: Fähigkeitsglyphen (Power Strike, Frost Bolt,
+    Arkanschild, etc.) werden im 3D-Kampf als `combatGlyph` auf die Bühne
+    gezeichnet statt als DOM-Glyphe am Porträt.
+- **2D-Kampf unberührt:** Ist die 3D-Ansicht aus, bleibt die bewährte
+  DOM-battle-fx-Animation an den Porträts erhalten.
+- **Test:** Neu: `tests/combat-3d-effects.mjs` prüft die Renderer-Methoden und
+  die 3D-Verdrahtung in beiden Systemen.
+- **Version:** v0.10.8 → v0.10.9 (Cache-Revision 8).
+
 ## v0.10.8 – 2026-11-26 – Dungeons und Welt komplett in 3D: thementypische Umgebung
 
 - **Jedes Dungeon bekommt eine vollständige, thementypische 3D-Umgebung:**
