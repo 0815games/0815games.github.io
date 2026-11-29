@@ -723,7 +723,14 @@ export function createThemeDetails(T,scene){
  const rune=material(0xcfabea,0x492366);
  const altar=material(0x6b6f74);
  const altarTrim=material(0x8a8677);
+ const bone=material(0xcfc9b8);
+ const stone=material(0x8d8f93);
+ const obsidian=material(0x3a2f45);
+ const spore=material(0xbfa0e0,0x5a3a7a);
+ const ember=material(0xffcf6b,0xa13512);
+ const frost=material(0xd6f2ff,0x153547);
  const pools=[];
+ const flickers=[hot,ember,spore,rune];
 
  function mesh(parent,index,mat,x,y,z,sx,sy,sz){
   const m=new T.Mesh(geos[index],mat);
@@ -732,6 +739,51 @@ export function createThemeDetails(T,scene){
   m.castShadow=index!==2;
   parent.add(m);
   return m;
+ }
+
+ // Signaturhafte Umgebung pro Dungeon. Jede Karte bekommt ein eigenständiges,
+ // thementypisches Cluster-Motiv (mehrere Meshes), statt nur einem Objekt.
+ // Verwendet nur Box/Octahedron/Ring – bleibt im Test-Mock geladen.
+ function buildTheme(key,g){
+  if(key==='katakomben'){
+   // Sarkophag (Basis + Deckel) + Knochenhaufen + Fackel.
+   mesh(g,0,altar,0,.07,0,.42,.15,.28);
+   mesh(g,0,altarTrim,0,.16,0,.46,.04,.3);
+   mesh(g,1,bone,.15,.02,.05,.07,.07,.07);
+   mesh(g,0,bone,-.13,.015,-.1,.12,.03,.08);
+   mesh(g,0,stone,-.02,.09,.12,.02,.18,.02);
+   mesh(g,1,ember,-.02,.22,.12,.06,.06,.06);
+  }else if(key==='pilzwald'){
+   // Riesenpilz + kleiner Pilz + glühende Spore + umgestürzter Stamm.
+   mesh(g,0,stem,0,.10,0,.035,.20,.035);
+   mesh(g,1,cap,0,.21,0,.15,.07,.15);
+   mesh(g,0,stem,.13,.06,.07,.025,.12,.025);
+   mesh(g,1,cap,.13,.13,.07,.09,.045,.09);
+   mesh(g,1,spore,-.12,.17,-.06,.035,.035,.035);
+   mesh(g,0,stem,-.14,.015,.1,.16,.03,.05);
+  }else if(key==='frostgruft'){
+   // Eispilz + Eiszapfen + Frostballen.
+   mesh(g,0,stone,0,.11,0,.05,.22,.05);
+   mesh(g,1,ice,0,.24,0,.07,.24,.08);
+   mesh(g,1,frost,.12,.08,.05,.04,.16,.04);
+   mesh(g,1,ice,-.13,.025,-.08,.06,.05,.06);
+   mesh(g,1,frost,.05,.02,-.14,.04,.04,.04);
+  }else if(key==='feuerschrein'){
+   // Braser mit Flamme + Lava-Ring + Obsidian-Pfeiler.
+   mesh(g,0,stone,0,.03,0,.10,.06,.10);
+   mesh(g,1,hot,0,.08,0,.10,.05,.10);
+   mesh(g,1,ember,0,.13,0,.06,.07,.06);
+   mesh(g,2,hot,-.12,.005,.08,1,1,1);
+   mesh(g,0,obsidian,.14,.10,-.04,.05,.20,.05);
+   mesh(g,1,hot,.14,.22,-.04,.05,.05,.05);
+  }else if(key==='schattenarena'){
+   // Runenpfeiler + schwebende Rune + Arena-Stumpf.
+   mesh(g,0,stone,0,.11,0,.06,.22,.06);
+   mesh(g,2,rune,0,.012,0,1,1,1);
+   mesh(g,1,rune,0,.22,0,.05,.05,.05);
+   mesh(g,0,stone,.14,.04,.1,.12,.08,.12);
+   mesh(g,2,rune,.14,.012,.1,1,1,1);
+  }
  }
 
  for(let i=0;i<16;i++){
@@ -749,72 +801,26 @@ export function createThemeDetails(T,scene){
    views[key]=g;
   }
 
-  mesh(
-   views.pilzwald,0,stem,
-   0,.10,0,.035,.20,.035
-  );
-  mesh(
-   views.pilzwald,1,cap,
-   0,.21,0,.15,.07,.15
-  );
-  mesh(
-   views.pilzwald,0,stem,
-   .13,.06,.07,.025,.12,.025
-  );
-  mesh(
-   views.pilzwald,1,cap,
-   .13,.13,.07,.09,.045,.09
-  );
-
-  mesh(
-   views.frostgruft,1,ice,
-   0,.19,0,.07,.24,.08
-  );
-  mesh(
-   views.frostgruft,1,ice,
-   .12,.09,.05,.05,.13,.05
-  ).rotation.z=-.3;
-
-  for(let j=0;j<3;j++){
-   const crack=mesh(
-    views.feuerschrein,0,hot,
-    (j-1)*.10,.012,j*.06,
-    .15,.012,.025
-   );
-   crack.rotation.y=j%2?.55:-.45;
-   crack.castShadow=false;
-  }
-
-  const ring=mesh(
-   views.schattenarena,2,rune,
-   .05,.015,.05,1,1,1
-  );
-  ring.rotation.x=-Math.PI/2;
-
-  mesh(
-   views.schattenarena,0,rune,
-   .05,.017,.05,.018,.012,.18
-  ).castShadow=false;
-
-  // Katakomben-Altar: Sarkophag-Fragment (Basis + Deckplatte).
-  mesh(
-   views.katakomben,0,altar,
-   0,.07,0,.42,.15,.28
-  );
-  mesh(
-   views.katakomben,0,altarTrim,
-   0,.16,0,.46,.04,.3
-  );
+   for(const key of[
+    'katakomben','pilzwald','frostgruft',
+    'feuerschrein','schattenarena'
+   ]){
+    buildTheme(key,views[key]);
+   }
 
   node.visible=false;
   pools.push({node,views});
  }
 
  let closed=false;
+ let tick=0;
 
  return {
   update(w,p,profile,stageTiles=null){
    if(closed)return;
+   tick=(tick+1)%1000;
+   const flicker=.45+.5*Math.abs(Math.sin(tick*.12));
+   for(const m of flickers)m.emissiveIntensity=flicker;
 
    const key=theme3D(w.theme).key;
    const sites=themeDetailSites(
