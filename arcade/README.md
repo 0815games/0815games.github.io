@@ -1,16 +1,12 @@
-# 0815 Games — Spielkacheln 3.7.0
+# 0815 Games — Spielwelten-Atlas 4.1.0
 
-Die Startseite zeigt ausschließlich die vier Spielkacheln: Pipboy3003, Tiny Tycoon Towns, IronPath und Schattengruft. Die Schattengruft-Kachel und das App-Icon haben eigens gestaltete Artwork.
+Die Startseite ist ein interaktiver Atlas mit vier direkt erreichbaren Spielwelten: Pipboy3003, Tiny Tycoon Towns, IronPath und Schattengruft. Oben rechts lässt sich zwischen drei Looks umschalten: Kartenatlas, leuchtende Orbitportale und Expeditionskarte auf Papier. Die Auswahl bleibt lokal im Browser gespeichert.
 
-- Desktop: vier Spielkarten passen sich an die Browserbreite an; in niedrigen Fenstern werden Artwork und Abstände kompakter, damit das Grid in der Höhe bleibt.
-- Experimentelle Alternative `/2/`: zusammenhängender Spielwelten-Atlas mit vier direkt anklickbaren Zielen und leuchtenden Routen; dieser Pfad dient dem Live-Test auf echten Mobilgeräten.
-- Mobil: Portrait und Landscape werden unterstützt. Jede Spielkachel ist randlos im Vollbild; Landscape auf Touch-Geräten wird auch bei breiter Viewport-Auflösung als Mobile-Ansicht erkannt.
-- Hoch/runter wischen bewegt die aktuelle Szene mit einem weicheren, synchronisierten Übergang aus dem Bildschirm; bei schnellen Folgeeingaben wird der Wechsel sauber fortgesetzt statt abgebrochen. Kein Seiten-Scroll.
-- Die Spielnamen stehen direkt auf dem Artwork und greifen jeweils den Look des Spiels auf: grünes Terminal, farbenfrohes Tycoon-Logo, militärische Iron-Path-Schrift und düster-goldene Schattengruft-Serife. Tiny Tycoon Towns erhält einen passenden grünen Fade statt eines dunklen Balkens am Übergang zum Infotext.
-- Pfeiltasten, WASD, Vor/Zurück und direkte Punktauswahl bleiben verfügbar; Enter/Leertaste startet das Spiel.
-- iOS-Web-App-Metadaten, Apple-Touch-Icon, SVG/PNG/ICO-Favicons, Safari-Pinned-Tab-Icon und Manifest mit passenden Icons und Spiel-Kurzbefehlen.
-- Root-Service-Worker cached Dashboard, Icons und Karten-Artwork offline. Die Spiele selbst benötigen weiterhin ihre normalen Netzwerkverbindungen.
+- Desktop: alle vier Regionen und der Atlas sind gleichzeitig sichtbar. Hover oder Tastaturfokus hebt eine Welt und ihre Route hervor.
+- Mobil: dasselbe Atlas-Konzept passt sich an Portrait und Landscape an; alle vier Ziele bleiben direkt antippbar.
+- Beim Start leuchtet die Route kurz auf. Bei reduzierter Bewegungseinstellung wird die Übergangsanimation übersprungen.
+- iOS-Web-App-Metadaten, Apple-Touch-Icon, Favicons und Manifest bleiben aktiv.
+- Der Root-Service-Worker cached Atlas, Schrift und Artwork für Offline-Zugriff. Die Spiele selbst benötigen weiterhin ihre normalen Netzwerkverbindungen.
 - Installation auf iPhone/iPad: in Safari öffnen → Teilen → „Zum Home-Bildschirm“.
-- Keine zusätzliche Überschrift, Intro-Kopie, Markenleiste oder Fußzeile.
-- Jede Karte startet das Spiel direkt; Spiele werden nicht in iframes geladen.
+- Keine separate Testversion unter `/2/`; der Spielwelten-Atlas ist jetzt das normale Dashboard.
 - Tests: `node arcade/tests/portals.test.cjs`.

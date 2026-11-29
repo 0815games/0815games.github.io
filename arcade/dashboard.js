@@ -1,136 +1,60 @@
 'use strict';
 
 (() => {
-  const grid = document.getElementById('game-grid');
-  if (!grid) return;
+  const board = document.getElementById('atlas-board');
+  if (!board) return;
 
-  const cards = [...grid.querySelectorAll('[data-game-card]')];
-  const choices = [...document.querySelectorAll('[data-game-select]')];
-  const counter = document.getElementById('switch-count');
-  const mobile = matchMedia('(max-width: 640px), (orientation: landscape) and (max-height: 900px) and (pointer: coarse)');
-  const motionClasses = ['slide-out-up', 'slide-out-down', 'slide-in-from-top', 'slide-in-from-bottom'];
-  let active = null;
-  let transitionTimer = null;
-  let transitioning = false;
-  let pendingSelection = null;
-  let pendingFocusGame = false;
-  let touchStart = null;
+  const worlds = [...board.querySelectorAll('.world-node')];
+  const themeButtons = [...document.querySelectorAll('[data-atlas-theme-choice]')];
+  const themes = new Set(['atlas', 'orbit', 'field']);
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-  function updateControls() {
-    choices.forEach((button, index) => button.setAttribute('aria-pressed', String(index === active)));
-    counter.textContent = `${String(active + 1).padStart(2, '0')} / ${String(cards.length).padStart(2, '0')}`;
-  }
-
-  function settleTransition() {
-    if (transitionTimer !== null) clearTimeout(transitionTimer);
-    transitionTimer = null;
-    transitioning = false;
-    cards.forEach((card, index) => {
-      card.classList.remove(...motionClasses);
-      card.classList.toggle('is-selected', index === active);
-    });
-
-    const queued = pendingSelection;
-    const focusQueued = pendingFocusGame;
-    pendingSelection = null;
-    pendingFocusGame = false;
-    if (queued !== null && queued !== active) select(queued, focusQueued);
-    else if (focusQueued) cards[active].querySelector('.card-link').focus({preventScroll: true});
-  }
-
-  function select(index, focusGame = false) {
-    const next = (index + cards.length) % cards.length;
-    if (transitioning) {
-      pendingSelection = next;
-      pendingFocusGame ||= focusGame;
-      return;
+  function setTheme(theme, persist = true) {
+    if (!themes.has(theme)) theme = 'atlas';
+    document.body.dataset.atlasTheme = theme;
+    themeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.atlasThemeChoice === theme)));
+    if (persist) {
+      try { localStorage.setItem('0815-atlas-theme', theme); } catch {}
     }
+  }
 
-    if (active === null) {
-      active = next;
-      cards.forEach((card, i) => card.classList.toggle('is-selected', i === active));
-      updateControls();
-    } else if (next !== active) {
-      const previous = active;
-      const forwardSteps = (next - previous + cards.length) % cards.length;
-      const backwardSteps = (previous - next + cards.length) % cards.length;
-      const direction = forwardSteps <= backwardSteps ? 1 : -1;
+  let savedTheme = 'atlas';
+  try { savedTheme = localStorage.getItem('0815-atlas-theme') || savedTheme; } catch {}
+  setTheme(savedTheme, false);
+  themeButtons.forEach(button => button.addEventListener('click', () => setTheme(button.dataset.atlasThemeChoice)));
 
-      if (mobile.matches) {
-        const outgoing = cards[previous];
-        const incoming = cards[next];
-        transitioning = true;
-        outgoing.classList.add(direction > 0 ? 'slide-out-up' : 'slide-out-down');
-        incoming.classList.add('is-selected', direction > 0 ? 'slide-in-from-bottom' : 'slide-in-from-top');
-        active = next;
-        transitionTimer = setTimeout(settleTransition, 1000);
-      } else {
-        active = next;
-        cards.forEach((card, i) => card.classList.toggle('is-selected', i === active));
+  function focusWorld(world) {
+    board.dataset.focus = world.dataset.world;
+    board.querySelectorAll('.route').forEach(route => route.classList.remove('is-lit'));
+    board.querySelector(`.route-${world.dataset.world}`)?.classList.add('is-lit');
+  }
+
+  worlds.forEach(world => {
+    world.addEventListener('pointerenter', () => focusWorld(world));
+    world.addEventListener('focus', () => focusWorld(world));
+    world.addEventListener('pointerleave', () => {
+      if (!world.matches(':focus')) {
+        delete board.dataset.focus;
+        board.querySelector('.route.is-lit')?.classList.remove('is-lit');
       }
-      updateControls();
-    }
-
-    if (focusGame) cards[active].querySelector('.card-link').focus({preventScroll: true});
-  }
-
-  function launchSelected() {
-    cards[active].querySelector('.card-link').click();
-  }
-
-  grid.dataset.mobileReady = 'true';
-  grid.addEventListener('animationend', event => {
-    if (event.target.matches('[data-game-card]') && event.animationName.startsWith('mobile-slide-in-')) settleTransition();
+    });
+    world.addEventListener('blur', () => {
+      if (!board.querySelector('.world-node:focus')) {
+        delete board.dataset.focus;
+        board.querySelector('.route.is-lit')?.classList.remove('is-lit');
+      }
+    });
+    world.addEventListener('click', event => {
+      if (event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      focusWorld(world);
+      world.classList.add('is-launching');
+      board.classList.add('is-launching');
+      window.setTimeout(() => window.location.assign(world.href), reducedMotion.matches ? 0 : 380);
+    });
   });
-  choices.forEach((button, index) => button.addEventListener('click', () => select(index)));
-  document.getElementById('previous-game').addEventListener('click', () => select(active - 1));
-  document.getElementById('next-game').addEventListener('click', () => select(active + 1));
-
-  grid.addEventListener('touchstart', event => {
-    const touch = event.touches[0];
-    touchStart = {x: touch.clientX, y: touch.clientY};
-  }, {passive: true});
-  grid.addEventListener('touchend', event => {
-    if (!touchStart) return;
-    const dx = event.changedTouches[0].clientX - touchStart.x;
-    const dy = event.changedTouches[0].clientY - touchStart.y;
-    touchStart = null;
-    if (mobile.matches && Math.abs(dy) > 48 && Math.abs(dy) > Math.abs(dx) * 1.3) select(active + (dy < 0 ? 1 : -1));
-  }, {passive: true});
-  grid.addEventListener('touchcancel', () => { touchStart = null; }, {passive: true});
-
-  document.addEventListener('keydown', event => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const target = event.target;
-    if (target.closest('input,textarea,select,[contenteditable="true"]')) return;
-
-    const key = event.key.toLowerCase();
-    const previous = ['arrowleft', 'arrowup', 'a', 'w'].includes(key);
-    const next = ['arrowright', 'arrowdown', 'd', 's'].includes(key);
-    if (previous || next) {
-      event.preventDefault();
-      select(active + (next ? 1 : -1), true);
-      return;
-    }
-
-    if (event.key === 'Enter' && !target.closest('a,button')) {
-      event.preventDefault();
-      launchSelected();
-      return;
-    }
-
-    if ((event.code === 'Space' || event.key === ' ') && !target.closest('button')) {
-      event.preventDefault();
-      if (target.closest('a')) target.closest('a').click();
-      else launchSelected();
-    }
-  });
-
-  select(0);
 
   if ('serviceWorker' in navigator && window.isSecureContext) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }, {once: true});
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}), {once: true});
   }
 })();

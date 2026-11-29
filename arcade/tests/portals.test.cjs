@@ -5,55 +5,71 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'arcade/dashboard.css'), 'utf8');
-const mobileCss = fs.readFileSync(path.join(root, 'arcade/mobile-fullscreen.css'), 'utf8');
 const source = fs.readFileSync(path.join(root, 'arcade/dashboard.js'), 'utf8');
 const games = JSON.parse(fs.readFileSync(path.join(root, 'arcade/games.json'), 'utf8'));
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
 const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-const v2Html = fs.readFileSync(path.join(root, '2/index.html'), 'utf8');
-const v2Css = fs.readFileSync(path.join(root, '2/dashboard.css'), 'utf8');
-const atlasJs = fs.readFileSync(path.join(root, '2/atlas.js'), 'utf8');
 
-assert.equal(games.length, 4, 'die Spielzentrale enthält genau vier Titel');
+assert.equal(games.length, 4, 'der Atlas enthält genau vier Spielwelten');
 assert.deepEqual(games.map(game => game.id), ['pipboy', 'tiny-tycoon-towns', 'ironpath', 'schattengruft']);
-assert.ok(!/<iframe\b/i.test(html), 'Spiele werden nicht in eingebetteten Frames geladen');
-assert.ok(!source.includes('createElement(\'iframe\')'));
-assert.match(html, /data-dashboard-version="3\.7\.0"/);
-assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=3\.7\.0"/);
-assert.match(html, /arcade\/mobile-fullscreen\.css\?v=3\.7\.0/);
-assert.ok(!/<iframe\b/i.test(v2Html), 'die alternative Auswahl nutzt direkte Spiel-Links statt iframes');
-assert.equal((v2Html.match(/class="world-node world-/g) || []).length, 4, 'der Spielwelten-Atlas zeigt alle vier erreichbaren Orte');
-assert.match(v2Html, /atlas\.js\?v=3\.0\.0/);
-assert.match(v2Html, /atlas-routes/);
-for (const world of ['pipboy', 'towns', 'iron', 'crypt']) assert.ok(v2Html.includes(`data-world="${world}"`), `Atlas-Ziel ${world} hat eine Routenkennung`);
-assert.match(v2Css, /atlas-board\.is-launching/);
-assert.match(v2Css, /route-arrive/);
-assert.match(atlasJs, /window\.location\.assign/);
-assert.match(atlasJs, /prefers-reduced-motion/);
-for (const art of ['../PipBoy3000/assets/vault-eingang.jpg', '../tiny-tycoon-towns/icons/town.png', '../IronPath/assets/command-horizon.jpg', '../arcade/art/schattengruft-artwork.jpg']) {
-  assert.ok(fs.existsSync(path.resolve(root, '2', art)), `V2-Karten-Artwork erreichbar: ${art}`);
-}
-assert.ok(v2Html.includes('href="../PipBoy3000/index.html"'));
-assert.ok(v2Html.includes('href="../tiny-tycoon-towns/index.html"'));
-assert.ok(v2Html.includes('href="../IronPath/index.html"'));
-assert.ok(v2Html.includes('href="../schattengruft/index.html"'));
-assert.match(v2Css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
-assert.match(v2Css, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
-assert.match(v2Css, /orientation:landscape/);
+assert.equal((html.match(/class="world-node world-/g) || []).length, 4, 'alle vier Atlas-Orte sind direkt auswählbar');
+assert.ok(!/<iframe\b/i.test(html), 'Spiele werden direkt geöffnet und nicht eingebettet');
+assert.ok(!fs.existsSync(path.join(root, '2')), 'die frühere Testversion /2 ist entfernt');
+assert.ok(!html.includes('/2/'), 'die Startseite verweist nicht mehr auf eine separate Testversion');
+assert.match(html, /data-dashboard-version="4\.1\.0"/);
+assert.match(html, /<title>0815 Games — Spielwelten-Atlas<\/title>/);
+assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=4\.1\.0"/);
+assert.match(html, /arcade\/dashboard\.css\?v=4\.1\.0/);
+assert.match(html, /arcade\/dashboard\.js\?v=4\.1\.0/);
+assert.match(html, /data-atlas-theme="atlas"/);
+assert.equal((html.match(/data-atlas-theme-choice=/g) || []).length, 3, 'oben rechts stehen drei Designvarianten zum Umschalten');
+for (const theme of ['atlas', 'orbit', 'field']) assert.ok(html.includes(`data-atlas-theme-choice="${theme}"`), `Designvariante ${theme} ist auswählbar`);
+assert.ok(!html.includes('mobile-fullscreen.css'));
+assert.ok(!html.includes('href=""'), 'keine leeren Stylesheet-Links');
+assert.match(html, /id="atlas-board"/);
+assert.match(html, /class="atlas-routes"/);
+assert.match(html, /class="atlas-hub"/);
 assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
 assert.match(html, /rel="apple-touch-icon" sizes="180x180"/);
+
+const worlds = ['pipboy', 'towns', 'iron', 'crypt'];
+for (const world of worlds) {
+  assert.ok(html.includes(`data-world="${world}"`), `${world} ist als Atlas-Ziel markiert`);
+  assert.ok(html.includes(`class="route route-${world}"`), `${world} hat eine eigene SVG-Route`);
+}
+for (const game of games) {
+  assert.ok(fs.existsSync(path.join(root, game.path)), `Spiel vorhanden: ${game.path}`);
+  assert.ok(fs.existsSync(path.join(root, game.image)), `Artwork vorhanden: ${game.image}`);
+  assert.ok(html.includes(`href="${game.path}"`), `Spiel ist direkt verlinkt: ${game.path}`);
+  assert.ok(html.includes(`src="${game.image}"`), `Artwork ist im Atlas eingebunden: ${game.image}`);
+}
+
+assert.match(css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+assert.match(css, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+assert.match(css, /orientation:landscape/);
+assert.match(css, /pointer:coarse/);
+assert.match(css, /prefers-reduced-motion:reduce/);
+assert.match(css, /\.world-node:hover/);
+assert.match(css, /\.atlas-board\.is-launching/);
+assert.match(css, /body\[data-atlas-theme="orbit"\]/);
+assert.match(css, /body\[data-atlas-theme="field"\]/);
+assert.match(css, /route-arrive/);
+assert.match(css, /url\('\.\.\/IronPath\/assets\/fonts\/black-ops-one\.woff2'\)/);
+assert.ok(fs.existsSync(path.join(root, 'IronPath/assets/fonts/black-ops-one.woff2')));
+assert.match(source, /route-\$\{world\.dataset\.world\}/);
+assert.match(source, /window\.location\.assign/);
+assert.match(source, /data-atlas-theme-choice/);
+assert.match(source, /localStorage\.setItem\('0815-atlas-theme'/);
+assert.match(source, /prefers-reduced-motion/);
+assert.match(source, /navigator\.serviceWorker\.register\('\.\/sw\.js'/);
+
 assert.equal(manifest.name, '0815 Games');
 assert.equal(manifest.display, 'standalone');
 assert.equal(manifest.start_url, './');
 assert.equal(manifest.scope, './');
 assert.equal(manifest.icons.length, 3, 'Manifest enthält 192px-, 512px- und Maskable-Icons');
-assert.equal(manifest.shortcuts.length, 4, 'Manifest-Kurzbefehle verlinken alle vier Spiele');
-assert.match(serviceWorker, /caches\.open\(CACHE_NAME\)/);
-assert.match(serviceWorker, /\.\/arcade\/art\/schattengruft-artwork\.jpg/);
-assert.match(serviceWorker, /\.\/arcade\/mobile-fullscreen\.css\?v=3\.7\.0/);
-assert.match(serviceWorker, /\.\/IronPath\/assets\/fonts\/black-ops-one\.woff2/);
-assert.ok(fs.existsSync(path.join(root, 'IronPath/assets/fonts/black-ops-one.woff2')));
-assert.match(source, /serviceWorker\.register\('\.\/sw\.js'/);
+assert.equal(manifest.shortcuts.length, 4, 'Manifest-Kurzbefehle verlinken alle Spiele');
+assert.deepEqual(manifest.shortcuts.map(shortcut => shortcut.url), games.map(game => game.path));
 for (const icon of manifest.icons) {
   const file = path.join(root, icon.src);
   assert.ok(fs.existsSync(file), `PWA-Icon vorhanden: ${icon.src}`);
@@ -66,54 +82,12 @@ for (const icon of manifest.icons) {
 for (const iconPath of ['arcade/icons/apple-touch-icon.png', 'arcade/icons/favicon.ico', 'arcade/icons/favicon-16.png', 'arcade/icons/favicon-32.png', 'arcade/safari-pinned-tab.svg']) {
   assert.ok(fs.existsSync(path.join(root, iconPath)), `iOS-/Browser-Icon vorhanden: ${iconPath}`);
 }
-assert.deepEqual(manifest.shortcuts.map(shortcut => shortcut.url), games.map(game => game.path));
-assert.ok(!html.includes('class="intro"'), 'der zusätzliche Intro-Text ist entfernt');
-assert.ok(!html.includes('class="section-heading"'), 'über den Spielkacheln steht keine Überschrift mehr');
-assert.ok(!html.includes('class="site-header"') && !html.includes('class="site-footer"'), 'sichtbar bleiben die Kacheln und die Mobile-Navigation');
-assert.match(html, /id="game-grid"/);
-assert.equal((html.match(/data-game-card/g) || []).length, 4, 'vier auswählbare Spiele-Karten');
-assert.equal((html.match(/data-game-select=/g) || []).length, 4, 'vier direkte Mobile-Auswahltasten');
-assert.match(css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/, 'Desktop zeigt alle vier Titel nebeneinander');
-assert.ok(css.includes('.game-grid[data-mobile-ready="true"] .game-card{display:none}'), 'Mobile blendet nicht ausgewählte Titel aus');
-assert.match(mobileCss, /height:100dvh/);
-assert.match(mobileCss, /touch-action:none/);
-assert.match(mobileCss, /max-height:760px/);
-assert.match(mobileCss, /aspect-ratio:1\.62/);
-assert.match(mobileCss, /\(orientation:landscape\) and \(max-height:900px\) and \(pointer:coarse\)/);
-assert.match(source, /max-height: 900px/);
-assert.match(mobileCss, /760ms cubic-bezier\(\.2,\.68,\.16,1\)/);
-assert.match(mobileCss, /will-change:transform,opacity/);
-assert.match(mobileCss, /@keyframes mobile-slide-in-bottom/);
-assert.ok(mobileCss.includes('.game-towns .card-info{background:linear-gradient(0deg,#244c38f5'), 'Tiny Tycoon hat einen weichen, farblich passenden Fade statt eines schwarzen Balkens');
-assert.ok(mobileCss.includes('.town-sign{display:none}'), 'das Zusatzschild überlagert die mobile Tycoon-Kachel nicht');
-for (const brand of ['pipboy', 'towns', 'iron', 'shadow']) assert.ok(html.includes(`wordmark-${brand}`), `${brand} hat ein eigenes Artwork-Logo`);
-assert.match(mobileCss, /mobile-slide-out-up/);
-assert.match(mobileCss, /mobile-slide-in-bottom/);
-assert.match(source, /slide-out-up/);
-assert.match(source, /slide-in-from-bottom/);
-assert.match(source, /pendingSelection/);
-assert.match(source, /animationend/);
-assert.match(source, /touchstart/);
-assert.match(source, /Math\.abs\(dy\) > 48/);
-assert.match(source, /select\(active \+ \(dy < 0 \? 1 : -1\)\)/);
-assert.ok(mobileCss.includes('touch-action:none'), 'die Vollbild-Kachel nimmt Swipes ohne Seiten-Scroll an');
-assert.match(source, /'arrowleft'/);
-assert.match(source, /'arrowright'/);
-assert.match(source, /'arrowup'/);
-assert.match(source, /'arrowdown'/);
-assert.match(source, /'a', 'w'/);
-assert.match(source, /'d', 's'/);
-assert.match(source, /event\.key === 'Enter'/);
-assert.match(source, /event\.code === 'Space'/);
-assert.match(source, /launchSelected/);
-assert.match(source, /previous-game/);
 
-for (const game of games) {
-  assert.ok(fs.existsSync(path.join(root, game.path)), `Spiel vorhanden: ${game.path}`);
-  assert.ok(fs.existsSync(path.join(root, game.image)), `Vorschaubild vorhanden: ${game.image}`);
-  assert.ok(html.includes(`href="${game.path}"`), `Spiel ist auf der Startseite verlinkt: ${game.path}`);
-}
-assert.ok(html.includes('src="arcade/art/schattengruft-artwork.jpg"'), 'Schattengruft nutzt die neue Artwork-Datei');
-for (const asset of ['dashboard.css', 'mobile-fullscreen.css', 'dashboard.js']) assert.ok(html.includes(`arcade/${asset}?v=3.7.0`));
-assert.ok(html.includes('arcade/favicon.svg?v=3.2.0'));
-console.log('Dashboard-Tests bestanden: vier Spielwelten, Artwork-Wortmarken, Desktop-Grid und flüssige Mobile-Navigation.');
+assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}4\.1\.0`/);
+assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=4\.1\.0/);
+assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=4\.1\.0/);
+assert.ok(!serviceWorker.includes('mobile-fullscreen.css'));
+assert.match(serviceWorker, /\.\/IronPath\/assets\/fonts\/black-ops-one\.woff2/);
+assert.match(serviceWorker, /\.\/arcade\/art\/schattengruft-artwork\.jpg/);
+assert.match(serviceWorker, /caches\.open\(CACHE_NAME\)/);
+console.log('Dashboard-Tests bestanden: vier Atlas-Welten, drei umschaltbare Designs, responsive Ansicht und PWA-Shell.');
