@@ -1,9 +1,9 @@
-# 0815 Games — Spielwelten-Atlas 4.1.0
+# 0815 Games — Spielwelten-Atlas 4.2.0
 
-Die Startseite ist ein interaktiver Atlas mit vier direkt erreichbaren Spielwelten: Pipboy3003, Tiny Tycoon Towns, IronPath und Schattengruft. Oben rechts lässt sich zwischen drei Looks umschalten: Kartenatlas, leuchtende Orbitportale und Expeditionskarte auf Papier. Die Auswahl bleibt lokal im Browser gespeichert.
+Die Startseite bietet fünf deutlich unterschiedliche Dashboard-Kompositionen für dieselben vier direkt erreichbaren Spielwelten: Kartenatlas, Neon-Arcade, Expeditions-Dossiers, Retro-Terminal und Cinema-Showcase. Oben rechts lässt sich der Look umschalten; die Auswahl bleibt lokal im Browser gespeichert.
 
-- Desktop: alle vier Regionen und der Atlas sind gleichzeitig sichtbar. Hover oder Tastaturfokus hebt eine Welt und ihre Route hervor.
-- Mobil: dasselbe Atlas-Konzept passt sich an Portrait und Landscape an; alle vier Ziele bleiben direkt antippbar.
+- Die fünf Ansichten ordnen dieselben Ziele verschieden an: Kartenatlas, vierteilige Arcade-Kachelwand, papierartige Dossierkarten, Terminal-Listenzeilen oder ein großes Cinema-Feature mit drei Nebenwelten.
+- Desktop, Mobile-Portrait und Mobile-Landscape werden unterstützt; alle vier Spiele bleiben in jeder Ansicht direkt erreichbar. Tastaturfokus und Touch-Ziele sind berücksichtigt.
 - Beim Start leuchtet die Route kurz auf. Bei reduzierter Bewegungseinstellung wird die Übergangsanimation übersprungen.
 - iOS-Web-App-Metadaten, Apple-Touch-Icon, Favicons und Manifest bleiben aktiv.
 - Der Root-Service-Worker cached Atlas, Schrift und Artwork für Offline-Zugriff. Die Spiele selbst benötigen weiterhin ihre normalen Netzwerkverbindungen.
