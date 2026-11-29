@@ -33,6 +33,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.40',
+    datum: '2026-11-24',
+    title: 'Grundlage für den Zweiertrupp',
+    punkte: [
+      'Der Mehrspieler-Plan hält Freundschaften, Einladungen, Weltbeitritt, gemeinsame Kämpfe und die vereinbarte Beuteverteilung fest. Die Funktion ist noch nicht spielbar.',
+      'Die bisherigen Einzelspieler-Würfel für Erfahrung und Gegner-Drops sind separat testbar – als Grundlage für spätere gemeinsame Kämpfe.',
+      'Ein isolierter Firebase-Regelentwurf prüft die Grundlage der Charakternamen-Zuordnung. Freundschaft und Einladungen sind noch nicht verfügbar.'
+    ]
+  },
+  {
     version: '14.0.39',
     datum: '2026-11-24',
     title: 'Früher ins Lager',

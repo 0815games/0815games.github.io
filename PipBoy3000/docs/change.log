@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v14.0.40 (Grundlage für den Zweiertrupp, 2026-11-24)
+- [EXPERIMENT] Isolierter Firebase-Regelentwurf und Emulatorfälle für Namensbindung; keine produktive Freundesliste oder neuen Live-Regeln.
+- [PLAN] Vereinbarte Mehrspieler-Regeln und offene Aufgaben für Freundschaft, Weltbeitritt, Kämpfe, Beute und Sicherheit dokumentiert. Noch kein spielbarer Mehrspieler.
+- [KAMPF] Einzelspieler-Würfel für Erfahrung und einzelne Drops getrennt und mit automatisierten Tests abgesichert; keine Änderung der Verteilung.
+
 ## v14.0.39 (Früher ins Lager, 2026-11-24)
 - [LAGER] Neue Charaktere erhalten einen Bausatz, alte Spielstände ohne Bausatz eine einmalige Starthilfe; Aufbau und Umzug sind kostenlos.
 - [HANDEL] Bausatz und Ausbau-Material beim Händler erhältlich, auch in bestehenden Beständen.

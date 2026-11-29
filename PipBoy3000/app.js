@@ -6105,20 +6105,30 @@
       UI.update();
       this.render();
     },
+    // Einmal pro Begegnung würfeln; ein künftiger Koop-Kampf kann denselben
+    // Wert allen Teilnehmern geben. Keine Spielstände werden hier verändert.
+    wuerfleKampfErfahrung: function(enemy, zufall = Math.random) {
+      let xp = 5;
+      if (enemy && enemy.xp !== void 0) {
+        if (Array.isArray(enemy.xp) && enemy.xp.length >= 2) {
+          xp = Number(enemy.xp[0]) + Math.floor(zufall() * (Number(enemy.xp[1]) - Number(enemy.xp[0])));
+        } else xp = Number(enemy.xp) || 5;
+      }
+      return isNaN(xp) ? 5 : xp;
+    },
+    // Für jeden Teilnehmer separat aufrufen – keine geteilte Beuteliste.
+    // Diese Funktion prüft nur einen Eintrag und vergibt noch keine Gegenstände.
+    wuerfleGegnerDrop: function(drop, zufall = Math.random) {
+      if (!drop || !drop.id) return false;
+      const chance = drop.c !== void 0 ? Number(drop.c) : 1;
+      return !(zufall() >= chance);
+    },
     win: function() {
       try {
         this.repairState();
         const enemyName = this.enemy && this.enemy.name ? String(this.enemy.name) : "Kreatur";
         this.log(`${enemyName} besiegt!`, "text-yellow-400 font-bold");
-        let xpBase = 5;
-        if (this.enemy && this.enemy.xp !== void 0) {
-          if (Array.isArray(this.enemy.xp) && this.enemy.xp.length >= 2) {
-            xpBase = Number(this.enemy.xp[0]) + Math.floor(Math.random() * (Number(this.enemy.xp[1]) - Number(this.enemy.xp[0])));
-          } else {
-            xpBase = Number(this.enemy.xp) || 5;
-          }
-        }
-        if (isNaN(xpBase)) xpBase = 5;
+        const xpBase = this.wuerfleKampfErfahrung(this.enemy);
         if (typeof Game.gainExp === "function") Game.gainExp(xpBase);
         if (this.enemy && this.enemy.loot !== void 0) {
           let maxLoot = Number(this.enemy.loot);
@@ -6131,9 +6141,7 @@
         if (this.enemy && this.enemy.drops) {
           let dropsArr = Array.isArray(this.enemy.drops) ? this.enemy.drops : [this.enemy.drops];
           dropsArr.forEach((d) => {
-            if (!d || !d.id) return;
-            let chance = d.c !== void 0 ? Number(d.c) : 1;
-            if (Math.random() >= chance) return;
+            if (!this.wuerfleGegnerDrop(d)) return;
             const give = typeof Game.safeGiveItem === "function" ? Game.safeGiveItem.bind(Game) : (id, n) => {
               if (id === "caps") Game.state.caps = (Game.state.caps || 0) + n;
               else Game.addToInventory(id, n);
@@ -11054,6 +11062,16 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.40",
+      datum: "2026-11-24",
+      title: "Grundlage für den Zweiertrupp",
+      punkte: [
+        "Der Mehrspieler-Plan hält Freundschaften, Einladungen, Weltbeitritt, gemeinsame Kämpfe und die vereinbarte Beuteverteilung fest. Die Funktion ist noch nicht spielbar.",
+        "Die bisherigen Einzelspieler-Würfel für Erfahrung und Gegner-Drops sind separat testbar – als Grundlage für spätere gemeinsame Kämpfe.",
+        "Ein isolierter Firebase-Regelentwurf prüft die Grundlage der Charakternamen-Zuordnung. Freundschaft und Einladungen sind noch nicht verfügbar."
+      ]
+    },
     {
       version: "14.0.39",
       datum: "2026-11-24",

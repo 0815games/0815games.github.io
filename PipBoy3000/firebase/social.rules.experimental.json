@@ -1,0 +1,31 @@
+{
+  "rules": {
+    "sessions": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['id', 'lastSeen']) && newData.child('id').isString() && newData.child('lastSeen').isNumber()"
+      }
+    },
+    "saves": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$slot": {
+          ".write": "auth != null && auth.uid === $uid && newData.exists() && newData.child('_session').isString() && newData.child('_session').val() === root.child('sessions').child($uid).child('id').val()"
+        }
+      }
+    },
+    "experimentalSocialNames": {
+      "$name": {
+        ".read": "auth != null && (!data.exists() || (root.child('saves').child(data.child('uid').val()).child(data.child('slot').val()).child('playerName').val() === $name && root.child('saves').child(data.child('uid').val()).child(data.child('slot').val()).child('_deleted').val() !== true))",
+        ".write": "auth != null && newData.exists() && (!data.exists() || data.child('uid').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['uid', 'slot', 'session']) && newData.child('uid').isString() && newData.child('uid').val() === auth.uid && newData.child('slot').isString() && (newData.child('slot').val() === '0' || newData.child('slot').val() === '1' || newData.child('slot').val() === '2' || newData.child('slot').val() === '3' || newData.child('slot').val() === '4') && newData.child('session').isString() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val() && root.child('saves').child(auth.uid).child(newData.child('slot').val()).child('playerName').val() === $name && root.child('saves').child(auth.uid).child(newData.child('slot').val()).child('_deleted').val() !== true",
+        "$other": {
+          ".validate": "$other === 'uid' || $other === 'slot' || $other === 'session'"
+        }
+      }
+    },
+    ".read": false,
+    ".write": false
+  }
+}
