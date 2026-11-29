@@ -114,6 +114,70 @@ window.Social = {
         await Network.db.ref(`experimentalInvitations/${pair}`).set({sender:current.sender,status,expiresAt:current.expiresAt,session:ctx.session});
         this.nochAktiv(ctx);
     },
+    // Zeitlich begrenzte Trupp-Reservierung. Gegenseitige Reservierungen sind
+    // Voraussetzung für "bereit"; sie betreten noch keine gemeinsame Welt.
+    truppLease: async function(uid, now) {
+        const ctx = this.zugang();
+        if (uid !== ctx.uid) this.paar(ctx.uid,uid);
+        const path = `experimentalTeamLeases/${uid}`;
+        const read = async key => (await Network.db.ref(`${path}/${key}`).once('value')).val();
+        const [state,until] = await Promise.all(['state','until'].map(read));
+        this.nochAktiv(ctx);
+        if (state !== 'held' || !Number.isFinite(until) || until <= now) return {state:'free'};
+        const peer = await read('peer');
+        const session = uid === ctx.uid ? await read('session') : null;
+        this.nochAktiv(ctx);
+        return {state,until,peer,session};
+    },
+    truppStatus: async function(other, invitation, now) {
+        const ctx = this.zugang(); this.paar(ctx.uid,other);
+        if (!invitation || invitation.status !== 'accepted' || invitation.expiresAt <= now) return {status:'inactive'};
+        const own = await this.truppLease(ctx.uid,now);
+        this.nochAktiv(ctx);
+        if (own.state === 'held' && own.session !== ctx.session) return {status:'old',reserved:true};
+        if (own.state === 'held' && (own.peer !== other || own.until !== invitation.expiresAt)) return {status:'own-busy',reserved:true};
+        let remote;
+        try { remote = await this.truppLease(other,now); }
+        catch (e) {
+            if (e && (e.code === 'PERMISSION_DENIED' || e.code === 'permission-denied')) return {status:'peer-busy',reserved:own.state === 'held'};
+            throw e;
+        }
+        this.nochAktiv(ctx);
+        if (remote.state === 'held' && (remote.peer !== ctx.uid || remote.until !== invitation.expiresAt)) return {status:'peer-busy',reserved:own.state === 'held'};
+        if (own.state === 'held') {
+            this._teamReservation = {uid:ctx.uid,session:ctx.session,peer:other,until:own.until};
+            return {status:remote.state === 'held' ? 'ready' : 'waiting'};
+        }
+        return {status:'available'};
+    },
+    truppReservieren: async function(other) {
+        const ctx = this.zugang(), invitation = await this.einladungLaden(other), now = await this.serverZeit(ctx);
+        const current = await this.truppStatus(other,invitation,now);
+        this.nochAktiv(ctx);
+        if (current.status !== 'available') throw new Error(current.status === 'inactive' ? 'Test-Einladung ist abgelaufen.' : 'Truppreservierung nicht verfügbar. Bitte aktualisieren.');
+        const record = {peer:other,state:'held',until:invitation.expiresAt,session:ctx.session};
+        await Network.db.ref(`experimentalTeamLeases/${ctx.uid}`).set(record);
+        this.nochAktiv(ctx);
+        this._teamReservation = {uid:ctx.uid,session:ctx.session,peer:other,until:record.until};
+    },
+    truppVerlassen: async function() {
+        const ctx = this.zugang(), path = `experimentalTeamLeases/${ctx.uid}`;
+        const keys = ['peer','state','until'];
+        const parts = await Promise.all(keys.map(k => Network.db.ref(`${path}/${k}`).once('value')));
+        this.nochAktiv(ctx);
+        const [peer,state,until] = parts.map(p=>p.val());
+        if (state !== 'held') { this._teamReservation = null; return; }
+        this.paar(ctx.uid,peer);
+        if (!Number.isFinite(until)) throw new Error('Ungültige Truppreservierung.');
+        await Network.db.ref(path).set({peer,state:'released',until,session:ctx.session});
+        this.nochAktiv(ctx); this._teamReservation = null;
+    },
+    truppBeimLogoutFreigeben: async function() {
+        const ctx = this.zugang(), record = this._teamReservation;
+        if (!record || record.uid !== ctx.uid || record.session !== ctx.session) return;
+        await Network.db.ref(`experimentalTeamLeases/${ctx.uid}`).set({peer:record.peer,state:'released',until:record.until,session:ctx.session});
+        if (this._teamReservation === record) this._teamReservation = null;
+    },
     // Lesende Kartenvorschau: niemals Game.state des Gastes verändern.
     // Nur die vom Gastgeber tatsächlich sichtbaren Felder werden übertragen.
     vorschauSenden: async function(other, invitation, now) {

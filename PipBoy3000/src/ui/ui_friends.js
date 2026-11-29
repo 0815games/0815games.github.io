@@ -138,9 +138,13 @@ Object.assign(UI, {
                 if (e.status !== 'accepted') return null;
                 try { return await Social.einladungLaden(e.uid); } catch (_) { return {error:true}; }
             }));
+            const teams = await Promise.all(eintraege.map(async (e,i) => {
+                if (e.status !== 'accepted' || !invites[i] || invites[i].status !== 'accepted' || serverNow === null || invites[i].expiresAt <= serverNow) return null;
+                try { return await Social.truppStatus(e.uid,invites[i],serverNow); } catch (_) { return {status:'error'}; }
+            }));
             if (!sichtbar() || callRevision !== revision || (automatic && busy)) return;
             if (previewHost && !eintraege.some((e,i) => e.uid === previewHost && e.status === 'accepted' && invites[i] && invites[i].status === 'accepted' && invites[i].sender === previewHost && invites[i].expiresAt > serverNow)) closePreview();
-            const signature = JSON.stringify([eintraege, invites, serverNow === null,
+            const signature = JSON.stringify([eintraege, invites, teams, serverNow === null,
                 invites.map(i => !!(i && i.expiresAt > serverNow))]);
             if (automatic && signature === lastSignature) {
                 if (autoFehler) { autoFehler = false; melden('Verbindung wiederhergestellt.'); }
@@ -196,6 +200,19 @@ Object.assign(UI, {
                         else { note.textContent = 'TEST-EINLADUNG ERHALTEN · KEIN WELTBEITRITT'; inviteButton('TEST ANNEHMEN','accepted'); inviteButton('ABLEHNEN','declined'); }
                     } else if (invitation && invitation.expiresAt > serverNow && invitation.status === 'accepted') {
                         note.textContent = 'TEST BESTÄTIGT · NOCH KEINE GEMEINSAME WELT';
+                        const team = teams[index] || {status:'error'};
+                        const teamNote = document.createElement('span'); teamNote.className = 'block text-xs text-yellow-400 mt-1';
+                        teamNote.textContent = ({available:'TRUPPTEST: BEIDE MÜSSEN RESERVIEREN', waiting:'TRUPPTEST: WARTE AUF FREUND', ready:'TRUPPTEST: BEIDE RESERVIERT · KEIN WELTBEITRITT',
+                            old:'ALTE RESERVIERUNG BITTE FREIGEBEN', 'own-busy':'DU BIST BEREITS FÜR EINEN ANDEREN TRUPP RESERVIERT',
+                            'peer-busy':'FREUND BELEGT ODER NICHT VERFÜGBAR', error:'TRUPPTEST NICHT VERFÜGBAR · REGELN ODER VERBINDUNG PRÜFEN'})[team.status] || 'TRUPPTEST ABGELAUFEN';
+                        beschreibung.appendChild(teamNote);
+                        if (team.status === 'available') {
+                            const button = document.createElement('button'); button.type='button'; button.className='action-button text-sm'; button.textContent='TRUPPTEST RESERVIEREN';
+                            button.onclick = () => running(async () => { await Social.truppReservieren(eintrag.uid); await anzeigen(); }, 'Trupptest reserviert.'); row.appendChild(button);
+                        } else if (['waiting','ready','old','own-busy'].includes(team.status) || team.reserved) {
+                            const button = document.createElement('button'); button.type='button'; button.className='action-button text-sm'; button.textContent='RESERVIERUNG LÖSEN';
+                            button.onclick = () => running(async () => { await Social.truppVerlassen(); await anzeigen(); }, 'Reservierung gelöst.'); row.appendChild(button);
+                        }
                         if (invitation.sender === eintrag.uid && preview) {
                             const button = document.createElement('button'); button.type = 'button'; button.className = 'action-button text-sm'; button.textContent = 'KARTE ANSEHEN';
                             button.onclick = () => loadPreview(eintrag.uid); row.appendChild(button);

@@ -138,6 +138,9 @@
         },
         "peer": {
           ".read": "auth != null && (auth.uid === $uid || !data.parent().exists() || (data.parent().child('peer').val() === auth.uid && data.parent().child('session').val() === root.child('sessions').child($uid).child('id').val()))"
+        },
+        "session": {
+          ".read": "auth != null && auth.uid === $uid"
         }
       }
     }

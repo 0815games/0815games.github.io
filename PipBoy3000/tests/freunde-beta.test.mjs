@@ -248,3 +248,45 @@ test('Kartenvorschau im Freundemenü zeigt Hinweis, ohne Gastwelt zu wechseln', 
   w.document.getElementById('friends-preview-close').click(); assert.equal(w.document.getElementById('friends-preview').hidden,true);
   dom.window.close();
 });
+
+test('Truppreservierung benötigt beide Seiten und lässt sich getrennt lösen', async () => {
+  const {w,dom,write,asBob,asAlice}=setup(); write('.info/serverTimeOffset',0);
+  asBob(); await w.Social.aktiviereName(); asAlice(); await w.Social.sende('BEA');
+  asBob(); await w.Social.entscheide('alice','accepted'); asAlice(); await w.Social.einladungSenden('bob');
+  asBob(); await w.Social.einladungEntscheiden('alice','accepted'); asAlice();
+  let invite=await w.Social.einladungLaden('bob');
+  assert.equal((await w.Social.truppStatus('bob',invite,Date.now())).status,'available');
+  await w.Social.truppReservieren('bob'); assert.equal((await w.Social.truppStatus('bob',invite,Date.now())).status,'waiting');
+  asBob(); await w.Social.truppReservieren('alice');
+  assert.equal((await w.Social.truppStatus('alice',invite,Date.now())).status,'ready');
+  asAlice(); assert.equal((await w.Social.truppStatus('bob',invite,Date.now())).status,'ready');
+  asBob(); await w.Social.truppVerlassen(); asAlice();
+  assert.equal((await w.Social.truppStatus('bob',invite,Date.now())).status,'waiting');
+  await w.Social.truppVerlassen(); assert.equal((await w.Social.truppStatus('bob',invite,Date.now())).status,'available');
+  dom.window.close();
+});
+
+test('Sitzungswechsel und andere laufende Reservierungen werden nicht als Trupp angezeigt', async () => {
+  const {w,dom,write}=setup(); write('.info/serverTimeOffset',0);
+  const end=Date.now()+60000, invite={sender:'alice',status:'accepted',expiresAt:end};
+  write('experimentalTeamLeases/alice',{peer:'bob',state:'held',until:end,session:'alt'});
+  assert.equal((await w.Social.truppStatus('bob',invite,Date.now())).status,'old');
+  write('experimentalTeamLeases/alice',{peer:'carol',state:'held',until:end,session:'A'});
+  assert.equal((await w.Social.truppStatus('bob',invite,Date.now())).status,'own-busy');
+  dom.window.close();
+});
+
+test('Freundemenü bietet echte gegenseitige Reservierung ausdrücklich ohne Weltbeitritt', async () => {
+  const {w,dom,write}=setup(); write('.info/serverTimeOffset',0);
+  w.document.body.innerHTML=readFileSync(root+'templates/friends.html','utf8');
+  w.Social.liste=async()=>[{uid:'bob',sender:'alice',status:'accepted',name:'BEA',online:true}];
+  w.Social.einladungLaden=async()=>({sender:'bob',status:'accepted',expiresAt:Date.now()+60000});
+  let reserved=false; w.Social.truppStatus=async()=>({status:reserved?'waiting':'available'});
+  w.Social.truppReservieren=async()=>{reserved=true;};
+  w.UI.renderFriends(); await new Promise(r=>setTimeout(r,0));
+  const list=w.document.getElementById('friends-list');
+  [...list.querySelectorAll('button')].find(b=>b.textContent==='TRUPPTEST RESERVIEREN').click();
+  await new Promise(r=>setTimeout(r,0)); assert.equal(reserved,true);
+  assert.match(list.textContent,/WARTE AUF FREUND/); assert.match(list.textContent,/NOCH KEINE GEMEINSAME WELT/);
+  dom.window.close();
+});
