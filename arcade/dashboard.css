@@ -37,7 +37,9 @@ a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
 @keyframes route-arrive{from{stroke-dashoffset:90;opacity:.3}to{stroke-dashoffset:0;opacity:1}}
 @keyframes compass-breathe{0%,100%{box-shadow:0 0 0 0 #e7d38a00;transform:rotate(0)}50%{box-shadow:0 0 18px 3px #e7d38a3c;transform:rotate(45deg)}}
 @media(max-width:760px),(orientation:landscape) and (max-height:900px) and (pointer:coarse){
-  .atlas-shell{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));gap:10px}
+  html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+  body{min-height:0}
+  .atlas-shell{height:100%;min-height:0;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));gap:10px}
   .atlas-header{min-height:28px;grid-template-columns:auto 1fr auto;font-size:8px;letter-spacing:.1em}.atlas-mark b{font-size:10px}.atlas-title{justify-self:center;gap:5px;font-size:8px;letter-spacing:.14em}.atlas-title i{font-size:13px}.atlas-status{font-size:0}.atlas-status i{width:7px;height:7px;margin:0}
   .atlas-board{display:grid;height:min(70svh,720px);min-height:360px;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:10px;overflow:hidden;border-radius:20px}
   .atlas-routes{opacity:.55}.contours{opacity:.12}.routes{opacity:.4}.atlas-hub{display:none}

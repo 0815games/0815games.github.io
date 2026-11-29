@@ -16,11 +16,11 @@ assert.equal((html.match(/class="world-node world-/g) || []).length, 4, 'alle vi
 assert.ok(!/<iframe\b/i.test(html), 'Spiele werden direkt geöffnet und nicht eingebettet');
 assert.ok(!fs.existsSync(path.join(root, '2')), 'die frühere Testversion /2 ist entfernt');
 assert.ok(!html.includes('/2/'), 'die Startseite verweist nicht mehr auf eine separate Testversion');
-assert.match(html, /data-dashboard-version="4\.2\.0"/);
+assert.match(html, /data-dashboard-version="4\.3\.0"/);
 assert.match(html, /<title>0815 Games — Spielwelten-Atlas<\/title>/);
-assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=4\.2\.0"/);
-assert.match(html, /arcade\/dashboard\.css\?v=4\.2\.0/);
-assert.match(html, /arcade\/dashboard\.js\?v=4\.2\.0/);
+assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=4\.3\.0"/);
+assert.match(html, /arcade\/dashboard\.css\?v=4\.3\.0/);
+assert.match(html, /arcade\/dashboard\.js\?v=4\.3\.0/);
 assert.match(html, /data-atlas-theme="atlas"/);
 assert.equal((html.match(/data-atlas-theme-choice=/g) || []).length, 5, 'oben rechts stehen fünf Designvarianten zum Umschalten');
 for (const theme of ['atlas', 'arcade', 'dossier', 'terminal', 'cinema']) assert.ok(html.includes(`data-atlas-theme-choice="${theme}"`), `Designvariante ${theme} ist auswählbar`);
@@ -48,6 +48,7 @@ assert.match(css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
 assert.match(css, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 assert.match(css, /orientation:landscape/);
 assert.match(css, /pointer:coarse/);
+assert.match(css, /html,body\{width:100%;height:100%;overflow:hidden;overscroll-behavior:none\}/, 'mobile dashboard remains fixed without page panning');
 assert.match(css, /prefers-reduced-motion:reduce/);
 assert.match(css, /\.world-node:hover/);
 assert.match(css, /\.atlas-board\.is-launching/);
@@ -87,9 +88,9 @@ for (const iconPath of ['arcade/icons/apple-touch-icon.png', 'arcade/icons/favic
   assert.ok(fs.existsSync(path.join(root, iconPath)), `iOS-/Browser-Icon vorhanden: ${iconPath}`);
 }
 
-assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}4\.2\.0`/);
-assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=4\.2\.0/);
-assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=4\.2\.0/);
+assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}4\.3\.0`/);
+assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=4\.3\.0/);
+assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=4\.3\.0/);
 assert.ok(!serviceWorker.includes('mobile-fullscreen.css'));
 assert.match(serviceWorker, /\.\/IronPath\/assets\/fonts\/black-ops-one\.woff2/);
 assert.match(serviceWorker, /\.\/arcade\/art\/schattengruft-artwork\.jpg/);
