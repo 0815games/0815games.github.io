@@ -10,6 +10,9 @@ const source = fs.readFileSync(path.join(root, 'arcade/dashboard.js'), 'utf8');
 const games = JSON.parse(fs.readFileSync(path.join(root, 'arcade/games.json'), 'utf8'));
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
 const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+const v2Html = fs.readFileSync(path.join(root, '2/index.html'), 'utf8');
+const v2Css = fs.readFileSync(path.join(root, '2/dashboard.css'), 'utf8');
+const atlasJs = fs.readFileSync(path.join(root, '2/atlas.js'), 'utf8');
 
 assert.equal(games.length, 4, 'die Spielzentrale enthält genau vier Titel');
 assert.deepEqual(games.map(game => game.id), ['pipboy', 'tiny-tycoon-towns', 'ironpath', 'schattengruft']);
@@ -18,6 +21,25 @@ assert.ok(!source.includes('createElement(\'iframe\')'));
 assert.match(html, /data-dashboard-version="3\.7\.0"/);
 assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=3\.7\.0"/);
 assert.match(html, /arcade\/mobile-fullscreen\.css\?v=3\.7\.0/);
+assert.ok(!/<iframe\b/i.test(v2Html), 'die alternative Auswahl nutzt direkte Spiel-Links statt iframes');
+assert.equal((v2Html.match(/class="world-node world-/g) || []).length, 4, 'der Spielwelten-Atlas zeigt alle vier erreichbaren Orte');
+assert.match(v2Html, /atlas\.js\?v=3\.0\.0/);
+assert.match(v2Html, /atlas-routes/);
+for (const world of ['pipboy', 'towns', 'iron', 'crypt']) assert.ok(v2Html.includes(`data-world="${world}"`), `Atlas-Ziel ${world} hat eine Routenkennung`);
+assert.match(v2Css, /atlas-board\.is-launching/);
+assert.match(v2Css, /route-arrive/);
+assert.match(atlasJs, /window\.location\.assign/);
+assert.match(atlasJs, /prefers-reduced-motion/);
+for (const art of ['../PipBoy3000/assets/vault-eingang.jpg', '../tiny-tycoon-towns/icons/town.png', '../IronPath/assets/command-horizon.jpg', '../arcade/art/schattengruft-artwork.jpg']) {
+  assert.ok(fs.existsSync(path.resolve(root, '2', art)), `V2-Karten-Artwork erreichbar: ${art}`);
+}
+assert.ok(v2Html.includes('href="../PipBoy3000/index.html"'));
+assert.ok(v2Html.includes('href="../tiny-tycoon-towns/index.html"'));
+assert.ok(v2Html.includes('href="../IronPath/index.html"'));
+assert.ok(v2Html.includes('href="../schattengruft/index.html"'));
+assert.match(v2Css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+assert.match(v2Css, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+assert.match(v2Css, /orientation:landscape/);
 assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
 assert.match(html, /rel="apple-touch-icon" sizes="180x180"/);
 assert.equal(manifest.name, '0815 Games');
