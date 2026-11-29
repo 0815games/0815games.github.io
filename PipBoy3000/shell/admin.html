@@ -50,15 +50,19 @@
     <div id="gate-screen" class="absolute inset-0 z-[100] flex items-center justify-center bg-black admin-font">
         <div class="panel-box p-8 w-full max-w-md text-center border-2 border-[#39ff14]">
             <h1 class="text-4xl font-bold mb-2 tracking-widest text-[#39ff14] drop-shadow-[0_0_10px_rgba(57,255,20,0.8)]">VAULT-TEC</h1>
-            <div class="text-xs mb-8 text-[#1a551a]">OVERSEER SYSTEM ACCESS V5.6</div>
+            <div class="text-xs mb-8 text-[#1a551a]">OVERSEER · ANMELDUNG MIT SPIELKONTO</div>
             <form onsubmit="event.preventDefault(); Admin.unlock();">
-                <input type="password" id="gate-pass" class="w-full text-center text-xl py-3 tracking-widest mb-4 border-[#39ff14]" placeholder="ENTER PASSCODE" autofocus>
-                <button type="submit" class="btn w-full py-3 font-bold text-lg">INITIALIZE LINK</button>
+                <p class="text-sm text-green-400 mb-4">Ein bestehender Spiel-Login wird automatisch verwendet. Ein Konto-Wechsel meldet auch andere Spiel-Tabs um.</p>
+                <label for="gate-email" class="block text-left text-xs mb-1">E-MAIL DES SPIELKONTOS</label>
+                <input type="email" id="gate-email" autocomplete="username" required class="w-full text-left py-3 mb-4 border-[#39ff14]" placeholder="E-Mail">
+                <label for="gate-pass" class="block text-left text-xs mb-1">PASSWORT</label>
+                <input type="password" id="gate-pass" autocomplete="current-password" required class="w-full text-left py-3 mb-4 border-[#39ff14]" placeholder="Passwort">
+                <button type="submit" class="btn w-full py-3 font-bold text-lg">ANMELDEN</button>
             </form>
             <a href="index.html" class="block mt-4 text-xs text-[#1a551a] hover:text-[#39ff14] transition-colors uppercase tracking-widest border border-transparent hover:border-[#1a551a] py-2">
                 << Return to Mainframe
             </a>
-            <div id="gate-msg" class="mt-4 h-6 text-red-500 font-bold"></div>
+            <div id="gate-msg" class="mt-4 min-h-6 text-red-500 font-bold" role="status" aria-live="polite"></div>
         </div>
     </div>
 

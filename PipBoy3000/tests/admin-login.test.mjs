@@ -1,0 +1,94 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {JSDOM} from 'jsdom';
+
+const uid = 'y7leFkzBmqN05Dj5M2f49fP3v0a2';
+const source = readFileSync(new URL('../src/admin.js', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../shell/admin.html', import.meta.url), 'utf8');
+
+function setup() {
+  const dom = new JSDOM(html, {runScripts:'outside-only', url:'https://example.test/PipBoy3000/admin.html'});
+  const w = dom.window;
+  let authCallback;
+  const refs = [];
+  const auth = {onAuthStateChanged(fn) { authCallback = fn; }, signInWithEmailAndPassword: async () => {}};
+  w.Game = {items:{}}; w.GameData = {items:{}, perks:[]};
+  w.Network = {init() {}, auth, db: {ref(path) {
+    const r = {path, offCalled:false, on(_event, ok, fail) {this.ok=ok; this.fail=fail;}, off(){this.offCalled=true;}};
+    refs.push(r); return r;
+  }}, fehlerText: () => 'Anmeldung fehlgeschlagen.'};
+  w.eval(source);
+  return {w, dom, admin:w.Admin, refs, auth, user: u => authCallback(u)};
+}
+
+test('nur die freigegebene Firebase-UID öffnet den Admin-Datenzugang', () => {
+  const {w,dom,refs,user} = setup();
+  user(null); user({uid:'fremd', email:'admin@pipboy-system.com'});
+  assert.equal(refs.length, 0);
+  assert.match(w.document.getElementById('gate-msg').textContent, /keinen Admin-Zugriff/);
+  user({uid});
+  assert.deepEqual(refs.map(r => r.path), ['saves','bug_reports','leaderboard']);
+  refs[0].ok({val: () => ({})});
+  assert.equal(w.document.getElementById('app-ui').classList.contains('hidden'), false);
+  user(null);
+  assert.ok(refs.every(r => r.offCalled));
+  assert.equal(w.document.getElementById('app-ui').classList.contains('hidden'), true);
+  dom.window.close();
+});
+
+test('Datenbankablehnung schließt das Panel und veraltete Listener bleiben wirkungslos', () => {
+  const {w,dom,refs,user} = setup();
+  user({uid});
+  refs[0].fail(new Error('permission denied'));
+  refs[0].ok({val: () => ({})});
+  assert.equal(w.document.getElementById('app-ui').classList.contains('hidden'), true);
+  assert.match(w.document.getElementById('gate-msg').textContent, /Firebase-Regeln/);
+  dom.window.close();
+});
+
+test('Anmeldung nutzt Eingaben statt gespeicherter Zugangsdaten und leert Passwortfeld', async () => {
+  const {w,dom,admin,auth} = setup();
+  let args;
+  auth.signInWithEmailAndPassword = async (...a) => {args = a;};
+  w.document.getElementById('gate-email').value = 'person@example.invalid';
+  w.document.getElementById('gate-pass').value = 'test-password';
+  await admin.unlock();
+  assert.deepEqual(args, ['person@example.invalid', 'test-password']);
+  assert.equal(w.document.getElementById('gate-pass').value, '');
+  dom.window.close();
+});
+
+test('eigener Spielstand wird nicht im Admin-Editor geöffnet', () => {
+  const {dom,admin} = setup();
+  admin.showToast = () => {};
+  admin.selectUser(`saves/${uid}/0`);
+  assert.equal(admin.currentPath, null);
+  dom.window.close();
+});
+
+test('Spielerdaten und Fehlerberichte werden nicht als HTML interpretiert', () => {
+  const {w,dom,admin} = setup();
+  const attack = `<img src=x onerror="window.hacked=1">'`;
+  admin.dbData = {other:{0:{playerName:attack, _userEmail:attack, lvl:attack, sector:{x:attack,y:1}}}};
+  admin.renderUserList();
+  assert.equal(w.document.getElementById('user-list').querySelector('img'), null);
+  admin.bugData = {'report':{error:attack, playerName:attack, description:attack, userAgent:attack}};
+  admin.renderBugs();
+  assert.equal(w.document.getElementById('bug-list').querySelector('img'), null);
+  assert.match(w.document.querySelector('[data-action="copy"]').getAttribute('data-bug'), /onerror/);
+  const lb = w.document.createElement('div'); lb.id='lb-list'; w.document.body.appendChild(lb);
+  admin.lbData = {"'attack":{name:attack, lvl:attack, xp:attack}};
+  admin.renderLeaderboard();
+  assert.equal(lb.querySelector('img'), null);
+  assert.equal(lb.querySelector('[data-action="kill"]').hasAttribute('onclick'), false);
+  dom.window.close();
+});
+
+test('Regeln verweisen auf UID statt alte Admin-E-Mail', () => {
+  const rules = JSON.parse(readFileSync(new URL('../firebase/database.rules.json', import.meta.url), 'utf8')).rules;
+  assert.match(rules.saves['.read'], new RegExp(uid));
+  assert.match(rules.saves.$uid.$slot['.write'], new RegExp(uid));
+  assert.match(rules.bug_reports['.read'], new RegExp(uid));
+  assert.doesNotMatch(JSON.stringify(rules), /admin@pipboy-system\.com/);
+});

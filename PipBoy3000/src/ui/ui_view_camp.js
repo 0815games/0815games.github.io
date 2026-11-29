@@ -15,7 +15,7 @@ Object.assign(UI, {
 
             let costStr = '<span class="text-gray-600">-</span>';
             if (l === 1) {
-                costStr = '<span class="text-gray-500">Start (100 KK)</span>';
+                costStr = '<span class="text-gray-500">Start (kostenlos)</span>';
             } else {
                 const cost = Game.getCampUpgradeCost(l - 1);
                 if(cost) {
@@ -47,12 +47,42 @@ Object.assign(UI, {
                 ${rows}
             </div>
             <div class="text-[10px] text-gray-500 text-center italic">
-                Höhere Stufen heilen effektiver und vergrößern den Lagertruhe<br>
-                (10 Plätze auf Stufe 1, +5 je Stufe). Strahlung (+5) beim Schlafen bleibt konstant.
+                Höhere Stufen heilen effektiver und vergrößern die Lagertruhe<br>
+                (10 Plätze auf Stufe 1, +5 je Stufe). Schlafen verursacht 5 RAD vor Schutz.
             </div>
         `;
 
         this.showInfoDialog("LAGER INFO", content);
+    },
+
+    // Vorschau ist rein lesend; Strahlungsreste werden erst beim Schlafen verbraucht.
+    schlafBestaetigen: async function() {
+        const state = Game.state;
+        const camp = state && state.camp;
+        const vorher = Game.campSchlafVorschau();
+        if (!vorher || !window.PipDialog) return;
+        const warnung = vorher.toedlich
+            ? ' WARNUNG: Diese Strahlung ist tödlich!'
+            : (vorher.maxDanach <= state.maxHp * 0.25 ? ' WARNUNG: Deine Strahlung ist gefährlich hoch.' : '');
+        const dialogVorher = state.inDialog;
+        state.inDialog = true;
+        let bestaetigt;
+        try {
+            bestaetigt = await window.PipDialog.confirm({
+                titel: 'IM LAGER SCHLAFEN?',
+                text: `Sofortige Ruhe: TP ${state.hp} → ${vorher.hpDanach}; Strahlung +${vorher.dosis} RAD (danach ${vorher.radDanach}/${state.maxHp}). Maximale TP danach: ${vorher.maxDanach}.${warnung}`,
+                bestaetigen: 'SCHLAFEN', abbrechen: 'ABBRECHEN'
+            });
+        } finally {
+            if (Game.state === state) state.inDialog = dialogVorher;
+        }
+        if (!bestaetigt || Game.state !== state || state.camp !== camp || state.view !== 'camp') return;
+        const aktuell = Game.campSchlafVorschau();
+        if (!aktuell || JSON.stringify(aktuell) !== JSON.stringify(vorher)) {
+            UI.log('Dein Zustand hat sich geändert. Bitte Schlafen erneut prüfen.', 'text-yellow-400');
+            return;
+        }
+        Game.restInCamp();
     },
 
     // Haupt-Render Funktion
@@ -111,6 +141,10 @@ Object.assign(UI, {
         let healPct = 30 + ((lvl - 1) * 8); 
         if(lvl >= 10) healPct = 100;
         if(healPct > 100) healPct = 100;
+
+        const schlafHint = document.getElementById('camp-sleep-hint');
+        const schlaf = Game.campSchlafVorschau();
+        if (schlafHint && schlaf) schlafHint.textContent = `TP ${Game.state.hp} → ${schlaf.hpDanach} · +${schlaf.dosis} RAD${schlaf.toedlich ? ' · TÖDLICH!' : ''}`;
 
         const schrankHint = document.getElementById('camp-storage-hint');
         if(schrankHint) schrankHint.textContent = `${Game.getCampStorageUsed()} / ${Game.getCampStorageSlots()} Plätze`;

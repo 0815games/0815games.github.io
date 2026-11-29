@@ -47,3 +47,26 @@ Admin-Account brauchen eine aktive Spielsitzung, direkte Löschung des eigenen
 Slots ist im Admin-Panel nicht erlaubt. Die Leaderboard-Regeln bleiben wie
 bisher und sind nicht sitzungsgeschützt. Marker schützen nicht vor absichtlicher
 Manipulation durch jemanden mit Zugriff auf denselben Account.
+
+
+## Umstellung des Admin-Zugangs
+
+Der Admin-Zugang setzt eine echte Firebase-Anmeldung mit dem Spielkonto voraus;
+die Benutzer-UID ist keine Anmeldeinformation. `database.rules.json` gewährt
+nur der darin ausdrücklich genannten UID Zugriff auf alle Spielstände und
+Bugberichte. Die frühere Admin-E-Mail ist nicht mehr berechtigt. Das Panel nutzt
+eine bestehende Anmeldung oder fragt nach dem normalen Spielkonto; ein
+Kontowechsel kann andere Spiel-Tabs abmelden. Das Admin-Panel öffnet den eigenen
+Spielstand nicht zur Bearbeitung: eigene Änderungen und Löschmarkierungen
+bleiben der sitzungsgeschützten Spiellogik vorbehalten. Anonyme Bugmeldungen
+können erstellt, aber nur von der Admin-UID geändert oder gelöscht werden.
+
+**Wichtig:** Alte Zugangsdaten wurden im veröffentlichten Code offengelegt.
+Den alten Firebase-Admin-Account deaktivieren oder löschen und bestehende
+Sitzungen widerrufen. Code-Änderungen und eine Website-Veröffentlichung ändern
+keine Firebase-Regeln. Erst Emulator- und Testprojekt-Prüfung durchführen,
+ein Datenbank-Backup anlegen, dann die Regeln in Firebase veröffentlichen und
+die neue Website ausliefern. Bis dahin gilt das bisherige Live-Regelwerk;
+ein neuer Admin-Login kann damit noch nicht auf die Daten zugreifen. Nach dem
+Rollout Admin-Login, Ablehnung eines anderen Accounts, eigenes Spiel-Speichern
+und Erstellen/Löschen eines Bugberichts testen.

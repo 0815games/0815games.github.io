@@ -13,7 +13,7 @@ before(async () => {
   a = env.authenticatedContext('alice', {email: 'alice@example.com'}).database();
   b = env.authenticatedContext('alice', {email: 'alice@example.com'}).database();
   other = env.authenticatedContext('bob', {email: 'bob@example.com'}).database();
-  admin = env.authenticatedContext('admin', {email: 'admin@pipboy-system.com'}).database();
+  admin = env.authenticatedContext('y7leFkzBmqN05Dj5M2f49fP3v0a2', {email: 'owner@example.invalid'}).database();
   anon = env.unauthenticatedContext().database();
 });
 beforeEach(() => env.clearDatabase());
@@ -73,4 +73,31 @@ test('admin can read and edit other accounts; other unrelated permissions stay i
   await assertFails(set(ref(anon, 'leaderboard/Ada'), {lvl:99}));
   await assertSucceeds(get(ref(anon, 'players')));
   await assertFails(set(ref(a, 'unlisted'), 1));
+});
+
+
+test('only the designated UID can administer; its own save remains session protected', async () => {
+  const oldAdmin = env.authenticatedContext('old-admin', {email: 'admin@pipboy-system.com'}).database();
+  await env.withSecurityRulesDisabled(ctx => set(ref(ctx.database(), 'saves/alice/0'), save('A', 3)));
+  await assertFails(get(ref(oldAdmin, 'saves')));
+  await assertFails(set(ref(oldAdmin, 'saves/alice/0/lvl'), 50));
+  await assertFails(get(ref(oldAdmin, 'bug_reports')));
+  await assertSucceeds(get(ref(admin, 'saves')));
+  await assertSucceeds(set(ref(admin, 'saves/alice/0/lvl'), 4));
+  const own = 'saves/y7leFkzBmqN05Dj5M2f49fP3v0a2/0';
+  await assertFails(set(ref(admin, own), save('A')));
+  await assertFails(remove(ref(admin, own)));
+  await assertSucceeds(set(ref(admin, 'sessions/y7leFkzBmqN05Dj5M2f49fP3v0a2'), session('A')));
+  await assertSucceeds(set(ref(admin, own), save('A')));
+  await assertFails(set(ref(admin, own), save('wrong')));
+  await assertFails(remove(ref(admin, own)));
+});
+
+test('bug reports may be created anonymously but only admin can change or delete them', async () => {
+  await assertSucceeds(set(ref(anon, 'bug_reports/new-report'), {message:'Fehler'}));
+  await assertFails(set(ref(anon, 'bug_reports/new-report'), {message:'verändert'}));
+  await assertFails(remove(ref(anon, 'bug_reports/new-report')));
+  await assertFails(remove(ref(a, 'bug_reports/new-report')));
+  await assertFails(remove(ref(anon, 'bug_reports')));
+  await assertSucceeds(remove(ref(admin, 'bug_reports/new-report')));
 });

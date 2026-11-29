@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v14.0.39 (Früher ins Lager, 2026-11-24)
+- [LAGER] Neue Charaktere erhalten einen Bausatz, alte Spielstände ohne Bausatz eine einmalige Starthilfe; Aufbau und Umzug sind kostenlos.
+- [HANDEL] Bausatz und Ausbau-Material beim Händler erhältlich, auch in bestehenden Beständen.
+- [ADMIN] Firebase-Spielkonto und UID ersetzen veröffentlichte Zugangsdaten; neue Datenbankregeln und Schutz für Fehlermeldungen separat veröffentlichen.
+- [FIX] Schlafvorschau mit Gefahrenwarnung und Bestätigung; Schlafen speichert sofort und heilt nicht nach tödlicher Strahlung. Anleitung und Tutorial aktualisiert.
+
 ## v14.0.38 (Materialien richtig stapeln, 2026-11-24)
 - [INVENTAR] Einfache getrennte Materialstapel aus bestehenden Spielständen beim Laden bis zum Limit zusammenführen; Sonderdaten, UIDs und Ausrüstung bleiben unangetastet.
 - [WERKBANK] Zutaten über mehrere Stapel zählen und verbrauchen, Platz vor Fertigung und Zerlegen prüfen; Zerlegen entfernt nur ein Exemplar.

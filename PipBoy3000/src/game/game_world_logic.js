@@ -21,8 +21,9 @@ Object.assign(Game, {
         if(this.state.camp) { UI.log("Lager existiert bereits!", "text-red-500"); return; }
         if(this.state.zone.includes("Stadt") || this.state.dungeonLevel > 0) { UI.log("Hier nicht möglich!", "text-red-500"); return; }
         
-        const cost = 100;
-        if(this.state.caps < cost) { UI.log(`Benötigt ${cost} Kronkorken für Aufbau.`, "text-red-500"); return; }
+        if(!Array.isArray(this.state.inventory) || !this.state.inventory.some(item => item.id === 'camp_kit' && (item.count || 0) > 0)) {
+            UI.log("Du benötigst einen Zelt-Bausatz.", "text-red-500"); return;
+        }
 
         if(!confirmed) {
              if(typeof UI !== 'undefined' && UI.els.dialog) {
@@ -31,9 +32,9 @@ Object.assign(Game, {
                     <div class="bg-black/95 border-2 border-yellow-400 p-6 rounded-lg shadow-[0_0_20px_#ffd700] text-center max-w-sm pointer-events-auto relative z-50">
                         <div class="text-4xl mb-4">⛺</div>
                         <h3 class="text-xl font-bold text-yellow-400 mb-2">LAGER ERRICHTEN?</h3>
-                        <p class="text-gray-300 text-sm mb-6 leading-relaxed">Der Aufbau kostet Material im Wert von <span class="text-yellow-400 font-bold">${cost} Kronkorken</span>.</p>
+                        <p class="text-gray-300 text-sm mb-6 leading-relaxed">Der Aufbau ist kostenlos. Der Bausatz bleibt wiederverwendbar im Inventar.</p>
                         <div class="flex gap-4 justify-center">
-                            <button onclick="Game.deployCamp(${invIndex}, true); UI.els.dialog.style.display='none'; UI.els.dialog.innerHTML='';" class="border-2 border-green-500 bg-green-900/40 text-green-400 px-6 py-2 rounded font-bold hover:bg-green-500 hover:text-black transition-all">BAUEN</button>
+                            <button onclick="Game.deployCamp(null, true); UI.els.dialog.style.display='none'; UI.els.dialog.innerHTML='';" class="border-2 border-green-500 bg-green-900/40 text-green-400 px-6 py-2 rounded font-bold hover:bg-green-500 hover:text-black transition-all">BAUEN</button>
                             <button onclick="UI.els.dialog.style.display='none'; UI.els.dialog.innerHTML='';" class="border-2 border-red-500 bg-red-900/40 text-red-400 px-6 py-2 rounded font-bold hover:bg-red-500 hover:text-black transition-all">ABBRECHEN</button>
                         </div>
                     </div>
@@ -42,8 +43,6 @@ Object.assign(Game, {
              return;
         }
 
-        this.state.caps -= cost;
-        
         const startLevel = this.state.savedCampLevel || 1;
 
         this.state.camp = { 
@@ -213,10 +212,26 @@ Object.assign(Game, {
         return true;
     },
 
+    campSchlafVorschau: function() {
+        if (!this.state || !this.state.camp || this.state.isGameOver) return null;
+        const state = this.state;
+        const dosis = this.strahlungsDosis(5, true);
+        const radDanach = Math.min(state.maxHp, Math.max(0, (state.rads || 0) + dosis));
+        const maxDanach = Math.max(0, state.maxHp - radDanach);
+        const hpDanachRad = Math.min(state.hp, maxDanach);
+        const toedlich = dosis > 0 && hpDanachRad <= 0;
+        const lvl = state.camp.level || 1;
+        const prozent = lvl >= 10 ? 100 : Math.min(100, 30 + (lvl - 1) * 8);
+        const hpDanach = toedlich ? 0 : Math.min(maxDanach, hpDanachRad + Math.floor(maxDanach * prozent / 100));
+        return {dosis, radDanach, maxDanach, hpDanach, toedlich};
+    },
+
     restInCamp: function() {
-        if(!this.state || !this.state.camp) return;
+        if(!this.state || !this.state.camp || this.state.isGameOver) return;
         const lvl = this.state.camp.level || 1;
-        this.addRadiation(5); 
+        const dosis = this.strahlungsDosis(5, true);
+        this.addRadiation(5);
+        if(this.state.isGameOver) { this.saveGame(true); return; }
 
         const effectiveMax = this.state.maxHp - (this.state.rads || 0);
         let healPct = 30 + ((lvl - 1) * 8); 
@@ -230,10 +245,11 @@ Object.assign(Game, {
         const healed = Math.floor(this.state.hp - oldHp);
 
         UI.log(`Geschlafen (Lager Stufe ${lvl}).`, "text-blue-300");
-        UI.log(`Regeneration: ${healPct}% (+${healed} TP) / +5 RADS`, "text-green-400 font-bold");
+        UI.log(`Regeneration: ${healPct}% (+${healed} TP) / +${dosis} RADS`, "text-green-400 font-bold");
 
         UI.update();
         if(typeof UI.renderCamp === 'function') UI.renderCamp();
+        this.saveGame(true);
     },
 
     rest: function() { 
@@ -261,7 +277,7 @@ Object.assign(Game, {
     // wieder 4. Der Schutz waere bei jeder kleinen Dosis wirkungslos
     // (docs/BALANCE_BEFUNDE.md, Nachtrag WOLKEN). Deshalb wird der Rest
     // gesammelt und erst ab einem ganzen Punkt ausgezahlt.
-    strahlungsDosis: function(amount) {
+    strahlungsDosis: function(amount, vorschau = false) {
         if(!this.state || amount <= 0) return amount;
 
         const perkLvl = this.getPerkLevel('rad_resistant');
@@ -282,14 +298,11 @@ Object.assign(Game, {
 
         // Den angebrochenen Rest aufheben, damit viele kleine Dosen zusammen
         // doch einen Punkt ergeben.
-        if(typeof this.state.radRest === 'undefined') this.state.radRest = 0;
-        this.state.radRest += (rest - ganz);
-        if(this.state.radRest >= 1) {
-            const extra = Math.floor(this.state.radRest);
-            this.state.radRest -= extra;
-            return ganz + extra;
-        }
-        return ganz;
+        let radRest = (this.state.radRest || 0) + (rest - ganz);
+        const extra = Math.floor(radRest);
+        radRest -= extra;
+        if (!vorschau) this.state.radRest = radRest;
+        return ganz + extra;
     },
 
     addRadiation: function(amount) {
@@ -366,8 +379,9 @@ Object.assign(Game, {
     },
 
     buyItem: function(id, qtyMode = 1) {
-        // [FIX] Camp Kit nicht kaufbar
-        if (id === 'camp_kit') { if(typeof UI !== 'undefined') UI.error("Nicht käuflich!"); return; }
+        if (id === 'camp_kit' && this.state.inventory.some(i => i.id === 'camp_kit')) {
+            if(typeof UI !== 'undefined') UI.error("Du hast bereits einen Zelt-Bausatz."); return;
+        }
 
         const item = Game.items[id];
         if (!item) { if(typeof UI !== 'undefined') UI.error("Error: " + id); return; }

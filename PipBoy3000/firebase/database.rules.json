@@ -1,11 +1,11 @@
 {
   "rules": {
     "saves": {
-      ".read": "auth != null && auth.token.email === 'admin@pipboy-system.com'",
+      ".read": "auth != null && auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2'",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         "$slot": {
-          ".write": "auth != null && ((auth.token.email === 'admin@pipboy-system.com' && auth.uid !== $uid) || (auth.uid === $uid && newData.exists() && newData.child('_session').isString() && newData.child('_session').val() === root.child('sessions').child($uid).child('id').val()))"
+          ".write": "auth != null && ((auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2' && auth.uid !== $uid) || (auth.uid === $uid && newData.exists() && newData.child('_session').isString() && newData.child('_session').val() === root.child('sessions').child($uid).child('id').val()))"
         }
       }
     },
@@ -21,8 +21,10 @@
       ".write": "auth != null"
     },
     "bug_reports": {
-      ".read": "auth != null && auth.token.email === 'admin@pipboy-system.com'",
-      ".write": true
+      ".read": "auth != null && auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2'",
+      "$report": {
+        ".write": "(!data.exists() && newData.exists()) || (auth != null && auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2')"
+      }
     },
     "players": {
       ".read": true,

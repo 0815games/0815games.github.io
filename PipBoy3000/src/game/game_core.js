@@ -400,9 +400,16 @@ window.Game = {
                 ammo_cell: 10 + (Math.floor(Math.random() * 3) * 10)
             };
             stock['camp_kit'] = 1;
+            // Ausbau- und Werkbankmaterial: verlaessliche Alternative zu Zufallsbeute.
+            for (const id of ['junk_metal', 'cloth', 'duct_tape', 'screws', 'gears', 'adhesive', 'springs', 'circuit', 'nuclear_mat']) stock[id] = 10;
             this.state.shop.merchantCaps = 500 + Math.floor(Math.random() * 1000);
             this.state.shop.stock = stock; this.state.shop.nextRestock = now + 3600000;
             if(typeof UI !== 'undefined') UI.log("Händler hat neue Ware.", "text-green-500");
+        }
+        // Alte Händlerbestände einmalig um die neuen Waren ergänzen, ohne ausverkaufte Ware aufzufüllen.
+        const stock = this.state.shop.stock || (this.state.shop.stock = {});
+        for (const id of ['camp_kit', 'junk_metal', 'cloth', 'duct_tape', 'screws', 'gears', 'adhesive', 'springs', 'circuit', 'nuclear_mat']) {
+            if (stock[id] === undefined) stock[id] = id === 'camp_kit' ? 1 : 10;
         }
     },
 
@@ -469,6 +476,18 @@ window.Game = {
         return repariert;
     },
 
+    // Einmalige Nachrüstung auch bei vollem Inventar: nichts wird verdrängt.
+    nachruestenZelt: function() {
+        const state = this.state;
+        if (!state || state.zeltStarthilfeErhalten) return false;
+        if (!Array.isArray(state.inventory)) state.inventory = [];
+        const listen = [state.inventory, state.savedCampStorage, state.camp && state.camp.storage];
+        const vorhanden = listen.some(liste => Array.isArray(liste) && liste.some(item => item && item.id === 'camp_kit' && (item.count === undefined || item.count > 0)));
+        if (!vorhanden) state.inventory.push({id: 'camp_kit', count: 1, isNew: true});
+        state.zeltStarthilfeErhalten = true;
+        return !vorhanden;
+    },
+
     init: function(saveData, spawnTarget=null, slotIndex=0, newName=null) {
         this.worldData = {}; this.initCache();
         window.addEventListener('beforeunload', () => { if(this.isDirty) this.saveGame(true); });
@@ -500,9 +519,15 @@ window.Game = {
                 this.heileAusruestung();
                 
                 this.state.saveSlot = slotIndex;
+                const zeltMigration = !this.state.zeltStarthilfeErhalten;
+                const zeltErhalten = this.nachruestenZelt();
                 this.checkNewQuests();
                 this.syncAmmo(); this.recalcStats();
-                if(typeof UI !== 'undefined') UI.log(">> Spielstand geladen.", "text-cyan-400");
+                if(typeof UI !== 'undefined') {
+                    UI.log(">> Spielstand geladen.", "text-cyan-400");
+                    if(zeltErhalten) UI.log("Vault-Tec Starthilfe: Zelt-Bausatz erhalten!", "text-green-400 font-bold");
+                }
+                if(zeltMigration) this.saveGame();
             } else {
                 isNewGame = true;
                 const seed = Date.now();
@@ -520,11 +545,12 @@ window.Game = {
                     stats: { STR: 5, PER: 5, END: 5, INT: 5, AGI: 5, LUC: 5 }, 
                     equip: { weapon: startWeapon, body: startBody }, 
                     inventory: [], hp: 100, maxHp: 100, xp: 0, lvl: 1, caps: 50, ammo: 0, statPoints: 0, perkPoints: 0, perks: {}, 
-                    camp: null, rads: 0, kills: 0, view: 'map', zone: 'Ödland', inDialog: false, isGameOver: false, 
+                    camp: null, zeltStarthilfeErhalten: true, rads: 0, kills: 0, view: 'map', zone: 'Ödland', inDialog: false, isGameOver: false,
                     explored: {}, visitedSectors: [`${startSector.x},${startSector.y}`],
                     activeQuests: [], completedQuests: [], knownRecipes: ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo'],
                     hiddenItems: {}, shop: { nextRestock: 0, stock: {}, merchantCaps: 1000 }, startTime: Date.now()
                 };
+                this.state.inventory.push({id: 'camp_kit', count: 1, isNew: true});
                 this.state.inventory.push({id: 'stimpack', count: 1, isNew: true});
                 this.state.inventory.push({id: 'ammo', count: 10, isNew: true});
                 this.syncAmmo(); this.recalcStats(); this.state.hp = this.state.maxHp;

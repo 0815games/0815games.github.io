@@ -48,13 +48,9 @@ Die Wildnis ist weit und Vault 101 oft fern. Du musst lernen, draußen zu überl
 DAS C.A.M.P. KIT
 Um draußen sicher zu schlafen, brauchst du ein eigenes Lager.
 
-Sammle 10x Schrottmetall und 5x Stoff.
+Neue Charaktere starten mit einem Zelt-Bausatz. Baue ihn im Ödland über das Zelt-Symbol oder im Inventar mit "BENUTZEN" auf. Der Aufbau ist kostenlos, der Bausatz bleibt wiederverwendbar.
 
-Suche eine Werkbank (z.B. in Rusty Springs).
-
-Baue ein Zelt-Bausatz (Camp Kit).
-
-Gehe ins Inventar und klicke auf "BENUTZEN", während du in der Wildnis bist.
+Ältere Spielstände erhalten beim Laden einmalig einen Bausatz, falls keiner vorhanden ist. Zusätzlich verkauft der Händler in Rusty Springs einen Bausatz; alternativ stellst du ihn an der Werkbank aus 2 Stoff und 2 Schrott her. Der Händler bietet auch Ausbau-Material an (Nachschub nach einer Stunde Echtzeit).
 
 LAGERFEUER & KOCHEN 🍖
 Rohes Fleisch von Tieren ist radioaktiv und gefährlich!
@@ -66,7 +62,7 @@ Kochen: Nutze im Lager den Button KOCHEN.
 Effekt: Gebratenes Fleisch heilt viel besser und hat weniger Rads.
 
 LAGER UPGRADES
-Du kannst dein Zelt verbessern! Ein höheres Lager-Level heilt dich schneller und effektiver beim Schlafen. Sammle Schrauben, Kleber und Zahnräder für Upgrades.
+Du kannst dein Zelt verbessern! Schlafen wirkt sofort und verursacht Strahlung; eine Vorschau zeigt die Folgen und warnt bei gefährlicher Strahlung. Ein höheres Lager-Level heilt pro Schlafen mehr. Für Upgrades brauchst du je nach Stufe verschiedene Materialien, die auch der Händler führt.
 
 🏙️ 5. RUSTY SPRINGS & HANDEL
 Bei den Koordinaten [3,3] findest du die letzte Bastion der Zivilisation: Rusty Springs.
