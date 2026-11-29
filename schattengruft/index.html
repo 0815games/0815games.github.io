@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="de" data-rpg-build="0.10.13">
+<html lang="de" data-rpg-build="0.10.14">
 <head>
   <meta charset="UTF-8">
   <script src="js/startup-diagnostics.js?rev=1"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#08090e">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Chroniken der Schattengruft – v0.10.13</title>
-  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg?v=0.10.13">
-  <link rel="alternate icon" type="image/x-icon" href="assets/icons/favicon.ico?v=0.10.13">
-  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=0.10.13">
-  <link rel="manifest" href="assets/icons/manifest.webmanifest?v=0.10.13">
+  <title>Chroniken der Schattengruft – v0.10.14</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg?v=0.10.14">
+  <link rel="alternate icon" type="image/x-icon" href="assets/icons/favicon.ico?v=0.10.14">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=0.10.14">
+  <link rel="manifest" href="assets/icons/manifest.webmanifest?v=0.10.14">
   <!-- Mobiles Intro-Hotfix direkt in <head> laden: vorher wurde es dynamisch
        über mobile-ui.js geladen, was einen sichtbaren Layout-Wechsel (Skalieren)
        beim ersten Paint verursachte. -->
@@ -20,13 +20,13 @@
   <meta name="og:title" content="Chroniken der Schattengruft">
   <meta name="og:description" content="Dungeon-Roguelike mit Cloud-Saves. Dunkel, tief, lohnend.">
   <meta name="og:type" content="website">
-  <meta name="og:image" content="assets/icons/og-image.jpg?v=0.10.13">
+  <meta name="og:image" content="assets/icons/og-image.jpg?v=0.10.14">
   <meta name="og:image:width" content="1200">
   <meta name="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="assets/icons/og-image.jpg?v=0.10.13">
-  <link rel="stylesheet" href="css/style.css?v=0.10.13">
-  <link rel="stylesheet" href="css/toast.css?v=0.10.13">
+  <meta name="twitter:image" content="assets/icons/og-image.jpg?v=0.10.14">
+  <link rel="stylesheet" href="css/style.css?v=0.10.14">
+  <link rel="stylesheet" href="css/toast.css?v=0.10.14">
   <link rel="stylesheet" href="css/boss-loot.css?rev=1">
   <link rel="stylesheet" href="css/potions.css?rev=1">
   <link rel="stylesheet" href="css/inventory-layout.css?rev=1">
@@ -39,7 +39,7 @@
 </head>
 <body>
   <noscript><div style="position:fixed;inset:12px;z-index:10001;background:#111420;color:white;border:2px solid #c99c42;padding:20px">Das Spiel benötigt JavaScript. Bitte aktiviere JavaScript im Browser.</div></noscript>
-  <div id="toast"></div>
+  <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <div id="floor-overlay" class="hidden">
     <div class="floor-box">
@@ -72,7 +72,7 @@
       </div>
       <div class="intro-bar"><i id="intro-bar"></i></div>
       <p class="intro-hint">KLICKEN ODER [ENTER] ZUM BETRETEN</p>
-      <button type="button" class="version-badge" data-version>v0.10.13</button>
+      <button type="button" class="version-badge" data-version>v0.10.14</button>
     </div>
   </div>
 
@@ -98,7 +98,7 @@
         <button id="auth-submit" type="submit" class="gold wide">⚔️ IN DIE GRUFT HERABSTEIGEN</button>
       </form>
       <small>Alle Recken und Fortschritte werden im Firebase-Ordensarchiv gespeichert.</small>
-      <div><button type="button" class="version-badge" data-version>v0.10.13</button></div>
+      <div><button type="button" class="version-badge" data-version>v0.10.14</button></div>
     </main>
   </div>
 
@@ -110,7 +110,7 @@
       <div id="slots-grid" class="slots-grid"></div>
       <div class="slot-footer">
         <button id="btn-slot-logout" type="button" class="dark">🚪 ABMELDEN</button>
-        <button type="button" class="version-badge" data-version>v0.10.13</button>
+        <button type="button" class="version-badge" data-version>v0.10.14</button>
       </div>
     </main>
   </div>
@@ -166,10 +166,10 @@
         <b id="gold">40 🪙</b>
         <b>EBENE <span id="depth">1</span></b>
         <button id="btn-3d" type="button" aria-pressed="false" aria-label="3D-Ansicht">3D aus</button>
-        <button id="sound" type="button">🎵</button>
-        <button id="save" type="button">💾</button>
-        <button id="btn-chars" type="button">👥</button>
-        <button id="logout" type="button">🚪</button>
+        <button id="sound" type="button" aria-label="Sound umschalten">🎵</button>
+        <button id="save" type="button" aria-label="Spiel speichern">💾</button>
+        <button id="btn-chars" type="button" aria-label="Charakter verwalten">👥</button>
+        <button id="logout" type="button" aria-label="Abmelden">🚪</button>
       </div>
     </header>
 
@@ -180,20 +180,20 @@
       </section>
 
       <aside>
-        <nav>
-          <button type="button" class="tab active" data-tab="inv">🎒</button>
-          <button type="button" class="tab" data-tab="char">🛡️</button>
-          <button type="button" class="tab" data-tab="skills">✨</button>
-          <button type="button" class="tab" data-tab="log">📜</button>
+        <nav role="tablist" aria-label="Spiel-Seitenleiste">
+          <button type="button" class="tab active" role="tab" id="tab-inv" aria-controls="inv" aria-selected="true" data-tab="inv">🎒 Rucksack</button>
+          <button type="button" class="tab" role="tab" id="tab-char" aria-controls="char" aria-selected="false" data-tab="char">🛡️ Charakter</button>
+          <button type="button" class="tab" role="tab" id="tab-skills" aria-controls="skills" aria-selected="false" data-tab="skills">✨ Skills</button>
+          <button type="button" class="tab" role="tab" id="tab-log" aria-controls="log" aria-selected="false" data-tab="log">📜 Chronik</button>
         </nav>
 
-        <section id="inv" class="panel active">
+        <section id="inv" class="panel active" role="tabpanel" aria-labelledby="tab-inv" tabindex="0">
           <h3>GÜRTELTASCHE <span id="slots"></span></h3>
           <div id="items"></div>
           <div id="iteminfo">Wähle einen Gegenstand aus dem Rucksack.</div>
         </section>
 
-        <section id="char" class="panel">
+        <section id="char" class="panel" role="tabpanel" aria-labelledby="tab-char" tabindex="0">
           <h3>RÜSTKAMMER</h3>
           <div class="equip-grid">
             <div class="equip-slot-box" data-slot="head"><span class="slot-label">KOPF</span><div class="slot-item-name" id="slot-item-head">Leer</div><button type="button" class="btn-unequip hidden" data-unequip="head">✖</button></div>
@@ -206,12 +206,12 @@
           <div id="stats" class="stats-box"></div>
         </section>
 
-        <section id="skills" class="panel">
+        <section id="skills" class="panel" role="tabpanel" aria-labelledby="tab-skills" tabindex="0">
           <h3>SKILLBAUM <span id="skill-points">0</span> PUNKTE</h3>
           <div id="skill-tree"></div>
         </section>
 
-        <section id="log" class="panel">
+        <section id="log" class="panel" role="tabpanel" aria-labelledby="tab-log" tabindex="0">
           <h3>CHRONIK</h3>
           <div id="logs"></div>
         </section>
@@ -220,7 +220,7 @@
           <h2>⚔️ KAMPF</h2>
           <div id="combat-stage" aria-hidden="true"></div>
           <div id="combat-info"></div>
-          <p id="combat-log"></p>
+          <p id="combat-log" role="log" aria-live="polite" aria-atomic="false"></p>
           <div class="combat-buttons">
             <button id="attack" type="button">🗡️ ANGRIFF</button>
             <button id="fire" type="button">🔥 FEUERBALL</button>
@@ -232,7 +232,7 @@
     </main>
   </div>
 
-  <script type="module" src="js/main.js?v=0.10.13"></script>
-  <script type="module" src="js/systems/mobile.js?v=0.10.13"></script>
+  <script type="module" src="js/main.js?v=0.10.14"></script>
+  <script type="module" src="js/systems/mobile.js?v=0.10.14"></script>
 </body>
 </html>

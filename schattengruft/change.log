@@ -1,5 +1,26 @@
 # CHANGELOG – Chroniken der Schattengruft
 
+## v0.10.14 – 2026-11-29 – Barrierefreiheit III: ARIA-Tab-Rohr & Tastatur-Navigation
+
+- **ARIA-Tab-Rohr für die Seitenleiste:** Die Spiel-Seitenleiste (Rucksack,
+  Charakter, Skills, Chronik) ist jetzt ein barrierefreies **Tab-Rohr**
+  (`role="tablist"`, `role="tab"` mit `aria-controls`/`aria-selected`,
+  `role="tabpanel"` mit `aria-labelledby`). Screenreader-Nutzer erhalten
+  klare Struktur und Zustands-Feedback.
+- **ARIA-Labels für Icon-Buttons:** Symbol-Buttons ohne sichtbaren Text
+  (🎵 Sound, 💾 Speichern, 👥 Charakter, 🚪 Abmelden) haben jetzt
+  **sprechende `aria-label`s**, damit Screenreader sie korrekt vorlesen.
+- **Live-Bereiche für Screenreader-Feedback:** Der Toast-Container ist jetzt
+  `aria-live="polite"` und das **Kampf-Log** ein `role="log"`-Bereich
+  (`aria-live`) – Status- und Kampfmeldungen werden den Screenreader-Nutzern
+  angesagt.
+- **Pfeiltasten-Navigation für Tabs:** In der Seitenleiste wechseln **Pfeiltasten
+  (Links/Rechts/Auf/Ab)** den aktiven Tab (Roving-Tabindex), **Home/End**
+  springen zum ersten/letzten Tab. Tastatur-Nutzer brauchen keine Maus.
+- **Test:** Neu: `tests/ui-ux-aria-accessibility.mjs` (Tab-Rohr,
+  ARIA-Labels, Live-Bereiche, Pfeiltasten). **38/38 Tests grün.**
+- **Version:** v0.10.13 → v0.10.14 (Cache-Revision 13).
+
 ## v0.10.13 – 2026-11-29 – UI/UX-Polish II: Screen-Wechsel, Toast/Modal & Leere-Zustände
 
 - **Sanfte Screen-Wechsel-Animation:** Jeder Screen (Intro, Login, Slots,
