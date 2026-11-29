@@ -35,7 +35,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js" crossorigin="anonymous"
             onerror="window.scriptLoadError='firebase-database.js';"></script>
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
-    <meta name="pipboy-build" content="14.0.43">
+    <meta name="pipboy-build" content="14.0.44">
     
     <script>document.write('<link rel="stylesheet" href="style.css?v=' + Date.now() + '">');</script>
     
@@ -375,7 +375,7 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
                     <div id="bar-rads" class="absolute top-0 right-0 h-full bg-red-600/90 transition-all duration-300 border-l border-red-400 z-10" style="width: 0%"></div>
                     <div id="val-hp" class="absolute inset-0 flex items-center justify-center font-bold leading-none z-20">TP 100/100</div>
                 </div>
-                <button id="btn-menu-toggle" class="header-btn border-[#39ff14] text-3xl flex items-center justify-center p-0" title="Menü" aria-label="Menü öffnen">☰</button>
+                <button id="btn-menu-toggle" class="header-btn border-[#39ff14] text-3xl flex items-center justify-center p-0" title="Menü" aria-label="Menü öffnen"><span aria-hidden="true">☰</span><span id="friend-notice" hidden aria-hidden="true">!</span></button>
             </div>
             <div class="hud-xp w-full h-2 bg-gray-900 border-t border-yellow-500 relative">
                  <div id="bar-exp-top" class="absolute top-0 left-0 h-full bg-yellow-500 transition-all duration-300" style="width: 0%"></div>
@@ -391,7 +391,7 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
                     <button id="btn-char" class="action-button w-full text-left">CHARAKTER</button>
                     <button id="btn-map" class="action-button w-full text-left">WELTKARTE</button>
                     <button id="btn-quests" class="action-button w-full text-left">AUFGABEN</button>
-                    <button id="btn-friends" class="action-button w-full text-left">FREUNDE <span class="text-xs text-yellow-400">BETA</span></button>
+                    <button id="btn-friends" class="action-button w-full text-left">FREUNDE <span class="text-xs text-yellow-400">BETA</span> <span id="friend-notice-menu" hidden class="text-xs text-yellow-400">EINLADUNG!</span></button>
                     <button id="btn-wiki" class="action-button w-full text-left">WIKI &amp; HANDBUCH</button>
                     <button id="btn-menu-save" class="action-button w-full text-left border-yellow-400 text-yellow-400">SPEICHERN</button>
                     <button id="btn-menu-system" type="button" class="action-button w-full text-left" aria-controls="menu-system" aria-expanded="false">SYSTEM ›</button>

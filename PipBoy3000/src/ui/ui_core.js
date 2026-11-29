@@ -495,10 +495,12 @@ const UI = {
         
         if(this.isMobile() && isNewGame) this.showMobileControlsHint();
         if(typeof Network !== 'undefined') Network.startPresence();
+        if (typeof this.startSocialNotice === 'function') this.startSocialNotice();
     },
 
     logout: async function(msg, skipSave = false) {
         if (typeof this.stopFriendsRefresh === 'function') this.stopFriendsRefresh();
+        if (typeof this.stopSocialNotice === 'function') this.stopSocialNotice();
         if (typeof this._cancelVaultCinematic === 'function') this._cancelVaultCinematic();
         this.loginBusy = false;
         this.selectedSlot = -1; 

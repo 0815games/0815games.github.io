@@ -174,3 +174,42 @@ test('Verspätete Aktualisierung nach Verlassen der Ansicht verändert keine Obe
   resolvePoll([{uid:'bob',sender:'bob',status:'pending',name:'BEA'}]); await pending;
   assert.equal(list.children.length,0); dom.window.close();
 });
+
+test('Testeinladungen erscheinen im Spiel als Menühinweis und verschwinden nach Annahme oder Ablauf', async () => {
+  const {w,dom,write}=setup();
+  w.document.body.innerHTML='<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>';
+  w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
+  write('experimentalFriendIndex/alice/bob',true);
+  write('experimentalFriendPairs/alice/bob',{status:'accepted',sender:'alice'});
+  write('experimentalInvitations/alice/bob',{sender:'bob',status:'pending',expiresAt:Date.now()+60000});
+  let tick, cleared=false;
+  w.setInterval=(f,ms)=>{assert.equal(ms,10000);tick=f;return 17;}; w.clearInterval=id=>{assert.equal(id,17);cleared=true;};
+  w.UI.startSocialNotice(); await new Promise(resolve=>setTimeout(resolve,0));
+  const notice=w.document.getElementById('friend-notice');
+  assert.equal(notice.hidden,false);
+  assert.match(w.document.getElementById('btn-menu-toggle').getAttribute('aria-label'),/1 offene Test-Einladung/);
+  assert.match(w.document.getElementById('friend-notice-menu').textContent,/TEST-EINLADUNG/);
+  write('experimentalInvitations/alice/bob/status','accepted'); await tick(); assert.equal(notice.hidden,true);
+  write('experimentalInvitations/alice/bob/status','pending'); write('experimentalInvitations/alice/bob/expiresAt',Date.now()-1);
+  await tick(); assert.equal(notice.hidden,true);
+  write('experimentalInvitations/alice/bob/expiresAt',Date.now()+60000);
+  write('experimentalInvitations/alice/bob/sender','alice'); await tick(); assert.equal(notice.hidden,true);
+  w.UI.stopSocialNotice(); assert.equal(cleared,true); assert.equal(notice.hidden,true);
+  dom.window.close();
+});
+
+test('Keine Anzeige bei Offline, fremder Sitzung oder verspäteter Antwort nach Logout', async () => {
+  const {w,dom,write}=setup();
+  w.document.body.innerHTML='<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>';
+  w.Game.state.view='map'; write('.info/connected',false); write('.info/serverTimeOffset',0);
+  let tick; w.setInterval=f=>{tick=f;return 1;}; w.clearInterval=()=>{};
+  w.UI.startSocialNotice(); await new Promise(resolve=>setTimeout(resolve,0));
+  const notice=w.document.getElementById('friend-notice'); assert.equal(notice.hidden,true);
+  write('.info/connected',true); let resolveList;
+  w.Social.liste=()=>new Promise(r=>{resolveList=r;});
+  const pending=tick(); await new Promise(resolve=>setTimeout(resolve,0));
+  w.UI.stopSocialNotice(); w.Network.myId='bob';
+  resolveList([{uid:'bob',status:'accepted'}]); await pending;
+  assert.equal(notice.hidden,true); assert.equal(w.document.getElementById('btn-menu-toggle').getAttribute('aria-label'),'Menü öffnen');
+  dom.window.close();
+});
