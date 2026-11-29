@@ -1,8 +1,8 @@
 # CHANGELOG
 
 ## v14.0.40 (Grundlage für den Zweiertrupp, 2026-11-24)
-- [EXPERIMENT] Isolierter Firebase-Regelentwurf und Emulatorfälle für Namensbindung; keine produktive Freundesliste oder neuen Live-Regeln.
-- [PLAN] Vereinbarte Mehrspieler-Regeln und offene Aufgaben für Freundschaft, Weltbeitritt, Kämpfe, Beute und Sicherheit dokumentiert. Noch kein spielbarer Mehrspieler.
+- [BETA] Pip-Boy-Freundesansicht für Namensregistrierung, Anfragen und bestätigte Freunde; braucht separat veröffentlichte Beta-Regeln und ist nicht gleichbedeutend mit gemeinsamem Spielen.
+- [PLAN] Vereinbarte Mehrspieler-Regeln und offene Aufgaben für Freundschaft, Weltbeitritt, Kämpfe, Beute und Sicherheit dokumentiert. Gemeinsames Spielen ist noch nicht umgesetzt.
 - [KAMPF] Einzelspieler-Würfel für Erfahrung und einzelne Drops getrennt und mit automatisierten Tests abgesichert; keine Änderung der Verteilung.
 
 ## v14.0.39 (Früher ins Lager, 2026-11-24)

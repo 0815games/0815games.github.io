@@ -657,6 +657,9 @@
 .min-w-\[120px\] {
     min-width: 120px
 }
+.min-w-\[12rem\] {
+    min-width: 12rem
+}
 .min-w-\[250px\] {
     min-width: 250px
 }
@@ -1445,6 +1448,9 @@
 .bg-green-900\/50 {
     background-color: rgb(20 83 45 / 0.5)
 }
+.bg-green-950\/30 {
+    background-color: rgb(5 46 22 / 0.3)
+}
 .bg-orange-900\/10 {
     background-color: rgb(124 45 18 / 0.1)
 }
@@ -1691,6 +1697,9 @@
 }
 .pb-24 {
     padding-bottom: 6rem
+}
+.pb-3 {
+    padding-bottom: 0.75rem
 }
 .pb-4 {
     padding-bottom: 1rem

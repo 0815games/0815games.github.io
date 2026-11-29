@@ -11,7 +11,7 @@ let env, alice, bob, anon;
 before(async () => {
   env = await initializeTestEnvironment({projectId:'demo-pipboy', database: {
     host:'127.0.0.1', port:9000,
-    rules: await readFile(new URL('../social.rules.experimental.json', import.meta.url), 'utf8')
+    rules: await readFile(new URL('../database.rules.freunde-beta.json', import.meta.url), 'utf8')
   }});
   alice = env.authenticatedContext('alice').database();
   bob = env.authenticatedContext('bob').database();
@@ -149,4 +149,18 @@ test('verdrängte Sitzung darf Freundschaftsanfragen nicht ändern', async () =>
   await assertSucceeds(set(ref(alice,'sessions/alice'), session('A2')));
   await assertFails(set(ref(alice,pair), beziehung('alice','cancelled')));
   await assertSucceeds(set(ref(alice,pair), {...beziehung('alice','cancelled'), session:'A2'}));
+});
+
+test('Paarindex ist nur ein Hinweis: eigene Liste lesbar, fremde Einträge nur bei existierender Beziehung', async () => {
+  await assertSucceeds(set(ref(alice,'experimentalFriendIndex/alice/bob'), true));
+  await assertFails(set(ref(alice,'experimentalFriendIndex/bob/alice'), true));
+  await assertFails(get(ref(bob,'experimentalFriendIndex/alice')));
+  await assertFails(set(ref(alice,'experimentalFriendIndex/alice/alice'), true));
+  await assertFails(set(ref(alice,'experimentalFriendIndex/alice/bob'), 'falsch'));
+  await assertSucceeds(set(ref(alice,pair), beziehung('alice','pending')));
+  await assertSucceeds(set(ref(alice,'experimentalFriendIndex/bob/alice'), true));
+  assert.equal((await assertSucceeds(get(ref(bob,'experimentalFriendIndex/bob/alice')))).val(), true);
+  const mallory = env.authenticatedContext('mallory').database();
+  await assertFails(set(ref(mallory,'experimentalFriendIndex/bob/alice'), true));
+  await assertFails(remove(ref(alice,'experimentalFriendIndex/bob/alice')));
 });

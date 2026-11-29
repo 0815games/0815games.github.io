@@ -195,7 +195,7 @@ Object.assign(UI, {
             'btn-inv': 'inventory', 'btn-char': 'char', 'btn-map': 'map',
             // Das Template heißt views/quests.html; 'journal' hatte keines und
             // lief beim Klick auf AUFGABEN in einen 404 (docs/ANALYSE.md, B8).
-            'btn-quests': 'quests', 'btn-wiki': 'wiki'
+            'btn-quests': 'quests', 'btn-wiki': 'wiki', 'btn-friends': 'friends'
         };
 
         for (const [id, view] of Object.entries(navMap)) {

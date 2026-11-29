@@ -45,6 +45,14 @@
           }
         }
       }
+    },
+    "experimentalFriendIndex": {
+      "$owner": {
+        ".read": "auth != null && auth.uid === $owner",
+        "$other": {
+          ".write": "auth != null && $owner !== $other && newData.val() === true && (auth.uid === $owner || (auth.uid === $other && (($owner < $other && root.child('experimentalFriendPairs').child($owner).child($other).exists()) || ($other < $owner && root.child('experimentalFriendPairs').child($other).child($owner).exists()))))"
+        }
+      }
     }
   }
 }

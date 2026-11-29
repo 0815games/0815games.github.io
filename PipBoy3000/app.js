@@ -1382,7 +1382,7 @@
       if (!this.active || !this.myId || !this.sessionId || !this.auth.currentUser) return;
       const id = this.sessionId;
       this.sessionRef.transaction((current) => current && current.id === id ? { ...current, lastSeen: Date.now() } : void 0, void 0, false).catch((e) => console.error("Session heartbeat:", e));
-      if (typeof Game !== "undefined" && Game.state && Game.state.view === "map") {
+      if (typeof Game !== "undefined" && Game.state && !Game.state.isGameOver && Game.state.player && Game.state.sector) {
         this.db.ref("players/" + this.myId).set({
           _session: id,
           lastSeen: Date.now(),
@@ -1403,6 +1403,106 @@
         console.error(e);
         return false;
       }
+    }
+  };
+
+  // src/social.js
+  window.Social = {
+    zugang: function() {
+      const n = window.Network, state = window.Game && Game.state;
+      if (!n || !n.db || !n.active || !n.myId || !n.sessionId || !n.auth || !n.auth.currentUser || n.auth.currentUser.uid !== n.myId || !state || state.isGameOver)
+        throw new Error("Freunde benötigen eine aktive Online-Spielsitzung.");
+      return { uid: n.myId, session: n.sessionId, state };
+    },
+    namePruefen: function(name) {
+      if (typeof name !== "string" || name !== name.trim() || name.length < 3 || name.length > 80 || /[.#$\[\]/\u0000-\u001f\u007f]/.test(name))
+        throw new Error("Name nicht geeignet: 3–80 Zeichen, ohne . # $ / [ ] oder Steuerzeichen.");
+      return name;
+    },
+    paar: function(a, b) {
+      if (typeof a !== "string" || typeof b !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(a) || !/^[A-Za-z0-9_-]{1,128}$/.test(b) || a === b)
+        throw new Error("Ungültiges Account-Paar.");
+      return a < b ? `${a}/${b}` : `${b}/${a}`;
+    },
+    nochAktiv: function(ctx) {
+      if (Network.myId !== ctx.uid || Network.sessionId !== ctx.session || !Network.active || !Network.auth.currentUser || Network.auth.currentUser.uid !== ctx.uid || Game.state !== ctx.state)
+        throw new Error("Sitzung geändert. Bitte erneut öffnen.");
+    },
+    aktiviereName: async function() {
+      const ctx = this.zugang(), name = this.namePruefen(ctx.state.playerName);
+      const slot = String(ctx.state.saveSlot);
+      if (!["0", "1", "2", "3", "4"].includes(slot)) throw new Error("Dieser Spielstand kann nicht registriert werden.");
+      const save = (await Network.db.ref(`saves/${ctx.uid}/${slot}`).once("value")).val();
+      this.nochAktiv(ctx);
+      if (!save || save._deleted || save.playerName !== name) throw new Error("Bitte den Charakter zuerst online speichern und erneut versuchen.");
+      await Network.db.ref(`experimentalSocialNames/${name}`).set({ uid: ctx.uid, slot, session: ctx.session });
+      this.nochAktiv(ctx);
+      return name;
+    },
+    suche: async function(name) {
+      const ctx = this.zugang();
+      name = this.namePruefen(name);
+      const uid = (await Network.db.ref(`experimentalSocialNames/${name}/uid`).once("value")).val();
+      this.nochAktiv(ctx);
+      if (!uid) throw new Error("Kein registrierter Charakter mit diesem Namen gefunden.");
+      this.paar(ctx.uid, uid);
+      return uid;
+    },
+    ladePaar: async function(a, b) {
+      const path = `experimentalFriendPairs/${this.paar(a, b)}`;
+      const [sender, status] = await Promise.all(["sender", "status"].map((k) => Network.db.ref(`${path}/${k}`).once("value")));
+      return { sender: sender.val(), status: status.val() };
+    },
+    hinweis: function(owner, other) {
+      return Network.db.ref(`experimentalFriendIndex/${owner}/${other}`).set(true);
+    },
+    sende: async function(name) {
+      const ctx = this.zugang(), other = await this.suche(name);
+      const pair = this.paar(ctx.uid, other);
+      await this.hinweis(ctx.uid, other);
+      this.nochAktiv(ctx);
+      await Network.db.ref(`experimentalFriendPairs/${pair}`).set({ sender: ctx.uid, status: "pending", session: ctx.session });
+      this.nochAktiv(ctx);
+      try {
+        await this.hinweis(other, ctx.uid);
+      } catch (e) {
+        throw new Error("Anfrage gespeichert, Zustellung offen. Bitte aktualisieren, um erneut zuzustellen.");
+      }
+    },
+    entscheide: async function(other, status) {
+      const ctx = this.zugang(), pair = this.paar(ctx.uid, other);
+      if (!["accepted", "declined", "cancelled", "removed"].includes(status)) throw new Error("Ungültige Aktion.");
+      const record = await this.ladePaar(ctx.uid, other);
+      this.nochAktiv(ctx);
+      if (!record.sender || !record.status) throw new Error("Anfrage nicht mehr vorhanden.");
+      await Network.db.ref(`experimentalFriendPairs/${pair}`).set({ sender: record.sender, status, session: ctx.session });
+      this.nochAktiv(ctx);
+    },
+    liste: async function() {
+      const ctx = this.zugang();
+      const index = (await Network.db.ref(`experimentalFriendIndex/${ctx.uid}`).once("value")).val() || {};
+      const result = [];
+      for (const other of Object.keys(index)) {
+        this.nochAktiv(ctx);
+        let pair;
+        try {
+          pair = await this.ladePaar(ctx.uid, other);
+        } catch (_) {
+          continue;
+        }
+        if (!pair.status || !pair.sender || ["removed", "declined", "cancelled"].includes(pair.status)) continue;
+        if (pair.status === "pending" && pair.sender === ctx.uid) {
+          try {
+            await this.hinweis(other, ctx.uid);
+          } catch (_) {
+          }
+        }
+        const p = (await Network.db.ref(`players/${other}`).once("value")).val() || {};
+        this.nochAktiv(ctx);
+        const online = typeof p.lastSeen === "number" && Date.now() - p.lastSeen < 12e4 && Date.now() >= p.lastSeen - 3e4;
+        result.push({ uid: other, sender: pair.sender, status: pair.status, name: typeof p.name === "string" ? p.name : "Unbekannter Charakter", online });
+      }
+      return result;
     }
   };
 
@@ -6539,7 +6639,8 @@
         // Das Template heißt views/quests.html; 'journal' hatte keines und
         // lief beim Klick auf AUFGABEN in einen 404 (docs/ANALYSE.md, B8).
         "btn-quests": "quests",
-        "btn-wiki": "wiki"
+        "btn-wiki": "wiki",
+        "btn-friends": "friends"
       };
       for (const [id, view] of Object.entries(navMap)) {
         const el = document.getElementById(id);
@@ -8736,6 +8837,105 @@
     }
   });
 
+  // src/ui/ui_friends.js
+  Object.assign(UI, {
+    renderFriends: function() {
+      const message = document.getElementById("friends-message");
+      const list = document.getElementById("friends-list");
+      const register = document.getElementById("friends-register");
+      const refresh = document.getElementById("friends-refresh");
+      const form = document.getElementById("friends-search");
+      const name = document.getElementById("friends-name");
+      if (!message || !list || !register || !refresh || !form || !name) return;
+      const ctxState = Game.state;
+      const sichtbar2 = () => Game.state === ctxState && Game.state && Game.state.view === "friends" && message.isConnected;
+      let busy = false;
+      const melden = (text, fehler = false) => {
+        if (!sichtbar2()) return;
+        message.textContent = text;
+        message.className = fehler ? "text-sm text-red-400" : "text-sm text-green-300";
+      };
+      const running = async (fn, erfolg) => {
+        if (busy) return;
+        busy = true;
+        register.disabled = refresh.disabled = true;
+        form.querySelector("button").disabled = true;
+        try {
+          melden("VERBINDUNG LÄUFT …");
+          await fn();
+          if (erfolg) melden(erfolg);
+        } catch (e) {
+          const code = e && e.code;
+          melden(code === "PERMISSION_DENIED" || code === "permission-denied" ? "Zugriff verweigert. Name bereits belegt, Sitzung geändert oder Beta-Regeln nicht aktiv." : e && e.message || "Verbindung fehlgeschlagen.", true);
+        } finally {
+          busy = false;
+          register.disabled = refresh.disabled = false;
+          form.querySelector("button").disabled = false;
+        }
+      };
+      const anzeigen = async () => {
+        const eintraege = await Social.liste();
+        if (!sichtbar2()) return;
+        list.replaceChildren();
+        if (!eintraege.length) {
+          melden("Noch keine Freunde oder offenen Anfragen.");
+          return;
+        }
+        for (const eintrag of eintraege) {
+          const row = document.createElement("section");
+          row.className = "border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-center";
+          const beschreibung = document.createElement("div");
+          beschreibung.className = "flex-1 min-w-[12rem]";
+          const titel = document.createElement("strong");
+          titel.className = "block text-green-300";
+          titel.textContent = eintrag.name;
+          const status = document.createElement("span");
+          status.className = "text-xs text-yellow-400";
+          status.textContent = eintrag.status === "accepted" ? eintrag.online ? "ONLINE · aktueller Charakter" : "OFFLINE · zuletzt gespielter Charakter" : eintrag.sender === Network.myId ? "ANFRAGE GESENDET" : "FREUNDSCHAFTSANFRAGE";
+          beschreibung.append(titel, status);
+          row.appendChild(beschreibung);
+          const knopf = (label, aktion) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "action-button text-sm";
+            button.textContent = label;
+            button.onclick = async () => {
+              if (aktion === "removed" && !await window.PipDialog.confirm({ titel: "FREUNDSCHAFT ENTFERNEN?", text: `${eintrag.name} aus deiner Freundesliste entfernen?`, bestaetigen: "ENTFERNEN", abbrechen: "ABBRECHEN" })) return;
+              if (!sichtbar2()) return;
+              running(async () => {
+                await Social.entscheide(eintrag.uid, aktion);
+                await anzeigen();
+              }, "Aktualisiert.");
+            };
+            row.appendChild(button);
+          };
+          if (eintrag.status === "pending" && eintrag.sender !== Network.myId) {
+            knopf("ANNEHMEN", "accepted");
+            knopf("ABLEHNEN", "declined");
+          } else if (eintrag.status === "pending") knopf("ZURÜCKZIEHEN", "cancelled");
+          else if (eintrag.status === "accepted") knopf("ENTFERNEN", "removed");
+          list.appendChild(row);
+        }
+        melden("Stand aktualisiert.");
+      };
+      register.onclick = () => running(async () => {
+        const registriert = await Social.aktiviereName();
+        melden(`Name registriert: ${registriert}`);
+      });
+      refresh.onclick = () => running(anzeigen);
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        const wert = name.value.trim();
+        running(async () => {
+          await Social.sende(wert);
+          name.value = "";
+          await anzeigen();
+        }, "Anfrage gesendet.");
+      };
+      running(anzeigen);
+    }
+  });
+
   // src/ui/ui_render_core.js
   Object.assign(UI, {
     update: function() {
@@ -8961,6 +9161,7 @@
         if (name === "worldmap") this.renderWorldMap();
         if (name === "city") this.renderCity();
         if (name === "quests") this.renderQuests();
+        if (name === "friends") this.renderFriends();
         if (name === "crafting") this.renderCrafting();
         if (name === "shop") this.renderShop(document.getElementById("shop-list"));
         if (name === "clinic") this.renderClinic();
@@ -11067,9 +11268,9 @@
       datum: "2026-11-24",
       title: "Grundlage für den Zweiertrupp",
       punkte: [
-        "Der Mehrspieler-Plan hält Freundschaften, Einladungen, Weltbeitritt, gemeinsame Kämpfe und die vereinbarte Beuteverteilung fest. Die Funktion ist noch nicht spielbar.",
+        "Die Freunde-Beta bietet Namensregistrierung, Anfragen und eine Freundesliste im Pip-Boy-Stil. Sie benötigt separate Beta-Datenbankregeln; gemeinsames Spielen ist noch nicht verfügbar.",
         "Die bisherigen Einzelspieler-Würfel für Erfahrung und Gegner-Drops sind separat testbar – als Grundlage für spätere gemeinsame Kämpfe.",
-        "Ein isolierter Firebase-Regelentwurf prüft die Grundlage der Charakternamen-Zuordnung. Freundschaft und Einladungen sind noch nicht verfügbar."
+        "Der Mehrspieler-Plan hält Einladungen, Weltbeitritt, gemeinsame Kämpfe und die vereinbarte Beuteverteilung fest."
       ]
     },
     {

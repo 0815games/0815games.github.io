@@ -37,9 +37,9 @@ window.GameData.RELEASED_PATCHES = [
     datum: '2026-11-24',
     title: 'Grundlage für den Zweiertrupp',
     punkte: [
-      'Der Mehrspieler-Plan hält Freundschaften, Einladungen, Weltbeitritt, gemeinsame Kämpfe und die vereinbarte Beuteverteilung fest. Die Funktion ist noch nicht spielbar.',
+      'Die Freunde-Beta bietet Namensregistrierung, Anfragen und eine Freundesliste im Pip-Boy-Stil. Sie benötigt separate Beta-Datenbankregeln; gemeinsames Spielen ist noch nicht verfügbar.',
       'Die bisherigen Einzelspieler-Würfel für Erfahrung und Gegner-Drops sind separat testbar – als Grundlage für spätere gemeinsame Kämpfe.',
-      'Ein isolierter Firebase-Regelentwurf prüft die Grundlage der Charakternamen-Zuordnung. Freundschaft und Einladungen sind noch nicht verfügbar.'
+      'Der Mehrspieler-Plan hält Einladungen, Weltbeitritt, gemeinsame Kämpfe und die vereinbarte Beuteverteilung fest.'
     ]
   },
   {

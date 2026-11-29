@@ -260,6 +260,7 @@ Object.assign(UI, {
             if (name === 'worldmap') this.renderWorldMap();
             if (name === 'city') this.renderCity();
             if (name === 'quests') this.renderQuests();
+            if (name === 'friends') this.renderFriends();
             if (name === 'crafting') this.renderCrafting();
             if (name === 'shop') this.renderShop(document.getElementById('shop-list'));
             if (name === 'clinic') this.renderClinic();

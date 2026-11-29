@@ -45,13 +45,15 @@ eigene Spielstände können nicht als vertrauenswürdiger Identitätsbeweis gelt
 Nicht in die aktiven Regeln übernehmen, bevor die Identitätsfragen und ein
 Wiederherstellungsverfahren geklärt und getestet sind.
 
-Zusätzlich: Der isolierte Entwurf erprobt einen Zustandsautomaten für ein
-Account-Paar (Anfrage, Annahme/Ablehnung, Rückzug und Entfernen). Er ist noch
-nicht produktionsreif: Es fehlt eine datensparsame, zuverlässige Inbox/Indexierung
-für beide Seiten, ein Wiederverbindungsprotokoll und eine durchgehende Prüfung
-der Sitzungsübernahme im echten Client. Der Entwurf prüft den aktuellen
-Sitzungsmarker bei Änderungen, ohne ihn an die andere Seite offenzulegen.
-Es gibt noch keinen Spielclient oder Freundesliste.
+Ein erster testbarer Spielclient und ein gesonderter vollständiger Regelkandidat
+`firebase/database.rules.freunde-beta.json` sind in Arbeit. Das System ist noch
+nicht produktionsreif: Namensbindung und Wiederherstellung müssen gegen die
+unten beschriebenen Fälle gehärtet werden. Die Indexierung ist ein nicht
+autoritativer Hinweis; der Paarstatus bleibt die einzige Entscheidungsquelle.
+Nach abgebrochenem Versand repariert erneutes Aktualisieren ausstehende Hinweise.
+Vor Einsatz mit echten Accounts Testprojekt und ausdrückliche Beta-Freigabe;
+die Regeln sind nicht automatisch live. Die Zeitübersicht der Presence kann
+bis zu zwei Minuten verzögert sein; Aktualisieren ist manuell.
 
 - [ ] Verlässliches, eindeutig zuordenbares und datensparsames Namensverzeichnis
       entwerfen; bestehende Namen und mehrere Charaktere je Account beachten.
@@ -66,8 +68,8 @@ Es gibt noch keinen Spielclient oder Freundesliste.
       oder verwaisten Presence-Daten, Account-/Charakterwechsel und Logout.
       Status nur angemessen freigeben; keine E-Mail, Spielstände oder UID unnötig
       im Interface zeigen. Namenssuche und Sichtbarkeit transparent erklären.
-- [ ] Pip-Boy-Menü, mobile Bedienung, Tastatur, Lade-/Offline-/Fehlerzustände.
-      Offline-Spiel bleibt funktionsfähig.
+- [ ] Geräteabnahme für Pip-Boy-Freundesmenü auf Mobilgerät und Desktop;
+      Tastatur, Offline-Zustände und Verbindungsabbrüche im echten Spiel prüfen.
 - [ ] Serverregeln und Emulator-Tests: erlaubte und abgelehnte Zugriffe, echte
       Mehrbenutzerszenarien, Netzwerkabbrüche und Race Conditions; keine
       Client-Abfrage als Sicherheitsgrenze behandeln.
