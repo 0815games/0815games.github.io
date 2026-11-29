@@ -1419,3 +1419,8 @@ Ereignis ergänzt.
 - Messung (60 Szenarien, 30 Tage): **1 Verstoß**. Riverlands, Karte 12, Seed 777: 14,3 h, knapp außerhalb. Invarianten 0.
 - Nicht weiter verbreitert, um diesen Fall zu schlucken. Entscheidung: Ist 14,3 h akzeptabel (dann Fenster auf 10 bis 14,5 h), oder soll der Fall gezielt angesehen werden?
 - Tests: 203 von 203 grün.
+
+### Freigabe (Nutzer)
+
+- Nutzer: „Passt so.“ Das Fenster 10 bis 14 h für Stadtlevel 10 und der eine Restverstoß (Riverlands, Karte 12, Seed 777, 14,3 h) sind damit bewusst akzeptiert.
+- Zum Testen im Spiel freigegeben: Geländewandel im Feldmenü (TTT-0091), Vorschau auf Port 8080.
