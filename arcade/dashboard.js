@@ -6,12 +6,21 @@
 
   const worlds = [...board.querySelectorAll('.world-node')];
   const themeButtons = [...document.querySelectorAll('[data-atlas-theme-choice]')];
-  const themes = new Set(['atlas', 'arcade', 'dossier', 'terminal', 'cinema']);
+  const themeLabel = document.querySelector('.theme-switch-label');
+  const themeNames = new Map([
+    ['atlas', 'ATLAS'],
+    ['arcade', 'ARCADE'],
+    ['dossier', 'DOSSIER'],
+    ['terminal', 'TERMINAL'],
+    ['cinema', 'CINEMA'],
+  ]);
+  const themes = new Set(themeNames.keys());
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   function setTheme(theme, persist = true) {
     if (!themes.has(theme)) theme = 'atlas';
     document.body.dataset.atlasTheme = theme;
+    if (themeLabel) themeLabel.textContent = themeNames.get(theme);
     themeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.atlasThemeChoice === theme)));
     if (persist) {
       try { localStorage.setItem('0815-atlas-theme', theme); } catch {}
