@@ -1,0 +1,48 @@
+// Prüft das Labor-Protokoll mit echten Firebase-8-Clients. Der Adapter ist
+// Testcode und noch nicht in das Spiel eingebunden.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
+import {GuestSaveSession} from '../../src/multiplayer/guest-session.mjs';
+const require = createRequire(import.meta.url);
+const firebase = require('firebase8/app');
+require('firebase8/auth'); require('firebase8/database');
+const config={apiKey:'demo-key',authDomain:'demo-pipboy.firebaseapp.com',projectId:'demo-pipboy',databaseURL:'http://127.0.0.1:9000?ns=demo-pipboy'};
+const limit=p=>Promise.race([p,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Zeitüberschreitung')),8000))]);
+const home=()=>({saveSlot:0,playerName:'ADA',worldSeed:123,sector:{x:1,y:2},player:{x:3,y:4},explored:{home:'T'},inventory:[{id:'stimpack'}],xp:1,isGameOver:false});
+function client(name) {
+  const app=firebase.initializeApp(config,name), auth=app.auth(), db=app.database();
+  auth.useEmulator('http://127.0.0.1:9099/'); db.useEmulator('127.0.0.1',9000);
+  return {app,auth,db};
+}
+test('Heimatstand und Fortschritt überleben Neuladen; alte Sitzung darf nicht überschreiben', {timeout:40000}, async () => {
+  const rules=await readFile(new URL('../database.rules.json',import.meta.url),'utf8');
+  const env=await initializeTestEnvironment({projectId:'demo-pipboy',database:{host:'127.0.0.1',port:9000,rules}});
+  const a=client('guest-save-a'), b=client('guest-save-b');
+  try {
+    await env.clearDatabase();
+    const email='guest-save@example.invalid', pass='test-password-123';
+    const uid=(await limit(a.auth.createUserWithEmailAndPassword(email,pass))).user.uid;
+    await limit(b.auth.signInWithEmailAndPassword(email,pass));
+    await limit(a.db.ref(`sessions/${uid}`).set({id:'A',lastSeen:1}));
+    const ref=a.db.ref(`saves/${uid}/0`);
+    const guestSession=new GuestSaveSession({flush:async()=>{}, isCurrent:()=>true,
+      write:save=>limit(ref.set({...save,_session:'A'}))});
+    await limit(guestSession.begin(home()));
+    await limit(guestSession.checkpoint({...home(),worldSeed:456,sector:{x:7,y:8},player:{x:9,y:9},explored:{foreign:'X'},xp:99,inventory:[{id:'loot'}]}));
+    // Ein unabhängiger Client liest genau das, was nach einem Reload vorliegt.
+    const saved=(await limit(b.db.ref(`saves/${uid}/0`).once('value'))).val();
+    assert.equal(saved.worldSeed,123); assert.deepEqual(saved.sector,{x:1,y:2});
+    assert.deepEqual(saved.player,{x:3,y:4}); assert.deepEqual(saved.explored,{home:'T'});
+    assert.equal(saved.xp,99); assert.deepEqual(saved.inventory,[{id:'loot'}]);
+    await limit(b.db.ref(`sessions/${uid}`).set({id:'B',lastSeen:2}));
+    // Die Clientprüfung ist hier absichtlich unwirksam: die Regel muss schützen.
+    await assert.rejects(limit(guestSession.checkpoint({...home(),xp:100})),/permission_denied|PERMISSION_DENIED/i);
+    assert.equal(guestSession.phase,'failed');
+    assert.equal((await limit(b.db.ref(`saves/${uid}/0`).once('value'))).val().xp,99);
+  } finally {
+    await limit(Promise.all([a.app.delete(),b.app.delete()])).catch(()=>{}); await env.cleanup();
+  }
+});

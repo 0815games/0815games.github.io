@@ -153,3 +153,16 @@ Vor Integration müssen insbesondere der Status persistiert und account-/slot- u
 sitzungsgebunden wiederhergestellt, ausstehende Cloud-Saves atomar geordnet,
 Quest-/Lager-/Händlersemantik sowie Tod und Charakterwechsel geklärt und mit
 realen Clients getestet werden. Das ist keine fertige Gastwelt.
+
+Das noch isolierte `guest-session.mjs` erprobt eine weitere Schutzschicht: Vor
+Beitritt müssen alte Speicheroperationen und ein eigener Ausgangsstand vom Server
+bestätigt sein; danach werden nur auf die Heimatwelt projizierte Spielstände
+geordnet geschrieben. Bei Fehlern oder Sitzungswechsel wird der Ablauf gestoppt.
+Der Emulator-Test verwendet echte Firebase-8-Clients und prüft einen Reload und
+Ablehnung einer alten Sitzung durch die vorhandenen Regeln. Die Tests ersetzen
+keine Einbindung: Während des Übergangs müssen alle Spielaktionen und anderen
+Speicherpfade gesperrt sein. Der echte Adapter muss einen zuverlässigen Flush
+mit Fehlerbehandlung liefern; `pendingSaves` allein beweist dies bisher nicht,
+weil fehlgeschlagene Operationen nach ihrem Abschluss daraus entfernt werden.
+Ein nicht bestätigter letzter Fortschritt kann bei einem Absturz verloren gehen;
+das Protokoll darf daher noch nicht als vollständig absturzsicher gelten.
