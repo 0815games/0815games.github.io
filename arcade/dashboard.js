@@ -16,26 +16,19 @@
   const helpCopy = document.querySelector('[data-help-copy]');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const themeNames = new Map([
-    ['atlas', 'ATLAS'],
-    ['arcade', 'ARCADE'],
-    ['dossier', 'DOSSIER'],
-    ['terminal', 'TERMINAL'],
-    ['cinema', 'CINEMA'],
+    ['bento', 'BENTO GRID'],
+    ['cinematic', 'CINEMATIC'],
+    ['accordion', 'ACCORDION'],
+    ['editorial', 'EDITORIAL'],
   ]);
   const helpText = {
-    atlas: ['KARTENATLAS · BEDIENUNG', 'Tippe auf eine der vier Inseln. Die Verbindungslinie zeigt den Weg; die Welt startet beim Loslassen.'],
-    arcade: ['ARCADE CABINET · BEDIENUNG', 'Wische nach links oder rechts, um ein Cabinet zu wechseln. Die Pfeile gehen auch. Tippe auf das Cabinet oder auf START GAME.'],
-    dossier: ['ARCHIVSCHALTER · BEDIENUNG', 'Wische nach links oder rechts oder wähle eine Akte über die Reiter und Pfeile. Tippe auf das Blatt oder auf AKTE ÖFFNEN.'],
-    terminal: ['ROOT@0815 · BEDIENUNG', 'Wische, drücke 1 bis 4 oder nutze die Pfeile, um den Auftrag zu wählen. Mit RUN oder Enter wird er gestartet.'],
-    cinema: ['PROGRAMMKINO · BEDIENUNG', 'Wische durch die Filme oder nutze Filmstreifen und Pfeile. Tippe auf das Poster oder auf FILM STARTEN.'],
+    bento: ['BENTO GRID · BEDIENUNG', 'Wähle eine der vier Spielkarten: Sie wird zur großen Hauptkarte. Mit „Spielen“ startest du das ausgewählte Spiel. Auf dem Handy kannst du auch wischen oder die Pfeile nutzen.'],
+    cinematic: ['CINEMATIC STAGE · BEDIENUNG', 'Wähle einen Titel im unteren Glas-Dock oder nutze die Pfeile. Das Artwork wechselt mit deinem Spiel. Mit „Spielen“ startest du die Auswahl.'],
+    accordion: ['VERTICAL ACCORDION · BEDIENUNG', 'Tippe oder fokussiere eine der vier Säulen, um sie aufzufächern. Die Pfeile wechseln das Spiel; „Spielen“ öffnet deine Auswahl.'],
+    editorial: ['EDITORIAL COLLECTION · BEDIENUNG', 'Wähle einen Titel im linken Index. Rechts erscheinen Artwork und Kurzinfo. Über „Spielen“ oder die Pfeile kannst du das gewählte Spiel öffnen.'],
   };
-  const launchLabels = {
-    atlas: 'WELT BETRETEN',
-    arcade: 'START GAME',
-    dossier: 'AKTE ÖFFNEN',
-    terminal: 'RUN',
-    cinema: 'FILM STARTEN',
-  };
+  const launchLabels = {bento: 'SPIELEN', cinematic: 'SPIELEN', accordion: 'SPIELEN', editorial: 'JETZT STARTEN'};
+  const singleStageThemes = new Set(['cinematic', 'editorial']);
   const themes = new Set(themeNames.keys());
   const worldNames = worlds.map(world => world.querySelector('.world-brand strong')?.textContent.replace(/\s+/g, ' ').trim() || world.dataset.world);
   let activeIndex = 0;
@@ -48,18 +41,16 @@
     if (onlyIfNew) {
       try { if (localStorage.getItem(key) === 'seen') return; } catch {}
     }
-    const [kicker, copy] = helpText[theme] || helpText.atlas;
+    const [kicker, copy] = helpText[theme] || helpText.bento;
     if (helpKicker) helpKicker.textContent = kicker;
     if (helpCopy) helpCopy.textContent = copy;
     if (typeof helpDialog.showModal === 'function') {
       if (!helpDialog.open) helpDialog.showModal();
-    } else {
-      helpDialog.setAttribute('open', '');
-    }
+    } else helpDialog.setAttribute('open', '');
   }
 
   function closeHelp() {
-    const theme = document.body.dataset.atlasTheme || 'atlas';
+    const theme = document.body.dataset.atlasTheme || 'bento';
     try { localStorage.setItem(`0815-launcher-help-${theme}`, 'seen'); } catch {}
     if (typeof helpDialog?.close === 'function' && helpDialog.open) helpDialog.close();
     else helpDialog?.removeAttribute('open');
@@ -69,16 +60,20 @@
     activeIndex = (index + worlds.length) % worlds.length;
     const selectedWorld = worlds[activeIndex];
     const selectedId = selectedWorld.dataset.world;
-    const singleWorldMode = document.body.dataset.atlasTheme !== 'atlas';
+    const theme = document.body.dataset.atlasTheme || 'bento';
     board.dataset.selectedWorld = selectedId;
+    board.style.setProperty('--accent', selectedWorld.dataset.accent || '#b1e6a2');
+    document.body.style.setProperty('--selected-accent', selectedWorld.dataset.accent || '#b1e6a2');
 
     worlds.forEach((world, worldIndex) => {
       const active = worldIndex === activeIndex;
       world.classList.toggle('is-active', active);
       world.classList.remove('is-entering');
-      world.toggleAttribute('inert', singleWorldMode && !active);
-      if (singleWorldMode && !active) world.setAttribute('aria-hidden', 'true');
+      world.toggleAttribute('inert', !active && singleStageThemes.has(theme));
+      if (!active && singleStageThemes.has(theme)) world.setAttribute('aria-hidden', 'true');
       else world.removeAttribute('aria-hidden');
+      const relativePosition = (worldIndex - activeIndex + worlds.length) % worlds.length;
+      world.dataset.slot = ['hero', 'wide', 'small-a', 'small-b'][relativePosition];
       if (animate && active) {
         requestAnimationFrame(() => {
           world.classList.add('is-entering');
@@ -94,14 +89,16 @@
     if (readoutName) readoutName.textContent = worldNames[activeIndex];
   }
 
+  let previousThemeCanAnimate = false;
   function applyTheme(theme, persist = true, showOnboarding = true) {
-    if (!themes.has(theme)) theme = 'atlas';
-    const previousTheme = document.body.dataset.atlasTheme || 'atlas';
+    if (!themes.has(theme)) theme = 'bento';
+    const previousTheme = document.body.dataset.atlasTheme || 'bento';
+    previousThemeCanAnimate = previousTheme !== theme;
     document.body.dataset.atlasTheme = theme;
     if (themeLabel) themeLabel.textContent = themeNames.get(theme);
     if (launchButton) launchButton.firstChild.textContent = `${launchLabels[theme]} `;
     themeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.atlasThemeChoice === theme)));
-    updateWorldSelection(activeIndex, previousTheme !== theme);
+    updateWorldSelection(activeIndex, previousThemeCanAnimate);
     if (persist) {
       try { localStorage.setItem('0815-atlas-theme', theme); } catch {}
     }
@@ -113,11 +110,14 @@
     worlds.forEach(item => item.classList.remove('is-launching'));
     world.classList.add('is-launching');
     board.classList.add('is-launching');
-    window.setTimeout(() => window.location.assign(world.href), reducedMotion.matches ? 0 : 460);
+    window.setTimeout(() => window.location.assign(world.href), reducedMotion.matches ? 0 : 420);
   }
 
-  let savedTheme = 'atlas';
-  try { savedTheme = localStorage.getItem('0815-atlas-theme') || savedTheme; } catch {}
+  let savedTheme = 'bento';
+  try {
+    const storedTheme = localStorage.getItem('0815-atlas-theme');
+    if (themes.has(storedTheme)) savedTheme = storedTheme;
+  } catch {}
   applyTheme(savedTheme, false, false);
   showHelp(savedTheme, true);
 
@@ -130,15 +130,15 @@
     button.addEventListener('click', () => updateWorldSelection(activeIndex + Number(button.dataset.worldStep)));
   });
   launchButton?.addEventListener('click', () => launchWorld());
-  document.querySelector('[data-open-theme-help]')?.addEventListener('click', () => showHelp(document.body.dataset.atlasTheme || 'atlas'));
+  document.querySelector('[data-open-theme-help]')?.addEventListener('click', () => showHelp(document.body.dataset.atlasTheme || 'bento'));
   document.querySelector('[data-close-theme-help]')?.addEventListener('click', closeHelp);
   helpDialog?.addEventListener('close', () => {
-    const theme = document.body.dataset.atlasTheme || 'atlas';
+    const theme = document.body.dataset.atlasTheme || 'bento';
     try { localStorage.setItem(`0815-launcher-help-${theme}`, 'seen'); } catch {}
   });
 
   board.addEventListener('pointerdown', event => {
-    if (document.body.dataset.atlasTheme === 'atlas' || !event.isPrimary) return;
+    if (!event.isPrimary) return;
     swipeStart = {x: event.clientX, y: event.clientY};
   });
   board.addEventListener('pointerup', event => {
@@ -154,50 +154,34 @@
 
   document.addEventListener('keydown', event => {
     if (helpDialog?.open || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (document.body.dataset.atlasTheme === 'terminal' && /^[1-4]$/.test(event.key)) {
-      event.preventDefault();
-      updateWorldSelection(Number(event.key) - 1);
-      return;
-    }
     if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-    if (!['arcade', 'terminal', 'cinema'].includes(document.body.dataset.atlasTheme)) return;
     if (!board.contains(event.target) && !document.querySelector('.launcher-controls')?.contains(event.target)) return;
     event.preventDefault();
     const nextIndex = (activeIndex + (event.key === 'ArrowRight' ? 1 : -1) + worlds.length) % worlds.length;
     updateWorldSelection(nextIndex);
-    worlds[nextIndex].focus({preventScroll: true});
+    if (singleStageThemes.has(document.body.dataset.atlasTheme)) worlds[nextIndex].focus({preventScroll: true});
   });
 
   worlds.forEach(world => {
     world.addEventListener('pointerenter', () => {
-      if (document.body.dataset.atlasTheme === 'atlas') {
-        board.dataset.focus = world.dataset.world;
-        board.querySelectorAll('.route').forEach(route => route.classList.remove('is-lit'));
-        board.querySelector(`.route-${world.dataset.world}`)?.classList.add('is-lit');
+      if (document.body.dataset.atlasTheme === 'accordion' && matchMedia('(hover: hover)').matches) {
+        const index = worlds.indexOf(world);
+        if (index >= 0) updateWorldSelection(index);
       }
     });
     world.addEventListener('focus', () => {
       const index = worlds.indexOf(world);
-      if (index >= 0 && document.body.dataset.atlasTheme !== 'atlas') updateWorldSelection(index, false);
-      board.dataset.focus = world.dataset.world;
-    });
-    world.addEventListener('pointerleave', () => {
-      if (!world.matches(':focus') && document.body.dataset.atlasTheme === 'atlas') {
-        delete board.dataset.focus;
-        board.querySelector('.route.is-lit')?.classList.remove('is-lit');
-      }
-    });
-    world.addEventListener('blur', () => {
-      if (!board.querySelector('.world-node:focus') && document.body.dataset.atlasTheme === 'atlas') {
-        delete board.dataset.focus;
-        board.querySelector('.route.is-lit')?.classList.remove('is-lit');
-      }
+      if (index >= 0) updateWorldSelection(index, false);
     });
     world.addEventListener('click', event => {
       if (event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       if (Date.now() < ignoreWorldClickUntil) return;
-      if (document.body.dataset.atlasTheme !== 'atlas') updateWorldSelection(worlds.indexOf(world), false);
+      const index = worlds.indexOf(world);
+      if (index !== activeIndex) {
+        updateWorldSelection(index);
+        return;
+      }
       launchWorld(world);
     });
   });

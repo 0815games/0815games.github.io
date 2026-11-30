@@ -1,133 +1,104 @@
 <!doctype html>
-<html lang="de" data-dashboard-version="6.1.0">
+<html lang="de" data-dashboard-version="7.0.0">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#111411">
+  <meta name="theme-color" content="#0b0d12">
   <meta name="application-name" content="0815 Games">
-  <meta name="description" content="Wähle deine nächste Spielwelt aus den vier Browser-Spielen von 0815 Games.">
+  <meta name="description" content="Vier Browser-Spiele, vier Launcher-Erlebnisse. Entdecke Pip-Boy 3003, Tiny Tycoon Towns, IronPath und Schattengruft.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="0815 Games">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-touch-fullscreen" content="yes">
   <meta name="format-detection" content="telephone=no">
-  <meta name="msapplication-TileColor" content="#111411">
+  <meta name="msapplication-TileColor" content="#0b0d12">
   <meta name="msapplication-TileImage" content="arcade/icons/icon-192.png">
-  <title>0815 Games — Spielwelten-Atlas</title>
-  <link rel="manifest" href="manifest.webmanifest?v=6.1.0">
+  <title>0815 Games — Game Library</title>
+  <link rel="manifest" href="manifest.webmanifest?v=7.0.0">
   <link rel="apple-touch-icon" sizes="180x180" href="arcade/icons/apple-touch-icon.png?v=3.2.0">
   <link rel="icon" type="image/svg+xml" href="arcade/favicon.svg?v=3.2.0">
   <link rel="icon" type="image/png" sizes="32x32" href="arcade/icons/favicon-32.png?v=3.2.0">
   <link rel="icon" type="image/png" sizes="16x16" href="arcade/icons/favicon-16.png?v=3.2.0">
   <link rel="shortcut icon" href="arcade/icons/favicon.ico?v=3.2.0">
   <link rel="mask-icon" href="arcade/safari-pinned-tab.svg?v=3.2.0" color="#c9f06b">
-  <link rel="stylesheet" href="arcade/dashboard.css?v=6.1.0">
-  <script defer src="arcade/dashboard.js?v=6.1.0"></script>
+  <link rel="stylesheet" href="arcade/dashboard.css?v=7.0.0">
+  <script defer src="arcade/dashboard.js?v=7.0.0"></script>
 </head>
-<body data-atlas-theme="atlas">
-  <a class="skip-link" href="#atlas-board">Direkt zu den Spielwelten</a>
+<body data-atlas-theme="bento">
+  <a class="skip-link" href="#atlas-board">Direkt zu den Spielen</a>
   <main class="atlas-shell">
     <header class="atlas-header">
-      <span class="atlas-mark"><b>0815</b> ARCADE</span>
-      <span class="atlas-title"><i aria-hidden="true">✳</i> SPIELWELTEN-ATLAS</span>
+      <a class="atlas-mark" href="./" aria-label="0815 Games Startseite"><b>0815</b><span>GAMES</span></a>
+      <div class="atlas-title"><i aria-hidden="true">✳</i><span>GAME LIBRARY</span></div>
       <div class="atlas-header-tools">
-        <span class="atlas-status"><i aria-hidden="true"></i> 4 WELTEN ERREICHBAR</span>
-        <button class="atlas-help-trigger" type="button" data-open-theme-help aria-label="Hilfe für diesen Launcher anzeigen" title="Bedienung erklären">?</button>
-        <div class="atlas-theme-switch" role="group" aria-label="Launcher-Erlebnis auswählen">
-          <span class="theme-switch-label">DESIGN</span>
-          <button type="button" data-atlas-theme-choice="atlas" aria-label="Design 1: Kartenatlas" aria-pressed="true" title="Kartenatlas">01</button>
-          <button type="button" data-atlas-theme-choice="arcade" aria-label="Design 2: Neon-Arcade" aria-pressed="false" title="Neon-Arcade">02</button>
-          <button type="button" data-atlas-theme-choice="dossier" aria-label="Design 3: Expeditions-Dossiers" aria-pressed="false" title="Expeditions-Dossiers">03</button>
-          <button type="button" data-atlas-theme-choice="terminal" aria-label="Design 4: Retro-Terminal" aria-pressed="false" title="Retro-Terminal">04</button>
-          <button type="button" data-atlas-theme-choice="cinema" aria-label="Design 5: Cinema-Showcase" aria-pressed="false" title="Cinema-Showcase">05</button>
+        <span class="atlas-status"><i aria-hidden="true"></i> ALL SYSTEMS ONLINE</span>
+        <button class="atlas-help-trigger" type="button" data-open-theme-help aria-label="Bedienhilfe für dieses Layout">?</button>
+        <span class="launcher-profile" aria-label="0815 Games Profil">08</span>
+        <div class="atlas-theme-switch" role="group" aria-label="Launcher-Layout auswählen">
+          <span class="theme-switch-label">LAYOUT</span>
+          <button type="button" data-atlas-theme-choice="bento" aria-label="Layout 1: Bento Grid" aria-pressed="true" title="Bento Grid">01</button>
+          <button type="button" data-atlas-theme-choice="cinematic" aria-label="Layout 2: Cinematic Stage" aria-pressed="false" title="Cinematic Stage">02</button>
+          <button type="button" data-atlas-theme-choice="accordion" aria-label="Layout 3: Vertical Accordion" aria-pressed="false" title="Vertical Accordion">03</button>
+          <button type="button" data-atlas-theme-choice="editorial" aria-label="Layout 4: Editorial" aria-pressed="false" title="Editorial">04</button>
         </div>
       </div>
     </header>
 
-    <nav class="atlas-board" id="atlas-board" aria-label="Spielwelt auswählen">
-      <svg class="atlas-routes" viewBox="0 0 1000 620" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="route-glow" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#b6e87a" stop-opacity=".16"/>
-            <stop offset=".5" stop-color="#f1d583" stop-opacity=".9"/>
-            <stop offset="1" stop-color="#d4a957" stop-opacity=".2"/>
-          </linearGradient>
-          <filter id="soft-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-        </defs>
-        <g class="contours" fill="none" stroke="#9eb78a" stroke-width="1">
-          <path d="M8 170C90 70 176 82 240 142s136 72 225 18S650 54 760 98s165 2 235-58"/>
-          <path d="M-8 192C80 99 168 108 228 160s137 68 231 11S650 77 765 120s167 1 250-62"/>
-          <path d="M-14 430c89-76 159-51 244 15s147 73 232 22 153-63 231-17 187 31 327-51"/>
-          <path d="M-14 454c89-76 159-51 244 15s147 73 232 22 153-63 231-17 187 31 327-51"/>
-          <circle cx="500" cy="310" r="108"/><circle cx="500" cy="310" r="136"/><circle cx="500" cy="310" r="164"/>
-        </g>
-        <g class="routes" fill="none" stroke="url(#route-glow)" stroke-width="3" stroke-linecap="round" filter="url(#soft-glow)">
-          <path class="route route-pipboy" d="M500 310C415 270 398 184 314 158S180 120 128 102"/>
-          <path class="route route-towns" d="M500 310C585 268 607 185 688 158s132-38 184-56"/>
-          <path class="route route-iron" d="M500 310C413 355 396 428 315 466s-134 42-187 57"/>
-          <path class="route route-crypt" d="M500 310c88 45 105 118 187 156s134 42 187 57"/>
-        </g>
-        <g class="route-markers" fill="#fff2bf">
-          <circle cx="128" cy="102" r="4"/><circle cx="872" cy="102" r="4"/><circle cx="128" cy="523" r="4"/><circle cx="872" cy="523" r="4"/>
-        </g>
-      </svg>
-
-      <a class="world-node world-pipboy" data-world="pipboy" href="PipBoy3000/index.html" aria-label="Pipboy3003 spielen">
+    <nav class="atlas-board" id="atlas-board" aria-label="Spiel auswählen">
+      <a class="world-node world-pipboy" data-world="pipboy" data-accent="#b1e6a2" href="PipBoy3000/index.html" aria-label="Pip-Boy 3003 starten">
         <span class="world-art"><img src="PipBoy3000/assets/vault-eingang.jpg" alt="Beleuchteter Vault-Eingang" width="1536" height="1024" fetchpriority="high"></span>
-        <span class="world-index">01 <i> / ÖDLAND</i></span>
-        <span class="world-category">ÜBERLEBEN · RPG</span>
-        <span class="world-brand brand-pipboy"><small>ROBCO INDUSTRIES</small><strong>PIP-BOY <b>3003</b></strong><small>PERSONAL TERMINAL</small></span>
-        <span class="world-action">WELT BETRETEN <b aria-hidden="true">↗</b></span>
+        <span class="world-index">01</span><span class="world-category">ÖDLAND-RPG</span>
+        <span class="world-brand brand-pipboy"><small>ROBCO INDUSTRIES</small><strong>PIP-BOY <b>3003</b></strong></span>
+        <span class="world-description">Ein grünes Signal im Ödland. Zeit, deine eigene Geschichte zu schreiben.</span>
+        <span class="world-meta"><span>BROWSER-SPIEL</span><i>·</i><span>SOFORT SPIELBAR</span></span>
+        <span class="world-action">SPIELEN <b aria-hidden="true">↗</b></span>
       </a>
-
-      <a class="world-node world-towns" data-world="towns" href="tiny-tycoon-towns/index.html" aria-label="Tiny Tycoon Towns spielen">
+      <a class="world-node world-towns" data-world="towns" data-accent="#a5d9d1" href="tiny-tycoon-towns/index.html" aria-label="Tiny Tycoon Towns starten">
         <span class="world-art"><img src="tiny-tycoon-towns/icons/town.png" alt="Kleinstadt mit Windmühle und Leuchtturm" width="512" height="512" loading="lazy"></span>
-        <span class="world-index">02 <i> / IDYLL</i></span>
-        <span class="world-category">AUFBAU · STRATEGIE</span>
+        <span class="world-index">02</span><span class="world-category">AUFBAU &amp; STRATEGIE</span>
         <span class="world-brand brand-towns"><small>TINY TYCOON</small><strong>TOWNS</strong></span>
-        <span class="world-action">WELT BETRETEN <b aria-hidden="true">↗</b></span>
+        <span class="world-description">Aus einem Fleckchen Land wird ein Zuhause. Bau dir deine kleine Welt.</span>
+        <span class="world-meta"><span>BROWSER-SPIEL</span><i>·</i><span>SOFORT SPIELBAR</span></span>
+        <span class="world-action">SPIELEN <b aria-hidden="true">↗</b></span>
       </a>
-
-      <a class="world-node world-iron" data-world="iron" href="IronPath/index.html" aria-label="IronPath spielen">
+      <a class="world-node world-iron" data-world="iron" data-accent="#f2c97e" href="IronPath/index.html" aria-label="IronPath starten">
         <span class="world-art"><img src="IronPath/assets/command-horizon.jpg" alt="Befestigte Front im Abendlicht" width="1536" height="1024" loading="lazy"></span>
-        <span class="world-index">03 <i> / FRONT</i></span>
-        <span class="world-category">FIELD COMMAND</span>
-        <span class="world-brand brand-iron"><small>FIELD COMMAND</small><strong>IRON PATH</strong><i>THE LAST FRONTIER</i></span>
-        <span class="world-action">EINSATZ STARTEN <b aria-hidden="true">↗</b></span>
+        <span class="world-index">03</span><span class="world-category">TOWER DEFENSE</span>
+        <span class="world-brand brand-iron"><small>FIELD COMMAND</small><strong>IRONPATH</strong><i>THE LAST FRONTIER</i></span>
+        <span class="world-description">Verstärke die Linie, setz deine Türme und halt Welle um Welle stand.</span>
+        <span class="world-meta"><span>BROWSER-SPIEL</span><i>·</i><span>SOFORT SPIELBAR</span></span>
+        <span class="world-action">SPIELEN <b aria-hidden="true">↗</b></span>
       </a>
-
-      <a class="world-node world-crypt" data-world="crypt" href="schattengruft/index.html" aria-label="Schattengruft spielen">
+      <a class="world-node world-crypt" data-world="crypt" data-accent="#d4a957" href="schattengruft/index.html" aria-label="Schattengruft starten">
         <span class="world-art"><img src="arcade/art/schattengruft-artwork.jpg" alt="Abenteurer vor dem leuchtenden Gruftportal" width="1536" height="1024" loading="lazy"></span>
-        <span class="world-index">04 <i> / TIEFE</i></span>
-        <span class="world-category">KATAKOMBEN · ROGUELIKE</span>
+        <span class="world-index">04</span><span class="world-category">DUNGEON ROGUELIKE</span>
         <span class="world-brand brand-crypt"><small>CHRONIKEN DER</small><strong>SCHATTEN<br>GRUFT</strong></span>
-        <span class="world-action">HINABSTEIGEN <b aria-hidden="true">↗</b></span>
+        <span class="world-description">Steig hinab ins Unbekannte. Was in der Dunkelheit wartet, liegt an dir.</span>
+        <span class="world-meta"><span>BROWSER-SPIEL</span><i>·</i><span>SOFORT SPIELBAR</span></span>
+        <span class="world-action">SPIELEN <b aria-hidden="true">↗</b></span>
       </a>
-
-      <div class="atlas-hub" aria-hidden="true"><span class="hub-compass">✳</span><b>0815</b><small>GATE NETWORK</small></div>
     </nav>
 
-    <nav class="launcher-controls" aria-label="Launcher-Steuerung">
-      <button class="launcher-step" type="button" data-world-step="-1" aria-label="Vorherige Spielwelt">←</button>
-      <div class="launcher-world-picker" role="group" aria-label="Spielwelt direkt auswählen">
+    <nav class="launcher-controls" aria-label="Spielauswahl und Start">
+      <button class="launcher-step" type="button" data-world-step="-1" aria-label="Vorheriges Spiel">←</button>
+      <div class="launcher-world-picker" role="group" aria-label="Spiel direkt auswählen">
         <button type="button" data-world-select="pipboy" aria-label="Pip-Boy 3003 auswählen" aria-pressed="true" title="Pip-Boy 3003"><i>01</i><span>PIP-BOY</span></button>
         <button type="button" data-world-select="towns" aria-label="Tiny Tycoon Towns auswählen" aria-pressed="false" title="Tiny Tycoon Towns"><i>02</i><span>TOWNS</span></button>
         <button type="button" data-world-select="iron" aria-label="IronPath auswählen" aria-pressed="false" title="IronPath"><i>03</i><span>IRONPATH</span></button>
         <button type="button" data-world-select="crypt" aria-label="Schattengruft auswählen" aria-pressed="false" title="Schattengruft"><i>04</i><span>GRUFT</span></button>
       </div>
       <p class="launcher-readout" aria-live="polite"><span data-launch-index>01</span><i>/04</i><strong data-launch-name>PIP-BOY 3003</strong></p>
-      <button class="launcher-launch" type="button" data-launch-active>JETZT STARTEN <b aria-hidden="true">↗</b></button>
-      <button class="launcher-step" type="button" data-world-step="1" aria-label="Nächste Spielwelt">→</button>
+      <button class="launcher-launch" type="button" data-launch-active>SPIELEN <b aria-hidden="true">↗</b></button>
+      <button class="launcher-step" type="button" data-world-step="1" aria-label="Nächstes Spiel">→</button>
     </nav>
   </main>
 
   <dialog class="theme-help" id="theme-help" aria-labelledby="theme-help-title">
     <div class="theme-help-card">
-      <p class="theme-help-kicker" data-help-kicker>GATE NETWORK · BEDIENUNG</p>
-      <h2 id="theme-help-title">Wähle eine Welt.</h2>
-      <p class="theme-help-copy" data-help-copy>Tippe auf einen Ort im Atlas, um das Spiel zu öffnen.</p>
+      <p class="theme-help-kicker" data-help-kicker>GAME LIBRARY · BEDIENUNG</p>
+      <h2 id="theme-help-title">Wähle dein nächstes Spiel.</h2>
+      <p class="theme-help-copy" data-help-copy>Wähle eine Kachel oder nutze die Spielauswahl. Mit „Spielen“ startest du deine Auswahl.</p>
       <button class="theme-help-close" type="button" data-close-theme-help>VERSTANDEN <span aria-hidden="true">↗</span></button>
     </div>
   </dialog>
