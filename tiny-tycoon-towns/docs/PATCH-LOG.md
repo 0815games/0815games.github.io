@@ -1526,3 +1526,45 @@ Ereignis ergänzt.
 - **Nicht im Browser geprüft:** Ton, Regler, Ruhe-Bildrate. **Akkuverbrauch nicht gemessen**, nur die Bildrate im Code begrenzt.
 - Versionswechsel: `20261129-einst1` → `20261129-ruhe1`. Stadtchronik DE und EN ergänzt.
 - Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
+
+### TTT-0104 – Optik: Dämmerung, Funken beim Aufwerten, Nachtfenster
+
+- Auftrag des Nutzers: Punkte 1 bis 3 in dieser Reihenfolge, Akku und Ruckeln als Grenze.
+- **Dämmerung** (`src/world/scene.js`): Der Abendschimmer fällt jetzt quadratisch ab statt als Dreieck mit harter Kante. Tag und Nacht waren schon stufenlos, geändert ist nur der Rand.
+- **Aufwerten** (`src/world/board.js`, `sparkle()`; `src/main.js`): Beim erfolgreichen Aufwerten acht goldene Funken, einmal, plus der Bau-Ton. Gleiche Teilchen-Logik wie der Staub, mit eigener Farbe (`rgb`). Nur mit Staub-Schalter, nicht bei reduzierter Bewegung.
+- **Nachtfenster** (`src/world/art.js`, `pane()`): Ab Nachtstärke 0,5 ein heller Kern je Fenster. Eine zusätzliche Fläche je Fenster, nur nachts.
+- Messung: Die Befehlszählung nimmt Tag an (`day = 1`), deshalb zählt sie den Nachtkern nicht. Der Zusatz ist eine Fläche je Fenster und nur nachts. **Bitte auf dem Gerät nachts messen.**
+- Tests: 212 von 212 grün.
+- **Nicht im Browser geprüft:** Dämmerung, Funken, Nachtfenster.
+- Versionswechsel: `20261129-ruhe1` → `20261129-bau1`. Stadtchronik DE und EN ergänzt.
+- Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
+
+### TTT-0105 – Laufende Arbeiter (Schritt 1 der Figuren)
+
+- Auftrag des Nutzers: laufende Arbeiter von A nach B, „Stück für Stück“. Bauzeit kommt als eigener, späterer Schritt mit Balance-Prüfung.
+- Umsetzung (`src/world/scene.js`): Figuren laufen von einem Haus zu einem Betrieb (jedes Gebäude außer Haus), stehen am Ziel 1,2 s, dann neue Strecke. Höchstens 6 Figuren (`WALK_MAX`). Zeichnung nur ab Zoom `DETAIL_MIN_ZOOM`, nie bei reduzierter Bewegung.
+- Einstellung (`src/settings.js`, `src/main.js`): „Laufende Arbeiter“ im Dialog, Standard an.
+- Schleife (`src/world/board.js`): `stepWalkers` mit der Einstellung.
+- Kosten: Messung mit zwei Häusern und einem Betrieb: 17.027 Befehle je Bild mit allen Effekten, 16.938 ohne (Mehr 89). Die Figuren kosten nur wenige Befehle je Figur.
+- Tests: 213 von 213 grün (neu: Schalter für Arbeiter). Befehlszählung gemessen.
+- Hinweis: Die Figuren laufen nicht auf Wegen, sondern direkt zwischen den Feldern. Das ist eine bewusste Vereinfachung.
+- **Nicht im Browser geprüft:** Aussehen, Gehtempo, Akku. Bitte auf dem Gerät ansehen.
+- Versionswechsel: `20261129-bau1` → `20261129-laeuf1`. Stadtchronik DE und EN ergänzt.
+- Bauzeit: noch nicht begonnen. Braucht Balance-Simulation und deine Freigabe.
+- Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
+
+### TTT-0106 – Bauzeit, Schritt A: Technik mit Wert 0 (keine Verhaltensänderung)
+
+- Auftrag des Nutzers: Bauzeit, „stück für stück“. Dies ist Schritt A: die Technik, ohne dass sich im Spiel etwas ändert.
+- Konfiguration (`data/economy.json`, neuer Block `construction`): `placeSec` = 0, `upgradeSecPerLevel` = 0. Die Werte werden erst in Schritt B festgelegt, nach Simulation.
+- Engine (`src/domain/engine.js`):
+  - `placeBuilding` und `upgradeBuilding` setzen `doneAt`, wenn die Bauzeit größer als 0 ist.
+  - `underConstruction(b, nowMs)` prüft das.
+  - Gebäude im Bau zählen nicht für Arbeiter (`workforce`) und produzieren nicht (`produce`). `advance` gibt den Zeitpunkt weiter.
+  - Aufwerten während des Baus wird abgelehnt (`underConstruction`, Meldung in `ERR_DE`).
+- `src/main.js`: `ctx()` liefert `nowMs`.
+- Tests: `tests/construction.test.mjs` (5 neu): Standard 0 ist sofort fertig, Bauzeit blockiert Produktion, danach produziert es, Aufwerten im Bau abgelehnt, Bauzeit je Stufe. Insgesamt 218 von 218 grün.
+- **Offen (Schritt B):** Zeiten festlegen. Die Balance-Simulation (`scripts/simulate-balance.mjs`) kennt Bauzeiten noch nicht. Sie muss erweitert werden, bevor Werte gesetzt werden. Nicht ohne Freigabe des Nutzers.
+- **Noch nicht sichtbar:** Anzeige „im Bau“ und Baugerüst in der Grafik fehlen ebenfalls.
+- Versionswechsel: `20261129-laeuf1` → `20261129-bauz1`. Stadtchronik DE und EN ergänzt.
+- Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.

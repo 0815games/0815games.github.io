@@ -1,7 +1,7 @@
 // Zeichnung der Weltansicht: Gelände, Wasser, Bäume, Gebäude und Animationen.
 // Reine Canvas-2D-Funktionen ohne DOM-Zugriff. Jede Funktion bekommt den Kontext,
 // den Mittelpunkt einer Kachel auf dem Bildschirm und die Zeit in Sekunden.
-import { HW, HH, toScreen, hash } from './iso.js?v=20261129-ruhe1';
+import { HW, HH, toScreen, hash } from './iso.js?v=20261129-bauz1';
 
 // ---------- Farbe ----------
 
@@ -53,6 +53,12 @@ function pane(ctx, pts, night) {
     ctx.globalAlpha = night;
     fillPoly(ctx, pts, '#ffd66b');
     ctx.globalAlpha = 1;
+    // Heller Kern, nur in tiefer Nacht: wirkt wie Licht hinter dem Glas.
+    if (night > 0.5) {
+      ctx.globalAlpha = (night - 0.5) * 0.9;
+      fillPoly(ctx, pts, '#fff3c4');
+      ctx.globalAlpha = 1;
+    }
   }
 }
 

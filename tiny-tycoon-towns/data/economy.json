@@ -64,6 +64,10 @@
     "8": 9,
     "10": 10
   },
+  "construction": {
+    "placeSec": 0,
+    "upgradeSecPerLevel": 0
+  },
   "xp": {
     "buildingPlaced": 20,
     "upgradePerNewLevel": 5,

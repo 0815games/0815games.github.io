@@ -4,6 +4,36 @@
 
 export const RELEASED_PATCHES = [
   {
+    build: '20261129-bauz1',
+    date: '2026-11-29',
+    items: [
+      {
+        de: 'Bauzeit (vorbereitet): Gebäude können später eine Bauzeit bekommen. Im Spiel gilt sie noch nicht, es ändert sich also nichts.',
+        en: 'Construction time (prepared): buildings may get a construction time later. It does not apply in the game yet, so nothing changes.',
+      },
+    ],
+  },
+  {
+    build: '20261129-laeuf1',
+    date: '2026-11-29',
+    items: [
+      {
+        de: 'Arbeiter laufen: Zwischen Häusern und Betrieben gehen kleine Figuren hin und her, höchstens sechs gleichzeitig. Im Menü unter Einstellungen kannst du sie abschalten.',
+        en: 'Workers walk: small figures go back and forth between houses and workplaces, up to six at a time. You can switch them off under Settings in the menu.',
+      },
+    ],
+  },
+  {
+    build: '20261129-bau1',
+    date: '2026-11-29',
+    items: [
+      {
+        de: 'Grafik: Beim Aufwerten eines Gebäudes gibt es einen kurzen goldenen Funkenregen und einen Ton. Abends leuchten die Fenster heller, und der Übergang in die Dämmerung ist weicher.',
+        en: 'Graphics: upgrading a building shows a short golden spark burst and a sound. In the evening the windows glow brighter, and the dusk transition is softer.',
+      },
+    ],
+  },
+  {
     build: '20261129-ruhe1',
     date: '2026-11-29',
     items: [

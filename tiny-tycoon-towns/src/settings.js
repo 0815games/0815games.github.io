@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   shadows: true,  // weiche Gebäudeschatten
   dust: true,     // Staubwolke beim Bauen
   volume: 60,     // Lautstärke der Töne, 0 bis 100 (0 = stumm)
+  walkers: true,  // laufende Arbeiter zwischen Häusern und Betrieben
 });
 
 /** Bringt beliebige gespeicherte Werte in gültige Form. Unbekanntes fällt auf den Standard zurück. */
@@ -21,6 +22,7 @@ export function normalizeSettings(raw) {
     trees: typeof r.trees === 'boolean' ? r.trees : DEFAULT_SETTINGS.trees,
     shadows: typeof r.shadows === 'boolean' ? r.shadows : DEFAULT_SETTINGS.shadows,
     dust: typeof r.dust === 'boolean' ? r.dust : DEFAULT_SETTINGS.dust,
+    walkers: typeof r.walkers === 'boolean' ? r.walkers : DEFAULT_SETTINGS.walkers,
     volume: Number.isFinite(r.volume) ? Math.min(100, Math.max(0, Math.round(r.volume))) : DEFAULT_SETTINGS.volume,
   };
 }
@@ -43,7 +45,7 @@ export function saveSettings(storage, settings) {
 
 /** Welche Grafik-Effekte aktiv sind, als Flags für die Zeichnung. */
 export function fancyFlags(settings) {
-  return { water: settings.water, trees: settings.trees, shadows: settings.shadows, dust: settings.dust };
+  return { water: settings.water, trees: settings.trees, shadows: settings.shadows, dust: settings.dust, walkers: settings.walkers };
 }
 
 // Zwischenspeicher, damit die Animationsschleife nicht bei jedem Bild den Speicher liest.

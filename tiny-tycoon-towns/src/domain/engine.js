@@ -1,17 +1,17 @@
 // Game engine: state creation, player actions and time advance.
 // Every exported action is (state, input, ctx) -> { state, events, error? }.
 // The input state is never mutated.
-import { generateTerrain } from './terrain.js?v=20261129-ruhe1';
-import { BASE_MAP, hallOf, keyOf, parseKey, inBounds, isUnlocked, sizeOf } from './grid.js?v=20261129-ruhe1';
-import { checkPlacement, fieldsOf, fieldSlots } from './placement.js?v=20261129-ruhe1';
+import { generateTerrain } from './terrain.js?v=20261129-bauz1';
+import { BASE_MAP, hallOf, keyOf, parseKey, inBounds, isUnlocked, sizeOf } from './grid.js?v=20261129-bauz1';
+import { checkPlacement, fieldsOf, fieldSlots } from './placement.js?v=20261129-bauz1';
 import {
   classOf, buildCost, productionMultiplier, townLevelFor,
   storageCap, throughputPerMin, sellPrice, ratePerMin,
   FULL, fishingGround, soilOf, fishStock, forestHealth,
-} from './economy.js?v=20261129-ruhe1';
-import { merchantOffers } from './merchant.js?v=20261129-ruhe1';
-import { arriveConvoys, payoutFor } from './convoys.js?v=20261129-ruhe1';
-import { growHouse, staffFactor, wageDue, assignWorkers } from './settlement.js?v=20261129-ruhe1';
+} from './economy.js?v=20261129-bauz1';
+import { merchantOffers } from './merchant.js?v=20261129-bauz1';
+import { arriveConvoys, payoutFor } from './convoys.js?v=20261129-bauz1';
+import { growHouse, staffFactor, wageDue, assignWorkers } from './settlement.js?v=20261129-bauz1';
 
 export const SCHEMA_VERSION = 1;
 export const BIOMES = ['riverlands', 'deepwoods', 'highlands', 'coast'];
@@ -120,6 +120,11 @@ export function hydrateTown(raw) {
 
 // ---------- Actions ----------
 
+/** Ist ein Gebäude noch im Bau? (doneAt in der Zukunft). Ohne Zeitstempel: fertig. */
+export function underConstruction(b, nowMs) {
+  return !!b && typeof b.doneAt === 'number' && nowMs !== undefined && b.doneAt > nowMs;
+}
+
 export function placeBuilding(state, { x, y, buildingId }, ctx) {
   const { data } = ctx;
   if (!inBounds(x, y, sizeOf(state))) return fail(state, 'outOfBounds');
@@ -142,6 +147,8 @@ export function placeBuilding(state, { x, y, buildingId }, ctx) {
   pay(s, cost.coins, cost.material);
   tile.building = place.mode ? { id: buildingId, level: 1, mode: place.mode } : { id: buildingId, level: 1 };
   if (buildingId === 'house') tile.building.pop = data.economy.settlements.startPop;
+  const buildSec = data.economy.construction?.placeSec ?? 0;
+  if (buildSec > 0) tile.building.doneAt = (ctx.nowMs ?? 0) + buildSec * 1000;
 
   const events = [{ type: 'built', x, y, buildingId }];
   const lu = addXp(s, data.economy.xp.buildingPlaced, data);
@@ -156,6 +163,7 @@ export function upgradeBuilding(state, { x, y }, ctx) {
   if (b.id === 'townHall') return fail(state, 'notUpgradable');
   const def = data.buildings[b.id];
   if (b.level >= def.maxLevel) return fail(state, 'maxLevel');
+  if (underConstruction(b, ctx.nowMs)) return fail(state, 'underConstruction');
 
   const cost = buildCost(b.id, b.level, data);
   if (state.coins < cost.coins) return fail(state, 'noCoins');
@@ -165,6 +173,8 @@ export function upgradeBuilding(state, { x, y }, ctx) {
   pay(s, cost.coins, cost.material);
   const sb = s.tiles[keyOf(x, y)].building;
   sb.level += 1;
+  const upSec = (data.economy.construction?.upgradeSecPerLevel ?? 0) * sb.level;
+  if (upSec > 0) sb.doneAt = (ctx.nowMs ?? 0) + upSec * 1000;
 
   const events = [{ type: 'upgraded', x, y, buildingId: b.id, level: sb.level }];
   const lu = addXp(s, data.economy.xp.upgradePerNewLevel * sb.level, data);
@@ -382,14 +392,14 @@ function regrow(s, dt, data) {
  * Siedlungen: Wohnhäuser und Arbeiter. Die automatische Zuweisung läuft bei jedem Zeitschritt neu.
  * Manuelle Zuweisungen liegen am Produktionsgebäude als `manual: [{ house, n }]`.
  */
-function workforce(s, data) {
+function workforce(s, data, nowMs = 0) {
   const cfg = data.economy.settlements;
   const houses = [];
   const producers = [];
   const manual = [];
   for (const [k, tile] of Object.entries(s.tiles)) {
     const b = tile.building;
-    if (!b) continue;
+    if (!b || underConstruction(b, nowMs)) continue;
     const [x, y] = parseKey(k);
     if (b.id === 'house') {
       houses.push({ key: k, x, y, level: b.level, pop: b.pop ?? cfg.startPop, progress: b.progress ?? 0 });
@@ -417,12 +427,12 @@ function settle(s, dt, data, wf) {
   s.coins = Math.max(0, s.coins - wageDue(employed, dt / 60, cfg));
 }
 
-function produce(s, dt, data, events, wf) {
+function produce(s, dt, data, events, wf, nowMs = 0) {
   const cap = storageCap(s, data);
   const cfg = data.economy.settlements;
   const produced = {};
   for (const [k, tile] of Object.entries(s.tiles)) {
-    if (!tile.building) continue;
+    if (!tile.building || underConstruction(tile.building, nowMs)) continue;
     const def = data.buildings[tile.building.id];
     if (!def.resource) continue;
     const [x, y] = parseKey(k);
@@ -515,9 +525,9 @@ export function advance(state, nowMs, ctx) {
 
   if (ctx.dateKey) rollMerchantDay(s, ctx.dateKey);
   if (dt > 0) {
-    const wf = workforce(s, data);
+    const wf = workforce(s, data, nowMs);
     settle(s, dt, data, wf);
-    produce(s, dt, data, events, wf);
+    produce(s, dt, data, events, wf, nowMs);
     sell(s, dt, data, events);
   }
   if (nowMs > s.lastTick) s.lastTick = nowMs;
