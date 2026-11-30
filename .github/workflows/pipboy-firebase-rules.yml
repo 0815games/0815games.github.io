@@ -1,9 +1,9 @@
 name: Pip-Boy Firebase rules
 on:
   push:
-    paths: ['PipBoy3000/firebase/**', '.github/workflows/pipboy-firebase-rules.yml']
+    paths: ['PipBoy3000/firebase/**', 'PipBoy3000/src/**', '.github/workflows/pipboy-firebase-rules.yml']
   pull_request:
-    paths: ['PipBoy3000/firebase/**', '.github/workflows/pipboy-firebase-rules.yml']
+    paths: ['PipBoy3000/firebase/**', 'PipBoy3000/src/**', '.github/workflows/pipboy-firebase-rules.yml']
   workflow_dispatch:
 permissions:
   contents: read
