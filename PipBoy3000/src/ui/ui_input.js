@@ -146,6 +146,7 @@ Object.assign(UI, {
         
         if(this.els.btnDeleteConfirm) {
             this.els.btnDeleteConfirm.onclick = async () => {
+                if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
                 if(this.selectedSlot === -1) return;
                 
                 this.els.deleteTargetName.textContent = "CHAR WIRD GELÖSCHT...";
@@ -309,6 +310,7 @@ Object.assign(UI, {
     },
 
     handleKeyDown: function(e) {
+        if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
         if (document.getElementById('vault-anim-layer')) return;
         if (this.deleteMode) return;
 
@@ -431,6 +433,7 @@ Object.assign(UI, {
     
     // --- TOUCH JOYSTICK ---
     handleTouchStart: function(e) {
+        if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
         if(e.target.tagName === 'BUTTON' || e.target.closest('button') || e.target.closest('.no-joystick') || e.target.closest('#val-sector-display')) return;
         if(!Game.state || Game.state.view !== 'map' || Game.state.inDialog || this.touchState.active) return;
         const touch = e.changedTouches[0];
@@ -500,6 +503,7 @@ Object.assign(UI, {
     },
 
     processJoystickMovement: function() {
+        if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
         const d = this.touchState.moveDir;
         if(d.x !== 0 || d.y !== 0) {
             Game.move(d.x, d.y);

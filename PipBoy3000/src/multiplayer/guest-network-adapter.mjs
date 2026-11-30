@@ -1,7 +1,8 @@
 // Laboradapter für GuestSaveSession; noch nicht in den Spielablauf eingebunden.
 // Der Aufrufer muss alle anderen Speicher- und Spielaktionen sperren.
-export function createGuestNetworkAdapter(network, getState) {
-    if (!network || typeof getState !== 'function') throw new Error('Unvollständiger Netzwerkadapter.');
+export function createGuestNetworkAdapter(network, getState, {protection, getProtection} = {}) {
+    if (!network || typeof getState !== 'function' || (getProtection !== undefined && typeof getProtection !== 'function') ||
+        (getProtection !== undefined && protection !== undefined)) throw new Error('Unvollständiger Netzwerkadapter.');
     const state = getState();
     const uid = network.myId, session = network.sessionId;
     const slot = state && state.saveSlot, name = state && state.playerName;
@@ -29,7 +30,11 @@ export function createGuestNetworkAdapter(network, getState) {
             assertCurrent();
             if (!save || save.saveSlot !== slot || save.playerName !== name || save.isGameOver)
                 throw new Error('Falscher oder beendeter Charakter.');
-            await confirmed(network.saveToSlot(slot, save));
+            const proof=getProtection ? getProtection() : protection;
+            // Ein angeforderter dynamischer Schutz darf niemals still auf den
+            // ungeschützten Netzwerkpfad zurückfallen.
+            if (getProtection && !proof) throw new Error('Gast-Speicherschutz fehlt.');
+            await confirmed(proof === undefined ? network.saveToSlot(slot, save) : network.saveToSlot(slot, save, proof));
         }
     };
 }

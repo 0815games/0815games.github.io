@@ -92,7 +92,8 @@ window.Game = {
 
     saveGame: function(force = false) {
         this.isDirty = true;
-        if (force) { this.performSave(); return; }
+        this.saveGeneration = (this.saveGeneration || 0) + 1;
+        if (force) return this.performSave();
         if (this.saveTimer) return;
         this.saveTimer = setTimeout(() => { this.performSave(); }, 2000);
     },
@@ -100,6 +101,35 @@ window.Game = {
     performSave: function() {
         if(this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
         if(!this.isDirty || !this.state) return;
+        // Ein aktiver Gast darf nur über die gebundene, projizierte Cloud-
+        // Warteschlange speichern; niemals direkt lokal oder in die Bestenliste.
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
+            const bridge=window.CoopGuestSaveBridge;
+            if (!bridge || !bridge.isActive()) return;
+            const state=this.state, generation=this.saveGeneration, bridgeGeneration=bridge.generation();
+            const attempt=this.coopSaveAttempt=(this.coopSaveAttempt || 0)+1;
+            try {
+                const snapshot=JSON.stringify(state);
+                const operation=bridge.checkpoint();
+                return operation.then(() => {
+                    let current=false;
+                    try {
+                        current=this.state===state && this.saveGeneration===generation && this.coopSaveAttempt===attempt && bridge.isActive() &&
+                            bridge.generation()===bridgeGeneration && JSON.stringify(this.state)===snapshot;
+                    } catch (_) { /* Nicht serialisierbar bleibt ungespeichert. */ }
+                    if (current) this.isDirty=false;
+                    return current;
+                }, error => {
+                    console.error('Gast-Speichern fehlgeschlagen:',error);
+                    if (typeof UI !== 'undefined' && typeof UI.log==='function') UI.log('GAST-SPEICHERN FEHLGESCHLAGEN', 'text-red-500');
+                    return false;
+                });
+            } catch (error) {
+                console.error('Gast-Speichern fehlgeschlagen:',error);
+                if (typeof UI !== 'undefined' && typeof UI.log==='function') UI.log('GAST-SPEICHERN FEHLGESCHLAGEN', 'text-red-500');
+                return;
+            }
+        }
 
         if(this.state.isGameOver || this.state.saveSlot === -1) {
             return;
@@ -120,6 +150,7 @@ window.Game = {
     // Wird beim Permadeath aufgerufen (ui_render_overlays.js). Fehlte bisher;
     // der dortige Ersatzweg löschte Schlüssel, die das Spiel nie geschrieben hat.
     deleteSave: function(slot) {
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
         const index = (slot === undefined || slot === null) ? (this.state ? this.state.saveSlot : 0) : slot;
         if (typeof Network !== 'undefined' && typeof Network.deleteSlot === 'function') {
             Network.deleteSlot(index).catch(() => {});
@@ -129,7 +160,7 @@ window.Game = {
         this.state = null;
     },
 
-    hardReset: function() { if(typeof Network !== 'undefined') Network.deleteSave(); this.state = null; location.reload(); },
+    hardReset: function() { if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return; if(typeof Network !== 'undefined') Network.deleteSave(); this.state = null; location.reload(); },
 
     getPerkLevel: function(perkId) {
         if (!this.state || !this.state.perks) return 0;

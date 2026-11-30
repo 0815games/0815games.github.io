@@ -70,3 +70,25 @@ test('Ein still inaktiver Adapter darf keinen Beitritt oder Checkpoint bestätig
   await assert.rejects(disconnect.checkpoint(guest(1)),/Cloud-Bestätigung fehlt/);
   assert.equal(disconnect.phase,'failed');
 });
+
+test('Recovery wartet auf alte Saves, sichert neuesten Gastfortschritt und bleibt auf Heimatwelt',async()=>{
+  const pending=deferred(), writes=[]; let attempts=0, flushes=0;
+  const s=new GuestSaveSession({flush:async()=>{flushes++;},isCurrent:()=>true,write:async state=>{
+    writes.push(state); if(++attempts===2) await pending.promise;
+  }});
+  await s.begin(make());
+  const one=s.checkpoint(guest(1)), two=s.checkpoint(guest(2));
+  const rejected1=assert.rejects(one,/offline/), rejected2=assert.rejects(two,/offline/);
+  await tick(); pending.reject(Error('offline')); await Promise.all([rejected1,rejected2]);
+  const restored=await s.recover(guest(3));
+  assert.deepEqual(writes.map(x=>x.xp),[0,1,3]);
+  assert.ok(writes.every(x=>x.worldSeed===10)); assert.equal(restored.xp,3); assert.equal(flushes,2); assert.equal(s.phase,'closed');
+  await assert.rejects(s.recover(guest(4)),/nicht wiederherstellbar/);
+});
+test('Recovery bricht bei wiederholtem Offlinefehler und Sitzungswechsel ohne Freigabe ab',async()=>{
+  let current=true, fail=false, count=0;
+  const s=new GuestSaveSession({flush:async()=>{},isCurrent:()=>current,write:async()=>{count++;if(fail) throw Error('offline');}});
+  await s.begin(make()); fail=true; await assert.rejects(s.checkpoint(guest(1)),/offline/);
+  await assert.rejects(s.recover(guest(2)),/offline/); assert.equal(s.phase,'failed');
+  current=false; await assert.rejects(s.recover(guest(2)),/Sitzung/); assert.equal(count,3); assert.equal(s.phase,'failed');
+});

@@ -40,3 +40,12 @@ test('Kein Schreibvorgang und fremde Daten sind keine Bestätigung',async()=>{
   x.network.flushSavesForSlot=()=>undefined;
   await assert.rejects(x.adapter.flush(),/Bestätigung fehlt/);
 });
+
+test('Dynamisches Sperrtoken wird erst beim Schreiben gelesen und darf nicht fehlen',async()=>{
+  const x=setup(); let token=null, seen;
+  x.network.saveToSlot=async(...args)=>{seen=args;};
+  const adapter=createGuestNetworkAdapter(x.network,state,{getProtection:()=>token});
+  await assert.rejects(adapter.write(state()),/Speicherschutz fehlt/);
+  token={}; await adapter.write(state()); assert.equal(seen[2],token);
+  assert.throws(()=>createGuestNetworkAdapter(x.network,state,{getProtection:1}),/Unvollständig/);
+});

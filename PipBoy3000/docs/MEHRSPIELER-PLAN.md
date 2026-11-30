@@ -68,20 +68,43 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Namen bleiben auch offline suchbar, und Anfragen gelten dem Account.
       Konflikte, Retry, Offline-Anfragen, bestehende Accounts und Charakterwechsel
       mit Firebase-Emulator und echten Geräten prüfen. Die Freundesansicht
-      versucht fehlgeschlagene Registrierung automatisch erneut und zeigt Fehler.
-      Suche
+      versucht bei geöffnetem Tab die Registrierung aller eigenen Slots nach
+      Fehlern automatisch erneut und zeigt verbleibende Probleme an; dies ist
+      im Entwicklungsstand und noch nicht auf Geräten abgenommen. Suche
       unabhängig von Groß-/Kleinschreibung gestalten; bestehende Namen, die sich
       nur in der Schreibweise unterscheiden, dürfen nicht stillschweigend einem
-      falschen Account zugeordnet werden. `src/multiplayer/name-lookup.mjs`
-      erprobt NFC-/Großschreibungs-Normalisierung und bricht bei Mehrdeutigkeit
-      oder ungeprüften Ansprüchen ab; es ist noch nicht im Spiel eingebunden.
-      Ein vollständig migriertes Verzeichnis aller bestehenden Charaktere ist
-      Voraussetzung: sonst bleiben Offline-Kollisionen unsichtbar. Ein isolierter
-      Migrationsplaner (`name-migration.mjs`) erfasst Export-Slots und meldet
-      Konflikte, nimmt aber keine Datenbankänderungen vor und kann weder
-      Vollständigkeit noch Aktualität eines Exports beweisen. Sichere Migration,
-      gleichzeitiges Erstellen/Löschen, veraltete Reservierungen, Zugriffsschutz,
-      Missbrauch und Emulator-Tests vor Freigabe lösen.
+      falschen Account zugeordnet werden. Im Entwicklungsstand gibt es einen
+      normalisierten Index und Clientabgleich; bis zur Betreiber-Freigabe `ready`
+      bleibt ausschließlich die bisherige exakte Suche aktiv. Der Index sammelt
+      bei `building` und `ready` Namen automatisch. Mehrdeutige und nicht
+      bestätigte Ansprüche werden abgewiesen. Ein vollständig migriertes
+      Verzeichnis aller bestehenden Charaktere ist Voraussetzung: sonst bleiben
+      Offline-Kollisionen unsichtbar. Der Migrationsplaner (`name-migration.mjs`)
+      erfasst Slots und Konflikte. Ein experimenteller Backfill
+      (`name-migration-runner.mjs`) schreibt und prüft Slotbindungen und Index
+      in `building`, bricht bei Konflikten, Fehlern oder Änderungen ab und
+      schaltet nicht frei. Eine Bestandsprüfung vergleicht die vollständigen,
+      nur für den Betreiber lesbaren Indizes mit den Saves und meldet fehlende,
+      falsche und veraltete Einträge. Die Ausgabe enthält persönliche Daten.
+      Vollständigkeit, Aktualität und Bereinigung alter Einträge kann der
+      Vorgang nicht beweisen; er gibt den Index nicht frei. Vor `ready`: sichere Migration sämtlicher
+      Accounts, gleichzeitiges Erstellen/Löschen, ältere Clients, veraltete
+      Reservierungen, Zugriffsschutz und Missbrauch lösen. Die experimentellen
+      Regeln sperren `ready` bis dahin auch für den Betreiber;
+      angemeldete Nutzer können beim gezielten Namen UIDs und Schreibweisen des
+      entsprechenden Indexeintrags lesen. Die Regeln können die Normalisierung
+      nicht serverseitig prüfen; der Client prüft zusätzlich für jeden Anspruch
+      eine an den jeweiligen gespeicherten Slot gebundene Namensbestätigung.
+      Bei simuliertem `ready` prüfen die experimentellen Regeln beim Schreiben
+      einer Anfrage zusätzlich den benannten Slot, die Namensbindung und den
+      Indexeintrag auf dem Server; geänderte Spielstände werden abgewiesen.
+      Das beweist noch nicht, dass der Index vollständig und eindeutig ist oder
+      dass zwischen Prüfung und Schreibvorgang kein neuer Kollisionsanspruch
+      entstehen kann. Eine gecachte Client-Abfrage ist keine Sicherheitsgrenze.
+      Für Freigabe bleiben ein autoritatives Verfahren gegen gleichzeitige
+      Änderungen, ältere/offline Clients, manipulierte Saves und Index-Spam
+      offen. `ready` ist deshalb in den Regeln gesperrt; diese experimentellen
+      Regeln nicht veröffentlichen.
       Missbräuchliche Registrierung und Rate-Limits vor Freigabe lösen.
 - [ ] Anzeige des aktiven Charakters mit Level und Sektor bei Wechsel, Offline,
       veralteter Presence und fehlenden Daten auf echten Geräten prüfen; Presence
@@ -103,6 +126,34 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Duplikate, Logout, Accountwechsel und belegter Trupp funktionieren.
 - [ ] Getrennte Trupp-/Welt-Sitzung mit klarer Mitgliedschaft und Regeln; kein
       Zugriff Dritter und keine Umgehung der bestehenden Ein-Konto-Sitzung.
+      Labor: Die experimentellen Firebase-Regeln enthalten einen gemeinsamen
+      Statusknoten mit Gastgeber-Vorschlag und expliziter Gastbestätigung;
+      gültige gegenseitige Reservierungen, Freundschaft, Einladung und die
+      aktuellen Einzel-Sitzungen werden beim Schreiben geprüft. Sitzungsmarker
+      sind für den anderen Account nicht lesbar. Der Knoten ist nicht mit dem
+      Spiel verbunden und läuft spätestens mit der Testeinladung ab. Seine
+      Anzeige kann nach Ablauf, Widerruf oder Sitzungswechsel veraltet sein und
+      ist kein Berechtigungsnachweis für Weltaktionen: Diese müssten alle
+      Bedingungen und beide gespeicherten Sitzungsbindungen serverseitig erneut
+      prüfen. Missbrauch manipulierter Clients und sichere längere Truppdauer
+      sind nicht gelöst. Die Regeln nicht vor Gesamtfertigstellung veröffentlichen.
+      `shared-team-client.mjs` ist ein isolierter, nicht eingebundener Client
+      für Vorschlag, Bestätigung, Ende und lesende Anzeige. Sitzungswechsel
+      werden vor und nach Serverantwort erkannt; ein bereits zugesagter Write
+      wird dadurch nicht rückgängig gemacht. Getrennt gelesene Anzeigefelder
+      sind kein konsistenter Snapshot und keine Autorisierung. Der Client muss
+      vor einem echten Einsatz um Wiederverbindung, Abbruch/Logout, Ablauf und
+      sichere Verknüpfung mit dem Gastübergang ergänzt werden.
+      `team-authority.mjs` modelliert alternativ das atomare Reservieren beider
+      Accounts, ausdrückliche Gastbestätigung, Verlassen und Ablauf sowie
+      Prüfungen von Einladung, Freundschaft, Session und Charakter. Das Modul
+      ist kein Backend und kein Spielzugang. Es setzt eine EINZIGE atomare
+      Transaktion über alle überprüften Daten und vertrauenswürdige Identität
+      und Uhr voraus. Eine Root-Transaktion dient nur der Emulatorerprobung:
+      Größe, Last, Retry-Verhalten, Zugriffsschutz, Zustellung, sichere Presence
+      und echte Backend-Architektur sind vor Einbindung ungeklärt. Jede spätere
+      Weltaktion muss ihre Berechtigung innerhalb derselben atomaren Grenze neu
+      prüfen; eine frühere Zusage ist kein dauerhafter Nachweis.
 - [ ] Gastgeber-Welt als vorübergehende Spielumgebung laden. Die eigene Welt des
       Gastes, Seed, Sektor, Position, erkundete Felder, Kartenänderungen, Dungeon-
       und Lagerzustände gegen Überschreiben schützen. Absturz, Neuladen,
@@ -184,15 +235,75 @@ Der Emulator-Test verwendet echte Firebase-8-Clients und prüft einen Reload und
 Ablehnung einer alten Sitzung durch die vorhandenen Regeln. Die Tests ersetzen
 keine Einbindung: Während des Übergangs müssen alle Spielaktionen und anderen
 Speicherpfade gesperrt sein. Der Cloud-Adapter enthält eine experimentelle
-`flushSavesForSlot`-Barriere, die offene Schreibvorgänge und abgeschlossene
-Fehler je Account, Sitzung und Slot verfolgt. Sie setzt voraus, dass der
+`flushSavesForSlot`-Barriere, die offene Schreib- und Löschvorgänge und
+abgeschlossene Fehler je Account, Sitzung und Slot verfolgt. Ein gelöschter
+Slot oder ein mit einer Löschung überlappender Save erfüllt die Barriere nicht;
+dafür braucht es einen späteren bestätigten, nicht überlappenden Save. Bei
+Sitzungswechsel nach dem Lesen wird der Tombstone nicht mehr geschrieben.
+Sie setzt voraus, dass der
 Aufrufer neue Spielaktionen und Speicheroperationen während des Übergangs
-unterbindet; diese Sperre ist noch nicht im Spiel eingebunden. Unit-Tests prüfen
-auch einen konkurrierenden Save und den Sitzungswechsel; der Emulator-Test mit
+unterbindet. Eine im normalen Ablauf inaktive `CoopInputGuard` blockiert
+Tastatur-, Klick- und Touchereignisse, stoppt einen aktiven Joystick und
+verhindert Kartenbewegung während des Übergangs. Sie verweigert den Beginn
+in Kampf, Dungeon oder Dialog und zeigt eine Pip-Boy-Sperransicht. Bereits
+geplante Spielaktionen und Timer sind damit nicht allgemein abgesichert.
+`guest-transition-guards.mjs` verbindet die Übergangssperre testweise mit der
+Speichersperre: Im simulierten Gastbetrieb werden Eingaben wieder zugelassen,
+der Speicherschutz bleibt aktiv; nach Rückkehr werden beide erst nach bestätigtem
+Heimatstand freigegeben. Bei einem Checkpointfehler auf der freien Karte kann
+im Testablauf eine Eingabesicherung gesetzt und nach Wiederverbindung der
+aktuelle Fortschritt erneut auf die Heimatwelt projiziert und bestätigt werden;
+erst danach erfolgt die Rückkehr. Wiederholter Fehler oder Sitzungswechsel
+lassen die Sperren bestehen. Im Kampf oder anderen nicht regulär sperrbaren Zuständen werden Eingaben im
+Testablauf vorsorglich durch eine Notfallsperre angehalten; die automatische
+Wiederherstellung bleibt dennoch gesperrt, da dies laufende Aktionen und Timer
+nicht garantiert stoppt. Hängende Checkpoints lösen nach Zeitlimit im Testablauf
+zwar die Schutzsperre aus, der alte Firebase-Write wird aber nicht storniert:
+Recovery wartet zwingend auf seinen tatsächlichen Abschluss und kann daher
+weiterhin hängen. Ein optionaler synchroner lokaler Absturzmarker wird im
+Labor vor dem Gastweltwechsel gesetzt und erst nach bestätigter Heimatspeicherung
+und Installation entfernt; beschädigter oder nicht beschreibbarer Speicher
+verhindert die Freigabe. Er enthält Account, Slot und Charakter, aber keinen
+Spielstand. Ein Reload kann den Marker erkennen, jedoch gibt es noch keine
+Boot-Sperre oder geprüfte Wiederherstellungsoberfläche. localStorage bietet
+keine atomare Sperre zwischen Tabs und keine Garantie gegen Löschen durch
+Browser/Nutzer; der Marker ist deshalb kein Sicherheitsnachweis und ersetzt
+keine serverseitige Exklusivität. Unbestätigter Fortschritt geht bei Absturz
+weiterhin möglicherweise verloren. Reload-Recovery, bereits laufende Spiel-Timer,
+Fehler beim Einstieg und nach erfolgreichem Recovery-Save sowie eine echte UI
+fehlen weiterhin. Die Verbindung ist nicht im Spielablauf aktiviert.
+Ein im normalen Ablauf inaktiver `CoopSaveGuard` ist in die
+bekannten Cloud-Save-/Lösch-, lokalen Save-/Reset- und Permadeath-Einstiege
+integriert; Unit-Tests prüfen Timer, verzögerte Löschung und falsche Freigaben.
+Bereits an Firebase übergebene Writes werden nicht abgebrochen und müssen vor
+Weltwechsel zusätzlich bestätigt werden. Die Sperre verhindert noch keine
+sämtlichen Spielaktionen und schützt weder vor Reload noch anderen Tabs. Ein
+gebundener Heimat-Snapshot erlaubt inzwischen testweise projizierte Cloud-Saves
+über denselben Netzwerkpfad; gewöhnliche Saves bleiben gesperrt. Die Freigabe
+verlangt eine wiederhergestellte Heimatwelt und den zuletzt bestätigten Stand.
+Die Bindung ist rein clientseitig und weder serverseitige Autorität noch eine
+vollständige Absturzsicherung. Die Sperre darf deshalb noch nicht für einen
+Weltbeitritt aktiviert werden. Unit-Tests prüfen auch einen konkurrierenden Save
+und den Sitzungswechsel; der Emulator-Test mit
 dem echten Adapter und weitere Prüfungen der Firebase-Schreibreihenfolge stehen
 noch aus. Ein isolierter Laboradapter bindet die Speicherprüfung an Account,
 Session, Slot und Charakternamen und bricht bei Wechsel oder Tod ab; er ist
 nicht in den Spielablauf eingebunden und ersetzt keine serverseitige Prüfung.
+Das isolierte `guest-transition.mjs` koordiniert außerdem die Reihenfolge von
+Übergangssperre, bestätigtem Heimatstand, Gastweltinstallation und Rückkehr;
+Unit-Tests decken Verzögerungen, konkurrierende Übergänge und Fehler ab. Es
+implementiert **keine** tatsächliche Spiel- oder Speichersperre und ist nicht
+integriert. Eine im Spielbetrieb noch deaktivierte Save-Brücke verbindet den normalen
+`Game.saveGame`-Aufruf testweise mit den projizierten Gast-Checkpoints. Vor
+Eingabefreigabe wird sie angemeldet; sie meldet Erfolg erst nach Bestätigung,
+bewahrt `isDirty` bei neueren Änderungen und schreibt keinen lokalen Gaststand.
+Automatische Updates bleiben während der Eingabe-/Speichersperre blockiert.
+Die Lebenszyklen von Weltbeitritt, Logout, Absturz und Wiederverbindung sind
+noch nicht im Spiel integriert oder auf echten Geräten abgenommen.
+Der künftige Adapter muss insbesondere sämtliche Speicher- und
+Eingabepfade abdecken und bei fehlgeschlagener Freigabe gesperrt bleiben; auch
+während des Gastbetriebs und bei Checkpointfehlern ist ein separater Schutz
+nötig. Recovery nach einem Fehler bleibt offen.
 `pendingSaves` allein reicht nicht als Fehlernachweis. Ein nicht
 bestätigter letzter Fortschritt kann bei einem Absturz verloren gehen;
 das Protokoll darf daher noch nicht als vollständig absturzsicher gelten.

@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v14.0.49 (Multiplayer-Vorbereitung, 2026-11-24)
+- [FREUNDE] Automatische Registrierung gespeicherter Charaktere wird bei Verbindungsproblemen erneut versucht. Schreibungsunabhängige Suche bleibt bis zur gesicherten Migration deaktiviert.
+- [OFFEN] Die folgenden Vorarbeiten werden mitgeliefert, sind aber nicht als Weltbeitritt aktiviert. Die Regeln sind nicht veröffentlicht; gemeinsames Spielen ist noch nicht verfügbar.
+- [GAST] Optionaler lokaler Absturz-Warnmarker im Übergangslabor; er ersetzt weder Reload-Recovery noch serverseitige Tab-Sperren und ist im Spiel nicht aktiv.
+- [TRUPP] Isolierter Client für Vorschlag, Gastbestätigung und Ende des gemeinsamen Teststatus; noch nicht im Spiel aktiv oder als Autorisierung für Weltaktionen geeignet.
+- [TRUPP] Experimenteller gemeinsamer Statusknoten prüft gegenseitige Reservierungen und explizite Gastbestätigung serverseitig. Noch keine dauerhafte Trupp-/Weltsitzung; Regeln sind nicht veröffentlicht.
+- [GASTSPEICHER] Hängende Checkpoints lösen im Testablauf eine Zeitsperre aus. Ein alter Firebase-Write wird nicht als abgebrochen behandelt; Wiederherstellung wartet auf seinen tatsächlichen Abschluss.
+- [FEHLERSCHUTZ] Nach Gast-Speicherfehler können Eingaben im Testablauf auch in Kampf oder Dialog vorsorglich eingefroren werden; eine automatische Rückkehr aus diesen Situationen ist noch nicht freigegeben.
+- [GASTSPEICHER] Der reguläre Save-Aufruf kann im simulierten Gastbetrieb bestätigte Checkpoints auslösen; neuere Änderungen bleiben als ungespeichert markiert. Automatische Updates warten bei aktivem Truppschutz. Noch keine Spielfreigabe.
+- [GAST-RECOVERY] Testablauf für einen fehlgeschlagenen Gast-Checkpoint auf freier Karte: Eingaben sperren, Heimatstand nach bestätigtem Retry wiederherstellen. Andere Fehlerfälle und die echte Spielintegration bleiben offen.
+- [ÜBERGANG] Deaktivierte Pip-Boy-Eingabesicherung für spätere Weltwechsel vorbereitet und mit dem Gast-Speicherschutz im simulierten Ablauf getestet. Geplante Timer, Fehler-Recovery und echter Weltbeitritt bleiben offen.
+- [GASTSPEICHER] Der deaktivierte Schutz kann testweise Cloud-Saves auf einen gebundenen Heimatstand projizieren. Die Freigabe verlangt die wiederhergestellte Heimatwelt und den zuletzt bestätigten Stand; noch kein spielbarer Gastmodus.
+- [SPEICHERSCHUTZ] Deaktivierte Übergangssperre an den bekannten Spiel-, Cloud- und Permadeath-Speicherwegen vorbereitet. Sie ist noch kein Gastmodus und ersetzt weder Eingabesperre noch Absturzschutz.
+- [TRUPP-LABOR] Modell für atomare Zweier-Reservierung und Gastbestätigung mit Prüfungen auf Einladung, Sitzung und Charakter. Noch kein Backend, kein Weltbeitritt und keine produktive Truppfreigabe.
+- [SPEICHERSCHUTZ] Die experimentelle Slotbarriere berücksichtigt auch laufende und fehlgeschlagene Löschungen; ein Tombstone oder eine überlappende Speicherung gilt nicht als bestätigter Charakterstand.
+- [TEST] Verzögerte Löschungen, gleichzeitige Saves und Sitzungswechsel automatisiert geprüft. Der sichere Gastweltbeitritt und die Sperrung aller Speicherpfade sind weiterhin nicht integriert.
+
 ## v14.0.48 (Freunde-Funk im Spiel, 2026-11-24)
 - [FREUNDE] Eingehende Freundschaftsanfragen und Test-Einladungen werden am Menü sowie als nicht-blockierende Pip-Boy-Meldung auf der Karte angezeigt. Einzelne Anfragen können dort angenommen oder abgelehnt werden; mehrere werden im Freundemenü bearbeitet.
 - [BEDIENUNG] Freundesliste aktualisiert sich automatisch; manuelle Registrierungs- und Aktualisierungsknöpfe entfallen. Bei Registrierungsproblemen wird automatisch erneut versucht und ein Hinweis angezeigt.

@@ -791,6 +791,7 @@ Object.assign(UI, {
     },
 
     showGameOver: function() {
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
         if(this.els.gameOver) this.els.gameOver.classList.remove('hidden');
         if(typeof Network !== 'undefined' && Game.state) Network.registerDeath(Game.state);
         this.toggleControls(false);

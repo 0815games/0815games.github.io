@@ -1081,7 +1081,218 @@
     }
   };
 
+  // src/multiplayer/guest-save.mjs
+  var PERSONAL_FIELDS = Object.freeze([
+    "inventory",
+    "equip",
+    "hp",
+    "maxHp",
+    "xp",
+    "lvl",
+    "caps",
+    "ammo",
+    "stats",
+    "statPoints",
+    "perkPoints",
+    "perks",
+    "rads",
+    "kills",
+    "buffs",
+    "activeQuests",
+    "completedQuests",
+    "quests",
+    "trackedQuestId",
+    "knownRecipes"
+  ]);
+  function copy(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+  function checkState(state) {
+    if (!state || typeof state !== "object" || Array.isArray(state) || !Number.isInteger(state.saveSlot) || state.saveSlot < 0 || state.saveSlot > 4 || typeof state.playerName !== "string" || !state.playerName || !state.worldSeed || !state.sector || !state.player) {
+      throw new Error("Ungültiger Gast-Spielstand; Zusammenführung abgebrochen.");
+    }
+  }
+  function captureHome(state) {
+    checkState(state);
+    if (state.isGameOver) throw new Error("Ein beendeter Charakter kann nicht beitreten.");
+    return copy(state);
+  }
+  function mergeGuestProgress(home, guest) {
+    checkState(home);
+    checkState(guest);
+    if (home.saveSlot !== guest.saveSlot || home.playerName !== guest.playerName || home.isGameOver || guest.isGameOver) {
+      throw new Error("Charakter gewechselt oder beendet; Zusammenführung abgebrochen.");
+    }
+    const result = copy(home);
+    for (const key of PERSONAL_FIELDS) {
+      if (Object.hasOwn(guest, key) && guest[key] !== void 0) result[key] = copy(guest[key]);
+    }
+    return result;
+  }
+
+  // src/guest-projection.js
+  window.CoopGuestProjection = Object.freeze({ captureHome, mergeGuestProgress });
+
+  // src/coop-input-guard.js
+  window.CoopInputGuard = (() => {
+    let token = null, overlay = null, previousFocus = null;
+    const blocked = [
+      "keydown",
+      "keyup",
+      "keypress",
+      "click",
+      "dblclick",
+      "pointerdown",
+      "pointerup",
+      "pointermove",
+      "mousedown",
+      "mouseup",
+      "touchstart",
+      "touchmove",
+      "touchend",
+      "touchcancel",
+      "submit",
+      "contextmenu"
+    ];
+    const intercept = (event) => {
+      if (!token) return;
+      if (event.cancelable) event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    for (const type of blocked) window.addEventListener(type, intercept, { capture: true, passive: false });
+    const hold = (emergency) => {
+      if (token) throw new Error("Eingabesicherung bereits aktiv.");
+      const state = window.Game && window.Game.state;
+      if (!emergency && (!state || state.view !== "map" || !state.player || state.inDialog || state.enemy || state.isGameOver || state.dungeonLevel))
+        throw new Error("Weltwechsel nur auf der freien Karte möglich.");
+      if (!document.body) throw new Error("Eingabesicherung nicht verfügbar.");
+      const ui = window.UI;
+      if (ui && ui.touchState && (ui.touchState.active || ui.touchState.timer)) {
+        if (typeof ui.stopJoystick !== "function") throw new Error("Touchsteuerung nicht gestoppt.");
+        ui.stopJoystick();
+        if (ui.touchState.active || ui.touchState.timer) throw new Error("Touchsteuerung nicht gestoppt.");
+      }
+      previousFocus = document.activeElement;
+      overlay = document.createElement("div");
+      overlay.className = "coop-transition-lock";
+      overlay.tabIndex = -1;
+      overlay.setAttribute("role", "status");
+      overlay.setAttribute("aria-live", "polite");
+      overlay.textContent = emergency ? "GAST-SPEICHERUNG UNTERBROCHEN – SICHERUNG AKTIV" : "VERBINDUNG ZUM TRUPP WIRD VORBEREITET …";
+      document.body.appendChild(overlay);
+      token = Object.freeze({});
+      try {
+        overlay.focus();
+      } catch (_) {
+      }
+      return token;
+    };
+    return Object.freeze({
+      isLocked: () => token !== null,
+      lock: () => hold(false),
+      lockEmergency: () => hold(true),
+      unlock: (proof) => {
+        if (!token || proof !== token) throw new Error("Ungültige Eingabe-Freigabe.");
+        const focus = previousFocus;
+        if (overlay) overlay.remove();
+        overlay = null;
+        previousFocus = null;
+        token = null;
+        try {
+          if (focus && focus.isConnected && typeof focus.focus === "function") focus.focus();
+        } catch (_) {
+        }
+      }
+    });
+  })();
+
+  // src/coop-guest-save-bridge.js
+  window.CoopGuestSaveBridge = (() => {
+    let token = null, transition = null, generation = 0;
+    return Object.freeze({
+      attach: (candidate) => {
+        if (token || !candidate || candidate.phase !== "active" || typeof candidate.checkpoint !== "function" || !window.CoopSaveGuard || !window.CoopSaveGuard.isLocked()) throw new Error("Gast-Savebrücke nicht bereit.");
+        transition = candidate;
+        token = Object.freeze({});
+        generation++;
+        return token;
+      },
+      generation: () => generation,
+      isActive: () => !!(token && transition && transition.phase === "active" && window.CoopSaveGuard && window.CoopSaveGuard.isLocked()),
+      checkpoint: () => {
+        if (!token || !transition || transition.phase !== "active" || !window.CoopSaveGuard || !window.CoopSaveGuard.isLocked())
+          throw new Error("Gast-Savebrücke nicht aktiv.");
+        const result = transition.checkpoint();
+        if (!result || typeof result.then !== "function") throw new Error("Cloud-Bestätigung fehlt.");
+        return result;
+      },
+      detach: (proof) => {
+        if (!token || proof !== token) throw new Error("Ungültige Gast-Savebrücke.");
+        token = null;
+        transition = null;
+        generation++;
+      }
+    });
+  })();
+
   // src/network.js
+  window.CoopSaveGuard = (() => {
+    let token = null, generation = 0, binding = null;
+    return Object.freeze({
+      isLocked: () => token !== null,
+      generation: () => generation,
+      lock: () => {
+        if (token !== null) throw new Error("Speicherschutz bereits aktiv.");
+        generation++;
+        token = Object.freeze({});
+        return token;
+      },
+      bindHome: (proof) => {
+        if (token === null || proof !== token || binding) throw new Error("Ungültige Speicherschutz-Bindung.");
+        const network = window.Network, state = window.Game && window.Game.state, projection = window.CoopGuestProjection;
+        if (!projection || typeof projection.captureHome !== "function" || typeof projection.mergeGuestProgress !== "function" || !network || !network.active || !network.myId || !network.sessionId || !network.auth || !network.auth.currentUser || network.auth.currentUser.uid !== network.myId) throw new Error("Gast-Speicherschutz nicht bereit.");
+        const home = projection.captureHome(state);
+        binding = { uid: network.myId, session: network.sessionId, home, projection, baseRevision: network.saveRevision };
+      },
+      project: (proof, slot, state) => {
+        const network = window.Network, current = window.Game && window.Game.state;
+        if (token === null || proof !== token || !binding) throw new Error("Speicherschutz aktiv.");
+        if (!network || !network.active || network.myId !== binding.uid || network.sessionId !== binding.session || !network.auth || !network.auth.currentUser || network.auth.currentUser.uid !== binding.uid || !current || current.saveSlot !== binding.home.saveSlot || current.playerName !== binding.home.playerName || current.isGameOver || slot !== binding.home.saveSlot) throw new Error("Sitzung oder Charakter geändert.");
+        return binding.projection.mergeGuestProgress(binding.home, state);
+      },
+      noteConfirmed: (proof, slot, state, revision) => {
+        if (token !== null && proof === token && binding && slot === binding.home.saveSlot && (!binding.confirmed || revision > binding.confirmed.revision))
+          binding.confirmed = { revision, state: JSON.parse(JSON.stringify(state)) };
+      },
+      releaseHome: async (proof) => {
+        if (token === null || proof !== token || !binding) throw new Error("Ungültige Speicherschutz-Freigabe.");
+        const network = window.Network, captured = binding;
+        const stable = (value) => JSON.stringify(value, function(key2, item) {
+          if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+          return Object.fromEntries(Object.keys(item).sort().map((k) => [k, item[k]]));
+        });
+        const check = () => {
+          if (binding !== captured || token !== proof) throw new Error("Speicherschutz geändert.");
+          const state = window.Game && window.Game.state;
+          const expected = window.CoopSaveGuard.project(proof, captured.home.saveSlot, state);
+          if (stable(state) !== stable(expected)) throw new Error("Heimatwelt noch nicht wiederhergestellt.");
+        };
+        check();
+        await network.flushSavesForSlot(captured.home.saveSlot);
+        check();
+        const key = JSON.stringify([captured.uid, captured.session, String(captured.home.saveSlot)]);
+        const outcome = network.saveOutcomes.get(key);
+        if (!outcome || !(outcome.saved > captured.baseRevision) || !captured.confirmed || captured.confirmed.revision !== outcome.started || captured.confirmed.revision !== outcome.saved || stable(window.Game.state) !== stable(captured.confirmed.state))
+          throw new Error("Aktueller Heimatstand nicht bestätigt.");
+        binding = null;
+        token = null;
+      },
+      unlock: (proof) => {
+        if (token === null || proof !== token || binding) throw new Error("Ungültige Speicherschutz-Freigabe.");
+        token = null;
+      }
+    });
+  })();
   var Network2 = window.Network = {
     db: null,
     auth: null,
@@ -1249,6 +1460,7 @@
       return true;
     },
     updateHighscore: function(gameState) {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (!this.active || !this.myId || !gameState || !this.auth.currentUser) return;
       const safeName = (gameState.playerName || "Unknown").replace(/[.#$\[\]]/g, "_");
       const entry = {
@@ -1265,6 +1477,7 @@
     },
     // --- NEU: SICHERER TODES-EINTRAG (RIP LOGIK) ---
     registerDeath: function(gameState) {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (!this.active || !gameState || !this.auth.currentUser) return;
       const safeName = (gameState.playerName || "Unknown").replace(/[.#$\[\]]/g, "_");
       const ts = Date.now();
@@ -1291,7 +1504,10 @@
       });
       return list;
     },
-    saveToSlot: function(slotIndex, gameState) {
+    saveToSlot: function(slotIndex, gameState, protection) {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
+        gameState = window.CoopSaveGuard.project(protection, slotIndex, gameState);
+      } else if (protection !== void 0) throw new Error("Speicherschutz nicht aktiv.");
       if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId) return;
       const uid = this.myId, session = this.sessionId;
       const key = JSON.stringify([uid, session, String(slotIndex)]);
@@ -1299,6 +1515,8 @@
       const outcome = this.saveOutcomes.get(key) || { started: 0, ok: 0, failed: 0 };
       outcome.started = seq;
       this.saveOutcomes.set(key, outcome);
+      if ([...this.pendingSaveMeta.values()].some((meta) => meta.key === key && meta.kind === "delete"))
+        outcome.needsSaveAfter = seq;
       let saveObj;
       try {
         saveObj = JSON.parse(JSON.stringify(gameState));
@@ -1320,6 +1538,9 @@
       this.pendingSaveMeta.set(operation, { key, seq });
       operation.then(() => {
         outcome.ok = Math.max(outcome.ok, seq);
+        outcome.saved = Math.max(outcome.saved || 0, seq);
+        if (protection !== void 0 && window.CoopSaveGuard)
+          window.CoopSaveGuard.noteConfirmed(protection, slotIndex, gameState, seq);
         const state = window.Game && window.Game.state;
         if (this.active && this.myId === uid && this.sessionId === session && this.auth && this.auth.currentUser && this.auth.currentUser.uid === uid && state && !state.isGameOver && String(state.saveSlot) === String(slotIndex) && state.playerName === saveObj.playerName && window.Social && typeof window.Social.automatischRegistrieren === "function") {
           window.Social.automatischRegistrieren().catch((e) => console.warn("Namensregistrierung:", e));
@@ -1353,24 +1574,54 @@
       if ((this.saveOutcomes.get(key) || outcome).started !== revision)
         throw new Error("Während der Speicherprüfung wurde erneut gespeichert.");
       if (outcome.failed > outcome.ok) throw new Error("Cloud-Speicherung nicht bestätigt. Bitte erneut speichern.");
+      if ((outcome.needsSaveAfter || 0) >= (outcome.saved || 0) && outcome.needsSaveAfter)
+        throw new Error("Slot wurde gelöscht oder die Löschung war gleichzeitig aktiv.");
     },
-    // Ein Tombstone trägt den Sitzungsmarker; ein direktes remove könnte nicht
-    // mit newData geprüft werden und wäre für einen verdrängten Client unsicher.
-    deleteSlot: async function(slotIndex) {
-      if (!this.active || !this.myId || !this.sessionId || !this.auth.currentUser) throw new Error("Keine aktive Sitzung");
-      const ref = this.db.ref(`saves/${this.myId}/${slotIndex}`);
-      const save = (await ref.once("value")).val();
-      await ref.set({ _deleted: true, _session: this.sessionId });
-      if (save && save.playerName) {
-        const safeName = save.playerName.replace(/[.#$\[\]]/g, "_");
-        const lbRef = this.db.ref(`leaderboard/${safeName}`);
-        const entry = (await lbRef.once("value")).val();
-        if (entry && entry.status === "alive") {
-          const ts = Date.now();
-          await this.db.ref(`leaderboard/${safeName}_RIP_${ts}`).set({ ...entry, status: "dead", deathTime: ts });
-          await lbRef.remove();
+    // Auch Löschvorgänge gehören in die Slot-Barriere. Sie beginnen mit einem
+    // asynchronen Lesen und könnten sonst nach flushSavesForSlot noch schreiben.
+    // Ein Tombstone trägt den ursprünglich erfassten Sitzungsmarker.
+    deleteSlot: function(slotIndex) {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return Promise.reject(new Error("Speicherschutz aktiv."));
+      if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId)
+        return Promise.reject(new Error("Keine aktive Sitzung"));
+      const uid = this.myId, session = this.sessionId;
+      const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
+      const key = JSON.stringify([uid, session, String(slotIndex)]);
+      const seq = ++this.saveRevision;
+      const outcome = this.saveOutcomes.get(key) || { started: 0, ok: 0, failed: 0 };
+      outcome.started = seq;
+      outcome.needsSaveAfter = seq;
+      this.saveOutcomes.set(key, outcome);
+      const operation = (async () => {
+        const ref = this.db.ref(`saves/${uid}/${slotIndex}`);
+        const save = (await ref.once("value")).val();
+        if (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration))
+          throw new Error("Speicherschutz aktiv oder zwischenzeitlich geändert.");
+        if (!this.active || this.myId !== uid || this.sessionId !== session || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== uid)
+          throw new Error("Sitzung während der Löschung geändert.");
+        await ref.set({ _deleted: true, _session: session });
+        if (save && save.playerName) {
+          const safeName = save.playerName.replace(/[.#$\[\]]/g, "_");
+          const lbRef = this.db.ref(`leaderboard/${safeName}`);
+          const entry = (await lbRef.once("value")).val();
+          if (entry && entry.status === "alive") {
+            const ts = Date.now();
+            await this.db.ref(`leaderboard/${safeName}_RIP_${ts}`).set({ ...entry, status: "dead", deathTime: ts });
+            await lbRef.remove();
+          }
         }
-      }
+      })();
+      this.pendingSaves.add(operation);
+      this.pendingSaveMeta.set(operation, { key, seq, kind: "delete" });
+      operation.then(() => {
+        outcome.ok = Math.max(outcome.ok, seq);
+      }, () => {
+        outcome.failed = Math.max(outcome.failed, seq);
+      }).finally(() => {
+        this.pendingSaves.delete(operation);
+        this.pendingSaveMeta.delete(operation);
+      });
+      return operation;
     },
     save: function(gameState) {
       if (typeof Game !== "undefined" && Game.state && Game.state.saveSlot !== void 0) {
@@ -1460,6 +1711,37 @@
     }
   };
 
+  // src/multiplayer/name-lookup.mjs
+  var INVALID_KEY = /[.#$\[\]/\u0000-\u001f\u007f]/;
+  function normalizeCharacterName(name) {
+    if (typeof name !== "string" || name !== name.trim() || name.length < 3 || name.length > 80 || INVALID_KEY.test(name))
+      throw new Error("Ungültiger Charaktername.");
+    const normalized = name.normalize("NFC").toUpperCase().normalize("NFC");
+    if (normalized.length < 3 || normalized.length > 80 || INVALID_KEY.test(normalized))
+      throw new Error("Charaktername kann nicht sicher gesucht werden.");
+    return normalized;
+  }
+  async function resolveNameClaims(name, claims, verify) {
+    const key = normalizeCharacterName(name);
+    if (!Array.isArray(claims) || typeof verify !== "function" || claims.length > 50)
+      throw new Error("Namensverzeichnis nicht sicher prüfbar.");
+    const owners = /* @__PURE__ */ new Set();
+    for (const claim of claims) {
+      if (!claim || typeof claim.uid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(claim.uid) || !Number.isInteger(claim.slot) || claim.slot < 0 || claim.slot > 4 || normalizeCharacterName(claim.name) !== key)
+        throw new Error("Namensverzeichnis enthält ungültige Einträge.");
+      let valid;
+      try {
+        valid = await verify(claim);
+      } catch (_) {
+        throw new Error("Namenszuordnung konnte nicht geprüft werden.");
+      }
+      if (valid !== true) throw new Error("Namenszuordnung ist veraltet oder widersprüchlich.");
+      owners.add(claim.uid);
+    }
+    if (owners.size > 1) throw new Error("Name ist mehrdeutig; bitte Identität klären.");
+    return owners.size ? [...owners][0] : null;
+  }
+
   // src/social.js
   window.Social = {
     zugang: function() {
@@ -1482,6 +1764,31 @@
       if (Network.myId !== ctx.uid || Network.sessionId !== ctx.session || !Network.active || !Network.auth.currentUser || Network.auth.currentUser.uid !== ctx.uid || Game.state !== ctx.state)
         throw new Error("Sitzung geändert. Bitte erneut öffnen.");
     },
+    // Neue Regeln sind für bestehende Clients optional: bis zur abgeschlossenen
+    // Migration bleibt die bisherige exakte Suche aktiv. Nur der Betreiber darf
+    // nach geprüfter vollständiger Migration auf ready schalten.
+    caseIndexPhase: async function() {
+      try {
+        const value = (await Network.db.ref("experimentalSocialCasePhase").once("value")).val();
+        if (value === null || value === "disabled") return "disabled";
+        if (value === "building" || value === "ready") return value;
+        throw new Error("Ungültiger Zustand des Namensverzeichnisses.");
+      } catch (error) {
+        if (error && (error.code === "PERMISSION_DENIED" || error.code === "permission-denied")) return "disabled";
+        throw error;
+      }
+    },
+    caseIndexSchreiben: async function(uid, session, slot, name) {
+      const phase = await this.caseIndexPhase();
+      if (!Network.active || Network.myId !== uid || Network.sessionId !== session || !Network.auth || !Network.auth.currentUser || Network.auth.currentUser.uid !== uid)
+        throw new Error("Sitzung geändert.");
+      if (phase === "disabled") return;
+      const key = normalizeCharacterName(name);
+      await Network.db.ref(`experimentalSocialNameBindings/${uid}/${slot}`).set(name);
+      if (!Network.active || Network.myId !== uid || Network.sessionId !== session || !Network.auth || !Network.auth.currentUser || Network.auth.currentUser.uid !== uid)
+        throw new Error("Sitzung geändert.");
+      await Network.db.ref(`experimentalFoldedNames/${key}/${uid}/${slot}`).set(name);
+    },
     aktiviereName: async function() {
       const ctx = this.zugang(), name = this.namePruefen(ctx.state.playerName);
       const slot = String(ctx.state.saveSlot);
@@ -1492,6 +1799,8 @@
         throw new Error("Charakter geändert. Bitte erneut versuchen.");
       if (!save || save._deleted || save.playerName !== name) throw new Error("Bitte den Charakter zuerst online speichern und erneut versuchen.");
       await Network.db.ref(`experimentalSocialNames/${name}`).set({ uid: ctx.uid, slot, session: ctx.session });
+      this.nochAktiv(ctx);
+      await this.caseIndexSchreiben(ctx.uid, ctx.session, slot, name);
       this.nochAktiv(ctx);
       if (ctx.state.playerName !== name || String(ctx.state.saveSlot) !== slot || ctx.state.isGameOver)
         throw new Error("Charakter geändert. Bitte erneut versuchen.");
@@ -1520,12 +1829,30 @@
         }
         try {
           await n.db.ref(`experimentalSocialNames/${name}`).set({ uid, slot, session });
+          if (!aktuell()) throw new Error("Sitzung geändert.");
+          await this.caseIndexSchreiben(uid, session, slot, name);
         } catch (_) {
           errors.push({ slot, message: "Name konnte nicht registriert werden." });
         }
         if (!aktuell()) throw new Error("Sitzung geändert.");
       }
       return errors;
+    },
+    // Erneuter Versuch für sämtliche eigenen Slots, nicht nur den aktuell
+    // ausgewählten Charakter. Nur die eigenen Saves werden gelesen; die
+    // Schreibregeln prüfen jede Namensbindung erneut am Server.
+    registriereAlleCharaktere: async function() {
+      const ctx = this.zugang();
+      const connected = (await Network.db.ref(".info/connected").once("value")).val();
+      this.nochAktiv(ctx);
+      if (connected !== true) throw new Error("Keine Online-Verbindung.");
+      const saves = (await Network.db.ref(`saves/${ctx.uid}`).once("value")).val() || {};
+      this.nochAktiv(ctx);
+      const errors = await this.registriereGespeicherteCharaktere(saves);
+      this.nochAktiv(ctx);
+      if (errors.length) throw new Error("Mindestens ein Charakter konnte nicht registriert werden.");
+      await this.automatischRegistrieren();
+      this.nochAktiv(ctx);
     },
     // Registrierung ist ein Best-Effort-Hinweis, nie Teil des Cloud-Saves.
     // Ein Konflikt darf keinen anderen Account überschreiben. Die Ansicht
@@ -1555,15 +1882,44 @@
         if (this._autoNamePending && this._autoNamePending.promise === promise) this._autoNamePending = null;
       }
     },
-    suche: async function(name) {
+    sucheDetail: async function(name) {
       const ctx = this.zugang();
       name = this.namePruefen(name);
-      const uid = (await Network.db.ref(`experimentalSocialNames/${name}/uid`).once("value")).val();
+      const phase = await this.caseIndexPhase();
+      this.nochAktiv(ctx);
+      let uid, proof = null;
+      if (phase !== "ready") {
+        uid = (await Network.db.ref(`experimentalSocialNames/${name}/uid`).once("value")).val();
+      } else {
+        const key = normalizeCharacterName(name);
+        const raw = (await Network.db.ref(`experimentalFoldedNames/${key}`).once("value")).val();
+        this.nochAktiv(ctx);
+        if (raw !== null && (typeof raw !== "object" || Array.isArray(raw))) throw new Error("Namensverzeichnis enthält ungültige Einträge.");
+        const claims = [];
+        for (const [owner, slots] of Object.entries(raw || {})) {
+          if (!slots || typeof slots !== "object") throw new Error("Namensverzeichnis enthält ungültige Einträge.");
+          for (const [slot, original] of Object.entries(slots)) {
+            if (!/^[0-4]$/.test(slot)) throw new Error("Namensverzeichnis enthält ungültige Einträge.");
+            claims.push({ uid: owner, slot: Number(slot), name: original });
+            if (claims.length > 50) throw new Error("Namensverzeichnis nicht sicher prüfbar.");
+          }
+        }
+        uid = await resolveNameClaims(name, claims, async (claim) => {
+          const actual = (await Network.db.ref(`experimentalSocialNameBindings/${claim.uid}/${claim.slot}`).once("value")).val();
+          this.nochAktiv(ctx);
+          return actual === claim.name;
+        });
+        const selected = claims.find((claim) => claim.uid === uid);
+        if (selected) proof = { lookupKey: key, lookupSlot: String(selected.slot), lookupName: selected.name };
+      }
       this.nochAktiv(ctx);
       if (!uid) throw new Error("Kein registrierter Charakter mit diesem Namen gefunden.");
       if (uid === ctx.uid) throw new Error("Du kannst dich nicht selbst als Freund hinzufügen.");
       this.paar(ctx.uid, uid);
-      return uid;
+      return { uid, proof };
+    },
+    suche: async function(name) {
+      return (await this.sucheDetail(name)).uid;
     },
     ladePaar: async function(a, b) {
       const path = `experimentalFriendPairs/${this.paar(a, b)}`;
@@ -1574,7 +1930,7 @@
       return Network.db.ref(`experimentalFriendIndex/${owner}/${other}`).set(true);
     },
     sende: async function(name) {
-      const ctx = this.zugang(), other = await this.suche(name);
+      const ctx = this.zugang(), result = await this.sucheDetail(name), other = result.uid;
       const pair = this.paar(ctx.uid, other);
       const vorhanden = await this.ladePaar(ctx.uid, other);
       this.nochAktiv(ctx);
@@ -1582,7 +1938,7 @@
       if (vorhanden.status === "pending") throw new Error(vorhanden.sender === ctx.uid ? "Eine Anfrage an diesen Account ist bereits offen." : "Dieser Account hat dir bereits eine Anfrage gesendet.");
       await this.hinweis(ctx.uid, other);
       this.nochAktiv(ctx);
-      await Network.db.ref(`experimentalFriendPairs/${pair}`).set({ sender: ctx.uid, status: "pending", session: ctx.session });
+      await Network.db.ref(`experimentalFriendPairs/${pair}`).set({ sender: ctx.uid, status: "pending", session: ctx.session, ...result.proof || {} });
       this.nochAktiv(ctx);
       try {
         await this.hinweis(other, ctx.uid);
@@ -2390,6 +2746,15 @@
       }
     },
     handleSaveClick: function() {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
+        const pending = Game.saveGame(true);
+        if (pending && typeof pending.then === "function") {
+          pending.then((ok) => {
+            if (typeof this.log === "function") this.log(ok ? "GAST-SPEICHERUNG BESTÄTIGT" : "GAST-SPEICHERUNG NICHT BESTÄTIGT", ok ? "text-green-400" : "text-red-500");
+          });
+        } else if (typeof this.log === "function") this.log("SPEICHERSCHUTZ AKTIV", "text-yellow-400");
+        return;
+      }
       Game.saveGame(true);
       [this.els.btnSave, this.els.btnMenuSave].forEach((btn) => {
         if (!btn) return;
@@ -2639,10 +3004,8 @@
     },
     saveGame: function(force = false) {
       this.isDirty = true;
-      if (force) {
-        this.performSave();
-        return;
-      }
+      this.saveGeneration = (this.saveGeneration || 0) + 1;
+      if (force) return this.performSave();
       if (this.saveTimer) return;
       this.saveTimer = setTimeout(() => {
         this.performSave();
@@ -2654,6 +3017,33 @@
         this.saveTimer = null;
       }
       if (!this.isDirty || !this.state) return;
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
+        const bridge = window.CoopGuestSaveBridge;
+        if (!bridge || !bridge.isActive()) return;
+        const state = this.state, generation = this.saveGeneration, bridgeGeneration = bridge.generation();
+        const attempt = this.coopSaveAttempt = (this.coopSaveAttempt || 0) + 1;
+        try {
+          const snapshot = JSON.stringify(state);
+          const operation = bridge.checkpoint();
+          return operation.then(() => {
+            let current = false;
+            try {
+              current = this.state === state && this.saveGeneration === generation && this.coopSaveAttempt === attempt && bridge.isActive() && bridge.generation() === bridgeGeneration && JSON.stringify(this.state) === snapshot;
+            } catch (_) {
+            }
+            if (current) this.isDirty = false;
+            return current;
+          }, (error) => {
+            console.error("Gast-Speichern fehlgeschlagen:", error);
+            if (typeof UI !== "undefined" && typeof UI.log === "function") UI.log("GAST-SPEICHERN FEHLGESCHLAGEN", "text-red-500");
+            return false;
+          });
+        } catch (error) {
+          console.error("Gast-Speichern fehlgeschlagen:", error);
+          if (typeof UI !== "undefined" && typeof UI.log === "function") UI.log("GAST-SPEICHERN FEHLGESCHLAGEN", "text-red-500");
+          return;
+        }
+      }
       if (this.state.isGameOver || this.state.saveSlot === -1) {
         return;
       }
@@ -2675,6 +3065,7 @@
     // Wird beim Permadeath aufgerufen (ui_render_overlays.js). Fehlte bisher;
     // der dortige Ersatzweg löschte Schlüssel, die das Spiel nie geschrieben hat.
     deleteSave: function(slot) {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       const index = slot === void 0 || slot === null ? this.state ? this.state.saveSlot : 0 : slot;
       if (typeof Network !== "undefined" && typeof Network.deleteSlot === "function") {
         Network.deleteSlot(index).catch(() => {
@@ -2688,6 +3079,7 @@
       this.state = null;
     },
     hardReset: function() {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (typeof Network !== "undefined") Network.deleteSave();
       this.state = null;
       location.reload();
@@ -3206,6 +3598,7 @@
       }
     },
     move: function(dx, dy) {
+      if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
       if (!this.state || this.state.isGameOver || this.state.view !== "map" || this.state.inDialog) return;
       const nx = this.state.player.x + dx;
       const ny = this.state.player.y + dy;
@@ -6473,6 +6866,7 @@
       setTimeout(() => this.enemyTurn(), 1e3);
     },
     enemyTurn: function() {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (!this.enemy || this.enemy.hp <= 0) return;
       const agi = Game.getStat("AGI");
       const enemyHitChance = 85 - agi * 3;
@@ -6499,7 +6893,9 @@
             UI.showGameOver();
           }
           Game.state.saveSlot = -1;
+          const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
           setTimeout(() => {
+            if (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration)) return;
             Game.state = null;
             localStorage.removeItem("pipboy_save");
           }, 1e3);
@@ -6900,6 +7296,7 @@
       }
       if (this.els.btnDeleteConfirm) {
         this.els.btnDeleteConfirm.onclick = async () => {
+          if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
           if (this.selectedSlot === -1) return;
           this.els.deleteTargetName.textContent = "CHAR WIRD GELÖSCHT...";
           this.els.btnDeleteConfirm.disabled = true;
@@ -7043,6 +7440,7 @@
       });
     },
     handleKeyDown: function(e) {
+      if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
       if (document.getElementById("vault-anim-layer")) return;
       if (this.deleteMode) return;
       if (!e.__fenster && typeof document !== "undefined" && document.body && document.body.classList.contains("fenster-offen")) {
@@ -7146,6 +7544,7 @@
     },
     // --- TOUCH JOYSTICK ---
     handleTouchStart: function(e) {
+      if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
       if (e.target.tagName === "BUTTON" || e.target.closest("button") || e.target.closest(".no-joystick") || e.target.closest("#val-sector-display")) return;
       if (!Game.state || Game.state.view !== "map" || Game.state.inDialog || this.touchState.active) return;
       const touch = e.changedTouches[0];
@@ -7215,6 +7614,7 @@
       }
     },
     processJoystickMovement: function() {
+      if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
       const d = this.touchState.moveDir;
       if (d.x !== 0 || d.y !== 0) {
         Game.move(d.x, d.y);
@@ -9581,17 +9981,18 @@
         await Social.truppVerlassen();
         await anzeigen();
       }, "Reservierung gelöst.");
-      let registrationPending = false, nextRegistrationAttempt = 0;
+      let registrationPending = false, registrationComplete = false, nextRegistrationAttempt = 0;
       const checkRegistration = async () => {
-        if (!sichtbar2() || registrationPending || Date.now() < nextRegistrationAttempt || typeof Social.automatischRegistrieren !== "function") return;
+        if (!sichtbar2() || registrationComplete || registrationPending || Date.now() < nextRegistrationAttempt || typeof Social.registriereAlleCharaktere !== "function") return;
         registrationPending = true;
         nextRegistrationAttempt = Date.now() + 3e4;
         try {
-          await Social.automatischRegistrieren();
+          await Social.registriereAlleCharaktere();
+          registrationComplete = true;
           if (sichtbar2() && registrationError) registrationError.hidden = true;
         } catch (_) {
           if (sichtbar2() && registrationError) {
-            registrationError.textContent = "Charakter für die Suche noch nicht registriert. Bitte Verbindung und Namenskonflikte prüfen; erneuter Versuch läuft automatisch.";
+            registrationError.textContent = "Mindestens ein Charakter ist möglicherweise nicht auffindbar. Bitte Verbindung und Namenskonflikte prüfen; erneuter Versuch läuft automatisch.";
             registrationError.hidden = false;
           }
         } finally {
@@ -10330,6 +10731,7 @@
       if (this.els.charSlotsList) this.els.charSlotsList.innerHTML = "";
       if (!this.deleteSaveSlot) {
         this.deleteSaveSlot = async function(index) {
+          if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
           if (typeof Network !== "undefined" && Network.active && Network.myId) {
             try {
               await Network.deleteSlot(index);
@@ -11650,6 +12052,7 @@
       overlay.appendChild(box);
     },
     showGameOver: function() {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (this.els.gameOver) this.els.gameOver.classList.remove("hidden");
       if (typeof Network !== "undefined" && Game.state) Network.registerDeath(Game.state);
       this.toggleControls(false);
@@ -11967,6 +12370,16 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.49",
+      datum: "2026-11-24",
+      title: "Vorbereitung auf gemeinsames Spielen",
+      punkte: [
+        "Die automatische Registrierung gespeicherter Charaktere wird bei Verbindungsproblemen erneut versucht.",
+        "Speicher- und Übergangsschutz für den späteren Gastbeitritt wurden vorbereitet und getestet. Die neuen Firebase-Regeln sind noch nicht veröffentlicht.",
+        "Gemeinsamer Weltbeitritt, Bewegung und Kampf sind noch nicht verfügbar."
+      ]
+    },
     {
       version: "14.0.48",
       datum: "2026-11-24",
@@ -12481,6 +12894,7 @@
   }
   function updateBlockers() {
     const gruende = [];
+    if (typeof window !== "undefined" && (window.CoopSaveGuard && window.CoopSaveGuard.isLocked() || window.CoopInputGuard && window.CoopInputGuard.isLocked())) gruende.push("trupp");
     if (typeof Game === "undefined" || !Game.state) {
       return gruende;
     }
@@ -12502,7 +12916,8 @@
   var GRUND = {
     dialog: "Dialog offen",
     speichert: "Spielstand wird gespeichert",
-    kampf: "Kampf laeuft"
+    kampf: "Kampf laeuft",
+    trupp: "Trupp-Sitzung wird gesichert"
   };
   function createUpdateUI({ document: document2, window: window2, fetcher = window2?.fetch?.bind(window2), replace = (url) => window2.location.replace(url) } = {}) {
     const meta = document2.querySelector('meta[name="pipboy-build"]');

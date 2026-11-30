@@ -38,6 +38,7 @@ Object.assign(Game, {
     },
 
     move: function(dx, dy) {
+        if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
         if(!this.state || this.state.isGameOver || this.state.view !== 'map' || this.state.inDialog) return;
         const nx = this.state.player.x + dx; const ny = this.state.player.y + dy;
         

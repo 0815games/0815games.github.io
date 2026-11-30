@@ -383,6 +383,7 @@ Object.assign(UI, {
         
         if (!this.deleteSaveSlot) {
             this.deleteSaveSlot = async function(index) {
+                if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
                 if (typeof Network !== 'undefined' && Network.active && Network.myId) {
                     try { await Network.deleteSlot(index); }
                     catch (e) { this.els.loginStatus.textContent = 'LÖSCHEN FEHLGESCHLAGEN: ' + e.message; return; }

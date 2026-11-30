@@ -465,3 +465,18 @@ test('die Seite traegt den Build-Stempel und laedt das Buendel mit Version', () 
   assert.ok(html.includes(`app.js?v=${version}`), 'app.js wird ohne Version geladen');
   assert.ok(existsSync(join(ROOT, 'build.json')), 'build.json fehlt - die Pruefung haette kein Ziel');
 });
+
+test('Weltwechsel und Gast-Speicherschutz blockieren Updates auch bei sauberem Spielstand',async()=>{
+  const umg=umgebung({server:'14.0.14'}), {window,document}=umg;
+  await ladeUpdateModul(umg);
+  window.eval('var Game = {state: {inDialog: false}, isDirty: false, saveTimer: null}; var Combat = {enemy: null};');
+  let saveLocked=true, inputLocked=false;
+  window.CoopSaveGuard={isLocked:()=>saveLocked}; window.CoopInputGuard={isLocked:()=>inputLocked};
+  assert.deepEqual([...window.__updateApi.updateBlockers()],['trupp']);
+  const ui=window.__updateApi.createUpdateUI({document,window,fetcher:umg.fetcher});
+  await ui.pruefen(); assert.deepEqual([...ui.zustand.blocker],['trupp']);
+  assert.match(document.getElementById('update-banner-text').textContent,/Trupp-Sitzung/);
+  saveLocked=false;inputLocked=true; assert.deepEqual([...window.__updateApi.updateBlockers()],['trupp']);
+  window.Game.state=null; assert.deepEqual([...window.__updateApi.updateBlockers()],['trupp']);
+  inputLocked=false;assert.deepEqual([...window.__updateApi.updateBlockers()],[]); umg.dom.window.close();
+});

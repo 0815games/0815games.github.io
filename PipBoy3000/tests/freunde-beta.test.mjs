@@ -57,7 +57,7 @@ test('Namen validieren, offline und Selbstanfrage verhindern', async () => {
 
 test('Sitzungswechsel während Namenssuche stoppt den Vorgang', async () => {
   const {w,dom} = setup();
-  w.Network.db.ref = () => ({once: async () => {w.Network.sessionId='neu'; return {val:()=> 'bob'};}});
+  w.Network.db.ref = () => ({once: async () => {w.Network.sessionId='neu'; return {val:()=> null};}});
   await assert.rejects(w.Social.suche('BEA'), /Sitzung geändert/);
   dom.window.close();
 });
@@ -444,7 +444,7 @@ test('Freundeansicht registriert automatisch, meldet Fehler und versucht später
   w.document.body.innerHTML=readFileSync(root+'templates/friends.html','utf8');
   let tick, calls=0, now=10000;
   w.Date.now=()=>now; w.setInterval=f=>{tick=f;return 123;}; w.clearInterval=()=>{};
-  w.Social.automatischRegistrieren=async()=>{if(++calls===1) throw new Error('conflict');};
+  w.Social.registriereAlleCharaktere=async()=>{if(++calls===1) throw new Error('conflict');};
   w.UI.renderFriends(); await new Promise(r=>setTimeout(r,0));
   const error=w.document.getElementById('friends-registration-error');
   assert.equal(error.hidden,false); assert.match(error.textContent,/automatisch/);
@@ -543,5 +543,66 @@ test('Eine verspätete Antwort nach Logout öffnet keine Meldung', async () => {
   fail(new Error('offline')); await new Promise(r=>setTimeout(r,0));
   assert.equal(w.document.getElementById('social-popup').hidden,true);
   assert.equal(w.document.getElementById('social-popup-error').hidden,true);
+  dom.window.close();
+});
+
+test('Automatische Wiederholung registriert auch andere Slots nach vorübergehendem Fehler', async () => {
+  const {w,dom,write,read}=setup(); write('.info/connected',true); write('saves/alice/1',{playerName:'CORA'});
+  const original=w.Network.db.ref; let blocked=true, attempts=0;
+  w.Network.db.ref=path => path==='experimentalSocialNames/CORA' ? {set:async value=>{
+    attempts++; if(blocked) throw new Error('offline'); return original(path).set(value);
+  }} : original(path);
+  await assert.rejects(w.Social.registriereAlleCharaktere(),/Mindestens ein Charakter/);
+  assert.equal(read('experimentalSocialNames/CORA/uid'),null);
+  blocked=false; await w.Social.registriereAlleCharaktere();
+  assert.equal(read('experimentalSocialNames/CORA/uid'),'alice');
+  assert.equal(read('experimentalSocialNames/ADA/uid'),'alice'); assert.equal(attempts,2);
+  dom.window.close();
+});
+
+test('Wiederholung bricht bei Offline oder Sitzungswechsel vor dem Einlesen ab', async () => {
+  const {w,dom,write,read}=setup(); write('.info/connected',false);
+  await assert.rejects(w.Social.registriereAlleCharaktere(),/Online-Verbindung/);
+  assert.equal(read('experimentalSocialNames/ADA/uid'),null);
+  write('.info/connected',true); const original=w.Network.db.ref; let finish;
+  w.Network.db.ref=path=>path==='saves/alice' ? {once:()=>new Promise(resolve=>{finish=resolve;})} : original(path);
+  const pending=w.Social.registriereAlleCharaktere(); await new Promise(resolve=>setTimeout(resolve,0));
+  w.Network.sessionId='NEU'; finish({val:()=>({0:{playerName:'ADA'}})});
+  await assert.rejects(pending,/Sitzung geändert/);
+  assert.equal(read('experimentalSocialNames/ADA/uid'),null);
+  dom.window.close();
+});
+
+test('Normalisierter Suchindex funktioniert erst nach geprüfter Freigabe', async () => {
+  const {w,dom,write,read,asBob,asAlice}=setup();
+  write('experimentalSocialCasePhase','building'); asBob(); await w.Social.aktiviereName();
+  assert.equal(read('experimentalFoldedNames/BEA/bob/0'),'BEA');
+  asAlice(); await assert.rejects(w.Social.suche('bea'),/Kein registrierter/);
+  write('experimentalSocialCasePhase','ready');
+  assert.equal(await w.Social.suche('bea'),'bob');
+  assert.equal(await w.Social.suche('bEa'),'bob');
+  await w.Social.sende('bEa'); assert.equal(read('experimentalFriendPairs/alice/bob/status'),'pending');
+  dom.window.close();
+});
+
+test('Normalisierte Suche stoppt bei Kollisionen und veralteten Ansprüchen', async () => {
+  const {w,dom,write}=setup(); write('experimentalSocialCasePhase','ready');
+  write('experimentalFoldedNames/BEA/bob/0','BEA'); write('experimentalSocialNameBindings/bob/0','BEA');
+  write('experimentalFoldedNames/BEA/carol/1','Bea'); write('experimentalSocialNameBindings/carol/1','Bea');
+  await assert.rejects(w.Social.suche('bEa'),/mehrdeutig/);
+  write('experimentalSocialNameBindings/carol/1','CORA');
+  await assert.rejects(w.Social.suche('bEa'),/veraltet|widersprüchlich/);
+  write('experimentalFoldedNames/BEA/carol/1','CORA');
+  await assert.rejects(w.Social.suche('bea'),/ungültige/);
+  dom.window.close();
+});
+
+test('Bei noch nicht veröffentlichten Regeln bleibt die alte Suche verfügbar', async () => {
+  const {w,dom,write,asBob,asAlice}=setup(); const ref=w.Network.db.ref;
+  w.Network.db.ref = path => path==='experimentalSocialCasePhase'
+    ? {once:async()=>{const e=new Error('denied'); e.code='PERMISSION_DENIED'; throw e;}} : ref(path);
+  asBob(); await w.Social.aktiviereName(); asAlice();
+  assert.equal(await w.Social.suche('BEA'),'bob');
+  await assert.rejects(w.Social.suche('bea'),/Kein registrierter/);
   dom.window.close();
 });

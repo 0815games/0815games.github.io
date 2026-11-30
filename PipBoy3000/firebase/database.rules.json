@@ -34,6 +34,30 @@
     },
     ".read": false,
     ".write": false,
+    "experimentalSocialCasePhase": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2' && newData.exists() && (newData.val() === 'disabled' || newData.val() === 'building')"
+    },
+    "experimentalSocialNameBindings": {
+      ".read": "auth != null && auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2'",
+      "$uid": {
+        "$slot": {
+          ".read": "auth != null && data.isString() && data.val() === root.child('saves').child($uid).child($slot).child('playerName').val() && root.child('saves').child($uid).child($slot).child('_deleted').val() !== true",
+          ".write": "auth != null && (auth.uid === $uid || auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2') && ($slot === '0' || $slot === '1' || $slot === '2' || $slot === '3' || $slot === '4') && newData.exists() && newData.isString() && (root.child('experimentalSocialCasePhase').val() === 'building' || root.child('experimentalSocialCasePhase').val() === 'ready') && newData.val() === root.child('saves').child($uid).child($slot).child('playerName').val() && root.child('saves').child($uid).child($slot).child('_deleted').val() !== true"
+        }
+      }
+    },
+    "experimentalFoldedNames": {
+      ".read": "auth != null && auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2'",
+      "$key": {
+        ".read": "auth != null",
+        "$uid": {
+          "$slot": {
+            ".write": "auth != null && (auth.uid === $uid || auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2') && (($slot === '0' || $slot === '1' || $slot === '2' || $slot === '3' || $slot === '4') && ((newData.exists() && (root.child('experimentalSocialCasePhase').val() === 'building' || root.child('experimentalSocialCasePhase').val() === 'ready') && newData.isString() && newData.val() === root.child('saves').child($uid).child($slot).child('playerName').val() && root.child('saves').child($uid).child($slot).child('_deleted').val() !== true) || (!newData.exists() && auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2')))"
+          }
+        }
+      }
+    },
     "experimentalSocialNames": {
       "$name": {
         ".write": "auth != null && newData.exists() && (!data.exists() || data.child('uid').val() === auth.uid)",
@@ -49,10 +73,10 @@
     "experimentalFriendPairs": {
       "$a": {
         "$b": {
-          ".write": "auth != null && $a < $b && (auth.uid === $a || auth.uid === $b) && newData.exists() && ((!data.exists() && newData.child('status').val() === 'pending' && newData.child('sender').val() === auth.uid) || (data.exists() && data.child('status').val() === 'pending' && newData.child('sender').val() === data.child('sender').val() && ((auth.uid !== data.child('sender').val() && (newData.child('status').val() === 'accepted' || newData.child('status').val() === 'declined')) || (auth.uid === data.child('sender').val() && newData.child('status').val() === 'cancelled'))) || (data.child('status').val() === 'accepted' && newData.child('sender').val() === data.child('sender').val() && newData.child('status').val() === 'removed') || ((data.child('status').val() === 'declined' || data.child('status').val() === 'cancelled' || data.child('status').val() === 'removed') && newData.child('status').val() === 'pending' && newData.child('sender').val() === auth.uid))",
+          ".write": "auth != null && $a < $b && (auth.uid === $a || auth.uid === $b) && newData.exists() && ((!data.exists() && newData.child('status').val() === 'pending' && newData.child('sender').val() === auth.uid) || (data.exists() && data.child('status').val() === 'pending' && newData.child('sender').val() === data.child('sender').val() && ((auth.uid !== data.child('sender').val() && (newData.child('status').val() === 'accepted' || newData.child('status').val() === 'declined')) || (auth.uid === data.child('sender').val() && newData.child('status').val() === 'cancelled'))) || (data.child('status').val() === 'accepted' && newData.child('sender').val() === data.child('sender').val() && newData.child('status').val() === 'removed') || ((data.child('status').val() === 'declined' || data.child('status').val() === 'cancelled' || data.child('status').val() === 'removed') && newData.child('status').val() === 'pending' && newData.child('sender').val() === auth.uid)) && (newData.child('status').val() !== 'pending' || root.child('experimentalSocialCasePhase').val() !== 'ready' || (newData.child('lookupSlot').isString() && (newData.child('lookupSlot').val() === '0' || newData.child('lookupSlot').val() === '1' || newData.child('lookupSlot').val() === '2' || newData.child('lookupSlot').val() === '3' || newData.child('lookupSlot').val() === '4') && newData.child('lookupName').isString() && newData.child('lookupKey').isString() && ((auth.uid === $a && (root.child('saves').child($b).child(newData.child('lookupSlot').val()).child('playerName').val() === newData.child('lookupName').val() && root.child('saves').child($b).child(newData.child('lookupSlot').val()).child('_deleted').val() !== true && root.child('experimentalSocialNameBindings').child($b).child(newData.child('lookupSlot').val()).val() === newData.child('lookupName').val() && root.child('experimentalFoldedNames').child(newData.child('lookupKey').val()).child($b).child(newData.child('lookupSlot').val()).val() === newData.child('lookupName').val())) || (auth.uid === $b && (root.child('saves').child($a).child(newData.child('lookupSlot').val()).child('playerName').val() === newData.child('lookupName').val() && root.child('saves').child($a).child(newData.child('lookupSlot').val()).child('_deleted').val() !== true && root.child('experimentalSocialNameBindings').child($a).child(newData.child('lookupSlot').val()).val() === newData.child('lookupName').val() && root.child('experimentalFoldedNames').child(newData.child('lookupKey').val()).child($a).child(newData.child('lookupSlot').val()).val() === newData.child('lookupName').val())))))",
           ".validate": "newData.hasChildren(['sender', 'status', 'session']) && newData.child('sender').isString() && (newData.child('sender').val() === $a || newData.child('sender').val() === $b) && newData.child('status').isString() && newData.child('session').isString() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()",
           "$other": {
-            ".validate": "$other === 'sender' || $other === 'status' || $other === 'session'"
+            ".validate": "$other === 'sender' || $other === 'status' || $other === 'session' || $other === 'lookupSlot' || $other === 'lookupName' || $other === 'lookupKey'"
           },
           "sender": {
             ".read": "auth != null && (auth.uid === $a || auth.uid === $b)"
@@ -119,6 +143,29 @@
           },
           "expiresAt": {
             ".read": "auth != null && (auth.uid === $host || auth.uid === $guest) && (($host < $guest && (root.child('experimentalFriendPairs').child($host).child($guest).child('status').val() === 'accepted' && root.child('experimentalInvitations').child($host).child($guest).child('status').val() === 'accepted' && root.child('experimentalInvitations').child($host).child($guest).child('sender').val() === $host && root.child('experimentalInvitations').child($host).child($guest).child('expiresAt').val() > now)) || ($guest < $host && (root.child('experimentalFriendPairs').child($guest).child($host).child('status').val() === 'accepted' && root.child('experimentalInvitations').child($guest).child($host).child('status').val() === 'accepted' && root.child('experimentalInvitations').child($guest).child($host).child('sender').val() === $host && root.child('experimentalInvitations').child($guest).child($host).child('expiresAt').val() > now))) && (!data.parent().exists() || (data.parent().child('updatedAt').isNumber() && data.parent().child('updatedAt').val() > now - 30000 && data.parent().child('session').val() === root.child('sessions').child($host).child('id').val() && (($host < $guest && data.parent().child('expiresAt').val() === root.child('experimentalInvitations').child($host).child($guest).child('expiresAt').val()) || ($guest < $host && data.parent().child('expiresAt').val() === root.child('experimentalInvitations').child($guest).child($host).child('expiresAt').val()))))"
+          }
+        }
+      }
+    },
+    "experimentalSharedTeam": {
+      "$a": {
+        "$b": {
+          ".write": "auth != null && $a < $b && (auth.uid === $a || auth.uid === $b) && newData.exists() && (((root.child('experimentalFriendPairs').child($a).child($b).child('status').val() === 'accepted' && root.child('experimentalInvitations').child($a).child($b).child('status').val() === 'accepted' && root.child('experimentalInvitations').child($a).child($b).child('sender').val() === newData.child('host').val() && root.child('experimentalInvitations').child($a).child($b).child('expiresAt').val() === newData.child('until').val() && newData.child('until').val() > now && (root.child('experimentalTeamLeases').child($a).child('state').val() === 'held' && root.child('experimentalTeamLeases').child($a).child('peer').val() === $b && root.child('experimentalTeamLeases').child($a).child('until').val() === newData.child('until').val() && root.child('experimentalTeamLeases').child($a).child('session').val() === root.child('sessions').child($a).child('id').val()) && (root.child('experimentalTeamLeases').child($b).child('state').val() === 'held' && root.child('experimentalTeamLeases').child($b).child('peer').val() === $a && root.child('experimentalTeamLeases').child($b).child('until').val() === newData.child('until').val() && root.child('experimentalTeamLeases').child($b).child('session').val() === root.child('sessions').child($b).child('id').val())) && (!data.exists() || data.child('status').val() === 'ended' || data.child('until').val() <= now) && newData.child('status').val() === 'waiting' && newData.child('host').val() === auth.uid && (($a === auth.uid && newData.child('aSession').val() === root.child('sessions').child($a).child('id').val() && !newData.child('bSession').exists()) || ($b === auth.uid && newData.child('bSession').val() === root.child('sessions').child($b).child('id').val() && !newData.child('aSession').exists()))) || ((root.child('experimentalFriendPairs').child($a).child($b).child('status').val() === 'accepted' && root.child('experimentalInvitations').child($a).child($b).child('status').val() === 'accepted' && root.child('experimentalInvitations').child($a).child($b).child('sender').val() === newData.child('host').val() && root.child('experimentalInvitations').child($a).child($b).child('expiresAt').val() === newData.child('until').val() && newData.child('until').val() > now && (root.child('experimentalTeamLeases').child($a).child('state').val() === 'held' && root.child('experimentalTeamLeases').child($a).child('peer').val() === $b && root.child('experimentalTeamLeases').child($a).child('until').val() === newData.child('until').val() && root.child('experimentalTeamLeases').child($a).child('session').val() === root.child('sessions').child($a).child('id').val()) && (root.child('experimentalTeamLeases').child($b).child('state').val() === 'held' && root.child('experimentalTeamLeases').child($b).child('peer').val() === $a && root.child('experimentalTeamLeases').child($b).child('until').val() === newData.child('until').val() && root.child('experimentalTeamLeases').child($b).child('session').val() === root.child('sessions').child($b).child('id').val())) && data.child('status').val() === 'waiting' && data.child('host').val() !== auth.uid && newData.child('host').val() === data.child('host').val() && newData.child('until').val() === data.child('until').val() && newData.child('status').val() === 'active' && newData.child('aSession').val() === root.child('sessions').child($a).child('id').val() && newData.child('bSession').val() === root.child('sessions').child($b).child('id').val() && ((data.child('host').val() === $a && newData.child('aSession').val() === data.child('aSession').val()) || (data.child('host').val() === $b && newData.child('bSession').val() === data.child('bSession').val()))) || (data.exists() && (data.child('status').val() === 'waiting' || data.child('status').val() === 'active') && newData.child('status').val() === 'ended' && newData.child('host').val() === data.child('host').val() && newData.child('until').val() === data.child('until').val() && newData.child('aSession').val() === data.child('aSession').val() && newData.child('bSession').val() === data.child('bSession').val()))",
+          ".validate": "newData.hasChildren(['host','status','until','writer','writerSession']) && (newData.child('host').val() === $a || newData.child('host').val() === $b) && newData.child('status').isString() && newData.child('until').isNumber() && newData.child('writer').val() === auth.uid && newData.child('writerSession').isString() && newData.child('writerSession').val() === root.child('sessions').child(auth.uid).child('id').val()",
+          "$other": {
+            ".validate": "$other === 'host' || $other === 'status' || $other === 'until' || $other === 'writer' || $other === 'writerSession' || $other === 'aSession' || $other === 'bSession'"
+          },
+          "host": {
+            ".read": "auth != null && $a < $b && (auth.uid === $a || auth.uid === $b)"
+          },
+          "status": {
+            ".read": "auth != null && $a < $b && (auth.uid === $a || auth.uid === $b)"
+          },
+          "until": {
+            ".read": "auth != null && $a < $b && (auth.uid === $a || auth.uid === $b)"
+          },
+          "writer": {
+            ".read": "auth != null && $a < $b && (auth.uid === $a || auth.uid === $b)"
           }
         }
       }

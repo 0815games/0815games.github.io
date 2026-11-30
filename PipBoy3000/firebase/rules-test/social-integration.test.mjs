@@ -4,11 +4,16 @@ import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import vm from 'node:vm';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
+import {normalizeCharacterName, resolveNameClaims} from '../../src/multiplayer/name-lookup.mjs';
+import {createNameMigrationAdapter, stageNameDirectory, auditNameDirectory} from '../../src/multiplayer/name-migration-runner.mjs';
+import {createSharedTeamClient} from '../../src/multiplayer/shared-team-client.mjs';
+import {ref as v10ref, get as v10get, set as v10set} from 'firebase/database';
 
 const require = createRequire(import.meta.url);
 const firebase = require('firebase8/app');
 require('firebase8/auth'); require('firebase8/database');
-const source = await readFile(new URL('../../src/social.js', import.meta.url), 'utf8');
+const source = (await readFile(new URL('../../src/social.js', import.meta.url), 'utf8'))
+  .replace(/^import \{normalizeCharacterName, resolveNameClaims\} from '\.\/multiplayer\/name-lookup\.mjs';\s*/,'');
 const rules = await readFile(new URL('../database.rules.json', import.meta.url), 'utf8');
 const config = {apiKey:'demo-key',authDomain:'demo-pipboy.firebaseapp.com',projectId:'demo-pipboy',databaseURL:'http://127.0.0.1:9000?ns=demo-pipboy'};
 const limit = p => Promise.race([p, new Promise((_,reject) => setTimeout(() => reject(new Error('Zeitüberschreitung')), 8000))]);
@@ -24,7 +29,7 @@ async function client(label, name, session) {
   const Game = {checkLineOfSight:()=>true, state:{playerName:name,saveSlot:0,view:'friends',isGameOver:false}};
   const Network = {active:true,myId:user.uid,sessionId:session,auth,db};
   const window = {Network,Game};
-  const context = vm.createContext({window,Network,Game,Date,Promise,Error});
+  const context = vm.createContext({window,Network,Game,Date,Promise,Error,normalizeCharacterName,resolveNameClaims});
   vm.runInContext(source,context);
   return {app,auth,db,uid:user.uid,social:window.Social,Game};
 }
@@ -60,6 +65,18 @@ test('zwei echte Firebase-8-Clients: Name, Anfrage, Annahme und Entfernen', {tim
     await limit(b.social.truppReservieren(a.uid));
     assert.equal((await limit(a.social.truppStatus(b.uid,invitation,now))).status,'ready');
     assert.equal((await limit(b.social.truppStatus(a.uid,invitation,now))).status,'ready');
+    // Der experimentelle Client läuft nur im Emulator und verändert keine Welt.
+    const teamA=createSharedTeamClient({db:a.db,auth:a.auth,active:true,myId:a.uid,sessionId:'A'},()=>a.Game.state,b.uid);
+    const teamB=createSharedTeamClient({db:b.db,auth:b.auth,active:true,myId:b.uid,sessionId:'B'},()=>b.Game.state,a.uid);
+    const beforeA=JSON.stringify(a.Game.state), beforeB=JSON.stringify(b.Game.state);
+    await limit(teamA.propose(invitation.expiresAt));
+    const proposal=await limit(teamB.read());
+    assert.equal(proposal.host,a.uid); assert.equal(proposal.status,'waiting');
+    await limit(teamB.accept(proposal));
+    const active=await limit(teamA.read()); assert.equal(active.status,'active');
+    await assert.rejects(limit(teamB.accept(proposal)));
+    await limit(teamB.end(active)); assert.equal((await limit(teamA.read())).status,'ended');
+    assert.equal(JSON.stringify(a.Game.state),beforeA); assert.equal(JSON.stringify(b.Game.state),beforeB);
     await limit(b.social.truppVerlassen());
     assert.equal((await limit(a.social.truppStatus(b.uid,invitation,now))).status,'waiting');
     await limit(a.social.truppVerlassen());
@@ -70,6 +87,98 @@ test('zwei echte Firebase-8-Clients: Name, Anfrage, Annahme und Entfernen', {tim
   } finally {
     if(a) await limit(a.app.delete()).catch(()=>{});
     if(b) await limit(b.app.delete()).catch(()=>{});
+    await env.cleanup();
+  }
+});
+
+test('Alle Slots mit echtem Client registrieren; Offline-Account über anderen Charakter finden', {timeout:40000}, async () => {
+  const env = await initializeTestEnvironment({projectId:'demo-pipboy',database:{host:'127.0.0.1',port:9000,rules}});
+  let a,b;
+  try {
+    await env.clearDatabase();
+    a=await client('friends-slots-a','ADA','A'); b=await client('friends-slots-b','BEA','B');
+    await limit(b.db.ref(`saves/${b.uid}/1`).set({_session:'B',playerName:'CORA'}));
+    await limit(b.social.registriereAlleCharaktere());
+    b.db.goOffline();
+    assert.equal(await limit(a.social.suche('BEA')),b.uid);
+    assert.equal(await limit(a.social.suche('CORA')),b.uid);
+    await limit(a.social.sende('CORA'));
+    b.db.goOnline();
+    await limit(new Promise(resolve => {
+      const connected=b.db.ref('.info/connected');
+      const listener=snapshot => {
+        if (snapshot.val() === true) { connected.off('value',listener); resolve(); }
+      };
+      connected.on('value',listener);
+    }));
+    const list=await limit(b.social.liste());
+    assert.equal(list.length,1); assert.equal(list[0].sender,a.uid); assert.equal(list[0].status,'pending');
+    await limit(b.social.entscheide(a.uid,'accepted'));
+    await assert.rejects(limit(a.social.sende('BEA')),/bereits befreundet/);
+  } finally {
+    if(a) await limit(a.app.delete()).catch(()=>{});
+    if(b) { b.db.goOnline(); await limit(b.app.delete()).catch(()=>{}); }
+    await env.cleanup();
+  }
+});
+
+test('Normalisierte Suche mit echten Clients erkennt Offline-Namen und Konflikte', {timeout:40000}, async () => {
+  const env=await initializeTestEnvironment({projectId:'demo-pipboy',database:{host:'127.0.0.1',port:9000,rules}});
+  let a,b,c;
+  try {
+    await env.clearDatabase();
+    // Phase nur im Emulator per Admin-Hilfe setzen; keine Produktionsänderung.
+    await env.withSecurityRulesDisabled(ctx=>setPhase(ctx.database(),'building'));
+    a=await client('case-search-a','ADA','A'); b=await client('case-search-b','Bea','B');
+    await limit(b.social.aktiviereName());
+    await assert.rejects(limit(a.social.suche('bea')),/Kein registrierter/);
+    await env.withSecurityRulesDisabled(ctx=>setPhase(ctx.database(),'ready'));
+    assert.equal(await limit(a.social.suche('bEa')),b.uid);
+    await limit(a.social.sende('bEa'));
+    assert.equal((await limit(b.social.liste()))[0].status,'pending');
+    await limit(b.social.entscheide(a.uid,'declined'));
+    c=await client('case-search-c','BEA','C'); await limit(c.social.aktiviereName());
+    await assert.rejects(limit(a.social.suche('bea')),/mehrdeutig/);
+    await assert.rejects(limit(a.social.sende('bea')),/mehrdeutig/);
+  } finally {
+    if(a) await limit(a.app.delete()).catch(()=>{});
+    if(b) await limit(b.app.delete()).catch(()=>{});
+    if(c) await limit(c.app.delete()).catch(()=>{});
+    await env.cleanup();
+  }
+});
+async function setPhase(db,phase) {
+  const {ref,set}=await import('firebase/database');
+  await set(ref(db,'experimentalSocialCasePhase'),phase);
+}
+
+test('Betreiber-Backfill erfasst Offline-Slots und bleibt in building', {timeout:40000}, async () => {
+  const env=await initializeTestEnvironment({projectId:'demo-pipboy',database:{host:'127.0.0.1',port:9000,rules}});
+  let a,b;
+  try {
+    await env.clearDatabase();
+    const admin=env.authenticatedContext('y7leFkzBmqN05Dj5M2f49fP3v0a2').database();
+    await v10set(v10ref(admin,'experimentalSocialCasePhase'),'building');
+    a=await client('case-migrate-a','ADA','A'); b=await client('case-migrate-b','Bea','B');
+    await limit(b.db.ref(`saves/${b.uid}/1`).set({_session:'B',playerName:'Cora'}));
+    b.db.goOffline();
+    const compat={ref:path=>({once:()=>v10get(v10ref(admin,path)),set:value=>v10set(v10ref(admin,path),value)})};
+    const adapter=createNameMigrationAdapter({db:compat,isCurrent:()=>true});
+    const result=await limit(stageNameDirectory(adapter));
+    assert.equal(result.characters,3); assert.equal(result.phase,'building');
+    assert.equal((await v10get(v10ref(admin,'experimentalSocialCasePhase'))).val(),'building');
+    assert.equal((await v10get(v10ref(admin,`experimentalFoldedNames/CORA/${b.uid}/1`))).val(),'Cora');
+    let audit=await limit(auditNameDirectory(adapter));
+    assert.equal(audit.issueCount,0); assert.equal(audit.inspectionOnly,true);
+    await env.withSecurityRulesDisabled(ctx=>v10set(v10ref(ctx.database(),`experimentalFoldedNames/ALT/${b.uid}/1`),'Alt'));
+    audit=await limit(auditNameDirectory(adapter));
+    assert.equal(audit.issueCount,1); assert.equal(audit.issues[0].kind,'claim');
+    // Nur zu Testzwecken die (durch Regeln gesperrte) ready-Phase simulieren.
+    await env.withSecurityRulesDisabled(ctx=>setPhase(ctx.database(),'ready'));
+    assert.equal(await limit(a.social.suche('cOrA')),b.uid);
+  } finally {
+    if(a) await limit(a.app.delete()).catch(()=>{});
+    if(b) {b.db.goOnline();await limit(b.app.delete()).catch(()=>{});}
     await env.cleanup();
   }
 });
