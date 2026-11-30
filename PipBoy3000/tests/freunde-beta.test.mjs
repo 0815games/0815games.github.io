@@ -587,10 +587,10 @@ test('Normalisierter Suchindex funktioniert erst nach geprüfter Freigabe', asyn
 
 test('Normalisierte Suche stoppt bei Kollisionen und veralteten Ansprüchen', async () => {
   const {w,dom,write}=setup(); write('experimentalSocialCasePhase','ready');
-  write('experimentalFoldedNames/BEA/bob/0','BEA'); write('experimentalSocialNames/BEA/uid','bob');
-  write('experimentalFoldedNames/BEA/carol/1','Bea'); write('experimentalSocialNames/Bea/uid','carol');
+  write('experimentalFoldedNames/BEA/bob/0','BEA'); write('experimentalSocialNameBindings/bob/0','BEA');
+  write('experimentalFoldedNames/BEA/carol/1','Bea'); write('experimentalSocialNameBindings/carol/1','Bea');
   await assert.rejects(w.Social.suche('bEa'),/mehrdeutig/);
-  write('experimentalSocialNames/Bea/uid','someoneelse');
+  write('experimentalSocialNameBindings/carol/1','CORA');
   await assert.rejects(w.Social.suche('bEa'),/veraltet|widersprüchlich/);
   write('experimentalFoldedNames/BEA/carol/1','CORA');
   await assert.rejects(w.Social.suche('bea'),/ungültige/);

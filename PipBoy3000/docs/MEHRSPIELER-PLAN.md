@@ -80,15 +80,24 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       bestätigte Ansprüche werden abgewiesen. Ein vollständig migriertes
       Verzeichnis aller bestehenden Charaktere ist Voraussetzung: sonst bleiben
       Offline-Kollisionen unsichtbar. Der Migrationsplaner (`name-migration.mjs`)
-      erfasst Export-Slots und Konflikte, nimmt aber keine Datenbankänderungen vor
-      und kann Vollständigkeit oder Aktualität nicht beweisen. Vor `ready`: sichere
-      Migration sämtlicher Accounts, gleichzeitiges Erstellen/Löschen, ältere
-      Clients, veraltete Reservierungen, Zugriffsschutz und Missbrauch lösen.
-      Die experimentellen Regeln erlauben nur dem Betreiber den Phasenwechsel;
+      erfasst Slots und Konflikte. Ein experimenteller Backfill
+      (`name-migration-runner.mjs`) schreibt und prüft Slotbindungen und Index
+      in `building`, bricht bei Konflikten, Fehlern oder Änderungen ab und
+      schaltet nicht frei. Vollständigkeit, Aktualität und Bereinigung alter
+      Einträge kann er nicht beweisen. Vor `ready`: sichere Migration sämtlicher
+      Accounts, gleichzeitiges Erstellen/Löschen, ältere Clients, veraltete
+      Reservierungen, Zugriffsschutz und Missbrauch lösen. Die experimentellen
+      Regeln sperren `ready` bis dahin auch für den Betreiber;
       angemeldete Nutzer können beim gezielten Namen UIDs und Schreibweisen des
       entsprechenden Indexeintrags lesen. Die Regeln können die Normalisierung
-      nicht serverseitig prüfen; der Client verifiziert zusätzlich den exakten
-      Index. Manipulierte eigene Saves und Index-Spam bleiben offene Risiken.
+      nicht serverseitig prüfen; der Client prüft zusätzlich für jeden Anspruch
+      eine an den jeweiligen gespeicherten Slot gebundene Namensbestätigung.
+      Eine gecachte Client-Abfrage der Phase oder der Ansprüche ist kein
+      serverseitiger Beweis zum Zeitpunkt des Anfrage-Schreibens; spätere
+      Freigabe braucht ein autoritatives, gegen gleichzeitige Änderung und
+      ältere/offline Clients abgesichertes Verfahren. Manipulierte eigene Saves
+      und Index-Spam bleiben offene Risiken. Der `ready`-Zustand darf bis dahin
+      nicht gesetzt und diese experimentellen Regeln nicht veröffentlicht werden.
       Missbräuchliche Registrierung und Rate-Limits vor Freigabe lösen.
 - [ ] Anzeige des aktiven Charakters mit Level und Sektor bei Wechsel, Offline,
       veralteter Presence und fehlenden Daten auf echten Geräten prüfen; Presence

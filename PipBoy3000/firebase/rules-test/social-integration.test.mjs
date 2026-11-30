@@ -5,6 +5,8 @@ import {createRequire} from 'node:module';
 import vm from 'node:vm';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
 import {normalizeCharacterName, resolveNameClaims} from '../../src/multiplayer/name-lookup.mjs';
+import {createNameMigrationAdapter, stageNameDirectory} from '../../src/multiplayer/name-migration-runner.mjs';
+import {ref as v10ref, get as v10get, set as v10set} from 'firebase/database';
 
 const require = createRequire(import.meta.url);
 const firebase = require('firebase8/app');
@@ -133,3 +135,29 @@ async function setPhase(db,phase) {
   const {ref,set}=await import('firebase/database');
   await set(ref(db,'experimentalSocialCasePhase'),phase);
 }
+
+test('Betreiber-Backfill erfasst Offline-Slots und bleibt in building', {timeout:40000}, async () => {
+  const env=await initializeTestEnvironment({projectId:'demo-pipboy',database:{host:'127.0.0.1',port:9000,rules}});
+  let a,b;
+  try {
+    await env.clearDatabase();
+    const admin=env.authenticatedContext('y7leFkzBmqN05Dj5M2f49fP3v0a2').database();
+    await v10set(v10ref(admin,'experimentalSocialCasePhase'),'building');
+    a=await client('case-migrate-a','ADA','A'); b=await client('case-migrate-b','Bea','B');
+    await limit(b.db.ref(`saves/${b.uid}/1`).set({_session:'B',playerName:'Cora'}));
+    b.db.goOffline();
+    const compat={ref:path=>({once:()=>v10get(v10ref(admin,path)),set:value=>v10set(v10ref(admin,path),value)})};
+    const adapter=createNameMigrationAdapter({db:compat,isCurrent:()=>true});
+    const result=await limit(stageNameDirectory(adapter));
+    assert.equal(result.characters,3); assert.equal(result.phase,'building');
+    assert.equal((await v10get(v10ref(admin,'experimentalSocialCasePhase'))).val(),'building');
+    assert.equal((await v10get(v10ref(admin,`experimentalFoldedNames/CORA/${b.uid}/1`))).val(),'Cora');
+    // Nur zu Testzwecken die (durch Regeln gesperrte) ready-Phase simulieren.
+    await env.withSecurityRulesDisabled(ctx=>setPhase(ctx.database(),'ready'));
+    assert.equal(await limit(a.social.suche('cOrA')),b.uid);
+  } finally {
+    if(a) await limit(a.app.delete()).catch(()=>{});
+    if(b) {b.db.goOnline();await limit(b.app.delete()).catch(()=>{});}
+    await env.cleanup();
+  }
+});

@@ -1533,6 +1533,9 @@
         throw new Error("Sitzung geändert.");
       if (phase === "disabled") return;
       const key = normalizeCharacterName(name);
+      await Network.db.ref(`experimentalSocialNameBindings/${uid}/${slot}`).set(name);
+      if (!Network.active || Network.myId !== uid || Network.sessionId !== session || !Network.auth || !Network.auth.currentUser || Network.auth.currentUser.uid !== uid)
+        throw new Error("Sitzung geändert.");
       await Network.db.ref(`experimentalFoldedNames/${key}/${uid}/${slot}`).set(name);
     },
     aktiviereName: async function() {
@@ -1651,9 +1654,9 @@
           }
         }
         uid = await resolveNameClaims(name, claims, async (claim) => {
-          const actual = (await Network.db.ref(`experimentalSocialNames/${claim.name}/uid`).once("value")).val();
+          const actual = (await Network.db.ref(`experimentalSocialNameBindings/${claim.uid}/${claim.slot}`).once("value")).val();
           this.nochAktiv(ctx);
-          return actual === claim.uid;
+          return actual === claim.name;
         });
       }
       this.nochAktiv(ctx);

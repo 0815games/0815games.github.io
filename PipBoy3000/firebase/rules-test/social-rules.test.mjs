@@ -198,5 +198,13 @@ test('Normalisierter Index ist opt-in, nur durch Betreiber freigebbar und an eig
   await assertFails(get(ref(bob,'experimentalFoldedNames')));
   await assertFails(remove(ref(alice,'experimentalFoldedNames/BEA/alice/0')));
   await assertSucceeds(remove(ref(admin,'experimentalFoldedNames/BEA/alice/0')));
-  await assertSucceeds(set(ref(admin,'experimentalSocialCasePhase'),'ready'));
+  // Freigabe bleibt technisch gesperrt, bis Migration und autoritative
+  // Schutzmechanismen gegen parallele Änderungen fertig sind.
+  await assertFails(set(ref(admin,'experimentalSocialCasePhase'),'ready'));
+  await assertSucceeds(set(ref(admin,'experimentalSocialNameBindings/alice/0'),'Bea'));
+  assert.equal((await assertSucceeds(get(ref(bob,'experimentalSocialNameBindings/alice/0')))).val(),'Bea');
+  await assertFails(set(ref(bob,'experimentalSocialNameBindings/alice/0'),'Bea'));
+  await assertFails(set(ref(alice,'experimentalSocialNameBindings/alice/0'),'FALSCH'));
+  await assertSucceeds(set(ref(alice,'saves/alice/0'),{_session:'A',playerName:'CORA'}));
+  await assertFails(get(ref(bob,'experimentalSocialNameBindings/alice/0')));
 });
