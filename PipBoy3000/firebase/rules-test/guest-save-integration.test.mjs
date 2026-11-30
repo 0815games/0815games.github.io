@@ -7,6 +7,7 @@ import {createRequire} from 'node:module';
 import vm from 'node:vm';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
 import {GuestSaveSession} from '../../src/multiplayer/guest-session.mjs';
+import * as projection from '../../src/multiplayer/guest-save.mjs';
 import {createGuestNetworkAdapter} from '../../src/multiplayer/guest-network-adapter.mjs';
 const require = createRequire(import.meta.url);
 const firebase = require('firebase8/app');
@@ -37,7 +38,10 @@ test('Heimatstand und Fortschritt Ã¼berleben Neuladen; alte Sitzung darf nicht Ã
     // Der in der App verwendete Save-Pfad und die echte Barriere werden hier
     // als Adapter erprobt; das Gastprotokoll ist weiterhin nicht eingebunden.
     await limit(network.saveToSlot(0,home()));
-    const adapter=createGuestNetworkAdapter(network,home);
+    window.Game={state:home()}; window.CoopGuestProjection=projection;
+    const token=window.CoopSaveGuard.lock(); window.CoopSaveGuard.bindHome(token);
+    assert.throws(()=>network.saveToSlot(0,{...home(),worldSeed:456}),/Speicherschutz/);
+    const adapter=createGuestNetworkAdapter(network,()=>window.Game.state,{protection:token});
     const guestSession=new GuestSaveSession({flush:()=>limit(adapter.flush()),isCurrent:adapter.isCurrent,
       write:save=>limit(adapter.write(save))});
     await limit(guestSession.begin(home()));

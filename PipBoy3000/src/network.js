@@ -2,10 +2,11 @@
 
 // Noch nicht durch einen Weltbeitritt aktiviert. Die Sperre verhindert die
 // bekannten Save-/Lösch-Einstiegspunkte während eines Übergangs. Sie ist kein
-// serverseitiges Sicherheitsmerkmal, keine Eingabesperre, keine Absturzsicherung
-// und kann noch keine projizierten Gast-Saves durchlassen.
+// serverseitiges Sicherheitsmerkmal, keine Eingabesperre und keine
+// Absturzsicherung. Ausschließlich ein mit dem Sperrtoken gebundener Heimat-
+// Snapshot darf über eine konservative Projektion in den Cloud-Slot gelangen.
 window.CoopSaveGuard = (() => {
-    let token = null, generation = 0;
+    let token = null, generation = 0, binding = null;
     return Object.freeze({
         isLocked: () => token !== null,
         generation: () => generation,
@@ -13,8 +14,57 @@ window.CoopSaveGuard = (() => {
             if (token !== null) throw new Error('Speicherschutz bereits aktiv.');
             generation++; token = Object.freeze({}); return token;
         },
+        bindHome: proof => {
+            if (token === null || proof !== token || binding) throw new Error('Ungültige Speicherschutz-Bindung.');
+            const network=window.Network, state=window.Game && window.Game.state, projection=window.CoopGuestProjection;
+            if (!projection || typeof projection.captureHome !== 'function' || typeof projection.mergeGuestProgress !== 'function' ||
+                !network || !network.active || !network.myId || !network.sessionId || !network.auth || !network.auth.currentUser ||
+                network.auth.currentUser.uid !== network.myId) throw new Error('Gast-Speicherschutz nicht bereit.');
+            const home=projection.captureHome(state);
+            binding={uid:network.myId,session:network.sessionId,home,projection,baseRevision:network.saveRevision};
+        },
+        project: (proof, slot, state) => {
+            const network=window.Network, current=window.Game && window.Game.state;
+            if (token === null || proof !== token || !binding) throw new Error('Speicherschutz aktiv.');
+            if (!network || !network.active || network.myId !== binding.uid || network.sessionId !== binding.session ||
+                !network.auth || !network.auth.currentUser || network.auth.currentUser.uid !== binding.uid ||
+                !current || current.saveSlot !== binding.home.saveSlot || current.playerName !== binding.home.playerName || current.isGameOver ||
+                slot !== binding.home.saveSlot) throw new Error('Sitzung oder Charakter geändert.');
+            return binding.projection.mergeGuestProgress(binding.home,state);
+        },
+        noteConfirmed: (proof, slot, state, revision) => {
+            if (token !== null && proof === token && binding && slot === binding.home.saveSlot &&
+                (!binding.confirmed || revision > binding.confirmed.revision))
+                binding.confirmed={revision, state:JSON.parse(JSON.stringify(state))};
+        },
+        releaseHome: async proof => {
+            if (token === null || proof !== token || !binding) throw new Error('Ungültige Speicherschutz-Freigabe.');
+            const network=window.Network, captured=binding;
+            // Beim Vergleich wird die Reihenfolge der Objektschlüssel ignoriert;
+            // alle nicht persönlichen Felder müssen aus dem Heimatstand stammen.
+            const stable = value => JSON.stringify(value, function(key, item) {
+                if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+                return Object.fromEntries(Object.keys(item).sort().map(k=>[k,item[k]]));
+            });
+            const check = () => {
+                if (binding !== captured || token !== proof) throw new Error('Speicherschutz geändert.');
+                const state=window.Game && window.Game.state;
+                const expected=window.CoopSaveGuard.project(proof,captured.home.saveSlot,state);
+                if (stable(state) !== stable(expected)) throw new Error('Heimatwelt noch nicht wiederhergestellt.');
+            };
+            check();
+            await network.flushSavesForSlot(captured.home.saveSlot);
+            check();
+            const key=JSON.stringify([captured.uid,captured.session,String(captured.home.saveSlot)]);
+            const outcome=network.saveOutcomes.get(key);
+            if (!outcome || !(outcome.saved > captured.baseRevision) || !captured.confirmed ||
+                captured.confirmed.revision !== outcome.started || captured.confirmed.revision !== outcome.saved ||
+                stable(window.Game.state) !== stable(captured.confirmed.state))
+                throw new Error('Aktueller Heimatstand nicht bestätigt.');
+            binding=null; token=null;
+        },
         unlock: proof => {
-            if (token === null || proof !== token) throw new Error('Ungültige Speicherschutz-Freigabe.');
+            if (token === null || proof !== token || binding) throw new Error('Ungültige Speicherschutz-Freigabe.');
             token = null;
         }
     });
@@ -264,8 +314,11 @@ const Network = window.Network = {
         return list;
     },
 
-    saveToSlot: function(slotIndex, gameState) {
-        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) throw new Error('Speicherschutz aktiv.');
+    saveToSlot: function(slotIndex, gameState, protection) {
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
+            // Auch mit Token niemals den gelieferten Zustand direkt schreiben.
+            gameState = window.CoopSaveGuard.project(protection, slotIndex, gameState);
+        } else if (protection !== undefined) throw new Error('Speicherschutz nicht aktiv.');
         if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId) return;
         const uid = this.myId, session = this.sessionId;
         const key = JSON.stringify([uid, session, String(slotIndex)]);
@@ -291,6 +344,8 @@ const Network = window.Network = {
         operation.then(() => {
             outcome.ok = Math.max(outcome.ok,seq);
             outcome.saved = Math.max(outcome.saved || 0,seq);
+            if (protection !== undefined && window.CoopSaveGuard)
+                window.CoopSaveGuard.noteConfirmed(protection, slotIndex, gameState, seq);
             // Nur ein bestätigter Save des noch aktiven Charakters darf die
             // automatische Namensregistrierung anstoßen. Fehler beeinflussen
             // den bereits bestätigten Spielstand nicht.

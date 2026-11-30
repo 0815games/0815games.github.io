@@ -229,8 +229,12 @@ bekannten Cloud-Save-/Lösch-, lokalen Save-/Reset- und Permadeath-Einstiege
 integriert; Unit-Tests prüfen Timer, verzögerte Löschung und falsche Freigaben.
 Bereits an Firebase übergebene Writes werden nicht abgebrochen und müssen vor
 Weltwechsel zusätzlich bestätigt werden. Die Sperre verhindert noch keine
-sämtlichen Spielaktionen, lässt keine projizierten Gast-Saves durch und schützt
-weder vor Reload noch anderen Tabs. Sie darf deshalb noch nicht für einen
+sämtlichen Spielaktionen und schützt weder vor Reload noch anderen Tabs. Ein
+gebundener Heimat-Snapshot erlaubt inzwischen testweise projizierte Cloud-Saves
+über denselben Netzwerkpfad; gewöhnliche Saves bleiben gesperrt. Die Freigabe
+verlangt eine wiederhergestellte Heimatwelt und den zuletzt bestätigten Stand.
+Die Bindung ist rein clientseitig und weder serverseitige Autorität noch eine
+vollständige Absturzsicherung. Die Sperre darf deshalb noch nicht für einen
 Weltbeitritt aktiviert werden. Unit-Tests prüfen auch einen konkurrierenden Save
 und den Sitzungswechsel; der Emulator-Test mit
 dem echten Adapter und weitere Prüfungen der Firebase-Schreibreihenfolge stehen

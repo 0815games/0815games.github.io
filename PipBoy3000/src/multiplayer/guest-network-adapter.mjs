@@ -1,6 +1,6 @@
 // Laboradapter für GuestSaveSession; noch nicht in den Spielablauf eingebunden.
 // Der Aufrufer muss alle anderen Speicher- und Spielaktionen sperren.
-export function createGuestNetworkAdapter(network, getState) {
+export function createGuestNetworkAdapter(network, getState, {protection} = {}) {
     if (!network || typeof getState !== 'function') throw new Error('Unvollständiger Netzwerkadapter.');
     const state = getState();
     const uid = network.myId, session = network.sessionId;
@@ -29,7 +29,7 @@ export function createGuestNetworkAdapter(network, getState) {
             assertCurrent();
             if (!save || save.saveSlot !== slot || save.playerName !== name || save.isGameOver)
                 throw new Error('Falscher oder beendeter Charakter.');
-            await confirmed(network.saveToSlot(slot, save));
+            await confirmed(protection === undefined ? network.saveToSlot(slot, save) : network.saveToSlot(slot, save, protection));
         }
     };
 }

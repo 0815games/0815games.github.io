@@ -2,6 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import * as projection from '../src/multiplayer/guest-save.mjs';
+import {createGuestNetworkAdapter} from '../src/multiplayer/guest-network-adapter.mjs';
+import {GuestSaveSession} from '../src/multiplayer/guest-session.mjs';
 const source = name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject};};
 function setup() {
@@ -15,6 +18,7 @@ function setup() {
  Object.assign(n,{active:true,myId:'a',sessionId:'s',auth:{currentUser:{uid:'a'}},db:{ref:path=>({set:async value=>writes.push([path,value]),
   once:async()=>({val:()=>null}),update:async value=>writes.push([path,value]),remove:async()=>writes.push([path,'remove'])})}});
  g.state={saveSlot:0,playerName:'ADA',hp:1,lvl:1,xp:0};
+ window.CoopGuestProjection=projection;
  return {n,g,combat:window.Combat,guard:window.CoopSaveGuard,writes,local,timers,log,context};
 }
 test('Normalspeicherung läuft; Sperre blockiert Cloud, Highscore und lokalen Save und behält Dirty',async()=>{
@@ -47,4 +51,55 @@ test('Verzögerter Permadeath-Callback entfernt während Sperre keinen lokalen S
  const deletion=x.timers.at(-1); assert.equal(typeof deletion,'function');
  const token=x.guard.lock(); const count=x.local.length; x.guard.unlock(token); deletion();
  assert.equal(x.local.length,count);
+});
+
+test('Geschützter Cloudpfad projiziert Gastfortschritt immer auf den gebundenen Heimatstand',async()=>{
+ const x=setup(); Object.assign(x.g.state,{worldSeed:1,sector:{x:1,y:2},player:{x:3,y:4},explored:{home:1},inventory:[],xp:1});
+ const token=x.guard.lock(); x.guard.bindHome(token);
+ assert.throws(()=>x.guard.bindHome(token),/Bindung/);
+ const adapter=createGuestNetworkAdapter(x.n,()=>x.g.state,{protection:token});
+ const session=new GuestSaveSession(adapter); await session.begin(x.g.state);
+ Object.assign(x.g.state,{worldSeed:2,sector:{x:9,y:9},player:{x:8,y:8},explored:{guest:1},xp:5,inventory:[{id:'loot'}]});
+ await session.checkpoint(x.g.state);
+ assert.equal(x.writes.length,2);
+ assert.equal(x.writes[1][1].worldSeed,1); assert.deepEqual(x.writes[1][1].sector,{x:1,y:2});
+ assert.deepEqual(x.writes[1][1].explored,{home:1}); assert.equal(x.writes[1][1].xp,5);
+ assert.equal(x.local.length,0);
+ const restored=await session.finish(x.g.state); assert.equal(restored.worldSeed,1); assert.equal(restored.xp,5);
+ assert.throws(()=>x.guard.unlock(token),/Freigabe/);
+ await assert.rejects(x.guard.releaseHome(token),/Heimatwelt/);
+ x.g.state=restored; await x.guard.releaseHome(token);
+ assert.throws(()=>x.n.saveToSlot(0,x.g.state,token),/nicht aktiv/);
+});
+test('Token, Kontowechsel, Charakter und fehlende Projektion verhindern geschützte Writes',()=>{
+ const x=setup(); Object.assign(x.g.state,{worldSeed:1,sector:{x:1},player:{x:1}});
+ const token=x.guard.lock(); assert.throws(()=>x.n.saveToSlot(0,x.g.state,token),/Speicherschutz/);
+ x.guard.bindHome(token);
+ assert.throws(()=>x.n.saveToSlot(0,x.g.state,{}),/Speicherschutz/);
+ assert.throws(()=>x.n.saveToSlot(1,x.g.state,token),/Charakter/);
+ assert.throws(()=>x.n.saveToSlot(0,{...x.g.state,playerName:'BEA'},token),/Charakter/);
+ x.n.sessionId='new'; assert.throws(()=>x.n.saveToSlot(0,x.g.state,token),/Sitzung/);
+ x.n.sessionId='s'; x.g.state.isGameOver=true; assert.throws(()=>x.n.saveToSlot(0,x.g.state,token),/Charakter/);
+ assert.equal(x.writes.length,0); assert.throws(()=>x.guard.unlock(token),/Freigabe/);
+});
+
+test('Freigabe verlangt den zuletzt bestätigten Heimatstand, auch nach asynchronen Änderungen',async()=>{
+ const x=setup(); Object.assign(x.g.state,{worldSeed:1,sector:{x:1},player:{x:1}});
+ const token=x.guard.lock(); x.guard.bindHome(token);
+ await assert.rejects(x.guard.releaseHome(token),/nicht bestätigt/);
+ await x.n.saveToSlot(0,x.g.state,token);
+ x.g.state.xp=10; await assert.rejects(x.guard.releaseHome(token),/nicht bestätigt/);
+ await x.n.saveToSlot(0,x.g.state,token);
+ await x.guard.releaseHome(token); assert.equal(x.guard.isLocked(),false);
+});
+
+test('Freigabe wartet auf Server und bricht bei Änderungen während der Wartezeit ab',async()=>{
+ const x=setup(), pending=deferred(); Object.assign(x.g.state,{worldSeed:1,sector:{x:1},player:{x:1}});
+ x.n.db.ref=()=>({set:()=>pending.promise});
+ const token=x.guard.lock(); x.guard.bindHome(token);
+ const save=x.n.saveToSlot(0,x.g.state,token); let settled=false;
+ const release=x.guard.releaseHome(token).finally(()=>{settled=true;});
+ await new Promise(resolve=>setImmediate(resolve)); assert.equal(settled,false);
+ x.g.state.xp=20; pending.resolve(); await save;
+ await assert.rejects(release,/nicht bestätigt/); assert.equal(x.guard.isLocked(),true);
 });
