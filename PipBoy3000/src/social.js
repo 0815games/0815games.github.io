@@ -29,10 +29,68 @@ window.Social = {
         if (!['0','1','2','3','4'].includes(slot)) throw new Error('Dieser Spielstand kann nicht registriert werden.');
         const save = (await Network.db.ref(`saves/${ctx.uid}/${slot}`).once('value')).val();
         this.nochAktiv(ctx);
+        if (ctx.state.playerName !== name || String(ctx.state.saveSlot) !== slot || ctx.state.isGameOver)
+            throw new Error('Charakter geändert. Bitte erneut versuchen.');
         if (!save || save._deleted || save.playerName !== name) throw new Error('Bitte den Charakter zuerst online speichern und erneut versuchen.');
         await Network.db.ref(`experimentalSocialNames/${name}`).set({uid:ctx.uid, slot, session:ctx.session});
         this.nochAktiv(ctx);
+        if (ctx.state.playerName !== name || String(ctx.state.saveSlot) !== slot || ctx.state.isGameOver)
+            throw new Error('Charakter geändert. Bitte erneut versuchen.');
         return name;
+    },
+    // Migration bestehender Charaktere nach Anmeldung: Die Cloud-Regeln prüfen
+    // jeden Slot unabhängig und verweigern fremde oder veraltete Einträge.
+    // Keine fremden Namen überschreiben; einzelne Konflikte melden und die
+    // übrigen Slots weiter verarbeiten. Ein offline gebliebener Account kann
+    // erst nach seiner nächsten Anmeldung migriert werden.
+    registriereGespeicherteCharaktere: async function(saves) {
+        const n = window.Network, uid = n && n.myId, session = n && n.sessionId;
+        const aktuell = () => n && n.active && n.myId === uid && n.sessionId === session &&
+            n.auth && n.auth.currentUser && n.auth.currentUser.uid === uid;
+        if (!uid || !session || !aktuell()) throw new Error('Keine aktive Online-Sitzung.');
+        const errors = [];
+        for (const slot of ['0','1','2','3','4']) {
+            if (!aktuell()) throw new Error('Sitzung geändert.');
+            const save = saves && saves[slot];
+            if (!save || save._deleted || save.isGameOver) continue;
+            let name;
+            try { name = this.namePruefen(save.playerName); }
+            catch (error) { errors.push({slot, message:error.message}); continue; }
+            try {
+                await n.db.ref(`experimentalSocialNames/${name}`).set({uid, slot, session});
+            } catch (_) { errors.push({slot, message:'Name konnte nicht registriert werden.'}); }
+            if (!aktuell()) throw new Error('Sitzung geändert.');
+        }
+        return errors;
+    },
+    // Registrierung ist ein Best-Effort-Hinweis, nie Teil des Cloud-Saves.
+    // Ein Konflikt darf keinen anderen Account überschreiben und bleibt sichtbar
+    // über die manuelle Registrierung; spätere Saves versuchen es erneut.
+    automatischRegistrieren: async function() {
+        const ctx = this.zugang();
+        const key = JSON.stringify([ctx.uid, ctx.session, String(ctx.state.saveSlot), ctx.state.playerName]);
+        if (this._autoNameKey === key) return;
+        // Ist beim Speichern noch eine frühere Anmeldung in Arbeit, deren
+        // Fehler abwarten und danach erneut versuchen. Sonst könnte der erste
+        // Versuch vor dem bestätigten Save scheitern und der Save-Versuch
+        // unbemerkt ausfallen.
+        if (this._autoNamePending && this._autoNamePending.key === key) {
+            try { await this._autoNamePending.promise; } catch (_) { /* erneuter Versuch */ }
+            this.nochAktiv(ctx);
+            if (this._autoNameKey === key) return;
+            if (JSON.stringify([ctx.uid, ctx.session, String(ctx.state.saveSlot), ctx.state.playerName]) !== key) return;
+            return this.automatischRegistrieren();
+        }
+        const promise = this.aktiviereName();
+        this._autoNamePending = {key, promise};
+        try {
+            await promise;
+            this.nochAktiv(ctx);
+            if (JSON.stringify([ctx.uid, ctx.session, String(ctx.state.saveSlot), ctx.state.playerName]) === key)
+                this._autoNameKey = key;
+        } finally {
+            if (this._autoNamePending && this._autoNamePending.promise === promise) this._autoNamePending = null;
+        }
     },
     suche: async function(name) {
         const ctx = this.zugang(); name = this.namePruefen(name);
@@ -248,7 +306,10 @@ window.Social = {
             const p = (await Network.db.ref(`players/${other}`).once('value')).val() || {};
             this.nochAktiv(ctx);
             const online = typeof p.lastSeen === 'number' && Date.now() - p.lastSeen < 120000 && Date.now() >= p.lastSeen - 30000;
-            result.push({uid:other, sender:pair.sender, status:pair.status, name:typeof p.name === 'string' ? p.name : 'Unbekannter Charakter', online});
+            const lvl = Number.isInteger(p.lvl) && p.lvl > 0 ? p.lvl : null;
+            const sector = p.sector && Number.isInteger(p.sector.x) && Number.isInteger(p.sector.y)
+                ? {x:p.sector.x, y:p.sector.y} : null;
+            result.push({uid:other, sender:pair.sender, status:pair.status, name:typeof p.name === 'string' ? p.name : 'Unbekannter Charakter', online, lvl, sector});
         }
         return result;
     }

@@ -17,17 +17,24 @@ export class GuestSaveSession {
     checkCurrent() {
         if (!this.isCurrent()) throw new Error('Sitzung geändert.');
     }
+    async confirm(operation) {
+        // Ein inaktiver Netzwerkadapter kann ohne Schreibvorgang undefined
+        // zurückgeben. Das darf nicht als Serverbestätigung durchgehen.
+        if (!operation || typeof operation.then !== 'function')
+            throw new Error('Cloud-Bestätigung fehlt.');
+        await operation;
+    }
     async begin(state) {
         if (this.phase !== 'new') throw new Error('Gast-Sitzung bereits gestartet.');
         this.phase = 'starting';
         try {
             const snapshot = captureHome(state);
             this.checkCurrent();
-            await this.flush();
+            await this.confirm(this.flush());
             this.checkCurrent();
             // Vor Freigabe muss der eigene Stand bestätigt sein; ein späterer
             // Reload liest daher nicht den zwischenzeitlichen Gastgeberstand.
-            await this.write(captureHome(snapshot));
+            await this.confirm(this.write(captureHome(snapshot)));
             this.checkCurrent();
             this.home = snapshot;
             this.phase = 'active';
@@ -40,7 +47,7 @@ export class GuestSaveSession {
         const next = this.tail.then(async () => {
             if (this.phase === 'failed') throw new Error('Gast-Sitzung abgebrochen.');
             this.checkCurrent();
-            await this.write(projected);
+            await this.confirm(this.write(projected));
             this.checkCurrent();
             if (this.phase === 'failed') throw new Error('Gast-Sitzung abgebrochen.');
         }).catch(error => { this.phase = 'failed'; throw error; });

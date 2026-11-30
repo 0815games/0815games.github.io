@@ -171,7 +171,10 @@ Object.assign(UI, {
                 row.dataset.friendUid = eintrag.uid;
                 const beschreibung = document.createElement('div'); beschreibung.className = 'flex-1 min-w-[12rem]';
                 const titel = document.createElement('strong'); titel.className = 'block text-green-300';
-                titel.textContent = eintrag.name;
+                const details = [];
+                if (Number.isInteger(eintrag.lvl) && eintrag.lvl > 0) details.push(`LEVEL ${eintrag.lvl}`);
+                if (eintrag.sector && Number.isInteger(eintrag.sector.x) && Number.isInteger(eintrag.sector.y)) details.push(`SEKTOR [${eintrag.sector.x}, ${eintrag.sector.y}]`);
+                titel.textContent = [eintrag.name, ...details].join(' · ');
                 const status = document.createElement('span'); status.className = 'text-xs text-yellow-400';
                 status.textContent = eintrag.status === 'accepted' ? (eintrag.online ? 'ONLINE · aktueller Charakter' : 'OFFLINE · zuletzt gespielter Charakter') :
                     (eintrag.sender === Network.myId ? 'ANFRAGE GESENDET' : 'FREUNDSCHAFTSANFRAGE');

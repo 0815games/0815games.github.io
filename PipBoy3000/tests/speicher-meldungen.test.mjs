@@ -11,7 +11,7 @@ test('automatische Cloud-Speicherungen schreiben weiterhin, aber ohne Erfolgsmel
   w.eval(quelle);
   const writes = [], meldungen = [];
   w.UI = {log: (...args) => meldungen.push(args)};
-  Object.assign(w.Network, {active: true, myId: 'spieler', sessionId: 'sitzung', auth: {currentUser: {}}, db: {ref: path => ({set: async data => writes.push({path, data})})}});
+  Object.assign(w.Network, {active: true, myId: 'spieler', sessionId: 'sitzung', auth: {currentUser: {uid: 'spieler'}}, db: {ref: path => ({set: async data => writes.push({path, data})})}});
   for (let i = 0; i < 5; i++) w.Network.saveToSlot(0, {playerName: 'Test', sektor: i});
   await Promise.resolve();
   assert.equal(writes.length, 5);
@@ -26,7 +26,7 @@ test('Speicherfehler bleiben im Fehlerprotokoll sichtbar', async () => {
   w.eval(quelle);
   const fehler = [];
   w.console.error = (...args) => fehler.push(args);
-  Object.assign(w.Network, {active: true, myId: 'spieler', sessionId: 'sitzung', auth: {currentUser: {}}, db: {ref: () => ({set: () => Promise.reject(new Error('Netzfehler'))})}});
+  Object.assign(w.Network, {active: true, myId: 'spieler', sessionId: 'sitzung', auth: {currentUser: {uid: 'spieler'}}, db: {ref: () => ({set: () => Promise.reject(new Error('Netzfehler'))})}});
   w.Network.saveToSlot(0, {playerName: 'Test'});
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(fehler.length, 1);

@@ -29,7 +29,7 @@ function setup(initial = null, confirm = () => true) {
     UI: {logout: (...args) => logouts.push(args)}, Game: {saveTimer: null}});
   vm.runInContext(readFileSync(new URL('../src/network.js', import.meta.url), 'utf8'), context);
   const network = window.Network;
-  Object.assign(network, {db, active: true, myId: 'u', auth: {currentUser: {email: 'u@example.com'}}});
+  Object.assign(network, {db, active: true, myId: 'u', auth: {currentUser: {uid: 'u', email: 'u@example.com'}}});
   return {network, writes, logouts, changeSession(value) { session = value; listener?.({val: () => session}); }, getSession: () => session};
 }
 

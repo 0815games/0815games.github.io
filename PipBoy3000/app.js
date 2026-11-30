@@ -1095,6 +1095,11 @@
     sessionListener: null,
     sessionLost: false,
     pendingSaves: /* @__PURE__ */ new Set(),
+    // Für eine spätere sichere Gastwelt: Abschluss und Fehler jedes Cloud-
+    // Saves werden bis zu einem nachfolgenden bestätigten Save gemerkt.
+    pendingSaveMeta: /* @__PURE__ */ new Map(),
+    saveRevision: 0,
+    saveOutcomes: /* @__PURE__ */ new Map(),
     config: {
       apiKey: "AIzaSyCgSK4nJ3QOVMBd7m9RSmURflSRWN4ejBY",
       authDomain: "pipboy-rpg.firebaseapp.com",
@@ -1287,18 +1292,67 @@
       return list;
     },
     saveToSlot: function(slotIndex, gameState) {
-      if (!this.active || !this.myId || !this.sessionId || !this.auth.currentUser) return;
-      const saveObj = JSON.parse(JSON.stringify(gameState));
-      saveObj._userEmail = this.auth.currentUser.email || null;
-      saveObj._lastSeen = Date.now();
-      saveObj._session = this.sessionId;
-      const operation = this.db.ref(`saves/${this.myId}/${slotIndex}`).set(saveObj);
+      if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId) return;
+      const uid = this.myId, session = this.sessionId;
+      const key = JSON.stringify([uid, session, String(slotIndex)]);
+      const seq = ++this.saveRevision;
+      const outcome = this.saveOutcomes.get(key) || { started: 0, ok: 0, failed: 0 };
+      outcome.started = seq;
+      this.saveOutcomes.set(key, outcome);
+      let saveObj;
+      try {
+        saveObj = JSON.parse(JSON.stringify(gameState));
+        saveObj._userEmail = this.auth.currentUser.email || null;
+        saveObj._lastSeen = Date.now();
+        saveObj._session = session;
+      } catch (e) {
+        outcome.failed = Math.max(outcome.failed, seq);
+        throw e;
+      }
+      let operation;
+      try {
+        operation = this.db.ref(`saves/${uid}/${slotIndex}`).set(saveObj);
+      } catch (e) {
+        outcome.failed = Math.max(outcome.failed, seq);
+        throw e;
+      }
       this.pendingSaves.add(operation);
-      operation.catch((e) => {
+      this.pendingSaveMeta.set(operation, { key, seq });
+      operation.then(() => {
+        outcome.ok = Math.max(outcome.ok, seq);
+        const state = window.Game && window.Game.state;
+        if (this.active && this.myId === uid && this.sessionId === session && this.auth && this.auth.currentUser && this.auth.currentUser.uid === uid && state && !state.isGameOver && String(state.saveSlot) === String(slotIndex) && state.playerName === saveObj.playerName && window.Social && typeof window.Social.automatischRegistrieren === "function") {
+          window.Social.automatischRegistrieren().catch((e) => console.warn("Namensregistrierung:", e));
+        }
+      }, (e) => {
+        outcome.failed = Math.max(outcome.failed, seq);
         console.error("Save Error:", e);
         if (typeof UI !== "undefined" && UI.log) UI.log("CLOUD-SPEICHERN FEHLGESCHLAGEN", "text-red-500");
-      }).finally(() => this.pendingSaves.delete(operation));
+      }).finally(() => {
+        this.pendingSaves.delete(operation);
+        this.pendingSaveMeta.delete(operation);
+      });
       return operation;
+    },
+    // Barriere für einen einzelnen Account/Slot und dessen aktuelle Sitzung.
+    // Der Aufrufer muss währenddessen Aktionen und neue Saves unterbinden:
+    // falls trotzdem ein neuer Schreibvorgang beginnt, schlägt die Barriere fehl.
+    // Ein bereits abgeschlossener Fehler bleibt relevant, bis ein späterer Save
+    // desselben Slots bestätigt wurde. Ein lokaler Cache zählt nicht als Erfolg.
+    flushSavesForSlot: async function(slotIndex) {
+      if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId)
+        throw new Error("Keine aktive Online-Sitzung.");
+      const uid = this.myId, session = this.sessionId;
+      const key = JSON.stringify([uid, session, String(slotIndex)]);
+      const outcome = this.saveOutcomes.get(key) || { started: 0, ok: 0, failed: 0 };
+      const revision = outcome.started;
+      const pending = [...this.pendingSaveMeta.entries()].filter(([, meta]) => meta.key === key).map(([promise]) => promise);
+      await Promise.allSettled(pending);
+      if (!this.active || this.myId !== uid || this.sessionId !== session || !this.auth.currentUser || this.auth.currentUser.uid !== uid)
+        throw new Error("Sitzung während des Speicherns geändert.");
+      if ((this.saveOutcomes.get(key) || outcome).started !== revision)
+        throw new Error("Während der Speicherprüfung wurde erneut gespeichert.");
+      if (outcome.failed > outcome.ok) throw new Error("Cloud-Speicherung nicht bestätigt. Bitte erneut speichern.");
     },
     // Ein Tombstone trägt den Sitzungsmarker; ein direktes remove könnte nicht
     // mit newData geprüft werden und wäre für einen verdrängten Client unsicher.
@@ -1320,7 +1374,7 @@
     },
     save: function(gameState) {
       if (typeof Game !== "undefined" && Game.state && Game.state.saveSlot !== void 0) {
-        this.saveToSlot(Game.state.saveSlot, gameState);
+        return this.saveToSlot(Game.state.saveSlot, gameState);
       } else {
         console.error("No Save Slot defined!");
       }
@@ -1434,10 +1488,72 @@
       if (!["0", "1", "2", "3", "4"].includes(slot)) throw new Error("Dieser Spielstand kann nicht registriert werden.");
       const save = (await Network.db.ref(`saves/${ctx.uid}/${slot}`).once("value")).val();
       this.nochAktiv(ctx);
+      if (ctx.state.playerName !== name || String(ctx.state.saveSlot) !== slot || ctx.state.isGameOver)
+        throw new Error("Charakter geändert. Bitte erneut versuchen.");
       if (!save || save._deleted || save.playerName !== name) throw new Error("Bitte den Charakter zuerst online speichern und erneut versuchen.");
       await Network.db.ref(`experimentalSocialNames/${name}`).set({ uid: ctx.uid, slot, session: ctx.session });
       this.nochAktiv(ctx);
+      if (ctx.state.playerName !== name || String(ctx.state.saveSlot) !== slot || ctx.state.isGameOver)
+        throw new Error("Charakter geändert. Bitte erneut versuchen.");
       return name;
+    },
+    // Migration bestehender Charaktere nach Anmeldung: Die Cloud-Regeln prüfen
+    // jeden Slot unabhängig und verweigern fremde oder veraltete Einträge.
+    // Keine fremden Namen überschreiben; einzelne Konflikte melden und die
+    // übrigen Slots weiter verarbeiten. Ein offline gebliebener Account kann
+    // erst nach seiner nächsten Anmeldung migriert werden.
+    registriereGespeicherteCharaktere: async function(saves) {
+      const n = window.Network, uid = n && n.myId, session = n && n.sessionId;
+      const aktuell = () => n && n.active && n.myId === uid && n.sessionId === session && n.auth && n.auth.currentUser && n.auth.currentUser.uid === uid;
+      if (!uid || !session || !aktuell()) throw new Error("Keine aktive Online-Sitzung.");
+      const errors = [];
+      for (const slot of ["0", "1", "2", "3", "4"]) {
+        if (!aktuell()) throw new Error("Sitzung geändert.");
+        const save = saves && saves[slot];
+        if (!save || save._deleted || save.isGameOver) continue;
+        let name;
+        try {
+          name = this.namePruefen(save.playerName);
+        } catch (error) {
+          errors.push({ slot, message: error.message });
+          continue;
+        }
+        try {
+          await n.db.ref(`experimentalSocialNames/${name}`).set({ uid, slot, session });
+        } catch (_) {
+          errors.push({ slot, message: "Name konnte nicht registriert werden." });
+        }
+        if (!aktuell()) throw new Error("Sitzung geändert.");
+      }
+      return errors;
+    },
+    // Registrierung ist ein Best-Effort-Hinweis, nie Teil des Cloud-Saves.
+    // Ein Konflikt darf keinen anderen Account überschreiben und bleibt sichtbar
+    // über die manuelle Registrierung; spätere Saves versuchen es erneut.
+    automatischRegistrieren: async function() {
+      const ctx = this.zugang();
+      const key = JSON.stringify([ctx.uid, ctx.session, String(ctx.state.saveSlot), ctx.state.playerName]);
+      if (this._autoNameKey === key) return;
+      if (this._autoNamePending && this._autoNamePending.key === key) {
+        try {
+          await this._autoNamePending.promise;
+        } catch (_) {
+        }
+        this.nochAktiv(ctx);
+        if (this._autoNameKey === key) return;
+        if (JSON.stringify([ctx.uid, ctx.session, String(ctx.state.saveSlot), ctx.state.playerName]) !== key) return;
+        return this.automatischRegistrieren();
+      }
+      const promise = this.aktiviereName();
+      this._autoNamePending = { key, promise };
+      try {
+        await promise;
+        this.nochAktiv(ctx);
+        if (JSON.stringify([ctx.uid, ctx.session, String(ctx.state.saveSlot), ctx.state.playerName]) === key)
+          this._autoNameKey = key;
+      } finally {
+        if (this._autoNamePending && this._autoNamePending.promise === promise) this._autoNamePending = null;
+      }
     },
     suche: async function(name) {
       const ctx = this.zugang();
@@ -1672,7 +1788,9 @@
         const p = (await Network.db.ref(`players/${other}`).once("value")).val() || {};
         this.nochAktiv(ctx);
         const online = typeof p.lastSeen === "number" && Date.now() - p.lastSeen < 12e4 && Date.now() >= p.lastSeen - 3e4;
-        result.push({ uid: other, sender: pair.sender, status: pair.status, name: typeof p.name === "string" ? p.name : "Unbekannter Charakter", online });
+        const lvl = Number.isInteger(p.lvl) && p.lvl > 0 ? p.lvl : null;
+        const sector = p.sector && Number.isInteger(p.sector.x) && Number.isInteger(p.sector.y) ? { x: p.sector.x, y: p.sector.y } : null;
+        result.push({ uid: other, sender: pair.sender, status: pair.status, name: typeof p.name === "string" ? p.name : "Unbekannter Charakter", online, lvl, sector });
       }
       return result;
     }
@@ -2150,6 +2268,10 @@
       }
       const isNewGame = !saveData;
       Game.init(saveData, null, slotIndex, newName);
+      if (!isNewGame && window.Social && typeof window.Social.automatischRegistrieren === "function") {
+        window.Social.automatischRegistrieren().catch(() => {
+        });
+      }
       if (this.isMobile() && isNewGame) this.showMobileControlsHint();
       if (typeof Network !== "undefined") Network.startPresence();
       if (typeof this.startSocialNotice === "function") this.startSocialNotice();
@@ -2244,6 +2366,11 @@
         } else {
           if (email.length < 5 || pass.length < 1) throw new Error("Bitte E-Mail und Passwort eingeben");
           saves = await Network.login(email, pass);
+        }
+        if (window.Social && typeof window.Social.registriereGespeicherteCharaktere === "function") {
+          window.Social.registriereGespeicherteCharaktere(saves || {}).then((errors) => {
+            if (errors.length) console.warn("Nicht alle Charaktere konnten für die Freundesuche registriert werden.", errors);
+          }).catch((e) => console.warn("Namensregistrierung:", e));
         }
         this.selectedSlot = -1;
         if (this.renderCharacterSelection) this.renderCharacterSelection(saves || {});
@@ -9253,7 +9380,10 @@
           beschreibung.className = "flex-1 min-w-[12rem]";
           const titel = document.createElement("strong");
           titel.className = "block text-green-300";
-          titel.textContent = eintrag.name;
+          const details = [];
+          if (Number.isInteger(eintrag.lvl) && eintrag.lvl > 0) details.push(`LEVEL ${eintrag.lvl}`);
+          if (eintrag.sector && Number.isInteger(eintrag.sector.x) && Number.isInteger(eintrag.sector.y)) details.push(`SEKTOR [${eintrag.sector.x}, ${eintrag.sector.y}]`);
+          titel.textContent = [eintrag.name, ...details].join(" · ");
           const status = document.createElement("span");
           status.className = "text-xs text-yellow-400";
           status.textContent = eintrag.status === "accepted" ? eintrag.online ? "ONLINE · aktueller Charakter" : "OFFLINE · zuletzt gespielter Charakter" : eintrag.sender === Network.myId ? "ANFRAGE GESENDET" : "FREUNDSCHAFTSANFRAGE";
@@ -11743,6 +11873,16 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.47",
+      datum: "2026-11-24",
+      title: "Freunde und Charaktere",
+      punkte: [
+        "Gespeicherte Charaktere werden beim Anmelden und nach bestätigtem Online-Speichern automatisch für die Freundesuche registriert. Bestehende Accounts müssen sich dafür einmal anmelden; bei Problemen kann die Registrierung erneut versucht werden.",
+        "Die Freundesliste zeigt, soweit verfügbar, Level und Sektor des zuletzt gemeldeten Charakters. Freundschaft und Offline-Anfragen gelten dem Account.",
+        "Namenskonflikte und Suche unabhängig von Groß- und Kleinschreibung bleiben offen. Ein gemeinsamer Weltbeitritt oder Kampf ist noch nicht enthalten."
+      ]
+    },
     {
       version: "14.0.46",
       datum: "2026-11-24",
