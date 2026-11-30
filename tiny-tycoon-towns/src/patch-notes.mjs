@@ -4,6 +4,16 @@
 
 export const RELEASED_PATCHES = [
   {
+    build: '20261129-laeuf1',
+    date: '2026-11-29',
+    items: [
+      {
+        de: 'Arbeiter laufen: Zwischen Häusern und Betrieben gehen kleine Figuren hin und her, höchstens sechs gleichzeitig. Im Menü unter Einstellungen kannst du sie abschalten.',
+        en: 'Workers walk: small figures go back and forth between houses and workplaces, up to six at a time. You can switch them off under Settings in the menu.',
+      },
+    ],
+  },
+  {
     build: '20261129-bau1',
     date: '2026-11-29',
     items: [

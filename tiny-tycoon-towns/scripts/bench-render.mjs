@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderWorld, setBoardSize } from '../src/world/scene.js';
+import { renderWorld, setBoardSize, stepWalkers } from '../src/world/scene.js';
 import { createTown } from '../src/domain/engine.js';
 import { isUnlocked, sizeOf } from '../src/domain/grid.js';
 
@@ -27,13 +27,18 @@ export function countOps({ mapSize = 10, biome = 'riverlands', seed = 777, zoom 
   // Testgebäude: eine Sägerei (Schornstein) auf der Hall-Nachbarkachel, damit der Rauch gemessen wird.
   const hx = Math.floor(mapSize / 2) - 1;
   s.tiles[`${hx},${hx}`].building = { id: 'sawmill', level: 1 };
+  // Ein Haus daneben, damit es Arbeiter gibt, die laufen.
+  s.tiles[`${hx + 1},${hx}`].building = { id: 'house', level: 1 };
+  s.tiles[`${hx},${hx + 1}`].building = { id: 'house', level: 1 };
   setBoardSize(sizeOf(s));
   const model = {
     state: { ...s, coins: 0 }, data,
     unlocked: (x, y) => isUnlocked(x, y, s.townLevel, data, sizeOf(s)),
     reduceMotion: false, selected: null, hint: null,
   };
-  renderWorld(ctx, { W, H, view: { x: 0, y: 0, zoom }, model, time: 1, day: 1, fx: { items: [] }, hover: null, fancy: fancy ? { water: true, trees: true, shadows: true, dust: true } : { water: false, trees: false, shadows: false, dust: false } });
+  const fx = { items: [], walkers: [] };
+  if (fancy) stepWalkers(fx, 0.5, model, true);
+  renderWorld(ctx, { W, H, view: { x: 0, y: 0, zoom }, model, time: 1, day: 1, fx, hover: null, fancy: fancy ? { water: true, trees: true, shadows: true, dust: true, walkers: true } : { water: false, trees: false, shadows: false, dust: false, walkers: false } });
   return { ops, byName };
 }
 

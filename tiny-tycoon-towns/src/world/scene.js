@@ -1,10 +1,10 @@
 // Weltansicht: Insel im Meer, Kamera, Eingabe, Partikel und Tag-Nacht.
 // renderWorld() zeichnet nur auf einen Kontext und ist deshalb auch ohne Browser prüfbar.
 // createScene() verbindet sie mit einem <canvas> im DOM.
-import { HW, HH, toScreen, toTile, hash } from './iso.js?v=20261129-bau1';
-import { drawTile, drawBuilding, fillPoly, shade, mix, P } from './art.js?v=20261129-bau1';
-import { stageFor } from '../domain/settlement.js?v=20261129-bau1';
-import { hallOf } from '../domain/grid.js?v=20261129-bau1';
+import { HW, HH, toScreen, toTile, hash } from './iso.js?v=20261129-laeuf1';
+import { drawTile, drawBuilding, fillPoly, shade, mix, P } from './art.js?v=20261129-laeuf1';
+import { stageFor } from '../domain/settlement.js?v=20261129-laeuf1';
+import { hallOf } from '../domain/grid.js?v=20261129-laeuf1';
 
 // Spielbares Raster und Rathaus der Stadt, die gerade gezeichnet wird. Mit setBoardSize() gesetzt
 // (Kartengröße je Stadt, siehe src/domain/grid.js). Standard: 10 × 10 wie bisher.
@@ -139,8 +139,61 @@ function seaColors(day) {
   };
 }
 
+// ----- Laufende Arbeiter: kleine Figuren zwischen einem Haus (A) und einem Betrieb (B) -----
+const WALK_MAX = 6;        // höchstens so viele Figuren gleichzeitig (Akku, Rechenzeit)
+const WALK_SPEED = 1 / 3;  // Anteil pro Sekunde: drei Sekunden für eine Strecke
+const WALK_PAUSE = 1.2;    // Sekunden Pause am Ziel
+const WALK_COLORS = ['#3b5bdb', '#c2255c', '#2b8a3e', '#e8590c', '#7048e8', '#1098ad'];
+
+function pickWalker(homes, works, color) {
+  const a = homes[Math.floor(Math.random() * homes.length)];
+  const b = works[Math.floor(Math.random() * works.length)];
+  return { a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, t: 0, pause: Math.random() * 0.8, color };
+}
+
+/** Schritt für die Arbeiter. Ohne Häuser oder Betriebe, oder wenn abgeschaltet, gibt es keine Figuren. */
+export function stepWalkers(fx, dt, model, enabled) {
+  if (!fx.walkers) fx.walkers = [];
+  if (!enabled || !model?.state || model.reduceMotion) { fx.walkers.length = 0; return; }
+  const built = Object.values(model.state.tiles).filter((t) => t.building);
+  const homes = built.filter((t) => t.building.id === 'house');
+  const works = built.filter((t) => t.building.id !== 'house');
+  if (!homes.length || !works.length) { fx.walkers.length = 0; return; }
+  const want = Math.min(WALK_MAX, homes.length);
+  while (fx.walkers.length < want) fx.walkers.push(pickWalker(homes, works, WALK_COLORS[fx.walkers.length % WALK_COLORS.length]));
+  if (fx.walkers.length > want) fx.walkers.length = want;
+  for (const w of fx.walkers) {
+    if (w.pause > 0) { w.pause -= dt; continue; }
+    w.t += dt * WALK_SPEED;
+    if (w.t >= 1) {
+      // Am Ziel: kurz stehen, dann neue Strecke (manchmal andere Häuser und Betriebe).
+      Object.assign(w, pickWalker(homes, works, w.color), { pause: WALK_PAUSE });
+    }
+  }
+}
+
+/** Zeichnet die Figuren. Nur bei ausreichendem Zoom, sonst sind sie kleiner als ein Pixel. */
+function drawWalkers(ctx, fx) {
+  for (const w of fx.walkers ?? []) {
+    const k = w.pause > 0 ? 0 : w.t;
+    const x = w.a.x + (w.b.x - w.a.x) * k;
+    const y = w.a.y + (w.b.y - w.a.y) * k;
+    const p = toScreen(x + 0.5, y + 0.5, 0);
+    const bob = w.pause > 0 ? 0 : Math.abs(Math.sin(w.t * Math.PI * 6)) * 1.5;
+    ctx.fillStyle = '#3a2a1a';
+    ctx.fillRect(p.x - 2.2, p.y - 6 - bob, 1.4, 6);
+    ctx.fillRect(p.x + 0.8, p.y - 6 - bob, 1.4, 6);
+    ctx.fillStyle = w.color;
+    ctx.fillRect(p.x - 2.6, p.y - 11 - bob, 5.2, 6);
+    ctx.fillStyle = '#f2d0a4';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - 13.5 - bob, 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 /** Zeichnet die ganze Szene. view = { x, y, zoom } in Weltpixeln, model = { state, data, selected, unlocked }. */
-export function renderWorld(ctx, { W, H, view, model, time, day, fx, hover, fancy = { water: true, trees: true, shadows: true, dust: true } }) {
+export function renderWorld(ctx, { W, H, view, model, time, day, fx, hover, fancy = { water: true, trees: true, shadows: true, dust: true, walkers: true } }) {
   const night = 1 - day;
   // Meer
   const sea = seaColors(day);
@@ -263,6 +316,8 @@ export function renderWorld(ctx, { W, H, view, model, time, day, fx, hover, fanc
     ctx.fill();
   }
   ctx.restore();
+
+  if (fancy.walkers && fx && view.zoom >= DETAIL_MIN_ZOOM) drawWalkers(ctx, fx);
 
   // Nacht: kühler Schleier über allem
   if (night > 0.02) {

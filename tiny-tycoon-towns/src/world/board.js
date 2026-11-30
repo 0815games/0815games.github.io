@@ -1,10 +1,10 @@
 // DOM-Brücke für die Weltansicht: Canvas, Kamera (Ziehen, Zoom), Tastatur, Animation.
 // Der Spielzustand kommt von außen (main.js). Diese Datei verändert ihn nie.
-import { toScreen } from './iso.js?v=20261129-bau1';
-import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-bau1';
-import { sizeOf } from '../domain/grid.js?v=20261129-bau1';
+import { toScreen } from './iso.js?v=20261129-laeuf1';
+import { renderWorld, pickTile, makeFx, stepFx, stepWalkers, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-laeuf1';
+import { sizeOf } from '../domain/grid.js?v=20261129-laeuf1';
 
-import { currentSettings, fancyFlags } from '../settings.js?v=20261129-bau1';
+import { currentSettings, fancyFlags } from '../settings.js?v=20261129-laeuf1';
 
 const IDLE_MS = 8000;  // Ruhe ab dieser Zeit (ms)
 const IDLE_FPS = 10;   // Bildrate in der Ruhe
@@ -247,6 +247,7 @@ export function createBoard(container, opts) {
     const hasState = !!m.state;
     if (hasState) {
       stepFx(fx, dt, m);
+      stepWalkers(fx, dt, m, currentSettings().walkers);
       produceIcons(fx, dt, m);
       coinGain(fx, dt, 0);
     }

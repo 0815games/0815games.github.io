@@ -1538,3 +1538,17 @@ Ereignis ergänzt.
 - **Nicht im Browser geprüft:** Dämmerung, Funken, Nachtfenster.
 - Versionswechsel: `20261129-ruhe1` → `20261129-bau1`. Stadtchronik DE und EN ergänzt.
 - Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
+
+### TTT-0105 – Laufende Arbeiter (Schritt 1 der Figuren)
+
+- Auftrag des Nutzers: laufende Arbeiter von A nach B, „Stück für Stück“. Bauzeit kommt als eigener, späterer Schritt mit Balance-Prüfung.
+- Umsetzung (`src/world/scene.js`): Figuren laufen von einem Haus zu einem Betrieb (jedes Gebäude außer Haus), stehen am Ziel 1,2 s, dann neue Strecke. Höchstens 6 Figuren (`WALK_MAX`). Zeichnung nur ab Zoom `DETAIL_MIN_ZOOM`, nie bei reduzierter Bewegung.
+- Einstellung (`src/settings.js`, `src/main.js`): „Laufende Arbeiter“ im Dialog, Standard an.
+- Schleife (`src/world/board.js`): `stepWalkers` mit der Einstellung.
+- Kosten: Messung mit zwei Häusern und einem Betrieb: 17.027 Befehle je Bild mit allen Effekten, 16.938 ohne (Mehr 89). Die Figuren kosten nur wenige Befehle je Figur.
+- Tests: 213 von 213 grün (neu: Schalter für Arbeiter). Befehlszählung gemessen.
+- Hinweis: Die Figuren laufen nicht auf Wegen, sondern direkt zwischen den Feldern. Das ist eine bewusste Vereinfachung.
+- **Nicht im Browser geprüft:** Aussehen, Gehtempo, Akku. Bitte auf dem Gerät ansehen.
+- Versionswechsel: `20261129-bau1` → `20261129-laeuf1`. Stadtchronik DE und EN ergänzt.
+- Bauzeit: noch nicht begonnen. Braucht Balance-Simulation und deine Freigabe.
+- Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
