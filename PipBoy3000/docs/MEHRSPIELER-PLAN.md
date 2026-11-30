@@ -137,6 +137,13 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Bedingungen und beide gespeicherten Sitzungsbindungen serverseitig erneut
       prüfen. Missbrauch manipulierter Clients und sichere längere Truppdauer
       sind nicht gelöst. Die Regeln nicht vor Gesamtfertigstellung veröffentlichen.
+      `shared-team-client.mjs` ist ein isolierter, nicht eingebundener Client
+      für Vorschlag, Bestätigung, Ende und lesende Anzeige. Sitzungswechsel
+      werden vor und nach Serverantwort erkannt; ein bereits zugesagter Write
+      wird dadurch nicht rückgängig gemacht. Getrennt gelesene Anzeigefelder
+      sind kein konsistenter Snapshot und keine Autorisierung. Der Client muss
+      vor einem echten Einsatz um Wiederverbindung, Abbruch/Logout, Ablauf und
+      sichere Verknüpfung mit dem Gastübergang ergänzt werden.
       `team-authority.mjs` modelliert alternativ das atomare Reservieren beider
       Accounts, ausdrückliche Gastbestätigung, Verlassen und Ablauf sowie
       Prüfungen von Einladung, Freundschaft, Session und Charakter. Das Modul

@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
 import {normalizeCharacterName, resolveNameClaims} from '../../src/multiplayer/name-lookup.mjs';
 import {createNameMigrationAdapter, stageNameDirectory, auditNameDirectory} from '../../src/multiplayer/name-migration-runner.mjs';
+import {createSharedTeamClient} from '../../src/multiplayer/shared-team-client.mjs';
 import {ref as v10ref, get as v10get, set as v10set} from 'firebase/database';
 
 const require = createRequire(import.meta.url);
@@ -64,6 +65,18 @@ test('zwei echte Firebase-8-Clients: Name, Anfrage, Annahme und Entfernen', {tim
     await limit(b.social.truppReservieren(a.uid));
     assert.equal((await limit(a.social.truppStatus(b.uid,invitation,now))).status,'ready');
     assert.equal((await limit(b.social.truppStatus(a.uid,invitation,now))).status,'ready');
+    // Der experimentelle Client läuft nur im Emulator und verändert keine Welt.
+    const teamA=createSharedTeamClient({db:a.db,auth:a.auth,active:true,myId:a.uid,sessionId:'A'},()=>a.Game.state,b.uid);
+    const teamB=createSharedTeamClient({db:b.db,auth:b.auth,active:true,myId:b.uid,sessionId:'B'},()=>b.Game.state,a.uid);
+    const beforeA=JSON.stringify(a.Game.state), beforeB=JSON.stringify(b.Game.state);
+    await limit(teamA.propose(invitation.expiresAt));
+    const proposal=await limit(teamB.read());
+    assert.equal(proposal.host,a.uid); assert.equal(proposal.status,'waiting');
+    await limit(teamB.accept(proposal));
+    const active=await limit(teamA.read()); assert.equal(active.status,'active');
+    await assert.rejects(limit(teamB.accept(proposal)));
+    await limit(teamB.end(active)); assert.equal((await limit(teamA.read())).status,'ended');
+    assert.equal(JSON.stringify(a.Game.state),beforeA); assert.equal(JSON.stringify(b.Game.state),beforeB);
     await limit(b.social.truppVerlassen());
     assert.equal((await limit(a.social.truppStatus(b.uid,invitation,now))).status,'waiting');
     await limit(a.social.truppVerlassen());
