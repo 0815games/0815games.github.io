@@ -4,6 +4,16 @@
 
 export const RELEASED_PATCHES = [
   {
+    build: '20261129-bauz1',
+    date: '2026-11-29',
+    items: [
+      {
+        de: 'Bauzeit (vorbereitet): Gebäude können später eine Bauzeit bekommen. Im Spiel gilt sie noch nicht, es ändert sich also nichts.',
+        en: 'Construction time (prepared): buildings may get a construction time later. It does not apply in the game yet, so nothing changes.',
+      },
+    ],
+  },
+  {
     build: '20261129-laeuf1',
     date: '2026-11-29',
     items: [

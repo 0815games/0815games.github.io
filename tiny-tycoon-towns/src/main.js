@@ -4,41 +4,41 @@ import {
   createTown, newSeed, chooseBiome, placeBuilding, upgradeBuilding,
   toggleSell, buyOffer, advance, hydrateTown, setTutorialStep, settleConvoyAction,
   plantField, removeField, renewField, setWorkerAssignment, staffing,
-} from './domain/engine.js?v=20261129-laeuf1';
-import { forestHealth, fishStock, fishingGround, soilOf, FULL } from './domain/economy.js?v=20261129-laeuf1';
-import { TERRAINS, conversionCost, convertTerrain } from './domain/engine.js?v=20261129-laeuf1';
+} from './domain/engine.js?v=20261129-bauz1';
+import { forestHealth, fishStock, fishingGround, soilOf, FULL } from './domain/economy.js?v=20261129-bauz1';
+import { TERRAINS, conversionCost, convertTerrain } from './domain/engine.js?v=20261129-bauz1';
 import {
   checkPlacement, placementHint, fieldsOf, plantableNeighbours, fieldSlots,
-} from './domain/placement.js?v=20261129-laeuf1';
-import { startConvoy } from './domain/convoys.js?v=20261129-laeuf1';
-import { tradeFormHtml, convoyListHtml, previewFor } from './trade-ui.js?v=20261129-laeuf1';
+} from './domain/placement.js?v=20261129-bauz1';
+import { startConvoy } from './domain/convoys.js?v=20261129-bauz1';
+import { tradeFormHtml, convoyListHtml, previewFor } from './trade-ui.js?v=20261129-bauz1';
 import {
   productionMultiplier, ratePerMin, buildCost, storageCap, classOf,
-} from './domain/economy.js?v=20261129-laeuf1';
-import { keyOf, inBounds, isUnlocked, gridSize, sizeOf, hallOf, mapSizeFor, START_MAP } from './domain/grid.js?v=20261129-laeuf1';
-import { merchantOffers, localDateKey } from './domain/merchant.js?v=20261129-laeuf1';
-import { RELEASED_PATCHES, OPEN_ITEMS } from './patch-notes.mjs?v=20261129-laeuf1';
+} from './domain/economy.js?v=20261129-bauz1';
+import { keyOf, inBounds, isUnlocked, gridSize, sizeOf, hallOf, mapSizeFor, START_MAP } from './domain/grid.js?v=20261129-bauz1';
+import { merchantOffers, localDateKey } from './domain/merchant.js?v=20261129-bauz1';
+import { RELEASED_PATCHES, OPEN_ITEMS } from './patch-notes.mjs?v=20261129-bauz1';
 import {
   PERKS, canFoundCharter, grantCharters, buyPerk, perkEffect, perkLevel, availableCharters, emptyCharter,
   applyCharterToData, reconcileCrowns,
-} from './domain/charters.js?v=20261129-laeuf1';
+} from './domain/charters.js?v=20261129-bauz1';
 const SEEN_NOTES_KEY = 'ttt:notes-seen';
-import { withTimeout } from './async-util.js?v=20261129-laeuf1';
-import { checkTownName } from './town-names.js?v=20261129-laeuf1';
-import { friendsShell, mountFriends } from './friends-ui.js?v=20261129-laeuf1';
-import { createBoard } from './world/board.js?v=20261129-laeuf1';
-import { createLoginScene } from './world/login-scene.js?v=20261129-laeuf1';
-import { TUTORIAL_STEPS, HELP_SECTIONS, CHECK_LABELS, STATE_TASKS, tutorialResume, tutorialStored } from './tutorial.js?v=20261129-laeuf1';
-import { tutorialSpot, builtSpot } from './domain/tutorialSpot.js?v=20261129-laeuf1';
-import { createVersionUI } from './version-ui.mjs?v=20261129-laeuf1';
-import { startAfkWatch, showAfkOverlay } from './afk.js?v=20261129-laeuf1';
-import { fullResources, fillPercent } from './stock-dock.js?v=20261129-laeuf1';
-import { currentSettings, updateSettings } from './settings.js?v=20261129-laeuf1';
-import { playBuild, playCoin } from './sound.js?v=20261129-laeuf1';
-import { nextRequestToShow, requestBadgeLabel, canShowRequestPopup } from './friend-requests.js?v=20261129-laeuf1';
-import { houseCapacity, staffFactor, tutorialTaskDone } from './domain/settlement.js?v=20261129-laeuf1';
+import { withTimeout } from './async-util.js?v=20261129-bauz1';
+import { checkTownName } from './town-names.js?v=20261129-bauz1';
+import { friendsShell, mountFriends } from './friends-ui.js?v=20261129-bauz1';
+import { createBoard } from './world/board.js?v=20261129-bauz1';
+import { createLoginScene } from './world/login-scene.js?v=20261129-bauz1';
+import { TUTORIAL_STEPS, HELP_SECTIONS, CHECK_LABELS, STATE_TASKS, tutorialResume, tutorialStored } from './tutorial.js?v=20261129-bauz1';
+import { tutorialSpot, builtSpot } from './domain/tutorialSpot.js?v=20261129-bauz1';
+import { createVersionUI } from './version-ui.mjs?v=20261129-bauz1';
+import { startAfkWatch, showAfkOverlay } from './afk.js?v=20261129-bauz1';
+import { fullResources, fillPercent } from './stock-dock.js?v=20261129-bauz1';
+import { currentSettings, updateSettings } from './settings.js?v=20261129-bauz1';
+import { playBuild, playCoin } from './sound.js?v=20261129-bauz1';
+import { nextRequestToShow, requestBadgeLabel, canShowRequestPopup } from './friend-requests.js?v=20261129-bauz1';
+import { houseCapacity, staffFactor, tutorialTaskDone } from './domain/settlement.js?v=20261129-bauz1';
 
-const BUILD = '20261129-laeuf1';
+const BUILD = '20261129-bauz1';
 console.info(`Tiny Tycoon Towns ${BUILD}`);
 const LAST_BIOME_KEY = 'ttt.lastBiome';
 const LOCAL_KEY = (uid) => `ttt.save.v1.${uid}`;
@@ -54,6 +54,7 @@ const MOOD_DE = {
   chatty: 'Eberhard plaudert: Stell dir vor, was ich unterwegs gesehen habe!',
 };
 const ERR_DE = {
+  underConstruction: 'Das Gebäude ist noch im Bau.',
   noPartner: 'Diese Partnerstadt gibt es nicht.',
   badDirection: 'Wähle Verkaufen oder Kaufen.',
   badQuantity: 'Die Menge muss zwischen 10 und 100 liegen.',
@@ -132,7 +133,7 @@ const REMOTE_TIMEOUT_MS = 10_000;
 async function loadData() {
   const names = ['resources', 'biomes', 'buildings', 'economy', 'merchant', 'npcs'];
   const parts = await Promise.all(names.map((n) =>
-    fetch(`data/${n}.json?v=20261129-laeuf1`).then((r) => {
+    fetch(`data/${n}.json?v=20261129-bauz1`).then((r) => {
       if (!r.ok) throw new Error(`data/${n}.json: HTTP ${r.status}`);
       return r.json();
     })));
@@ -142,6 +143,7 @@ async function loadData() {
 function ctx(d = data) {
   return {
     data: d,
+    nowMs: Date.now(),
     dateKey: localDateKey(),
     maxElapsedSec: data.economy.offline.baseCapHours * 3600,
   };
@@ -178,7 +180,7 @@ async function boot() {
   window.addEventListener('offline', updateSync);
 
   try {
-    cloud = await import('./cloud.js?v=20261129-laeuf1');
+    cloud = await import('./cloud.js?v=20261129-bauz1');
   } catch {
     showFatal('Das Konto-System konnte nicht geladen werden. Ohne Anmeldung lässt sich nicht spielen. Bitte Verbindung prüfen und neu laden.');
     return;

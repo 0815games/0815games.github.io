@@ -1552,3 +1552,19 @@ Ereignis ergänzt.
 - Versionswechsel: `20261129-bau1` → `20261129-laeuf1`. Stadtchronik DE und EN ergänzt.
 - Bauzeit: noch nicht begonnen. Braucht Balance-Simulation und deine Freigabe.
 - Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
+
+### TTT-0106 – Bauzeit, Schritt A: Technik mit Wert 0 (keine Verhaltensänderung)
+
+- Auftrag des Nutzers: Bauzeit, „stück für stück“. Dies ist Schritt A: die Technik, ohne dass sich im Spiel etwas ändert.
+- Konfiguration (`data/economy.json`, neuer Block `construction`): `placeSec` = 0, `upgradeSecPerLevel` = 0. Die Werte werden erst in Schritt B festgelegt, nach Simulation.
+- Engine (`src/domain/engine.js`):
+  - `placeBuilding` und `upgradeBuilding` setzen `doneAt`, wenn die Bauzeit größer als 0 ist.
+  - `underConstruction(b, nowMs)` prüft das.
+  - Gebäude im Bau zählen nicht für Arbeiter (`workforce`) und produzieren nicht (`produce`). `advance` gibt den Zeitpunkt weiter.
+  - Aufwerten während des Baus wird abgelehnt (`underConstruction`, Meldung in `ERR_DE`).
+- `src/main.js`: `ctx()` liefert `nowMs`.
+- Tests: `tests/construction.test.mjs` (5 neu): Standard 0 ist sofort fertig, Bauzeit blockiert Produktion, danach produziert es, Aufwerten im Bau abgelehnt, Bauzeit je Stufe. Insgesamt 218 von 218 grün.
+- **Offen (Schritt B):** Zeiten festlegen. Die Balance-Simulation (`scripts/simulate-balance.mjs`) kennt Bauzeiten noch nicht. Sie muss erweitert werden, bevor Werte gesetzt werden. Nicht ohne Freigabe des Nutzers.
+- **Noch nicht sichtbar:** Anzeige „im Bau“ und Baugerüst in der Grafik fehlen ebenfalls.
+- Versionswechsel: `20261129-laeuf1` → `20261129-bauz1`. Stadtchronik DE und EN ergänzt.
+- Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
