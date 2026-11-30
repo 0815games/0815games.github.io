@@ -126,6 +126,16 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Duplikate, Logout, Accountwechsel und belegter Trupp funktionieren.
 - [ ] Getrennte Trupp-/Welt-Sitzung mit klarer Mitgliedschaft und Regeln; kein
       Zugriff Dritter und keine Umgehung der bestehenden Ein-Konto-Sitzung.
+      Labor: `team-authority.mjs` modelliert das atomare Reservieren beider
+      Accounts, ausdrückliche Gastbestätigung, Verlassen und Ablauf sowie
+      Prüfungen von Einladung, Freundschaft, Session und Charakter. Das Modul
+      ist kein Backend und kein Spielzugang. Es setzt eine EINZIGE atomare
+      Transaktion über alle überprüften Daten und vertrauenswürdige Identität
+      und Uhr voraus. Eine Root-Transaktion dient nur der Emulatorerprobung:
+      Größe, Last, Retry-Verhalten, Zugriffsschutz, Zustellung, sichere Presence
+      und echte Backend-Architektur sind vor Einbindung ungeklärt. Jede spätere
+      Weltaktion muss ihre Berechtigung innerhalb derselben atomaren Grenze neu
+      prüfen; eine frühere Zusage ist kein dauerhafter Nachweis.
 - [ ] Gastgeber-Welt als vorübergehende Spielumgebung laden. Die eigene Welt des
       Gastes, Seed, Sektor, Position, erkundete Felder, Kartenänderungen, Dungeon-
       und Lagerzustände gegen Überschreiben schützen. Absturz, Neuladen,

@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – Multiplayer-Vorbereitung
+- [TRUPP-LABOR] Modell für atomare Zweier-Reservierung und Gastbestätigung mit Prüfungen auf Einladung, Sitzung und Charakter. Noch kein Backend, kein Weltbeitritt und keine produktive Truppfreigabe.
 - [SPEICHERSCHUTZ] Die experimentelle Slotbarriere berücksichtigt auch laufende und fehlgeschlagene Löschungen; ein Tombstone oder eine überlappende Speicherung gilt nicht als bestätigter Charakterstand.
 - [TEST] Verzögerte Löschungen, gleichzeitige Saves und Sitzungswechsel automatisiert geprüft. Der sichere Gastweltbeitritt und die Sperrung aller Speicherpfade sind weiterhin nicht integriert.
 
