@@ -1631,12 +1631,12 @@
         if (this._autoNamePending && this._autoNamePending.promise === promise) this._autoNamePending = null;
       }
     },
-    suche: async function(name) {
+    sucheDetail: async function(name) {
       const ctx = this.zugang();
       name = this.namePruefen(name);
       const phase = await this.caseIndexPhase();
       this.nochAktiv(ctx);
-      let uid;
+      let uid, proof = null;
       if (phase !== "ready") {
         uid = (await Network.db.ref(`experimentalSocialNames/${name}/uid`).once("value")).val();
       } else {
@@ -1658,12 +1658,17 @@
           this.nochAktiv(ctx);
           return actual === claim.name;
         });
+        const selected = claims.find((claim) => claim.uid === uid);
+        if (selected) proof = { lookupKey: key, lookupSlot: String(selected.slot), lookupName: selected.name };
       }
       this.nochAktiv(ctx);
       if (!uid) throw new Error("Kein registrierter Charakter mit diesem Namen gefunden.");
       if (uid === ctx.uid) throw new Error("Du kannst dich nicht selbst als Freund hinzufügen.");
       this.paar(ctx.uid, uid);
-      return uid;
+      return { uid, proof };
+    },
+    suche: async function(name) {
+      return (await this.sucheDetail(name)).uid;
     },
     ladePaar: async function(a, b) {
       const path = `experimentalFriendPairs/${this.paar(a, b)}`;
@@ -1674,7 +1679,7 @@
       return Network.db.ref(`experimentalFriendIndex/${owner}/${other}`).set(true);
     },
     sende: async function(name) {
-      const ctx = this.zugang(), other = await this.suche(name);
+      const ctx = this.zugang(), result = await this.sucheDetail(name), other = result.uid;
       const pair = this.paar(ctx.uid, other);
       const vorhanden = await this.ladePaar(ctx.uid, other);
       this.nochAktiv(ctx);
@@ -1682,7 +1687,7 @@
       if (vorhanden.status === "pending") throw new Error(vorhanden.sender === ctx.uid ? "Eine Anfrage an diesen Account ist bereits offen." : "Dieser Account hat dir bereits eine Anfrage gesendet.");
       await this.hinweis(ctx.uid, other);
       this.nochAktiv(ctx);
-      await Network.db.ref(`experimentalFriendPairs/${pair}`).set({ sender: ctx.uid, status: "pending", session: ctx.session });
+      await Network.db.ref(`experimentalFriendPairs/${pair}`).set({ sender: ctx.uid, status: "pending", session: ctx.session, ...result.proof || {} });
       this.nochAktiv(ctx);
       try {
         await this.hinweis(other, ctx.uid);

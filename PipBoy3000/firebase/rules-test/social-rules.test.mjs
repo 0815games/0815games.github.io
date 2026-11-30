@@ -208,3 +208,23 @@ test('Normalisierter Index ist opt-in, nur durch Betreiber freigebbar und an eig
   await assertSucceeds(set(ref(alice,'saves/alice/0'),{_session:'A',playerName:'CORA'}));
   await assertFails(get(ref(bob,'experimentalSocialNameBindings/alice/0')));
 });
+
+test('Bei ready prüft der Server den Namensnachweis genau beim Anfrage-Schreiben', async () => {
+  const admin=env.authenticatedContext('y7leFkzBmqN05Dj5M2f49fP3v0a2').database();
+  await vorbereiten(bob,'bob','B','0','Bea');
+  await assertSucceeds(set(ref(admin,'experimentalSocialCasePhase'),'building'));
+  await assertSucceeds(set(ref(bob,'experimentalSocialNameBindings/bob/0'),'Bea'));
+  await assertSucceeds(set(ref(bob,'experimentalFoldedNames/BEA/bob/0'),'Bea'));
+  await env.withSecurityRulesDisabled(ctx=>set(ref(ctx.database(),'experimentalSocialCasePhase'),'ready'));
+  const path='experimentalFriendPairs/alice/bob';
+  const basic={sender:'alice',status:'pending',session:'A'};
+  const proof={lookupKey:'BEA',lookupSlot:'0',lookupName:'Bea'};
+  await assertFails(set(ref(alice,path),basic));
+  await assertFails(set(ref(alice,path),{...basic,...proof,lookupKey:'FALSCH'}));
+  await assertFails(set(ref(alice,path),{...basic,...proof,lookupSlot:'1'}));
+  await assertSucceeds(set(ref(bob,'saves/bob/0'),{_session:'B',playerName:'Cora'}));
+  await assertFails(set(ref(alice,path),{...basic,...proof}));
+  await assertSucceeds(set(ref(bob,'saves/bob/0'),{_session:'B',playerName:'Bea'}));
+  await assertSucceeds(set(ref(alice,path),{...basic,...proof}));
+  await assertSucceeds(set(ref(bob,path),{sender:'alice',status:'accepted',session:'B'}));
+});

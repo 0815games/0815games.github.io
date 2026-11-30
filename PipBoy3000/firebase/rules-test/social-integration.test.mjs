@@ -121,6 +121,9 @@ test('Normalisierte Suche mit echten Clients erkennt Offline-Namen und Konflikte
     await assert.rejects(limit(a.social.suche('bea')),/Kein registrierter/);
     await env.withSecurityRulesDisabled(ctx=>setPhase(ctx.database(),'ready'));
     assert.equal(await limit(a.social.suche('bEa')),b.uid);
+    await limit(a.social.sende('bEa'));
+    assert.equal((await limit(b.social.liste()))[0].status,'pending');
+    await limit(b.social.entscheide(a.uid,'declined'));
     c=await client('case-search-c','BEA','C'); await limit(c.social.aktiviereName());
     await assert.rejects(limit(a.social.suche('bea')),/mehrdeutig/);
     await assert.rejects(limit(a.social.sende('bea')),/mehrdeutig/);
