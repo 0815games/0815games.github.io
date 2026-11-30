@@ -126,7 +126,18 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Duplikate, Logout, Accountwechsel und belegter Trupp funktionieren.
 - [ ] Getrennte Trupp-/Welt-Sitzung mit klarer Mitgliedschaft und Regeln; kein
       Zugriff Dritter und keine Umgehung der bestehenden Ein-Konto-Sitzung.
-      Labor: `team-authority.mjs` modelliert das atomare Reservieren beider
+      Labor: Die experimentellen Firebase-Regeln enthalten einen gemeinsamen
+      Statusknoten mit Gastgeber-Vorschlag und expliziter Gastbestätigung;
+      gültige gegenseitige Reservierungen, Freundschaft, Einladung und die
+      aktuellen Einzel-Sitzungen werden beim Schreiben geprüft. Sitzungsmarker
+      sind für den anderen Account nicht lesbar. Der Knoten ist nicht mit dem
+      Spiel verbunden und läuft spätestens mit der Testeinladung ab. Seine
+      Anzeige kann nach Ablauf, Widerruf oder Sitzungswechsel veraltet sein und
+      ist kein Berechtigungsnachweis für Weltaktionen: Diese müssten alle
+      Bedingungen und beide gespeicherten Sitzungsbindungen serverseitig erneut
+      prüfen. Missbrauch manipulierter Clients und sichere längere Truppdauer
+      sind nicht gelöst. Die Regeln nicht vor Gesamtfertigstellung veröffentlichen.
+      `team-authority.mjs` modelliert alternativ das atomare Reservieren beider
       Accounts, ausdrückliche Gastbestätigung, Verlassen und Ablauf sowie
       Prüfungen von Einladung, Freundschaft, Session und Charakter. Das Modul
       ist kein Backend und kein Spielzugang. Es setzt eine EINZIGE atomare
