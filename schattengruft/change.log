@@ -1,5 +1,29 @@
 # CHANGELOG – Chroniken der Schattengruft
 
+## v0.10.16 – 2026-11-29 – Bugfix: Ladebildschirm hing fest (Intro-Click-Konflikt)
+
+- **Bugfix – Ladebildschirm hing fest:** Nach der v0.10.15-Konsolidierung blieb
+  das Spiel beim Intro-Ladebildschirm „CHRONIKEN“ hängen, sobald der Nutzer
+  klickte oder gar nicht interagierte. Ursache: `js/systems/character-ui.js` und
+  `js/main.js` steuerten den Intro→Login-Wechsel **parallel**. Der
+  `character-ui.js`-Click-Handler lief in der Capture-Phase und rief
+  `stopImmediatePropagation()`, löste aber nur bei `e.detail === 0` (Tastatur-/
+  Programm-Klick) den Wechsel aus – ein echter Mausklick (`detail === 1`) wurde
+  **gefangen und nie weitergeleitet**, sodass `main.js` seine Maske nie öffnete.
+- **Keep-Observer blockierte den Timer-Pfad:** Zudem verhinderte der
+  `keep()`-MutationObserver in `character-ui.js`, dass `main.js`' Auto-Timer
+  (Ladebalken → 100 %) die Maske nach ~6 s versteckte – er setzte sie sofort
+  wieder sichtbar. Das Spiel war auf beiden Pfades (Klick + Auto-Finish)
+  blockiert.
+- **Lösung:** `character-ui.js` löst den Wechsel nun bei **jedem** Klick aus und
+  beide Finish-Pfade teilen eine gemeinsame `window.__rpgIntroDone`-Flag, die
+  den `keep()`-Observer entschärft. Sowohl Klick- als auch Timer-Pfad führen
+  nun zum Einstieg; das Intro wird nicht mehr vorzeitig ausgeblendet.
+- **Regressionstest:** `tests/intro-click-probe.mjs` prüft mit einem
+  funktionalen DOM-Stub das **real** `character-ui.js`: echter Klick
+  (`detail = 1`) öffnet die Maske, der Timer-Pfad wird nicht rückgängig
+  gemacht, und der Schutz-Observer bleibt ohne Finish aktiv.
+
 ## v0.10.15 – 2026-11-29 – CSS-Konsolidierung: reduzierte-Motion-Blöcke zusammengefasst
 
 - **Konsolidierung der Motion-Reduktion-Blöcke:** Die drei zuvor getrennten
