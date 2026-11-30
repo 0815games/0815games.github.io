@@ -492,6 +492,11 @@ const UI = {
         
         const isNewGame = !saveData;
         Game.init(saveData, null, slotIndex, newName);
+        // Bestehende Online-Charaktere anmelden; neue Charaktere werden nach
+        // ihrer ersten bestätigten Cloud-Speicherung erneut berücksichtigt.
+        if (!isNewGame && window.Social && typeof window.Social.automatischRegistrieren === 'function') {
+            window.Social.automatischRegistrieren().catch(() => {});
+        }
         
         if(this.isMobile() && isNewGame) this.showMobileControlsHint();
         if(typeof Network !== 'undefined') Network.startPresence();
@@ -598,6 +603,13 @@ const UI = {
             } else {
                 if (email.length < 5 || pass.length < 1) throw new Error("Bitte E-Mail und Passwort eingeben");
                 saves = await Network.login(email, pass);
+            }
+            // Auch nicht ausgewählte, bereits gespeicherte Charaktere des
+            // Accounts für die Suche erfassen. Fehler blockieren Login nicht.
+            if (window.Social && typeof window.Social.registriereGespeicherteCharaktere === 'function') {
+                window.Social.registriereGespeicherteCharaktere(saves || {}).then(errors => {
+                    if (errors.length) console.warn('Nicht alle Charaktere konnten für die Freundesuche registriert werden.', errors);
+                }).catch(e => console.warn('Namensregistrierung:', e));
             }
             this.selectedSlot = -1; 
             if(this.renderCharacterSelection) this.renderCharacterSelection(saves || {});

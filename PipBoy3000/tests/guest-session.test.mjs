@@ -56,3 +56,17 @@ test('Charakterwechsel und Tod stoppen die Projektion', async () => {
   await t.begin(make()); await assert.rejects(t.finish({...guest(1),isGameOver:true}),/Charakter gewechselt/);
   assert.equal(t.phase,'failed'); assert.equal(count,2);
 });
+
+test('Ein still inaktiver Adapter darf keinen Beitritt oder Checkpoint bestätigen', async () => {
+  const noFlush = new GuestSaveSession({flush:()=>undefined,write:async()=>{},isCurrent:()=>true});
+  await assert.rejects(noFlush.begin(make()),/Cloud-Bestätigung fehlt/);
+  assert.equal(noFlush.phase,'failed');
+  const noWrite = new GuestSaveSession({flush:async()=>{},write:()=>undefined,isCurrent:()=>true});
+  await assert.rejects(noWrite.begin(make()),/Cloud-Bestätigung fehlt/);
+  assert.equal(noWrite.phase,'failed');
+  let active=true;
+  const disconnect = new GuestSaveSession({flush:async()=>{},write:()=>active ? Promise.resolve() : undefined,isCurrent:()=>true});
+  await disconnect.begin(make()); active=false;
+  await assert.rejects(disconnect.checkpoint(guest(1)),/Cloud-Bestätigung fehlt/);
+  assert.equal(disconnect.phase,'failed');
+});

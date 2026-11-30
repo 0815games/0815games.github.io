@@ -26,7 +26,7 @@ test('Namen aktivieren, auf anderem Account finden und Anfrage annehmen', async 
   await w.Social.aktiviereName();
   asBob(); await w.Social.aktiviereName();
   write('players/alice',{name:'ADA',lastSeen:Date.now()});
-  write('players/bob',{name:'BEA',lastSeen:Date.now()});
+  write('players/bob',{name:'BEA',lastSeen:Date.now(),lvl:12,sector:{x:3,y:4}});
   asAlice(); await w.Social.sende('BEA');
   assert.equal(read('experimentalFriendIndex/bob/alice'), true);
   asBob(); let list = await w.Social.liste();
@@ -34,6 +34,10 @@ test('Namen aktivieren, auf anderem Account finden und Anfrage annehmen', async 
   await w.Social.entscheide('alice','accepted');
   asAlice(); list = await w.Social.liste();
   assert.equal(list[0].status,'accepted'); assert.equal(list[0].name,'BEA');
+  assert.equal(list[0].lvl,12); assert.equal(list[0].sector.x,3); assert.equal(list[0].sector.y,4);
+  write('players/bob',{name:'BOB ZWEI',lastSeen:Date.now(),lvl:2,sector:{x:8,y:9}});
+  list = await w.Social.liste();
+  assert.equal(list[0].name,'BOB ZWEI'); assert.equal(list[0].lvl,2); assert.equal(list[0].sector.x,8);
   await assert.rejects(w.Social.sende('BEA'), /bereits befreundet/);
   await w.Social.entscheide('bob','removed');
   assert.equal((await w.Social.liste()).length,0);
@@ -61,7 +65,7 @@ test('Sitzungswechsel während Namenssuche stoppt den Vorgang', async () => {
 test('Pip-Boy-Ansicht zeigt Daten als Text und reagiert auf Anfragen', async () => {
   const {w,dom} = setup();
   w.document.body.innerHTML = readFileSync(root + 'templates/friends.html','utf8');
-  w.Social.liste = async () => [{uid:'bob',sender:'bob',status:'pending',name:'<img src=x onerror=alert(1)>',online:true}];
+  w.Social.liste = async () => [{uid:'bob',sender:'bob',status:'pending',name:'<img src=x onerror=alert(1)>',online:true,lvl:7,sector:{x:2,y:3}}];
   let decision;
   w.Social.entscheide = async (_uid, status) => {decision=status;};
   w.UI.renderFriends();
@@ -69,6 +73,7 @@ test('Pip-Boy-Ansicht zeigt Daten als Text und reagiert auf Anfragen', async () 
   const list = w.document.getElementById('friends-list');
   assert.equal(list.querySelector('img'),null);
   assert.match(list.textContent, /FREUNDSCHAFTSANFRAGE/);
+  assert.match(list.textContent, /LEVEL 7 · SEKTOR \[2, 3\]/);
   [...list.querySelectorAll('button')].find(b=>b.textContent==='ANNEHMEN').click();
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(decision,'accepted');
@@ -301,5 +306,104 @@ test('Reservierung bleibt auch nach Einladungsende löschbar und Logout gibt bek
   w.Social._teamReservation={uid:'alice',session:'A',peer:'bob',until};
   await w.Social.truppBeimLogoutFreigeben();
   assert.equal(read('experimentalTeamLeases/alice/state'),'released'); assert.equal(w.Social._teamReservation,null);
+  dom.window.close();
+});
+
+test('Automatische Registrierung folgt bestätigtem Save und registriert Charakterwechsel', async () => {
+  const {w,dom,read,write} = setup();
+  await w.Network.saveToSlot(0,w.Game.state);
+  await new Promise(resolve=>setTimeout(resolve,10));
+  assert.equal(read('experimentalSocialNames/ADA/uid'),'alice');
+  w.Game.state = {playerName:'CORA',saveSlot:1,view:'friends',isGameOver:false};
+  write('saves/alice/1',{playerName:'CORA'});
+  await w.Network.saveToSlot(1,w.Game.state);
+  await new Promise(resolve=>setTimeout(resolve,10));
+  assert.equal(read('experimentalSocialNames/CORA/uid'),'alice');
+  dom.window.close();
+});
+
+test('Fehlgeschlagener Save und Charakterwechsel vor Bestätigung registrieren nicht', async () => {
+  const {w,dom,read} = setup(); const original=w.Network.db.ref;
+  let resolveSave, rejectSave;
+  w.Network.db.ref = path => path === 'saves/alice/0' ? {set:()=>new Promise((resolve,reject)=>{resolveSave=resolve;rejectSave=reject;})} : original(path);
+  const save=w.Network.saveToSlot(0,w.Game.state); rejectSave(new Error('offline')); await assert.rejects(save);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(read('experimentalSocialNames/ADA/uid'),null);
+  const second=w.Network.saveToSlot(0,w.Game.state);
+  w.Game.state = {playerName:'CORA',saveSlot:1,view:'friends',isGameOver:false}; resolveSave(); await second;
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(read('experimentalSocialNames/ADA/uid'),null);
+  dom.window.close();
+});
+
+test('Registrierung bricht bei geändertem Charakter während des Lesens ab', async () => {
+  const {w,dom,read} = setup(); const original=w.Network.db.ref; let resolve;
+  w.Network.db.ref = path => path === 'saves/alice/0' ? {once:()=>new Promise(r=>{resolve=r;})} : original(path);
+  const p=w.Social.automatischRegistrieren();
+  w.Game.state.playerName='CORA'; resolve({val:()=>({playerName:'ADA'})});
+  await assert.rejects(p,/Charakter geändert/);
+  assert.equal(read('experimentalSocialNames/ADA/uid'),null);
+  dom.window.close();
+});
+
+test('Abgelehnte automatische Registrierung kann später erneut versucht werden', async () => {
+  const {w,dom,read} = setup(); const original=w.Network.db.ref; let attempts=0;
+  w.Network.db.ref = path => path === 'experimentalSocialNames/ADA'
+    ? {set:async value=>{if (++attempts === 1) throw new Error('permission denied'); await original(path).set(value);}}
+    : original(path);
+  await assert.rejects(w.Social.automatischRegistrieren(),/permission denied/);
+  assert.equal(read('experimentalSocialNames/ADA/uid'),null);
+  await w.Social.automatischRegistrieren();
+  assert.equal(read('experimentalSocialNames/ADA/uid'),'alice');
+  await w.Social.automatischRegistrieren(); assert.equal(attempts,2);
+  dom.window.close();
+});
+
+test('Alle gespeicherten Charaktere finden denselben Account auch ohne Presence', async () => {
+  const {w,dom,read,write,asBob,asAlice} = setup();
+  write('saves/bob/1',{playerName:'CORA'});
+  asBob();
+  assert.equal((await w.Social.registriereGespeicherteCharaktere({0:{playerName:'BEA'},1:{playerName:'CORA'},2:{_deleted:true}})).length,0);
+  asAlice();
+  assert.equal(await w.Social.suche('BEA'),'bob');
+  assert.equal(await w.Social.suche('CORA'),'bob');
+  await w.Social.sende('CORA');
+  assert.equal(read('experimentalFriendIndex/bob/alice'),true);
+  asBob(); await w.Social.entscheide('alice','accepted');
+  asAlice(); await assert.rejects(w.Social.sende('BEA'),/bereits befreundet/);
+  const list=await w.Social.liste(); assert.equal(list.length,1); assert.equal(list[0].online,false);
+  dom.window.close();
+});
+
+test('Migration überspringt ungültige Slots und verarbeitet nach einem Konflikt weitere Namen', async () => {
+  const {w,dom,read} = setup(); const original=w.Network.db.ref;
+  w.Network.db.ref = path => path === 'experimentalSocialNames/BEA' ? {set:async()=>{throw new Error('permission denied');}} : original(path);
+  const errors=await w.Social.registriereGespeicherteCharaktere({0:{playerName:'BEA'},1:{playerName:'CORA'},2:{playerName:'AB.C'},3:{_deleted:true}});
+  assert.equal(errors.length,2); assert.equal(read('experimentalSocialNames/BEA/uid'),null);
+  assert.equal(read('experimentalSocialNames/CORA/uid'),'alice');
+  dom.window.close();
+});
+
+test('Migration beendet weitere Registrierung nach Sitzungswechsel', async () => {
+  const {w,dom,read} = setup(); const original=w.Network.db.ref; let finish;
+  w.Network.db.ref = path => path === 'experimentalSocialNames/ADA' ? {set:()=>new Promise(r=>{finish=r;})} : original(path);
+  const p=w.Social.registriereGespeicherteCharaktere({0:{playerName:'ADA'},1:{playerName:'CORA'}});
+  w.Network.sessionId='NEU'; finish(); await assert.rejects(p,/Sitzung geändert/);
+  assert.equal(read('experimentalSocialNames/CORA/uid'),null);
+  dom.window.close();
+});
+
+test('Bestätigter Save versucht die Anmeldung nach einem noch laufenden fehlgeschlagenen Versuch erneut', async () => {
+  const {w,dom,read} = setup(); const original=w.Network.db.ref; let failFirst, attempts=0;
+  w.Network.db.ref = path => path === 'experimentalSocialNames/ADA' ? {set(value) {
+    if (++attempts === 1) return new Promise((_,reject)=>{failFirst=reject;});
+    return original(path).set(value);
+  }} : original(path);
+  const first=w.Social.automatischRegistrieren();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  const second=w.Social.automatischRegistrieren();
+  failFirst(new Error('noch nicht gespeichert'));
+  await assert.rejects(first,/noch nicht gespeichert/); await second;
+  assert.equal(attempts,2); assert.equal(read('experimentalSocialNames/ADA/uid'),'alice');
   dom.window.close();
 });

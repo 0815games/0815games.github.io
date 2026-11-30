@@ -164,3 +164,19 @@ test('Paarindex ist nur ein Hinweis: eigene Liste lesbar, fremde Einträge nur b
   await assertFails(set(ref(mallory,'experimentalFriendIndex/bob/alice'), true));
   await assertFails(remove(ref(alice,'experimentalFriendIndex/bob/alice')));
 });
+
+test('Offline-Charaktere mehrerer Slots sind auffindbar und eine Anfrage bindet Accounts', async () => {
+  await vorbereiten(bob,'bob','B','0','BEA');
+  await vorbereiten(bob,'bob','B','1','CORA');
+  await assertSucceeds(set(ref(bob,'experimentalSocialNames/BEA'),profile('bob','0','B')));
+  await assertSucceeds(set(ref(bob,'experimentalSocialNames/CORA'),profile('bob','1','B')));
+  // Keine Presence und keine laufende Sitzung des Empfängers erforderlich.
+  await assertSucceeds(remove(ref(bob,'sessions/bob')));
+  assert.equal((await assertSucceeds(get(ref(alice,'experimentalSocialNames/BEA/uid')))).val(),'bob');
+  assert.equal((await assertSucceeds(get(ref(alice,'experimentalSocialNames/CORA/uid')))).val(),'bob');
+  await assertSucceeds(set(ref(alice,pair),beziehung('alice','pending')));
+  await assertSucceeds(set(ref(alice,'experimentalFriendIndex/bob/alice'),true));
+  await assertSucceeds(set(ref(bob,'sessions/bob'),session('B2')));
+  await assertSucceeds(set(ref(bob,pair),{sender:'alice',status:'accepted',session:'B2'}));
+  assert.equal(await statusVon(alice),'accepted');
+});

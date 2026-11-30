@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v14.0.47 (Freunde und Charaktere, 2026-11-24)
+- [FREUNDE] Registrierung der gespeicherten Charaktere beim Login und nach bestätigtem Cloud-Save vorbereitet; die accountgebundene Freundschaft und Offline-Anfragen bleiben erhalten. Bestehende Accounts müssen sich anmelden; bei Konflikten erneute Registrierung versuchen.
+- [ANZEIGE] Freundesliste zeigt verfügbare Level und Sektoren aus der zuletzt gemeldeten Presence. Diese kann offline veraltet sein.
+- [VORARBEIT] Gast-Speicherbarriere und sitzungsgebundener Laboradapter samt Tests. Kein integrierter Weltbeitritt.
+- [OFFEN] Namenskonflikte und schreibungsunabhängige Suche, gemeinsame Welt und Kampf sowie Geräteabnahme fehlen weiterhin.
+
 ## v14.0.46 (Zweiertrupp-Reservierung testen, 2026-11-24)
 - [BETA] Beide Freunde können nach einer bestätigten Test-Einladung ihre Teilnahme befristet reservieren. Pro Account lässt die Datenbank nur eine aktive Reservierung zu; beide passenden Reservierungen werden angezeigt.
 - [SICHERHEIT] Ablaufen, Freigabe und Sitzungswechsel durch Firebase-Regeln geschützt. Abmelden versucht die eigene Reservierung freizugeben; bei Verbindungsproblemen läuft sie spätestens mit der Einladung aus. Aktualisierte Regeln separat veröffentlichen.

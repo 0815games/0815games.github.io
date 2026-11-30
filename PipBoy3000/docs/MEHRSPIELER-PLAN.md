@@ -61,9 +61,22 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       derzeit darf jeder angemeldete Account dort schreiben. Kollisionen,
       gleichzeitige Reservierung, Namen mit Sonderzeichen und bereits existierende
       Spielstände behandeln. Keine Zuordnung über frei manipulierbare Fremddaten.
-- [ ] Beta-Suche für Namenskonflikte und Sonderzeichen sowie Wiederherstellung
-      veralteter Reservierungen härten; missbräuchliche Registrierung und
-      Rate-Limits vor produktiver Freigabe lösen.
+- [ ] Automatische Registrierung nach bestätigtem Online-Save und beim Laden
+      eines bestehenden Charakters ist im Client vorbereitet. Bei Anmeldung
+      werden außerdem alle vorhandenen Slots zur Registrierung eingereicht;
+      ältere Accounts müssen dafür mindestens einmal angemeldet sein. Registrierte
+      Namen bleiben auch offline suchbar, und Anfragen gelten dem Account.
+      Konflikte, Retry, Offline-Anfragen, bestehende Accounts und Charakterwechsel
+      mit Firebase-Emulator und echten Geräten prüfen. Manuelle Registrierung
+      bleibt als Diagnose/Fallback. Suche
+      unabhängig von Groß-/Kleinschreibung gestalten; bestehende Namen, die sich
+      nur in der Schreibweise unterscheiden, dürfen nicht stillschweigend einem
+      falschen Account zugeordnet werden. Migration, Kollisionen, Sonderzeichen
+      und veraltete Reservierungen einschließlich Regeln und Emulator-Tests lösen.
+      Missbräuchliche Registrierung und Rate-Limits vor Freigabe lösen.
+- [ ] Anzeige des aktiven Charakters mit Level und Sektor bei Wechsel, Offline,
+      veralteter Presence und fehlenden Daten auf echten Geräten prüfen; Presence
+      ist derzeit öffentlich lesbar und kann bis zu zwei Minuten nachlaufen.
 - [ ] Account-/Charakterwechsel, Logout und verwaiste Presence mit zwei echten
       Geräten prüfen. Online-Status derzeit nur näherungsweise (bis zu zwei
       Minuten Verzögerung) und nur bei geöffnetem Menü regelmäßig aktualisiert; Datenschutz und gewünschte
@@ -161,10 +174,18 @@ geordnet geschrieben. Bei Fehlern oder Sitzungswechsel wird der Ablauf gestoppt.
 Der Emulator-Test verwendet echte Firebase-8-Clients und prüft einen Reload und
 Ablehnung einer alten Sitzung durch die vorhandenen Regeln. Die Tests ersetzen
 keine Einbindung: Während des Übergangs müssen alle Spielaktionen und anderen
-Speicherpfade gesperrt sein. Der echte Adapter muss einen zuverlässigen Flush
-mit Fehlerbehandlung liefern; `pendingSaves` allein beweist dies bisher nicht,
-weil fehlgeschlagene Operationen nach ihrem Abschluss daraus entfernt werden.
-Ein nicht bestätigter letzter Fortschritt kann bei einem Absturz verloren gehen;
+Speicherpfade gesperrt sein. Der Cloud-Adapter enthält eine experimentelle
+`flushSavesForSlot`-Barriere, die offene Schreibvorgänge und abgeschlossene
+Fehler je Account, Sitzung und Slot verfolgt. Sie setzt voraus, dass der
+Aufrufer neue Spielaktionen und Speicheroperationen während des Übergangs
+unterbindet; diese Sperre ist noch nicht im Spiel eingebunden. Unit-Tests prüfen
+auch einen konkurrierenden Save und den Sitzungswechsel; der Emulator-Test mit
+dem echten Adapter und weitere Prüfungen der Firebase-Schreibreihenfolge stehen
+noch aus. Ein isolierter Laboradapter bindet die Speicherprüfung an Account,
+Session, Slot und Charakternamen und bricht bei Wechsel oder Tod ab; er ist
+nicht in den Spielablauf eingebunden und ersetzt keine serverseitige Prüfung.
+`pendingSaves` allein reicht nicht als Fehlernachweis. Ein nicht
+bestätigter letzter Fortschritt kann bei einem Absturz verloren gehen;
 das Protokoll darf daher noch nicht als vollständig absturzsicher gelten.
 
 Das Spiel zeigt eingehende Test-Einladungen während einer aktiven Online-

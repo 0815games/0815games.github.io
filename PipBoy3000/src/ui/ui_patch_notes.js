@@ -33,6 +33,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.47',
+    datum: '2026-11-24',
+    title: 'Freunde und Charaktere',
+    punkte: [
+      'Gespeicherte Charaktere werden beim Anmelden und nach bestätigtem Online-Speichern automatisch für die Freundesuche registriert. Bestehende Accounts müssen sich dafür einmal anmelden; bei Problemen kann die Registrierung erneut versucht werden.',
+      'Die Freundesliste zeigt, soweit verfügbar, Level und Sektor des zuletzt gemeldeten Charakters. Freundschaft und Offline-Anfragen gelten dem Account.',
+      'Namenskonflikte und Suche unabhängig von Groß- und Kleinschreibung bleiben offen. Ein gemeinsamer Weltbeitritt oder Kampf ist noch nicht enthalten.'
+    ]
+  },
+  {
     version: '14.0.46',
     datum: '2026-11-24',
     title: 'Zweiertrupp-Reservierung testen',

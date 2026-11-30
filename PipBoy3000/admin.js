@@ -454,6 +454,11 @@
     sessionListener: null,
     sessionLost: false,
     pendingSaves: /* @__PURE__ */ new Set(),
+    // Für eine spätere sichere Gastwelt: Abschluss und Fehler jedes Cloud-
+    // Saves werden bis zu einem nachfolgenden bestätigten Save gemerkt.
+    pendingSaveMeta: /* @__PURE__ */ new Map(),
+    saveRevision: 0,
+    saveOutcomes: /* @__PURE__ */ new Map(),
     config: {
       apiKey: "AIzaSyCgSK4nJ3QOVMBd7m9RSmURflSRWN4ejBY",
       authDomain: "pipboy-rpg.firebaseapp.com",
@@ -646,18 +651,67 @@
       return list;
     },
     saveToSlot: function(slotIndex, gameState) {
-      if (!this.active || !this.myId || !this.sessionId || !this.auth.currentUser) return;
-      const saveObj = JSON.parse(JSON.stringify(gameState));
-      saveObj._userEmail = this.auth.currentUser.email || null;
-      saveObj._lastSeen = Date.now();
-      saveObj._session = this.sessionId;
-      const operation = this.db.ref(`saves/${this.myId}/${slotIndex}`).set(saveObj);
+      if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId) return;
+      const uid = this.myId, session = this.sessionId;
+      const key = JSON.stringify([uid, session, String(slotIndex)]);
+      const seq = ++this.saveRevision;
+      const outcome = this.saveOutcomes.get(key) || { started: 0, ok: 0, failed: 0 };
+      outcome.started = seq;
+      this.saveOutcomes.set(key, outcome);
+      let saveObj;
+      try {
+        saveObj = JSON.parse(JSON.stringify(gameState));
+        saveObj._userEmail = this.auth.currentUser.email || null;
+        saveObj._lastSeen = Date.now();
+        saveObj._session = session;
+      } catch (e) {
+        outcome.failed = Math.max(outcome.failed, seq);
+        throw e;
+      }
+      let operation;
+      try {
+        operation = this.db.ref(`saves/${uid}/${slotIndex}`).set(saveObj);
+      } catch (e) {
+        outcome.failed = Math.max(outcome.failed, seq);
+        throw e;
+      }
       this.pendingSaves.add(operation);
-      operation.catch((e) => {
+      this.pendingSaveMeta.set(operation, { key, seq });
+      operation.then(() => {
+        outcome.ok = Math.max(outcome.ok, seq);
+        const state = window.Game && window.Game.state;
+        if (this.active && this.myId === uid && this.sessionId === session && this.auth && this.auth.currentUser && this.auth.currentUser.uid === uid && state && !state.isGameOver && String(state.saveSlot) === String(slotIndex) && state.playerName === saveObj.playerName && window.Social && typeof window.Social.automatischRegistrieren === "function") {
+          window.Social.automatischRegistrieren().catch((e) => console.warn("Namensregistrierung:", e));
+        }
+      }, (e) => {
+        outcome.failed = Math.max(outcome.failed, seq);
         console.error("Save Error:", e);
         if (typeof UI !== "undefined" && UI.log) UI.log("CLOUD-SPEICHERN FEHLGESCHLAGEN", "text-red-500");
-      }).finally(() => this.pendingSaves.delete(operation));
+      }).finally(() => {
+        this.pendingSaves.delete(operation);
+        this.pendingSaveMeta.delete(operation);
+      });
       return operation;
+    },
+    // Barriere für einen einzelnen Account/Slot und dessen aktuelle Sitzung.
+    // Der Aufrufer muss währenddessen Aktionen und neue Saves unterbinden:
+    // falls trotzdem ein neuer Schreibvorgang beginnt, schlägt die Barriere fehl.
+    // Ein bereits abgeschlossener Fehler bleibt relevant, bis ein späterer Save
+    // desselben Slots bestätigt wurde. Ein lokaler Cache zählt nicht als Erfolg.
+    flushSavesForSlot: async function(slotIndex) {
+      if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId)
+        throw new Error("Keine aktive Online-Sitzung.");
+      const uid = this.myId, session = this.sessionId;
+      const key = JSON.stringify([uid, session, String(slotIndex)]);
+      const outcome = this.saveOutcomes.get(key) || { started: 0, ok: 0, failed: 0 };
+      const revision = outcome.started;
+      const pending = [...this.pendingSaveMeta.entries()].filter(([, meta]) => meta.key === key).map(([promise]) => promise);
+      await Promise.allSettled(pending);
+      if (!this.active || this.myId !== uid || this.sessionId !== session || !this.auth.currentUser || this.auth.currentUser.uid !== uid)
+        throw new Error("Sitzung während des Speicherns geändert.");
+      if ((this.saveOutcomes.get(key) || outcome).started !== revision)
+        throw new Error("Während der Speicherprüfung wurde erneut gespeichert.");
+      if (outcome.failed > outcome.ok) throw new Error("Cloud-Speicherung nicht bestätigt. Bitte erneut speichern.");
     },
     // Ein Tombstone trägt den Sitzungsmarker; ein direktes remove könnte nicht
     // mit newData geprüft werden und wäre für einen verdrängten Client unsicher.
@@ -679,7 +733,7 @@
     },
     save: function(gameState) {
       if (typeof Game !== "undefined" && Game.state && Game.state.saveSlot !== void 0) {
-        this.saveToSlot(Game.state.saveSlot, gameState);
+        return this.saveToSlot(Game.state.saveSlot, gameState);
       } else {
         console.error("No Save Slot defined!");
       }
