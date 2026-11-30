@@ -8,7 +8,7 @@
   const key = 'pipboy-freunde-demo-v1';
   let user = 'alice';
   const names = {alice:'ADA', bob:'BEA'};
-  const read = () => { try { return JSON.parse(localStorage.getItem(key)) || {registered:{},pair:null}; } catch (_) { return {registered:{},pair:null}; } };
+  const read = () => { try { return JSON.parse(localStorage.getItem(key)) || {registered:{alice:true,bob:true},pair:null}; } catch (_) { return {registered:{alice:true,bob:true},pair:null}; } };
   const save = data => localStorage.setItem(key, JSON.stringify(data));
   window.Game = {state:{view:'friends'}};
   window.Network = {myId:user};

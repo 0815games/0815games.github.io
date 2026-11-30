@@ -4,20 +4,16 @@
         <button type="button" class="action-button" onclick="UI.switchView('map')">ZURÜCK</button>
     </header>
     <p class="text-sm text-green-300">Gespeicherte Charaktere werden automatisch für die Namenssuche registriert. Eine Freundschaft gilt für den Account, auch wenn gerade ein anderer Charakter gespielt wird. Anfragen sind auch an Offline-Accounts möglich. Einladungen öffnen noch keine gemeinsame Welt. Namen sind in dieser Testversion noch nicht gegen absichtliche Manipulation geschützt.</p>
-    <div class="border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-center">
-        <button type="button" id="friends-register" class="action-button">REGISTRIERUNG ERNEUT VERSUCHEN</button>
-        <span class="text-xs text-green-300">Bei Problemen erneut versuchen. Die Suche benötigt derzeit die genaue Schreibweise.</span>
-    </div>
+    <p id="friends-registration-error" hidden role="status" class="text-xs text-yellow-400 border border-yellow-700 p-2"></p>
     <form id="friends-search" class="border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-end">
         <label class="flex-1 min-w-[12rem] text-sm">CHARAKTERNAME
             <input id="friends-name" type="text" maxlength="80" autocomplete="off" required class="w-full bg-black border border-green-600 text-green-300 p-2 mt-1" placeholder="Exakter Name">
         </label>
         <button type="submit" class="action-button">ANFRAGE SENDEN</button>
     </form>
-    <p class="text-xs text-yellow-400 border border-yellow-700 p-2">EINLADUNGSTEST: Nach Zusage wird der sichtbare Kartenausschnitt des Einladenden vorübergehend geteilt. Nur Vorschau, kein Weltbeitritt. Test-Einladung und Truppreservierung laufen nach spätestens 90 Sekunden ab. Beide müssen selbst reservieren; dies öffnet noch keine gemeinsame Welt. Diese Ansicht aktualisiert sich alle 10 Sekunden; AKTUALISIEREN prüft sofort.</p>
+    <p class="text-xs text-yellow-400 border border-yellow-700 p-2">EINLADUNGSTEST: Nach Zusage wird der sichtbare Kartenausschnitt des Einladenden vorübergehend geteilt. Nur Vorschau, kein Weltbeitritt. Test-Einladung und Truppreservierung laufen nach spätestens 90 Sekunden ab. Beide müssen selbst reservieren; dies öffnet noch keine gemeinsame Welt. Diese Ansicht aktualisiert sich alle 10 Sekunden automatisch.</p>
     <div class="flex items-center justify-between gap-2 border-b border-green-800 pb-2">
         <h2 class="font-bold text-yellow-400">ANFRAGEN &amp; FREUNDE</h2>
-        <button type="button" id="friends-refresh" class="action-button">AKTUALISIEREN</button>
     </div>
     <p id="friends-message" role="status" aria-live="polite" class="text-sm text-green-300"></p>
     <div id="friends-team-active" hidden class="border border-yellow-700 p-2 text-xs text-yellow-400">Eine Trupp-Testreservierung ist aktiv. <button type="button" id="friends-team-release" class="action-button text-sm">RESERVIERUNG LÖSEN</button></div>

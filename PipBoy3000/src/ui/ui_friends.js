@@ -1,14 +1,17 @@
 // UI der Freundschafts-Beta. Fremde Daten werden ausschließlich als Text
 // eingesetzt; Spiel- und Firebase-Berechtigung bleiben unabhängig von der UI.
 Object.assign(UI, {
-    socialNoticeAnzeige: function(anzahl) {
+    socialNoticeAnzeige: function(anzahl, anfragen = 0) {
         const badge = document.getElementById('friend-notice');
         const menu = document.getElementById('friend-notice-menu');
         const toggle = document.getElementById('btn-menu-toggle');
-        if (badge) badge.hidden = !anzahl;
-        if (menu) { menu.hidden = !anzahl; menu.textContent = anzahl === 1 ? 'TEST-EINLADUNG!' : `${anzahl} TEST-EINLADUNGEN!`; }
+        const parts = [];
+        if (anfragen) parts.push(`${anfragen} Freundschaftsanfrage${anfragen === 1 ? '' : 'n'}`);
+        if (anzahl) parts.push(`${anzahl} offene Test-Einladung${anzahl === 1 ? '' : 'en'}`);
+        if (badge) badge.hidden = !parts.length;
+        if (menu) { menu.hidden = !parts.length; menu.textContent = parts.join(' · ').toUpperCase(); }
         if (toggle) {
-            const label = anzahl ? `Menü öffnen – ${anzahl} offene Test-Einladung${anzahl === 1 ? '' : 'en'}` : 'Menü öffnen';
+            const label = parts.length ? `Menü öffnen – ${parts.join(' · ')}` : 'Menü öffnen';
             toggle.setAttribute('aria-label', label); toggle.title = label;
         }
     },
@@ -16,38 +19,103 @@ Object.assign(UI, {
         if (this._socialNoticeStop) this._socialNoticeStop();
         this._socialNoticeStop = null;
         this.socialNoticeAnzeige(0);
+        const popup = document.getElementById('social-popup');
+        if (popup) popup.hidden = true;
     },
     startSocialNotice: function() {
         this.stopSocialNotice();
         let ctx;
         try { ctx = Social.zugang(); } catch (_) { return; }
-        let stopped = false, pending = false;
+        let stopped = false, pending = false, actionBusy = false, dismissed = '';
+        const popup = document.getElementById('social-popup');
+        const popupText = document.getElementById('social-popup-text');
+        const popupError = document.getElementById('social-popup-error');
+        const close = document.getElementById('social-popup-close');
+        const open = document.getElementById('social-popup-open');
+        const accept = document.getElementById('social-popup-accept');
+        const reject = document.getElementById('social-popup-reject');
+        let currentSignature = '', currentAction = null;
+        if (close) close.onclick = () => { dismissed = currentSignature; if (popup) popup.hidden = true; };
+        if (open) open.onclick = () => {
+            dismissed = currentSignature;
+            if (popup) popup.hidden = true;
+            if (valid() && Game.state.view === 'map' && !Game.state.inDialog) this.switchView('friends');
+        };
         const valid = () => {
             if (stopped || !Game.state || Game.state.isGameOver) return false;
             try { Social.nochAktiv(ctx); return true; } catch (_) { return false; }
         };
+        const decide = async status => {
+            if (actionBusy || !currentAction || !valid() || !popup || popup.hidden || Game.state.view !== 'map' || Game.state.inDialog) return;
+            const action = currentAction;
+            let success = false;
+            actionBusy = true;
+            if (accept) accept.disabled = true;
+            if (reject) reject.disabled = true;
+            if (popupError) popupError.hidden = true;
+            try {
+                if (action.kind === 'friend') await Social.entscheide(action.uid, status);
+                else await Social.einladungEntscheiden(action.uid, status, action.invite);
+                success = true;
+                if (valid()) { popup.hidden = true; currentAction = null; }
+            } catch (_) {
+                if (valid() && popupError) {
+                    popupError.textContent = 'Anfrage konnte nicht beantwortet werden. Bitte Verbindung und aktuellen Status prüfen.';
+                    popupError.hidden = false;
+                }
+            } finally {
+                actionBusy = false;
+                if (accept) accept.disabled = false;
+                if (reject) reject.disabled = false;
+            }
+            if (success && valid()) await check();
+        };
+        if (accept) accept.onclick = () => decide('accepted');
+        if (reject) reject.onclick = () => decide('declined');
         const check = async () => {
             if (!valid()) { if (!stopped) this.stopSocialNotice(); return; }
-            if (pending) return;
+            if (pending || actionBusy) return;
             pending = true;
             try {
                 const connected = (await Network.db.ref('.info/connected').once('value')).val();
                 if (!valid()) return;
-                if (connected !== true) { this.socialNoticeAnzeige(0); return; }
+                if (connected !== true) { this.socialNoticeAnzeige(0); if (popup) popup.hidden = true; return; }
                 const friends = await Social.liste();
-                const now = await Social.serverZeit(ctx);
-                const accepted = friends.filter(f => f.status === 'accepted');
-                const invitations = await Promise.all(accepted.map(f => Social.einladungLaden(f.uid)));
                 if (!valid()) return;
-                const count = invitations.filter((i, index) => i.status === 'pending' &&
-                    i.sender === accepted[index].uid && Number.isFinite(i.expiresAt) && i.expiresAt > now).length;
-                this.socialNoticeAnzeige(count);
+                const requests = friends.filter(f => f.status === 'pending' && f.sender !== ctx.uid);
+                // Eine fehlende Serverzeit oder einzelne nicht lesbare Einladung
+                // darf Freundschaftsanfragen nicht unsichtbar machen.
+                const now = await Social.serverZeit(ctx).catch(() => null);
+                const accepted = friends.filter(f => f.status === 'accepted');
+                const invitations = await Promise.all(accepted.map(f => Social.einladungLaden(f.uid).catch(() => null)));
+                if (!valid() || actionBusy) return;
+                const incoming = invitations.map((i, index) => ({invite:i, friend:accepted[index]})).filter(({invite:i, friend}) =>
+                    now !== null && i && i.status === 'pending' && i.sender === friend.uid && Number.isFinite(i.expiresAt) && i.expiresAt > now);
+                const count = incoming.length;
+                this.socialNoticeAnzeige(count, requests.length);
+                const nextSignature = JSON.stringify([requests.map(f => f.uid).sort(), incoming.map(({friend,invite}) => `${friend.uid}:${invite.expiresAt}`).sort()]);
+                if (popupError && nextSignature !== currentSignature) popupError.hidden = true;
+                currentSignature = nextSignature;
+                currentAction = requests.length + count === 1
+                    ? (requests.length ? {kind:'friend',uid:requests[0].uid} : {kind:'invite',uid:incoming[0].friend.uid,invite:incoming[0].invite}) : null;
+                if (accept) accept.hidden = !currentAction;
+                if (reject) reject.hidden = !currentAction;
+                if (!requests.length && !count) { dismissed = ''; if (popup) popup.hidden = true; }
+                else if (popup && popupText) {
+                    const safe = Game.state.view === 'map' && !Game.state.inDialog;
+                    popup.hidden = !safe || dismissed === currentSignature;
+                    const parts = [];
+                    if (requests.length) parts.push(`${requests.length} Freundschaftsanfrage${requests.length === 1 ? '' : 'n'}`);
+                    if (count) parts.push(`${count} Test-Einladung${count === 1 ? '' : 'en'} (noch kein Weltbeitritt)`);
+                    const friend = currentAction && (requests.length ? requests[0] : incoming[0].friend);
+                    popupText.textContent = parts.join(' · ') + (friend && friend.name ? ` · ${friend.name}` : '');
+                }
                 // Nur der Einladende veröffentlicht seine sichtbare Umgebung;
                 // ein Fehler darf das Einladungssignal nicht unterdrücken.
                 await Promise.allSettled(accepted.map((f,i) =>
-                    invitations[i].status === 'accepted' && invitations[i].sender === ctx.uid && invitations[i].expiresAt > now
+                    invitations[i] && now !== null && invitations[i].status === 'accepted' && invitations[i].sender === ctx.uid && invitations[i].expiresAt > now
                         ? Social.vorschauSenden(f.uid, invitations[i], now) : Promise.resolve()));
-            } catch (_) { if (valid()) this.socialNoticeAnzeige(0); }
+            } catch (_) { if (valid()) { this.socialNoticeAnzeige(0); if (popup) popup.hidden = true; } }
             finally { pending = false; }
         };
         const timer = setInterval(check, 10000);
@@ -61,8 +129,7 @@ Object.assign(UI, {
     renderFriends: function() {
         const message = document.getElementById('friends-message');
         const list = document.getElementById('friends-list');
-        const register = document.getElementById('friends-register');
-        const refresh = document.getElementById('friends-refresh');
+        const registrationError = document.getElementById('friends-registration-error');
         const form = document.getElementById('friends-search');
         const name = document.getElementById('friends-name');
         const activeTeam = document.getElementById('friends-team-active');
@@ -72,7 +139,7 @@ Object.assign(UI, {
         const previewCanvas = document.getElementById('friends-preview-canvas');
         const previewRefresh = document.getElementById('friends-preview-refresh');
         const previewClose = document.getElementById('friends-preview-close');
-        if (!message || !list || !register || !refresh || !form || !name) return;
+        if (!message || !list || !form || !name) return;
         this.stopFriendsRefresh();
         const ctxState = Game.state;
         let disposed = false, busy = false, polling = false, revision = 0, lastSignature = null, autoFehler = false;
@@ -122,7 +189,7 @@ Object.assign(UI, {
         };
         const running = async (fn, erfolg) => {
             if (busy) return;
-            busy = true; register.disabled = refresh.disabled = true;
+            busy = true;
             form.querySelector('button').disabled = true;
             try { melden('VERBINDUNG LÄUFT …'); await fn(); if(erfolg) melden(erfolg); }
             catch (e) {
@@ -130,7 +197,7 @@ Object.assign(UI, {
                 melden(code === 'PERMISSION_DENIED' || code === 'permission-denied'
                     ? 'Zugriff verweigert. Sitzung geändert, Aktion veraltet oder Beta-Regeln nicht aktiv.'
                     : (e && e.message) || 'Verbindung fehlgeschlagen.', true);
-            } finally { busy = false; register.disabled = refresh.disabled = false; form.querySelector('button').disabled = false; }
+            } finally { busy = false; form.querySelector('button').disabled = false; }
         };
         const anzeigen = async (automatic = false) => {
             const callRevision = ++revision;
@@ -164,7 +231,7 @@ Object.assign(UI, {
             const focusedUid = focusedRow && focusedRow.dataset.friendUid;
             const focusedText = focused && focused.textContent;
             list.replaceChildren();
-            if (!eintraege.length) { if (focused) refresh.focus(); melden('Noch keine Freunde oder offenen Anfragen.'); return; }
+            if (!eintraege.length) { if (focused) name.focus(); melden('Noch keine Freunde oder offenen Anfragen.'); return; }
             for (const [index, eintrag] of eintraege.entries()) {
                 const row = document.createElement('section');
                 row.className = 'border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-center';
@@ -236,13 +303,27 @@ Object.assign(UI, {
             if (focusedUid) {
                 const row = [...list.children].find(el => el.dataset.friendUid === focusedUid);
                 const next = row && [...row.querySelectorAll('button')].find(b => b.textContent === focusedText);
-                (next || refresh).focus();
+                (next || name).focus();
             }
             if (!automatic) melden('Stand aktualisiert.');
         };
         if (releaseTeam) releaseTeam.onclick = () => running(async () => { await Social.truppVerlassen(); await anzeigen(); }, 'Reservierung gelöst.');
-        register.onclick = () => running(async () => { const registriert = await Social.aktiviereName(); melden(`Name registriert: ${registriert}`); });
-        refresh.onclick = () => running(anzeigen);
+        let registrationPending = false, nextRegistrationAttempt = 0;
+        const checkRegistration = async () => {
+            if (!sichtbar() || registrationPending || Date.now() < nextRegistrationAttempt || typeof Social.automatischRegistrieren !== 'function') return;
+            registrationPending = true;
+            nextRegistrationAttempt = Date.now() + 30000;
+            try {
+                await Social.automatischRegistrieren();
+                if (sichtbar() && registrationError) registrationError.hidden = true;
+            } catch (_) {
+                if (sichtbar() && registrationError) {
+                    registrationError.textContent = 'Charakter für die Suche noch nicht registriert. Bitte Verbindung und Namenskonflikte prüfen; erneuter Versuch läuft automatisch.';
+                    registrationError.hidden = false;
+                }
+            } finally { registrationPending = false; }
+        };
+        checkRegistration();
         form.onsubmit = event => {
             event.preventDefault();
             const wert = name.value.trim();
@@ -253,10 +334,11 @@ Object.assign(UI, {
         // Manuelle Aktionen haben Vorrang vor verzögerten automatischen Antworten.
         const timer = setInterval(async () => {
             if (!sichtbar()) { this.stopFriendsRefresh(); return; }
+            checkRegistration();
             if (busy || polling) return;
             polling = true;
             try { await anzeigen(true); }
-            catch (_) { if (sichtbar() && !busy) { autoFehler = true; melden('Aktualisierung fehlgeschlagen. Bitte Verbindung prüfen oder erneut aktualisieren.', true); } }
+            catch (_) { if (sichtbar() && !busy) { autoFehler = true; melden('Aktualisierung fehlgeschlagen. Bitte Verbindung prüfen; erneuter Versuch läuft automatisch.', true); } }
             finally { polling = false; }
         }, 10000);
         this._friendsRefreshStop = () => { disposed = true; ++revision; closePreview(); clearInterval(timer); };

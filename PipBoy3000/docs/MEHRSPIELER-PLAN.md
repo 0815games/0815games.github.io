@@ -67,12 +67,21 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       ältere Accounts müssen dafür mindestens einmal angemeldet sein. Registrierte
       Namen bleiben auch offline suchbar, und Anfragen gelten dem Account.
       Konflikte, Retry, Offline-Anfragen, bestehende Accounts und Charakterwechsel
-      mit Firebase-Emulator und echten Geräten prüfen. Manuelle Registrierung
-      bleibt als Diagnose/Fallback. Suche
+      mit Firebase-Emulator und echten Geräten prüfen. Die Freundesansicht
+      versucht fehlgeschlagene Registrierung automatisch erneut und zeigt Fehler.
+      Suche
       unabhängig von Groß-/Kleinschreibung gestalten; bestehende Namen, die sich
       nur in der Schreibweise unterscheiden, dürfen nicht stillschweigend einem
-      falschen Account zugeordnet werden. Migration, Kollisionen, Sonderzeichen
-      und veraltete Reservierungen einschließlich Regeln und Emulator-Tests lösen.
+      falschen Account zugeordnet werden. `src/multiplayer/name-lookup.mjs`
+      erprobt NFC-/Großschreibungs-Normalisierung und bricht bei Mehrdeutigkeit
+      oder ungeprüften Ansprüchen ab; es ist noch nicht im Spiel eingebunden.
+      Ein vollständig migriertes Verzeichnis aller bestehenden Charaktere ist
+      Voraussetzung: sonst bleiben Offline-Kollisionen unsichtbar. Ein isolierter
+      Migrationsplaner (`name-migration.mjs`) erfasst Export-Slots und meldet
+      Konflikte, nimmt aber keine Datenbankänderungen vor und kann weder
+      Vollständigkeit noch Aktualität eines Exports beweisen. Sichere Migration,
+      gleichzeitiges Erstellen/Löschen, veraltete Reservierungen, Zugriffsschutz,
+      Missbrauch und Emulator-Tests vor Freigabe lösen.
       Missbräuchliche Registrierung und Rate-Limits vor Freigabe lösen.
 - [ ] Anzeige des aktiven Charakters mit Level und Sektor bei Wechsel, Offline,
       veralteter Presence und fehlenden Daten auf echten Geräten prüfen; Presence
@@ -188,10 +197,15 @@ nicht in den Spielablauf eingebunden und ersetzt keine serverseitige Prüfung.
 bestätigter letzter Fortschritt kann bei einem Absturz verloren gehen;
 das Protokoll darf daher noch nicht als vollständig absturzsicher gelten.
 
-Das Spiel zeigt eingehende Test-Einladungen während einer aktiven Online-
-Spielsitzung am Menüknopf an. Dies ist ein nicht-blockierendes Signal, keine
-Truppbelegung und kein Weltbeitritt; bei Verbindungsverlust wird es ausgeblendet,
-Hintergrund-Tabs können die Prüfung verzögern. Geräteabnahme bleibt offen.
+Im aktuellen Entwicklungsstand zeigt das Spiel eingehende Freundschaftsanfragen
+und Test-Einladungen während einer aktiven Online-Spielsitzung am Menüknopf und
+als nicht-blockierende Pip-Boy-Meldung auf der Karte an. Einzelne Anfragen
+können dort angenommen oder abgelehnt werden; bei mehreren führt die Meldung
+ins Freundemenü. Bei Test-Einladungen werden Status und Ablauf vor der Antwort
+geprüft. Die Hintergrundprüfung läuft etwa alle zehn Sekunden, die Freundesliste
+wird nur im geöffneten Tab aktualisiert. Test-Einladungen ermöglichen keinen Weltbeitritt; bei
+Verbindungsverlust wird das Signal ausgeblendet, Hintergrund-Tabs können die
+Prüfung verzögern. Geräteabnahme bleibt offen.
 
 Eine ausdrücklich lesende Gastgeberkarten-Vorschau erlaubt während bestätigter
 Test-Einladungen einen kurzlebigen Blick auf die sichtbare Umgebung des Hosts.

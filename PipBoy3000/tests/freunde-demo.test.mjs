@@ -22,10 +22,7 @@ test('Demo zeigt echte Freunde-Ansicht und ermöglicht zwei lokale Testkonten', 
   const inline=[...w.document.querySelectorAll('script')].find(s=>s.textContent.includes('pipboy-freunde-demo-v1'));
   w.eval(inline.textContent);
   await flush();
-  w.document.getElementById('friends-register').click(); await flush();
-  const select=w.document.getElementById('demo-user'); select.value='bob'; select.dispatchEvent(new w.Event('change'));
-  await flush(); w.document.getElementById('friends-register').click(); await flush();
-  select.value='alice'; select.dispatchEvent(new w.Event('change')); await flush();
+  const select=w.document.getElementById('demo-user');
   w.document.getElementById('friends-name').value='BEA';
   w.document.getElementById('friends-search').dispatchEvent(new w.Event('submit',{cancelable:true})); await flush();
   assert.match(w.document.getElementById('friends-list').textContent,/ANFRAGE GESENDET/);

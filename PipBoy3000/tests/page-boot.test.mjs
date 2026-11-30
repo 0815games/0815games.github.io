@@ -44,8 +44,17 @@ function bootPage() {
 const {dom, errors} = bootPage();
 const {window} = dom;
 
-// Die Boot-Sequenz arbeitet mit setTimeout; ohne Warten wäre alles nur Zufall.
-await new Promise(resolve => setTimeout(resolve, 3000));
+// Unter Last kann die Boot-Sequenz länger als eine feste Wartezeit brauchen.
+// Auf den tatsächlich sichtbaren Login warten, aber nicht unbegrenzt.
+const deadline = Date.now() + 10000;
+while (Date.now() < deadline) {
+  const login = window.document.getElementById('login-content');
+  const log = window.document.getElementById('boot-log');
+  const version = window.document.getElementById('version-display');
+  if (login && !login.classList.contains('hidden') && log && /SYSTEM READY/i.test(log.textContent) &&
+      version && version.textContent.trim() === '13.37') break;
+  await new Promise(resolve => setTimeout(resolve, 40));
+}
 
 test('die Seite lädt ihre Skripte aus dem eigenen Ordner', () => {
   const sources = [...window.document.querySelectorAll('script[src]')].map(s => s.getAttribute('src'));

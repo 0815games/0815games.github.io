@@ -64,8 +64,8 @@ window.Social = {
         return errors;
     },
     // Registrierung ist ein Best-Effort-Hinweis, nie Teil des Cloud-Saves.
-    // Ein Konflikt darf keinen anderen Account überschreiben und bleibt sichtbar
-    // über die manuelle Registrierung; spätere Saves versuchen es erneut.
+    // Ein Konflikt darf keinen anderen Account überschreiben. Die Ansicht
+    // meldet Fehler und versucht es erneut; Saves bleiben davon unabhängig.
     automatischRegistrieren: async function() {
         const ctx = this.zugang();
         const key = JSON.stringify([ctx.uid, ctx.session, String(ctx.state.saveSlot), ctx.state.playerName]);
@@ -162,13 +162,15 @@ window.Social = {
         await Network.db.ref(`experimentalInvitations/${pair}`).set({sender:ctx.uid,status:'pending',expiresAt:Math.floor(now+90000),session:ctx.session});
         this.nochAktiv(ctx);
     },
-    einladungEntscheiden: async function(other, status) {
+    einladungEntscheiden: async function(other, status, expected = null) {
         const ctx = this.zugang(), pair = this.paar(ctx.uid,other);
         if (!['accepted','declined','cancelled','ended'].includes(status)) throw new Error('Ungültige Aktion.');
         const current = await this.einladungLaden(other), now = await this.serverZeit(ctx);
         this.nochAktiv(ctx);
         if (!current.sender || !Number.isFinite(current.expiresAt) || current.expiresAt <= now)
             throw new Error('Einladung abgelaufen. Bitte aktualisieren.');
+        if (expected && (current.sender !== expected.sender || current.status !== expected.status || current.expiresAt !== expected.expiresAt))
+            throw new Error('Einladung hat sich geändert. Bitte erneut prüfen.');
         await Network.db.ref(`experimentalInvitations/${pair}`).set({sender:current.sender,status,expiresAt:current.expiresAt,session:ctx.session});
         this.nochAktiv(ctx);
     },

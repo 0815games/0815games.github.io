@@ -160,7 +160,7 @@ test('Freundesansicht aktualisiert Einladungen automatisch und beendet den Timer
   assert.equal(w.document.activeElement,button,'unveränderte Ansicht darf Fokus nicht verlieren');
   invite={sender:'bob',status:'pending',expiresAt:Date.now()+60000};
   await tick(); assert.match(list.textContent,/TEST-EINLADUNG ERHALTEN/);
-  assert.equal(w.document.activeElement,w.document.getElementById('friends-refresh'));
+  assert.equal(w.document.activeElement,w.document.getElementById('friends-name'));
   invite.expiresAt=Date.now()-1;
   await tick(); assert.match(list.textContent,/Einladungstest verfügbar/);
   assert.ok([...list.querySelectorAll('button')].some(b=>b.textContent==='TEST-EINLADUNG'));
@@ -405,5 +405,143 @@ test('Bestätigter Save versucht die Anmeldung nach einem noch laufenden fehlges
   failFirst(new Error('noch nicht gespeichert'));
   await assert.rejects(first,/noch nicht gespeichert/); await second;
   assert.equal(attempts,2); assert.equal(read('experimentalSocialNames/ADA/uid'),'alice');
+  dom.window.close();
+});
+
+test('Freundschaftsanfragen melden sich im Spiel, Popup bleibt nach Schließen zurückhaltend', async () => {
+  const {w,dom,write}=setup();
+  w.document.body.innerHTML=`<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>
+    <aside id="social-popup" hidden><p id="social-popup-text"></p><button id="social-popup-close">SPÄTER</button><button id="social-popup-open">FREUNDE</button></aside>`;
+  w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
+  write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'pending',sender:'bob'});
+  let tick; w.setInterval=f=>{tick=f;return 1;}; w.clearInterval=()=>{};
+  w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
+  const popup=w.document.getElementById('social-popup'), badge=w.document.getElementById('friend-notice');
+  assert.equal(badge.hidden,false); assert.equal(popup.hidden,false);
+  assert.match(w.document.getElementById('social-popup-text').textContent,/Freundschaftsanfrage/);
+  w.document.getElementById('social-popup-close').click(); await tick(); assert.equal(popup.hidden,true); assert.equal(badge.hidden,false);
+  write('experimentalFriendIndex/alice/carol',true); write('experimentalFriendPairs/alice/carol',{status:'pending',sender:'carol'});
+  await tick(); assert.equal(popup.hidden,false); assert.match(w.document.getElementById('social-popup-text').textContent,/2 Freundschaftsanfragen/);
+  w.Game.state.view='combat'; await tick(); assert.equal(popup.hidden,true);
+  w.Game.state.view='map'; await tick(); assert.equal(popup.hidden,false);
+  let opened; w.UI.switchView=async v=>{opened=v;}; w.document.getElementById('social-popup-open').click(); assert.equal(opened,'friends');
+  w.UI.stopSocialNotice(); assert.equal(popup.hidden,true); dom.window.close();
+});
+
+test('Fehlende Serverzeit unterdrückt Freundschaftsanfragen nicht', async () => {
+  const {w,dom,write}=setup();
+  w.document.body.innerHTML='<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>';
+  w.Game.state.view='map'; write('.info/connected',true);
+  write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'pending',sender:'bob'});
+  w.setInterval=()=>1; w.clearInterval=()=>{}; w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
+  assert.equal(w.document.getElementById('friend-notice').hidden,false);
+  assert.match(w.document.getElementById('friend-notice-menu').textContent,/FREUNDSCHAFTSANFRAGE/);
+  w.UI.stopSocialNotice(); dom.window.close();
+});
+
+test('Freundeansicht registriert automatisch, meldet Fehler und versucht später erneut', async () => {
+  const {w,dom,write}=setup(); write('.info/serverTimeOffset',0);
+  w.document.body.innerHTML=readFileSync(root+'templates/friends.html','utf8');
+  let tick, calls=0, now=10000;
+  w.Date.now=()=>now; w.setInterval=f=>{tick=f;return 123;}; w.clearInterval=()=>{};
+  w.Social.automatischRegistrieren=async()=>{if(++calls===1) throw new Error('conflict');};
+  w.UI.renderFriends(); await new Promise(r=>setTimeout(r,0));
+  const error=w.document.getElementById('friends-registration-error');
+  assert.equal(error.hidden,false); assert.match(error.textContent,/automatisch/);
+  assert.equal(w.document.getElementById('friends-register'),null);
+  assert.equal(w.document.getElementById('friends-refresh'),null);
+  now+=31000; await tick(); await new Promise(r=>setTimeout(r,0));
+  assert.equal(calls,2); assert.equal(error.hidden,true);
+  w.UI.stopFriendsRefresh(); dom.window.close();
+});
+
+test('Testeinladung erscheint als nicht-blockierendes Popup ohne automatischen Beitritt', async () => {
+  const {w,dom,write}=setup();
+  w.document.body.innerHTML=`<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>
+    <aside id="social-popup" hidden><p id="social-popup-text"></p><button id="social-popup-close">SPÄTER</button><button id="social-popup-open">FREUNDE</button></aside>`;
+  w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
+  write('experimentalFriendIndex/alice/bob',true);
+  write('experimentalFriendPairs/alice/bob',{status:'accepted',sender:'alice'});
+  write('experimentalInvitations/alice/bob',{sender:'bob',status:'pending',expiresAt:Date.now()+60000});
+  let tick; w.setInterval=f=>{tick=f;return 1;}; w.clearInterval=()=>{};
+  const before=JSON.stringify(w.Game.state);
+  w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
+  assert.equal(w.document.getElementById('social-popup').hidden,false);
+  assert.match(w.document.getElementById('social-popup-text').textContent,/Test-Einladung.*kein Weltbeitritt/);
+  assert.equal(JSON.stringify(w.Game.state),before);
+  write('experimentalInvitations/alice/bob/status','cancelled'); await tick();
+  assert.equal(w.document.getElementById('social-popup').hidden,true);
+  w.UI.stopSocialNotice(); dom.window.close();
+});
+
+const popupMarkup = `<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>
+  <aside id="social-popup" hidden><p id="social-popup-text"></p><p id="social-popup-error" hidden></p>
+  <button id="social-popup-close">SPÄTER</button><button id="social-popup-reject" hidden>ABLEHNEN</button>
+  <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-open">FREUNDE</button></aside>`;
+
+test('Freundschaftsanfrage direkt im Popup annehmen', async () => {
+  const {w,dom,write,read}=setup(); w.document.body.innerHTML=popupMarkup;
+  w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
+  write('players/bob',{name:'BEA',lastSeen:Date.now()});
+  write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'pending',sender:'bob'});
+  w.setInterval=()=>1; w.clearInterval=()=>{}; w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
+  assert.match(w.document.getElementById('social-popup-text').textContent,/BEA/);
+  const button=w.document.getElementById('social-popup-accept'); assert.equal(button.hidden,false);
+  button.click(); await new Promise(r=>setTimeout(r,0));
+  assert.equal(read('experimentalFriendPairs/alice/bob/status'),'accepted');
+  assert.equal(w.document.getElementById('social-popup').hidden,true);
+  w.UI.stopSocialNotice(); dom.window.close();
+});
+
+test('Geänderte oder abgelaufene Test-Einladung wird nicht im Popup angenommen', async () => {
+  const {w,dom,write,read}=setup(); w.document.body.innerHTML=popupMarkup;
+  w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
+  write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'accepted',sender:'alice'});
+  const end=Date.now()+60000;
+  write('experimentalInvitations/alice/bob',{sender:'bob',status:'pending',expiresAt:end});
+  w.setInterval=()=>1; w.clearInterval=()=>{}; w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
+  write('experimentalInvitations/alice/bob/expiresAt',end+1000);
+  w.document.getElementById('social-popup-accept').click(); await new Promise(r=>setTimeout(r,0));
+  assert.equal(read('experimentalInvitations/alice/bob/status'),'pending');
+  assert.equal(w.document.getElementById('social-popup-error').hidden,false);
+  assert.match(w.document.getElementById('social-popup-text').textContent,/kein Weltbeitritt/);
+  w.UI.stopSocialNotice(); dom.window.close();
+});
+
+test('Mehrere Anfragen müssen im Freundemenü einzeln beantwortet werden', async () => {
+  const {w,dom,write}=setup(); w.document.body.innerHTML=popupMarkup;
+  w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
+  for(const id of ['bob','carol']) {write(`experimentalFriendIndex/alice/${id}`,true);write(`experimentalFriendPairs/alice/${id}`,{status:'pending',sender:id});}
+  w.setInterval=()=>1; w.clearInterval=()=>{}; w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
+  assert.equal(w.document.getElementById('social-popup-accept').hidden,true);
+  assert.equal(w.document.getElementById('social-popup-reject').hidden,true);
+  assert.equal(w.document.getElementById('social-popup-open').hidden,false);
+  w.UI.stopSocialNotice(); dom.window.close();
+});
+
+test('Popup nimmt Test-Einladung nur ausdrücklich an und verändert keine Spielwelt', async () => {
+  const {w,dom,write,read}=setup(); w.document.body.innerHTML=popupMarkup;
+  w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
+  write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'accepted',sender:'alice'});
+  write('experimentalInvitations/alice/bob',{sender:'bob',status:'pending',expiresAt:Date.now()+60000});
+  w.setInterval=()=>1; w.clearInterval=()=>{}; const before=JSON.stringify(w.Game.state);
+  w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
+  assert.equal(read('experimentalInvitations/alice/bob/status'),'pending');
+  w.document.getElementById('social-popup-accept').click(); await new Promise(r=>setTimeout(r,0));
+  assert.equal(read('experimentalInvitations/alice/bob/status'),'accepted');
+  assert.equal(JSON.stringify(w.Game.state),before);
+  w.UI.stopSocialNotice(); dom.window.close();
+});
+
+test('Eine verspätete Antwort nach Logout öffnet keine Meldung', async () => {
+  const {w,dom,write}=setup(); w.document.body.innerHTML=popupMarkup;
+  w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
+  write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'pending',sender:'bob'});
+  let fail; w.Social.entscheide=()=>new Promise((_,reject)=>{fail=reject;});
+  w.setInterval=()=>1; w.clearInterval=()=>{}; w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
+  w.document.getElementById('social-popup-accept').click(); w.UI.stopSocialNotice();
+  fail(new Error('offline')); await new Promise(r=>setTimeout(r,0));
+  assert.equal(w.document.getElementById('social-popup').hidden,true);
+  assert.equal(w.document.getElementById('social-popup-error').hidden,true);
   dom.window.close();
 });

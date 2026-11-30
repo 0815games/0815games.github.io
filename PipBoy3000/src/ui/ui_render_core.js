@@ -183,6 +183,8 @@ Object.assign(UI, {
     },
 
     switchView: async function(name) {
+        const socialPopup = document.getElementById('social-popup');
+        if (socialPopup) socialPopup.hidden = true;
         if (typeof this.stopFriendsRefresh === 'function') this.stopFriendsRefresh();
         this.stopJoystick();
         this.focusIndex = -1;
