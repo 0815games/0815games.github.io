@@ -83,8 +83,11 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       erfasst Slots und Konflikte. Ein experimenteller Backfill
       (`name-migration-runner.mjs`) schreibt und prüft Slotbindungen und Index
       in `building`, bricht bei Konflikten, Fehlern oder Änderungen ab und
-      schaltet nicht frei. Vollständigkeit, Aktualität und Bereinigung alter
-      Einträge kann er nicht beweisen. Vor `ready`: sichere Migration sämtlicher
+      schaltet nicht frei. Eine Bestandsprüfung vergleicht die vollständigen,
+      nur für den Betreiber lesbaren Indizes mit den Saves und meldet fehlende,
+      falsche und veraltete Einträge. Die Ausgabe enthält persönliche Daten.
+      Vollständigkeit, Aktualität und Bereinigung alter Einträge kann der
+      Vorgang nicht beweisen; er gibt den Index nicht frei. Vor `ready`: sichere Migration sämtlicher
       Accounts, gleichzeitiges Erstellen/Löschen, ältere Clients, veraltete
       Reservierungen, Zugriffsschutz und Missbrauch lösen. Die experimentellen
       Regeln sperren `ready` bis dahin auch für den Betreiber;
@@ -92,12 +95,16 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       entsprechenden Indexeintrags lesen. Die Regeln können die Normalisierung
       nicht serverseitig prüfen; der Client prüft zusätzlich für jeden Anspruch
       eine an den jeweiligen gespeicherten Slot gebundene Namensbestätigung.
-      Eine gecachte Client-Abfrage der Phase oder der Ansprüche ist kein
-      serverseitiger Beweis zum Zeitpunkt des Anfrage-Schreibens; spätere
-      Freigabe braucht ein autoritatives, gegen gleichzeitige Änderung und
-      ältere/offline Clients abgesichertes Verfahren. Manipulierte eigene Saves
-      und Index-Spam bleiben offene Risiken. Der `ready`-Zustand darf bis dahin
-      nicht gesetzt und diese experimentellen Regeln nicht veröffentlicht werden.
+      Bei simuliertem `ready` prüfen die experimentellen Regeln beim Schreiben
+      einer Anfrage zusätzlich den benannten Slot, die Namensbindung und den
+      Indexeintrag auf dem Server; geänderte Spielstände werden abgewiesen.
+      Das beweist noch nicht, dass der Index vollständig und eindeutig ist oder
+      dass zwischen Prüfung und Schreibvorgang kein neuer Kollisionsanspruch
+      entstehen kann. Eine gecachte Client-Abfrage ist keine Sicherheitsgrenze.
+      Für Freigabe bleiben ein autoritatives Verfahren gegen gleichzeitige
+      Änderungen, ältere/offline Clients, manipulierte Saves und Index-Spam
+      offen. `ready` ist deshalb in den Regeln gesperrt; diese experimentellen
+      Regeln nicht veröffentlichen.
       Missbräuchliche Registrierung und Rate-Limits vor Freigabe lösen.
 - [ ] Anzeige des aktiven Charakters mit Level und Sektor bei Wechsel, Offline,
       veralteter Presence und fehlenden Daten auf echten Geräten prüfen; Presence

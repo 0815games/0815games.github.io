@@ -196,6 +196,9 @@ test('Normalisierter Index ist opt-in, nur durch Betreiber freigebbar und an eig
   await assertFails(get(ref(anon,'experimentalFoldedNames/BEA')));
   assert.equal((await assertSucceeds(get(ref(bob,'experimentalFoldedNames/BEA/alice/0')))).val(),'Bea');
   await assertFails(get(ref(bob,'experimentalFoldedNames')));
+  await assertSucceeds(get(ref(admin,'experimentalFoldedNames')));
+  await assertFails(get(ref(bob,'experimentalSocialNameBindings')));
+  await assertSucceeds(get(ref(admin,'experimentalSocialNameBindings')));
   await assertFails(remove(ref(alice,'experimentalFoldedNames/BEA/alice/0')));
   await assertSucceeds(remove(ref(admin,'experimentalFoldedNames/BEA/alice/0')));
   // Freigabe bleibt technisch gesperrt, bis Migration und autoritative

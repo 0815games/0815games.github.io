@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import vm from 'node:vm';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
 import {normalizeCharacterName, resolveNameClaims} from '../../src/multiplayer/name-lookup.mjs';
-import {createNameMigrationAdapter, stageNameDirectory} from '../../src/multiplayer/name-migration-runner.mjs';
+import {createNameMigrationAdapter, stageNameDirectory, auditNameDirectory} from '../../src/multiplayer/name-migration-runner.mjs';
 import {ref as v10ref, get as v10get, set as v10set} from 'firebase/database';
 
 const require = createRequire(import.meta.url);
@@ -155,6 +155,11 @@ test('Betreiber-Backfill erfasst Offline-Slots und bleibt in building', {timeout
     assert.equal(result.characters,3); assert.equal(result.phase,'building');
     assert.equal((await v10get(v10ref(admin,'experimentalSocialCasePhase'))).val(),'building');
     assert.equal((await v10get(v10ref(admin,`experimentalFoldedNames/CORA/${b.uid}/1`))).val(),'Cora');
+    let audit=await limit(auditNameDirectory(adapter));
+    assert.equal(audit.issueCount,0); assert.equal(audit.inspectionOnly,true);
+    await env.withSecurityRulesDisabled(ctx=>v10set(v10ref(ctx.database(),`experimentalFoldedNames/ALT/${b.uid}/1`),'Alt'));
+    audit=await limit(auditNameDirectory(adapter));
+    assert.equal(audit.issueCount,1); assert.equal(audit.issues[0].kind,'claim');
     // Nur zu Testzwecken die (durch Regeln gesperrte) ready-Phase simulieren.
     await env.withSecurityRulesDisabled(ctx=>setPhase(ctx.database(),'ready'));
     assert.equal(await limit(a.social.suche('cOrA')),b.uid);

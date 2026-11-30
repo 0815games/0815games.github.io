@@ -39,6 +39,7 @@
       ".write": "auth != null && auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2' && newData.exists() && (newData.val() === 'disabled' || newData.val() === 'building')"
     },
     "experimentalSocialNameBindings": {
+      ".read": "auth != null && auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2'",
       "$uid": {
         "$slot": {
           ".read": "auth != null && data.isString() && data.val() === root.child('saves').child($uid).child($slot).child('playerName').val() && root.child('saves').child($uid).child($slot).child('_deleted').val() !== true",
@@ -47,6 +48,7 @@
       }
     },
     "experimentalFoldedNames": {
+      ".read": "auth != null && auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2'",
       "$key": {
         ".read": "auth != null",
         "$uid": {
