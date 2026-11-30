@@ -14,12 +14,14 @@ assert.equal(games.length, 4, 'es gibt genau vier Spiele');
 assert.deepEqual(games.map(game => game.id), ['pipboy', 'tiny-tycoon-towns', 'ironpath', 'schattengruft']);
 assert.equal((html.match(/class="world-node world-/g) || []).length, 4, 'alle vier Spiele sind als Karten vorhanden');
 assert.ok(!/<iframe\b/i.test(html), 'Spiele werden direkt geöffnet und nicht eingebettet');
-assert.match(html, /data-dashboard-version="7\.0\.0"/);
+assert.match(html, /data-dashboard-version="7\.1\.0"/);
 assert.match(html, /<title>0815 Games — Game Library<\/title>/);
-assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=7\.0\.0"/);
-assert.match(html, /arcade\/dashboard\.css\?v=7\.0\.0/);
-assert.match(html, /arcade\/dashboard\.js\?v=7\.0\.0/);
+assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=7\.1\.0"/);
+assert.match(html, /arcade\/dashboard\.css\?v=7\.1\.0/);
+assert.match(html, /arcade\/dashboard\.js\?v=7\.1\.0/);
 assert.match(html, /data-atlas-theme="bento"/);
+assert.match(html, /arcade\/icons\/icon-192\.png\?v=4\.0\.0/, 'bereitgestelltes 0815-Icon erscheint im Launcher-Branding');
+assert.match(html, /arcade\/favicon\.svg\?v=4\.0\.0/);
 assert.equal((html.match(/data-atlas-theme-choice=/g) || []).length, 4, 'nur die vier angefragten Blueprint-Layouts sind auswählbar');
 for (const theme of ['bento', 'cinematic', 'accordion', 'editorial']) {
   assert.ok(html.includes(`data-atlas-theme-choice="${theme}"`), `${theme} ist auswählbar`);
@@ -78,6 +80,8 @@ assert.equal(manifest.name, '0815 Games');
 assert.equal(manifest.display, 'standalone');
 assert.equal(manifest.start_url, './');
 assert.equal(manifest.scope, './');
+assert.equal(manifest.theme_color, '#09090b');
+assert.equal(manifest.background_color, '#09090b');
 assert.equal(manifest.icons.length, 3);
 assert.equal(manifest.shortcuts.length, 4);
 assert.deepEqual(manifest.shortcuts.map(shortcut => shortcut.url), games.map(game => game.path));
@@ -90,11 +94,15 @@ for (const icon of manifest.icons) {
   assert.equal(png.readUInt32BE(16), width);
   assert.equal(png.readUInt32BE(20), height);
 }
+const appleIcon = fs.readFileSync(path.join(root, 'arcade/icons/apple-touch-icon.png'));
+assert.equal(appleIcon.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+assert.equal(appleIcon.readUInt32BE(16), 180);
+assert.equal(appleIcon.readUInt32BE(20), 180);
 for (const iconPath of ['arcade/icons/apple-touch-icon.png', 'arcade/icons/favicon.ico', 'arcade/icons/favicon-16.png', 'arcade/icons/favicon-32.png', 'arcade/safari-pinned-tab.svg']) {
   assert.ok(fs.existsSync(path.join(root, iconPath)), `Browser-Icon vorhanden: ${iconPath}`);
 }
-assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}7\.0\.0`/);
-assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=7\.0\.0/);
-assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=7\.0\.0/);
+assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}7\.1\.0`/);
+assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=7\.1\.0/);
+assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=7\.1\.0/);
 assert.match(serviceWorker, /caches\.open\(CACHE_NAME\)/);
 console.log('Dashboard-Tests bestanden: vier Blueprint-Layouts, vier Spiele, Touch-Steuerung und PWA-Shell.');
