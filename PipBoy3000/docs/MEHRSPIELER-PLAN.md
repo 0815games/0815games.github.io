@@ -224,8 +224,15 @@ dafür braucht es einen späteren bestätigten, nicht überlappenden Save. Bei
 Sitzungswechsel nach dem Lesen wird der Tombstone nicht mehr geschrieben.
 Sie setzt voraus, dass der
 Aufrufer neue Spielaktionen und Speicheroperationen während des Übergangs
-unterbindet; diese Sperre ist noch nicht im Spiel eingebunden. Unit-Tests prüfen
-auch einen konkurrierenden Save und den Sitzungswechsel; der Emulator-Test mit
+unterbindet. Ein im normalen Ablauf inaktiver `CoopSaveGuard` ist in die
+bekannten Cloud-Save-/Lösch-, lokalen Save-/Reset- und Permadeath-Einstiege
+integriert; Unit-Tests prüfen Timer, verzögerte Löschung und falsche Freigaben.
+Bereits an Firebase übergebene Writes werden nicht abgebrochen und müssen vor
+Weltwechsel zusätzlich bestätigt werden. Die Sperre verhindert noch keine
+sämtlichen Spielaktionen, lässt keine projizierten Gast-Saves durch und schützt
+weder vor Reload noch anderen Tabs. Sie darf deshalb noch nicht für einen
+Weltbeitritt aktiviert werden. Unit-Tests prüfen auch einen konkurrierenden Save
+und den Sitzungswechsel; der Emulator-Test mit
 dem echten Adapter und weitere Prüfungen der Firebase-Schreibreihenfolge stehen
 noch aus. Ein isolierter Laboradapter bindet die Speicherprüfung an Account,
 Session, Slot und Charakternamen und bricht bei Wechsel oder Tod ab; er ist

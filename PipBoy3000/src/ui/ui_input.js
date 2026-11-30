@@ -146,6 +146,7 @@ Object.assign(UI, {
         
         if(this.els.btnDeleteConfirm) {
             this.els.btnDeleteConfirm.onclick = async () => {
+                if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
                 if(this.selectedSlot === -1) return;
                 
                 this.els.deleteTargetName.textContent = "CHAR WIRD GELÖSCHT...";

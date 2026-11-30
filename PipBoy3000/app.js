@@ -1082,6 +1082,23 @@
   };
 
   // src/network.js
+  window.CoopSaveGuard = (() => {
+    let token = null, generation = 0;
+    return Object.freeze({
+      isLocked: () => token !== null,
+      generation: () => generation,
+      lock: () => {
+        if (token !== null) throw new Error("Speicherschutz bereits aktiv.");
+        generation++;
+        token = Object.freeze({});
+        return token;
+      },
+      unlock: (proof) => {
+        if (token === null || proof !== token) throw new Error("Ungültige Speicherschutz-Freigabe.");
+        token = null;
+      }
+    });
+  })();
   var Network2 = window.Network = {
     db: null,
     auth: null,
@@ -1249,6 +1266,7 @@
       return true;
     },
     updateHighscore: function(gameState) {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (!this.active || !this.myId || !gameState || !this.auth.currentUser) return;
       const safeName = (gameState.playerName || "Unknown").replace(/[.#$\[\]]/g, "_");
       const entry = {
@@ -1265,6 +1283,7 @@
     },
     // --- NEU: SICHERER TODES-EINTRAG (RIP LOGIK) ---
     registerDeath: function(gameState) {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (!this.active || !gameState || !this.auth.currentUser) return;
       const safeName = (gameState.playerName || "Unknown").replace(/[.#$\[\]]/g, "_");
       const ts = Date.now();
@@ -1292,6 +1311,7 @@
       return list;
     },
     saveToSlot: function(slotIndex, gameState) {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) throw new Error("Speicherschutz aktiv.");
       if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId) return;
       const uid = this.myId, session = this.sessionId;
       const key = JSON.stringify([uid, session, String(slotIndex)]);
@@ -1363,9 +1383,11 @@
     // asynchronen Lesen und könnten sonst nach flushSavesForSlot noch schreiben.
     // Ein Tombstone trägt den ursprünglich erfassten Sitzungsmarker.
     deleteSlot: function(slotIndex) {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return Promise.reject(new Error("Speicherschutz aktiv."));
       if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId)
         return Promise.reject(new Error("Keine aktive Sitzung"));
       const uid = this.myId, session = this.sessionId;
+      const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
       const key = JSON.stringify([uid, session, String(slotIndex)]);
       const seq = ++this.saveRevision;
       const outcome = this.saveOutcomes.get(key) || { started: 0, ok: 0, failed: 0 };
@@ -1375,6 +1397,8 @@
       const operation = (async () => {
         const ref = this.db.ref(`saves/${uid}/${slotIndex}`);
         const save = (await ref.once("value")).val();
+        if (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration))
+          throw new Error("Speicherschutz aktiv oder zwischenzeitlich geändert.");
         if (!this.active || this.myId !== uid || this.sessionId !== session || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== uid)
           throw new Error("Sitzung während der Löschung geändert.");
         await ref.set({ _deleted: true, _session: session });
@@ -2788,6 +2812,7 @@
         this.saveTimer = null;
       }
       if (!this.isDirty || !this.state) return;
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (this.state.isGameOver || this.state.saveSlot === -1) {
         return;
       }
@@ -2809,6 +2834,7 @@
     // Wird beim Permadeath aufgerufen (ui_render_overlays.js). Fehlte bisher;
     // der dortige Ersatzweg löschte Schlüssel, die das Spiel nie geschrieben hat.
     deleteSave: function(slot) {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       const index = slot === void 0 || slot === null ? this.state ? this.state.saveSlot : 0 : slot;
       if (typeof Network !== "undefined" && typeof Network.deleteSlot === "function") {
         Network.deleteSlot(index).catch(() => {
@@ -2822,6 +2848,7 @@
       this.state = null;
     },
     hardReset: function() {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (typeof Network !== "undefined") Network.deleteSave();
       this.state = null;
       location.reload();
@@ -6607,6 +6634,7 @@
       setTimeout(() => this.enemyTurn(), 1e3);
     },
     enemyTurn: function() {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (!this.enemy || this.enemy.hp <= 0) return;
       const agi = Game.getStat("AGI");
       const enemyHitChance = 85 - agi * 3;
@@ -6633,7 +6661,9 @@
             UI.showGameOver();
           }
           Game.state.saveSlot = -1;
+          const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
           setTimeout(() => {
+            if (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration)) return;
             Game.state = null;
             localStorage.removeItem("pipboy_save");
           }, 1e3);
@@ -7034,6 +7064,7 @@
       }
       if (this.els.btnDeleteConfirm) {
         this.els.btnDeleteConfirm.onclick = async () => {
+          if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
           if (this.selectedSlot === -1) return;
           this.els.deleteTargetName.textContent = "CHAR WIRD GELÖSCHT...";
           this.els.btnDeleteConfirm.disabled = true;
@@ -10465,6 +10496,7 @@
       if (this.els.charSlotsList) this.els.charSlotsList.innerHTML = "";
       if (!this.deleteSaveSlot) {
         this.deleteSaveSlot = async function(index) {
+          if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
           if (typeof Network !== "undefined" && Network.active && Network.myId) {
             try {
               await Network.deleteSlot(index);
@@ -11785,6 +11817,7 @@
       overlay.appendChild(box);
     },
     showGameOver: function() {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (this.els.gameOver) this.els.gameOver.classList.remove("hidden");
       if (typeof Network !== "undefined" && Game.state) Network.registerDeath(Game.state);
       this.toggleControls(false);

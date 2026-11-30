@@ -307,6 +307,9 @@ window.Combat = {
     },
 
     enemyTurn: function() {
+        // Ein bereits geplanter Gegnerzug darf während einer künftigen
+        // Übergangssperre keinen Permadeath und keine Löschung auslösen.
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
         if(!this.enemy || this.enemy.hp <= 0) return;
         
         const agi = Game.getStat('AGI');
@@ -348,9 +351,11 @@ window.Combat = {
                     UI.showGameOver();
                 }
                 
-                Game.state.saveSlot = -1; 
-                setTimeout(() => { 
-                    Game.state = null; 
+                Game.state.saveSlot = -1;
+                const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
+                setTimeout(() => {
+                    if (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration)) return;
+                    Game.state = null;
                     localStorage.removeItem('pipboy_save');
                 }, 1000);
                 return;

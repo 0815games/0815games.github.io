@@ -25,7 +25,7 @@ function client(name, confirm) {
   vm.runInContext(source, context);
   const network = window.Network;
   Object.assign(network, {db, auth});
-  return {app, auth, db, network, displaced};
+  return {app, auth, db, network, guard:window.CoopSaveGuard, displaced};
 }
 
 const timeout = (p, ms = 8000) => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error('Zeitüberschreitung')), ms))]);
@@ -56,6 +56,11 @@ test('echter Firebase-8-Client: Abbruch und bestätigte Übernahme mit zwei unab
     await b.network.saveToSlot(0, {playerName:'Ada', lvl:4});
     await b.network.flushSavesForSlot(0);
     assert.equal((await b.db.ref('saves/' + user.uid + '/0').once('value')).val().lvl, 4);
+    const guardToken=b.guard.lock();
+    assert.throws(()=>b.network.saveToSlot(0,{playerName:'Ada',lvl:99}),/Speicherschutz/);
+    await assert.rejects(b.network.deleteSlot(0),/Speicherschutz/);
+    assert.equal((await b.db.ref('saves/' + user.uid + '/0').once('value')).val().lvl, 4);
+    b.guard.unlock(guardToken);
     await b.network.deleteSlot(0);
     assert.equal((await b.db.ref('saves/' + user.uid + '/0').once('value')).val()._deleted, true);
     await assert.rejects(b.network.flushSavesForSlot(0), /Slot wurde gelöscht/);

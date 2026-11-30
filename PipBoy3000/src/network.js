@@ -1,5 +1,25 @@
 // [2026-02-22 02:00:00] network.js - Safe Name Release & RIP Highscore Logic
 
+// Noch nicht durch einen Weltbeitritt aktiviert. Die Sperre verhindert die
+// bekannten Save-/Lösch-Einstiegspunkte während eines Übergangs. Sie ist kein
+// serverseitiges Sicherheitsmerkmal, keine Eingabesperre, keine Absturzsicherung
+// und kann noch keine projizierten Gast-Saves durchlassen.
+window.CoopSaveGuard = (() => {
+    let token = null, generation = 0;
+    return Object.freeze({
+        isLocked: () => token !== null,
+        generation: () => generation,
+        lock: () => {
+            if (token !== null) throw new Error('Speicherschutz bereits aktiv.');
+            generation++; token = Object.freeze({}); return token;
+        },
+        unlock: proof => {
+            if (token === null || proof !== token) throw new Error('Ungültige Speicherschutz-Freigabe.');
+            token = null;
+        }
+    });
+})();
+
 const Network = window.Network = {
     db: null,
     auth: null,
@@ -190,6 +210,7 @@ const Network = window.Network = {
     },
 
     updateHighscore: function(gameState) {
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
         if(!this.active || !this.myId || !gameState || !this.auth.currentUser) return;
         
         const safeName = (gameState.playerName || "Unknown").replace(/[.#$\[\]]/g, "_");
@@ -208,6 +229,7 @@ const Network = window.Network = {
 
     // --- NEU: SICHERER TODES-EINTRAG (RIP LOGIK) ---
     registerDeath: function(gameState) {
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
         if(!this.active || !gameState || !this.auth.currentUser) return;
         
         const safeName = (gameState.playerName || "Unknown").replace(/[.#$\[\]]/g, "_");
@@ -243,6 +265,7 @@ const Network = window.Network = {
     },
 
     saveToSlot: function(slotIndex, gameState) {
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) throw new Error('Speicherschutz aktiv.');
         if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId) return;
         const uid = this.myId, session = this.sessionId;
         const key = JSON.stringify([uid, session, String(slotIndex)]);
@@ -314,9 +337,11 @@ const Network = window.Network = {
     // asynchronen Lesen und könnten sonst nach flushSavesForSlot noch schreiben.
     // Ein Tombstone trägt den ursprünglich erfassten Sitzungsmarker.
     deleteSlot: function(slotIndex) {
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return Promise.reject(new Error('Speicherschutz aktiv.'));
         if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId)
             return Promise.reject(new Error('Keine aktive Sitzung'));
         const uid = this.myId, session = this.sessionId;
+        const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
         const key = JSON.stringify([uid, session, String(slotIndex)]);
         const seq = ++this.saveRevision;
         const outcome = this.saveOutcomes.get(key) || {started:0,ok:0,failed:0};
@@ -324,6 +349,8 @@ const Network = window.Network = {
         const operation = (async () => {
             const ref = this.db.ref(`saves/${uid}/${slotIndex}`);
             const save = (await ref.once('value')).val();
+            if (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration))
+                throw new Error('Speicherschutz aktiv oder zwischenzeitlich geändert.');
             if (!this.active || this.myId !== uid || this.sessionId !== session || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== uid)
                 throw new Error('Sitzung während der Löschung geändert.');
             await ref.set({_deleted: true, _session: session});

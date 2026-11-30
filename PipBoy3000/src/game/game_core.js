@@ -100,6 +100,9 @@ window.Game = {
     performSave: function() {
         if(this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
         if(!this.isDirty || !this.state) return;
+        // Dirty bleibt erhalten, aber weder Gastwelt noch Zwischenzustand
+        // dürfen in Cloud, Bestenliste oder lokalen Spielstand gelangen.
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
 
         if(this.state.isGameOver || this.state.saveSlot === -1) {
             return;
@@ -120,6 +123,7 @@ window.Game = {
     // Wird beim Permadeath aufgerufen (ui_render_overlays.js). Fehlte bisher;
     // der dortige Ersatzweg löschte Schlüssel, die das Spiel nie geschrieben hat.
     deleteSave: function(slot) {
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
         const index = (slot === undefined || slot === null) ? (this.state ? this.state.saveSlot : 0) : slot;
         if (typeof Network !== 'undefined' && typeof Network.deleteSlot === 'function') {
             Network.deleteSlot(index).catch(() => {});
@@ -129,7 +133,7 @@ window.Game = {
         this.state = null;
     },
 
-    hardReset: function() { if(typeof Network !== 'undefined') Network.deleteSave(); this.state = null; location.reload(); },
+    hardReset: function() { if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return; if(typeof Network !== 'undefined') Network.deleteSave(); this.state = null; location.reload(); },
 
     getPerkLevel: function(perkId) {
         if (!this.state || !this.state.perks) return 0;
