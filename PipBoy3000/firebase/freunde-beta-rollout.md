@@ -20,13 +20,14 @@ Risiken bewusst abwägen. Die Regeln und Website müssen separat veröffentlicht
 werden; nur wenn beide vorhanden sind, funktioniert die Freunde-Beta. Ein Rückwechsel auf die Regeln aus dem Commit vor der Freunde-Beta sperrt
 die Beta-Pfade wieder, löscht aber keine bereits angelegten Beta-Daten.
 
-Testablauf: Zwei Accounts mit gespeicherten Charakteren im Spiel anmelden.
-Im Menü FREUNDE jeweils NAMEN REGISTRIEREN. Ein Account sendet eine Anfrage mit
-dem exakten Namen, der andere klickt AKTUALISIEREN und ANNEHMEN. Beide Seiten
-aktualisieren, Freund entfernen, Anfrage ablehnen/zurückziehen und erneute
-Anfrage ausprobieren. Falls die Zustellung nach einem Abbruch aussteht, muss
-der Absender aktualisieren. Die Onlineanzeige kann bis zu zwei Minuten
-nachlaufen. Invalidierte/altere Namensreservierungen bleiben offen und können
+Testablauf (aktueller Entwicklungsstand): Zwei Accounts mit gespeicherten
+Charakteren anmelden; die Registrierung läuft automatisch. Ein Account sendet
+im Menü FREUNDE eine Anfrage mit dem exakten Namen, der andere nimmt sie an.
+Die Ansicht aktualisiert sich im geöffneten Menü automatisch. Freund entfernen,
+Anfrage ablehnen/zurückziehen und erneute Anfrage ausprobieren. Falls die
+Zustellung nach einem Abbruch aussteht, muss der Absender online sein, damit
+sie automatisch erneut versucht werden kann. Die Onlineanzeige kann bis zu zwei
+Minuten nachlaufen. Invalidierte/ältere Namensreservierungen bleiben offen und können
 wiederholte Registrierungen blockieren; die Beta nicht als verbindliches
 Namensverzeichnis für wertvolle Accounts verwenden.
 
@@ -42,9 +43,8 @@ Der vollständige Regelstand in `database.rules.json` muss nach einem Backup
 separat veröffentlicht werden. Die Datei `invitation.rules.experimental.json`
 ist nur ein Teilentwurf und darf nicht als vollständiges Regelwerk eingesetzt
 werden. Zwei bestätigte Freunde öffnen mit aktiven Charakteren das Freunde-Menü.
-Account A tippt TEST-EINLADUNG; Account B tippt AKTUALISIEREN und TEST ANNEHMEN
-oder ABLEHNEN. A aktualisiert anschließend. Zurückziehen und TEST BEENDEN
-prüfen; nach 90 Sekunden läuft ein Test ab. Die geöffnete Ansicht prüft den Status alle zehn Sekunden; die Aktualisierung kann bei schlechter Verbindung länger dauern.
+Account A tippt TEST-EINLADUNG; Account B wählt TEST ANNEHMEN oder ABLEHNEN.
+Zurückziehen und TEST BEENDEN prüfen; nach 90 Sekunden läuft ein Test ab. Die geöffnete Ansicht prüft den Status alle zehn Sekunden; die Aktualisierung kann bei schlechter Verbindung länger dauern.
 Das ist ausdrücklich nur ein Signaltest ohne Weltbeitritt oder Truppbelegung.
 Mehrere parallele Paare pro Account sind möglich; die Einladungsanzeige ist keine
 exklusive Reservierung. Nach Freundschaftsentfernung kann ein offener Test erst

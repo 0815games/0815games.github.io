@@ -6,6 +6,8 @@ Object.assign(UI, {
     // === TACTICAL COMBAT HUD ===
     // ==========================================
     renderCombat: function() {
+        const socialPopup = document.getElementById('social-popup');
+        if (socialPopup) socialPopup.hidden = true;
         Game.state.view = 'combat';
         const view = document.getElementById('view-container');
         if(!view) return;

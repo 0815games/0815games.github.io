@@ -33,6 +33,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.48',
+    datum: '2026-11-24',
+    title: 'Freunde-Funk im Spiel',
+    punkte: [
+      'Eingehende Freundschaftsanfragen und Test-Einladungen zeigen während des Spiels ein Menüsignal und auf der Karte eine Pip-Boy-Meldung. Einzelne Anfragen können dort angenommen oder abgelehnt werden.',
+      'Die Freundesansicht aktualisiert sich automatisch; Registrierung und erneuter Versuch laufen im Hintergrund. Bei Problemen erscheint ein Hinweis.',
+      'Test-Einladungen öffnen weiterhin keine gemeinsame Welt. Groß- und Kleinschreibung der Namenssuche sowie der echte Koop-Beitritt bleiben offen.'
+    ]
+  },
+  {
     version: '14.0.47',
     datum: '2026-11-24',
     title: 'Freunde und Charaktere',

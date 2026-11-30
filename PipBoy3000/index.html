@@ -106,10 +106,10 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js" crossorigin="anonymous"
             onerror="window.scriptLoadError='firebase-database.js';"></script>
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
-    <meta name="pipboy-build" content="14.0.47">
+    <meta name="pipboy-build" content="14.0.48">
     
-    <link rel="stylesheet" href="app.css?v=14.0.47">
-    <link rel="stylesheet" href="style.css?v=14.0.47">
+    <link rel="stylesheet" href="app.css?v=14.0.48">
+    <link rel="stylesheet" href="style.css?v=14.0.48">
     
     <style>
         @keyframes spin-reverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
@@ -456,6 +456,17 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
         </header>
 
         <div id="main-content">
+            <aside id="social-popup" class="social-popup" hidden aria-live="polite" aria-label="Freunde-Benachrichtigung">
+                <strong>VAULT-TEC // FUNK</strong>
+                <p id="social-popup-text"></p>
+                <p id="social-popup-error" role="status" hidden></p>
+                <div class="social-popup-actions">
+                    <button type="button" id="social-popup-close" class="action-button">SPÄTER</button>
+                    <button type="button" id="social-popup-reject" class="action-button" hidden>ABLEHNEN</button>
+                    <button type="button" id="social-popup-accept" class="action-button" hidden>ANNEHMEN</button>
+                    <button type="button" id="social-popup-open" class="action-button">FREUNDE ÖFFNEN</button>
+                </div>
+            </aside>
             <div id="main-nav" class="hidden absolute top-0 right-0 z-[1000] flex-col bg-black border-2 border-[#39ff14] p-2 gap-2 shadow-[0_5px_15px_#000] w-56 max-h-full overflow-y-auto custom-scroll">
                 <div id="menu-main" class="menu-seite">
                     <div class="menu-kopf">PIP-BOY // MENÜ</div>
@@ -716,6 +727,6 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     };
 </script>
 
-    <script src="app.js?v=14.0.47"></script>
+    <script src="app.js?v=14.0.48"></script>
 </body>
 </html>

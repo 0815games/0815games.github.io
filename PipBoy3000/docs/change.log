@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v14.0.48 (Freunde-Funk im Spiel, 2026-11-24)
+- [FREUNDE] Eingehende Freundschaftsanfragen und Test-Einladungen werden am Menü sowie als nicht-blockierende Pip-Boy-Meldung auf der Karte angezeigt. Einzelne Anfragen können dort angenommen oder abgelehnt werden; mehrere werden im Freundemenü bearbeitet.
+- [BEDIENUNG] Freundesliste aktualisiert sich automatisch; manuelle Registrierungs- und Aktualisierungsknöpfe entfallen. Bei Registrierungsproblemen wird automatisch erneut versucht und ein Hinweis angezeigt.
+- [TEST] Zeitlich veränderte Einladungen und verzögerte Antworten nach Logout werden abgefangen. Automatisierte Tests ersetzen keine Geräteabnahme.
+- [OFFEN] Groß-/Kleinschreibung, Namenskonflikte, echter Weltbeitritt und gemeinsamer Kampf sind nicht enthalten.
+
 ## v14.0.47 (Freunde und Charaktere, 2026-11-24)
 - [FREUNDE] Registrierung der gespeicherten Charaktere beim Login und nach bestätigtem Cloud-Save vorbereitet; die accountgebundene Freundschaft und Offline-Anfragen bleiben erhalten. Bestehende Accounts müssen sich anmelden; bei Konflikten erneute Registrierung versuchen.
 - [ANZEIGE] Freundesliste zeigt verfügbare Level und Sektoren aus der zuletzt gemeldeten Presence. Diese kann offline veraltet sein.
