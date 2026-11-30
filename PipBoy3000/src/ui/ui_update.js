@@ -58,6 +58,10 @@ function createProbe({url, build, fetcher = globalThis.fetch, timeoutMs = 8000})
 // sagen kann, worauf gewartet wird - statt nur "gleich" zu behaupten.
 export function updateBlockers() {
   const gruende = [];
+  // Automatisches Neuladen darf keinen laufenden Gast- oder Weltwechsel
+  // unterbrechen. Auch ein momentan sauberer Save ist kein Abschluss.
+  if (typeof window !== 'undefined' && ((window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) ||
+      (window.CoopInputGuard && window.CoopInputGuard.isLocked()))) gruende.push('trupp');
   if (typeof Game === 'undefined' || !Game.state) {
     // Kein Spielstand geladen: dann ist auch nichts zu verlieren. Das ist der
     // Fall auf dem Login-Bildschirm.
@@ -85,7 +89,8 @@ const TEXTE = {
 const GRUND = {
   dialog: 'Dialog offen',
   speichert: 'Spielstand wird gespeichert',
-  kampf: 'Kampf laeuft'
+  kampf: 'Kampf laeuft',
+  trupp: 'Trupp-Sitzung wird gesichert'
 };
 
 // Ab hier nur noch Darstellung. `document` und `window` sind Parameter, damit

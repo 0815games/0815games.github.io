@@ -14,14 +14,12 @@ window.CoopInputGuard = (() => {
     // Vor den Spiel-Handlern registriert, damit auch window-Handler und
     // programmatisch ausgelöste Klicks während der Sperre abgefangen werden.
     for (const type of blocked) window.addEventListener(type,intercept,{capture:true,passive:false});
-    return Object.freeze({
-        isLocked:()=>token!==null,
-        lock:()=>{
+    const hold = emergency => {
             if (token) throw new Error('Eingabesicherung bereits aktiv.');
             const state=window.Game && window.Game.state;
-            // Der Umgang mit bereits laufenden Kämpfen, Dialogen und Dungeons
-            // ist nicht geklärt; ein Weltwechsel darf dort nicht beginnen.
-            if (!state || state.view!=='map' || !state.player || state.inDialog || state.enemy || state.isGameOver || state.dungeonLevel)
+            // Bei einem bereits eingetretenen Fehler werden Eingaben auch in
+            // unsicheren Ansichten angehalten; das allein erlaubt KEINE Rückkehr.
+            if (!emergency && (!state || state.view!=='map' || !state.player || state.inDialog || state.enemy || state.isGameOver || state.dungeonLevel))
                 throw new Error('Weltwechsel nur auf der freien Karte möglich.');
             if (!document.body) throw new Error('Eingabesicherung nicht verfügbar.');
             const ui=window.UI;
@@ -34,12 +32,16 @@ window.CoopInputGuard = (() => {
             overlay=document.createElement('div');
             overlay.className='coop-transition-lock'; overlay.tabIndex=-1;
             overlay.setAttribute('role','status'); overlay.setAttribute('aria-live','polite');
-            overlay.textContent='VERBINDUNG ZUM TRUPP WIRD VORBEREITET …';
+            overlay.textContent=emergency ? 'GAST-SPEICHERUNG UNTERBROCHEN – SICHERUNG AKTIV' : 'VERBINDUNG ZUM TRUPP WIRD VORBEREITET …';
             document.body.appendChild(overlay);
             token=Object.freeze({});
             try { overlay.focus(); } catch (_) { /* Sperre bleibt wirksam. */ }
             return token;
-        },
+    };
+    return Object.freeze({
+        isLocked:()=>token!==null,
+        lock:()=>hold(false),
+        lockEmergency:()=>hold(true),
         unlock:proof=>{
             if (!token || proof!==token) throw new Error('Ungültige Eingabe-Freigabe.');
             const focus=previousFocus;

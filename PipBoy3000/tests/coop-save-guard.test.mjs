@@ -12,14 +12,14 @@ function setup() {
  const context=vm.createContext({window,console,JSON,Date,setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout(){},
   localStorage:{setItem:(...x)=>local.push(['set',...x]),removeItem:(...x)=>local.push(['remove',...x])},
   location:{reload:()=>log.push('reload')},UI:{log(){},update(){},showGameOver(){log.push('gameover');}},document:{getElementById:()=>null}});
- vm.runInContext(source('network.js'),context); vm.runInContext(source('game/game_core.js'),context);
+ vm.runInContext(source('network.js'),context); vm.runInContext(source('coop-guest-save-bridge.js'),context); vm.runInContext(source('game/game_core.js'),context);
  context.Game=window.Game; context.Network=window.Network; vm.runInContext(source('game/game_combat.js'),context);
  const n=window.Network,g=window.Game;
  Object.assign(n,{active:true,myId:'a',sessionId:'s',auth:{currentUser:{uid:'a'}},db:{ref:path=>({set:async value=>writes.push([path,value]),
   once:async()=>({val:()=>null}),update:async value=>writes.push([path,value]),remove:async()=>writes.push([path,'remove'])})}});
  g.state={saveSlot:0,playerName:'ADA',hp:1,lvl:1,xp:0};
  window.CoopGuestProjection=projection;
- return {n,g,combat:window.Combat,guard:window.CoopSaveGuard,writes,local,timers,log,context};
+ return {n,g,combat:window.Combat,guard:window.CoopSaveGuard,bridge:window.CoopGuestSaveBridge,writes,local,timers,log,context};
 }
 test('Normalspeicherung läuft; Sperre blockiert Cloud, Highscore und lokalen Save und behält Dirty',async()=>{
  const x=setup(); x.g.saveGame(true); assert.equal(x.writes.length,2); assert.equal(x.local.length,1);
@@ -102,4 +102,42 @@ test('Freigabe wartet auf Server und bricht bei Änderungen während der Warteze
  await new Promise(resolve=>setImmediate(resolve)); assert.equal(settled,false);
  x.g.state.xp=20; pending.resolve(); await save;
  await assert.rejects(release,/nicht bestätigt/); assert.equal(x.guard.isLocked(),true);
+});
+
+test('Geschützte automatische Saves nutzen die Brücke und warten auf Bestätigung',async()=>{
+ const x=setup(), pending=deferred(); const token=x.guard.lock();
+ const t={phase:'active',checkpoint:()=>pending.promise}; const bridgeToken=x.bridge.attach(t);
+ const p=x.g.saveGame(true); assert.equal(x.g.isDirty,true); assert.equal(x.local.length,0); assert.equal(x.writes.length,0);
+ pending.resolve(); assert.equal(await p,true); assert.equal(x.g.isDirty,false);
+ x.bridge.detach(bridgeToken); x.guard.unlock(token);
+});
+test('Ein älterer bestätigter Save darf neuere Änderungen nicht als gespeichert markieren',async()=>{
+ const x=setup(), a=deferred(),b=deferred(); let count=0; const token=x.guard.lock();
+ const t={phase:'active',checkpoint:()=>++count===1?a.promise:b.promise}, bridgeToken=x.bridge.attach(t);
+ const first=x.g.saveGame(true); x.g.state.xp=10; const second=x.g.saveGame(true);
+ a.resolve(); assert.equal(await first,false); assert.equal(x.g.isDirty,true);
+ b.resolve(); assert.equal(await second,true); assert.equal(x.g.isDirty,false);
+ x.bridge.detach(bridgeToken); x.guard.unlock(token);
+});
+test('Fehler oder abgelöste Brücke melden keinen erfolgreichen Speicherstand',async()=>{
+ const x=setup(), pending=deferred(); const token=x.guard.lock();
+ const t={phase:'active',checkpoint:()=>pending.promise}, bridgeToken=x.bridge.attach(t);
+ const save=x.g.saveGame(true); t.phase='failed'; pending.reject(Error('offline'));
+ assert.equal(await save,false); assert.equal(x.g.isDirty,true); assert.equal(x.local.length,0);
+ x.bridge.detach(bridgeToken); assert.throws(()=>x.bridge.checkpoint(),/nicht aktiv/);
+ assert.throws(()=>x.bridge.detach(bridgeToken),/Ungültige/); x.guard.unlock(token);
+});
+test('Alte Bestätigung nach Charakterwechsel oder Brückenabmeldung räumt Dirty nicht ab',async()=>{
+ const x=setup(), pending=deferred(); const token=x.guard.lock();
+ const t={phase:'active',checkpoint:()=>pending.promise}, bridgeToken=x.bridge.attach(t);
+ const save=x.g.saveGame(true); x.g.state={...x.g.state,playerName:'BEA'}; x.bridge.detach(bridgeToken);
+ pending.resolve(); assert.equal(await save,false); assert.equal(x.g.isDirty,true); x.guard.unlock(token);
+});
+
+test('Verzögerte Bestätigung einer alten Brücke darf neue Gast-Sitzung nicht sauber markieren',async()=>{
+ const x=setup(), pending=deferred(); const token=x.guard.lock();
+ const a={phase:'active',checkpoint:()=>pending.promise}, b={phase:'active',checkpoint:async()=>{}};
+ const old=x.bridge.attach(a), save=x.g.saveGame(true); x.bridge.detach(old);
+ const next=x.bridge.attach(b); pending.resolve(); await save; assert.equal(x.g.isDirty,true);
+ x.bridge.detach(next); x.guard.unlock(token);
 });

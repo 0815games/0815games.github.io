@@ -1160,35 +1160,37 @@
       event.stopImmediatePropagation();
     };
     for (const type of blocked) window.addEventListener(type, intercept, { capture: true, passive: false });
+    const hold = (emergency) => {
+      if (token) throw new Error("Eingabesicherung bereits aktiv.");
+      const state = window.Game && window.Game.state;
+      if (!emergency && (!state || state.view !== "map" || !state.player || state.inDialog || state.enemy || state.isGameOver || state.dungeonLevel))
+        throw new Error("Weltwechsel nur auf der freien Karte möglich.");
+      if (!document.body) throw new Error("Eingabesicherung nicht verfügbar.");
+      const ui = window.UI;
+      if (ui && ui.touchState && (ui.touchState.active || ui.touchState.timer)) {
+        if (typeof ui.stopJoystick !== "function") throw new Error("Touchsteuerung nicht gestoppt.");
+        ui.stopJoystick();
+        if (ui.touchState.active || ui.touchState.timer) throw new Error("Touchsteuerung nicht gestoppt.");
+      }
+      previousFocus = document.activeElement;
+      overlay = document.createElement("div");
+      overlay.className = "coop-transition-lock";
+      overlay.tabIndex = -1;
+      overlay.setAttribute("role", "status");
+      overlay.setAttribute("aria-live", "polite");
+      overlay.textContent = emergency ? "GAST-SPEICHERUNG UNTERBROCHEN – SICHERUNG AKTIV" : "VERBINDUNG ZUM TRUPP WIRD VORBEREITET …";
+      document.body.appendChild(overlay);
+      token = Object.freeze({});
+      try {
+        overlay.focus();
+      } catch (_) {
+      }
+      return token;
+    };
     return Object.freeze({
       isLocked: () => token !== null,
-      lock: () => {
-        if (token) throw new Error("Eingabesicherung bereits aktiv.");
-        const state = window.Game && window.Game.state;
-        if (!state || state.view !== "map" || !state.player || state.inDialog || state.enemy || state.isGameOver || state.dungeonLevel)
-          throw new Error("Weltwechsel nur auf der freien Karte möglich.");
-        if (!document.body) throw new Error("Eingabesicherung nicht verfügbar.");
-        const ui = window.UI;
-        if (ui && ui.touchState && (ui.touchState.active || ui.touchState.timer)) {
-          if (typeof ui.stopJoystick !== "function") throw new Error("Touchsteuerung nicht gestoppt.");
-          ui.stopJoystick();
-          if (ui.touchState.active || ui.touchState.timer) throw new Error("Touchsteuerung nicht gestoppt.");
-        }
-        previousFocus = document.activeElement;
-        overlay = document.createElement("div");
-        overlay.className = "coop-transition-lock";
-        overlay.tabIndex = -1;
-        overlay.setAttribute("role", "status");
-        overlay.setAttribute("aria-live", "polite");
-        overlay.textContent = "VERBINDUNG ZUM TRUPP WIRD VORBEREITET …";
-        document.body.appendChild(overlay);
-        token = Object.freeze({});
-        try {
-          overlay.focus();
-        } catch (_) {
-        }
-        return token;
-      },
+      lock: () => hold(false),
+      lockEmergency: () => hold(true),
       unlock: (proof) => {
         if (!token || proof !== token) throw new Error("Ungültige Eingabe-Freigabe.");
         const focus = previousFocus;
@@ -1200,6 +1202,35 @@
           if (focus && focus.isConnected && typeof focus.focus === "function") focus.focus();
         } catch (_) {
         }
+      }
+    });
+  })();
+
+  // src/coop-guest-save-bridge.js
+  window.CoopGuestSaveBridge = (() => {
+    let token = null, transition = null, generation = 0;
+    return Object.freeze({
+      attach: (candidate) => {
+        if (token || !candidate || candidate.phase !== "active" || typeof candidate.checkpoint !== "function" || !window.CoopSaveGuard || !window.CoopSaveGuard.isLocked()) throw new Error("Gast-Savebrücke nicht bereit.");
+        transition = candidate;
+        token = Object.freeze({});
+        generation++;
+        return token;
+      },
+      generation: () => generation,
+      isActive: () => !!(token && transition && transition.phase === "active" && window.CoopSaveGuard && window.CoopSaveGuard.isLocked()),
+      checkpoint: () => {
+        if (!token || !transition || transition.phase !== "active" || !window.CoopSaveGuard || !window.CoopSaveGuard.isLocked())
+          throw new Error("Gast-Savebrücke nicht aktiv.");
+        const result = transition.checkpoint();
+        if (!result || typeof result.then !== "function") throw new Error("Cloud-Bestätigung fehlt.");
+        return result;
+      },
+      detach: (proof) => {
+        if (!token || proof !== token) throw new Error("Ungültige Gast-Savebrücke.");
+        token = null;
+        transition = null;
+        generation++;
       }
     });
   })();
@@ -2715,6 +2746,15 @@
       }
     },
     handleSaveClick: function() {
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
+        const pending = Game.saveGame(true);
+        if (pending && typeof pending.then === "function") {
+          pending.then((ok) => {
+            if (typeof this.log === "function") this.log(ok ? "GAST-SPEICHERUNG BESTÄTIGT" : "GAST-SPEICHERUNG NICHT BESTÄTIGT", ok ? "text-green-400" : "text-red-500");
+          });
+        } else if (typeof this.log === "function") this.log("SPEICHERSCHUTZ AKTIV", "text-yellow-400");
+        return;
+      }
       Game.saveGame(true);
       [this.els.btnSave, this.els.btnMenuSave].forEach((btn) => {
         if (!btn) return;
@@ -2964,10 +3004,8 @@
     },
     saveGame: function(force = false) {
       this.isDirty = true;
-      if (force) {
-        this.performSave();
-        return;
-      }
+      this.saveGeneration = (this.saveGeneration || 0) + 1;
+      if (force) return this.performSave();
       if (this.saveTimer) return;
       this.saveTimer = setTimeout(() => {
         this.performSave();
@@ -2979,7 +3017,27 @@
         this.saveTimer = null;
       }
       if (!this.isDirty || !this.state) return;
-      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
+        const bridge = window.CoopGuestSaveBridge;
+        if (!bridge || !bridge.isActive()) return;
+        const state = this.state, generation = this.saveGeneration, bridgeGeneration = bridge.generation();
+        try {
+          const operation = bridge.checkpoint();
+          return operation.then(() => {
+            const current = this.state === state && this.saveGeneration === generation && bridge.isActive() && bridge.generation() === bridgeGeneration;
+            if (current) this.isDirty = false;
+            return current;
+          }, (error) => {
+            console.error("Gast-Speichern fehlgeschlagen:", error);
+            if (typeof UI !== "undefined" && typeof UI.log === "function") UI.log("GAST-SPEICHERN FEHLGESCHLAGEN", "text-red-500");
+            return false;
+          });
+        } catch (error) {
+          console.error("Gast-Speichern fehlgeschlagen:", error);
+          if (typeof UI !== "undefined" && typeof UI.log === "function") UI.log("GAST-SPEICHERN FEHLGESCHLAGEN", "text-red-500");
+          return;
+        }
+      }
       if (this.state.isGameOver || this.state.saveSlot === -1) {
         return;
       }
@@ -12820,6 +12878,7 @@
   }
   function updateBlockers() {
     const gruende = [];
+    if (typeof window !== "undefined" && (window.CoopSaveGuard && window.CoopSaveGuard.isLocked() || window.CoopInputGuard && window.CoopInputGuard.isLocked())) gruende.push("trupp");
     if (typeof Game === "undefined" || !Game.state) {
       return gruende;
     }
@@ -12841,7 +12900,8 @@
   var GRUND = {
     dialog: "Dialog offen",
     speichert: "Spielstand wird gespeichert",
-    kampf: "Kampf laeuft"
+    kampf: "Kampf laeuft",
+    trupp: "Trupp-Sitzung wird gesichert"
   };
   function createUpdateUI({ document: document2, window: window2, fetcher = window2?.fetch?.bind(window2), replace = (url) => window2.location.replace(url) } = {}) {
     const meta = document2.querySelector('meta[name="pipboy-build"]');

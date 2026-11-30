@@ -1,6 +1,8 @@
 # CHANGELOG
 
 ## Unveröffentlicht – Multiplayer-Vorbereitung
+- [FEHLERSCHUTZ] Nach Gast-Speicherfehler können Eingaben im Testablauf auch in Kampf oder Dialog vorsorglich eingefroren werden; eine automatische Rückkehr aus diesen Situationen ist noch nicht freigegeben.
+- [GASTSPEICHER] Der reguläre Save-Aufruf kann im simulierten Gastbetrieb bestätigte Checkpoints auslösen; neuere Änderungen bleiben als ungespeichert markiert. Automatische Updates warten bei aktivem Truppschutz. Noch keine Spielfreigabe.
 - [GAST-RECOVERY] Testablauf für einen fehlgeschlagenen Gast-Checkpoint auf freier Karte: Eingaben sperren, Heimatstand nach bestätigtem Retry wiederherstellen. Andere Fehlerfälle und die echte Spielintegration bleiben offen.
 - [ÜBERGANG] Deaktivierte Pip-Boy-Eingabesicherung für spätere Weltwechsel vorbereitet und mit dem Gast-Speicherschutz im simulierten Ablauf getestet. Geplante Timer, Fehler-Recovery und echter Weltbeitritt bleiben offen.
 - [GASTSPEICHER] Der deaktivierte Schutz kann testweise Cloud-Saves auf einen gebundenen Heimatstand projizieren. Die Freigabe verlangt die wiederhergestellte Heimatwelt und den zuletzt bestätigten Stand; noch kein spielbarer Gastmodus.

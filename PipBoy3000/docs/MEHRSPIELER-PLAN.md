@@ -236,9 +236,10 @@ Heimatstand freigegeben. Bei einem Checkpointfehler auf der freien Karte kann
 im Testablauf eine Eingabesicherung gesetzt und nach Wiederverbindung der
 aktuelle Fortschritt erneut auf die Heimatwelt projiziert und bestätigt werden;
 erst danach erfolgt die Rückkehr. Wiederholter Fehler oder Sitzungswechsel
-lassen die Sperren bestehen. Im Kampf oder anderen nicht sperrbaren Zuständen
-schlägt die Eingabesicherung fehl und die Wiederherstellung bleibt gesperrt.
-Reload, hängende Offline-Promises, bereits laufende Timer, Fehler beim Einstieg
+lassen die Sperren bestehen. Im Kampf oder anderen nicht regulär sperrbaren Zuständen werden Eingaben im
+Testablauf vorsorglich durch eine Notfallsperre angehalten; die automatische
+Wiederherstellung bleibt dennoch gesperrt, da dies laufende Aktionen und Timer
+nicht garantiert stoppt. Reload, hängende Offline-Promises, bereits laufende Timer, Fehler beim Einstieg
 und nach erfolgreichem Recovery-Save sowie eine echte UI fehlen weiterhin.
 Die Verbindung ist nicht im Spielablauf aktiviert.
 Ein im normalen Ablauf inaktiver `CoopSaveGuard` ist in die
@@ -262,7 +263,14 @@ Das isolierte `guest-transition.mjs` koordiniert außerdem die Reihenfolge von
 Übergangssperre, bestätigtem Heimatstand, Gastweltinstallation und Rückkehr;
 Unit-Tests decken Verzögerungen, konkurrierende Übergänge und Fehler ab. Es
 implementiert **keine** tatsächliche Spiel- oder Speichersperre und ist nicht
-integriert. Der künftige Adapter muss insbesondere sämtliche Speicher- und
+integriert. Eine im Spielbetrieb noch deaktivierte Save-Brücke verbindet den normalen
+`Game.saveGame`-Aufruf testweise mit den projizierten Gast-Checkpoints. Vor
+Eingabefreigabe wird sie angemeldet; sie meldet Erfolg erst nach Bestätigung,
+bewahrt `isDirty` bei neueren Änderungen und schreibt keinen lokalen Gaststand.
+Automatische Updates bleiben während der Eingabe-/Speichersperre blockiert.
+Die Lebenszyklen von Weltbeitritt, Logout, Absturz und Wiederverbindung sind
+noch nicht im Spiel integriert oder auf echten Geräten abgenommen.
+Der künftige Adapter muss insbesondere sämtliche Speicher- und
 Eingabepfade abdecken und bei fehlgeschlagener Freigabe gesperrt bleiben; auch
 während des Gastbetriebs und bei Checkpointfehlern ist ein separater Schutz
 nötig. Recovery nach einem Fehler bleibt offen.

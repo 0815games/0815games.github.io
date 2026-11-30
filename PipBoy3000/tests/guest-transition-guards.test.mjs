@@ -8,14 +8,16 @@ import {createGuestNetworkAdapter} from '../src/multiplayer/guest-network-adapte
 import {GuestTransition} from '../src/multiplayer/guest-transition.mjs';
 const read=p=>readFileSync(new URL('../src/'+p,import.meta.url),'utf8');
 const home=()=>({view:'map',saveSlot:0,playerName:'Ada',worldSeed:1,sector:{x:1,y:2},player:{x:3,y:4},explored:{home:1},inventory:[],xp:1,isGameOver:false});
-function setup() {
+function setup({autoBridge=false}={}) {
  const dom=new JSDOM('<!doctype html><body><button id="x">Aktion</button></body>',{url:'https://example.test',runScripts:'outside-only',pretendToBeVisual:true});
- const w=dom.window, writes=[]; w.Game={state:home()}; w.UI={}; w.CoopGuestProjection=projection;
- w.eval(read('coop-input-guard.js')); w.eval(read('network.js')); const n=w.Network;
+ const w=dom.window, writes=[]; w.UI={log(){}}; w.CoopGuestProjection=projection;
+ w.eval(read('coop-input-guard.js')); w.eval(read('network.js')); w.eval(read('coop-guest-save-bridge.js'));
+ w.eval(read('game/game_core.js')); w.Game.state=home(); const n=w.Network;
  Object.assign(n,{active:true,myId:'a',sessionId:'s',auth:{currentUser:{uid:'a'}},db:{ref:path=>({set:async data=>writes.push({path,data:structuredClone(data)})})}});
  const guards=createGuestTransitionGuards(w.CoopInputGuard,w.CoopSaveGuard);
  const net=createGuestNetworkAdapter(n,()=>w.Game.state,{getProtection:()=>guards.getProtection()});
- const t=new GuestTransition({...net,acquire:guards.acquire,release:guards.release,quarantine:guards.quarantine,getState:()=>w.Game.state,
+ const t=new GuestTransition({...net,acquire:guards.acquire,release:guards.release,quarantine:guards.quarantine,
+  saveBridge:autoBridge?w.CoopGuestSaveBridge:undefined,getState:()=>w.Game.state,
   installGuest:async(host,snapshot)=>{w.Game.state={...snapshot,worldSeed:host.seed,sector:{x:8,y:8},player:{x:9,y:9},explored:{host:1}};},
   installHome:async state=>{w.Game.state=state;}});
  return {dom,w,n,guards,t,writes};
@@ -62,7 +64,8 @@ test('Fehler während Kampf kann nicht durch unvollständige Eingabesicherung wi
  const x=setup(); await x.t.enter({seed:2}); x.w.Game.state.view='combat'; x.w.Game.state.enemy={hp:10};
  x.n.db.ref=()=>({set:async()=>{throw Error('offline');}});
  await assert.rejects(x.t.checkpoint(),/offline/);
- assert.equal(x.w.CoopSaveGuard.isLocked(),true); assert.equal(x.w.CoopInputGuard.isLocked(),false);
+ assert.equal(x.w.CoopSaveGuard.isLocked(),true); assert.equal(x.w.CoopInputGuard.isLocked(),true);
+ assert.match(x.w.document.querySelector('.coop-transition-lock').textContent,/UNTERBROCHEN/);
  assert.match(x.t.quarantineError.message,/freien Karte/);
  await assert.rejects(x.t.recover(),/nicht verfügbar/); x.dom.window.close();
 });
@@ -81,5 +84,24 @@ test('Fehlgeschlagener Rückkehr-Save hält beide Sperren bis zum bestätigten R
  assert.equal(x.w.CoopInputGuard.isLocked(),true); assert.equal(x.w.CoopSaveGuard.isLocked(),true);
  x.n.db.ref=original; await x.t.recover();
  assert.equal(x.w.Game.state.worldSeed,1); assert.equal(x.w.Game.state.xp,22); assert.equal(x.t.phase,'closed');
+ x.dom.window.close();
+});
+
+test('Normaler Spiel-Save nutzt im simulierten Gastbetrieb die gesicherte Heimatprojektion',async()=>{
+ const x=setup({autoBridge:true}); await x.t.enter({seed:2});
+ assert.equal(x.w.CoopGuestSaveBridge.isActive(),true);
+ x.w.Game.state.xp=33; x.w.Game.state.inventory=[{id:'loot'}];
+ assert.equal(await x.w.Game.saveGame(true),true);
+ assert.equal(x.w.Game.isDirty,false); assert.equal(x.w.localStorage.getItem('pipboy_save'),null);
+ assert.equal(x.writes.at(-1).data.worldSeed,1); assert.equal(x.writes.at(-1).data.xp,33);
+ await x.t.leave(); assert.equal(x.w.CoopGuestSaveBridge.isActive(),false);
+ assert.equal(x.w.Game.state.worldSeed,1); assert.equal(x.w.Game.state.xp,33); x.dom.window.close();
+});
+test('Gescheiterter Spiel-Save meldet Fehler und friert die Gastwelt im Test ein',async()=>{
+ const x=setup({autoBridge:true}); await x.t.enter({seed:2});
+ x.n.db.ref=()=>({set:async()=>{throw Error('offline');}});
+ assert.equal(await x.w.Game.saveGame(true),false);
+ assert.equal(x.w.Game.isDirty,true); assert.equal(x.w.CoopInputGuard.isLocked(),true);
+ assert.equal(x.w.CoopSaveGuard.isLocked(),true); assert.equal(x.w.localStorage.getItem('pipboy_save'),null);
  x.dom.window.close();
 });

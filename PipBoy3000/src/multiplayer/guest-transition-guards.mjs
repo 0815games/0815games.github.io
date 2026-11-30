@@ -19,7 +19,16 @@ export function createGuestTransitionGuards(inputGuard, saveGuard) {
                 input=inputGuard.lock();
                 if (!input) throw new Error('Eingabesicherung fehlt.');
                 phase='leaving'; return input;
-            } catch (error) { phase='failed'; throw error; }
+            } catch (error) {
+                // In Kampf/Dialog/Dungeon Eingaben vorsorglich einfrieren,
+                // aber die automatische Rückkehr NICHT freigeben: laufende
+                // Timer und Permadeath sind dort noch nicht geklärt.
+                if (!input && typeof inputGuard.lockEmergency==='function') {
+                    try { input=inputGuard.lockEmergency(); }
+                    catch (_) { /* Ursprünglicher Fehler bleibt sichtbar. */ }
+                }
+                phase='failed'; throw error;
+            }
         },
         async acquire() {
             if (phase!=='home' && phase!=='guest') throw new Error('Übergangssperre nicht verfügbar.');

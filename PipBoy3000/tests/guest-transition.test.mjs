@@ -75,3 +75,24 @@ test('Rückkehr wartet auf ausstehenden Checkpoint und sperrt weitere Aktionen',
  assert.deepEqual(writes.map(s=>s.xp),[0,1,2]);
  assert.equal(x.getState().xp,2); assert.equal(x.getState().worldSeed,1);
 });
+
+test('Savebrücke vor Eingabefreigabe aktivieren; paralleles Verlassen abweisen',async()=>{
+ const block=deferred(), events=[]; let t;
+ const bridge={attach(candidate){events.push('attach');assert.equal(candidate.phase,'active');return {};},detach(){events.push('detach');}};
+ t=new GuestTransition({acquire:async()=>({}),release:async(_,mode)=>{events.push(`release:${mode}`);if(mode==='guest') await block.promise;},
+  getState:home,installGuest:async()=>{},installHome:async()=>{},flush:async()=>{},write:async()=>{},isCurrent:()=>true,saveBridge:bridge});
+ const entering=t.enter({}); await new Promise(resolve=>setImmediate(resolve)); assert.deepEqual(events,['attach','release:guest']);
+ await assert.rejects(t.leave(),/nicht aktiv/); block.resolve(); await entering; await t.leave();
+ assert.deepEqual(events,['attach','release:guest','detach','release:home']);
+});
+
+test('Savefehler während Freigabe friert nach Freigabe erneut ein',async()=>{
+ const release=deferred(), write=deferred(); let count=0, quarantined=0, t;
+ const bridge={attach(){return {};},detach(){}};
+ t=new GuestTransition({acquire:async()=>({}),release:async()=>release.promise,quarantine:()=>{quarantined++;return {};},
+  getState:home,installGuest:async()=>{},installHome:async()=>{},flush:async()=>{},
+  write:()=>++count===1?Promise.resolve():write.promise,isCurrent:()=>true,saveBridge:bridge});
+ const entering=t.enter({}); await new Promise(resolve=>setImmediate(resolve)); const p=t.checkpoint(); const rejected=assert.rejects(p,/offline/);
+ write.reject(Error('offline')); await rejected; release.resolve();
+ await assert.rejects(entering,/während der Freigabe/); assert.equal(quarantined,1); assert.equal(t.phase,'failed'); assert.ok(t.lock);
+});

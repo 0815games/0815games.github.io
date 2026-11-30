@@ -628,6 +628,13 @@ const UI = {
     },
 
     handleSaveClick: function() {
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
+            const pending=Game.saveGame(true);
+            if (pending && typeof pending.then==='function') {
+                pending.then(ok=>{ if (typeof this.log==='function') this.log(ok ? 'GAST-SPEICHERUNG BESTÄTIGT' : 'GAST-SPEICHERUNG NICHT BESTÄTIGT', ok ? 'text-green-400' : 'text-red-500'); });
+            } else if (typeof this.log==='function') this.log('SPEICHERSCHUTZ AKTIV', 'text-yellow-400');
+            return;
+        }
         Game.saveGame(true);
         [this.els.btnSave, this.els.btnMenuSave].forEach(btn => {
             if(!btn) return;

@@ -92,7 +92,8 @@ window.Game = {
 
     saveGame: function(force = false) {
         this.isDirty = true;
-        if (force) { this.performSave(); return; }
+        this.saveGeneration = (this.saveGeneration || 0) + 1;
+        if (force) return this.performSave();
         if (this.saveTimer) return;
         this.saveTimer = setTimeout(() => { this.performSave(); }, 2000);
     },
@@ -100,9 +101,29 @@ window.Game = {
     performSave: function() {
         if(this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
         if(!this.isDirty || !this.state) return;
-        // Dirty bleibt erhalten, aber weder Gastwelt noch Zwischenzustand
-        // dürfen in Cloud, Bestenliste oder lokalen Spielstand gelangen.
-        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
+        // Ein aktiver Gast darf nur über die gebundene, projizierte Cloud-
+        // Warteschlange speichern; niemals direkt lokal oder in die Bestenliste.
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
+            const bridge=window.CoopGuestSaveBridge;
+            if (!bridge || !bridge.isActive()) return;
+            const state=this.state, generation=this.saveGeneration, bridgeGeneration=bridge.generation();
+            try {
+                const operation=bridge.checkpoint();
+                return operation.then(() => {
+                    const current=this.state===state && this.saveGeneration===generation && bridge.isActive() && bridge.generation()===bridgeGeneration;
+                    if (current) this.isDirty=false;
+                    return current;
+                }, error => {
+                    console.error('Gast-Speichern fehlgeschlagen:',error);
+                    if (typeof UI !== 'undefined' && typeof UI.log==='function') UI.log('GAST-SPEICHERN FEHLGESCHLAGEN', 'text-red-500');
+                    return false;
+                });
+            } catch (error) {
+                console.error('Gast-Speichern fehlgeschlagen:',error);
+                if (typeof UI !== 'undefined' && typeof UI.log==='function') UI.log('GAST-SPEICHERN FEHLGESCHLAGEN', 'text-red-500');
+                return;
+            }
+        }
 
         if(this.state.isGameOver || this.state.saveSlot === -1) {
             return;

@@ -104,6 +104,20 @@ async function starteEchteOberflaeche({imSpiel = true} = {}) {
   }
   assert.ok(window.UI && window.UI.els, 'UI wurde nicht initialisiert');
 
+  // Auch ungebundene Klick-Handler starten asynchrone View-Wechsel. Vor dem
+  // Schließen der jsdom müssen diese abgeschlossen sein, sonst verwenden sie
+  // nach window.close() ein bereits entferntes document.
+  const ansichten = new Set();
+  const switchView = window.UI.switchView;
+  window.UI.switchView = function(...args) {
+    const task = switchView.apply(this,args);
+    if (task && typeof task.then === 'function') {
+      ansichten.add(task);
+      task.then(()=>ansichten.delete(task),()=>ansichten.delete(task));
+    }
+    return task;
+  };
+
   // Netzwerk fuer Highscores stummlegen, damit Vault Legends deterministisch rendert.
   window.Network = Object.assign(window.Network || {}, {
     getHighscores: async () => [
@@ -146,7 +160,11 @@ async function starteEchteOberflaeche({imSpiel = true} = {}) {
     if (window.UI && typeof window.UI.stoppeAfkSchutz === 'function') {
       window.UI.stoppeAfkSchutz();
     }
+    // Alle durch den Test angestoßenen Viewwechsel beenden, statt nur eine
+    // feste Zeit zu warten. Neue Folgewechsel werden ebenfalls abgewartet.
+    while (ansichten.size) await Promise.allSettled([...ansichten]);
     await new Promise(r => setTimeout(r, 30));
+    while (ansichten.size) await Promise.allSettled([...ansichten]);
     dom.window.close();
   };
 

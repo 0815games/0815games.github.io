@@ -8,13 +8,14 @@ import {captureHome} from './guest-save.mjs';
 import {GuestSaveSession} from './guest-session.mjs';
 
 export class GuestTransition {
-    constructor({acquire, release, getState, installGuest, installHome, flush, write, isCurrent, quarantine}) {
+    constructor({acquire, release, getState, installGuest, installHome, flush, write, isCurrent, quarantine, saveBridge}) {
         if ([acquire,release,getState,installGuest,installHome,flush,write,isCurrent].some(fn=>typeof fn !== 'function') ||
-            (quarantine !== undefined && typeof quarantine !== 'function'))
+            (quarantine !== undefined && typeof quarantine !== 'function') ||
+            (saveBridge !== undefined && (!saveBridge || typeof saveBridge.attach !== 'function' || typeof saveBridge.detach !== 'function')))
             throw new Error('Unvollständiger Übergangsadapter.');
-        Object.assign(this,{acquire,release,getState,installGuest,installHome,quarantine});
+        Object.assign(this,{acquire,release,getState,installGuest,installHome,quarantine,saveBridge});
         this.session=new GuestSaveSession({flush,write,isCurrent});
-        this.phase='new'; this.lock=null; this.home=null; this.quarantineError=null;
+        this.phase='new'; this.lock=null; this.home=null; this.quarantineError=null; this.bridgeToken=null; this.releasePending=false;
     }
     checkpointFailed() {
         // Verspätete Fehler bereits vorhandener Checkpoints dürfen einen
@@ -41,10 +42,21 @@ export class GuestTransition {
             // bei Fehlern eine vollständige Wiederherstellung ermöglichen.
             await this.installGuest(host, captureHome(this.home));
             this.session.checkCurrent();
-            // Auch der freigegebene Gastbetrieb benötigt weiterhin einen
-            // separaten Schutz aller nicht projizierten Speicherwege.
+            // Brücke vor der Eingabefreigabe anmelden: sonst könnte ein Save
+            // unmittelbar nach dem Weltwechsel ohne Checkpoint verloren gehen.
+            // Während der Freigabe ist die Session bereits aktiv, aber die
+            // Eingabesicherung muss bis zur erfolgreichen Freigabe gelten.
+            this.phase='active'; this.releasePending=true;
+            if (this.saveBridge) {
+                this.bridgeToken=this.saveBridge.attach(this);
+                if (!this.bridgeToken) throw new Error('Gast-Savebrücke fehlt.');
+            }
             await this.release(this.lock, 'guest');
-            this.lock=null; this.phase='active';
+            this.lock=null; this.releasePending=false;
+            if (this.phase!=='active') {
+                this.checkpointFailed();
+                throw new Error('Gast-Speicherung während der Freigabe fehlgeschlagen.');
+            }
         } catch (error) {
             // Nie still entsperren: insbesondere nach teilweisem Weltwechsel
             // wäre ein normales Autosave ein möglicher Datenverlust.
@@ -70,12 +82,13 @@ export class GuestTransition {
             this.session.checkCurrent();
             await this.installHome(restored);
             this.session.checkCurrent();
+            if (this.bridgeToken) { this.saveBridge.detach(this.bridgeToken); this.bridgeToken=null; }
             await this.release(this.lock,'home');
             this.lock=null; this.phase='closed';
         } catch (error) { this.phase='failed'; throw error; }
     }
     async leave() {
-        if (this.phase !== 'active') throw new Error('Gastbetrieb nicht aktiv.');
+        if (this.phase !== 'active' || this.releasePending) throw new Error('Gastbetrieb nicht aktiv.');
         this.phase='locking-exit';
         try {
             this.lock=await this.acquire();
@@ -85,6 +98,7 @@ export class GuestTransition {
             this.session.checkCurrent();
             await this.installHome(restored);
             this.session.checkCurrent();
+            if (this.bridgeToken) { this.saveBridge.detach(this.bridgeToken); this.bridgeToken=null; }
             await this.release(this.lock, 'home');
             this.lock=null; this.phase='closed';
         } catch(error) { this.phase='failed'; throw error; }
