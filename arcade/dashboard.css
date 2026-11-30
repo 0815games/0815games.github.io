@@ -516,7 +516,7 @@ body[data-atlas-theme="dossier"] .world-category{top:auto;right:9%;bottom:86px;l
 body[data-atlas-theme="dossier"] .world-action{right:9%;bottom:22px;left:39%;padding-top:10px;border-top:1px solid #8f8161;color:#464c39;font:italic 13px Georgia,serif;letter-spacing:.04em}
 body[data-atlas-theme="dossier"] .world-action b{width:28px;height:28px;border-color:#8d8a70;border-radius:0;color:#a14731}
 body[data-atlas-theme="dossier"] .launcher-controls{justify-content:space-between;gap:8px}
-body[data-atlas-theme="dossier"] .launcher-step{display:none}
+body[data-atlas-theme="dossier"] .launcher-step{border-color:#8f8161;border-radius:2px;background:#e1d3af;color:#9f442d}
 body[data-atlas-theme="dossier"] .launcher-world-picker{gap:0;border-bottom:2px solid #5a6048}
 body[data-atlas-theme="dossier"] .launcher-world-picker button{min-width:0;height:43px;padding:0 13px;border:1px solid #9b8e6e;border-bottom:0;border-radius:3px 3px 0 0;background:#d6c9a6;color:#424733;font:700 9px Georgia,serif;letter-spacing:.05em}
 body[data-atlas-theme="dossier"] .launcher-world-picker button[aria-pressed="true"]{position:relative;top:2px;border-color:#a14731;background:#f2e8cf;color:#a14731}
@@ -579,7 +579,8 @@ body[data-atlas-theme="cinema"] .world-brand strong{font:800 clamp(36px,8cqi,90p
 body[data-atlas-theme="cinema"] .world-action{right:8%;bottom:5%;left:8%;padding-top:11px;border-top:1px solid #ffffff77;color:#fff;font:700 10px Arial,sans-serif;letter-spacing:.24em}
 body[data-atlas-theme="cinema"] .world-action b{border-color:#e9c88f;color:#e9c88f}
 body[data-atlas-theme="cinema"] .launcher-controls{justify-content:center;gap:12px}
-body[data-atlas-theme="cinema"] .launcher-step,body[data-atlas-theme="cinema"] .launcher-readout{display:none}
+body[data-atlas-theme="cinema"] .launcher-readout{display:none}
+body[data-atlas-theme="cinema"] .launcher-step{border-color:#e9c88f;border-radius:2px;background:#151922;color:#e9c88f}
 body[data-atlas-theme="cinema"] .launcher-world-picker{flex:1;justify-content:center;gap:8px}
 body[data-atlas-theme="cinema"] .launcher-world-picker button{position:relative;display:grid;width:clamp(58px,12vw,122px);height:clamp(48px,8vh,78px);min-width:0;padding:0;overflow:hidden;place-content:end start;border:1px solid #ffffff44;border-radius:2px;background:var(--poster) center/cover;color:#fff;text-shadow:0 1px 6px #000;font:700 8px Arial,sans-serif}
 body[data-atlas-theme="cinema"] .launcher-world-picker button:after{position:absolute;inset:30% 0 0;content:"";background:linear-gradient(transparent,#000c)}
@@ -650,4 +651,21 @@ body[data-atlas-theme="cinema"] .atlas-theme-switch button[aria-pressed="true"]{
   body[data-atlas-theme="cinema"] .launcher-world-picker{width:auto;flex-basis:auto}
   body[data-atlas-theme="cinema"] .launcher-world-picker button{height:36px}
   body[data-atlas-theme="cinema"] .launcher-launch{display:none}
+}
+
+/* Every single-world launcher supports horizontal swipe; the map stays directly tappable. */
+body[data-atlas-theme="arcade"] .atlas-board,body[data-atlas-theme="dossier"] .atlas-board,body[data-atlas-theme="terminal"] .atlas-board,body[data-atlas-theme="cinema"] .atlas-board{touch-action:pan-y}
+@media(max-width:760px),(orientation:landscape) and (max-height:900px) and (pointer:coarse){
+  body[data-atlas-theme="dossier"] .launcher-controls,body[data-atlas-theme="terminal"] .launcher-controls,body[data-atlas-theme="cinema"] .launcher-controls{display:grid;width:100%;grid-template-columns:44px minmax(0,1fr) 44px;grid-template-rows:44px 44px;gap:5px;align-items:stretch}
+  body[data-atlas-theme="dossier"] .launcher-step,body[data-atlas-theme="terminal"] .launcher-step,body[data-atlas-theme="cinema"] .launcher-step{display:grid;width:44px;height:44px;min-width:44px;flex:0 0 44px;grid-row:2;border-radius:4px}
+  body[data-atlas-theme="dossier"] .launcher-step[data-world-step="-1"],body[data-atlas-theme="terminal"] .launcher-step[data-world-step="-1"],body[data-atlas-theme="cinema"] .launcher-step[data-world-step="-1"]{grid-column:1}
+  body[data-atlas-theme="dossier"] .launcher-step[data-world-step="1"],body[data-atlas-theme="terminal"] .launcher-step[data-world-step="1"],body[data-atlas-theme="cinema"] .launcher-step[data-world-step="1"]{grid-column:3}
+  body[data-atlas-theme="dossier"] .launcher-world-picker,body[data-atlas-theme="terminal"] .launcher-world-picker,body[data-atlas-theme="cinema"] .launcher-world-picker{width:100%;min-width:0;grid-column:1/-1;grid-row:1;justify-content:stretch;gap:4px}
+  body[data-atlas-theme="dossier"] .launcher-readout,body[data-atlas-theme="terminal"] .launcher-readout,body[data-atlas-theme="cinema"] .launcher-readout{display:none}
+  body[data-atlas-theme="dossier"] .launcher-world-picker button{height:44px;min-width:0;flex:1;flex-direction:column;gap:1px;padding:2px;font-size:7px}
+  body[data-atlas-theme="dossier"] .launcher-world-picker button i{font-size:7px}
+  body[data-atlas-theme="dossier"] .launcher-launch,body[data-atlas-theme="terminal"] .launcher-launch,body[data-atlas-theme="cinema"] .launcher-launch{width:max-content;min-width:0;min-height:44px;grid-column:2;grid-row:2;justify-self:center;margin:0;padding:0 10px}
+  body[data-atlas-theme="terminal"] .launcher-world-picker button{height:44px;min-width:0;flex:1;justify-content:center;padding:0 4px;font-size:0}
+  body[data-atlas-theme="terminal"] .launcher-world-picker button i{font-size:11px}
+  body[data-atlas-theme="cinema"] .launcher-world-picker button{width:auto;height:44px;min-width:0;flex:1;padding:0 3px;font-size:7px}
 }
