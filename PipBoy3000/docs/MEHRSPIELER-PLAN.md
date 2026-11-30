@@ -216,6 +216,14 @@ dem echten Adapter und weitere Prüfungen der Firebase-Schreibreihenfolge stehen
 noch aus. Ein isolierter Laboradapter bindet die Speicherprüfung an Account,
 Session, Slot und Charakternamen und bricht bei Wechsel oder Tod ab; er ist
 nicht in den Spielablauf eingebunden und ersetzt keine serverseitige Prüfung.
+Das isolierte `guest-transition.mjs` koordiniert außerdem die Reihenfolge von
+Übergangssperre, bestätigtem Heimatstand, Gastweltinstallation und Rückkehr;
+Unit-Tests decken Verzögerungen, konkurrierende Übergänge und Fehler ab. Es
+implementiert **keine** tatsächliche Spiel- oder Speichersperre und ist nicht
+integriert. Der künftige Adapter muss insbesondere sämtliche Speicher- und
+Eingabepfade abdecken und bei fehlgeschlagener Freigabe gesperrt bleiben; auch
+während des Gastbetriebs und bei Checkpointfehlern ist ein separater Schutz
+nötig. Recovery nach einem Fehler bleibt offen.
 `pendingSaves` allein reicht nicht als Fehlernachweis. Ein nicht
 bestätigter letzter Fortschritt kann bei einem Absturz verloren gehen;
 das Protokoll darf daher noch nicht als vollständig absturzsicher gelten.

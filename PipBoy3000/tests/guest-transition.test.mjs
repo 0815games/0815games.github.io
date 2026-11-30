@@ -1,0 +1,77 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {GuestTransition} from '../src/multiplayer/guest-transition.mjs';
+const home=()=>({saveSlot:0,playerName:'Ada',worldSeed:1,sector:{x:1},player:{x:2},xp:0,isGameOver:false});
+const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject};};
+function setup(overrides={}) {
+ let state=home(), current=true; const events=[], writes=[];
+ const adapter={
+  acquire:async()=>{events.push('lock');return {};},
+  release:async(_,mode)=>{events.push(`release:${mode}`);},
+  getState:()=>state,
+  installGuest:async(host,snapshot)=>{events.push('guest');state={...snapshot,worldSeed:host.seed,sector:{x:9},player:{x:9}};},
+  installHome:async(s)=>{events.push('home');state=s;},
+  flush:async()=>{events.push('flush');},
+  write:async(s)=>{events.push('write');writes.push(structuredClone(s));},
+  isCurrent:()=>current,
+  ...overrides
+ };
+ return {transition:new GuestTransition(adapter),events,writes,getState:()=>state,setState:s=>state=s,setCurrent:v=>current=v};
+}
+test('Wechsel und Rückkehr warten auf Sperre und Heimat-Cloudspeicherung',async()=>{
+ const x=setup(); await x.transition.enter({seed:2});
+ assert.deepEqual(x.events,['lock','flush','write','guest','release:guest']);
+ x.getState().xp=3; await x.transition.checkpoint(); x.getState().xp=4;
+ await x.transition.leave();
+ assert.deepEqual(x.events.slice(-4),['lock','write','home','release:home']);
+ assert.equal(x.getState().worldSeed,1); assert.equal(x.getState().xp,4);
+ assert.ok(x.writes.every(s=>s.worldSeed===1)); assert.equal(x.transition.phase,'closed');
+});
+test('Paralleler Ein- und Austritt sind ausgeschlossen',async()=>{
+ const block=deferred(); const x=setup({acquire:()=>block.promise});
+ const entering=x.transition.enter({seed:2});
+ await assert.rejects(x.transition.enter({seed:3}),/bereits gestartet/);
+ await assert.rejects(x.transition.leave(),/nicht aktiv/);
+ block.resolve({}); await entering; assert.equal(x.transition.phase,'active');
+});
+test('Teilweise Installation und Schreibfehler bleiben gesperrt',async()=>{
+ let released=0;
+ const x=setup({installGuest:async()=>{throw Error('Installation');},release:async()=>released++});
+ await assert.rejects(x.transition.enter({seed:2}),/Installation/);
+ assert.equal(x.transition.phase,'failed'); assert.ok(x.transition.lock); assert.equal(released,0);
+ const y=setup(); await y.transition.enter({seed:2}); y.setCurrent(false);
+ await assert.rejects(y.transition.leave(),/Sitzung geändert/);
+ assert.equal(y.transition.phase,'failed'); assert.ok(y.transition.lock);
+ assert.equal(y.events.includes('release:home'),false);
+});
+test('Fehlende Sperre und fehlgeschlagene Freigabe verhindern Erfolg',async()=>{
+ const x=setup({acquire:async()=>null}); await assert.rejects(x.transition.enter({seed:2}),/sperre fehlt/i);
+ assert.equal(x.events.includes('write'),false);
+ const y=setup({release:async()=>{throw Error('Sperre');}});
+ await assert.rejects(y.transition.enter({seed:2}),/Sperre/);
+ assert.equal(y.transition.phase,'failed'); assert.ok(y.transition.lock);
+});
+
+test('Hostwelt wird erst nach bestätigter eigener Speicherung installiert',async()=>{
+ const pending=deferred(); let saves=0;
+ const x=setup({write:()=>{saves++;return pending.promise;}});
+ const entering=x.transition.enter({seed:2});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(saves,1); assert.equal(x.events.includes('guest'),false);
+ pending.reject(Error('offline')); await assert.rejects(entering,/offline/);
+ assert.equal(x.events.includes('guest'),false); assert.equal(x.events.includes('release:guest'),false);
+ assert.ok(x.transition.lock);
+});
+
+test('Rückkehr wartet auf ausstehenden Checkpoint und sperrt weitere Aktionen',async()=>{
+ const pending=deferred(), writes=[]; let count=0;
+ const x=setup({write:async s=>{writes.push(structuredClone(s));if(++count===2) await pending.promise;}});
+ await x.transition.enter({seed:2}); x.getState().xp=1; const checkpoint=x.transition.checkpoint();
+ x.getState().xp=2; const leaving=x.transition.leave();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(x.events.includes('home'),false);
+ assert.throws(()=>x.transition.checkpoint(),/nicht aktiv/);
+ pending.resolve(); await Promise.all([checkpoint,leaving]);
+ assert.deepEqual(writes.map(s=>s.xp),[0,1,2]);
+ assert.equal(x.getState().xp,2); assert.equal(x.getState().worldSeed,1);
+});
