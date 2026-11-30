@@ -1597,3 +1597,7 @@ Ereignis ergänzt.
   - Freigabe des Nutzers für 60 s / 0 s statt 120 s / 60 s (Balance-Abweichung). Ohne Freigabe bleibt es bei 60 s / 0 s.
   - Browser-Sichtprüfung des Gerüsts und der Restzeit im Gebäudedialog.
   - Zusammenführung nur auf ausdrückliche Freigabe. PR #602 bleibt unberührt.
+
+### Ereignis-Nachtrag zu TTT-0107
+- Commit `5db2d1e` auf `arena/ee3f405a-0815games-github-io`, gepusht nach `origin`.
+- Pull Request #605 (Basis `main`), offen, nicht gemergt. Keine Zusammenführung ohne ausdrückliche Freigabe.
