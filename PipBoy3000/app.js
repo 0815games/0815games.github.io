@@ -3021,10 +3021,16 @@
         const bridge = window.CoopGuestSaveBridge;
         if (!bridge || !bridge.isActive()) return;
         const state = this.state, generation = this.saveGeneration, bridgeGeneration = bridge.generation();
+        const attempt = this.coopSaveAttempt = (this.coopSaveAttempt || 0) + 1;
         try {
+          const snapshot = JSON.stringify(state);
           const operation = bridge.checkpoint();
           return operation.then(() => {
-            const current = this.state === state && this.saveGeneration === generation && bridge.isActive() && bridge.generation() === bridgeGeneration;
+            let current = false;
+            try {
+              current = this.state === state && this.saveGeneration === generation && this.coopSaveAttempt === attempt && bridge.isActive() && bridge.generation() === bridgeGeneration && JSON.stringify(this.state) === snapshot;
+            } catch (_) {
+            }
             if (current) this.isDirty = false;
             return current;
           }, (error) => {

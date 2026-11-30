@@ -96,3 +96,25 @@ test('Savefehler während Freigabe friert nach Freigabe erneut ein',async()=>{
  write.reject(Error('offline')); await rejected; release.resolve();
  await assert.rejects(entering,/während der Freigabe/); assert.equal(quarantined,1); assert.equal(t.phase,'failed'); assert.ok(t.lock);
 });
+
+test('Hängender Checkpoint sperrt Eingaben; Recovery wartet auf den tatsächlich beendeten alten Write',async()=>{
+ const hanging=deferred(), timers=[], writes=[], events=[]; let count=0, state=home();
+ const t=new GuestTransition({acquire:async()=>({}),release:async(_,mode)=>events.push(`release:${mode}`),
+  quarantine:()=>{events.push('quarantine');return {};},getState:()=>state,installGuest:async(host,s)=>{state={...s,worldSeed:host.seed};},
+  installHome:async s=>{state=s;},flush:async()=>{},isCurrent:()=>true,
+  write:async s=>{writes.push(structuredClone(s));if(++count===2) await hanging.promise;},
+  checkpointTimeoutMs:20,setTimer:fn=>{timers.push(fn);return timers.length;},clearTimer:()=>{}});
+ await t.enter({seed:2}); state.xp=10;
+ const checkpoint=t.checkpoint(); const timed=assert.rejects(checkpoint,/dauert zu lange/);
+ await new Promise(resolve=>setImmediate(resolve)); timers[0](); await timed;
+ assert.equal(t.phase,'failed'); assert.deepEqual(events,['release:guest','quarantine']);
+ state.xp=11; let finished=false; const recovery=t.recover().then(()=>{finished=true;});
+ await new Promise(resolve=>setImmediate(resolve)); assert.equal(finished,false); assert.equal(writes.length,2);
+ hanging.resolve(); await recovery;
+ assert.deepEqual(writes.map(s=>s.xp),[0,10,11]); assert.ok(writes.every(s=>s.worldSeed===1));
+ assert.equal(state.worldSeed,1);assert.equal(state.xp,11);assert.equal(t.phase,'closed');
+});
+test('Ungültiges Zeitlimit verhindert Einrichtung',()=>{
+ assert.throws(()=>new GuestTransition({acquire:()=>{},release:()=>{},getState:()=>{},installGuest:()=>{},installHome:()=>{},
+  flush:()=>{},write:()=>{},isCurrent:()=>{},checkpointTimeoutMs:0}),/Unvollständig/);
+});

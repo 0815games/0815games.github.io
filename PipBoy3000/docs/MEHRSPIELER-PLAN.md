@@ -239,7 +239,10 @@ erst danach erfolgt die Rückkehr. Wiederholter Fehler oder Sitzungswechsel
 lassen die Sperren bestehen. Im Kampf oder anderen nicht regulär sperrbaren Zuständen werden Eingaben im
 Testablauf vorsorglich durch eine Notfallsperre angehalten; die automatische
 Wiederherstellung bleibt dennoch gesperrt, da dies laufende Aktionen und Timer
-nicht garantiert stoppt. Reload, hängende Offline-Promises, bereits laufende Timer, Fehler beim Einstieg
+nicht garantiert stoppt. Hängende Checkpoints lösen nach Zeitlimit im Testablauf
+zwar die Schutzsperre aus, der alte Firebase-Write wird aber nicht storniert:
+Recovery wartet zwingend auf seinen tatsächlichen Abschluss und kann daher
+weiterhin hängen. Reload, bereits laufende Spiel-Timer, Fehler beim Einstieg
 und nach erfolgreichem Recovery-Save sowie eine echte UI fehlen weiterhin.
 Die Verbindung ist nicht im Spielablauf aktiviert.
 Ein im normalen Ablauf inaktiver `CoopSaveGuard` ist in die

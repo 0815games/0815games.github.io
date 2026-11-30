@@ -141,3 +141,19 @@ test('Verzögerte Bestätigung einer alten Brücke darf neue Gast-Sitzung nicht 
  const next=x.bridge.attach(b); pending.resolve(); await save; assert.equal(x.g.isDirty,true);
  x.bridge.detach(next); x.guard.unlock(token);
 });
+
+test('Direkte Zustandsänderung während eines Saves bleibt trotz fehlendem Save-Aufruf schmutzig',async()=>{
+ const x=setup(), pending=deferred(), token=x.guard.lock();
+ const bridgeToken=x.bridge.attach({phase:'active',checkpoint:()=>pending.promise});
+ const save=x.g.saveGame(true); x.g.state.xp=77; pending.resolve();
+ assert.equal(await save,false); assert.equal(x.g.isDirty,true);
+ x.bridge.detach(bridgeToken); x.guard.unlock(token);
+});
+
+test('Paralleler direkter performSave verhindert ein zu frühes Sauber-Melden',async()=>{
+ const x=setup(), a=deferred(), b=deferred(); let count=0; const token=x.guard.lock();
+ const bridgeToken=x.bridge.attach({phase:'active',checkpoint:()=>++count===1?a.promise:b.promise});
+ const one=x.g.saveGame(true), two=x.g.performSave(); a.resolve(); assert.equal(await one,false); assert.equal(x.g.isDirty,true);
+ b.resolve(); assert.equal(await two,true); assert.equal(x.g.isDirty,false);
+ x.bridge.detach(bridgeToken); x.guard.unlock(token);
+});

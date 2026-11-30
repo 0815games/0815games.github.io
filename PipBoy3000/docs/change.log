@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – Multiplayer-Vorbereitung
+- [GASTSPEICHER] Hängende Checkpoints lösen im Testablauf eine Zeitsperre aus. Ein alter Firebase-Write wird nicht als abgebrochen behandelt; Wiederherstellung wartet auf seinen tatsächlichen Abschluss.
 - [FEHLERSCHUTZ] Nach Gast-Speicherfehler können Eingaben im Testablauf auch in Kampf oder Dialog vorsorglich eingefroren werden; eine automatische Rückkehr aus diesen Situationen ist noch nicht freigegeben.
 - [GASTSPEICHER] Der reguläre Save-Aufruf kann im simulierten Gastbetrieb bestätigte Checkpoints auslösen; neuere Änderungen bleiben als ungespeichert markiert. Automatische Updates warten bei aktivem Truppschutz. Noch keine Spielfreigabe.
 - [GAST-RECOVERY] Testablauf für einen fehlgeschlagenen Gast-Checkpoint auf freier Karte: Eingaben sperren, Heimatstand nach bestätigtem Retry wiederherstellen. Andere Fehlerfälle und die echte Spielintegration bleiben offen.

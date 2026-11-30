@@ -8,12 +8,14 @@ import {captureHome} from './guest-save.mjs';
 import {GuestSaveSession} from './guest-session.mjs';
 
 export class GuestTransition {
-    constructor({acquire, release, getState, installGuest, installHome, flush, write, isCurrent, quarantine, saveBridge}) {
-        if ([acquire,release,getState,installGuest,installHome,flush,write,isCurrent].some(fn=>typeof fn !== 'function') ||
+    constructor({acquire, release, getState, installGuest, installHome, flush, write, isCurrent, quarantine, saveBridge,
+        checkpointTimeoutMs=15000, setTimer=setTimeout, clearTimer=clearTimeout}) {
+        if ([acquire,release,getState,installGuest,installHome,flush,write,isCurrent,setTimer,clearTimer].some(fn=>typeof fn !== 'function') ||
             (quarantine !== undefined && typeof quarantine !== 'function') ||
-            (saveBridge !== undefined && (!saveBridge || typeof saveBridge.attach !== 'function' || typeof saveBridge.detach !== 'function')))
+            (saveBridge !== undefined && (!saveBridge || typeof saveBridge.attach !== 'function' || typeof saveBridge.detach !== 'function')) ||
+            !Number.isInteger(checkpointTimeoutMs) || checkpointTimeoutMs<1 || checkpointTimeoutMs>120000)
             throw new Error('Unvollständiger Übergangsadapter.');
-        Object.assign(this,{acquire,release,getState,installGuest,installHome,quarantine,saveBridge});
+        Object.assign(this,{acquire,release,getState,installGuest,installHome,quarantine,saveBridge,checkpointTimeoutMs,setTimer,clearTimer});
         this.session=new GuestSaveSession({flush,write,isCurrent});
         this.phase='new'; this.lock=null; this.home=null; this.quarantineError=null; this.bridgeToken=null; this.releasePending=false;
     }
@@ -67,7 +69,22 @@ export class GuestTransition {
         if (this.phase !== 'active') throw new Error('Gastbetrieb nicht aktiv.');
         try {
             const pending=this.session.checkpoint(this.getState());
-            return pending.catch(error=>{ this.checkpointFailed(); throw error; });
+            return new Promise((resolve,reject) => {
+                let timedOut=false;
+                const timer=this.setTimer(() => {
+                    timedOut=true;
+                    this.session.failPending();
+                    this.checkpointFailed();
+                    reject(new Error('Cloud-Speicherung dauert zu lange.'));
+                },this.checkpointTimeoutMs);
+                pending.then(result=>{
+                    this.clearTimer(timer);
+                    if (!timedOut) resolve(result);
+                },error=>{
+                    this.clearTimer(timer);
+                    if (!timedOut) { this.checkpointFailed(); reject(error); }
+                });
+            });
         } catch (error) { this.checkpointFailed(); throw error; }
     }
     // Ein gezielter Wiederholungsversuch nach Checkpoint- oder Rückkehr-Savefehler.

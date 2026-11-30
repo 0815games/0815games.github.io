@@ -60,6 +60,11 @@ export class GuestSaveSession {
         if (this.phase !== 'active') throw new Error('Gast-Sitzung nicht aktiv.');
         return this.enqueue(guest);
     }
+    // Ein Timeout storniert keinen Firebase-Write. Die Warteschlange bleibt
+    // bestehen und Recovery muss weiter auf dessen tatsächlichen Abschluss warten.
+    failPending() {
+        if (this.phase === 'active' || this.phase === 'closing') this.phase='failed';
+    }
     // Ausschließlich nach einem fehlgeschlagenen Checkpoint oder Rückkehr-Save
     // einer gestarteten Sitzung. Der Aufrufer muss Eingaben und fremde Writes sperren.
     // Alle älteren, ggf. gescheiterten Warteschlangeneinträge erst abwarten;
