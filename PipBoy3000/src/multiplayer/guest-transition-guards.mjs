@@ -9,6 +9,18 @@ export function createGuestTransitionGuards(inputGuard, saveGuard) {
     return {
         getProtection() { return save; },
         getPhase() { return phase; },
+        // Nach einem fehlgeschlagenen Gast-Checkpoint zunächst Eingaben
+        // einfrieren. Kann auf der aktuellen Ansicht nicht sicher gesperrt
+        // werden, bleibt die Wiederherstellung gesperrt und der Fehler sichtbar.
+        quarantine() {
+            if (phase==='leaving' && input) return input;
+            if (phase!=='guest' || !save) throw new Error('Gast-Sperre nicht verfügbar.');
+            try {
+                input=inputGuard.lock();
+                if (!input) throw new Error('Eingabesicherung fehlt.');
+                phase='leaving'; return input;
+            } catch (error) { phase='failed'; throw error; }
+        },
         async acquire() {
             if (phase!=='home' && phase!=='guest') throw new Error('Übergangssperre nicht verfügbar.');
             const entering=phase==='home'; phase='locking';

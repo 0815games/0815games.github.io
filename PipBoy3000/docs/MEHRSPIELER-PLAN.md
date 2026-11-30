@@ -232,8 +232,15 @@ geplante Spielaktionen und Timer sind damit nicht allgemein abgesichert.
 `guest-transition-guards.mjs` verbindet die Übergangssperre testweise mit der
 Speichersperre: Im simulierten Gastbetrieb werden Eingaben wieder zugelassen,
 der Speicherschutz bleibt aktiv; nach Rückkehr werden beide erst nach bestätigtem
-Heimatstand freigegeben. Bei Checkpointfehler fehlen weiterhin automatische
-Eingabesperre und Recovery. Die Verbindung ist nicht im Spielablauf aktiviert.
+Heimatstand freigegeben. Bei einem Checkpointfehler auf der freien Karte kann
+im Testablauf eine Eingabesicherung gesetzt und nach Wiederverbindung der
+aktuelle Fortschritt erneut auf die Heimatwelt projiziert und bestätigt werden;
+erst danach erfolgt die Rückkehr. Wiederholter Fehler oder Sitzungswechsel
+lassen die Sperren bestehen. Im Kampf oder anderen nicht sperrbaren Zuständen
+schlägt die Eingabesicherung fehl und die Wiederherstellung bleibt gesperrt.
+Reload, hängende Offline-Promises, bereits laufende Timer, Fehler beim Einstieg
+und nach erfolgreichem Recovery-Save sowie eine echte UI fehlen weiterhin.
+Die Verbindung ist nicht im Spielablauf aktiviert.
 Ein im normalen Ablauf inaktiver `CoopSaveGuard` ist in die
 bekannten Cloud-Save-/Lösch-, lokalen Save-/Reset- und Permadeath-Einstiege
 integriert; Unit-Tests prüfen Timer, verzögerte Löschung und falsche Freigaben.

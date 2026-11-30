@@ -8,12 +8,23 @@ import {captureHome} from './guest-save.mjs';
 import {GuestSaveSession} from './guest-session.mjs';
 
 export class GuestTransition {
-    constructor({acquire, release, getState, installGuest, installHome, flush, write, isCurrent}) {
-        if ([acquire,release,getState,installGuest,installHome,flush,write,isCurrent].some(fn=>typeof fn !== 'function'))
+    constructor({acquire, release, getState, installGuest, installHome, flush, write, isCurrent, quarantine}) {
+        if ([acquire,release,getState,installGuest,installHome,flush,write,isCurrent].some(fn=>typeof fn !== 'function') ||
+            (quarantine !== undefined && typeof quarantine !== 'function'))
             throw new Error('Unvollständiger Übergangsadapter.');
-        Object.assign(this,{acquire,release,getState,installGuest,installHome});
+        Object.assign(this,{acquire,release,getState,installGuest,installHome,quarantine});
         this.session=new GuestSaveSession({flush,write,isCurrent});
-        this.phase='new'; this.lock=null; this.home=null;
+        this.phase='new'; this.lock=null; this.home=null; this.quarantineError=null;
+    }
+    checkpointFailed() {
+        // Verspätete Fehler bereits vorhandener Checkpoints dürfen einen
+        // begonnenen Wiederherstellungsversuch nicht erneut umschalten.
+        if (this.phase==='recovering' || this.phase==='closed') return;
+        this.phase='failed';
+        if (!this.lock && this.quarantine) {
+            try { this.lock=this.quarantine(); }
+            catch (error) { this.quarantineError=error; }
+        }
     }
     async enter(host) {
         if (this.phase !== 'new') throw new Error('Übergang bereits gestartet.');
@@ -44,7 +55,23 @@ export class GuestTransition {
         if (this.phase !== 'active') throw new Error('Gastbetrieb nicht aktiv.');
         try {
             const pending=this.session.checkpoint(this.getState());
-            return pending.catch(error=>{ this.phase='failed'; throw error; });
+            return pending.catch(error=>{ this.checkpointFailed(); throw error; });
+        } catch (error) { this.checkpointFailed(); throw error; }
+    }
+    // Ein gezielter Wiederholungsversuch nach Checkpoint- oder Rückkehr-Savefehler.
+    // Nur mit gehaltener Eingabesicherung; Fehler oder Sitzungswechsel lassen
+    // die Sperren bestehen. Einstieg-/Installationsfehler bleiben offen.
+    async recover() {
+        if (this.phase!=='failed' || !this.lock || !this.quarantine || this.session.phase!=='failed')
+            throw new Error('Wiederherstellung nicht verfügbar.');
+        this.phase='recovering';
+        try {
+            const restored=await this.session.recover(this.getState());
+            this.session.checkCurrent();
+            await this.installHome(restored);
+            this.session.checkCurrent();
+            await this.release(this.lock,'home');
+            this.lock=null; this.phase='closed';
         } catch (error) { this.phase='failed'; throw error; }
     }
     async leave() {

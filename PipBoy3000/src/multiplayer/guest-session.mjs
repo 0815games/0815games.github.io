@@ -60,6 +60,30 @@ export class GuestSaveSession {
         if (this.phase !== 'active') throw new Error('Gast-Sitzung nicht aktiv.');
         return this.enqueue(guest);
     }
+    // Ausschließlich nach einem fehlgeschlagenen Checkpoint oder Rückkehr-Save
+    // einer gestarteten Sitzung. Der Aufrufer muss Eingaben und fremde Writes sperren.
+    // Alle älteren, ggf. gescheiterten Warteschlangeneinträge erst abwarten;
+    // danach den aktuellen Fortschritt einmal erneut auf die Heimat projizieren.
+    async recover(guest) {
+        if (this.phase !== 'failed' || !this.home) throw new Error('Gast-Sitzung nicht wiederherstellbar.');
+        this.phase = 'recovering';
+        try {
+            this.checkCurrent();
+            const restored = mergeGuestProgress(this.home, guest);
+            await Promise.allSettled([this.tail]);
+            // Alte Warteschlangenfehler dürfen uns während des Wartens erneut
+            // auf failed setzen; neue Checkpoints sind in beiden Phasen gesperrt.
+            if (this.phase !== 'failed' && this.phase !== 'recovering') throw new Error('Gast-Sitzung geändert.');
+            this.phase = 'recovering';
+            this.checkCurrent();
+            await this.confirm(this.write(restored));
+            this.checkCurrent();
+            await this.confirm(this.flush());
+            this.checkCurrent();
+            this.phase = 'closed';
+            return restored;
+        } catch (error) { this.phase = 'failed'; throw error; }
+    }
     async finish(guest) {
         if (this.phase !== 'active') throw new Error('Gast-Sitzung nicht aktiv.');
         this.phase = 'closing';

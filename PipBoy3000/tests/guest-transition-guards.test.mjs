@@ -15,7 +15,7 @@ function setup() {
  Object.assign(n,{active:true,myId:'a',sessionId:'s',auth:{currentUser:{uid:'a'}},db:{ref:path=>({set:async data=>writes.push({path,data:structuredClone(data)})})}});
  const guards=createGuestTransitionGuards(w.CoopInputGuard,w.CoopSaveGuard);
  const net=createGuestNetworkAdapter(n,()=>w.Game.state,{getProtection:()=>guards.getProtection()});
- const t=new GuestTransition({...net,acquire:guards.acquire,release:guards.release,getState:()=>w.Game.state,
+ const t=new GuestTransition({...net,acquire:guards.acquire,release:guards.release,quarantine:guards.quarantine,getState:()=>w.Game.state,
   installGuest:async(host,snapshot)=>{w.Game.state={...snapshot,worldSeed:host.seed,sector:{x:8,y:8},player:{x:9,y:9},explored:{host:1}};},
   installHome:async state=>{w.Game.state=state;}});
  return {dom,w,n,guards,t,writes};
@@ -40,8 +40,46 @@ test('Gast-Savefehler sperrt Cloud und verhindert Rückkehr-Freigabe',async()=>{
  const x=setup(); await x.t.enter({seed:2});
  x.n.db.ref=()=>({set:async()=>{throw Error('offline');}});
  await assert.rejects(x.t.checkpoint(),/offline/); assert.equal(x.t.phase,'failed');
- assert.equal(x.w.CoopSaveGuard.isLocked(),true); await assert.rejects(x.t.leave(),/nicht aktiv/);
- // Eine automatisierte Wiederherstellung und zusätzliche Eingabesperre nach
- // Checkpointfehler sind noch offen; das ist kein freigegebener Spielablauf.
+ assert.equal(x.w.CoopSaveGuard.isLocked(),true); assert.equal(x.w.CoopInputGuard.isLocked(),true);
+ await assert.rejects(x.t.leave(),/nicht aktiv/);
+ await assert.rejects(x.t.recover(),/offline/);
+ assert.equal(x.w.CoopSaveGuard.isLocked(),true); assert.equal(x.w.CoopInputGuard.isLocked(),true);
+ x.dom.window.close();
+});
+
+test('Nach Checkpointfehler: Eingaben einfrieren, Fortschritt nach Reconnect sichern und Heimat wiederherstellen',async()=>{
+ const x=setup(); await x.t.enter({seed:2}); x.w.Game.state.xp=44;
+ const original=x.n.db.ref; x.n.db.ref=()=>({set:async()=>{throw Error('offline');}});
+ await assert.rejects(x.t.checkpoint(),/offline/);
+ assert.equal(x.w.CoopInputGuard.isLocked(),true); assert.equal(x.w.CoopSaveGuard.isLocked(),true);
+ x.n.db.ref=original; await x.t.recover();
+ assert.equal(x.t.phase,'closed'); assert.equal(x.w.Game.state.worldSeed,1); assert.equal(x.w.Game.state.xp,44);
+ assert.equal(x.w.CoopInputGuard.isLocked(),false); assert.equal(x.w.CoopSaveGuard.isLocked(),false);
+ assert.equal(x.writes.at(-1).data.worldSeed,1); assert.equal(x.writes.at(-1).data.xp,44);
+ x.dom.window.close();
+});
+test('Fehler während Kampf kann nicht durch unvollständige Eingabesicherung wiederhergestellt werden',async()=>{
+ const x=setup(); await x.t.enter({seed:2}); x.w.Game.state.view='combat'; x.w.Game.state.enemy={hp:10};
+ x.n.db.ref=()=>({set:async()=>{throw Error('offline');}});
+ await assert.rejects(x.t.checkpoint(),/offline/);
+ assert.equal(x.w.CoopSaveGuard.isLocked(),true); assert.equal(x.w.CoopInputGuard.isLocked(),false);
+ assert.match(x.t.quarantineError.message,/freien Karte/);
+ await assert.rejects(x.t.recover(),/nicht verfügbar/); x.dom.window.close();
+});
+test('Sitzungswechsel nach Fehler erlaubt kein Wiederherstellen oder Freigeben',async()=>{
+ const x=setup(); await x.t.enter({seed:2});
+ x.n.db.ref=()=>({set:async()=>{throw Error('offline');}}); await assert.rejects(x.t.checkpoint(),/offline/);
+ x.n.sessionId='new'; await assert.rejects(x.t.recover(),/Sitzung/);
+ assert.equal(x.w.CoopInputGuard.isLocked(),true); assert.equal(x.w.CoopSaveGuard.isLocked(),true);
+ assert.equal(x.w.Game.state.worldSeed,2); x.dom.window.close();
+});
+
+test('Fehlgeschlagener Rückkehr-Save hält beide Sperren bis zum bestätigten Retry',async()=>{
+ const x=setup(); await x.t.enter({seed:2}); x.w.Game.state.xp=22;
+ const original=x.n.db.ref; x.n.db.ref=()=>({set:async()=>{throw Error('offline');}});
+ await assert.rejects(x.t.leave(),/offline/);
+ assert.equal(x.w.CoopInputGuard.isLocked(),true); assert.equal(x.w.CoopSaveGuard.isLocked(),true);
+ x.n.db.ref=original; await x.t.recover();
+ assert.equal(x.w.Game.state.worldSeed,1); assert.equal(x.w.Game.state.xp,22); assert.equal(x.t.phase,'closed');
  x.dom.window.close();
 });

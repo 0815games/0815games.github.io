@@ -42,8 +42,9 @@ test('Heimatstand und Fortschritt überleben Neuladen; alte Sitzung darf nicht �
     const token=window.CoopSaveGuard.lock(); window.CoopSaveGuard.bindHome(token);
     assert.throws(()=>network.saveToSlot(0,{...home(),worldSeed:456}),/Speicherschutz/);
     const adapter=createGuestNetworkAdapter(network,()=>window.Game.state,{getProtection:()=>token});
+    let simulateFailure=false;
     const guestSession=new GuestSaveSession({flush:()=>limit(adapter.flush()),isCurrent:adapter.isCurrent,
-      write:save=>limit(adapter.write(save))});
+      write:save=>simulateFailure ? Promise.reject(new Error('simuliert offline')) : limit(adapter.write(save))});
     await limit(guestSession.begin(home()));
     await limit(guestSession.checkpoint({...home(),worldSeed:456,sector:{x:7,y:8},player:{x:9,y:9},explored:{foreign:'X'},xp:99,inventory:[{id:'loot'}]}));
     // Ein unabhängiger Client liest genau das, was nach einem Reload vorliegt.
@@ -51,11 +52,18 @@ test('Heimatstand und Fortschritt überleben Neuladen; alte Sitzung darf nicht �
     assert.equal(saved.worldSeed,123); assert.deepEqual(saved.sector,{x:1,y:2});
     assert.deepEqual(saved.player,{x:3,y:4}); assert.deepEqual(saved.explored,{home:'T'});
     assert.equal(saved.xp,99); assert.deepEqual(saved.inventory,[{id:'loot'}]);
+    // Der Fehler wird im Adapter simuliert; das anschließende Retry schreibt
+    // tatsächlich mit Firebase 8 und muss den Heimatstand erhalten.
+    simulateFailure=true;
+    await assert.rejects(guestSession.checkpoint({...home(),worldSeed:456,xp:100}),/simuliert offline/);
+    simulateFailure=false;
+    const restored=await limit(guestSession.recover({...home(),worldSeed:456,xp:101}));
+    assert.equal(restored.worldSeed,123); assert.equal(restored.xp,101);
+    assert.equal((await limit(b.db.ref(`saves/${uid}/0`).once('value'))).val().xp,101);
     await limit(b.db.ref(`sessions/${uid}`).set({id:'B',lastSeen:2}));
     // Die Clientprüfung ist hier absichtlich unwirksam: die Regel muss schützen.
-    await assert.rejects(limit(guestSession.checkpoint({...home(),xp:100})),/permission_denied|PERMISSION_DENIED/i);
-    assert.equal(guestSession.phase,'failed');
-    assert.equal((await limit(b.db.ref(`saves/${uid}/0`).once('value'))).val().xp,99);
+    await assert.rejects(limit(adapter.write({...home(),xp:102})),/permission_denied|PERMISSION_DENIED/i);
+    assert.equal((await limit(b.db.ref(`saves/${uid}/0`).once('value'))).val().xp,101);
   } finally {
     await limit(Promise.all([a.app.delete(),b.app.delete()])).catch(()=>{}); await env.cleanup();
   }
