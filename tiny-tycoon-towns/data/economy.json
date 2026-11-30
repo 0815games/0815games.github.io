@@ -65,7 +65,7 @@
     "10": 10
   },
   "construction": {
-    "placeSec": 0,
+    "placeSec": 60,
     "upgradeSecPerLevel": 0
   },
   "xp": {

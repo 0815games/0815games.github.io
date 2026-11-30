@@ -1568,3 +1568,32 @@ Ereignis ergänzt.
 - **Noch nicht sichtbar:** Anzeige „im Bau“ und Baugerüst in der Grafik fehlen ebenfalls.
 - Versionswechsel: `20261129-laeuf1` → `20261129-bauz1`. Stadtchronik DE und EN ergänzt.
 - Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
+
+### TTT-0107 – Bauzeit, Schritt B: Zeiten, Anzeige und Gerüst (Welle `20261129-bauz2`)
+
+- Zeit / Quelle: Nutzerauftrag „Ja passt, mach das logisch“ zu den vorgeschlagenen Bauzeiten (2 Min. erste Stufe, 1 Min. je Aufwertung). Die Simulation hat davon abgewichen (siehe unten).
+- Block / Ziel: Bauzeit als Technik, Anzeige und Gerüst (Schritt 2 des Nutzerauftrags „Stadt grafisch aufwerten, Akku schonen, nicht ruckeln“).
+- Branch / Basis: `arena/ee3f405a-0815games-github-io`, Basis `dbbca6a` (`main`, PR #602 gemergt).
+- Änderungen / Dateien:
+  - `data/economy.json`: `construction` = `placeSec: 60`, `upgradeSecPerLevel: 0`. **Abweichend vom Vorschlag** (120 s / 60 s), siehe Balance.
+  - `scripts/simulate-balance.mjs`: `ctx.nowMs` wird mit der simulierten Zeit gesetzt, damit Bauzeiten richtig gerechnet werden.
+  - `src/world/art.js`: Funktion `scaffold` (Baugerüst), aufgerufen bei `env.constructing`.
+  - `src/world/scene.js`: übergibt `constructing: underConstruction(tile.building, Date.now())` an `drawBuilding`.
+  - `src/main.js`: Gebäudedialog zeigt „Im Bau · noch m:ss min“. `underConstruction` in die bestehende engine-Importzeile aufgenommen.
+  - `tests/domain.test.mjs`, `tests/settlement.test.mjs`: zwei Tests, die nicht die Bauzeit prüfen, setzen die Bauzeit im Test auf 0 (`noBuildWait` bzw. `quickCtx`). Die Erwartungen selbst sind unverändert.
+  - `src/patch-notes.mjs`: Chronik-Eintrag `20261129-bauz2` (DE/EN).
+  - Version `20261129-bauz1` → `20261129-bauz2` (`index.html`, `release-version.json`, `src/main.js`, Cache-Welle in 21 Dateien).
+- Balance (Simulation, `scripts/simulate-balance.mjs`):
+  - Vorschlag 120 s / 60 s: 7 Verstöße (erster Verkauf 4 min statt ≤ 3 min, Stadtlevel 10 zwischen 10 und 14,5 h).
+  - Gewählt 60 s / 0 s, 10 Karten × 3 Seeds: 0 Verstöße.
+  - Gewählt 60 s / 0 s, Karten 8, 10, 12, 14, 16 × 3 Seeds: 1 Verstoß (Karte 12 riverlands, Seed 777, 14,3 h). Dieselbe Stelle hat die Basislinie 0 s / 0 s; diesen Restverstoß hat der Nutzer früher akzeptiert.
+  - Weitere Varianten (30/0, 60/15, 60/30, 90/30, 45/45, 0/60) lagen alle über Korridor.
+- Prüfungen:
+  - `npm test`: 218 Tests, 218 pass, 0 fail, Exit-Code 0.
+  - `npm run check:suite`: „Kein Fehler, 3 Hinweis(e)“, Serienlauf 218/218 grün, Geheimnisprüfung ok.
+  - Nachweisgrad: Unit-Tests und Balance-Simulation. **Browser-Prüfung der Grafik und der Anzeige ist nicht erfolgt.** Gerüst und Restzeit sind ungeprüft im Spiel.
+- Git / PR / Veröffentlichung: lokal, uncommittet zum Zeitpunkt dieses Eintrags. Commit, Push und PR werden nach dem Ereignis als Nachtrag ergänzt.
+- Offen / nächster Schritt:
+  - Freigabe des Nutzers für 60 s / 0 s statt 120 s / 60 s (Balance-Abweichung). Ohne Freigabe bleibt es bei 60 s / 0 s.
+  - Browser-Sichtprüfung des Gerüsts und der Restzeit im Gebäudedialog.
+  - Zusammenführung nur auf ausdrückliche Freigabe. PR #602 bleibt unberührt.

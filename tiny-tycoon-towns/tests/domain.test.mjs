@@ -42,6 +42,9 @@ function withBuilding(state, x, y, id, level = 1, terrain) {
   return s;
 }
 
+/** Wie ctx, aber ohne Bauzeit: für Tests, die nicht die Bauzeit prüfen. */
+const noBuildWait = (c) => ({ ...c, data: { ...c.data, economy: { ...c.data.economy, construction: { placeSec: 0, upgradeSecPerLevel: 0 } } } });
+
 test('rng is deterministic', () => {
   assert.equal(fnv1a('abc'), fnv1a('abc'));
   const a = mulberry32(7);
@@ -103,7 +106,7 @@ test('build and upgrade costs use the growth formulas (ceil)', () => {
 
 test('placing a building pays cost, grants XP and sets level 1', () => {
   const t = townFor('riverlands');
-  const r = placeBuilding(t, { x: 2, y: 2, buildingId: 'farm' }, ctx());
+  const r = placeBuilding(t, { x: 2, y: 2, buildingId: 'farm' }, noBuildWait(ctx()));
   assert.equal(r.error, undefined);
   assert.equal(r.state.coins, 110);
   assert.equal(r.state.stock.lumber, 5);
