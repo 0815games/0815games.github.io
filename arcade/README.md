@@ -1,4 +1,4 @@
-# 0815 Games — Spielwelten-Atlas 6.0.0
+# 0815 Games — Spielwelten-Atlas 6.1.0
 
 Die Startseite bietet fünf eigenständige Art-Directions für dieselben vier direkt erreichbaren Spielwelten. Nicht nur Farben, sondern Komposition, Typografie, Oberflächen, Bewegungen und Interaktionsfeedback unterscheiden sich: Kartenatlas, Neon-Arcade-Automat, redaktionelle Expeditionsakten, phosphorgrünes Terminal und Cinema-Posterwand. Die Auswahl oben rechts wird im Browser gespeichert.
 
@@ -9,7 +9,7 @@ Die Startseite bietet fünf eigenständige Art-Directions für dieselben vier di
 - **Terminal:** eine einzelne phosphorgrüne Kommandoausgabe; die Tasten 1–4 wählen, Enter oder RUN startet den markierten Auftrag.
 - **Cinema:** ein einzelnes großes Poster mit echter Bildleiste; Filmwahl schneidet animiert zum neuen Motiv.
 - Jede Erlebnisart zeigt beim ersten Aufruf eine passende Bedienhilfe und hat ein ? zum erneuten Öffnen.
-- Desktop, Mobile-Portrait und Mobile-Landscape werden unterstützt. Die mobile Seite bleibt fixiert; Wischen ist nur dort aktiv, wo es eine Launcher-Funktion ist. Tastaturfokus und Touch-Ziele sind berücksichtigt.
+- Desktop, Mobile-Portrait und Mobile-Landscape werden unterstützt. In jedem Einzelwelt-Launcher wechseln horizontale Wischgesten und die sichtbaren Links-/Rechts-Pfeile das Spiel; Reiter, Zahlentasten und Filmstreifen bleiben ebenfalls nutzbar. Die mobile Seite selbst bleibt fixiert.
 - Jede Erlebnisart hat ihre eigene Einblend-/Wechselanimation. Bei reduzierter Bewegungseinstellung werden Animationen praktisch angehalten.
 - iOS-Web-App-Metadaten, Apple-Touch-Icon, Favicons und Manifest bleiben aktiv.
 - Der Root-Service-Worker cached Atlas, Schrift und Artwork für Offline-Zugriff. Die Spiele selbst benötigen weiterhin ihre normalen Netzwerkverbindungen.

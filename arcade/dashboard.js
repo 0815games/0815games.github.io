@@ -25,9 +25,9 @@
   const helpText = {
     atlas: ['KARTENATLAS · BEDIENUNG', 'Tippe auf eine der vier Inseln. Die Verbindungslinie zeigt den Weg; die Welt startet beim Loslassen.'],
     arcade: ['ARCADE CABINET · BEDIENUNG', 'Wische nach links oder rechts, um ein Cabinet zu wechseln. Die Pfeile gehen auch. Tippe auf das Cabinet oder auf START GAME.'],
-    dossier: ['ARCHIVSCHALTER · BEDIENUNG', 'Wähle eine Akte über die Reiter unten. Tippe auf das Blatt oder auf AKTE ÖFFNEN, um die Welt zu betreten.'],
-    terminal: ['ROOT@0815 · BEDIENUNG', 'Wähle einen Eintrag, drücke 1 bis 4 oder nutze die Pfeile. Mit RUN oder Enter wird der markierte Auftrag gestartet.'],
-    cinema: ['PROGRAMMKINO · BEDIENUNG', 'Wähle einen Film im Streifen. Links und rechts blättern ebenfalls. Tippe auf das Poster oder auf FILM STARTEN.'],
+    dossier: ['ARCHIVSCHALTER · BEDIENUNG', 'Wische nach links oder rechts oder wähle eine Akte über die Reiter und Pfeile. Tippe auf das Blatt oder auf AKTE ÖFFNEN.'],
+    terminal: ['ROOT@0815 · BEDIENUNG', 'Wische, drücke 1 bis 4 oder nutze die Pfeile, um den Auftrag zu wählen. Mit RUN oder Enter wird er gestartet.'],
+    cinema: ['PROGRAMMKINO · BEDIENUNG', 'Wische durch die Filme oder nutze Filmstreifen und Pfeile. Tippe auf das Poster oder auf FILM STARTEN.'],
   };
   const launchLabels = {
     atlas: 'WELT BETRETEN',
@@ -138,7 +138,7 @@
   });
 
   board.addEventListener('pointerdown', event => {
-    if (document.body.dataset.atlasTheme !== 'arcade' || !event.isPrimary) return;
+    if (document.body.dataset.atlasTheme === 'atlas' || !event.isPrimary) return;
     swipeStart = {x: event.clientX, y: event.clientY};
   });
   board.addEventListener('pointerup', event => {
