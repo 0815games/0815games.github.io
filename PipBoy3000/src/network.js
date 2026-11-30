@@ -249,6 +249,10 @@ const Network = window.Network = {
         const seq = ++this.saveRevision;
         const outcome = this.saveOutcomes.get(key) || {started:0,ok:0,failed:0};
         outcome.started = seq; this.saveOutcomes.set(key, outcome);
+        // Eine Löschung kann vor ihrem eigentlichen Schreiben asynchron lesen.
+        // Ein gleichzeitig gestarteter Save beweist daher keinen Endzustand.
+        if ([...this.pendingSaveMeta.values()].some(meta => meta.key === key && meta.kind === 'delete'))
+            outcome.needsSaveAfter = seq;
         let saveObj;
         try {
             saveObj = JSON.parse(JSON.stringify(gameState));
@@ -263,6 +267,7 @@ const Network = window.Network = {
         this.pendingSaveMeta.set(operation, {key,seq});
         operation.then(() => {
             outcome.ok = Math.max(outcome.ok,seq);
+            outcome.saved = Math.max(outcome.saved || 0,seq);
             // Nur ein bestätigter Save des noch aktiven Charakters darf die
             // automatische Namensregistrierung anstoßen. Fehler beeinflussen
             // den bereits bestätigten Spielstand nicht.
@@ -299,25 +304,47 @@ const Network = window.Network = {
         if ((this.saveOutcomes.get(key) || outcome).started !== revision)
             throw new Error('Während der Speicherprüfung wurde erneut gespeichert.');
         if (outcome.failed > outcome.ok) throw new Error('Cloud-Speicherung nicht bestätigt. Bitte erneut speichern.');
+        // Eine bestätigte Löschung ist kein bestätigter Charakterstand: Der
+        // Gastbeitritt darf einen gelöschten Slot nicht wiederherstellen.
+        if ((outcome.needsSaveAfter || 0) >= (outcome.saved || 0) && outcome.needsSaveAfter)
+            throw new Error('Slot wurde gelöscht oder die Löschung war gleichzeitig aktiv.');
     },
 
-    // Ein Tombstone trägt den Sitzungsmarker; ein direktes remove könnte nicht
-    // mit newData geprüft werden und wäre für einen verdrängten Client unsicher.
-    deleteSlot: async function(slotIndex) {
-        if (!this.active || !this.myId || !this.sessionId || !this.auth.currentUser) throw new Error('Keine aktive Sitzung');
-        const ref = this.db.ref(`saves/${this.myId}/${slotIndex}`);
-        const save = (await ref.once('value')).val();
-        await ref.set({_deleted: true, _session: this.sessionId});
-        if (save && save.playerName) {
-            const safeName = save.playerName.replace(/[.#$\[\]]/g, '_');
-            const lbRef = this.db.ref(`leaderboard/${safeName}`);
-            const entry = (await lbRef.once('value')).val();
-            if (entry && entry.status === 'alive') {
-                const ts = Date.now();
-                await this.db.ref(`leaderboard/${safeName}_RIP_${ts}`).set({...entry, status: 'dead', deathTime: ts});
-                await lbRef.remove();
+    // Auch Löschvorgänge gehören in die Slot-Barriere. Sie beginnen mit einem
+    // asynchronen Lesen und könnten sonst nach flushSavesForSlot noch schreiben.
+    // Ein Tombstone trägt den ursprünglich erfassten Sitzungsmarker.
+    deleteSlot: function(slotIndex) {
+        if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId)
+            return Promise.reject(new Error('Keine aktive Sitzung'));
+        const uid = this.myId, session = this.sessionId;
+        const key = JSON.stringify([uid, session, String(slotIndex)]);
+        const seq = ++this.saveRevision;
+        const outcome = this.saveOutcomes.get(key) || {started:0,ok:0,failed:0};
+        outcome.started = seq; outcome.needsSaveAfter = seq; this.saveOutcomes.set(key, outcome);
+        const operation = (async () => {
+            const ref = this.db.ref(`saves/${uid}/${slotIndex}`);
+            const save = (await ref.once('value')).val();
+            if (!this.active || this.myId !== uid || this.sessionId !== session || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== uid)
+                throw new Error('Sitzung während der Löschung geändert.');
+            await ref.set({_deleted: true, _session: session});
+            if (save && save.playerName) {
+                const safeName = save.playerName.replace(/[.#$\[\]]/g, '_');
+                const lbRef = this.db.ref(`leaderboard/${safeName}`);
+                const entry = (await lbRef.once('value')).val();
+                if (entry && entry.status === 'alive') {
+                    const ts = Date.now();
+                    await this.db.ref(`leaderboard/${safeName}_RIP_${ts}`).set({...entry, status: 'dead', deathTime: ts});
+                    await lbRef.remove();
+                }
             }
-        }
+        })();
+        this.pendingSaves.add(operation);
+        this.pendingSaveMeta.set(operation, {key,seq,kind:'delete'});
+        operation.then(() => {
+            outcome.ok = Math.max(outcome.ok,seq);
+        }, () => { outcome.failed = Math.max(outcome.failed,seq); })
+            .finally(() => { this.pendingSaves.delete(operation); this.pendingSaveMeta.delete(operation); });
+        return operation;
     },
 
     save: function(gameState) {

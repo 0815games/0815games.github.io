@@ -40,3 +40,35 @@ test('Slotfehler beeinflusst andere Slots nicht; synchroner Schreibfehler wird g
  n.db.ref=()=>({set(){throw new Error('ungueltig');}});
  assert.throws(()=>n.saveToSlot(0,{xp:2}),/ungueltig/);await assert.rejects(n.flushSavesForSlot(0),/nicht bestätigt/);
 });
+
+test('Slotbarriere wartet auf Löschung und verwechselt Tombstone nicht mit Charakterstand',async()=>{
+ const {n,writes}=setup(), read=deferred();
+ n.db.ref=path=>({once:()=>read.promise,set(value){const d=deferred();writes.push({path,value,...d});return d.promise;}});
+ const deletion=n.deleteSlot(0); let done=false;
+ const barrier=n.flushSavesForSlot(0).finally(()=>{done=true;}); await tick(); assert.equal(done,false);
+ read.resolve({val:()=>null}); await tick(); assert.equal(writes[0].value._deleted,true);
+ writes[0].resolve(); await deletion; await assert.rejects(barrier,/Slot wurde gelöscht/);
+ const save=n.saveToSlot(0,{playerName:'Ada'}); writes[1].resolve(); await save;
+ await n.flushSavesForSlot(0);
+});
+test('Während Barriere begonnene Löschung wird erkannt und Sitzungswechsel verhindert Tombstone',async()=>{
+ const {n,writes}=setup(), read=deferred();
+ n.db.ref=()=>({once:()=>read.promise,set(value){const d=deferred();writes.push({value,...d});return d.promise;}});
+ const save=n.saveToSlot(0,{playerName:'Ada'}); const barrier=n.flushSavesForSlot(0);
+ const deletion=n.deleteSlot(0); const failed=assert.rejects(deletion,/Sitzung/);
+ writes[0].resolve(); await save; await assert.rejects(barrier,/erneut gespeichert/);
+ n.sessionId='B'; read.resolve({val:()=>null}); await failed; assert.equal(writes.length,1);
+});
+test('Überlappende Löschung und Save benötigen einen späteren, nicht überlappenden Save',async()=>{
+ const {n,writes}=setup(), read=deferred();
+ n.db.ref=path=>({once:()=>read.promise,set(value){const d=deferred();writes.push({path,value,...d});return d.promise;}});
+ const deletion=n.deleteSlot(0); const save=n.saveToSlot(0,{playerName:'Ada'});
+ writes[0].resolve(); await save; read.resolve({val:()=>null}); await tick();
+ writes[1].resolve(); await deletion;
+ await assert.rejects(n.flushSavesForSlot(0),/Löschung/);
+ const repair=n.saveToSlot(0,{playerName:'Ada'}); writes[2].resolve(); await repair; await n.flushSavesForSlot(0);
+});
+test('Löschfehler bleibt in der Barriere sichtbar',async()=>{
+ const {n}=setup(); n.db.ref=()=>({once:async()=>{throw Error('offline');}});
+ await assert.rejects(n.deleteSlot(0),/offline/); await assert.rejects(n.flushSavesForSlot(0),/nicht bestätigt/);
+});

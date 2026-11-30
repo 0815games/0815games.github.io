@@ -54,9 +54,11 @@ test('echter Firebase-8-Client: Abbruch und bestätigte Übernahme mit zwei unab
     assert.equal(lost[1], true);
     assert.equal(a.network.sessionId, null);
     await b.network.saveToSlot(0, {playerName:'Ada', lvl:4});
+    await b.network.flushSavesForSlot(0);
     assert.equal((await b.db.ref('saves/' + user.uid + '/0').once('value')).val().lvl, 4);
     await b.network.deleteSlot(0);
     assert.equal((await b.db.ref('saves/' + user.uid + '/0').once('value')).val()._deleted, true);
+    await assert.rejects(b.network.flushSavesForSlot(0), /Slot wurde gelöscht/);
     console.log('STEP disconnect B');
     await timeout(b.network.disconnect());
     assert.equal((await timeout(b.db.ref('sessions/' + user.uid).once('value'))).val(), null);

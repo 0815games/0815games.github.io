@@ -207,8 +207,12 @@ Der Emulator-Test verwendet echte Firebase-8-Clients und prüft einen Reload und
 Ablehnung einer alten Sitzung durch die vorhandenen Regeln. Die Tests ersetzen
 keine Einbindung: Während des Übergangs müssen alle Spielaktionen und anderen
 Speicherpfade gesperrt sein. Der Cloud-Adapter enthält eine experimentelle
-`flushSavesForSlot`-Barriere, die offene Schreibvorgänge und abgeschlossene
-Fehler je Account, Sitzung und Slot verfolgt. Sie setzt voraus, dass der
+`flushSavesForSlot`-Barriere, die offene Schreib- und Löschvorgänge und
+abgeschlossene Fehler je Account, Sitzung und Slot verfolgt. Ein gelöschter
+Slot oder ein mit einer Löschung überlappender Save erfüllt die Barriere nicht;
+dafür braucht es einen späteren bestätigten, nicht überlappenden Save. Bei
+Sitzungswechsel nach dem Lesen wird der Tombstone nicht mehr geschrieben.
+Sie setzt voraus, dass der
 Aufrufer neue Spielaktionen und Speicheroperationen während des Übergangs
 unterbindet; diese Sperre ist noch nicht im Spiel eingebunden. Unit-Tests prüfen
 auch einen konkurrierenden Save und den Sitzungswechsel; der Emulator-Test mit
