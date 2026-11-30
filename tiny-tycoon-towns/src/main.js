@@ -4,39 +4,41 @@ import {
   createTown, newSeed, chooseBiome, placeBuilding, upgradeBuilding,
   toggleSell, buyOffer, advance, hydrateTown, setTutorialStep, settleConvoyAction,
   plantField, removeField, renewField, setWorkerAssignment, staffing,
-} from './domain/engine.js?v=20261129-alle1';
-import { forestHealth, fishStock, fishingGround, soilOf, FULL } from './domain/economy.js?v=20261129-alle1';
-import { TERRAINS, conversionCost, convertTerrain } from './domain/engine.js?v=20261129-alle1';
+} from './domain/engine.js?v=20261129-ruhe1';
+import { forestHealth, fishStock, fishingGround, soilOf, FULL } from './domain/economy.js?v=20261129-ruhe1';
+import { TERRAINS, conversionCost, convertTerrain } from './domain/engine.js?v=20261129-ruhe1';
 import {
   checkPlacement, placementHint, fieldsOf, plantableNeighbours, fieldSlots,
-} from './domain/placement.js?v=20261129-alle1';
-import { startConvoy } from './domain/convoys.js?v=20261129-alle1';
-import { tradeFormHtml, convoyListHtml, previewFor } from './trade-ui.js?v=20261129-alle1';
+} from './domain/placement.js?v=20261129-ruhe1';
+import { startConvoy } from './domain/convoys.js?v=20261129-ruhe1';
+import { tradeFormHtml, convoyListHtml, previewFor } from './trade-ui.js?v=20261129-ruhe1';
 import {
   productionMultiplier, ratePerMin, buildCost, storageCap, classOf,
-} from './domain/economy.js?v=20261129-alle1';
-import { keyOf, inBounds, isUnlocked, gridSize, sizeOf, hallOf, mapSizeFor, START_MAP } from './domain/grid.js?v=20261129-alle1';
-import { merchantOffers, localDateKey } from './domain/merchant.js?v=20261129-alle1';
-import { RELEASED_PATCHES, OPEN_ITEMS } from './patch-notes.mjs?v=20261129-alle1';
+} from './domain/economy.js?v=20261129-ruhe1';
+import { keyOf, inBounds, isUnlocked, gridSize, sizeOf, hallOf, mapSizeFor, START_MAP } from './domain/grid.js?v=20261129-ruhe1';
+import { merchantOffers, localDateKey } from './domain/merchant.js?v=20261129-ruhe1';
+import { RELEASED_PATCHES, OPEN_ITEMS } from './patch-notes.mjs?v=20261129-ruhe1';
 import {
   PERKS, canFoundCharter, grantCharters, buyPerk, perkEffect, perkLevel, availableCharters, emptyCharter,
   applyCharterToData, reconcileCrowns,
-} from './domain/charters.js?v=20261129-alle1';
+} from './domain/charters.js?v=20261129-ruhe1';
 const SEEN_NOTES_KEY = 'ttt:notes-seen';
-import { withTimeout } from './async-util.js?v=20261129-alle1';
-import { checkTownName } from './town-names.js?v=20261129-alle1';
-import { friendsShell, mountFriends } from './friends-ui.js?v=20261129-alle1';
-import { createBoard } from './world/board.js?v=20261129-alle1';
-import { createLoginScene } from './world/login-scene.js?v=20261129-alle1';
-import { TUTORIAL_STEPS, HELP_SECTIONS, CHECK_LABELS, STATE_TASKS, tutorialResume, tutorialStored } from './tutorial.js?v=20261129-alle1';
-import { tutorialSpot, builtSpot } from './domain/tutorialSpot.js?v=20261129-alle1';
-import { createVersionUI } from './version-ui.mjs?v=20261129-alle1';
-import { startAfkWatch, showAfkOverlay } from './afk.js?v=20261129-alle1';
-import { fullResources, fillPercent } from './stock-dock.js?v=20261129-alle1';
-import { nextRequestToShow, requestBadgeLabel, canShowRequestPopup } from './friend-requests.js?v=20261129-alle1';
-import { houseCapacity, staffFactor, tutorialTaskDone } from './domain/settlement.js?v=20261129-alle1';
+import { withTimeout } from './async-util.js?v=20261129-ruhe1';
+import { checkTownName } from './town-names.js?v=20261129-ruhe1';
+import { friendsShell, mountFriends } from './friends-ui.js?v=20261129-ruhe1';
+import { createBoard } from './world/board.js?v=20261129-ruhe1';
+import { createLoginScene } from './world/login-scene.js?v=20261129-ruhe1';
+import { TUTORIAL_STEPS, HELP_SECTIONS, CHECK_LABELS, STATE_TASKS, tutorialResume, tutorialStored } from './tutorial.js?v=20261129-ruhe1';
+import { tutorialSpot, builtSpot } from './domain/tutorialSpot.js?v=20261129-ruhe1';
+import { createVersionUI } from './version-ui.mjs?v=20261129-ruhe1';
+import { startAfkWatch, showAfkOverlay } from './afk.js?v=20261129-ruhe1';
+import { fullResources, fillPercent } from './stock-dock.js?v=20261129-ruhe1';
+import { currentSettings, updateSettings } from './settings.js?v=20261129-ruhe1';
+import { playBuild, playCoin } from './sound.js?v=20261129-ruhe1';
+import { nextRequestToShow, requestBadgeLabel, canShowRequestPopup } from './friend-requests.js?v=20261129-ruhe1';
+import { houseCapacity, staffFactor, tutorialTaskDone } from './domain/settlement.js?v=20261129-ruhe1';
 
-const BUILD = '20261129-alle1';
+const BUILD = '20261129-ruhe1';
 console.info(`Tiny Tycoon Towns ${BUILD}`);
 const LAST_BIOME_KEY = 'ttt.lastBiome';
 const LOCAL_KEY = (uid) => `ttt.save.v1.${uid}`;
@@ -130,7 +132,7 @@ const REMOTE_TIMEOUT_MS = 10_000;
 async function loadData() {
   const names = ['resources', 'biomes', 'buildings', 'economy', 'merchant', 'npcs'];
   const parts = await Promise.all(names.map((n) =>
-    fetch(`data/${n}.json?v=20261129-alle1`).then((r) => {
+    fetch(`data/${n}.json?v=20261129-ruhe1`).then((r) => {
       if (!r.ok) throw new Error(`data/${n}.json: HTTP ${r.status}`);
       return r.json();
     })));
@@ -176,7 +178,7 @@ async function boot() {
   window.addEventListener('offline', updateSync);
 
   try {
-    cloud = await import('./cloud.js?v=20261129-alle1');
+    cloud = await import('./cloud.js?v=20261129-ruhe1');
   } catch {
     showFatal('Das Konto-System konnte nicht geladen werden. Ohne Anmeldung lässt sich nicht spielen. Bitte Verbindung prüfen und neu laden.');
     return;
@@ -651,6 +653,7 @@ function bindStatic() {
   $('#feld-btn').addEventListener('click', showFieldNotes);
   $('#logout-btn').addEventListener('click', askLogout);
   $('#help-btn').addEventListener('click', showHelp);
+  $('#settings-btn').addEventListener('click', showSettings);
   $('#friends-btn').addEventListener('click', openFriends);
   $('#charter-btn').addEventListener('click', openCharters);
   $('#trade-btn').addEventListener('click', openTrade);
@@ -711,7 +714,10 @@ async function onPanelClick(e) {
     if (!yes || !state) return;
     const placed = placeBuilding(state, { x, y, buildingId: id }, ctx());
     dispatch(placed, 'Gebaut.');
-    if (!placed.error) board?.dust?.(x, y);
+    if (!placed.error) {
+      board?.dust?.(x, y);
+      playBuild(currentSettings().volume);
+    }
     return;
   }
   if (action === 'upgrade') dispatch(upgradeBuilding(state, { x, y }, ctx()), 'Aufgewertet.');
@@ -1090,6 +1096,7 @@ function tick() {
   cloudDirty = true;
   if (r.events.some((e) => e.type === 'convoy_arrive')) toast('Ein Konvoi ist angekommen. Rechne ihn im Handel ab.');
   board?.gain(state.coins - coinsBefore);
+  if (state.coins > coinsBefore) playCoin(currentSettings().volume);
   renderHud();
   updateStockNumbers();
   maybeShowRequestPopup();
@@ -2273,6 +2280,38 @@ function showOfflineReport(r, awaySec) {
     ${r.capped ? `<p class="small">Die Obergrenze von ${data.economy.offline.baseCapHours} Stunden wurde erreicht. Länger weg zu sein bringt nicht mehr.</p>` : ''}
     <button type="submit" class="primary">Weiter</button>
   </form>`);
+}
+
+function showSettings() {
+  const st = currentSettings();
+  const box = (key, label) => `<label class="check"><input type="checkbox" data-setting="${key}" ${st[key] ? 'checked' : ''}> ${label}</label>`;
+  const dlg = openDialog(`<form method="dialog" class="dlg-body">
+    <h2 id="dlg-title">Einstellungen</h2>
+    <fieldset class="settings-fps">
+      <legend>Bildrate</legend>
+      <label class="check"><input type="radio" name="fps" value="30" ${st.fps === 30 ? 'checked' : ''}> 30 Bilder pro Sekunde (empfohlen, schont den Akku)</label>
+      <label class="check"><input type="radio" name="fps" value="60" ${st.fps === 60 ? 'checked' : ''}> 60 Bilder pro Sekunde (flüssiger, braucht mehr Akku)</label>
+    </fieldset>
+    <fieldset>
+      <legend>Grafik-Effekte</legend>
+      ${box('water', 'Wasser mit zweiter Welle')}
+      ${box('trees', 'Wehende Bäume')}
+      ${box('shadows', 'Gebäudeschatten')}
+      ${box('dust', 'Staub beim Bauen')}
+    </fieldset>
+    <fieldset>
+      <legend>Töne</legend>
+      <label class="check">Lautstärke <input type="range" min="0" max="100" step="5" name="volume" value="${st.volume}"></label>
+    </fieldset>
+    <p class="small muted">Änderungen wirken sofort und werden auf diesem Gerät gespeichert.</p>
+    <button type="submit" class="primary">Schließen</button>
+  </form>`);
+  dlg.onchange = (e) => {
+    const t = e.target;
+    if (t.name === 'fps') updateSettings({ fps: Number(t.value) });
+    else if (t.name === 'volume') { updateSettings({ volume: Number(t.value) }); playBuild(Number(t.value)); }
+    else if (t.dataset.setting) updateSettings({ [t.dataset.setting]: t.checked });
+  };
 }
 
 function showFieldNotes() {

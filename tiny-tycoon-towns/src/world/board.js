@@ -1,11 +1,13 @@
 // DOM-Brücke für die Weltansicht: Canvas, Kamera (Ziehen, Zoom), Tastatur, Animation.
 // Der Spielzustand kommt von außen (main.js). Diese Datei verändert ihn nie.
-import { toScreen } from './iso.js?v=20261129-alle1';
-import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-alle1';
-import { sizeOf } from '../domain/grid.js?v=20261129-alle1';
+import { toScreen } from './iso.js?v=20261129-ruhe1';
+import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-ruhe1';
+import { sizeOf } from '../domain/grid.js?v=20261129-ruhe1';
 
-// Neue Grafik ist für alle aktiv (Entscheidung nach Vorschau mit ?grafik=neu).
-const FANCY = true;
+import { currentSettings, fancyFlags } from '../settings.js?v=20261129-ruhe1';
+
+const IDLE_MS = 8000;  // Ruhe ab dieser Zeit (ms)
+const IDLE_FPS = 10;   // Bildrate in der Ruhe
 
 const DRAG_PX = 6;
 const K_MIN = 0.45;
@@ -44,6 +46,12 @@ export function createBoard(container, opts) {
   let t0 = last;
   let rafId = 0;
   let dirty = true;
+  // Akku: nach einer Pause ohne Eingabe und ohne Effekte nur noch mit wenigen Bildern zeichnen.
+  let lastActive = performance.now();
+  // Jede Eingabe weckt die Ansicht sofort auf volle Bildrate.
+  const wake = () => { lastActive = performance.now(); };
+  const WAKE_EVENTS = ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'];
+  for (const ev of WAKE_EVENTS) window.addEventListener(ev, wake, { passive: true });
   const drag = { active: false, id: null, moved: false, sx: 0, sy: 0, cx: 0, cy: 0 };
   // Kartengröße der Stadt vor dem ersten Zeichnen übernehmen (jede Stadt hat ihre eigene Größe).
   const syncSize = () => setBoardSize(sizeOf(opts.getModel().state));
@@ -242,12 +250,17 @@ export function createBoard(container, opts) {
       produceIcons(fx, dt, m);
       coinGain(fx, dt, 0);
     }
-    // Reine Zeitanimation (Wellen, Wolken) mit 30 fps; Eingaben zeichnen sofort.
-    const due = dirty || now - lastPaint >= 1000 / 30;
+    // Bildrate aus den Einstellungen (30 oder 60). Eingaben zeichnen sofort.
+    // Nach IDLE_MS ohne Eingabe und ohne Effekte nur noch IDLE_FPS. Toleranz, damit 30 nicht auf 20 rutscht.
+    const st = currentSettings();
+    if (dirty || fx.items.length) lastActive = now;
+    const idle = now - lastActive > IDLE_MS;
+    const fps = idle ? IDLE_FPS : st.fps;
+    const due = dirty || now - lastPaint >= 1000 / fps - 4;
     if ((hasState || dirty || fx.items.length) && due) {
       const time = (now - t0) / 1000;
       const day = dayFactor(new Date());
-      renderWorld(ctx, { W, H, view: view(), model: m, time, day, fx, hover, fancy: FANCY });
+      renderWorld(ctx, { W, H, view: view(), model: m, time, day, fx, hover, fancy: fancyFlags(st) });
       dirty = false;
       lastPaint = now;
     }
@@ -259,7 +272,7 @@ export function createBoard(container, opts) {
     const now = performance.now();
     last = now;
     const m = model();
-    renderWorld(ctx, { W, H, view: view(), model: m, time: (now - t0) / 1000, day: dayFactor(new Date()), fx, hover, fancy: FANCY });
+    renderWorld(ctx, { W, H, view: view(), model: m, time: (now - t0) / 1000, day: dayFactor(new Date()), fx, hover, fancy: fancyFlags(currentSettings()) });
   }
 
   const ro = new ResizeObserver(() => {
@@ -295,7 +308,7 @@ export function createBoard(container, opts) {
     },
     /** Staubwolke über einer frisch gebauten Kachel (nicht bei reduzierter Bewegung). */
     dust(x, y) {
-      if (!FANCY || reduce) return;
+      if (!currentSettings().dust || reduce) return;
       const p = toScreen(x + 0.5, y + 0.5, 6);
       for (let i = 0; i < 6; i++) {
         fx.items.push({
@@ -320,6 +333,7 @@ export function createBoard(container, opts) {
     focusTile: focusOn,
     destroy() {
       cancelAnimationFrame(rafId);
+      for (const ev of WAKE_EVENTS) window.removeEventListener(ev, wake);
       ro.disconnect();
       canvas.remove();
     },

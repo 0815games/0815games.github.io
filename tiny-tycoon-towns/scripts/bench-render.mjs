@@ -33,7 +33,7 @@ export function countOps({ mapSize = 10, biome = 'riverlands', seed = 777, zoom 
     unlocked: (x, y) => isUnlocked(x, y, s.townLevel, data, sizeOf(s)),
     reduceMotion: false, selected: null, hint: null,
   };
-  renderWorld(ctx, { W, H, view: { x: 0, y: 0, zoom }, model, time: 1, day: 1, fx: { items: [] }, hover: null, fancy });
+  renderWorld(ctx, { W, H, view: { x: 0, y: 0, zoom }, model, time: 1, day: 1, fx: { items: [] }, hover: null, fancy: fancy ? { water: true, trees: true, shadows: true, dust: true } : { water: false, trees: false, shadows: false, dust: false } });
   return { ops, byName };
 }
 
