@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – Multiplayer-Vorbereitung
+- [GAST] Optionaler lokaler Absturz-Warnmarker im Übergangslabor; er ersetzt weder Reload-Recovery noch serverseitige Tab-Sperren und ist im Spiel nicht aktiv.
 - [TRUPP] Isolierter Client für Vorschlag, Gastbestätigung und Ende des gemeinsamen Teststatus; noch nicht im Spiel aktiv oder als Autorisierung für Weltaktionen geeignet.
 - [TRUPP] Experimenteller gemeinsamer Statusknoten prüft gegenseitige Reservierungen und explizite Gastbestätigung serverseitig. Noch keine dauerhafte Trupp-/Weltsitzung; Regeln sind nicht veröffentlicht.
 - [GASTSPEICHER] Hängende Checkpoints lösen im Testablauf eine Zeitsperre aus. Ein alter Firebase-Write wird nicht als abgebrochen behandelt; Wiederherstellung wartet auf seinen tatsächlichen Abschluss.

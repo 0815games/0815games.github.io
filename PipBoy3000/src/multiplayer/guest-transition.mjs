@@ -8,16 +8,17 @@ import {captureHome} from './guest-save.mjs';
 import {GuestSaveSession} from './guest-session.mjs';
 
 export class GuestTransition {
-    constructor({acquire, release, getState, installGuest, installHome, flush, write, isCurrent, quarantine, saveBridge,
+    constructor({acquire, release, getState, installGuest, installHome, flush, write, isCurrent, quarantine, saveBridge, reloadMarker,
         checkpointTimeoutMs=15000, setTimer=setTimeout, clearTimer=clearTimeout}) {
         if ([acquire,release,getState,installGuest,installHome,flush,write,isCurrent,setTimer,clearTimer].some(fn=>typeof fn !== 'function') ||
             (quarantine !== undefined && typeof quarantine !== 'function') ||
             (saveBridge !== undefined && (!saveBridge || typeof saveBridge.attach !== 'function' || typeof saveBridge.detach !== 'function')) ||
+            (reloadMarker !== undefined && (!reloadMarker || typeof reloadMarker.begin !== 'function' || typeof reloadMarker.clear !== 'function')) ||
             !Number.isInteger(checkpointTimeoutMs) || checkpointTimeoutMs<1 || checkpointTimeoutMs>120000)
             throw new Error('Unvollständiger Übergangsadapter.');
-        Object.assign(this,{acquire,release,getState,installGuest,installHome,quarantine,saveBridge,checkpointTimeoutMs,setTimer,clearTimer});
+        Object.assign(this,{acquire,release,getState,installGuest,installHome,quarantine,saveBridge,reloadMarker,checkpointTimeoutMs,setTimer,clearTimer});
         this.session=new GuestSaveSession({flush,write,isCurrent});
-        this.phase='new'; this.lock=null; this.home=null; this.quarantineError=null; this.bridgeToken=null; this.releasePending=false;
+        this.phase='new'; this.lock=null; this.home=null; this.quarantineError=null; this.bridgeToken=null; this.reloadToken=null; this.releasePending=false;
     }
     checkpointFailed() {
         // Verspätete Fehler bereits vorhandener Checkpoints dürfen einen
@@ -38,6 +39,13 @@ export class GuestTransition {
             if (!this.lock) throw new Error('Übergangssperre fehlt.');
             this.phase='entering';
             this.home=captureHome(this.getState());
+            this.session.checkCurrent();
+            // Die (optionale) dauerhafte Warnung muss vor jedem Weltwechsel
+            // angelegt sein. Fehler halten den Übergang gesperrt.
+            if (this.reloadMarker) {
+                this.reloadToken=this.reloadMarker.begin(this.home);
+                if (!this.reloadToken || typeof this.reloadToken.then === 'function') throw new Error('Absturzmarker nicht bestätigt.');
+            }
             await this.session.begin(this.home);
             this.session.checkCurrent();
             // installGuest darf ausschließlich die Laufzeit ändern und muss
@@ -100,6 +108,11 @@ export class GuestTransition {
             await this.installHome(restored);
             this.session.checkCurrent();
             if (this.bridgeToken) { this.saveBridge.detach(this.bridgeToken); this.bridgeToken=null; }
+            if (this.reloadToken) {
+                const cleared=this.reloadMarker.clear(this.reloadToken);
+                if (cleared && typeof cleared.then === 'function') throw new Error('Absturzmarker muss synchron entfernt werden.');
+                this.reloadToken=null;
+            }
             await this.release(this.lock,'home');
             this.lock=null; this.phase='closed';
         } catch (error) { this.phase='failed'; throw error; }
@@ -116,6 +129,11 @@ export class GuestTransition {
             await this.installHome(restored);
             this.session.checkCurrent();
             if (this.bridgeToken) { this.saveBridge.detach(this.bridgeToken); this.bridgeToken=null; }
+            if (this.reloadToken) {
+                const cleared=this.reloadMarker.clear(this.reloadToken);
+                if (cleared && typeof cleared.then === 'function') throw new Error('Absturzmarker muss synchron entfernt werden.');
+                this.reloadToken=null;
+            }
             await this.release(this.lock, 'home');
             this.lock=null; this.phase='closed';
         } catch(error) { this.phase='failed'; throw error; }

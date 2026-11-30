@@ -260,9 +260,18 @@ Wiederherstellung bleibt dennoch gesperrt, da dies laufende Aktionen und Timer
 nicht garantiert stoppt. Hängende Checkpoints lösen nach Zeitlimit im Testablauf
 zwar die Schutzsperre aus, der alte Firebase-Write wird aber nicht storniert:
 Recovery wartet zwingend auf seinen tatsächlichen Abschluss und kann daher
-weiterhin hängen. Reload, bereits laufende Spiel-Timer, Fehler beim Einstieg
-und nach erfolgreichem Recovery-Save sowie eine echte UI fehlen weiterhin.
-Die Verbindung ist nicht im Spielablauf aktiviert.
+weiterhin hängen. Ein optionaler synchroner lokaler Absturzmarker wird im
+Labor vor dem Gastweltwechsel gesetzt und erst nach bestätigter Heimatspeicherung
+und Installation entfernt; beschädigter oder nicht beschreibbarer Speicher
+verhindert die Freigabe. Er enthält Account, Slot und Charakter, aber keinen
+Spielstand. Ein Reload kann den Marker erkennen, jedoch gibt es noch keine
+Boot-Sperre oder geprüfte Wiederherstellungsoberfläche. localStorage bietet
+keine atomare Sperre zwischen Tabs und keine Garantie gegen Löschen durch
+Browser/Nutzer; der Marker ist deshalb kein Sicherheitsnachweis und ersetzt
+keine serverseitige Exklusivität. Unbestätigter Fortschritt geht bei Absturz
+weiterhin möglicherweise verloren. Reload-Recovery, bereits laufende Spiel-Timer,
+Fehler beim Einstieg und nach erfolgreichem Recovery-Save sowie eine echte UI
+fehlen weiterhin. Die Verbindung ist nicht im Spielablauf aktiviert.
 Ein im normalen Ablauf inaktiver `CoopSaveGuard` ist in die
 bekannten Cloud-Save-/Lösch-, lokalen Save-/Reset- und Permadeath-Einstiege
 integriert; Unit-Tests prüfen Timer, verzögerte Löschung und falsche Freigaben.
