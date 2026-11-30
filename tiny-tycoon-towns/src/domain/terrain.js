@@ -1,5 +1,5 @@
-import { mulberry32 } from './rng.js?v=20261129-alle1';
-import { BASE_MAP, hallOf } from './grid.js?v=20261129-alle1';
+import { mulberry32 } from './rng.js?v=20261129-einst1';
+import { BASE_MAP, hallOf } from './grid.js?v=20261129-einst1';
 
 // Maße der aktuellen Karte. Wird in generateTerrain gesetzt (synchron, also ohne Wettlauf).
 let G = { n: BASE_MAP, hx: hallOf(BASE_MAP).x, hy: hallOf(BASE_MAP).y };

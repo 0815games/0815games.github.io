@@ -1499,3 +1499,18 @@ Ereignis ergänzt.
 - Nachweisgrad: Unit-Tests 203 von 203 grün. Befehlszählung gemessen. **Aussehen im Browser nicht geprüft.** Der Nutzer hat die Vorschau mit `?grafik=neu` gesehen und zugestimmt.
 - Versionswechsel: `20261129-schatt1` → `20261129-alle1`. Stadtchronik DE und EN ergänzt.
 - Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
+
+### TTT-0102 – Einstellungen: Bildrate und Grafik-Effekte
+
+- Auftrag des Nutzers: Menü mit Einstellungen, Bildrate 30 oder 60 frei wählbar, Grafik-Effekte einzeln regelbar.
+- Umsetzung:
+  - `src/settings.js` (neu): Standard 30 Bilder, Wasser, Bäume, Schatten, Staub an. Speicherung im Browser (localStorage). Reine Logik, getestet in `tests/settings.test.mjs` (6 Tests).
+  - `src/world/board.js`: Bildrate aus den Einstellungen (Toleranz von 4 ms, damit 30 nicht auf 20 rutscht). Effekte aus den Flags.
+  - `src/world/art.js`, `src/world/scene.js`: Effekte als Flags statt eines Schalters.
+  - `src/main.js`, `index.html`: Knopf „Einstellungen“ im Menü, Dialog mit Auswahl und Kontrollkästchen. Änderungen wirken sofort.
+- **Lautstärke fehlt:** Das Spiel hat bisher keinen Ton. Ohne Ton gibt es nichts zu regeln. Eine Lautstärke braucht zuerst Geräusche (eigener Schritt).
+- **Akku:** 60 Bilder kosten etwa das Doppelte an Zeichenarbeit je Sekunde. Der Standard bleibt 30. Die Warnung steht im Dialog.
+- **Noch nicht enthalten:** Keine Pause der Neuzeichnung im Stillstand. Das wäre der nächste Akku-Schritt, weil Wellen und Bäume dauernd animiert sind.
+- Nachweisgrad: Unit-Tests 209 von 209 grün (neu 6). Befehlszählung 16×16: 16.881 mit allen Effekten, 16.818 ohne. **Dialog und Bildrate im Browser nicht geprüft.**
+- Versionswechsel: `20261129-alle1` → `20261129-einst1`. Stadtchronik DE und EN ergänzt.
+- Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.

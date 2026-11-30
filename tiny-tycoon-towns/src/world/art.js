@@ -1,7 +1,7 @@
 // Zeichnung der Weltansicht: Gelände, Wasser, Bäume, Gebäude und Animationen.
 // Reine Canvas-2D-Funktionen ohne DOM-Zugriff. Jede Funktion bekommt den Kontext,
 // den Mittelpunkt einer Kachel auf dem Bildschirm und die Zeit in Sekunden.
-import { HW, HH, toScreen, hash } from './iso.js?v=20261129-alle1';
+import { HW, HH, toScreen, hash } from './iso.js?v=20261129-einst1';
 
 // ---------- Farbe ----------
 
@@ -222,7 +222,7 @@ export function drawTile(ctx, x, y, terrain, t, env) {
 
   if (terrain === 'water') {
     // Wellen nur bei ausreichendem Zoom: weit herausgezoomt sind sie unter 1 px groß.
-    if (env.waves !== false) waves(ctx, c, x, y, t, env.day, !!env.fancy);
+    if (env.waves !== false) waves(ctx, c, x, y, t, env.day, !!env.fancy?.water);
     return;
   }
   // Kleine Details (Gras, Blumen, Sandlinien, Zweitbäume und -felsen) nur bei ausreichendem Zoom.
@@ -243,7 +243,7 @@ export function drawTile(ctx, x, y, terrain, t, env) {
     peaks(ctx, P(c, -0.1, 0.12), 1, base);
   } else if (terrain === 'forest') {
     // Neue Grafik: Bäume wehen etwas stärker (amp 1.8), Standard unverändert.
-    const amp = env.fancy ? 1.8 : 1;
+    const amp = env.fancy?.trees ? 1.8 : 1;
     tree(ctx, P(c, -0.18, 0.12), 1, t, hash(x, y, 93) * 6, false, amp);
     if (detail && hash(x, y, 94) > 0.45) tree(ctx, P(c, 0.2, -0.16), 0.8, t, hash(x, y, 95) * 6, true, amp);
   } else if (detail) {
@@ -890,7 +890,7 @@ export function drawBuilding(ctx, id, x, y, level, t, env) {
     ctx.scale(s, s);
     ctx.translate(-c.x, -c.y);
   }
-  if (env.fancy) softShadow(ctx, c);
+  if (env.fancy?.shadows) softShadow(ctx, c);
   glow(ctx, c, env.night, 70);
   draw(ctx, c, t, env);
   stageDecor(ctx, c, id, env.stage ?? 1, t, env);

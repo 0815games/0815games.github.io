@@ -1,11 +1,10 @@
 // DOM-Brücke für die Weltansicht: Canvas, Kamera (Ziehen, Zoom), Tastatur, Animation.
 // Der Spielzustand kommt von außen (main.js). Diese Datei verändert ihn nie.
-import { toScreen } from './iso.js?v=20261129-alle1';
-import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-alle1';
-import { sizeOf } from '../domain/grid.js?v=20261129-alle1';
+import { toScreen } from './iso.js?v=20261129-einst1';
+import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-einst1';
+import { sizeOf } from '../domain/grid.js?v=20261129-einst1';
 
-// Neue Grafik ist für alle aktiv (Entscheidung nach Vorschau mit ?grafik=neu).
-const FANCY = true;
+import { currentSettings, fancyFlags } from '../settings.js?v=20261129-einst1';
 
 const DRAG_PX = 6;
 const K_MIN = 0.45;
@@ -243,11 +242,13 @@ export function createBoard(container, opts) {
       coinGain(fx, dt, 0);
     }
     // Reine Zeitanimation (Wellen, Wolken) mit 30 fps; Eingaben zeichnen sofort.
-    const due = dirty || now - lastPaint >= 1000 / 30;
+    // Bildrate aus den Einstellungen (30 oder 60). Toleranz, damit 30 nicht auf 20 rutscht.
+    const st = currentSettings();
+    const due = dirty || now - lastPaint >= 1000 / st.fps - 4;
     if ((hasState || dirty || fx.items.length) && due) {
       const time = (now - t0) / 1000;
       const day = dayFactor(new Date());
-      renderWorld(ctx, { W, H, view: view(), model: m, time, day, fx, hover, fancy: FANCY });
+      renderWorld(ctx, { W, H, view: view(), model: m, time, day, fx, hover, fancy: fancyFlags(st) });
       dirty = false;
       lastPaint = now;
     }
@@ -259,7 +260,7 @@ export function createBoard(container, opts) {
     const now = performance.now();
     last = now;
     const m = model();
-    renderWorld(ctx, { W, H, view: view(), model: m, time: (now - t0) / 1000, day: dayFactor(new Date()), fx, hover, fancy: FANCY });
+    renderWorld(ctx, { W, H, view: view(), model: m, time: (now - t0) / 1000, day: dayFactor(new Date()), fx, hover, fancy: fancyFlags(currentSettings()) });
   }
 
   const ro = new ResizeObserver(() => {
@@ -295,7 +296,7 @@ export function createBoard(container, opts) {
     },
     /** Staubwolke über einer frisch gebauten Kachel (nicht bei reduzierter Bewegung). */
     dust(x, y) {
-      if (!FANCY || reduce) return;
+      if (!currentSettings().dust || reduce) return;
       const p = toScreen(x + 0.5, y + 0.5, 6);
       for (let i = 0; i < 6; i++) {
         fx.items.push({
