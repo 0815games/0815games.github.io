@@ -41,7 +41,7 @@ test('Heimatstand und Fortschritt Ã¼berleben Neuladen; alte Sitzung darf nicht Ã
     window.Game={state:home()}; window.CoopGuestProjection=projection;
     const token=window.CoopSaveGuard.lock(); window.CoopSaveGuard.bindHome(token);
     assert.throws(()=>network.saveToSlot(0,{...home(),worldSeed:456}),/Speicherschutz/);
-    const adapter=createGuestNetworkAdapter(network,()=>window.Game.state,{protection:token});
+    const adapter=createGuestNetworkAdapter(network,()=>window.Game.state,{getProtection:()=>token});
     const guestSession=new GuestSaveSession({flush:()=>limit(adapter.flush()),isCurrent:adapter.isCurrent,
       write:save=>limit(adapter.write(save))});
     await limit(guestSession.begin(home()));
