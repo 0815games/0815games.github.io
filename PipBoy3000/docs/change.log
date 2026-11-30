@@ -1,6 +1,8 @@
 # CHANGELOG
 
-## Unveröffentlicht – Multiplayer-Vorbereitung
+## v14.0.49 (Multiplayer-Vorbereitung, 2026-11-24)
+- [FREUNDE] Automatische Registrierung gespeicherter Charaktere wird bei Verbindungsproblemen erneut versucht. Schreibungsunabhängige Suche bleibt bis zur gesicherten Migration deaktiviert.
+- [OFFEN] Die folgenden Vorarbeiten werden mitgeliefert, sind aber nicht als Weltbeitritt aktiviert. Die Regeln sind nicht veröffentlicht; gemeinsames Spielen ist noch nicht verfügbar.
 - [GAST] Optionaler lokaler Absturz-Warnmarker im Übergangslabor; er ersetzt weder Reload-Recovery noch serverseitige Tab-Sperren und ist im Spiel nicht aktiv.
 - [TRUPP] Isolierter Client für Vorschlag, Gastbestätigung und Ende des gemeinsamen Teststatus; noch nicht im Spiel aktiv oder als Autorisierung für Weltaktionen geeignet.
 - [TRUPP] Experimenteller gemeinsamer Statusknoten prüft gegenseitige Reservierungen und explizite Gastbestätigung serverseitig. Noch keine dauerhafte Trupp-/Weltsitzung; Regeln sind nicht veröffentlicht.

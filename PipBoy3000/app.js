@@ -12371,6 +12371,16 @@
   ];
   window.GameData.RELEASED_PATCHES = [
     {
+      version: "14.0.49",
+      datum: "2026-11-24",
+      title: "Vorbereitung auf gemeinsames Spielen",
+      punkte: [
+        "Die automatische Registrierung gespeicherter Charaktere wird bei Verbindungsproblemen erneut versucht.",
+        "Speicher- und Übergangsschutz für den späteren Gastbeitritt wurden vorbereitet und getestet. Die neuen Firebase-Regeln sind noch nicht veröffentlicht.",
+        "Gemeinsamer Weltbeitritt, Bewegung und Kampf sind noch nicht verfügbar."
+      ]
+    },
+    {
       version: "14.0.48",
       datum: "2026-11-24",
       title: "Freunde-Funk im Spiel",
