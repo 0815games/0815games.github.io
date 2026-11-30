@@ -118,8 +118,9 @@ test('Ablauf und Freundschaftsentzug verhindern eine neue Bestätigung',async()=
  await env.withSecurityRulesDisabled(ctx=>set(ref(ctx.database(),'experimentalFriendPairs/alice/bob/status'),'removed'));
  await assertFails(update(ref(b,teamPath),{status:'active',writer:'bob',writerSession:'BOB',bSession:'BOB'}));
  await env.withSecurityRulesDisabled(async ctx=>{
-  await set(ref(ctx.database(),'experimentalFriendPairs/alice/bob/status'),'accepted');
-  await set(ref(ctx.database(),'experimentalInvitations/alice/bob/expiresAt'),Date.now()-1);
+  const db=ctx.database();
+  await set(ref(db,'experimentalFriendPairs/alice/bob/status'),'accepted');
+  await set(ref(db,'experimentalInvitations/alice/bob/expiresAt'),Date.now()-1);
  });
  await assertFails(update(ref(b,teamPath),{status:'active',writer:'bob',writerSession:'BOB',bSession:'BOB'}));
 });
