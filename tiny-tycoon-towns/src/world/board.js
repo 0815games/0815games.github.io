@@ -1,10 +1,10 @@
 // DOM-Brücke für die Weltansicht: Canvas, Kamera (Ziehen, Zoom), Tastatur, Animation.
 // Der Spielzustand kommt von außen (main.js). Diese Datei verändert ihn nie.
-import { toScreen } from './iso.js?v=20261129-ruhe1';
-import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-ruhe1';
-import { sizeOf } from '../domain/grid.js?v=20261129-ruhe1';
+import { toScreen } from './iso.js?v=20261129-bau1';
+import { renderWorld, pickTile, makeFx, stepFx, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-bau1';
+import { sizeOf } from '../domain/grid.js?v=20261129-bau1';
 
-import { currentSettings, fancyFlags } from '../settings.js?v=20261129-ruhe1';
+import { currentSettings, fancyFlags } from '../settings.js?v=20261129-bau1';
 
 const IDLE_MS = 8000;  // Ruhe ab dieser Zeit (ms)
 const IDLE_FPS = 10;   // Bildrate in der Ruhe
@@ -315,6 +315,20 @@ export function createBoard(container, opts) {
           kind: 'dust', life: 0, max: 0.9,
           x: p.x + (Math.random() - 0.5) * 18, y: p.y,
           vx: (Math.random() - 0.5) * 30, vy: -10 - Math.random() * 14,
+        });
+      }
+      if (fx.items.length > 220) fx.items.splice(0, fx.items.length - 220);
+      dirty = true;
+    },
+    /** Goldener Funkenregen beim Aufwerten (einmal pro Aufwertung). Nur mit Staub-Schalter, nicht bei reduzierter Bewegung. */
+    sparkle(x, y) {
+      if (!currentSettings().dust || reduce) return;
+      const p = toScreen(x + 0.5, y + 0.5, 40);
+      for (let i = 0; i < 8; i++) {
+        fx.items.push({
+          kind: 'dust', rgb: '255,210,90', life: 0, max: 1.1,
+          x: p.x + (Math.random() - 0.5) * 30, y: p.y,
+          vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 22,
         });
       }
       if (fx.items.length > 220) fx.items.splice(0, fx.items.length - 220);

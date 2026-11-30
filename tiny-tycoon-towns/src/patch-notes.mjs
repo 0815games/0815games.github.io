@@ -4,6 +4,16 @@
 
 export const RELEASED_PATCHES = [
   {
+    build: '20261129-bau1',
+    date: '2026-11-29',
+    items: [
+      {
+        de: 'Grafik: Beim Aufwerten eines Gebäudes gibt es einen kurzen goldenen Funkenregen und einen Ton. Abends leuchten die Fenster heller, und der Übergang in die Dämmerung ist weicher.',
+        en: 'Graphics: upgrading a building shows a short golden spark burst and a sound. In the evening the windows glow brighter, and the dusk transition is softer.',
+      },
+    ],
+  },
+  {
     build: '20261129-ruhe1',
     date: '2026-11-29',
     items: [

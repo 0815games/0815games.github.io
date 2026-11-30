@@ -1526,3 +1526,15 @@ Ereignis ergänzt.
 - **Nicht im Browser geprüft:** Ton, Regler, Ruhe-Bildrate. **Akkuverbrauch nicht gemessen**, nur die Bildrate im Code begrenzt.
 - Versionswechsel: `20261129-einst1` → `20261129-ruhe1`. Stadtchronik DE und EN ergänzt.
 - Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
+
+### TTT-0104 – Optik: Dämmerung, Funken beim Aufwerten, Nachtfenster
+
+- Auftrag des Nutzers: Punkte 1 bis 3 in dieser Reihenfolge, Akku und Ruckeln als Grenze.
+- **Dämmerung** (`src/world/scene.js`): Der Abendschimmer fällt jetzt quadratisch ab statt als Dreieck mit harter Kante. Tag und Nacht waren schon stufenlos, geändert ist nur der Rand.
+- **Aufwerten** (`src/world/board.js`, `sparkle()`; `src/main.js`): Beim erfolgreichen Aufwerten acht goldene Funken, einmal, plus der Bau-Ton. Gleiche Teilchen-Logik wie der Staub, mit eigener Farbe (`rgb`). Nur mit Staub-Schalter, nicht bei reduzierter Bewegung.
+- **Nachtfenster** (`src/world/art.js`, `pane()`): Ab Nachtstärke 0,5 ein heller Kern je Fenster. Eine zusätzliche Fläche je Fenster, nur nachts.
+- Messung: Die Befehlszählung nimmt Tag an (`day = 1`), deshalb zählt sie den Nachtkern nicht. Der Zusatz ist eine Fläche je Fenster und nur nachts. **Bitte auf dem Gerät nachts messen.**
+- Tests: 212 von 212 grün.
+- **Nicht im Browser geprüft:** Dämmerung, Funken, Nachtfenster.
+- Versionswechsel: `20261129-ruhe1` → `20261129-bau1`. Stadtchronik DE und EN ergänzt.
+- Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.

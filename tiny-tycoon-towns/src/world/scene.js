@@ -1,10 +1,10 @@
 // Weltansicht: Insel im Meer, Kamera, Eingabe, Partikel und Tag-Nacht.
 // renderWorld() zeichnet nur auf einen Kontext und ist deshalb auch ohne Browser prüfbar.
 // createScene() verbindet sie mit einem <canvas> im DOM.
-import { HW, HH, toScreen, toTile, hash } from './iso.js?v=20261129-ruhe1';
-import { drawTile, drawBuilding, fillPoly, shade, mix, P } from './art.js?v=20261129-ruhe1';
-import { stageFor } from '../domain/settlement.js?v=20261129-ruhe1';
-import { hallOf } from '../domain/grid.js?v=20261129-ruhe1';
+import { HW, HH, toScreen, toTile, hash } from './iso.js?v=20261129-bau1';
+import { drawTile, drawBuilding, fillPoly, shade, mix, P } from './art.js?v=20261129-bau1';
+import { stageFor } from '../domain/settlement.js?v=20261129-bau1';
+import { hallOf } from '../domain/grid.js?v=20261129-bau1';
 
 // Spielbares Raster und Rathaus der Stadt, die gerade gezeichnet wird. Mit setBoardSize() gesetzt
 // (Kartengröße je Stadt, siehe src/domain/grid.js). Standard: 10 × 10 wie bisher.
@@ -231,7 +231,7 @@ export function renderWorld(ctx, { W, H, view, model, time, day, fx, hover, fanc
       const k = it.life / it.max;
       if (it.kind === 'dust') {
         // Staubwolke beim Bauen: wird größer, blasser, sinkt zu Boden.
-        ctx.fillStyle = `rgba(190,170,130,${(0.5 * (1 - k)).toFixed(3)})`;
+        ctx.fillStyle = `rgba(${it.rgb ?? '190,170,130'},${(0.5 * (1 - k)).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(it.x, it.y, 2 + k * 7, 0, Math.PI * 2);
         ctx.fill();
@@ -270,7 +270,8 @@ export function renderWorld(ctx, { W, H, view, model, time, day, fx, hover, fanc
     ctx.fillRect(0, 0, W, H);
   }
   // Dämmerungs-Schimmer
-  const dusk = Math.max(0, 1 - Math.abs(day - 0.5) * 4) * 0.12;
+  // Dämmerung: weicher Abfall (quadratisch) statt harter Kante am Rand.
+  const dusk = Math.pow(Math.max(0, 1 - Math.abs(day - 0.5) * 2), 2) * 0.12;
   if (dusk > 0) {
     ctx.fillStyle = `rgba(255,140,80,${dusk})`;
     ctx.fillRect(0, 0, W, H);
