@@ -444,7 +444,7 @@ test('Freundeansicht registriert automatisch, meldet Fehler und versucht später
   w.document.body.innerHTML=readFileSync(root+'templates/friends.html','utf8');
   let tick, calls=0, now=10000;
   w.Date.now=()=>now; w.setInterval=f=>{tick=f;return 123;}; w.clearInterval=()=>{};
-  w.Social.automatischRegistrieren=async()=>{if(++calls===1) throw new Error('conflict');};
+  w.Social.registriereAlleCharaktere=async()=>{if(++calls===1) throw new Error('conflict');};
   w.UI.renderFriends(); await new Promise(r=>setTimeout(r,0));
   const error=w.document.getElementById('friends-registration-error');
   assert.equal(error.hidden,false); assert.match(error.textContent,/automatisch/);
@@ -543,5 +543,32 @@ test('Eine verspätete Antwort nach Logout öffnet keine Meldung', async () => {
   fail(new Error('offline')); await new Promise(r=>setTimeout(r,0));
   assert.equal(w.document.getElementById('social-popup').hidden,true);
   assert.equal(w.document.getElementById('social-popup-error').hidden,true);
+  dom.window.close();
+});
+
+test('Automatische Wiederholung registriert auch andere Slots nach vorübergehendem Fehler', async () => {
+  const {w,dom,write,read}=setup(); write('.info/connected',true); write('saves/alice/1',{playerName:'CORA'});
+  const original=w.Network.db.ref; let blocked=true, attempts=0;
+  w.Network.db.ref=path => path==='experimentalSocialNames/CORA' ? {set:async value=>{
+    attempts++; if(blocked) throw new Error('offline'); return original(path).set(value);
+  }} : original(path);
+  await assert.rejects(w.Social.registriereAlleCharaktere(),/Mindestens ein Charakter/);
+  assert.equal(read('experimentalSocialNames/CORA/uid'),null);
+  blocked=false; await w.Social.registriereAlleCharaktere();
+  assert.equal(read('experimentalSocialNames/CORA/uid'),'alice');
+  assert.equal(read('experimentalSocialNames/ADA/uid'),'alice'); assert.equal(attempts,2);
+  dom.window.close();
+});
+
+test('Wiederholung bricht bei Offline oder Sitzungswechsel vor dem Einlesen ab', async () => {
+  const {w,dom,write,read}=setup(); write('.info/connected',false);
+  await assert.rejects(w.Social.registriereAlleCharaktere(),/Online-Verbindung/);
+  assert.equal(read('experimentalSocialNames/ADA/uid'),null);
+  write('.info/connected',true); const original=w.Network.db.ref; let finish;
+  w.Network.db.ref=path=>path==='saves/alice' ? {once:()=>new Promise(resolve=>{finish=resolve;})} : original(path);
+  const pending=w.Social.registriereAlleCharaktere(); await new Promise(resolve=>setTimeout(resolve,0));
+  w.Network.sessionId='NEU'; finish({val:()=>({0:{playerName:'ADA'}})});
+  await assert.rejects(pending,/Sitzung geändert/);
+  assert.equal(read('experimentalSocialNames/ADA/uid'),null);
   dom.window.close();
 });

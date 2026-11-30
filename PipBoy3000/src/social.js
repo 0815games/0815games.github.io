@@ -63,6 +63,23 @@ window.Social = {
         }
         return errors;
     },
+    // Erneuter Versuch für sämtliche eigenen Slots, nicht nur den aktuell
+    // ausgewählten Charakter. Nur die eigenen Saves werden gelesen; die
+    // Schreibregeln prüfen jede Namensbindung erneut am Server.
+    registriereAlleCharaktere: async function() {
+        const ctx = this.zugang();
+        const connected = (await Network.db.ref('.info/connected').once('value')).val();
+        this.nochAktiv(ctx);
+        if (connected !== true) throw new Error('Keine Online-Verbindung.');
+        const saves = (await Network.db.ref(`saves/${ctx.uid}`).once('value')).val() || {};
+        this.nochAktiv(ctx);
+        const errors = await this.registriereGespeicherteCharaktere(saves);
+        this.nochAktiv(ctx);
+        if (errors.length) throw new Error('Mindestens ein Charakter konnte nicht registriert werden.');
+        // Ein neuer Charakter kann sich noch im ersten Cloud-Save befinden.
+        await this.automatischRegistrieren();
+        this.nochAktiv(ctx);
+    },
     // Registrierung ist ein Best-Effort-Hinweis, nie Teil des Cloud-Saves.
     // Ein Konflikt darf keinen anderen Account überschreiben. Die Ansicht
     // meldet Fehler und versucht es erneut; Saves bleiben davon unabhängig.

@@ -68,8 +68,9 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Namen bleiben auch offline suchbar, und Anfragen gelten dem Account.
       Konflikte, Retry, Offline-Anfragen, bestehende Accounts und Charakterwechsel
       mit Firebase-Emulator und echten Geräten prüfen. Die Freundesansicht
-      versucht fehlgeschlagene Registrierung automatisch erneut und zeigt Fehler.
-      Suche
+      versucht bei geöffnetem Tab die Registrierung aller eigenen Slots nach
+      Fehlern automatisch erneut und zeigt verbleibende Probleme an; dies ist
+      im Entwicklungsstand und noch nicht auf Geräten abgenommen. Suche
       unabhängig von Groß-/Kleinschreibung gestalten; bestehende Namen, die sich
       nur in der Schreibweise unterscheiden, dürfen nicht stillschweigend einem
       falschen Account zugeordnet werden. `src/multiplayer/name-lookup.mjs`

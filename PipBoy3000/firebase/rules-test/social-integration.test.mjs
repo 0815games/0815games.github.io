@@ -73,3 +73,34 @@ test('zwei echte Firebase-8-Clients: Name, Anfrage, Annahme und Entfernen', {tim
     await env.cleanup();
   }
 });
+
+test('Alle Slots mit echtem Client registrieren; Offline-Account über anderen Charakter finden', {timeout:40000}, async () => {
+  const env = await initializeTestEnvironment({projectId:'demo-pipboy',database:{host:'127.0.0.1',port:9000,rules}});
+  let a,b;
+  try {
+    await env.clearDatabase();
+    a=await client('friends-slots-a','ADA','A'); b=await client('friends-slots-b','BEA','B');
+    await limit(b.db.ref(`saves/${b.uid}/1`).set({_session:'B',playerName:'CORA'}));
+    await limit(b.social.registriereAlleCharaktere());
+    b.db.goOffline();
+    assert.equal(await limit(a.social.suche('BEA')),b.uid);
+    assert.equal(await limit(a.social.suche('CORA')),b.uid);
+    await limit(a.social.sende('CORA'));
+    b.db.goOnline();
+    await limit(new Promise(resolve => {
+      const connected=b.db.ref('.info/connected');
+      const listener=snapshot => {
+        if (snapshot.val() === true) { connected.off('value',listener); resolve(); }
+      };
+      connected.on('value',listener);
+    }));
+    const list=await limit(b.social.liste());
+    assert.equal(list.length,1); assert.equal(list[0].sender,a.uid); assert.equal(list[0].status,'pending');
+    await limit(b.social.entscheide(a.uid,'accepted'));
+    await assert.rejects(limit(a.social.sende('BEA')),/bereits befreundet/);
+  } finally {
+    if(a) await limit(a.app.delete()).catch(()=>{});
+    if(b) { b.db.goOnline(); await limit(b.app.delete()).catch(()=>{}); }
+    await env.cleanup();
+  }
+});

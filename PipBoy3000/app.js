@@ -1527,6 +1527,22 @@
       }
       return errors;
     },
+    // Erneuter Versuch für sämtliche eigenen Slots, nicht nur den aktuell
+    // ausgewählten Charakter. Nur die eigenen Saves werden gelesen; die
+    // Schreibregeln prüfen jede Namensbindung erneut am Server.
+    registriereAlleCharaktere: async function() {
+      const ctx = this.zugang();
+      const connected = (await Network.db.ref(".info/connected").once("value")).val();
+      this.nochAktiv(ctx);
+      if (connected !== true) throw new Error("Keine Online-Verbindung.");
+      const saves = (await Network.db.ref(`saves/${ctx.uid}`).once("value")).val() || {};
+      this.nochAktiv(ctx);
+      const errors = await this.registriereGespeicherteCharaktere(saves);
+      this.nochAktiv(ctx);
+      if (errors.length) throw new Error("Mindestens ein Charakter konnte nicht registriert werden.");
+      await this.automatischRegistrieren();
+      this.nochAktiv(ctx);
+    },
     // Registrierung ist ein Best-Effort-Hinweis, nie Teil des Cloud-Saves.
     // Ein Konflikt darf keinen anderen Account überschreiben. Die Ansicht
     // meldet Fehler und versucht es erneut; Saves bleiben davon unabhängig.
@@ -9581,17 +9597,18 @@
         await Social.truppVerlassen();
         await anzeigen();
       }, "Reservierung gelöst.");
-      let registrationPending = false, nextRegistrationAttempt = 0;
+      let registrationPending = false, registrationComplete = false, nextRegistrationAttempt = 0;
       const checkRegistration = async () => {
-        if (!sichtbar2() || registrationPending || Date.now() < nextRegistrationAttempt || typeof Social.automatischRegistrieren !== "function") return;
+        if (!sichtbar2() || registrationComplete || registrationPending || Date.now() < nextRegistrationAttempt || typeof Social.registriereAlleCharaktere !== "function") return;
         registrationPending = true;
         nextRegistrationAttempt = Date.now() + 3e4;
         try {
-          await Social.automatischRegistrieren();
+          await Social.registriereAlleCharaktere();
+          registrationComplete = true;
           if (sichtbar2() && registrationError) registrationError.hidden = true;
         } catch (_) {
           if (sichtbar2() && registrationError) {
-            registrationError.textContent = "Charakter für die Suche noch nicht registriert. Bitte Verbindung und Namenskonflikte prüfen; erneuter Versuch läuft automatisch.";
+            registrationError.textContent = "Mindestens ein Charakter ist möglicherweise nicht auffindbar. Bitte Verbindung und Namenskonflikte prüfen; erneuter Versuch läuft automatisch.";
             registrationError.hidden = false;
           }
         } finally {

@@ -308,17 +308,18 @@ Object.assign(UI, {
             if (!automatic) melden('Stand aktualisiert.');
         };
         if (releaseTeam) releaseTeam.onclick = () => running(async () => { await Social.truppVerlassen(); await anzeigen(); }, 'Reservierung gelöst.');
-        let registrationPending = false, nextRegistrationAttempt = 0;
+        let registrationPending = false, registrationComplete = false, nextRegistrationAttempt = 0;
         const checkRegistration = async () => {
-            if (!sichtbar() || registrationPending || Date.now() < nextRegistrationAttempt || typeof Social.automatischRegistrieren !== 'function') return;
+            if (!sichtbar() || registrationComplete || registrationPending || Date.now() < nextRegistrationAttempt || typeof Social.registriereAlleCharaktere !== 'function') return;
             registrationPending = true;
             nextRegistrationAttempt = Date.now() + 30000;
             try {
-                await Social.automatischRegistrieren();
+                await Social.registriereAlleCharaktere();
+                registrationComplete = true;
                 if (sichtbar() && registrationError) registrationError.hidden = true;
             } catch (_) {
                 if (sichtbar() && registrationError) {
-                    registrationError.textContent = 'Charakter für die Suche noch nicht registriert. Bitte Verbindung und Namenskonflikte prüfen; erneuter Versuch läuft automatisch.';
+                    registrationError.textContent = 'Mindestens ein Charakter ist möglicherweise nicht auffindbar. Bitte Verbindung und Namenskonflikte prüfen; erneuter Versuch läuft automatisch.';
                     registrationError.hidden = false;
                 }
             } finally { registrationPending = false; }
