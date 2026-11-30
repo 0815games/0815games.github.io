@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-dashboard-version="5.1.0">
+<html lang="de" data-dashboard-version="6.0.0">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -16,15 +16,15 @@
   <meta name="msapplication-TileColor" content="#111411">
   <meta name="msapplication-TileImage" content="arcade/icons/icon-192.png">
   <title>0815 Games — Spielwelten-Atlas</title>
-  <link rel="manifest" href="manifest.webmanifest?v=5.1.0">
+  <link rel="manifest" href="manifest.webmanifest?v=6.0.0">
   <link rel="apple-touch-icon" sizes="180x180" href="arcade/icons/apple-touch-icon.png?v=3.2.0">
   <link rel="icon" type="image/svg+xml" href="arcade/favicon.svg?v=3.2.0">
   <link rel="icon" type="image/png" sizes="32x32" href="arcade/icons/favicon-32.png?v=3.2.0">
   <link rel="icon" type="image/png" sizes="16x16" href="arcade/icons/favicon-16.png?v=3.2.0">
   <link rel="shortcut icon" href="arcade/icons/favicon.ico?v=3.2.0">
   <link rel="mask-icon" href="arcade/safari-pinned-tab.svg?v=3.2.0" color="#c9f06b">
-  <link rel="stylesheet" href="arcade/dashboard.css?v=5.1.0">
-  <script defer src="arcade/dashboard.js?v=5.1.0"></script>
+  <link rel="stylesheet" href="arcade/dashboard.css?v=6.0.0">
+  <script defer src="arcade/dashboard.js?v=6.0.0"></script>
 </head>
 <body data-atlas-theme="atlas">
   <a class="skip-link" href="#atlas-board">Direkt zu den Spielwelten</a>
@@ -34,7 +34,8 @@
       <span class="atlas-title"><i aria-hidden="true">✳</i> SPIELWELTEN-ATLAS</span>
       <div class="atlas-header-tools">
         <span class="atlas-status"><i aria-hidden="true"></i> 4 WELTEN ERREICHBAR</span>
-        <div class="atlas-theme-switch" role="group" aria-label="Atlas-Design auswählen">
+        <button class="atlas-help-trigger" type="button" data-open-theme-help aria-label="Hilfe für diesen Launcher anzeigen" title="Bedienung erklären">?</button>
+        <div class="atlas-theme-switch" role="group" aria-label="Launcher-Erlebnis auswählen">
           <span class="theme-switch-label">DESIGN</span>
           <button type="button" data-atlas-theme-choice="atlas" aria-label="Design 1: Kartenatlas" aria-pressed="true" title="Kartenatlas">01</button>
           <button type="button" data-atlas-theme-choice="arcade" aria-label="Design 2: Neon-Arcade" aria-pressed="false" title="Neon-Arcade">02</button>
@@ -107,6 +108,28 @@
 
       <div class="atlas-hub" aria-hidden="true"><span class="hub-compass">✳</span><b>0815</b><small>GATE NETWORK</small></div>
     </nav>
+
+    <nav class="launcher-controls" aria-label="Launcher-Steuerung">
+      <button class="launcher-step" type="button" data-world-step="-1" aria-label="Vorherige Spielwelt">←</button>
+      <div class="launcher-world-picker" role="group" aria-label="Spielwelt direkt auswählen">
+        <button type="button" data-world-select="pipboy" aria-label="Pip-Boy 3003 auswählen" aria-pressed="true" title="Pip-Boy 3003"><i>01</i><span>PIP-BOY</span></button>
+        <button type="button" data-world-select="towns" aria-label="Tiny Tycoon Towns auswählen" aria-pressed="false" title="Tiny Tycoon Towns"><i>02</i><span>TOWNS</span></button>
+        <button type="button" data-world-select="iron" aria-label="IronPath auswählen" aria-pressed="false" title="IronPath"><i>03</i><span>IRONPATH</span></button>
+        <button type="button" data-world-select="crypt" aria-label="Schattengruft auswählen" aria-pressed="false" title="Schattengruft"><i>04</i><span>GRUFT</span></button>
+      </div>
+      <p class="launcher-readout" aria-live="polite"><span data-launch-index>01</span><i>/04</i><strong data-launch-name>PIP-BOY 3003</strong></p>
+      <button class="launcher-launch" type="button" data-launch-active>JETZT STARTEN <b aria-hidden="true">↗</b></button>
+      <button class="launcher-step" type="button" data-world-step="1" aria-label="Nächste Spielwelt">→</button>
+    </nav>
   </main>
+
+  <dialog class="theme-help" id="theme-help" aria-labelledby="theme-help-title">
+    <div class="theme-help-card">
+      <p class="theme-help-kicker" data-help-kicker>GATE NETWORK · BEDIENUNG</p>
+      <h2 id="theme-help-title">Wähle eine Welt.</h2>
+      <p class="theme-help-copy" data-help-copy>Tippe auf einen Ort im Atlas, um das Spiel zu öffnen.</p>
+      <button class="theme-help-close" type="button" data-close-theme-help>VERSTANDEN <span aria-hidden="true">↗</span></button>
+    </div>
+  </dialog>
 </body>
 </html>
