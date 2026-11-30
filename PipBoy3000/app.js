@@ -1460,6 +1460,37 @@
     }
   };
 
+  // src/multiplayer/name-lookup.mjs
+  var INVALID_KEY = /[.#$\[\]/\u0000-\u001f\u007f]/;
+  function normalizeCharacterName(name) {
+    if (typeof name !== "string" || name !== name.trim() || name.length < 3 || name.length > 80 || INVALID_KEY.test(name))
+      throw new Error("Ungültiger Charaktername.");
+    const normalized = name.normalize("NFC").toUpperCase().normalize("NFC");
+    if (normalized.length < 3 || normalized.length > 80 || INVALID_KEY.test(normalized))
+      throw new Error("Charaktername kann nicht sicher gesucht werden.");
+    return normalized;
+  }
+  async function resolveNameClaims(name, claims, verify) {
+    const key = normalizeCharacterName(name);
+    if (!Array.isArray(claims) || typeof verify !== "function" || claims.length > 50)
+      throw new Error("Namensverzeichnis nicht sicher prüfbar.");
+    const owners = /* @__PURE__ */ new Set();
+    for (const claim of claims) {
+      if (!claim || typeof claim.uid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(claim.uid) || !Number.isInteger(claim.slot) || claim.slot < 0 || claim.slot > 4 || normalizeCharacterName(claim.name) !== key)
+        throw new Error("Namensverzeichnis enthält ungültige Einträge.");
+      let valid;
+      try {
+        valid = await verify(claim);
+      } catch (_) {
+        throw new Error("Namenszuordnung konnte nicht geprüft werden.");
+      }
+      if (valid !== true) throw new Error("Namenszuordnung ist veraltet oder widersprüchlich.");
+      owners.add(claim.uid);
+    }
+    if (owners.size > 1) throw new Error("Name ist mehrdeutig; bitte Identität klären.");
+    return owners.size ? [...owners][0] : null;
+  }
+
   // src/social.js
   window.Social = {
     zugang: function() {
@@ -1482,6 +1513,28 @@
       if (Network.myId !== ctx.uid || Network.sessionId !== ctx.session || !Network.active || !Network.auth.currentUser || Network.auth.currentUser.uid !== ctx.uid || Game.state !== ctx.state)
         throw new Error("Sitzung geändert. Bitte erneut öffnen.");
     },
+    // Neue Regeln sind für bestehende Clients optional: bis zur abgeschlossenen
+    // Migration bleibt die bisherige exakte Suche aktiv. Nur der Betreiber darf
+    // nach geprüfter vollständiger Migration auf ready schalten.
+    caseIndexPhase: async function() {
+      try {
+        const value = (await Network.db.ref("experimentalSocialCasePhase").once("value")).val();
+        if (value === null || value === "disabled") return "disabled";
+        if (value === "building" || value === "ready") return value;
+        throw new Error("Ungültiger Zustand des Namensverzeichnisses.");
+      } catch (error) {
+        if (error && (error.code === "PERMISSION_DENIED" || error.code === "permission-denied")) return "disabled";
+        throw error;
+      }
+    },
+    caseIndexSchreiben: async function(uid, session, slot, name) {
+      const phase = await this.caseIndexPhase();
+      if (!Network.active || Network.myId !== uid || Network.sessionId !== session || !Network.auth || !Network.auth.currentUser || Network.auth.currentUser.uid !== uid)
+        throw new Error("Sitzung geändert.");
+      if (phase === "disabled") return;
+      const key = normalizeCharacterName(name);
+      await Network.db.ref(`experimentalFoldedNames/${key}/${uid}/${slot}`).set(name);
+    },
     aktiviereName: async function() {
       const ctx = this.zugang(), name = this.namePruefen(ctx.state.playerName);
       const slot = String(ctx.state.saveSlot);
@@ -1492,6 +1545,8 @@
         throw new Error("Charakter geändert. Bitte erneut versuchen.");
       if (!save || save._deleted || save.playerName !== name) throw new Error("Bitte den Charakter zuerst online speichern und erneut versuchen.");
       await Network.db.ref(`experimentalSocialNames/${name}`).set({ uid: ctx.uid, slot, session: ctx.session });
+      this.nochAktiv(ctx);
+      await this.caseIndexSchreiben(ctx.uid, ctx.session, slot, name);
       this.nochAktiv(ctx);
       if (ctx.state.playerName !== name || String(ctx.state.saveSlot) !== slot || ctx.state.isGameOver)
         throw new Error("Charakter geändert. Bitte erneut versuchen.");
@@ -1520,6 +1575,8 @@
         }
         try {
           await n.db.ref(`experimentalSocialNames/${name}`).set({ uid, slot, session });
+          if (!aktuell()) throw new Error("Sitzung geändert.");
+          await this.caseIndexSchreiben(uid, session, slot, name);
         } catch (_) {
           errors.push({ slot, message: "Name konnte nicht registriert werden." });
         }
@@ -1574,7 +1631,31 @@
     suche: async function(name) {
       const ctx = this.zugang();
       name = this.namePruefen(name);
-      const uid = (await Network.db.ref(`experimentalSocialNames/${name}/uid`).once("value")).val();
+      const phase = await this.caseIndexPhase();
+      this.nochAktiv(ctx);
+      let uid;
+      if (phase !== "ready") {
+        uid = (await Network.db.ref(`experimentalSocialNames/${name}/uid`).once("value")).val();
+      } else {
+        const key = normalizeCharacterName(name);
+        const raw = (await Network.db.ref(`experimentalFoldedNames/${key}`).once("value")).val();
+        this.nochAktiv(ctx);
+        if (raw !== null && (typeof raw !== "object" || Array.isArray(raw))) throw new Error("Namensverzeichnis enthält ungültige Einträge.");
+        const claims = [];
+        for (const [owner, slots] of Object.entries(raw || {})) {
+          if (!slots || typeof slots !== "object") throw new Error("Namensverzeichnis enthält ungültige Einträge.");
+          for (const [slot, original] of Object.entries(slots)) {
+            if (!/^[0-4]$/.test(slot)) throw new Error("Namensverzeichnis enthält ungültige Einträge.");
+            claims.push({ uid: owner, slot: Number(slot), name: original });
+            if (claims.length > 50) throw new Error("Namensverzeichnis nicht sicher prüfbar.");
+          }
+        }
+        uid = await resolveNameClaims(name, claims, async (claim) => {
+          const actual = (await Network.db.ref(`experimentalSocialNames/${claim.name}/uid`).once("value")).val();
+          this.nochAktiv(ctx);
+          return actual === claim.uid;
+        });
+      }
       this.nochAktiv(ctx);
       if (!uid) throw new Error("Kein registrierter Charakter mit diesem Namen gefunden.");
       if (uid === ctx.uid) throw new Error("Du kannst dich nicht selbst als Freund hinzufügen.");

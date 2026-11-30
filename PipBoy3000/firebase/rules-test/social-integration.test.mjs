@@ -4,11 +4,13 @@ import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import vm from 'node:vm';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
+import {normalizeCharacterName, resolveNameClaims} from '../../src/multiplayer/name-lookup.mjs';
 
 const require = createRequire(import.meta.url);
 const firebase = require('firebase8/app');
 require('firebase8/auth'); require('firebase8/database');
-const source = await readFile(new URL('../../src/social.js', import.meta.url), 'utf8');
+const source = (await readFile(new URL('../../src/social.js', import.meta.url), 'utf8'))
+  .replace(/^import \{normalizeCharacterName, resolveNameClaims\} from '\.\/multiplayer\/name-lookup\.mjs';\s*/,'');
 const rules = await readFile(new URL('../database.rules.json', import.meta.url), 'utf8');
 const config = {apiKey:'demo-key',authDomain:'demo-pipboy.firebaseapp.com',projectId:'demo-pipboy',databaseURL:'http://127.0.0.1:9000?ns=demo-pipboy'};
 const limit = p => Promise.race([p, new Promise((_,reject) => setTimeout(() => reject(new Error('Zeitüberschreitung')), 8000))]);
@@ -24,7 +26,7 @@ async function client(label, name, session) {
   const Game = {checkLineOfSight:()=>true, state:{playerName:name,saveSlot:0,view:'friends',isGameOver:false}};
   const Network = {active:true,myId:user.uid,sessionId:session,auth,db};
   const window = {Network,Game};
-  const context = vm.createContext({window,Network,Game,Date,Promise,Error});
+  const context = vm.createContext({window,Network,Game,Date,Promise,Error,normalizeCharacterName,resolveNameClaims});
   vm.runInContext(source,context);
   return {app,auth,db,uid:user.uid,social:window.Social,Game};
 }
@@ -104,3 +106,30 @@ test('Alle Slots mit echtem Client registrieren; Offline-Account über anderen C
     await env.cleanup();
   }
 });
+
+test('Normalisierte Suche mit echten Clients erkennt Offline-Namen und Konflikte', {timeout:40000}, async () => {
+  const env=await initializeTestEnvironment({projectId:'demo-pipboy',database:{host:'127.0.0.1',port:9000,rules}});
+  let a,b,c;
+  try {
+    await env.clearDatabase();
+    // Phase nur im Emulator per Admin-Hilfe setzen; keine Produktionsänderung.
+    await env.withSecurityRulesDisabled(ctx=>setPhase(ctx.database(),'building'));
+    a=await client('case-search-a','ADA','A'); b=await client('case-search-b','Bea','B');
+    await limit(b.social.aktiviereName());
+    await assert.rejects(limit(a.social.suche('bea')),/Kein registrierter/);
+    await env.withSecurityRulesDisabled(ctx=>setPhase(ctx.database(),'ready'));
+    assert.equal(await limit(a.social.suche('bEa')),b.uid);
+    c=await client('case-search-c','BEA','C'); await limit(c.social.aktiviereName());
+    await assert.rejects(limit(a.social.suche('bea')),/mehrdeutig/);
+    await assert.rejects(limit(a.social.sende('bea')),/mehrdeutig/);
+  } finally {
+    if(a) await limit(a.app.delete()).catch(()=>{});
+    if(b) await limit(b.app.delete()).catch(()=>{});
+    if(c) await limit(c.app.delete()).catch(()=>{});
+    await env.cleanup();
+  }
+});
+async function setPhase(db,phase) {
+  const {ref,set}=await import('firebase/database');
+  await set(ref(db,'experimentalSocialCasePhase'),phase);
+}

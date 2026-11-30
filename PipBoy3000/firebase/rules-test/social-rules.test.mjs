@@ -180,3 +180,23 @@ test('Offline-Charaktere mehrerer Slots sind auffindbar und eine Anfrage bindet 
   await assertSucceeds(set(ref(bob,pair),{sender:'alice',status:'accepted',session:'B2'}));
   assert.equal(await statusVon(alice),'accepted');
 });
+
+test('Normalisierter Index ist opt-in, nur durch Betreiber freigebbar und an eigene Saves gebunden', async () => {
+  const admin=env.authenticatedContext('y7leFkzBmqN05Dj5M2f49fP3v0a2').database();
+  await vorbereiten(alice,'alice','A','0','Bea');
+  await assertFails(set(ref(alice,'experimentalSocialCasePhase'),'ready'));
+  await assertFails(set(ref(alice,'experimentalFoldedNames/BEA/alice/0'),'Bea'));
+  await assertSucceeds(set(ref(admin,'experimentalSocialCasePhase'),'building'));
+  await assertFails(set(ref(alice,'experimentalSocialCasePhase'),'ready'));
+  await assertSucceeds(set(ref(alice,'experimentalFoldedNames/BEA/alice/0'),'Bea'));
+  await assertFails(set(ref(bob,'experimentalFoldedNames/BEA/alice/0'),'Bea'));
+  await assertFails(set(ref(alice,'experimentalFoldedNames/BEA/alice/1'),'Bea'));
+  await assertFails(set(ref(alice,'experimentalFoldedNames/BEA/alice/0'),'FALSCH'));
+  await assertFails(set(ref(alice,'experimentalFoldedNames/BEA/alice/5'),'Bea'));
+  await assertFails(get(ref(anon,'experimentalFoldedNames/BEA')));
+  assert.equal((await assertSucceeds(get(ref(bob,'experimentalFoldedNames/BEA/alice/0')))).val(),'Bea');
+  await assertFails(get(ref(bob,'experimentalFoldedNames')));
+  await assertFails(remove(ref(alice,'experimentalFoldedNames/BEA/alice/0')));
+  await assertSucceeds(remove(ref(admin,'experimentalFoldedNames/BEA/alice/0')));
+  await assertSucceeds(set(ref(admin,'experimentalSocialCasePhase'),'ready'));
+});

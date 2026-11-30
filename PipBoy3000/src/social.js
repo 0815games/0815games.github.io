@@ -1,3 +1,5 @@
+import {normalizeCharacterName, resolveNameClaims} from './multiplayer/name-lookup.mjs';
+
 // Freundschafts-Beta: Hinweise im Index sind nie Autorität. Der einzige
 // maßgebliche Status liegt im sitzungsgeschützten Account-Paar. Nicht für die
 // Breiter freigeben erst, wenn die dokumentierten Namensrisiken gelöst sind.
@@ -23,6 +25,28 @@ window.Social = {
         if (Network.myId !== ctx.uid || Network.sessionId !== ctx.session || !Network.active || !Network.auth.currentUser || Network.auth.currentUser.uid !== ctx.uid || Game.state !== ctx.state)
             throw new Error('Sitzung geändert. Bitte erneut öffnen.');
     },
+    // Neue Regeln sind für bestehende Clients optional: bis zur abgeschlossenen
+    // Migration bleibt die bisherige exakte Suche aktiv. Nur der Betreiber darf
+    // nach geprüfter vollständiger Migration auf ready schalten.
+    caseIndexPhase: async function() {
+        try {
+            const value = (await Network.db.ref('experimentalSocialCasePhase').once('value')).val();
+            if (value === null || value === 'disabled') return 'disabled';
+            if (value === 'building' || value === 'ready') return value;
+            throw new Error('Ungültiger Zustand des Namensverzeichnisses.');
+        } catch (error) {
+            if (error && (error.code === 'PERMISSION_DENIED' || error.code === 'permission-denied')) return 'disabled';
+            throw error;
+        }
+    },
+    caseIndexSchreiben: async function(uid, session, slot, name) {
+        const phase = await this.caseIndexPhase();
+        if (!Network.active || Network.myId !== uid || Network.sessionId !== session || !Network.auth || !Network.auth.currentUser || Network.auth.currentUser.uid !== uid)
+            throw new Error('Sitzung geändert.');
+        if (phase === 'disabled') return;
+        const key = normalizeCharacterName(name);
+        await Network.db.ref(`experimentalFoldedNames/${key}/${uid}/${slot}`).set(name);
+    },
     aktiviereName: async function() {
         const ctx = this.zugang(), name = this.namePruefen(ctx.state.playerName);
         const slot = String(ctx.state.saveSlot);
@@ -33,6 +57,8 @@ window.Social = {
             throw new Error('Charakter geändert. Bitte erneut versuchen.');
         if (!save || save._deleted || save.playerName !== name) throw new Error('Bitte den Charakter zuerst online speichern und erneut versuchen.');
         await Network.db.ref(`experimentalSocialNames/${name}`).set({uid:ctx.uid, slot, session:ctx.session});
+        this.nochAktiv(ctx);
+        await this.caseIndexSchreiben(ctx.uid, ctx.session, slot, name);
         this.nochAktiv(ctx);
         if (ctx.state.playerName !== name || String(ctx.state.saveSlot) !== slot || ctx.state.isGameOver)
             throw new Error('Charakter geändert. Bitte erneut versuchen.');
@@ -58,6 +84,8 @@ window.Social = {
             catch (error) { errors.push({slot, message:error.message}); continue; }
             try {
                 await n.db.ref(`experimentalSocialNames/${name}`).set({uid, slot, session});
+                if (!aktuell()) throw new Error('Sitzung geändert.');
+                await this.caseIndexSchreiben(uid, session, slot, name);
             } catch (_) { errors.push({slot, message:'Name konnte nicht registriert werden.'}); }
             if (!aktuell()) throw new Error('Sitzung geändert.');
         }
@@ -111,7 +139,33 @@ window.Social = {
     },
     suche: async function(name) {
         const ctx = this.zugang(); name = this.namePruefen(name);
-        const uid = (await Network.db.ref(`experimentalSocialNames/${name}/uid`).once('value')).val();
+        const phase = await this.caseIndexPhase();
+        this.nochAktiv(ctx);
+        let uid;
+        if (phase !== 'ready') {
+            // Bis zum vollständigen Backfill keine unvollständige Suche als
+            // fallunabhängig ausgeben: bestehende exakte Suche bleibt nutzbar.
+            uid = (await Network.db.ref(`experimentalSocialNames/${name}/uid`).once('value')).val();
+        } else {
+            const key = normalizeCharacterName(name);
+            const raw = (await Network.db.ref(`experimentalFoldedNames/${key}`).once('value')).val();
+            this.nochAktiv(ctx);
+            if (raw !== null && (typeof raw !== 'object' || Array.isArray(raw))) throw new Error('Namensverzeichnis enthält ungültige Einträge.');
+            const claims = [];
+            for (const [owner, slots] of Object.entries(raw || {})) {
+                if (!slots || typeof slots !== 'object') throw new Error('Namensverzeichnis enthält ungültige Einträge.');
+                for (const [slot, original] of Object.entries(slots)) {
+                    if (!/^[0-4]$/.test(slot)) throw new Error('Namensverzeichnis enthält ungültige Einträge.');
+                    claims.push({uid:owner, slot:Number(slot), name:original});
+                    if (claims.length > 50) throw new Error('Namensverzeichnis nicht sicher prüfbar.');
+                }
+            }
+            uid = await resolveNameClaims(name, claims, async claim => {
+                const actual = (await Network.db.ref(`experimentalSocialNames/${claim.name}/uid`).once('value')).val();
+                this.nochAktiv(ctx);
+                return actual === claim.uid;
+            });
+        }
         this.nochAktiv(ctx);
         if (!uid) throw new Error('Kein registrierter Charakter mit diesem Namen gefunden.');
         if (uid === ctx.uid) throw new Error('Du kannst dich nicht selbst als Freund hinzufügen.');

@@ -73,16 +73,22 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       im Entwicklungsstand und noch nicht auf Geräten abgenommen. Suche
       unabhängig von Groß-/Kleinschreibung gestalten; bestehende Namen, die sich
       nur in der Schreibweise unterscheiden, dürfen nicht stillschweigend einem
-      falschen Account zugeordnet werden. `src/multiplayer/name-lookup.mjs`
-      erprobt NFC-/Großschreibungs-Normalisierung und bricht bei Mehrdeutigkeit
-      oder ungeprüften Ansprüchen ab; es ist noch nicht im Spiel eingebunden.
-      Ein vollständig migriertes Verzeichnis aller bestehenden Charaktere ist
-      Voraussetzung: sonst bleiben Offline-Kollisionen unsichtbar. Ein isolierter
-      Migrationsplaner (`name-migration.mjs`) erfasst Export-Slots und meldet
-      Konflikte, nimmt aber keine Datenbankänderungen vor und kann weder
-      Vollständigkeit noch Aktualität eines Exports beweisen. Sichere Migration,
-      gleichzeitiges Erstellen/Löschen, veraltete Reservierungen, Zugriffsschutz,
-      Missbrauch und Emulator-Tests vor Freigabe lösen.
+      falschen Account zugeordnet werden. Im Entwicklungsstand gibt es einen
+      normalisierten Index und Clientabgleich; bis zur Betreiber-Freigabe `ready`
+      bleibt ausschließlich die bisherige exakte Suche aktiv. Der Index sammelt
+      bei `building` und `ready` Namen automatisch. Mehrdeutige und nicht
+      bestätigte Ansprüche werden abgewiesen. Ein vollständig migriertes
+      Verzeichnis aller bestehenden Charaktere ist Voraussetzung: sonst bleiben
+      Offline-Kollisionen unsichtbar. Der Migrationsplaner (`name-migration.mjs`)
+      erfasst Export-Slots und Konflikte, nimmt aber keine Datenbankänderungen vor
+      und kann Vollständigkeit oder Aktualität nicht beweisen. Vor `ready`: sichere
+      Migration sämtlicher Accounts, gleichzeitiges Erstellen/Löschen, ältere
+      Clients, veraltete Reservierungen, Zugriffsschutz und Missbrauch lösen.
+      Die experimentellen Regeln erlauben nur dem Betreiber den Phasenwechsel;
+      angemeldete Nutzer können beim gezielten Namen UIDs und Schreibweisen des
+      entsprechenden Indexeintrags lesen. Die Regeln können die Normalisierung
+      nicht serverseitig prüfen; der Client verifiziert zusätzlich den exakten
+      Index. Manipulierte eigene Saves und Index-Spam bleiben offene Risiken.
       Missbräuchliche Registrierung und Rate-Limits vor Freigabe lösen.
 - [ ] Anzeige des aktiven Charakters mit Level und Sektor bei Wechsel, Offline,
       veralteter Presence und fehlenden Daten auf echten Geräten prüfen; Presence

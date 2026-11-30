@@ -1,7 +1,7 @@
-// Labor für einen zukünftigen fallunabhängigen Namensindex. Noch nicht im
-// Spiel oder in Firebase eingebunden. Eine vollständige, serverseitig
-// kontrollierte Migration aller bestehenden Namen ist Voraussetzung: eine
-// fehlende Anspruchszeile kann sonst einen Konflikt unsichtbar machen.
+// Fallunabhängige Suche; im Client nur bei explizit freigegebenem Index aktiv.
+// Eine vollständige, serverseitig kontrollierte Migration aller bestehenden
+// Namen ist Voraussetzung: eine fehlende Anspruchszeile kann sonst einen
+// Konflikt unsichtbar machen. Vor der Freigabe bleibt die exakte Suche aktiv.
 const INVALID_KEY = /[.#$\[\]/\u0000-\u001f\u007f]/;
 export function normalizeCharacterName(name) {
     if (typeof name !== 'string' || name !== name.trim() || name.length < 3 || name.length > 80 || INVALID_KEY.test(name))

@@ -34,6 +34,20 @@
     },
     ".read": false,
     ".write": false,
+    "experimentalSocialCasePhase": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2' && newData.exists() && (newData.val() === 'disabled' || newData.val() === 'building' || newData.val() === 'ready')"
+    },
+    "experimentalFoldedNames": {
+      "$key": {
+        ".read": "auth != null",
+        "$uid": {
+          "$slot": {
+            ".write": "auth != null && (auth.uid === $uid || auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2') && (($slot === '0' || $slot === '1' || $slot === '2' || $slot === '3' || $slot === '4') && ((newData.exists() && (root.child('experimentalSocialCasePhase').val() === 'building' || root.child('experimentalSocialCasePhase').val() === 'ready') && newData.isString() && newData.val() === root.child('saves').child($uid).child($slot).child('playerName').val() && root.child('saves').child($uid).child($slot).child('_deleted').val() !== true) || (!newData.exists() && auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2')))"
+          }
+        }
+      }
+    },
     "experimentalSocialNames": {
       "$name": {
         ".write": "auth != null && newData.exists() && (!data.exists() || data.child('uid').val() === auth.uid)",
