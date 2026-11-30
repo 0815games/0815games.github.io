@@ -1514,3 +1514,15 @@ Ereignis ergänzt.
 - Nachweisgrad: Unit-Tests 209 von 209 grün (neu 6). Befehlszählung 16×16: 16.881 mit allen Effekten, 16.818 ohne. **Dialog und Bildrate im Browser nicht geprüft.**
 - Versionswechsel: `20261129-alle1` → `20261129-einst1`. Stadtchronik DE und EN ergänzt.
 - Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
+
+### TTT-0103 – Akku-Schutz im Stillstand und Lautstärke (Töne)
+
+- Auftrag: die letzten beiden offenen Punkte aus der Grafik-Runde.
+- **Akku-Schutz** (`src/world/board.js`): Ohne Eingabe und ohne Effekte nach `IDLE_MS` = 8 s nur noch `IDLE_FPS` = 10 Bilder je Sekunde. Eingaben (Zeigen, Ziehen, Mausrad, Tasten, Berühren) setzen den Zeitstempel zurück und bringen die eingestellte Bildrate sofort zurück. Die Listener werden beim Schließen der Ansicht entfernt.
+- **Töne** (`src/sound.js`, neu): Web-Audio-Töne ohne Dateien. Münze (zwei helle Töne, höchstens alle 400 ms) und Bauen (dumpfer Schlag). Der Ton startet erst nach einer Berührung, wie der Browser es verlangt.
+- **Einstellung Lautstärke** (`src/settings.js`): 0 bis 100, Standard 60, 0 = stumm. Regler im Menü unter „Einstellungen“.
+- Verdrahtung: Bauen in `src/main.js` nach Erfolg, Münzen bei jeder Gutschrift.
+- Tests: 212 von 212 grün (neu: Lautstärke-Grenzen, Töne-Faktor, Regler-Werte). Befehlszählung unverändert.
+- **Nicht im Browser geprüft:** Ton, Regler, Ruhe-Bildrate. **Akkuverbrauch nicht gemessen**, nur die Bildrate im Code begrenzt.
+- Versionswechsel: `20261129-einst1` → `20261129-ruhe1`. Stadtchronik DE und EN ergänzt.
+- Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.

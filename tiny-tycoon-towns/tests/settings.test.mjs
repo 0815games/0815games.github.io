@@ -33,8 +33,16 @@ test('Speicher kaputt oder leer ergibt Standard, ohne Absturz', () => {
 
 test('speichern und wieder laden ergibt dasselbe', () => {
   const store = memStore();
-  saveSettings(store, { fps: 60, water: false, trees: true, shadows: false, dust: true });
-  assert.deepEqual(loadSettings(store), { fps: 60, water: false, trees: true, shadows: false, dust: true });
+  saveSettings(store, { fps: 60, water: false, trees: true, shadows: false, dust: true, volume: 20 });
+  assert.deepEqual(loadSettings(store), { fps: 60, water: false, trees: true, shadows: false, dust: true, volume: 20 });
+});
+
+test('Lautstärke 0 bis 100 ganzzahlig, sonst Standard', () => {
+  assert.equal(DEFAULT_SETTINGS.volume, 60);
+  assert.equal(normalizeSettings({ volume: 150 }).volume, 100);
+  assert.equal(normalizeSettings({ volume: -5 }).volume, 0);
+  assert.equal(normalizeSettings({ volume: 42.6 }).volume, 43);
+  assert.equal(normalizeSettings({ volume: 'laut' }).volume, 60);
 });
 
 test('Effekt-Flags spiegeln die Einstellungen', () => {

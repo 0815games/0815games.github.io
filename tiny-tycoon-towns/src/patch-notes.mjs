@@ -4,6 +4,20 @@
 
 export const RELEASED_PATCHES = [
   {
+    build: '20261129-ruhe1',
+    date: '2026-11-29',
+    items: [
+      {
+        de: 'Akku: Ohne Eingabe wird die Stadt nach acht Sekunden nur noch mit 10 Bildern pro Sekunde gezeichnet. Die erste Berührung bringt sofort die eingestellte Bildrate zurück.',
+        en: 'Battery: without input the town is drawn at only 10 frames per second after eight seconds. The first touch brings back the chosen frame rate at once.',
+      },
+      {
+        de: 'Töne: Münzgutschriften und Bauen haben jetzt einen kurzen Ton. Die Lautstärke stellst du im Menü unter Einstellungen ein, 0 ist stumm.',
+        en: 'Sound: coin income and building now play a short sound. Set the volume under Settings in the menu, 0 is silent.',
+      },
+    ],
+  },
+  {
     build: '20261129-einst1',
     date: '2026-11-29',
     items: [
