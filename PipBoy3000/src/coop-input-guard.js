@@ -1,0 +1,51 @@
+// Kurze lokale Eingabesperre für künftige Weltwechsel. Noch nicht aktiviert.
+// Das ist keine vollständige Spiellogik-/Timersperre und keine Schutzgrenze
+// gegen manipulierte Clients. Automatische und bereits gestartete Aktionen
+// müssen vor einer echten Einbindung weiterhin separat ausgeschlossen werden.
+window.CoopInputGuard = (() => {
+    let token=null, overlay=null, previousFocus=null;
+    const blocked=['keydown','keyup','keypress','click','dblclick','pointerdown','pointerup','pointermove',
+        'mousedown','mouseup','touchstart','touchmove','touchend','touchcancel','submit','contextmenu'];
+    const intercept = event => {
+        if (!token) return;
+        if (event.cancelable) event.preventDefault();
+        event.stopImmediatePropagation();
+    };
+    // Vor den Spiel-Handlern registriert, damit auch window-Handler und
+    // programmatisch ausgelöste Klicks während der Sperre abgefangen werden.
+    for (const type of blocked) window.addEventListener(type,intercept,{capture:true,passive:false});
+    return Object.freeze({
+        isLocked:()=>token!==null,
+        lock:()=>{
+            if (token) throw new Error('Eingabesicherung bereits aktiv.');
+            const state=window.Game && window.Game.state;
+            // Der Umgang mit bereits laufenden Kämpfen, Dialogen und Dungeons
+            // ist nicht geklärt; ein Weltwechsel darf dort nicht beginnen.
+            if (!state || state.view!=='map' || !state.player || state.inDialog || state.enemy || state.isGameOver || state.dungeonLevel)
+                throw new Error('Weltwechsel nur auf der freien Karte möglich.');
+            if (!document.body) throw new Error('Eingabesicherung nicht verfügbar.');
+            const ui=window.UI;
+            if (ui && ui.touchState && (ui.touchState.active || ui.touchState.timer)) {
+                if (typeof ui.stopJoystick!=='function') throw new Error('Touchsteuerung nicht gestoppt.');
+                ui.stopJoystick();
+                if (ui.touchState.active || ui.touchState.timer) throw new Error('Touchsteuerung nicht gestoppt.');
+            }
+            previousFocus=document.activeElement;
+            overlay=document.createElement('div');
+            overlay.className='coop-transition-lock'; overlay.tabIndex=-1;
+            overlay.setAttribute('role','status'); overlay.setAttribute('aria-live','polite');
+            overlay.textContent='VERBINDUNG ZUM TRUPP WIRD VORBEREITET …';
+            document.body.appendChild(overlay);
+            token=Object.freeze({});
+            try { overlay.focus(); } catch (_) { /* Sperre bleibt wirksam. */ }
+            return token;
+        },
+        unlock:proof=>{
+            if (!token || proof!==token) throw new Error('Ungültige Eingabe-Freigabe.');
+            const focus=previousFocus;
+            if (overlay) overlay.remove();
+            overlay=null; previousFocus=null; token=null;
+            try { if (focus && focus.isConnected && typeof focus.focus==='function') focus.focus(); } catch (_) {}
+        }
+    });
+})();

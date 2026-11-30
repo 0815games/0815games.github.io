@@ -23,6 +23,7 @@ export const ORDER = [
   'src/data/data_monsters.js',
   'src/data/data_minigames.js',
   'src/guest-projection.js',
+  'src/coop-input-guard.js',
   'src/network.js',
   'src/social.js',
   'src/ui/ui_core.js',

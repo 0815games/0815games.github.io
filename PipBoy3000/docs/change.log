@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – Multiplayer-Vorbereitung
+- [ÜBERGANG] Deaktivierte Pip-Boy-Eingabesicherung für spätere Weltwechsel vorbereitet und mit dem Gast-Speicherschutz im simulierten Ablauf getestet. Geplante Timer, Fehler-Recovery und echter Weltbeitritt bleiben offen.
 - [GASTSPEICHER] Der deaktivierte Schutz kann testweise Cloud-Saves auf einen gebundenen Heimatstand projizieren. Die Freigabe verlangt die wiederhergestellte Heimatwelt und den zuletzt bestätigten Stand; noch kein spielbarer Gastmodus.
 - [SPEICHERSCHUTZ] Deaktivierte Übergangssperre an den bekannten Spiel-, Cloud- und Permadeath-Speicherwegen vorbereitet. Sie ist noch kein Gastmodus und ersetzt weder Eingabesperre noch Absturzschutz.
 - [TRUPP-LABOR] Modell für atomare Zweier-Reservierung und Gastbestätigung mit Prüfungen auf Einladung, Sitzung und Charakter. Noch kein Backend, kein Weltbeitritt und keine produktive Truppfreigabe.

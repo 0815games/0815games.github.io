@@ -887,3 +887,22 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
     outline: 2px solid #a7ff96; outline-offset: 2px; background: #39ff14; color: #001400;
 }
 .pip-system-dialog-footer { margin-top: 18px; border-top: 1px solid #21521d; padding-top: 8px; }
+
+/* Nur während eines künftigen Weltwechsels; die Funktion ist noch deaktiviert. */
+.coop-transition-lock {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    text-align: center;
+    background: rgba(0, 12, 0, .94);
+    color: #39ff14;
+    font-family: "Courier New", monospace;
+    font-size: clamp(1rem, 3vw, 1.5rem);
+    font-weight: bold;
+    text-shadow: 0 0 10px #39ff14;
+    outline: none;
+}

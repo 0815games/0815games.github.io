@@ -1133,6 +1133,77 @@
   // src/guest-projection.js
   window.CoopGuestProjection = Object.freeze({ captureHome, mergeGuestProgress });
 
+  // src/coop-input-guard.js
+  window.CoopInputGuard = (() => {
+    let token = null, overlay = null, previousFocus = null;
+    const blocked = [
+      "keydown",
+      "keyup",
+      "keypress",
+      "click",
+      "dblclick",
+      "pointerdown",
+      "pointerup",
+      "pointermove",
+      "mousedown",
+      "mouseup",
+      "touchstart",
+      "touchmove",
+      "touchend",
+      "touchcancel",
+      "submit",
+      "contextmenu"
+    ];
+    const intercept = (event) => {
+      if (!token) return;
+      if (event.cancelable) event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    for (const type of blocked) window.addEventListener(type, intercept, { capture: true, passive: false });
+    return Object.freeze({
+      isLocked: () => token !== null,
+      lock: () => {
+        if (token) throw new Error("Eingabesicherung bereits aktiv.");
+        const state = window.Game && window.Game.state;
+        if (!state || state.view !== "map" || !state.player || state.inDialog || state.enemy || state.isGameOver || state.dungeonLevel)
+          throw new Error("Weltwechsel nur auf der freien Karte möglich.");
+        if (!document.body) throw new Error("Eingabesicherung nicht verfügbar.");
+        const ui = window.UI;
+        if (ui && ui.touchState && (ui.touchState.active || ui.touchState.timer)) {
+          if (typeof ui.stopJoystick !== "function") throw new Error("Touchsteuerung nicht gestoppt.");
+          ui.stopJoystick();
+          if (ui.touchState.active || ui.touchState.timer) throw new Error("Touchsteuerung nicht gestoppt.");
+        }
+        previousFocus = document.activeElement;
+        overlay = document.createElement("div");
+        overlay.className = "coop-transition-lock";
+        overlay.tabIndex = -1;
+        overlay.setAttribute("role", "status");
+        overlay.setAttribute("aria-live", "polite");
+        overlay.textContent = "VERBINDUNG ZUM TRUPP WIRD VORBEREITET …";
+        document.body.appendChild(overlay);
+        token = Object.freeze({});
+        try {
+          overlay.focus();
+        } catch (_) {
+        }
+        return token;
+      },
+      unlock: (proof) => {
+        if (!token || proof !== token) throw new Error("Ungültige Eingabe-Freigabe.");
+        const focus = previousFocus;
+        if (overlay) overlay.remove();
+        overlay = null;
+        previousFocus = null;
+        token = null;
+        try {
+          if (focus && focus.isConnected && typeof focus.focus === "function") focus.focus();
+        } catch (_) {
+        }
+      }
+    });
+  })();
+
   // src/network.js
   window.CoopSaveGuard = (() => {
     let token = null, generation = 0, binding = null;
@@ -3463,6 +3534,7 @@
       }
     },
     move: function(dx, dy) {
+      if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
       if (!this.state || this.state.isGameOver || this.state.view !== "map" || this.state.inDialog) return;
       const nx = this.state.player.x + dx;
       const ny = this.state.player.y + dy;
@@ -7304,6 +7376,7 @@
       });
     },
     handleKeyDown: function(e) {
+      if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
       if (document.getElementById("vault-anim-layer")) return;
       if (this.deleteMode) return;
       if (!e.__fenster && typeof document !== "undefined" && document.body && document.body.classList.contains("fenster-offen")) {
@@ -7407,6 +7480,7 @@
     },
     // --- TOUCH JOYSTICK ---
     handleTouchStart: function(e) {
+      if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
       if (e.target.tagName === "BUTTON" || e.target.closest("button") || e.target.closest(".no-joystick") || e.target.closest("#val-sector-display")) return;
       if (!Game.state || Game.state.view !== "map" || Game.state.inDialog || this.touchState.active) return;
       const touch = e.changedTouches[0];
@@ -7476,6 +7550,7 @@
       }
     },
     processJoystickMovement: function() {
+      if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
       const d = this.touchState.moveDir;
       if (d.x !== 0 || d.y !== 0) {
         Game.move(d.x, d.y);

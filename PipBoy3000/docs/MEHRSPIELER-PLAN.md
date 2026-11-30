@@ -224,7 +224,17 @@ dafür braucht es einen späteren bestätigten, nicht überlappenden Save. Bei
 Sitzungswechsel nach dem Lesen wird der Tombstone nicht mehr geschrieben.
 Sie setzt voraus, dass der
 Aufrufer neue Spielaktionen und Speicheroperationen während des Übergangs
-unterbindet. Ein im normalen Ablauf inaktiver `CoopSaveGuard` ist in die
+unterbindet. Eine im normalen Ablauf inaktive `CoopInputGuard` blockiert
+Tastatur-, Klick- und Touchereignisse, stoppt einen aktiven Joystick und
+verhindert Kartenbewegung während des Übergangs. Sie verweigert den Beginn
+in Kampf, Dungeon oder Dialog und zeigt eine Pip-Boy-Sperransicht. Bereits
+geplante Spielaktionen und Timer sind damit nicht allgemein abgesichert.
+`guest-transition-guards.mjs` verbindet die Übergangssperre testweise mit der
+Speichersperre: Im simulierten Gastbetrieb werden Eingaben wieder zugelassen,
+der Speicherschutz bleibt aktiv; nach Rückkehr werden beide erst nach bestätigtem
+Heimatstand freigegeben. Bei Checkpointfehler fehlen weiterhin automatische
+Eingabesperre und Recovery. Die Verbindung ist nicht im Spielablauf aktiviert.
+Ein im normalen Ablauf inaktiver `CoopSaveGuard` ist in die
 bekannten Cloud-Save-/Lösch-, lokalen Save-/Reset- und Permadeath-Einstiege
 integriert; Unit-Tests prüfen Timer, verzögerte Löschung und falsche Freigaben.
 Bereits an Firebase übergebene Writes werden nicht abgebrochen und müssen vor

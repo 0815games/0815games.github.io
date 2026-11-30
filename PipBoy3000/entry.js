@@ -11,6 +11,7 @@ import './src/data/data_recipes.js';
 import './src/data/data_monsters.js';
 import './src/data/data_minigames.js';
 import './src/guest-projection.js';
+import './src/coop-input-guard.js';
 import './src/network.js';
 import './src/social.js';
 import './src/ui/ui_core.js';
