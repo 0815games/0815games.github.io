@@ -21,6 +21,7 @@ export function createTeamWorldRuntime({role,teamId,host,until,readTeam,serverNo
         const now=await serverNow();
         if (!team || team.id!==teamId || team.status!=='active' || team.host!==host || team.until!==until || !Number.isFinite(now) || now>=until)
             throw new Error('Trupp nicht mehr aktiv.');
+        return true;
     };
     const stopTimer=()=>{if(timer!==null){clearIntervalFn(timer);timer=null;}};
     const hide=()=>{if(positions) positions.stop();clearPositions();};
@@ -70,7 +71,7 @@ export function createTeamWorldRuntime({role,teamId,host,until,readTeam,serverNo
                     const snapshot=await loadSector(until,teamId);
                     if (!snapshot || snapshot.teamId!==teamId || !snapshot.world) throw new Error('Sektor gehört zu einer anderen Truppgeneration.');
                     await teamCheck();
-                    await transition.enter(snapshot.world);
+                    await transition.enter(snapshot.world,teamCheck);
                 }
                 // Erst nach Weltwechsel erstellen: die Adapter binden sich an
                 // die Identität des aktuell installierten Game.state.

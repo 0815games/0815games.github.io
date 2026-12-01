@@ -6,6 +6,7 @@ import {createGuestWorldSwap} from '../src/multiplayer/guest-world-swap.mjs';
 import {createGuestTransitionGuards} from '../src/multiplayer/guest-transition-guards.mjs';
 import {createGuestNetworkAdapter} from '../src/multiplayer/guest-network-adapter.mjs';
 import {GuestTransition} from '../src/multiplayer/guest-transition.mjs';
+import {createTeamWorldRuntime} from '../src/multiplayer/team-world-runtime.mjs';
 const bundle=fileURLToPath(new URL('../app.js',import.meta.url));
 const clone=x=>JSON.parse(JSON.stringify(x));
 function fixture() {
@@ -87,4 +88,55 @@ test('Sektoraustausch und Spielkern-Wechsel greifen Ende-zu-Ende ineinander',asy
  await x.transition.enter(snapshot); assert.equal(x.game.state.worldSeed,202); assert.equal(x.game.state.currentMap[8][7],'g');
  x.game.state.xp=100; await x.transition.leave(); assert.equal(x.game.state.worldSeed,101); assert.equal(x.game.state.xp,100);
  assert.ok(x.saved.every(({value})=>value.worldSeed===101)); x.dom.window.close();
+});
+
+test('Truppverlust vor Installation hält Heimat und beide Spielkern-Sperren',async()=>{
+ const x=fixture();let checks=0;
+ await assert.rejects(x.transition.enter(x.host,async()=>{checks++;return false;}),/Truppprüfung/);
+ assert.equal(checks,1);assert.equal(x.game.state.worldSeed,101);assert.equal(x.swap.getPhase(),'home');
+ assert.ok(x.w.CoopInputGuard.isLocked());assert.ok(x.w.CoopSaveGuard.isLocked());
+ assert.ok(x.saved.every(({value})=>value.worldSeed===101));x.dom.window.close();
+});
+
+test('Truppverlust nach Installation verhindert Eingabefreigabe der Gastwelt',async()=>{
+ const x=fixture();let checks=0;
+ await assert.rejects(x.transition.enter(x.host,async()=>++checks===1),/Truppprüfung/);
+ assert.equal(checks,2);assert.equal(x.game.state.worldSeed,202);assert.equal(x.swap.getPhase(),'guest');
+ assert.ok(x.w.CoopInputGuard.isLocked());assert.ok(x.w.CoopSaveGuard.isLocked());
+ assert.ok(x.saved.every(({value})=>value.worldSeed===101));x.dom.window.close();
+});
+
+test('Gastfreigabe wartet bei installierter Welt auf die erneute Truppprüfung',async()=>{
+ const x=fixture();let checks=0,release,signal;
+ const waiting=new Promise(resolve=>signal=resolve);
+ const entering=x.transition.enter(x.host,async()=>{if(++checks===2){signal();return new Promise(resolve=>release=resolve);}return true;});
+ await waiting;assert.equal(x.game.state.worldSeed,202);
+ assert.ok(x.w.CoopInputGuard.isLocked());assert.ok(x.w.CoopSaveGuard.isLocked());
+ release(true);await entering;assert.equal(x.w.CoopInputGuard.isLocked(),false);
+ await x.transition.leave();assert.equal(x.game.state.worldSeed,101);x.dom.window.close();
+});
+
+function runtimeFor(x,readTeam){
+ const teamId='a'.repeat(32),positions={start(){},stop(){},async refresh(){},isActive(){return true;},getVisible(){return null;}};
+ return createTeamWorldRuntime({role:'guest',teamId,host:'bob',until:200,readTeam,serverNow:async()=>100,
+  loadSector:async()=>({teamId,world:x.host}),transition:x.transition,makePositions:()=>positions,
+  showPositions:()=>{},clearPositions:()=>{},setIntervalFn:()=>1,clearIntervalFn:()=>{}});
+}
+test('Truppablauf und echter Spielkern führen abgesicherten Testbeitritt und Rückkehr aus',async()=>{
+ const x=fixture(),team={id:'a'.repeat(32),host:'bob',status:'active',until:200};let reads=0;
+ const runtime=runtimeFor(x,async()=>{reads++;return team;});
+ await runtime.start();assert.equal(x.game.state.worldSeed,202);assert.ok(reads>=5);
+ x.game.state.xp=14;await runtime.stop();
+ assert.equal(x.game.state.worldSeed,101);assert.equal(x.game.state.xp,14);
+ assert.equal(x.w.CoopSaveGuard.isLocked(),false);assert.ok(x.saved.every(s=>s.value.worldSeed===101));x.dom.window.close();
+});
+
+test('Truppende beim Einbau der Gastwelt verhindert Runtime-Freigabe im echten Spielkern',async()=>{
+ const x=fixture(),team={id:'a'.repeat(32),host:'bob',status:'active',until:200};
+ const install=x.transition.installGuest;x.transition.installGuest=async(...args)=>{await install(...args);team.status='ended';};
+ const runtime=runtimeFor(x,async()=>team);
+ await assert.rejects(runtime.start(),/nicht mehr aktiv/);
+ assert.equal(runtime.getPhase(),'failed');assert.equal(x.game.state.worldSeed,202);
+ assert.ok(x.w.CoopInputGuard.isLocked());assert.ok(x.w.CoopSaveGuard.isLocked());
+ assert.ok(x.saved.every(s=>s.value.worldSeed===101));x.dom.window.close();
 });

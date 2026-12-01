@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [GASTWELT-LABOR] Truppstatus bei gesperrtem Eintritt vor und nach Karteninstallation erneut prüfen; Abbruch und sichere Sperren am Spielkern getestet. Noch nicht für Spieler aktiviert.
 - [TRUPP-LABOR] Hängende Positions-/Statusabfragen lösen im Modell eine Gast-Quarantäne aus; ein laufender Netzwerkzugriff wird nicht als abgebrochen behandelt.
 - [TRUPP-LABOR] Lokale HTTP-Schnittstelle und relativen Client-Transport vorbereitet; Zwei-Client-Handschlag und verlorene Antworten im Labortest geprüft. Kein freigegebener Server.
 - [TEST] Firebase-Auth-Emulator und Admin-Tokenprüfung am Trupp-Laboradapter geprüft, einschließlich gesperrtem Account; Emulator-Tokens sind unsigniert, kein Produktions-Backend.

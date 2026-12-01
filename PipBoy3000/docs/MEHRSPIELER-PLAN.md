@@ -217,8 +217,12 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       stellt die ursprüngliche Kartenreferenz und den Seed wieder her und hält
       den Kartenspeicher bei Installationsfehlern für Recovery vor. Die Tests
       verbinden ihn mit den vorhandenen Eingabe-/Speichersperren und prüfen
-      Rückkehr, Savefehler, Sitzungswechsel und fremde Kartenreferenzen. Dieser
-      Wechsel ist noch nicht im Spielfluss aktiviert: sichere Hostdaten, laufende
+      Rückkehr, Savefehler, Sitzungswechsel und fremde Kartenreferenzen. Der
+      experimentelle Truppablauf prüft den Status bei gehaltener Sperre vor und
+      nach der Installation erneut; Tests mit dem Spielkern halten bei Truppende
+      beide Sperren. Diese Statusprüfungen sind nicht atomar mit der Freigabe,
+      und Einstieg-/Installationsfehler bleiben nur begrenzt wiederherstellbar.
+      Dieser Wechsel ist noch nicht im Spielfluss aktiviert: sichere Hostdaten, laufende
       Timer, UI, Reload, andere Tabs und die Synchronisierung/Autorität fehlen.
       Host-Lager werden ausdrücklich nicht kopiert; Lagerinteraktionen im Gast-
       betrieb müssen vor Freigabe separat blockiert oder atomar umgesetzt werden.

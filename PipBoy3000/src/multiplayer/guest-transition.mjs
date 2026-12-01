@@ -30,8 +30,13 @@ export class GuestTransition {
             catch (error) { this.quarantineError=error; }
         }
     }
-    async enter(host) {
+    async enter(host, validateTeam) {
         if (this.phase !== 'new') throw new Error('Übergang bereits gestartet.');
+        if (validateTeam!==undefined && typeof validateTeam!=='function') throw new Error('Truppprüfung ungültig.');
+        const checkTeam=async()=>{
+            if (validateTeam && await validateTeam()!==true) throw new Error('Truppprüfung nicht bestätigt.');
+            this.session.checkCurrent();
+        };
         this.phase='locking';
         try {
             // Die Sperre muss vor dem Lesen des Spielstands wirksam sein.
@@ -48,10 +53,17 @@ export class GuestTransition {
             }
             await this.session.begin(this.home);
             this.session.checkCurrent();
+            // Der Trupp kann während der Cloud-Barriere beendet worden sein.
+            // Prüfen, solange beide Sperren noch gehalten werden. Die Prüfung
+            // ist ein Hinweis, keine atomare Autorisierung für Weltaktionen.
+            await checkTeam();
             // installGuest darf ausschließlich die Laufzeit ändern und muss
             // bei Fehlern eine vollständige Wiederherstellung ermöglichen.
             await this.installGuest(host, captureHome(this.home));
             this.session.checkCurrent();
+            // Auch eine langwierige Installation darf keine veraltete
+            // Truppbestätigung in eine Freigabe umwandeln.
+            await checkTeam();
             // Brücke vor der Eingabefreigabe anmelden: sonst könnte ein Save
             // unmittelbar nach dem Weltwechsel ohne Checkpoint verloren gehen.
             // Während der Freigabe ist die Session bereits aktiv, aber die

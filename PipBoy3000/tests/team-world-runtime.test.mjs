@@ -7,7 +7,7 @@ function setup(role='guest',options={}) {
     const calls=[], jobs=[];
     let team={id:teamId,status:'active',host:'h',until:123}, now=100, refresh=async()=>{}, load=async()=>({teamId,world:{world:'host'}});
     const transition={phase:'new',session:{failPending(){calls.push('failPending');}},
-        async enter(world){calls.push(['enter',world]);this.phase='active';},
+        async enter(world,checkTeam){calls.push(['enter',world]);assert.equal(await checkTeam(),true);this.phase='active';},
         async leave(){calls.push('leave');this.phase='closed';},
         checkpointFailed(){calls.push('quarantine');this.phase='failed';},
         async recover(){calls.push('recover');this.phase='closed';}};
@@ -25,7 +25,7 @@ function setup(role='guest',options={}) {
 
 test('Gast lädt bestätigten Sektor vor Wechsel und startet Positionsanzeige erst danach',async()=>{
     const {runtime,calls}=setup(); await runtime.start();
-    assert.deepEqual(calls.slice(0,7),['team',['load',123],'team',['enter',{world:'host'}],'make','position-start','show']);
+    assert.deepEqual(calls.slice(0,8),['team',['load',123],'team',['enter',{world:'host'}],'team','make','position-start','show']);
     assert.equal(runtime.getPhase(),'active'); await runtime.stop();
     assert.equal(runtime.getPhase(),'closed'); assert.ok(calls.indexOf('position-stop')<calls.indexOf('leave'));
 });
