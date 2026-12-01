@@ -1695,3 +1695,8 @@ Ereignis ergänzt.
 ### Entscheidungen (Nutzer, Sitzung 2026-11-24)
 - Sichtbarkeit von Münzen und Lager für Freunde: bleibt wie bisher (sichtbar). Keine Änderung der Regeln.
 - Siedlungsbedürfnisse (Essen, Ruhe, Nähe zu Arbeit, Zufriedenheit): nach Phase A umsetzen (früh, vor dem Solo-Handel).
+
+### Entscheidungen (Nutzer, Sitzung 2026-11-24, Siedlungsbedürfnisse)
+- Umfang: ein gemeinsamer Zufriedenheitswert je Bewohner, keine Einzelbedürfnisse.
+- Wirkung: unzufriedene Bewohner senken die Produktion um bis zu 25 %.
+- Noch offen: genaue Formel und Quellen der Zufriedenheit. Vorschlag mit Balance-Simulation folgt, Umsetzung erst nach Freigabe. Keine Spielwerte in diesem Schritt geändert.

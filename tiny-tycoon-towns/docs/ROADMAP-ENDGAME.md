@@ -29,7 +29,7 @@ Ziel: Das Solo-Spiel fühlt sich rund an, bevor neue Systeme dazukommen.
 - **A7 [A] Service Worker** für schnelleres Laden, ohne Offline-Spiel. Versions-Gate bleibt.
 - **A8 [N] Playtest mit 5 Personen** nach A1 bis A6. Ergebnis fließt in die Balance.
 - **A9 [A] Emulator-Tests für die Datenbankregeln**, vorher prüfen, ob die Umgebung Java und `firebase-tools` trägt.
-- **A10 [Plan/Entscheidung] Siedlungsbedürfnisse** (Essen, Ruhe, Nähe zu Arbeit, Zufriedenheit wirkt auf Produktion). Entschieden am 2026-11-24: nach Phase A, vor dem Solo-Handel. Der Designplan enthält dafür keine Vorgabe. Vor der Umsetzung braucht es eine Designentscheidung: welche Bedürfnisse, welche Wirkung auf die Produktion. Danach Balance-Simulation vor Freigabe.
+- **A10 [Plan/Entscheidung] Siedlungsbedürfnisse** (Essen, Ruhe, Nähe zu Arbeit, Zufriedenheit wirkt auf Produktion). Entschieden am 2026-11-24: nach Phase A, vor dem Solo-Handel. Entschieden am 2026-11-24 (Nutzer): **ein gemeinsamer Zufriedenheitswert** je Bewohner, keine Einzelbedürfnisse. **Wirkung: bis 25 % weniger Produktion** bei unzufriedenen Bewohnern. Der Designplan enthält dafür keine Vorgabe. Die genaue Formel und die Quellen der Zufriedenheit (Nähe zu Arbeit, Ruhe, Essen als Anzeige) kommen als Vorschlag mit Balance-Simulation, vor der Umsetzung zur Freigabe.
 
 **Gate A → B:** Playtests bestätigen, dass Onboarding, Siedlungen und Grafik verständlich sind. Regeln sind mit Emulator geprüft.
 
