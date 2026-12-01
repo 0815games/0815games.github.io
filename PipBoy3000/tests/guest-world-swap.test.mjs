@@ -1,0 +1,75 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+import {loadBundle} from './helpers/load-bundle.mjs';
+import {createGuestWorldSwap} from '../src/multiplayer/guest-world-swap.mjs';
+import {createGuestTransitionGuards} from '../src/multiplayer/guest-transition-guards.mjs';
+import {createGuestNetworkAdapter} from '../src/multiplayer/guest-network-adapter.mjs';
+import {GuestTransition} from '../src/multiplayer/guest-transition.mjs';
+const bundle=fileURLToPath(new URL('../app.js',import.meta.url));
+const clone=x=>JSON.parse(JSON.stringify(x));
+function fixture() {
+ const {window:w,dom}=loadBundle(bundle); const game=w.Game;
+ const map=ch=>Array.from({length:50},()=>Array(50).fill(ch));
+ game.state={saveSlot:0,playerName:'Ada',view:'map',worldSeed:101,sector:{x:1,y:2},player:{x:3,y:4},currentMap:map('.'),
+  explored:{heim:1},visitedSectors:['1,2'],inventory:[{id:'stimpack',count:1}],xp:3,isGameOver:false,inDialog:false};
+ game.worldData={'1,2':{layout:game.state.currentMap,biome:'wasteland'},'1,3':{layout:map('h'),biome:'forest'}};
+ game.renderStaticMap=()=>{}; game.draw=()=>{};
+ const host={state:{...clone(game.state),worldSeed:202,sector:{x:4,y:5},player:{x:7,y:8},currentMap:map('g'),explored:{host:1},
+  visitedSectors:['4,5'],inventory:[{id:'host-item'}],xp:999,camp:{storage:[{id:'host-secret'}]}},worldData:{}};
+ host.worldData={'4,5':{layout:clone(host.state.currentMap),biome:'city'}};
+ const saved=[],network=w.Network;
+ Object.assign(network,{active:true,myId:'alice',sessionId:'A',auth:{currentUser:{uid:'alice'}},db:{ref:path=>({set:async value=>saved.push({path,value:clone(value)})})}});
+ const guards=createGuestTransitionGuards(w.CoopInputGuard,w.CoopSaveGuard);
+ const swap=createGuestWorldSwap(game,w.WorldGen,()=>w.CoopInputGuard.isLocked() && w.CoopSaveGuard.isLocked());
+ const adapter=createGuestNetworkAdapter(network,()=>game.state,{getProtection:guards.getProtection});
+ const transition=new GuestTransition({...adapter,acquire:guards.acquire,release:guards.release,quarantine:guards.quarantine,
+  saveBridge:w.CoopGuestSaveBridge,getState:()=>game.state,installGuest:swap.installGuest,installHome:swap.installHome});
+ return {w,dom,game,host,saved,guards,swap,transition};
+}
+test('Spielkern wechselt mit getrenntem Kartenspeicher und kehrt mit persönlichem Fortschritt zurück',async()=>{
+ const x=fixture(), original=clone(x.game.worldData);
+ await x.transition.enter(x.host);
+ assert.equal(x.game.state.worldSeed,202); assert.equal(x.game.state.player.x,7);
+ assert.deepEqual(clone(x.game.state.inventory),[{id:'stimpack',count:1}]); assert.equal(x.game.state.xp,3);
+ assert.equal(x.game.state.camp,null); assert.equal(x.game.state.savedCampStorage,null);
+ assert.equal(x.game.worldData['1,2'],undefined); assert.equal(x.game.state.currentMap,x.game.worldData['4,5'].layout);
+ x.host.worldData['4,5'].layout[8][7]='z'; assert.equal(x.game.state.currentMap[8][7],'g');
+ x.game.state.currentMap[8][7]='x'; x.game.state.inventory.push({id:'loot'}); x.game.state.xp=10;
+ assert.equal(await x.game.saveGame(true),true);
+ assert.equal(x.saved.at(-1).value.worldSeed,101); assert.equal(x.saved.at(-1).value.currentMap[8][7],'.');
+ await x.transition.leave();
+ assert.deepEqual(clone(x.game.worldData),original); assert.equal(x.game.state.currentMap,x.game.worldData['1,2'].layout);
+ assert.equal(x.game.state.worldSeed,101); assert.equal(x.game.state.xp,10); assert.equal(x.game.state.inventory.at(-1).id,'loot');
+ assert.equal(x.w.CoopSaveGuard.isLocked(),false); assert.equal(x.w.CoopInputGuard.isLocked(),false); x.dom.window.close();
+});
+test('Ungültige oder widersprüchliche Gastgeberkarten verändern Heimat nicht und bleiben gesperrt',async()=>{
+ const x=fixture(), original=clone(x.game.state); x.host.worldData['4,5'].layout[0][0]='x';
+ await assert.rejects(x.transition.enter(x.host),/stimmt nicht/);
+ assert.deepEqual(clone(x.game.state),original); assert.equal(x.w.CoopInputGuard.isLocked(),true); assert.equal(x.w.CoopSaveGuard.isLocked(),true); x.dom.window.close();
+});
+test('Ohne Sicherungen kein direkter Wechsel und keine fremde Kartenreferenz',()=>{
+ const x=fixture(); assert.throws(()=>x.swap.installGuest(x.host,x.game.state),/ohne Sperre/); assert.equal(x.game.state.worldSeed,101); x.dom.window.close();
+});
+test('Renderfehler nach Wechsel hält Sicherung und Heimatcache für erneute Installation',async()=>{
+ const x=fixture(); let error=true; x.game.renderStaticMap=()=>{if(error) throw Error('render');};
+ await assert.rejects(x.transition.enter(x.host),/render/); assert.equal(x.swap.getPhase(),'installing'); assert.ok(x.w.CoopInputGuard.isLocked());
+ error=false; x.swap.installHome(x.transition.home); assert.equal(x.game.state.worldSeed,101); assert.equal(x.game.worldData['1,2'].layout,x.game.state.currentMap);
+ // Sperren bleiben absichtlich bestehen; der Übergang kann nicht als abgeschlossen gelten.
+ assert.equal(x.w.CoopSaveGuard.isLocked(),true); x.dom.window.close();
+});
+test('Bei fehlgeschlagenem Rückkehr-Save bleibt die Gastkarte erhalten, Retry stellt Heimat wieder her',async()=>{
+ const x=fixture(); await x.transition.enter(x.host); x.game.state.xp=22; const db=x.w.Network.db;
+ x.w.Network.db={ref:()=>({set:async()=>{throw Error('offline');}})};
+ await assert.rejects(x.transition.leave(),/offline/);
+ assert.equal(x.game.state.worldSeed,202); assert.equal(x.w.CoopInputGuard.isLocked(),true); assert.equal(x.w.CoopSaveGuard.isLocked(),true);
+ x.w.Network.db=db; await x.transition.recover();
+ assert.equal(x.game.state.worldSeed,101); assert.equal(x.game.state.xp,22); assert.equal(x.game.state.currentMap,x.game.worldData['1,2'].layout);
+ assert.equal(x.w.CoopSaveGuard.isLocked(),false); x.dom.window.close();
+});
+test('Sitzungswechsel verhindert Rückkehr-Freigabe und fremde Speicherung',async()=>{
+ const x=fixture(); await x.transition.enter(x.host); x.w.Network.sessionId='new';
+ await assert.rejects(x.transition.leave(),/Sitzung/);
+ assert.equal(x.game.state.worldSeed,202); assert.equal(x.w.CoopInputGuard.isLocked(),true); assert.equal(x.w.CoopSaveGuard.isLocked(),true);
+ assert.equal(x.saved.length,1); x.dom.window.close();
+});

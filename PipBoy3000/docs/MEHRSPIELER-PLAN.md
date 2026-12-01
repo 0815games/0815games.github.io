@@ -158,6 +158,16 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Gastes, Seed, Sektor, Position, erkundete Felder, Kartenänderungen, Dungeon-
       und Lagerzustände gegen Überschreiben schützen. Absturz, Neuladen,
       Verbindungsverlust und Host-Verlassen sicher wiederherstellen.
+      `guest-world-swap.mjs` tauscht im Test mit dem echten Spielkern zusätzlich
+      den außerhalb von `Game.state` liegenden `worldData`-Kartenspeicher aus,
+      stellt die ursprüngliche Kartenreferenz und den Seed wieder her und hält
+      den Kartenspeicher bei Installationsfehlern für Recovery vor. Die Tests
+      verbinden ihn mit den vorhandenen Eingabe-/Speichersperren und prüfen
+      Rückkehr, Savefehler, Sitzungswechsel und fremde Kartenreferenzen. Dieser
+      Wechsel ist noch nicht im Spielfluss aktiviert: sichere Hostdaten, laufende
+      Timer, UI, Reload, andere Tabs und die Synchronisierung/Autorität fehlen.
+      Host-Lager werden ausdrücklich nicht kopiert; Lagerinteraktionen im Gast-
+      betrieb müssen vor Freigabe separat blockiert oder atomar umgesetzt werden.
 - [ ] Positionen und Sektorwechsel synchronisieren, Mitspieler darstellen,
       verschiedene Welten nicht verwechseln, Bewegungsrate und Bandbreite testen.
       Gemeinsame Weltänderungen einschließlich Kisten atomar synchronisieren;
