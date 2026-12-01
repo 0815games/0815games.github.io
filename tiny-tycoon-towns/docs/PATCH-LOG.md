@@ -1684,3 +1684,14 @@ Ereignis ergänzt.
 - Prüfungen: `npm test` 222 pass, 0 fail (vorher 221, +1 neu). `node --check` für board.js und main.js ok. `node scripts/patch.mjs check --fast`: „Kein Fehler“.
 - Grenzen: Der Dialog und der Schalter sind nicht im Browser geprüft (Anmeldung nicht erreichbar). Die Gleichheit der sieben Stellen ist per Suche belegt, nicht per Lauf im Spiel.
 - Offen in Punkt 7: Sprache DE/EN und Zahlenformat.
+
+### Ereignis-Nachtrag zu TTT-0107 bis TTT-0111 (Merge PR #605)
+- Nutzerentscheidung: „Jetzt mergen“ (Auswahl im Dialog, Sitzungsdatum 2026-11-24). Der Hinweis lautete, dass Restzeit und Bildrate nur auf dem Gerät zu prüfen sind.
+- Pull Request #605 gemergt, Merge-Commit `449f796952bae01fd04c482150b3cfd1cd07b8da`. GitHub-Zeitstempel `2026-12-01T04:33:26Z` (abweichende Uhr, nur zur Dokumentation).
+- Enthalten: Bauzeit 60 s / 0 s, Baugerüst, Restzeit, Vorschau nächste Stufe, Schalter „Bewegung reduzieren“, Fahrplan-Dokumente.
+- Nicht im Browser am Spiel geprüft: Restzeit und Schalter (Anmeldung). Offen für den Gerätetest.
+- Die Zusammenführung war auf ausdrückliche Freigabe gestellt. Die Freigabe kam über die Auswahl „Jetzt mergen“.
+
+### Entscheidungen (Nutzer, Sitzung 2026-11-24)
+- Sichtbarkeit von Münzen und Lager für Freunde: bleibt wie bisher (sichtbar). Keine Änderung der Regeln.
+- Siedlungsbedürfnisse (Essen, Ruhe, Nähe zu Arbeit, Zufriedenheit): nach Phase A umsetzen (früh, vor dem Solo-Handel).

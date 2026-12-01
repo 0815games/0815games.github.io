@@ -110,6 +110,9 @@ Reihenfolge: 1 und 2 zuerst (sichtbare Grafik mit Messung), dann 3 und 4. Die Pu
 - Admin-Regeln sind live und vom Nutzer bestätigt. Nicht erneut fragen.
 - Der Name im Menü ist „Stadtchronik“ (vorher „Feldnotizen“). (TTT-0025)
 
+- Merge PR #605 (Sitzung 2026-11-24, Nutzerentscheidung): gemergt als `449f796`. Restzeit und Bildrate bleiben auf dem Gerät zu prüfen.
+- Sichtbarkeit von Münzen und Lager für Freunde (2026-11-24, Nutzerentscheidung): bleibt sichtbar. Keine Regeländerung.
+- Siedlungsbedürfnisse (2026-11-24, Nutzerentscheidung): nach Phase A umsetzen, vor dem Solo-Handel.
 - Siedlungen (2026-11-25, Nutzerentscheidung): Zuweisung automatisch, dort wo es sinnvoll ist. Manuell ist möglich. Fünf sichtbare Stufen. Erste Version nur Arbeitszuweisung, ohne Bedürfnisse.
 - Lohn für Arbeiter (2026-11-25, Nutzerentscheidung): Münzen je Arbeiter und Tag, automatisch. Kein Lohn wurde verworfen.
 
