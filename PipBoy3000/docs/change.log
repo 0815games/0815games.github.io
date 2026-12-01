@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [TEST] Integrationstest für Firebase-Auth-Emulator und Admin-Tokenprüfung am Trupp-Laboradapter ergänzt; kein Produktions-Backend.
 - [TEST] Trupp-Laboradapter im Firebase-Emulator auf GitHub Actions geprüft; Tokenprüfung simuliert und Regeln für den Backend-Test deaktiviert. Keine Produktionsfreigabe.
 - [TRUPP-LABOR] Firebase-Root-Adapter für den lokalen Emulator vorbereitet; echte Projekt-URLs sind gesperrt. Kein Produktions-Backend und keine Spielfreigabe.
 - [TRUPP-LABOR] Wiederhergestellte Abschlüsse werden sitzungsgebunden in IndexedDB gespeichert und erst nach ausdrücklicher Quittierung entfernt; noch nicht im Spiel aktiv.

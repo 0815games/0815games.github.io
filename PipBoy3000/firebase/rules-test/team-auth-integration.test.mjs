@@ -1,0 +1,67 @@
+// Nur Emulator: echte Firebase-Client-Anmeldung und Admin-Auth-API, aber
+// Emulator-Tokens sind NICHT signiert. Root-Datenbankzugriff hier bewusst
+// mit deaktivierten Regeln; weder Produktions-Auth noch Deployment nachgewiesen.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testing';
+import {initializeApp as initClient,deleteApp as deleteClient} from 'firebase/app';
+import {getAuth as clientAuth,connectAuthEmulator,signInAnonymously} from 'firebase/auth';
+import {ref,set,get,onValue,runTransaction} from 'firebase/database';
+import {initializeApp as initAdmin,deleteApp as deleteAdmin} from 'firebase-admin/app';
+import {getAuth as adminAuth} from 'firebase-admin/auth';
+import {createEmulatorTeamBackend} from '../team-emulator-backend.mjs';
+
+const projectId='demo-pipboy';
+const config={apiKey:'demo-key',authDomain:'demo-pipboy.firebaseapp.com',projectId};
+const deadline=p=>Promise.race([p,new Promise((_,reject)=>setTimeout(()=>reject(Error('Zeitüberschreitung')),10000))]);
+
+test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {timeout:45000}, async()=>{
+    // Keine versehentlichen Anfragen an ein echtes Projekt.
+    assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST,'127.0.0.1:9099');
+    const rules=await readFile(new URL('../database.rules.json',import.meta.url),'utf8');
+    const env=await initializeTestEnvironment({projectId,database:{host:'127.0.0.1',port:9000,rules}});
+    const hostApp=initClient(config,'team-auth-host'), guestApp=initClient(config,'team-auth-guest');
+    const serverApp=initAdmin({projectId},'team-auth-server');
+    try {
+        const hostAuth=clientAuth(hostApp),guestAuth=clientAuth(guestApp);
+        for(const auth of [hostAuth,guestAuth])connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});
+        const [host,guest]=await deadline(Promise.all([signInAnonymously(hostAuth),signInAnonymously(guestAuth)]));
+        const [hostToken,guestToken]=await deadline(Promise.all([host.user.getIdToken(),guest.user.getIdToken()]));
+        const hostId=host.user.uid, guestId=guest.user.uid, [a,b]=[hostId,guestId].sort(), now=Date.now(),until=now+60000;
+        const sessionHost='hostSession',sessionGuest='guestSession';
+        const initial={sessions:{[hostId]:{id:sessionHost},[guestId]:{id:sessionGuest}},
+            players:{[hostId]:{_session:sessionHost,lastSeen:now,name:'Ada',sector:{x:1,y:1}},
+                     [guestId]:{_session:sessionGuest,lastSeen:now,name:'Bob',sector:{x:1,y:1}}},
+            saves:{[hostId]:{0:{playerName:'Ada'}},[guestId]:{0:{playerName:'Bob'}}},
+            experimentalFriendPairs:{[a]:{[b]:{status:'accepted'}}},
+            experimentalInvitations:{[a]:{[b]:{status:'accepted',sender:hostId,expiresAt:until}}}};
+        await env.clearDatabase();
+        await env.withSecurityRulesDisabled(async ctx=>{
+            const db=ctx.database(); await set(ref(db),initial);
+            const admin=adminAuth(serverApp);
+            const backend=createEmulatorTeamBackend({db,sdk:{ref,get,onValue,runTransaction},auth:admin,now:()=>now});
+            const request=(token,session,operationId)=>({token,session,operationId});
+            const command={guest:guestId,slot:0,name:'Ada'};
+            await assert.rejects(backend.create(request('bad-token',sessionHost,'a'.repeat(32)),command),/Identität/);
+            await assert.rejects(backend.create(request(hostToken,'falsch','b'.repeat(32)),command),/Sitzung/);
+            const {id}=await deadline(backend.create(request(hostToken,sessionHost,'c'.repeat(32)),command));
+            // UID im Request kann den verifizierten Token nicht ersetzen.
+            await assert.rejects(backend.join({...request(hostToken,sessionGuest,'d'.repeat(32)),uid:guestId},{id,slot:0,name:'Bob'}));
+            await deadline(backend.join(request(guestToken,sessionGuest,'e'.repeat(32)),{id,slot:0,name:'Bob'}));
+            assert.deepEqual(await deadline(backend.readActive(request(hostToken,sessionHost),id)),{id,status:'active',host:hostId,until});
+            // checkRevoked=true muss gesperrte Benutzer auch für einen vorher
+            // gültigen Token abweisen, bevor weitere Aktionen gestartet werden.
+            await deadline(admin.updateUser(guestId,{disabled:true}));
+            await assert.rejects(backend.leave(request(guestToken,sessionGuest,'f'.repeat(32)),{id}),/Identität/);
+            assert.equal((await get(ref(db,`coopAuthority/teams/${id}/state`))).val(),'active');
+        });
+        // Das Journal und die Autorität sind für normale Clients nicht lesbar.
+        const userDb=env.authenticatedContext(hostId).database();
+        await assertFails(get(ref(userDb,'coopRequestLog')));
+        await assertFails(get(ref(userDb,'coopAuthority')));
+    } finally {
+        await Promise.allSettled([deleteClient(hostApp),deleteClient(guestApp),deleteAdmin(serverApp)]);
+        await env.cleanup();
+    }
+});
