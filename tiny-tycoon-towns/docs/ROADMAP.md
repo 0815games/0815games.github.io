@@ -8,7 +8,8 @@ Stand: 2026-11-24, nach PR #424 (TTT-0024). Dieser Fahrplan ist die Datei, an de
 - **Offen** ist alles, was noch nicht fertig ist, nach Phasen gegliedert.
 - **Entscheidungen** hält fest, was schon geklärt ist. Änderungen nur mit einer Zeile Begründung.
 - **Erledigt** ist die Ablage. Ein Punkt wandert dorthin, sobald er fertig ist, mit TTT-Nummer. Ist er im Spiel veröffentlicht, steht er zusätzlich in `src/patch-notes.mjs`, damit die Stadtchronik ihn zeigt.
-- Der Designplan mit allen Zahlen bleibt `docs/GAME_PLAN.md`. Dessen Abschnitt 12 (Technikstack TypeScript, Pixi, Firestore) ist überholt und wird nicht mehr abgehakt. Gebaut wird in Vanilla-JS mit Realtime Database und `node --test`.
+- Der Designplan mit allen Zahlen bleibt `docs/GAME_PLAN.md`.
+- Der Weg bis zum Endgame steht in `docs/ROADMAP-ENDGAME.md` (Phasen A bis E, Neuerungen). Dessen Abschnitt 12 (Technikstack TypeScript, Pixi, Firestore) ist überholt und wird nicht mehr abgehakt. Gebaut wird in Vanilla-JS mit Realtime Database und `node --test`.
 - Einwände des Nutzers kommen direkt in **Offen** oder **Entscheidungen**, mit Datum.
 - Die Ereignisse selbst (Commit, PR, Veröffentlichung) gehören ins Patch-Log, nicht hierher.
 
@@ -43,6 +44,21 @@ Zuständig: **N** = Nutzer (Geräte, Konsole, Entscheidungen), **A** = Agent (Co
 - **[N]** Onboarding messen: unter 5 Minuten. Das Tutorial mit Schritten existiert (`src/tutorial.js`), die Zeit wurde nie gemessen.
 - **[A]** Ungenutzte Variable `RESOURCE_ORDER` in `src/admin.js` entfernen oder nutzen.
 - **[?]** Im Plan steht „11 Gebäude“, im Spiel sind es 11 (`data/buildings.json`). Plan-Text anpassen oder nicht.
+
+### Neu: Entwicklungsplan Verbesserungen (2026-11-24)
+
+Reihenfolge: 1 und 2 zuerst (sichtbare Grafik mit Messung), dann 3 und 4. Die Punkte 5 bis 10 sind unabhängig voneinander.
+
+1. **[N/A]** Bauzeit abschließen (Grafik, Schritt 2). Gerüst im Browser geprüft (TTT-0108). Offen: Restzeit im Gebäudedialog braucht Anmeldung, also Gerätetest. Danach Entscheidung zum Merge von PR #605. Balance steht auf 60 s / 0 s (TTT-0107).
+2. **[A]** Ruckel- und Akku-Messung. Stand TTT-0108: Messung im Browser ohne GPU nicht aussagekräftig (rund 7 ms mit Effekten, 8,5 ms ohne, Reihenfolge verzerrt). Budget erst nach Gerätemessung. `scripts/bench-render.mjs` um Bilder pro Sekunde und Zeit je Bild erweitern, bei jeder Grafikänderung laufen lassen. Budget festlegen (Vorschlag: unter 8 ms je Bild auf einem Mittelklasse-Handy). Ohne Zahlen keine Aussage zu „nicht ruckeln“.
+3. **[A]** Gebäudedetail (Grafik, Schritt 3). Erledigt in TTT-0109: Vorschau der nächsten Stufe bei Produzenten (Unit-Test, Dialog nicht im Browser geprüft). Stufe, Arbeiter, Bauzeit und Aufwertungskosten waren schon sichtbar. Produktion bleibt je Minute, wie in den übrigen Anzeigen.
+4. **[A]** Siedlungen im Browser prüfen (TTT-0058 bis TTT-0061). Stand TTT-0110: fünf Stufen im Browser unterscheidbar, Balance mit Siedlungen unverändert (ein Verstoß wie Basislinie). Offen: Zuweisung im Spiel und Gerätetest.
+5. **[N]** Stadtlevel 10: erledigt. Die Entscheidung ist mit TTT-0095 getroffen (Fenster 10 bis 14 h, Restverstoß Riverlands, Karte 12, Seed 777, 14,3 h, vom Nutzer mit „Passt so.“ akzeptiert). Stand TTT-0110: alle 60 Szenarien erreichen Stadtlevel 10. Der frühere Stillstand bei Stufe 9 ist nicht mehr offen.
+6. **[N]** Onboarding messen. Ziel „unter 5 Minuten“ mit Stoppuhr auf zwei Geräten prüfen. Tutorial kürzen, wo es hakt.
+7. **[A]** Einstellungen erweitern. Stand TTT-0111: „Bewegung reduzieren“ erledigt (Schalter, sofort wirksam, zusätzlich zum Systemwunsch). Offen: Sprache DE/EN und Zahlenformat (siehe Jetzt 7).
+8. **[A]** Ladezeit: Service Worker ohne Offline-Spiel. Versions-Gate bleibt wie in ADR-update-gate (siehe Jetzt 6).
+9. **[N]** Playtest-Protokoll mit 5 Personen, je 30 Minuten, ohne Erhebung von Nutzerdaten. Ergebnis: die drei häufigsten Stolpersteine in Balance oder Tutorial.
+10. **[A]** Emulator-Tests für die Datenbankregeln (Freunde, Besuch, Freibriefe). Vorher prüfen, ob Java und `firebase-tools` in der Umgebung laufen (siehe Jetzt 8).
 
 ### Neu: Siedlungen (in Planung, 2026-11-25)
 

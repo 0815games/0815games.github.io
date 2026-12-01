@@ -1568,3 +1568,119 @@ Ereignis ergänzt.
 - **Noch nicht sichtbar:** Anzeige „im Bau“ und Baugerüst in der Grafik fehlen ebenfalls.
 - Versionswechsel: `20261129-laeuf1` → `20261129-bauz1`. Stadtchronik DE und EN ergänzt.
 - Nicht zusammengeführt. Zusammenführung nur auf ausdrückliche Freigabe.
+
+### TTT-0107 – Bauzeit, Schritt B: Zeiten, Anzeige und Gerüst (Welle `20261129-bauz2`)
+
+- Zeit / Quelle: Nutzerauftrag „Ja passt, mach das logisch“ zu den vorgeschlagenen Bauzeiten (2 Min. erste Stufe, 1 Min. je Aufwertung). Die Simulation hat davon abgewichen (siehe unten).
+- Block / Ziel: Bauzeit als Technik, Anzeige und Gerüst (Schritt 2 des Nutzerauftrags „Stadt grafisch aufwerten, Akku schonen, nicht ruckeln“).
+- Branch / Basis: `arena/ee3f405a-0815games-github-io`, Basis `dbbca6a` (`main`, PR #602 gemergt).
+- Änderungen / Dateien:
+  - `data/economy.json`: `construction` = `placeSec: 60`, `upgradeSecPerLevel: 0`. **Abweichend vom Vorschlag** (120 s / 60 s), siehe Balance.
+  - `scripts/simulate-balance.mjs`: `ctx.nowMs` wird mit der simulierten Zeit gesetzt, damit Bauzeiten richtig gerechnet werden.
+  - `src/world/art.js`: Funktion `scaffold` (Baugerüst), aufgerufen bei `env.constructing`.
+  - `src/world/scene.js`: übergibt `constructing: underConstruction(tile.building, Date.now())` an `drawBuilding`.
+  - `src/main.js`: Gebäudedialog zeigt „Im Bau · noch m:ss min“. `underConstruction` in die bestehende engine-Importzeile aufgenommen.
+  - `tests/domain.test.mjs`, `tests/settlement.test.mjs`: zwei Tests, die nicht die Bauzeit prüfen, setzen die Bauzeit im Test auf 0 (`noBuildWait` bzw. `quickCtx`). Die Erwartungen selbst sind unverändert.
+  - `src/patch-notes.mjs`: Chronik-Eintrag `20261129-bauz2` (DE/EN).
+  - Version `20261129-bauz1` → `20261129-bauz2` (`index.html`, `release-version.json`, `src/main.js`, Cache-Welle in 21 Dateien).
+- Balance (Simulation, `scripts/simulate-balance.mjs`):
+  - Vorschlag 120 s / 60 s: 7 Verstöße (erster Verkauf 4 min statt ≤ 3 min, Stadtlevel 10 zwischen 10 und 14,5 h).
+  - Gewählt 60 s / 0 s, 10 Karten × 3 Seeds: 0 Verstöße.
+  - Gewählt 60 s / 0 s, Karten 8, 10, 12, 14, 16 × 3 Seeds: 1 Verstoß (Karte 12 riverlands, Seed 777, 14,3 h). Dieselbe Stelle hat die Basislinie 0 s / 0 s; diesen Restverstoß hat der Nutzer früher akzeptiert.
+  - Weitere Varianten (30/0, 60/15, 60/30, 90/30, 45/45, 0/60) lagen alle über Korridor.
+- Prüfungen:
+  - `npm test`: 218 Tests, 218 pass, 0 fail, Exit-Code 0.
+  - `npm run check:suite`: „Kein Fehler, 3 Hinweis(e)“, Serienlauf 218/218 grün, Geheimnisprüfung ok.
+  - Nachweisgrad: Unit-Tests und Balance-Simulation. **Browser-Prüfung der Grafik und der Anzeige ist nicht erfolgt.** Gerüst und Restzeit sind ungeprüft im Spiel.
+- Git / PR / Veröffentlichung: lokal, uncommittet zum Zeitpunkt dieses Eintrags. Commit, Push und PR werden nach dem Ereignis als Nachtrag ergänzt.
+- Offen / nächster Schritt:
+  - Freigabe des Nutzers für 60 s / 0 s statt 120 s / 60 s (Balance-Abweichung). Ohne Freigabe bleibt es bei 60 s / 0 s.
+  - Browser-Sichtprüfung des Gerüsts und der Restzeit im Gebäudedialog.
+  - Zusammenführung nur auf ausdrückliche Freigabe. PR #602 bleibt unberührt.
+
+### Ereignis-Nachtrag zu TTT-0107
+- Commit `5db2d1e` auf `arena/ee3f405a-0815games-github-io`, gepusht nach `origin`.
+- Pull Request #605 (Basis `main`), offen, nicht gemergt. Keine Zusammenführung ohne ausdrückliche Freigabe.
+
+### Ereignis-Nachtrag zu TTT-0107 (Mittelweg-Prüfung)
+- Auftrag des Nutzers: „Mittelweg“ zwischen 60/0 und dem Vorschlag 120/60. Gemessen mit `scripts/simulate-balance.mjs --sizes 8,10,12,14,16 --seeds 3` (5 Karten × 4 Biome × 3 Seeds, 60 Läufe), jeweils Verstöße „Meilensteine außerhalb des Korridors“:
+  - 0 s / 0 s (Basislinie ohne Bauzeit): 1
+  - 60 s / 0 s (gewählt): 1 (Karte 12 riverlands, Seed 777, 14,3 h, bekannt)
+  - 75 s / 0 s: 17 (erster Verkauf 4 min statt ≤ 3 min)
+  - 90 s / 0 s: 17 (dasselbe Bild)
+  - 120 s / 0 s: 17 (identisch zu 90/0; die Simulation rechnet auf Minutengenauigkeit)
+  - 120 s / 60 s (Vorschlag): 7 (bei 10 Karten gemessen, siehe TTT-0107)
+- Ergebnis: Oberhalb von 60 s verletzt die erste Stufe den Korridor. Ein Mittelweg mit Bauzeit für die erste Stufe liegt in der Simulation nicht vor. Konfiguration bleibt `placeSec: 60`, `upgradeSecPerLevel: 0`. Keine Änderung der Daten in diesem Schritt.
+- Hinweis zum Repo-Stand: Der lokale Branch wurde auf den Remote-Stand `3b42ad1` (PR #605) gesetzt. Der Arbeitsbaum war identisch, es gab keinen Datenverlust.
+- Offen: Freigabe des Nutzers für 60/0 (Standard) oder bewusste Abweichung von der Balance.
+
+### Ereignis-Nachtrag zu TTT-0107 (Entscheidung des Nutzers)
+- Der Nutzer hat Option 1 gewählt: Bauzeit bleibt bei 60 s für die erste Stufe und 0 s je Aufwertung (`placeSec: 60`, `upgradeSecPerLevel: 0`).
+- Das ist eine Freigabe der Balance-Abweichung vom Vorschlag 120/60, nicht die Freigabe der Zusammenführung.
+- PR #605 bleibt offen und ungemergt. Zusammenführung nur auf ausdrückliche Freigabe.
+- Noch offen: Browser-Sichtprüfung von Gerüst und Restzeit.
+
+### TTT-0108 – Fahrplan Punkte 1 und 2: Gerüst im Browser, Messung der Renderzeit (Welle unverändert `20261129-bauz2`)
+
+- Zeit / Quelle: Nutzerauftrag „Oke los“ zu Punkt 1 und 2 des Entwicklungsplans (ROADMAP „Neu: Entwicklungsplan Verbesserungen“).
+- Block / Ziel: Punkt 1 (Bauzeit prüfen), Punkt 2 (Ruckel- und Akku-Messung). Keine Codeänderung an Spiel oder Grafik.
+- Branch / Basis: `arena/ee3f405a-0815games-github-io`, PR #605.
+- Prüfung Punkt 1 (Browser, Chromium 131 headless, Testseite mit echten Modulen `renderWorld`, `createTown`):
+  - Ein Feld im Bau zeigt das Baugerüst (braune Pfosten und Querbalken). Dasselbe Feld fertig zeigt es nicht. Pixel-Vergleich: Änderung nur im Bereich des Feldes.
+  - Nicht geprüft: Restzeit „Im Bau · noch m:ss min“ im Gebäudedialog. Der Dialog braucht die Anmeldung, die in der Sandbox nicht erreichbar ist (Firebase). Bleibt offen für ein Gerät.
+  - Konsolenfehler: keine.
+- Prüfung Punkt 2 (Renderzeit, gleiche Testseite, 60 Bilder je Fall, Zoom 1,6):
+  - Alle Effekte an: rund 6,7 bis 7,0 ms je Bild.
+  - Effekte aus: rund 8,4 bis 8,7 ms je Bild.
+  - Bewertung: **nicht aussagekräftig**. Die Sandbox hat keine GPU, die Reihenfolge der Läufe verzerrt, und die Zahlen sind kein Budget für Handys. Ein Budget lässt sich erst auf Geräten festlegen. Zählwerk `scripts/bench-render.mjs` liefert weiter Zeichenbefehle je Bild (14.167 bei Karte 10, Zoom 1).
+- Offen:
+  - Gerätemessung: Restzeit-Anzeige, Bildrate mit und ohne Effekte, Akkuverbrauch über 10 Minuten.
+  - Entscheidung über das Budget nach der Gerätemessung.
+  - PR #605: Merge nur auf ausdrückliche Freigabe.
+
+### TTT-0109 – Fahrplan Punkt 3: Gebäudedetail, Vorschau der nächsten Stufe (Welle unverändert `20261129-bauz2`)
+
+- Zeit / Quelle: Nutzerauftrag „Weiter“, Punkt 3 des Entwicklungsplans.
+- Block / Ziel: Gebäudedialog zeigt bei Produzenten, was die nächste Stufe bringt.
+- Branch / Basis: `arena/ee3f405a-0815games-github-io`, PR #605.
+- Änderungen / Dateien:
+  - `src/domain/economy.js`: neue Funktion `ratePerMinAtLevel(state, x, y, data, level)`. Rechnet die Rate einer Stufe, ohne den Spielstand zu ändern.
+  - `src/main.js`: `buildingDetails` zeigt „Nächste Stufe N: X Einheit / min (+Y)“ bei Produzenten ohne Feldsystem, die nicht auf Maximalstufe sind. Zuteilung der Arbeiter wird berücksichtigt. Import in der bestehenden economy-Zeile.
+  - `tests/building-detail.test.mjs` (neu, 3 Tests): Vorschau gleich echter Rate der Stufe, Spielstand unverändert, leeres Feld ergibt 0.
+- Abweichung vom Fahrplan: Der Fahrplan nannte „Produktion je Stunde“. Der Dialog zeigt weiter je Minute, wie bisher, damit die Zahlen zu den übrigen Anzeigen passen.
+- Nicht enthalten: Aufwertungskosten sind schon sichtbar. Farmen zeigen keine Vorschau, weil ihre Leistung über Felder läuft und nicht über die Stufe.
+- Prüfungen:
+  - `npm test`: 221 Tests, 221 pass, 0 fail, Exit-Code 0 (vorher 218, +3 neu).
+  - `node scripts/patch.mjs check --fast`: „Kein Fehler“.
+  - Bissfestigkeit: Vorschau absichtlich auf die aktuelle Stufe gesetzt. Test 13 („next-level preview equals the real rate“) wird rot. Nach Rückbau wieder grün.
+- Nachweisgrad: Unit-Test. Der Dialog selbst ist im Browser nicht geprüft, weil die Anmeldung in der Sandbox nicht erreichbar ist (wie bei TTT-0108).
+- Offen: Sichtprüfung der Zeile im Dialog auf einem Gerät. Die Versionsnummer ist nicht erhöht, die Änderung gehört zum offenen PR #605.
+
+### TTT-0110 – Fahrplan Punkt 4: Siedlungen, Stufen im Browser und Balance mit Siedlungen (Welle unverändert `20261129-bauz2`)
+
+- Zeit / Quelle: Nutzerauftrag „Go“, Punkt 4 des Entwicklungsplans.
+- Block / Ziel: Prüfung der Siedlungen (TTT-0058 bis TTT-0061): sichtbare Stufen und Balance. Keine Codeänderung.
+- Branch / Basis: `arena/ee3f405a-0815games-github-io`, PR #605.
+- Prüfung Stufen (Browser, Chromium 131 headless, Testseite mit `renderWorld`):
+  - Fünf Häuser auf den Stufen 1, 6, 12, 20 und 28 (Hütte, Haus, Villa, Stadthaus, Turm) sind pixelgenau unterscheidbar: Größe, Dächer, Fahnen und Details wachsen. Stufe 5 hat die goldene Umrandung.
+  - Nicht geprüft: Zuweisungs-Auswahl im Spiel (TTT-0060). Sie liegt hinter der Anmeldung, die in der Sandbox nicht erreichbar ist.
+- Prüfung Balance (`node scripts/simulate-balance.mjs --sizes 8,10,12,14,16 --seeds 3`, Bauzeit 60/0, aktueller Stand mit Siedlungen):
+  - Exit-Code 1, „Meilensteine außerhalb des Korridors: 1“, „Invarianten verletzt: 0“.
+  - Einziger Verstoß: Karte 12 riverlands, Seed 777, 14,3 h bis Stadtlevel 10. Identisch zu TTT-0107 und zur Basislinie 0/0.
+  - Die Siedlungen (Häuser, Bewohner, Lohn) verschieben den Korridor also nicht.
+- Offen:
+  - Gerätetest: Zuweisung im Spiel (TTT-0060), Fünf-Stufen-Anzeige in echter Stadt, Lohn-Abzug.
+  - Balance-Entscheidung Stadtlevel 10 (Punkt 5, Nutzerentscheidung).
+  - PR #605: Merge nur auf ausdrückliche Freigabe.
+
+### TTT-0111 – Fahrplan Punkt 5 (Korrektur) und Punkt 7 (Teil): Bewegung reduzieren
+- Zeit / Quelle: Nutzerauftrag „Weiter“.
+- Punkt 5 korrigiert: Die Entscheidung zu Stadtlevel 10 war schon mit TTT-0095 getroffen und vom Nutzer mit „Passt so.“ freigegeben (Fenster 10 bis 14 h, Restverstoß Riverlands, Karte 12, Seed 777, 14,3 h). Der Fahrplan führte den Punkt noch als offen. Stand TTT-0110: alle 60 Szenarien erreichen Stadtlevel 10.
+- Punkt 7, Teil „Bewegung reduzieren“:
+  - `src/settings.js`: neuer Schalter `reduceMotion` (Standard aus), in `normalizeSettings` gültig gehalten.
+  - `src/world/board.js`: Funktion `reducedMotion()` liest bei jedem Bild Systemwunsch und Schalter. Vorher wurde der Systemwunsch einmal beim Start gelesen, daher wirkt der Schalter jetzt sofort. Alle sieben Stellen umgestellt.
+  - `src/main.js`: Checkbox „Bewegung reduzieren (weniger Animation, auch wenn das Gerät es wünscht)“ im Einstellungsdialog.
+  - `tests/settings.test.mjs`: neuer Test (Standard aus, Wahrheitswert, ungültige Werte fallen auf Standard). Test „speichern und wieder laden“ um den neuen Schlüssel ergänzt.
+- Prüfungen: `npm test` 222 pass, 0 fail (vorher 221, +1 neu). `node --check` für board.js und main.js ok. `node scripts/patch.mjs check --fast`: „Kein Fehler“.
+- Grenzen: Der Dialog und der Schalter sind nicht im Browser geprüft (Anmeldung nicht erreichbar). Die Gleichheit der sieben Stellen ist per Suche belegt, nicht per Lauf im Spiel.
+- Offen in Punkt 7: Sprache DE/EN und Zahlenformat.

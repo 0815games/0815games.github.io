@@ -4,6 +4,16 @@
 
 export const RELEASED_PATCHES = [
   {
+    build: '20261129-bauz2',
+    date: '2026-11-29',
+    items: [
+      {
+        de: 'Bauzeit: Ein neues Gebäude braucht jetzt 1 Minute, bis es fertig ist. Solange es im Bau ist, zeigt der Gebäudedialog die Restzeit, und die Baustelle steht als Gerüst in der Stadt. Es arbeitet und produziert erst, wenn es fertig ist.',
+        en: 'Construction time: a new building now takes 1 minute to finish. While it is under construction, the building dialog shows the time left, and the site appears as scaffolding in the town. It only works and produces once it is finished.',
+      },
+    ],
+  },
+  {
     build: '20261129-bauz1',
     date: '2026-11-29',
     items: [

@@ -1,6 +1,6 @@
 // Pure formulas from GAME_PLAN.md section 4.5 - 4.7. No state mutation here.
-import { inBounds, keyOf, sizeOf } from './grid.js?v=20261129-bauz1';
-import { fieldsOf } from './placement.js?v=20261129-bauz1';
+import { inBounds, keyOf, sizeOf } from './grid.js?v=20261129-bauz2';
+import { fieldsOf } from './placement.js?v=20261129-bauz2';
 
 export const RESOURCE_CLASSES = ['abundant', 'neutral', 'scarce'];
 
@@ -116,6 +116,15 @@ export function soilFactor(tile, data) {
  * Feld die Grundrate, gemindert durch die Bodenfruchtbarkeit des Feldes. Sägewerk und Fischerei
  * sinken mit ihrem Bestand.
  */
+/** Rate je Minute, wenn das Gebäude auf `level` stünde (ohne Zuteilung). Für die Vorschau der nächsten Stufe. */
+export function ratePerMinAtLevel(state, x, y, data, level) {
+  const key = keyOf(x, y);
+  const t = state.tiles[key];
+  if (!t?.building) return 0;
+  const s2 = { ...state, tiles: { ...state.tiles, [key]: { ...t, building: { ...t.building, level } } } };
+  return ratePerMin(s2, x, y, data);
+}
+
 export function ratePerMin(state, x, y, data) {
   const b = state.tiles[keyOf(x, y)]?.building;
   if (!b) return 0;

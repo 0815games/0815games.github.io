@@ -1,7 +1,7 @@
 // Zeichnung der Weltansicht: Gelände, Wasser, Bäume, Gebäude und Animationen.
 // Reine Canvas-2D-Funktionen ohne DOM-Zugriff. Jede Funktion bekommt den Kontext,
 // den Mittelpunkt einer Kachel auf dem Bildschirm und die Zeit in Sekunden.
-import { HW, HH, toScreen, hash } from './iso.js?v=20261129-bauz1';
+import { HW, HH, toScreen, hash } from './iso.js?v=20261129-bauz2';
 
 // ---------- Farbe ----------
 
@@ -267,6 +267,26 @@ export function drawTile(ctx, x, y, terrain, t, env) {
 // ---------- Gebäude ----------
 
 /** Lichtschein über einem Gebäude in der Dämmerung. */
+/** Baugerüst: vier Stangen und zwei Bretter, solange das Gebäude im Bau ist. */
+function scaffold(ctx, c) {
+  ctx.strokeStyle = '#8a6a3a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (const [u, v] of [[-0.36, -0.36], [0.36, -0.36], [0.36, 0.36], [-0.36, 0.36]]) {
+    const a = P(c, u, v, 0);
+    const b = P(c, u, v, 52);
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+  }
+  for (const z of [20, 40]) {
+    const a = P(c, -0.36, -0.36, z);
+    const b = P(c, 0.36, -0.36, z);
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+  }
+  ctx.stroke();
+}
+
 /** Weicher Schatten unter einem Gebäude, leicht nach rechts unten (Licht von links oben). */
 function softShadow(ctx, c) {
   ctx.save();
@@ -900,6 +920,7 @@ export function drawBuilding(ctx, id, x, y, level, t, env) {
   glow(ctx, c, env.night, 70);
   draw(ctx, c, t, env);
   stageDecor(ctx, c, id, env.stage ?? 1, t, env);
+  if (env.constructing) scaffold(ctx, c);
   ctx.restore();
   // Stufenpunkte am vorderen Kachelrand
   if (id !== 'townHall') {

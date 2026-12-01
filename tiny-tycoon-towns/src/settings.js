@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   dust: true,     // Staubwolke beim Bauen
   volume: 60,     // Lautstärke der Töne, 0 bis 100 (0 = stumm)
   walkers: true,  // laufende Arbeiter zwischen Häusern und Betrieben
+  reduceMotion: false, // weniger Bewegung: keine Arbeiter, keine Wellen, keine Animation der Stadt
 });
 
 /** Bringt beliebige gespeicherte Werte in gültige Form. Unbekanntes fällt auf den Standard zurück. */
@@ -23,6 +24,7 @@ export function normalizeSettings(raw) {
     shadows: typeof r.shadows === 'boolean' ? r.shadows : DEFAULT_SETTINGS.shadows,
     dust: typeof r.dust === 'boolean' ? r.dust : DEFAULT_SETTINGS.dust,
     walkers: typeof r.walkers === 'boolean' ? r.walkers : DEFAULT_SETTINGS.walkers,
+    reduceMotion: typeof r.reduceMotion === 'boolean' ? r.reduceMotion : DEFAULT_SETTINGS.reduceMotion,
     volume: Number.isFinite(r.volume) ? Math.min(100, Math.max(0, Math.round(r.volume))) : DEFAULT_SETTINGS.volume,
   };
 }

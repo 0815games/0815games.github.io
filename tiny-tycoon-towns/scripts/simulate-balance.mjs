@@ -240,7 +240,8 @@ function previewMultiplier(s, x, y, id, mode, d) {
 /** Eine Simulation eines Bioms. Gibt Meilensteine zurück. */
 export function simulate({ biome, days, mapSize = BASE_MAP, seed = 1234 }) {
   let now = 0;
-  const ctx = { data, maxElapsedSec: data.economy.offline.baseCapHours * 3600, dateKey: null };
+  // nowMs folgt der simulierten Zeit, damit Bauzeiten (doneAt) richtig rechnen.
+  const ctx = { data, maxElapsedSec: data.economy.offline.baseCapHours * 3600, dateKey: null, nowMs: 0 };
   let state = createTown({ name: 'Sim', biome, seed, now, data, mapSize });
 
   const m = {
@@ -280,12 +281,14 @@ export function simulate({ biome, days, mapSize = BASE_MAP, seed = 1234 }) {
       const start = day * DAY_MIN + SESSIONS[si];
       // Offline bis zum Start der Sitzung: ein Aufruf, damit die Obergrenze greift.
       if (start * MIN > now) {
+        ctx.nowMs = start * MIN;
         const r = advance(state, start * MIN, ctx);
         state = r.state; now = start * MIN;
         checkMilestones(state, now, r.events);
       }
       for (let k = 0; k < SESSION_MIN; k++) {
         now += MIN;
+        ctx.nowMs = now;
         const r = advance(state, now, ctx);
         state = r.state;
         activeMin += 1;
@@ -297,6 +300,7 @@ export function simulate({ biome, days, mapSize = BASE_MAP, seed = 1234 }) {
   }
   // Rest bis Ende des Tages: offline.
   if (endDay * MIN > now) {
+    ctx.nowMs = endDay * MIN;
     const r = advance(state, endDay * MIN, ctx);
     state = r.state; now = endDay * MIN;
     checkMilestones(state, now, r.events);

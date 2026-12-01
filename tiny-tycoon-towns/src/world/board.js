@@ -1,10 +1,10 @@
 // DOM-Brücke für die Weltansicht: Canvas, Kamera (Ziehen, Zoom), Tastatur, Animation.
 // Der Spielzustand kommt von außen (main.js). Diese Datei verändert ihn nie.
-import { toScreen } from './iso.js?v=20261129-bauz1';
-import { renderWorld, pickTile, makeFx, stepFx, stepWalkers, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-bauz1';
-import { sizeOf } from '../domain/grid.js?v=20261129-bauz1';
+import { toScreen } from './iso.js?v=20261129-bauz2';
+import { renderWorld, pickTile, makeFx, stepFx, stepWalkers, produceIcons, coinGain, dayFactor, GRID_SIZE, HALL, setBoardSize } from './scene.js?v=20261129-bauz2';
+import { sizeOf } from '../domain/grid.js?v=20261129-bauz2';
 
-import { currentSettings, fancyFlags } from '../settings.js?v=20261129-bauz1';
+import { currentSettings, fancyFlags } from '../settings.js?v=20261129-bauz2';
 
 const IDLE_MS = 8000;  // Ruhe ab dieser Zeit (ms)
 const IDLE_FPS = 10;   // Bildrate in der Ruhe
@@ -35,7 +35,8 @@ export function createBoard(container, opts) {
   canvas.setAttribute('aria-hidden', 'true');
   container.appendChild(canvas);
   const ctx = canvas.getContext('2d');
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  // Bewegung reduzieren: Systemwunsch oder Schalter in den Einstellungen. Wird bei jedem Bild gelesen.
+  const reducedMotion = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false) || currentSettings().reduceMotion;
 
   const cam = { x: 0, y: 0, k: 1 };      // Mitte in Weltpixeln, Zoomfaktor relativ zur Grundgröße
   let W = 0, H = 0, dpr = 1, base = 0.9;
@@ -111,7 +112,7 @@ export function createBoard(container, opts) {
   function model() {
     syncSize();
     const m = opts.getModel();
-    return { ...m, selected: opts.getSelected(), hint: hintTile, reduceMotion: reduce, size: GRID_SIZE };
+    return { ...m, selected: opts.getSelected(), hint: hintTile, reduceMotion: reducedMotion(), size: GRID_SIZE };
   }
 
   // ----- Eingabe -----
@@ -283,7 +284,7 @@ export function createBoard(container, opts) {
   ro.observe(container);
   resize();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (!reduce) rafId = requestAnimationFrame(frame);
+  if (!reducedMotion()) rafId = requestAnimationFrame(frame);
   else drawOnce();
 
   return {
@@ -294,7 +295,7 @@ export function createBoard(container, opts) {
       if (same) return;
       hintTile = tile ? { x: tile.x, y: tile.y, ghost: tile.ghost ?? null } : null;
       dirty = true;
-      if (reduce) drawOnce();
+      if (reducedMotion()) drawOnce();
     },
     /** Kamera zurück auf das Rathaus, Zoom auf Grundgröße. Bei einer neuen Stadt, sonst bleibt die alte Ansicht. */
     recenter() {
@@ -305,11 +306,11 @@ export function createBoard(container, opts) {
       cam.k = 1;
       clampCam();
       dirty = true;
-      if (reduce) drawOnce();
+      if (reducedMotion()) drawOnce();
     },
     /** Staubwolke über einer frisch gebauten Kachel (nicht bei reduzierter Bewegung). */
     dust(x, y) {
-      if (!currentSettings().dust || reduce) return;
+      if (!currentSettings().dust || reducedMotion()) return;
       const p = toScreen(x + 0.5, y + 0.5, 6);
       for (let i = 0; i < 6; i++) {
         fx.items.push({
@@ -323,7 +324,7 @@ export function createBoard(container, opts) {
     },
     /** Goldener Funkenregen beim Aufwerten (einmal pro Aufwertung). Nur mit Staub-Schalter, nicht bei reduzierter Bewegung. */
     sparkle(x, y) {
-      if (!currentSettings().dust || reduce) return;
+      if (!currentSettings().dust || reducedMotion()) return;
       const p = toScreen(x + 0.5, y + 0.5, 40);
       for (let i = 0; i < 8; i++) {
         fx.items.push({
@@ -338,7 +339,7 @@ export function createBoard(container, opts) {
     /** Neu zeichnen nach einer Zustandsänderung (Auswahl, Bau, Level). */
     redraw() {
       dirty = true;
-      if (reduce) drawOnce();
+      if (reducedMotion()) drawOnce();
     },
     /** Münzgewinn anzeigen (schwebende Zahl am Rathaus). */
     gain(coins) {

@@ -1,10 +1,11 @@
 // Weltansicht: Insel im Meer, Kamera, Eingabe, Partikel und Tag-Nacht.
 // renderWorld() zeichnet nur auf einen Kontext und ist deshalb auch ohne Browser prüfbar.
 // createScene() verbindet sie mit einem <canvas> im DOM.
-import { HW, HH, toScreen, toTile, hash } from './iso.js?v=20261129-bauz1';
-import { drawTile, drawBuilding, fillPoly, shade, mix, P } from './art.js?v=20261129-bauz1';
-import { stageFor } from '../domain/settlement.js?v=20261129-bauz1';
-import { hallOf } from '../domain/grid.js?v=20261129-bauz1';
+import { HW, HH, toScreen, toTile, hash } from './iso.js?v=20261129-bauz2';
+import { drawTile, drawBuilding, fillPoly, shade, mix, P } from './art.js?v=20261129-bauz2';
+import { stageFor } from '../domain/settlement.js?v=20261129-bauz2';
+import { hallOf } from '../domain/grid.js?v=20261129-bauz2';
+import { underConstruction } from '../domain/engine.js?v=20261129-bauz2';
 
 // Spielbares Raster und Rathaus der Stadt, die gerade gezeichnet wird. Mit setBoardSize() gesetzt
 // (Kartengröße je Stadt, siehe src/domain/grid.js). Standard: 10 × 10 wie bisher.
@@ -245,7 +246,8 @@ export function renderWorld(ctx, { W, H, view, model, time, day, fx, hover, fanc
       if (tile?.building && !locked) {
         const cfg = model.data?.economy?.settlements;
         const stage = cfg ? stageFor(tile.building.level, cfg).index : 1;
-        drawBuilding(ctx, tile.building.id, x, y, tile.building.level, time, { night, day, stage, fancy });
+        const constructing = underConstruction(tile.building, Date.now());
+        drawBuilding(ctx, tile.building.id, x, y, tile.building.level, time, { night, day, stage, fancy, constructing });
       }
       // Tutorial: Vorschau des Gebäudes auf dem markierten freien Feld, halb durchsichtig
       if (model.hint && model.hint.ghost && model.hint.x === x && model.hint.y === y && !locked && !tile?.building) {

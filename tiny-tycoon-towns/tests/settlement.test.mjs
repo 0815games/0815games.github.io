@@ -103,6 +103,8 @@ const data = {
   merchant: JSON.parse(readFileSync(new URL('../data/merchant.json', import.meta.url), 'utf8')),
 };
 const ctx = { data };
+// Ohne Bauzeit: diese Tests prüfen Zuteilung, nicht den Bau. Gebaute Häuser sind sofort fertig.
+const quickCtx = { data: { ...data, economy: { ...data.economy, construction: { placeSec: 0, upgradeSecPerLevel: 0 } } } };
 const inStart = (k) => { const [x, y] = k.split(',').map(Number); return isUnlocked(x, y, 2, data); };
 const NOW = Date.UTC(2026, 10, 24, 8, 0, 0);
 
@@ -112,7 +114,7 @@ function townWithHouse() {
   // Freie Wiese für das Haus suchen, am Rand der Startfläche.
   const spot = Object.keys(t.tiles).find((k) => inStart(k) && t.tiles[k].terrain === 'meadow' && !t.tiles[k].building && k !== '4,4');
   const [hx, hy] = spot.split(',').map(Number);
-  const r = placeBuilding(t, { x: hx, y: hy, buildingId: 'house' }, ctx);
+  const r = placeBuilding(t, { x: hx, y: hy, buildingId: 'house' }, quickCtx);
   assert.equal(r.error, undefined, 'Haus lässt sich auf Stadtlevel 2 bauen');
   return { t: r.state, house: `${hx},${hy}` };
 }
@@ -179,7 +181,7 @@ test('staffing shows the assignment the panel uses, without changing the town', 
     return inStart(k) && Math.abs(x - hx) + Math.abs(y - hy) === 1 && !t.tiles[k].building && t.tiles[k].terrain === 'meadow';
   });
   const [nx, ny] = near.split(',').map(Number);
-  const built = placeBuilding({ ...t, stock: { ...t.stock, lumber: 500 } }, { x: nx, y: ny, buildingId: 'farm' }, ctx).state;
+  const built = placeBuilding({ ...t, stock: { ...t.stock, lumber: 500 } }, { x: nx, y: ny, buildingId: 'farm' }, quickCtx).state;
   // Das neue Haus hat einen Bewohner: mehr als einen kann niemand zuweisen.
   const s = setWorkerAssignment(built, { producer: near, house, n: 1 }, ctx).state;
   const wf = staffing(s, data);
