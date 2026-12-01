@@ -174,7 +174,11 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Tokens sind nicht signiert; die Regeln sind für den isolierten Backend-Test
       deaktiviert. Signaturprüfung und Bereitstellung im echten Projekt sowie
       eine skalierbare atomare Backend-Architektur sind noch nicht nachgewiesen.
-      Der Root-Adapter
+      Eine lokale Labor-HTTP-Schnittstelle und ein relativer Client-Transport
+      verbinden testweise den Dienst mit dem Vorgangsspeicher; Tokens werden
+      nur im Header übergeben, fremde Origins und Nicht-Loopback abgewiesen.
+      Es gibt keinen produktiven Endpunkt/Proxy oder Spielintegration, und
+      GitHub Pages allein kann diesen Dienst nicht betreiben. Der Root-Adapter
       ist kein Produktionsweg. `team-command-outbox.mjs` speichert versuchsweise
       einen sitzungsgebundenen Vorgang pro Account in IndexedDB; konkurrierende
       Tabs werden beim Anlegen atomar abgefangen und verspätete Bestätigungen

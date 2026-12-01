@@ -4,6 +4,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
 import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testing';
 import {initializeApp as initClient,deleteApp as deleteClient} from 'firebase/app';
 import {getAuth as clientAuth,connectAuthEmulator,signInAnonymously} from 'firebase/auth';
@@ -11,6 +12,8 @@ import {ref,set,get,onValue,runTransaction} from 'firebase/database';
 import {initializeApp as initAdmin,deleteApp as deleteAdmin} from 'firebase-admin/app';
 import {getAuth as adminAuth} from 'firebase-admin/auth';
 import {createEmulatorTeamBackend} from '../team-emulator-backend.mjs';
+import {createEmulatorTeamHttpHandler} from '../team-emulator-http.mjs';
+import {createTeamHttpClient} from '../../src/multiplayer/team-http-client.mjs';
 
 const projectId='demo-pipboy';
 const config={apiKey:'demo-key',authDomain:'demo-pipboy.firebaseapp.com',projectId};
@@ -45,16 +48,25 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
             const command={guest:guestId,slot:0,name:'Ada'};
             await assert.rejects(backend.create(request('bad-token',sessionHost,'a'.repeat(32)),command),/Identität/);
             await assert.rejects(backend.create(request(hostToken,'falsch','b'.repeat(32)),command),/Sitzung/);
-            const {id}=await deadline(backend.create(request(hostToken,sessionHost,'c'.repeat(32)),command));
-            // UID im Request kann den verifizierten Token nicht ersetzen.
-            await assert.rejects(backend.join({...request(hostToken,sessionGuest,'d'.repeat(32)),uid:guestId},{id,slot:0,name:'Bob'}));
-            await deadline(backend.join(request(guestToken,sessionGuest,'e'.repeat(32)),{id,slot:0,name:'Bob'}));
-            assert.deepEqual(await deadline(backend.readActive(request(hostToken,sessionHost),id)),{id,status:'active',host:hostId,until});
-            // checkRevoked=true muss gesperrte Benutzer auch für einen vorher
-            // gültigen Token abweisen, bevor weitere Aktionen gestartet werden.
-            await deadline(admin.updateUser(guestId,{disabled:true}));
-            await assert.rejects(backend.leave(request(guestToken,sessionGuest,'f'.repeat(32)),{id}),/Identität/);
-            assert.equal((await get(ref(db,`coopAuthority/teams/${id}/state`))).val(),'active');
+            let handle;const server=createServer((req,res)=>handle(req,res));
+            await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+            const origin=`http://127.0.0.1:${server.address().port}`;
+            handle=createEmulatorTeamHttpHandler({service:backend,allowedOrigin:origin});
+            try {
+                const client=(auth,session)=>createTeamHttpClient({network:{auth,sessionId:session},identity:{check(){}},
+                    fetcher:(path,options)=>fetch(origin+path,options)});
+                const hostHttp=client(hostAuth,sessionHost),guestHttp=client(guestAuth,sessionGuest);
+                const {id}=await deadline(hostHttp.send({operationId:'c'.repeat(32),action:'create',input:command}));
+                // UID im Request kann den verifizierten Token nicht ersetzen.
+                await assert.rejects(backend.join({...request(hostToken,sessionGuest,'d'.repeat(32)),uid:guestId},{id,slot:0,name:'Bob'}));
+                await deadline(guestHttp.send({operationId:'e'.repeat(32),action:'join',input:{id,slot:0,name:'Bob'}}));
+                assert.deepEqual(await deadline(hostHttp.readActive(id)),{id,status:'active',host:hostId,until});
+                // checkRevoked=true muss gesperrte Benutzer auch für einen vorher
+                // gültigen Token abweisen, bevor weitere Aktionen gestartet werden.
+                await deadline(admin.updateUser(guestId,{disabled:true}));
+                await assert.rejects(backend.leave(request(guestToken,sessionGuest,'f'.repeat(32)),{id}),/Identität/);
+                assert.equal((await get(ref(db,`coopAuthority/teams/${id}/state`))).val(),'active');
+            } finally {await new Promise(resolve=>server.close(resolve));}
         });
         // Das Journal und die Autorität sind für normale Clients nicht lesbar.
         const userDb=env.authenticatedContext(hostId).database();

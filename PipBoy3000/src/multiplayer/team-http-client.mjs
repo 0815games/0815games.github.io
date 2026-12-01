@@ -1,0 +1,31 @@
+// Experimenteller Client, nicht im Spiel aktiviert. Die relative URL benötigt
+// später einen gleich-origin Server/Proxy; GitHub Pages alleine stellt keinen
+// Backend-Endpunkt bereit. Ein HTTP-Fehler ist kein Beweis für einen Abbruch.
+export function createTeamHttpClient({network,identity,fetcher=globalThis.fetch}) {
+    if (!network || !identity || typeof identity.check!=='function' || typeof fetcher!=='function')
+        throw new Error('Truppverbindung unvollständig.');
+    async function call(kind,payload){
+        identity.check();
+        const user=network.auth?.currentUser, session=network.sessionId;
+        if (!user || typeof user.getIdToken!=='function' || typeof session!=='string' || !session) throw new Error('Trupp-Anmeldung fehlt.');
+        const check=()=>{identity.check();if(network.auth?.currentUser!==user || network.sessionId!==session)throw new Error('Sitzung geändert.');};
+        const token=await user.getIdToken();check();
+        if (typeof token!=='string' || !token || token.length>16384 || /\s/.test(token)) throw new Error('Trupp-Anmeldung fehlt.');
+        const response=await fetcher('/api/coop/team',{method:'POST',headers:{'content-type':'application/json','authorization':`Bearer ${token}`},
+            body:JSON.stringify({kind,session,...payload}),credentials:'omit',cache:'no-store',redirect:'error'});check();
+        if (!response || !response.ok || typeof response.text!=='function') throw new Error('Truppantwort unbestätigt.');
+        const text=await response.text();check();
+        if (typeof text!=='string' || text.length>8192) throw new Error('Truppantwort ungültig.');
+        let result;try {result=JSON.parse(text);}catch{throw new Error('Truppantwort ungültig.');}
+        if (!result || typeof result!=='object' || Array.isArray(result)) throw new Error('Truppantwort ungültig.');
+        return result;
+    }
+    const command=(kind,c)=>{
+        if (!c || typeof c!=='object') throw new Error('Truppbefehl fehlt.');
+        return call(kind,{operationId:c.operationId,action:c.action,input:c.input});
+    };
+    return Object.freeze({
+        send:c=>command('command',c),lookup:c=>command('inspect',c),resolve:c=>command('resolve',c),
+        readActive:id=>call('status',{id})
+    });
+}
