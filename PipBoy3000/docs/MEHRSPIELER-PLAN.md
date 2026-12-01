@@ -168,6 +168,15 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Timer, UI, Reload, andere Tabs und die Synchronisierung/Autorität fehlen.
       Host-Lager werden ausdrücklich nicht kopiert; Lagerinteraktionen im Gast-
       betrieb müssen vor Freigabe separat blockiert oder atomar umgesetzt werden.
+      Ein experimenteller `team-sector-client.mjs` überträgt einen vollständigen
+      aktuellen Sektor als atomar lesbare Momentaufnahme ohne Inventar, Lager
+      oder Sitzungsmarker. Regeln prüfen aktiven Trupp, Freundschaft, Einladung,
+      beide Reservierungen und Sitzungsbindungen; nur der Gastgeber schreibt.
+      Der Adapter stellt die Form für den Weltwechsel her und ist separat sowie
+      zusammen mit dem Spielkern getestet. Das ist keine Weltsynchronisation:
+      weitere Sektoren, eine eindeutige Truppgeneration bei Wiederverwendung
+      desselben Ablaufzeitpunkts, konkurrierende Weltänderungen und die laufende
+      Aktualisierung fehlen. Datenübertragung und Wechsel sind nicht freigegeben.
 - [ ] Positionen und Sektorwechsel synchronisieren, Mitspieler darstellen,
       verschiedene Welten nicht verwechseln, Bewegungsrate und Bandbreite testen.
       Gemeinsame Weltänderungen einschließlich Kisten atomar synchronisieren;

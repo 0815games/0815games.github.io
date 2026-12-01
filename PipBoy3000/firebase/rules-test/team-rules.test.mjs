@@ -124,3 +124,41 @@ test('Ablauf und Freundschaftsentzug verhindern eine neue Bestätigung',async()=
  });
  await assertFails(update(ref(b,teamPath),{status:'active',writer:'bob',writerSession:'BOB',bSession:'BOB'}));
 });
+
+const sectorPayload=end=>({biome:'city',map:'.'.repeat(2500),seed:100,x:4,y:5,sectorX:1,sectorY:2,updatedAt:Date.now(),until:end});
+async function activeTeam(end) {
+ await mutual(end); await set(ref(a,teamPath),shared('alice',end,'alice'));
+ await update(ref(b,teamPath),{status:'active',writer:'bob',writerSession:'BOB',bSession:'BOB'});
+}
+const sectorPath='experimentalTeamSector/alice/bob';
+test('Sektordaten atomar nur für den aktiven Trupp, Sitzungsmarker nicht lesbar',async()=>{
+ const end=Date.now()+60000, payload=sectorPayload(end); await mutual(end);
+ await assertFails(set(ref(a,sectorPath),{session:'ALICE',payload}));
+ await set(ref(a,teamPath),shared('alice',end,'alice'));
+ await update(ref(b,teamPath),{status:'active',writer:'bob',writerSession:'BOB',bSession:'BOB'});
+ await assertFails(set(ref(b,sectorPath),{session:'BOB',payload}));
+ await assertFails(set(ref(a,sectorPath),{session:'OLD',payload}));
+ await assertFails(set(ref(a,sectorPath),{session:'ALICE',payload:{...payload,inventory:'private'}}));
+ await assertFails(set(ref(a,sectorPath),{session:'ALICE',payload:{...payload,map:'x'}}));
+ await assertFails(set(ref(a,sectorPath),{session:'ALICE',payload:{...payload,biome:'invalid'}}));
+ await assertSucceeds(set(ref(a,sectorPath),{session:'ALICE',payload}));
+ assert.deepEqual((await assertSucceeds(get(ref(b,sectorPath+'/payload')))).val(),payload);
+ await assertFails(get(ref(b,sectorPath))); await assertFails(get(ref(b,sectorPath+'/session')));
+ await assertFails(get(ref(c,sectorPath+'/payload')));
+ await set(ref(a,'sessions/alice'),{id:'A2',lastSeen:1});
+ await assertFails(get(ref(b,sectorPath+'/payload')));
+ await assertFails(set(ref(a,sectorPath),{session:'ALICE',payload}));
+});
+test('Truppende und Reservierungsverlust entziehen Zugriff auf Sektorstand',async()=>{
+ const end=Date.now()+60000; await activeTeam(end);
+ await set(ref(a,sectorPath),{session:'ALICE',payload:sectorPayload(end)});
+ await set(ref(b,'experimentalTeamLeases/bob'),lease('alice',end,'BOB','released'));
+ await assertFails(get(ref(b,sectorPath+'/payload')));
+ await assertFails(set(ref(a,sectorPath),{session:'ALICE',payload:sectorPayload(end)}));
+ await assertSucceeds(update(ref(a,teamPath),{status:'ended',writer:'alice',writerSession:'ALICE'}));
+});
+test('Veralteter Sektorstand wird nicht mehr ausgeliefert',async()=>{
+ const end=Date.now()+60000; await activeTeam(end);
+ await env.withSecurityRulesDisabled(ctx=>set(ref(ctx.database(),sectorPath),{session:'ALICE',payload:{...sectorPayload(end),updatedAt:Date.now()-31000}}));
+ await assertFails(get(ref(b,sectorPath+'/payload')));
+});

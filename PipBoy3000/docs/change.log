@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
 ## v14.0.49 (Multiplayer-Vorbereitung, 2026-11-24)

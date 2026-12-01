@@ -73,3 +73,18 @@ test('Sitzungswechsel verhindert Rückkehr-Freigabe und fremde Speicherung',asyn
  assert.equal(x.game.state.worldSeed,202); assert.equal(x.w.CoopInputGuard.isLocked(),true); assert.equal(x.w.CoopSaveGuard.isLocked(),true);
  assert.equal(x.saved.length,1); x.dom.window.close();
 });
+
+test('Sektoraustausch und Spielkern-Wechsel greifen Ende-zu-Ende ineinander',async()=>{
+ const {createTeamSectorClient}=await import('../src/multiplayer/team-sector-client.mjs');
+ const x=fixture(), now=1700000000000, until=now+60000; let record;
+ const db={ref:()=>({set:async value=>{record=structuredClone(value);},once:async()=>({val:()=>record?.payload ?? null})})};
+ const host={...x.host.state,view:'map',inDialog:false,isGameOver:false};
+ const hostNet={db,active:true,myId:'bob',sessionId:'B',auth:{currentUser:{uid:'bob'}}};
+ const guestNet={db,active:true,myId:'alice',sessionId:'A',auth:{currentUser:{uid:'alice'}}};
+ const publish=createTeamSectorClient(hostNet,()=>host,'alice',async()=>now,()=>x.host.worldData);
+ const load=createTeamSectorClient(guestNet,()=>x.game.state,'bob',async()=>now,()=>x.game.worldData);
+ await publish.publish(until); const snapshot=await load.load(until);
+ await x.transition.enter(snapshot); assert.equal(x.game.state.worldSeed,202); assert.equal(x.game.state.currentMap[8][7],'g');
+ x.game.state.xp=100; await x.transition.leave(); assert.equal(x.game.state.worldSeed,101); assert.equal(x.game.state.xp,100);
+ assert.ok(x.saved.every(({value})=>value.worldSeed===101)); x.dom.window.close();
+});
