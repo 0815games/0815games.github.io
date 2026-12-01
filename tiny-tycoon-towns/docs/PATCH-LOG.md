@@ -1655,3 +1655,20 @@ Ereignis ergänzt.
   - Bissfestigkeit: Vorschau absichtlich auf die aktuelle Stufe gesetzt. Test 13 („next-level preview equals the real rate“) wird rot. Nach Rückbau wieder grün.
 - Nachweisgrad: Unit-Test. Der Dialog selbst ist im Browser nicht geprüft, weil die Anmeldung in der Sandbox nicht erreichbar ist (wie bei TTT-0108).
 - Offen: Sichtprüfung der Zeile im Dialog auf einem Gerät. Die Versionsnummer ist nicht erhöht, die Änderung gehört zum offenen PR #605.
+
+### TTT-0110 – Fahrplan Punkt 4: Siedlungen, Stufen im Browser und Balance mit Siedlungen (Welle unverändert `20261129-bauz2`)
+
+- Zeit / Quelle: Nutzerauftrag „Go“, Punkt 4 des Entwicklungsplans.
+- Block / Ziel: Prüfung der Siedlungen (TTT-0058 bis TTT-0061): sichtbare Stufen und Balance. Keine Codeänderung.
+- Branch / Basis: `arena/ee3f405a-0815games-github-io`, PR #605.
+- Prüfung Stufen (Browser, Chromium 131 headless, Testseite mit `renderWorld`):
+  - Fünf Häuser auf den Stufen 1, 6, 12, 20 und 28 (Hütte, Haus, Villa, Stadthaus, Turm) sind pixelgenau unterscheidbar: Größe, Dächer, Fahnen und Details wachsen. Stufe 5 hat die goldene Umrandung.
+  - Nicht geprüft: Zuweisungs-Auswahl im Spiel (TTT-0060). Sie liegt hinter der Anmeldung, die in der Sandbox nicht erreichbar ist.
+- Prüfung Balance (`node scripts/simulate-balance.mjs --sizes 8,10,12,14,16 --seeds 3`, Bauzeit 60/0, aktueller Stand mit Siedlungen):
+  - Exit-Code 1, „Meilensteine außerhalb des Korridors: 1“, „Invarianten verletzt: 0“.
+  - Einziger Verstoß: Karte 12 riverlands, Seed 777, 14,3 h bis Stadtlevel 10. Identisch zu TTT-0107 und zur Basislinie 0/0.
+  - Die Siedlungen (Häuser, Bewohner, Lohn) verschieben den Korridor also nicht.
+- Offen:
+  - Gerätetest: Zuweisung im Spiel (TTT-0060), Fünf-Stufen-Anzeige in echter Stadt, Lohn-Abzug.
+  - Balance-Entscheidung Stadtlevel 10 (Punkt 5, Nutzerentscheidung).
+  - PR #605: Merge nur auf ausdrückliche Freigabe.
