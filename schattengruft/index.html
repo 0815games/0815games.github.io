@@ -232,6 +232,40 @@
     </main>
   </div>
 
+  <script>
+    (function () {
+      var errs = [];
+      window.addEventListener('error', function (e) {
+        if (e.target && e.target !== window) errs.push('Ladefehler: ' + (e.target.src || e.target.href || e.target.tagName));
+        else if (e.message) errs.push(e.message);
+      }, true);
+      setTimeout(function () {
+        if (window.__rpgBootStarted) return;
+        var intro = document.getElementById('intro-screen');
+        if (!intro || document.getElementById('boot-watchdog')) return;
+        var box = document.createElement('div');
+        box.id = 'boot-watchdog';
+        box.style.cssText = 'margin-top:14px;padding:10px 14px;background:#2a1215;border:1px solid #e57373;border-radius:10px;color:#ffcdd2;font:13px/1.45 system-ui;max-width:90vw;text-align:center';
+        box.innerHTML = '<div><b>Spielmodul konnte nicht starten.</b></div>' +
+          (errs.length ? '<div style="margin-top:6px;word-break:break-word">' + errs.slice(0, 3).join('<br>') + '</div>' : '<div style="margin-top:6px">Mögliche Ursache: alter Offline-Cache.</div>') +
+          '<button type="button" id="boot-reset-btn" style="margin-top:10px;padding:8px 14px;border-radius:8px;border:1px solid #c99c42;background:#202535;color:#ffe09a;font:inherit;cursor:pointer">Cache leeren &amp; neu laden</button>';
+        intro.appendChild(box);
+        document.getElementById('boot-reset-btn').onclick = async function () {
+          try {
+            if ('serviceWorker' in navigator) {
+              var regs = await navigator.serviceWorker.getRegistrations();
+              await Promise.all(regs.map(function (r) { return r.unregister(); }));
+            }
+            if ('caches' in window) {
+              var keys = await caches.keys();
+              await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+            }
+          } catch (e) {}
+          location.reload();
+        };
+      }, 4000);
+    })();
+  </script>
   <script type="module" src="js/main.js?v=0.10.16"></script>
   <script type="module" src="js/systems/mobile.js?v=0.10.16"></script>
 </body>
