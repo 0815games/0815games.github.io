@@ -170,3 +170,26 @@ test('Nicht abgeschlossene Installation und bereits freigegebene Gastwelt erlaub
  await assert.rejects(y.transition.restoreFailedEntry(),/nicht wiederherstellbar/);
  await y.transition.leave();y.dom.window.close();
 });
+
+test('Abbruch vor Installation bestätigt unveränderte Heimat ohne fremden Kartenwechsel',async()=>{
+ const x=fixture(),original=clone(x.game.state),maps=clone(x.game.worldData);
+ await assert.rejects(x.transition.enter(x.host,async()=>false),/Truppprüfung/);
+ await x.transition.restoreFailedEntry();
+ assert.deepEqual(clone(x.game.state),original);assert.deepEqual(clone(x.game.worldData),maps);
+ assert.equal(x.swap.getPhase(),'home');assert.equal(x.transition.phase,'home-locked');
+ assert.ok(x.w.CoopInputGuard.isLocked());assert.ok(x.w.CoopSaveGuard.isLocked());
+ assert.equal(x.saved.length,1);assert.equal(x.saved[0].value.worldSeed,101);x.dom.window.close();
+});
+
+test('Abbruch vor Installation überschreibt keine zwischenzeitlich veränderte Heimat',async()=>{
+ const x=fixture();await assert.rejects(x.transition.enter(x.host,async()=>false),/Truppprüfung/);
+ x.game.state.xp=44;await assert.rejects(x.transition.restoreFailedEntry(),/Heimatstand.*geändert/);
+ assert.equal(x.game.state.xp,44);assert.equal(x.transition.phase,'failed');
+ assert.ok(x.w.CoopInputGuard.isLocked());assert.ok(x.w.CoopSaveGuard.isLocked());x.dom.window.close();
+});
+
+test('Sitzungswechsel nach Abbruch vor Installation verhindert Bestätigung',async()=>{
+ const x=fixture();await assert.rejects(x.transition.enter(x.host,async()=>false),/Truppprüfung/);
+ x.w.Network.sessionId='new';await assert.rejects(x.transition.restoreFailedEntry(),/Sitzung/);
+ assert.equal(x.transition.phase,'failed');assert.ok(x.w.CoopInputGuard.isLocked());assert.ok(x.w.CoopSaveGuard.isLocked());x.dom.window.close();
+});

@@ -118,3 +118,23 @@ test('Ungültiges Zeitlimit verhindert Einrichtung',()=>{
  assert.throws(()=>new GuestTransition({acquire:()=>{},release:()=>{},getState:()=>{},installGuest:()=>{},installHome:()=>{},
   flush:()=>{},write:()=>{},isCurrent:()=>{},checkpointTimeoutMs:0}),/Unvollständig/);
 });
+
+test('Eintritts-Recovery ist exklusiv und wartet auf den echten Abschluss der Heimatinstallation',async()=>{
+ const pending=deferred();let installs=0,releaseCount=0,checks=0;
+ const x=setup({installHome:async()=>{installs++;await pending.promise;},release:async()=>{releaseCount++;}});
+ await assert.rejects(x.transition.enter({seed:2},async()=>++checks===1),/Truppprüfung/);
+ const restoring=x.transition.restoreFailedEntry();
+ await assert.rejects(x.transition.restoreFailedEntry(),/nicht wiederherstellbar/);
+ assert.equal(installs,1);assert.equal(x.transition.phase,'restoring-entry');assert.equal(releaseCount,0);
+ pending.resolve();await restoring;assert.equal(x.transition.phase,'home-locked');assert.equal(releaseCount,0);
+});
+
+test('Fehler bei Heimatinstallation lässt Rückholversuch unter Sperre wiederholen',async()=>{
+ let attempts=0,checks=0;
+ const x=setup({installHome:async()=>{if(++attempts===1)throw Error('render');}});
+ await assert.rejects(x.transition.enter({seed:2},async()=>++checks===1),/Truppprüfung/);
+ await assert.rejects(x.transition.restoreFailedEntry(),/render/);
+ assert.equal(x.transition.phase,'failed');assert.ok(x.transition.lock);
+ await x.transition.restoreFailedEntry();assert.equal(attempts,2);assert.equal(x.transition.phase,'home-locked');
+ assert.equal(x.events.includes('release:home'),false);
+});

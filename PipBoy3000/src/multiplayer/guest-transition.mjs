@@ -54,16 +54,21 @@ export class GuestTransition {
             }
             await this.session.begin(this.home);
             this.session.checkCurrent();
+            // Bis zum Start der Installation ist die Heimat noch vorhanden.
+            this.entryRollback='home';
             // Der Trupp kann während der Cloud-Barriere beendet worden sein.
             // Prüfen, solange beide Sperren noch gehalten werden. Die Prüfung
             // ist ein Hinweis, keine atomare Autorisierung für Weltaktionen.
             await checkTeam();
+            // Ab dem ersten Installationsaufruf ist ein teilweiser Wechsel
+            // möglich; Fehler darin dürfen nicht als unveränderte Heimat gelten.
+            this.entryRollback=false;
             // installGuest darf ausschließlich die Laufzeit ändern und muss
             // bei Fehlern eine vollständige Wiederherstellung ermöglichen.
             await this.installGuest(host, captureHome(this.home));
             // Nur nach vollständig bestätigter Installation und vor jeder
             // Freigabe kann der ursprüngliche Stand ohne Gastfortschritt zurück.
-            this.entryRollback=true;
+            this.entryRollback='guest';
             this.session.checkCurrent();
             // Auch eine langwierige Installation darf keine veraltete
             // Truppbestätigung in eine Freigabe umwandeln.
@@ -90,18 +95,24 @@ export class GuestTransition {
             this.phase='failed'; throw error;
         }
     }
-    // Eng begrenzter Labor-Abbruch: Installation abgeschlossen, aber noch
-    // keinerlei Freigabe oder Gast-Checkpoint versucht. Der bestätigte
-    // Heimatstand wird ohne Übernahme des Gastzustands installiert. Auch nach
-    // erfolgreicher Installation bleiben beide Sperren bewusst bestehen:
-    // Timer, weitere Tabs und eine sichere Entsperrung sind noch nicht gelöst.
+    // Eng begrenzter Labor-Abbruch nach bestätigtem Heimat-Save: vor Beginn
+    // oder nach Abschluss der Installation, aber nie während Teilinstallation
+    // oder nach Freigabe. Sperren und Marker bleiben bewusst bestehen; Timer,
+    // weitere Tabs und eine sichere Entsperrung sind noch nicht gelöst.
     async restoreFailedEntry() {
-        if (this.phase!=='failed' || !this.lock || !this.entryRollback || this.session.phase!=='active')
+        if (this.phase!=='failed' || !this.lock || !['home','guest'].includes(this.entryRollback) || this.session.phase!=='active')
             throw new Error('Eintritt nicht wiederherstellbar.');
         this.phase='restoring-entry';
         try {
             this.session.checkCurrent();
-            await this.installHome(captureHome(this.home));
+            if (this.entryRollback==='home') {
+                // Keine stillen Änderungen durch Timer oder andere Wege
+                // verwerfen und keine unveränderte Heimat vortäuschen.
+                if (JSON.stringify(captureHome(this.getState()))!==JSON.stringify(this.home))
+                    throw new Error('Heimatstand während Eintritt geändert.');
+            } else {
+                await this.installHome(captureHome(this.home));
+            }
             this.entryRollback=false;
             this.session.checkCurrent();
             this.session.phase='closed';

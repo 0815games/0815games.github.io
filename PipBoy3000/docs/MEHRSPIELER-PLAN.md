@@ -222,9 +222,11 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       nach der Installation erneut; Tests mit dem Spielkern halten bei Truppende
       beide Sperren. Diese Statusprüfungen sind nicht atomar mit der Freigabe,
       und Einstieg-/Installationsfehler bleiben nur begrenzt wiederherstellbar.
-      Nach vollständig installierter, aber noch nicht freigegebener Gastwelt
-      kann der Test explizit den bestätigten Heimatstand wiederherstellen;
-      Eingabe- und Speichersperre sowie Absturzmarker bleiben dabei bestehen.
+      Nach bestätigtem Heimat-Save kann der Test einen Eintrittsabbruch vor
+      Installation (nur bei unverändertem Game.state) oder nach abgeschlossener,
+      noch nicht freigegebener Installation ausdrücklich bearbeiten. Der
+      getrennte Kartenspeicher wird beim ersten Fall nicht auf Änderungen geprüft.
+      Eingabe- und Speichersperre sowie Absturzmarker bleiben dabei bestehen;
       Teilinstallationen, Entsperrung und automatische Recovery sind offen.
       Dieser Wechsel ist noch nicht im Spielfluss aktiviert: sichere Hostdaten, laufende
       Timer, UI, Reload, andere Tabs und die Synchronisierung/Autorität fehlen.
