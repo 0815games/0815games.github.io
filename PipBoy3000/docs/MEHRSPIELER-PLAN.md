@@ -179,6 +179,14 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Aktualisierung fehlen. Datenübertragung und Wechsel sind nicht freigegeben.
 - [ ] Positionen und Sektorwechsel synchronisieren, Mitspieler darstellen,
       verschiedene Welten nicht verwechseln, Bewegungsrate und Bandbreite testen.
+      Experimenteller `team-position-client.mjs` überträgt sitzungsgebundene
+      Koordinaten pro Truppmitglied und liest nur autorisierte aktuelle Daten;
+      der Tracker zeigt ausschließlich im selben Sektor einen kurzlebigen Punkt,
+      blendet ihn bei Fehlern/Ablauf aus und verwirft verspätete Poll-Ergebnisse.
+      Der Kartenrenderer unterstützt diese Anzeige ohne fremde globale Presence.
+      Kein Spielfluss aktiviert den Tracker; Intervall, Echtgeräte/Bandbreite,
+      Weltwechsel bei Sektorwechsel sowie Truppgeneration und die sichere
+      Verknüpfung der Truppautorisierung mit Darstellung sind weiterhin offen.
       Gemeinsame Weltänderungen einschließlich Kisten atomar synchronisieren;
       Race zweier Öffnungen, voller Rucksack und Verbindungsfehler ohne Verlust
       oder doppelte Vergabe behandeln.

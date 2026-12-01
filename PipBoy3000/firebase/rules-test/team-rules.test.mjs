@@ -162,3 +162,28 @@ test('Veralteter Sektorstand wird nicht mehr ausgeliefert',async()=>{
  await env.withSecurityRulesDisabled(ctx=>set(ref(ctx.database(),sectorPath),{session:'ALICE',payload:{...sectorPayload(end),updatedAt:Date.now()-31000}}));
  await assertFails(get(ref(b,sectorPath+'/payload')));
 });
+
+const posPath='experimentalTeamPosition/alice/bob';
+const position=(end,x=5)=>({x,y:6,sectorX:1,sectorY:2,updatedAt:Date.now(),until:end});
+test('Trupppositionen: beide schreiben nur eigene, lesen nur gültige Partnerdaten',async()=>{
+ const end=Date.now()+60000, payload=position(end); await activeTeam(end);
+ await assertFails(set(ref(b,posPath+'/alice'),{session:'ALICE',payload}));
+ await assertFails(set(ref(a,posPath+'/alice'),{session:'OLD',payload}));
+ await assertFails(set(ref(a,posPath+'/alice'),{session:'ALICE',payload:{...payload,inventory:'private'}}));
+ await assertFails(set(ref(a,posPath+'/carol'),{session:'ALICE',payload}));
+ await assertSucceeds(set(ref(a,posPath+'/alice'),{session:'ALICE',payload}));
+ await assertSucceeds(set(ref(b,posPath+'/bob'),{session:'BOB',payload:position(end,9)}));
+ assert.equal((await assertSucceeds(get(ref(b,posPath+'/alice/payload')))).val().x,5);
+ await assertFails(get(ref(b,posPath+'/alice'))); await assertFails(get(ref(b,posPath+'/alice/session')));
+ await assertFails(get(ref(c,posPath+'/alice/payload')));
+ await set(ref(a,'sessions/alice'),{id:'A2',lastSeen:1});
+ await assertFails(get(ref(b,posPath+'/alice/payload'))); await assertFails(get(ref(a,posPath+'/bob/payload')));
+});
+test('Truppposition verfällt und ist nach Beenden nicht mehr abrufbar',async()=>{
+ const end=Date.now()+60000; await activeTeam(end);
+ await env.withSecurityRulesDisabled(ctx=>set(ref(ctx.database(),posPath+'/alice'),{session:'ALICE',payload:{...position(end),updatedAt:Date.now()-16000}}));
+ await assertFails(get(ref(b,posPath+'/alice/payload')));
+ await set(ref(a,posPath+'/alice'),{session:'ALICE',payload:position(end)});
+ await update(ref(b,teamPath),{status:'ended',writer:'bob',writerSession:'BOB'});
+ await assertFails(get(ref(b,posPath+'/alice/payload')));
+});

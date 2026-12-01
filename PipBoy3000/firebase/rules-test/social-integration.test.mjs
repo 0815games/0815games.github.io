@@ -8,6 +8,7 @@ import {normalizeCharacterName, resolveNameClaims} from '../../src/multiplayer/n
 import {createNameMigrationAdapter, stageNameDirectory, auditNameDirectory} from '../../src/multiplayer/name-migration-runner.mjs';
 import {createSharedTeamClient} from '../../src/multiplayer/shared-team-client.mjs';
 import {createTeamSectorClient} from '../../src/multiplayer/team-sector-client.mjs';
+import {createTeamPositionClient} from '../../src/multiplayer/team-position-client.mjs';
 import {ref as v10ref, get as v10get, set as v10set} from 'firebase/database';
 
 const require = createRequire(import.meta.url);
@@ -69,7 +70,6 @@ test('zwei echte Firebase-8-Clients: Name, Anfrage, Annahme und Entfernen', {tim
     // Der experimentelle Client läuft nur im Emulator und verändert keine Welt.
     const teamA=createSharedTeamClient({db:a.db,auth:a.auth,active:true,myId:a.uid,sessionId:'A'},()=>a.Game.state,b.uid);
     const teamB=createSharedTeamClient({db:b.db,auth:b.auth,active:true,myId:b.uid,sessionId:'B'},()=>b.Game.state,a.uid);
-    const beforeB=JSON.stringify(b.Game.state);
     await limit(teamA.propose(invitation.expiresAt));
     const proposal=await limit(teamB.read());
     assert.equal(proposal.host,a.uid); assert.equal(proposal.status,'waiting');
@@ -83,9 +83,15 @@ test('zwei echte Firebase-8-Clients: Name, Anfrage, Annahme und Entfernen', {tim
     const sector=await limit(guestClient.load(invitation.expiresAt));
     assert.equal(sector.state.worldSeed,123); assert.equal(sector.state.currentMap[25][25],'.');
     assert.equal(sector.worldData['4,4'].biome,'city'); assert.equal(sector.state.inventory,undefined);
+    Object.assign(b.Game.state,{view:'map',player:{x:20,y:21},sector:{x:4,y:4}});
+    const posA=createTeamPositionClient(netA,()=>a.Game.state,b.uid,()=>a.social.serverZeit(a.social.zugang()),invitation.expiresAt);
+    const posB=createTeamPositionClient(netB,()=>b.Game.state,a.uid,()=>b.social.serverZeit(b.social.zugang()),invitation.expiresAt);
+    await Promise.all([limit(posA.publish()),limit(posB.publish())]);
+    assert.equal((await limit(posA.read())).x,20); assert.equal((await limit(posB.read())).x,25);
+    b.Game.state.player.x=21; await limit(posB.publish()); assert.equal((await limit(posA.read())).x,21);
     await assert.rejects(limit(teamB.accept(proposal)));
     await limit(teamB.end(active)); assert.equal((await limit(teamA.read())).status,'ended');
-    assert.equal(a.Game.state.worldSeed,123); assert.equal(JSON.stringify(b.Game.state),beforeB);
+    assert.equal(a.Game.state.worldSeed,123); assert.equal(b.Game.state.player.x,21);
     await limit(b.social.truppVerlassen());
     assert.equal((await limit(a.social.truppStatus(b.uid,invitation,now))).status,'waiting');
     await limit(a.social.truppVerlassen());

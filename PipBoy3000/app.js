@@ -4955,6 +4955,21 @@
       ctx.restore();
     },
     drawOtherPlayers: function(ctx) {
+      const team = window.CoopTeamPresence;
+      if (team && team.isActive()) {
+        const p = team.getVisible();
+        if (p) {
+          ctx.save();
+          ctx.fillStyle = "#00ffff";
+          ctx.shadowColor = "#00ffff";
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(p.x * this.TILE + this.TILE / 2, p.y * this.TILE + this.TILE / 2, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        return;
+      }
       if (typeof Network === "undefined" || !Network.otherPlayers) return;
       for (let pid in Network.otherPlayers) {
         const p = Network.otherPlayers[pid];
