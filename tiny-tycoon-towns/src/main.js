@@ -2318,6 +2318,7 @@ function showSettings() {
       ${box('shadows', 'Gebäudeschatten')}
       ${box('dust', 'Staub beim Bauen')}
       ${box('walkers', 'Laufende Arbeiter')}
+      ${box('reduceMotion', 'Bewegung reduzieren (weniger Animation, auch wenn das Gerät es wünscht)')}
     </fieldset>
     <fieldset>
       <legend>Töne</legend>

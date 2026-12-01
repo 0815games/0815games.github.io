@@ -1672,3 +1672,15 @@ Ereignis ergänzt.
   - Gerätetest: Zuweisung im Spiel (TTT-0060), Fünf-Stufen-Anzeige in echter Stadt, Lohn-Abzug.
   - Balance-Entscheidung Stadtlevel 10 (Punkt 5, Nutzerentscheidung).
   - PR #605: Merge nur auf ausdrückliche Freigabe.
+
+### TTT-0111 – Fahrplan Punkt 5 (Korrektur) und Punkt 7 (Teil): Bewegung reduzieren
+- Zeit / Quelle: Nutzerauftrag „Weiter“.
+- Punkt 5 korrigiert: Die Entscheidung zu Stadtlevel 10 war schon mit TTT-0095 getroffen und vom Nutzer mit „Passt so.“ freigegeben (Fenster 10 bis 14 h, Restverstoß Riverlands, Karte 12, Seed 777, 14,3 h). Der Fahrplan führte den Punkt noch als offen. Stand TTT-0110: alle 60 Szenarien erreichen Stadtlevel 10.
+- Punkt 7, Teil „Bewegung reduzieren“:
+  - `src/settings.js`: neuer Schalter `reduceMotion` (Standard aus), in `normalizeSettings` gültig gehalten.
+  - `src/world/board.js`: Funktion `reducedMotion()` liest bei jedem Bild Systemwunsch und Schalter. Vorher wurde der Systemwunsch einmal beim Start gelesen, daher wirkt der Schalter jetzt sofort. Alle sieben Stellen umgestellt.
+  - `src/main.js`: Checkbox „Bewegung reduzieren (weniger Animation, auch wenn das Gerät es wünscht)“ im Einstellungsdialog.
+  - `tests/settings.test.mjs`: neuer Test (Standard aus, Wahrheitswert, ungültige Werte fallen auf Standard). Test „speichern und wieder laden“ um den neuen Schlüssel ergänzt.
+- Prüfungen: `npm test` 222 pass, 0 fail (vorher 221, +1 neu). `node --check` für board.js und main.js ok. `node scripts/patch.mjs check --fast`: „Kein Fehler“.
+- Grenzen: Der Dialog und der Schalter sind nicht im Browser geprüft (Anmeldung nicht erreichbar). Die Gleichheit der sieben Stellen ist per Suche belegt, nicht per Lauf im Spiel.
+- Offen in Punkt 7: Sprache DE/EN und Zahlenformat.

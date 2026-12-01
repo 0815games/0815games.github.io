@@ -34,7 +34,7 @@ test('Speicher kaputt oder leer ergibt Standard, ohne Absturz', () => {
 test('speichern und wieder laden ergibt dasselbe', () => {
   const store = memStore();
   saveSettings(store, { fps: 60, water: false, trees: true, shadows: false, dust: true, volume: 20 });
-  assert.deepEqual(loadSettings(store), { fps: 60, water: false, trees: true, shadows: false, dust: true, volume: 20, walkers: true });
+  assert.deepEqual(loadSettings(store), { fps: 60, water: false, trees: true, shadows: false, dust: true, volume: 20, walkers: true, reduceMotion: false });
 });
 
 test('Laufende Arbeiter sind standardmäßig an und lassen sich abschalten', () => {
@@ -53,4 +53,10 @@ test('Lautstärke 0 bis 100 ganzzahlig, sonst Standard', () => {
 
 test('Effekt-Flags spiegeln die Einstellungen', () => {
   assert.deepEqual(fancyFlags({ ...DEFAULT_SETTINGS, shadows: false }), { water: true, trees: true, shadows: false, dust: true, walkers: true });
+});
+
+test('Bewegung reduzieren ist standardmäßig aus und wird als echter Wahrheitswert gespeichert', () => {
+  assert.equal(DEFAULT_SETTINGS.reduceMotion, false);
+  assert.equal(normalizeSettings({ reduceMotion: true }).reduceMotion, true);
+  assert.equal(normalizeSettings({ reduceMotion: 'ja' }).reduceMotion, false);
 });
