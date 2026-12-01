@@ -43,8 +43,8 @@ function setup(){
    else if(e.key==='Home'){e.preventDefault();tabs[0]?.focus();}
    else if(e.key==='End'){e.preventDefault();tabs[tabs.length-1]?.focus();}
   });
-  const syncAria=()=>tabButtons().forEach(t=>{const on=t.classList.contains('active')||t.getAttribute('aria-selected')==='true';t.setAttribute('aria-selected',on?'true':'false');});
-  new MutationObserver(syncAria).observe(tablist,{attributes:true,subtree:true,attributeFilter:['class','aria-selected']});syncAria();
+  const syncAria=()=>tabButtons().forEach(t=>{const on=t.classList.contains('active')||t.getAttribute('aria-selected')==='true';const next=on?'true':'false';if(t.getAttribute('aria-selected')!==next)t.setAttribute('aria-selected',next);});
+  new MutationObserver(syncAria).observe(tablist,{attributes:true,subtree:true,attributeFilter:['class']});syncAria();
  }
  document.addEventListener('click',e=>{if(e.target.closest('.item')){const index=Array.from(el('items').children).indexOf(e.target.closest('.item'));queueMicrotask(()=>{if(menu){const items=Array.from(el('items').children);items[Math.min(index,items.length-1)]?.focus();}});}else if(menu&&!e.target.closest('aside,nav,.item,.slot-box,#combat,.screen,header,.iteminfo,dialog,.toast,.skill-node,.equip-slot-box')){menu=false;stage.focus();}},true);
  function moveFocus(list,dx,dy,columns=1){
