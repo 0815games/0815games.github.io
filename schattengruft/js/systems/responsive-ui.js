@@ -39,7 +39,7 @@ function setup(){
   const grid=document.getElementById('slots-grid');if(grid){const label=touch?'Reckenliste: Tippe auf Spielen oder einen freien Reckenplatz.':'Reckenliste: Pfeiltasten zum Auswählen, Enter zum Bestätigen';if(grid.getAttribute('aria-label')!==label)grid.setAttribute('aria-label',label);}
   document.querySelectorAll('.btn-unequip').forEach(button=>{if(button.textContent!=='×')button.textContent='×';button.setAttribute('aria-label','Gegenstand ablegen');button.title='Gegenstand ablegen';});
  }
- function schedule(){if(!pending){pending=true;queueMicrotask(refresh);}}
+ function schedule(){if(!pending){pending=true;setTimeout(refresh,0);}}
  function mode(next){if(touch!==next){touch=next;schedule();}}
  media.addEventListener('change',event=>mode(event.matches));
  window.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')mode(true);else if(event.pointerType==='mouse')mode(false);},{capture:true,passive:true});
