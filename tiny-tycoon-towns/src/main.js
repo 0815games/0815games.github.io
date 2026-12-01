@@ -1388,6 +1388,8 @@ function buildingDetails(b, x, y) {
     const rate = ratePerMin(state, x, y, data) * staffFactor(wfNow.byProducer[keyOf(x, y)] ?? 0, cfg.workSlots, cfg) * satisfactionFactor(wfNow.satisfaction ?? 1, cfg);
     html += `<p>Produktion: <strong>${fmtRate(rate)} ${esc(data.resources[def.resource].name.de)} / min</strong></p>`;
     html += `<p class="small">Faktor ${multiplierText(m)} (Biom, Stadtlevel, Gelände, Nachbarn)</p>`;
+    const satPct = Math.round(wfNow.satisfaction * 100);
+    html += `<p class="small">Zufriedenheit der Bewohner: <strong>${satPct} %</strong>${satPct < 100 ? ' · Ohne Arbeit sinkt die Produktion bis 25 %.' : ''}</p>`;
     if (!def.perField && b.level < def.maxLevel) {
       const staff = staffFactor(staffing(state, data).byProducer[keyOf(x, y)] ?? 0, cfg.workSlots, cfg);
       const next = ratePerMinAtLevel(state, x, y, data, b.level + 1) * staff;

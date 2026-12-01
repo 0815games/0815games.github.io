@@ -1723,3 +1723,9 @@ Ereignis ergänzt.
 - Simulation mit 0,25 (siehe TTT-0112): 1 Verstoß wie Basis, Meilensteine unverändert. Mittlerer Gesamtertrag −0,6 %, Spanne −9,3 % bis +3,3 %. Wirkung im Spiel also gering.
 - Tests: `npm test` 224 pass, 0 fail, Exit 0. `check --fast` ohne Fehler.
 - Noch nicht: Anzeige der Zufriedenheit im Dialog, Prüfung im Browser (Anmeldung nötig).
+
+### TTT-0113 – Zufriedenheit im Gebäudedialog anzeigen
+- Änderung: `src/main.js` zeigt bei Produzenten „Zufriedenheit der Bewohner: X %“ unter dem Produktionsfaktor. Bei unter 100 % folgt der Hinweis, dass die Produktion ohne Arbeit bis 25 % sinkt.
+- Nutzt dieselbe Rechnung wie die Produktion (`staffing(...).satisfaction`).
+- Prüfungen: `npm test` 224 pass, 0 fail. `node --check src/main.js` ok. `check --fast` ohne Fehler.
+- Nicht geprüft: Anzeige im Browser (Anmeldung in der Sandbox nicht erreichbar).
