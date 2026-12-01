@@ -1619,3 +1619,21 @@ Ereignis ergänzt.
 - Das ist eine Freigabe der Balance-Abweichung vom Vorschlag 120/60, nicht die Freigabe der Zusammenführung.
 - PR #605 bleibt offen und ungemergt. Zusammenführung nur auf ausdrückliche Freigabe.
 - Noch offen: Browser-Sichtprüfung von Gerüst und Restzeit.
+
+### TTT-0108 – Fahrplan Punkte 1 und 2: Gerüst im Browser, Messung der Renderzeit (Welle unverändert `20261129-bauz2`)
+
+- Zeit / Quelle: Nutzerauftrag „Oke los“ zu Punkt 1 und 2 des Entwicklungsplans (ROADMAP „Neu: Entwicklungsplan Verbesserungen“).
+- Block / Ziel: Punkt 1 (Bauzeit prüfen), Punkt 2 (Ruckel- und Akku-Messung). Keine Codeänderung an Spiel oder Grafik.
+- Branch / Basis: `arena/ee3f405a-0815games-github-io`, PR #605.
+- Prüfung Punkt 1 (Browser, Chromium 131 headless, Testseite mit echten Modulen `renderWorld`, `createTown`):
+  - Ein Feld im Bau zeigt das Baugerüst (braune Pfosten und Querbalken). Dasselbe Feld fertig zeigt es nicht. Pixel-Vergleich: Änderung nur im Bereich des Feldes.
+  - Nicht geprüft: Restzeit „Im Bau · noch m:ss min“ im Gebäudedialog. Der Dialog braucht die Anmeldung, die in der Sandbox nicht erreichbar ist (Firebase). Bleibt offen für ein Gerät.
+  - Konsolenfehler: keine.
+- Prüfung Punkt 2 (Renderzeit, gleiche Testseite, 60 Bilder je Fall, Zoom 1,6):
+  - Alle Effekte an: rund 6,7 bis 7,0 ms je Bild.
+  - Effekte aus: rund 8,4 bis 8,7 ms je Bild.
+  - Bewertung: **nicht aussagekräftig**. Die Sandbox hat keine GPU, die Reihenfolge der Läufe verzerrt, und die Zahlen sind kein Budget für Handys. Ein Budget lässt sich erst auf Geräten festlegen. Zählwerk `scripts/bench-render.mjs` liefert weiter Zeichenbefehle je Bild (14.167 bei Karte 10, Zoom 1).
+- Offen:
+  - Gerätemessung: Restzeit-Anzeige, Bildrate mit und ohne Effekte, Akkuverbrauch über 10 Minuten.
+  - Entscheidung über das Budget nach der Gerätemessung.
+  - PR #605: Merge nur auf ausdrückliche Freigabe.

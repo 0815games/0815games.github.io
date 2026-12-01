@@ -48,8 +48,8 @@ Zuständig: **N** = Nutzer (Geräte, Konsole, Entscheidungen), **A** = Agent (Co
 
 Reihenfolge: 1 und 2 zuerst (sichtbare Grafik mit Messung), dann 3 und 4. Die Punkte 5 bis 10 sind unabhängig voneinander.
 
-1. **[N/A]** Bauzeit abschließen (Grafik, Schritt 2). Browser-Sichtprüfung von Gerüst und Restzeit im Gebäudedialog. Danach Entscheidung zum Merge von PR #605. Balance steht auf 60 s / 0 s (TTT-0107).
-2. **[A]** Ruckel- und Akku-Messung. `scripts/bench-render.mjs` um Bilder pro Sekunde und Zeit je Bild erweitern, bei jeder Grafikänderung laufen lassen. Budget festlegen (Vorschlag: unter 8 ms je Bild auf einem Mittelklasse-Handy). Ohne Zahlen keine Aussage zu „nicht ruckeln“.
+1. **[N/A]** Bauzeit abschließen (Grafik, Schritt 2). Gerüst im Browser geprüft (TTT-0108). Offen: Restzeit im Gebäudedialog braucht Anmeldung, also Gerätetest. Danach Entscheidung zum Merge von PR #605. Balance steht auf 60 s / 0 s (TTT-0107).
+2. **[A]** Ruckel- und Akku-Messung. Stand TTT-0108: Messung im Browser ohne GPU nicht aussagekräftig (rund 7 ms mit Effekten, 8,5 ms ohne, Reihenfolge verzerrt). Budget erst nach Gerätemessung. `scripts/bench-render.mjs` um Bilder pro Sekunde und Zeit je Bild erweitern, bei jeder Grafikänderung laufen lassen. Budget festlegen (Vorschlag: unter 8 ms je Bild auf einem Mittelklasse-Handy). Ohne Zahlen keine Aussage zu „nicht ruckeln“.
 3. **[A]** Gebäudedetail (Grafik, Schritt 3). Stufe, Produktion je Stunde, Arbeiter, Bauzeit und Aufwertungskosten übersichtlich im Dialog.
 4. **[A]** Siedlungen im Browser prüfen (TTT-0058 bis TTT-0061). Balance-Simulation mit Siedlungen, danach Gerätetest.
 5. **[N]** Stadtlevel 10: Bot bleibt ab Stadtlevel 9 stehen, weil das Gitter voll ist. Entscheidung: mehr Platz, günstigere Ausbauten oder niedrigere Schwelle (siehe Jetzt 5).
