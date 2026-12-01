@@ -1717,3 +1717,9 @@ Ereignis ergänzt.
   - Gesamtertrag je Szenario: Mittel −0,6 %, Spanne −9,3 % bis +3,3 %. Die Pluswerte entstehen, weil der Bot sich anders entscheidet, sobald die Produktion sich ändert. Die Wirkung ist im Schnitt klein, weil der Bot die Bewohner fast alle beschäftigt.
 - Befund: Mit der gewählten Formel bleibt die Wirkung praktisch aus. Bis 25 % wäre in der Simulation kaum spürbar. Der Schalter ist derzeit 0 und bleibt es bis zur Entscheidung.
 - Offen: Entscheidung, ob die Formel schärfer sein soll (z. B. Unzufriedenheit durch fehlende Nähe oder Ruhe) oder ob 0 bleibt. Keine Anzeige der Zufriedenheit im Dialog.
+
+### Ereignis-Nachtrag zu TTT-0112 (Entscheidung des Nutzers)
+- Auswahl „So aktivieren“: Zufriedenheit = Anteil beschäftigter Bewohner, Wirkung bis 25 % weniger Produktion (`maxProductionPenalty` = 0,25 in `data/economy.json`).
+- Simulation mit 0,25 (siehe TTT-0112): 1 Verstoß wie Basis, Meilensteine unverändert. Mittlerer Gesamtertrag −0,6 %, Spanne −9,3 % bis +3,3 %. Wirkung im Spiel also gering.
+- Tests: `npm test` 224 pass, 0 fail, Exit 0. `check --fast` ohne Fehler.
+- Noch nicht: Anzeige der Zufriedenheit im Dialog, Prüfung im Browser (Anmeldung nötig).

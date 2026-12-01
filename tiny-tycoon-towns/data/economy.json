@@ -106,7 +106,7 @@
     "unstaffedFactor": 1,
     "staffBonus": 0.25,
     "satisfaction": {
-      "maxProductionPenalty": 0
+      "maxProductionPenalty": 0.25
     },
     "stages": [
       {
