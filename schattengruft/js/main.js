@@ -24,6 +24,7 @@ import { escapeHtml } from './core/escape.js';
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('Service Worker:',err))})}
 
 function boot(){
+window.__rpgBootStarted=true;
 try{
 const map=new WorldMap();const gfx=new Renderer('stage');const phases=createPhaseController();let selectedClass='warrior';let authMode='login';let targetSlotIndex=0;let allSlots=[null,null,null,null];const el=id=>document.getElementById(id);document.title=`Chroniken der Schattengruft – ${VERSION_LABEL}`;document.querySelectorAll('[data-version]').forEach(n=>n.textContent=VERSION_LABEL);const intro=el('intro-screen'),introBar=el('intro-bar'),loginScreen=el('login-screen');let introProgress=0,introFinished=false;
 function updateMusicButtons(){document.querySelectorAll('[data-music-toggle]').forEach(b=>b.textContent=sound.musicMuted?'🔇':'🎵');const h=el('sound');if(h)h.textContent=sound.musicMuted?'🔇':'🎵'}
