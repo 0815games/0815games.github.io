@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [KISTEN-LABOR] Atomaren, sitzungsgebundenen Kistenclaim mit Wiederholungsbeleg und Konkurrenztests vorbereitet. Keine Itemvergabe, kein Spielfeature und kein produktives Backend.
 - [GASTWELT-LABOR] Abbruch nach bestätigtem Heimat-Save auch vor der Karteninstallation prüfen; bei geändertem Spielstand oder Sitzungswechsel bleiben alle Sperren bestehen.
 - [GASTWELT-LABOR] Nach abgebrochenem Eintritt kann der bestätigte Heimatstand unter beibehaltenen Sperren wiederhergestellt werden; keine automatische Freigabe und noch nicht spielbar.
 - [GASTWELT-LABOR] Truppstatus bei gesperrtem Eintritt vor und nach Karteninstallation erneut prüfen; Abbruch und sichere Sperren am Spielkern getestet. Noch nicht für Spieler aktiviert.

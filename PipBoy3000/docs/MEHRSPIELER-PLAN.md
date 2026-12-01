@@ -265,7 +265,15 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       pausierte Browsertimer sind durch diesen Watchdog nicht abgesichert.
       Gemeinsame Weltänderungen einschließlich Kisten atomar synchronisieren;
       Race zweier Öffnungen, voller Rucksack und Verbindungsfehler ohne Verlust
-      oder doppelte Vergabe behandeln.
+      oder doppelte Vergabe behandeln. `team-chest-service.mjs` modelliert einen
+      atomaren Kistenclaim samt sitzungsgebundenem Wiederholungsbeleg in einer
+      serverseitig vorbereiteten Heimatwelt; Konkurrenz, Truppwiderruf und
+      verlorene Antwort sind im Labor getestet. Dies ist KEINE Itemvergabe und
+      keine spielbare Kiste: vertrauliches Inhalts-/Inventarprotokoll, volle
+      Rucksäcke, Weltbereitstellung, sichere Position, Spielintegration,
+      Produktionsbackend und robuste Wiederherstellung fehlen. Der Standort in
+      `players` ist manipulierbar und ausdrücklich kein Autoritätsnachweis;
+      Root-Transaktionen und unbeschränkte Journale sind nicht produktionstauglich.
 - [ ] Freiwilliges Verlassen, Host-Abbruch und Rückkehr in eigene Welt; Fortschritt
       des Gastes erhalten, aber Gastgeberkarte nicht in den Gast-Save kopieren.
 - [ ] Datenmodell, Zugriffsschutz, Last, veraltete Sitzungen und Wiederverbindung

@@ -7,6 +7,7 @@ import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testin
 import {ref,set,get,runTransaction,onValue} from 'firebase/database';
 import {applyTeamOperation,assertActiveTeam} from '../../src/multiplayer/team-authority.mjs';
 import {createEmulatorTeamBackend} from '../team-emulator-backend.mjs';
+import {createTeamChestService} from '../../src/multiplayer/team-chest-service.mjs';
 
 test('Simulierte Backend-Root-Transaktion bei parallelen Einladungen', {timeout:30000}, async()=>{
  const rules=await readFile(new URL('../database.rules.json',import.meta.url),'utf8');
@@ -73,4 +74,48 @@ test('Simulierte Backend-Root-Transaktion bei parallelen Einladungen', {timeout:
   await assertFails(get(ref(normal,'coopRequestLog')));
   await assertFails(set(ref(normal,'coopRequestLog/a'),{forged:true}));
  } finally { await env.cleanup(); }
+});
+
+test('Labor-Kistenclaim im RTDB-Emulator ist atomar und für Clients gesperrt',{timeout:30000},async()=>{
+ const rules=await readFile(new URL('../database.rules.json',import.meta.url),'utf8');
+ const env=await initializeTestEnvironment({projectId:'demo-pipboy',database:{host:'127.0.0.1',port:9000,rules}});
+ const now=Date.now(),teamId='a'.repeat(32),worldId='b'.repeat(32);
+ try {
+  await env.clearDatabase();
+  let initial={sessions:{a:{id:'aS'},b:{id:'bS'}},
+   players:Object.fromEntries(['a','b'].map(uid=>[uid,{_session:uid+'S',lastSeen:now-1,name:uid.toUpperCase(),sector:{x:1,y:2}}])),
+   saves:{a:{0:{playerName:'A'}},b:{0:{playerName:'B'}}},
+   experimentalFriendPairs:{a:{b:{status:'accepted'}}},
+   experimentalInvitations:{a:{b:{sender:'a',status:'accepted',expiresAt:now+60000}}}};
+  initial=applyTeamOperation(initial,{action:'create',id:teamId,guest:'b',slot:0,name:'A'},{uid:'a',session:'aS'},now);
+  initial=applyTeamOperation(initial,{action:'join',id:teamId,slot:0,name:'B'},{uid:'b',session:'bS'},now);
+  initial.coopWorldLab={[worldId]:{id:worldId,host:'a',hostSlot:0,hostName:'A',chests:{box:{state:'closed',sector:{x:1,y:2}}}}};
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const base=ref(ctx.database());await set(base,initial);let stop;
+   await new Promise((resolve,reject)=>{stop=onValue(base,snap=>{if(snap.val())resolve();},reject);});
+   try {
+    const transact=async update=>{
+     let error;
+     const result=await runTransaction(base,snapshot=>{error=null;try{return update(snapshot);}catch(e){error=e;return undefined;}},{applyLocally:false});
+     if (!result.committed && error) throw error;
+     return {committed:result.committed};
+    };
+    // Auth wird simuliert; echte Tokenprüfung ist hier nicht Gegenstand.
+    const service=createTeamChestService({verifyIdentity:async r=>r.identity,transact,now:()=>now});
+    const req=(uid,n)=>({identity:{uid,session:uid+'S'},operationId:n.repeat(32)});
+    const command={teamId,worldId,chestId:'box'};
+    const attempts=await Promise.allSettled([service.claim(req('a','1'),command),service.claim(req('b','2'),command)]);
+    assert.equal(attempts.filter(x=>x.status==='fulfilled').length,1);
+    const state=(await get(base)).val(),chest=state.coopWorldLab[worldId].chests.box;
+    assert.equal(chest.state,'claimed');assert.ok(['a','b'].includes(chest.claimedBy));
+    assert.equal(Object.keys(state.coopChestRequestLog).length,1);
+    const winner=chest.claimedBy;assert.equal((await service.claim(req(winner,winner==='a'?'1':'2'),command)).status,'claimed');
+   } finally {stop();}
+  });
+  const normal=env.authenticatedContext('a').database();
+  await assertFails(get(ref(normal,'coopWorldLab')));
+  await assertFails(set(ref(normal,`coopWorldLab/${worldId}/chests/box`),{state:'closed'}));
+  await assertFails(get(ref(normal,'coopChestRequestLog/a')));
+  await assertFails(set(ref(normal,'coopChestRequestLog/a'),{forged:true}));
+ } finally {await env.cleanup();}
 });
