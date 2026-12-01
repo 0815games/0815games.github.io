@@ -13,7 +13,7 @@ import {
 import { startConvoy } from './domain/convoys.js?v=20261129-bauz2';
 import { tradeFormHtml, convoyListHtml, previewFor } from './trade-ui.js?v=20261129-bauz2';
 import {
-  productionMultiplier, ratePerMin, buildCost, storageCap, classOf,
+  productionMultiplier, ratePerMin, ratePerMinAtLevel, buildCost, storageCap, classOf,
 } from './domain/economy.js?v=20261129-bauz2';
 import { keyOf, inBounds, isUnlocked, gridSize, sizeOf, hallOf, mapSizeFor, START_MAP } from './domain/grid.js?v=20261129-bauz2';
 import { merchantOffers, localDateKey } from './domain/merchant.js?v=20261129-bauz2';
@@ -1387,6 +1387,12 @@ function buildingDetails(b, x, y) {
     const rate = ratePerMin(state, x, y, data) * staffFactor(staffing(state, data).byProducer[keyOf(x, y)] ?? 0, cfg.workSlots, cfg);
     html += `<p>Produktion: <strong>${fmtRate(rate)} ${esc(data.resources[def.resource].name.de)} / min</strong></p>`;
     html += `<p class="small">Faktor ${multiplierText(m)} (Biom, Stadtlevel, Gelände, Nachbarn)</p>`;
+    if (!def.perField && b.level < def.maxLevel) {
+      const staff = staffFactor(staffing(state, data).byProducer[keyOf(x, y)] ?? 0, cfg.workSlots, cfg);
+      const next = ratePerMinAtLevel(state, x, y, data, b.level + 1) * staff;
+      const gain = next - rate;
+      html += `<p class="small">Nächste Stufe ${b.level + 1}: <strong>${fmtRate(next)} ${esc(data.resources[def.resource].name.de)} / min</strong> <span class="muted">(+${fmtRate(gain)})</span></p>`;
+    }
   } else {
     html += `<p class="small">${def.id === 'warehouse' ? 'Erhöht die Lagerkapazität um 250 je Stufe.' : 'Erhöht den Verkaufsdurchsatz um 40 pro Minute je Stufe.'}</p>`;
   }

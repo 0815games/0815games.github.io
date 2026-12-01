@@ -1637,3 +1637,21 @@ Ereignis ergänzt.
   - Gerätemessung: Restzeit-Anzeige, Bildrate mit und ohne Effekte, Akkuverbrauch über 10 Minuten.
   - Entscheidung über das Budget nach der Gerätemessung.
   - PR #605: Merge nur auf ausdrückliche Freigabe.
+
+### TTT-0109 – Fahrplan Punkt 3: Gebäudedetail, Vorschau der nächsten Stufe (Welle unverändert `20261129-bauz2`)
+
+- Zeit / Quelle: Nutzerauftrag „Weiter“, Punkt 3 des Entwicklungsplans.
+- Block / Ziel: Gebäudedialog zeigt bei Produzenten, was die nächste Stufe bringt.
+- Branch / Basis: `arena/ee3f405a-0815games-github-io`, PR #605.
+- Änderungen / Dateien:
+  - `src/domain/economy.js`: neue Funktion `ratePerMinAtLevel(state, x, y, data, level)`. Rechnet die Rate einer Stufe, ohne den Spielstand zu ändern.
+  - `src/main.js`: `buildingDetails` zeigt „Nächste Stufe N: X Einheit / min (+Y)“ bei Produzenten ohne Feldsystem, die nicht auf Maximalstufe sind. Zuteilung der Arbeiter wird berücksichtigt. Import in der bestehenden economy-Zeile.
+  - `tests/building-detail.test.mjs` (neu, 3 Tests): Vorschau gleich echter Rate der Stufe, Spielstand unverändert, leeres Feld ergibt 0.
+- Abweichung vom Fahrplan: Der Fahrplan nannte „Produktion je Stunde“. Der Dialog zeigt weiter je Minute, wie bisher, damit die Zahlen zu den übrigen Anzeigen passen.
+- Nicht enthalten: Aufwertungskosten sind schon sichtbar. Farmen zeigen keine Vorschau, weil ihre Leistung über Felder läuft und nicht über die Stufe.
+- Prüfungen:
+  - `npm test`: 221 Tests, 221 pass, 0 fail, Exit-Code 0 (vorher 218, +3 neu).
+  - `node scripts/patch.mjs check --fast`: „Kein Fehler“.
+  - Bissfestigkeit: Vorschau absichtlich auf die aktuelle Stufe gesetzt. Test 13 („next-level preview equals the real rate“) wird rot. Nach Rückbau wieder grün.
+- Nachweisgrad: Unit-Test. Der Dialog selbst ist im Browser nicht geprüft, weil die Anmeldung in der Sandbox nicht erreichbar ist (wie bei TTT-0108).
+- Offen: Sichtprüfung der Zeile im Dialog auf einem Gerät. Die Versionsnummer ist nicht erhöht, die Änderung gehört zum offenen PR #605.
