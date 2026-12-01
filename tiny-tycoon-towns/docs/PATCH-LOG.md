@@ -1613,3 +1613,9 @@ Ereignis ergänzt.
 - Ergebnis: Oberhalb von 60 s verletzt die erste Stufe den Korridor. Ein Mittelweg mit Bauzeit für die erste Stufe liegt in der Simulation nicht vor. Konfiguration bleibt `placeSec: 60`, `upgradeSecPerLevel: 0`. Keine Änderung der Daten in diesem Schritt.
 - Hinweis zum Repo-Stand: Der lokale Branch wurde auf den Remote-Stand `3b42ad1` (PR #605) gesetzt. Der Arbeitsbaum war identisch, es gab keinen Datenverlust.
 - Offen: Freigabe des Nutzers für 60/0 (Standard) oder bewusste Abweichung von der Balance.
+
+### Ereignis-Nachtrag zu TTT-0107 (Entscheidung des Nutzers)
+- Der Nutzer hat Option 1 gewählt: Bauzeit bleibt bei 60 s für die erste Stufe und 0 s je Aufwertung (`placeSec: 60`, `upgradeSecPerLevel: 0`).
+- Das ist eine Freigabe der Balance-Abweichung vom Vorschlag 120/60, nicht die Freigabe der Zusammenführung.
+- PR #605 bleibt offen und ungemergt. Zusammenführung nur auf ausdrückliche Freigabe.
+- Noch offen: Browser-Sichtprüfung von Gerüst und Restzeit.
