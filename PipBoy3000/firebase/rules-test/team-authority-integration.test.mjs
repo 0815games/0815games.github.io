@@ -6,6 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testing';
 import {ref,set,get,runTransaction,onValue} from 'firebase/database';
 import {applyTeamOperation,assertActiveTeam} from '../../src/multiplayer/team-authority.mjs';
+import {createEmulatorTeamBackend} from '../team-emulator-backend.mjs';
 
 test('Simulierte Backend-Root-Transaktion bei parallelen Einladungen', {timeout:30000}, async()=>{
  const rules=await readFile(new URL('../database.rules.json',import.meta.url),'utf8');
@@ -38,11 +39,38 @@ test('Simulierte Backend-Root-Transaktion bei parallelen Einladungen', {timeout:
     {uid:team.guest,session:team.guest+'S'},now),{applyLocally:false});
    assert.equal(joined.committed,true);
    assert.equal(assertActiveTeam(joined.snapshot.val(),id,{uid:'a',session:'aS'},now).guest,team.guest);
+   const ended=await runTransaction(base,current=>applyTeamOperation(current,{action:'leave',id},
+    {uid:'a',session:'aS'},now),{applyLocally:false});
+   assert.equal(ended.committed,true);
+   const after=(await get(base)).val();
+   assert.equal(after.coopAuthority.usedIds[id],true);
+   assert.throws(()=>applyTeamOperation(after,{action:'create',id,guest:team.guest,slot:0,name:'A'},
+    {uid:'a',session:'aS'},now),/Trupp-ID/);
+   const nextId=id==='T'?'U':'T';
+   const reopened=await runTransaction(base,current=>applyTeamOperation(current,
+    {action:'create',id:nextId,guest:team.guest,slot:0,name:'A'}, {uid:'a',session:'aS'},now),{applyLocally:false});
+   assert.equal(reopened.committed,true);
+   assert.throws(()=>applyTeamOperation(reopened.snapshot.val(),{action:'leave',id},{uid:'a',session:'aS'},now));
    stop();
+   // Echter RTDB-Emulator, aber Sicherheitsregeln hier bewusst deaktiviert und
+   // Tokenprüfung simuliert. Kein Admin-Auth- oder Produktionsnachweis.
+   await set(base,initial);
+   const backend=createEmulatorTeamBackend({db,sdk:{ref,get,onValue,runTransaction},now:()=>now,
+    auth:{verifyIdToken:async(token,revoked)=>{assert.equal(revoked,true);if(!['a','b'].includes(token))throw Error('invalid');return {uid:token};}}});
+   const req=(uid,operationId)=>({token:uid,session:uid+'S',operationId});
+   const first=await backend.create(req('a','a'.repeat(32)),{guest:'b',slot:0,name:'A'});
+   await backend.join(req('b','b'.repeat(32)),{id:first.id,slot:0,name:'B'});
+   assert.deepEqual(await backend.readActive(req('a'),first.id),{id:first.id,status:'active',host:'a',until:now+60000});
+   await backend.leave(req('a','c'.repeat(32)),{id:first.id});
+   const missing=req('a','d'.repeat(32)), input={guest:'b',slot:0,name:'A'};
+   assert.deepEqual(await backend.resolveOutcome(missing,'create',input),{status:'cancelled'});
+   await assert.rejects(backend.create(missing,input),/anders verwendet/);
   });
   // Normale Clients haben keinerlei Zugriff auf den experimentellen Knoten.
   const normal=env.authenticatedContext('a').database();
   await assertFails(get(ref(normal,'coopAuthority')));
   await assertFails(set(ref(normal,'coopAuthority'),{}));
+  await assertFails(get(ref(normal,'coopRequestLog')));
+  await assertFails(set(ref(normal,'coopRequestLog/a'),{forged:true}));
  } finally { await env.cleanup(); }
 });

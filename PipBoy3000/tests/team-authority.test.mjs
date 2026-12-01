@@ -31,7 +31,7 @@ test('Verlassen entfernt beide Bindungen; Fremde und verdrängte Sitzungen dürf
  const taken=structuredClone(active); taken.sessions.b.id='bNew';
  assert.throws(()=>apply(taken,{action:'leave',id:'T'},actor('b'),now),/Sitzung ungültig/);
  const released=apply(active,{action:'leave',id:'T'},actor('b'),now);
- assert.deepEqual(released.coopAuthority,{teams:{},byAccount:{}}); assert.equal(active.coopAuthority.teams.T.state,'active');
+ assert.deepEqual(released.coopAuthority,{teams:{},byAccount:{},usedIds:{T:true}}); assert.equal(active.coopAuthority.teams.T.state,'active');
 });
 test('Abgelaufene Bindungen atomar räumen, inkonsistente Daten verweigern',()=>{
  const old=create(root()); const future=now+60001;
@@ -56,4 +56,28 @@ test('Nur Gastgeber mit bestätigter Einladung kann eröffnen; Parameter fail-cl
  assert.throws(()=>apply(root(),{action:'create',id:'T',guest:'a',slot:0,name:'A'},actor('a'),now));
  assert.throws(()=>apply(root(),{action:'create',id:'T',guest:'b',slot:1,name:'A'},actor('a'),now));
  assert.throws(()=>apply(root(),{action:'create',id:'T',guest:'b',slot:0,name:'A'},actor('a'),NaN));
+});
+
+test('Truppgeneration bleibt nach Ende belegt und schützt neuen Trupp vor alten Aktionen',()=>{
+ const active=join(create(root()));
+ const ended=apply(active,{action:'leave',id:'T'},actor('a'),now);
+ assert.throws(()=>create(ended,'T'),/Trupp-ID/);
+ // Firebase lässt leere Maps weg; das verbrauchte ID-Register bleibt bestehen.
+ delete ended.coopAuthority.teams; delete ended.coopAuthority.byAccount;
+ const next=join(create(ended,'U'),'U');
+ assert.throws(()=>apply(next,{action:'leave',id:'T'},actor('a'),now));
+ assert.throws(()=>apply(next,{action:'join',id:'T',slot:0,name:'B'},actor('b'),now));
+ assert.equal(next.coopAuthority.teams.U.state,'active');
+ assert.deepEqual(next.coopAuthority.usedIds,{T:true,U:true});
+});
+
+test('Abgelaufene Generation bleibt nach automatischer Bereinigung gesperrt',()=>{
+ const old=create(root()); const future=now+60001;
+ old.players.a.lastSeen=future-1;old.players.c.lastSeen=future-1;old.experimentalInvitations.a.c.expiresAt=future+60000;
+ const newTeam=apply(old,{action:'create',id:'U',guest:'c',slot:0,name:'A'},actor('a'),future);
+ assert.equal(newTeam.coopAuthority.usedIds.T,true);
+ assert.throws(()=>apply(newTeam,{action:'create',id:'T',guest:'b',slot:0,name:'A'},actor('a'),future),/Trupp-ID/);
+ const broken=structuredClone(newTeam); delete broken.coopAuthority.usedIds;
+ assert.throws(()=>apply(broken,{action:'leave',id:'U'},actor('a'),future),/Truppverzeichnis/);
+ assert.throws(()=>access(broken,'U',actor('a'),future));
 });

@@ -94,11 +94,11 @@ export const PROTECTED_FILES = Object.freeze([
 // ueberschrieben - und ein Bump, der `app.js` umschreibt, macht aus einem
 // 490-kB-Buendel eine Datei, die niemand mehr nachvollziehen kann.
 //
-// Deshalb: bump schreibt `shell/Version` und `package.json`, danach laeuft
+// Deshalb: bump schreibt `shell/Version`, `package.json` und den Lockfile, danach laeuft
 // `node build.mjs` und erzeugt `index.html`, `build.json`, `Version` neu.
 // `check` prueft anschliessend BEIDE Seiten - Quelle und Artefakt.
 const SCHREIB_DATEIEN = new Set([
-  'shell/Version', 'package.json', 'shell/index.html',
+  'shell/Version', 'package.json', 'package-lock.json', 'shell/index.html',
   'src/ui/ui_patch_notes.js', 'docs/change.log'
 ]);
 

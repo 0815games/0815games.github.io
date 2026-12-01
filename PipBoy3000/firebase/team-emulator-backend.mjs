@@ -1,0 +1,61 @@
+// NUR EMULATOR-LABOR: kein HTTP-Endpunkt, nicht im Spiel aktiviert und nicht
+// für Produktion geeignet. Root-Transaktionen lesen/schreiben die GESAMTE DB;
+// Latenz, Last, Retry und ein unbegrenztes Journal verbieten eine Freigabe.
+// Die SDK-Funktionen kommen vom Firebase-v9/v10-Database-Modul; die
+// Identitätsprüfung kommt von Firebase Admin Auth auf dem vertrauenswürdigen
+// Server. Niemals Admin-Zugangsdaten an den Browser ausliefern.
+import {createTeamService} from '../src/multiplayer/team-service.mjs';
+
+export function createEmulatorTeamBackend({db,sdk,auth,now=Date.now,maxBytes=1024*1024}) {
+    if (!db || !sdk || ['ref','onValue','runTransaction','get'].some(k=>typeof sdk[k]!=='function') ||
+        !auth || typeof auth.verifyIdToken!=='function' || typeof now!=='function' ||
+        !Number.isInteger(maxBytes) || maxBytes<1024 || maxBytes>4*1024*1024)
+        throw new Error('Emulator-Backend unvollständig.');
+    const root=sdk.ref(db);
+    let url;
+    try {url=new URL(root.toString());} catch {throw new Error('Nur lokaler Firebase-Emulator erlaubt.');}
+    // Harte Sperre gegen echte Firebase-Projekte. Kein Umschalter, mit dem
+    // dieser experimentelle Root-Adapter produktiv geöffnet werden könnte.
+    if (url.protocol!=='http:' || !['localhost','127.0.0.1','[::1]'].includes(url.hostname) || !url.port)
+        throw new Error('Nur lokaler Firebase-Emulator erlaubt.');
+    const withinLimit=value=>{
+        if (!value || typeof value!=='object' || Array.isArray(value)) throw new Error('Root-Snapshot fehlt.');
+        if (Buffer.byteLength(JSON.stringify(value),'utf8')>maxBytes) throw new Error('Emulator-Snapshot zu groß.');
+        return value;
+    };
+    async function withListener(work){
+        // Aktiver Listener hält Root im lokalen Firebase-Cache, bevor eine
+        // Transaktion zum ersten Mal aufgerufen wird. SDK-Fehler brechen ab.
+        let stop;
+        try {
+            await new Promise((resolve,reject)=>{stop=sdk.onValue(root,()=>resolve(),reject);});
+            return await work();
+        } finally {if(typeof stop==='function')stop();}
+    }
+    const transact=update=>withListener(async()=>{
+        let cause=null;
+        const result=await sdk.runTransaction(root,snapshot=>{
+            // Firebase kann den Callback mit einem neuen Snapshot wiederholen.
+            // Nie auf ein vorheriges Prüfergebnis zurückgreifen.
+            cause=null;
+            try {return withinLimit(update(withinLimit(snapshot)));}
+            catch(error) {cause=error;return undefined;}
+        },{applyLocally:false});
+        if (!result?.committed && cause) throw cause;
+        return {committed:result?.committed===true};
+    });
+    const readSnapshot=()=>withListener(async()=>withinLimit((await sdk.get(root)).val()));
+    const verifyIdentity=async request=>{
+        if (typeof request?.token!=='string' || !request.token || request.token.length>16384 ||
+            typeof request.session!=='string' || !/^[A-Za-z0-9_-]{1,128}$/.test(request.session))
+            throw new Error('Identität nicht bestätigt.');
+        let decoded;
+        try {decoded=await auth.verifyIdToken(request.token,true);} catch {throw new Error('Identität nicht bestätigt.');}
+        if (!decoded || typeof decoded.uid!=='string' || !/^[A-Za-z0-9_-]{1,128}$/.test(decoded.uid))
+            throw new Error('Identität nicht bestätigt.');
+        // session ist untrusted und wird vom Dienst im atomaren Snapshot
+        // gegen sessions/uid/id geprüft; kein clientseitiger UID-Parameter.
+        return {uid:decoded.uid,session:request.session};
+    };
+    return createTeamService({verifyIdentity,transact,readSnapshot,now});
+}

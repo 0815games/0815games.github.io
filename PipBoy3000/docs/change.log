@@ -1,6 +1,18 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [TRUPP-LABOR] Firebase-Root-Adapter für den lokalen Emulator vorbereitet; echte Projekt-URLs sind gesperrt. Kein Produktions-Backend und keine Spielfreigabe.
+- [TRUPP-LABOR] Wiederhergestellte Abschlüsse werden sitzungsgebunden in IndexedDB gespeichert und erst nach ausdrücklicher Quittierung entfernt; noch nicht im Spiel aktiv.
+- [TRUPP-LABOR] Atomare Abschlussschranke für ungewisse Vorgänge modelliert: entweder bestehende Bestätigung oder Sperrmarker gegen verspätete Ausführung. Noch kein bereitgestellter Dienst.
+- [TRUPP-LABOR] Rein lesende Ergebnisabfrage für Vorgänge aus einer früheren Login-Session vorbereitet; unbekannte Ergebnisse bleiben gesperrt und lösen keinen erneuten Befehl aus.
+- [TRUPP-LABOR] Lokale Netzwerk-Sitzungsbindung und eine prüfende Status-Momentaufnahme für den Dienst vorbereitet. Wiederaufnahme nach neuer Login-Session und ein echter Backend-Adapter fehlen weiterhin.
+- [TRUPP-LABOR] Bestätigte Vorgänge bleiben bis zur ausdrücklichen Quittierung lokal abrufbar; parallele und verspätete Antworten sind im Test abgesichert. Keine Spielfreigabe.
+- [TRUPP-LABOR] IndexedDB-Vorgangsspeicher für Reload und Wiederholung vorbereitet; Tests decken konkurrierende Tabs, Sitzungswechsel und verspätete Antworten ab. Noch nicht im Spiel aktiv.
+- [TRUPP-LABOR] Vorgangsregister für Wiederholungen nach verlorener Antwort modelliert; keine doppelte Trupperstellung und keine Verwechslung verschiedener Befehle. Speicherung und Client-Retry sind noch nicht produktiv.
+- [TRUPP-LABOR] Nicht deployten Dienstbaustein für serverseitige ID-Vergabe, Reservierung, Bestätigung und Verlassen ergänzt; Authentifizierung und atomarer Speicheradapter bleiben Voraussetzung.
+- [TRUPP-LABOR] Kryptografische Server-ID-Erzeugung vorbereitet; das Weltablaufmodell lehnt Status und Sektor einer anderen Generation ab. Firebase-Adapter und Regeln sind noch nicht daran gebunden.
+- [TRUPP-LABOR] Verwendete Trupp-IDs bleiben im Autoritätsmodell nach Ende und Ablauf gesperrt; alte Befehle können nicht auf einen neuen Modell-Trupp wirken. Keine Backend- oder Spielfreigabe.
+- [TRUPP-LABOR] Experimentellen Ablauf für Sektorladung, Weltwechsel, Positions-Poll, Rückkehr und Fehler-Recovery ergänzt; nur isoliert getestet und nicht im Spiel aktiviert.
 - [POSITION] Experimenteller Austausch und Kartendarstellung der Truppposition; Regeln, Ablauf und Darstellungsfilter vorbereitet, noch nicht im Spiel aktiviert.
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.

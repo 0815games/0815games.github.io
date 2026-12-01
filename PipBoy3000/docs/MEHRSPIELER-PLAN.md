@@ -153,7 +153,53 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Größe, Last, Retry-Verhalten, Zugriffsschutz, Zustellung, sichere Presence
       und echte Backend-Architektur sind vor Einbindung ungeklärt. Jede spätere
       Weltaktion muss ihre Berechtigung innerhalb derselben atomaren Grenze neu
-      prüfen; eine frühere Zusage ist kein dauerhafter Nachweis.
+      prüfen; eine frühere Zusage ist kein dauerhafter Nachweis. Im Modell bleibt
+      eine verwendete Trupp-ID nach Ende oder Ablauf im Tombstone-Register und
+      kann nicht wiederverwendet werden; alte Befehle treffen keinen neuen Trupp.
+      Das Register wächst unbegrenzt und ist ausdrücklich nur ein Labormodell;
+      `server-team-id.mjs` erzeugt testweise kryptografische 128-Bit-IDs auf
+      Node; `team-service.mjs` koordiniert im isolierten Test die serverseitige
+      ID-Vergabe und Truppbefehle über injizierte Identitätsprüfung, Uhr und
+      atomare Transaktion. Bei Retry werden Zeit und Snapshot erneut geprüft.
+      Ein experimentelles atomar mitgeschriebenes Vorgangsregister erkennt
+      wiederholte Befehle nach Antwortverlust und bindet sie an Account, Session
+      und Parameter; eine alte Antwort bestätigt keinen aktiven Trupp. Das ist
+      kein deployter Dienst: echte Authentifizierung und ein belastbarer atomarer
+      Produktionsadapter fehlen. `firebase/team-emulator-backend.mjs` adaptiert
+      den Dienst für Firebase-Root-Transaktionen im lokalen Emulator und weist
+      echte Firebase-URLs ausdrücklich ab. Er prüft Token über ein injiziertes
+      Admin-Auth-Interface; die Tests simulieren diese Prüfung. Emulator-Test,
+      Authentifizierung mit echter Admin-Implementierung und eine skalierbare
+      atomare Backend-Architektur sind noch nicht nachgewiesen. Der Root-Adapter
+      ist kein Produktionsweg. `team-command-outbox.mjs` speichert versuchsweise
+      einen sitzungsgebundenen Vorgang pro Account in IndexedDB; konkurrierende
+      Tabs werden beim Anlegen atomar abgefangen und verspätete Bestätigungen
+      löschen keine fremden neuen Vorgänge. Der Adapter ist nicht eingebunden;
+      `team-network-identity.mjs` bindet den Laborspeicher an UID, Netzwerk-
+      Session und Charakterreferenz und speichert nur einen Fingerabdruck. Der
+      reguläre Login erzeugt nach Reload eine neue Session: alte Vorgänge dürfen
+      deshalb nicht blind wiederholt werden. Eine testweise reine Abfrage kann
+      bestätigte Vorgänge desselben Accounts anhand vollständiger Parameter
+      finden; ein fehlender Eintrag bleibt ungewiss und gibt nichts frei. Eine
+      experimentelle atomare Abschlussschranke kann danach entweder das bereits
+      verbuchte Ergebnis zurückgeben oder einen Cancel-Tombstone setzen, der
+      verspätete Wiederholungen desselben Vorgangs abweist. Dies gilt nur bei
+      derselben atomaren Speichergrenze und dauerhaft erhaltenem Journal. Der
+      lokale Speicher kann den bestätigten Abschluss an die neue Sitzung binden,
+      atomar ablegen und nach ausdrücklicher Quittierung entfernen. Ein fremder,
+      veralteter oder widersprüchlicher Abschluss überschreibt keinen neuen
+      Vorgang. Echte Spielintegration, dauerhafte Weiterverarbeitung, Bereinigung
+      und sichere Wiederaufnahme sind weiterhin offen.
+      Browser-Speicherräumung und Auth-Transport sind ebenfalls offen. Bestätigte
+      Ergebnisse bleiben im Modell bis zur ausdrücklichen
+      Quittierung in IndexedDB und überstehen simulierten Reload; die Spiel-UI
+      muss die Weiterverarbeitung selbst dauerhaft absichern. Ein gespeichertes
+      Ergebnis beweist keinen aktiven Trupp. Das Serverregister wächst unbegrenzt
+      und darf nicht ohne Replay-Konzept
+      gelöscht werden. Eine Status-Momentaufnahme des Labordienstes prüft die
+      Autoritätsbedingungen neu, ist aber keine Autorisierung für spätere
+      Aktionen; der echte serverseitige Leseadapter fehlt. Die Bindung von Handshake, Sektor/Position und
+      Weltaktionen fehlt weiterhin.
 - [ ] Gastgeber-Welt als vorübergehende Spielumgebung laden. Die eigene Welt des
       Gastes, Seed, Sektor, Position, erkundete Felder, Kartenänderungen, Dungeon-
       und Lagerzustände gegen Überschreiben schützen. Absturz, Neuladen,
@@ -187,6 +233,14 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Kein Spielfluss aktiviert den Tracker; Intervall, Echtgeräte/Bandbreite,
       Weltwechsel bei Sektorwechsel sowie Truppgeneration und die sichere
       Verknüpfung der Truppautorisierung mit Darstellung sind weiterhin offen.
+      Der isolierte `team-world-runtime.mjs` koordiniert testweise Statusprüfung,
+      Sektorladung, Gastwechsel, Positions-Poll und Rückkehr sowie Quarantäne
+      und explizite Recovery bei Fehlern. Die Statuswerte werden nicht atomar
+      gelesen und sind kein Autorisierungsnachweis. Das Laufzeitmodell verlangt
+      inzwischen eine passende 128-Bit-Trupp-ID für Status und Sektor; die
+      existierenden Firebase-Clients und Regeln liefern und erzwingen diese
+      Kennung jedoch noch nicht. Kein Spielfluss aktiviert diesen Ablauf.
+      Ein hängender Netzwerkzugriff kann Rückkehr/Recovery weiterhin aufhalten.
       Gemeinsame Weltänderungen einschließlich Kisten atomar synchronisieren;
       Race zweier Öffnungen, voller Rucksack und Verbindungsfehler ohne Verlust
       oder doppelte Vergabe behandeln.
