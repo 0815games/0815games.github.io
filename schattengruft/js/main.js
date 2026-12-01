@@ -23,7 +23,8 @@ import { escapeHtml } from './core/escape.js';
 
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('Service Worker:',err))})}
 
-window.addEventListener('DOMContentLoaded',()=>{
+function boot(){
+try{
 const map=new WorldMap();const gfx=new Renderer('stage');const phases=createPhaseController();let selectedClass='warrior';let authMode='login';let targetSlotIndex=0;let allSlots=[null,null,null,null];const el=id=>document.getElementById(id);document.title=`Chroniken der Schattengruft – ${VERSION_LABEL}`;document.querySelectorAll('[data-version]').forEach(n=>n.textContent=VERSION_LABEL);const intro=el('intro-screen'),introBar=el('intro-bar'),loginScreen=el('login-screen');let introProgress=0,introFinished=false;
 function updateMusicButtons(){document.querySelectorAll('[data-music-toggle]').forEach(b=>b.textContent=sound.musicMuted?'🔇':'🎵');const h=el('sound');if(h)h.textContent=sound.musicMuted?'🔇':'🎵'}
 function finishIntro(){if(introFinished)return;introFinished=true;window.__rpgIntroDone=true;introBar.style.width='100%';sound.resume();sound.startMusic();setTimeout(()=>{intro.classList.add('hidden');loginScreen.classList.remove('hidden')},250)}
@@ -328,4 +329,15 @@ window.__rpg={move,interact,renderer:gfx};installDiscard({state,cloud,ITEMS,remo
 // 3D-Schalter im Spiel (systems/world3d-mode.js). Erst hier aufrufen, weil das
 // Modul window.__rpg und damit den Renderer braucht.
 import('./systems/world3d-mode.js').then(m=>m.autoInstall?.()).catch(error=>console.warn('3D-Modus:',error));
-});
+}catch(err){
+ console.error('Boot-Fehler:',err);
+ const intro=document.getElementById('intro-screen');
+ if(intro){
+  const msg=document.createElement('p');
+  msg.style.cssText='margin-top:12px;padding:8px 12px;background:#3a1212;border:1px solid #e57373;border-radius:8px;color:#ffcdd2;font:13px/1.4 system-ui;max-width:90vw;word-break:break-word';
+  msg.textContent='Startfehler: '+(err&&err.message?err.message:String(err));
+  intro.appendChild(msg);
+ }
+}
+}
+if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
