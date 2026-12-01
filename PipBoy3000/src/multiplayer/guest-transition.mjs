@@ -19,6 +19,7 @@ export class GuestTransition {
         Object.assign(this,{acquire,release,getState,installGuest,installHome,quarantine,saveBridge,reloadMarker,checkpointTimeoutMs,setTimer,clearTimer});
         this.session=new GuestSaveSession({flush,write,isCurrent});
         this.phase='new'; this.lock=null; this.home=null; this.quarantineError=null; this.bridgeToken=null; this.reloadToken=null; this.releasePending=false;
+        this.entryRollback=false;
     }
     checkpointFailed() {
         // Verspätete Fehler bereits vorhandener Checkpoints dürfen einen
@@ -60,6 +61,9 @@ export class GuestTransition {
             // installGuest darf ausschließlich die Laufzeit ändern und muss
             // bei Fehlern eine vollständige Wiederherstellung ermöglichen.
             await this.installGuest(host, captureHome(this.home));
+            // Nur nach vollständig bestätigter Installation und vor jeder
+            // Freigabe kann der ursprüngliche Stand ohne Gastfortschritt zurück.
+            this.entryRollback=true;
             this.session.checkCurrent();
             // Auch eine langwierige Installation darf keine veraltete
             // Truppbestätigung in eine Freigabe umwandeln.
@@ -68,6 +72,7 @@ export class GuestTransition {
             // unmittelbar nach dem Weltwechsel ohne Checkpoint verloren gehen.
             // Während der Freigabe ist die Session bereits aktiv, aber die
             // Eingabesicherung muss bis zur erfolgreichen Freigabe gelten.
+            this.entryRollback=false;
             this.phase='active'; this.releasePending=true;
             if (this.saveBridge) {
                 this.bridgeToken=this.saveBridge.attach(this);
@@ -84,6 +89,24 @@ export class GuestTransition {
             // wäre ein normales Autosave ein möglicher Datenverlust.
             this.phase='failed'; throw error;
         }
+    }
+    // Eng begrenzter Labor-Abbruch: Installation abgeschlossen, aber noch
+    // keinerlei Freigabe oder Gast-Checkpoint versucht. Der bestätigte
+    // Heimatstand wird ohne Übernahme des Gastzustands installiert. Auch nach
+    // erfolgreicher Installation bleiben beide Sperren bewusst bestehen:
+    // Timer, weitere Tabs und eine sichere Entsperrung sind noch nicht gelöst.
+    async restoreFailedEntry() {
+        if (this.phase!=='failed' || !this.lock || !this.entryRollback || this.session.phase!=='active')
+            throw new Error('Eintritt nicht wiederherstellbar.');
+        this.phase='restoring-entry';
+        try {
+            this.session.checkCurrent();
+            await this.installHome(captureHome(this.home));
+            this.entryRollback=false;
+            this.session.checkCurrent();
+            this.session.phase='closed';
+            this.phase='home-locked';
+        } catch (error) { this.phase='failed'; throw error; }
     }
     checkpoint() {
         if (this.phase !== 'active') throw new Error('Gastbetrieb nicht aktiv.');

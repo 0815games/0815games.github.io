@@ -140,3 +140,33 @@ test('Truppende beim Einbau der Gastwelt verhindert Runtime-Freigabe im echten S
  assert.ok(x.w.CoopInputGuard.isLocked());assert.ok(x.w.CoopSaveGuard.isLocked());
  assert.ok(x.saved.every(s=>s.value.worldSeed===101));x.dom.window.close();
 });
+
+test('Abgebrochener Eintritt stellt bestätigte Heimat wieder her und behält beide Sperren',async()=>{
+ const x=fixture(),original=clone(x.game.state),maps=clone(x.game.worldData);let checks=0;
+ await assert.rejects(x.transition.enter(x.host,async()=>++checks===1),/Truppprüfung/);
+ x.game.state.xp=999; // Unbeaufsichtigte Änderungen werden nicht als Gastfortschritt übernommen.
+ await x.transition.restoreFailedEntry();
+ assert.deepEqual(clone(x.game.state),original);assert.deepEqual(clone(x.game.worldData),maps);
+ assert.equal(x.transition.phase,'home-locked');assert.equal(x.swap.getPhase(),'home');
+ assert.ok(x.w.CoopInputGuard.isLocked());assert.ok(x.w.CoopSaveGuard.isLocked());
+ assert.ok(x.saved.every(s=>s.value.worldSeed===101 && s.value.xp===3));
+ await assert.rejects(x.transition.restoreFailedEntry(),/nicht wiederherstellbar/);x.dom.window.close();
+});
+
+test('Sitzungswechsel nach abgebrochenem Eintritt verhindert Heimatinstallation',async()=>{
+ const x=fixture();let checks=0;
+ await assert.rejects(x.transition.enter(x.host,async()=>++checks===1),/Truppprüfung/);
+ x.w.Network.sessionId='new';await assert.rejects(x.transition.restoreFailedEntry(),/Sitzung/);
+ assert.equal(x.game.state.worldSeed,202);assert.ok(x.w.CoopInputGuard.isLocked());assert.ok(x.w.CoopSaveGuard.isLocked());
+ x.dom.window.close();
+});
+
+test('Nicht abgeschlossene Installation und bereits freigegebene Gastwelt erlauben keinen Eintrittsrollback',async()=>{
+ const x=fixture();x.game.renderStaticMap=()=>{throw Error('render');};
+ await assert.rejects(x.transition.enter(x.host),/render/);
+ await assert.rejects(x.transition.restoreFailedEntry(),/nicht wiederherstellbar/);
+ assert.ok(x.w.CoopInputGuard.isLocked());x.dom.window.close();
+ const y=fixture();await y.transition.enter(y.host);
+ await assert.rejects(y.transition.restoreFailedEntry(),/nicht wiederherstellbar/);
+ await y.transition.leave();y.dom.window.close();
+});
