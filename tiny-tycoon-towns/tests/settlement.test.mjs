@@ -217,3 +217,19 @@ test('tutorial task upgrade: a building on level 2 or higher', () => {
   assert.equal(tutorialTaskDone(lvl2, 'upgrade'), true);
   assert.equal(tutorialTaskDone(hall, 'upgrade'), false, 'Rathaus zählt nicht');
 });
+
+import { townSatisfaction, satisfactionFactor } from '../src/domain/settlement.js';
+
+test('Zufriedenheit ist der Anteil beschäftigter Bewohner, ohne Bewohner 1', () => {
+  const houses = [{ key: 'a', pop: 4 }, { key: 'b', pop: 2 }];
+  assert.equal(townSatisfaction(houses, { a: 3, b: 0 }), 0.5);
+  assert.equal(townSatisfaction([{ key: 'a', pop: 0 }], { a: 0 }), 1);
+  assert.equal(townSatisfaction(houses, { a: 9, b: 9 }), 1, 'nie über 1');
+});
+
+test('Produktionsfaktor durch Unzufriedenheit: ohne Wirkung bei Startwert 0, sonst bis 1 - Abzug', () => {
+  assert.equal(satisfactionFactor(0, { satisfaction: { maxProductionPenalty: 0 } }), 1);
+  assert.equal(satisfactionFactor(1, { satisfaction: { maxProductionPenalty: 0.25 } }), 1);
+  assert.equal(satisfactionFactor(0, { satisfaction: { maxProductionPenalty: 0.25 } }), 0.75);
+  assert.equal(satisfactionFactor(0.5, {}), 1, 'fehlende Angabe wirkt nicht');
+});

@@ -1700,3 +1700,20 @@ Ereignis ergänzt.
 - Umfang: ein gemeinsamer Zufriedenheitswert je Bewohner, keine Einzelbedürfnisse.
 - Wirkung: unzufriedene Bewohner senken die Produktion um bis zu 25 %.
 - Noch offen: genaue Formel und Quellen der Zufriedenheit. Vorschlag mit Balance-Simulation folgt, Umsetzung erst nach Freigabe. Keine Spielwerte in diesem Schritt geändert.
+
+### TTT-0112 – Siedlungsbedürfnisse, Schritt 1: Zufriedenheit als Rechnung, Wirkung 0 (lokal, Branch `arena/0cb3b404-0815games-github-io`)
+- Zeit / Quelle: Nutzerauftrag „Ja“ zur Formel. Umfang und Wirkung: Entscheidung vom 2026-11-24 (ein Wert, bis 25 %).
+- Vorschlag Formel: Zufriedenheit = Anteil beschäftigter Bewohner (0 bis 1). Ohne Bewohner gilt 1. Produktionsfaktor = 1 − maxProductionPenalty × (1 − Zufriedenheit).
+- Änderungen:
+  - `src/domain/settlement.js`: `townSatisfaction`, `satisfactionFactor`.
+  - `src/domain/engine.js`: `workforce` liefert `satisfaction`, `produce` multipliziert den Faktor.
+  - `src/main.js`: Produktionsanzeige im Gebäudedialog rechnet mit demselben Faktor.
+  - `data/economy.json`: `settlements.satisfaction.maxProductionPenalty` = **0** (keine Wirkung im Spiel).
+  - `tests/settlement.test.mjs`: 2 neue Tests.
+- Prüfungen: `npm test` 224 pass, 0 fail. `check --fast` ohne Fehler.
+- Simulation (5 Karten × 4 Biome × 3 Seeds, 60 Läufe, Bauzeit 60/0):
+  - Wirkung 0: 1 Verstoß (Karte 12 riverlands, Seed 777, 14,3 h). Bekannt.
+  - Wirkung 0,25: 1 Verstoß, identisch. Meilensteine Stadtlevel 5 und 10 unverändert.
+  - Gesamtertrag je Szenario: Mittel −0,6 %, Spanne −9,3 % bis +3,3 %. Die Pluswerte entstehen, weil der Bot sich anders entscheidet, sobald die Produktion sich ändert. Die Wirkung ist im Schnitt klein, weil der Bot die Bewohner fast alle beschäftigt.
+- Befund: Mit der gewählten Formel bleibt die Wirkung praktisch aus. Bis 25 % wäre in der Simulation kaum spürbar. Der Schalter ist derzeit 0 und bleibt es bis zur Entscheidung.
+- Offen: Entscheidung, ob die Formel schärfer sein soll (z. B. Unzufriedenheit durch fehlende Nähe oder Ruhe) oder ob 0 bleibt. Keine Anzeige der Zufriedenheit im Dialog.

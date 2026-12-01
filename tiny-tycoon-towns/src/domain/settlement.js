@@ -41,6 +41,26 @@ export function staffFactor(n, slots, cfg) {
   return cfg.unstaffedFactor + cfg.staffBonus * filled;
 }
 
+/**
+ * Zufriedenheit der Stadt: Anteil der Bewohner, die einen Arbeitsplatz haben (0 bis 1).
+ * Ohne Bewohner gilt 1 (niemand ist unzufrieden). Eine einzige Zahl, keine Einzelbedürfnisse.
+ */
+export function townSatisfaction(houses, byHouse) {
+  const pop = houses.reduce((a, h) => a + (h.pop ?? 0), 0);
+  if (pop <= 0) return 1;
+  const employed = Object.values(byHouse).reduce((a, n) => a + n, 0);
+  return Math.min(1, employed / pop);
+}
+
+/**
+ * Faktor auf die Produktion durch Unzufriedenheit: 1 bei voller Zufriedenheit, 1 - maxPenalty bei 0.
+ * Startwert maxProductionPenalty = 0 (keine Wirkung), bis der Nutzer die Wirkung freigibt.
+ */
+export function satisfactionFactor(satisfaction, cfg) {
+  const penalty = cfg.satisfaction?.maxProductionPenalty ?? 0;
+  return 1 - penalty * (1 - satisfaction);
+}
+
 /** Lohn, der in `dtMin` Minuten für `workers` Arbeiter fällig wird. */
 export function wageDue(workers, dtMin, cfg) {
   return workers * cfg.wagePerWorkerPerDay * dtMin / 1440;

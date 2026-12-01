@@ -36,7 +36,7 @@ import { fullResources, fillPercent } from './stock-dock.js?v=20261129-bauz2';
 import { currentSettings, updateSettings } from './settings.js?v=20261129-bauz2';
 import { playBuild, playCoin } from './sound.js?v=20261129-bauz2';
 import { nextRequestToShow, requestBadgeLabel, canShowRequestPopup } from './friend-requests.js?v=20261129-bauz2';
-import { houseCapacity, staffFactor, tutorialTaskDone } from './domain/settlement.js?v=20261129-bauz2';
+import { houseCapacity, staffFactor, satisfactionFactor, tutorialTaskDone } from './domain/settlement.js?v=20261129-bauz2';
 
 const BUILD = '20261129-bauz2';
 console.info(`Tiny Tycoon Towns ${BUILD}`);
@@ -1384,7 +1384,8 @@ function buildingDetails(b, x, y) {
     html += houseHtml(b, x, y);
   } else if (def.resource) {
     const cfg = data.economy.settlements;
-    const rate = ratePerMin(state, x, y, data) * staffFactor(staffing(state, data).byProducer[keyOf(x, y)] ?? 0, cfg.workSlots, cfg);
+    const wfNow = staffing(state, data);
+    const rate = ratePerMin(state, x, y, data) * staffFactor(wfNow.byProducer[keyOf(x, y)] ?? 0, cfg.workSlots, cfg) * satisfactionFactor(wfNow.satisfaction ?? 1, cfg);
     html += `<p>Produktion: <strong>${fmtRate(rate)} ${esc(data.resources[def.resource].name.de)} / min</strong></p>`;
     html += `<p class="small">Faktor ${multiplierText(m)} (Biom, Stadtlevel, Gelände, Nachbarn)</p>`;
     if (!def.perField && b.level < def.maxLevel) {

@@ -105,6 +105,9 @@
     "workSlots": 3,
     "unstaffedFactor": 1,
     "staffBonus": 0.25,
+    "satisfaction": {
+      "maxProductionPenalty": 0
+    },
     "stages": [
       {
         "name": {

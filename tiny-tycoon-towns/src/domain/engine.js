@@ -11,7 +11,7 @@ import {
 } from './economy.js?v=20261129-bauz2';
 import { merchantOffers } from './merchant.js?v=20261129-bauz2';
 import { arriveConvoys, payoutFor } from './convoys.js?v=20261129-bauz2';
-import { growHouse, staffFactor, wageDue, assignWorkers } from './settlement.js?v=20261129-bauz2';
+import { growHouse, staffFactor, wageDue, assignWorkers, townSatisfaction, satisfactionFactor } from './settlement.js?v=20261129-bauz2';
 
 export const SCHEMA_VERSION = 1;
 export const BIOMES = ['riverlands', 'deepwoods', 'highlands', 'coast'];
@@ -411,7 +411,8 @@ function workforce(s, data, nowMs = 0) {
       for (const m of b.manual ?? []) manual.push({ house: m.house, producer: k, n: m.n });
     }
   }
-  return { houses, producers, ...assignWorkers(houses, producers, manual, cfg) };
+  const wf = assignWorkers(houses, producers, manual, cfg);
+  return { houses, producers, ...wf, satisfaction: townSatisfaction(houses, wf.byHouse) };
 }
 
 /** Wohnhäuser wachsen, und der Lohn der beschäftigten Arbeiter wird vom Konto abgezogen (nicht unter 0). */
@@ -436,7 +437,7 @@ function produce(s, dt, data, events, wf, nowMs = 0) {
     const def = data.buildings[tile.building.id];
     if (!def.resource) continue;
     const [x, y] = parseKey(k);
-    const factor = staffFactor(wf.byProducer[k] ?? 0, cfg.workSlots, cfg);
+    const factor = staffFactor(wf.byProducer[k] ?? 0, cfg.workSlots, cfg) * satisfactionFactor(wf.satisfaction ?? 1, cfg);
     const perSec = (ratePerMin(s, x, y, data) * factor) / 60;
     const before = s.stock[def.resource];
     const after = Math.min(cap, before + perSec * dt);
