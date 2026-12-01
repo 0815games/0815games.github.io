@@ -168,11 +168,13 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Produktionsadapter fehlen. `firebase/team-emulator-backend.mjs` adaptiert
       den Dienst für Firebase-Root-Transaktionen im lokalen Emulator und weist
       echte Firebase-URLs ausdrücklich ab. Er prüft Token über ein injiziertes
-      Admin-Auth-Interface; die Tests simulieren diese Prüfung. Der Adapter ist
-      mit dem echten Firebase-Emulator in GitHub Actions getestet; die Regeln
-      sind dort für diesen isolierten Backend-Test deaktiviert. Authentifizierung
-      mit echter Admin-Implementierung und eine skalierbare atomare Backend-
-      Architektur sind noch nicht nachgewiesen. Der Root-Adapter
+      Admin-Auth-Interface. Der Adapter ist mit Firebase-Datenbank- und Auth-
+      Emulator sowie Firebase Admin SDK in GitHub Actions getestet, einschließlich
+      ungültigem Token, fremder Session und gesperrtem Account. Die Emulator-
+      Tokens sind nicht signiert; die Regeln sind für den isolierten Backend-Test
+      deaktiviert. Signaturprüfung und Bereitstellung im echten Projekt sowie
+      eine skalierbare atomare Backend-Architektur sind noch nicht nachgewiesen.
+      Der Root-Adapter
       ist kein Produktionsweg. `team-command-outbox.mjs` speichert versuchsweise
       einen sitzungsgebundenen Vorgang pro Account in IndexedDB; konkurrierende
       Tabs werden beim Anlegen atomar abgefangen und verspätete Bestätigungen
