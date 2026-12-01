@@ -8,7 +8,8 @@ Stand: 2026-11-24, nach PR #424 (TTT-0024). Dieser Fahrplan ist die Datei, an de
 - **Offen** ist alles, was noch nicht fertig ist, nach Phasen gegliedert.
 - **Entscheidungen** hält fest, was schon geklärt ist. Änderungen nur mit einer Zeile Begründung.
 - **Erledigt** ist die Ablage. Ein Punkt wandert dorthin, sobald er fertig ist, mit TTT-Nummer. Ist er im Spiel veröffentlicht, steht er zusätzlich in `src/patch-notes.mjs`, damit die Stadtchronik ihn zeigt.
-- Der Designplan mit allen Zahlen bleibt `docs/GAME_PLAN.md`. Dessen Abschnitt 12 (Technikstack TypeScript, Pixi, Firestore) ist überholt und wird nicht mehr abgehakt. Gebaut wird in Vanilla-JS mit Realtime Database und `node --test`.
+- Der Designplan mit allen Zahlen bleibt `docs/GAME_PLAN.md`.
+- Der Weg bis zum Endgame steht in `docs/ROADMAP-ENDGAME.md` (Phasen A bis E, Neuerungen). Dessen Abschnitt 12 (Technikstack TypeScript, Pixi, Firestore) ist überholt und wird nicht mehr abgehakt. Gebaut wird in Vanilla-JS mit Realtime Database und `node --test`.
 - Einwände des Nutzers kommen direkt in **Offen** oder **Entscheidungen**, mit Datum.
 - Die Ereignisse selbst (Commit, PR, Veröffentlichung) gehören ins Patch-Log, nicht hierher.
 
