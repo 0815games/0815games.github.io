@@ -44,6 +44,21 @@ Zuständig: **N** = Nutzer (Geräte, Konsole, Entscheidungen), **A** = Agent (Co
 - **[A]** Ungenutzte Variable `RESOURCE_ORDER` in `src/admin.js` entfernen oder nutzen.
 - **[?]** Im Plan steht „11 Gebäude“, im Spiel sind es 11 (`data/buildings.json`). Plan-Text anpassen oder nicht.
 
+### Neu: Entwicklungsplan Verbesserungen (2026-11-24)
+
+Reihenfolge: 1 und 2 zuerst (sichtbare Grafik mit Messung), dann 3 und 4. Die Punkte 5 bis 10 sind unabhängig voneinander.
+
+1. **[N/A]** Bauzeit abschließen (Grafik, Schritt 2). Browser-Sichtprüfung von Gerüst und Restzeit im Gebäudedialog. Danach Entscheidung zum Merge von PR #605. Balance steht auf 60 s / 0 s (TTT-0107).
+2. **[A]** Ruckel- und Akku-Messung. `scripts/bench-render.mjs` um Bilder pro Sekunde und Zeit je Bild erweitern, bei jeder Grafikänderung laufen lassen. Budget festlegen (Vorschlag: unter 8 ms je Bild auf einem Mittelklasse-Handy). Ohne Zahlen keine Aussage zu „nicht ruckeln“.
+3. **[A]** Gebäudedetail (Grafik, Schritt 3). Stufe, Produktion je Stunde, Arbeiter, Bauzeit und Aufwertungskosten übersichtlich im Dialog.
+4. **[A]** Siedlungen im Browser prüfen (TTT-0058 bis TTT-0061). Balance-Simulation mit Siedlungen, danach Gerätetest.
+5. **[N]** Stadtlevel 10: Bot bleibt ab Stadtlevel 9 stehen, weil das Gitter voll ist. Entscheidung: mehr Platz, günstigere Ausbauten oder niedrigere Schwelle (siehe Jetzt 5).
+6. **[N]** Onboarding messen. Ziel „unter 5 Minuten“ mit Stoppuhr auf zwei Geräten prüfen. Tutorial kürzen, wo es hakt.
+7. **[A]** Einstellungen erweitern: Sprache DE/EN, „Bewegung reduzieren“, Zahlenformat (siehe Jetzt 7).
+8. **[A]** Ladezeit: Service Worker ohne Offline-Spiel. Versions-Gate bleibt wie in ADR-update-gate (siehe Jetzt 6).
+9. **[N]** Playtest-Protokoll mit 5 Personen, je 30 Minuten, ohne Erhebung von Nutzerdaten. Ergebnis: die drei häufigsten Stolpersteine in Balance oder Tutorial.
+10. **[A]** Emulator-Tests für die Datenbankregeln (Freunde, Besuch, Freibriefe). Vorher prüfen, ob Java und `firebase-tools` in der Umgebung laufen (siehe Jetzt 8).
+
 ### Neu: Siedlungen (in Planung, 2026-11-25)
 
 - **[A]** Lohn: Jeder zugewiesene Arbeiter kostet Münzen je Tag, automatisch abgezogen. Die Höhe legt die Balance-Simulation fest.
