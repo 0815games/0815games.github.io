@@ -1601,3 +1601,15 @@ Ereignis ergänzt.
 ### Ereignis-Nachtrag zu TTT-0107
 - Commit `5db2d1e` auf `arena/ee3f405a-0815games-github-io`, gepusht nach `origin`.
 - Pull Request #605 (Basis `main`), offen, nicht gemergt. Keine Zusammenführung ohne ausdrückliche Freigabe.
+
+### Ereignis-Nachtrag zu TTT-0107 (Mittelweg-Prüfung)
+- Auftrag des Nutzers: „Mittelweg“ zwischen 60/0 und dem Vorschlag 120/60. Gemessen mit `scripts/simulate-balance.mjs --sizes 8,10,12,14,16 --seeds 3` (5 Karten × 4 Biome × 3 Seeds, 60 Läufe), jeweils Verstöße „Meilensteine außerhalb des Korridors“:
+  - 0 s / 0 s (Basislinie ohne Bauzeit): 1
+  - 60 s / 0 s (gewählt): 1 (Karte 12 riverlands, Seed 777, 14,3 h, bekannt)
+  - 75 s / 0 s: 17 (erster Verkauf 4 min statt ≤ 3 min)
+  - 90 s / 0 s: 17 (dasselbe Bild)
+  - 120 s / 0 s: 17 (identisch zu 90/0; die Simulation rechnet auf Minutengenauigkeit)
+  - 120 s / 60 s (Vorschlag): 7 (bei 10 Karten gemessen, siehe TTT-0107)
+- Ergebnis: Oberhalb von 60 s verletzt die erste Stufe den Korridor. Ein Mittelweg mit Bauzeit für die erste Stufe liegt in der Simulation nicht vor. Konfiguration bleibt `placeSec: 60`, `upgradeSecPerLevel: 0`. Keine Änderung der Daten in diesem Schritt.
+- Hinweis zum Repo-Stand: Der lokale Branch wurde auf den Remote-Stand `3b42ad1` (PR #605) gesetzt. Der Arbeitsbaum war identisch, es gab keinen Datenverlust.
+- Offen: Freigabe des Nutzers für 60/0 (Standard) oder bewusste Abweichung von der Balance.
