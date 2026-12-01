@@ -57,7 +57,10 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate' && (url.href === APP_ROOT || url.href === INDEX_URL)) {
     event.respondWith(
       fetch(request).then(response => {
-        if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(INDEX_URL, response.clone()));
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(INDEX_URL, copy));
+        }
         return response;
       }).catch(async () => (await caches.match(INDEX_URL)) || (await caches.match(APP_ROOT)) || Response.error())
     );
@@ -67,7 +70,10 @@ self.addEventListener('fetch', event => {
   if (!SHELL_URLS.has(url.href)) return;
   event.respondWith(
     caches.match(request).then(cached => cached || fetch(request).then(response => {
-      if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+      }
       return response;
     }))
   );
