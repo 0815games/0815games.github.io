@@ -29,6 +29,7 @@ Ziel: Das Solo-Spiel fühlt sich rund an, bevor neue Systeme dazukommen.
 - **A7 [A] Service Worker** für schnelleres Laden, ohne Offline-Spiel. Versions-Gate bleibt.
 - **A8 [N] Playtest mit 5 Personen** nach A1 bis A6. Ergebnis fließt in die Balance.
 - **A9 [A] Emulator-Tests für die Datenbankregeln**, vorher prüfen, ob die Umgebung Java und `firebase-tools` trägt.
+- **A10 [Plan/Entscheidung] Siedlungsbedürfnisse** (Essen, Ruhe, Nähe zu Arbeit, Zufriedenheit wirkt auf Produktion). Entschieden am 2026-11-24: nach Phase A, vor dem Solo-Handel. Erste Version nach Designplan 4.4 bis 4.5, Balance-Simulation vor Freigabe.
 
 **Gate A → B:** Playtests bestätigen, dass Onboarding, Siedlungen und Grafik verständlich sind. Regeln sind mit Emulator geprüft.
 
@@ -75,7 +76,7 @@ Ziel: Das Spiel bekommt Dauerinhalte und die Reichweite für den Start.
 - **D6 [Vorschlag] Stadtereignisse:** zufällige, seltene Ereignisse mit kleiner Entscheidung (Sturm, Fest, Besuch eines Händlers). Immer ohne Zeitdruck.
 
 **Große Neuerungen**
-- **D7 [Vorschlag] Siedlungsbedürfnisse:** Bewohner brauchen Essen, Ruhe und Nähe zu Arbeit. Zufriedenheit wirkt auf Produktion. Das ist im Plan als „später“ vorgemerkt (Siedlungen, erste Version ohne Bedürfnisse).
+- **D7 → A10:** Siedlungsbedürfnisse sind nach Phase A verschoben (Entscheidung 2026-11-24).
 - **D8 [Vorschlag] Forschung:** ein kleiner Baum mit Freischaltungen (neue Gebäude, Effizienz). Wird aus Stadtlevel und Freibriefen gespeist, nicht aus Zeit.
 - **D9 [Vorschlag] Verkehr und Straßen:** Straßen verbinden Gebäude und verkürzen Wege der Arbeiter. Braucht eine Entscheidung, ob das Raster und die Nachbarschaftsregeln dadurch zu sehr ändern.
 
@@ -105,7 +106,7 @@ Ziel: Das Spiel bleibt gesund, auch wenn das Team klein ist.
 
 | Frage | Betrifft | Wann |
 | --- | --- | --- |
-| Sichtbarkeit von Münzen und Lager für Freunde | C3 | vor Phase C |
+| Sichtbarkeit von Münzen und Lager für Freunde | C3 | entschieden 2026-11-24: bleibt sichtbar |
 | Sprachen DE/EN als Pflicht zum Start | A5, D12 | vor Phase A-Ende |
 | Verkehr und Straßen ja oder nein | D9 | vor Phase D |
 | Werbung im Web: Netzwerk oder keines | D11 | vor Phase D |
