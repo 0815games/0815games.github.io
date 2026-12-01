@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createTeamWorldRuntime} from '../src/multiplayer/team-world-runtime.mjs';
 
 const teamId='a'.repeat(32);
-function setup(role='guest') {
+function setup(role='guest',options={}) {
     const calls=[], jobs=[];
     let team={id:teamId,status:'active',host:'h',until:123}, now=100, refresh=async()=>{}, load=async()=>({teamId,world:{world:'host'}});
     const transition={phase:'new',session:{failPending(){calls.push('failPending');}},
@@ -19,7 +19,7 @@ function setup(role='guest') {
         loadSector:async (until,id)=>{assert.equal(id,teamId);calls.push(['load',until]);return load();},transition,
         makePositions:id=>{assert.equal(id,teamId);calls.push('make');return positions;},
         showPositions:p=>{assert.equal(p,positions);calls.push('show');},clearPositions:()=>calls.push('clear'),
-        setIntervalFn:fn=>{jobs.push(fn);return 7;},clearIntervalFn:id=>calls.push(['clear-timer',id])});
+        setIntervalFn:fn=>{jobs.push(fn);return 7;},clearIntervalFn:id=>calls.push(['clear-timer',id]),...options});
     return {runtime,calls,jobs,transition,setTeam:t=>team=t,setNow:t=>now=t,setRefresh:fn=>refresh=fn,setLoad:fn=>load=fn};
 }
 
@@ -90,4 +90,37 @@ test('Sektor mit alter oder fehlender Generation darf nicht installiert werden',
         await assert.rejects(runtime.start(),/anderen Truppgeneration/);
         assert.ok(!calls.some(c=>Array.isArray(c)&&c[0]==='enter'));
     }
+});
+
+function watchClock(){
+    let next=0;const active=new Map();
+    return {setTimeoutFn:fn=>{const id=++next;active.set(id,fn);return id;},clearTimeoutFn:id=>active.delete(id),
+        fire(){assert.equal(active.size,1);const [id,fn]=active.entries().next().value;active.delete(id);fn();},count:()=>active.size};
+}
+
+test('Hängender Positionszugriff sperrt den Gast; Recovery wartet weiter auf echten Abschluss',async()=>{
+    const clock=watchClock(),{runtime,calls,setRefresh}=setup('guest',clock);await runtime.start();
+    assert.equal(clock.count(),0);let release;setRefresh(()=>new Promise(resolve=>release=resolve));
+    const task=runtime.pulse();await new Promise(resolve=>setImmediate(resolve));clock.fire();
+    await assert.rejects(task,/antwortet nicht/);assert.equal(runtime.getPhase(),'failed');
+    assert.ok(calls.includes('quarantine'));assert.ok(calls.includes('position-stop'));
+    const recovering=runtime.recover();await new Promise(resolve=>setImmediate(resolve));
+    assert.ok(!calls.includes('recover'));release();await recovering;
+    assert.equal(runtime.getPhase(),'closed');assert.ok(calls.includes('recover'));
+});
+
+test('Timeout beim ersten Poll schützt einen bereits installierten Gast',async()=>{
+    const clock=watchClock(),{runtime,calls,setRefresh}=setup('guest',clock);let release;
+    setRefresh(()=>new Promise(resolve=>release=resolve));const starting=runtime.start();
+    await new Promise(resolve=>setImmediate(resolve));clock.fire();
+    await assert.rejects(starting,/antwortet nicht/);assert.equal(runtime.getPhase(),'failed');
+    assert.ok(calls.includes('quarantine'));const recovering=runtime.recover();release();await recovering;
+});
+
+test('Verspäteter Poll-Fehler nach Timeout schaltet Recovery nicht erneut um',async()=>{
+    const clock=watchClock(),{runtime,setRefresh}=setup('guest',clock);await runtime.start();
+    let reject;setRefresh(()=>new Promise((_,r)=>reject=r));const task=runtime.pulse();
+    await new Promise(resolve=>setImmediate(resolve));clock.fire();await assert.rejects(task,/antwortet nicht/);
+    const recovering=runtime.recover();reject(Error('verspätet'));await recovering;
+    assert.equal(runtime.getPhase(),'closed');assert.equal(runtime.getFailure(),null);
 });

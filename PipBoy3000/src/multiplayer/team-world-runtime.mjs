@@ -6,14 +6,16 @@
 // readTeam und loadSector müssen jeweils konsistente, sitzungsgebundene
 // Snapshots liefern; der Vergleich selbst ersetzt keine Serverregeln.
 export function createTeamWorldRuntime({role,teamId,host,until,readTeam,serverNow,publishSector,loadSector,transition,
-    makePositions,showPositions,clearPositions,setIntervalFn=setInterval,clearIntervalFn=clearInterval,intervalMs=3000}) {
+    makePositions,showPositions,clearPositions,setIntervalFn=setInterval,clearIntervalFn=clearInterval,intervalMs=3000,
+    setTimeoutFn=setTimeout,clearTimeoutFn=clearTimeout,pulseTimeoutMs=12000}) {
     if (!['host','guest'].includes(role) || typeof teamId!=='string' || !/^[a-f0-9]{32}$/.test(teamId) || typeof host!=='string' || !host || !Number.isSafeInteger(until) ||
-        [readTeam,serverNow,makePositions,showPositions,clearPositions,setIntervalFn,clearIntervalFn].some(fn=>typeof fn!=='function') ||
+        [readTeam,serverNow,makePositions,showPositions,clearPositions,setIntervalFn,clearIntervalFn,setTimeoutFn,clearTimeoutFn].some(fn=>typeof fn!=='function') ||
         (role==='host' && typeof publishSector!=='function') ||
         (role==='guest' && (typeof loadSector!=='function' || !transition || ['enter','leave','checkpointFailed'].some(k=>typeof transition[k]!=='function') || typeof transition.session?.failPending!=='function')) ||
-        !Number.isInteger(intervalMs) || intervalMs<1000 || intervalMs>10000)
+        !Number.isInteger(intervalMs) || intervalMs<1000 || intervalMs>10000 ||
+        !Number.isInteger(pulseTimeoutMs) || pulseTimeoutMs<1000 || pulseTimeoutMs>60000)
         throw new Error('Trupp-Weltablauf unvollständig.');
-    let phase='new', timer=null, positions=null, inFlight=null, generation=0, failure=null;
+    let phase='new', timer=null, positions=null, inFlight=null, activePulse=null, generation=0, failure=null;
     const teamCheck=async()=>{
         const team=await readTeam();
         const now=await serverNow();
@@ -40,11 +42,19 @@ export function createTeamWorldRuntime({role,teamId,host,until,readTeam,serverNo
         await teamCheck();
     };
     const pulse=()=>{
-        if (phase!=='active' || inFlight) return inFlight || Promise.resolve(false);
-        const run=generation;
-        const task=tick(run).then(()=>run===generation, error=>{if(run===generation) fail(error);throw error;});
-        inFlight=task;
-        task.then(()=>{if(inFlight===task)inFlight=null;},()=>{if(inFlight===task)inFlight=null;});
+        if (phase!=='active') return Promise.resolve(false);
+        if (activePulse) return activePulse;
+        const run=generation, operation=tick(run);
+        inFlight=operation;
+        // Der Zeitablauf bricht KEINEN Netzwerkzugriff ab. Das tatsächliche
+        // Promise bleibt für Stop/Recovery erhalten, bis es wirklich endet.
+        operation.then(()=>{if(inFlight===operation)inFlight=null;},()=>{if(inFlight===operation)inFlight=null;});
+        let timeout;
+        const deadline=new Promise((_,reject)=>{timeout=setTimeoutFn(()=>reject(new Error('Truppverbindung antwortet nicht.')),pulseTimeoutMs);});
+        const task=Promise.race([operation,deadline]).then(()=>run===generation, error=>{if(run===generation) fail(error);throw error;})
+            .finally(()=>clearTimeoutFn(timeout));
+        activePulse=task;
+        task.then(()=>{if(activePulse===task)activePulse=null;},()=>{if(activePulse===task)activePulse=null;});
         return task;
     };
     return Object.freeze({

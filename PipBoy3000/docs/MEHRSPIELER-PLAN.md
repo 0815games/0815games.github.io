@@ -248,7 +248,11 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       inzwischen eine passende 128-Bit-Trupp-ID für Status und Sektor; die
       existierenden Firebase-Clients und Regeln liefern und erzwingen diese
       Kennung jedoch noch nicht. Kein Spielfluss aktiviert diesen Ablauf.
-      Ein hängender Netzwerkzugriff kann Rückkehr/Recovery weiterhin aufhalten.
+      Ein Zeitlimit für den laufenden Poll versetzt den aktiven Gast im Modell
+      bei hängender Verbindung in Quarantäne. Der alte Zugriff wird nicht als
+      storniert behandelt; Rückkehr/Recovery warten auf dessen echten Abschluss
+      und können dadurch weiterhin hängen. Einstiegs-/Installationszugriffe und
+      pausierte Browsertimer sind durch diesen Watchdog nicht abgesichert.
       Gemeinsame Weltänderungen einschließlich Kisten atomar synchronisieren;
       Race zweier Öffnungen, voller Rucksack und Verbindungsfehler ohne Verlust
       oder doppelte Vergabe behandeln.
