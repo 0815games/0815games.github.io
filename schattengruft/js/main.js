@@ -330,6 +330,7 @@ window.__rpg={move,interact,renderer:gfx};installDiscard({state,cloud,ITEMS,remo
 // 3D-Schalter im Spiel (systems/world3d-mode.js). Erst hier aufrufen, weil das
 // Modul window.__rpg und damit den Renderer braucht.
 import('./systems/world3d-mode.js').then(m=>m.autoInstall?.()).catch(error=>console.warn('3D-Modus:',error));
+console.log('[BOOT] Spiel erfolgreich gestartet');
 }catch(err){
  console.error('Boot-Fehler:',err);
  const intro=document.getElementById('intro-screen');
