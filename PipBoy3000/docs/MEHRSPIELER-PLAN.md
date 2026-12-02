@@ -275,8 +275,11 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       truppgenerationsgebundene Positions-Writes und autorisierte Lesevorgänge;
       monoton steigende Folgen verhindern späte Überschreibungen, Retries
       verlängern alte Positionen nicht. Die Folgen brauchen vor echter Nutzung
-      ein robustes Reload-/Reconnect-Protokoll. Servermodell, Client-Tracker
-      und existierende Firebase-Adapter sind noch nicht miteinander verbunden.
+      ein robustes Reload-/Reconnect-Protokoll. Ein Laboradapter verbindet das
+      Servermodell mit dem vorhandenen Tracker und zieht die Netzwerkdauer von
+      der Anzeigegültigkeit ab; zwei Tracker wurden zusammen getestet. Seine
+      Sequenzquelle ist nur injiziert, nicht dauerhaft implementiert; Auth,
+      Transport und existierende Firebase-Adapter bleiben unverbunden.
       Authentische Truppgeneration, Netzwerktransport, Aktionen für beide Spieler umfassend
       sperren, Geräteprüfung und Fehlerbehandlung bleiben offen.
       Experimenteller `team-position-client.mjs` überträgt sitzungsgebundene

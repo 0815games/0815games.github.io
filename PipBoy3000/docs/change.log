@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [POSITIONS-LABOR] Truppgebundenes Servermodell und Positions-Tracker testweise verbunden; langsame Antworten verlieren Anzeigegültigkeit. Auth, Transport und dauerhafte Folgenverwaltung bleiben offen.
 - [POSITIONS-LABOR] Servermodell bindet Positionen an die eindeutige Truppgeneration und verwirft verspätete Folgen; noch ohne Spiel-/Netzwerkintegration.
 - [LAUF-LABOR] Gastweltwechsel, Positionsaustausch, Rückkehr und Savefehler gemeinsam mit zwei simulierten Spielkernen getestet; bereits laufende Joystick-Schleife vor Eingabefreigabe prüfen. Nicht veröffentlicht.
 - [LAUF-LABOR] Tastatur und einzelne Touch-Schritte mit experimenteller Eingabesicherung; zwei simulierte Spielkerne übertragen und rendern Positionen. Keine Geräte- oder Produktionsfreigabe.
