@@ -507,3 +507,9 @@ ansonsten läuft sie automatisch ab. Manipulierte Clients, mehrfaches Reserviere
 durch erneutes Freigeben sowie Netzwerkabbrüche erfordern weiter eine vollständige
 Truppverwaltung. Geräteabnahme, Weltbeitritt und alle oben gelisteten
 Teilaufgaben bleiben offen.
+
+### Labor: generationsgebundener Sektortransport (nicht aktiviert)
+
+Der Gastgeber kann im Emulator einen größenbegrenzten Kartenstand über eine atomare Trupp-/Sitzungsprüfung veröffentlichen. Eine vom Positionsdienst reservierte Folge verhindert die Überschreibung durch ältere Antworten; identische Wiederholungen verlängern die Frist nicht. Der Gastadapter prüft Generation, Restlaufzeit und Reihenfolge und erstellt eine getrennte Kartenprojektion ohne Inventar. Zwei simulierte Clients testen auch den Loopback-HTTP-Weg; ein Auth-/RTDB-Emulatortest ergänzt diesen.
+
+**Keine Freigabe:** Der Host liefert unvalidierte Spielweltinhalte, die Folge ist ein Laborjournal, und Read und spätere Nutzung sind nicht atomar. Der Transport läuft nicht im Spiel und synchronisiert keine laufenden Weltänderungen. Root-Transaktionen, Datenwachstum, Authentisierung, sichere Gastheimat, Wiederherstellung und Geräteabnahme bleiben offen. Eine abgeschlossene Aufgabe oder produktive Sicherheitsgrenze ist dies nicht.

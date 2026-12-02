@@ -6,6 +6,7 @@
 // Server. Niemals Admin-Zugangsdaten an den Browser ausliefern.
 import {createTeamService} from '../src/multiplayer/team-service.mjs';
 import {createTeamPositionService} from '../src/multiplayer/team-position-service.mjs';
+import {createTeamSectorService} from '../src/multiplayer/team-sector-service.mjs';
 
 export function createEmulatorTeamBackend({db,sdk,auth,now=Date.now,maxBytes=1024*1024}) {
     if (!db || !sdk || ['ref','onValue','runTransaction','get'].some(k=>typeof sdk[k]!=='function') ||
@@ -60,5 +61,6 @@ export function createEmulatorTeamBackend({db,sdk,auth,now=Date.now,maxBytes=102
     };
     const team=createTeamService({verifyIdentity,transact,readSnapshot,now});
     const position=createTeamPositionService({verifyIdentity,transact,readSnapshot,now});
-    return Object.freeze({...team,position});
+    const sector=createTeamSectorService({verifyIdentity,transact,readSnapshot,now});
+    return Object.freeze({...team,position,sector});
 }

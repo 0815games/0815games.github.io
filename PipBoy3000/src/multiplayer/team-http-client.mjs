@@ -34,6 +34,13 @@ export function createTeamHttpClient({network,identity,fetcher=globalThis.fetch}
             return value.sequence;
         },
         publishPosition:input=>call('position-publish',{input}),
+        publishSector:input=>call('sector-publish',{input}),
+        async readSector(id){
+            const value=await call('sector-read',{id});
+            if (Object.keys(value).join(',')!=='sector' || (value.sector!==null && (!value.sector || typeof value.sector!=='object' || Array.isArray(value.sector))))
+                throw new Error('Sektorantwort ungültig.');
+            return value.sector;
+        },
         async readPosition(id){
             const value=await call('position-read',{id});
             if (Object.keys(value).join(',')!=='position' || (value.position!==null && (!value.position || typeof value.position!=='object' || Array.isArray(value.position))))

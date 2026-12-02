@@ -51,7 +51,7 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
             let handle;const server=createServer((req,res)=>handle(req,res));
             await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
             const origin=`http://127.0.0.1:${server.address().port}`;
-            handle=createEmulatorTeamHttpHandler({service:backend,positionService:backend.position,allowedOrigin:origin});
+            handle=createEmulatorTeamHttpHandler({service:backend,positionService:backend.position,sectorService:backend.sector,allowedOrigin:origin});
             try {
                 const client=(auth,session)=>createTeamHttpClient({network:{auth,sessionId:session},identity:{check(){}},
                     fetcher:(path,options)=>fetch(origin+path,options)});
@@ -68,6 +68,11 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
                     guestHttp.publishPosition({teamId:id,sequence:guestSequence,x:8,y:9,sectorX:1,sectorY:1})]));
                 const guestPos=await deadline(hostHttp.readPosition(id));assert.equal(guestPos.teamId,id);assert.equal(guestPos.x,8);
                 const hostPos=await deadline(guestHttp.readPosition(id));assert.equal(hostPos.x,3);
+                const sectorSequence=await deadline(hostHttp.reservePosition(id));
+                const sector={teamId:id,sequence:sectorSequence,seed:100,x:3,y:4,sectorX:1,sectorY:1,biome:'wasteland',map:'.'.repeat(2500)};
+                await deadline(hostHttp.publishSector(sector));
+                assert.equal((await deadline(guestHttp.readSector(id))).map,sector.map);
+                await assert.rejects(guestHttp.publishSector(sector),/unbestätigt/);
                 // checkRevoked=true muss gesperrte Benutzer auch für einen vorher
                 // gültigen Token abweisen, bevor weitere Aktionen gestartet werden.
                 await deadline(admin.updateUser(guestId,{disabled:true}));
@@ -80,6 +85,7 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
         const userDb=env.authenticatedContext(hostId).database();
         await assertFails(get(ref(userDb,'coopRequestLog')));
         await assertFails(get(ref(userDb,'coopAuthority')));
+        await assertFails(get(ref(userDb,'coopSectorLab')));
     } finally {
         await Promise.allSettled([deleteClient(hostApp),deleteClient(guestApp),deleteAdmin(serverApp)]);
         await env.cleanup();

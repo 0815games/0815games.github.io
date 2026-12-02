@@ -8,6 +8,8 @@ import {createTeamNetworkIdentity} from '../src/multiplayer/team-network-identit
 import {createTeamHttpClient} from '../src/multiplayer/team-http-client.mjs';
 import {createIndexedTeamCommandStore,createTeamCommandOutbox} from '../src/multiplayer/team-command-outbox.mjs';
 import {createEmulatorTeamHttpHandler} from '../firebase/team-emulator-http.mjs';
+import {createTeamSectorService} from '../src/multiplayer/team-sector-service.mjs';
+import {createAuthoritySectorClient} from '../src/multiplayer/team-authority-sector-client.mjs';
 import {createTeamPositionService} from '../src/multiplayer/team-position-service.mjs';
 import {createAuthorityPositionClient} from '../src/multiplayer/team-authority-position-client.mjs';
 import {createTeamPositionTracker} from '../src/multiplayer/team-position-client.mjs';
@@ -24,12 +26,13 @@ function fixture(){
  const readSnapshot=async()=>structuredClone(state);
  const service=createTeamService({now:()=>time,transact,readSnapshot,verifyIdentity});
  const positionService=createTeamPositionService({now:()=>time,transact,readSnapshot,verifyIdentity});
- return {service,positionService,get:()=>state};
+ const sectorService=createTeamSectorService({now:()=>time,transact,readSnapshot,verifyIdentity});
+ return {service,positionService,sectorService,get:()=>state};
 }
-async function serve(service,positionService){
+async function serve(service,positionService,sectorService){
  let handler;const server=createServer((req,res)=>handler(req,res));
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
- handler=createEmulatorTeamHttpHandler({service,positionService,allowedOrigin:origin});
+ handler=createEmulatorTeamHttpHandler({service,positionService,sectorService,allowedOrigin:origin});
  return {origin,close:()=>new Promise(r=>server.close(r))};
 }
 async function client(uid,session,name,origin){
@@ -150,5 +153,22 @@ test('Verlorene HTTP-Reservierungsantwort wird nicht als freie Folge interpretie
   const flaky=createTeamHttpClient({network:a.network,identity:a.identity,fetcher});
   await assert.rejects(flaky.reservePosition(id),/Antwort verloren/);
   assert.equal(await flaky.reservePosition(id),2);assert.equal(f.get().coopPositionSequenceLab[id].alice.last,2);
+ } finally {await s.close();}
+});
+
+test('Gast erhält Host-Sektor über Labor-HTTP, nach Truppende nicht mehr',async()=>{
+ const f=fixture(),s=await serve(f.service,f.positionService,f.sectorService);
+ try {
+  const a=await client('alice','AS','Ada',s.origin),b=await client('bob','BS','Bob',s.origin);
+  const {id}=await a.http.send({operationId:'1'.repeat(32),action:'create',input:{guest:'bob',slot:0,name:'Ada'}});
+  await b.http.send({operationId:'2'.repeat(32),action:'join',input:{id,slot:0,name:'Bob'}});
+  const host={view:'map',worldSeed:123,sector:{x:1,y:2},player:{x:3,y:4},currentMap:Array.from({length:50},()=>Array(50).fill('.'))},guest={view:'map'};
+  const adapter=(c,state)=>createAuthoritySectorClient({teamId:id,until:time+60000,getState:()=>state,getWorldData:()=>({'1,2':{biome:'wasteland'}}),
+   isCurrent:()=>{try{c.identity.check();return true;}catch{return false;}},nextSequence:c.http.reservePosition,publishSector:c.http.publishSector,readSector:c.http.readSector});
+  const writer=adapter(a,host),reader=adapter(b,guest);await writer.publish(time+60000,id);
+  assert.equal((await reader.load(time+60000,id)).world.state.currentMap[0][0],'.');
+  await assert.rejects(b.http.publishSector({...f.get().coopSectorLab[id].payload}),/unbestätigt/);
+  await a.http.send({operationId:'3'.repeat(32),action:'leave',input:{id}});
+  await assert.rejects(reader.load(time+60000,id),/unbestätigt/);
  } finally {await s.close();}
 });
