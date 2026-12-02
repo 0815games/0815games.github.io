@@ -15,9 +15,9 @@ function setup(){
  let tail=Promise.resolve();const transact=fn=>{const p=tail.then(()=>{root=fn(structuredClone(root));return {committed:true};});tail=p.catch(()=>{});return p;};
  const service=createTeamPositionService({verifyIdentity:async r=>r.identity,transact,readSnapshot:async()=>structuredClone(root),now:()=>time});
  function make(uid,x){
-  const state={view:'map',sector:{x:1,y:2},player:{x,y:4}},request={identity:{uid,session:uid+'S'}};let current=true,seq=0,clock=time;
+  const state={view:'map',sector:{x:1,y:2},player:{x,y:4}},request={identity:{uid,session:uid+'S'}};let current=true,clock=time;
   const client=createAuthorityPositionClient({teamId:id,getState:()=>state,isCurrent:()=>current,clock:()=>clock,
-   nextSequence:async()=>++seq,publishPosition:input=>service.publish(request,input),readOther:team=>service.readOther(request,team)});
+   nextSequence:team=>service.reserveSequence(request,team),publishPosition:input=>service.publish(request,input),readOther:team=>service.readOther(request,team)});
   const tracker=createTeamPositionTracker(client,()=>state,()=>clock);
   return {state,client,tracker,current:v=>current=v,setClock:v=>clock=v};
  }

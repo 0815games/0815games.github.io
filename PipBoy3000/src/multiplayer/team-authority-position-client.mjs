@@ -1,8 +1,8 @@
 // LABOR-Adapter zwischen generationsgebundenem Positionsdienst und bestehendem
 // Tracker. Kein Transport, kein Spielfeature. nextSequence muss für Account,
-// Sitzung und Trupp generationstreu und tabübergreifend atomar sein; nach
-// Speicherverlust darf er nicht still neu bei 1 beginnen. Eine solche dauerhafte
-// Sequenzquelle und produktive Auth/Transport sind noch nicht implementiert.
+// Sitzung und Trupp generationstreu und tabübergreifend atomar sein. Der
+// experimentelle Positionsdienst kann serverseitig Folgen reservieren; dessen
+// Root-Journal ist jedoch keine Produktionsarchitektur. Auth/Transport fehlen.
 const id=x=>typeof x==='string' && /^[a-f0-9]{32}$/.test(x);
 const coord=(x,max)=>Number.isInteger(x)&&x>=0&&x<max;
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);

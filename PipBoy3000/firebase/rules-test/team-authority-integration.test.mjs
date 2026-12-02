@@ -132,9 +132,12 @@ test('Labor-Kistenclaim im RTDB-Emulator ist atomar und für Clients gesperrt',{
     const positionService=createTeamPositionService({verifyIdentity:async r=>r.identity,transact,
      readSnapshot:async()=>(await get(base)).val(),now:()=>now});
     const p=(sequence,x)=>({teamId,x,y:4,sectorX:1,sectorY:2,sequence});
-    await Promise.all([positionService.publish(req('a','8'),p(1,3)),positionService.publish(req('b','9'),p(1,7))]);
+    const [seqA,seqB]=await Promise.all([positionService.reserveSequence(req('a','8'),teamId),positionService.reserveSequence(req('b','9'),teamId)]);
+    assert.equal(seqA,1);assert.equal(seqB,1);
+    await Promise.all([positionService.publish(req('a','8'),p(seqA,3)),positionService.publish(req('b','9'),p(seqB,7))]);
     assert.equal((await positionService.readOther(req('a','8'),teamId)).x,7);
-    await positionService.publish(req('b','9'),p(2,8));
+    const next=await positionService.reserveSequence(req('b','9'),teamId);assert.equal(next,2);
+    await positionService.publish(req('b','9'),p(next,8));
     await assert.rejects(positionService.publish(req('b','9'),p(1,7)),/Veraltete/);
     assert.equal((await positionService.readOther(req('a','8'),teamId)).x,8);
    } finally {stop();}
@@ -144,6 +147,8 @@ test('Labor-Kistenclaim im RTDB-Emulator ist atomar und für Clients gesperrt',{
   await assertFails(set(ref(normal,`coopWorldLab/${worldId}/chests/box`),{state:'closed'}));
   await assertFails(get(ref(normal,'coopChestRequestLog/a')));
   await assertFails(set(ref(normal,'coopChestRequestLog/a'),{forged:true}));
+  await assertFails(get(ref(normal,'coopPositionSequenceLab')));
+  await assertFails(set(ref(normal,`coopPositionSequenceLab/${teamId}/a`),{last:0}));
   await assertFails(get(ref(normal,'coopPositionLab')));
   await assertFails(set(ref(normal,`coopPositionLab/${teamId}/a`),{x:0}));
   await assertFails(get(ref(normal,'coopInventoryLab/a')));

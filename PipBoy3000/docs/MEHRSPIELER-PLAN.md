@@ -274,12 +274,14 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       angeschlossen. `team-position-service.mjs` modelliert separat atomar
       truppgenerationsgebundene Positions-Writes und autorisierte Lesevorgänge;
       monoton steigende Folgen verhindern späte Überschreibungen, Retries
-      verlängern alte Positionen nicht. Die Folgen brauchen vor echter Nutzung
-      ein robustes Reload-/Reconnect-Protokoll. Ein Laboradapter verbindet das
-      Servermodell mit dem vorhandenen Tracker und zieht die Netzwerkdauer von
-      der Anzeigegültigkeit ab; zwei Tracker wurden zusammen getestet. Seine
-      Sequenzquelle ist nur injiziert, nicht dauerhaft implementiert; Auth,
-      Transport und existierende Firebase-Adapter bleiben unverbunden.
+      verlängern alte Positionen nicht. Ein atomarer Laborzähler reserviert sie
+      pro Truppmitglied und Sitzung für parallele Tabs; bei verlorener Antwort
+      entsteht eine Lücke, bei Registerverlust wird nicht still zurückgesetzt.
+      Marker und Register müssen dauerhaft gemeinsam erhalten bleiben; ein
+      Verlust beider ist nicht erkennbar. Ein Laboradapter verbindet das
+      Servermodell mit dem Tracker und zieht die Netzwerkdauer von der Anzeige-
+      gültigkeit ab. Auth, Transport und existierende Firebase-Adapter bleiben
+      unverbunden; Root-Transaktionen sind keine Produktionslösung.
       Authentische Truppgeneration, Netzwerktransport, Aktionen für beide Spieler umfassend
       sperren, Geräteprüfung und Fehlerbehandlung bleiben offen.
       Experimenteller `team-position-client.mjs` überträgt sitzungsgebundene

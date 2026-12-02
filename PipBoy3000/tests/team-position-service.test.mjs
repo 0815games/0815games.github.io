@@ -11,7 +11,10 @@ function initial(){
   saves:Object.fromEntries(['a','b','c'].map(uid=>[uid,{0:{playerName:uid.toUpperCase()}}])),
   experimentalFriendPairs:{a:{b:{status:'accepted'}}},experimentalInvitations:{a:{b:{sender:'a',status:'accepted',expiresAt:time+60000}}}};
  r=applyTeamOperation(r,{action:'create',id,guest:'b',slot:0,name:'A'},{uid:'a',session:'aS'},time);
- return applyTeamOperation(r,{action:'join',id,slot:0,name:'B'},{uid:'b',session:'bS'},time);
+ r=applyTeamOperation(r,{action:'join',id,slot:0,name:'B'},{uid:'b',session:'bS'},time);
+ // Vorerzeugte Reservierungen für Positionsprüfungen, kein Produktionszustand.
+ r.coopAuthority.teams[id].hostPositionSequence=true;r.coopAuthority.teams[id].guestPositionSequence=true;
+ r.coopPositionSequenceLab={[id]:{a:{session:'aS',last:100},b:{session:'bS',last:100}}};return r;
 }
 function fixture(){let root=initial(),tail=Promise.resolve(),clock=time;
  const transact=fn=>{const op=tail.then(()=>{root=fn(structuredClone(root));return {committed:true};});tail=op.catch(()=>{});return op;};
@@ -88,4 +91,36 @@ test('Positionsparameter werden vor der asynchronen Authprüfung festgehalten',a
   readSnapshot:async()=>root,transact:async fn=>{root=fn(root);return {committed:true};}});
  const input=pos(),publishing=service.publish(actor('a'),input);input.x=49;input.teamId=otherId;resolve();await publishing;
  assert.equal(root.coopPositionLab[id].a.x,4);assert.equal(root.coopPositionLab[otherId],undefined);
+});
+
+test('Folgen werden für mehrere Tabs atomar reserviert und über Reload nicht wiederverwendet',async()=>{
+ const f=fixture();f.mutate(r=>{delete r.coopAuthority.teams[id].hostPositionSequence;delete r.coopPositionSequenceLab[id].a;});
+ const sequences=await Promise.all(Array.from({length:12},()=>f.service.reserveSequence(actor('a'),id)));
+ assert.deepEqual([...sequences].sort((a,b)=>a-b),Array.from({length:12},(_,i)=>i+1));
+ assert.equal(await f.service.reserveSequence(actor('a'),id),13);
+ await f.service.publish(actor('a'),pos(13,{x:9}));await assert.rejects(f.service.publish(actor('a'),pos(1,{x:1})),/Veraltete/);
+});
+test('Verlorene Reservierungsantwort erzeugt nur Lücke; nächste Reservierung ist eindeutig',async()=>{
+ let root=initial(),lost=true;delete root.coopAuthority.teams[id].hostPositionSequence;delete root.coopPositionSequenceLab[id].a;
+ const service=createTeamPositionService({verifyIdentity:async r=>r.identity,now:()=>time,readSnapshot:async()=>root,transact:async fn=>{
+  root=fn(structuredClone(root));if(lost){lost=false;throw Error('Antwort verloren');}return {committed:true};}});
+ await assert.rejects(service.reserveSequence(actor('a'),id),/Antwort verloren/);assert.equal(await service.reserveSequence(actor('a'),id),2);
+ assert.equal(root.coopPositionSequenceLab[id].a.last,2);
+});
+test('Beschädigtes oder gelöschtes Folgenregister startet nicht still bei eins',async()=>{
+ for(const change of [r=>{delete r.coopPositionSequenceLab[id].a;},r=>{delete r.coopAuthority.teams[id].hostPositionSequence;},
+  r=>{r.coopPositionSequenceLab[id].a.last=Number.MAX_SAFE_INTEGER;},r=>{r.coopPositionSequenceLab[id].a.session='other';}]){
+  const f=fixture();f.mutate(change);await assert.rejects(f.service.reserveSequence(actor('a'),id),/folgenregister/i);
+ }
+});
+test('Nicht reservierte Folge und fehlende Autorität dürfen keine Position schreiben',async()=>{
+ const f=fixture();await assert.rejects(f.service.publish(actor('a'),pos(101)),/nicht reserviert/);
+ f.mutate(r=>{r.sessions.a.id='new';});await assert.rejects(f.service.reserveSequence(actor('a'),id));
+ assert.equal(f.get().coopPositionLab,undefined);
+});
+test('Reservierung prüft den Trupp bei Transaktionswiederholung erneut',async()=>{
+ const root=initial();let attempts=0;
+ const service=createTeamPositionService({verifyIdentity:async r=>r.identity,readSnapshot:async()=>root,now:()=>time,transact:async fn=>{
+  fn(structuredClone(root));attempts++;const changed=structuredClone(root);changed.experimentalFriendPairs.a.b.status='removed';fn(changed);return {committed:true};}});
+ await assert.rejects(service.reserveSequence(actor('a'),id),/Freundschaft/);assert.equal(attempts,1);
 });

@@ -22,6 +22,39 @@ export function createTeamPositionService({verifyIdentity,transact,readSnapshot,
         return {uid:value.uid,session:value.session};
     }
     return Object.freeze({
+        // Reservierungen sind atomar und für beide Tabs derselben Session
+        // einzigartig. Eine verlorene Antwort kann eine Lücke erzeugen; der
+        // Aufrufer reserviert neu, statt eine unbekannte Nummer zu erraten.
+        // Das Register darf niemals unabhängig vom Marker gelöscht werden.
+        async reserveSequence(request,id){
+            if (!teamId(id)) throw new Error('Ungültige Trupp-ID.');
+            const actor=await identity(request);let invoked=false,sequence=null;
+            const result=await transact(root=>{
+                invoked=true;sequence=null;
+                const team=assertActiveTeam(root,id,actor,now());
+                const marker=actor.uid===team.host?'hostPositionSequence':'guestPositionSequence';
+                const t=root.coopAuthority.teams[id],ledger=root.coopPositionSequenceLab;
+                if (ledger!=null && !record(ledger)) throw new Error('Positionsfolgenregister ungültig.');
+                const entries=ledger?.[id];
+                if (entries!=null && !record(entries)) throw new Error('Positionsfolgenregister ungültig.');
+                const previous=entries?.[actor.uid],initialized=t[marker];
+                if (initialized===undefined && previous===undefined) sequence=1;
+                else {
+                    if (initialized!==true || !record(previous) || previous.session!==actor.session ||
+                        !Number.isSafeInteger(previous.last) || previous.last<1 || previous.last>=Number.MAX_SAFE_INTEGER)
+                        throw new Error('Positionsfolgenregister ungültig.');
+                    sequence=previous.last+1;
+                }
+                const next=copy(root);
+                next.coopAuthority.teams[id][marker]=true;
+                if (next.coopPositionSequenceLab==null) next.coopPositionSequenceLab={};
+                if (next.coopPositionSequenceLab[id]==null) next.coopPositionSequenceLab[id]={};
+                next.coopPositionSequenceLab[id][actor.uid]={session:actor.session,last:sequence};
+                return next;
+            });
+            if (!invoked || sequence===null || result?.committed!==true) throw new Error('Positionsfolge nicht bestätigt.');
+            return sequence;
+        },
         async publish(request,input){
             if (!record(input) || Object.keys(input).sort().join(',')!=='sectorX,sectorY,sequence,teamId,x,y' ||
                 !teamId(input.teamId) || !coord(input.x,50) || !coord(input.y,50) || !coord(input.sectorX,10) || !coord(input.sectorY,10) ||
@@ -30,7 +63,12 @@ export function createTeamPositionService({verifyIdentity,transact,readSnapshot,
             const actor=await identity(request);let invoked=false,confirmed=false;
             const result=await transact(root=>{
                 invoked=true;confirmed=false;
-                const time=now();assertActiveTeam(root,value.teamId,actor,time);
+                const time=now(),team=assertActiveTeam(root,value.teamId,actor,time);
+                const marker=actor.uid===team.host?'hostPositionSequence':'guestPositionSequence';
+                const counter=root.coopPositionSequenceLab?.[value.teamId]?.[actor.uid];
+                if (root.coopAuthority.teams[value.teamId][marker]!==true || !record(counter) || counter.session!==actor.session ||
+                    !Number.isSafeInteger(counter.last) || counter.last<value.sequence)
+                    throw new Error('Positionsfolge nicht reserviert.');
                 const positions=root.coopPositionLab;
                 if (positions!=null && !record(positions)) throw new Error('Positionsregister ungültig.');
                 const teamPositions=positions?.[value.teamId];
