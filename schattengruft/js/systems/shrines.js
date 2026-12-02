@@ -98,3 +98,27 @@ function hookRpg() {
 if (typeof document !== 'undefined') {
   setTimeout(hookRpg, 0);
 }
+
+const origDraw = Renderer.prototype.draw;
+Renderer.prototype.draw = function (...args) {
+  const res = origDraw.apply(this, args);
+  const s = state.world?.shrine;
+  if (s && !s.used && this.ctx && this.tile) {
+    const c = this.ctx, t = this.tile;
+    const cx = s.x * t + t / 2, cy = s.y * t + t / 2;
+    const color = s.kind === 'heal' ? '#4fc3f7' : s.kind === 'fury' ? '#ff7043' : '#ffd54f';
+    c.save();
+    c.globalAlpha = 0.75 + Math.sin(Date.now() * 0.005) * 0.2;
+    c.strokeStyle = color;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(cx, cy, t * 0.34, 0, Math.PI * 2);
+    c.stroke();
+    c.font = `${Math.floor(t * 0.52)}px system-ui`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(s.kind === 'heal' ? '💧' : s.kind === 'fury' ? '🔥' : '🪙', cx, cy + 1);
+    c.restore();
+  }
+  return res;
+};
