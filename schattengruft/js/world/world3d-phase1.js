@@ -297,8 +297,8 @@ export function createEngine(T,canvas){
  scene.add(group);
  const figures=createFigureFactory(T);
 
- const floorGeo=new T.BoxGeometry(.98,.12,.98);
- const wallGeo=new T.BoxGeometry(.99,1.25,.99);
+ const floorGeo=new T.BoxGeometry(1.002,.12,1.002);
+ const wallGeo=new T.BoxGeometry(1.002,1.25,1.002);
  const chestGeo=new T.BoxGeometry(.65,.34,.46);
  const lidGeo=new T.BoxGeometry(.69,.13,.5);
  const stepGeo=new T.BoxGeometry(.7,.09,.17);
