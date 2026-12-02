@@ -291,6 +291,9 @@ export function createEngine(T,canvas){
  const rim=new T.DirectionalLight(0x7aa2f7,.65);
  rim.position.set(6,7,-6);
  scene.add(rim);
+ const torch=new T.PointLight(0xffb35c,2.4,9.5,1.7);
+ torch.position.set(0,1.45,0);
+ scene.add(torch);
  const atmosphere=createDungeonAtmosphere(T,scene,gpu,sun);
 
  const group=new T.Group();
@@ -894,6 +897,8 @@ export function createEngine(T,canvas){
    cameraZ=approach(cameraZ,target.z,ease);
   }
 
+  torch.intensity=2.25+Math.sin(now*.0073)*.14+Math.sin(now*.0131)*.07;
+  torch.position.set(cameraX,1.45,cameraZ);
   camera.position.set(cameraX,target.height,cameraZ+target.depth);
   camera.lookAt(cameraX,0,cameraZ);
   camera.updateMatrixWorld();
