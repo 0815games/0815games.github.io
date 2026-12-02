@@ -49,7 +49,7 @@ Object.assign(Game, {
     // Wird beim Betreten eines Sektors gerufen. Vorhandene Wolken des Sektors
     // werden weiterverwendet, damit ein Wechsel hin und zurueck sie nicht neu
     // auswuerfelt.
-    baueRadWolken: function(biome) {
+    baueRadWolken: function(biome) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state) return [];
         if(!Array.isArray(this.state.radClouds)) this.state.radClouds = [];
 
@@ -66,7 +66,7 @@ Object.assign(Game, {
             w.sektor.x === sektor.x && w.sektor.y === sektor.y);
     },
 
-    _neueRadWolke: function(sektor) {
+    _neueRadWolke: function(sektor) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         // Nicht auf dem Startfeld des Spielers ablegen: ein Treffer direkt
         // beim Betreten waere kein Hindernis, sondern eine Strafe.
         let x, y, versuche = 0;
@@ -111,7 +111,7 @@ Object.assign(Game, {
 
     // Wird bei jedem Spielerzug gerufen (aus Game.move heraus, nicht aus dem
     // Renderer): die Wolken wandern, wenn ihr Zug faellig ist.
-    bewegeRadWolken: function() {
+    bewegeRadWolken: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state || !Array.isArray(this.state.radClouds)) return;
         const jetzt = Date.now();
         const sektor = this.state.sector || {x: 0, y: 0};
@@ -147,7 +147,7 @@ Object.assign(Game, {
 
     // Ein Zug des Spielers ist zu Ende: Wolken ziehen, Strahlung pruefen.
     // Wird aus Game.move gerufen (dort, wo sich der Spieler wirklich bewegt).
-    tickRadWolken: function() {
+    tickRadWolken: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state) return;
         this.bewegeRadWolken();
 

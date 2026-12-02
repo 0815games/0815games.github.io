@@ -32,6 +32,9 @@ Object.assign(UI, {
     },
 
     startMinigame: function(type, ...args) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const walkGeneration=window.CoopWalkActionGuard?.generation();
+        const walkCurrent=()=>!window.CoopWalkActionGuard?.isBlocked() && window.CoopWalkActionGuard?.generation()===walkGeneration;
         // Safety Checks
         if (!this.hasMinigame(type)) {
             // Früher stand hier nur `return`. Ein Aufruf mit falschem
@@ -42,6 +45,7 @@ Object.assign(UI, {
         }
 
         const launch = () => {
+            if (!walkCurrent()) return;
             MiniGames.active = type;
             if(typeof MiniGames[type].init === 'function') {
                 try { MiniGames[type].init(...args); } catch(e) { console.error(e); }
@@ -57,8 +61,10 @@ Object.assign(UI, {
 
         // Verzögerung einbauen, damit onclick Events vom Menü sicher durch sind
         setTimeout(() => {
+            if (!walkCurrent()) return;
             if(!Game.state.tutorialsSeen[type]) {
                 this.showMinigameTutorial(type, () => {
+                    if (!walkCurrent()) return;
                     Game.state.tutorialsSeen[type] = true;
                     Game.saveGame();
                     launch();
@@ -102,6 +108,7 @@ Object.assign(UI, {
     },
 
     stopMinigame: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (typeof MiniGames !== 'undefined' && MiniGames.defusal && MiniGames.defusal.gameLoop) {
             clearInterval(MiniGames.defusal.gameLoop);
         }

@@ -12,6 +12,7 @@ import './src/data/data_monsters.js';
 import './src/data/data_minigames.js';
 import './src/guest-projection.js';
 import './src/coop-input-guard.js';
+import './src/coop-walk-action-guard.js';
 import './src/coop-guest-save-bridge.js';
 import './src/network.js';
 import './src/social.js';

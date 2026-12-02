@@ -778,6 +778,7 @@
       // Wie bei defusal: der Aufrufer (Terminal-Truhe) muss das Ergebnis
       // erfahren. Ohne Rückruf blieb die Truhe zu und inDialog gesperrt.
       init: function(onSuccess, onFail) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.onSuccess = typeof onSuccess === "function" ? onSuccess : null;
         this.onFail = typeof onFail === "function" ? onFail : null;
         const int = Game.getStat("INT") || 1;
@@ -796,6 +797,7 @@
         if (typeof UI.renderHacking === "function") UI.renderHacking();
       },
       checkWord: function(word) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (this.attempts <= 0) return;
         let likeness = 0;
         for (let i = 0; i < 4; i++) {
@@ -813,6 +815,7 @@
         if (typeof UI.renderHacking === "function") UI.renderHacking();
       },
       end: function(success) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (success) {
           if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("hack", "terminal", 1);
           UI.log("Terminal gehackt!", "text-green-400");
@@ -834,6 +837,7 @@
       sweetSpot: 0,
       health: 100,
       init: function(diff = "easy") {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.difficulty = diff;
         this.lockAngle = 0;
         this.currentAngle = 0;
@@ -842,6 +846,7 @@
         if (typeof UI.renderLockpicking === "function") UI.renderLockpicking(true);
       },
       rotateLock: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         const dist = Math.abs(this.currentAngle - this.sweetSpot);
         const maxRot = Math.max(0, 90 - dist);
         this.lockAngle = maxRot;
@@ -858,10 +863,12 @@
         if (typeof UI.renderLockpicking === "function") UI.renderLockpicking();
       },
       releaseLock: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.lockAngle = 0;
         if (typeof UI.renderLockpicking === "function") UI.renderLockpicking();
       },
       end: function(success) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (success) UI.log("Schloss geknackt!", "text-green-400");
         else UI.log("Dietrich abgebrochen!", "text-red-500");
         UI.stopMinigame();
@@ -874,6 +881,7 @@
       d3: 1,
       rolling: false,
       init: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.d1 = 1;
         this.d2 = 1;
         this.d3 = 1;
@@ -881,6 +889,7 @@
         this.render();
       },
       roll: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (this.rolling) return;
         this.rolling = true;
         let rolls = 0;
@@ -898,6 +907,7 @@
         }, 100);
       },
       finish: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         const sum = this.d1 + this.d2 + this.d3;
         const luck = Game.getStat("LUC") || 1;
         const bonus = Math.floor(luck / 2);
@@ -934,6 +944,7 @@
       // ausging, und die Truhe blieb für immer zu (docs/BALANCE_BEFUNDE.md,
       // B2). `memory` macht es seit jeher so.
       init: function(onSuccess, onFail) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.onSuccess = typeof onSuccess === "function" ? onSuccess : null;
         this.onFail = typeof onFail === "function" ? onFail : null;
         this.round = 1;
@@ -945,6 +956,7 @@
         if (typeof UI.renderDefusal === "function") UI.renderDefusal();
       },
       setupRound: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         const agi = Game.getStat("AGI") || 1;
         const per = Game.getStat("PER") || 1;
         let baseSpeed = 1.5 + this.round * 0.5;
@@ -957,6 +969,7 @@
         this.direction = this.cursor === 0 ? 1 : -1;
       },
       update: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (!this.isRunning) return;
         this.cursor += this.speed * this.direction;
         if (this.cursor >= 100) {
@@ -969,6 +982,7 @@
         if (typeof UI.renderDefusal === "function") UI.renderDefusal();
       },
       cutWire: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (!this.isRunning) return;
         const hit = this.cursor >= this.zoneStart && this.cursor <= this.zoneStart + this.zoneWidth;
         if (hit) {
@@ -983,6 +997,7 @@
         }
       },
       end: function(success) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.isRunning = false;
         clearInterval(this.gameLoop);
         if (success) {
@@ -1013,6 +1028,7 @@
       activeCell: null,
       onSuccess: null,
       init: function(callback) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.onSuccess = callback;
         this.sequence = [];
         this.playerInput = [];
@@ -1027,6 +1043,7 @@
         if (typeof UI.renderMemory === "function") UI.renderMemory();
       },
       playSequence: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.showing = true;
         this.playerInput = [];
         let i = 0;
@@ -1049,6 +1066,7 @@
         }, 800);
       },
       input: function(idx) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (this.showing) return;
         this.playerInput.push(idx);
         this.activeCell = idx;
@@ -1067,6 +1085,7 @@
         }
       },
       end: function(success) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (success) {
           UI.log("Sicherheitssperre deaktiviert!", "text-green-400 font-bold");
           if (this.onSuccess) this.onSuccess();
@@ -1202,6 +1221,35 @@
           if (focus && focus.isConnected && typeof focus.focus === "function") focus.focus();
         } catch (_) {
         }
+      }
+    });
+  })();
+
+  // src/coop-walk-action-guard.js
+  window.CoopWalkActionGuard = (() => {
+    let token = null, canRelease = null, generation = 0;
+    return Object.freeze({
+      isBlocked: () => token !== null,
+      generation: () => generation,
+      acquire: (options) => {
+        if (token) throw new Error("Trupp-Aktionssperre bereits aktiv.");
+        const state = window.Game?.state;
+        if (!options || typeof options.canRelease !== "function" || !state || state.view !== "map" || !state.player || state.enemy || state.inDialog || state.dungeonLevel || state.isGameOver || window.MiniGames?.active || window.MiniGames?.dice?.rolling || window.MiniGames?.defusal?.isRunning || window.Tutorial?.offen || window.Tutorial?.aktionLaeuft)
+          throw new Error("Trupp-Aktionssperre nicht bereit.");
+        canRelease = options.canRelease;
+        token = Object.freeze({});
+        generation++;
+        return token;
+      },
+      release: (proof) => {
+        if (!token || token !== proof) throw new Error("Ungültige Trupp-Aktionsfreigabe.");
+        const permitted = canRelease();
+        if (permitted && typeof permitted.then === "function") Promise.resolve(permitted).catch(() => {
+        });
+        if (permitted !== true) throw new Error("Trupp-Aktionsfreigabe nicht bestätigt.");
+        token = null;
+        canRelease = null;
+        generation++;
       }
     });
   })();
@@ -3065,6 +3113,7 @@
     // Wird beim Permadeath aufgerufen (ui_render_overlays.js). Fehlte bisher;
     // der dortige Ersatzweg löschte Schlüssel, die das Spiel nie geschrieben hat.
     deleteSave: function(slot) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       const index = slot === void 0 || slot === null ? this.state ? this.state.saveSlot : 0 : slot;
       if (typeof Network !== "undefined" && typeof Network.deleteSlot === "function") {
@@ -3079,6 +3128,7 @@
       this.state = null;
     },
     hardReset: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (typeof Network !== "undefined") Network.deleteSave();
       this.state = null;
@@ -3089,6 +3139,7 @@
       return this.state.perks[perkId] || 0;
     },
     recalcStats: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state) return;
       let end = this.getStat("END");
       let baseHp = 50 + end * 10 + this.state.lvl * 5;
@@ -3129,6 +3180,7 @@
       return !!item && typeof item.id === "string" && Number.isSafeInteger(item.count) && item.count > 0 && Object.keys(item).every((k) => ["id", "count", "isNew"].includes(k));
     },
     ordneInventarStapel: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state || !Array.isArray(this.state.inventory)) return false;
       const inv = this.state.inventory;
       let geaendert = false;
@@ -3156,6 +3208,7 @@
     // Zaehlt alle Munitionsarten zusammen. Vorher nur 'ammo' - mit sechs
     // Sorten waere der HUD-Zaehler sonst still falsch (docs/BEFUNDE.md, 4).
     syncAmmo: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state) return;
       const t = this.state.inventory.reduce((sum, i) => i && this.items[i.id] && this.items[i.id].type === "ammo" ? sum + i.count : sum, 0);
       this.state.ammo = t;
@@ -3211,6 +3264,7 @@
       return Math.floor(100 * Math.pow(l, 1.5));
     },
     gainExp: function(amount) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       const perkLvl = this.getPerkLevel("swift_learner");
       let finalAmount = amount;
       if (perkLvl > 0) {
@@ -3242,6 +3296,7 @@
       }
     },
     checkNewQuests: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.questDefs || !this.state) return;
       this.questDefs.forEach((def) => {
         const lvlMet = this.state.lvl >= def.minLvl;
@@ -3282,6 +3337,7 @@
       });
     },
     updateQuestProgress: function(type, target, value = 1) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state || !this.state.activeQuests) return;
       let updated = false;
       for (let i = this.state.activeQuests.length - 1; i >= 0; i--) {
@@ -3312,6 +3368,7 @@
       }
     },
     completeQuest: function(index) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       const q = this.state.activeQuests[index];
       const def = this.questDefs.find((d) => d.id === q.id);
       if (def) {
@@ -3349,6 +3406,7 @@
       if (typeof UI !== "undefined" && UI.updateQuestTracker) UI.updateQuestTracker();
     },
     checkShopRestock: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       const now = Date.now();
       if (!this.state.shop) this.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1e3 };
       if (now >= this.state.shop.nextRestock) {
@@ -3424,6 +3482,7 @@
     // Schluessel organisiert, die Definition traegt kein id. Damals fehlte es
     // an der Aufrufstelle, jetzt in den gespeicherten Daten.
     heileAusruestung: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state || !this.state.equip || !this.items) return 0;
       let repariert = 0;
       for (const slot of Object.keys(this.state.equip)) {
@@ -3439,6 +3498,7 @@
     },
     // Einmalige Nachrüstung auch bei vollem Inventar: nichts wird verdrängt.
     nachruestenZelt: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       const state = this.state;
       if (!state || state.zeltStarthilfeErhalten) return false;
       if (!Array.isArray(state.inventory)) state.inventory = [];
@@ -3449,6 +3509,7 @@
       return !vorhanden;
     },
     init: function(saveData, spawnTarget = null, slotIndex = 0, newName = null) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       this.worldData = {};
       this.initCache();
       window.addEventListener("beforeunload", () => {
@@ -3570,6 +3631,7 @@
   // src/game/game_map.js
   Object.assign(Game, {
     reveal: function(px, py) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state) return;
       if (!this.state.explored) this.state.explored = {};
       if (!this.state.discoveredPOIs) this.state.discoveredPOIs = {};
@@ -3598,6 +3660,7 @@
       }
     },
     move: function(dx, dy) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
       if (!this.state || this.state.isGameOver || this.state.view !== "map" || this.state.inDialog) return;
       const nx = this.state.player.x + dx;
@@ -3678,6 +3741,7 @@
       if (typeof UI !== "undefined" && UI.update) UI.update();
     },
     changeSector: function(px, py) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       let sx = this.state.sector.x, sy = this.state.sector.y;
       let newPx = px, newPy = py;
       if (py < 0) {
@@ -3719,6 +3783,7 @@
       }
     },
     ensureWalkableSpawn: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state || !this.state.currentMap) return;
       if (this.state.player.x < 0 || this.state.player.x >= this.MAP_W || this.state.player.y < 0 || this.state.player.y >= this.MAP_H) {
         this.state.player.x = 25;
@@ -3737,6 +3802,7 @@
       if (ct === "~") this.state.currentMap[py][px] = "+";
     },
     loadSector: function(sx_in, sy_in) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       const sx = parseInt(sx_in), sy = parseInt(sy_in);
       const key = `${sx},${sy}`;
       if (this.state.worldSeed && typeof WorldGen !== "undefined") WorldGen.setSeed(this.state.worldSeed);
@@ -3772,6 +3838,7 @@
       this.reveal(this.state.player.x, this.state.player.y);
     },
     tryEnterDungeon: function(t) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       const k = `${this.state.sector.x},${this.state.sector.y}_${t}`;
       const c = this.state.cooldowns ? this.state.cooldowns[k] : 0;
       if (c && Date.now() < c) {
@@ -3781,6 +3848,7 @@
       if (typeof UI !== "undefined") UI.showDungeonWarning(() => this.enterDungeon(t));
     },
     enterDungeon: function(t, l = 1) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (l === 1) {
         this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
         this.state.sectorExploredCache = JSON.parse(JSON.stringify(this.state.explored));
@@ -3804,6 +3872,7 @@
       if (typeof UI !== "undefined") UI.update();
     },
     descendDungeon: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       this.enterDungeon(this.state.dungeonType, this.state.dungeonLevel + 1);
       if (typeof UI !== "undefined") {
         UI.shakeView();
@@ -3811,6 +3880,7 @@
       }
     },
     openChest: function(x, y) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (this.state.dungeonLevel >= 3) {
         if (typeof UI !== "undefined") UI.startMinigame("memory", () => this.forceOpenChest(x, y));
         return;
@@ -3818,6 +3888,7 @@
       this.forceOpenChest(x, y);
     },
     forceOpenChest: function(x, y) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       this.state.currentMap[y][x] = "B";
       if (this.renderStaticMap) this.renderStaticMap();
       const m = this.state.dungeonLevel || 1;
@@ -3828,6 +3899,7 @@
       setTimeout(() => this.leaveCity(), 4e3);
     },
     leaveCity: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       this.state.view = "map";
       this.state.dungeonLevel = 0;
       if (this.state.savedPosition) {
@@ -3840,6 +3912,7 @@
       });
     },
     enterCity: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
       if (typeof UI !== "undefined" && typeof UI.enterCityCinematic === "function") {
         UI.enterCityCinematic(() => {
@@ -3867,6 +3940,7 @@
     // NEU: SCALING CHESTS & MINIGAMES LOGIK
     // ==========================================
     interactWithChest: function(x, y) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (this.state.inDialog) return;
       this.state.inDialog = true;
       const typWurf = Math.random();
@@ -3951,6 +4025,7 @@
       return loot;
     },
     safeGiveItem: function(id, count) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (id === "caps") {
         this.state.caps = (this.state.caps || 0) + count;
         return;
@@ -4003,6 +4078,7 @@
     // werden weiterverwendet, damit ein Wechsel hin und zurueck sie nicht neu
     // auswuerfelt.
     baueRadWolken: function(biome) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state) return [];
       if (!Array.isArray(this.state.radClouds)) this.state.radClouds = [];
       const sektor = this.state.sector || { x: 0, y: 0 };
@@ -4015,6 +4091,7 @@
       return this.state.radClouds.filter((w) => w.sektor.x === sektor.x && w.sektor.y === sektor.y);
     },
     _neueRadWolke: function(sektor) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       let x, y, versuche = 0;
       const px = this.state.player && this.state.player.x || 0;
       const py = this.state.player && this.state.player.y || 0;
@@ -4055,6 +4132,7 @@
     // Wird bei jedem Spielerzug gerufen (aus Game.move heraus, nicht aus dem
     // Renderer): die Wolken wandern, wenn ihr Zug faellig ist.
     bewegeRadWolken: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state || !Array.isArray(this.state.radClouds)) return;
       const jetzt = Date.now();
       const sektor = this.state.sector || { x: 0, y: 0 };
@@ -4080,6 +4158,7 @@
     // Ein Zug des Spielers ist zu Ende: Wolken ziehen, Strahlung pruefen.
     // Wird aus Game.move gerufen (dort, wo sich der Spieler wirklich bewegt).
     tickRadWolken: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state) return;
       this.bewegeRadWolken();
       const w = this.radWolkeAufFeld(this.state.player.x, this.state.player.y);
@@ -5458,6 +5537,7 @@
     },
     // [MODIFIED] addToInventory supports custom full item objects (for Legendaries)
     addToInventory: function(idOrItem, count = 1, customData = null) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state.inventory) this.state.inventory = [];
       let itemId, props = null, fullItemObj = null;
       if (typeof idOrItem === "object") {
@@ -5537,6 +5617,7 @@
       return false;
     },
     removeFromInventory: function(itemId, amount = 1) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state) return false;
       let remaining = amount;
       for (let i = 0; i < this.state.inventory.length; i++) {
@@ -5557,6 +5638,7 @@
       return remaining === 0;
     },
     destroyItem: function(invIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state.inventory || !this.state.inventory[invIndex]) return;
       const item = this.state.inventory[invIndex];
       if (item.id === "fists" || item.id === "vault_suit" || item.id === "camp_kit") {
@@ -5574,6 +5656,7 @@
       this.saveGame();
     },
     scrapItem: function(invIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state.inventory || !this.state.inventory[invIndex]) return;
       const item = this.state.inventory[invIndex];
       if (item.id === "fists" || item.id === "vault_suit" || item.id === "camp_kit") {
@@ -5642,6 +5725,7 @@
       this.saveGame();
     },
     craftItem: function(recipeId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       const recipe = this.recipes.find((r) => r.id === recipeId);
       if (!recipe) return;
       if (this.state.lvl < recipe.lvl) {
@@ -5691,6 +5775,7 @@
       }
     },
     unequipItem: function(slot) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state.equip[slot]) return;
       const item = this.state.equip[slot];
       if (item.id === "fists" || item.id === "vault_suit" || item.name === "Fäuste" || item.name === "Vault-Anzug") {
@@ -5735,6 +5820,7 @@
       this.saveGame();
     },
     useItem: function(invIndexOrId, mode = 1) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       let invItem, index;
       if (typeof invIndexOrId === "string") {
         index = this.state.inventory.findIndex((i) => i.id === invIndexOrId);
@@ -5888,6 +5974,7 @@
       this.saveGame();
     },
     switchToBestMelee: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       const oldWeapon = this.state.equip.weapon;
       const oldName = oldWeapon && oldWeapon.name && oldWeapon.id !== "fists" ? oldWeapon.props?.name || oldWeapon.name : "Fernkampfwaffe";
       if (!this.state.inventory || this.state.inventory.length === 0) {
@@ -5970,6 +6057,7 @@
     // Rad-X und Stealth Boy (zusammen 310 KK Ladenwert) hatten keine Wirkung
     // (docs/BALANCE_BEFUNDE.md, B3).
     applyBuff: function(itemDef) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state) return false;
       if (!this.state.buffs) this.state.buffs = [];
       const bonus = itemDef.bonus || {};
@@ -6002,6 +6090,7 @@
     // Abgelaufene Buffs entfernen. Wird von getStat und recalcStats gerufen,
     // damit kein Zeitgeber nötig ist.
     pruneBuffs: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state || !Array.isArray(this.state.buffs)) return false;
       const jetzt = Date.now();
       const vorher = this.state.buffs.length;
@@ -6014,6 +6103,7 @@
       if (typeof UI.showItemOverlay === "function") UI.showItemOverlay(legendaryItem);
     },
     updateWeight: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state.player) return;
       let w = 0;
       if (this.state.inventory) {
@@ -6054,6 +6144,7 @@
       }
     },
     deployCamp: function(invIndex, confirmed = false) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (this.state.camp) {
         UI.log("Lager existiert bereits!", "text-red-500");
         return;
@@ -6097,6 +6188,7 @@
       this.saveGame();
     },
     packCamp: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state.camp) return;
       this.state.savedCampLevel = this.state.camp.level;
       this.state.savedCampStorage = this.state.camp.storage || [];
@@ -6106,6 +6198,7 @@
       this.saveGame();
     },
     upgradeCamp: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state.camp) return;
       const lvl = this.state.camp.level;
       if (lvl >= 10) {
@@ -6152,6 +6245,7 @@
       return 10 + (lvl - 1) * 5;
     },
     getCampStorage: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state || !this.state.camp) return [];
       if (!Array.isArray(this.state.camp.storage)) this.state.camp.storage = [];
       return this.state.camp.storage;
@@ -6164,6 +6258,7 @@
       return Object.keys(item).every((k) => ["id", "count", "isNew"].includes(k));
     },
     storeInCamp: function(invIndex, amount) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state || !this.state.camp) return false;
       const item = this.state.inventory[invIndex];
       if (!item) return false;
@@ -6190,6 +6285,7 @@
       return true;
     },
     takeFromCamp: function(storageIndex, amount) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state || !this.state.camp) return false;
       const lager = this.getCampStorage();
       const item = lager[storageIndex];
@@ -6228,6 +6324,7 @@
       return true;
     },
     trinkWasser: function(type) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state || this.state.isGameOver || !["b", "p"].includes(type)) return false;
       const dosis = type === "b" ? 5 : 10;
       this.addRadiation(dosis);
@@ -6255,6 +6352,7 @@
       return { dosis, radDanach, maxDanach, hpDanach, toedlich };
     },
     restInCamp: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state || !this.state.camp || this.state.isGameOver) return;
       const lvl = this.state.camp.level || 1;
       const dosis = this.strahlungsDosis(5, true);
@@ -6278,6 +6376,7 @@
       this.saveGame(true);
     },
     rest: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state) return;
       const isSafe = this.state.view === "vault" || this.state.view === "city" || this.state.view === "clinic" || this.state.zone && (this.state.zone.includes("Vault") || this.state.zone.includes("Stadt") || this.state.zone.includes("City"));
       if (!isSafe) {
@@ -6299,6 +6398,7 @@
     // (docs/BALANCE_BEFUNDE.md, Nachtrag WOLKEN). Deshalb wird der Rest
     // gesammelt und erst ab einem ganzen Punkt ausgezahlt.
     strahlungsDosis: function(amount, vorschau = false) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state || amount <= 0) return amount;
       const perkLvl = this.getPerkLevel("rad_resistant");
       let reduction = perkLvl * 0.1;
@@ -6316,6 +6416,7 @@
       return ganz + extra;
     },
     addRadiation: function(amount) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state) return;
       if (typeof this.state.rads === "undefined") this.state.rads = 0;
       let finalAmount = amount;
@@ -6337,6 +6438,7 @@
       UI.update();
     },
     heal: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (this.state.caps >= 25) {
         this.state.caps -= 25;
         this.state.rads = 0;
@@ -6353,6 +6455,7 @@
       }
     },
     buyAmmo: function(qty) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       this.buyItem("ammo", qty);
     },
     // Munition lagert je Sorte. 'ammoStock' bleibt als alter Schluessel
@@ -6364,6 +6467,7 @@
       return 0;
     },
     addAmmoStock: function(id, amount) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!Game.state.shop) Game.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1e3 };
       if (!Game.state.shop.ammoStockByType) Game.state.shop.ammoStockByType = {};
       const current = this.ammoStockOf(id);
@@ -6381,6 +6485,7 @@
       return 1 - stufe / 100;
     },
     buyItem: function(id, qtyMode = 1) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (id === "camp_kit" && this.state.inventory.some((i) => i.id === "camp_kit")) {
         if (typeof UI !== "undefined") UI.error("Du hast bereits einen Zelt-Bausatz.");
         return;
@@ -6447,6 +6552,7 @@
       Game.saveGame();
     },
     sellItem: function(invIndex, qtyMode = 1) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       const entry = Game.state.inventory[invIndex];
       if (!entry) return;
       if (entry.id === "camp_kit") {
@@ -6499,6 +6605,7 @@
   // src/game/game_char_logic.js
   Object.assign(Game, {
     upgradeStat: function(key, e) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (e) e.stopPropagation();
       const currentVal = this.state.stats[key] || 1;
       const maxLimit = 20;
@@ -6523,6 +6630,7 @@
       }
     },
     choosePerk: function(perkId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (this.state.perkPoints <= 0) {
         UI.log("Keine Perk-Punkte verfügbar!", "text-red-500");
         return;
@@ -6552,6 +6660,7 @@
       if (typeof UI.update === "function") UI.update();
     },
     startCombat: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       let pool = [];
       let lvl = this.state.lvl;
       const dLvl = this.state.dungeonLevel || 0;
@@ -6612,6 +6721,7 @@
       }
     },
     gambleLegendaryLoot: function(sum) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       UI.log(`🎲 Wasteland Gamble: ${sum}`, "text-yellow-400 font-bold");
       if (sum <= 9) {
         if (Math.random() < 0.5) {
@@ -6651,6 +6761,7 @@
     ],
     // [NEU] REPARATUR-TOOL: Heilt kaputte Spielstände (NaN Errors)
     repairState: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!Game.state) return;
       if (isNaN(Game.state.xp) || Game.state.xp === null) Game.state.xp = 0;
       if (isNaN(Game.state.lvl) || Game.state.lvl === null) Game.state.lvl = 1;
@@ -6659,6 +6770,7 @@
       if (isNaN(Game.state.hp) || Game.state.hp === null) Game.state.hp = Game.state.maxHp || 20;
     },
     start: function(enemyInput) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       this.repairState();
       let enemyData = enemyInput;
       if (typeof enemyInput === "string") {
@@ -6701,6 +6813,7 @@
       this.renderLogs();
     },
     moveSelection: function(dir) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (typeof this.selectedPart === "undefined") this.selectedPart = 1;
       this.selectedPart += dir;
       if (this.selectedPart < 0) this.selectedPart = 2;
@@ -6716,10 +6829,12 @@
       }
     },
     selectPart: function(index) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       this.selectedPart = index;
       this.moveSelection(0);
     },
     confirmSelection: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (this.turn === "player") {
         this.playerAttack();
       }
@@ -6763,6 +6878,7 @@
       }, 1e3);
     },
     getSafeWeapon: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       let wpn = Game.state.equip.weapon;
       if (!wpn) return { id: "fists", name: "Fäuste", baseDmg: 2 };
       if (!wpn.id && wpn.name) {
@@ -6800,6 +6916,7 @@
       return Math.min(95, Math.floor(chance));
     },
     playerAttack: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (this.turn !== "player") return;
       const partIndex = this.selectedPart;
       const part = this.bodyParts[partIndex];
@@ -6881,6 +6998,7 @@
       setTimeout(() => this.enemyTurn(), 1e3);
     },
     enemyTurn: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (!this.enemy || this.enemy.hp <= 0) return;
       const agi = Game.getStat("AGI");
@@ -6943,6 +7061,7 @@
       return !(zufall() >= chance);
     },
     win: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       try {
         this.repairState();
         const enemyName = this.enemy && this.enemy.name ? String(this.enemy.name) : "Kreatur";
@@ -7006,6 +7125,7 @@
       }
     },
     flee: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       this.repairState();
       if (Math.random() < 0.5) {
         this.log("Flucht gelungen!", "text-green-400");
@@ -8846,6 +8966,7 @@
   // src/ui/ui_view_journal.js
   if (typeof Game !== "undefined" && !Game.trackQuest) {
     Game.trackQuest = function(qId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.state) return;
       const navDa = typeof Navigation !== "undefined" && typeof Navigation.zielAusQuest === "function";
       const altesQuestZiel = navDa ? Navigation.zielAusQuest(qId) : null;
@@ -10203,6 +10324,9 @@
       }
     },
     switchView: async function(name) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      const walkGeneration = window.CoopWalkActionGuard?.generation();
+      const walkCurrent = () => !window.CoopWalkActionGuard?.isBlocked() && window.CoopWalkActionGuard?.generation() === walkGeneration;
       const socialPopup = document.getElementById("social-popup");
       if (socialPopup) socialPopup.hidden = true;
       if (typeof this.stopFriendsRefresh === "function") this.stopFriendsRefresh();
@@ -10263,8 +10387,10 @@
       const path = `templates/${name}.html?v=${ver}`;
       try {
         const res = await fetch(path);
+        if (!walkCurrent()) return;
         if (!res.ok) throw new Error(`View '${name}' not found`);
         const html = await res.text();
+        if (!walkCurrent()) return;
         this.els.view.innerHTML = html;
         Game.state.view = name;
         this.restoreOverlay();
@@ -10292,7 +10418,7 @@
         this.update();
         setTimeout(() => this.refreshFocusables(), 100);
       } catch (e) {
-        this.error(`Ladefehler: ${e.message}`);
+        if (walkCurrent()) this.error(`Ladefehler: ${e.message}`);
       }
     },
     updateButtonStates: function(activeName) {
@@ -11041,11 +11167,15 @@
       return typeof MiniGames !== "undefined" && !!MiniGames[type];
     },
     startMinigame: function(type, ...args) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const walkGeneration = window.CoopWalkActionGuard?.generation();
+      const walkCurrent = () => !window.CoopWalkActionGuard?.isBlocked() && window.CoopWalkActionGuard?.generation() === walkGeneration;
       if (!this.hasMinigame(type)) {
         if (typeof console !== "undefined") console.warn(`startMinigame: unbekanntes Minispiel "${type}"`);
         return false;
       }
       const launch = () => {
+        if (!walkCurrent()) return;
         MiniGames.active = type;
         if (typeof MiniGames[type].init === "function") {
           try {
@@ -11061,8 +11191,10 @@
       }
       if (!Game.state.tutorialsSeen) Game.state.tutorialsSeen = {};
       setTimeout(() => {
+        if (!walkCurrent()) return;
         if (!Game.state.tutorialsSeen[type]) {
           this.showMinigameTutorial(type, () => {
+            if (!walkCurrent()) return;
             Game.state.tutorialsSeen[type] = true;
             Game.saveGame();
             launch();
@@ -11104,6 +11236,7 @@
       }
     },
     stopMinigame: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (typeof MiniGames !== "undefined" && MiniGames.defusal && MiniGames.defusal.gameLoop) {
         clearInterval(MiniGames.defusal.gameLoop);
       }
@@ -13389,10 +13522,12 @@
       };
     },
     vielleichtStarten: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
       if (typeof Game === "undefined" || !Game.state || Game.state.tutorial !== "laeuft") return false;
       return this.zeigen(this.schrittAusSpielstand());
     },
     start: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
       if (typeof Game === "undefined" || !Game.state) return false;
       const neuerDurchlauf = !["laeuft", "pausiert"].includes(Game.state.tutorial);
       if (neuerDurchlauf) {
@@ -13415,6 +13550,7 @@
       if (zeiger) zeiger.remove();
     },
     pausieren: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
       this.ausblenden();
       if (typeof Game !== "undefined" && Game.state && Game.state.tutorial !== "fertig") {
         Game.state.tutorial = "pausiert";
@@ -13423,6 +13559,7 @@
       }
     },
     beenden: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
       this.ausblenden();
       if (typeof Game !== "undefined" && Game.state) {
         Game.state.tutorial = "fertig";
@@ -13458,6 +13595,7 @@
       return el;
     },
     zeigen: function(index) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
       const schritt = SCHRITTE[index];
       if (!schritt) return this.beenden();
       this.generation++;
@@ -13493,6 +13631,7 @@
     },
     // Laeuft im Takt, solange ein Schritt auf eine Handlung wartet.
     pruefen: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
       const schritt = SCHRITTE[this.index];
       if (!this.offen || this.aktionLaeuft || !schritt || !schritt.pruefung) return;
       if (!schritt.pruefung()) return;
@@ -13505,6 +13644,7 @@
       if (warten) warten.hidden = true;
     },
     weiter: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
       const schritt = SCHRITTE[this.index];
       if (!schritt) return this.beenden();
       if (!this.offen || this.aktionLaeuft) return false;
@@ -13518,7 +13658,8 @@
           this.aktionLaeuft = true;
           const generation = this.generation;
           const spielstand = Game.state;
-          const nochAktuell = () => this.offen && this.generation === generation && Game.state === spielstand;
+          const walkGeneration = window.CoopWalkActionGuard?.generation();
+          const nochAktuell = () => this.offen && this.generation === generation && Game.state === spielstand && !window.CoopWalkActionGuard?.isBlocked() && window.CoopWalkActionGuard?.generation() === walkGeneration;
           const feld = this.feld();
           if (feld) {
             feld.querySelector("[data-tut-weiter]").hidden = true;
@@ -13602,6 +13743,7 @@
   window.UI = window.UI || {};
   window.Tutorial = TUTORIAL;
   window.UI.starteTutorial = function() {
+    if (window.CoopWalkActionGuard?.isBlocked()) return false;
     if (typeof UI !== "undefined" && typeof UI.schliesseMenueUndUnterfenster === "function") {
       UI.schliesseMenueUndUnterfenster();
     } else if (typeof UI !== "undefined" && UI.els && UI.els.navMenu) {

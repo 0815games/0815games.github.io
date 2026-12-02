@@ -23,7 +23,7 @@ Object.assign(Game, {
     },
 
     // [MODIFIED] addToInventory supports custom full item objects (for Legendaries)
-    addToInventory: function(idOrItem, count=1, customData=null) { 
+    addToInventory: function(idOrItem, count=1, customData=null) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state.inventory) this.state.inventory = []; 
         let itemId, props = null, fullItemObj = null;
 
@@ -124,7 +124,7 @@ Object.assign(Game, {
         return false;
     }, 
 
-    removeFromInventory: function(itemId, amount=1) {
+    removeFromInventory: function(itemId, amount=1) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state) return false;
         let remaining = amount;
         
@@ -146,7 +146,7 @@ Object.assign(Game, {
         return remaining === 0;
     },
 
-    destroyItem: function(invIndex) {
+    destroyItem: function(invIndex) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state.inventory || !this.state.inventory[invIndex]) return;
         const item = this.state.inventory[invIndex];
         
@@ -168,7 +168,7 @@ Object.assign(Game, {
         this.saveGame();
     },
 
-    scrapItem: function(invIndex) {
+    scrapItem: function(invIndex) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state.inventory || !this.state.inventory[invIndex]) return;
         const item = this.state.inventory[invIndex];
 
@@ -244,7 +244,7 @@ Object.assign(Game, {
         this.saveGame();
     },
 
-    craftItem: function(recipeId) {
+    craftItem: function(recipeId) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         const recipe = this.recipes.find(r => r.id === recipeId);
         if(!recipe) return;
         if(this.state.lvl < recipe.lvl) { UI.log(`Benötigt Level ${recipe.lvl}!`, "text-red-500"); return; }
@@ -294,7 +294,7 @@ Object.assign(Game, {
         }
     },
 
-    unequipItem: function(slot) {
+    unequipItem: function(slot) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state.equip[slot]) return;
         const item = this.state.equip[slot];
 
@@ -353,7 +353,7 @@ Object.assign(Game, {
         this.saveGame();
     },
 
-    useItem: function(invIndexOrId, mode = 1) { 
+    useItem: function(invIndexOrId, mode = 1) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         let invItem, index;
         if(typeof invIndexOrId === 'string') {
             index = this.state.inventory.findIndex(i => i.id === invIndexOrId);
@@ -536,7 +536,7 @@ Object.assign(Game, {
         this.saveGame(); 
     },
 
-    switchToBestMelee: function() {
+    switchToBestMelee: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         const oldWeapon = this.state.equip.weapon;
         const oldName = (oldWeapon && oldWeapon.name && oldWeapon.id !== 'fists') 
             ? (oldWeapon.props?.name || oldWeapon.name) 
@@ -654,7 +654,7 @@ Object.assign(Game, {
     // "(Effekte noch WIP)" ins Log und verbrauchte das Item - Buffout, Jet,
     // Rad-X und Stealth Boy (zusammen 310 KK Ladenwert) hatten keine Wirkung
     // (docs/BALANCE_BEFUNDE.md, B3).
-    applyBuff: function(itemDef) {
+    applyBuff: function(itemDef) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (!this.state) return false;
         if (!this.state.buffs) this.state.buffs = [];
 
@@ -695,7 +695,7 @@ Object.assign(Game, {
 
     // Abgelaufene Buffs entfernen. Wird von getStat und recalcStats gerufen,
     // damit kein Zeitgeber nötig ist.
-    pruneBuffs: function() {
+    pruneBuffs: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (!this.state || !Array.isArray(this.state.buffs)) return false;
         const jetzt = Date.now();
         const vorher = this.state.buffs.length;
@@ -709,7 +709,7 @@ Object.assign(Game, {
         if(typeof UI.showItemOverlay === 'function') UI.showItemOverlay(legendaryItem);
     },
     
-    updateWeight: function() {
+    updateWeight: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state.player) return;
         let w = 0;
         if(this.state.inventory) {

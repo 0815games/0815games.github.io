@@ -24,6 +24,7 @@ export const ORDER = [
   'src/data/data_minigames.js',
   'src/guest-projection.js',
   'src/coop-input-guard.js',
+  'src/coop-walk-action-guard.js',
   'src/coop-guest-save-bridge.js',
   'src/network.js',
   'src/social.js',

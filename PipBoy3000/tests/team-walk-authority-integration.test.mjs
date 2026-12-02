@@ -82,7 +82,12 @@ async function setup(){
  return {host:make(host,'host'),guest:make(guest,'guest'),home,homeMaps,transition,id,getRoot:()=>root,getSaves:()=>saves,
   setClock:n=>{clock=n;},setSaveHook:fn=>{saveHook=fn;},async close(){for(const observer of [...host.observers,...guest.observers])observer.disconnect();host.dom.window.close();guest.dom.window.close();await new Promise(r=>server.close(r));}};
 }
-async function start(x){await x.host.run.start();await x.guest.run.start();x.host.input.start();x.guest.input.start();}
+async function start(x){
+ for(const c of [x.host,x.guest]) c.actionProof=c.w.CoopWalkActionGuard.acquire({canRelease:()=>
+  c.run.getPhase()==='closed'&&!c.w.CoopInputGuard.isLocked()&&!c.w.CoopSaveGuard.isLocked()});
+ await x.host.run.start();await x.guest.run.start();x.host.input.start();x.guest.input.start();
+}
+function releaseActions(c){c.w.CoopWalkActionGuard.release(c.actionProof);}
 function key(c,k){c.w.dispatchEvent(new c.w.KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));}
 function homeIsSafe(x){
  assert.equal(x.guest.game.state.worldSeed,x.home.worldSeed);assert.deepEqual(clone(x.guest.game.state.player),x.home.player);
@@ -93,18 +98,24 @@ function homeIsSafe(x){
 test('Labor-HTTP verbindet Sektor, Weltwechsel, zwei Spielkerne und Positionen',async()=>{
  const x=await setup();try{
   await start(x);assert.equal(x.guest.game.state.worldSeed,202);assert.deepEqual(clone(x.guest.game.state.inventory),x.home.inventory);
+  const before=clone(x.guest.game.state);
+  x.guest.game.move(1,0);x.guest.game.forceOpenChest(0,0);x.guest.game.addToInventory('stimpack',2);
+  x.guest.w.Combat.start('rat');assert.deepEqual(clone(x.guest.game.state),before);
+  assert.throws(()=>releaseActions(x.guest),/nicht bestätigt/);
+  assert.equal(await x.guest.game.saveGame(true),true);
+  assert.ok(x.getSaves().every(({value})=>value.worldSeed===101));
   key(x.host,'ArrowLeft');key(x.guest,'ArrowRight');
   await Promise.all([x.host.run.pulse(),x.guest.run.pulse()]);await Promise.all([x.host.run.pulse(),x.guest.run.pulse()]);
   assert.deepEqual(x.host.getTracker().getVisible(),{x:8,y:8});assert.deepEqual(x.guest.getTracker().getVisible(),{x:6,y:8});
   assert.equal(x.getRoot().coopSectorLab[x.id].payload.teamId,x.id);
-  await x.guest.run.stop();homeIsSafe(x);x.guest.input.release();await x.host.run.stop();x.host.input.release();
+  await x.guest.run.stop();homeIsSafe(x);releaseActions(x.guest);x.guest.input.release();await x.host.run.stop();releaseActions(x.host);x.host.input.release();
  }finally{await x.close();}
 });
 test('Truppende im HTTP-Dienst quarantänisiert und stellt Heimat wieder her',async()=>{
  const x=await setup();try{
   await start(x);await x.host.http.send({operationId:'3'.repeat(32),action:'leave',input:{id:x.id}});
   await assert.rejects(x.guest.run.pulse());assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);
-  assert.throws(()=>x.guest.input.release());await x.guest.run.recover();homeIsSafe(x);x.guest.input.release();
+  assert.throws(()=>x.guest.input.release());await x.guest.run.recover();homeIsSafe(x);releaseActions(x.guest);x.guest.input.release();
  }finally{await x.close();}
 });
 test('Während Heimat-Save ablaufender Host-Sektor wird nicht installiert oder freigegeben',async()=>{
@@ -130,8 +141,8 @@ test('Rückkehr-Saveausfall im verbundenen Laufmodell hält Gastwelt gesperrt bi
   await start(x);x.setSaveHook(async path=>{if(path.startsWith('saves/'))throw Error('offline');});
   await assert.rejects(x.guest.run.stop(),/offline/);assert.equal(x.guest.game.state.worldSeed,202);
   assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);
-  x.setSaveHook(async()=>{});await x.guest.run.recover();homeIsSafe(x);x.guest.input.release();
-  await x.host.run.stop();x.host.input.release();
+  x.setSaveHook(async()=>{});await x.guest.run.recover();homeIsSafe(x);releaseActions(x.guest);x.guest.input.release();
+  await x.host.run.stop();releaseActions(x.host);x.host.input.release();
  }finally{await x.close();}
 });
 test('Truppende während der Heimat-Savebarriere lässt den Gast vor Installation gesperrt',async()=>{

@@ -10,7 +10,7 @@ window.MiniGames = {
 
         // Wie bei defusal: der Aufrufer (Terminal-Truhe) muss das Ergebnis
         // erfahren. Ohne Rückruf blieb die Truhe zu und inDialog gesperrt.
-        init: function(onSuccess, onFail) {
+        init: function(onSuccess, onFail) { if (window.CoopWalkActionGuard?.isBlocked()) return;
             this.onSuccess = (typeof onSuccess === 'function') ? onSuccess : null;
             this.onFail = (typeof onFail === 'function') ? onFail : null;
 
@@ -33,7 +33,7 @@ window.MiniGames = {
             if (typeof UI.renderHacking === 'function') UI.renderHacking();
         },
 
-        checkWord: function(word) {
+        checkWord: function(word) { if (window.CoopWalkActionGuard?.isBlocked()) return;
             if(this.attempts <= 0) return;
             
             let likeness = 0;
@@ -55,7 +55,7 @@ window.MiniGames = {
             if (typeof UI.renderHacking === 'function') UI.renderHacking();
         },
 
-        end: function(success) {
+        end: function(success) { if (window.CoopWalkActionGuard?.isBlocked()) return;
             if(success) {
                 if(typeof Game.updateQuestProgress === 'function') Game.updateQuestProgress('hack', 'terminal', 1);
                 UI.log("Terminal gehackt!", "text-green-400");
@@ -75,13 +75,13 @@ window.MiniGames = {
     lockpicking: {
         difficulty: 'easy', lockAngle: 0, currentAngle: 0, sweetSpot: 0, health: 100,
         
-        init: function(diff = 'easy') {
+        init: function(diff = 'easy') { if (window.CoopWalkActionGuard?.isBlocked()) return;
             this.difficulty = diff; this.lockAngle = 0; this.currentAngle = 0; this.health = 100;
             this.sweetSpot = Math.floor(Math.random() * 160) - 80;
             if (typeof UI.renderLockpicking === 'function') UI.renderLockpicking(true);
         },
 
-        rotateLock: function() {
+        rotateLock: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
             const dist = Math.abs(this.currentAngle - this.sweetSpot);
             const maxRot = Math.max(0, 90 - dist);
             this.lockAngle = maxRot;
@@ -99,12 +99,12 @@ window.MiniGames = {
             if (typeof UI.renderLockpicking === 'function') UI.renderLockpicking();
         },
 
-        releaseLock: function() {
+        releaseLock: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
             this.lockAngle = 0;
             if (typeof UI.renderLockpicking === 'function') UI.renderLockpicking();
         },
 
-        end: function(success) {
+        end: function(success) { if (window.CoopWalkActionGuard?.isBlocked()) return;
             if(success) UI.log("Schloss geknackt!", "text-green-400");
             else UI.log("Dietrich abgebrochen!", "text-red-500");
             UI.stopMinigame();
@@ -115,13 +115,13 @@ window.MiniGames = {
     dice: {
         d1: 1, d2: 1, d3: 1, rolling: false,
         
-        init: function() {
+        init: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
             this.d1 = 1; this.d2 = 1; this.d3 = 1;
             this.rolling = false;
             this.render();
         },
 
-        roll: function() {
+        roll: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
             if(this.rolling) return;
             this.rolling = true;
             let rolls = 0;
@@ -139,7 +139,7 @@ window.MiniGames = {
             }, 100);
         },
 
-        finish: function() {
+        finish: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
             const sum = this.d1 + this.d2 + this.d3; 
             const luck = Game.getStat('LUC') || 1;
             const bonus = Math.floor(luck / 2);
@@ -173,7 +173,7 @@ window.MiniGames = {
         // init() keine Argumente - der Aufrufer erfuhr deshalb nie, wie es
         // ausging, und die Truhe blieb für immer zu (docs/BALANCE_BEFUNDE.md,
         // B2). `memory` macht es seit jeher so.
-        init: function(onSuccess, onFail) {
+        init: function(onSuccess, onFail) { if (window.CoopWalkActionGuard?.isBlocked()) return;
             this.onSuccess = (typeof onSuccess === 'function') ? onSuccess : null;
             this.onFail = (typeof onFail === 'function') ? onFail : null;
 
@@ -186,7 +186,7 @@ window.MiniGames = {
             if (typeof UI.renderDefusal === 'function') UI.renderDefusal();
         },
 
-        setupRound: function() {
+        setupRound: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
             const agi = Game.getStat('AGI') || 1;
             const per = Game.getStat('PER') || 1;
 
@@ -203,7 +203,7 @@ window.MiniGames = {
             this.direction = this.cursor === 0 ? 1 : -1;
         },
 
-        update: function() {
+        update: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
             if (!this.isRunning) return;
 
             this.cursor += this.speed * this.direction;
@@ -214,7 +214,7 @@ window.MiniGames = {
             if (typeof UI.renderDefusal === 'function') UI.renderDefusal();
         },
 
-        cutWire: function() {
+        cutWire: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
             if (!this.isRunning) return;
 
             const hit = this.cursor >= this.zoneStart && this.cursor <= (this.zoneStart + this.zoneWidth);
@@ -231,7 +231,7 @@ window.MiniGames = {
             }
         },
 
-        end: function(success) {
+        end: function(success) { if (window.CoopWalkActionGuard?.isBlocked()) return;
             this.isRunning = false;
             clearInterval(this.gameLoop);
             
@@ -267,7 +267,7 @@ window.MiniGames = {
     memory: {
         sequence: [], playerInput: [], showing: false, activeCell: null, onSuccess: null,
         
-        init: function(callback) {
+        init: function(callback) { if (window.CoopWalkActionGuard?.isBlocked()) return;
             this.onSuccess = callback;
             this.sequence = [];
             this.playerInput = [];
@@ -285,7 +285,7 @@ window.MiniGames = {
             if (typeof UI.renderMemory === 'function') UI.renderMemory();
         },
 
-        playSequence: function() {
+        playSequence: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
             this.showing = true;
             this.playerInput = [];
             let i = 0;
@@ -311,7 +311,7 @@ window.MiniGames = {
             }, 800); // Tempo
         },
 
-        input: function(idx) {
+        input: function(idx) { if (window.CoopWalkActionGuard?.isBlocked()) return;
             if(this.showing) return;
             
             this.playerInput.push(idx);
@@ -336,7 +336,7 @@ window.MiniGames = {
             }
         },
 
-        end: function(success) {
+        end: function(success) { if (window.CoopWalkActionGuard?.isBlocked()) return;
             if(success) {
                 UI.log("Sicherheitssperre deaktiviert!", "text-green-400 font-bold");
                 if(this.onSuccess) this.onSuccess();

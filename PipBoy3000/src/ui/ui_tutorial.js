@@ -125,11 +125,13 @@ const TUTORIAL = {
   },
 
   vielleichtStarten: function () {
+    if (window.CoopWalkActionGuard?.isBlocked()) return false;
     if (typeof Game === 'undefined' || !Game.state || Game.state.tutorial !== 'laeuft') return false;
     return this.zeigen(this.schrittAusSpielstand());
   },
 
   start: function () {
+    if (window.CoopWalkActionGuard?.isBlocked()) return false;
     if (typeof Game === 'undefined' || !Game.state) return false;
     const neuerDurchlauf = !['laeuft', 'pausiert'].includes(Game.state.tutorial);
     if (neuerDurchlauf) {
@@ -155,6 +157,7 @@ const TUTORIAL = {
   },
 
   pausieren: function () {
+    if (window.CoopWalkActionGuard?.isBlocked()) return false;
     this.ausblenden();
     if (typeof Game !== 'undefined' && Game.state && Game.state.tutorial !== 'fertig') {
       Game.state.tutorial = 'pausiert';
@@ -164,6 +167,7 @@ const TUTORIAL = {
   },
 
   beenden: function () {
+    if (window.CoopWalkActionGuard?.isBlocked()) return false;
     this.ausblenden();
     if (typeof Game !== 'undefined' && Game.state) {
       Game.state.tutorial = 'fertig';
@@ -201,6 +205,7 @@ const TUTORIAL = {
   },
 
   zeigen: function (index) {
+    if (window.CoopWalkActionGuard?.isBlocked()) return false;
     const schritt = SCHRITTE[index];
     if (!schritt) return this.beenden();
     this.generation++;
@@ -247,6 +252,7 @@ const TUTORIAL = {
 
   // Laeuft im Takt, solange ein Schritt auf eine Handlung wartet.
   pruefen: function () {
+    if (window.CoopWalkActionGuard?.isBlocked()) return false;
     const schritt = SCHRITTE[this.index];
     if (!this.offen || this.aktionLaeuft || !schritt || !schritt.pruefung) return;
     if (!schritt.pruefung()) return;
@@ -260,6 +266,7 @@ const TUTORIAL = {
   },
 
   weiter: function () {
+    if (window.CoopWalkActionGuard?.isBlocked()) return false;
     const schritt = SCHRITTE[this.index];
     if (!schritt) return this.beenden();
     if (!this.offen || this.aktionLaeuft) return false;
@@ -283,7 +290,9 @@ const TUTORIAL = {
         this.aktionLaeuft = true;
         const generation = this.generation;
         const spielstand = Game.state;
-        const nochAktuell = () => this.offen && this.generation === generation && Game.state === spielstand;
+        const walkGeneration = window.CoopWalkActionGuard?.generation();
+        const nochAktuell = () => this.offen && this.generation === generation && Game.state === spielstand &&
+          !window.CoopWalkActionGuard?.isBlocked() && window.CoopWalkActionGuard?.generation() === walkGeneration;
         const feld = this.feld();
         if (feld) {
           feld.querySelector('[data-tut-weiter]').hidden = true;
@@ -380,6 +389,7 @@ if (typeof window !== 'undefined' && !window.__tutZeigerHorcher) {
 window.UI = window.UI || {};
 window.Tutorial = TUTORIAL;
 window.UI.starteTutorial = function () {
+    if (window.CoopWalkActionGuard?.isBlocked()) return false;
     if (typeof UI !== 'undefined' && typeof UI.schliesseMenueUndUnterfenster === 'function') {
         UI.schliesseMenueUndUnterfenster();
     } else if (typeof UI !== 'undefined' && UI.els && UI.els.navMenu) {
