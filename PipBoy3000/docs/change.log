@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [SAVE-LABOR] Isolierter serverseitiger Revisionsvergleich, Abschlussjournal und lokaler Save-Vorgangsspeicher mit Labor-HTTP vorbereitet. Echte Saves und alte Clients bleiben ungeschützt; nicht aktiviert.
 - [TAB-LABOR] Browserlokale Sperre, monotone Schreibmarken und Marker für ungewisse Saves mit Gastweltwechsel getestet; kein geräteübergreifender oder produktiver Schutz.
 - [LAUF-LABOR] Aktionssperre an ausgewählten Spiel-, Kampf- und Minispiel-Einstiegen sowie verspäteten Ansichtswechseln erprobt; standardmäßig inaktiv, kein vollständiger Schutz.
 - [POSITIONS-LABOR] Trupppositionsdienst über lokale HTTP-Schnittstelle und Emulatoradapter verbunden; kein Produktionsdienst und nicht im Spiel aktiviert.

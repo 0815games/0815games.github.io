@@ -7,6 +7,7 @@
 import {createTeamService} from '../src/multiplayer/team-service.mjs';
 import {createTeamPositionService} from '../src/multiplayer/team-position-service.mjs';
 import {createTeamSectorService} from '../src/multiplayer/team-sector-service.mjs';
+import {createSaveAuthorityService} from '../src/multiplayer/save-authority-service.mjs';
 
 export function createEmulatorTeamBackend({db,sdk,auth,now=Date.now,maxBytes=1024*1024}) {
     if (!db || !sdk || ['ref','onValue','runTransaction','get'].some(k=>typeof sdk[k]!=='function') ||
@@ -62,5 +63,6 @@ export function createEmulatorTeamBackend({db,sdk,auth,now=Date.now,maxBytes=102
     const team=createTeamService({verifyIdentity,transact,readSnapshot,now});
     const position=createTeamPositionService({verifyIdentity,transact,readSnapshot,now});
     const sector=createTeamSectorService({verifyIdentity,transact,readSnapshot,now});
-    return Object.freeze({...team,position,sector});
+    const save=createSaveAuthorityService({verifyIdentity,transact,readSnapshot});
+    return Object.freeze({...team,position,sector,save});
 }

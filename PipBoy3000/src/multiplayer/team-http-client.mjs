@@ -32,6 +32,11 @@ export function createTeamHttpClient({network,identity,fetcher=globalThis.fetch}
     return Object.freeze({
         send:c=>command('command',c),lookup:c=>command('inspect',c),resolve:c=>command('resolve',c),
         readActive:id=>call('status',{id}),
+        // Ausschließlich isolierter Emulator-Speicher, nicht der echte Savepfad.
+        readLabSave:slot=>call('save-read',{slot}),
+        writeLabSave:(operationId,input)=>call('save-write',{operationId,input}),
+        inspectLabSave:(operationId,input)=>call('save-inspect',{operationId,input}),
+        resolveLabSave:(operationId,input)=>call('save-resolve',{operationId,input}),
         async reservePosition(id){
             const value=await call('position-reserve',{id});
             if (!Number.isSafeInteger(value.sequence) || value.sequence<1 || Object.keys(value).join(',')!=='sequence')

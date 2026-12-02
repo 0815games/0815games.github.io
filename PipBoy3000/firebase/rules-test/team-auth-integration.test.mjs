@@ -37,6 +37,7 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
             players:{[hostId]:{_session:sessionHost,lastSeen:now,name:'Ada',sector:{x:1,y:1}},
                      [guestId]:{_session:sessionGuest,lastSeen:now,name:'Bob',sector:{x:1,y:1}}},
             saves:{[hostId]:{0:{playerName:'Ada'}},[guestId]:{0:{playerName:'Bob'}}},
+            coopSaveLab:{[`u_${hostId}`]:{slot_0:{generation:'a'.repeat(32),revision:1,saveJson:JSON.stringify({playerName:'Ada',saveSlot:0,worldSeed:123,xp:0})}}},
             experimentalFriendPairs:{[a]:{[b]:{status:'accepted'}}},
             experimentalInvitations:{[a]:{[b]:{status:'accepted',sender:hostId,expiresAt:until}}}};
         await env.clearDatabase();
@@ -51,7 +52,7 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
             let handle;const server=createServer((req,res)=>handle(req,res));
             await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
             const origin=`http://127.0.0.1:${server.address().port}`;
-            handle=createEmulatorTeamHttpHandler({service:backend,positionService:backend.position,sectorService:backend.sector,allowedOrigin:origin});
+            handle=createEmulatorTeamHttpHandler({service:backend,positionService:backend.position,sectorService:backend.sector,saveService:backend.save,allowedOrigin:origin});
             try {
                 const client=(auth,session)=>createTeamHttpClient({network:{auth,sessionId:session},identity:{check(){}},
                     fetcher:(path,options)=>fetch(origin+path,options)});
@@ -73,6 +74,19 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
                 await deadline(hostHttp.publishSector(sector));
                 assert.equal((await deadline(guestHttp.readSector(id))).map,sector.map);
                 await assert.rejects(guestHttp.publishSector(sector),/unbestätigt/);
+                // Isolierter Laborsave: zwei Clients mit demselben Account
+                // konkurrieren atomar. Echte saves/ werden nicht verändert.
+                const save=await deadline(hostHttp.readLabSave(0)),saveInput={slot:0,generation:save.generation,revision:save.revision,
+                    save:{...save.save,xp:1,nested:{empty:{},array:[],nothing:null}}};
+                const second=client(hostAuth,sessionHost);
+                const contenders=await deadline(Promise.allSettled([
+                    hostHttp.writeLabSave('1'.repeat(32),saveInput),
+                    second.writeLabSave('2'.repeat(32),{...saveInput,save:{...saveInput.save,xp:2}})]));
+                assert.equal(contenders.filter(x=>x.status==='fulfilled').length,1);
+                const saved=await deadline(hostHttp.readLabSave(0));assert.equal(saved.revision,2);
+                assert.deepEqual(saved.save.nested,{empty:{},array:[],nothing:null});
+                await assert.rejects(guestHttp.readLabSave(0),/unbestätigt/);
+                assert.equal((await get(ref(db,`saves/${hostId}/0/playerName`))).val(),'Ada');
                 // checkRevoked=true muss gesperrte Benutzer auch für einen vorher
                 // gültigen Token abweisen, bevor weitere Aktionen gestartet werden.
                 await deadline(admin.updateUser(guestId,{disabled:true}));
@@ -86,6 +100,8 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
         await assertFails(get(ref(userDb,'coopRequestLog')));
         await assertFails(get(ref(userDb,'coopAuthority')));
         await assertFails(get(ref(userDb,'coopSectorLab')));
+        await assertFails(get(ref(userDb,'coopSaveLab')));
+        await assertFails(get(ref(userDb,'coopSaveJournalLab')));
     } finally {
         await Promise.allSettled([deleteClient(hostApp),deleteClient(guestApp),deleteAdmin(serverApp)]);
         await env.cleanup();

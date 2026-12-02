@@ -8,6 +8,11 @@ import {createTeamNetworkIdentity} from '../src/multiplayer/team-network-identit
 import {createTeamHttpClient} from '../src/multiplayer/team-http-client.mjs';
 import {createIndexedTeamCommandStore,createTeamCommandOutbox} from '../src/multiplayer/team-command-outbox.mjs';
 import {createEmulatorTeamHttpHandler} from '../firebase/team-emulator-http.mjs';
+import {createIndexedSaveOutboxStore,createSaveOperationOutbox} from '../src/multiplayer/save-operation-outbox.mjs';
+import {createGuestTabCoordinator} from '../src/multiplayer/guest-tab-coordinator.mjs';
+import {createGuestReloadMarker} from '../src/multiplayer/guest-reload-marker.mjs';
+import {createGuestWriteFence} from '../src/multiplayer/guest-write-fence.mjs';
+import {createSaveAuthorityService} from '../src/multiplayer/save-authority-service.mjs';
 import {createTeamSectorService} from '../src/multiplayer/team-sector-service.mjs';
 import {createAuthoritySectorClient} from '../src/multiplayer/team-authority-sector-client.mjs';
 import {createTeamPositionService} from '../src/multiplayer/team-position-service.mjs';
@@ -19,7 +24,8 @@ function fixture(){
  let state={sessions:{alice:{id:'AS'},bob:{id:'BS'}},
   players:{alice:{_session:'AS',lastSeen:time,name:'Ada',sector:{}},bob:{_session:'BS',lastSeen:time,name:'Bob',sector:{}}},
   saves:{alice:{0:{playerName:'Ada'}},bob:{0:{playerName:'Bob'}}},
-  experimentalFriendPairs:{alice:{bob:{status:'accepted'}}},experimentalInvitations:{alice:{bob:{status:'accepted',sender:'alice',expiresAt:time+60000}}}};
+  experimentalFriendPairs:{alice:{bob:{status:'accepted'}}},experimentalInvitations:{alice:{bob:{status:'accepted',sender:'alice',expiresAt:time+60000}}},
+  coopSaveLab:{u_alice:{slot_0:{generation:'a'.repeat(32),revision:1,saveJson:'{\"playerName\":\"Ada\",\"saveSlot\":0,\"worldSeed\":101}'}}}};
  let tail=Promise.resolve();
  const transact=update=>{const p=tail.then(()=>{state=update(structuredClone(state));return {committed:true};});tail=p.catch(()=>{});return p;};
  const verifyIdentity=async req=>{if(!['alice','bob'].includes(req.token))throw Error('Privates Detail');return {uid:req.token,session:req.session};};
@@ -27,12 +33,13 @@ function fixture(){
  const service=createTeamService({now:()=>time,transact,readSnapshot,verifyIdentity});
  const positionService=createTeamPositionService({now:()=>time,transact,readSnapshot,verifyIdentity});
  const sectorService=createTeamSectorService({now:()=>time,transact,readSnapshot,verifyIdentity});
- return {service,positionService,sectorService,get:()=>state};
+ const saveService=createSaveAuthorityService({transact,readSnapshot,verifyIdentity});
+ return {service,positionService,sectorService,saveService,get:()=>state};
 }
-async function serve(service,positionService,sectorService){
+async function serve(service,positionService,sectorService,saveService){
  let handler;const server=createServer((req,res)=>handler(req,res));
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
- handler=createEmulatorTeamHttpHandler({service,positionService,sectorService,allowedOrigin:origin});
+ handler=createEmulatorTeamHttpHandler({service,positionService,sectorService,saveService,allowedOrigin:origin});
  return {origin,close:()=>new Promise(r=>server.close(r))};
 }
 async function client(uid,session,name,origin){
@@ -171,4 +178,46 @@ test('Gast erhält Host-Sektor über Labor-HTTP, nach Truppende nicht mehr',asyn
   await a.http.send({operationId:'3'.repeat(32),action:'leave',input:{id}});
   await assert.rejects(reader.load(time+60000,id),/unbestätigt/);
  } finally {await s.close();}
+});
+
+test('Zwei Clients konkurrieren über Labor-HTTP atomar um dieselbe Save-Revision',async()=>{
+ const f=fixture(),s=await serve(f.service,undefined,undefined,f.saveService);
+ try{
+  const a=await client('alice','AS','Ada',s.origin),b=await client('alice','AS','Ada',s.origin);
+  const initial=await a.http.readLabSave(0);assert.equal(initial.revision,1);
+  const payload={slot:0,generation:initial.generation,revision:initial.revision,save:{...initial.save,xp:3}};
+  const writes=await Promise.allSettled([a.http.writeLabSave('1'.repeat(32),payload),b.http.writeLabSave('2'.repeat(32),{...payload,save:{...payload.save,xp:5}})]);
+  assert.equal(writes.filter(r=>r.status==='fulfilled').length,1);assert.equal(writes.filter(r=>r.status==='rejected').length,1);
+  const next=await a.http.readLabSave(0);assert.equal(next.revision,2);
+  const outcome=await a.http.inspectLabSave('1'.repeat(32),payload);
+  assert.ok(['committed','unknown'].includes(outcome.status));
+  if(outcome.status==='unknown'){await a.http.resolveLabSave('1'.repeat(32),payload);await assert.rejects(a.http.writeLabSave('1'.repeat(32),payload));}
+  const bob=await client('bob','BS','Bob',s.origin);await assert.rejects(bob.http.readLabSave(0),/unbestätigt/);
+ }finally{await s.close();}
+});
+
+test('Ungewisse Labor-Saveantwort wird über das Serverjournal atomar geklärt',async()=>{
+ const f=fixture(),s=await serve(f.service,undefined,undefined,f.saveService);
+ try{
+  const a=await client('alice','AS','Ada',s.origin),values=new Map(),active=new Set();
+  const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+  const locks={request:async(name,opts,fn)=>{if(active.has(name))return fn(null);active.add(name);try{return await fn({name});}finally{active.delete(name);}}};
+  const marker=createGuestReloadMarker(storage,()=> 'guestToken'),fence=createGuestWriteFence(storage,()=> 'random_seed_1234567890');
+  const tab=createGuestTabCoordinator({locks,marker,fence,account:'alice',slot:0,character:'Ada',isCurrent:()=>{try{a.identity.check();return true;}catch{return false;}}});
+  let initial;const loaded=await tab.loadHome(async()=>{initial=await a.http.readLabSave(0);return initial.save;});
+  const input={slot:0,generation:initial.generation,revision:initial.revision,save:{...loaded.home,xp:7}};
+  let drop=true;const flaky=createTeamHttpClient({network:a.network,identity:a.identity,fetcher:async(path,opts)=>{
+   const result=await fetch(s.origin+path,opts);if(drop){drop=false;throw Error('Antwort verloren');}return result;}});
+  const store=createIndexedSaveOutboxStore(new IDBFactory());
+  const box=client=>createSaveOperationOutbox({store,getIdentity:a.identity.getIdentity,crypto:webcrypto,
+   send:client.writeLabSave,resolve:a.http.resolveLabSave});
+  const first=box(flaky),entry=await first.begin(input);
+  await assert.rejects(tab.ordinaryWrite(loaded.ticket,async()=>{await first.retry();return true;}),/verloren/);
+  await assert.rejects(tab.loadHome(async()=>loaded.home),/Ungewisser/);
+  const pending=fence.readPending();assert.ok(pending);
+  const restarted=box(a.http);assert.equal((await restarted.pending()).operationId,entry.operationId);
+  await tab.recoverOrdinary(pending,async()=>{const result=await restarted.resolve();assert.equal(result.status,'committed');return true;});
+  const latest=await a.http.readLabSave(0);assert.equal(latest.save.xp,7);assert.equal(latest.revision,2);
+  const reloaded=await tab.loadHome(async()=>latest.save);assert.equal(reloaded.home.xp,7);await restarted.consume(entry.operationId);
+ }finally{await s.close();}
 });
