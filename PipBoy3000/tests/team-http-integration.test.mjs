@@ -8,6 +8,9 @@ import {createTeamNetworkIdentity} from '../src/multiplayer/team-network-identit
 import {createTeamHttpClient} from '../src/multiplayer/team-http-client.mjs';
 import {createIndexedTeamCommandStore,createTeamCommandOutbox} from '../src/multiplayer/team-command-outbox.mjs';
 import {createEmulatorTeamHttpHandler} from '../firebase/team-emulator-http.mjs';
+import {GuestSaveSession} from '../src/multiplayer/guest-session.mjs';
+import {createAuthorityGuestSaveAdapter} from '../src/multiplayer/authority-guest-save-adapter.mjs';
+import {createIndexedAtomicSaveStore,createAtomicSaveCoordinator} from '../src/multiplayer/atomic-save-coordinator.mjs';
 import {createIndexedSaveOutboxStore,createSaveOperationOutbox} from '../src/multiplayer/save-operation-outbox.mjs';
 import {createGuestTabCoordinator} from '../src/multiplayer/guest-tab-coordinator.mjs';
 import {createGuestReloadMarker} from '../src/multiplayer/guest-reload-marker.mjs';
@@ -219,5 +222,38 @@ test('Ungewisse Labor-Saveantwort wird über das Serverjournal atomar geklärt',
   await tab.recoverOrdinary(pending,async()=>{const result=await restarted.resolve();assert.equal(result.status,'committed');return true;});
   const latest=await a.http.readLabSave(0);assert.equal(latest.save.xp,7);assert.equal(latest.revision,2);
   const reloaded=await tab.loadHome(async()=>latest.save);assert.equal(reloaded.home.xp,7);await restarted.consume(entry.operationId);
+ }finally{await s.close();}
+});
+
+test('Atomarer lokaler Vorgang bleibt nach verlorener HTTP-Antwort eindeutig klärbar',async()=>{
+ const f=fixture(),s=await serve(f.service,undefined,undefined,f.saveService);
+ try{
+  const a=await client('alice','AS','Ada',s.origin),idb=new IDBFactory();let lose=true;
+  const flaky=createTeamHttpClient({network:a.network,identity:a.identity,fetcher:async(path,opts)=>{const response=await fetch(s.origin+path,opts);
+   if(lose&&JSON.parse(opts.body).kind==='save-write'){lose=false;throw Error('Antwort verloren');}return response;}});
+  const box=http=>createAtomicSaveCoordinator({store:createIndexedAtomicSaveStore(idb),getIdentity:a.identity.getIdentity,crypto:webcrypto,
+   readSave:http.readLabSave,writeSave:http.writeLabSave,resolveSave:http.resolveLabSave});
+  const first=box(flaky),loaded=await first.load(0),pending=await first.begin(loaded.ticket,{...loaded.save,xp:42});
+  await assert.rejects(first.retry(),/Antwort verloren/);
+  const restarted=box(a.http);assert.equal((await restarted.pending()).operationId,pending.operationId);
+  assert.equal((await restarted.resolve()).status,'committed');await restarted.consume(pending.operationId);
+  assert.equal((await restarted.load(0)).save.xp,42);
+ }finally{await s.close();}
+});
+
+test('Labor-Gastprojektion schreibt Heimatstand über atomaren Journalclient und HTTP',async()=>{
+ const f=fixture(),s=await serve(f.service,undefined,undefined,f.saveService);
+ try{
+  const a=await client('alice','AS','Ada',s.origin),first=await a.http.readLabSave(0);
+  let state={...first.save,sector:{x:1,y:2},player:{x:3,y:4},explored:{home:1},inventory:[],xp:0,isGameOver:false};
+  await a.http.writeLabSave('5'.repeat(32),{slot:0,generation:first.generation,revision:first.revision,save:state});
+  const coordinator=createAtomicSaveCoordinator({store:createIndexedAtomicSaveStore(new IDBFactory()),getIdentity:a.identity.getIdentity,crypto:webcrypto,
+   readSave:a.http.readLabSave,writeSave:a.http.writeLabSave,resolveSave:a.http.resolveLabSave});
+  const adapter=await createAuthorityGuestSaveAdapter({coordinator,getState:()=>state,isCurrent:()=>true,flushLegacy:async()=>{}});
+  const session=new GuestSaveSession(adapter);await session.begin(state);
+  state={...state,worldSeed:202,sector:{x:7,y:8},player:{x:9,y:9},explored:{guest:1},xp:7};
+  await session.checkpoint(state);await session.finish(state);
+  const saved=await a.http.readLabSave(0);assert.equal(saved.save.worldSeed,101);assert.deepEqual(saved.save.sector,{x:1,y:2});
+  assert.deepEqual(saved.save.player,{x:3,y:4});assert.deepEqual(saved.save.explored,{home:1});assert.equal(saved.save.xp,7);
  }finally{await s.close();}
 });

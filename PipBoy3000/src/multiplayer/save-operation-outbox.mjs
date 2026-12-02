@@ -35,6 +35,8 @@ function validInput(v){
   typeof v.save.playerName!=='string'||!v.save.playerName||v.save.playerName.length>80||v.save.isGameOver===true)return false;
  try{return jsonSafe(v.save)&&new TextEncoder().encode(JSON.stringify(v.save)).length<=6000;}catch{return false;}
 }
+export function validLabSaveInput(v){return validInput(v);}
+export function validLabSaveResult(r,input){return validResult(r,input);}
 function validResult(r,input){
  return (keys(r,'status')&&r.status==='cancelled') ||
   (keys(r,'status,generation,revision')&&r.status==='committed'&&r.generation===input.generation&&
