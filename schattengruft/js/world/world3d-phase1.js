@@ -275,19 +275,22 @@ export function createEngine(T,canvas){
  });
  gpu.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
  gpu.setClearColor(0x081018,1);
- gpu.outputColorSpace=T.SRGBColorSpace;gpu.toneMapping=T.ACESFilmicToneMapping;gpu.toneMappingExposure=1.15;
+ gpu.outputColorSpace=T.SRGBColorSpace;gpu.toneMapping=T.ACESFilmicToneMapping;gpu.toneMappingExposure=1.24;
 
  const scene=new T.Scene();
  scene.background=new T.Color(0x081018);
- scene.fog=new T.Fog(0x081018,18,45);
+ scene.fog=new T.Fog(0x081018,16,40);
 
  const camera=new T.OrthographicCamera(-6,6,5,-5,.1,80);
 
- const ambient=new T.HemisphereLight(0xc5d4da,0x29302b,.8);
+ const ambient=new T.HemisphereLight(0xd4e2ea,0x1f2428,.85);
  scene.add(ambient);
- const sun=new T.DirectionalLight(0xffe0ae,1.8);
+ const sun=new T.DirectionalLight(0xffe0ae,1.95);
  sun.position.set(-5,12,5);
  scene.add(sun);
+ const rim=new T.DirectionalLight(0x7aa2f7,.65);
+ rim.position.set(6,7,-6);
+ scene.add(rim);
  const atmosphere=createDungeonAtmosphere(T,scene,gpu,sun);
 
  const group=new T.Group();
