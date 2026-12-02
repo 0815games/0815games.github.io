@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [TAB-LABOR] Browserlokale Sperre, monotone Schreibmarken und Marker für ungewisse Saves mit Gastweltwechsel getestet; kein geräteübergreifender oder produktiver Schutz.
 - [LAUF-LABOR] Aktionssperre an ausgewählten Spiel-, Kampf- und Minispiel-Einstiegen sowie verspäteten Ansichtswechseln erprobt; standardmäßig inaktiv, kein vollständiger Schutz.
 - [POSITIONS-LABOR] Trupppositionsdienst über lokale HTTP-Schnittstelle und Emulatoradapter verbunden; kein Produktionsdienst und nicht im Spiel aktiviert.
 - [POSITIONS-LABOR] Atomare Folgenreservierung für parallele Tabs und Reloads modelliert; fehlende Register werden bei erhaltenem Marker nicht still zurückgesetzt. Noch kein produktiver Dienst.

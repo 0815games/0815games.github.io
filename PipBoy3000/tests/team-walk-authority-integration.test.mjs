@@ -19,6 +19,9 @@ import {createTeamWorldRuntime} from '../src/multiplayer/team-world-runtime.mjs'
 import {createTeamWalkRuntime} from '../src/multiplayer/team-walk-runtime.mjs';
 import {createTeamWalkOnly} from '../src/multiplayer/team-walk-only.mjs';
 import {createTeamWalkInput,createWalkJoystickStopper} from '../src/multiplayer/team-walk-input.mjs';
+import {createGuestTabCoordinator} from '../src/multiplayer/guest-tab-coordinator.mjs';
+import {createGuestReloadMarker} from '../src/multiplayer/guest-reload-marker.mjs';
+import {createGuestWriteFence} from '../src/multiplayer/guest-write-fence.mjs';
 import {createGuestWorldSwap} from '../src/multiplayer/guest-world-swap.mjs';
 import {createGuestTransitionGuards} from '../src/multiplayer/guest-transition-guards.mjs';
 import {createGuestNetworkAdapter} from '../src/multiplayer/guest-network-adapter.mjs';
@@ -153,5 +156,38 @@ test('Truppende während der Heimat-Savebarriere lässt den Gast vor Installatio
   assert.equal(x.guest.game.state.worldSeed,101);assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);
   await x.transition.restoreFailedEntry();assert.equal(x.transition.phase,'home-locked');
   assert.deepEqual(clone(x.guest.game.worldData),x.homeMaps);
+ }finally{await x.close();}
+});
+
+function tabs(x){
+ const values=new Map(),held=new Set();let n=0;
+ const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ const locks={request:async(name,options,fn)=>{if(held.has(name))return fn(null);held.add(name);try{return await fn({name});}finally{held.delete(name);}}};
+ const make=()=>{const marker=createGuestReloadMarker(storage,()=>`mark${++n}`),fence=createGuestWriteFence(storage,()=>`fence_${String(++n).padStart(16,'0')}`);
+  return {marker,fence,client:createGuestTabCoordinator({locks,marker,fence,account:'alice',slot:0,character:'Alice',isCurrent:()=>{try{x.guest.identity.check();return true;}catch{return false;}}})};};
+ return [make(),make()];
+}
+test('Gastsitzung im Laufmodell hält Tab-Lock, projiziert Saves und entwertet alte Heimattickets',async()=>{
+ const x=await setup();try{
+  const [a,b]=tabs(x),old=await b.client.loadHome(async()=>clone(x.home)),loaded=await a.client.loadHome(async()=>clone(x.home));
+  const lease=await a.client.startGuest(loaded.ticket);await start(x);
+  await assert.rejects(b.client.ordinaryWrite(old.ticket,async()=>true),/anderem Tab/);
+  assert.equal(await lease.checkpoint(()=>x.guest.game.saveGame(true)),true);assert.ok(a.marker.read());
+  await lease.finish(async()=>{await x.guest.run.stop();return true;});homeIsSafe(x);assert.equal(a.marker.read(),null);
+  releaseActions(x.guest);x.guest.input.release();await x.host.run.stop();releaseActions(x.host);x.host.input.release();
+  await assert.rejects(b.client.ordinaryWrite(old.ticket,async()=>true),/Veraltete/);
+  const refreshed=await b.client.loadHome(async()=>clone(x.guest.game.state));assert.equal(refreshed.home.worldSeed,101);
+ }finally{await x.close();}
+});
+test('Fehlgeschlagener Gast-Rückkehrsave hält Tab-Warnmarker bis bestätigter Recovery',async()=>{
+ const x=await setup();try{
+  const [a,b]=tabs(x),loaded=await a.client.loadHome(async()=>clone(x.home)),lease=await a.client.startGuest(loaded.ticket);await start(x);
+  x.setSaveHook(async path=>{if(path.startsWith('saves/'))throw Error('offline');});
+  await assert.rejects(lease.finish(async()=>{await x.guest.run.stop();return true;}),/offline/);assert.ok(a.marker.read());
+  assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);await assert.rejects(b.client.loadHome(async()=>clone(x.home)),/anderem Tab/);
+  await lease.abandon();await assert.rejects(b.client.loadHome(async()=>clone(x.home)),/Wiederherstellung/);
+  x.setSaveHook(async()=>{});await b.client.recover(lease.record,async()=>{await x.guest.run.recover();return true;});
+  assert.equal(b.marker.read(),null);homeIsSafe(x);releaseActions(x.guest);x.guest.input.release();
+  await x.host.run.stop();releaseActions(x.host);x.host.input.release();
  }finally{await x.close();}
 });
