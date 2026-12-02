@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [LAUF-LABOR] Laufcontroller an den experimentellen Truppablauf gekoppelt; nach erkanntem Truppende/Timeout und während Rückkehr keine neuen Laufbefehle. Noch nicht ins Spiel eingebunden.
 - [LAUF-LABOR] Eingeschränkte Bewegung ohne Kampf-/Kisten-/Sektorwechsel-Nebeneffekte und gegenseitige Positionsanzeige an zwei simulierten Spielkernen geprüft. Nicht im Spiel aktiviert.
 - [KISTEN-LABOR] Atomare Zustellung nutzt optional spielähnliche Stapelplanung im isolierten Laborinventar; keine echte Inventarfreigabe.
 - [KISTEN-LABOR] Isolierten Slot-/Stapelplaner mit Spielkern verglichen; volle Pakete bleiben unverändert. Keine Kopplung ans Spielinventar oder an den Kistendienst.

@@ -255,8 +255,14 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       `team-walk-only.mjs` ist ein isolierter Laufcontroller für drei harmlose
       Bodentypen; er umgeht `Game.move` und dessen Kampf-, Kisten-, Loot- und
       Sektorwechsel-Nebeneffekte. Zwei simulierte Spielkerne, Positionstracker
-      und Renderer sind zusammen getestet. Dies sperrt KEINE anderen UI-Aufrufe,
-      Timer oder Speicherwege und ist nicht ans Spiel angeschlossen. Authentische
+      und Renderer sind zusammen getestet. `team-walk-runtime.mjs` bindet im
+      Labor den Laufcontroller an den bestehenden Truppablauf: vor erfolgreichem
+      ersten Poll und nach erkanntem Verbindungsfehler keine neuen Schritte;
+      Stop sperrt Schritte vor der Rückkehr. Truppende/Timeout/Recovery sind
+      mit simulierten Adaptern getestet. Polls erkennen Fehler zeitverzögert,
+      pausierte Timer oder ein hängender alter Zugriff bleiben problematisch.
+      Dies sperrt KEINE anderen UI-Aufrufe, Timer oder Speicherwege und ist nicht
+      ans Spiel angeschlossen. Authentische
       Truppgeneration, Netzwerktransport, Aktionen für beide Spieler umfassend
       sperren, Geräteprüfung und Fehlerbehandlung bleiben offen.
       Experimenteller `team-position-client.mjs` überträgt sitzungsgebundene
