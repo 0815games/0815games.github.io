@@ -1,0 +1,146 @@
+// Zusammengesetzter Laborversuch: Spielkern in JSDOM, Loopback-HTTP und
+// atomarer In-Memory-Server. KEIN echter Browser-/Zwei-Geräte-Test.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {webcrypto} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {loadBundle} from './helpers/load-bundle.mjs';
+import {createTeamService} from '../src/multiplayer/team-service.mjs';
+import {createTeamPositionService} from '../src/multiplayer/team-position-service.mjs';
+import {createTeamSectorService} from '../src/multiplayer/team-sector-service.mjs';
+import {createEmulatorTeamHttpHandler} from '../firebase/team-emulator-http.mjs';
+import {createTeamHttpClient} from '../src/multiplayer/team-http-client.mjs';
+import {createTeamSwapIdentity} from '../src/multiplayer/team-swap-identity.mjs';
+import {createAuthoritySectorClient} from '../src/multiplayer/team-authority-sector-client.mjs';
+import {createAuthorityPositionClient} from '../src/multiplayer/team-authority-position-client.mjs';
+import {createTeamPositionTracker} from '../src/multiplayer/team-position-client.mjs';
+import {createTeamWorldRuntime} from '../src/multiplayer/team-world-runtime.mjs';
+import {createTeamWalkRuntime} from '../src/multiplayer/team-walk-runtime.mjs';
+import {createTeamWalkOnly} from '../src/multiplayer/team-walk-only.mjs';
+import {createTeamWalkInput,createWalkJoystickStopper} from '../src/multiplayer/team-walk-input.mjs';
+import {createGuestWorldSwap} from '../src/multiplayer/guest-world-swap.mjs';
+import {createGuestTransitionGuards} from '../src/multiplayer/guest-transition-guards.mjs';
+import {createGuestNetworkAdapter} from '../src/multiplayer/guest-network-adapter.mjs';
+import {GuestTransition} from '../src/multiplayer/guest-transition.mjs';
+const bundle=fileURLToPath(new URL('../app.js',import.meta.url)), now=1700000000000,until=now+60000;
+const clone=x=>JSON.parse(JSON.stringify(x)),map=()=>Array.from({length:50},()=>Array(50).fill('.'));
+async function setup(){
+ let root={sessions:{bob:{id:'bobS'},alice:{id:'aliceS'}},players:{bob:{_session:'bobS',lastSeen:now,name:'Bob',sector:{x:4,y:5}},
+  alice:{_session:'aliceS',lastSeen:now,name:'Alice',sector:{x:1,y:2}}},saves:{bob:{0:{playerName:'Bob'}},alice:{0:{playerName:'Alice'}}},
+  experimentalFriendPairs:{alice:{bob:{status:'accepted'}}},experimentalInvitations:{alice:{bob:{status:'accepted',sender:'bob',expiresAt:until}}}};
+ let tail=Promise.resolve(),clock=1000,saveHook=async()=>{},saves=[];
+ const transact=fn=>{const p=tail.then(()=>{root=fn(structuredClone(root));return {committed:true};});tail=p.catch(()=>{});return p;};
+ const verifyIdentity=async r=>{if(!['alice','bob'].includes(r.token))throw Error('invalid');return {uid:r.token,session:r.session};};
+ const config={verifyIdentity,transact,readSnapshot:async()=>structuredClone(root),now:()=>now};
+ const service=createTeamService(config),positionService=createTeamPositionService(config),sectorService=createTeamSectorService(config);
+ let handle;const server=createServer((req,res)=>handle(req,res));await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const origin=`http://127.0.0.1:${server.address().port}`;handle=createEmulatorTeamHttpHandler({service,positionService,sectorService,allowedOrigin:origin});
+ const db={ref:path=>({set:async value=>{await saveHook(path,value);if(path.startsWith('saves/'))saves.push({path,value:clone(value)});}})};
+ function game(uid,name,seed,sector,player){
+  const {window:w,dom}=loadBundle(bundle),game=w.Game,observers=[];
+  const OriginalObserver=w.MutationObserver;w.MutationObserver=class extends OriginalObserver {constructor(callback){super(callback);observers.push(this);}};
+  game.state={saveSlot:0,playerName:name,view:'map',worldSeed:seed,sector,player,currentMap:map(),explored:{home:1},visitedSectors:[`${sector.x},${sector.y}`],
+   inventory:[{id:'stimpack',count:1}],xp:3,isGameOver:false,inDialog:false};
+  game.worldData={[`${sector.x},${sector.y}`]:{layout:game.state.currentMap,biome:'wasteland'}};
+  game.renderStaticMap=()=>{};game.draw=()=>{};
+  Object.assign(w.Network,{active:true,myId:uid,sessionId:uid+'S',auth:{currentUser:{uid,getIdToken:async()=>uid}},db});
+  return {w,dom,game,network:w.Network,observers};
+ }
+ const host=game('bob','Bob',202,{x:4,y:5},{x:7,y:8}),guest=game('alice','Alice',101,{x:1,y:2},{x:3,y:4});
+ const home=clone(guest.game.state),homeMaps=clone(guest.game.worldData);
+ for(const c of [host,guest]){
+  c.identity=await createTeamSwapIdentity({network:c.network,getState:()=>c.game.state,
+   isLocked:()=>c.w.CoopInputGuard.isLocked()&&c.w.CoopSaveGuard.isLocked(),crypto:webcrypto});
+  c.http=createTeamHttpClient({network:c.network,identity:c.identity,fetcher:(path,opts)=>fetch(origin+path,opts)});
+ }
+ const {id}=await host.http.send({operationId:'1'.repeat(32),action:'create',input:{guest:'alice',slot:0,name:'Bob'}});
+ await guest.http.send({operationId:'2'.repeat(32),action:'join',input:{id,slot:0,name:'Alice'}});
+ const guards=createGuestTransitionGuards(guest.w.CoopInputGuard,guest.w.CoopSaveGuard);
+ const swap=createGuestWorldSwap(guest.game,guest.w.WorldGen,()=>guest.w.CoopInputGuard.isLocked()&&guest.w.CoopSaveGuard.isLocked());
+ const net=createGuestNetworkAdapter(guest.network,()=>guest.game.state,{getProtection:guards.getProtection});
+ const transition=new GuestTransition({...net,acquire:guards.acquire,release:guards.release,quarantine:guards.quarantine,
+  saveBridge:guest.w.CoopGuestSaveBridge,getState:()=>guest.game.state,
+  installGuest:(...args)=>guest.identity.install(swap.installGuest,...args),installHome:(...args)=>guest.identity.install(swap.installHome,...args)});
+ function make(c,role){
+  let tracker;
+  const check=()=>{try{c.identity.check();return true;}catch{return false;}};
+  const sector=createAuthoritySectorClient({teamId:id,until,getState:()=>c.game.state,getWorldData:()=>c.game.worldData,isCurrent:check,
+   nextSequence:c.http.reservePosition,publishSector:c.http.publishSector,readSector:c.http.readSector,clock:()=>clock});
+  const runtime=createTeamWorldRuntime({role,teamId:id,host:'bob',until,readTeam:()=>c.http.readActive(id),serverNow:async()=>now,
+   publishSector:sector.publish,loadSector:sector.load,transition,
+   makePositions:()=>{const adapter=createAuthorityPositionClient({teamId:id,getState:()=>c.game.state,isCurrent:check,
+    nextSequence:c.http.reservePosition,publishPosition:c.http.publishPosition,readOther:c.http.readPosition,clock:()=>clock});
+    tracker=createTeamPositionTracker(adapter,()=>c.game.state,()=>clock);return tracker;},
+   showPositions:p=>{c.w.CoopTeamPresence=p;},clearPositions:()=>{c.w.CoopTeamPresence=null;},setIntervalFn:()=>1,clearIntervalFn:()=>{}});
+  const run=createTeamWalkRuntime({runtime,makeWalker:()=>createTeamWalkOnly({game:c.game,isCurrent:check,
+   isInputLocked:()=>c.w.CoopInputGuard.isLocked(),onMove:()=>{}})});
+  const input=createTeamWalkInput({window:c.w,run,stopExistingInput:createWalkJoystickStopper(c.w.UI),clock:()=>clock,
+   canRelease:()=>run.getPhase()==='closed'&&!c.w.CoopInputGuard.isLocked()&&!c.w.CoopSaveGuard.isLocked()});
+  return {...c,runtime,run,input,getTracker:()=>tracker};
+ }
+ return {host:make(host,'host'),guest:make(guest,'guest'),home,homeMaps,transition,id,getRoot:()=>root,getSaves:()=>saves,
+  setClock:n=>{clock=n;},setSaveHook:fn=>{saveHook=fn;},async close(){for(const observer of [...host.observers,...guest.observers])observer.disconnect();host.dom.window.close();guest.dom.window.close();await new Promise(r=>server.close(r));}};
+}
+async function start(x){await x.host.run.start();await x.guest.run.start();x.host.input.start();x.guest.input.start();}
+function key(c,k){c.w.dispatchEvent(new c.w.KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));}
+function homeIsSafe(x){
+ assert.equal(x.guest.game.state.worldSeed,x.home.worldSeed);assert.deepEqual(clone(x.guest.game.state.player),x.home.player);
+ assert.deepEqual(clone(x.guest.game.worldData),x.homeMaps);
+ assert.ok(x.getSaves().length>=2);assert.ok(x.getSaves().every(({path,value})=>path.includes('alice')&&value.worldSeed===101));
+ assert.equal(x.guest.w.CoopInputGuard.isLocked(),false);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),false);
+}
+test('Labor-HTTP verbindet Sektor, Weltwechsel, zwei Spielkerne und Positionen',async()=>{
+ const x=await setup();try{
+  await start(x);assert.equal(x.guest.game.state.worldSeed,202);assert.deepEqual(clone(x.guest.game.state.inventory),x.home.inventory);
+  key(x.host,'ArrowLeft');key(x.guest,'ArrowRight');
+  await Promise.all([x.host.run.pulse(),x.guest.run.pulse()]);await Promise.all([x.host.run.pulse(),x.guest.run.pulse()]);
+  assert.deepEqual(x.host.getTracker().getVisible(),{x:8,y:8});assert.deepEqual(x.guest.getTracker().getVisible(),{x:6,y:8});
+  assert.equal(x.getRoot().coopSectorLab[x.id].payload.teamId,x.id);
+  await x.guest.run.stop();homeIsSafe(x);x.guest.input.release();await x.host.run.stop();x.host.input.release();
+ }finally{await x.close();}
+});
+test('Truppende im HTTP-Dienst quarantänisiert und stellt Heimat wieder her',async()=>{
+ const x=await setup();try{
+  await start(x);await x.host.http.send({operationId:'3'.repeat(32),action:'leave',input:{id:x.id}});
+  await assert.rejects(x.guest.run.pulse());assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);
+  assert.throws(()=>x.guest.input.release());await x.guest.run.recover();homeIsSafe(x);x.guest.input.release();
+ }finally{await x.close();}
+});
+test('Während Heimat-Save ablaufender Host-Sektor wird nicht installiert oder freigegeben',async()=>{
+ const x=await setup();try{
+  await x.host.run.start();x.setSaveHook(async path=>{if(path.startsWith('saves/'))x.setClock(31000);});
+  await assert.rejects(x.guest.run.start(),/Sektorstand vor Eintritt abgelaufen/);
+  assert.equal(x.guest.game.state.worldSeed,101);assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);
+  assert.equal(x.transition.phase,'failed');await x.transition.restoreFailedEntry();assert.equal(x.transition.phase,'home-locked');
+ }finally{await x.close();}
+});
+test('Sektorablauf während Installation verhindert Gastfreigabe und erlaubt gesperrten Rückwechsel',async()=>{
+ const x=await setup();try{
+  await x.host.run.start();x.guest.game.renderStaticMap=()=>x.setClock(31000);
+  await assert.rejects(x.guest.run.start(),/Sektorstand vor Eintritt abgelaufen/);
+  assert.equal(x.guest.game.state.worldSeed,202);assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);
+  await x.transition.restoreFailedEntry();assert.equal(x.guest.game.state.worldSeed,101);
+  assert.deepEqual(clone(x.guest.game.worldData),x.homeMaps);assert.equal(x.transition.phase,'home-locked');
+  assert.ok(x.getSaves().every(({value})=>value.worldSeed===101));
+ }finally{await x.close();}
+});
+test('Rückkehr-Saveausfall im verbundenen Laufmodell hält Gastwelt gesperrt bis Recovery',async()=>{
+ const x=await setup();try{
+  await start(x);x.setSaveHook(async path=>{if(path.startsWith('saves/'))throw Error('offline');});
+  await assert.rejects(x.guest.run.stop(),/offline/);assert.equal(x.guest.game.state.worldSeed,202);
+  assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);
+  x.setSaveHook(async()=>{});await x.guest.run.recover();homeIsSafe(x);x.guest.input.release();
+  await x.host.run.stop();x.host.input.release();
+ }finally{await x.close();}
+});
+test('Truppende während der Heimat-Savebarriere lässt den Gast vor Installation gesperrt',async()=>{
+ const x=await setup();try{
+  await x.host.run.start();let ended=false;
+  x.setSaveHook(async path=>{if(path.startsWith('saves/')&&!ended){ended=true;await x.host.http.send({operationId:'4'.repeat(32),action:'leave',input:{id:x.id}});}});
+  await assert.rejects(x.guest.run.start(),/unbestätigt/);
+  assert.equal(x.guest.game.state.worldSeed,101);assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);
+  await x.transition.restoreFailedEntry();assert.equal(x.transition.phase,'home-locked');
+  assert.deepEqual(clone(x.guest.game.worldData),x.homeMaps);
+ }finally{await x.close();}
+});

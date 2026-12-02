@@ -37,7 +37,10 @@ export function createAuthoritySectorClient({teamId,until,getState,getWorldData,
    last={...result};
    const map=Array.from({length:50},(_,y)=>result.map.slice(y*50,(y+1)*50).split(''));
    const sector={x:result.sectorX,y:result.sectorY},key=`${sector.x},${sector.y}`;
-   return {teamId,world:{state:{worldSeed:result.seed,sector,player:{x:result.x,y:result.y},currentMap:map,view:'map',explored:{},
+   // Die Restlaufzeit gilt auch während der anschließenden Cloud-Barriere.
+   // Ein rückwärts springender Zeitgeber oder Sitzungswechsel gilt als Ablauf.
+   const isFresh=()=>{try{const t=clock();return isCurrent()===true&&Number.isFinite(t)&&t>=end&&t-start<result.validForMs;}catch{return false;}};
+   return {teamId,isFresh,world:{state:{worldSeed:result.seed,sector,player:{x:result.x,y:result.y},currentMap:map,view:'map',explored:{},
     visitedSectors:[key],inDialog:false,isGameOver:false},worldData:{[key]:{layout:map,biome:result.biome}}}};
   }
  });

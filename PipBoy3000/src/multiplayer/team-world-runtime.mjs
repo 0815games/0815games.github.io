@@ -1,8 +1,8 @@
 // Koordination eines experimentellen Weltablaufs. Noch NICHT im Spiel aktiviert:
 // Einladungsdauer, Reload/Tabs, Weltänderungen, Kampf und echte Fehler-UI sind
 // nicht gelöst. callback-Verträge müssen serverbestätigt und sitzungsgebunden
-// sein; clientseitige Zustandsanzeige ist keine Sicherheitsgrenze. Die
-// bestehenden Sektor-/Positionsclients unterstützen diese ID noch NICHT.
+// sein; clientseitige Zustandsanzeige ist keine Sicherheitsgrenze. Nur die
+// neueren Authority-Adapter binden die ID; ältere Clients tun dies nicht.
 // readTeam und loadSector müssen jeweils konsistente, sitzungsgebundene
 // Snapshots liefern; der Vergleich selbst ersetzt keine Serverregeln.
 export function createTeamWorldRuntime({role,teamId,host,until,readTeam,serverNow,publishSector,loadSector,transition,
@@ -69,9 +69,17 @@ export function createTeamWorldRuntime({role,teamId,host,until,readTeam,serverNo
                 if (role==='host') await publishSector(until,teamId);
                 else {
                     const snapshot=await loadSector(until,teamId);
-                    if (!snapshot || snapshot.teamId!==teamId || !snapshot.world) throw new Error('Sektor gehört zu einer anderen Truppgeneration.');
-                    await teamCheck();
-                    await transition.enter(snapshot.world,teamCheck);
+                    if (!snapshot || snapshot.teamId!==teamId || !snapshot.world ||
+                        (snapshot.isFresh!==undefined && typeof snapshot.isFresh!=='function')) throw new Error('Sektor gehört zu einer anderen Truppgeneration.');
+                    // Ältere Testadapter besitzen keine Frist; sie bleiben
+                    // Labor-Stubs und dürfen nicht produktiv eingesetzt werden.
+                    const entryCheck=async()=>{
+                        await teamCheck();
+                        if (snapshot.isFresh && snapshot.isFresh()!==true) throw new Error('Sektorstand vor Eintritt abgelaufen.');
+                        return true;
+                    };
+                    await entryCheck();
+                    await transition.enter(snapshot.world,entryCheck);
                 }
                 // Erst nach Weltwechsel erstellen: die Adapter binden sich an
                 // die Identität des aktuell installierten Game.state.

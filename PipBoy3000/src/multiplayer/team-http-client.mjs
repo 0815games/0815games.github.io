@@ -6,9 +6,14 @@ export function createTeamHttpClient({network,identity,fetcher=globalThis.fetch}
         throw new Error('Truppverbindung unvollständig.');
     async function call(kind,payload){
         identity.check();
+        // Optionale generationsgebundene Bindung: ein während des
+        // Weltwechsels laufender Aufruf darf nach Neu-Bindung nicht gültig
+        // aussehen. Ein bereits gestarteter Serverwrite bleibt ungewiss.
+        const binding=typeof identity.capture==='function' ? identity.capture() : null;
+        if (binding!==null && typeof binding!=='function') throw new Error('Truppbindung ungültig.');
         const user=network.auth?.currentUser, session=network.sessionId;
         if (!user || typeof user.getIdToken!=='function' || typeof session!=='string' || !session) throw new Error('Trupp-Anmeldung fehlt.');
-        const check=()=>{identity.check();if(network.auth?.currentUser!==user || network.sessionId!==session)throw new Error('Sitzung geändert.');};
+        const check=()=>{identity.check();if(binding)binding();if(network.auth?.currentUser!==user || network.sessionId!==session)throw new Error('Sitzung geändert.');};
         const token=await user.getIdToken();check();
         if (typeof token!=='string' || !token || token.length>16384 || /\s/.test(token)) throw new Error('Trupp-Anmeldung fehlt.');
         const response=await fetcher('/api/coop/team',{method:'POST',headers:{'content-type':'application/json','authorization':`Bearer ${token}`},
