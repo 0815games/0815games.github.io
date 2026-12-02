@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
-import {createTeamWalkInput} from '../src/multiplayer/team-walk-input.mjs';
+import {createTeamWalkInput,createWalkJoystickStopper} from '../src/multiplayer/team-walk-input.mjs';
 import {createTeamWalkOnly} from '../src/multiplayer/team-walk-only.mjs';
 
 function fixture(){
@@ -10,7 +10,7 @@ function fixture(){
  let phase='active',time=1000,allow=false,unsafe=0,normal=0;
  const walker=createTeamWalkOnly({game,isCurrent:()=>true,isInputLocked:()=>false,onMove:()=>{}});walker.start();
  const run={getPhase:()=>phase,move:(...d)=>walker.move(...d)};
- const input=createTeamWalkInput({window,run,clock:()=>time,canRelease:()=>allow});input.start();
+ const input=createTeamWalkInput({window,run,stopExistingInput:()=>true,clock:()=>time,canRelease:()=>allow});input.start();
  window.addEventListener('keydown',()=>normal++);window.document.getElementById('chest').addEventListener('click',()=>unsafe++);
  const keyboard=(key,opts={})=>window.dispatchEvent(new window.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...opts}));
  const pointer=(target,type='touch')=>{const e=new window.Event('pointerdown',{bubbles:true,cancelable:true});Object.defineProperty(e,'pointerType',{value:type});target.dispatchEvent(e);return e;};
@@ -53,4 +53,20 @@ test('Fehler der Bewegung hält die Sperre bis zur geprüften Freigabe',()=>{
  const x=fixture();x.walker.stop();x.keyboard('w');assert.equal(x.input.getPhase(),'failed');
  x.window.document.getElementById('chest').click();assert.equal(x.unsafe(),0);assert.throws(()=>x.input.release(),/nicht bestätigt/);
  x.release();x.input.release();x.dom.window.close();
+});
+
+test('Vorhandene Joystickschleife wird vor Freigabe angehalten und nachgeprüft',()=>{
+ const touchState={active:true,timer:9},ui={touchState,stopJoystick(){touchState.active=false;touchState.timer=null;}};
+ const stop=createWalkJoystickStopper(ui);assert.equal(stop(),true);assert.equal(touchState.active,false);assert.equal(touchState.timer,null);
+ ui.touchState={active:true,timer:9};ui.stopJoystick=()=>{};assert.equal(stop(),false);
+ assert.throws(()=>createWalkJoystickStopper({}),/nicht bereit/);
+});
+
+test('Fehlender Joystick-Stopp verhindert Start und lässt Event-Sperre bestehen',()=>{
+ const dom=new JSDOM('<body><button>Kiste</button></body>'),w=dom.window;let unsafe=0;
+ const run={getPhase:()=> 'active',move:()=>{throw Error('Darf nicht laufen');}};
+ const input=createTeamWalkInput({window:w,run,stopExistingInput:()=>false,canRelease:()=>false});
+ assert.throws(()=>input.start(),/nicht gestoppt/);assert.equal(input.getPhase(),'failed');
+ w.document.querySelector('button').addEventListener('click',()=>unsafe++);w.document.querySelector('button').click();assert.equal(unsafe,0);
+ assert.throws(()=>input.release(),/nicht bestätigt/);dom.window.close();
 });

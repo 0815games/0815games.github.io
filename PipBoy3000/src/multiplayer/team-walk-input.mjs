@@ -7,9 +7,22 @@ const events=['keydown','keyup','keypress','click','dblclick','pointerdown','poi
 const directions=Object.freeze({ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],
     w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]});
 
-export function createTeamWalkInput({window,run,canRelease,clock=Date.now,minStepMs=150}) {
+// Kleiner Adapter für die vorhandene Touch-Schleife; keine Garantie, dass
+// weitere Timer, bereits laufende Aktionen oder andere Eingaben gestoppt sind.
+export function createWalkJoystickStopper(ui) {
+    if (!ui || !ui.touchState || typeof ui.stopJoystick!=='function') throw new Error('Joysticksteuerung nicht bereit.');
+    return ()=>{
+        const state=ui.touchState;
+        if (!state) throw new Error('Joysticksteuerung geändert.');
+        if (state.active || state.timer) ui.stopJoystick();
+        return ui.touchState===state && !state.active && !state.timer;
+    };
+}
+
+export function createTeamWalkInput({window,run,canRelease,stopExistingInput,clock=Date.now,minStepMs=150}) {
     if (!window?.document || !run || typeof run.move!=='function' || typeof run.getPhase!=='function' ||
-        typeof canRelease!=='function' || typeof clock!=='function' || !Number.isInteger(minStepMs) || minStepMs<100 || minStepMs>1000)
+        typeof canRelease!=='function' || typeof stopExistingInput!=='function' || typeof clock!=='function' ||
+        !Number.isInteger(minStepMs) || minStepMs<100 || minStepMs>1000)
         throw new Error('Laufsteuerung unvollständig.');
     let phase='new',panel=null,lastStep=null,error=null;
     const buttons=new Map();
@@ -43,6 +56,12 @@ export function createTeamWalkInput({window,run,canRelease,clock=Date.now,minSte
             phase='installing';
             try {
                 for(const name of events) window.addEventListener(name,intercept,{capture:true,passive:false});
+                // Eine bereits laufende Joystick-Schleife erzeugt Game.move
+                // ohne neue Eingabeevents. Der Adapter muss sie synchron stoppen
+                // und bestätigen; diese Prüfung deckt andere Timer NICHT ab.
+                const stopped=stopExistingInput();
+                if (stopped && typeof stopped.then==='function') Promise.resolve(stopped).catch(()=>{});
+                if (stopped!==true) throw new Error('Vorherige Steuerung nicht gestoppt.');
                 panel=window.document.createElement('div');panel.className='coop-walk-lab-controls';
                 panel.setAttribute('role','group');panel.setAttribute('aria-label','Trupp-Lauftest');
                 for(const [label,vector] of [['Hoch',[0,-1]],['Links',[-1,0]],['Runter',[0,1]],['Rechts',[1,0]]]) {

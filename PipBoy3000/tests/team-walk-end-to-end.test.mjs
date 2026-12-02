@@ -27,7 +27,7 @@ test('Zwei Test-Spielkerne laufen per Tastatur/Touch und rendern gegenseitige Po
    showPositions:p=>{w.CoopTeamPresence=p;},clearPositions:()=>{w.CoopTeamPresence=null;},setIntervalFn:()=>1,clearIntervalFn:()=>{}});
   const run=createTeamWalkRuntime({runtime,makeWalker:()=>createTeamWalkOnly({game,isCurrent:()=>true,isInputLocked:()=>false,onMove:()=>{}})});
   let ticks=1000;
-  return {w,dom,game,positions,runtime,run,transition,createInput(){return createTeamWalkInput({window:w,run,clock:()=>ticks,canRelease:()=>run.getPhase()==='closed'});},tick(){ticks+=150;}};
+  return {w,dom,game,positions,runtime,run,transition,createInput(){return createTeamWalkInput({window:w,run,stopExistingInput:()=>true,clock:()=>ticks,canRelease:()=>run.getPhase()==='closed'});},tick(){ticks+=150;}};
  }
  const a=make('a','host'),b=make('b','guest');
  try {

@@ -265,8 +265,11 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       mit Tastatur und einzelnen Touch-/Maus-Schritten; bei Fehlern bleibt sie
       bis zur explizit geprüften Freigabe aktiv. Zwei simulierte Spielkerne sind
       mit Eingaben, Ablauf, Positionsanzeige und Renderer zusammen getestet,
-      jedoch mit simuliertem Trupp/Netz und ohne echten Gastweltwechsel. Die
-      Sicherung blockiert KEINE direkten Game-Aufrufe, früher registrierten
+      jedoch mit simuliertem Trupp/Netz. Ein zusätzlicher kombinierter Test
+      verwendet den echten Spielkern-Gastweltwechsel samt Speicherbarriere,
+      Rückkehr, Truppende und Rückkehr-Savefehler. Ein verpflichtender Adapter
+      stoppt vor der Freigabe eine laufende Joystick-Schleife; er prüft keine
+      weiteren Timer. Die Sicherung blockiert KEINE direkten Game-Aufrufe, früher registrierten
       Capture-Handler, Timer oder Speicherwege und ist nicht ans Spiel
       angeschlossen. Authentische
       Truppgeneration, Netzwerktransport, Aktionen für beide Spieler umfassend
