@@ -261,8 +261,14 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Stop sperrt Schritte vor der Rückkehr. Truppende/Timeout/Recovery sind
       mit simulierten Adaptern getestet. Polls erkennen Fehler zeitverzögert,
       pausierte Timer oder ein hängender alter Zugriff bleiben problematisch.
-      Dies sperrt KEINE anderen UI-Aufrufe, Timer oder Speicherwege und ist nicht
-      ans Spiel angeschlossen. Authentische
+      `team-walk-input.mjs` ergänzt eine experimentelle Capture-Eingabesicherung
+      mit Tastatur und einzelnen Touch-/Maus-Schritten; bei Fehlern bleibt sie
+      bis zur explizit geprüften Freigabe aktiv. Zwei simulierte Spielkerne sind
+      mit Eingaben, Ablauf, Positionsanzeige und Renderer zusammen getestet,
+      jedoch mit simuliertem Trupp/Netz und ohne echten Gastweltwechsel. Die
+      Sicherung blockiert KEINE direkten Game-Aufrufe, früher registrierten
+      Capture-Handler, Timer oder Speicherwege und ist nicht ans Spiel
+      angeschlossen. Authentische
       Truppgeneration, Netzwerktransport, Aktionen für beide Spieler umfassend
       sperren, Geräteprüfung und Fehlerbehandlung bleiben offen.
       Experimenteller `team-position-client.mjs` überträgt sitzungsgebundene
