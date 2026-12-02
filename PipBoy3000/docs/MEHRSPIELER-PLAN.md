@@ -32,6 +32,15 @@ keine Geräte- oder Produktionsabnahme.
 - Alle neuen Ansichten und Dialoge im Pip-Boy-Stil, auf Desktop und Mobilgerät;
   keine nativen Browserdialoge, auch nicht in Fehlerfällen.
 
+## Reihenfolge für den ersten Spieltest
+
+1. Eingeschränkter Zweier-Lauftest auf einer Karte: sichtbare Positionen,
+   sichere Verbindung und Rückkehr; Kampf, Kisten, Sektorwechsel und andere
+   unsynchronisierte Aktionen gesperrt. Erst nach Prüfungen mit zwei Geräten.
+2. Gemeinsamer Kampf mit gleicher EP und unabhängigen Items aus der bestehenden
+   Dropliste. Kronkorken-Regel vor Umsetzung gemeinsam festlegen.
+3. Weitere Weltaktionen einschließlich Kisten und Sektorwechsel absichern.
+
 ## 1. Identität und Freundschaft
 
 Vorarbeit: `firebase/social.rules.experimental.json` und
@@ -243,6 +252,13 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Aktualisierung fehlen. Datenübertragung und Wechsel sind nicht freigegeben.
 - [ ] Positionen und Sektorwechsel synchronisieren, Mitspieler darstellen,
       verschiedene Welten nicht verwechseln, Bewegungsrate und Bandbreite testen.
+      `team-walk-only.mjs` ist ein isolierter Laufcontroller für drei harmlose
+      Bodentypen; er umgeht `Game.move` und dessen Kampf-, Kisten-, Loot- und
+      Sektorwechsel-Nebeneffekte. Zwei simulierte Spielkerne, Positionstracker
+      und Renderer sind zusammen getestet. Dies sperrt KEINE anderen UI-Aufrufe,
+      Timer oder Speicherwege und ist nicht ans Spiel angeschlossen. Authentische
+      Truppgeneration, Netzwerktransport, Aktionen für beide Spieler umfassend
+      sperren, Geräteprüfung und Fehlerbehandlung bleiben offen.
       Experimenteller `team-position-client.mjs` überträgt sitzungsgebundene
       Koordinaten pro Truppmitglied und liest nur autorisierte aktuelle Daten;
       der Tracker zeigt ausschließlich im selben Sektor einen kurzlebigen Punkt,
