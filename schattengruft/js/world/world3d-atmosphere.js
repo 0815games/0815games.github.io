@@ -250,10 +250,10 @@ export function createDungeonAtmosphere(T,scene,gpu,sun){
  };
 
  const baseGeo=geometry(
-  new T.BoxGeometry(.13,.1,.1)
+  new T.BoxGeometry(.13,.025,.1)
  );
  const shaftGeo=geometry(
-  new T.BoxGeometry(.06,.24,.07)
+  new T.BoxGeometry(.06,.04,.07)
  );
  const flameGeo=geometry(
   new T.OctahedronGeometry(.065,0)
