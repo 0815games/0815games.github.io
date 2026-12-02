@@ -888,7 +888,7 @@ export function createEngine(T,canvas){
   if(!(dt>0))dt=1/60;
   dt=Math.min(0.05,dt);
   lastCameraTime=now;
-  const still=reduced.matches||coarse.matches;
+  const still=reduced.matches;
   const ease=Math.min(1,dt*8);
   if(still){
    cameraX=target.x;cameraZ=target.z;
