@@ -61,6 +61,8 @@ export function createTeamChestService({verifyIdentity,transact,now=Date.now}) {
                     throw new Error('Kiste in anderem Sektor.');
                 const next=copy(root), opened=next.coopWorldLab[input.worldId].chests[input.chestId];
                 opened.state='claimed';opened.claimedBy=actor.uid;opened.operationId=operationId;opened.teamId=input.teamId;
+                opened.claimedSlot=actor.uid===team.host ? teamRecord.hostSlot : teamRecord.guestSlot;
+                opened.claimedName=actor.uid===team.host ? teamRecord.hostName : teamRecord.guestName;
                 if (next.coopChestRequestLog==null) next.coopChestRequestLog={};
                 if (next.coopChestRequestLog[actor.uid]==null) next.coopChestRequestLog[actor.uid]={};
                 next.coopChestRequestLog[actor.uid][operationId]={session:actor.session,fingerprint,status:'claimed'};

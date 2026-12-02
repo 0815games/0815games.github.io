@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createTeamChestService} from '../src/multiplayer/team-chest-service.mjs';
+import {createTeamChestDelivery} from '../src/multiplayer/team-chest-delivery.mjs';
 import {applyTeamOperation} from '../src/multiplayer/team-authority.mjs';
 
 const time=200000, teamId='a'.repeat(32), worldId='b'.repeat(32);
@@ -94,4 +95,19 @@ test('Keine Fremdparameter, gefährliche Schlüssel oder ungültige Identität',
       await assert.rejects(f.service.claim(request('a','1'),input),/Kistenbefehl/);
     await assert.rejects(f.service.claim({...request('a','1'),identity:null},command),/Identität/);
     assert.equal(f.get().coopWorldLab[worldId].chests.chest1.state,'closed');
+});
+
+test('Claim und spätere Zustellung bleiben auch nach Truppende genau einem Charakter zugeordnet',async()=>{
+ let state=initial(),tail=Promise.resolve();state.coopWorldLab[worldId].chests.chest1.contents=[{id:'water',count:2}];
+ state.coopInventoryLab={a:{0:{name:'A',capacity:4,items:{stimpack:1}}},b:{0:{name:'B',capacity:4,items:{stimpack:1}}}};
+ const transact=fn=>{const op=tail.then(()=>{state=fn(structuredClone(state));return {committed:true};});tail=op.catch(()=>{});return op;};
+ const verifyIdentity=async req=>req.identity;
+ const chest=createTeamChestService({verifyIdentity,transact,now:()=>time}),delivery=createTeamChestDelivery({verifyIdentity,transact});
+ const claim=request('b','2');await chest.claim(claim,command);
+ state=applyTeamOperation(state,{action:'leave',id:teamId},{uid:'a',session:'aS'},time);
+ const input={worldId,chestId:'chest1',claimOperationId:claim.operationId};
+ await assert.rejects(delivery.deliver(request('a','3'),input),/anspruch/i);
+ await delivery.deliver(request('b','4'),input);await delivery.deliver(request('b','5'),input);
+ assert.deepEqual(state.coopInventoryLab.b[0].items,{stimpack:1,water:2});
+ assert.deepEqual(state.coopInventoryLab.a[0].items,{stimpack:1});
 });

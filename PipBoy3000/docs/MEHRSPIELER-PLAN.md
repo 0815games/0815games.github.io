@@ -268,10 +268,15 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       oder doppelte Vergabe behandeln. `team-chest-service.mjs` modelliert einen
       atomaren Kistenclaim samt sitzungsgebundenem Wiederholungsbeleg in einer
       serverseitig vorbereiteten Heimatwelt; Konkurrenz, Truppwiderruf und
-      verlorene Antwort sind im Labor getestet. Dies ist KEINE Itemvergabe und
-      keine spielbare Kiste: vertrauliches Inhalts-/Inventarprotokoll, volle
-      Rucksäcke, Weltbereitstellung, sichere Position, Spielintegration,
-      Produktionsbackend und robuste Wiederherstellung fehlen. Der Standort in
+      verlorene Antwort sind im Labor getestet. `team-chest-delivery.mjs` stellt
+      den vertrauenswürdig hinterlegten Inhalt atomar in ein gesondertes
+      Laborinventar zu; bei Platzmangel bleibt der gesamte Anspruch erhalten,
+      Wiederholung und Truppende duplizieren keinen Inhalt. Das Laborinventar
+      ist ausdrücklich NICHT das Spielinventar: echte Stapel-/Gewichtsregeln,
+      vertrauliche Inhalte, dauerhaft eindeutige Charaktergeneration (Slot und
+      Name reichen bei Löschung/Neuanlage nicht), Weltbereitstellung, sichere
+      Position, Spielintegration, Produktionsbackend und robuste Wiederherstellung
+      fehlen. Der Standort in
       `players` ist manipulierbar und ausdrücklich kein Autoritätsnachweis;
       Root-Transaktionen und unbeschränkte Journale sind nicht produktionstauglich.
 - [ ] Freiwilliges Verlassen, Host-Abbruch und Rückkehr in eigene Welt; Fortschritt

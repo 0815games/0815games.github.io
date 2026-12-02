@@ -8,6 +8,7 @@ import {ref,set,get,runTransaction,onValue} from 'firebase/database';
 import {applyTeamOperation,assertActiveTeam} from '../../src/multiplayer/team-authority.mjs';
 import {createEmulatorTeamBackend} from '../team-emulator-backend.mjs';
 import {createTeamChestService} from '../../src/multiplayer/team-chest-service.mjs';
+import {createTeamChestDelivery} from '../../src/multiplayer/team-chest-delivery.mjs';
 
 test('Simulierte Backend-Root-Transaktion bei parallelen Einladungen', {timeout:30000}, async()=>{
  const rules=await readFile(new URL('../database.rules.json',import.meta.url),'utf8');
@@ -89,7 +90,8 @@ test('Labor-Kistenclaim im RTDB-Emulator ist atomar und für Clients gesperrt',{
    experimentalInvitations:{a:{b:{sender:'a',status:'accepted',expiresAt:now+60000}}}};
   initial=applyTeamOperation(initial,{action:'create',id:teamId,guest:'b',slot:0,name:'A'},{uid:'a',session:'aS'},now);
   initial=applyTeamOperation(initial,{action:'join',id:teamId,slot:0,name:'B'},{uid:'b',session:'bS'},now);
-  initial.coopWorldLab={[worldId]:{id:worldId,host:'a',hostSlot:0,hostName:'A',chests:{box:{state:'closed',sector:{x:1,y:2}}}}};
+  initial.coopWorldLab={[worldId]:{id:worldId,host:'a',hostSlot:0,hostName:'A',chests:{box:{state:'closed',sector:{x:1,y:2},contents:[{id:'water',count:2}]}}}};
+  initial.coopInventoryLab={a:{0:{name:'A',capacity:3,items:{stimpack:1}}},b:{0:{name:'B',capacity:3,items:{stimpack:1}}}};
   await env.withSecurityRulesDisabled(async ctx=>{
    const base=ref(ctx.database());await set(base,initial);let stop;
    await new Promise((resolve,reject)=>{stop=onValue(base,snap=>{if(snap.val())resolve();},reject);});
@@ -110,6 +112,13 @@ test('Labor-Kistenclaim im RTDB-Emulator ist atomar und für Clients gesperrt',{
     assert.equal(chest.state,'claimed');assert.ok(['a','b'].includes(chest.claimedBy));
     assert.equal(Object.keys(state.coopChestRequestLog).length,1);
     const winner=chest.claimedBy;assert.equal((await service.claim(req(winner,winner==='a'?'1':'2'),command)).status,'claimed');
+    const delivery=createTeamChestDelivery({verifyIdentity:async r=>r.identity,transact});
+    const input={worldId,chestId:'box',claimOperationId:chest.operationId};
+    const deliveries=await Promise.all([delivery.deliver(req(winner,'3'),input),delivery.deliver(req(winner,'4'),input)]);
+    assert.ok(deliveries.every(result=>result.status==='delivered'));
+    const final=(await get(base)).val();assert.equal(final.coopWorldLab[worldId].chests.box.state,'delivered');
+    assert.equal(final.coopInventoryLab[winner][0].items.water,2);
+    assert.equal(final.coopInventoryLab[winner][0].items.stimpack,1);
    } finally {stop();}
   });
   const normal=env.authenticatedContext('a').database();
@@ -117,5 +126,7 @@ test('Labor-Kistenclaim im RTDB-Emulator ist atomar und für Clients gesperrt',{
   await assertFails(set(ref(normal,`coopWorldLab/${worldId}/chests/box`),{state:'closed'}));
   await assertFails(get(ref(normal,'coopChestRequestLog/a')));
   await assertFails(set(ref(normal,'coopChestRequestLog/a'),{forged:true}));
+  await assertFails(get(ref(normal,'coopInventoryLab/a')));
+  await assertFails(set(ref(normal,'coopInventoryLab/a'),{forged:true}));
  } finally {await env.cleanup();}
 });
