@@ -271,11 +271,11 @@ body.world3d-on .world3d-canvas{opacity:1}
 
 export function createEngine(T,canvas){
  const gpu=new T.WebGLRenderer({
-  canvas,antialias:true,alpha:false,powerPreference:'low-power'
+  canvas,antialias:true,alpha:false,powerPreference:'high-performance'
  });
  gpu.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
  gpu.setClearColor(0x081018,1);
- gpu.outputColorSpace=T.SRGBColorSpace;gpu.toneMapping=T.ACESFilmicToneMapping;
+ gpu.outputColorSpace=T.SRGBColorSpace;gpu.toneMapping=T.ACESFilmicToneMapping;gpu.toneMappingExposure=1.15;
 
  const scene=new T.Scene();
  scene.background=new T.Color(0x081018);
