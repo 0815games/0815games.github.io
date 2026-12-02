@@ -271,8 +271,13 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       stoppt vor der Freigabe eine laufende Joystick-Schleife; er prüft keine
       weiteren Timer. Die Sicherung blockiert KEINE direkten Game-Aufrufe, früher registrierten
       Capture-Handler, Timer oder Speicherwege und ist nicht ans Spiel
-      angeschlossen. Authentische
-      Truppgeneration, Netzwerktransport, Aktionen für beide Spieler umfassend
+      angeschlossen. `team-position-service.mjs` modelliert separat atomar
+      truppgenerationsgebundene Positions-Writes und autorisierte Lesevorgänge;
+      monoton steigende Folgen verhindern späte Überschreibungen, Retries
+      verlängern alte Positionen nicht. Die Folgen brauchen vor echter Nutzung
+      ein robustes Reload-/Reconnect-Protokoll. Servermodell, Client-Tracker
+      und existierende Firebase-Adapter sind noch nicht miteinander verbunden.
+      Authentische Truppgeneration, Netzwerktransport, Aktionen für beide Spieler umfassend
       sperren, Geräteprüfung und Fehlerbehandlung bleiben offen.
       Experimenteller `team-position-client.mjs` überträgt sitzungsgebundene
       Koordinaten pro Truppmitglied und liest nur autorisierte aktuelle Daten;

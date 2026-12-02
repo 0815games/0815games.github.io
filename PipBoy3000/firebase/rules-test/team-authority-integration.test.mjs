@@ -9,6 +9,7 @@ import {applyTeamOperation,assertActiveTeam} from '../../src/multiplayer/team-au
 import {createEmulatorTeamBackend} from '../team-emulator-backend.mjs';
 import {createTeamChestService} from '../../src/multiplayer/team-chest-service.mjs';
 import {createTeamChestDelivery} from '../../src/multiplayer/team-chest-delivery.mjs';
+import {createTeamPositionService} from '../../src/multiplayer/team-position-service.mjs';
 
 test('Simulierte Backend-Root-Transaktion bei parallelen Einladungen', {timeout:30000}, async()=>{
  const rules=await readFile(new URL('../database.rules.json',import.meta.url),'utf8');
@@ -128,6 +129,14 @@ test('Labor-Kistenclaim im RTDB-Emulator ist atomar und für Clients gesperrt',{
     await Promise.all([stackDelivery.deliver(req(winner,'6'),stackInput),stackDelivery.deliver(req(winner,'7'),stackInput)]);
     const stacks=(await get(ref(db,`coopInventoryLab/${winner}/0/stacks`))).val();
     assert.deepEqual(stacks,[{id:'stimpack',count:20},{id:'stimpack',count:1,isNew:true}]);
+    const positionService=createTeamPositionService({verifyIdentity:async r=>r.identity,transact,
+     readSnapshot:async()=>(await get(base)).val(),now:()=>now});
+    const p=(sequence,x)=>({teamId,x,y:4,sectorX:1,sectorY:2,sequence});
+    await Promise.all([positionService.publish(req('a','8'),p(1,3)),positionService.publish(req('b','9'),p(1,7))]);
+    assert.equal((await positionService.readOther(req('a','8'),teamId)).x,7);
+    await positionService.publish(req('b','9'),p(2,8));
+    await assert.rejects(positionService.publish(req('b','9'),p(1,7)),/Veraltete/);
+    assert.equal((await positionService.readOther(req('a','8'),teamId)).x,8);
    } finally {stop();}
   });
   const normal=env.authenticatedContext('a').database();
@@ -135,6 +144,8 @@ test('Labor-Kistenclaim im RTDB-Emulator ist atomar und für Clients gesperrt',{
   await assertFails(set(ref(normal,`coopWorldLab/${worldId}/chests/box`),{state:'closed'}));
   await assertFails(get(ref(normal,'coopChestRequestLog/a')));
   await assertFails(set(ref(normal,'coopChestRequestLog/a'),{forged:true}));
+  await assertFails(get(ref(normal,'coopPositionLab')));
+  await assertFails(set(ref(normal,`coopPositionLab/${teamId}/a`),{x:0}));
   await assertFails(get(ref(normal,'coopInventoryLab/a')));
   await assertFails(set(ref(normal,'coopInventoryLab/a'),{forged:true}));
  } finally {await env.cleanup();}
