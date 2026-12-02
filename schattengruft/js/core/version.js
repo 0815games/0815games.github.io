@@ -29,4 +29,5 @@ import '../systems/combat-number-feedback.js?v=0.10.17';
 import '../systems/preparation-potion-purchase.js?v=0.10.17';
 import '../systems/stair-confirm.js?v=0.10.17';
 import '../systems/changelog-viewer.js?v=0.10.17';
+import '../systems/shrines.js?v=0.10.17';
 export const VERSION_LABEL='v0.10.17';
