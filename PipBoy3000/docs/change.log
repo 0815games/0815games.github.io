@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [KISTEN-LABOR] Isolierten Slot-/Stapelplaner mit Spielkern verglichen; volle Pakete bleiben unverändert. Keine Kopplung ans Spielinventar oder an den Kistendienst.
 - [KISTEN-LABOR] Claim und einmalige Inhaltszustellung in ein isoliertes Testinventar verbunden; Platzmangel und Wiederholungen atomar behandelt. Kein echtes Spielinventar, nicht spielbar.
 - [KISTEN-LABOR] Atomaren, sitzungsgebundenen Kistenclaim mit Wiederholungsbeleg und Konkurrenztests vorbereitet. Keine Itemvergabe, kein Spielfeature und kein produktives Backend.
 - [GASTWELT-LABOR] Abbruch nach bestätigtem Heimat-Save auch vor der Karteninstallation prüfen; bei geändertem Spielstand oder Sitzungswechsel bleiben alle Sperren bestehen.

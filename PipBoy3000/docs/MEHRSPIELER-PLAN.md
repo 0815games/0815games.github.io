@@ -272,7 +272,13 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       den vertrauenswürdig hinterlegten Inhalt atomar in ein gesondertes
       Laborinventar zu; bei Platzmangel bleibt der gesamte Anspruch erhalten,
       Wiederholung und Truppende duplizieren keinen Inhalt. Das Laborinventar
-      ist ausdrücklich NICHT das Spielinventar: echte Stapel-/Gewichtsregeln,
+      ist ausdrücklich NICHT das Spielinventar. `chest-inventory-plan.mjs`
+      simuliert separat einfache Stapel und Slots auf einer Kopie, vergleicht
+      erfolgreiche Fälle mit dem echten Spielkern und lehnt volle Pakete ohne
+      Teiländerung ab. Gewicht ist aktuell nur eine Anzeige, keine Aufnahmesperre.
+      Der Planer ist nicht an Dienst oder Spiel angeschlossen; Maximalslots und
+      Itemkatalog müssen vertrauenswürdig ermittelt werden. Caps, individuelle
+      Items, Ammo-/Questnebeneffekte und echte Speicherkonsistenz fehlen. Auch
       vertrauliche Inhalte, dauerhaft eindeutige Charaktergeneration (Slot und
       Name reichen bei Löschung/Neuanlage nicht), Weltbereitstellung, sichere
       Position, Spielintegration, Produktionsbackend und robuste Wiederherstellung
