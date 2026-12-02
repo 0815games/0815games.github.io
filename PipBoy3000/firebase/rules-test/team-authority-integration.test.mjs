@@ -93,7 +93,7 @@ test('Labor-Kistenclaim im RTDB-Emulator ist atomar und für Clients gesperrt',{
   initial.coopWorldLab={[worldId]:{id:worldId,host:'a',hostSlot:0,hostName:'A',chests:{box:{state:'closed',sector:{x:1,y:2},contents:[{id:'water',count:2}]}}}};
   initial.coopInventoryLab={a:{0:{name:'A',capacity:3,items:{stimpack:1}}},b:{0:{name:'B',capacity:3,items:{stimpack:1}}}};
   await env.withSecurityRulesDisabled(async ctx=>{
-   const base=ref(ctx.database());await set(base,initial);let stop;
+   const db=ctx.database(),base=ref(db);await set(base,initial);let stop;
    await new Promise((resolve,reject)=>{stop=onValue(base,snap=>{if(snap.val())resolve();},reject);});
    try {
     const transact=async update=>{
@@ -120,13 +120,13 @@ test('Labor-Kistenclaim im RTDB-Emulator ist atomar und für Clients gesperrt',{
     assert.equal(final.coopInventoryLab[winner][0].items.water,2);
     assert.equal(final.coopInventoryLab[winner][0].items.stimpack,1);
     // Zweiter Claim mit spielähnlichem Stapelmodell, weiterhin nur im Labor.
-    await set(ref(ctx.database(),`coopWorldLab/${worldId}/chests/box2`),{state:'closed',sector:{x:1,y:2},contents:[{id:'stimpack',count:2}]});
-    await set(ref(ctx.database(),`coopInventoryLab/${winner}/0`),{name:winner.toUpperCase(),kind:'stacks-v1',maxSlots:2,stacks:[{id:'stimpack',count:19}]});
+    await set(ref(db,`coopWorldLab/${worldId}/chests/box2`),{state:'closed',sector:{x:1,y:2},contents:[{id:'stimpack',count:2}]});
+    await set(ref(db,`coopInventoryLab/${winner}/0`),{name:winner.toUpperCase(),kind:'stacks-v1',maxSlots:2,stacks:[{id:'stimpack',count:19}]});
     const claim2=req(winner,'5');await service.claim(claim2,{teamId,worldId,chestId:'box2'});
     const stackDelivery=createTeamChestDelivery({verifyIdentity:async r=>r.identity,transact,itemDefs:{stimpack:{type:'consumable'}}});
     const stackInput={worldId,chestId:'box2',claimOperationId:claim2.operationId};
     await Promise.all([stackDelivery.deliver(req(winner,'6'),stackInput),stackDelivery.deliver(req(winner,'7'),stackInput)]);
-    const stacks=(await get(ref(ctx.database(),`coopInventoryLab/${winner}/0/stacks`))).val();
+    const stacks=(await get(ref(db,`coopInventoryLab/${winner}/0/stacks`))).val();
     assert.deepEqual(stacks,[{id:'stimpack',count:20},{id:'stimpack',count:1,isNew:true}]);
    } finally {stop();}
   });
