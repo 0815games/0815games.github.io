@@ -26,6 +26,19 @@ export function createTeamHttpClient({network,identity,fetcher=globalThis.fetch}
     };
     return Object.freeze({
         send:c=>command('command',c),lookup:c=>command('inspect',c),resolve:c=>command('resolve',c),
-        readActive:id=>call('status',{id})
+        readActive:id=>call('status',{id}),
+        async reservePosition(id){
+            const value=await call('position-reserve',{id});
+            if (!Number.isSafeInteger(value.sequence) || value.sequence<1 || Object.keys(value).join(',')!=='sequence')
+                throw new Error('Positionsfolge nicht bestätigt.');
+            return value.sequence;
+        },
+        publishPosition:input=>call('position-publish',{input}),
+        async readPosition(id){
+            const value=await call('position-read',{id});
+            if (Object.keys(value).join(',')!=='position' || (value.position!==null && (!value.position || typeof value.position!=='object' || Array.isArray(value.position))))
+                throw new Error('Positionsantwort ungültig.');
+            return value.position;
+        }
     });
 }

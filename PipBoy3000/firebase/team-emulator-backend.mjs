@@ -5,6 +5,7 @@
 // Identitätsprüfung kommt von Firebase Admin Auth auf dem vertrauenswürdigen
 // Server. Niemals Admin-Zugangsdaten an den Browser ausliefern.
 import {createTeamService} from '../src/multiplayer/team-service.mjs';
+import {createTeamPositionService} from '../src/multiplayer/team-position-service.mjs';
 
 export function createEmulatorTeamBackend({db,sdk,auth,now=Date.now,maxBytes=1024*1024}) {
     if (!db || !sdk || ['ref','onValue','runTransaction','get'].some(k=>typeof sdk[k]!=='function') ||
@@ -57,5 +58,7 @@ export function createEmulatorTeamBackend({db,sdk,auth,now=Date.now,maxBytes=102
         // gegen sessions/uid/id geprüft; kein clientseitiger UID-Parameter.
         return {uid:decoded.uid,session:request.session};
     };
-    return createTeamService({verifyIdentity,transact,readSnapshot,now});
+    const team=createTeamService({verifyIdentity,transact,readSnapshot,now});
+    const position=createTeamPositionService({verifyIdentity,transact,readSnapshot,now});
+    return Object.freeze({...team,position});
 }

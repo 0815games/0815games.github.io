@@ -280,8 +280,12 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       Marker und Register müssen dauerhaft gemeinsam erhalten bleiben; ein
       Verlust beider ist nicht erkennbar. Ein Laboradapter verbindet das
       Servermodell mit dem Tracker und zieht die Netzwerkdauer von der Anzeige-
-      gültigkeit ab. Auth, Transport und existierende Firebase-Adapter bleiben
-      unverbunden; Root-Transaktionen sind keine Produktionslösung.
+      gültigkeit ab. Die Positionsfunktionen sind außerdem mit dem vorhandenen
+      Loopback-HTTP-Laboradapter und dem Auth-/RTDB-Emulator verbunden. Dies ist
+      kein bereitstellbarer Dienst: Emulator-Tokens sind unsigniert, Root-Zugriff
+      im Backendtest erfolgt mit deaktivierten Regeln, und Root-Transaktionen
+      sind keine Produktionslösung. Ein sicherer Produktions-Transport und die
+      Einbindung ins Spiel fehlen.
       Authentische Truppgeneration, Netzwerktransport, Aktionen für beide Spieler umfassend
       sperren, Geräteprüfung und Fehlerbehandlung bleiben offen.
       Experimenteller `team-position-client.mjs` überträgt sitzungsgebundene

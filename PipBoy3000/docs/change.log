@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [POSITIONS-LABOR] Trupppositionsdienst über lokale HTTP-Schnittstelle und Emulatoradapter verbunden; kein Produktionsdienst und nicht im Spiel aktiviert.
 - [POSITIONS-LABOR] Atomare Folgenreservierung für parallele Tabs und Reloads modelliert; fehlende Register werden bei erhaltenem Marker nicht still zurückgesetzt. Noch kein produktiver Dienst.
 - [POSITIONS-LABOR] Truppgebundenes Servermodell und Positions-Tracker testweise verbunden; langsame Antworten verlieren Anzeigegültigkeit. Auth, Transport und dauerhafte Folgenverwaltung bleiben offen.
 - [POSITIONS-LABOR] Servermodell bindet Positionen an die eindeutige Truppgeneration und verwirft verspätete Folgen; noch ohne Spiel-/Netzwerkintegration.

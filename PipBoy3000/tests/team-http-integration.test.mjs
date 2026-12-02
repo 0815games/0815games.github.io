@@ -8,6 +8,9 @@ import {createTeamNetworkIdentity} from '../src/multiplayer/team-network-identit
 import {createTeamHttpClient} from '../src/multiplayer/team-http-client.mjs';
 import {createIndexedTeamCommandStore,createTeamCommandOutbox} from '../src/multiplayer/team-command-outbox.mjs';
 import {createEmulatorTeamHttpHandler} from '../firebase/team-emulator-http.mjs';
+import {createTeamPositionService} from '../src/multiplayer/team-position-service.mjs';
+import {createAuthorityPositionClient} from '../src/multiplayer/team-authority-position-client.mjs';
+import {createTeamPositionTracker} from '../src/multiplayer/team-position-client.mjs';
 
 const time=200000;
 function fixture(){
@@ -17,14 +20,16 @@ function fixture(){
   experimentalFriendPairs:{alice:{bob:{status:'accepted'}}},experimentalInvitations:{alice:{bob:{status:'accepted',sender:'alice',expiresAt:time+60000}}}};
  let tail=Promise.resolve();
  const transact=update=>{const p=tail.then(()=>{state=update(structuredClone(state));return {committed:true};});tail=p.catch(()=>{});return p;};
- const service=createTeamService({now:()=>time,transact,readSnapshot:async()=>structuredClone(state),
-  verifyIdentity:async req=>{if(!['alice','bob'].includes(req.token))throw Error('Privates Detail');return {uid:req.token,session:req.session};}});
- return {service,get:()=>state};
+ const verifyIdentity=async req=>{if(!['alice','bob'].includes(req.token))throw Error('Privates Detail');return {uid:req.token,session:req.session};};
+ const readSnapshot=async()=>structuredClone(state);
+ const service=createTeamService({now:()=>time,transact,readSnapshot,verifyIdentity});
+ const positionService=createTeamPositionService({now:()=>time,transact,readSnapshot,verifyIdentity});
+ return {service,positionService,get:()=>state};
 }
-async function serve(service){
+async function serve(service,positionService){
  let handler;const server=createServer((req,res)=>handler(req,res));
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
- handler=createEmulatorTeamHttpHandler({service,allowedOrigin:origin});
+ handler=createEmulatorTeamHttpHandler({service,positionService,allowedOrigin:origin});
  return {origin,close:()=>new Promise(r=>server.close(r))};
 }
 async function client(uid,session,name,origin){
@@ -91,5 +96,59 @@ test('Verlorene HTTP-Antwort führt bei Retry nicht zu zweitem Trupp',async()=>{
   await assert.rejects(box.retry(),/Antwort verloren/);const id=f.get().coopAuthority.byAccount.alice;
   assert.deepEqual(await box.retry(),{id});assert.equal(Object.keys(f.get().coopAuthority.teams).length,1);
   await box.consume(pending.operationId);
+ } finally {await s.close();}
+});
+
+test('Zwei Clients reservieren und übertragen Trupppositionen über Labor-HTTP bis zum Tracker',async()=>{
+ const f=fixture(),s=await serve(f.service,f.positionService);
+ try {
+  const a=await client('alice','AS','Ada',s.origin),b=await client('bob','BS','Bob',s.origin);
+  const {id}=await a.http.send({operationId:'1'.repeat(32),action:'create',input:{guest:'bob',slot:0,name:'Ada'}});
+  await b.http.send({operationId:'2'.repeat(32),action:'join',input:{id,slot:0,name:'Bob'}});
+  function position(c,x){
+   const state={view:'map',sector:{x:1,y:2},player:{x,y:4}};
+   const adapter=createAuthorityPositionClient({teamId:id,getState:()=>state,isCurrent:()=>{try{c.identity.check();return true;}catch{return false;}},
+    nextSequence:c.http.reservePosition,publishPosition:c.http.publishPosition,readOther:c.http.readPosition});
+   const tracker=createTeamPositionTracker(adapter,()=>state);tracker.start();return {adapter,tracker,state};
+  }
+  const pa=position(a,3),pb=position(b,8);
+  await Promise.all([pa.adapter.publish(),pb.adapter.publish()]);
+  await Promise.all([pa.tracker.refresh(),pb.tracker.refresh()]);
+  assert.deepEqual(pa.tracker.getVisible(),{x:8,y:4});assert.deepEqual(pb.tracker.getVisible(),{x:3,y:4});
+  pb.state.player.x=9;await pb.tracker.refresh();await pa.tracker.refresh();assert.deepEqual(pa.tracker.getVisible(),{x:9,y:4});
+  assert.ok(f.get().coopPositionSequenceLab[id].bob.last>=3);
+  await a.http.send({operationId:'3'.repeat(32),action:'leave',input:{id}});
+  await assert.rejects(pb.tracker.refresh(),/unbestätigt/);assert.equal(pb.tracker.getVisible(),null);
+  pa.tracker.stop();pb.tracker.stop();
+ } finally {await s.close();}
+});
+
+test('Positions-HTTP verweigert Fremdfelder, ungültige Identität und nicht reservierte Folgen',async()=>{
+ const f=fixture(),s=await serve(f.service,f.positionService);
+ try {
+  const a=await client('alice','AS','Ada',s.origin),b=await client('bob','BS','Bob',s.origin);
+  const {id}=await a.http.send({operationId:'1'.repeat(32),action:'create',input:{guest:'bob',slot:0,name:'Ada'}});
+  await b.http.send({operationId:'2'.repeat(32),action:'join',input:{id,slot:0,name:'Bob'}});
+  const payload={teamId:id,sequence:1,x:3,y:4,sectorX:1,sectorY:2};
+  await assert.rejects(a.http.publishPosition(payload),/unbestätigt/);
+  const url=s.origin+'/api/coop/team',headers={'content-type':'application/json',authorization:'Bearer alice'};
+  const extra=await fetch(url,{method:'POST',headers,body:JSON.stringify({kind:'position-reserve',session:'AS',id,uid:'bob'})});assert.equal(extra.status,400);
+  const malformed=await fetch(url,{method:'POST',headers,body:JSON.stringify({kind:'position-publish',session:'AS',input:{...payload,uid:'bob'}})});assert.equal(malformed.status,409);
+  const invalid=await fetch(url,{method:'POST',headers:{...headers,authorization:'Bearer invalid'},body:JSON.stringify({kind:'position-reserve',session:'AS',id})});assert.equal(invalid.status,409);
+  assert.equal(f.get().coopPositionLab,undefined);
+ } finally {await s.close();}
+});
+
+test('Verlorene HTTP-Reservierungsantwort wird nicht als freie Folge interpretiert',async()=>{
+ const f=fixture(),s=await serve(f.service,f.positionService);
+ try {
+  const a=await client('alice','AS','Ada',s.origin),b=await client('bob','BS','Bob',s.origin);
+  const {id}=await a.http.send({operationId:'1'.repeat(32),action:'create',input:{guest:'bob',slot:0,name:'Ada'}});
+  await b.http.send({operationId:'2'.repeat(32),action:'join',input:{id,slot:0,name:'Bob'}});
+  let lose=true;
+  const fetcher=async(path,opts)=>{const res=await fetch(s.origin+path,opts);if(lose){lose=false;throw Error('Antwort verloren');}return res;};
+  const flaky=createTeamHttpClient({network:a.network,identity:a.identity,fetcher});
+  await assert.rejects(flaky.reservePosition(id),/Antwort verloren/);
+  assert.equal(await flaky.reservePosition(id),2);assert.equal(f.get().coopPositionSequenceLab[id].alice.last,2);
  } finally {await s.close();}
 });

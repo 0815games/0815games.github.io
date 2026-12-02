@@ -51,7 +51,7 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
             let handle;const server=createServer((req,res)=>handle(req,res));
             await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
             const origin=`http://127.0.0.1:${server.address().port}`;
-            handle=createEmulatorTeamHttpHandler({service:backend,allowedOrigin:origin});
+            handle=createEmulatorTeamHttpHandler({service:backend,positionService:backend.position,allowedOrigin:origin});
             try {
                 const client=(auth,session)=>createTeamHttpClient({network:{auth,sessionId:session},identity:{check(){}},
                     fetcher:(path,options)=>fetch(origin+path,options)});
@@ -61,10 +61,18 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
                 await assert.rejects(backend.join({...request(hostToken,sessionGuest,'d'.repeat(32)),uid:guestId},{id,slot:0,name:'Bob'}));
                 await deadline(guestHttp.send({operationId:'e'.repeat(32),action:'join',input:{id,slot:0,name:'Bob'}}));
                 assert.deepEqual(await deadline(hostHttp.readActive(id)),{id,status:'active',host:hostId,until});
+                const [hostSequence,guestSequence]=await deadline(Promise.all([hostHttp.reservePosition(id),guestHttp.reservePosition(id)]));
+                assert.equal(hostSequence,1);assert.equal(guestSequence,1);
+                await deadline(Promise.all([
+                    hostHttp.publishPosition({teamId:id,sequence:hostSequence,x:3,y:4,sectorX:1,sectorY:1}),
+                    guestHttp.publishPosition({teamId:id,sequence:guestSequence,x:8,y:9,sectorX:1,sectorY:1})]));
+                const guestPos=await deadline(hostHttp.readPosition(id));assert.equal(guestPos.teamId,id);assert.equal(guestPos.x,8);
+                const hostPos=await deadline(guestHttp.readPosition(id));assert.equal(hostPos.x,3);
                 // checkRevoked=true muss gesperrte Benutzer auch für einen vorher
                 // gültigen Token abweisen, bevor weitere Aktionen gestartet werden.
                 await deadline(admin.updateUser(guestId,{disabled:true}));
                 await assert.rejects(backend.leave(request(guestToken,sessionGuest,'f'.repeat(32)),{id}),/Identität/);
+                await assert.rejects(backend.position.reserveSequence(request(guestToken,sessionGuest),id),/Identität/);
                 assert.equal((await get(ref(db,`coopAuthority/teams/${id}/state`))).val(),'active');
             } finally {await new Promise(resolve=>server.close(resolve));}
         });
