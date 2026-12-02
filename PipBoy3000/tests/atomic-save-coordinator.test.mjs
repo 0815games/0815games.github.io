@@ -111,3 +111,54 @@ test('Quittierung ist sitzungsgebunden und löst kein überschreibendes erneutes
  assert.equal((await b.resolve()).status,'committed');await b.consume(p.operationId);
  assert.equal((await b.load(0)).save.xp,8);assert.equal(f.get().coopSaveLab.u_alice.slot_0.revision,2);
 });
+test('Gastmarker und Save konkurrieren atomar: alte Tickets und normale Tabs bleiben gesperrt',async()=>{
+ const f=fixture(),a=f.client(),b=f.client(),[x,y]=await Promise.all([a.load(0),b.load(0)]);
+ const r=await Promise.allSettled([a.beginGuest(x.ticket),b.begin(y.ticket,{...y.save,xp:3})]);
+ assert.equal(r.filter(x=>x.status==='fulfilled').length,1);
+ const root=await f.store().read();assert.notEqual(Boolean(root.guest),Boolean(root.pending));
+ if(root.guest){await assert.rejects(b.begin(y.ticket,y.save),/gesperrt/);await assert.rejects(b.load(0),/Wiederherstellung/);}
+});
+test('Reload klärt ausstehenden Gastsave bevor der gemeinsame Marker entfernt werden kann',async()=>{
+ const f=fixture(),ordinary=f.client(),start=await ordinary.load(0),marker=await ordinary.beginGuest(start.ticket);
+ const g=f.client({guestToken:marker.token}),x=await g.load(0),p=await g.begin(x.ticket,{...x.save,xp:23});
+ f.drop(true);await assert.rejects(g.retry(),/verloren/);f.drop(false);
+ const restarted=f.client({guestToken:marker.token});assert.deepEqual(await restarted.guestState(),marker);
+ await assert.rejects(restarted.load(0),/Klärung/);assert.equal((await restarted.resolve()).status,'committed');
+ await restarted.consume(p.operationId);await assert.rejects(ordinary.load(0),/Wiederherstellung/);
+ const fresh=await restarted.load(0);assert.equal(fresh.save.xp,23);await restarted.endGuest(fresh.ticket);
+ assert.equal(await ordinary.guestState(),null);assert.equal((await ordinary.load(0)).save.xp,23);
+});
+test('Quittierung lehnt altes Ticket, anderen Account und falsches Markertoken ab',async()=>{
+ const f=fixture(),a=f.client(),x=await a.load(0),marker=await a.beginGuest(x.ticket);
+ const wrong=f.client({guestToken:'f'.repeat(32)});await assert.rejects(wrong.load(0),/Wiederherstellung/);
+ const other=f.client({guestToken:marker.token,getIdentity:()=>({account:'bob',sessionTag:'b'.repeat(64)})});
+ await assert.rejects(other.guestState(),/Anderer Account/);await assert.rejects(other.load(0),/Wiederherstellung/);
+ const g=f.client({guestToken:marker.token}),stale=await g.load(0),p=await g.begin(stale.ticket,stale.save);
+ await g.retry();await g.consume(p.operationId);await assert.rejects(g.endGuest(stale.ticket),/nicht quittierbar/);
+ assert.deepEqual(await a.guestState(),marker);
+});
+test('Sitzungswechsel nach atomarer Markierung hinterlässt Marker für Recovery',async()=>{
+ const f=fixture(),base=f.store(),store={...base,async beginGuest(epoch,guest){const r=await base.beginGuest(epoch,guest);f.session('T');return r;}};
+ const a=f.client({store}),x=await a.load(0);await assert.rejects(a.beginGuest(x.ticket),/Sitzung/);
+ const marker=await f.client().guestState();assert.ok(marker);await assert.rejects(f.client().load(0),/Wiederherstellung/);
+ const restarted=f.client({guestToken:marker.token}),fresh=await restarted.load(0);await restarted.endGuest(fresh.ticket);
+});
+test('Gastmarker bindet Recovery an ursprüngliche Charaktergeneration',async()=>{
+ const f=fixture(),a=f.client(),x=await a.load(0),marker=await a.beginGuest(x.ticket);
+ const g=f.client({guestToken:marker.token,readSave:async()=>({generation:'c'.repeat(32),revision:1,save:home})});
+ await assert.rejects(g.load(0),/Gastheimat geändert/);assert.ok(await a.guestState());
+});
+test('Altes V1-Journal mit offenem Vorgang wird atomar übernommen und bleibt gesperrt',async()=>{
+ const f=fixture(),a=f.client(),x=await a.load(0),p=await a.begin(x.ticket,{...x.save,xp:5}),root=await f.store().read();
+ const {guest,version,...old}=root;const factory=new IDBFactory();
+ const db=await new Promise((resolve,reject)=>{const r=factory.open('pipboy-coop-atomic-save-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('state',{keyPath:'key'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+ await new Promise((resolve,reject)=>{const tx=db.transaction('state','readwrite');tx.objectStore('state').put({...old,version:1});tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});db.close();
+ const store=createIndexedAtomicSaveStore(factory),migrated=await store.read();assert.equal(migrated.version,2);assert.equal(migrated.guest,null);assert.equal(migrated.pending.operationId,p.operationId);
+ await assert.rejects(store.beginGuest(migrated.epoch,{account:'alice',token:'d'.repeat(32),slot:0,character:'Ada',generation:gen}),/nicht vormerkbar/);
+});
+test('Während eines Gastladens angelegter Vorgang verhindert Ausgabe eines alten Tickets',async()=>{
+ const f=fixture(),a=f.client(),x=await a.load(0),marker=await a.beginGuest(x.ticket),g=f.client({guestToken:marker.token}),first=await g.load(0);
+ let finish,started;const ready=new Promise(r=>started=r);const delayed=f.client({guestToken:marker.token,readSave:()=>new Promise(r=>{finish=r;started();})});
+ const wait=delayed.load(0);await ready;await g.begin(first.ticket,first.save);finish({generation:gen,revision:1,save:home});
+ await assert.rejects(wait,/während Laden geändert/);assert.ok((await f.store().read()).guest);
+});

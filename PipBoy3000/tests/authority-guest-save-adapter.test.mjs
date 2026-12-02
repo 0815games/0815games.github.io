@@ -15,10 +15,11 @@ function setup(){
  let state=home();const transact=fn=>{const p=tail.then(()=>{root=fn(structuredClone(root));if(drop)throw Error('Antwort verloren');return {committed:true};});tail=p.catch(()=>{});return p;};
  const server=createSaveAuthorityService({verifyIdentity:async()=>({uid:'alice',session:'S'}),transact,readSnapshot:async()=>structuredClone(root)});
  const store=createIndexedAtomicSaveStore(new IDBFactory());
- const coordinator=createAtomicSaveCoordinator({store,getIdentity:()=>actor,crypto:webcrypto,readSave:slot=>server.read({},slot),
+ const client=guestToken=>createAtomicSaveCoordinator({store,getIdentity:()=>actor,crypto:webcrypto,guestToken,readSave:slot=>server.read({},slot),
   writeSave:(operationId,input)=>server.write({operationId},input),resolveSave:(operationId,input)=>server.resolve({operationId},input)});
+ const coordinator=client();
  const make=c=>createAuthorityGuestSaveAdapter({coordinator:c||coordinator,getState:()=>state,isCurrent:()=>current,flushLegacy:async()=>{}});
- return {server,store,coordinator,make,get:()=>state,set:v=>state=v,drop:v=>drop=v,disable:()=>current=false};
+ return {server,store,coordinator,client,make,get:()=>state,set:v=>state=v,drop:v=>drop=v,disable:()=>current=false};
 }
 test('Gastfortschritt wird über Saveautorität nur in die Heimatwelt projiziert',async()=>{
  const f=setup(),adapter=await f.make(),session=new GuestSaveSession(adapter);await session.begin(f.get());
@@ -51,4 +52,16 @@ test('Sitzungsausfall, fehlende Legacy-Barriere und falscher Charakter verweiger
  const f=setup();await assert.rejects(createAuthorityGuestSaveAdapter({coordinator:f.coordinator,getState:f.get,isCurrent:()=>true,flushLegacy:()=>{}}).then(async adapter=>adapter.flush()),/barriere/);
  const adapter=await f.make();await assert.rejects(adapter.write({...home(),playerName:'Mallory'}));
  const other=setup(),active=await other.make();other.disable();await assert.rejects(active.write(home()),/identität/);
+});
+
+test('Gastprojektion und Marker teilen Journal: Reload erhält Heimat statt Gastgeberwelt',async()=>{
+ const f=setup(),loaded=await f.coordinator.load(0),marker=await f.coordinator.beginGuest(loaded.ticket),g=f.client(marker.token);
+ const adapter=await f.make(g),session=new GuestSaveSession(adapter);await session.begin(f.get());
+ f.set(guest(42));await session.checkpoint(f.get());
+ const restarted=f.client(marker.token);assert.equal((await restarted.guestState()).token,marker.token);
+ await assert.rejects(f.coordinator.load(0),/Wiederherstellung/);
+ const recovered=await restarted.load(0);assert.equal(recovered.save.xp,42);assert.equal(recovered.save.worldSeed,101);
+ assert.deepEqual(recovered.save.sector,{x:1,y:2});
+ // Test simuliert die Heimatinstallation; Marker selbst belegt sie nicht.
+ f.set(recovered.save);await restarted.endGuest(recovered.ticket);assert.equal((await f.coordinator.load(0)).save.xp,42);
 });

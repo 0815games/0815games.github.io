@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [SAVE-LABOR] Gastmarker mit lokaler Revision und Savejournal atomar verbunden; Reload und Konkurrenz modelliert. Keine produktive Weltwechsel-/Bootintegration oder Gerätefreigabe.
 - [SAVE-LABOR] Lokale Revision und Save-Vorgang gemeinsam atomar vorgemerkt und testweise mit der Gast-Heimatprojektion und dem serverseitigen Journal verbunden; kein echter Savepfad.
 - [SAVE-LABOR] Isolierter serverseitiger Revisionsvergleich, Abschlussjournal und lokaler Save-Vorgangsspeicher mit Labor-HTTP vorbereitet. Echte Saves und alte Clients bleiben ungeschützt; nicht aktiviert.
 - [TAB-LABOR] Browserlokale Sperre, monotone Schreibmarken und Marker für ungewisse Saves mit Gastweltwechsel getestet; kein geräteübergreifender oder produktiver Schutz.
