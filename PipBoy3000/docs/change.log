@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [KISTEN-LABOR] Atomare Zustellung nutzt optional spielähnliche Stapelplanung im isolierten Laborinventar; keine echte Inventarfreigabe.
 - [KISTEN-LABOR] Isolierten Slot-/Stapelplaner mit Spielkern verglichen; volle Pakete bleiben unverändert. Keine Kopplung ans Spielinventar oder an den Kistendienst.
 - [KISTEN-LABOR] Claim und einmalige Inhaltszustellung in ein isoliertes Testinventar verbunden; Platzmangel und Wiederholungen atomar behandelt. Kein echtes Spielinventar, nicht spielbar.
 - [KISTEN-LABOR] Atomaren, sitzungsgebundenen Kistenclaim mit Wiederholungsbeleg und Konkurrenztests vorbereitet. Keine Itemvergabe, kein Spielfeature und kein produktives Backend.

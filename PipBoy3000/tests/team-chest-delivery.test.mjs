@@ -84,3 +84,45 @@ test('RTDB-leeres Itemverzeichnis wird nur bei vorhandenem Inventar als leer beh
  await f.service.deliver(request(),command);assert.deepEqual(f.get().coopInventoryLab.a[0].items,{stimpack:2,water:1});
  const g=fixture();g.mutate(r=>{delete r.coopInventoryLab.a[0];});await assert.rejects(g.service.deliver(request(),command),/inventar/i);
 });
+
+test('Stapelmodell füllt bestehende Spielstapel und schreibt Abschluss in derselben Transaktion',async()=>{
+ let state=initial(),tail=Promise.resolve();
+ state.coopInventoryLab.a[0]={name:'Ada',kind:'stacks-v1',maxSlots:2,stacks:[{id:'stimpack',count:19}]};
+ state.coopWorldLab[worldId].chests.box.contents=[{id:'stimpack',count:3},{id:'water',count:1}];
+ const transact=fn=>{const task=tail.then(()=>{state=fn(structuredClone(state));return {committed:true};});tail=task.catch(()=>{});return task;};
+ const delivery=createTeamChestDelivery({verifyIdentity:async r=>r.identity,transact,itemDefs:{stimpack:{type:'consumable'},water:{type:'consumable'}}});
+ // Es fehlen drei Slots bzw. freie Stapelplätze; kein Teil darf geschrieben werden.
+ const before=structuredClone(state);await assert.rejects(delivery.deliver(request(),command),/voll/);assert.deepEqual(state,before);
+ state.coopInventoryLab.a[0].maxSlots=3;
+ await Promise.all([delivery.deliver(request(),command),delivery.deliver(request(),command)]);
+ assert.deepEqual(state.coopInventoryLab.a[0].stacks,[{id:'stimpack',count:20},{id:'stimpack',count:2,isNew:true},{id:'water',count:1,isNew:true}]);
+ assert.equal(state.coopWorldLab[worldId].chests.box.state,'delivered');
+});
+
+test('Stapel-Zustellung lehnt fehlende Kataloge, Caps und unbekannte Items ab',async()=>{
+ for (const [itemDefs,contents] of [[undefined,[{id:'water',count:1}]],[{water:{type:'consumable'}},[{id:'caps',count:1}]],
+  [{water:{type:'consumable'}},[{id:'unknown',count:1}]]]) {
+  let state=initial();state.coopInventoryLab.a[0]={name:'Ada',kind:'stacks-v1',maxSlots:2};state.coopWorldLab[worldId].chests.box.contents=contents;
+  const before=structuredClone(state),service=createTeamChestDelivery({verifyIdentity:async r=>r.identity,itemDefs,
+   transact:async fn=>{state=fn(structuredClone(state));return {committed:true};}});
+  await assert.rejects(service.deliver(request(),command));assert.deepEqual(state,before);
+ }
+});
+
+test('Stapelplan wird bei Transaktionsretry aus aktuellem Inventar neu berechnet',async()=>{
+ const original=initial();original.coopInventoryLab.a[0]={name:'Ada',kind:'stacks-v1',maxSlots:1,stacks:[{id:'stimpack',count:18}]};
+ original.coopWorldLab[worldId].chests.box.contents=[{id:'stimpack',count:2}];let called=0;
+ const service=createTeamChestDelivery({verifyIdentity:async r=>r.identity,itemDefs:{stimpack:{type:'consumable'}},transact:async fn=>{
+  fn(structuredClone(original));called++;const changed=structuredClone(original);changed.coopInventoryLab.a[0].stacks[0].count=19;
+  fn(changed);return {committed:true};}});
+ await assert.rejects(service.deliver(request(),command),/voll/);assert.equal(called,1);
+ assert.equal(original.coopWorldLab[worldId].chests.box.state,'claimed');
+});
+
+test('Katalog kann nach Dienstinitialisierung nicht nachträglich umdefiniert werden',async()=>{
+ let state=initial();state.coopInventoryLab.a[0]={name:'Ada',kind:'stacks-v1',maxSlots:1};
+ state.coopWorldLab[worldId].chests.box.contents=[{id:'stimpack',count:2}];const itemDefs={stimpack:{type:'weapon'}};
+ const service=createTeamChestDelivery({verifyIdentity:async r=>r.identity,itemDefs,transact:async fn=>{state=fn(state);return {committed:true};}});
+ itemDefs.stimpack.type='consumable';await assert.rejects(service.deliver(request(),command),/voll/);
+ assert.equal(state.coopWorldLab[worldId].chests.box.state,'claimed');
+});

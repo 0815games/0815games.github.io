@@ -119,6 +119,15 @@ test('Labor-Kistenclaim im RTDB-Emulator ist atomar und für Clients gesperrt',{
     const final=(await get(base)).val();assert.equal(final.coopWorldLab[worldId].chests.box.state,'delivered');
     assert.equal(final.coopInventoryLab[winner][0].items.water,2);
     assert.equal(final.coopInventoryLab[winner][0].items.stimpack,1);
+    // Zweiter Claim mit spielähnlichem Stapelmodell, weiterhin nur im Labor.
+    await set(ref(ctx.database(),`coopWorldLab/${worldId}/chests/box2`),{state:'closed',sector:{x:1,y:2},contents:[{id:'stimpack',count:2}]});
+    await set(ref(ctx.database(),`coopInventoryLab/${winner}/0`),{name:winner.toUpperCase(),kind:'stacks-v1',maxSlots:2,stacks:[{id:'stimpack',count:19}]});
+    const claim2=req(winner,'5');await service.claim(claim2,{teamId,worldId,chestId:'box2'});
+    const stackDelivery=createTeamChestDelivery({verifyIdentity:async r=>r.identity,transact,itemDefs:{stimpack:{type:'consumable'}}});
+    const stackInput={worldId,chestId:'box2',claimOperationId:claim2.operationId};
+    await Promise.all([stackDelivery.deliver(req(winner,'6'),stackInput),stackDelivery.deliver(req(winner,'7'),stackInput)]);
+    const stacks=(await get(ref(ctx.database(),`coopInventoryLab/${winner}/0/stacks`))).val();
+    assert.deepEqual(stacks,[{id:'stimpack',count:20},{id:'stimpack',count:1,isNew:true}]);
    } finally {stop();}
   });
   const normal=env.authenticatedContext('a').database();

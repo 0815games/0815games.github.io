@@ -276,8 +276,10 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       simuliert separat einfache Stapel und Slots auf einer Kopie, vergleicht
       erfolgreiche Fälle mit dem echten Spielkern und lehnt volle Pakete ohne
       Teiländerung ab. Gewicht ist aktuell nur eine Anzeige, keine Aufnahmesperre.
-      Der Planer ist nicht an Dienst oder Spiel angeschlossen; Maximalslots und
-      Itemkatalog müssen vertrauenswürdig ermittelt werden. Caps, individuelle
+      Der Zustelldienst verwendet den Planer für ein zweites Laborschema in
+      derselben atomaren Transaktion; bei Konflikten wird neu geplant. Er ist
+      nicht ans Spiel angeschlossen; Maximalslots und Itemkatalog müssen dort
+      vertrauenswürdig ermittelt werden. Caps, individuelle
       Items, Ammo-/Questnebeneffekte und echte Speicherkonsistenz fehlen. Auch
       vertrauliche Inhalte, dauerhaft eindeutige Charaktergeneration (Slot und
       Name reichen bei Löschung/Neuanlage nicht), Weltbereitstellung, sichere
