@@ -51,6 +51,7 @@ export function createSaveSlotAdmissionService({verifyIdentity,transact}){
     const save=root.saves?.[user.uid]?.[input.slot];
     if(fingerprintSlotSnapshot(save)!==input.expectedDigest||
        (save.saveSlot!==undefined&&save.saveSlot!==input.slot))throw Error('Heimatstand oder Slot geändert.');
+    if(root.coopSlotHandoffFencesLab?.[`u_${user.uid}`]?.[`slot_${input.slot}`]!=null)throw Error('Handoff benötigt Wiederherstellung.');
     if(root.coopLockedSaveBlobsLab?.[`u_${user.uid}`]?.[`slot_${input.slot}`]!=null)throw Error('Verlustfreie Sicherung benötigt Wiederherstellung.');
     const existing=root.coopSaveLocks?.[user.uid]?.[input.slot];
     const history=root.coopSaveAdmissionsLab?.[`u_${user.uid}`]?.[`op_${op}`];

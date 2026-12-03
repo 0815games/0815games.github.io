@@ -30,7 +30,7 @@ export function createGuestSlotRecoveryFlow({journal,getIdentity,isLocked,verify
      if(state.pending&&['adopt','boundary'].includes(state.pending.kind)){
       if(state.pending.targetSession!==actor.session||state.pending.targetSessionTag!==actor.sessionTag)
        throw Error('Offene Übernahme einer anderen Sitzung benötigt Klärung.');
-     }else if(state.pending&&['acquire','release'].includes(state.pending.kind)){
+     }else if(state.pending&&['acquire','release','promote'].includes(state.pending.kind)){
       phase='transferring';await journal.beginBoundaryRecovery();check();
      }else if(state.marker.phase==='active'&&(!state.pending||state.pending.kind==='write')){
       phase='transferring';await journal.beginAdoption();check();

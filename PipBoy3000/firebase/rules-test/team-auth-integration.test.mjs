@@ -160,6 +160,20 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
                 const rootAfter=await deadline(rest.readSnapshot());assert.equal(rootAfter.saves[hostId]['3'].xp,1);assert.ok(rootAfter.coopSaveLocks[hostId]['3']);
                 await assert.rejects(newHost.releaseLabSlot('f'.repeat(32),{slot:3,lockId:jsonLock,expectedDigest:receipt.digest}),/unbestätigt/);
 
+                // Konservative Überführung in normalen Slot behält beide
+                // Sperren. Nicht kompatible Schatten dürfen nicht überführt werden.
+                await assert.rejects(newHost.promoteLabSlot('1'.repeat(32),{slot:3,lockId:jsonLock,expectedDigest:receipt.digest}),/unbestätigt/);
+                await deadline(rest.transact(root=>{root.saves[hostId]['4']={...home,_session:newSession,saveSlot:4};return root;}));
+                const regular=(await deadline(rest.readSnapshot())).saves[hostId]['4'],regularDigest=fingerprintSlotSnapshot(regular),regularLock='2'.repeat(32);
+                await deadline(newHost.acquireLabSlot(regularLock,{slot:4,expectedDigest:regularDigest}));
+                const regularResult=await deadline(newHost.writeLabSlot('3'.repeat(32),{slot:4,lockId:regularLock,expectedDigest:regularDigest,guest:{...regular,xp:35}}));
+                const promoteInput={slot:4,lockId:regularLock,expectedDigest:regularResult.digest};
+                assert.equal((await deadline(newHost.promoteLabSlot('4'.repeat(32),promoteInput))).status,'compacted');
+                const promoted=await deadline(rest.readSnapshot());assert.equal(promoted.saves[hostId]['4'].xp,35);
+                assert.equal(fingerprintSlotSnapshot(promoted.saves[hostId]['4']),regularResult.digest);assert.ok(promoted.coopSaveLocks[hostId]['4']);
+                assert.ok(promoted.coopSlotHandoffFencesLab[`u_${hostId}`].slot_4);
+                await assert.rejects(newHost.releaseLabSlot('5'.repeat(32),promoteInput),/unbestätigt/);
+
                 // checkRevoked=true muss gesperrte Benutzer auch für einen vorher
                 // gültigen Token abweisen, bevor weitere Aktionen gestartet werden.
                 await deadline(admin.updateUser(guestId,{disabled:true}));

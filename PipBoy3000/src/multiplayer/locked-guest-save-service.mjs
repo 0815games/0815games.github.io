@@ -54,6 +54,8 @@ export function createLockedGuestSaveService({verifyIdentity,transact,snapshotMo
     if(mode==='write'&&old.status!=='committed')throw Error('Gast-Savevorgang geschlossen.');
     result=old.status==='committed'?{status:'committed',digest:old.digest}:{status:'cancelled'};return root;
    }
+   if(mode==='write'&&root.coopSlotHandoffFencesLab?.[`u_${actor.uid}`]?.[`slot_${input.slot}`]!=null)
+    throw Error('Gast-Save während Handoff gesperrt.');
    const next=copy(root),journal=log(next,'coopLockedSaveJournalLab',actor.uid);
    if(mode==='resolve'){
     journal[`op_${op}`]={session:actor.session,fingerprint,status:'cancelled'};

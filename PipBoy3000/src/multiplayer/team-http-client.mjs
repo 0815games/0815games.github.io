@@ -63,6 +63,8 @@ export function createTeamHttpClient({network,identity,fetcher=globalThis.fetch}
         writeLabSlot:(operationId,input)=>call('slot-write',{operationId,input}),
         resolveLabSlot:(operationId,input)=>call('slot-resolve',{operationId,input}),
         releaseLabSlot:(operationId,input)=>call('slot-release',{operationId,input}),
+        promoteLabSlot:(operationId,input)=>call('slot-promote',{operationId,input}),
+        resolveLabSlotPromotion:(operationId,input)=>call('slot-promote-resolve',{operationId,input}),
         adoptLabSlot:(operationId,input)=>call('slot-adopt',{operationId,input}),
         recoverLabSlotBoundary:(operationId,input)=>call('slot-boundary',{operationId,input}),
         // Experimenteller Kampf – nur an einen Emulator mit bereitgestellter

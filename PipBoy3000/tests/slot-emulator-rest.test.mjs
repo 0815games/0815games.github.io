@@ -184,3 +184,58 @@ test('Verwaister Schatten verhindert neue Slotsperre statt Fortschritt zu verwer
   assert.ok(f.get().coopLockedSaveBlobsLab.u_alice.slot_0);
  }finally{await f.close();}
 });
+test('REST-HTTP überführt geeigneten Schatten idempotent und hält den Slot weiterhin gesperrt',async()=>{
+ const f=await fixture();let handler;const server=createServer((req,res)=>handler(req,res));await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
+ try{
+  const auth={verifyIdToken:async token=>{if(token!=='alice-token')throw Error('bad');return {uid:'alice'};}},slots=createRestEmulatorSlotBackend({origin:f.origin,projectId:'demo-pipboy',auth,snapshotMode:'json-v1'});
+  const unused=async()=>{throw Error('unused');},service=Object.fromEntries(['create','join','leave','recoverOutcome','resolveOutcome','readActive'].map(k=>[k,unused]));
+  handler=createEmulatorTeamHttpHandler({service,slotService:slots,allowedOrigin:origin,slotMaxBytes:1024*1024+8192});let lose=false;
+  const http=createTeamHttpClient({network:{sessionId:'S',auth:{currentUser:{getIdToken:async()=> 'alice-token'}}},identity:{check(){}},fetcher:async(path,opt)=>{const res=await fetch(origin+path,opt);if(lose)throw Error('Antwort verloren');return res;}});
+  const base=fingerprintSlotSnapshot(home),lockId='a'.repeat(32);await http.acquireLabSlot(lockId,{slot:0,expectedDigest:base});
+  const saved=await http.writeLabSlot('b'.repeat(32),{slot:0,lockId,expectedDigest:base,guest:{...home,xp:77}}),input={slot:0,lockId,expectedDigest:saved.digest};
+  lose=true;await assert.rejects(http.promoteLabSlot('c'.repeat(32),input),/verloren/);lose=false;
+  assert.equal((await http.promoteLabSlot('c'.repeat(32),input)).status,'compacted');assert.equal(f.get().saves.alice[0].xp,77);
+  assert.ok(f.get().coopSaveLocks.alice[0]);await assert.rejects(http.releaseLabSlot('d'.repeat(32),input),/unbestätigt/);
+  assert.equal((await http.readLabSlot(input)).digest,saved.digest);
+ }finally{await new Promise(r=>server.close(r));await f.close();}
+});
+test('IndexedDB klärt offene Überführung nach Sitzungswechsel – ausgeführt oder sicher abgebrochen',async()=>{
+ for(const sent of [false,true]){
+  const f=await fixture();let handler;const server=createServer((req,res)=>handler(req,res));await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
+  try{
+   const auth={verifyIdToken:async()=>({uid:'alice'})},slots=createRestEmulatorSlotBackend({origin:f.origin,projectId:'demo-pipboy',auth,snapshotMode:'json-v1'});
+   const unused=async()=>{throw Error('unused');},service=Object.fromEntries(['create','join','leave','recoverOutcome','resolveOutcome','readActive'].map(k=>[k,unused]));
+   handler=createEmulatorTeamHttpHandler({service,slotService:slots,allowedOrigin:origin,slotMaxBytes:1024*1024+8192});
+   let lose=false,session='S',installed=null,currentInput;const network={sessionId:session,auth:{currentUser:{getIdToken:async()=> 'ok'}}};
+   const http=createTeamHttpClient({network,identity:{check(){}},fetcher:async(path,opt)=>{const res=await fetch(origin+path,opt);if(lose)throw Error('Antwort verloren');return res;}});
+   const store=createGuestSlotJournalStore(new IDBFactory()),identity=()=>({account:'alice',session,sessionTag:session==='S'?'a'.repeat(64):'b'.repeat(64)});
+   const client=()=>createGuestSlotJournal({store,getIdentity:identity,crypto:webcrypto,acquire:http.acquireLabSlot,write:http.writeLabSlot,resolveWrite:http.resolveLabSlot,
+    release:http.releaseLabSlot,adopt:http.adoptLabSlot,recoverBoundary:http.recoverLabSlotBoundary,promote:http.promoteLabSlot});
+   const first=client();await first.begin(0,fingerprintSlotSnapshot(home));await first.retry();await first.beginWrite({...home,xp:50});await first.retry();
+   await first.beginPromote();const pending=(await first.state()).pending;
+   if(sent){lose=true;await assert.rejects(first.retry(),/verloren/);lose=false;assert.ok(f.get().coopSlotHandoffFencesLab.u_alice.slot_0);}
+   const rest=createSlotEmulatorRest({origin:f.origin,projectId:'demo-pipboy'});await rest.transact(root=>{root.sessions.alice.id='T';return root;});session='T';network.sessionId='T';
+   const recovery=createGuestSlotRecoveryFlow({journal:client(),getIdentity:identity,isLocked:()=>true,
+    verifyLock:async m=>{currentInput={slot:m.slot,lockId:m.lockId,expectedDigest:m.digest};return (await http.readLabSlot(currentInput)).digest===m.digest;},
+    loadHome:async()=> (await http.readLabSlot(currentInput)).save,fingerprint:fingerprintSlotSnapshot,installHome:async save=>{installed=save;},getState:()=>installed});
+   assert.equal((await recovery.restore()).status,'home-locked');assert.equal(installed.xp,50);assert.equal(f.get().coopSaveLocks.alice[0].session,'T');
+   const prior=f.get().coopSlotPromotionsLab.u_alice['op_'+pending.operationId];assert.equal(prior.status,sent?'compacted':'cancelled');
+   if(sent){assert.equal(f.get().saves.alice[0].xp,50);assert.ok(f.get().coopSlotHandoffFencesLab.u_alice.slot_0);}
+   else{assert.equal(f.get().saves.alice[0].xp,1);assert.ok(f.get().coopLockedSaveBlobsLab.u_alice.slot_0);}
+  }finally{await new Promise(r=>server.close(r));await f.close();}
+ }
+});
+test('Nicht überführbarer Schatten kann im selben Slotjournal sicher vom Handoffbefehl gelöst werden',async()=>{
+ const f=await fixture();let handler;const server=createServer((req,res)=>handler(req,res));await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
+ try{
+  const auth={verifyIdToken:async()=>({uid:'alice'})},slots=createRestEmulatorSlotBackend({origin:f.origin,projectId:'demo-pipboy',auth,snapshotMode:'json-v1'});
+  const unused=async()=>{throw Error('unused');},service=Object.fromEntries(['create','join','leave','recoverOutcome','resolveOutcome','readActive'].map(k=>[k,unused]));handler=createEmulatorTeamHttpHandler({service,slotService:slots,allowedOrigin:origin});
+  const http=createTeamHttpClient({network:{sessionId:'S',auth:{currentUser:{getIdToken:async()=> 'ok'}}},identity:{check(){}},fetcher:(path,opt)=>fetch(origin+path,opt)});
+  const journal=createGuestSlotJournal({store:createGuestSlotJournalStore(new IDBFactory()),getIdentity:()=>({account:'alice',session:'S',sessionTag:'a'.repeat(64)}),crypto:webcrypto,
+   acquire:http.acquireLabSlot,write:http.writeLabSlot,resolveWrite:http.resolveLabSlot,release:http.releaseLabSlot,promote:http.promoteLabSlot,resolvePromote:http.resolveLabSlotPromotion});
+  await journal.begin(0,fingerprintSlotSnapshot(home));await journal.retry();await journal.beginWrite({...home,inventory:[]});await journal.retry();
+  await journal.beginPromote();const pending=(await journal.state()).pending;await assert.rejects(journal.retry(),/unbestätigt/);
+  assert.deepEqual(await journal.resolvePromote(),{status:'cancelled'});assert.equal((await journal.state()).pending,null);
+  await assert.rejects(http.promoteLabSlot(pending.operationId,pending.input),/unbestätigt/);assert.ok(f.get().coopSaveLocks.alice[0]);assert.ok(f.get().coopLockedSaveBlobsLab.u_alice.slot_0);
+ }finally{await new Promise(r=>server.close(r));await f.close();}
+});

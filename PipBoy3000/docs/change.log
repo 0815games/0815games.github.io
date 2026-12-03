@@ -1,4 +1,5 @@
 ## Unveröffentlicht – Zweier-Lauftest (Labor)
+- Konservativen atomaren Schatten-zu-Slot-Handoff mit Journal/Antwortverlust-Recovery modelliert; für nicht verlustfrei unterstützte Werte abgewiesen und Freigabe bleibt gesperrt.
 - Optionaler JSON-Schattenstand im REST-Emulatorlabor erhält leere Strukturen, null und Unicode unter aktiver Slotsperre; regulärer Slot bleibt unverändert und Handoff gesperrt. Keine Produktivmigration.
 - Lokale Savebarriere und Gast-Autosavebrücke im Zwei-Spielkern-Labor mit dem Slotjournal verbunden; überlappende Saves, wartende Writes und verlorene Antworten getestet. Slotbefehle erfassen Daten vor asynchroner Authentifizierung.
 - Weltübergang, Slotjournal, serverbestätigtes Heimatlesen und Weltlauf in einer Laborprobe mit zwei Spielkernen und Loopback-HTTP verbunden. Verlust eines Checkpoints und Truppende halten Sperren aktiv.

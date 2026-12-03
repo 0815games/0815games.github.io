@@ -35,6 +35,7 @@ export function createSaveSlotReleaseService({verifyIdentity,transact}){
      // aktuellen Heimatstand oder dessen weitere Nutzung bestätigen.
      confirmed={status:'released',lockId:old.lockId,digest:old.digest};return root;
     }
+    if(root.coopSlotHandoffFencesLab?.[`u_${actor.uid}`]?.[`slot_${input.slot}`]!=null)throw Error('Handoff noch nicht freigegeben.');
     if(root.coopLockedSaveBlobsLab?.[`u_${actor.uid}`]?.[`slot_${input.slot}`]!=null)
      throw Error('Verlustfreie Sicherung benötigt gesicherten Handoff.');
     const lock=root.coopSaveLocks?.[actor.uid]?.[input.slot];

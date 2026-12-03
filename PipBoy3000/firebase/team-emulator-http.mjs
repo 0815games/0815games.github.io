@@ -63,6 +63,12 @@ export function createEmulatorTeamHttpHandler({service,positionService,sectorSer
         } else if (combatService && ['combat-start','combat-act'].includes(data.kind) &&
             keys(data,'kind,session,operationId,input') && hex(data.operationId) && record(data.input)) {
             operation=()=>combatService[data.kind.slice(7)]({token:auth[1],session:data.session,operationId:data.operationId},data.input);
+        } else if (slotService && typeof slotService.resolvePromote==='function' && data.kind==='slot-promote-resolve' &&
+            keys(data,'kind,session,operationId,input') && hex(data.operationId) && record(data.input)) {
+            operation=()=>slotService.resolvePromote({token:auth[1],session:data.session,operationId:data.operationId},data.input);
+        } else if (slotService && typeof slotService.promote==='function' && data.kind==='slot-promote' &&
+            keys(data,'kind,session,operationId,input') && hex(data.operationId) && record(data.input)) {
+            operation=()=>slotService.promote({token:auth[1],session:data.session,operationId:data.operationId},data.input);
         } else if (slotService && data.kind==='slot-read' && keys(data,'kind,session,input') && record(data.input)) {
             operation=()=>slotService.read({token:auth[1],session:data.session},data.input);
         } else if (slotService && ['slot-acquire','slot-write','slot-resolve','slot-release','slot-adopt','slot-boundary'].includes(data.kind) &&

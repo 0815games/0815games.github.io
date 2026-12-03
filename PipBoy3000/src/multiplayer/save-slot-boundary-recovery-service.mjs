@@ -17,14 +17,14 @@ function journal(root,name,uid){
  if(!obj(root[name][account]))throw Error('Recoveryjournal beschädigt.');return root[name][account];
 }
 function validResult(r){return fields(r,'status,kind,slot,lockId,fromSession,session,digest')&&
- ['active','cancelled','released'].includes(r.status)&&['acquire','release'].includes(r.kind)&&
+ ['active','cancelled','released'].includes(r.status)&&['acquire','release','promote'].includes(r.kind)&&
  Number.isInteger(r.slot)&&r.slot>=0&&r.slot<=4&&id(r.lockId)&&key(r.fromSession)&&key(r.session)&&hash(r.digest)&&
- (r.kind==='acquire'?r.status!=='released':r.status!=='cancelled');}
+ (r.kind==='acquire'?r.status!=='released':r.kind==='promote'?r.status==='active':r.status!=='cancelled');}
 export function createSaveSlotBoundaryRecoveryService({verifyIdentity,transact}){
  if(typeof verifyIdentity!=='function'||typeof transact!=='function')throw Error('Grenz-Recovery unvollständig.');
  return Object.freeze({
   async recover(request,input){
-   if(!fields(input,'kind,slot,lockId,fromSession,expectedDigest,oldOperationId')||!['acquire','release'].includes(input.kind)||
+   if(!fields(input,'kind,slot,lockId,fromSession,expectedDigest,oldOperationId')||!['acquire','release','promote'].includes(input.kind)||
       !Number.isInteger(input.slot)||input.slot<0||input.slot>4||!id(input.lockId)||!key(input.fromSession)||
       !hash(input.expectedDigest)||!id(input.oldOperationId)||!id(request?.operationId)||
       (input.kind==='acquire'&&input.oldOperationId!==input.lockId))throw Error('Grenz-Recovery ungültig.');
@@ -56,6 +56,20 @@ export function createSaveSlotBoundaryRecoveryService({verifyIdentity,transact})
          record.session!==data.fromSession||record.slot!==data.slot||record.digest!==data.expectedDigest)throw Error('Eintrittsbeleg widersprüchlich.');
       requireLock(root,actor.uid,data);next.coopSaveLocks[actor.uid][data.slot].session=actor.session;
      }
+    }else if(data.kind==='promote'){
+     requireLock(root,actor.uid,data);
+     const promotions=journal(next,'coopSlotPromotionsLab',actor.uid),record=promotions[`op_${data.oldOperationId}`],promoteFp=digest([data.slot,data.lockId,data.expectedDigest]);
+     const fence=root.coopSlotHandoffFencesLab?.[`u_${actor.uid}`]?.[`slot_${data.slot}`];
+     if(record==null){
+      if(fence!=null)throw Error('Handoffbeleg widersprüchlich.');
+      promotions[`op_${data.oldOperationId}`]={session:data.fromSession,fingerprint:promoteFp,status:'cancelled',lockId:data.lockId,digest:data.expectedDigest};
+     }else{
+      if(!fields(record,'session,fingerprint,status,lockId,digest')||record.session!==data.fromSession||record.fingerprint!==promoteFp||
+       !['compacted','cancelled'].includes(record.status)||record.lockId!==data.lockId||record.digest!==data.expectedDigest||
+       (record.status==='compacted'?(!fields(fence,'lockId,digest,operationId')||fence.lockId!==data.lockId||fence.digest!==data.expectedDigest||fence.operationId!==data.oldOperationId):fence!=null))
+       throw Error('Handoffbeleg widersprüchlich.');
+     }
+     next.coopSaveLocks[actor.uid][data.slot].session=actor.session;
     }else{
      const releases=journal(next,'coopSaveReleasesLab',actor.uid),record=releases[`op_${data.oldOperationId}`],releaseFp=digest([data.slot,data.lockId,data.expectedDigest]);
      if(record!=null){
