@@ -101,6 +101,9 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
                 const committed=await deadline(hostHttp.writeLabSlot('7'.repeat(32),{slot:1,lockId,expectedDigest,guest:projected}));
                 assert.equal(committed.status,'committed');
                 const savedSlot=(await get(ref(db,`saves/${hostId}/1`))).val();assert.equal(savedSlot.worldSeed,101);assert.equal(savedSlot.xp,4);assert.equal(savedSlot.caps,12);
+                assert.equal(fingerprintSlotSnapshot(savedSlot),committed.digest,'RTDB-Rücklese-Hash stimmt nicht');
+                const diagnostic=await backend.slots.read(request(hostToken,sessionHost),{slot:1,lockId,expectedDigest:committed.digest});
+                assert.equal(diagnostic.save.inventory[0].note,projected.inventory[0].note);
                 assert.equal((await deadline(hostHttp.readLabSlot({slot:1,lockId,expectedDigest:committed.digest}))).save.inventory[0].note,projected.inventory[0].note);
                 await deadline(hostHttp.releaseLabSlot('8'.repeat(32),{slot:1,lockId,expectedDigest:committed.digest}));
                 // checkRevoked=true muss gesperrte Benutzer auch für einen vorher
