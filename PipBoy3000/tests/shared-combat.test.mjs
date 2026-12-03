@@ -51,7 +51,7 @@ test('Echte Gegnerliste kann als serverseitiges Kampfprofil verwendet werden',()
  const catalog=JSON.parse(JSON.stringify(sandbox.window.GameData.monsters.radRoach)),s=start({...catalog,id:'radRoach'});
  assert.equal(s.enemy.maxHp,15);assert.equal(s.enemy.drops[0].id,'junk_metal');
 });
-function serviceFixture(){
+function serviceFixture(getRewardBindings){
  let root={sessions:{a:{id:'aS'},b:{id:'bS'}},players:{a:{_session:'aS',lastSeen:time,name:'A',sector:{x:1,y:2}},b:{_session:'bS',lastSeen:time,name:'B',sector:{x:1,y:2}}},
   saves:{a:{0:{playerName:'A'}},b:{0:{playerName:'B'}}},experimentalFriendPairs:{a:{b:{status:'accepted'}}},experimentalInvitations:{a:{b:{sender:'a',status:'accepted',expiresAt:time+60000}}},
   readiness:{a:{ready:true,x:1,y:2},b:{ready:true,x:1,y:2}}};
@@ -59,7 +59,7 @@ function serviceFixture(){
  root=applyTeamOperation(root,{action:'join',id:tid,slot:0,name:'B'},{uid:'b',session:'bS'},time);
  let tail=Promise.resolve(),drop=false;const transact=fn=>{const p=tail.then(()=>{root=fn(structuredClone(root));if(drop)throw Error('Antwort verloren');return {committed:true};});tail=p.catch(()=>{});return p;};
  const authorizeAction=(r,t)=>['a','b'].every(uid=>r.readiness[uid]?.ready&&r.readiness[uid].x===1&&r.readiness[uid].y===2);
- const service=createSharedCombatService({verifyIdentity:async req=>req.identity||({uid:req.token,session:req.session}),transact,readSnapshot:async()=>structuredClone(root),now:()=>time,authorizeAction,
+ const service=createSharedCombatService({verifyIdentity:async req=>req.identity||({uid:req.token,session:req.session}),transact,readSnapshot:async()=>structuredClone(root),now:()=>time,authorizeAction,getRewardBindings,
   getEncounter:(r,t,actor,eid)=>eid===enc&&authorizeAction(r,t)?{sectorX:1,sectorY:2,enemy:enemy({hp:100}),players:[player('a'),player('b')]}:null});
  return {service,get:()=>structuredClone(root),mutate:fn=>fn(root),drop:v=>{drop=v;}};
 }
@@ -174,4 +174,72 @@ test('Zwei Labor-Kampfansichten synchronisieren Züge und klären einen Antwortv
   assert.equal(JSON.stringify(a.w.Game.state),'{"hp":30}');assert.equal(JSON.stringify(b.w.Game.state),'{"hp":30}');
   a.button('SCHLIESSEN').click();await a.presenter.open();assert.ok(a.button('KÖRPER'));assert.equal(started.battleId,(await a.client.read(tid)).id);
  }finally{a.presenter.stopPolling();b.presenter.stopPolling();a.dom.window.close();b.dom.window.close();}
+});
+
+const generationA='d'.repeat(32),generationB='e'.repeat(32);
+const bindings=()=>[{uid:'a',slot:0,generation:generationA},{uid:'b',slot:0,generation:generationB}];
+const progress=(generation,extra={})=>({generation,revision:0,xp:100,caps:50,inventoryJson:'[]',maxSlots:4,...extra});
+async function rewardFixture(){
+ const {createSharedCombatRewardService}=await import('../src/multiplayer/shared-combat-rewards.mjs');
+ const f=serviceFixture(bindings);
+ f.mutate(r=>{r.coopCombatProgressLab={u_a:{slot_0:progress(generationA)},u_b:{slot_0:progress(generationB)}};});
+ const started=await f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc});
+ // Reproduzierbarer Siegzustand aus serverseitigem Laborregister; kein echter Save.
+ f.mutate(r=>{const entry=r.coopCombatLab[tid],s=JSON.parse(entry.stateJson);s.status='won';s.enemy.hp=0;s.reward={xp:12,caps:7,items:{a:['junk_metal'],b:['ammo']}};entry.status='won';entry.stateJson=JSON.stringify(s);});
+ let tail=Promise.resolve(),drop=false;
+ const transact=fn=>{const p=tail.then(()=>{f.mutate(root=>{const result=fn(structuredClone(root));for(const k of Object.keys(root))delete root[k];Object.assign(root,result);});if(drop)throw Error('Antwort verloren');return {committed:true};});tail=p.catch(()=>{});return p;};
+ const settlement=createSharedCombatRewardService({verifyIdentity:async r=>r.identity,transact,itemDefs:{junk_metal:{type:'junk'},ammo:{type:'ammo'}}});
+ return {...f,settlement,input:{teamId:tid,battleId:started.battleId},dropReward:x=>{drop=x;}};
+}
+test('Kampfsieg wird einmal atomar auf beide Labor-Konten mit individueller Beute verteilt',async()=>{
+ const f=await rewardFixture();const [a,b]=await Promise.all([f.settlement.settle(req('a'),f.input),f.settlement.settle(req('b'),f.input)]);
+ assert.equal(a.status,'settled');assert.deepEqual(a,b);const root=f.get(),pa=root.coopCombatProgressLab.u_a.slot_0,pb=root.coopCombatProgressLab.u_b.slot_0;
+ assert.equal(pa.xp,112);assert.equal(pb.xp,112);assert.equal(pa.caps,57);assert.equal(pb.caps,57);assert.equal(pa.revision,1);assert.equal(pb.revision,1);
+ assert.deepEqual(JSON.parse(pa.inventoryJson),[{id:'junk_metal',count:1,isNew:true}]);assert.deepEqual(JSON.parse(pb.inventoryJson),[{id:'ammo',count:1,isNew:true}]);
+});
+test('Abrechnungsantwortverlust und erneuter Versuch nach Sitzungswechsel zahlen nicht doppelt',async()=>{
+ const f=await rewardFixture();f.dropReward(true);await assert.rejects(f.settlement.settle(req('a'),f.input),/verloren/);f.dropReward(false);
+ f.mutate(r=>{r.sessions.a.id='new';});await f.settlement.settle({identity:{uid:'a',session:'new'}},f.input);
+ const p=f.get().coopCombatProgressLab;assert.equal(p.u_a.slot_0.xp,112);assert.equal(p.u_b.slot_0.caps,57);assert.equal(p.u_a.slot_0.revision,1);
+});
+test('Voller Rucksack oder fremde Generation verhindern jegliche Teilgutschrift',async()=>{
+ for(const mutate of [r=>r.coopCombatProgressLab.u_b.slot_0.maxSlots=0,r=>r.coopCombatProgressLab.u_b.slot_0.generation='f'.repeat(32)]){
+  const f=await rewardFixture();f.mutate(mutate);const before=f.get();await assert.rejects(f.settlement.settle(req('a'),f.input));assert.deepEqual(f.get(),before);
+ }
+});
+test('Sitzung, Teilnehmer, Gewinnzustand und Belohnungsbindung werden geprüft',async()=>{
+ for(const mutation of [r=>r.sessions.a.id='new',r=>delete r.coopCombatRewardBindingsLab[tid],r=>{r.coopCombatLab[tid].status='fled';}]){
+  const f=await rewardFixture();f.mutate(mutation);const before=f.get();await assert.rejects(f.settlement.settle(req('a'),f.input));assert.deepEqual(f.get(),before);
+ }
+ const f=await rewardFixture();f.mutate(r=>{r.sessions.c={id:'cS'};});await assert.rejects(f.settlement.settle(req('c'),f.input),/Kein Kampfteilnehmer/);
+});
+test('Beschädigter Beleg oder unbekannte und als Caps getarnte Beute werden nicht gutgeschrieben',async()=>{
+ for(const mutation of [
+  r=>{r.coopCombatRewardReceiptsLab={[JSON.parse(r.coopCombatLab[tid].stateJson).id]:{bad:true}};},
+  r=>{const entry=r.coopCombatLab[tid],s=JSON.parse(entry.stateJson);s.reward.items.b=['unknown'];entry.stateJson=JSON.stringify(s);},
+  r=>{const entry=r.coopCombatLab[tid],s=JSON.parse(entry.stateJson);s.reward.items.b=['caps'];entry.stateJson=JSON.stringify(s);}
+ ]){const f=await rewardFixture();f.mutate(mutation);const before=f.get();await assert.rejects(f.settlement.settle(req('a'),f.input));assert.deepEqual(f.get(),before);}
+});
+test('Fehlerhafte Generationenbindung verhindert schon den atomaren Kampfstart',async()=>{
+ const f=serviceFixture(()=>[{uid:'a',slot:0,generation:generationA},{uid:'a',slot:0,generation:generationB}]);
+ await assert.rejects(f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc}),/empfänger/);assert.equal(f.get().coopCombatLab,undefined);
+});
+test('Kampfmaschinen-Sieg kann mit unverändertem gemeinsamen Wurf abgerechnet werden',async()=>{
+ const f=await rewardFixture();let reward;
+ f.mutate(r=>{const entry=r.coopCombatLab[tid],s=JSON.parse(entry.stateJson);s.status='active';s.enemy.hp=1;s.reward=null;
+  const won=advanceSharedCombat(s,{uid:'a',revision:s.revision,action:'attack',part:1},()=>0.2);assert.equal(won.status,'won');reward=won.reward;entry.stateJson=JSON.stringify(won);entry.status=won.status;});
+ await f.settlement.settle(req('b'),f.input);const p=f.get().coopCombatProgressLab;
+ for(const uid of ['a','b']){const account=p['u_'+uid].slot_0;assert.equal(account.xp,100+reward.xp);assert.equal(account.caps,50+reward.caps);
+  assert.deepEqual(JSON.parse(account.inventoryJson).map(x=>x.id),reward.items[uid]);}
+});
+test('Überlauf und fehlerhafte Labor-Inventare verhindern eine vollständige Abrechnung',async()=>{
+ for(const mutate of [r=>{r.coopCombatProgressLab.u_a.slot_0.xp=Number.MAX_SAFE_INTEGER;},r=>{r.coopCombatProgressLab.u_b.slot_0.inventoryJson='invalid';}]){
+  const f=await rewardFixture();f.mutate(mutate);const before=f.get();await assert.rejects(f.settlement.settle(req('b'),f.input));assert.deepEqual(f.get(),before);
+ }
+});
+test('Beim Authentifizieren veränderte Aufrufdaten werden nicht als Abrechnungsziel übernommen',async()=>{
+ const {createSharedCombatRewardService}=await import('../src/multiplayer/shared-combat-rewards.mjs');
+ const f=await rewardFixture(),input={...f.input};let release;const wait=new Promise(r=>release=r);
+ const service=createSharedCombatRewardService({verifyIdentity:async()=>{await wait;return {uid:'a',session:'aS'};},transact:async fn=>{f.mutate(r=>{const next=fn(structuredClone(r));Object.assign(r,next);});return {committed:true};},itemDefs:{junk_metal:{type:'junk'},ammo:{type:'ammo'}}});
+ const pending=service.settle({},input);input.teamId='f'.repeat(32);release();assert.equal((await pending).battleId,f.input.battleId);
 });
