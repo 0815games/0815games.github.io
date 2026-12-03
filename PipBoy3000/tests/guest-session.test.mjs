@@ -92,3 +92,9 @@ test('Recovery bricht bei wiederholtem Offlinefehler und Sitzungswechsel ohne Fr
   await assert.rejects(s.recover(guest(2)),/offline/); assert.equal(s.phase,'failed');
   current=false; await assert.rejects(s.recover(guest(2)),/Sitzung/); assert.equal(count,3); assert.equal(s.phase,'failed');
 });
+test('Sitzungsprüfung verlangt ein synchrones true statt Promise oder wahrheitsähnlichem Wert',async()=>{
+ for(const value of [1,'yes',Promise.resolve(true),Promise.reject(Error('offline'))]){
+  let writes=0;const s=new GuestSaveSession({flush:async()=>{},write:async()=>{writes++;},isCurrent:()=>value});
+  await assert.rejects(s.begin(make()),/Sitzung geändert/);assert.equal(writes,0);assert.equal(s.phase,'failed');
+ }
+});

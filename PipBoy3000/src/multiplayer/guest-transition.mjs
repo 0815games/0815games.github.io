@@ -7,6 +7,9 @@
 import {captureHome} from './guest-save.mjs';
 import {GuestSaveSession} from './guest-session.mjs';
 
+const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':
+ x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x);
+
 export class GuestTransition {
     constructor({acquire, release, getState, installGuest, installHome, flush, write, isCurrent, quarantine, saveBridge, reloadMarker,
         checkpointTimeoutMs=15000, setTimer=setTimeout, clearTimer=clearTimeout}) {
@@ -111,7 +114,10 @@ export class GuestTransition {
                 if (JSON.stringify(captureHome(this.getState()))!==JSON.stringify(this.home))
                     throw new Error('Heimatstand während Eintritt geändert.');
             } else {
-                await this.installHome(captureHome(this.home));
+                const expected=captureHome(this.home);
+                await this.installHome(captureHome(expected));
+                this.session.checkCurrent();
+                if (stable(captureHome(this.getState()))!==stable(expected)) throw new Error('Heimatinstallation nicht bestätigt.');
             }
             this.entryRollback=false;
             this.session.checkCurrent();
@@ -151,17 +157,25 @@ export class GuestTransition {
         try {
             const restored=await this.session.recover(this.getState());
             this.session.checkCurrent();
-            await this.installHome(restored);
+            const expected=captureHome(restored);
+            await this.installHome(captureHome(expected));
             this.session.checkCurrent();
+            if (stable(captureHome(this.getState()))!==stable(expected)) throw new Error('Heimatinstallation nicht bestätigt.');
             if (this.bridgeToken) { this.saveBridge.detach(this.bridgeToken); this.bridgeToken=null; }
+            // Der Marker muss auch bei abgelehnter oder noch laufender
+            // Freigabe bestehen. Das ist weiterhin keine geräteübergreifende
+            // Sperre und macht die Freigabe selbst nicht produktionssicher.
+            await this.release(this.lock,'home');
+            this.lock=null;
+            this.session.checkCurrent();
+            if (stable(captureHome(this.getState()))!==stable(expected)) throw new Error('Heimatstand während Freigabe geändert.');
             if (this.reloadToken) {
                 const cleared=this.reloadMarker.clear(this.reloadToken);
-                if (cleared && typeof cleared.then === 'function') throw new Error('Absturzmarker muss synchron entfernt werden.');
+                if (cleared && typeof cleared.then === 'function') { Promise.resolve(cleared).catch(()=>{}); throw new Error('Absturzmarker muss synchron entfernt werden.'); }
                 this.reloadToken=null;
             }
-            await this.release(this.lock,'home');
-            this.lock=null; this.phase='closed';
-        } catch (error) { this.phase='failed'; throw error; }
+            this.phase='closed';
+        } catch (error) { this.phase='failed'; this.checkpointFailed(); throw error; }
     }
     async leave() {
         if (this.phase !== 'active' || this.releasePending) throw new Error('Gastbetrieb nicht aktiv.');
@@ -172,16 +186,24 @@ export class GuestTransition {
             this.phase='leaving';
             const restored=await this.session.finish(this.getState());
             this.session.checkCurrent();
-            await this.installHome(restored);
+            const expected=captureHome(restored);
+            await this.installHome(captureHome(expected));
             this.session.checkCurrent();
+            if (stable(captureHome(this.getState()))!==stable(expected)) throw new Error('Heimatinstallation nicht bestätigt.');
             if (this.bridgeToken) { this.saveBridge.detach(this.bridgeToken); this.bridgeToken=null; }
+            // Der Marker muss auch bei abgelehnter oder noch laufender
+            // Freigabe bestehen. Das ist weiterhin keine geräteübergreifende
+            // Sperre und macht die Freigabe selbst nicht produktionssicher.
+            await this.release(this.lock,'home');
+            this.lock=null;
+            this.session.checkCurrent();
+            if (stable(captureHome(this.getState()))!==stable(expected)) throw new Error('Heimatstand während Freigabe geändert.');
             if (this.reloadToken) {
                 const cleared=this.reloadMarker.clear(this.reloadToken);
-                if (cleared && typeof cleared.then === 'function') throw new Error('Absturzmarker muss synchron entfernt werden.');
+                if (cleared && typeof cleared.then === 'function') { Promise.resolve(cleared).catch(()=>{}); throw new Error('Absturzmarker muss synchron entfernt werden.'); }
                 this.reloadToken=null;
             }
-            await this.release(this.lock, 'home');
-            this.lock=null; this.phase='closed';
-        } catch(error) { this.phase='failed'; throw error; }
+            this.phase='closed';
+        } catch(error) { this.checkpointFailed(); throw error; }
     }
 }

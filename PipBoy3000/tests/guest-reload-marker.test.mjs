@@ -41,9 +41,9 @@ test('Markerfehler vor Beitritt verhindert Gastinstallation und Eingabefreigabe'
  getState:home,installGuest:async()=>{installed=true;},installHome:async()=>{},flush:async()=>{},write:async()=>{},isCurrent:()=>true});
  await assert.rejects(transition.enter({}),/Storage/); assert.equal(installed,false); assert.equal(released,false); assert.ok(transition.lock);
 });
-test('Fehler beim Entfernen des Markers hält Eingabe weiterhin gesperrt',async()=>{
+test('Fehler beim Entfernen nach Freigabe hält Marker und fordert Quarantäne',async()=>{
  const f=setup(); await f.transition.enter({}); f.disk.removeItem=()=>{throw Error('Storage');};
- await assert.rejects(f.transition.leave(),/Storage/); assert.ok(f.marker.read()); assert.ok(f.transition.lock); assert.ok(!f.events.includes('home'));
+ await assert.rejects(f.transition.leave(),/Storage/); assert.ok(f.marker.read()); assert.ok(f.transition.lock); assert.ok(f.events.includes('home'));
 });
 test('Recovery entfernt Marker erst nach bestätigtem Heimatsave',async()=>{
  const f=setup(); await f.transition.enter({}); f.getState().xp=8; f.setFail(true);
@@ -59,4 +59,21 @@ test('Marker bleibt während eines hängenden Rückkehr-Writes bestehen',async()
  await transition.enter({}); const leave=transition.leave(); await new Promise(r=>setImmediate(r));
  assert.ok(marker.read()); assert.equal(state.worldSeed,2); finish(); await leave;
  assert.equal(marker.read(),null); assert.equal(state.worldSeed,1);
+});
+test('Abgewiesene oder hängende Heimfreigabe darf den Reloadmarker nicht entfernen',async()=>{
+ for(const reject of [false,true]){
+  const disk=storage(),marker=createGuestReloadMarker(disk,()=> 'tok');let state=home(),decide;
+  const blocked=new Promise((resolve,rejectFn)=>{decide=reject?()=>rejectFn(Error('Freigabe fehlgeschlagen')):resolve;});
+  const t=new GuestTransition({reloadMarker:bindGuestReloadMarker(marker,'alice'),acquire:async()=>({}),release:async(_,mode)=>{if(mode==='home')await blocked;},
+   getState:()=>state,installGuest:async()=>{state={...state,worldSeed:2};},installHome:async s=>{state=s;},flush:async()=>{},write:async()=>{},isCurrent:()=>true});
+  await t.enter({});const result=t.leave();await new Promise(r=>setImmediate(r));assert.ok(marker.read());
+  if(reject){const failed=assert.rejects(result,/Freigabe fehlgeschlagen/);decide();await failed;assert.ok(marker.read());assert.ok(t.lock);}
+  else{decide();await result;assert.equal(marker.read(),null);}
+ }
+});
+test('Sitzungswechsel während Freigabe lässt Marker stehen und versucht Quarantäne',async()=>{
+ const disk=storage(),marker=createGuestReloadMarker(disk,()=> 'tok');let state=home(),current=true,quarantines=0;
+ const t=new GuestTransition({reloadMarker:bindGuestReloadMarker(marker,'alice'),acquire:async()=>({}),release:async(_,mode)=>{if(mode==='home')current=false;},
+  quarantine:()=>{quarantines++;return {};},getState:()=>state,installGuest:async()=>{state={...state,worldSeed:2};},installHome:async s=>{state=s;},flush:async()=>{},write:async()=>{},isCurrent:()=>current});
+ await t.enter({});await assert.rejects(t.leave(),/Sitzung geändert/);assert.ok(marker.read());assert.equal(quarantines,1);assert.ok(t.lock);
 });

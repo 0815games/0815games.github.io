@@ -6,7 +6,7 @@ import {checkTestResult} from './test-result-check.mjs';
 // einzeln. Mindestzahlen erkennen nicht jede denkbare Auslassung.
 const files=readdirSync('tests').filter(name=>name.endsWith('.test.mjs')).sort().map(name=>'tests/'+name);
 for(const [label,args,min] of [
- ['Gesamtsuite',['--test','--test-concurrency=4','--test-force-exit',...files],992],
+ ['Gesamtsuite',['--test','--test-concurrency=4','--test-force-exit',...files],999],
  ['Proviant einzeln',['--test','--test-force-exit','tests/proviant.test.mjs'],29]
 ]) {
  console.log(`\n--- ${label} (mindestens ${min} Tests) ---`);

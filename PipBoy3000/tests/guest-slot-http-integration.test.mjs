@@ -161,7 +161,7 @@ test('Slotjournal, HTTP, echter Weltadapter und Gastübergang verbinden Eintritt
  const f=await transitionFixture();try{
   const t=f.adapter.transition;await t.enter(f.host,async()=>true);
   assert.equal(f.game.state.worldSeed,202);assert.equal(f.get().coopSaveLocks.alice[0].session,'S');assert.deepEqual(f.protected(),{input:false,save:true});
-  f.game.state.xp=9;f.game.state.caps=999;await t.checkpoint();assert.equal(f.get().saves.alice[0].worldSeed,101);assert.equal(f.get().saves.alice[0].xp,9);
+  f.game.state.xp=9;await t.checkpoint();assert.equal(f.get().saves.alice[0].worldSeed,101);assert.equal(f.get().saves.alice[0].xp,9);
   await assert.rejects(t.leave(),/Freigabe benötigt/);assert.equal(f.game.state.worldSeed,101);assert.deepEqual(f.game.state.player,{x:3,y:4});assert.equal(f.game.state.xp,9);assert.equal(f.game.state.caps,12);
   assert.ok(f.get().coopSaveLocks.alice[0]);assert.equal((await f.journal.state()).marker.phase,'active');assert.equal(f.adapter.getStage(),'home-locked');
   assert.ok(f.values.has('pipboy.coop.guest-recovery.v1'));assert.deepEqual(f.protected(),{input:true,save:true});
@@ -188,5 +188,14 @@ test('Unbestätigter Trupp hält Sicherung nach gesichertem Heimat-Snapshot',asy
   const t=f.adapter.transition;await assert.rejects(t.enter(f.host,async()=>false));assert.equal(t.phase,'failed');
   assert.deepEqual(f.protected(),{input:true,save:true});assert.equal(f.game.state.worldSeed,101);assert.ok(f.get().coopSaveLocks.alice[0]);
   await t.restoreFailedEntry();assert.equal(t.phase,'home-locked');assert.ok(f.get().coopSaveLocks.alice[0]);
+ }finally{await f.close();}
+});
+test('Gastfortschritt wird nicht als bestätigt ausgegeben, wenn die Laborautorität Kronkorken verwirft',async()=>{
+ const f=await transitionFixture();try{
+  const t=f.adapter.transition;await t.enter(f.host,async()=>true);f.game.state.caps=999;f.game.state.xp=9;
+  await assert.rejects(t.checkpoint(),/Gastfortschritt nicht vollständig bestätigt/);
+  assert.equal(f.game.state.caps,999);assert.equal(f.get().saves.alice[0].caps,12);assert.equal(f.get().saves.alice[0].xp,9);
+  assert.equal(t.phase,'failed');assert.ok(f.get().coopSaveLocks.alice[0]);assert.deepEqual(f.protected(),{input:true,save:true});
+  assert.ok(f.values.has('pipboy.coop.guest-recovery.v1'));
  }finally{await f.close();}
 });

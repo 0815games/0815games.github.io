@@ -36,7 +36,10 @@ export function createGuestSlotTransitionAdapter({guards,fence,journal,readSlot,
  };
  const write=async projected=>{
   check();if(stage!=='active')throw Error('Slot nicht aktiv.');const snapshot=captureHome(projected);
-  await journal.beginWrite(snapshot);check();await journal.retry();check();await read();check();
+  await journal.beginWrite(snapshot);check();await journal.retry();check();const confirmed=await read();check();
+  // Ein Beleg für einen anderen gespeicherten Inhalt darf keinen lokalen
+  // Fortschritt als erfolgreich bestätigt ausgeben (z.B. gesperrte Caps).
+  if(stable(confirmed)!==stable(snapshot))throw Error('Gastfortschritt nicht vollständig bestätigt.');
  };
  const transition=new GuestTransition({
   acquire:()=>guards.acquire(),quarantine:()=>guards.quarantine(),getState,isCurrent,
