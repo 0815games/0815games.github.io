@@ -6,16 +6,18 @@ import {createGuestSlotJournalStore,createGuestSlotJournal} from '../src/multipl
 import {createSaveSlotAdmissionService,fingerprintSlotSnapshot} from '../src/multiplayer/save-slot-admission-service.mjs';
 import {createLockedGuestSaveService} from '../src/multiplayer/locked-guest-save-service.mjs';
 import {createSaveSlotReleaseService} from '../src/multiplayer/save-slot-release-service.mjs';
+import {createSaveSlotAdoptionService} from '../src/multiplayer/save-slot-adoption-service.mjs';
 const home={saveSlot:0,playerName:'Ada',worldSeed:101,sector:{x:1,y:2},player:{x:3,y:4},xp:1,caps:12,inventory:[{id:'med',count:1}],_session:'S'};
 const guest=()=>({...home,worldSeed:202,sector:{x:8,y:8},player:{x:9,y:9},xp:4});
 function fixture(){
  let root={sessions:{alice:{id:'S'}},saves:{alice:{0:structuredClone(home)}}},tail=Promise.resolve(),session='S',drop=false;
  const transact=fn=>{const p=tail.then(()=>{root=fn(structuredClone(root));if(drop)throw Error('Antwort verloren');return {committed:true};});tail=p.catch(()=>{});return p;};
- const deps={verifyIdentity:async()=>({uid:'alice',session}),transact},admission=createSaveSlotAdmissionService(deps),saves=createLockedGuestSaveService(deps),finish=createSaveSlotReleaseService(deps);
+ const deps={verifyIdentity:async()=>({uid:'alice',session}),transact},admission=createSaveSlotAdmissionService(deps),saves=createLockedGuestSaveService(deps),finish=createSaveSlotReleaseService(deps),adoption=createSaveSlotAdoptionService(deps);
  const factory=new IDBFactory(),store=()=>createGuestSlotJournalStore(factory),identity=()=>({account:'alice',session,sessionTag:session==='S'?'a'.repeat(64):'b'.repeat(64)});
  const client=extra=>createGuestSlotJournal({store:store(),crypto:webcrypto,getIdentity:identity,
   acquire:(operationId,input)=>admission.acquire({operationId},input),write:(operationId,input)=>saves.write({operationId},input),
-  resolveWrite:(operationId,input)=>saves.resolve({operationId},input),release:(operationId,input)=>finish.release({operationId},input),...extra});
+  resolveWrite:(operationId,input)=>saves.resolve({operationId},input),release:(operationId,input)=>finish.release({operationId},input),
+  adopt:(operationId,input)=>adoption.adopt({operationId},input),...extra});
  return {client,store,transact,saves,admission,get:()=>structuredClone(root),drop:v=>drop=v,session:v=>{session=v;root.sessions.alice.id=v;},factory};
 }
 test('Atomare lokale Vormerkung führt Eintritt, projektierten Save und Rückgabe aus',async()=>{
@@ -81,4 +83,37 @@ test('Beschädigter lokaler Datensatz blockiert Lesen und jede Veränderung',asy
  const db=await new Promise((resolve,reject)=>{const r=f.factory.open('pipboy-coop-slot-journal-v1',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
  await new Promise((resolve,reject)=>{const tx=db.transaction('state','readwrite');tx.objectStore('state').put({key:'origin',version:1,epoch:1,marker:{},pending:null});tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});db.close();
  await assert.rejects(f.client().state(),/beschädigt/);await assert.rejects(f.client().begin(0,fingerprintSlotSnapshot(home)),/beschädigt/);
+});
+test('Neue Sitzung übernimmt aktiven Lock und klärt offenen alten Save im selben lokalen Journal',async()=>{
+ const f=fixture(),a=f.client();await a.begin(0,fingerprintSlotSnapshot(home));await a.retry();const oldId=await a.beginWrite(guest());
+ f.session('T');const b=f.client(),adoptId=await b.beginAdoption(),pending=(await b.state()).pending;
+ assert.equal(pending.operationId,adoptId);assert.equal(pending.input.pending.operationId,oldId);
+ const result=await b.retry();assert.equal(result.pendingStatus,'cancelled');
+ const state=await b.state();assert.equal(state.marker.session,'T');assert.equal(state.pending,null);assert.equal(f.get().coopSaveLocks.alice[0].session,'T');
+ await b.beginWrite(guest());await b.retry();assert.equal(f.get().saves.alice[0].xp,4);
+});
+test('Neue Sitzung übernimmt nach Antwortverlust einen zuvor bestätigten Gast-Save',async()=>{
+ const f=fixture(),a=f.client();await a.begin(0,fingerprintSlotSnapshot(home));await a.retry();await a.beginWrite(guest());
+ f.drop(true);await assert.rejects(a.retry(),/verloren/);f.drop(false);f.session('T');
+ const b=f.client();await b.beginAdoption();const result=await b.retry();assert.equal(result.pendingStatus,'committed');
+ assert.equal((await b.state()).marker.digest,result.pendingDigest);assert.equal(f.get().saves.alice[0].xp,4);
+});
+test('Verlorene Übernahmeantwort bleibt über Reload mit gleicher Vorgangs-ID klärbar',async()=>{
+ const f=fixture(),a=f.client();await a.begin(0,fingerprintSlotSnapshot(home));await a.retry();f.session('T');
+ const b=f.client(),id=await b.beginAdoption();f.drop(true);await assert.rejects(b.retry(),/verloren/);f.drop(false);
+ const restarted=f.client();assert.equal((await restarted.state()).pending.operationId,id);await restarted.retry();
+ assert.equal((await restarted.state()).marker.session,'T');assert.equal((await restarted.state()).pending,null);
+});
+test('Fremdfortschritt nach ausstehender Bestätigung wird nicht still übernommen',async()=>{
+ const f=fixture(),a=f.client();await a.begin(0,fingerprintSlotSnapshot(home));await a.retry();await a.beginWrite(guest());
+ f.drop(true);await assert.rejects(a.retry(),/verloren/);f.drop(false);
+ const saved=f.get().saves.alice[0],digest=fingerprintSlotSnapshot(saved),old=(await a.state()).pending;
+ await f.saves.write({operationId:'d'.repeat(32)},{...old.input,expectedDigest:digest,guest:{...guest(),xp:17}});
+ f.session('T');const b=f.client();await b.beginAdoption();await assert.rejects(b.retry(),/Heimatstand nicht bestätigt/);
+ assert.equal((await b.state()).marker.session,'S');assert.equal((await b.state()).pending.kind,'adopt');
+ assert.equal(f.get().coopSaveLocks.alice[0].session,'T');
+});
+test('Nicht abgeschlossener Eintritt oder Rückgabe werden nicht fälschlich als Write-Übernahme behandelt',async()=>{
+ const f=fixture(),a=f.client();await a.begin(0,fingerprintSlotSnapshot(home));f.session('T');
+ await assert.rejects(f.client().beginAdoption(),/nicht übernehmbar/);
 });

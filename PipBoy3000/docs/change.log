@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [SITZUNGSWECHSEL-LABOR] Aktiven Server-Slot und offenen Gast-Save bei neuer Sitzung atomar übernehmen und lokal vormerken; Eintritts-/Freigaberecovery und produktive Integration fehlen.
 - [SLOTJOURNAL-LABOR] Eintritt, Gast-Save und Rückgabe lokal atomar vorgemerkt und mit den experimentellen Serverdiensten getestet. Kein Boot-, Spiel- oder Geräte-Schutz.
 - [SAVE-RÜCKGABE-LABOR] Atomare Freigabe eines bestätigten Test-Slots mit Wiederholungsbeleg und Sperre gegen verspätete Gastwrites modelliert; keine sichere Spiel- oder Produktionsfreigabe.
 - [GAST-SAVE-LABOR] Geschützte Serverprojektion mit Revisionsprüfung, idempotentem Journal und Cancel-Schranke modelliert; Kronkorken unverändert, keine Produktionsfreigabe.

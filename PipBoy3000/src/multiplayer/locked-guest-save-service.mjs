@@ -12,7 +12,7 @@ const id=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
 const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const fields=(x,n)=>obj(x)&&Object.keys(x).sort().join(',')===n.split(',').sort().join(',');
 const copy=x=>JSON.parse(JSON.stringify(x));
-function command(input){
+export function guestSaveCommandFingerprint(input){
  if(!fields(input,'slot,lockId,expectedDigest,guest')||!Number.isInteger(input.slot)||input.slot<0||input.slot>4||!id(input.lockId)||!hash(input.expectedDigest))
   throw Error('Gast-Savebefehl ungültig.');
  const guestDigest=fingerprintSlotSnapshot(input.guest);
@@ -34,7 +34,7 @@ function log(root,name,uid){
 export function createLockedGuestSaveService({verifyIdentity,transact}){
  if(typeof verifyIdentity!=='function'||typeof transact!=='function')throw Error('Gast-Savedienst unvollständig.');
  async function operation(request,input,mode){
-  const {fingerprint}=command(input),op=request?.operationId;if(!id(op))throw Error('Gast-Savevorgang ungültig.');
+  const {fingerprint}=guestSaveCommandFingerprint(input),op=request?.operationId;if(!id(op))throw Error('Gast-Savevorgang ungültig.');
   const actor=await verifyIdentity(request);if(!obj(actor)||!key(actor.uid)||!key(actor.session))throw Error('Identität nicht bestätigt.');
   let invoked=false,result=null;
   const tx=await transact(root=>{

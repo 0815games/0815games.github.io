@@ -6,6 +6,7 @@ import {ref, get, set, update, remove, runTransaction, onValue} from 'firebase/d
 import {createSaveSlotAdmissionService, fingerprintSlotSnapshot} from '../../src/multiplayer/save-slot-admission-service.mjs';
 import {createLockedGuestSaveService} from '../../src/multiplayer/locked-guest-save-service.mjs';
 import {createSaveSlotReleaseService} from '../../src/multiplayer/save-slot-release-service.mjs';
+import {createSaveSlotAdoptionService} from '../../src/multiplayer/save-slot-adoption-service.mjs';
 
 let env, a, b, other, admin, anon;
 before(async () => {
@@ -208,4 +209,36 @@ test('server release keeps the confirmed home and prevents a late guest write', 
   const saved=(await get(ref(a,'saves/alice/0'))).val();assert.equal(saved.worldSeed,101);assert.equal(saved.xp,4);
   assert.equal((await get(ref(a,'coopSaveLocks/alice/0'))).exists(),false);
   await assertSucceeds(set(ref(a,'saves/alice/0'),{...saved,xp:5}));
+});
+
+
+test('server adopts a locked slot after session takeover and closes an unsent old guest write', async () => {
+  await assertSucceeds(set(ref(a,'sessions/alice'),session('A')));
+  const home={_session:'A',saveSlot:0,playerName:'Ada',worldSeed:101,sector:{x:1,y:2},player:{x:3,y:4},xp:1,caps:12,inventory:[{id:'med',count:1}]};
+  const guest={...home,worldSeed:202,sector:{x:8,y:8},player:{x:9,y:9},xp:4};
+  await assertSucceeds(set(ref(a,'saves/alice/0'),home));
+  const expectedDigest=fingerprintSlotSnapshot((await get(ref(a,'saves/alice/0'))).val()),lockId='a'.repeat(32),writeId='b'.repeat(32);
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const root=ref(ctx.database(),'/'),stop=await new Promise(resolve=>{const unsubscribe=onValue(root,()=>resolve(unsubscribe));});
+    try {await createSaveSlotAdmissionService({verifyIdentity:async()=>({uid:'alice',session:'A'}),
+      transact:fn=>runTransaction(root,fn,{applyLocally:false})}).acquire({operationId:lockId},{slot:0,expectedDigest});}
+    finally {stop();}
+  });
+  await assertSucceeds(set(ref(b,'sessions/alice'),session('B')));
+  const oldInput={slot:0,lockId,expectedDigest,guest};
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const root=ref(ctx.database(),'/'),stop=await new Promise(resolve=>{const unsubscribe=onValue(root,()=>resolve(unsubscribe));});
+    try {
+      const tx=fn=>runTransaction(root,fn,{applyLocally:false}),adopt=createSaveSlotAdoptionService({verifyIdentity:async()=>({uid:'alice',session:'B'}),transact:tx});
+      const result=await adopt.adopt({operationId:'c'.repeat(32)},{slot:0,lockId,fromSession:'A',pending:{operationId:writeId,input:oldInput}});
+      assert.equal(result.pendingStatus,'cancelled');
+      const old=createLockedGuestSaveService({verifyIdentity:async()=>({uid:'alice',session:'A'}),transact:tx});
+      await assert.rejects(old.write({operationId:writeId},oldInput),/Sitzung/);
+      const current=createLockedGuestSaveService({verifyIdentity:async()=>({uid:'alice',session:'B'}),transact:tx});
+      await current.write({operationId:'d'.repeat(32)},oldInput);
+    } finally {stop();}
+  });
+  assert.equal((await get(ref(b,'coopSaveLocks/alice/0'))).val().session,'B');
+  const saved=(await get(ref(b,'saves/alice/0'))).val();assert.equal(saved.worldSeed,101);assert.equal(saved.xp,4);
+  await assertFails(set(ref(b,'saves/alice/0'),{...saved,_session:'B',xp:100}));
 });
