@@ -20,14 +20,14 @@ function validateEnemy(enemy){
   !int(enemy.loot,0,1000000)||!Array.isArray(enemy.drops)||enemy.drops.length>100)throw Error('Gegnerprofil ungültig.');
  for(const d of enemy.drops)if(!obj(d)||!key(d.id)||typeof d.c!=='number'||!Number.isFinite(d.c)||d.c<0||d.c>1)throw Error('Dropliste ungültig.');
 }
-function rewards(enemy,players,rng){
+function rewards(enemy,players,rng,lootPolicy){
  const xp=Array.isArray(enemy.xp)?enemy.xp[0]+Math.floor(random(rng)*(enemy.xp[1]-enemy.xp[0])):enemy.xp;
  let caps=enemy.loot?1+Math.floor(random(rng)*enemy.loot):0;
  // Kronkorken-Drops sind Währung, nicht Gegenstände; ebenfalls einmal für
  // beide würfeln, damit die bestätigte Gleichverteilung eingehalten wird.
  for(const d of enemy.drops)if(d.id==='caps'&&random(rng)<d.c)caps++;
  const individual={};
- for(const p of players){individual[p.uid]=[];for(const d of enemy.drops)if(d.id!=='caps'&&random(rng)<d.c)individual[p.uid].push(d.id);}
+ for(const p of players){individual[p.uid]=[];for(const d of enemy.drops)if(d.id!=='caps'&&random(rng)<d.c)individual[p.uid].push(lootPolicy?lootPolicy.roll(d.id,()=>random(rng)):d.id);}
  return {xp,caps,items:individual};
 }
 export function startSharedCombat({id,teamId,sectorX,sectorY,enemy,players}){
@@ -36,7 +36,8 @@ export function startSharedCombat({id,teamId,sectorX,sectorY,enemy,players}){
  return {version:1,id,teamId,sectorX,sectorY,status:'active',revision:0,turn:0,round:1,
   enemy:{...copy(enemy),maxHp:enemy.hp},players:copy(players),reward:null,lastEvent:{type:'start'}};
 }
-export function advanceSharedCombat(state,{uid,revision,action,part},rng){
+export function advanceSharedCombat(state,{uid,revision,action,part},rng,lootPolicy){
+ if(lootPolicy!==undefined&&(!obj(lootPolicy)||typeof lootPolicy.roll!=='function'))throw Error('Beutepolitik ungültig.');
  if(!obj(state)||state.version!==1||state.status!=='active'||!Array.isArray(state.players)||state.players.length!==2||!int(state.turn,0,1)||
   !int(state.revision,0,Number.MAX_SAFE_INTEGER-1)||!int(state.round,1,1000000)||!obj(state.enemy)||!key(uid)||typeof rng!=='function'||
   revision!==state.revision||state.players[state.turn]?.uid!==uid)throw Error('Kampfzug nicht aktuell.');
@@ -55,7 +56,7 @@ export function advanceSharedCombat(state,{uid,revision,action,part},rng){
    let damage=player.damage+(player.ranged?0:Math.floor(player.str/2));damage=Math.floor(damage*(1+player.weaponPerk*0.1));
    damage*=parts[part].dmg;const crit=random(rng)*100<=player.crit;if(crit)damage*=2;
    damage=Math.max(0,Math.floor(damage));next.enemy.hp=Math.max(0,next.enemy.hp-damage);event={type:'hit',uid,part,damage,crit};
-   if(next.enemy.hp===0){next.status='won';next.reward=rewards(next.enemy,next.players,rng);}
+   if(next.enemy.hp===0){next.status='won';next.reward=rewards(next.enemy,next.players,rng,lootPolicy);}
   }else event={type:'miss',uid,part};
  }
  next.revision++;next.lastEvent=event;

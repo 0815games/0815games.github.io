@@ -357,11 +357,11 @@ Ein standardmäßig ungenutzter Kampfansichts-Prototyp zeigt die Laborzustände 
 
 Diese vertrauenswürdigen Callbacks werden bisher nur in Tests simuliert. Der Kampf ist nicht mit der
 Spieloberfläche, der Welt oder einem deploybaren Dienst verbunden. Die
-Belohnungen werden noch nicht in Spielstände übernommen; Waffenpräfixe,
+Belohnungen werden noch nicht in Spielstände übernommen; produktive Waffenpräfixe,
 Inventargrenzen, Questfortschritt, Tod, Wiederverbindung und Gruppen fehlen.
 Keine Produktionsfreigabe oder Zwei-Geräte-Abnahme.
 
-Ein neuer Abrechnungsdienst modelliert ausschließlich zwei separate Labor-Fortschrittskonten. Eine beim Kampfstart durch einen vertrauenswürdigen Callback gebundene Charaktergeneration und ein dauerhafter Beleg verhindern im Modell doppelte Vergabe; beide Konten werden gemeinsam oder gar nicht geändert. Bei vollem Inventar scheitert die gesamte Abrechnung und bleibt offen. Dieser Callback, die Konten und die Transaktion sind nicht an echte Spielstände oder einen produktiven Dienst angeschlossen; Levelaufstieg, Präfixe, Quests, Ausrüstung, Inventar-/Save-Synchronisation und sichere Bindung bleiben offen.
+Ein neuer Abrechnungsdienst modelliert ausschließlich zwei separate Labor-Fortschrittskonten. Eine beim Kampfstart durch einen vertrauenswürdigen Callback gebundene Charaktergeneration und ein dauerhafter Beleg verhindern im Modell doppelte Vergabe; beide Konten werden gemeinsam oder gar nicht geändert. Bei vollem Inventar scheitert die gesamte Abrechnung und bleibt offen. Optional kann eine Labor-Beutepolitik die echten Präfixtabellen übernehmen; Waffenwürfe sind pro Person unabhängig und besondere Waffen benötigen jeweils einen eigenen Slot. Die Tabellen müssen serverseitig bereitgestellt und für den gesamten Kampf und die spätere Abrechnung versioniert festgelegt werden; eine sichere Versionierung ist noch nicht implementiert. Dieser Callback, die Konten und die Transaktion sind nicht an echte Spielstände oder einen produktiven Dienst angeschlossen; Levelaufstieg, produktive Präfixvergabe, Quests, Ausrüstung, Inventar-/Save-Synchronisation und sichere Bindung bleiben offen.
 
 - [ ] Kampfbeginn bei verfügbarer zweiter Person im gleichen Sektor atomar
       koordinieren: kein zweiter Gegner durch gleichzeitiges Auslösen, keine

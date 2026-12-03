@@ -3056,7 +3056,7 @@
           if (state.status === "won" && object(state.reward) && integer(state.reward.xp, 0, 1e6) && integer(state.reward.caps, 0, 1e6)) {
             box.appendChild(node("p", `EP: ${state.reward.xp} · KRONKORKEN: ${state.reward.caps}`, "mt-2"));
             const items = state.reward.items?.[options.uid];
-            if (Array.isArray(items)) box.appendChild(node("p", `DEINE BEUTE: ${items.join(", ") || "KEINE"}`, "mt-1"));
+            if (Array.isArray(items)) box.appendChild(node("p", `DEINE BEUTE: ${items.map((item) => typeof item === "string" ? item : item?.props?.name || item?.id || "UNBEKANNT").join(", ") || "KEINE"}`, "mt-1"));
             box.appendChild(node("p", "BELOHNUNG NOCH NICHT GUTGESCHRIEBEN", "text-yellow-400"));
           }
           if (!connected) box.appendChild(node("p", "VERBINDUNG UNBESTÄTIGT – AKTIONEN GESPERRT", "text-red-400 mt-3"));

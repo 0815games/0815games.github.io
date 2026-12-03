@@ -23,8 +23,8 @@ function register(root,name,keyName){
  if(root[name]==null)root[name]={};if(!obj(root[name]))throw Error('Kampfregister beschädigt.');
  if(root[name][keyName]==null)root[name][keyName]={};if(!obj(root[name][keyName]))throw Error('Kampfregister beschädigt.');return root[name][keyName];
 }
-export function createSharedCombatService({verifyIdentity,transact,readSnapshot,getEncounter,authorizeAction,getRewardBindings,now=Date.now}){
- if([verifyIdentity,transact,readSnapshot,getEncounter,authorizeAction,now].some(f=>typeof f!=='function')||(getRewardBindings!==undefined&&typeof getRewardBindings!=='function'))throw Error('Kampfdienst unvollständig.');
+export function createSharedCombatService({verifyIdentity,transact,readSnapshot,getEncounter,authorizeAction,getRewardBindings,lootPolicy,now=Date.now}){
+ if([verifyIdentity,transact,readSnapshot,getEncounter,authorizeAction,now].some(f=>typeof f!=='function')||(getRewardBindings!==undefined&&typeof getRewardBindings!=='function')||(lootPolicy!==undefined&&(!obj(lootPolicy)||typeof lootPolicy.roll!=='function')))throw Error('Kampfdienst unvollständig.');
  async function actor(req){const value=await verifyIdentity(req);if(!obj(value)||!key(value.uid)||!key(value.session))throw Error('Kampfidentität ungültig.');return value;}
  async function command(req,input,kind){
   if(!id(req?.operationId)||!obj(input)||!id(input.teamId))throw Error('Kampfbefehl ungültig.');
@@ -57,7 +57,7 @@ export function createSharedCombatService({verifyIdentity,transact,readSnapshot,
     const entry=root.coopCombatLab?.[actionInput.teamId];if(!entry)throw Error('Kampfgeneration ungültig.');
     const current=decode(entry,actionInput.teamId);if(current.id!==actionInput.battleId)throw Error('Kampfgeneration ungültig.');
     if(authorizeAction(root,team,who,current,now())!==true)throw Error('Kampfzustand nicht bestätigt.');
-    state=advanceSharedCombat(current,{uid:who.uid,revision:actionInput.revision,action:actionInput.action,part:actionInput.part},stream(seed));
+    state=advanceSharedCombat(current,{uid:who.uid,revision:actionInput.revision,action:actionInput.action,part:actionInput.part},stream(seed),lootPolicy);
    }
    const next=copy(root);if(next.coopCombatLab==null)next.coopCombatLab={};if(!obj(next.coopCombatLab))throw Error('Kampfregister beschädigt.');
    const stateJson=JSON.stringify(state);if(stateJson.length>131072)throw Error('Kampfzustand zu groß.');

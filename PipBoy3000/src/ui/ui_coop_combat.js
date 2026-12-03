@@ -52,7 +52,7 @@
                     state.status==='won'?'GEGNER BESIEGT':state.status==='fled'?'KAMPF VERLASSEN':'KAMPF UNTERBROCHEN','mt-4 text-yellow-400 font-bold'));
                 if(state.status==='won'&&object(state.reward)&&integer(state.reward.xp,0,1000000)&&integer(state.reward.caps,0,1000000)){
                     box.appendChild(node('p',`EP: ${state.reward.xp} · KRONKORKEN: ${state.reward.caps}`,'mt-2'));
-                    const items=state.reward.items?.[options.uid];if(Array.isArray(items))box.appendChild(node('p',`DEINE BEUTE: ${items.join(', ')||'KEINE'}`,'mt-1'));
+                    const items=state.reward.items?.[options.uid];if(Array.isArray(items))box.appendChild(node('p',`DEINE BEUTE: ${items.map(item=>typeof item==='string'?item:item?.props?.name||item?.id||'UNBEKANNT').join(', ')||'KEINE'}`,'mt-1'));
                     box.appendChild(node('p','BELOHNUNG NOCH NICHT GUTGESCHRIEBEN','text-yellow-400'));
                 }
                 if(!connected)box.appendChild(node('p','VERBINDUNG UNBESTÄTIGT – AKTIONEN GESPERRT','text-red-400 mt-3'));

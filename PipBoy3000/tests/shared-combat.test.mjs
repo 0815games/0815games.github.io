@@ -51,7 +51,7 @@ test('Echte Gegnerliste kann als serverseitiges Kampfprofil verwendet werden',()
  const catalog=JSON.parse(JSON.stringify(sandbox.window.GameData.monsters.radRoach)),s=start({...catalog,id:'radRoach'});
  assert.equal(s.enemy.maxHp,15);assert.equal(s.enemy.drops[0].id,'junk_metal');
 });
-function serviceFixture(getRewardBindings){
+function serviceFixture(getRewardBindings,lootPolicy){
  let root={sessions:{a:{id:'aS'},b:{id:'bS'}},players:{a:{_session:'aS',lastSeen:time,name:'A',sector:{x:1,y:2}},b:{_session:'bS',lastSeen:time,name:'B',sector:{x:1,y:2}}},
   saves:{a:{0:{playerName:'A'}},b:{0:{playerName:'B'}}},experimentalFriendPairs:{a:{b:{status:'accepted'}}},experimentalInvitations:{a:{b:{sender:'a',status:'accepted',expiresAt:time+60000}}},
   readiness:{a:{ready:true,x:1,y:2},b:{ready:true,x:1,y:2}}};
@@ -59,7 +59,7 @@ function serviceFixture(getRewardBindings){
  root=applyTeamOperation(root,{action:'join',id:tid,slot:0,name:'B'},{uid:'b',session:'bS'},time);
  let tail=Promise.resolve(),drop=false;const transact=fn=>{const p=tail.then(()=>{root=fn(structuredClone(root));if(drop)throw Error('Antwort verloren');return {committed:true};});tail=p.catch(()=>{});return p;};
  const authorizeAction=(r,t)=>['a','b'].every(uid=>r.readiness[uid]?.ready&&r.readiness[uid].x===1&&r.readiness[uid].y===2);
- const service=createSharedCombatService({verifyIdentity:async req=>req.identity||({uid:req.token,session:req.session}),transact,readSnapshot:async()=>structuredClone(root),now:()=>time,authorizeAction,getRewardBindings,
+ const service=createSharedCombatService({verifyIdentity:async req=>req.identity||({uid:req.token,session:req.session}),transact,readSnapshot:async()=>structuredClone(root),now:()=>time,authorizeAction,getRewardBindings,lootPolicy,
   getEncounter:(r,t,actor,eid)=>eid===enc&&authorizeAction(r,t)?{sectorX:1,sectorY:2,enemy:enemy({hp:100}),players:[player('a'),player('b')]}:null});
  return {service,get:()=>structuredClone(root),mutate:fn=>fn(root),drop:v=>{drop=v;}};
 }
@@ -179,16 +179,16 @@ test('Zwei Labor-Kampfansichten synchronisieren Züge und klären einen Antwortv
 const generationA='d'.repeat(32),generationB='e'.repeat(32);
 const bindings=()=>[{uid:'a',slot:0,generation:generationA},{uid:'b',slot:0,generation:generationB}];
 const progress=(generation,extra={})=>({generation,revision:0,xp:100,caps:50,inventoryJson:'[]',maxSlots:4,...extra});
-async function rewardFixture(){
+async function rewardFixture(lootPolicy,extraItems={}){
  const {createSharedCombatRewardService}=await import('../src/multiplayer/shared-combat-rewards.mjs');
- const f=serviceFixture(bindings);
+ const f=serviceFixture(bindings,lootPolicy);
  f.mutate(r=>{r.coopCombatProgressLab={u_a:{slot_0:progress(generationA)},u_b:{slot_0:progress(generationB)}};});
  const started=await f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc});
  // Reproduzierbarer Siegzustand aus serverseitigem Laborregister; kein echter Save.
  f.mutate(r=>{const entry=r.coopCombatLab[tid],s=JSON.parse(entry.stateJson);s.status='won';s.enemy.hp=0;s.reward={xp:12,caps:7,items:{a:['junk_metal'],b:['ammo']}};entry.status='won';entry.stateJson=JSON.stringify(s);});
  let tail=Promise.resolve(),drop=false;
  const transact=fn=>{const p=tail.then(()=>{f.mutate(root=>{const result=fn(structuredClone(root));for(const k of Object.keys(root))delete root[k];Object.assign(root,result);});if(drop)throw Error('Antwort verloren');return {committed:true};});tail=p.catch(()=>{});return p;};
- const settlement=createSharedCombatRewardService({verifyIdentity:async r=>r.identity,transact,itemDefs:{junk_metal:{type:'junk'},ammo:{type:'ammo'}}});
+ const settlement=createSharedCombatRewardService({verifyIdentity:async r=>r.identity,transact,itemDefs:{junk_metal:{type:'junk'},ammo:{type:'ammo'},...extraItems},lootPolicy});
  return {...f,settlement,input:{teamId:tid,battleId:started.battleId},dropReward:x=>{drop=x;}};
 }
 test('Kampfsieg wird einmal atomar auf beide Labor-Konten mit individueller Beute verteilt',async()=>{
@@ -242,4 +242,24 @@ test('Beim Authentifizieren veränderte Aufrufdaten werden nicht als Abrechnungs
  const f=await rewardFixture(),input={...f.input};let release;const wait=new Promise(r=>release=r);
  const service=createSharedCombatRewardService({verifyIdentity:async()=>{await wait;return {uid:'a',session:'aS'};},transact:async fn=>{f.mutate(r=>{const next=fn(structuredClone(r));Object.assign(r,next);});return {committed:true};},itemDefs:{junk_metal:{type:'junk'},ammo:{type:'ammo'}}});
  const pending=service.settle({},input);input.teamId='f'.repeat(32);release();assert.equal((await pending).battleId,f.input.battleId);
+});
+
+test('Besondere Waffen werden im Labor einzeln zugestellt und nicht erneut gewürfelt',async()=>{
+ const {createCombatLootPolicy}=await import('../src/multiplayer/shared-combat-loot.mjs');
+ const itemDefs={knife:{type:'weapon',name:'Messer'}},base=createCombatLootPolicy({itemDefs,prefixes:{special:{name:'Toll',dmgMult:1.5,valMult:2,color:'gold'}},chances:[{key:'special',bis:0.5}]});
+ const policy={roll:(id,rng)=>base.roll(id,()=>0.1),verify:item=>base.verify(item)};const f=await rewardFixture(policy,itemDefs);
+ f.mutate(r=>{const e=r.coopCombatLab[tid],s=JSON.parse(e.stateJson);s.status='active';s.enemy.hp=1;s.enemy.drops=[{id:'knife',c:1}];s.reward=null;e.stateJson=JSON.stringify(s);e.status='active';});
+ // Es können Treffer verfehlen; ein Fehlversuch bleibt ein echter Zug, daher
+ // höchstens zehn getrennte, weiterhin serverseitig autorisierte Runden.
+ for(let i=0;i<20;i++){const s=await f.service.read(req(i%2?'b':'a'),tid);if(s.status==='won')break;const uid=s.players[s.turn].uid;await f.service.act(req(uid,(i+20).toString(16).padStart(32,'0')),{teamId:tid,battleId:s.id,revision:s.revision,action:'attack',part:1});}
+ const result=await f.service.read(req('a'),tid);assert.equal(result.status,'won');assert.equal(result.reward.items.a[0].props.prefix,'special');
+ await f.settlement.settle(req('a'),f.input);await f.settlement.settle(req('b'),f.input);
+ const root=f.get();for(const uid of ['a','b']){const inv=JSON.parse(root.coopCombatProgressLab['u_'+uid].slot_0.inventoryJson);assert.equal(inv.length,1);assert.equal(inv[0].props.prefix,'special');assert.equal(inv[0].isNew,true);}
+});
+test('Manipulierte besondere Waffe oder voller Slot verhindern beide Gutschriften',async()=>{
+ const {createCombatLootPolicy}=await import('../src/multiplayer/shared-combat-loot.mjs'),itemDefs={knife:{type:'weapon',name:'Messer'}};
+ const policy=createCombatLootPolicy({itemDefs,prefixes:{special:{name:'Toll',dmgMult:1.5,valMult:2,color:'gold'}},chances:[{key:'special',bis:0.5}]});
+ for(const tamper of [true,false]){const f=await rewardFixture(policy,itemDefs);f.mutate(r=>{const e=r.coopCombatLab[tid],s=JSON.parse(e.stateJson);s.reward.items.b=[policy.roll('knife',()=>0)];
+  if(tamper)s.reward.items.b[0].props.dmgMult=999;else r.coopCombatProgressLab.u_b.slot_0.maxSlots=0;e.stateJson=JSON.stringify(s);});
+  const before=f.get();await assert.rejects(f.settlement.settle(req('a'),f.input));assert.deepEqual(f.get(),before);}
 });

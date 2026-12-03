@@ -54,3 +54,7 @@ test('Während Aktualisierung und bei Verbindungsverlust sind Aktionen gesperrt'
  view.setConnection(false);assert.equal(f.button('KOPF').disabled,true);assert.match(f.w.document.body.textContent,/VERBINDUNG UNBESTÄTIGT/);
  view.setConnection(true);assert.equal(f.button('KOPF').disabled,false);f.dom.window.close();
 });
+test('Besondere Waffen werden als eigener Beutename statt Objekttext angezeigt',()=>{
+ const f=fixture({state:snapshot({status:'won',reward:{xp:10,caps:5,items:{alice:[{id:'knife',count:1,props:{name:'Legendäres Messer'}}],bob:[]}}})});
+ f.open();assert.match(f.w.document.body.textContent,/Legendäres Messer/);assert.doesNotMatch(f.w.document.body.textContent,/\[object Object\]/);f.dom.window.close();
+});

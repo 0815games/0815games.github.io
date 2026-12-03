@@ -2,7 +2,7 @@
 // abrechnen. Die Bindung MUSS beim Kampfstart durch eine vertrauenswürdige
 // Autorität aus exklusiv gesperrten Charaktergenerationen ermittelt werden.
 // Diese Datei schreibt KEINE echten Spielstände und modelliert weder Levelaufstieg,
-// Präfixe, Quests, Ausrüstung noch Tod. Root-Transaktionen/Journale skalieren nicht.
+// Quests, Ausrüstung noch Tod. Präfixe nur mit vertrauenswürdiger Labor-Tabelle. Root-Transaktionen/Journale skalieren nicht.
 import {planChestInventory} from './chest-inventory-plan.mjs';
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
@@ -29,7 +29,7 @@ function battle(root,teamId,battleId){
  if(Object.keys(state.reward.items).sort().join(',')!==recipients.map(p=>p.uid).sort().join(','))throw Error('Kampfbeute ungültig.');
  return {state,recipients};
 }
-function progress(root,recipient,catalog,reward){
+function progress(root,recipient,catalog,reward,lootPolicy){
  const p=root.coopCombatProgressLab?.[`u_${recipient.uid}`]?.[`slot_${recipient.slot}`];
  if(!fields(p,'generation,revision,xp,caps,inventoryJson,maxSlots')||p.generation!==recipient.generation||
   !integer(p.revision,0,Number.MAX_SAFE_INTEGER-1)||!integer(p.xp,0,Number.MAX_SAFE_INTEGER-reward.xp)||
@@ -37,19 +37,24 @@ function progress(root,recipient,catalog,reward){
   typeof p.inventoryJson!=='string'||p.inventoryJson.length>131072)throw Error('Labor-Fortschritt nicht bestätigt.');
  let inventory;try{inventory=JSON.parse(p.inventoryJson);}catch{throw Error('Labor-Inventar beschädigt.');}
  const items=reward.items[recipient.uid];
- if(!Array.isArray(inventory)||inventory.length>p.maxSlots||!Array.isArray(items)||items.length>100||items.some(x=>!key(x)||x==='caps'))throw Error('Kampfbeute ungültig.');
- // Auch ein leeres Paket überprüft vorhandene Inventardaten durch den Planer.
- // Bei leeren Paketen wird ein strikter, unabhängiger Mindestcheck ausgeführt.
- if(items.length===0){if(inventory.length>p.maxSlots||inventory.some(e=>!obj(e)||!key(e.id)||!integer(e.count,1,10000)))throw Error('Labor-Inventar ungültig.');}
- else {
-  const loot=items.map(item=>({id:item,count:1})),plan=planChestInventory({inventory,loot,itemDefs:catalog,maxSlots:p.maxSlots});
-  if(plan.status!=='ready')throw Error('Kampfbeute nicht zustellbar.');inventory=plan.inventory;
+ if(!Array.isArray(inventory)||inventory.length>p.maxSlots||!Array.isArray(items)||items.length>100||items.some(x=>typeof x==='string'?( !key(x)||x==='caps'):(!obj(x)||!lootPolicy)))throw Error('Kampfbeute ungültig.');
+ if(inventory.some(e=>!obj(e)||!key(e.id)||!integer(e.count,1,10000)))throw Error('Labor-Inventar ungültig.');
+ for(const item of items){
+  if(typeof item==='string'){
+   const plan=planChestInventory({inventory,loot:[{id:item,count:1}],itemDefs:catalog,maxSlots:p.maxSlots});
+   if(plan.status!=='ready')throw Error('Kampfbeute nicht zustellbar.');inventory=plan.inventory;
+  }else{
+   const special=lootPolicy.verify(item);
+   if(!Object.hasOwn(catalog,special.id)||catalog[special.id]?.type!=='weapon'||inventory.length>=p.maxSlots)
+    throw Error('Besondere Kampfbeute nicht zustellbar.');
+   inventory.push({...special,isNew:true});
+  }
  }
  const inventoryJson=JSON.stringify(inventory);if(inventoryJson.length>131072)throw Error('Labor-Inventar zu groß.');
  return {...p,revision:p.revision+1,xp:p.xp+reward.xp,caps:p.caps+reward.caps,inventoryJson};
 }
-export function createSharedCombatRewardService({verifyIdentity,transact,itemDefs}){
- if(typeof verifyIdentity!=='function'||typeof transact!=='function'||!obj(itemDefs))throw Error('Belohnungsdienst unvollständig.');
+export function createSharedCombatRewardService({verifyIdentity,transact,itemDefs,lootPolicy}){
+ if(typeof verifyIdentity!=='function'||typeof transact!=='function'||!obj(itemDefs)||(lootPolicy!==undefined&&(!obj(lootPolicy)||typeof lootPolicy.verify!=='function')))throw Error('Belohnungsdienst unvollständig.');
  const catalog=copy(itemDefs);
  return Object.freeze({async settle(request,input){
   if(!fields(input,'teamId,battleId')||!id(input.teamId)||!id(input.battleId))throw Error('Abrechnung ungültig.');
@@ -66,7 +71,7 @@ export function createSharedCombatRewardService({verifyIdentity,transact,itemDef
     if(!fields(old,'teamId,battleId,recipients')||old.teamId!==input.teamId||old.battleId!==input.battleId||JSON.stringify(old.recipients)!==JSON.stringify(recipients))throw Error('Abrechnungsbeleg beschädigt.');
     result={status:'settled',battleId:input.battleId};return root;
    }
-   const planned=recipients.map(r=>progress(root,r,catalog,state.reward));
+   const planned=recipients.map(r=>progress(root,r,catalog,state.reward,lootPolicy));
    const next=copy(root);if(next.coopCombatRewardReceiptsLab==null)next.coopCombatRewardReceiptsLab={};
    if(!obj(next.coopCombatRewardReceiptsLab))throw Error('Abrechnungsregister beschädigt.');
    recipients.forEach((r,i)=>{next.coopCombatProgressLab[`u_${r.uid}`][`slot_${r.slot}`]=planned[i];});
