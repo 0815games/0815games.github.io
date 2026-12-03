@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [SLOTDIENST-LABOR] Slotjournal, authentifizierter Slotleser und Recovery über begrenzten Emulator-HTTP-Adapter erprobt; kein Produktionsendpunkt.
 - [RECOVERY-LABOR] Slotjournal, Bootmarker, Sitzungswechsel und gesperrte Heimatinstallation in einem Ablauf mit optionalem originweitem Web-Lock erprobt; keine Freigabe oder echte Gastspiel-Anbindung.
 - [SPEICHERSCHUTZ-LABOR] Slotübernahme prüft den erwarteten Heimat-Hash vor Servermutation; optionale Bootmarker-Brücke vor IndexedDB-Eintritt erprobt, nicht im Gastspiel aktiviert.
 - [SITZUNGSWECHSEL-LABOR] Verlorene Eintritts- und Rückgabeantworten nach Sitzungswechsel mit atomaren Abschlussbelegen und lokalem Journal modelliert; keine Spiel-/Produktionsfreigabe.

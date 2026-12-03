@@ -660,7 +660,20 @@ anderer Geräte; der normale Spiel- und Gastpfad hält den Web Lock nicht. Auch
 Timer, Altclients, laufende Writes, gelöschter lokaler Speicher und
 Teilinstallation bleiben Risiken. Die Tests verwenden Fake-IndexedDB und
 In-Memory-Server, keinen Zwei-Geräte-Test. Es wird weder ein Marker entfernt noch
-eine Serversperre freigegeben; dafür fehlt ein nachweislich sicherer Ablauf. IndexedDB-
+eine Serversperre freigegeben; dafür fehlt ein nachweislich sicherer Ablauf.
+
+Die Slot-Labordienste sind zusätzlich über den bestehenden ausschließlich auf
+Loopback begrenzten Emulator-HTTP-Adapter erreichbar. Der Client verwendet
+Firebase-Token und relative URL; der Server prüft Token, Sitzung und Account.
+Ein Slotlesedienst liefert den gesperrten Stand nur bei passendem Lock und Hash;
+das Ergebnis ist ein momentaner Snapshot und kein dauerhaftes Lease oder
+Freigabebeweis. Tests verbinden HTTP, Journal, Wiederholungen und Recovery;
+ein separater Auth-/RTDB-Emulatorfall verwendet bewusst deaktivierte Regeln.
+Der HTTP-Body ist auf maximal 32 KB begrenzt, die Antwort auf 8 KB; das ist
+nicht mit allen erlaubten Journal-Saves kompatibel. GitHub Pages stellt keinen
+solchen Dienst bereit. Emulatoradapter und simulierte Tokens sind kein
+Produktions-Backend; Root-Transaktionen, Auth-Betrieb, Rollout und echte
+Savepfade bleiben offen. IndexedDB-
 Räumung ist nicht erkennbar. Dieses Journal ist weder mit dem echten Bootpfad
 noch mit dem älteren localStorage-Marker oder den echten Savepfaden verbunden;
 der Test nutzt In-Memory-Server und Fake-IndexedDB, keine Geräteabnahme.

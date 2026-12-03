@@ -4,11 +4,12 @@
 const path='/api/coop/team', hex=x=>typeof x==='string' && /^[a-f0-9]{32}$/.test(x);
 const record=x=>x && typeof x==='object' && !Array.isArray(x);
 const keys=(x,k)=>record(x) && Object.keys(x).sort().join(',')===k.split(',').sort().join(',');
-export function createEmulatorTeamHttpHandler({service,positionService,sectorService,saveService,allowedOrigin,maxBytes=8192}) {
+export function createEmulatorTeamHttpHandler({service,positionService,sectorService,saveService,slotService,allowedOrigin,maxBytes=8192}) {
     if (!service || ['create','join','leave','recoverOutcome','resolveOutcome','readActive'].some(k=>typeof service[k]!=='function') ||
         (positionService!==undefined && (!positionService || ['reserveSequence','publish','readOther'].some(k=>typeof positionService[k]!=='function'))) ||
         (sectorService!==undefined && (!sectorService || ['publish','read'].some(k=>typeof sectorService[k]!=='function'))) ||
         (saveService!==undefined && (!saveService || ['read','write','inspect','resolve'].some(k=>typeof saveService[k]!=='function'))) ||
+        (slotService!==undefined && (!slotService || ['acquire','write','resolve','release','adopt','recoverBoundary','read'].some(k=>typeof slotService[k]!=='function'))) ||
         typeof allowedOrigin!=='string' || !Number.isInteger(maxBytes) || maxBytes<512 || maxBytes>32768)
         throw new Error('Labor-Schnittstelle unvollständig.');
     let origin;try {origin=new URL(allowedOrigin);}catch{throw new Error('Ungültiger Labor-Origin.');}
@@ -47,6 +48,12 @@ export function createEmulatorTeamHttpHandler({service,positionService,sectorSer
             keys(data,'kind,session,operationId,input') && hex(data.operationId) && record(data.input)) {
             const request={token:auth[1],session:data.session,operationId:data.operationId};
             operation=()=>saveService[data.kind.slice(5)](request,data.input);
+        } else if (slotService && data.kind==='slot-read' && keys(data,'kind,session,input') && record(data.input)) {
+            operation=()=>slotService.read({token:auth[1],session:data.session},data.input);
+        } else if (slotService && ['slot-acquire','slot-write','slot-resolve','slot-release','slot-adopt','slot-boundary'].includes(data.kind) &&
+            keys(data,'kind,session,operationId,input') && hex(data.operationId) && record(data.input)) {
+            const method=data.kind==='slot-boundary'?'recoverBoundary':data.kind.slice(5);
+            operation=()=>slotService[method]({token:auth[1],session:data.session,operationId:data.operationId},data.input);
         } else if (['command','inspect','resolve'].includes(data.kind) && keys(data,'kind,session,operationId,action,input') && hex(data.operationId) &&
             ['create','join','leave'].includes(data.action) && record(data.input)) {
             const request={token:auth[1],session:data.session,operationId:data.operationId};

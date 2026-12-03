@@ -37,6 +37,14 @@ export function createTeamHttpClient({network,identity,fetcher=globalThis.fetch}
         writeLabSave:(operationId,input)=>call('save-write',{operationId,input}),
         inspectLabSave:(operationId,input)=>call('save-inspect',{operationId,input}),
         resolveLabSave:(operationId,input)=>call('save-resolve',{operationId,input}),
+        // Nur Loopback-/Emulator-Labor. Dies sind keine produktiven Savepfade.
+        readLabSlot:input=>call('slot-read',{input}),
+        acquireLabSlot:(operationId,input)=>call('slot-acquire',{operationId,input}),
+        writeLabSlot:(operationId,input)=>call('slot-write',{operationId,input}),
+        resolveLabSlot:(operationId,input)=>call('slot-resolve',{operationId,input}),
+        releaseLabSlot:(operationId,input)=>call('slot-release',{operationId,input}),
+        adoptLabSlot:(operationId,input)=>call('slot-adopt',{operationId,input}),
+        recoverLabSlotBoundary:(operationId,input)=>call('slot-boundary',{operationId,input}),
         async reservePosition(id){
             const value=await call('position-reserve',{id});
             if (!Number.isSafeInteger(value.sequence) || value.sequence<1 || Object.keys(value).join(',')!=='sequence')

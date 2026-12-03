@@ -8,6 +8,12 @@ import {createTeamService} from '../src/multiplayer/team-service.mjs';
 import {createTeamPositionService} from '../src/multiplayer/team-position-service.mjs';
 import {createTeamSectorService} from '../src/multiplayer/team-sector-service.mjs';
 import {createSaveAuthorityService} from '../src/multiplayer/save-authority-service.mjs';
+import {createSaveSlotAdmissionService} from '../src/multiplayer/save-slot-admission-service.mjs';
+import {createLockedGuestSaveService} from '../src/multiplayer/locked-guest-save-service.mjs';
+import {createSaveSlotReleaseService} from '../src/multiplayer/save-slot-release-service.mjs';
+import {createSaveSlotAdoptionService} from '../src/multiplayer/save-slot-adoption-service.mjs';
+import {createSaveSlotBoundaryRecoveryService} from '../src/multiplayer/save-slot-boundary-recovery-service.mjs';
+import {createSaveSlotReadService} from '../src/multiplayer/save-slot-read-service.mjs';
 
 export function createEmulatorTeamBackend({db,sdk,auth,now=Date.now,maxBytes=1024*1024}) {
     if (!db || !sdk || ['ref','onValue','runTransaction','get'].some(k=>typeof sdk[k]!=='function') ||
@@ -64,5 +70,10 @@ export function createEmulatorTeamBackend({db,sdk,auth,now=Date.now,maxBytes=102
     const position=createTeamPositionService({verifyIdentity,transact,readSnapshot,now});
     const sector=createTeamSectorService({verifyIdentity,transact,readSnapshot,now});
     const save=createSaveAuthorityService({verifyIdentity,transact,readSnapshot});
-    return Object.freeze({...team,position,sector,save});
+    // Ausschließlich Emulator-Testdaten; niemals an eine produktive DB binden.
+    const deps={verifyIdentity,transact},admission=createSaveSlotAdmissionService(deps),guest=createLockedGuestSaveService(deps),
+        release=createSaveSlotReleaseService(deps),adopt=createSaveSlotAdoptionService(deps),boundary=createSaveSlotBoundaryRecoveryService(deps);
+    const reader=createSaveSlotReadService({verifyIdentity,readSnapshot});
+    const slots=Object.freeze({acquire:admission.acquire,write:guest.write,resolve:guest.resolve,release:release.release,adopt:adopt.adopt,recoverBoundary:boundary.recover,read:reader.read});
+    return Object.freeze({...team,position,sector,save,slots});
 }
