@@ -643,7 +643,24 @@ löscht ihn nicht. Tests verbinden diese Brücke mit echtem Spiel- und Cloud-Cod
 der echte Gastbeitritt ruft die Brücke noch nicht auf. Dies ist keine atomare
 Tab-Sperre: Gleichzeitige Tabs, bereits laufende Writes, Speicherräumung, andere
 Geräte und alte Clients bleiben ungelöst. Es gibt bewusst keine automatische
-Entfernung des Markers und noch kein sicheres Verfahren zur Freigabe. IndexedDB-
+Entfernung des Markers und noch kein sicheres Verfahren zur Freigabe.
+
+Ein neuer Labor-Recoveryablauf verbindet die Slotjournale mit Sitzungswechsel,
+atomarer Klärung eines offenen Saves und einer doppelt geprüften Installation
+unter externer Sperre. Bereits abgeschlossene Freigaben und abgebrochene
+Eintritte bleiben historische Endzustände; sie lösen keine Heimatinstallation
+oder Markerentfernung aus. Ein optionaler originweiter Web-Lock-Bereich nutzt
+denselben Locknamen wie die bestehende Tabkoordination und hält ihn bis zum
+Ende des übergebenen asynchronen Ablaufs. Tests verbinden ihn und den
+Bootmarker auch mit dem echten `Game`- und `Network`-Code.
+
+**Weiterhin Labor:** Sperr-, Sitzungs-, Lade- und Installations-Callbacks sind
+keine Produktionsautorisierung. Die Prüfungen sind nicht atomar mit Zugriffen
+anderer Geräte; der normale Spiel- und Gastpfad hält den Web Lock nicht. Auch
+Timer, Altclients, laufende Writes, gelöschter lokaler Speicher und
+Teilinstallation bleiben Risiken. Die Tests verwenden Fake-IndexedDB und
+In-Memory-Server, keinen Zwei-Geräte-Test. Es wird weder ein Marker entfernt noch
+eine Serversperre freigegeben; dafür fehlt ein nachweislich sicherer Ablauf. IndexedDB-
 Räumung ist nicht erkennbar. Dieses Journal ist weder mit dem echten Bootpfad
 noch mit dem älteren localStorage-Marker oder den echten Savepfaden verbunden;
 der Test nutzt In-Memory-Server und Fake-IndexedDB, keine Geräteabnahme.
