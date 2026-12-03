@@ -101,6 +101,11 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
                 const committed=await deadline(hostHttp.writeLabSlot('7'.repeat(32),{slot:1,lockId,expectedDigest,guest:projected}));
                 assert.equal(committed.status,'committed');
                 const savedSlot=(await get(ref(db,`saves/${hostId}/1`))).val();assert.equal(savedSlot.worldSeed,101);assert.equal(savedSlot.xp,4);assert.equal(savedSlot.caps,12);
+                const expectedNote=projected.inventory[0].note,actualNote=savedSlot.inventory?.[0]?.note;
+                if(actualNote!==expectedNote){
+                    let index=0;while(index<Math.min(expectedNote.length,actualNote?.length||0)&&expectedNote[index]===actualNote[index])index++;
+                    throw Error(`RTDB-Text verändert: erwartet=${expectedNote.length} gelesen=${actualNote?.length} erstesZeichen=${index} erwarteterCode=${expectedNote.charCodeAt(index)} gelesenerCode=${actualNote?.charCodeAt(index)}`);
+                }
                 assert.equal(fingerprintSlotSnapshot(savedSlot),committed.digest,'RTDB-Rücklese-Hash stimmt nicht');
                 const diagnostic=await backend.slots.read(request(hostToken,sessionHost),{slot:1,lockId,expectedDigest:committed.digest});
                 assert.equal(diagnostic.save.inventory[0].note,projected.inventory[0].note);
