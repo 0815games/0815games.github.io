@@ -64,6 +64,7 @@ export function createSaveSlotAdmissionService({verifyIdentity,transact}){
      confirmed=record;return root;
     }
     if(existing!=null)throw Error('Heimatslot bereits gesperrt.');
+    if(root.coopLockedSaveStateLab?.[`u_${user.uid}`]?.[`slot_${input.slot}`]!=null)throw Error('Verwaistes Gast-Saveregister benötigt Wiederherstellung.');
     const next=copy(root),locks=ensureMap(next,'coopSaveLocks',user.uid),journal=ensureMap(next,'coopSaveAdmissionsLab',`u_${user.uid}`);
     locks[String(input.slot)]=record;journal[`op_${op}`]=record;confirmed=record;return next;
    });

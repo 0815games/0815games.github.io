@@ -239,3 +239,17 @@ test('Nicht überführbarer Schatten kann im selben Slotjournal sicher vom Hando
   await assert.rejects(http.promoteLabSlot(pending.operationId,pending.input),/unbestätigt/);assert.ok(f.get().coopSaveLocks.alice[0]);assert.ok(f.get().coopLockedSaveBlobsLab.u_alice.slot_0);
  }finally{await new Promise(r=>server.close(r));await f.close();}
 });
+test('REST-CAS prüft nach beschädigtem Handoff sowohl Lesung als auch Freigabe und Übernahme',async()=>{
+ const f=await fixture();try{
+  const auth={verifyIdToken:async()=>({uid:'alice'})},slots=createRestEmulatorSlotBackend({origin:f.origin,projectId:'demo-pipboy',auth,snapshotMode:'json-v1'});
+  const rest=createSlotEmulatorRest({origin:f.origin,projectId:'demo-pipboy'}),lockId='a'.repeat(32),base=fingerprintSlotSnapshot(home),request=(session,operationId)=>({token:'ok',session,operationId});
+  await slots.acquire(request('S',lockId),{slot:0,expectedDigest:base});
+  const saved=await slots.write(request('S','b'.repeat(32)),{slot:0,lockId,expectedDigest:base,guest:{...home,xp:88}}),input={slot:0,lockId,expectedDigest:saved.digest};
+  await slots.promote(request('S','c'.repeat(32)),input);assert.equal((await slots.read(request('S'),input)).save.xp,88);
+  await rest.transact(root=>{delete root.coopSlotHandoffFencesLab.u_alice.slot_0;return root;});
+  await assert.rejects(slots.read(request('S'),input),/Handoffsicherung/);await assert.rejects(slots.release(request('S','d'.repeat(32)),input));
+  await rest.transact(root=>{root.sessions.alice.id='T';return root;});const before=f.get();
+  await assert.rejects(slots.adopt(request('T','e'.repeat(32)),{slot:0,lockId,fromSession:'S',expectedDigest:saved.digest,pending:null}),/Handoffsicherung/);
+  assert.deepEqual(f.get(),before);assert.equal(f.get().coopSaveLocks.alice[0].session,'S');
+ }finally{await f.close();}
+});

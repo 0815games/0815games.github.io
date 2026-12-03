@@ -1,7 +1,7 @@
 // NUR LABOR. Ein konsistenter Snapshot des gesperrten Slots; die Aussage ist
 // nach dem Lesen sofort veraltet und weder ein Lock-Lease noch Freigabebeweis.
 // Root-Snapshot, Auth-Adapter und sämtliche Spielpfade sind nicht produktiv.
-import {readLockedSlotSnapshot} from './locked-slot-snapshot.mjs';
+import {readLockedSlotSnapshot,validLockedSlotState} from './locked-slot-snapshot.mjs';
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const fields=(x,n)=>obj(x)&&Object.keys(x).sort().join(',')===n.split(',').sort().join(',');
 const key=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x)&&!['__proto__','prototype','constructor'].includes(x);
@@ -19,7 +19,7 @@ export function createSaveSlotReadService({verifyIdentity,readSnapshot}){
   const lock=root.coopSaveLocks?.[actor.uid]?.[input.slot];
   if(!fields(lock,'version,operationId,session,slot,digest')||lock.version!==1||lock.operationId!==input.lockId||lock.slot!==input.slot||lock.session!==actor.session||!hash(lock.digest))throw Error('Slotsperre ungültig.');
   const state=root.coopLockedSaveStateLab?.[`u_${actor.uid}`]?.[`slot_${input.slot}`];
-  if(state!=null&&(!fields(state,'lockId,digest,revision')||state.lockId!==input.lockId||!hash(state.digest)||!Number.isSafeInteger(state.revision)||state.revision<1))throw Error('Gast-Saveregister beschädigt.');
+  if(state!=null&&(!validLockedSlotState(state,input.lockId)))throw Error('Gast-Saveregister beschädigt.');
   const {save,digest}=readLockedSlotSnapshot(root,actor.uid,input.slot,input.lockId);
   if(digest!==(state?state.digest:lock.digest)||digest!==input.expectedDigest)throw Error('Heimatstand oder Revision geändert.');
   return Object.freeze({slot:input.slot,lockId:input.lockId,digest,save:copy(save)});

@@ -172,6 +172,8 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
                 const promoted=await deadline(rest.readSnapshot());assert.equal(promoted.saves[hostId]['4'].xp,35);
                 assert.equal(fingerprintSlotSnapshot(promoted.saves[hostId]['4']),regularResult.digest);assert.ok(promoted.coopSaveLocks[hostId]['4']);
                 assert.ok(promoted.coopSlotHandoffFencesLab[`u_${hostId}`].slot_4);
+                assert.equal(promoted.coopLockedSaveStateLab[`u_${hostId}`].slot_4.handoffOperationId,'4'.repeat(32));
+                assert.equal((await deadline(newHost.readLabSlot(promoteInput))).digest,regularResult.digest);
                 await assert.rejects(newHost.releaseLabSlot('5'.repeat(32),promoteInput),/unbestätigt/);
 
                 // checkRevoked=true muss gesperrte Benutzer auch für einen vorher

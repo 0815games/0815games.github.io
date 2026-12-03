@@ -3,7 +3,7 @@
 // dauerhaftem Journal; kein Beweis für Heimatinstallation, vollständig
 // übertragenen Fortschritt, Produktionsauth oder sicheres Spiel-Recovery.
 import {createHash} from 'node:crypto';
-import {readLockedSlotSnapshot} from './locked-slot-snapshot.mjs';
+import {readLockedSlotSnapshot,validLockedSlotState} from './locked-slot-snapshot.mjs';
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const key=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x)&&!['__proto__','prototype','constructor'].includes(x);
 const id=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
@@ -94,7 +94,7 @@ function requireLock(root,uid,data){
  if(!fields(lock,'version,operationId,session,slot,digest')||lock.version!==1||lock.operationId!==data.lockId||lock.session!==data.fromSession||lock.slot!==data.slot||!hash(lock.digest))
   throw Error('Alte Slotsperre ungültig.');
  const state=root.coopLockedSaveStateLab?.[`u_${uid}`]?.[`slot_${data.slot}`];
- if(state!=null&&(!fields(state,'lockId,digest,revision')||state.lockId!==data.lockId||!hash(state.digest)||!Number.isSafeInteger(state.revision)||state.revision<1))
+ if(state!=null&&(!validLockedSlotState(state,data.lockId)))
   throw Error('Gast-Saveregister beschädigt.');
  const actual=readLockedSlotSnapshot(root,uid,data.slot,data.lockId).digest;
  if(actual!==(state?state.digest:lock.digest)||actual!==data.expectedDigest)throw Error('Heimatstand oder Revision geändert.');

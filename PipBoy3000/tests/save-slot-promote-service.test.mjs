@@ -67,3 +67,44 @@ test('Gleichzeitige Überführung und Abbruch ergeben nur einen dauerhaften Ausg
   assert.ok(f.get().coopSaveLocks.alice[0]);
  }
 });
+test('Handoffprüfungen lehnen unvollständige Marker, Revisionen und Belege fail-closed ab',async()=>{
+ const edits=[
+  r=>{delete r.coopSlotHandoffFencesLab.u_alice.slot_0;},
+  r=>{delete r.coopLockedSaveStateLab.u_alice.slot_0;},
+  r=>{delete r.coopLockedSaveStateLab.u_alice.slot_0.handoffOperationId;},
+  r=>{r.coopLockedSaveStateLab.u_alice.slot_0.handoffOperationId='e'.repeat(32);},
+  r=>{delete r.coopSlotPromotionsLab.u_alice['op_'+op];},
+  r=>{r.coopSlotPromotionsLab.u_alice['op_'+op].status='cancelled';},
+  r=>{r.coopSlotHandoffFencesLab.u_alice.slot_0.digest='e'.repeat(64);},
+  r=>{r.saves.alice[0].xp=99;},
+  r=>{r.coopLockedSaveBlobsLab.u_alice.slot_0={unexpected:true};}
+ ];
+ for(const edit of edits){
+  const f=await fixture();await f.promote.promote(req(op),f.input);await f.transact(r=>{edit(r);return r;});const before=f.get();
+  await assert.rejects(f.reader.read({},f.input));await assert.rejects(f.release.release(req('d'.repeat(32)),f.input));
+  await assert.rejects(f.promote.resolve(req(op),f.input));assert.deepEqual(f.get(),before);
+ }
+});
+test('Auch bei fehlender Sperre und fehlendem Handoffmarker verhindert die erhaltene Revision eine neue Aufnahme',async()=>{
+ const f=await fixture();await f.promote.promote(req(op),f.input);
+ await f.transact(r=>{delete r.coopSaveLocks.alice[0];delete r.coopSlotHandoffFencesLab.u_alice.slot_0;return r;});const before=f.get();
+ await assert.rejects(f.admission.acquire(req('d'.repeat(32)),{slot:0,expectedDigest:f.input.expectedDigest}),/Wiederherstellung/);assert.deepEqual(f.get(),before);
+});
+test('Handoffbeleg bleibt nach regulärer Sitzungsübernahme lesbar, aber nicht freigebbar',async()=>{
+ const {createSaveSlotAdoptionService}=await import('../src/multiplayer/save-slot-adoption-service.mjs');
+ const f=await fixture();await f.promote.promote(req(op),f.input);await f.transact(r=>{r.sessions.alice.id='T';return r;});
+ const deps={verifyIdentity:async()=>({uid:'alice',session:'T'}),transact:f.transact,readSnapshot:async()=>f.get()};
+ const adopt=createSaveSlotAdoptionService(deps),reader=createSaveSlotReadService(deps),release=createSaveSlotReleaseService(deps);
+ await adopt.adopt(req('d'.repeat(32)),{slot:0,lockId:id,fromSession:'S',expectedDigest:f.input.expectedDigest,pending:null});
+ assert.equal((await reader.read({},f.input)).digest,f.input.expectedDigest);
+ await assert.rejects(release.release(req('e'.repeat(32)),f.input),/Handoff/);
+});
+test('Defekter Handoffbeleg verhindert Grenz-Recovery in neuer Sitzung ohne Sperrwechsel',async()=>{
+ const {createSaveSlotBoundaryRecoveryService}=await import('../src/multiplayer/save-slot-boundary-recovery-service.mjs');
+ for(const edit of [r=>{delete r.coopSlotPromotionsLab.u_alice['op_'+op];},r=>{delete r.coopSlotHandoffFencesLab.u_alice.slot_0;},r=>{delete r.coopLockedSaveStateLab.u_alice.slot_0.handoffOperationId;}]){
+  const f=await fixture();await f.promote.promote(req(op),f.input);await f.transact(r=>{r.sessions.alice.id='T';edit(r);return r;});const before=f.get();
+  const boundary=createSaveSlotBoundaryRecoveryService({verifyIdentity:async()=>({uid:'alice',session:'T'}),transact:f.transact});
+  await assert.rejects(boundary.recover(req('d'.repeat(32)),{kind:'promote',slot:0,lockId:id,fromSession:'S',expectedDigest:f.input.expectedDigest,oldOperationId:op}));
+  assert.deepEqual(f.get(),before);assert.equal(f.get().coopSaveLocks.alice[0].session,'S');
+ }
+});

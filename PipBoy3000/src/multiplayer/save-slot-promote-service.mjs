@@ -3,7 +3,7 @@
 // Kein Produktions-Backend, kein Auth-/Regel-Rollout und keine Lösung für
 // null/leere Strukturen, Surrogate oder den lokalen/geräteübergreifenden Handoff.
 import {createHash} from 'node:crypto';
-import {readLockedSlotSnapshot} from './locked-slot-snapshot.mjs';
+import {readLockedSlotSnapshot,validLockedSlotState} from './locked-slot-snapshot.mjs';
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
 const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
@@ -55,6 +55,7 @@ export function createSaveSlotPromoteService({verifyIdentity,transact}){
    const next=copy(root);next.saves[actor.uid][data.slot]=copy(snapshot.save);
    delete next.coopLockedSaveBlobsLab[`u_${actor.uid}`][`slot_${data.slot}`];
    ensure(next,'coopSlotHandoffFencesLab',actor.uid)[`slot_${data.slot}`]={lockId:data.lockId,digest:data.expectedDigest,operationId:op};
+   next.coopLockedSaveStateLab[`u_${actor.uid}`][`slot_${data.slot}`].handoffOperationId=op;
    ensure(next,'coopSlotPromotionsLab',actor.uid)[`op_${op}`]={session:actor.session,fingerprint,status:'compacted',lockId:data.lockId,digest:data.expectedDigest};
    result={status:'compacted',lockId:data.lockId,digest:data.expectedDigest};return next;
   });
@@ -69,7 +70,7 @@ export function createSaveSlotPromoteService({verifyIdentity,transact}){
    invoked=true;result=null;if(!obj(root)||root.sessions?.[actor.uid]?.id!==actor.session)throw Error('Sitzung ungültig.');
    const lock=root.coopSaveLocks?.[actor.uid]?.[data.slot],state=root.coopLockedSaveStateLab?.[`u_${actor.uid}`]?.[`slot_${data.slot}`];
    if(!fields(lock,'version,operationId,session,slot,digest')||lock.version!==1||lock.operationId!==data.lockId||lock.session!==actor.session||lock.slot!==data.slot||!hash(lock.digest)||
-    !fields(state,'lockId,digest,revision')||state.lockId!==data.lockId||state.digest!==data.expectedDigest||!Number.isSafeInteger(state.revision)||state.revision<1||
+    !validLockedSlotState(state,data.lockId)||state.digest!==data.expectedDigest||
     readLockedSlotSnapshot(root,actor.uid,data.slot,data.lockId).digest!==data.expectedDigest)throw Error('Slotsicherung nicht bestätigt.');
    const old=root.coopSlotPromotionsLab?.[`u_${actor.uid}`]?.[`op_${op}`],fence=root.coopSlotHandoffFencesLab?.[`u_${actor.uid}`]?.[`slot_${data.slot}`];
    if(old!=null){
