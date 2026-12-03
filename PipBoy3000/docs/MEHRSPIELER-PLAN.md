@@ -669,9 +669,16 @@ Ein Slotlesedienst liefert den gesperrten Stand nur bei passendem Lock und Hash;
 das Ergebnis ist ein momentaner Snapshot und kein dauerhaftes Lease oder
 Freigabebeweis. Tests verbinden HTTP, Journal, Wiederholungen und Recovery;
 ein separater Auth-/RTDB-Emulatorfall verwendet bewusst deaktivierte Regeln.
-Der HTTP-Body ist auf maximal 32 KB begrenzt, die Antwort auf 8 KB; das ist
-nicht mit allen erlaubten Journal-Saves kompatibel. GitHub Pages stellt keinen
-solchen Dienst bereit. Emulatoradapter und simulierte Tokens sind kein
+Der Laborserver kann für Slotbefehle optional einen Body bis 1 MiB plus
+8 KiB Hülle zulassen; andere Befehle behalten ihre kleinere Grenze. Antworten
+für Slotlesen werden als begrenzter UTF-8-Stream bis 1 MiB plus 8 KiB gelesen,
+sonstige bis 8 KiB. Ein Ein-MiB-Teststand durchläuft den HTTP-Laborpfad. Die
+Root-Snapshot-Größe bleibt separat begrenzt und kann trotz passenden einzelnen
+Spielstands überschritten werden. Auch wenn beide Eingaben einzeln klein genug
+sind, kann ihre Projektion größer als 1 MiB sein; der Vorgang bleibt dann offen.
+Der Streaming-Schutz setzt eine Fetch-Implementierung mit lesbarem Stream voraus;
+beim Text-Fallback wird erst nach vollständigem Einlesen begrenzt. Journal,
+RTDB-Schema und Produktionslimits sind ungelöst. GitHub Pages stellt keinen solchen Dienst bereit. Emulatoradapter und simulierte Tokens sind kein
 Produktions-Backend; Root-Transaktionen, Auth-Betrieb, Rollout und echte
 Savepfade bleiben offen. IndexedDB-
 Räumung ist nicht erkennbar. Dieses Journal ist weder mit dem echten Bootpfad

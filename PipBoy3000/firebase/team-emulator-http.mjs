@@ -4,13 +4,14 @@
 const path='/api/coop/team', hex=x=>typeof x==='string' && /^[a-f0-9]{32}$/.test(x);
 const record=x=>x && typeof x==='object' && !Array.isArray(x);
 const keys=(x,k)=>record(x) && Object.keys(x).sort().join(',')===k.split(',').sort().join(',');
-export function createEmulatorTeamHttpHandler({service,positionService,sectorService,saveService,slotService,allowedOrigin,maxBytes=8192}) {
+export function createEmulatorTeamHttpHandler({service,positionService,sectorService,saveService,slotService,allowedOrigin,maxBytes=8192,slotMaxBytes=32768}) {
     if (!service || ['create','join','leave','recoverOutcome','resolveOutcome','readActive'].some(k=>typeof service[k]!=='function') ||
         (positionService!==undefined && (!positionService || ['reserveSequence','publish','readOther'].some(k=>typeof positionService[k]!=='function'))) ||
         (sectorService!==undefined && (!sectorService || ['publish','read'].some(k=>typeof sectorService[k]!=='function'))) ||
         (saveService!==undefined && (!saveService || ['read','write','inspect','resolve'].some(k=>typeof saveService[k]!=='function'))) ||
         (slotService!==undefined && (!slotService || ['acquire','write','resolve','release','adopt','recoverBoundary','read'].some(k=>typeof slotService[k]!=='function'))) ||
-        typeof allowedOrigin!=='string' || !Number.isInteger(maxBytes) || maxBytes<512 || maxBytes>32768)
+        typeof allowedOrigin!=='string' || !Number.isInteger(maxBytes) || maxBytes<512 || maxBytes>32768 ||
+        !Number.isInteger(slotMaxBytes) || slotMaxBytes<maxBytes || slotMaxBytes>1024*1024+8192)
         throw new Error('Labor-Schnittstelle unvollständig.');
     let origin;try {origin=new URL(allowedOrigin);}catch{throw new Error('Ungültiger Labor-Origin.');}
     if (origin.origin!==allowedOrigin || origin.protocol!=='http:' || !['localhost','127.0.0.1','[::1]'].includes(origin.hostname) || !origin.port)
@@ -26,9 +27,10 @@ export function createEmulatorTeamHttpHandler({service,positionService,sectorSer
         if (!auth) return reply(401,{error:'AUTH'});
         let chunks=[],size=0;
         try {
-            for await (const chunk of req) {size+=chunk.length;if(size>maxBytes)return reply(413,{error:'SIZE'});chunks.push(chunk);}
+            for await (const chunk of req) {size+=chunk.length;if(size>(slotService?slotMaxBytes:maxBytes))return reply(413,{error:'SIZE'});chunks.push(chunk);}
         } catch {return reply(400,{error:'BODY'});}
         let data;try {data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));}catch{return reply(400,{error:'BODY'});}
+        if (size>maxBytes && !(slotService && typeof data?.kind==='string' && data.kind.startsWith('slot-'))) return reply(413,{error:'SIZE'});
         if (!record(data) || typeof data.session!=='string' || !/^[A-Za-z0-9_-]{1,128}$/.test(data.session)) return reply(400,{error:'BODY'});
         let operation;
         if (data.kind==='status' && keys(data,'kind,session,id') && hex(data.id)) operation=()=>service.readActive({token:auth[1],session:data.session},data.id);

@@ -1,6 +1,27 @@
 // Experimenteller Client, nicht im Spiel aktiviert. Die relative URL benötigt
 // später einen gleich-origin Server/Proxy; GitHub Pages alleine stellt keinen
 // Backend-Endpunkt bereit. Ein HTTP-Fehler ist kein Beweis für einen Abbruch.
+// Lesegrosse gilt in UTF-8-Bytes; echte Fetch-Antworten werden schon während
+// des Streams begrenzt. Ein Fehler ist nie ein Beweis gegen einen Serverwrite.
+async function boundedText(response,limit,check){
+    const length=response.headers?.get?.('content-length');
+    if(length!==null && length!==undefined && /^\d+$/.test(length) && Number(length)>limit)throw new Error('Truppantwort ungültig.');
+    if(response.body && typeof response.body.getReader==='function'){
+        const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let size=0,text='';
+        try {
+            while(true){const chunk=await reader.read();check();if(chunk.done)break;
+                if(!(chunk.value instanceof Uint8Array))throw Error('Truppantwort ungültig.');
+                size+=chunk.value.byteLength;if(size>limit)throw Error('Truppantwort ungültig.');
+                text+=decoder.decode(chunk.value,{stream:true});
+            }
+            text+=decoder.decode();return text;
+        } catch(error) {try {Promise.resolve(reader.cancel()).catch(()=>{});} catch (_) {} throw error;}
+        finally {try {reader.releaseLock();} catch (_) {}}
+    }
+    const text=await response.text();check();
+    if(typeof text!=='string'||new TextEncoder().encode(text).byteLength>limit)throw Error('Truppantwort ungültig.');
+    return text;
+}
 export function createTeamHttpClient({network,identity,fetcher=globalThis.fetch}) {
     if (!network || !identity || typeof identity.check!=='function' || typeof fetcher!=='function')
         throw new Error('Truppverbindung unvollständig.');
@@ -19,8 +40,7 @@ export function createTeamHttpClient({network,identity,fetcher=globalThis.fetch}
         const response=await fetcher('/api/coop/team',{method:'POST',headers:{'content-type':'application/json','authorization':`Bearer ${token}`},
             body:JSON.stringify({kind,session,...payload}),credentials:'omit',cache:'no-store',redirect:'error'});check();
         if (!response || !response.ok || typeof response.text!=='function') throw new Error('Truppantwort unbestätigt.');
-        const text=await response.text();check();
-        if (typeof text!=='string' || text.length>8192) throw new Error('Truppantwort ungültig.');
+        const text=await boundedText(response,kind==='slot-read'?1024*1024+8192:8192,check);check();
         let result;try {result=JSON.parse(text);}catch{throw new Error('Truppantwort ungültig.');}
         if (!result || typeof result!=='object' || Array.isArray(result)) throw new Error('Truppantwort ungültig.');
         return result;

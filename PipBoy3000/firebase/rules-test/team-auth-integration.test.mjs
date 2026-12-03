@@ -53,7 +53,7 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
             let handle;const server=createServer((req,res)=>handle(req,res));
             await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
             const origin=`http://127.0.0.1:${server.address().port}`;
-            handle=createEmulatorTeamHttpHandler({service:backend,positionService:backend.position,sectorService:backend.sector,saveService:backend.save,slotService:backend.slots,allowedOrigin:origin});
+            handle=createEmulatorTeamHttpHandler({service:backend,positionService:backend.position,sectorService:backend.sector,saveService:backend.save,slotService:backend.slots,allowedOrigin:origin,slotMaxBytes:1024*1024+8192});
             try {
                 const client=(auth,session)=>createTeamHttpClient({network:{auth,sessionId:session},identity:{check(){}},
                     fetcher:(path,options)=>fetch(origin+path,options)});
@@ -97,10 +97,11 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
                 assert.equal((await deadline(hostHttp.readLabSlot({slot:1,lockId,expectedDigest}))).save.worldSeed,101);
                 await assert.rejects(guestHttp.readLabSlot({slot:1,lockId,expectedDigest}),/unbestätigt/);
                 await assert.rejects(guestHttp.writeLabSlot('6'.repeat(32),{slot:1,lockId,expectedDigest,guest:home}),/unbestätigt/);
-                const projected={...home,worldSeed:202,sector:{x:8,y:8},player:{x:9,y:9},xp:4};
+                const projected={...home,worldSeed:202,sector:{x:8,y:8},player:{x:9,y:9},xp:4,inventory:[{id:'med',count:1,note:'🧪'.repeat(9000)}]};
                 const committed=await deadline(hostHttp.writeLabSlot('7'.repeat(32),{slot:1,lockId,expectedDigest,guest:projected}));
                 assert.equal(committed.status,'committed');
                 const savedSlot=(await get(ref(db,`saves/${hostId}/1`))).val();assert.equal(savedSlot.worldSeed,101);assert.equal(savedSlot.xp,4);assert.equal(savedSlot.caps,12);
+                assert.equal((await deadline(hostHttp.readLabSlot({slot:1,lockId,expectedDigest:committed.digest}))).save.inventory[0].note,projected.inventory[0].note);
                 await deadline(hostHttp.releaseLabSlot('8'.repeat(32),{slot:1,lockId,expectedDigest:committed.digest}));
                 // checkRevoked=true muss gesperrte Benutzer auch für einen vorher
                 // gültigen Token abweisen, bevor weitere Aktionen gestartet werden.

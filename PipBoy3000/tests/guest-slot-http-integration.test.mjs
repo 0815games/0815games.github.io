@@ -11,16 +11,16 @@ import {fingerprintSlotSnapshot} from '../src/multiplayer/save-slot-admission-se
 import {createGuestSlotRecoveryFlow} from '../src/multiplayer/guest-slot-recovery-flow.mjs';
 const home={saveSlot:0,playerName:'Ada',worldSeed:101,sector:{x:1,y:2},player:{x:3,y:4},xp:1,caps:12,inventory:[{id:'med',count:1}],_session:'S'};
 const guest={...home,worldSeed:202,sector:{x:8,y:8},player:{x:9,y:9},xp:4};
-async function fixture(){
- let root={sessions:{alice:{id:'S'}},saves:{alice:{0:structuredClone(home)}}},session='S',tail=Promise.resolve(),listeners=0,lose=false,verified=[];
+async function fixture({slotMaxBytes=32768,initialHome=home}={}){
+ let root={sessions:{alice:{id:'S'}},saves:{alice:{0:structuredClone(initialHome)}}},session='S',tail=Promise.resolve(),listeners=0,lose=false,verified=[];
  const sdk={ref:()=>({toString:()=> 'http://127.0.0.1:9000/'}),onValue:(_r,ok)=>{listeners++;queueMicrotask(()=>ok({val:()=>root}));return ()=>listeners--;},
   get:async()=>({val:()=>structuredClone(root)}),runTransaction:async(_r,fn)=>{
    const task=tail.then(()=>{const next=fn(structuredClone(root));if(next===undefined)return {committed:false};root=next;return {committed:true};});tail=task.catch(()=>{});return task;
   }};
  const auth={verifyIdToken:async(token,revoked)=>{verified.push([token,revoked]);if(token!=='alice-token')throw Error('bad token');return {uid:'alice'};}};
- const backend=createEmulatorTeamBackend({db:{},sdk,auth});let handler;
+ const backend=createEmulatorTeamBackend({db:{},sdk,auth,maxBytes:4*1024*1024});let handler;
  const server=createServer((req,res)=>handler(req,res));await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
- handler=createEmulatorTeamHttpHandler({service:backend,slotService:backend.slots,allowedOrigin:origin,maxBytes:32768});
+ handler=createEmulatorTeamHttpHandler({service:backend,slotService:backend.slots,allowedOrigin:origin,maxBytes:32768,slotMaxBytes});
  const user={uid:'alice',getIdToken:async()=> 'alice-token'},network={auth:{currentUser:user},sessionId:session};
  const identity={check(){if(network.auth.currentUser!==user)throw Error('Account geändert.');}};
  const fetcher=async(path,options)=>{assert.equal(path,'/api/coop/team');const response=await fetch(origin+path,options);if(lose)throw Error('Antwort verloren');return response;};
@@ -87,5 +87,44 @@ test('Recovery liest den servergesperrten Heimatstand über HTTP und belässt Sp
    loadHome:async slot=>{assert.equal(slot,current.slot);return (await f.http.readLabSlot(current)).save;},fingerprint:fingerprintSlotSnapshot,
    installHome:async save=>{runtime=save;},getState:()=>runtime});
   const out=await flow.restore();assert.equal(out.status,'home-locked');assert.equal(runtime.xp,4);assert.equal(runtime.worldSeed,101);assert.equal(f.get().coopSaveLocks.alice[0].session,'T');
+ }finally{await f.close();}
+});
+test('Großer zulässiger Gaststand durchläuft Journal, HTTP, Projektion und Rücklesen',async()=>{
+ const f=await fixture({slotMaxBytes:1024*1024+8192});try{
+  const a=f.client(),digest=fingerprintSlotSnapshot(home),lockId=await a.begin(0,digest);await a.retry();
+  const inventory=[{id:'med',count:1,note:'ÄÖü🧪'.repeat(45000)}],large={...guest,inventory};
+  await a.beginWrite(large);await a.retry();const marker=(await a.state()).marker;
+  const read=await f.http.readLabSlot({slot:0,lockId,expectedDigest:marker.digest});
+  assert.deepEqual(read.save.inventory,inventory);assert.equal(read.save.worldSeed,101);assert.equal(read.save.xp,4);
+ }finally{await f.close();}
+});
+test('Großer gesperrter Heimatstand wird als UTF-8 über HTTP gelesen',async()=>{
+ const large={...home,inventory:[{id:'med',count:1,note:'Ö🧪'.repeat(70000)}]},f=await fixture({slotMaxBytes:1024*1024+8192,initialHome:large});try{
+  const a=f.client(),digest=fingerprintSlotSnapshot(large),lockId=await a.begin(0,digest);await a.retry();
+  const read=await f.http.readLabSlot({slot:0,lockId,expectedDigest:digest});assert.deepEqual(read.save,large);
+ }finally{await f.close();}
+});
+test('Größerer Slot-Body lockert nicht die Grenze für andere Kommandos',async()=>{
+ const f=await fixture({slotMaxBytes:1024*1024+8192});try{
+  const body={kind:'command',session:'S',operationId:'a'.repeat(32),action:'leave',input:{id:'x'.repeat(50000)}};
+  const response=await fetch(f.origin+'/api/coop/team',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer alice-token'},body:JSON.stringify(body)});
+  assert.equal(response.status,413);assert.equal(f.get().coopAuthority,undefined);
+ }finally{await f.close();}
+});
+test('Journal-Grenze von einem MiB passt mit HTTP-Envelope und kann zurückgelesen werden',async()=>{
+ const f=await fixture({slotMaxBytes:1024*1024+8192});try{
+  const a=f.client(),digest=fingerprintSlotSnapshot(home),lockId=await a.begin(0,digest);await a.retry();
+  const large={...guest,inventory:[{id:'med',count:1,note:''}]};
+  const base=Buffer.byteLength(JSON.stringify(large));large.inventory[0].note='x'.repeat(1024*1024-base);
+  assert.equal(Buffer.byteLength(JSON.stringify(large)),1024*1024);
+  await a.beginWrite(large);await a.retry();const marker=(await a.state()).marker;
+  const read=await f.http.readLabSlot({slot:0,lockId,expectedDigest:marker.digest});assert.equal(read.save.inventory[0].note.length,1024*1024-base);
+ }finally{await f.close();}
+});
+test('Zusammenführung zu groß: vorgemerkter Save bleibt offen und Heimat unverändert',async()=>{
+ const largeHome={...home,worldNotes:'w'.repeat(600000)},f=await fixture({slotMaxBytes:1024*1024+8192,initialHome:largeHome});try{
+  const a=f.client(),digest=fingerprintSlotSnapshot(largeHome);await a.begin(0,digest);await a.retry();
+  await a.beginWrite({...guest,inventory:[{id:'med',count:1,note:'g'.repeat(600000)}]});
+  await assert.rejects(a.retry(),/unbestätigt/);assert.equal((await a.state()).pending.kind,'write');assert.deepEqual(f.get().saves.alice[0],largeHome);
  }finally{await f.close();}
 });
