@@ -5,6 +5,7 @@ import {initializeTestEnvironment, assertSucceeds, assertFails} from '@firebase/
 import {ref, get, set, update, remove, runTransaction, onValue} from 'firebase/database';
 import {createSaveSlotAdmissionService, fingerprintSlotSnapshot} from '../../src/multiplayer/save-slot-admission-service.mjs';
 import {createLockedGuestSaveService} from '../../src/multiplayer/locked-guest-save-service.mjs';
+import {createSaveSlotReleaseService} from '../../src/multiplayer/save-slot-release-service.mjs';
 
 let env, a, b, other, admin, anon;
 before(async () => {
@@ -182,4 +183,29 @@ test('locked server guest projection preserves home and client rules reject dire
   assert.equal(result.worldSeed,101);assert.deepEqual(result.sector,home.sector);assert.equal(result.xp,4);assert.equal(result.caps,12);
   assert.equal(result.inventory[0].id,'loot');
   await assertFails(set(ref(a,'saves/alice/0'),guest));
+});
+
+
+test('server release keeps the confirmed home and prevents a late guest write', async () => {
+  await assertSucceeds(set(ref(a,'sessions/alice'),session('A')));
+  const home={_session:'A',saveSlot:0,playerName:'Ada',worldSeed:101,sector:{x:1,y:2},player:{x:3,y:4},xp:1,caps:12,inventory:[{id:'med',count:1}]};
+  const guest={...home,worldSeed:202,sector:{x:8,y:8},player:{x:9,y:9},xp:4};
+  await assertSucceeds(set(ref(a,'saves/alice/0'),home));
+  const loaded=(await get(ref(a,'saves/alice/0'))).val(),expectedDigest=fingerprintSlotSnapshot(loaded),lockId='a'.repeat(32),writeId='b'.repeat(32),releaseId='c'.repeat(32);
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const root=ref(ctx.database(),'/'),stop=await new Promise(resolve=>{const unsubscribe=onValue(root,()=>resolve(unsubscribe));});
+    try {
+      const args={verifyIdentity:async()=>({uid:'alice',session:'A'}),transact:fn=>runTransaction(root,fn,{applyLocally:false})};
+      await createSaveSlotAdmissionService(args).acquire({operationId:lockId},{slot:0,expectedDigest});
+      const service=createLockedGuestSaveService(args),saved=await service.write({operationId:writeId},{slot:0,lockId,expectedDigest,guest});
+      await assertFails(set(ref(a,'saves/alice/0'),guest));
+      const release=createSaveSlotReleaseService(args),input={slot:0,lockId,expectedDigest:saved.digest};
+      assert.equal((await release.release({operationId:releaseId},input)).status,'released');
+      assert.equal((await release.release({operationId:releaseId},input)).status,'released');
+      await assert.rejects(service.write({operationId:'d'.repeat(32)},{slot:0,lockId,expectedDigest:saved.digest,guest}),/Slotsperre/);
+    } finally {stop();}
+  });
+  const saved=(await get(ref(a,'saves/alice/0'))).val();assert.equal(saved.worldSeed,101);assert.equal(saved.xp,4);
+  assert.equal((await get(ref(a,'coopSaveLocks/alice/0'))).exists(),false);
+  await assertSucceeds(set(ref(a,'saves/alice/0'),{...saved,xp:5}));
 });

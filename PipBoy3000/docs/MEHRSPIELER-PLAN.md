@@ -579,7 +579,13 @@ persönlicher Gastfelder auf den serverseitigen Heimatstand, mit Revisionshash,
 Vorgangsjournal und atomarer Cancel-Schranke. Die Kronkorken bleiben dabei
 unverändert; ihre Regel ist ausdrücklich nicht entschieden. Verlustbehaftete
 RTDB-Werte wie leere Container werden bis zu einem geeigneten Schema abgewiesen.
-Beide Bausteine haben absichtlich keine Freigabefunktion und dürfen nicht gegen
+Ein weiterer Laborbaustein modelliert eine atomare Slotfreigabe bei bestätigtem
+Heimat-Hash. Dabei werden die Sperre entfernt und ein dauerhafter Beleg angelegt;
+verspätete Gast-Saves mit der alten Sperr-ID werden abgewiesen und ein Retry
+darf keine später neu angelegte Sperre entfernen. Das beweist weder, dass der
+Client die Heimat tatsächlich installiert hat, noch dass alle lokalen
+Checkpoints übermittelt wurden: Ein noch nicht gesendeter Fortschritt könnte
+bei Freigabe verloren gehen. Sämtliche Bausteine dürfen nicht gegen
 Produktionsdaten eingesetzt werden.
 
 **Keine Produktionsfreigabe:** Ein vertrauenswürdiger Produktionsdienst, der

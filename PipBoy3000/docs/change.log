@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [SAVE-RÜCKGABE-LABOR] Atomare Freigabe eines bestätigten Test-Slots mit Wiederholungsbeleg und Sperre gegen verspätete Gastwrites modelliert; keine sichere Spiel- oder Produktionsfreigabe.
 - [GAST-SAVE-LABOR] Geschützte Serverprojektion mit Revisionsprüfung, idempotentem Journal und Cancel-Schranke modelliert; Kronkorken unverändert, keine Produktionsfreigabe.
 - [SAVE-AUFNAHME-LABOR] Atomare Aufnahme eines testweisen Heimat-Snapshots in die vorbereitete Slotsperre mit Vorgangsbeleg modelliert; kein produktiver Dienst, keine Freigabe oder Migration.
 - [SAVE-REGELN] Serverseitig verwaltete Slot-Sperre gegen direkte Clientwrites vorbereitet und im Emulator geprüft; Erstellung, Recovery und echter Speicher-Dienst fehlen, Regeln nicht veröffentlicht.
