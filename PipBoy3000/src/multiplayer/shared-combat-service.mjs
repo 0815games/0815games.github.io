@@ -23,23 +23,33 @@ function register(root,name,keyName){
  if(root[name]==null)root[name]={};if(!obj(root[name]))throw Error('Kampfregister beschädigt.');
  if(root[name][keyName]==null)root[name][keyName]={};if(!obj(root[name][keyName]))throw Error('Kampfregister beschädigt.');return root[name][keyName];
 }
+function commandInput(req,input,kind){
+ if(!id(req?.operationId)||!obj(input)||!id(input.teamId)||!['start','action'].includes(kind))throw Error('Kampfbefehl ungültig.');
+ if(kind==='start'&&(!fields(input,'teamId,encounterId')||!id(input.encounterId)))throw Error('Kampfstart ungültig.');
+ if(kind==='action'&&(!fields(input,input.action==='attack'?'teamId,battleId,revision,action,part':'teamId,battleId,revision,action')||
+  !id(input.battleId)||!Number.isSafeInteger(input.revision)||input.revision<0||!['attack','heal','flee'].includes(input.action)||
+  (input.action==='attack'&&(!Number.isInteger(input.part)||input.part<0||input.part>2))))throw Error('Kampfaktion ungültig.');
+ const actionInput=copy(input);return {op:req.operationId,actionInput,fingerprint:JSON.stringify([kind,actionInput])};
+}
+function receipt(previous,who,fingerprint){
+ if(!obj(previous)||previous.session!==who.session||previous.fingerprint!==fingerprint)throw Error('Kampfvorgang anders verwendet.');
+ if(fields(previous,'session,fingerprint,cancelled')&&previous.cancelled===true)return {status:'cancelled'};
+ if(fields(previous,'session,fingerprint,result')&&obj(previous.result))return {status:'committed',result:copy(previous.result)};
+ throw Error('Kampfjournal beschädigt.');
+}
 export function createSharedCombatService({verifyIdentity,transact,readSnapshot,getEncounter,authorizeAction,getRewardBindings,lootPolicy,now=Date.now}){
  if([verifyIdentity,transact,readSnapshot,getEncounter,authorizeAction,now].some(f=>typeof f!=='function')||(getRewardBindings!==undefined&&typeof getRewardBindings!=='function')||(lootPolicy!==undefined&&(!obj(lootPolicy)||typeof lootPolicy.roll!=='function')))throw Error('Kampfdienst unvollständig.');
- async function actor(req){const value=await verifyIdentity(req);if(!obj(value)||!key(value.uid)||!key(value.session))throw Error('Kampfidentität ungültig.');return value;}
+ async function actor(req){const value=await verifyIdentity(req);if(!obj(value)||!key(value.uid)||!key(value.session))throw Error('Kampfidentität ungültig.');return {uid:value.uid,session:value.session};}
  async function command(req,input,kind){
-  if(!id(req?.operationId)||!obj(input)||!id(input.teamId))throw Error('Kampfbefehl ungültig.');
-  if(kind==='start'&&(!fields(input,'teamId,encounterId')||!id(input.encounterId)))throw Error('Kampfstart ungültig.');
-  if(kind==='action'&&(!fields(input,input.action==='attack'?'teamId,battleId,revision,action,part':'teamId,battleId,revision,action')||
-   !id(input.battleId)||!Number.isSafeInteger(input.revision)||input.revision<0||!['attack','heal','flee'].includes(input.action)))throw Error('Kampfaktion ungültig.');
-  const who=await actor(req),op=req.operationId,actionInput=copy(input),fingerprint=JSON.stringify([kind,actionInput]);
+  const {op,actionInput,fingerprint}=commandInput(req,input,kind),who=await actor(req);
   const battleId=randomBytes(16).toString('hex'),seed=randomBytes(32);let result=null,invoked=false;
   const tx=await transact(root=>{
    invoked=true;result=null;const team=assertActiveTeam(root,actionInput.teamId,who,now());
    const previous=root.coopCombatOperationsLab?.[`u_${who.uid}`]?.[`op_${op}`];
    if(previous!=null){
-    if(!fields(previous,'session,fingerprint,result')||previous.session!==who.session||previous.fingerprint!==fingerprint||!obj(previous.result))throw Error('Kampfvorgang anders verwendet.');
+    const known=receipt(previous,who,fingerprint);if(known.status==='cancelled')throw Error('Kampfvorgang abgebrochen.');
     // Historisches Ergebnis, kein Nachweis, dass der Kampf noch aktiv ist.
-    result=copy(previous.result);return root;
+    result=known.result;return root;
    }
    let state,bindings=null;
    if(kind==='start'){
@@ -74,6 +84,18 @@ export function createSharedCombatService({verifyIdentity,transact,readSnapshot,
   if(!invoked||!result||tx?.committed!==true)throw Error('Kampfvorgang nicht bestätigt.');return Object.freeze(result);
  }
  return Object.freeze({start:(request,input)=>command(request,input,'start'),act:(request,input)=>command(request,input,'action'),
+  async resolve(request,kind,input){
+   const commandKind=kind==='act'?'action':kind,{op,fingerprint}=commandInput(request,input,commandKind),who=await actor(request);
+   let invoked=false,result=null;
+   const tx=await transact(root=>{
+    invoked=true;result=null;if(!obj(root)||root.sessions?.[who.uid]?.id!==who.session)throw Error('Kampfsitzung ungültig.');
+    const previous=root.coopCombatOperationsLab?.[`u_${who.uid}`]?.[`op_${op}`];
+    if(previous!=null){result=receipt(previous,who,fingerprint);return root;}
+    const next=copy(root);register(next,'coopCombatOperationsLab',`u_${who.uid}`)[`op_${op}`]={session:who.session,fingerprint,cancelled:true};
+    result={status:'cancelled'};return next;
+   });
+   if(!invoked||!result||tx?.committed!==true)throw Error('Kampfvorgang nicht geklärt.');return copy(result);
+  },
   async read(req,teamId){
    if(!id(teamId))throw Error('Trupp ungültig.');const who=await actor(req),root=await readSnapshot(),team=assertActiveTeam(root,teamId,who,now()),entry=root.coopCombatLab?.[teamId];
    if(!entry)throw Error('Kampf nicht bestätigt.');const state=decode(entry,teamId);

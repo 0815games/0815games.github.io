@@ -10,7 +10,7 @@ export function createEmulatorTeamHttpHandler({service,positionService,sectorSer
         (sectorService!==undefined && (!sectorService || ['publish','read'].some(k=>typeof sectorService[k]!=='function'))) ||
         (saveService!==undefined && (!saveService || ['read','write','inspect','resolve'].some(k=>typeof saveService[k]!=='function'))) ||
         (slotService!==undefined && (!slotService || ['acquire','write','resolve','release','adopt','recoverBoundary','read'].some(k=>typeof slotService[k]!=='function'))) ||
-        (combatService!==undefined && (!combatService || ['start','act','read'].some(k=>typeof combatService[k]!=='function'))) ||
+        (combatService!==undefined && (!combatService || ['start','act','read','resolve'].some(k=>typeof combatService[k]!=='function'))) ||
         typeof allowedOrigin!=='string' || !Number.isInteger(maxBytes) || maxBytes<512 || maxBytes>32768 ||
         !Number.isInteger(slotMaxBytes) || slotMaxBytes<maxBytes || slotMaxBytes>1024*1024+8192)
         throw new Error('Labor-Schnittstelle unvollständig.');
@@ -53,6 +53,9 @@ export function createEmulatorTeamHttpHandler({service,positionService,sectorSer
             operation=()=>saveService[data.kind.slice(5)](request,data.input);
         } else if (combatService && data.kind==='combat-read' && keys(data,'kind,session,id') && hex(data.id)) {
             operation=()=>combatService.read({token:auth[1],session:data.session},data.id);
+        } else if (combatService && data.kind==='combat-resolve' && keys(data,'kind,session,operationId,commandKind,input') &&
+            hex(data.operationId) && ['start','act'].includes(data.commandKind) && record(data.input)) {
+            operation=()=>combatService.resolve({token:auth[1],session:data.session,operationId:data.operationId},data.commandKind,data.input);
         } else if (combatService && ['combat-start','combat-act'].includes(data.kind) &&
             keys(data,'kind,session,operationId,input') && hex(data.operationId) && record(data.input)) {
             operation=()=>combatService[data.kind.slice(7)]({token:auth[1],session:data.session,operationId:data.operationId},data.input);

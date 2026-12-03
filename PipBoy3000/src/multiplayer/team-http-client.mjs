@@ -70,6 +70,7 @@ export function createTeamHttpClient({network,identity,fetcher=globalThis.fetch}
         startLabCombat:(operationId,input)=>call('combat-start',{operationId,input}),
         actLabCombat:(operationId,input)=>call('combat-act',{operationId,input}),
         readLabCombat:id=>call('combat-read',{id}),
+        resolveLabCombat:(operationId,commandKind,input)=>call('combat-resolve',{operationId,commandKind,input}),
         async reservePosition(id){
             const value=await call('position-reserve',{id});
             if (!Number.isSafeInteger(value.sequence) || value.sequence<1 || Object.keys(value).join(',')!=='sequence')

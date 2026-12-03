@@ -15,6 +15,10 @@ function validInput(kind,x){return kind==='start'?fields(x,'teamId,encounterId')
  Number.isSafeInteger(x.revision)&&x.revision>=0&&['attack','heal','flee'].includes(x.action)&&
  (x.action!=='attack'||Number.isInteger(x.part)&&x.part>=0&&x.part<=2);}
 function validPending(p){return fields(p,'key,identity,operationId,kind,input')&&p.key===KEY&&identityValid(p.identity)&&id(p.operationId)&&validInput(p.kind,p.input);}
+function confirmed(result,pending){return fields(result,'battleId,revision,status')&&id(result.battleId)&&Number.isSafeInteger(result.revision)&&
+ ['active','won','fled','down'].includes(result.status)&&
+ (pending.kind==='start'?(result.revision===0&&result.status==='active'):(result.battleId===pending.input.battleId&&result.revision===pending.input.revision+1));}
+
 export function createSharedCombatCommandStore(indexedDB){
  if(!indexedDB||typeof indexedDB.open!=='function')throw Error('Kampfspeicher fehlt.');
  const open=()=>new Promise((resolve,reject)=>{let done=false;const r=indexedDB.open(DB,1);
@@ -47,10 +51,7 @@ export function createSharedCombatClient({store,getIdentity,transport,crypto=glo
  async function retry(a){
   const pending=await store.read();current(a);if(!validPending(pending)||!eq(pending.identity,a))throw Error('Kampfvorgang benötigt Wiederherstellung.');
   const result=await (pending.kind==='start'?transport.startLabCombat:transport.actLabCombat)(pending.operationId,copy(pending.input));current(a);
-  if(!fields(result,'battleId,revision,status')||!id(result.battleId)||!Number.isSafeInteger(result.revision)||
-   !['active','won','fled','down'].includes(result.status)||
-   (pending.kind==='start'?(result.revision!==0||result.status!=='active'):(result.battleId!==pending.input.battleId||result.revision!==pending.input.revision+1)))
-   throw Error('Kampfantwort nicht bestätigt.');
+  if(!confirmed(result,pending))throw Error('Kampfantwort nicht bestätigt.');
   await store.consume(pending);current(a);return copy(result);
  }
  return Object.freeze({
@@ -61,6 +62,14 @@ export function createSharedCombatClient({store,getIdentity,transport,crypto=glo
    await store.begin(pending);current(a);return retry(a);
   });},
   async retry(){return exclusive(()=>retry(identity()));},
+  async resolve(){return exclusive(async()=>{
+   const a=identity(),pending=await store.read();current(a);
+   if(!validPending(pending)||!eq(pending.identity,a)||typeof transport.resolveLabCombat!=='function')throw Error('Kampfvorgang benötigt Wiederherstellung.');
+   const result=await transport.resolveLabCombat(pending.operationId,pending.kind,copy(pending.input));current(a);
+   if(!(fields(result,'status')&&result.status==='cancelled')&&
+      !(fields(result,'status,result')&&result.status==='committed'&&confirmed(result.result,pending)))throw Error('Kampfauflösung nicht bestätigt.');
+   await store.consume(pending);current(a);return copy(result);
+  });},
   async read(teamId){return exclusive(async()=>{
    const a=identity();if(!id(teamId))throw Error('Trupp ungültig.');
    if(await store.read())throw Error('Kampfvorgang benötigt Klärung.');current(a);

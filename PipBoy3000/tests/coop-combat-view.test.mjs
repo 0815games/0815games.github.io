@@ -58,3 +58,17 @@ test('Besondere Waffen werden als eigener Beutename statt Objekttext angezeigt',
  const f=fixture({state:snapshot({status:'won',reward:{xp:10,caps:5,items:{alice:[{id:'knife',count:1,props:{name:'Legendäres Messer'}}],bob:[]}}})});
  f.open();assert.match(f.w.document.body.textContent,/Legendäres Messer/);assert.doesNotMatch(f.w.document.body.textContent,/\[object Object\]/);f.dom.window.close();
 });
+test('Ein serverseitig abgebrochener Zug darf nach Klärung bei gleicher Revision fortgesetzt werden',async()=>{
+ const f=fixture({onAction:async()=>{throw Error('abgelehnt');},onResolve:async()=>({outcome:'cancelled',state:snapshot()})});
+ f.open();f.button('KOPF').click();await tick();assert.equal(f.button('KOPF').disabled,true);
+ f.button('VORGANG SICHER KLÄREN').click();await tick();assert.equal(f.button('KOPF').disabled,false);assert.doesNotMatch(f.w.document.body.textContent,/UNGEKLÄRT/);f.dom.window.close();
+});
+test('Ein bestätigter Zug mit unveränderter Revision bleibt gesperrt',async()=>{
+ const f=fixture({onAction:async()=>{throw Error('offline');},onResolve:async()=>({outcome:'committed',state:snapshot()})});
+ f.open();f.button('KOPF').click();await tick();f.button('VORGANG SICHER KLÄREN').click();await tick();assert.equal(f.button('KOPF').disabled,true);assert.match(f.w.document.body.textContent,/UNGEKLÄRT/);f.dom.window.close();
+});
+test('Polling kann während eines ungeklärten Zuges den Vergleichsstand nicht vorzeitig überschreiben',async()=>{
+ const f=fixture({onAction:async()=>{throw Error('offline');},onResolve:async()=>({outcome:'committed',state:snapshot({revision:1,turn:1})})});
+ const view=f.open();f.button('KOPF').click();await tick();assert.throws(()=>view.update(snapshot({revision:1,turn:1})),/nicht bereit/);
+ f.button('VORGANG SICHER KLÄREN').click();await tick();assert.match(f.w.document.body.textContent,/PARTNER AM ZUG/);f.dom.window.close();
+});

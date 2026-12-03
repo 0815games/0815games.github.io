@@ -40,3 +40,10 @@ test('Sichtbar geschlossene Ansicht kann vom Presenter erneut geöffnet werden',
  const p=createSharedCombatPresenter({client,ui,teamId,uid:'alice',isCurrent:()=>true,canClose:()=>true});
  const first=await p.open();first.close();await p.open();p.close();assert.equal(closed,2);assert.ok(callbacks);
 });
+test('Abbruchbeleg bleibt bei Lesefehler im Presenter erhalten und wird nicht doppelt angefordert',async()=>{
+ let pending=true,offline=true,resolves=0,options;
+ const client={pending:async()=>pending,begin:async()=>{},retry:async()=>{},resolve:async()=>{resolves++;pending=false;return {status:'cancelled'};},read:async()=>{if(offline)throw Error('offline');return state(0);}};
+ const ui={openCoopCombatView:o=>(options=o,{update(){},setConnection(){},setRefreshing(){},close(){}})};
+ const p=createSharedCombatPresenter({client,ui,teamId,uid:'alice',isCurrent:()=>true,canClose:()=>true});offline=false;await p.open();offline=true;
+ await assert.rejects(options.onResolve());offline=false;const result=await options.onResolve();assert.equal(result.outcome,'cancelled');assert.equal(resolves,1);
+});

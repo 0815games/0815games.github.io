@@ -263,3 +263,64 @@ test('Manipulierte besondere Waffe oder voller Slot verhindern beide Gutschrifte
   if(tamper)s.reward.items.b[0].props.dmgMult=999;else r.coopCombatProgressLab.u_b.slot_0.maxSlots=0;e.stateJson=JSON.stringify(s);});
   const before=f.get();await assert.rejects(f.settlement.settle(req('a'),f.input));assert.deepEqual(f.get(),before);}
 });
+test('Unbekannten Kampfbefehl atomar abbrechen verhindert verspätete Ausführung',async()=>{
+ const f=serviceFixture(),started=await f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc});
+ const input={teamId:tid,battleId:started.battleId,revision:0,action:'attack',part:1},request=req('a','2'.repeat(32));
+ assert.deepEqual(await f.service.resolve(request,'act',input),{status:'cancelled'});
+ await assert.rejects(f.service.act(request,input),/abgebrochen/);assert.equal((await f.service.read(req('a'),tid)).revision,0);
+ assert.deepEqual(await f.service.resolve(request,'act',input),{status:'cancelled'});
+ await assert.rejects(f.service.resolve(request,'act',{...input,part:2}),/anders verwendet/);
+});
+test('Gleichzeitiger Zug und Abbruch liefern exklusiv einen Ausgang',async()=>{
+ for(let i=0;i<8;i++){
+  const f=serviceFixture(),started=await f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc});
+  const input={teamId:tid,battleId:started.battleId,revision:0,action:'attack',part:1},request=req('a','2'.repeat(32));
+  const actions=i%2?[f.service.act(request,input),f.service.resolve(request,'act',input)]:[f.service.resolve(request,'act',input),f.service.act(request,input)];
+  const results=await Promise.allSettled(actions),resolved=results[i%2?1:0].value,state=await f.service.read(req('a'),tid);
+  if(resolved.status==='cancelled'){assert.equal(state.revision,0);assert.equal(results[1].status,'rejected');}
+  else{assert.equal(resolved.status,'committed');assert.equal(resolved.result.revision,1);assert.equal(state.revision,1);assert.equal(results[0].status,'fulfilled');}
+ }
+});
+test('Auflösung findet festgeschriebenen Zug nach Teamablauf und blockiert falsche Sitzung',async()=>{
+ const f=serviceFixture(),started=await f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc});
+ const input={teamId:tid,battleId:started.battleId,revision:0,action:'attack',part:1},request=req('a','2'.repeat(32));
+ await f.service.act(request,input);f.mutate(r=>{r.coopAuthority.teams[tid].until=time-1;});
+ assert.equal((await f.service.resolve(request,'act',input)).status,'committed');
+ f.mutate(r=>{r.sessions.a.id='other';});await assert.rejects(f.service.resolve(request,'act',input),/sitzung/i);
+});
+test('Labor-HTTP und IndexedDB klären abgewiesenen Zug und blockieren spätes Replay',async()=>{
+ const f=serviceFixture();let handler;const server=createServer((req,res)=>handler(req,res));await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const origin=`http://127.0.0.1:${server.address().port}`,unused=async()=>{throw Error('unbenutzt');};
+ const service=Object.fromEntries(['create','join','leave','recoverOutcome','resolveOutcome','readActive'].map(k=>[k,unused]));handler=createEmulatorTeamHttpHandler({service,combatService:f.service,allowedOrigin:origin});
+ const transport=createTeamHttpClient({network:{sessionId:'aS',auth:{currentUser:{getIdToken:async()=> 'a'}}},identity:{check(){}},fetcher:(path,options)=>fetch(origin+path,options)});
+ const store=createSharedCombatCommandStore(new IDBFactory()),client=createSharedCombatClient({store,transport,crypto:webcrypto,getIdentity:()=>({account:'a',session:'aS',sessionTag:'a'.repeat(64)})});
+ try{const start=await client.begin('start',{teamId:tid,encounterId:enc});
+  // Heal bei vollem Leben wird serverseitig abgewiesen, bleibt aber lokal offen.
+  const input={teamId:tid,battleId:start.battleId,revision:0,action:'heal'};await assert.rejects(client.begin('act',input));
+  const pending=await store.read();assert.deepEqual(await client.resolve(),{status:'cancelled'});assert.equal(await store.read(),null);
+  await assert.rejects(transport.actLabCombat(pending.operationId,input));assert.equal((await client.read(tid)).revision,0);
+ }finally{await new Promise(resolve=>server.close(resolve));}
+});
+test('Verlorene Auflösungsantwort behält den lokalen Vorgang und wird idempotent geklärt',async()=>{
+ const f=serviceFixture();let lose=true;const store=createSharedCombatCommandStore(new IDBFactory());
+ const transport={startLabCombat:(op,input)=>f.service.start(req('a',op),input),actLabCombat:(op,input)=>f.service.act(req('a',op),input),readLabCombat:team=>f.service.read(req('a'),team),
+  resolveLabCombat:async(op,kind,input)=>{const r=await f.service.resolve(req('a',op),kind,input);if(lose)throw Error('Antwort verloren');return r;}};
+ const client=createSharedCombatClient({store,transport,crypto:webcrypto,getIdentity:()=>({account:'a',session:'aS',sessionTag:'a'.repeat(64)})});
+ const started=await client.begin('start',{teamId:tid,encounterId:enc});await assert.rejects(client.begin('act',{teamId:tid,battleId:started.battleId,revision:0,action:'heal'}));
+ const before=await store.read();await assert.rejects(client.resolve(),/verloren/);assert.deepEqual(await store.read(),before);lose=false;
+ assert.equal((await client.resolve()).status,'cancelled');assert.equal(await store.read(),null);
+});
+test('Auflösung eines ausgeführten Zuges bestätigt Beleg und löscht Vormerkung erst danach',async()=>{
+ const f=serviceFixture(),store=createSharedCombatCommandStore(new IDBFactory());let lose=true;
+ const transport={startLabCombat:(op,input)=>f.service.start(req('a',op),input),actLabCombat:async(op,input)=>{const r=await f.service.act(req('a',op),input);if(lose)throw Error('offline');return r;},readLabCombat:id=>f.service.read(req('a'),id),
+  resolveLabCombat:(op,kind,input)=>f.service.resolve(req('a',op),kind,input)};
+ const c=createSharedCombatClient({store,transport,crypto:webcrypto,getIdentity:()=>({account:'a',session:'aS',sessionTag:'a'.repeat(64)})});
+ const start=await c.begin('start',{teamId:tid,encounterId:enc});await assert.rejects(c.begin('act',{teamId:tid,battleId:start.battleId,revision:0,action:'attack',part:1}));
+ const result=await c.resolve();assert.equal(result.status,'committed');assert.equal(result.result.revision,1);assert.equal(await store.read(),null);assert.equal((await c.read(tid)).revision,1);
+});
+test('Unbestätigte Auflösung und Sitzungswechsel behalten die Vormerkung',async()=>{
+ let session='aS';const store=createSharedCombatCommandStore(new IDBFactory());const transport={startLabCombat:async()=>{throw Error('offline');},actLabCombat:async()=>{},readLabCombat:async()=>{},resolveLabCombat:async()=>({status:'committed',result:{battleId:'c'.repeat(32),revision:4,status:'active'}})};
+ const c=createSharedCombatClient({store,transport,crypto:webcrypto,getIdentity:()=>({account:'a',session,sessionTag:'a'.repeat(64)})});
+ await assert.rejects(c.begin('start',{teamId:tid,encounterId:enc}));const before=await store.read();await assert.rejects(c.resolve(),/nicht bestätigt/);assert.deepEqual(await store.read(),before);
+ session='new';await assert.rejects(c.resolve(),/Wiederherstellung/);assert.deepEqual(await store.read(),before);
+});

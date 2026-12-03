@@ -3044,6 +3044,25 @@
             if (!closed) render();
           }
         }
+        async function resolve() {
+          if (busy || refreshing || !uncertain || !valid() || typeof options.onResolve !== "function") return;
+          busy = true;
+          error = "";
+          render();
+          const previous = state.revision;
+          try {
+            const answer = await options.onResolve();
+            if (!valid() || !object(answer) || !["cancelled", "committed"].includes(answer.outcome)) throw Error("Kampfauflösung ungültig.");
+            accept(answer.state, previous + (answer.outcome === "committed" ? 1 : 0));
+            uncertain = false;
+          } catch (e) {
+            uncertain = true;
+            error = "KAMPFZUG UNGEKLÄRT – WIEDERHERSTELLUNG ERFORDERLICH";
+          } finally {
+            busy = false;
+            if (!closed) render();
+          }
+        }
         function render() {
           overlay.replaceChildren();
           const box = node("div", "", "max-w-2xl mx-auto border-2 border-green-500 p-4 bg-black");
@@ -3070,14 +3089,17 @@
           ["KOPF", "KÖRPER", "BEINE"].forEach((label, i) => button(controls, label, () => perform("attack", i), disabled || noAmmo));
           button(controls, "HEILEN", () => perform("heal"), disabled || noHeal);
           button(controls, "FLUCHT", () => perform("flee"), disabled);
-          if (uncertain) button(controls, "VORGANG ERNEUT PRÜFEN", () => perform(void 0, void 0, true), !valid() || busy || refreshing);
+          if (uncertain) {
+            button(controls, "VORGANG ERNEUT PRÜFEN", () => perform(void 0, void 0, true), !valid() || busy || refreshing);
+            if (typeof options.onResolve === "function") button(controls, "VORGANG SICHER KLÄREN", resolve, !valid() || busy || refreshing);
+          }
           button(controls, "SCHLIESSEN", () => {
             if (!busy && !refreshing && !uncertain && valid() && options.canClose() === true) handle.close();
           }, busy || refreshing || uncertain || !valid());
         }
         const handle = Object.freeze({
           update(next) {
-            if (!valid() || busy) throw Error("Kampfansicht nicht bereit.");
+            if (!valid() || busy || uncertain) throw Error("Kampfansicht nicht bereit.");
             accept(next, state.revision);
             render();
           },
