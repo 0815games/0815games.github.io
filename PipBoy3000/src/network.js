@@ -88,6 +88,9 @@ const Network = window.Network = {
     pendingSaveMeta: new Map(),
     saveRevision: 0,
     saveOutcomes: new Map(),
+    // Nur dieser JS-Kontext: bekannte Aktivitäten desselben Account-Slots
+    // bleiben über Loginwechsel hinweg sichtbar. Kein dauerhafter Serverlock.
+    saveSlotActivity: new Map(),
 
     config: {
         apiKey: "AIzaSyCgSK4nJ3QOVMBd7m9RSmURflSRWN4ejBY",
@@ -323,6 +326,10 @@ const Network = window.Network = {
         const uid = this.myId, session = this.sessionId;
         const key = JSON.stringify([uid, session, String(slotIndex)]);
         const seq = ++this.saveRevision;
+        const slotKey = JSON.stringify([uid, String(slotIndex)]);
+        const activity = this.saveSlotActivity.get(slotKey) || {started:0, sessions:new Map(), confirmed:new Map()};
+        activity.started = seq; activity.sessions.set(session, seq); this.saveSlotActivity.set(slotKey, activity);
+        const slotOverlaps = [...this.pendingSaveMeta.values()].some(meta => meta.slotKey === slotKey);
         const outcome = this.saveOutcomes.get(key) || {started:0,ok:0,failed:0};
         outcome.started = seq; this.saveOutcomes.set(key, outcome);
         // Überlappende Saves können in anderer Reihenfolge ankommen. Die
@@ -345,10 +352,11 @@ const Network = window.Network = {
         try { operation = this.db.ref(`saves/${uid}/${slotIndex}`).set(saveObj); }
         catch (e) { outcome.failed = Math.max(outcome.failed,seq); throw e; }
         this.pendingSaves.add(operation);
-        this.pendingSaveMeta.set(operation, {key,seq});
+        this.pendingSaveMeta.set(operation, {key,slotKey,session,seq});
         operation.then(() => {
             outcome.ok = Math.max(outcome.ok,seq);
             outcome.saved = Math.max(outcome.saved || 0,seq);
+            if (!slotOverlaps) activity.confirmed.set(session, Math.max(activity.confirmed.get(session) || 0, seq));
             if (protection !== undefined && window.CoopSaveGuard)
                 window.CoopSaveGuard.noteConfirmed(protection, slotIndex, gameState, seq);
             // Nur ein bestätigter Save des noch aktiven Charakters darf die
@@ -379,13 +387,28 @@ const Network = window.Network = {
         const uid = this.myId, session = this.sessionId;
         const key = JSON.stringify([uid, session, String(slotIndex)]);
         const outcome = this.saveOutcomes.get(key) || {started:0,ok:0,failed:0};
+        const slotKey = JSON.stringify([uid, String(slotIndex)]);
+        const activity = this.saveSlotActivity.get(slotKey);
+        const slotRevision = activity ? activity.started : 0;
         const revision = outcome.started;
-        const pending = [...this.pendingSaveMeta.entries()].filter(([,meta]) => meta.key === key).map(([promise]) => promise);
+        const pendingEntries = [...this.pendingSaveMeta.entries()].filter(([,meta]) => meta.slotKey === slotKey);
+        if (pendingEntries.some(([,meta]) => meta.session !== session))
+            throw new Error('Ältere Sitzung hat einen offenen Slotvorgang.');
+        const pending = pendingEntries.map(([promise]) => promise);
         await Promise.allSettled(pending);
         if (!this.active || this.myId !== uid || this.sessionId !== session || !this.auth.currentUser || this.auth.currentUser.uid !== uid)
             throw new Error('Sitzung während des Speicherns geändert.');
-        if ((this.saveOutcomes.get(key) || outcome).started !== revision)
+        if ((this.saveOutcomes.get(key) || outcome).started !== revision ||
+            (this.saveSlotActivity.get(slotKey)?.started || 0) !== slotRevision)
             throw new Error('Während der Speicherprüfung wurde erneut gespeichert.');
+        // Frühere Sitzungen in diesem Tab dürfen nicht durch einen bloßen
+        // Loginwechsel unsichtbar werden. Ein späterer isolierter Save der
+        // aktuellen Sitzung ist nötig; er ersetzt kein authentisches Neuladen.
+        if (activity) {
+            const foreign = Math.max(0,...[...activity.sessions].filter(([id]) => id !== session).map(([,seq]) => seq));
+            if (foreign && (activity.confirmed.get(session) || 0) <= foreign)
+                throw new Error('Slotvorgang einer anderen Sitzung benötigt einen späteren bestätigten Save.');
+        }
         if (outcome.failed > outcome.ok) throw new Error('Cloud-Speicherung nicht bestätigt. Bitte erneut speichern.');
         // Eine bestätigte Löschung ist kein bestätigter Charakterstand: Der
         // Gastbeitritt darf einen gelöschten Slot nicht wiederherstellen.
@@ -406,6 +429,9 @@ const Network = window.Network = {
         const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
         const key = JSON.stringify([uid, session, String(slotIndex)]);
         const seq = ++this.saveRevision;
+        const slotKey = JSON.stringify([uid, String(slotIndex)]);
+        const activity = this.saveSlotActivity.get(slotKey) || {started:0, sessions:new Map(), confirmed:new Map()};
+        activity.started = seq; activity.sessions.set(session, seq); this.saveSlotActivity.set(slotKey, activity);
         const outcome = this.saveOutcomes.get(key) || {started:0,ok:0,failed:0};
         outcome.started = seq; outcome.needsSaveAfter = seq; this.saveOutcomes.set(key, outcome);
         const operation = (async () => {
@@ -428,7 +454,7 @@ const Network = window.Network = {
             }
         })();
         this.pendingSaves.add(operation);
-        this.pendingSaveMeta.set(operation, {key,seq,kind:'delete'});
+        this.pendingSaveMeta.set(operation, {key,slotKey,session,seq,kind:'delete'});
         operation.then(() => {
             outcome.ok = Math.max(outcome.ok,seq);
         }, () => { outcome.failed = Math.max(outcome.failed,seq); })

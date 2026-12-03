@@ -516,6 +516,9 @@
     pendingSaveMeta: /* @__PURE__ */ new Map(),
     saveRevision: 0,
     saveOutcomes: /* @__PURE__ */ new Map(),
+    // Nur dieser JS-Kontext: bekannte Aktivitäten desselben Account-Slots
+    // bleiben über Loginwechsel hinweg sichtbar. Kein dauerhafter Serverlock.
+    saveSlotActivity: /* @__PURE__ */ new Map(),
     config: {
       apiKey: "AIzaSyCgSK4nJ3QOVMBd7m9RSmURflSRWN4ejBY",
       authDomain: "pipboy-rpg.firebaseapp.com",
@@ -717,6 +720,12 @@
       const uid = this.myId, session = this.sessionId;
       const key = JSON.stringify([uid, session, String(slotIndex)]);
       const seq = ++this.saveRevision;
+      const slotKey = JSON.stringify([uid, String(slotIndex)]);
+      const activity = this.saveSlotActivity.get(slotKey) || { started: 0, sessions: /* @__PURE__ */ new Map(), confirmed: /* @__PURE__ */ new Map() };
+      activity.started = seq;
+      activity.sessions.set(session, seq);
+      this.saveSlotActivity.set(slotKey, activity);
+      const slotOverlaps = [...this.pendingSaveMeta.values()].some((meta) => meta.slotKey === slotKey);
       const outcome = this.saveOutcomes.get(key) || { started: 0, ok: 0, failed: 0 };
       outcome.started = seq;
       this.saveOutcomes.set(key, outcome);
@@ -741,10 +750,11 @@
         throw e;
       }
       this.pendingSaves.add(operation);
-      this.pendingSaveMeta.set(operation, { key, seq });
+      this.pendingSaveMeta.set(operation, { key, slotKey, session, seq });
       operation.then(() => {
         outcome.ok = Math.max(outcome.ok, seq);
         outcome.saved = Math.max(outcome.saved || 0, seq);
+        if (!slotOverlaps) activity.confirmed.set(session, Math.max(activity.confirmed.get(session) || 0, seq));
         if (protection !== void 0 && window.CoopSaveGuard)
           window.CoopSaveGuard.noteConfirmed(protection, slotIndex, gameState, seq);
         const state = window.Game && window.Game.state;
@@ -772,13 +782,24 @@
       const uid = this.myId, session = this.sessionId;
       const key = JSON.stringify([uid, session, String(slotIndex)]);
       const outcome = this.saveOutcomes.get(key) || { started: 0, ok: 0, failed: 0 };
+      const slotKey = JSON.stringify([uid, String(slotIndex)]);
+      const activity = this.saveSlotActivity.get(slotKey);
+      const slotRevision = activity ? activity.started : 0;
       const revision = outcome.started;
-      const pending = [...this.pendingSaveMeta.entries()].filter(([, meta]) => meta.key === key).map(([promise]) => promise);
+      const pendingEntries = [...this.pendingSaveMeta.entries()].filter(([, meta]) => meta.slotKey === slotKey);
+      if (pendingEntries.some(([, meta]) => meta.session !== session))
+        throw new Error("Ältere Sitzung hat einen offenen Slotvorgang.");
+      const pending = pendingEntries.map(([promise]) => promise);
       await Promise.allSettled(pending);
       if (!this.active || this.myId !== uid || this.sessionId !== session || !this.auth.currentUser || this.auth.currentUser.uid !== uid)
         throw new Error("Sitzung während des Speicherns geändert.");
-      if ((this.saveOutcomes.get(key) || outcome).started !== revision)
+      if ((this.saveOutcomes.get(key) || outcome).started !== revision || (this.saveSlotActivity.get(slotKey)?.started || 0) !== slotRevision)
         throw new Error("Während der Speicherprüfung wurde erneut gespeichert.");
+      if (activity) {
+        const foreign = Math.max(0, ...[...activity.sessions].filter(([id]) => id !== session).map(([, seq]) => seq));
+        if (foreign && (activity.confirmed.get(session) || 0) <= foreign)
+          throw new Error("Slotvorgang einer anderen Sitzung benötigt einen späteren bestätigten Save.");
+      }
       if (outcome.failed > outcome.ok) throw new Error("Cloud-Speicherung nicht bestätigt. Bitte erneut speichern.");
       if ((outcome.needsSaveAfter || 0) >= (outcome.saved || 0) && outcome.needsSaveAfter)
         throw new Error("Slot wurde gelöscht oder die Löschung war gleichzeitig aktiv.");
@@ -796,6 +817,11 @@
       const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
       const key = JSON.stringify([uid, session, String(slotIndex)]);
       const seq = ++this.saveRevision;
+      const slotKey = JSON.stringify([uid, String(slotIndex)]);
+      const activity = this.saveSlotActivity.get(slotKey) || { started: 0, sessions: /* @__PURE__ */ new Map(), confirmed: /* @__PURE__ */ new Map() };
+      activity.started = seq;
+      activity.sessions.set(session, seq);
+      this.saveSlotActivity.set(slotKey, activity);
       const outcome = this.saveOutcomes.get(key) || { started: 0, ok: 0, failed: 0 };
       outcome.started = seq;
       outcome.needsSaveAfter = seq;
@@ -820,7 +846,7 @@
         }
       })();
       this.pendingSaves.add(operation);
-      this.pendingSaveMeta.set(operation, { key, seq, kind: "delete" });
+      this.pendingSaveMeta.set(operation, { key, slotKey, session, seq, kind: "delete" });
       operation.then(() => {
         outcome.ok = Math.max(outcome.ok, seq);
       }, () => {

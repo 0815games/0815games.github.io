@@ -90,3 +90,31 @@ test('Parallele Saves auf unterschiedlichen Slots blockieren sich nicht',async()
  const {n,writes}=setup(),a=n.saveToSlot(0,{xp:1}),b=n.saveToSlot(1,{xp:2});writes[1].resolve();writes[0].resolve();await Promise.all([a,b]);
  await n.flushSavesForSlot(0);await n.flushSavesForSlot(1);
 });
+test('Offener Save alter Sitzung blockiert neue Sitzung, auch wenn diese schon gespeichert hat',async()=>{
+ const {n,writes}=setup(),old=n.saveToSlot(0,{xp:1});n.sessionId='B';
+ const fresh=n.saveToSlot(0,{xp:2});writes[1].resolve();await fresh;await tick();
+ await assert.rejects(n.flushSavesForSlot(0),/Ältere Sitzung/);
+ writes[0].resolve();await old;await tick();await assert.rejects(n.flushSavesForSlot(0),/anderen Sitzung/);
+ const repair=n.saveToSlot(0,{xp:2});writes[2].resolve();await repair;await n.flushSavesForSlot(0);
+});
+test('Alte abgeschlossene Löschung bleibt auch nach Sitzungswechsel relevant',async()=>{
+ const {n,writes}=setup(),read=deferred();n.db.ref=path=>({once:()=>read.promise,set(value){const d=deferred();writes.push({path,value,...d});return d.promise;}});
+ const deletion=n.deleteSlot(0);read.resolve({val:()=>null});await tick();writes[0].resolve();await deletion;await tick();
+ n.sessionId='B';await assert.rejects(n.flushSavesForSlot(0),/anderen Sitzung/);
+ const repair=n.saveToSlot(0,{playerName:'Ada'});writes[1].resolve();await repair;await n.flushSavesForSlot(0);
+});
+test('Fehlerhafter alter Save verschwindet nicht allein durch Sitzungswechsel',async()=>{
+ const {n,writes}=setup(),old=n.saveToSlot(0,{xp:1});writes[0].reject(Error('offline'));await assert.rejects(old);await tick();
+ n.sessionId='B';await assert.rejects(n.flushSavesForSlot(0),/anderen Sitzung/);
+ const repair=n.saveToSlot(0,{xp:2});writes[1].resolve();await repair;await n.flushSavesForSlot(0);
+});
+test('Aktivität eines anderen Accounts oder Slots blockiert nicht',async()=>{
+ const {n,writes}=setup(),old=n.saveToSlot(0,{xp:1});n.sessionId='B';
+ await n.flushSavesForSlot(1);n.myId='bob';n.auth.currentUser.uid='bob';await n.flushSavesForSlot(0);
+ writes[0].resolve();await old;
+});
+test('Sitzungswechsel während laufender Barriere verhindert Freigabe und verdeckt alten Save nicht',async()=>{
+ const {n,writes}=setup(),old=n.saveToSlot(0,{xp:1}),barrier=n.flushSavesForSlot(0);n.sessionId='B';
+ const rejected=assert.rejects(barrier,/Sitzung/);writes[0].resolve();await old;await rejected;await tick();
+ await assert.rejects(n.flushSavesForSlot(0),/anderen Sitzung/);
+});

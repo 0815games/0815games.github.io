@@ -408,8 +408,13 @@ Speicherpfade gesperrt sein. Der Cloud-Adapter enthält eine experimentelle
 abgeschlossene Fehler je Account, Sitzung und Slot verfolgt. Ein gelöschter
 Slot oder überlappende Saves (auch mit Löschung) erfüllen die Barriere nicht;
 dafür braucht es einen späteren bestätigten, nicht überlappenden Save. Die
-Barriere schützt nur ihr bekannt gewordene Vorgänge dieser Sitzung und dieses
-Tabs; sie beweist keine geräteübergreifende Reihenfolge oder Serverexklusivität. Bei
+Barriere erfasst bekannte Vorgänge desselben Account-Slots auch bei einem
+Sitzungswechsel im selben JS-Kontext: Solange eine ältere Sitzung noch einen
+Vorgang offen hat, wird verweigert; danach ist ein späterer isolierter,
+bestätigter Save der aktuellen Sitzung erforderlich. Dieser ist kein Beweis,
+dass sein Inhalt frisch geladen oder autorisiert ist. Reload, andere Tabs und
+Geräte verlieren bzw. umgehen diese In-Memory-Koordination; sie beweist keine
+geräteübergreifende Reihenfolge oder Serverexklusivität. Bei
 Sitzungswechsel nach dem Lesen wird der Tombstone nicht mehr geschrieben.
 Sie setzt voraus, dass der
 Aufrufer neue Spielaktionen und Speicheroperationen während des Übergangs

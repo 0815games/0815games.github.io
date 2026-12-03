@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [SPEICHERSCHUTZ] Bekannte Slotvorgänge bleiben bei erneutem Login im selben Tab für die Eintrittsbarriere sichtbar; ein offener Vorgang der alten Sitzung verhindert Freigabe. Kein Schutz gegen Reload oder andere Geräte.
 - [SPEICHERSCHUTZ] Die Cloud-Eintrittsbarriere verweigert nach überlappenden Saves die Freigabe bis zu einem späteren isolierten, bestätigten Save. Schutz nur für bekannte Vorgänge im selben Tab und derselben Sitzung.
 - [SAVE-LABOR] Gastmarker mit lokaler Revision und Savejournal atomar verbunden; Reload und Konkurrenz modelliert. Keine produktive Weltwechsel-/Bootintegration oder Gerätefreigabe.
 - [SAVE-LABOR] Lokale Revision und Save-Vorgang gemeinsam atomar vorgemerkt und testweise mit der Gast-Heimatprojektion und dem serverseitigen Journal verbunden; kein echter Savepfad.
