@@ -687,7 +687,11 @@ schützt weder andere Schreibwege noch bereits beschädigte Daten. Ein davon
 getrennter Emulator-REST-Adapter verwendet vollständiges UTF-8 und ETag-CAS
 statt SDK-WebSocket-Roottransaktionen; Loopback und Demo-Projekt sind zwingend.
 Ein HTTP-Loopback-Test prüft Unicode, konkurrierende Updates und Antwortverlust;
-der Auth-/RTDB-Emulatortest prüft vollständige Zeichenfolge und Hash. Der
+der Auth-/RTDB-Emulatortest prüft vollständige Zeichenfolge und Hash. Ein
+separates Emulator-Slotbackend verbindet REST-CAS mit Token- und Sitzungsprüfung,
+Slotdiensten und Labor-HTTP. Ein Integrationstest verbindet HTTP, Slotjournal,
+Antwortverlust, Sitzungswechsel und Recovery; ein Emulatorfall prüft die echte
+Firebase-Emulator-Anmeldung und die Übernahme eines Unicode-Slots über HTTP. Der
 bisherige SDK-Adapter behält seine Schutzsperre. Der REST-Adapter ist kein
 Produktionsdienst: Root-CAS kopiert weiterhin die gesamte Datenbank, die
 Emulator-Adminberechtigung ist nicht produktiv nutzbar, und ein verlustfreies

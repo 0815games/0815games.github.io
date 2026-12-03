@@ -17,6 +17,7 @@ import {createTeamHttpClient} from '../../src/multiplayer/team-http-client.mjs';
 import {fingerprintSlotSnapshot,createSaveSlotAdmissionService} from '../../src/multiplayer/save-slot-admission-service.mjs';
 import {createLockedGuestSaveService} from '../../src/multiplayer/locked-guest-save-service.mjs';
 import {createSlotEmulatorRest} from '../slot-emulator-rest.mjs';
+import {createRestEmulatorSlotBackend} from '../slot-emulator-rest-backend.mjs';
 
 const projectId='demo-pipboy';
 const config={apiKey:'demo-key',authDomain:'demo-pipboy.firebaseapp.com',projectId};
@@ -128,6 +129,20 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
                 const restResult=await deadline(directSave.write(request(hostToken,sessionHost,'b'.repeat(32)),{slot:2,lockId:restLock,expectedDigest:restDigest,guest:unicode}));
                 const restSaved=(await deadline(rest.readSnapshot())).saves[hostId]['2'];
                 assert.equal(restSaved.inventory[0].note,unicode.inventory[0].note);assert.equal(fingerprintSlotSnapshot(restSaved),restResult.digest);
+                // Derselbe REST-CAS-Adapter hinter authentifiziertem Labor-HTTP.
+                // Der vorangegangene SDK-Adapter behält seine Unicode-Sperre.
+                const restSlots=createRestEmulatorSlotBackend({origin:'http://127.0.0.1:9000',projectId,auth:admin});
+                handle=createEmulatorTeamHttpHandler({service:backend,positionService:backend.position,sectorService:backend.sector,saveService:backend.save,
+                    slotService:restSlots,allowedOrigin:origin,slotMaxBytes:1024*1024+8192});
+                const readInput={slot:2,lockId:restLock,expectedDigest:restResult.digest};
+                assert.equal((await deadline(hostHttp.readLabSlot(readInput))).save.inventory[0].note,unicode.inventory[0].note);
+                await assert.rejects(guestHttp.readLabSlot(readInput),/unbestätigt/);
+                const newSession='hostSessionNew';
+                await deadline(rest.transact(root=>{root.sessions[hostId].id=newSession;return root;}));
+                await assert.rejects(hostHttp.readLabSlot(readInput),/unbestätigt/);
+                const newHost=client(hostAuth,newSession);
+                const adopted=await deadline(newHost.adoptLabSlot('c'.repeat(32),{slot:2,lockId:restLock,fromSession:sessionHost,expectedDigest:restResult.digest,pending:null}));
+                assert.equal(adopted.status,'adopted');assert.equal((await deadline(newHost.readLabSlot(readInput))).save.inventory[0].note,unicode.inventory[0].note);
 
                 // checkRevoked=true muss gesperrte Benutzer auch für einen vorher
                 // gültigen Token abweisen, bevor weitere Aktionen gestartet werden.
