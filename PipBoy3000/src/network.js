@@ -325,10 +325,15 @@ const Network = window.Network = {
         const seq = ++this.saveRevision;
         const outcome = this.saveOutcomes.get(key) || {started:0,ok:0,failed:0};
         outcome.started = seq; this.saveOutcomes.set(key, outcome);
-        // Eine Löschung kann vor ihrem eigentlichen Schreiben asynchron lesen.
-        // Ein gleichzeitig gestarteter Save beweist daher keinen Endzustand.
-        if ([...this.pendingSaveMeta.values()].some(meta => meta.key === key && meta.kind === 'delete'))
-            outcome.needsSaveAfter = seq;
+        // Überlappende Saves können in anderer Reihenfolge ankommen. Die
+        // Bestätigung des neueren Vorgangs beweist dann keinen finalen Stand.
+        // Nach jeder Überlappung verlangt die Eintrittsbarriere einen weiteren
+        // bestätigten Save, der erst nach Abschluss aller älteren gestartet wurde.
+        const overlapping = [...this.pendingSaveMeta.values()].filter(meta => meta.key === key);
+        if (overlapping.length) outcome.needsOrderedSaveAfter = seq;
+        // Löschungen lesen vor ihrem Schreiben asynchron und benötigen dieselbe
+        // konservative Nachspeicherung, mit eigener Fehlermeldung.
+        if (overlapping.some(meta => meta.kind === 'delete')) outcome.needsSaveAfter = seq;
         let saveObj;
         try {
             saveObj = JSON.parse(JSON.stringify(gameState));
@@ -386,6 +391,8 @@ const Network = window.Network = {
         // Gastbeitritt darf einen gelöschten Slot nicht wiederherstellen.
         if ((outcome.needsSaveAfter || 0) >= (outcome.saved || 0) && outcome.needsSaveAfter)
             throw new Error('Slot wurde gelöscht oder die Löschung war gleichzeitig aktiv.');
+        if ((outcome.needsOrderedSaveAfter || 0) >= (outcome.saved || 0) && outcome.needsOrderedSaveAfter)
+            throw new Error('Überlappende Cloud-Saves: späteren bestätigten Save abwarten.');
     },
 
     // Auch Löschvorgänge gehören in die Slot-Barriere. Sie beginnen mit einem

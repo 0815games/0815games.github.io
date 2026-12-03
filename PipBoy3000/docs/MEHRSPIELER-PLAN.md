@@ -406,8 +406,10 @@ keine Einbindung: Während des Übergangs müssen alle Spielaktionen und anderen
 Speicherpfade gesperrt sein. Der Cloud-Adapter enthält eine experimentelle
 `flushSavesForSlot`-Barriere, die offene Schreib- und Löschvorgänge und
 abgeschlossene Fehler je Account, Sitzung und Slot verfolgt. Ein gelöschter
-Slot oder ein mit einer Löschung überlappender Save erfüllt die Barriere nicht;
-dafür braucht es einen späteren bestätigten, nicht überlappenden Save. Bei
+Slot oder überlappende Saves (auch mit Löschung) erfüllen die Barriere nicht;
+dafür braucht es einen späteren bestätigten, nicht überlappenden Save. Die
+Barriere schützt nur ihr bekannt gewordene Vorgänge dieser Sitzung und dieses
+Tabs; sie beweist keine geräteübergreifende Reihenfolge oder Serverexklusivität. Bei
 Sitzungswechsel nach dem Lesen wird der Tombstone nicht mehr geschrieben.
 Sie setzt voraus, dass der
 Aufrufer neue Spielaktionen und Speicheroperationen während des Übergangs

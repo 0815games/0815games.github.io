@@ -27,7 +27,8 @@ test('Schon abgeschlossener Fehler bleibt bis zu späterer Bestätigung sichtbar
 test('Neuer Schreibvorgang während Barriere führt zu Abbruch',async()=>{
  const {n,writes}=setup();const p=n.saveToSlot(0,{xp:1});const barrier=n.flushSavesForSlot(0);
  const next=n.saveToSlot(0,{xp:2});writes[0].resolve();await p;
- await assert.rejects(barrier,/erneut gespeichert/);writes[1].resolve();await next;await n.flushSavesForSlot(0);
+ await assert.rejects(barrier,/erneut gespeichert/);writes[1].resolve();await next;await tick();
+ await assert.rejects(n.flushSavesForSlot(0),/Überlappende/);const repair=n.saveToSlot(0,{xp:2});writes[2].resolve();await repair;await n.flushSavesForSlot(0);
 });
 test('Sitzungswechsel und anderer Account verhindern eine erfolgreiche Barriere',async()=>{
  const {n,writes}=setup();const p=n.saveToSlot(0,{xp:1});const barrier=n.flushSavesForSlot(0);
@@ -71,4 +72,21 @@ test('Überlappende Löschung und Save benötigen einen späteren, nicht überla
 test('Löschfehler bleibt in der Barriere sichtbar',async()=>{
  const {n}=setup(); n.db.ref=()=>({once:async()=>{throw Error('offline');}});
  await assert.rejects(n.deleteSlot(0),/offline/); await assert.rejects(n.flushSavesForSlot(0),/nicht bestätigt/);
+});
+
+test('Später bestätigter alter Save verhindert Freigabe bis zu einem isolierten Folge-Save',async()=>{
+ const {n,writes}=setup();const old=n.saveToSlot(0,{xp:1}),newer=n.saveToSlot(0,{xp:2});
+ writes[1].resolve();await newer;writes[0].resolve();await old;await tick();
+ await assert.rejects(n.flushSavesForSlot(0),/Überlappende/);
+ const repair=n.saveToSlot(0,{xp:2});writes[2].resolve();await repair;await n.flushSavesForSlot(0);
+});
+test('Fehlgeschlagener isolierter Folge-Save beseitigt die Überlappung nicht',async()=>{
+ const {n,writes}=setup();const a=n.saveToSlot(0,{xp:1}),b=n.saveToSlot(0,{xp:2});writes[0].resolve();writes[1].resolve();await Promise.all([a,b]);await tick();
+ const repair=n.saveToSlot(0,{xp:3});writes[2].reject(Error('offline'));await assert.rejects(repair,/offline/);await tick();
+ await assert.rejects(n.flushSavesForSlot(0),/nicht bestätigt/);
+ const retry=n.saveToSlot(0,{xp:3});writes[3].resolve();await retry;await n.flushSavesForSlot(0);
+});
+test('Parallele Saves auf unterschiedlichen Slots blockieren sich nicht',async()=>{
+ const {n,writes}=setup(),a=n.saveToSlot(0,{xp:1}),b=n.saveToSlot(1,{xp:2});writes[1].resolve();writes[0].resolve();await Promise.all([a,b]);
+ await n.flushSavesForSlot(0);await n.flushSavesForSlot(1);
 });
