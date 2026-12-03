@@ -720,8 +720,9 @@
       const outcome = this.saveOutcomes.get(key) || { started: 0, ok: 0, failed: 0 };
       outcome.started = seq;
       this.saveOutcomes.set(key, outcome);
-      if ([...this.pendingSaveMeta.values()].some((meta) => meta.key === key && meta.kind === "delete"))
-        outcome.needsSaveAfter = seq;
+      const overlapping = [...this.pendingSaveMeta.values()].filter((meta) => meta.key === key);
+      if (overlapping.length) outcome.needsOrderedSaveAfter = seq;
+      if (overlapping.some((meta) => meta.kind === "delete")) outcome.needsSaveAfter = seq;
       let saveObj;
       try {
         saveObj = JSON.parse(JSON.stringify(gameState));
@@ -781,6 +782,8 @@
       if (outcome.failed > outcome.ok) throw new Error("Cloud-Speicherung nicht bestätigt. Bitte erneut speichern.");
       if ((outcome.needsSaveAfter || 0) >= (outcome.saved || 0) && outcome.needsSaveAfter)
         throw new Error("Slot wurde gelöscht oder die Löschung war gleichzeitig aktiv.");
+      if ((outcome.needsOrderedSaveAfter || 0) >= (outcome.saved || 0) && outcome.needsOrderedSaveAfter)
+        throw new Error("Überlappende Cloud-Saves: späteren bestätigten Save abwarten.");
     },
     // Auch Löschvorgänge gehören in die Slot-Barriere. Sie beginnen mit einem
     // asynchronen Lesen und könnten sonst nach flushSavesForSlot noch schreiben.
