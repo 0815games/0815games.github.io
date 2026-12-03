@@ -29,8 +29,14 @@ function validGuest(x,slot){
   validJson(x)&&new TextEncoder().encode(JSON.stringify(x)).length<=1024*1024;}catch{return false;}
 }
 function markerValid(m){return fields(m,'account,session,sessionTag,slot,lockId,digest,phase')&&key(m.account)&&key(m.session)&&hash(m.sessionTag)&&
- Number.isInteger(m.slot)&&m.slot>=0&&m.slot<=4&&id(m.lockId)&&hash(m.digest)&&['entering','active','released'].includes(m.phase);}
+ Number.isInteger(m.slot)&&m.slot>=0&&m.slot<=4&&id(m.lockId)&&hash(m.digest)&&['entering','active','released','aborted'].includes(m.phase);}
 function pendingValid(p,m){
+ if(p?.kind==='boundary'){
+  if(!fields(p,'kind,operationId,input,targetSession,targetSessionTag')||!id(p.operationId)||!key(p.targetSession)||!hash(p.targetSessionTag)||
+   p.targetSession===m.session||!fields(p.input,'kind,slot,lockId,fromSession,expectedDigest,oldOperationId')||
+   p.input.slot!==m.slot||p.input.lockId!==m.lockId||p.input.fromSession!==m.session||p.input.expectedDigest!==m.digest||!id(p.input.oldOperationId))return false;
+  return p.input.kind==='acquire'?m.phase==='entering'&&p.input.oldOperationId===m.lockId:p.input.kind==='release'&&m.phase==='active';
+ }
  if(p?.kind==='adopt'){
   if(!fields(p,'kind,operationId,input,targetSession,targetSessionTag')||!id(p.operationId)||!key(p.targetSession)||!hash(p.targetSessionTag)||
    p.targetSession===m.session||m.phase!=='active'||!fields(p.input,'slot,lockId,fromSession,pending')||p.input.slot!==m.slot||
@@ -67,9 +73,9 @@ export function createGuestSlotJournalStore(indexedDB){
   if(root.epoch===Number.MAX_SAFE_INTEGER)throw Error('Slotjournal erschöpft.');const next=fn(root);next.epoch++;return next;
  })});
 }
-export function createGuestSlotJournal({store,getIdentity,acquire,write,resolveWrite,release,adopt,crypto=globalThis.crypto}){
+export function createGuestSlotJournal({store,getIdentity,acquire,write,resolveWrite,release,adopt,recoverBoundary,crypto=globalThis.crypto}){
  if(!store||typeof store.read!=='function'||typeof store.update!=='function'||[getIdentity,acquire,write,resolveWrite,release].some(f=>typeof f!=='function')||
-  (adopt!==undefined&&typeof adopt!=='function')||!crypto||typeof crypto.getRandomValues!=='function')throw Error('Slotjournal unvollständig.');
+  (adopt!==undefined&&typeof adopt!=='function')||(recoverBoundary!==undefined&&typeof recoverBoundary!=='function')||!crypto||typeof crypto.getRandomValues!=='function')throw Error('Slotjournal unvollständig.');
  const identity=()=>{const a=getIdentity();if(!obj(a)||!key(a.account)||!key(a.session)||!hash(a.sessionTag))throw Error('Sitzung nicht bestätigt.');return {account:a.account,session:a.session,sessionTag:a.sessionTag};};
  const current=a=>{if(!eq(identity(),a))throw Error('Sitzung geändert.');};
  const read=async a=>{const r=await store.read();current(a);if(!validRoot(r))throw Error('Slotjournal beschädigt.');
@@ -100,6 +106,17 @@ export function createGuestSlotJournal({store,getIdentity,acquire,write,resolveW
   },
   async beginWrite(guest){return prepare(identity(),'write',guest);},
   async beginRelease(){return prepare(identity(),'release');},
+  async beginBoundaryRecovery(){
+   const a=identity();if(typeof recoverBoundary!=='function')throw Error('Grenz-Recovery nicht verfügbar.');const op=random();
+   await store.update(r=>{
+    const m=r.marker,p=r.pending;
+    if(!validRoot(r)||!m||m.account!==a.account||m.session===a.session||!p||!['acquire','release'].includes(p.kind))
+     throw Error('Grenzvorgang nicht übernehmbar.');
+    r.pending={kind:'boundary',operationId:op,targetSession:a.session,targetSessionTag:a.sessionTag,
+     input:{kind:p.kind,slot:m.slot,lockId:m.lockId,fromSession:m.session,expectedDigest:m.digest,oldOperationId:p.operationId}};
+    return r;
+   });current(a);return op;
+  },
   async beginAdoption(){
    const a=identity();if(typeof adopt!=='function')throw Error('Slotübernahme nicht verfügbar.');const op=random();
    await store.update(r=>{
@@ -117,10 +134,10 @@ export function createGuestSlotJournal({store,getIdentity,acquire,write,resolveW
  });
  async function execute(resolveOnly){
   const a=identity(),r=await read(a),m=r.marker,p=r.pending;
-  if(!p||!(p.kind==='adopt'?m&&m.account===a.account&&p.targetSession===a.session&&p.targetSessionTag===a.sessionTag:owner(a,m)))
+  if(!p||!(['adopt','boundary'].includes(p.kind)?m&&m.account===a.account&&p.targetSession===a.session&&p.targetSessionTag===a.sessionTag:owner(a,m)))
    throw Error('Kein passender Slotvorgang.');
   if(resolveOnly&&p.kind!=='write')throw Error('Nur Gast-Saves sind abschließbar.');
-  const fn=resolveOnly?resolveWrite:p.kind==='acquire'?acquire:p.kind==='write'?write:p.kind==='adopt'?adopt:release;
+  const fn=resolveOnly?resolveWrite:p.kind==='acquire'?acquire:p.kind==='write'?write:p.kind==='adopt'?adopt:p.kind==='boundary'?recoverBoundary:release;
   if(typeof fn!=='function')throw Error('Slotübernahme nicht verfügbar.');
   const result=await fn(p.operationId,copy(p.input));current(a);
   let phase=m.phase,digest=m.digest;
@@ -131,6 +148,12 @@ export function createGuestSlotJournal({store,getIdentity,acquire,write,resolveW
    if(fields(result,'status')&&result.status==='cancelled'&&resolveOnly){}
    else if(fields(result,'status,digest')&&result.status==='committed'&&hash(result.digest))digest=result.digest;
    else throw Error('Gast-Savebestätigung ungültig.');
+  }else if(p.kind==='boundary'){
+   if(!fields(result,'status,kind,slot,lockId,fromSession,session,digest')||result.kind!==p.input.kind||
+      result.lockId!==m.lockId||result.slot!==m.slot||result.fromSession!==m.session||result.session!==a.session||result.digest!==m.digest||
+      (p.input.kind==='acquire'?!['active','cancelled'].includes(result.status):!['active','released'].includes(result.status)))
+    throw Error('Grenz-Recovery nicht bestätigt.');
+   phase=result.status==='active'?'active':result.status==='cancelled'?'aborted':'released';
   }else if(p.kind==='adopt'){
    const hasPending=!!p.input.pending,committed=result?.pendingStatus==='committed';
    const shape=committed?'status,lockId,slot,fromSession,session,digest,pendingStatus,pendingDigest':'status,lockId,slot,fromSession,session,digest,pendingStatus';
@@ -147,7 +170,7 @@ export function createGuestSlotJournal({store,getIdentity,acquire,write,resolveW
   await store.update(root=>{
    if(!validRoot(root)||!eq(root.marker,m)||!eq(root.pending,p))throw Error('Slotvorgang geändert.');
    root.marker.phase=phase;root.marker.digest=digest;
-   if(p.kind==='adopt'){root.marker.session=a.session;root.marker.sessionTag=a.sessionTag;}
+   if(['adopt','boundary'].includes(p.kind)){root.marker.session=a.session;root.marker.sessionTag=a.sessionTag;}
    root.pending=null;return root;
   });current(a);return copy(result);
  }

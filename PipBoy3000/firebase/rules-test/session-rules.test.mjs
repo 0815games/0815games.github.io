@@ -7,6 +7,7 @@ import {createSaveSlotAdmissionService, fingerprintSlotSnapshot} from '../../src
 import {createLockedGuestSaveService} from '../../src/multiplayer/locked-guest-save-service.mjs';
 import {createSaveSlotReleaseService} from '../../src/multiplayer/save-slot-release-service.mjs';
 import {createSaveSlotAdoptionService} from '../../src/multiplayer/save-slot-adoption-service.mjs';
+import {createSaveSlotBoundaryRecoveryService} from '../../src/multiplayer/save-slot-boundary-recovery-service.mjs';
 
 let env, a, b, other, admin, anon;
 before(async () => {
@@ -241,4 +242,32 @@ test('server adopts a locked slot after session takeover and closes an unsent ol
   assert.equal((await get(ref(b,'coopSaveLocks/alice/0'))).val().session,'B');
   const saved=(await get(ref(b,'saves/alice/0'))).val();assert.equal(saved.worldSeed,101);assert.equal(saved.xp,4);
   await assertFails(set(ref(b,'saves/alice/0'),{...saved,_session:'B',xp:100}));
+});
+
+
+test('session takeover closes an unsent release and leaves slot locked for the new session', async () => {
+  await assertSucceeds(set(ref(a,'sessions/alice'),session('A')));
+  const home={_session:'A',saveSlot:0,playerName:'Ada',worldSeed:101,sector:{x:1,y:2},player:{x:3,y:4},xp:1,inventory:[{id:'med',count:1}]};
+  await assertSucceeds(set(ref(a,'saves/alice/0'),home));
+  const expectedDigest=fingerprintSlotSnapshot((await get(ref(a,'saves/alice/0'))).val()),lockId='a'.repeat(32),releaseId='b'.repeat(32);
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const root=ref(ctx.database(),'/'),stop=await new Promise(resolve=>{const unsubscribe=onValue(root,()=>resolve(unsubscribe));});
+    try {await createSaveSlotAdmissionService({verifyIdentity:async()=>({uid:'alice',session:'A'}),
+      transact:fn=>runTransaction(root,fn,{applyLocally:false})}).acquire({operationId:lockId},{slot:0,expectedDigest});}
+    finally {stop();}
+  });
+  await assertSucceeds(set(ref(b,'sessions/alice'),session('B')));
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const root=ref(ctx.database(),'/'),stop=await new Promise(resolve=>{const unsubscribe=onValue(root,()=>resolve(unsubscribe));});
+    try {
+      const tx=fn=>runTransaction(root,fn,{applyLocally:false});
+      const recovery=createSaveSlotBoundaryRecoveryService({verifyIdentity:async()=>({uid:'alice',session:'B'}),transact:tx});
+      const result=await recovery.recover({operationId:'c'.repeat(32)},{kind:'release',slot:0,lockId,fromSession:'A',expectedDigest,oldOperationId:releaseId});
+      assert.equal(result.status,'active');
+      const old=createSaveSlotReleaseService({verifyIdentity:async()=>({uid:'alice',session:'A'}),transact:tx});
+      await assert.rejects(old.release({operationId:releaseId},{slot:0,lockId,expectedDigest}),/Sitzung/);
+    } finally {stop();}
+  });
+  assert.equal((await get(ref(b,'coopSaveLocks/alice/0'))).val().session,'B');
+  await assertFails(set(ref(b,'saves/alice/0'),{...home,_session:'B',xp:99}));
 });

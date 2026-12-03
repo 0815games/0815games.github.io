@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [SITZUNGSWECHSEL-LABOR] Verlorene Eintritts- und Rückgabeantworten nach Sitzungswechsel mit atomaren Abschlussbelegen und lokalem Journal modelliert; keine Spiel-/Produktionsfreigabe.
 - [SITZUNGSWECHSEL-LABOR] Aktiven Server-Slot und offenen Gast-Save bei neuer Sitzung atomar übernehmen und lokal vormerken; Eintritts-/Freigaberecovery und produktive Integration fehlen.
 - [SLOTJOURNAL-LABOR] Eintritt, Gast-Save und Rückgabe lokal atomar vorgemerkt und mit den experimentellen Serverdiensten getestet. Kein Boot-, Spiel- oder Geräte-Schutz.
 - [SAVE-RÜCKGABE-LABOR] Atomare Freigabe eines bestätigten Test-Slots mit Wiederholungsbeleg und Sperre gegen verspätete Gastwrites modelliert; keine sichere Spiel- oder Produktionsfreigabe.

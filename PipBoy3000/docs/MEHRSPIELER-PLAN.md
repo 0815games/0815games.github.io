@@ -624,10 +624,13 @@ verzögerte Antworten.
 Heimat installiert noch dass jeder lokale Fortschritt übertragen wurde. Der
 Freigabebefehl muss durch eine noch fehlende sichere Spielintegration abgesichert
 werden. Eine neue Sitzung kann im Labor einen bereits aktiven Lock und einen offenen
-Gast-Save atomar übernehmen bzw. abschließen. Serverbeleg und lokales Journal
-werden auf die neue Sitzung gebunden; ein unerwartet anderer Heimatstand bleibt
-gesperrt. Eintritt und Freigabe können nach Sitzungswechsel noch nicht über
-eine neue Sitzung geklärt werden; ein Marker kann dauerhaft blockieren. IndexedDB-
+Gast-Save atomar übernehmen bzw. abschließen. Auch verlorene Eintritts- und
+Freigabeantworten werden über ein separates serverseitiges Journal modelliert:
+Nicht ausgeführte Vorgänge werden dauerhaft geschlossen; ein bereits bestätigter
+Eintritt kann übernommen werden, eine bestätigte Freigabe ist nur ein
+historischer Beleg. Serverbeleg und lokales Journal werden auf die neue Sitzung
+gebunden; ein unerwartet anderer Heimatstand bleibt gesperrt. Der Marker bleibt
+auch nach Abbruch oder Freigabe erhalten und kann dauerhaft blockieren. IndexedDB-
 Räumung ist nicht erkennbar. Dieses Journal ist weder mit dem echten Bootpfad
 noch mit dem älteren localStorage-Marker oder den echten Savepfaden verbunden;
 der Test nutzt In-Memory-Server und Fake-IndexedDB, keine Geräteabnahme.

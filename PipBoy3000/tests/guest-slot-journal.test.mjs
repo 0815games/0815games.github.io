@@ -7,17 +7,18 @@ import {createSaveSlotAdmissionService,fingerprintSlotSnapshot} from '../src/mul
 import {createLockedGuestSaveService} from '../src/multiplayer/locked-guest-save-service.mjs';
 import {createSaveSlotReleaseService} from '../src/multiplayer/save-slot-release-service.mjs';
 import {createSaveSlotAdoptionService} from '../src/multiplayer/save-slot-adoption-service.mjs';
+import {createSaveSlotBoundaryRecoveryService} from '../src/multiplayer/save-slot-boundary-recovery-service.mjs';
 const home={saveSlot:0,playerName:'Ada',worldSeed:101,sector:{x:1,y:2},player:{x:3,y:4},xp:1,caps:12,inventory:[{id:'med',count:1}],_session:'S'};
 const guest=()=>({...home,worldSeed:202,sector:{x:8,y:8},player:{x:9,y:9},xp:4});
 function fixture(){
  let root={sessions:{alice:{id:'S'}},saves:{alice:{0:structuredClone(home)}}},tail=Promise.resolve(),session='S',drop=false;
  const transact=fn=>{const p=tail.then(()=>{root=fn(structuredClone(root));if(drop)throw Error('Antwort verloren');return {committed:true};});tail=p.catch(()=>{});return p;};
- const deps={verifyIdentity:async()=>({uid:'alice',session}),transact},admission=createSaveSlotAdmissionService(deps),saves=createLockedGuestSaveService(deps),finish=createSaveSlotReleaseService(deps),adoption=createSaveSlotAdoptionService(deps);
+ const deps={verifyIdentity:async()=>({uid:'alice',session}),transact},admission=createSaveSlotAdmissionService(deps),saves=createLockedGuestSaveService(deps),finish=createSaveSlotReleaseService(deps),adoption=createSaveSlotAdoptionService(deps),boundary=createSaveSlotBoundaryRecoveryService(deps);
  const factory=new IDBFactory(),store=()=>createGuestSlotJournalStore(factory),identity=()=>({account:'alice',session,sessionTag:session==='S'?'a'.repeat(64):'b'.repeat(64)});
  const client=extra=>createGuestSlotJournal({store:store(),crypto:webcrypto,getIdentity:identity,
   acquire:(operationId,input)=>admission.acquire({operationId},input),write:(operationId,input)=>saves.write({operationId},input),
   resolveWrite:(operationId,input)=>saves.resolve({operationId},input),release:(operationId,input)=>finish.release({operationId},input),
-  adopt:(operationId,input)=>adoption.adopt({operationId},input),...extra});
+  adopt:(operationId,input)=>adoption.adopt({operationId},input),recoverBoundary:(operationId,input)=>boundary.recover({operationId},input),...extra});
  return {client,store,transact,saves,admission,get:()=>structuredClone(root),drop:v=>drop=v,session:v=>{session=v;root.sessions.alice.id=v;},factory};
 }
 test('Atomare lokale Vormerkung führt Eintritt, projektierten Save und Rückgabe aus',async()=>{
@@ -116,4 +117,32 @@ test('Fremdfortschritt nach ausstehender Bestätigung wird nicht still übernomm
 test('Nicht abgeschlossener Eintritt oder Rückgabe werden nicht fälschlich als Write-Übernahme behandelt',async()=>{
  const f=fixture(),a=f.client();await a.begin(0,fingerprintSlotSnapshot(home));f.session('T');
  await assert.rejects(f.client().beginAdoption(),/nicht übernehmbar/);
+});
+test('Unerledigter Eintritt wird bei neuer Sitzung geschlossen; lokaler Marker bleibt bestehen',async()=>{
+ const f=fixture(),a=f.client();await a.begin(0,fingerprintSlotSnapshot(home));f.session('T');const b=f.client();
+ await b.beginBoundaryRecovery();assert.equal((await b.retry()).status,'cancelled');
+ const state=await b.state();assert.equal(state.marker.phase,'aborted');assert.equal(state.marker.session,'T');assert.equal(state.pending,null);
+ await assert.rejects(b.begin(0,fingerprintSlotSnapshot(home)),/Wiederherstellung/);
+});
+test('Verlorene Eintrittsantwort wird nach Sitzungswechsel als aktive Slotsperre übernommen',async()=>{
+ const f=fixture(),a=f.client();await a.begin(0,fingerprintSlotSnapshot(home));f.drop(true);await assert.rejects(a.retry(),/verloren/);f.drop(false);
+ f.session('T');const b=f.client();await b.beginBoundaryRecovery();assert.equal((await b.retry()).status,'active');
+ const state=await b.state();assert.equal(state.marker.phase,'active');assert.equal(state.marker.session,'T');assert.equal(f.get().coopSaveLocks.alice[0].session,'T');
+});
+test('Nicht gesendete Freigabe wird geschlossen, Slot bleibt in neuer Sitzung gesperrt',async()=>{
+ const f=fixture(),a=f.client();await a.begin(0,fingerprintSlotSnapshot(home));await a.retry();await a.beginRelease();f.session('T');
+ const b=f.client();await b.beginBoundaryRecovery();assert.equal((await b.retry()).status,'active');
+ const state=await b.state();assert.equal(state.marker.phase,'active');assert.equal(state.marker.session,'T');assert.equal(f.get().coopSaveLocks.alice[0].session,'T');
+});
+test('Verlorene Freigabeantwort wird nach Sitzungswechsel nur historisch bestätigt; Marker bleibt',async()=>{
+ const f=fixture(),a=f.client();await a.begin(0,fingerprintSlotSnapshot(home));await a.retry();await a.beginRelease();
+ f.drop(true);await assert.rejects(a.retry(),/verloren/);f.drop(false);f.session('T');
+ const b=f.client(),op=await b.beginBoundaryRecovery();f.drop(true);await assert.rejects(b.retry(),/verloren/);f.drop(false);
+ const restarted=f.client();assert.equal((await restarted.state()).pending.operationId,op);assert.equal((await restarted.retry()).status,'released');
+ const state=await restarted.state();assert.equal(state.marker.phase,'released');assert.equal(state.marker.session,'T');assert.equal(state.pending,null);
+});
+test('Ungültiger Grenz-Recoverybeleg hält den vollständigen lokalen Vorgang fest',async()=>{
+ const f=fixture(),a=f.client();await a.begin(0,fingerprintSlotSnapshot(home));f.session('T');
+ const b=f.client({recoverBoundary:async()=>({status:'active'})});await b.beginBoundaryRecovery();
+ await assert.rejects(b.retry(),/nicht bestätigt/);assert.equal((await b.state()).pending.kind,'boundary');assert.equal((await b.state()).marker.phase,'entering');
 });

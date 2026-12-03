@@ -26,6 +26,7 @@ export function createSaveSlotReleaseService({verifyIdentity,transact}){
     if(!obj(root)||root.sessions?.[actor.uid]?.id!==actor.session)throw Error('Sitzung ungültig.');
     const old=root.coopSaveReleasesLab?.[`u_${actor.uid}`]?.[`op_${op}`];
     if(old!=null){
+     if(old.status==='cancelled')throw Error('Freigabevorgang geschlossen.');
      if(!fields(old,'session,fingerprint,status,lockId,digest')||old.session!==actor.session||old.fingerprint!==fingerprint||
       old.status!=='released'||old.lockId!==input.lockId||old.digest!==input.expectedDigest)throw Error('Freigabevorgang anders verwendet.');
      // Historischer Beleg; darf weder eine spätere Sperre aufheben noch den

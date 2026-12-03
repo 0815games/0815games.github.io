@@ -55,6 +55,7 @@ export function createSaveSlotAdmissionService({verifyIdentity,transact}){
     const history=root.coopSaveAdmissionsLab?.[`u_${user.uid}`]?.[`op_${op}`];
     const record={version:1,operationId:op,session:user.session,slot:input.slot,digest:input.expectedDigest};
     if(history!=null){
+     if(history.status==='cancelled')throw Error('Slotsperrvorgang geschlossen.');
      if(!exact(history,'version,operationId,session,slot,digest')||Object.keys(record).some(k=>history[k]!==record[k])||
         !exact(existing,'version,operationId,session,slot,digest')||Object.keys(record).some(k=>existing[k]!==record[k]))
       throw Error('Slotsperrvorgang anders verwendet oder nicht mehr aktiv.');
