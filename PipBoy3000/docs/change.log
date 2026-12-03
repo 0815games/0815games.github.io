@@ -1,6 +1,8 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [SAVE-REGELN] Serverseitig verwaltete Slot-Sperre gegen direkte Clientwrites vorbereitet und im Emulator geprüft; Erstellung, Recovery und echter Speicher-Dienst fehlen, Regeln nicht veröffentlicht.
+- [TEST] Testlauf prüft Mindestzahlen und führt die zuvor teilweise ausgelassene Proviant-Datei zusätzlich separat aus; keine vollständige Auslassungsgarantie.
 - [GAST-RELOAD] Verbliebener lokaler Gastmarker sperrt normalen Spielstart sowie direkte Save-/Löschpfade konservativ; noch keine automatische Recovery und kein geräteübergreifender Schutz.
 - [GAST-SPEICHERSCHUTZ] Logout und neuer Spielstart verwerfen während aktivem Schutz nicht mehr den Gastzustand; Sitzungsverlust erhält Dirty-Status und versucht Eingabe-Quarantäne. Keine Reload- oder Gerätefreigabe.
 - [RECOVERY-LABOR] Offenen Gast-Save vor erneuter Heimatinstallation serverseitig klären; bei Fehlern und auch nach erfolgreicher Installation bleibt der Marker bestehen. Keine automatische Spielfreigabe.

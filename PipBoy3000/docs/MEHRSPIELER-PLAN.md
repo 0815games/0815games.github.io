@@ -554,10 +554,28 @@ es gibt noch keine automatische Entsperrung oder Wiederherstellungsoberfläche.
 **Grenzen:** Dies erkennt nicht den separaten IndexedDB-Journalmarker, schützt
 nicht gegen alte Clients, andere Geräte, gelöschten Speicher oder bereits beim
 Server eingegangene Schreibvorgänge und ist kein atomarer Cross-Tab-Lock. Die
-Firebase-Regeln binden aktuelle Saves bislang nur an die aktive Sitzung; sie
-erzwingen keine Gastprojektion und erlauben einen administrativen Sonderpfad.
+Firebase-Regeln binden aktuelle Saves bislang an die aktive Sitzung und
+erzwingen keine Gastprojektion. Die vorbereitete, unten beschriebene
+serverseitige Slotsperre ist noch nicht provisioniert oder veröffentlicht.
 Der Gastbeitritt ist weiterhin nicht im Spielfluss aktiviert. Der Nutzer darf
 nicht aufgefordert werden, den Marker als vermeintliche Recovery zu löschen.
+
+### Vorbereitete serverseitige Slot-Sperre
+
+Die unveröffentlichten Firebase-Regeln verweigern Client-Schreibzugriffe auf
+`/saves/<uid>/<slot>`, solange unter `coopSaveLocks/<uid>/<slot>` irgendein
+Wert vorhanden ist. Dies betrifft auch Tombstones, einen späteren Login und den
+regelgebundenen Admin-Client. Andere Slots bleiben nutzbar; Clientkonten können
+die Sperre weder setzen noch löschen. Emulatorprüfungen legen die Sperre mit
+deaktivierten Regeln an und prüfen den Zugriff über mehrere Sitzungen.
+
+**Keine Produktionsfreigabe:** Der vertrauenswürdige Dienst, der eine Sperre
+vor Gastbeitritt atomar mit den echten Save-/Generationsdaten setzt, den
+projizierten Heimatstand schreibt und erst nach sicherer Recovery freigibt,
+existiert noch nicht. Admin-SDK-Zugriffe umgehen Firebase-Regeln grundsätzlich;
+bei Verlust oder versehentlichem Löschen der Sperre fehlt dieser Schutz. Es
+existiert kein Rollout/Migrationsverfahren. Kein Schutz ist wirksam, solange
+Regeln und Dienst nicht gemeinsam fertiggestellt und veröffentlicht sind.
 
 ### Tab-Koordination und ungewisse Saves (Labor)
 

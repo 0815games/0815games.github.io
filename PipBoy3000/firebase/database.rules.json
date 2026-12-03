@@ -5,7 +5,15 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         "$slot": {
-          ".write": "auth != null && ((auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2' && auth.uid !== $uid) || (auth.uid === $uid && newData.exists() && newData.child('_session').isString() && newData.child('_session').val() === root.child('sessions').child($uid).child('id').val()))"
+          ".write": "auth != null && !root.child('coopSaveLocks').child($uid).child($slot).exists() && ((auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2' && auth.uid !== $uid) || (auth.uid === $uid && newData.exists() && newData.child('_session').isString() && newData.child('_session').val() === root.child('sessions').child($uid).child('id').val()))"
+        }
+      }
+    },
+    "coopSaveLocks": {
+      "$uid": {
+        "$slot": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": false
         }
       }
     },

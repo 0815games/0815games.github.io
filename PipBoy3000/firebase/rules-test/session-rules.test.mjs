@@ -101,3 +101,35 @@ test('bug reports may be created anonymously but only admin can change or delete
   await assertFails(remove(ref(anon, 'bug_reports')));
   await assertSucceeds(remove(ref(admin, 'bug_reports/new-report')));
 });
+
+test('server-owned slot lock blocks ordinary old clients, tombstones and admin edits across sessions', async () => {
+  await assertSucceeds(set(ref(a, 'sessions/alice'), session('A')));
+  await assertSucceeds(set(ref(a, 'saves/alice/0'), save('A', 3)));
+  // Only the trusted backend (rules disabled here) can establish/remove the lock.
+  await assertFails(set(ref(a, 'coopSaveLocks/alice/0'), {generation:'g1'}));
+  await assertFails(set(ref(admin, 'coopSaveLocks/alice/0'), {generation:'g1'}));
+  await env.withSecurityRulesDisabled(ctx => set(ref(ctx.database(), 'coopSaveLocks/alice/0'), {generation:'g1'}));
+  assert.equal((await assertSucceeds(get(ref(a, 'coopSaveLocks/alice/0')))).val().generation, 'g1');
+  await assertFails(get(ref(other, 'coopSaveLocks/alice/0')));
+  await assertFails(remove(ref(a, 'coopSaveLocks/alice/0')));
+  await assertFails(remove(ref(admin, 'coopSaveLocks/alice/0')));
+  await assertFails(set(ref(a, 'saves/alice/0'), save('A', 4)));
+  await assertFails(set(ref(a, 'saves/alice/0'), {_session:'A',_deleted:true}));
+  await assertFails(set(ref(admin, 'saves/alice/0/lvl'), 999));
+  await assertSucceeds(set(ref(a, 'saves/alice/1'), {...save('A',5),playerName:'Bea'}));
+  await assertSucceeds(set(ref(b, 'sessions/alice'), session('B')));
+  await assertFails(set(ref(b, 'saves/alice/0'), save('B', 6)));
+  assert.equal((await get(ref(a, 'saves/alice/0'))).val().lvl, 3);
+  await env.withSecurityRulesDisabled(ctx => remove(ref(ctx.database(), 'coopSaveLocks/alice/0')));
+  await assertSucceeds(set(ref(b, 'saves/alice/0'), save('B', 7)));
+});
+
+test('any existing lock value fails closed; clients cannot lock another account', async () => {
+  await assertSucceeds(set(ref(a, 'sessions/alice'), session('A')));
+  await assertFails(set(ref(other, 'coopSaveLocks/alice/0'), true));
+  await assertFails(set(ref(anon, 'coopSaveLocks/alice/0'), true));
+  for (const value of [false, true, 'broken', 0]) {
+    await env.withSecurityRulesDisabled(ctx => set(ref(ctx.database(), 'coopSaveLocks/alice/0'), value));
+    await assertFails(set(ref(a, 'saves/alice/0'), save('A')));
+  }
+});
