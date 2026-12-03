@@ -18,8 +18,10 @@ export function createSaveSlotReleaseService({verifyIdentity,transact}){
   async release(request,input){
    if(!fields(input,'slot,lockId,expectedDigest')||!Number.isInteger(input.slot)||input.slot<0||input.slot>4||!id(input.lockId)||!hash(input.expectedDigest)||!id(request?.operationId))
     throw Error('Slotfreigabe ungültig.');
-   const actor=await verifyIdentity(request);if(!obj(actor)||!key(actor.uid)||!key(actor.session))throw Error('Identität nicht bestätigt.');
-   const fingerprint=createHash('sha256').update(JSON.stringify([input.slot,input.lockId,input.expectedDigest])).digest('hex'),op=request.operationId;
+   input={slot:input.slot,lockId:input.lockId,expectedDigest:input.expectedDigest};const op=request.operationId;
+   const fingerprint=createHash('sha256').update(JSON.stringify([input.slot,input.lockId,input.expectedDigest])).digest('hex');
+   const identity=await verifyIdentity(request);if(!obj(identity)||!key(identity.uid)||!key(identity.session))throw Error('Identität nicht bestätigt.');
+   const actor={uid:identity.uid,session:identity.session};
    let invoked=false,confirmed=null;
    const tx=await transact(root=>{
     invoked=true;confirmed=null;

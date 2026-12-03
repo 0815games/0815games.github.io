@@ -35,7 +35,9 @@ export function createLockedGuestSaveService({verifyIdentity,transact}){
  if(typeof verifyIdentity!=='function'||typeof transact!=='function')throw Error('Gast-Savedienst unvollständig.');
  async function operation(request,input,mode){
   const {fingerprint}=guestSaveCommandFingerprint(input),op=request?.operationId;if(!id(op))throw Error('Gast-Savevorgang ungültig.');
-  const actor=await verifyIdentity(request);if(!obj(actor)||!key(actor.uid)||!key(actor.session))throw Error('Identität nicht bestätigt.');
+  input=copy(input);if(guestSaveCommandFingerprint(input).fingerprint!==fingerprint)throw Error('Gast-Savebefehl verändert.');
+  const identity=await verifyIdentity(request);if(!obj(identity)||!key(identity.uid)||!key(identity.session))throw Error('Identität nicht bestätigt.');
+  const actor={uid:identity.uid,session:identity.session};
   let invoked=false,result=null;
   const tx=await transact(root=>{
    invoked=true;result=null;if(!obj(root)||root.sessions?.[actor.uid]?.id!==actor.session)throw Error('Sitzung ungültig.');

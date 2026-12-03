@@ -29,7 +29,8 @@ export function createSaveSlotBoundaryRecoveryService({verifyIdentity,transact})
       !hash(input.expectedDigest)||!id(input.oldOperationId)||!id(request?.operationId)||
       (input.kind==='acquire'&&input.oldOperationId!==input.lockId))throw Error('Grenz-Recovery ungültig.');
    const data=copy(input),op=request.operationId,fp=digest([data.kind,data.slot,data.lockId,data.fromSession,data.expectedDigest,data.oldOperationId]);
-   const actor=await verifyIdentity(request);if(!obj(actor)||!key(actor.uid)||!key(actor.session)||actor.session===data.fromSession)throw Error('Neue Sitzung nicht bestätigt.');
+   const identity=await verifyIdentity(request);if(!obj(identity)||!key(identity.uid)||!key(identity.session)||identity.session===data.fromSession)throw Error('Neue Sitzung nicht bestätigt.');
+   const actor={uid:identity.uid,session:identity.session};
    let invoked=false,confirmed=null;
    const tx=await transact(root=>{
     invoked=true;confirmed=null;if(!obj(root)||root.sessions?.[actor.uid]?.id!==actor.session)throw Error('Sitzung ungültig.');

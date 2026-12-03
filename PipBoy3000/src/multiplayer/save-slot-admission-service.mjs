@@ -44,7 +44,7 @@ export function createSaveSlotAdmissionService({verifyIdentity,transact}){
  return Object.freeze({
   async acquire(request,input){
    if(!exact(input,'slot,expectedDigest')||!slot(input.slot)||!digest(input.expectedDigest)||!id(request?.operationId))throw Error('Slotsperrbefehl ungültig.');
-   const user=actor(await verifyIdentity(request)),op=request.operationId;let invoked=false,confirmed=null;
+   input={slot:input.slot,expectedDigest:input.expectedDigest};const op=request.operationId,user=actor(await verifyIdentity(request));let invoked=false,confirmed=null;
    const result=await transact(root=>{
     invoked=true;confirmed=null;
     if(!object(root)||root.sessions?.[user.uid]?.id!==user.session)throw Error('Sitzung ungültig.');

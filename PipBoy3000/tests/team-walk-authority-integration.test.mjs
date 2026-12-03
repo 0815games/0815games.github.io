@@ -38,7 +38,7 @@ import {createGuestSlotBootFence} from '../src/multiplayer/guest-slot-boot-fence
 import {createGuestSlotTransitionAdapter} from '../src/multiplayer/guest-slot-transition-adapter.mjs';
 const bundle=fileURLToPath(new URL('../app.js',import.meta.url)), now=1700000000000,until=now+60000;
 const clone=x=>JSON.parse(JSON.stringify(x)),map=()=>Array.from({length:50},()=>Array(50).fill('.'));
-async function setup({lockedSlots=false}={}){
+async function setup({lockedSlots=false,onFlush=()=>{}}={}){
  let root={sessions:{bob:{id:'bobS'},alice:{id:'aliceS'}},players:{bob:{_session:'bobS',lastSeen:now,name:'Bob',sector:{x:4,y:5}},
   alice:{_session:'aliceS',lastSeen:now,name:'Alice',sector:{x:1,y:2}}},saves:{bob:{0:{playerName:'Bob'}},alice:{0:{playerName:'Alice'}}},
   experimentalFriendPairs:{alice:{bob:{status:'accepted'}}},experimentalInvitations:{alice:{bob:{status:'accepted',sender:'bob',expiresAt:until}}}};
@@ -85,7 +85,7 @@ async function setup({lockedSlots=false}={}){
   const fence=createGuestSlotBootFence({storage:guest.w.localStorage,journal});
   slotAdapter=createGuestSlotTransitionAdapter({guards,fence,journal,readSlot:guest.http.readLabSlot,fingerprint:s=>fingerprintSlotSnapshot(clone(s)),
    getState:()=>guest.game.state,isCurrent:()=>{try{guest.identity.check();return true;}catch{return false;}},
-   isProtected:()=>guest.w.CoopSaveGuard.isLocked(),flushExisting:async()=>{},
+   isProtected:()=>guest.w.CoopSaveGuard.isLocked(),flushExisting:()=>{onFlush();return guest.network.flushSavesForSlot(guest.game.state.saveSlot);},saveBridge:guest.w.CoopGuestSaveBridge,
    installGuest:(...args)=>guest.identity.install(swap.installGuest,...args),installHome:(...args)=>guest.identity.install(swap.installHome,...args)});
   transition=slotAdapter.transition;
  }else transition=new GuestTransition({...net,acquire:guards.acquire,release:guards.release,quarantine:guards.quarantine,
@@ -223,7 +223,7 @@ test('Zwei Spielkerne laufen mit Slotjournal und Serverlock; Heimatfreigabe blei
   await start(x);assert.ok(x.getRoot().coopSaveLocks.alice[0]);assert.equal(x.guest.game.state.worldSeed,202);
   key(x.host,'ArrowLeft');key(x.guest,'ArrowRight');await Promise.all([x.host.run.pulse(),x.guest.run.pulse()]);await Promise.all([x.host.run.pulse(),x.guest.run.pulse()]);
   assert.deepEqual(x.host.getTracker().getVisible(),{x:8,y:8});assert.deepEqual(x.guest.getTracker().getVisible(),{x:6,y:8});
-  await x.transition.checkpoint();assert.equal(x.getRoot().saves.alice[0].worldSeed,101);
+  assert.equal(x.guest.w.CoopGuestSaveBridge.isActive(),true);assert.equal(await x.guest.game.saveGame(true),true);assert.equal(x.getRoot().saves.alice[0].worldSeed,101);
   await assert.rejects(x.guest.run.stop(),/Freigabe benötigt/);assert.equal(x.guest.game.state.worldSeed,101);
   assert.deepEqual(clone(x.guest.game.state.player),x.home.player);assert.equal(x.slotAdapter.getStage(),'home-locked');
   assert.ok(x.getRoot().coopSaveLocks.alice[0]);assert.equal((await x.journal.state()).marker.phase,'active');
@@ -244,5 +244,38 @@ test('Verlorener Gast-Checkpoint im Zwei-Spielkern-Lauf bleibt bis Journalauflö
   assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.ok(x.getRoot().coopSaveLocks.alice[0]);
   x.setHttpHook(async(_uid,_opts,response)=>response);await x.journal.resolveWrite();await assert.rejects(x.transition.recover(),/Freigabe benötigt/);
   assert.equal(x.guest.game.state.worldSeed,101);assert.ok(x.getRoot().coopSaveLocks.alice[0]);
+ }finally{await x.close();}
+});
+
+test('Slotjournal-Gasteintritt wartet auf echte lokale Netzwerk-Savebarriere',async()=>{
+ let seen;const startedFlush=new Promise(r=>seen=r),x=await setup({lockedSlots:true,onFlush:seen});let release,entering;
+ try{
+  const delayed=new Promise(r=>release=r),key=JSON.stringify(['alice','0']);x.guest.network.pendingSaveMeta.set(delayed,{slotKey:key,session:'aliceS'});
+  delayed.then(()=>x.guest.network.pendingSaveMeta.delete(delayed));entering=start(x);await startedFlush;
+  assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.equal(x.guest.game.state.worldSeed,101);assert.equal(x.getRoot().coopSaveLocks?.alice,undefined);
+  release();await entering;assert.equal(x.guest.game.state.worldSeed,202);assert.ok(x.getRoot().coopSaveLocks.alice[0]);
+ }finally{if(release)release();if(entering)await entering.catch(()=>{});await x.close();}
+});
+test('Spiel-Autosave über echte Gastbrücke landet ausschließlich auf servergesperrter Heimat',async()=>{
+ const x=await setup({lockedSlots:true});try{await start(x);x.guest.game.state.xp=77;const result=await x.guest.game.saveGame(true);
+  assert.equal(result,true);assert.equal(x.getRoot().saves.alice[0].xp,77);assert.equal(x.getRoot().saves.alice[0].worldSeed,101);
+  assert.equal(x.getSaves().length,0);assert.ok(x.getRoot().coopSaveLocks.alice[0]);assert.equal(x.guest.game.isDirty,false);
+ }finally{await x.close();}
+});
+test('Überlappende echte Gast-Autosaves bleiben geordnet und speichern den letzten Stand',async()=>{
+ const x=await setup({lockedSlots:true});let release,first;try{await start(x);let seen;const inFlight=new Promise(r=>seen=r),hold=new Promise(r=>release=r);let once=true;
+  x.setHttpHook(async(uid,opts,response)=>{if(uid==='alice'&&JSON.parse(opts.body).kind==='slot-write'&&once){once=false;seen();await hold;}return response;});
+  x.guest.game.state.xp=20;first=x.guest.game.saveGame(true);await inFlight;x.guest.game.state.xp=30;const second=x.guest.game.saveGame(true);release();
+  assert.equal(await first,false);assert.equal(await second,true);assert.equal(x.getRoot().saves.alice[0].xp,30);
+  assert.equal(x.getRoot().saves.alice[0].worldSeed,101);assert.equal((await x.journal.state()).pending,null);
+ }finally{if(release)release();if(first)await first.catch(()=>{});await x.close();}
+});
+test('Verlorene Autosaveantwort hält echten Spiel-Schutz und Journal bis Klärung',async()=>{
+ const x=await setup({lockedSlots:true});try{await start(x);x.guest.game.state.xp=23;
+  x.setHttpHook(async(uid,opts,response)=>{if(uid==='alice'&&JSON.parse(opts.body).kind==='slot-write')throw Error('Antwort verloren');return response;});
+  assert.equal(await x.guest.game.saveGame(true),false);assert.equal(x.guest.game.isDirty,true);assert.equal((await x.journal.state()).pending.kind,'write');
+  assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);assert.ok(x.getRoot().coopSaveLocks.alice[0]);
+  x.setHttpHook(async(_uid,_opts,response)=>response);await x.journal.resolveWrite();await assert.rejects(x.transition.recover(),/Freigabe benötigt/);
+  assert.equal(x.guest.game.state.worldSeed,101);assert.equal(x.guest.game.state.xp,23);assert.ok(x.getRoot().coopSaveLocks.alice[0]);
  }finally{await x.close();}
 });

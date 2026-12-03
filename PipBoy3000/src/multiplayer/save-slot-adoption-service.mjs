@@ -35,7 +35,8 @@ export function createSaveSlotAdoptionService({verifyIdentity,transact}){
    }
    const data=copy(input),op=request.operationId;
    const fingerprint=createHash('sha256').update(JSON.stringify([data.slot,data.lockId,data.fromSession,data.expectedDigest,data.pending?.operationId||null,pendingFingerprint])).digest('hex');
-   const actor=await verifyIdentity(request);if(!obj(actor)||!key(actor.uid)||!key(actor.session)||actor.session===data.fromSession)throw Error('Neue Sitzung nicht bestätigt.');
+   const identity=await verifyIdentity(request);if(!obj(identity)||!key(identity.uid)||!key(identity.session)||identity.session===data.fromSession)throw Error('Neue Sitzung nicht bestätigt.');
+   const actor={uid:identity.uid,session:identity.session};
    let invoked=false,confirmed=null;
    const tx=await transact(root=>{
     invoked=true;confirmed=null;

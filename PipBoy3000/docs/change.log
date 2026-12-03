@@ -1,4 +1,5 @@
 ## Unveröffentlicht – Zweier-Lauftest (Labor)
+- Lokale Savebarriere und Gast-Autosavebrücke im Zwei-Spielkern-Labor mit dem Slotjournal verbunden; überlappende Saves, wartende Writes und verlorene Antworten getestet. Slotbefehle erfassen Daten vor asynchroner Authentifizierung.
 - Weltübergang, Slotjournal, serverbestätigtes Heimatlesen und Weltlauf in einer Laborprobe mit zwei Spielkernen und Loopback-HTTP verbunden. Verlust eines Checkpoints und Truppende halten Sperren aktiv.
 - Heimatfreigabe bleibt absichtlich gesperrt: tatsächlicher SaveGuard, serverseitiger Slot und Bootmarker sind noch nicht sicher gemeinsam freigebbar. Kein produktiver oder echter Zwei-Geräte-Test.
 
