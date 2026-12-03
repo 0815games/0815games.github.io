@@ -1,0 +1,113 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createServer} from 'node:http';
+import {createEmulatorTeamHttpHandler} from '../firebase/team-emulator-http.mjs';
+import {createTeamHttpClient} from '../src/multiplayer/team-http-client.mjs';
+import {runInNewContext} from 'node:vm';
+import {startSharedCombat,advanceSharedCombat} from '../src/multiplayer/shared-combat-engine.mjs';
+import {createSharedCombatService} from '../src/multiplayer/shared-combat-service.mjs';
+import {applyTeamOperation} from '../src/multiplayer/team-authority.mjs';
+const tid='a'.repeat(32),enc='b'.repeat(32),time=200000;
+const player=(uid,overrides={})=>({uid,hp:30,maxHp:30,str:4,per:5,agi:4,armor:2,damage:6,ranged:false,ammo:0,ammoCost:0,stimpacks:2,heal:10,crit:0,weaponPerk:0,...overrides});
+const enemy=(overrides={})=>({id:'radRoach',name:'Rad-Kakerlake',hp:15,dmg:3,xp:[10,20],loot:2,drops:[{id:'junk_metal',c:0.6},{id:'caps',c:0.5}],...overrides});
+const start=(en=enemy(),players=[player('a'),player('b')])=>startSharedCombat({id:'c'.repeat(32),teamId:tid,sectorX:1,sectorY:2,enemy:en,players});
+const move=(s,uid,action='attack',part=1,rng=()=>0.2)=>advanceSharedCombat(s,{uid,revision:s.revision,action,...(action==='attack'?{part}:{})},rng);
+const queue=(...values)=>()=>{if(!values.length)throw Error('Zufallszahlen erschöpft');return values.shift();};
+test('Abwechselnde Züge: Host, Gast und ein Gegnerzug gegen denselben Gegner',()=>{
+ const first=start(enemy({hp:100})),host=move(first,'a');assert.equal(first.enemy.hp,100);assert.equal(host.enemy.hp,92);assert.equal(host.turn,1);
+ const second=move(host,'b','attack',1,queue(0,0.5,0.8,0));assert.equal(second.enemy.hp,84);assert.equal(second.turn,0);assert.equal(second.round,2);
+ assert.equal(second.lastEvent.type,'enemy');assert.equal(second.lastEvent.target,'b');assert.equal(second.players[1].hp,28);
+});
+test('Falscher Spieler, veraltete Revision und ungültige Zielteile ändern Zustand nicht',()=>{
+ const s=start();assert.throws(()=>move(s,'b'),/nicht aktuell/);
+ assert.throws(()=>advanceSharedCombat(s,{uid:'a',revision:5,action:'attack',part:1},()=>0),/nicht aktuell/);
+ assert.throws(()=>move(s,'a','attack',7),/ungültig/);assert.equal(s.revision,0);assert.equal(s.enemy.hp,15);
+});
+test('Munition, Fehlversuch und Heilung ändern nur den jeweiligen Kämpfer',()=>{
+ const s=start(enemy({hp:100}),[player('a',{ranged:true,ammo:1,ammoCost:1}),player('b',{hp:15})]);
+ const miss=move(s,'a','attack',1,()=>0.999);assert.equal(miss.players[0].ammo,0);assert.equal(miss.enemy.hp,100);
+ const healed=move(miss,'b','heal',undefined,queue(0,0.999));assert.equal(healed.players[1].hp,25);assert.equal(healed.players[1].stimpacks,1);
+ assert.throws(()=>move(healed,'a'),/Munition/);
+});
+test('Sieg: gleiche EP und gleiche Kronkorken, pro Teilnehmer eigene Itemwürfe',()=>{
+ const s=start(enemy({hp:1,xp:[10,20],loot:10,drops:[{id:'caps',c:0.5},{id:'knife',c:0.5},{id:'scrap',c:0.5}]}));
+ const won=move(s,'a','attack',1,queue(0,0.5,0.4,0.2,0.1,0.2,0.9,0.9,0.2));
+ assert.equal(won.status,'won');assert.deepEqual(won.reward,{xp:14,caps:4,items:{a:['knife'],b:['scrap']}});
+ assert.throws(()=>move(won,'b'),/nicht aktuell/);
+});
+test('Niederlage beendet gemeinsamen Kampf ohne automatische Charakterlöschung',()=>{
+ const s=start(enemy({hp:100,dmg:100}),[player('a',{hp:2}),player('b')]);const h=move(s,'a');const down=move(h,'b','attack',1,queue(0,0.5,0,0));
+ assert.equal(down.status,'down');assert.equal(down.players[0].hp,0);assert.equal(down.reward,null);assert.equal(s.players[0].hp,2);
+});
+test('Flucht beendet den Kampf ohne Beute, ungültige RNG-Werte werden abgewiesen',()=>{
+ const s=start();assert.equal(move(s,'a','flee',undefined,()=>0.1).status,'fled');assert.throws(()=>move(s,'a','flee',undefined,()=>1),/Zufallswert/);
+});
+test('Echte Gegnerliste kann als serverseitiges Kampfprofil verwendet werden',()=>{
+ const sandbox={window:{}};runInNewContext(readFileSync(new URL('../src/data/data_monsters.js',import.meta.url),'utf8'),sandbox);
+ const catalog=JSON.parse(JSON.stringify(sandbox.window.GameData.monsters.radRoach)),s=start({...catalog,id:'radRoach'});
+ assert.equal(s.enemy.maxHp,15);assert.equal(s.enemy.drops[0].id,'junk_metal');
+});
+function serviceFixture(){
+ let root={sessions:{a:{id:'aS'},b:{id:'bS'}},players:{a:{_session:'aS',lastSeen:time,name:'A',sector:{x:1,y:2}},b:{_session:'bS',lastSeen:time,name:'B',sector:{x:1,y:2}}},
+  saves:{a:{0:{playerName:'A'}},b:{0:{playerName:'B'}}},experimentalFriendPairs:{a:{b:{status:'accepted'}}},experimentalInvitations:{a:{b:{sender:'a',status:'accepted',expiresAt:time+60000}}},
+  readiness:{a:{ready:true,x:1,y:2},b:{ready:true,x:1,y:2}}};
+ root=applyTeamOperation(root,{action:'create',id:tid,guest:'b',slot:0,name:'A'},{uid:'a',session:'aS'},time);
+ root=applyTeamOperation(root,{action:'join',id:tid,slot:0,name:'B'},{uid:'b',session:'bS'},time);
+ let tail=Promise.resolve(),drop=false;const transact=fn=>{const p=tail.then(()=>{root=fn(structuredClone(root));if(drop)throw Error('Antwort verloren');return {committed:true};});tail=p.catch(()=>{});return p;};
+ const authorizeAction=(r,t)=>['a','b'].every(uid=>r.readiness[uid]?.ready&&r.readiness[uid].x===1&&r.readiness[uid].y===2);
+ const service=createSharedCombatService({verifyIdentity:async req=>req.identity||({uid:req.token,session:req.session}),transact,readSnapshot:async()=>structuredClone(root),now:()=>time,authorizeAction,
+  getEncounter:(r,t,actor,eid)=>eid===enc&&authorizeAction(r,t)?{sectorX:1,sectorY:2,enemy:enemy({hp:100}),players:[player('a'),player('b')]}:null});
+ return {service,get:()=>structuredClone(root),mutate:fn=>fn(root),drop:v=>{drop=v;}};
+}
+const req=(uid,operationId)=>({identity:{uid,session:uid+'S'},operationId});
+test('Zwei gleichzeitige Kampfauslöser erzeugen atomar nur eine Begegnung',async()=>{
+ const f=serviceFixture(),r=await Promise.allSettled([f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc}),f.service.start(req('b','2'.repeat(32)),{teamId:tid,encounterId:enc})]);
+ assert.equal(r.filter(x=>x.status==='fulfilled').length,1);assert.equal(r.filter(x=>x.status==='rejected').length,1);assert.equal((await f.service.read(req('a'),tid)).enemy.hp,100);
+});
+test('Verlorene Zugantwort wird idempotent geklärt und nicht doppelt ausgeführt',async()=>{
+ const f=serviceFixture(),started=await f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc}),input={teamId:tid,battleId:started.battleId,revision:0,action:'attack',part:1};
+ f.drop(true);await assert.rejects(f.service.act(req('a','2'.repeat(32)),input),/verloren/);f.drop(false);const confirmed=await f.service.act(req('a','2'.repeat(32)),input);
+ assert.equal(confirmed.revision,1);assert.equal((await f.service.read(req('b'),tid)).revision,1);
+ await assert.rejects(f.service.act(req('a','2'.repeat(32)),{...input,part:2}),/anders verwendet/);
+});
+test('Andere Sektoren, verlorene Bereitschaft und Sitzungswechsel sperren Kampfbefehle',async()=>{
+ for(const mutate of [r=>r.readiness.b.x=4,r=>r.readiness.b.ready=false,r=>r.sessions.a.id='new']){
+  const f=serviceFixture(),started=await f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc});f.mutate(mutate);
+  await assert.rejects(f.service.act(req('a','2'.repeat(32)),{teamId:tid,battleId:started.battleId,revision:0,action:'attack',part:1}));
+ }
+});
+test('Ungültiger Kampfstart, falscher Account und doppelte veraltete Züge bleiben abgewiesen',async()=>{
+ const f=serviceFixture();f.mutate(r=>{r.readiness.b.ready=false;});await assert.rejects(f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc}),/nicht bestätigt/);
+ f.mutate(r=>{r.readiness.b.ready=true;});const started=await f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc});
+ const moveA={teamId:tid,battleId:started.battleId,revision:0,action:'attack',part:1};await assert.rejects(f.service.act(req('b','2'.repeat(32)),moveA),/nicht aktuell/);
+ await f.service.act(req('a','2'.repeat(32)),moveA);await assert.rejects(f.service.act(req('a','3'.repeat(32)),moveA),/nicht aktuell/);
+});
+test('Eine Begegnung kann auch nach Kampfende nicht erneut ausgelöst werden',async()=>{
+ const f=serviceFixture(),started=await f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc});
+ f.mutate(root=>{const entry=root.coopCombatLab[tid],state=JSON.parse(entry.stateJson);state.status='fled';entry.status='fled';entry.stateJson=JSON.stringify(state);});
+ await assert.rejects(f.service.start(req('a','2'.repeat(32)),{teamId:tid,encounterId:enc}),/bereits verwendet/);
+ assert.equal(f.get().coopCombatEncounterLab[tid][enc],started.battleId);
+});
+test('Zwei Clients steuern dieselbe Begegnung über Labor-HTTP',async()=>{
+ const f=serviceFixture();let handler;const server=createServer((req,res)=>handler(req,res));await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const origin=`http://127.0.0.1:${server.address().port}`,unused=async()=>{throw Error('unbenutzt');};
+ const service=Object.fromEntries(['create','join','leave','recoverOutcome','resolveOutcome','readActive'].map(k=>[k,unused]));
+ handler=createEmulatorTeamHttpHandler({service,combatService:f.service,allowedOrigin:origin});
+ const client=uid=>createTeamHttpClient({network:{sessionId:uid+'S',auth:{currentUser:{getIdToken:async()=>uid}}},identity:{check(){}},fetcher:(path,options)=>fetch(origin+path,options)});
+ try{
+  const a=client('a'),b=client('b'),began=await a.startLabCombat('1'.repeat(32),{teamId:tid,encounterId:enc});
+  assert.equal((await b.readLabCombat(tid)).id,began.battleId);
+  const act={teamId:tid,battleId:began.battleId,revision:0,action:'attack',part:1};
+  await assert.rejects(b.actLabCombat('2'.repeat(32),act),/unbestätigt/);
+  const first=await a.actLabCombat('3'.repeat(32),act);assert.equal(first.revision,1);
+  const second=await b.actLabCombat('4'.repeat(32),{...act,revision:1});assert.equal(second.revision,2);
+  const state=await a.readLabCombat(tid);assert.equal(state.revision,2);assert.equal(state.turn,0);assert.equal(state.round,2);
+ }finally{await new Promise(resolve=>server.close(resolve));}
+});
+test('Neuer Kampf darf einen ungeklärten Abschluss nicht überschreiben',async()=>{
+ const f=serviceFixture();await f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc});
+ f.mutate(root=>{const entry=root.coopCombatLab[tid],state=JSON.parse(entry.stateJson);state.status='won';entry.status='won';entry.stateJson=JSON.stringify(state);});
+ await assert.rejects(f.service.start(req('a','2'.repeat(32)),{teamId:tid,encounterId:'d'.repeat(32)}),/nicht abgerechnet/);
+ assert.equal(f.get().coopCombatLab[tid].status,'won');
+});

@@ -65,6 +65,11 @@ export function createTeamHttpClient({network,identity,fetcher=globalThis.fetch}
         releaseLabSlot:(operationId,input)=>call('slot-release',{operationId,input}),
         adoptLabSlot:(operationId,input)=>call('slot-adopt',{operationId,input}),
         recoverLabSlotBoundary:(operationId,input)=>call('slot-boundary',{operationId,input}),
+        // Experimenteller Kampf – nur an einen Emulator mit bereitgestellter
+        // Autorität binden, keinesfalls freier Zugriff auf echte Spielstände.
+        startLabCombat:(operationId,input)=>call('combat-start',{operationId,input}),
+        actLabCombat:(operationId,input)=>call('combat-act',{operationId,input}),
+        readLabCombat:id=>call('combat-read',{id}),
         async reservePosition(id){
             const value=await call('position-reserve',{id});
             if (!Number.isSafeInteger(value.sequence) || value.sequence<1 || Object.keys(value).join(',')!=='sequence')

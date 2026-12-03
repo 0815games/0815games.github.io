@@ -4,12 +4,13 @@
 const path='/api/coop/team', hex=x=>typeof x==='string' && /^[a-f0-9]{32}$/.test(x);
 const record=x=>x && typeof x==='object' && !Array.isArray(x);
 const keys=(x,k)=>record(x) && Object.keys(x).sort().join(',')===k.split(',').sort().join(',');
-export function createEmulatorTeamHttpHandler({service,positionService,sectorService,saveService,slotService,allowedOrigin,maxBytes=8192,slotMaxBytes=32768}) {
+export function createEmulatorTeamHttpHandler({service,positionService,sectorService,saveService,slotService,combatService,allowedOrigin,maxBytes=8192,slotMaxBytes=32768}) {
     if (!service || ['create','join','leave','recoverOutcome','resolveOutcome','readActive'].some(k=>typeof service[k]!=='function') ||
         (positionService!==undefined && (!positionService || ['reserveSequence','publish','readOther'].some(k=>typeof positionService[k]!=='function'))) ||
         (sectorService!==undefined && (!sectorService || ['publish','read'].some(k=>typeof sectorService[k]!=='function'))) ||
         (saveService!==undefined && (!saveService || ['read','write','inspect','resolve'].some(k=>typeof saveService[k]!=='function'))) ||
         (slotService!==undefined && (!slotService || ['acquire','write','resolve','release','adopt','recoverBoundary','read'].some(k=>typeof slotService[k]!=='function'))) ||
+        (combatService!==undefined && (!combatService || ['start','act','read'].some(k=>typeof combatService[k]!=='function'))) ||
         typeof allowedOrigin!=='string' || !Number.isInteger(maxBytes) || maxBytes<512 || maxBytes>32768 ||
         !Number.isInteger(slotMaxBytes) || slotMaxBytes<maxBytes || slotMaxBytes>1024*1024+8192)
         throw new Error('Labor-Schnittstelle unvollständig.');
@@ -50,6 +51,11 @@ export function createEmulatorTeamHttpHandler({service,positionService,sectorSer
             keys(data,'kind,session,operationId,input') && hex(data.operationId) && record(data.input)) {
             const request={token:auth[1],session:data.session,operationId:data.operationId};
             operation=()=>saveService[data.kind.slice(5)](request,data.input);
+        } else if (combatService && data.kind==='combat-read' && keys(data,'kind,session,id') && hex(data.id)) {
+            operation=()=>combatService.read({token:auth[1],session:data.session},data.id);
+        } else if (combatService && ['combat-start','combat-act'].includes(data.kind) &&
+            keys(data,'kind,session,operationId,input') && hex(data.operationId) && record(data.input)) {
+            operation=()=>combatService[data.kind.slice(7)]({token:auth[1],session:data.session,operationId:data.operationId},data.input);
         } else if (slotService && data.kind==='slot-read' && keys(data,'kind,session,input') && record(data.input)) {
             operation=()=>slotService.read({token:auth[1],session:data.session},data.input);
         } else if (slotService && ['slot-acquire','slot-write','slot-resolve','slot-release','slot-adopt','slot-boundary'].includes(data.kind) &&

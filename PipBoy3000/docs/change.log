@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [KAMPF-LABOR] Gemeinsamen Kampf mit abwechselnden Zügen, gleicher EP und gleichen Kronkorken sowie individuellen Itemwürfen begonnen; noch nicht im Spiel oder mit Speichervergabe verbunden.
 - [REST-SLOT-LABOR] Authentifiziertes Slotbackend verbindet HTTP, Slotjournal und Recovery mit dem Unicode-fähigen Emulator-REST-CAS; kein Produktionsdienst.
 - [EMULATOR-REST-LABOR] Optionaler Loopback-REST-/ETag-CAS-Pfad für Unicode-Slots, Konkurrenz und verlorene Antworten erprobt; kein Produktionsdienst.
 - [EMULATOR-SICHERHEIT] Nach nachgewiesener UTF-16-Veränderung im Firebase-Emulator verweigert der Rootadapter vorsorglich Snapshots mit Surrogatpaaren; keine Produktionslösung.

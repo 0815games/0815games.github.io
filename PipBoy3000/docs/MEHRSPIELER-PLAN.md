@@ -26,7 +26,9 @@ keine Geräte- oder Produktionsabnahme.
 - Beide Teilnehmer erhalten beim Sieg dieselben EP. Gegner-Drops werden für
   jeden unabhängig aus der vorhandenen Drop-Liste gewürfelt, wie im Einzelspiel;
   keine Loot-Verlosung und nicht notwendigerweise identische Items. Kistenloot
-  bleibt beim Öffnenden. Handhabung von Kronkorken im Koop noch festlegen.
+  bleibt beim Öffnenden. Für Kronkorken wird pro gemeinsamem Sieg ein Betrag
+  gewürfelt; beide erhalten denselben Betrag. Dies gilt auch für Kronkorken
+  aus der Gegner-Dropliste.
 - Gegnergruppen (z. B. 2 gegen 2), stärkere Todeskrallen und synchronisierte
   Boss-Dungeons kommen später; Balancing und besondere Angriffe gesondert testen.
 - Alle neuen Ansichten und Dialoge im Pip-Boy-Stil, auf Desktop und Mobilgerät;
@@ -37,8 +39,8 @@ keine Geräte- oder Produktionsabnahme.
 1. Eingeschränkter Zweier-Lauftest auf einer Karte: sichtbare Positionen,
    sichere Verbindung und Rückkehr; Kampf, Kisten, Sektorwechsel und andere
    unsynchronisierte Aktionen gesperrt. Erst nach Prüfungen mit zwei Geräten.
-2. Gemeinsamer Kampf mit gleicher EP und unabhängigen Items aus der bestehenden
-   Dropliste. Kronkorken-Regel vor Umsetzung gemeinsam festlegen.
+2. Gemeinsamer Kampf mit gleicher EP, gleichen Kronkorken und unabhängigen
+   Items aus der bestehenden Dropliste.
 3. Weitere Weltaktionen einschließlich Kisten und Sektorwechsel absichern.
 
 ## 1. Identität und Freundschaft
@@ -340,6 +342,22 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
 
 ## 3. Gemeinsamer Kampf und Belohnungen
 
+Der neue `shared-combat-engine.mjs` modelliert einen gemeinsamen Gegner und
+die Folge Gastgeber → Gast → Gegner, Treffer, Munition, Heilung, Flucht,
+Niederlage sowie einen einmaligen Belohnungswurf. EP und Kronkorken sind für
+beide gleich; normale Item-Drops werden unabhängig aus der Gegnerliste gewürfelt.
+`shared-combat-service.mjs` modelliert atomaren Kampfbeginn, Zugrevisionen,
+einmalige Begegnungs-IDs und Wiederholung nach Antwortverlust. Ein optionaler
+Loopback-HTTP-Weg wurde mit zwei Testclients verbunden.
+
+**Noch nicht spielbar:** Der Dienst braucht vertrauenswürdige Bereitstellung von
+Gegner, Teilnehmerprofilen, tatsächlicher Bereitschaft und Sektor. Diese
+Callbacks werden bisher nur in Tests simuliert. Der Kampf ist nicht mit der
+Spieloberfläche, der Welt oder einem deploybaren Dienst verbunden. Die
+Belohnungen werden noch nicht in Spielstände übernommen; Waffenpräfixe,
+Inventargrenzen, Questfortschritt, Tod, Wiederverbindung und Gruppen fehlen.
+Keine Produktionsfreigabe oder Zwei-Geräte-Abnahme.
+
 - [ ] Kampfbeginn bei verfügbarer zweiter Person im gleichen Sektor atomar
       koordinieren: kein zweiter Gegner durch gleichzeitiges Auslösen, keine
       ungewollte Teilnahme aus Menü, Dungeon, anderem Sektor oder bei Abbruch.
@@ -352,8 +370,9 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
       einschließlich Sonderwaffen, Kronkorken-Drops, Inventargrenzen und
       Quest-Fortschritt. Idempotente Vergabe auch nach Wiederverbindung/Retry;
       keine doppelte Vergabe oder verlorenen Items.
-- [ ] Kronkorken-Regel für reguläre Gegnerbelohnung vor Umsetzung entscheiden;
-      Nutzerentscheidung einholen, nicht stillschweigend verteilen.
+- [ ] Gewählte Kronkorken-Regel (einmal würfeln, gleicher Betrag für beide)
+      in den echten gemeinsamen Kampf und die sichere Belohnungsvergabe
+      übernehmen; mit Spielständen und zwei Geräten testen.
 - [ ] Zwei-Client-, Parallelitäts-, Fehler- und Emulator-Tests sowie manuelle
       Geräteabnahme. Manipulierte Clients können mit reinen Client-Regeln nicht
       vollständig fair kontrolliert werden: vertrauenswürdige Serverlogik für
