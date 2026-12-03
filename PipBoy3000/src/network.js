@@ -220,7 +220,10 @@ const Network = window.Network = {
             this.sessionId = null;
             if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
             if (typeof Game !== 'undefined' && Game.saveTimer) {
-                clearTimeout(Game.saveTimer); Game.saveTimer = null; Game.isDirty = false;
+                clearTimeout(Game.saveTimer); Game.saveTimer = null;
+                // Ungesicherter Gastfortschritt darf beim Sitzungsverlust nicht
+                // als gespeichert markiert werden. Der Logout quarantänisiert.
+                if (!window.CoopSaveGuard || !window.CoopSaveGuard.isLocked()) Game.isDirty = false;
             }
             if (typeof UI !== 'undefined' && UI.logout) UI.logout('SITZUNG AUF EINEM ANDEREN GERÄT ERSETZT', true);
         };

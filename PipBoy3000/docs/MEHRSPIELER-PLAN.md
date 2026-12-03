@@ -474,6 +474,14 @@ integriert. Eine im Spielbetrieb noch deaktivierte Save-Brücke verbindet den no
 Eingabefreigabe wird sie angemeldet; sie meldet Erfolg erst nach Bestätigung,
 bewahrt `isDirty` bei neueren Änderungen und schreibt keinen lokalen Gaststand.
 Automatische Updates bleiben während der Eingabe-/Speichersperre blockiert.
+Unter aktivem Gast-Speicherschutz verhindern Logout und direkter Spielstart
+jetzt das Verwerfen bzw. Ersetzen des Laufzeitstands. Bei Logout wird eine
+Not-Eingabesicherung versucht; eine während Ladeanimation oder asynchroner
+Truppfreigabe kurzzeitig geänderte Schutzgeneration bricht den verspäteten
+Start bzw. Logout ab. Bei Sitzungsverlust bleibt ein offener Dirty-Status
+bestehen. Dies ist ausschließlich eine lokale Quarantäne: fehlgeschlagene
+Eingabesicherung, Timer, Reload, andere Tabs und serverseitige Recovery sind
+damit nicht gelöst; eine sichere automatische Freigabe existiert nicht.
 Die Lebenszyklen von Weltbeitritt, Logout, Absturz und Wiederverbindung sind
 noch nicht im Spiel integriert oder auf echten Geräten abgenommen.
 Der künftige Adapter muss insbesondere sämtliche Speicher- und

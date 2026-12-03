@@ -630,7 +630,7 @@
         if (typeof Game !== "undefined" && Game.saveTimer) {
           clearTimeout(Game.saveTimer);
           Game.saveTimer = null;
-          Game.isDirty = false;
+          if (!window.CoopSaveGuard || !window.CoopSaveGuard.isLocked()) Game.isDirty = false;
         }
         if (typeof UI !== "undefined" && UI.logout) UI.logout("SITZUNG AUF EINEM ANDEREN GERÄT ERSETZT", true);
       };

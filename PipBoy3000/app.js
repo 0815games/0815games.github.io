@@ -1473,7 +1473,7 @@
         if (typeof Game !== "undefined" && Game.saveTimer) {
           clearTimeout(Game.saveTimer);
           Game.saveTimer = null;
-          Game.isDirty = false;
+          if (!window.CoopSaveGuard || !window.CoopSaveGuard.isLocked()) Game.isDirty = false;
         }
         if (typeof UI !== "undefined" && UI.logout) UI.logout("SITZUNG AUF EINEM ANDEREN GERÄT ERSETZT", true);
       };
@@ -2687,9 +2687,18 @@
       return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || navigator.maxTouchPoints && navigator.maxTouchPoints > 0;
     },
     startGame: async function(saveData, slotIndex, newName = null) {
+      const guard = window.CoopSaveGuard, guardGeneration = guard && guard.generation();
+      if (guard && guard.isLocked()) {
+        if (typeof this.log === "function") this.log("GAST-SPEICHERSCHUTZ AKTIV", "text-red-500");
+        return false;
+      }
       this.charSelectMode = false;
       this.els.charSelectScreen.style.display = "none";
       await this.showLoadingSequence();
+      if (guard && (guard.isLocked() || guard.generation() !== guardGeneration)) {
+        if (typeof this.log === "function") this.log("SPIELSTART WEGEN GAST-SPEICHERSCHUTZ ABGEBROCHEN", "text-red-500");
+        return false;
+      }
       this.els.gameScreen.classList.remove("hidden");
       this.els.gameScreen.classList.remove("opacity-0");
       const mainContent = document.getElementById("main-content");
@@ -2711,12 +2720,35 @@
       if (typeof Network !== "undefined") Network.startPresence();
       if (typeof this.startSocialNotice === "function") this.startSocialNotice();
     },
+    // Bei einer geschützten Gastwelt darf weder manueller Logout noch ein
+    // erzwungener Sitzungsverlust den einzigen Laufzeitstand verwerfen.
+    // Das ist Quarantäne, keine automatische Recovery oder Logout-Freigabe.
+    quarantineGuestLogout: function() {
+      if (!window.CoopSaveGuard || !window.CoopSaveGuard.isLocked()) return false;
+      const guard = window.CoopInputGuard;
+      if (guard && !guard.isLocked() && typeof guard.lockEmergency === "function") {
+        try {
+          guard.lockEmergency();
+        } catch (error) {
+          console.error("Gast-Eingabesicherung fehlgeschlagen:", error);
+        }
+      }
+      if (typeof this.log === "function") this.log("GAST-SITZUNG UNTERBROCHEN – FORTSCHRITT NICHT FREIGEGEBEN", "text-red-500");
+      return true;
+    },
     logout: async function(msg, skipSave = false) {
+      if (this.quarantineGuestLogout()) return false;
+      const guard = window.CoopSaveGuard, guardGeneration = guard && guard.generation();
       if (typeof this.stopFriendsRefresh === "function") this.stopFriendsRefresh();
       if (typeof this.stopSocialNotice === "function") this.stopSocialNotice();
       if (typeof Social !== "undefined" && Social._teamReservation && !skipSave) {
         await Promise.race([Social.truppBeimLogoutFreigeben().catch(() => {
         }), new Promise((resolve) => setTimeout(resolve, 1e3))]);
+      }
+      if (this.quarantineGuestLogout()) return false;
+      if (guard && guard.generation() !== guardGeneration) {
+        if (typeof this.log === "function") this.log("ABMELDUNG WEGEN GASTÜBERGANG ABGEBROCHEN", "text-red-500");
+        return false;
       }
       if (typeof this._cancelVaultCinematic === "function") this._cancelVaultCinematic();
       this.loginBusy = false;
@@ -3539,6 +3571,7 @@
     },
     init: function(saveData, spawnTarget = null, slotIndex = 0, newName = null) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       this.worldData = {};
       this.initCache();
       window.addEventListener("beforeunload", () => {

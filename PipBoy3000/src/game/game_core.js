@@ -519,7 +519,7 @@ window.Game = {
         return !vorhanden;
     },
 
-    init: function(saveData, spawnTarget=null, slotIndex=0, newName=null) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+    init: function(saveData, spawnTarget=null, slotIndex=0, newName=null) { if (window.CoopWalkActionGuard?.isBlocked()) return; if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
         this.worldData = {}; this.initCache();
         window.addEventListener('beforeunload', () => { if(this.isDirty) this.saveGame(true); });
         if(this.items && Object.keys(this.items).length === 0) this.items.ammo = { name: "Munition", type: "ammo", cost: 2, icon: "bullet" };
