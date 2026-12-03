@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [GAST-SAVE-LABOR] Geschützte Serverprojektion mit Revisionsprüfung, idempotentem Journal und Cancel-Schranke modelliert; Kronkorken unverändert, keine Produktionsfreigabe.
 - [SAVE-AUFNAHME-LABOR] Atomare Aufnahme eines testweisen Heimat-Snapshots in die vorbereitete Slotsperre mit Vorgangsbeleg modelliert; kein produktiver Dienst, keine Freigabe oder Migration.
 - [SAVE-REGELN] Serverseitig verwaltete Slot-Sperre gegen direkte Clientwrites vorbereitet und im Emulator geprüft; Erstellung, Recovery und echter Speicher-Dienst fehlen, Regeln nicht veröffentlicht.
 - [TEST] Testlauf prüft Mindestzahlen und führt die zuvor teilweise ausgelassene Proviant-Datei zusätzlich separat aus; keine vollständige Auslassungsgarantie.

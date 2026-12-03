@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {initializeTestEnvironment, assertSucceeds, assertFails} from '@firebase/rules-unit-testing';
 import {ref, get, set, update, remove, runTransaction, onValue} from 'firebase/database';
 import {createSaveSlotAdmissionService, fingerprintSlotSnapshot} from '../../src/multiplayer/save-slot-admission-service.mjs';
+import {createLockedGuestSaveService} from '../../src/multiplayer/locked-guest-save-service.mjs';
 
 let env, a, b, other, admin, anon;
 before(async () => {
@@ -158,4 +159,27 @@ test('server admission atomically binds real save snapshot to a lock enforced by
   assert.equal((await get(ref(a, 'coopSaveLocks/alice/0'))).val().operationId,operationId);
   await assertFails(set(ref(a, 'saves/alice/0'),save('A',10)));
   await assertFails(set(ref(admin, 'saves/alice/0/lvl'),10));
+});
+
+
+test('locked server guest projection preserves home and client rules reject direct writes', async () => {
+  await assertSucceeds(set(ref(a, 'sessions/alice'), session('A')));
+  const home={_session:'A',saveSlot:0,playerName:'Ada',worldSeed:101,sector:{x:1,y:2},player:{x:3,y:4},xp:1,caps:12,inventory:[{id:'med',count:1}]};
+  const guest={...home,worldSeed:202,sector:{x:8,y:8},player:{x:9,y:9},xp:4,caps:999,inventory:[{id:'loot',count:1}]};
+  await assertSucceeds(set(ref(a, 'saves/alice/0'),home));
+  const initial=(await get(ref(a, 'saves/alice/0'))).val(),lockId='a'.repeat(32),op='b'.repeat(32),expectedDigest=fingerprintSlotSnapshot(initial);
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const root=ref(ctx.database(),'/'),stop=await new Promise(resolve=>{const unsubscribe=onValue(root,()=>resolve(unsubscribe));});
+    try {
+      const args={verifyIdentity:async()=>({uid:'alice',session:'A'}),transact:fn=>runTransaction(root,fn,{applyLocally:false})};
+      await createSaveSlotAdmissionService(args).acquire({operationId:lockId},{slot:0,expectedDigest});
+      const service=createLockedGuestSaveService(args),input={slot:0,lockId,expectedDigest,guest};
+      const written=await service.write({operationId:op},input);
+      assert.equal((await service.resolve({operationId:op},input)).digest,written.digest);
+    } finally { stop(); }
+  });
+  const result=(await get(ref(a,'saves/alice/0'))).val();
+  assert.equal(result.worldSeed,101);assert.deepEqual(result.sector,home.sector);assert.equal(result.xp,4);assert.equal(result.caps,12);
+  assert.equal(result.inventory[0].id,'loot');
+  await assertFails(set(ref(a,'saves/alice/0'),guest));
 });
