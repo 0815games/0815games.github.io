@@ -569,10 +569,19 @@ regelgebundenen Admin-Client. Andere Slots bleiben nutzbar; Clientkonten können
 die Sperre weder setzen noch löschen. Emulatorprüfungen legen die Sperre mit
 deaktivierten Regeln an und prüfen den Zugriff über mehrere Sitzungen.
 
-**Keine Produktionsfreigabe:** Der vertrauenswürdige Dienst, der eine Sperre
-vor Gastbeitritt atomar mit den echten Save-/Generationsdaten setzt, den
-projizierten Heimatstand schreibt und erst nach sicherer Recovery freigibt,
-existiert noch nicht. Admin-SDK-Zugriffe umgehen Firebase-Regeln grundsätzlich;
+Ein nicht deployter Server-Laborbaustein modelliert jetzt die Aufnahme: Er
+vergleicht Sitzung und Hash des gesamten zuvor gelesenen Heimatstands innerhalb
+einer Root-Transaktion und setzt dabei die Slotsperre und einen dauerhaften
+Vorgangsbeleg. Derselbe Vorgang kann nach Antwortverlust identisch wiederholt
+werden. Ein Emulatorfall verwendet synthetische Testdaten unter `saves/` und
+prüft anschließend die Regelverweigerung. Der Baustein hat absichtlich keine
+Freigabefunktion und darf nicht gegen Produktionsdaten eingesetzt werden.
+
+**Keine Produktionsfreigabe:** Ein vertrauenswürdiger Produktionsdienst, der
+auch Charaktergenerationen verwaltet, den projizierten Heimatstand schreibt
+und erst nach sicherer Recovery freigibt, existiert noch nicht. Weder Auth noch
+Transport, Provisionierung, Speichermigration, Journalbegrenzung oder die
+kostenkritische Root-Transaktion sind produktionsreif. Admin-SDK-Zugriffe umgehen Firebase-Regeln grundsätzlich;
 bei Verlust oder versehentlichem Löschen der Sperre fehlt dieser Schutz. Es
 existiert kein Rollout/Migrationsverfahren. Kein Schutz ist wirksam, solange
 Regeln und Dienst nicht gemeinsam fertiggestellt und veröffentlicht sind.
