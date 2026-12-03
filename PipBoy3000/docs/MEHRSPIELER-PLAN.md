@@ -609,6 +609,26 @@ Der isolierte Dienst `save-authority-service.mjs` speichert ausschließlich unte
 
 Ein gesondertes IndexedDB-Vorgangsjournal hält im Labor Save-Eingabe und Vorgangs-ID für Wiederholung bzw. Abschluss nach Sitzungswechsel fest; im HTTP-Test wird eine verlorene Antwort über die Server-Schranke geklärt. **Nicht produktionsreif:** Auth-/HTTP-Transport und Charakter-Provisionierung fehlen, echte `saves/` und alte Clients umgehen das Modell vollständig. Zustand und Fortschritt kommen ungeprüft vom Client; Root-Transaktionen und unbegrenztes Journal sind nicht skalierbar, das 6-KB-Limit ist nur ein Laborschutz. Journalverlust oder lokaler Speicherschwund zerstören Garantien. Die lokale Tab-Pendingmarke und IndexedDB-Outbox sind nicht atomar miteinander verknüpft; Zuordnung und Wiederherstellung nach Crash sind nicht freigegeben. Kein fertiger Gast-Save, kein Geräte- oder Produktionstest.
 
+### Lokales Journal für die serverseitige Slotsperre (Labor)
+
+Ein separates IndexedDB-Laborjournal verbindet Slotmarker, Sitzung, Server-Hash
+und den jeweils vollständigen Eintritts-, Gast-Save- oder Freigabebefehl in
+einer atomaren lokalen Transaktion. Nach Antwortverlust kann derselbe Befehl
+unter derselben Sitzung wiederholt werden; ein offener Gast-Save lässt sich mit
+der serverseitigen Cancel-Schranke klären. Auch nach bestätigter Freigabe
+bleibt der lokale Marker bestehen. Tests verbinden das Journal mit den drei
+Servermodellen und prüfen parallele Tabs, Reload, Sitzungswechsel und
+verzögerte Antworten.
+
+**Nicht freigabefähig:** Die `released`-Markierung beweist weder, dass die
+Heimat installiert noch dass jeder lokale Fortschritt übertragen wurde. Der
+Freigabebefehl muss durch eine noch fehlende sichere Spielintegration abgesichert
+werden. Eintritt und Freigabe können nach Sitzungswechsel noch nicht über eine
+neue Sitzung geklärt werden; ein Marker kann dauerhaft blockieren. IndexedDB-
+Räumung ist nicht erkennbar. Dieses Journal ist weder mit dem echten Bootpfad
+noch mit dem älteren localStorage-Marker oder den echten Savepfaden verbunden;
+der Test nutzt In-Memory-Server und Fake-IndexedDB, keine Geräteabnahme.
+
 ### Atomarer lokaler Save-Vorgang und Gastprojektion (Labor)
 
 Der neue `atomic-save-coordinator.mjs` ist ein alternativer Laborpfad: lokale Revision, vollständiger Savebefehl und Vorgangs-ID liegen zusammen in einem einzigen IndexedDB-Datensatz und werden gemeinsam atomar vorgemerkt. Zwei Tabs mit demselben Stand können nicht beide vormerken; nach Abbruch oder verlorener Antwort bleibt der konkrete Befehl zur serverseitigen Abschluss-Schranke erhalten. Das Laden vergleicht den lokalen Zustand vor und nach der Serverantwort; der Server schützt zusätzlich über Charaktergeneration und Revision gegen konkurrierende Geräte. Abschlüsse bleiben bis zur ausdrücklichen Quittierung gespeichert. Der ältere localStorage-/Outbox-Versuch bleibt davon getrennt und ist weiterhin nicht atomar verknüpft.
