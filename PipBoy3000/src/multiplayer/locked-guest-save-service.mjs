@@ -63,7 +63,8 @@ export function createLockedGuestSaveService({verifyIdentity,transact}){
    if((current?current.digest:lock.digest)!==currentDigest||input.expectedDigest!==currentDigest)
     throw Error('Heimatstand oder Revision geändert.');
    const projected=mergeGuestProgress(home,input.guest);
-   // Die Kronkorkenregel ist ausdrücklich noch nicht entschieden.
+   // Im reinen Lauflabor werden Kronkorken nicht übertragen. Die für
+   // spätere gemeinsame Kämpfe bestätigte Regel braucht eigene Autorität.
    if(Object.hasOwn(home,'caps'))projected.caps=copy(home.caps);else delete projected.caps;
    stableForRtdb(projected);const nextDigest=fingerprintSlotSnapshot(projected);
    const revision=(current?.revision||0)+1;if(!Number.isSafeInteger(revision))throw Error('Gast-Saverevision erschöpft.');

@@ -1,3 +1,7 @@
+## Unveröffentlicht – Zweier-Lauftest (Labor)
+- Weltübergang, Slotjournal, serverbestätigtes Heimatlesen und Weltlauf in einer Laborprobe mit zwei Spielkernen und Loopback-HTTP verbunden. Verlust eines Checkpoints und Truppende halten Sperren aktiv.
+- Heimatfreigabe bleibt absichtlich gesperrt: tatsächlicher SaveGuard, serverseitiger Slot und Bootmarker sind noch nicht sicher gemeinsam freigebbar. Kein produktiver oder echter Zwei-Geräte-Test.
+
 ## Unveröffentlicht – gemeinsamer Kampf (Labor)
 - Trefferpunkte, Munition und Heilmittel für Sieg/Flucht generationengebunden im Labor modelliert und atomar mit Laborbelohnungen abgerechnet; Niederlage bleibt gesperrt. Keine echte Inventar- oder Save-Anbindung.
 - Ungeklärte Labor-Kampfbefehle lassen sich atomar als ausgeführt oder abgebrochen klären; ein Abbruchbeleg sperrt verspätete Ausführung. UI und IndexedDB behandeln Antwortverlust weiterhin vorsichtig. Keine produktive Freischaltung.

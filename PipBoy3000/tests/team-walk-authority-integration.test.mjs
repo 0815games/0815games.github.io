@@ -26,19 +26,34 @@ import {createGuestWorldSwap} from '../src/multiplayer/guest-world-swap.mjs';
 import {createGuestTransitionGuards} from '../src/multiplayer/guest-transition-guards.mjs';
 import {createGuestNetworkAdapter} from '../src/multiplayer/guest-network-adapter.mjs';
 import {GuestTransition} from '../src/multiplayer/guest-transition.mjs';
+import {IDBFactory} from 'fake-indexeddb';
+import {createSaveSlotAdmissionService,fingerprintSlotSnapshot} from '../src/multiplayer/save-slot-admission-service.mjs';
+import {createLockedGuestSaveService} from '../src/multiplayer/locked-guest-save-service.mjs';
+import {createSaveSlotReleaseService} from '../src/multiplayer/save-slot-release-service.mjs';
+import {createSaveSlotAdoptionService} from '../src/multiplayer/save-slot-adoption-service.mjs';
+import {createSaveSlotBoundaryRecoveryService} from '../src/multiplayer/save-slot-boundary-recovery-service.mjs';
+import {createSaveSlotReadService} from '../src/multiplayer/save-slot-read-service.mjs';
+import {createGuestSlotJournal,createGuestSlotJournalStore} from '../src/multiplayer/guest-slot-journal.mjs';
+import {createGuestSlotBootFence} from '../src/multiplayer/guest-slot-boot-fence.mjs';
+import {createGuestSlotTransitionAdapter} from '../src/multiplayer/guest-slot-transition-adapter.mjs';
 const bundle=fileURLToPath(new URL('../app.js',import.meta.url)), now=1700000000000,until=now+60000;
 const clone=x=>JSON.parse(JSON.stringify(x)),map=()=>Array.from({length:50},()=>Array(50).fill('.'));
-async function setup(){
+async function setup({lockedSlots=false}={}){
  let root={sessions:{bob:{id:'bobS'},alice:{id:'aliceS'}},players:{bob:{_session:'bobS',lastSeen:now,name:'Bob',sector:{x:4,y:5}},
   alice:{_session:'aliceS',lastSeen:now,name:'Alice',sector:{x:1,y:2}}},saves:{bob:{0:{playerName:'Bob'}},alice:{0:{playerName:'Alice'}}},
   experimentalFriendPairs:{alice:{bob:{status:'accepted'}}},experimentalInvitations:{alice:{bob:{status:'accepted',sender:'bob',expiresAt:until}}}};
- let tail=Promise.resolve(),clock=1000,saveHook=async()=>{},saves=[];
+ let tail=Promise.resolve(),clock=1000,saveHook=async()=>{},httpHook=async(_uid,_opts,response)=>response,saves=[];
  const transact=fn=>{const p=tail.then(()=>{root=fn(structuredClone(root));return {committed:true};});tail=p.catch(()=>{});return p;};
  const verifyIdentity=async r=>{if(!['alice','bob'].includes(r.token))throw Error('invalid');return {uid:r.token,session:r.session};};
  const config={verifyIdentity,transact,readSnapshot:async()=>structuredClone(root),now:()=>now};
  const service=createTeamService(config),positionService=createTeamPositionService(config),sectorService=createTeamSectorService(config);
+ let slotService;
+ if(lockedSlots){const admission=createSaveSlotAdmissionService(config),saves=createLockedGuestSaveService(config),release=createSaveSlotReleaseService(config),
+  adopt=createSaveSlotAdoptionService(config),boundary=createSaveSlotBoundaryRecoveryService(config),reader=createSaveSlotReadService(config);
+  slotService={acquire:admission.acquire,write:saves.write,resolve:saves.resolve,release:release.release,adopt:adopt.adopt,recoverBoundary:boundary.recover,read:reader.read};}
+
  let handle;const server=createServer((req,res)=>handle(req,res));await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const origin=`http://127.0.0.1:${server.address().port}`;handle=createEmulatorTeamHttpHandler({service,positionService,sectorService,allowedOrigin:origin});
+ const origin=`http://127.0.0.1:${server.address().port}`;handle=createEmulatorTeamHttpHandler({service,positionService,sectorService,slotService,allowedOrigin:origin,slotMaxBytes:1024*1024+8192});
  const db={ref:path=>({set:async value=>{await saveHook(path,value);if(path.startsWith('saves/'))saves.push({path,value:clone(value)});}})};
  function game(uid,name,seed,sector,player){
   const {window:w,dom}=loadBundle(bundle),game=w.Game,observers=[];
@@ -51,18 +66,29 @@ async function setup(){
   return {w,dom,game,network:w.Network,observers};
  }
  const host=game('bob','Bob',202,{x:4,y:5},{x:7,y:8}),guest=game('alice','Alice',101,{x:1,y:2},{x:3,y:4});
- const home=clone(guest.game.state),homeMaps=clone(guest.game.worldData);
+ const home=clone(guest.game.state),homeMaps=clone(guest.game.worldData);if(lockedSlots)root.saves.alice[0]=clone(home);
  for(const c of [host,guest]){
   c.identity=await createTeamSwapIdentity({network:c.network,getState:()=>c.game.state,
    isLocked:()=>c.w.CoopInputGuard.isLocked()&&c.w.CoopSaveGuard.isLocked(),crypto:webcrypto});
-  c.http=createTeamHttpClient({network:c.network,identity:c.identity,fetcher:(path,opts)=>fetch(origin+path,opts)});
+  c.http=createTeamHttpClient({network:c.network,identity:c.identity,fetcher:async(path,opts)=>httpHook(c.network.myId,opts,await fetch(origin+path,opts))});
  }
  const {id}=await host.http.send({operationId:'1'.repeat(32),action:'create',input:{guest:'alice',slot:0,name:'Bob'}});
  await guest.http.send({operationId:'2'.repeat(32),action:'join',input:{id,slot:0,name:'Alice'}});
  const guards=createGuestTransitionGuards(guest.w.CoopInputGuard,guest.w.CoopSaveGuard);
  const swap=createGuestWorldSwap(guest.game,guest.w.WorldGen,()=>guest.w.CoopInputGuard.isLocked()&&guest.w.CoopSaveGuard.isLocked());
  const net=createGuestNetworkAdapter(guest.network,()=>guest.game.state,{getProtection:guards.getProtection});
- const transition=new GuestTransition({...net,acquire:guards.acquire,release:guards.release,quarantine:guards.quarantine,
+ let transition,journal,slotAdapter;
+ if(lockedSlots){
+  journal=createGuestSlotJournal({store:createGuestSlotJournalStore(new IDBFactory()),crypto:webcrypto,
+   getIdentity:()=>({account:'alice',session:guest.network.sessionId,sessionTag:'a'.repeat(64)}),acquire:guest.http.acquireLabSlot,
+   write:guest.http.writeLabSlot,resolveWrite:guest.http.resolveLabSlot,release:guest.http.releaseLabSlot,adopt:guest.http.adoptLabSlot,recoverBoundary:guest.http.recoverLabSlotBoundary});
+  const fence=createGuestSlotBootFence({storage:guest.w.localStorage,journal});
+  slotAdapter=createGuestSlotTransitionAdapter({guards,fence,journal,readSlot:guest.http.readLabSlot,fingerprint:s=>fingerprintSlotSnapshot(clone(s)),
+   getState:()=>guest.game.state,isCurrent:()=>{try{guest.identity.check();return true;}catch{return false;}},
+   isProtected:()=>guest.w.CoopSaveGuard.isLocked(),flushExisting:async()=>{},
+   installGuest:(...args)=>guest.identity.install(swap.installGuest,...args),installHome:(...args)=>guest.identity.install(swap.installHome,...args)});
+  transition=slotAdapter.transition;
+ }else transition=new GuestTransition({...net,acquire:guards.acquire,release:guards.release,quarantine:guards.quarantine,
   saveBridge:guest.w.CoopGuestSaveBridge,getState:()=>guest.game.state,
   installGuest:(...args)=>guest.identity.install(swap.installGuest,...args),installHome:(...args)=>guest.identity.install(swap.installHome,...args)});
  function make(c,role){
@@ -82,8 +108,8 @@ async function setup(){
    canRelease:()=>run.getPhase()==='closed'&&!c.w.CoopInputGuard.isLocked()&&!c.w.CoopSaveGuard.isLocked()});
   return {...c,runtime,run,input,getTracker:()=>tracker};
  }
- return {host:make(host,'host'),guest:make(guest,'guest'),home,homeMaps,transition,id,getRoot:()=>root,getSaves:()=>saves,
-  setClock:n=>{clock=n;},setSaveHook:fn=>{saveHook=fn;},async close(){for(const observer of [...host.observers,...guest.observers])observer.disconnect();host.dom.window.close();guest.dom.window.close();await new Promise(r=>server.close(r));}};
+ return {host:make(host,'host'),guest:make(guest,'guest'),home,homeMaps,transition,journal,slotAdapter,id,getRoot:()=>root,getSaves:()=>saves,
+  setClock:n=>{clock=n;},setSaveHook:fn=>{saveHook=fn;},setHttpHook:fn=>{httpHook=fn;},async close(){for(const observer of [...host.observers,...guest.observers])observer.disconnect();host.dom.window.close();guest.dom.window.close();await new Promise(r=>server.close(r));}};
 }
 async function start(x){
  for(const c of [x.host,x.guest]) c.actionProof=c.w.CoopWalkActionGuard.acquire({canRelease:()=>
@@ -189,5 +215,34 @@ test('Fehlgeschlagener Gast-Rückkehrsave hält Tab-Warnmarker bis bestätigter 
   x.setSaveHook(async()=>{});await b.client.recover(lease.record,async()=>{await x.guest.run.recover();return true;});
   assert.equal(b.marker.read(),null);homeIsSafe(x);releaseActions(x.guest);x.guest.input.release();
   await x.host.run.stop();releaseActions(x.host);x.host.input.release();
+ }finally{await x.close();}
+});
+
+test('Zwei Spielkerne laufen mit Slotjournal und Serverlock; Heimatfreigabe bleibt vorsichtig gesperrt',async()=>{
+ const x=await setup({lockedSlots:true});try{
+  await start(x);assert.ok(x.getRoot().coopSaveLocks.alice[0]);assert.equal(x.guest.game.state.worldSeed,202);
+  key(x.host,'ArrowLeft');key(x.guest,'ArrowRight');await Promise.all([x.host.run.pulse(),x.guest.run.pulse()]);await Promise.all([x.host.run.pulse(),x.guest.run.pulse()]);
+  assert.deepEqual(x.host.getTracker().getVisible(),{x:8,y:8});assert.deepEqual(x.guest.getTracker().getVisible(),{x:6,y:8});
+  await x.transition.checkpoint();assert.equal(x.getRoot().saves.alice[0].worldSeed,101);
+  await assert.rejects(x.guest.run.stop(),/Freigabe benötigt/);assert.equal(x.guest.game.state.worldSeed,101);
+  assert.deepEqual(clone(x.guest.game.state.player),x.home.player);assert.equal(x.slotAdapter.getStage(),'home-locked');
+  assert.ok(x.getRoot().coopSaveLocks.alice[0]);assert.equal((await x.journal.state()).marker.phase,'active');
+  assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);
+ }finally{await x.close();}
+});
+
+test('Truppende im verbundenen Slotjournal-Lauf stellt Heimat wieder her ohne Serverlock zu öffnen',async()=>{
+ const x=await setup({lockedSlots:true});try{await start(x);await x.host.http.send({operationId:'3'.repeat(32),action:'leave',input:{id:x.id}});
+  await assert.rejects(x.guest.run.pulse());assert.equal(x.transition.phase,'failed');await assert.rejects(x.guest.run.recover(),/Freigabe benötigt/);
+  assert.equal(x.guest.game.state.worldSeed,101);assert.ok(x.getRoot().coopSaveLocks.alice[0]);assert.equal(x.slotAdapter.getStage(),'home-locked');
+  assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);
+ }finally{await x.close();}
+});
+test('Verlorener Gast-Checkpoint im Zwei-Spielkern-Lauf bleibt bis Journalauflösung gesperrt',async()=>{
+ const x=await setup({lockedSlots:true});try{await start(x);x.setHttpHook(async(uid,opts,response)=>{if(uid==='alice'&&JSON.parse(opts.body).kind==='slot-write')throw Error('Antwort verloren');return response;});
+  await assert.rejects(x.transition.checkpoint(),/verloren/);assert.equal((await x.journal.state()).pending.kind,'write');
+  assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.ok(x.getRoot().coopSaveLocks.alice[0]);
+  x.setHttpHook(async(_uid,_opts,response)=>response);await x.journal.resolveWrite();await assert.rejects(x.transition.recover(),/Freigabe benötigt/);
+  assert.equal(x.guest.game.state.worldSeed,101);assert.ok(x.getRoot().coopSaveLocks.alice[0]);
  }finally{await x.close();}
 });

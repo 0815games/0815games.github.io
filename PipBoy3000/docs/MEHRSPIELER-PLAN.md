@@ -132,6 +132,10 @@ bis zu zwei Minuten verzögert sein; die geöffnete Freundesansicht aktualisiert
 
 ## 2. Einladung und gemeinsamer Sektor
 
+**Zusammengeführter Schritt-1-Laborpfad:** `guest-slot-transition-adapter.mjs` verbindet das Slotjournal, den synchronen Bootmarker, serverbestätigtes Lesen und Gast-Checkpoints mit dem bestehenden Weltübergang. Ein Loopback-HTTP-Test mit zwei JSDOM-Spielkernen verbindet Trupp, Sektor, unabhängiges Laufen, Slotlock und Heimatinstallation; Abbruch, verlorener Checkpoint und Rückkehr bleiben gesichert. Die Tests verwenden Fake-Auth und In-Memory-Transaktionen, kein produktives Backend und keine echten Geräte.
+
+**Weiterhin blockiert:** Die installierte Heimat bleibt mit Server- und lokalen Sperren im Zustand `home-locked`. Der echte `CoopSaveGuard` akzeptiert derzeit direkte Network-Savebelege, nicht die serverseitigen Journalbelege; Slotfreigabe und Entfernen des Bootmarkers müssen erst über alle Tabs, Geräte und laufende Writes sicher abgestimmt werden. `flushExisting` ist in der integrierten Laborprobe ein Stub; echte laufende Saves sind nicht nachgewiesen. Die Spiel-Savebrücke ist dort nicht angeschlossen; Checkpoints werden im Test ausdrücklich ausgelöst. Das RTDB-Testmodell verwirft außerdem Saves mit Null/Leerstrukturen und der SDK-Rootpfad Surrogatpaare. Ohne produktive Auth, verlustfreies Speicherschema, sichere Beleg-/Sperrenübergabe und Gerätetest bleibt Schritt 1 offen und der Adapter ungenutzt.
+
 - [ ] Einladung nur während aktivem Spiel und nur an bestätigte Freunde; Empfänger
       muss mit aktivem Charakter ausdrücklich zustimmen. Ablehnung, Ablauf,
       Duplikate, Logout, Accountwechsel und belegter Trupp funktionieren.

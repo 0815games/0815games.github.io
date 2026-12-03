@@ -135,3 +135,58 @@ test('Nicht-BMP-Zeichen im projizierten Stand werden vor Rootwrite blockiert',as
   await assert.rejects(a.retry(),/unbestätigt/);assert.equal((await a.state()).pending.kind,'write');assert.deepEqual(f.get().saves.alice[0],home);
  }finally{await f.close();}
 });
+
+async function transitionFixture(){
+ const {createGuestWorldSwap}=await import('../src/multiplayer/guest-world-swap.mjs');
+ const {createGuestSlotBootFence}=await import('../src/multiplayer/guest-slot-boot-fence.mjs');
+ const {createGuestSlotTransitionAdapter}=await import('../src/multiplayer/guest-slot-transition-adapter.mjs');
+ const map=()=>Array.from({length:50},()=>Array(50).fill('.'));
+ const initial={...structuredClone(home),view:'map',currentMap:map()},f=await fixture({initialHome:initial,slotMaxBytes:1024*1024+8192});
+ const game={state:structuredClone(initial),worldData:{'1,2':{biome:'wasteland',layout:structuredClone(initial.currentMap)}},MAP_W:50,MAP_H:50,WORLD_W:10,WORLD_H:10,draw(){},renderStaticMap(){}};
+ const hostState={...structuredClone(initial),worldSeed:202,sector:{x:8,y:8},player:{x:9,y:9},currentMap:map()};
+ const host={state:hostState,worldData:{'8,8':{biome:'wasteland',layout:structuredClone(hostState.currentMap)}}};
+ let input=false,save=false,current=true;const guards={
+  async acquire(){if(input)throw Error('Eingabe gesperrt');input=true;save=true;return 'proof';},
+  async release(proof,mode){assert.equal(proof,'proof');if(mode==='home')save=false;input=false;},
+  quarantine(){input=true;return 'proof';}
+ };
+ const journal=f.client(),values=new Map(),storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v)};
+ const fence=createGuestSlotBootFence({storage,journal});const swap=createGuestWorldSwap(game,{setSeed(){}},()=>input&&save);
+ const adapter=createGuestSlotTransitionAdapter({guards,fence,journal,readSlot:f.http.readLabSlot,fingerprint:fingerprintSlotSnapshot,
+  getState:()=>game.state,isCurrent:()=>current,isProtected:()=>save,flushExisting:async()=>{},
+  installGuest:swap.installGuest,installHome:swap.installHome});
+ return {...f,game,host,journal,values,adapter,initial,setCurrent:v=>current=v,protected:()=>({input,save})};
+}
+test('Slotjournal, HTTP, echter Weltadapter und Gastübergang verbinden Eintritt, Checkpoint und Heimat',async()=>{
+ const f=await transitionFixture();try{
+  const t=f.adapter.transition;await t.enter(f.host,async()=>true);
+  assert.equal(f.game.state.worldSeed,202);assert.equal(f.get().coopSaveLocks.alice[0].session,'S');assert.deepEqual(f.protected(),{input:false,save:true});
+  f.game.state.xp=9;f.game.state.caps=999;await t.checkpoint();assert.equal(f.get().saves.alice[0].worldSeed,101);assert.equal(f.get().saves.alice[0].xp,9);
+  await assert.rejects(t.leave(),/Freigabe benötigt/);assert.equal(f.game.state.worldSeed,101);assert.deepEqual(f.game.state.player,{x:3,y:4});assert.equal(f.game.state.xp,9);assert.equal(f.game.state.caps,12);
+  assert.ok(f.get().coopSaveLocks.alice[0]);assert.equal((await f.journal.state()).marker.phase,'active');assert.equal(f.adapter.getStage(),'home-locked');
+  assert.ok(f.values.has('pipboy.coop.guest-recovery.v1'));assert.deepEqual(f.protected(),{input:true,save:true});
+ }finally{await f.close();}
+});
+test('Verlorener Checkpoint bleibt vorgemerkt und sperrt die Rückkehr bis zur Klärung',async()=>{
+ const f=await transitionFixture();try{
+  const t=f.adapter.transition;await t.enter(f.host,async()=>true);f.game.state.xp=8;f.lose(true);
+  await assert.rejects(t.checkpoint(),/verloren/);assert.equal((await f.journal.state()).pending.kind,'write');assert.deepEqual(f.protected(),{input:true,save:true});
+  assert.ok(f.get().coopSaveLocks.alice[0]);f.lose(false);await f.journal.resolveWrite();await assert.rejects(t.recover(),/Freigabe benötigt/);
+  assert.equal(f.game.state.worldSeed,101);assert.equal(f.game.state.xp,8);assert.ok(f.get().coopSaveLocks.alice[0]);
+  assert.ok(f.values.has('pipboy.coop.guest-recovery.v1'));
+ }finally{await f.close();}
+});
+test('Sitzungswechsel während Gastphase hält lokale Sicherung und Serverlock',async()=>{
+ const f=await transitionFixture();try{
+  const t=f.adapter.transition;await t.enter(f.host,async()=>true);f.setCurrent(false);f.session('T');
+  await assert.rejects(t.leave());assert.deepEqual(f.protected(),{input:true,save:true});assert.equal(f.get().coopSaveLocks.alice[0].session,'S');
+  assert.equal(f.game.state.worldSeed,202);assert.ok(f.values.has('pipboy.coop.guest-recovery.v1'));
+ }finally{await f.close();}
+});
+test('Unbestätigter Trupp hält Sicherung nach gesichertem Heimat-Snapshot',async()=>{
+ const f=await transitionFixture();try{
+  const t=f.adapter.transition;await assert.rejects(t.enter(f.host,async()=>false));assert.equal(t.phase,'failed');
+  assert.deepEqual(f.protected(),{input:true,save:true});assert.equal(f.game.state.worldSeed,101);assert.ok(f.get().coopSaveLocks.alice[0]);
+  await t.restoreFailedEntry();assert.equal(t.phase,'home-locked');assert.ok(f.get().coopSaveLocks.alice[0]);
+ }finally{await f.close();}
+});
