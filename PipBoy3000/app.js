@@ -2997,7 +2997,7 @@
       openCoopCombatView: function(options) {
         if (active || !options || !id(options.teamId) || typeof options.uid !== "string" || !options.uid || ["onAction", "onRetry", "isCurrent", "canClose"].some((k) => typeof options[k] !== "function") || !window.CoopWalkActionGuard?.isBlocked() || typeof window.CoopWalkActionGuard.generation !== "function" || options.isCurrent() !== true || !document.body)
           throw Error("Gemeinsame Kampfansicht nicht bereit.");
-        let state = snapshot(options.state, options.uid, options.teamId), busy = false, uncertain = false, error = "", closed = false;
+        let state = snapshot(options.state, options.uid, options.teamId), busy = false, uncertain = false, connected = true, refreshing = false, error = "", closed = false;
         const overlay = document.createElement("section");
         overlay.className = "fixed inset-0 z-[5000] overflow-y-auto bg-black text-green-400 p-4";
         overlay.setAttribute("role", "dialog");
@@ -3026,7 +3026,7 @@
           state = next;
         };
         async function perform(action, part, retrying = false) {
-          if (busy || !valid() || !retrying && uncertain || !retrying && (state.status !== "active" || state.players[state.turn].uid !== options.uid)) return;
+          if (busy || refreshing || !valid() || !retrying && !connected || !retrying && uncertain || !retrying && (state.status !== "active" || state.players[state.turn].uid !== options.uid)) return;
           busy = true;
           error = "";
           render();
@@ -3059,17 +3059,21 @@
             if (Array.isArray(items)) box.appendChild(node("p", `DEINE BEUTE: ${items.join(", ") || "KEINE"}`, "mt-1"));
             box.appendChild(node("p", "BELOHNUNG NOCH NICHT GUTGESCHRIEBEN", "text-yellow-400"));
           }
+          if (!connected) box.appendChild(node("p", "VERBINDUNG UNBESTÄTIGT – AKTIONEN GESPERRT", "text-red-400 mt-3"));
           if (error) box.appendChild(node("p", error, "text-red-400 mt-3"));
           const controls = node("div", "", "mt-4");
           box.appendChild(controls);
-          const disabled = !valid() || busy || uncertain || !own;
-          ["KOPF", "KÖRPER", "BEINE"].forEach((label, i) => button(controls, label, () => perform("attack", i), disabled));
-          button(controls, "HEILEN", () => perform("heal"), disabled);
+          const disabled = !valid() || busy || refreshing || uncertain || !connected || !own;
+          const player = state.players.find((p) => p.uid === options.uid);
+          const noAmmo = player.ranged === true && integer(player.ammo, 0, 1e6) && integer(player.ammoCost, 1, 1e3) && player.ammo < player.ammoCost;
+          const noHeal = integer(player.stimpacks, 0, 1e5) && player.stimpacks === 0 || player.hp >= player.maxHp;
+          ["KOPF", "KÖRPER", "BEINE"].forEach((label, i) => button(controls, label, () => perform("attack", i), disabled || noAmmo));
+          button(controls, "HEILEN", () => perform("heal"), disabled || noHeal);
           button(controls, "FLUCHT", () => perform("flee"), disabled);
-          if (uncertain) button(controls, "VORGANG ERNEUT PRÜFEN", () => perform(void 0, void 0, true), !valid() || busy);
+          if (uncertain) button(controls, "VORGANG ERNEUT PRÜFEN", () => perform(void 0, void 0, true), !valid() || busy || refreshing);
           button(controls, "SCHLIESSEN", () => {
-            if (!busy && !uncertain && valid() && options.canClose() === true) handle.close();
-          }, busy || uncertain || !valid());
+            if (!busy && !refreshing && !uncertain && valid() && options.canClose() === true) handle.close();
+          }, busy || refreshing || uncertain || !valid());
         }
         const handle = Object.freeze({
           update(next) {
@@ -3077,11 +3081,22 @@
             accept(next, state.revision);
             render();
           },
+          setConnection(value) {
+            if (!valid() || typeof value !== "boolean") throw Error("Kampfansicht nicht bereit.");
+            connected = value;
+            render();
+          },
+          setRefreshing(value) {
+            if (!valid() || typeof value !== "boolean" || busy) throw Error("Kampfansicht nicht bereit.");
+            refreshing = value;
+            render();
+          },
           close() {
-            if (busy || uncertain || !valid() || options.canClose() !== true) throw Error("Kampfabschluss nicht bestätigt.");
+            if (busy || refreshing || uncertain || !valid() || options.canClose() !== true) throw Error("Kampfabschluss nicht bestätigt.");
             closed = true;
             overlay.remove();
             active = null;
+            if (typeof options.onClosed === "function") options.onClosed();
           }
         });
         document.body.appendChild(overlay);

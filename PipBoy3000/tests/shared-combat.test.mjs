@@ -143,3 +143,35 @@ test('Konkurrierende Tabs können nicht zwei lokale Kampfbefehle vormerken',asyn
  assert.equal(outcomes.filter(r=>r.status==='rejected').length,2);assert.ok(await store.read());
  assert.ok(outcomes.some(r=>/Klärung/.test(r.reason.message)));assert.ok(outcomes.some(r=>/offline/.test(r.reason.message)));
 });
+
+test('Zwei Labor-Kampfansichten synchronisieren Züge und klären einen Antwortverlust',async()=>{
+ const {JSDOM}=await import('jsdom');const {createSharedCombatPresenter}=await import('../src/multiplayer/shared-combat-presenter.mjs');
+ const source=readFileSync(new URL('../src/ui/ui_coop_combat.js',import.meta.url),'utf8'),f=serviceFixture();
+ const started=await f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc});
+ function setup(uid){
+  const dom=new JSDOM('<body><main>SPIEL</main></body>',{url:'https://example.test',runScripts:'outside-only'}),w=dom.window;
+  w.UI={};w.CoopWalkActionGuard={isBlocked:()=>true,generation:()=>1};w.Game={state:{hp:30}};w.eval(source);
+  let lose=false,scheduled=null;const transport={
+   startLabCombat:(operationId,input)=>f.service.start(req(uid,operationId),input),
+   actLabCombat:async(operationId,input)=>{const result=await f.service.act(req(uid,operationId),input);if(lose)throw Error('Antwort verloren');return result;},
+   readLabCombat:teamId=>f.service.read(req(uid),teamId)
+  };
+  const store=createSharedCombatCommandStore(new IDBFactory()),client=createSharedCombatClient({store,transport,crypto:webcrypto,getIdentity:()=>({account:uid,session:uid+'S',sessionTag:'a'.repeat(64)})});
+  const presenter=createSharedCombatPresenter({client,ui:w.UI,teamId:tid,uid,isCurrent:()=>true,canClose:()=>true,
+   schedule:fn=>{scheduled=fn;return 1;},cancel:()=>{scheduled=null;}});
+  const button=label=>[...w.document.querySelectorAll('button')].find(el=>el.textContent===label);
+  return {dom,w,store,client,presenter,button,lose:v=>lose=v,poll:async()=>{const fn=scheduled;assert.ok(fn);scheduled=null;fn();for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));}};
+ }
+ const a=setup('a'),b=setup('b');const settle=async()=>{for(let i=0;i<30;i++)await new Promise(r=>setImmediate(r));};
+ try{
+  await a.presenter.open();await b.presenter.open();a.presenter.startPolling();b.presenter.startPolling();
+  assert.equal(a.button('KÖRPER').disabled,false);assert.equal(b.button('KÖRPER').disabled,true);
+  a.lose(true);a.button('KÖRPER').click();await settle();assert.ok(await a.store.read());assert.match(a.w.document.body.textContent,/UNGEKLÄRT/);
+  await b.poll();assert.equal(b.button('KÖRPER').disabled,false);
+  a.lose(false);a.button('VORGANG ERNEUT PRÜFEN').click();await settle();assert.equal(await a.store.read(),null);
+  assert.equal((await a.client.read(tid)).revision,1);b.button('KÖRPER').click();await settle();
+  await a.poll();assert.equal((await a.client.read(tid)).revision,2);assert.equal(a.button('KÖRPER').disabled,false);
+  assert.equal(JSON.stringify(a.w.Game.state),'{"hp":30}');assert.equal(JSON.stringify(b.w.Game.state),'{"hp":30}');
+  a.button('SCHLIESSEN').click();await a.presenter.open();assert.ok(a.button('KÖRPER'));assert.equal(started.battleId,(await a.client.read(tid)).id);
+ }finally{a.presenter.stopPolling();b.presenter.stopPolling();a.dom.window.close();b.dom.window.close();}
+});

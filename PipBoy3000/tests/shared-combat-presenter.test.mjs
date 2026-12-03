@@ -6,7 +6,7 @@ const state=revision=>({teamId,id:battleId,revision});
 function fixture(){let pending=null,revision=0,fail=false,current=true,callbacks,updates=[];
  const client={pending:async()=>pending,begin:async(kind,input)=>{pending={kind,input};if(fail)throw Error('offline');pending=null;revision++;},
   retry:async()=>{if(fail)throw Error('offline');pending=null;revision++;},read:async()=>{if(pending)throw Error('ungeklärt');return state(revision);}};
- const ui={openCoopCombatView:options=>{callbacks=options;return {update:s=>updates.push(s),close:()=>{}};}};
+ const ui={openCoopCombatView:options=>{callbacks=options;return {update:s=>updates.push(s),setConnection:()=>{},setRefreshing:()=>{},close:()=>{}};}};
  const presenter=createSharedCombatPresenter({client,ui,teamId,uid:'alice',isCurrent:()=>current,canClose:()=>false});
  return {presenter,client,get callbacks(){return callbacks;},updates,setFail:x=>fail=x,setCurrent:x=>current=x};}
 test('Presenter verbindet Befehle, erneutes Lesen und Aktualisierung',async()=>{
@@ -24,3 +24,19 @@ test('Vorgemerkter Vorgang muss vor dem Öffnen nach Reload geklärt werden',asy
  await assert.rejects(f.presenter.open());f.setFail(false);assert.equal((await f.presenter.recover()).revision,1);await f.presenter.open();assert.equal(f.callbacks.state.revision,1);
 });
 test('Sitzungswechsel sperrt Presenter',async()=>{const f=fixture();await f.presenter.open();f.setCurrent(false);await assert.rejects(f.presenter.refresh(),/geändert/);assert.throws(()=>f.presenter.close(),/geändert/);});
+test('Polling sperrt bei Verbindungsfehler, erneuert den Zustand und lässt nach Stopp keine späte Antwort wirken',async()=>{
+ let timer,reads=0,offline=false,resolveRead,connections=[],updates=[];
+ const client={pending:async()=>null,begin:async()=>{},retry:async()=>{},read:async()=>{reads++;if(offline)throw Error('offline');if(resolveRead)return new Promise(r=>{resolveRead=r;});return state(reads-1);}};
+ const ui={openCoopCombatView:()=>({update:s=>updates.push(s),setConnection:v=>connections.push(v),setRefreshing(){},close:()=>{}})};
+ const p=createSharedCombatPresenter({client,ui,teamId,uid:'alice',isCurrent:()=>true,canClose:()=>true,schedule:fn=>(timer=fn,1),cancel:()=>{timer=null;}});
+ const tick=async()=>{const fn=timer;timer=null;fn();await new Promise(r=>setImmediate(r));};
+ await p.open();p.startPolling();offline=true;await tick();assert.deepEqual(connections,[false]);
+ offline=false;await tick();assert.deepEqual(connections,[false,true]);assert.equal(updates.length,1);
+ resolveRead=true;await tick();p.stopPolling();resolveRead(state(100));await new Promise(r=>setImmediate(r));assert.equal(updates.length,1);assert.equal(timer,null);
+});
+test('Sichtbar geschlossene Ansicht kann vom Presenter erneut geöffnet werden',async()=>{
+ let callbacks,closed=0;const client={pending:async()=>null,begin:async()=>{},retry:async()=>{},read:async()=>state(0)};
+ const ui={openCoopCombatView:o=>(callbacks=o,{update(){},setConnection(){},setRefreshing(){},close(){closed++;o.onClosed();}})};
+ const p=createSharedCombatPresenter({client,ui,teamId,uid:'alice',isCurrent:()=>true,canClose:()=>true});
+ const first=await p.open();first.close();await p.open();p.close();assert.equal(closed,2);assert.ok(callbacks);
+});

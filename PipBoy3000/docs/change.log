@@ -1,4 +1,5 @@
 ## Unveröffentlicht – gemeinsamer Kampf (Labor)
+- Opt-in-Aktualisierung für zwei Labor-Kampfansichten vorbereitet; Lesefehler und laufende Aktualisierung sperren Aktionen. Antwortverlust und spätes Polling in Tests geprüft.
 - Standardmäßig ungenutzte Kampfansicht und Presenter für zwei Beteiligte, Zugsteuerung und Wiederholung ungewisser Befehle vorbereitet. IndexedDB speichert den offenen Vorgang vor dem Senden.
 - Keine Aktivierung im Spielfluss, keine Spielstandsänderung oder Belohnungszustellung; Produktionsautorität, sichere Gastverbindung und geräteübergreifende Wiederherstellung fehlen weiterhin.
 

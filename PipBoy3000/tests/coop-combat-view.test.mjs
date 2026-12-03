@@ -44,3 +44,13 @@ test('Schließen erfordert ausdrücklich bestätigten Abschluss',()=>{
  let allowed=false;const f=fixture({canClose:()=>allowed}),handle=f.open();assert.throws(()=>handle.close(),/nicht bestätigt/);
  allowed=true;handle.close();assert.equal(f.w.document.querySelector('[aria-label="Gemeinsamer Kampf"]'),null);f.dom.window.close();
 });
+
+test('Heilung und Fernangriff werden bei fehlenden Ressourcen gesperrt',()=>{
+ const f=fixture({state:snapshot({players:[{uid:'alice',hp:25,maxHp:25,stimpacks:0,ranged:true,ammo:0,ammoCost:1},{uid:'bob',hp:10,maxHp:30}]})});f.open();
+ assert.equal(f.button('HEILEN').disabled,true);assert.equal(f.button('KOPF').disabled,true);assert.equal(f.button('FLUCHT').disabled,false);f.dom.window.close();
+});
+test('Während Aktualisierung und bei Verbindungsverlust sind Aktionen gesperrt',()=>{
+ const f=fixture(),view=f.open();view.setRefreshing(true);assert.equal(f.button('KOPF').disabled,true);view.setRefreshing(false);
+ view.setConnection(false);assert.equal(f.button('KOPF').disabled,true);assert.match(f.w.document.body.textContent,/VERBINDUNG UNBESTÄTIGT/);
+ view.setConnection(true);assert.equal(f.button('KOPF').disabled,false);f.dom.window.close();
+});
