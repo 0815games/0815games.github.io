@@ -25,16 +25,16 @@ export function createSaveSlotAdoptionService({verifyIdentity,transact}){
  if(typeof verifyIdentity!=='function'||typeof transact!=='function')throw Error('Slotübernahme unvollständig.');
  return Object.freeze({
   async adopt(request,input){
-   if(!fields(input,'slot,lockId,fromSession,pending')||!Number.isInteger(input.slot)||input.slot<0||input.slot>4||
-      !id(input.lockId)||!key(input.fromSession)||!id(request?.operationId))throw Error('Slotübernahme ungültig.');
+   if(!fields(input,'slot,lockId,fromSession,expectedDigest,pending')||!Number.isInteger(input.slot)||input.slot<0||input.slot>4||
+      !id(input.lockId)||!key(input.fromSession)||!hash(input.expectedDigest)||!id(request?.operationId))throw Error('Slotübernahme ungültig.');
    let pendingFingerprint=null;
    if(input.pending!==null){
-    if(!fields(input.pending,'operationId,input')||!id(input.pending.operationId)||input.pending.input?.slot!==input.slot||input.pending.input?.lockId!==input.lockId)
+    if(!fields(input.pending,'operationId,input')||!id(input.pending.operationId)||input.pending.input?.slot!==input.slot||input.pending.input?.lockId!==input.lockId||input.pending.input?.expectedDigest!==input.expectedDigest)
      throw Error('Offener Gast-Save ungültig.');
     pendingFingerprint=guestSaveCommandFingerprint(input.pending.input).fingerprint;
    }
    const data=copy(input),op=request.operationId;
-   const fingerprint=createHash('sha256').update(JSON.stringify([data.slot,data.lockId,data.fromSession,data.pending?.operationId||null,pendingFingerprint])).digest('hex');
+   const fingerprint=createHash('sha256').update(JSON.stringify([data.slot,data.lockId,data.fromSession,data.expectedDigest,data.pending?.operationId||null,pendingFingerprint])).digest('hex');
    const actor=await verifyIdentity(request);if(!obj(actor)||!key(actor.uid)||!key(actor.session)||actor.session===data.fromSession)throw Error('Neue Sitzung nicht bestätigt.');
    let invoked=false,confirmed=null;
    const tx=await transact(root=>{
@@ -68,6 +68,11 @@ export function createSaveSlotAdoptionService({verifyIdentity,transact}){
       journal[pkey]={session:data.fromSession,fingerprint:pendingFingerprint,status:'cancelled'};result.pendingStatus='cancelled';
      }
     }
+    // Der lokale Stand muss atomar zum Ergebnis passen, bevor die Sperre
+    // wechselt. Ein historisch bestätigter Write genügt nur, wenn nicht
+    // bereits ein anderer Write darauf gefolgt ist.
+    if(digest!==(result.pendingStatus==='committed'?result.pendingDigest:data.expectedDigest))
+     throw Error('Heimatstand nicht bestätigt.');
     next.coopSaveLocks[actor.uid][data.slot].session=actor.session;
     accountMap(next,'coopSaveAdoptionsLab',actor.uid)[`op_${op}`]={fingerprint,result};
     confirmed=result;return next;

@@ -39,8 +39,8 @@ function pendingValid(p,m){
  }
  if(p?.kind==='adopt'){
   if(!fields(p,'kind,operationId,input,targetSession,targetSessionTag')||!id(p.operationId)||!key(p.targetSession)||!hash(p.targetSessionTag)||
-   p.targetSession===m.session||m.phase!=='active'||!fields(p.input,'slot,lockId,fromSession,pending')||p.input.slot!==m.slot||
-   p.input.lockId!==m.lockId||p.input.fromSession!==m.session)return false;
+   p.targetSession===m.session||m.phase!=='active'||!fields(p.input,'slot,lockId,fromSession,expectedDigest,pending')||p.input.slot!==m.slot||
+   p.input.lockId!==m.lockId||p.input.fromSession!==m.session||p.input.expectedDigest!==m.digest)return false;
   const old=p.input.pending;
   return old===null||(fields(old,'operationId,input')&&id(old.operationId)&&fields(old.input,'slot,lockId,expectedDigest,guest')&&
    old.input.slot===m.slot&&old.input.lockId===m.lockId&&old.input.expectedDigest===m.digest&&validGuest(old.input.guest,m.slot));
@@ -126,7 +126,7 @@ export function createGuestSlotJournal({store,getIdentity,acquire,write,resolveW
     // Ein offener alter Write bleibt vollständig im atomaren Vorgang erhalten.
     const pending=p?{operationId:p.operationId,input:copy(p.input)}:null;
     r.pending={kind:'adopt',operationId:op,targetSession:a.session,targetSessionTag:a.sessionTag,
-     input:{slot:m.slot,lockId:m.lockId,fromSession:m.session,pending}};return r;
+     input:{slot:m.slot,lockId:m.lockId,fromSession:m.session,expectedDigest:m.digest,pending}};return r;
    });current(a);return op;
   },
   async retry(){return execute(false);},

@@ -19,7 +19,7 @@ async function fixture(){
 }
 test('Neue Sitzung übernimmt Sperre und storniert noch nicht ausgeführten alten Save atomar',async()=>{
  const f=await fixture();f.takeover();const p={operationId:writeId,input:f.write};
- const result=await f.adopt.adopt({operationId:adoptId},{slot:0,lockId,fromSession:'S',pending:p});
+ const result=await f.adopt.adopt({operationId:adoptId},{slot:0,lockId,fromSession:'S',expectedDigest:f.initial,pending:p});
  assert.equal(result.pendingStatus,'cancelled');assert.equal(result.digest,f.initial);assert.equal(f.get().coopSaveLocks.alice[0].session,'T');
  await assert.rejects(f.oldWrite.write({operationId:writeId},f.write),/Sitzung/);
  assert.equal(f.get().coopLockedSaveJournalLab.u_alice['op_'+writeId].status,'cancelled');
@@ -27,17 +27,17 @@ test('Neue Sitzung übernimmt Sperre und storniert noch nicht ausgeführten alte
 });
 test('Vor Übernahme bestätigter Save bleibt erhalten und wird korrekt gemeldet',async()=>{
  const f=await fixture(),saved=await f.oldWrite.write({operationId:writeId},f.write);f.takeover();
- const result=await f.adopt.adopt({operationId:adoptId},{slot:0,lockId,fromSession:'S',pending:{operationId:writeId,input:f.write}});
+ const result=await f.adopt.adopt({operationId:adoptId},{slot:0,lockId,fromSession:'S',expectedDigest:f.initial,pending:{operationId:writeId,input:f.write}});
  assert.equal(result.pendingStatus,'committed');assert.equal(result.pendingDigest,saved.digest);assert.equal(result.digest,saved.digest);assert.equal(f.get().saves.alice[0].xp,4);
 });
 test('Nach verlorenem Übernahmebeleg darf Retry keine spätere Sperre verändern',async()=>{
- const f=await fixture();f.takeover();const input={slot:0,lockId,fromSession:'S',pending:null};f.drop(true);
+ const f=await fixture();f.takeover();const input={slot:0,lockId,fromSession:'S',expectedDigest:f.initial,pending:null};f.drop(true);
  await assert.rejects(f.adopt.adopt({operationId:adoptId},input),/verloren/);f.drop(false);
  await f.release.release({operationId:releaseId},{slot:0,lockId,expectedDigest:f.initial});
  const prior=await f.adopt.adopt({operationId:adoptId},input);assert.equal(prior.status,'adopted');assert.equal(f.get().coopSaveLocks.alice[0],undefined);
 });
 test('Übernahme verlangt aktuelle neue Sitzung, passenden Slot und unveränderte Heimat',async()=>{
- const f=await fixture(),input={slot:0,lockId,fromSession:'S',pending:null};
+ const f=await fixture(),input={slot:0,lockId,fromSession:'S',expectedDigest:f.initial,pending:null};
  await assert.rejects(f.adopt.adopt({operationId:adoptId},input),/Sitzung/);f.takeover();
  await assert.rejects(f.adopt.adopt({operationId:adoptId},{...input,lockId:'e'.repeat(32)}),/Slotsperre/);
  await f.transact(root=>{root.saves.alice[0].xp=99;return root;});await assert.rejects(f.adopt.adopt({operationId:adoptId},input),/geändert/);
@@ -45,12 +45,29 @@ test('Übernahme verlangt aktuelle neue Sitzung, passenden Slot und unverändert
 });
 test('Anderer Inhalt für vorhandene Vorgangs-ID stoppt Übernahme ohne Lockwechsel',async()=>{
  const f=await fixture();await f.oldWrite.write({operationId:writeId},f.write);f.takeover();
- const input={slot:0,lockId,fromSession:'S',pending:{operationId:writeId,input:{...f.write,guest:{...guest,xp:999}}}};
+ const input={slot:0,lockId,fromSession:'S',expectedDigest:f.initial,pending:{operationId:writeId,input:{...f.write,guest:{...guest,xp:999}}}};
  await assert.rejects(f.adopt.adopt({operationId:adoptId},input),/widersprüchlich/);assert.equal(f.get().coopSaveLocks.alice[0].session,'S');
 });
 test('Konkurrierende Übernahmen und Wiederverwendung einer ID sind fail-closed',async()=>{
- const f=await fixture();f.takeover();const input={slot:0,lockId,fromSession:'S',pending:null};
+ const f=await fixture();f.takeover();const input={slot:0,lockId,fromSession:'S',expectedDigest:f.initial,pending:null};
  const result=await Promise.allSettled([f.adopt.adopt({operationId:adoptId},input),f.adopt.adopt({operationId:'e'.repeat(32)},input)]);
  assert.equal(result.filter(x=>x.status==='fulfilled').length,1);assert.equal(result.filter(x=>x.status==='rejected').length,1);
  await assert.rejects(f.adopt.adopt({operationId:adoptId},{...input,slot:1}),/anders verwendet|Slotsperre/);
+});
+test('Nicht erwähnter Gastfortschritt verhindert Sperrübernahme atomar',async()=>{
+ const f=await fixture();await f.oldWrite.write({operationId:writeId},f.write);f.takeover();
+ const before=f.get();await assert.rejects(f.adopt.adopt({operationId:adoptId},{slot:0,lockId,fromSession:'S',expectedDigest:f.initial,pending:null}),/nicht bestätigt/);
+ assert.deepEqual(f.get(),before);
+});
+test('Nach einem bestätigten alten Write verhindert weiterer Fortschritt die Übernahme',async()=>{
+ const f=await fixture(),first=await f.oldWrite.write({operationId:writeId},f.write);
+ await f.oldWrite.write({operationId:'e'.repeat(32)},{...f.write,expectedDigest:first.digest,guest:{...guest,xp:9}});f.takeover();
+ const before=f.get();await assert.rejects(f.adopt.adopt({operationId:adoptId},{slot:0,lockId,fromSession:'S',expectedDigest:f.initial,pending:{operationId:writeId,input:f.write}}),/nicht bestätigt/);
+ assert.deepEqual(f.get(),before);
+});
+test('Fehlender oder widersprüchlicher lokaler Hash wird schon vor der Transaktion abgelehnt',async()=>{
+ const f=await fixture();f.takeover();const before=f.get();
+ await assert.rejects(f.adopt.adopt({operationId:adoptId},{slot:0,lockId,fromSession:'S',pending:null}),/ungültig/);
+ await assert.rejects(f.adopt.adopt({operationId:adoptId},{slot:0,lockId,fromSession:'S',expectedDigest:'f'.repeat(64),pending:{operationId:writeId,input:f.write}}),/ungültig/);
+ assert.deepEqual(f.get(),before);
 });

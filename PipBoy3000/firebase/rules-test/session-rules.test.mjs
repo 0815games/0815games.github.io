@@ -231,7 +231,7 @@ test('server adopts a locked slot after session takeover and closes an unsent ol
     const root=ref(ctx.database(),'/'),stop=await new Promise(resolve=>{const unsubscribe=onValue(root,()=>resolve(unsubscribe));});
     try {
       const tx=fn=>runTransaction(root,fn,{applyLocally:false}),adopt=createSaveSlotAdoptionService({verifyIdentity:async()=>({uid:'alice',session:'B'}),transact:tx});
-      const result=await adopt.adopt({operationId:'c'.repeat(32)},{slot:0,lockId,fromSession:'A',pending:{operationId:writeId,input:oldInput}});
+      const result=await adopt.adopt({operationId:'c'.repeat(32)},{slot:0,lockId,fromSession:'A',expectedDigest,pending:{operationId:writeId,input:oldInput}});
       assert.equal(result.pendingStatus,'cancelled');
       const old=createLockedGuestSaveService({verifyIdentity:async()=>({uid:'alice',session:'A'}),transact:tx});
       await assert.rejects(old.write({operationId:writeId},oldInput),/Sitzung/);

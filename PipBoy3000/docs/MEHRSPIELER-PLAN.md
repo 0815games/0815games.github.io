@@ -629,8 +629,21 @@ Freigabeantworten werden über ein separates serverseitiges Journal modelliert:
 Nicht ausgeführte Vorgänge werden dauerhaft geschlossen; ein bereits bestätigter
 Eintritt kann übernommen werden, eine bestätigte Freigabe ist nur ein
 historischer Beleg. Serverbeleg und lokales Journal werden auf die neue Sitzung
-gebunden; ein unerwartet anderer Heimatstand bleibt gesperrt. Der Marker bleibt
-auch nach Abbruch oder Freigabe erhalten und kann dauerhaft blockieren. IndexedDB-
+gebunden; ein unerwartet anderer Heimatstand bleibt gesperrt. Die atomare
+Übernahme prüft nun bereits auf dem Server den vom lokalen Marker erwarteten
+Hash; auch nach einem bestätigten alten Write darf kein weiterer Fortschritt
+dazwischenliegen. Ältere ausstehende Labor-Übernahmebefehle ohne diesen Hash
+sind nicht kompatibel und bleiben konservativ blockiert; eine Migration fehlt.
+Der Marker bleibt auch nach Abbruch oder Freigabe erhalten und kann dauerhaft
+blockieren.
+
+Eine optionale Laborbrücke setzt vor dem asynchronen Slotjournal-Eintritt den
+bereits vom echten Start-/Savepfad geprüften localStorage-Marker. Ein Fehler
+löscht ihn nicht. Tests verbinden diese Brücke mit echtem Spiel- und Cloud-Code;
+der echte Gastbeitritt ruft die Brücke noch nicht auf. Dies ist keine atomare
+Tab-Sperre: Gleichzeitige Tabs, bereits laufende Writes, Speicherräumung, andere
+Geräte und alte Clients bleiben ungelöst. Es gibt bewusst keine automatische
+Entfernung des Markers und noch kein sicheres Verfahren zur Freigabe. IndexedDB-
 Räumung ist nicht erkennbar. Dieses Journal ist weder mit dem echten Bootpfad
 noch mit dem älteren localStorage-Marker oder den echten Savepfaden verbunden;
 der Test nutzt In-Memory-Server und Fake-IndexedDB, keine Geräteabnahme.

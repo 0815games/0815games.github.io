@@ -112,7 +112,7 @@ test('Fremdfortschritt nach ausstehender Bestätigung wird nicht still übernomm
  await f.saves.write({operationId:'d'.repeat(32)},{...old.input,expectedDigest:digest,guest:{...guest(),xp:17}});
  f.session('T');const b=f.client();await b.beginAdoption();await assert.rejects(b.retry(),/Heimatstand nicht bestätigt/);
  assert.equal((await b.state()).marker.session,'S');assert.equal((await b.state()).pending.kind,'adopt');
- assert.equal(f.get().coopSaveLocks.alice[0].session,'T');
+ assert.equal(f.get().coopSaveLocks.alice[0].session,'S');
 });
 test('Nicht abgeschlossener Eintritt oder Rückgabe werden nicht fälschlich als Write-Übernahme behandelt',async()=>{
  const f=fixture(),a=f.client();await a.begin(0,fingerprintSlotSnapshot(home));f.session('T');
