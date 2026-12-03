@@ -92,14 +92,14 @@ test('Recovery liest den servergesperrten Heimatstand über HTTP und belässt Sp
 test('Großer zulässiger Gaststand durchläuft Journal, HTTP, Projektion und Rücklesen',async()=>{
  const f=await fixture({slotMaxBytes:1024*1024+8192});try{
   const a=f.client(),digest=fingerprintSlotSnapshot(home),lockId=await a.begin(0,digest);await a.retry();
-  const inventory=[{id:'med',count:1,note:'ÄÖü🧪'.repeat(45000)}],large={...guest,inventory};
+  const inventory=[{id:'med',count:1,note:'ÄÖü界'.repeat(45000)}],large={...guest,inventory};
   await a.beginWrite(large);await a.retry();const marker=(await a.state()).marker;
   const read=await f.http.readLabSlot({slot:0,lockId,expectedDigest:marker.digest});
   assert.deepEqual(read.save.inventory,inventory);assert.equal(read.save.worldSeed,101);assert.equal(read.save.xp,4);
  }finally{await f.close();}
 });
 test('Großer gesperrter Heimatstand wird als UTF-8 über HTTP gelesen',async()=>{
- const large={...home,inventory:[{id:'med',count:1,note:'Ö🧪'.repeat(70000)}]},f=await fixture({slotMaxBytes:1024*1024+8192,initialHome:large});try{
+ const large={...home,inventory:[{id:'med',count:1,note:'Ö界'.repeat(70000)}]},f=await fixture({slotMaxBytes:1024*1024+8192,initialHome:large});try{
   const a=f.client(),digest=fingerprintSlotSnapshot(large),lockId=await a.begin(0,digest);await a.retry();
   const read=await f.http.readLabSlot({slot:0,lockId,expectedDigest:digest});assert.deepEqual(read.save,large);
  }finally{await f.close();}
@@ -126,5 +126,12 @@ test('Zusammenführung zu groß: vorgemerkter Save bleibt offen und Heimat unver
   const a=f.client(),digest=fingerprintSlotSnapshot(largeHome);await a.begin(0,digest);await a.retry();
   await a.beginWrite({...guest,inventory:[{id:'med',count:1,note:'g'.repeat(600000)}]});
   await assert.rejects(a.retry(),/unbestätigt/);assert.equal((await a.state()).pending.kind,'write');assert.deepEqual(f.get().saves.alice[0],largeHome);
+ }finally{await f.close();}
+});
+test('Nicht-BMP-Zeichen im projizierten Stand werden vor Rootwrite blockiert',async()=>{
+ const f=await fixture({slotMaxBytes:1024*1024+8192});try{
+  const a=f.client();await a.begin(0,fingerprintSlotSnapshot(home));await a.retry();
+  await a.beginWrite({...guest,inventory:[{id:'med',count:1,note:'🧪'.repeat(9000)}]});
+  await assert.rejects(a.retry(),/unbestätigt/);assert.equal((await a.state()).pending.kind,'write');assert.deepEqual(f.get().saves.alice[0],home);
  }finally{await f.close();}
 });

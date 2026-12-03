@@ -678,7 +678,14 @@ Spielstands überschritten werden. Auch wenn beide Eingaben einzeln klein genug
 sind, kann ihre Projektion größer als 1 MiB sein; der Vorgang bleibt dann offen.
 Der Streaming-Schutz setzt eine Fetch-Implementierung mit lesbarem Stream voraus;
 beim Text-Fallback wird erst nach vollständigem Einlesen begrenzt. Journal,
-RTDB-Schema und Produktionslimits sind ungelöst. GitHub Pages stellt keinen solchen Dienst bereit. Emulatoradapter und simulierte Tokens sind kein
+RTDB-Schema und Produktionslimits sind ungelöst. Ein Auth-/RTDB-Emulatorfall
+zeigte, dass bei langem Text ein UTF-16-Surrogatpaar an einer SDK-Nachrichtengrenze
+in Ersatzzeichen zerfiel: Der bestätigte Hash stimmte nicht mehr. Der
+Emulatoradapter verweigert deshalb vor jeder Roottransaktion und jedem Lesen
+konservativ einen Snapshot mit Surrogatpaaren – auch in fremden Daten. Dies
+schützt weder andere Schreibwege noch bereits beschädigte Daten; ein verlustfreies
+Schema und ein Produktionsadapter fehlen. GitHub Pages stellt keinen solchen
+Dienst bereit. Emulatoradapter und simulierte Tokens sind kein
 Produktions-Backend; Root-Transaktionen, Auth-Betrieb, Rollout und echte
 Savepfade bleiben offen. IndexedDB-
 Räumung ist nicht erkennbar. Dieses Journal ist weder mit dem echten Bootpfad

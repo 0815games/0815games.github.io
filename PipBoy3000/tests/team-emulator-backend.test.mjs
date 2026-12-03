@@ -46,3 +46,8 @@ test('Snapshot-Grenze, Transaktionsabbruch und ungültiger Callback sind fail-cl
  await assert.rejects(service.create(req(),{guest:'bob',slot:0,name:'A'}),/nicht bestätigt/);
  assert.equal(f.get().coopAuthority,undefined);assert.equal(f.getListeners(),0);
 });
+test('Roottransaktion mit Surrogatpaar in einem beliebigen Feld wird vor Schreiben verweigert',async()=>{
+ const f=fixture(),state=initial();state.unrelated={text:'🧪'.repeat(9000)};f.set(state);const service=f.create();
+ await assert.rejects(service.create(req(),{guest:'bob',slot:0,name:'A'}),/Surrogatpaaren/);
+ assert.equal(f.get().coopAuthority,undefined);assert.equal(f.get().unrelated.text,state.unrelated.text);assert.equal(f.getListeners(),0);
+});

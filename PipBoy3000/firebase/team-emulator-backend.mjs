@@ -29,7 +29,13 @@ export function createEmulatorTeamBackend({db,sdk,auth,now=Date.now,maxBytes=102
         throw new Error('Nur lokaler Firebase-Emulator erlaubt.');
     const withinLimit=value=>{
         if (!value || typeof value!=='object' || Array.isArray(value)) throw new Error('Root-Snapshot fehlt.');
-        if (Buffer.byteLength(JSON.stringify(value),'utf8')>maxBytes) throw new Error('Emulator-Snapshot zu groß.');
+        const json=JSON.stringify(value);
+        if (Buffer.byteLength(json,'utf8')>maxBytes) throw new Error('Emulator-Snapshot zu groß.');
+        // Firebase-Client-SDK zerlegt lange Nachrichten im Emulator an
+        // UTF-16-Grenzen. Ein getrenntes Surrogatpaar kann zu U+FFFD werden,
+        // auch in einem fremden Teil des Roots. Bis zum verlustfreien Schema
+        // JEDE Roottransaktion und jeden Lesesnapshot konservativ verweigern.
+        if (/[\uD800-\uDFFF]/.test(json)) throw new Error('Emulator-Snapshot mit Surrogatpaaren nicht verlustfrei.');
         return value;
     };
     async function withListener(work){

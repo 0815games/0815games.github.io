@@ -97,7 +97,10 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
                 assert.equal((await deadline(hostHttp.readLabSlot({slot:1,lockId,expectedDigest}))).save.worldSeed,101);
                 await assert.rejects(guestHttp.readLabSlot({slot:1,lockId,expectedDigest}),/unbestätigt/);
                 await assert.rejects(guestHttp.writeLabSlot('6'.repeat(32),{slot:1,lockId,expectedDigest,guest:home}),/unbestätigt/);
-                const projected={...home,worldSeed:202,sector:{x:8,y:8},player:{x:9,y:9},xp:4,inventory:[{id:'med',count:1,note:'🧪'.repeat(9000)}]};
+                const emoji={...home,worldSeed:202,sector:{x:8,y:8},player:{x:9,y:9},xp:4,inventory:[{id:'med',count:1,note:'🧪'.repeat(9000)}]};
+                await assert.rejects(hostHttp.writeLabSlot('9'.repeat(32),{slot:1,lockId,expectedDigest,guest:emoji}),/unbestätigt/);
+                assert.equal((await get(ref(db,`saves/${hostId}/1/xp`))).val(),1);
+                const projected={...emoji,inventory:[{id:'med',count:1,note:'Ä界'.repeat(12000)}]};
                 const committed=await deadline(hostHttp.writeLabSlot('7'.repeat(32),{slot:1,lockId,expectedDigest,guest:projected}));
                 assert.equal(committed.status,'committed');
                 const savedSlot=(await get(ref(db,`saves/${hostId}/1`))).val();assert.equal(savedSlot.worldSeed,101);assert.equal(savedSlot.xp,4);assert.equal(savedSlot.caps,12);
