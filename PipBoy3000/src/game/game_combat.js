@@ -354,6 +354,7 @@ window.Combat = {
                 Game.state.saveSlot = -1;
                 const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
                 setTimeout(() => {
+                    if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
                     if (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration)) return;
                     Game.state = null;
                     localStorage.removeItem('pipboy_save');

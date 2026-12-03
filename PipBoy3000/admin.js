@@ -713,6 +713,7 @@
       return list;
     },
     saveToSlot: function(slotIndex, gameState, protection) {
+      if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked() && !(window.CoopSaveGuard && window.CoopSaveGuard.isLocked())) throw new Error("Gast-Wiederherstellung erforderlich.");
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
         gameState = window.CoopSaveGuard.project(protection, slotIndex, gameState);
       } else if (protection !== void 0) throw new Error("Speicherschutz nicht aktiv.");
@@ -810,6 +811,7 @@
     // asynchronen Lesen und könnten sonst nach flushSavesForSlot noch schreiben.
     // Ein Tombstone trägt den ursprünglich erfassten Sitzungsmarker.
     deleteSlot: function(slotIndex) {
+      if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return Promise.reject(new Error("Gast-Wiederherstellung erforderlich."));
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return Promise.reject(new Error("Speicherschutz aktiv."));
       if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId)
         return Promise.reject(new Error("Keine aktive Sitzung"));
@@ -829,7 +831,7 @@
       const operation = (async () => {
         const ref = this.db.ref(`saves/${uid}/${slotIndex}`);
         const save = (await ref.once("value")).val();
-        if (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration))
+        if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked() || window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration))
           throw new Error("Speicherschutz aktiv oder zwischenzeitlich geändert.");
         if (!this.active || this.myId !== uid || this.sessionId !== session || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== uid)
           throw new Error("Sitzung während der Löschung geändert.");
@@ -865,6 +867,7 @@
       }
     },
     deleteSave: function() {
+      if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
       if (!this.active || !this.myId) return;
       if (typeof Game !== "undefined" && Game.state && Game.state.saveSlot !== void 0) {
         this.deleteSlot(Game.state.saveSlot);

@@ -472,12 +472,16 @@ const UI = {
         // ersetzen – auch nicht, wenn die Sperre während der Animation kurz
         // gesetzt und anschließend wieder aufgehoben wurde.
         const guard=window.CoopSaveGuard, guardGeneration=guard && guard.generation();
-        if (guard && guard.isLocked()) { if (typeof this.log==='function') this.log('GAST-SPEICHERSCHUTZ AKTIV', 'text-red-500'); return false; }
+        if ((guard && guard.isLocked()) || (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked())) {
+            if (this.els.loginStatus) this.els.loginStatus.textContent='GAST-WIEDERHERSTELLUNG ERFORDERLICH – SPIELSTART GESPERRT';
+            if (typeof this.log==='function') this.log('GAST-WIEDERHERSTELLUNG ERFORDERLICH', 'text-red-500'); return false;
+        }
         this.charSelectMode = false;
         this.els.charSelectScreen.style.display = 'none';
         
         await this.showLoadingSequence();
-        if (guard && (guard.isLocked() || guard.generation()!==guardGeneration)) {
+        if ((guard && (guard.isLocked() || guard.generation()!==guardGeneration)) ||
+            (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked())) {
             if (typeof this.log==='function') this.log('SPIELSTART WEGEN GAST-SPEICHERSCHUTZ ABGEBROCHEN', 'text-red-500');
             return false;
         }
@@ -516,7 +520,8 @@ const UI = {
     // erzwungener Sitzungsverlust den einzigen Laufzeitstand verwerfen.
     // Das ist Quarantäne, keine automatische Recovery oder Logout-Freigabe.
     quarantineGuestLogout: function() {
-        if (!window.CoopSaveGuard || !window.CoopSaveGuard.isLocked()) return false;
+        if (!(window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) &&
+            !(window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked())) return false;
         const guard=window.CoopInputGuard;
         if (guard && !guard.isLocked() && typeof guard.lockEmergency==='function') {
             try { guard.lockEmergency(); } catch (error) { console.error('Gast-Eingabesicherung fehlgeschlagen:', error); }

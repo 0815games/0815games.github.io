@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [GAST-RELOAD] Verbliebener lokaler Gastmarker sperrt normalen Spielstart sowie direkte Save-/Löschpfade konservativ; noch keine automatische Recovery und kein geräteübergreifender Schutz.
 - [GAST-SPEICHERSCHUTZ] Logout und neuer Spielstart verwerfen während aktivem Schutz nicht mehr den Gastzustand; Sitzungsverlust erhält Dirty-Status und versucht Eingabe-Quarantäne. Keine Reload- oder Gerätefreigabe.
 - [RECOVERY-LABOR] Offenen Gast-Save vor erneuter Heimatinstallation serverseitig klären; bei Fehlern und auch nach erfolgreicher Installation bleibt der Marker bestehen. Keine automatische Spielfreigabe.
 - [SPEICHERSCHUTZ] Bekannte Slotvorgänge bleiben bei erneutem Login im selben Tab für die Eintrittsbarriere sichtbar; ein offener Vorgang der alten Sitzung verhindert Freigabe. Kein Schutz gegen Reload oder andere Geräte.

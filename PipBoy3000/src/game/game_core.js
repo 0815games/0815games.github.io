@@ -101,6 +101,10 @@ window.Game = {
     performSave: function() {
         if(this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
         if(!this.isDirty || !this.state) return;
+        // Nach Reload verhindert der lokale Gastmarker einen normalen Save.
+        // Ein aktiver Gastpfad nutzt weiterhin ausschließlich die Projektion.
+        if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked() &&
+            !(window.CoopSaveGuard && window.CoopSaveGuard.isLocked())) return;
         // Ein aktiver Gast darf nur über die gebundene, projizierte Cloud-
         // Warteschlange speichern; niemals direkt lokal oder in die Bestenliste.
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
@@ -151,6 +155,7 @@ window.Game = {
     // der dortige Ersatzweg löschte Schlüssel, die das Spiel nie geschrieben hat.
     deleteSave: function(slot) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
+        if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
         const index = (slot === undefined || slot === null) ? (this.state ? this.state.saveSlot : 0) : slot;
         if (typeof Network !== 'undefined' && typeof Network.deleteSlot === 'function') {
             Network.deleteSlot(index).catch(() => {});
@@ -160,7 +165,7 @@ window.Game = {
         this.state = null;
     },
 
-    hardReset: function() { if (window.CoopWalkActionGuard?.isBlocked()) return; if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return; if(typeof Network !== 'undefined') Network.deleteSave(); this.state = null; location.reload(); },
+    hardReset: function() { if (window.CoopWalkActionGuard?.isBlocked()) return; if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return; if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return; if(typeof Network !== 'undefined') Network.deleteSave(); this.state = null; location.reload(); },
 
     getPerkLevel: function(perkId) {
         if (!this.state || !this.state.perks) return 0;
@@ -519,7 +524,7 @@ window.Game = {
         return !vorhanden;
     },
 
-    init: function(saveData, spawnTarget=null, slotIndex=0, newName=null) { if (window.CoopWalkActionGuard?.isBlocked()) return; if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
+    init: function(saveData, spawnTarget=null, slotIndex=0, newName=null) { if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return; if (window.CoopWalkActionGuard?.isBlocked()) return; if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
         this.worldData = {}; this.initCache();
         window.addEventListener('beforeunload', () => { if(this.isDirty) this.saveGame(true); });
         if(this.items && Object.keys(this.items).length === 0) this.items.ammo = { name: "Munition", type: "ammo", cost: 2, icon: "bullet" };

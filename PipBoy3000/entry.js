@@ -14,6 +14,7 @@ import './src/guest-projection.js';
 import './src/coop-input-guard.js';
 import './src/coop-walk-action-guard.js';
 import './src/coop-guest-save-bridge.js';
+import './src/coop-reload-barrier.js';
 import './src/network.js';
 import './src/social.js';
 import './src/ui/ui_core.js';

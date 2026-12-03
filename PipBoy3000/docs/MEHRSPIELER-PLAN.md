@@ -541,6 +541,24 @@ Eine standardmäßig inaktive Aktionsbarriere ist im Spielbündel vorbereitet. M
 
 **Nicht freigabefähig:** Die Sperre deckt nur ausdrücklich markierte Methoden ab. Direkte Änderungen an `Game.state` aus anderen UI-/Timerpfaden, bereits begonnene asynchrone Aktionen, weitere Browser-Tabs, Reload und manipulierte Clients sind nicht vollständig geschützt. Auch der Rückkehrnachweis ist ein lokaler Callback und keine Autorisierung. Die Barriere wird vom Spielfluss nicht aktiviert; sie ist kein Ersatz für serverseitige Prüfungen, einen produktiven Transport oder die echte Geräteabnahme.
 
+### Lokale Reload-Sperre am echten Spielstart
+
+Der gebündelte Spielclient prüft den älteren localStorage-Gastmarker vor
+Online-/Offline-Start, direktem `Game.init`, normalem Save und Löschung. Auch
+beschädigte Marker oder ein nicht lesbarer Speicher blockieren vorsorglich;
+eine geschützte, projizierte Gast-Speicherung bleibt im Laborpfad möglich.
+Ein bereits gestarteter asynchroner Löschvorgang prüft den Marker nach dem
+Lesen erneut. Der Spieler erhält beim blockierten Spielstart einen Hinweis;
+es gibt noch keine automatische Entsperrung oder Wiederherstellungsoberfläche.
+
+**Grenzen:** Dies erkennt nicht den separaten IndexedDB-Journalmarker, schützt
+nicht gegen alte Clients, andere Geräte, gelöschten Speicher oder bereits beim
+Server eingegangene Schreibvorgänge und ist kein atomarer Cross-Tab-Lock. Die
+Firebase-Regeln binden aktuelle Saves bislang nur an die aktive Sitzung; sie
+erzwingen keine Gastprojektion und erlauben einen administrativen Sonderpfad.
+Der Gastbeitritt ist weiterhin nicht im Spielfluss aktiviert. Der Nutzer darf
+nicht aufgefordert werden, den Marker als vermeintliche Recovery zu löschen.
+
 ### Tab-Koordination und ungewisse Saves (Labor)
 
 Ein experimenteller Koordinator hält einen originweiten Web Lock über den Gastaufenthalt. Unter demselben Lock werden Heimatstände geladen, eine monotone lokale Schreibmarke geprüft und vor jedem normalen Save oder Gastbeginn fortgeschaltet. So verweigern kooperierende Labor-Tabs veraltete Heimattickets auch nach Rückkehr. Ein vor normalem Save angelegter Pending-Marker blockiert bei ungewissem Ergebnis weiteres Laden/Schreiben bis zur expliziten Klärung. Bei Gastabbruch bleibt der account-/slot-/charaktergebundene Gastmarker bestehen; ein hängender Zugriff wird nicht durch Timeout als abgeschlossen ausgegeben. Die Integrationstests kombinieren simulierte Locks und Speicher mit Gastweltwechsel, SaveGuard, HTTP-Labor und zwei Spielkernen.

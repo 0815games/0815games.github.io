@@ -26,6 +26,7 @@ export const ORDER = [
   'src/coop-input-guard.js',
   'src/coop-walk-action-guard.js',
   'src/coop-guest-save-bridge.js',
+  'src/coop-reload-barrier.js',
   'src/network.js',
   'src/social.js',
   'src/ui/ui_core.js',

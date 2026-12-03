@@ -1283,6 +1283,17 @@
     });
   })();
 
+  // src/coop-reload-barrier.js
+  window.CoopReloadBarrier = Object.freeze({
+    isBlocked: () => {
+      try {
+        return window.localStorage.getItem("pipboy.coop.guest-recovery.v1") !== null;
+      } catch (_) {
+        return true;
+      }
+    }
+  });
+
   // src/network.js
   window.CoopSaveGuard = (() => {
     let token = null, generation = 0, binding = null;
@@ -1556,6 +1567,7 @@
       return list;
     },
     saveToSlot: function(slotIndex, gameState, protection) {
+      if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked() && !(window.CoopSaveGuard && window.CoopSaveGuard.isLocked())) throw new Error("Gast-Wiederherstellung erforderlich.");
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
         gameState = window.CoopSaveGuard.project(protection, slotIndex, gameState);
       } else if (protection !== void 0) throw new Error("Speicherschutz nicht aktiv.");
@@ -1653,6 +1665,7 @@
     // asynchronen Lesen und könnten sonst nach flushSavesForSlot noch schreiben.
     // Ein Tombstone trägt den ursprünglich erfassten Sitzungsmarker.
     deleteSlot: function(slotIndex) {
+      if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return Promise.reject(new Error("Gast-Wiederherstellung erforderlich."));
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return Promise.reject(new Error("Speicherschutz aktiv."));
       if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId)
         return Promise.reject(new Error("Keine aktive Sitzung"));
@@ -1672,7 +1685,7 @@
       const operation = (async () => {
         const ref = this.db.ref(`saves/${uid}/${slotIndex}`);
         const save = (await ref.once("value")).val();
-        if (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration))
+        if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked() || window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration))
           throw new Error("Speicherschutz aktiv oder zwischenzeitlich geändert.");
         if (!this.active || this.myId !== uid || this.sessionId !== session || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== uid)
           throw new Error("Sitzung während der Löschung geändert.");
@@ -1708,6 +1721,7 @@
       }
     },
     deleteSave: function() {
+      if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
       if (!this.active || !this.myId) return;
       if (typeof Game !== "undefined" && Game.state && Game.state.saveSlot !== void 0) {
         this.deleteSlot(Game.state.saveSlot);
@@ -2688,14 +2702,15 @@
     },
     startGame: async function(saveData, slotIndex, newName = null) {
       const guard = window.CoopSaveGuard, guardGeneration = guard && guard.generation();
-      if (guard && guard.isLocked()) {
-        if (typeof this.log === "function") this.log("GAST-SPEICHERSCHUTZ AKTIV", "text-red-500");
+      if (guard && guard.isLocked() || window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) {
+        if (this.els.loginStatus) this.els.loginStatus.textContent = "GAST-WIEDERHERSTELLUNG ERFORDERLICH – SPIELSTART GESPERRT";
+        if (typeof this.log === "function") this.log("GAST-WIEDERHERSTELLUNG ERFORDERLICH", "text-red-500");
         return false;
       }
       this.charSelectMode = false;
       this.els.charSelectScreen.style.display = "none";
       await this.showLoadingSequence();
-      if (guard && (guard.isLocked() || guard.generation() !== guardGeneration)) {
+      if (guard && (guard.isLocked() || guard.generation() !== guardGeneration) || window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) {
         if (typeof this.log === "function") this.log("SPIELSTART WEGEN GAST-SPEICHERSCHUTZ ABGEBROCHEN", "text-red-500");
         return false;
       }
@@ -2724,7 +2739,7 @@
     // erzwungener Sitzungsverlust den einzigen Laufzeitstand verwerfen.
     // Das ist Quarantäne, keine automatische Recovery oder Logout-Freigabe.
     quarantineGuestLogout: function() {
-      if (!window.CoopSaveGuard || !window.CoopSaveGuard.isLocked()) return false;
+      if (!(window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) && !(window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked())) return false;
       const guard = window.CoopInputGuard;
       if (guard && !guard.isLocked() && typeof guard.lockEmergency === "function") {
         try {
@@ -3126,6 +3141,7 @@
         this.saveTimer = null;
       }
       if (!this.isDirty || !this.state) return;
+      if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked() && !(window.CoopSaveGuard && window.CoopSaveGuard.isLocked())) return;
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
         const bridge = window.CoopGuestSaveBridge;
         if (!bridge || !bridge.isActive()) return;
@@ -3176,6 +3192,7 @@
     deleteSave: function(slot) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
+      if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
       const index = slot === void 0 || slot === null ? this.state ? this.state.saveSlot : 0 : slot;
       if (typeof Network !== "undefined" && typeof Network.deleteSlot === "function") {
         Network.deleteSlot(index).catch(() => {
@@ -3190,6 +3207,7 @@
     },
     hardReset: function() {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (typeof Network !== "undefined") Network.deleteSave();
       this.state = null;
@@ -3570,6 +3588,7 @@
       return !vorhanden;
     },
     init: function(saveData, spawnTarget = null, slotIndex = 0, newName = null) {
+      if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
       if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       this.worldData = {};
@@ -7090,6 +7109,7 @@
           Game.state.saveSlot = -1;
           const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
           setTimeout(() => {
+            if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
             if (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration)) return;
             Game.state = null;
             localStorage.removeItem("pipboy_save");
