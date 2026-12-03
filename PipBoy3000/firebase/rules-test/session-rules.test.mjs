@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {initializeTestEnvironment, assertSucceeds, assertFails} from '@firebase/rules-unit-testing';
 import {ref, get, set, update, remove, runTransaction, onValue} from 'firebase/database';
+import {createSaveSlotAdmissionService, fingerprintSlotSnapshot} from '../../src/multiplayer/save-slot-admission-service.mjs';
 
 let env, a, b, other, admin, anon;
 before(async () => {
@@ -132,4 +133,27 @@ test('any existing lock value fails closed; clients cannot lock another account'
     await env.withSecurityRulesDisabled(ctx => set(ref(ctx.database(), 'coopSaveLocks/alice/0'), value));
     await assertFails(set(ref(a, 'saves/alice/0'), save('A')));
   }
+});
+
+
+test('server admission atomically binds real save snapshot to a lock enforced by rules', async () => {
+  await assertSucceeds(set(ref(a, 'sessions/alice'), session('A')));
+  const home=save('A', 9);
+  await assertSucceeds(set(ref(a, 'saves/alice/0'), home));
+  const operationId='a'.repeat(32),input={slot:0,expectedDigest:fingerprintSlotSnapshot(home)};
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.database(),root=ref(db,'/');
+    // RTDB transactions can first see an empty cache; seed it before invoking
+    // the server-only model, as in the existing root adapter tests.
+    await get(root);
+    const service=createSaveSlotAdmissionService({verifyIdentity:async()=>({uid:'alice',session:'A'}),
+      transact:fn=>runTransaction(root,fn,{applyLocally:false})});
+    const admission=await service.acquire({operationId},input);
+    assert.equal(admission.digest,input.expectedDigest);
+    assert.equal((await service.acquire({operationId},input)).operationId,operationId);
+  });
+  assert.equal((await get(ref(a, 'saves/alice/0'))).val().lvl,9);
+  assert.equal((await get(ref(a, 'coopSaveLocks/alice/0'))).val().operationId,operationId);
+  await assertFails(set(ref(a, 'saves/alice/0'),save('A',10)));
+  await assertFails(set(ref(admin, 'saves/alice/0/lvl'),10));
 });
