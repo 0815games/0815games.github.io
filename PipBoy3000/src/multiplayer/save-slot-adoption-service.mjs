@@ -4,7 +4,7 @@
 // tatsächliche Heimatinstallation bleiben ungelöst. Ein übernommener Lock ist
 // kein Nachweis, dass alle lokalen Änderungen übermittelt wurden.
 import {createHash} from 'node:crypto';
-import {fingerprintSlotSnapshot} from './save-slot-admission-service.mjs';
+import {readLockedSlotSnapshot} from './locked-slot-snapshot.mjs';
 import {guestSaveCommandFingerprint} from './locked-guest-save-service.mjs';
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const key=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x)&&!['__proto__','prototype','constructor'].includes(x);
@@ -55,7 +55,7 @@ export function createSaveSlotAdoptionService({verifyIdentity,transact}){
     const state=root.coopLockedSaveStateLab?.[`u_${actor.uid}`]?.[`slot_${data.slot}`];
     if(state!=null&&(!fields(state,'lockId,digest,revision')||state.lockId!==data.lockId||!hash(state.digest)||
        !Number.isSafeInteger(state.revision)||state.revision<1))throw Error('Gast-Saveregister beschädigt.');
-    const digest=fingerprintSlotSnapshot(root.saves?.[actor.uid]?.[data.slot]);
+    const digest=readLockedSlotSnapshot(root,actor.uid,data.slot,data.lockId).digest;
     if(digest!==(state?state.digest:lock.digest))throw Error('Heimatstand oder Revision geändert.');
     const next=copy(root),result={status:'adopted',lockId:data.lockId,slot:data.slot,fromSession:data.fromSession,session:actor.session,digest,pendingStatus:'none'};
     if(data.pending){

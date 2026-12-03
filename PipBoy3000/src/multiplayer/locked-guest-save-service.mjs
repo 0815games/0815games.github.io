@@ -6,6 +6,7 @@
 import {createHash} from 'node:crypto';
 import {fingerprintSlotSnapshot} from './save-slot-admission-service.mjs';
 import {mergeGuestProgress} from './guest-save.mjs';
+import {readLockedSlotSnapshot,writeLockedSlotSnapshot} from './locked-slot-snapshot.mjs';
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const key=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x)&&!['__proto__','prototype','constructor'].includes(x);
 const id=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
@@ -31,8 +32,8 @@ function log(root,name,uid){
  if(root[name][`u_${uid}`]==null)root[name][`u_${uid}`]={};
  if(!obj(root[name][`u_${uid}`]))throw Error('Gastjournal beschädigt.');return root[name][`u_${uid}`];
 }
-export function createLockedGuestSaveService({verifyIdentity,transact}){
- if(typeof verifyIdentity!=='function'||typeof transact!=='function')throw Error('Gast-Savedienst unvollständig.');
+export function createLockedGuestSaveService({verifyIdentity,transact,snapshotMode='raw'}){
+ if(typeof verifyIdentity!=='function'||typeof transact!=='function'||!['raw','json-v1'].includes(snapshotMode))throw Error('Gast-Savedienst unvollständig.');
  async function operation(request,input,mode){
   const {fingerprint}=guestSaveCommandFingerprint(input),op=request?.operationId;if(!id(op))throw Error('Gast-Savevorgang ungültig.');
   input=copy(input);if(guestSaveCommandFingerprint(input).fingerprint!==fingerprint)throw Error('Gast-Savebefehl verändert.');
@@ -58,7 +59,8 @@ export function createLockedGuestSaveService({verifyIdentity,transact}){
     journal[`op_${op}`]={session:actor.session,fingerprint,status:'cancelled'};
     result={status:'cancelled'};return next;
    }
-   const home=root.saves?.[actor.uid]?.[input.slot],currentDigest=fingerprintSlotSnapshot(home);
+   const currentSnapshot=readLockedSlotSnapshot(root,actor.uid,input.slot,input.lockId),home=currentSnapshot.save,currentDigest=currentSnapshot.digest;
+   if(snapshotMode==='raw'&&currentSnapshot.shadow)throw Error('Verlustfreie Sicherung benötigt passenden Speicherdienst.');
    const current=root.coopLockedSaveStateLab?.[`u_${actor.uid}`]?.[`slot_${input.slot}`];
    if(current!=null&&(!fields(current,'lockId,digest,revision')||current.lockId!==input.lockId||!hash(current.digest)||!Number.isSafeInteger(current.revision)||current.revision<1))
     throw Error('Gast-Saveregister beschädigt.');
@@ -68,9 +70,10 @@ export function createLockedGuestSaveService({verifyIdentity,transact}){
    // Im reinen Lauflabor werden Kronkorken nicht übertragen. Die für
    // spätere gemeinsame Kämpfe bestätigte Regel braucht eigene Autorität.
    if(Object.hasOwn(home,'caps'))projected.caps=copy(home.caps);else delete projected.caps;
-   stableForRtdb(projected);const nextDigest=fingerprintSlotSnapshot(projected);
+   if(snapshotMode==='raw')stableForRtdb(projected);const nextDigest=fingerprintSlotSnapshot(projected);
    const revision=(current?.revision||0)+1;if(!Number.isSafeInteger(revision))throw Error('Gast-Saverevision erschöpft.');
-   next.saves[actor.uid][input.slot]=projected;
+   if(snapshotMode==='raw')next.saves[actor.uid][input.slot]=projected;
+   else writeLockedSlotSnapshot(next,actor.uid,input.slot,input.lockId,currentSnapshot.baseDigest,projected,nextDigest);
    log(next,'coopLockedSaveStateLab',actor.uid)[`slot_${input.slot}`]={lockId:input.lockId,digest:nextDigest,revision};
    journal[`op_${op}`]={session:actor.session,fingerprint,status:'committed',digest:nextDigest};
    result={status:'committed',digest:nextDigest};return next;

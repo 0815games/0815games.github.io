@@ -10,7 +10,7 @@ import {createSaveSlotAdoptionService} from '../src/multiplayer/save-slot-adopti
 import {createSaveSlotBoundaryRecoveryService} from '../src/multiplayer/save-slot-boundary-recovery-service.mjs';
 import {createSaveSlotReadService} from '../src/multiplayer/save-slot-read-service.mjs';
 const key=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x)&&!['__proto__','prototype','constructor'].includes(x);
-export function createRestEmulatorSlotBackend({origin,projectId,auth,fetcher,maxBytes,maxAttempts}){
+export function createRestEmulatorSlotBackend({origin,projectId,auth,fetcher,maxBytes,maxAttempts,snapshotMode='raw'}){
  if(!auth||typeof auth.verifyIdToken!=='function')throw Error('Emulator-Authentifizierung fehlt.');
  const rest=createSlotEmulatorRest({origin,projectId,fetcher,maxBytes,maxAttempts});
  const verifyIdentity=async request=>{
@@ -21,7 +21,7 @@ export function createRestEmulatorSlotBackend({origin,projectId,auth,fetcher,max
   // Session wird danach im selben CAS-Snapshot serverseitig verglichen.
   return {uid:decoded.uid,session:request.session};
  };
- const deps={...rest,verifyIdentity},admission=createSaveSlotAdmissionService(deps),guest=createLockedGuestSaveService(deps),
+ const deps={...rest,verifyIdentity},admission=createSaveSlotAdmissionService(deps),guest=createLockedGuestSaveService({...deps,snapshotMode}),
   release=createSaveSlotReleaseService(deps),adopt=createSaveSlotAdoptionService(deps),boundary=createSaveSlotBoundaryRecoveryService(deps),reader=createSaveSlotReadService(deps);
  return Object.freeze({acquire:admission.acquire,write:guest.write,resolve:guest.resolve,release:release.release,adopt:adopt.adopt,recoverBoundary:boundary.recover,read:reader.read});
 }

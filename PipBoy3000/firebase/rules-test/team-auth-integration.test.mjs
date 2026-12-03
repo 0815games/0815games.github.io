@@ -144,6 +144,22 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
                 const adopted=await deadline(newHost.adoptLabSlot('c'.repeat(32),{slot:2,lockId:restLock,fromSession:sessionHost,expectedDigest:restResult.digest,pending:null}));
                 assert.equal(adopted.status,'adopted');assert.equal((await deadline(newHost.readLabSlot(readInput))).save.inventory[0].note,unicode.inventory[0].note);
 
+                // Verlustfreie Schattenkopie: RTDB speichert den Stand als
+                // einen JSON-String. Regulärer Slot bleibt unverändert, die
+                // Freigabe ist bis zu sicherer Migration ausdrücklich gesperrt.
+                await deadline(rest.transact(root=>{root.saves[hostId]['3']={...home,_session:newSession,saveSlot:3};return root;}));
+                const jsonSlots=createRestEmulatorSlotBackend({origin:'http://127.0.0.1:9000',projectId,auth:admin,snapshotMode:'json-v1'});
+                handle=createEmulatorTeamHttpHandler({service:backend,slotService:jsonSlots,allowedOrigin:origin,slotMaxBytes:1024*1024+8192});
+                const base=(await deadline(rest.readSnapshot())).saves[hostId]['3'],baseDigest=fingerprintSlotSnapshot(base),jsonLock='d'.repeat(32);
+                await deadline(newHost.acquireLabSlot(jsonLock,{slot:3,expectedDigest:baseDigest}));
+                const lossless={...base,xp:21,inventory:[],equip:{weapon:null},activeQuests:[],buffs:{},trackedQuestId:null,stats:{note:'🧪界'}};
+                const receipt=await deadline(newHost.writeLabSlot('e'.repeat(32),{slot:3,lockId:jsonLock,expectedDigest:baseDigest,guest:lossless}));
+                const verified=await deadline(newHost.readLabSlot({slot:3,lockId:jsonLock,expectedDigest:receipt.digest}));
+                assert.deepEqual(verified.save.inventory,[]);assert.deepEqual(verified.save.equip,{weapon:null});assert.deepEqual(verified.save.buffs,{});
+                assert.equal(verified.save.trackedQuestId,null);assert.equal(verified.save.stats.note,'🧪界');assert.equal(verified.save.xp,21);
+                const rootAfter=await deadline(rest.readSnapshot());assert.equal(rootAfter.saves[hostId]['3'].xp,1);assert.ok(rootAfter.coopSaveLocks[hostId]['3']);
+                await assert.rejects(newHost.releaseLabSlot('f'.repeat(32),{slot:3,lockId:jsonLock,expectedDigest:receipt.digest}),/unbestätigt/);
+
                 // checkRevoked=true muss gesperrte Benutzer auch für einen vorher
                 // gültigen Token abweisen, bevor weitere Aktionen gestartet werden.
                 await deadline(admin.updateUser(guestId,{disabled:true}));

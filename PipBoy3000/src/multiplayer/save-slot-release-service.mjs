@@ -35,6 +35,8 @@ export function createSaveSlotReleaseService({verifyIdentity,transact}){
      // aktuellen Heimatstand oder dessen weitere Nutzung bestätigen.
      confirmed={status:'released',lockId:old.lockId,digest:old.digest};return root;
     }
+    if(root.coopLockedSaveBlobsLab?.[`u_${actor.uid}`]?.[`slot_${input.slot}`]!=null)
+     throw Error('Verlustfreie Sicherung benötigt gesicherten Handoff.');
     const lock=root.coopSaveLocks?.[actor.uid]?.[input.slot];
     if(!fields(lock,'version,operationId,session,slot,digest')||lock.version!==1||lock.operationId!==input.lockId||
        lock.session!==actor.session||lock.slot!==input.slot||!hash(lock.digest))throw Error('Gast-Slotsperre ungültig.');
