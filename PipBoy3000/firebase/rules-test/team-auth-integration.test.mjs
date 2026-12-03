@@ -14,7 +14,9 @@ import {getAuth as adminAuth} from 'firebase-admin/auth';
 import {createEmulatorTeamBackend} from '../team-emulator-backend.mjs';
 import {createEmulatorTeamHttpHandler} from '../team-emulator-http.mjs';
 import {createTeamHttpClient} from '../../src/multiplayer/team-http-client.mjs';
-import {fingerprintSlotSnapshot} from '../../src/multiplayer/save-slot-admission-service.mjs';
+import {fingerprintSlotSnapshot,createSaveSlotAdmissionService} from '../../src/multiplayer/save-slot-admission-service.mjs';
+import {createLockedGuestSaveService} from '../../src/multiplayer/locked-guest-save-service.mjs';
+import {createSlotEmulatorRest} from '../slot-emulator-rest.mjs';
 
 const projectId='demo-pipboy';
 const config={apiKey:'demo-key',authDomain:'demo-pipboy.firebaseapp.com',projectId};
@@ -114,6 +116,19 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
                 assert.equal(diagnostic.save.inventory[0].note,projected.inventory[0].note);
                 assert.equal((await deadline(hostHttp.readLabSlot({slot:1,lockId,expectedDigest:committed.digest}))).save.inventory[0].note,projected.inventory[0].note);
                 await deadline(hostHttp.releaseLabSlot('8'.repeat(32),{slot:1,lockId,expectedDigest:committed.digest}));
+                // Separater REST-CAS-Emulatorpfad: kein Firebase-Client-SDK-
+                // WebSocket beim Lesen/Schreiben des Unicode-Snapshots.
+                const rest=createSlotEmulatorRest({origin:'http://127.0.0.1:9000',projectId});
+                await deadline(rest.transact(root=>{root.saves[hostId]['2']={...home,saveSlot:2};return root;}));
+                const verifyIdentity=async req=>({uid:(await admin.verifyIdToken(req.token,true)).uid,session:req.session});
+                const directAdmission=createSaveSlotAdmissionService({...rest,verifyIdentity}),directSave=createLockedGuestSaveService({...rest,verifyIdentity});
+                const restHome=(await deadline(rest.readSnapshot())).saves[hostId]['2'],restDigest=fingerprintSlotSnapshot(restHome),restLock='a'.repeat(32);
+                await deadline(directAdmission.acquire(request(hostToken,sessionHost,restLock),{slot:2,expectedDigest:restDigest}));
+                const unicode={...restHome,worldSeed:202,xp:7,inventory:[{id:'med',count:1,note:'🧪'.repeat(9000)}]};
+                const restResult=await deadline(directSave.write(request(hostToken,sessionHost,'b'.repeat(32)),{slot:2,lockId:restLock,expectedDigest:restDigest,guest:unicode}));
+                const restSaved=(await deadline(rest.readSnapshot())).saves[hostId]['2'];
+                assert.equal(restSaved.inventory[0].note,unicode.inventory[0].note);assert.equal(fingerprintSlotSnapshot(restSaved),restResult.digest);
+
                 // checkRevoked=true muss gesperrte Benutzer auch für einen vorher
                 // gültigen Token abweisen, bevor weitere Aktionen gestartet werden.
                 await deadline(admin.updateUser(guestId,{disabled:true}));
