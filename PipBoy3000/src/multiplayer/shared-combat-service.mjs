@@ -7,6 +7,7 @@ import {randomBytes,createHmac} from 'node:crypto';
 import {assertActiveTeam} from './team-authority.mjs';
 import {startSharedCombat,advanceSharedCombat} from './shared-combat-engine.mjs';
 import {normalizeCombatRewardBindings} from './shared-combat-rewards.mjs';
+import {bindCombatVitals} from './shared-combat-vitals.mjs';
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
 const key=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
@@ -37,8 +38,8 @@ function receipt(previous,who,fingerprint){
  if(fields(previous,'session,fingerprint,result')&&obj(previous.result))return {status:'committed',result:copy(previous.result)};
  throw Error('Kampfjournal beschädigt.');
 }
-export function createSharedCombatService({verifyIdentity,transact,readSnapshot,getEncounter,authorizeAction,getRewardBindings,lootPolicy,now=Date.now}){
- if([verifyIdentity,transact,readSnapshot,getEncounter,authorizeAction,now].some(f=>typeof f!=='function')||(getRewardBindings!==undefined&&typeof getRewardBindings!=='function')||(lootPolicy!==undefined&&(!obj(lootPolicy)||typeof lootPolicy.roll!=='function')))throw Error('Kampfdienst unvollständig.');
+export function createSharedCombatService({verifyIdentity,transact,readSnapshot,getEncounter,authorizeAction,getRewardBindings,lootPolicy,bindVitals=false,now=Date.now}){
+ if([verifyIdentity,transact,readSnapshot,getEncounter,authorizeAction,now].some(f=>typeof f!=='function')||(getRewardBindings!==undefined&&typeof getRewardBindings!=='function')||(lootPolicy!==undefined&&(!obj(lootPolicy)||typeof lootPolicy.roll!=='function'))||typeof bindVitals!=='boolean'||(bindVitals&&typeof getRewardBindings!=='function'))throw Error('Kampfdienst unvollständig.');
  async function actor(req){const value=await verifyIdentity(req);if(!obj(value)||!key(value.uid)||!key(value.session))throw Error('Kampfidentität ungültig.');return {uid:value.uid,session:value.session};}
  async function command(req,input,kind){
   const {op,actionInput,fingerprint}=commandInput(req,input,kind),who=await actor(req);
@@ -51,7 +52,7 @@ export function createSharedCombatService({verifyIdentity,transact,readSnapshot,
     // Historisches Ergebnis, kein Nachweis, dass der Kampf noch aktiv ist.
     result=known.result;return root;
    }
-   let state,bindings=null;
+   let state,bindings=null,vitalsBinding=null;
    if(kind==='start'){
     if(root.coopCombatEncounterLab?.[actionInput.teamId]?.[actionInput.encounterId]!==undefined)throw Error('Begegnung bereits verwendet.');
     const existing=root.coopCombatLab?.[actionInput.teamId];
@@ -63,6 +64,7 @@ export function createSharedCombatService({verifyIdentity,transact,readSnapshot,
      throw Error('Begegnung oder Teilnehmer nicht bestätigt.');
     state=startSharedCombat({id:battleId,teamId:team.id,sectorX:found.sectorX,sectorY:found.sectorY,enemy:found.enemy,players:found.players});
     if(getRewardBindings)bindings=normalizeCombatRewardBindings(getRewardBindings(root,team,who,state),state.players);
+    if(bindVitals)vitalsBinding=bindCombatVitals(root,state,bindings);
    }else{
     const entry=root.coopCombatLab?.[actionInput.teamId];if(!entry)throw Error('Kampfgeneration ungültig.');
     const current=decode(entry,actionInput.teamId);if(current.id!==actionInput.battleId)throw Error('Kampfgeneration ungültig.');
@@ -76,7 +78,10 @@ export function createSharedCombatService({verifyIdentity,transact,readSnapshot,
     register(next,'coopCombatEncounterLab',actionInput.teamId)[actionInput.encounterId]=state.id;
     if(bindings){if(next.coopCombatRewardBindingsLab==null)next.coopCombatRewardBindingsLab={};
      if(!obj(next.coopCombatRewardBindingsLab)||next.coopCombatRewardBindingsLab[actionInput.teamId]!==undefined)throw Error('Belohnungsbindung bereits vorhanden.');
-     next.coopCombatRewardBindingsLab[actionInput.teamId]={battleId:state.id,recipients:bindings};}
+     next.coopCombatRewardBindingsLab[actionInput.teamId]={battleId:state.id,recipients:bindings,...(vitalsBinding?{vitalsRequired:true}:{})};}
+    if(vitalsBinding){if(next.coopCombatVitalsBindingsLab==null)next.coopCombatVitalsBindingsLab={};
+     if(!obj(next.coopCombatVitalsBindingsLab)||next.coopCombatVitalsBindingsLab[actionInput.teamId]!==undefined)throw Error('Kampfwerte-Bindung bereits vorhanden.');
+     next.coopCombatVitalsBindingsLab[actionInput.teamId]=vitalsBinding;}
    }
    result={battleId:state.id,revision:state.revision,status:state.status};
    register(next,'coopCombatOperationsLab',`u_${who.uid}`)[`op_${op}`]={session:who.session,fingerprint,result:copy(result)};return next;

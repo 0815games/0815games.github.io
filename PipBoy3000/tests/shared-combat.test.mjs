@@ -51,7 +51,7 @@ test('Echte Gegnerliste kann als serverseitiges Kampfprofil verwendet werden',()
  const catalog=JSON.parse(JSON.stringify(sandbox.window.GameData.monsters.radRoach)),s=start({...catalog,id:'radRoach'});
  assert.equal(s.enemy.maxHp,15);assert.equal(s.enemy.drops[0].id,'junk_metal');
 });
-function serviceFixture(getRewardBindings,lootPolicy){
+function serviceFixture(getRewardBindings,lootPolicy,bindVitals=false,players){
  let root={sessions:{a:{id:'aS'},b:{id:'bS'}},players:{a:{_session:'aS',lastSeen:time,name:'A',sector:{x:1,y:2}},b:{_session:'bS',lastSeen:time,name:'B',sector:{x:1,y:2}}},
   saves:{a:{0:{playerName:'A'}},b:{0:{playerName:'B'}}},experimentalFriendPairs:{a:{b:{status:'accepted'}}},experimentalInvitations:{a:{b:{sender:'a',status:'accepted',expiresAt:time+60000}}},
   readiness:{a:{ready:true,x:1,y:2},b:{ready:true,x:1,y:2}}};
@@ -59,8 +59,8 @@ function serviceFixture(getRewardBindings,lootPolicy){
  root=applyTeamOperation(root,{action:'join',id:tid,slot:0,name:'B'},{uid:'b',session:'bS'},time);
  let tail=Promise.resolve(),drop=false;const transact=fn=>{const p=tail.then(()=>{root=fn(structuredClone(root));if(drop)throw Error('Antwort verloren');return {committed:true};});tail=p.catch(()=>{});return p;};
  const authorizeAction=(r,t)=>['a','b'].every(uid=>r.readiness[uid]?.ready&&r.readiness[uid].x===1&&r.readiness[uid].y===2);
- const service=createSharedCombatService({verifyIdentity:async req=>req.identity||({uid:req.token,session:req.session}),transact,readSnapshot:async()=>structuredClone(root),now:()=>time,authorizeAction,getRewardBindings,lootPolicy,
-  getEncounter:(r,t,actor,eid)=>eid===enc&&authorizeAction(r,t)?{sectorX:1,sectorY:2,enemy:enemy({hp:100}),players:[player('a'),player('b')]}:null});
+ const service=createSharedCombatService({verifyIdentity:async req=>req.identity||({uid:req.token,session:req.session}),transact,readSnapshot:async()=>structuredClone(root),now:()=>time,authorizeAction,getRewardBindings,lootPolicy,bindVitals,
+  getEncounter:(r,t,actor,eid)=>eid===enc&&authorizeAction(r,t)?{sectorX:1,sectorY:2,enemy:enemy({hp:100}),players:players||[player('a'),player('b')]}:null});
  return {service,get:()=>structuredClone(root),mutate:fn=>fn(root),drop:v=>{drop=v;}};
 }
 const req=(uid,operationId)=>({identity:{uid,session:uid+'S'},operationId});
@@ -188,7 +188,7 @@ async function rewardFixture(lootPolicy,extraItems={}){
  f.mutate(r=>{const entry=r.coopCombatLab[tid],s=JSON.parse(entry.stateJson);s.status='won';s.enemy.hp=0;s.reward={xp:12,caps:7,items:{a:['junk_metal'],b:['ammo']}};entry.status='won';entry.stateJson=JSON.stringify(s);});
  let tail=Promise.resolve(),drop=false;
  const transact=fn=>{const p=tail.then(()=>{f.mutate(root=>{const result=fn(structuredClone(root));for(const k of Object.keys(root))delete root[k];Object.assign(root,result);});if(drop)throw Error('Antwort verloren');return {committed:true};});tail=p.catch(()=>{});return p;};
- const settlement=createSharedCombatRewardService({verifyIdentity:async r=>r.identity,transact,itemDefs:{junk_metal:{type:'junk'},ammo:{type:'ammo'},...extraItems},lootPolicy});
+ const settlement=createSharedCombatRewardService({verifyIdentity:async r=>r.identity||{uid:r.token,session:r.session},transact,itemDefs:{junk_metal:{type:'junk'},ammo:{type:'ammo'},...extraItems},lootPolicy});
  return {...f,settlement,input:{teamId:tid,battleId:started.battleId},dropReward:x=>{drop=x;}};
 }
 test('Kampfsieg wird einmal atomar auf beide Labor-Konten mit individueller Beute verteilt',async()=>{
@@ -323,4 +323,71 @@ test('Unbestätigte Auflösung und Sitzungswechsel behalten die Vormerkung',asyn
  const c=createSharedCombatClient({store,transport,crypto:webcrypto,getIdentity:()=>({account:'a',session,sessionTag:'a'.repeat(64)})});
  await assert.rejects(c.begin('start',{teamId:tid,encounterId:enc}));const before=await store.read();await assert.rejects(c.resolve(),/nicht bestätigt/);assert.deepEqual(await store.read(),before);
  session='new';await assert.rejects(c.resolve(),/Wiederherstellung/);assert.deepEqual(await store.read(),before);
+});
+async function vitalsFixture(){
+ const {createSharedCombatRewardService}=await import('../src/multiplayer/shared-combat-rewards.mjs');
+ const players=[player('a',{hp:20}),player('b',{ranged:true,ammo:10,ammoCost:2})],f=serviceFixture(bindings,undefined,true,players);
+ const vit=(generation,p)=>({generation,revision:0,hp:p.hp,maxHp:p.maxHp,ammo:p.ammo,stimpacks:p.stimpacks});
+ f.mutate(r=>{r.coopCombatVitalsLab={u_a:{slot_0:vit(generationA,players[0])},u_b:{slot_0:vit(generationB,players[1])}};
+  r.coopCombatProgressLab={u_a:{slot_0:progress(generationA)},u_b:{slot_0:progress(generationB)}};});
+ const started=await f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc});let tail=Promise.resolve(),drop=false;
+ const transact=fn=>{const p=tail.then(()=>{f.mutate(root=>{const next=fn(structuredClone(root));for(const key of Object.keys(root))delete root[key];Object.assign(root,next);});if(drop)throw Error('Antwort verloren');return {committed:true};});tail=p.catch(()=>{});return p;};
+ const settlement=createSharedCombatRewardService({verifyIdentity:async r=>r.identity||{uid:r.token,session:r.session},transact,itemDefs:{junk_metal:{type:'junk'},ammo:{type:'ammo'}}});
+ return {...f,settlement,input:{teamId:tid,battleId:started.battleId},dropResult:x=>drop=x};
+}
+function setCombatState(f,fn){f.mutate(root=>{const entry=root.coopCombatLab[tid],s=fn(JSON.parse(entry.stateJson));entry.status=s.status;entry.stateJson=JSON.stringify(s);});}
+test('Flucht übernimmt Heilmittel, Munition und Trefferpunkte beider Laborcharaktere einmalig',async()=>{
+ const f=await vitalsFixture();setCombatState(f,s=>{s=advanceSharedCombat(s,{uid:'a',revision:0,action:'heal'},()=>0.1);
+  s=advanceSharedCombat(s,{uid:'b',revision:1,action:'attack',part:1},()=>0.1);
+  return advanceSharedCombat(s,{uid:'a',revision:2,action:'flee'},()=>0.1);});
+ assert.equal((await f.service.read(req('a'),tid)).status,'fled');f.dropResult(true);await assert.rejects(f.settlement.settleOutcome(req('a'),f.input),/verloren/);f.dropResult(false);
+ await f.settlement.settleOutcome(req('b'),f.input);const root=f.get(),a=root.coopCombatVitalsLab.u_a.slot_0,b=root.coopCombatVitalsLab.u_b.slot_0;
+ assert.equal(a.hp,28);assert.equal(a.stimpacks,1);assert.equal(b.ammo,8);assert.equal(a.revision,1);assert.equal(b.revision,1);
+ assert.equal(root.coopCombatProgressLab.u_a.slot_0.xp,100);assert.equal(root.coopCombatProgressLab.u_b.slot_0.caps,50);
+});
+test('Sieg rechnet Kampfwerte und gleiche Belohnung gemeinsam in einer Transaktion ab',async()=>{
+ const f=await vitalsFixture();setCombatState(f,s=>{s.status='won';s.enemy.hp=0;s.players[0].hp=17;s.players[1].ammo=8;
+  s.reward={xp:12,caps:7,items:{a:['junk_metal'],b:['ammo']}};return s;});
+ await Promise.all([f.settlement.settle(req('a'),f.input),f.settlement.settleOutcome(req('b'),f.input)]);
+ const r=f.get();assert.equal(r.coopCombatVitalsLab.u_a.slot_0.hp,17);assert.equal(r.coopCombatVitalsLab.u_b.slot_0.ammo,8);
+ assert.equal(r.coopCombatProgressLab.u_a.slot_0.xp,112);assert.equal(r.coopCombatProgressLab.u_b.slot_0.caps,57);assert.equal(r.coopCombatVitalsLab.u_a.slot_0.revision,1);
+});
+test('Geänderte Kampfwerte und voller Rucksack verhindern jegliche Teilabrechnung',async()=>{
+ for(const change of [r=>r.coopCombatVitalsLab.u_b.slot_0.revision++,r=>r.coopCombatProgressLab.u_b.slot_0.maxSlots=0]){
+  const f=await vitalsFixture();setCombatState(f,s=>{s.status='won';s.enemy.hp=0;s.reward={xp:12,caps:7,items:{a:['junk_metal'],b:['ammo']}};return s;});f.mutate(change);
+  const before=f.get();await assert.rejects(f.settlement.settle(req('a'),f.input));assert.deepEqual(f.get(),before);
+ }
+});
+test('Fehlende Pflichtbindung oder nachträglich erhöhte Ressourcen verhindern Gutschrift',async()=>{
+ for(const change of [r=>delete r.coopCombatVitalsBindingsLab[tid],r=>{const e=r.coopCombatLab[tid],s=JSON.parse(e.stateJson);s.players[1].ammo=11;e.stateJson=JSON.stringify(s);}]){
+  const f=await vitalsFixture();setCombatState(f,s=>{s.status='won';s.enemy.hp=0;s.reward={xp:12,caps:7,items:{a:[],b:[]}};return s;});f.mutate(change);
+  const before=f.get();await assert.rejects(f.settlement.settle(req('a'),f.input));assert.deepEqual(f.get(),before);
+ }
+});
+test('Niederlage bleibt ungelöst und löscht keinen Spielstand',async()=>{
+ const f=await vitalsFixture();setCombatState(f,s=>{s.status='down';s.players[0].hp=0;return s;});const before=f.get();
+ await assert.rejects(f.settlement.settleOutcome(req('a'),f.input));assert.deepEqual(f.get(),before);
+});
+test('Beim Kampfstart müssen zwei Charaktergenerationen und Profile zu den gespeicherten Kampfwerten passen',async()=>{
+ for(const wrong of [p=>p.hp--,p=>p.generation='f'.repeat(32)]){
+  const players=[player('a',{hp:20}),player('b',{ranged:true,ammo:10,ammoCost:2})],f=serviceFixture(bindings,undefined,true,players);
+  f.mutate(r=>{r.coopCombatVitalsLab={u_a:{slot_0:{generation:generationA,revision:0,hp:20,maxHp:30,ammo:0,stimpacks:2}},
+   u_b:{slot_0:{generation:generationB,revision:0,hp:30,maxHp:30,ammo:10,stimpacks:2}}};wrong(r.coopCombatVitalsLab.u_b.slot_0);});
+  const before=f.get();await assert.rejects(f.service.start(req('a','1'.repeat(32)),{teamId:tid,encounterId:enc}));assert.deepEqual(f.get(),before);
+ }
+});
+test('Laborwerte ohne erforderliche Bindung können keine Flucht abrechnen',async()=>{
+ const f=await rewardFixture();setCombatState(f,s=>{s.status='fled';s.reward=null;return s;});const before=f.get();
+ await assert.rejects(f.settlement.settleOutcome(req('a'),f.input),/Bindung fehlt/);assert.deepEqual(f.get(),before);
+});
+test('Labor-HTTP rechnet Flucht idempotent nach verlorenem Beleg ab',async()=>{
+ const f=await vitalsFixture();setCombatState(f,s=>{s.status='fled';s.players[0].hp=12;s.players[1].ammo=8;return s;});
+ let handler;const server=createServer((req,res)=>handler(req,res));await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const origin=`http://127.0.0.1:${server.address().port}`,unused=async()=>{throw Error('unbenutzt');};
+ const service=Object.fromEntries(['create','join','leave','recoverOutcome','resolveOutcome','readActive'].map(k=>[k,unused]));
+ handler=createEmulatorTeamHttpHandler({service,combatService:f.service,combatRewardService:f.settlement,allowedOrigin:origin});let lose=true;
+ const client=createTeamHttpClient({network:{sessionId:'aS',auth:{currentUser:{getIdToken:async()=> 'a'}}},identity:{check(){}},fetcher:async(path,options)=>{const r=await fetch(origin+path,options);if(lose)throw Error('Antwort verloren');return r;}});
+ try{await assert.rejects(client.settleLabCombatOutcome(f.input),/verloren/);lose=false;assert.equal((await client.settleLabCombatOutcome(f.input)).status,'settled');
+  const root=f.get();assert.equal(root.coopCombatVitalsLab.u_a.slot_0.hp,12);assert.equal(root.coopCombatVitalsLab.u_a.slot_0.revision,1);assert.equal(root.coopCombatVitalsLab.u_b.slot_0.ammo,8);
+ }finally{await new Promise(resolve=>server.close(resolve));}
 });

@@ -1,4 +1,5 @@
 ## Unveröffentlicht – gemeinsamer Kampf (Labor)
+- Trefferpunkte, Munition und Heilmittel für Sieg/Flucht generationengebunden im Labor modelliert und atomar mit Laborbelohnungen abgerechnet; Niederlage bleibt gesperrt. Keine echte Inventar- oder Save-Anbindung.
 - Ungeklärte Labor-Kampfbefehle lassen sich atomar als ausgeführt oder abgebrochen klären; ein Abbruchbeleg sperrt verspätete Ausführung. UI und IndexedDB behandeln Antwortverlust weiterhin vorsichtig. Keine produktive Freischaltung.
 - Optionale Waffenpräfix-Würfe nach den Spieltabellen und separate Waffen-Slots in der Labor-Abrechnung ergänzt; keine produktive Tabellenbindung oder echte Save-Zustellung.
 - Atomare Labor-Abrechnung für zwei gebundene Charaktergenerationen modelliert: gleiche EP und Kronkorken, individuelle einfache Itemstapel, Beleg gegen Doppelvergabe und vollständiger Abbruch bei vollem Inventar. Keine echten Spielstände oder Produktionsfreigabe.
