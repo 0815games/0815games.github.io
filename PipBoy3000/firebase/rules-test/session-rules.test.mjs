@@ -143,14 +143,16 @@ test('server admission atomically binds real save snapshot to a lock enforced by
   const operationId='a'.repeat(32),input={slot:0,expectedDigest:fingerprintSlotSnapshot(home)};
   await env.withSecurityRulesDisabled(async ctx=>{
     const db=ctx.database(),root=ref(db,'/');
-    // RTDB transactions can first see an empty cache; seed it before invoking
-    // the server-only model, as in the existing root adapter tests.
-    await get(root);
-    const service=createSaveSlotAdmissionService({verifyIdentity:async()=>({uid:'alice',session:'A'}),
-      transact:fn=>runTransaction(root,fn,{applyLocally:false})});
-    const admission=await service.acquire({operationId},input);
-    assert.equal(admission.digest,input.expectedDigest);
-    assert.equal((await service.acquire({operationId},input)).operationId,operationId);
+    // A live listener retains the complete root in the Firebase client cache;
+    // a one-shot get alone does not pin it for runTransaction.
+    const stop=await new Promise(resolve=>{const unsubscribe=onValue(root,()=>resolve(unsubscribe));});
+    try {
+      const service=createSaveSlotAdmissionService({verifyIdentity:async()=>({uid:'alice',session:'A'}),
+        transact:fn=>runTransaction(root,fn,{applyLocally:false})});
+      const admission=await service.acquire({operationId},input);
+      assert.equal(admission.digest,input.expectedDigest);
+      assert.equal((await service.acquire({operationId},input)).operationId,operationId);
+    } finally { stop(); }
   });
   assert.equal((await get(ref(a, 'saves/alice/0'))).val().lvl,9);
   assert.equal((await get(ref(a, 'coopSaveLocks/alice/0'))).val().operationId,operationId);
