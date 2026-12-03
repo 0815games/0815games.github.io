@@ -7,6 +7,9 @@ import {createTeamHttpClient} from '../src/multiplayer/team-http-client.mjs';
 import {runInNewContext} from 'node:vm';
 import {startSharedCombat,advanceSharedCombat} from '../src/multiplayer/shared-combat-engine.mjs';
 import {createSharedCombatService} from '../src/multiplayer/shared-combat-service.mjs';
+import {createSharedCombatClient,createSharedCombatCommandStore} from '../src/multiplayer/shared-combat-client.mjs';
+import {IDBFactory} from 'fake-indexeddb';
+import {webcrypto} from 'node:crypto';
 import {applyTeamOperation} from '../src/multiplayer/team-authority.mjs';
 const tid='a'.repeat(32),enc='b'.repeat(32),time=200000;
 const player=(uid,overrides={})=>({uid,hp:30,maxHp:30,str:4,per:5,agi:4,armor:2,damage:6,ranged:false,ammo:0,ammoCost:0,stimpacks:2,heal:10,crit:0,weaponPerk:0,...overrides});
@@ -110,4 +113,33 @@ test('Neuer Kampf darf einen ungeklärten Abschluss nicht überschreiben',async(
  f.mutate(root=>{const entry=root.coopCombatLab[tid],state=JSON.parse(entry.stateJson);state.status='won';entry.status='won';entry.stateJson=JSON.stringify(state);});
  await assert.rejects(f.service.start(req('a','2'.repeat(32)),{teamId:tid,encounterId:'d'.repeat(32)}),/nicht abgerechnet/);
  assert.equal(f.get().coopCombatLab[tid].status,'won');
+});
+test('Kampfclient klärt verlorene HTTP-Antwort mit derselben vorgemerkten Vorgangs-ID',async()=>{
+ const f=serviceFixture();let handler;const server=createServer((req,res)=>handler(req,res));await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const origin=`http://127.0.0.1:${server.address().port}`,unused=async()=>{throw Error('unbenutzt');};
+ const service=Object.fromEntries(['create','join','leave','recoverOutcome','resolveOutcome','readActive'].map(k=>[k,unused]));
+ handler=createEmulatorTeamHttpHandler({service,combatService:f.service,allowedOrigin:origin});
+ try{
+  let lose=false;const transport=createTeamHttpClient({network:{sessionId:'aS',auth:{currentUser:{getIdToken:async()=> 'a'}}},identity:{check(){}},fetcher:async(path,options)=>{const r=await fetch(origin+path,options);if(lose)throw Error('Antwort verloren');return r;}});
+  const factory=new IDBFactory(),store=createSharedCombatCommandStore(factory),getIdentity=()=>({account:'a',session:'aS',sessionTag:'a'.repeat(64)});
+  const client=()=>createSharedCombatClient({store,getIdentity,transport,crypto:webcrypto});
+  lose=true;await assert.rejects(client().begin('start',{teamId:tid,encounterId:enc}),/Antwort verloren/);lose=false;
+  const pending=await store.read(),result=await client().retry();assert.equal(result.revision,0);assert.equal(await store.read(),null);
+  assert.equal((await client().read(tid)).id,result.battleId);assert.equal(f.get().coopCombatOperationsLab.u_a['op_'+pending.operationId].result.battleId,result.battleId);
+ }finally{await new Promise(resolve=>server.close(resolve));}
+});
+test('Kampfclient lässt bei Sitzungswechsel und falschem Beleg den Vorgang unverändert offen',async()=>{
+ const store=createSharedCombatCommandStore(new IDBFactory());let session='aS';const identity=()=>({account:'a',session,sessionTag:'a'.repeat(64)});
+ const transport={startLabCombat:async()=>({battleId:'c'.repeat(32),revision:99,status:'active'}),actLabCombat:async()=>({}),readLabCombat:async()=>({})};
+ const client=createSharedCombatClient({store,getIdentity:identity,transport,crypto:webcrypto});
+ await assert.rejects(client.begin('start',{teamId:tid,encounterId:enc}),/nicht bestätigt/);const before=await store.read();
+ session='new';await assert.rejects(client.retry(),/Wiederherstellung/);assert.deepEqual(await store.read(),before);
+});
+test('Konkurrierende Tabs können nicht zwei lokale Kampfbefehle vormerken',async()=>{
+ const store=createSharedCombatCommandStore(new IDBFactory()),getIdentity=()=>({account:'a',session:'aS',sessionTag:'a'.repeat(64)});
+ const transport={startLabCombat:async()=>{throw Error('offline');},actLabCombat:async()=>({}),readLabCombat:async()=>({})};
+ const c=()=>createSharedCombatClient({store,getIdentity,transport,crypto:webcrypto});
+ const outcomes=await Promise.allSettled([c().begin('start',{teamId:tid,encounterId:enc}),c().begin('start',{teamId:tid,encounterId:enc})]);
+ assert.equal(outcomes.filter(r=>r.status==='rejected').length,2);assert.ok(await store.read());
+ assert.ok(outcomes.some(r=>/Klärung/.test(r.reason.message)));assert.ok(outcomes.some(r=>/offline/.test(r.reason.message)));
 });

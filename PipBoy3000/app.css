@@ -309,6 +309,9 @@
 .z-\[4900\] {
     z-index: 4900
 }
+.z-\[5000\] {
+    z-index: 5000
+}
 .z-\[6000\] {
     z-index: 6000
 }
@@ -359,6 +362,9 @@
 }
 .row-start-4 {
     grid-row-start: 4
+}
+.m-1 {
+    margin: 0.25rem
 }
 .m-2 {
     margin: 0.5rem
@@ -2911,6 +2917,9 @@
 }
 .disabled\:opacity-30:disabled {
     opacity: 0.3
+}
+.disabled\:opacity-40:disabled {
+    opacity: 0.4
 }
 .group:hover .group-hover\:translate-x-1 {
     --tw-translate-x: 0.25rem;

@@ -18,6 +18,7 @@ import './src/coop-reload-barrier.js';
 import './src/network.js';
 import './src/social.js';
 import './src/ui/ui_core.js';
+import './src/ui/ui_coop_combat.js';
 import './src/ui/ui_item_symbol.js';
 import './src/game/game_core.js';
 import './src/game/game_map.js';

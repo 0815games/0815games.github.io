@@ -1,3 +1,7 @@
+## Unveröffentlicht – gemeinsamer Kampf (Labor)
+- Standardmäßig ungenutzte Kampfansicht und Presenter für zwei Beteiligte, Zugsteuerung und Wiederholung ungewisser Befehle vorbereitet. IndexedDB speichert den offenen Vorgang vor dem Senden.
+- Keine Aktivierung im Spielfluss, keine Spielstandsänderung oder Belohnungszustellung; Produktionsautorität, sichere Gastverbindung und geräteübergreifende Wiederherstellung fehlen weiterhin.
+
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt

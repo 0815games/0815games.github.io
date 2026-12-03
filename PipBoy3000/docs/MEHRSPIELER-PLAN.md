@@ -352,6 +352,8 @@ Loopback-HTTP-Weg wurde mit zwei Testclients verbunden.
 
 **Noch nicht spielbar:** Der Dienst braucht vertrauenswürdige Bereitstellung von
 Gegner, Teilnehmerprofilen, tatsächlicher Bereitschaft und Sektor. Diese
+Ein standardmäßig ungenutzter Kampfansichts-Prototyp zeigt die Laborzustände und sendet Aktionen über einen separaten Presenter und einen IndexedDB-Befehlsclient. Ungewisse Antworten sperren weitere Eingaben bis zur Wiederholung; nach Reload muss ein offener Befehl vor dem Öffnen geklärt werden. Die Ansicht vergibt keine Belohnungen, verändert keinen Spielstand und ersetzt keine Serverprüfung. Sitzungswechsel-Recovery, zuverlässige Aktualisierung und Anbindung an den echten Spielfluss fehlen.
+
 Callbacks werden bisher nur in Tests simuliert. Der Kampf ist nicht mit der
 Spieloberfläche, der Welt oder einem deploybaren Dienst verbunden. Die
 Belohnungen werden noch nicht in Spielstände übernommen; Waffenpräfixe,
