@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
+- [EMULATOR-REST-LABOR] Optionaler Loopback-REST-/ETag-CAS-Pfad für Unicode-Slots, Konkurrenz und verlorene Antworten erprobt; kein Produktionsdienst.
 - [EMULATOR-SICHERHEIT] Nach nachgewiesener UTF-16-Veränderung im Firebase-Emulator verweigert der Rootadapter vorsorglich Snapshots mit Surrogatpaaren; keine Produktionslösung.
 - [SLOTDIENST-LABOR] Optional größere Slot-HTTP-Pakete und begrenztes UTF-8-Antwortstreaming bis zur Journalgröße getestet; Root-Snapshot und Produktionslimits bleiben offen.
 - [SLOTDIENST-LABOR] Slotjournal, authentifizierter Slotleser und Recovery über begrenzten Emulator-HTTP-Adapter erprobt; kein Produktionsendpunkt.

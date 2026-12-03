@@ -683,8 +683,15 @@ zeigte, dass bei langem Text ein UTF-16-Surrogatpaar an einer SDK-Nachrichtengre
 in Ersatzzeichen zerfiel: Der bestätigte Hash stimmte nicht mehr. Der
 Emulatoradapter verweigert deshalb vor jeder Roottransaktion und jedem Lesen
 konservativ einen Snapshot mit Surrogatpaaren – auch in fremden Daten. Dies
-schützt weder andere Schreibwege noch bereits beschädigte Daten; ein verlustfreies
-Schema und ein Produktionsadapter fehlen. GitHub Pages stellt keinen solchen
+schützt weder andere Schreibwege noch bereits beschädigte Daten. Ein davon
+getrennter Emulator-REST-Adapter verwendet vollständiges UTF-8 und ETag-CAS
+statt SDK-WebSocket-Roottransaktionen; Loopback und Demo-Projekt sind zwingend.
+Ein HTTP-Loopback-Test prüft Unicode, konkurrierende Updates und Antwortverlust;
+der Auth-/RTDB-Emulatortest prüft vollständige Zeichenfolge und Hash. Der
+bisherige SDK-Adapter behält seine Schutzsperre. Der REST-Adapter ist kein
+Produktionsdienst: Root-CAS kopiert weiterhin die gesamte Datenbank, die
+Emulator-Adminberechtigung ist nicht produktiv nutzbar, und ein verlustfreies
+Save-Schema, Produktionsauth, Gerätesicherheit und Rollout fehlen. GitHub Pages stellt keinen solchen
 Dienst bereit. Emulatoradapter und simulierte Tokens sind kein
 Produktions-Backend; Root-Transaktionen, Auth-Betrieb, Rollout und echte
 Savepfade bleiben offen. IndexedDB-
