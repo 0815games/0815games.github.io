@@ -760,13 +760,33 @@ Object.assign(Game, {
         // Spieler mit gleicher Sektornummer sind nicht in derselben Welt.
         const team=window.CoopTeamPresence;
         if (team && team.isActive()) {
-            const p=team.getVisible();
-            if (p) {
-                ctx.save(); ctx.fillStyle='#00ffff'; ctx.shadowColor='#00ffff'; ctx.shadowBlur=10;
-                ctx.beginPath(); ctx.arc(p.x*this.TILE+this.TILE/2,p.y*this.TILE+this.TILE/2,7,0,Math.PI*2); ctx.fill(); ctx.restore();
+                const p=team.getVisible();
+                if (p) {
+                    ctx.save(); ctx.fillStyle='#00ffff'; ctx.shadowColor='#00ffff'; ctx.shadowBlur=10;
+                    ctx.beginPath(); ctx.arc(p.x*this.TILE+this.TILE/2,p.y*this.TILE+this.TILE/2,7,0,Math.PI*2); ctx.fill(); ctx.restore();
+                }
+                return;
             }
-            return;
-        }
+            const coopPartner = window.CoopSession && typeof window.CoopSession.getPartnerPosition === 'function' ? window.CoopSession.getPartnerPosition() : null;
+            if (coopPartner && Number.isInteger(coopPartner.x) && Number.isInteger(coopPartner.y)) {
+                const px = coopPartner.x * this.TILE + this.TILE / 2;
+                const py = coopPartner.y * this.TILE + this.TILE / 2;
+                ctx.save();
+                ctx.fillStyle = '#00ffff';
+                ctx.shadowColor = '#00ffff';
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(px, py, 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.font = 'bold 11px VT323, monospace';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#a5f3fc';
+                ctx.fillText(coopPartner.name || 'PARTNER', px, py - 11);
+                ctx.restore();
+                return;
+            }
+            if (window.CoopSession && typeof window.CoopSession.isActive === 'function' && window.CoopSession.isActive()) return;
         if(typeof Network==='undefined'||!Network.otherPlayers)return;
         for(let pid in Network.otherPlayers){ const p=Network.otherPlayers[pid]; if(p.sector&&(p.sector.x!==this.state.sector.x||p.sector.y!==this.state.sector.y))continue; const ox=p.x*this.TILE+this.TILE/2; const oy=p.y*this.TILE+this.TILE/2; ctx.fillStyle="#00ffff"; ctx.beginPath(); ctx.arc(ox,oy,6,0,Math.PI*2); ctx.fill(); }
     },

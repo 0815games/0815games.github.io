@@ -533,6 +533,9 @@ const UI = {
     logout: async function(msg, skipSave = false) {
         if (this.quarantineGuestLogout()) return false;
         const guard=window.CoopSaveGuard, guardGeneration=guard && guard.generation();
+        if (window.CoopSession && typeof window.CoopSession.isActive === 'function' && window.CoopSession.isActive() && !skipSave) {
+            await Promise.race([window.CoopSession.leave().catch(() => {}), new Promise(resolve => setTimeout(resolve, 1500))]);
+        }
         if (typeof this.stopFriendsRefresh === 'function') this.stopFriendsRefresh();
         if (typeof this.stopSocialNotice === 'function') this.stopSocialNotice();
         // Freigabe ist best effort: offline blockiert Logout nicht. Nach Ablauf

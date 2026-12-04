@@ -24,12 +24,13 @@
                 throw Error('Gemeinsame Kampfansicht nicht bereit.');
             let state=snapshot(options.state,options.uid,options.teamId),busy=false,uncertain=false,connected=true,refreshing=false,error='',closed=false;
             const overlay=document.createElement('section');overlay.className='fixed inset-0 z-[5000] overflow-y-auto bg-black text-green-400 p-4';
+            overlay.dataset.coopInteractive='1';
             overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Gemeinsamer Kampf');
             const token={},guardGeneration=window.CoopWalkActionGuard.generation();active=token;
             const valid=()=>!closed&&active===token&&window.CoopWalkActionGuard?.isBlocked()===true&&window.CoopWalkActionGuard.generation()===guardGeneration&&options.isCurrent()===true;
             const node=(tag,text,cls)=>{const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=text;return el;};
             const button=(parent,text,action,disabled)=>{const el=node('button',text,'border border-green-500 px-4 py-3 m-1 text-lg disabled:opacity-40');
-                el.type='button';el.disabled=disabled;el.addEventListener('click',action);parent.appendChild(el);return el;};
+                el.type='button';el.disabled=disabled;el.onclick=action;parent.appendChild(el);return el;};
             const accept=(candidate,minimum)=>{const next=snapshot(candidate,options.uid,options.teamId);
                 if(next.id!==state.id||next.revision<minimum||next.revision===state.revision&&JSON.stringify(next)!==JSON.stringify(state))throw Error('Kampfstand veraltet.');state=next;};
             async function perform(action,part,retrying=false){

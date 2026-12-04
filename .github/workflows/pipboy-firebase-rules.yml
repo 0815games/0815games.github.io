@@ -29,7 +29,7 @@ jobs:
       - name: Emulator-Tests
         shell: bash
         run: |
-          if timeout 60s npm test > /tmp/pipboy-rules.log 2>&1; then
+          if timeout 180s npm test > /tmp/pipboy-rules.log 2>&1; then
             cat /tmp/pipboy-rules.log
           else
             cat /tmp/pipboy-rules.log

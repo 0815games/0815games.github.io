@@ -611,6 +611,9 @@ window.Game = {
                         // Mitten im Tutorial abgebrochen: dort weitermachen.
                         setTimeout(() => { if (UI.tutorialVielleicht) UI.tutorialVielleicht(); }, 700);
                     }
+                    if (!isNewGame && window.CoopSession && typeof window.CoopSession.recoverIfNeeded === 'function') {
+                        setTimeout(() => window.CoopSession.recoverIfNeeded().catch(() => {}), 300);
+                    }
                 });
             }
         } catch(e) { console.error(e); }

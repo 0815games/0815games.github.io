@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/coop/team.mjs": {
+      "includeFiles": "PipBoy3000/{firebase,src}/**"
+    }
+  }
+}

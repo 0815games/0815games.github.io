@@ -17,6 +17,7 @@ import './src/coop-guest-save-bridge.js';
 import './src/coop-reload-barrier.js';
 import './src/network.js';
 import './src/social.js';
+import './src/coop-session.js';
 import './src/ui/ui_core.js';
 import './src/ui/ui_coop_combat.js';
 import './src/ui/ui_coop_sector.js';

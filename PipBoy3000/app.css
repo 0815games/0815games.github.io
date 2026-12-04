@@ -246,6 +246,9 @@
 .top-1\/4 {
     top: 25%
 }
+.top-14 {
+    top: 3.5rem
+}
 .top-2 {
     top: 0.5rem
 }
@@ -305,6 +308,9 @@
 }
 .z-\[3000\] {
     z-index: 3000
+}
+.z-\[3500\] {
+    z-index: 3500
 }
 .z-\[4900\] {
     z-index: 4900
@@ -2989,6 +2995,12 @@
 @media (min-width: 768px) {
     .md\:static {
         position: static
+    }
+    .md\:left-auto {
+        left: auto
+    }
+    .md\:right-4 {
+        right: 1rem
     }
     .md\:col-span-2 {
         grid-column: span 2 / span 2

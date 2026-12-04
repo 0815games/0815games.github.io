@@ -29,6 +29,7 @@ export const ORDER = [
   'src/coop-reload-barrier.js',
   'src/network.js',
   'src/social.js',
+  'src/coop-session.js',
   'src/ui/ui_core.js',
   'src/ui/ui_coop_combat.js',
   'src/ui/ui_coop_sector.js',

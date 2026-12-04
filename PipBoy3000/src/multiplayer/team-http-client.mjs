@@ -52,6 +52,7 @@ export function createTeamHttpClient({network,identity,fetcher=globalThis.fetch}
     return Object.freeze({
         send:c=>command('command',c),lookup:c=>command('inspect',c),resolve:c=>command('resolve',c),
         readActive:id=>call('status',{id}),
+        findMyTeam:()=>call('my-team',{}),
         // Ausschließlich isolierter Emulator-Speicher, nicht der echte Savepfad.
         readLabSave:slot=>call('save-read',{slot}),
         writeLabSave:(operationId,input)=>call('save-write',{operationId,input}),
@@ -65,6 +66,7 @@ export function createTeamHttpClient({network,identity,fetcher=globalThis.fetch}
         releaseLabSlot:(operationId,input)=>call('slot-release',{operationId,input}),
         promoteLabSlot:(operationId,input)=>call('slot-promote',{operationId,input}),
         resolveLabSlotPromotion:(operationId,input)=>call('slot-promote-resolve',{operationId,input}),
+        commitLabSlot:(operationId,input)=>call('slot-commit',{operationId,input}),
         adoptLabSlot:(operationId,input)=>call('slot-adopt',{operationId,input}),
         recoverLabSlotBoundary:(operationId,input)=>call('slot-boundary',{operationId,input}),
         // Experimenteller Kampf – nur an einen Emulator mit bereitgestellter
