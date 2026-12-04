@@ -1,6 +1,10 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["fra1"],
+  "installCommand": "npm install --prefix api --no-audit --no-fund",
   "functions": {
     "api/coop/team.mjs": {
+      "maxDuration": 15,
       "includeFiles": "PipBoy3000/{firebase,src}/**"
     }
   }
