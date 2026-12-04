@@ -2,11 +2,11 @@
 // Ein clientgeschriebener Marker beweist weder sichere Geräteexklusivität noch
 // persistierte Welt-/Heimatspeicher. Recovery nach Teilmontage bleibt offen.
 import {createTeamSectorHandoff} from './team-sector-handoff.mjs';
-import {captureTeamTargetSector,createTeamSectorGameAdapter} from './team-sector-game-adapter.mjs';
+import {prepareTeamTargetSector,createTeamSectorGameAdapter} from './team-sector-game-adapter.mjs';
 import {createTeamSectorTargetClient,fingerprintTeamTarget} from './team-sector-target-client.mjs';
 const eq=(a,b)=>a&&b&&['id','revision','teamUntil','mapDigest'].every(k=>a[k]===b[k]);
 export function createTeamSectorTransition({network,getState,game,other,host,until,travel,ready,serverNow,isCurrent,
- acquireLocks,isProtected,redraw,crypto=globalThis.crypto}){
+ acquireLocks,isProtected,redraw,worldGen,crypto=globalThis.crypto}){
  if(!network||typeof getState!=='function'||game?.state!==getState()||!travel||typeof travel.read!=='function'||
   !ready||['readOwn','readOther','prepare','installed'].some(k=>typeof ready[k]!=='function')||
   [serverNow,isCurrent,acquireLocks,isProtected,redraw].some(f=>typeof f!=='function'))throw Error('Sektorablauf nicht bereit.');
@@ -23,7 +23,7 @@ export function createTeamSectorTransition({network,getState,game,other,host,unt
    if(!proposal||proposal.status!=='accepted')throw Error('Sektorentscheidung nicht bestätigt.');
    const adapter=createTeamSectorGameAdapter({game,isProtected,isCurrent,redraw});
    const target=createTeamSectorTargetClient({network,getState,other,host,until,travel,isProtected,serverNow});
-   if(network.myId===host){await target.publish(captureTeamTargetSector(game,proposal.toX,proposal.toY));check();}
+   if(network.myId===host){await target.publish(prepareTeamTargetSector({game,worldGen,proposal,isProtected,isCurrent}));check();}
    flow=createTeamSectorHandoff({travel,ready,isProtected,isCurrent,
     prepareTarget:async p=>{const snapshot=await target.load();check();return adapter.prepare(p,snapshot);},
     fingerprint:x=>fingerprintTeamTarget(x,crypto),installTarget:x=>adapter.install(x),getTarget:()=>adapter.getTarget()});

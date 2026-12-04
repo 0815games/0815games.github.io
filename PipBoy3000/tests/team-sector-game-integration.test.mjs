@@ -10,7 +10,7 @@ import {loadBundle} from './helpers/load-bundle.mjs';
 import {createTeamSectorTravelClient} from '../src/multiplayer/team-sector-travel-client.mjs';
 import {createTeamSectorReadyClient} from '../src/multiplayer/team-sector-ready-client.mjs';
 import {createTeamSectorHandoff} from '../src/multiplayer/team-sector-handoff.mjs';
-import {createTeamSectorGameAdapter,captureTeamTargetSector} from '../src/multiplayer/team-sector-game-adapter.mjs';
+import {createTeamSectorGameAdapter,captureTeamTargetSector,prepareTeamTargetSector} from '../src/multiplayer/team-sector-game-adapter.mjs';
 import {createTeamWalkInput} from '../src/multiplayer/team-walk-input.mjs';
 const bundle=fileURLToPath(new URL('../app.js',import.meta.url)),until=1700000060000,now=1700000000000,clone=x=>JSON.parse(JSON.stringify(x));
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
@@ -19,7 +19,7 @@ function fixture(){
  const records=new Map();let seq=0;
  function create(uid,other,y){
   const {window:w,dom}=loadBundle(bundle),game=w.Game,source=map(),destination=map();destination[12][12]='X';
-  game.state={saveSlot:0,playerName:uid,worldSeed:101,view:'map',sector:{x:1,y:2},player:{x:49,y},currentMap:source,inventory:[{id:'stimpack',count:1}],xp:3,isGameOver:false};
+  game.state={saveSlot:0,playerName:uid,worldSeed:101,visitedSectors:['1,2'],view:'map',sector:{x:1,y:2},player:{x:49,y},currentMap:source,inventory:[{id:'stimpack',count:1}],xp:3,isGameOver:false};
   game.worldData={'1,2':{biome:'wasteland',layout:source},'2,2':{biome:'forest',layout:destination}};game.renderStaticMap=()=>{};game.draw=()=>{};
   const network={active:true,myId:uid,sessionId:uid+'S',auth:{currentUser:{uid}},db:{ref:path=>({
    once:async()=>({val:()=>{const k=path.endsWith('/payload')?path.slice(0,-8):path;return records.has(k)?clone(records.get(k).payload):null;}}),
@@ -128,4 +128,40 @@ test('Kompletter Laborablauf verbindet Zustimmung, Hostübertragung, Web-Crypto 
   await a.installWhenReady();assert.equal(await a.confirmPeer(),false);await b.installWhenReady();assert.equal(await a.confirmPeer(),true);
   assert.equal(a.getPhase(),'target-locked');assert.equal(b.getPhase(),'target-locked');assert.equal(f.b.game.state.sector.x,2);
  }finally{f.close();}
+});
+
+test('Neuer Sektor wird vom Host erzeugt, transportiert und in beiden Spielkernen installiert',async()=>{
+ const f=fixture();try{
+  delete f.a.game.worldData['2,2'];delete f.b.game.worldData['2,2'];
+  const p=await f.a.travel.request(2,2);await f.b.travel.respond(p,'accepted');
+  const original=clone(f.a.game.state),hostWorldGen=clone({seed:f.a.w.WorldGen._seed,locations:f.a.w.WorldGen.locations,roads:f.a.w.WorldGen.sectorRoads});
+  const make=c=>createTeamSectorTransition({network:c.network,getState:()=>c.game.state,game:c.game,other:c===f.a?'bob':'alice',host:'alice',until,travel:c.travel,ready:c.ready,serverNow:async()=>now,isCurrent:()=>c.network.active,
+   acquireLocks:async()=>c.lock(),isProtected:()=>c.w.CoopInputGuard.isLocked()&&c.w.CoopSaveGuard.isLocked()&&c.w.CoopWalkActionGuard.isBlocked(),redraw:()=>c.game.draw(),worldGen:c.w.WorldGen,crypto:webcrypto});
+  const a=make(f.a),b=make(f.b);await a.prepare();
+  assert.equal(Object.hasOwn(f.a.game.worldData,'2,2'),false);assert.deepEqual(clone(f.a.game.state),original);
+  assert.deepEqual(clone({seed:f.a.w.WorldGen._seed,locations:f.a.w.WorldGen.locations,roads:f.a.w.WorldGen.sectorRoads}),hostWorldGen);
+  await b.prepare();await a.installWhenReady();await b.installWhenReady();assert.equal(await a.confirmPeer(),true);
+  assert.deepEqual(clone(f.a.game.state.currentMap),clone(f.b.game.state.currentMap));assert.equal(f.a.game.state.sector.x,2);
+  assert.ok(f.a.w.CoopSaveGuard.isLocked()&&f.b.w.CoopSaveGuard.isLocked());
+ }finally{f.close();}
+});
+test('Isolierte Zielerzeugung entspricht WorldGen samt Wasserquellen ohne Änderungen am laufenden Generator',async()=>{
+ const f=fixture();try{
+  delete f.a.game.worldData['2,2'];const game=f.a.game,gen=f.a.w.WorldGen,p={status:'accepted',fromX:1,fromY:2,toX:2,toY:2};
+  gen.setSeed(3123);gen.rand();const before=clone({seed:gen._seed,locations:gen.locations,roads:gen.sectorRoads});const source=clone(game.state);
+  const target=prepareTeamTargetSector({game,worldGen:gen,proposal:p,isProtected:()=>true,isCurrent:()=>true});
+  assert.deepEqual(clone({seed:gen._seed,locations:gen.locations,roads:gen.sectorRoads}),before);assert.deepEqual(clone(game.state),source);assert.equal(Object.hasOwn(game.worldData,'2,2'),false);
+  gen.setSeed(game.state.worldSeed);const biome=gen.getSectorBiome(2,2),map=gen.createSector(50,50,2,2);gen.placeWaterSources(map,2,2);
+  assert.equal(target.biome,biome);assert.deepEqual(target.map,clone(map));
+ }finally{await tick();f.close();}
+});
+test('Vorhandene Hostkarte bleibt erhalten; abgelehnte, veränderte und ungeschützte Vorbereitung erzeugt nichts',async()=>{
+ const f=fixture();try{
+  const game=f.a.game,p={status:'accepted',fromX:1,fromY:2,toX:2,toY:2},args={game,worldGen:f.a.w.WorldGen,proposal:p,isProtected:()=>true,isCurrent:()=>true};
+  const target=prepareTeamTargetSector(args);assert.equal(target.map[12][12],'X');target.map[12][12]='.';assert.equal(game.worldData['2,2'].layout[12][12],'X');
+  delete game.worldData['2,2'];game.state.visitedSectors.push('2,2');assert.throws(()=>prepareTeamTargetSector(args),/bereits besucht/);game.state.visitedSectors.pop();assert.throws(()=>prepareTeamTargetSector({...args,proposal:{...p,status:'declined'}}),/nicht geschützt/);
+  assert.throws(()=>prepareTeamTargetSector({...args,isProtected:()=>false}),/nicht geschützt/);assert.throws(()=>prepareTeamTargetSector({...args,worldGen:null}),/Weltgenerator/);
+  let current=true;const bad={createIsolated:()=>{current=false;return f.a.w.WorldGen.createIsolated();}};
+  assert.throws(()=>prepareTeamTargetSector({...args,worldGen:bad,isCurrent:()=>current}),/geändert/);assert.equal(Object.hasOwn(game.worldData,'2,2'),false);
+ }finally{await tick();f.close();}
 });

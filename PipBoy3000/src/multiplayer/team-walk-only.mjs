@@ -5,7 +5,7 @@
 // Sektorwechsel auslösen kann. Kein clientseitiger Positionswert ist vertrauenswürdig.
 const object=x=>x!==null && typeof x==='object' && !Array.isArray(x);
 const range=(x,max)=>Number.isInteger(x) && x>=0 && x<max;
-const WALKABLE=new Set(['.','=','+']);
+const WALKABLE=new Set(['.',',','_',';', '"','=','+']);
 
 export function createTeamWalkOnly({game,isCurrent,isInputLocked,onMove,onBoundary}) {
     if (!game || !Number.isInteger(game.MAP_W) || game.MAP_W<1 || !Number.isInteger(game.MAP_H) || game.MAP_H<1 ||

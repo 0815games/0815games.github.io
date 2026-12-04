@@ -5542,6 +5542,16 @@
     _seed: 12345,
     locations: { vault: { x: 4, y: 4 }, city: { x: 7, y: 7 }, ghostTown: { x: 2, y: 8 } },
     sectorRoads: {},
+    // Separate mutable generator state for a speculative map. The methods are
+    // shared but all data are copied; the running world's RNG, locations and
+    // roads must not change when a multiplayer target is prepared.
+    createIsolated: function() {
+      const isolated = {};
+      for (const [key, value] of Object.entries(this)) {
+        isolated[key] = typeof value === "function" ? value : JSON.parse(JSON.stringify(value));
+      }
+      return isolated;
+    },
     setSeed: function(val) {
       this._seed = val % 2147483647;
       if (this._seed <= 0) this._seed += 2147483646;

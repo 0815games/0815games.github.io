@@ -63,3 +63,9 @@ test('Ohne bestätigte Identität oder bei aktiver Sperre kein Start',()=>{
  for(const mode of ['current','lock']){const f=fixture();if(mode==='current')f.current(false);else f.locked(true);
   assert.throws(()=>f.control.start(),/nicht mehr sicher/);assert.equal(f.control.getPhase(),'failed');f.dom.window.close();}
 });
+
+test('Generierte Bodenarten sind ohne Einzelspieleraktionen begehbar',()=>{
+ const f=fixture();f.control.start();let actions=0;f.game.startCombat=()=>actions++;f.game.addToInventory=()=>actions++;
+ for(const tile of [',','_',';', '"']){f.game.state.player.x=4;f.game.state.currentMap[4][5]=tile;assert.equal(f.control.move(1,0),true,tile);}
+ assert.equal(actions,0);assert.deepEqual(clone(f.game.state.inventory),[]);f.control.stop();f.dom.window.close();
+});

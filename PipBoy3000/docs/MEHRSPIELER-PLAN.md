@@ -765,8 +765,20 @@ auf die akzeptierte Anfrage gebundenen RTDB-Labordatensatz übertragen. Ein
 Web-Crypto-SHA-256-Digest und eine Ablaufkoordination verbinden Übertragung,
 Vorbereitung und Installation in zwei getrennten Spielkernen. Die noch nicht
 veröffentlichten Regeln beschränken den Schreibzugriff auf den Gastgeber und
-verbieten eine nachträgliche Veränderung derselben Karte. Erzeugung neuer Karten,
-Produktionsintegration und sichere Freigabe bleiben offen. Der Laborablauf muss
+verbieten eine nachträgliche Veränderung derselben Karte. Produktionsintegration und sichere Freigabe bleiben offen. Der Laborablauf muss
 zurzeit vom Gastgeber vor dem Gast vorbereitet werden; fehlt die Karte, geht der
 Gast in den Fehlerzustand und hält seine Sperren. Die Regeln wurden dadurch
 nicht veröffentlicht und clientseitige Kartendaten bleiben unvertrauenswürdig.
+
+#### Neue Zielkarte im Labor
+
+Für einen noch nicht besuchten Zielsektor erzeugt der Gastgeber unter den
+Labor-Sperren einen isolierten WorldGen-Snapshot mit Biom und Wasserquellen.
+Eine vorhandene Hostkarte wird unverändert verwendet; fehlt die Karte für einen
+bereits besuchten Sektor oder fehlt der Besuchsstand, wird aus Vorsicht nicht
+neu erzeugt. Weder der laufende Generator noch Spielstand oder Kartencache
+werden durch die Vorbereitung verändert. Die Installation erfolgt weiterhin
+erst nach Zustimmung und beidseitiger Vorbereitung, und die Sperren bleiben
+aktiv. Zwei JSDOM-Spielkerne testen Erzeugung und Übertragung; echte Geräte,
+vollständige Wechsel-Nebenwirkungen (u. a. Erkundung, Quests und RAD-Wolken),
+Recovery und produktive Integration bleiben offen.
