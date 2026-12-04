@@ -10,11 +10,12 @@ const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
 const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':obj(x)?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x);
-export function createGuestSlotTransitionAdapter({guards,fence,journal,readSlot,fingerprint,getState,isCurrent,isProtected,flushExisting,installGuest,installHome,saveBridge}){
+export function createGuestSlotTransitionAdapter({guards,fence,journal,readSlot,fingerprint,getState,isCurrent,isProtected,flushExisting,installGuest,installHome,saveBridge,experimentalJournalRelease=false}){
  if(!guards||['acquire','release','quarantine'].some(k=>typeof guards[k]!=='function')||!fence||typeof fence.begin!=='function'||
   !journal||['state','retry','beginWrite'].some(k=>typeof journal[k]!=='function')||
-  [readSlot,fingerprint,getState,isCurrent,isProtected,flushExisting,installGuest,installHome].some(f=>typeof f!=='function'))throw Error('Slot-Übergang unvollständig.');
- let stage='new',slot=null,installed=null;
+  [readSlot,fingerprint,getState,isCurrent,isProtected,flushExisting,installGuest,installHome].some(f=>typeof f!=='function')||
+  typeof experimentalJournalRelease!=='boolean'||(experimentalJournalRelease&&typeof journal.beginRelease!=='function'))throw Error('Slot-Übergang unvollständig.');
+ let stage='new',slot=null,installed=null,releaseContext=null;
  const check=()=>{if(isCurrent()!==true||isProtected()!==true)throw Error('Slot-Übergang nicht geschützt.');};
  const marker=async()=>{
   check();const state=await journal.state();check();const m=state?.marker;
@@ -41,6 +42,20 @@ export function createGuestSlotTransitionAdapter({guards,fence,journal,readSlot,
   // Fortschritt als erfolgreich bestätigt ausgeben (z.B. gesperrte Caps).
   if(stable(confirmed)!==stable(snapshot))throw Error('Gastfortschritt nicht vollständig bestätigt.');
  };
+ const releaseRequest=()=>{
+  const context=releaseContext;if(!context)throw Error('Slotfreigabe nicht vorbereitet.');
+  const expected={slot:context.slot,lockId:context.lockId,digest:context.digest};
+  return {expected,release:async()=>{
+   check();let record=await journal.state();check();
+   if(!record.marker||record.marker.slot!==expected.slot||record.marker.lockId!==expected.lockId||record.marker.digest!==expected.digest||
+    stable(captureHome(getState()))!==stable(context.home))throw Error('Heimatstand vor Slotfreigabe geändert.');
+   if(record.marker.phase==='active'&&!record.pending){await journal.beginRelease();check();record=await journal.state();check();}
+   if(record.pending){if(record.pending.kind!=='release')throw Error('Anderer Slotvorgang offen.');await journal.retry();check();record=await journal.state();check();}
+   if(record.pending||record.marker?.phase!=='released'||record.marker.slot!==expected.slot||record.marker.lockId!==expected.lockId||
+    record.marker.digest!==expected.digest||stable(captureHome(getState()))!==stable(context.home))throw Error('Slotfreigabe nicht bestätigt.');
+   return {status:'released',...expected};
+  }};
+ };
  const transition=new GuestTransition({
   acquire:()=>guards.acquire(),quarantine:()=>guards.quarantine(),getState,isCurrent,
   flush,write,saveBridge,
@@ -52,6 +67,11 @@ export function createGuestSlotTransitionAdapter({guards,fence,journal,readSlot,
    check();if(mode==='guest'){await read();check();await guards.release(proof,mode);return;}
    if(mode!=='home'||!installed||stable(captureHome(getState()))!==stable(installed))throw Error('Heimatfreigabe nicht bestätigt.');
    const home=await read();if(stable(home)!==stable(installed))throw Error('Heimatstand vor Freigabe geändert.');
+   if(experimentalJournalRelease){
+    const m=await marker();check();if(fingerprint(home)!==m.digest)throw Error('Slotdigest vor Freigabe geändert.');
+    releaseContext={slot:m.slot,lockId:m.lockId,digest:m.digest,home:copy(home)};stage='releasing';
+    await guards.release(proof,'home',releaseRequest());stage='released';return;
+   }
    // Die echte lokale SaveGuard-Freigabe akzeptiert derzeit nur direkte
    // Network-Savebelege, nicht den Slotjournal-Beleg. Serverlock NICHT vorher
    // entfernen: ein fehlschlagender lokaler Release gäbe sonst anderen Geräten
@@ -59,5 +79,14 @@ export function createGuestSlotTransitionAdapter({guards,fence,journal,readSlot,
    stage='home-locked';throw Error('Heimat bestätigt, Freigabe benötigt vollständige Recovery.');
   }
  });
- return Object.freeze({transition,getStage:()=>stage});
+ return Object.freeze({transition,getStage:()=>stage,
+  async recoverRelease(){
+   if(!experimentalJournalRelease||stage!=='releasing'||transition.phase!=='failed'||!transition.lock||
+    typeof guards.resumeJournalRelease!=='function')throw Error('Slotfreigabe nicht wiederherstellbar.');
+   check();if(!installed||stable(captureHome(getState()))!==stable(installed))throw Error('Heimatstand geändert.');
+   await guards.resumeJournalRelease(transition.lock,releaseRequest());
+   // Nur der lokale Laborzustand ist geschlossen; Bootmarker bleibt bestehen.
+   transition.lock=null;transition.phase='closed';stage='released';
+  }
+ });
 }

@@ -796,3 +796,20 @@ Gast und Host müssen nicht mehr in fester Reihenfolge vorbereiten: Solange
 die Hostkarte fehlt, kann der Gast gesperrt auf sie warten. Zeitablauf,
 geänderte Zustimmung, beschädigte Datensätze und Teilinstallationen brauchen
 weiterhin eine echte Wiederherstellung; es erfolgt keine Spielfreigabe.
+
+
+#### Slotjournal-Rückkehr im verbundenen Zwei-Spielkern-Labor
+
+Ein ausdrücklich optierbarer Laborpfad verbindet den Heimat-Rückwechsel mit
+Slotfreigabe, lokalem Save-/Eingabeschutz und Wiederholung nach verlorener
+Antwort. Geprüft werden auch veränderter Heimatstand und Sitzungswechsel. Im
+Test bleiben Position und Welt der Heimat erhalten; bestätigter Gastfortschritt
+kommt dort an. Die bisherigen konservativen Standardpfade bleiben gesperrt.
+
+**Nicht produktionsreif:** Der verwendete HTTP-Dienst ist ein Emulator mit
+In-Memory-Transaktionen, nicht der Firebase-Produktionsdienst. Bei Verlust einer
+Freigabeantwort kann der Serverlock bereits gelöst sein, während der Client
+noch gesperrt ist. Ein historischer Journalbeleg beweist keine aktuelle
+Geräteexklusivität; eine sichere autoritative Prüfung und Boot-/Reload-Recovery
+fehlen. Der Bootmarker bleibt auch nach dem Labortest bestehen. Der optionale
+Pfad ist nicht im Spiel aktiviert und darf nicht als sichere Freigabe gelten.

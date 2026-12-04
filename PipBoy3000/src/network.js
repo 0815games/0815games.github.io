@@ -63,6 +63,34 @@ window.CoopSaveGuard = (() => {
                 throw new Error('Aktueller Heimatstand nicht bestätigt.');
             binding=null; token=null;
         },
+        // Nur experimenteller Slotjournal-Pfad, nicht im Produktivfluss
+        // aktiviert. Ein Callback und ein lokaler Beleg sind kein Beweis für
+        // einen vertrauenswürdigen Server oder vollständige Geräteexklusivität.
+        // Nach unklarer Serverantwort bleiben lokale Sperren aktiv, auch wenn
+        // der Server die Freigabe möglicherweise schon durchgeführt hat.
+        releaseJournalHome: async (proof, expected, releaseSlot) => {
+            if (token===null || proof!==token || !binding || !expected || typeof releaseSlot!=='function' ||
+                !Number.isInteger(expected.slot) || !/^[a-f0-9]{32}$/.test(expected.lockId) || !/^[a-f0-9]{64}$/.test(expected.digest))
+                throw new Error('Slotjournal-Freigabe nicht bereit.');
+            const network=window.Network,captured=binding;
+            const stable=value=>JSON.stringify(value,function(key,item){return item && typeof item==='object' && !Array.isArray(item)?
+                Object.fromEntries(Object.keys(item).sort().map(k=>[k,item[k]])):item;});
+            const check=()=>{
+                if(binding!==captured||token!==proof||!window.CoopInputGuard?.isLocked()||!window.CoopWalkActionGuard?.isBlocked()||
+                    !network.active||network.myId!==captured.uid||network.sessionId!==captured.session||network.auth?.currentUser?.uid!==captured.uid||
+                    expected.slot!==captured.home.saveSlot)throw new Error('Slotjournal-Freigabe nicht geschützt.');
+                const state=window.Game && window.Game.state,projected=window.CoopSaveGuard.project(proof,expected.slot,state);
+                if(stable(state)!==stable(projected))throw new Error('Heimatwelt noch nicht wiederhergestellt.');
+                return stable(state);
+            };
+            const before=check();await network.flushSavesForSlot(expected.slot);
+            if(check()!==before)throw new Error('Heimatstand vor Freigabe geändert.');
+            const result=await releaseSlot();
+            if(!result||result.status!=='released'||result.slot!==expected.slot||result.lockId!==expected.lockId||result.digest!==expected.digest)
+                throw new Error('Slotfreigabe nicht bestätigt.');
+            if(check()!==before)throw new Error('Heimatstand während Freigabe geändert.');
+            binding=null;token=null;
+        },
         unlock: proof => {
             if (token === null || proof !== token || binding) throw new Error('Ungültige Speicherschutz-Freigabe.');
             token = null;

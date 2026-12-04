@@ -38,7 +38,7 @@ import {createGuestSlotBootFence} from '../src/multiplayer/guest-slot-boot-fence
 import {createGuestSlotTransitionAdapter} from '../src/multiplayer/guest-slot-transition-adapter.mjs';
 const bundle=fileURLToPath(new URL('../app.js',import.meta.url)), now=1700000000000,until=now+60000;
 const clone=x=>JSON.parse(JSON.stringify(x)),map=()=>Array.from({length:50},()=>Array(50).fill('.'));
-async function setup({lockedSlots=false,onFlush=()=>{}}={}){
+async function setup({lockedSlots=false,experimentalJournalRelease=false,onFlush=()=>{}}={}){
  let root={sessions:{bob:{id:'bobS'},alice:{id:'aliceS'}},players:{bob:{_session:'bobS',lastSeen:now,name:'Bob',sector:{x:4,y:5}},
   alice:{_session:'aliceS',lastSeen:now,name:'Alice',sector:{x:1,y:2}}},saves:{bob:{0:{playerName:'Bob'}},alice:{0:{playerName:'Alice'}}},
   experimentalFriendPairs:{alice:{bob:{status:'accepted'}}},experimentalInvitations:{alice:{bob:{status:'accepted',sender:'bob',expiresAt:until}}}};
@@ -83,7 +83,7 @@ async function setup({lockedSlots=false,onFlush=()=>{}}={}){
    getIdentity:()=>({account:'alice',session:guest.network.sessionId,sessionTag:'a'.repeat(64)}),acquire:guest.http.acquireLabSlot,
    write:guest.http.writeLabSlot,resolveWrite:guest.http.resolveLabSlot,release:guest.http.releaseLabSlot,adopt:guest.http.adoptLabSlot,recoverBoundary:guest.http.recoverLabSlotBoundary});
   const fence=createGuestSlotBootFence({storage:guest.w.localStorage,journal});
-  slotAdapter=createGuestSlotTransitionAdapter({guards,fence,journal,readSlot:guest.http.readLabSlot,fingerprint:s=>fingerprintSlotSnapshot(clone(s)),
+  slotAdapter=createGuestSlotTransitionAdapter({guards,fence,journal,experimentalJournalRelease,readSlot:guest.http.readLabSlot,fingerprint:s=>fingerprintSlotSnapshot(clone(s)),
    getState:()=>guest.game.state,isCurrent:()=>{try{guest.identity.check();return true;}catch{return false;}},
    isProtected:()=>guest.w.CoopSaveGuard.isLocked(),flushExisting:()=>{onFlush();return guest.network.flushSavesForSlot(guest.game.state.saveSlot);},saveBridge:guest.w.CoopGuestSaveBridge,
    installGuest:(...args)=>guest.identity.install(swap.installGuest,...args),installHome:(...args)=>guest.identity.install(swap.installHome,...args)});
@@ -98,6 +98,7 @@ async function setup({lockedSlots=false,onFlush=()=>{}}={}){
    nextSequence:c.http.reservePosition,publishSector:c.http.publishSector,readSector:c.http.readSector,clock:()=>clock});
   const runtime=createTeamWorldRuntime({role,teamId:id,host:'bob',until,readTeam:()=>c.http.readActive(id),serverNow:async()=>now,
    publishSector:sector.publish,loadSector:sector.load,transition,
+   verifyRecoveredHome:experimentalJournalRelease && role==='guest'?()=>slotAdapter.getStage()==='released'&&transition.phase==='closed'&&!c.w.CoopInputGuard.isLocked()&&!c.w.CoopSaveGuard.isLocked()&&check():undefined,
    makePositions:()=>{const adapter=createAuthorityPositionClient({teamId:id,getState:()=>c.game.state,isCurrent:check,
     nextSequence:c.http.reservePosition,publishPosition:c.http.publishPosition,readOther:c.http.readPosition,clock:()=>clock});
     tracker=createTeamPositionTracker(adapter,()=>c.game.state,()=>clock);return tracker;},
@@ -277,5 +278,51 @@ test('Verlorene Autosaveantwort hält echten Spiel-Schutz und Journal bis Kläru
   assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);assert.ok(x.getRoot().coopSaveLocks.alice[0]);
   x.setHttpHook(async(_uid,_opts,response)=>response);await x.journal.resolveWrite();await assert.rejects(x.transition.recover(),/Freigabe benötigt/);
   assert.equal(x.guest.game.state.worldSeed,101);assert.equal(x.guest.game.state.xp,23);assert.ok(x.getRoot().coopSaveLocks.alice[0]);
+ }finally{await x.close();}
+});
+
+test('Zwei Spielkerne: Gast kehrt mit Slotjournalbeleg und echten lokalen Guards in Heimat zurück',async()=>{
+ const x=await setup({lockedSlots:true,experimentalJournalRelease:true});try{
+  await start(x);x.guest.game.state.xp=77;assert.equal(await x.guest.game.saveGame(true),true);
+  key(x.guest,'ArrowRight');await x.guest.run.stop();
+  assert.equal(x.guest.game.state.worldSeed,101);assert.equal(x.guest.game.state.xp,77);assert.deepEqual(clone(x.guest.game.state.player),x.home.player);
+  assert.deepEqual(clone(x.guest.game.worldData),x.homeMaps);assert.equal(x.getRoot().saves.alice[0].worldSeed,101);assert.equal(x.getRoot().saves.alice[0].xp,77);
+  assert.equal(x.getRoot().coopSaveLocks.alice[0],undefined);assert.equal((await x.journal.state()).marker.phase,'released');
+  assert.equal(x.slotAdapter.getStage(),'released');assert.equal(x.guest.w.CoopSaveGuard.isLocked(),false);assert.equal(x.guest.w.CoopInputGuard.isLocked(),false);
+  // Bootmarker bleibt bestehen: kein vollständiges Reload-/Geräteprotokoll.
+  assert.ok(x.guest.w.localStorage.getItem('pipboy.coop.guest-recovery.v1'));
+  releaseActions(x.guest);x.guest.input.release();await x.host.run.stop();releaseActions(x.host);x.host.input.release();
+ }finally{await x.close();}
+});
+test('Verlorene Freigabeantwort sperrt den Spielkern trotz bereits gelöstem Serverlock',async()=>{
+ const x=await setup({lockedSlots:true,experimentalJournalRelease:true});try{
+  await start(x);x.setHttpHook(async(uid,opts,response)=>{if(uid==='alice'&&JSON.parse(opts.body).kind==='slot-release')throw Error('Freigabeantwort verloren');return response;});
+  await assert.rejects(x.guest.run.stop(),/verloren/);assert.equal(x.guest.game.state.worldSeed,101);
+  assert.equal((await x.journal.state()).pending.kind,'release');assert.equal(x.getRoot().coopSaveLocks.alice[0],undefined);
+  assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);
+  assert.ok(x.guest.w.localStorage.getItem('pipboy.coop.guest-recovery.v1'));
+  x.setHttpHook(async(_uid,_opts,response)=>response);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);
+  await x.slotAdapter.recoverRelease();assert.equal((await x.journal.state()).marker.phase,'released');await x.guest.run.confirmRecoveredHome();
+  assert.equal(x.guest.run.getPhase(),'closed');assert.equal(x.guest.w.CoopSaveGuard.isLocked(),false);
+  releaseActions(x.guest);x.guest.input.release();await x.host.run.stop();releaseActions(x.host);x.host.input.release();
+ }finally{await x.close();}
+});
+test('Veränderung des Heimatstands während Slotfreigabe verhindert lokale Entsperrung',async()=>{
+ const x=await setup({lockedSlots:true,experimentalJournalRelease:true});try{
+  await start(x);let changed=false;x.setHttpHook(async(uid,opts,response)=>{
+   if(uid==='alice'&&JSON.parse(opts.body).kind==='slot-release'){changed=true;x.guest.game.state.xp++;}return response;
+  });
+  await assert.rejects(x.guest.run.stop(),/nicht bestätigt|Heimatstand.*geändert/);assert.equal(changed,true);
+  assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);
+  assert.equal(x.getRoot().coopSaveLocks.alice[0],undefined);assert.ok(x.guest.w.localStorage.getItem('pipboy.coop.guest-recovery.v1'));
+ }finally{await x.close();}
+});
+test('Sitzungswechsel bei Slotfreigabe lässt lokale Sicherungen aktiv',async()=>{
+ const x=await setup({lockedSlots:true,experimentalJournalRelease:true});try{
+  await start(x);x.setHttpHook(async(uid,opts,response)=>{
+   if(uid==='alice'&&JSON.parse(opts.body).kind==='slot-release')x.guest.network.sessionId='replacement';return response;
+  });
+  await assert.rejects(x.guest.run.stop(),/Sitzung|geschützt/);assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);
+  assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);assert.ok(x.guest.w.localStorage.getItem('pipboy.coop.guest-recovery.v1'));
  }finally{await x.close();}
 });
