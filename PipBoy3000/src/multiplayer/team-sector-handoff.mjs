@@ -13,7 +13,7 @@ export function createTeamSectorHandoff({travel,ready,isProtected,isCurrent,prep
  const check=()=>{if(isProtected()!==true||isCurrent()!==true)throw Error('Sektorwechsel nicht geschützt.');};
  const decision=async()=>{check();const value=await travel.read();check();
   if(!value||value.status!=='accepted'||(proposal&&stable(value)!==stable(proposal)))throw Error('Sektorentscheidung nicht bestätigt.');return value;};
- const verify=()=>{const current=getTarget();if(!obj(current)||stable(current)!==stable(target)||fingerprint(current)!==digest)throw Error('Sektorinstallation nicht bestätigt.');};
+ const verify=async()=>{check();const current=getTarget();if(!obj(current)||stable(current)!==stable(target))throw Error('Sektorinstallation nicht bestätigt.');const actual=await fingerprint(copy(current));check();if(stable(getTarget())!==stable(target)||actual!==digest)throw Error('Sektorinstallation nicht bestätigt.');};
  return Object.freeze({
   getPhase:()=>phase,
   async prepare(){
@@ -21,7 +21,7 @@ export function createTeamSectorHandoff({travel,ready,isProtected,isCurrent,prep
    try{
     proposal=copy(await decision());const snapshot=await prepareTarget(copy(proposal));check();
     if(!obj(snapshot)||snapshot.sector?.x!==proposal.toX||snapshot.sector?.y!==proposal.toY)throw Error('Zielsektor ungültig.');
-    target=copy(snapshot);digest=fingerprint(copy(target));if(typeof digest!=='string'||!/^[a-f0-9]{64}$/.test(digest))throw Error('Sektordigest ungültig.');
+    target=copy(snapshot);digest=await fingerprint(copy(target));check();if(typeof digest!=='string'||!/^[a-f0-9]{64}$/.test(digest))throw Error('Sektordigest ungültig.');
     await decision();const own=await ready.prepare(copy(proposal),digest);check();
     if(!own||own.status!=='ready')throw Error('Frühere Installation benötigt Wiederherstellung.');
     await decision();phase='prepared';
@@ -35,15 +35,15 @@ export function createTeamSectorHandoff({travel,ready,isProtected,isCurrent,prep
     const expected={id:proposal.id,revision:proposal.revision,teamUntil:proposal.teamUntil,mapDigest:digest};
     if(!same(own,expected)||!same(peer,expected)||!['ready','installed'].includes(own.status)||!['ready','installed'].includes(peer.status))
      throw Error('Partner hat denselben Sektor noch nicht vorbereitet.');
-    await decision();phase='installing';await installTarget(copy(target));check();verify();
-    await decision();await ready.installed(copy(proposal),digest);check();verify();await decision();phase='target-locked';
+    await decision();phase='installing';await installTarget(copy(target));check();await verify();
+    await decision();await ready.installed(copy(proposal),digest);check();await verify();await decision();phase='target-locked';
     return Object.freeze({status:'target-locked',id:proposal.id,mapDigest:digest});
    }catch(e){phase='failed';throw e;}
   },
   async confirmPeer(){
    if(phase!=='target-locked')throw Error('Sektorinstallation nicht verfügbar.');
    try{
-    await decision();verify();const own=await ready.readOwn();check();const peer=await ready.readOther();check();verify();await decision();
+    await decision();await verify();const own=await ready.readOwn();check();const peer=await ready.readOther();check();await verify();await decision();
     const expected={id:proposal.id,revision:proposal.revision,teamUntil:proposal.teamUntil,mapDigest:digest};
     if(!same(own,expected)||!same(peer,expected)||own.status!=='installed'||peer.status!=='installed')return false;
     return true; // Anzeigehinweis, kein Freigabebeweis.

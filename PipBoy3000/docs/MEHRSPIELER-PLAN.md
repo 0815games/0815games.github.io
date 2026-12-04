@@ -757,3 +757,16 @@ Spielzustand bereits verändert haben. Die Installationsmeldung ist kein Beweis
 für sichere Freigabe. Kein Save, keine Bewegung nach Installation und kein
 Zwei-Geräte- oder Kampftest sind damit freigegeben. Vorhandene offene Aufgaben
 bleiben ausdrücklich bestehen.
+
+#### Erweiterung des Laborablaufs
+
+Der Gastgeber kann eine bereits vorhandene Zielkarte nun über einen gesonderten,
+auf die akzeptierte Anfrage gebundenen RTDB-Labordatensatz übertragen. Ein
+Web-Crypto-SHA-256-Digest und eine Ablaufkoordination verbinden Übertragung,
+Vorbereitung und Installation in zwei getrennten Spielkernen. Die noch nicht
+veröffentlichten Regeln beschränken den Schreibzugriff auf den Gastgeber und
+verbieten eine nachträgliche Veränderung derselben Karte. Erzeugung neuer Karten,
+Produktionsintegration und sichere Freigabe bleiben offen. Der Laborablauf muss
+zurzeit vom Gastgeber vor dem Gast vorbereitet werden; fehlt die Karte, geht der
+Gast in den Fehlerzustand und hält seine Sperren. Die Regeln wurden dadurch
+nicht veröffentlicht und clientseitige Kartendaten bleiben unvertrauenswürdig.

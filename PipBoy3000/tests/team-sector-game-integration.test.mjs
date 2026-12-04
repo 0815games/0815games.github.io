@@ -2,7 +2,9 @@
 // Kein Firebase-Emulator, keine echten Geräte und keine Freigabe von Spielständen.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash,webcrypto} from 'node:crypto';
+import {createTeamSectorTransition} from '../src/multiplayer/team-sector-transition.mjs';
+import {createTeamSectorTargetClient,fingerprintTeamTarget} from '../src/multiplayer/team-sector-target-client.mjs';
 import {fileURLToPath} from 'node:url';
 import {loadBundle} from './helpers/load-bundle.mjs';
 import {createTeamSectorTravelClient} from '../src/multiplayer/team-sector-travel-client.mjs';
@@ -28,14 +30,14 @@ function fixture(){
   const ui=w.CoopSectorTravelUI.open({travel,getState:()=>game.state,isCurrent:()=>network.active,uid});
   const input=createTeamWalkInput({window:w,run:{getPhase:()=> 'active',move:()=>{}},stopExistingInput:()=>true,canRelease:()=>false,sectorUI:ui});input.start();
   function lock(){const inputToken=w.CoopInputGuard.lock(),saveToken=w.CoopSaveGuard.lock();return {inputToken,saveToken};}
-  function handoff(snapshot){
+  function handoff(snapshot,transport){
    const protected_=()=>w.CoopInputGuard.isLocked()&&w.CoopSaveGuard.isLocked()&&w.CoopWalkActionGuard.isBlocked();
    const adapter=createTeamSectorGameAdapter({game,isProtected:protected_,isCurrent:()=>network.active,redraw:()=>game.draw()});
    const flow=createTeamSectorHandoff({travel,ready,isProtected:protected_,isCurrent:()=>network.active,
-    prepareTarget:async p=>adapter.prepare(p,snapshot),fingerprint:hash,installTarget:t=>adapter.install(t),getTarget:()=>adapter.getTarget()});
+    prepareTarget:async p=>adapter.prepare(p,transport ? await transport.load() : snapshot),fingerprint:transport ? x=>fingerprintTeamTarget(x,webcrypto) : hash,installTarget:t=>adapter.install(t),getTarget:()=>adapter.getTarget()});
    return {adapter,flow};
   }
-  return {w,dom,game,network,travel,ui,input,lock,handoff,action};
+  return {w,dom,game,network,travel,ready,ui,input,lock,handoff,action};
  }
  return {a:create('alice','bob',8),b:create('bob','alice',17),records,close(){this.a.dom.window.close();this.b.dom.window.close();}};
 }
@@ -93,5 +95,37 @@ test('Darstellungsfehler nach Teilinstallation bleibt gesperrt und sendet keine 
   f.a.game.draw=()=>{throw Error('Zeichnen fehlgeschlagen');};await assert.rejects(a.flow.install(),/Zeichnen/);
   assert.equal(a.adapter.getPhase(),'failed');assert.equal(a.flow.getPhase(),'failed');assert.ok(f.a.w.CoopSaveGuard.isLocked());
   assert.ok([...f.records.values()].every(v=>v.payload?.status!=='installed'));
+ }finally{f.close();}
+});
+
+test('Hostkarte läuft durch Transport und Web-Crypto in zwei gesperrte Spielkerne',async()=>{
+ const f=fixture();try{
+  const p=await f.a.travel.request(2,2);await f.b.travel.respond(p,'accepted');f.a.lock();f.b.lock();
+  const make=c=>createTeamSectorTargetClient({network:c.network,getState:()=>c.game.state,other:c===f.a?'bob':'alice',host:'alice',until,travel:c.travel,isProtected:()=>c.w.CoopInputGuard.isLocked()&&c.w.CoopSaveGuard.isLocked()&&c.w.CoopWalkActionGuard.isBlocked(),serverNow:async()=>now});
+  const host=make(f.a),guest=make(f.b),snapshot=captureTeamTargetSector(f.a.game,2,2);
+  await assert.rejects(guest.publish(snapshot),/Gastgeber/);await host.publish(snapshot);
+  const a=f.a.handoff(null,host),b=f.b.handoff(null,guest);await Promise.all([a.flow.prepare(),b.flow.prepare()]);
+  await Promise.all([a.flow.install(),b.flow.install()]);assert.equal(await a.flow.confirmPeer(),true);
+  assert.equal(f.b.game.state.currentMap[12][12],'X');assert.equal(f.b.game.state.sector.x,2);assert.ok(f.b.w.CoopSaveGuard.isLocked());
+ }finally{f.close();}
+});
+test('Transport lehnt manipulierte oder alte Zielkarte und verlorene Sperre ab',async()=>{
+ const f=fixture();try{
+  const p=await f.a.travel.request(2,2);await f.b.travel.respond(p,'accepted');f.a.lock();f.b.lock();let protected_=true;
+  const make=c=>createTeamSectorTargetClient({network:c.network,getState:()=>c.game.state,other:c===f.a?'bob':'alice',host:'alice',until,travel:c.travel,isProtected:()=>protected_,serverNow:async()=>now});
+  const a=make(f.a),b=make(f.b);await a.publish(captureTeamTargetSector(f.a.game,2,2));const record=f.records.get('experimentalTeamTravelTarget/alice/bob');
+  record.payload.id='f'.repeat(32);await assert.rejects(b.load(),/ungültig/);record.payload.id=p.id;record.payload.map='x';await assert.rejects(b.load(),/ungültig/);
+  protected_=false;await assert.rejects(b.load(),/nicht geschützt/);
+ }finally{f.close();}
+});
+
+test('Kompletter Laborablauf verbindet Zustimmung, Hostübertragung, Web-Crypto und beide Installationen',async()=>{
+ const f=fixture();try{
+  await f.a.ui.refresh();press(f.a,'Osten');await tick();await f.b.ui.refresh();press(f.b,'Gemeinsam wechseln');await tick();
+  const make=c=>createTeamSectorTransition({network:c.network,getState:()=>c.game.state,game:c.game,other:c===f.a?'bob':'alice',host:'alice',until,travel:c.travel,ready:c.ready,serverNow:async()=>now,isCurrent:()=>c.network.active,
+   acquireLocks:async()=>c.lock(),isProtected:()=>c.w.CoopInputGuard.isLocked()&&c.w.CoopSaveGuard.isLocked()&&c.w.CoopWalkActionGuard.isBlocked(),redraw:()=>c.game.draw(),crypto:webcrypto});
+  const a=make(f.a),b=make(f.b);await a.prepare();assert.equal(await a.installWhenReady(),false);await b.prepare();
+  await a.installWhenReady();assert.equal(await a.confirmPeer(),false);await b.installWhenReady();assert.equal(await a.confirmPeer(),true);
+  assert.equal(a.getPhase(),'target-locked');assert.equal(b.getPhase(),'target-locked');assert.equal(f.b.game.state.sector.x,2);
  }finally{f.close();}
 });

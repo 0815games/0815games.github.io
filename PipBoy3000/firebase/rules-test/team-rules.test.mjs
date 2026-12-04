@@ -265,3 +265,21 @@ test('Beide dürfen passende Zielinstallation jeweils einmal bestätigen; Sitzun
  await assertFails(set(ref(a,ap),{session:'ALICE',payload:v}));await assertFails(get(ref(b,ap+'/session')));await assertFails(get(ref(c,ap+'/payload')));
  assert.equal((await get(ref(b,ap+'/payload'))).val().status,'installed');
 });
+test('Zielkarte nur vom Gastgeber nach Zustimmung; Mitglieder lesen, Änderung und Dritte verboten',async()=>{
+ const end=Date.now()+60000,p=travel(end),path='experimentalTeamTravelTarget/alice/bob';await readyTravel(end);
+ const payload={id:p.id,revision:p.revision,teamUntil:end,sectorX:p.toX,sectorY:p.toY,seed:101,biome:'forest',map:'.'.repeat(2500)};
+ await set(ref(a,travelPath),{session:'ALICE',payload:p});
+ await assertFails(set(ref(a,path),{session:'ALICE',payload}));
+ await set(ref(b,travelPath),{session:'BOB',payload:{...p,status:'accepted'}});
+ await assertFails(set(ref(b,path),{session:'BOB',payload}));
+ await assertFails(set(ref(a,path),{session:'ALICE',payload:{...payload,map:'.'.repeat(2499)}}));
+ await assertFails(set(ref(a,path),{session:'ALICE',payload:{...payload,sectorX:9}}));
+ await assertSucceeds(set(ref(a,path),{session:'ALICE',payload}));
+ assert.equal((await assertSucceeds(get(ref(b,path+'/payload')))).val().map.length,2500);
+ await assertFails(get(ref(c,path+'/payload')));
+ await assertSucceeds(set(ref(a,path),{session:'ALICE',payload}));
+ await assertFails(set(ref(a,path),{session:'ALICE',payload:{...payload,map:'X'+'.'.repeat(2499)}}));
+ await set(ref(b,'sessions/bob'),{id:'B2',lastSeen:1});
+ await assertFails(get(ref(b,path+'/payload')));
+ await assertFails(set(ref(a,path),{session:'ALICE',payload}));
+});
