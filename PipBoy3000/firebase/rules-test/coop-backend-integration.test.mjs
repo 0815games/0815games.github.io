@@ -86,19 +86,23 @@ test('Pfadbasiertes Produktiv-Backend + Admin SDK + RTDB-Regeln im Emulator', {t
             snapshotMode: 'json-v1',
             now: () => now,
         });
-        const wrapLog = (obj, label = 'backend') => new Proxy(obj, {
-            get(target, prop) {
-                const v = target[prop];
+        const wrapLog = (obj, label = 'backend') => {
+            const out = {};
+            for (const key of Object.keys(obj)) {
+                const v = obj[key];
                 if (typeof v === 'function') {
-                    return async (...args) => {
-                        try { return await v.apply(target, args); }
-                        catch (err) { console.error(`COOP_ERR[${label}.${String(prop)}]:`, err?.stack || err); throw err; }
+                    out[key] = async (...args) => {
+                        try { return await v.apply(obj, args); }
+                        catch (err) { console.error(`COOP_ERR[${label}.${key}]:`, err?.stack || err); throw err; }
                     };
+                } else if (v && typeof v === 'object') {
+                    out[key] = wrapLog(v, `${label}.${key}`);
+                } else {
+                    out[key] = v;
                 }
-                if (v && typeof v === 'object') return wrapLog(v, `${label}.${String(prop)}`);
-                return v;
             }
-        });
+            return out;
+        };
         const backend = wrapLog(rawBackend);
         const handler = createCoopHttpHandler({backend, allowSameOrigin: true});
         const server = createServer((req, res) => handler(req, res));
