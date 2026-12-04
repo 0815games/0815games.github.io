@@ -1,4 +1,5 @@
 ## Unveröffentlicht – Zweier-Lauftest (Labor)
+- Firebase-Protokoll für gemeinsame Sektorwechsel mit ausdrücklicher Partnerzustimmung, Ablauf und Ablehnung begonnen; noch nicht im Spiel verbunden.
 - Labor-Rückkehr prüft Installation und bestätigten Serverinhalt; Reloadmarker bleibt bei laufender oder abgewiesener Freigabe erhalten. Keine sichere produktive Entsperrung.
 - Handoffmarker, Gastrevision und Überführungsbeleg gegenseitig abgesichert; bei widersprüchlichen Belegen keine Lesung, Übernahme oder Freigabe. Kein produktiver Freigabebeweis.
 - Konservativen atomaren Schatten-zu-Slot-Handoff mit Journal/Antwortverlust-Recovery modelliert; für nicht verlustfrei unterstützte Werte abgewiesen und Freigabe bleibt gesperrt.

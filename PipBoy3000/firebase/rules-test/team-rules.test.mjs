@@ -187,3 +187,50 @@ test('Truppposition verfällt und ist nach Beenden nicht mehr abrufbar',async()=
  await update(ref(b,teamPath),{status:'ended',writer:'bob',writerSession:'BOB'});
  await assertFails(get(ref(b,posPath+'/alice/payload')));
 });
+
+const travelPath='experimentalTeamTravel/alice/bob';
+const travel=(end,id='a'.repeat(32))=>({id,revision:1,initiator:'alice',fromX:1,fromY:2,toX:2,toY:2,teamUntil:end,deadline:Date.now()+30000,status:'pending'});
+async function readyTravel(end){await activeTeam(end);await set(ref(a,posPath+'/alice'),{session:'ALICE',payload:position(end)});await set(ref(b,posPath+'/bob'),{session:'BOB',payload:position(end,9)});}
+test('Gemeinsamer Sektorwechsel braucht Zustimmung des Partners und bindet Team und Positionen',async()=>{
+ const end=Date.now()+60000,p=travel(end);await readyTravel(end);
+ await assertFails(set(ref(c,travelPath),{session:'CAROL',payload:p}));
+ await assertFails(set(ref(a,travelPath),{session:'ALICE',payload:{...p,toX:3}}));
+ await assertSucceeds(set(ref(a,travelPath),{session:'ALICE',payload:p}));
+ assert.deepEqual((await assertSucceeds(get(ref(b,travelPath+'/payload')))).val(),p);
+ await assertFails(get(ref(c,travelPath+'/payload')));await assertFails(get(ref(b,travelPath+'/session')));
+ await assertFails(set(ref(a,travelPath),{session:'ALICE',payload:{...p,status:'accepted'}}));
+ await assertFails(set(ref(b,travelPath),{session:'BOB',payload:{...p,status:'accepted',toX:3}}));
+ const results=await Promise.allSettled([set(ref(b,travelPath),{session:'BOB',payload:{...p,status:'accepted'}}),set(ref(b,travelPath),{session:'BOB',payload:{...p,status:'accepted'}})]);
+ assert.equal(results.filter(x=>x.status==='fulfilled').length,1);
+ const next={...p,id:'b'.repeat(32),revision:2,fromX:2,toX:3,deadline:Date.now()+30000,status:'pending'};
+ await assertFails(set(ref(a,travelPath),{session:'ALICE',payload:next}));
+ for(const [db,uid,sessionId] of [[a,'alice','ALICE'],[b,'bob','BOB']])await set(ref(db,`${posPath}/${uid}`),{session:sessionId,payload:{...position(end),sectorX:2}});
+ await assertSucceeds(set(ref(a,travelPath),{session:'ALICE',payload:next}));
+});
+test('Ablehnung, Abbruch, Ablauf und gleichzeitige Anfragen bewahren eindeutigen Ausgang',async()=>{
+ const end=Date.now()+60000,p=travel(end);await readyTravel(end);
+ const other={...p,id:'b'.repeat(32),initiator:'bob'};
+ const results=await Promise.allSettled([set(ref(a,travelPath),{session:'ALICE',payload:p}),set(ref(b,travelPath),{session:'BOB',payload:other})]);
+ assert.equal(results.filter(x=>x.status==='fulfilled').length,1);
+ const chosen=(await get(ref(a,travelPath+'/payload'))).val(),recipient=chosen.initiator==='alice'?b:a,sessionId=chosen.initiator==='alice'?'BOB':'ALICE';
+ await assertSucceeds(set(ref(recipient,travelPath),{session:sessionId,payload:{...chosen,status:'declined'}}));
+ await assertFails(set(ref(recipient,travelPath),{session:sessionId,payload:{...chosen,status:'accepted'}}));
+ const next={...travel(end,'c'.repeat(32)),revision:2};await assertSucceeds(set(ref(a,travelPath),{session:'ALICE',payload:next}));
+ await assertFails(set(ref(b,travelPath),{session:'BOB',payload:{...next,status:'cancelled'}}));
+ await assertSucceeds(set(ref(a,travelPath),{session:'ALICE',payload:{...next,status:'cancelled'}}));
+ const expired={...travel(end,'d'.repeat(32)),revision:3,deadline:Date.now()-1};
+ await env.withSecurityRulesDisabled(ctx=>set(ref(ctx.database(),travelPath),{session:'ALICE',payload:expired}));
+ await assertFails(set(ref(b,travelPath),{session:'BOB',payload:{...expired,status:'accepted'}}));
+ await assertSucceeds(set(ref(b,travelPath),{session:'BOB',payload:{...expired,status:'expired'}}));
+});
+test('Veraltete oder abweichende Positionen und Sitzungswechsel verweigern Sektorwechsel',async()=>{
+ const end=Date.now()+60000,p=travel(end);await readyTravel(end);
+ await set(ref(b,posPath+'/bob'),{session:'BOB',payload:{...position(end),sectorX:3}});
+ await assertFails(set(ref(a,travelPath),{session:'ALICE',payload:p}));
+ await set(ref(b,posPath+'/bob'),{session:'BOB',payload:position(end)});await assertSucceeds(set(ref(a,travelPath),{session:'ALICE',payload:p}));
+ await env.withSecurityRulesDisabled(ctx=>set(ref(ctx.database(),posPath+'/bob/payload/updatedAt'),Date.now()-16000));
+ await assertFails(set(ref(b,travelPath),{session:'BOB',payload:{...p,status:'accepted'}}));
+ await set(ref(a,'sessions/alice'),{id:'A2',lastSeen:1});
+ await assertFails(set(ref(b,travelPath),{session:'BOB',payload:{...p,status:'declined'}}));
+ await assertFails(get(ref(b,travelPath+'/payload')));
+});
