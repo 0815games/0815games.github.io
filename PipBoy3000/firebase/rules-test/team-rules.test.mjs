@@ -205,6 +205,12 @@ test('Gemeinsamer Sektorwechsel braucht Zustimmung des Partners und bindet Team 
  const next={...p,id:'b'.repeat(32),revision:2,fromX:2,toX:3,deadline:Date.now()+30000,status:'pending'};
  await assertFails(set(ref(a,travelPath),{session:'ALICE',payload:next}));
  for(const [db,uid,sessionId] of [[a,'alice','ALICE'],[b,'bob','BOB']])await set(ref(db,`${posPath}/${uid}`),{session:sessionId,payload:{...position(end),sectorX:2}});
+ await assertFails(set(ref(a,travelPath),{session:'ALICE',payload:next}));
+ const ready={id:p.id,revision:p.revision,teamUntil:end,mapDigest:'a'.repeat(64),status:'ready'};
+ await set(ref(a,'experimentalTeamTravelReady/alice/bob/alice'),{session:'ALICE',payload:ready});
+ await set(ref(b,'experimentalTeamTravelReady/alice/bob/bob'),{session:'BOB',payload:ready});
+ await set(ref(a,'experimentalTeamTravelReady/alice/bob/alice'),{session:'ALICE',payload:{...ready,status:'installed'}});
+ await set(ref(b,'experimentalTeamTravelReady/alice/bob/bob'),{session:'BOB',payload:{...ready,status:'installed'}});
  await assertSucceeds(set(ref(a,travelPath),{session:'ALICE',payload:next}));
 });
 test('Ablehnung, Abbruch, Ablauf und gleichzeitige Anfragen bewahren eindeutigen Ausgang',async()=>{
@@ -233,4 +239,29 @@ test('Veraltete oder abweichende Positionen und Sitzungswechsel verweigern Sekto
  await set(ref(a,'sessions/alice'),{id:'A2',lastSeen:1});
  await assertFails(set(ref(b,travelPath),{session:'BOB',payload:{...p,status:'declined'}}));
  await assertFails(get(ref(b,travelPath+'/payload')));
+});
+test('Zielvorbereitung braucht Zustimmung beider und gleiche Karte vor jeder Installationsmeldung',async()=>{
+ const end=Date.now()+60000,p=travel(end);await readyTravel(end);
+ const ap='experimentalTeamTravelReady/alice/bob/alice',bp='experimentalTeamTravelReady/alice/bob/bob';
+ const v={id:p.id,revision:p.revision,teamUntil:end,mapDigest:'a'.repeat(64),status:'ready'};
+ await set(ref(a,travelPath),{session:'ALICE',payload:p});await assertFails(set(ref(a,ap),{session:'ALICE',payload:v}));
+ await set(ref(b,travelPath),{session:'BOB',payload:{...p,status:'accepted'}});
+ await assertFails(set(ref(c,ap),{session:'CAROL',payload:v}));await assertFails(set(ref(b,ap),{session:'BOB',payload:v}));
+ await assertSucceeds(set(ref(a,ap),{session:'ALICE',payload:v}));
+ await assertFails(set(ref(a,ap),{session:'ALICE',payload:{...v,status:'installed'}}));
+ await assertSucceeds(set(ref(b,bp),{session:'BOB',payload:{...v,mapDigest:'b'.repeat(64)}}));
+ await assertFails(set(ref(a,ap),{session:'ALICE',payload:{...v,status:'installed'}}));
+ await assertFails(set(ref(b,bp),{session:'BOB',payload:v}));
+ // Neue Anfrage nach fehlerhafter Vorbereitung ist nicht automatisch freigegeben.
+ assert.equal((await get(ref(a,travelPath+'/payload'))).val().status,'accepted');
+});
+test('Beide dürfen passende Zielinstallation jeweils einmal bestätigen; Sitzungsmarker bleiben privat',async()=>{
+ const end=Date.now()+60000,p=travel(end);await readyTravel(end);await set(ref(a,travelPath),{session:'ALICE',payload:p});
+ await set(ref(b,travelPath),{session:'BOB',payload:{...p,status:'accepted'}});
+ const ap='experimentalTeamTravelReady/alice/bob/alice',bp='experimentalTeamTravelReady/alice/bob/bob',v={id:p.id,revision:1,teamUntil:end,mapDigest:'a'.repeat(64),status:'ready'};
+ await set(ref(a,ap),{session:'ALICE',payload:v});await set(ref(b,bp),{session:'BOB',payload:v});
+ await assertSucceeds(set(ref(a,ap),{session:'ALICE',payload:{...v,status:'installed'}}));
+ await assertSucceeds(set(ref(b,bp),{session:'BOB',payload:{...v,status:'installed'}}));
+ await assertFails(set(ref(a,ap),{session:'ALICE',payload:v}));await assertFails(get(ref(b,ap+'/session')));await assertFails(get(ref(c,ap+'/payload')));
+ assert.equal((await get(ref(b,ap+'/payload'))).val().status,'installed');
 });
