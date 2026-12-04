@@ -4,28 +4,36 @@
 import {createTeamSectorHandoff} from './team-sector-handoff.mjs';
 import {prepareTeamTargetSector,createTeamSectorGameAdapter} from './team-sector-game-adapter.mjs';
 import {createTeamSectorTargetClient,fingerprintTeamTarget} from './team-sector-target-client.mjs';
+const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x);
 const eq=(a,b)=>a&&b&&['id','revision','teamUntil','mapDigest'].every(k=>a[k]===b[k]);
 export function createTeamSectorTransition({network,getState,game,other,host,until,travel,ready,serverNow,isCurrent,
  acquireLocks,isProtected,redraw,worldGen,crypto=globalThis.crypto}){
  if(!network||typeof getState!=='function'||game?.state!==getState()||!travel||typeof travel.read!=='function'||
   !ready||['readOwn','readOther','prepare','installed'].some(k=>typeof ready[k]!=='function')||
   [serverNow,isCurrent,acquireLocks,isProtected,redraw].some(f=>typeof f!=='function'))throw Error('Sektorablauf nicht bereit.');
- let phase='new',error=null,flow=null,prepared=null,proposal=null,busy=false;
+ let phase='new',error=null,flow=null,prepared=null,proposal=null,busy=false,target=null;
  const check=()=>{if(isCurrent()!==true||isProtected()!==true||game.state!==getState())throw Error('Sektorablauf nicht geschützt.');};
  const run=async fn=>{if(busy)throw Error('Sektorablauf bereits beschäftigt.');busy=true;try{return await fn();}catch(e){error=e;phase='failed';throw e;}finally{busy=false;}};
  return Object.freeze({
   getPhase:()=>phase,getError:()=>error,
   async prepare(){return run(async()=>{
-   if(phase!=='new')throw Error('Sektorablauf bereits gestartet.');phase='locking';
-   // acquireLocks darf teilweise fehlschlagen: der Aufrufer muss alle bereits
-   // erhaltenen Sperren halten; es wird hier niemals implizit freigegeben.
-   await acquireLocks();check();proposal=await travel.read();check();
-   if(!proposal||proposal.status!=='accepted')throw Error('Sektorentscheidung nicht bestätigt.');
+   if(!['new','waiting-target'].includes(phase))throw Error('Sektorablauf bereits gestartet.');
+   if(phase==='new'){
+    phase='locking';
+    // Partial acquisition never unlocks; the caller must keep all locks.
+    await acquireLocks();check();proposal=await travel.read();check();
+    if(!proposal||proposal.status!=='accepted')throw Error('Sektorentscheidung nicht bestätigt.');
+    target=createTeamSectorTargetClient({network,getState,other,host,until,travel,isProtected,serverNow});
+    if(network.myId===host){await target.publish(prepareTeamTargetSector({game,worldGen,proposal,isProtected,isCurrent}));check();}
+   }
+   check();const before=await travel.read();check();
+   if(stable(before)!==stable(proposal))throw Error('Sektorentscheidung geändert.');
+   const snapshot=await target.tryLoad();check();
+   if(snapshot===null){phase='waiting-target';return Object.freeze({status:'waiting-target'});}
+   const after=await travel.read();check();if(stable(after)!==stable(proposal))throw Error('Sektorentscheidung geändert.');
    const adapter=createTeamSectorGameAdapter({game,isProtected,isCurrent,redraw});
-   const target=createTeamSectorTargetClient({network,getState,other,host,until,travel,isProtected,serverNow});
-   if(network.myId===host){await target.publish(prepareTeamTargetSector({game,worldGen,proposal,isProtected,isCurrent}));check();}
    flow=createTeamSectorHandoff({travel,ready,isProtected,isCurrent,
-    prepareTarget:async p=>{const snapshot=await target.load();check();return adapter.prepare(p,snapshot);},
+    prepareTarget:async p=>{if(stable(p)!==stable(proposal))throw Error('Sektorentscheidung geändert.');return adapter.prepare(p,snapshot);},
     fingerprint:x=>fingerprintTeamTarget(x,crypto),installTarget:x=>adapter.install(x),getTarget:()=>adapter.getTarget()});
    prepared=await flow.prepare();check();phase='prepared';return prepared;
   });},

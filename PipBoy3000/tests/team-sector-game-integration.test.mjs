@@ -165,3 +165,58 @@ test('Vorhandene Hostkarte bleibt erhalten; abgelehnte, ver채nderte und ungesch�
   assert.throws(()=>prepareTeamTargetSector({...args,worldGen:bad,isCurrent:()=>current}),/ge채ndert/);assert.equal(Object.hasOwn(game.worldData,'2,2'),false);
  }finally{await tick();f.close();}
 });
+test('Sektorinstallation aktualisiert getrennte Erkundung und Anzeige ohne Save, Quest oder Weltereignisse',async()=>{
+ const f=fixture();try{
+  for(const c of [f.a,f.b]){
+   c.game.worldData['2,2'].layout[8][1]='V';c.game.state.zone='Alt (1,2)';c.game.state.hiddenItems={'3,4':'screws'};
+   c.game.state.explored={'1,2_1,1':'.'};c.game.state.discoveredPOIs={'1,2':['C']};c.game.state.activeQuests=[{id:'besuch'}];
+   for(const method of ['reveal','saveGame','updateQuestProgress','baueRadWolken'])c.game[method]=()=>{throw Error('unerlaubte Nebenwirkung');};
+  }
+  const p=await f.a.travel.request(2,2);await f.b.travel.respond(p,'accepted');const target=captureTeamTargetSector(f.a.game,2,2);
+  f.a.lock();f.b.lock();const a=f.a.handoff(target),b=f.b.handoff(target);await Promise.all([a.flow.prepare(),b.flow.prepare()]);
+  await a.flow.install();await b.flow.install();assert.equal(await a.flow.confirmPeer(),true);
+  for(const c of [f.a,f.b]){
+   assert.equal(c.game.state.zone,'Verstrahlter Wald (2,2)');assert.deepEqual(clone(c.game.state.visitedSectors),['1,2','2,2']);
+   assert.deepEqual(clone(c.game.state.hiddenItems),{});assert.equal(c.game.state.explored['1,2_1,1'],'.');
+   assert.deepEqual(clone(c.game.state.activeQuests),[{id:'besuch'}]);assert.ok(c.w.CoopSaveGuard.isLocked());
+  }
+  assert.equal(f.a.game.state.explored['2,2_1,8'],'V');assert.deepEqual(clone(f.a.game.state.discoveredPOIs['2,2']),['V']);
+  assert.equal(f.b.game.state.explored['2,2_1,8'],undefined);assert.equal(f.b.game.state.discoveredPOIs['2,2'],undefined);
+ }finally{f.close();}
+});
+test('Ver채nderter Erkundungsstand vor Montage stoppt Installation unter Sperren',async()=>{
+ const f=fixture();try{
+  const p=await f.a.travel.request(2,2);await f.b.travel.respond(p,'accepted');const target=captureTeamTargetSector(f.a.game,2,2);
+  f.a.lock();f.b.lock();const a=f.a.handoff(target),b=f.b.handoff(target);await Promise.all([a.flow.prepare(),b.flow.prepare()]);
+  f.a.game.state.visitedSectors.push('3,3');await assert.rejects(a.flow.install(),/Sektorfortschritt.*ge채ndert/);
+  assert.equal(f.a.game.state.sector.x,1);assert.ok(f.a.w.CoopSaveGuard.isLocked());
+ }finally{f.close();}
+});
+test('Manipulation der installierten Sektorprojektion verhindert Partnerbest채tigung',async()=>{
+ const f=fixture();try{
+  const p=await f.a.travel.request(2,2);await f.b.travel.respond(p,'accepted');const target=captureTeamTargetSector(f.a.game,2,2);
+  f.a.lock();f.b.lock();const a=f.a.handoff(target),b=f.b.handoff(target);await Promise.all([a.flow.prepare(),b.flow.prepare()]);
+  await a.flow.install();await b.flow.install();f.a.game.state.zone='Falsche Zone';
+  await assert.rejects(a.flow.confirmPeer(),/Sektorinstallation nicht best채tigt/);assert.equal(a.flow.getPhase(),'failed');assert.ok(f.a.w.CoopSaveGuard.isLocked());
+ }finally{f.close();}
+});
+test('Gast wartet gesch체tzt auf Hostkarte und setzt denselben Wechsel ohne erneutes Sperren fort',async()=>{
+ const f=fixture();try{
+  delete f.a.game.worldData['2,2'];delete f.b.game.worldData['2,2'];const p=await f.a.travel.request(2,2);await f.b.travel.respond(p,'accepted');
+  const locks={alice:0,bob:0};const make=c=>createTeamSectorTransition({network:c.network,getState:()=>c.game.state,game:c.game,other:c===f.a?'bob':'alice',host:'alice',until,travel:c.travel,ready:c.ready,serverNow:async()=>now,isCurrent:()=>c.network.active,
+   acquireLocks:async()=>{locks[c.network.myId]++;c.lock();},isProtected:()=>c.w.CoopInputGuard.isLocked()&&c.w.CoopSaveGuard.isLocked()&&c.w.CoopWalkActionGuard.isBlocked(),redraw:()=>c.game.draw(),worldGen:c.w.WorldGen,crypto:webcrypto});
+  const a=make(f.a),b=make(f.b);assert.deepEqual(await b.prepare(),{status:'waiting-target'});assert.equal(b.getPhase(),'waiting-target');
+  assert.equal(f.b.game.state.sector.x,1);assert.deepEqual(await b.prepare(),{status:'waiting-target'});assert.equal(locks.bob,1);
+  await a.prepare();assert.equal((await b.prepare()).status,'prepared');assert.equal(locks.bob,1);
+  await b.installWhenReady();await a.installWhenReady();assert.equal(await b.confirmPeer(),true);assert.ok(f.b.w.CoopSaveGuard.isLocked());
+ }finally{f.close();}
+});
+test('Gast beendet Warten ohne Montage, wenn sich die Zustimmung 채ndert',async()=>{
+ const f=fixture();try{
+  const p=await f.a.travel.request(2,2);await f.b.travel.respond(p,'accepted');
+  const b=createTeamSectorTransition({network:f.b.network,getState:()=>f.b.game.state,game:f.b.game,other:'alice',host:'alice',until,travel:f.b.travel,ready:f.b.ready,serverNow:async()=>now,isCurrent:()=>true,
+   acquireLocks:async()=>f.b.lock(),isProtected:()=>f.b.w.CoopInputGuard.isLocked()&&f.b.w.CoopSaveGuard.isLocked()&&f.b.w.CoopWalkActionGuard.isBlocked(),redraw:()=>f.b.game.draw(),crypto:webcrypto});
+  assert.equal((await b.prepare()).status,'waiting-target');f.records.get('experimentalTeamTravel/alice/bob').payload.status='declined';
+  await assert.rejects(b.prepare(),/Sektorentscheidung ge채ndert/);assert.equal(b.getPhase(),'failed');assert.equal(f.b.game.state.sector.x,1);assert.ok(f.b.w.CoopSaveGuard.isLocked());
+ }finally{f.close();}
+});

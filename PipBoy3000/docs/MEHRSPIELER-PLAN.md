@@ -765,9 +765,9 @@ auf die akzeptierte Anfrage gebundenen RTDB-Labordatensatz übertragen. Ein
 Web-Crypto-SHA-256-Digest und eine Ablaufkoordination verbinden Übertragung,
 Vorbereitung und Installation in zwei getrennten Spielkernen. Die noch nicht
 veröffentlichten Regeln beschränken den Schreibzugriff auf den Gastgeber und
-verbieten eine nachträgliche Veränderung derselben Karte. Produktionsintegration und sichere Freigabe bleiben offen. Der Laborablauf muss
-zurzeit vom Gastgeber vor dem Gast vorbereitet werden; fehlt die Karte, geht der
-Gast in den Fehlerzustand und hält seine Sperren. Die Regeln wurden dadurch
+verbieten eine nachträgliche Veränderung derselben Karte. Produktionsintegration und sichere Freigabe bleiben offen. Ist die Hostkarte noch nicht vorhanden, wartet der Gast unter Sperren und kann
+die Vorbereitung erneut aufrufen; eine geänderte Entscheidung führt in den
+Fehlerzustand. Die Regeln wurden dadurch
 nicht veröffentlicht und clientseitige Kartendaten bleiben unvertrauenswürdig.
 
 #### Neue Zielkarte im Labor
@@ -780,5 +780,19 @@ neu erzeugt. Weder der laufende Generator noch Spielstand oder Kartencache
 werden durch die Vorbereitung verändert. Die Installation erfolgt weiterhin
 erst nach Zustimmung und beidseitiger Vorbereitung, und die Sperren bleiben
 aktiv. Zwei JSDOM-Spielkerne testen Erzeugung und Übertragung; echte Geräte,
-vollständige Wechsel-Nebenwirkungen (u. a. Erkundung, Quests und RAD-Wolken),
+vollständige Wechsel-Nebenwirkungen (u. a. Quests und RAD-Wolken),
 Recovery und produktive Integration bleiben offen.
+
+#### Lokale Sektorprojektion und Warten auf Hostkarte
+
+Der Laboradapter setzt nun Sektorname, Besuchsmarkierung und persönliche
+Erkundung einschließlich entdeckter Orte für den jeweiligen Einstieg. Die
+Projektion löst keine Saves, Questaktionen oder RAD-Wolken aus; versteckte
+Funde werden nicht gewürfelt und alte Koordinaten nicht übernommen. Eine
+Änderung der Projektion vor Montage oder nach Installation stoppt die
+Bestätigung. Das ist noch keine vollständige, persistente Weltaktion.
+
+Gast und Host müssen nicht mehr in fester Reihenfolge vorbereiten: Solange
+die Hostkarte fehlt, kann der Gast gesperrt auf sie warten. Zeitablauf,
+geänderte Zustimmung, beschädigte Datensätze und Teilinstallationen brauchen
+weiterhin eine echte Wiederherstellung; es erfolgt keine Spielfreigabe.

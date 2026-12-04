@@ -37,6 +37,13 @@ export function createTeamSectorTargetClient({network,getState,other,host,until,
    typeof v.map!=='string'||!/^[\x20-\x7e]{2500}$/.test(v.map))throw Error('Zielkartendatensatz ungültig.');
   return {sector:{x:v.sectorX,y:v.sectorY},seed:v.seed,biome:v.biome,map:Array.from({length:50},(_,y)=>v.map.slice(y*50,y*50+50).split(''))};
  };
+ const load=async allowWaiting=>{
+  const p=await decision(),snapshot=await network.db.ref(`${path}/payload`).once('value');check();await decision(p);const value=snapshot.val();
+  // A previous proposal may still occupy the one-slot register. It cannot
+  // authorise a new map; wait for the host rather than treating it as one.
+  if(allowWaiting&&(value===null||(object(value)&&hex(value.id)&&value.id!==p.id)))return null;
+  return decode(value,p);
+ };
  return Object.freeze({
   async publish(target){
    if(uid!==host)throw Error('Nur der Gastgeber veröffentlicht die Zielkarte.');const p=await decision(),payload=encode(copy(target),p);
@@ -44,6 +51,7 @@ export function createTeamSectorTargetClient({network,getState,other,host,until,
    await op;check();await decision(p);const actual=(await network.db.ref(`${path}/payload`).once('value')).val();check();await decision(p);
    if(stable(actual)!==stable(payload))throw Error('Zielkarte nicht bestätigt.');return decode(actual,p);
   },
-  async load(){const p=await decision(),snapshot=await network.db.ref(`${path}/payload`).once('value');check();await decision(p);return decode(snapshot.val(),p);}
+  load:()=>load(false),
+  tryLoad:()=>load(true)
  });
 }

@@ -2,6 +2,7 @@
 // Keine Netzautorisierung, keine laufenden Aktionen/Timer, keine Sicherung
 // anderer Tabs, keine Quest-/Weltereignisse und kein automatischer Save oder
 // Release. Aufruf nur mit gehaltenen Eingabe-, Aktions- UND Savesperren.
+import {captureSectorProjection,projectSectorEntry,applySectorProjection} from './team-sector-projection.mjs';
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const copy=x=>JSON.parse(JSON.stringify(x));
 const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':obj(x)?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x);
@@ -59,7 +60,7 @@ export function createTeamSectorGameAdapter({game,isProtected,isCurrent,redraw})
  const state=game.state,player=state?.player,origin=copy(state?.sector),seed=state?.worldSeed,cache=game.worldData;
  if(!obj(state)||!obj(player)||!obj(origin)||!obj(cache)||!integer(origin.x,game.WORLD_W)||!integer(origin.y,game.WORLD_H)||
   !integer(player.x,game.MAP_W)||!integer(player.y,game.MAP_H)||!Number.isSafeInteger(seed)||seed<=0)throw Error('Ausgangssektor ungültig.');
- let phase='new',target=null,spawn=null,originPosition=null;
+ let phase='new',target=null,spawn=null,originPosition=null,originProgress=null,targetProgress=null;
  const check=()=>{
   if(isProtected()!==true||isCurrent()!==true||game.state!==state||state.player!==player||game.worldData!==cache||state.worldSeed!==seed||
    state.isGameOver||state.view!=='map'||state.inDialog||state.enemy||state.dungeonLevel)throw Error('Sektorwechsel nicht geschützt.');
@@ -82,23 +83,26 @@ export function createTeamSectorGameAdapter({game,isProtected,isCurrent,redraw})
    validate(game,snapshot);if(snapshot.seed!==seed||snapshot.sector.x!==proposal.toX||snapshot.sector.y!==proposal.toY)throw Error('Zielkarte gehört nicht zur Welt.');
    target=copy(snapshot);const existing=cache[`${target.sector.x},${target.sector.y}`];
    if(existing&&(existing.biome!==target.biome||stable(existing.layout)!==stable(target.map)))throw Error('Zielkarte widerspricht lokalem Kartenspeicher.');
-   spawn=pick(proposal,target.map);originPosition={x:player.x,y:player.y};phase='prepared';return copy(target);
+   spawn=pick(proposal,target.map);originPosition={x:player.x,y:player.y};
+   originProgress=captureSectorProjection(state);targetProgress=projectSectorEntry(originProgress,target,spawn);phase='prepared';return copy(target);
   },
   install(snapshot){
    check();if(phase!=='prepared'||stable(snapshot)!==stable(target)||state.sector?.x!==origin.x||state.sector?.y!==origin.y||player.x!==originPosition.x||player.y!==originPosition.y)
     throw Error('Vorbereiteter Sektor geändert.');
+   if(stable(captureSectorProjection(state))!==stable(originProgress))throw Error('Sektorfortschritt während Wechsel geändert.');
    const key=`${target.sector.x},${target.sector.y}`,existing=cache[key];
    if(existing&&(existing.biome!==target.biome||stable(existing.layout)!==stable(target.map)))throw Error('Zielkarte während Wechsel geändert.');
    phase='installing';
    const map=copy(target.map);cache[key]={...(existing||{}),biome:target.biome,layout:map};state.sector.x=target.sector.x;state.sector.y=target.sector.y;
-   state.currentMap=map;player.x=spawn.x;player.y=spawn.y;
+   state.currentMap=map;player.x=spawn.x;player.y=spawn.y;applySectorProjection(state,targetProgress);
    // Bei einem Darstellungsfehler kann der Spielkern bereits verändert sein:
    // kein Rollback oder Freigabe vortäuschen, sondern unter Sperren bleiben.
    try{redraw();check();phase='installed';}catch(e){phase='failed';throw e;}
   },
   getTarget(){
    check();if(phase!=='installed'||state.sector?.x!==target.sector.x||state.sector?.y!==target.sector.y||
-    state.currentMap!==cache[`${target.sector.x},${target.sector.y}`]?.layout||player.x!==spawn.x||player.y!==spawn.y)return null;
+    state.currentMap!==cache[`${target.sector.x},${target.sector.y}`]?.layout||player.x!==spawn.x||player.y!==spawn.y||
+    stable(captureSectorProjection(state))!==stable(targetProgress))return null;
    return {sector:copy(state.sector),seed:state.worldSeed,biome:cache[`${target.sector.x},${target.sector.y}`].biome,map:copy(state.currentMap)};
   },
   getPhase:()=>phase
