@@ -801,8 +801,7 @@ weiterhin eine echte Wiederherstellung; es erfolgt keine Spielfreigabe.
 #### Slotjournal-Rückkehr im verbundenen Zwei-Spielkern-Labor
 
 Ein ausdrücklich optierbarer Laborpfad verbindet den Heimat-Rückwechsel mit
-Slotfreigabe, lokalem Save-/Eingabeschutz und Wiederholung nach verlorener
-Antwort. Geprüft werden auch veränderter Heimatstand und Sitzungswechsel. Im
+Slotfreigabe und lokalem Save-/Eingabeschutz. Geprüft werden auch veränderter Heimatstand und Sitzungswechsel. Im
 Test bleiben Position und Welt der Heimat erhalten; bestätigter Gastfortschritt
 kommt dort an. Die bisherigen konservativen Standardpfade bleiben gesperrt.
 
@@ -813,3 +812,18 @@ noch gesperrt ist. Ein historischer Journalbeleg beweist keine aktuelle
 Geräteexklusivität; eine sichere autoritative Prüfung und Boot-/Reload-Recovery
 fehlen. Der Bootmarker bleibt auch nach dem Labortest bestehen. Der optionale
 Pfad ist nicht im Spiel aktiviert und darf nicht als sichere Freigabe gelten.
+
+
+#### Korrektur: Freigabeantwort nach Reload
+
+Der bisherige optionale Labor-Retry hat einen historischen Freigabebeleg
+zu weitgehend als Grundlage für eine lokale Entsperrung behandelt. Dieser
+Entsperr-Retry ist deaktiviert. Nach einer bestätigten oder zunächst unklaren
+Freigabe kann das Journal im Labor stattdessen eine **neue** Slotsperre mit
+frischer Vorgangs-ID beantragen. Die atomare Aufnahme prüft aktuellen Inhalt
+und verhindert das Überschreiben einer anderen Sperre. Erst nach erneuter
+Prüfung der lebenden Sperre und Heimatinstallation meldet die Recovery
+`home-locked`; Eingabe-/Save- und Bootschutz bleiben bestehen. Getestet sind
+Antwortverluste, neue Sitzung, konkurrierende Lockgeneration und veränderte
+Heimat sowie der HTTP-/Emulatoradapter. Dies ist weiterhin kein Produktions-
+backend und keine freigegebene Rückkehr ins Spiel.

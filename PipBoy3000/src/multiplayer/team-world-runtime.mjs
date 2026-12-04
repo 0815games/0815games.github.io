@@ -6,12 +6,11 @@
 // readTeam und loadSector müssen jeweils konsistente, sitzungsgebundene
 // Snapshots liefern; der Vergleich selbst ersetzt keine Serverregeln.
 export function createTeamWorldRuntime({role,teamId,host,until,readTeam,serverNow,publishSector,loadSector,transition,
-    makePositions,showPositions,clearPositions,verifyRecoveredHome,setIntervalFn=setInterval,clearIntervalFn=clearInterval,intervalMs=3000,
+    makePositions,showPositions,clearPositions,setIntervalFn=setInterval,clearIntervalFn=clearInterval,intervalMs=3000,
     setTimeoutFn=setTimeout,clearTimeoutFn=clearTimeout,pulseTimeoutMs=12000}) {
     if (!['host','guest'].includes(role) || typeof teamId!=='string' || !/^[a-f0-9]{32}$/.test(teamId) || typeof host!=='string' || !host || !Number.isSafeInteger(until) ||
         [readTeam,serverNow,makePositions,showPositions,clearPositions,setIntervalFn,clearIntervalFn,setTimeoutFn,clearTimeoutFn].some(fn=>typeof fn!=='function') ||
         (role==='host' && typeof publishSector!=='function') ||
-        (verifyRecoveredHome!==undefined && typeof verifyRecoveredHome!=='function') ||
         (role==='guest' && (typeof loadSector!=='function' || !transition || ['enter','leave','checkpointFailed'].some(k=>typeof transition[k]!=='function') || typeof transition.session?.failPending!=='function')) ||
         !Number.isInteger(intervalMs) || intervalMs<1000 || intervalMs>10000 ||
         !Number.isInteger(pulseTimeoutMs) || pulseTimeoutMs<1000 || pulseTimeoutMs>60000)
@@ -103,18 +102,6 @@ export function createTeamWorldRuntime({role,teamId,host,until,readTeam,serverNo
                 if (inFlight) await inFlight.catch(()=>{});
                 await transition.recover(); phase='closed'; failure=null;
             } catch(error) {phase='failed'; failure=error; throw error;}
-        },
-        async confirmRecoveredHome(){
-            // Nur ein zusätzlich kontrollierter Labor-Recovery-Pfad darf
-            // einen bereits separat geschlossenen Übergang übernehmen.
-            if(role!=='guest'||phase!=='failed'||typeof verifyRecoveredHome!=='function'||transition.phase!=='closed')
-                throw new Error('Heimatrecovery nicht bestätigt.');
-            phase='recovering';stopTimer();hide();
-            try{
-                if(inFlight)await inFlight.catch(()=>{});
-                if(transition.phase!=='closed'||verifyRecoveredHome()!==true)throw new Error('Heimatrecovery nicht bestätigt.');
-                phase='closed';failure=null;
-            }catch(error){phase='failed';failure=error;throw error;}
         },
         async stop(){
             if (!['active','failed'].includes(phase)) throw new Error('Trupp-Weltablauf nicht aktiv.');

@@ -49,15 +49,6 @@ export function createGuestTransitionGuards(inputGuard, saveGuard) {
                 phase='failed'; throw error;
             }
         },
-        // Wiederholung ausschließlich für einen unklaren Labor-Slotrelease;
-        // Eingabe und Save müssen noch gehalten sein. Kein anderer Fehlerfall
-        // wird hier automatisch als sicher freigegeben.
-        async resumeJournalRelease(proof,journalRelease) {
-            if(phase!=='failed'||!input||proof!==input||!save||!journalRelease||typeof journalRelease.release!=='function'||
-                typeof saveGuard.releaseJournalHome!=='function')throw Error('Slotfreigabe nicht wiederherstellbar.');
-            await saveGuard.releaseJournalHome(save,journalRelease.expected,journalRelease.release);
-            save=null;inputGuard.unlock(input);input=null;phase='closed';
-        },
         async release(proof,mode,journalRelease) {
             if (!input || proof!==input || !((phase==='entering' && mode==='guest') || (phase==='leaving' && mode==='home')))
                 throw new Error('Ungültige Übergangsfreigabe.');

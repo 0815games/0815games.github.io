@@ -81,12 +81,9 @@ export function createGuestSlotTransitionAdapter({guards,fence,journal,readSlot,
  });
  return Object.freeze({transition,getStage:()=>stage,
   async recoverRelease(){
-   if(!experimentalJournalRelease||stage!=='releasing'||transition.phase!=='failed'||!transition.lock||
-    typeof guards.resumeJournalRelease!=='function')throw Error('Slotfreigabe nicht wiederherstellbar.');
-   check();if(!installed||stable(captureHome(getState()))!==stable(installed))throw Error('Heimatstand geändert.');
-   await guards.resumeJournalRelease(transition.lock,releaseRequest());
-   // Nur der lokale Laborzustand ist geschlossen; Bootmarker bleibt bestehen.
-   transition.lock=null;transition.phase='closed';stage='released';
-  }
- });
+   // A released receipt is historical; it cannot prove the slot is still
+   // exclusively ours. Use the boot recovery flow to reacquire and verify a
+   // fresh lock; leave local guards and boot marker in place.
+   throw Error('Freigabebeleg historisch; Slot erneut sperren und Heimat wiederherstellen.');
+  } });
 }

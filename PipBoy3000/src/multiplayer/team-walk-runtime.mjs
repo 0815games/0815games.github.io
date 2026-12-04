@@ -52,11 +52,6 @@ export function createTeamWalkRuntime({runtime,makeWalker}) {
                 await runtime.stop();phase='closed';
             } catch(error) {phase='failed';throw error;}
         },
-        async confirmRecoveredHome(){
-            if(phase!=='failed'||typeof runtime.confirmRecoveredHome!=='function')throw new Error('Heimatrecovery nicht verfügbar.');
-            phase='recovering';try{shutWalker();await runtime.confirmRecoveredHome();phase='closed';}
-            catch(error){phase='failed';throw error;}
-        },
         async recover(){
             if (phase!=='failed' && !(phase==='active' && runtime.getPhase()==='failed')) throw new Error('Lauf-Wiederherstellung nicht verfügbar.');
             phase='recovering';

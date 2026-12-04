@@ -8,9 +8,10 @@ const copy=x=>JSON.parse(JSON.stringify(x));
 const stable=x=>Array.isArray(x)?'['+x.map(stable).join(',')+']':
  obj(x)?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}':JSON.stringify(x);
 const exact=(a,b)=>stable(a)===stable(b);
-export function createGuestSlotRecoveryFlow({journal,getIdentity,isLocked,verifyLock,loadHome,fingerprint,installHome,getState}){
+export function createGuestSlotRecoveryFlow({journal,getIdentity,isLocked,verifyLock,loadHome,fingerprint,installHome,getState,reacquireReleased=false}){
  if(!journal||['state','retry','resolveWrite','beginAdoption','beginBoundaryRecovery'].some(k=>typeof journal[k]!=='function')||
-  [getIdentity,isLocked,verifyLock,loadHome,fingerprint,installHome,getState].some(x=>typeof x!=='function'))throw Error('Slot-Recovery unvollständig.');
+  [getIdentity,isLocked,verifyLock,loadHome,fingerprint,installHome,getState].some(x=>typeof x!=='function')||
+  typeof reacquireReleased!=='boolean'||(reacquireReleased&&typeof journal.beginReacquire!=='function'))throw Error('Slot-Recovery unvollständig.');
  let phase='new';
  return Object.freeze({
   getPhase:()=>phase,
@@ -25,6 +26,9 @@ export function createGuestSlotRecoveryFlow({journal,getIdentity,isLocked,verify
      throw Error('Recovery-Sitzung ungültig.');actor=copy(identity);check();
     let state=await journal.state();check();
     if(!state.marker||state.marker.account!==actor.account)throw Error('Slotmarker fehlt oder Account geändert.');
+    if(reacquireReleased && state.marker.phase==='released' && !state.pending){
+     phase='reacquiring';await journal.beginReacquire();check();state=await journal.state();check();
+    }
     if(state.marker.session!==actor.session||state.marker.sessionTag!==actor.sessionTag){
      if(state.marker.session===actor.session)throw Error('Sitzungsbindung geändert.');
      if(state.pending&&['adopt','boundary'].includes(state.pending.kind)){
@@ -43,6 +47,11 @@ export function createGuestSlotRecoveryFlow({journal,getIdentity,isLocked,verify
      check();state=await journal.state();check();
     }
     if(state.pending||!state.marker)throw Error('Slotvorgang nicht geklärt.');
+    // A boundary recovery can discover a released operation after the first
+    // check. Re-lock under a fresh ID; only then verify the live lock and load.
+    if(reacquireReleased&&state.marker.phase==='released'){
+     phase='reacquiring';await journal.beginReacquire();check();await journal.retry();check();state=await journal.state();check();
+    }
     if(['released','aborted'].includes(state.marker.phase)){
      // Historische Belege zeigen weder aktuelle Nutzung noch eine Installation.
      phase='terminal-locked';return Object.freeze({status:state.marker.phase});

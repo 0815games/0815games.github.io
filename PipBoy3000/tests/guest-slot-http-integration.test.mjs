@@ -199,3 +199,23 @@ test('Gastfortschritt wird nicht als bestätigt ausgegeben, wenn die Laborautori
   assert.ok(f.values.has('pipboy.coop.guest-recovery.v1'));
  }finally{await f.close();}
 });
+test('Antwortverlust, Reload und neue Sitzung: Slot wird über HTTP neu gesperrt und Heimat geladen',async()=>{
+ const f=await fixture();try{
+  const a=f.client();await a.begin(0,fingerprintSlotSnapshot(home));await a.retry();await a.beginWrite(guest);await a.retry();await a.beginRelease();
+  f.lose(true);await assert.rejects(a.retry(),/verloren/);f.lose(false);f.session('T');const b=f.client();let current,runtime=structuredClone(guest);
+  const flow=createGuestSlotRecoveryFlow({journal:b,getIdentity:()=>({account:'alice',session:'T',sessionTag:'b'.repeat(64)}),isLocked:()=>true,reacquireReleased:true,
+   verifyLock:async m=>{current={slot:m.slot,lockId:m.lockId,expectedDigest:m.digest};return (await f.http.readLabSlot(current)).digest===m.digest;},
+   loadHome:async()=> (await f.http.readLabSlot(current)).save,fingerprint:fingerprintSlotSnapshot,installHome:async x=>{runtime=x;},getState:()=>runtime});
+  const out=await flow.restore(),m=(await b.state()).marker;assert.equal(out.status,'home-locked');assert.equal(runtime.worldSeed,101);assert.equal(runtime.xp,4);
+  assert.equal(f.get().coopSaveLocks.alice[0].operationId,m.lockId);assert.equal(m.session,'T');assert.equal(f.listeners(),0);
+ }finally{await f.close();}
+});
+test('Andere Slotgeneration verhindert erneute Aufnahme über HTTP',async()=>{
+ const f=await fixture();try{
+  const a=f.client(),digest=fingerprintSlotSnapshot(home);await a.begin(0,digest);await a.retry();await a.beginRelease();await a.retry();f.session('T');
+  const other='f'.repeat(32);await f.http.acquireLabSlot(other,{slot:0,expectedDigest:digest});const b=f.client();
+  const flow=createGuestSlotRecoveryFlow({journal:b,getIdentity:()=>({account:'alice',session:'T',sessionTag:'b'.repeat(64)}),isLocked:()=>true,reacquireReleased:true,
+   verifyLock:async()=>true,loadHome:async()=>home,fingerprint:fingerprintSlotSnapshot,installHome:async()=>{throw Error('Darf nicht installieren');},getState:()=>guest});
+  await assert.rejects(flow.restore(),/unbestätigt/);assert.equal(f.get().coopSaveLocks.alice[0].operationId,other);assert.equal((await b.state()).pending.kind,'acquire');
+ }finally{await f.close();}
+});

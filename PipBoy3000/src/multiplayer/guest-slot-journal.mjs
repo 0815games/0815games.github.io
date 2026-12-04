@@ -104,6 +104,21 @@ export function createGuestSlotJournal({store,getIdentity,acquire,write,resolveW
     r.pending={kind:'acquire',operationId:lockId,input:{slot,expectedDigest:digest}};return r;
    });current(a);return lockId;
   },
+  // A completed release is only history, not evidence that the slot is
+  // currently free. Reacquire with a fresh operation ID and the last digest;
+  // admission atomically rejects a newer lock or changed save. The boot
+  // marker stays in place and a live lock must still be read afterwards.
+  async beginReacquire(){
+   const a=identity(),lockId=random();
+   await store.update(r=>{
+    if(!validRoot(r)||!r.marker||r.marker.account!==a.account||r.marker.phase!=='released'||r.pending||
+     (r.marker.session===a.session && r.marker.sessionTag!==a.sessionTag))
+     throw Error('Freigegebener Slotsitzung nicht erneut sperrbar.');
+    const m=r.marker;
+    r.marker={account:m.account,session:a.session,sessionTag:a.sessionTag,slot:m.slot,lockId,digest:m.digest,phase:'entering'};
+    r.pending={kind:'acquire',operationId:lockId,input:{slot:m.slot,expectedDigest:m.digest}};return r;
+   });current(a);return lockId;
+  },
   async beginWrite(guest){return prepare(identity(),'write',guest);},
   async beginRelease(){return prepare(identity(),'release');},
   async beginPromote(){if(typeof promote!=='function')throw Error('Slot-Handoff nicht verfügbar.');return prepare(identity(),'promote');},

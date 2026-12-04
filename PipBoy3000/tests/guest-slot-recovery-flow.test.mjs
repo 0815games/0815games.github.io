@@ -124,3 +124,47 @@ test('Labor-Recovery installiert in echtem Game-Objekt, Bootmarker blockiert wei
  assert.throws(()=>w.Network.saveToSlot(0,w.Game.state),/Wiederherstellung/);await assert.rejects(w.Network.deleteSlot(0),/Wiederherstellung/);assert.equal(writes,0);
  dom.window.close();
 });
+test('Nach verlorener Freigabe und Reload sperrt neue Sitzung den unveränderten Slot erneut',async()=>{
+ const f=fixture();await begin(f);await f.journal.beginWrite(guest);await f.journal.retry();await f.journal.beginRelease();
+ f.drop(true);await assert.rejects(f.journal.retry(),/verloren/);f.drop(false);f.session('T');
+ const previous=(await f.journal.state()).marker.lockId,result=await f.flow({reacquireReleased:true}).restore();
+ const marker=(await f.journal.state()).marker;assert.equal(result.status,'home-locked');assert.equal(result.save.xp,4);assert.equal(result.save.worldSeed,101);
+ assert.notEqual(marker.lockId,previous);assert.equal(marker.phase,'active');assert.equal(marker.session,'T');
+ assert.equal(f.get().coopSaveLocks.alice[0].operationId,marker.lockId);assert.ok(f.marker());
+});
+test('Bereits lokal gespeicherter Freigabebeleg genügt nicht: neue Slotsperre ist erforderlich',async()=>{
+ const f=fixture();await begin(f);await f.journal.beginRelease();await f.journal.retry();const old=(await f.journal.state()).marker.lockId;
+ f.session('T');const result=await f.flow({reacquireReleased:true}).restore(),m=(await f.journal.state()).marker;
+ assert.equal(result.status,'home-locked');assert.notEqual(m.lockId,old);assert.equal(f.get().coopSaveLocks.alice[0].operationId,m.lockId);assert.ok(f.marker());
+});
+test('Ein neuer fremder Lock verhindert erneute Sperre anhand eines alten Freigabebelegs',async()=>{
+ const f=fixture();await begin(f);await f.journal.beginRelease();await f.journal.retry();
+ await f.transact(root=>{root.coopSaveLocks.alice[0]={version:1,operationId:'f'.repeat(32),session:'S',slot:0,digest:fingerprintSlotSnapshot(home)};return root;});
+ const flow=f.flow({reacquireReleased:true});await assert.rejects(flow.restore(),/bereits gesperrt/);
+ assert.equal((await f.journal.state()).pending.kind,'acquire');assert.equal(f.runtime().worldSeed,202);assert.equal(f.get().coopSaveLocks.alice[0].operationId,'f'.repeat(32));assert.ok(f.marker());
+});
+test('Zwischenzeitlich geänderter Heimatstand verhindert Neuaufnahme und Installation',async()=>{
+ const f=fixture();await begin(f);await f.journal.beginRelease();await f.journal.retry();await f.transact(root=>{root.saves.alice[0].xp=999;return root;});
+ await assert.rejects(f.flow({reacquireReleased:true}).restore(),/Heimatstand.*geändert/);assert.equal(f.runtime().worldSeed,202);
+ assert.equal((await f.journal.state()).pending.kind,'acquire');assert.equal(f.get().saves.alice[0].xp,999);assert.ok(f.marker());
+});
+test('Verlorene Antwort der erneuten Sperre bleibt über Reload wiederholbar',async()=>{
+ const f=fixture();await begin(f);await f.journal.beginRelease();await f.journal.retry();let first=true;
+ const flow=f.flow({reacquireReleased:true,verifyLock:async m=>{const lock=f.get().coopSaveLocks?.alice?.[m.slot];return !!lock&&lock.operationId===m.lockId;}});
+ // drop the response from the fresh admission, after it committed.
+ f.drop(true);await assert.rejects(flow.restore(),/verloren/);f.drop(false);const pending=await f.journal.state();
+ assert.equal(pending.pending.kind,'acquire');assert.equal(f.get().coopSaveLocks.alice[0].operationId,pending.marker.lockId);
+ const result=await f.flow({reacquireReleased:true}).restore();assert.equal(result.status,'home-locked');assert.equal((await f.journal.state()).pending,null);assert.ok(f.marker());
+});
+test('Sitzungswechsel bei verlorener Neuaufnahme überträgt nur die frische Sperre',async()=>{
+ const f=fixture();await begin(f);await f.journal.beginRelease();await f.journal.retry();f.drop(true);
+ await assert.rejects(f.flow({reacquireReleased:true}).restore(),/verloren/);f.drop(false);const lock=(await f.journal.state()).marker.lockId;f.session('T');
+ const result=await f.flow({reacquireReleased:true}).restore();assert.equal(result.status,'home-locked');
+ assert.equal(f.get().coopSaveLocks.alice[0].operationId,lock);assert.equal(f.get().coopSaveLocks.alice[0].session,'T');assert.ok(f.marker());
+});
+test('Parallele Neuaufnahme erstellt nur einen Journalvorgang',async()=>{
+ const f=fixture();await begin(f);await f.journal.beginRelease();await f.journal.retry();
+ const result=await Promise.allSettled([f.journal.beginReacquire(),f.journal.beginReacquire()]);
+ assert.equal(result.filter(x=>x.status==='fulfilled').length,1);assert.equal(result.filter(x=>x.status==='rejected').length,1);
+ const state=await f.journal.state();assert.equal(state.pending.kind,'acquire');assert.equal(state.pending.operationId,state.marker.lockId);assert.ok(f.marker());
+});

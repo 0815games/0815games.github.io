@@ -98,7 +98,6 @@ async function setup({lockedSlots=false,experimentalJournalRelease=false,onFlush
    nextSequence:c.http.reservePosition,publishSector:c.http.publishSector,readSector:c.http.readSector,clock:()=>clock});
   const runtime=createTeamWorldRuntime({role,teamId:id,host:'bob',until,readTeam:()=>c.http.readActive(id),serverNow:async()=>now,
    publishSector:sector.publish,loadSector:sector.load,transition,
-   verifyRecoveredHome:experimentalJournalRelease && role==='guest'?()=>slotAdapter.getStage()==='released'&&transition.phase==='closed'&&!c.w.CoopInputGuard.isLocked()&&!c.w.CoopSaveGuard.isLocked()&&check():undefined,
    makePositions:()=>{const adapter=createAuthorityPositionClient({teamId:id,getState:()=>c.game.state,isCurrent:check,
     nextSequence:c.http.reservePosition,publishPosition:c.http.publishPosition,readOther:c.http.readPosition,clock:()=>clock});
     tracker=createTeamPositionTracker(adapter,()=>c.game.state,()=>clock);return tracker;},
@@ -302,9 +301,8 @@ test('Verlorene Freigabeantwort sperrt den Spielkern trotz bereits gelöstem Ser
   assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);
   assert.ok(x.guest.w.localStorage.getItem('pipboy.coop.guest-recovery.v1'));
   x.setHttpHook(async(_uid,_opts,response)=>response);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);
-  await x.slotAdapter.recoverRelease();assert.equal((await x.journal.state()).marker.phase,'released');await x.guest.run.confirmRecoveredHome();
-  assert.equal(x.guest.run.getPhase(),'closed');assert.equal(x.guest.w.CoopSaveGuard.isLocked(),false);
-  releaseActions(x.guest);x.guest.input.release();await x.host.run.stop();releaseActions(x.host);x.host.input.release();
+  await assert.rejects(x.slotAdapter.recoverRelease(),/historisch/);assert.equal((await x.journal.state()).pending.kind,'release');
+  assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);
  }finally{await x.close();}
 });
 test('Veränderung des Heimatstands während Slotfreigabe verhindert lokale Entsperrung',async()=>{
