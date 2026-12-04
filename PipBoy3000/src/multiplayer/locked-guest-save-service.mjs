@@ -69,9 +69,14 @@ export function createLockedGuestSaveService({verifyIdentity,transact,snapshotMo
    if((current?current.digest:lock.digest)!==currentDigest||input.expectedDigest!==currentDigest)
     throw Error('Heimatstand oder Revision geändert.');
    const projected=mergeGuestProgress(home,input.guest);
-   // Im reinen Lauflabor werden Kronkorken nicht übertragen. Die für
-   // spätere gemeinsame Kämpfe bestätigte Regel braucht eigene Autorität.
-   if(Object.hasOwn(home,'caps'))projected.caps=copy(home.caps);else delete projected.caps;
+   // Im reinen Lauflabor werden Kronkorken nicht übertragen. Nur wenn ein
+   // serverseitig abgerechneter Kampfstand (coopCombatProgressLab) exakt diesen
+   // neuen Kontostand bestätigt, darf der gesperrte Slot ihn übernehmen.
+   const authCaps=root.coopCombatProgressLab?.[`u_${actor.uid}`]?.[`slot_${input.slot}`]?.caps;
+   const capsAuthorized=Number.isSafeInteger(authCaps)&&authCaps>=(Number.isSafeInteger(home.caps)?home.caps:0)&&projected.caps===authCaps;
+   if(!capsAuthorized){
+    if(Object.hasOwn(home,'caps'))projected.caps=copy(home.caps);else delete projected.caps;
+   }
    if(snapshotMode==='raw')stableForRtdb(projected);const nextDigest=fingerprintSlotSnapshot(projected);
    const revision=(current?.revision||0)+1;if(!Number.isSafeInteger(revision))throw Error('Gast-Saverevision erschöpft.');
    if(snapshotMode==='raw')next.saves[actor.uid][input.slot]=projected;

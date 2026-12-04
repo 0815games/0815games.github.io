@@ -19,10 +19,7 @@ import {createSaveSlotReleaseService} from '../src/multiplayer/save-slot-release
 import {createSaveSlotAdoptionService} from '../src/multiplayer/save-slot-adoption-service.mjs';
 import {createSaveSlotBoundaryRecoveryService} from '../src/multiplayer/save-slot-boundary-recovery-service.mjs';
 import {createSaveSlotReadService} from '../src/multiplayer/save-slot-read-service.mjs';
-import {createGuestSlotGameRuntime} from '../src/multiplayer/guest-slot-game-runtime.mjs';
-import {createGuestSlotRecoveryFlow} from '../src/multiplayer/guest-slot-recovery-flow.mjs';
-import {createGuestSlotJournal,createGuestSlotJournalStore} from '../src/multiplayer/guest-slot-journal.mjs';
-import {fingerprintSlotSnapshotWeb} from '../src/multiplayer/slot-snapshot-fingerprint.mjs';
+import {createGuestSlotGameRuntime,createGuestSlotRecoveryRuntime} from '../src/multiplayer/guest-slot-game-runtime.mjs';
 import {IDBFactory} from 'fake-indexeddb';
 const bundle=fileURLToPath(new URL('../app.js',import.meta.url)),now=1700000000000,until=now+60000;
 const clone=x=>JSON.parse(JSON.stringify(x)),map=()=>Array.from({length:50},()=>Array(50).fill('.'));
@@ -104,24 +101,13 @@ test('Echte Spielkern-Verdrahtung: Reload-Recovery übernimmt Sperre in neuer Si
   for(let i=0;i<f.guest.w.localStorage.length;i++){
    const k=f.guest.w.localStorage.key(i);reloaded.w.localStorage.setItem(k,f.guest.w.localStorage.getItem(k));
   }
-  reloaded.w.CoopInputGuard.lock();
-  reloaded.w.CoopSaveGuard.lock();
   const rIdentity=await createTeamSwapIdentity({network:reloaded.network,getState:()=>reloaded.game.state,
    isLocked:()=>reloaded.w.CoopInputGuard.isLocked()&&reloaded.w.CoopSaveGuard.isLocked(),crypto:webcrypto});
   const rHttp=createTeamHttpClient({network:reloaded.network,identity:rIdentity,fetcher:async(path,opts)=>fetch(f.origin+path,opts)});
-  const sessionTag=(await (await createGuestSlotGameRuntime({window:reloaded.w,http:rHttp,identity:rIdentity,crypto:webcrypto,indexedDB:f.idb})).getIdentity()).sessionTag;
-  const rJournal=createGuestSlotJournal({store:createGuestSlotJournalStore(f.idb),
-   getIdentity:()=>({account:'alice',session:'aliceS2',sessionTag}),crypto:webcrypto,
-   acquire:rHttp.acquireLabSlot,write:rHttp.writeLabSlot,resolveWrite:rHttp.resolveLabSlot,
-   release:rHttp.releaseLabSlot,adopt:rHttp.adoptLabSlot,recoverBoundary:rHttp.recoverLabSlotBoundary});
-  const flow=createGuestSlotRecoveryFlow({journal:rJournal,getIdentity:()=>({account:'alice',session:'aliceS2',sessionTag}),
-   isLocked:()=>reloaded.w.CoopInputGuard.isLocked()&&reloaded.w.CoopSaveGuard.isLocked(),
-   verifyLock:async m=>{const lock=f.root().coopSaveLocks?.alice?.[m.slot];return !!lock&&lock.operationId===m.lockId&&lock.session===m.session;},
-   loadHome:async slot=>{const m=(await rJournal.state()).marker;const read=await rHttp.readLabSlot({slot,lockId:m.lockId,expectedDigest:m.digest});return read.save;},
-   fingerprint:save=>fingerprintSlotSnapshotWeb(save,webcrypto),
-   installHome:async state=>rIdentity.install(async s=>{reloaded.game.state=s;reloaded.w.WorldGen.setSeed(s.worldSeed);},state),
-   getState:()=>reloaded.game.state});
-  const out=await flow.restore();
+  let held=false;
+  const locks={request:async(_name,_opts,fn)=>{if(held)return fn(null);held=true;try{return await fn({});}finally{held=false;}}};
+  const recovery=await createGuestSlotRecoveryRuntime({window:reloaded.w,http:rHttp,identity:rIdentity,crypto:webcrypto,indexedDB:f.idb,locks});
+  const out=await recovery.restore();
   assert.equal(out.status,'home-locked');
   assert.equal(reloaded.game.state.worldSeed,101);
   assert.equal(reloaded.game.state.xp,7);
@@ -129,6 +115,29 @@ test('Echte Spielkern-Verdrahtung: Reload-Recovery übernimmt Sperre in neuer Si
   assert.equal(reloaded.w.CoopReloadBarrier.isBlocked(),true);
   assert.equal(reloaded.w.CoopSaveGuard.isLocked(),true);
   assert.throws(()=>reloaded.network.saveToSlot(0,reloaded.game.state),/Speicherschutz|Wiederherstellung/);
+ }finally{await f.close();}
+});
+test('Echte Spielkern-Verdrahtung: Reacquire nach Freigabebeleg sperrt Slot im Reload neu',async()=>{
+ const f=await setup();try{
+  await f.runtime.transition.enter({state:f.host.game.state,worldData:f.host.game.worldData},async()=>true);
+  f.guest.game.state.xp=11;
+  await f.runtime.transition.checkpoint();
+  await f.runtime.journal.beginRelease();await f.runtime.journal.retry();
+  assert.equal(f.root().coopSaveLocks.alice[0],undefined);
+  f.setSession('alice','aliceS2');
+  const reloaded=f.game('alice','Alice',999,{x:0,y:0},{x:1,y:1},'aliceS2');
+  for(let i=0;i<f.guest.w.localStorage.length;i++){
+   const k=f.guest.w.localStorage.key(i);reloaded.w.localStorage.setItem(k,f.guest.w.localStorage.getItem(k));
+  }
+  const rIdentity=await createTeamSwapIdentity({network:reloaded.network,getState:()=>reloaded.game.state,
+   isLocked:()=>reloaded.w.CoopInputGuard.isLocked()&&reloaded.w.CoopSaveGuard.isLocked(),crypto:webcrypto});
+  const rHttp=createTeamHttpClient({network:reloaded.network,identity:rIdentity,fetcher:async(path,opts)=>fetch(f.origin+path,opts)});
+  const recovery=await createGuestSlotRecoveryRuntime({window:reloaded.w,http:rHttp,identity:rIdentity,crypto:webcrypto,indexedDB:f.idb,reacquireReleased:true});
+  const out=await recovery.restore();
+  assert.equal(out.status,'home-locked');
+  assert.equal(reloaded.game.state.worldSeed,101);
+  assert.equal(reloaded.game.state.xp,11);
+  assert.equal(f.root().coopSaveLocks.alice[0].session,'aliceS2');
  }finally{await f.close();}
 });
 test('Echte Spielkern-Verdrahtung: Unvollständige Sitzung wird abgewiesen',async()=>{

@@ -46,3 +46,12 @@ test('Identische Vorgangs-ID mit anderem Inhalt ist gesperrt; Commit kann geklä
  const f=await fixture(),r=await f.service.write({operationId:op},f.input);assert.deepEqual(await f.service.resolve({operationId:op},f.input),r);
  await assert.rejects(f.service.write({operationId:op},{...f.input,guest:{...guest,xp:99}}),/anders verwendet/);
 });
+test('Serverseitig abgerechnete Kampfkronkorken werden akzeptiert, manipulierte Beträge ignoriert',async()=>{
+ const f=await fixture();
+ await f.transact(root=>{root.coopCombatProgressLab={u_alice:{slot_0:{generation:'g'.repeat(32),revision:1,xp:4,caps:25,inventoryJson:'[]',maxSlots:10}}};return root;});
+ const r1=await f.service.write({operationId:op},{...f.input,guest:{...guest,caps:999}});
+ assert.equal(f.get().saves.alice[0].caps,12);
+ const r2=await f.service.write({operationId:'d'.repeat(32)},{...f.input,expectedDigest:r1.digest,guest:{...guest,caps:25}});
+ assert.equal(r2.digest,fingerprintSlotSnapshot(f.get().saves.alice[0]));
+ assert.equal(f.get().saves.alice[0].caps,25);
+});
