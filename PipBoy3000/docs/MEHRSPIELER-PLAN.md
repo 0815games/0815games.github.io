@@ -742,3 +742,18 @@ Ein Laboradapter verbindet diesen Pfad mit `GuestSaveSession`: vor Eintritt muss
 Der alternative Koordinator führt nun zusätzlich einen generation-/account-/slotgebundenen Gastmarker im selben IndexedDB-Datensatz. Markierung, lokale Epoche und Vormerkung eines Savebefehls konkurrieren in derselben Transaktion. Ohne passendes Markertoken verweigert der Laborclient während des Gastaufenthalts neue Loads und Saves; nach Reload können ein offener Vorgang serverseitig geklärt und der bestätigte Heimatstand neu geladen werden. Der Marker wird nur explizit und ohne offenen Vorgang mit einem frischen lokalen Ticket quittiert. Tests umfassen konkurrierende Tabs, Sitzungswechsel und die Heimatprojektion. Der ältere localStorage-Gastmarker bleibt davon getrennt. Ein neuer Labor-Recoveryablauf klärt nach einem simulierten Reload zunächst einen offenen Vorgang über die serverseitige Schranke, lädt den Heimatstand und installiert ihn unter vorausgesetzter Sperre. Er prüft Installation und einen erneuten Serverstand; bei Fehler oder Teilinstallation bleibt der Marker erhalten. Auch bei Erfolg bleibt die Heimat ausdrücklich gesperrt und der Marker bestehen. Die Sperre und Identität sind Callback-Annahmen, kein unabhängiger Sicherheitsnachweis; die Freigabe und reale Boot-/Weltintegration fehlen.
 
 **Grenzen:** Das ist ausschließlich der isolierte `coopSaveLab`-Speicher mit simulierten Clients und nicht der echte `saves/`-Pfad. Der Marker ist keine Authentifizierung, kein Geräte-Lock und beweist weder Sperren noch eine tatsächlich durchgeführte Heimatinstallation; `endGuest` setzt diese extern voraus. Eingabe-/Save-Guards und der echte Weltwechsel sind nicht an diesen Marker gekoppelt. IndexedDB kann gelöscht werden; Verlust des gesamten Journals ist nicht erkennbar, ein laufender Gastzustand ist nicht dauerhaft wiederherstellbar. Quittierung und anschließendes Neuladen sind noch keine crashsichere Spielintegration. Alte Clients, direkte Firebase-Writes, andere Geräte ohne den Dienst und ausstehende Legacy-Writes bleiben ungeschützt. Die 6-KB-Begrenzung, Produktionsauth, Charakter-Provisionierung und echte Geräteabnahme sind weiterhin offen.
+
+### Laborstand: Sektorentscheidung und Kartenmontage (nicht freigegeben)
+
+Eine experimentelle Anfrageanzeige und ein Kartenadapter sind mit zwei isolierten
+JSDOM-Spielkernen getestet: Anfrage, Zustimmung/Ablehnung und Montage einer
+bereits vorbereiteten Hostkarte unter lokalen Eingabe-, Aktions- und Savesperren.
+Der Laufrand kann eine Anfrage auslösen, führt aber keinen Wechsel aus. Die
+Ansicht ist nicht an den produktiven Trupp-Lebenszyklus angeschlossen; die
+Kartenübertragung und Erzeugung, Welt- und Questnebeneffekte, atomare
+Geräte-/Sitzungsbindung sowie Wiederherstellung nach Teilinstallation fehlen.
+Ein Darstellungsfehler nach Montage hält die Sperren, kann aber den lokalen
+Spielzustand bereits verändert haben. Die Installationsmeldung ist kein Beweis
+für sichere Freigabe. Kein Save, keine Bewegung nach Installation und kein
+Zwei-Geräte- oder Kampftest sind damit freigegeben. Vorhandene offene Aufgaben
+bleiben ausdrücklich bestehen.

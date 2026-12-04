@@ -19,9 +19,10 @@ export function createWalkJoystickStopper(ui) {
     };
 }
 
-export function createTeamWalkInput({window,run,canRelease,stopExistingInput,clock=Date.now,minStepMs=150}) {
+export function createTeamWalkInput({window,run,canRelease,stopExistingInput,sectorUI,clock=Date.now,minStepMs=150}) {
     if (!window?.document || !run || typeof run.move!=='function' || typeof run.getPhase!=='function' ||
         typeof canRelease!=='function' || typeof stopExistingInput!=='function' || typeof clock!=='function' ||
+        (sectorUI!==undefined && (!sectorUI || typeof sectorUI.handleInput!=='function')) ||
         !Number.isInteger(minStepMs) || minStepMs<100 || minStepMs>1000)
         throw new Error('Laufsteuerung unvollständig.');
     let phase='new',panel=null,lastStep=null,error=null;
@@ -39,6 +40,8 @@ export function createTeamWalkInput({window,run,canRelease,stopExistingInput,clo
     const intercept=e=>{
         block(e); // Auch bei Fehlern bleibt die Eingabesicherung bestehen.
         if (phase!=='active') return;
+        try { if (sectorUI && sectorUI.handleInput(e)===true) return; }
+        catch(e) {error=e;phase='failed';return;}
         if (e.type==='keydown' && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
             const k=typeof e.key==='string' && e.key.length===1?e.key.toLowerCase():e.key;
             step(Object.hasOwn(directions,k)?directions[k]:null);

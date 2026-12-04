@@ -7,9 +7,9 @@ const object=x=>x!==null && typeof x==='object' && !Array.isArray(x);
 const range=(x,max)=>Number.isInteger(x) && x>=0 && x<max;
 const WALKABLE=new Set(['.','=','+']);
 
-export function createTeamWalkOnly({game,isCurrent,isInputLocked,onMove}) {
+export function createTeamWalkOnly({game,isCurrent,isInputLocked,onMove,onBoundary}) {
     if (!game || !Number.isInteger(game.MAP_W) || game.MAP_W<1 || !Number.isInteger(game.MAP_H) || game.MAP_H<1 ||
-        [isCurrent,isInputLocked,onMove].some(fn=>typeof fn!=='function')) throw new Error('Laufcontroller unvollständig.');
+        [isCurrent,isInputLocked,onMove].some(fn=>typeof fn!=='function') || (onBoundary!==undefined && typeof onBoundary!=='function')) throw new Error('Laufcontroller unvollständig.');
     let phase='new',state=null,map=null,player=null,sector=null,sectorX=null,sectorY=null,worldSeed=null;
     const valid=()=>{
         if (isCurrent()!==true || isInputLocked()!==false || game.state!==state || !object(state) || state.player!==player ||
@@ -39,7 +39,13 @@ export function createTeamWalkOnly({game,isCurrent,isInputLocked,onMove}) {
                 if (!Number.isInteger(dx) || !Number.isInteger(dy) || Math.abs(dx)+Math.abs(dy)!==1)
                     throw new Error('Ungültige Laufrichtung.');
                 const x=player.x+dx,y=player.y+dy;
-                if (!range(x,game.MAP_W) || !range(y,game.MAP_H)) return false;
+                if (!range(x,game.MAP_W) || !range(y,game.MAP_H)) {
+                    // Kein Kartenwechsel: der Adapter darf lediglich eine
+                    // Anfrage anstoßen. Eine Promise ist keine Bestätigung.
+                    if(onBoundary){const notified=onBoundary({dx,dy,sectorX:sector.x,sectorY:sector.y});
+                        if(notified && typeof notified.then==='function'){Promise.resolve(notified).catch(()=>{});throw Error('Sektoranfrage muss synchron eingeleitet werden.');}}
+                    return false;
+                }
                 // Ausdrückliche Positivliste: Gebäude, Wasser, Monster, Türen,
                 // Kisten und unbekannte Felder lösen niemals Interaktionen aus.
                 if (!Array.isArray(map[y]) || !WALKABLE.has(map[y][x])) return false;

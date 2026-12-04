@@ -1,0 +1,97 @@
+// Zwei echte, separate JSDOM-Spielkerne und ein simulierter RTDB-Transport.
+// Kein Firebase-Emulator, keine echten Geräte und keine Freigabe von Spielständen.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {loadBundle} from './helpers/load-bundle.mjs';
+import {createTeamSectorTravelClient} from '../src/multiplayer/team-sector-travel-client.mjs';
+import {createTeamSectorReadyClient} from '../src/multiplayer/team-sector-ready-client.mjs';
+import {createTeamSectorHandoff} from '../src/multiplayer/team-sector-handoff.mjs';
+import {createTeamSectorGameAdapter,captureTeamTargetSector} from '../src/multiplayer/team-sector-game-adapter.mjs';
+import {createTeamWalkInput} from '../src/multiplayer/team-walk-input.mjs';
+const bundle=fileURLToPath(new URL('../app.js',import.meta.url)),until=1700000060000,now=1700000000000,clone=x=>JSON.parse(JSON.stringify(x));
+const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+const map=()=>Array.from({length:50},()=>Array(50).fill('.'));
+function fixture(){
+ const records=new Map();let seq=0;
+ function create(uid,other,y){
+  const {window:w,dom}=loadBundle(bundle),game=w.Game,source=map(),destination=map();destination[12][12]='X';
+  game.state={saveSlot:0,playerName:uid,worldSeed:101,view:'map',sector:{x:1,y:2},player:{x:49,y},currentMap:source,inventory:[{id:'stimpack',count:1}],xp:3,isGameOver:false};
+  game.worldData={'1,2':{biome:'wasteland',layout:source},'2,2':{biome:'forest',layout:destination}};game.renderStaticMap=()=>{};game.draw=()=>{};
+  const network={active:true,myId:uid,sessionId:uid+'S',auth:{currentUser:{uid}},db:{ref:path=>({
+   once:async()=>({val:()=>{const k=path.endsWith('/payload')?path.slice(0,-8):path;return records.has(k)?clone(records.get(k).payload):null;}}),
+   set:async v=>{records.set(path,clone(v));}
+  })}};
+  const travel=createTeamSectorTravelClient({network,getState:()=>game.state,other,until,serverNow:async()=>now,crypto:{getRandomValues:a=>{a.fill(++seq);return a;}}});
+  const ready=createTeamSectorReadyClient({network,getState:()=>game.state,other}),action=w.CoopWalkActionGuard.acquire({canRelease:()=>true});
+  const ui=w.CoopSectorTravelUI.open({travel,getState:()=>game.state,isCurrent:()=>network.active,uid});
+  const input=createTeamWalkInput({window:w,run:{getPhase:()=> 'active',move:()=>{}},stopExistingInput:()=>true,canRelease:()=>false,sectorUI:ui});input.start();
+  function lock(){const inputToken=w.CoopInputGuard.lock(),saveToken=w.CoopSaveGuard.lock();return {inputToken,saveToken};}
+  function handoff(snapshot){
+   const protected_=()=>w.CoopInputGuard.isLocked()&&w.CoopSaveGuard.isLocked()&&w.CoopWalkActionGuard.isBlocked();
+   const adapter=createTeamSectorGameAdapter({game,isProtected:protected_,isCurrent:()=>network.active,redraw:()=>game.draw()});
+   const flow=createTeamSectorHandoff({travel,ready,isProtected:protected_,isCurrent:()=>network.active,
+    prepareTarget:async p=>adapter.prepare(p,snapshot),fingerprint:hash,installTarget:t=>adapter.install(t),getTarget:()=>adapter.getTarget()});
+   return {adapter,flow};
+  }
+  return {w,dom,game,network,travel,ui,input,lock,handoff,action};
+ }
+ return {a:create('alice','bob',8),b:create('bob','alice',17),records,close(){this.a.dom.window.close();this.b.dom.window.close();}};
+}
+const tick=()=>new Promise(r=>setImmediate(r));
+function press(c,label){const b=[...c.ui.element.querySelectorAll('button')].find(e=>e.textContent===label);assert.ok(b,label);
+ const e=new c.w.Event('pointerdown',{bubbles:true,cancelable:true});Object.defineProperty(e,'pointerType',{value:'touch'});b.dispatchEvent(e);assert.equal(e.defaultPrevented,true);}
+test('Zwei Spielkerne fragen per UI, stimmen zu und installieren identische Hostkarte unter echten lokalen Sperren',async()=>{
+ const f=fixture();try{
+  await Promise.all([f.a.ui.refresh(),f.b.ui.refresh()]);press(f.a,'Osten');await tick();await f.b.ui.refresh();
+  assert.match(f.b.ui.element.textContent,/Anfrage: Sektor 2, 2/);press(f.b,'Gemeinsam wechseln');await tick();await f.a.ui.refresh();
+  assert.match(f.a.ui.element.textContent,/Vorbereitung läuft/);assert.equal(f.a.game.state.sector.x,1);assert.equal(f.b.game.state.sector.x,1);
+  const target=captureTeamTargetSector(f.a.game,2,2),beforeA=clone(f.a.game.state.inventory),beforeB=clone(f.b.game.state.inventory);
+  f.a.lock();f.b.lock();const a=f.a.handoff(target),b=f.b.handoff(target);await Promise.all([a.flow.prepare(),b.flow.prepare()]);
+  await a.flow.install();assert.equal(await a.flow.confirmPeer(),false);await b.flow.install();assert.equal(await a.flow.confirmPeer(),true);
+  assert.equal(f.a.game.state.sector.x,2);assert.equal(f.b.game.state.sector.x,2);assert.equal(f.a.game.state.player.x,0);assert.equal(f.b.game.state.player.x,0);
+  assert.equal(f.a.game.state.player.y,8);assert.equal(f.b.game.state.player.y,17);assert.equal(f.a.game.state.currentMap[12][12],'X');
+  assert.deepEqual(clone(f.a.game.state.inventory),beforeA);assert.deepEqual(clone(f.b.game.state.inventory),beforeB);
+  assert.ok(f.a.w.CoopInputGuard.isLocked()&&f.b.w.CoopSaveGuard.isLocked());
+ }finally{f.close();}
+});
+test('Ablehnung aus UI verändert weder Karte noch Spielerposition',async()=>{
+ const f=fixture();try{
+  const beforeA=clone(f.a.game.state),beforeB=clone(f.b.game.state);await f.a.ui.refresh();press(f.a,'Osten');await tick();
+  await f.b.ui.refresh();press(f.b,'Ablehnen');await tick();await f.a.ui.refresh();assert.match(f.a.ui.element.textContent,/abgelehnt/);
+  assert.deepEqual(clone(f.a.game.state),beforeA);assert.deepEqual(clone(f.b.game.state),beforeB);
+ }finally{f.close();}
+});
+test('Ungültiger Zielstand, abweichender Cache und gesperrter Rand stoppen vor Installation',async()=>{
+ const f=fixture();try{
+  const p=await f.a.travel.request(2,2);await f.b.travel.respond(p,'accepted');f.a.lock();
+  const other=captureTeamTargetSector(f.a.game,2,2),a=f.a.handoff(other);other.map[0][0]='X';
+  await assert.rejects(a.flow.prepare(),/Kartenspeicher/);assert.equal(f.a.game.state.sector.x,1);
+  const blocked=captureTeamTargetSector(f.a.game,2,2);for(const row of blocked.map)row[0]='X';f.a.game.worldData['2,2'].layout=clone(blocked.map);
+  const b=f.a.handoff(blocked);await assert.rejects(b.flow.prepare(),/Randzugang/);assert.equal(f.a.game.state.sector.x,1);
+ }finally{f.close();}
+});
+test('Fehler in der Darstellung hält UI gesperrt und berichtet fehlende Bestätigung',async()=>{
+ const f=fixture();try{
+  await f.a.ui.refresh();f.a.network.db.ref=()=>({once:async()=>{throw Error('offline');}});
+  assert.equal(await f.a.ui.refresh(),false);assert.match(f.a.ui.element.textContent,/nicht geladen/);
+  assert.equal(f.a.ui.element.querySelectorAll('button').length,0);assert.ok(f.a.w.CoopWalkActionGuard.isBlocked());
+ }finally{f.close();}
+});
+test('Position nach Vorbereitung verändert: Installation wird verweigert',async()=>{
+ const f=fixture();try{
+  const p=await f.a.travel.request(2,2);await f.b.travel.respond(p,'accepted');const target=captureTeamTargetSector(f.a.game,2,2);
+  f.a.lock();f.b.lock();const a=f.a.handoff(target),b=f.b.handoff(target);await Promise.all([a.flow.prepare(),b.flow.prepare()]);
+  f.a.game.state.player.y++;await assert.rejects(a.flow.install(),/Vorbereiteter Sektor geändert/);assert.equal(f.a.game.state.sector.x,1);
+ }finally{f.close();}
+});
+test('Darstellungsfehler nach Teilinstallation bleibt gesperrt und sendet keine Installationsmeldung',async()=>{
+ const f=fixture();try{
+  const p=await f.a.travel.request(2,2);await f.b.travel.respond(p,'accepted');const target=captureTeamTargetSector(f.a.game,2,2);
+  f.a.lock();f.b.lock();const a=f.a.handoff(target),b=f.b.handoff(target);await Promise.all([a.flow.prepare(),b.flow.prepare()]);
+  f.a.game.draw=()=>{throw Error('Zeichnen fehlgeschlagen');};await assert.rejects(a.flow.install(),/Zeichnen/);
+  assert.equal(a.adapter.getPhase(),'failed');assert.equal(a.flow.getPhase(),'failed');assert.ok(f.a.w.CoopSaveGuard.isLocked());
+  assert.ok([...f.records.values()].every(v=>v.payload?.status!=='installed'));
+ }finally{f.close();}
+});
