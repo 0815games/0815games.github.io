@@ -80,12 +80,26 @@ test('Pfadbasiertes Produktiv-Backend + Admin SDK + RTDB-Regeln im Emulator', {t
         await assertFails(set(ref(guestClientDb, 'coopRuntime/authority'), {evil: true}));
         await assertFails(get(ref(guestClientDb, 'coopRuntime/authority')));
 
-        const backend = createCoopTeamBackend({
+        const rawBackend = createCoopTeamBackend({
             db: adminDb,
             auth: adminAuth(serverApp),
             snapshotMode: 'json-v1',
             now: () => now,
         });
+        const wrapLog = (obj, label = 'backend') => new Proxy(obj, {
+            get(target, prop) {
+                const v = target[prop];
+                if (typeof v === 'function') {
+                    return async (...args) => {
+                        try { return await v.apply(target, args); }
+                        catch (err) { console.error(`COOP_ERR[${label}.${String(prop)}]:`, err?.stack || err); throw err; }
+                    };
+                }
+                if (v && typeof v === 'object') return wrapLog(v, `${label}.${String(prop)}`);
+                return v;
+            }
+        });
+        const backend = wrapLog(rawBackend);
         const handler = createCoopHttpHandler({backend, allowSameOrigin: true});
         const server = createServer((req, res) => handler(req, res));
         await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -94,7 +108,11 @@ test('Pfadbasiertes Produktiv-Backend + Admin SDK + RTDB-Regeln im Emulator', {t
             const mkHttp = (authObj, sess) => createTeamHttpClient({
                 network: {auth: authObj, sessionId: sess},
                 identity: {check() {}},
-                fetcher: (path, opts) => fetch(origin + path, opts),
+                fetcher: async (path, opts) => {
+                    const r = await fetch(origin + path, opts);
+                    if (!r.ok) console.error('COOP_HTTP_ERR:', r.status, await r.clone().text());
+                    return r;
+                },
             });
             const hostHttp = mkHttp(hostAuth, sessionHost);
             const guestHttp = mkHttp(guestAuth, sessionGuest);
