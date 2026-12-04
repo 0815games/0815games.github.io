@@ -34,7 +34,7 @@ test('Pfadbasiertes Produktiv-Backend + Admin SDK + RTDB-Regeln im Emulator', {t
     const guestApp = initClient(config, 'coop-prod-guest');
     const serverApp = initAdmin({
         projectId,
-        databaseURL: `http://127.0.0.1:9000?ns=${projectId}-default-rtdb`,
+        databaseURL: `http://127.0.0.1:9000?ns=${projectId}`,
     }, 'coop-prod-server');
     try {
         const hostAuth = clientAuth(hostApp), guestAuth = clientAuth(guestApp);
@@ -109,7 +109,7 @@ test('Pfadbasiertes Produktiv-Backend + Admin SDK + RTDB-Regeln im Emulator', {t
             const baseDigest = fingerprintSlotSnapshot(guestSave);
             const lockId = 'a'.repeat(32);
             await deadline(guestHttp.acquireLabSlot(lockId, {slot: 0, expectedDigest: baseDigest}));
-            await assertFails(set(ref(guestClientDb, `saves/${guestId}/0`), {...guestSave, xp: 999}));
+            await assertFails(set(ref(guestClientDb, `saves/${guestId}/0`), {...guestSave, xp: 999, _session: sessionGuest}));
             await assertFails(set(ref(hostClientDb, `coopSaveLocks/${guestId}/0`), null));
 
             // 3. Sektor + Positionen + gemeinsamer Kampf
