@@ -102,18 +102,31 @@ function createDbAdapter(db, sdk) {
                 await db.ref(path).set(value === undefined ? null : value);
             },
             async transact(path, updater) {
-                let cause = null;
-                const res = await db.ref(path).transaction(current => {
-                    cause = null;
-                    try {
-                        return updater(current === undefined ? null : current);
-                    } catch (error) {
-                        cause = error;
-                        return undefined;
+                const target = db.ref(path);
+                let listener = null;
+                try {
+                    if (typeof target.on === 'function' && typeof target.off === 'function') {
+                        await new Promise((resolve, reject) => {
+                            listener = target.on('value', () => resolve(), reject);
+                        });
                     }
-                }, undefined, false);
-                if (!res?.committed && cause) throw cause;
-                return {committed: res?.committed === true, val: res?.snapshot?.val?.() ?? null};
+                    let cause = null;
+                    const res = await target.transaction(current => {
+                        cause = null;
+                        try {
+                            return updater(current === undefined ? null : current);
+                        } catch (error) {
+                            cause = error;
+                            return undefined;
+                        }
+                    }, undefined, false);
+                    if (!res?.committed && cause) throw cause;
+                    return {committed: res?.committed === true, val: res?.snapshot?.val?.() ?? null};
+                } finally {
+                    if (listener && typeof target.off === 'function') {
+                        target.off('value', listener);
+                    }
+                }
             }
         };
     }
