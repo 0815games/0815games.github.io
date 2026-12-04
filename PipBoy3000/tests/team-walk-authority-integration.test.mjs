@@ -36,9 +36,10 @@ import {createSaveSlotReadService} from '../src/multiplayer/save-slot-read-servi
 import {createGuestSlotJournal,createGuestSlotJournalStore} from '../src/multiplayer/guest-slot-journal.mjs';
 import {createGuestSlotBootFence} from '../src/multiplayer/guest-slot-boot-fence.mjs';
 import {createGuestSlotTransitionAdapter} from '../src/multiplayer/guest-slot-transition-adapter.mjs';
+import {fingerprintSlotSnapshotWeb} from '../src/multiplayer/slot-snapshot-fingerprint.mjs';
 const bundle=fileURLToPath(new URL('../app.js',import.meta.url)), now=1700000000000,until=now+60000;
 const clone=x=>JSON.parse(JSON.stringify(x)),map=()=>Array.from({length:50},()=>Array(50).fill('.'));
-async function setup({lockedSlots=false,experimentalJournalRelease=false,onFlush=()=>{}}={}){
+async function setup({lockedSlots=false,experimentalJournalRelease=false,asyncFingerprint=false,fingerprintHook=null,onFlush=()=>{}}={}){
  let root={sessions:{bob:{id:'bobS'},alice:{id:'aliceS'}},players:{bob:{_session:'bobS',lastSeen:now,name:'Bob',sector:{x:4,y:5}},
   alice:{_session:'aliceS',lastSeen:now,name:'Alice',sector:{x:1,y:2}}},saves:{bob:{0:{playerName:'Bob'}},alice:{0:{playerName:'Alice'}}},
   experimentalFriendPairs:{alice:{bob:{status:'accepted'}}},experimentalInvitations:{alice:{bob:{status:'accepted',sender:'bob',expiresAt:until}}}};
@@ -83,7 +84,7 @@ async function setup({lockedSlots=false,experimentalJournalRelease=false,onFlush
    getIdentity:()=>({account:'alice',session:guest.network.sessionId,sessionTag:'a'.repeat(64)}),acquire:guest.http.acquireLabSlot,
    write:guest.http.writeLabSlot,resolveWrite:guest.http.resolveLabSlot,release:guest.http.releaseLabSlot,adopt:guest.http.adoptLabSlot,recoverBoundary:guest.http.recoverLabSlotBoundary});
   const fence=createGuestSlotBootFence({storage:guest.w.localStorage,journal});
-  slotAdapter=createGuestSlotTransitionAdapter({guards,fence,journal,experimentalJournalRelease,readSlot:guest.http.readLabSlot,fingerprint:s=>fingerprintSlotSnapshot(clone(s)),
+  slotAdapter=createGuestSlotTransitionAdapter({guards,fence,journal,experimentalJournalRelease,readSlot:guest.http.readLabSlot,fingerprint:s=>fingerprintHook?fingerprintHook(clone(s)):asyncFingerprint?fingerprintSlotSnapshotWeb(clone(s),webcrypto):fingerprintSlotSnapshot(clone(s)),
    getState:()=>guest.game.state,isCurrent:()=>{try{guest.identity.check();return true;}catch{return false;}},
    isProtected:()=>guest.w.CoopSaveGuard.isLocked(),flushExisting:()=>{onFlush();return guest.network.flushSavesForSlot(guest.game.state.saveSlot);},saveBridge:guest.w.CoopGuestSaveBridge,
    installGuest:(...args)=>guest.identity.install(swap.installGuest,...args),installHome:(...args)=>guest.identity.install(swap.installHome,...args)});
@@ -323,4 +324,21 @@ test('Sitzungswechsel bei Slotfreigabe lässt lokale Sicherungen aktiv',async()=
   await assert.rejects(x.guest.run.stop(),/Sitzung|geschützt/);assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);
   assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);assert.ok(x.guest.w.localStorage.getItem('pipboy.coop.guest-recovery.v1'));
  }finally{await x.close();}
+});
+
+test('Zwei Spielkerne nutzen asynchronen Browserdigest für Eintritt, Fortschritt und Heimkehr',async()=>{
+ const x=await setup({lockedSlots:true,asyncFingerprint:true});try{
+  await start(x);assert.equal(x.guest.game.state.worldSeed,202);x.guest.game.state.xp=35;assert.equal(await x.guest.game.saveGame(true),true);
+  assert.equal(x.getRoot().saves.alice[0].worldSeed,101);assert.equal(x.getRoot().saves.alice[0].xp,35);
+  await assert.rejects(x.guest.run.stop(),/Freigabe benötigt/);assert.equal(x.guest.game.state.worldSeed,101);
+  assert.equal(x.guest.game.state.xp,35);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);assert.ok(x.getRoot().coopSaveLocks.alice[0]);
+ }finally{await x.close();}
+});
+
+test('Heimatänderung während asynchronem Eintrittsdigest verhindert Slotsperre und Weltwechsel',async()=>{
+ let beginHash,release;const started=new Promise(r=>beginHash=r),gate=new Promise(r=>release=r);
+ const x=await setup({lockedSlots:true,fingerprintHook:async value=>{beginHash();await gate;return fingerprintSlotSnapshotWeb(value,webcrypto);}});let entering;
+ try{entering=start(x);await started;x.guest.game.state.xp=88;release();await assert.rejects(entering,/Heimatstand während Digest geändert/);
+  assert.equal(x.guest.game.state.worldSeed,101);assert.equal(x.getRoot().coopSaveLocks?.alice,undefined);assert.equal(x.guest.w.CoopSaveGuard.isLocked(),true);assert.equal(x.guest.w.CoopInputGuard.isLocked(),true);
+ }finally{if(release)release();if(entering)await entering.catch(()=>{});await x.close();}
 });

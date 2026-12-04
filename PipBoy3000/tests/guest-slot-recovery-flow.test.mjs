@@ -168,3 +168,21 @@ test('Parallele Neuaufnahme erstellt nur einen Journalvorgang',async()=>{
  assert.equal(result.filter(x=>x.status==='fulfilled').length,1);assert.equal(result.filter(x=>x.status==='rejected').length,1);
  const state=await f.journal.state();assert.equal(state.pending.kind,'acquire');assert.equal(state.pending.operationId,state.marker.lockId);assert.ok(f.marker());
 });
+test('Web-Crypto-Recovery stoppt vor Installation, wenn die Sperre während des Digests verloren geht',async()=>{
+ const f=fixture();await begin(f);const gate=deferred(),started=deferred();
+ const flow=f.flow({fingerprint:async value=>{started.resolve();await gate.promise;return fingerprintSlotSnapshot(value);}});
+ const pending=flow.restore();await started.promise;f.locked(false);gate.resolve();await assert.rejects(pending,/Sperre oder Sitzung verloren/);
+ assert.equal(f.runtime().worldSeed,202);assert.ok(f.marker());assert.ok(f.get().coopSaveLocks.alice[0]);
+});
+test('Während des asynchronen Digests geänderte geladene Heimat wird nicht installiert',async()=>{
+ const f=fixture();await begin(f);const gate=deferred(),started=deferred(),loaded=structuredClone(home);
+ const flow=f.flow({loadHome:async()=>loaded,fingerprint:async value=>{started.resolve();await gate.promise;return fingerprintSlotSnapshot(value);}});
+ const pending=flow.restore();await started.promise;loaded.xp=99;gate.resolve();await assert.rejects(pending,/Heimatstand nicht bestätigt/);
+ assert.equal(f.runtime().worldSeed,202);assert.ok(f.marker());assert.equal(f.get().saves.alice[0].xp,1);
+});
+test('Reload-Recovery akzeptiert echten asynchronen Browser-SHA-256-Digest',async()=>{
+ const {fingerprintSlotSnapshotWeb}=await import('../src/multiplayer/slot-snapshot-fingerprint.mjs');
+ const f=fixture();await begin(f);await f.journal.beginWrite(guest);await f.journal.retry();
+ const result=await f.flow({fingerprint:x=>fingerprintSlotSnapshotWeb(x,webcrypto)}).restore();
+ assert.equal(result.status,'home-locked');assert.equal(result.save.xp,4);assert.equal(result.save.worldSeed,101);assert.ok(f.marker());
+});

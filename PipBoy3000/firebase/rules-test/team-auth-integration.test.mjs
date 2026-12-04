@@ -5,6 +5,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
+import {webcrypto} from 'node:crypto';
+import {fingerprintSlotSnapshotWeb} from '../../src/multiplayer/slot-snapshot-fingerprint.mjs';
 import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testing';
 import {initializeApp as initClient,deleteApp as deleteClient} from 'firebase/app';
 import {getAuth as clientAuth,connectAuthEmulator,signInAnonymously} from 'firebase/auth';
@@ -95,7 +97,8 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
                 // Datenbankzugriff hier mit deaktivierten Regeln.
                 const home={_session:sessionHost,saveSlot:1,playerName:'Ada',worldSeed:101,sector:{x:1,y:2},player:{x:3,y:4},xp:1,caps:12,inventory:[{id:'med',count:1}]};
                 await set(ref(db,`saves/${hostId}/1`),home);
-                const expectedDigest=fingerprintSlotSnapshot((await get(ref(db,`saves/${hostId}/1`))).val()),lockId='5'.repeat(32);
+                const readHome=(await get(ref(db,`saves/${hostId}/1`))).val(),expectedDigest=await fingerprintSlotSnapshotWeb(readHome,webcrypto),lockId='5'.repeat(32);
+                assert.equal(expectedDigest,fingerprintSlotSnapshot(readHome));
                 await deadline(hostHttp.acquireLabSlot(lockId,{slot:1,expectedDigest}));
                 assert.equal((await deadline(hostHttp.readLabSlot({slot:1,lockId,expectedDigest}))).save.worldSeed,101);
                 await assert.rejects(guestHttp.readLabSlot({slot:1,lockId,expectedDigest}),/unbestätigt/);
@@ -113,6 +116,7 @@ test('Truppdienst mit echten Firebase-Auth-Emulator-Tokens und Admin-SDK', {time
                     throw Error(`RTDB-Text verändert: erwartet=${expectedNote.length} gelesen=${actualNote?.length} erstesZeichen=${index} erwarteterCode=${expectedNote.charCodeAt(index)} gelesenerCode=${actualNote?.charCodeAt(index)}`);
                 }
                 assert.equal(fingerprintSlotSnapshot(savedSlot),committed.digest,'RTDB-Rücklese-Hash stimmt nicht');
+                assert.equal(await fingerprintSlotSnapshotWeb(savedSlot,webcrypto),committed.digest,'Browserdigest stimmt nicht');
                 const diagnostic=await backend.slots.read(request(hostToken,sessionHost),{slot:1,lockId,expectedDigest:committed.digest});
                 assert.equal(diagnostic.save.inventory[0].note,projected.inventory[0].note);
                 assert.equal((await deadline(hostHttp.readLabSlot({slot:1,lockId,expectedDigest:committed.digest}))).save.inventory[0].note,projected.inventory[0].note);

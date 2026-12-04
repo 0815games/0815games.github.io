@@ -827,3 +827,15 @@ Prüfung der lebenden Sperre und Heimatinstallation meldet die Recovery
 Antwortverluste, neue Sitzung, konkurrierende Lockgeneration und veränderte
 Heimat sowie der HTTP-/Emulatoradapter. Dies ist weiterhin kein Produktions-
 backend und keine freigegebene Rückkehr ins Spiel.
+
+
+#### Browser-Digest für Slotübergang und Recovery
+
+Die kanonische Slotserialisierung wird nun von Server und browserfähigem
+Web-Crypto-SHA-256 geteilt. Die Übergangs- und Recoveryadapter warten auf den
+asynchronen Digest und prüfen danach Sperre, Sitzung und unveränderten
+Spielstand erneut. Tests vergleichen Browser- und Serverdigests, auch bei
+Unicode und Grenzfällen, und prüfen Mutationen während laufender Berechnung.
+Ein verbundener Zwei-Spielkern-Labortest verwendet den Browserdigest. Die
+Produktionsanbindung, sichere Slotfreigabe und echte Geräteprüfung bleiben
+offen; der Digest selbst ist keine Autorität.

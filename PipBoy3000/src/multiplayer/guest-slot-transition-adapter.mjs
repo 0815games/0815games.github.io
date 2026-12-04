@@ -23,14 +23,16 @@ export function createGuestSlotTransitionAdapter({guards,fence,journal,readSlot,
  };
  const read=async()=>{
   const m=await marker(),value=await readSlot({slot:m.slot,lockId:m.lockId,expectedDigest:m.digest});check();
-  if(!obj(value)||value.slot!==m.slot||value.lockId!==m.lockId||value.digest!==m.digest||!obj(value.save)||fingerprint(value.save)!==m.digest)
-   throw Error('Heimatstand nicht bestätigt.');
-  const again=await marker();if(stable(again)!==stable(m))throw Error('Slotjournal geändert.');return copy(value.save);
+  if(!obj(value)||value.slot!==m.slot||value.lockId!==m.lockId||value.digest!==m.digest||!obj(value.save))throw Error('Heimatstand nicht bestätigt.');
+  const snapshot=copy(value.save),digest=await fingerprint(copy(snapshot));check();
+  if(digest!==m.digest||stable(value.save)!==stable(snapshot))throw Error('Heimatstand nicht bestätigt.');
+  const again=await marker();check();if(stable(again)!==stable(m))throw Error('Slotjournal geändert.');return snapshot;
  };
  const flush=async()=>{
   check();await flushExisting();check();
   if(stage==='new'){
-   const home=captureHome(getState());slot=home.saveSlot;const digest=fingerprint(home);if(!hash(digest))throw Error('Heimatdigest ungültig.');
+   const home=captureHome(getState());slot=home.saveSlot;const digest=await fingerprint(copy(home));check();
+   if(stable(captureHome(getState()))!==stable(home))throw Error('Heimatstand während Digest geändert.');if(!hash(digest))throw Error('Heimatdigest ungültig.');
    stage='locking';await fence.begin(slot,digest);check();await journal.retry();check();
    const remote=await read();if(stable(remote)!==stable(home)||stable(captureHome(getState()))!==stable(home))throw Error('Heimatstand während Eintritt geändert.');stage='active';
   }else if(stage!=='active')throw Error('Slot-Übergang nicht bereit.');
@@ -68,7 +70,8 @@ export function createGuestSlotTransitionAdapter({guards,fence,journal,readSlot,
    if(mode!=='home'||!installed||stable(captureHome(getState()))!==stable(installed))throw Error('Heimatfreigabe nicht bestätigt.');
    const home=await read();if(stable(home)!==stable(installed))throw Error('Heimatstand vor Freigabe geändert.');
    if(experimentalJournalRelease){
-    const m=await marker();check();if(fingerprint(home)!==m.digest)throw Error('Slotdigest vor Freigabe geändert.');
+    const m=await marker();check();const digest=await fingerprint(copy(home));check();
+    if(stable(captureHome(getState()))!==stable(home)||digest!==m.digest)throw Error('Slotdigest vor Freigabe geändert.');
     releaseContext={slot:m.slot,lockId:m.lockId,digest:m.digest,home:copy(home)};stage='releasing';
     await guards.release(proof,'home',releaseRequest());stage='released';return;
    }

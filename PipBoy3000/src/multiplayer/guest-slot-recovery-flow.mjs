@@ -67,14 +67,17 @@ export function createGuestSlotRecoveryFlow({journal,getIdentity,isLocked,verify
      if(await verifyLock(copy(marker))!==true)throw Error('Serversperre nicht bestätigt.');check();await sameMarker();
     };
     phase='loading';await assertLock();const home=await loadHome(marker.slot);check();
-    if(!obj(home)||fingerprint(home)!==marker.digest)throw Error('Heimatstand nicht bestätigt.');
-    const snapshot=copy(home);await sameMarker();await assertLock();phase='installing';
+    if(!obj(home))throw Error('Heimatstand nicht bestätigt.');
+    const snapshot=copy(home),digest=await fingerprint(copy(snapshot));check();
+    if(digest!==marker.digest||!exact(home,snapshot))throw Error('Heimatstand nicht bestätigt.');
+    await sameMarker();await assertLock();phase='installing';
     await installHome(copy(snapshot));check();
     if(!exact(getState(),snapshot))throw Error('Heimatinstallation nicht bestätigt.');
     await sameMarker();await assertLock();
     const again=await loadHome(marker.slot);check();
-    if(!obj(again)||fingerprint(again)!==marker.digest||!exact(again,snapshot)||!exact(getState(),snapshot))
-     throw Error('Heimatstand während Recovery geändert.');
+    if(!obj(again)||!exact(again,snapshot)||!exact(getState(),snapshot))throw Error('Heimatstand während Recovery geändert.');
+    const againDigest=await fingerprint(copy(again));check();
+    if(againDigest!==marker.digest||!exact(again,snapshot)||!exact(getState(),snapshot))throw Error('Heimatstand während Recovery geändert.');
     await sameMarker();await assertLock();phase='home-locked';
     return Object.freeze({status:'home-locked',slot:marker.slot,digest:marker.digest,save:copy(snapshot)});
    }catch(error){phase='failed';throw error;}
