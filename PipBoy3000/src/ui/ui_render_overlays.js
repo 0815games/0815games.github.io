@@ -116,7 +116,45 @@ Object.assign(UI, {
     },
 
     updateQuestTracker: function() { 
-        return; // Leerer Dummy, damit keine Fehler geworfen werden. Zeichnen übernimmt jetzt das Canvas!
+        const el = document.getElementById('hud-mission-tracker');
+        if (!el) return;
+        if (!Game || !Game.state || !Game.state.trackedQuestId || Game.state.view !== 'map' || Game.state.inDialog) {
+            el.classList.add('hidden');
+            el.textContent = '';
+            return;
+        }
+        const qId = Game.state.trackedQuestId;
+        let qData = null;
+        if (Array.isArray(Game.state.activeQuests)) qData = Game.state.activeQuests.find(q => q.id === qId);
+        else if (Game.state.activeQuests) qData = Game.state.activeQuests[qId];
+
+        let def = null;
+        if (Game.questDefs) {
+            if (Array.isArray(Game.questDefs)) def = Game.questDefs.find(d => d.id === qId);
+            else def = Game.questDefs[qId];
+        }
+        if (!qData && !def) {
+            el.classList.add('hidden');
+            el.textContent = '';
+            return;
+        }
+        const title = def ? def.title : 'Unbekannt';
+        let prog = '';
+        if (def && def.type === 'collect_multi') {
+            let td = 0;
+            const tr = def.reqItems ? Object.keys(def.reqItems).length : 1;
+            if (def.reqItems) {
+                Object.entries(def.reqItems).forEach(([id, amt]) => {
+                    const inInv = (Game.state.inventory || []).filter(i => i.id === id).reduce((s, i) => s + i.count, 0);
+                    if (inInv >= amt) td++;
+                });
+            }
+            prog = `[${td}/${tr}]`;
+        } else {
+            prog = `[${qData ? (qData.progress || 0) : 0}/${qData ? (qData.max || 1) : 1}]`;
+        }
+        el.textContent = `📌 MISSION: ${title.toUpperCase()} ${prog}`;
+        el.classList.remove('hidden');
     },
 
     showConfirm: function(title, htmlContent, onConfirm) {
@@ -355,6 +393,14 @@ Object.assign(UI, {
     },
 
     showQuestComplete: function(questDef) {
+        if (!questDef) return;
+        if (typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('questBanners')) return;
+        const qid = questDef.id || questDef.title || '';
+        const now = Date.now();
+        if (!this._shownQuestBanners) this._shownQuestBanners = new Map();
+        const lastShown = this._shownQuestBanners.get(qid);
+        if (lastShown && (now - lastShown) < 4000) return;
+
         let container = document.getElementById('hud-quest-overlay');
         if(!container) {
              const view = document.getElementById('game-screen'); 
@@ -365,7 +411,12 @@ Object.assign(UI, {
              view.appendChild(container);
         }
 
+        if (qid && container.querySelector(`[data-quest-complete="${qid}"]`)) return;
+        if (qid) this._shownQuestBanners.set(qid, now);
+        if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('quest');
+
         const msg = document.createElement('div');
+        if (qid) msg.setAttribute('data-quest-complete', qid);
         msg.className = "w-full bg-black/95 border-2 border-yellow-400 p-4 shadow-[0_0_30px_rgba(255,215,0,0.6)] mb-4 text-center transform transition-all duration-700 scale-0 opacity-0";
         
         let rewardItems = "";
@@ -924,7 +975,9 @@ Object.assign(UI, {
         spielstand.inDialog = true;
         if (typeof this.stopJoystick === 'function') this.stopJoystick();
         if (typeof UI.log === 'function') UI.log('Das schwere Vault-Tor knirscht...', 'text-yellow-400');
-        const reduziert = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('gate');
+        const animAus = typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations');
+        const reduziert = animAus || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         if (reduziert) { this._showVaultMenuInternal(); return true; }
 
         const animLayer = document.createElement('div');
@@ -995,63 +1048,61 @@ Object.assign(UI, {
         overlay.appendChild(box);
     },
 
+    _cancelCityCinematic: function() {
+        if (this._cityTimer) clearTimeout(this._cityTimer);
+        this._cityTimer = null;
+        const layer = document.getElementById('city-anim-layer');
+        if (layer) layer.remove();
+    },
+
     enterCityCinematic: function(onComplete) {
-        if(Game.state) Game.state.inDialog = true;
-        if(typeof UI !== 'undefined' && UI.log) UI.log("Die rostigen Tore öffnen sich...", "text-yellow-400 font-bold");
+        if (!Game || !Game.state || document.getElementById('city-anim-layer')) return false;
+        const spielstand = Game.state;
+        spielstand.inDialog = true;
+        if (typeof this.stopJoystick === 'function') this.stopJoystick();
+        if (typeof UI !== 'undefined' && UI.log) UI.log("Die rostigen Tore von Rusty Springs öffnen sich...", "text-yellow-400 font-bold");
+        if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('gate');
+
+        const animAus = typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations');
+        const reduziert = animAus || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        if (reduziert) {
+            spielstand.inDialog = false;
+            if (typeof onComplete === 'function') onComplete();
+            return true;
+        }
 
         const animLayer = document.createElement('div');
         animLayer.id = 'city-anim-layer';
-        animLayer.className = "fixed inset-0 z-[3000] bg-black overflow-hidden transition-opacity duration-1000 pointer-events-auto flex items-center justify-center";
-
+        animLayer.className = 'city-cinematic';
+        animLayer.setAttribute('role', 'dialog');
+        animLayer.setAttribute('aria-label', 'Das Tor von Rusty Springs öffnet sich');
         animLayer.innerHTML = `
-            <div id="rs-door-left" class="absolute top-0 bottom-0 left-0 w-1/2 bg-[repeating-linear-gradient(90deg,#3e2723,#3e2723_10px,#2d1a11_10px,#2d1a11_20px)] border-r-[12px] border-[#1a110b] transition-transform duration-[2500ms] ease-in-out flex items-center justify-end overflow-hidden shadow-[10px_0_30px_rgba(0,0,0,0.8)] z-10">
-                <div class="absolute w-full h-12 bg-[repeating-linear-gradient(45deg,#000,#000_20px,#eab308_20px,#eab308_40px)] opacity-60 top-1/4"></div>
-                <div class="absolute w-full h-12 bg-[repeating-linear-gradient(-45deg,#000,#000_20px,#eab308_20px,#eab308_40px)] opacity-60 bottom-1/4"></div>
-            </div>
-            <div id="rs-door-right" class="absolute top-0 bottom-0 right-0 w-1/2 bg-[repeating-linear-gradient(90deg,#3e2723,#3e2723_10px,#2d1a11_10px,#2d1a11_20px)] border-l-[12px] border-[#1a110b] transition-transform duration-[2500ms] ease-in-out flex items-center justify-start overflow-hidden shadow-[-10px_0_30px_rgba(0,0,0,0.8)] z-10">
-                <div class="absolute w-full h-12 bg-[repeating-linear-gradient(45deg,#000,#000_20px,#eab308_20px,#eab308_40px)] opacity-60 top-1/4"></div>
-                <div class="absolute w-full h-12 bg-[repeating-linear-gradient(-45deg,#000,#000_20px,#eab308_20px,#eab308_40px)] opacity-60 bottom-1/4"></div>
-            </div>
-            <div id="rs-sign" class="absolute z-20 flex flex-col items-center transition-opacity duration-700">
-                <div class="bg-[#1a110b] border-8 border-[#3e2723] p-6 shadow-[0_0_40px_rgba(0,0,0,0.9)] rounded-lg relative overflow-hidden">
-                    <div class="absolute inset-0 bg-[repeating-linear-gradient(0deg,transparent,transparent_2px,rgba(0,0,0,0.2)_2px,rgba(0,0,0,0.2)_4px)] pointer-events-none"></div>
-                    <h1 class="text-4xl md:text-6xl font-bold text-orange-500 tracking-[0.2em] font-mono drop-shadow-[0_0_15px_rgba(255,165,0,0.9)] animate-pulse">RUSTY SPRINGS</h1>
-                    <div class="text-cyan-400 text-center tracking-[0.6em] text-xs md:text-sm mt-3 animate-pulse drop-shadow-[0_0_10px_rgba(0,255,255,0.9)]">EST. 2077 // TRADE HUB</div>
-                </div>
-            </div>
-            <div id="rs-flash" class="absolute inset-0 bg-yellow-600 opacity-0 transition-opacity duration-500 pointer-events-none z-30 mix-blend-overlay"></div>
+            <div class="city-cinematic-street" aria-hidden="true"></div>
+            <div class="city-cinematic-vignette" aria-hidden="true"></div>
+            <div class="city-cinematic-door-left" aria-hidden="true"></div>
+            <div class="city-cinematic-door-right" aria-hidden="true"></div>
+            <div class="city-cinematic-caption" aria-hidden="true"><span>RUSTY SPRINGS</span><small>EST. 2077 // HANDELSPOSTEN</small></div>
+            <button type="button" class="city-cinematic-skip">ÜBERSPRINGEN</button>
         `;
 
         document.body.appendChild(animLayer);
 
-        setTimeout(() => {
-            const doorL = document.getElementById('rs-door-left');
-            const doorR = document.getElementById('rs-door-right');
-            const sign = document.getElementById('rs-sign');
-            const flash = document.getElementById('rs-flash');
+        const abschliessen = () => {
+            if (document.getElementById('city-anim-layer') !== animLayer) return;
+            this._cancelCityCinematic();
+            if (Game.state === spielstand && !spielstand.isGameOver) {
+                spielstand.inDialog = false;
+                if (typeof onComplete === 'function') onComplete();
+            }
+        };
 
-            if(sign) sign.style.opacity = "0";
-
-            setTimeout(() => {
-                if(doorL) doorL.style.transform = "translateX(-100%)";
-                if(doorR) doorR.style.transform = "translateX(100%)";
-                
-                setTimeout(() => {
-                    if(flash) flash.style.opacity = "0.8";
-                    
-                    setTimeout(() => {
-                        if (onComplete) onComplete();
-                        if(flash) flash.style.opacity = "0";
-                        animLayer.style.opacity = "0";
-                        if(Game.state) Game.state.inDialog = false;
-                        
-                        setTimeout(() => {
-                            animLayer.remove();
-                        }, 1000);
-                    }, 400);
-                }, 1800);
-            }, 500); 
-        }, 100);
+        const skip = animLayer.querySelector('.city-cinematic-skip');
+        if (skip) {
+            skip.onclick = abschliessen;
+            skip.focus({ preventScroll: true });
+        }
+        this._cityTimer = setTimeout(abschliessen, 5000);
+        return true;
     },
 
     // ==========================================

@@ -1024,3 +1024,144 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
     flex-wrap: wrap;
     gap: 0.5rem;
 }
+
+/* --- Systemeinstellungen: CRT & Animationen abschaltbar --- */
+body.no-crt .scanline,
+body.no-crt .crt-flicker,
+body.no-crt .crt-effect-container::before {
+    display: none !important;
+}
+
+body.reduced-fx * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+}
+
+/* --- HUD Missions-Tracker (klar getrennt vom Zelt-Button) --- */
+#hud-mission-tracker {
+    background: rgba(2, 10, 2, 0.92);
+    border: 2px solid #facc15;
+    box-shadow: 0 0 12px rgba(250, 204, 21, 0.35), inset 0 0 10px rgba(0, 0, 0, 0.8);
+    color: #fde047;
+    font-family: 'VT323', monospace;
+    font-size: 1rem;
+    line-height: 1.2;
+    letter-spacing: 0.06em;
+    padding: 0.35rem 0.65rem;
+    max-width: min(22rem, calc(100vw - 1.5rem));
+    text-shadow: 0 1px 2px #000;
+    cursor: pointer;
+    pointer-events: auto;
+    text-align: left;
+}
+#hud-mission-tracker:hover {
+    border-color: #39ff14;
+    color: #39ff14;
+}
+
+/* --- Rusty Springs: illustrierter Einzug wie Vault 101 --- */
+.city-cinematic {
+    position: fixed;
+    top: 0; right: 0; bottom: 0; left: 0;
+    z-index: 10045;
+    overflow: hidden;
+    background: #0c0704;
+    color: #ffe2a8;
+    font-family: 'VT323', monospace;
+}
+.city-cinematic-street {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    background: #120b05 url('assets/rusty-springs-eingang.jpg') center / cover no-repeat;
+    animation: city-kamera 5s cubic-bezier(.4,0,.2,1) both;
+}
+.city-cinematic-vignette {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    background: radial-gradient(ellipse at center, transparent 15%, rgba(0,0,0,.72) 100%);
+    pointer-events: none;
+}
+.city-cinematic-door-left,
+.city-cinematic-door-right {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 50%;
+    background-image: url('assets/rusty-springs-tor.jpg');
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    filter: drop-shadow(0 0 26px rgba(0, 0, 0, 0.95));
+    pointer-events: none;
+}
+.city-cinematic-door-left {
+    left: 0;
+    background-position: 0% center;
+    border-right: 3px solid #1a110b;
+    animation: city-tor-links 5s cubic-bezier(.45,0,.3,1) both;
+}
+.city-cinematic-door-right {
+    right: 0;
+    background-position: 100% center;
+    border-left: 3px solid #1a110b;
+    animation: city-tor-rechts 5s cubic-bezier(.45,0,.3,1) both;
+}
+.city-cinematic-caption {
+    position: absolute;
+    left: 0; right: 0; top: 6%;
+    z-index: 2;
+    text-align: center;
+    color: #ffd089;
+    text-shadow: 0 3px 12px #000, 0 0 18px rgba(255, 165, 0, 0.65);
+    letter-spacing: .2em;
+    animation: city-caption 5s ease both;
+    pointer-events: none;
+}
+.city-cinematic-caption span { display: block; font-size: clamp(1.7rem, 4.5vw, 3.2rem); }
+.city-cinematic-caption small { font-size: 1rem; color: #39ff14; text-shadow: 0 2px 8px #000; }
+.city-cinematic-skip {
+    position: absolute;
+    right: 1rem; bottom: 1rem;
+    z-index: 3;
+    border: 1px solid #d99b43;
+    padding: .55rem 1rem;
+    background: rgba(12, 7, 4, .92);
+    color: #ffe2a8;
+    font: inherit;
+    font-size: 1rem;
+    cursor: pointer;
+}
+.city-cinematic-skip:focus-visible { outline: 3px solid #f4d883; outline-offset: 3px; }
+@keyframes city-tor-links {
+    0%, 18% { transform: translateX(0); }
+    72%, 100% { transform: translateX(-102%); }
+}
+@keyframes city-tor-rechts {
+    0%, 18% { transform: translateX(0); }
+    72%, 100% { transform: translateX(102%); }
+}
+@keyframes city-kamera {
+    0%, 35% { transform: scale(1); }
+    100% { transform: scale(1.55); }
+}
+@keyframes city-caption {
+    0%, 58% { opacity: 1; }
+    82%, 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .city-cinematic-street, .city-cinematic-door-left, .city-cinematic-door-right, .city-cinematic-caption { animation: none; }
+}
+.city-header-art {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+}
+.city-header-art::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, rgba(2, 12, 5, 0.88), rgba(2, 10, 2, 0.72)), url('assets/rusty-springs-eingang.jpg') center / cover no-repeat;
+    opacity: 0.65;
+    pointer-events: none;
+}
+

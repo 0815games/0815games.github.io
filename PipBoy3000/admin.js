@@ -31,6 +31,7 @@
       desc: "Sammle Material und crafte ein Rucksack-Gestell an der Werkbank.",
       type: "collect",
       target: "backpack_frame",
+      navTarget: "city",
       amount: 1,
       preReq: "q_start",
       minLvl: 1,
@@ -54,6 +55,7 @@
       desc: "Repariere den Funkmast in Rusty Springs. Du brauchst Schrott und Schrauben.",
       type: "collect_multi",
       reqItems: { junk_metal: 5, screws: 3 },
+      navTarget: "city",
       preReq: "q_explore",
       minLvl: 3,
       reward: { xp: 250, caps: 100, items: [{ id: "radio_part", c: 1 }] }

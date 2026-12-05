@@ -16,6 +16,7 @@ Object.assign(Game, {
     },
 
     spawnParticle: function(x, y, type, count = 5) {
+        if (typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles')) return;
         const ts = this.TILE; 
         const px = x * ts + ts/2; 
         const py = y * ts + ts/2;
@@ -553,6 +554,14 @@ Object.assign(Game, {
             if(tile.t === 'W') this.drawWanderer(ctx, tile.x, tile.y, time);
         });
 
+        // Aufgebautes Zelt im aktuellen Sektor auf der Sektorkarte zeichnen
+        const campImSektor = this.state.camp && this.state.camp.sector &&
+            this.state.camp.sector.x === this.state.sector.x &&
+            this.state.camp.sector.y === this.state.sector.y;
+        if (campImSektor) {
+            drawCampTile(ctx, this.TILE, this.state.camp.x, this.state.camp.y, time);
+        }
+
         // Wolken unter den Spieler legen: er soll sichtbar bleiben, auch
         // wenn er drinsteht.
         this.drawRadClouds(ctx, time);
@@ -578,40 +587,45 @@ Object.assign(Game, {
         if (zn.includes('Glühende')) wType = 'radstorm';
         else if (zn.includes('Sümpfe')) wType = 'rain';
 
-        const spawnRate = wType === 'radstorm' ? 3 : (wType === 'rain' ? 4 : 1);
-        for(let i=0; i<spawnRate; i++) {
-            if(Math.random() < 0.6) {
-                this.weatherParticles.push({
-                    x: this.camera.x + Math.random() * viewW,
-                    y: this.camera.y - 20,
-                    vx: wType === 'radstorm' ? (Math.random() * 4 + 4) : (Math.random() - 0.5), 
-                    vy: wType === 'rain' ? (Math.random() * 5 + 10) : (wType === 'radstorm' ? (Math.random()*2+1) : (Math.random()*1.5 + 0.5)),
-                    size: wType === 'rain' ? 1.5 : (wType === 'radstorm' ? 2.5 : 1.5),
-                    life: 1.0,
-                    type: wType
-                });
-            }
-        }
-
-        for (let i = this.weatherParticles.length - 1; i >= 0; i--) {
-            let p = this.weatherParticles[i];
-            p.x += p.vx;
-            p.y += p.vy;
-            
-            if (p.type === 'ash') {
-                p.x += Math.sin(time/1000 + p.y/100) * 0.5;
-                ctx.fillStyle = `rgba(200, 200, 200, ${p.life * 0.5})`;
-                ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
-            } else if (p.type === 'radstorm') {
-                ctx.fillStyle = `rgba(57, 255, 20, ${p.life * 0.8})`;
-                ctx.fillRect(p.x, p.y, p.size*3, p.size/2); 
-            } else if (p.type === 'rain') {
-                ctx.fillStyle = `rgba(100, 200, 255, ${p.life * 0.6})`;
-                ctx.fillRect(p.x, p.y, 1, p.size*5);
+        const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
+        if (!particlesOn) {
+            this.weatherParticles = [];
+        } else {
+            const spawnRate = wType === 'radstorm' ? 3 : (wType === 'rain' ? 4 : 1);
+            for(let i=0; i<spawnRate; i++) {
+                if(Math.random() < 0.6) {
+                    this.weatherParticles.push({
+                        x: this.camera.x + Math.random() * viewW,
+                        y: this.camera.y - 20,
+                        vx: wType === 'radstorm' ? (Math.random() * 4 + 4) : (Math.random() - 0.5), 
+                        vy: wType === 'rain' ? (Math.random() * 5 + 10) : (wType === 'radstorm' ? (Math.random()*2+1) : (Math.random()*1.5 + 0.5)),
+                        size: wType === 'rain' ? 1.5 : (wType === 'radstorm' ? 2.5 : 1.5),
+                        life: 1.0,
+                        type: wType
+                    });
+                }
             }
 
-            if (p.y > this.camera.y + viewH || p.x > this.camera.x + viewW || p.x < this.camera.x) {
-                this.weatherParticles.splice(i, 1);
+            for (let i = this.weatherParticles.length - 1; i >= 0; i--) {
+                let p = this.weatherParticles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                
+                if (p.type === 'ash') {
+                    p.x += Math.sin(time/1000 + p.y/100) * 0.5;
+                    ctx.fillStyle = `rgba(200, 200, 200, ${p.life * 0.5})`;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+                } else if (p.type === 'radstorm') {
+                    ctx.fillStyle = `rgba(57, 255, 20, ${p.life * 0.8})`;
+                    ctx.fillRect(p.x, p.y, p.size*3, p.size/2); 
+                } else if (p.type === 'rain') {
+                    ctx.fillStyle = `rgba(100, 200, 255, ${p.life * 0.6})`;
+                    ctx.fillRect(p.x, p.y, 1, p.size*5);
+                }
+
+                if (p.y > this.camera.y + viewH || p.x > this.camera.x + viewW || p.x < this.camera.x) {
+                    this.weatherParticles.splice(i, 1);
+                }
             }
         }
 
@@ -629,10 +643,13 @@ Object.assign(Game, {
         const cycleLength = 10 * 60 * 1000; 
         const timePhase = ((time + 60000) % cycleLength) / cycleLength; 
         
+        const lightingOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('dayNightLighting'));
         let darkness = 0;
-        if (timePhase < 0.25 || timePhase > 0.75) darkness = 0.85; 
-        else if (timePhase < 0.35) darkness = 0.85 - ((timePhase - 0.25) / 0.1) * 0.85; 
-        else if (timePhase > 0.65) darkness = ((timePhase - 0.65) / 0.1) * 0.85; 
+        if (lightingOn) {
+            if (timePhase < 0.25 || timePhase > 0.75) darkness = 0.85; 
+            else if (timePhase < 0.35) darkness = 0.85 - ((timePhase - 0.25) / 0.1) * 0.85; 
+            else if (timePhase > 0.65) darkness = ((timePhase - 0.65) / 0.1) * 0.85; 
+        }
 
         if (darkness > 0) {
             ctx.save();
@@ -700,6 +717,22 @@ Object.assign(Game, {
             }
         }
 
+        // Zelt-Marker im eigenen Sektor auch nachts leicht sichtbar halten
+        if (campImSektor && this.state.camp) {
+            const scx = (this.state.camp.x * this.TILE + this.TILE / 2) - this.camera.x;
+            const scy = (this.state.camp.y * this.TILE + this.TILE / 2) - this.camera.y;
+            if (scx >= -20 && scx <= viewW + 20 && scy >= -20 && scy <= viewH + 20) {
+                ctx.save();
+                ctx.font = 'bold 14px VT323, monospace';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#fde047';
+                ctx.shadowColor = '#000';
+                ctx.shadowBlur = 6;
+                ctx.fillText('⛺ LAGER', scx, scy - 16);
+                ctx.restore();
+            }
+        }
+
         ctx.fillStyle = "rgba(0, 255, 0, 0.02)"; 
         for(let i=0; i<viewH; i+=4) { ctx.fillRect(0, i, viewW, 1); }
 
@@ -712,7 +745,8 @@ Object.assign(Game, {
         ctx.textAlign = "right";
         ctx.fillText(`LOKALE ZEIT: ${hours}:${mins}`, viewW - 15, 25);
 
-        if(this.state && this.state.trackedQuestId && this.state.view === 'map' && !this.state.inDialog) {
+        const domMissionHud = (typeof document !== 'undefined') ? document.getElementById('hud-mission-tracker') : null;
+        if(!domMissionHud && this.state && this.state.trackedQuestId && this.state.view === 'map' && !this.state.inDialog) {
             const qId = this.state.trackedQuestId;
             let qData = null;
             if (Array.isArray(this.state.activeQuests)) qData = this.state.activeQuests.find(q => q.id === qId);
@@ -741,23 +775,23 @@ Object.assign(Game, {
 
                 const txt = `📌 MISSION: ${title.toUpperCase()} ${prog}`;
                 
-                ctx.font = "bold 13px VT323, monospace";
+                ctx.font = "bold 16px VT323, monospace";
                 const tw = ctx.measureText(txt).width;
                 
                 const bx = 15; 
-                const by = 80; 
+                const by = 104; 
                 
-                ctx.fillStyle = "rgba(0, 0, 0, 0.8)";
-                ctx.fillRect(bx, by, tw + 30, 26);
+                ctx.fillStyle = "rgba(0, 0, 0, 0.88)";
+                ctx.fillRect(bx, by, tw + 24, 28);
                 
                 ctx.strokeStyle = "#facc15";
                 ctx.lineWidth = 2;
-                ctx.strokeRect(bx, by, tw + 30, 26);
+                ctx.strokeRect(bx, by, tw + 24, 28);
 
                 ctx.fillStyle = "#facc15";
                 ctx.textAlign = "left";
                 ctx.textBaseline = "middle";
-                ctx.fillText(txt, bx + 15, by + 14); 
+                ctx.fillText(txt, bx + 12, by + 14); 
             }
         }
     },
@@ -818,3 +852,43 @@ Object.assign(Game, {
     drawWanderer: function(ctx,x,y,time) { const ts=this.TILE; const px=x*ts+ts/2; const py=y*ts+ts/2; const b=Math.abs(Math.sin(time/300))*3; ctx.save(); ctx.translate(px,py-b); ctx.fillStyle="#4fc3f7"; ctx.beginPath(); ctx.arc(0,-6,5,Math.PI,0); ctx.lineTo(6,10); ctx.lineTo(-6,10); ctx.fill(); ctx.fillStyle="#8d6e63"; ctx.fillRect(-4,0,8,6); ctx.restore(); },
     drawTile: function(ctx,x,y,type) { const ts=this.TILE; const cx=x*ts+ts/2; const cy=y*ts+ts/2; const dI=(c,cl,s=20)=>{ctx.font=`bold ${s}px VT323, monospace`;ctx.fillStyle=cl;ctx.textAlign="center";ctx.textBaseline="middle";ctx.shadowColor=cl;ctx.shadowBlur=5;ctx.fillText(c,cx,cy);ctx.shadowBlur=0;}; switch(type){ case 'R':dI("💰","#ff3333",22);break; case 'X':ctx.fillStyle="#8B4513";ctx.fillRect(cx-8,cy-6,16,12);ctx.strokeStyle="#ffd700";ctx.strokeRect(cx-8,cy-6,16,12);break; case 'S':dI("🏪","#00ff00",22);break; case 'H':dI("⛰️","#888",22);break; case 'E':dI("EXIT","#00ffff",10);break; case 'P':dI("✚","#ff0000",18);break; case '?':dI("?","#ff00ff",20);break; } }
 });
+
+function drawCampTile(ctx, ts, x, y, time) {
+    const px = x * ts + ts / 2;
+    const py = y * ts + ts / 2;
+    const glow = 0.65 + Math.sin(time / 220) * 0.25;
+
+    ctx.save();
+    ctx.translate(px, py);
+
+    ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+    ctx.beginPath();
+    ctx.ellipse(0, ts * 0.25, ts * 0.48, ts * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#4d7c0f";
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -ts * 0.42);
+    ctx.lineTo(ts * 0.42, ts * 0.28);
+    ctx.lineTo(-ts * 0.42, ts * 0.28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#090f05";
+    ctx.beginPath();
+    ctx.moveTo(0, -ts * 0.08);
+    ctx.lineTo(ts * 0.14, ts * 0.28);
+    ctx.lineTo(-ts * 0.14, ts * 0.28);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(255, 165, 0, ${glow})`;
+    ctx.beginPath();
+    ctx.arc(ts * 0.42, ts * 0.26, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}

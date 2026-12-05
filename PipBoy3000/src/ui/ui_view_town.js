@@ -211,7 +211,7 @@ Object.assign(UI, {
         wrapper.className = "pip-window relative";
 
         const header = document.createElement('div');
-        header.className = "pip-header text-left";
+        header.className = "pip-header text-left city-header-art";
         
         header.innerHTML = `
             <div class="flex justify-between items-start gap-3">
@@ -280,11 +280,6 @@ Object.assign(UI, {
         grid.appendChild(createCard({
             type: 'craft', icon: "🛠️", label: "WERKBANK", sub: "Zerlegen & Bauen",
             onClick: () => { if(UI.renderCrafting) UI.renderCrafting(); }
-        }));
-
-        grid.appendChild(createCard({
-            type: 'gamble', icon: "🎲", label: "GLÜCKSSPIEL", sub: "Wasteland Gamble",
-            onClick: () => { if(UI.startMinigame) UI.startMinigame('dice'); }
         }));
 
         wrapper.appendChild(grid);

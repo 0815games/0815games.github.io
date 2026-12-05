@@ -33,6 +33,19 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.54',
+    datum: '2026-11-24',
+    title: 'Einstellungen, Minimap-Lager, Rusty-Springs-Artwork & Bugfixes',
+    punkte: [
+      'Neues Einstellungs-Menü unter SYSTEM: Benachrichtigungen, Missions-Banner, Freunde-Funk, synthetische Pip-Boy-Töne samt Lautstärke sowie Partikel, CRT-Effekt, Animationen und Tag-/Nacht-Beleuchtung lassen sich einzeln konfigurieren.',
+      'Ein aufgebautes Zelt wird wieder klar auf der Weltkarte/Minimap, im Standorttext und direkt auf der Sektorkarte angezeigt; Zelt-Button und Missions-Anzeige liegen jetzt sauber untereinander und überlappen nicht mehr.',
+      'Missionen, die in eine Stadt führen (z. B. Werkbank- oder Funkmast-Aufträge), setzen beim Anpinnen automatisch die Zielsetzung auf Rusty Springs.',
+      'Das Würfelspiel wurde aus Rusty Springs entfernt und kann stattdessen nach dem Sieg über ein legendäres Monster als Chance auf starken Loot ausgelöst werden.',
+      'Rusty Springs erhält eine neue zweischichtige Einzugsanimation mit eigenem Stadttor- und Straßen-Artwork im Stil von Vault 101.',
+      'Doppel-Benachrichtigungen beim Missionsabschluss und mehrfache EXP-Vergabe durch schnelles Klicken beim letzten Schlag im Kampf wurden behoben.'
+    ]
+  },
+  {
     version: '14.0.53',
     datum: '2026-11-24',
     title: 'Einheitliches Pip-Boy-Design & Zelt-UI-Überarbeitung',

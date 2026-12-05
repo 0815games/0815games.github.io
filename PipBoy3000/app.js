@@ -31,6 +31,7 @@
       desc: "Sammle Material und crafte ein Rucksack-Gestell an der Werkbank.",
       type: "collect",
       target: "backpack_frame",
+      navTarget: "city",
       amount: 1,
       preReq: "q_start",
       minLvl: 1,
@@ -54,6 +55,7 @@
       desc: "Repariere den Funkmast in Rusty Springs. Du brauchst Schrott und Schrauben.",
       type: "collect_multi",
       reqItems: { junk_metal: 5, screws: 3 },
+      navTarget: "city",
       preReq: "q_explore",
       minLvl: 3,
       reward: { xp: 250, caps: 100, items: [{ id: "radio_part", c: 1 }] }
@@ -880,18 +882,21 @@
       d2: 1,
       d3: 1,
       rolling: false,
-      init: function() {
+      onComplete: null,
+      init: function(onComplete = null) {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.d1 = 1;
         this.d2 = 1;
         this.d3 = 1;
         this.rolling = false;
+        this.onComplete = typeof onComplete === "function" ? onComplete : null;
         this.render();
       },
       roll: function() {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (this.rolling) return;
         this.rolling = true;
+        if (typeof window !== "undefined" && window.PipAudio) window.PipAudio.play("click");
         let rolls = 0;
         const rollInterval = setInterval(() => {
           this.d1 = Math.floor(Math.random() * 6) + 1;
@@ -920,7 +925,12 @@
           Game.state.caps += total * 10;
           Game.saveGame();
         }
-        setTimeout(() => UI.stopMinigame(), 2500);
+        const done = this.onComplete;
+        this.onComplete = null;
+        setTimeout(() => {
+          UI.stopMinigame();
+          if (typeof done === "function") done();
+        }, 2500);
       },
       render: function(finalResult = null) {
         if (typeof UI.renderDice === "function") UI.renderDice(this, finalResult);
@@ -7605,6 +7615,7 @@
     isToastShowing: false,
     // --- NEW LOG SYSTEM (QUEUE BASED) ---
     log: function(message, colorClass = "text-green-500") {
+      if (typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("notifications")) return;
       this.toastQueue.push({ message, colorClass });
       this.processToastQueue();
     },
@@ -7663,6 +7674,7 @@
     },
     error: function(msg) {
       console.error(`ERROR: ${msg}`);
+      if (typeof window !== "undefined" && window.PipAudio) window.PipAudio.play("error");
       this.log(`ERROR: ${msg}`, "text-red-500 blink-red");
       this.openBugModal(msg);
     },
@@ -8030,6 +8042,15 @@
       }
       window.Game = Game;
       window.UI = this;
+      if (typeof this.applySettings === "function") this.applySettings();
+      if (!this._clickAudioBound && typeof document !== "undefined") {
+        this._clickAudioBound = true;
+        document.addEventListener("click", (e) => {
+          if (!window.PipAudio) return;
+          const btn = e.target && e.target.closest && e.target.closest(".action-button, .header-btn, .pip-card, .city-card");
+          if (btn) window.PipAudio.play("click");
+        }, true);
+      }
       if (this.initInput) this.initInput();
       setInterval(() => {
         if (this.update) this.update();
@@ -8108,6 +8129,7 @@
         return false;
       }
       if (typeof this._cancelVaultCinematic === "function") this._cancelVaultCinematic();
+      if (typeof this._cancelCityCinematic === "function") this._cancelCityCinematic();
       this.loginBusy = false;
       this.selectedSlot = -1;
       this.charSelectMode = false;
@@ -9021,6 +9043,7 @@
         }
         this.recalcStats();
         this.state.hp = this.state.maxHp;
+        if (typeof window !== "undefined" && window.PipAudio) window.PipAudio.play("levelup");
         UI.log(`LEVEL UP! Du bist jetzt Level ${this.state.lvl}`, "text-yellow-400 font-bold animate-pulse");
         this.checkNewQuests();
         this.saveGame(true);
@@ -9031,6 +9054,9 @@
     checkNewQuests: function() {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!this.questDefs || !this.state) return;
+      if (!Array.isArray(this.state.activeQuests)) this.state.activeQuests = [];
+      if (!Array.isArray(this.state.completedQuests)) this.state.completedQuests = [];
+      const neuErledigt = [];
       this.questDefs.forEach((def) => {
         const lvlMet = this.state.lvl >= def.minLvl;
         const preReqMet = !def.preReq || this.state.completedQuests.includes(def.preReq);
@@ -9062,19 +9088,24 @@
               if (typeof UI !== "undefined" && UI.updateQuestTracker) UI.updateQuestTracker();
             }
             if (newQuest.progress >= newQuest.max && newQuest.max > 0) {
-              const idx = this.state.activeQuests.findIndex((q) => q.id === def.id);
-              if (idx !== -1) this.completeQuest(idx);
+              neuErledigt.push(newQuest);
             }
           }
         }
       });
+      for (const q of neuErledigt) {
+        const idx = this.state.activeQuests.indexOf(q);
+        if (idx !== -1) this.completeQuest(idx);
+      }
     },
     updateQuestProgress: function(type, target, value = 1) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
-      if (!this.state || !this.state.activeQuests) return;
+      if (!this.state || !Array.isArray(this.state.activeQuests)) return;
       let updated = false;
-      for (let i = this.state.activeQuests.length - 1; i >= 0; i--) {
-        const q = this.state.activeQuests[i];
+      const snapshot = this.state.activeQuests.slice();
+      const zuBeenden = [];
+      for (const q of snapshot) {
+        if (!q || Array.isArray(this.state.completedQuests) && this.state.completedQuests.includes(q.id)) continue;
         const def = this.questDefs.find((d) => d.id === q.id);
         if (!def) continue;
         let match = false;
@@ -9092,7 +9123,11 @@
           q.progress += value;
           updated = true;
         }
-        if (q.progress >= q.max) this.completeQuest(i);
+        if (q.max > 0 && q.progress >= q.max) zuBeenden.push(q);
+      }
+      for (const q of zuBeenden) {
+        const idx = this.state.activeQuests.indexOf(q);
+        if (idx !== -1) this.completeQuest(idx);
       }
       this.checkNewQuests();
       if (updated && typeof UI !== "undefined") {
@@ -9102,41 +9137,55 @@
     },
     completeQuest: function(index) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state || !Array.isArray(this.state.activeQuests)) return;
       const q = this.state.activeQuests[index];
-      const def = this.questDefs.find((d) => d.id === q.id);
-      if (def) {
-        if (def.reward) {
-          if (def.reward.xp) this.gainExp(def.reward.xp);
-          if (def.reward.caps) this.state.caps += def.reward.caps;
-          if (def.reward.items) def.reward.items.forEach((item) => {
-            if (typeof Game.addItem === "function") Game.addItem(item.id, item.c || 1);
-          });
-        }
+      if (!q) return;
+      if (!Array.isArray(this.state.completedQuests)) this.state.completedQuests = [];
+      if (this.state.completedQuests.includes(q.id)) {
+        this.state.activeQuests.splice(index, 1);
+        return;
+      }
+      if (!this._completingQuestIds) this._completingQuestIds = /* @__PURE__ */ new Set();
+      if (this._completingQuestIds.has(q.id)) return;
+      this._completingQuestIds.add(q.id);
+      try {
+        this.state.activeQuests.splice(index, 1);
         this.state.completedQuests.push(q.id);
-        if (typeof UI !== "undefined" && UI.showQuestComplete) UI.showQuestComplete(def);
-      }
-      if (this.state.trackedQuestId === q.id) {
-        this.state.trackedQuestId = null;
-        if (typeof Navigation !== "undefined" && Navigation.zielAusQuest && Navigation.stand) {
-          const alt = Navigation.zielAusQuest(q.id);
-          const akt = Navigation.stand();
-          if (alt && akt && akt.x === alt.x && akt.y === alt.y) Navigation.loeschen();
+        const def = this.questDefs.find((d) => d.id === q.id);
+        if (def) {
+          if (def.reward) {
+            if (def.reward.xp) this.gainExp(def.reward.xp);
+            if (def.reward.caps) this.state.caps += def.reward.caps;
+            if (def.reward.items) def.reward.items.forEach((item) => {
+              if (typeof Game.addItem === "function") Game.addItem(item.id, item.c || 1);
+            });
+          }
+          if (typeof UI !== "undefined" && UI.showQuestComplete) UI.showQuestComplete(def);
         }
-      }
-      this.state.activeQuests.splice(index, 1);
-      if (!this.state.trackedQuestId && this.state.activeQuests.length > 0) {
-        this.state.trackedQuestId = this.state.activeQuests[0].id;
-        if (typeof Navigation !== "undefined" && Navigation.zielAusQuest && !Navigation.stand()) {
-          const neu = Navigation.zielAusQuest(this.state.trackedQuestId);
-          if (neu) {
-            Navigation.setzen(neu.x, neu.y);
-            Navigation.aktualisiere();
+        if (this.state.trackedQuestId === q.id) {
+          this.state.trackedQuestId = null;
+          if (typeof Navigation !== "undefined" && Navigation.zielAusQuest && Navigation.stand) {
+            const alt = Navigation.zielAusQuest(q.id);
+            const akt = Navigation.stand();
+            if (alt && akt && akt.x === alt.x && akt.y === alt.y) Navigation.loeschen();
           }
         }
+        if (!this.state.trackedQuestId && this.state.activeQuests.length > 0) {
+          this.state.trackedQuestId = this.state.activeQuests[0].id;
+          if (typeof Navigation !== "undefined" && Navigation.zielAusQuest && !Navigation.stand()) {
+            const neu = Navigation.zielAusQuest(this.state.trackedQuestId);
+            if (neu) {
+              Navigation.setzen(neu.x, neu.y);
+              Navigation.aktualisiere();
+            }
+          }
+        }
+        this.saveGame(true);
+        this.checkNewQuests();
+        if (typeof UI !== "undefined" && UI.updateQuestTracker) UI.updateQuestTracker();
+      } finally {
+        this._completingQuestIds.delete(q.id);
       }
-      this.saveGame(true);
-      this.checkNewQuests();
-      if (typeof UI !== "undefined" && UI.updateQuestTracker) UI.updateQuestTracker();
     },
     checkShopRestock: function() {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -9669,6 +9718,7 @@
     enterCity: function() {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
       this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
+      if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", "city", 1);
       if (typeof UI !== "undefined" && typeof UI.enterCityCinematic === "function") {
         UI.enterCityCinematic(() => {
           this.state.view = "city";
@@ -9949,6 +9999,7 @@
       return Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
     },
     spawnParticle: function(x, y, type, count = 5) {
+      if (typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("particles")) return;
       const ts = this.TILE;
       const px = x * ts + ts / 2;
       const py = y * ts + ts / 2;
@@ -10626,6 +10677,10 @@
         if (tile.t === "M") this.drawMonster(ctx, tile.x, tile.y, time);
         if (tile.t === "W") this.drawWanderer(ctx, tile.x, tile.y, time);
       });
+      const campImSektor = this.state.camp && this.state.camp.sector && this.state.camp.sector.x === this.state.sector.x && this.state.camp.sector.y === this.state.sector.y;
+      if (campImSektor) {
+        drawCampTile(ctx, this.TILE, this.state.camp.x, this.state.camp.y, time);
+      }
       this.drawRadClouds(ctx, time);
       this.drawPlayer(ctx);
       this.drawOtherPlayers(ctx);
@@ -10643,39 +10698,44 @@
       const zn = this.state.zone || "";
       if (zn.includes("Glühende")) wType = "radstorm";
       else if (zn.includes("Sümpfe")) wType = "rain";
-      const spawnRate = wType === "radstorm" ? 3 : wType === "rain" ? 4 : 1;
-      for (let i = 0; i < spawnRate; i++) {
-        if (Math.random() < 0.6) {
-          this.weatherParticles.push({
-            x: this.camera.x + Math.random() * viewW,
-            y: this.camera.y - 20,
-            vx: wType === "radstorm" ? Math.random() * 4 + 4 : Math.random() - 0.5,
-            vy: wType === "rain" ? Math.random() * 5 + 10 : wType === "radstorm" ? Math.random() * 2 + 1 : Math.random() * 1.5 + 0.5,
-            size: wType === "rain" ? 1.5 : wType === "radstorm" ? 2.5 : 1.5,
-            life: 1,
-            type: wType
-          });
+      const particlesOn = !(typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("particles"));
+      if (!particlesOn) {
+        this.weatherParticles = [];
+      } else {
+        const spawnRate = wType === "radstorm" ? 3 : wType === "rain" ? 4 : 1;
+        for (let i = 0; i < spawnRate; i++) {
+          if (Math.random() < 0.6) {
+            this.weatherParticles.push({
+              x: this.camera.x + Math.random() * viewW,
+              y: this.camera.y - 20,
+              vx: wType === "radstorm" ? Math.random() * 4 + 4 : Math.random() - 0.5,
+              vy: wType === "rain" ? Math.random() * 5 + 10 : wType === "radstorm" ? Math.random() * 2 + 1 : Math.random() * 1.5 + 0.5,
+              size: wType === "rain" ? 1.5 : wType === "radstorm" ? 2.5 : 1.5,
+              life: 1,
+              type: wType
+            });
+          }
         }
-      }
-      for (let i = this.weatherParticles.length - 1; i >= 0; i--) {
-        let p = this.weatherParticles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        if (p.type === "ash") {
-          p.x += Math.sin(time / 1e3 + p.y / 100) * 0.5;
-          ctx.fillStyle = `rgba(200, 200, 200, ${p.life * 0.5})`;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (p.type === "radstorm") {
-          ctx.fillStyle = `rgba(57, 255, 20, ${p.life * 0.8})`;
-          ctx.fillRect(p.x, p.y, p.size * 3, p.size / 2);
-        } else if (p.type === "rain") {
-          ctx.fillStyle = `rgba(100, 200, 255, ${p.life * 0.6})`;
-          ctx.fillRect(p.x, p.y, 1, p.size * 5);
-        }
-        if (p.y > this.camera.y + viewH || p.x > this.camera.x + viewW || p.x < this.camera.x) {
-          this.weatherParticles.splice(i, 1);
+        for (let i = this.weatherParticles.length - 1; i >= 0; i--) {
+          let p = this.weatherParticles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.type === "ash") {
+            p.x += Math.sin(time / 1e3 + p.y / 100) * 0.5;
+            ctx.fillStyle = `rgba(200, 200, 200, ${p.life * 0.5})`;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.type === "radstorm") {
+            ctx.fillStyle = `rgba(57, 255, 20, ${p.life * 0.8})`;
+            ctx.fillRect(p.x, p.y, p.size * 3, p.size / 2);
+          } else if (p.type === "rain") {
+            ctx.fillStyle = `rgba(100, 200, 255, ${p.life * 0.6})`;
+            ctx.fillRect(p.x, p.y, 1, p.size * 5);
+          }
+          if (p.y > this.camera.y + viewH || p.x > this.camera.x + viewW || p.x < this.camera.x) {
+            this.weatherParticles.splice(i, 1);
+          }
         }
       }
       ctx.restore();
@@ -10686,10 +10746,13 @@
       }
       const cycleLength = 10 * 60 * 1e3;
       const timePhase = (time + 6e4) % cycleLength / cycleLength;
+      const lightingOn = !(typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("dayNightLighting"));
       let darkness = 0;
-      if (timePhase < 0.25 || timePhase > 0.75) darkness = 0.85;
-      else if (timePhase < 0.35) darkness = 0.85 - (timePhase - 0.25) / 0.1 * 0.85;
-      else if (timePhase > 0.65) darkness = (timePhase - 0.65) / 0.1 * 0.85;
+      if (lightingOn) {
+        if (timePhase < 0.25 || timePhase > 0.75) darkness = 0.85;
+        else if (timePhase < 0.35) darkness = 0.85 - (timePhase - 0.25) / 0.1 * 0.85;
+        else if (timePhase > 0.65) darkness = (timePhase - 0.65) / 0.1 * 0.85;
+      }
       if (darkness > 0) {
         ctx.save();
         const screenPx = this.state.player.x * this.TILE + this.TILE / 2 - this.camera.x;
@@ -10739,6 +10802,20 @@
           }
         }
       }
+      if (campImSektor && this.state.camp) {
+        const scx = this.state.camp.x * this.TILE + this.TILE / 2 - this.camera.x;
+        const scy = this.state.camp.y * this.TILE + this.TILE / 2 - this.camera.y;
+        if (scx >= -20 && scx <= viewW + 20 && scy >= -20 && scy <= viewH + 20) {
+          ctx.save();
+          ctx.font = "bold 14px VT323, monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#fde047";
+          ctx.shadowColor = "#000";
+          ctx.shadowBlur = 6;
+          ctx.fillText("⛺ LAGER", scx, scy - 16);
+          ctx.restore();
+        }
+      }
       ctx.fillStyle = "rgba(0, 255, 0, 0.02)";
       for (let i = 0; i < viewH; i += 4) {
         ctx.fillRect(0, i, viewW, 1);
@@ -10750,7 +10827,8 @@
       ctx.font = "bold 14px VT323, monospace";
       ctx.textAlign = "right";
       ctx.fillText(`LOKALE ZEIT: ${hours}:${mins}`, viewW - 15, 25);
-      if (this.state && this.state.trackedQuestId && this.state.view === "map" && !this.state.inDialog) {
+      const domMissionHud = typeof document !== "undefined" ? document.getElementById("hud-mission-tracker") : null;
+      if (!domMissionHud && this.state && this.state.trackedQuestId && this.state.view === "map" && !this.state.inDialog) {
         const qId = this.state.trackedQuestId;
         let qData = null;
         if (Array.isArray(this.state.activeQuests)) qData = this.state.activeQuests.find((q) => q.id === qId);
@@ -10775,19 +10853,19 @@
             prog = `[${qData ? qData.progress || 0 : 0}/${qData ? qData.max || 1 : 1}]`;
           }
           const txt = `📌 MISSION: ${title.toUpperCase()} ${prog}`;
-          ctx.font = "bold 13px VT323, monospace";
+          ctx.font = "bold 16px VT323, monospace";
           const tw = ctx.measureText(txt).width;
           const bx = 15;
-          const by = 80;
-          ctx.fillStyle = "rgba(0, 0, 0, 0.8)";
-          ctx.fillRect(bx, by, tw + 30, 26);
+          const by = 104;
+          ctx.fillStyle = "rgba(0, 0, 0, 0.88)";
+          ctx.fillRect(bx, by, tw + 24, 28);
           ctx.strokeStyle = "#facc15";
           ctx.lineWidth = 2;
-          ctx.strokeRect(bx, by, tw + 30, 26);
+          ctx.strokeRect(bx, by, tw + 24, 28);
           ctx.fillStyle = "#facc15";
           ctx.textAlign = "left";
           ctx.textBaseline = "middle";
-          ctx.fillText(txt, bx + 15, by + 14);
+          ctx.fillText(txt, bx + 12, by + 14);
         }
       }
     },
@@ -10943,6 +11021,39 @@
       }
     }
   });
+  function drawCampTile(ctx, ts, x, y, time) {
+    const px = x * ts + ts / 2;
+    const py = y * ts + ts / 2;
+    const glow = 0.65 + Math.sin(time / 220) * 0.25;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+    ctx.beginPath();
+    ctx.ellipse(0, ts * 0.25, ts * 0.48, ts * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#4d7c0f";
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -ts * 0.42);
+    ctx.lineTo(ts * 0.42, ts * 0.28);
+    ctx.lineTo(-ts * 0.42, ts * 0.28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#090f05";
+    ctx.beginPath();
+    ctx.moveTo(0, -ts * 0.08);
+    ctx.lineTo(ts * 0.14, ts * 0.28);
+    ctx.lineTo(-ts * 0.14, ts * 0.28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = `rgba(255, 165, 0, ${glow})`;
+    ctx.beginPath();
+    ctx.arc(ts * 0.42, ts * 0.26, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   // src/game/game_world_gen.js
   var WorldGen2 = window.WorldGen = {
@@ -12559,6 +12670,7 @@
   window.Combat = {
     enemy: null,
     turn: "player",
+    ended: false,
     logData: [],
     selectedPart: 1,
     bodyParts: [
@@ -12598,6 +12710,7 @@
       Game.state.view = "combat";
       this.logData = [];
       this.turn = "player";
+      this.ended = false;
       this.selectedPart = 1;
       this.log(`Kampf gestartet gegen: ${this.enemy.name}`, "text-yellow-400 blink-red");
       UI.switchView("combat").then(() => {
@@ -12642,11 +12755,14 @@
     },
     confirmSelection: function() {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
-      if (this.turn === "player") {
+      if (!this.ended && this.turn === "player") {
         this.playerAttack();
       }
     },
     triggerFeedback: function(type, value) {
+      if (typeof window !== "undefined" && window.PipAudio) {
+        window.PipAudio.play(type === "crit" ? "crit" : type === "hit" ? "hit" : type === "damage" ? "damage" : "miss");
+      }
       const layer = document.getElementById("combat-feedback-layer");
       if (!layer) return;
       const el = document.createElement("div");
@@ -12722,9 +12838,12 @@
       if (!isRanged) chance += 20;
       return Math.min(95, Math.floor(chance));
     },
-    playerAttack: function() {
+    playerAttack: function(partIdx) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
-      if (this.turn !== "player") return;
+      if (this.ended || !this.enemy || this.enemy.hp <= 0 || this.enemy._defeated || this.turn !== "player") return;
+      if (Number.isInteger(partIdx) && partIdx >= 0 && partIdx < this.bodyParts.length) {
+        this.selectedPart = partIdx;
+      }
       const partIndex = this.selectedPart;
       const part = this.bodyParts[partIndex];
       const hitChance = this.calculateHitChance(partIndex);
@@ -12870,6 +12989,12 @@
     },
     win: function() {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (this.ended || !this.enemy || this.enemy._defeated) return;
+      this.ended = true;
+      this.turn = "ended";
+      this.enemy._defeated = true;
+      const wasLegendary = Boolean(this.enemy && this.enemy.isLegendary);
+      let triggerLegendaryDice = false;
       try {
         this.repairState();
         const enemyName = this.enemy && this.enemy.name ? String(this.enemy.name) : "Kreatur";
@@ -12921,26 +13046,51 @@
           if (isNaN(Game.state.kills)) Game.state.kills = 0;
           Game.state.kills++;
         }
+        if (wasLegendary && typeof UI !== "undefined" && typeof UI.startMinigame === "function") {
+          const luc = typeof Game !== "undefined" && typeof Game.getStat === "function" ? Game.getStat("LUC") || 5 : 5;
+          const chance = Math.min(0.65, 0.4 + Math.max(0, luc - 5) * 0.03);
+          if (Math.random() < chance) {
+            triggerLegendaryDice = true;
+            this.log("★ LEGENDÄRE BEUTE-CHANCE! Würfle um starken Loot!", "text-yellow-400 font-bold animate-pulse");
+            if (typeof UI.log === "function") {
+              UI.log("★ LEGENDÄRE BEUTE-CHANCE! Würfle um starken Loot!", "text-yellow-400 font-bold animate-pulse");
+            }
+          }
+        }
         if (typeof Game.saveGame === "function") Game.saveGame();
+        if (typeof this.render === "function") this.render();
       } catch (err) {
         console.error("Combat Win Error gesichert:", err);
         this.log("Systemfehler behoben.", "text-gray-500");
       } finally {
         setTimeout(() => {
           if (Game.state) Game.state.enemy = null;
-          if (typeof UI.switchView === "function") UI.switchView("map");
+          this.enemy = null;
+          this.ended = false;
+          if (triggerLegendaryDice && typeof UI !== "undefined" && typeof UI.startMinigame === "function") {
+            UI.startMinigame("dice", () => {
+              if (typeof UI.switchView === "function") UI.switchView("map");
+            });
+          } else if (typeof UI !== "undefined" && typeof UI.switchView === "function") {
+            UI.switchView("map");
+          }
         }, 1500);
       }
     },
     flee: function() {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (this.ended || !this.enemy || this.turn !== "player") return;
       this.repairState();
       if (Math.random() < 0.5) {
+        this.ended = true;
+        this.turn = "ended";
         this.log("Flucht gelungen!", "text-green-400");
         this.triggerFeedback("dodge");
         setTimeout(() => {
-          Game.state.enemy = null;
-          UI.switchView("map");
+          if (Game.state) Game.state.enemy = null;
+          this.enemy = null;
+          this.ended = false;
+          if (typeof UI.switchView === "function") UI.switchView("map");
         }, 800);
       } else {
         this.log("Flucht fehlgeschlagen!", "text-red-500");
@@ -13104,7 +13254,7 @@
       footerArea.appendChild(logArea);
       const btnRow = document.createElement("div");
       btnRow.className = "flex p-3 gap-3";
-      if (Combat.turn === "player") {
+      if (Combat.turn === "player" && !Combat.ended) {
         btnRow.innerHTML = `
                 <button onclick="Combat.confirmSelection()" class="flex-grow action-button py-4 text-3xl font-bold border-2 border-yellow-500 text-yellow-500 bg-yellow-900/20 hover:bg-yellow-500 hover:text-black shadow-[0_0_15px_rgba(255,200,0,0.2)] tracking-[0.2em] relative overflow-hidden group font-vt323 transition-all">
                     FEUER
@@ -14139,6 +14289,36 @@
           ctx.shadowBlur = 0;
         }
       });
+      if (Game.state.camp && Game.state.camp.sector) {
+        const mapW = Game.MAP_W || 50;
+        const mapH = Game.MAP_H || 50;
+        const campX = Number.isFinite(Number(Game.state.camp.x)) ? Number(Game.state.camp.x) : mapW / 2;
+        const campY = Number.isFinite(Number(Game.state.camp.y)) ? Number(Game.state.camp.y) : mapH / 2;
+        const cx = (Game.state.camp.sector.x * mapW + campX + 0.5) * s + ox;
+        const cy = (Game.state.camp.sector.y * mapH + campY + 0.5) * s + oy;
+        if (cx > -50 && cx < rect.width + 50 && cy > -50 && cy < rect.height + 50) {
+          const campPulse = 8 + Math.sin(Date.now() / 260) * 2.5;
+          ctx.fillStyle = "rgba(250, 204, 21, 0.22)";
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.max(7, campPulse * (s / 3)), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.font = `bold ${Math.max(12, 16 * (s / 3))}px VT323, monospace`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.shadowColor = "black";
+          ctx.shadowBlur = 5;
+          ctx.fillStyle = "#fde047";
+          ctx.fillText("⛺", cx, cy);
+          if (s >= 2) {
+            ctx.font = `bold ${Math.max(10, 11 * (s / 3))}px VT323, monospace`;
+            ctx.fillText("LAGER", cx, cy + Math.max(12, 14 * (s / 3)));
+          }
+          ctx.shadowBlur = 0;
+        }
+      }
       this.drawCompass(ctx, rect.width, rect.height);
       this.updateLocationText();
       if (Game.state.view === "worldmap") requestAnimationFrame(() => this.renderWorldMap());
@@ -14214,6 +14394,9 @@
             const info = Navigation.richtung ? Navigation.richtung() : null;
             txt += info ? ` // ZIEL [${ziel.x}, ${ziel.y}] (${info.himmel} · ${info.felder} FELDER)` : ` // ZIEL [${ziel.x}, ${ziel.y}]`;
           }
+        }
+        if (Game.state.camp && Game.state.camp.sector) {
+          txt += ` // ⛺ LAGER [${Game.state.camp.sector.x}, ${Game.state.camp.sector.y}]`;
         }
         el.innerText = txt;
         this._lastLocUpdate = Date.now();
@@ -14406,7 +14589,7 @@
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
       const header = document.createElement("div");
-      header.className = "pip-header text-left";
+      header.className = "pip-header text-left city-header-art";
       header.innerHTML = `
             <div class="flex justify-between items-start gap-3">
                 <div class="min-w-0">
@@ -14480,15 +14663,6 @@
         sub: "Zerlegen & Bauen",
         onClick: () => {
           if (UI.renderCrafting) UI.renderCrafting();
-        }
-      }));
-      grid.appendChild(createCard({
-        type: "gamble",
-        icon: "🎲",
-        label: "GLÜCKSSPIEL",
-        sub: "Wasteland Gamble",
-        onClick: () => {
-          if (UI.startMinigame) UI.startMinigame("dice");
         }
       }));
       wrapper.appendChild(grid);
@@ -15029,6 +15203,7 @@
         let icon = isDone ? "✔" : isLocked ? "🔒" : "◉";
         let pct = 0;
         let detailHtml = "";
+        const navZiel = activeData && typeof Navigation !== "undefined" && typeof Navigation.zielAusQuest === "function" ? Navigation.zielAusQuest(def.id) : null;
         if (activeData) {
           pct = Math.min(100, Math.floor(activeData.progress / activeData.max * 100));
           if (def.type === "collect_multi") {
@@ -15080,6 +15255,7 @@
                             <span>${pct}%</span>
                         </div>
                         ${detailHtml}
+                        ${navZiel ? `<div class="mt-2 text-xs font-mono text-cyan-300 flex items-center gap-1">🧭 ZIELSETZUNG: [${navZiel.x}, ${navZiel.y}]${def.navTarget === "city" ? " (STADT)" : ""}</div>` : ""}
                         <div class="mt-3 text-xs text-yellow-500 font-bold border-t border-dashed border-gray-700 pt-2 flex items-center gap-2">
                             <span>BELOHNUNG:</span>
                             ${def.reward?.caps ? '<span class="text-yellow-300">' + def.reward.caps + " KK</span>" : ""}
@@ -15581,7 +15757,8 @@
             dismissed = "";
             if (popup) popup.hidden = true;
           } else if (popup && popupText) {
-            const safe = Game.state.view === "map" && !Game.state.inDialog;
+            const popupsErlaubt = !window.PipSettings || window.PipSettings.get("socialPopups");
+            const safe = popupsErlaubt && Game.state.view === "map" && !Game.state.inDialog;
             popup.hidden = !safe || dismissed === currentSignature;
             const parts2 = [];
             if (requests.length) parts2.push(`${requests.length} Freundschaftsanfrage${requests.length === 1 ? "" : "n"}`);
@@ -15934,8 +16111,8 @@
         if (campDeployed) {
           if (inCampSector) {
             campBtn.classList.remove("hidden");
-            campBtn.className = "absolute top-4 left-4 flex flex-col items-center justify-center p-2 rounded-lg border-2 z-20 shadow-[0_0_15px_#ffd700] cursor-pointer bg-black/80 animate-pulse border-yellow-400 text-yellow-400";
-            campBtn.innerHTML = '<span class="text-2xl">⛺</span><span class="text-xs font-bold">LAGER</span>';
+            campBtn.className = "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_15px_rgba(250,204,21,0.5)] cursor-pointer bg-black/90 animate-pulse border-yellow-400 text-yellow-400";
+            campBtn.innerHTML = '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">LAGER</span>';
             campBtn.onclick = () => UI.switchView("camp");
           } else {
             campBtn.classList.add("hidden");
@@ -15943,14 +16120,15 @@
         } else {
           if (hasKit) {
             campBtn.classList.remove("hidden");
-            campBtn.className = "absolute top-4 left-4 flex flex-col items-center justify-center p-2 rounded-lg border-2 z-20 shadow-[0_0_10px_#39ff14] cursor-pointer bg-black/80 border-green-500 text-green-500 hover:bg-green-900 transition-colors";
-            campBtn.innerHTML = '<span class="text-2xl">⛺</span><span class="text-xs font-bold">BAUEN</span>';
+            campBtn.className = "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_10px_rgba(57,255,20,0.4)] cursor-pointer bg-black/90 border-green-500 text-green-500 hover:bg-green-900 transition-colors";
+            campBtn.innerHTML = '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">BAUEN</span>';
             campBtn.onclick = () => Game.deployCamp();
           } else {
             campBtn.classList.add("hidden");
           }
         }
       }
+      if (typeof this.updateQuestTracker === "function") this.updateQuestTracker();
       let hasAlert = false;
       if (this.els.btnChar) {
         if (hasPoints) {
@@ -16043,10 +16221,13 @@
                             <span data-nav-text class="text-[11px] font-bold text-[#39ff14] tracking-wider leading-none whitespace-nowrap"></span>
                         </button>
                     </div>
-                    <button id="btn-camp-overlay" class="hidden absolute top-4 left-4 bg-black/80 border-2 border-green-500 text-green-500 p-2 rounded-lg hover:bg-green-900 transition-all z-20 shadow-[0_0_15px_#39ff14] cursor-pointer flex flex-col items-center">
-                        <span class="text-2xl">⛺</span>
-                        <span class="text-xs font-bold">BAUEN</span>
-                    </button>
+                    <div class="absolute top-3 left-3 flex flex-col items-start gap-2 z-20 pointer-events-none max-w-[calc(100vw-1.5rem)]">
+                        <button id="btn-camp-overlay" type="button" class="hidden pointer-events-auto bg-black/90 border-2 border-green-500 text-green-500 px-2.5 py-1.5 hover:bg-green-900 transition-all shadow-[0_0_15px_rgba(57,255,20,0.4)] cursor-pointer flex flex-col items-center">
+                            <span class="text-xl leading-none">⛺</span>
+                            <span class="text-xs font-bold leading-tight">BAUEN</span>
+                        </button>
+                        <button id="hud-mission-tracker" type="button" class="hidden" onclick="UI.toggleView('quests')" title="Missionen öffnen"></button>
+                    </div>
                 </div>`;
         Game.state.view = name;
         if (Game.state) Game.state.inDialog = false;
@@ -16763,6 +16944,7 @@
     },
     triggerVatsAttack: function(index, chance) {
       if (this._isAttacking) return;
+      if (typeof Combat !== "undefined" && (Combat.ended || !Combat.enemy || Combat.enemy.hp <= 0 || Combat.turn !== "player")) return;
       this._isAttacking = true;
       const nameEl = document.getElementById("enemy-name");
       const box = nameEl ? nameEl.closest(".bg-black") || nameEl.parentElement : null;
@@ -16836,8 +17018,8 @@
         title = "SCHLOSS KNACKEN";
         text = "Bewege die Maus (links/rechts), um den Dietrich zu platzieren.<br>Drücke LEERTASTE oder 'DREHEN', um das Schloss zu testen.<br><span class='text-yellow-500'>Dietrich kann bei zu viel Druck abbrechen!</span>";
       } else if (type === "dice") {
-        title = "WASTELAND GAMBLE";
-        text = "Würfle eine hohe Augenzahl!<br>Dein Glück (LUC) Attribut gibt einen Bonus auf das Ergebnis.";
+        title = "LEGENDÄRE BEUTE-CHANCE";
+        text = "Ein legendäres Monster hat das Würfelspiel freigeschaltet!<br>Würfle eine hohe Augenzahl für starken Loot.<br>Dein Glück (LUC) Attribut gibt einen Bonus auf das Ergebnis.";
       } else if (type === "defusal") {
         title = "BOMBE ENTSCHÄRFEN";
         text = "Reaktionstest: Drücke 'CUT WIRE', genau wenn der weiße Balken über dem grünen Bereich ist.<br>Du musst 3 Kabel trennen.<br><span class='text-red-500 animate-pulse'>WARNUNG: Bei Fehler explodiert die Bombe (Schaden + Strahlung)!</span>";
@@ -17288,7 +17470,44 @@
       document.addEventListener("keydown", this._activeEscHandler);
     },
     updateQuestTracker: function() {
-      return;
+      const el = document.getElementById("hud-mission-tracker");
+      if (!el) return;
+      if (!Game || !Game.state || !Game.state.trackedQuestId || Game.state.view !== "map" || Game.state.inDialog) {
+        el.classList.add("hidden");
+        el.textContent = "";
+        return;
+      }
+      const qId = Game.state.trackedQuestId;
+      let qData = null;
+      if (Array.isArray(Game.state.activeQuests)) qData = Game.state.activeQuests.find((q) => q.id === qId);
+      else if (Game.state.activeQuests) qData = Game.state.activeQuests[qId];
+      let def = null;
+      if (Game.questDefs) {
+        if (Array.isArray(Game.questDefs)) def = Game.questDefs.find((d) => d.id === qId);
+        else def = Game.questDefs[qId];
+      }
+      if (!qData && !def) {
+        el.classList.add("hidden");
+        el.textContent = "";
+        return;
+      }
+      const title = def ? def.title : "Unbekannt";
+      let prog = "";
+      if (def && def.type === "collect_multi") {
+        let td = 0;
+        const tr = def.reqItems ? Object.keys(def.reqItems).length : 1;
+        if (def.reqItems) {
+          Object.entries(def.reqItems).forEach(([id7, amt]) => {
+            const inInv = (Game.state.inventory || []).filter((i) => i.id === id7).reduce((s, i) => s + i.count, 0);
+            if (inInv >= amt) td++;
+          });
+        }
+        prog = `[${td}/${tr}]`;
+      } else {
+        prog = `[${qData ? qData.progress || 0 : 0}/${qData ? qData.max || 1 : 1}]`;
+      }
+      el.textContent = `📌 MISSION: ${title.toUpperCase()} ${prog}`;
+      el.classList.remove("hidden");
     },
     showConfirm: function(title, htmlContent, onConfirm) {
       if (Game.state) Game.state.inDialog = true;
@@ -17496,6 +17715,13 @@
       };
     },
     showQuestComplete: function(questDef) {
+      if (!questDef) return;
+      if (typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("questBanners")) return;
+      const qid = questDef.id || questDef.title || "";
+      const now = Date.now();
+      if (!this._shownQuestBanners) this._shownQuestBanners = /* @__PURE__ */ new Map();
+      const lastShown = this._shownQuestBanners.get(qid);
+      if (lastShown && now - lastShown < 4e3) return;
       let container = document.getElementById("hud-quest-overlay");
       if (!container) {
         const view = document.getElementById("game-screen");
@@ -17505,7 +17731,11 @@
         container.className = "fixed top-24 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none z-[100] w-full max-w-sm";
         view.appendChild(container);
       }
+      if (qid && container.querySelector(`[data-quest-complete="${qid}"]`)) return;
+      if (qid) this._shownQuestBanners.set(qid, now);
+      if (typeof window !== "undefined" && window.PipAudio) window.PipAudio.play("quest");
       const msg = document.createElement("div");
+      if (qid) msg.setAttribute("data-quest-complete", qid);
       msg.className = "w-full bg-black/95 border-2 border-yellow-400 p-4 shadow-[0_0_30px_rgba(255,215,0,0.6)] mb-4 text-center transform transition-all duration-700 scale-0 opacity-0";
       let rewardItems = "";
       if (questDef.reward?.items) {
@@ -18014,7 +18244,9 @@
       spielstand.inDialog = true;
       if (typeof this.stopJoystick === "function") this.stopJoystick();
       if (typeof UI.log === "function") UI.log("Das schwere Vault-Tor knirscht...", "text-yellow-400");
-      const reduziert = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (typeof window !== "undefined" && window.PipAudio) window.PipAudio.play("gate");
+      const animAus = typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("animations");
+      const reduziert = animAus || typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (reduziert) {
         this._showVaultMenuInternal();
         return true;
@@ -18079,54 +18311,55 @@
       box.appendChild(leaveBtn);
       overlay.appendChild(box);
     },
+    _cancelCityCinematic: function() {
+      if (this._cityTimer) clearTimeout(this._cityTimer);
+      this._cityTimer = null;
+      const layer = document.getElementById("city-anim-layer");
+      if (layer) layer.remove();
+    },
     enterCityCinematic: function(onComplete) {
-      if (Game.state) Game.state.inDialog = true;
-      if (typeof UI !== "undefined" && UI.log) UI.log("Die rostigen Tore öffnen sich...", "text-yellow-400 font-bold");
+      if (!Game || !Game.state || document.getElementById("city-anim-layer")) return false;
+      const spielstand = Game.state;
+      spielstand.inDialog = true;
+      if (typeof this.stopJoystick === "function") this.stopJoystick();
+      if (typeof UI !== "undefined" && UI.log) UI.log("Die rostigen Tore von Rusty Springs öffnen sich...", "text-yellow-400 font-bold");
+      if (typeof window !== "undefined" && window.PipAudio) window.PipAudio.play("gate");
+      const animAus = typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("animations");
+      const reduziert = animAus || typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduziert) {
+        spielstand.inDialog = false;
+        if (typeof onComplete === "function") onComplete();
+        return true;
+      }
       const animLayer = document.createElement("div");
       animLayer.id = "city-anim-layer";
-      animLayer.className = "fixed inset-0 z-[3000] bg-black overflow-hidden transition-opacity duration-1000 pointer-events-auto flex items-center justify-center";
+      animLayer.className = "city-cinematic";
+      animLayer.setAttribute("role", "dialog");
+      animLayer.setAttribute("aria-label", "Das Tor von Rusty Springs öffnet sich");
       animLayer.innerHTML = `
-            <div id="rs-door-left" class="absolute top-0 bottom-0 left-0 w-1/2 bg-[repeating-linear-gradient(90deg,#3e2723,#3e2723_10px,#2d1a11_10px,#2d1a11_20px)] border-r-[12px] border-[#1a110b] transition-transform duration-[2500ms] ease-in-out flex items-center justify-end overflow-hidden shadow-[10px_0_30px_rgba(0,0,0,0.8)] z-10">
-                <div class="absolute w-full h-12 bg-[repeating-linear-gradient(45deg,#000,#000_20px,#eab308_20px,#eab308_40px)] opacity-60 top-1/4"></div>
-                <div class="absolute w-full h-12 bg-[repeating-linear-gradient(-45deg,#000,#000_20px,#eab308_20px,#eab308_40px)] opacity-60 bottom-1/4"></div>
-            </div>
-            <div id="rs-door-right" class="absolute top-0 bottom-0 right-0 w-1/2 bg-[repeating-linear-gradient(90deg,#3e2723,#3e2723_10px,#2d1a11_10px,#2d1a11_20px)] border-l-[12px] border-[#1a110b] transition-transform duration-[2500ms] ease-in-out flex items-center justify-start overflow-hidden shadow-[-10px_0_30px_rgba(0,0,0,0.8)] z-10">
-                <div class="absolute w-full h-12 bg-[repeating-linear-gradient(45deg,#000,#000_20px,#eab308_20px,#eab308_40px)] opacity-60 top-1/4"></div>
-                <div class="absolute w-full h-12 bg-[repeating-linear-gradient(-45deg,#000,#000_20px,#eab308_20px,#eab308_40px)] opacity-60 bottom-1/4"></div>
-            </div>
-            <div id="rs-sign" class="absolute z-20 flex flex-col items-center transition-opacity duration-700">
-                <div class="bg-[#1a110b] border-8 border-[#3e2723] p-6 shadow-[0_0_40px_rgba(0,0,0,0.9)] rounded-lg relative overflow-hidden">
-                    <div class="absolute inset-0 bg-[repeating-linear-gradient(0deg,transparent,transparent_2px,rgba(0,0,0,0.2)_2px,rgba(0,0,0,0.2)_4px)] pointer-events-none"></div>
-                    <h1 class="text-4xl md:text-6xl font-bold text-orange-500 tracking-[0.2em] font-mono drop-shadow-[0_0_15px_rgba(255,165,0,0.9)] animate-pulse">RUSTY SPRINGS</h1>
-                    <div class="text-cyan-400 text-center tracking-[0.6em] text-xs md:text-sm mt-3 animate-pulse drop-shadow-[0_0_10px_rgba(0,255,255,0.9)]">EST. 2077 // TRADE HUB</div>
-                </div>
-            </div>
-            <div id="rs-flash" class="absolute inset-0 bg-yellow-600 opacity-0 transition-opacity duration-500 pointer-events-none z-30 mix-blend-overlay"></div>
+            <div class="city-cinematic-street" aria-hidden="true"></div>
+            <div class="city-cinematic-vignette" aria-hidden="true"></div>
+            <div class="city-cinematic-door-left" aria-hidden="true"></div>
+            <div class="city-cinematic-door-right" aria-hidden="true"></div>
+            <div class="city-cinematic-caption" aria-hidden="true"><span>RUSTY SPRINGS</span><small>EST. 2077 // HANDELSPOSTEN</small></div>
+            <button type="button" class="city-cinematic-skip">ÜBERSPRINGEN</button>
         `;
       document.body.appendChild(animLayer);
-      setTimeout(() => {
-        const doorL = document.getElementById("rs-door-left");
-        const doorR = document.getElementById("rs-door-right");
-        const sign = document.getElementById("rs-sign");
-        const flash = document.getElementById("rs-flash");
-        if (sign) sign.style.opacity = "0";
-        setTimeout(() => {
-          if (doorL) doorL.style.transform = "translateX(-100%)";
-          if (doorR) doorR.style.transform = "translateX(100%)";
-          setTimeout(() => {
-            if (flash) flash.style.opacity = "0.8";
-            setTimeout(() => {
-              if (onComplete) onComplete();
-              if (flash) flash.style.opacity = "0";
-              animLayer.style.opacity = "0";
-              if (Game.state) Game.state.inDialog = false;
-              setTimeout(() => {
-                animLayer.remove();
-              }, 1e3);
-            }, 400);
-          }, 1800);
-        }, 500);
-      }, 100);
+      const abschliessen = () => {
+        if (document.getElementById("city-anim-layer") !== animLayer) return;
+        this._cancelCityCinematic();
+        if (Game.state === spielstand && !spielstand.isGameOver) {
+          spielstand.inDialog = false;
+          if (typeof onComplete === "function") onComplete();
+        }
+      };
+      const skip = animLayer.querySelector(".city-cinematic-skip");
+      if (skip) {
+        skip.onclick = abschliessen;
+        skip.focus({ preventScroll: true });
+      }
+      this._cityTimer = setTimeout(abschliessen, 5e3);
+      return true;
     },
     // ==========================================
     // NEU: GHOST TOWN PSYCHO HORROR EFFEKTE
@@ -18202,6 +18435,287 @@
     }
   });
 
+  // src/ui/ui_settings.js
+  (function() {
+    const STORAGE_KEY = "pipboy_settings";
+    const DEFAULTS = {
+      notifications: true,
+      questBanners: true,
+      socialPopups: true,
+      sound: true,
+      soundVolume: 0.5,
+      particles: true,
+      crtEffects: true,
+      animations: true,
+      dayNightLighting: true
+    };
+    function sanitize(raw) {
+      const out = { ...DEFAULTS };
+      if (!raw || typeof raw !== "object") return out;
+      for (const key6 of ["notifications", "questBanners", "socialPopups", "sound", "particles", "crtEffects", "animations", "dayNightLighting"]) {
+        if (typeof raw[key6] === "boolean") out[key6] = raw[key6];
+      }
+      if (typeof raw.soundVolume === "number" && Number.isFinite(raw.soundVolume)) {
+        out.soundVolume = Math.max(0, Math.min(1, raw.soundVolume));
+      }
+      return out;
+    }
+    function load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { ...DEFAULTS };
+        return sanitize(JSON.parse(raw));
+      } catch (e) {
+        return { ...DEFAULTS };
+      }
+    }
+    let current = load();
+    function save() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+      } catch (e) {
+      }
+    }
+    window.PipSettings = {
+      DEFAULTS: { ...DEFAULTS },
+      getAll: function() {
+        return { ...current };
+      },
+      get: function(key6) {
+        return Object.prototype.hasOwnProperty.call(current, key6) ? current[key6] : DEFAULTS[key6];
+      },
+      set: function(key6, value) {
+        if (!Object.prototype.hasOwnProperty.call(DEFAULTS, key6)) return;
+        current = sanitize({ ...current, [key6]: value });
+        save();
+        this.apply();
+      },
+      reset: function() {
+        current = { ...DEFAULTS };
+        save();
+        this.apply();
+        return { ...current };
+      },
+      apply: function() {
+        if (typeof document === "undefined" || !document.body) return;
+        document.body.classList.toggle("no-crt", !current.crtEffects);
+        document.body.classList.toggle("reduced-fx", !current.animations);
+        const socialPopup = document.getElementById("social-popup");
+        if (socialPopup && !current.socialPopups) {
+          socialPopup.hidden = true;
+        }
+        if (!current.particles && typeof Game !== "undefined") {
+          Game.particles = [];
+          Game.weatherParticles = [];
+        }
+      }
+    };
+    window.PipAudio = {
+      _ctx: null,
+      _ensureCtx: function() {
+        if (typeof window === "undefined") return null;
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        if (!this._ctx) {
+          try {
+            this._ctx = new Ctx();
+          } catch (e) {
+            return null;
+          }
+        }
+        if (this._ctx.state === "suspended" && typeof this._ctx.resume === "function") {
+          this._ctx.resume().catch(() => {
+          });
+        }
+        return this._ctx;
+      },
+      _tone: function(freq, duration, type = "square", gainPeak = 0.08, delay = 0, endFreq = null) {
+        if (!window.PipSettings || !window.PipSettings.get("sound")) return;
+        const vol = window.PipSettings.get("soundVolume");
+        if (!vol || vol <= 0) return;
+        const ctx = this._ensureCtx();
+        if (!ctx) return;
+        try {
+          const start = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, start);
+          if (endFreq !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + duration);
+          }
+          const peak = Math.max(1e-3, gainPeak * vol);
+          gain.gain.setValueAtTime(1e-4, start);
+          gain.gain.linearRampToValueAtTime(peak, start + 0.01);
+          gain.gain.exponentialRampToValueAtTime(1e-4, start + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + duration + 0.02);
+        } catch (e) {
+        }
+      },
+      play: function(kind) {
+        switch (kind) {
+          case "click":
+            this._tone(880, 0.045, "square", 0.045, 0, 620);
+            break;
+          case "open":
+            this._tone(520, 0.06, "triangle", 0.06, 0, 780);
+            break;
+          case "hit":
+            this._tone(210, 0.09, "sawtooth", 0.09, 0, 95);
+            break;
+          case "crit":
+            this._tone(340, 0.08, "sawtooth", 0.1, 0, 680);
+            this._tone(740, 0.14, "square", 0.09, 0.07, 440);
+            break;
+          case "miss":
+            this._tone(280, 0.1, "sine", 0.05, 0, 140);
+            break;
+          case "damage":
+            this._tone(140, 0.14, "sawtooth", 0.1, 0, 65);
+            break;
+          case "quest":
+            this._tone(523, 0.11, "triangle", 0.08, 0);
+            this._tone(659, 0.11, "triangle", 0.08, 0.1);
+            this._tone(784, 0.22, "triangle", 0.09, 0.2);
+            break;
+          case "levelup":
+            this._tone(440, 0.1, "square", 0.07, 0);
+            this._tone(554, 0.1, "square", 0.07, 0.09);
+            this._tone(659, 0.1, "square", 0.07, 0.18);
+            this._tone(880, 0.24, "square", 0.08, 0.27);
+            break;
+          case "gate":
+            this._tone(95, 0.45, "sawtooth", 0.08, 0, 58);
+            this._tone(160, 0.25, "triangle", 0.05, 0.22, 120);
+            break;
+          case "error":
+            this._tone(190, 0.18, "square", 0.08, 0, 130);
+            break;
+          default:
+            this._tone(660, 0.05, "triangle", 0.05);
+        }
+      }
+    };
+  })();
+  Object.assign(UI, {
+    applySettings: function() {
+      if (window.PipSettings) window.PipSettings.apply();
+    },
+    showSettings: function() {
+      if (typeof this.schliesseMenueUndUnterfenster === "function") {
+        this.schliesseMenueUndUnterfenster("ui-dialog-overlay");
+      }
+      const overlay = this.restoreOverlay();
+      overlay.style.display = "flex";
+      overlay.innerHTML = "";
+      if (Game && Game.state) Game.state.inDialog = true;
+      if (typeof this._trapEscKey === "function") this._trapEscKey();
+      if (window.PipAudio) window.PipAudio.play("open");
+      const box = document.createElement("div");
+      box.className = "pip-modal-box max-w-lg max-h-[85vh] flex flex-col pointer-events-auto";
+      box.onclick = (e) => e.stopPropagation();
+      const renderBody = () => {
+        const s = window.PipSettings.getAll();
+        const volPct = Math.round(s.soundVolume * 100);
+        const row = (key6, label, desc, val) => `
+                <div class="pip-card flex items-center justify-between gap-3 p-3">
+                    <div class="min-w-0">
+                        <div class="text-green-300 font-bold text-base tracking-wide">${label}</div>
+                        <div class="text-green-600 font-mono text-xs">${desc}</div>
+                    </div>
+                    <button type="button" data-setting-toggle="${key6}" class="action-button shrink-0 min-w-[74px] text-center text-sm ${val ? "border-green-400 text-[#39ff14] bg-green-950/60" : "border-red-700 text-red-400 bg-black"}">
+                        ${val ? "EIN" : "AUS"}
+                    </button>
+                </div>`;
+        box.innerHTML = `
+                <div class="pip-header mb-3">
+                    <h2 class="pip-title">SYSTEM-EINSTELLUNGEN</h2>
+                </div>
+                <div class="flex-1 overflow-y-auto custom-scrollbar space-y-4 pr-1 text-left">
+                    <div>
+                        <div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">Benachrichtigungen</div>
+                        <div class="space-y-2">
+                            ${row("notifications", "HUD-BENACHRICHTIGUNGEN", "Zeigt Meldungen & Funde als Popup oben rechts.", s.notifications)}
+                            ${row("questBanners", "MISSIONS-BANNER", "Große Einblendung beim Abschluss einer Mission.", s.questBanners)}
+                            ${row("socialPopups", "FREUNDE-FUNK", "Hinweise bei eingehenden Freundschaftsanfragen.", s.socialPopups)}
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">Töne & Audio</div>
+                        <div class="space-y-2">
+                            ${row("sound", "PIP-BOY TÖNE", "Synthetische Klick-, Kampf- und Signal-Töne.", s.sound)}
+                            <div class="pip-card flex flex-col gap-2 p-3">
+                                <div class="flex justify-between items-center text-sm">
+                                    <span class="text-green-300 font-bold">LAUTSTÄRKE</span>
+                                    <span id="settings-vol-label" class="text-yellow-400 font-mono font-bold">${volPct}%</span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <input id="settings-vol-range" type="range" min="0" max="100" step="5" value="${volPct}" class="w-full accent-[#39ff14] cursor-pointer" ${s.sound ? "" : "disabled"}>
+                                    <button type="button" id="btn-settings-test-sound" class="action-button shrink-0 text-xs px-2 py-1" ${s.sound ? "" : "disabled"}>TEST</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">Grafik & Effekte</div>
+                        <div class="space-y-2">
+                            ${row("particles", "PARTIKEL & WETTER", "Asche, Regen, Rad-Stürme und Treffer-Funken.", s.particles)}
+                            ${row("crtEffects", "CRT-BILDSCHIRM-EFFEKT", "Scanlines und leichtes Röhrenmonitor-Flimmern.", s.crtEffects)}
+                            ${row("animations", "ANIMATIONEN & ÜBERGÄNGE", "Vault-/Stadt-Sequenzen und Bildschirm-Rütteln.", s.animations)}
+                            ${row("dayNightLighting", "TAG-/NACHT-LICHT & LAMPE", "Dynamische Dunkelheit und Taschenlampenkegel.", s.dayNightLighting)}
+                        </div>
+                    </div>
+                </div>
+                <div class="flex gap-2 mt-4 pt-3 border-t border-green-900/60 shrink-0">
+                    <button type="button" id="btn-settings-reset" class="action-button flex-1 text-yellow-400 border-yellow-600 text-sm">STANDARD</button>
+                    <button type="button" id="btn-settings-close" class="action-button flex-1 border-red-500 text-red-400 text-sm">SCHLIESSEN (ESC)</button>
+                </div>
+            `;
+        box.querySelectorAll("[data-setting-toggle]").forEach((btn) => {
+          btn.onclick = () => {
+            const key6 = btn.getAttribute("data-setting-toggle");
+            const next = !window.PipSettings.get(key6);
+            window.PipSettings.set(key6, next);
+            if (window.PipAudio && next) window.PipAudio.play("click");
+            renderBody();
+          };
+        });
+        const range2 = box.querySelector("#settings-vol-range");
+        const volLabel = box.querySelector("#settings-vol-label");
+        if (range2) {
+          range2.oninput = () => {
+            const v = Number(range2.value) / 100;
+            if (volLabel) volLabel.textContent = `${range2.value}%`;
+            window.PipSettings.set("soundVolume", v);
+          };
+        }
+        const testBtn = box.querySelector("#btn-settings-test-sound");
+        if (testBtn) {
+          testBtn.onclick = () => {
+            if (window.PipAudio) window.PipAudio.play("quest");
+          };
+        }
+        const resetBtn = box.querySelector("#btn-settings-reset");
+        if (resetBtn) {
+          resetBtn.onclick = () => {
+            window.PipSettings.reset();
+            if (window.PipAudio) window.PipAudio.play("click");
+            renderBody();
+          };
+        }
+        const closeBtn = box.querySelector("#btn-settings-close");
+        if (closeBtn) {
+          closeBtn.onclick = () => this.leaveDialog();
+        }
+      };
+      renderBody();
+      overlay.appendChild(box);
+    }
+  });
+
   // src/ui/ui_patch_notes.js
   window.GameData = window.GameData || {};
   window.GameData.offenePunkte = [
@@ -18209,6 +18723,19 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.54",
+      datum: "2026-11-24",
+      title: "Einstellungen, Minimap-Lager, Rusty-Springs-Artwork & Bugfixes",
+      punkte: [
+        "Neues Einstellungs-Menü unter SYSTEM: Benachrichtigungen, Missions-Banner, Freunde-Funk, synthetische Pip-Boy-Töne samt Lautstärke sowie Partikel, CRT-Effekt, Animationen und Tag-/Nacht-Beleuchtung lassen sich einzeln konfigurieren.",
+        "Ein aufgebautes Zelt wird wieder klar auf der Weltkarte/Minimap, im Standorttext und direkt auf der Sektorkarte angezeigt; Zelt-Button und Missions-Anzeige liegen jetzt sauber untereinander und überlappen nicht mehr.",
+        "Missionen, die in eine Stadt führen (z. B. Werkbank- oder Funkmast-Aufträge), setzen beim Anpinnen automatisch die Zielsetzung auf Rusty Springs.",
+        "Das Würfelspiel wurde aus Rusty Springs entfernt und kann stattdessen nach dem Sieg über ein legendäres Monster als Chance auf starken Loot ausgelöst werden.",
+        "Rusty Springs erhält eine neue zweischichtige Einzugsanimation mit eigenem Stadttor- und Straßen-Artwork im Stil von Vault 101.",
+        "Doppel-Benachrichtigungen beim Missionsabschluss und mehrfache EXP-Vergabe durch schnelles Klicken beim letzten Schlag im Kampf wurden behoben."
+      ]
+    },
     {
       version: "14.0.53",
       datum: "2026-11-24",
@@ -19557,27 +20084,45 @@
     },
     // Ermittelt fuer eine Quest (falls sie einen festen Ziel-Sektor hat) die
     // Sektor-Koordinate `{x, y}`. Orts-Quests tragen `target: "3,3"`; Stadt-,
-    // Vault- oder Geisterstadt-Ziele koennen auch aus `WorldGen.locations`
-    // stammen. Sammel-/Jagd-Quests ohne festen Sektor liefern `null`.
+    // Vault- oder Geisterstadt-Ziele koennen auch aus `def.navTarget` oder
+    // `WorldGen.locations` stammen (inkl. Bau-/Werkbank-Quests in der Stadt).
+    // Sammel-/Jagd-Quests ohne Ortsbezug liefern `null`.
     zielAusQuest: function(qId) {
       if (!qId || typeof Game === "undefined" || !Game.questDefs) return null;
       const liste = Array.isArray(Game.questDefs) ? Game.questDefs : Object.values(Game.questDefs);
       const def = liste.find((d) => d && d.id === qId);
       if (!def) return null;
-      if (typeof def.target === "string" && /^\s*\d+\s*,\s*\d+\s*$/.test(def.target)) {
-        const [sx, sy] = def.target.split(",").map((t) => parseInt(t.trim(), 10));
-        if (Number.isFinite(sx) && Number.isFinite(sy)) return { x: sx, y: sy };
-      }
-      if (typeof WorldGen !== "undefined" && WorldGen.locations) {
-        if (def.target === "city" && WorldGen.locations.city) {
-          return { x: Number(WorldGen.locations.city.x), y: Number(WorldGen.locations.city.y) };
+      const loeseOrt = (ort) => {
+        if (typeof ort !== "string") return null;
+        if (/^\s*\d+\s*,\s*\d+\s*$/.test(ort)) {
+          const [sx, sy] = ort.split(",").map((t) => parseInt(t.trim(), 10));
+          if (Number.isFinite(sx) && Number.isFinite(sy)) return { x: sx, y: sy };
         }
-        if (def.target === "vault" && WorldGen.locations.vault) {
-          return { x: Number(WorldGen.locations.vault.x), y: Number(WorldGen.locations.vault.y) };
+        if (typeof WorldGen !== "undefined" && WorldGen.locations) {
+          if (ort === "city" && WorldGen.locations.city) {
+            return { x: Number(WorldGen.locations.city.x), y: Number(WorldGen.locations.city.y) };
+          }
+          if (ort === "vault" && WorldGen.locations.vault) {
+            return { x: Number(WorldGen.locations.vault.x), y: Number(WorldGen.locations.vault.y) };
+          }
+          if (ort === "ghostTown" && WorldGen.locations.ghostTown) {
+            return { x: Number(WorldGen.locations.ghostTown.x), y: Number(WorldGen.locations.ghostTown.y) };
+          }
         }
-        if (def.target === "ghostTown" && WorldGen.locations.ghostTown) {
-          return { x: Number(WorldGen.locations.ghostTown.x), y: Number(WorldGen.locations.ghostTown.y) };
+        if (Game.state && Array.isArray(Game.state.worldPOIs)) {
+          const typ = ort === "city" ? "C" : ort === "vault" ? "V" : ort === "ghostTown" ? "G" : null;
+          const poi = typ ? Game.state.worldPOIs.find((p) => p && p.type === typ) : null;
+          if (poi && Number.isFinite(Number(poi.x)) && Number.isFinite(Number(poi.y))) {
+            return { x: Number(poi.x), y: Number(poi.y) };
+          }
         }
+        return null;
+      };
+      const direkt = loeseOrt(def.target) || loeseOrt(def.navTarget);
+      if (direkt) return direkt;
+      const text = `${def.title || ""} ${def.desc || ""}`.toLowerCase();
+      if (/(werkbank|rusty springs|\bstadt\b|händler|klinik)/.test(text)) {
+        return loeseOrt("city");
       }
       return null;
     },

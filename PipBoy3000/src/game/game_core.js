@@ -320,6 +320,7 @@ window.Game = {
             }
             this.recalcStats(); 
             this.state.hp = this.state.maxHp; 
+            if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('levelup');
             UI.log(`LEVEL UP! Du bist jetzt Level ${this.state.lvl}`, "text-yellow-400 font-bold animate-pulse");
             this.checkNewQuests(); 
             this.saveGame(true);
@@ -330,6 +331,9 @@ window.Game = {
 
     checkNewQuests: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.questDefs || !this.state) return;
+        if(!Array.isArray(this.state.activeQuests)) this.state.activeQuests = [];
+        if(!Array.isArray(this.state.completedQuests)) this.state.completedQuests = [];
+        const neuErledigt = [];
         this.questDefs.forEach(def => {
             const lvlMet = this.state.lvl >= def.minLvl;
             const preReqMet = !def.preReq || this.state.completedQuests.includes(def.preReq);
@@ -358,19 +362,24 @@ window.Game = {
                         if(typeof UI !== 'undefined' && UI.updateQuestTracker) UI.updateQuestTracker();
                     }
                     if(newQuest.progress >= newQuest.max && newQuest.max > 0) {
-                        const idx = this.state.activeQuests.findIndex(q => q.id === def.id);
-                        if(idx !== -1) this.completeQuest(idx);
+                        neuErledigt.push(newQuest);
                     }
                 }
             }
         });
+        for (const q of neuErledigt) {
+            const idx = this.state.activeQuests.indexOf(q);
+            if (idx !== -1) this.completeQuest(idx);
+        }
     },
 
     updateQuestProgress: function(type, target, value=1) { if (window.CoopWalkActionGuard?.isBlocked()) return;
-        if(!this.state || !this.state.activeQuests) return;
+        if(!this.state || !Array.isArray(this.state.activeQuests)) return;
         let updated = false;
-        for(let i = this.state.activeQuests.length - 1; i >= 0; i--) {
-            const q = this.state.activeQuests[i];
+        const snapshot = this.state.activeQuests.slice();
+        const zuBeenden = [];
+        for(const q of snapshot) {
+            if (!q || (Array.isArray(this.state.completedQuests) && this.state.completedQuests.includes(q.id))) continue;
             const def = this.questDefs.find(d => d.id === q.id);
             if(!def) continue;
             let match = false;
@@ -384,40 +393,65 @@ window.Game = {
                 q.progress = currentTotal; updated = true;
             }
             if(match) { q.progress += value; updated = true; }
-            if(q.progress >= q.max) this.completeQuest(i);
+            if(q.max > 0 && q.progress >= q.max) zuBeenden.push(q);
+        }
+        for (const q of zuBeenden) {
+            const idx = this.state.activeQuests.indexOf(q);
+            if (idx !== -1) this.completeQuest(idx);
         }
         this.checkNewQuests();
         if(updated && typeof UI !== 'undefined') { UI.update(); if(UI.updateQuestTracker) UI.updateQuestTracker(); }
     },
 
     completeQuest: function(index) { if (window.CoopWalkActionGuard?.isBlocked()) return;
-        const q = this.state.activeQuests[index]; const def = this.questDefs.find(d => d.id === q.id);
-        if(def) {
-            if(def.reward) {
-                if(def.reward.xp) this.gainExp(def.reward.xp);
-                if(def.reward.caps) this.state.caps += def.reward.caps;
-                if(def.reward.items) def.reward.items.forEach(item => { if(typeof Game.addItem === 'function') Game.addItem(item.id, item.c || 1); });
-            }
+        if(!this.state || !Array.isArray(this.state.activeQuests)) return;
+        const q = this.state.activeQuests[index];
+        if (!q) return;
+        if (!Array.isArray(this.state.completedQuests)) this.state.completedQuests = [];
+        if (this.state.completedQuests.includes(q.id)) {
+            this.state.activeQuests.splice(index, 1);
+            return;
+        }
+        if (!this._completingQuestIds) this._completingQuestIds = new Set();
+        if (this._completingQuestIds.has(q.id)) return;
+        this._completingQuestIds.add(q.id);
+
+        try {
+            // Sofort aus aktiven Quests entfernen & als abgeschlossen markieren,
+            // BEVOR Reward-Items/XP erneut updateQuestProgress/checkNewQuests ausloesen!
+            this.state.activeQuests.splice(index, 1);
             this.state.completedQuests.push(q.id);
-            if(typeof UI !== 'undefined' && UI.showQuestComplete) UI.showQuestComplete(def);
-        }
-        if(this.state.trackedQuestId === q.id) {
-            this.state.trackedQuestId = null;
-            if (typeof Navigation !== 'undefined' && Navigation.zielAusQuest && Navigation.stand) {
-                const alt = Navigation.zielAusQuest(q.id);
-                const akt = Navigation.stand();
-                if (alt && akt && akt.x === alt.x && akt.y === alt.y) Navigation.loeschen();
+
+            const def = this.questDefs.find(d => d.id === q.id);
+            if(def) {
+                if(def.reward) {
+                    if(def.reward.xp) this.gainExp(def.reward.xp);
+                    if(def.reward.caps) this.state.caps += def.reward.caps;
+                    if(def.reward.items) def.reward.items.forEach(item => { if(typeof Game.addItem === 'function') Game.addItem(item.id, item.c || 1); });
+                }
+                if(typeof UI !== 'undefined' && UI.showQuestComplete) UI.showQuestComplete(def);
             }
-        }
-        this.state.activeQuests.splice(index, 1);
-        if(!this.state.trackedQuestId && this.state.activeQuests.length > 0) {
-            this.state.trackedQuestId = this.state.activeQuests[0].id;
-            if (typeof Navigation !== 'undefined' && Navigation.zielAusQuest && !Navigation.stand()) {
-                const neu = Navigation.zielAusQuest(this.state.trackedQuestId);
-                if (neu) { Navigation.setzen(neu.x, neu.y); Navigation.aktualisiere(); }
+            if(this.state.trackedQuestId === q.id) {
+                this.state.trackedQuestId = null;
+                if (typeof Navigation !== 'undefined' && Navigation.zielAusQuest && Navigation.stand) {
+                    const alt = Navigation.zielAusQuest(q.id);
+                    const akt = Navigation.stand();
+                    if (alt && akt && akt.x === alt.x && akt.y === alt.y) Navigation.loeschen();
+                }
             }
+            if(!this.state.trackedQuestId && this.state.activeQuests.length > 0) {
+                this.state.trackedQuestId = this.state.activeQuests[0].id;
+                if (typeof Navigation !== 'undefined' && Navigation.zielAusQuest && !Navigation.stand()) {
+                    const neu = Navigation.zielAusQuest(this.state.trackedQuestId);
+                    if (neu) { Navigation.setzen(neu.x, neu.y); Navigation.aktualisiere(); }
+                }
+            }
+            this.saveGame(true);
+            this.checkNewQuests();
+            if(typeof UI !== 'undefined' && UI.updateQuestTracker) UI.updateQuestTracker();
+        } finally {
+            this._completingQuestIds.delete(q.id);
         }
-        this.saveGame(true); this.checkNewQuests(); if(typeof UI !== 'undefined' && UI.updateQuestTracker) UI.updateQuestTracker();
     },
     
     checkShopRestock: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;

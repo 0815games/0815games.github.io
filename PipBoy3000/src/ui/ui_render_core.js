@@ -113,8 +113,8 @@ Object.assign(UI, {
             if (campDeployed) {
                 if (inCampSector) {
                     campBtn.classList.remove('hidden');
-                    campBtn.className = "absolute top-4 left-4 flex flex-col items-center justify-center p-2 rounded-lg border-2 z-20 shadow-[0_0_15px_#ffd700] cursor-pointer bg-black/80 animate-pulse border-yellow-400 text-yellow-400";
-                    campBtn.innerHTML = '<span class="text-2xl">⛺</span><span class="text-xs font-bold">LAGER</span>';
+                    campBtn.className = "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_15px_rgba(250,204,21,0.5)] cursor-pointer bg-black/90 animate-pulse border-yellow-400 text-yellow-400";
+                    campBtn.innerHTML = '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">LAGER</span>';
                     campBtn.onclick = () => UI.switchView('camp');
                 } else {
                     campBtn.classList.add('hidden');
@@ -122,14 +122,15 @@ Object.assign(UI, {
             } else {
                 if (hasKit) {
                     campBtn.classList.remove('hidden');
-                    campBtn.className = "absolute top-4 left-4 flex flex-col items-center justify-center p-2 rounded-lg border-2 z-20 shadow-[0_0_10px_#39ff14] cursor-pointer bg-black/80 border-green-500 text-green-500 hover:bg-green-900 transition-colors";
-                    campBtn.innerHTML = '<span class="text-2xl">⛺</span><span class="text-xs font-bold">BAUEN</span>';
+                    campBtn.className = "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_10px_rgba(57,255,20,0.4)] cursor-pointer bg-black/90 border-green-500 text-green-500 hover:bg-green-900 transition-colors";
+                    campBtn.innerHTML = '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">BAUEN</span>';
                     campBtn.onclick = () => Game.deployCamp();
                 } else {
                     campBtn.classList.add('hidden');
                 }
             }
         }
+        if (typeof this.updateQuestTracker === 'function') this.updateQuestTracker();
         
         let hasAlert = false;
         if(this.els.btnChar) {
@@ -220,10 +221,13 @@ Object.assign(UI, {
                             <span data-nav-text class="text-[11px] font-bold text-[#39ff14] tracking-wider leading-none whitespace-nowrap"></span>
                         </button>
                     </div>
-                    <button id="btn-camp-overlay" class="hidden absolute top-4 left-4 bg-black/80 border-2 border-green-500 text-green-500 p-2 rounded-lg hover:bg-green-900 transition-all z-20 shadow-[0_0_15px_#39ff14] cursor-pointer flex flex-col items-center">
-                        <span class="text-2xl">⛺</span>
-                        <span class="text-xs font-bold">BAUEN</span>
-                    </button>
+                    <div class="absolute top-3 left-3 flex flex-col items-start gap-2 z-20 pointer-events-none max-w-[calc(100vw-1.5rem)]">
+                        <button id="btn-camp-overlay" type="button" class="hidden pointer-events-auto bg-black/90 border-2 border-green-500 text-green-500 px-2.5 py-1.5 hover:bg-green-900 transition-all shadow-[0_0_15px_rgba(57,255,20,0.4)] cursor-pointer flex flex-col items-center">
+                            <span class="text-xl leading-none">⛺</span>
+                            <span class="text-xs font-bold leading-tight">BAUEN</span>
+                        </button>
+                        <button id="hud-mission-tracker" type="button" class="hidden" onclick="UI.toggleView('quests')" title="Missionen öffnen"></button>
+                    </div>
                 </div>`;
             Game.state.view = name;
             if(Game.state) Game.state.inDialog = false;

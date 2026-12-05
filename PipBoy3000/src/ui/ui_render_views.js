@@ -617,6 +617,7 @@ Object.assign(UI, {
 
     triggerVatsAttack: function(index, chance) {
         if (this._isAttacking) return;
+        if (typeof Combat !== 'undefined' && (Combat.ended || !Combat.enemy || Combat.enemy.hp <= 0 || Combat.turn !== 'player')) return;
         this._isAttacking = true;
 
         const nameEl = document.getElementById('enemy-name'); 

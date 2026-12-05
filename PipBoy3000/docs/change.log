@@ -82,6 +82,13 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.54 (Einstellungen, Minimap-Lager, Rusty-Springs-Artwork & Bugfixes, 2026-11-24)
+- [SYSTEM] Neues Einstellungs-Menü (`EINSTELLUNGEN` unter `SYSTEM`) in `src/ui/ui_settings.js` ergänzt: Benachrichtigungen, Missions-Banner, Freunde-Funk, Web-Audio-Pip-Boy-Töne samt Lautstärke sowie Partikel, CRT-Scanlines, Animationen und Tag-/Nacht-Beleuchtung sind persistent einstellbar.
+- [KARTE/HUD] Aufgebautes Lager/Zelt (`Game.state.camp`) wieder auf Weltkarte/Minimap, im Standorttext und auf der Sektorkarte sichtbar gemacht; `#btn-camp-overlay` und `#hud-mission-tracker` sauber vertikal getrennt, sodass sich Button und Mission nie mehr überdecken.
+- [MISSIONEN/LOOT] Stadt-/Werkbank-Missionen (`q_backpack`, `q_radio_silence`, `navTarget: 'city'`) aktivieren beim Anpinnen automatisch die Stadt-Zielsetzung; Würfelspiel aus Rusty Springs entfernt und stattdessen als Chance nach dem Besiegen eines legendären Monsters eingebaut.
+- [RUSTY SPRINGS] Neue zweischichtige Einzugsanimation `.city-cinematic` mit eigenem Artwork (`assets/rusty-springs-tor.jpg`, `assets/rusty-springs-eingang.jpg`) und `ÜBERSPRINGEN`-Knopf im Stil von Vault 101 ergänzt.
+- [FIXES] Mehrfache Quest-Abschluss-Benachrichtigungen (`completeQuest` / `showQuestComplete`) und doppelte EXP-Vergabe durch schnelles Klicken beim letzten Angriff (`Combat.ended`-Guard) behoben.
+
 ## v14.0.53 (Einheitliches Pip-Boy-Design & Zelt-UI-Überarbeitung, 2026-11-24)
 - [STYLE] Globalen `button`-Reset in `shell/style.css` ergänzt, damit Buttons auf iOS/Safari trotz `preflight: false` keine weiß-grauen Systemflächen mehr zeigen; einheitliche Klassen `.pip-window`, `.pip-header`, `.pip-title`, `.pip-subpanel`, `.pip-card`, `.pip-card-danger` und `.pip-modal-box` eingeführt.
 - [LAGER] `templates/camp.html` und `src/ui/ui_view_camp.js` (Hauptansicht, Lagertruhe, Lagerfeuer) von `bg-gray-900` und bunten Rahmen auf das einheitliche Pip-Boy-Grün umgestellt; `assets/lagertruhe.png` bindet sich per `mix-blend-mode: screen` nahtlos ein.

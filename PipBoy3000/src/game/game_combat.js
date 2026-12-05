@@ -3,6 +3,7 @@
 window.Combat = {
     enemy: null,
     turn: 'player', 
+    ended: false,
     logData: [], 
     selectedPart: 1, 
     
@@ -49,6 +50,7 @@ window.Combat = {
         
         this.logData = [];
         this.turn = 'player';
+        this.ended = false;
         this.selectedPart = 1; 
         
         this.log(`Kampf gestartet gegen: ${this.enemy.name}`, 'text-yellow-400 blink-red');
@@ -99,12 +101,15 @@ window.Combat = {
     },
 
     confirmSelection: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
-        if(this.turn === 'player') {
+        if(!this.ended && this.turn === 'player') {
             this.playerAttack();
         }
     },
 
     triggerFeedback: function(type, value) {
+        if (typeof window !== 'undefined' && window.PipAudio) {
+            window.PipAudio.play(type === 'crit' ? 'crit' : (type === 'hit' ? 'hit' : (type === 'damage' ? 'damage' : 'miss')));
+        }
         const layer = document.getElementById('combat-feedback-layer');
         if(!layer) return;
 
@@ -206,9 +211,12 @@ window.Combat = {
         return Math.min(95, Math.floor(chance));
     },
 
-    playerAttack: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
-        if(this.turn !== 'player') return;
+    playerAttack: function(partIdx) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if(this.ended || !this.enemy || this.enemy.hp <= 0 || this.enemy._defeated || this.turn !== 'player') return;
 
+        if (Number.isInteger(partIdx) && partIdx >= 0 && partIdx < this.bodyParts.length) {
+            this.selectedPart = partIdx;
+        }
         const partIndex = this.selectedPart;
         const part = this.bodyParts[partIndex];
         const hitChance = this.calculateHitChance(partIndex);
@@ -391,6 +399,14 @@ window.Combat = {
     },
 
     win: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (this.ended || !this.enemy || this.enemy._defeated) return;
+        this.ended = true;
+        this.turn = 'ended';
+        this.enemy._defeated = true;
+
+        const wasLegendary = Boolean(this.enemy && this.enemy.isLegendary);
+        let triggerLegendaryDice = false;
+
         try {
             this.repairState(); // Sicherheitshalber vor dem Speichern nochmal reparieren
 
@@ -461,7 +477,21 @@ window.Combat = {
                 if(isNaN(Game.state.kills)) Game.state.kills = 0;
                 Game.state.kills++;
             }
+
+            if (wasLegendary && typeof UI !== 'undefined' && typeof UI.startMinigame === 'function') {
+                const luc = (typeof Game !== 'undefined' && typeof Game.getStat === 'function') ? (Game.getStat('LUC') || 5) : 5;
+                const chance = Math.min(0.65, 0.40 + Math.max(0, luc - 5) * 0.03);
+                if (Math.random() < chance) {
+                    triggerLegendaryDice = true;
+                    this.log("★ LEGENDÄRE BEUTE-CHANCE! Würfle um starken Loot!", "text-yellow-400 font-bold animate-pulse");
+                    if (typeof UI.log === 'function') {
+                        UI.log("★ LEGENDÄRE BEUTE-CHANCE! Würfle um starken Loot!", "text-yellow-400 font-bold animate-pulse");
+                    }
+                }
+            }
+
             if(typeof Game.saveGame === 'function') Game.saveGame();
+            if(typeof this.render === 'function') this.render();
 
         } catch (err) {
             console.error("Combat Win Error gesichert:", err);
@@ -469,19 +499,32 @@ window.Combat = {
         } finally {
             setTimeout(() => {
                 if(Game.state) Game.state.enemy = null;
-                if(typeof UI.switchView === 'function') UI.switchView('map');
+                this.enemy = null;
+                this.ended = false;
+                if (triggerLegendaryDice && typeof UI !== 'undefined' && typeof UI.startMinigame === 'function') {
+                    UI.startMinigame('dice', () => {
+                        if (typeof UI.switchView === 'function') UI.switchView('map');
+                    });
+                } else if(typeof UI !== 'undefined' && typeof UI.switchView === 'function') {
+                    UI.switchView('map');
+                }
             }, 1500);
         }
     },
 
     flee: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (this.ended || !this.enemy || this.turn !== 'player') return;
         this.repairState(); // Auch bei der Flucht aufräumen
         if(Math.random() < 0.5) {
+            this.ended = true;
+            this.turn = 'ended';
             this.log("Flucht gelungen!", 'text-green-400');
             this.triggerFeedback('dodge'); 
             setTimeout(() => {
-                Game.state.enemy = null;
-                UI.switchView('map');
+                if(Game.state) Game.state.enemy = null;
+                this.enemy = null;
+                this.ended = false;
+                if(typeof UI.switchView === 'function') UI.switchView('map');
             }, 800);
         } else {
             this.log("Flucht fehlgeschlagen!", 'text-red-500');

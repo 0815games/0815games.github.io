@@ -324,6 +324,9 @@ Object.assign(UI, {
 
             let pct = 0;
             let detailHtml = "";
+            const navZiel = (activeData && typeof Navigation !== 'undefined' && typeof Navigation.zielAusQuest === 'function')
+                ? Navigation.zielAusQuest(def.id)
+                : null;
             if(activeData) {
                 pct = Math.min(100, Math.floor((activeData.progress / activeData.max) * 100));
                 
@@ -379,6 +382,7 @@ Object.assign(UI, {
                             <span>${pct}%</span>
                         </div>
                         ${detailHtml}
+                        ${navZiel ? `<div class="mt-2 text-xs font-mono text-cyan-300 flex items-center gap-1">🧭 ZIELSETZUNG: [${navZiel.x}, ${navZiel.y}]${def.navTarget === 'city' ? ' (STADT)' : ''}</div>` : ''}
                         <div class="mt-3 text-xs text-yellow-500 font-bold border-t border-dashed border-gray-700 pt-2 flex items-center gap-2">
                             <span>BELOHNUNG:</span>
                             ${def.reward?.caps ? '<span class="text-yellow-300">'+def.reward.caps + ' KK</span>' : ''}

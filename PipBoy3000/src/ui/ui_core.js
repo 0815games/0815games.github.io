@@ -25,6 +25,7 @@ const UI = {
 
     // --- NEW LOG SYSTEM (QUEUE BASED) ---
     log: function(message, colorClass = "text-green-500") {
+        if (typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('notifications')) return;
         this.toastQueue.push({ message, colorClass });
         this.processToastQueue();
     },
@@ -84,6 +85,7 @@ const UI = {
 
     error: function(msg) {
         console.error(`ERROR: ${msg}`);
+        if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('error');
         this.log(`ERROR: ${msg}`, "text-red-500 blink-red");
         this.openBugModal(msg);
     },
@@ -459,6 +461,16 @@ const UI = {
         window.Game = Game;
         window.UI = this;
 
+        if (typeof this.applySettings === 'function') this.applySettings();
+        if (!this._clickAudioBound && typeof document !== 'undefined') {
+            this._clickAudioBound = true;
+            document.addEventListener('click', (e) => {
+                if (!window.PipAudio) return;
+                const btn = e.target && e.target.closest && e.target.closest('.action-button, .header-btn, .pip-card, .city-card');
+                if (btn) window.PipAudio.play('click');
+            }, true);
+        }
+
         if(this.initInput) this.initInput();
         setInterval(() => { if(this.update) this.update(); }, 1000);
     },
@@ -551,6 +563,7 @@ const UI = {
             return false;
         }
         if (typeof this._cancelVaultCinematic === 'function') this._cancelVaultCinematic();
+        if (typeof this._cancelCityCinematic === 'function') this._cancelCityCinematic();
         this.loginBusy = false;
         this.selectedSlot = -1; 
         this.charSelectMode = false; 

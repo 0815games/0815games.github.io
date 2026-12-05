@@ -116,27 +116,48 @@ window.Navigation = {
 
     // Ermittelt fuer eine Quest (falls sie einen festen Ziel-Sektor hat) die
     // Sektor-Koordinate `{x, y}`. Orts-Quests tragen `target: "3,3"`; Stadt-,
-    // Vault- oder Geisterstadt-Ziele koennen auch aus `WorldGen.locations`
-    // stammen. Sammel-/Jagd-Quests ohne festen Sektor liefern `null`.
+    // Vault- oder Geisterstadt-Ziele koennen auch aus `def.navTarget` oder
+    // `WorldGen.locations` stammen (inkl. Bau-/Werkbank-Quests in der Stadt).
+    // Sammel-/Jagd-Quests ohne Ortsbezug liefern `null`.
     zielAusQuest: function(qId) {
         if (!qId || typeof Game === 'undefined' || !Game.questDefs) return null;
         const liste = Array.isArray(Game.questDefs) ? Game.questDefs : Object.values(Game.questDefs);
         const def = liste.find(d => d && d.id === qId);
         if (!def) return null;
-        if (typeof def.target === 'string' && /^\s*\d+\s*,\s*\d+\s*$/.test(def.target)) {
-            const [sx, sy] = def.target.split(',').map(t => parseInt(t.trim(), 10));
-            if (Number.isFinite(sx) && Number.isFinite(sy)) return {x: sx, y: sy};
-        }
-        if (typeof WorldGen !== 'undefined' && WorldGen.locations) {
-            if (def.target === 'city' && WorldGen.locations.city) {
-                return {x: Number(WorldGen.locations.city.x), y: Number(WorldGen.locations.city.y)};
+
+        const loeseOrt = (ort) => {
+            if (typeof ort !== 'string') return null;
+            if (/^\s*\d+\s*,\s*\d+\s*$/.test(ort)) {
+                const [sx, sy] = ort.split(',').map(t => parseInt(t.trim(), 10));
+                if (Number.isFinite(sx) && Number.isFinite(sy)) return {x: sx, y: sy};
             }
-            if (def.target === 'vault' && WorldGen.locations.vault) {
-                return {x: Number(WorldGen.locations.vault.x), y: Number(WorldGen.locations.vault.y)};
+            if (typeof WorldGen !== 'undefined' && WorldGen.locations) {
+                if (ort === 'city' && WorldGen.locations.city) {
+                    return {x: Number(WorldGen.locations.city.x), y: Number(WorldGen.locations.city.y)};
+                }
+                if (ort === 'vault' && WorldGen.locations.vault) {
+                    return {x: Number(WorldGen.locations.vault.x), y: Number(WorldGen.locations.vault.y)};
+                }
+                if (ort === 'ghostTown' && WorldGen.locations.ghostTown) {
+                    return {x: Number(WorldGen.locations.ghostTown.x), y: Number(WorldGen.locations.ghostTown.y)};
+                }
             }
-            if (def.target === 'ghostTown' && WorldGen.locations.ghostTown) {
-                return {x: Number(WorldGen.locations.ghostTown.x), y: Number(WorldGen.locations.ghostTown.y)};
+            if (Game.state && Array.isArray(Game.state.worldPOIs)) {
+                const typ = ort === 'city' ? 'C' : (ort === 'vault' ? 'V' : (ort === 'ghostTown' ? 'G' : null));
+                const poi = typ ? Game.state.worldPOIs.find(p => p && p.type === typ) : null;
+                if (poi && Number.isFinite(Number(poi.x)) && Number.isFinite(Number(poi.y))) {
+                    return {x: Number(poi.x), y: Number(poi.y)};
+                }
             }
+            return null;
+        };
+
+        const direkt = loeseOrt(def.target) || loeseOrt(def.navTarget);
+        if (direkt) return direkt;
+
+        const text = `${def.title || ''} ${def.desc || ''}`.toLowerCase();
+        if (/(werkbank|rusty springs|\bstadt\b|händler|klinik)/.test(text)) {
+            return loeseOrt('city');
         }
         return null;
     },

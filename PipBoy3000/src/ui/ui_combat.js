@@ -187,7 +187,7 @@ Object.assign(UI, {
         const btnRow = document.createElement('div');
         btnRow.className = "flex p-3 gap-3";
         
-        if(Combat.turn === 'player') {
+        if(Combat.turn === 'player' && !Combat.ended) {
             btnRow.innerHTML = `
                 <button onclick="Combat.confirmSelection()" class="flex-grow action-button py-4 text-3xl font-bold border-2 border-yellow-500 text-yellow-500 bg-yellow-900/20 hover:bg-yellow-500 hover:text-black shadow-[0_0_15px_rgba(255,200,0,0.2)] tracking-[0.2em] relative overflow-hidden group font-vt323 transition-all">
                     FEUER

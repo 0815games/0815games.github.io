@@ -113,17 +113,19 @@ window.MiniGames = {
 
     // --- DICE GAME (3 Dice) ---
     dice: {
-        d1: 1, d2: 1, d3: 1, rolling: false,
+        d1: 1, d2: 1, d3: 1, rolling: false, onComplete: null,
         
-        init: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        init: function(onComplete = null) { if (window.CoopWalkActionGuard?.isBlocked()) return;
             this.d1 = 1; this.d2 = 1; this.d3 = 1;
             this.rolling = false;
+            this.onComplete = (typeof onComplete === 'function') ? onComplete : null;
             this.render();
         },
 
         roll: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
             if(this.rolling) return;
             this.rolling = true;
+            if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('click');
             let rolls = 0;
             const rollInterval = setInterval(() => {
                 this.d1 = Math.floor(Math.random() * 6) + 1;
@@ -155,7 +157,12 @@ window.MiniGames = {
                 Game.saveGame();
             }
 
-            setTimeout(() => UI.stopMinigame(), 2500);
+            const done = this.onComplete;
+            this.onComplete = null;
+            setTimeout(() => {
+                UI.stopMinigame();
+                if (typeof done === 'function') done();
+            }, 2500);
         },
 
         render: function(finalResult = null) {
