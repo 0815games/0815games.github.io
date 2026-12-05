@@ -33,6 +33,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.55',
+    datum: '2026-11-24',
+    title: 'Rusty-Springs-Cinematic: Schärfe, Proportionen & Hochformat-Artwork',
+    punkte: [
+      'Torflügel in der Rusty-Springs-Einzugsanimation nutzen jetzt ein verzerrungsfreies ::before-Cover-Clipping statt 200%×100%-Streckung – auf Hochformat-Smartphones wird das Stadttor nicht mehr vertikal verzogen.',
+      'Eigene hochauflösende Hochformat-Artworks (9:16) für Stadttor und Marktstraße auf Smartphones ergänzt sowie den Kamerazoom auf sanfte 1,12x begrenzt, damit beide Szenen gestochen scharf bleiben.',
+      'Toast-Überlappung über der „RUSTY SPRINGS“-Überschrift entfernt und Safe-Area-Abstände für Notch/Dynamic Island und Home-Indicator berücksichtigt.'
+    ]
+  },
+  {
     version: '14.0.54',
     datum: '2026-11-24',
     title: 'Einstellungen, Minimap-Lager, Rusty-Springs-Artwork & Bugfixes',

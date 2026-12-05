@@ -1073,6 +1073,7 @@ body.reduced-fx * {
     position: absolute;
     top: 0; right: 0; bottom: 0; left: 0;
     background: #120b05 url('assets/rusty-springs-eingang.jpg') center / cover no-repeat;
+    will-change: transform;
     animation: city-kamera 5s cubic-bezier(.4,0,.2,1) both;
 }
 .city-cinematic-vignette {
@@ -1087,28 +1088,51 @@ body.reduced-fx * {
     top: 0;
     bottom: 0;
     width: 50%;
-    background-image: url('assets/rusty-springs-tor.jpg');
-    background-size: 200% 100%;
-    background-repeat: no-repeat;
-    filter: drop-shadow(0 0 26px rgba(0, 0, 0, 0.95));
+    overflow: hidden;
+    will-change: transform;
     pointer-events: none;
+}
+.city-cinematic-door-left::before,
+.city-cinematic-door-right::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 200%;
+    background: #120b05 url('assets/rusty-springs-tor.jpg') center / cover no-repeat;
 }
 .city-cinematic-door-left {
     left: 0;
-    background-position: 0% center;
-    border-right: 3px solid #1a110b;
+    border-right: 1px solid rgba(12, 8, 5, 0.78);
+    box-shadow: 6px 0 24px rgba(0, 0, 0, 0.85);
     animation: city-tor-links 5s cubic-bezier(.45,0,.3,1) both;
+}
+.city-cinematic-door-left::before {
+    left: 0;
 }
 .city-cinematic-door-right {
     right: 0;
-    background-position: 100% center;
-    border-left: 3px solid #1a110b;
+    border-left: 1px solid rgba(12, 8, 5, 0.78);
+    box-shadow: -6px 0 24px rgba(0, 0, 0, 0.85);
     animation: city-tor-rechts 5s cubic-bezier(.45,0,.3,1) both;
+}
+.city-cinematic-door-right::before {
+    right: 0;
+}
+@media (orientation: portrait) {
+    .city-cinematic-street {
+        background-image: url('assets/rusty-springs-eingang-portrait.jpg');
+    }
+    .city-cinematic-door-left::before,
+    .city-cinematic-door-right::before {
+        background-image: url('assets/rusty-springs-tor-portrait.jpg');
+    }
 }
 .city-cinematic-caption {
     position: absolute;
-    left: 0; right: 0; top: 6%;
+    left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 2.5rem);
     z-index: 2;
+    padding: 0 1rem;
     text-align: center;
     color: #ffd089;
     text-shadow: 0 3px 12px #000, 0 0 18px rgba(255, 165, 0, 0.65);
@@ -1120,7 +1144,7 @@ body.reduced-fx * {
 .city-cinematic-caption small { font-size: 1rem; color: #39ff14; text-shadow: 0 2px 8px #000; }
 .city-cinematic-skip {
     position: absolute;
-    right: 1rem; bottom: 1rem;
+    right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
     z-index: 3;
     border: 1px solid #d99b43;
     padding: .55rem 1rem;
@@ -1141,7 +1165,7 @@ body.reduced-fx * {
 }
 @keyframes city-kamera {
     0%, 35% { transform: scale(1); }
-    100% { transform: scale(1.55); }
+    100% { transform: scale(1.12); }
 }
 @keyframes city-caption {
     0%, 58% { opacity: 1; }
