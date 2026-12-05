@@ -176,6 +176,13 @@ test('Rusty-Springs-Einzugsanimation hat eigenes Artwork und respektiert Skip/An
   try {
     assert.ok(existsSync(join(ROOT, 'assets', 'rusty-springs-eingang.jpg')), 'Stadt-Eingangsartwork fehlt');
     assert.ok(existsSync(join(ROOT, 'assets', 'rusty-springs-tor.jpg')), 'Stadt-Torartwork fehlt');
+    assert.ok(existsSync(join(ROOT, 'assets', 'rusty-springs-eingang-portrait.jpg')), 'Stadt-Eingangsartwork (Portrait) fehlt');
+    assert.ok(existsSync(join(ROOT, 'assets', 'rusty-springs-tor-portrait.jpg')), 'Stadt-Torartwork (Portrait) fehlt');
+
+    const css = readFileSync(join(ROOT, 'shell', 'style.css'), 'utf8');
+    assert.doesNotMatch(css, /background-size:\s*200%\s+100%/, 'Torflügel dürfen nicht mit 200% 100% verzerrt werden');
+    assert.match(css, /rusty-springs-tor-portrait\.jpg/, 'Portrait-Torartwork muss per Media Query eingebunden sein');
+    assert.match(css, /rusty-springs-eingang-portrait\.jpg/, 'Portrait-Straßenartwork muss per Media Query eingebunden sein');
 
     let entered = false;
     window.PipSettings.set('animations', true);

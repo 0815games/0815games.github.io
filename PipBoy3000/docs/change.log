@@ -82,6 +82,11 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.55 (Rusty-Springs-Cinematic: Schärfe, Proportionen & Hochformat-Artwork, 2026-11-24)
+- [RUSTY SPRINGS] Verzerrung der Stadttor-Flügel auf Hochformat-Geräten behoben (`::before` mit `200%`-Breite und `cover` statt `background-size: 200% 100%`) und Mittelnaht auf eine dezente 1px-Fuge reduziert.
+- [GRAFIK] Spezielle 9:16-Hochformat-Artworks (`assets/rusty-springs-tor-portrait.jpg`, `assets/rusty-springs-eingang-portrait.jpg`) für `@media (orientation: portrait)` ergänzt und Kamerazoom auf `1.12x` reduziert, damit die Einzugsszene auch auf Retina-Smartphones scharf bleibt.
+- [UI] Überlappenden Tor-Toast während des laufenden Vollbild-Cinematics entfernt und Safe-Area-Insets für Überschrift und `ÜBERSPRINGEN`-Button berücksichtigt.
+
 ## v14.0.54 (Einstellungen, Minimap-Lager, Rusty-Springs-Artwork & Bugfixes, 2026-11-24)
 - [SYSTEM] Neues Einstellungs-Menü (`EINSTELLUNGEN` unter `SYSTEM`) in `src/ui/ui_settings.js` ergänzt: Benachrichtigungen, Missions-Banner, Freunde-Funk, Web-Audio-Pip-Boy-Töne samt Lautstärke sowie Partikel, CRT-Scanlines, Animationen und Tag-/Nacht-Beleuchtung sind persistent einstellbar.
 - [KARTE/HUD] Aufgebautes Lager/Zelt (`Game.state.camp`) wieder auf Weltkarte/Minimap, im Standorttext und auf der Sektorkarte sichtbar gemacht; `#btn-camp-overlay` und `#hud-mission-tracker` sauber vertikal getrennt, sodass sich Button und Mission nie mehr überdecken.

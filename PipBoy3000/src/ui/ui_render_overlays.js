@@ -1060,12 +1060,12 @@ Object.assign(UI, {
         const spielstand = Game.state;
         spielstand.inDialog = true;
         if (typeof this.stopJoystick === 'function') this.stopJoystick();
-        if (typeof UI !== 'undefined' && UI.log) UI.log("Die rostigen Tore von Rusty Springs öffnen sich...", "text-yellow-400 font-bold");
         if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('gate');
 
         const animAus = typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations');
         const reduziert = animAus || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         if (reduziert) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log("Die rostigen Tore von Rusty Springs öffnen sich...", "text-yellow-400 font-bold");
             spielstand.inDialog = false;
             if (typeof onComplete === 'function') onComplete();
             return true;

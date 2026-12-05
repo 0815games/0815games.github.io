@@ -18322,11 +18322,11 @@
       const spielstand = Game.state;
       spielstand.inDialog = true;
       if (typeof this.stopJoystick === "function") this.stopJoystick();
-      if (typeof UI !== "undefined" && UI.log) UI.log("Die rostigen Tore von Rusty Springs öffnen sich...", "text-yellow-400 font-bold");
       if (typeof window !== "undefined" && window.PipAudio) window.PipAudio.play("gate");
       const animAus = typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("animations");
       const reduziert = animAus || typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (reduziert) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Die rostigen Tore von Rusty Springs öffnen sich...", "text-yellow-400 font-bold");
         spielstand.inDialog = false;
         if (typeof onComplete === "function") onComplete();
         return true;
@@ -18723,6 +18723,16 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.55",
+      datum: "2026-11-24",
+      title: "Rusty-Springs-Cinematic: Schärfe, Proportionen & Hochformat-Artwork",
+      punkte: [
+        "Torflügel in der Rusty-Springs-Einzugsanimation nutzen jetzt ein verzerrungsfreies ::before-Cover-Clipping statt 200%×100%-Streckung – auf Hochformat-Smartphones wird das Stadttor nicht mehr vertikal verzogen.",
+        "Eigene hochauflösende Hochformat-Artworks (9:16) für Stadttor und Marktstraße auf Smartphones ergänzt sowie den Kamerazoom auf sanfte 1,12x begrenzt, damit beide Szenen gestochen scharf bleiben.",
+        "Toast-Überlappung über der „RUSTY SPRINGS“-Überschrift entfernt und Safe-Area-Abstände für Notch/Dynamic Island und Home-Indicator berücksichtigt."
+      ]
+    },
     {
       version: "14.0.54",
       datum: "2026-11-24",
