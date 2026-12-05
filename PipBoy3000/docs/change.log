@@ -82,6 +82,13 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.61 (Firebase v10 modular, Koop-Fix, Dungeon-Endbosse, Mod-Tiefe & Quests, 2026-11-24)
+- **Firebase v10 modular (`src/firebase-sdk.js`)**: Umstellung von externen `8.10.1`-CDN-Skripten auf lokal gebündeltes Firebase v10 modular in `app.js` und `admin.js` (ohne CDN-Abhängigkeit, mit erhaltenem Offline-Fallback).
+- **Koop-Tiefe & Bugfix (`firebase-coop-client.mjs`, `ui_coop_combat.js`, `coop-session.js`)**: `buildPlayerCombatProfile` wertet jetzt `def.baseDmg`, `modDmgMult`, `critBonus` und `ammoReduction` korrekt aus; gemeinsame Kampfansicht mit Gegner-TP-Balken, Ressourcenleiste und V.A.T.S.-Anatomiehinweisen sowie Partner-Distanz im Koop-HUD.
+- **Dungeon-Endbosse (Ebene 3)**: Alle 5 Dungeon-Typen besitzen benannte Endbosse (`Game.dungeonBosses`), die vor dem Öffnen der Ebene-3-Truhe besiegt werden müssen und garantierte Mods/`legendary_part` droppen.
+- **Mod-Tiefe & V.A.T.S.-Balance**: Mod-Set-Synergie ab 2/3 Mods (`+5 %/+10 %` DMG, `+5 %` Treffer), `WeaponMods.scrapMod()` zum Zerlegen übriger Mods und Fix der doppelten `dmgMult`-Multiplikation in `Combat.playerAttack`.
+- **5 neue Quests (`data_core.js`)**: `q_first_aid`, `q_tutorial_gear`, `q_mod_craft`, `q_mod_master` und `q_boss_hunter`.
+
 ## v14.0.60 (Weltkarten-Ortsfenster, Bewegungssperre, RLE-Spielstand & Altlasten, 2026-11-24)
 - **Weltkarten-POI-Fenster**: Entdeckte Dungeons werden auf der Weltkarte gerendert; Klick auf ein POI-Symbol oder auf `ORTE` öffnet `#worldmap-poi-overlay` (Entfernung, Peilung, `ZEIGEN`, `ALS ZIEL`, per X/ESC schließbar).
 - **Einheitliche Bewegungssperre**: `UI.istBlockierendesOverlayOffen()` sperrt Bewegung (`Game.move`, Tastatur, Touch-Joystick) auch bei offenen `.hidden`-Overlays wie Burger-Menü, Handbuch, Patch-Notizen, Spielerliste und POI-Fenster.

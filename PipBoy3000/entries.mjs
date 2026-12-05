@@ -27,6 +27,7 @@ export const ORDER = [
   'src/coop-walk-action-guard.js',
   'src/coop-guest-save-bridge.js',
   'src/coop-reload-barrier.js',
+  'src/firebase-sdk.js',
   'src/network.js',
   'src/social.js',
   'src/coop-session.js',
@@ -100,6 +101,7 @@ export const KNOWN_OVERRIDES = [
 export const ADMIN_ORDER = [
   'src/data/data_core.js',
   'src/data/data_items.js',
+  'src/firebase-sdk.js',
   'src/network.js',
   'src/admin.js'
 ];

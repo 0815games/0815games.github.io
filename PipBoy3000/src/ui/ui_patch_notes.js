@@ -24,15 +24,24 @@ window.GameData = window.GameData || {};
 // Was noch offen ist. Diese Liste ist die ehrliche Gegenseite zu den
 // veroeffentlichten Eintraegen und bleibt bestehen, bis es erledigt ist.
 window.GameData.offenePunkte = [
-    'Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon.',
-    'Firebase-Modularisierung (v9/v10): bleibt bewusst auf compat 8.10.1 für den abgesicherten CDN-Offline-Fallback, bis eine eigene Offline-Bündelung vorgesehen ist.',
-    'Weitere Quests (Anfänger-/Tutorial-Questline & zusätzliche Modding-Quests) laut docs/to_do.log.'
+    'Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon.'
 ];
 
 // Veroeffentlichte Versionen, neueste zuerst. Nach jedem echten Release wird
 // hier ein Eintrag ergaenzt - mit dem, was tatsaechlich ausgeliefert wurde,
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
+  {
+    version: '14.0.61',
+    datum: '2026-11-24',
+    title: 'Firebase v10 modular, Koop-Schadensfix, Dungeon-Endbosse, Mod-Tiefe & 5 neue Quests',
+    punkte: [
+      'Firebase v10 modular (`firebase/app`, `firebase/auth`, `firebase/database`) über `src/firebase-sdk.js` direkt in `app.js` und `admin.js` gebündelt: die externen `8.10.1`-CDN-Skripte entfallen, Offline-Fallback (`UI.startOffline`) und Admin-Panel bleiben voll erhalten.',
+      'Koop-Kampf & HUD verbessert: `buildPlayerCombatProfile` liest jetzt den echten Katalog-Waffenschaden (`baseDmg`), Mod-Multiplikatoren (`modDmgMult`), Krit-Bonus und Munitionsersparnis; die gemeinsame Kampfansicht zeigt TP-Balken, Ressourcen und V.A.T.S.-Zieltipps und das Koop-HUD zeigt die Entfernung zum Partner.',
+      'Benannte Dungeon-Endbosse auf Ebene 3 für alle 5 Dungeon-Typen („Klingenzahn“, Königin der Tiefe, Bunker-Wachbot MK-IX, Kriegsherr „Eisenfaust“, Alpha-Todeskralle) inkl. garantiertem Mod-/Legendär-Drop vor der Boss-Truhe.',
+      'Waffen-Modding & V.A.T.S.-Balance: Mod-Set-Synergie ab 2/3 verbauten Mods (+5 %/+10 % DMG, +5 % Treffer), Mod-Zerlegung am Werkbank-Tab `MODDEN`, doppelte `dmgMult`-Multiplikation in `Combat.playerAttack` behoben und 5 neue Quests (Anfänger-, Tutorial-, Modding- & Boss-Questkette) ergänzt.'
+    ]
+  },
   {
     version: '14.0.60',
     datum: '2026-11-24',

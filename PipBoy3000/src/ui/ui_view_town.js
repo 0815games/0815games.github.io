@@ -223,6 +223,7 @@ Object.assign(UI, {
                                 <div class="min-w-0">
                                     <div class="font-bold text-lg text-yellow-400 truncate">${wName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ''}</div>
                                     <div class="text-xs text-green-400 font-mono">DMG: <span class="text-[#39ff14] font-bold">${stats.dmg}</span> | MODS: ${installed.length}/3</div>
+                                    ${w.props && w.props.modSynergy ? `<div class="text-[10px] text-cyan-300 font-mono">★ SYNERGIE: ${w.props.modSynergy}</div>` : ''}
                                 </div>
                             </div>
                         </div>
@@ -231,6 +232,16 @@ Object.assign(UI, {
                     `;
                     listContent.appendChild(card);
                 });
+            }
+            if (modsInInv.length > 0) {
+                const spareBox = document.createElement('div');
+                spareBox.className = 'border border-green-900 bg-[#010901] p-3 mt-3 space-y-1.5';
+                spareBox.innerHTML = `<div class="text-xs text-yellow-400 font-bold uppercase tracking-wider">Übrige Mods im Rucksack zerlegen (+2 Schrauben, +1 Feder, +1 Schaltkreis)</div>` +
+                    modsInInv.map(m => `<div class="flex items-center justify-between gap-2 text-xs bg-black/50 border border-green-900/60 px-2 py-1">
+                        <span class="text-green-300 truncate">${m.def.name} (x${m.item.count})</span>
+                        <button type="button" class="text-yellow-400 border border-yellow-700 px-2 py-0.5 shrink-0 font-bold" onclick="window.WeaponMods.scrapMod(${m.idx}); UI.renderCrafting('mod');">ZERLEGEN</button>
+                    </div>`).join('');
+                listContent.appendChild(spareBox);
             }
         } else {
             // SCRAP LIST

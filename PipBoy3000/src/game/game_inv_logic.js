@@ -68,12 +68,18 @@ window.WeaponMods = {
         if (weaponItem._preModName === undefined) {
             weaponItem._preModName = weaponItem.props.name || '';
         }
-        weaponItem.props.modDmgMult = Number((1 + dmgBonus).toFixed(2));
-        weaponItem.props.hitBonus = hitBonus;
+        // Mod-Set-Synergie: ab 2 verbauten Mods greift ein Feinabstimmungs-Bonus (+5% je zusätzlichem Mod, +5% Treffer)
+        const synergyDmg = modIds.length >= 2 ? (0.05 * (modIds.length - 1)) : 0;
+        const synergyHit = modIds.length >= 2 ? 5 : 0;
+        weaponItem.props.modDmgMult = Number((1 + dmgBonus + synergyDmg).toFixed(2));
+        weaponItem.props.hitBonus = hitBonus + synergyHit;
         weaponItem.props.critBonus = critBonus;
         weaponItem.props.ammoReduction = ammoReduction;
         weaponItem.props.modCount = modIds.length;
         weaponItem.props.modValBonus = valBonus;
+        weaponItem.props.modSynergy = modIds.length >= 3
+            ? 'MEISTERWERK (3/3: +10% DMG, +5% TREFFER)'
+            : (modIds.length === 2 ? 'ABGESTIMMT (2/3: +5% DMG, +5% TREFFER)' : null);
         const cleanBase = weaponItem._preModName || baseName;
         const tag = modIds.length > 0 ? `[MODx${modIds.length}${isCaravanTuned ? '+' : ''}] ` : '[JUSTIERT] ';
         const modName = `${tag}${cleanBase}`;
@@ -138,9 +144,32 @@ window.WeaponMods = {
 
         if (typeof Game.updateQuestProgress === 'function') {
             Game.updateQuestProgress('weapon_mod', 'any', 1);
+            const count = Object.keys(weapon.mods).filter(k => !!weapon.mods[k]).length;
+            if (count >= 2) {
+                Game.updateQuestProgress('weapon_mod_multi', '2', 1);
+                Game.updateQuestProgress('weapon_mod_multi', 'any', 1);
+            }
         }
         if (typeof UI !== 'undefined') {
             if (UI.log) UI.log(`${modDef.name} eingebaut!`, 'text-[#39ff14] font-bold');
+            if (UI.update) UI.update();
+        }
+        Game.saveGame();
+        return true;
+    },
+    scrapMod: function(modInvIndex) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return false;
+        const entry = Game.state.inventory[modInvIndex];
+        const def = entry && Game.items && Game.items[entry.id];
+        if (!entry || !def || def.type !== 'weapon_mod' || (entry.count || 0) <= 0) return false;
+        entry.count -= 1;
+        if (entry.count <= 0) Game.state.inventory.splice(modInvIndex, 1);
+        Game.addToInventory('screws', 2);
+        Game.addToInventory('springs', 1);
+        Game.addToInventory('circuit', 1);
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`${def.name} zerlegt: +2 Schrauben, +1 Feder, +1 Schaltkreis.`, 'text-yellow-300');
             if (UI.update) UI.update();
         }
         Game.saveGame();

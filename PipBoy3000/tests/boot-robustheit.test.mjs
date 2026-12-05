@@ -178,15 +178,16 @@ test('der Bericht nennt fremde Skripte beim Namen', () => {
   assert.ok(bericht.includes('Firebase'), 'der Bericht nennt das fehlende CDN nicht');
 });
 
-test('die CDN-Skripte sind gegen stille Ausfaelle abgesichert', () => {
-  const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
-  for (const datei of ['firebase-app.js', 'firebase-auth.js', 'firebase-database.js']) {
-    // Der Tag steht über zwei Zeilen - deshalb bis zum schließenden > lesen.
-    const start = html.indexOf(datei);
-    assert.ok(start > 0, `${datei} wird nicht geladen`);
-    const tag = html.slice(start, html.indexOf('>', start) + 1);
-    assert.ok(tag.includes('onerror='), `${datei} meldet einen Ladeausfall nicht: ${tag}`);
+test('Firebase v10 modular ist lokal gebündelt statt per 8.10.1-CDN geladen', () => {
+  const indexHtml = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  const adminHtml = readFileSync(join(ROOT, 'admin.html'), 'utf8');
+  for (const html of [indexHtml, adminHtml]) {
+    assert.ok(!/firebasejs\/8\.10\.1/.test(html), 'Alte Firebase-8.10.1-CDN-Skripte dürfen nicht mehr eingebunden sein');
   }
+  const {window} = mitVersion;
+  assert.equal(typeof window.FirebaseModular, 'object', 'Gebündeltes FirebaseModular-SDK fehlt');
+  assert.equal(typeof window.FirebaseModular.createClient, 'function', 'FirebaseModular.createClient fehlt');
+  assert.match(String(window.FirebaseModular.sdkVersion || ''), /^10\./, 'FirebaseModular muss SDK v10 nutzen');
 });
 
 test('der Boot hat einen Notausstieg', () => {

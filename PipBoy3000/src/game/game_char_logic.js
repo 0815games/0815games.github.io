@@ -156,3 +156,48 @@ Object.assign(Game, {
         this.saveGame();
     }
 });
+
+window.DungeonBosses = {
+    configs: {
+        market: { baseId: 'raider', name: 'Plünderer-Boss „Klingenzahn“', hpMult: 2.6, dmgMult: 1.5, xpMult: 3.0, lootMult: 3.0, dropMod: 'mod_serrated_blade' },
+        cave: { baseId: 'radScorpion', name: 'Königin der Tiefe', hpMult: 2.5, dmgMult: 1.45, xpMult: 3.0, lootMult: 3.0, dropMod: 'mod_weighted_grip' },
+        military: { baseId: 'sentryBot', name: 'Bunker-Wachbot MK-IX', hpMult: 2.2, dmgMult: 1.35, xpMult: 3.0, lootMult: 3.0, dropMod: 'mod_overcharge_coil' },
+        raider: { baseId: 'superMutant', name: 'Kriegsherr „Eisenfaust“', hpMult: 2.4, dmgMult: 1.45, xpMult: 3.0, lootMult: 3.0, dropMod: 'mod_heavy_barrel' },
+        tower: { baseId: 'deathclaw', name: 'Alpha-Todeskralle des Turms', hpMult: 2.1, dmgMult: 1.3, xpMult: 3.0, lootMult: 3.0, dropMod: 'mod_receiver_hardened' }
+    },
+    start: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (typeof Game === 'undefined' || !Game.state) return;
+        const dType = Game.state.dungeonType || 'market';
+        const cfg = this.configs[dType] || this.configs.market;
+        const template = (Game.monsters && Game.monsters[cfg.baseId]) || (Game.monsters && Game.monsters.raider) || {
+            name: 'Wächter', hp: 60, dmg: 10, xp: [30, 50], loot: 40, drops: []
+        };
+        const lvl = Game.state.lvl || 1;
+        const hpScale = 1 + Math.max(0, lvl - 1) * 0.08;
+        const dmgScale = 1 + Math.max(0, lvl - 1) * 0.05;
+        const enemy = {
+            ...template,
+            id: cfg.baseId,
+            name: cfg.name,
+            isBoss: true,
+            bossDungeonType: dType,
+            hp: Math.max(40, Math.floor(template.hp * cfg.hpMult * hpScale)),
+            dmg: Math.max(6, Math.floor(template.dmg * cfg.dmgMult * dmgScale)),
+            loot: Math.floor((template.loot || 25) * cfg.lootMult),
+            xp: Array.isArray(template.xp)
+                ? [Math.floor(template.xp[0] * cfg.xpMult), Math.floor(template.xp[1] * cfg.xpMult)]
+                : Math.floor((template.xp || 50) * cfg.xpMult),
+            drops: [
+                ...(Array.isArray(template.drops) ? template.drops : []),
+                { id: cfg.dropMod, c: 1.0 },
+                { id: 'legendary_part', c: 1.0 }
+            ]
+        };
+        enemy.maxHp = enemy.hp;
+        if (typeof UI !== 'undefined' && UI.log) {
+            UI.log(`☠️ DUNGEON-BOSS: ${enemy.name} versperrt den Weg zur Tresor-Truhe!`, 'text-red-400 font-bold animate-pulse');
+        }
+        if (typeof Combat !== 'undefined') Combat.start(enemy);
+    }
+};

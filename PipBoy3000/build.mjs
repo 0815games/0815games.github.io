@@ -300,7 +300,7 @@ async function renderShell(file, version, {game}) {
     );
     html = html.replace(
       '</body>',
-      `    <script crossorigin src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>\n    <script src="admin.js?v=${version}"></script>\n</body>`
+      `    <script src="admin.js?v=${version}"></script>\n</body>`
     );
     if (/load\('(data|network|admin)/.test(html)) fail('shell/admin.html lädt nach dem Umbau noch Einzeldateien.');
   }

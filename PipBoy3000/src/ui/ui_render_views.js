@@ -578,8 +578,9 @@ Object.assign(UI, {
         root.insertBefore(fxBg, root.firstChild);
 
         // 5. ZIELNAME DESIGN
+        const bossTag = enemy.isBoss ? '<span class="mr-2 px-1.5 py-0.5 text-xs bg-red-900/80 border border-red-500 text-red-200 rounded">☠️ BOSS</span>' : '';
         const legendTag = enemy.isLegendary ? '<span class="ml-2 text-yellow-400">★</span>' : '';
-        nameEl.innerHTML = `<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isLegendary ? 'text-yellow-300' : 'text-green-300'} font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}${legendTag}</span>`;
+        nameEl.innerHTML = `${bossTag}<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isBoss ? 'text-red-300' : (enemy.isLegendary ? 'text-yellow-300' : 'text-green-300')} font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}${legendTag}</span>`;
         nameEl.className = "text-xl md:text-3xl font-bold flex items-center justify-center w-full border-b-2 border-green-500 pb-2 pt-2 mb-2 z-[10] relative text-shadow-md";
 
         // 5b. V.A.T.S. GEGNER-SCANNERBILD + WAFFEN-/MOD-LEISTE
@@ -660,8 +661,12 @@ Object.assign(UI, {
             const wpn = Combat.getSafeWeapon();
             const wName = (wpn.props && wpn.props.name) || wpn.name || wpn.id;
             const badges = (window.VatsSystem && window.VatsSystem.getWeaponBadges(wpn)) || [];
+            const synBadge = (wpn.props && wpn.props.modSynergy)
+                ? `<span class="text-[10px] border border-cyan-500/70 text-cyan-300 bg-cyan-950/30 px-1.5 py-0.5 font-mono">★ ${wpn.props.modSynergy}</span>`
+                : '';
             modsBar.innerHTML = `<span class="text-[10px] border border-green-700 bg-black/80 text-[#39ff14] px-1.5 py-0.5 font-bold truncate max-w-[160px]">${wName}</span>` +
-                badges.map(b => `<span title="${b.desc || ''}" class="text-[10px] border ${b.desc ? 'border-yellow-500/70 text-yellow-300 bg-yellow-950/30' : 'border-green-800 text-green-400 bg-black/70'} px-1.5 py-0.5 font-mono">${b.badge}</span>`).join('');
+                badges.map(b => `<span title="${b.desc || ''}" class="text-[10px] border ${b.desc ? 'border-yellow-500/70 text-yellow-300 bg-yellow-950/30' : 'border-green-800 text-green-400 bg-black/70'} px-1.5 py-0.5 font-mono">${b.badge}</span>`).join('') +
+                synBadge;
         }
         const debuffsBar = document.getElementById('vats-debuffs-bar');
         if (debuffsBar && enemy) {

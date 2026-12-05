@@ -4,6 +4,7 @@ import {existsSync, readFileSync} from 'node:fs';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {loadBundle} from './helpers/load-bundle.mjs';
+import {buildPlayerCombatProfile} from '../src/multiplayer/firebase-coop-client.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -675,8 +676,8 @@ test('V.A.T.S. 2.0: 4-5 Monster-Anatomien, individuelle Chancen/Panzerung, Waffe
     combat.bodyParts = vats.getBodyParts(combat.enemy);
     combat.turn = 'player';
     combat.ended = false;
-    const origRand = Math.random;
-    Math.random = () => 0.01; // garantierter Treffer (keine 50% Verfehlung)
+    const origRand = window.Math.random;
+    window.Math.random = () => 0.01; // garantierter Treffer im JSDOM-Kontext
     try {
       const armIdx = combat.bodyParts.findIndex(p => p.key === 'arms');
       const prevEnemyHp = combat.enemy.hp;
@@ -688,7 +689,7 @@ test('V.A.T.S. 2.0: 4-5 Monster-Anatomien, individuelle Chancen/Panzerung, Waffe
       combat.enemyTurn();
       assert.ok(combat.enemy.hp < hpBeforeBleed, 'Blutung tickt beim Gegnerzug');
     } finally {
-      Math.random = origRand;
+      window.Math.random = origRand;
     }
 
     // 7. V.A.T.S. UI rendert alle 5 Ziele des Wachbots & Mod-Fähigkeiten-Leiste
@@ -714,6 +715,102 @@ test('V.A.T.S. 2.0: 4-5 Monster-Anatomien, individuelle Chancen/Panzerung, Waffe
     close();
   }
 });
+
+test('Dungeon-Endbosse auf Ebene 3, Mod-Tiefe (Synergie/Zerlegen), 5 neue Quests, Koop-Profil-Schaden & V.A.T.S.-Balance', () => {
+  const { window, close } = bootGame();
+  try {
+    const game = window.Game;
+    const combat = window.Combat;
+    const ui = window.UI;
+    ui.switchView = () => Promise.resolve();
+    ui.showQuestComplete = () => {};
+    ui.showDungeonVictory = () => {};
+    ui.log = () => {};
+
+    // 1. Koop buildPlayerCombatProfile liest baseDmg, modDmgMult, critBonus & ammoReduction korrekt
+    const profile = buildPlayerCombatProfile('uid1', {
+      hp: 80, maxHp: 100,
+      stats: { STR: 5, PER: 6, END: 5, AGI: 5, LUC: 7 },
+      inventory: [{ id: 'ammo_308', count: 20 }, { id: 'stimpack', count: 3 }],
+      equip: {
+        weapon: { id: 'hunting_rifle', count: 1, props: { modDmgMult: 1.25, critBonus: 10, ammoReduction: 0 } },
+        body: { id: 'combat_armor', armor: 15 }
+      }
+    }, game.items);
+    const rifleBase = game.items.hunting_rifle.baseDmg;
+    assert.equal(profile.damage, Math.floor(rifleBase * 1.25), 'Koop-Waffenschaden muss Katalog-baseDmg * modDmgMult nutzen (nicht Default 6)');
+    assert.equal(profile.crit, 22, 'Koop-Kritchance muss 5 + LUC(7) + critBonus(10) nutzen');
+
+    // 2. Kein doppelter dmgMult in Combat.playerAttack bei nicht-legendärer Waffe mit props.dmgMult
+    game.state.equip.weapon = { id: 'pistol_10mm', count: 1, props: { dmgMult: 1.5 } };
+    game.state.inventory.push({ id: 'ammo_10mm', count: 10 });
+    const stats = combat.getWeaponStats(game.state.equip.weapon);
+    assert.equal(stats.dmg, Math.floor(12 * 1.5), 'getWeaponStats wendet dmgMult einmalig an');
+    combat.enemy = { id: 'raider', name: 'Raider', hp: 500, maxHp: 500, dmg: 10, _vatsDebuffs: { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] } };
+    combat.bodyParts = window.VatsSystem.getBodyParts(combat.enemy);
+    combat.turn = 'player';
+    combat.ended = false;
+    const origRand = window.Math.random;
+    window.Math.random = () => 0.99; // garantierter Nicht-Krit wenn hitChance=100
+    const origCalc = combat.calculateHitChance;
+    combat.calculateHitChance = () => 100;
+    try {
+      const torsoIdx = combat.bodyParts.findIndex(p => p.key === 'torso');
+      const beforeHp = combat.enemy.hp;
+      combat.playerAttack(torsoIdx);
+      const dealt = beforeHp - combat.enemy.hp;
+      // 18 * 1.0 (torso dmgMod) * 0.85 (15% armor) = 15 (nicht 18 * 1.5 = 27!)
+      assert.ok(dealt >= 14 && dealt <= 18, `Schaden darf dmgMult nicht doppelt multiplizieren (erhalten: ${dealt})`);
+    } finally {
+      window.Math.random = origRand;
+      combat.calculateHitChance = origCalc;
+    }
+
+    // 3. Mod-Set-Synergie & Mod-Zerlegung
+    game.state.inventory = [
+      { id: 'pistol_10mm', count: 1 },
+      { id: 'mod_scope', count: 1 },
+      { id: 'mod_ext_mag', count: 1 },
+      { id: 'mod_serrated_blade', count: 1 }
+    ];
+    game.state.equip.weapon = { id: 'pistol_10mm', count: 1 };
+    assert.equal(window.WeaponMods.installMod('equip', 0, 1), true);
+    assert.equal(window.WeaponMods.installMod('equip', 0, 1), true);
+    assert.ok(game.state.equip.weapon.props.modSynergy && game.state.equip.weapon.props.modSynergy.includes('ABGESTIMMT'), 'Ab 2 Mods greift Mod-Synergie');
+    assert.ok(game.state.equip.weapon.props.modDmgMult >= 1.15, 'Mod-Synergie erhöht modDmgMult');
+    const serIdx = game.state.inventory.findIndex(i => i.id === 'mod_serrated_blade');
+    assert.equal(window.WeaponMods.scrapMod(serIdx), true, 'Übriger Mod lässt sich zerlegen');
+    assert.ok(game.state.inventory.some(i => i.id === 'screws' && i.count >= 2), 'Mod-Zerlegung liefert Schrauben');
+
+    // 4. 5 neue Quests (Anfänger-, Tutorial-, Modding-, Boss-Quest) vorhanden & auslösbar
+    for (const qId of ['q_first_aid', 'q_tutorial_gear', 'q_mod_craft', 'q_mod_master', 'q_boss_hunter']) {
+      assert.ok(game.questDefs.some(q => q.id === qId), `Neue Quest ${qId} fehlt in questDefs`);
+    }
+
+    // 5. Benannte Dungeon-Endbosse auf Ebene 3 versperren openChest bis zum Sieg
+    assert.equal(Object.keys(window.DungeonBosses.configs).length, 5, 'Alle 5 Dungeon-Typen haben einen benannten Endboss');
+    game.state.lvl = 6;
+    game.state.dungeonLevel = 3;
+    game.state.dungeonType = 'military';
+    game.state.dungeonBossDefeated = false;
+    game.state.completedQuests.push('q_start', 'q_backpack', 'q_explore', 'q_radio_silence', 'q_ghost_machine', 'q_dungeon_dive');
+    game.checkNewQuests();
+    assert.ok(game.state.activeQuests.some(q => q.id === 'q_boss_hunter'), 'q_boss_hunter muss nach q_dungeon_dive starten');
+
+    let startedEnemy = null;
+    const origStart = combat.start.bind(combat);
+    combat.start = (e) => { startedEnemy = e; origStart(e); };
+    game.openChest(10, 10);
+    assert.ok(startedEnemy && startedEnemy.isBoss === true, 'openChest auf Ebene 3 muss zuerst den Dungeon-Endboss starten');
+    assert.equal(startedEnemy.name, 'Bunker-Wachbot MK-IX', 'Militärbunker hat eigenen Endboss');
+    combat.win();
+    assert.equal(game.state.dungeonBossDefeated, true, 'Boss-Sieg gibt Ebene-3-Truhe frei');
+    assert.ok(game.state.completedQuests.includes('q_boss_hunter'), 'Boss-Sieg schließt q_boss_hunter ab');
+  } finally {
+    close();
+  }
+});
+
 
 
 
