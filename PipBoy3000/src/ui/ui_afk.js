@@ -1,16 +1,17 @@
-// AFK: nach fuenf Minuten ohne Eingabe kommt ein Fenster - nicht ein Logout.
+// AFK: nach 15 Minuten ohne Eingabe kommt ein Fenster - nicht ein Logout.
 //
 // Vorher war es ein stiller Abbruch: `ui_render_core.update()` sah nach
-// 300000 ms, dass niemand etwas getan hatte, und rief `logout()`. Der Spieler
+// Inaktivitaet, dass niemand etwas getan hatte, und rief `logout()`. Der Spieler
 // kam zurueck und stand im Login, ohne zu wissen warum, und ohne Chance, das
 // zu verhindern. Mitten in einer Antwort, einem Inventar, einer Karte.
 //
 // Jetzt:
-//   1. nach 5 Minuten ohne Eingabe oeffnet sich ein Fenster in der Mitte:
+//   1. nach 15 Minuten ohne Eingabe oeffnet sich ein Fenster in der Mitte:
 //      "BIST DU NOCH DA?" mit Countdown;
 //   2. wer tippt oder klickt, ist sofort wieder da - das Fenster schliesst;
-//   3. nach weiteren 60 Sekunden ohne Reaktion wird ausgeloggt, mit Grund im
-//      Login-Text.
+//   3. auch wenn ein Handy-Tab laenger pausiert war, erscheint beim Aufwachen
+//      zuerst das Fenster mit vollen 60 Sekunden Gnadenfrist statt hartem Logout;
+//   4. erst nach Ablauf der offenen 60-Sekunden-Nachfrist wird ausgeloggt.
 //
 // Die Uhr laeuft ueber `lastInputTime`, das schon ui_input.js bei jedem
 // Tastendruck und Klick setzt. Diese Datei fuehrt keine zweite Uhr: zwei
@@ -20,7 +21,7 @@
 // Das Fenster ist ein echtes `<div>` im DOM (kein `alert`), damit es im
 // Pip-Boy-Stil erscheint und die Tastatur weiter funktioniert.
 
-const AFK_GRENZE = 5 * 60 * 1000;      // 5 Minuten ohne Eingabe -> Fenster
+const AFK_GRENZE = 15 * 60 * 1000;     // 15 Minuten ohne Eingabe -> Fenster
 const AFK_NACHLauf = 60 * 1000;        // 60 Sekunden ohne Reaktion -> raus
 const TICK = 500;                      // so oft wird nachgesehen
 
@@ -92,12 +93,8 @@ const UI_AFK = {
             return;
         }
         const stille = this.stille();
-        if (stille >= AFK_GRENZE + AFK_NACHLauf) {
-            this.ausloggen();
-            return;
-        }
         if (stille >= AFK_GRENZE) {
-            this.fensterZeigen(AFK_GRENZE + AFK_NACHLauf - stille);
+            this.fensterZeigen(AFK_NACHLauf);
         }
     },
 
@@ -180,7 +177,7 @@ const UI_AFK = {
         el.innerHTML = `
             <div class="popup-feld">
                 <div class="popup-titel" id="afk-popup-titel">BIST DU NOCH DA?</div>
-                <div class="popup-text">Keine Eingabe seit fünf Minuten.</div>
+                <div class="popup-text">Keine Eingabe seit 15 Minuten.</div>
                 <div class="popup-text" style="margin-top:.35rem">
                     In <span data-afk-zaehler class="text-yellow-400">1:00</span> wirst du abgemeldet.
                 </div>
@@ -191,7 +188,7 @@ const UI_AFK = {
                     <button type="button" data-afk-bleiben class="action-button">ICH BIN DA</button>
                 </div>
                 <div class="popup-zeile" style="margin-top:.7rem">
-                    <span>VAULT-TEC // SITZUNGSSCHUTZ</span><span>5 MIN</span>
+                    <span>VAULT-TEC // SITZUNGSSCHUTZ</span><span>15 MIN</span>
                 </div>
             </div>`;
         document.body.appendChild(el);

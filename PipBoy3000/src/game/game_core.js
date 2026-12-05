@@ -526,7 +526,23 @@ window.Game = {
 
     init: function(saveData, spawnTarget=null, slotIndex=0, newName=null) { if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return; if (window.CoopWalkActionGuard?.isBlocked()) return; if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
         this.worldData = {}; this.initCache();
-        window.addEventListener('beforeunload', () => { if(this.isDirty) this.saveGame(true); });
+        if (!this._lifecycleListenersBound) {
+            this._lifecycleListenersBound = true;
+            const flushOnLeave = () => { if (this.isDirty) this.saveGame(true); };
+            window.addEventListener('beforeunload', flushOnLeave);
+            window.addEventListener('pagehide', flushOnLeave);
+            if (typeof document !== 'undefined' && document.addEventListener) {
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'hidden') {
+                        flushOnLeave();
+                    } else if (document.visibilityState === 'visible') {
+                        if (typeof Network !== 'undefined' && Network.active && Network.sessionId && typeof Network.sendHeartbeat === 'function') {
+                            Network.sendHeartbeat();
+                        }
+                    }
+                });
+            }
+        }
         if(this.items && Object.keys(this.items).length === 0) this.items.ammo = { name: "Munition", type: "ammo", cost: 2, icon: "bullet" };
 
         try {

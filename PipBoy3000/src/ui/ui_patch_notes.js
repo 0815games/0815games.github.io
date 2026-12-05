@@ -33,6 +33,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.52',
+    datum: '2026-11-24',
+    title: 'Verwaiste Sitzungen, Handy-Save & fairer AFK-Schutz',
+    punkte: [
+      'Verwaiste Sitzungen (über 5 Minuten ohne Heartbeat, per Serverzeit-Offset abgeglichen) und Neuladen im selben Browser-Tab (sessionStorage) übernehmen die Sitzung still ohne den „SITZUNG AKTIV“-Dialog.',
+      'Ungespeicherte Änderungen werden auf Mobilgeräten und Desktop beim Wegwechseln (`visibilitychange`, `pagehide`) sofort gesichert; bei Rückkehr in den Tab wird direkt ein Heartbeat gesendet.',
+      'AFK-Schutz von 5 auf 15 Minuten erhöht (inkl. Mausrad-Aktivität). Nach längerer Handy- oder Hintergrundpause erscheint beim Aufwachen zuerst das 60-Sekunden-Fenster „BIST DU NOCH DA?“ statt eines sofortigen Logouts.'
+    ]
+  },
+  {
     version: '14.0.51',
     datum: '2026-11-24',
     title: 'Koop-Kartenbeitritt, Verlassen & Menü-Layout',
