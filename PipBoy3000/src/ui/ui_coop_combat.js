@@ -7,7 +7,14 @@
     const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
     const monsterImgFor=enemy=>{
         const name=String(enemy?.name||'').toLowerCase();
-        for(const [needle,id] of [['todeskralle','deathclaw'],['supermutant','superMutant'],['yao guai','yaoGuai'],['skorpion','radScorpion'],['mirelurk','mirelurk'],['ghul','ghoul'],['blähfliege','bloatfly'],['raider','raider'],['hund','wildDog'],['maulwurfsratte','moleRat'],['kakerlake','radRoach']]){
+        for(const [needle,id] of [
+            ['todeskralle','deathclaw'],['wachbot','sentryBot'],['protectron','protectron'],
+            ['söldner','gunner'],['zentaur','centaur'],['schlinger','gulper'],
+            ['nachtpirscher','nightstalker'],['cazador','cazador'],['gecko','gecko'],
+            ['supermutant','superMutant'],['yao guai','yaoGuai'],['skorpion','radScorpion'],
+            ['mirelurk','mirelurk'],['ghul','ghoul'],['blähfliege','bloatfly'],
+            ['raider','raider'],['hund','wildDog'],['maulwurfsratte','moleRat'],['kakerlake','radRoach']
+        ]){
             if(name.includes(needle))return `assets/monsters/${id}.jpg`;
         }
         return null;

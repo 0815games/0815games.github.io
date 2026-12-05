@@ -3,7 +3,7 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 14.0.57
+Stand: Version 14.0.58
 
 ## 1. Waffen
 
@@ -118,13 +118,13 @@ Alle 10 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:262` | 1 | 11 |
-| PER | `src/data/data_minigames.js:198`<br>`src/game/game_combat.js:198` | 2 | 3 |
+| STR | `src/game/game_combat.js:267` | 1 | 11 |
+| PER | `src/data/data_minigames.js:198`<br>`src/game/game_combat.js:202` | 2 | 3 |
 | END | `src/game/game_core.js:177` | 1 | 44 |
-| CHA | `src/game/game_world_logic.js:405` | 1 | 0 |
+| CHA | `src/game/game_world_logic.js:613` | 1 | 0 |
 | INT | `src/data/data_minigames.js:17`<br>`src/data/data_minigames.js:284` | 2 | 4 |
-| AGI | `src/data/data_minigames.js:197`<br>`src/game/game_combat.js:323` | 2 | -2 |
-| LUC | `src/data/data_minigames.js:146`<br>`src/game/game_combat.js:482`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:282` | 4 | 0 |
+| AGI | `src/data/data_minigames.js:197`<br>`src/game/game_combat.js:328` | 2 | -2 |
+| LUC | `src/data/data_minigames.js:146`<br>`src/game/game_combat.js:487`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:282` | 4 | 0 |
 
 ## 5. Verbrauchsgüter
 
@@ -187,12 +187,20 @@ Treffer bis zum Kill bei 50 % Trefferchance (die Grundchance liegt bei 50 + PER�
 | Blähfliege | 20 | 15 | 20-35 | 20 | 6 | 4 | 2 | 2 | 2 |
 | Maulwurfsratte | 25 | 5 | 15-30 | 26 | 8 | 6 | 4 | 2 | 2 |
 | Wilder Hund | 35 | 8 | 25-40 | 36 | 10 | 6 | 4 | 2 | 2 |
+| Feuergecko | 42 | 11 | 30-50 | 42 | 12 | 8 | 6 | 2 | 2 |
 | Raider | 60 | 12 | 50-80 | 60 | 16 | 10 | 6 | 4 | 2 |
+| Cazador | 78 | 28 | 95-145 | 78 | 20 | 14 | 8 | 4 | 2 |
 | Wilder Ghul | 80 | 18 | 60-90 | 80 | 20 | 14 | 8 | 4 | 2 |
 | Mirelurk | 95 | 20 | 75-115 | 96 | 24 | 16 | 10 | 6 | 4 |
+| Protectron | 110 | 18 | 90-140 | 110 | 28 | 20 | 12 | 6 | 4 |
 | Rad-Skorpion | 120 | 25 | 100-150 | 120 | 30 | 20 | 12 | 6 | 4 |
+| Nachtpirscher | 135 | 28 | 140-210 | 136 | 34 | 24 | 14 | 6 | 4 |
+| Schlinger | 160 | 26 | 145-210 | 160 | 40 | 28 | 16 | 8 | 4 |
+| Ödland-Söldner | 165 | 34 | 180-260 | 166 | 42 | 28 | 18 | 8 | 6 |
+| Zentaur | 175 | 32 | 170-250 | 176 | 44 | 30 | 18 | 8 | 6 |
 | Yao Guai | 180 | 32 | 160-240 | 180 | 46 | 30 | 18 | 8 | 6 |
 | Supermutant | 200 | 30 | 150-250 | 200 | 50 | 34 | 20 | 10 | 6 |
+| Wachbot | 340 | 52 | 360-520 | 340 | 86 | 58 | 34 | 16 | 10 |
 | Todeskralle | 500 | 80 | 500-800 | 500 | 126 | 84 | 50 | 24 | 14 |
 
 ## 8. Strahlung
@@ -223,7 +231,7 @@ kommt mit rund 16 RAD durch - etwa ein halbes RadAway.
 ## 10. Fazit
 
 Das Spiel hat 34 Waffen, 33 Rüstungsteile, 10 Perks,
-16 Verbrauchsgüter und 11 Monster.
+16 Verbrauchsgüter und 19 Monster.
 
 - ✓ Rüstung mindert Schaden
 - ✓ Buffs wirken

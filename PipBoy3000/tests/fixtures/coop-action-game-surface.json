@@ -30,6 +30,7 @@
     "destroyItem",
     "draw",
     "drawBridge",
+    "drawCaravan",
     "drawCave",
     "drawCity",
     "drawConnectedWall",

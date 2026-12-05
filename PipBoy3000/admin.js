@@ -248,6 +248,47 @@
       amount: 1,
       minLvl: 6,
       reward: { xp: 700, caps: 420, items: [{ id: "super_stimpack", c: 2 }, { id: "titanium", c: 2 }] }
+    },
+    {
+      id: "q_weapon_mod",
+      title: "Meisterbüchsenmacher",
+      desc: "Rüste eine deiner Waffen an der Werkbank in Rusty Springs (Tab MODDEN) mit einem Waffen-Mod auf.",
+      type: "weapon_mod",
+      target: "any",
+      navTarget: "city",
+      amount: 1,
+      minLvl: 2,
+      reward: { xp: 220, caps: 150, items: [{ id: "screws", c: 4 }, { id: "mod_weighted_grip", c: 1 }] }
+    },
+    {
+      id: "q_caravan_deal",
+      title: "Geschäfte auf der Straße",
+      desc: "Triff einen fahrenden Karawanen-Händler (N) im Ödland und handle mit ihm oder nutze seine Karawanen-Dienste.",
+      type: "caravan",
+      target: "any",
+      amount: 1,
+      minLvl: 2,
+      reward: { xp: 180, caps: 140, items: [{ id: "stimpack", c: 1 }, { id: "lockpick", c: 2 }] }
+    },
+    {
+      id: "q_protectron_scrap",
+      title: "Altmetall unter Strom",
+      desc: "Schalte 4 Protectrons in Supermärkten, Funktürmen oder Militärbunkern aus.",
+      type: "kill",
+      target: "protectron",
+      amount: 4,
+      minLvl: 4,
+      reward: { xp: 380, caps: 240, items: [{ id: "circuit", c: 3 }, { id: "mod_scope", c: 1 }] }
+    },
+    {
+      id: "q_cazador_sting",
+      title: "Stich ins Wespennest",
+      desc: "Erlege 4 giftige Cazadore in Wüste, Dschungel oder Sumpf.",
+      type: "kill",
+      target: "cazador",
+      amount: 4,
+      minLvl: 5,
+      reward: { xp: 450, caps: 260, items: [{ id: "radaway", c: 2 }, { id: "super_stimpack", c: 1 }] }
     }
   ];
   window.GameData.locations = [
@@ -552,7 +593,71 @@
     poison_gland: { name: "Giftdrüse", type: "component", cost: 25, icon: "☠️", desc: "Roh ungenießbar, verarbeitet wertvoll." },
     gunpowder: { name: "Schießpulver", type: "component", cost: 30, icon: "💥", desc: "Grundstoff für Munition." },
     deathclaw_hand: { name: "Todeskrallen-Hand", type: "rare", cost: 400, icon: "🦾", desc: "Kaum zu glauben, dass du das überlebt hast." },
-    titanium: { name: "Titanplatte", type: "rare", cost: 350, icon: "⚙️", desc: "Leicht, hart, begehrt." }
+    titanium: { name: "Titanplatte", type: "rare", cost: 350, icon: "⚙️", desc: "Leicht, hart, begehrt." },
+    // --- WAFFEN-MODS ---
+    mod_heavy_barrel: {
+      name: "Mod: Schwerer Lauf",
+      type: "weapon_mod",
+      cost: 140,
+      modSlot: "barrel",
+      modCategory: "ranged",
+      modBonus: { dmgMult: 0.25, valMult: 0.35 },
+      desc: "Schwerer Präzisionslauf für Schusswaffen (+25% Schaden)."
+    },
+    mod_scope: {
+      name: "Mod: Zielfernrohr",
+      type: "weapon_mod",
+      cost: 180,
+      modSlot: "optic",
+      modCategory: "ranged",
+      modBonus: { hitBonus: 18, critBonus: 10, valMult: 0.3 },
+      desc: "Optisches Visier für Schuss- & Energiewaffen (+18% Treffer, +10% Krit)."
+    },
+    mod_ext_mag: {
+      name: "Mod: Effizienz-Magazin",
+      type: "weapon_mod",
+      cost: 200,
+      modSlot: "mag",
+      modCategory: "ranged",
+      modBonus: { dmgMult: 0.1, ammoReduction: 1, valMult: 0.3 },
+      desc: "Spart bis zu 1 Munition pro Schuss und steigert den Schaden um +10%."
+    },
+    mod_receiver_hardened: {
+      name: "Mod: Gehärteter Verschluss",
+      type: "weapon_mod",
+      cost: 260,
+      modSlot: "receiver",
+      modCategory: "ballistic",
+      modBonus: { dmgMult: 0.35, valMult: 0.45 },
+      desc: "Verstärkter Verschluss für ballistische Feuerwaffen (+35% Schaden)."
+    },
+    mod_overcharge_coil: {
+      name: "Mod: Überladene Spule",
+      type: "weapon_mod",
+      cost: 320,
+      modSlot: "coil",
+      modCategory: "energy",
+      modBonus: { dmgMult: 0.4, critBonus: 15, valMult: 0.5 },
+      desc: "Hochleistungsspule für Laser-, Plasma- und Alienwaffen (+40% Schaden, +15% Krit)."
+    },
+    mod_serrated_blade: {
+      name: "Mod: Gezahnte Klinge",
+      type: "weapon_mod",
+      cost: 120,
+      modSlot: "edge",
+      modCategory: "melee",
+      modBonus: { dmgMult: 0.35, critBonus: 10, valMult: 0.35 },
+      desc: "Scharfe Zacken und Dornen für alle Nahkampfwaffen (+35% Schaden, +10% Krit)."
+    },
+    mod_weighted_grip: {
+      name: "Mod: Taktischer Griff",
+      type: "weapon_mod",
+      cost: 160,
+      modSlot: "grip",
+      modCategory: "all",
+      modBonus: { dmgMult: 0.15, hitBonus: 15, valMult: 0.25 },
+      desc: "Ausbalancierter Griff für jede Waffe (+15% Schaden, +15% Trefferchance)."
+    }
   });
   if (typeof Game !== "undefined") Game.items = window.GameData.items;
   Object.keys(window.GameData.items).forEach((k) => {

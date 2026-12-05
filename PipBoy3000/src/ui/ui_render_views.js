@@ -460,13 +460,29 @@ Object.assign(UI, {
 
     monsterArtworkPath: function(enemy) {
         if (!enemy) return null;
-        const known = ['radRoach','moleRat','wildDog','raider','bloatfly','ghoul','mirelurk','radScorpion','yaoGuai','superMutant','deathclaw'];
+        const known = [
+            'radRoach','moleRat','wildDog','raider','bloatfly','ghoul','mirelurk','radScorpion','yaoGuai','superMutant','deathclaw',
+            'gecko','protectron','cazador','nightstalker','gulper','centaur','gunner','sentryBot'
+        ];
         if (enemy.id && known.includes(enemy.id)) return `assets/monsters/${enemy.id}.jpg`;
         const name = String(enemy.name || '').toLowerCase();
         if (!name) return null;
         const map = [
             ['todeskralle', 'deathclaw'],
             ['deathclaw', 'deathclaw'],
+            ['wachbot', 'sentryBot'],
+            ['sentry', 'sentryBot'],
+            ['protectron', 'protectron'],
+            ['söldner', 'gunner'],
+            ['gunner', 'gunner'],
+            ['zentaur', 'centaur'],
+            ['centaur', 'centaur'],
+            ['schlinger', 'gulper'],
+            ['gulper', 'gulper'],
+            ['nachtpirscher', 'nightstalker'],
+            ['nightstalker', 'nightstalker'],
+            ['cazador', 'cazador'],
+            ['gecko', 'gecko'],
             ['supermutant', 'superMutant'],
             ['yao guai', 'yaoGuai'],
             ['skorpion', 'radScorpion'],

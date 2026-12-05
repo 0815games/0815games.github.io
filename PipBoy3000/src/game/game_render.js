@@ -481,6 +481,33 @@ Object.assign(Game, {
         ctx.restore();
     },
 
+    drawCaravan: function(ctx, x, y, time) {
+        const ts = this.TILE; const px = x * ts + ts/2; const py = y * ts + ts/2;
+        ctx.save(); ctx.translate(px, py);
+        // Wagenkasten & Planendach
+        ctx.fillStyle = "#78350f"; ctx.fillRect(-ts*0.48, -ts*0.15, ts*0.96, ts*0.45);
+        ctx.fillStyle = "#d97706";
+        ctx.beginPath();
+        ctx.arc(0, -ts*0.15, ts*0.45, Math.PI, 0);
+        ctx.fill();
+        // Räder
+        ctx.fillStyle = "#111"; ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 1.5;
+        for (const wx of [-ts*0.3, ts*0.3]) {
+            ctx.beginPath(); ctx.arc(wx, ts*0.34, ts*0.14, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        }
+        // Schwingende Karawanen-Laterne
+        const glow = 0.7 + 0.3 * Math.sin(time / 220);
+        ctx.fillStyle = `rgba(250, 204, 21, ${glow})`;
+        ctx.shadowBlur = 10; ctx.shadowColor = "#facc15";
+        ctx.beginPath(); ctx.arc(ts*0.52, -ts*0.05, 3.5, 0, Math.PI*2); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.font = "bold 9px VT323, monospace";
+        ctx.fillStyle = "#fde047";
+        ctx.textAlign = "center";
+        ctx.fillText("KARAWANE", 0, -ts*0.72);
+        ctx.restore();
+    },
+
     checkLineOfSight: function(x0, y0, x1, y1) {
         let dx = Math.abs(x1-x0); let dy = Math.abs(y1-y0);
         let sx = (x0<x1) ? 1 : -1; let sy = (y0<y1) ? 1 : -1;
@@ -595,6 +622,7 @@ Object.assign(Game, {
             if(tile.t === 'A') this.drawMilitary(ctx, tile.x, tile.y, time);
             if(tile.t === 'R') this.drawRaider(ctx, tile.x, tile.y, time);
             if(tile.t === 'K') this.drawTower(ctx, tile.x, tile.y, time);
+            if(tile.t === 'N') this.drawCaravan(ctx, tile.x, tile.y, time);
             if(['X', '?', 'v', 'E', 'B'].includes(tile.t)) this.drawTile(ctx, tile.x, tile.y, tile.t);
         });
 

@@ -514,9 +514,9 @@ test('Zelt ist in Dungeons und POI-Sektoren verboten; alle neuen Monster-, Stadt
       assert.equal(window.UI.monsterArtworkPath({ id, name: game.monsters[id].name }), `assets/monsters/${id}.jpg`);
     }
     for (const asset of [
-      'town-trader.jpg', 'town-clinic.jpg', 'town-workbench.jpg',
+      'town-trader.jpg', 'town-clinic.jpg', 'town-workbench.jpg', 'town-modbench.jpg',
       'camp-sleep.jpg', 'camp-cook.jpg', 'camp-pack.jpg', 'lagertruhe.png',
-      'ghost-town.jpg', 'dungeon-supermarket.jpg', 'dungeon-bunker.jpg'
+      'ghost-town.jpg', 'dungeon-supermarket.jpg', 'dungeon-bunker.jpg', 'caravan-trader.jpg'
     ]) {
       assert.ok(existsSync(join(ROOT, 'assets', asset)), `Artwork fehlt: assets/${asset}`);
     }
@@ -524,4 +524,86 @@ test('Zelt ist in Dungeons und POI-Sektoren verboten; alle neuen Monster-, Stadt
     close();
   }
 });
+
+test('8 neue Monster, Waffen-Modding-System und Fahrender Karawanen-Händler funktionieren Ende-zu-Ende', () => {
+  const { window, close } = bootGame();
+  try {
+    const game = window.Game;
+    const mods = window.WeaponMods;
+    const caravan = window.CaravanTrader;
+
+    // 1. Alle 19 Monster haben Definition + Artwork
+    assert.equal(Object.keys(game.monsters).length, 19, '19 Monster (11 bestehende + 8 neue) im Katalog');
+    for (const id of ['gecko', 'protectron', 'cazador', 'nightstalker', 'gulper', 'centaur', 'gunner', 'sentryBot']) {
+      assert.ok(game.monsters[id], `Monster ${id} existiert`);
+      assert.equal(window.UI.monsterArtworkPath({ id, name: game.monsters[id].name }), `assets/monsters/${id}.jpg`);
+    }
+
+    // 2. Waffen-Modding: kompatible Mods einbauen, Schaden/Treffer steigern, Quest lösen, Ausbauen
+    game.state.lvl = 5;
+    game.state.caps = 500;
+    game.state.equip.weapon = { id: 'pistol_10mm', name: '10mm Pistole', type: 'weapon', baseDmg: 12, ammoType: 'ammo_10mm', ammoCost: 1 };
+    game.state.inventory = [
+      { id: 'mod_heavy_barrel', count: 1 },
+      { id: 'mod_scope', count: 1 },
+      { id: 'mod_serrated_blade', count: 1 },
+      { id: 'junk_metal', count: 5 }
+    ];
+    game.checkNewQuests();
+    assert.ok(game.state.activeQuests.some(q => q.id === 'q_weapon_mod'), 'Waffen-Mod-Quest startet ab Lvl 2');
+
+    // Nahkampf-Mod auf Pistole abgelehnt
+    assert.equal(mods.installMod('equip', 0, 2), false, 'Nahkampf-Mod darf nicht auf Pistole passen');
+    // Schwerer Lauf (+25% DMG) + Zielfernrohr (+18% HIT) einbauen
+    assert.equal(mods.installMod('equip', 0, 0), true, 'Schwerer Lauf auf 10mm Pistole eingebaut');
+    assert.equal(mods.installMod('equip', 0, 0), true, 'Zielfernrohr auf 10mm Pistole eingebaut');
+    assert.ok(game.state.completedQuests.includes('q_weapon_mod'), 'Mod-Einbau schließt q_weapon_mod ab');
+
+    const moddedStats = window.Combat.getWeaponStats(game.state.equip.weapon);
+    assert.equal(moddedStats.dmg, 15, '12 * 1.25 = 15 Schaden nach Schwerem Lauf');
+    assert.ok(window.Combat.calculateHitChance(1) >= 93, 'Zielfernrohr erhöht Trefferchance');
+
+    // Mod-Tab in der Werkbank rendert sauber
+    if (!window.document.getElementById('view-container')) {
+      const vc = window.document.createElement('div');
+      vc.id = 'view-container';
+      window.document.body.appendChild(vc);
+    }
+    window.UI.renderCrafting('mod');
+    const html = window.document.getElementById('view-container').innerHTML;
+    assert.ok(html.includes('WAFFEN-WERKBANK') && html.includes('MODDEN'), 'Modden-Tab wird gerendert');
+
+    // Ausbauen gibt Mod zurück ins Inventar
+    assert.equal(mods.removeMod('equip', 0, 'barrel'), true, 'Mod ausbauen erfolgreich');
+    assert.ok(game.state.inventory.some(i => i.id === 'mod_heavy_barrel'), 'Ausgebauter Mod liegt wieder im Rucksack');
+
+    // 3. Fahrender Karawanen-Händler ('N') auf Map + Spezialfunktionen
+    const mapWithCaravan = window.WorldGen.createSector(50, 50, 2, 2);
+    const hasCaravan = mapWithCaravan.some(row => row.includes('N'));
+    assert.ok(hasCaravan || window.WorldGen.placeCaravanTrader(mapWithCaravan, 3, 3, ['N']) !== null, 'Fahrender Händler spawnt in Sektoren');
+
+    game.state.sector = { x: 2, y: 2 };
+    game.state.zone = 'Ödland (2,2)';
+    game.state.dungeonLevel = 0;
+    game.state.currentMap = Array.from({ length: 50 }, () => Array(50).fill('.'));
+    game.state.currentMap[25][26] = 'N';
+    game.state.player = { x: 25, y: 25 };
+    game.state.inDialog = false;
+    game.state.view = 'map';
+    game.move(1, 0);
+    assert.ok(game.state.completedQuests.includes('q_caravan_deal'), 'Begegnung mit N schließt q_caravan_deal ab');
+    assert.equal(game.state.inDialog, true, 'Karawanen-Händler-Dialog öffnet sich');
+
+    const junkSale = caravan.sellAllJunk();
+    assert.equal(junkSale.count, 5, 'Schrott-Ankauf verkauft alle 5 Schrottteile');
+    assert.ok(junkSale.caps > 0, 'Schrott-Ankauf zahlt Kronkorken');
+    assert.equal(caravan.tuneEquippedWeapon(), true, 'Karawanen-Feldjustierung aufgerüstet');
+    assert.ok(game.state.equip.weapon.props.caravanTuned, 'caravanTuned Flag gesetzt');
+    const scoutRes = caravan.buyScoutIntel();
+    assert.ok(Array.isArray(scoutRes) && scoutRes.length > 0, 'Späher-Karte meldet POIs/Stadt');
+  } finally {
+    close();
+  }
+});
+
 

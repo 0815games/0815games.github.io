@@ -78,6 +78,38 @@ window.GameData.monsters = {
     deathclaw: {
         name: "Todeskralle", hp: 500, dmg: 80, xp: [500,800], loot: 50, minLvl: 10,
         drops: [ {id:'deathclaw_hand', c: 1.0}, {id:'leather', c: 1.0}, {id:'titanium', c: 0.5} ]
+    },
+    gecko: {
+        name: "Feuergecko", hp: 42, dmg: 11, xp: [30,50], loot: 4, minLvl: 2,
+        drops: [ {id:'leather', c: 0.6}, {id:'oil', c: 0.35}, {id:'acid', c: 0.25} ]
+    },
+    protectron: {
+        name: "Protectron", hp: 110, dmg: 18, xp: [90,140], loot: 20, minLvl: 4,
+        drops: [ {id:'circuit', c: 0.55}, {id:'gears', c: 0.6}, {id:'screws', c: 0.6}, {id:'ammo_cell', c: 0.45} ]
+    },
+    cazador: {
+        name: "Cazador", hp: 78, dmg: 28, xp: [95,145], loot: 5, minLvl: 5,
+        drops: [ {id:'poison_gland', c: 0.65}, {id:'acid', c: 0.4}, {id:'meat_fly', c: 0.5} ]
+    },
+    nightstalker: {
+        name: "Nachtpirscher", hp: 135, dmg: 28, xp: [140,210], loot: 8, minLvl: 6,
+        drops: [ {id:'hide_yao', c: 0.5}, {id:'leather', c: 0.7}, {id:'poison_gland', c: 0.4} ]
+    },
+    gulper: {
+        name: "Schlinger", hp: 160, dmg: 26, xp: [145,210], loot: 12, minLvl: 6,
+        drops: [ {id:'meat_lurk', c: 0.75}, {id:'acid', c: 0.55}, {id:'adhesive', c: 0.45} ]
+    },
+    centaur: {
+        name: "Zentaur", hp: 175, dmg: 32, xp: [170,250], loot: 15, minLvl: 7,
+        drops: [ {id:'nuclear_mat', c: 0.45}, {id:'acid', c: 0.5}, {id:'radaway', c: 0.25} ]
+    },
+    gunner: {
+        name: "Ödland-Söldner", hp: 165, dmg: 34, xp: [180,260], loot: 35, minLvl: 7,
+        drops: [ {id:'ammo_308', c: 0.65}, {id:'ammo_10mm', c: 0.55}, {id:'springs', c: 0.45}, {id:'gunpowder', c: 0.45}, {id:'clipboard', c: 0.3} ]
+    },
+    sentryBot: {
+        name: "Wachbot", hp: 340, dmg: 52, xp: [360,520], loot: 45, minLvl: 9,
+        drops: [ {id:'fusion_core', c: 0.45}, {id:'circuit', c: 0.8}, {id:'titanium', c: 0.55}, {id:'ammo_micro', c: 0.6} ]
     }
 };
 

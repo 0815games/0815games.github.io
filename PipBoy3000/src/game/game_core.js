@@ -197,7 +197,7 @@ window.Game = {
     },
 
     getUsedSlots: function() { if(!this.state || !this.state.inventory) return 0; return this.state.inventory.length; },
-    getStackLimit: function(itemId) { if(itemId==='caps')return 99999; if(this.items[itemId] && this.items[itemId].type==='ammo')return 100; const i=this.items[itemId]; if(!i)return 1; if(i.type==='component'||i.type==='rare'||i.type==='consumable'||i.type==='junk')return 20; if(i.type==='ammo')return 100; return 1; },
+    getStackLimit: function(itemId) { if(itemId==='caps')return 99999; if(this.items[itemId] && this.items[itemId].type==='ammo')return 100; const i=this.items[itemId]; if(!i)return 1; if(i.type==='component'||i.type==='rare'||i.type==='consumable'||i.type==='junk')return 20; if(i.type==='weapon_mod')return 10; if(i.type==='ammo')return 100; return 1; },
     // Nur eindeutige Standard-Einträge zusammenlegen. Fremde Eigenschaften,
     // UIDs und Mods bleiben unverändert; alte übergroße Stapel werden erhalten.
     istEinfacherStapel: function(item) {
@@ -477,6 +477,9 @@ window.Game = {
             stock['camp_kit'] = 1;
             // Ausbau- und Werkbankmaterial: verlaessliche Alternative zu Zufallsbeute.
             for (const id of ['junk_metal', 'cloth', 'duct_tape', 'screws', 'gears', 'adhesive', 'springs', 'circuit', 'nuclear_mat']) stock[id] = 10;
+            // Waffen-Mods im Laden (zufällige Auswahl je Restock)
+            const allMods = Object.keys(this.items || {}).filter(k => this.items[k] && this.items[k].type === 'weapon_mod');
+            allMods.sort(() => Math.random() - 0.5).slice(0, 3).forEach(mId => { stock[mId] = 1; });
             this.state.shop.merchantCaps = 500 + Math.floor(Math.random() * 1000);
             this.state.shop.stock = stock; this.state.shop.nextRestock = now + 3600000;
             if(typeof UI !== 'undefined') UI.log("Händler hat neue Ware.", "text-green-500");

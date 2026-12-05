@@ -33,6 +33,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.58',
+    datum: '2026-11-24',
+    title: '8 neue Monster mit Artworks, Waffen-Modding & Fahrender Karawanen-Händler',
+    punkte: [
+      '8 neue Monster samt eigener V.A.T.S.-/Koop-CRT-Artworks eingeführt: Feuergecko, Protectron, Cazador, Nachtpirscher, Schlinger, Zentaur, Ödland-Söldner und Wachbot mit abgestimmten Biomen, Dungeon-Pools, Drops und zwei neuen Jagd-Quests.',
+      'Vollständiges Waffen-Modding-System ergänzt: 7 herstell-, kauf- und montierbare Mod-Items (Schwerer Lauf, Zielfernrohr, Effizienz-Magazin, Gehärteter Verschluss, Überladene Spule, Gezahnte Klinge, Taktischer Griff) plus der neue Tab MODDEN an der Waffen-Werkbank in Rusty Springs und die Quest „Meisterbüchsenmacher“.',
+      'Fahrender Karawanen-Händler („N“) auf der Sektorkarte mit eigenem Artwork und Sonderfunktionen: wechselndes Spezial-Sortiment inkl. Waffen-Mods, Schrott-Ankauf mit +40% Karawanen-Bonus, Feldjustierung für die ausgerüstete Waffe, Kurierdienst zur Zelt-Truhe und Späher-Kartenaufklärung samt Quest „Geschäfte auf der Straße“.'
+    ]
+  },
+  {
     version: '14.0.57',
     datum: '2026-11-24',
     title: 'Fallout-Dungeons mit Labyrinth & Gegnern, Monster-/Welt-Artworks & Zelt-Schutz',

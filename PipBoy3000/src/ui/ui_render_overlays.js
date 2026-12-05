@@ -281,23 +281,28 @@ Object.assign(UI, {
         }
 
         let statsText = "";
-        let displayName = item.name;
+        let displayName = (invItem.props && invItem.props.name) ? invItem.props.name : item.name;
         
         if(invItem.props) {
-            displayName = invItem.props.name;
-            if(invItem.props.dmgMult) statsText = `Schaden: ${Math.floor(item.baseDmg * invItem.props.dmgMult)} (Mod)`;
+            if(invItem.props.modDmgMult) {
+                const base = item.dmg || item.baseDmg || 2;
+                statsText = `Schaden: ${Math.floor(base * (invItem.props.dmgMult || 1) * invItem.props.modDmgMult)} (${invItem.props.modCount || 0} Mod(s))`;
+            } else if(invItem.props.dmgMult) {
+                statsText = `Schaden: ${Math.floor(item.baseDmg * invItem.props.dmgMult)} (Mod)`;
+            }
         } else {
             if(item.raw) statsText = `Roh essbar: +${item.raw.heal} HP, +${item.raw.rad} RAD`;
             else if(item.type === 'consumable') statsText = `Effekt: ${item.effect} (${item.val})`;
             else if(item.type === 'weapon') statsText = `Schaden: ${item.baseDmg}`;
             else if(item.type === 'body') statsText = `Rüstung: +${item.bonus ? item.bonus.END : 0} END`;
+            else if(item.type === 'weapon_mod') statsText = item.desc || "Waffen-Modifikation";
             else if(item.type === 'junk' || item.type === 'component') statsText = "Material / Schrott";
             else statsText = item.desc || "Item";
         }
 
         // Rohfleisch ist ein Bauteil, aber essbar - sonst waere das neue
         // raw-Feld im Inventar unsichtbar.
-        const isUsable = !!item.raw || !['junk', 'component', 'misc', 'rare', 'ammo'].includes(item.type);
+        const isUsable = !!item.raw || !['junk', 'component', 'misc', 'rare', 'ammo', 'weapon_mod'].includes(item.type);
 
         // Das Bild ist hier die Hauptsache: der Dialog ist die einzige Ansicht,
         // in der man das Motiv in Ruhe ansieht. 128 px sind die Originalgroesse,
@@ -308,7 +313,7 @@ Object.assign(UI, {
             <div class="text-sm text-green-200 mb-4 border-t border-b border-green-900 py-2 uppercase">
                 TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>
             </div>
-            <p class="text-green-300 mb-4 text-sm leading-snug">${isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN ODER CRAFTEN GEEIGNET."}</p>
+            <p class="text-green-300 mb-4 text-sm leading-snug">${item.type === 'weapon_mod' ? "AN DER WAFFEN-WERKBANK (RUSTY SPRINGS -> MODDEN) ANBRINGBAR." : (isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN ODER CRAFTEN GEEIGNET.")}</p>
         `;
         
         const btnContainer = document.createElement('div');
@@ -750,6 +755,89 @@ Object.assign(UI, {
         if (typeof this.showInfoDialog === 'function') {
             this.showInfoDialog("GEISTERSTADT ERREICHT", html);
         }
+    },
+
+    openCaravanTrader: function() {
+        if (!window.CaravanTrader || !Game || !Game.state) return;
+        const overlay = this.restoreOverlay();
+        overlay.style.display = 'flex';
+        overlay.innerHTML = '';
+        this._trapEscKey();
+        Game.state.inDialog = true;
+
+        const traderName = window.CaravanTrader.getTraderName(Game.state.sector);
+        const offers = window.CaravanTrader.getOffer(Game.state.sector);
+        const eq = Game.state.equip && Game.state.equip.weapon;
+        const canTune = !!(eq && eq.id && eq.id !== 'fists' && !(eq.props && eq.props.caravanTuned) && Game.state.caps >= 45);
+        const hasCamp = !!Game.state.camp;
+
+        const box = document.createElement('div');
+        box.className = "pip-modal-box max-w-lg w-full max-h-[90vh] flex flex-col p-4 mx-3 pointer-events-auto text-left";
+        box.onclick = (e) => e.stopPropagation();
+
+        const offersHtml = offers.map((o, idx) => {
+            const affordable = Game.state.caps >= o.price;
+            return `<div class="flex items-center justify-between gap-2 border border-green-800 bg-[#020e02] px-2.5 py-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    ${UI.itemSymbol(o.id, o.def.type, 'mittel')}
+                    <div class="min-w-0">
+                        <div class="text-sm font-bold text-yellow-300 truncate">${o.qty > 1 ? o.qty + 'x ' : ''}${o.def.name}</div>
+                        <div class="text-[11px] text-green-400/80 truncate">${o.def.desc || o.tag}</div>
+                    </div>
+                </div>
+                <button type="button" data-caravan-buy="${idx}" class="action-button px-3 py-1 text-xs font-bold shrink-0 ${affordable ? '' : 'opacity-45'}" ${affordable ? '' : 'disabled'}>${o.price} KK</button>
+            </div>`;
+        }).join('');
+
+        box.innerHTML = `
+            <div class="flex justify-between items-center border-b border-green-800 pb-2 mb-3">
+                <div>
+                    <div class="text-xs text-yellow-400 tracking-widest uppercase">FAHRENDER HÄNDLER</div>
+                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none">${traderName.toUpperCase()}</h2>
+                </div>
+                <div class="text-right">
+                    <div class="text-[10px] text-green-500">DEIN GUTHABEN</div>
+                    <div class="text-xl font-bold text-yellow-400 font-vt323">${Game.state.caps} KK</div>
+                </div>
+            </div>
+            <div class="w-full aspect-[16/9] border border-green-700 overflow-hidden mb-3 bg-black shrink-0">
+                <img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover">
+            </div>
+            <div class="grid grid-cols-2 gap-2 mb-3 shrink-0">
+                <button type="button" id="caravan-btn-junk" class="action-button text-xs py-2 font-bold border-yellow-600 text-yellow-300">SCHROTT (+40%)</button>
+                <button type="button" id="caravan-btn-tune" class="action-button text-xs py-2 font-bold ${canTune ? '' : 'opacity-45'}" ${canTune ? '' : 'disabled'}>WAFFE JUSTIEREN (45 KK)</button>
+                <button type="button" id="caravan-btn-courier" class="action-button text-xs py-2 font-bold ${hasCamp && Game.state.caps >= 25 ? '' : 'opacity-45'}" ${hasCamp && Game.state.caps >= 25 ? '' : 'disabled'}>KURIER ZUR TRUHE (25 KK)</button>
+                <button type="button" id="caravan-btn-scout" class="action-button text-xs py-2 font-bold ${Game.state.caps >= 40 ? '' : 'opacity-45'}" ${Game.state.caps >= 40 ? '' : 'disabled'}>SPÄHER-KARTE (40 KK)</button>
+            </div>
+            <div class="text-xs text-yellow-400 font-bold tracking-widest uppercase mb-1">KARAWANEN-SORTIMENT</div>
+            <div class="flex-1 overflow-y-auto custom-scroll space-y-1.5 pr-1 min-h-0">${offersHtml}</div>
+            <button type="button" id="caravan-btn-close" class="action-button w-full mt-3 shrink-0">WEITERZIEHEN</button>
+        `;
+        overlay.appendChild(box);
+
+        box.querySelectorAll('[data-caravan-buy]').forEach(btn => {
+            btn.onclick = () => {
+                if (window.CaravanTrader.buyOffer(Number(btn.dataset.caravanBuy))) this.openCaravanTrader();
+            };
+        });
+        document.getElementById('caravan-btn-junk').onclick = () => {
+            window.CaravanTrader.sellAllJunk();
+            this.openCaravanTrader();
+        };
+        document.getElementById('caravan-btn-tune').onclick = () => {
+            window.CaravanTrader.tuneEquippedWeapon();
+            this.openCaravanTrader();
+        };
+        document.getElementById('caravan-btn-courier').onclick = () => {
+            window.CaravanTrader.sendMaterialsToCamp();
+            this.openCaravanTrader();
+        };
+        document.getElementById('caravan-btn-scout').onclick = () => {
+            const res = window.CaravanTrader.buyScoutIntel();
+            this.openCaravanTrader();
+            if (res && typeof UI.log === 'function') UI.log(`Späher: ${res.length} Orte gemeldet.`, 'text-[#39ff14]');
+        };
+        document.getElementById('caravan-btn-close').onclick = () => { UI.leaveDialog(); };
     },
 
     showWastelandGamble: function(callback) {

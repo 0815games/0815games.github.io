@@ -248,6 +248,47 @@
       amount: 1,
       minLvl: 6,
       reward: { xp: 700, caps: 420, items: [{ id: "super_stimpack", c: 2 }, { id: "titanium", c: 2 }] }
+    },
+    {
+      id: "q_weapon_mod",
+      title: "Meisterbüchsenmacher",
+      desc: "Rüste eine deiner Waffen an der Werkbank in Rusty Springs (Tab MODDEN) mit einem Waffen-Mod auf.",
+      type: "weapon_mod",
+      target: "any",
+      navTarget: "city",
+      amount: 1,
+      minLvl: 2,
+      reward: { xp: 220, caps: 150, items: [{ id: "screws", c: 4 }, { id: "mod_weighted_grip", c: 1 }] }
+    },
+    {
+      id: "q_caravan_deal",
+      title: "Geschäfte auf der Straße",
+      desc: "Triff einen fahrenden Karawanen-Händler (N) im Ödland und handle mit ihm oder nutze seine Karawanen-Dienste.",
+      type: "caravan",
+      target: "any",
+      amount: 1,
+      minLvl: 2,
+      reward: { xp: 180, caps: 140, items: [{ id: "stimpack", c: 1 }, { id: "lockpick", c: 2 }] }
+    },
+    {
+      id: "q_protectron_scrap",
+      title: "Altmetall unter Strom",
+      desc: "Schalte 4 Protectrons in Supermärkten, Funktürmen oder Militärbunkern aus.",
+      type: "kill",
+      target: "protectron",
+      amount: 4,
+      minLvl: 4,
+      reward: { xp: 380, caps: 240, items: [{ id: "circuit", c: 3 }, { id: "mod_scope", c: 1 }] }
+    },
+    {
+      id: "q_cazador_sting",
+      title: "Stich ins Wespennest",
+      desc: "Erlege 4 giftige Cazadore in Wüste, Dschungel oder Sumpf.",
+      type: "kill",
+      target: "cazador",
+      amount: 4,
+      minLvl: 5,
+      reward: { xp: 450, caps: 260, items: [{ id: "radaway", c: 2 }, { id: "super_stimpack", c: 1 }] }
     }
   ];
   window.GameData.locations = [
@@ -552,7 +593,71 @@
     poison_gland: { name: "Giftdrüse", type: "component", cost: 25, icon: "☠️", desc: "Roh ungenießbar, verarbeitet wertvoll." },
     gunpowder: { name: "Schießpulver", type: "component", cost: 30, icon: "💥", desc: "Grundstoff für Munition." },
     deathclaw_hand: { name: "Todeskrallen-Hand", type: "rare", cost: 400, icon: "🦾", desc: "Kaum zu glauben, dass du das überlebt hast." },
-    titanium: { name: "Titanplatte", type: "rare", cost: 350, icon: "⚙️", desc: "Leicht, hart, begehrt." }
+    titanium: { name: "Titanplatte", type: "rare", cost: 350, icon: "⚙️", desc: "Leicht, hart, begehrt." },
+    // --- WAFFEN-MODS ---
+    mod_heavy_barrel: {
+      name: "Mod: Schwerer Lauf",
+      type: "weapon_mod",
+      cost: 140,
+      modSlot: "barrel",
+      modCategory: "ranged",
+      modBonus: { dmgMult: 0.25, valMult: 0.35 },
+      desc: "Schwerer Präzisionslauf für Schusswaffen (+25% Schaden)."
+    },
+    mod_scope: {
+      name: "Mod: Zielfernrohr",
+      type: "weapon_mod",
+      cost: 180,
+      modSlot: "optic",
+      modCategory: "ranged",
+      modBonus: { hitBonus: 18, critBonus: 10, valMult: 0.3 },
+      desc: "Optisches Visier für Schuss- & Energiewaffen (+18% Treffer, +10% Krit)."
+    },
+    mod_ext_mag: {
+      name: "Mod: Effizienz-Magazin",
+      type: "weapon_mod",
+      cost: 200,
+      modSlot: "mag",
+      modCategory: "ranged",
+      modBonus: { dmgMult: 0.1, ammoReduction: 1, valMult: 0.3 },
+      desc: "Spart bis zu 1 Munition pro Schuss und steigert den Schaden um +10%."
+    },
+    mod_receiver_hardened: {
+      name: "Mod: Gehärteter Verschluss",
+      type: "weapon_mod",
+      cost: 260,
+      modSlot: "receiver",
+      modCategory: "ballistic",
+      modBonus: { dmgMult: 0.35, valMult: 0.45 },
+      desc: "Verstärkter Verschluss für ballistische Feuerwaffen (+35% Schaden)."
+    },
+    mod_overcharge_coil: {
+      name: "Mod: Überladene Spule",
+      type: "weapon_mod",
+      cost: 320,
+      modSlot: "coil",
+      modCategory: "energy",
+      modBonus: { dmgMult: 0.4, critBonus: 15, valMult: 0.5 },
+      desc: "Hochleistungsspule für Laser-, Plasma- und Alienwaffen (+40% Schaden, +15% Krit)."
+    },
+    mod_serrated_blade: {
+      name: "Mod: Gezahnte Klinge",
+      type: "weapon_mod",
+      cost: 120,
+      modSlot: "edge",
+      modCategory: "melee",
+      modBonus: { dmgMult: 0.35, critBonus: 10, valMult: 0.35 },
+      desc: "Scharfe Zacken und Dornen für alle Nahkampfwaffen (+35% Schaden, +10% Krit)."
+    },
+    mod_weighted_grip: {
+      name: "Mod: Taktischer Griff",
+      type: "weapon_mod",
+      cost: 160,
+      modSlot: "grip",
+      modCategory: "all",
+      modBonus: { dmgMult: 0.15, hitBonus: 15, valMult: 0.25 },
+      desc: "Ausbalancierter Griff für jede Waffe (+15% Schaden, +15% Trefferchance)."
+    }
   });
   if (typeof Game !== "undefined") Game.items = window.GameData.items;
   Object.keys(window.GameData.items).forEach((k) => {
@@ -644,6 +749,13 @@
     "metal_armor",
     "metal_arms",
     "minigun",
+    "mod_ext_mag",
+    "mod_heavy_barrel",
+    "mod_overcharge_coil",
+    "mod_receiver_hardened",
+    "mod_scope",
+    "mod_serrated_blade",
+    "mod_weighted_grip",
     "nuclear_mat",
     "nuka_cola",
     "nuka_quantum",
@@ -763,6 +875,14 @@
     { id: "craft_leather_from_hide", type: "gear", out: "leather", count: 4, req: { "hide_yao": 1 }, lvl: 4 },
     { id: "craft_combat_armor", type: "gear", out: "combat_armor", count: 1, req: { "titanium": 2, "leather": 4, "adhesive": 4, "cloth": 4 }, lvl: 6 },
     { id: "craft_deathclaw_gauntlet", type: "weapon", out: "deathclaw_gauntlet", count: 1, req: { "deathclaw_hand": 1, "leather": 4, "adhesive": 3, "screws": 4 }, lvl: 7 },
+    // --- WAFFEN-MODS ---
+    { id: "craft_mod_heavy_barrel", type: "weapon_mod", out: "mod_heavy_barrel", count: 1, req: { "junk_metal": 6, "screws": 4, "oil": 2 }, lvl: 2 },
+    { id: "craft_mod_serrated_blade", type: "weapon_mod", out: "mod_serrated_blade", count: 1, req: { "junk_metal": 5, "screws": 3, "adhesive": 2 }, lvl: 2 },
+    { id: "craft_mod_weighted_grip", type: "weapon_mod", out: "mod_weighted_grip", count: 1, req: { "leather": 3, "duct_tape": 2, "screws": 2 }, lvl: 2 },
+    { id: "craft_mod_scope", type: "weapon_mod", out: "mod_scope", count: 1, req: { "circuit": 2, "screws": 3, "adhesive": 2 }, lvl: 3 },
+    { id: "craft_mod_ext_mag", type: "weapon_mod", out: "mod_ext_mag", count: 1, req: { "springs": 3, "gears": 3, "junk_metal": 4 }, lvl: 4 },
+    { id: "craft_mod_receiver_hardened", type: "weapon_mod", out: "mod_receiver_hardened", count: 1, req: { "titanium": 1, "gears": 4, "screws": 5, "oil": 2 }, lvl: 5 },
+    { id: "craft_mod_overcharge_coil", type: "weapon_mod", out: "mod_overcharge_coil", count: 1, req: { "circuit": 3, "nuclear_mat": 2, "springs": 2 }, lvl: 6 },
     // --- COOKING ---
     { id: "cook_roach", type: "cooking", out: "cooked_roach", count: 1, req: { "meat_roach": 1 }, lvl: 1 },
     { id: "cook_fly", type: "cooking", out: "cooked_fly", count: 1, req: { "meat_fly": 1 }, lvl: 1 },
@@ -906,6 +1026,78 @@
       loot: 50,
       minLvl: 10,
       drops: [{ id: "deathclaw_hand", c: 1 }, { id: "leather", c: 1 }, { id: "titanium", c: 0.5 }]
+    },
+    gecko: {
+      name: "Feuergecko",
+      hp: 42,
+      dmg: 11,
+      xp: [30, 50],
+      loot: 4,
+      minLvl: 2,
+      drops: [{ id: "leather", c: 0.6 }, { id: "oil", c: 0.35 }, { id: "acid", c: 0.25 }]
+    },
+    protectron: {
+      name: "Protectron",
+      hp: 110,
+      dmg: 18,
+      xp: [90, 140],
+      loot: 20,
+      minLvl: 4,
+      drops: [{ id: "circuit", c: 0.55 }, { id: "gears", c: 0.6 }, { id: "screws", c: 0.6 }, { id: "ammo_cell", c: 0.45 }]
+    },
+    cazador: {
+      name: "Cazador",
+      hp: 78,
+      dmg: 28,
+      xp: [95, 145],
+      loot: 5,
+      minLvl: 5,
+      drops: [{ id: "poison_gland", c: 0.65 }, { id: "acid", c: 0.4 }, { id: "meat_fly", c: 0.5 }]
+    },
+    nightstalker: {
+      name: "Nachtpirscher",
+      hp: 135,
+      dmg: 28,
+      xp: [140, 210],
+      loot: 8,
+      minLvl: 6,
+      drops: [{ id: "hide_yao", c: 0.5 }, { id: "leather", c: 0.7 }, { id: "poison_gland", c: 0.4 }]
+    },
+    gulper: {
+      name: "Schlinger",
+      hp: 160,
+      dmg: 26,
+      xp: [145, 210],
+      loot: 12,
+      minLvl: 6,
+      drops: [{ id: "meat_lurk", c: 0.75 }, { id: "acid", c: 0.55 }, { id: "adhesive", c: 0.45 }]
+    },
+    centaur: {
+      name: "Zentaur",
+      hp: 175,
+      dmg: 32,
+      xp: [170, 250],
+      loot: 15,
+      minLvl: 7,
+      drops: [{ id: "nuclear_mat", c: 0.45 }, { id: "acid", c: 0.5 }, { id: "radaway", c: 0.25 }]
+    },
+    gunner: {
+      name: "Ödland-Söldner",
+      hp: 165,
+      dmg: 34,
+      xp: [180, 260],
+      loot: 35,
+      minLvl: 7,
+      drops: [{ id: "ammo_308", c: 0.65 }, { id: "ammo_10mm", c: 0.55 }, { id: "springs", c: 0.45 }, { id: "gunpowder", c: 0.45 }, { id: "clipboard", c: 0.3 }]
+    },
+    sentryBot: {
+      name: "Wachbot",
+      hp: 340,
+      dmg: 52,
+      xp: [360, 520],
+      loot: 45,
+      minLvl: 9,
+      drops: [{ id: "fusion_core", c: 0.45 }, { id: "circuit", c: 0.8 }, { id: "titanium", c: 0.55 }, { id: "ammo_micro", c: 0.6 }]
     }
   };
   if (typeof Game !== "undefined") Game.monsters = window.GameData.monsters;
@@ -8496,7 +8688,27 @@
     const object6 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
     const monsterImgFor = (enemy) => {
       const name = String(enemy?.name || "").toLowerCase();
-      for (const [needle, id8] of [["todeskralle", "deathclaw"], ["supermutant", "superMutant"], ["yao guai", "yaoGuai"], ["skorpion", "radScorpion"], ["mirelurk", "mirelurk"], ["ghul", "ghoul"], ["blähfliege", "bloatfly"], ["raider", "raider"], ["hund", "wildDog"], ["maulwurfsratte", "moleRat"], ["kakerlake", "radRoach"]]) {
+      for (const [needle, id8] of [
+        ["todeskralle", "deathclaw"],
+        ["wachbot", "sentryBot"],
+        ["protectron", "protectron"],
+        ["söldner", "gunner"],
+        ["zentaur", "centaur"],
+        ["schlinger", "gulper"],
+        ["nachtpirscher", "nightstalker"],
+        ["cazador", "cazador"],
+        ["gecko", "gecko"],
+        ["supermutant", "superMutant"],
+        ["yao guai", "yaoGuai"],
+        ["skorpion", "radScorpion"],
+        ["mirelurk", "mirelurk"],
+        ["ghul", "ghoul"],
+        ["blähfliege", "bloatfly"],
+        ["raider", "raider"],
+        ["hund", "wildDog"],
+        ["maulwurfsratte", "moleRat"],
+        ["kakerlake", "radRoach"]
+      ]) {
         if (name.includes(needle)) return `assets/monsters/${id8}.jpg`;
       }
       return null;
@@ -8848,6 +9060,8 @@
         return "🧨";
       case "blueprint":
         return "📜";
+      case "weapon_mod":
+        return "🔧";
       case "tool":
         return "⛺";
       default:
@@ -9088,6 +9302,7 @@
       const i = this.items[itemId];
       if (!i) return 1;
       if (i.type === "component" || i.type === "rare" || i.type === "consumable" || i.type === "junk") return 20;
+      if (i.type === "weapon_mod") return 10;
       if (i.type === "ammo") return 100;
       return 1;
     },
@@ -9374,6 +9589,10 @@
         };
         stock2["camp_kit"] = 1;
         for (const id7 of ["junk_metal", "cloth", "duct_tape", "screws", "gears", "adhesive", "springs", "circuit", "nuclear_mat"]) stock2[id7] = 10;
+        const allMods = Object.keys(this.items || {}).filter((k) => this.items[k] && this.items[k].type === "weapon_mod");
+        allMods.sort(() => Math.random() - 0.5).slice(0, 3).forEach((mId) => {
+          stock2[mId] = 1;
+        });
         this.state.shop.merchantCaps = 500 + Math.floor(Math.random() * 1e3);
         this.state.shop.stock = stock2;
         this.state.shop.nextRestock = now + 36e5;
@@ -9731,8 +9950,17 @@
         this.tryEnterDungeon(t === "S" ? "market" : t === "H" ? "cave" : t === "A" ? "military" : t === "R" ? "raider" : "tower");
         return;
       }
+      if (t === "N") {
+        if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("caravan", "any", 1);
+        if (typeof UI !== "undefined" && typeof UI.openCaravanTrader === "function") {
+          UI.openCaravanTrader(nx, ny);
+        } else if (typeof UI !== "undefined" && UI.log) {
+          UI.log("Fahrender Karawanen-Händler getroffen!", "text-yellow-400");
+        }
+        return;
+      }
       const encounterChance = (this.state.dungeonLevel || 0) > 0 ? 0.012 : 0.03;
-      if (Math.random() < encounterChance && !["=", "+", "V", "C", "E", "v", "X", "B"].includes(t)) {
+      if (Math.random() < encounterChance && !["=", "+", "V", "C", "E", "v", "X", "B", "N"].includes(t)) {
         this.startCombat();
         return;
       }
@@ -10845,6 +11073,41 @@
       ctx.shadowBlur = 0;
       ctx.restore();
     },
+    drawCaravan: function(ctx, x, y, time) {
+      const ts = this.TILE;
+      const px = x * ts + ts / 2;
+      const py = y * ts + ts / 2;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(-ts * 0.48, -ts * 0.15, ts * 0.96, ts * 0.45);
+      ctx.fillStyle = "#d97706";
+      ctx.beginPath();
+      ctx.arc(0, -ts * 0.15, ts * 0.45, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = "#111";
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 1.5;
+      for (const wx of [-ts * 0.3, ts * 0.3]) {
+        ctx.beginPath();
+        ctx.arc(wx, ts * 0.34, ts * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      const glow = 0.7 + 0.3 * Math.sin(time / 220);
+      ctx.fillStyle = `rgba(250, 204, 21, ${glow})`;
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = "#facc15";
+      ctx.beginPath();
+      ctx.arc(ts * 0.52, -ts * 0.05, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.font = "bold 9px VT323, monospace";
+      ctx.fillStyle = "#fde047";
+      ctx.textAlign = "center";
+      ctx.fillText("KARAWANE", 0, -ts * 0.72);
+      ctx.restore();
+    },
     checkLineOfSight: function(x0, y0, x1, y1) {
       let dx = Math.abs(x1 - x0);
       let dy = Math.abs(y1 - y0);
@@ -10954,6 +11217,7 @@
         if (tile.t === "A") this.drawMilitary(ctx, tile.x, tile.y, time);
         if (tile.t === "R") this.drawRaider(ctx, tile.x, tile.y, time);
         if (tile.t === "K") this.drawTower(ctx, tile.x, tile.y, time);
+        if (tile.t === "N") this.drawCaravan(ctx, tile.x, tile.y, time);
         if (["X", "?", "v", "E", "B"].includes(tile.t)) this.drawTile(ctx, tile.x, tile.y, tile.t);
       });
       visibleTiles.forEach((tile) => {
@@ -11576,7 +11840,40 @@
         let center = { x: 25, y: 25 };
         gates.forEach((g) => this.buildRoad(map, g, center));
       }
+      this.placeCaravanTrader(map, sx, sy, gates);
       return map;
+    },
+    placeCaravanTrader: function(map, sx, sy, gates) {
+      if (!Array.isArray(map) || map.length < 30 || !map[0] || map[0].length < 30) return null;
+      if (sx === this.locations.vault.x && sy === this.locations.vault.y) return null;
+      if (sx === this.locations.city.x && sy === this.locations.city.y) return null;
+      if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) return null;
+      const seed = Math.abs((sx + 13) * 73856093 ^ (sy + 29) * 19349663 ^ (this._seed || 12345));
+      const hasRoad = Array.isArray(gates) && gates.length > 0;
+      if (!hasRoad && seed % 10 >= 3) return null;
+      const walkable2 = [".", '"', "_", ";", ",", "="];
+      const candidates = [];
+      for (let y = 10; y <= 40; y++) {
+        for (let x = 10; x <= 40; x++) {
+          if (x === 25 && y === 25) continue;
+          const ch = map[y] && map[y][x];
+          if (!walkable2.includes(ch)) continue;
+          if (hasRoad && ch === "=") candidates.push([x, y]);
+        }
+      }
+      const pool = candidates.length > 0 ? candidates : [];
+      if (pool.length === 0) {
+        for (let y = 14; y <= 36; y++) {
+          for (let x = 14; x <= 36; x++) {
+            if (x === 25 && y === 25) continue;
+            if (walkable2.includes(map[y]?.[x])) pool.push([x, y]);
+          }
+        }
+      }
+      if (pool.length === 0) return null;
+      const pick = pool[seed % pool.length];
+      map[pick[1]][pick[0]] = "N";
+      return { x: pick[0], y: pick[1] };
     },
     // Deterministisch und ohne bestehende Orte/Wege zu ueberschreiben. Auch
     // bereits erzeugte Sektoren koennen so beim Laden nachgeruestet werden.
@@ -11974,6 +12271,166 @@
   };
 
   // src/game/game_inv_logic.js
+  window.WeaponMods = {
+    MAX_MODS: 3,
+    SLOT_LABELS: {
+      barrel: "Lauf",
+      optic: "Visier",
+      mag: "Magazin",
+      receiver: "Verschluss",
+      coil: "Spule",
+      edge: "Klinge",
+      grip: "Griff"
+    },
+    getWeaponCategory: function(weaponId) {
+      if (!weaponId || weaponId === "fists") return null;
+      if (["laser_pistol", "laser_rifle", "plasma_pistol", "plasma_rifle", "alien_blaster"].includes(weaponId)) {
+        return "energy";
+      }
+      const def = typeof Game !== "undefined" && Game.items ? Game.items[weaponId] : null;
+      if (!def || def.type !== "weapon") return null;
+      return def.usesAmmo || def.ammoType ? "ballistic" : "melee";
+    },
+    isCompatible: function(weaponItem, modDef) {
+      if (!weaponItem || !modDef || modDef.type !== "weapon_mod") return false;
+      const cat = this.getWeaponCategory(weaponItem.id);
+      if (!cat) return false;
+      const mCat = modDef.modCategory || "all";
+      if (mCat === "all") return true;
+      if (mCat === "ranged") return cat === "ballistic" || cat === "energy";
+      return mCat === cat;
+    },
+    recalcProps: function(weaponItem) {
+      if (!weaponItem) return;
+      const def = typeof Game !== "undefined" && Game.items ? Game.items[weaponItem.id] : null;
+      const baseName = weaponItem._baseName || (weaponItem.isLegendary ? weaponItem.name : null) || def && def.name || weaponItem.name || weaponItem.id;
+      if (!weaponItem._baseName) weaponItem._baseName = baseName;
+      const mods = weaponItem.mods && typeof weaponItem.mods === "object" ? weaponItem.mods : {};
+      const modIds = Object.values(mods).filter(Boolean);
+      if (!weaponItem.props) weaponItem.props = {};
+      const isCaravanTuned = !!weaponItem.props.caravanTuned;
+      if (modIds.length === 0 && !isCaravanTuned) {
+        delete weaponItem.props.modDmgMult;
+        delete weaponItem.props.hitBonus;
+        delete weaponItem.props.critBonus;
+        delete weaponItem.props.ammoReduction;
+        delete weaponItem.props.modCount;
+        delete weaponItem.props.modValBonus;
+        if (weaponItem._preModName !== void 0) {
+          weaponItem.props.name = weaponItem._preModName;
+          if (!weaponItem.props.name) delete weaponItem.props.name;
+        }
+        if (weaponItem.isLegendary) weaponItem.name = baseName;
+        return;
+      }
+      let dmgBonus = isCaravanTuned ? 0.15 : 0;
+      let hitBonus = isCaravanTuned ? 10 : 0;
+      let critBonus = 0;
+      let ammoReduction = 0;
+      let valBonus = isCaravanTuned ? 0.15 : 0;
+      for (const mId of modIds) {
+        const mDef = Game.items && Game.items[mId];
+        const b = mDef && mDef.modBonus;
+        if (!b) continue;
+        if (b.dmgMult) dmgBonus += b.dmgMult;
+        if (b.hitBonus) hitBonus += b.hitBonus;
+        if (b.critBonus) critBonus += b.critBonus;
+        if (b.ammoReduction) ammoReduction += b.ammoReduction;
+        if (b.valMult) valBonus += b.valMult;
+      }
+      if (weaponItem._preModName === void 0) {
+        weaponItem._preModName = weaponItem.props.name || "";
+      }
+      weaponItem.props.modDmgMult = Number((1 + dmgBonus).toFixed(2));
+      weaponItem.props.hitBonus = hitBonus;
+      weaponItem.props.critBonus = critBonus;
+      weaponItem.props.ammoReduction = ammoReduction;
+      weaponItem.props.modCount = modIds.length;
+      weaponItem.props.modValBonus = valBonus;
+      const cleanBase = weaponItem._preModName || baseName;
+      const tag = modIds.length > 0 ? `[MODx${modIds.length}${isCaravanTuned ? "+" : ""}] ` : "[JUSTIERT] ";
+      const modName = `${tag}${cleanBase}`;
+      weaponItem.props.name = modName;
+      if (weaponItem.isLegendary) weaponItem.name = modName;
+    },
+    getTargetWeapon: function(targetType, targetIndex) {
+      if (!Game || !Game.state) return null;
+      if (targetType === "equip") {
+        const w = Game.state.equip && Game.state.equip.weapon;
+        return w && w.id && w.id !== "fists" ? w : null;
+      }
+      if (targetType === "inv") {
+        const item = Game.state.inventory && Game.state.inventory[targetIndex];
+        const def = item && Game.items && Game.items[item.id];
+        return item && def && def.type === "weapon" && item.id !== "fists" ? item : null;
+      }
+      return null;
+    },
+    installMod: function(targetType, targetIndex, modInvIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state) return false;
+      const modEntry = Game.state.inventory && Game.state.inventory[modInvIndex];
+      const modDef = modEntry && Game.items && Game.items[modEntry.id];
+      let weapon = this.getTargetWeapon(targetType, targetIndex);
+      if (!weapon || !modDef) return false;
+      if (!this.isCompatible(weapon, modDef)) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`${modDef.name} passt nicht auf diese Waffe.`, "text-red-500");
+        return false;
+      }
+      const slot = modDef.modSlot || "misc";
+      if (!weapon.mods) weapon.mods = {};
+      const existingModId = weapon.mods[slot];
+      if (!existingModId && Object.keys(weapon.mods).length >= this.MAX_MODS) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Maximal ${this.MAX_MODS} Mods pro Waffe möglich.`, "text-red-500");
+        return false;
+      }
+      if (targetType === "inv" && (weapon.count || 1) > 1) {
+        if (Game.getUsedSlots() >= Game.getMaxSlots()) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Inventar voll — kein Platz für modifizierte Waffe!", "text-red-500");
+          return false;
+        }
+        weapon.count -= 1;
+        const singleCopy = JSON.parse(JSON.stringify(weapon));
+        singleCopy.count = 1;
+        Game.state.inventory.push(singleCopy);
+        weapon = singleCopy;
+      }
+      const installedModId = modEntry.id;
+      modEntry.count -= 1;
+      if (modEntry.count <= 0) Game.state.inventory.splice(modInvIndex, 1);
+      if (existingModId) {
+        Game.addToInventory(existingModId, 1);
+      }
+      weapon.mods[slot] = installedModId;
+      this.recalcProps(weapon);
+      if (typeof Game.updateQuestProgress === "function") {
+        Game.updateQuestProgress("weapon_mod", "any", 1);
+      }
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`${modDef.name} eingebaut!`, "text-[#39ff14] font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    },
+    removeMod: function(targetType, targetIndex, slot) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state) return false;
+      const weapon = this.getTargetWeapon(targetType, targetIndex);
+      if (!weapon || !weapon.mods || !weapon.mods[slot]) return false;
+      const modId = weapon.mods[slot];
+      if (!Game.addToInventory(modId, 1)) return false;
+      delete weapon.mods[slot];
+      this.recalcProps(weapon);
+      const modDef = Game.items && Game.items[modId];
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`${modDef ? modDef.name : modId} ausgebaut.`, "text-yellow-400");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    }
+  };
   Object.assign(Game, {
     getMaxSlots: function() {
       let base = 10;
@@ -12608,6 +13065,210 @@
       return null;
     }
   };
+  window.CaravanTrader = {
+    NAMES: ["Karawanen-Händlerin Mara", "Fahrender Händler Doc Carter", "Büchsen-Karawane Vex", "Ödland-Kaufmann Barnaby"],
+    getSeedForSector: function(sector) {
+      const sx = sector && Number.isFinite(sector.x) ? sector.x : 0;
+      const sy = sector && Number.isFinite(sector.y) ? sector.y : 0;
+      return Math.abs((sx + 7) * 92821 ^ (sy + 11) * 68917);
+    },
+    getTraderName: function(sector) {
+      const seed = this.getSeedForSector(sector);
+      return this.NAMES[seed % this.NAMES.length];
+    },
+    getOffer: function(sector) {
+      if (!Game || !Game.items) return [];
+      const seed = this.getSeedForSector(sector);
+      const allMods = Object.keys(Game.items).filter((k) => Game.items[k] && Game.items[k].type === "weapon_mod");
+      const mod1 = allMods[seed % allMods.length];
+      const mod2 = allMods[(seed + 3) % allMods.length];
+      const ammoPool = ["ammo_10mm", "ammo_308", "ammo_shell", "ammo_cell"];
+      const ammoId = ammoPool[seed % ammoPool.length];
+      const matPool = ["screws", "springs", "circuit", "titanium"];
+      const mat1 = matPool[seed % matPool.length];
+      const mat2 = matPool[(seed + 1) % matPool.length];
+      const rawList = [
+        { id: mod1, qty: 1, tag: "MOD" },
+        ...mod2 !== mod1 ? [{ id: mod2, qty: 1, tag: "MOD" }] : [],
+        { id: ammoId, qty: 10, isPack: true, tag: "MUNITION" },
+        { id: "stimpack", qty: 1, tag: "MED" },
+        { id: "radaway", qty: 1, tag: "MED" },
+        { id: "lockpick", qty: 1, tag: "WERKZEUG" },
+        { id: mat1, qty: 2, tag: "MATERIAL" },
+        { id: mat2, qty: 2, tag: "MATERIAL" }
+      ];
+      const factor = typeof Game.charismaFaktor === "function" ? Game.charismaFaktor("kaufen") : 1;
+      return rawList.map((entry) => {
+        const def = Game.items[entry.id];
+        if (!def) return null;
+        const basePrice = (def.cost || 10) * entry.qty;
+        const price = Math.max(1, Math.round(basePrice * factor));
+        return { ...entry, def, price };
+      }).filter(Boolean);
+    },
+    buyOffer: function(offerIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state) return false;
+      const offers = this.getOffer(Game.state.sector);
+      const offer = offers[offerIndex];
+      if (!offer) return false;
+      if (Game.state.caps < offer.price) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Nicht genug Kronkorken für dieses Karawanen-Angebot!", "text-red-500");
+        return false;
+      }
+      const limit2 = Game.getStackLimit(offer.id);
+      const freeInStacks = (Game.state.inventory || []).filter((i) => i.id === offer.id && Game.istEinfacherStapel(i)).reduce((s, i) => s + Math.max(0, limit2 - i.count), 0);
+      const freeSlots = Math.max(0, Game.getMaxSlots() - Game.getUsedSlots());
+      if (offer.qty > freeInStacks + freeSlots * limit2) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Rucksack zu voll!", "text-red-500");
+        return false;
+      }
+      Game.state.caps -= offer.price;
+      Game.addToInventory(offer.id, offer.qty);
+      if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("caravan", "any", 1);
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`Bei Karawane gekauft: ${offer.qty}x ${offer.def.name} (-${offer.price} KK).`, "text-[#39ff14]");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    },
+    sellAllJunk: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return { count: 0, caps: 0 };
+      if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return { count: 0, caps: 0 };
+      const cha = typeof Game.charismaFaktor === "function" ? Game.charismaFaktor("verkaufen") : 1;
+      let totalCount = 0;
+      let totalCaps = 0;
+      const keep = [];
+      for (const item of Game.state.inventory) {
+        const def = Game.items && Game.items[item.id];
+        if (def && def.type === "junk") {
+          const unitPrice = Math.max(1, Math.floor((def.cost || 2) * 0.4 * cha));
+          totalCaps += unitPrice * (item.count || 1);
+          totalCount += item.count || 1;
+        } else {
+          keep.push(item);
+        }
+      }
+      if (totalCount === 0) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Kein Schrott zum Verkaufen im Rucksack.", "text-yellow-400");
+        return { count: 0, caps: 0 };
+      }
+      Game.state.inventory = keep;
+      Game.state.caps += totalCaps;
+      if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("caravan", "any", 1);
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`Karawanen-Schrottankauf (+40% Bonus): ${totalCount} Teile für +${totalCaps} KK verkauft!`, "text-yellow-400 font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return { count: totalCount, caps: totalCaps };
+    },
+    tuneEquippedWeapon: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state) return false;
+      const w = Game.state.equip && Game.state.equip.weapon;
+      if (!w || !w.id || w.id === "fists") {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Rüste zuerst eine richtige Waffe aus (nicht Fäuste)!", "text-red-500");
+        return false;
+      }
+      if (w.props && w.props.caravanTuned) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Diese Waffe ist bereits karawanen-justiert!", "text-yellow-400");
+        return false;
+      }
+      const cost = 45;
+      if (Game.state.caps < cost) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Feldjustierung kostet ${cost} KK.`, "text-red-500");
+        return false;
+      }
+      Game.state.caps -= cost;
+      if (!w.props) w.props = {};
+      w.props.caravanTuned = true;
+      if (window.WeaponMods && typeof window.WeaponMods.recalcProps === "function") {
+        window.WeaponMods.recalcProps(w);
+      }
+      if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("caravan", "any", 1);
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log("Karawanen-Büchsenmacher: Waffe feldjustiert (+15% DMG, +10% Trefferchance)!", "text-[#39ff14] font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    },
+    sendMaterialsToCamp: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return 0;
+      if (!Game || !Game.state || !Game.state.camp) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Kein Zelt-Lager aufgebaut, wohin das Brahmin liefern könnte!", "text-red-500");
+        return 0;
+      }
+      const fee = 25;
+      if (Game.state.caps < fee) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Karawanen-Kurier kostet ${fee} KK.`, "text-red-500");
+        return 0;
+      }
+      let moved = 0;
+      for (let i = Game.state.inventory.length - 1; i >= 0; i--) {
+        const entry = Game.state.inventory[i];
+        const def = Game.items && Game.items[entry.id];
+        if (!def || !["component", "rare", "junk"].includes(def.type)) continue;
+        if (typeof Game.storeInCamp === "function" && Game.storeInCamp(i)) {
+          moved++;
+        }
+      }
+      if (moved === 0) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Nichts zum Versenden (oder Lagertruhe ist voll).", "text-yellow-400");
+        return 0;
+      }
+      Game.state.caps -= fee;
+      if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("caravan", "any", 1);
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`Karawanen-Kurier: ${moved} Material-Stapel sicher in deine Lagertruhe geliefert (-${fee} KK).`, "text-[#39ff14] font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return moved;
+    },
+    buyScoutIntel: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return null;
+      if (!Game || !Game.state) return null;
+      const fee = 40;
+      if (Game.state.caps < fee) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Späher-Bericht kostet ${fee} KK.`, "text-red-500");
+        return null;
+      }
+      Game.state.caps -= fee;
+      if (!Game.state.discoveredPOIs) Game.state.discoveredPOIs = {};
+      const sx = Game.state.sector?.x || 0;
+      const sy = Game.state.sector?.y || 0;
+      const found = [];
+      const wgSeed = typeof WorldGen !== "undefined" && WorldGen._seed ? WorldGen._seed : 12345;
+      const typeNames = { S: "Supermarkt", H: "Höhle", A: "Militärbunker", R: "Raider-Lager", K: "Funkturm" };
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const tx = sx + dx, ty = sy + dy;
+          if (tx < 0 || ty < 0 || tx >= 10 || ty >= 10) continue;
+          const rng = (tx * 17 + ty * 23 + wgSeed) % 100;
+          if (rng < 18) {
+            const t = rng < 4 ? "H" : rng < 8 ? "S" : rng < 11 ? "A" : rng < 15 ? "R" : "K";
+            const sk = `${tx},${ty}`;
+            if (!Game.state.discoveredPOIs[sk]) Game.state.discoveredPOIs[sk] = [];
+            if (!Game.state.discoveredPOIs[sk].includes(t)) Game.state.discoveredPOIs[sk].push(t);
+            found.push(`${typeNames[t]} [${tx},${ty}]`);
+          }
+        }
+      }
+      const city = typeof WorldGen !== "undefined" && WorldGen.locations?.city;
+      if (city) found.push(`Rusty Springs [${city.x},${city.y}]`);
+      if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("caravan", "any", 1);
+      const msg = found.length > 0 ? `Späher-Karte: ${found.join(" • ")}` : "Keine Dungeons im Umkreis von 2 Sektoren gemeldet.";
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(msg, "text-yellow-300 font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return found;
+    }
+  };
   Object.assign(Game, {
     getCampUpgradeCost: function(currentLevel) {
       switch (currentLevel) {
@@ -13053,7 +13714,7 @@
       }
       const item = Game.items[entry.id];
       if (!item) return;
-      let valMult = entry.props && entry.props.valMult ? entry.props.valMult : 1;
+      let valMult = (entry.props && entry.props.valMult ? entry.props.valMult : 1) + (entry.props && entry.props.modValBonus ? entry.props.modValBonus : 0);
       let unitPrice = Math.floor(item.cost * 0.25 * valMult * this.charismaFaktor("verkaufen"));
       if (unitPrice < 1) unitPrice = 1;
       let amount = 1;
@@ -13161,39 +13822,50 @@
       let zone = this.state.zone;
       if (zone.includes("Supermarkt")) {
         pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog, this.monsters.radRoach];
-        if (lvl >= 4) pool.push(this.monsters.superMutant);
+        if (lvl >= 4) pool.push(this.monsters.protectron, this.monsters.superMutant);
       } else if (zone.includes("Höhle")) {
-        pool = [this.monsters.moleRat, this.monsters.radScorpion, this.monsters.bloatfly, this.monsters.mirelurk];
-        if (lvl >= 5) pool.push(this.monsters.yaoGuai);
+        pool = [this.monsters.moleRat, this.monsters.radScorpion, this.monsters.bloatfly, this.monsters.mirelurk, this.monsters.gecko];
+        if (lvl >= 5) pool.push(this.monsters.nightstalker, this.monsters.yaoGuai);
+        if (lvl >= 6) pool.push(this.monsters.gulper);
       } else if (zone.includes("Militärbunker")) {
-        pool = [this.monsters.superMutant, this.monsters.ghoul, this.monsters.raider];
-        if (lvl >= 6) pool.push(this.monsters.deathclaw);
+        pool = [this.monsters.superMutant, this.monsters.ghoul, this.monsters.raider, this.monsters.protectron];
+        if (lvl >= 6) pool.push(this.monsters.gunner, this.monsters.centaur);
+        if (lvl >= 8) pool.push(this.monsters.sentryBot, this.monsters.deathclaw);
       } else if (zone.includes("Funkturm")) {
-        pool = [this.monsters.moleRat, this.monsters.raider, this.monsters.ghoul];
-        if (lvl >= 5) pool.push(this.monsters.superMutant);
-        if (lvl >= 6) pool.push(this.monsters.deathclaw);
+        pool = [this.monsters.moleRat, this.monsters.raider, this.monsters.ghoul, this.monsters.protectron];
+        if (lvl >= 5) pool.push(this.monsters.superMutant, this.monsters.gunner);
+        if (lvl >= 7) pool.push(this.monsters.sentryBot, this.monsters.deathclaw);
       } else if (zone.includes("Raider-Lager")) {
         pool = [this.monsters.raider, this.monsters.wildDog, this.monsters.superMutant];
+        if (lvl >= 6) pool.push(this.monsters.gunner);
+      } else if (zone.includes("Geisterstadt")) {
+        pool = [this.monsters.ghoul, this.monsters.nightstalker, this.monsters.centaur, this.monsters.radScorpion];
+        if (lvl >= 8) pool.push(this.monsters.deathclaw);
       } else if (biome === "city") {
         pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog];
-        if (lvl >= 5) pool.push(this.monsters.superMutant);
+        if (lvl >= 5) pool.push(this.monsters.superMutant, this.monsters.gunner);
+        if (lvl >= 6) pool.push(this.monsters.centaur);
         if (lvl >= 8) pool.push(this.monsters.deathclaw);
       } else if (biome === "desert") {
-        pool = [this.monsters.radScorpion, this.monsters.raider, this.monsters.moleRat];
+        pool = [this.monsters.radScorpion, this.monsters.raider, this.monsters.moleRat, this.monsters.gecko];
+        if (lvl >= 5) pool.push(this.monsters.cazador);
       } else if (biome === "jungle") {
         pool = [this.monsters.bloatfly, this.monsters.ghoul, this.monsters.wildDog];
-        if (lvl >= 4) pool.push(this.monsters.radScorpion, this.monsters.mirelurk);
+        if (lvl >= 4) pool.push(this.monsters.radScorpion, this.monsters.mirelurk, this.monsters.cazador);
+        if (lvl >= 6) pool.push(this.monsters.gulper);
       } else if (biome === "swamp") {
         pool = [this.monsters.bloatfly, this.monsters.moleRat, this.monsters.mirelurk];
-        if (lvl >= 5) pool.push(this.monsters.ghoul);
+        if (lvl >= 5) pool.push(this.monsters.ghoul, this.monsters.gulper, this.monsters.cazador);
+        if (lvl >= 7) pool.push(this.monsters.centaur);
       } else if (biome === "forest" || biome === "mountain") {
         pool = [this.monsters.wildDog, this.monsters.moleRat, this.monsters.radScorpion];
-        if (lvl >= 6) pool.push(this.monsters.yaoGuai);
+        if (lvl >= 6) pool.push(this.monsters.yaoGuai, this.monsters.nightstalker);
       } else {
-        pool = [this.monsters.moleRat, this.monsters.radRoach, this.monsters.bloatfly];
+        pool = [this.monsters.moleRat, this.monsters.radRoach, this.monsters.bloatfly, this.monsters.gecko];
         if (lvl >= 2) pool.push(this.monsters.raider);
         if (lvl >= 3) pool.push(this.monsters.wildDog);
-        if (lvl >= 6) pool.push(this.monsters.yaoGuai);
+        if (lvl >= 5) pool.push(this.monsters.cazador);
+        if (lvl >= 6) pool.push(this.monsters.yaoGuai, this.monsters.nightstalker);
       }
       if (dLvl >= 3 && lvl >= 6 && Math.random() < 0.35) pool = [this.monsters.deathclaw];
       else if (lvl >= 8 && Math.random() < 0.12) pool = [this.monsters.deathclaw];
@@ -13412,8 +14084,12 @@
         const dmgMult = item.props && item.props.dmgMult || 1;
         dmg = Math.floor(dmg * dmgMult);
       }
+      const modDmgMult = item.props && item.props.modDmgMult || 1;
+      if (modDmgMult !== 1) dmg = Math.floor(dmg * modDmgMult);
       const ammoType = item.ammoType || dbItem.ammoType || null;
-      const ammoCost = item.ammoCost !== void 0 ? item.ammoCost : dbItem.ammoCost || 1;
+      const baseAmmoCost = item.ammoCost !== void 0 ? item.ammoCost : dbItem.ammoCost || 1;
+      const ammoRed = item.props && item.props.ammoReduction || 0;
+      const ammoCost = ammoType ? Math.max(1, baseAmmoCost - ammoRed) : baseAmmoCost;
       return { dmg, ammoType, ammoCost };
     },
     calculateHitChance: function(partIndex) {
@@ -13426,6 +14102,7 @@
       const rangedKeywords = ["pistol", "rifle", "gun", "shotgun", "smg", "minigun", "blaster", "sniper", "cannon", "gewehr", "flinte", "revolver"];
       const isRanged = rangedKeywords.some((k) => wId.includes(k));
       if (!isRanged) chance += 20;
+      if (wpn.props && wpn.props.hitBonus) chance += wpn.props.hitBonus;
       return Math.min(95, Math.floor(chance));
     },
     playerAttack: function(partIdx) {
@@ -13478,7 +14155,7 @@
         }
         dmg *= part.dmgMod;
         let isCrit = false;
-        let critChance = Game.state.critChance || 5;
+        let critChance = (Game.state.critChance || 5) + (wpn.props && wpn.props.critBonus || 0);
         if (Math.random() * 100 <= critChance) {
           dmg *= 2;
           isCrit = true;
@@ -15055,10 +15732,10 @@
       const header = document.createElement("div");
       header.className = "pip-header flex items-center justify-center gap-3";
       header.innerHTML = `
-            <img src="assets/town-workbench.jpg" alt="" class="w-11 h-11 object-contain shrink-0" style="mix-blend-mode: screen;">
+            <img src="${tab === "mod" ? "assets/town-modbench.jpg" : "assets/town-workbench.jpg"}" alt="" class="w-11 h-11 object-contain shrink-0" style="mix-blend-mode: screen;">
             <div>
-                <h2 class="pip-title">WERKBANK</h2>
-                <div class="text-xs text-green-500 tracking-widest uppercase">Zustand: Rostig, aber funktional</div>
+                <h2 class="pip-title">${tab === "mod" ? "WAFFEN-WERKBANK" : "WERKBANK"}</h2>
+                <div class="text-xs text-green-500 tracking-widest uppercase">${tab === "mod" ? "Waffen-Mods montieren & anpassen" : "Zustand: Rostig, aber funktional"}</div>
             </div>
         `;
       wrapper.appendChild(header);
@@ -15066,8 +15743,9 @@
       const tabsDiv = document.createElement("div");
       tabsDiv.className = "flex w-full border-b-2 border-green-800 bg-black shrink-0 mb-3";
       tabsDiv.innerHTML = `
-            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-2xl tracking-widest ${getTabClass("create")}" onclick="UI.renderCrafting('create')">HERSTELLEN</button>
-            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-2xl tracking-widest ${getTabClass("scrap")}" onclick="UI.renderCrafting('scrap')">ZERLEGEN</button>
+            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass("create")}" onclick="UI.renderCrafting('create')">HERSTELLEN</button>
+            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass("mod")}" onclick="UI.renderCrafting('mod')">MODDEN</button>
+            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass("scrap")}" onclick="UI.renderCrafting('scrap')">ZERLEGEN</button>
         `;
       wrapper.appendChild(tabsDiv);
       const listContent = document.createElement("div");
@@ -15128,6 +15806,72 @@
           listContent.appendChild(div);
         });
         if (knownCount === 0) listContent.innerHTML = '<div class="text-green-700 italic mt-10 text-center">Keine bekannten Baupläne.</div>';
+      } else if (tab === "mod") {
+        const modsInInv = [];
+        (Game.state.inventory || []).forEach((item, idx) => {
+          const def = Game.items && Game.items[item.id];
+          if (def && def.type === "weapon_mod" && item.count > 0) modsInInv.push({ idx, item, def });
+        });
+        const weapons = [];
+        const eq3 = Game.state.equip && Game.state.equip.weapon;
+        if (eq3 && eq3.id && eq3.id !== "fists") weapons.push({ targetType: "equip", targetIndex: 0, item: eq3, equipped: true });
+        (Game.state.inventory || []).forEach((item, idx) => {
+          const def = Game.items && Game.items[item.id];
+          if (def && def.type === "weapon" && item.id !== "fists") weapons.push({ targetType: "inv", targetIndex: idx, item, equipped: false });
+        });
+        if (weapons.length === 0) {
+          listContent.innerHTML = '<div class="text-center text-green-700 mt-10 p-4 border border-green-900 bg-[#020a02]">Keine moddbare Waffe ausgerüstet oder im Rucksack (Fäuste sind nicht moddbar).</div>';
+        } else {
+          weapons.forEach((entry) => {
+            const w = entry.item;
+            const def = Game.items[w.id] || {};
+            const stats = typeof Combat !== "undefined" && Combat.getWeaponStats ? Combat.getWeaponStats(w) : { dmg: def.baseDmg || 2 };
+            const wName = w.props && w.props.name || w.name || def.name || w.id;
+            const installed = w.mods && typeof w.mods === "object" ? Object.entries(w.mods).filter(([, v]) => !!v) : [];
+            const card = document.createElement("div");
+            card.className = "border-2 border-green-700 bg-[#020d02] p-3 space-y-2";
+            const installedHtml = installed.length === 0 ? '<div class="text-xs text-green-700 italic">Noch keine Mods verbaut (0/3 Slots belegt)</div>' : installed.map(([slot, mId]) => {
+              const mDef = Game.items[mId] || { name: mId };
+              const slotName = window.WeaponMods && window.WeaponMods.SLOT_LABELS[slot] || slot;
+              return `<div class="flex items-center justify-between gap-2 bg-black/60 border border-green-800 px-2 py-1 text-xs">
+                                <span class="text-[#39ff14] font-bold truncate">[${slotName}] ${mDef.name}</span>
+                                <button type="button" class="text-red-400 hover:text-red-300 border border-red-800 px-2 py-0.5 shrink-0 font-bold"
+                                    onclick="window.WeaponMods.removeMod('${entry.targetType}', ${entry.targetIndex}, '${slot}'); UI.renderCrafting('mod');">AUSBAUEN</button>
+                            </div>`;
+            }).join("");
+            const compatibleMods = modsInInv.filter((m) => window.WeaponMods && window.WeaponMods.isCompatible(w, m.def));
+            const availHtml = compatibleMods.length === 0 ? '<div class="text-xs text-green-800">Keine passenden Mods im Rucksack (im Tab HERSTELLEN fertigen oder bei Karawanen kaufen).</div>' : compatibleMods.map((m) => {
+              const hasInSlot = w.mods && w.mods[m.def.modSlot];
+              const fullSlots = !hasInSlot && installed.length >= 3;
+              const label = hasInSlot ? "ERSETZEN" : "EINBAUEN";
+              return `<div class="flex items-center justify-between gap-2 bg-[#011401] border border-green-700/70 px-2 py-1.5 text-xs">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    ${UI.itemSymbol(m.item.id, "weapon_mod", "klein")}
+                                    <div class="min-w-0">
+                                        <div class="text-yellow-300 font-bold truncate">${m.def.name} (x${m.item.count})</div>
+                                        <div class="text-[10px] text-green-400/80 truncate">${m.def.desc}</div>
+                                    </div>
+                                </div>
+                                <button type="button" class="action-button px-2.5 py-1 text-xs font-bold shrink-0" ${fullSlots ? "disabled" : ""}
+                                    onclick="window.WeaponMods.installMod('${entry.targetType}', ${entry.targetIndex}, ${m.idx}); UI.renderCrafting('mod');">${label}</button>
+                            </div>`;
+            }).join("");
+            card.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 border-b border-green-900 pb-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                ${UI.itemSymbol(w.id, "weapon", "mittel")}
+                                <div class="min-w-0">
+                                    <div class="font-bold text-lg text-yellow-400 truncate">${wName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ""}</div>
+                                    <div class="text-xs text-green-400 font-mono">DMG: <span class="text-[#39ff14] font-bold">${stats.dmg}</span> | MODS: ${installed.length}/3</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="space-y-1">${installedHtml}</div>
+                        <div class="pt-1 border-t border-green-900/60 space-y-1">${availHtml}</div>
+                    `;
+            listContent.appendChild(card);
+          });
+        }
       } else {
         let scrappables = [];
         Game.state.inventory.forEach((item, idx) => {
@@ -15410,6 +16154,7 @@
       const categories = {
         "consumable": { title: `${UI.itemTypEmoji("consumable")} MEDIZIN`, items: [] },
         "weapon": { title: `${UI.itemTypEmoji("weapon")} WAFFEN`, items: [] },
+        "weapon_mod": { title: `${UI.itemTypEmoji("weapon_mod")} WAFFEN-MODS`, items: [] },
         "body": { title: `${UI.itemTypEmoji("body")} RÜSTUNG`, items: [] },
         "misc": { title: `${UI.itemTypEmoji("junk")} SONSTIGES`, items: [] }
       };
@@ -15452,11 +16197,11 @@
         const def = Game.items[item.id];
         if (!def) return;
         if (item.id === "fists" || item.id === "camp_kit") return;
-        let valMult = item.props && item.props.valMult ? item.props.valMult : 1;
+        let valMult = (item.props && item.props.valMult ? item.props.valMult : 1) + (item.props && item.props.modValBonus ? item.props.modValBonus : 0);
         let sellPrice = Math.floor(def.cost * 0.25 * valMult);
         if (sellPrice < 1) sellPrice = 1;
         const canSell = Game.state.shop.merchantCaps >= sellPrice;
-        const name = item.props ? item.props.name : def.name;
+        const name = item.props && item.props.name ? item.props.name : def.name;
         const div = document.createElement("div");
         div.className = `shop-item-row flex justify-between items-center mb-2 border-2 ${canSell ? "border-green-700 bg-[#020d02] hover:bg-[#062106] hover:border-[#39ff14]" : "border-red-900 bg-[#120404] opacity-55"} h-14 transition-all select-none relative z-10`;
         if (canSell) {
@@ -17420,13 +18165,46 @@
     },
     monsterArtworkPath: function(enemy) {
       if (!enemy) return null;
-      const known = ["radRoach", "moleRat", "wildDog", "raider", "bloatfly", "ghoul", "mirelurk", "radScorpion", "yaoGuai", "superMutant", "deathclaw"];
+      const known = [
+        "radRoach",
+        "moleRat",
+        "wildDog",
+        "raider",
+        "bloatfly",
+        "ghoul",
+        "mirelurk",
+        "radScorpion",
+        "yaoGuai",
+        "superMutant",
+        "deathclaw",
+        "gecko",
+        "protectron",
+        "cazador",
+        "nightstalker",
+        "gulper",
+        "centaur",
+        "gunner",
+        "sentryBot"
+      ];
       if (enemy.id && known.includes(enemy.id)) return `assets/monsters/${enemy.id}.jpg`;
       const name = String(enemy.name || "").toLowerCase();
       if (!name) return null;
       const map = [
         ["todeskralle", "deathclaw"],
         ["deathclaw", "deathclaw"],
+        ["wachbot", "sentryBot"],
+        ["sentry", "sentryBot"],
+        ["protectron", "protectron"],
+        ["söldner", "gunner"],
+        ["gunner", "gunner"],
+        ["zentaur", "centaur"],
+        ["centaur", "centaur"],
+        ["schlinger", "gulper"],
+        ["gulper", "gulper"],
+        ["nachtpirscher", "nightstalker"],
+        ["nightstalker", "nightstalker"],
+        ["cazador", "cazador"],
+        ["gecko", "gecko"],
         ["supermutant", "superMutant"],
         ["yao guai", "yaoGuai"],
         ["skorpion", "radScorpion"],
@@ -18263,26 +19041,31 @@
         return;
       }
       let statsText = "";
-      let displayName = item.name;
+      let displayName = invItem.props && invItem.props.name ? invItem.props.name : item.name;
       if (invItem.props) {
-        displayName = invItem.props.name;
-        if (invItem.props.dmgMult) statsText = `Schaden: ${Math.floor(item.baseDmg * invItem.props.dmgMult)} (Mod)`;
+        if (invItem.props.modDmgMult) {
+          const base = item.dmg || item.baseDmg || 2;
+          statsText = `Schaden: ${Math.floor(base * (invItem.props.dmgMult || 1) * invItem.props.modDmgMult)} (${invItem.props.modCount || 0} Mod(s))`;
+        } else if (invItem.props.dmgMult) {
+          statsText = `Schaden: ${Math.floor(item.baseDmg * invItem.props.dmgMult)} (Mod)`;
+        }
       } else {
         if (item.raw) statsText = `Roh essbar: +${item.raw.heal} HP, +${item.raw.rad} RAD`;
         else if (item.type === "consumable") statsText = `Effekt: ${item.effect} (${item.val})`;
         else if (item.type === "weapon") statsText = `Schaden: ${item.baseDmg}`;
         else if (item.type === "body") statsText = `Rüstung: +${item.bonus ? item.bonus.END : 0} END`;
+        else if (item.type === "weapon_mod") statsText = item.desc || "Waffen-Modifikation";
         else if (item.type === "junk" || item.type === "component") statsText = "Material / Schrott";
         else statsText = item.desc || "Item";
       }
-      const isUsable = !!item.raw || !["junk", "component", "misc", "rare", "ammo"].includes(item.type);
+      const isUsable = !!item.raw || !["junk", "component", "misc", "rare", "ammo", "weapon_mod"].includes(item.type);
       box.innerHTML = `
             <div class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, "voll")}</div>
             <h2 class="text-2xl font-bold text-green-400 mb-2 tracking-wider">${displayName}</h2>
             <div class="text-sm text-green-200 mb-4 border-t border-b border-green-900 py-2 uppercase">
                 TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>
             </div>
-            <p class="text-green-300 mb-4 text-sm leading-snug">${isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN ODER CRAFTEN GEEIGNET."}</p>
+            <p class="text-green-300 mb-4 text-sm leading-snug">${item.type === "weapon_mod" ? "AN DER WAFFEN-WERKBANK (RUSTY SPRINGS -> MODDEN) ANBRINGBAR." : isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN ODER CRAFTEN GEEIGNET."}</p>
         `;
       const btnContainer = document.createElement("div");
       btnContainer.className = "flex flex-col gap-2 w-full mt-2";
@@ -18689,6 +19472,85 @@
       if (typeof this.showInfoDialog === "function") {
         this.showInfoDialog("GEISTERSTADT ERREICHT", html);
       }
+    },
+    openCaravanTrader: function() {
+      if (!window.CaravanTrader || !Game || !Game.state) return;
+      const overlay = this.restoreOverlay();
+      overlay.style.display = "flex";
+      overlay.innerHTML = "";
+      this._trapEscKey();
+      Game.state.inDialog = true;
+      const traderName = window.CaravanTrader.getTraderName(Game.state.sector);
+      const offers = window.CaravanTrader.getOffer(Game.state.sector);
+      const eq3 = Game.state.equip && Game.state.equip.weapon;
+      const canTune = !!(eq3 && eq3.id && eq3.id !== "fists" && !(eq3.props && eq3.props.caravanTuned) && Game.state.caps >= 45);
+      const hasCamp = !!Game.state.camp;
+      const box = document.createElement("div");
+      box.className = "pip-modal-box max-w-lg w-full max-h-[90vh] flex flex-col p-4 mx-3 pointer-events-auto text-left";
+      box.onclick = (e) => e.stopPropagation();
+      const offersHtml = offers.map((o, idx) => {
+        const affordable = Game.state.caps >= o.price;
+        return `<div class="flex items-center justify-between gap-2 border border-green-800 bg-[#020e02] px-2.5 py-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    ${UI.itemSymbol(o.id, o.def.type, "mittel")}
+                    <div class="min-w-0">
+                        <div class="text-sm font-bold text-yellow-300 truncate">${o.qty > 1 ? o.qty + "x " : ""}${o.def.name}</div>
+                        <div class="text-[11px] text-green-400/80 truncate">${o.def.desc || o.tag}</div>
+                    </div>
+                </div>
+                <button type="button" data-caravan-buy="${idx}" class="action-button px-3 py-1 text-xs font-bold shrink-0 ${affordable ? "" : "opacity-45"}" ${affordable ? "" : "disabled"}>${o.price} KK</button>
+            </div>`;
+      }).join("");
+      box.innerHTML = `
+            <div class="flex justify-between items-center border-b border-green-800 pb-2 mb-3">
+                <div>
+                    <div class="text-xs text-yellow-400 tracking-widest uppercase">FAHRENDER HÄNDLER</div>
+                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none">${traderName.toUpperCase()}</h2>
+                </div>
+                <div class="text-right">
+                    <div class="text-[10px] text-green-500">DEIN GUTHABEN</div>
+                    <div class="text-xl font-bold text-yellow-400 font-vt323">${Game.state.caps} KK</div>
+                </div>
+            </div>
+            <div class="w-full aspect-[16/9] border border-green-700 overflow-hidden mb-3 bg-black shrink-0">
+                <img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover">
+            </div>
+            <div class="grid grid-cols-2 gap-2 mb-3 shrink-0">
+                <button type="button" id="caravan-btn-junk" class="action-button text-xs py-2 font-bold border-yellow-600 text-yellow-300">SCHROTT (+40%)</button>
+                <button type="button" id="caravan-btn-tune" class="action-button text-xs py-2 font-bold ${canTune ? "" : "opacity-45"}" ${canTune ? "" : "disabled"}>WAFFE JUSTIEREN (45 KK)</button>
+                <button type="button" id="caravan-btn-courier" class="action-button text-xs py-2 font-bold ${hasCamp && Game.state.caps >= 25 ? "" : "opacity-45"}" ${hasCamp && Game.state.caps >= 25 ? "" : "disabled"}>KURIER ZUR TRUHE (25 KK)</button>
+                <button type="button" id="caravan-btn-scout" class="action-button text-xs py-2 font-bold ${Game.state.caps >= 40 ? "" : "opacity-45"}" ${Game.state.caps >= 40 ? "" : "disabled"}>SPÄHER-KARTE (40 KK)</button>
+            </div>
+            <div class="text-xs text-yellow-400 font-bold tracking-widest uppercase mb-1">KARAWANEN-SORTIMENT</div>
+            <div class="flex-1 overflow-y-auto custom-scroll space-y-1.5 pr-1 min-h-0">${offersHtml}</div>
+            <button type="button" id="caravan-btn-close" class="action-button w-full mt-3 shrink-0">WEITERZIEHEN</button>
+        `;
+      overlay.appendChild(box);
+      box.querySelectorAll("[data-caravan-buy]").forEach((btn) => {
+        btn.onclick = () => {
+          if (window.CaravanTrader.buyOffer(Number(btn.dataset.caravanBuy))) this.openCaravanTrader();
+        };
+      });
+      document.getElementById("caravan-btn-junk").onclick = () => {
+        window.CaravanTrader.sellAllJunk();
+        this.openCaravanTrader();
+      };
+      document.getElementById("caravan-btn-tune").onclick = () => {
+        window.CaravanTrader.tuneEquippedWeapon();
+        this.openCaravanTrader();
+      };
+      document.getElementById("caravan-btn-courier").onclick = () => {
+        window.CaravanTrader.sendMaterialsToCamp();
+        this.openCaravanTrader();
+      };
+      document.getElementById("caravan-btn-scout").onclick = () => {
+        const res = window.CaravanTrader.buyScoutIntel();
+        this.openCaravanTrader();
+        if (res && typeof UI.log === "function") UI.log(`Späher: ${res.length} Orte gemeldet.`, "text-[#39ff14]");
+      };
+      document.getElementById("caravan-btn-close").onclick = () => {
+        UI.leaveDialog();
+      };
     },
     showWastelandGamble: function(callback) {
       const overlay = this.restoreOverlay();
@@ -19409,6 +20271,16 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.58",
+      datum: "2026-11-24",
+      title: "8 neue Monster mit Artworks, Waffen-Modding & Fahrender Karawanen-Händler",
+      punkte: [
+        "8 neue Monster samt eigener V.A.T.S.-/Koop-CRT-Artworks eingeführt: Feuergecko, Protectron, Cazador, Nachtpirscher, Schlinger, Zentaur, Ödland-Söldner und Wachbot mit abgestimmten Biomen, Dungeon-Pools, Drops und zwei neuen Jagd-Quests.",
+        "Vollständiges Waffen-Modding-System ergänzt: 7 herstell-, kauf- und montierbare Mod-Items (Schwerer Lauf, Zielfernrohr, Effizienz-Magazin, Gehärteter Verschluss, Überladene Spule, Gezahnte Klinge, Taktischer Griff) plus der neue Tab MODDEN an der Waffen-Werkbank in Rusty Springs und die Quest „Meisterbüchsenmacher“.",
+        "Fahrender Karawanen-Händler („N“) auf der Sektorkarte mit eigenem Artwork und Sonderfunktionen: wechselndes Spezial-Sortiment inkl. Waffen-Mods, Schrott-Ankauf mit +40% Karawanen-Bonus, Feldjustierung für die ausgerüstete Waffe, Kurierdienst zur Zelt-Truhe und Späher-Kartenaufklärung samt Quest „Geschäfte auf der Straße“."
+      ]
+    },
     {
       version: "14.0.57",
       datum: "2026-11-24",

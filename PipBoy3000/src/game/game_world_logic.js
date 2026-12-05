@@ -31,6 +31,214 @@ window.GameCampRules = {
     }
 };
 
+window.CaravanTrader = {
+    NAMES: ['Karawanen-Händlerin Mara', 'Fahrender Händler Doc Carter', 'Büchsen-Karawane Vex', 'Ödland-Kaufmann Barnaby'],
+    getSeedForSector: function(sector) {
+        const sx = (sector && Number.isFinite(sector.x)) ? sector.x : 0;
+        const sy = (sector && Number.isFinite(sector.y)) ? sector.y : 0;
+        return Math.abs((sx + 7) * 92821 ^ (sy + 11) * 68917);
+    },
+    getTraderName: function(sector) {
+        const seed = this.getSeedForSector(sector);
+        return this.NAMES[seed % this.NAMES.length];
+    },
+    getOffer: function(sector) {
+        if (!Game || !Game.items) return [];
+        const seed = this.getSeedForSector(sector);
+        const allMods = Object.keys(Game.items).filter(k => Game.items[k] && Game.items[k].type === 'weapon_mod');
+        const mod1 = allMods[seed % allMods.length];
+        const mod2 = allMods[(seed + 3) % allMods.length];
+        const ammoPool = ['ammo_10mm', 'ammo_308', 'ammo_shell', 'ammo_cell'];
+        const ammoId = ammoPool[seed % ammoPool.length];
+        const matPool = ['screws', 'springs', 'circuit', 'titanium'];
+        const mat1 = matPool[seed % matPool.length];
+        const mat2 = matPool[(seed + 1) % matPool.length];
+
+        const rawList = [
+            { id: mod1, qty: 1, tag: 'MOD' },
+            ...(mod2 !== mod1 ? [{ id: mod2, qty: 1, tag: 'MOD' }] : []),
+            { id: ammoId, qty: 10, isPack: true, tag: 'MUNITION' },
+            { id: 'stimpack', qty: 1, tag: 'MED' },
+            { id: 'radaway', qty: 1, tag: 'MED' },
+            { id: 'lockpick', qty: 1, tag: 'WERKZEUG' },
+            { id: mat1, qty: 2, tag: 'MATERIAL' },
+            { id: mat2, qty: 2, tag: 'MATERIAL' }
+        ];
+        const factor = typeof Game.charismaFaktor === 'function' ? Game.charismaFaktor('kaufen') : 1;
+        return rawList.map(entry => {
+            const def = Game.items[entry.id];
+            if (!def) return null;
+            const basePrice = (def.cost || 10) * entry.qty;
+            const price = Math.max(1, Math.round(basePrice * factor));
+            return { ...entry, def, price };
+        }).filter(Boolean);
+    },
+    buyOffer: function(offerIndex) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!Game || !Game.state) return false;
+        const offers = this.getOffer(Game.state.sector);
+        const offer = offers[offerIndex];
+        if (!offer) return false;
+        if (Game.state.caps < offer.price) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log('Nicht genug Kronkorken für dieses Karawanen-Angebot!', 'text-red-500');
+            return false;
+        }
+        const limit = Game.getStackLimit(offer.id);
+        const freeInStacks = (Game.state.inventory || [])
+            .filter(i => i.id === offer.id && Game.istEinfacherStapel(i))
+            .reduce((s, i) => s + Math.max(0, limit - i.count), 0);
+        const freeSlots = Math.max(0, Game.getMaxSlots() - Game.getUsedSlots());
+        if (offer.qty > freeInStacks + freeSlots * limit) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log('Rucksack zu voll!', 'text-red-500');
+            return false;
+        }
+        Game.state.caps -= offer.price;
+        Game.addToInventory(offer.id, offer.qty);
+        if (typeof Game.updateQuestProgress === 'function') Game.updateQuestProgress('caravan', 'any', 1);
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`Bei Karawane gekauft: ${offer.qty}x ${offer.def.name} (-${offer.price} KK).`, 'text-[#39ff14]');
+            if (UI.update) UI.update();
+        }
+        Game.saveGame();
+        return true;
+    },
+    sellAllJunk: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return { count: 0, caps: 0 };
+        if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return { count: 0, caps: 0 };
+        const cha = typeof Game.charismaFaktor === 'function' ? Game.charismaFaktor('verkaufen') : 1;
+        let totalCount = 0;
+        let totalCaps = 0;
+        const keep = [];
+        for (const item of Game.state.inventory) {
+            const def = Game.items && Game.items[item.id];
+            if (def && def.type === 'junk') {
+                const unitPrice = Math.max(1, Math.floor((def.cost || 2) * 0.40 * cha));
+                totalCaps += unitPrice * (item.count || 1);
+                totalCount += (item.count || 1);
+            } else {
+                keep.push(item);
+            }
+        }
+        if (totalCount === 0) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log('Kein Schrott zum Verkaufen im Rucksack.', 'text-yellow-400');
+            return { count: 0, caps: 0 };
+        }
+        Game.state.inventory = keep;
+        Game.state.caps += totalCaps;
+        if (typeof Game.updateQuestProgress === 'function') Game.updateQuestProgress('caravan', 'any', 1);
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`Karawanen-Schrottankauf (+40% Bonus): ${totalCount} Teile für +${totalCaps} KK verkauft!`, 'text-yellow-400 font-bold');
+            if (UI.update) UI.update();
+        }
+        Game.saveGame();
+        return { count: totalCount, caps: totalCaps };
+    },
+    tuneEquippedWeapon: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!Game || !Game.state) return false;
+        const w = Game.state.equip && Game.state.equip.weapon;
+        if (!w || !w.id || w.id === 'fists') {
+            if (typeof UI !== 'undefined' && UI.log) UI.log('Rüste zuerst eine richtige Waffe aus (nicht Fäuste)!', 'text-red-500');
+            return false;
+        }
+        if (w.props && w.props.caravanTuned) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log('Diese Waffe ist bereits karawanen-justiert!', 'text-yellow-400');
+            return false;
+        }
+        const cost = 45;
+        if (Game.state.caps < cost) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`Feldjustierung kostet ${cost} KK.`, 'text-red-500');
+            return false;
+        }
+        Game.state.caps -= cost;
+        if (!w.props) w.props = {};
+        w.props.caravanTuned = true;
+        if (window.WeaponMods && typeof window.WeaponMods.recalcProps === 'function') {
+            window.WeaponMods.recalcProps(w);
+        }
+        if (typeof Game.updateQuestProgress === 'function') Game.updateQuestProgress('caravan', 'any', 1);
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log('Karawanen-Büchsenmacher: Waffe feldjustiert (+15% DMG, +10% Trefferchance)!', 'text-[#39ff14] font-bold');
+            if (UI.update) UI.update();
+        }
+        Game.saveGame();
+        return true;
+    },
+    sendMaterialsToCamp: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return 0;
+        if (!Game || !Game.state || !Game.state.camp) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log('Kein Zelt-Lager aufgebaut, wohin das Brahmin liefern könnte!', 'text-red-500');
+            return 0;
+        }
+        const fee = 25;
+        if (Game.state.caps < fee) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`Karawanen-Kurier kostet ${fee} KK.`, 'text-red-500');
+            return 0;
+        }
+        let moved = 0;
+        for (let i = Game.state.inventory.length - 1; i >= 0; i--) {
+            const entry = Game.state.inventory[i];
+            const def = Game.items && Game.items[entry.id];
+            if (!def || !['component', 'rare', 'junk'].includes(def.type)) continue;
+            if (typeof Game.storeInCamp === 'function' && Game.storeInCamp(i)) {
+                moved++;
+            }
+        }
+        if (moved === 0) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log('Nichts zum Versenden (oder Lagertruhe ist voll).', 'text-yellow-400');
+            return 0;
+        }
+        Game.state.caps -= fee;
+        if (typeof Game.updateQuestProgress === 'function') Game.updateQuestProgress('caravan', 'any', 1);
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`Karawanen-Kurier: ${moved} Material-Stapel sicher in deine Lagertruhe geliefert (-${fee} KK).`, 'text-[#39ff14] font-bold');
+            if (UI.update) UI.update();
+        }
+        Game.saveGame();
+        return moved;
+    },
+    buyScoutIntel: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return null;
+        if (!Game || !Game.state) return null;
+        const fee = 40;
+        if (Game.state.caps < fee) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`Späher-Bericht kostet ${fee} KK.`, 'text-red-500');
+            return null;
+        }
+        Game.state.caps -= fee;
+        if (!Game.state.discoveredPOIs) Game.state.discoveredPOIs = {};
+        const sx = Game.state.sector?.x || 0;
+        const sy = Game.state.sector?.y || 0;
+        const found = [];
+        const wgSeed = (typeof WorldGen !== 'undefined' && WorldGen._seed) ? WorldGen._seed : 12345;
+        const typeNames = { S: 'Supermarkt', H: 'Höhle', A: 'Militärbunker', R: 'Raider-Lager', K: 'Funkturm' };
+        for (let dy = -2; dy <= 2; dy++) {
+            for (let dx = -2; dx <= 2; dx++) {
+                const tx = sx + dx, ty = sy + dy;
+                if (tx < 0 || ty < 0 || tx >= 10 || ty >= 10) continue;
+                const rng = (tx * 17 + ty * 23 + wgSeed) % 100;
+                if (rng < 18) {
+                    const t = rng < 4 ? 'H' : (rng < 8 ? 'S' : (rng < 11 ? 'A' : (rng < 15 ? 'R' : 'K')));
+                    const sk = `${tx},${ty}`;
+                    if (!Game.state.discoveredPOIs[sk]) Game.state.discoveredPOIs[sk] = [];
+                    if (!Game.state.discoveredPOIs[sk].includes(t)) Game.state.discoveredPOIs[sk].push(t);
+                    found.push(`${typeNames[t]} [${tx},${ty}]`);
+                }
+            }
+        }
+        const city = typeof WorldGen !== 'undefined' && WorldGen.locations?.city;
+        if (city) found.push(`Rusty Springs [${city.x},${city.y}]`);
+        if (typeof Game.updateQuestProgress === 'function') Game.updateQuestProgress('caravan', 'any', 1);
+        const msg = found.length > 0 ? `Späher-Karte: ${found.join(' • ')}` : 'Keine Dungeons im Umkreis von 2 Sektoren gemeldet.';
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(msg, 'text-yellow-300 font-bold');
+            if (UI.update) UI.update();
+        }
+        Game.saveGame();
+        return found;
+    }
+};
+
 Object.assign(Game, {
 
     getCampUpgradeCost: function(currentLevel) {
@@ -492,7 +700,7 @@ Object.assign(Game, {
         const item = Game.items[entry.id];
         if (!item) return;
 
-        let valMult = entry.props && entry.props.valMult ? entry.props.valMult : 1;
+        let valMult = (entry.props && entry.props.valMult ? entry.props.valMult : 1) + (entry.props && entry.props.modValBonus ? entry.props.modValBonus : 0);
         // Grundwert 25 % des Katalogpreises, CHA hebt ihn an.
         let unitPrice = Math.floor((item.cost * 0.25) * valMult * this.charismaFaktor('verkaufen'));
         if (unitPrice < 1) unitPrice = 1;

@@ -82,6 +82,11 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.58 (8 neue Monster, Waffen-Modding & Fahrender Karawanen-Händler, 2026-11-24)
+- [MONSTER & ARTWORK] 8 neue Gegner (`gecko`, `protectron`, `cazador`, `nightstalker`, `gulper`, `centaur`, `gunner`, `sentryBot`) inkl. CRT-Portraits (`assets/monsters/*.jpg`), Biome-/Dungeon-Spawns, Drops und 2 neuen Quests (`q_protectron_scrap`, `q_cazador_sting`) hinzugefügt.
+- [WAFFEN-MODDING] `WeaponMods`-System (`game_inv_logic.js`, `game_combat.js`), 7 Mod-Items + 128×128 Icons (`img/items/mod_*.png`), 7 Werkbank-Rezepte, neuer Werkbank-Tab `MODDEN` (`ui_view_town.js`, `assets/town-modbench.jpg`) und Quest `q_weapon_mod` umgesetzt.
+- [KARAWANE] Fahrender Karawanen-Händler (`'N'` auf der Sektorkarte, `CaravanTrader` in `game_world_logic.js`, `UI.openCaravanTrader` mit `assets/caravan-trader.jpg`) mit Mod-Angebot, Schrott-Ankauf (+40%), Feldjustierung (45 KK), Truhen-Kurier (25 KK), Späher-Karte (40 KK) und Quest `q_caravan_deal` ergänzt.
+
 ## v14.0.57 (Fallout-Dungeons, Labyrinth, Artwork-Paket & Zelt-Schutz, 2026-11-24)
 - [DUNGEONS] `WorldGen.generateDungeonLayout` baut jetzt 5 echte Dungeon-Typen (`market` mit Regalgängen, `tower` als prozedurales Labyrinth + K-Spawns auf der Weltkarte, `cave` als Höhlensystem, `military` mit Bunkerräumen und `raider` mit Barrikaden), je Ebene mit sichtbaren Gegnern (`M`), Plünder-Truhen (`X`), Abstieg (`v`), Ausgang (`E`) und garantierter BFS-Erreichbarkeit.
 - [KAMPF/QUESTS] Betreten von `M`-Tiles startet direkt einen Kampf; `E` verlässt den Dungeon; 4 neue Dungeon-Quests (`q_supermart_raid`, `q_cave_crawler`, `q_tower_labyrinth`, `q_bunker_breach`) ergänzt.

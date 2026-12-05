@@ -110,6 +110,22 @@ window.GameData.questDefs = [
     {
         id: "q_bunker_breach", title: "Sturm auf den Militärbunker", desc: "Infiltriere einen schwer bewachten Militärbunker (A), schalte die Wachposten aus und räume auf Ebene 3 die Waffenkammer.",
         type: "dungeon_clear", target: "military", amount: 1, minLvl: 6, reward: { xp: 700, caps: 420, items: [{id:'super_stimpack', c:2}, {id:'titanium', c:2}] }
+    },
+    {
+        id: "q_weapon_mod", title: "Meisterbüchsenmacher", desc: "Rüste eine deiner Waffen an der Werkbank in Rusty Springs (Tab MODDEN) mit einem Waffen-Mod auf.",
+        type: "weapon_mod", target: "any", navTarget: "city", amount: 1, minLvl: 2, reward: { xp: 220, caps: 150, items: [{id:'screws', c:4}, {id:'mod_weighted_grip', c:1}] }
+    },
+    {
+        id: "q_caravan_deal", title: "Geschäfte auf der Straße", desc: "Triff einen fahrenden Karawanen-Händler (N) im Ödland und handle mit ihm oder nutze seine Karawanen-Dienste.",
+        type: "caravan", target: "any", amount: 1, minLvl: 2, reward: { xp: 180, caps: 140, items: [{id:'stimpack', c:1}, {id:'lockpick', c:2}] }
+    },
+    {
+        id: "q_protectron_scrap", title: "Altmetall unter Strom", desc: "Schalte 4 Protectrons in Supermärkten, Funktürmen oder Militärbunkern aus.",
+        type: "kill", target: "protectron", amount: 4, minLvl: 4, reward: { xp: 380, caps: 240, items: [{id:'circuit', c:3}, {id:'mod_scope', c:1}] }
+    },
+    {
+        id: "q_cazador_sting", title: "Stich ins Wespennest", desc: "Erlege 4 giftige Cazadore in Wüste, Dschungel oder Sumpf.",
+        type: "kill", target: "cazador", amount: 4, minLvl: 5, reward: { xp: 450, caps: 260, items: [{id:'radaway', c:2}, {id:'super_stimpack', c:1}] }
     }
 ];
 

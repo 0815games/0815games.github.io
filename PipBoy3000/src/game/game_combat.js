@@ -186,9 +186,13 @@ window.Combat = {
             const dmgMult = (item.props && item.props.dmgMult) || 1;
             dmg = Math.floor(dmg * dmgMult);
         }
+        const modDmgMult = (item.props && item.props.modDmgMult) || 1;
+        if (modDmgMult !== 1) dmg = Math.floor(dmg * modDmgMult);
 
         const ammoType = item.ammoType || dbItem.ammoType || null;
-        const ammoCost = (item.ammoCost !== undefined) ? item.ammoCost : (dbItem.ammoCost || 1);
+        const baseAmmoCost = (item.ammoCost !== undefined) ? item.ammoCost : (dbItem.ammoCost || 1);
+        const ammoRed = (item.props && item.props.ammoReduction) || 0;
+        const ammoCost = ammoType ? Math.max(1, baseAmmoCost - ammoRed) : baseAmmoCost;
 
         return { dmg, ammoType, ammoCost };
     },
@@ -206,7 +210,8 @@ window.Combat = {
         const rangedKeywords = ['pistol', 'rifle', 'gun', 'shotgun', 'smg', 'minigun', 'blaster', 'sniper', 'cannon', 'gewehr', 'flinte', 'revolver'];
         const isRanged = rangedKeywords.some(k => wId.includes(k));
 
-        if (!isRanged) chance += 20; 
+        if (!isRanged) chance += 20;
+        if (wpn.props && wpn.props.hitBonus) chance += wpn.props.hitBonus;
 
         return Math.min(95, Math.floor(chance));
     },
@@ -270,7 +275,7 @@ window.Combat = {
             dmg *= part.dmgMod;
 
             let isCrit = false;
-            let critChance = Game.state.critChance || 5; 
+            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0); 
             
             if(Math.random() * 100 <= critChance) {
                 dmg *= 2;

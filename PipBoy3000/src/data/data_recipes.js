@@ -60,6 +60,15 @@ window.GameData.recipes = [
     { id: 'craft_leather_from_hide', type: 'gear', out: 'leather', count: 4, req: { 'hide_yao': 1 }, lvl: 4 },
     { id: 'craft_combat_armor', type: 'gear', out: 'combat_armor', count: 1, req: { 'titanium': 2, 'leather': 4, 'adhesive': 4, 'cloth': 4 }, lvl: 6 },
     { id: 'craft_deathclaw_gauntlet', type: 'weapon', out: 'deathclaw_gauntlet', count: 1, req: { 'deathclaw_hand': 1, 'leather': 4, 'adhesive': 3, 'screws': 4 }, lvl: 7 },
+
+    // --- WAFFEN-MODS ---
+    { id: 'craft_mod_heavy_barrel', type: 'weapon_mod', out: 'mod_heavy_barrel', count: 1, req: { 'junk_metal': 6, 'screws': 4, 'oil': 2 }, lvl: 2 },
+    { id: 'craft_mod_serrated_blade', type: 'weapon_mod', out: 'mod_serrated_blade', count: 1, req: { 'junk_metal': 5, 'screws': 3, 'adhesive': 2 }, lvl: 2 },
+    { id: 'craft_mod_weighted_grip', type: 'weapon_mod', out: 'mod_weighted_grip', count: 1, req: { 'leather': 3, 'duct_tape': 2, 'screws': 2 }, lvl: 2 },
+    { id: 'craft_mod_scope', type: 'weapon_mod', out: 'mod_scope', count: 1, req: { 'circuit': 2, 'screws': 3, 'adhesive': 2 }, lvl: 3 },
+    { id: 'craft_mod_ext_mag', type: 'weapon_mod', out: 'mod_ext_mag', count: 1, req: { 'springs': 3, 'gears': 3, 'junk_metal': 4 }, lvl: 4 },
+    { id: 'craft_mod_receiver_hardened', type: 'weapon_mod', out: 'mod_receiver_hardened', count: 1, req: { 'titanium': 1, 'gears': 4, 'screws': 5, 'oil': 2 }, lvl: 5 },
+    { id: 'craft_mod_overcharge_coil', type: 'weapon_mod', out: 'mod_overcharge_coil', count: 1, req: { 'circuit': 3, 'nuclear_mat': 2, 'springs': 2 }, lvl: 6 },
     
     // --- COOKING ---
     { id: 'cook_roach', type: 'cooking', out: 'cooked_roach', count: 1, req: { 'meat_roach': 1 }, lvl: 1 },

@@ -223,7 +223,45 @@ const WorldGen = window.WorldGen = {
             gates.forEach(g => this.buildRoad(map, g, center));
         }
 
+        // Fahrender Karawanen-Händler ('N') entlang von Handelsstraßen oder vereinzelt im Ödland
+        this.placeCaravanTrader(map, sx, sy, gates);
+
         return map;
+    },
+
+    placeCaravanTrader: function(map, sx, sy, gates) {
+        if (!Array.isArray(map) || map.length < 30 || !map[0] || map[0].length < 30) return null;
+        if (sx === this.locations.vault.x && sy === this.locations.vault.y) return null;
+        if (sx === this.locations.city.x && sy === this.locations.city.y) return null;
+        if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) return null;
+
+        const seed = Math.abs((sx + 13) * 73856093 ^ (sy + 29) * 19349663 ^ (this._seed || 12345));
+        const hasRoad = Array.isArray(gates) && gates.length > 0;
+        if (!hasRoad && (seed % 10) >= 3) return null;
+
+        const walkable = ['.', '"', '_', ';', ',', '='];
+        const candidates = [];
+        for (let y = 10; y <= 40; y++) {
+            for (let x = 10; x <= 40; x++) {
+                if (x === 25 && y === 25) continue;
+                const ch = map[y] && map[y][x];
+                if (!walkable.includes(ch)) continue;
+                if (hasRoad && ch === '=') candidates.push([x, y]);
+            }
+        }
+        const pool = candidates.length > 0 ? candidates : [];
+        if (pool.length === 0) {
+            for (let y = 14; y <= 36; y++) {
+                for (let x = 14; x <= 36; x++) {
+                    if (x === 25 && y === 25) continue;
+                    if (walkable.includes(map[y]?.[x])) pool.push([x, y]);
+                }
+            }
+        }
+        if (pool.length === 0) return null;
+        const pick = pool[seed % pool.length];
+        map[pick[1]][pick[0]] = 'N';
+        return { x: pick[0], y: pick[1] };
     },
 
     // Deterministisch und ohne bestehende Orte/Wege zu ueberschreiben. Auch

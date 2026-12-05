@@ -130,9 +130,18 @@ Object.assign(Game, {
             }
         }
         if(t==='S'||t==='H'||t==='A'||t==='R'||t==='K') { this.tryEnterDungeon(t==='S'?'market':(t==='H'?'cave':(t==='A'?'military':(t==='R'?'raider':'tower')))); return; }
+        if(t==='N') {
+            if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('caravan', 'any', 1);
+            if(typeof UI !== 'undefined' && typeof UI.openCaravanTrader === 'function') {
+                UI.openCaravanTrader(nx, ny);
+            } else if(typeof UI !== 'undefined' && UI.log) {
+                UI.log("Fahrender Karawanen-Händler getroffen!", "text-yellow-400");
+            }
+            return;
+        }
         
         const encounterChance = (this.state.dungeonLevel || 0) > 0 ? 0.012 : 0.03;
-        if(Math.random() < encounterChance && !['=', '+', 'V', 'C', 'E', 'v', 'X', 'B'].includes(t)) { this.startCombat(); return; }
+        if(Math.random() < encounterChance && !['=', '+', 'V', 'C', 'E', 'v', 'X', 'B', 'N'].includes(t)) { this.startCombat(); return; }
         if(typeof UI !== 'undefined' && UI.update) UI.update();
     },
 
