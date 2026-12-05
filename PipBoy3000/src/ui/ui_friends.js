@@ -97,7 +97,8 @@ Object.assign(UI, {
                 if (reject) reject.hidden = !currentAction;
                 if (!requests.length && !count) { dismissed = ''; if (popup) popup.hidden = true; }
                 else if (popup && popupText) {
-                    const safe = Game.state.view === 'map' && !Game.state.inDialog;
+                    const popupsErlaubt = !window.PipSettings || window.PipSettings.get('socialPopups');
+                    const safe = popupsErlaubt && Game.state.view === 'map' && !Game.state.inDialog;
                     popup.hidden = !safe || dismissed === currentSignature;
                     const parts = [];
                     if (requests.length) parts.push(`${requests.length} Freundschaftsanfrage${requests.length === 1 ? '' : 'n'}`);

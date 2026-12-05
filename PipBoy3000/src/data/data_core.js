@@ -25,7 +25,7 @@ window.GameData.questDefs = [
     },
     { 
         id: "q_backpack", title: "Der Packesel", desc: "Sammle Material und crafte ein Rucksack-Gestell an der Werkbank.", 
-        type: "collect", target: "backpack_frame", amount: 1, preReq: "q_start", minLvl: 1, reward: { xp: 100, items: [{id:'leather', c:4}] }
+        type: "collect", target: "backpack_frame", navTarget: "city", amount: 1, preReq: "q_start", minLvl: 1, reward: { xp: 100, items: [{id:'leather', c:4}] }
     },
     { 
         id: "q_explore", title: "Licht am Horizont", desc: "Gerüchten zufolge gibt es eine Siedlung namens 'Rusty Springs' bei [3,3].", 
@@ -34,7 +34,7 @@ window.GameData.questDefs = [
     // AKT 2
     {
         id: "q_radio_silence", title: "Funkstille", desc: "Repariere den Funkmast in Rusty Springs. Du brauchst Schrott und Schrauben.",
-        type: "collect_multi", reqItems: { junk_metal: 5, screws: 3 }, preReq: "q_explore", minLvl: 3, reward: { xp: 250, caps: 100, items: [{id:'radio_part', c:1}] }
+        type: "collect_multi", reqItems: { junk_metal: 5, screws: 3 }, navTarget: "city", preReq: "q_explore", minLvl: 3, reward: { xp: 250, caps: 100, items: [{id:'radio_part', c:1}] }
     },
     {
         id: "q_ghost_machine", title: "Geist in der Maschine", desc: "Der Funkmast empfängt Signale von Maulwurfsratten. Untersuche das.",

@@ -214,6 +214,7 @@ Object.assign(Game, {
     
     enterCity: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
+        if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', 'city', 1);
         if (typeof UI !== 'undefined' && typeof UI.enterCityCinematic === 'function') {
             UI.enterCityCinematic(() => {
                 this.state.view = 'city';

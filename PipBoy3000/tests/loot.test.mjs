@@ -19,7 +19,10 @@ function freshGame() {
     sector: {x: 0, y: 0}, stats: {}
   };
   window.Game.saveGame = () => {};
-  if (window.UI) window.UI.log = () => {};
+  if (window.UI) {
+    window.UI.log = () => {};
+    window.UI.switchView = () => {};
+  }
   return {window, game: window.Game, combat: window.Combat, ui: window.UI, state: window.Game.state};
 }
 
@@ -117,9 +120,7 @@ test('Combat.win lässt Waffen durch den Präfix-Würfel laufen', () => {
   assert.equal(waffen[0].props.prefix, 'legendary');
 });
 
-test('das Würfelspiel ist über die Stadt erreichbar', async () => {
-  // startMinigame('dice') wurde nirgends gerufen. Das Spiel war gebaut, aber
-  // unerreichbar.
+test('das Würfelspiel wurde aus Rusty Springs entfernt', () => {
   const {window, game} = freshGame();
   const document = window.document;
   document.body.innerHTML = '<div id="view-container"></div>';
@@ -127,21 +128,53 @@ test('das Würfelspiel ist über die Stadt erreichbar', async () => {
 
   window.UI.renderCity();
 
-  // Die Ortskarten setzen `element.onclick = fn` als Property, nicht als
-  // Attribut - querySelector('[onclick]') findet hier also nichts.
   const karten = [...document.querySelectorAll('#view-container div')].filter(d => typeof d.onclick === 'function');
-  const gluecksspiel = karten.find(d => /GLÜCKSSPIEL/.test(d.textContent));
-  assert.ok(gluecksspiel, `keine Karte für das Würfelspiel (${karten.length} Karten gefunden)`);
+  const gluecksspiel = karten.find(d => /GLÜCKSSPIEL|WASTELAND GAMBLE/i.test(d.textContent));
+  assert.equal(gluecksspiel, undefined, 'Würfelspiel darf nicht mehr in Rusty Springs angeboten werden');
+});
 
-  // Und der Klick muss wirklich das Würfelspiel starten.
-  let gestartet = false;
-  const originalInit = window.MiniGames.dice.init;
-  window.MiniGames.dice.init = () => { gestartet = true; };
-  game.state.tutorialsSeen = {dice: true};
-  gluecksspiel.onclick();
-  await new Promise(resolve => setTimeout(resolve, 120));
-  window.MiniGames.dice.init = originalInit;
-  assert.ok(gestartet, 'Klick auf die Karte startet das Würfelspiel nicht');
+test('das Würfelspiel kann nach dem Sieg über ein legendäres Monster starten', async () => {
+  const {window, combat, state} = freshGame();
+  state.equip.weapon = {id: 'knife'};
+  combat.enemy = {
+    id: 'raider', name: 'Legendäre Raider', isLegendary: true,
+    hp: 0, maxHp: 50, dmg: 2, xp: [10, 20], loot: 0, drops: []
+  };
+  combat.log = () => {};
+  combat.turn = 'player';
+  if (window.UI) window.UI.showCombatEffect = () => {};
+
+  let gestartet = null;
+  const origStartMinigame = window.UI.startMinigame;
+  window.UI.startMinigame = (type) => { gestartet = type; return true; };
+
+  withFixedRandom(window, 0.01, () => combat.win());
+  await new Promise(resolve => setTimeout(resolve, 1600));
+  window.UI.startMinigame = origStartMinigame;
+
+  assert.equal(gestartet, 'dice', 'Legendäres Monster muss bei Glückswurf das Würfelspiel auslösen');
+});
+
+test('ein normales Monster löst nach dem Sieg kein Würfelspiel aus', async () => {
+  const {window, combat, state} = freshGame();
+  state.equip.weapon = {id: 'knife'};
+  combat.enemy = {
+    id: 'raider', name: 'Raider', isLegendary: false,
+    hp: 0, maxHp: 20, dmg: 2, xp: [10, 20], loot: 0, drops: []
+  };
+  combat.log = () => {};
+  combat.turn = 'player';
+  if (window.UI) window.UI.showCombatEffect = () => {};
+
+  let gestartet = null;
+  const origStartMinigame = window.UI.startMinigame;
+  window.UI.startMinigame = (type) => { gestartet = type; return true; };
+
+  withFixedRandom(window, 0.01, () => combat.win());
+  await new Promise(resolve => setTimeout(resolve, 1600));
+  window.UI.startMinigame = origStartMinigame;
+
+  assert.equal(gestartet, null, 'Normale Monster dürfen kein Würfelspiel auslösen');
 });
 
 test('der Jackpot liefert eine Waffe, die besser ist als die Basis', () => {

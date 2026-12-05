@@ -3,7 +3,7 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 14.0.53
+Stand: Version 14.0.54
 
 ## 1. Waffen
 
@@ -119,13 +119,13 @@ Alle 10 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:254` | 1 | 11 |
-| PER | `src/data/data_minigames.js:191`<br>`src/game/game_combat.js:193` | 2 | 3 |
+| STR | `src/game/game_combat.js:262` | 1 | 11 |
+| PER | `src/data/data_minigames.js:198`<br>`src/game/game_combat.js:198` | 2 | 3 |
 | END | `src/game/game_core.js:177` | 1 | 44 |
 | CHA | `src/game/game_world_logic.js:372` | 1 | 0 |
-| INT | `src/data/data_minigames.js:17`<br>`src/data/data_minigames.js:277` | 2 | 4 |
-| AGI | `src/data/data_minigames.js:190`<br>`src/game/game_combat.js:315` | 2 | -2 |
-| LUC | `src/data/data_minigames.js:144`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:282` | 3 | 0 |
+| INT | `src/data/data_minigames.js:17`<br>`src/data/data_minigames.js:284` | 2 | 4 |
+| AGI | `src/data/data_minigames.js:197`<br>`src/game/game_combat.js:323` | 2 | -2 |
+| LUC | `src/data/data_minigames.js:146`<br>`src/game/game_combat.js:482`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:282` | 4 | 0 |
 
 ## 5. Verbrauchsgüter
 
@@ -176,7 +176,7 @@ Roh essen heilt weniger und verstrahlt mehr — das ist die Entscheidung zwische
 | lockpicking | `src/game/game_map.js` |
 | memory | `src/game/game_map.js` |
 | defusal | `src/game/game_map.js` |
-| dice | `src/ui/ui_view_town.js` |
+| dice | `src/game/game_combat.js` |
 
 ## 7. Monster gegen Waffen
 

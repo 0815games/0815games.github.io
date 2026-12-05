@@ -371,6 +371,41 @@ Object.assign(UI, {
             }
         });
 
+        // 5b. Aufgebautes Lager/Zelt auf der Weltkarte sichtbar machen
+        if (Game.state.camp && Game.state.camp.sector) {
+            const mapW = Game.MAP_W || 50;
+            const mapH = Game.MAP_H || 50;
+            const campX = Number.isFinite(Number(Game.state.camp.x)) ? Number(Game.state.camp.x) : (mapW / 2);
+            const campY = Number.isFinite(Number(Game.state.camp.y)) ? Number(Game.state.camp.y) : (mapH / 2);
+            const cx = (Game.state.camp.sector.x * mapW + campX + 0.5) * s + ox;
+            const cy = (Game.state.camp.sector.y * mapH + campY + 0.5) * s + oy;
+
+            if (cx > -50 && cx < rect.width + 50 && cy > -50 && cy < rect.height + 50) {
+                const campPulse = 8 + Math.sin(Date.now() / 260) * 2.5;
+                ctx.fillStyle = "rgba(250, 204, 21, 0.22)";
+                ctx.beginPath();
+                ctx.arc(cx, cy, Math.max(7, campPulse * (s / 3)), 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = "#facc15";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                ctx.font = `bold ${Math.max(12, 16 * (s / 3))}px VT323, monospace`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.shadowColor = "black";
+                ctx.shadowBlur = 5;
+                ctx.fillStyle = "#fde047";
+                ctx.fillText("⛺", cx, cy);
+                if (s >= 2) {
+                    ctx.font = `bold ${Math.max(10, 11 * (s / 3))}px VT323, monospace`;
+                    ctx.fillText("LAGER", cx, cy + Math.max(12, 14 * (s / 3)));
+                }
+                ctx.shadowBlur = 0;
+            }
+        }
+
         // 6. Compass & Text
         this.drawCompass(ctx, rect.width, rect.height);
         this.updateLocationText();
@@ -430,6 +465,9 @@ Object.assign(UI, {
                         ? ` // ZIEL [${ziel.x}, ${ziel.y}] (${info.himmel} · ${info.felder} FELDER)`
                         : ` // ZIEL [${ziel.x}, ${ziel.y}]`;
                 }
+            }
+            if (Game.state.camp && Game.state.camp.sector) {
+                txt += ` // ⛺ LAGER [${Game.state.camp.sector.x}, ${Game.state.camp.sector.y}]`;
             }
             el.innerText = txt;
             this._lastLocUpdate = Date.now();
