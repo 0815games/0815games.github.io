@@ -365,16 +365,22 @@ export function createFirebaseCoopClient({
         if (cmd.action === 'leave') {
             const teamId = cmd.input?.id;
             if (!HEX_ID.test(teamId || '')) throw new Error('Trupp-ID ungültig.');
-            const res = await transact(`coopDirect/teams/${teamId}/meta`, cur => {
-                if (!cur) return undefined;
-                if (cur.host !== uid && cur.guest !== uid) throw new Error('Kein Truppmitglied.');
-                if (cur.state === 'left' || cur.state === 'ended') return cur;
-                return {...cur, state: 'left', leftBy: uid, leftAt: t, session};
-            });
-            await write(`coopDirect/accounts/${uid}/myTeam`, null).catch(() => {});
-            const guestUid = res.val?.guest;
-            if (isKey(guestUid)) {
-                await write(`coopDirect/invites/${guestUid}/${teamId}`, null).catch(() => {});
+            let res = null;
+            try {
+                res = await transact(`coopDirect/teams/${teamId}/meta`, cur => {
+                    if (!cur) return undefined;
+                    if (cur.host !== uid && cur.guest !== uid) throw new Error('Kein Truppmitglied.');
+                    if (cur.state === 'left' || cur.state === 'ended') return cur;
+                    return {...cur, state: 'left', leftBy: uid, leftAt: t, session};
+                });
+            } finally {
+                await write(`coopDirect/accounts/${uid}/myTeam`, null).catch(() => {});
+                const guestUid = res?.val?.guest;
+                if (isKey(guestUid)) {
+                    await write(`coopDirect/invites/${guestUid}/${teamId}`, null).catch(() => {});
+                } else {
+                    await write(`coopDirect/invites/${uid}/${teamId}`, null).catch(() => {});
+                }
             }
             const out = {id: teamId, state: 'left'};
             opResults.set(opKey, out);
@@ -394,14 +400,25 @@ export function createFirebaseCoopClient({
     // -------------------------------------------------------------------------
     async function reservePosition(teamId) {
         await requireActiveMember(teamId);
-        const res = await transact(`coopDirect/teams/${teamId}/positionSeq`, cur => {
-            const n = Number.isSafeInteger(cur) && cur >= 0 ? cur : 0;
-            return n + 1;
-        });
-        if (!res.committed || !Number.isSafeInteger(res.val) || res.val < 1) {
-            throw new Error('Positionsfolge nicht bestätigt.');
+        let lastErr = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+                const res = await transact(`coopDirect/teams/${teamId}/positionSeq`, cur => {
+                    const n = Number.isSafeInteger(cur) && cur >= 0 ? cur : 0;
+                    return n + 1;
+                });
+                if (res.committed && Number.isSafeInteger(res.val) && res.val >= 1) {
+                    return res.val;
+                }
+                lastErr = new Error('Positionsfolge nicht bestätigt.');
+            } catch (err) {
+                lastErr = err;
+            }
+            if (attempt < 2) {
+                await new Promise(r => setTimeout(r, 40 + attempt * 50));
+            }
         }
-        return res.val;
+        throw lastErr || new Error('Positionsfolge nicht bestätigt.');
     }
 
     async function publishPosition(input) {

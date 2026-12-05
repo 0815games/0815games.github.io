@@ -168,29 +168,40 @@ Object.assign(UI, {
             if (!eintraege.length) { if (focused) name.focus(); melden('Noch keine Freunde oder offenen Anfragen.'); return; }
             for (const eintrag of eintraege) {
                 const row = document.createElement('section');
-                row.className = 'border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-center';
+                row.className = 'border border-green-800 bg-green-950/30 p-3 flex flex-col gap-2';
                 row.dataset.friendUid = eintrag.uid;
-                const beschreibung = document.createElement('div'); beschreibung.className = 'flex-1 min-w-[12rem]';
+                const beschreibung = document.createElement('div'); beschreibung.className = 'w-full';
                 const titel = document.createElement('strong'); titel.className = 'block text-green-300';
                 const details = [];
                 if (Number.isInteger(eintrag.lvl) && eintrag.lvl > 0) details.push(`LEVEL ${eintrag.lvl}`);
                 if (eintrag.sector && Number.isInteger(eintrag.sector.x) && Number.isInteger(eintrag.sector.y)) details.push(`SEKTOR [${eintrag.sector.x}, ${eintrag.sector.y}]`);
                 titel.textContent = [eintrag.name, ...details].join(' · ');
-                const status = document.createElement('span'); status.className = 'text-xs text-yellow-400';
+                const status = document.createElement('span'); status.className = 'block text-xs text-yellow-400 mt-0.5';
                 status.textContent = eintrag.status === 'accepted' ? (eintrag.online ? 'ONLINE · aktueller Charakter' : 'OFFLINE · zuletzt gespielter Charakter') :
                     (eintrag.sender === Network.myId ? 'ANFRAGE GESENDET' : 'FREUNDSCHAFTSANFRAGE');
-                beschreibung.append(titel,status); row.appendChild(beschreibung);
-                const knopf = (label, aktion) => {
-                    const button = document.createElement('button'); button.type = 'button'; button.className = 'action-button text-sm'; button.textContent = label;
+                beschreibung.append(titel, status);
+                const actionsRow = document.createElement('div');
+                actionsRow.className = 'flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-green-900/50';
+                const primaryActions = document.createElement('div');
+                primaryActions.className = 'flex flex-wrap items-center gap-2';
+                const secondaryActions = document.createElement('div');
+                secondaryActions.className = 'flex flex-wrap items-center gap-2 ml-auto';
+                actionsRow.append(primaryActions, secondaryActions);
+                row.append(beschreibung, actionsRow);
+                const knopf = (label, aktion, target = primaryActions, extraClass = '') => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = `action-button text-xs ${extraClass}`.trim();
+                    button.textContent = label;
                     button.onclick = async () => {
                         if (aktion === 'removed' && !(await window.PipDialog.confirm({titel:'FREUNDSCHAFT ENTFERNEN?', text:`${eintrag.name} aus deiner Freundesliste entfernen?`, bestaetigen:'ENTFERNEN', abbrechen:'ABBRECHEN'}))) return;
                         if (!sichtbar()) return;
                         running(async () => { await Social.entscheide(eintrag.uid, aktion); await anzeigen(); }, 'Aktualisiert.');
                     };
-                    row.appendChild(button);
+                    target.appendChild(button);
                 };
-                if (eintrag.status === 'pending' && eintrag.sender !== Network.myId) { knopf('ANNEHMEN','accepted'); knopf('ABLEHNEN','declined'); }
-                else if (eintrag.status === 'pending') knopf('ZURÜCKZIEHEN','cancelled');
+                if (eintrag.status === 'pending' && eintrag.sender !== Network.myId) { knopf('ANNEHMEN', 'accepted'); knopf('ABLEHNEN', 'declined'); }
+                else if (eintrag.status === 'pending') knopf('ZURÜCKZIEHEN', 'cancelled');
                 else if (eintrag.status === 'accepted') {
                     if (window.CoopSession) {
                         const isCoopPeer = myCoopTeam && (myCoopTeam.host === eintrag.uid || myCoopTeam.guest === eintrag.uid);
@@ -201,10 +212,10 @@ Object.assign(UI, {
                             beschreibung.appendChild(waitInfo);
                             const cancelBtn = document.createElement('button');
                             cancelBtn.type = 'button';
-                            cancelBtn.className = 'action-button text-sm border-red-500 text-red-400';
+                            cancelBtn.className = 'action-button text-xs border-red-500 text-red-400';
                             cancelBtn.textContent = 'TRUPP ABBRECHEN';
-                            cancelBtn.onclick = () => running(async () => { await window.CoopSession.leave(); await anzeigen(); }, 'Trupp abgebrochen.');
-                            row.appendChild(cancelBtn);
+                            cancelBtn.onclick = () => running(async () => { await window.CoopSession.leave(myCoopTeam.id); await anzeigen(); }, 'Trupp abgebrochen.');
+                            primaryActions.appendChild(cancelBtn);
                         } else if (isCoopPeer && myCoopTeam.state === 'waiting' && myCoopTeam.guest === Network.myId) {
                             const invInfo = document.createElement('span');
                             invInfo.className = 'block text-xs text-green-300 font-bold mt-1';
@@ -212,10 +223,10 @@ Object.assign(UI, {
                             beschreibung.appendChild(invInfo);
                             const joinBtn = document.createElement('button');
                             joinBtn.type = 'button';
-                            joinBtn.className = 'action-button text-sm border-green-400 text-green-300';
+                            joinBtn.className = 'action-button text-xs border-green-400 text-green-300';
                             joinBtn.textContent = 'TRUPP BEITRETEN';
                             joinBtn.onclick = () => running(async () => { await window.CoopSession.joinAsGuest(myCoopTeam); }, 'Trupp beigetreten.');
-                            row.appendChild(joinBtn);
+                            primaryActions.appendChild(joinBtn);
                         } else if (isCoopPeer && myCoopTeam.state === 'active') {
                             const actInfo = document.createElement('span');
                             actInfo.className = 'block text-xs text-cyan-300 font-bold mt-1';
@@ -224,34 +235,41 @@ Object.assign(UI, {
                             if (!window.CoopSession.isActive() && myCoopTeam.guest === Network.myId) {
                                 const joinBtn = document.createElement('button');
                                 joinBtn.type = 'button';
-                                joinBtn.className = 'action-button text-sm border-green-400 text-green-300';
+                                joinBtn.className = 'action-button text-xs border-green-400 text-green-300';
                                 joinBtn.textContent = 'TRUPP BEITRETEN';
                                 joinBtn.onclick = () => running(async () => { await window.CoopSession.joinAsGuest(myCoopTeam); }, 'Trupp beigetreten.');
-                                row.appendChild(joinBtn);
+                                primaryActions.appendChild(joinBtn);
+                            } else if (!window.CoopSession.isActive() && myCoopTeam.host === Network.myId && typeof window.CoopSession.resumeAsHost === 'function') {
+                                const resumeBtn = document.createElement('button');
+                                resumeBtn.type = 'button';
+                                resumeBtn.className = 'action-button text-xs border-green-400 text-green-300';
+                                resumeBtn.textContent = 'TRUPP FORTSETZEN';
+                                resumeBtn.onclick = () => running(async () => { await window.CoopSession.resumeAsHost(myCoopTeam); }, 'Trupp fortgesetzt.');
+                                primaryActions.appendChild(resumeBtn);
                             } else {
                                 const mapBtn = document.createElement('button');
                                 mapBtn.type = 'button';
-                                mapBtn.className = 'action-button text-sm';
+                                mapBtn.className = 'action-button text-xs';
                                 mapBtn.textContent = 'ZUR KARTE';
                                 mapBtn.onclick = () => UI.switchView('map');
-                                row.appendChild(mapBtn);
+                                primaryActions.appendChild(mapBtn);
                             }
                             const leaveBtn = document.createElement('button');
                             leaveBtn.type = 'button';
-                            leaveBtn.className = 'action-button text-sm border-red-500 text-red-400';
+                            leaveBtn.className = 'action-button text-xs border-red-500 text-red-400';
                             leaveBtn.textContent = 'TRUPP VERLASSEN';
-                            leaveBtn.onclick = () => running(async () => { await window.CoopSession.leave(); await anzeigen(); }, 'Trupp verlassen.');
-                            row.appendChild(leaveBtn);
+                            leaveBtn.onclick = () => running(async () => { await window.CoopSession.leave(myCoopTeam.id); await anzeigen(); }, 'Trupp verlassen.');
+                            primaryActions.appendChild(leaveBtn);
                         } else if (!myCoopTeam && !window.CoopSession.isActive()) {
                             const startBtn = document.createElement('button');
                             startBtn.type = 'button';
-                            startBtn.className = 'action-button text-sm border-green-400 text-green-300';
+                            startBtn.className = 'action-button text-xs border-green-400 text-green-300';
                             startBtn.textContent = 'TRUPP STARTEN';
                             startBtn.onclick = () => running(async () => { await window.CoopSession.startAsHost(eintrag.uid, eintrag.name); await anzeigen(); }, `Trupp mit ${eintrag.name} gestartet.`);
-                            row.appendChild(startBtn);
+                            primaryActions.appendChild(startBtn);
                         }
                     }
-                    knopf('ENTFERNEN','removed');
+                    knopf('ENTFERNEN', 'removed', secondaryActions, 'border-red-500/70 text-red-400');
                 }
                 list.appendChild(row);
             }

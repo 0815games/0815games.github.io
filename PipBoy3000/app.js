@@ -2793,18 +2793,25 @@
       if (cmd.action === "leave") {
         const teamId = cmd.input?.id;
         if (!HEX_ID.test(teamId || "")) throw new Error("Trupp-ID ungültig.");
-        const res = await transact(`coopDirect/teams/${teamId}/meta`, (cur) => {
-          if (!cur) return void 0;
-          if (cur.host !== uid && cur.guest !== uid) throw new Error("Kein Truppmitglied.");
-          if (cur.state === "left" || cur.state === "ended") return cur;
-          return { ...cur, state: "left", leftBy: uid, leftAt: t, session };
-        });
-        await write(`coopDirect/accounts/${uid}/myTeam`, null).catch(() => {
-        });
-        const guestUid = res.val?.guest;
-        if (isKey(guestUid)) {
-          await write(`coopDirect/invites/${guestUid}/${teamId}`, null).catch(() => {
+        let res = null;
+        try {
+          res = await transact(`coopDirect/teams/${teamId}/meta`, (cur) => {
+            if (!cur) return void 0;
+            if (cur.host !== uid && cur.guest !== uid) throw new Error("Kein Truppmitglied.");
+            if (cur.state === "left" || cur.state === "ended") return cur;
+            return { ...cur, state: "left", leftBy: uid, leftAt: t, session };
           });
+        } finally {
+          await write(`coopDirect/accounts/${uid}/myTeam`, null).catch(() => {
+          });
+          const guestUid = res?.val?.guest;
+          if (isKey(guestUid)) {
+            await write(`coopDirect/invites/${guestUid}/${teamId}`, null).catch(() => {
+            });
+          } else {
+            await write(`coopDirect/invites/${uid}/${teamId}`, null).catch(() => {
+            });
+          }
         }
         const out = { id: teamId, state: "left" };
         opResults.set(opKey, out);
@@ -2818,14 +2825,25 @@
     }
     async function reservePosition(teamId) {
       await requireActiveMember(teamId);
-      const res = await transact(`coopDirect/teams/${teamId}/positionSeq`, (cur) => {
-        const n = Number.isSafeInteger(cur) && cur >= 0 ? cur : 0;
-        return n + 1;
-      });
-      if (!res.committed || !Number.isSafeInteger(res.val) || res.val < 1) {
-        throw new Error("Positionsfolge nicht bestätigt.");
+      let lastErr = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const res = await transact(`coopDirect/teams/${teamId}/positionSeq`, (cur) => {
+            const n = Number.isSafeInteger(cur) && cur >= 0 ? cur : 0;
+            return n + 1;
+          });
+          if (res.committed && Number.isSafeInteger(res.val) && res.val >= 1) {
+            return res.val;
+          }
+          lastErr = new Error("Positionsfolge nicht bestätigt.");
+        } catch (err) {
+          lastErr = err;
+        }
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 40 + attempt * 50));
+        }
       }
-      return res.val;
+      throw lastErr || new Error("Positionsfolge nicht bestätigt.");
     }
     async function publishPosition(input) {
       if (!isObj(input) || !HEX_ID.test(input.teamId || "") || !Number.isSafeInteger(input.sequence) || input.sequence < 1 || !coord(input.x, 50) || !coord(input.y, 50) || !coord(input.sectorX, 10) || !coord(input.sectorY, 10)) {
@@ -5123,26 +5141,6 @@
   }
 
   // src/multiplayer/team-walk-input.mjs
-  var events = [
-    "keydown",
-    "keyup",
-    "keypress",
-    "click",
-    "dblclick",
-    "pointerdown",
-    "pointerup",
-    "pointermove",
-    "pointercancel",
-    "mousedown",
-    "mouseup",
-    "touchstart",
-    "touchmove",
-    "touchend",
-    "touchcancel",
-    "submit",
-    "contextmenu",
-    "wheel"
-  ];
   var directions = Object.freeze({
     ArrowUp: [0, -1],
     ArrowDown: [0, 1],
@@ -5161,89 +5159,6 @@
       if (state.active || state.timer) ui.stopJoystick();
       return ui.touchState === state && !state.active && !state.timer;
     };
-  }
-  function createTeamWalkInput({ window: window2, run, canRelease, stopExistingInput, sectorUI, clock = Date.now, minStepMs = 150 }) {
-    if (!window2?.document || !run || typeof run.move !== "function" || typeof run.getPhase !== "function" || typeof canRelease !== "function" || typeof stopExistingInput !== "function" || typeof clock !== "function" || sectorUI !== void 0 && (!sectorUI || typeof sectorUI.handleInput !== "function") || !Number.isInteger(minStepMs) || minStepMs < 100 || minStepMs > 1e3)
-      throw new Error("Laufsteuerung unvollständig.");
-    let phase = "new", panel = null, lastStep = null, error = null;
-    const buttons = /* @__PURE__ */ new Map();
-    const block = (e) => {
-      if (e.cancelable) e.preventDefault();
-      e.stopImmediatePropagation();
-    };
-    const step = (direction) => {
-      if (!direction || run.getPhase() !== "active") return;
-      try {
-        const now = clock();
-        if (!Number.isFinite(now) || lastStep !== null && now < lastStep) throw new Error("Laufuhr ungültig.");
-        if (lastStep !== null && now - lastStep < minStepMs) return;
-        lastStep = now;
-        run.move(...direction);
-      } catch (e) {
-        error = e;
-        phase = "failed";
-      }
-    };
-    const intercept = (e) => {
-      block(e);
-      if (phase !== "active") return;
-      try {
-        if (sectorUI && sectorUI.handleInput(e) === true) return;
-      } catch (e2) {
-        error = e2;
-        phase = "failed";
-        return;
-      }
-      if (e.type === "keydown" && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-        const k = typeof e.key === "string" && e.key.length === 1 ? e.key.toLowerCase() : e.key;
-        step(Object.hasOwn(directions, k) ? directions[k] : null);
-      } else if (e.type === "pointerdown" && e.isPrimary !== false && (e.pointerType === "touch" || e.pointerType === "mouse" || e.pointerType === "pen")) {
-        step(buttons.get(e.target));
-      }
-    };
-    return Object.freeze({
-      getPhase: () => phase,
-      getError: () => error,
-      start() {
-        if (phase !== "new" || run.getPhase() !== "active" || !window2.document.body) throw new Error("Laufsteuerung nicht bereit.");
-        phase = "installing";
-        try {
-          for (const name of events) window2.addEventListener(name, intercept, { capture: true, passive: false });
-          const stopped = stopExistingInput();
-          if (stopped && typeof stopped.then === "function") Promise.resolve(stopped).catch(() => {
-          });
-          if (stopped !== true) throw new Error("Vorherige Steuerung nicht gestoppt.");
-          panel = window2.document.createElement("div");
-          panel.className = "coop-walk-lab-controls";
-          panel.setAttribute("role", "group");
-          panel.setAttribute("aria-label", "Trupp-Lauftest");
-          for (const [label, vector] of [["Hoch", [0, -1]], ["Links", [-1, 0]], ["Runter", [0, 1]], ["Rechts", [1, 0]]]) {
-            const b = window2.document.createElement("button");
-            b.type = "button";
-            b.textContent = label;
-            b.setAttribute("aria-label", label);
-            buttons.set(b, vector);
-            panel.appendChild(b);
-          }
-          window2.document.body.appendChild(panel);
-          phase = "active";
-        } catch (e) {
-          error = e;
-          phase = "failed";
-          throw e;
-        }
-      },
-      // Nur explizit nach unabhängiger Prüfung der wiederhergestellten
-      // Heimat freigeben. Fehler oder fehlender Nachweis lassen Sperre aktiv.
-      release() {
-        if (!["active", "failed"].includes(phase) || canRelease() !== true) throw new Error("Eingabefreigabe nicht bestätigt.");
-        for (const name of events) window2.removeEventListener(name, intercept, { capture: true });
-        if (panel) panel.remove();
-        panel = null;
-        buttons.clear();
-        phase = "closed";
-      }
-    });
   }
 
   // src/multiplayer/team-authority-position-client.mjs
@@ -6399,6 +6314,105 @@
       return void 0;
     }
   }
+  function createCoopInputController({ window: window2, run, stopExistingInput, canRelease, clock = Date.now, minStepMs = 150 }) {
+    const blockedEvents = [
+      "keydown",
+      "keyup",
+      "keypress",
+      "click",
+      "dblclick",
+      "pointerdown",
+      "pointerup",
+      "mousedown",
+      "mouseup",
+      "submit",
+      "contextmenu"
+    ];
+    const directions2 = Object.freeze({
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      w: [0, -1],
+      s: [0, 1],
+      a: [-1, 0],
+      d: [1, 0]
+    });
+    let phase = "new";
+    let lastStep = null;
+    const isAllowedTarget = (target) => {
+      if (!target || typeof target.closest !== "function") return false;
+      if (target.closest("[data-coop-interactive], .coop-sector-lab, #coop-hud, #coop-combat-overlay, #pip-system-dialog")) {
+        return true;
+      }
+      return false;
+    };
+    const isMapCanvasTarget = (target) => {
+      if (!target || typeof target.closest !== "function") return false;
+      if (target.closest("button, a, input, select, textarea, #val-sector-display, #nav-pfeil, #btn-camp-overlay")) return false;
+      return Boolean(target.closest("#game-canvas, #map-view"));
+    };
+    const step = (direction) => {
+      if (!direction || run.getPhase() !== "active") return;
+      const now = clock();
+      if (Number.isFinite(now) && lastStep !== null && now - lastStep < minStepMs) return;
+      if (Number.isFinite(now)) lastStep = now;
+      try {
+        run.move(...direction);
+      } catch {
+      }
+    };
+    const intercept = (e) => {
+      if (phase !== "active") return;
+      const target = e.target;
+      if (isAllowedTarget(target)) return;
+      if (e.type === "keydown") {
+        if (target && typeof target.closest === "function" && target.closest("input, textarea, select")) return;
+        if (!e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+          const k = typeof e.key === "string" && e.key.length === 1 ? e.key.toLowerCase() : e.key;
+          if (Object.hasOwn(directions2, k) && window2.Game?.state?.view === "map") {
+            if (e.cancelable) e.preventDefault();
+            e.stopImmediatePropagation();
+            step(directions2[k]);
+            return;
+          }
+        }
+        if (window2.Game?.state?.view === "map") {
+          if (e.cancelable) e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+        return;
+      }
+      if (window2.Game?.state?.view === "map" && isMapCanvasTarget(target)) {
+        return;
+      }
+      if (e.cancelable) e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    return Object.freeze({
+      getPhase: () => phase,
+      start() {
+        if (phase !== "new") return;
+        const stopped = stopExistingInput();
+        if (stopped && typeof stopped.then === "function") Promise.resolve(stopped).catch(() => {
+        });
+        for (const name of blockedEvents) {
+          window2.addEventListener(name, intercept, { capture: true, passive: false });
+        }
+        phase = "active";
+      },
+      release({ force = false } = {}) {
+        if (phase === "closed") return;
+        if (!force && typeof canRelease === "function" && canRelease() !== true) {
+          throw new Error("Eingabefreigabe nicht bestätigt.");
+        }
+        for (const name of blockedEvents) {
+          window2.removeEventListener(name, intercept, { capture: true });
+        }
+        phase = "closed";
+      }
+    });
+  }
   function renderCoopHud(sessionState, actions) {
     let hud = document.getElementById("coop-hud");
     if (!sessionState || !["waiting-guest", "joining", "active", "combat", "error", "recovering"].includes(sessionState.phase)) {
@@ -6424,7 +6438,9 @@
     const statusBadge = document.createElement("span");
     statusBadge.className = "text-green-400";
     const pos = sessionState.partnerPos;
-    statusBadge.textContent = pos && Number.isInteger(pos.x) && Number.isInteger(pos.y) ? `PARTNER [${pos.x},${pos.y}]` : sessionState.phase === "combat" ? "IM KAMPF" : "BEREIT";
+    const curSec = window.Game?.state?.sector;
+    const secLabel = curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) ? `S[${curSec.x},${curSec.y}] ` : "";
+    statusBadge.textContent = pos && Number.isInteger(pos.x) && Number.isInteger(pos.y) ? `${secLabel}PARTNER [${pos.x},${pos.y}]` : sessionState.phase === "combat" ? `${secLabel}IM KAMPF` : `${secLabel}VERBUNDEN`;
     header.appendChild(statusBadge);
     hud.appendChild(header);
     if (sessionState.lastError) {
@@ -6436,6 +6452,25 @@
     const row = document.createElement("div");
     row.className = "flex flex-wrap gap-2 items-center";
     if (sessionState.phase === "active") {
+      if (window.Game?.state?.view === "map" && typeof actions.move === "function") {
+        const dpad = document.createElement("div");
+        dpad.className = "flex items-center gap-1";
+        for (const [label, dx, dy, titleText] of [
+          ["◄", -1, 0, "Links"],
+          ["▲", 0, -1, "Hoch"],
+          ["▼", 0, 1, "Runter"],
+          ["►", 1, 0, "Rechts"]
+        ]) {
+          const stepBtn = document.createElement("button");
+          stepBtn.type = "button";
+          stepBtn.className = "action-button text-xs px-2 py-1";
+          stepBtn.textContent = label;
+          stepBtn.setAttribute("aria-label", titleText);
+          stepBtn.onclick = () => actions.move(dx, dy);
+          dpad.appendChild(stepBtn);
+        }
+        row.appendChild(dpad);
+      }
       if (sessionState.role === "host") {
         const fightBtn = document.createElement("button");
         fightBtn.type = "button";
@@ -6486,11 +6521,13 @@
     let waitTimer = null;
     let combatPollTimer = null;
     let sectorPollTimer = null;
+    let movePulseTimer = null;
     let activeCombat = null;
     let recoveryPromise = null;
     let busy = false;
     const notifyUi = () => {
       renderCoopHud(state, {
+        move: (dx, dy) => api.move(dx, dy),
         startCombat: () => api.startCombat().catch((err) => {
           state.lastError = err?.message || "Kampfstart fehlgeschlagen.";
           notifyUi();
@@ -6544,8 +6581,12 @@
         clearInterval(sectorPollTimer);
         sectorPollTimer = null;
       }
+      if (movePulseTimer) {
+        clearTimeout(movePulseTimer);
+        movePulseTimer = null;
+      }
     };
-    const releaseAllGuards = () => {
+    const releaseAllGuards = ({ force = false } = {}) => {
       if (activeRuntime?.hostSaveToken && window.CoopSaveGuard?.isLocked()) {
         try {
           window.CoopSaveGuard.unlock(activeRuntime.hostSaveToken);
@@ -6554,11 +6595,21 @@
       }
       if (activeRuntime?.walkInput) {
         try {
-          activeRuntime.walkInput.release();
+          activeRuntime.walkInput.release({ force });
         } catch {
+          if (force) {
+            try {
+              activeRuntime.walkInput.release({ force: true });
+            } catch {
+            }
+          }
         }
       }
       if (activeRuntime?.actionProof && window.CoopWalkActionGuard?.isBlocked()) {
+        try {
+          activeRuntime.actionProof.release?.();
+        } catch {
+        }
         try {
           window.CoopWalkActionGuard.release(activeRuntime.actionProof);
         } catch {
@@ -6570,9 +6621,11 @@
       if (!game?.state?.sector || !Array.isArray(game.state.currentMap)) return;
       const key6 = `${game.state.sector.x},${game.state.sector.y}`;
       if (!game.worldData) game.worldData = {};
+      const fallbackBiome = window.WorldGen?.getSectorBiome?.(game.state.sector.x, game.state.sector.y) || "wasteland";
       if (!game.worldData[key6] || !Array.isArray(game.worldData[key6].layout)) {
-        const biome = window.WorldGen?.getSectorBiome?.(game.state.sector.x, game.state.sector.y) || "wasteland";
-        game.worldData[key6] = { layout: JSON.parse(JSON.stringify(game.state.currentMap)), biome };
+        game.worldData[key6] = { layout: JSON.parse(JSON.stringify(game.state.currentMap)), biome: fallbackBiome };
+      } else if (!game.worldData[key6].biome) {
+        game.worldData[key6].biome = fallbackBiome;
       }
     };
     const ensureHostIdentityObject = (net, game) => {
@@ -6593,11 +6646,18 @@
       const game = window.Game;
       if (!game?.state || game.state.isGameOver) throw new Error("Kein aktiver Charakter.");
       if (game.state.dungeonLevel) throw new Error("Im Dungeon nicht möglich – bitte zuerst den Dungeon verlassen.");
-      if (game.state.view !== "map") {
-        await window.UI.switchView("map");
+      if (game.state.view !== "map" || typeof document !== "undefined" && !document.getElementById("game-canvas")) {
+        if (typeof window.UI?.switchView === "function") {
+          await window.UI.switchView("map");
+        } else {
+          game.state.view = "map";
+        }
       }
       if (typeof window.UI?.stopJoystick === "function") window.UI.stopJoystick();
-      if (typeof window.Network?.sendHeartbeat === "function") await window.Network.sendHeartbeat();
+      if (typeof window.Network?.sendHeartbeat === "function") {
+        window.Network.sendHeartbeat().catch(() => {
+        });
+      }
       await clock.sync();
       const http = createHttp({ commitAsRelease: true });
       const teamId = team.id;
@@ -6637,6 +6697,19 @@
       let actionProof = null;
       let sectorChangeBusy = false;
       const isProtected = () => window.CoopSaveGuard.isLocked() && window.CoopWalkActionGuard.isBlocked();
+      let lastPublishedSig = null;
+      let lastPublishedAt = 0;
+      const cachedPublishSector = async (input) => {
+        const sig = `${input.teamId}|${input.seed}|${input.sectorX},${input.sectorY}|${input.biome}|${input.map}`;
+        const nowMs = Date.now();
+        if (sig === lastPublishedSig && nowMs - lastPublishedAt < 8e3) {
+          return { teamId: input.teamId, sequence: input.sequence };
+        }
+        const res = await http.publishSector(input);
+        lastPublishedSig = sig;
+        lastPublishedAt = nowMs;
+        return res;
+      };
       const sectorClient = createAuthoritySectorClient({
         teamId,
         until,
@@ -6644,7 +6717,7 @@
         getWorldData: () => game.worldData,
         isCurrent,
         nextSequence: http.reservePosition,
-        publishSector: http.publishSector,
+        publishSector: cachedPublishSector,
         readSector: http.readSector,
         clock: () => clock.now()
       });
@@ -6661,6 +6734,23 @@
         if (typeof game.renderStaticMap === "function") game.renderStaticMap();
         if (typeof game.draw === "function") game.draw();
         if (typeof window.UI?.update === "function") window.UI.update();
+      };
+      const loadTargetWithRetry = async () => {
+        let lastErr = null;
+        for (let attempt = 0; attempt < 12; attempt++) {
+          if (!isCurrent() || state.phase !== "active") break;
+          try {
+            return await targetClient.load();
+          } catch (err) {
+            lastErr = err;
+            if (attempt < 11 && /Zielkartendatensatz|ungültig|fehlt/i.test(err?.message || "")) {
+              await new Promise((r) => setTimeout(r, 350));
+              continue;
+            }
+            throw err;
+          }
+        }
+        throw lastErr || new Error("Zielkarte des Gastgebers nicht verfügbar.");
       };
       const runSectorHandoff = async () => {
         if (sectorChangeBusy || state.phase !== "active") return;
@@ -6683,19 +6773,34 @@
                 });
                 await targetClient.publish(p);
                 return p;
-              })() : await targetClient.load();
+              })() : await loadTargetWithRetry();
               return adapter.prepare(prop, prepared);
             },
             fingerprint: (target) => fingerprintTeamTarget(target),
             installTarget: async (target) => {
               adapter.install(target);
-              if (role === "host") await sectorClient.publish(until, teamId);
+              if (role === "host") {
+                lastPublishedSig = null;
+                await sectorClient.publish(until, teamId);
+              }
             },
             getTarget: () => adapter.getTarget()
           });
-          await handoff.prepare();
+          const prep = await handoff.prepare();
+          for (let i = 0; i < 32; i++) {
+            if (!isCurrent() || state.phase !== "active") break;
+            const peerReady = await readyClient.readOther().catch(() => null);
+            if (peerReady && peerReady.id === prep.id && peerReady.mapDigest === prep.mapDigest && ["ready", "installed"].includes(peerReady.status)) {
+              break;
+            }
+            await new Promise((r) => setTimeout(r, 250));
+          }
           await handoff.install();
-          await handoff.confirmPeer();
+          for (let i = 0; i < 16; i++) {
+            if (await handoff.confirmPeer()) break;
+            if (!isCurrent() || state.phase !== "active") break;
+            await new Promise((r) => setTimeout(r, 250));
+          }
           window.UI?.log?.(`Trupp wechselte in Sektor [${game.state.sector.x},${game.state.sector.y}].`, "text-blue-400");
         } catch (err) {
           state.lastError = err?.message || "Sektorwechsel abgebrochen.";
@@ -6716,7 +6821,7 @@
         Promise.resolve().then(async () => {
           const proposal = await travelClient.request(toX, toY);
           window.UI?.log?.("Sektorwechsel vorgeschlagen – warte auf Zustimmung des Partners …", "text-yellow-400");
-          for (let i = 0; i < 20; i++) {
+          for (let i = 0; i < 50; i++) {
             if (state.phase !== "active") break;
             const latest = await travelClient.read();
             if (latest?.id === proposal.id && latest.status === "accepted") {
@@ -6728,7 +6833,7 @@
               window.UI?.log?.("Partner hat den Sektorwechsel abgelehnt – ihr bleibt hier.", "text-yellow-400");
               break;
             }
-            await new Promise((r) => setTimeout(r, 1e3));
+            await new Promise((r) => setTimeout(r, 400));
           }
         }).catch((err) => {
           window.UI?.log?.(err?.message || "Sektorwechsel fehlgeschlagen.", "text-red-400");
@@ -6740,7 +6845,7 @@
       const loadInitialOrFreshSector = async (limit2, group) => {
         if (initialSectorLoaded) return sectorClient.load(limit2, group);
         let lastErr = null;
-        for (let attempt = 0; attempt < 15; attempt++) {
+        for (let attempt = 0; attempt < 30; attempt++) {
           if (!isCurrent()) break;
           try {
             const loaded = await sectorClient.load(limit2, group);
@@ -6748,7 +6853,7 @@
             return loaded;
           } catch (err) {
             lastErr = err;
-            if (attempt < 14 && /Sektorstand|verfügbar|fehlt|404/i.test(err?.message || "")) {
+            if (attempt < 29 && /Sektorstand|verfügbar|fehlt|404/i.test(err?.message || "")) {
               await new Promise((r) => setTimeout(r, 400));
               continue;
             }
@@ -6788,8 +6893,33 @@
           state.partnerPos = null;
           redraw();
         },
-        intervalMs: 2500
+        intervalMs: 2500,
+        pulseTimeoutMs: 2e4
       });
+      let lastPulseAt = 0;
+      const scheduleMovePulse = () => {
+        const nowMs = Date.now();
+        if (nowMs - lastPulseAt >= 350) {
+          lastPulseAt = nowMs;
+          if (movePulseTimer) {
+            clearTimeout(movePulseTimer);
+            movePulseTimer = null;
+          }
+          worldRuntime.pulse().catch(() => {
+          });
+          return;
+        }
+        if (!movePulseTimer) {
+          movePulseTimer = setTimeout(() => {
+            movePulseTimer = null;
+            if (state.phase === "active" && activeRuntime?.worldRuntime === worldRuntime) {
+              lastPulseAt = Date.now();
+              worldRuntime.pulse().catch(() => {
+              });
+            }
+          }, Math.max(50, 350 - (nowMs - lastPulseAt)));
+        }
+      };
       walkRuntime = createTeamWalkRuntime({
         runtime: worldRuntime,
         makeWalker: () => createTeamWalkOnly({
@@ -6807,8 +6937,7 @@
               }
             }
             if (tracker && sectorX === game.state?.sector?.x && sectorY === game.state?.sector?.y) {
-              worldRuntime.pulse().catch(() => {
-              });
+              scheduleMovePulse();
             }
           },
           onBoundary: proposeBoundary
@@ -6818,33 +6947,10 @@
         canRelease: () => !activeRuntime?.walking && !window.CoopInputGuard.isLocked() && !window.CoopSaveGuard.isLocked()
       });
       let sectorTravelUi = null;
-      let lastTapAt = 0;
-      const interactiveSectorUI = {
-        handleInput(e) {
-          if (sectorTravelUi && typeof sectorTravelUi.handleInput === "function" && sectorTravelUi.handleInput(e) === true) {
-            return true;
-          }
-          if (!e) return false;
-          const isTap = e.type === "click" || e.type === "pointerdown" && e.pointerType === "touch";
-          if (!isTap) return false;
-          const target = e.target;
-          const btn = target && typeof target.closest === "function" ? target.closest("button") : null;
-          if (!btn || btn.disabled || !btn.closest("[data-coop-interactive]")) return false;
-          const t = Date.now();
-          if (e.type === "click" && t - lastTapAt < 120) return true;
-          if (e.type === "pointerdown") lastTapAt = t;
-          if (typeof btn.onclick === "function") {
-            btn.onclick(e);
-            return true;
-          }
-          return false;
-        }
-      };
-      walkInput = createTeamWalkInput({
+      walkInput = createCoopInputController({
         window,
         run: walkRuntime,
         stopExistingInput: createWalkJoystickStopper(window.UI),
-        sectorUI: interactiveSectorUI,
         clock: () => clock.now(),
         canRelease: () => ["closed", "failed"].includes(walkRuntime.getPhase()) && !window.CoopInputGuard.isLocked() && !window.CoopSaveGuard.isLocked()
       });
@@ -6954,6 +7060,12 @@
         if (!["active", "combat"].includes(state.phase) || checkingCombat) return;
         checkingCombat = true;
         try {
+          if (activeRuntime?.worldRuntime?.getPhase?.() === "failed") {
+            const reason = activeRuntime.worldRuntime.getFailure?.()?.message || "Truppverbindung beendet.";
+            checkingCombat = false;
+            await api.leave({ reason });
+            return;
+          }
           if (activeRuntime?.getTracker?.()) {
             const vis = activeRuntime.getTracker().getVisible();
             if (!sameJson(vis, state.partnerPos)) {
@@ -6962,7 +7074,16 @@
               notifyUi();
             }
           }
-          const battle = await http.readLabCombat(teamId).catch(() => null);
+          let battle = null;
+          try {
+            battle = await http.readLabCombat(teamId);
+          } catch (err) {
+            if (/Trupp nicht aktiv|nicht gefunden/i.test(err?.message || "") && !/Kein Kampf gefunden/i.test(err?.message || "")) {
+              checkingCombat = false;
+              await api.leave({ reason: "Partner hat den Trupp verlassen." });
+              return;
+            }
+          }
           if (!battle) return;
           if (battle.status === "active" && !activeCombat) {
             await openSharedCombat({ existing: true });
@@ -7109,7 +7230,7 @@
             teamId: created.id,
             partnerUid: guestUid,
             partnerName: guestName || "Freund",
-            until: Date.now() + 9e4,
+            until: created.until || Date.now() + 9e4,
             partnerPos: null,
             lastError: null
           };
@@ -7143,6 +7264,18 @@
           busy = false;
         }
       },
+      async resumeAsHost(team) {
+        if (busy || state.phase !== "idle") throw new Error("Es läuft bereits ein Truppvorgang.");
+        if (!team || !HEX_ID2.test(team.id || "") || team.state !== "active") throw new Error("Trupp nicht aktiv.");
+        busy = true;
+        try {
+          await clock.sync();
+          await launchActiveWalk({ role: "host", team });
+          return team;
+        } finally {
+          busy = false;
+        }
+      },
       async joinAsGuest(team) {
         if (busy || state.phase !== "idle") throw new Error("Es läuft bereits ein Truppvorgang.");
         if (!team || !HEX_ID2.test(team.id || "")) throw new Error("Trupp-Einladung ungültig.");
@@ -7153,15 +7286,47 @@
           if (!game?.state || game.state.isGameOver || game.state.dungeonLevel || !Number.isInteger(game.state.saveSlot)) {
             throw new Error("Aktueller Spielstand kann keinem Trupp beitreten.");
           }
-          if (typeof game.saveGame === "function") game.saveGame(true);
-          if (typeof net.flushSavesForSlot === "function") await net.flushSavesForSlot(game.state.saveSlot);
-          if (typeof net.sendHeartbeat === "function") await net.sendHeartbeat();
+          if (typeof net.flushSavesForSlot === "function") {
+            await net.flushSavesForSlot(game.state.saveSlot).catch(() => {
+            });
+          }
+          if (game.state.view !== "map") {
+            if (typeof window.UI?.switchView === "function") {
+              await window.UI.switchView("map");
+            } else {
+              game.state.view = "map";
+            }
+          }
+          game.state.inDialog = false;
+          const saveAndFlush = async () => {
+            if (typeof game.saveGame === "function") game.saveGame(true);
+            if (typeof net.flushSavesForSlot === "function") await net.flushSavesForSlot(game.state.saveSlot);
+          };
+          try {
+            await saveAndFlush();
+          } catch (err) {
+            if (/Überlappende Cloud-Saves/i.test(err?.message || "")) {
+              await saveAndFlush();
+            } else {
+              throw err;
+            }
+          }
+          if (typeof net.sendHeartbeat === "function") net.sendHeartbeat().catch(() => {
+          });
           await clock.sync();
           if (net.db && typeof net.db.ref === "function") {
             const snap = await net.db.ref(`saves/${net.myId}/${game.state.saveSlot}`).once("value");
             const cloudSave = snap && typeof snap.val === "function" ? snap.val() : null;
             if (cloudSave && cloudSave.playerName === game.state.playerName && Number(cloudSave.worldSeed) === Number(game.state.worldSeed)) {
               game.state = JSON.parse(JSON.stringify(cloudSave));
+              game.state.view = "map";
+              game.state.inDialog = false;
+              const sk = game.state.sector ? `${game.state.sector.x},${game.state.sector.y}` : null;
+              if (sk && Array.isArray(game.state.currentMap)) {
+                if (!game.worldData) game.worldData = {};
+                const biome = game.worldData[sk]?.biome || window.WorldGen?.getSectorBiome?.(game.state.sector.x, game.state.sector.y) || "wasteland";
+                game.worldData[sk] = { layout: JSON.parse(JSON.stringify(game.state.currentMap)), biome };
+              }
             }
           }
           const http = createHttp({ commitAsRelease: true });
@@ -7173,6 +7338,14 @@
           const refreshed = (await http.findMyTeam())?.team || { ...team, state: "active" };
           await launchActiveWalk({ role: "guest", team: refreshed });
           return refreshed;
+        } catch (err) {
+          const msg = err?.message || "Truppbeitritt fehlgeschlagen.";
+          window.UI?.log?.(msg, "text-red-400");
+          if (window.Game?.state?.view !== "friends" && typeof window.PipDialog?.alert === "function") {
+            window.PipDialog.alert({ titel: "KOOP-BEITRITT FEHLGESCHLAGEN", text: msg }).catch(() => {
+            });
+          }
+          throw err;
         } finally {
           busy = false;
         }
@@ -7181,13 +7354,18 @@
         if (state.phase !== "active" || state.role !== "host") return;
         return openSharedCombat({ existing: false });
       },
-      async leave() {
+      async leave(explicitTeamIdOrOptions) {
         if (busy) return;
         busy = true;
         clearTimers();
+        const opts = typeof explicitTeamIdOrOptions === "string" ? { teamId: explicitTeamIdOrOptions } : explicitTeamIdOrOptions || {};
         const prev = activeRuntime;
-        const prevTeamId = state.teamId;
+        let targetTeamId = state.teamId || opts.teamId || null;
         try {
+          if (!targetTeamId && window.Network?.active) {
+            const found = await createHttp().findMyTeam().catch(() => null);
+            targetTeamId = found?.team?.id || null;
+          }
           if (activeCombat) {
             try {
               await settleActiveCombat();
@@ -7206,23 +7384,44 @@
             } catch {
             }
             if (prev.walkRuntime && ["active", "failed"].includes(prev.walkRuntime.getPhase())) {
-              if (prev.walkRuntime.getPhase() === "failed" && prev.role === "guest") {
-                await prev.walkRuntime.recover();
-              } else {
-                await prev.walkRuntime.stop();
+              try {
+                if (prev.walkRuntime.getPhase() === "failed" && prev.role === "guest") {
+                  await prev.walkRuntime.recover();
+                } else {
+                  await prev.walkRuntime.stop();
+                }
+              } catch {
+                if (prev.role === "guest") {
+                  try {
+                    if (prev.walkRuntime.getPhase() === "failed") {
+                      await prev.walkRuntime.recover();
+                    } else if (prev.guestRuntime?.transition?.phase === "failed") {
+                      await prev.guestRuntime.transition.recover();
+                    }
+                  } catch {
+                  }
+                }
               }
             }
-            releaseAllGuards();
+            if (prev.role === "guest" && window.CoopSaveGuard?.isLocked()) {
+              await api.recoverIfNeeded().catch(() => {
+              });
+            }
           }
-          if (prevTeamId && window.Network?.active) {
+          if (targetTeamId && window.Network?.active) {
             await createHttp({ commitAsRelease: true }).send({
               operationId: randomHex(),
               action: "leave",
-              input: { id: prevTeamId }
+              input: { id: targetTeamId }
             }).catch(() => {
             });
           }
         } finally {
+          if (prev) {
+            prev.walking = false;
+            const canForce = prev.role === "host" || !window.CoopSaveGuard?.isLocked();
+            releaseAllGuards({ force: canForce });
+          }
           activeRuntime = null;
           normalizeStateAfterLeave();
           state = {
@@ -7237,6 +7436,9 @@
           };
           busy = false;
           notifyUi();
+          if (opts.reason) {
+            window.UI?.log?.(opts.reason, "text-yellow-400");
+          }
           if (typeof window.Game?.renderStaticMap === "function") window.Game.renderStaticMap();
           if (typeof window.Game?.draw === "function") window.Game.draw();
           if (typeof window.UI?.update === "function") window.UI.update();
@@ -8203,6 +8405,7 @@
         throw new Error("Sektorwechselanzeige nicht bereit.");
       const generation = guard.generation(), root = document.createElement("section");
       root.className = "coop-sector-lab";
+      root.dataset.coopInteractive = "1";
       root.setAttribute("role", "region");
       root.setAttribute("aria-label", "Gemeinsamer Sektorwechsel");
       const title = document.createElement("strong");
@@ -8226,6 +8429,7 @@
       const button = (text, callback) => {
         const b = document.createElement("button");
         b.type = "button";
+        b.className = "action-button text-xs";
         b.textContent = text;
         callbacks.set(b, callback);
         b.addEventListener("click", () => activate(b));
@@ -10422,6 +10626,28 @@
         const navPx = this.state.player.x * this.TILE + this.TILE / 2 - this.camera.x;
         const navPy = this.state.player.y * this.TILE + this.TILE / 2 - this.camera.y;
         Navigation.zeichneSpielerPfeil(ctx, navPx, navPy);
+      }
+      if (darkness > 0 && window.CoopSession && typeof window.CoopSession.getPartnerPosition === "function") {
+        const partner = window.CoopSession.getPartnerPosition();
+        if (partner && Number.isInteger(partner.x) && Number.isInteger(partner.y)) {
+          const spx = partner.x * this.TILE + this.TILE / 2 - this.camera.x;
+          const spy = partner.y * this.TILE + this.TILE / 2 - this.camera.y;
+          if (spx >= -20 && spx <= viewW + 20 && spy >= -20 && spy <= viewH + 20) {
+            ctx.save();
+            ctx.fillStyle = "#00ffff";
+            ctx.shadowColor = "#00ffff";
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.arc(spx, spy, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.font = "bold 11px VT323, monospace";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#a5f3fc";
+            ctx.fillText(partner.name || "PARTNER", spx, spy - 11);
+            ctx.restore();
+          }
+        }
       }
       ctx.fillStyle = "rgba(0, 255, 0, 0.02)";
       for (let i = 0; i < viewH; i += 4) {
@@ -13156,10 +13382,13 @@
         return;
       }
       if (Game.state.view === "map") {
-        if (["w", "ArrowUp"].includes(e.key)) Game.move(0, -1);
-        else if (["s", "ArrowDown"].includes(e.key)) Game.move(0, 1);
-        else if (["a", "ArrowLeft"].includes(e.key)) Game.move(-1, 0);
-        else if (["d", "ArrowRight"].includes(e.key)) Game.move(1, 0);
+        const coopWalking = window.CoopSession && typeof window.CoopSession.isWalking === "function" && window.CoopSession.isWalking();
+        const moveFn = coopWalking ? (dx, dy) => window.CoopSession.move(dx, dy) : (dx, dy) => Game.move(dx, dy);
+        if (["w", "ArrowUp"].includes(e.key)) moveFn(0, -1);
+        else if (["s", "ArrowDown"].includes(e.key)) moveFn(0, 1);
+        else if (["a", "ArrowLeft"].includes(e.key)) moveFn(-1, 0);
+        else if (["d", "ArrowRight"].includes(e.key)) moveFn(1, 0);
+        if (coopWalking) return;
         const k = e.key.toLowerCase();
         if (k === "i") this.switchView("inventory");
         else if (k === "c") {
@@ -13172,7 +13401,7 @@
     // --- TOUCH JOYSTICK ---
     handleTouchStart: function(e) {
       if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
-      if (e.target.tagName === "BUTTON" || e.target.closest("button") || e.target.closest(".no-joystick") || e.target.closest("#val-sector-display")) return;
+      if (e.target.tagName === "BUTTON" || e.target.closest("button") || e.target.closest(".no-joystick") || e.target.closest("#val-sector-display") || e.target.closest("[data-coop-interactive]") || e.target.closest(".coop-sector-lab")) return;
       if (!Game.state || Game.state.view !== "map" || Game.state.inDialog || this.touchState.active) return;
       const touch = e.changedTouches[0];
       Object.assign(this.touchState, {
@@ -13244,7 +13473,11 @@
       if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
       const d = this.touchState.moveDir;
       if (d.x !== 0 || d.y !== 0) {
-        Game.move(d.x, d.y);
+        if (window.CoopSession && typeof window.CoopSession.isWalking === "function" && window.CoopSession.isWalking()) {
+          window.CoopSession.move(d.x, d.y);
+        } else {
+          Game.move(d.x, d.y);
+        }
       }
     },
     showJoystick: function(x, y) {
@@ -15386,10 +15619,10 @@
         }
         for (const eintrag of eintraege) {
           const row = document.createElement("section");
-          row.className = "border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-center";
+          row.className = "border border-green-800 bg-green-950/30 p-3 flex flex-col gap-2";
           row.dataset.friendUid = eintrag.uid;
           const beschreibung = document.createElement("div");
-          beschreibung.className = "flex-1 min-w-[12rem]";
+          beschreibung.className = "w-full";
           const titel = document.createElement("strong");
           titel.className = "block text-green-300";
           const details = [];
@@ -15397,14 +15630,21 @@
           if (eintrag.sector && Number.isInteger(eintrag.sector.x) && Number.isInteger(eintrag.sector.y)) details.push(`SEKTOR [${eintrag.sector.x}, ${eintrag.sector.y}]`);
           titel.textContent = [eintrag.name, ...details].join(" · ");
           const status = document.createElement("span");
-          status.className = "text-xs text-yellow-400";
+          status.className = "block text-xs text-yellow-400 mt-0.5";
           status.textContent = eintrag.status === "accepted" ? eintrag.online ? "ONLINE · aktueller Charakter" : "OFFLINE · zuletzt gespielter Charakter" : eintrag.sender === Network.myId ? "ANFRAGE GESENDET" : "FREUNDSCHAFTSANFRAGE";
           beschreibung.append(titel, status);
-          row.appendChild(beschreibung);
-          const knopf = (label, aktion) => {
+          const actionsRow = document.createElement("div");
+          actionsRow.className = "flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-green-900/50";
+          const primaryActions = document.createElement("div");
+          primaryActions.className = "flex flex-wrap items-center gap-2";
+          const secondaryActions = document.createElement("div");
+          secondaryActions.className = "flex flex-wrap items-center gap-2 ml-auto";
+          actionsRow.append(primaryActions, secondaryActions);
+          row.append(beschreibung, actionsRow);
+          const knopf = (label, aktion, target = primaryActions, extraClass = "") => {
             const button = document.createElement("button");
             button.type = "button";
-            button.className = "action-button text-sm";
+            button.className = `action-button text-xs ${extraClass}`.trim();
             button.textContent = label;
             button.onclick = async () => {
               if (aktion === "removed" && !await window.PipDialog.confirm({ titel: "FREUNDSCHAFT ENTFERNEN?", text: `${eintrag.name} aus deiner Freundesliste entfernen?`, bestaetigen: "ENTFERNEN", abbrechen: "ABBRECHEN" })) return;
@@ -15414,7 +15654,7 @@
                 await anzeigen();
               }, "Aktualisiert.");
             };
-            row.appendChild(button);
+            target.appendChild(button);
           };
           if (eintrag.status === "pending" && eintrag.sender !== Network.myId) {
             knopf("ANNEHMEN", "accepted");
@@ -15430,13 +15670,13 @@
                 beschreibung.appendChild(waitInfo);
                 const cancelBtn = document.createElement("button");
                 cancelBtn.type = "button";
-                cancelBtn.className = "action-button text-sm border-red-500 text-red-400";
+                cancelBtn.className = "action-button text-xs border-red-500 text-red-400";
                 cancelBtn.textContent = "TRUPP ABBRECHEN";
                 cancelBtn.onclick = () => running(async () => {
-                  await window.CoopSession.leave();
+                  await window.CoopSession.leave(myCoopTeam.id);
                   await anzeigen();
                 }, "Trupp abgebrochen.");
-                row.appendChild(cancelBtn);
+                primaryActions.appendChild(cancelBtn);
               } else if (isCoopPeer && myCoopTeam.state === "waiting" && myCoopTeam.guest === Network.myId) {
                 const invInfo = document.createElement("span");
                 invInfo.className = "block text-xs text-green-300 font-bold mt-1";
@@ -15444,12 +15684,12 @@
                 beschreibung.appendChild(invInfo);
                 const joinBtn = document.createElement("button");
                 joinBtn.type = "button";
-                joinBtn.className = "action-button text-sm border-green-400 text-green-300";
+                joinBtn.className = "action-button text-xs border-green-400 text-green-300";
                 joinBtn.textContent = "TRUPP BEITRETEN";
                 joinBtn.onclick = () => running(async () => {
                   await window.CoopSession.joinAsGuest(myCoopTeam);
                 }, "Trupp beigetreten.");
-                row.appendChild(joinBtn);
+                primaryActions.appendChild(joinBtn);
               } else if (isCoopPeer && myCoopTeam.state === "active") {
                 const actInfo = document.createElement("span");
                 actInfo.className = "block text-xs text-cyan-300 font-bold mt-1";
@@ -15458,42 +15698,51 @@
                 if (!window.CoopSession.isActive() && myCoopTeam.guest === Network.myId) {
                   const joinBtn = document.createElement("button");
                   joinBtn.type = "button";
-                  joinBtn.className = "action-button text-sm border-green-400 text-green-300";
+                  joinBtn.className = "action-button text-xs border-green-400 text-green-300";
                   joinBtn.textContent = "TRUPP BEITRETEN";
                   joinBtn.onclick = () => running(async () => {
                     await window.CoopSession.joinAsGuest(myCoopTeam);
                   }, "Trupp beigetreten.");
-                  row.appendChild(joinBtn);
+                  primaryActions.appendChild(joinBtn);
+                } else if (!window.CoopSession.isActive() && myCoopTeam.host === Network.myId && typeof window.CoopSession.resumeAsHost === "function") {
+                  const resumeBtn = document.createElement("button");
+                  resumeBtn.type = "button";
+                  resumeBtn.className = "action-button text-xs border-green-400 text-green-300";
+                  resumeBtn.textContent = "TRUPP FORTSETZEN";
+                  resumeBtn.onclick = () => running(async () => {
+                    await window.CoopSession.resumeAsHost(myCoopTeam);
+                  }, "Trupp fortgesetzt.");
+                  primaryActions.appendChild(resumeBtn);
                 } else {
                   const mapBtn = document.createElement("button");
                   mapBtn.type = "button";
-                  mapBtn.className = "action-button text-sm";
+                  mapBtn.className = "action-button text-xs";
                   mapBtn.textContent = "ZUR KARTE";
                   mapBtn.onclick = () => UI.switchView("map");
-                  row.appendChild(mapBtn);
+                  primaryActions.appendChild(mapBtn);
                 }
                 const leaveBtn = document.createElement("button");
                 leaveBtn.type = "button";
-                leaveBtn.className = "action-button text-sm border-red-500 text-red-400";
+                leaveBtn.className = "action-button text-xs border-red-500 text-red-400";
                 leaveBtn.textContent = "TRUPP VERLASSEN";
                 leaveBtn.onclick = () => running(async () => {
-                  await window.CoopSession.leave();
+                  await window.CoopSession.leave(myCoopTeam.id);
                   await anzeigen();
                 }, "Trupp verlassen.");
-                row.appendChild(leaveBtn);
+                primaryActions.appendChild(leaveBtn);
               } else if (!myCoopTeam && !window.CoopSession.isActive()) {
                 const startBtn = document.createElement("button");
                 startBtn.type = "button";
-                startBtn.className = "action-button text-sm border-green-400 text-green-300";
+                startBtn.className = "action-button text-xs border-green-400 text-green-300";
                 startBtn.textContent = "TRUPP STARTEN";
                 startBtn.onclick = () => running(async () => {
                   await window.CoopSession.startAsHost(eintrag.uid, eintrag.name);
                   await anzeigen();
                 }, `Trupp mit ${eintrag.name} gestartet.`);
-                row.appendChild(startBtn);
+                primaryActions.appendChild(startBtn);
               }
             }
-            knopf("ENTFERNEN", "removed");
+            knopf("ENTFERNEN", "removed", secondaryActions, "border-red-500/70 text-red-400");
           }
           list.appendChild(row);
         }
@@ -16076,8 +16325,8 @@
       scrollContainer.appendChild(content);
       wrapper.appendChild(scrollContainer);
       const footer = document.createElement("div");
-      footer.className = "absolute bottom-0 left-0 w-full p-3 bg-black border-t-2 border-green-900 z-50 shadow-[0_-5px_15px_rgba(0,0,0,0.9)]";
-      footer.innerHTML = `<button class="action-button w-full border-2 border-green-600 text-green-500 py-3 font-bold text-xl uppercase" onclick="UI.switchView('map')">ZURÜCK</button>`;
+      footer.className = "absolute bottom-0 left-0 w-full p-4 bg-black border-t border-green-900 z-50 shadow-[0_-5px_15px_rgba(0,0,0,0.9)]";
+      footer.innerHTML = `<button type="button" class="action-button w-full shrink-0" onclick="UI.switchView('map')">ZURÜCK</button>`;
       wrapper.appendChild(footer);
       view.appendChild(wrapper);
       this.aktualisiereCharPunkte();
@@ -17904,6 +18153,17 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.51",
+      datum: "2026-11-24",
+      title: "Koop-Kartenbeitritt, Verlassen & Menü-Layout",
+      punkte: [
+        "Gastbeitritt aus dem Freunde-Menü korrigiert: Die Kartenansicht wird vor dem Cloud-Save und Digest-Abgleich gewechselt, laufende Autosaves werden vorher abgeschlossen und der Kartenspeicher wird konsistent übernommen.",
+        "Gemeinsame Karte & Steuerung verbessert: Touch-Joystick, Tastatur und kompaktes Koop-Steuerkreuz funktionieren wieder gemeinsam, das Sektorwechsel-Overlay ist sauber sichtbar und Host/Gast synchronisieren sich vor dem Sektorwechsel.",
+        "Trupp verlassen & Verbindung gehärtet: Verlässt ein Partner den Trupp oder bricht die Verbindung ab, erholt sich der Gast automatisch ohne Eingabesperre; auch nach einem Reload lässt sich ein aktiver/wartender Trupp sauber beenden.",
+        "Freunde-Karten und die ZURÜCK-Buttons in allen Menüs (Freunde, Rucksack, Aufgaben, Survival Guide, Charakter) wurden vereinheitlicht."
+      ]
+    },
     {
       version: "14.0.50",
       datum: "2026-11-24",

@@ -82,6 +82,12 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.51 (Koop-Kartenbeitritt, Verlassen & Menü-Layout, 2026-11-24)
+- [KOOP] Gastbeitritt aus dem Freunde-Menü synchronisiert Kartenansicht, Cloud-Save-Flush und Kartenspeicher (`worldData`) vor dem Digest-Abgleich; sichtbare Fehlermeldungen bei Abbruch ergänzt.
+- [KARTE] Touch-Joystick, Tastatur und kompaktes Koop-HUD-Steuerkreuz funktionieren auf der gemeinsamen Karte; `.coop-sector-lab`-Styling und gegenseitige Sektorwechsel-Synchronisation ergänzt; Partner bleibt auch nachts sichtbar.
+- [VERBINDUNG] Puls-Throttling, Sektor-Cache, Transaktions-Retries auf `positionSeq` und automatische Gast-Wiederherstellung bei Host-Leave oder Verbindungsabbruch; `CoopSession.leave(teamId)` räumt Trupps auch nach einem Reload auf.
+- [UI] Aktionsbuttons in Freundeskarten sauber gegliedert und den `ZURÜCK`-Button in den Menüs (Freunde, Rucksack, Aufgaben, Survival Guide, Charakter) am unteren Rand vereinheitlicht.
+
 ## v14.0.50 (Direkter Koop-Trupp ohne Test-UI, 2026-11-24)
 - [FREUNDE] Veraltete Beta-Testknöpfe (`TEST-EINLADUNG`, `TRUPPTEST RESERVIEREN`, `KARTE ANSEHEN`) sowie die separate Vorschau-/Testtrupp-Anzeige aus dem Freunde-Menü und Spiel-Popup entfernt.
 - [KOOP] Freunde zeigen nur noch echte Freundschaftsanfragen und den direkten Koop-Trupp-Flow (`CoopSession`).
