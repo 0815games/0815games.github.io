@@ -14,11 +14,11 @@
     { id: "slugger", name: "Schläger", desc: "+10% Schaden im Nahkampf pro Stufe.", icon: "🏏", max: 5 }
   ];
   window.GameData.questDefs = [
-    // AKT 1
+    // HAUPT-MISSIONEN: AKT 1 (Überleben & Aufbruch)
     {
       id: "q_start",
       title: "Überleben 101",
-      desc: "Das Ödland ist unerbittlich. Zeig den Kakerlaken, wer der Boss ist.",
+      desc: "Das Ödland ist unerbittlich. Zeig den Rad-Kakerlaken vor Vault 101, wer der Boss ist.",
       type: "kill",
       target: "radRoach",
       amount: 3,
@@ -28,7 +28,7 @@
     {
       id: "q_backpack",
       title: "Der Packesel",
-      desc: "Sammle Material und crafte ein Rucksack-Gestell an der Werkbank.",
+      desc: "Sammle Material (5x Schrott, 2x Schrauben) und crafte ein Rucksack-Gestell an der Werkbank in Rusty Springs.",
       type: "collect",
       target: "backpack_frame",
       navTarget: "city",
@@ -40,19 +40,20 @@
     {
       id: "q_explore",
       title: "Licht am Horizont",
-      desc: "Gerüchten zufolge gibt es eine Siedlung namens 'Rusty Springs' bei [3,3].",
+      desc: "Gerüchten zufolge gibt es eine befestigte Siedlung namens 'Rusty Springs'. Folge deinem Kompass und betritt die Stadt.",
       type: "visit",
-      target: "3,3",
+      target: "city",
+      navTarget: "city",
       amount: 1,
       preReq: "q_backpack",
       minLvl: 1,
       reward: { xp: 150, caps: 50, items: [{ id: "stimpack", c: 2 }] }
     },
-    // AKT 2
+    // AKT 2 (Der Funkmast)
     {
       id: "q_radio_silence",
       title: "Funkstille",
-      desc: "Repariere den Funkmast in Rusty Springs. Du brauchst Schrott und Schrauben.",
+      desc: "Beschaffe Schrott und Schrauben, um den Frequenz-Chip für den Funkmast in Rusty Springs zu bauen.",
       type: "collect_multi",
       reqItems: { junk_metal: 5, screws: 3 },
       navTarget: "city",
@@ -63,7 +64,7 @@
     {
       id: "q_ghost_machine",
       title: "Geist in der Maschine",
-      desc: "Der Funkmast empfängt Signale von Maulwurfsratten. Untersuche das.",
+      desc: "Der Funkmast empfängt Störsignale aus den Tunneln von Maulwurfsratten. Beseitige die Plage.",
       type: "kill",
       target: "moleRat",
       amount: 8,
@@ -71,11 +72,57 @@
       minLvl: 4,
       reward: { xp: 400, caps: 150, items: [{ id: "fusion_core", c: 1 }] }
     },
+    // AKT 3 (Tiefen & Nebel)
+    {
+      id: "q_dungeon_dive",
+      title: "In die Tiefe",
+      desc: "Suche einen Supermarkt, eine Höhle, ein Lager, einen Funkturm oder Militärbunker, kämpfe dich bis Ebene 3 vor und plündere die Boss-Truhe.",
+      type: "dungeon_clear",
+      target: "any",
+      amount: 1,
+      preReq: "q_ghost_machine",
+      minLvl: 5,
+      reward: { xp: 500, caps: 250, items: [{ id: "super_stimpack", c: 2 }] }
+    },
+    {
+      id: "q_ghost_signal",
+      title: "Stimmen aus dem Nebel",
+      desc: "Dein Frequenz-Chip fängt ein verzerrtes Notsignal aus der Geisterstadt auf. Folge dem Kompass und betritt das Zentrum der Geisterstadt.",
+      type: "visit",
+      target: "ghostTown",
+      navTarget: "ghostTown",
+      amount: 1,
+      preReq: "q_dungeon_dive",
+      minLvl: 6,
+      reward: { xp: 650, caps: 300, items: [{ id: "radaway", c: 1 }, { id: "stealth_boy", c: 1 }] }
+    },
+    // AKT 4 (Finale)
+    {
+      id: "q_apex_predator",
+      title: "Der Schrecken des Ödlands",
+      desc: "Eine Todeskralle streift durch die Ruinenstädte und tiefen Dungeons (Ebene 3). Erlege die Bestie und beweise dich als Ödland-Legende.",
+      type: "kill",
+      target: "deathclaw",
+      amount: 1,
+      preReq: "q_ghost_signal",
+      minLvl: 8,
+      reward: { xp: 1200, caps: 600, items: [{ id: "nuka_quantum", c: 1 }, { id: "legendary_part", c: 1 }] }
+    },
     // NEBENQUESTS
+    {
+      id: "q_camp_builder",
+      title: "Dach über dem Kopf",
+      desc: "Schlage dein Zelt-Lager im freien Ödland auf, um unterwegs zu kochen, Items einzulagern und dich auszuruhen.",
+      type: "camp",
+      target: "deploy",
+      amount: 1,
+      minLvl: 1,
+      reward: { xp: 100, caps: 75, items: [{ id: "cooked_roach", c: 2 }] }
+    },
     {
       id: "q_hunter_bloat",
       title: "Kammerjäger",
-      desc: "Blähfliegen sind eine Plage. Töte 5 Stück.",
+      desc: "Blähfliegen sind eine Plage im Ödland und Sumpf. Töte 5 Stück.",
       type: "kill",
       target: "bloatfly",
       amount: 5,
@@ -85,21 +132,91 @@
     {
       id: "q_collector_rare",
       title: "Seltene Funde",
-      desc: "Ein Sammler sucht 3x Klemmbretter für seine Sammlung.",
+      desc: "Ein Sammler sucht 3x Klemmbretter für seine Sammlung. Raider und alte Truhen tragen welche bei sich.",
       type: "collect",
       target: "clipboard",
       amount: 3,
       minLvl: 2,
       reward: { xp: 120, caps: 200 }
+    },
+    {
+      id: "q_chef_wasteland",
+      title: "Ödland-Gourmet",
+      desc: "Brate 3 Mahlzeiten am Lagerfeuer deines Zelts, um Strahlung beim Essen zu sparen.",
+      type: "cook",
+      target: "any",
+      amount: 3,
+      minLvl: 2,
+      reward: { xp: 160, caps: 100, items: [{ id: "radaway", c: 1 }] }
+    },
+    {
+      id: "q_raider_bounty",
+      title: "Kopfgeld: Raider",
+      desc: "Raider überfallen Händlerkarawanen. Schalte 5 Raider aus.",
+      type: "kill",
+      target: "raider",
+      amount: 5,
+      minLvl: 3,
+      reward: { xp: 250, caps: 200, items: [{ id: "ammo_10mm", c: 10 }] }
+    },
+    {
+      id: "q_locksmith",
+      title: "Schatzsucher",
+      desc: "Knacke oder hacke 3 verschlossene Truhen im Ödland oder in Dungeons.",
+      type: "minigame",
+      target: "chest",
+      amount: 3,
+      minLvl: 3,
+      reward: { xp: 300, caps: 220, items: [{ id: "lockpick", c: 3 }] }
+    },
+    {
+      id: "q_swamp_cleanup",
+      title: "Sumpf-Plage",
+      desc: "Gepanzerte Mirelurks vermehren sich in den Todes-Sümpfen und im Dschungel. Erlege 4 Stück.",
+      type: "kill",
+      target: "mirelurk",
+      amount: 4,
+      minLvl: 4,
+      reward: { xp: 350, caps: 250, items: [{ id: "cooked_lurk", c: 2 }] }
+    },
+    {
+      id: "q_scorpion_venom",
+      title: "Giftige Beute",
+      desc: "Rad-Skorpione lauern in der Wüste und in Höhlen. Besiege 4 Stück.",
+      type: "kill",
+      target: "radScorpion",
+      amount: 4,
+      minLvl: 5,
+      reward: { xp: 450, caps: 320, items: [{ id: "stimpack", c: 2 }] }
+    },
+    {
+      id: "q_mutant_threat",
+      title: "Grüne Flut",
+      desc: "Schwer bewaffnete Supermutanten halten Stadt-Ruinen und Militärbunker besetzt. Besiege 4 Stück.",
+      type: "kill",
+      target: "superMutant",
+      amount: 4,
+      minLvl: 6,
+      reward: { xp: 600, caps: 450, items: [{ id: "super_stimpack", c: 1 }] }
+    },
+    {
+      id: "q_bear_hunt",
+      title: "König der Berge",
+      desc: "Gefährliche Yao Guai streifen durch Wälder und das Felsengebirge. Erlege 2 Stück.",
+      type: "kill",
+      target: "yaoGuai",
+      amount: 2,
+      minLvl: 7,
+      reward: { xp: 650, caps: 500, items: [{ id: "cooked_yao", c: 2 }] }
     }
   ];
   window.GameData.locations = [
     { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose Heilung." },
-    { name: "Rusty Springs", coord: "[3,3]", desc: "Die größte bekannte Siedlung. Hier findest du Händler, einen Arzt und Werkbänke." },
-    { name: "Oasis", coord: "[NW]", desc: "Ein seltsam fruchtbares Gebiet im Nordwesten (Sektoren 0-2). Dichter Wald, aber gefährliche Flora." },
-    { name: "The Pitt", coord: "[SO]", desc: "Eine trostlose Wüste im Südosten (Sektoren 7-9). Hohe Strahlung und gefährliche Raider-Banden." },
-    { name: "Sumpf", coord: "[NO]", desc: "Nebeliges Feuchtgebiet im Nordosten. Heimat der Mirelurks." },
-    { name: "Gebirge", coord: "[SW]", desc: "Felsiges Terrain im Südwesten. Schwer passierbar." }
+    { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, einen Arzt und Werkbänke." },
+    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene Ruinenstadt voller Halluzinationen und unheimlicher Signale." },
+    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte, Höhlen, Militärbunker, Raider-Lager und Funktürme mit 3 Ebenen und Boss-Truhe." },
+    { name: "Wälder & Dschungel", coord: "[BIOM]", desc: "Verstrahlte Wälder und überwucherte Dschungel – Heimat von wilden Hunden, Yao Guai und Mirelurks." },
+    { name: "Die Glühende See & Sümpfe", coord: "[BIOM]", desc: "Stark verstrahlte Wüsten und Todes-Sümpfe mit wandernden RAD-Wolken, Skorpionen und Mirelurks." }
   ];
   window.GameData.items = Object.assign(window.GameData.items || {}, {
     junk_metal: { name: "Schrottmetall", type: "junk", cost: 5, icon: "⚙️", desc: "Verrostet, aber brauchbar." },
@@ -118,45 +235,6 @@
     wrench: { name: "Schraubenschlüssel", type: "junk", cost: 15, icon: "🔧", desc: "Ein schweres Werkzeug." },
     clipboard: { name: "Klemmbrett", type: "junk", cost: 10, icon: "📋", desc: "Alte Bürokratie." }
     // HIER: Das Item für die Quest
-  });
-  window.GameData.monsters = Object.assign(window.GameData.monsters || {}, {
-    radRoach: {
-      name: "Rad-Kakerlake",
-      hp: 15,
-      dmg: 3,
-      xp: [10, 20],
-      loot: 2,
-      minLvl: 1,
-      drops: [{ id: "junk_metal", c: 0.5 }, { id: "rad_meat", c: 0.4 }]
-    },
-    bloatfly: {
-      name: "Blähfliege",
-      hp: 20,
-      dmg: 4,
-      xp: [15, 25],
-      loot: 3,
-      minLvl: 2,
-      drops: [{ id: "plastic", c: 0.3 }]
-    },
-    moleRat: {
-      name: "Maulwurfsratte",
-      hp: 30,
-      dmg: 6,
-      xp: [20, 35],
-      loot: 5,
-      minLvl: 1,
-      drops: [{ id: "rad_meat", c: 0.5 }, { id: "leather", c: 0.4 }]
-    },
-    raider: {
-      name: "Raider",
-      hp: 65,
-      dmg: 14,
-      xp: [60, 90],
-      loot: 15,
-      minLvl: 3,
-      // HIER: Raider droppen jetzt Klemmbretter (clipboard) zu 30%
-      drops: [{ id: "ammo", c: 0.6 }, { id: "stimpack", c: 0.2 }, { id: "junk_metal", c: 0.5 }, { id: "clipboard", c: 0.3 }]
-    }
   });
   window.GameData.colors = {
     ".": "#2d241b",
@@ -587,6 +665,10 @@
     { id: "craft_ammo_cell", type: "ammo", out: "ammo_cell", count: 10, req: { "circuit": 1, "nuclear_mat": 1 }, lvl: 5 },
     { id: "craft_stimpack_simple", type: "med", out: "stimpack", count: 1, req: { "meat_roach": 2, "junk_metal": 1 }, lvl: 1 },
     { id: "craft_stimpack", type: "med", out: "stimpack", count: 1, req: { "meat_fly": 1, "junk_metal": 1, "adhesive": 1 }, lvl: 2 },
+    { id: "craft_radaway", type: "med", out: "radaway", count: 1, req: { "acid": 1, "plastic": 2, "cloth": 2 }, lvl: 2 },
+    { id: "craft_gunpowder", type: "ammo", out: "gunpowder", count: 2, req: { "acid": 1, "bone": 2 }, lvl: 2 },
+    { id: "craft_super_stimpack", type: "med", out: "super_stimpack", count: 1, req: { "stimpack": 1, "poison_gland": 1, "acid": 1 }, lvl: 4 },
+    { id: "craft_stealth_boy", type: "med", out: "stealth_boy", count: 1, req: { "radio_part": 1, "circuit": 2, "adhesive": 2 }, lvl: 5 },
     // --- BACKPACK MODDING (TIER SYSTEM) ---
     // Tier 0: Frame (Basis)
     {
@@ -635,9 +717,12 @@
     },
     // --- CAMPING ---
     { id: "rcp_camp", type: "tool", out: "camp_kit", count: 1, req: { "cloth": 2, "junk_metal": 2 }, lvl: 1 },
-    // --- WEAPONS ---
+    // --- WEAPONS & ARMOR ---
     { id: "craft_machete", type: "weapon", out: "machete", count: 1, req: { "junk_metal": 10, "leather": 2, "adhesive": 2 }, lvl: 2 },
     { id: "craft_pipe_pistol", type: "weapon", out: "pipe_pistol", count: 1, req: { "junk_metal": 6, "screws": 2, "gears": 1 }, lvl: 1 },
+    { id: "craft_leather_from_hide", type: "gear", out: "leather", count: 4, req: { "hide_yao": 1 }, lvl: 4 },
+    { id: "craft_combat_armor", type: "gear", out: "combat_armor", count: 1, req: { "titanium": 2, "leather": 4, "adhesive": 4, "cloth": 4 }, lvl: 6 },
+    { id: "craft_deathclaw_gauntlet", type: "weapon", out: "deathclaw_gauntlet", count: 1, req: { "deathclaw_hand": 1, "leather": 4, "adhesive": 3, "screws": 4 }, lvl: 7 },
     // --- COOKING ---
     { id: "cook_roach", type: "cooking", out: "cooked_roach", count: 1, req: { "meat_roach": 1 }, lvl: 1 },
     { id: "cook_fly", type: "cooking", out: "cooked_fly", count: 1, req: { "meat_fly": 1 }, lvl: 1 },
@@ -714,7 +799,8 @@
         { id: "pipe_pistol", c: 0.3 },
         // Waffe -> Zerlegen -> Schrauben
         { id: "junk_metal", c: 0.5 },
-        { id: "cloth", c: 0.3 }
+        { id: "cloth", c: 0.3 },
+        { id: "clipboard", c: 0.35 }
       ]
     },
     // Mid/High Level
@@ -736,6 +822,15 @@
       minLvl: 3,
       drops: [{ id: "radaway", c: 0.15 }, { id: "junk_metal", c: 0.4 }, { id: "cloth", c: 0.5 }]
     },
+    mirelurk: {
+      name: "Mirelurk",
+      hp: 95,
+      dmg: 20,
+      xp: [75, 115],
+      loot: 8,
+      minLvl: 4,
+      drops: [{ id: "meat_lurk", c: 0.8 }, { id: "junk_metal", c: 0.4 }, { id: "adhesive", c: 0.25 }]
+    },
     radScorpion: {
       name: "Rad-Skorpion",
       hp: 120,
@@ -744,6 +839,15 @@
       loot: 0,
       minLvl: 4,
       drops: [{ id: "meat_scorp", c: 0.8 }, { id: "poison_gland", c: 0.5 }]
+    },
+    yaoGuai: {
+      name: "Yao Guai",
+      hp: 180,
+      dmg: 32,
+      xp: [160, 240],
+      loot: 15,
+      minLvl: 6,
+      drops: [{ id: "meat_yao", c: 0.9 }, { id: "hide_yao", c: 0.8 }, { id: "bone", c: 0.6 }]
     },
     superMutant: {
       name: "Supermutant",
@@ -9065,6 +9169,10 @@
           const completed = this.state.completedQuests.includes(def.id);
           if (!active && !completed) {
             const newQuest = { id: def.id, progress: 0, max: def.amount || 0, type: def.type, target: def.target || null };
+            if (def.type === "collect" && def.target && Array.isArray(this.state.inventory)) {
+              const inInv = this.state.inventory.filter((i) => i.id === def.target).reduce((s, i) => s + (i.count || 0), 0);
+              if (inInv > 0) newQuest.progress = Math.min(inInv, newQuest.max || inInv);
+            }
             if (def.type === "collect_multi" && def.reqItems) {
               newQuest.max = Object.values(def.reqItems).reduce((a, b) => a + b, 0);
               let currentTotal = 0;
@@ -9109,7 +9217,8 @@
         const def = this.questDefs.find((d) => d.id === q.id);
         if (!def) continue;
         let match = false;
-        if (q.type === type && q.target === target) match = true;
+        if (q.type === type && (q.target === target || q.target === "any")) match = true;
+        if (q.id === "q_explore" && type === "visit" && target === "city") match = true;
         if (q.type === "collect_multi" && type === "collect" && def.reqItems && def.reqItems[target]) {
           let currentTotal = 0;
           for (let itemId in def.reqItems) {
@@ -9534,6 +9643,13 @@
         this.enterCity();
         return;
       }
+      if (t === "G") {
+        if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", "ghostTown", 1);
+        if (typeof UI !== "undefined" && UI.log && !this._ghostLogged) {
+          this._ghostLogged = true;
+          UI.log("Geisterstadt erreicht... Das Funksignal bricht im Nebel ab.", "text-purple-400 font-bold");
+        }
+      }
       if (t === "S" || t === "H" || t === "A" || t === "R" || t === "K") {
         this.tryEnterDungeon(t === "S" ? "market" : t === "H" ? "cave" : t === "A" ? "military" : t === "R" ? "raider" : "tower");
         return;
@@ -9669,7 +9785,8 @@
           for (let y = 0; y < this.MAP_H; y++) for (let x = 0; x < this.MAP_W; x++) if (this.state.currentMap[y][x] === "X") this.state.currentMap[y][x] = "v";
         }
       }
-      this.state.zone = "Dungeon";
+      const dungeonNames = { market: "Supermarkt", cave: "Höhle", military: "Militärbunker", raider: "Raider-Lager", tower: "Funkturm" };
+      this.state.zone = `${dungeonNames[t] || "Dungeon"} (Ebene ${l})`;
       this.state.explored = {};
       this.reveal(this.state.player.x, this.state.player.y);
       if (this.renderStaticMap) this.renderStaticMap();
@@ -9699,6 +9816,13 @@
       this.state.caps += 100 * m;
       this.addToInventory("legendary_part", 1);
       if (Math.random() < 0.5) this.addToInventory("stimpack", 1);
+      if (typeof this.updateQuestProgress === "function") {
+        this.updateQuestProgress("minigame", "chest", 1);
+        if (m >= 3) {
+          this.updateQuestProgress("dungeon_clear", "any", 1);
+          if (this.state.dungeonType) this.updateQuestProgress("dungeon_clear", this.state.dungeonType, 1);
+        }
+      }
       if (typeof UI !== "undefined") UI.showDungeonVictory(100 * m, m);
       setTimeout(() => this.leaveCity(), 4e3);
     },
@@ -9767,6 +9891,7 @@
         if (typeof UI !== "undefined" && UI.showInfoDialog) {
           UI.showInfoDialog("TRUHE GEÖFFNET", lootMsg);
         }
+        if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("minigame", "chest", 1);
         this.saveGame();
         if (this.draw) this.draw();
         if (typeof UI !== "undefined" && UI.update) UI.update();
@@ -9823,6 +9948,8 @@
         if (possibleEquip.length > 0 && Math.random() > 0.6) {
           const randomEquip = possibleEquip[Math.floor(Math.random() * possibleEquip.length)];
           loot.push({ id: randomEquip.id, count: 1 });
+        } else if (Math.random() < 0.2) {
+          loot.push({ id: "clipboard", count: 1 });
         } else if (Math.random() > 0.2) {
           loot.push({ id: "junk_metal", count: Math.floor(Math.random() * 4) + 1 });
         }
@@ -11683,6 +11810,9 @@
       if (typeof Game.updateQuestProgress === "function" && recipe.out !== "AMMO") {
         Game.updateQuestProgress("collect", recipe.out, recipe.count);
       }
+      if (typeof Game.updateQuestProgress === "function" && recipe.type === "cooking") {
+        Game.updateQuestProgress("cook", "any", 1);
+      }
       this.updateWeight();
       this.saveGame();
       if (typeof UI.update === "function") UI.update();
@@ -12067,7 +12197,7 @@
         UI.log("Lager existiert bereits!", "text-red-500");
         return;
       }
-      if (this.state.zone.includes("Stadt") || this.state.dungeonLevel > 0) {
+      if ((this.state.zone || "").includes("Stadt") || this.state.dungeonLevel > 0) {
         UI.log("Hier nicht möglich!", "text-red-500");
         return;
       }
@@ -12102,6 +12232,7 @@
       };
       this.state.savedCampStorage = null;
       UI.log(`Lager aufgeschlagen! (Stufe ${startLevel})`, "text-green-400 font-bold");
+      if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("camp", "deploy", 1);
       UI.switchView("camp");
       this.saveGame();
     },
@@ -12589,8 +12720,13 @@
         pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog];
         if (lvl >= 4) pool.push(this.monsters.superMutant);
       } else if (zone.includes("Höhle")) {
-        pool = [this.monsters.moleRat, this.monsters.radScorpion, this.monsters.bloatfly];
+        pool = [this.monsters.moleRat, this.monsters.radScorpion, this.monsters.bloatfly, this.monsters.mirelurk];
         if (lvl >= 3) pool.push(this.monsters.ghoul);
+      } else if (zone.includes("Militärbunker") || zone.includes("Funkturm")) {
+        pool = [this.monsters.ghoul, this.monsters.superMutant, this.monsters.raider];
+        if (lvl >= 6) pool.push(this.monsters.deathclaw);
+      } else if (zone.includes("Raider-Lager")) {
+        pool = [this.monsters.raider, this.monsters.wildDog, this.monsters.superMutant];
       } else if (biome === "city") {
         pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog];
         if (lvl >= 5) pool.push(this.monsters.superMutant);
@@ -12599,16 +12735,21 @@
         pool = [this.monsters.radScorpion, this.monsters.raider, this.monsters.moleRat];
       } else if (biome === "jungle") {
         pool = [this.monsters.bloatfly, this.monsters.ghoul, this.monsters.wildDog];
-        if (lvl >= 4) pool.push(this.monsters.radScorpion);
+        if (lvl >= 4) pool.push(this.monsters.radScorpion, this.monsters.mirelurk);
       } else if (biome === "swamp") {
-        pool = [this.monsters.bloatfly, this.monsters.moleRat];
+        pool = [this.monsters.bloatfly, this.monsters.moleRat, this.monsters.mirelurk];
         if (lvl >= 5) pool.push(this.monsters.ghoul);
+      } else if (biome === "forest" || biome === "mountain") {
+        pool = [this.monsters.wildDog, this.monsters.moleRat, this.monsters.radScorpion];
+        if (lvl >= 6) pool.push(this.monsters.yaoGuai);
       } else {
         pool = [this.monsters.moleRat, this.monsters.radRoach, this.monsters.bloatfly];
         if (lvl >= 2) pool.push(this.monsters.raider);
         if (lvl >= 3) pool.push(this.monsters.wildDog);
+        if (lvl >= 6) pool.push(this.monsters.yaoGuai);
       }
-      if (lvl >= 8 && Math.random() < 0.1) pool = [this.monsters.deathclaw];
+      if (dLvl >= 3 && lvl >= 6 && Math.random() < 0.35) pool = [this.monsters.deathclaw];
+      else if (lvl >= 8 && Math.random() < 0.12) pool = [this.monsters.deathclaw];
       pool = pool.filter((m) => m && m.name);
       if (pool.length === 0) pool = [this.monsters.radRoach];
       const template = pool[Math.floor(Math.random() * pool.length)];
@@ -15126,6 +15267,7 @@
       } else if (category === "quests") {
         if (Game.questDefs) {
           Game.questDefs.forEach((q) => {
+            const zielLabel = q.target || (q.reqItems ? Object.entries(q.reqItems).map(([id7, n]) => `${n}x ${Game.items?.[id7]?.name || id7}`).join(", ") : "—");
             html += `
                         <div class="border border-green-800 p-3 mb-2 bg-black/60">
                             <div class="flex justify-between items-center mb-1">
@@ -15134,7 +15276,7 @@
                             </div>
                             <div class="text-sm text-green-100 italic mb-2">${q.desc}</div>
                             <div class="text-xs text-gray-400 font-mono">
-                                Typ: ${q.type.toUpperCase()} | Ziel: ${q.target}
+                                Typ: ${q.type.toUpperCase()} | Ziel: ${zielLabel}
                             </div>
                         </div>
                     `;
@@ -18724,6 +18866,17 @@
   ];
   window.GameData.RELEASED_PATCHES = [
     {
+      version: "14.0.56",
+      datum: "2026-11-24",
+      title: "Ausgebaute Quest-Kampagne (Akt 3 & 4), Nebenmissionen, Monster & Rezepte",
+      punkte: [
+        "Behoben: „Seltene Funde“ (Klemmbretter) ist jetzt durch Raider-Drops und Truhen-Loot abschließbar; „Licht am Horizont“ navigiert immer auf die tatsächlich gewürfelte Stadtposition statt fest auf [3,3].",
+        "Neue Haupt-Missionsakte ergänzt: Akt 3 („In die Tiefe“ in Dungeons Ebene 3, „Stimmen aus dem Nebel“ in der Geisterstadt) und Akt 4 („Der Schrecken des Ödlands“ gegen eine Todeskralle).",
+        "7 neue Nebenmissionen ergänzt: Zelt-Aufbau, Lagerfeuer-Kochen, Raider-Kopfgeld, Truhen-Knacken, Mirelurk-Jagd, Skorpion-Jagd, Supermutanten & Yao Guai.",
+        "Fehlende Monster „Mirelurk“ (Sumpf/Dschungel/Höhle) und „Yao Guai“ (Wald/Gebirge) sowie echte Dungeon-Zonennamen und neue Crafting-Rezepte (Todeskralle, Kampfrüstung, Super-Stimpack, RadAway, Schießpulver, Stealth Boy, Leder aus Fell) aktiviert."
+      ]
+    },
+    {
       version: "14.0.55",
       datum: "2026-11-24",
       title: "Rusty-Springs-Cinematic: Schärfe, Proportionen & Hochformat-Artwork",
@@ -20131,6 +20284,9 @@
       const direkt = loeseOrt(def.target) || loeseOrt(def.navTarget);
       if (direkt) return direkt;
       const text = `${def.title || ""} ${def.desc || ""}`.toLowerCase();
+      if (/(geisterstadt|nebel)/.test(text)) {
+        return loeseOrt("ghostTown");
+      }
       if (/(werkbank|rusty springs|\bstadt\b|händler|klinik)/.test(text)) {
         return loeseOrt("city");
       }

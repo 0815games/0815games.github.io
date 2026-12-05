@@ -19,7 +19,7 @@ Object.assign(Game, {
 
     deployCamp: function(invIndex, confirmed=false) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(this.state.camp) { UI.log("Lager existiert bereits!", "text-red-500"); return; }
-        if(this.state.zone.includes("Stadt") || this.state.dungeonLevel > 0) { UI.log("Hier nicht möglich!", "text-red-500"); return; }
+        if((this.state.zone || '').includes("Stadt") || this.state.dungeonLevel > 0) { UI.log("Hier nicht möglich!", "text-red-500"); return; }
         
         if(!Array.isArray(this.state.inventory) || !this.state.inventory.some(item => item.id === 'camp_kit' && (item.count || 0) > 0)) {
             UI.log("Du benötigst einen Zelt-Bausatz.", "text-red-500"); return;
@@ -54,6 +54,7 @@ Object.assign(Game, {
         this.state.savedCampStorage = null;
         
         UI.log(`Lager aufgeschlagen! (Stufe ${startLevel})`, "text-green-400 font-bold");
+        if (typeof this.updateQuestProgress === 'function') this.updateQuestProgress('camp', 'deploy', 1);
         UI.switchView('camp');
         this.saveGame();
     },

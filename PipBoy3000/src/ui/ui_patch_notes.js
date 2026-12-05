@@ -33,6 +33,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.56',
+    datum: '2026-11-24',
+    title: 'Ausgebaute Quest-Kampagne (Akt 3 & 4), Nebenmissionen, Monster & Rezepte',
+    punkte: [
+      'Behoben: „Seltene Funde“ (Klemmbretter) ist jetzt durch Raider-Drops und Truhen-Loot abschließbar; „Licht am Horizont“ navigiert immer auf die tatsächlich gewürfelte Stadtposition statt fest auf [3,3].',
+      'Neue Haupt-Missionsakte ergänzt: Akt 3 („In die Tiefe“ in Dungeons Ebene 3, „Stimmen aus dem Nebel“ in der Geisterstadt) und Akt 4 („Der Schrecken des Ödlands“ gegen eine Todeskralle).',
+      '7 neue Nebenmissionen ergänzt: Zelt-Aufbau, Lagerfeuer-Kochen, Raider-Kopfgeld, Truhen-Knacken, Mirelurk-Jagd, Skorpion-Jagd, Supermutanten & Yao Guai.',
+      'Fehlende Monster „Mirelurk“ (Sumpf/Dschungel/Höhle) und „Yao Guai“ (Wald/Gebirge) sowie echte Dungeon-Zonennamen und neue Crafting-Rezepte (Todeskralle, Kampfrüstung, Super-Stimpack, RadAway, Schießpulver, Stealth Boy, Leder aus Fell) aktiviert.'
+    ]
+  },
+  {
     version: '14.0.55',
     datum: '2026-11-24',
     title: 'Rusty-Springs-Cinematic: Schärfe, Proportionen & Hochformat-Artwork',

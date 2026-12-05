@@ -234,6 +234,7 @@ Object.assign(UI, {
         else if (category === 'quests') {
             if(Game.questDefs) {
                 Game.questDefs.forEach(q => {
+                    const zielLabel = q.target || (q.reqItems ? Object.entries(q.reqItems).map(([id, n]) => `${n}x ${Game.items?.[id]?.name || id}`).join(', ') : '—');
                     html += `
                         <div class="border border-green-800 p-3 mb-2 bg-black/60">
                             <div class="flex justify-between items-center mb-1">
@@ -242,7 +243,7 @@ Object.assign(UI, {
                             </div>
                             <div class="text-sm text-green-100 italic mb-2">${q.desc}</div>
                             <div class="text-xs text-gray-400 font-mono">
-                                Typ: ${q.type.toUpperCase()} | Ziel: ${q.target}
+                                Typ: ${q.type.toUpperCase()} | Ziel: ${zielLabel}
                             </div>
                         </div>
                     `;

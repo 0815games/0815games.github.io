@@ -292,3 +292,97 @@ test('Schnelles mehrfaches Klicken beim letzten Schlag vergibt EXP nur einmal', 
     close();
   }
 });
+
+test('Alle Quests sind erreichbar, gültig verknüpft und Belohnungen/Ziele existieren im Spiel', () => {
+  const {window, game, close} = bootGame();
+  try {
+    const defs = Array.from(game.questDefs || []);
+    assert.ok(defs.length >= 17, `Erwartet ausgebaute Questliste (>=17), erhalten ${defs.length}`);
+
+    const ids = new Set(defs.map(d => d.id));
+    for (const q of defs) {
+      if (q.preReq) assert.ok(ids.has(q.preReq), `preReq ${q.preReq} von ${q.id} fehlt`);
+      if (q.type === 'kill') assert.ok(game.monsters[q.target], `Monster ${q.target} von ${q.id} fehlt`);
+      if (q.type === 'collect') assert.ok(game.items[q.target], `Item ${q.target} von ${q.id} fehlt`);
+      if (q.type === 'collect_multi') {
+        assert.ok(q.reqItems && Object.keys(q.reqItems).length > 0, `${q.id} braucht reqItems`);
+        for (const itemId of Object.keys(q.reqItems)) {
+          assert.ok(game.items[itemId], `Item ${itemId} in ${q.id}.reqItems fehlt`);
+        }
+      }
+      if (q.navTarget) {
+        const ziel = window.Navigation.zielAusQuest(q.id);
+        assert.ok(ziel && Number.isFinite(ziel.x) && Number.isFinite(ziel.y), `navTarget für ${q.id} nicht auflösbar`);
+      }
+      for (const rew of (q.reward?.items || [])) {
+        assert.ok(game.items[rew.id], `Belohnungs-Item ${rew.id} in ${q.id} fehlt`);
+      }
+    }
+
+    // Raider droppt Klemmbretter -> q_collector_rare ist machbar
+    assert.ok((game.monsters.raider?.drops || []).some(d => d.id === 'clipboard'), 'Raider muss clipboard droppen');
+    assert.ok(game.monsters.mirelurk && game.monsters.yaoGuai, 'Mirelurk und Yao Guai müssen definiert sein');
+
+    // q_explore zeigt dynamisch auf WorldGen.locations.city
+    window.WorldGen.locations.city = {x: 7, y: 2};
+    assert.deepEqual({...window.Navigation.zielAusQuest('q_explore')}, {x: 7, y: 2});
+  } finally {
+    close();
+  }
+});
+
+test('Neue Quest-Trigger (Camping, Kochen, Dungeon-Abschluss, Geisterstadt, Vorbestand) schließen sauber ab', () => {
+  const {window, game, ui, close} = bootGame();
+  try {
+    ui.switchView = () => Promise.resolve();
+    ui.showQuestComplete = () => {};
+    ui.showDungeonVictory = () => {};
+    ui.log = () => {};
+
+    // 1. Camping-Quest
+    game.renderStaticMap = () => {};
+    game.drawMap = () => {};
+    game.state.lvl = 6;
+    game.state.zone = 'Ödland (1,1)';
+    game.state.inventory = [
+      {id: 'camp_kit', count: 1},
+      {id: 'meat_roach', count: 3},
+      {id: 'clipboard', count: 3}
+    ];
+    game.checkNewQuests();
+    assert.ok(game.state.completedQuests.includes('q_collector_rare'), 'Bereits gesammelte Klemmbretter schließen q_collector_rare sofort ab');
+
+    assert.ok(game.state.activeQuests.some(q => q.id === 'q_camp_builder'));
+    game.deployCamp(0, true);
+    assert.ok(game.state.completedQuests.includes('q_camp_builder'), 'Zelt aufschlagen muss q_camp_builder abschließen');
+
+    // 2. Koch-Quest
+    assert.ok(game.state.activeQuests.some(q => q.id === 'q_chef_wasteland'));
+    for (let i = 0; i < 3; i++) game.craftItem('cook_roach');
+    assert.ok(game.state.completedQuests.includes('q_chef_wasteland'), '3x Kochen muss q_chef_wasteland abschließen');
+
+    // 3. Dungeon-Ebene-3-Abschluss + Geisterstadt
+    game.state.completedQuests.push('q_start', 'q_backpack', 'q_explore', 'q_radio_silence', 'q_ghost_machine');
+    game.checkNewQuests();
+    assert.ok(game.state.activeQuests.some(q => q.id === 'q_dungeon_dive'), 'q_dungeon_dive muss nach q_ghost_machine starten');
+
+    game.state.dungeonLevel = 3;
+    game.state.dungeonType = 'market';
+    game.state.currentMap = Array.from({length: 50}, () => Array(50).fill('.'));
+    game.forceOpenChest(5, 5);
+    assert.ok(game.state.completedQuests.includes('q_dungeon_dive'), 'Boss-Truhe in Ebene 3 muss q_dungeon_dive abschließen');
+    assert.ok(game.state.activeQuests.some(q => q.id === 'q_ghost_signal'), 'q_ghost_signal muss danach starten');
+
+    game.state.lvl = 8;
+    game.state.inDialog = false;
+    game.state.view = 'map';
+    game.state.player = {x: 24, y: 21};
+    game.state.currentMap[21][25] = 'G';
+    game.move(1, 0);
+    assert.ok(game.state.completedQuests.includes('q_ghost_signal'), 'Betreten von G muss q_ghost_signal abschließen');
+    assert.ok(game.state.activeQuests.some(q => q.id === 'q_apex_predator'), 'q_apex_predator muss als Finale starten');
+  } finally {
+    close();
+  }
+});
+

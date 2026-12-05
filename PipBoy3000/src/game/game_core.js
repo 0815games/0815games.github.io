@@ -342,6 +342,10 @@ window.Game = {
                 const completed = this.state.completedQuests.includes(def.id);
                 if(!active && !completed) {
                     const newQuest = { id: def.id, progress: 0, max: def.amount || 0, type: def.type, target: def.target || null };
+                    if(def.type === 'collect' && def.target && Array.isArray(this.state.inventory)) {
+                        const inInv = this.state.inventory.filter(i => i.id === def.target).reduce((s, i) => s + (i.count || 0), 0);
+                        if (inInv > 0) newQuest.progress = Math.min(inInv, newQuest.max || inInv);
+                    }
                     if(def.type === 'collect_multi' && def.reqItems) {
                         newQuest.max = Object.values(def.reqItems).reduce((a, b) => a + b, 0);
                         let currentTotal = 0;
@@ -383,7 +387,8 @@ window.Game = {
             const def = this.questDefs.find(d => d.id === q.id);
             if(!def) continue;
             let match = false;
-            if(q.type === type && q.target === target) match = true;
+            if(q.type === type && (q.target === target || q.target === 'any')) match = true;
+            if(q.id === 'q_explore' && type === 'visit' && target === 'city') match = true;
             if(q.type === 'collect_multi' && type === 'collect' && def.reqItems && def.reqItems[target]) {
                 let currentTotal = 0;
                 for(let itemId in def.reqItems) {

@@ -282,6 +282,9 @@ Object.assign(Game, {
         if(typeof Game.updateQuestProgress === 'function' && recipe.out !== "AMMO") {
             Game.updateQuestProgress('collect', recipe.out, recipe.count);
         }
+        if(typeof Game.updateQuestProgress === 'function' && recipe.type === 'cooking') {
+            Game.updateQuestProgress('cook', 'any', 1);
+        }
 
         this.updateWeight();
         this.saveGame();

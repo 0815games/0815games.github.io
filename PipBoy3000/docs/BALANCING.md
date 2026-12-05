@@ -3,7 +3,7 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 14.0.55
+Stand: Version 14.0.56
 
 ## 1. Waffen
 
@@ -92,9 +92,8 @@ Der Preis folgt dem Schaden fast linear — es gibt keine Waffe, die ihr Geld ni
 
 **Schutzfeld:** 28 von 33 Rüstungsteilen haben `def` oder `DR`.
 
-Der Kampf rechnet mit `Math.max(1, Schaden - Math.floor(armor / 2))` und liest dafür
-`equip[slot].def` — ein Feld, das kein Rüstungsteil besitzt. Ausrüstung mindert den
-erlittenen Schaden also **nicht**.
+Der Kampf rechnet über `Game.equipDef()` mit `Math.max(1, Schaden - Math.floor(armor / 2))`
+und summiert die `def`-Werte aller fünf Rüstungsslots (`head`, `body`, `arms`, `legs`, `feet`).
 
 Die END- und AGI-Boni wirken trotzdem: END erhöht die Maximal-HP, AGI senkt die Trefferchance der Gegner (85 − AGI×3).
 
@@ -122,7 +121,7 @@ Alle 10 Perks werden im Code gelesen.
 | STR | `src/game/game_combat.js:262` | 1 | 11 |
 | PER | `src/data/data_minigames.js:198`<br>`src/game/game_combat.js:198` | 2 | 3 |
 | END | `src/game/game_core.js:177` | 1 | 44 |
-| CHA | `src/game/game_world_logic.js:372` | 1 | 0 |
+| CHA | `src/game/game_world_logic.js:373` | 1 | 0 |
 | INT | `src/data/data_minigames.js:17`<br>`src/data/data_minigames.js:284` | 2 | 4 |
 | AGI | `src/data/data_minigames.js:197`<br>`src/game/game_combat.js:323` | 2 | -2 |
 | LUC | `src/data/data_minigames.js:146`<br>`src/game/game_combat.js:482`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:282` | 4 | 0 |
@@ -190,7 +189,9 @@ Treffer bis zum Kill bei 50 % Trefferchance (die Grundchance liegt bei 50 + PER�
 | Wilder Hund | 35 | 8 | 25-40 | 36 | 10 | 6 | 4 | 2 | 2 |
 | Raider | 60 | 12 | 50-80 | 60 | 16 | 10 | 6 | 4 | 2 |
 | Wilder Ghul | 80 | 18 | 60-90 | 80 | 20 | 14 | 8 | 4 | 2 |
+| Mirelurk | 95 | 20 | 75-115 | 96 | 24 | 16 | 10 | 6 | 4 |
 | Rad-Skorpion | 120 | 25 | 100-150 | 120 | 30 | 20 | 12 | 6 | 4 |
+| Yao Guai | 180 | 32 | 160-240 | 180 | 46 | 30 | 18 | 8 | 6 |
 | Supermutant | 200 | 30 | 150-250 | 200 | 50 | 34 | 20 | 10 | 6 |
 | Todeskralle | 500 | 80 | 500-800 | 500 | 126 | 84 | 50 | 24 | 14 |
 
@@ -222,7 +223,7 @@ kommt mit rund 16 RAD durch - etwa ein halbes RadAway.
 ## 10. Fazit
 
 Das Spiel hat 34 Waffen, 33 Rüstungsteile, 10 Perks,
-16 Verbrauchsgüter und 9 Monster.
+16 Verbrauchsgüter und 11 Monster.
 
 - ✓ Rüstung mindert Schaden
 - ✓ Buffs wirken

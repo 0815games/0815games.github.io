@@ -738,9 +738,10 @@ test('echtes DOM: Orts-Quest in AUFGABEN anpinnen koppelt automatisch die Zielfu
   const spiel = await starteEchtesSpiel();
   try {
     const {window, document} = spiel;
+    window.WorldGen.locations.city = {x: 3, y: 3};
     window.Game.trackQuest('q_explore');
     assert.deepEqual({x: window.Game.state.nav.x, y: window.Game.state.nav.y}, {x: 3, y: 3},
-      'Anpinnen von q_explore (target "3,3") muss die Zielfuehrung auf [3, 3] setzen');
+      'Anpinnen von q_explore muss die Zielfuehrung auf die Stadt [3, 3] setzen');
 
     await window.UI.switchView('map');
     const pfeil = document.getElementById('nav-pfeil');

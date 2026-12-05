@@ -82,17 +82,18 @@ Object.assign(Game, {
         let zone = this.state.zone; 
         
         if(zone.includes("Supermarkt")) { pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog]; if(lvl >= 4) pool.push(this.monsters.superMutant); } 
-        else if (zone.includes("Höhle")) { pool = [this.monsters.moleRat, this.monsters.radScorpion, this.monsters.bloatfly]; if(lvl >= 3) pool.push(this.monsters.ghoul); } 
-        // Gegner werden nach Lebendigkeit gefiltert: ein Pool-Eintrag, den es im
-        // Katalog nicht gibt, wurde früher als "Unbekanntes Monster" mit 20 HP
-        // ausgeliefert (siehe docs/ANALYSE.md, B5).
+        else if (zone.includes("Höhle")) { pool = [this.monsters.moleRat, this.monsters.radScorpion, this.monsters.bloatfly, this.monsters.mirelurk]; if(lvl >= 3) pool.push(this.monsters.ghoul); } 
+        else if (zone.includes("Militärbunker") || zone.includes("Funkturm")) { pool = [this.monsters.ghoul, this.monsters.superMutant, this.monsters.raider]; if(lvl >= 6) pool.push(this.monsters.deathclaw); }
+        else if (zone.includes("Raider-Lager")) { pool = [this.monsters.raider, this.monsters.wildDog, this.monsters.superMutant]; }
         else if(biome === 'city') { pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog]; if(lvl >= 5) pool.push(this.monsters.superMutant); if(lvl >= 8) pool.push(this.monsters.deathclaw); } 
         else if(biome === 'desert') { pool = [this.monsters.radScorpion, this.monsters.raider, this.monsters.moleRat]; } 
-        else if(biome === 'jungle') { pool = [this.monsters.bloatfly, this.monsters.ghoul, this.monsters.wildDog]; if(lvl >= 4) pool.push(this.monsters.radScorpion); } 
-        else if(biome === 'swamp') { pool = [this.monsters.bloatfly, this.monsters.moleRat]; if(lvl >= 5) pool.push(this.monsters.ghoul); } 
-        else { pool = [this.monsters.moleRat, this.monsters.radRoach, this.monsters.bloatfly]; if(lvl >= 2) pool.push(this.monsters.raider); if(lvl >= 3) pool.push(this.monsters.wildDog); } 
+        else if(biome === 'jungle') { pool = [this.monsters.bloatfly, this.monsters.ghoul, this.monsters.wildDog]; if(lvl >= 4) pool.push(this.monsters.radScorpion, this.monsters.mirelurk); } 
+        else if(biome === 'swamp') { pool = [this.monsters.bloatfly, this.monsters.moleRat, this.monsters.mirelurk]; if(lvl >= 5) pool.push(this.monsters.ghoul); } 
+        else if(biome === 'forest' || biome === 'mountain') { pool = [this.monsters.wildDog, this.monsters.moleRat, this.monsters.radScorpion]; if(lvl >= 6) pool.push(this.monsters.yaoGuai); }
+        else { pool = [this.monsters.moleRat, this.monsters.radRoach, this.monsters.bloatfly]; if(lvl >= 2) pool.push(this.monsters.raider); if(lvl >= 3) pool.push(this.monsters.wildDog); if(lvl >= 6) pool.push(this.monsters.yaoGuai); } 
         
-        if(lvl >= 8 && Math.random() < 0.1) pool = [this.monsters.deathclaw]; 
+        if(dLvl >= 3 && lvl >= 6 && Math.random() < 0.35) pool = [this.monsters.deathclaw];
+        else if(lvl >= 8 && Math.random() < 0.12) pool = [this.monsters.deathclaw]; 
         pool = pool.filter(m => m && m.name);
         if(pool.length === 0) pool = [this.monsters.radRoach]; 
 

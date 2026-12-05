@@ -45,7 +45,8 @@ window.GameData.monsters = {
             {id:'knife', c: 0.2},
             {id:'pipe_pistol', c: 0.3}, // Waffe -> Zerlegen -> Schrauben
             {id:'junk_metal', c: 0.5},
-            {id:'cloth', c: 0.3}
+            {id:'cloth', c: 0.3},
+            {id:'clipboard', c: 0.35}
         ]
     },
 
@@ -58,9 +59,17 @@ window.GameData.monsters = {
         name: "Wilder Ghul", hp: 80, dmg: 18, xp: [60,90], loot: 5, minLvl: 3,
         drops: [ {id:'radaway', c: 0.15}, {id:'junk_metal', c: 0.4}, {id:'cloth', c: 0.5} ]
     },
+    mirelurk: {
+        name: "Mirelurk", hp: 95, dmg: 20, xp: [75,115], loot: 8, minLvl: 4,
+        drops: [ {id:'meat_lurk', c: 0.8}, {id:'junk_metal', c: 0.4}, {id:'adhesive', c: 0.25} ]
+    },
     radScorpion: {
         name: "Rad-Skorpion", hp: 120, dmg: 25, xp: [100,150], loot: 0, minLvl: 4,
         drops: [ {id:'meat_scorp', c: 0.8}, {id:'poison_gland', c: 0.5} ]
+    },
+    yaoGuai: {
+        name: "Yao Guai", hp: 180, dmg: 32, xp: [160,240], loot: 15, minLvl: 6,
+        drops: [ {id:'meat_yao', c: 0.9}, {id:'hide_yao', c: 0.8}, {id:'bone', c: 0.6} ]
     },
     superMutant: {
         name: "Supermutant", hp: 200, dmg: 30, xp: [150,250], loot: 30, minLvl: 5,

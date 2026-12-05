@@ -14,6 +14,10 @@ window.GameData.recipes = [
     { id: 'craft_ammo_cell', type: 'ammo', out: 'ammo_cell', count: 10, req: { 'circuit': 1, 'nuclear_mat': 1 }, lvl: 5 },
     { id: 'craft_stimpack_simple', type: 'med', out: 'stimpack', count: 1, req: { 'meat_roach': 2, 'junk_metal': 1 }, lvl: 1 },
     { id: 'craft_stimpack', type: 'med', out: 'stimpack', count: 1, req: { 'meat_fly': 1, 'junk_metal': 1, 'adhesive': 1 }, lvl: 2 },
+    { id: 'craft_radaway', type: 'med', out: 'radaway', count: 1, req: { 'acid': 1, 'plastic': 2, 'cloth': 2 }, lvl: 2 },
+    { id: 'craft_gunpowder', type: 'ammo', out: 'gunpowder', count: 2, req: { 'acid': 1, 'bone': 2 }, lvl: 2 },
+    { id: 'craft_super_stimpack', type: 'med', out: 'super_stimpack', count: 1, req: { 'stimpack': 1, 'poison_gland': 1, 'acid': 1 }, lvl: 4 },
+    { id: 'craft_stealth_boy', type: 'med', out: 'stealth_boy', count: 1, req: { 'radio_part': 1, 'circuit': 2, 'adhesive': 2 }, lvl: 5 },
     
     // --- BACKPACK MODDING (TIER SYSTEM) ---
     // Tier 0: Frame (Basis)
@@ -50,9 +54,12 @@ window.GameData.recipes = [
     // --- CAMPING ---
     { id: 'rcp_camp', type: 'tool', out: 'camp_kit', count: 1, req: { 'cloth': 2, 'junk_metal': 2 }, lvl: 1 },
 
-    // --- WEAPONS ---
+    // --- WEAPONS & ARMOR ---
     { id: 'craft_machete', type: 'weapon', out: 'machete', count: 1, req: { 'junk_metal': 10, 'leather': 2, 'adhesive': 2 }, lvl: 2 },
     { id: 'craft_pipe_pistol', type: 'weapon', out: 'pipe_pistol', count: 1, req: { 'junk_metal': 6, 'screws': 2, 'gears': 1 }, lvl: 1 },
+    { id: 'craft_leather_from_hide', type: 'gear', out: 'leather', count: 4, req: { 'hide_yao': 1 }, lvl: 4 },
+    { id: 'craft_combat_armor', type: 'gear', out: 'combat_armor', count: 1, req: { 'titanium': 2, 'leather': 4, 'adhesive': 4, 'cloth': 4 }, lvl: 6 },
+    { id: 'craft_deathclaw_gauntlet', type: 'weapon', out: 'deathclaw_gauntlet', count: 1, req: { 'deathclaw_hand': 1, 'leather': 4, 'adhesive': 3, 'screws': 4 }, lvl: 7 },
     
     // --- COOKING ---
     { id: 'cook_roach', type: 'cooking', out: 'cooked_roach', count: 1, req: { 'meat_roach': 1 }, lvl: 1 },
