@@ -2712,9 +2712,9 @@
           throw new Error("Truppeinladung ungültig.");
         }
         const [a, b] = [uid, guest].sort();
-        const pair = await read(`experimentalFriendPairs/${a}/${b}`);
+        const pairStatus = await read(`experimentalFriendPairs/${a}/${b}/status`);
         assertSameSession(uid, session);
-        if (!pair || pair.status !== "accepted") {
+        if (pairStatus !== "accepted") {
           throw new Error("Trupp nur mit akzeptierten Freunden möglich.");
         }
         const existing = await findMyTeam();
