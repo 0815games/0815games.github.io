@@ -538,6 +538,8 @@
     sessionRef: null,
     sessionListener: null,
     sessionLost: false,
+    serverTimeOffset: 0,
+    SESSION_STALE_MS: 5 * 60 * 1e3,
     pendingSaves: /* @__PURE__ */ new Set(),
     // Für eine spätere sichere Gastwelt: Abschluss und Fehler jedes Cloud-
     // Saves werden bis zu einem nachfolgenden bestätigten Save gemerkt.
@@ -623,25 +625,92 @@
       const roh = e && e.message || String(e);
       return `Anmeldung fehlgeschlagen (${code || "unbekannt"}).`;
     },
-    // Eine Session wird per Transaktion übernommen. Auch verwaiste Sitzungen
-    // werden nur nach Zustimmung ersetzt.
+    serverNow: function() {
+      return Date.now() + (Number.isFinite(this.serverTimeOffset) ? this.serverTimeOffset : 0);
+    },
+    refreshServerTimeOffset: async function() {
+      if (!this.db || typeof this.db.ref !== "function") return this.serverTimeOffset || 0;
+      let timer = null;
+      try {
+        const snap = await Promise.race([
+          this.db.ref(".info/serverTimeOffset").once("value"),
+          new Promise((resolve) => {
+            timer = setTimeout(() => resolve(null), 1500);
+          })
+        ]);
+        const val = snap && typeof snap.val === "function" ? snap.val() : null;
+        if (typeof val === "number" && Number.isFinite(val)) this.serverTimeOffset = val;
+      } catch (_) {
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      return this.serverTimeOffset || 0;
+    },
+    tabSessionKey: function(uid) {
+      return uid ? `pipboy.session.${uid}` : null;
+    },
+    getTabSessionId: function(uid) {
+      try {
+        const key = this.tabSessionKey(uid);
+        return key && typeof sessionStorage !== "undefined" ? sessionStorage.getItem(key) : null;
+      } catch (_) {
+        return null;
+      }
+    },
+    setTabSessionId: function(uid, id) {
+      try {
+        const key = this.tabSessionKey(uid);
+        if (!key || typeof sessionStorage === "undefined") return;
+        if (id) sessionStorage.setItem(key, id);
+        else sessionStorage.removeItem(key);
+      } catch (_) {
+      }
+    },
+    clearTabSessionId: function(uid, expectedId) {
+      try {
+        const key = this.tabSessionKey(uid);
+        if (!key || typeof sessionStorage === "undefined") return;
+        if (!expectedId || sessionStorage.getItem(key) === expectedId) sessionStorage.removeItem(key);
+      } catch (_) {
+      }
+    },
+    formatSessionAge: function(ageMs) {
+      if (!Number.isFinite(ageMs) || ageMs < 6e4) return "gerade eben";
+      const mins = Math.max(1, Math.round(ageMs / 6e4));
+      return `vor ca. ${mins} Min.`;
+    },
+    // Eine Session wird per Transaktion übernommen. Frische Sitzungen eines
+    // anderen Tabs/Geräts fragen nach; verwaiste Sitzungen (>= 5 Min ohne
+    // Heartbeat) und Reloads desselben Tabs (sessionStorage) übernehmen still.
     acquireSession: async function(uid) {
       const ref = this.db.ref("sessions/" + uid);
       const id = this.db.ref().push().key;
+      await this.refreshServerTimeOffset();
       const keepCached = () => {
       };
       ref.on("value", keepCached);
       let result;
       try {
         const initial = (await ref.once("value")).val();
-        const busy = initial && initial.id;
-        if (busy && !await window.PipDialog.confirm({ titel: "SITZUNG AKTIV", text: "Dieser Account ist bereits verbunden. Möchtest du die bestehende Sitzung ersetzen? Noch nicht gespeicherter Fortschritt kann verloren gehen.", bestaetigen: "SITZUNG ERSETZEN", abbrechen: "ABBRECHEN" })) {
+        const ownTabSession = this.getTabSessionId(uid);
+        const isSameTab = Boolean(initial && initial.id && ownTabSession && initial.id === ownTabSession);
+        const lastSeen = initial && typeof initial.lastSeen === "number" && Number.isFinite(initial.lastSeen) ? initial.lastSeen : null;
+        const ageMs = lastSeen !== null ? Math.max(0, this.serverNow() - lastSeen) : Infinity;
+        const isStale = Boolean(initial && initial.id && ageMs >= this.SESSION_STALE_MS);
+        const busy = Boolean(initial && initial.id && !isSameTab && !isStale);
+        if (busy && !await window.PipDialog.confirm({
+          titel: "SITZUNG AKTIV",
+          text: `Dieser Account war ${this.formatSessionAge(ageMs)} bereits auf einem anderen Gerät/Tab verbunden. Möchtest du die bestehende Sitzung ersetzen? Noch nicht gespeicherter Fortschritt kann verloren gehen.`,
+          bestaetigen: "SITZUNG ERSETZEN",
+          abbrechen: "ABBRECHEN"
+        })) {
           throw new Error("Anmeldung abgebrochen. Die bestehende Sitzung bleibt aktiv.");
         }
         const initialId = initial && initial.id || null;
+        const now = this.serverNow();
         result = await ref.transaction((current) => {
           if ((current && current.id || null) !== initialId) return;
-          return { id, lastSeen: Date.now() };
+          return { id, lastSeen: now };
         }, void 0, false);
       } finally {
         ref.off("value", keepCached);
@@ -650,10 +719,13 @@
       this.sessionId = id;
       this.sessionRef = ref;
       this.sessionLost = false;
+      this.setTabSessionId(uid, id);
       this.sessionListener = (snap) => {
         if (!this.sessionId || snap.val() && snap.val().id === this.sessionId) return;
+        const oldId = this.sessionId;
         this.sessionLost = true;
         this.sessionId = null;
+        this.clearTabSessionId(uid, oldId);
         if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
         if (typeof Game !== "undefined" && Game.saveTimer) {
           clearTimeout(Game.saveTimer);
@@ -905,7 +977,7 @@
       if (!this.myId || !this.sessionId || !this.auth.currentUser) return;
       this.db.ref("players").on("value", (snapshot) => {
         if (!this.active) return;
-        const rawData = snapshot.val() || {}, cleanData = {}, now = Date.now();
+        const rawData = snapshot.val() || {}, cleanData = {}, now = this.serverNow();
         for (const pid in rawData) {
           if (pid === this.myId) continue;
           const p = rawData[pid];
@@ -925,8 +997,9 @@
       this.sendHeartbeat();
     },
     disconnect: async function() {
-      const ref = this.sessionRef, id = this.sessionId;
+      const ref = this.sessionRef, id = this.sessionId, uid = this.myId;
       this.sessionId = null;
+      this.clearTabSessionId(uid, id);
       if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
       this.heartbeatInterval = null;
       const listener = this.sessionListener;
@@ -951,11 +1024,12 @@
     sendHeartbeat: function() {
       if (!this.active || !this.myId || !this.sessionId || !this.auth.currentUser) return;
       const id = this.sessionId;
-      this.sessionRef.transaction((current) => current && current.id === id ? { ...current, lastSeen: Date.now() } : void 0, void 0, false).catch((e) => console.error("Session heartbeat:", e));
+      const now = this.serverNow();
+      this.sessionRef.transaction((current) => current && current.id === id ? { ...current, lastSeen: now } : void 0, void 0, false).catch((e) => console.error("Session heartbeat:", e));
       if (typeof Game !== "undefined" && Game.state && !Game.state.isGameOver && Game.state.player && Game.state.sector) {
         this.db.ref("players/" + this.myId).set({
           _session: id,
-          lastSeen: Date.now(),
+          lastSeen: now,
           name: Game.state.playerName || this.myDisplayName,
           x: Game.state.player.x,
           y: Game.state.player.y,

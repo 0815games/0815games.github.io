@@ -1,4 +1,4 @@
-// AFK-Schutz: nach fuenf Minuten Stille ein Fenster, kein stiller Logout.
+// AFK-Schutz: nach 15 Minuten Stille ein Fenster, kein stiller Logout.
 //
 // Vorher rief die update()-Schleife nach 300000 ms direkt `logout()`. Der
 // Spieler landete im Login, ohne zu wissen warum. Diese Tests halten fest,
@@ -30,14 +30,14 @@ function mitAfk({imSpiel = true} = {}) {
   return {dom, w, document: w.document};
 }
 
-test('nach fuenf Minuten kommt ein Fenster, kein Logout', () => {
+test('nach 15 Minuten kommt ein Fenster, kein Logout', () => {
   const {w, document} = mitAfk();
   w.eval('AFK.start();');
   assert.equal(w.eval('AFK.fensterOffen'), false, 'Das Fenster steht sofort offen');
 
-  // Fuenf Minuten Stille
-  w.eval('UI.lastInputTime = Date.now() - 5*60*1000; AFK.pruefen();');
-  assert.equal(w.eval('AFK.fensterOffen'), true, 'Nach fuenf Minuten fehlt das Fenster');
+  // 15 Minuten Stille
+  w.eval('UI.lastInputTime = Date.now() - 15*60*1000; AFK.pruefen();');
+  assert.equal(w.eval('AFK.fensterOffen'), true, 'Nach 15 Minuten fehlt das Fenster');
   assert.equal(w.eval('UI.logoutGrund'), null, 'Es wurde ausgeloggt, statt zu fragen');
 
   const feld = document.getElementById('afk-popup');
@@ -60,7 +60,7 @@ test('nach fuenf Minuten kommt ein Fenster, kein Logout', () => {
 
 test('der Countdown zaehlt herunter und der Balken schrumpft', () => {
   const {w, document} = mitAfk();
-  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 5*60*1000; AFK.pruefen();');
+  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 15*60*1000; AFK.pruefen();');
   const feld = document.getElementById('afk-popup');
   const zaehler = feld.querySelector('[data-afk-zaehler]');
   const balken = feld.querySelector('[data-afk-balken]');
@@ -83,7 +83,7 @@ test('der Countdown zaehlt herunter und der Balken schrumpft', () => {
 
 test('ein Klick holt zurueck und schliesst das Fenster', () => {
   const {w, document} = mitAfk();
-  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 5*60*1000; AFK.pruefen();');
+  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 15*60*1000; AFK.pruefen();');
   const feld = document.getElementById('afk-popup');
   assert.equal(feld.hidden, false);
 
@@ -98,17 +98,24 @@ test('ein Klick holt zurueck und schliesst das Fenster', () => {
 test('erst nach der Nachfrist wird ausgeloggt', () => {
   const {w} = mitAfk();
   w.eval('AFK.start();');
-  // 5:30 - Fenster steht, noch kein Logout. Die Nachfrist laeuft ab hier.
-  w.eval('UI.lastInputTime = Date.now() - (5*60+30)*1000; AFK.pruefen();');
-  assert.equal(w.eval('UI.logoutGrund'), null, 'Nach 5:30 wurde schon ausgeloggt');
+  // 15:30 - Fenster steht, noch kein Logout. Die Nachfrist laeuft ab hier.
+  w.eval('UI.lastInputTime = Date.now() - (15*60+30)*1000; AFK.pruefen();');
+  assert.equal(w.eval('UI.logoutGrund'), null, 'Nach 15:30 wurde schon ausgeloggt');
   assert.equal(w.eval('AFK.fensterOffen'), true);
 
-  // 6:01 - die 30 s Nachfrist sind um
-  w.eval('AFK.fristEnde -= 31000; AFK.pruefen();');
+  // Nach 60 s voller Nachfrist ist abgelaufen -> Logout
+  w.eval('AFK.fristEnde -= 61000; AFK.pruefen();');
   assert.equal(w.eval('UI.logoutGrund'), 'AFK: ZEITÜBERSCHREITUNG',
     `Logout-Grund unerwartet: ${w.eval('UI.logoutGrund')}`);
   // Und das Fenster ist danach zu - ein Logout mit offenem Popup waere Unsinn.
   assert.equal(w.eval('AFK.fensterOffen'), false);
+});
+
+test('nach langer Hintergrundpause erscheint erst das Fenster mit 60s Frist statt sofortigem Logout', () => {
+  const {w} = mitAfk();
+  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 25*60*1000; AFK.pruefen();');
+  assert.equal(w.eval('AFK.fensterOffen'), true, 'Popup muss zuerst erscheinen');
+  assert.equal(w.eval('UI.logoutGrund'), null, 'Kein sofortiger Logout nach Tab-Pause');
 });
 
 test('das Fenster laeuft auch ab, wenn die Nachfrist in einem Zug vergeht', () => {
@@ -116,7 +123,7 @@ test('das Fenster laeuft auch ab, wenn die Nachfrist in einem Zug vergeht', () =
   // Minuten wieder - sie muss trotzdem sofort abmelden, statt noch eine
   // volle Minute herunterzuzaehlen.
   const {w} = mitAfk();
-  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 5*60*1000; AFK.pruefen();');
+  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 15*60*1000; AFK.pruefen();');
   assert.equal(w.eval('AFK.fensterOffen'), true);
   w.eval('AFK.fristEnde = Date.now() - 1; AFK.pruefen();');
   assert.equal(w.eval('UI.logoutGrund'), 'AFK: ZEITÜBERSCHREITUNG');
@@ -124,7 +131,7 @@ test('das Fenster laeuft auch ab, wenn die Nachfrist in einem Zug vergeht', () =
 
 test('auf dem Login-Bildschirm schweigt der Schutz', () => {
   const {w} = mitAfk({imSpiel: false});
-  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 10*60*1000; AFK.pruefen();');
+  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 20*60*1000; AFK.pruefen();');
   assert.equal(w.eval('AFK.fensterOffen'), false, 'Fenster auf dem Login-Bildschirm');
   assert.equal(w.eval('UI.logoutGrund'), null, 'Logout auf dem Login-Bildschirm');
 });
@@ -134,7 +141,7 @@ test('wer den Bildschirm anfasst, ist da - das Fenster geht zu', () => {
   // ui_input.js die AFK-Uhr zurueck, trifft aber nicht den Knopf. Ohne diese
   // Regel bliebe das Fenster stehen und wuerde ihn trotzdem abmelden.
   const {w, document} = mitAfk();
-  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 5*60*1000; AFK.pruefen();');
+  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 15*60*1000; AFK.pruefen();');
   assert.equal(w.eval('AFK.fensterOffen'), true);
   // Ein Tipp irgendwo auf den Bildschirm
   w.eval('UI.lastInputTime = Date.now(); AFK.pruefen();');
@@ -164,7 +171,7 @@ test('solange das Fenster steht, ist der Hintergrund gesperrt', () => {
   // war er nur abgedunkelt - ein Klick auf die Karte bewegte den Spieler unter
   // dem Fenster weg, und ein Screenreader las weiter.
   const {w, document} = mitAfk();
-  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 5*60*1000; AFK.pruefen();');
+  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 15*60*1000; AFK.pruefen();');
   assert.equal(document.body.classList.contains('fenster-offen'), true,
     'Der Hintergrund ist nicht gesperrt');
   const css = readFileSync(join(ROOT, 'shell', 'style.css'), 'utf8');
@@ -182,7 +189,7 @@ test('das Fenster entsperrt nicht, wenn das Update-Fenster noch offen ist', () =
   upd.id = 'update-banner';
   upd.hidden = false;
   document.body.appendChild(upd);
-  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 5*60*1000; AFK.pruefen();');
+  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 15*60*1000; AFK.pruefen();');
   assert.equal(document.body.classList.contains('fenster-offen'), true);
   document.querySelector('[data-afk-bleiben]').click();
   assert.equal(document.body.classList.contains('fenster-offen'), true,
@@ -191,7 +198,7 @@ test('das Fenster entsperrt nicht, wenn das Update-Fenster noch offen ist', () =
 
 test('das Fenster entsteht nur einmal', () => {
   const {w, document} = mitAfk();
-  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 5*60*1000;');
+  w.eval('AFK.start(); UI.lastInputTime = Date.now() - 15*60*1000;');
   for (let i = 0; i < 20; i++) w.eval('AFK.pruefen();');
   assert.equal(document.querySelectorAll('#afk-popup').length, 1,
     'Bei jedem Tick entsteht ein neues Fenster - dann flackert und springt der Fokus');

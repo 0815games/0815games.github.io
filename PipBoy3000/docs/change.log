@@ -82,6 +82,11 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.52 (Verwaiste Sitzungen, Handy-Save & fairer AFK-Schutz, 2026-11-24)
+- [SITZUNG] Verwaiste Sitzungen (`lastSeen` >= 5 Minuten alt, abgeglichen über `.info/serverTimeOffset`) und Reloads im selben Browser-Tab (`sessionStorage`) werden beim Login automatisch übernommen; nur frische fremde Sitzungen zeigen den Bestätigungsdialog mit Altersangabe.
+- [MOBIL] `visibilitychange` (`hidden`) und `pagehide` speichern offene Spielstände sofort (`Game.saveGame(true)`); beim Zurückkehren in den Tab (`visible`) sendet `Network.sendHeartbeat()` direkt ein Lebenszeichen.
+- [AFK] AFK-Grenze auf 15 Minuten angehoben und Mausrad-Scrolling (`wheel`) als Aktivität erfasst; nach langer Hintergrundpause öffnet sich zuerst das 60-Sekunden-Popup `BIST DU NOCH DA?`, statt direkt auszuloggen.
+
 ## v14.0.51 (Koop-Kartenbeitritt, Verlassen & Menü-Layout, 2026-11-24)
 - [KOOP] Gastbeitritt aus dem Freunde-Menü synchronisiert Kartenansicht, Cloud-Save-Flush und Kartenspeicher (`worldData`) vor dem Digest-Abgleich; sichtbare Fehlermeldungen bei Abbruch ergänzt.
 - [KARTE] Touch-Joystick, Tastatur und kompaktes Koop-HUD-Steuerkreuz funktionieren auf der gemeinsamen Karte; `.coop-sector-lab`-Styling und gegenseitige Sektorwechsel-Synchronisation ergänzt; Partner bleibt auch nachts sichtbar.

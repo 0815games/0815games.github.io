@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-function setup(initial = null, confirm = () => true) {
+function setup(initial = null, confirm = () => true, {serverOffset = 0, sessionStore = null} = {}) {
   let session = initial, listener = null, count = 0;
   const writes = [];
   const sessionRef = {
@@ -20,17 +20,24 @@ function setup(initial = null, confirm = () => true) {
   };
   const db = {ref(path) {
     if (!path) return {push: () => ({key: 'session-' + ++count})};
+    if (path === '.info/serverTimeOffset') return {once: async () => ({val: () => serverOffset})};
     if (path.startsWith('sessions/')) return sessionRef;
     return {set: async value => { writes.push([path, value]); }, once: async () => ({val: () => null}), off() {}};
   }};
   const logouts = [];
   const window = {PipDialog: {confirm: async () => confirm()}};
-  const context = vm.createContext({window, console, setTimeout, clearTimeout, setInterval, clearInterval,
+  const storageMap = sessionStore instanceof Map ? sessionStore : new Map();
+  const sessionStorage = {
+    getItem: k => storageMap.has(k) ? storageMap.get(k) : null,
+    setItem: (k, v) => { storageMap.set(k, String(v)); },
+    removeItem: k => { storageMap.delete(k); }
+  };
+  const context = vm.createContext({window, sessionStorage, console, setTimeout, clearTimeout, setInterval, clearInterval,
     UI: {logout: (...args) => logouts.push(args)}, Game: {saveTimer: null}});
   vm.runInContext(readFileSync(new URL('../src/network.js', import.meta.url), 'utf8'), context);
   const network = window.Network;
   Object.assign(network, {db, active: true, myId: 'u', auth: {currentUser: {uid: 'u', email: 'u@example.com'}}});
-  return {network, writes, logouts, context, window, changeSession(value) { session = value; listener?.({val: () => session}); }, getSession: () => session};
+  return {network, writes, logouts, context, window, storageMap, changeSession(value) { session = value; listener?.({val: () => session}); }, getSession: () => session};
 }
 
 test('aktive Sitzung wird ohne Zustimmung nicht ersetzt', async () => {
@@ -75,5 +82,39 @@ test('Sitzungsverlust erhält Dirty-Status, solange Gast-Speicherschutz aktiv is
   t.context.Game.isDirty=true;t.context.Game.saveTimer=setTimeout(()=>{},10000);
   t.changeSession({id:'other',lastSeen:Date.now()});
   assert.equal(t.context.Game.isDirty,true);assert.equal(t.context.Game.saveTimer,null);assert.equal(t.logouts[0][1],true);
+  await t.network.disconnect();
+});
+
+test('verwaiste Sitzung (>= 5 Min ohne Heartbeat) wird ohne Dialog übernommen', async () => {
+  let asked = false;
+  const stale = {id: 'stale-old', lastSeen: Date.now() - (5 * 60 * 1000 + 1000)};
+  const t = setup(stale, () => { asked = true; return false; });
+  await t.network.acquireSession('u');
+  assert.equal(asked, false);
+  assert.notEqual(t.getSession().id, 'stale-old');
+  await t.network.disconnect();
+});
+
+test('Reload desselben Tabs (sessionStorage) übernimmt frische eigene Sitzung ohne Dialog', async () => {
+  let asked = false;
+  const sessionStore = new Map([['pipboy.session.u', 'same-tab-id']]);
+  const existing = {id: 'same-tab-id', lastSeen: Date.now()};
+  const t = setup(existing, () => { asked = true; return false; }, {sessionStore});
+  await t.network.acquireSession('u');
+  assert.equal(asked, false);
+  assert.equal(t.getSession().id, t.network.sessionId);
+  assert.equal(sessionStore.get('pipboy.session.u'), t.network.sessionId);
+  await t.network.disconnect();
+  assert.equal(sessionStore.has('pipboy.session.u'), false);
+});
+
+test('Serverzeit-Offset wird beim Prüfen einer verwaisten Sitzung berücksichtigt', async () => {
+  let asked = false;
+  // Serverzeit ist 10 Min voraus: lastSeen ist "jetzt" lokal, aber laut Server 10 Min alt -> verwaist.
+  const existing = {id: 'offset-old', lastSeen: Date.now()};
+  const t = setup(existing, () => { asked = true; return false; }, {serverOffset: 10 * 60 * 1000});
+  await t.network.acquireSession('u');
+  assert.equal(asked, false);
+  assert.notEqual(t.getSession().id, 'offset-old');
   await t.network.disconnect();
 });

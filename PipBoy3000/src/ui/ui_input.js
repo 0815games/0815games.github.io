@@ -269,7 +269,7 @@ Object.assign(UI, {
             this.els.touchArea.addEventListener('touchcancel', (e) => this.handleTouchEnd(e));
         }
 
-        ['mousemove', 'mousedown', 'touchstart'].forEach(evt => {
+        ['mousemove', 'mousedown', 'touchstart', 'wheel'].forEach(evt => {
             window.addEventListener(evt, (e) => {
                 this.lastInputTime = Date.now();
                 if (this.inputMethod !== 'touch') {
