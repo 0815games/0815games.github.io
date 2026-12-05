@@ -781,8 +781,8 @@
         if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.onSuccess = typeof onSuccess === "function" ? onSuccess : null;
         this.onFail = typeof onFail === "function" ? onFail : null;
-        const int2 = Game.getStat("INT") || 1;
-        const diff = 12 - Math.min(8, int2);
+        const int3 = Game.getStat("INT") || 1;
+        const diff = 12 - Math.min(8, int3);
         const wordList = ["PASS", "FAIL", "DATA", "CODE", "HACK", "BIOS", "BOOT", "USER", "ROOT", "WIFI", "LINK", "NODE", "CORE", "DISK", "FILE", "SAVE", "LOAD", "EXIT"];
         this.words = [];
         while (this.words.length < diff) {
@@ -1034,8 +1034,8 @@
         this.playerInput = [];
         this.showing = false;
         this.activeCell = null;
-        const int2 = Game.getStat("INT") || 1;
-        const len = Math.max(3, 7 - Math.floor(int2 / 3));
+        const int3 = Game.getStat("INT") || 1;
+        const len = Math.max(3, 7 - Math.floor(int3 / 3));
         for (let i = 0; i < len; i++) {
           this.sequence.push(Math.floor(Math.random() * 9));
         }
@@ -1143,8 +1143,8 @@
       throw new Error("Charakter gewechselt oder beendet; Zusammenführung abgebrochen.");
     }
     const result = copy(home);
-    for (const key5 of PERSONAL_FIELDS) {
-      if (Object.hasOwn(guest, key5) && guest[key5] !== void 0) result[key5] = copy(guest[key5]);
+    for (const key6 of PERSONAL_FIELDS) {
+      if (Object.hasOwn(guest, key6) && guest[key6] !== void 0) result[key6] = copy(guest[key6]);
     }
     return result;
   }
@@ -1326,7 +1326,7 @@
       releaseHome: async (proof) => {
         if (token === null || proof !== token || !binding) throw new Error("Ungültige Speicherschutz-Freigabe.");
         const network = window.Network, captured = binding;
-        const stable7 = (value) => JSON.stringify(value, function(key6, item) {
+        const stable7 = (value) => JSON.stringify(value, function(key7, item) {
           if (!item || typeof item !== "object" || Array.isArray(item)) return item;
           return Object.fromEntries(Object.keys(item).sort().map((k) => [k, item[k]]));
         });
@@ -1339,8 +1339,8 @@
         check();
         await network.flushSavesForSlot(captured.home.saveSlot);
         check();
-        const key5 = JSON.stringify([captured.uid, captured.session, String(captured.home.saveSlot)]);
-        const outcome = network.saveOutcomes.get(key5);
+        const key6 = JSON.stringify([captured.uid, captured.session, String(captured.home.saveSlot)]);
+        const outcome = network.saveOutcomes.get(key6);
         if (!outcome || !(outcome.saved > captured.baseRevision) || !captured.confirmed || captured.confirmed.revision !== outcome.started || captured.confirmed.revision !== outcome.saved || stable7(window.Game.state) !== stable7(captured.confirmed.state))
           throw new Error("Aktueller Heimatstand nicht bestätigt.");
         binding = null;
@@ -1355,7 +1355,7 @@
         if (token === null || proof !== token || !binding || !expected || typeof releaseSlot !== "function" || !Number.isInteger(expected.slot) || !/^[a-f0-9]{32}$/.test(expected.lockId) || !/^[a-f0-9]{64}$/.test(expected.digest))
           throw new Error("Slotjournal-Freigabe nicht bereit.");
         const network = window.Network, captured = binding;
-        const stable7 = (value) => JSON.stringify(value, function(key5, item) {
+        const stable7 = (value) => JSON.stringify(value, function(key6, item) {
           return item && typeof item === "object" && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map((k) => [k, item[k]])) : item;
         });
         const check = () => {
@@ -1481,7 +1481,7 @@
     // werden nur nach Zustimmung ersetzt.
     acquireSession: async function(uid) {
       const ref = this.db.ref("sessions/" + uid);
-      const id10 = this.db.ref().push().key;
+      const id7 = this.db.ref().push().key;
       const keepCached = () => {
       };
       ref.on("value", keepCached);
@@ -1495,13 +1495,13 @@
         const initialId = initial && initial.id || null;
         result = await ref.transaction((current) => {
           if ((current && current.id || null) !== initialId) return;
-          return { id: id10, lastSeen: Date.now() };
+          return { id: id7, lastSeen: Date.now() };
         }, void 0, false);
       } finally {
         ref.off("value", keepCached);
       }
       if (!result.committed) throw new Error("Die Sitzung hat sich geändert. Bitte erneut anmelden.");
-      this.sessionId = id10;
+      this.sessionId = id7;
       this.sessionRef = ref;
       this.sessionLost = false;
       this.sessionListener = (snap) => {
@@ -1530,7 +1530,7 @@
         await this.acquireSession(user.uid);
         const snapshot = await this.db.ref("saves/" + user.uid).once("value");
         const saves = snapshot.val() || {};
-        for (const key5 of Object.keys(saves)) if (saves[key5] && saves[key5]._deleted) delete saves[key5];
+        for (const key6 of Object.keys(saves)) if (saves[key6] && saves[key6]._deleted) delete saves[key6];
         return saves;
       } catch (e) {
         if (this.sessionId) await this.disconnect();
@@ -1601,7 +1601,7 @@
       } else if (protection !== void 0) throw new Error("Speicherschutz nicht aktiv.");
       if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId) return;
       const uid = this.myId, session = this.sessionId;
-      const key5 = JSON.stringify([uid, session, String(slotIndex)]);
+      const key6 = JSON.stringify([uid, session, String(slotIndex)]);
       const seq = ++this.saveRevision;
       const slotKey = JSON.stringify([uid, String(slotIndex)]);
       const activity = this.saveSlotActivity.get(slotKey) || { started: 0, sessions: /* @__PURE__ */ new Map(), confirmed: /* @__PURE__ */ new Map() };
@@ -1609,10 +1609,10 @@
       activity.sessions.set(session, seq);
       this.saveSlotActivity.set(slotKey, activity);
       const slotOverlaps = [...this.pendingSaveMeta.values()].some((meta) => meta.slotKey === slotKey);
-      const outcome = this.saveOutcomes.get(key5) || { started: 0, ok: 0, failed: 0 };
+      const outcome = this.saveOutcomes.get(key6) || { started: 0, ok: 0, failed: 0 };
       outcome.started = seq;
-      this.saveOutcomes.set(key5, outcome);
-      const overlapping = [...this.pendingSaveMeta.values()].filter((meta) => meta.key === key5);
+      this.saveOutcomes.set(key6, outcome);
+      const overlapping = [...this.pendingSaveMeta.values()].filter((meta) => meta.key === key6);
       if (overlapping.length) outcome.needsOrderedSaveAfter = seq;
       if (overlapping.some((meta) => meta.kind === "delete")) outcome.needsSaveAfter = seq;
       let saveObj;
@@ -1633,7 +1633,7 @@
         throw e;
       }
       this.pendingSaves.add(operation);
-      this.pendingSaveMeta.set(operation, { key: key5, slotKey, session, seq });
+      this.pendingSaveMeta.set(operation, { key: key6, slotKey, session, seq });
       operation.then(() => {
         outcome.ok = Math.max(outcome.ok, seq);
         outcome.saved = Math.max(outcome.saved || 0, seq);
@@ -1663,8 +1663,8 @@
       if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId)
         throw new Error("Keine aktive Online-Sitzung.");
       const uid = this.myId, session = this.sessionId;
-      const key5 = JSON.stringify([uid, session, String(slotIndex)]);
-      const outcome = this.saveOutcomes.get(key5) || { started: 0, ok: 0, failed: 0 };
+      const key6 = JSON.stringify([uid, session, String(slotIndex)]);
+      const outcome = this.saveOutcomes.get(key6) || { started: 0, ok: 0, failed: 0 };
       const slotKey = JSON.stringify([uid, String(slotIndex)]);
       const activity = this.saveSlotActivity.get(slotKey);
       const slotRevision = activity ? activity.started : 0;
@@ -1676,10 +1676,10 @@
       await Promise.allSettled(pending);
       if (!this.active || this.myId !== uid || this.sessionId !== session || !this.auth.currentUser || this.auth.currentUser.uid !== uid)
         throw new Error("Sitzung während des Speicherns geändert.");
-      if ((this.saveOutcomes.get(key5) || outcome).started !== revision || (this.saveSlotActivity.get(slotKey)?.started || 0) !== slotRevision)
+      if ((this.saveOutcomes.get(key6) || outcome).started !== revision || (this.saveSlotActivity.get(slotKey)?.started || 0) !== slotRevision)
         throw new Error("Während der Speicherprüfung wurde erneut gespeichert.");
       if (activity) {
-        const foreign = Math.max(0, ...[...activity.sessions].filter(([id10]) => id10 !== session).map(([, seq]) => seq));
+        const foreign = Math.max(0, ...[...activity.sessions].filter(([id7]) => id7 !== session).map(([, seq]) => seq));
         if (foreign && (activity.confirmed.get(session) || 0) <= foreign)
           throw new Error("Slotvorgang einer anderen Sitzung benötigt einen späteren bestätigten Save.");
       }
@@ -1699,17 +1699,17 @@
         return Promise.reject(new Error("Keine aktive Sitzung"));
       const uid = this.myId, session = this.sessionId;
       const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
-      const key5 = JSON.stringify([uid, session, String(slotIndex)]);
+      const key6 = JSON.stringify([uid, session, String(slotIndex)]);
       const seq = ++this.saveRevision;
       const slotKey = JSON.stringify([uid, String(slotIndex)]);
       const activity = this.saveSlotActivity.get(slotKey) || { started: 0, sessions: /* @__PURE__ */ new Map(), confirmed: /* @__PURE__ */ new Map() };
       activity.started = seq;
       activity.sessions.set(session, seq);
       this.saveSlotActivity.set(slotKey, activity);
-      const outcome = this.saveOutcomes.get(key5) || { started: 0, ok: 0, failed: 0 };
+      const outcome = this.saveOutcomes.get(key6) || { started: 0, ok: 0, failed: 0 };
       outcome.started = seq;
       outcome.needsSaveAfter = seq;
-      this.saveOutcomes.set(key5, outcome);
+      this.saveOutcomes.set(key6, outcome);
       const operation = (async () => {
         const ref = this.db.ref(`saves/${uid}/${slotIndex}`);
         const save = (await ref.once("value")).val();
@@ -1730,7 +1730,7 @@
         }
       })();
       this.pendingSaves.add(operation);
-      this.pendingSaveMeta.set(operation, { key: key5, slotKey, session, seq, kind: "delete" });
+      this.pendingSaveMeta.set(operation, { key: key6, slotKey, session, seq, kind: "delete" });
       operation.then(() => {
         outcome.ok = Math.max(outcome.ok, seq);
       }, () => {
@@ -1779,7 +1779,7 @@
       this.sendHeartbeat();
     },
     disconnect: async function() {
-      const ref = this.sessionRef, id10 = this.sessionId;
+      const ref = this.sessionRef, id7 = this.sessionId;
       this.sessionId = null;
       if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
       this.heartbeatInterval = null;
@@ -1787,11 +1787,11 @@
       this.sessionRef = null;
       this.sessionListener = null;
       if (this.db) this.db.ref("players").off();
-      if (id10 && ref) {
+      if (id7 && ref) {
         await Promise.race([Promise.allSettled([...this.pendingSaves]), new Promise((resolve) => setTimeout(resolve, 3e3))]);
         try {
           await Promise.race([
-            ref.transaction((current) => current && current.id === id10 ? null : void 0, void 0, false),
+            ref.transaction((current) => current && current.id === id7 ? null : void 0, void 0, false),
             new Promise((resolve) => setTimeout(resolve, 3e3))
           ]);
         } catch (e) {
@@ -1804,11 +1804,11 @@
     },
     sendHeartbeat: function() {
       if (!this.active || !this.myId || !this.sessionId || !this.auth.currentUser) return;
-      const id10 = this.sessionId;
-      this.sessionRef.transaction((current) => current && current.id === id10 ? { ...current, lastSeen: Date.now() } : void 0, void 0, false).catch((e) => console.error("Session heartbeat:", e));
+      const id7 = this.sessionId;
+      this.sessionRef.transaction((current) => current && current.id === id7 ? { ...current, lastSeen: Date.now() } : void 0, void 0, false).catch((e) => console.error("Session heartbeat:", e));
       if (typeof Game !== "undefined" && Game.state && !Game.state.isGameOver && Game.state.player && Game.state.sector) {
         this.db.ref("players/" + this.myId).set({
-          _session: id10,
+          _session: id7,
           lastSeen: Date.now(),
           name: Game.state.playerName || this.myDisplayName,
           x: Game.state.player.x,
@@ -1841,12 +1841,12 @@
     return normalized;
   }
   async function resolveNameClaims(name, claims, verify) {
-    const key5 = normalizeCharacterName(name);
+    const key6 = normalizeCharacterName(name);
     if (!Array.isArray(claims) || typeof verify !== "function" || claims.length > 50)
       throw new Error("Namensverzeichnis nicht sicher prüfbar.");
     const owners = /* @__PURE__ */ new Set();
     for (const claim of claims) {
-      if (!claim || typeof claim.uid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(claim.uid) || !Number.isInteger(claim.slot) || claim.slot < 0 || claim.slot > 4 || normalizeCharacterName(claim.name) !== key5)
+      if (!claim || typeof claim.uid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(claim.uid) || !Number.isInteger(claim.slot) || claim.slot < 0 || claim.slot > 4 || normalizeCharacterName(claim.name) !== key6)
         throw new Error("Namensverzeichnis enthält ungültige Einträge.");
       let valid2;
       try {
@@ -1902,11 +1902,11 @@
       if (!Network.active || Network.myId !== uid || Network.sessionId !== session || !Network.auth || !Network.auth.currentUser || Network.auth.currentUser.uid !== uid)
         throw new Error("Sitzung geändert.");
       if (phase === "disabled") return;
-      const key5 = normalizeCharacterName(name);
+      const key6 = normalizeCharacterName(name);
       await Network.db.ref(`experimentalSocialNameBindings/${uid}/${slot}`).set(name);
       if (!Network.active || Network.myId !== uid || Network.sessionId !== session || !Network.auth || !Network.auth.currentUser || Network.auth.currentUser.uid !== uid)
         throw new Error("Sitzung geändert.");
-      await Network.db.ref(`experimentalFoldedNames/${key5}/${uid}/${slot}`).set(name);
+      await Network.db.ref(`experimentalFoldedNames/${key6}/${uid}/${slot}`).set(name);
     },
     aktiviereName: async function() {
       const ctx = this.zugang(), name = this.namePruefen(ctx.state.playerName);
@@ -1978,25 +1978,25 @@
     // meldet Fehler und versucht es erneut; Saves bleiben davon unabhängig.
     automatischRegistrieren: async function() {
       const ctx = this.zugang();
-      const key5 = JSON.stringify([ctx.uid, ctx.session, String(ctx.state.saveSlot), ctx.state.playerName]);
-      if (this._autoNameKey === key5) return;
-      if (this._autoNamePending && this._autoNamePending.key === key5) {
+      const key6 = JSON.stringify([ctx.uid, ctx.session, String(ctx.state.saveSlot), ctx.state.playerName]);
+      if (this._autoNameKey === key6) return;
+      if (this._autoNamePending && this._autoNamePending.key === key6) {
         try {
           await this._autoNamePending.promise;
         } catch (_) {
         }
         this.nochAktiv(ctx);
-        if (this._autoNameKey === key5) return;
-        if (JSON.stringify([ctx.uid, ctx.session, String(ctx.state.saveSlot), ctx.state.playerName]) !== key5) return;
+        if (this._autoNameKey === key6) return;
+        if (JSON.stringify([ctx.uid, ctx.session, String(ctx.state.saveSlot), ctx.state.playerName]) !== key6) return;
         return this.automatischRegistrieren();
       }
       const promise = this.aktiviereName();
-      this._autoNamePending = { key: key5, promise };
+      this._autoNamePending = { key: key6, promise };
       try {
         await promise;
         this.nochAktiv(ctx);
-        if (JSON.stringify([ctx.uid, ctx.session, String(ctx.state.saveSlot), ctx.state.playerName]) === key5)
-          this._autoNameKey = key5;
+        if (JSON.stringify([ctx.uid, ctx.session, String(ctx.state.saveSlot), ctx.state.playerName]) === key6)
+          this._autoNameKey = key6;
       } finally {
         if (this._autoNamePending && this._autoNamePending.promise === promise) this._autoNamePending = null;
       }
@@ -2010,8 +2010,8 @@
       if (phase !== "ready") {
         uid = (await Network.db.ref(`experimentalSocialNames/${name}/uid`).once("value")).val();
       } else {
-        const key5 = normalizeCharacterName(name);
-        const raw = (await Network.db.ref(`experimentalFoldedNames/${key5}`).once("value")).val();
+        const key6 = normalizeCharacterName(name);
+        const raw = (await Network.db.ref(`experimentalFoldedNames/${key6}`).once("value")).val();
         this.nochAktiv(ctx);
         if (raw !== null && (typeof raw !== "object" || Array.isArray(raw))) throw new Error("Namensverzeichnis enthält ungültige Einträge.");
         const claims = [];
@@ -2029,7 +2029,7 @@
           return actual === claim.name;
         });
         const selected = claims.find((claim) => claim.uid === uid);
-        if (selected) proof = { lookupKey: key5, lookupSlot: String(selected.slot), lookupName: selected.name };
+        if (selected) proof = { lookupKey: key6, lookupSlot: String(selected.slot), lookupName: selected.name };
       }
       this.nochAktiv(ctx);
       if (!uid) throw new Error("Kein registrierter Charakter mit diesem Namen gefunden.");
@@ -2120,7 +2120,7 @@
       const ctx = this.zugang();
       if (uid !== ctx.uid) this.paar(ctx.uid, uid);
       const path = `experimentalTeamLeases/${uid}`;
-      const read = async (key5) => (await Network.db.ref(`${path}/${key5}`).once("value")).val();
+      const read = async (key6) => (await Network.db.ref(`${path}/${key6}`).once("value")).val();
       const [state, until] = await Promise.all(["state", "until"].map(read));
       this.nochAktiv(ctx);
       if (state !== "held" || !Number.isFinite(until) || until <= now) return { state: "free" };
@@ -2166,9 +2166,9 @@
     truppVerlassen: async function(expectedPeer) {
       const ctx = this.zugang(), path = `experimentalTeamLeases/${ctx.uid}`;
       const keys = ["peer", "state", "until"];
-      const parts = await Promise.all(keys.map((k) => Network.db.ref(`${path}/${k}`).once("value")));
+      const parts2 = await Promise.all(keys.map((k) => Network.db.ref(`${path}/${k}`).once("value")));
       this.nochAktiv(ctx);
-      const [peer, state, until] = parts.map((p) => p.val());
+      const [peer, state, until] = parts2.map((p) => p.val());
       if (state !== "held") {
         this._teamReservation = null;
         return;
@@ -2273,136 +2273,1141 @@
     }
   };
 
-  // src/multiplayer/team-http-client.mjs
-  async function boundedText(response, limit2, check) {
-    const length = response.headers?.get?.("content-length");
-    if (length !== null && length !== void 0 && /^\d+$/.test(length) && Number(length) > limit2) throw new Error("Truppantwort ungültig.");
-    if (response.body && typeof response.body.getReader === "function") {
-      const reader = response.body.getReader(), decoder = new TextDecoder("utf-8", { fatal: true });
-      let size = 0, text2 = "";
-      try {
-        while (true) {
-          const chunk = await reader.read();
-          check();
-          if (chunk.done) break;
-          if (!(chunk.value instanceof Uint8Array)) throw Error("Truppantwort ungültig.");
-          size += chunk.value.byteLength;
-          if (size > limit2) throw Error("Truppantwort ungültig.");
-          text2 += decoder.decode(chunk.value, { stream: true });
-        }
-        text2 += decoder.decode();
-        return text2;
-      } catch (error) {
-        try {
-          Promise.resolve(reader.cancel()).catch(() => {
-          });
-        } catch (_) {
-        }
-        throw error;
-      } finally {
-        try {
-          reader.releaseLock();
-        } catch (_) {
-        }
-      }
-    }
-    const text = await response.text();
-    check();
-    if (typeof text !== "string" || new TextEncoder().encode(text).byteLength > limit2) throw Error("Truppantwort ungültig.");
-    return text;
+  // src/multiplayer/shared-combat-engine.mjs
+  var obj = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+  var int = (x, min, max) => Number.isSafeInteger(x) && x >= min && x <= max;
+  var key = (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !["__proto__", "prototype", "constructor"].includes(x);
+  var copy2 = (x) => JSON.parse(JSON.stringify(x));
+  var parts = [{ hit: 0.6, dmg: 2 }, { hit: 1, dmg: 1 }, { hit: 1.3, dmg: 0.8 }];
+  var random = (fn) => {
+    const value = fn();
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value >= 1) throw Error("Zufallswert ungültig.");
+    return value;
+  };
+  function validatePlayer(p) {
+    if (!obj(p) || !key(p.uid) || !int(p.hp, 1, 1e5) || !int(p.maxHp, p.hp, 1e5) || !int(p.str, 0, 100) || !int(p.per, 0, 100) || !int(p.agi, 0, 100) || !int(p.armor, 0, 1e5) || !int(p.damage, 1, 1e5) || typeof p.ranged !== "boolean" || !int(p.ammo, 0, 1e6) || !int(p.ammoCost, 0, 1e3) || !int(p.stimpacks, 0, 1e5) || !int(p.heal, 1, 1e5) || !int(p.crit, 0, 100) || !int(p.weaponPerk, 0, 10)) throw Error("Kampfprofil ungültig.");
+    if (p.ranged && p.ammoCost < 1) throw Error("Munitionsprofil ungültig.");
   }
-  function createTeamHttpClient({ network, identity, fetcher = globalThis.fetch }) {
-    if (!network || !identity || typeof identity.check !== "function" || typeof fetcher !== "function")
-      throw new Error("Truppverbindung unvollständig.");
-    async function call(kind, payload) {
-      identity.check();
-      const binding = typeof identity.capture === "function" ? identity.capture() : null;
-      if (binding !== null && typeof binding !== "function") throw new Error("Truppbindung ungültig.");
-      const user = network.auth?.currentUser, session = network.sessionId;
-      if (!user || typeof user.getIdToken !== "function" || typeof session !== "string" || !session) throw new Error("Trupp-Anmeldung fehlt.");
-      const check = () => {
-        identity.check();
-        if (binding) binding();
-        if (network.auth?.currentUser !== user || network.sessionId !== session) throw new Error("Sitzung geändert.");
-      };
-      const token = await user.getIdToken();
-      check();
-      if (typeof token !== "string" || !token || token.length > 16384 || /\s/.test(token)) throw new Error("Trupp-Anmeldung fehlt.");
-      const response = await fetcher("/api/coop/team", {
-        method: "POST",
-        headers: { "content-type": "application/json", "authorization": `Bearer ${token}` },
-        body: JSON.stringify({ kind, session, ...payload }),
-        credentials: "omit",
-        cache: "no-store",
-        redirect: "error"
-      });
-      check();
-      if (!response || !response.ok || typeof response.text !== "function") throw new Error("Truppantwort unbestätigt.");
-      const text = await boundedText(response, kind === "slot-read" ? 1024 * 1024 + 8192 : 8192, check);
-      check();
-      let result;
-      try {
-        result = JSON.parse(text);
-      } catch {
-        throw new Error("Truppantwort ungültig.");
-      }
-      if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("Truppantwort ungültig.");
-      return result;
+  function validateEnemy(enemy) {
+    if (!obj(enemy) || !key(enemy.id) || typeof enemy.name !== "string" || !enemy.name || enemy.name.length > 120 || !int(enemy.hp, 1, 1e6) || !int(enemy.dmg, 0, 1e5) || !(int(enemy.xp, 0, 1e6) || Array.isArray(enemy.xp) && enemy.xp.length === 2 && int(enemy.xp[0], 0, 1e6) && int(enemy.xp[1], enemy.xp[0], 1e6)) || !int(enemy.loot, 0, 1e6) || !Array.isArray(enemy.drops) || enemy.drops.length > 100) throw Error("Gegnerprofil ungültig.");
+    for (const d of enemy.drops) if (!obj(d) || !key(d.id) || typeof d.c !== "number" || !Number.isFinite(d.c) || d.c < 0 || d.c > 1) throw Error("Dropliste ungültig.");
+  }
+  function rewards(enemy, players, rng, lootPolicy) {
+    const xp = Array.isArray(enemy.xp) ? enemy.xp[0] + Math.floor(random(rng) * (enemy.xp[1] - enemy.xp[0])) : enemy.xp;
+    let caps = enemy.loot ? 1 + Math.floor(random(rng) * enemy.loot) : 0;
+    for (const d of enemy.drops) if (d.id === "caps" && random(rng) < d.c) caps++;
+    const individual = {};
+    for (const p of players) {
+      individual[p.uid] = [];
+      for (const d of enemy.drops) if (d.id !== "caps" && random(rng) < d.c) individual[p.uid].push(lootPolicy ? lootPolicy.roll(d.id, () => random(rng)) : d.id);
     }
-    const command = (kind, c) => {
-      if (!c || typeof c !== "object") throw new Error("Truppbefehl fehlt.");
-      return call(kind, { operationId: c.operationId, action: c.action, input: c.input });
+    return { xp, caps, items: individual };
+  }
+  function startSharedCombat({ id: id7, teamId, sectorX, sectorY, enemy, players }) {
+    if (!key(id7) || !key(teamId) || !int(sectorX, 0, 9) || !int(sectorY, 0, 9) || !Array.isArray(players) || players.length !== 2) throw Error("Kampfstart ungültig.");
+    validateEnemy(enemy);
+    for (const player of players) validatePlayer(player);
+    if (players[0].uid === players[1].uid) throw Error("Zwei Accounts erforderlich.");
+    return {
+      version: 1,
+      id: id7,
+      teamId,
+      sectorX,
+      sectorY,
+      status: "active",
+      revision: 0,
+      turn: 0,
+      round: 1,
+      enemy: { ...copy2(enemy), maxHp: enemy.hp },
+      players: copy2(players),
+      reward: null,
+      lastEvent: { type: "start" }
+    };
+  }
+  function advanceSharedCombat(state, { uid, revision, action, part }, rng, lootPolicy) {
+    if (lootPolicy !== void 0 && (!obj(lootPolicy) || typeof lootPolicy.roll !== "function")) throw Error("Beutepolitik ungültig.");
+    if (!obj(state) || state.version !== 1 || state.status !== "active" || !Array.isArray(state.players) || state.players.length !== 2 || !int(state.turn, 0, 1) || !int(state.revision, 0, Number.MAX_SAFE_INTEGER - 1) || !int(state.round, 1, 1e6) || !obj(state.enemy) || !key(uid) || typeof rng !== "function" || revision !== state.revision || state.players[state.turn]?.uid !== uid) throw Error("Kampfzug nicht aktuell.");
+    if (!["attack", "heal", "flee"].includes(action) || action === "attack" && !int(part, 0, 2) || action !== "attack" && part !== void 0) throw Error("Kampfaktion ungültig.");
+    const next = copy2(state), player = next.players[next.turn];
+    let event;
+    if (action === "flee") {
+      if (random(rng) < 0.5) {
+        next.status = "fled";
+        event = { type: "fled", uid };
+      } else event = { type: "flee-failed", uid };
+    } else if (action === "heal") {
+      if (player.stimpacks < 1 || player.hp >= player.maxHp) throw Error("Heilung nicht möglich.");
+      player.stimpacks--;
+      const healed = Math.min(player.heal, player.maxHp - player.hp);
+      player.hp += healed;
+      event = { type: "heal", uid, healed };
+    } else {
+      if (player.ranged && player.ammo < player.ammoCost) throw Error("Munition fehlt.");
+      if (player.ranged) player.ammo -= player.ammoCost;
+      const hitChance = Math.min(95, Math.floor((50 + player.per * 5) * parts[part].hit + (player.ranged ? 0 : 20)));
+      if (random(rng) * 100 <= hitChance) {
+        let damage = player.damage + (player.ranged ? 0 : Math.floor(player.str / 2));
+        damage = Math.floor(damage * (1 + player.weaponPerk * 0.1));
+        damage *= parts[part].dmg;
+        const crit = random(rng) * 100 <= player.crit;
+        if (crit) damage *= 2;
+        damage = Math.max(0, Math.floor(damage));
+        next.enemy.hp = Math.max(0, next.enemy.hp - damage);
+        event = { type: "hit", uid, part, damage, crit };
+        if (next.enemy.hp === 0) {
+          next.status = "won";
+          next.reward = rewards(next.enemy, next.players, rng, lootPolicy);
+        }
+      } else event = { type: "miss", uid, part };
+    }
+    next.revision++;
+    next.lastEvent = event;
+    if (next.status === "active") {
+      if (next.turn === 0) next.turn = 1;
+      else {
+        const targetIndex = Math.floor(random(rng) * 2), target = next.players[targetIndex], chance = 85 - target.agi * 3;
+        let damage = 0;
+        if (random(rng) * 100 <= chance) {
+          damage = Math.max(1, next.enemy.dmg - Math.floor(target.armor / 2));
+          target.hp = Math.max(0, target.hp - damage);
+        }
+        next.lastEvent = { type: "enemy", after: event, target: target.uid, damage };
+        if (target.hp === 0) next.status = "down";
+        else {
+          next.turn = 0;
+          next.round++;
+        }
+      }
+    }
+    return next;
+  }
+
+  // src/multiplayer/slot-snapshot-fingerprint.mjs
+  var object = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+  function canonical(value, depth = 0, stats = { nodes: 0 }) {
+    if (++stats.nodes > 1e5 || depth > 64) throw Error("Heimatstand zu komplex.");
+    if (value === null || typeof value === "boolean" || typeof value === "string") return JSON.stringify(value);
+    if (typeof value === "number" && Number.isFinite(value)) return JSON.stringify(value);
+    if (Array.isArray(value)) return "[" + value.map((item) => canonical(item, depth + 1, stats)).join(",") + "]";
+    if (!object(value) || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) throw Error("Heimatstand ungültig.");
+    return "{" + Object.keys(value).sort().map((k) => {
+      if (!k || /[.#$\[\]\x00-\x1f\x7f]/.test(k) || ["__proto__", "prototype", "constructor"].includes(k)) throw Error("Heimatschlüssel ungültig.");
+      return JSON.stringify(k) + ":" + canonical(value[k], depth + 1, stats);
+    }).join(",") + "}";
+  }
+  function canonicalSlotSnapshotJson(save) {
+    if (!object(save) || typeof save.playerName !== "string" || !save.playerName || save.playerName.length > 80 || save._deleted === true || save.isGameOver === true)
+      throw Error("Heimatcharakter ungültig.");
+    return canonical(save);
+  }
+  async function fingerprintSlotSnapshotWeb(save, crypto = globalThis.crypto) {
+    if (!crypto?.subtle || typeof crypto.subtle.digest !== "function" || typeof TextEncoder === "undefined") throw Error("Heimatdigest nicht verfügbar.");
+    const bytes = new TextEncoder().encode(canonicalSlotSnapshotJson(save));
+    if (bytes.length > 1024 * 1024) throw Error("Heimatstand zu groß.");
+    const result = await crypto.subtle.digest("SHA-256", bytes);
+    return [...new Uint8Array(result)].map((n) => n.toString(16).padStart(2, "0")).join("");
+  }
+
+  // src/multiplayer/shared-combat-loot.mjs
+  var obj2 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+  var key2 = (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !["__proto__", "constructor", "prototype"].includes(x);
+  var clone = (x) => JSON.parse(JSON.stringify(x));
+  var finite = (n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100;
+  function createCombatLootPolicy({ itemDefs, prefixes, chances }) {
+    if (!obj2(itemDefs) || !obj2(prefixes) || !Array.isArray(chances) || chances.length > 100) throw Error("Beutetabellen ungültig.");
+    const items = clone(itemDefs), defs = clone(prefixes), rolls = clone(chances);
+    let last = 0;
+    for (const c of rolls) {
+      const p = defs[c?.key];
+      if (!obj2(c) || !key2(c.key) || !finite(c.bis) || c.bis <= last || c.bis > 1 || !obj2(p) || typeof p.name !== "string" || !p.name || p.name.length > 120 || !finite(p.dmgMult) || !finite(p.valMult) || typeof p.color !== "string" || p.color.length > 120 || p.effect !== void 0 && typeof p.effect !== "string" || p.bonus !== void 0 && (!obj2(p.bonus) || Object.entries(p.bonus).some(([k, v]) => !key2(k) || !finite(v)))) throw Error("Präfixtabelle ungültig.");
+      last = c.bis;
+    }
+    const definition = (id7) => {
+      const d = Object.hasOwn(items, id7) ? items[id7] : null;
+      if (!key2(id7) || id7 === "caps" || !obj2(d) || typeof d.type !== "string" || typeof d.name !== "string" || !d.name || d.name.length > 120) throw Error("Beute unbekannt.");
+      return d;
+    };
+    const special = (id7, prefix) => {
+      const d = definition(id7), p = Object.hasOwn(defs, prefix) ? defs[prefix] : null;
+      if (d.type !== "weapon" || !p || !rolls.some((c) => c.key === prefix)) throw Error("Präfix ungültig.");
+      return { id: id7, count: 1, props: {
+        prefix,
+        name: `${p.name} ${d.name}`,
+        dmgMult: p.dmgMult || 1,
+        valMult: p.valMult || 1,
+        bonus: p.bonus || null,
+        effect: p.effect || null,
+        color: p.color
+      } };
     };
     return Object.freeze({
-      send: (c) => command("command", c),
-      lookup: (c) => command("inspect", c),
-      resolve: (c) => command("resolve", c),
-      readActive: (id10) => call("status", { id: id10 }),
-      findMyTeam: () => call("my-team", {}),
-      // Ausschließlich isolierter Emulator-Speicher, nicht der echte Savepfad.
-      readLabSave: (slot) => call("save-read", { slot }),
-      writeLabSave: (operationId, input) => call("save-write", { operationId, input }),
-      inspectLabSave: (operationId, input) => call("save-inspect", { operationId, input }),
-      resolveLabSave: (operationId, input) => call("save-resolve", { operationId, input }),
-      // Nur Loopback-/Emulator-Labor. Dies sind keine produktiven Savepfade.
-      readLabSlot: (input) => call("slot-read", { input }),
-      acquireLabSlot: (operationId, input) => call("slot-acquire", { operationId, input }),
-      writeLabSlot: (operationId, input) => call("slot-write", { operationId, input }),
-      resolveLabSlot: (operationId, input) => call("slot-resolve", { operationId, input }),
-      releaseLabSlot: (operationId, input) => call("slot-release", { operationId, input }),
-      promoteLabSlot: (operationId, input) => call("slot-promote", { operationId, input }),
-      resolveLabSlotPromotion: (operationId, input) => call("slot-promote-resolve", { operationId, input }),
-      commitLabSlot: (operationId, input) => call("slot-commit", { operationId, input }),
-      adoptLabSlot: (operationId, input) => call("slot-adopt", { operationId, input }),
-      recoverLabSlotBoundary: (operationId, input) => call("slot-boundary", { operationId, input }),
-      // Experimenteller Kampf – nur an einen Emulator mit bereitgestellter
-      // Autorität binden, keinesfalls freier Zugriff auf echte Spielstände.
-      startLabCombat: (operationId, input) => call("combat-start", { operationId, input }),
-      actLabCombat: (operationId, input) => call("combat-act", { operationId, input }),
-      readLabCombat: (id10) => call("combat-read", { id: id10 }),
-      resolveLabCombat: (operationId, commandKind, input) => call("combat-resolve", { operationId, commandKind, input }),
-      settleLabCombat: (input) => call("combat-settle", { input }),
-      settleLabCombatOutcome: (input) => call("combat-settle-outcome", { input }),
-      async reservePosition(id10) {
-        const value = await call("position-reserve", { id: id10 });
-        if (!Number.isSafeInteger(value.sequence) || value.sequence < 1 || Object.keys(value).join(",") !== "sequence")
-          throw new Error("Positionsfolge nicht bestätigt.");
-        return value.sequence;
+      roll(id7, rng) {
+        const d = definition(id7);
+        if (d.type !== "weapon") return id7;
+        if (typeof rng !== "function") throw Error("Zufall fehlt.");
+        const value = rng();
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value >= 1) throw Error("Zufallswert ungültig.");
+        const result = rolls.find((c) => value < c.bis);
+        return result ? special(id7, result.key) : id7;
       },
-      publishPosition: (input) => call("position-publish", { input }),
-      publishSector: (input) => call("sector-publish", { input }),
-      async readSector(id10) {
-        const value = await call("sector-read", { id: id10 });
-        if (Object.keys(value).join(",") !== "sector" || value.sector !== null && (!value.sector || typeof value.sector !== "object" || Array.isArray(value.sector)))
-          throw new Error("Sektorantwort ungültig.");
-        return value.sector;
-      },
-      async readPosition(id10) {
-        const value = await call("position-read", { id: id10 });
-        if (Object.keys(value).join(",") !== "position" || value.position !== null && (!value.position || typeof value.position !== "object" || Array.isArray(value.position)))
-          throw new Error("Positionsantwort ungültig.");
-        return value.position;
+      verify(item) {
+        if (!obj2(item) || !key2(item.id) || !obj2(item.props) || !key2(item.props.prefix)) throw Error("Besondere Beute ungültig.");
+        const expected = special(item.id, item.props.prefix);
+        if (JSON.stringify(item) !== JSON.stringify(expected)) throw Error("Besondere Beute ungültig.");
+        return clone(expected);
       }
+    });
+  }
+
+  // src/multiplayer/firebase-coop-client.mjs
+  var KEY_RE = /^[A-Za-z0-9_-]{1,128}$/;
+  var HEX_ID = /^[a-f0-9]{32}$/;
+  var HEX_HASH = /^[a-f0-9]{64}$/;
+  var BIOMES = /* @__PURE__ */ new Set(["wasteland", "forest", "swamp", "desert", "mountain", "city", "jungle"]);
+  var isObj = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+  var isKey = (x) => typeof x === "string" && KEY_RE.test(x) && !["__proto__", "prototype", "constructor"].includes(x);
+  var copy3 = (x) => x === void 0 || x === null ? null : JSON.parse(JSON.stringify(x));
+  var coord = (x, max = 10) => Number.isInteger(x) && x >= 0 && x < max;
+  var exact = (x, fields3) => isObj(x) && Object.keys(x).sort().join(",") === fields3.split(",").sort().join(",");
+  var TEAM_LEASE_MS = 60 * 60 * 1e3;
+  var POS_TTL_MS = 1e4;
+  var SECTOR_TTL_MS = 25e3;
+  function countItem(inventory, itemId) {
+    if (!Array.isArray(inventory)) return 0;
+    return inventory.reduce((sum, item) => sum + (item?.id === itemId && Number.isSafeInteger(item.count) && item.count > 0 ? item.count : 0), 0);
+  }
+  function buildPlayerCombatProfile(uid, save, items = {}) {
+    const inv = Array.isArray(save?.inventory) ? save.inventory : [];
+    const maxHp = Math.max(1, Math.min(1e5, Number.isSafeInteger(save?.maxHp) ? save.maxHp : 50));
+    const hp = Math.max(1, Math.min(maxHp, Number.isSafeInteger(save?.hp) ? save.hp : maxHp));
+    const stats = isObj(save?.stats) ? save.stats : {};
+    const stat = (k, def2 = 5) => Math.max(0, Math.min(100, Number.isSafeInteger(stats[k]) ? stats[k] : def2));
+    const weapon = isObj(save?.equip?.weapon) ? save.equip.weapon : null;
+    const def = weapon?.id && Object.hasOwn(items, weapon.id) ? items[weapon.id] : null;
+    const str = stat("STR", 5);
+    const per = stat("PER", 5);
+    const agi = stat("AGI", 5);
+    const lck = stat("LUC", 5);
+    let damage = weapon && Number.isFinite(weapon.dmg) ? weapon.dmg : weapon && Number.isFinite(weapon.baseDmg) ? weapon.baseDmg : def && Number.isFinite(def.dmg) ? def.dmg : 6;
+    const mult = weapon?.props && Number.isFinite(weapon.props.dmgMult) ? weapon.props.dmgMult : 1;
+    const ranged = !!(weapon?.ammoType || def?.ammoType);
+    const ammoId = weapon?.ammoType || def?.ammoType || "ammo";
+    const ammoCost = ranged ? Math.max(1, Math.min(100, Number.isSafeInteger(weapon?.ammoCost || def?.ammoCost) ? weapon?.ammoCost || def?.ammoCost : 1)) : 0;
+    if (!ranged) damage += Math.max(0, Math.floor(str / 2));
+    damage = Math.max(1, Math.min(1e5, Math.floor(damage * mult)));
+    const bodyArmor = Number.isSafeInteger(save?.equip?.body?.armor) ? save.equip.body.armor : 0;
+    const headArmor = Number.isSafeInteger(save?.equip?.head?.armor) ? save.equip.head.armor : 0;
+    const armor = Math.max(0, Math.min(1e5, bodyArmor + headArmor));
+    const stimpacks = Math.min(1e5, countItem(inv, "stimpack"));
+    const ammo = ranged ? Math.min(1e6, countItem(inv, ammoId)) : 0;
+    const heal = Math.max(1, Math.min(1e5, 15 + stat("END", 5)));
+    const crit = Math.max(0, Math.min(100, 5 + lck));
+    return { uid, hp, maxHp, str, per, agi, armor, damage, ranged, ammo, ammoCost, stimpacks, heal, crit, weaponPerk: 0 };
+  }
+  function buildDirectEncounter({ sectorX, sectorY, hostLvl = 1, guestLvl = 1, monsters = {}, items = {}, rng = Math.random }) {
+    const sx = coord(sectorX, 10) ? sectorX : 0;
+    const sy = coord(sectorY, 10) ? sectorY : 0;
+    const avgLvl = Math.max(1, Math.floor(((Number(hostLvl) || 1) + (Number(guestLvl) || 1)) / 2));
+    const pool = Object.entries(isObj(monsters) ? monsters : {}).filter(
+      ([, m]) => m && typeof m.name === "string" && Number.isSafeInteger(m.hp) && m.hp >= 1 && Number.isSafeInteger(m.dmg) && m.dmg >= 1 && (Number(m.minLvl) || 1) <= avgLvl + 1
+    );
+    const chosenEntry = pool.length ? pool[Math.floor(rng() * pool.length) % pool.length] : ["radRoach", {
+      name: "Rad-Kakerlake",
+      hp: 15,
+      dmg: 3,
+      xp: [10, 20],
+      loot: 2,
+      drops: [{ id: "junk_metal", c: 0.6 }]
+    }];
+    const [chosenId, chosen] = chosenEntry;
+    const minXp = Array.isArray(chosen.xp) ? Math.max(0, Number(chosen.xp[0]) || 10) : Math.max(0, Number(chosen.xp) || 10);
+    const maxXp = Array.isArray(chosen.xp) ? Math.max(minXp, Number(chosen.xp[1]) || minXp) : minXp;
+    const loot = Math.max(0, Math.min(1e6, Number.isSafeInteger(chosen.loot) ? chosen.loot : 0));
+    const drops = Array.isArray(chosen.drops) ? chosen.drops.filter((d) => d && typeof d.id === "string" && (d.id === "caps" || Object.hasOwn(items, d.id)) && Number(d.c) >= 0).map((d) => ({ id: d.id, c: Math.min(1, Math.max(0, Number(d.c))) })) : [];
+    return {
+      sectorX: sx,
+      sectorY: sy,
+      enemy: {
+        id: String(chosenId).replace(/[^A-Za-z0-9_-]/g, "_"),
+        name: String(chosen.name).slice(0, 120),
+        hp: Math.max(1, Math.min(1e6, Math.round(chosen.hp * 1.4))),
+        dmg: Math.max(0, Math.min(1e5, chosen.dmg)),
+        xp: [minXp, maxXp],
+        loot,
+        drops
+      }
+    };
+  }
+  function createFirebaseCoopClient({
+    network,
+    identity,
+    getGame = () => typeof window !== "undefined" ? window.Game : null,
+    getGameData = () => typeof window !== "undefined" ? window.GameData : null,
+    now = Date.now,
+    crypto = globalThis.crypto,
+    rng = Math.random
+  } = {}) {
+    if (!network || !network.db || typeof network.db.ref !== "function" || !identity || typeof identity.check !== "function") {
+      throw new Error("Firebase-Coop-Verbindung unvollständig.");
+    }
+    if (!crypto || typeof crypto.getRandomValues !== "function") {
+      throw new Error("Krypto für Coop fehlt.");
+    }
+    const opResults = /* @__PURE__ */ new Map();
+    const randomHex2 = () => {
+      const b = new Uint8Array(16);
+      crypto.getRandomValues(b);
+      return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+    };
+    const currentCreds = () => {
+      identity.check();
+      const uid = network.myId;
+      const session = network.sessionId;
+      if (!isKey(uid) || !isKey(session) || !network.active || !network.auth?.currentUser || network.auth.currentUser.uid !== uid) {
+        throw new Error("Aktive Pip-Boy-Anmeldung erforderlich.");
+      }
+      return { uid, session };
+    };
+    const assertSameSession = (uid, session) => {
+      const cur = currentCreds();
+      if (cur.uid !== uid || cur.session !== session) throw new Error("Sitzung geändert.");
+    };
+    async function read(path) {
+      const snap = await network.db.ref(path).once("value");
+      if (!snap) return null;
+      if (typeof snap.exists === "function" && !snap.exists()) return null;
+      return typeof snap.val === "function" ? snap.val() : null;
+    }
+    async function write(path, value) {
+      const op = network.db.ref(path).set(value === void 0 ? null : value);
+      if (op && typeof op.then === "function") await op;
+    }
+    async function transact(path, updater) {
+      const ref = network.db.ref(path);
+      if (typeof ref.transaction !== "function") {
+        const cur = await read(path);
+        const next = updater(cur === void 0 ? null : copy3(cur));
+        if (next === void 0) return { committed: false, val: cur };
+        await write(path, next);
+        return { committed: true, val: next };
+      }
+      let listener = null;
+      try {
+        if (typeof ref.on === "function" && typeof ref.off === "function") {
+          await new Promise((resolve, reject) => {
+            listener = ref.on("value", () => resolve(), reject);
+          });
+        }
+        let cause = null;
+        const res = await ref.transaction((current) => {
+          cause = null;
+          try {
+            return updater(current === void 0 ? null : current);
+          } catch (err) {
+            cause = err;
+            return void 0;
+          }
+        }, void 0, false);
+        if (!res?.committed && cause) throw cause;
+        return { committed: res?.committed === true, val: res?.snapshot?.val?.() ?? null };
+      } finally {
+        if (listener && typeof ref.off === "function") {
+          ref.off("value", listener);
+        }
+      }
+    }
+    function activeItems() {
+      const g = getGame();
+      const gd = getGameData();
+      return g?.items || gd?.items || {};
+    }
+    function activeMonsters() {
+      const g = getGame();
+      const gd = getGameData();
+      return g?.monsters || gd?.monsters || {};
+    }
+    function activeLootPolicy() {
+      const g = getGame();
+      const items = activeItems();
+      const prefixes = g?.lootPrefixes || {};
+      const chances = g?.lootChances || [];
+      if (!Object.keys(prefixes).length || !chances.length) return void 0;
+      try {
+        return createCombatLootPolicy({ itemDefs: items, prefixes, chances });
+      } catch {
+        return void 0;
+      }
+    }
+    async function syncCombatProfile(teamId) {
+      const { uid, session } = currentCreds();
+      if (!HEX_ID.test(teamId)) return;
+      const g = getGame();
+      if (!g?.state || g.state.isGameOver) return;
+      const profile = buildPlayerCombatProfile(uid, g.state, activeItems());
+      await write(`coopDirect/teams/${teamId}/profiles/${uid}`, {
+        ...profile,
+        lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1,
+        session
+      });
+    }
+    async function readMeta(teamId) {
+      if (!HEX_ID.test(teamId)) throw new Error("Trupp-ID ungültig.");
+      const meta = await read(`coopDirect/teams/${teamId}/meta`);
+      return isObj(meta) ? meta : null;
+    }
+    async function requireActiveMember(teamId) {
+      const { uid, session } = currentCreds();
+      const meta = await readMeta(teamId);
+      const t = now();
+      if (!meta || meta.state !== "active" || meta.host !== uid && meta.guest !== uid || !Number.isSafeInteger(meta.until) || meta.until <= t) {
+        throw new Error("Trupp nicht aktiv.");
+      }
+      assertSameSession(uid, session);
+      return { uid, session, meta, partnerUid: meta.host === uid ? meta.guest : meta.host };
+    }
+    async function findMyTeam() {
+      const { uid } = currentCreds();
+      const t = now();
+      const myRef = await read(`coopDirect/accounts/${uid}/myTeam`);
+      if (isObj(myRef) && HEX_ID.test(myRef.id)) {
+        const meta = await readMeta(myRef.id).catch(() => null);
+        if (meta && ["waiting", "active"].includes(meta.state) && (meta.host === uid || meta.guest === uid) && Number.isSafeInteger(meta.until) && meta.until > t) {
+          return { team: copy3(meta) };
+        }
+        await write(`coopDirect/accounts/${uid}/myTeam`, null).catch(() => {
+        });
+      }
+      const invites = await read(`coopDirect/invites/${uid}`).catch(() => null);
+      if (isObj(invites)) {
+        const entries = Object.values(invites).filter((v) => isObj(v) && HEX_ID.test(v.id)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        for (const inv of entries) {
+          if (!Number.isSafeInteger(inv.until) || inv.until <= t) {
+            await write(`coopDirect/invites/${uid}/${inv.id}`, null).catch(() => {
+            });
+            continue;
+          }
+          const meta = await readMeta(inv.id).catch(() => null);
+          if (meta && meta.state === "waiting" && meta.guest === uid && Number.isSafeInteger(meta.until) && meta.until > t) {
+            return { team: copy3(meta) };
+          }
+          await write(`coopDirect/invites/${uid}/${inv.id}`, null).catch(() => {
+          });
+        }
+      }
+      return { team: null };
+    }
+    async function send(cmd) {
+      if (!isObj(cmd) || !HEX_ID.test(cmd.operationId || "") || typeof cmd.action !== "string") {
+        throw new Error("Truppbefehl ungültig.");
+      }
+      const opKey = `${cmd.action}:${cmd.operationId}`;
+      if (opResults.has(opKey)) return copy3(opResults.get(opKey));
+      const { uid, session } = currentCreds();
+      const t = now();
+      if (cmd.action === "create") {
+        const guest = cmd.input?.guest;
+        const slot = cmd.input?.slot;
+        const name = cmd.input?.name;
+        if (!isKey(guest) || guest === uid || !Number.isInteger(slot) || slot < 0 || slot > 4 || typeof name !== "string" || !name) {
+          throw new Error("Truppeinladung ungültig.");
+        }
+        const [a, b] = [uid, guest].sort();
+        const pair = await read(`experimentalFriendPairs/${a}/${b}`);
+        assertSameSession(uid, session);
+        if (!pair || pair.status !== "accepted") {
+          throw new Error("Trupp nur mit akzeptierten Freunden möglich.");
+        }
+        const existing = await findMyTeam();
+        if (existing?.team) {
+          throw new Error("Bereits in einem aktiven oder wartenden Trupp.");
+        }
+        const teamId = randomHex2();
+        const until = t + TEAM_LEASE_MS;
+        const meta = {
+          id: teamId,
+          host: uid,
+          hostName: name.slice(0, 80),
+          guest,
+          guestName: "",
+          state: "waiting",
+          createdAt: t,
+          until,
+          session
+        };
+        await transact(`coopDirect/teams/${teamId}/meta`, (cur) => {
+          if (cur !== null) throw new Error("Trupp-ID belegt.");
+          return meta;
+        });
+        assertSameSession(uid, session);
+        await Promise.all([
+          write(`coopDirect/accounts/${uid}/myTeam`, { id: teamId, role: "host", until, session }),
+          write(`coopDirect/invites/${guest}/${teamId}`, {
+            id: teamId,
+            host: uid,
+            hostName: meta.hostName,
+            guest,
+            state: "waiting",
+            createdAt: t,
+            until,
+            session
+          })
+        ]);
+        await syncCombatProfile(teamId).catch(() => {
+        });
+        opResults.set(opKey, meta);
+        return copy3(meta);
+      }
+      if (cmd.action === "join") {
+        const teamId = cmd.input?.id;
+        const slot = cmd.input?.slot;
+        const name = cmd.input?.name;
+        if (!HEX_ID.test(teamId || "") || !Number.isInteger(slot) || slot < 0 || slot > 4 || typeof name !== "string" || !name) {
+          throw new Error("Truppbeitritt ungültig.");
+        }
+        const res = await transact(`coopDirect/teams/${teamId}/meta`, (cur) => {
+          if (!cur) throw new Error("Trupp nicht gefunden.");
+          if (cur.guest !== uid) throw new Error("Nicht als Gast eingeladen.");
+          if (cur.state !== "waiting") {
+            if (cur.state === "active") return cur;
+            throw new Error("Trupp nicht mehr offen.");
+          }
+          if (!Number.isSafeInteger(cur.until) || cur.until <= t) throw new Error("Truppeinladung abgelaufen.");
+          return {
+            ...cur,
+            state: "active",
+            guestName: name.slice(0, 80),
+            joinedAt: t,
+            session
+          };
+        });
+        assertSameSession(uid, session);
+        const meta = res.val;
+        await write(`coopDirect/accounts/${uid}/myTeam`, { id: teamId, role: "guest", until: meta.until, session });
+        await write(`coopDirect/invites/${uid}/${teamId}`, null).catch(() => {
+        });
+        await syncCombatProfile(teamId).catch(() => {
+        });
+        opResults.set(opKey, meta);
+        return copy3(meta);
+      }
+      if (cmd.action === "leave") {
+        const teamId = cmd.input?.id;
+        if (!HEX_ID.test(teamId || "")) throw new Error("Trupp-ID ungültig.");
+        const res = await transact(`coopDirect/teams/${teamId}/meta`, (cur) => {
+          if (!cur) return void 0;
+          if (cur.host !== uid && cur.guest !== uid) throw new Error("Kein Truppmitglied.");
+          if (cur.state === "left" || cur.state === "ended") return cur;
+          return { ...cur, state: "left", leftBy: uid, leftAt: t, session };
+        });
+        await write(`coopDirect/accounts/${uid}/myTeam`, null).catch(() => {
+        });
+        const guestUid = res.val?.guest;
+        if (isKey(guestUid)) {
+          await write(`coopDirect/invites/${guestUid}/${teamId}`, null).catch(() => {
+          });
+        }
+        const out = { id: teamId, state: "left" };
+        opResults.set(opKey, out);
+        return copy3(out);
+      }
+      throw new Error(`Unbekannte Truppaktion: ${cmd.action}`);
+    }
+    async function readActive(teamId) {
+      const { meta } = await requireActiveMember(teamId);
+      return { ...copy3(meta), status: meta.state };
+    }
+    async function reservePosition(teamId) {
+      await requireActiveMember(teamId);
+      const res = await transact(`coopDirect/teams/${teamId}/positionSeq`, (cur) => {
+        const n = Number.isSafeInteger(cur) && cur >= 0 ? cur : 0;
+        return n + 1;
+      });
+      if (!res.committed || !Number.isSafeInteger(res.val) || res.val < 1) {
+        throw new Error("Positionsfolge nicht bestätigt.");
+      }
+      return res.val;
+    }
+    async function publishPosition(input) {
+      if (!isObj(input) || !HEX_ID.test(input.teamId || "") || !Number.isSafeInteger(input.sequence) || input.sequence < 1 || !coord(input.x, 50) || !coord(input.y, 50) || !coord(input.sectorX, 10) || !coord(input.sectorY, 10)) {
+        throw new Error("Positionsdaten ungültig.");
+      }
+      const { uid, session } = await requireActiveMember(input.teamId);
+      const t = now();
+      await write(`coopDirect/teams/${input.teamId}/positions/${uid}`, {
+        teamId: input.teamId,
+        uid,
+        sequence: input.sequence,
+        x: input.x,
+        y: input.y,
+        sectorX: input.sectorX,
+        sectorY: input.sectorY,
+        at: t,
+        session
+      });
+      return { teamId: input.teamId, sequence: input.sequence };
+    }
+    async function readPosition(teamId) {
+      const { partnerUid } = await requireActiveMember(teamId);
+      const pos = await read(`coopDirect/teams/${teamId}/positions/${partnerUid}`);
+      if (!isObj(pos) || pos.teamId !== teamId || !Number.isSafeInteger(pos.sequence) || pos.sequence < 1 || !coord(pos.x, 50) || !coord(pos.y, 50) || !coord(pos.sectorX, 10) || !coord(pos.sectorY, 10)) {
+        return null;
+      }
+      const age = Math.max(0, now() - (Number(pos.at) || 0));
+      if (age >= POS_TTL_MS) return null;
+      return {
+        teamId,
+        sequence: pos.sequence,
+        x: pos.x,
+        y: pos.y,
+        sectorX: pos.sectorX,
+        sectorY: pos.sectorY,
+        validForMs: Math.max(1, Math.min(POS_TTL_MS, POS_TTL_MS - age))
+      };
+    }
+    async function publishSector(input) {
+      if (!isObj(input) || !HEX_ID.test(input.teamId || "") || !Number.isSafeInteger(input.sequence) || input.sequence < 1 || !Number.isSafeInteger(input.seed) || input.seed <= 0 || !coord(input.x, 50) || !coord(input.y, 50) || !coord(input.sectorX, 10) || !coord(input.sectorY, 10) || !BIOMES.has(input.biome) || typeof input.map !== "string" || !/^[\x20-\x7e]{2500}$/.test(input.map)) {
+        throw new Error("Sektordaten ungültig.");
+      }
+      const { uid, session, meta } = await requireActiveMember(input.teamId);
+      if (meta.host !== uid) throw new Error("Nur der Gastgeber veröffentlicht den Sektor.");
+      const t = now();
+      await write(`coopDirect/teams/${input.teamId}/sector`, {
+        teamId: input.teamId,
+        sequence: input.sequence,
+        seed: input.seed,
+        x: input.x,
+        y: input.y,
+        sectorX: input.sectorX,
+        sectorY: input.sectorY,
+        biome: input.biome,
+        map: input.map,
+        at: t,
+        session
+      });
+      return { teamId: input.teamId, sequence: input.sequence };
+    }
+    async function readSector(teamId) {
+      await requireActiveMember(teamId);
+      const sec = await read(`coopDirect/teams/${teamId}/sector`);
+      if (!isObj(sec)) throw new Error("Sektorstand des Gastgebers fehlt.");
+      const age = Math.max(0, now() - (Number(sec.at) || 0));
+      if (age >= SECTOR_TTL_MS) throw new Error("Sektorstand abgelaufen.");
+      return {
+        teamId: sec.teamId,
+        sequence: sec.sequence,
+        seed: sec.seed,
+        x: sec.x,
+        y: sec.y,
+        sectorX: sec.sectorX,
+        sectorY: sec.sectorY,
+        biome: sec.biome,
+        map: sec.map,
+        validForMs: Math.max(1, Math.min(SECTOR_TTL_MS, SECTOR_TTL_MS - age))
+      };
+    }
+    const slotPath = (uid, slot) => `coopDirect/accounts/${uid}/slots/${slot}`;
+    async function readLabSlot(input) {
+      if (!isObj(input) || !Number.isInteger(input.slot) || input.slot < 0 || input.slot > 4 || !HEX_ID.test(input.lockId || "")) {
+        throw new Error("Slotlesung ungültig.");
+      }
+      const { uid } = currentCreds();
+      const node = await read(slotPath(uid, input.slot));
+      if (!isObj(node) || node.state !== "active" || node.lockId !== input.lockId || !isObj(node.save)) {
+        return null;
+      }
+      if (input.expectedDigest && node.digest !== input.expectedDigest) {
+        throw new Error("Slot-Digest weicht ab.");
+      }
+      return { slot: input.slot, lockId: node.lockId, digest: node.digest, save: copy3(node.save) };
+    }
+    async function acquireLabSlot(operationId, input) {
+      if (!HEX_ID.test(operationId || "") || !isObj(input) || !Number.isInteger(input.slot) || input.slot < 0 || input.slot > 4 || !HEX_HASH.test(input.expectedDigest || "")) {
+        throw new Error("Slotsperre ungültig.");
+      }
+      const { uid, session } = currentCreds();
+      const existing = await read(slotPath(uid, input.slot));
+      if (isObj(existing) && existing.lockId === operationId && existing.state === "active") {
+        return { version: 1, operationId, session: existing.session, slot: input.slot, digest: existing.digest };
+      }
+      const rawHomeSave = await read(`saves/${uid}/${input.slot}`);
+      assertSameSession(uid, session);
+      if (!isObj(rawHomeSave)) throw new Error("Heimatspeicher nicht gefunden.");
+      const homeSave = copy3(rawHomeSave);
+      const actualDigest = await fingerprintSlotSnapshotWeb(homeSave, crypto);
+      assertSameSession(uid, session);
+      if (actualDigest !== input.expectedDigest) {
+        throw new Error("Heimatstand weicht vom Cloud-Save ab.");
+      }
+      const node = {
+        version: 1,
+        lockId: operationId,
+        session,
+        slot: input.slot,
+        digest: actualDigest,
+        state: "active",
+        save: copy3(homeSave),
+        lastOp: operationId,
+        acquiredAt: now()
+      };
+      await write(slotPath(uid, input.slot), node);
+      assertSameSession(uid, session);
+      return { version: 1, operationId, session, slot: input.slot, digest: actualDigest };
+    }
+    async function writeLabSlot(operationId, input) {
+      if (!HEX_ID.test(operationId || "") || !isObj(input) || !Number.isInteger(input.slot) || input.slot < 0 || input.slot > 4 || !HEX_ID.test(input.lockId || "") || !HEX_HASH.test(input.expectedDigest || "") || !isObj(input.guest)) {
+        throw new Error("Gast-Speicherung ungültig.");
+      }
+      const { uid, session } = currentCreds();
+      const guestSnap = copy3(input.guest);
+      const nextDigest = await fingerprintSlotSnapshotWeb(guestSnap, crypto);
+      assertSameSession(uid, session);
+      const res = await transact(slotPath(uid, input.slot), (cur) => {
+        if (!isObj(cur) || cur.state !== "active" || cur.lockId !== input.lockId) {
+          throw new Error("Slotsperre nicht aktiv.");
+        }
+        if (cur.lastOp === operationId) return cur;
+        if (cur.digest !== input.expectedDigest) throw new Error("Gast-Save-Digest veraltet.");
+        return {
+          ...cur,
+          session,
+          digest: nextDigest,
+          save: guestSnap,
+          lastOp: operationId,
+          updatedAt: now()
+        };
+      });
+      assertSameSession(uid, session);
+      return { status: "committed", digest: res.val.digest };
+    }
+    async function resolveLabSlot(operationId, input) {
+      if (!HEX_ID.test(operationId || "") || !isObj(input) || !Number.isInteger(input.slot)) {
+        throw new Error("Slot-Klärung ungültig.");
+      }
+      const { uid } = currentCreds();
+      const cur = await read(slotPath(uid, input.slot));
+      if (isObj(cur) && cur.lockId === input.lockId && cur.lastOp === operationId && HEX_HASH.test(cur.digest || "")) {
+        return { status: "committed", digest: cur.digest };
+      }
+      return { status: "cancelled" };
+    }
+    async function commitOrReleaseLabSlot(operationId, input, { commitHome }) {
+      if (!HEX_ID.test(operationId || "") || !isObj(input) || !Number.isInteger(input.slot) || input.slot < 0 || input.slot > 4 || !HEX_ID.test(input.lockId || "") || !HEX_HASH.test(input.expectedDigest || "")) {
+        throw new Error("Slotfreigabe ungültig.");
+      }
+      const { uid, session } = currentCreds();
+      const cur = await read(slotPath(uid, input.slot));
+      assertSameSession(uid, session);
+      if (!isObj(cur) || cur.lockId !== input.lockId) {
+        throw new Error("Slotsperre nicht gefunden.");
+      }
+      if (cur.state === "released" && cur.lastReleaseOp === operationId) {
+        return { status: "released", lockId: input.lockId, digest: input.expectedDigest };
+      }
+      if (cur.state !== "active" || cur.digest !== input.expectedDigest) {
+        throw new Error("Slotzustand nicht freigabefähig.");
+      }
+      if (commitHome && isObj(cur.save)) {
+        const committedSave = { ...copy3(cur.save), _session: session };
+        await write(`saves/${uid}/${input.slot}`, committedSave);
+        assertSameSession(uid, session);
+      }
+      await write(slotPath(uid, input.slot), {
+        ...cur,
+        state: "released",
+        lastReleaseOp: operationId,
+        releasedAt: now(),
+        session
+      });
+      assertSameSession(uid, session);
+      return { status: "released", lockId: input.lockId, digest: input.expectedDigest };
+    }
+    async function adoptLabSlot(operationId, input) {
+      if (!HEX_ID.test(operationId || "") || !isObj(input) || !Number.isInteger(input.slot) || !HEX_ID.test(input.lockId || "") || !isKey(input.fromSession) || !HEX_HASH.test(input.expectedDigest || "")) {
+        throw new Error("Slotübernahme ungültig.");
+      }
+      const { uid, session } = currentCreds();
+      let pendingStatus = "none";
+      let pendingDigest;
+      let nextDigest = input.expectedDigest;
+      let nextSave = null;
+      if (input.pending && isObj(input.pending.input) && isObj(input.pending.input.guest)) {
+        nextSave = copy3(input.pending.input.guest);
+        nextDigest = await fingerprintSlotSnapshotWeb(nextSave, crypto);
+        pendingStatus = "committed";
+        pendingDigest = nextDigest;
+      }
+      await transact(slotPath(uid, input.slot), (cur) => {
+        if (!isObj(cur) || cur.state !== "active" || cur.lockId !== input.lockId) {
+          throw new Error("Slotsperre nicht übernehmbar.");
+        }
+        if (cur.lastAdoptOp === operationId) return cur;
+        return {
+          ...cur,
+          session,
+          digest: nextSave ? nextDigest : cur.digest,
+          save: nextSave || cur.save,
+          lastAdoptOp: operationId,
+          adoptedAt: now()
+        };
+      });
+      assertSameSession(uid, session);
+      const out = {
+        status: "adopted",
+        lockId: input.lockId,
+        slot: input.slot,
+        fromSession: input.fromSession,
+        session,
+        digest: nextSave ? nextDigest : input.expectedDigest,
+        pendingStatus
+      };
+      if (pendingStatus === "committed") out.pendingDigest = pendingDigest;
+      return out;
+    }
+    async function recoverLabSlotBoundary(operationId, input) {
+      if (!HEX_ID.test(operationId || "") || !isObj(input) || !Number.isInteger(input.slot) || !HEX_ID.test(input.lockId || "") || !isKey(input.fromSession) || !HEX_HASH.test(input.expectedDigest || "")) {
+        throw new Error("Grenz-Recovery ungültig.");
+      }
+      const { uid, session } = currentCreds();
+      const cur = await read(slotPath(uid, input.slot));
+      assertSameSession(uid, session);
+      if (input.kind === "acquire") {
+        const status = isObj(cur) && cur.state === "active" && cur.lockId === input.lockId ? "active" : "cancelled";
+        if (status === "active") {
+          await write(slotPath(uid, input.slot), { ...cur, session });
+        }
+        return { status, kind: "acquire", slot: input.slot, lockId: input.lockId, fromSession: input.fromSession, session, digest: input.expectedDigest };
+      }
+      if (isObj(cur) && cur.state === "released") {
+        return { status: "released", kind: input.kind, slot: input.slot, lockId: input.lockId, fromSession: input.fromSession, session, digest: input.expectedDigest };
+      }
+      if (isObj(cur) && cur.state === "active" && cur.lockId === input.lockId) {
+        await write(slotPath(uid, input.slot), { ...cur, session });
+        return { status: "active", kind: input.kind, slot: input.slot, lockId: input.lockId, fromSession: input.fromSession, session, digest: input.expectedDigest };
+      }
+      throw new Error("Grenz-Recovery nicht auflösbar.");
+    }
+    async function startLabCombat(operationId, input) {
+      if (!HEX_ID.test(operationId || "") || !isObj(input) || !HEX_ID.test(input.teamId || "") || !HEX_ID.test(input.encounterId || "")) {
+        throw new Error("Kampfstart ungültig.");
+      }
+      const { uid, session, meta, partnerUid } = await requireActiveMember(input.teamId);
+      if (meta.host !== uid) throw new Error("Nur der Gastgeber startet einen gemeinsamen Kampf.");
+      await syncCombatProfile(input.teamId);
+      const [hostProfileRaw, guestProfileRaw, existing] = await Promise.all([
+        read(`coopDirect/teams/${input.teamId}/profiles/${uid}`),
+        read(`coopDirect/teams/${input.teamId}/profiles/${partnerUid}`),
+        read(`coopDirect/teams/${input.teamId}/combat`)
+      ]);
+      assertSameSession(uid, session);
+      if (isObj(existing) && existing.lastOp === operationId && isObj(existing.state)) {
+        return { battleId: existing.state.id, revision: existing.state.revision, status: existing.state.status };
+      }
+      if (isObj(existing) && isObj(existing.state) && existing.state.status === "active") {
+        throw new Error("Es läuft bereits ein gemeinsamer Kampf.");
+      }
+      if (!isObj(hostProfileRaw) || !isObj(guestProfileRaw)) {
+        throw new Error("Spielerprofile für Kampf nicht bereit.");
+      }
+      const stripProfile = (p) => ({
+        uid: p.uid,
+        hp: p.hp,
+        maxHp: p.maxHp,
+        str: p.str,
+        per: p.per,
+        agi: p.agi,
+        armor: p.armor,
+        damage: p.damage,
+        ranged: !!p.ranged,
+        ammo: p.ammo,
+        ammoCost: p.ammoCost,
+        stimpacks: p.stimpacks,
+        heal: p.heal,
+        crit: p.crit,
+        weaponPerk: p.weaponPerk || 0
+      });
+      const g = getGame();
+      const sectorX = coord(g?.state?.sector?.x, 10) ? g.state.sector.x : 0;
+      const sectorY = coord(g?.state?.sector?.y, 10) ? g.state.sector.y : 0;
+      const encounter = buildDirectEncounter({
+        sectorX,
+        sectorY,
+        hostLvl: hostProfileRaw.lvl || 1,
+        guestLvl: guestProfileRaw.lvl || 1,
+        monsters: activeMonsters(),
+        items: activeItems(),
+        rng
+      });
+      const battle = startSharedCombat({
+        id: input.encounterId,
+        teamId: input.teamId,
+        sectorX: encounter.sectorX,
+        sectorY: encounter.sectorY,
+        enemy: encounter.enemy,
+        players: [stripProfile(hostProfileRaw), stripProfile(guestProfileRaw)]
+      });
+      const res = await transact(`coopDirect/teams/${input.teamId}/combat`, (cur) => {
+        if (isObj(cur) && cur.lastOp === operationId) return cur;
+        if (isObj(cur) && isObj(cur.state) && cur.state.status === "active") {
+          throw new Error("Es läuft bereits ein gemeinsamer Kampf.");
+        }
+        return { state: battle, lastOp: operationId, session, updatedAt: now() };
+      });
+      const saved = res.val.state;
+      return { battleId: saved.id, revision: saved.revision, status: saved.status };
+    }
+    async function actLabCombat(operationId, input) {
+      if (!HEX_ID.test(operationId || "") || !isObj(input) || !HEX_ID.test(input.teamId || "") || !HEX_ID.test(input.battleId || "") || !Number.isSafeInteger(input.revision) || !["attack", "heal", "flee"].includes(input.action)) {
+        throw new Error("Kampfzug ungültig.");
+      }
+      const { uid, session } = await requireActiveMember(input.teamId);
+      const lootPolicy = activeLootPolicy();
+      const res = await transact(`coopDirect/teams/${input.teamId}/combat`, (cur) => {
+        if (!isObj(cur) || !isObj(cur.state)) throw new Error("Kein aktiver Kampf.");
+        if (cur.lastOp === operationId) return cur;
+        if (cur.state.id !== input.battleId) throw new Error("Kampfgeneration geändert.");
+        const next = advanceSharedCombat(cur.state, {
+          uid,
+          revision: input.revision,
+          action: input.action,
+          part: input.part
+        }, rng, lootPolicy);
+        return { state: next, lastOp: operationId, session, updatedAt: now() };
+      });
+      const saved = res.val.state;
+      return { battleId: saved.id, revision: saved.revision, status: saved.status };
+    }
+    async function readLabCombat(teamId) {
+      await requireActiveMember(teamId);
+      const node = await read(`coopDirect/teams/${teamId}/combat`);
+      if (!isObj(node) || !isObj(node.state)) throw new Error("Kein Kampf gefunden.");
+      return copy3(node.state);
+    }
+    async function resolveLabCombat(operationId, commandKind, input) {
+      if (!HEX_ID.test(operationId || "") || !isObj(input) || !HEX_ID.test(input.teamId || "")) {
+        throw new Error("Kampfauflösung ungültig.");
+      }
+      await requireActiveMember(input.teamId);
+      const node = await read(`coopDirect/teams/${input.teamId}/combat`);
+      if (isObj(node) && node.lastOp === operationId && isObj(node.state)) {
+        return {
+          status: "committed",
+          result: { battleId: node.state.id, revision: node.state.revision, status: node.state.status }
+        };
+      }
+      return { status: "cancelled" };
+    }
+    async function settleCombatCore(input, expectedStatus) {
+      if (!isObj(input) || !HEX_ID.test(input.teamId || "") || !HEX_ID.test(input.battleId || "")) {
+        throw new Error("Kampfabrechnung ungültig.");
+      }
+      const { uid, session } = await requireActiveMember(input.teamId);
+      const node = await read(`coopDirect/teams/${input.teamId}/combat`);
+      if (!isObj(node) || !isObj(node.state) || node.state.id !== input.battleId || !expectedStatus.includes(node.state.status)) {
+        throw new Error("Kampf nicht abrechenbar.");
+      }
+      await write(`coopDirect/teams/${input.teamId}/combatSettled/${uid}`, {
+        battleId: input.battleId,
+        status: "settled",
+        at: now(),
+        session
+      });
+      return { status: "settled", battleId: input.battleId };
+    }
+    function createDirectSectorClients({ teamId, other, host, until, getState, isProtected, serverNow }) {
+      if (!HEX_ID.test(teamId) || !isKey(other) || !isKey(host) || !Number.isSafeInteger(until) || typeof getState !== "function" || typeof isProtected !== "function" || typeof serverNow !== "function") {
+        throw new Error("Sektorclient unvollständig.");
+      }
+      const checkState2 = () => {
+        const { uid } = currentCreds();
+        const st = getState();
+        if (!isObj(st) || st.isGameOver) throw new Error("Sitzung oder Charakter geändert.");
+        return { uid, st };
+      };
+      const travelPath = `coopDirect/teams/${teamId}/travel`;
+      const readyPath = `coopDirect/teams/${teamId}/travelReady`;
+      const targetPath = `coopDirect/teams/${teamId}/travelTarget`;
+      const travelValidate = (value) => {
+        const fields3 = "id,revision,initiator,fromX,fromY,toX,toY,teamUntil,deadline,status";
+        if (!exact(value, fields3) || !HEX_ID.test(value.id) || !Number.isSafeInteger(value.revision) || value.revision < 1 || ![host, other].includes(value.initiator) || !coord(value.fromX, 10) || !coord(value.fromY, 10) || !coord(value.toX, 10) || !coord(value.toY, 10) || Math.abs(value.fromX - value.toX) + Math.abs(value.fromY - value.toY) !== 1 || value.teamUntil !== until || !Number.isSafeInteger(value.deadline) || value.deadline > until || !["pending", "accepted", "declined", "cancelled", "expired"].includes(value.status)) {
+          throw new Error("Sektorwechsel-Datensatz ungültig.");
+        }
+        return value;
+      };
+      const travelClient = Object.freeze({
+        async read() {
+          checkState2();
+          const payload = await read(`${travelPath}/payload`);
+          if (payload === null) return null;
+          return copy3(travelValidate(payload));
+        },
+        async request(toX, toY) {
+          const { uid, st } = checkState2();
+          const { session } = currentCreds();
+          if (st.view !== "map" || st.enemy || st.inDialog || st.dungeonLevel || !coord(st.sector?.x, 10) || !coord(st.sector?.y, 10)) {
+            throw new Error("Sektorwechsel nur auf freier Karte.");
+          }
+          const origin = { x: st.sector.x, y: st.sector.y };
+          if (!coord(toX, 10) || !coord(toY, 10) || Math.abs(origin.x - toX) + Math.abs(origin.y - toY) !== 1) {
+            throw new Error("Ungültiger Zielsektor.");
+          }
+          const previous = await travelClient.read();
+          const t = await serverNow();
+          checkState2();
+          if (previous?.status === "pending" && previous.teamUntil === until && previous.deadline > t) {
+            throw new Error("Sektorwechsel bereits offen.");
+          }
+          const next = travelValidate({
+            id: randomHex2(),
+            revision: (previous?.revision || 0) + 1,
+            initiator: uid,
+            fromX: origin.x,
+            fromY: origin.y,
+            toX,
+            toY,
+            teamUntil: until,
+            deadline: Math.min(t + 3e4, until),
+            status: "pending"
+          });
+          await write(travelPath, { session, payload: copy3(next) });
+          return Object.freeze(copy3(next));
+        },
+        async respond(observed, decision) {
+          const { uid, st } = checkState2();
+          const { session } = currentCreds();
+          const proposal = copy3(travelValidate(observed));
+          if (proposal.status !== "pending" || !["accepted", "declined", "cancelled", "expired"].includes(decision)) {
+            throw new Error("Sektorantwort ungültig.");
+          }
+          const t = await serverNow();
+          if ((decision === "accepted" || decision === "declined") && (proposal.initiator === uid || proposal.deadline <= t)) {
+            throw new Error("Sektorantwort nicht erlaubt.");
+          }
+          if (decision === "cancelled" && proposal.initiator !== uid) {
+            throw new Error("Sektorabbruch nicht erlaubt.");
+          }
+          if (decision === "accepted" && (st.sector?.x !== proposal.fromX || st.sector?.y !== proposal.fromY)) {
+            throw new Error("Ausgangssektor geändert.");
+          }
+          const next = { ...proposal, status: decision };
+          await write(travelPath, { session, payload: copy3(next) });
+          return Object.freeze(copy3(next));
+        }
+      });
+      const checkReadyRecord = (v) => exact(v, "id,revision,teamUntil,mapDigest,status") && HEX_ID.test(v.id) && Number.isSafeInteger(v.revision) && v.revision > 0 && Number.isSafeInteger(v.teamUntil) && HEX_HASH.test(v.mapDigest) && ["ready", "installed"].includes(v.status);
+      const readyRead = async (member) => {
+        checkState2();
+        const v = await read(`${readyPath}/${member}/payload`);
+        if (v === null) return null;
+        if (!checkReadyRecord(v)) throw new Error("Sektorvorbereitung beschädigt.");
+        return copy3(v);
+      };
+      const sameReady = (a, b) => a && b && ["id", "revision", "teamUntil", "mapDigest"].every((k) => a[k] === b[k]);
+      const readyClient = Object.freeze({
+        readOwn: () => readyRead(currentCreds().uid),
+        readOther: () => readyRead(other),
+        async prepare(travel, mapDigest) {
+          const { uid, session } = currentCreds();
+          const expected = { id: travel.id, revision: travel.revision, teamUntil: travel.teamUntil, mapDigest, status: "ready" };
+          const old = await readyRead(uid);
+          if (old?.id === expected.id) {
+            if (!sameReady(old, expected)) throw new Error("Vorbereitung widersprüchlich.");
+            return Object.freeze(old);
+          }
+          await write(`${readyPath}/${uid}`, { session, payload: copy3(expected) });
+          return Object.freeze(copy3(expected));
+        },
+        async installed(travel, mapDigest) {
+          const { uid, session } = currentCreds();
+          const expected = { id: travel.id, revision: travel.revision, teamUntil: travel.teamUntil, mapDigest, status: "installed" };
+          const old = await readyRead(uid);
+          const otherRec = await readyRead(other);
+          if (!sameReady(old, expected) || !sameReady(otherRec, expected)) {
+            throw new Error("Beide Sektoren nicht vorbereitet.");
+          }
+          if (old.status === "installed") return Object.freeze(old);
+          await write(`${readyPath}/${uid}`, { session, payload: copy3(expected) });
+          return Object.freeze(copy3(expected));
+        }
+      });
+      const checkProtectedTarget = () => {
+        if (isProtected() !== true) throw new Error("Zielkartentransport nicht geschützt.");
+        return checkState2();
+      };
+      const acceptedDecision = async () => {
+        checkProtectedTarget();
+        const proposal = await travelClient.read();
+        const t = await serverNow();
+        checkProtectedTarget();
+        if (!isObj(proposal) || proposal.status !== "accepted" || proposal.teamUntil !== until || t >= proposal.deadline || t >= until) {
+          throw new Error("Sektorentscheidung abgelaufen oder geändert.");
+        }
+        return proposal;
+      };
+      const targetClient = Object.freeze({
+        async publish(target) {
+          const { uid } = checkProtectedTarget();
+          const { session } = currentCreds();
+          if (uid !== host) throw new Error("Nur der Gastgeber veröffentlicht die Zielkarte.");
+          const p = await acceptedDecision();
+          if (!isObj(target) || target.sector?.x !== p.toX || target.sector?.y !== p.toY || !BIOMES.has(target.biome) || !Array.isArray(target.map) || target.map.length !== 50) {
+            throw new Error("Zielkarte ungültig.");
+          }
+          const payload = {
+            id: p.id,
+            revision: p.revision,
+            teamUntil: until,
+            sectorX: p.toX,
+            sectorY: p.toY,
+            seed: target.seed,
+            biome: target.biome,
+            map: target.map.map((r) => r.join("")).join("")
+          };
+          await write(targetPath, { session, payload });
+          return copy3(target);
+        },
+        async load() {
+          const p = await acceptedDecision();
+          const v = await read(`${targetPath}/payload`);
+          if (!isObj(v) || v.id !== p.id || v.revision !== p.revision || v.teamUntil !== until || v.sectorX !== p.toX || v.sectorY !== p.toY || !BIOMES.has(v.biome) || typeof v.map !== "string" || !/^[\x20-\x7e]{2500}$/.test(v.map)) {
+            throw new Error("Zielkartendatensatz ungültig.");
+          }
+          return {
+            sector: { x: v.sectorX, y: v.sectorY },
+            seed: v.seed,
+            biome: v.biome,
+            map: Array.from({ length: 50 }, (_, y) => v.map.slice(y * 50, y * 50 + 50).split(""))
+          };
+        }
+      });
+      return { travelClient, readyClient, targetClient };
+    }
+    return Object.freeze({
+      findMyTeam,
+      send,
+      lookup: () => Promise.resolve({ status: "unknown" }),
+      resolve: () => Promise.resolve({ status: "cancelled" }),
+      readActive,
+      reservePosition,
+      publishPosition,
+      readPosition,
+      publishSector,
+      readSector,
+      readLabSlot,
+      acquireLabSlot,
+      writeLabSlot,
+      resolveLabSlot,
+      releaseLabSlot: (operationId, input) => commitOrReleaseLabSlot(operationId, input, { commitHome: true }),
+      commitLabSlot: (operationId, input) => commitOrReleaseLabSlot(operationId, input, { commitHome: true }),
+      adoptLabSlot,
+      recoverLabSlotBoundary,
+      startLabCombat,
+      actLabCombat,
+      readLabCombat,
+      resolveLabCombat,
+      settleLabCombat: (input) => settleCombatCore(input, ["won"]),
+      settleLabCombatOutcome: (input) => settleCombatCore(input, ["won", "fled"]),
+      syncCombatProfile,
+      createDirectSectorClients
     });
   }
 
@@ -2534,12 +3539,12 @@
   var DB = "pipboy-coop-slot-journal-v1";
   var STORE = "state";
   var KEY = "origin";
-  var obj = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-  var key = (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !["__proto__", "prototype", "constructor"].includes(x);
+  var obj3 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+  var key3 = (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !["__proto__", "prototype", "constructor"].includes(x);
   var id = (x) => typeof x === "string" && /^[a-f0-9]{32}$/.test(x);
   var hash = (x) => typeof x === "string" && /^[a-f0-9]{64}$/.test(x);
-  var fields = (x, n) => obj(x) && Object.keys(x).sort().join(",") === n.split(",").sort().join(",");
-  var copy2 = (x) => JSON.parse(JSON.stringify(x));
+  var fields = (x, n) => obj3(x) && Object.keys(x).sort().join(",") === n.split(",").sort().join(",");
+  var copy4 = (x) => JSON.parse(JSON.stringify(x));
   var eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   function validJson(x, depth = 0, seen = /* @__PURE__ */ new Set(), count = { n: 0 }) {
     if (++count.n > 1e5 || depth > 64) return false;
@@ -2564,25 +3569,25 @@
   }
   function validGuest(x, slot) {
     try {
-      return obj(x) && x.saveSlot === slot && typeof x.playerName === "string" && x.playerName.length > 0 && x.playerName.length <= 80 && x.isGameOver !== true && validJson(x) && new TextEncoder().encode(JSON.stringify(x)).length <= 1024 * 1024;
+      return obj3(x) && x.saveSlot === slot && typeof x.playerName === "string" && x.playerName.length > 0 && x.playerName.length <= 80 && x.isGameOver !== true && validJson(x) && new TextEncoder().encode(JSON.stringify(x)).length <= 1024 * 1024;
     } catch {
       return false;
     }
   }
   function markerValid(m) {
-    return fields(m, "account,session,sessionTag,slot,lockId,digest,phase") && key(m.account) && key(m.session) && hash(m.sessionTag) && Number.isInteger(m.slot) && m.slot >= 0 && m.slot <= 4 && id(m.lockId) && hash(m.digest) && ["entering", "active", "released", "aborted"].includes(m.phase);
+    return fields(m, "account,session,sessionTag,slot,lockId,digest,phase") && key3(m.account) && key3(m.session) && hash(m.sessionTag) && Number.isInteger(m.slot) && m.slot >= 0 && m.slot <= 4 && id(m.lockId) && hash(m.digest) && ["entering", "active", "released", "aborted"].includes(m.phase);
   }
   function pendingValid(p, m) {
     if (p?.kind === "boundary") {
-      if (!fields(p, "kind,operationId,input,targetSession,targetSessionTag") || !id(p.operationId) || !key(p.targetSession) || !hash(p.targetSessionTag) || p.targetSession === m.session || !fields(p.input, "kind,slot,lockId,fromSession,expectedDigest,oldOperationId") || p.input.slot !== m.slot || p.input.lockId !== m.lockId || p.input.fromSession !== m.session || p.input.expectedDigest !== m.digest || !id(p.input.oldOperationId)) return false;
+      if (!fields(p, "kind,operationId,input,targetSession,targetSessionTag") || !id(p.operationId) || !key3(p.targetSession) || !hash(p.targetSessionTag) || p.targetSession === m.session || !fields(p.input, "kind,slot,lockId,fromSession,expectedDigest,oldOperationId") || p.input.slot !== m.slot || p.input.lockId !== m.lockId || p.input.fromSession !== m.session || p.input.expectedDigest !== m.digest || !id(p.input.oldOperationId)) return false;
       return p.input.kind === "acquire" ? m.phase === "entering" && p.input.oldOperationId === m.lockId : ["release", "promote"].includes(p.input.kind) && m.phase === "active";
     }
     if (p?.kind === "adopt") {
-      if (!fields(p, "kind,operationId,input,targetSession,targetSessionTag") || !id(p.operationId) || !key(p.targetSession) || !hash(p.targetSessionTag) || p.targetSession === m.session || m.phase !== "active" || !fields(p.input, "slot,lockId,fromSession,expectedDigest,pending") || p.input.slot !== m.slot || p.input.lockId !== m.lockId || p.input.fromSession !== m.session || p.input.expectedDigest !== m.digest) return false;
+      if (!fields(p, "kind,operationId,input,targetSession,targetSessionTag") || !id(p.operationId) || !key3(p.targetSession) || !hash(p.targetSessionTag) || p.targetSession === m.session || m.phase !== "active" || !fields(p.input, "slot,lockId,fromSession,expectedDigest,pending") || p.input.slot !== m.slot || p.input.lockId !== m.lockId || p.input.fromSession !== m.session || p.input.expectedDigest !== m.digest) return false;
       const old = p.input.pending;
       return old === null || fields(old, "operationId,input") && id(old.operationId) && fields(old.input, "slot,lockId,expectedDigest,guest") && old.input.slot === m.slot && old.input.lockId === m.lockId && old.input.expectedDigest === m.digest && validGuest(old.input.guest, m.slot);
     }
-    if (!fields(p, "kind,operationId,input") || !id(p.operationId) || !obj(p.input)) return false;
+    if (!fields(p, "kind,operationId,input") || !id(p.operationId) || !obj3(p.input)) return false;
     if (p.kind === "acquire") return m.phase === "entering" && p.operationId === m.lockId && fields(p.input, "slot,expectedDigest") && p.input.slot === m.slot && p.input.expectedDigest === m.digest;
     if (p.kind === "write") return m.phase === "active" && fields(p.input, "slot,lockId,expectedDigest,guest") && p.input.slot === m.slot && p.input.lockId === m.lockId && p.input.expectedDigest === m.digest && validGuest(p.input.guest, m.slot);
     if (["release", "promote"].includes(p.kind)) return m.phase === "active" && fields(p.input, "slot,lockId,expectedDigest") && p.input.slot === m.slot && p.input.lockId === m.lockId && p.input.expectedDigest === m.digest;
@@ -2634,9 +3639,9 @@
             try {
               const root = get.result ?? { key: KEY, version: 1, epoch: 0, marker: null, pending: null };
               if (!validRoot(root)) throw Error("Slotjournal beschädigt.");
-              const next = fn(copy2(root));
+              const next = fn(copy4(root));
               if (!validRoot(next)) throw Error("Slotjournal ungültig.");
-              result = copy2(next);
+              result = copy4(next);
               store.put(next);
             } catch (e) {
               error = e;
@@ -2659,7 +3664,7 @@
     if (!store || typeof store.read !== "function" || typeof store.update !== "function" || [getIdentity, acquire, write, resolveWrite, release].some((f) => typeof f !== "function") || adopt !== void 0 && typeof adopt !== "function" || recoverBoundary !== void 0 && typeof recoverBoundary !== "function" || promote !== void 0 && typeof promote !== "function" || resolvePromote !== void 0 && typeof resolvePromote !== "function" || !crypto || typeof crypto.getRandomValues !== "function") throw Error("Slotjournal unvollständig.");
     const identity = () => {
       const a = getIdentity();
-      if (!obj(a) || !key(a.account) || !key(a.session) || !hash(a.sessionTag)) throw Error("Sitzung nicht bestätigt.");
+      if (!obj3(a) || !key3(a.account) || !key3(a.session) || !hash(a.sessionTag)) throw Error("Sitzung nicht bestätigt.");
       return { account: a.account, session: a.session, sessionTag: a.sessionTag };
     };
     const current = (a) => {
@@ -2673,7 +3678,7 @@
       return r;
     };
     const owner = (a, m) => m && m.account === a.account && m.session === a.session && m.sessionTag === a.sessionTag;
-    const random = () => {
+    const random2 = () => {
       const b = new Uint8Array(16);
       crypto.getRandomValues(b);
       return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
@@ -2681,10 +3686,10 @@
     const prepare = async (a, kind, guest) => {
       let snapshot;
       if (kind === "write") {
-        if (!obj(guest) || !Number.isInteger(guest.saveSlot) || !validGuest(guest, guest.saveSlot)) throw Error("Gaststand ungültig.");
-        snapshot = copy2(guest);
+        if (!obj3(guest) || !Number.isInteger(guest.saveSlot) || !validGuest(guest, guest.saveSlot)) throw Error("Gaststand ungültig.");
+        snapshot = copy4(guest);
       }
-      const op = random();
+      const op = random2();
       await store.update((r) => {
         if (!validRoot(r) || !owner(a, r.marker) || r.marker.phase !== "active" || r.pending) throw Error("Slotsitzung nicht bereit.");
         const m = r.marker, input = { slot: m.slot, lockId: m.lockId, expectedDigest: m.digest };
@@ -2700,12 +3705,12 @@
     };
     return Object.freeze({
       async state() {
-        return copy2(await read(identity()));
+        return copy4(await read(identity()));
       },
       async begin(slot, digest) {
         const a = identity();
         if (!Number.isInteger(slot) || slot < 0 || slot > 4 || !hash(digest)) throw Error("Heimatstand ungültig.");
-        const lockId = random();
+        const lockId = random2();
         await store.update((r) => {
           if (!validRoot(r) || r.marker || r.pending) throw Error("Slotsitzung benötigt Wiederherstellung.");
           r.marker = { ...a, slot, lockId, digest, phase: "entering" };
@@ -2720,7 +3725,7 @@
       // admission atomically rejects a newer lock or changed save. The boot
       // marker stays in place and a live lock must still be read afterwards.
       async beginReacquire() {
-        const a = identity(), lockId = random();
+        const a = identity(), lockId = random2();
         await store.update((r) => {
           if (!validRoot(r) || !r.marker || r.marker.account !== a.account || r.marker.phase !== "released" || r.pending || r.marker.session === a.session && r.marker.sessionTag !== a.sessionTag)
             throw Error("Freigegebener Slotsitzung nicht erneut sperrbar.");
@@ -2745,7 +3750,7 @@
       async beginBoundaryRecovery() {
         const a = identity();
         if (typeof recoverBoundary !== "function") throw Error("Grenz-Recovery nicht verfügbar.");
-        const op = random();
+        const op = random2();
         await store.update((r) => {
           const m = r.marker, p = r.pending;
           if (!validRoot(r) || !m || m.account !== a.account || m.session === a.session || !p || !["acquire", "release", "promote"].includes(p.kind))
@@ -2765,12 +3770,12 @@
       async beginAdoption() {
         const a = identity();
         if (typeof adopt !== "function") throw Error("Slotübernahme nicht verfügbar.");
-        const op = random();
+        const op = random2();
         await store.update((r) => {
           const m = r.marker, p = r.pending;
           if (!validRoot(r) || !m || m.account !== a.account || m.session === a.session || m.phase !== "active" || p && p.kind !== "write")
             throw Error("Slotsitzung nicht übernehmbar.");
-          const pending = p ? { operationId: p.operationId, input: copy2(p.input) } : null;
+          const pending = p ? { operationId: p.operationId, input: copy4(p.input) } : null;
           r.pending = {
             kind: "adopt",
             operationId: op,
@@ -2800,7 +3805,7 @@
       if (resolveKind && p.kind !== resolveKind) throw Error("Slotvorgang nicht passend für Klärung.");
       const fn = resolveKind === "write" ? resolveWrite : resolveKind === "promote" ? resolvePromote : p.kind === "acquire" ? acquire : p.kind === "write" ? write : p.kind === "adopt" ? adopt : p.kind === "boundary" ? recoverBoundary : p.kind === "promote" ? promote : release;
       if (typeof fn !== "function") throw Error("Slotübernahme nicht verfügbar.");
-      const result = await fn(p.operationId, copy2(p.input));
+      const result = await fn(p.operationId, copy4(p.input));
       current(a);
       let phase = m.phase, digest = m.digest;
       if (p.kind === "acquire") {
@@ -2840,15 +3845,15 @@
         return root;
       });
       current(a);
-      return copy2(result);
+      return copy4(result);
     }
   }
 
   // src/multiplayer/guest-slot-recovery-flow.mjs
-  var obj2 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-  var copy3 = (x) => JSON.parse(JSON.stringify(x));
-  var stable = (x) => Array.isArray(x) ? "[" + x.map(stable).join(",") + "]" : obj2(x) ? "{" + Object.keys(x).sort().map((k) => JSON.stringify(k) + ":" + stable(x[k])).join(",") + "}" : JSON.stringify(x);
-  var exact = (a, b) => stable(a) === stable(b);
+  var obj4 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+  var copy5 = (x) => JSON.parse(JSON.stringify(x));
+  var stable = (x) => Array.isArray(x) ? "[" + x.map(stable).join(",") + "]" : obj4(x) ? "{" + Object.keys(x).sort().map((k) => JSON.stringify(k) + ":" + stable(x[k])).join(",") + "}" : JSON.stringify(x);
+  var exact2 = (a, b) => stable(a) === stable(b);
   function createGuestSlotRecoveryFlow({ journal, getIdentity, isLocked, verifyLock, loadHome, fingerprint, installHome, getState, reacquireReleased = false }) {
     if (!journal || ["state", "retry", "resolveWrite", "beginAdoption", "beginBoundaryRecovery"].some((k) => typeof journal[k] !== "function") || [getIdentity, isLocked, verifyLock, loadHome, fingerprint, installHome, getState].some((x) => typeof x !== "function") || typeof reacquireReleased !== "boolean" || reacquireReleased && typeof journal.beginReacquire !== "function") throw Error("Slot-Recovery unvollständig.");
     let phase = "new";
@@ -2859,13 +3864,13 @@
         phase = "checking";
         let actor;
         const check = () => {
-          if (isLocked() !== true || !obj2(actor) || !exact(getIdentity(), actor)) throw Error("Recovery-Sperre oder Sitzung verloren.");
+          if (isLocked() !== true || !obj4(actor) || !exact2(getIdentity(), actor)) throw Error("Recovery-Sperre oder Sitzung verloren.");
         };
         try {
           const identity = getIdentity();
-          if (!obj2(identity) || typeof identity.account !== "string" || typeof identity.session !== "string" || typeof identity.sessionTag !== "string")
+          if (!obj4(identity) || typeof identity.account !== "string" || typeof identity.session !== "string" || typeof identity.sessionTag !== "string")
             throw Error("Recovery-Sitzung ungültig.");
-          actor = copy3(identity);
+          actor = copy5(identity);
           check();
           let state = await journal.state();
           check();
@@ -2918,14 +3923,14 @@
           }
           if (state.marker.phase !== "active" || state.marker.account !== actor.account || state.marker.session !== actor.session || state.marker.sessionTag !== actor.sessionTag)
             throw Error("Slot nicht aktiv in der aktuellen Sitzung.");
-          const marker = copy3(state.marker);
+          const marker = copy5(state.marker);
           const sameMarker = async () => {
             const now = await journal.state();
             check();
-            if (now.pending || !exact(now.marker, marker)) throw Error("Slotjournal während Recovery geändert.");
+            if (now.pending || !exact2(now.marker, marker)) throw Error("Slotjournal während Recovery geändert.");
           };
           const assertLock = async () => {
-            if (await verifyLock(copy3(marker)) !== true) throw Error("Serversperre nicht bestätigt.");
+            if (await verifyLock(copy5(marker)) !== true) throw Error("Serversperre nicht bestätigt.");
             check();
             await sameMarker();
           };
@@ -2933,28 +3938,28 @@
           await assertLock();
           const home = await loadHome(marker.slot);
           check();
-          if (!obj2(home)) throw Error("Heimatstand nicht bestätigt.");
-          const snapshot = copy3(home), digest = await fingerprint(copy3(snapshot));
+          if (!obj4(home)) throw Error("Heimatstand nicht bestätigt.");
+          const snapshot = copy5(home), digest = await fingerprint(copy5(snapshot));
           check();
-          if (digest !== marker.digest || !exact(home, snapshot)) throw Error("Heimatstand nicht bestätigt.");
+          if (digest !== marker.digest || !exact2(home, snapshot)) throw Error("Heimatstand nicht bestätigt.");
           await sameMarker();
           await assertLock();
           phase = "installing";
-          await installHome(copy3(snapshot));
+          await installHome(copy5(snapshot));
           check();
-          if (!exact(getState(), snapshot)) throw Error("Heimatinstallation nicht bestätigt.");
+          if (!exact2(getState(), snapshot)) throw Error("Heimatinstallation nicht bestätigt.");
           await sameMarker();
           await assertLock();
           const again = await loadHome(marker.slot);
           check();
-          if (!obj2(again) || !exact(again, snapshot) || !exact(getState(), snapshot)) throw Error("Heimatstand während Recovery geändert.");
-          const againDigest = await fingerprint(copy3(again));
+          if (!obj4(again) || !exact2(again, snapshot) || !exact2(getState(), snapshot)) throw Error("Heimatstand während Recovery geändert.");
+          const againDigest = await fingerprint(copy5(again));
           check();
-          if (againDigest !== marker.digest || !exact(again, snapshot) || !exact(getState(), snapshot)) throw Error("Heimatstand während Recovery geändert.");
+          if (againDigest !== marker.digest || !exact2(again, snapshot) || !exact2(getState(), snapshot)) throw Error("Heimatstand während Recovery geändert.");
           await sameMarker();
           await assertLock();
           phase = "home-locked";
-          return Object.freeze({ status: "home-locked", slot: marker.slot, digest: marker.digest, save: copy3(snapshot) });
+          return Object.freeze({ status: "home-locked", slot: marker.slot, digest: marker.digest, save: copy5(snapshot) });
         } catch (error) {
           phase = "failed";
           throw error;
@@ -3295,11 +4300,11 @@
   };
 
   // src/multiplayer/guest-slot-transition-adapter.mjs
-  var copy4 = (x) => JSON.parse(JSON.stringify(x));
-  var obj3 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+  var copy6 = (x) => JSON.parse(JSON.stringify(x));
+  var obj5 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
   var id2 = (x) => typeof x === "string" && /^[a-f0-9]{32}$/.test(x);
   var hash2 = (x) => typeof x === "string" && /^[a-f0-9]{64}$/.test(x);
-  var stable3 = (x) => Array.isArray(x) ? "[" + x.map(stable3).join(",") + "]" : obj3(x) ? "{" + Object.keys(x).sort().map((k) => JSON.stringify(k) + ":" + stable3(x[k])).join(",") + "}" : JSON.stringify(x);
+  var stable3 = (x) => Array.isArray(x) ? "[" + x.map(stable3).join(",") + "]" : obj5(x) ? "{" + Object.keys(x).sort().map((k) => JSON.stringify(k) + ":" + stable3(x[k])).join(",") + "}" : JSON.stringify(x);
   function createGuestSlotTransitionAdapter({ guards, fence, journal, readSlot, fingerprint, getState, isCurrent, isProtected, flushExisting, installGuest, installHome, saveBridge, experimentalJournalRelease = false }) {
     if (!guards || ["acquire", "release", "quarantine"].some((k) => typeof guards[k] !== "function") || !fence || typeof fence.begin !== "function" || !journal || ["state", "retry", "beginWrite"].some((k) => typeof journal[k] !== "function") || [readSlot, fingerprint, getState, isCurrent, isProtected, flushExisting, installGuest, installHome].some((f) => typeof f !== "function") || typeof experimentalJournalRelease !== "boolean" || experimentalJournalRelease && typeof journal.beginRelease !== "function") throw Error("Slot-Übergang unvollständig.");
     let stage = "new", slot = null, installed = null, releaseContext = null;
@@ -3311,14 +4316,14 @@
       const state = await journal.state();
       check();
       const m = state?.marker;
-      if (state?.pending || !obj3(m) || m.phase !== "active" || m.slot !== slot || !id2(m.lockId) || !hash2(m.digest)) throw Error("Slotjournal nicht aktiv.");
-      return copy4(m);
+      if (state?.pending || !obj5(m) || m.phase !== "active" || m.slot !== slot || !id2(m.lockId) || !hash2(m.digest)) throw Error("Slotjournal nicht aktiv.");
+      return copy6(m);
     };
     const read = async () => {
       const m = await marker(), value = await readSlot({ slot: m.slot, lockId: m.lockId, expectedDigest: m.digest });
       check();
-      if (!obj3(value) || value.slot !== m.slot || value.lockId !== m.lockId || value.digest !== m.digest || !obj3(value.save)) throw Error("Heimatstand nicht bestätigt.");
-      const snapshot = copy4(value.save), digest = await fingerprint(copy4(snapshot));
+      if (!obj5(value) || value.slot !== m.slot || value.lockId !== m.lockId || value.digest !== m.digest || !obj5(value.save)) throw Error("Heimatstand nicht bestätigt.");
+      const snapshot = copy6(value.save), digest = await fingerprint(copy6(snapshot));
       check();
       if (digest !== m.digest || stable3(value.save) !== stable3(snapshot)) throw Error("Heimatstand nicht bestätigt.");
       const again = await marker();
@@ -3333,7 +4338,7 @@
       if (stage === "new") {
         const home = captureHome(getState());
         slot = home.saveSlot;
-        const digest = await fingerprint(copy4(home));
+        const digest = await fingerprint(copy6(home));
         check();
         if (stable3(captureHome(getState())) !== stable3(home)) throw Error("Heimatstand während Digest geändert.");
         if (!hash2(digest)) throw Error("Heimatdigest ungültig.");
@@ -3402,12 +4407,12 @@
         check();
         const home = await read();
         check();
-        await installHome(copy4(home));
+        await installHome(copy6(home));
         check();
         if (stable3(captureHome(getState())) !== stable3(home)) throw Error("Heimatinstallation nicht bestätigt.");
         const again = await read();
         if (stable3(again) !== stable3(home) || stable3(captureHome(getState())) !== stable3(home)) throw Error("Heimatstand während Rückkehr geändert.");
-        installed = copy4(home);
+        installed = copy6(home);
       },
       release: async (proof, mode) => {
         check();
@@ -3423,10 +4428,10 @@
         if (experimentalJournalRelease) {
           const m = await marker();
           check();
-          const digest = await fingerprint(copy4(home));
+          const digest = await fingerprint(copy6(home));
           check();
           if (stable3(captureHome(getState())) !== stable3(home) || digest !== m.digest) throw Error("Slotdigest vor Freigabe geändert.");
-          releaseContext = { slot: m.slot, lockId: m.lockId, digest: m.digest, home: copy4(home) };
+          releaseContext = { slot: m.slot, lockId: m.lockId, digest: m.digest, home: copy6(home) };
           stage = "releasing";
           await guards.release(proof, "home", releaseRequest());
           stage = "released";
@@ -3464,8 +4469,8 @@
     "savedPosition",
     "sectorExploredCache"
   ]);
-  var copy5 = (v) => JSON.parse(JSON.stringify(v));
-  var object = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  var copy7 = (v) => JSON.parse(JSON.stringify(v));
+  var object2 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   function createGuestWorldSwap(game, worldGen, isLocked) {
     if (!game || !worldGen || typeof worldGen.setSeed !== "function" || typeof isLocked !== "function" || !Number.isInteger(game.MAP_W) || !Number.isInteger(game.MAP_H) || !Number.isInteger(game.WORLD_W) || !Number.isInteger(game.WORLD_H))
       throw new Error("Weltadapter unvollständig.");
@@ -3473,18 +4478,18 @@
     const locked = () => {
       if (!isLocked()) throw new Error("Weltwechsel ohne Sperre verweigert.");
     };
-    const coord5 = (p, w, h) => object(p) && Number.isInteger(p.x) && p.x >= 0 && p.x < w && Number.isInteger(p.y) && p.y >= 0 && p.y < h;
+    const coord4 = (p, w, h) => object2(p) && Number.isInteger(p.x) && p.x >= 0 && p.x < w && Number.isInteger(p.y) && p.y >= 0 && p.y < h;
     const mapValid = (map) => Array.isArray(map) && map.length === game.MAP_H && map.every((row) => Array.isArray(row) && row.length === game.MAP_W && row.every((tile) => typeof tile === "string" && tile.length === 1));
     const checkCache = (cache) => {
-      if (!object(cache) || Object.keys(cache).length > game.WORLD_W * game.WORLD_H) throw new Error("Ungültiger Kartenspeicher.");
-      for (const [key5, value] of Object.entries(cache)) {
-        const match = /^(0|[1-9]\d*),(0|[1-9]\d*)$/.exec(key5);
-        if (!match || +match[1] >= game.WORLD_W || +match[2] >= game.WORLD_H || !object(value) || typeof value.biome !== "string" || value.biome.length > 40 || !mapValid(value.layout))
+      if (!object2(cache) || Object.keys(cache).length > game.WORLD_W * game.WORLD_H) throw new Error("Ungültiger Kartenspeicher.");
+      for (const [key6, value] of Object.entries(cache)) {
+        const match = /^(0|[1-9]\d*),(0|[1-9]\d*)$/.exec(key6);
+        if (!match || +match[1] >= game.WORLD_W || +match[2] >= game.WORLD_H || !object2(value) || typeof value.biome !== "string" || value.biome.length > 40 || !mapValid(value.layout))
           throw new Error("Ungültiger Kartenspeicher.");
       }
     };
-    const validate3 = (state, cache) => {
-      if (!object(state) || !Number.isSafeInteger(state.worldSeed) || state.worldSeed <= 0 || !coord5(state.sector, game.WORLD_W, game.WORLD_H) || !coord5(state.player, game.MAP_W, game.MAP_H) || !mapValid(state.currentMap) || state.view !== "map" || state.dungeonLevel || state.inDialog || state.enemy || state.isGameOver)
+    const validate2 = (state, cache) => {
+      if (!object2(state) || !Number.isSafeInteger(state.worldSeed) || state.worldSeed <= 0 || !coord4(state.sector, game.WORLD_W, game.WORLD_H) || !coord4(state.player, game.MAP_W, game.MAP_H) || !mapValid(state.currentMap) || state.view !== "map" || state.dungeonLevel || state.inDialog || state.enemy || state.isGameOver)
         throw new Error("Weltzustand für Wechsel nicht geeignet.");
       checkCache(cache);
       const current = cache[`${state.sector.x},${state.sector.y}`];
@@ -3500,22 +4505,22 @@
       installGuest(host, home) {
         locked();
         if (phase !== "home") throw new Error("Weltwechsel bereits gestartet.");
-        validate3(game.state, game.worldData);
-        if (!host || !object(host.state)) throw new Error("Gastgeberwelt fehlt.");
-        validate3(host.state, host.worldData);
+        validate2(game.state, game.worldData);
+        if (!host || !object2(host.state)) throw new Error("Gastgeberwelt fehlt.");
+        validate2(host.state, host.worldData);
         const original = captureHome(home);
         if (JSON.stringify(original) !== JSON.stringify(game.state)) throw new Error("Heimatstand hat sich geändert.");
-        const cache = copy5(host.worldData), replacement = copy5(original);
-        for (const key5 of WORLD_FIELDS) {
-          delete replacement[key5];
-          if (Object.hasOwn(host.state, key5) && host.state[key5] !== void 0) replacement[key5] = copy5(host.state[key5]);
+        const cache = copy7(host.worldData), replacement = copy7(original);
+        for (const key6 of WORLD_FIELDS) {
+          delete replacement[key6];
+          if (Object.hasOwn(host.state, key6) && host.state[key6] !== void 0) replacement[key6] = copy7(host.state[key6]);
         }
-        replacement.player = copy5(host.state.player);
+        replacement.player = copy7(host.state.player);
         replacement.camp = null;
         replacement.savedCampStorage = null;
         replacement.savedCampLevel = null;
         replacement.currentMap = cache[`${replacement.sector.x},${replacement.sector.y}`].layout;
-        homeCache = copy5(game.worldData);
+        homeCache = copy7(game.worldData);
         phase = "installing";
         game.worldData = cache;
         game.state = replacement;
@@ -3525,8 +4530,8 @@
       installHome(restored) {
         locked();
         if (!homeCache || !["guest", "installing", "restoring"].includes(phase)) throw new Error("Heimat-Kartenspeicher fehlt.");
-        const state = captureHome(restored), cache = copy5(homeCache);
-        validate3(state, cache);
+        const state = captureHome(restored), cache = copy7(homeCache);
+        validate2(state, cache);
         state.currentMap = cache[`${state.sector.x},${state.sector.y}`].layout;
         phase = "restoring";
         game.worldData = cache;
@@ -3612,34 +4617,8 @@
     });
   }
 
-  // src/multiplayer/slot-snapshot-fingerprint.mjs
-  var object2 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-  function canonical(value, depth = 0, stats = { nodes: 0 }) {
-    if (++stats.nodes > 1e5 || depth > 64) throw Error("Heimatstand zu komplex.");
-    if (value === null || typeof value === "boolean" || typeof value === "string") return JSON.stringify(value);
-    if (typeof value === "number" && Number.isFinite(value)) return JSON.stringify(value);
-    if (Array.isArray(value)) return "[" + value.map((item) => canonical(item, depth + 1, stats)).join(",") + "]";
-    if (!object2(value) || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) throw Error("Heimatstand ungültig.");
-    return "{" + Object.keys(value).sort().map((k) => {
-      if (!k || /[.#$\[\]\x00-\x1f\x7f]/.test(k) || ["__proto__", "prototype", "constructor"].includes(k)) throw Error("Heimatschlüssel ungültig.");
-      return JSON.stringify(k) + ":" + canonical(value[k], depth + 1, stats);
-    }).join(",") + "}";
-  }
-  function canonicalSlotSnapshotJson(save) {
-    if (!object2(save) || typeof save.playerName !== "string" || !save.playerName || save.playerName.length > 80 || save._deleted === true || save.isGameOver === true)
-      throw Error("Heimatcharakter ungültig.");
-    return canonical(save);
-  }
-  async function fingerprintSlotSnapshotWeb(save, crypto = globalThis.crypto) {
-    if (!crypto?.subtle || typeof crypto.subtle.digest !== "function" || typeof TextEncoder === "undefined") throw Error("Heimatdigest nicht verfügbar.");
-    const bytes = new TextEncoder().encode(canonicalSlotSnapshotJson(save));
-    if (bytes.length > 1024 * 1024) throw Error("Heimatstand zu groß.");
-    const result = await crypto.subtle.digest("SHA-256", bytes);
-    return [...new Uint8Array(result)].map((n) => n.toString(16).padStart(2, "0")).join("");
-  }
-
   // src/multiplayer/guest-slot-game-runtime.mjs
-  var copy6 = (x) => JSON.parse(JSON.stringify(x));
+  var copy8 = (x) => JSON.parse(JSON.stringify(x));
   var validUid = (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !["__proto__", "constructor", "prototype"].includes(x);
   async function sessionTagFor(crypto, uid, session, slot, name) {
     if (!crypto?.subtle || typeof crypto.subtle.digest !== "function") throw Error("Sitzungs-Fingerabdruck nicht verfügbar.");
@@ -3692,7 +4671,7 @@
       journal,
       experimentalJournalRelease,
       readSlot: http.readLabSlot,
-      fingerprint: (save) => fingerprintSlotSnapshotWeb(copy6(save), cryptoImpl),
+      fingerprint: (save) => fingerprintSlotSnapshotWeb(copy8(save), cryptoImpl),
       getState: () => game.state,
       isCurrent: () => {
         try {
@@ -3771,7 +4750,7 @@
         const read = await http.readLabSlot({ slot: s, lockId: m.lockId, expectedDigest: m.digest });
         return read.save;
       },
-      fingerprint: (save) => fingerprintSlotSnapshotWeb(copy6(save), cryptoImpl),
+      fingerprint: (save) => fingerprintSlotSnapshotWeb(copy8(save), cryptoImpl),
       installHome: async (home) => identity.install(async (s) => {
         game.state = s;
         window2.WorldGen.setSeed(s.worldSeed);
@@ -4269,7 +5248,7 @@
 
   // src/multiplayer/team-authority-position-client.mjs
   var id3 = (x) => typeof x === "string" && /^[a-f0-9]{32}$/.test(x);
-  var coord = (x, max) => Number.isInteger(x) && x >= 0 && x < max;
+  var coord2 = (x, max) => Number.isInteger(x) && x >= 0 && x < max;
   var record = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
   function createAuthorityPositionClient({ teamId, getState, isCurrent, nextSequence, publishPosition, readOther, clock = Date.now }) {
     if (!id3(teamId) || [getState, isCurrent, nextSequence, publishPosition, readOther, clock].some((x) => typeof x !== "function"))
@@ -4299,7 +5278,7 @@
           if (!Number.isSafeInteger(sequence) || sequence < 1) throw new Error("Positionsfolge nicht bestätigt.");
           if (state.view !== "map" || state.dungeonLevel || state.inDialog || state.enemy) throw new Error("Position nur auf der freien Karte.");
           const input = { teamId, sequence, x: state.player?.x, y: state.player?.y, sectorX: state.sector?.x, sectorY: state.sector?.y };
-          if (!coord(input.x, 50) || !coord(input.y, 50) || !coord(input.sectorX, 10) || !coord(input.sectorY, 10))
+          if (!coord2(input.x, 50) || !coord2(input.y, 50) || !coord2(input.sectorX, 10) || !coord2(input.sectorY, 10))
             throw new Error("Truppposition ungültig.");
           const result = await publishPosition(input);
           check();
@@ -4317,7 +5296,7 @@
         const end = clock();
         if (!Number.isFinite(end) || end < start) throw new Error("Positionsuhr ungültig.");
         if (result === null) return null;
-        if (!record(result) || result.teamId !== teamId || !coord(result.x, 50) || !coord(result.y, 50) || !coord(result.sectorX, 10) || !coord(result.sectorY, 10) || !Number.isSafeInteger(result.sequence) || result.sequence < 1 || !Number.isFinite(result.validForMs) || result.validForMs <= 0 || result.validForMs > 15e3)
+        if (!record(result) || result.teamId !== teamId || !coord2(result.x, 50) || !coord2(result.y, 50) || !coord2(result.sectorX, 10) || !coord2(result.sectorY, 10) || !Number.isSafeInteger(result.sequence) || result.sequence < 1 || !Number.isFinite(result.validForMs) || result.validForMs <= 0 || result.validForMs > 15e3)
           throw new Error("Truppposition ungültig.");
         if (lastPeer && (result.sequence < lastPeer.sequence || result.sequence === lastPeer.sequence && (result.x !== lastPeer.x || result.y !== lastPeer.y || result.sectorX !== lastPeer.sectorX || result.sectorY !== lastPeer.sectorY)))
           throw new Error("Veraltete oder widersprüchliche Truppposition.");
@@ -4377,9 +5356,9 @@
   // src/multiplayer/team-authority-sector-client.mjs
   var id4 = (x) => typeof x === "string" && /^[a-f0-9]{32}$/.test(x);
   var object4 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-  var coord2 = (x, max) => Number.isInteger(x) && x >= 0 && x < max;
+  var coord3 = (x, max) => Number.isInteger(x) && x >= 0 && x < max;
   var same = (a, b) => ["sequence", "teamId", "biome", "map", "seed", "x", "y", "sectorX", "sectorY"].every((k) => a[k] === b[k]);
-  var valid = (p) => object4(p) && id4(p.teamId) && Number.isSafeInteger(p.sequence) && p.sequence > 0 && Number.isSafeInteger(p.seed) && p.seed > 0 && coord2(p.x, 50) && coord2(p.y, 50) && coord2(p.sectorX, 10) && coord2(p.sectorY, 10) && ["wasteland", "forest", "swamp", "desert", "mountain", "city", "jungle"].includes(p.biome) && typeof p.map === "string" && /^[\x20-\x7e]{2500}$/.test(p.map);
+  var valid = (p) => object4(p) && id4(p.teamId) && Number.isSafeInteger(p.sequence) && p.sequence > 0 && Number.isSafeInteger(p.seed) && p.seed > 0 && coord3(p.x, 50) && coord3(p.y, 50) && coord3(p.sectorX, 10) && coord3(p.sectorY, 10) && ["wasteland", "forest", "swamp", "desert", "mountain", "city", "jungle"].includes(p.biome) && typeof p.map === "string" && /^[\x20-\x7e]{2500}$/.test(p.map);
   function createAuthoritySectorClient({ teamId, until, getState, getWorldData, isCurrent, nextSequence, publishSector, readSector, clock = Date.now }) {
     if (!id4(teamId) || !Number.isSafeInteger(until) || [getState, getWorldData, isCurrent, nextSequence, publishSector, readSector, clock].some((f) => typeof f !== "function"))
       throw new Error("Sektoradapter unvollständig.");
@@ -4435,7 +5414,7 @@
         if (last && (result.sequence < last.sequence || result.sequence === last.sequence && !same(result, last))) throw new Error("Veralteter oder widersprüchlicher Sektorstand.");
         last = { ...result };
         const map = Array.from({ length: 50 }, (_, y) => result.map.slice(y * 50, (y + 1) * 50).split(""));
-        const sector = { x: result.sectorX, y: result.sectorY }, key5 = `${sector.x},${sector.y}`;
+        const sector = { x: result.sectorX, y: result.sectorY }, key6 = `${sector.x},${sector.y}`;
         const isFresh = () => {
           try {
             const t = clock();
@@ -4451,288 +5430,92 @@
           currentMap: map,
           view: "map",
           explored: {},
-          visitedSectors: [key5],
+          visitedSectors: [key6],
           inDialog: false,
           isGameOver: false
-        }, worldData: { [key5]: { layout: map, biome: result.biome } } } };
-      }
-    });
-  }
-
-  // src/multiplayer/team-sector-travel-client.mjs
-  var obj4 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-  var id5 = (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !["__proto__", "constructor", "prototype"].includes(x);
-  var rid = (x) => typeof x === "string" && /^[a-f0-9]{32}$/.test(x);
-  var coord3 = (x) => Number.isInteger(x) && x >= 0 && x < 10;
-  var exact2 = (x, keys) => obj4(x) && Object.keys(x).sort().join(",") === keys.split(",").sort().join(",");
-  var copy7 = (x) => JSON.parse(JSON.stringify(x));
-  var fields2 = "id,revision,initiator,fromX,fromY,toX,toY,teamUntil,deadline,status";
-  function validate(value, a, b, until) {
-    if (!exact2(value, fields2) || !rid(value.id) || !Number.isSafeInteger(value.revision) || value.revision < 1 || value.revision > 1e6 || ![a, b].includes(value.initiator) || ![value.fromX, value.fromY, value.toX, value.toY].every(coord3) || Math.abs(value.fromX - value.toX) + Math.abs(value.fromY - value.toY) !== 1 || value.teamUntil !== until || !Number.isSafeInteger(value.deadline) || value.deadline > until || !["pending", "accepted", "declined", "cancelled", "expired"].includes(value.status))
-      throw Error("Sektorwechsel-Datensatz ungültig.");
-    return value;
-  }
-  function createTeamSectorTravelClient({ network, getState, other, until, serverNow, crypto = globalThis.crypto }) {
-    const uid = network?.myId, session = network?.sessionId, state = getState?.();
-    if (!id5(uid) || !id5(other) || uid === other || !id5(session) || !obj4(state) || !Number.isSafeInteger(until) || typeof serverNow !== "function" || !crypto || typeof crypto.getRandomValues !== "function") throw Error("Sektorwechsel nicht bereit.");
-    const [a, b] = [uid, other].sort(), path = `experimentalTeamTravel/${a}/${b}`;
-    const check = () => {
-      if (!network.db || !network.active || network.myId !== uid || network.sessionId !== session || network.auth?.currentUser?.uid !== uid || getState() !== state || state.isGameOver) throw Error("Sitzung oder Charakter geändert.");
-    };
-    const location2 = () => {
-      if (state.view !== "map" || state.enemy || state.inDialog || state.dungeonLevel || !coord3(state.sector?.x) || !coord3(state.sector?.y))
-        throw Error("Sektorwechsel nur auf freier Karte.");
-      return { x: state.sector.x, y: state.sector.y };
-    };
-    const time = async () => {
-      const now = await serverNow();
-      check();
-      if (!Number.isSafeInteger(now) || now >= until) throw Error("Truppzeit nicht bestätigt.");
-      return now;
-    };
-    const read = async () => {
-      check();
-      const snapshot = await network.db.ref(`${path}/payload`).once("value");
-      check();
-      const value = snapshot.val();
-      if (value === null) return null;
-      if (!obj4(value) || !Number.isSafeInteger(value.teamUntil)) throw Error("Sektorwechsel-Datensatz ungültig.");
-      return copy7(validate(value, a, b, value.teamUntil));
-    };
-    const send = async (payload) => {
-      check();
-      const operation = network.db.ref(path).set({ session, payload: copy7(payload) });
-      if (!operation || typeof operation.then !== "function") throw Error("Sektorwechsel nicht bestätigt.");
-      await operation;
-      check();
-    };
-    const makeId = () => {
-      const bytes = new Uint8Array(16);
-      crypto.getRandomValues(bytes);
-      return [...bytes].map((x) => x.toString(16).padStart(2, "0")).join("");
-    };
-    return Object.freeze({
-      read,
-      async request(toX, toY) {
-        check();
-        const origin = location2();
-        if (!coord3(toX) || !coord3(toY) || Math.abs(origin.x - toX) + Math.abs(origin.y - toY) !== 1) throw Error("Ungültiger Zielsektor.");
-        const previous = await read(), now = await time();
-        check();
-        const current = location2();
-        if (current.x !== origin.x || current.y !== origin.y) throw Error("Sektor während Anfrage geändert.");
-        if (previous?.status === "pending" && previous.teamUntil === until && previous.deadline > now) throw Error("Sektorwechsel bereits offen.");
-        if (previous?.status === "accepted" && previous.teamUntil === until && (origin.x !== previous.toX || origin.y !== previous.toY)) throw Error("Vorheriger Sektorwechsel nicht abgeschlossen.");
-        const next = { id: makeId(), revision: (previous?.revision || 0) + 1, initiator: uid, fromX: origin.x, fromY: origin.y, toX, toY, teamUntil: until, deadline: Math.min(now + 3e4, until), status: "pending" };
-        validate(next, a, b, until);
-        if (next.deadline <= now) throw Error("Truppzeit nicht bestätigt.");
-        await send(next);
-        return Object.freeze(copy7(next));
-      },
-      async respond(observed, decision) {
-        check();
-        const proposal = copy7(validate(observed, a, b, until));
-        if (proposal.status !== "pending" || !["accepted", "declined", "cancelled", "expired"].includes(decision)) throw Error("Sektorantwort ungültig.");
-        const here = location2(), now = await time();
-        if ((decision === "accepted" || decision === "declined") && (proposal.initiator === uid || proposal.deadline <= now)) throw Error("Sektorantwort nicht erlaubt.");
-        if (decision === "cancelled" && proposal.initiator !== uid) throw Error("Sektorabbruch nicht erlaubt.");
-        if (decision === "expired" && proposal.deadline > now) throw Error("Sektorwechsel noch nicht abgelaufen.");
-        if (decision === "accepted" && (here.x !== proposal.fromX || here.y !== proposal.fromY || location2().x !== here.x || location2().y !== here.y)) throw Error("Ausgangssektor geändert.");
-        const next = { ...proposal, status: decision };
-        await send(next);
-        return Object.freeze(copy7(next));
-      }
-    });
-  }
-
-  // src/multiplayer/team-sector-ready-client.mjs
-  var obj5 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-  var id6 = (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !["__proto__", "constructor", "prototype"].includes(x);
-  var hex = (x, n) => typeof x === "string" && new RegExp(`^[a-f0-9]{${n}}$`).test(x);
-  var exact3 = (x, fields4) => obj5(x) && Object.keys(x).sort().join(",") === fields4.split(",").sort().join(",");
-  var copy8 = (x) => JSON.parse(JSON.stringify(x));
-  function checkRecord(v) {
-    return exact3(v, "id,revision,teamUntil,mapDigest,status") && hex(v.id, 32) && Number.isSafeInteger(v.revision) && v.revision > 0 && Number.isSafeInteger(v.teamUntil) && hex(v.mapDigest, 64) && ["ready", "installed"].includes(v.status);
-  }
-  function createTeamSectorReadyClient({ network, getState, other }) {
-    const uid = network?.myId, session = network?.sessionId, state = getState?.();
-    if (!id6(uid) || !id6(other) || uid === other || !id6(session) || !obj5(state)) throw Error("Sektorvorbereitung nicht bereit.");
-    const [a, b] = [uid, other].sort(), path = `experimentalTeamTravelReady/${a}/${b}`;
-    const check = () => {
-      if (!network.db || !network.active || network.myId !== uid || network.sessionId !== session || network.auth?.currentUser?.uid !== uid || getState() !== state || state.isGameOver) throw Error("Sitzung oder Charakter geändert.");
-    };
-    const read = async (member) => {
-      check();
-      const v = (await network.db.ref(`${path}/${member}/payload`).once("value")).val();
-      check();
-      if (v === null) return null;
-      if (!checkRecord(v)) throw Error("Sektorvorbereitung beschädigt.");
-      return copy8(v);
-    };
-    const same3 = (a2, b2) => a2 && b2 && ["id", "revision", "teamUntil", "mapDigest"].every((k) => a2[k] === b2[k]);
-    const write = async (expected) => {
-      check();
-      const op = network.db.ref(`${path}/${uid}`).set({ session, payload: copy8(expected) });
-      if (!op || typeof op.then !== "function") throw Error("Sektorvorbereitung nicht bestätigt.");
-      await op;
-      check();
-    };
-    const desired = (travel, mapDigest, status) => {
-      if (!obj5(travel) || travel.status !== "accepted" || !hex(travel.id, 32) || !Number.isSafeInteger(travel.revision) || travel.revision < 1 || !Number.isSafeInteger(travel.teamUntil) || !hex(mapDigest, 64)) throw Error("Sektorentscheidung ungültig.");
-      return { id: travel.id, revision: travel.revision, teamUntil: travel.teamUntil, mapDigest, status };
-    };
-    return Object.freeze({
-      readOwn: () => read(uid),
-      readOther: () => read(other),
-      async prepare(travel, mapDigest) {
-        const expected = desired(travel, mapDigest, "ready"), old = await read(uid);
-        if (old?.id === expected.id) {
-          if (!same3(old, expected)) throw Error("Vorbereitung widersprüchlich.");
-          return Object.freeze(old);
-        }
-        await write(expected);
-        return Object.freeze(copy8(expected));
-      },
-      async installed(travel, mapDigest) {
-        const expected = desired(travel, mapDigest, "installed"), old = await read(uid), otherRecord = await read(other);
-        if (!same3(old, expected) || !same3(otherRecord, expected)) throw Error("Beide Sektoren nicht vorbereitet.");
-        if (old.status === "installed") return Object.freeze(old);
-        await write(expected);
-        return Object.freeze(copy8(expected));
+        }, worldData: { [key6]: { layout: map, biome: result.biome } } } };
       }
     });
   }
 
   // src/multiplayer/team-sector-target-client.mjs
   var object5 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-  var id7 = (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !["__proto__", "constructor", "prototype"].includes(x);
-  var hex2 = (x) => typeof x === "string" && /^[a-f0-9]{32}$/.test(x);
-  var coord4 = (x) => Number.isInteger(x) && x >= 0 && x < 10;
-  var copy9 = (x) => JSON.parse(JSON.stringify(x));
   var stable4 = (x) => Array.isArray(x) ? "[" + x.map(stable4).join(",") + "]" : object5(x) ? "{" + Object.keys(x).sort().map((k) => JSON.stringify(k) + ":" + stable4(x[k])).join(",") + "}" : JSON.stringify(x);
-  var biomes = ["wasteland", "forest", "swamp", "desert", "mountain", "city", "jungle"];
-  function createTeamSectorTargetClient({ network, getState, other, host, until, travel, isProtected, serverNow }) {
-    const uid = network?.myId, session = network?.sessionId, state = getState?.();
-    if (!id7(uid) || !id7(other) || uid === other || ![uid, other].includes(host) || !id7(session) || !object5(state) || !Number.isSafeInteger(until) || typeof travel?.read !== "function" || typeof isProtected !== "function" || typeof serverNow !== "function") throw Error("Zielkartentransport nicht bereit.");
-    const [a, b] = [uid, other].sort(), path = `experimentalTeamTravelTarget/${a}/${b}`;
-    const check = () => {
-      if (isProtected() !== true || !network.active || !network.db || network.myId !== uid || network.sessionId !== session || network.auth?.currentUser?.uid !== uid || getState() !== state || state.isGameOver) throw Error("Zielkartentransport nicht geschützt.");
-    };
-    const decision = async (expected) => {
-      check();
-      const proposal = await travel.read();
-      check();
-      const now = await serverNow();
-      check();
-      if (!object5(proposal) || proposal.status !== "accepted" || !hex2(proposal.id) || !Number.isSafeInteger(proposal.revision) || proposal.revision < 1 || proposal.teamUntil !== until || !Number.isSafeInteger(proposal.deadline) || !Number.isSafeInteger(now) || now >= proposal.deadline || now >= until || !coord4(proposal.toX) || !coord4(proposal.toY) || expected && stable4(expected) !== stable4(proposal)) throw Error("Sektorentscheidung abgelaufen oder geändert.");
-      return proposal;
-    };
-    const encode = (target, p) => {
-      if (!object5(target) || Object.keys(target).sort().join(",") !== "biome,map,sector,seed" || !object5(target.sector) || Object.keys(target.sector).sort().join(",") !== "x,y" || target.sector.x !== p.toX || target.sector.y !== p.toY || !Number.isSafeInteger(target.seed) || target.seed <= 0 || !biomes.includes(target.biome) || !Array.isArray(target.map) || target.map.length !== 50 || target.map.some((row) => !Array.isArray(row) || row.length !== 50 || row.some((t) => typeof t !== "string" || !/^[\x20-\x7e]$/.test(t))))
-        throw Error("Zielkarte ungültig.");
-      return { id: p.id, revision: p.revision, teamUntil: until, sectorX: p.toX, sectorY: p.toY, seed: target.seed, biome: target.biome, map: target.map.map((r) => r.join("")).join("") };
-    };
-    const decode = (v, p) => {
-      if (!object5(v) || Object.keys(v).sort().join(",") !== "biome,id,map,revision,sectorX,sectorY,seed,teamUntil" || v.id !== p.id || v.revision !== p.revision || v.teamUntil !== until || v.sectorX !== p.toX || v.sectorY !== p.toY || !Number.isSafeInteger(v.seed) || v.seed <= 0 || !biomes.includes(v.biome) || typeof v.map !== "string" || !/^[\x20-\x7e]{2500}$/.test(v.map)) throw Error("Zielkartendatensatz ungültig.");
-      return { sector: { x: v.sectorX, y: v.sectorY }, seed: v.seed, biome: v.biome, map: Array.from({ length: 50 }, (_, y) => v.map.slice(y * 50, y * 50 + 50).split("")) };
-    };
-    const load = async (allowWaiting) => {
-      const p = await decision(), snapshot = await network.db.ref(`${path}/payload`).once("value");
-      check();
-      await decision(p);
-      const value = snapshot.val();
-      if (allowWaiting && (value === null || object5(value) && hex2(value.id) && value.id !== p.id)) return null;
-      return decode(value, p);
-    };
-    return Object.freeze({
-      async publish(target) {
-        if (uid !== host) throw Error("Nur der Gastgeber veröffentlicht die Zielkarte.");
-        const p = await decision(), payload = encode(copy9(target), p);
-        const op = network.db.ref(path).set({ session, payload });
-        if (!op || typeof op.then !== "function") throw Error("Zielkarte nicht bestätigt.");
-        await op;
-        check();
-        await decision(p);
-        const actual = (await network.db.ref(`${path}/payload`).once("value")).val();
-        check();
-        await decision(p);
-        if (stable4(actual) !== stable4(payload)) throw Error("Zielkarte nicht bestätigt.");
-        return decode(actual, p);
-      },
-      load: () => load(false),
-      tryLoad: () => load(true)
-    });
+  async function fingerprintTeamTarget(target, crypto = globalThis.crypto) {
+    if (!crypto?.subtle || typeof TextEncoder === "undefined") throw Error("Sektordigest nicht verfügbar.");
+    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(stable4(target)));
+    return [...new Uint8Array(bytes)].map((n) => n.toString(16).padStart(2, "0")).join("");
   }
 
   // src/multiplayer/team-sector-projection.mjs
   var obj6 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-  var copy10 = (x) => JSON.parse(JSON.stringify(x));
+  var copy9 = (x) => JSON.parse(JSON.stringify(x));
   var pois = /* @__PURE__ */ new Set(["V", "C", "G", "S", "H", "A", "R"]);
   var names = { wasteland: "Ödland", forest: "Verstrahlter Wald", swamp: "Todes-Sümpfe", desert: "Die Glühende See", mountain: "Felsengebirge", city: "Zerfallene Stadt", jungle: "Überwucherter Dschungel" };
   function captureSectorProjection(state) {
     if (!obj6(state) || !Array.isArray(state.visitedSectors) || state.visitedSectors.some((k) => typeof k !== "string") || state.explored !== void 0 && !obj6(state.explored) || state.discoveredPOIs !== void 0 && !obj6(state.discoveredPOIs) || state.hiddenItems !== void 0 && !obj6(state.hiddenItems) || state.zone !== void 0 && typeof state.zone !== "string")
       throw Error("Sektorfortschritt ungültig.");
     return {
-      visitedSectors: copy10(state.visitedSectors),
-      explored: copy10(state.explored || {}),
-      discoveredPOIs: copy10(state.discoveredPOIs || {}),
-      hiddenItems: copy10(state.hiddenItems || {}),
+      visitedSectors: copy9(state.visitedSectors),
+      explored: copy9(state.explored || {}),
+      discoveredPOIs: copy9(state.discoveredPOIs || {}),
+      hiddenItems: copy9(state.hiddenItems || {}),
       zone: state.zone ?? null
     };
   }
   function projectSectorEntry(source, target, spawn) {
     if (!obj6(source) || !obj6(target) || !obj6(target.sector) || !names[target.biome] || !Array.isArray(target.map) || !obj6(spawn) || !Number.isInteger(spawn.x) || !Number.isInteger(spawn.y)) throw Error("Sektorprojektion ungültig.");
-    const next = copy10(source), { x: sx, y: sy } = target.sector, key5 = `${sx},${sy}`;
-    if (!next.visitedSectors.includes(key5)) next.visitedSectors.push(key5);
+    const next = copy9(source), { x: sx, y: sy } = target.sector, key6 = `${sx},${sy}`;
+    if (!next.visitedSectors.includes(key6)) next.visitedSectors.push(key6);
     next.zone = `${names[target.biome]} (${sx},${sy})`;
     next.hiddenItems = {};
     const map = target.map;
     for (let y = spawn.y - 3; y <= spawn.y + 3; y++) for (let x = spawn.x - 3; x <= spawn.x + 3; x++) {
       if (y < 0 || y >= map.length || x < 0 || x >= map[y].length) continue;
-      const tile = map[y][x], exploredKey = `${key5}_${x},${y}`;
+      const tile = map[y][x], exploredKey = `${key6}_${x},${y}`;
       if (!next.explored[exploredKey]) next.explored[exploredKey] = tile;
       if (pois.has(tile)) {
-        const existing = next.discoveredPOIs[key5];
+        const existing = next.discoveredPOIs[key6];
         if (existing !== void 0 && (!Array.isArray(existing) || existing.some((v) => typeof v !== "string"))) throw Error("Entdeckte Orte ungültig.");
-        if (!existing) next.discoveredPOIs[key5] = [];
-        if (!next.discoveredPOIs[key5].includes(tile)) next.discoveredPOIs[key5].push(tile);
+        if (!existing) next.discoveredPOIs[key6] = [];
+        if (!next.discoveredPOIs[key6].includes(tile)) next.discoveredPOIs[key6].push(tile);
       }
     }
     return next;
   }
   function applySectorProjection(state, p) {
-    state.visitedSectors = copy10(p.visitedSectors);
-    state.explored = copy10(p.explored);
-    state.discoveredPOIs = copy10(p.discoveredPOIs);
-    state.hiddenItems = copy10(p.hiddenItems);
+    state.visitedSectors = copy9(p.visitedSectors);
+    state.explored = copy9(p.explored);
+    state.discoveredPOIs = copy9(p.discoveredPOIs);
+    state.hiddenItems = copy9(p.hiddenItems);
     state.zone = p.zone;
   }
 
   // src/multiplayer/team-sector-game-adapter.mjs
   var obj7 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-  var copy11 = (x) => JSON.parse(JSON.stringify(x));
+  var copy10 = (x) => JSON.parse(JSON.stringify(x));
   var stable5 = (x) => Array.isArray(x) ? "[" + x.map(stable5).join(",") + "]" : obj7(x) ? "{" + Object.keys(x).sort().map((k) => JSON.stringify(k) + ":" + stable5(x[k])).join(",") + "}" : JSON.stringify(x);
   var integer = (x, max) => Number.isInteger(x) && x >= 0 && x < max;
-  var biomes2 = /* @__PURE__ */ new Set(["wasteland", "forest", "swamp", "desert", "mountain", "city", "jungle"]);
+  var biomes = /* @__PURE__ */ new Set(["wasteland", "forest", "swamp", "desert", "mountain", "city", "jungle"]);
   var walkable = /* @__PURE__ */ new Set([".", ",", "_", ";", '"', "=", "+"]);
-  function validate2(game, v) {
-    if (!obj7(v) || Object.keys(v).sort().join(",") !== "biome,map,sector,seed" || !obj7(v.sector) || Object.keys(v.sector).sort().join(",") !== "x,y" || !integer(v.sector.x, game.WORLD_W) || !integer(v.sector.y, game.WORLD_H) || !Number.isSafeInteger(v.seed) || v.seed <= 0 || !biomes2.has(v.biome) || !Array.isArray(v.map) || v.map.length !== game.MAP_H || v.map.some((row) => !Array.isArray(row) || row.length !== game.MAP_W || row.some((t) => typeof t !== "string" || t.length !== 1 || t.charCodeAt(0) < 32 || t.charCodeAt(0) > 126)))
+  function validate(game, v) {
+    if (!obj7(v) || Object.keys(v).sort().join(",") !== "biome,map,sector,seed" || !obj7(v.sector) || Object.keys(v.sector).sort().join(",") !== "x,y" || !integer(v.sector.x, game.WORLD_W) || !integer(v.sector.y, game.WORLD_H) || !Number.isSafeInteger(v.seed) || v.seed <= 0 || !biomes.has(v.biome) || !Array.isArray(v.map) || v.map.length !== game.MAP_H || v.map.some((row) => !Array.isArray(row) || row.length !== game.MAP_W || row.some((t) => typeof t !== "string" || t.length !== 1 || t.charCodeAt(0) < 32 || t.charCodeAt(0) > 126)))
       throw Error("Zielkarte ungültig.");
   }
   function captureTeamTargetSector(game, x, y) {
     if (!game || !obj7(game.state) || !integer(x, game.WORLD_W) || !integer(y, game.WORLD_H) || !obj7(game.worldData)) throw Error("Zielkarte nicht verfügbar.");
     const entry = game.worldData[`${x},${y}`];
     if (!obj7(entry) || !Array.isArray(entry.layout)) throw Error("Zielkarte muss vorbereitet sein.");
-    const target = { sector: { x, y }, seed: game.state.worldSeed, biome: entry.biome, map: copy11(entry.layout) };
-    validate2(game, target);
+    const target = { sector: { x, y }, seed: game.state.worldSeed, biome: entry.biome, map: copy10(entry.layout) };
+    validate(game, target);
     return target;
   }
   function prepareTeamTargetSector({ game, worldGen, proposal, isProtected, isCurrent }) {
     if (typeof isProtected !== "function" || typeof isCurrent !== "function" || isProtected() !== true || isCurrent() !== true || !game || !obj7(game.state) || !obj7(game.worldData) || !obj7(proposal) || proposal.status !== "accepted" || !integer(proposal.fromX, game.WORLD_W) || !integer(proposal.fromY, game.WORLD_H) || !integer(proposal.toX, game.WORLD_W) || !integer(proposal.toY, game.WORLD_H) || Math.abs(proposal.toX - proposal.fromX) + Math.abs(proposal.toY - proposal.fromY) !== 1 || game.state.sector?.x !== proposal.fromX || game.state.sector?.y !== proposal.fromY || game.state.view !== "map" || game.state.inDialog || game.state.enemy || game.state.dungeonLevel || game.state.isGameOver || !Number.isSafeInteger(game.state.worldSeed) || game.state.worldSeed <= 0 || game.MAP_W !== 50 || game.MAP_H !== 50)
       throw Error("Zielkartenerzeugung nicht geschützt.");
-    const state = game.state, cache = game.worldData, seed = state.worldSeed, key5 = `${proposal.toX},${proposal.toY}`;
-    if (Object.hasOwn(cache, key5)) return captureTeamTargetSector(game, proposal.toX, proposal.toY);
-    if (!Array.isArray(state.visitedSectors) || state.visitedSectors.includes(key5)) throw Error("Zielsektor war bereits besucht oder Besuchsstand fehlt.");
+    const state = game.state, cache = game.worldData, seed = state.worldSeed, key6 = `${proposal.toX},${proposal.toY}`;
+    if (Object.hasOwn(cache, key6)) return captureTeamTargetSector(game, proposal.toX, proposal.toY);
+    if (!Array.isArray(state.visitedSectors) || state.visitedSectors.includes(key6)) throw Error("Zielsektor war bereits besucht oder Besuchsstand fehlt.");
     if (!worldGen || typeof worldGen.createIsolated !== "function") throw Error("Weltgenerator nicht verfügbar.");
     const generator = worldGen.createIsolated();
     if (!generator || generator === worldGen || ["setSeed", "getSectorBiome", "createSector", "placeWaterSources"].some((k) => typeof generator[k] !== "function"))
@@ -4742,14 +5525,14 @@
     const map = generator.createSector(game.MAP_W, game.MAP_H, proposal.toX, proposal.toY);
     generator.placeWaterSources(map, proposal.toX, proposal.toY);
     const target = { sector: { x: proposal.toX, y: proposal.toY }, seed, biome, map };
-    validate2(game, target);
-    if (isProtected() !== true || isCurrent() !== true || game.state !== state || game.worldData !== cache || state.worldSeed !== seed || state.sector?.x !== proposal.fromX || state.sector?.y !== proposal.fromY || Object.hasOwn(cache, key5))
+    validate(game, target);
+    if (isProtected() !== true || isCurrent() !== true || game.state !== state || game.worldData !== cache || state.worldSeed !== seed || state.sector?.x !== proposal.fromX || state.sector?.y !== proposal.fromY || Object.hasOwn(cache, key6))
       throw Error("Welt während Zielkartenerzeugung geändert.");
-    return copy11(target);
+    return copy10(target);
   }
   function createTeamSectorGameAdapter({ game, isProtected, isCurrent, redraw }) {
     if (!game || ![game.MAP_W, game.MAP_H, game.WORLD_W, game.WORLD_H].every((n) => Number.isInteger(n) && n > 0) || [isProtected, isCurrent, redraw].some((f) => typeof f !== "function")) throw Error("Sektoradapter unvollständig.");
-    const state = game.state, player = state?.player, origin = copy11(state?.sector), seed = state?.worldSeed, cache = game.worldData;
+    const state = game.state, player = state?.player, origin = copy10(state?.sector), seed = state?.worldSeed, cache = game.worldData;
     if (!obj7(state) || !obj7(player) || !obj7(origin) || !obj7(cache) || !integer(origin.x, game.WORLD_W) || !integer(origin.y, game.WORLD_H) || !integer(player.x, game.MAP_W) || !integer(player.y, game.MAP_H) || !Number.isSafeInteger(seed) || seed <= 0) throw Error("Ausgangssektor ungültig.");
     let phase = "new", target = null, spawn = null, originPosition = null, originProgress = null, targetProgress = null;
     const check = () => {
@@ -4774,9 +5557,9 @@
       prepare(proposal, snapshot) {
         check();
         if (phase !== "new" || !obj7(proposal) || proposal.status !== "accepted" || proposal.fromX !== origin.x || proposal.fromY !== origin.y || !integer(proposal.toX, game.WORLD_W) || !integer(proposal.toY, game.WORLD_H) || Math.abs(proposal.toX - origin.x) + Math.abs(proposal.toY - origin.y) !== 1 || state.sector?.x !== origin.x || state.sector?.y !== origin.y) throw Error("Ausgangssektor nicht bestätigt.");
-        validate2(game, snapshot);
+        validate(game, snapshot);
         if (snapshot.seed !== seed || snapshot.sector.x !== proposal.toX || snapshot.sector.y !== proposal.toY) throw Error("Zielkarte gehört nicht zur Welt.");
-        target = copy11(snapshot);
+        target = copy10(snapshot);
         const existing = cache[`${target.sector.x},${target.sector.y}`];
         if (existing && (existing.biome !== target.biome || stable5(existing.layout) !== stable5(target.map))) throw Error("Zielkarte widerspricht lokalem Kartenspeicher.");
         spawn = pick(proposal, target.map);
@@ -4784,18 +5567,18 @@
         originProgress = captureSectorProjection(state);
         targetProgress = projectSectorEntry(originProgress, target, spawn);
         phase = "prepared";
-        return copy11(target);
+        return copy10(target);
       },
       install(snapshot) {
         check();
         if (phase !== "prepared" || stable5(snapshot) !== stable5(target) || state.sector?.x !== origin.x || state.sector?.y !== origin.y || player.x !== originPosition.x || player.y !== originPosition.y)
           throw Error("Vorbereiteter Sektor geändert.");
         if (stable5(captureSectorProjection(state)) !== stable5(originProgress)) throw Error("Sektorfortschritt während Wechsel geändert.");
-        const key5 = `${target.sector.x},${target.sector.y}`, existing = cache[key5];
+        const key6 = `${target.sector.x},${target.sector.y}`, existing = cache[key6];
         if (existing && (existing.biome !== target.biome || stable5(existing.layout) !== stable5(target.map))) throw Error("Zielkarte während Wechsel geändert.");
         phase = "installing";
-        const map = copy11(target.map);
-        cache[key5] = { ...existing || {}, biome: target.biome, layout: map };
+        const map = copy10(target.map);
+        cache[key6] = { ...existing || {}, biome: target.biome, layout: map };
         state.sector.x = target.sector.x;
         state.sector.y = target.sector.y;
         state.currentMap = map;
@@ -4814,7 +5597,7 @@
       getTarget() {
         check();
         if (phase !== "installed" || state.sector?.x !== target.sector.x || state.sector?.y !== target.sector.y || state.currentMap !== cache[`${target.sector.x},${target.sector.y}`]?.layout || player.x !== spawn.x || player.y !== spawn.y || stable5(captureSectorProjection(state)) !== stable5(targetProgress)) return null;
-        return { sector: copy11(state.sector), seed: state.worldSeed, biome: cache[`${target.sector.x},${target.sector.y}`].biome, map: copy11(state.currentMap) };
+        return { sector: copy10(state.sector), seed: state.worldSeed, biome: cache[`${target.sector.x},${target.sector.y}`].biome, map: copy10(state.currentMap) };
       },
       getPhase: () => phase
     });
@@ -4822,7 +5605,7 @@
 
   // src/multiplayer/team-sector-handoff.mjs
   var obj8 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-  var copy12 = (x) => JSON.parse(JSON.stringify(x));
+  var copy11 = (x) => JSON.parse(JSON.stringify(x));
   var stable6 = (x) => Array.isArray(x) ? "[" + x.map(stable6).join(",") + "]" : obj8(x) ? "{" + Object.keys(x).sort().map((k) => JSON.stringify(k) + ":" + stable6(x[k])).join(",") + "}" : JSON.stringify(x);
   var same2 = (a, b) => a && b && ["id", "revision", "teamUntil", "mapDigest"].every((k) => a[k] === b[k]);
   function createTeamSectorHandoff({ travel, ready, isProtected, isCurrent, prepareTarget, fingerprint, installTarget, getTarget }) {
@@ -4842,7 +5625,7 @@
       check();
       const current = getTarget();
       if (!obj8(current) || stable6(current) !== stable6(target)) throw Error("Sektorinstallation nicht bestätigt.");
-      const actual = await fingerprint(copy12(current));
+      const actual = await fingerprint(copy11(current));
       check();
       if (stable6(getTarget()) !== stable6(target) || actual !== digest) throw Error("Sektorinstallation nicht bestätigt.");
     };
@@ -4852,16 +5635,16 @@
         if (phase !== "new") throw Error("Sektorwechsel bereits gestartet.");
         phase = "preparing";
         try {
-          proposal = copy12(await decision());
-          const snapshot = await prepareTarget(copy12(proposal));
+          proposal = copy11(await decision());
+          const snapshot = await prepareTarget(copy11(proposal));
           check();
           if (!obj8(snapshot) || snapshot.sector?.x !== proposal.toX || snapshot.sector?.y !== proposal.toY) throw Error("Zielsektor ungültig.");
-          target = copy12(snapshot);
-          digest = await fingerprint(copy12(target));
+          target = copy11(snapshot);
+          digest = await fingerprint(copy11(target));
           check();
           if (typeof digest !== "string" || !/^[a-f0-9]{64}$/.test(digest)) throw Error("Sektordigest ungültig.");
           await decision();
-          const own = await ready.prepare(copy12(proposal), digest);
+          const own = await ready.prepare(copy11(proposal), digest);
           check();
           if (!own || own.status !== "ready") throw Error("Frühere Installation benötigt Wiederherstellung.");
           await decision();
@@ -4886,11 +5669,11 @@
             throw Error("Partner hat denselben Sektor noch nicht vorbereitet.");
           await decision();
           phase = "installing";
-          await installTarget(copy12(target));
+          await installTarget(copy11(target));
           check();
           await verify();
           await decision();
-          await ready.installed(copy12(proposal), digest);
+          await ready.installed(copy11(proposal), digest);
           check();
           await verify();
           await decision();
@@ -4928,23 +5711,23 @@
   var STORE2 = "state";
   var KEY2 = "origin";
   var obj9 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-  var id8 = (x) => typeof x === "string" && /^[a-f0-9]{32}$/.test(x);
-  var key2 = (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !["__proto__", "prototype", "constructor"].includes(x);
+  var id5 = (x) => typeof x === "string" && /^[a-f0-9]{32}$/.test(x);
+  var key4 = (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !["__proto__", "prototype", "constructor"].includes(x);
   var hash3 = (x) => typeof x === "string" && /^[a-f0-9]{64}$/.test(x);
-  var copy13 = (x) => JSON.parse(JSON.stringify(x));
+  var copy12 = (x) => JSON.parse(JSON.stringify(x));
   var eq2 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  var fields3 = (x, n) => obj9(x) && Object.keys(x).sort().join(",") === n.split(",").sort().join(",");
+  var fields2 = (x, n) => obj9(x) && Object.keys(x).sort().join(",") === n.split(",").sort().join(",");
   function identityValid(a) {
-    return fields3(a, "account,session,sessionTag") && key2(a.account) && key2(a.session) && hash3(a.sessionTag);
+    return fields2(a, "account,session,sessionTag") && key4(a.account) && key4(a.session) && hash3(a.sessionTag);
   }
   function validInput(kind, x) {
-    return kind === "start" ? fields3(x, "teamId,encounterId") && id8(x.teamId) && id8(x.encounterId) : kind === "act" && fields3(x, x.action === "attack" ? "teamId,battleId,revision,action,part" : "teamId,battleId,revision,action") && id8(x.teamId) && id8(x.battleId) && Number.isSafeInteger(x.revision) && x.revision >= 0 && ["attack", "heal", "flee"].includes(x.action) && (x.action !== "attack" || Number.isInteger(x.part) && x.part >= 0 && x.part <= 2);
+    return kind === "start" ? fields2(x, "teamId,encounterId") && id5(x.teamId) && id5(x.encounterId) : kind === "act" && fields2(x, x.action === "attack" ? "teamId,battleId,revision,action,part" : "teamId,battleId,revision,action") && id5(x.teamId) && id5(x.battleId) && Number.isSafeInteger(x.revision) && x.revision >= 0 && ["attack", "heal", "flee"].includes(x.action) && (x.action !== "attack" || Number.isInteger(x.part) && x.part >= 0 && x.part <= 2);
   }
   function validPending(p) {
-    return fields3(p, "key,identity,operationId,kind,input") && p.key === KEY2 && identityValid(p.identity) && id8(p.operationId) && validInput(p.kind, p.input);
+    return fields2(p, "key,identity,operationId,kind,input") && p.key === KEY2 && identityValid(p.identity) && id5(p.operationId) && validInput(p.kind, p.input);
   }
   function confirmed(result, pending) {
-    return fields3(result, "battleId,revision,status") && id8(result.battleId) && Number.isSafeInteger(result.revision) && ["active", "won", "fled", "down"].includes(result.status) && (pending.kind === "start" ? result.revision === 0 && result.status === "active" : result.battleId === pending.input.battleId && result.revision === pending.input.revision + 1);
+    return fields2(result, "battleId,revision,status") && id5(result.battleId) && Number.isSafeInteger(result.revision) && ["active", "won", "fled", "down"].includes(result.status) && (pending.kind === "start" ? result.revision === 0 && result.status === "active" : result.battleId === pending.input.battleId && result.revision === pending.input.revision + 1);
   }
   function createSharedCombatCommandStore(indexedDB) {
     if (!indexedDB || typeof indexedDB.open !== "function") throw Error("Kampfspeicher fehlt.");
@@ -4989,9 +5772,9 @@
             try {
               const current = get.result ?? null;
               if (current !== null && !validPending(current)) throw Error("Kampfspeicher beschädigt.");
-              const next = fn(current === null ? null : copy13(current));
+              const next = fn(current === null ? null : copy12(current));
               if (next !== null && !validPending(next)) throw Error("Kampfbefehl beschädigt.");
-              result = next === null ? null : copy13(next);
+              result = next === null ? null : copy12(next);
               if (next === null) store.delete(KEY2);
               else store.put(next);
             } catch (e) {
@@ -5008,7 +5791,7 @@
       read: () => change((x) => x),
       begin: (p) => change((x) => {
         if (x !== null) throw Error("Kampfvorgang benötigt Klärung.");
-        return copy13(p);
+        return copy12(p);
       }),
       consume: (p) => change((x) => {
         if (!eq2(x, p)) throw Error("Kampfvorgang geändert.");
@@ -5022,7 +5805,7 @@
     const identity = () => {
       const a = getIdentity();
       if (!identityValid(a)) throw Error("Kampfsitzung ungültig.");
-      return copy13(a);
+      return copy12(a);
     };
     const current = (a) => {
       if (!eq2(identity(), a)) throw Error("Kampfsitzung geändert.");
@@ -5042,12 +5825,12 @@
       const pending = await store.read();
       current(a);
       if (!validPending(pending) || !eq2(pending.identity, a)) throw Error("Kampfvorgang benötigt Wiederherstellung.");
-      const result = await (pending.kind === "start" ? transport.startLabCombat : transport.actLabCombat)(pending.operationId, copy13(pending.input));
+      const result = await (pending.kind === "start" ? transport.startLabCombat : transport.actLabCombat)(pending.operationId, copy12(pending.input));
       current(a);
       if (!confirmed(result, pending)) throw Error("Kampfantwort nicht bestätigt.");
       await store.consume(pending);
       current(a);
-      return copy13(result);
+      return copy12(result);
     }
     return Object.freeze({
       pending: () => store.read(),
@@ -5055,7 +5838,7 @@
         return exclusive(async () => {
           const a = identity();
           if (!validInput(kind, input)) throw Error("Kampfbefehl ungültig.");
-          const pending = { key: KEY2, identity: a, operationId: operationId(), kind, input: copy13(input) };
+          const pending = { key: KEY2, identity: a, operationId: operationId(), kind, input: copy12(input) };
           await store.begin(pending);
           current(a);
           return retry(a);
@@ -5069,24 +5852,24 @@
           const a = identity(), pending = await store.read();
           current(a);
           if (!validPending(pending) || !eq2(pending.identity, a) || typeof transport.resolveLabCombat !== "function") throw Error("Kampfvorgang benötigt Wiederherstellung.");
-          const result = await transport.resolveLabCombat(pending.operationId, pending.kind, copy13(pending.input));
+          const result = await transport.resolveLabCombat(pending.operationId, pending.kind, copy12(pending.input));
           current(a);
-          if (!(fields3(result, "status") && result.status === "cancelled") && !(fields3(result, "status,result") && result.status === "committed" && confirmed(result.result, pending))) throw Error("Kampfauflösung nicht bestätigt.");
+          if (!(fields2(result, "status") && result.status === "cancelled") && !(fields2(result, "status,result") && result.status === "committed" && confirmed(result.result, pending))) throw Error("Kampfauflösung nicht bestätigt.");
           await store.consume(pending);
           current(a);
-          return copy13(result);
+          return copy12(result);
         });
       },
       async read(teamId) {
         return exclusive(async () => {
           const a = identity();
-          if (!id8(teamId)) throw Error("Trupp ungültig.");
+          if (!id5(teamId)) throw Error("Trupp ungültig.");
           if (await store.read()) throw Error("Kampfvorgang benötigt Klärung.");
           current(a);
           const state = await transport.readLabCombat(teamId);
           current(a);
-          if (!obj9(state) || state.teamId !== teamId || !id8(state.id) || !Number.isSafeInteger(state.revision) || state.revision < 0 || !["active", "won", "fled", "down"].includes(state.status) || !Array.isArray(state.players) || state.players.length !== 2 || state.players.filter((p) => p?.uid === a.account).length !== 1 || !obj9(state.enemy)) throw Error("Kampfzustand ungültig.");
-          return copy13(state);
+          if (!obj9(state) || state.teamId !== teamId || !id5(state.id) || !Number.isSafeInteger(state.revision) || state.revision < 0 || !["active", "won", "fled", "down"].includes(state.status) || !Array.isArray(state.players) || state.players.length !== 2 || state.players.filter((p) => p?.uid === a.account).length !== 1 || !obj9(state.enemy)) throw Error("Kampfzustand ungültig.");
+          return copy12(state);
         });
       }
     });
@@ -5279,23 +6062,23 @@
   }
 
   // src/multiplayer/chest-inventory-plan.mjs
-  var key3 = (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !["__proto__", "prototype", "constructor"].includes(x);
+  var key5 = (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !["__proto__", "prototype", "constructor"].includes(x);
   var record2 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-  var copy14 = (x) => JSON.parse(JSON.stringify(x));
-  var simple = (item) => record2(item) && key3(item.id) && Number.isSafeInteger(item.count) && item.count > 0 && Object.keys(item).every((k) => ["id", "count", "isNew"].includes(k));
+  var copy13 = (x) => JSON.parse(JSON.stringify(x));
+  var simple = (item) => record2(item) && key5(item.id) && Number.isSafeInteger(item.count) && item.count > 0 && Object.keys(item).every((k) => ["id", "count", "isNew"].includes(k));
   var limit = (def) => def.type === "ammo" ? 100 : ["component", "rare", "consumable", "junk"].includes(def.type) ? 20 : 1;
   function planChestInventory({ inventory, loot, itemDefs, maxSlots }) {
     if (!Array.isArray(inventory) || inventory.length > 1e3 || !Array.isArray(loot) || !loot.length || loot.length > 100 || !record2(itemDefs) || !Number.isSafeInteger(maxSlots) || maxSlots < 0 || maxSlots > 1e3)
       throw new Error("Inventarplan ungültig.");
     for (const entry of inventory) {
-      if (!record2(entry) || !key3(entry.id) || !Number.isSafeInteger(entry.count) || entry.count <= 0 || entry.count > 1e4)
+      if (!record2(entry) || !key5(entry.id) || !Number.isSafeInteger(entry.count) || entry.count <= 0 || entry.count > 1e4)
         throw new Error("Inventar ungültig.");
     }
     for (const item of loot) {
-      if (!record2(item) || Object.keys(item).sort().join(",") !== "count,id" || !key3(item.id) || item.id === "caps" || !Number.isSafeInteger(item.count) || item.count <= 0 || item.count > 1e4 || !Object.hasOwn(itemDefs, item.id) || !record2(itemDefs[item.id]) || typeof itemDefs[item.id].type !== "string")
+      if (!record2(item) || Object.keys(item).sort().join(",") !== "count,id" || !key5(item.id) || item.id === "caps" || !Number.isSafeInteger(item.count) || item.count <= 0 || item.count > 1e4 || !Object.hasOwn(itemDefs, item.id) || !record2(itemDefs[item.id]) || typeof itemDefs[item.id].type !== "string")
         throw new Error("Kisteninhalt nicht unterstützt.");
     }
-    const next = copy14(inventory);
+    const next = copy13(inventory);
     for (const item of loot) {
       if (item.id === "camp_kit" && (item.count !== 1 || next.some((entry) => entry.id === "camp_kit")))
         return Object.freeze({ status: "cannot-add", reason: "camp-kit" });
@@ -5320,10 +6103,10 @@
 
   // src/multiplayer/shared-combat-game-runtime.mjs
   var obj10 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-  var id9 = (x) => typeof x === "string" && /^[a-f0-9]{32}$/.test(x);
+  var id6 = (x) => typeof x === "string" && /^[a-f0-9]{32}$/.test(x);
   var validUid2 = (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !["__proto__", "constructor", "prototype"].includes(x);
-  var int = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
-  var copy15 = (x) => JSON.parse(JSON.stringify(x));
+  var int2 = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
+  var copy14 = (x) => JSON.parse(JSON.stringify(x));
   async function sessionTagFor2(crypto, uid, session, slot, name) {
     if (!crypto?.subtle || typeof crypto.subtle.digest !== "function") throw Error("Kampf-Fingerabdruck nicht verfügbar.");
     const bytes = new TextEncoder().encode(JSON.stringify(["pipboy-shared-combat-v1", uid, session, slot, name]));
@@ -5331,16 +6114,16 @@
     if (!(digest instanceof ArrayBuffer) || digest.byteLength !== 32) throw Error("Kampf-Fingerabdruck ungültig.");
     return [...new Uint8Array(digest)].map((n) => n.toString(16).padStart(2, "0")).join("");
   }
-  function countItem(inventory, itemId) {
-    return inventory.reduce((sum, item) => sum + (item?.id === itemId && int(item.count, 1, 1e4) ? item.count : 0), 0);
+  function countItem2(inventory, itemId) {
+    return inventory.reduce((sum, item) => sum + (item?.id === itemId && int2(item.count, 1, 1e4) ? item.count : 0), 0);
   }
   function consumeItem(inventory, itemId, amount) {
     if (amount <= 0) return inventory;
     let remaining = amount;
     const next = [];
     for (const entry of inventory) {
-      const item = copy15(entry);
-      if (remaining > 0 && item?.id === itemId && int(item.count, 1, 1e4)) {
+      const item = copy14(entry);
+      if (remaining > 0 && item?.id === itemId && int2(item.count, 1, 1e4)) {
         const take = Math.min(item.count, remaining);
         item.count -= take;
         remaining -= take;
@@ -5360,7 +6143,7 @@
   function maxInventorySlots(game) {
     if (typeof game.getMaxSlots === "function") {
       const slots = game.getMaxSlots();
-      if (int(slots, 1, 1e3)) return slots;
+      if (int2(slots, 1, 1e3)) return slots;
     }
     return 100;
   }
@@ -5382,7 +6165,7 @@
       throw Error("Spielkern für gemeinsamen Kampf unvollständig.");
     if (!http || ["startLabCombat", "actLabCombat", "readLabCombat", "resolveLabCombat", "settleLabCombat", "settleLabCombatOutcome"].some((k) => typeof http[k] !== "function"))
       throw Error("Kampftransport unvollständig.");
-    if (!id9(teamId)) throw Error("Trupp-ID ungültig.");
+    if (!id6(teamId)) throw Error("Trupp-ID ungültig.");
     const cryptoImpl = crypto || window2.crypto;
     if (!cryptoImpl || typeof cryptoImpl.getRandomValues !== "function") throw Error("Krypto für gemeinsamen Kampf fehlt.");
     const idb = indexedDB || window2.indexedDB;
@@ -5390,9 +6173,9 @@
     if (lootPolicy !== void 0 && (!obj10(lootPolicy) || typeof lootPolicy.verify !== "function")) throw Error("Beutepolitik ungültig.");
     if (onSettled !== void 0 && typeof onSettled !== "function") throw Error("Abschluss-Callback ungültig.");
     const network = window2.Network, game = window2.Game, stateRef = game.state;
-    const catalog = copy15(itemDefs || game.items || {});
+    const catalog = copy14(itemDefs || game.items || {});
     if (!obj10(catalog)) throw Error("Itemkatalog ungültig.");
-    if (!network.active || !validUid2(network.myId) || typeof network.sessionId !== "string" || !network.sessionId || !network.auth || !network.auth.currentUser || network.auth.currentUser.uid !== network.myId || !obj10(stateRef) || stateRef.isGameOver || !int(stateRef.saveSlot, 0, 4) || typeof stateRef.playerName !== "string" || !stateRef.playerName)
+    if (!network.active || !validUid2(network.myId) || typeof network.sessionId !== "string" || !network.sessionId || !network.auth || !network.auth.currentUser || network.auth.currentUser.uid !== network.myId || !obj10(stateRef) || stateRef.isGameOver || !int2(stateRef.saveSlot, 0, 4) || typeof stateRef.playerName !== "string" || !stateRef.playerName)
       throw Error("Aktive Sitzung für gemeinsamen Kampf erforderlich.");
     if (window2.CoopWalkActionGuard.isBlocked() !== true) throw Error("Trupp-Aktionssperre für gemeinsamen Kampf erforderlich.");
     const uid = network.myId, session = network.sessionId, slot = stateRef.saveSlot, name = stateRef.playerName;
@@ -5428,23 +6211,23 @@
       pollInterval
     });
     function planStateDelta(battle) {
-      if (!obj10(battle) || !id9(battle.id) || battle.teamId !== teamId || !["won", "fled"].includes(battle.status))
+      if (!obj10(battle) || !id6(battle.id) || battle.teamId !== teamId || !["won", "fled"].includes(battle.status))
         throw Error("Kampfabschluss nicht abrechenbar.");
       const me = Array.isArray(battle.players) ? battle.players.find((p) => p?.uid === uid) : null;
-      if (!me || !int(me.hp, 1, 1e5) || !int(me.maxHp, me.hp, 1e5) || !int(me.stimpacks, 0, 1e5) || !int(me.ammo, 0, 1e6))
+      if (!me || !int2(me.hp, 1, 1e5) || !int2(me.maxHp, me.hp, 1e5) || !int2(me.stimpacks, 0, 1e5) || !int2(me.ammo, 0, 1e6))
         throw Error("Eigene Kampfwerte ungültig.");
-      const currentInv = Array.isArray(stateRef.inventory) ? copy15(stateRef.inventory) : [];
+      const currentInv = Array.isArray(stateRef.inventory) ? copy14(stateRef.inventory) : [];
       let nextInv = currentInv;
-      const currentStimpacks = countItem(nextInv, "stimpack");
+      const currentStimpacks = countItem2(nextInv, "stimpack");
       if (currentStimpacks > me.stimpacks) nextInv = consumeItem(nextInv, "stimpack", currentStimpacks - me.stimpacks);
       const ammoId = detectAmmoId(game);
       if (me.ranged === true) {
-        const currentAmmo = countItem(nextInv, ammoId);
+        const currentAmmo = countItem2(nextInv, ammoId);
         if (currentAmmo > me.ammo) nextInv = consumeItem(nextInv, ammoId, currentAmmo - me.ammo);
       }
       let xpGain = 0, capsGain = 0, lootItems = [];
       if (battle.status === "won") {
-        if (!obj10(battle.reward) || !int(battle.reward.xp, 0, 1e6) || !int(battle.reward.caps, 0, 1e6) || !obj10(battle.reward.items))
+        if (!obj10(battle.reward) || !int2(battle.reward.xp, 0, 1e6) || !int2(battle.reward.caps, 0, 1e6) || !obj10(battle.reward.items))
           throw Error("Kampfbelohnung ungültig.");
         xpGain = battle.reward.xp;
         capsGain = battle.reward.caps;
@@ -5467,10 +6250,10 @@
           }
         }
       }
-      const maxHp = int(stateRef.maxHp, 1, 1e5) ? stateRef.maxHp : me.maxHp;
+      const maxHp = int2(stateRef.maxHp, 1, 1e5) ? stateRef.maxHp : me.maxHp;
       const nextHp = Math.min(maxHp, me.hp);
-      const baseXp = int(stateRef.xp, 0, Number.MAX_SAFE_INTEGER - xpGain) ? stateRef.xp : 0;
-      const baseCaps = int(stateRef.caps, 0, Number.MAX_SAFE_INTEGER - capsGain) ? stateRef.caps : 0;
+      const baseXp = int2(stateRef.xp, 0, Number.MAX_SAFE_INTEGER - xpGain) ? stateRef.xp : 0;
+      const baseCaps = int2(stateRef.caps, 0, Number.MAX_SAFE_INTEGER - capsGain) ? stateRef.caps : 0;
       return {
         battleId: battle.id,
         status: battle.status,
@@ -5538,7 +6321,7 @@
           stateRef.xp = planned.nextXp;
           stateRef.caps = planned.nextCaps;
           stateRef.inventory = planned.nextInv;
-          if (stateRef.ammo !== void 0) stateRef.ammo = countItem(planned.nextInv, planned.ammoId);
+          if (stateRef.ammo !== void 0) stateRef.ammo = countItem2(planned.nextInv, planned.ammoId);
           appliedBattles.add(battle.id);
           settledBattleId = battle.id;
         } finally {
@@ -5565,59 +6348,8 @@
     });
   }
 
-  // src/multiplayer/shared-combat-loot.mjs
-  var obj11 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-  var key4 = (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x) && !["__proto__", "constructor", "prototype"].includes(x);
-  var clone = (x) => JSON.parse(JSON.stringify(x));
-  var finite = (n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100;
-  function createCombatLootPolicy({ itemDefs, prefixes, chances }) {
-    if (!obj11(itemDefs) || !obj11(prefixes) || !Array.isArray(chances) || chances.length > 100) throw Error("Beutetabellen ungültig.");
-    const items = clone(itemDefs), defs = clone(prefixes), rolls = clone(chances);
-    let last = 0;
-    for (const c of rolls) {
-      const p = defs[c?.key];
-      if (!obj11(c) || !key4(c.key) || !finite(c.bis) || c.bis <= last || c.bis > 1 || !obj11(p) || typeof p.name !== "string" || !p.name || p.name.length > 120 || !finite(p.dmgMult) || !finite(p.valMult) || typeof p.color !== "string" || p.color.length > 120 || p.effect !== void 0 && typeof p.effect !== "string" || p.bonus !== void 0 && (!obj11(p.bonus) || Object.entries(p.bonus).some(([k, v]) => !key4(k) || !finite(v)))) throw Error("Präfixtabelle ungültig.");
-      last = c.bis;
-    }
-    const definition = (id10) => {
-      const d = Object.hasOwn(items, id10) ? items[id10] : null;
-      if (!key4(id10) || id10 === "caps" || !obj11(d) || typeof d.type !== "string" || typeof d.name !== "string" || !d.name || d.name.length > 120) throw Error("Beute unbekannt.");
-      return d;
-    };
-    const special = (id10, prefix) => {
-      const d = definition(id10), p = Object.hasOwn(defs, prefix) ? defs[prefix] : null;
-      if (d.type !== "weapon" || !p || !rolls.some((c) => c.key === prefix)) throw Error("Präfix ungültig.");
-      return { id: id10, count: 1, props: {
-        prefix,
-        name: `${p.name} ${d.name}`,
-        dmgMult: p.dmgMult || 1,
-        valMult: p.valMult || 1,
-        bonus: p.bonus || null,
-        effect: p.effect || null,
-        color: p.color
-      } };
-    };
-    return Object.freeze({
-      roll(id10, rng) {
-        const d = definition(id10);
-        if (d.type !== "weapon") return id10;
-        if (typeof rng !== "function") throw Error("Zufall fehlt.");
-        const value = rng();
-        if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value >= 1) throw Error("Zufallswert ungültig.");
-        const result = rolls.find((c) => value < c.bis);
-        return result ? special(id10, result.key) : id10;
-      },
-      verify(item) {
-        if (!obj11(item) || !key4(item.id) || !obj11(item.props) || !key4(item.props.prefix)) throw Error("Besondere Beute ungültig.");
-        const expected = special(item.id, item.props.prefix);
-        if (JSON.stringify(item) !== JSON.stringify(expected)) throw Error("Besondere Beute ungültig.");
-        return clone(expected);
-      }
-    });
-  }
-
   // src/coop-session.js
-  var HEX_ID = /^[a-f0-9]{32}$/;
+  var HEX_ID2 = /^[a-f0-9]{32}$/;
   var BOOT_FENCE_KEY = "pipboy.coop.guest-recovery.v1";
   function randomHex() {
     const bytes = new Uint8Array(16);
@@ -5630,6 +6362,7 @@
   function createServerClockOffset() {
     let offsetMs = 0;
     let lastNow = 0;
+    let synced = false;
     const monotonic = () => {
       const next = Date.now() + offsetMs;
       if (next > lastNow) lastNow = next;
@@ -5641,7 +6374,13 @@
         try {
           const snap = await window.Network.db.ref(".info/serverTimeOffset").once("value");
           const val = snap.val();
-          if (Number.isFinite(val)) offsetMs = val;
+          if (Number.isFinite(val)) {
+            if (!synced || Math.abs(val - offsetMs) > 5e3) {
+              lastNow = 0;
+            }
+            offsetMs = val;
+            synced = true;
+          }
         } catch {
         }
         return monotonic();
@@ -5775,7 +6514,7 @@
     };
     const createHttp = ({ commitAsRelease = false } = {}) => {
       const net = assertLoggedIn();
-      const http = createTeamHttpClient({
+      const http = createFirebaseCoopClient({
         network: net,
         identity: {
           check() {
@@ -5783,7 +6522,8 @@
               throw new Error("Sitzung geändert.");
             }
           }
-        }
+        },
+        now: () => clock.now()
       });
       if (!commitAsRelease) return http;
       return Object.freeze({
@@ -5828,11 +6568,11 @@
     const ensureHostSectorInCache = () => {
       const game = window.Game;
       if (!game?.state?.sector || !Array.isArray(game.state.currentMap)) return;
-      const key5 = `${game.state.sector.x},${game.state.sector.y}`;
+      const key6 = `${game.state.sector.x},${game.state.sector.y}`;
       if (!game.worldData) game.worldData = {};
-      if (!game.worldData[key5] || !Array.isArray(game.worldData[key5].layout)) {
+      if (!game.worldData[key6] || !Array.isArray(game.worldData[key6].layout)) {
         const biome = window.WorldGen?.getSectorBiome?.(game.state.sector.x, game.state.sector.y) || "wasteland";
-        game.worldData[key5] = { layout: JSON.parse(JSON.stringify(game.state.currentMap)), biome };
+        game.worldData[key6] = { layout: JSON.parse(JSON.stringify(game.state.currentMap)), biome };
       }
     };
     const ensureHostIdentityObject = (net, game) => {
@@ -5908,23 +6648,12 @@
         readSector: http.readSector,
         clock: () => clock.now()
       });
-      const travelClient = createTeamSectorTravelClient({
-        network: net,
-        getState: () => game.state,
+      const { travelClient, readyClient, targetClient } = http.createDirectSectorClients({
+        teamId,
         other: partnerUid,
         host: hostUid,
         until,
-        isProtected,
-        serverNow: () => clock.sync()
-      });
-      const readyClient = createTeamSectorReadyClient({ network: net, getState: () => game.state, other: partnerUid });
-      const targetClient = createTeamSectorTargetClient({
-        network: net,
         getState: () => game.state,
-        other: partnerUid,
-        host: hostUid,
-        until,
-        travel: travelClient,
         isProtected,
         serverNow: () => clock.sync()
       });
@@ -5933,7 +6662,7 @@
         if (typeof game.draw === "function") game.draw();
         if (typeof window.UI?.update === "function") window.UI.update();
       };
-      const runSectorHandoff = async (proposal) => {
+      const runSectorHandoff = async () => {
         if (sectorChangeBusy || state.phase !== "active") return;
         sectorChangeBusy = true;
         try {
@@ -5944,27 +6673,29 @@
             isProtected,
             isCurrent,
             prepareTarget: async (prop) => {
-              if (role === "host") {
-                const prepared = prepareTeamTargetSector({
+              const prepared = role === "host" ? await (async () => {
+                const p = prepareTeamTargetSector({
                   game,
                   worldGen: window.WorldGen,
                   proposal: prop,
                   isProtected,
                   isCurrent
                 });
-                await targetClient.publish(prop, prepared);
-                return prepared;
-              }
-              return targetClient.load(prop);
+                await targetClient.publish(p);
+                return p;
+              })() : await targetClient.load();
+              return adapter.prepare(prop, prepared);
             },
-            fingerprint: async (target) => `${target.sector.x},${target.sector.y}:${target.seed}`,
-            installTarget: async (prop, target) => {
-              adapter.install(prop, target);
+            fingerprint: (target) => fingerprintTeamTarget(target),
+            installTarget: async (target) => {
+              adapter.install(target);
               if (role === "host") await sectorClient.publish(until, teamId);
             },
-            getTarget: () => adapter.getInstalled()
+            getTarget: () => adapter.getTarget()
           });
-          await handoff.run(proposal);
+          await handoff.prepare();
+          await handoff.install();
+          await handoff.confirmPeer();
           window.UI?.log?.(`Trupp wechselte in Sektor [${game.state.sector.x},${game.state.sector.y}].`, "text-blue-400");
         } catch (err) {
           state.lastError = err?.message || "Sektorwechsel abgebrochen.";
@@ -5983,14 +6714,14 @@
         }
         sectorChangeBusy = true;
         Promise.resolve().then(async () => {
-          const proposal = await travelClient.propose(dx, dy);
+          const proposal = await travelClient.request(toX, toY);
           window.UI?.log?.("Sektorwechsel vorgeschlagen – warte auf Zustimmung des Partners …", "text-yellow-400");
           for (let i = 0; i < 20; i++) {
             if (state.phase !== "active") break;
             const latest = await travelClient.read();
             if (latest?.id === proposal.id && latest.status === "accepted") {
               sectorChangeBusy = false;
-              await runSectorHandoff(latest);
+              await runSectorHandoff();
               return;
             }
             if (latest?.id === proposal.id && latest.status === "declined") {
@@ -6187,11 +6918,7 @@
             if (typeof window.CoopSectorTravelUI?.open !== "function") return;
             consentOpen = true;
             const travelUi = window.CoopSectorTravelUI.open({
-              travel: {
-                read: () => travelClient.read(),
-                request: (toX, toY) => travelClient.propose(toX - game.state.sector.x, toY - game.state.sector.y),
-                respond: (p, decision) => travelClient.respond(p.id, decision)
-              },
+              travel: travelClient,
               getState: () => game.state,
               isCurrent: () => state.phase === "active" && isCurrent(),
               uid: window.Network.myId,
@@ -6203,7 +6930,7 @@
                 const latest = await travelClient.read().catch(() => null);
                 if (!latest || latest.id !== proposal.id || latest.status !== "pending") {
                   if (latest?.id === proposal.id && latest.status === "accepted") {
-                    await runSectorHandoff(latest);
+                    await runSectorHandoff();
                   }
                   break;
                 }
@@ -6273,6 +7000,10 @@
         itemDefs: window.Game?.items || window.GameData?.items || {},
         lootPolicy,
         onSettled: async () => {
+          if (typeof http.syncCombatProfile === "function") {
+            await http.syncCombatProfile(team.id).catch(() => {
+            });
+          }
           if (guestRuntime) {
             await guestRuntime.transition.checkpoint();
           }
@@ -6343,6 +7074,7 @@
       async findMyTeam() {
         try {
           assertLoggedIn();
+          await clock.sync();
           const res = await createHttp().findMyTeam();
           return res?.team || null;
         } catch {
@@ -6360,6 +7092,7 @@
           }
           if (typeof net.flushSavesForSlot === "function") await net.flushSavesForSlot(game.state.saveSlot);
           if (typeof net.sendHeartbeat === "function") await net.sendHeartbeat();
+          await clock.sync();
           const http = createHttp({ commitAsRelease: true });
           const created = await http.send({
             operationId: randomHex(),
@@ -6412,7 +7145,7 @@
       },
       async joinAsGuest(team) {
         if (busy || state.phase !== "idle") throw new Error("Es läuft bereits ein Truppvorgang.");
-        if (!team || !HEX_ID.test(team.id || "")) throw new Error("Trupp-Einladung ungültig.");
+        if (!team || !HEX_ID2.test(team.id || "")) throw new Error("Trupp-Einladung ungültig.");
         busy = true;
         try {
           const net = assertLoggedIn();
@@ -6423,11 +7156,12 @@
           if (typeof game.saveGame === "function") game.saveGame(true);
           if (typeof net.flushSavesForSlot === "function") await net.flushSavesForSlot(game.state.saveSlot);
           if (typeof net.sendHeartbeat === "function") await net.sendHeartbeat();
+          await clock.sync();
           if (net.db && typeof net.db.ref === "function") {
             const snap = await net.db.ref(`saves/${net.myId}/${game.state.saveSlot}`).once("value");
             const cloudSave = snap && typeof snap.val === "function" ? snap.val() : null;
             if (cloudSave && cloudSave.playerName === game.state.playerName && Number(cloudSave.worldSeed) === Number(game.state.worldSeed)) {
-              game.state = cloudSave;
+              game.state = JSON.parse(JSON.stringify(cloudSave));
             }
           }
           const http = createHttp({ commitAsRelease: true });
@@ -7046,8 +7780,8 @@
       this.els.gameScreen.classList.remove("opacity-0");
       const mainContent = document.getElementById("main-content");
       if (mainContent) {
-        for (const id10 of ["manual-overlay", "patch-notes-overlay"]) {
-          const fenster = document.getElementById(id10);
+        for (const id7 of ["manual-overlay", "patch-notes-overlay"]) {
+          const fenster = document.getElementById(id7);
           if (fenster && fenster.parentElement !== mainContent) {
             mainContent.appendChild(fenster);
           }
@@ -7318,16 +8052,16 @@
   (() => {
     let active = null;
     const object6 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
-    const id10 = (x) => typeof x === "string" && /^[a-f0-9]{32}$/.test(x);
+    const id7 = (x) => typeof x === "string" && /^[a-f0-9]{32}$/.test(x);
     const integer2 = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
     const snapshot = (s, uid, teamId) => {
-      if (!object6(s) || !id10(s.id) || s.teamId !== teamId || !integer2(s.revision, 0, Number.MAX_SAFE_INTEGER) || !integer2(s.turn, 0, 1) || !["active", "won", "fled", "down"].includes(s.status) || !object6(s.enemy) || typeof s.enemy.name !== "string" || s.enemy.name.length > 120 || !integer2(s.enemy.hp, 0, 1e6) || !integer2(s.enemy.maxHp, 1, 1e6) || s.enemy.hp > s.enemy.maxHp || !Array.isArray(s.players) || s.players.length !== 2 || s.players.filter((p) => p?.uid === uid).length !== 1 || !s.players.every((p) => object6(p) && typeof p.uid === "string" && integer2(p.hp, 0, 1e5) && integer2(p.maxHp, 1, 1e5) && p.hp <= p.maxHp))
+      if (!object6(s) || !id7(s.id) || s.teamId !== teamId || !integer2(s.revision, 0, Number.MAX_SAFE_INTEGER) || !integer2(s.turn, 0, 1) || !["active", "won", "fled", "down"].includes(s.status) || !object6(s.enemy) || typeof s.enemy.name !== "string" || s.enemy.name.length > 120 || !integer2(s.enemy.hp, 0, 1e6) || !integer2(s.enemy.maxHp, 1, 1e6) || s.enemy.hp > s.enemy.maxHp || !Array.isArray(s.players) || s.players.length !== 2 || s.players.filter((p) => p?.uid === uid).length !== 1 || !s.players.every((p) => object6(p) && typeof p.uid === "string" && integer2(p.hp, 0, 1e5) && integer2(p.maxHp, 1, 1e5) && p.hp <= p.maxHp))
         throw Error("Kampfzustand ungültig.");
       return JSON.parse(JSON.stringify(s));
     };
     Object.assign(UI, {
       openCoopCombatView: function(options) {
-        if (active || !options || !id10(options.teamId) || typeof options.uid !== "string" || !options.uid || ["onAction", "onRetry", "isCurrent", "canClose"].some((k) => typeof options[k] !== "function") || !window.CoopWalkActionGuard?.isBlocked() || typeof window.CoopWalkActionGuard.generation !== "function" || options.isCurrent() !== true || !document.body)
+        if (active || !options || !id7(options.teamId) || typeof options.uid !== "string" || !options.uid || ["onAction", "onRetry", "isCurrent", "canClose"].some((k) => typeof options[k] !== "function") || !window.CoopWalkActionGuard?.isBlocked() || typeof window.CoopWalkActionGuard.generation !== "function" || options.isCurrent() !== true || !document.body)
           throw Error("Gemeinsame Kampfansicht nicht bereit.");
         let state = snapshot(options.state, options.uid, options.teamId), busy = false, uncertain = false, connected = true, refreshing = false, error = "", closed = false;
         const overlay = document.createElement("section");
@@ -7670,10 +8404,10 @@
     voll: "w-32 h-32"
     // 128 px - Detaildialog gross (Originalgroesse)
   };
-  window.UI.itemSymbol = function(id10, type, groesse) {
+  window.UI.itemSymbol = function(id7, type, groesse) {
     const emoji = this.itemTypEmoji(type);
     const klasse = ITEM_SYMBOL_KLASSEN[groesse] || ITEM_SYMBOL_KLASSEN.mittel;
-    const pfad = typeof Game !== "undefined" && typeof Game.itemBildPfad === "function" ? Game.itemBildPfad(id10) : null;
+    const pfad = typeof Game !== "undefined" && typeof Game.itemBildPfad === "function" ? Game.itemBildPfad(id7) : null;
     if (!pfad) return `<span class="${klasse} inline-flex items-center justify-center">${emoji}</span>`;
     return `<img src="${pfad}" alt="" class="${klasse} object-contain inline-block align-middle"
                  onerror="this.replaceWith(document.createTextNode(${JSON.stringify(emoji)}))">`;
@@ -7876,11 +8610,11 @@
     // Pfad zum Item-Bild oder null. Die Bilder liegen neben der Seite in
     // img/items/ - relativer Pfad, damit GitHub Pages (/PipBoy3000/) und
     // Vercel denselben Code benutzen koennen.
-    itemBildPfad: function(id10) {
-      if (!id10) return null;
+    itemBildPfad: function(id7) {
+      if (!id7) return null;
       const liste = window.GameData && window.GameData.itemBilder || [];
-      if (!liste.includes(id10)) return null;
-      return `img/items/${id10}.png`;
+      if (!liste.includes(id7)) return null;
+      return `img/items/${id7}.png`;
     },
     getUsedSlots: function() {
       if (!this.state || !this.state.inventory) return 0;
@@ -7939,7 +8673,7 @@
     // getStat() taugt dafür nicht: es liefert für jeden Schlüssel, der nicht
     // in state.stats steht, eine Basis von 5 (die SPECIAL-Vorgabe). Für
     // RAD oder RAD_RESIST hieße das, jeder trüge schon Schutz.
-    equipBonus: function(key5) {
+    equipBonus: function(key6) {
       if (!this.state || !this.state.equip) return 0;
       let summe = 0;
       ["weapon", "body", "head", "legs", "feet", "arms", "back"].forEach((slot) => {
@@ -7947,9 +8681,9 @@
         if (!teil) return;
         const katalog = teil.id && this.items[teil.id] ? this.items[teil.id] : null;
         const quelle = teil.bonus || !katalog ? teil : katalog;
-        if (quelle.bonus && typeof quelle.bonus[key5] === "number") summe += quelle.bonus[key5];
-        if (teil.props && teil.props.bonus && typeof teil.props.bonus[key5] === "number") {
-          summe += teil.props.bonus[key5];
+        if (quelle.bonus && typeof quelle.bonus[key6] === "number") summe += quelle.bonus[key6];
+        if (teil.props && teil.props.bonus && typeof teil.props.bonus[key6] === "number") {
+          summe += teil.props.bonus[key6];
         }
       });
       return summe;
@@ -7969,16 +8703,16 @@
       });
       return summe;
     },
-    getStat: function(key5) {
+    getStat: function(key6) {
       if (!this.state) return 5;
-      let v = this.state.stats[key5] || 5;
+      let v = this.state.stats[key6] || 5;
       ["weapon", "body", "head", "legs", "feet", "arms", "back"].forEach((s) => {
         const i = this.state.equip[s];
         if (!i) return;
-        if (i.bonus && i.bonus[key5]) v += i.bonus[key5];
-        if (i.props && i.props.bonus && i.props.bonus[key5]) v += i.props.bonus[key5];
+        if (i.bonus && i.bonus[key6]) v += i.bonus[key6];
+        if (i.props && i.props.bonus && i.props.bonus[key6]) v += i.props.bonus[key6];
       });
-      if (typeof this.buffBonus === "function") v += this.buffBonus(key5);
+      if (typeof this.buffBonus === "function") v += this.buffBonus(key6);
       return v;
     },
     expToNextLevel: function(l) {
@@ -8030,9 +8764,9 @@
             if (def.type === "collect_multi" && def.reqItems) {
               newQuest.max = Object.values(def.reqItems).reduce((a, b) => a + b, 0);
               let currentTotal = 0;
-              for (let id10 in def.reqItems) {
-                const inInv = this.state.inventory.filter((i) => i.id === id10).reduce((s, i) => s + i.count, 0);
-                currentTotal += Math.min(inInv, def.reqItems[id10]);
+              for (let id7 in def.reqItems) {
+                const inInv = this.state.inventory.filter((i) => i.id === id7).reduce((s, i) => s + i.count, 0);
+                currentTotal += Math.min(inInv, def.reqItems[id7]);
               }
               newQuest.progress = currentTotal;
             }
@@ -8145,15 +8879,15 @@
           ammo_cell: 10 + Math.floor(Math.random() * 3) * 10
         };
         stock2["camp_kit"] = 1;
-        for (const id10 of ["junk_metal", "cloth", "duct_tape", "screws", "gears", "adhesive", "springs", "circuit", "nuclear_mat"]) stock2[id10] = 10;
+        for (const id7 of ["junk_metal", "cloth", "duct_tape", "screws", "gears", "adhesive", "springs", "circuit", "nuclear_mat"]) stock2[id7] = 10;
         this.state.shop.merchantCaps = 500 + Math.floor(Math.random() * 1e3);
         this.state.shop.stock = stock2;
         this.state.shop.nextRestock = now + 36e5;
         if (typeof UI !== "undefined") UI.log("Händler hat neue Ware.", "text-green-500");
       }
       const stock = this.state.shop.stock || (this.state.shop.stock = {});
-      for (const id10 of ["camp_kit", "junk_metal", "cloth", "duct_tape", "screws", "gears", "adhesive", "springs", "circuit", "nuclear_mat"]) {
-        if (stock[id10] === void 0) stock[id10] = id10 === "camp_kit" ? 1 : 10;
+      for (const id7 of ["camp_kit", "junk_metal", "cloth", "duct_tape", "screws", "gears", "adhesive", "springs", "circuit", "nuclear_mat"]) {
+        if (stock[id7] === void 0) stock[id7] = id7 === "camp_kit" ? 1 : 10;
       }
     },
     // Würfelt beim Fund einer Waffe ein Präfix aus. Die Prozente stehen als
@@ -8369,10 +9103,10 @@
       for (let y = py - r; y <= py + r; y++) {
         for (let x = px - r; x <= px + r; x++) {
           if (x >= 0 && x < this.MAP_W && y >= 0 && y < this.MAP_H) {
-            const key5 = `${sk}_${x},${y}`;
+            const key6 = `${sk}_${x},${y}`;
             const tile = this.state.currentMap[y][x];
-            if (!this.state.explored[key5]) {
-              this.state.explored[key5] = tile;
+            if (!this.state.explored[key6]) {
+              this.state.explored[key6] = tile;
             }
             if (["V", "C", "G", "S", "H", "A", "R"].includes(tile)) {
               if (!this.state.discoveredPOIs[sk]) this.state.discoveredPOIs[sk] = [];
@@ -8531,19 +9265,19 @@
     loadSector: function(sx_in, sy_in) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
       const sx = parseInt(sx_in), sy = parseInt(sy_in);
-      const key5 = `${sx},${sy}`;
+      const key6 = `${sx},${sy}`;
       if (this.state.worldSeed && typeof WorldGen !== "undefined") WorldGen.setSeed(this.state.worldSeed);
-      if (!this.worldData[key5]) {
+      if (!this.worldData[key6]) {
         let biome = "wasteland", map;
         if (typeof WorldGen !== "undefined") {
           biome = WorldGen.getSectorBiome(sx, sy);
           map = WorldGen.createSector(this.MAP_W, this.MAP_H, sx, sy);
         } else map = Array(this.MAP_H).fill().map(() => Array(this.MAP_W).fill("."));
-        this.worldData[key5] = { layout: map, biome };
+        this.worldData[key6] = { layout: map, biome };
       }
-      this.state.currentMap = this.worldData[key5].layout;
+      this.state.currentMap = this.worldData[key6].layout;
       if (typeof WorldGen !== "undefined" && WorldGen.placeWaterSources) WorldGen.placeWaterSources(this.state.currentMap, sx, sy);
-      if (!this.state.visitedSectors.includes(key5)) this.state.visitedSectors.push(key5);
+      if (!this.state.visitedSectors.includes(key6)) this.state.visitedSectors.push(key6);
       this.state.hiddenItems = {};
       if (Math.random() < 0.3) {
         let hx = Math.floor(Math.random() * this.MAP_W);
@@ -8551,7 +9285,7 @@
         if (["t", "#"].includes(this.state.currentMap[hy][hx])) this.state.hiddenItems[`${hx},${hy}`] = "screws";
       }
       let zn = "Ödland";
-      const bd = this.worldData[key5].biome;
+      const bd = this.worldData[key6].biome;
       if (bd === "forest") zn = "Verstrahlter Wald";
       if (bd === "swamp") zn = "Todes-Sümpfe";
       if (bd === "desert") zn = "Die Glühende See";
@@ -8751,21 +9485,21 @@
       }
       return loot;
     },
-    safeGiveItem: function(id10, count) {
+    safeGiveItem: function(id7, count) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
-      if (id10 === "caps") {
+      if (id7 === "caps") {
         this.state.caps = (this.state.caps || 0) + count;
         return;
       }
       if (typeof this.addToInventory === "function") {
-        this.addToInventory(id10, count);
+        this.addToInventory(id7, count);
       } else if (typeof this.giveItem === "function") {
-        this.giveItem(id10, count);
+        this.giveItem(id7, count);
       } else {
         if (!this.state.inventory) this.state.inventory = [];
-        let item = this.state.inventory.find((i) => i.id === id10);
+        let item = this.state.inventory.find((i) => i.id === id7);
         if (item) item.count += count;
-        else this.state.inventory.push({ id: id10, count });
+        else this.state.inventory.push({ id: id7, count });
       }
     }
   });
@@ -9716,8 +10450,8 @@
           if (def && def.type === "collect_multi") {
             let td = 0;
             let tr = def.reqItems ? Object.keys(def.reqItems).length : 1;
-            if (def.reqItems) Object.entries(def.reqItems).forEach(([id10, amt]) => {
-              const inInv = this.state.inventory.filter((i) => i.id === id10).reduce((s, i) => s + i.count, 0);
+            if (def.reqItems) Object.entries(def.reqItems).forEach(([id7, amt]) => {
+              const inInv = this.state.inventory.filter((i) => i.id === id7).reduce((s, i) => s + i.count, 0);
               if (inInv >= amt) td++;
             });
             prog = `[${td}/${tr}]`;
@@ -9904,8 +10638,8 @@
     // roads must not change when a multiplayer target is prepared.
     createIsolated: function() {
       const isolated = {};
-      for (const [key5, value] of Object.entries(this)) {
-        isolated[key5] = typeof value === "function" ? value : JSON.parse(JSON.stringify(value));
+      for (const [key6, value] of Object.entries(this)) {
+        isolated[key6] = typeof value === "function" ? value : JSON.parse(JSON.stringify(value));
       }
       return isolated;
     },
@@ -10130,9 +10864,9 @@
       for (let j = 0; j < queue.length; j++) {
         const [x, y] = queue[j];
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = x + dx, ny = y + dy, key5 = `${nx},${ny}`;
-          if (nx < 0 || ny < 0 || nx >= w || ny >= h || erreichbar.has(key5) || !frei(map[ny][nx])) continue;
-          erreichbar.add(key5);
+          const nx = x + dx, ny = y + dy, key6 = `${nx},${ny}`;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h || erreichbar.has(key6) || !frei(map[ny][nx])) continue;
+          erreichbar.add(key6);
           queue.push([nx, ny]);
         }
       }
@@ -10833,14 +11567,14 @@
       return true;
     },
     // Summe aller noch laufenden Buffs für einen Schlüssel.
-    buffBonus: function(key5) {
+    buffBonus: function(key6) {
       if (!this.state || !Array.isArray(this.state.buffs)) return 0;
       const jetzt = Date.now();
       let summe = 0;
       for (const buff of this.state.buffs) {
         if (!buff || !buff.bonus) continue;
         if (buff.expires && buff.expires <= jetzt) continue;
-        if (typeof buff.bonus[key5] === "number") summe += buff.bonus[key5];
+        if (typeof buff.bonus[key6] === "number") summe += buff.bonus[key6];
       }
       return summe;
     },
@@ -11217,19 +11951,19 @@
     },
     // Munition lagert je Sorte. 'ammoStock' bleibt als alter Schluessel
     // bestehen, damit vorhandene Spielstaende nicht leer dastehen.
-    ammoStockOf: function(id10) {
+    ammoStockOf: function(id7) {
       const shop = Game.state && Game.state.shop || {};
-      if (shop.ammoStockByType && shop.ammoStockByType[id10] !== void 0) return shop.ammoStockByType[id10];
-      if (id10 === "ammo") return shop.ammoStock || 0;
+      if (shop.ammoStockByType && shop.ammoStockByType[id7] !== void 0) return shop.ammoStockByType[id7];
+      if (id7 === "ammo") return shop.ammoStock || 0;
       return 0;
     },
-    addAmmoStock: function(id10, amount) {
+    addAmmoStock: function(id7, amount) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (!Game.state.shop) Game.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1e3 };
       if (!Game.state.shop.ammoStockByType) Game.state.shop.ammoStockByType = {};
-      const current = this.ammoStockOf(id10);
-      Game.state.shop.ammoStockByType[id10] = current + amount;
-      if (id10 === "ammo") Game.state.shop.ammoStock = Game.state.shop.ammoStockByType[id10];
+      const current = this.ammoStockOf(id7);
+      Game.state.shop.ammoStockByType[id7] = current + amount;
+      if (id7 === "ammo") Game.state.shop.ammoStock = Game.state.shop.ammoStockByType[id7];
     },
     // Charisma-Rabatt beim Kauf und Aufschlag beim Verkauf. CHA war der
     // einzige SPECIAL-Wert ohne jede Wirkung (docs/BALANCE_BEFUNDE.md, B5).
@@ -11241,26 +11975,26 @@
       if (richtung === "verkaufen") return 1 + stufe / 100;
       return 1 - stufe / 100;
     },
-    buyItem: function(id10, qtyMode = 1) {
+    buyItem: function(id7, qtyMode = 1) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
-      if (id10 === "camp_kit" && this.state.inventory.some((i) => i.id === "camp_kit")) {
+      if (id7 === "camp_kit" && this.state.inventory.some((i) => i.id === "camp_kit")) {
         if (typeof UI !== "undefined") UI.error("Du hast bereits einen Zelt-Bausatz.");
         return;
       }
-      const item = Game.items[id10];
+      const item = Game.items[id7];
       if (!item) {
-        if (typeof UI !== "undefined") UI.error("Error: " + id10);
+        if (typeof UI !== "undefined") UI.error("Error: " + id7);
         return;
       }
       let stock = 0;
       let pricePerUnit = item.cost;
       let itemsPerUnit = 1;
       if (item.type === "ammo") {
-        stock = this.ammoStockOf(id10);
+        stock = this.ammoStockOf(id7);
         itemsPerUnit = 10;
         pricePerUnit = (item.cost || 1) * 10;
       } else {
-        stock = this.state.shop.stock && this.state.shop.stock[id10] !== void 0 ? this.state.shop.stock[id10] : 0;
+        stock = this.state.shop.stock && this.state.shop.stock[id7] !== void 0 ? this.state.shop.stock[id7] : 0;
       }
       if (pricePerUnit > 0) {
         pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor("kaufen")));
@@ -11289,8 +12023,8 @@
         return;
       }
       {
-        const limit2 = this.getStackLimit(id10);
-        const stapelFrei = this.state.inventory.filter((i) => i.id === id10 && this.istEinfacherStapel(i)).reduce((sum, i) => sum + Math.max(0, limit2 - i.count), 0);
+        const limit2 = this.getStackLimit(id7);
+        const stapelFrei = this.state.inventory.filter((i) => i.id === id7 && this.istEinfacherStapel(i)).reduce((sum, i) => sum + Math.max(0, limit2 - i.count), 0);
         const slotsFrei = Math.max(0, this.getMaxSlots() - this.getUsedSlots());
         if (totalItemsReceived > stapelFrei + slotsFrei * limit2) {
           if (typeof UI !== "undefined") UI.error("Nicht genug Platz für den Einkauf.");
@@ -11299,9 +12033,9 @@
       }
       Game.state.caps -= totalCost;
       Game.state.shop.merchantCaps += totalCost;
-      if (item.type === "ammo") this.addAmmoStock(id10, -totalItemsReceived);
-      else Game.state.shop.stock[id10] -= packsToBuy;
-      Game.addToInventory(id10, totalItemsReceived);
+      if (item.type === "ammo") this.addAmmoStock(id7, -totalItemsReceived);
+      else Game.state.shop.stock[id7] -= packsToBuy;
+      Game.addToInventory(id7, totalItemsReceived);
       if (typeof UI !== "undefined") {
         UI.log(`Gekauft: ${packsToBuy}x ${itemsPerUnit > 1 ? "Paket " : ""}${item.name} (-${totalCost} KK).`);
         if (Game.state.view === "shop") UI.renderShop("buy");
@@ -11361,25 +12095,25 @@
 
   // src/game/game_char_logic.js
   Object.assign(Game, {
-    upgradeStat: function(key5, e) {
+    upgradeStat: function(key6, e) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (e) e.stopPropagation();
-      const currentVal = this.state.stats[key5] || 1;
+      const currentVal = this.state.stats[key6] || 1;
       const maxLimit = 20;
       const softCap = 10;
       if (currentVal >= maxLimit) {
-        UI.log(`${key5} ist bereits auf dem absoluten Maximum!`, "text-yellow-500");
+        UI.log(`${key6} ist bereits auf dem absoluten Maximum!`, "text-yellow-500");
         return;
       }
       const cost = currentVal >= softCap ? 2 : 1;
       if (this.state.statPoints >= cost) {
-        this.state.stats[key5]++;
+        this.state.stats[key6]++;
         this.state.statPoints -= cost;
         this.recalcStats();
         if (typeof UI.renderStats === "function") {
           UI.renderStats(Game.state.charTab || "special");
         }
-        UI.log(`${key5} erhöht auf ${this.state.stats[key5]}!`, "text-green-400 font-bold");
+        UI.log(`${key6} erhöht auf ${this.state.stats[key6]}!`, "text-green-400 font-bold");
         UI.update();
         this.saveGame();
       } else {
@@ -11397,7 +12131,7 @@
       if (Array.isArray(this.state.perks)) {
         const oldPerks = this.state.perks;
         this.state.perks = {};
-        oldPerks.forEach((id10) => this.state.perks[id10] = 1);
+        oldPerks.forEach((id7) => this.state.perks[id7] = 1);
       }
       if (!this.state.perks) this.state.perks = {};
       const currentLvl = this.state.perks[perkId] || 0;
@@ -11838,9 +12572,9 @@
           let dropsArr = Array.isArray(this.enemy.drops) ? this.enemy.drops : [this.enemy.drops];
           dropsArr.forEach((d) => {
             if (!this.wuerfleGegnerDrop(d)) return;
-            const give = typeof Game.safeGiveItem === "function" ? Game.safeGiveItem.bind(Game) : (id10, n) => {
-              if (id10 === "caps") Game.state.caps = (Game.state.caps || 0) + n;
-              else Game.addToInventory(id10, n);
+            const give = typeof Game.safeGiveItem === "function" ? Game.safeGiveItem.bind(Game) : (id7, n) => {
+              if (id7 === "caps") Game.state.caps = (Game.state.caps || 0) + n;
+              else Game.addToInventory(id7, n);
             };
             const def = Game.items && Game.items[d.id];
             if (def && def.type === "weapon" && typeof Game.generateLoot === "function") {
@@ -12197,7 +12931,7 @@
           this.closeDeleteOverlay();
           const snapshot = await Network.db.ref("saves/" + Network.myId).once("value");
           const saves = snapshot.val() || {};
-          for (const key5 of Object.keys(saves)) if (saves[key5] && saves[key5]._deleted) delete saves[key5];
+          for (const key6 of Object.keys(saves)) if (saves[key6] && saves[key6]._deleted) delete saves[key6];
           this.renderCharacterSelection(saves);
         };
       }
@@ -12242,8 +12976,8 @@
         "btn-wiki": "wiki",
         "btn-friends": "friends"
       };
-      for (const [id10, view] of Object.entries(navMap)) {
-        const el = document.getElementById(id10);
+      for (const [id7, view] of Object.entries(navMap)) {
+        const el = document.getElementById(id7);
         if (el) el.onclick = () => {
           if (view === "char") this.charTab = "status";
           this.switchView(view);
@@ -12710,14 +13444,14 @@
         }
       });
       let hasItems = false;
-      ["equip", "aid", "misc"].forEach((key5) => {
-        if (cats[key5].items.length > 0) {
+      ["equip", "aid", "misc"].forEach((key6) => {
+        if (cats[key6].items.length > 0) {
           hasItems = true;
           const header = document.createElement("div");
           header.className = "col-span-full bg-green-900/40 text-green-300 text-xs font-bold px-2 py-1 mt-2 border-b border-green-700 tracking-wider flex items-center gap-2";
-          header.innerHTML = cats[key5].label;
+          header.innerHTML = cats[key6].label;
           list.appendChild(header);
-          cats[key5].items.forEach((btn) => list.appendChild(btn));
+          cats[key6].items.forEach((btn) => list.appendChild(btn));
         }
       });
       const slots = ["weapon", "head", "body", "arms", "legs", "feet", "back"];
@@ -12726,8 +13460,8 @@
         if (!equippedItem) return;
         let baseDef = Game.items[equippedItem.id];
         if (!baseDef) {
-          const key5 = Object.keys(Game.items).find((k) => Game.items[k].name === equippedItem.name);
-          if (key5) baseDef = Game.items[key5];
+          const key6 = Object.keys(Game.items).find((k) => Game.items[k].name === equippedItem.name);
+          if (key6) baseDef = Game.items[key6];
         }
         if (!baseDef) baseDef = equippedItem;
         const onClick = () => UI.showEquippedDialog(slot);
@@ -12949,12 +13683,12 @@
         "G": "#cccccc",
         "X": "#8B4513"
       };
-      keys.forEach((key5) => {
-        const parts = key5.split("_");
-        if (parts.length !== 2) return;
-        const [sx, sy] = parts[0].split(",").map(Number);
-        const [lx, ly] = parts[1].split(",").map(Number);
-        const tileChar = Game.state.explored[key5];
+      keys.forEach((key6) => {
+        const parts2 = key6.split("_");
+        if (parts2.length !== 2) return;
+        const [sx, sy] = parts2[0].split(",").map(Number);
+        const [lx, ly] = parts2[1].split(",").map(Number);
+        const tileChar = Game.state.explored[key6];
         const gx = sx * Game.MAP_W + lx;
         const gy = sy * Game.MAP_H + ly;
         ctx.fillStyle = colors[tileChar] || "#4a4036";
@@ -13568,8 +14302,8 @@
       container.innerHTML = "";
       const stock = Game.state.shop.stock || {};
       const myCaps = Game.state.caps;
-      const ammoRows = Object.keys(Game.items).filter((id10) => Game.items[id10] && Game.items[id10].type === "ammo").map((id10) => ({ id: id10, qty: Game.ammoStockOf ? Game.ammoStockOf(id10) : 0, item: Game.items[id10] })).filter((entry) => entry.qty > 0).sort((a, b) => (a.item.cost || 1) - (b.item.cost || 1));
-      const createRow = (symbol, name, qty, price, key5, isAmmo = false) => {
+      const ammoRows = Object.keys(Game.items).filter((id7) => Game.items[id7] && Game.items[id7].type === "ammo").map((id7) => ({ id: id7, qty: Game.ammoStockOf ? Game.ammoStockOf(id7) : 0, item: Game.items[id7] })).filter((entry) => entry.qty > 0).sort((a, b) => (a.item.cost || 1) - (b.item.cost || 1));
+      const createRow = (symbol, name, qty, price, key6, isAmmo = false) => {
         const canBuy = myCaps >= price;
         let colorText = isAmmo ? "text-blue-300" : "text-yellow-200";
         let colorBorder = isAmmo ? "border-blue-500" : "border-yellow-700";
@@ -13587,7 +14321,7 @@
         row.className = `shop-item-row flex justify-between items-center mb-2 border-2 ${colorBorder} ${colorBg} h-16 relative z-10 transition-all select-none`;
         if (canBuy) {
           row.style.cursor = "pointer";
-          row.setAttribute("onclick", `Game.buyItem('${key5}', UI.shopQty)`);
+          row.setAttribute("onclick", `Game.buyItem('${key6}', UI.shopQty)`);
         } else {
           row.style.cursor = "not-allowed";
         }
@@ -13626,13 +14360,13 @@
         "body": { title: `${UI.itemTypEmoji("body")} RÜSTUNG`, items: [] },
         "misc": { title: `${UI.itemTypEmoji("junk")} SONSTIGES`, items: [] }
       };
-      Object.keys(stock).forEach((key5) => {
-        if (key5 === "fists" || key5 === "vault_suit" || key5 === "mele") return;
-        if (stock[key5] <= 0) return;
-        const item = Game.items[key5];
+      Object.keys(stock).forEach((key6) => {
+        if (key6 === "fists" || key6 === "vault_suit" || key6 === "mele") return;
+        if (stock[key6] <= 0) return;
+        const item = Game.items[key6];
         if (!item) return;
         const cat = categories[item.type] || categories["misc"];
-        cat.items.push({ key: key5, ...item });
+        cat.items.push({ key: key6, ...item });
       });
       for (let catKey in categories) {
         const cat = categories[catKey];
@@ -13758,10 +14492,10 @@
       const content = document.getElementById("wiki-content");
       if (!content) return;
       const btnContainer = document.querySelector("#wiki-btn-monsters")?.parentElement;
-      const ensureButton = (id10, label, catName) => {
-        if (btnContainer && !document.getElementById(id10)) {
+      const ensureButton = (id7, label, catName) => {
+        if (btnContainer && !document.getElementById(id7)) {
           const btn = document.createElement("button");
-          btn.id = id10;
+          btn.id = id7;
           btn.className = "border border-green-500 px-3 py-1 text-sm font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500";
           btn.textContent = label;
           btn.onclick = () => UI.renderWiki(catName);
@@ -13876,8 +14610,8 @@
             const isKnown = Game.state.knownRecipes && Game.state.knownRecipes.includes(r.id) || r.lvl <= 1;
             const item = Game.items[r.out];
             const outName = r.out === "AMMO" ? "Munition x10" : item ? item.name : r.out;
-            let reqs = Object.entries(r.req).map(([id10, count]) => {
-              const iName = Game.items[id10] ? Game.items[id10].name : id10;
+            let reqs = Object.entries(r.req).map(([id7, count]) => {
+              const iName = Game.items[id7] ? Game.items[id7].name : id7;
               return `${count}x ${iName}`;
             }).join(", ");
             html += `
@@ -14016,9 +14750,9 @@
         if (activeData) {
           pct = Math.min(100, Math.floor(activeData.progress / activeData.max * 100));
           if (def.type === "collect_multi") {
-            const details = Object.entries(def.reqItems).map(([id10, amt]) => {
-              const inInv = Game.state.inventory.filter((i) => i.id === id10).reduce((s, i) => s + i.count, 0);
-              const iName = Game.items[id10]?.name || id10;
+            const details = Object.entries(def.reqItems).map(([id7, amt]) => {
+              const inInv = Game.state.inventory.filter((i) => i.id === id7).reduce((s, i) => s + i.count, 0);
+              const iName = Game.items[id7]?.name || id7;
               const done = inInv >= amt;
               return `<span class="${done ? "text-green-400" : "text-yellow-100"}">${inInv}/${amt} ${iName}</span>`;
             }).join(", ");
@@ -14446,16 +15180,16 @@
       const badge = document.getElementById("friend-notice");
       const menu = document.getElementById("friend-notice-menu");
       const toggle = document.getElementById("btn-menu-toggle");
-      const parts = [];
-      if (anfragen) parts.push(`${anfragen} Freundschaftsanfrage${anfragen === 1 ? "" : "n"}`);
-      if (anzahl) parts.push(`${anzahl} offene Test-Einladung${anzahl === 1 ? "" : "en"}`);
-      if (badge) badge.hidden = !parts.length;
+      const parts2 = [];
+      if (anfragen) parts2.push(`${anfragen} Freundschaftsanfrage${anfragen === 1 ? "" : "n"}`);
+      if (anzahl) parts2.push(`${anzahl} offene Test-Einladung${anzahl === 1 ? "" : "en"}`);
+      if (badge) badge.hidden = !parts2.length;
       if (menu) {
-        menu.hidden = !parts.length;
-        menu.textContent = parts.join(" · ").toUpperCase();
+        menu.hidden = !parts2.length;
+        menu.textContent = parts2.join(" · ").toUpperCase();
       }
       if (toggle) {
-        const label = parts.length ? `Menü öffnen – ${parts.join(" · ")}` : "Menü öffnen";
+        const label = parts2.length ? `Menü öffnen – ${parts2.join(" · ")}` : "Menü öffnen";
         toggle.setAttribute("aria-label", label);
         toggle.title = label;
       }
@@ -14571,12 +15305,12 @@
           } else if (popup && popupText) {
             const safe = Game.state.view === "map" && !Game.state.inDialog;
             popup.hidden = !safe || dismissed === currentSignature;
-            const parts = [];
-            if (requests.length) parts.push(`${requests.length} Freundschaftsanfrage${requests.length === 1 ? "" : "n"}`);
-            if (incoming.length) parts.push(`${incoming.length} Test-Einladung${incoming.length === 1 ? "" : "en"} (noch kein Weltbeitritt)`);
-            if (hasCoopInvite) parts.push(`Koop-Trupp von ${coopInvite.hostName || "Freund"} (siehe FREUNDE)`);
+            const parts2 = [];
+            if (requests.length) parts2.push(`${requests.length} Freundschaftsanfrage${requests.length === 1 ? "" : "n"}`);
+            if (incoming.length) parts2.push(`${incoming.length} Test-Einladung${incoming.length === 1 ? "" : "en"} (noch kein Weltbeitritt)`);
+            if (hasCoopInvite) parts2.push(`Koop-Trupp von ${coopInvite.hostName || "Freund"} (siehe FREUNDE)`);
             const friend = currentAction && (requests.length ? requests[0] : incoming[0].friend);
-            popupText.textContent = parts.join(" · ") + (friend && friend.name ? ` · ${friend.name}` : "");
+            popupText.textContent = parts2.join(" · ") + (friend && friend.name ? ` · ${friend.name}` : "");
           }
           await Promise.allSettled(accepted.map((f, i) => invitations[i] && now !== null && invitations[i].status === "accepted" && invitations[i].sender === ctx.uid && invitations[i].expiresAt > now ? Social.vorschauSenden(f.uid, invitations[i], now) : Promise.resolve()));
         } catch (_) {
@@ -15539,13 +16273,13 @@
       const eq3 = p.equip || {};
       const slotBild = (slotName, item) => {
         if (!item) return `<div class="opacity-30">${UI.itemSymbol(null, slotName, "mittel")}</div>`;
-        let id10 = item.id;
-        if (!id10) {
-          const key5 = Object.keys(Game.items).find((k) => Game.items[k].name === item.name);
-          id10 = key5 || null;
+        let id7 = item.id;
+        if (!id7) {
+          const key6 = Object.keys(Game.items).find((k) => Game.items[k].name === item.name);
+          id7 = key6 || null;
         }
         const typ = item.props && item.props.type || item.type || slotName;
-        return UI.itemSymbol(id10, typ, "mittel");
+        return UI.itemSymbol(id7, typ, "mittel");
       };
       const renderSlot = (slotName, item) => {
         const hasItem = !!item;
@@ -15606,21 +16340,21 @@
             <div class="text-[10px] tracking-[0.3em] text-green-700 uppercase mb-1">Verfügbare Punkte</div>
             <div class="text-5xl font-bold leading-none ${points > 0 ? "text-yellow-400" : "text-green-900"}">${points}</div>
         </div><div class="space-y-2">`;
-      for (let key5 in labels) {
-        const val = stats[key5] || 1;
+      for (let key6 in labels) {
+        const val = stats[key6] || 1;
         const cost = val >= 10 ? 2 : 1;
         const canAfford = points >= cost;
         const isMaxed = val >= 20;
         let btnHtml = "";
         if (!isMaxed && canAfford) {
-          btnHtml = `<button onclick="Game.upgradeStat('${key5}', event)" class="w-10 h-10 bg-green-900 text-green-400 border border-green-500 font-bold text-xl rounded hover:bg-green-500 hover:text-black">+</button>`;
+          btnHtml = `<button onclick="Game.upgradeStat('${key6}', event)" class="w-10 h-10 bg-green-900 text-green-400 border border-green-500 font-bold text-xl rounded hover:bg-green-500 hover:text-black">+</button>`;
         } else if (!isMaxed && !canAfford && points > 0) {
           btnHtml = `<div class="w-10 h-10 flex items-center justify-center border border-red-900 text-red-700 font-bold bg-black opacity-50 cursor-not-allowed" title="Benötigt ${cost} Punkte">+</div>`;
         }
         html += `<div class="flex items-center justify-between bg-[#001100]/60 px-3 py-2 border border-green-800">
                 <div class="flex items-baseline gap-2 min-w-0">
-                    <span class="text-3xl font-bold text-[#39ff14] leading-none">${key5}</span>
-                    <span class="text-sm text-green-700 tracking-widest uppercase truncate">${labels[key5]}</span>
+                    <span class="text-3xl font-bold text-[#39ff14] leading-none">${key6}</span>
+                    <span class="text-sm text-green-700 tracking-widest uppercase truncate">${labels[key6]}</span>
                 </div>
                 <div class="flex items-center gap-4"><span class="text-3xl font-bold text-[#39ff14] leading-none">${val}</span>${btnHtml}</div>
             </div>`;
@@ -16127,10 +16861,10 @@
       const wordContainer = document.getElementById("hack-words");
       if (wordContainer && wordContainer.innerHTML === "") {
         h.words.forEach((word) => {
-          const hex3 = `0x${Math.floor(Math.random() * 65535).toString(16).toUpperCase()}`;
+          const hex = `0x${Math.floor(Math.random() * 65535).toString(16).toUpperCase()}`;
           const btn = document.createElement("div");
           btn.className = "hack-row";
-          btn.innerHTML = `<span class="hack-hex">${hex3}</span> ${word}`;
+          btn.innerHTML = `<span class="hack-hex">${hex}</span> ${word}`;
           btn.onclick = () => MiniGames.hacking.checkWord(word);
           wordContainer.appendChild(btn);
         });
@@ -18257,8 +18991,8 @@
   }
 
   // src/ui/ui_tutorial.js
-  function sichtbar(id10) {
-    const el = document.getElementById(id10);
+  function sichtbar(id7) {
+    const el = document.getElementById(id7);
     if (!el || el.hidden) return false;
     return el.style.display !== "none" && !el.classList.contains("hidden");
   }

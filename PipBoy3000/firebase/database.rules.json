@@ -292,6 +292,83 @@
           }
         }
       }
+    },
+    "coopDirect": {
+      "accounts": {
+        "$uid": {
+          "myTeam": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (newData.child('id').isString() && newData.child('session').isString() && newData.child('session').val() === root.child('sessions').child($uid).child('id').val()))"
+          },
+          "slots": {
+            "$slot": {
+              ".read": "auth != null && auth.uid === $uid",
+              ".write": "auth != null && auth.uid === $uid && ($slot === '0' || $slot === '1' || $slot === '2' || $slot === '3' || $slot === '4') && (!newData.exists() || (newData.child('session').isString() && newData.child('session').val() === root.child('sessions').child($uid).child('id').val()))"
+            }
+          }
+        }
+      },
+      "invites": {
+        "$guestUid": {
+          ".read": "auth != null && auth.uid === $guestUid",
+          "$teamId": {
+            ".read": "auth != null && (auth.uid === $guestUid || (data.exists() && data.child('host').val() === auth.uid))",
+            ".write": "auth != null && $teamId.matches(/^[a-f0-9]{32}$/) && ((auth.uid === $guestUid && (!newData.exists() || (newData.child('id').val() === $teamId && newData.child('guest').val() === $guestUid && newData.child('session').val() === root.child('sessions').child($guestUid).child('id').val()))) || (!newData.exists() && data.exists() && data.child('host').val() === auth.uid) || (newData.exists() && newData.child('host').val() === auth.uid && newData.child('guest').val() === $guestUid && newData.child('id').val() === $teamId && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val() && ((auth.uid < $guestUid && root.child('experimentalFriendPairs').child(auth.uid).child($guestUid).child('status').val() === 'accepted') || ($guestUid < auth.uid && root.child('experimentalFriendPairs').child($guestUid).child(auth.uid).child('status').val() === 'accepted'))))"
+          }
+        }
+      },
+      "teams": {
+        "$teamId": {
+          "meta": {
+            ".read": "auth != null && (!data.exists() || data.child('host').val() === auth.uid || data.child('guest').val() === auth.uid)",
+            ".write": "auth != null && $teamId.matches(/^[a-f0-9]{32}$/) && ((!data.exists() && newData.exists() && newData.child('host').val() === auth.uid && newData.child('guest').isString() && newData.child('guest').val() !== auth.uid && newData.child('id').val() === $teamId && newData.child('state').val() === 'waiting' && newData.child('until').isNumber() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val() && ((auth.uid < newData.child('guest').val() && root.child('experimentalFriendPairs').child(auth.uid).child(newData.child('guest').val()).child('status').val() === 'accepted') || (newData.child('guest').val() < auth.uid && root.child('experimentalFriendPairs').child(newData.child('guest').val()).child(auth.uid).child('status').val() === 'accepted'))) || (data.exists() && (data.child('host').val() === auth.uid || data.child('guest').val() === auth.uid) && newData.exists() && newData.child('host').val() === data.child('host').val() && newData.child('guest').val() === data.child('guest').val() && newData.child('id').val() === data.child('id').val() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val() && ((auth.uid === data.child('guest').val() && data.child('state').val() === 'waiting' && newData.child('state').val() === 'active' && newData.child('until').val() === data.child('until').val()) || ((newData.child('state').val() === 'left' || newData.child('state').val() === 'ended') && (data.child('state').val() === 'waiting' || data.child('state').val() === 'active' || data.child('state').val() === newData.child('state').val())))))"
+          },
+          "profiles": {
+            "$uid": {
+              ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+              ".write": "auth != null && auth.uid === $uid && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid) && newData.exists() && newData.child('uid').val() === $uid && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()"
+            }
+          },
+          "sector": {
+            ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+            ".write": "auth != null && root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid && root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active' && newData.exists() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()"
+          },
+          "positionSeq": {
+            ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+            ".write": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid) && root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active' && newData.isNumber() && (!data.exists() ? newData.val() === 1 : newData.val() === data.val() + 1)"
+          },
+          "positions": {
+            "$uid": {
+              ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+              ".write": "auth != null && auth.uid === $uid && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid) && root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active' && newData.exists() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()"
+            }
+          },
+          "combat": {
+            ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+            ".write": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid) && root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active' && newData.exists() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()"
+          },
+          "combatSettled": {
+            "$uid": {
+              ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+              ".write": "auth != null && auth.uid === $uid && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid) && newData.exists() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()"
+            }
+          },
+          "travel": {
+            ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+            ".write": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid) && root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active' && newData.exists() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()"
+          },
+          "travelReady": {
+            "$uid": {
+              ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+              ".write": "auth != null && auth.uid === $uid && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid) && root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active' && newData.exists() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()"
+            }
+          },
+          "travelTarget": {
+            ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+            ".write": "auth != null && root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid && root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active' && newData.exists() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()"
+          }
+        }
+      }
     }
   }
 }

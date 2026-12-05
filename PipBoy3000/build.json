@@ -2,13 +2,13 @@
   "version": "14.0.49",
   "scripts": 44,
   "bytes": {
-    "js": 933165,
+    "js": 963369,
     "admin": 101194,
     "css": 82943,
     "html": 45698
   },
   "sha256": {
-    "js": "164053d9d42443e3",
+    "js": "e3bbc9973a9ff9d9",
     "css": "8c1ac1ffb7232b7c"
   }
 }

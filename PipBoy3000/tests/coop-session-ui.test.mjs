@@ -1,28 +1,25 @@
 // End-to-End-Integrationstest des gebauten `app.js`-Bündels (`window.CoopSession`)
-// mit zwei JSDOM-Fenstern über `createCoopHttpHandler` und `createCoopTeamBackend`.
+// mit zwei JSDOM-Fenstern direkt über `window.Network.db` (Firebase RTDB, ohne Vercel/HTTP).
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createServer} from 'node:http';
 import {webcrypto} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {IDBFactory} from 'fake-indexeddb';
 import {loadBundle} from './helpers/load-bundle.mjs';
-import {createCoopTeamBackend} from '../firebase/coop-team-backend.mjs';
-import {createCoopHttpHandler} from '../firebase/coop-http-handler.mjs';
 
 const bundle = fileURLToPath(new URL('../app.js', import.meta.url));
 const clone = x => JSON.parse(JSON.stringify(x));
 const map = () => Array.from({length: 50}, () => Array(50).fill('.'));
 const tick = (ms = 20) => new Promise(r => setTimeout(r, ms));
 async function waitFor(fn, msg = 'Timeout') {
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 400; i++) {
         if (await fn()) return;
         await tick(25);
     }
     throw new Error(typeof msg === 'function' ? msg() : msg);
 }
 
-function createScopedRtdbMock(root) {
+function createScopedRtdbMock(root, getNow) {
     const stripRtdb = val => {
         if (val === null || val === undefined) return undefined;
         if (Array.isArray(val)) {
@@ -68,7 +65,14 @@ function createScopedRtdbMock(root) {
             ref(path) {
                 const parts = normalizePath(path);
                 return {
+                    on(_ev, cb) {
+                        queueMicrotask(() => cb?.({exists: () => getAt(parts) !== null, val: () => getAt(parts)}));
+                        return cb;
+                    },
+                    off() {},
                     async once() {
+                        if (path === '.info/serverTimeOffset') return {exists: () => true, val: () => getNow() - Date.now()};
+                        if (path === '.info/connected') return {exists: () => true, val: () => true};
                         const v = getAt(parts);
                         return {exists: () => v !== null, val: () => v};
                     },
@@ -126,7 +130,7 @@ function makePlayerSave({name, seed, sector, x, y, hp = 80, maxHp = 80}) {
     };
 }
 
-test('CoopSession (app.js) führt Host & Gast von Truppstart bis Kampf-Ende & Slot-Commit', async () => {
+test('CoopSession (app.js) führt Host & Gast direkt über RTDB von Truppstart bis Kampf-Ende & Slot-Commit', async () => {
     const now = 1700000000000;
     const hostSave = makePlayerSave({name: 'Bob', seed: 202, sector: {x: 4, y: 5}, x: 25, y: 25});
     const guestSave = makePlayerSave({name: 'Alice', seed: 101, sector: {x: 1, y: 2}, x: 10, y: 12});
@@ -139,28 +143,13 @@ test('CoopSession (app.js) führt Host & Gast von Truppstart bis Kampf-Ende & Sl
             alice: {_session: 'aliceS', lastSeen: now, name: 'Alice', sector: {x: 1, y: 2}},
         },
         experimentalFriendPairs: {[a]: {[b]: {status: 'accepted', sender: 'bob'}}},
-        experimentalInvitations: {[a]: {[b]: {status: 'accepted', sender: 'bob', expiresAt: now + 60000}}},
         saves: {
             bob: {'0': clone(hostSave)},
             alice: {'0': clone(guestSave)},
         },
     };
 
-    const {db} = createScopedRtdbMock(root);
-    const auth = {
-        async verifyIdToken(token) {
-            if (token === 'bob-token') return {uid: 'bob'};
-            if (token === 'alice-token') return {uid: 'alice'};
-            throw new Error('Ungültiges Token.');
-        }
-    };
-    const backend = createCoopTeamBackend({db, auth, snapshotMode: 'json-v1', now: () => now});
-    const handler = createCoopHttpHandler({backend, allowedOrigins: ['https://example.test']});
-
-    const server = createServer((req, res) => handler(req, res));
-    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-    const port = server.address().port;
-    const apiBase = `http://127.0.0.1:${port}/api/coop/team`;
+    const {db} = createScopedRtdbMock(root, () => now);
 
     const setupClient = (uid, sessionId, token, initialSave) => {
         const loaded = loadBundle(bundle);
@@ -221,11 +210,11 @@ test('CoopSession (app.js) führt Host & Gast von Truppstart bis Kampf-Ende & Sl
                         return out;
                     }
                 });
-                const wrapDb = db => ({
-                    objectStoreNames: db.objectStoreNames,
-                    createObjectStore: (...a) => db.createObjectStore(...a),
+                const wrapDb = idb => ({
+                    objectStoreNames: idb.objectStoreNames,
+                    createObjectStore: (...a) => idb.createObjectStore(...a),
                     transaction(s, m) {
-                        const tx = db.transaction(s, m);
+                        const tx = idb.transaction(s, m);
                         const outTx = {
                             objectStore: n => wrapStore(tx.objectStore(n)),
                             set oncomplete(fn) { tx.oncomplete = fn; },
@@ -235,7 +224,7 @@ test('CoopSession (app.js) führt Host & Gast von Truppstart bis Kampf-Ende & Sl
                         };
                         return outTx;
                     },
-                    close: () => db.close(),
+                    close: () => idb.close(),
                 });
                 return wrapReq(realReq);
             }
@@ -276,40 +265,11 @@ test('CoopSession (app.js) führt Host & Gast von Truppstart bis Kampf-Ende & Sl
         w.Network.auth = {currentUser: {uid, getIdToken: async () => token}};
         w.Network.flushSavesForSlot = async () => {};
         w.Network.sendHeartbeat = async () => {};
-        w.Network.db = {
-            ref: path => ({
-                once: async () => ({
-                    val: () => {
-                        if (path === '.info/serverTimeOffset') return now - Date.now();
-                        if (path === '.info/connected') return true;
-                        const parts = path.split('/').filter(Boolean);
-                        let cur = root;
-                        for (const p of parts) {
-                            if (!cur || typeof cur !== 'object') return null;
-                            cur = cur[p];
-                        }
-                        return cur === undefined ? null : clone(cur);
-                    }
-                })
-            })
-        };
+        w.Network.db = db;
 
-        w.fetch = async (url, init = {}) => {
-            const target = String(url) === '/api/coop/team' ? apiBase : String(url);
-            const res = await globalThis.fetch(target, {
-                ...init,
-                headers: {
-                    ...(init.headers || {}),
-                    origin: 'https://example.test',
-                },
-            });
-            const bodyText = await res.text();
-            return {
-                ok: res.ok,
-                status: res.status,
-                headers: res.headers,
-                text: async () => bodyText,
-            };
+        // Kein HTTP-Backend mehr: jeder /api/coop/team-Aufruf muss scheitern.
+        w.fetch = async url => {
+            throw new Error(`Unerwarteter HTTP-Aufruf ohne Vercel: ${url}`);
         };
         return loaded;
     };
@@ -321,12 +281,12 @@ test('CoopSession (app.js) führt Host & Gast von Truppstart bis Kampf-Ende & Sl
         assert.ok(host.window.CoopSession, 'window.CoopSession muss im Bündel vorhanden sein');
         assert.ok(guest.window.CoopSession, 'window.CoopSession muss im Gast-Bündel vorhanden sein');
 
-        // 1. Host startet Trupp
+        // 1. Host startet Trupp direkt über RTDB (ohne vorherige Test-Einladung)
         const created = await host.window.CoopSession.startAsHost('alice', 'Alice');
         assert.match(created.id, /^[a-f0-9]{32}$/);
         assert.equal(host.window.CoopSession.getState().phase, 'waiting-guest');
 
-        // 2. Gast entdeckt offenen Trupp serverseitig über findMyTeam und tritt bei
+        // 2. Gast entdeckt offenen Trupp über findMyTeam und tritt bei
         const guestFound = await guest.window.CoopSession.findMyTeam();
         assert.equal(guestFound?.id, created.id);
         assert.equal(guestFound?.state, 'waiting');
@@ -362,8 +322,6 @@ test('CoopSession (app.js) führt Host & Gast von Truppstart bis Kampf-Ende & Sl
             [...guest.window.document.querySelectorAll('button')].some(b => /FLUCHT/i.test(b.textContent)),
             `Kampf-Overlay bei Gast fehlgeschlagen: ${guest.window.CoopSession.getState().lastError || 'unbekannt'}`
         );
-        const hostFlee = [...host.window.document.querySelectorAll('button')].filter(b => /FLUCHT/i.test(b.textContent));
-        const guestFlee = [...guest.window.document.querySelectorAll('button')].filter(b => /FLUCHT/i.test(b.textContent));
 
         // 6. Kampf sauber per Flucht beenden (der jeweilige aktive Spieler klickt FLUCHT bis zur Abrechnung)
         await waitFor(() => {
@@ -377,16 +335,18 @@ test('CoopSession (app.js) führt Host & Gast von Truppstart bis Kampf-Ende & Sl
         }, () => {
             const hBtn = [...host.window.document.querySelectorAll('button')].find(b => /FLUCHT/i.test(b.textContent));
             const gBtn = [...guest.window.document.querySelectorAll('button')].find(b => /FLUCHT/i.test(b.textContent));
-            return `Kampf hing: hDis=${hBtn?.disabled} gDis=${gBtn?.disabled} HostUI=${[...host.window.document.querySelectorAll('p')].map(p=>p.textContent).join(' | ')}`;
+            return `Kampf hing: hDis=${hBtn?.disabled} gDis=${gBtn?.disabled} HostUI=${[...host.window.document.querySelectorAll('p')].map(p=>p.textContent).join(' | ')} GuestUI=${[...guest.window.document.querySelectorAll('p')].map(p=>p.textContent).join(' | ')} combat=${JSON.stringify(root.coopDirect?.teams?.[created.id]?.combat?.state)}`;
         });
 
-        // 7. Gast verlässt sauber -> Heimatwelt wiederhergestellt, Slot entsperrt, Commit erfolgt
+        // 7. Gast verlässt sauber -> Heimatwelt wiederhergestellt, Slot-Shadow freigegeben & Commit in saves/alice/0
         await guest.window.CoopSession.leave();
         assert.equal(guest.window.Game.state.worldSeed, 101);
         assert.equal(guest.window.CoopSaveGuard.isLocked(), false);
         assert.equal(guest.window.CoopInputGuard.isLocked(), false);
         assert.equal(guest.window.CoopWalkActionGuard.isBlocked(), false);
-        assert.equal(root.coopSaveLocks?.alice?.[0], undefined);
+        assert.equal(root.coopDirect?.accounts?.alice?.slots?.['0']?.state, 'released');
+        assert.equal(root.saves?.alice?.['0']?.worldSeed, 101);
+        assert.equal(root.saves?.alice?.['0']?._session, 'aliceS');
 
         await host.window.CoopSession.leave();
         assert.equal(host.window.CoopSaveGuard.isLocked(), false);
@@ -396,6 +356,5 @@ test('CoopSession (app.js) führt Host & Gast von Truppstart bis Kampf-Ende & Sl
         await guest.window.CoopSession?.leave?.().catch(() => {});
         host.dom.window.close();
         guest.dom.window.close();
-        await new Promise(resolve => server.close(resolve));
     }
 });

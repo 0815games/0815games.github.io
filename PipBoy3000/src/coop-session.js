@@ -1,7 +1,8 @@
 // Produktive Client-Koordination für das Zweiertrupp-Coop-System.
-// Verbindet UI (Freunde, Karte, Sektorwechsel, Gemeinsamer Kampf) mit den
-// abgesicherten Multiplayer-Modulen über `/api/coop/team`.
-import {createTeamHttpClient} from './multiplayer/team-http-client.mjs';
+// Verbindet UI (Freunde, Karte, Sektorwechsel, Gemeinsamer Kampf) direkt
+// über Firebase Realtime Database (`window.Network.db` / `coopDirect/*`) —
+// komplett ohne Vercel oder eigenen Backend-Server für GitHub Pages.
+import {createFirebaseCoopClient} from './multiplayer/firebase-coop-client.mjs';
 import {createGuestSlotGameRuntime, createGuestSlotRecoveryRuntime} from './multiplayer/guest-slot-game-runtime.mjs';
 import {createGuestSlotJournalStore} from './multiplayer/guest-slot-journal.mjs';
 import {createTeamWorldRuntime} from './multiplayer/team-world-runtime.mjs';
@@ -11,9 +12,7 @@ import {createTeamWalkInput, createWalkJoystickStopper} from './multiplayer/team
 import {createAuthorityPositionClient} from './multiplayer/team-authority-position-client.mjs';
 import {createTeamPositionTracker} from './multiplayer/team-position-client.mjs';
 import {createAuthoritySectorClient} from './multiplayer/team-authority-sector-client.mjs';
-import {createTeamSectorTravelClient} from './multiplayer/team-sector-travel-client.mjs';
-import {createTeamSectorReadyClient} from './multiplayer/team-sector-ready-client.mjs';
-import {createTeamSectorTargetClient} from './multiplayer/team-sector-target-client.mjs';
+import {fingerprintTeamTarget} from './multiplayer/team-sector-target-client.mjs';
 import {createTeamSectorGameAdapter, prepareTeamTargetSector} from './multiplayer/team-sector-game-adapter.mjs';
 import {createTeamSectorHandoff} from './multiplayer/team-sector-handoff.mjs';
 import {createSharedCombatGameRuntime} from './multiplayer/shared-combat-game-runtime.mjs';
@@ -35,6 +34,7 @@ function sameJson(a, b) {
 function createServerClockOffset() {
     let offsetMs = 0;
     let lastNow = 0;
+    let synced = false;
     const monotonic = () => {
         const next = Date.now() + offsetMs;
         if (next > lastNow) lastNow = next;
@@ -46,7 +46,13 @@ function createServerClockOffset() {
             try {
                 const snap = await window.Network.db.ref('.info/serverTimeOffset').once('value');
                 const val = snap.val();
-                if (Number.isFinite(val)) offsetMs = val;
+                if (Number.isFinite(val)) {
+                    if (!synced || Math.abs(val - offsetMs) > 5000) {
+                        lastNow = 0;
+                    }
+                    offsetMs = val;
+                    synced = true;
+                }
             } catch { /* keep last known offset */ }
             return monotonic();
         },
@@ -201,7 +207,7 @@ function renderCoopHud(sessionState, actions) {
 
     const createHttp = ({commitAsRelease = false} = {}) => {
         const net = assertLoggedIn();
-        const http = createTeamHttpClient({
+        const http = createFirebaseCoopClient({
             network: net,
             identity: {
                 check() {
@@ -209,7 +215,8 @@ function renderCoopHud(sessionState, actions) {
                         throw new Error('Sitzung geändert.');
                     }
                 }
-            }
+            },
+            now: () => clock.now(),
         });
         if (!commitAsRelease) return http;
         return Object.freeze({
@@ -333,23 +340,12 @@ function renderCoopHud(sessionState, actions) {
             clock: () => clock.now(),
         });
 
-        const travelClient = createTeamSectorTravelClient({
-            network: net,
-            getState: () => game.state,
+        const {travelClient, readyClient, targetClient} = http.createDirectSectorClients({
+            teamId,
             other: partnerUid,
             host: hostUid,
             until,
-            isProtected,
-            serverNow: () => clock.sync(),
-        });
-        const readyClient = createTeamSectorReadyClient({network: net, getState: () => game.state, other: partnerUid});
-        const targetClient = createTeamSectorTargetClient({
-            network: net,
             getState: () => game.state,
-            other: partnerUid,
-            host: hostUid,
-            until,
-            travel: travelClient,
             isProtected,
             serverNow: () => clock.sync(),
         });
@@ -360,7 +356,7 @@ function renderCoopHud(sessionState, actions) {
             if (typeof window.UI?.update === 'function') window.UI.update();
         };
 
-        const runSectorHandoff = async (proposal) => {
+        const runSectorHandoff = async () => {
             if (sectorChangeBusy || state.phase !== 'active') return;
             sectorChangeBusy = true;
             try {
@@ -371,27 +367,31 @@ function renderCoopHud(sessionState, actions) {
                     isProtected,
                     isCurrent,
                     prepareTarget: async prop => {
-                        if (role === 'host') {
-                            const prepared = prepareTeamTargetSector({
-                                game,
-                                worldGen: window.WorldGen,
-                                proposal: prop,
-                                isProtected,
-                                isCurrent,
-                            });
-                            await targetClient.publish(prop, prepared);
-                            return prepared;
-                        }
-                        return targetClient.load(prop);
+                        const prepared = role === 'host'
+                            ? await (async () => {
+                                const p = prepareTeamTargetSector({
+                                    game,
+                                    worldGen: window.WorldGen,
+                                    proposal: prop,
+                                    isProtected,
+                                    isCurrent,
+                                });
+                                await targetClient.publish(p);
+                                return p;
+                            })()
+                            : await targetClient.load();
+                        return adapter.prepare(prop, prepared);
                     },
-                    fingerprint: async target => `${target.sector.x},${target.sector.y}:${target.seed}`,
-                    installTarget: async (prop, target) => {
-                        adapter.install(prop, target);
+                    fingerprint: target => fingerprintTeamTarget(target),
+                    installTarget: async target => {
+                        adapter.install(target);
                         if (role === 'host') await sectorClient.publish(until, teamId);
                     },
-                    getTarget: () => adapter.getInstalled(),
+                    getTarget: () => adapter.getTarget(),
                 });
-                await handoff.run(proposal);
+                await handoff.prepare();
+                await handoff.install();
+                await handoff.confirmPeer();
                 window.UI?.log?.(`Trupp wechselte in Sektor [${game.state.sector.x},${game.state.sector.y}].`, 'text-blue-400');
             } catch (err) {
                 state.lastError = err?.message || 'Sektorwechsel abgebrochen.';
@@ -411,14 +411,14 @@ function renderCoopHud(sessionState, actions) {
             }
             sectorChangeBusy = true;
             Promise.resolve().then(async () => {
-                const proposal = await travelClient.propose(dx, dy);
+                const proposal = await travelClient.request(toX, toY);
                 window.UI?.log?.('Sektorwechsel vorgeschlagen – warte auf Zustimmung des Partners …', 'text-yellow-400');
                 for (let i = 0; i < 20; i++) {
                     if (state.phase !== 'active') break;
                     const latest = await travelClient.read();
                     if (latest?.id === proposal.id && latest.status === 'accepted') {
                         sectorChangeBusy = false;
-                        await runSectorHandoff(latest);
+                        await runSectorHandoff();
                         return;
                     }
                     if (latest?.id === proposal.id && latest.status === 'declined') {
@@ -618,11 +618,7 @@ function renderCoopHud(sessionState, actions) {
                     if (typeof window.CoopSectorTravelUI?.open !== 'function') return;
                     consentOpen = true;
                     const travelUi = window.CoopSectorTravelUI.open({
-                        travel: {
-                            read: () => travelClient.read(),
-                            request: (toX, toY) => travelClient.propose(toX - game.state.sector.x, toY - game.state.sector.y),
-                            respond: (p, decision) => travelClient.respond(p.id, decision),
-                        },
+                        travel: travelClient,
                         getState: () => game.state,
                         isCurrent: () => state.phase === 'active' && isCurrent(),
                         uid: window.Network.myId,
@@ -634,7 +630,7 @@ function renderCoopHud(sessionState, actions) {
                             const latest = await travelClient.read().catch(() => null);
                             if (!latest || latest.id !== proposal.id || latest.status !== 'pending') {
                                 if (latest?.id === proposal.id && latest.status === 'accepted') {
-                                    await runSectorHandoff(latest);
+                                    await runSectorHandoff();
                                 }
                                 break;
                             }
@@ -700,6 +696,9 @@ function renderCoopHud(sessionState, actions) {
             itemDefs: window.Game?.items || window.GameData?.items || {},
             lootPolicy,
             onSettled: async () => {
+                if (typeof http.syncCombatProfile === 'function') {
+                    await http.syncCombatProfile(team.id).catch(() => {});
+                }
                 if (guestRuntime) {
                     await guestRuntime.transition.checkpoint();
                 }
@@ -773,6 +772,7 @@ function renderCoopHud(sessionState, actions) {
         async findMyTeam() {
             try {
                 assertLoggedIn();
+                await clock.sync();
                 const res = await createHttp().findMyTeam();
                 return res?.team || null;
             } catch {
@@ -790,6 +790,7 @@ function renderCoopHud(sessionState, actions) {
                 }
                 if (typeof net.flushSavesForSlot === 'function') await net.flushSavesForSlot(game.state.saveSlot);
                 if (typeof net.sendHeartbeat === 'function') await net.sendHeartbeat();
+                await clock.sync();
 
                 const http = createHttp({commitAsRelease: true});
                 const created = await http.send({
@@ -848,11 +849,12 @@ function renderCoopHud(sessionState, actions) {
                 if (typeof game.saveGame === 'function') game.saveGame(true);
                 if (typeof net.flushSavesForSlot === 'function') await net.flushSavesForSlot(game.state.saveSlot);
                 if (typeof net.sendHeartbeat === 'function') await net.sendHeartbeat();
+                await clock.sync();
                 if (net.db && typeof net.db.ref === 'function') {
                     const snap = await net.db.ref(`saves/${net.myId}/${game.state.saveSlot}`).once('value');
                     const cloudSave = snap && typeof snap.val === 'function' ? snap.val() : null;
                     if (cloudSave && cloudSave.playerName === game.state.playerName && Number(cloudSave.worldSeed) === Number(game.state.worldSeed)) {
-                        game.state = cloudSave;
+                        game.state = JSON.parse(JSON.stringify(cloudSave));
                     }
                 }
 
