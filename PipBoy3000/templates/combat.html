@@ -20,7 +20,7 @@
 
     <div id="combat-feedback-layer" class="absolute inset-0 pointer-events-none z-50 flex justify-center items-center"></div>
 
-    <div class="flex flex-col items-center mt-4 mb-2 z-10">
+    <div class="flex flex-col items-center mt-2 mb-1 z-10">
         <h2 id="enemy-name" class="text-3xl font-bold text-red-500 tracking-widest text-shadow-red uppercase">TARGET</h2>
         <div class="w-64 h-6 border-2 border-red-500 bg-red-900/30 relative mt-1">
             <div id="enemy-hp-bar" class="h-full bg-red-500 transition-all duration-300" style="width: 100%"></div>
@@ -28,7 +28,7 @@
         </div>
     </div>
 
-    <div class="flex-grow flex flex-col justify-center items-center gap-4 z-10 w-full max-w-sm mx-auto">
+    <div id="vats-targets-container" class="flex-grow min-h-0 overflow-y-auto custom-scroll flex flex-col items-center gap-2 z-10 w-full max-w-md mx-auto py-1 px-1">
         
         <button id="btn-vats-0" onclick="Combat.selectPart(0); Combat.confirmSelection();" class="w-full border-2 border-green-500 bg-green-900/20 hover:bg-green-500 hover:text-black p-2 flex justify-between items-center group transition-all">
             <div class="flex flex-col text-left">

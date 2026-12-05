@@ -249,6 +249,13 @@ const UI = {
             const pl = document.getElementById('player-list-overlay');
             if (pl) { pl.classList.add('hidden'); pl.style.display = 'none'; }
         }
+        if (ausnahmeId !== 'worldmap-poi-overlay') {
+            if (typeof this.closeWorldPoiWindow === 'function') this.closeWorldPoiWindow();
+            else {
+                const poiOv = document.getElementById('worldmap-poi-overlay');
+                if (poiOv) { poiOv.classList.add('hidden'); poiOv.style.display = 'none'; }
+            }
+        }
         if (ausnahmeId !== 'bug-report-overlay') {
             const bug = document.getElementById('bug-report-overlay');
             if (bug) this.schliesseBugModal();
@@ -266,6 +273,39 @@ const UI = {
     schliesseMenueUndUnterfenster: function(ausnahmeId) {
         this.schliesseMenue();
         this.schliesseUnterfenster(ausnahmeId);
+    },
+
+    // Einheitliche Bewegungssperre für alle offenen Menüs, Popups und Overlays –
+    // auch für ältere Fenster, die nur `.hidden` oder `style.display` umschalten,
+    // ohne `Game.state.inDialog` zu setzen.
+    istBlockierendesOverlayOffen: function() {
+        if (typeof document === 'undefined') return false;
+        if (document.body && document.body.classList && document.body.classList.contains('fenster-offen')) return true;
+        const ids = [
+            'main-nav',
+            'manual-overlay',
+            'patch-notes-overlay',
+            'player-list-overlay',
+            'nav-eingabe',
+            'bug-report-overlay',
+            'ui-dialog-overlay',
+            'dialog-overlay',
+            'controls-overlay',
+            'reset-overlay',
+            'worldmap-poi-overlay'
+        ];
+        for (const id of ids) {
+            const el = document.getElementById(id);
+            if (!el || el.hidden) continue;
+            if (el.classList && el.classList.contains('hidden')) continue;
+            if (id === 'dialog-overlay' || id === 'ui-dialog-overlay' || id === 'reset-overlay') {
+                if (!el.style || !el.style.display || el.style.display === 'none') continue;
+            } else if (el.style && el.style.display === 'none') {
+                continue;
+            }
+            return true;
+        }
+        return false;
     },
 
     openBugModal: function(autoErrorMsg = null) {

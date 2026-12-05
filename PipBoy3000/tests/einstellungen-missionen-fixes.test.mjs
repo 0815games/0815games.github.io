@@ -606,4 +606,114 @@ test('8 neue Monster, Waffen-Modding-System und Fahrender Karawanen-Händler fun
   }
 });
 
+test('V.A.T.S. 2.0: 4-5 Monster-Anatomien, individuelle Chancen/Panzerung, Waffen-/Mod-Fähigkeiten & neue Dungeon-Artworks', () => {
+  const { window, close } = bootGame();
+  try {
+    const game = window.Game;
+    const combat = window.Combat;
+    const vats = window.VatsSystem;
+    const document = window.document;
+    assert.ok(vats, 'VatsSystem muss global verfügbar sein');
+
+    // 1. Neue Dungeon-Artworks & Mod-Icons existieren
+    for (const rel of ['assets/dungeon-tower.jpg', 'assets/dungeon-raider.jpg', 'assets/dungeon-cave.jpg']) {
+      assert.ok(existsSync(join(ROOT, rel)), `Dungeon-Artwork fehlt: ${rel}`);
+    }
+
+    // 2. Alle 19 Monster haben 4-5 individuelle Körperteile
+    const monsterIds = Object.keys(game.monsters);
+    assert.equal(monsterIds.length, 19, 'Alle 19 Monster vorhanden');
+    for (const mId of monsterIds) {
+      const parts = vats.getBodyParts({ id: mId, name: game.monsters[mId].name });
+      assert.ok(parts.length >= 4 && parts.length <= 5, `${mId} muss 4-5 V.A.T.S.-Teile haben (gefunden: ${parts.length})`);
+    }
+
+    // 3. Individuelle Monster-Trefferchancen: großer Kopf (Supermutant/Maulwurfsratte) > kleiner/beweglicher Kopf (Todeskralle/Cazador)
+    game.state.stats = { STR: 5, PER: 5, END: 5, INT: 5, AGI: 5, LUC: 5 };
+    game.state.equip.weapon = { id: 'pistol_10mm', name: '10mm Pistole', type: 'weapon', baseDmg: 12, ammoType: 'ammo_10mm', ammoCost: 1 };
+    combat.enemy = { id: 'superMutant', name: 'Supermutant', hp: 200, maxHp: 200, dmg: 30 };
+    combat.bodyParts = vats.getBodyParts(combat.enemy);
+    const superMutantHead = combat.calculateHitChance(0);
+
+    combat.enemy = { id: 'deathclaw', name: 'Todeskralle', hp: 500, maxHp: 500, dmg: 80 };
+    combat.bodyParts = vats.getBodyParts(combat.enemy);
+    const deathclawHead = combat.calculateHitChance(0);
+    assert.ok(superMutantHead > deathclawHead + 15, `Supermutant-Kopf (${superMutantHead}%) muss deutlich leichter zu treffen sein als Todeskralle-Kopf (${deathclawHead}%)`);
+
+    // 4. Gepanzerter Körper reduziert Schaden vs. Schwachstelle; AP-Mod (Gehärteter Verschluss) & Plasma durchschlagen Panzer
+    const mirelurkParts = vats.getBodyParts({ id: 'mirelurk', name: 'Mirelurk' });
+    const shell = mirelurkParts.find(p => p.key === 'shell');
+    const weak = mirelurkParts.find(p => p.key === 'weak');
+    const plainMods = vats.getPartModifiers(game.state.equip.weapon, shell, { id: 'mirelurk' });
+    const weakMods = vats.getPartModifiers(game.state.equip.weapon, weak, { id: 'mirelurk' });
+    assert.ok(plainMods.effectiveArmor >= 0.45, 'Mirelurk-Rückenpanzer hat starke Panzerung');
+    assert.ok(weakMods.effectiveDmgMult > plainMods.effectiveDmgMult * 3, 'Schwachstelle macht deutlich mehr Schaden als gepanzerter Rücken');
+
+    const apPistol = { id: 'pistol_10mm', mods: { receiver: 'mod_receiver_hardened' } };
+    const apMods = vats.getPartModifiers(apPistol, shell, { id: 'mirelurk' });
+    assert.ok(apMods.effectiveArmor < plainMods.effectiveArmor, 'Gehärteter Verschluss durchschlägt Körperteil-Panzerung');
+
+    const plasmaRifle = { id: 'plasma_rifle', mods: { coil: 'mod_overcharge_coil' } };
+    const sentryCore = vats.getBodyParts({ id: 'sentryBot' }).find(p => p.key === 'core');
+    const robotMods = vats.getPartModifiers(plasmaRifle, sentryCore, { id: 'sentryBot' });
+    assert.equal(robotMods.vsRobotMult, 1.3, 'Überladene Spule gibt +30% Roboter-Schaden');
+    assert.ok(robotMods.critBonus >= 40, 'Fusionskern + Überladene Spule geben massiven Krit-Bonus');
+
+    // 5. Waffen-Abstimmung: Schrotflinte trifft Torso leichter, hat ohne Visier Abzug auf kleine Schwachstellen, Zielfernrohr hebt ihn auf
+    const sg = { id: 'shotgun' };
+    const sgScoped = { id: 'shotgun', mods: { optic: 'mod_scope' } };
+    const sgShell = vats.getPartModifiers(sg, shell, { id: 'mirelurk' });
+    const sgWeak = vats.getPartModifiers(sg, weak, { id: 'mirelurk' });
+    const sgWeakScoped = vats.getPartModifiers(sgScoped, weak, { id: 'mirelurk' });
+    assert.ok(sgShell.hitBonus > 0, 'Schrotflinte bekommt Trefferbonus auf breite Zonen');
+    assert.ok(sgWeak.hitBonus < 0, 'Schrotflinte hat ohne Zielfernrohr Präzisionsabzug auf kleine Schwachstellen');
+    assert.ok(sgWeakScoped.hitBonus > sgWeak.hitBonus, 'Zielfernrohr hebt Abzug auf und steigert Präzision');
+
+    // 6. Echter Kampfablauf: Verkrüppeln + Blutung (Gezahnte Klinge) ticken in enemyTurn
+    game.state.equip.weapon = { id: 'machete', name: 'Machete', type: 'weapon', baseDmg: 28, mods: { edge: 'mod_serrated_blade' } };
+    combat.enemy = { id: 'raider', name: 'Raider', hp: 120, maxHp: 120, dmg: 16, _vatsDebuffs: { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] } };
+    combat.bodyParts = vats.getBodyParts(combat.enemy);
+    combat.turn = 'player';
+    combat.ended = false;
+    const origRand = Math.random;
+    Math.random = () => 0.01; // garantierter Treffer (keine 50% Verfehlung)
+    try {
+      const armIdx = combat.bodyParts.findIndex(p => p.key === 'arms');
+      const prevEnemyHp = combat.enemy.hp;
+      combat.playerAttack(armIdx);
+      assert.ok(combat.enemy.hp < prevEnemyHp, 'Machete trifft Waffenarm');
+      assert.ok(combat.enemy._vatsDebuffs.dmgMult < 1, 'Waffenarm-Treffer senkt Feind-Schaden');
+      assert.ok(combat.enemy._vatsDebuffs.bleedTurns === 2 && combat.enemy._vatsDebuffs.bleedDmg > 0, 'Gezahnte Klinge löst Blutung aus');
+      const hpBeforeBleed = combat.enemy.hp;
+      combat.enemyTurn();
+      assert.ok(combat.enemy.hp < hpBeforeBleed, 'Blutung tickt beim Gegnerzug');
+    } finally {
+      Math.random = origRand;
+    }
+
+    // 7. V.A.T.S. UI rendert alle 5 Ziele des Wachbots & Mod-Fähigkeiten-Leiste
+    if (!document.getElementById('view-container')) {
+      const vc = document.createElement('div');
+      vc.id = 'view-container';
+      document.body.appendChild(vc);
+    }
+    const combatHtml = readFileSync(join(ROOT, 'templates/combat.html'), 'utf8');
+    document.getElementById('view-container').innerHTML = combatHtml;
+    game.state.equip.weapon = { id: 'hunting_rifle', name: 'Jagdgewehr', mods: { optic: 'mod_scope', receiver: 'mod_receiver_hardened' } };
+    game.state.enemy = { id: 'sentryBot', name: 'Wachbot', hp: 340, maxHp: 340, dmg: 52, _vatsDebuffs: { hitPenalty: 18, dmgMult: 0.8, bleedDmg: 0, bleedTurns: 0, crippledParts: ['legs'] } };
+    combat.enemy = game.state.enemy;
+    combat.bodyParts = vats.getBodyParts(combat.enemy);
+    combat.selectedPart = 3; // FUSIONSKERN
+    window.UI.applyVatsStyle();
+    for (let i = 0; i < 5; i++) {
+      assert.ok(document.getElementById(`btn-vats-${i}`), `btn-vats-${i} muss gerendert sein`);
+    }
+    const modsBarText = document.getElementById('vats-weapon-mods-bar')?.textContent || '';
+    assert.ok(modsBarText.includes('V.A.T.S.-FOKUS') && modsBarText.includes('AP-DURCHSCHLAG'), 'Mod-V.A.T.S.-Fähigkeiten-Badges sichtbar');
+  } finally {
+    close();
+  }
+});
+
+
 

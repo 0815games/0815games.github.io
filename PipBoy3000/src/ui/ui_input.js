@@ -362,6 +362,12 @@ Object.assign(UI, {
                 this.schliesseNavigation();
                 return;
             }
+            const poiOv = typeof document !== 'undefined' ? document.getElementById('worldmap-poi-overlay') : null;
+            if (poiOv && !poiOv.classList.contains('hidden') && poiOv.style.display !== 'none') {
+                e.preventDefault();
+                if (typeof this.closeWorldPoiWindow === 'function') this.closeWorldPoiWindow();
+                return;
+            }
             if (Game.state.inDialog) return;
             if(this.els.playerList?.style.display === 'flex') this.togglePlayerList();
             else if(this.els.navMenu && !this.els.navMenu.classList.contains('hidden')) {
@@ -407,8 +413,9 @@ Object.assign(UI, {
         }
 
         const isMenuOpen = this.els.navMenu && !this.els.navMenu.classList.contains('hidden');
-        if (Game.state.view !== 'map' || isMenuOpen) {
-            let isGrid = (Game.state.view === 'inventory') && !isMenuOpen;
+        const hasOverlay = typeof this.istBlockierendesOverlayOffen === 'function' && this.istBlockierendesOverlayOffen();
+        if (Game.state.view !== 'map' || isMenuOpen || hasOverlay) {
+            let isGrid = (Game.state.view === 'inventory') && !isMenuOpen && !hasOverlay;
             if (['ArrowUp', 'w'].includes(e.key)) this.navigateFocus(isGrid ? -4 : -1);
             else if (['ArrowDown', 's'].includes(e.key)) this.navigateFocus(isGrid ? 4 : 1);
             else if (['ArrowLeft', 'a'].includes(e.key)) this.navigateFocus(-1);
@@ -439,6 +446,7 @@ Object.assign(UI, {
         if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
         if(e.target.tagName === 'BUTTON' || e.target.closest('button') || e.target.closest('.no-joystick') || e.target.closest('#val-sector-display') || e.target.closest('[data-coop-interactive]') || e.target.closest('.coop-sector-lab')) return;
         if(!Game.state || Game.state.view !== 'map' || Game.state.inDialog || this.touchState.active) return;
+        if (typeof this.istBlockierendesOverlayOffen === 'function' && this.istBlockierendesOverlayOffen()) return;
         const touch = e.changedTouches[0];
         Object.assign(this.touchState, {
             active: true, id: touch.identifier, startX: touch.clientX, startY: touch.clientY,
@@ -507,6 +515,10 @@ Object.assign(UI, {
 
     processJoystickMovement: function() {
         if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
+        if (typeof this.istBlockierendesOverlayOffen === 'function' && this.istBlockierendesOverlayOffen()) {
+            this.stopJoystick();
+            return;
+        }
         const d = this.touchState.moveDir;
         if(d.x !== 0 || d.y !== 0) {
             if (window.CoopSession && typeof window.CoopSession.isWalking === 'function' && window.CoopSession.isWalking()) {

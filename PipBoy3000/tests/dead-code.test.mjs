@@ -22,8 +22,13 @@ function sources(dir = join(ROOT, 'src'), found = []) {
 }
 
 const code = sources().map(file => readFileSync(file, 'utf8')).join('\n');
+const templateHtml = readdirSync(join(ROOT, 'templates'))
+  .filter(name => name.endsWith('.html'))
+  .map(name => readFileSync(join(ROOT, 'templates', name), 'utf8'))
+  .join('\n');
 const html = readFileSync(join(ROOT, 'index.html'), 'utf8')
-  + readFileSync(join(ROOT, 'admin.html'), 'utf8');
+  + readFileSync(join(ROOT, 'admin.html'), 'utf8')
+  + templateHtml;
 
 // IDs, die im HTML stehen oder zur Laufzeit per JS erzeugt werden (id = 'x').
 const staticIds = new Set([...html.matchAll(/id="([^"]+)"/g)].map(m => m[1]));

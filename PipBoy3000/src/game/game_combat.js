@@ -1,4 +1,350 @@
-// [2026-02-21 09:40:00] game_combat.js - Auto-Repair & Bulletproof Combat
+// [2026-02-21 09:40:00] game_combat.js - Auto-Repair, Bulletproof Combat & V.A.T.S. 2.0
+
+window.VatsSystem = {
+    ROBOT_IDS: new Set(['protectron', 'sentryBot']),
+    PRECISION_KEYS: new Set(['head', 'sensor', 'weak', 'core', 'stinger']),
+    BROAD_KEYS: new Set(['torso', 'shell', 'belly', 'wings', 'legs']),
+    LIMB_KEYS: new Set(['arms', 'legs', 'claws', 'wings']),
+
+    MOD_ABILITIES: {
+        mod_scope: {
+            badge: '🎯 V.A.T.S.-FOKUS',
+            short: '+12% Präzision & +10% Krit auf Schwachstellen'
+        },
+        mod_heavy_barrel: {
+            badge: '⚖️ STABILISIERT',
+            short: '+10% Treffer & +15% DMG auf Torso/Glieder'
+        },
+        mod_receiver_hardened: {
+            badge: '🔩 AP-DURCHSCHLAG',
+            short: 'Durchschlägt 60% Körperteil-Panzerung'
+        },
+        mod_overcharge_coil: {
+            badge: '⚡ EMP-ÜBERLADUNG',
+            short: '+30% Roboter-DMG, 35% AP, +15% Sensor-Krit'
+        },
+        mod_serrated_blade: {
+            badge: '🩸 BLUTUNG',
+            short: 'Löst Blutung an ungeschützten Teilen aus'
+        },
+        mod_weighted_grip: {
+            badge: '💥 KRÜPPEL-SCHLAG',
+            short: '+50% Debuff-Wirkung & +10% Gliedmaßen-Krit'
+        },
+        mod_ext_mag: {
+            badge: '🔁 DOPPELSCHUSS',
+            short: '25% Chance auf Gratis-Nachschuss (+50% DMG)'
+        }
+    },
+
+    DEFAULT_PARTS: [
+        { key: 'head', name: 'KOPF', hitMod: 0.65, dmgMod: 2.0, armor: 0, critBonus: 8, tag: 'SCHWACHSTELLE · +KRIT' },
+        { key: 'torso', name: 'KÖRPER', hitMod: 1.0, dmgMod: 1.0, armor: 0, critBonus: 0, tag: 'STANDARD-ZIEL' },
+        { key: 'arms', name: 'ARME', hitMod: 0.8, dmgMod: 0.9, armor: 0, critBonus: 0, effect: 'cripple_arm', tag: 'VERKRÜPPELN (-FEIND-DMG)' },
+        { key: 'legs', name: 'BEINE', hitMod: 1.15, dmgMod: 0.85, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'VERKRÜPPELN (-TREFFER)' }
+    ],
+
+    ANATOMIES: {
+        radRoach: [
+            { key: 'head', name: 'FÜHLER & KOPF', hitMod: 0.68, dmgMod: 1.9, armor: 0, critBonus: 5, tag: 'KLEINES ZIEL · +KRIT' },
+            { key: 'shell', name: 'CHITIN-SCHILD', hitMod: 1.15, dmgMod: 0.85, armor: 0.2, critBonus: 0, tag: 'LEICHT GEPANZERT (20%)' },
+            { key: 'belly', name: 'BAUCH', hitMod: 0.92, dmgMod: 1.3, armor: 0, critBonus: 5, tag: 'WEICH · +SCHADEN' },
+            { key: 'legs', name: 'BEINPAARE', hitMod: 1.0, dmgMod: 0.9, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'VERKRÜPPELN (-TREFFER)' }
+        ],
+        moleRat: [
+            { key: 'head', name: 'GROSSER SCHÄDEL', hitMod: 0.90, dmgMod: 2.0, armor: 0, critBonus: 5, tag: 'GROSSER KOPF · +TREFFER' },
+            { key: 'torso', name: 'KÖRPER', hitMod: 1.10, dmgMod: 1.0, armor: 0, critBonus: 0, tag: 'STANDARD-ZIEL' },
+            { key: 'arms', name: 'GRABKRALLEN', hitMod: 0.82, dmgMod: 0.9, armor: 0, critBonus: 0, effect: 'cripple_arm', tag: 'KRALLEN (-FEIND-DMG)' },
+            { key: 'legs', name: 'HINTERLÄUFE', hitMod: 0.95, dmgMod: 0.85, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'STOPPEN (-TREFFER)' }
+        ],
+        wildDog: [
+            { key: 'head', name: 'SCHÄDEL', hitMod: 0.74, dmgMod: 2.0, armor: 0, critBonus: 6, tag: 'SCHWACHSTELLE' },
+            { key: 'torso', name: 'FLANKE', hitMod: 1.05, dmgMod: 1.0, armor: 0, critBonus: 0, tag: 'STANDARD-ZIEL' },
+            { key: 'arms', name: 'KIEFER', hitMod: 0.68, dmgMod: 1.3, armor: 0, critBonus: 5, effect: 'cripple_arm', tag: 'BISS SCHWÄCHEN (-DMG)' },
+            { key: 'legs', name: 'BEINE', hitMod: 0.90, dmgMod: 0.85, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'VERKRÜPPELN (-TREFFER)' }
+        ],
+        raider: [
+            { key: 'head', name: 'KOPF', hitMod: 0.65, dmgMod: 2.0, armor: 0, critBonus: 8, tag: 'KOPFSCHUSS · +KRIT' },
+            { key: 'torso', name: 'TORSO (WESTE)', hitMod: 1.05, dmgMod: 1.0, armor: 0.15, critBonus: 0, tag: 'LEICHT GEPANZERT (15%)' },
+            { key: 'arms', name: 'WAFFENARM', hitMod: 0.76, dmgMod: 0.9, armor: 0, critBonus: 0, effect: 'cripple_arm', tag: 'ENTWAFFNEN (-FEIND-DMG)' },
+            { key: 'legs', name: 'BEINE', hitMod: 0.92, dmgMod: 0.85, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'VERKRÜPPELN (-TREFFER)' },
+            { key: 'weak', name: 'MUNITIONSGURT', hitMod: 0.48, dmgMod: 1.7, armor: 0, critBonus: 20, tag: 'EXPLOSIV · ++KRIT' }
+        ],
+        bloatfly: [
+            { key: 'sensor', name: 'FACETTENAUGEN', hitMod: 0.66, dmgMod: 1.95, armor: 0, critBonus: 8, effect: 'sensor_blind', tag: 'BLENDEN (-TREFFER)' },
+            { key: 'belly', name: 'BLÄH-BAUCH', hitMod: 1.15, dmgMod: 1.25, armor: 0, critBonus: 5, tag: 'WEICH · GROSSES ZIEL' },
+            { key: 'wings', name: 'FLÜGEL', hitMod: 1.05, dmgMod: 1.15, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'ABSTURZ (-TREFFER)' },
+            { key: 'stinger', name: 'SÄURE-STACHEL', hitMod: 0.72, dmgMod: 1.35, armor: 0, critBonus: 6, effect: 'cripple_arm', tag: 'STACHEL (-FEIND-DMG)' }
+        ],
+        ghoul: [
+            { key: 'head', name: 'KOPF', hitMod: 0.74, dmgMod: 2.15, armor: 0, critBonus: 10, tag: 'SCHWACHSTELLE · ++DMG' },
+            { key: 'torso', name: 'TORSO', hitMod: 1.02, dmgMod: 1.0, armor: 0, critBonus: 0, tag: 'STANDARD-ZIEL' },
+            { key: 'arms', name: 'KLAUENARM', hitMod: 0.82, dmgMod: 0.95, armor: 0, critBonus: 0, effect: 'cripple_arm', tag: 'VERKRÜPPELN (-FEIND-DMG)' },
+            { key: 'legs', name: 'BEINE', hitMod: 0.92, dmgMod: 0.85, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'STOPPEN (-TREFFER)' }
+        ],
+        mirelurk: [
+            { key: 'weak', name: 'GESICHTSSCHLITZE', hitMod: 0.50, dmgMod: 2.35, armor: 0, critBonus: 15, tag: 'SCHWACHSTELLE · ++DMG' },
+            { key: 'shell', name: 'RÜCKENPANZER', hitMod: 1.20, dmgMod: 0.65, armor: 0.55, critBonus: 0, tag: 'SCHWER GEPANZERT (55%)' },
+            { key: 'claws', name: 'SCHEREN', hitMod: 0.78, dmgMod: 0.95, armor: 0.15, critBonus: 0, effect: 'cripple_arm', tag: 'SCHERE BRECHEN (-DMG)' },
+            { key: 'legs', name: 'BEINE', hitMod: 0.90, dmgMod: 0.90, armor: 0.10, critBonus: 0, effect: 'cripple_legs', tag: 'VERKRÜPPELN (-TREFFER)' }
+        ],
+        radScorpion: [
+            { key: 'head', name: 'KOPF & AUGEN', hitMod: 0.62, dmgMod: 1.95, armor: 0.10, critBonus: 6, tag: 'KOPFZIEL' },
+            { key: 'shell', name: 'CHITIN-PANZER', hitMod: 1.12, dmgMod: 0.65, armor: 0.45, critBonus: 0, tag: 'GEPANZERT (45%)' },
+            { key: 'claws', name: 'SCHEREN', hitMod: 0.80, dmgMod: 0.90, armor: 0.15, critBonus: 0, effect: 'cripple_arm', tag: 'SCHEREN (-FEIND-DMG)' },
+            { key: 'stinger', name: 'GIFTSTACHEL', hitMod: 0.56, dmgMod: 1.45, armor: 0, critBonus: 12, effect: 'cripple_arm', tag: 'GIFT STOPPEN (--DMG)' }
+        ],
+        yaoGuai: [
+            { key: 'head', name: 'BÄRENSCHÄDEL', hitMod: 0.78, dmgMod: 1.90, armor: 0.05, critBonus: 6, tag: 'GROSSER SCHÄDEL' },
+            { key: 'torso', name: 'SCHULTERPANZER', hitMod: 1.10, dmgMod: 0.85, armor: 0.25, critBonus: 0, tag: 'ZÄHES FELL (25%)' },
+            { key: 'claws', name: 'PRANKEN', hitMod: 0.76, dmgMod: 0.95, armor: 0, critBonus: 0, effect: 'cripple_arm', tag: 'PRANKEN (-FEIND-DMG)' },
+            { key: 'legs', name: 'HINTERLÄUFE', hitMod: 0.88, dmgMod: 0.85, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'VERKRÜPPELN (-TREFFER)' }
+        ],
+        superMutant: [
+            { key: 'head', name: 'RIESEN-SCHÄDEL', hitMod: 0.85, dmgMod: 1.90, armor: 0.05, critBonus: 6, tag: 'GROSSER KOPF · +TREFFER' },
+            { key: 'torso', name: 'BRUSTPANZER', hitMod: 1.08, dmgMod: 0.80, armor: 0.35, critBonus: 0, tag: 'GEPANZERT (35%)' },
+            { key: 'belly', name: 'BAUCH', hitMod: 0.95, dmgMod: 1.25, armor: 0, critBonus: 4, tag: 'UNGESCHÜTZT · +DMG' },
+            { key: 'arms', name: 'WAFFENARM', hitMod: 0.80, dmgMod: 0.95, armor: 0.10, critBonus: 0, effect: 'cripple_arm', tag: 'ENTWAFFNEN (-FEIND-DMG)' },
+            { key: 'legs', name: 'BEINE', hitMod: 0.92, dmgMod: 0.85, armor: 0.10, critBonus: 0, effect: 'cripple_legs', tag: 'VERKRÜPPELN (-TREFFER)' }
+        ],
+        deathclaw: [
+            { key: 'head', name: 'KOPF & HÖRNER', hitMod: 0.48, dmgMod: 2.00, armor: 0.15, critBonus: 8, tag: 'SCHWERES ZIEL' },
+            { key: 'shell', name: 'RÜCKENSCHUPPEN', hitMod: 1.08, dmgMod: 0.60, armor: 0.45, critBonus: 0, tag: 'SCHWER GEPANZERT (45%)' },
+            { key: 'belly', name: 'WEICHER BAUCH', hitMod: 0.66, dmgMod: 2.25, armor: 0, critBonus: 15, tag: 'SCHWACHSTELLE · ++DMG' },
+            { key: 'claws', name: 'TODESKLAUEN', hitMod: 0.74, dmgMod: 0.90, armor: 0.10, critBonus: 0, effect: 'cripple_arm', tag: 'KLAUEN (-FEIND-DMG)' },
+            { key: 'legs', name: 'BEINE', hitMod: 0.84, dmgMod: 0.85, armor: 0.10, critBonus: 0, effect: 'cripple_legs', tag: 'VERKRÜPPELN (-TREFFER)' }
+        ],
+        gecko: [
+            { key: 'head', name: 'KOPF', hitMod: 0.78, dmgMod: 1.95, armor: 0, critBonus: 6, tag: 'KOPFZIEL' },
+            { key: 'shell', name: 'SCHUPPENRÜCKEN', hitMod: 1.08, dmgMod: 0.80, armor: 0.25, critBonus: 0, tag: 'GEPANZERT (25%)' },
+            { key: 'belly', name: 'FEUERDRÜSE', hitMod: 0.76, dmgMod: 1.50, armor: 0, critBonus: 10, tag: 'SCHWACHSTELLE · +DMG' },
+            { key: 'legs', name: 'SCHWANZ & BEINE', hitMod: 0.92, dmgMod: 0.85, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'VERKRÜPPELN (-TREFFER)' }
+        ],
+        protectron: [
+            { key: 'sensor', name: 'KUPPEL-SENSOR', hitMod: 0.72, dmgMod: 1.85, armor: 0.10, critBonus: 10, effect: 'sensor_blind', tag: 'SENSOR BLENDEN (-TREFFER)' },
+            { key: 'shell', name: 'PANZER-TORSO', hitMod: 1.12, dmgMod: 0.60, armor: 0.45, critBonus: 0, tag: 'STAHLPANZER (45%)' },
+            { key: 'arms', name: 'LASER-ARM', hitMod: 0.78, dmgMod: 0.95, armor: 0.20, critBonus: 0, effect: 'cripple_arm', tag: 'WAFFENARM (-FEIND-DMG)' },
+            { key: 'legs', name: 'HYDRAULIK-BEINE', hitMod: 0.85, dmgMod: 0.85, armor: 0.20, critBonus: 0, effect: 'cripple_legs', tag: 'ANTRIEB (-TREFFER)' }
+        ],
+        cazador: [
+            { key: 'head', name: 'KOPF & FÜHLER', hitMod: 0.52, dmgMod: 2.05, armor: 0, critBonus: 10, tag: 'KLEINES ZIEL · +KRIT' },
+            { key: 'wings', name: 'FLÜGEL', hitMod: 0.95, dmgMod: 1.20, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'FLUGUNFÄHIG (--TREFFER)' },
+            { key: 'torso', name: 'THORAX', hitMod: 0.88, dmgMod: 1.00, armor: 0.10, critBonus: 0, tag: 'LEICHT GEPANZERT (10%)' },
+            { key: 'stinger', name: 'GIFTSTACHEL', hitMod: 0.56, dmgMod: 1.55, armor: 0, critBonus: 12, effect: 'cripple_arm', tag: 'GIFTDRÜSE (-FEIND-DMG)' }
+        ],
+        nightstalker: [
+            { key: 'head', name: 'KOPF & REISSZÄHNE', hitMod: 0.64, dmgMod: 2.05, armor: 0, critBonus: 10, tag: 'SCHWACHSTELLE' },
+            { key: 'torso', name: 'SCHUPPENFELL', hitMod: 1.02, dmgMod: 0.90, armor: 0.15, critBonus: 0, tag: 'LEICHT GEPANZERT (15%)' },
+            { key: 'stinger', name: 'SCHWANZ-STACHEL', hitMod: 0.62, dmgMod: 1.35, armor: 0, critBonus: 8, effect: 'cripple_arm', tag: 'GIFT SCHWÄCHEN (-DMG)' },
+            { key: 'legs', name: 'LÄUFE', hitMod: 0.86, dmgMod: 0.85, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'TARNUNG BRECHEN (-TREFFER)' }
+        ],
+        gulper: [
+            { key: 'head', name: 'BREITMAUL-KOPF', hitMod: 0.84, dmgMod: 1.90, armor: 0, critBonus: 6, tag: 'GROSSER KOPF · +TREFFER' },
+            { key: 'shell', name: 'SCHUPPENHAUT', hitMod: 1.10, dmgMod: 0.80, armor: 0.25, critBonus: 0, tag: 'GEPANZERT (25%)' },
+            { key: 'belly', name: 'SÄURE-BAUCH', hitMod: 0.82, dmgMod: 1.45, armor: 0, critBonus: 10, tag: 'WEICH · +SCHADEN' },
+            { key: 'legs', name: 'BEINE & SCHWANZ', hitMod: 0.90, dmgMod: 0.85, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'VERKRÜPPELN (-TREFFER)' }
+        ],
+        centaur: [
+            { key: 'head', name: 'MUTANTEN-KOPF', hitMod: 0.88, dmgMod: 1.95, armor: 0, critBonus: 6, tag: 'GROSSER KOPF · +TREFFER' },
+            { key: 'torso', name: 'FLEISCHKÖRPER', hitMod: 1.15, dmgMod: 1.00, armor: 0.10, critBonus: 0, tag: 'GROSSES ZIEL' },
+            { key: 'stinger', name: 'SPUCKMAUL', hitMod: 0.72, dmgMod: 1.50, armor: 0, critBonus: 8, effect: 'cripple_arm', tag: 'SÄURE STOPPEN (-DMG)' },
+            { key: 'arms', name: 'TENTAKEL', hitMod: 0.84, dmgMod: 0.85, armor: 0, critBonus: 0, effect: 'cripple_legs', tag: 'PEITSCHEN (-TREFFER)' }
+        ],
+        gunner: [
+            { key: 'head', name: 'KOPF (HELM)', hitMod: 0.58, dmgMod: 1.95, armor: 0.15, critBonus: 10, tag: 'PRÄZISIONSZIEL · +KRIT' },
+            { key: 'torso', name: 'KAMPFWESTE', hitMod: 1.05, dmgMod: 0.85, armor: 0.30, critBonus: 0, tag: 'KAMPFRÜSTUNG (30%)' },
+            { key: 'arms', name: 'WAFFENARM', hitMod: 0.75, dmgMod: 0.95, armor: 0.10, critBonus: 0, effect: 'cripple_arm', tag: 'ENTWAFFNEN (-FEIND-DMG)' },
+            { key: 'legs', name: 'BEINE', hitMod: 0.90, dmgMod: 0.85, armor: 0.10, critBonus: 0, effect: 'cripple_legs', tag: 'VERKRÜPPELN (-TREFFER)' },
+            { key: 'weak', name: 'FUNKGERÄT / PACK', hitMod: 0.50, dmgMod: 1.70, armor: 0, critBonus: 18, tag: 'SCHWACHSTELLE · ++KRIT' }
+        ],
+        sentryBot: [
+            { key: 'sensor', name: 'OPTIK-SENSOR', hitMod: 0.54, dmgMod: 1.95, armor: 0.10, critBonus: 12, effect: 'sensor_blind', tag: 'BLENDEN (-TREFFER)' },
+            { key: 'shell', name: 'SCHWER-CHASSIS', hitMod: 1.12, dmgMod: 0.50, armor: 0.55, critBonus: 0, tag: 'EXTREM GEPANZERT (55%)' },
+            { key: 'arms', name: 'WAFFENLAFETTE', hitMod: 0.70, dmgMod: 0.95, armor: 0.25, critBonus: 0, effect: 'cripple_arm', tag: 'GESCHÜTZ (-FEIND-DMG)' },
+            { key: 'core', name: 'FUSIONSKERN', hitMod: 0.42, dmgMod: 2.50, armor: 0, critBonus: 25, effect: 'core_overload', tag: 'SCHWACHSTELLE · 2.5x' },
+            { key: 'legs', name: 'ANTRIEBSRÄDER', hitMod: 0.84, dmgMod: 0.85, armor: 0.20, critBonus: 0, effect: 'cripple_legs', tag: 'MOBILITÄT (-TREFFER)' }
+        ]
+    },
+
+    resolveEnemyId: function(enemy) {
+        if (!enemy) return null;
+        if (enemy.id && this.ANATOMIES[enemy.id]) return enemy.id;
+        const name = String(enemy.name || '').toLowerCase();
+        if (!name) return null;
+        for (const [needle, id] of [
+            ['todeskralle', 'deathclaw'], ['deathclaw', 'deathclaw'],
+            ['wachbot', 'sentryBot'], ['sentry', 'sentryBot'],
+            ['protectron', 'protectron'],
+            ['söldner', 'gunner'], ['gunner', 'gunner'],
+            ['zentaur', 'centaur'], ['centaur', 'centaur'],
+            ['schlinger', 'gulper'], ['gulper', 'gulper'],
+            ['nachtpirscher', 'nightstalker'], ['nightstalker', 'nightstalker'],
+            ['cazador', 'cazador'],
+            ['gecko', 'gecko'],
+            ['supermutant', 'superMutant'],
+            ['yao guai', 'yaoGuai'],
+            ['skorpion', 'radScorpion'],
+            ['mirelurk', 'mirelurk'],
+            ['ghul', 'ghoul'],
+            ['blähfliege', 'bloatfly'],
+            ['raider', 'raider'],
+            ['hund', 'wildDog'],
+            ['maulwurfsratte', 'moleRat'],
+            ['kakerlake', 'radRoach']
+        ]) {
+            if (name.includes(needle)) return id;
+        }
+        return null;
+    },
+
+    getBodyParts: function(enemy) {
+        const id = this.resolveEnemyId(enemy);
+        const template = (id && this.ANATOMIES[id]) ? this.ANATOMIES[id] : this.DEFAULT_PARTS;
+        return template.map(p => ({ ...p }));
+    },
+
+    getWeaponClass: function(weapon) {
+        const wId = String((weapon && weapon.id) || 'fists').toLowerCase();
+        const dbItem = (typeof Game !== 'undefined' && Game.items && Game.items[wId]) || {};
+        const isRanged = Boolean(
+            dbItem.usesAmmo || dbItem.ammoType ||
+            ['pistol', 'rifle', 'gun', 'shotgun', 'smg', 'minigun', 'blaster', 'sniper', 'cannon', 'revolver', 'laser', 'plasma']
+                .some(k => wId.includes(k))
+        );
+        if (wId === 'fists') return { id: wId, archetype: 'fists', label: 'FÄUSTE', isRanged: false, baseArmorPierce: 0 };
+        if (wId === 'hunting_rifle' || wId === 'laser_rifle') {
+            return { id: wId, archetype: 'sniper', label: 'PRÄZISION', isRanged: true, baseArmorPierce: wId === 'laser_rifle' ? 0.15 : 0.10 };
+        }
+        if (wId === 'shotgun' || wId === 'combat_shotgun') {
+            return { id: wId, archetype: 'shotgun', label: 'STREUUNG', isRanged: true, baseArmorPierce: 0.05 };
+        }
+        if (wId === 'plasma_pistol' || wId === 'plasma_rifle' || wId === 'alien_blaster') {
+            return { id: wId, archetype: 'plasma', label: 'PLASMA/AP', isRanged: true, baseArmorPierce: 0.45 };
+        }
+        if (wId === 'laser_pistol') {
+            return { id: wId, archetype: 'laser', label: 'OPTIK-LASER', isRanged: true, baseArmorPierce: 0.10 };
+        }
+        if (wId === 'assault_rifle' || wId === 'minigun') {
+            return { id: wId, archetype: 'auto', label: 'SCHNELLFEUER', isRanged: true, baseArmorPierce: wId === 'minigun' ? 0.20 : 0.10 };
+        }
+        if (wId === 'pipe_pistol' || wId === 'pistol_10mm' || wId === 'revolver') {
+            return { id: wId, archetype: 'pistol', label: 'FLINK-FEUER', isRanged: true, baseArmorPierce: 0.05 };
+        }
+        if (wId === 'super_sledge' || wId === 'power_fist') {
+            return { id: wId, archetype: 'heavy_melee', label: 'WUCHT-AP', isRanged: false, baseArmorPierce: 0.60 };
+        }
+        if (wId === 'baseball_bat' || wId === 'bat_alum' || wId === 'bat_spiked') {
+            return { id: wId, archetype: 'blunt', label: 'KRÜPPEL-SCHLAG', isRanged: false, baseArmorPierce: 0.35 };
+        }
+        if (wId === 'knife' || wId === 'switchblade' || wId === 'machete') {
+            return { id: wId, archetype: 'blade', label: 'KLINGEN-KRIT', isRanged: false, baseArmorPierce: 0.10 };
+        }
+        return { id: wId, archetype: isRanged ? 'ranged' : 'melee', label: isRanged ? 'FERNKAMPF' : 'NAHKAMPF', isRanged, baseArmorPierce: 0 };
+    },
+
+    getActiveModIds: function(weapon) {
+        if (!weapon || !weapon.mods || typeof weapon.mods !== 'object') return [];
+        return Object.values(weapon.mods).filter(Boolean);
+    },
+
+    getWeaponBadges: function(weapon) {
+        const cls = this.getWeaponClass(weapon);
+        const badges = [];
+        if (cls.label) badges.push({ id: cls.archetype, badge: `⚔️ ${cls.label}` });
+        for (const mId of this.getActiveModIds(weapon)) {
+            const info = this.MOD_ABILITIES[mId];
+            if (info) badges.push({ id: mId, badge: info.badge, desc: info.short });
+        }
+        return badges;
+    },
+
+    getPartModifiers: function(weapon, part, enemy) {
+        const cls = this.getWeaponClass(weapon);
+        const mods = new Set(this.getActiveModIds(weapon));
+        const key = (part && part.key) || 'torso';
+        const armor = Math.max(0, Number((part && part.armor) || 0));
+        const isPrecision = this.PRECISION_KEYS.has(key);
+        const isBroad = this.BROAD_KEYS.has(key);
+        const isLimb = this.LIMB_KEYS.has(key);
+        const enemyId = this.resolveEnemyId(enemy);
+        const isRobot = Boolean(enemyId && this.ROBOT_IDS.has(enemyId));
+
+        let hitBonus = 0;
+        let dmgMultExtra = 1.0;
+        let critBonus = Number((part && part.critBonus) || 0);
+        let armorPierce = cls.baseArmorPierce || 0;
+        let vsRobotMult = 1.0;
+        let bleedOnHit = false;
+        let followUpChance = 0;
+        let crippleScale = 1.0;
+
+        // 1. Waffen-Archetyp-Abstimmung
+        if (cls.archetype === 'sniper' && isPrecision) {
+            hitBonus += 12;
+            critBonus += 10;
+        } else if (cls.archetype === 'shotgun') {
+            if (isBroad) hitBonus += 14;
+            if (isPrecision && !mods.has('mod_scope')) hitBonus -= 8;
+        } else if (cls.archetype === 'pistol' && isLimb) {
+            hitBonus += 8;
+        } else if (cls.archetype === 'laser' && (key === 'sensor' || key === 'head' || key === 'arms')) {
+            hitBonus += 8;
+        } else if (cls.archetype === 'auto' && (key === 'torso' || key === 'shell' || key === 'wings')) {
+            hitBonus += 10;
+        } else if (cls.archetype === 'blade' && armor <= 0.10) {
+            critBonus += 10;
+        } else if (cls.archetype === 'heavy_melee') {
+            crippleScale += 0.25;
+        } else if (cls.archetype === 'blunt') {
+            crippleScale += 0.15;
+        }
+
+        // 2. Modding-Spezialfähigkeiten im V.A.T.S.
+        if (mods.has('mod_scope') && isPrecision) {
+            hitBonus += 12;
+            critBonus += 10;
+        }
+        if (mods.has('mod_heavy_barrel') && (key === 'torso' || key === 'shell' || isLimb)) {
+            hitBonus += 10;
+            dmgMultExtra += 0.15;
+        }
+        if (mods.has('mod_receiver_hardened')) {
+            armorPierce += 0.60;
+        }
+        if (mods.has('mod_overcharge_coil')) {
+            armorPierce += 0.35;
+            if (isRobot) vsRobotMult = 1.30;
+            if (key === 'sensor' || key === 'core') critBonus += 15;
+        }
+        if (mods.has('mod_serrated_blade') && armor <= 0.15) {
+            bleedOnHit = true;
+        }
+        if (mods.has('mod_weighted_grip')) {
+            crippleScale += 0.50;
+            if (isLimb) critBonus += 10;
+        }
+        if (mods.has('mod_ext_mag')) {
+            followUpChance = 0.25;
+        }
+
+        armorPierce = Math.min(0.85, armorPierce);
+        const effectiveArmor = Math.max(0, Number((armor * (1 - armorPierce)).toFixed(2)));
+        const effectiveDmgMult = Number(((part ? part.dmgMod : 1) * (1 - effectiveArmor) * dmgMultExtra * vsRobotMult).toFixed(2));
+
+        return {
+            hitBonus,
+            dmgMultExtra,
+            critBonus,
+            armorPierce,
+            effectiveArmor,
+            effectiveDmgMult,
+            vsRobotMult,
+            bleedOnHit,
+            followUpChance,
+            crippleScale
+        };
+    }
+};
 
 window.Combat = {
     enemy: null,
@@ -7,11 +353,7 @@ window.Combat = {
     logData: [], 
     selectedPart: 1, 
     
-    bodyParts: [
-        { name: "KOPF", hitMod: 0.6, dmgMod: 2.0 }, 
-        { name: "KÖRPER", hitMod: 1.0, dmgMod: 1.0 }, 
-        { name: "BEINE", hitMod: 1.3, dmgMod: 0.8 }
-    ],
+    bodyParts: window.VatsSystem.DEFAULT_PARTS.map(p => ({ ...p })),
 
     // [NEU] REPARATUR-TOOL: Heilt kaputte Spielstände (NaN Errors)
     repairState: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -44,14 +386,16 @@ window.Combat = {
         Game.state.enemy.maxHp = Game.state.enemy.maxHp || Game.state.enemy.hp;
         Game.state.enemy.dmg = Game.state.enemy.dmg || 2;
         Game.state.enemy.xp = Game.state.enemy.xp || 5;
+        Game.state.enemy._vatsDebuffs = { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] };
 
         this.enemy = Game.state.enemy;
+        this.bodyParts = window.VatsSystem.getBodyParts(this.enemy);
         Game.state.view = 'combat';
         
         this.logData = [];
         this.turn = 'player';
         this.ended = false;
-        this.selectedPart = 1; 
+        this.selectedPart = Math.min(1, Math.max(0, this.bodyParts.length - 1)); 
         
         this.log(`Kampf gestartet gegen: ${this.enemy.name}`, 'text-yellow-400 blink-red');
         UI.switchView('combat').then(() => {
@@ -78,13 +422,14 @@ window.Combat = {
     },
 
     moveSelection: function(dir) { if (window.CoopWalkActionGuard?.isBlocked()) return;
-        if (typeof this.selectedPart === 'undefined') this.selectedPart = 1;
+        const len = (this.bodyParts && this.bodyParts.length) ? this.bodyParts.length : 3;
+        if (typeof this.selectedPart === 'undefined' || this.selectedPart >= len) this.selectedPart = Math.min(1, len - 1);
         this.selectedPart += dir;
         
-        if (this.selectedPart < 0) this.selectedPart = 2;
-        if (this.selectedPart > 2) this.selectedPart = 0;
+        if (this.selectedPart < 0) this.selectedPart = len - 1;
+        if (this.selectedPart >= len) this.selectedPart = 0;
 
-        for(let i=0; i<3; i++) {
+        for(let i=0; i<len; i++) {
             const btn = document.getElementById(`btn-vats-${i}`);
             if(btn) {
                 btn.classList.remove('border-yellow-400', 'text-yellow-400', 'bg-yellow-900/40');
@@ -96,7 +441,8 @@ window.Combat = {
     },
     
     selectPart: function(index) { if (window.CoopWalkActionGuard?.isBlocked()) return;
-        this.selectedPart = index;
+        const len = (this.bodyParts && this.bodyParts.length) ? this.bodyParts.length : 3;
+        if (index >= 0 && index < len) this.selectedPart = index;
         this.moveSelection(0); 
     },
 
@@ -198,22 +544,23 @@ window.Combat = {
     },
 
     calculateHitChance: function(partIndex) {
-        const part = this.bodyParts[partIndex];
+        const part = this.bodyParts[partIndex] || this.bodyParts[0] || { key: 'torso', hitMod: 1.0, dmgMod: 1.0, armor: 0 };
         const perception = Game.getStat('PER');
         
         let chance = 50 + (perception * 5);
         chance *= part.hitMod;
         
         const wpn = this.getSafeWeapon();
-        const wId = wpn.id.toLowerCase();
-        
-        const rangedKeywords = ['pistol', 'rifle', 'gun', 'shotgun', 'smg', 'minigun', 'blaster', 'sniper', 'cannon', 'gewehr', 'flinte', 'revolver'];
-        const isRanged = rangedKeywords.some(k => wId.includes(k));
+        const wCls = window.VatsSystem ? window.VatsSystem.getWeaponClass(wpn) : { isRanged: true };
 
-        if (!isRanged) chance += 20;
+        if (!wCls.isRanged) chance += 20;
         if (wpn.props && wpn.props.hitBonus) chance += wpn.props.hitBonus;
+        if (window.VatsSystem) {
+            const pMod = window.VatsSystem.getPartModifiers(wpn, part, this.enemy);
+            chance += pMod.hitBonus;
+        }
 
-        return Math.min(95, Math.floor(chance));
+        return Math.max(10, Math.min(95, Math.floor(chance)));
     },
 
     playerAttack: function(partIdx) { if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -222,7 +569,7 @@ window.Combat = {
         if (Number.isInteger(partIdx) && partIdx >= 0 && partIdx < this.bodyParts.length) {
             this.selectedPart = partIdx;
         }
-        const partIndex = this.selectedPart;
+        const partIndex = Math.min(this.selectedPart, this.bodyParts.length - 1);
         const part = this.bodyParts[partIndex];
         const hitChance = this.calculateHitChance(partIndex);
         
@@ -272,10 +619,17 @@ window.Combat = {
                 if(gunLvl > 0) dmg = Math.floor(dmg * (1 + (gunLvl * 0.1)));
             }
 
+            const pMod = window.VatsSystem
+                ? window.VatsSystem.getPartModifiers(wpn, part, this.enemy)
+                : { critBonus: 0, effectiveArmor: 0, dmgMultExtra: 1, vsRobotMult: 1, bleedOnHit: false, followUpChance: 0, crippleScale: 1 };
+
             dmg *= part.dmgMod;
+            if (pMod.effectiveArmor > 0) dmg *= (1 - pMod.effectiveArmor);
+            if (pMod.dmgMultExtra && pMod.dmgMultExtra !== 1) dmg *= pMod.dmgMultExtra;
+            if (pMod.vsRobotMult && pMod.vsRobotMult !== 1) dmg *= pMod.vsRobotMult;
 
             let isCrit = false;
-            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0); 
+            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0) + (pMod.critBonus || 0); 
             
             if(Math.random() * 100 <= critChance) {
                 dmg *= 2;
@@ -288,12 +642,57 @@ window.Combat = {
                 }
             }
 
-            dmg = Math.floor(dmg);
+            dmg = Math.max(1, Math.floor(dmg));
+
+            if (pMod.followUpChance > 0 && Math.random() < pMod.followUpChance) {
+                const bonusShot = Math.max(1, Math.floor(dmg * 0.5));
+                dmg += bonusShot;
+                this.log(`🔁 V.A.T.S.-DOPPELSCHUSS! +${bonusShot} Extraschaden`, "text-yellow-300 font-bold");
+            }
+
             this.enemy.hp -= dmg;
             
             if(wpn.effectHeal) {
                 Game.state.hp = Math.min(Game.getMaxHp(), Game.state.hp + wpn.effectHeal);
                 this.log(`Vampir: +${wpn.effectHeal} HP`, "text-green-400");
+            }
+
+            if (pMod.effectiveArmor >= 0.25) {
+                this.log(`Panzerung dämpft Treffer (-${Math.round(pMod.effectiveArmor * 100)}%).`, 'text-yellow-500 text-xs');
+            }
+            if (pMod.vsRobotMult > 1) {
+                this.log(`⚡ EMP-ÜBERLADUNG gegen Roboter!`, 'text-cyan-300 text-xs');
+            }
+
+            if (!this.enemy._vatsDebuffs) {
+                this.enemy._vatsDebuffs = { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] };
+            }
+            const debuffs = this.enemy._vatsDebuffs;
+            if (part.effect && !debuffs.crippledParts.includes(part.key)) {
+                debuffs.crippledParts.push(part.key);
+                const scale = pMod.crippleScale || 1;
+                if (part.effect === 'cripple_legs') {
+                    const pen = Math.round(18 * scale);
+                    debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + pen);
+                    this.log(`💥 ${part.name} verkrüppelt! Feind-Treffer -${pen}%`, 'text-yellow-400 text-xs');
+                } else if (part.effect === 'sensor_blind') {
+                    const pen = Math.round(25 * scale);
+                    debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + pen);
+                    this.log(`👁️ ${part.name} geblendet! Feind-Treffer -${pen}%`, 'text-yellow-400 text-xs');
+                } else if (part.effect === 'cripple_arm') {
+                    const red = Math.min(0.40, 0.25 * scale);
+                    debuffs.dmgMult = Math.max(0.55, Number(((debuffs.dmgMult || 1) * (1 - red)).toFixed(2)));
+                    this.log(`💥 ${part.name} geschwächt! Feind-Schaden -${Math.round(red * 100)}%`, 'text-yellow-400 text-xs');
+                } else if (part.effect === 'core_overload') {
+                    debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + 18);
+                    debuffs.dmgMult = Math.max(0.55, Number(((debuffs.dmgMult || 1) * 0.8).toFixed(2)));
+                    this.log(`⚡ FUSIONSKERN ÜBERLADEN! Systeme gestört`, 'text-cyan-300 text-xs font-bold');
+                }
+            }
+            if (pMod.bleedOnHit) {
+                debuffs.bleedDmg = Math.max(debuffs.bleedDmg || 0, Math.max(2, Math.floor(dmg * 0.15)));
+                debuffs.bleedTurns = 2;
+                this.log(`🩸 BLUTUNG: ${debuffs.bleedDmg} DMG/Runde (2 Runden)`, 'text-red-400 text-xs');
             }
             
             this.log(`Treffer: ${part.name} für ${dmg} Schaden!`, 'text-green-400 font-bold');
@@ -324,14 +723,25 @@ window.Combat = {
         // Übergangssperre keinen Permadeath und keine Löschung auslösen.
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
         if(!this.enemy || this.enemy.hp <= 0) return;
+
+        const debuffs = this.enemy._vatsDebuffs || {};
+        if (debuffs.bleedTurns > 0 && debuffs.bleedDmg > 0) {
+            this.enemy.hp -= debuffs.bleedDmg;
+            debuffs.bleedTurns -= 1;
+            this.log(`🩸 Blutung: ${this.enemy.name} verliert ${debuffs.bleedDmg} TP`, 'text-red-400 text-xs');
+            if (this.enemy.hp <= 0) {
+                this.win();
+                return;
+            }
+        }
         
         const agi = Game.getStat('AGI');
-        const enemyHitChance = 85 - (agi * 3); 
+        const enemyHitChance = Math.max(15, 85 - (agi * 3) - (debuffs.hitPenalty || 0)); 
         
         const roll = Math.random() * 100;
 
         if(roll <= enemyHitChance) {
-            let dmg = this.enemy.dmg;
+            let dmg = Math.max(1, Math.round(this.enemy.dmg * (debuffs.dmgMult || 1)));
             // Rüstungsschutz aus allen fünf Slots. Vorher las dieser Block
             // `equip[slot].def` - ein Feld, das kein Rüstungsteil besaß.
             // Rüstung schützte damit gar nicht (docs/BALANCE_BEFUNDE.md, B1).

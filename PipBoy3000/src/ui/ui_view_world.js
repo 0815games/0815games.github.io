@@ -10,7 +10,8 @@ Object.assign(UI, {
         needsRender: true,
         centeredOnce: false,
         worldBuffer: null, 
-        lastExploredCount: 0 
+        lastExploredCount: 0,
+        lastExploredSig: ''
     },
 
     getTouchDistance: function(t1, t2) {
@@ -87,8 +88,15 @@ Object.assign(UI, {
             cvs.style.cursor = "move";
             if (!warKlick) return;
             const rect = cvs.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+            const hitPoi = typeof this.hitTestWorldPoi === 'function' ? this.hitTestWorldPoi(px, py, karte) : null;
+            if (hitPoi && typeof this.openWorldPoiWindow === 'function') {
+                this.openWorldPoiWindow(hitPoi);
+                return;
+            }
             if (typeof Navigation !== 'undefined' && Navigation.markerSetzen) {
-                Navigation.markerSetzen(e.clientX - rect.left, e.clientY - rect.top, karte);
+                Navigation.markerSetzen(px, py, karte);
             }
         };
         cvs.onmouseleave = () => { karte.isDragging = false; cvs.style.cursor = "move"; };
@@ -180,8 +188,15 @@ Object.assign(UI, {
             if(e.touches.length < 2) karte.isPinching = false;
             if(!warTipp) return;
             const rect = cvs.getBoundingClientRect();
+            const px = beruhrung.clientX - rect.left;
+            const py = beruhrung.clientY - rect.top;
+            const hitPoi = typeof this.hitTestWorldPoi === 'function' ? this.hitTestWorldPoi(px, py, karte) : null;
+            if (hitPoi && typeof this.openWorldPoiWindow === 'function') {
+                this.openWorldPoiWindow(hitPoi);
+                return;
+            }
             if (typeof Navigation !== 'undefined' && Navigation.markerSetzen) {
-                Navigation.markerSetzen(beruhrung.clientX - rect.left, beruhrung.clientY - rect.top, karte);
+                Navigation.markerSetzen(px, py, karte);
             }
         };
 
@@ -194,8 +209,10 @@ Object.assign(UI, {
     updateWorldBuffer: function() {
         if(!Game.state || !Game.state.explored) return;
 
-        const totalW = Game.WORLD_W * Game.MAP_W; 
-        const totalH = Game.WORLD_H * Game.MAP_H;
+        const mapW = Game.MAP_W || 50;
+        const mapH = Game.MAP_H || 50;
+        const totalW = (Game.WORLD_W || 1) * mapW; 
+        const totalH = (Game.WORLD_H || 1) * mapH;
 
         if(!this.mapState.worldBuffer) {
             this.mapState.worldBuffer = document.createElement('canvas');
@@ -205,38 +222,238 @@ Object.assign(UI, {
             ctx.fillStyle = "#000000"; 
             ctx.fillRect(0, 0, totalW, totalH);
             this.mapState.lastExploredCount = 0;
+            this.mapState.lastExploredSig = '';
         }
 
         const ctx = this.mapState.worldBuffer.getContext('2d');
         const keys = Object.keys(Game.state.explored);
-        
-        if (keys.length === this.mapState.lastExploredCount) return;
+        let lenSum = 0;
+        for (let i = 0; i < keys.length; i++) {
+            const v = Game.state.explored[keys[i]];
+            lenSum += typeof v === 'string' ? v.length : 1;
+        }
+        const rev = (typeof window !== 'undefined' && window.ExploredCodec) ? window.ExploredCodec.rev : 0;
+        const sig = `${rev}:${keys.length}:${lenSum}`;
+        if (sig === this.mapState.lastExploredSig) return;
 
         const colors = {
             '.': '#4a4036', ',': '#6e6259', '_': '#8b5a2b', '"': '#1a3300', 
             ';': '#1e1e11', '~': '#2244aa', '^': '#6b5b45', 'Y': '#333333', 
             '#': '#222222', '=': '#555555', '+': '#654321', 't': '#0f2405', 
-            'V': '#ffcc00', 'C': '#ff4400', 'G': '#cccccc', 'X': '#8B4513'
+            'V': '#ffcc00', 'C': '#ff4400', 'G': '#cccccc', 'X': '#8B4513',
+            'S': '#00e5ff', 'H': '#a855f7', 'A': '#ef4444', 'R': '#f97316', 'K': '#39ff14'
         };
 
         keys.forEach(key => {
+            if (key.startsWith('s:')) {
+                const [sx, sy] = key.slice(2).split(',').map(Number);
+                if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
+                const val = Game.state.explored[key];
+                const grid = (typeof window !== 'undefined' && window.ExploredCodec)
+                    ? window.ExploredCodec.decodeGrid(val, mapW * mapH)
+                    : null;
+                if (!grid) return;
+                for (let idx = 0; idx < grid.length; idx++) {
+                    const ch = grid[idx];
+                    if (ch === ' ') continue;
+                    const lx = idx % mapW;
+                    const ly = Math.floor(idx / mapW);
+                    ctx.fillStyle = colors[ch] || '#4a4036';
+                    ctx.fillRect(sx * mapW + lx, sy * mapH + ly, 1, 1);
+                }
+                return;
+            }
             const parts = key.split('_');
             if(parts.length !== 2) return;
             
             const [sx, sy] = parts[0].split(',').map(Number);
             const [lx, ly] = parts[1].split(',').map(Number);
+            if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(lx) || !Number.isFinite(ly)) return;
             
             const tileChar = Game.state.explored[key];
             
-            const gx = sx * Game.MAP_W + lx;
-            const gy = sy * Game.MAP_H + ly;
+            const gx = sx * mapW + lx;
+            const gy = sy * mapH + ly;
             
             ctx.fillStyle = colors[tileChar] || '#4a4036'; 
             ctx.fillRect(gx, gy, 1, 1);
         });
 
         this.mapState.lastExploredCount = keys.length;
+        this.mapState.lastExploredSig = sig;
         this.mapState.needsRender = true;
+    },
+
+    collectWorldPois: function() {
+        const meta = {
+            V: { icon: '⚙️', name: 'Vault 101', desc: 'Sicherer Ausgangspunkt, Klinik-Terminal & Basis', farbe: '#fde047' },
+            C: { icon: '🏙️', name: 'Rusty Springs', desc: 'Ödland-Stadt mit Händler, Klinik, Werkbank & Glücksspiel', farbe: '#fb923c' },
+            G: { icon: '👻', name: 'Geisterstadt', desc: 'Verlassene Ruinen im radioaktiven Nebel', farbe: '#c084fc' },
+            S: { icon: '🛒', name: 'Supermarkt', desc: 'Dungeon (3 Ebenen) · Vorräte & Plünderer', farbe: '#38bdf8' },
+            H: { icon: '🕳️', name: 'Verstrahlte Höhle', desc: 'Dungeon (3 Ebenen) · Mutierte Kreaturen', farbe: '#a855f7' },
+            A: { icon: '☢️', name: 'Militärbunker', desc: 'Dungeon (3 Ebenen) · Vorkriegs-Technologie & Roboter', farbe: '#f87171' },
+            R: { icon: '💀', name: 'Raider-Lager', desc: 'Dungeon (3 Ebenen) · Bewaffnete Plünderer', farbe: '#fb923c' },
+            K: { icon: '📡', name: 'Funkturm', desc: 'Dungeon-Labyrinth (3 Ebenen) · Funkrelais & Beute', farbe: '#39ff14' },
+            CAMP: { icon: '⛺', name: 'Eigenes Lager', desc: 'Aufgebautes Zelt mit Lagertruhe & Werkbank', farbe: '#facc15' }
+        };
+        const liste = [];
+        const gesehen = new Set();
+        const addPoi = (x, y, type) => {
+            const sx = Number(x), sy = Number(y);
+            if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
+            const schluessel = `${type}@${sx},${sy}`;
+            if (gesehen.has(schluessel)) return;
+            gesehen.add(schluessel);
+            const info = meta[type] || { icon: '❓', name: 'Unbekannter Ort', desc: 'Entdeckter Wegpunkt', farbe: '#ffffff' };
+            liste.push({ x: sx, y: sy, type, icon: info.icon, name: info.name, desc: info.desc, farbe: info.farbe });
+        };
+
+        if (typeof WorldGen !== 'undefined' && WorldGen.locations) {
+            if (WorldGen.locations.vault) addPoi(WorldGen.locations.vault.x, WorldGen.locations.vault.y, 'V');
+            if (WorldGen.locations.city) addPoi(WorldGen.locations.city.x, WorldGen.locations.city.y, 'C');
+            if (WorldGen.locations.ghostTown) addPoi(WorldGen.locations.ghostTown.x, WorldGen.locations.ghostTown.y, 'G');
+        } else if (Game.state && Array.isArray(Game.state.worldPOIs)) {
+            Game.state.worldPOIs.forEach(p => { if (p) addPoi(p.x, p.y, p.type); });
+        }
+
+        if (Game.state && Game.state.camp && Game.state.camp.sector) {
+            addPoi(Game.state.camp.sector.x, Game.state.camp.sector.y, 'CAMP');
+        }
+
+        if (Game.state && Game.state.discoveredPOIs && typeof Game.state.discoveredPOIs === 'object') {
+            Object.entries(Game.state.discoveredPOIs).forEach(([sk, types]) => {
+                if (!Array.isArray(types)) return;
+                const [sx, sy] = sk.split(',').map(Number);
+                types.forEach(t => addPoi(sx, sy, t));
+            });
+        }
+
+        return liste;
+    },
+
+    hitTestWorldPoi: function(px, py, mapState) {
+        const zustand = mapState || this.mapState;
+        if (!zustand || !Game || !Game.state) return null;
+        const s = zustand.scale;
+        const ox = zustand.offsetX;
+        const oy = zustand.offsetY;
+        const mapW = Game.MAP_W || 50;
+        const mapH = Game.MAP_H || 50;
+        const pois = this.collectWorldPois();
+        let bester = null;
+        let minDist = 18;
+        for (const poi of pois) {
+            let cx = (poi.x * mapW + (mapW / 2)) * s + ox;
+            let cy = (poi.y * mapH + (mapH / 2)) * s + oy;
+            if (poi.type === 'CAMP' && Game.state.camp) {
+                const lx = Number.isFinite(Number(Game.state.camp.x)) ? Number(Game.state.camp.x) : (mapW / 2);
+                const ly = Number.isFinite(Number(Game.state.camp.y)) ? Number(Game.state.camp.y) : (mapH / 2);
+                cx = (poi.x * mapW + lx + 0.5) * s + ox;
+                cy = (poi.y * mapH + ly + 0.5) * s + oy;
+            }
+            const dist = Math.hypot(px - cx, py - cy);
+            if (dist <= minDist) {
+                minDist = dist;
+                bester = poi;
+            }
+        }
+        return bester;
+    },
+
+    openWorldPoiWindow: function(selectedPoi = null) {
+        const overlay = document.getElementById('worldmap-poi-overlay');
+        const list = document.getElementById('worldmap-poi-list');
+        if (!overlay || !list) return;
+        if (typeof this._trapEigeneOverlays === 'function') this._trapEigeneOverlays();
+
+        const pois = this.collectWorldPois();
+        const spieler = (typeof Navigation !== 'undefined' && typeof Navigation._spieler === 'function')
+            ? Navigation._spieler()
+            : (Game.state && Game.state.sector ? { x: Game.state.sector.x + 0.5, y: Game.state.sector.y + 0.5 } : { x: 0.5, y: 0.5 });
+
+        list.innerHTML = '';
+        if (pois.length === 0) {
+            list.innerHTML = '<div class="text-sm text-green-600 italic p-3 text-center">Noch keine Orte entdeckt. Erkunde Sektoren auf der Karte.</div>';
+        } else {
+            pois.forEach(poi => {
+                const istGewaehlt = selectedPoi && selectedPoi.x === poi.x && selectedPoi.y === poi.y && selectedPoi.type === poi.type;
+                const dx = (poi.x + 0.5 - spieler.x) * (Game.MAP_W || 50);
+                const dy = (poi.y + 0.5 - spieler.y) * (Game.MAP_H || 50);
+                const felder = Math.round(Math.hypot(dx, dy));
+                const grad = (typeof Navigation !== 'undefined' && Navigation.peilung) ? Navigation.peilung(dx, dy) : 0;
+                const richtung = (typeof Navigation !== 'undefined' && Navigation.himmelsrichtung) ? Navigation.himmelsrichtung(grad) : '';
+                const amOrt = Game.state && Game.state.sector && Number(Game.state.sector.x) === poi.x && Number(Game.state.sector.y) === poi.y;
+
+                const card = document.createElement('div');
+                card.className = istGewaehlt
+                    ? 'border-2 border-yellow-400 bg-yellow-950/30 p-2.5 flex flex-col gap-1.5'
+                    : 'border border-green-800 bg-[#021202] p-2.5 flex flex-col gap-1.5';
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-xl shrink-0">${poi.icon}</span>
+                            <div class="min-w-0">
+                                <div class="font-bold text-base text-[#39ff14] leading-tight truncate">${poi.name}</div>
+                                <div class="text-xs text-green-500 leading-snug">${poi.desc}</div>
+                            </div>
+                        </div>
+                        <span class="text-xs font-mono text-yellow-400 shrink-0">[${poi.x}, ${poi.y}]</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 text-xs text-green-400 border-t border-green-900/60 pt-1.5">
+                        <span>${amOrt ? 'HIER IM SEKTOR' : `${richtung} · ${felder} Felder`}</span>
+                        <div class="flex gap-1.5 shrink-0">
+                            <button type="button" data-poi-action="focus" class="action-button px-2.5 py-1 text-xs border-green-700 text-green-300" style="min-height: 1.75rem; margin: 0;">ZEIGEN</button>
+                            <button type="button" data-poi-action="nav" class="action-button px-2.5 py-1 text-xs border-[#39ff14] text-[#39ff14] font-bold" style="min-height: 1.75rem; margin: 0;">ALS ZIEL</button>
+                        </div>
+                    </div>
+                `;
+                card.querySelector('[data-poi-action="focus"]').onclick = () => this.focusWorldPoi(poi.x, poi.y);
+                card.querySelector('[data-poi-action="nav"]').onclick = () => this.selectWorldPoi(poi.x, poi.y, poi.name);
+                list.appendChild(card);
+            });
+        }
+
+        overlay.classList.remove('hidden');
+        overlay.style.display = 'flex';
+        const closeBtn = document.getElementById('worldmap-poi-close');
+        if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
+    },
+
+    closeWorldPoiWindow: function() {
+        const overlay = document.getElementById('worldmap-poi-overlay');
+        if (overlay) {
+            overlay.classList.add('hidden');
+            overlay.style.display = 'none';
+        }
+    },
+
+    selectWorldPoi: function(sektorX, sektorY, name) {
+        if (typeof Navigation !== 'undefined' && typeof Navigation.setzen === 'function') {
+            Navigation.setzen(sektorX, sektorY);
+            Navigation.aktualisiere();
+        }
+        this.closeWorldPoiWindow();
+        if (this.mapState) this.mapState.needsRender = true;
+        this._lastLocUpdate = 0;
+        this.updateLocationText();
+        if (typeof this.log === 'function') {
+            this.log(`Navigation: ${name || 'Wegpunkt'} [${sektorX}, ${sektorY}]`, 'text-[#39ff14]');
+        }
+    },
+
+    focusWorldPoi: function(sektorX, sektorY) {
+        const cvs = document.getElementById('world-map-canvas');
+        if (cvs && this.mapState && Game) {
+            const rect = cvs.getBoundingClientRect();
+            const mapW = Game.MAP_W || 50;
+            const mapH = Game.MAP_H || 50;
+            const gx = sektorX * mapW + mapW / 2;
+            const gy = sektorY * mapH + mapH / 2;
+            this.mapState.offsetX = (rect.width / 2) - (gx * this.mapState.scale);
+            this.mapState.offsetY = (rect.height / 2) - (gy * this.mapState.scale);
+            this.mapState.needsRender = true;
+        }
+        this.closeWorldPoiWindow();
     },
 
     centerMapOnPlayer: function(cvs, rect) {
@@ -340,16 +557,8 @@ Object.assign(UI, {
             Navigation.zeichnen(ctx, this.mapState, Game.MAP_W || 50);
         }
 
-        // 5. FIX: DYNAMISCHE POIs aus dem Generator lesen anstatt aus der veralteten Liste
-        let activePOIs = [];
-        if (typeof WorldGen !== 'undefined' && WorldGen.locations) {
-            if(WorldGen.locations.vault) activePOIs.push({x: WorldGen.locations.vault.x, y: WorldGen.locations.vault.y, type: 'V'});
-            if(WorldGen.locations.city) activePOIs.push({x: WorldGen.locations.city.x, y: WorldGen.locations.city.y, type: 'C'});
-            if(WorldGen.locations.ghostTown) activePOIs.push({x: WorldGen.locations.ghostTown.x, y: WorldGen.locations.ghostTown.y, type: 'G'});
-        } else if (Game.state.worldPOIs) {
-            // Absoluter Notfall-Fallback, falls WorldGen nicht geladen ist
-            activePOIs = Game.state.worldPOIs; 
-        }
+        // 5. FIX: DYNAMISCHE POIs (Hauptorte + entdeckte Dungeons) zeichnen
+        const activePOIs = this.collectWorldPois().filter(p => p.type !== 'CAMP');
 
         activePOIs.forEach(poi => {
             // Wichtig: +25 positioniert das Icon in die Mitte des 50x50 Sektors
@@ -361,12 +570,9 @@ Object.assign(UI, {
             if(px > -50 && px < rect.width+50 && py > -50 && py < rect.height+50) {
                 ctx.font = `bold ${Math.max(12, 16 * (s/3))}px VT323, monospace`; 
                 ctx.textAlign = "center"; ctx.textBaseline = "middle";
-                let icon = "❓";
-                if(poi.type === 'V') icon = "⚙️";
-                if(poi.type === 'C') icon = "🏙️";
-                if(poi.type === 'G') icon = "👻";
+                const icon = poi.icon || "❓";
                 
-                ctx.shadowColor = 'black'; ctx.shadowBlur = 4; ctx.fillStyle="#fff"; 
+                ctx.shadowColor = 'black'; ctx.shadowBlur = 4; ctx.fillStyle = poi.farbe || "#fff"; 
                 ctx.fillText(icon, px, py); ctx.shadowBlur = 0;
             }
         });

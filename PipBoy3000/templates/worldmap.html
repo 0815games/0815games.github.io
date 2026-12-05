@@ -3,6 +3,7 @@
     <div class="pip-header flex items-center justify-between gap-2">
         <button id="worldmap-nav-eingabe" type="button" onclick="UI.oeffneNavigation()" class="action-button worldmap-nav-eingabe shrink-0" title="Sektor-Koordinaten eingeben">ZIEL</button>
         <h2 class="pip-title flex-1 text-center">WELTKARTE</h2>
+        <button id="worldmap-poi-btn" type="button" onclick="UI.openWorldPoiWindow()" class="action-button text-sm px-3 shrink-0" style="min-height: 2rem; margin: 0;" title="Entdeckte Orte und Wegpunkte">ORTE</button>
         <button type="button" onclick="if(typeof UI.showTutorial === 'function') UI.showTutorial('map')" class="action-button text-sm px-3 shrink-0" style="min-height: 2rem; margin: 0;" aria-label="Karten-Hilfe">?</button>
     </div>
 
@@ -29,6 +30,20 @@
                     <button id="nav-bestaetigung-ok" type="button" onclick="Navigation.bestaetigen()" class="action-button flex-1 border-[#39ff14] text-[#39ff14] py-2 font-bold">ZIEL SETZEN</button>
                     <button type="button" onclick="Navigation.verwerfen()" class="action-button px-3 border-green-800 text-green-500 py-2">VERWERFEN</button>
                 </div>
+            </div>
+        </div>
+
+        <div id="worldmap-poi-overlay" class="hidden absolute inset-0 bg-black/85 z-40 items-center justify-center p-3" style="display: none;" onclick="if(event.target===this && typeof UI.closeWorldPoiWindow==='function') UI.closeWorldPoiWindow()">
+            <div class="pip-modal-box max-w-md w-full max-h-full flex flex-col gap-2">
+                <div class="flex items-center justify-between border-b border-green-800 pb-2">
+                    <div>
+                        <div class="text-[10px] tracking-[0.25em] text-green-600 uppercase">GPS-Wegpunkte</div>
+                        <h3 class="text-xl font-bold text-[#39ff14] tracking-wider leading-none">BEKANNTE ORTE</h3>
+                    </div>
+                    <button id="worldmap-poi-close" type="button" onclick="UI.closeWorldPoiWindow()" class="action-button px-3 py-1 border-red-700 text-red-400 text-sm" style="min-height: 2rem; margin: 0;" aria-label="Ortsfenster schließen">✕</button>
+                </div>
+                <div id="worldmap-poi-list" class="flex-1 overflow-y-auto custom-scroll flex flex-col gap-2 pr-1 min-h-0"></div>
+                <button type="button" onclick="UI.closeWorldPoiWindow()" class="action-button w-full border-green-700 text-green-400 py-1.5 text-sm shrink-0">SCHLIESSEN (ESC)</button>
             </div>
         </div>
     </div>

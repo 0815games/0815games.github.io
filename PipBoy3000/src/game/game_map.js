@@ -1,5 +1,95 @@
 // [2026-02-22 12:45:00] game_map.js - Chest Scaling & Minigames Hook
 
+// Kompakte, verlustfreie RLE-Kodierung für Sektor-Erkundungsraster (`explored`).
+// Als separates Hilfsobjekt belassen, damit die Game-Methodenoberfläche für
+// Koop-Sperrprüfungen unverändert bleibt.
+window.ExploredCodec = {
+    rev: 0,
+    encodeGrid: function(grid) {
+        let out = 'rle1:';
+        const len = grid.length;
+        let i = 0;
+        while (i < len) {
+            const ch = grid[i];
+            let run = 1;
+            while (i + run < len && grid[i + run] === ch) run++;
+            if (run === 1 && ch !== '~' && !(ch >= '0' && ch <= '9')) {
+                out += ch;
+            } else {
+                const needsSep = (ch === '~' || ch === ':' || (ch >= '0' && ch <= '9'));
+                out += '~' + run + (needsSep ? ':' : '') + ch;
+            }
+            i += run;
+        }
+        return out;
+    },
+    decodeGrid: function(val, size) {
+        const grid = new Array(size).fill(' ');
+        if (typeof val !== 'string' || !val) return grid;
+        if (val.startsWith('rle1:')) {
+            let pos = 5;
+            let idx = 0;
+            while (pos < val.length && idx < size) {
+                const c = val[pos];
+                if (c !== '~') {
+                    grid[idx++] = c;
+                    pos++;
+                } else {
+                    pos++;
+                    let numStr = '';
+                    while (pos < val.length && val[pos] >= '0' && val[pos] <= '9') {
+                        numStr += val[pos++];
+                    }
+                    const run = numStr ? parseInt(numStr, 10) : 1;
+                    if (val[pos] === ':') pos++;
+                    const tile = pos < val.length ? val[pos++] : ' ';
+                    for (let k = 0; k < run && idx < size; k++) grid[idx++] = tile;
+                }
+            }
+            return grid;
+        }
+        for (let i = 0; i < Math.min(val.length, size); i++) grid[i] = val[i];
+        return grid;
+    },
+    compact: function(gameObj) {
+        const state = gameObj && gameObj.state;
+        if (!state || !state.explored || typeof state.explored !== 'object') return false;
+        const w = gameObj.MAP_W || 50;
+        const h = gameObj.MAP_H || 50;
+        const size = w * h;
+        const legacyBySector = {};
+        let changed = false;
+
+        for (const key of Object.keys(state.explored)) {
+            if (key.startsWith('s:')) continue;
+            const match = key.match(/^(-?\d+,-?\d+)_(\d+),(\d+)$/);
+            if (!match) continue;
+            const sk = match[1];
+            const x = parseInt(match[2], 10);
+            const y = parseInt(match[3], 10);
+            if (x < 0 || x >= w || y < 0 || y >= h) continue;
+            if (!legacyBySector[sk]) legacyBySector[sk] = [];
+            legacyBySector[sk].push({ key, idx: y * w + x, tile: state.explored[key] });
+        }
+
+        for (const sk of Object.keys(legacyBySector)) {
+            const cKey = `s:${sk}`;
+            const grid = this.decodeGrid(state.explored[cKey], size);
+            for (const entry of legacyBySector[sk]) {
+                if (grid[entry.idx] === ' ' && typeof entry.tile === 'string' && entry.tile.length > 0) {
+                    grid[entry.idx] = entry.tile[0];
+                }
+                delete state.explored[entry.key];
+                changed = true;
+            }
+            state.explored[cKey] = this.encodeGrid(grid);
+        }
+
+        if (changed) this.rev++;
+        return changed;
+    }
+};
+
 Object.assign(Game, {
     reveal: function(px, py) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state) return; 
@@ -12,19 +102,47 @@ Object.assign(Game, {
         const sx = this.state.sector.x;
         const sy = this.state.sector.y;
         const sk = `${sx},${sy}`; 
+        const w = this.MAP_W || 50;
+        const h = this.MAP_H || 50;
+        const size = w * h;
+        const compactKey = `s:${sk}`;
+        const codec = window.ExploredCodec;
+        const grid = codec.decodeGrid(this.state.explored[compactKey], size);
+        let gridChanged = false;
+
+        // Falls noch Altlast-Einzelkeys für diesen Sektor existieren, sofort mitverdichten.
+        const prefix = `${sk}_`;
+        for (const key of Object.keys(this.state.explored)) {
+            if (!key.startsWith(prefix)) continue;
+            const coords = key.slice(prefix.length).split(',');
+            if (coords.length === 2) {
+                const lx = parseInt(coords[0], 10);
+                const ly = parseInt(coords[1], 10);
+                if (lx >= 0 && lx < w && ly >= 0 && ly < h) {
+                    const idx = ly * w + lx;
+                    const oldTile = this.state.explored[key];
+                    if (grid[idx] === ' ' && typeof oldTile === 'string' && oldTile.length > 0) {
+                        grid[idx] = oldTile[0];
+                    }
+                    delete this.state.explored[key];
+                    gridChanged = true;
+                }
+            }
+        }
 
         for(let y = py - r; y <= py + r; y++) {
             for(let x = px - r; x <= px + r; x++) {
-                if(x >= 0 && x < this.MAP_W && y >= 0 && y < this.MAP_H) {
-                    const key = `${sk}_${x},${y}`;
+                if(x >= 0 && x < w && y >= 0 && y < h) {
                     const tile = this.state.currentMap[y][x];
+                    const idx = y * w + x;
                     
-                    if (!this.state.explored[key]) {
-                        this.state.explored[key] = tile;
+                    if (grid[idx] === ' ') {
+                        grid[idx] = tile;
+                        gridChanged = true;
                     }
                     
                     // Wenn es ein wichtiges Gebäude ist, in Liste eintragen
-                    if (['V', 'C', 'G', 'S', 'H', 'A', 'R'].includes(tile)) {
+                    if (['V', 'C', 'G', 'S', 'H', 'A', 'R', 'K'].includes(tile)) {
                         if (!this.state.discoveredPOIs[sk]) this.state.discoveredPOIs[sk] = [];
                         if (!this.state.discoveredPOIs[sk].includes(tile)) {
                             this.state.discoveredPOIs[sk].push(tile);
@@ -35,11 +153,17 @@ Object.assign(Game, {
                 }
             }
         }
+
+        if (gridChanged) {
+            this.state.explored[compactKey] = codec.encodeGrid(grid);
+            codec.rev++;
+        }
     },
 
     move: function(dx, dy) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
         if(!this.state || this.state.isGameOver || this.state.view !== 'map' || this.state.inDialog) return;
+        if(typeof UI !== 'undefined' && typeof UI.istBlockierendesOverlayOffen === 'function' && UI.istBlockierendesOverlayOffen()) return;
         const nx = this.state.player.x + dx; const ny = this.state.player.y + dy;
         
         if(nx < 0 || nx >= this.MAP_W || ny < 0 || ny >= this.MAP_H) { this.changeSector(nx, ny); return; }
@@ -243,8 +367,8 @@ Object.assign(Game, {
     enterDungeon: function(t,l=1){ if (window.CoopWalkActionGuard?.isBlocked()) return;if(l===1){this.state.savedPosition={x:this.state.player.x,y:this.state.player.y};this.state.sectorExploredCache=JSON.parse(JSON.stringify(this.state.explored));}this.state.dungeonLevel=l;this.state.dungeonType=t;if(typeof WorldGen!=='undefined'){const dSeed=(this.state.sector.x+1)*131+(this.state.sector.y+1)*977+l*7919+t.charCodeAt(0)*37;const d=WorldGen.generateDungeonLayout(this.MAP_W,this.MAP_H,t,l,dSeed);this.state.currentMap=d.map;this.state.player.x=d.startX;this.state.player.y=d.startY;if(l<3){let hasStairs=false;for(let y=0;y<this.MAP_H;y++)for(let x=0;x<this.MAP_W;x++)if(this.state.currentMap[y][x]==='v')hasStairs=true;if(!hasStairs)for(let y=0;y<this.MAP_H;y++)for(let x=0;x<this.MAP_W;x++)if(this.state.currentMap[y][x]==='X')this.state.currentMap[y][x]='v';}}const dungeonNames={market:'Supermarkt',cave:'Höhle',military:'Militärbunker',raider:'Raider-Lager',tower:'Funkturm'};this.state.zone=`${dungeonNames[t]||'Dungeon'} (Ebene ${l})`;this.state.explored={};this.reveal(this.state.player.x,this.state.player.y);if(this.renderStaticMap)this.renderStaticMap();if(typeof UI!=='undefined'){UI.update();if(l===1&&UI.log)UI.log(`${dungeonNames[t]||'Dungeon'}: Triff Gegner (rot) im Gang oder suche den Abstieg ▼ bis Ebene 3!`,'text-yellow-400');}},
     descendDungeon: function(){ if (window.CoopWalkActionGuard?.isBlocked()) return;this.enterDungeon(this.state.dungeonType,this.state.dungeonLevel+1);if(typeof UI!=='undefined'){UI.shakeView();UI.log("Tiefer...","text-purple-400");}},
     openChest: function(x,y){ if (window.CoopWalkActionGuard?.isBlocked()) return;if(this.state.dungeonLevel>=3){if(typeof UI!=='undefined')UI.startMinigame('memory',()=>this.forceOpenChest(x,y));return;}this.forceOpenChest(x,y);},
-    forceOpenChest: function(x,y){ if (window.CoopWalkActionGuard?.isBlocked()) return;this.state.currentMap[y][x]='B';if(this.renderStaticMap)this.renderStaticMap();const m=this.state.dungeonLevel||1;this.state.caps+=(100*m);this.addToInventory('legendary_part',1);if(Math.random()<0.5)this.addToInventory('stimpack',1);if(typeof this.updateQuestProgress==='function'){this.updateQuestProgress('minigame','chest',1);if(m>=3){this.updateQuestProgress('dungeon_clear','any',1);if(this.state.dungeonType)this.updateQuestProgress('dungeon_clear',this.state.dungeonType,1);}}if(typeof UI!=='undefined')UI.showDungeonVictory(100*m,m);setTimeout(()=>this.leaveCity(),4000);},
-    leaveCity: function(){ if (window.CoopWalkActionGuard?.isBlocked()) return;this.state.view='map';this.state.dungeonLevel=0;if(this.state.savedPosition){this.state.player.x=this.state.savedPosition.x;this.state.player.y=this.state.savedPosition.y;this.state.savedPosition=null;}if(typeof UI!=='undefined')UI.switchView('map').then(()=>{if(this.renderStaticMap)this.renderStaticMap();});},
+    forceOpenChest: function(x,y){ if (window.CoopWalkActionGuard?.isBlocked()) return;this.state.currentMap[y][x]='B';if(this.renderStaticMap)this.renderStaticMap();const m=this.state.dungeonLevel||1;this.state.caps+=(100*m);this.addToInventory('legendary_part',1);if(Math.random()<0.5)this.addToInventory('stimpack',1);if(typeof this.updateQuestProgress==='function'){this.updateQuestProgress('minigame','chest',1);if(m>=3){this.updateQuestProgress('dungeon_clear','any',1);if(this.state.dungeonType)this.updateQuestProgress('dungeon_clear',this.state.dungeonType,1);}}if(typeof UI!=='undefined')UI.showDungeonVictory(100*m,m);if(this._leaveTimer)clearTimeout(this._leaveTimer);this._leaveTimer=setTimeout(()=>{if(this.state)this.leaveCity();},4000);},
+    leaveCity: function(){ if (window.CoopWalkActionGuard?.isBlocked()) return;if(!this.state)return;const warImDungeon = (this.state.dungeonLevel || 0) > 0;this.state.view='map';this.state.dungeonLevel=0;if(warImDungeon && this.state.sectorExploredCache){this.state.explored=this.state.sectorExploredCache;delete this.state.sectorExploredCache;if(window.ExploredCodec)window.ExploredCodec.rev++;}if(this.state.savedPosition){this.state.player.x=this.state.savedPosition.x;this.state.player.y=this.state.savedPosition.y;this.state.savedPosition=null;}if(warImDungeon && this.state.sector && this.worldData && this.worldData[`${this.state.sector.x},${this.state.sector.y}`] && this.loadSector){if(!Array.isArray(this.state.visitedSectors))this.state.visitedSectors=[];this.loadSector(this.state.sector.x,this.state.sector.y);}if(typeof UI!=='undefined' && typeof UI.switchView==='function')Promise.resolve(UI.switchView('map')).then(()=>{if(this.renderStaticMap)this.renderStaticMap();}).catch(()=>{});},
     
     enterCity: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };

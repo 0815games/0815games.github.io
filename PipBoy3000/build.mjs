@@ -173,6 +173,7 @@ export async function run({check = CHECK} = {}) {
   const js = await bundle('entry.js', 'app.js');
   const adminJs = await bundle('entry-admin.js', 'admin.js');
   const css = await buildCss();
+  const styleCss = await readFile(join(ROOT, 'shell', 'style.css'));
   const indexHtml = await renderShell('index.html', version, {game: true});
   const adminHtml = await renderShell('admin.html', version, {game: false});
   const manifest = {
@@ -182,11 +183,13 @@ export async function run({check = CHECK} = {}) {
       js: Buffer.byteLength(js),
       admin: Buffer.byteLength(adminJs),
       css: Buffer.byteLength(css),
+      styleCss: styleCss.length,
       html: Buffer.byteLength(indexHtml)
     },
     sha256: {
       js: createHash('sha256').update(js).digest('hex').slice(0, 16),
-      css: createHash('sha256').update(css).digest('hex').slice(0, 16)
+      css: createHash('sha256').update(css).digest('hex').slice(0, 16),
+      styleCss: createHash('sha256').update(styleCss).digest('hex').slice(0, 16)
     }
   };
 
@@ -201,7 +204,7 @@ export async function run({check = CHECK} = {}) {
     await writeFile(join(ROOT, 'app.css'), css);
     // shell/style.css bleibt die Quelle, wird aber mit ausgeliefert: die
     // Hüllseite verlinkt style.css, und Pages liefert nur diesen Ordner.
-    await writeFile(join(ROOT, 'style.css'), await readFile(join(ROOT, 'shell', 'style.css')));
+    await writeFile(join(ROOT, 'style.css'), styleCss);
     // App-Icon mit ausliefern - shell/ ist Quelle, das Wurzelverzeichnis ist
     // das, was Pages und Vercel tatsaechlich zeigen.
     for (const name of ICON_NAMEN) {

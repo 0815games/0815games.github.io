@@ -5,7 +5,7 @@
 if (!window.vatsObserverInit) {
     window.vatsObserverInit = true;
     setTimeout(() => {
-        if(document.body) {
+        if(typeof document !== 'undefined' && document && document.body) {
             const observer = new MutationObserver(() => {
                 const nameEl = document.getElementById('enemy-name');
                 if (nameEl && !nameEl.dataset.vatsApplied) {
@@ -514,7 +514,7 @@ Object.assign(UI, {
 
         // VERHINDERT ENDLOS-SCHLEIFE
         if (nameEl.dataset.vatsApplied === "true") {
-            // Nur HP Updaten, wenn sich Werte geändert haben!
+            // HP, Gegner-Status und Ziel-Chancen live aktualisieren
             const hpBar = document.getElementById('enemy-hp-bar'); 
             if(hpBar) {
                 const currentHp = Math.max(0, Math.floor(enemy.hp));
@@ -531,6 +531,8 @@ Object.assign(UI, {
                     if(num) num.innerText = `${currentHp} / ${enemy.maxHp} TP`;
                 }
             }
+            if (typeof this.updateVatsStatusBars === 'function') this.updateVatsStatusBars(enemy);
+            if (typeof this.renderVatsTargets === 'function') this.renderVatsTargets(null, enemy);
             return; 
         }
         
@@ -580,14 +582,15 @@ Object.assign(UI, {
         nameEl.innerHTML = `<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isLegendary ? 'text-yellow-300' : 'text-green-300'} font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}${legendTag}</span>`;
         nameEl.className = "text-xl md:text-3xl font-bold flex items-center justify-center w-full border-b-2 border-green-500 pb-2 pt-2 mb-2 z-[10] relative text-shadow-md";
 
-        // 5b. V.A.T.S. GEGNER-SCANNERBILD
+        // 5b. V.A.T.S. GEGNER-SCANNERBILD + WAFFEN-/MOD-LEISTE
         const monsterImgPath = this.monsterArtworkPath(enemy);
-        root.querySelectorAll('.vats-monster-frame').forEach(e => e.remove());
-        if (monsterImgPath) {
-            const headerWrap = nameEl.parentElement;
-            if (headerWrap && headerWrap.parentElement) {
+        root.querySelectorAll('.vats-monster-frame, #vats-weapon-mods-bar, #vats-debuffs-bar').forEach(e => e.remove());
+        const headerWrap = nameEl.parentElement;
+        if (headerWrap && headerWrap.parentElement) {
+            let insertAnchor = headerWrap;
+            if (monsterImgPath) {
                 const frame = document.createElement('div');
-                frame.className = `vats-monster-frame relative mx-auto mb-2 w-full max-w-[280px] sm:max-w-[320px] aspect-[16/9] border ${enemy.isLegendary ? 'border-yellow-500/80 shadow-[0_0_20px_rgba(234,179,8,0.28)]' : 'border-green-600/70 shadow-[0_0_18px_rgba(57,255,20,0.18)]'} bg-black/75 overflow-hidden z-[10] flex items-center justify-center rounded`;
+                frame.className = `vats-monster-frame relative mx-auto mb-1.5 w-full max-w-[260px] sm:max-w-[300px] aspect-[16/9] border ${enemy.isLegendary ? 'border-yellow-500/80 shadow-[0_0_20px_rgba(234,179,8,0.28)]' : 'border-green-600/70 shadow-[0_0_18px_rgba(57,255,20,0.18)]'} bg-black/75 overflow-hidden z-[10] flex items-center justify-center rounded shrink-0`;
                 frame.innerHTML = `
                     <div class="absolute top-1 left-1 w-3 h-3 border-t-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
                     <div class="absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
@@ -595,8 +598,19 @@ Object.assign(UI, {
                     <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
                     <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150" style="mix-blend-mode: screen;" onerror="this.closest('.vats-monster-frame')?.remove()">
                 `;
-                headerWrap.parentElement.insertBefore(frame, headerWrap.nextSibling);
+                headerWrap.parentElement.insertBefore(frame, insertAnchor.nextSibling);
+                insertAnchor = frame;
             }
+
+            const modsBar = document.createElement('div');
+            modsBar.id = 'vats-weapon-mods-bar';
+            modsBar.className = 'w-full max-w-md mx-auto mb-1 px-2 flex flex-wrap items-center justify-center gap-1 z-[10] relative';
+            headerWrap.parentElement.insertBefore(modsBar, insertAnchor.nextSibling);
+
+            const debuffsBar = document.createElement('div');
+            debuffsBar.id = 'vats-debuffs-bar';
+            debuffsBar.className = 'w-full max-w-md mx-auto mb-1 px-2 flex flex-wrap items-center justify-center gap-1 z-[10] relative';
+            headerWrap.parentElement.insertBefore(debuffsBar, modsBar.nextSibling);
         }
 
         // 6. HP BAR MIT INTEGRIERTEN ZAHLEN
@@ -616,8 +630,7 @@ Object.assign(UI, {
             
             const parent = hpBar.parentElement;
             if(parent) {
-                // Etwas dunklerer Balken-Hintergrund, damit man ihn auf der Skyline sieht
-                parent.className = "w-[90%] mx-auto max-w-sm bg-[#001000]/80 border-2 border-green-600 h-8 relative z-[10] overflow-hidden mb-6 shadow-[0_0_15px_rgba(0,255,0,0.1)]";
+                parent.className = "w-[90%] mx-auto max-w-sm bg-[#001000]/80 border-2 border-green-600 h-7 relative z-[10] overflow-hidden mb-2 shadow-[0_0_15px_rgba(0,255,0,0.1)]";
                 
                 parent.querySelectorAll('.vats-hp-overlay').forEach(e => e.remove());
                 
@@ -636,45 +649,94 @@ Object.assign(UI, {
             }
         }
 
-        // 7. ZIEL-BUTTONS IN V.A.T.S. OPTIK (Leicht Transparent für Skyline-Blick)
-        if(typeof Combat !== 'undefined' && Combat.bodyParts) {
-             Combat.bodyParts.forEach((part, index) => {
-                 const btn = document.getElementById(`btn-vats-${index}`);
-                 if(btn) {
-                     const chance = (typeof Combat.calculateHitChance === 'function') ? Combat.calculateHitChance(index) : 0;
-                     let textColor = chance > 65 ? 'text-[#39ff14]' : (chance > 35 ? 'text-yellow-400' : 'text-red-500');
-                     let barColor = chance > 65 ? 'bg-[#39ff14]' : (chance > 35 ? 'bg-yellow-500' : 'bg-red-500');
-                     let borderColor = chance > 65 ? 'border-[#39ff14]' : (chance > 35 ? 'border-yellow-500' : 'border-red-500');
+        // 7. DYNAMISCHE ZIEL-BUTTONS IN V.A.T.S. OPTIK (4-5 Körperteile je Monster)
+        this.renderVatsTargets(root, enemy);
+        this.updateVatsStatusBars(enemy);
+    },
 
-                     // Unser EIGENER Klick-Blocker, der die Effekte triggert
-                     btn.onclick = (e) => {
-                         e.preventDefault();
-                         UI.triggerVatsAttack(index, chance);
-                     };
-
-                     btn.className = `relative w-full max-w-sm mx-auto bg-[#001000]/60 border-2 border-green-900/50 p-3 mb-3 cursor-pointer group hover:bg-[#002000]/80 transition-all z-[10] shadow-[0_0_10px_rgba(0,0,0,0.5)] backdrop-blur-[2px]`;
-                     
-                     btn.innerHTML = `
-                        <div class="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 ${borderColor} opacity-50 group-hover:opacity-100 group-hover:scale-110 transition-all -translate-x-1 -translate-y-1"></div>
-                        <div class="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 ${borderColor} opacity-50 group-hover:opacity-100 group-hover:scale-110 transition-all translate-x-1 -translate-y-1"></div>
-                        <div class="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 ${borderColor} opacity-50 group-hover:opacity-100 group-hover:scale-110 transition-all -translate-x-1 translate-y-1"></div>
-                        <div class="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 ${borderColor} opacity-50 group-hover:opacity-100 group-hover:scale-110 transition-all translate-x-1 translate-y-1"></div>
-                        
-                        <div class="pointer-events-none w-full h-full flex items-center justify-between px-2 relative z-20">
-                            <div class="flex flex-col text-left w-[60%]">
-                                <span class="text-2xl md:text-4xl font-bold text-green-600 uppercase tracking-widest group-hover:text-green-300 transition-colors text-shadow-md">${part.name}</span>
-                                <div class="w-full h-1 bg-green-900/50 mt-1 border border-green-900/80">
-                                    <div class="h-full ${barColor}" style="width: ${chance}%"></div>
-                                </div>
-                            </div>
-                            <div class="font-mono font-bold ${textColor} text-4xl md:text-5xl drop-shadow-[0_0_8px_currentColor] flex items-start">
-                                ${chance}<span class="text-xl mt-1 opacity-80">%</span>
-                            </div>
-                        </div>
-                     `;
-                 }
-             });
+    updateVatsStatusBars: function(enemy) {
+        const modsBar = document.getElementById('vats-weapon-mods-bar');
+        if (modsBar && typeof Combat !== 'undefined' && Combat.getSafeWeapon) {
+            const wpn = Combat.getSafeWeapon();
+            const wName = (wpn.props && wpn.props.name) || wpn.name || wpn.id;
+            const badges = (window.VatsSystem && window.VatsSystem.getWeaponBadges(wpn)) || [];
+            modsBar.innerHTML = `<span class="text-[10px] border border-green-700 bg-black/80 text-[#39ff14] px-1.5 py-0.5 font-bold truncate max-w-[160px]">${wName}</span>` +
+                badges.map(b => `<span title="${b.desc || ''}" class="text-[10px] border ${b.desc ? 'border-yellow-500/70 text-yellow-300 bg-yellow-950/30' : 'border-green-800 text-green-400 bg-black/70'} px-1.5 py-0.5 font-mono">${b.badge}</span>`).join('');
         }
+        const debuffsBar = document.getElementById('vats-debuffs-bar');
+        if (debuffsBar && enemy) {
+            const d = enemy._vatsDebuffs || {};
+            const tags = [];
+            if (d.hitPenalty > 0) tags.push(`<span class="text-[10px] border border-yellow-600 bg-black/80 text-yellow-300 px-1.5 py-0.5">👁️ FEIND-TREFFER -${d.hitPenalty}%</span>`);
+            if (d.dmgMult && d.dmgMult < 1) tags.push(`<span class="text-[10px] border border-yellow-600 bg-black/80 text-yellow-300 px-1.5 py-0.5">💥 FEIND-DMG ${Math.round(d.dmgMult * 100)}%</span>`);
+            if (d.bleedTurns > 0) tags.push(`<span class="text-[10px] border border-red-600 bg-red-950/40 text-red-300 px-1.5 py-0.5">🩸 BLUTET (-${d.bleedDmg} TP ×${d.bleedTurns})</span>`);
+            debuffsBar.innerHTML = tags.join('');
+        }
+    },
+
+    renderVatsTargets: function(root, enemy) {
+        if (typeof Combat === 'undefined' || !Combat.bodyParts) return;
+        const container = document.getElementById('vats-targets-container') || (document.getElementById('btn-vats-0')?.parentElement);
+        if (!container) return;
+
+        const wpn = (typeof Combat.getSafeWeapon === 'function') ? Combat.getSafeWeapon() : { id: 'fists' };
+        container.innerHTML = '';
+
+        Combat.bodyParts.forEach((part, index) => {
+            const chance = (typeof Combat.calculateHitChance === 'function') ? Combat.calculateHitChance(index) : 0;
+            const pMod = window.VatsSystem ? window.VatsSystem.getPartModifiers(wpn, part, enemy) : { effectiveDmgMult: part.dmgMod || 1, effectiveArmor: part.armor || 0, armorPierce: 0 };
+            const isCrippled = Boolean(enemy && enemy._vatsDebuffs && Array.isArray(enemy._vatsDebuffs.crippledParts) && enemy._vatsDebuffs.crippledParts.includes(part.key));
+
+            let textColor = chance > 65 ? 'text-[#39ff14]' : (chance > 35 ? 'text-yellow-400' : 'text-red-500');
+            let barColor = chance > 65 ? 'bg-[#39ff14]' : (chance > 35 ? 'bg-yellow-500' : 'bg-red-500');
+            let borderColor = chance > 65 ? 'border-[#39ff14]' : (chance > 35 ? 'border-yellow-500' : 'border-red-500');
+
+            const armorPct = Math.round((part.armor || 0) * 100);
+            const effArmorPct = Math.round((pMod.effectiveArmor || 0) * 100);
+            let armorNote = '';
+            if (armorPct > 0) {
+                armorNote = (pMod.armorPierce > 0 && effArmorPct < armorPct)
+                    ? `<span class="text-cyan-300">PANZER ${armorPct}%→${effArmorPct}% (AP)</span>`
+                    : `<span class="text-orange-400">PANZER ${armorPct}%</span>`;
+            }
+
+            const btn = document.createElement('button');
+            btn.id = `btn-vats-${index}`;
+            btn.type = 'button';
+            btn.onclick = (e) => {
+                e.preventDefault();
+                UI.triggerVatsAttack(index, chance);
+            };
+            btn.className = `relative w-full max-w-md mx-auto bg-[#001000]/70 border-2 border-green-900/60 px-3 py-2 cursor-pointer group hover:bg-[#002000]/85 transition-all z-[10] shadow-[0_0_10px_rgba(0,0,0,0.5)] backdrop-blur-[2px] shrink-0`;
+
+            btn.innerHTML = `
+                <div class="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all -translate-x-0.5 -translate-y-0.5"></div>
+                <div class="absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all translate-x-0.5 -translate-y-0.5"></div>
+                <div class="absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all -translate-x-0.5 translate-y-0.5"></div>
+                <div class="absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all translate-x-0.5 translate-y-0.5"></div>
+                <div class="pointer-events-none w-full flex items-center justify-between gap-2 relative z-20">
+                    <div class="flex flex-col text-left min-w-0 flex-1">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-lg md:text-2xl font-bold text-green-400 uppercase tracking-wider group-hover:text-[#39ff14] transition-colors truncate">${part.name}</span>
+                            ${isCrippled ? '<span class="text-[10px] border border-yellow-500 text-yellow-300 px-1 shrink-0">GETROFFEN</span>' : ''}
+                        </div>
+                        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono text-green-500/90">
+                            <span class="text-yellow-300 font-bold">${pMod.effectiveDmgMult}x DMG</span>
+                            ${armorNote}
+                            ${part.tag ? `<span class="opacity-80 truncate">${part.tag}</span>` : ''}
+                        </div>
+                        <div class="w-full h-1 bg-green-900/50 mt-1 border border-green-900/80">
+                            <div class="h-full ${barColor}" style="width: ${chance}%"></div>
+                        </div>
+                    </div>
+                    <div class="font-mono font-bold ${textColor} text-3xl md:text-4xl drop-shadow-[0_0_8px_currentColor] flex items-start shrink-0">
+                        ${chance}<span class="text-base mt-1 opacity-80">%</span>
+                    </div>
+                </div>
+            `;
+            container.appendChild(btn);
+        });
+        if (typeof Combat.moveSelection === 'function') Combat.moveSelection(0);
     },
 
     triggerVatsAttack: function(index, chance) {
