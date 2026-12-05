@@ -81,13 +81,13 @@ Object.assign(UI, {
         if(this.els && this.els.dialog) {
             this.els.dialog.style.display = 'flex';
             this.els.dialog.innerHTML = `
-                <div class="bg-black/95 border-2 border-green-500 p-6 rounded-lg shadow-[0_0_50px_#0f0] text-center w-full max-w-md pointer-events-auto relative z-[3000]">
-                    <h3 class="text-2xl font-bold text-green-400 mb-2 tracking-widest border-b border-green-800 pb-2">${info.title}</h3>
-                    <div class="text-gray-300 mb-6 font-mono text-sm leading-relaxed min-h-[80px] flex flex-col items-center justify-center gap-2">
+                <div class="pip-modal-box text-center pointer-events-auto relative z-[3000] mx-4">
+                    <h3 class="pip-title text-2xl mb-3 border-b-2 border-green-700 pb-2">${info.title}</h3>
+                    <div class="text-green-300 mb-6 font-mono text-sm leading-relaxed min-h-[80px] flex flex-col items-center justify-center gap-2">
                         <p>${info.text}</p>
                     </div>
                     <div class="flex justify-center">
-                        <button id="btn-tutorial-start" class="border-2 border-green-500 bg-green-900/40 text-green-400 px-8 py-3 font-bold hover:bg-green-500 hover:text-black transition-all uppercase tracking-widest animate-pulse">
+                        <button type="button" id="btn-tutorial-start" class="action-button w-full font-bold">
                             SYSTEM STARTEN
                         </button>
                     </div>

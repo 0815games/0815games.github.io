@@ -836,3 +836,38 @@ test('Handbuchtext wird als Text formatiert und kann keine HTML-Skripte einschle
     assert.doesNotMatch(html,/<img/);
   } finally { await schliesse(); }
 });
+
+test('alle Fenster und Menüs teilen sich denselben Pip-Boy-Stil, Button-Reset und ZURÜCK-Knopf', async () => {
+  const styleCss = readFileSync(join(ROOT, 'shell/style.css'), 'utf8');
+  assert.match(styleCss, /button\s*\{[^}]*appearance:\s*none/s);
+  assert.match(styleCss, /button\s*\{[^}]*background-color:\s*transparent/s);
+  for (const cls of ['.login-box', '.pip-window', '.pip-header', '.pip-title', '.pip-card', '.pip-modal-box']) {
+    assert.ok(styleCss.includes(cls), `${cls} fehlt in shell/style.css`);
+  }
+
+  const indexHtml = readFileSync(join(ROOT, 'shell/index.html'), 'utf8');
+  assert.doesNotMatch(indexHtml, /#050510|border-blue-400|bg-\[#111\]/);
+  const campHtml = readFileSync(join(ROOT, 'templates/camp.html'), 'utf8');
+  assert.doesNotMatch(campHtml, /bg-gray-900|border-blue-500|border-orange-500|border-cyan-500/);
+  assert.match(campHtml, /mix-blend-mode:\s*screen/);
+
+  const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true});
+  try {
+    window.Game.state.camp = {level: 1, sector: {...window.Game.state.sector}, x: 25, y: 25, storage: []};
+    for (const viewName of ['camp', 'inventory', 'quests', 'wiki', 'friends', 'char', 'worldmap']) {
+      await window.UI.switchView(viewName);
+      const container = document.getElementById('view-container');
+      assert.ok(container.querySelector('.pip-window'), `${viewName} nutzt kein .pip-window`);
+      const zurueck = [...container.querySelectorAll('button.action-button')].filter(b => b.textContent.trim() === 'ZURÜCK');
+      assert.ok(zurueck.length >= 1, `${viewName} hat keinen einheitlichen ZURÜCK-Button`);
+    }
+    for (const renderFn of ['renderCity', 'renderClinic', 'renderShop', 'renderCrafting']) {
+      window.UI[renderFn]();
+      const container = document.getElementById('view-container');
+      assert.ok(container.querySelector('.pip-window'), `${renderFn} nutzt kein .pip-window`);
+      const zurueck = [...container.querySelectorAll('button.action-button')].filter(b => b.textContent.trim() === 'ZURÜCK');
+      assert.ok(zurueck.length >= 1, `${renderFn} hat keinen einheitlichen ZURÜCK-Button`);
+    }
+  } finally { await schliesse(); }
+});
+

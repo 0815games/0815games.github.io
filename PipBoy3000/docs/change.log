@@ -82,6 +82,11 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.53 (Einheitliches Pip-Boy-Design & Zelt-UI-Überarbeitung, 2026-11-24)
+- [STYLE] Globalen `button`-Reset in `shell/style.css` ergänzt, damit Buttons auf iOS/Safari trotz `preflight: false` keine weiß-grauen Systemflächen mehr zeigen; einheitliche Klassen `.pip-window`, `.pip-header`, `.pip-title`, `.pip-subpanel`, `.pip-card`, `.pip-card-danger` und `.pip-modal-box` eingeführt.
+- [LAGER] `templates/camp.html` und `src/ui/ui_view_camp.js` (Hauptansicht, Lagertruhe, Lagerfeuer) von `bg-gray-900` und bunten Rahmen auf das einheitliche Pip-Boy-Grün umgestellt; `assets/lagertruhe.png` bindet sich per `mix-blend-mode: screen` nahtlos ein.
+- [UI] Boot-Sequenz, Login, Charakterwahl, Spawn, Overlays/Dialoge sowie alle Spielansichten (Lager, Rucksack, Charakter, Aufgaben, Freunde, Survival Guide, Weltkarte, Stadt, Klinik, Werkbank, Handelsposten) auf einheitliche Boxgrößen, Rahmen und identische `ZURÜCK`-Buttons angeglichen.
+
 ## v14.0.52 (Verwaiste Sitzungen, Handy-Save & fairer AFK-Schutz, 2026-11-24)
 - [SITZUNG] Verwaiste Sitzungen (`lastSeen` >= 5 Minuten alt, abgeglichen über `.info/serverTimeOffset`) und Reloads im selben Browser-Tab (`sessionStorage`) werden beim Login automatisch übernommen; nur frische fremde Sitzungen zeigen den Bestätigungsdialog mit Altersangabe.
 - [MOBIL] `visibilitychange` (`hidden`) und `pagehide` speichern offene Spielstände sofort (`Game.saveGame(true)`); beim Zurückkehren in den Tab (`visible`) sendet `Network.sendHeartbeat()` direkt ein Lebenszeichen.
