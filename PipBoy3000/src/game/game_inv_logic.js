@@ -1,5 +1,170 @@
 // [2026-01-19 12:30:00] game_inv_logic.js - Legendary Loot & Full Item Support
 
+window.WeaponMods = {
+    MAX_MODS: 3,
+    SLOT_LABELS: {
+        barrel: 'Lauf', optic: 'Visier', mag: 'Magazin',
+        receiver: 'Verschluss', coil: 'Spule', edge: 'Klinge', grip: 'Griff'
+    },
+    getWeaponCategory: function(weaponId) {
+        if (!weaponId || weaponId === 'fists') return null;
+        if (['laser_pistol', 'laser_rifle', 'plasma_pistol', 'plasma_rifle', 'alien_blaster'].includes(weaponId)) {
+            return 'energy';
+        }
+        const def = (typeof Game !== 'undefined' && Game.items) ? Game.items[weaponId] : null;
+        if (!def || def.type !== 'weapon') return null;
+        return (def.usesAmmo || def.ammoType) ? 'ballistic' : 'melee';
+    },
+    isCompatible: function(weaponItem, modDef) {
+        if (!weaponItem || !modDef || modDef.type !== 'weapon_mod') return false;
+        const cat = this.getWeaponCategory(weaponItem.id);
+        if (!cat) return false;
+        const mCat = modDef.modCategory || 'all';
+        if (mCat === 'all') return true;
+        if (mCat === 'ranged') return cat === 'ballistic' || cat === 'energy';
+        return mCat === cat;
+    },
+    recalcProps: function(weaponItem) {
+        if (!weaponItem) return;
+        const def = (typeof Game !== 'undefined' && Game.items) ? Game.items[weaponItem.id] : null;
+        const baseName = weaponItem._baseName || (weaponItem.isLegendary ? weaponItem.name : null) || (def && def.name) || weaponItem.name || weaponItem.id;
+        if (!weaponItem._baseName) weaponItem._baseName = baseName;
+
+        const mods = weaponItem.mods && typeof weaponItem.mods === 'object' ? weaponItem.mods : {};
+        const modIds = Object.values(mods).filter(Boolean);
+        if (!weaponItem.props) weaponItem.props = {};
+        const isCaravanTuned = !!weaponItem.props.caravanTuned;
+
+        if (modIds.length === 0 && !isCaravanTuned) {
+            delete weaponItem.props.modDmgMult;
+            delete weaponItem.props.hitBonus;
+            delete weaponItem.props.critBonus;
+            delete weaponItem.props.ammoReduction;
+            delete weaponItem.props.modCount;
+            delete weaponItem.props.modValBonus;
+            if (weaponItem._preModName !== undefined) {
+                weaponItem.props.name = weaponItem._preModName;
+                if (!weaponItem.props.name) delete weaponItem.props.name;
+            }
+            if (weaponItem.isLegendary) weaponItem.name = baseName;
+            return;
+        }
+
+        let dmgBonus = isCaravanTuned ? 0.15 : 0;
+        let hitBonus = isCaravanTuned ? 10 : 0;
+        let critBonus = 0;
+        let ammoReduction = 0;
+        let valBonus = isCaravanTuned ? 0.15 : 0;
+        for (const mId of modIds) {
+            const mDef = Game.items && Game.items[mId];
+            const b = mDef && mDef.modBonus;
+            if (!b) continue;
+            if (b.dmgMult) dmgBonus += b.dmgMult;
+            if (b.hitBonus) hitBonus += b.hitBonus;
+            if (b.critBonus) critBonus += b.critBonus;
+            if (b.ammoReduction) ammoReduction += b.ammoReduction;
+            if (b.valMult) valBonus += b.valMult;
+        }
+        if (weaponItem._preModName === undefined) {
+            weaponItem._preModName = weaponItem.props.name || '';
+        }
+        weaponItem.props.modDmgMult = Number((1 + dmgBonus).toFixed(2));
+        weaponItem.props.hitBonus = hitBonus;
+        weaponItem.props.critBonus = critBonus;
+        weaponItem.props.ammoReduction = ammoReduction;
+        weaponItem.props.modCount = modIds.length;
+        weaponItem.props.modValBonus = valBonus;
+        const cleanBase = weaponItem._preModName || baseName;
+        const tag = modIds.length > 0 ? `[MODx${modIds.length}${isCaravanTuned ? '+' : ''}] ` : '[JUSTIERT] ';
+        const modName = `${tag}${cleanBase}`;
+        weaponItem.props.name = modName;
+        if (weaponItem.isLegendary) weaponItem.name = modName;
+    },
+    getTargetWeapon: function(targetType, targetIndex) {
+        if (!Game || !Game.state) return null;
+        if (targetType === 'equip') {
+            const w = Game.state.equip && Game.state.equip.weapon;
+            return (w && w.id && w.id !== 'fists') ? w : null;
+        }
+        if (targetType === 'inv') {
+            const item = Game.state.inventory && Game.state.inventory[targetIndex];
+            const def = item && Game.items && Game.items[item.id];
+            return (item && def && def.type === 'weapon' && item.id !== 'fists') ? item : null;
+        }
+        return null;
+    },
+    installMod: function(targetType, targetIndex, modInvIndex) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!Game || !Game.state) return false;
+        const modEntry = Game.state.inventory && Game.state.inventory[modInvIndex];
+        const modDef = modEntry && Game.items && Game.items[modEntry.id];
+        let weapon = this.getTargetWeapon(targetType, targetIndex);
+        if (!weapon || !modDef) return false;
+        if (!this.isCompatible(weapon, modDef)) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`${modDef.name} passt nicht auf diese Waffe.`, 'text-red-500');
+            return false;
+        }
+        const slot = modDef.modSlot || 'misc';
+        if (!weapon.mods) weapon.mods = {};
+        const existingModId = weapon.mods[slot];
+        if (!existingModId && Object.keys(weapon.mods).length >= this.MAX_MODS) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`Maximal ${this.MAX_MODS} Mods pro Waffe möglich.`, 'text-red-500');
+            return false;
+        }
+
+        // Wenn im Inventar ein Waffenstapel > 1 modifiziert wird, genau 1 Exemplar abspalten
+        if (targetType === 'inv' && (weapon.count || 1) > 1) {
+            if (Game.getUsedSlots() >= Game.getMaxSlots()) {
+                if (typeof UI !== 'undefined' && UI.log) UI.log('Inventar voll — kein Platz für modifizierte Waffe!', 'text-red-500');
+                return false;
+            }
+            weapon.count -= 1;
+            const singleCopy = JSON.parse(JSON.stringify(weapon));
+            singleCopy.count = 1;
+            Game.state.inventory.push(singleCopy);
+            weapon = singleCopy;
+        }
+
+        // 1x Mod verbrauchen (vor evtl. Rückgabe des alten Mods)
+        const installedModId = modEntry.id;
+        modEntry.count -= 1;
+        if (modEntry.count <= 0) Game.state.inventory.splice(modInvIndex, 1);
+
+        if (existingModId) {
+            Game.addToInventory(existingModId, 1);
+        }
+        weapon.mods[slot] = installedModId;
+        this.recalcProps(weapon);
+
+        if (typeof Game.updateQuestProgress === 'function') {
+            Game.updateQuestProgress('weapon_mod', 'any', 1);
+        }
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`${modDef.name} eingebaut!`, 'text-[#39ff14] font-bold');
+            if (UI.update) UI.update();
+        }
+        Game.saveGame();
+        return true;
+    },
+    removeMod: function(targetType, targetIndex, slot) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!Game || !Game.state) return false;
+        const weapon = this.getTargetWeapon(targetType, targetIndex);
+        if (!weapon || !weapon.mods || !weapon.mods[slot]) return false;
+        const modId = weapon.mods[slot];
+        if (!Game.addToInventory(modId, 1)) return false;
+        delete weapon.mods[slot];
+        this.recalcProps(weapon);
+        const modDef = Game.items && Game.items[modId];
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`${modDef ? modDef.name : modId} ausgebaut.`, 'text-yellow-400');
+            if (UI.update) UI.update();
+        }
+        Game.saveGame();
+        return true;
+    }
+};
+
 Object.assign(Game, {
 
     getMaxSlots: function() {
@@ -281,6 +446,9 @@ Object.assign(Game, {
 
         if(typeof Game.updateQuestProgress === 'function' && recipe.out !== "AMMO") {
             Game.updateQuestProgress('collect', recipe.out, recipe.count);
+        }
+        if(typeof Game.updateQuestProgress === 'function' && recipe.type === 'cooking') {
+            Game.updateQuestProgress('cook', 'any', 1);
         }
 
         this.updateWeight();

@@ -281,23 +281,28 @@ Object.assign(UI, {
         }
 
         let statsText = "";
-        let displayName = item.name;
+        let displayName = (invItem.props && invItem.props.name) ? invItem.props.name : item.name;
         
         if(invItem.props) {
-            displayName = invItem.props.name;
-            if(invItem.props.dmgMult) statsText = `Schaden: ${Math.floor(item.baseDmg * invItem.props.dmgMult)} (Mod)`;
+            if(invItem.props.modDmgMult) {
+                const base = item.dmg || item.baseDmg || 2;
+                statsText = `Schaden: ${Math.floor(base * (invItem.props.dmgMult || 1) * invItem.props.modDmgMult)} (${invItem.props.modCount || 0} Mod(s))`;
+            } else if(invItem.props.dmgMult) {
+                statsText = `Schaden: ${Math.floor(item.baseDmg * invItem.props.dmgMult)} (Mod)`;
+            }
         } else {
             if(item.raw) statsText = `Roh essbar: +${item.raw.heal} HP, +${item.raw.rad} RAD`;
             else if(item.type === 'consumable') statsText = `Effekt: ${item.effect} (${item.val})`;
             else if(item.type === 'weapon') statsText = `Schaden: ${item.baseDmg}`;
             else if(item.type === 'body') statsText = `Rüstung: +${item.bonus ? item.bonus.END : 0} END`;
+            else if(item.type === 'weapon_mod') statsText = item.desc || "Waffen-Modifikation";
             else if(item.type === 'junk' || item.type === 'component') statsText = "Material / Schrott";
             else statsText = item.desc || "Item";
         }
 
         // Rohfleisch ist ein Bauteil, aber essbar - sonst waere das neue
         // raw-Feld im Inventar unsichtbar.
-        const isUsable = !!item.raw || !['junk', 'component', 'misc', 'rare', 'ammo'].includes(item.type);
+        const isUsable = !!item.raw || !['junk', 'component', 'misc', 'rare', 'ammo', 'weapon_mod'].includes(item.type);
 
         // Das Bild ist hier die Hauptsache: der Dialog ist die einzige Ansicht,
         // in der man das Motiv in Ruhe ansieht. 128 px sind die Originalgroesse,
@@ -308,7 +313,7 @@ Object.assign(UI, {
             <div class="text-sm text-green-200 mb-4 border-t border-b border-green-900 py-2 uppercase">
                 TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>
             </div>
-            <p class="text-green-300 mb-4 text-sm leading-snug">${isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN ODER CRAFTEN GEEIGNET."}</p>
+            <p class="text-green-300 mb-4 text-sm leading-snug">${item.type === 'weapon_mod' ? "AN DER WAFFEN-WERKBANK (RUSTY SPRINGS -> MODDEN) ANBRINGBAR." : (isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN ODER CRAFTEN GEEIGNET.")}</p>
         `;
         
         const btnContainer = document.createElement('div');
@@ -675,7 +680,7 @@ Object.assign(UI, {
         };
     },
 
-    showDungeonWarning: function(callback) {
+    showDungeonWarning: function(callback, dungeonType = 'cave') {
         const overlay = this.restoreOverlay();
         overlay.style.display = 'flex';
         overlay.innerHTML = '';
@@ -683,26 +688,156 @@ Object.assign(UI, {
 
         if(Game.state) Game.state.inDialog = true;
         
+        const info = {
+            market: {
+                title: 'SUPER-DUPER-MART',
+                img: 'assets/dungeon-supermarket.jpg',
+                desc: 'Enge Regalreihen voller Raider, Ghule & Plünder-Truhen. Kein Zelt möglich!'
+            },
+            tower: {
+                title: 'FUNKTURM-LABYRINTH',
+                img: 'assets/dungeon-bunker.jpg',
+                desc: 'Dunkles Wartungs-Labyrinth mit Sackgassen, Truhen & Mutanten. Kein Zelt möglich!'
+            },
+            military: {
+                title: 'MILITÄRBUNKER',
+                img: 'assets/dungeon-bunker.jpg',
+                desc: 'Schwer bewachte Waffenkammern auf 3 Ebenen. Kein Zelt möglich!'
+            },
+            raider: {
+                title: 'RAIDER-LAGER',
+                img: 'assets/dungeon-bunker.jpg',
+                desc: 'Verwinkelte Barrikaden & Hinterhalte. Kein Zelt möglich!'
+            },
+            cave: {
+                title: 'VERSTRAHLTE HÖHLE',
+                img: 'assets/dungeon-bunker.jpg',
+                desc: 'Dunkle Felstunnel voller Skorpione & Mirelurks. Kein Zelt möglich!'
+            }
+        }[dungeonType] || {
+            title: 'GEFAHRENZONE',
+            img: 'assets/dungeon-bunker.jpg',
+            desc: 'HOHE GEFAHR! Kämpfe dich bis Ebene 3 vor. Kein Zelt möglich!'
+        };
+
         const box = document.createElement('div');
-        box.className = "bg-black border-2 border-red-600 p-4 shadow-[0_0_20px_red] max-w-sm text-center animate-pulse mb-4 pointer-events-auto";
+        box.className = "bg-black border-2 border-red-600 p-4 shadow-[0_0_25px_rgba(220,38,38,0.55)] max-w-md w-full text-center mb-4 pointer-events-auto mx-4";
         box.onclick = (e) => e.stopPropagation();
 
         box.innerHTML = `
-            <h2 class="text-3xl font-bold text-red-600 mb-2 tracking-widest">⚠️ WARNING ⚠️</h2>
-            <p class="text-red-400 mb-4 font-bold">HOHE GEFAHR!<br>Sicher, dass du eintreten willst?</p>
+            <div class="w-full aspect-[16/9] border border-red-800/80 overflow-hidden mb-3 bg-black">
+                <img src="${info.img}" alt="${info.title}" class="w-full h-full object-cover">
+            </div>
+            <h2 class="text-2xl font-bold text-red-500 mb-1 tracking-widest">⚠️ ${info.title} ⚠️</h2>
+            <p class="text-green-300/90 text-sm mb-4 leading-snug">${info.desc}</p>
         `;
         const btnContainer = document.createElement('div');
         btnContainer.className = "flex gap-2 justify-center w-full";
         const btnYes = document.createElement('button');
-        btnYes.className = "border border-red-500 text-red-500 hover:bg-red-900 px-4 py-2 font-bold w-full";
+        btnYes.className = "action-button border-red-500 text-red-400 font-bold flex-1";
         btnYes.textContent = "BETRETEN";
         btnYes.onclick = () => { UI.leaveDialog(); if(callback) callback(); };
         const btnNo = document.createElement('button');
-        btnNo.className = "border border-green-500 text-green-500 hover:bg-green-900 px-4 py-2 font-bold w-full";
+        btnNo.className = "action-button border-green-500 text-green-400 font-bold flex-1";
         btnNo.textContent = "FLUCHT";
         btnNo.onclick = () => { UI.leaveDialog(); };
         btnContainer.appendChild(btnYes); btnContainer.appendChild(btnNo);
         box.appendChild(btnContainer); overlay.appendChild(box);
+    },
+
+    showGhostTownBanner: function() {
+        const html = `
+            <div class="w-full aspect-[16/9] border border-green-700 overflow-hidden mb-3 bg-black">
+                <img src="assets/ghost-town.jpg" alt="Geisterstadt" class="w-full h-full object-cover">
+            </div>
+            <p class="text-green-300 leading-relaxed">Ein eisiger Nebel legt sich über verfallene Straßenzüge. In der Ferne flackert ein schwaches Funksignal auf dem Relais-Turm.</p>
+        `;
+        if (typeof this.showInfoDialog === 'function') {
+            this.showInfoDialog("GEISTERSTADT ERREICHT", html);
+        }
+    },
+
+    openCaravanTrader: function() {
+        if (!window.CaravanTrader || !Game || !Game.state) return;
+        const overlay = this.restoreOverlay();
+        overlay.style.display = 'flex';
+        overlay.innerHTML = '';
+        this._trapEscKey();
+        Game.state.inDialog = true;
+
+        const traderName = window.CaravanTrader.getTraderName(Game.state.sector);
+        const offers = window.CaravanTrader.getOffer(Game.state.sector);
+        const eq = Game.state.equip && Game.state.equip.weapon;
+        const canTune = !!(eq && eq.id && eq.id !== 'fists' && !(eq.props && eq.props.caravanTuned) && Game.state.caps >= 45);
+        const hasCamp = !!Game.state.camp;
+
+        const box = document.createElement('div');
+        box.className = "pip-modal-box max-w-lg w-full max-h-[90vh] flex flex-col p-4 mx-3 pointer-events-auto text-left";
+        box.onclick = (e) => e.stopPropagation();
+
+        const offersHtml = offers.map((o, idx) => {
+            const affordable = Game.state.caps >= o.price;
+            return `<div class="flex items-center justify-between gap-2 border border-green-800 bg-[#020e02] px-2.5 py-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    ${UI.itemSymbol(o.id, o.def.type, 'mittel')}
+                    <div class="min-w-0">
+                        <div class="text-sm font-bold text-yellow-300 truncate">${o.qty > 1 ? o.qty + 'x ' : ''}${o.def.name}</div>
+                        <div class="text-[11px] text-green-400/80 truncate">${o.def.desc || o.tag}</div>
+                    </div>
+                </div>
+                <button type="button" data-caravan-buy="${idx}" class="action-button px-3 py-1 text-xs font-bold shrink-0 ${affordable ? '' : 'opacity-45'}" ${affordable ? '' : 'disabled'}>${o.price} KK</button>
+            </div>`;
+        }).join('');
+
+        box.innerHTML = `
+            <div class="flex justify-between items-center border-b border-green-800 pb-2 mb-3">
+                <div>
+                    <div class="text-xs text-yellow-400 tracking-widest uppercase">FAHRENDER HÄNDLER</div>
+                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none">${traderName.toUpperCase()}</h2>
+                </div>
+                <div class="text-right">
+                    <div class="text-[10px] text-green-500">DEIN GUTHABEN</div>
+                    <div class="text-xl font-bold text-yellow-400 font-vt323">${Game.state.caps} KK</div>
+                </div>
+            </div>
+            <div class="w-full aspect-[16/9] border border-green-700 overflow-hidden mb-3 bg-black shrink-0">
+                <img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover">
+            </div>
+            <div class="grid grid-cols-2 gap-2 mb-3 shrink-0">
+                <button type="button" id="caravan-btn-junk" class="action-button text-xs py-2 font-bold border-yellow-600 text-yellow-300">SCHROTT (+40%)</button>
+                <button type="button" id="caravan-btn-tune" class="action-button text-xs py-2 font-bold ${canTune ? '' : 'opacity-45'}" ${canTune ? '' : 'disabled'}>WAFFE JUSTIEREN (45 KK)</button>
+                <button type="button" id="caravan-btn-courier" class="action-button text-xs py-2 font-bold ${hasCamp && Game.state.caps >= 25 ? '' : 'opacity-45'}" ${hasCamp && Game.state.caps >= 25 ? '' : 'disabled'}>KURIER ZUR TRUHE (25 KK)</button>
+                <button type="button" id="caravan-btn-scout" class="action-button text-xs py-2 font-bold ${Game.state.caps >= 40 ? '' : 'opacity-45'}" ${Game.state.caps >= 40 ? '' : 'disabled'}>SPÄHER-KARTE (40 KK)</button>
+            </div>
+            <div class="text-xs text-yellow-400 font-bold tracking-widest uppercase mb-1">KARAWANEN-SORTIMENT</div>
+            <div class="flex-1 overflow-y-auto custom-scroll space-y-1.5 pr-1 min-h-0">${offersHtml}</div>
+            <button type="button" id="caravan-btn-close" class="action-button w-full mt-3 shrink-0">WEITERZIEHEN</button>
+        `;
+        overlay.appendChild(box);
+
+        box.querySelectorAll('[data-caravan-buy]').forEach(btn => {
+            btn.onclick = () => {
+                if (window.CaravanTrader.buyOffer(Number(btn.dataset.caravanBuy))) this.openCaravanTrader();
+            };
+        });
+        document.getElementById('caravan-btn-junk').onclick = () => {
+            window.CaravanTrader.sellAllJunk();
+            this.openCaravanTrader();
+        };
+        document.getElementById('caravan-btn-tune').onclick = () => {
+            window.CaravanTrader.tuneEquippedWeapon();
+            this.openCaravanTrader();
+        };
+        document.getElementById('caravan-btn-courier').onclick = () => {
+            window.CaravanTrader.sendMaterialsToCamp();
+            this.openCaravanTrader();
+        };
+        document.getElementById('caravan-btn-scout').onclick = () => {
+            const res = window.CaravanTrader.buyScoutIntel();
+            this.openCaravanTrader();
+            if (res && typeof UI.log === 'function') UI.log(`Späher: ${res.length} Orte gemeldet.`, 'text-[#39ff14]');
+        };
+        document.getElementById('caravan-btn-close').onclick = () => { UI.leaveDialog(); };
     },
 
     showWastelandGamble: function(callback) {

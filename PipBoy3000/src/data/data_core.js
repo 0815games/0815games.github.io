@@ -18,47 +18,125 @@ window.GameData.perks = [
 
 // --- QUESTS ---
 window.GameData.questDefs = [
-    // AKT 1
+    // HAUPT-MISSIONEN: AKT 1 (Überleben & Aufbruch)
     { 
-        id: "q_start", title: "Überleben 101", desc: "Das Ödland ist unerbittlich. Zeig den Kakerlaken, wer der Boss ist.", 
+        id: "q_start", title: "Überleben 101", desc: "Das Ödland ist unerbittlich. Zeig den Rad-Kakerlaken vor Vault 101, wer der Boss ist.", 
         type: "kill", target: "radRoach", amount: 3, minLvl: 1, reward: { xp: 50, caps: 25 } 
     },
     { 
-        id: "q_backpack", title: "Der Packesel", desc: "Sammle Material und crafte ein Rucksack-Gestell an der Werkbank.", 
+        id: "q_backpack", title: "Der Packesel", desc: "Sammle Material (5x Schrott, 2x Schrauben) und crafte ein Rucksack-Gestell an der Werkbank in Rusty Springs.", 
         type: "collect", target: "backpack_frame", navTarget: "city", amount: 1, preReq: "q_start", minLvl: 1, reward: { xp: 100, items: [{id:'leather', c:4}] }
     },
     { 
-        id: "q_explore", title: "Licht am Horizont", desc: "Gerüchten zufolge gibt es eine Siedlung namens 'Rusty Springs' bei [3,3].", 
-        type: "visit", target: "3,3", amount: 1, preReq: "q_backpack", minLvl: 1, reward: { xp: 150, caps: 50, items: [{id:'stimpack', c:2}] } 
+        id: "q_explore", title: "Licht am Horizont", desc: "Gerüchten zufolge gibt es eine befestigte Siedlung namens 'Rusty Springs'. Folge deinem Kompass und betritt die Stadt.", 
+        type: "visit", target: "city", navTarget: "city", amount: 1, preReq: "q_backpack", minLvl: 1, reward: { xp: 150, caps: 50, items: [{id:'stimpack', c:2}] } 
     },
-    // AKT 2
+    // AKT 2 (Der Funkmast)
     {
-        id: "q_radio_silence", title: "Funkstille", desc: "Repariere den Funkmast in Rusty Springs. Du brauchst Schrott und Schrauben.",
+        id: "q_radio_silence", title: "Funkstille", desc: "Beschaffe Schrott und Schrauben, um den Frequenz-Chip für den Funkmast in Rusty Springs zu bauen.",
         type: "collect_multi", reqItems: { junk_metal: 5, screws: 3 }, navTarget: "city", preReq: "q_explore", minLvl: 3, reward: { xp: 250, caps: 100, items: [{id:'radio_part', c:1}] }
     },
     {
-        id: "q_ghost_machine", title: "Geist in der Maschine", desc: "Der Funkmast empfängt Signale von Maulwurfsratten. Untersuche das.",
+        id: "q_ghost_machine", title: "Geist in der Maschine", desc: "Der Funkmast empfängt Störsignale aus den Tunneln von Maulwurfsratten. Beseitige die Plage.",
         type: "kill", target: "moleRat", amount: 8, preReq: "q_radio_silence", minLvl: 4, reward: { xp: 400, caps: 150, items: [{id:'fusion_core', c:1}] }
     },
+    // AKT 3 (Tiefen & Nebel)
+    {
+        id: "q_dungeon_dive", title: "In die Tiefe", desc: "Suche einen Supermarkt, eine Höhle, ein Lager, einen Funkturm oder Militärbunker, kämpfe dich bis Ebene 3 vor und plündere die Boss-Truhe.",
+        type: "dungeon_clear", target: "any", amount: 1, preReq: "q_ghost_machine", minLvl: 5, reward: { xp: 500, caps: 250, items: [{id:'super_stimpack', c:2}] }
+    },
+    {
+        id: "q_ghost_signal", title: "Stimmen aus dem Nebel", desc: "Dein Frequenz-Chip fängt ein verzerrtes Notsignal aus der Geisterstadt auf. Folge dem Kompass und betritt das Zentrum der Geisterstadt.",
+        type: "visit", target: "ghostTown", navTarget: "ghostTown", amount: 1, preReq: "q_dungeon_dive", minLvl: 6, reward: { xp: 650, caps: 300, items: [{id:'radaway', c:1}, {id:'stealth_boy', c:1}] }
+    },
+    // AKT 4 (Finale)
+    {
+        id: "q_apex_predator", title: "Der Schrecken des Ödlands", desc: "Eine Todeskralle streift durch die Ruinenstädte und tiefen Dungeons (Ebene 3). Erlege die Bestie und beweise dich als Ödland-Legende.",
+        type: "kill", target: "deathclaw", amount: 1, preReq: "q_ghost_signal", minLvl: 8, reward: { xp: 1200, caps: 600, items: [{id:'nuka_quantum', c:1}, {id:'legendary_part', c:1}] }
+    },
     // NEBENQUESTS
+    {
+        id: "q_camp_builder", title: "Dach über dem Kopf", desc: "Schlage dein Zelt-Lager im freien Ödland auf, um unterwegs zu kochen, Items einzulagern und dich auszuruhen.",
+        type: "camp", target: "deploy", amount: 1, minLvl: 1, reward: { xp: 100, caps: 75, items: [{id:'cooked_roach', c:2}] }
+    },
     { 
-        id: "q_hunter_bloat", title: "Kammerjäger", desc: "Blähfliegen sind eine Plage. Töte 5 Stück.", 
+        id: "q_hunter_bloat", title: "Kammerjäger", desc: "Blähfliegen sind eine Plage im Ödland und Sumpf. Töte 5 Stück.", 
         type: "kill", target: "bloatfly", amount: 5, minLvl: 2, reward: { xp: 150, caps: 75 } 
     },
     { 
-        id: "q_collector_rare", title: "Seltene Funde", desc: "Ein Sammler sucht 3x Klemmbretter für seine Sammlung.", 
+        id: "q_collector_rare", title: "Seltene Funde", desc: "Ein Sammler sucht 3x Klemmbretter für seine Sammlung. Raider und alte Truhen tragen welche bei sich.", 
         type: "collect", target: "clipboard", amount: 3, minLvl: 2, reward: { xp: 120, caps: 200 } 
+    },
+    {
+        id: "q_chef_wasteland", title: "Ödland-Gourmet", desc: "Brate 3 Mahlzeiten am Lagerfeuer deines Zelts, um Strahlung beim Essen zu sparen.",
+        type: "cook", target: "any", amount: 3, minLvl: 2, reward: { xp: 160, caps: 100, items: [{id:'radaway', c:1}] }
+    },
+    {
+        id: "q_raider_bounty", title: "Kopfgeld: Raider", desc: "Raider überfallen Händlerkarawanen. Schalte 5 Raider aus.",
+        type: "kill", target: "raider", amount: 5, minLvl: 3, reward: { xp: 250, caps: 200, items: [{id:'ammo_10mm', c:10}] }
+    },
+    {
+        id: "q_locksmith", title: "Schatzsucher", desc: "Knacke oder hacke 3 verschlossene Truhen im Ödland oder in Dungeons.",
+        type: "minigame", target: "chest", amount: 3, minLvl: 3, reward: { xp: 300, caps: 220, items: [{id:'lockpick', c:3}] }
+    },
+    {
+        id: "q_swamp_cleanup", title: "Sumpf-Plage", desc: "Gepanzerte Mirelurks vermehren sich in den Todes-Sümpfen und im Dschungel. Erlege 4 Stück.",
+        type: "kill", target: "mirelurk", amount: 4, minLvl: 4, reward: { xp: 350, caps: 250, items: [{id:'cooked_lurk', c:2}] }
+    },
+    {
+        id: "q_scorpion_venom", title: "Giftige Beute", desc: "Rad-Skorpione lauern in der Wüste und in Höhlen. Besiege 4 Stück.",
+        type: "kill", target: "radScorpion", amount: 4, minLvl: 5, reward: { xp: 450, caps: 320, items: [{id:'stimpack', c:2}] }
+    },
+    {
+        id: "q_mutant_threat", title: "Grüne Flut", desc: "Schwer bewaffnete Supermutanten halten Stadt-Ruinen und Militärbunker besetzt. Besiege 4 Stück.",
+        type: "kill", target: "superMutant", amount: 4, minLvl: 6, reward: { xp: 600, caps: 450, items: [{id:'super_stimpack', c:1}] }
+    },
+    {
+        id: "q_bear_hunt", title: "König der Berge", desc: "Gefährliche Yao Guai streifen durch Wälder und das Felsengebirge. Erlege 2 Stück.",
+        type: "kill", target: "yaoGuai", amount: 2, minLvl: 7, reward: { xp: 650, caps: 500, items: [{id:'cooked_yao', c:2}] }
+    },
+    {
+        id: "q_supermart_raid", title: "Super-Duper-Plünderer", desc: "Durchsuche einen verfallenen Supermarkt (S), stelle dich den Gegnern in den Regalgängen, erreiche Ebene 3 und öffne die Tresor-Truhe.",
+        type: "dungeon_clear", target: "market", amount: 1, minLvl: 2, reward: { xp: 320, caps: 180, items: [{id:'stimpack', c:2}, {id:'ammo_10mm', c:15}] }
+    },
+    {
+        id: "q_cave_crawler", title: "Schrecken der Tiefe", desc: "Erforsche die dunklen Felstunnel einer Höhle (H), wehre Skorpione und Mirelurks ab und plündere die Boss-Truhe auf Ebene 3.",
+        type: "dungeon_clear", target: "cave", amount: 1, minLvl: 4, reward: { xp: 420, caps: 260, items: [{id:'radaway', c:2}] }
+    },
+    {
+        id: "q_tower_labyrinth", title: "Signal im Labyrinth", desc: "Dringe in das dunkle Wartungs-Labyrinth eines Funkturms (K) ein, finde den Weg durch die Gänge bis Ebene 3 und berge die Boss-Truhe.",
+        type: "dungeon_clear", target: "tower", amount: 1, minLvl: 4, reward: { xp: 480, caps: 300, items: [{id:'stealth_boy', c:1}, {id:'fusion_core', c:1}] }
+    },
+    {
+        id: "q_bunker_breach", title: "Sturm auf den Militärbunker", desc: "Infiltriere einen schwer bewachten Militärbunker (A), schalte die Wachposten aus und räume auf Ebene 3 die Waffenkammer.",
+        type: "dungeon_clear", target: "military", amount: 1, minLvl: 6, reward: { xp: 700, caps: 420, items: [{id:'super_stimpack', c:2}, {id:'titanium', c:2}] }
+    },
+    {
+        id: "q_weapon_mod", title: "Meisterbüchsenmacher", desc: "Rüste eine deiner Waffen an der Werkbank in Rusty Springs (Tab MODDEN) mit einem Waffen-Mod auf.",
+        type: "weapon_mod", target: "any", navTarget: "city", amount: 1, minLvl: 2, reward: { xp: 220, caps: 150, items: [{id:'screws', c:4}, {id:'mod_weighted_grip', c:1}] }
+    },
+    {
+        id: "q_caravan_deal", title: "Geschäfte auf der Straße", desc: "Triff einen fahrenden Karawanen-Händler (N) im Ödland und handle mit ihm oder nutze seine Karawanen-Dienste.",
+        type: "caravan", target: "any", amount: 1, minLvl: 2, reward: { xp: 180, caps: 140, items: [{id:'stimpack', c:1}, {id:'lockpick', c:2}] }
+    },
+    {
+        id: "q_protectron_scrap", title: "Altmetall unter Strom", desc: "Schalte 4 Protectrons in Supermärkten, Funktürmen oder Militärbunkern aus.",
+        type: "kill", target: "protectron", amount: 4, minLvl: 4, reward: { xp: 380, caps: 240, items: [{id:'circuit', c:3}, {id:'mod_scope', c:1}] }
+    },
+    {
+        id: "q_cazador_sting", title: "Stich ins Wespennest", desc: "Erlege 4 giftige Cazadore in Wüste, Dschungel oder Sumpf.",
+        type: "kill", target: "cazador", amount: 4, minLvl: 5, reward: { xp: 450, caps: 260, items: [{id:'radaway', c:2}, {id:'super_stimpack', c:1}] }
     }
 ];
 
 // --- LOCATIONS (NEU FÜR WIKI) ---
 window.GameData.locations = [
     { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose Heilung." },
-    { name: "Rusty Springs", coord: "[3,3]", desc: "Die größte bekannte Siedlung. Hier findest du Händler, einen Arzt und Werkbänke." },
-    { name: "Oasis", coord: "[NW]", desc: "Ein seltsam fruchtbares Gebiet im Nordwesten (Sektoren 0-2). Dichter Wald, aber gefährliche Flora." },
-    { name: "The Pitt", coord: "[SO]", desc: "Eine trostlose Wüste im Südosten (Sektoren 7-9). Hohe Strahlung und gefährliche Raider-Banden." },
-    { name: "Sumpf", coord: "[NO]", desc: "Nebeliges Feuchtgebiet im Nordosten. Heimat der Mirelurks." },
-    { name: "Gebirge", coord: "[SW]", desc: "Felsiges Terrain im Südwesten. Schwer passierbar." }
+    { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, einen Arzt und Werkbänke." },
+    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene Ruinenstadt voller Halluzinationen und unheimlicher Signale." },
+    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte (Regalgänge), Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit sichtbaren Gegnern, Truhen, 3 Ebenen und Zelt-Verbot." },
+    { name: "Wälder & Dschungel", coord: "[BIOM]", desc: "Verstrahlte Wälder und überwucherte Dschungel – Heimat von wilden Hunden, Yao Guai und Mirelurks." },
+    { name: "Die Glühende See & Sümpfe", coord: "[BIOM]", desc: "Stark verstrahlte Wüsten und Todes-Sümpfe mit wandernden RAD-Wolken, Skorpionen und Mirelurks." }
 ];
 
 // --- ITEMS ---
@@ -82,26 +160,7 @@ window.GameData.items = Object.assign(window.GameData.items || {}, {
     clipboard: { name: "Klemmbrett", type: "junk", cost: 10, icon: "📋", desc: "Alte Bürokratie." } // HIER: Das Item für die Quest
 });
 
-// --- MONSTERS ---
-window.GameData.monsters = Object.assign(window.GameData.monsters || {}, {
-    radRoach: { 
-        name: "Rad-Kakerlake", hp: 15, dmg: 3, xp: [10,20], loot: 2, minLvl: 1,
-        drops: [ {id:'junk_metal', c: 0.5}, {id:'rad_meat', c: 0.4} ]
-    },
-    bloatfly: { 
-        name: "Blähfliege", hp: 20, dmg: 4, xp: [15,25], loot: 3, minLvl: 2,
-        drops: [ {id:'plastic', c: 0.3} ]
-    },
-    moleRat: { 
-        name: "Maulwurfsratte", hp: 30, dmg: 6, xp: [20,35], loot: 5, minLvl: 1,
-        drops: [ {id:'rad_meat', c: 0.5}, {id:'leather', c: 0.4} ]
-    },
-    raider: { 
-        name: "Raider", hp: 65, dmg: 14, xp: [60,90], loot: 15, minLvl: 3,
-        // HIER: Raider droppen jetzt Klemmbretter (clipboard) zu 30%
-        drops: [ {id:'ammo', c: 0.6}, {id:'stimpack', c: 0.2}, {id:'junk_metal', c: 0.5}, {id:'clipboard', c: 0.3} ]
-    }
-});
+// Monster-Definitionen folgen in src/data/data_monsters.js.
 
 // --- VISUALS & BIOMES ---
 window.GameData.colors = { 

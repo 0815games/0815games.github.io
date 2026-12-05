@@ -25,7 +25,7 @@ Object.assign(UI, {
             </div>
             
             <div class="flex-1 flex flex-col items-center justify-center gap-5 text-center overflow-y-auto custom-scroll min-h-0">
-                <div class="text-6xl glow-text" aria-hidden="true">⚕️</div>
+                <img src="assets/town-clinic.jpg" alt="Klinik" class="w-24 h-24 object-contain" style="mix-blend-mode: screen;">
                 
                 <div class="pip-subpanel p-4 w-full max-w-md border-2 border-green-700">
                     <div class="text-yellow-400 mb-2 font-bold border-b border-green-800 pb-1 tracking-widest text-sm">PATIENTEN STATUS</div>
@@ -66,10 +66,13 @@ Object.assign(UI, {
         wrapper.className = "pip-window relative";
 
         const header = document.createElement('div');
-        header.className = "pip-header";
+        header.className = "pip-header flex items-center justify-center gap-3";
         header.innerHTML = `
-            <h2 class="pip-title">WERKBANK</h2>
-            <div class="text-xs text-green-500 tracking-widest uppercase">Zustand: Rostig, aber funktional</div>
+            <img src="${tab === 'mod' ? 'assets/town-modbench.jpg' : 'assets/town-workbench.jpg'}" alt="" class="w-11 h-11 object-contain shrink-0" style="mix-blend-mode: screen;">
+            <div>
+                <h2 class="pip-title">${tab === 'mod' ? 'WAFFEN-WERKBANK' : 'WERKBANK'}</h2>
+                <div class="text-xs text-green-500 tracking-widest uppercase">${tab === 'mod' ? 'Waffen-Mods montieren & anpassen' : 'Zustand: Rostig, aber funktional'}</div>
+            </div>
         `;
         wrapper.appendChild(header);
         
@@ -80,8 +83,9 @@ Object.assign(UI, {
         const tabsDiv = document.createElement('div');
         tabsDiv.className = "flex w-full border-b-2 border-green-800 bg-black shrink-0 mb-3";
         tabsDiv.innerHTML = `
-            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-2xl tracking-widest ${getTabClass('create')}" onclick="UI.renderCrafting('create')">HERSTELLEN</button>
-            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-2xl tracking-widest ${getTabClass('scrap')}" onclick="UI.renderCrafting('scrap')">ZERLEGEN</button>
+            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass('create')}" onclick="UI.renderCrafting('create')">HERSTELLEN</button>
+            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass('mod')}" onclick="UI.renderCrafting('mod')">MODDEN</button>
+            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass('scrap')}" onclick="UI.renderCrafting('scrap')">ZERLEGEN</button>
         `;
         wrapper.appendChild(tabsDiv);
 
@@ -149,6 +153,82 @@ Object.assign(UI, {
                 listContent.appendChild(div);
             });
             if(knownCount === 0) listContent.innerHTML = '<div class="text-green-700 italic mt-10 text-center">Keine bekannten Baupläne.</div>';
+        } else if (tab === 'mod') {
+            const modsInInv = [];
+            (Game.state.inventory || []).forEach((item, idx) => {
+                const def = Game.items && Game.items[item.id];
+                if (def && def.type === 'weapon_mod' && item.count > 0) modsInInv.push({ idx, item, def });
+            });
+
+            const weapons = [];
+            const eq = Game.state.equip && Game.state.equip.weapon;
+            if (eq && eq.id && eq.id !== 'fists') weapons.push({ targetType: 'equip', targetIndex: 0, item: eq, equipped: true });
+            (Game.state.inventory || []).forEach((item, idx) => {
+                const def = Game.items && Game.items[item.id];
+                if (def && def.type === 'weapon' && item.id !== 'fists') weapons.push({ targetType: 'inv', targetIndex: idx, item, equipped: false });
+            });
+
+            if (weapons.length === 0) {
+                listContent.innerHTML = '<div class="text-center text-green-700 mt-10 p-4 border border-green-900 bg-[#020a02]">Keine moddbare Waffe ausgerüstet oder im Rucksack (Fäuste sind nicht moddbar).</div>';
+            } else {
+                weapons.forEach(entry => {
+                    const w = entry.item;
+                    const def = Game.items[w.id] || {};
+                    const stats = (typeof Combat !== 'undefined' && Combat.getWeaponStats) ? Combat.getWeaponStats(w) : { dmg: def.baseDmg || 2 };
+                    const wName = (w.props && w.props.name) || w.name || def.name || w.id;
+                    const installed = w.mods && typeof w.mods === 'object' ? Object.entries(w.mods).filter(([, v]) => !!v) : [];
+
+                    const card = document.createElement('div');
+                    card.className = "border-2 border-green-700 bg-[#020d02] p-3 space-y-2";
+
+                    const installedHtml = installed.length === 0
+                        ? '<div class="text-xs text-green-700 italic">Noch keine Mods verbaut (0/3 Slots belegt)</div>'
+                        : installed.map(([slot, mId]) => {
+                            const mDef = Game.items[mId] || { name: mId };
+                            const slotName = (window.WeaponMods && window.WeaponMods.SLOT_LABELS[slot]) || slot;
+                            return `<div class="flex items-center justify-between gap-2 bg-black/60 border border-green-800 px-2 py-1 text-xs">
+                                <span class="text-[#39ff14] font-bold truncate">[${slotName}] ${mDef.name}</span>
+                                <button type="button" class="text-red-400 hover:text-red-300 border border-red-800 px-2 py-0.5 shrink-0 font-bold"
+                                    onclick="window.WeaponMods.removeMod('${entry.targetType}', ${entry.targetIndex}, '${slot}'); UI.renderCrafting('mod');">AUSBAUEN</button>
+                            </div>`;
+                        }).join('');
+
+                    const compatibleMods = modsInInv.filter(m => window.WeaponMods && window.WeaponMods.isCompatible(w, m.def));
+                    const availHtml = compatibleMods.length === 0
+                        ? '<div class="text-xs text-green-800">Keine passenden Mods im Rucksack (im Tab HERSTELLEN fertigen oder bei Karawanen kaufen).</div>'
+                        : compatibleMods.map(m => {
+                            const hasInSlot = w.mods && w.mods[m.def.modSlot];
+                            const fullSlots = !hasInSlot && installed.length >= 3;
+                            const label = hasInSlot ? 'ERSETZEN' : 'EINBAUEN';
+                            return `<div class="flex items-center justify-between gap-2 bg-[#011401] border border-green-700/70 px-2 py-1.5 text-xs">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    ${UI.itemSymbol(m.item.id, 'weapon_mod', 'klein')}
+                                    <div class="min-w-0">
+                                        <div class="text-yellow-300 font-bold truncate">${m.def.name} (x${m.item.count})</div>
+                                        <div class="text-[10px] text-green-400/80 truncate">${m.def.desc}</div>
+                                    </div>
+                                </div>
+                                <button type="button" class="action-button px-2.5 py-1 text-xs font-bold shrink-0" ${fullSlots ? 'disabled' : ''}
+                                    onclick="window.WeaponMods.installMod('${entry.targetType}', ${entry.targetIndex}, ${m.idx}); UI.renderCrafting('mod');">${label}</button>
+                            </div>`;
+                        }).join('');
+
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 border-b border-green-900 pb-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                ${UI.itemSymbol(w.id, 'weapon', 'mittel')}
+                                <div class="min-w-0">
+                                    <div class="font-bold text-lg text-yellow-400 truncate">${wName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ''}</div>
+                                    <div class="text-xs text-green-400 font-mono">DMG: <span class="text-[#39ff14] font-bold">${stats.dmg}</span> | MODS: ${installed.length}/3</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="space-y-1">${installedHtml}</div>
+                        <div class="pt-1 border-t border-green-900/60 space-y-1">${availHtml}</div>
+                    `;
+                    listContent.appendChild(card);
+                });
+            }
         } else {
             // SCRAP LIST
             let scrappables = [];
@@ -254,10 +334,13 @@ Object.assign(UI, {
                 }
             };
 
-            const iconSize = conf.type === 'trader' ? 'text-5xl' : 'text-4xl';
+            const iconSize = conf.type === 'trader' ? 'w-16 h-16' : 'w-14 h-14';
+            const iconHtml = conf.img
+                ? `<img src="${conf.img}" alt="" class="${iconSize} object-contain flex-shrink-0 z-10 relative" style="mix-blend-mode: screen;">`
+                : `<div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>`;
 
             card.innerHTML = `
-                <div class="icon flex-shrink-0 ${iconSize} z-10 relative">${conf.icon}</div>
+                ${iconHtml}
                 <div class="flex flex-col z-10 relative min-w-0 pr-6">
                     <span class="text-2xl font-bold text-yellow-400 group-hover:text-[#39ff14] tracking-wider font-vt323 uppercase transition-colors">${conf.label}</span>
                     <span class="text-xs text-green-400/80 font-mono uppercase tracking-widest mt-1">${conf.sub}</span>
@@ -268,17 +351,17 @@ Object.assign(UI, {
         };
 
         grid.appendChild(createCard({
-            type: 'trader', icon: "🛒", label: "HANDELSPOSTEN", sub: "Waffen • Munition • An- & Verkauf",
+            type: 'trader', img: "assets/town-trader.jpg", label: "HANDELSPOSTEN", sub: "Waffen • Munition • An- & Verkauf",
             onClick: () => { if(UI.renderShop) UI.renderShop(); }
         }));
 
         grid.appendChild(createCard({
-            type: 'clinic', icon: "⚕️", label: "KLINIK", sub: "Dr. Zimmermann",
+            type: 'clinic', img: "assets/town-clinic.jpg", label: "KLINIK", sub: "Dr. Zimmermann",
             onClick: () => { if(UI.renderClinic) UI.renderClinic(); }
         }));
 
         grid.appendChild(createCard({
-            type: 'craft', icon: "🛠️", label: "WERKBANK", sub: "Zerlegen & Bauen",
+            type: 'craft', img: "assets/town-workbench.jpg", label: "WERKBANK", sub: "Zerlegen & Bauen",
             onClick: () => { if(UI.renderCrafting) UI.renderCrafting(); }
         }));
 
@@ -319,9 +402,12 @@ Object.assign(UI, {
         header.className = "pip-header text-left";
         header.innerHTML = `
             <div class="flex justify-between items-end gap-2">
-                <div>
-                    <h2 class="pip-title leading-none">HANDELSPOSTEN</h2>
-                    <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span></div>
+                <div class="flex items-center gap-3 min-w-0">
+                    <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block" style="mix-blend-mode: screen;">
+                    <div class="min-w-0">
+                        <h2 class="pip-title leading-none">HANDELSPOSTEN</h2>
+                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span></div>
+                    </div>
                 </div>
                 <div class="flex gap-2 shrink-0">
                     <div class="pip-subpanel px-2.5 py-1 flex flex-col items-end">
@@ -461,6 +547,7 @@ Object.assign(UI, {
         const categories = {
             'consumable': { title: `${UI.itemTypEmoji('consumable')} MEDIZIN`, items: [] },
             'weapon': { title: `${UI.itemTypEmoji('weapon')} WAFFEN`, items: [] },
+            'weapon_mod': { title: `${UI.itemTypEmoji('weapon_mod')} WAFFEN-MODS`, items: [] },
             'body': { title: `${UI.itemTypEmoji('body')} RÜSTUNG`, items: [] },
             'misc': { title: `${UI.itemTypEmoji('junk')} SONSTIGES`, items: [] }
         };
@@ -507,11 +594,11 @@ Object.assign(UI, {
             // [FIX] Fäuste & Camp Kit können nicht verkauft werden
             if (item.id === 'fists' || item.id === 'camp_kit') return;
 
-            let valMult = item.props && item.props.valMult ? item.props.valMult : 1;
+            let valMult = (item.props && item.props.valMult ? item.props.valMult : 1) + (item.props && item.props.modValBonus ? item.props.modValBonus : 0);
             let sellPrice = Math.floor((def.cost * 0.25) * valMult);
             if(sellPrice < 1) sellPrice = 1;
             const canSell = Game.state.shop.merchantCaps >= sellPrice;
-            const name = item.props ? item.props.name : def.name;
+            const name = (item.props && item.props.name) ? item.props.name : def.name;
 
             const div = document.createElement('div');
             div.className = `shop-item-row flex justify-between items-center mb-2 border-2 ${canSell ? 'border-green-700 bg-[#020d02] hover:bg-[#062106] hover:border-[#39ff14]' : 'border-red-900 bg-[#120404] opacity-55'} h-14 transition-all select-none relative z-10`;

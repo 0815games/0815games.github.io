@@ -19,6 +19,7 @@ window.UI.itemTypEmoji = function(type) {
         case 'legs': return '👖'; case 'feet': return '🥾'; case 'arms': return '🦾';
         case 'back': return '🎒'; case 'consumable': return '💉'; case 'junk': return '⚙️';
         case 'component': return '🔩'; case 'ammo': return '🧨'; case 'blueprint': return '📜';
+        case 'weapon_mod': return '🔧';
         case 'tool': return '⛺'; default: return '📦';
     }
 };

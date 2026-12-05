@@ -208,7 +208,51 @@ Object.assign(window.GameData.items, {
     poison_gland: { name: "Giftdrüse", type: "component", cost: 25, icon: "☠️", desc: "Roh ungenießbar, verarbeitet wertvoll." },
     gunpowder: { name: "Schießpulver", type: "component", cost: 30, icon: "💥", desc: "Grundstoff für Munition." },
     deathclaw_hand: { name: "Todeskrallen-Hand", type: "rare", cost: 400, icon: "🦾", desc: "Kaum zu glauben, dass du das überlebt hast." },
-    titanium: { name: "Titanplatte", type: "rare", cost: 350, icon: "⚙️", desc: "Leicht, hart, begehrt." }
+    titanium: { name: "Titanplatte", type: "rare", cost: 350, icon: "⚙️", desc: "Leicht, hart, begehrt." },
+
+    // --- WAFFEN-MODS ---
+    mod_heavy_barrel: {
+        name: "Mod: Schwerer Lauf", type: "weapon_mod", cost: 140,
+        modSlot: "barrel", modCategory: "ranged",
+        modBonus: { dmgMult: 0.25, valMult: 0.35 },
+        desc: "Schwerer Präzisionslauf für Schusswaffen (+25% Schaden)."
+    },
+    mod_scope: {
+        name: "Mod: Zielfernrohr", type: "weapon_mod", cost: 180,
+        modSlot: "optic", modCategory: "ranged",
+        modBonus: { hitBonus: 18, critBonus: 10, valMult: 0.3 },
+        desc: "Optisches Visier für Schuss- & Energiewaffen (+18% Treffer, +10% Krit)."
+    },
+    mod_ext_mag: {
+        name: "Mod: Effizienz-Magazin", type: "weapon_mod", cost: 200,
+        modSlot: "mag", modCategory: "ranged",
+        modBonus: { dmgMult: 0.10, ammoReduction: 1, valMult: 0.3 },
+        desc: "Spart bis zu 1 Munition pro Schuss und steigert den Schaden um +10%."
+    },
+    mod_receiver_hardened: {
+        name: "Mod: Gehärteter Verschluss", type: "weapon_mod", cost: 260,
+        modSlot: "receiver", modCategory: "ballistic",
+        modBonus: { dmgMult: 0.35, valMult: 0.45 },
+        desc: "Verstärkter Verschluss für ballistische Feuerwaffen (+35% Schaden)."
+    },
+    mod_overcharge_coil: {
+        name: "Mod: Überladene Spule", type: "weapon_mod", cost: 320,
+        modSlot: "coil", modCategory: "energy",
+        modBonus: { dmgMult: 0.40, critBonus: 15, valMult: 0.5 },
+        desc: "Hochleistungsspule für Laser-, Plasma- und Alienwaffen (+40% Schaden, +15% Krit)."
+    },
+    mod_serrated_blade: {
+        name: "Mod: Gezahnte Klinge", type: "weapon_mod", cost: 120,
+        modSlot: "edge", modCategory: "melee",
+        modBonus: { dmgMult: 0.35, critBonus: 10, valMult: 0.35 },
+        desc: "Scharfe Zacken und Dornen für alle Nahkampfwaffen (+35% Schaden, +10% Krit)."
+    },
+    mod_weighted_grip: {
+        name: "Mod: Taktischer Griff", type: "weapon_mod", cost: 160,
+        modSlot: "grip", modCategory: "all",
+        modBonus: { dmgMult: 0.15, hitBonus: 15, valMult: 0.25 },
+        desc: "Ausbalancierter Griff für jede Waffe (+15% Schaden, +15% Trefferchance)."
+    }
 });
 
 if(typeof Game !== 'undefined') Game.items = window.GameData.items;

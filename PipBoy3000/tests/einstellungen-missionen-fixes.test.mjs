@@ -292,3 +292,318 @@ test('Schnelles mehrfaches Klicken beim letzten Schlag vergibt EXP nur einmal', 
     close();
   }
 });
+
+test('Alle Quests sind erreichbar, gültig verknüpft und Belohnungen/Ziele existieren im Spiel', () => {
+  const {window, game, close} = bootGame();
+  try {
+    const defs = Array.from(game.questDefs || []);
+    assert.ok(defs.length >= 17, `Erwartet ausgebaute Questliste (>=17), erhalten ${defs.length}`);
+
+    const ids = new Set(defs.map(d => d.id));
+    for (const q of defs) {
+      if (q.preReq) assert.ok(ids.has(q.preReq), `preReq ${q.preReq} von ${q.id} fehlt`);
+      if (q.type === 'kill') assert.ok(game.monsters[q.target], `Monster ${q.target} von ${q.id} fehlt`);
+      if (q.type === 'collect') assert.ok(game.items[q.target], `Item ${q.target} von ${q.id} fehlt`);
+      if (q.type === 'collect_multi') {
+        assert.ok(q.reqItems && Object.keys(q.reqItems).length > 0, `${q.id} braucht reqItems`);
+        for (const itemId of Object.keys(q.reqItems)) {
+          assert.ok(game.items[itemId], `Item ${itemId} in ${q.id}.reqItems fehlt`);
+        }
+      }
+      if (q.navTarget) {
+        const ziel = window.Navigation.zielAusQuest(q.id);
+        assert.ok(ziel && Number.isFinite(ziel.x) && Number.isFinite(ziel.y), `navTarget für ${q.id} nicht auflösbar`);
+      }
+      for (const rew of (q.reward?.items || [])) {
+        assert.ok(game.items[rew.id], `Belohnungs-Item ${rew.id} in ${q.id} fehlt`);
+      }
+    }
+
+    // Raider droppt Klemmbretter -> q_collector_rare ist machbar
+    assert.ok((game.monsters.raider?.drops || []).some(d => d.id === 'clipboard'), 'Raider muss clipboard droppen');
+    assert.ok(game.monsters.mirelurk && game.monsters.yaoGuai, 'Mirelurk und Yao Guai müssen definiert sein');
+
+    // q_explore zeigt dynamisch auf WorldGen.locations.city
+    window.WorldGen.locations.city = {x: 7, y: 2};
+    assert.deepEqual({...window.Navigation.zielAusQuest('q_explore')}, {x: 7, y: 2});
+  } finally {
+    close();
+  }
+});
+
+test('Neue Quest-Trigger (Camping, Kochen, Dungeon-Abschluss, Geisterstadt, Vorbestand) schließen sauber ab', () => {
+  const {window, game, ui, close} = bootGame();
+  try {
+    ui.switchView = () => Promise.resolve();
+    ui.showQuestComplete = () => {};
+    ui.showDungeonVictory = () => {};
+    ui.log = () => {};
+
+    // 1. Camping-Quest
+    game.renderStaticMap = () => {};
+    game.drawMap = () => {};
+    game.state.lvl = 6;
+    game.state.zone = 'Ödland (1,1)';
+    game.state.inventory = [
+      {id: 'camp_kit', count: 1},
+      {id: 'meat_roach', count: 3},
+      {id: 'clipboard', count: 3}
+    ];
+    game.checkNewQuests();
+    assert.ok(game.state.completedQuests.includes('q_collector_rare'), 'Bereits gesammelte Klemmbretter schließen q_collector_rare sofort ab');
+
+    assert.ok(game.state.activeQuests.some(q => q.id === 'q_camp_builder'));
+    game.deployCamp(0, true);
+    assert.ok(game.state.completedQuests.includes('q_camp_builder'), 'Zelt aufschlagen muss q_camp_builder abschließen');
+
+    // 2. Koch-Quest
+    assert.ok(game.state.activeQuests.some(q => q.id === 'q_chef_wasteland'));
+    for (let i = 0; i < 3; i++) game.craftItem('cook_roach');
+    assert.ok(game.state.completedQuests.includes('q_chef_wasteland'), '3x Kochen muss q_chef_wasteland abschließen');
+
+    // 3. Dungeon-Ebene-3-Abschluss + Geisterstadt
+    game.state.completedQuests.push('q_start', 'q_backpack', 'q_explore', 'q_radio_silence', 'q_ghost_machine');
+    game.checkNewQuests();
+    assert.ok(game.state.activeQuests.some(q => q.id === 'q_dungeon_dive'), 'q_dungeon_dive muss nach q_ghost_machine starten');
+
+    game.state.dungeonLevel = 3;
+    game.state.dungeonType = 'market';
+    game.state.currentMap = Array.from({length: 50}, () => Array(50).fill('.'));
+    game.forceOpenChest(5, 5);
+    assert.ok(game.state.completedQuests.includes('q_dungeon_dive'), 'Boss-Truhe in Ebene 3 muss q_dungeon_dive abschließen');
+    assert.ok(game.state.activeQuests.some(q => q.id === 'q_ghost_signal'), 'q_ghost_signal muss danach starten');
+
+    game.state.lvl = 8;
+    game.state.inDialog = false;
+    game.state.view = 'map';
+    game.state.player = {x: 24, y: 21};
+    game.state.currentMap[21][25] = 'G';
+    game.move(1, 0);
+    assert.ok(game.state.completedQuests.includes('q_ghost_signal'), 'Betreten von G muss q_ghost_signal abschließen');
+    assert.ok(game.state.activeQuests.some(q => q.id === 'q_apex_predator'), 'q_apex_predator muss als Finale starten');
+  } finally {
+    close();
+  }
+});
+
+test('Fallout-Dungeons (Supermarkt, Labyrinth-Funkturm, Höhle, Bunker, Raider) haben begehbare Wege, sichtbare Gegner und lösen Quests', () => {
+  const { window, close } = bootGame();
+  try {
+    const game = window.Game;
+    const wg = window.WorldGen;
+    game.renderStaticMap = () => {};
+    game.drawMap = () => {};
+
+    // Alle 5 Dungeon-Typen auf Ebene 1, 2 und 3 prüfen (BFS-Erreichbarkeit + sichtbare Gegner)
+    for (const type of ['market', 'tower', 'cave', 'military', 'raider']) {
+      for (const lvl of [1, 2, 3]) {
+        const d = wg.generateDungeonLayout(50, 50, type, lvl, 1000 + lvl * 77);
+        const { map, startX, startY } = d;
+        assert.equal(map[49][startX], 'E', `${type} Lvl ${lvl} hat Ausgang E`);
+        assert.notEqual(map[startY][startX], '#', `${type} Lvl ${lvl} Startfeld frei`);
+
+        const seen = new Set([`${startX},${startY}`]);
+        const queue = [[startX, startY]];
+        let goalCount = 0;
+        let monsterCount = 0;
+        let exitReachable = false;
+        for (let i = 0; i < queue.length; i++) {
+          const [cx, cy] = queue[i];
+          const ch = map[cy][cx];
+          if (lvl < 3 && ch === 'v') goalCount++;
+          if (lvl === 3 && ch === 'X') goalCount++;
+          if (ch === 'M') monsterCount++;
+          if (ch === 'E') exitReachable = true;
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = cx + dx, ny = cy + dy, k = `${nx},${ny}`;
+            if (nx >= 0 && nx < 50 && ny >= 0 && ny < 50 && !seen.has(k) && map[ny][nx] !== '#' && map[ny][nx] !== '^') {
+              seen.add(k);
+              queue.push([nx, ny]);
+            }
+          }
+        }
+        assert.equal(goalCount, 1, `${type} Lvl ${lvl} hat genau 1 erreichbares Hauptziel`);
+        assert.ok(monsterCount >= 4, `${type} Lvl ${lvl} hat mindestens 4 erreichbare Gegner (M), gefunden: ${monsterCount}`);
+        assert.ok(exitReachable, `${type} Lvl ${lvl} hat erreichbaren Ausgang E`);
+      }
+    }
+
+    // Betreten eines M-Tiles löst Kampf aus & setzt enemy.id; E verlässt den Dungeon
+    let combatTriggered = null;
+    window.Combat = {
+      ...(window.Combat || {}),
+      start: (enemy) => { combatTriggered = enemy; }
+    };
+    game.enterDungeon('market', 1);
+    assert.ok(game.state.zone.includes('Supermarkt'), 'Supermarkt-Zone gesetzt');
+    const mx = 25, my = 46;
+    game.state.currentMap[my][mx] = 'M';
+    game.state.player = { x: 25, y: 47 };
+    game.state.inDialog = false;
+    game.state.view = 'map';
+    game.move(0, -1);
+    assert.ok(combatTriggered && combatTriggered.id, 'Betreten von M muss Kampf mit gültiger enemy.id starten');
+    assert.equal(game.state.currentMap[my][mx], '.', 'Besiegbares M-Tile wird beim Betreten geräumt');
+
+    // Ausgang E verlässt den Dungeon
+    game.state.player = { x: 25, y: 48 };
+    game.state.currentMap[49][25] = 'E';
+    game.move(0, 1);
+    assert.equal(game.state.dungeonLevel, 0, 'Betreten von E muss Dungeon verlassen');
+
+    // Neue Dungeon-Quests schließen bei passendem Dungeon-Typ auf Ebene 3 ab
+    game.state.lvl = 6;
+    game.state.completedQuests = [];
+    game.state.activeQuests = [];
+    game.checkNewQuests();
+    for (const [qId, dType] of [['q_supermart_raid', 'market'], ['q_cave_crawler', 'cave'], ['q_tower_labyrinth', 'tower'], ['q_bunker_breach', 'military']]) {
+      assert.ok(game.state.activeQuests.some(q => q.id === qId), `${qId} muss ab Level 6 aktiv sein`);
+      game.state.dungeonLevel = 3;
+      game.state.dungeonType = dType;
+      game.state.currentMap = Array.from({length: 50}, () => Array(50).fill('.'));
+      game.forceOpenChest(5, 5);
+      assert.ok(game.state.completedQuests.includes(qId), `${qId} muss auf Ebene 3 in ${dType} abschließen`);
+    }
+  } finally {
+    close();
+  }
+});
+
+test('Zelt ist in Dungeons und POI-Sektoren verboten; alle neuen Monster-, Stadt-, Camp- & Szenen-Artworks existieren', () => {
+  const { window, close } = bootGame();
+  try {
+    const document = window.document;
+    const game = window.Game;
+    game.state.inventory = [{ id: 'camp_kit', count: 1 }];
+    game.state.camp = null;
+
+    // 1. Verbot im Dungeon
+    game.state.dungeonLevel = 1;
+    game.state.zone = 'Supermarkt (Ebene 1)';
+    game.state.currentMap = Array.from({length: 50}, () => Array(50).fill('.'));
+    game.deployCamp(0, true);
+    assert.equal(game.state.camp, null, 'Zelt darf im Dungeon nicht aufgebaut werden');
+
+    // 2. Verbot in jedem POI-Sektor (z. B. Supermarkt S, Funkturm K, Vault V, Stadt C, Geisterstadt G)
+    game.state.dungeonLevel = 0;
+    game.state.sector = { x: 1, y: 1 };
+    game.state.zone = 'Ödland (1,1)';
+    for (const poiTile of ['S', 'H', 'A', 'R', 'K', 'V', 'C', 'G']) {
+      game.state.currentMap = Array.from({length: 50}, () => Array(50).fill('.'));
+      game.state.currentMap[15][15] = poiTile;
+      game.deployCamp(0, true);
+      assert.equal(game.state.camp, null, `Zelt darf in Sektor mit POI '${poiTile}' nicht aufgebaut werden`);
+    }
+
+    // UI-Button in POI-Sektor ausgeblendet
+    const btnCamp = document.getElementById('btn-camp-overlay');
+    if (btnCamp) {
+      window.UI.update();
+      assert.ok(btnCamp.classList.contains('hidden'), 'Camp-BAUEN-Button muss in POI-Sektoren versteckt sein');
+    }
+
+    // 3. Erlaubt im freien Ödland-Sektor ohne POI
+    game.state.currentMap = Array.from({length: 50}, () => Array(50).fill('.'));
+    game.deployCamp(0, true);
+    assert.ok(game.state.camp, 'Zelt muss im freien Ödland ohne POI aufgebaut werden können');
+
+    // 4. Alle 11 Monster + Stadt-/Camp-/Szenen-Artworks sind als echte Dateien vorhanden
+    for (const id of Object.keys(game.monsters)) {
+      const p = join(ROOT, 'assets', 'monsters', `${id}.jpg`);
+      assert.ok(existsSync(p), `Monster-Artwork fehlt: ${p}`);
+      assert.equal(window.UI.monsterArtworkPath({ id, name: game.monsters[id].name }), `assets/monsters/${id}.jpg`);
+    }
+    for (const asset of [
+      'town-trader.jpg', 'town-clinic.jpg', 'town-workbench.jpg', 'town-modbench.jpg',
+      'camp-sleep.jpg', 'camp-cook.jpg', 'camp-pack.jpg', 'lagertruhe.png',
+      'ghost-town.jpg', 'dungeon-supermarket.jpg', 'dungeon-bunker.jpg', 'caravan-trader.jpg'
+    ]) {
+      assert.ok(existsSync(join(ROOT, 'assets', asset)), `Artwork fehlt: assets/${asset}`);
+    }
+  } finally {
+    close();
+  }
+});
+
+test('8 neue Monster, Waffen-Modding-System und Fahrender Karawanen-Händler funktionieren Ende-zu-Ende', () => {
+  const { window, close } = bootGame();
+  try {
+    const game = window.Game;
+    const mods = window.WeaponMods;
+    const caravan = window.CaravanTrader;
+
+    // 1. Alle 19 Monster haben Definition + Artwork
+    assert.equal(Object.keys(game.monsters).length, 19, '19 Monster (11 bestehende + 8 neue) im Katalog');
+    for (const id of ['gecko', 'protectron', 'cazador', 'nightstalker', 'gulper', 'centaur', 'gunner', 'sentryBot']) {
+      assert.ok(game.monsters[id], `Monster ${id} existiert`);
+      assert.equal(window.UI.monsterArtworkPath({ id, name: game.monsters[id].name }), `assets/monsters/${id}.jpg`);
+    }
+
+    // 2. Waffen-Modding: kompatible Mods einbauen, Schaden/Treffer steigern, Quest lösen, Ausbauen
+    game.state.lvl = 5;
+    game.state.caps = 500;
+    game.state.equip.weapon = { id: 'pistol_10mm', name: '10mm Pistole', type: 'weapon', baseDmg: 12, ammoType: 'ammo_10mm', ammoCost: 1 };
+    game.state.inventory = [
+      { id: 'mod_heavy_barrel', count: 1 },
+      { id: 'mod_scope', count: 1 },
+      { id: 'mod_serrated_blade', count: 1 },
+      { id: 'junk_metal', count: 5 }
+    ];
+    game.checkNewQuests();
+    assert.ok(game.state.activeQuests.some(q => q.id === 'q_weapon_mod'), 'Waffen-Mod-Quest startet ab Lvl 2');
+
+    // Nahkampf-Mod auf Pistole abgelehnt
+    assert.equal(mods.installMod('equip', 0, 2), false, 'Nahkampf-Mod darf nicht auf Pistole passen');
+    // Schwerer Lauf (+25% DMG) + Zielfernrohr (+18% HIT) einbauen
+    assert.equal(mods.installMod('equip', 0, 0), true, 'Schwerer Lauf auf 10mm Pistole eingebaut');
+    assert.equal(mods.installMod('equip', 0, 0), true, 'Zielfernrohr auf 10mm Pistole eingebaut');
+    assert.ok(game.state.completedQuests.includes('q_weapon_mod'), 'Mod-Einbau schließt q_weapon_mod ab');
+
+    const moddedStats = window.Combat.getWeaponStats(game.state.equip.weapon);
+    assert.equal(moddedStats.dmg, 15, '12 * 1.25 = 15 Schaden nach Schwerem Lauf');
+    assert.ok(window.Combat.calculateHitChance(1) >= 93, 'Zielfernrohr erhöht Trefferchance');
+
+    // Mod-Tab in der Werkbank rendert sauber
+    if (!window.document.getElementById('view-container')) {
+      const vc = window.document.createElement('div');
+      vc.id = 'view-container';
+      window.document.body.appendChild(vc);
+    }
+    window.UI.renderCrafting('mod');
+    const html = window.document.getElementById('view-container').innerHTML;
+    assert.ok(html.includes('WAFFEN-WERKBANK') && html.includes('MODDEN'), 'Modden-Tab wird gerendert');
+
+    // Ausbauen gibt Mod zurück ins Inventar
+    assert.equal(mods.removeMod('equip', 0, 'barrel'), true, 'Mod ausbauen erfolgreich');
+    assert.ok(game.state.inventory.some(i => i.id === 'mod_heavy_barrel'), 'Ausgebauter Mod liegt wieder im Rucksack');
+
+    // 3. Fahrender Karawanen-Händler ('N') auf Map + Spezialfunktionen
+    const mapWithCaravan = window.WorldGen.createSector(50, 50, 2, 2);
+    const hasCaravan = mapWithCaravan.some(row => row.includes('N'));
+    assert.ok(hasCaravan || window.WorldGen.placeCaravanTrader(mapWithCaravan, 3, 3, ['N']) !== null, 'Fahrender Händler spawnt in Sektoren');
+
+    game.state.sector = { x: 2, y: 2 };
+    game.state.zone = 'Ödland (2,2)';
+    game.state.dungeonLevel = 0;
+    game.state.currentMap = Array.from({ length: 50 }, () => Array(50).fill('.'));
+    game.state.currentMap[25][26] = 'N';
+    game.state.player = { x: 25, y: 25 };
+    game.state.inDialog = false;
+    game.state.view = 'map';
+    game.move(1, 0);
+    assert.ok(game.state.completedQuests.includes('q_caravan_deal'), 'Begegnung mit N schließt q_caravan_deal ab');
+    assert.equal(game.state.inDialog, true, 'Karawanen-Händler-Dialog öffnet sich');
+
+    const junkSale = caravan.sellAllJunk();
+    assert.equal(junkSale.count, 5, 'Schrott-Ankauf verkauft alle 5 Schrottteile');
+    assert.ok(junkSale.caps > 0, 'Schrott-Ankauf zahlt Kronkorken');
+    assert.equal(caravan.tuneEquippedWeapon(), true, 'Karawanen-Feldjustierung aufgerüstet');
+    assert.ok(game.state.equip.weapon.props.caravanTuned, 'caravanTuned Flag gesetzt');
+    const scoutRes = caravan.buyScoutIntel();
+    assert.ok(Array.isArray(scoutRes) && scoutRes.length > 0, 'Späher-Karte meldet POIs/Stadt');
+  } finally {
+    close();
+  }
+});
+
+

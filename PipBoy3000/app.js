@@ -14,11 +14,11 @@
     { id: "slugger", name: "Schläger", desc: "+10% Schaden im Nahkampf pro Stufe.", icon: "🏏", max: 5 }
   ];
   window.GameData.questDefs = [
-    // AKT 1
+    // HAUPT-MISSIONEN: AKT 1 (Überleben & Aufbruch)
     {
       id: "q_start",
       title: "Überleben 101",
-      desc: "Das Ödland ist unerbittlich. Zeig den Kakerlaken, wer der Boss ist.",
+      desc: "Das Ödland ist unerbittlich. Zeig den Rad-Kakerlaken vor Vault 101, wer der Boss ist.",
       type: "kill",
       target: "radRoach",
       amount: 3,
@@ -28,7 +28,7 @@
     {
       id: "q_backpack",
       title: "Der Packesel",
-      desc: "Sammle Material und crafte ein Rucksack-Gestell an der Werkbank.",
+      desc: "Sammle Material (5x Schrott, 2x Schrauben) und crafte ein Rucksack-Gestell an der Werkbank in Rusty Springs.",
       type: "collect",
       target: "backpack_frame",
       navTarget: "city",
@@ -40,19 +40,20 @@
     {
       id: "q_explore",
       title: "Licht am Horizont",
-      desc: "Gerüchten zufolge gibt es eine Siedlung namens 'Rusty Springs' bei [3,3].",
+      desc: "Gerüchten zufolge gibt es eine befestigte Siedlung namens 'Rusty Springs'. Folge deinem Kompass und betritt die Stadt.",
       type: "visit",
-      target: "3,3",
+      target: "city",
+      navTarget: "city",
       amount: 1,
       preReq: "q_backpack",
       minLvl: 1,
       reward: { xp: 150, caps: 50, items: [{ id: "stimpack", c: 2 }] }
     },
-    // AKT 2
+    // AKT 2 (Der Funkmast)
     {
       id: "q_radio_silence",
       title: "Funkstille",
-      desc: "Repariere den Funkmast in Rusty Springs. Du brauchst Schrott und Schrauben.",
+      desc: "Beschaffe Schrott und Schrauben, um den Frequenz-Chip für den Funkmast in Rusty Springs zu bauen.",
       type: "collect_multi",
       reqItems: { junk_metal: 5, screws: 3 },
       navTarget: "city",
@@ -63,7 +64,7 @@
     {
       id: "q_ghost_machine",
       title: "Geist in der Maschine",
-      desc: "Der Funkmast empfängt Signale von Maulwurfsratten. Untersuche das.",
+      desc: "Der Funkmast empfängt Störsignale aus den Tunneln von Maulwurfsratten. Beseitige die Plage.",
       type: "kill",
       target: "moleRat",
       amount: 8,
@@ -71,11 +72,57 @@
       minLvl: 4,
       reward: { xp: 400, caps: 150, items: [{ id: "fusion_core", c: 1 }] }
     },
+    // AKT 3 (Tiefen & Nebel)
+    {
+      id: "q_dungeon_dive",
+      title: "In die Tiefe",
+      desc: "Suche einen Supermarkt, eine Höhle, ein Lager, einen Funkturm oder Militärbunker, kämpfe dich bis Ebene 3 vor und plündere die Boss-Truhe.",
+      type: "dungeon_clear",
+      target: "any",
+      amount: 1,
+      preReq: "q_ghost_machine",
+      minLvl: 5,
+      reward: { xp: 500, caps: 250, items: [{ id: "super_stimpack", c: 2 }] }
+    },
+    {
+      id: "q_ghost_signal",
+      title: "Stimmen aus dem Nebel",
+      desc: "Dein Frequenz-Chip fängt ein verzerrtes Notsignal aus der Geisterstadt auf. Folge dem Kompass und betritt das Zentrum der Geisterstadt.",
+      type: "visit",
+      target: "ghostTown",
+      navTarget: "ghostTown",
+      amount: 1,
+      preReq: "q_dungeon_dive",
+      minLvl: 6,
+      reward: { xp: 650, caps: 300, items: [{ id: "radaway", c: 1 }, { id: "stealth_boy", c: 1 }] }
+    },
+    // AKT 4 (Finale)
+    {
+      id: "q_apex_predator",
+      title: "Der Schrecken des Ödlands",
+      desc: "Eine Todeskralle streift durch die Ruinenstädte und tiefen Dungeons (Ebene 3). Erlege die Bestie und beweise dich als Ödland-Legende.",
+      type: "kill",
+      target: "deathclaw",
+      amount: 1,
+      preReq: "q_ghost_signal",
+      minLvl: 8,
+      reward: { xp: 1200, caps: 600, items: [{ id: "nuka_quantum", c: 1 }, { id: "legendary_part", c: 1 }] }
+    },
     // NEBENQUESTS
+    {
+      id: "q_camp_builder",
+      title: "Dach über dem Kopf",
+      desc: "Schlage dein Zelt-Lager im freien Ödland auf, um unterwegs zu kochen, Items einzulagern und dich auszuruhen.",
+      type: "camp",
+      target: "deploy",
+      amount: 1,
+      minLvl: 1,
+      reward: { xp: 100, caps: 75, items: [{ id: "cooked_roach", c: 2 }] }
+    },
     {
       id: "q_hunter_bloat",
       title: "Kammerjäger",
-      desc: "Blähfliegen sind eine Plage. Töte 5 Stück.",
+      desc: "Blähfliegen sind eine Plage im Ödland und Sumpf. Töte 5 Stück.",
       type: "kill",
       target: "bloatfly",
       amount: 5,
@@ -85,21 +132,172 @@
     {
       id: "q_collector_rare",
       title: "Seltene Funde",
-      desc: "Ein Sammler sucht 3x Klemmbretter für seine Sammlung.",
+      desc: "Ein Sammler sucht 3x Klemmbretter für seine Sammlung. Raider und alte Truhen tragen welche bei sich.",
       type: "collect",
       target: "clipboard",
       amount: 3,
       minLvl: 2,
       reward: { xp: 120, caps: 200 }
+    },
+    {
+      id: "q_chef_wasteland",
+      title: "Ödland-Gourmet",
+      desc: "Brate 3 Mahlzeiten am Lagerfeuer deines Zelts, um Strahlung beim Essen zu sparen.",
+      type: "cook",
+      target: "any",
+      amount: 3,
+      minLvl: 2,
+      reward: { xp: 160, caps: 100, items: [{ id: "radaway", c: 1 }] }
+    },
+    {
+      id: "q_raider_bounty",
+      title: "Kopfgeld: Raider",
+      desc: "Raider überfallen Händlerkarawanen. Schalte 5 Raider aus.",
+      type: "kill",
+      target: "raider",
+      amount: 5,
+      minLvl: 3,
+      reward: { xp: 250, caps: 200, items: [{ id: "ammo_10mm", c: 10 }] }
+    },
+    {
+      id: "q_locksmith",
+      title: "Schatzsucher",
+      desc: "Knacke oder hacke 3 verschlossene Truhen im Ödland oder in Dungeons.",
+      type: "minigame",
+      target: "chest",
+      amount: 3,
+      minLvl: 3,
+      reward: { xp: 300, caps: 220, items: [{ id: "lockpick", c: 3 }] }
+    },
+    {
+      id: "q_swamp_cleanup",
+      title: "Sumpf-Plage",
+      desc: "Gepanzerte Mirelurks vermehren sich in den Todes-Sümpfen und im Dschungel. Erlege 4 Stück.",
+      type: "kill",
+      target: "mirelurk",
+      amount: 4,
+      minLvl: 4,
+      reward: { xp: 350, caps: 250, items: [{ id: "cooked_lurk", c: 2 }] }
+    },
+    {
+      id: "q_scorpion_venom",
+      title: "Giftige Beute",
+      desc: "Rad-Skorpione lauern in der Wüste und in Höhlen. Besiege 4 Stück.",
+      type: "kill",
+      target: "radScorpion",
+      amount: 4,
+      minLvl: 5,
+      reward: { xp: 450, caps: 320, items: [{ id: "stimpack", c: 2 }] }
+    },
+    {
+      id: "q_mutant_threat",
+      title: "Grüne Flut",
+      desc: "Schwer bewaffnete Supermutanten halten Stadt-Ruinen und Militärbunker besetzt. Besiege 4 Stück.",
+      type: "kill",
+      target: "superMutant",
+      amount: 4,
+      minLvl: 6,
+      reward: { xp: 600, caps: 450, items: [{ id: "super_stimpack", c: 1 }] }
+    },
+    {
+      id: "q_bear_hunt",
+      title: "König der Berge",
+      desc: "Gefährliche Yao Guai streifen durch Wälder und das Felsengebirge. Erlege 2 Stück.",
+      type: "kill",
+      target: "yaoGuai",
+      amount: 2,
+      minLvl: 7,
+      reward: { xp: 650, caps: 500, items: [{ id: "cooked_yao", c: 2 }] }
+    },
+    {
+      id: "q_supermart_raid",
+      title: "Super-Duper-Plünderer",
+      desc: "Durchsuche einen verfallenen Supermarkt (S), stelle dich den Gegnern in den Regalgängen, erreiche Ebene 3 und öffne die Tresor-Truhe.",
+      type: "dungeon_clear",
+      target: "market",
+      amount: 1,
+      minLvl: 2,
+      reward: { xp: 320, caps: 180, items: [{ id: "stimpack", c: 2 }, { id: "ammo_10mm", c: 15 }] }
+    },
+    {
+      id: "q_cave_crawler",
+      title: "Schrecken der Tiefe",
+      desc: "Erforsche die dunklen Felstunnel einer Höhle (H), wehre Skorpione und Mirelurks ab und plündere die Boss-Truhe auf Ebene 3.",
+      type: "dungeon_clear",
+      target: "cave",
+      amount: 1,
+      minLvl: 4,
+      reward: { xp: 420, caps: 260, items: [{ id: "radaway", c: 2 }] }
+    },
+    {
+      id: "q_tower_labyrinth",
+      title: "Signal im Labyrinth",
+      desc: "Dringe in das dunkle Wartungs-Labyrinth eines Funkturms (K) ein, finde den Weg durch die Gänge bis Ebene 3 und berge die Boss-Truhe.",
+      type: "dungeon_clear",
+      target: "tower",
+      amount: 1,
+      minLvl: 4,
+      reward: { xp: 480, caps: 300, items: [{ id: "stealth_boy", c: 1 }, { id: "fusion_core", c: 1 }] }
+    },
+    {
+      id: "q_bunker_breach",
+      title: "Sturm auf den Militärbunker",
+      desc: "Infiltriere einen schwer bewachten Militärbunker (A), schalte die Wachposten aus und räume auf Ebene 3 die Waffenkammer.",
+      type: "dungeon_clear",
+      target: "military",
+      amount: 1,
+      minLvl: 6,
+      reward: { xp: 700, caps: 420, items: [{ id: "super_stimpack", c: 2 }, { id: "titanium", c: 2 }] }
+    },
+    {
+      id: "q_weapon_mod",
+      title: "Meisterbüchsenmacher",
+      desc: "Rüste eine deiner Waffen an der Werkbank in Rusty Springs (Tab MODDEN) mit einem Waffen-Mod auf.",
+      type: "weapon_mod",
+      target: "any",
+      navTarget: "city",
+      amount: 1,
+      minLvl: 2,
+      reward: { xp: 220, caps: 150, items: [{ id: "screws", c: 4 }, { id: "mod_weighted_grip", c: 1 }] }
+    },
+    {
+      id: "q_caravan_deal",
+      title: "Geschäfte auf der Straße",
+      desc: "Triff einen fahrenden Karawanen-Händler (N) im Ödland und handle mit ihm oder nutze seine Karawanen-Dienste.",
+      type: "caravan",
+      target: "any",
+      amount: 1,
+      minLvl: 2,
+      reward: { xp: 180, caps: 140, items: [{ id: "stimpack", c: 1 }, { id: "lockpick", c: 2 }] }
+    },
+    {
+      id: "q_protectron_scrap",
+      title: "Altmetall unter Strom",
+      desc: "Schalte 4 Protectrons in Supermärkten, Funktürmen oder Militärbunkern aus.",
+      type: "kill",
+      target: "protectron",
+      amount: 4,
+      minLvl: 4,
+      reward: { xp: 380, caps: 240, items: [{ id: "circuit", c: 3 }, { id: "mod_scope", c: 1 }] }
+    },
+    {
+      id: "q_cazador_sting",
+      title: "Stich ins Wespennest",
+      desc: "Erlege 4 giftige Cazadore in Wüste, Dschungel oder Sumpf.",
+      type: "kill",
+      target: "cazador",
+      amount: 4,
+      minLvl: 5,
+      reward: { xp: 450, caps: 260, items: [{ id: "radaway", c: 2 }, { id: "super_stimpack", c: 1 }] }
     }
   ];
   window.GameData.locations = [
     { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose Heilung." },
-    { name: "Rusty Springs", coord: "[3,3]", desc: "Die größte bekannte Siedlung. Hier findest du Händler, einen Arzt und Werkbänke." },
-    { name: "Oasis", coord: "[NW]", desc: "Ein seltsam fruchtbares Gebiet im Nordwesten (Sektoren 0-2). Dichter Wald, aber gefährliche Flora." },
-    { name: "The Pitt", coord: "[SO]", desc: "Eine trostlose Wüste im Südosten (Sektoren 7-9). Hohe Strahlung und gefährliche Raider-Banden." },
-    { name: "Sumpf", coord: "[NO]", desc: "Nebeliges Feuchtgebiet im Nordosten. Heimat der Mirelurks." },
-    { name: "Gebirge", coord: "[SW]", desc: "Felsiges Terrain im Südwesten. Schwer passierbar." }
+    { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, einen Arzt und Werkbänke." },
+    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene Ruinenstadt voller Halluzinationen und unheimlicher Signale." },
+    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte (Regalgänge), Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit sichtbaren Gegnern, Truhen, 3 Ebenen und Zelt-Verbot." },
+    { name: "Wälder & Dschungel", coord: "[BIOM]", desc: "Verstrahlte Wälder und überwucherte Dschungel – Heimat von wilden Hunden, Yao Guai und Mirelurks." },
+    { name: "Die Glühende See & Sümpfe", coord: "[BIOM]", desc: "Stark verstrahlte Wüsten und Todes-Sümpfe mit wandernden RAD-Wolken, Skorpionen und Mirelurks." }
   ];
   window.GameData.items = Object.assign(window.GameData.items || {}, {
     junk_metal: { name: "Schrottmetall", type: "junk", cost: 5, icon: "⚙️", desc: "Verrostet, aber brauchbar." },
@@ -118,45 +316,6 @@
     wrench: { name: "Schraubenschlüssel", type: "junk", cost: 15, icon: "🔧", desc: "Ein schweres Werkzeug." },
     clipboard: { name: "Klemmbrett", type: "junk", cost: 10, icon: "📋", desc: "Alte Bürokratie." }
     // HIER: Das Item für die Quest
-  });
-  window.GameData.monsters = Object.assign(window.GameData.monsters || {}, {
-    radRoach: {
-      name: "Rad-Kakerlake",
-      hp: 15,
-      dmg: 3,
-      xp: [10, 20],
-      loot: 2,
-      minLvl: 1,
-      drops: [{ id: "junk_metal", c: 0.5 }, { id: "rad_meat", c: 0.4 }]
-    },
-    bloatfly: {
-      name: "Blähfliege",
-      hp: 20,
-      dmg: 4,
-      xp: [15, 25],
-      loot: 3,
-      minLvl: 2,
-      drops: [{ id: "plastic", c: 0.3 }]
-    },
-    moleRat: {
-      name: "Maulwurfsratte",
-      hp: 30,
-      dmg: 6,
-      xp: [20, 35],
-      loot: 5,
-      minLvl: 1,
-      drops: [{ id: "rad_meat", c: 0.5 }, { id: "leather", c: 0.4 }]
-    },
-    raider: {
-      name: "Raider",
-      hp: 65,
-      dmg: 14,
-      xp: [60, 90],
-      loot: 15,
-      minLvl: 3,
-      // HIER: Raider droppen jetzt Klemmbretter (clipboard) zu 30%
-      drops: [{ id: "ammo", c: 0.6 }, { id: "stimpack", c: 0.2 }, { id: "junk_metal", c: 0.5 }, { id: "clipboard", c: 0.3 }]
-    }
   });
   window.GameData.colors = {
     ".": "#2d241b",
@@ -434,7 +593,71 @@
     poison_gland: { name: "Giftdrüse", type: "component", cost: 25, icon: "☠️", desc: "Roh ungenießbar, verarbeitet wertvoll." },
     gunpowder: { name: "Schießpulver", type: "component", cost: 30, icon: "💥", desc: "Grundstoff für Munition." },
     deathclaw_hand: { name: "Todeskrallen-Hand", type: "rare", cost: 400, icon: "🦾", desc: "Kaum zu glauben, dass du das überlebt hast." },
-    titanium: { name: "Titanplatte", type: "rare", cost: 350, icon: "⚙️", desc: "Leicht, hart, begehrt." }
+    titanium: { name: "Titanplatte", type: "rare", cost: 350, icon: "⚙️", desc: "Leicht, hart, begehrt." },
+    // --- WAFFEN-MODS ---
+    mod_heavy_barrel: {
+      name: "Mod: Schwerer Lauf",
+      type: "weapon_mod",
+      cost: 140,
+      modSlot: "barrel",
+      modCategory: "ranged",
+      modBonus: { dmgMult: 0.25, valMult: 0.35 },
+      desc: "Schwerer Präzisionslauf für Schusswaffen (+25% Schaden)."
+    },
+    mod_scope: {
+      name: "Mod: Zielfernrohr",
+      type: "weapon_mod",
+      cost: 180,
+      modSlot: "optic",
+      modCategory: "ranged",
+      modBonus: { hitBonus: 18, critBonus: 10, valMult: 0.3 },
+      desc: "Optisches Visier für Schuss- & Energiewaffen (+18% Treffer, +10% Krit)."
+    },
+    mod_ext_mag: {
+      name: "Mod: Effizienz-Magazin",
+      type: "weapon_mod",
+      cost: 200,
+      modSlot: "mag",
+      modCategory: "ranged",
+      modBonus: { dmgMult: 0.1, ammoReduction: 1, valMult: 0.3 },
+      desc: "Spart bis zu 1 Munition pro Schuss und steigert den Schaden um +10%."
+    },
+    mod_receiver_hardened: {
+      name: "Mod: Gehärteter Verschluss",
+      type: "weapon_mod",
+      cost: 260,
+      modSlot: "receiver",
+      modCategory: "ballistic",
+      modBonus: { dmgMult: 0.35, valMult: 0.45 },
+      desc: "Verstärkter Verschluss für ballistische Feuerwaffen (+35% Schaden)."
+    },
+    mod_overcharge_coil: {
+      name: "Mod: Überladene Spule",
+      type: "weapon_mod",
+      cost: 320,
+      modSlot: "coil",
+      modCategory: "energy",
+      modBonus: { dmgMult: 0.4, critBonus: 15, valMult: 0.5 },
+      desc: "Hochleistungsspule für Laser-, Plasma- und Alienwaffen (+40% Schaden, +15% Krit)."
+    },
+    mod_serrated_blade: {
+      name: "Mod: Gezahnte Klinge",
+      type: "weapon_mod",
+      cost: 120,
+      modSlot: "edge",
+      modCategory: "melee",
+      modBonus: { dmgMult: 0.35, critBonus: 10, valMult: 0.35 },
+      desc: "Scharfe Zacken und Dornen für alle Nahkampfwaffen (+35% Schaden, +10% Krit)."
+    },
+    mod_weighted_grip: {
+      name: "Mod: Taktischer Griff",
+      type: "weapon_mod",
+      cost: 160,
+      modSlot: "grip",
+      modCategory: "all",
+      modBonus: { dmgMult: 0.15, hitBonus: 15, valMult: 0.25 },
+      desc: "Ausbalancierter Griff für jede Waffe (+15% Schaden, +15% Trefferchance)."
+    }
   });
   if (typeof Game !== "undefined") Game.items = window.GameData.items;
   Object.keys(window.GameData.items).forEach((k) => {
@@ -526,6 +749,13 @@
     "metal_armor",
     "metal_arms",
     "minigun",
+    "mod_ext_mag",
+    "mod_heavy_barrel",
+    "mod_overcharge_coil",
+    "mod_receiver_hardened",
+    "mod_scope",
+    "mod_serrated_blade",
+    "mod_weighted_grip",
     "nuclear_mat",
     "nuka_cola",
     "nuka_quantum",
@@ -587,6 +817,10 @@
     { id: "craft_ammo_cell", type: "ammo", out: "ammo_cell", count: 10, req: { "circuit": 1, "nuclear_mat": 1 }, lvl: 5 },
     { id: "craft_stimpack_simple", type: "med", out: "stimpack", count: 1, req: { "meat_roach": 2, "junk_metal": 1 }, lvl: 1 },
     { id: "craft_stimpack", type: "med", out: "stimpack", count: 1, req: { "meat_fly": 1, "junk_metal": 1, "adhesive": 1 }, lvl: 2 },
+    { id: "craft_radaway", type: "med", out: "radaway", count: 1, req: { "acid": 1, "plastic": 2, "cloth": 2 }, lvl: 2 },
+    { id: "craft_gunpowder", type: "ammo", out: "gunpowder", count: 2, req: { "acid": 1, "bone": 2 }, lvl: 2 },
+    { id: "craft_super_stimpack", type: "med", out: "super_stimpack", count: 1, req: { "stimpack": 1, "poison_gland": 1, "acid": 1 }, lvl: 4 },
+    { id: "craft_stealth_boy", type: "med", out: "stealth_boy", count: 1, req: { "radio_part": 1, "circuit": 2, "adhesive": 2 }, lvl: 5 },
     // --- BACKPACK MODDING (TIER SYSTEM) ---
     // Tier 0: Frame (Basis)
     {
@@ -635,9 +869,20 @@
     },
     // --- CAMPING ---
     { id: "rcp_camp", type: "tool", out: "camp_kit", count: 1, req: { "cloth": 2, "junk_metal": 2 }, lvl: 1 },
-    // --- WEAPONS ---
+    // --- WEAPONS & ARMOR ---
     { id: "craft_machete", type: "weapon", out: "machete", count: 1, req: { "junk_metal": 10, "leather": 2, "adhesive": 2 }, lvl: 2 },
     { id: "craft_pipe_pistol", type: "weapon", out: "pipe_pistol", count: 1, req: { "junk_metal": 6, "screws": 2, "gears": 1 }, lvl: 1 },
+    { id: "craft_leather_from_hide", type: "gear", out: "leather", count: 4, req: { "hide_yao": 1 }, lvl: 4 },
+    { id: "craft_combat_armor", type: "gear", out: "combat_armor", count: 1, req: { "titanium": 2, "leather": 4, "adhesive": 4, "cloth": 4 }, lvl: 6 },
+    { id: "craft_deathclaw_gauntlet", type: "weapon", out: "deathclaw_gauntlet", count: 1, req: { "deathclaw_hand": 1, "leather": 4, "adhesive": 3, "screws": 4 }, lvl: 7 },
+    // --- WAFFEN-MODS ---
+    { id: "craft_mod_heavy_barrel", type: "weapon_mod", out: "mod_heavy_barrel", count: 1, req: { "junk_metal": 6, "screws": 4, "oil": 2 }, lvl: 2 },
+    { id: "craft_mod_serrated_blade", type: "weapon_mod", out: "mod_serrated_blade", count: 1, req: { "junk_metal": 5, "screws": 3, "adhesive": 2 }, lvl: 2 },
+    { id: "craft_mod_weighted_grip", type: "weapon_mod", out: "mod_weighted_grip", count: 1, req: { "leather": 3, "duct_tape": 2, "screws": 2 }, lvl: 2 },
+    { id: "craft_mod_scope", type: "weapon_mod", out: "mod_scope", count: 1, req: { "circuit": 2, "screws": 3, "adhesive": 2 }, lvl: 3 },
+    { id: "craft_mod_ext_mag", type: "weapon_mod", out: "mod_ext_mag", count: 1, req: { "springs": 3, "gears": 3, "junk_metal": 4 }, lvl: 4 },
+    { id: "craft_mod_receiver_hardened", type: "weapon_mod", out: "mod_receiver_hardened", count: 1, req: { "titanium": 1, "gears": 4, "screws": 5, "oil": 2 }, lvl: 5 },
+    { id: "craft_mod_overcharge_coil", type: "weapon_mod", out: "mod_overcharge_coil", count: 1, req: { "circuit": 3, "nuclear_mat": 2, "springs": 2 }, lvl: 6 },
     // --- COOKING ---
     { id: "cook_roach", type: "cooking", out: "cooked_roach", count: 1, req: { "meat_roach": 1 }, lvl: 1 },
     { id: "cook_fly", type: "cooking", out: "cooked_fly", count: 1, req: { "meat_fly": 1 }, lvl: 1 },
@@ -714,7 +959,8 @@
         { id: "pipe_pistol", c: 0.3 },
         // Waffe -> Zerlegen -> Schrauben
         { id: "junk_metal", c: 0.5 },
-        { id: "cloth", c: 0.3 }
+        { id: "cloth", c: 0.3 },
+        { id: "clipboard", c: 0.35 }
       ]
     },
     // Mid/High Level
@@ -736,6 +982,15 @@
       minLvl: 3,
       drops: [{ id: "radaway", c: 0.15 }, { id: "junk_metal", c: 0.4 }, { id: "cloth", c: 0.5 }]
     },
+    mirelurk: {
+      name: "Mirelurk",
+      hp: 95,
+      dmg: 20,
+      xp: [75, 115],
+      loot: 8,
+      minLvl: 4,
+      drops: [{ id: "meat_lurk", c: 0.8 }, { id: "junk_metal", c: 0.4 }, { id: "adhesive", c: 0.25 }]
+    },
     radScorpion: {
       name: "Rad-Skorpion",
       hp: 120,
@@ -744,6 +999,15 @@
       loot: 0,
       minLvl: 4,
       drops: [{ id: "meat_scorp", c: 0.8 }, { id: "poison_gland", c: 0.5 }]
+    },
+    yaoGuai: {
+      name: "Yao Guai",
+      hp: 180,
+      dmg: 32,
+      xp: [160, 240],
+      loot: 15,
+      minLvl: 6,
+      drops: [{ id: "meat_yao", c: 0.9 }, { id: "hide_yao", c: 0.8 }, { id: "bone", c: 0.6 }]
     },
     superMutant: {
       name: "Supermutant",
@@ -762,6 +1026,78 @@
       loot: 50,
       minLvl: 10,
       drops: [{ id: "deathclaw_hand", c: 1 }, { id: "leather", c: 1 }, { id: "titanium", c: 0.5 }]
+    },
+    gecko: {
+      name: "Feuergecko",
+      hp: 42,
+      dmg: 11,
+      xp: [30, 50],
+      loot: 4,
+      minLvl: 2,
+      drops: [{ id: "leather", c: 0.6 }, { id: "oil", c: 0.35 }, { id: "acid", c: 0.25 }]
+    },
+    protectron: {
+      name: "Protectron",
+      hp: 110,
+      dmg: 18,
+      xp: [90, 140],
+      loot: 20,
+      minLvl: 4,
+      drops: [{ id: "circuit", c: 0.55 }, { id: "gears", c: 0.6 }, { id: "screws", c: 0.6 }, { id: "ammo_cell", c: 0.45 }]
+    },
+    cazador: {
+      name: "Cazador",
+      hp: 78,
+      dmg: 28,
+      xp: [95, 145],
+      loot: 5,
+      minLvl: 5,
+      drops: [{ id: "poison_gland", c: 0.65 }, { id: "acid", c: 0.4 }, { id: "meat_fly", c: 0.5 }]
+    },
+    nightstalker: {
+      name: "Nachtpirscher",
+      hp: 135,
+      dmg: 28,
+      xp: [140, 210],
+      loot: 8,
+      minLvl: 6,
+      drops: [{ id: "hide_yao", c: 0.5 }, { id: "leather", c: 0.7 }, { id: "poison_gland", c: 0.4 }]
+    },
+    gulper: {
+      name: "Schlinger",
+      hp: 160,
+      dmg: 26,
+      xp: [145, 210],
+      loot: 12,
+      minLvl: 6,
+      drops: [{ id: "meat_lurk", c: 0.75 }, { id: "acid", c: 0.55 }, { id: "adhesive", c: 0.45 }]
+    },
+    centaur: {
+      name: "Zentaur",
+      hp: 175,
+      dmg: 32,
+      xp: [170, 250],
+      loot: 15,
+      minLvl: 7,
+      drops: [{ id: "nuclear_mat", c: 0.45 }, { id: "acid", c: 0.5 }, { id: "radaway", c: 0.25 }]
+    },
+    gunner: {
+      name: "Ödland-Söldner",
+      hp: 165,
+      dmg: 34,
+      xp: [180, 260],
+      loot: 35,
+      minLvl: 7,
+      drops: [{ id: "ammo_308", c: 0.65 }, { id: "ammo_10mm", c: 0.55 }, { id: "springs", c: 0.45 }, { id: "gunpowder", c: 0.45 }, { id: "clipboard", c: 0.3 }]
+    },
+    sentryBot: {
+      name: "Wachbot",
+      hp: 340,
+      dmg: 52,
+      xp: [360, 520],
+      loot: 45,
+      minLvl: 9,
+      drops: [{ id: "fusion_core", c: 0.45 }, { id: "circuit", c: 0.8 }, { id: "titanium", c: 0.55 }, { id: "ammo_micro", c: 0.6 }]
     }
   };
   if (typeof Game !== "undefined") Game.monsters = window.GameData.monsters;
@@ -8350,6 +8686,33 @@
   (() => {
     let active = null;
     const object6 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+    const monsterImgFor = (enemy) => {
+      const name = String(enemy?.name || "").toLowerCase();
+      for (const [needle, id8] of [
+        ["todeskralle", "deathclaw"],
+        ["wachbot", "sentryBot"],
+        ["protectron", "protectron"],
+        ["söldner", "gunner"],
+        ["zentaur", "centaur"],
+        ["schlinger", "gulper"],
+        ["nachtpirscher", "nightstalker"],
+        ["cazador", "cazador"],
+        ["gecko", "gecko"],
+        ["supermutant", "superMutant"],
+        ["yao guai", "yaoGuai"],
+        ["skorpion", "radScorpion"],
+        ["mirelurk", "mirelurk"],
+        ["ghul", "ghoul"],
+        ["blähfliege", "bloatfly"],
+        ["raider", "raider"],
+        ["hund", "wildDog"],
+        ["maulwurfsratte", "moleRat"],
+        ["kakerlake", "radRoach"]
+      ]) {
+        if (name.includes(needle)) return `assets/monsters/${id8}.jpg`;
+      }
+      return null;
+    };
     const id7 = (x) => typeof x === "string" && /^[a-f0-9]{32}$/.test(x);
     const integer2 = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
     const snapshot = (s, uid, teamId) => {
@@ -8433,6 +8796,17 @@
           const box = node("div", "", "max-w-2xl mx-auto border-2 border-green-500 p-4 bg-black");
           overlay.appendChild(box);
           box.appendChild(node("h2", "GEMEINSAMER KAMPF", "text-3xl font-bold mb-3"));
+          const enemyImgSrc = monsterImgFor(state.enemy);
+          if (enemyImgSrc) {
+            const imgWrap = node("div", "", "mb-3 w-full max-w-[260px] aspect-[16/9] border border-green-700 bg-black overflow-hidden");
+            const img = document.createElement("img");
+            img.src = enemyImgSrc;
+            img.alt = state.enemy.name;
+            img.className = "w-full h-full object-contain";
+            img.style.mixBlendMode = "screen";
+            imgWrap.appendChild(img);
+            box.appendChild(imgWrap);
+          }
           box.appendChild(node("p", `${state.enemy.name} · ${state.enemy.hp}/${state.enemy.maxHp} TP`, "text-xl mb-3"));
           state.players.forEach((p, i) => box.appendChild(node("p", `${p.uid === options.uid ? "DU" : i === 0 ? "GASTGEBER" : "GAST"} · ${p.hp}/${p.maxHp} TP`, "text-lg")));
           const own = state.status === "active" && state.players[state.turn].uid === options.uid;
@@ -8686,6 +9060,8 @@
         return "🧨";
       case "blueprint":
         return "📜";
+      case "weapon_mod":
+        return "🔧";
       case "tool":
         return "⛺";
       default:
@@ -8926,6 +9302,7 @@
       const i = this.items[itemId];
       if (!i) return 1;
       if (i.type === "component" || i.type === "rare" || i.type === "consumable" || i.type === "junk") return 20;
+      if (i.type === "weapon_mod") return 10;
       if (i.type === "ammo") return 100;
       return 1;
     },
@@ -9065,6 +9442,10 @@
           const completed = this.state.completedQuests.includes(def.id);
           if (!active && !completed) {
             const newQuest = { id: def.id, progress: 0, max: def.amount || 0, type: def.type, target: def.target || null };
+            if (def.type === "collect" && def.target && Array.isArray(this.state.inventory)) {
+              const inInv = this.state.inventory.filter((i) => i.id === def.target).reduce((s, i) => s + (i.count || 0), 0);
+              if (inInv > 0) newQuest.progress = Math.min(inInv, newQuest.max || inInv);
+            }
             if (def.type === "collect_multi" && def.reqItems) {
               newQuest.max = Object.values(def.reqItems).reduce((a, b) => a + b, 0);
               let currentTotal = 0;
@@ -9109,7 +9490,8 @@
         const def = this.questDefs.find((d) => d.id === q.id);
         if (!def) continue;
         let match = false;
-        if (q.type === type && q.target === target) match = true;
+        if (q.type === type && (q.target === target || q.target === "any")) match = true;
+        if (q.id === "q_explore" && type === "visit" && target === "city") match = true;
         if (q.type === "collect_multi" && type === "collect" && def.reqItems && def.reqItems[target]) {
           let currentTotal = 0;
           for (let itemId in def.reqItems) {
@@ -9207,6 +9589,10 @@
         };
         stock2["camp_kit"] = 1;
         for (const id7 of ["junk_metal", "cloth", "duct_tape", "screws", "gears", "adhesive", "springs", "circuit", "nuclear_mat"]) stock2[id7] = 10;
+        const allMods = Object.keys(this.items || {}).filter((k) => this.items[k] && this.items[k].type === "weapon_mod");
+        allMods.sort(() => Math.random() - 0.5).slice(0, 3).forEach((mId) => {
+          stock2[mId] = 1;
+        });
         this.state.shop.merchantCaps = 500 + Math.floor(Math.random() * 1e3);
         this.state.shop.stock = stock2;
         this.state.shop.nextRestock = now + 36e5;
@@ -9497,11 +9883,29 @@
         this.descendDungeon();
         return;
       }
+      if (t === "E" && (this.state.dungeonLevel || 0) > 0) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Dungeon verlassen.", "text-green-400");
+        this.leaveCity();
+        return;
+      }
       if (t === "?") {
         this.testMinigames();
         return;
       }
-      if (["M", "W", "#", "U", "t", "o", "Y", "|", "F", "T", "R", "^", "~"].includes(t) && t !== "R" && t !== "+") {
+      if (t === "M") {
+        this.state.currentMap[ny][nx] = ".";
+        if (this.renderStaticMap) this.renderStaticMap();
+        this.state.player.x = nx;
+        this.state.player.y = ny;
+        if (dx === 1) this.state.player.rot = Math.PI / 2;
+        if (dx === -1) this.state.player.rot = -Math.PI / 2;
+        if (dy === 1) this.state.player.rot = Math.PI;
+        if (dy === -1) this.state.player.rot = 0;
+        this.reveal(nx, ny);
+        this.startCombat();
+        return;
+      }
+      if (["W", "#", "U", "t", "o", "Y", "|", "F", "T", "R", "^", "~"].includes(t) && t !== "R" && t !== "+") {
         if (this.state.hiddenItems && this.state.hiddenItems[pk]) {
           this.addToInventory(this.state.hiddenItems[pk], 1);
           delete this.state.hiddenItems[pk];
@@ -9509,7 +9913,7 @@
         }
         if (typeof UI !== "undefined" && UI.shakeView) UI.shakeView();
         if (["#", "^", "|"].includes(t) && this.spawnParticle) this.spawnParticle(nx, ny, "rubble", 4);
-        if (["M", "W"].includes(t) && this.spawnParticle) this.spawnParticle(nx, ny, "blood", 6);
+        if (t === "W" && this.spawnParticle) this.spawnParticle(nx, ny, "blood", 6);
         return;
       }
       if (this.spawnParticle) this.spawnParticle(this.state.player.x, this.state.player.y, "dust", 3);
@@ -9534,11 +9938,29 @@
         this.enterCity();
         return;
       }
+      if (t === "G") {
+        if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", "ghostTown", 1);
+        if (typeof UI !== "undefined" && UI.log && !this._ghostLogged) {
+          this._ghostLogged = true;
+          UI.log("Geisterstadt erreicht... Das Funksignal bricht im Nebel ab.", "text-purple-400 font-bold");
+          if (typeof UI.showGhostTownBanner === "function") UI.showGhostTownBanner();
+        }
+      }
       if (t === "S" || t === "H" || t === "A" || t === "R" || t === "K") {
         this.tryEnterDungeon(t === "S" ? "market" : t === "H" ? "cave" : t === "A" ? "military" : t === "R" ? "raider" : "tower");
         return;
       }
-      if (Math.random() < 0.03 && !["=", "+", "V", "C"].includes(t)) {
+      if (t === "N") {
+        if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("caravan", "any", 1);
+        if (typeof UI !== "undefined" && typeof UI.openCaravanTrader === "function") {
+          UI.openCaravanTrader(nx, ny);
+        } else if (typeof UI !== "undefined" && UI.log) {
+          UI.log("Fahrender Karawanen-Händler getroffen!", "text-yellow-400");
+        }
+        return;
+      }
+      const encounterChance = (this.state.dungeonLevel || 0) > 0 ? 0.012 : 0.03;
+      if (Math.random() < encounterChance && !["=", "+", "V", "C", "E", "v", "X", "B", "N"].includes(t)) {
         this.startCombat();
         return;
       }
@@ -9649,7 +10071,7 @@
         if (typeof UI !== "undefined") UI.showDungeonLocked(Math.ceil((c - Date.now()) / 6e4));
         return;
       }
-      if (typeof UI !== "undefined") UI.showDungeonWarning(() => this.enterDungeon(t));
+      if (typeof UI !== "undefined") UI.showDungeonWarning(() => this.enterDungeon(t), t);
     },
     enterDungeon: function(t, l = 1) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -9660,20 +10082,28 @@
       this.state.dungeonLevel = l;
       this.state.dungeonType = t;
       if (typeof WorldGen !== "undefined") {
-        WorldGen.setSeed((this.state.sector.x + 1) * (this.state.sector.y + 1) * Date.now() + l);
-        const d = WorldGen.generateDungeonLayout(this.MAP_W, this.MAP_H);
+        const dSeed = (this.state.sector.x + 1) * 131 + (this.state.sector.y + 1) * 977 + l * 7919 + t.charCodeAt(0) * 37;
+        const d = WorldGen.generateDungeonLayout(this.MAP_W, this.MAP_H, t, l, dSeed);
         this.state.currentMap = d.map;
         this.state.player.x = d.startX;
         this.state.player.y = d.startY;
         if (l < 3) {
-          for (let y = 0; y < this.MAP_H; y++) for (let x = 0; x < this.MAP_W; x++) if (this.state.currentMap[y][x] === "X") this.state.currentMap[y][x] = "v";
+          let hasStairs = false;
+          for (let y = 0; y < this.MAP_H; y++) for (let x = 0; x < this.MAP_W; x++) if (this.state.currentMap[y][x] === "v") hasStairs = true;
+          if (!hasStairs) {
+            for (let y = 0; y < this.MAP_H; y++) for (let x = 0; x < this.MAP_W; x++) if (this.state.currentMap[y][x] === "X") this.state.currentMap[y][x] = "v";
+          }
         }
       }
-      this.state.zone = "Dungeon";
+      const dungeonNames = { market: "Supermarkt", cave: "Höhle", military: "Militärbunker", raider: "Raider-Lager", tower: "Funkturm" };
+      this.state.zone = `${dungeonNames[t] || "Dungeon"} (Ebene ${l})`;
       this.state.explored = {};
       this.reveal(this.state.player.x, this.state.player.y);
       if (this.renderStaticMap) this.renderStaticMap();
-      if (typeof UI !== "undefined") UI.update();
+      if (typeof UI !== "undefined") {
+        UI.update();
+        if (l === 1 && UI.log) UI.log(`${dungeonNames[t] || "Dungeon"}: Triff Gegner (rot) im Gang oder suche den Abstieg ▼ bis Ebene 3!`, "text-yellow-400");
+      }
     },
     descendDungeon: function() {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -9699,6 +10129,13 @@
       this.state.caps += 100 * m;
       this.addToInventory("legendary_part", 1);
       if (Math.random() < 0.5) this.addToInventory("stimpack", 1);
+      if (typeof this.updateQuestProgress === "function") {
+        this.updateQuestProgress("minigame", "chest", 1);
+        if (m >= 3) {
+          this.updateQuestProgress("dungeon_clear", "any", 1);
+          if (this.state.dungeonType) this.updateQuestProgress("dungeon_clear", this.state.dungeonType, 1);
+        }
+      }
       if (typeof UI !== "undefined") UI.showDungeonVictory(100 * m, m);
       setTimeout(() => this.leaveCity(), 4e3);
     },
@@ -9767,6 +10204,7 @@
         if (typeof UI !== "undefined" && UI.showInfoDialog) {
           UI.showInfoDialog("TRUHE GEÖFFNET", lootMsg);
         }
+        if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("minigame", "chest", 1);
         this.saveGame();
         if (this.draw) this.draw();
         if (typeof UI !== "undefined" && UI.update) UI.update();
@@ -9823,6 +10261,8 @@
         if (possibleEquip.length > 0 && Math.random() > 0.6) {
           const randomEquip = possibleEquip[Math.floor(Math.random() * possibleEquip.length)];
           loot.push({ id: randomEquip.id, count: 1 });
+        } else if (Math.random() < 0.2) {
+          loot.push({ id: "clipboard", count: 1 });
         } else if (Math.random() > 0.2) {
           loot.push({ id: "junk_metal", count: Math.floor(Math.random() * 4) + 1 });
         }
@@ -10064,6 +10504,14 @@
       const py = y * ts;
       const rand = this.pseudoRand(x, y);
       let color = "#1a1a1a";
+      if ((this.state?.dungeonLevel || 0) > 0) {
+        const dt = this.state.dungeonType;
+        if (dt === "market") color = (x + y) % 2 === 0 ? "#232a24" : "#1c221d";
+        else if (dt === "military") color = "#1a241b";
+        else if (dt === "tower") color = "#111b19";
+        else if (dt === "raider") color = "#241914";
+        else if (dt === "cave") color = "#1b1815";
+      }
       if (type === '"') color = "#1b331b";
       if (type === "_") color = "#3b3626";
       if (type === ";") color = "#241f1a";
@@ -10156,6 +10604,39 @@
       const py = y * ts;
       const rand = this.pseudoRand(x, y);
       const n = y > 0 && map[y - 1][x] === "#";
+      const dType = (this.state?.dungeonLevel || 0) > 0 ? this.state.dungeonType : null;
+      if (dType === "market") {
+        ctx.fillStyle = "#3b2d26";
+        ctx.fillRect(px, py, ts, ts);
+        ctx.fillStyle = "#6b4c3b";
+        ctx.fillRect(px + 2, py + 2, ts - 4, 4);
+        ctx.fillStyle = "#523b2e";
+        ctx.fillRect(px + 2, py + ts * 0.45, ts - 4, 4);
+        ctx.fillStyle = rand > 0.5 ? "#2d7a4f" : "#9b4a2b";
+        ctx.fillRect(px + 4, py + 6, 5, 6);
+        ctx.fillRect(px + ts - 10, py + ts * 0.55, 6, 5);
+        return;
+      }
+      if (dType === "military") {
+        ctx.fillStyle = "#2f3d30";
+        ctx.fillRect(px, py, ts, ts);
+        ctx.fillStyle = "#1d271e";
+        ctx.fillRect(px, py + ts - 6, ts, 6);
+        ctx.fillStyle = "#4c634e";
+        if (!n) ctx.fillRect(px, py, ts, 4);
+        return;
+      }
+      if (dType === "tower") {
+        ctx.fillStyle = "#1c2b29";
+        ctx.fillRect(px, py, ts, ts);
+        ctx.fillStyle = "#0f1817";
+        ctx.fillRect(px + 2, py + 2, ts - 4, ts - 4);
+        if (rand > 0.55) {
+          ctx.fillStyle = "#22c55e";
+          ctx.fillRect(px + 4, py + ts * 0.4, ts - 8, 2);
+        }
+        return;
+      }
       const shade = Math.floor(70 + rand * 30);
       ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
       ctx.fillRect(px, py, ts, ts);
@@ -10563,6 +11044,70 @@
       ctx.fill();
       ctx.restore();
     },
+    drawTower: function(ctx, x, y, time) {
+      const ts = this.TILE;
+      const px = x * ts + ts / 2;
+      const py = y * ts + ts / 2;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.fillStyle = "#1f2937";
+      ctx.fillRect(-ts * 0.65, -ts * 0.1, ts * 1.3, ts * 0.7);
+      ctx.strokeStyle = "#6b7280";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-ts * 0.35, ts * 0.2);
+      ctx.lineTo(0, -ts * 0.95);
+      ctx.lineTo(ts * 0.35, ts * 0.2);
+      ctx.moveTo(-ts * 0.25, -ts * 0.2);
+      ctx.lineTo(ts * 0.25, -ts * 0.2);
+      ctx.moveTo(-ts * 0.15, -ts * 0.55);
+      ctx.lineTo(ts * 0.15, -ts * 0.55);
+      ctx.stroke();
+      const blink = Math.sin(time / 240) > 0;
+      ctx.fillStyle = blink ? "#39ff14" : "#065f46";
+      ctx.shadowBlur = blink ? 12 : 0;
+      ctx.shadowColor = "#39ff14";
+      ctx.beginPath();
+      ctx.arc(0, -ts * 0.95, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.restore();
+    },
+    drawCaravan: function(ctx, x, y, time) {
+      const ts = this.TILE;
+      const px = x * ts + ts / 2;
+      const py = y * ts + ts / 2;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(-ts * 0.48, -ts * 0.15, ts * 0.96, ts * 0.45);
+      ctx.fillStyle = "#d97706";
+      ctx.beginPath();
+      ctx.arc(0, -ts * 0.15, ts * 0.45, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = "#111";
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 1.5;
+      for (const wx of [-ts * 0.3, ts * 0.3]) {
+        ctx.beginPath();
+        ctx.arc(wx, ts * 0.34, ts * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      const glow = 0.7 + 0.3 * Math.sin(time / 220);
+      ctx.fillStyle = `rgba(250, 204, 21, ${glow})`;
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = "#facc15";
+      ctx.beginPath();
+      ctx.arc(ts * 0.52, -ts * 0.05, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.font = "bold 9px VT323, monospace";
+      ctx.fillStyle = "#fde047";
+      ctx.textAlign = "center";
+      ctx.fillText("KARAWANE", 0, -ts * 0.72);
+      ctx.restore();
+    },
     checkLineOfSight: function(x0, y0, x1, y1) {
       let dx = Math.abs(x1 - x0);
       let dy = Math.abs(y1 - y0);
@@ -10671,7 +11216,9 @@
         if (tile.t === "H") this.drawCave(ctx, tile.x, tile.y, time);
         if (tile.t === "A") this.drawMilitary(ctx, tile.x, tile.y, time);
         if (tile.t === "R") this.drawRaider(ctx, tile.x, tile.y, time);
-        if (["X", "?"].includes(tile.t)) this.drawTile(ctx, tile.x, tile.y, tile.t);
+        if (tile.t === "K") this.drawTower(ctx, tile.x, tile.y, time);
+        if (tile.t === "N") this.drawCaravan(ctx, tile.x, tile.y, time);
+        if (["X", "?", "v", "E", "B"].includes(tile.t)) this.drawTile(ctx, tile.x, tile.y, tile.t);
       });
       visibleTiles.forEach((tile) => {
         if (tile.t === "M") this.drawMonster(ctx, tile.x, tile.y, time);
@@ -11003,6 +11550,20 @@
           ctx.strokeStyle = "#ffd700";
           ctx.strokeRect(cx - 8, cy - 6, 16, 12);
           break;
+        case "B":
+          ctx.fillStyle = "#332211";
+          ctx.fillRect(cx - 8, cy - 6, 16, 12);
+          ctx.strokeStyle = "#39ff14";
+          ctx.strokeRect(cx - 8, cy - 6, 16, 12);
+          break;
+        case "v":
+          ctx.fillStyle = "#062814";
+          ctx.fillRect(cx - 10, cy - 10, 20, 20);
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(cx - 10, cy - 10, 20, 20);
+          dI("▼", "#facc15", 18);
+          break;
         case "S":
           dI("🏪", "#00ff00", 22);
           break;
@@ -11010,7 +11571,11 @@
           dI("⛰️", "#888", 22);
           break;
         case "E":
-          dI("EXIT", "#00ffff", 10);
+          ctx.fillStyle = "#041d1d";
+          ctx.fillRect(cx - 12, cy - 8, 24, 16);
+          ctx.strokeStyle = "#00ffff";
+          ctx.strokeRect(cx - 12, cy - 8, 24, 16);
+          dI("EXIT", "#00ffff", 11);
           break;
         case "P":
           dI("✚", "#ff0000", 18);
@@ -11236,11 +11801,13 @@
         this.placeGhostTown(map, width, height);
       }
       let sectorRNG = (sx * 17 + sy * 23 + this._seed) % 100;
-      if (map[21][25] !== "V" && map[21][25] !== "C" && map[21][25] !== "G" && sectorRNG < 15) {
+      if (map[21][25] !== "V" && map[21][25] !== "C" && map[21][25] !== "G" && sectorRNG < 18) {
         let type = "S";
-        if (sectorRNG < 5) type = "H";
-        else if (sectorRNG < 8) type = "A";
-        else if (sectorRNG < 12) type = "R";
+        if (sectorRNG < 4) type = "H";
+        else if (sectorRNG < 8) type = "S";
+        else if (sectorRNG < 11) type = "A";
+        else if (sectorRNG < 15) type = "R";
+        else type = "K";
         let dx = 10 + sectorRNG * 3 % 30;
         let dy = 10 + sectorRNG * 7 % 30;
         this.placePOI(map, dx, dy, type, 3);
@@ -11273,7 +11840,40 @@
         let center = { x: 25, y: 25 };
         gates.forEach((g) => this.buildRoad(map, g, center));
       }
+      this.placeCaravanTrader(map, sx, sy, gates);
       return map;
+    },
+    placeCaravanTrader: function(map, sx, sy, gates) {
+      if (!Array.isArray(map) || map.length < 30 || !map[0] || map[0].length < 30) return null;
+      if (sx === this.locations.vault.x && sy === this.locations.vault.y) return null;
+      if (sx === this.locations.city.x && sy === this.locations.city.y) return null;
+      if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) return null;
+      const seed = Math.abs((sx + 13) * 73856093 ^ (sy + 29) * 19349663 ^ (this._seed || 12345));
+      const hasRoad = Array.isArray(gates) && gates.length > 0;
+      if (!hasRoad && seed % 10 >= 3) return null;
+      const walkable2 = [".", '"', "_", ";", ",", "="];
+      const candidates = [];
+      for (let y = 10; y <= 40; y++) {
+        for (let x = 10; x <= 40; x++) {
+          if (x === 25 && y === 25) continue;
+          const ch = map[y] && map[y][x];
+          if (!walkable2.includes(ch)) continue;
+          if (hasRoad && ch === "=") candidates.push([x, y]);
+        }
+      }
+      const pool = candidates.length > 0 ? candidates : [];
+      if (pool.length === 0) {
+        for (let y = 14; y <= 36; y++) {
+          for (let x = 14; x <= 36; x++) {
+            if (x === 25 && y === 25) continue;
+            if (walkable2.includes(map[y]?.[x])) pool.push([x, y]);
+          }
+        }
+      }
+      if (pool.length === 0) return null;
+      const pick = pool[seed % pool.length];
+      map[pick[1]][pick[0]] = "N";
+      return { x: pick[0], y: pick[1] };
     },
     // Deterministisch und ohne bestehende Orte/Wege zu ueberschreiben. Auch
     // bereits erzeugte Sektoren koennen so beim Laden nachgeruestet werden.
@@ -11415,8 +12015,244 @@
     generateCityLayout: function(w, h) {
       return this._genBox(w, h, "=");
     },
-    generateDungeonLayout: function(w, h) {
-      return this._genBox(w, h, "#");
+    generateDungeonLayout: function(w, h, type = "cave", level = 1, seed = null) {
+      const wallChar = type === "cave" ? "^" : "#";
+      let s = Math.abs(Math.floor(seed !== null ? seed : (this._seed || 1) + level * 7919)) % 2147483647;
+      if (s <= 0) s = 12345;
+      const rng = () => {
+        s = s * 16807 % 2147483647;
+        return (s - 1) / 2147483646;
+      };
+      const map = Array(h).fill().map(() => Array(w).fill(wallChar));
+      const inBounds = (x, y) => x >= 1 && x < w - 1 && y >= 1 && y < h - 1;
+      const carve = (x, y, ch = ".") => {
+        if (inBounds(x, y)) map[y][x] = ch;
+      };
+      const carveRect = (x0, y0, rw, rh) => {
+        for (let y = y0; y < y0 + rh; y++) for (let x = x0; x < x0 + rw; x++) carve(x, y, ".");
+      };
+      const carveCorridor = (x0, y0, x1, y1, radius = 0) => {
+        let cx = x0, cy = y0;
+        while (cx !== x1 || cy !== y1) {
+          for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) carve(cx + dx, cy + dy, ".");
+          if (cx !== x1 && (cy === y1 || rng() < 0.5)) cx += x1 > cx ? 1 : -1;
+          else if (cy !== y1) cy += y1 > cy ? 1 : -1;
+        }
+        for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) carve(x1 + dx, y1 + dy, ".");
+      };
+      const startX = Math.floor(w / 2);
+      const startY = h - 2;
+      let goal = { x: startX, y: 4 };
+      const sideChestCandidates = [];
+      const monsterCandidates = [];
+      if (type === "market") {
+        carveRect(3, h - 10, w - 6, 8);
+        carveRect(3, 2, w - 6, 6);
+        for (let x = 8; x < w - 8; x += 7) {
+          map[h - 6][x] = "#";
+          map[h - 6][x + 1] = "#";
+        }
+        for (let x = 3; x < w - 3; x++) {
+          const isAisle = x % 5 === 0 || x % 5 === 1 || x <= 5 || x >= w - 6;
+          for (let y = 8; y < h - 10; y++) {
+            if (isAisle || y === 17 || y === 28) map[y][x] = ".";
+          }
+        }
+        for (let x = 7; x < w - 7; x += 5) {
+          const gap1 = 10 + Math.floor(rng() * 5);
+          const gap2 = 20 + Math.floor(rng() * 6);
+          const gap3 = 31 + Math.floor(rng() * 6);
+          for (const gy of [gap1, gap2, gap3]) {
+            map[gy][x] = ".";
+            map[gy][x + 1] = ".";
+            map[gy][x + 2] = ".";
+          }
+          monsterCandidates.push({ x: x - 2, y: 14 }, { x: x - 2, y: 24 }, { x: x - 2, y: 34 });
+        }
+        goal = { x: rng() < 0.5 ? 6 : w - 7, y: 4 };
+        sideChestCandidates.push({ x: 5, y: 17 }, { x: w - 6, y: 28 }, { x: startX, y: 17 });
+      } else if (type === "tower") {
+        const cellOdd = (v) => v % 2 === 1 ? v : v - 1;
+        const sx = cellOdd(startX), sy = cellOdd(h - 4);
+        const stack = [[sx, sy]];
+        carve(sx, sy, ".");
+        while (stack.length > 0) {
+          const [cx, cy] = stack[stack.length - 1];
+          const dirs = [[0, -2], [2, 0], [0, 2], [-2, 0]];
+          for (let i = dirs.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
+          }
+          let moved = false;
+          for (const [dx, dy] of dirs) {
+            const nx = cx + dx, ny = cy + dy;
+            if (nx >= 3 && nx <= w - 4 && ny >= 3 && ny <= h - 4 && map[ny][nx] !== ".") {
+              carve(cx + dx / 2, cy + dy / 2, ".");
+              carve(nx, ny, ".");
+              stack.push([nx, ny]);
+              moved = true;
+              break;
+            }
+          }
+          if (!moved) {
+            if (rng() < 0.12 && cy < h - 10) sideChestCandidates.push({ x: cx, y: cy });
+            stack.pop();
+          }
+        }
+        for (let y = 5; y < h - 7; y += 2) {
+          for (let x = 5; x < w - 5; x += 2) {
+            if (map[y][x] === "." && rng() < 0.08) {
+              const [ox, oy] = rng() < 0.5 ? [1, 0] : [0, 1];
+              carve(x + ox, y + oy, ".");
+            }
+          }
+        }
+        carveRect(startX - 2, h - 5, 5, 4);
+        const distMap = /* @__PURE__ */ new Map([[`${startX},${startY}`, 0]]);
+        const q = [[startX, startY]];
+        let farthest = { x: sx, y: 5, d: 0 };
+        for (let i = 0; i < q.length; i++) {
+          const [qx, qy] = q[i];
+          const d = distMap.get(`${qx},${qy}`);
+          if (d > farthest.d && qy < h - 12) farthest = { x: qx, y: qy, d };
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = qx + dx, ny = qy + dy, key6 = `${nx},${ny}`;
+            if (inBounds(nx, ny) && map[ny][nx] === "." && !distMap.has(key6)) {
+              distMap.set(key6, d + 1);
+              q.push([nx, ny]);
+            }
+          }
+        }
+        goal = { x: farthest.x, y: farthest.y };
+        carveRect(Math.max(2, goal.x - 1), Math.max(2, goal.y - 1), 3, 3);
+        for (let y = 6; y < h - 10; y += 6) {
+          for (let x = 6; x < w - 6; x += 6) {
+            if (map[y][x] === ".") monsterCandidates.push({ x, y });
+          }
+        }
+      } else if (type === "military") {
+        carveRect(startX - 2, 3, 5, h - 5);
+        const rooms = [
+          { x: 4, y: 5, rw: 14, rh: 8 },
+          { x: w - 18, y: 5, rw: 14, rh: 8 },
+          { x: 4, y: 17, rw: 14, rh: 10 },
+          { x: w - 18, y: 17, rw: 14, rh: 10 },
+          { x: 4, y: 31, rw: 14, rh: 10 },
+          { x: w - 18, y: 31, rw: 14, rh: 10 }
+        ];
+        rooms.forEach((r, idx) => {
+          carveRect(r.x, r.y, r.rw, r.rh);
+          const doorY = r.y + Math.floor(r.rh / 2);
+          const doorStart = idx % 2 === 0 ? r.x + r.rw : startX + 2;
+          const doorEnd = idx % 2 === 0 ? startX - 2 : r.x;
+          carveCorridor(doorStart, doorY, doorEnd, doorY, 1);
+          monsterCandidates.push({ x: r.x + Math.floor(r.rw / 2), y: r.y + Math.floor(r.rh / 2) });
+          sideChestCandidates.push({ x: r.x + 2, y: r.y + 2 });
+        });
+        for (let y = 12; y <= 36; y += 12) {
+          map[y][startX - 2] = "#";
+          map[y][startX + 2] = "#";
+          monsterCandidates.push({ x: startX, y: y - 4 });
+        }
+        carveRect(startX - 4, 3, 9, 6);
+        goal = { x: startX, y: 5 };
+      } else if (type === "raider") {
+        carveRect(4, 4, w - 8, h - 6);
+        for (let i = 0; i < 24; i++) {
+          const bx = 5 + Math.floor(rng() * (w - 14));
+          const by = 6 + Math.floor(rng() * (h - 16));
+          const horiz = rng() < 0.5;
+          const len = 5 + Math.floor(rng() * 8);
+          for (let k = 0; k < len; k++) {
+            const wx = horiz ? bx + k : bx, wy = horiz ? by : by + k;
+            if (inBounds(wx, wy) && Math.abs(wx - startX) + Math.abs(wy - startY) > 5) map[wy][wx] = "#";
+          }
+        }
+        for (let i = 0; i < 14; i++) {
+          monsterCandidates.push({ x: 6 + Math.floor(rng() * (w - 12)), y: 6 + Math.floor(rng() * (h - 14)) });
+        }
+        goal = { x: rng() < 0.5 ? 7 : w - 8, y: 6 };
+        sideChestCandidates.push({ x: w - goal.x - 1, y: 8 }, { x: 8, y: Math.floor(h / 2) }, { x: w - 9, y: Math.floor(h / 2) });
+      } else {
+        const hubs = [
+          { x: startX, y: startY - 3, r: 3 },
+          { x: 10 + Math.floor(rng() * 10), y: 34, r: 4 },
+          { x: w - 12 - Math.floor(rng() * 8), y: 28, r: 4 },
+          { x: 12 + Math.floor(rng() * 24), y: 18, r: 5 },
+          { x: 8 + Math.floor(rng() * 10), y: 9, r: 4 },
+          { x: w - 10 - Math.floor(rng() * 8), y: 8, r: 4 }
+        ];
+        hubs.forEach((hb) => {
+          for (let dy = -hb.r; dy <= hb.r; dy++) for (let dx = -hb.r; dx <= hb.r; dx++) {
+            if (dx * dx + dy * dy <= hb.r * hb.r + rng() * 2) carve(hb.x + dx, hb.y + dy, ".");
+          }
+        });
+        for (let i = 0; i < hubs.length - 1; i++) {
+          carveCorridor(hubs[i].x, hubs[i].y, hubs[i + 1].x, hubs[i + 1].y, 1);
+        }
+        carveCorridor(hubs[1].x, hubs[1].y, hubs[3].x, hubs[3].y, 1);
+        carveCorridor(hubs[2].x, hubs[2].y, hubs[4].x, hubs[4].y, 1);
+        goal = { x: hubs[hubs.length - 1].x, y: hubs[hubs.length - 1].y };
+        hubs.slice(1).forEach((hb) => {
+          monsterCandidates.push({ x: hb.x, y: hb.y }, { x: hb.x - 1, y: hb.y + 1 });
+        });
+        sideChestCandidates.push({ x: hubs[1].x, y: hubs[1].y }, { x: hubs[4].x, y: hubs[4].y });
+      }
+      carveRect(startX - 1, startY - 2, 3, 3);
+      map[h - 1][startX] = "E";
+      carve(goal.x, goal.y, ".");
+      const bfsReachable = () => {
+        const seen = /* @__PURE__ */ new Set([`${startX},${startY}`]);
+        const q = [[startX, startY]];
+        for (let i = 0; i < q.length; i++) {
+          const [cx, cy] = q[i];
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = cx + dx, ny = cy + dy, k = `${nx},${ny}`;
+            if (inBounds(nx, ny) && map[ny][nx] !== "#" && map[ny][nx] !== "^" && !seen.has(k)) {
+              seen.add(k);
+              q.push([nx, ny]);
+            }
+          }
+        }
+        return seen;
+      };
+      let reachable = bfsReachable();
+      if (!reachable.has(`${goal.x},${goal.y}`)) {
+        carveCorridor(startX, startY, goal.x, goal.y, 1);
+        reachable = bfsReachable();
+      }
+      const goalTile = level >= 3 ? "X" : "v";
+      map[goal.y][goal.x] = goalTile;
+      if (level < 3) {
+        let chestsPlaced = 0;
+        for (const c of sideChestCandidates) {
+          if (chestsPlaced >= 3) break;
+          if (inBounds(c.x, c.y) && reachable.has(`${c.x},${c.y}`) && (c.x !== goal.x || c.y !== goal.y) && Math.abs(c.x - startX) + Math.abs(c.y - startY) > 6 && map[c.y][c.x] === ".") {
+            map[c.y][c.x] = "X";
+            chestsPlaced++;
+          }
+        }
+      }
+      const targetMonsters = 6 + Math.min(4, level * 2);
+      let placedMonsters = 0;
+      for (const m of monsterCandidates) {
+        if (placedMonsters >= targetMonsters) break;
+        if (inBounds(m.x, m.y) && reachable.has(`${m.x},${m.y}`) && map[m.y][m.x] === "." && Math.abs(m.x - startX) + Math.abs(m.y - startY) >= 5 && Math.abs(m.x - goal.x) + Math.abs(m.y - goal.y) >= 2) {
+          map[m.y][m.x] = "M";
+          placedMonsters++;
+        }
+      }
+      if (placedMonsters < 5) {
+        const freeCells = [...reachable].map((k) => k.split(",").map(Number)).filter(
+          ([fx, fy]) => map[fy][fx] === "." && Math.abs(fx - startX) + Math.abs(fy - startY) >= 6 && Math.abs(fx - goal.x) + Math.abs(fy - goal.y) >= 2
+        );
+        for (let i = 0; i < freeCells.length && placedMonsters < 6; i += Math.max(1, Math.floor(freeCells.length / 8))) {
+          const [fx, fy] = freeCells[i];
+          map[fy][fx] = "M";
+          placedMonsters++;
+        }
+      }
+      return { map, startX, startY };
     },
     _genBox: function(w, h, fill) {
       let map = Array(h).fill().map(() => Array(w).fill("."));
@@ -11435,6 +12271,166 @@
   };
 
   // src/game/game_inv_logic.js
+  window.WeaponMods = {
+    MAX_MODS: 3,
+    SLOT_LABELS: {
+      barrel: "Lauf",
+      optic: "Visier",
+      mag: "Magazin",
+      receiver: "Verschluss",
+      coil: "Spule",
+      edge: "Klinge",
+      grip: "Griff"
+    },
+    getWeaponCategory: function(weaponId) {
+      if (!weaponId || weaponId === "fists") return null;
+      if (["laser_pistol", "laser_rifle", "plasma_pistol", "plasma_rifle", "alien_blaster"].includes(weaponId)) {
+        return "energy";
+      }
+      const def = typeof Game !== "undefined" && Game.items ? Game.items[weaponId] : null;
+      if (!def || def.type !== "weapon") return null;
+      return def.usesAmmo || def.ammoType ? "ballistic" : "melee";
+    },
+    isCompatible: function(weaponItem, modDef) {
+      if (!weaponItem || !modDef || modDef.type !== "weapon_mod") return false;
+      const cat = this.getWeaponCategory(weaponItem.id);
+      if (!cat) return false;
+      const mCat = modDef.modCategory || "all";
+      if (mCat === "all") return true;
+      if (mCat === "ranged") return cat === "ballistic" || cat === "energy";
+      return mCat === cat;
+    },
+    recalcProps: function(weaponItem) {
+      if (!weaponItem) return;
+      const def = typeof Game !== "undefined" && Game.items ? Game.items[weaponItem.id] : null;
+      const baseName = weaponItem._baseName || (weaponItem.isLegendary ? weaponItem.name : null) || def && def.name || weaponItem.name || weaponItem.id;
+      if (!weaponItem._baseName) weaponItem._baseName = baseName;
+      const mods = weaponItem.mods && typeof weaponItem.mods === "object" ? weaponItem.mods : {};
+      const modIds = Object.values(mods).filter(Boolean);
+      if (!weaponItem.props) weaponItem.props = {};
+      const isCaravanTuned = !!weaponItem.props.caravanTuned;
+      if (modIds.length === 0 && !isCaravanTuned) {
+        delete weaponItem.props.modDmgMult;
+        delete weaponItem.props.hitBonus;
+        delete weaponItem.props.critBonus;
+        delete weaponItem.props.ammoReduction;
+        delete weaponItem.props.modCount;
+        delete weaponItem.props.modValBonus;
+        if (weaponItem._preModName !== void 0) {
+          weaponItem.props.name = weaponItem._preModName;
+          if (!weaponItem.props.name) delete weaponItem.props.name;
+        }
+        if (weaponItem.isLegendary) weaponItem.name = baseName;
+        return;
+      }
+      let dmgBonus = isCaravanTuned ? 0.15 : 0;
+      let hitBonus = isCaravanTuned ? 10 : 0;
+      let critBonus = 0;
+      let ammoReduction = 0;
+      let valBonus = isCaravanTuned ? 0.15 : 0;
+      for (const mId of modIds) {
+        const mDef = Game.items && Game.items[mId];
+        const b = mDef && mDef.modBonus;
+        if (!b) continue;
+        if (b.dmgMult) dmgBonus += b.dmgMult;
+        if (b.hitBonus) hitBonus += b.hitBonus;
+        if (b.critBonus) critBonus += b.critBonus;
+        if (b.ammoReduction) ammoReduction += b.ammoReduction;
+        if (b.valMult) valBonus += b.valMult;
+      }
+      if (weaponItem._preModName === void 0) {
+        weaponItem._preModName = weaponItem.props.name || "";
+      }
+      weaponItem.props.modDmgMult = Number((1 + dmgBonus).toFixed(2));
+      weaponItem.props.hitBonus = hitBonus;
+      weaponItem.props.critBonus = critBonus;
+      weaponItem.props.ammoReduction = ammoReduction;
+      weaponItem.props.modCount = modIds.length;
+      weaponItem.props.modValBonus = valBonus;
+      const cleanBase = weaponItem._preModName || baseName;
+      const tag = modIds.length > 0 ? `[MODx${modIds.length}${isCaravanTuned ? "+" : ""}] ` : "[JUSTIERT] ";
+      const modName = `${tag}${cleanBase}`;
+      weaponItem.props.name = modName;
+      if (weaponItem.isLegendary) weaponItem.name = modName;
+    },
+    getTargetWeapon: function(targetType, targetIndex) {
+      if (!Game || !Game.state) return null;
+      if (targetType === "equip") {
+        const w = Game.state.equip && Game.state.equip.weapon;
+        return w && w.id && w.id !== "fists" ? w : null;
+      }
+      if (targetType === "inv") {
+        const item = Game.state.inventory && Game.state.inventory[targetIndex];
+        const def = item && Game.items && Game.items[item.id];
+        return item && def && def.type === "weapon" && item.id !== "fists" ? item : null;
+      }
+      return null;
+    },
+    installMod: function(targetType, targetIndex, modInvIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state) return false;
+      const modEntry = Game.state.inventory && Game.state.inventory[modInvIndex];
+      const modDef = modEntry && Game.items && Game.items[modEntry.id];
+      let weapon = this.getTargetWeapon(targetType, targetIndex);
+      if (!weapon || !modDef) return false;
+      if (!this.isCompatible(weapon, modDef)) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`${modDef.name} passt nicht auf diese Waffe.`, "text-red-500");
+        return false;
+      }
+      const slot = modDef.modSlot || "misc";
+      if (!weapon.mods) weapon.mods = {};
+      const existingModId = weapon.mods[slot];
+      if (!existingModId && Object.keys(weapon.mods).length >= this.MAX_MODS) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Maximal ${this.MAX_MODS} Mods pro Waffe möglich.`, "text-red-500");
+        return false;
+      }
+      if (targetType === "inv" && (weapon.count || 1) > 1) {
+        if (Game.getUsedSlots() >= Game.getMaxSlots()) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Inventar voll — kein Platz für modifizierte Waffe!", "text-red-500");
+          return false;
+        }
+        weapon.count -= 1;
+        const singleCopy = JSON.parse(JSON.stringify(weapon));
+        singleCopy.count = 1;
+        Game.state.inventory.push(singleCopy);
+        weapon = singleCopy;
+      }
+      const installedModId = modEntry.id;
+      modEntry.count -= 1;
+      if (modEntry.count <= 0) Game.state.inventory.splice(modInvIndex, 1);
+      if (existingModId) {
+        Game.addToInventory(existingModId, 1);
+      }
+      weapon.mods[slot] = installedModId;
+      this.recalcProps(weapon);
+      if (typeof Game.updateQuestProgress === "function") {
+        Game.updateQuestProgress("weapon_mod", "any", 1);
+      }
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`${modDef.name} eingebaut!`, "text-[#39ff14] font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    },
+    removeMod: function(targetType, targetIndex, slot) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state) return false;
+      const weapon = this.getTargetWeapon(targetType, targetIndex);
+      if (!weapon || !weapon.mods || !weapon.mods[slot]) return false;
+      const modId = weapon.mods[slot];
+      if (!Game.addToInventory(modId, 1)) return false;
+      delete weapon.mods[slot];
+      this.recalcProps(weapon);
+      const modDef = Game.items && Game.items[modId];
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`${modDef ? modDef.name : modId} ausgebaut.`, "text-yellow-400");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    }
+  };
   Object.assign(Game, {
     getMaxSlots: function() {
       let base = 10;
@@ -11682,6 +12678,9 @@
       UI.log(`Hergestellt: ${recipe.count}x ${recipe.out === "AMMO" ? "Munition" : this.items[recipe.out].name}`, "text-green-400 font-bold");
       if (typeof Game.updateQuestProgress === "function" && recipe.out !== "AMMO") {
         Game.updateQuestProgress("collect", recipe.out, recipe.count);
+      }
+      if (typeof Game.updateQuestProgress === "function" && recipe.type === "cooking") {
+        Game.updateQuestProgress("cook", "any", 1);
       }
       this.updateWeight();
       this.saveGame();
@@ -12036,6 +13035,240 @@
   Game.addItem = Game.addToInventory;
 
   // src/game/game_world_logic.js
+  window.GameCampRules = {
+    POI_TILES: ["V", "C", "G", "S", "H", "A", "R", "K"],
+    blockReason: function(state) {
+      if (!state) return "Kein aktiver Spielstand.";
+      if ((state.dungeonLevel || 0) > 0) return "In Dungeons und Innenräumen kannst du kein Zelt aufschlagen!";
+      const zone = String(state.zone || "");
+      if (zone.includes("Stadt") || zone.includes("Geister")) return "In Siedlungen und Gefahrenzonen ist kein Zelt erlaubt!";
+      if (Array.isArray(state.currentMap)) {
+        for (let y = 0; y < state.currentMap.length; y++) {
+          const row = state.currentMap[y];
+          if (!Array.isArray(row)) continue;
+          for (let x = 0; x < row.length; x++) {
+            if (this.POI_TILES.includes(row[x])) {
+              return "In einem Sektor mit POI-Standort kannst du kein Zelt aufschlagen!";
+            }
+          }
+        }
+      }
+      if (state.sector && typeof WorldGen !== "undefined" && WorldGen.locations) {
+        const sx = state.sector.x, sy = state.sector.y;
+        for (const key6 of ["vault", "city", "ghostTown"]) {
+          const loc = WorldGen.locations[key6];
+          if (loc && loc.x === sx && loc.y === sy) {
+            return "In einem Sektor mit POI-Standort kannst du kein Zelt aufschlagen!";
+          }
+        }
+      }
+      return null;
+    }
+  };
+  window.CaravanTrader = {
+    NAMES: ["Karawanen-Händlerin Mara", "Fahrender Händler Doc Carter", "Büchsen-Karawane Vex", "Ödland-Kaufmann Barnaby"],
+    getSeedForSector: function(sector) {
+      const sx = sector && Number.isFinite(sector.x) ? sector.x : 0;
+      const sy = sector && Number.isFinite(sector.y) ? sector.y : 0;
+      return Math.abs((sx + 7) * 92821 ^ (sy + 11) * 68917);
+    },
+    getTraderName: function(sector) {
+      const seed = this.getSeedForSector(sector);
+      return this.NAMES[seed % this.NAMES.length];
+    },
+    getOffer: function(sector) {
+      if (!Game || !Game.items) return [];
+      const seed = this.getSeedForSector(sector);
+      const allMods = Object.keys(Game.items).filter((k) => Game.items[k] && Game.items[k].type === "weapon_mod");
+      const mod1 = allMods[seed % allMods.length];
+      const mod2 = allMods[(seed + 3) % allMods.length];
+      const ammoPool = ["ammo_10mm", "ammo_308", "ammo_shell", "ammo_cell"];
+      const ammoId = ammoPool[seed % ammoPool.length];
+      const matPool = ["screws", "springs", "circuit", "titanium"];
+      const mat1 = matPool[seed % matPool.length];
+      const mat2 = matPool[(seed + 1) % matPool.length];
+      const rawList = [
+        { id: mod1, qty: 1, tag: "MOD" },
+        ...mod2 !== mod1 ? [{ id: mod2, qty: 1, tag: "MOD" }] : [],
+        { id: ammoId, qty: 10, isPack: true, tag: "MUNITION" },
+        { id: "stimpack", qty: 1, tag: "MED" },
+        { id: "radaway", qty: 1, tag: "MED" },
+        { id: "lockpick", qty: 1, tag: "WERKZEUG" },
+        { id: mat1, qty: 2, tag: "MATERIAL" },
+        { id: mat2, qty: 2, tag: "MATERIAL" }
+      ];
+      const factor = typeof Game.charismaFaktor === "function" ? Game.charismaFaktor("kaufen") : 1;
+      return rawList.map((entry) => {
+        const def = Game.items[entry.id];
+        if (!def) return null;
+        const basePrice = (def.cost || 10) * entry.qty;
+        const price = Math.max(1, Math.round(basePrice * factor));
+        return { ...entry, def, price };
+      }).filter(Boolean);
+    },
+    buyOffer: function(offerIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state) return false;
+      const offers = this.getOffer(Game.state.sector);
+      const offer = offers[offerIndex];
+      if (!offer) return false;
+      if (Game.state.caps < offer.price) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Nicht genug Kronkorken für dieses Karawanen-Angebot!", "text-red-500");
+        return false;
+      }
+      const limit2 = Game.getStackLimit(offer.id);
+      const freeInStacks = (Game.state.inventory || []).filter((i) => i.id === offer.id && Game.istEinfacherStapel(i)).reduce((s, i) => s + Math.max(0, limit2 - i.count), 0);
+      const freeSlots = Math.max(0, Game.getMaxSlots() - Game.getUsedSlots());
+      if (offer.qty > freeInStacks + freeSlots * limit2) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Rucksack zu voll!", "text-red-500");
+        return false;
+      }
+      Game.state.caps -= offer.price;
+      Game.addToInventory(offer.id, offer.qty);
+      if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("caravan", "any", 1);
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`Bei Karawane gekauft: ${offer.qty}x ${offer.def.name} (-${offer.price} KK).`, "text-[#39ff14]");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    },
+    sellAllJunk: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return { count: 0, caps: 0 };
+      if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return { count: 0, caps: 0 };
+      const cha = typeof Game.charismaFaktor === "function" ? Game.charismaFaktor("verkaufen") : 1;
+      let totalCount = 0;
+      let totalCaps = 0;
+      const keep = [];
+      for (const item of Game.state.inventory) {
+        const def = Game.items && Game.items[item.id];
+        if (def && def.type === "junk") {
+          const unitPrice = Math.max(1, Math.floor((def.cost || 2) * 0.4 * cha));
+          totalCaps += unitPrice * (item.count || 1);
+          totalCount += item.count || 1;
+        } else {
+          keep.push(item);
+        }
+      }
+      if (totalCount === 0) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Kein Schrott zum Verkaufen im Rucksack.", "text-yellow-400");
+        return { count: 0, caps: 0 };
+      }
+      Game.state.inventory = keep;
+      Game.state.caps += totalCaps;
+      if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("caravan", "any", 1);
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`Karawanen-Schrottankauf (+40% Bonus): ${totalCount} Teile für +${totalCaps} KK verkauft!`, "text-yellow-400 font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return { count: totalCount, caps: totalCaps };
+    },
+    tuneEquippedWeapon: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state) return false;
+      const w = Game.state.equip && Game.state.equip.weapon;
+      if (!w || !w.id || w.id === "fists") {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Rüste zuerst eine richtige Waffe aus (nicht Fäuste)!", "text-red-500");
+        return false;
+      }
+      if (w.props && w.props.caravanTuned) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Diese Waffe ist bereits karawanen-justiert!", "text-yellow-400");
+        return false;
+      }
+      const cost = 45;
+      if (Game.state.caps < cost) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Feldjustierung kostet ${cost} KK.`, "text-red-500");
+        return false;
+      }
+      Game.state.caps -= cost;
+      if (!w.props) w.props = {};
+      w.props.caravanTuned = true;
+      if (window.WeaponMods && typeof window.WeaponMods.recalcProps === "function") {
+        window.WeaponMods.recalcProps(w);
+      }
+      if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("caravan", "any", 1);
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log("Karawanen-Büchsenmacher: Waffe feldjustiert (+15% DMG, +10% Trefferchance)!", "text-[#39ff14] font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    },
+    sendMaterialsToCamp: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return 0;
+      if (!Game || !Game.state || !Game.state.camp) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Kein Zelt-Lager aufgebaut, wohin das Brahmin liefern könnte!", "text-red-500");
+        return 0;
+      }
+      const fee = 25;
+      if (Game.state.caps < fee) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Karawanen-Kurier kostet ${fee} KK.`, "text-red-500");
+        return 0;
+      }
+      let moved = 0;
+      for (let i = Game.state.inventory.length - 1; i >= 0; i--) {
+        const entry = Game.state.inventory[i];
+        const def = Game.items && Game.items[entry.id];
+        if (!def || !["component", "rare", "junk"].includes(def.type)) continue;
+        if (typeof Game.storeInCamp === "function" && Game.storeInCamp(i)) {
+          moved++;
+        }
+      }
+      if (moved === 0) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Nichts zum Versenden (oder Lagertruhe ist voll).", "text-yellow-400");
+        return 0;
+      }
+      Game.state.caps -= fee;
+      if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("caravan", "any", 1);
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`Karawanen-Kurier: ${moved} Material-Stapel sicher in deine Lagertruhe geliefert (-${fee} KK).`, "text-[#39ff14] font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return moved;
+    },
+    buyScoutIntel: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return null;
+      if (!Game || !Game.state) return null;
+      const fee = 40;
+      if (Game.state.caps < fee) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Späher-Bericht kostet ${fee} KK.`, "text-red-500");
+        return null;
+      }
+      Game.state.caps -= fee;
+      if (!Game.state.discoveredPOIs) Game.state.discoveredPOIs = {};
+      const sx = Game.state.sector?.x || 0;
+      const sy = Game.state.sector?.y || 0;
+      const found = [];
+      const wgSeed = typeof WorldGen !== "undefined" && WorldGen._seed ? WorldGen._seed : 12345;
+      const typeNames = { S: "Supermarkt", H: "Höhle", A: "Militärbunker", R: "Raider-Lager", K: "Funkturm" };
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const tx = sx + dx, ty = sy + dy;
+          if (tx < 0 || ty < 0 || tx >= 10 || ty >= 10) continue;
+          const rng = (tx * 17 + ty * 23 + wgSeed) % 100;
+          if (rng < 18) {
+            const t = rng < 4 ? "H" : rng < 8 ? "S" : rng < 11 ? "A" : rng < 15 ? "R" : "K";
+            const sk = `${tx},${ty}`;
+            if (!Game.state.discoveredPOIs[sk]) Game.state.discoveredPOIs[sk] = [];
+            if (!Game.state.discoveredPOIs[sk].includes(t)) Game.state.discoveredPOIs[sk].push(t);
+            found.push(`${typeNames[t]} [${tx},${ty}]`);
+          }
+        }
+      }
+      const city = typeof WorldGen !== "undefined" && WorldGen.locations?.city;
+      if (city) found.push(`Rusty Springs [${city.x},${city.y}]`);
+      if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("caravan", "any", 1);
+      const msg = found.length > 0 ? `Späher-Karte: ${found.join(" • ")}` : "Keine Dungeons im Umkreis von 2 Sektoren gemeldet.";
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(msg, "text-yellow-300 font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return found;
+    }
+  };
   Object.assign(Game, {
     getCampUpgradeCost: function(currentLevel) {
       switch (currentLevel) {
@@ -12067,8 +13300,9 @@
         UI.log("Lager existiert bereits!", "text-red-500");
         return;
       }
-      if (this.state.zone.includes("Stadt") || this.state.dungeonLevel > 0) {
-        UI.log("Hier nicht möglich!", "text-red-500");
+      const blockMsg = window.GameCampRules?.blockReason(this.state);
+      if (blockMsg) {
+        UI.log(blockMsg, "text-red-500");
         return;
       }
       if (!Array.isArray(this.state.inventory) || !this.state.inventory.some((item) => item.id === "camp_kit" && (item.count || 0) > 0)) {
@@ -12102,6 +13336,7 @@
       };
       this.state.savedCampStorage = null;
       UI.log(`Lager aufgeschlagen! (Stufe ${startLevel})`, "text-green-400 font-bold");
+      if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("camp", "deploy", 1);
       UI.switchView("camp");
       this.saveGame();
     },
@@ -12479,7 +13714,7 @@
       }
       const item = Game.items[entry.id];
       if (!item) return;
-      let valMult = entry.props && entry.props.valMult ? entry.props.valMult : 1;
+      let valMult = (entry.props && entry.props.valMult ? entry.props.valMult : 1) + (entry.props && entry.props.modValBonus ? entry.props.modValBonus : 0);
       let unitPrice = Math.floor(item.cost * 0.25 * valMult * this.charismaFaktor("verkaufen"));
       if (unitPrice < 1) unitPrice = 1;
       let amount = 1;
@@ -12586,33 +13821,60 @@
       let biome = this.worldData[`${this.state.sector.x},${this.state.sector.y}`]?.biome || "wasteland";
       let zone = this.state.zone;
       if (zone.includes("Supermarkt")) {
-        pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog];
-        if (lvl >= 4) pool.push(this.monsters.superMutant);
+        pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog, this.monsters.radRoach];
+        if (lvl >= 4) pool.push(this.monsters.protectron, this.monsters.superMutant);
       } else if (zone.includes("Höhle")) {
-        pool = [this.monsters.moleRat, this.monsters.radScorpion, this.monsters.bloatfly];
-        if (lvl >= 3) pool.push(this.monsters.ghoul);
+        pool = [this.monsters.moleRat, this.monsters.radScorpion, this.monsters.bloatfly, this.monsters.mirelurk, this.monsters.gecko];
+        if (lvl >= 5) pool.push(this.monsters.nightstalker, this.monsters.yaoGuai);
+        if (lvl >= 6) pool.push(this.monsters.gulper);
+      } else if (zone.includes("Militärbunker")) {
+        pool = [this.monsters.superMutant, this.monsters.ghoul, this.monsters.raider, this.monsters.protectron];
+        if (lvl >= 6) pool.push(this.monsters.gunner, this.monsters.centaur);
+        if (lvl >= 8) pool.push(this.monsters.sentryBot, this.monsters.deathclaw);
+      } else if (zone.includes("Funkturm")) {
+        pool = [this.monsters.moleRat, this.monsters.raider, this.monsters.ghoul, this.monsters.protectron];
+        if (lvl >= 5) pool.push(this.monsters.superMutant, this.monsters.gunner);
+        if (lvl >= 7) pool.push(this.monsters.sentryBot, this.monsters.deathclaw);
+      } else if (zone.includes("Raider-Lager")) {
+        pool = [this.monsters.raider, this.monsters.wildDog, this.monsters.superMutant];
+        if (lvl >= 6) pool.push(this.monsters.gunner);
+      } else if (zone.includes("Geisterstadt")) {
+        pool = [this.monsters.ghoul, this.monsters.nightstalker, this.monsters.centaur, this.monsters.radScorpion];
+        if (lvl >= 8) pool.push(this.monsters.deathclaw);
       } else if (biome === "city") {
         pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog];
-        if (lvl >= 5) pool.push(this.monsters.superMutant);
+        if (lvl >= 5) pool.push(this.monsters.superMutant, this.monsters.gunner);
+        if (lvl >= 6) pool.push(this.monsters.centaur);
         if (lvl >= 8) pool.push(this.monsters.deathclaw);
       } else if (biome === "desert") {
-        pool = [this.monsters.radScorpion, this.monsters.raider, this.monsters.moleRat];
+        pool = [this.monsters.radScorpion, this.monsters.raider, this.monsters.moleRat, this.monsters.gecko];
+        if (lvl >= 5) pool.push(this.monsters.cazador);
       } else if (biome === "jungle") {
         pool = [this.monsters.bloatfly, this.monsters.ghoul, this.monsters.wildDog];
-        if (lvl >= 4) pool.push(this.monsters.radScorpion);
+        if (lvl >= 4) pool.push(this.monsters.radScorpion, this.monsters.mirelurk, this.monsters.cazador);
+        if (lvl >= 6) pool.push(this.monsters.gulper);
       } else if (biome === "swamp") {
-        pool = [this.monsters.bloatfly, this.monsters.moleRat];
-        if (lvl >= 5) pool.push(this.monsters.ghoul);
+        pool = [this.monsters.bloatfly, this.monsters.moleRat, this.monsters.mirelurk];
+        if (lvl >= 5) pool.push(this.monsters.ghoul, this.monsters.gulper, this.monsters.cazador);
+        if (lvl >= 7) pool.push(this.monsters.centaur);
+      } else if (biome === "forest" || biome === "mountain") {
+        pool = [this.monsters.wildDog, this.monsters.moleRat, this.monsters.radScorpion];
+        if (lvl >= 6) pool.push(this.monsters.yaoGuai, this.monsters.nightstalker);
       } else {
-        pool = [this.monsters.moleRat, this.monsters.radRoach, this.monsters.bloatfly];
+        pool = [this.monsters.moleRat, this.monsters.radRoach, this.monsters.bloatfly, this.monsters.gecko];
         if (lvl >= 2) pool.push(this.monsters.raider);
         if (lvl >= 3) pool.push(this.monsters.wildDog);
+        if (lvl >= 5) pool.push(this.monsters.cazador);
+        if (lvl >= 6) pool.push(this.monsters.yaoGuai, this.monsters.nightstalker);
       }
-      if (lvl >= 8 && Math.random() < 0.1) pool = [this.monsters.deathclaw];
+      if (dLvl >= 3 && lvl >= 6 && Math.random() < 0.35) pool = [this.monsters.deathclaw];
+      else if (lvl >= 8 && Math.random() < 0.12) pool = [this.monsters.deathclaw];
       pool = pool.filter((m) => m && m.name);
       if (pool.length === 0) pool = [this.monsters.radRoach];
       const template = pool[Math.floor(Math.random() * pool.length)];
+      const enemyId = Object.keys(this.monsters || {}).find((k) => this.monsters[k] === template) || null;
       let enemy = { ...template };
+      if (enemyId && !enemy.id) enemy.id = enemyId;
       if (isNaN(difficultyMult)) difficultyMult = 1;
       enemy.hp = Math.floor(enemy.hp * difficultyMult);
       enemy.maxHp = enemy.hp;
@@ -12822,8 +14084,12 @@
         const dmgMult = item.props && item.props.dmgMult || 1;
         dmg = Math.floor(dmg * dmgMult);
       }
+      const modDmgMult = item.props && item.props.modDmgMult || 1;
+      if (modDmgMult !== 1) dmg = Math.floor(dmg * modDmgMult);
       const ammoType = item.ammoType || dbItem.ammoType || null;
-      const ammoCost = item.ammoCost !== void 0 ? item.ammoCost : dbItem.ammoCost || 1;
+      const baseAmmoCost = item.ammoCost !== void 0 ? item.ammoCost : dbItem.ammoCost || 1;
+      const ammoRed = item.props && item.props.ammoReduction || 0;
+      const ammoCost = ammoType ? Math.max(1, baseAmmoCost - ammoRed) : baseAmmoCost;
       return { dmg, ammoType, ammoCost };
     },
     calculateHitChance: function(partIndex) {
@@ -12836,6 +14102,7 @@
       const rangedKeywords = ["pistol", "rifle", "gun", "shotgun", "smg", "minigun", "blaster", "sniper", "cannon", "gewehr", "flinte", "revolver"];
       const isRanged = rangedKeywords.some((k) => wId.includes(k));
       if (!isRanged) chance += 20;
+      if (wpn.props && wpn.props.hitBonus) chance += wpn.props.hitBonus;
       return Math.min(95, Math.floor(chance));
     },
     playerAttack: function(partIdx) {
@@ -12888,7 +14155,7 @@
         }
         dmg *= part.dmgMod;
         let isCrit = false;
-        let critChance = Game.state.critChance || 5;
+        let critChance = (Game.state.critChance || 5) + (wpn.props && wpn.props.critBonus || 0);
         if (Math.random() * 100 <= critChance) {
           dmg *= 2;
           isCrit = true;
@@ -13177,15 +14444,14 @@
       hudContainer.appendChild(topBar);
       const scopeBox = document.createElement("div");
       scopeBox.className = "relative w-full max-w-md aspect-square border-2 border-green-500/30 rounded-lg flex items-center justify-center bg-green-900/5 shadow-[inset_0_0_50px_rgba(0,255,0,0.1)]";
+      const monsterImg = typeof UI.monsterArtworkPath === "function" ? UI.monsterArtworkPath(Combat.enemy) : null;
       scopeBox.innerHTML = `
             <div class="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-green-400"></div>
             <div class="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-green-400"></div>
             <div class="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-green-400"></div>
             <div class="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-green-400"></div>
             
-            <div id="enemy-img" class="text-[10rem] filter drop-shadow-[0_0_30px_rgba(0,0,0,0.8)] transition-transform duration-100 z-0 select-none">
-                ${Combat.enemy.symbol || "💀"}
-            </div>
+            ${monsterImg ? `<img id="enemy-img" src="${monsterImg}" alt="${Combat.enemy.name}" class="w-full h-full object-contain p-4 z-0 select-none transition-transform duration-100" style="mix-blend-mode: screen;">` : `<div id="enemy-img" class="text-[10rem] filter drop-shadow-[0_0_30px_rgba(0,0,0,0.8)] transition-transform duration-100 z-0 select-none">${Combat.enemy.symbol || "💀"}</div>`}
         `;
       if (Combat.turn === "player") {
         const zones = [
@@ -14426,7 +15692,7 @@
             </div>
             
             <div class="flex-1 flex flex-col items-center justify-center gap-5 text-center overflow-y-auto custom-scroll min-h-0">
-                <div class="text-6xl glow-text" aria-hidden="true">⚕️</div>
+                <img src="assets/town-clinic.jpg" alt="Klinik" class="w-24 h-24 object-contain" style="mix-blend-mode: screen;">
                 
                 <div class="pip-subpanel p-4 w-full max-w-md border-2 border-green-700">
                     <div class="text-yellow-400 mb-2 font-bold border-b border-green-800 pb-1 tracking-widest text-sm">PATIENTEN STATUS</div>
@@ -14464,18 +15730,22 @@
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
       const header = document.createElement("div");
-      header.className = "pip-header";
+      header.className = "pip-header flex items-center justify-center gap-3";
       header.innerHTML = `
-            <h2 class="pip-title">WERKBANK</h2>
-            <div class="text-xs text-green-500 tracking-widest uppercase">Zustand: Rostig, aber funktional</div>
+            <img src="${tab === "mod" ? "assets/town-modbench.jpg" : "assets/town-workbench.jpg"}" alt="" class="w-11 h-11 object-contain shrink-0" style="mix-blend-mode: screen;">
+            <div>
+                <h2 class="pip-title">${tab === "mod" ? "WAFFEN-WERKBANK" : "WERKBANK"}</h2>
+                <div class="text-xs text-green-500 tracking-widest uppercase">${tab === "mod" ? "Waffen-Mods montieren & anpassen" : "Zustand: Rostig, aber funktional"}</div>
+            </div>
         `;
       wrapper.appendChild(header);
       const getTabClass = (t) => tab === t ? "bg-[#39ff14] text-black border-b-4 border-green-300 font-bold" : "bg-[#001100] text-green-600 border-b border-green-900 hover:text-green-300";
       const tabsDiv = document.createElement("div");
       tabsDiv.className = "flex w-full border-b-2 border-green-800 bg-black shrink-0 mb-3";
       tabsDiv.innerHTML = `
-            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-2xl tracking-widest ${getTabClass("create")}" onclick="UI.renderCrafting('create')">HERSTELLEN</button>
-            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-2xl tracking-widest ${getTabClass("scrap")}" onclick="UI.renderCrafting('scrap')">ZERLEGEN</button>
+            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass("create")}" onclick="UI.renderCrafting('create')">HERSTELLEN</button>
+            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass("mod")}" onclick="UI.renderCrafting('mod')">MODDEN</button>
+            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass("scrap")}" onclick="UI.renderCrafting('scrap')">ZERLEGEN</button>
         `;
       wrapper.appendChild(tabsDiv);
       const listContent = document.createElement("div");
@@ -14536,6 +15806,72 @@
           listContent.appendChild(div);
         });
         if (knownCount === 0) listContent.innerHTML = '<div class="text-green-700 italic mt-10 text-center">Keine bekannten Baupläne.</div>';
+      } else if (tab === "mod") {
+        const modsInInv = [];
+        (Game.state.inventory || []).forEach((item, idx) => {
+          const def = Game.items && Game.items[item.id];
+          if (def && def.type === "weapon_mod" && item.count > 0) modsInInv.push({ idx, item, def });
+        });
+        const weapons = [];
+        const eq3 = Game.state.equip && Game.state.equip.weapon;
+        if (eq3 && eq3.id && eq3.id !== "fists") weapons.push({ targetType: "equip", targetIndex: 0, item: eq3, equipped: true });
+        (Game.state.inventory || []).forEach((item, idx) => {
+          const def = Game.items && Game.items[item.id];
+          if (def && def.type === "weapon" && item.id !== "fists") weapons.push({ targetType: "inv", targetIndex: idx, item, equipped: false });
+        });
+        if (weapons.length === 0) {
+          listContent.innerHTML = '<div class="text-center text-green-700 mt-10 p-4 border border-green-900 bg-[#020a02]">Keine moddbare Waffe ausgerüstet oder im Rucksack (Fäuste sind nicht moddbar).</div>';
+        } else {
+          weapons.forEach((entry) => {
+            const w = entry.item;
+            const def = Game.items[w.id] || {};
+            const stats = typeof Combat !== "undefined" && Combat.getWeaponStats ? Combat.getWeaponStats(w) : { dmg: def.baseDmg || 2 };
+            const wName = w.props && w.props.name || w.name || def.name || w.id;
+            const installed = w.mods && typeof w.mods === "object" ? Object.entries(w.mods).filter(([, v]) => !!v) : [];
+            const card = document.createElement("div");
+            card.className = "border-2 border-green-700 bg-[#020d02] p-3 space-y-2";
+            const installedHtml = installed.length === 0 ? '<div class="text-xs text-green-700 italic">Noch keine Mods verbaut (0/3 Slots belegt)</div>' : installed.map(([slot, mId]) => {
+              const mDef = Game.items[mId] || { name: mId };
+              const slotName = window.WeaponMods && window.WeaponMods.SLOT_LABELS[slot] || slot;
+              return `<div class="flex items-center justify-between gap-2 bg-black/60 border border-green-800 px-2 py-1 text-xs">
+                                <span class="text-[#39ff14] font-bold truncate">[${slotName}] ${mDef.name}</span>
+                                <button type="button" class="text-red-400 hover:text-red-300 border border-red-800 px-2 py-0.5 shrink-0 font-bold"
+                                    onclick="window.WeaponMods.removeMod('${entry.targetType}', ${entry.targetIndex}, '${slot}'); UI.renderCrafting('mod');">AUSBAUEN</button>
+                            </div>`;
+            }).join("");
+            const compatibleMods = modsInInv.filter((m) => window.WeaponMods && window.WeaponMods.isCompatible(w, m.def));
+            const availHtml = compatibleMods.length === 0 ? '<div class="text-xs text-green-800">Keine passenden Mods im Rucksack (im Tab HERSTELLEN fertigen oder bei Karawanen kaufen).</div>' : compatibleMods.map((m) => {
+              const hasInSlot = w.mods && w.mods[m.def.modSlot];
+              const fullSlots = !hasInSlot && installed.length >= 3;
+              const label = hasInSlot ? "ERSETZEN" : "EINBAUEN";
+              return `<div class="flex items-center justify-between gap-2 bg-[#011401] border border-green-700/70 px-2 py-1.5 text-xs">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    ${UI.itemSymbol(m.item.id, "weapon_mod", "klein")}
+                                    <div class="min-w-0">
+                                        <div class="text-yellow-300 font-bold truncate">${m.def.name} (x${m.item.count})</div>
+                                        <div class="text-[10px] text-green-400/80 truncate">${m.def.desc}</div>
+                                    </div>
+                                </div>
+                                <button type="button" class="action-button px-2.5 py-1 text-xs font-bold shrink-0" ${fullSlots ? "disabled" : ""}
+                                    onclick="window.WeaponMods.installMod('${entry.targetType}', ${entry.targetIndex}, ${m.idx}); UI.renderCrafting('mod');">${label}</button>
+                            </div>`;
+            }).join("");
+            card.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 border-b border-green-900 pb-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                ${UI.itemSymbol(w.id, "weapon", "mittel")}
+                                <div class="min-w-0">
+                                    <div class="font-bold text-lg text-yellow-400 truncate">${wName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ""}</div>
+                                    <div class="text-xs text-green-400 font-mono">DMG: <span class="text-[#39ff14] font-bold">${stats.dmg}</span> | MODS: ${installed.length}/3</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="space-y-1">${installedHtml}</div>
+                        <div class="pt-1 border-t border-green-900/60 space-y-1">${availHtml}</div>
+                    `;
+            listContent.appendChild(card);
+          });
+        }
       } else {
         let scrappables = [];
         Game.state.inventory.forEach((item, idx) => {
@@ -14627,9 +15963,10 @@
             if (conf.onClick) conf.onClick();
           }
         };
-        const iconSize = conf.type === "trader" ? "text-5xl" : "text-4xl";
+        const iconSize = conf.type === "trader" ? "w-16 h-16" : "w-14 h-14";
+        const iconHtml = conf.img ? `<img src="${conf.img}" alt="" class="${iconSize} object-contain flex-shrink-0 z-10 relative" style="mix-blend-mode: screen;">` : `<div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>`;
         card.innerHTML = `
-                <div class="icon flex-shrink-0 ${iconSize} z-10 relative">${conf.icon}</div>
+                ${iconHtml}
                 <div class="flex flex-col z-10 relative min-w-0 pr-6">
                     <span class="text-2xl font-bold text-yellow-400 group-hover:text-[#39ff14] tracking-wider font-vt323 uppercase transition-colors">${conf.label}</span>
                     <span class="text-xs text-green-400/80 font-mono uppercase tracking-widest mt-1">${conf.sub}</span>
@@ -14640,7 +15977,7 @@
       };
       grid.appendChild(createCard({
         type: "trader",
-        icon: "🛒",
+        img: "assets/town-trader.jpg",
         label: "HANDELSPOSTEN",
         sub: "Waffen • Munition • An- & Verkauf",
         onClick: () => {
@@ -14649,7 +15986,7 @@
       }));
       grid.appendChild(createCard({
         type: "clinic",
-        icon: "⚕️",
+        img: "assets/town-clinic.jpg",
         label: "KLINIK",
         sub: "Dr. Zimmermann",
         onClick: () => {
@@ -14658,7 +15995,7 @@
       }));
       grid.appendChild(createCard({
         type: "craft",
-        icon: "🛠️",
+        img: "assets/town-workbench.jpg",
         label: "WERKBANK",
         sub: "Zerlegen & Bauen",
         onClick: () => {
@@ -14695,9 +16032,12 @@
       header.className = "pip-header text-left";
       header.innerHTML = `
             <div class="flex justify-between items-end gap-2">
-                <div>
-                    <h2 class="pip-title leading-none">HANDELSPOSTEN</h2>
-                    <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span></div>
+                <div class="flex items-center gap-3 min-w-0">
+                    <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block" style="mix-blend-mode: screen;">
+                    <div class="min-w-0">
+                        <h2 class="pip-title leading-none">HANDELSPOSTEN</h2>
+                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span></div>
+                    </div>
                 </div>
                 <div class="flex gap-2 shrink-0">
                     <div class="pip-subpanel px-2.5 py-1 flex flex-col items-end">
@@ -14814,6 +16154,7 @@
       const categories = {
         "consumable": { title: `${UI.itemTypEmoji("consumable")} MEDIZIN`, items: [] },
         "weapon": { title: `${UI.itemTypEmoji("weapon")} WAFFEN`, items: [] },
+        "weapon_mod": { title: `${UI.itemTypEmoji("weapon_mod")} WAFFEN-MODS`, items: [] },
         "body": { title: `${UI.itemTypEmoji("body")} RÜSTUNG`, items: [] },
         "misc": { title: `${UI.itemTypEmoji("junk")} SONSTIGES`, items: [] }
       };
@@ -14856,11 +16197,11 @@
         const def = Game.items[item.id];
         if (!def) return;
         if (item.id === "fists" || item.id === "camp_kit") return;
-        let valMult = item.props && item.props.valMult ? item.props.valMult : 1;
+        let valMult = (item.props && item.props.valMult ? item.props.valMult : 1) + (item.props && item.props.modValBonus ? item.props.modValBonus : 0);
         let sellPrice = Math.floor(def.cost * 0.25 * valMult);
         if (sellPrice < 1) sellPrice = 1;
         const canSell = Game.state.shop.merchantCaps >= sellPrice;
-        const name = item.props ? item.props.name : def.name;
+        const name = item.props && item.props.name ? item.props.name : def.name;
         const div = document.createElement("div");
         div.className = `shop-item-row flex justify-between items-center mb-2 border-2 ${canSell ? "border-green-700 bg-[#020d02] hover:bg-[#062106] hover:border-[#39ff14]" : "border-red-900 bg-[#120404] opacity-55"} h-14 transition-all select-none relative z-10`;
         if (canSell) {
@@ -15126,6 +16467,7 @@
       } else if (category === "quests") {
         if (Game.questDefs) {
           Game.questDefs.forEach((q) => {
+            const zielLabel = q.target || (q.reqItems ? Object.entries(q.reqItems).map(([id7, n]) => `${n}x ${Game.items?.[id7]?.name || id7}`).join(", ") : "—");
             html += `
                         <div class="border border-green-800 p-3 mb-2 bg-black/60">
                             <div class="flex justify-between items-center mb-1">
@@ -15134,7 +16476,7 @@
                             </div>
                             <div class="text-sm text-green-100 italic mb-2">${q.desc}</div>
                             <div class="text-xs text-gray-400 font-mono">
-                                Typ: ${q.type.toUpperCase()} | Ziel: ${q.target}
+                                Typ: ${q.type.toUpperCase()} | Ziel: ${zielLabel}
                             </div>
                         </div>
                     `;
@@ -16118,7 +17460,8 @@
             campBtn.classList.add("hidden");
           }
         } else {
-          if (hasKit) {
+          const campBlocked = window.GameCampRules && window.GameCampRules.blockReason(Game.state);
+          if (hasKit && !campBlocked) {
             campBtn.classList.remove("hidden");
             campBtn.className = "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_10px_rgba(57,255,20,0.4)] cursor-pointer bg-black/90 border-green-500 text-green-500 hover:bg-green-900 transition-colors";
             campBtn.innerHTML = '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">BAUEN</span>';
@@ -16820,6 +18163,64 @@
         this.els.spawnList.appendChild(btn);
       }
     },
+    monsterArtworkPath: function(enemy) {
+      if (!enemy) return null;
+      const known = [
+        "radRoach",
+        "moleRat",
+        "wildDog",
+        "raider",
+        "bloatfly",
+        "ghoul",
+        "mirelurk",
+        "radScorpion",
+        "yaoGuai",
+        "superMutant",
+        "deathclaw",
+        "gecko",
+        "protectron",
+        "cazador",
+        "nightstalker",
+        "gulper",
+        "centaur",
+        "gunner",
+        "sentryBot"
+      ];
+      if (enemy.id && known.includes(enemy.id)) return `assets/monsters/${enemy.id}.jpg`;
+      const name = String(enemy.name || "").toLowerCase();
+      if (!name) return null;
+      const map = [
+        ["todeskralle", "deathclaw"],
+        ["deathclaw", "deathclaw"],
+        ["wachbot", "sentryBot"],
+        ["sentry", "sentryBot"],
+        ["protectron", "protectron"],
+        ["söldner", "gunner"],
+        ["gunner", "gunner"],
+        ["zentaur", "centaur"],
+        ["centaur", "centaur"],
+        ["schlinger", "gulper"],
+        ["gulper", "gulper"],
+        ["nachtpirscher", "nightstalker"],
+        ["nightstalker", "nightstalker"],
+        ["cazador", "cazador"],
+        ["gecko", "gecko"],
+        ["supermutant", "superMutant"],
+        ["yao guai", "yaoGuai"],
+        ["skorpion", "radScorpion"],
+        ["mirelurk", "mirelurk"],
+        ["ghul", "ghoul"],
+        ["blähfliege", "bloatfly"],
+        ["raider", "raider"],
+        ["hund", "wildDog"],
+        ["maulwurfsratte", "moleRat"],
+        ["kakerlake", "radRoach"]
+      ];
+      for (const [needle, id7] of map) {
+        if (name.includes(needle)) return `assets/monsters/${id7}.jpg`;
+      }
+      return null;
+    },
     renderCombat: function() {
       this.applyVatsStyle();
     },
@@ -16876,8 +18277,26 @@
             </svg>
         `;
       root.insertBefore(fxBg, root.firstChild);
-      nameEl.innerHTML = `<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="text-green-300 font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}</span>`;
-      nameEl.className = "text-xl md:text-3xl font-bold flex items-center justify-center w-full border-b-2 border-green-500 pb-2 pt-2 mb-3 z-[10] relative text-shadow-md";
+      const legendTag = enemy.isLegendary ? '<span class="ml-2 text-yellow-400">★</span>' : "";
+      nameEl.innerHTML = `<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isLegendary ? "text-yellow-300" : "text-green-300"} font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}${legendTag}</span>`;
+      nameEl.className = "text-xl md:text-3xl font-bold flex items-center justify-center w-full border-b-2 border-green-500 pb-2 pt-2 mb-2 z-[10] relative text-shadow-md";
+      const monsterImgPath = this.monsterArtworkPath(enemy);
+      root.querySelectorAll(".vats-monster-frame").forEach((e) => e.remove());
+      if (monsterImgPath) {
+        const headerWrap = nameEl.parentElement;
+        if (headerWrap && headerWrap.parentElement) {
+          const frame = document.createElement("div");
+          frame.className = `vats-monster-frame relative mx-auto mb-2 w-full max-w-[280px] sm:max-w-[320px] aspect-[16/9] border ${enemy.isLegendary ? "border-yellow-500/80 shadow-[0_0_20px_rgba(234,179,8,0.28)]" : "border-green-600/70 shadow-[0_0_18px_rgba(57,255,20,0.18)]"} bg-black/75 overflow-hidden z-[10] flex items-center justify-center rounded`;
+          frame.innerHTML = `
+                    <div class="absolute top-1 left-1 w-3 h-3 border-t-2 border-l-2 ${enemy.isLegendary ? "border-yellow-400" : "border-[#39ff14]"} pointer-events-none z-20"></div>
+                    <div class="absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 ${enemy.isLegendary ? "border-yellow-400" : "border-[#39ff14]"} pointer-events-none z-20"></div>
+                    <div class="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 ${enemy.isLegendary ? "border-yellow-400" : "border-[#39ff14]"} pointer-events-none z-20"></div>
+                    <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 ${enemy.isLegendary ? "border-yellow-400" : "border-[#39ff14]"} pointer-events-none z-20"></div>
+                    <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150" style="mix-blend-mode: screen;" onerror="this.closest('.vats-monster-frame')?.remove()">
+                `;
+          headerWrap.parentElement.insertBefore(frame, headerWrap.nextSibling);
+        }
+      }
       const oldHpText = document.getElementById("enemy-hp-text");
       if (oldHpText) oldHpText.style.display = "none";
       const hpBar = document.getElementById("enemy-hp-bar");
@@ -17622,26 +19041,31 @@
         return;
       }
       let statsText = "";
-      let displayName = item.name;
+      let displayName = invItem.props && invItem.props.name ? invItem.props.name : item.name;
       if (invItem.props) {
-        displayName = invItem.props.name;
-        if (invItem.props.dmgMult) statsText = `Schaden: ${Math.floor(item.baseDmg * invItem.props.dmgMult)} (Mod)`;
+        if (invItem.props.modDmgMult) {
+          const base = item.dmg || item.baseDmg || 2;
+          statsText = `Schaden: ${Math.floor(base * (invItem.props.dmgMult || 1) * invItem.props.modDmgMult)} (${invItem.props.modCount || 0} Mod(s))`;
+        } else if (invItem.props.dmgMult) {
+          statsText = `Schaden: ${Math.floor(item.baseDmg * invItem.props.dmgMult)} (Mod)`;
+        }
       } else {
         if (item.raw) statsText = `Roh essbar: +${item.raw.heal} HP, +${item.raw.rad} RAD`;
         else if (item.type === "consumable") statsText = `Effekt: ${item.effect} (${item.val})`;
         else if (item.type === "weapon") statsText = `Schaden: ${item.baseDmg}`;
         else if (item.type === "body") statsText = `Rüstung: +${item.bonus ? item.bonus.END : 0} END`;
+        else if (item.type === "weapon_mod") statsText = item.desc || "Waffen-Modifikation";
         else if (item.type === "junk" || item.type === "component") statsText = "Material / Schrott";
         else statsText = item.desc || "Item";
       }
-      const isUsable = !!item.raw || !["junk", "component", "misc", "rare", "ammo"].includes(item.type);
+      const isUsable = !!item.raw || !["junk", "component", "misc", "rare", "ammo", "weapon_mod"].includes(item.type);
       box.innerHTML = `
             <div class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, "voll")}</div>
             <h2 class="text-2xl font-bold text-green-400 mb-2 tracking-wider">${displayName}</h2>
             <div class="text-sm text-green-200 mb-4 border-t border-b border-green-900 py-2 uppercase">
                 TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>
             </div>
-            <p class="text-green-300 mb-4 text-sm leading-snug">${isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN ODER CRAFTEN GEEIGNET."}</p>
+            <p class="text-green-300 mb-4 text-sm leading-snug">${item.type === "weapon_mod" ? "AN DER WAFFEN-WERKBANK (RUSTY SPRINGS -> MODDEN) ANBRINGBAR." : isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN ODER CRAFTEN GEEIGNET."}</p>
         `;
       const btnContainer = document.createElement("div");
       btnContainer.className = "flex flex-col gap-2 w-full mt-2";
@@ -17971,30 +19395,64 @@
         Game.trinkWasser(type);
       };
     },
-    showDungeonWarning: function(callback) {
+    showDungeonWarning: function(callback, dungeonType = "cave") {
       const overlay = this.restoreOverlay();
       overlay.style.display = "flex";
       overlay.innerHTML = "";
       this._trapEscKey();
       if (Game.state) Game.state.inDialog = true;
+      const info = {
+        market: {
+          title: "SUPER-DUPER-MART",
+          img: "assets/dungeon-supermarket.jpg",
+          desc: "Enge Regalreihen voller Raider, Ghule & Plünder-Truhen. Kein Zelt möglich!"
+        },
+        tower: {
+          title: "FUNKTURM-LABYRINTH",
+          img: "assets/dungeon-bunker.jpg",
+          desc: "Dunkles Wartungs-Labyrinth mit Sackgassen, Truhen & Mutanten. Kein Zelt möglich!"
+        },
+        military: {
+          title: "MILITÄRBUNKER",
+          img: "assets/dungeon-bunker.jpg",
+          desc: "Schwer bewachte Waffenkammern auf 3 Ebenen. Kein Zelt möglich!"
+        },
+        raider: {
+          title: "RAIDER-LAGER",
+          img: "assets/dungeon-bunker.jpg",
+          desc: "Verwinkelte Barrikaden & Hinterhalte. Kein Zelt möglich!"
+        },
+        cave: {
+          title: "VERSTRAHLTE HÖHLE",
+          img: "assets/dungeon-bunker.jpg",
+          desc: "Dunkle Felstunnel voller Skorpione & Mirelurks. Kein Zelt möglich!"
+        }
+      }[dungeonType] || {
+        title: "GEFAHRENZONE",
+        img: "assets/dungeon-bunker.jpg",
+        desc: "HOHE GEFAHR! Kämpfe dich bis Ebene 3 vor. Kein Zelt möglich!"
+      };
       const box = document.createElement("div");
-      box.className = "bg-black border-2 border-red-600 p-4 shadow-[0_0_20px_red] max-w-sm text-center animate-pulse mb-4 pointer-events-auto";
+      box.className = "bg-black border-2 border-red-600 p-4 shadow-[0_0_25px_rgba(220,38,38,0.55)] max-w-md w-full text-center mb-4 pointer-events-auto mx-4";
       box.onclick = (e) => e.stopPropagation();
       box.innerHTML = `
-            <h2 class="text-3xl font-bold text-red-600 mb-2 tracking-widest">⚠️ WARNING ⚠️</h2>
-            <p class="text-red-400 mb-4 font-bold">HOHE GEFAHR!<br>Sicher, dass du eintreten willst?</p>
+            <div class="w-full aspect-[16/9] border border-red-800/80 overflow-hidden mb-3 bg-black">
+                <img src="${info.img}" alt="${info.title}" class="w-full h-full object-cover">
+            </div>
+            <h2 class="text-2xl font-bold text-red-500 mb-1 tracking-widest">⚠️ ${info.title} ⚠️</h2>
+            <p class="text-green-300/90 text-sm mb-4 leading-snug">${info.desc}</p>
         `;
       const btnContainer = document.createElement("div");
       btnContainer.className = "flex gap-2 justify-center w-full";
       const btnYes = document.createElement("button");
-      btnYes.className = "border border-red-500 text-red-500 hover:bg-red-900 px-4 py-2 font-bold w-full";
+      btnYes.className = "action-button border-red-500 text-red-400 font-bold flex-1";
       btnYes.textContent = "BETRETEN";
       btnYes.onclick = () => {
         UI.leaveDialog();
         if (callback) callback();
       };
       const btnNo = document.createElement("button");
-      btnNo.className = "border border-green-500 text-green-500 hover:bg-green-900 px-4 py-2 font-bold w-full";
+      btnNo.className = "action-button border-green-500 text-green-400 font-bold flex-1";
       btnNo.textContent = "FLUCHT";
       btnNo.onclick = () => {
         UI.leaveDialog();
@@ -18003,6 +19461,96 @@
       btnContainer.appendChild(btnNo);
       box.appendChild(btnContainer);
       overlay.appendChild(box);
+    },
+    showGhostTownBanner: function() {
+      const html = `
+            <div class="w-full aspect-[16/9] border border-green-700 overflow-hidden mb-3 bg-black">
+                <img src="assets/ghost-town.jpg" alt="Geisterstadt" class="w-full h-full object-cover">
+            </div>
+            <p class="text-green-300 leading-relaxed">Ein eisiger Nebel legt sich über verfallene Straßenzüge. In der Ferne flackert ein schwaches Funksignal auf dem Relais-Turm.</p>
+        `;
+      if (typeof this.showInfoDialog === "function") {
+        this.showInfoDialog("GEISTERSTADT ERREICHT", html);
+      }
+    },
+    openCaravanTrader: function() {
+      if (!window.CaravanTrader || !Game || !Game.state) return;
+      const overlay = this.restoreOverlay();
+      overlay.style.display = "flex";
+      overlay.innerHTML = "";
+      this._trapEscKey();
+      Game.state.inDialog = true;
+      const traderName = window.CaravanTrader.getTraderName(Game.state.sector);
+      const offers = window.CaravanTrader.getOffer(Game.state.sector);
+      const eq3 = Game.state.equip && Game.state.equip.weapon;
+      const canTune = !!(eq3 && eq3.id && eq3.id !== "fists" && !(eq3.props && eq3.props.caravanTuned) && Game.state.caps >= 45);
+      const hasCamp = !!Game.state.camp;
+      const box = document.createElement("div");
+      box.className = "pip-modal-box max-w-lg w-full max-h-[90vh] flex flex-col p-4 mx-3 pointer-events-auto text-left";
+      box.onclick = (e) => e.stopPropagation();
+      const offersHtml = offers.map((o, idx) => {
+        const affordable = Game.state.caps >= o.price;
+        return `<div class="flex items-center justify-between gap-2 border border-green-800 bg-[#020e02] px-2.5 py-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    ${UI.itemSymbol(o.id, o.def.type, "mittel")}
+                    <div class="min-w-0">
+                        <div class="text-sm font-bold text-yellow-300 truncate">${o.qty > 1 ? o.qty + "x " : ""}${o.def.name}</div>
+                        <div class="text-[11px] text-green-400/80 truncate">${o.def.desc || o.tag}</div>
+                    </div>
+                </div>
+                <button type="button" data-caravan-buy="${idx}" class="action-button px-3 py-1 text-xs font-bold shrink-0 ${affordable ? "" : "opacity-45"}" ${affordable ? "" : "disabled"}>${o.price} KK</button>
+            </div>`;
+      }).join("");
+      box.innerHTML = `
+            <div class="flex justify-between items-center border-b border-green-800 pb-2 mb-3">
+                <div>
+                    <div class="text-xs text-yellow-400 tracking-widest uppercase">FAHRENDER HÄNDLER</div>
+                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none">${traderName.toUpperCase()}</h2>
+                </div>
+                <div class="text-right">
+                    <div class="text-[10px] text-green-500">DEIN GUTHABEN</div>
+                    <div class="text-xl font-bold text-yellow-400 font-vt323">${Game.state.caps} KK</div>
+                </div>
+            </div>
+            <div class="w-full aspect-[16/9] border border-green-700 overflow-hidden mb-3 bg-black shrink-0">
+                <img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover">
+            </div>
+            <div class="grid grid-cols-2 gap-2 mb-3 shrink-0">
+                <button type="button" id="caravan-btn-junk" class="action-button text-xs py-2 font-bold border-yellow-600 text-yellow-300">SCHROTT (+40%)</button>
+                <button type="button" id="caravan-btn-tune" class="action-button text-xs py-2 font-bold ${canTune ? "" : "opacity-45"}" ${canTune ? "" : "disabled"}>WAFFE JUSTIEREN (45 KK)</button>
+                <button type="button" id="caravan-btn-courier" class="action-button text-xs py-2 font-bold ${hasCamp && Game.state.caps >= 25 ? "" : "opacity-45"}" ${hasCamp && Game.state.caps >= 25 ? "" : "disabled"}>KURIER ZUR TRUHE (25 KK)</button>
+                <button type="button" id="caravan-btn-scout" class="action-button text-xs py-2 font-bold ${Game.state.caps >= 40 ? "" : "opacity-45"}" ${Game.state.caps >= 40 ? "" : "disabled"}>SPÄHER-KARTE (40 KK)</button>
+            </div>
+            <div class="text-xs text-yellow-400 font-bold tracking-widest uppercase mb-1">KARAWANEN-SORTIMENT</div>
+            <div class="flex-1 overflow-y-auto custom-scroll space-y-1.5 pr-1 min-h-0">${offersHtml}</div>
+            <button type="button" id="caravan-btn-close" class="action-button w-full mt-3 shrink-0">WEITERZIEHEN</button>
+        `;
+      overlay.appendChild(box);
+      box.querySelectorAll("[data-caravan-buy]").forEach((btn) => {
+        btn.onclick = () => {
+          if (window.CaravanTrader.buyOffer(Number(btn.dataset.caravanBuy))) this.openCaravanTrader();
+        };
+      });
+      document.getElementById("caravan-btn-junk").onclick = () => {
+        window.CaravanTrader.sellAllJunk();
+        this.openCaravanTrader();
+      };
+      document.getElementById("caravan-btn-tune").onclick = () => {
+        window.CaravanTrader.tuneEquippedWeapon();
+        this.openCaravanTrader();
+      };
+      document.getElementById("caravan-btn-courier").onclick = () => {
+        window.CaravanTrader.sendMaterialsToCamp();
+        this.openCaravanTrader();
+      };
+      document.getElementById("caravan-btn-scout").onclick = () => {
+        const res = window.CaravanTrader.buyScoutIntel();
+        this.openCaravanTrader();
+        if (res && typeof UI.log === "function") UI.log(`Späher: ${res.length} Orte gemeldet.`, "text-[#39ff14]");
+      };
+      document.getElementById("caravan-btn-close").onclick = () => {
+        UI.leaveDialog();
+      };
     },
     showWastelandGamble: function(callback) {
       const overlay = this.restoreOverlay();
@@ -18723,6 +20271,38 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.58",
+      datum: "2026-11-24",
+      title: "8 neue Monster mit Artworks, Waffen-Modding & Fahrender Karawanen-Händler",
+      punkte: [
+        "8 neue Monster samt eigener V.A.T.S.-/Koop-CRT-Artworks eingeführt: Feuergecko, Protectron, Cazador, Nachtpirscher, Schlinger, Zentaur, Ödland-Söldner und Wachbot mit abgestimmten Biomen, Dungeon-Pools, Drops und zwei neuen Jagd-Quests.",
+        "Vollständiges Waffen-Modding-System ergänzt: 7 herstell-, kauf- und montierbare Mod-Items (Schwerer Lauf, Zielfernrohr, Effizienz-Magazin, Gehärteter Verschluss, Überladene Spule, Gezahnte Klinge, Taktischer Griff) plus der neue Tab MODDEN an der Waffen-Werkbank in Rusty Springs und die Quest „Meisterbüchsenmacher“.",
+        "Fahrender Karawanen-Händler („N“) auf der Sektorkarte mit eigenem Artwork und Sonderfunktionen: wechselndes Spezial-Sortiment inkl. Waffen-Mods, Schrott-Ankauf mit +40% Karawanen-Bonus, Feldjustierung für die ausgerüstete Waffe, Kurierdienst zur Zelt-Truhe und Späher-Kartenaufklärung samt Quest „Geschäfte auf der Straße“."
+      ]
+    },
+    {
+      version: "14.0.57",
+      datum: "2026-11-24",
+      title: "Fallout-Dungeons mit Labyrinth & Gegnern, Monster-/Welt-Artworks & Zelt-Schutz",
+      punkte: [
+        "Alle 5 Dungeon-Arten grundlegend ausgebaut: Supermärkte (Regalgänge), Funktürme (echte prozedurale Labyrinthe mit K-Spawns), Höhlen, Militärbunker und Raider-Lager besitzen nun echte Räume, Truhen (Ebene 1–2), erreichbare Abstiege (▼), Ausgänge (EXIT) und sichtbare Gegner (M), die beim Betreten direkt Kämpfe auslösen.",
+        "4 neue Dungeon-Quests ergänzt: „Super-Duper-Plünderer“ (Supermarkt), „Schrecken der Tiefe“ (Höhle), „Signal im Labyrinth“ (Funkturm) und „Sturm auf den Militärbunker“.",
+        "Zelt-Verbot verschärft: In Dungeons und in jedem Sektor mit einem POI (V/C/G/S/H/A/R/K) lässt sich kein Zelt mehr aufschlagen.",
+        "Umfangreiches Artwork-Paket ergänzt: CRT-Portraits für alle 11 Monster im V.A.T.S.- und Koop-Kampf, eigene CRT-Icons für Handelsposten, Klinik, Werkbank und Camp-Aktionen sowie Szenen-Artworks für Supermärkte, Bunker-Dungeons und die Geisterstadt."
+      ]
+    },
+    {
+      version: "14.0.56",
+      datum: "2026-11-24",
+      title: "Ausgebaute Quest-Kampagne (Akt 3 & 4), Nebenmissionen, Monster & Rezepte",
+      punkte: [
+        "Behoben: „Seltene Funde“ (Klemmbretter) ist jetzt durch Raider-Drops und Truhen-Loot abschließbar; „Licht am Horizont“ navigiert immer auf die tatsächlich gewürfelte Stadtposition statt fest auf [3,3].",
+        "Neue Haupt-Missionsakte ergänzt: Akt 3 („In die Tiefe“ in Dungeons Ebene 3, „Stimmen aus dem Nebel“ in der Geisterstadt) und Akt 4 („Der Schrecken des Ödlands“ gegen eine Todeskralle).",
+        "7 neue Nebenmissionen ergänzt: Zelt-Aufbau, Lagerfeuer-Kochen, Raider-Kopfgeld, Truhen-Knacken, Mirelurk-Jagd, Skorpion-Jagd, Supermutanten & Yao Guai.",
+        "Fehlende Monster „Mirelurk“ (Sumpf/Dschungel/Höhle) und „Yao Guai“ (Wald/Gebirge) sowie echte Dungeon-Zonennamen und neue Crafting-Rezepte (Todeskralle, Kampfrüstung, Super-Stimpack, RadAway, Schießpulver, Stealth Boy, Leder aus Fell) aktiviert."
+      ]
+    },
     {
       version: "14.0.55",
       datum: "2026-11-24",
@@ -20131,6 +21711,9 @@
       const direkt = loeseOrt(def.target) || loeseOrt(def.navTarget);
       if (direkt) return direkt;
       const text = `${def.title || ""} ${def.desc || ""}`.toLowerCase();
+      if (/(geisterstadt|nebel)/.test(text)) {
+        return loeseOrt("ghostTown");
+      }
       if (/(werkbank|rusty springs|\bstadt\b|händler|klinik)/.test(text)) {
         return loeseOrt("city");
       }

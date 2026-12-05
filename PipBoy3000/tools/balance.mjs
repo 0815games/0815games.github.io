@@ -406,9 +406,8 @@ export function buildReport() {
   const mitSchutz = armor.zeilen.filter(a => a.schutz !== '—');
   l.push(`**Schutzfeld:** ${mitSchutz.length} von ${armor.zeilen.length} Rüstungsteilen haben \`def\` oder \`DR\`.`);
   l.push('');
-  l.push('Der Kampf rechnet mit `Math.max(1, Schaden - Math.floor(armor / 2))` und liest dafür');
-  l.push('`equip[slot].def` — ein Feld, das kein Rüstungsteil besitzt. Ausrüstung mindert den');
-  l.push('erlittenen Schaden also **nicht**.');
+  l.push('Der Kampf rechnet über `Game.equipDef()` mit `Math.max(1, Schaden - Math.floor(armor / 2))`');
+  l.push('und summiert die `def`-Werte aller fünf Rüstungsslots (`head`, `body`, `arms`, `legs`, `feet`).');
   l.push('');
   l.push(armor.boniWirksam
     ? 'Die END- und AGI-Boni wirken trotzdem: END erhöht die Maximal-HP, AGI senkt die Trefferchance der Gegner (85 − AGI×3).'

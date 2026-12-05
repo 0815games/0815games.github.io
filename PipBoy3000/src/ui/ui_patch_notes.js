@@ -33,6 +33,38 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.58',
+    datum: '2026-11-24',
+    title: '8 neue Monster mit Artworks, Waffen-Modding & Fahrender Karawanen-Händler',
+    punkte: [
+      '8 neue Monster samt eigener V.A.T.S.-/Koop-CRT-Artworks eingeführt: Feuergecko, Protectron, Cazador, Nachtpirscher, Schlinger, Zentaur, Ödland-Söldner und Wachbot mit abgestimmten Biomen, Dungeon-Pools, Drops und zwei neuen Jagd-Quests.',
+      'Vollständiges Waffen-Modding-System ergänzt: 7 herstell-, kauf- und montierbare Mod-Items (Schwerer Lauf, Zielfernrohr, Effizienz-Magazin, Gehärteter Verschluss, Überladene Spule, Gezahnte Klinge, Taktischer Griff) plus der neue Tab MODDEN an der Waffen-Werkbank in Rusty Springs und die Quest „Meisterbüchsenmacher“.',
+      'Fahrender Karawanen-Händler („N“) auf der Sektorkarte mit eigenem Artwork und Sonderfunktionen: wechselndes Spezial-Sortiment inkl. Waffen-Mods, Schrott-Ankauf mit +40% Karawanen-Bonus, Feldjustierung für die ausgerüstete Waffe, Kurierdienst zur Zelt-Truhe und Späher-Kartenaufklärung samt Quest „Geschäfte auf der Straße“.'
+    ]
+  },
+  {
+    version: '14.0.57',
+    datum: '2026-11-24',
+    title: 'Fallout-Dungeons mit Labyrinth & Gegnern, Monster-/Welt-Artworks & Zelt-Schutz',
+    punkte: [
+      'Alle 5 Dungeon-Arten grundlegend ausgebaut: Supermärkte (Regalgänge), Funktürme (echte prozedurale Labyrinthe mit K-Spawns), Höhlen, Militärbunker und Raider-Lager besitzen nun echte Räume, Truhen (Ebene 1–2), erreichbare Abstiege (▼), Ausgänge (EXIT) und sichtbare Gegner (M), die beim Betreten direkt Kämpfe auslösen.',
+      '4 neue Dungeon-Quests ergänzt: „Super-Duper-Plünderer“ (Supermarkt), „Schrecken der Tiefe“ (Höhle), „Signal im Labyrinth“ (Funkturm) und „Sturm auf den Militärbunker“.',
+      'Zelt-Verbot verschärft: In Dungeons und in jedem Sektor mit einem POI (V/C/G/S/H/A/R/K) lässt sich kein Zelt mehr aufschlagen.',
+      'Umfangreiches Artwork-Paket ergänzt: CRT-Portraits für alle 11 Monster im V.A.T.S.- und Koop-Kampf, eigene CRT-Icons für Handelsposten, Klinik, Werkbank und Camp-Aktionen sowie Szenen-Artworks für Supermärkte, Bunker-Dungeons und die Geisterstadt.'
+    ]
+  },
+  {
+    version: '14.0.56',
+    datum: '2026-11-24',
+    title: 'Ausgebaute Quest-Kampagne (Akt 3 & 4), Nebenmissionen, Monster & Rezepte',
+    punkte: [
+      'Behoben: „Seltene Funde“ (Klemmbretter) ist jetzt durch Raider-Drops und Truhen-Loot abschließbar; „Licht am Horizont“ navigiert immer auf die tatsächlich gewürfelte Stadtposition statt fest auf [3,3].',
+      'Neue Haupt-Missionsakte ergänzt: Akt 3 („In die Tiefe“ in Dungeons Ebene 3, „Stimmen aus dem Nebel“ in der Geisterstadt) und Akt 4 („Der Schrecken des Ödlands“ gegen eine Todeskralle).',
+      '7 neue Nebenmissionen ergänzt: Zelt-Aufbau, Lagerfeuer-Kochen, Raider-Kopfgeld, Truhen-Knacken, Mirelurk-Jagd, Skorpion-Jagd, Supermutanten & Yao Guai.',
+      'Fehlende Monster „Mirelurk“ (Sumpf/Dschungel/Höhle) und „Yao Guai“ (Wald/Gebirge) sowie echte Dungeon-Zonennamen und neue Crafting-Rezepte (Todeskralle, Kampfrüstung, Super-Stimpack, RadAway, Schießpulver, Stealth Boy, Leder aus Fell) aktiviert.'
+    ]
+  },
+  {
     version: '14.0.55',
     datum: '2026-11-24',
     title: 'Rusty-Springs-Cinematic: Schärfe, Proportionen & Hochformat-Artwork',

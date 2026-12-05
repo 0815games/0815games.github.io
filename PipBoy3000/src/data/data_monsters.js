@@ -45,7 +45,8 @@ window.GameData.monsters = {
             {id:'knife', c: 0.2},
             {id:'pipe_pistol', c: 0.3}, // Waffe -> Zerlegen -> Schrauben
             {id:'junk_metal', c: 0.5},
-            {id:'cloth', c: 0.3}
+            {id:'cloth', c: 0.3},
+            {id:'clipboard', c: 0.35}
         ]
     },
 
@@ -58,9 +59,17 @@ window.GameData.monsters = {
         name: "Wilder Ghul", hp: 80, dmg: 18, xp: [60,90], loot: 5, minLvl: 3,
         drops: [ {id:'radaway', c: 0.15}, {id:'junk_metal', c: 0.4}, {id:'cloth', c: 0.5} ]
     },
+    mirelurk: {
+        name: "Mirelurk", hp: 95, dmg: 20, xp: [75,115], loot: 8, minLvl: 4,
+        drops: [ {id:'meat_lurk', c: 0.8}, {id:'junk_metal', c: 0.4}, {id:'adhesive', c: 0.25} ]
+    },
     radScorpion: {
         name: "Rad-Skorpion", hp: 120, dmg: 25, xp: [100,150], loot: 0, minLvl: 4,
         drops: [ {id:'meat_scorp', c: 0.8}, {id:'poison_gland', c: 0.5} ]
+    },
+    yaoGuai: {
+        name: "Yao Guai", hp: 180, dmg: 32, xp: [160,240], loot: 15, minLvl: 6,
+        drops: [ {id:'meat_yao', c: 0.9}, {id:'hide_yao', c: 0.8}, {id:'bone', c: 0.6} ]
     },
     superMutant: {
         name: "Supermutant", hp: 200, dmg: 30, xp: [150,250], loot: 30, minLvl: 5,
@@ -69,6 +78,38 @@ window.GameData.monsters = {
     deathclaw: {
         name: "Todeskralle", hp: 500, dmg: 80, xp: [500,800], loot: 50, minLvl: 10,
         drops: [ {id:'deathclaw_hand', c: 1.0}, {id:'leather', c: 1.0}, {id:'titanium', c: 0.5} ]
+    },
+    gecko: {
+        name: "Feuergecko", hp: 42, dmg: 11, xp: [30,50], loot: 4, minLvl: 2,
+        drops: [ {id:'leather', c: 0.6}, {id:'oil', c: 0.35}, {id:'acid', c: 0.25} ]
+    },
+    protectron: {
+        name: "Protectron", hp: 110, dmg: 18, xp: [90,140], loot: 20, minLvl: 4,
+        drops: [ {id:'circuit', c: 0.55}, {id:'gears', c: 0.6}, {id:'screws', c: 0.6}, {id:'ammo_cell', c: 0.45} ]
+    },
+    cazador: {
+        name: "Cazador", hp: 78, dmg: 28, xp: [95,145], loot: 5, minLvl: 5,
+        drops: [ {id:'poison_gland', c: 0.65}, {id:'acid', c: 0.4}, {id:'meat_fly', c: 0.5} ]
+    },
+    nightstalker: {
+        name: "Nachtpirscher", hp: 135, dmg: 28, xp: [140,210], loot: 8, minLvl: 6,
+        drops: [ {id:'hide_yao', c: 0.5}, {id:'leather', c: 0.7}, {id:'poison_gland', c: 0.4} ]
+    },
+    gulper: {
+        name: "Schlinger", hp: 160, dmg: 26, xp: [145,210], loot: 12, minLvl: 6,
+        drops: [ {id:'meat_lurk', c: 0.75}, {id:'acid', c: 0.55}, {id:'adhesive', c: 0.45} ]
+    },
+    centaur: {
+        name: "Zentaur", hp: 175, dmg: 32, xp: [170,250], loot: 15, minLvl: 7,
+        drops: [ {id:'nuclear_mat', c: 0.45}, {id:'acid', c: 0.5}, {id:'radaway', c: 0.25} ]
+    },
+    gunner: {
+        name: "Ödland-Söldner", hp: 165, dmg: 34, xp: [180,260], loot: 35, minLvl: 7,
+        drops: [ {id:'ammo_308', c: 0.65}, {id:'ammo_10mm', c: 0.55}, {id:'springs', c: 0.45}, {id:'gunpowder', c: 0.45}, {id:'clipboard', c: 0.3} ]
+    },
+    sentryBot: {
+        name: "Wachbot", hp: 340, dmg: 52, xp: [360,520], loot: 45, minLvl: 9,
+        drops: [ {id:'fusion_core', c: 0.45}, {id:'circuit', c: 0.8}, {id:'titanium', c: 0.55}, {id:'ammo_micro', c: 0.6} ]
     }
 };
 

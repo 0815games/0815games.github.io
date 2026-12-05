@@ -156,6 +156,9 @@ window.Navigation = {
         if (direkt) return direkt;
 
         const text = `${def.title || ''} ${def.desc || ''}`.toLowerCase();
+        if (/(geisterstadt|nebel)/.test(text)) {
+            return loeseOrt('ghostTown');
+        }
         if (/(werkbank|rusty springs|\bstadt\b|händler|klinik)/.test(text)) {
             return loeseOrt('city');
         }
