@@ -349,12 +349,14 @@
     }
   ];
   window.GameData.locations = [
-    { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose Heilung." },
-    { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, einen Arzt und Werkbänke." },
-    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene Ruinenstadt voller Halluzinationen und unheimlicher Signale." },
-    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte (Regalgänge), Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit sichtbaren Gegnern, Truhen, 3 Ebenen und Zelt-Verbot." },
-    { name: "Wälder & Dschungel", coord: "[BIOM]", desc: "Verstrahlte Wälder und überwucherte Dschungel – Heimat von wilden Hunden, Yao Guai und Mirelurks." },
-    { name: "Die Glühende See & Sümpfe", coord: "[BIOM]", desc: "Stark verstrahlte Wüsten und Todes-Sümpfe mit wandernden RAD-Wolken, Skorpionen und Mirelurks." }
+    { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose, strahlungsfreie Heilung." },
+    { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, Doc's Klinik, Glücksspiel und die Werkbank (Herstellen, Modden, Zerlegen)." },
+    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene Ruinenstadt voller Halluzinationen, seltener Funde und unheimlicher Signale." },
+    { name: "Fahrende Karawanen (N)", coord: "[STRASSEN]", desc: "Wandernde Händler entlang von Handelsstraßen: verkaufen seltene Waffen-Mods, zahlen +40 % mehr für Schrott und bieten Feldjustierung, Truhen-Kurier und Späher-Karten." },
+    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte, verstrahlte Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit 3 Ebenen, Minispiel-Truhen und benannten Ebene-3-Endbossen." },
+    { name: "Brunnen & Pfützen (b/p)", coord: "[ÖDLAND]", desc: "Gelegentliche Wasserquellen am Kartenrand: freiwilliges Trinken heilt bis zu 20 TP, verursacht aber Strahlung (Brunnen 5 RAD, Pfütze 10 RAD)." },
+    { name: "Wälder & Dschungel", coord: "[BIOM]", desc: "Verstrahlte Wälder und überwucherte Dschungel – Heimat von wilden Hunden, Blähfliegen, Yao Guai und Nachtpirschern." },
+    { name: "Die Glühende See & Sümpfe", coord: "[BIOM]", desc: "Stark verstrahlte Wüsten und Todes-Sümpfe mit wandernden RAD-Wolken, Skorpionen, Schlingern und Mirelurks." }
   ];
   window.GameData.items = Object.assign(window.GameData.items || {}, {
     junk_metal: { name: "Schrottmetall", type: "junk", cost: 5, icon: "⚙️", desc: "Verrostet, aber brauchbar." },

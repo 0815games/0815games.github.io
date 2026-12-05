@@ -837,6 +837,64 @@ test('Handbuchtext wird als Text formatiert und kann keine HTML-Skripte einschle
   } finally { await schliesse(); }
 });
 
+test('Handbuch ist aktuell und bietet interaktive Kapitel-Akkordeons sowie Live-Suche', async () => {
+  const readme = readFileSync(join(ROOT, 'docs/README.md'), 'utf8');
+  for (const stichwort of ['V.A.T.S. 2.0', 'Mod-Set-Synergie', 'Fahrender Karawanen-Händler', 'Ebene-3-Endbosse', 'Zweiertrupp']) {
+    assert.ok(readme.includes(stichwort), `Handbuch-Update fehlt: ${stichwort}`);
+  }
+
+  const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true});
+  try {
+    await window.UI.switchView('wiki');
+    document.getElementById('wiki-btn-manual').click();
+    await new Promise(r => setTimeout(r, 100));
+
+    const handbuch = document.getElementById('wiki-handbuch-text');
+    assert.ok(handbuch, '#wiki-handbuch-text fehlt');
+    const kapitel = handbuch.querySelectorAll('details.handbuch-kapitel');
+    assert.ok(kapitel.length >= 8, `Erwartet >= 8 Kapitel-Akkordeons, gefunden: ${kapitel.length}`);
+    const search = handbuch.querySelector('.handbuch-leitstand input[type="search"]');
+    assert.ok(search, 'Handbuch-Suchfeld fehlt');
+    search.value = 'Karawanen';
+    search.dispatchEvent(new window.Event('input', {bubbles: true}));
+    const sichtbare = [...kapitel].filter(k => !k.classList.contains('hidden'));
+    assert.ok(sichtbare.length >= 1 && sichtbare.length < kapitel.length, 'Handbuch-Suche sollte Kapitel filtern');
+    assert.ok(sichtbare[0].open, 'Gefundenes Kapitel sollte automatisch aufgeklappt sein');
+  } finally { await schliesse(); }
+});
+
+test('Bestiarium zeigt Monster-Bilder, V.A.T.S.-Anatomien, Endbosse und interaktive Filter', async () => {
+  const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true});
+  try {
+    await window.UI.switchView('wiki');
+    await window.UI.renderWiki('monsters');
+    const content = document.getElementById('wiki-content');
+    const monsterCards = [...content.querySelectorAll('[data-monster-card="true"]')];
+    const bossCards = monsterCards.filter(c => c.dataset.bossCard === 'true');
+    const regCards = monsterCards.filter(c => c.dataset.bossCard !== 'true');
+
+    assert.equal(regCards.length, 19, 'Alle 19 Kreaturen sollten im Bestiarium erscheinen');
+    assert.equal(bossCards.length, 5, 'Alle 5 Dungeon-Endbosse sollten im Bestiarium erscheinen');
+    for (const card of regCards) {
+      const img = card.querySelector('img[src^="assets/monsters/"]');
+      assert.ok(img, 'Bestiarium-Karte braucht ein Monster-Portrait');
+      assert.ok(card.querySelector('.bestiary-details'), 'Bestiarium-Karte braucht V.A.T.S.-Anatomie-Details');
+    }
+
+    const bossBtn = content.querySelector('[data-bestiary-filter="boss"]');
+    bossBtn.click();
+    const visibleAfterBoss = monsterCards.filter(c => !c.classList.contains('hidden'));
+    assert.equal(visibleAfterBoss.length, 5, 'Boss-Filter sollte nur die 5 Endbosse zeigen');
+
+    content.querySelector('[data-bestiary-filter="all"]').click();
+    const search = content.querySelector('#bestiary-search');
+    search.value = 'Fusionskern';
+    search.dispatchEvent(new window.Event('input', {bubbles: true}));
+    const visibleSearch = monsterCards.filter(c => !c.classList.contains('hidden'));
+    assert.ok(visibleSearch.some(c => c.textContent.includes('Wachbot')), 'Suche nach V.A.T.S.-Teil/Drop muss Wachbot finden');
+  } finally { await schliesse(); }
+});
+
 test('alle Fenster und Menüs teilen sich denselben Pip-Boy-Stil, Button-Reset und ZURÜCK-Knopf', async () => {
   const styleCss = readFileSync(join(ROOT, 'shell/style.css'), 'utf8');
   assert.match(styleCss, /button\s*\{[^}]*appearance:\s*none/s);

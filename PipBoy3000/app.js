@@ -349,12 +349,14 @@
     }
   ];
   window.GameData.locations = [
-    { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose Heilung." },
-    { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, einen Arzt und Werkbänke." },
-    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene Ruinenstadt voller Halluzinationen und unheimlicher Signale." },
-    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte (Regalgänge), Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit sichtbaren Gegnern, Truhen, 3 Ebenen und Zelt-Verbot." },
-    { name: "Wälder & Dschungel", coord: "[BIOM]", desc: "Verstrahlte Wälder und überwucherte Dschungel – Heimat von wilden Hunden, Yao Guai und Mirelurks." },
-    { name: "Die Glühende See & Sümpfe", coord: "[BIOM]", desc: "Stark verstrahlte Wüsten und Todes-Sümpfe mit wandernden RAD-Wolken, Skorpionen und Mirelurks." }
+    { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose, strahlungsfreie Heilung." },
+    { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, Doc's Klinik, Glücksspiel und die Werkbank (Herstellen, Modden, Zerlegen)." },
+    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene Ruinenstadt voller Halluzinationen, seltener Funde und unheimlicher Signale." },
+    { name: "Fahrende Karawanen (N)", coord: "[STRASSEN]", desc: "Wandernde Händler entlang von Handelsstraßen: verkaufen seltene Waffen-Mods, zahlen +40 % mehr für Schrott und bieten Feldjustierung, Truhen-Kurier und Späher-Karten." },
+    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte, verstrahlte Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit 3 Ebenen, Minispiel-Truhen und benannten Ebene-3-Endbossen." },
+    { name: "Brunnen & Pfützen (b/p)", coord: "[ÖDLAND]", desc: "Gelegentliche Wasserquellen am Kartenrand: freiwilliges Trinken heilt bis zu 20 TP, verursacht aber Strahlung (Brunnen 5 RAD, Pfütze 10 RAD)." },
+    { name: "Wälder & Dschungel", coord: "[BIOM]", desc: "Verstrahlte Wälder und überwucherte Dschungel – Heimat von wilden Hunden, Blähfliegen, Yao Guai und Nachtpirschern." },
+    { name: "Die Glühende See & Sümpfe", coord: "[BIOM]", desc: "Stark verstrahlte Wüsten und Todes-Sümpfe mit wandernden RAD-Wolken, Skorpionen, Schlingern und Mirelurks." }
   ];
   window.GameData.items = Object.assign(window.GameData.items || {}, {
     junk_metal: { name: "Schrottmetall", type: "junk", cost: 5, icon: "⚙️", desc: "Verrostet, aber brauchbar." },
@@ -34552,7 +34554,10 @@
         content.querySelector("#wiki-tutorial-start").onclick = () => UI.starteTutorialAusWiki();
         const ziel = content.querySelector("#wiki-handbuch-text");
         UI.ladeHandbuch().then((html2) => {
-          if (document.getElementById("wiki-handbuch-text") === ziel && content.dataset.wikiCategory === "manual") ziel.innerHTML = html2;
+          if (document.getElementById("wiki-handbuch-text") === ziel && content.dataset.wikiCategory === "manual") {
+            ziel.innerHTML = html2;
+            if (typeof UI.aktiviereHandbuchInteraktion === "function") UI.aktiviereHandbuchInteraktion(ziel);
+          }
         }).catch(() => {
           if (document.getElementById("wiki-handbuch-text") === ziel && content.dataset.wikiCategory === "manual") {
             ziel.textContent = "Handbuch konnte nicht geladen werden. Wähle den Reiter erneut, um es noch einmal zu versuchen.";
@@ -34562,44 +34567,202 @@
       }
       let html = "";
       if (category === "monsters") {
-        const list = Object.values(Game.monsters || {}).sort((a, b) => a.minLvl - b.minLvl);
-        if (list.length === 0) html = '<div class="text-gray-400 text-center mt-10">Keine Daten verfügbar.</div>';
-        list.forEach((m) => {
-          const xpText = Array.isArray(m.xp) ? `${m.xp[0]}-${m.xp[1]}` : m.xp;
-          let dropsText = "Nichts";
-          if (m.drops && m.drops.length > 0) {
-            dropsText = m.drops.map((d) => {
-              const item = Game.items[d.id];
-              return `<span class="text-green-200">${item ? item.name : d.id}</span> <span class="text-gray-400 text-xs">(${Math.round(d.c * 100)}%)</span>`;
-            }).join(", ");
-          }
+        const metaMap = {
+          radRoach: { habitat: "Ödland · Supermarkt · Ruinen", taktik: "Fühler & weichen Bauch anvisieren; leichtes Einstiegsziel für Schrauben-Loot." },
+          moleRat: { habitat: "Ödland · Höhle · Straßenrand", taktik: "Großer Schädel bietet ×2.0 Schaden bei guter Trefferchance." },
+          wildDog: { habitat: "Wälder · Ödland · Straßen", taktik: "Beisskraft über Fangzähne stoppen oder Beine verkrüppeln." },
+          raider: { habitat: "Raider-Lager · Supermarkt · Stadt", taktik: "Waffenarm verkrüppeln senkt Gegnerschaden; droppt Waffen zum Zerlegen." },
+          gecko: { habitat: "Wüste · Verstrahlter Wald", taktik: "Flinkes Reptil; Rückenschuppen meiden und Kopf oder Bauch treffen." },
+          bloatfly: { habitat: "Sümpfe · Wald · Dschungel", taktik: "Flügel bremsen Ausweichen massiv; niedriger HP-Pool, aber hoher Stichschaden." },
+          ghoul: { habitat: "Stadt · Supermarkt · Verstrahlte Zone", taktik: "Beine früh verkrüppeln, sonst stürmt der wilde Ghul schnell heran." },
+          mirelurk: { habitat: "Sümpfe · Wasser · Dschungel", taktik: "Panzer-Schale blockt Frontschaden! Gesichtsspalte oder AP-Durchschlag nutzen." },
+          protectron: { habitat: "Militärbunker · Supermarkt · Ruinen", taktik: "Sensoren blenden oder mit EMP-Überladung (+30% Roboter-DMG) zerlegen." },
+          radScorpion: { habitat: "Die Glühende See · Höhle", taktik: "Giftstachel früh entschärfen; Chitinpanzer erfordert präzise V.A.T.S.-Treffer." },
+          cazador: { habitat: "Dschungel · Gebirge · Wüste", taktik: "Flügel sofort im V.A.T.S. anvisieren – ungebremst extrem tödlich!" },
+          superMutant: { habitat: "Militärbunker · Raider-Lager · Stadt", taktik: "Schwere Waffen durch Armtreffer bremsen; Kopfschüsse für ×2.0 Krit." },
+          nightstalker: { habitat: "Höhle · Dschungel · Gebirge", taktik: "Schneller Jäger: Beine verkrüppeln oder Kopfschuss mit Stabilisiert-Optik." },
+          gulper: { habitat: "Todes-Sümpfe · Dschungel", taktik: "Rachen-Schwachstelle liefert hohen Bonus-Schaden und Säure-/Kleber-Loot." },
+          centaur: { habitat: "Glühende See · Höhle · RAD-Zone", taktik: "Spuck-Tentakel ausschalten; droppt Nukleares Material und RadAway." },
+          gunner: { habitat: "Militärbunker · Funkturm · Stadt", taktik: "Gut ausgerüsteter Schütze – Waffenarm oder Kopf priorisieren." },
+          yaoGuai: { habitat: "Verstrahlter Wald · Gebirge", taktik: "Enorme Nahkampfwucht; Pranken verkrüppeln und Stimpacks bereithalten." },
+          sentryBot: { habitat: "Militärbunker · Funkturm", taktik: "Schwere Panzerung! Fusionskern-Schwachstelle oder EMP-Überladung nutzen." },
+          deathclaw: { habitat: "Funkturm · Gebirge · Endzone", taktik: "Apex-Raubtier! Zuerst Beine verkrüppeln, dann Bauch oder Kopf mit AP-Munition." }
+        };
+        const dungeonNamen = {
+          market: "Supermarkt (S)",
+          cave: "Verstrahlte Höhle (H)",
+          military: "Militärbunker (A)",
+          raider: "Raider-Lager (R)",
+          tower: "Funkturm-Labyrinth (K)"
+        };
+        const entries = Object.entries(Game.monsters || {}).sort((a, b) => (a[1].minLvl || 1) - (b[1].minLvl || 1));
+        const bossConfigs = typeof window !== "undefined" && window.DungeonBosses && window.DungeonBosses.configs ? Object.entries(window.DungeonBosses.configs) : [];
+        if (entries.length === 0) {
+          html = '<div class="text-gray-400 text-center mt-10">Keine Bestiarium-Daten verfügbar.</div>';
+        } else {
+          const killsMap = Game.state && (Game.state.kills || Game.state.bestiary) || {};
+          const renderVatsBlock = (enemyId, enemyName, taktikText, dropsArr) => {
+            const parts2 = typeof window !== "undefined" && window.VatsSystem && typeof window.VatsSystem.getBodyParts === "function" ? window.VatsSystem.getBodyParts({ id: enemyId, name: enemyName }) : [];
+            const partsHtml = parts2.map((p) => {
+              const armorPct = Math.round((p.armor || 0) * 100);
+              const dmgMult = Number(p.dmgMod || p.dmgMult || 1).toFixed(2).replace(/\.00$/, ".0");
+              const hitMult = Number(p.hitMod || 1).toFixed(2).replace(/\.00$/, ".0");
+              const isWeak = Number(p.dmgMod || p.dmgMult || 1) >= 1.5;
+              const partCls = isWeak ? "border-yellow-600/80 bg-yellow-950/20" : armorPct >= 30 ? "border-cyan-800/80 bg-cyan-950/20" : "border-green-900/70 bg-black/60";
+              return `
+                            <div class="border ${partCls} px-2 py-1.5 text-[11px] font-mono">
+                                <div class="flex justify-between items-center gap-1">
+                                    <span class="font-bold ${isWeak ? "text-yellow-300" : "text-green-200"}">${p.name}</span>
+                                    <span class="${isWeak ? "text-yellow-400 font-bold" : "text-[#39ff14]"}">DMG ×${dmgMult}</span>
+                                </div>
+                                <div class="flex justify-between items-center text-[10px] text-gray-400 mt-0.5">
+                                    <span>TREFFER ×${hitMult}</span>
+                                    <span>${armorPct > 0 ? `PANZER ${armorPct}%` : "UNGEPANZERT"}</span>
+                                </div>
+                                ${p.tag ? `<div class="text-[10px] text-cyan-300 mt-0.5 truncate">${p.tag}</div>` : ""}
+                            </div>`;
+            }).join("");
+            const dropsHtml = dropsArr && dropsArr.length > 0 ? dropsArr.map((d) => {
+              const item = Game.items && Game.items[d.id];
+              const name5 = item ? item.name : d.id;
+              const icon = typeof UI.itemSymbol === "function" ? UI.itemSymbol(d.id, item ? item.type : null, "klein") : "";
+              return `<span class="inline-flex items-center gap-1 border border-green-900/80 bg-black/70 px-1.5 py-0.5 text-[11px] text-green-200">${icon}<span>${name5}</span><span class="text-yellow-400 font-mono">${Math.round((d.c || 0) * 100)}%</span></span>`;
+            }).join(" ") : '<span class="text-xs text-gray-400">Keine Gegenstands-Drops</span>';
+            return `
+                        <details class="bestiary-details border-t border-green-900/70 pt-2 mt-1">
+                            <summary class="cursor-pointer list-none flex items-center justify-between text-xs font-mono text-cyan-300 hover:text-yellow-300 select-none">
+                                <span>🎯 V.A.T.S.-ANATOMIE (${parts2.length} ZONEN) · BEUTE &amp; TAKTIK</span>
+                                <span class="text-[10px] border border-cyan-800 px-1.5 py-0.5 text-cyan-400">SCAN ▾</span>
+                            </summary>
+                            <div class="mt-2 space-y-2">
+                                ${taktikText ? `<div class="text-xs text-green-100 bg-green-950/30 border-l-2 border-yellow-500 pl-2 py-1"><span class="text-yellow-400 font-bold">TAKTIK:</span> ${taktikText}</div>` : ""}
+                                ${parts2.length > 0 ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${partsHtml}</div>` : ""}
+                                <div class="pt-1">
+                                    <div class="text-[10px] font-mono text-green-400 mb-1 uppercase">Bekannte Beute:</div>
+                                    <div class="flex flex-wrap gap-1.5">${dropsHtml}</div>
+                                </div>
+                            </div>
+                        </details>`;
+          };
           html += `
-                    <div class="border border-green-800 bg-black/80 p-3 mb-2 flex flex-col gap-2 relative overflow-hidden group hover:border-green-500 transition-colors">
-                        <div class="flex justify-between items-start border-b border-green-900/50 pb-1">
-                            <div class="font-bold text-yellow-400 text-lg flex items-center gap-2"><span>👾</span> ${m.name} ${m.isLegendary ? "★" : ""}</div>
-                            <div class="text-xs font-mono bg-green-900 text-green-100 px-2 rounded">LVL ${m.minLvl}</div>
+                    <div id="bestiary-controls" class="border border-green-700 bg-black/85 p-3 mb-3 space-y-2.5 sticky top-0 z-10">
+                        <div class="flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
+                            <input id="bestiary-search" type="search" placeholder="BESTIARIUM DURCHSUCHEN (NAME, BIOM, KÖRPERTEIL, DROP)..." class="w-full sm:flex-1 bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span id="bestiary-count" class="text-[11px] font-mono text-yellow-300 border border-green-800 bg-green-950/40 px-2 py-1">${entries.length} KREATUREN · ${bossConfigs.length} BOSSE</span>
+                                <button type="button" id="bestiary-toggle-scans" class="text-[11px] font-mono border border-cyan-700 text-cyan-300 hover:bg-cyan-950/50 px-2 py-1">SCANS AUF</button>
+                            </div>
                         </div>
-                        <div class="grid grid-cols-4 gap-2 text-xs font-mono text-center bg-green-900/20 p-2 rounded">
-                            <div class="flex flex-col"><span class="text-gray-400">HP</span><span class="text-[#39ff14] font-bold">${m.hp}</span></div>
-                            <div class="flex flex-col"><span class="text-gray-400">DMG</span><span class="text-red-400 font-bold">${m.dmg}</span></div>
-                            <div class="flex flex-col"><span class="text-gray-400">XP</span><span class="text-cyan-400 font-bold">${xpText}</span></div>
-                            <div class="flex flex-col"><span class="text-gray-400">LOOT</span><span class="text-yellow-400 font-bold">~${m.loot}</span></div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" data-bestiary-filter="all" class="bestiary-filter-btn text-[11px] font-mono border border-green-500 bg-green-500 text-black font-bold px-2 py-1">ALLE (${entries.length + bossConfigs.length})</button>
+                            <button type="button" data-bestiary-filter="low" class="bestiary-filter-btn text-[11px] font-mono border border-green-700 text-green-300 hover:bg-green-900/40 px-2 py-1">LEICHT (LVL 1–3)</button>
+                            <button type="button" data-bestiary-filter="mid" class="bestiary-filter-btn text-[11px] font-mono border border-yellow-700 text-yellow-300 hover:bg-yellow-900/30 px-2 py-1">MITTEL (LVL 4–6)</button>
+                            <button type="button" data-bestiary-filter="high" class="bestiary-filter-btn text-[11px] font-mono border border-red-700 text-red-300 hover:bg-red-900/30 px-2 py-1">TÖDLICH (LVL 7+)</button>
+                            <button type="button" data-bestiary-filter="boss" class="bestiary-filter-btn text-[11px] font-mono border border-red-500 text-red-300 hover:bg-red-900/40 px-2 py-1">☠️ DUNGEON-BOSSE (${bossConfigs.length})</button>
                         </div>
-                        <div class="text-xs text-gray-300 flex gap-2 items-start mt-1">
-                            <span class="font-bold shrink-0 text-green-500">DROPS:</span>
-                            <div class="flex flex-wrap gap-2 leading-none">${dropsText}</div>
-                        </div>
+                    </div>
+                    <div id="bestiary-empty" class="hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 p-4 text-sm font-mono">Keine Kreatur passt zu diesem Filter.</div>
+                `;
+          entries.forEach(([id7, m]) => {
+            const meta = metaMap[id7] || { habitat: "Ödland", taktik: "Im V.A.T.S. Schwachstellen suchen." };
+            const minLvl = Number(m.minLvl || 1);
+            const tier = minLvl <= 3 ? "low" : minLvl <= 6 ? "mid" : "high";
+            const tierBadge = tier === "low" ? '<span class="text-[10px] font-mono border border-green-700 bg-green-950/60 text-green-300 px-1.5 py-0.5">GEFAHR: NIEDRIG</span>' : tier === "mid" ? '<span class="text-[10px] font-mono border border-yellow-700 bg-yellow-950/50 text-yellow-300 px-1.5 py-0.5">GEFAHR: MITTEL</span>' : '<span class="text-[10px] font-mono border border-red-700 bg-red-950/60 text-red-300 px-1.5 py-0.5">GEFAHR: TÖDLICH</span>';
+            const cardBorder = tier === "low" ? "border-green-800 hover:border-green-500" : tier === "mid" ? "border-yellow-800/80 hover:border-yellow-500" : "border-red-800/80 hover:border-red-500";
+            const xpText = Array.isArray(m.xp) ? `${m.xp[0]}–${m.xp[1]}` : m.xp;
+            const kills = Number(killsMap[id7] || 0);
+            const parts2 = typeof window !== "undefined" && window.VatsSystem && typeof window.VatsSystem.getBodyParts === "function" ? window.VatsSystem.getBodyParts({ id: id7, name: m.name }) : [];
+            const dropNames = (m.drops || []).map((d) => Game.items && Game.items[d.id] ? Game.items[d.id].name : d.id).join(" ");
+            const searchIndex = `${m.name} ${id7} ${meta.habitat} ${meta.taktik} ${parts2.map((p) => p.name + " " + (p.tag || "")).join(" ")} ${dropNames}`.toLowerCase();
+            html += `
+                        <article data-monster-card="true" data-tier="${tier}" data-search="${searchIndex.replace(/"/g, "&quot;")}" class="border ${cardBorder} bg-black/85 p-3 mb-2.5 flex flex-col gap-2 transition-colors">
+                            <div class="flex gap-3 items-start">
+                                <div class="relative w-24 h-20 sm:w-28 sm:h-24 border border-green-700 bg-black shrink-0 overflow-hidden flex items-center justify-center">
+                                    <img src="assets/monsters/${id7}.jpg" alt="${m.name}" loading="lazy" class="w-full h-full object-cover opacity-90" style="mix-blend-mode: screen;" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
+                                    <span class="hidden text-3xl">👾</span>
+                                    <span class="absolute top-0.5 left-0.5 w-2 h-2 border-t border-l border-[#39ff14]/80 pointer-events-none"></span>
+                                    <span class="absolute bottom-0.5 right-0.5 w-2 h-2 border-b border-r border-[#39ff14]/80 pointer-events-none"></span>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex flex-wrap justify-between items-start gap-1.5 border-b border-green-900/60 pb-1">
+                                        <div class="font-bold text-yellow-400 text-base sm:text-lg leading-tight">${m.name} ${m.isLegendary ? '<span class="text-amber-300">★</span>' : ""}</div>
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            ${tierBadge}
+                                            <span class="text-xs font-mono bg-green-900 text-green-100 px-2 py-0.5">LVL ${minLvl}</span>
+                                        </div>
+                                    </div>
+                                    <div class="text-[11px] font-mono text-cyan-300/90 mt-1 flex flex-wrap items-center justify-between gap-2">
+                                        <span>📍 ${meta.habitat}</span>
+                                        ${kills > 0 ? `<span class="text-green-400">✔ ERLEGT: ${kills}</span>` : ""}
+                                    </div>
+                                    <div class="grid grid-cols-4 gap-1.5 text-xs font-mono text-center bg-green-950/35 border border-green-900/50 p-1.5 mt-2">
+                                        <div class="flex flex-col"><span class="text-[10px] text-gray-400">HP</span><span class="text-[#39ff14] font-bold">${m.hp}</span></div>
+                                        <div class="flex flex-col"><span class="text-[10px] text-gray-400">DMG</span><span class="text-red-400 font-bold">${m.dmg}</span></div>
+                                        <div class="flex flex-col"><span class="text-[10px] text-gray-400">XP</span><span class="text-cyan-400 font-bold">${xpText}</span></div>
+                                        <div class="flex flex-col"><span class="text-[10px] text-gray-400">LOOT</span><span class="text-yellow-400 font-bold">~${m.loot}</span></div>
+                                    </div>
+                                </div>
+                            </div>
+                            ${renderVatsBlock(id7, m.name, meta.taktik, m.drops)}
+                        </article>`;
+          });
+          if (bossConfigs.length > 0) {
+            html += `<div id="bestiary-boss-header" class="text-sm font-bold text-red-400 border-b border-red-700 pb-1 pt-2 mb-2 tracking-wider uppercase flex items-center justify-between">
+                        <span>☠️ DUNGEON-ENDBOSSE (EBENE 3 TRESORWÄCHTER)</span>
+                        <span class="text-[11px] font-mono text-yellow-400">GARANTIERTER MOD + LEGENDÄRES MODUL</span>
                     </div>`;
-        });
+            bossConfigs.forEach(([dType, cfg]) => {
+              const base = Game.monsters && Game.monsters[cfg.baseId] || { hp: 80, dmg: 15, xp: [40, 60], loot: 30, minLvl: 3, drops: [] };
+              const baseHp = Math.max(40, Math.floor(base.hp * cfg.hpMult));
+              const baseDmg = Math.max(6, Math.floor(base.dmg * cfg.dmgMult));
+              const bossXp = Array.isArray(base.xp) ? `${Math.floor(base.xp[0] * cfg.xpMult)}–${Math.floor(base.xp[1] * cfg.xpMult)}` : Math.floor((base.xp || 50) * cfg.xpMult);
+              const bossDrops = [
+                { id: cfg.dropMod, c: 1 },
+                { id: "legendary_part", c: 1 },
+                ...base.drops || []
+              ];
+              const dLabel = dungeonNamen[dType] || dType.toUpperCase();
+              const bossSearch = `${cfg.name} ${base.name || cfg.baseId} ${dLabel} boss endboss ${cfg.dropMod}`.toLowerCase();
+              html += `
+                            <article data-monster-card="true" data-boss-card="true" data-tier="boss" data-search="${bossSearch.replace(/"/g, "&quot;")}" class="border border-red-600 bg-red-950/15 p-3 mb-2.5 flex flex-col gap-2">
+                                <div class="flex gap-3 items-start">
+                                    <div class="relative w-24 h-20 sm:w-28 sm:h-24 border border-red-500 bg-black shrink-0 overflow-hidden flex items-center justify-center">
+                                        <img src="assets/monsters/${cfg.baseId}.jpg" alt="${cfg.name}" loading="lazy" class="w-full h-full object-cover opacity-95" style="mix-blend-mode: screen;" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
+                                        <span class="hidden text-3xl">☠️</span>
+                                        <span class="absolute top-0.5 right-0.5 bg-red-800 text-yellow-200 text-[9px] font-mono px-1 border border-red-500">BOSS</span>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex flex-wrap justify-between items-start gap-1.5 border-b border-red-900/70 pb-1">
+                                            <div class="font-bold text-red-400 text-base sm:text-lg leading-tight">☠️ ${cfg.name}</div>
+                                            <span class="text-[10px] font-mono border border-red-500 bg-red-950 text-red-200 px-2 py-0.5">EBENE 3 · ${dLabel}</span>
+                                        </div>
+                                        <div class="text-[11px] font-mono text-yellow-300 mt-1">Skaliert mit Spieler-Level · Basis-Typ: ${base.name || cfg.baseId}</div>
+                                        <div class="grid grid-cols-4 gap-1.5 text-xs font-mono text-center bg-black/60 border border-red-900/50 p-1.5 mt-2">
+                                            <div class="flex flex-col"><span class="text-[10px] text-gray-400">BASIS-HP</span><span class="text-[#39ff14] font-bold">${baseHp}+</span></div>
+                                            <div class="flex flex-col"><span class="text-[10px] text-gray-400">BASIS-DMG</span><span class="text-red-400 font-bold">${baseDmg}+</span></div>
+                                            <div class="flex flex-col"><span class="text-[10px] text-gray-400">XP</span><span class="text-cyan-400 font-bold">${bossXp}</span></div>
+                                            <div class="flex flex-col"><span class="text-[10px] text-gray-400">LOOT</span><span class="text-yellow-400 font-bold">×${cfg.lootMult}</span></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                ${renderVatsBlock(cfg.baseId, cfg.name, `Bewacht die Tresor-Truhe im ${dLabel}. Erst nach dem Sieg öffnet sich die Truhe!`, bossDrops)}
+                            </article>`;
+            });
+          }
+        }
       } else if (category === "items") {
         const groups = {};
         if (Game.items) {
+          html += `
+                    <div class="border border-green-700 bg-black/85 p-2.5 mb-3 sticky top-0 z-10">
+                        <input id="wiki-items-search" type="search" placeholder="ITEMS DURCHSUCHEN (NAME, TYP, EFFEKT, BESCHREIBUNG)..." class="w-full bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
+                    </div>`;
           Object.keys(Game.items).forEach((k) => {
             const i = Game.items[k];
             if (!groups[i.type]) groups[i.type] = [];
-            groups[i.type].push(i);
+            groups[i.type].push({ ...i, id: i.id || k });
           });
-          const order = ["weapon", "body", "head", "arms", "legs", "feet", "back", "consumable", "ammo", "tool", "blueprint", "component", "junk", "quest", "valuable"];
+          const order = ["weapon", "mod", "body", "head", "arms", "legs", "feet", "back", "consumable", "ammo", "tool", "blueprint", "component", "junk", "quest", "valuable"];
           const sortedKeys = Object.keys(groups).sort((a, b) => {
             let ia = order.indexOf(a), ib = order.indexOf(b);
             if (ia === -1) ia = 99;
@@ -34607,15 +34770,16 @@
             return ia - ib;
           });
           sortedKeys.forEach((type) => {
-            html += `<h3 class="text-base font-bold bg-green-900 text-[#39ff14] px-2 py-1 mt-4 mb-2 uppercase tracking-widest flex items-center gap-2 border-l-4 border-green-500 shadow-md">${getIcon(type)} ${type}</h3>`;
+            html += `<section data-item-group="${type}"><h3 class="text-base font-bold bg-green-900 text-[#39ff14] px-2 py-1 mt-4 mb-2 uppercase tracking-widest flex items-center gap-2 border-l-4 border-green-500 shadow-md">${getIcon(type)} ${type}</h3>`;
             groups[type].sort((a, b) => a.name.localeCompare(b.name)).forEach((item) => {
               let stats = [];
               if (item.cost) stats.push(`<span class="text-yellow-400">${item.cost} KK</span>`);
               if (item.baseDmg) stats.push(`<span class="text-red-400">DMG ${item.baseDmg}</span>`);
               if (item.val && item.effect) stats.push(`<span class="text-blue-300">${item.effect.toUpperCase()} ${item.val > 0 ? "+" : ""}${item.val}</span>`);
               if (item.bonus) stats.push(`<span class="text-cyan-300">${JSON.stringify(item.bonus).replace(/["{}]/g, "").replace(/:/g, "+")}</span>`);
+              const searchStr = `${item.name} ${item.type} ${item.desc || ""}`.toLowerCase().replace(/"/g, "&quot;");
               html += `
-                            <div class="flex flex-col border-b border-green-900/50 py-3 hover:bg-green-900/20 px-2">
+                            <div data-wiki-item="true" data-search="${searchStr}" class="flex flex-col border-b border-green-900/50 py-3 hover:bg-green-900/20 px-2">
                                 <div class="flex justify-between items-center gap-2">
                                     <div class="flex items-center gap-2 min-w-0">
                                         ${UI.itemSymbol(item.id, item.type, "klein")}
@@ -34626,10 +34790,15 @@
                                 <div class="text-sm text-gray-400 italic pl-2 border-l-2 border-green-700/50 mt-1">${item.desc || "Keine Daten."}</div>
                             </div>`;
             });
+            html += `</section>`;
           });
         }
       } else if (category === "crafting") {
         if (Game.recipes && Game.recipes.length > 0) {
+          html += `
+                    <div class="border border-green-700 bg-black/85 p-2.5 mb-3 sticky top-0 z-10">
+                        <input id="wiki-crafting-search" type="search" placeholder="BAUPLÄNE DURCHSUCHEN (PRODUKT ODER ZUTATEN)..." class="w-full bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
+                    </div>`;
           const list = [...Game.recipes].sort((a, b) => a.lvl - b.lvl);
           list.forEach((r) => {
             const isKnown = Game.state.knownRecipes && Game.state.knownRecipes.includes(r.id) || r.lvl <= 1;
@@ -34639,8 +34808,9 @@
               const iName = Game.items[id7] ? Game.items[id7].name : id7;
               return `${count}x ${iName}`;
             }).join(", ");
+            const searchStr = `${outName} ${reqs}`.toLowerCase().replace(/"/g, "&quot;");
             html += `
-                        <div class="border border-green-800 p-3 mb-2 bg-black flex justify-between items-center ${isKnown ? "" : "opacity-50 grayscale"}">
+                        <div data-wiki-recipe="true" data-search="${searchStr}" class="border border-green-800 p-3 mb-2 bg-black flex justify-between items-center ${isKnown ? "" : "opacity-50 grayscale"}">
                             <div class="min-w-0">
                                 <div class="flex items-center gap-2">
                                     ${r.out === "AMMO" ? UI.itemSymbol("ammo", "ammo", "mittel") : UI.itemSymbol(r.out, item ? item.type : null, "mittel")}
@@ -34714,6 +34884,86 @@
         }
       }
       content.innerHTML = html;
+      if (category === "monsters") {
+        const searchEl = content.querySelector("#bestiary-search");
+        const filterBtns = Array.from(content.querySelectorAll(".bestiary-filter-btn"));
+        const cards = Array.from(content.querySelectorAll("[data-monster-card]"));
+        const countEl = content.querySelector("#bestiary-count");
+        const emptyEl = content.querySelector("#bestiary-empty");
+        const bossHeader = content.querySelector("#bestiary-boss-header");
+        const toggleScansBtn = content.querySelector("#bestiary-toggle-scans");
+        let activeTier = "all";
+        const applyBestiaryFilter = () => {
+          const q = (searchEl ? searchEl.value : "").trim().toLowerCase();
+          let visibleMonsters = 0;
+          let visibleBosses = 0;
+          cards.forEach((card) => {
+            const tier = card.dataset.tier;
+            const txt = card.dataset.search || "";
+            const tierOk = activeTier === "all" || tier === activeTier;
+            const textOk = !q || txt.includes(q);
+            const show = tierOk && textOk;
+            card.classList.toggle("hidden", !show);
+            if (show) {
+              if (card.dataset.bossCard === "true") visibleBosses++;
+              else visibleMonsters++;
+            }
+          });
+          if (bossHeader) bossHeader.classList.toggle("hidden", visibleBosses === 0);
+          if (emptyEl) emptyEl.classList.toggle("hidden", visibleMonsters + visibleBosses > 0);
+          if (countEl) countEl.textContent = `${visibleMonsters} KREATUREN · ${visibleBosses} BOSSE`;
+        };
+        filterBtns.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            activeTier = btn.dataset.bestiaryFilter || "all";
+            filterBtns.forEach((b) => {
+              const on = b === btn;
+              b.classList.toggle("bg-green-500", on);
+              b.classList.toggle("text-black", on);
+              b.classList.toggle("font-bold", on);
+            });
+            applyBestiaryFilter();
+          });
+        });
+        if (searchEl) searchEl.addEventListener("input", applyBestiaryFilter);
+        if (toggleScansBtn) {
+          let allOpen = false;
+          toggleScansBtn.addEventListener("click", () => {
+            allOpen = !allOpen;
+            content.querySelectorAll(".bestiary-details").forEach((d) => {
+              d.open = allOpen;
+            });
+            toggleScansBtn.textContent = allOpen ? "SCANS ZU" : "SCANS AUF";
+          });
+        }
+      } else if (category === "items") {
+        const searchEl = content.querySelector("#wiki-items-search");
+        if (searchEl) {
+          searchEl.addEventListener("input", () => {
+            const q = searchEl.value.trim().toLowerCase();
+            content.querySelectorAll("[data-item-group]").forEach((group) => {
+              let any = false;
+              group.querySelectorAll("[data-wiki-item]").forEach((row) => {
+                const show = !q || (row.dataset.search || "").includes(q);
+                row.classList.toggle("hidden", !show);
+                if (show) any = true;
+              });
+              group.classList.toggle("hidden", !any);
+            });
+          });
+        }
+      } else if (category === "crafting") {
+        const searchEl = content.querySelector("#wiki-crafting-search");
+        if (searchEl) {
+          searchEl.addEventListener("input", () => {
+            const q = searchEl.value.trim().toLowerCase();
+            content.querySelectorAll("[data-wiki-recipe]").forEach((card) => {
+              const show = !q || (card.dataset.search || "").includes(q);
+              card.classList.toggle("hidden", !show);
+            });
+          });
+        }
+      }
     },
     starteTutorialAusWiki: async function() {
       const spielstand = Game.state;
@@ -38028,7 +38278,134 @@
       const res = await fetch(`docs/README.md?v=${ver}`);
       if (!res.ok) throw new Error("Handbuch nicht verfügbar");
       const text = await res.text();
-      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/^### (.*$)/gim, '<h3 class="text-xl font-bold text-green-300 mt-2 mb-1">$1</h3>').replace(/^## (.*$)/gim, '<h2 class="text-2xl font-bold text-green-400 mt-4 mb-2">$1</h2>').replace(/^# (.*$)/gim, '<h1 class="text-3xl font-bold text-yellow-400 mb-2 border-b border-yellow-500">$1</h1>').replace(/\*\*(.*?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/^---$/gim, '<hr class="border-green-800 my-3">').replace(/^### (.*$)/gim, '<h3 class="text-lg font-bold text-green-300 mt-3 mb-1">$1</h3>').replace(/^## (.*$)/gim, '<h2 class="handbuch-kapitel-titel text-xl font-bold text-[#39ff14] tracking-wide">$1</h2>').replace(/^# (.*$)/gim, '<h1 class="text-2xl sm:text-3xl font-bold text-yellow-400 mb-2 border-b border-yellow-500 pb-1">$1</h1>').replace(/`([^`]+)`/g, '<code class="px-1 bg-green-950 border border-green-800 text-yellow-300 font-mono text-xs">$1</code>').replace(/\*\*(.*?)\*\*/g, '<b class="text-yellow-200">$1</b>').replace(/^- (.*$)/gim, '<div class="pl-2 flex items-start gap-2 my-1 leading-relaxed"><span class="text-[#39ff14] shrink-0">▸</span><span>$1</span></div>').replace(/\n/g, "<br>").replace(/(<\/(?:h1|h2|h3|div)>|<hr[^>]*>)<br>/g, "$1");
+    },
+    aktiviereHandbuchInteraktion: function(container) {
+      if (!container) return;
+      const kapitelTitel = Array.from(container.querySelectorAll("h2.handbuch-kapitel-titel"));
+      if (kapitelTitel.length === 0) return;
+      const sektionen = [];
+      kapitelTitel.forEach((h2, idx) => {
+        const details = document.createElement("details");
+        details.className = "handbuch-kapitel border border-green-800/80 bg-black/70 mb-2.5 transition-colors open:border-green-500/80";
+        details.open = idx < 2;
+        details.dataset.kapitelIndex = String(idx);
+        const summary = document.createElement("summary");
+        summary.className = "cursor-pointer list-none flex items-center justify-between gap-2 px-3 py-2 bg-green-950/35 hover:bg-green-900/40 select-none";
+        const titelSpan = document.createElement("span");
+        titelSpan.className = "text-base sm:text-lg font-bold text-[#39ff14] tracking-wide";
+        titelSpan.textContent = h2.textContent.trim();
+        const toggleIcon = document.createElement("span");
+        toggleIcon.className = "text-xs font-mono text-yellow-400 border border-green-800 px-1.5 py-0.5 shrink-0";
+        toggleIcon.textContent = details.open ? "−" : "+";
+        summary.appendChild(titelSpan);
+        summary.appendChild(toggleIcon);
+        details.appendChild(summary);
+        const body = document.createElement("div");
+        body.className = "px-3 py-2.5 text-sm text-green-100 leading-relaxed border-t border-green-900/70";
+        let cursor = h2.nextSibling;
+        const knoten = [];
+        while (cursor) {
+          const next = cursor.nextSibling;
+          if (cursor.nodeType === 1 && (cursor.matches("h2.handbuch-kapitel-titel") || cursor.classList.contains("handbuch-footer"))) {
+            break;
+          }
+          knoten.push(cursor);
+          cursor = next;
+        }
+        knoten.forEach((node) => {
+          if (node.nodeType === 1 && node.tagName === "HR" && !node.nextSibling) return;
+          body.appendChild(node);
+        });
+        details.appendChild(body);
+        h2.replaceWith(details);
+        details.addEventListener("toggle", () => {
+          toggleIcon.textContent = details.open ? "−" : "+";
+        });
+        sektionen.push({
+          details,
+          title: titelSpan.textContent,
+          searchText: (titelSpan.textContent + " " + body.textContent).toLowerCase()
+        });
+      });
+      const leitstand = document.createElement("div");
+      leitstand.className = "handbuch-leitstand border border-green-700 bg-black/85 p-3 mb-3 space-y-2.5";
+      const kopf = document.createElement("div");
+      kopf.className = "flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between";
+      const suchInput = document.createElement("input");
+      suchInput.type = "search";
+      suchInput.placeholder = "HANDBUCH DURCHSUCHEN (Z.B. V.A.T.S., MOD, KARAWANE, KOOP)...";
+      suchInput.className = "w-full sm:flex-1 bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400";
+      const aktionen = document.createElement("div");
+      aktionen.className = "flex items-center gap-1.5 shrink-0 flex-wrap";
+      const statusBadge = document.createElement("span");
+      statusBadge.className = "text-[11px] font-mono text-yellow-300 border border-green-800 bg-green-950/40 px-2 py-1";
+      statusBadge.textContent = `${sektionen.length} / ${sektionen.length} KAPITEL`;
+      const btnAuf = document.createElement("button");
+      btnAuf.type = "button";
+      btnAuf.className = "text-[11px] font-mono border border-green-600 text-green-300 hover:bg-green-900/50 px-2 py-1";
+      btnAuf.textContent = "ALLE AUF";
+      const btnZu = document.createElement("button");
+      btnZu.type = "button";
+      btnZu.className = "text-[11px] font-mono border border-green-800 text-green-400 hover:bg-green-900/50 px-2 py-1";
+      btnZu.textContent = "ALLE ZU";
+      aktionen.appendChild(statusBadge);
+      aktionen.appendChild(btnAuf);
+      aktionen.appendChild(btnZu);
+      kopf.appendChild(suchInput);
+      kopf.appendChild(aktionen);
+      leitstand.appendChild(kopf);
+      const chips = document.createElement("div");
+      chips.className = "flex flex-wrap gap-1.5";
+      sektionen.forEach((sec) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "text-[11px] font-mono border border-green-800 bg-green-950/30 text-green-300 hover:border-yellow-400 hover:text-yellow-300 px-2 py-1 transition-colors text-left";
+        const kurz = sec.title.replace(/^[^\wÄÖÜäöüß]*\s*/, "").split("(")[0].trim();
+        chip.textContent = kurz.length > 26 ? kurz.slice(0, 25) + "…" : kurz;
+        chip.addEventListener("click", () => {
+          sec.details.classList.remove("hidden");
+          sec.details.open = true;
+          if (typeof sec.details.scrollIntoView === "function") {
+            sec.details.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        });
+        chips.appendChild(chip);
+      });
+      leitstand.appendChild(chips);
+      const leerHinweis = document.createElement("div");
+      leerHinweis.className = "hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 p-3 text-sm font-mono";
+      leerHinweis.textContent = "Keine passenden Handbuch-Kapitel gefunden.";
+      btnAuf.addEventListener("click", () => {
+        sektionen.forEach((s) => {
+          if (!s.details.classList.contains("hidden")) s.details.open = true;
+        });
+      });
+      btnZu.addEventListener("click", () => {
+        sektionen.forEach((s) => {
+          s.details.open = false;
+        });
+      });
+      suchInput.addEventListener("input", () => {
+        const q = suchInput.value.trim().toLowerCase();
+        let treffer = 0;
+        sektionen.forEach((sec, i) => {
+          const passt = !q || sec.searchText.includes(q);
+          sec.details.classList.toggle("hidden", !passt);
+          if (passt) {
+            treffer++;
+            if (q) sec.details.open = true;
+            else sec.details.open = i < 2;
+          }
+        });
+        statusBadge.textContent = `${treffer} / ${sektionen.length} KAPITEL`;
+        leerHinweis.classList.toggle("hidden", treffer > 0);
+      });
+      const ersteSektion = sektionen[0]?.details;
+      if (ersteSektion) {
+        container.insertBefore(leitstand, ersteSektion);
+        container.insertBefore(leerHinweis, ersteSektion);
+      }
     },
     showManualOverlay: async function() {
       const overlay = document.getElementById("manual-overlay");
@@ -38053,7 +38430,8 @@
         overlay.classList.remove("hidden");
         try {
           const html = await UI.ladeHandbuch();
-          content.innerHTML = html + '<br><button class="action-button w-full mt-4 border-red-500 text-red-500" onclick="UI.schliesseHandbuch()">SCHLIESSEN (ESC)</button>';
+          content.innerHTML = html + '<div class="handbuch-footer"><button class="action-button w-full mt-4 border-red-500 text-red-500" onclick="UI.schliesseHandbuch()">SCHLIESSEN (ESC)</button></div>';
+          UI.aktiviereHandbuchInteraktion(content);
         } catch (e) {
           content.textContent = "Fehler beim Laden des Handbuchs. Bitte erneut versuchen.";
         }
@@ -38561,6 +38939,17 @@
     "Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.62",
+      datum: "2026-11-24",
+      title: "Interaktives Überlebenshandbuch & V.A.T.S.-Bestiarium mit Monster-Portraits",
+      punkte: [
+        "Ödland-Überlebenshandbuch (`docs/README.md`) komplett auf den aktuellen Spielstand gebracht: V.A.T.S. 2.0, Waffen-Modding & Set-Synergien, C.A.M.P./Kochen/Brunnen & RAD-Wolken, Fahrende Karawanen (`N`), Dungeons (`S/H/A/R/K`) inkl. Ebene-3-Endbossen sowie Koop-Zweiertrupp.",
+        "Handbuch-Ansicht im Survival Guide und im Overlay (`UI.aktiviereHandbuchInteraktion`) interaktiv modernisiert: Live-Suche, klickbare Kapitel-Chips, „ALLE AUF / ALLE ZU“-Steuerung und aufklappbare Pip-Boy-Kapitelkarten (unter Beibehaltung des XSS-Escapings).",
+        "Bestiarium (`UI.renderWiki`) zum interaktiven V.A.T.S.-Monster-Lexikon ausgebaut: alle 19 Kreaturen samt CRT-Portraits (`assets/monsters/*.jpg`), Lebensraum, Taktik-Tipps, Erlegt-Zähler, ausklappbaren V.A.T.S.-Anatomie- & Drop-Scannern sowie einer eigenen Sektion für alle 5 Dungeon-Endbosse.",
+        "Filter & Live-Suche für Bestiarium (Gefahrenstufe Leicht/Mittel/Tödlich/Bosse + Suche nach Körperteil/Drop/Biom), Items und Baupläne ergänzt sowie `ORTE` um Fahrende Karawanen und Wasserquellen erweitert."
+      ]
+    },
     {
       version: "14.0.61",
       datum: "2026-11-24",

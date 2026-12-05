@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.62',
+    datum: '2026-11-24',
+    title: 'Interaktives Überlebenshandbuch & V.A.T.S.-Bestiarium mit Monster-Portraits',
+    punkte: [
+      'Ödland-Überlebenshandbuch (`docs/README.md`) komplett auf den aktuellen Spielstand gebracht: V.A.T.S. 2.0, Waffen-Modding & Set-Synergien, C.A.M.P./Kochen/Brunnen & RAD-Wolken, Fahrende Karawanen (`N`), Dungeons (`S/H/A/R/K`) inkl. Ebene-3-Endbossen sowie Koop-Zweiertrupp.',
+      'Handbuch-Ansicht im Survival Guide und im Overlay (`UI.aktiviereHandbuchInteraktion`) interaktiv modernisiert: Live-Suche, klickbare Kapitel-Chips, „ALLE AUF / ALLE ZU“-Steuerung und aufklappbare Pip-Boy-Kapitelkarten (unter Beibehaltung des XSS-Escapings).',
+      'Bestiarium (`UI.renderWiki`) zum interaktiven V.A.T.S.-Monster-Lexikon ausgebaut: alle 19 Kreaturen samt CRT-Portraits (`assets/monsters/*.jpg`), Lebensraum, Taktik-Tipps, Erlegt-Zähler, ausklappbaren V.A.T.S.-Anatomie- & Drop-Scannern sowie einer eigenen Sektion für alle 5 Dungeon-Endbosse.',
+      'Filter & Live-Suche für Bestiarium (Gefahrenstufe Leicht/Mittel/Tödlich/Bosse + Suche nach Körperteil/Drop/Biom), Items und Baupläne ergänzt sowie `ORTE` um Fahrende Karawanen und Wasserquellen erweitert.'
+    ]
+  },
+  {
     version: '14.0.61',
     datum: '2026-11-24',
     title: 'Firebase v10 modular, Koop-Schadensfix, Dungeon-Endbosse, Mod-Tiefe & 5 neue Quests',

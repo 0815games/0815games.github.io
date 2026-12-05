@@ -82,6 +82,11 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.62 (Interaktives Handbuch & V.A.T.S.-Bestiarium mit Monster-Portraits, 2026-11-24)
+- **Handbuch (`docs/README.md`)**: Vollständig auf den aktuellen Spielstand aktualisiert (Permadeath/Vault 101, V.A.T.S. 2.0, Modding & Synergien, C.A.M.P./Wasser/RAD-Wolken, Rusty Springs & Karawanen, Dungeons & Ebene-3-Endbosse, Koop-Zweiertrupp).
+- **Interaktives Handbuch-UI (`ui_render_overlays.js`, `ui_view_journal.js`)**: Aufklappbare Pip-Boy-Kapitelkarten, Live-Suchfeld, Kapitel-Schnellwahl-Chips und „ALLE AUF / ALLE ZU“-Steuerung im Survival Guide und Handbuch-Overlay.
+- **Bestiarium mit Monster-Portraits (`ui_view_journal.js`)**: Alle 19 Monster mit CRT-Portraits (`assets/monsters/*.jpg`), Gefahrenstufen, Lebensräumen, Taktiken, aufklappbaren V.A.T.S.-Anatomie- & Drop-Scannern, allen 5 Dungeon-Endbossen sowie Live-Suche und Filter-Buttons; zusätzlich Suchfilter für Items & Baupläne und aktualisierte Ortsdaten (`data_core.js`).
+
 ## v14.0.61 (Firebase v10 modular, Koop-Fix, Dungeon-Endbosse, Mod-Tiefe & Quests, 2026-11-24)
 - **Firebase v10 modular (`src/firebase-sdk.js`)**: Umstellung von externen `8.10.1`-CDN-Skripten auf lokal gebündeltes Firebase v10 modular in `app.js` und `admin.js` (ohne CDN-Abhängigkeit, mit erhaltenem Offline-Fallback).
 - **Koop-Tiefe & Bugfix (`firebase-coop-client.mjs`, `ui_coop_combat.js`, `coop-session.js`)**: `buildPlayerCombatProfile` wertet jetzt `def.baseDmg`, `modDmgMult`, `critBonus` und `ammoReduction` korrekt aus; gemeinsame Kampfansicht mit Gegner-TP-Balken, Ressourcenleiste und V.A.T.S.-Anatomiehinweisen sowie Partner-Distanz im Koop-HUD.
