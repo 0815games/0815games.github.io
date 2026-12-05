@@ -180,32 +180,28 @@ Object.assign(UI, {
         
         view.innerHTML = ''; 
         const wrapper = document.createElement('div');
-        wrapper.className = "absolute inset-0 w-full h-full flex flex-col bg-black z-20 overflow-hidden";
+        wrapper.className = "pip-window relative";
         wrapper.onclick = (e) => e.stopPropagation();
 
-        const scrollId = 'char-scroll-content';
-        const scrollContainer = document.createElement('div');
-        scrollContainer.id = scrollId; 
-        scrollContainer.className = "flex-1 w-full overflow-y-auto pb-24 bg-black";
-
         // Aktiver Reiter: gruen gefuellt, schwarze Schrift. Inaktiv: gedeckt.
-        // Das ist die Reiterleiste des Pip-Boy - sie war schon richtig gedacht,
-        // litt aber unter der fehlenden Terminal-Schrift (font-vt323 war
-        // nirgends definiert) und dadurch uneinheitlicher Groesse.
         const getTabClass = (t) => (tab === t)
             ? "bg-[#39ff14] text-black border-b-4 border-green-300 font-bold"
             : "bg-[#001100] text-green-600 border-b border-green-900 hover:text-green-300";
         const header = document.createElement('div');
-        header.className = "flex w-full border-b-2 border-green-800 bg-black sticky top-0 z-30";
+        header.className = "flex w-full border-b-2 border-green-800 bg-black shrink-0 mb-3";
         header.innerHTML = `
-            <button onclick="UI.renderStats('stats', event)" class="flex-1 py-3 uppercase font-vt323 text-2xl tracking-widest ${getTabClass('stats')}">STATUS</button>
-            <button data-char-tab="special" onclick="UI.renderStats('special', event)" class="char-tab flex-1 py-3 uppercase font-vt323 text-2xl tracking-widest ${getTabClass('special')}">S.P.E.C.I.A.L.<span class="char-punkte-badge" data-punkte hidden></span></button>
-            <button data-char-tab="perks" onclick="UI.renderStats('perks', event)" class="char-tab flex-1 py-3 uppercase font-vt323 text-2xl tracking-widest ${getTabClass('perks')}">PERKS<span class="char-punkte-badge" data-punkte hidden></span></button>
+            <button type="button" onclick="UI.renderStats('stats', event)" class="flex-1 py-2.5 uppercase font-vt323 text-2xl tracking-widest ${getTabClass('stats')}">STATUS</button>
+            <button type="button" data-char-tab="special" onclick="UI.renderStats('special', event)" class="char-tab flex-1 py-2.5 uppercase font-vt323 text-2xl tracking-widest ${getTabClass('special')}">S.P.E.C.I.A.L.<span class="char-punkte-badge" data-punkte hidden></span></button>
+            <button type="button" data-char-tab="perks" onclick="UI.renderStats('perks', event)" class="char-tab flex-1 py-2.5 uppercase font-vt323 text-2xl tracking-widest ${getTabClass('perks')}">PERKS<span class="char-punkte-badge" data-punkte hidden></span></button>
         `;
-        scrollContainer.appendChild(header);
+        wrapper.appendChild(header);
+
+        const scrollContainer = document.createElement('div');
+        scrollContainer.id = 'char-scroll-content';
+        scrollContainer.className = "flex-1 w-full overflow-y-auto custom-scroll pr-1 min-h-0";
 
         const content = document.createElement('div');
-        content.className = "w-full p-4";
+        content.className = "w-full pb-2";
         
         if (tab === 'stats') UI.renderCharacterVisuals(content);
         else if (tab === 'special') UI.renderSpecialStats(content);
@@ -214,10 +210,12 @@ Object.assign(UI, {
         scrollContainer.appendChild(content);
         wrapper.appendChild(scrollContainer);
 
-        const footer = document.createElement('div');
-        footer.className = "absolute bottom-0 left-0 w-full p-4 bg-black border-t border-green-900 z-50 shadow-[0_-5px_15px_rgba(0,0,0,0.9)]";
-        footer.innerHTML = `<button type="button" class="action-button w-full shrink-0" onclick="UI.switchView('map')">ZURÜCK</button>`;
-        wrapper.appendChild(footer);
+        const footerBtn = document.createElement('button');
+        footerBtn.type = "button";
+        footerBtn.className = "action-button w-full mt-3 shrink-0";
+        footerBtn.textContent = "ZURÜCK";
+        footerBtn.onclick = () => UI.switchView('map');
+        wrapper.appendChild(footerBtn);
 
         view.appendChild(wrapper);
         this.aktualisiereCharPunkte();
@@ -332,22 +330,22 @@ Object.assign(UI, {
         const perks = window.GameData.perks || [];
         const myPerks = Game.state.perks || {};
         const points = Game.state.perkPoints || 0;
-        let html = `<div class="text-center mb-6"><div class="text-xs text-green-600 mb-2">PERK-PUNKTE</div><div class="text-5xl font-bold ${points > 0 ? 'text-yellow-400' : 'text-gray-600'}">${points}</div></div><div class="space-y-3">`;
+        let html = `<div class="text-center mb-4 border border-green-800 bg-[#020d02] py-3"><div class="text-[10px] tracking-[0.3em] text-green-600 uppercase mb-1">Perk-Punkte</div><div class="text-5xl font-bold leading-none ${points > 0 ? 'text-yellow-400' : 'text-green-900'}">${points}</div></div><div class="space-y-2">`;
         perks.forEach(p => {
             const cur = myPerks[p.id] || 0;
             const maxLvl = p.max || 5;
             const canBuy = points > 0 && cur < maxLvl && Game.state.lvl >= (p.minLvl || 1);
-            html += `<div class="p-3 border ${cur > 0 ? 'border-green-600 bg-green-900/10' : 'border-green-900/30'}">
-                <div class="flex justify-between items-start">
+            html += `<div class="p-3 border ${cur > 0 ? 'border-green-600 bg-[#020d02]' : 'border-green-900/50 bg-[#010701]'}">
+                <div class="flex justify-between items-start gap-2">
                     <div>
-                        <div class="font-bold text-green-300 text-lg">${p.icon || ''} ${p.name}</div>
-                        <div class="text-xs text-green-700">Rang: ${cur}/${maxLvl}</div>
+                        <div class="font-bold text-yellow-400 text-lg">${p.icon || ''} ${p.name}</div>
+                        <div class="text-xs text-green-500">Rang: ${cur}/${maxLvl}</div>
                     </div>
-                    <button class="px-3 py-1 border text-xs font-bold ${canBuy ? 'border-yellow-500 text-yellow-400 hover:bg-yellow-600 hover:text-black' : 'border-gray-800 text-gray-600'}" ${canBuy ? `onclick="Game.choosePerk('${p.id}')"` : ''}>
+                    <button type="button" class="action-button px-3 py-1 text-xs font-bold ${canBuy ? 'border-yellow-500 text-yellow-400' : 'border-green-900 text-green-800'}" style="min-height: 2rem; margin: 0;" ${canBuy ? `onclick="Game.choosePerk('${p.id}')"` : 'disabled'}>
                         ${cur >= maxLvl ? 'MAX' : 'LERNEN'}
                     </button>
                 </div>
-                <div class="text-xs text-gray-500 mt-1">${p.desc}</div>
+                <div class="text-xs text-green-300/80 mt-1">${p.desc}</div>
             </div>`;
         });
         container.innerHTML = html + '</div>';
@@ -400,39 +398,39 @@ Object.assign(UI, {
 
         for (let i = 0; i < 5; i++) {
             const slot = document.createElement('div');
-            slot.className = "char-slot border-2 border-green-900 bg-black/80 p-4 mb-2 relative";
+            slot.className = "char-slot border-2 border-green-800 bg-[#020d02] p-3 relative";
             const save = saves[i];
             
             if (save) {
                 const isDead = (save.hp !== undefined && save.hp <= 0) || save.isGameOver === true;
                 
                 if (isDead) {
-                    slot.className += " border-red-900 bg-red-950/20"; 
+                    slot.className = "char-slot border-2 border-red-800 bg-[#120404] p-3 relative";
                     slot.innerHTML = `
-                        <div class="flex justify-between items-center w-full">
-                            <div class="flex flex-col z-10">
-                                <span class="text-xl text-red-500 font-bold">☠️ ${save.playerName}</span>
-                                <span class="text-xs text-red-400 font-mono">VERSTORBEN (Level ${save.lvl})</span>
+                        <div class="flex justify-between items-center w-full gap-2">
+                            <div class="flex flex-col z-10 min-w-0">
+                                <span class="text-xl text-red-400 font-bold truncate">☠️ ${save.playerName}</span>
+                                <span class="text-xs text-red-300/80 font-mono">VERSTORBEN (Level ${save.lvl})</span>
                             </div>
-                            <button onclick="event.stopPropagation(); UI.deleteSaveSlot(${i})" class="action-button bg-red-900 border-red-500 text-red-100 font-bold px-4 py-2 text-xs hover:bg-red-600 hover:text-black transition-colors">
-                                LÖSCHEN 🗑️
+                            <button type="button" onclick="event.stopPropagation(); UI.deleteSaveSlot(${i})" class="action-button border-red-500 text-red-400 font-bold px-3 text-sm shrink-0" style="min-height: 2.2rem;">
+                                LÖSCHEN
                             </button>
                         </div>
                     `;
                 } else {
-                    slot.className += " cursor-pointer hover:border-yellow-400 flex justify-between items-center group";
+                    slot.className += " cursor-pointer hover:border-[#39ff14] flex justify-between items-center group gap-2";
                     slot.innerHTML = `
-                        <div class="flex flex-col z-10">
-                            <span class="text-xl text-yellow-400 font-bold">👤 ${save.playerName}</span>
-                            <span class="text-xs text-green-300 font-mono">Level ${save.lvl}</span>
+                        <div class="flex flex-col z-10 min-w-0">
+                            <span class="text-xl text-yellow-400 font-bold truncate">👤 ${save.playerName}</span>
+                            <span class="text-xs text-green-400 font-mono">Level ${save.lvl}</span>
                         </div>
-                        <button class="bg-green-700 text-black font-bold px-4 py-1 text-xs rounded group-hover:bg-[#39ff14]">START ▶</button>
+                        <button type="button" class="action-button px-3 text-sm font-bold shrink-0" style="min-height: 2.2rem;">START ▶</button>
                     `;
                     slot.onclick = () => { if(typeof this.selectSlot === 'function') this.selectSlot(i); };
                 }
             } else {
-                slot.className += " cursor-pointer hover:border-yellow-400 flex justify-center items-center group";
-                slot.innerHTML = `<div class="text-gray-500 font-bold group-hover:text-yellow-400">+ NEUEN CHARAKTER</div>`;
+                slot.className += " cursor-pointer hover:border-[#39ff14] flex justify-center items-center group py-4";
+                slot.innerHTML = `<div class="text-green-600 font-bold group-hover:text-yellow-400">+ NEUEN CHARAKTER</div>`;
                 slot.onclick = () => { if(typeof this.selectSlot === 'function') this.selectSlot(i); };
             }
             if(this.els.charSlotsList) this.els.charSlotsList.appendChild(slot);

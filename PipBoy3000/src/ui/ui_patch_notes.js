@@ -33,6 +33,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.53',
+    datum: '2026-11-24',
+    title: 'Einheitliches Pip-Boy-Design & Zelt-UI-Überarbeitung',
+    punkte: [
+      'Globaler Button-Reset in style.css ergänzt: Buttons ohne explizite Hintergrundklasse zeigen auf iOS/Safari keine weiß-grauen Systemflächen mehr.',
+      'Lager-/Zelt-Ansicht (Hauptmenü, Lagertruhe und Lagerfeuer) komplett in den einheitlichen dunkelgrünen Pip-Boy-Stil ohne bunte Rahmen überführt; das Truhenbild verschmilzt per mix-blend-mode nahtlos mit seiner Kachel.',
+      'Boot-Sequenz, Login, Charakterwahl, Spawn, Overlays/Dialoge sowie alle In-Game-Menüs (Lager, Rucksack, Charakter, Aufgaben, Freunde, Survival Guide, Weltkarte, Stadt, Klinik, Werkbank, Handelsposten) auf einheitliche Rahmen, Größen, Farben und identische ZURÜCK-Buttons angeglichen.'
+    ]
+  },
+  {
     version: '14.0.52',
     datum: '2026-11-24',
     title: 'Verwaiste Sitzungen, Handy-Save & fairer AFK-Schutz',

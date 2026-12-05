@@ -128,15 +128,15 @@ Object.assign(UI, {
         this._trapEscKey();
 
         const box = document.createElement('div');
-        box.className = "bg-black border-2 border-yellow-400 p-4 shadow-[0_0_20px_#aa0] max-w-md w-full relative animate-float-in pointer-events-auto mx-4";
+        box.className = "pip-modal-box relative animate-float-in pointer-events-auto mx-4";
         box.onclick = (e) => e.stopPropagation();
 
         box.innerHTML = `
-            <h2 class="text-2xl font-bold text-yellow-400 mb-4 border-b border-yellow-500 pb-2 tracking-widest">${title}</h2>
-            <div class="text-green-300 mb-6 font-mono text-sm leading-relaxed">${htmlContent}</div>
-            <div class="flex gap-4">
-                <button id="btn-confirm-yes" class="action-button flex-1 border-green-500 text-green-500 hover:bg-green-900 font-bold py-2">BESTÄTIGEN</button>
-                <button id="btn-confirm-no" class="action-button flex-1 border-red-500 text-red-500 hover:bg-red-900 font-bold py-2">ABBRUCH</button>
+            <h2 class="pip-title text-2xl mb-3 border-b-2 border-green-700 pb-2">${title}</h2>
+            <div class="text-green-300 mb-5 font-mono text-sm leading-relaxed">${htmlContent}</div>
+            <div class="flex gap-3">
+                <button type="button" id="btn-confirm-yes" class="action-button flex-1 border-[#39ff14] text-[#39ff14] font-bold">BESTÄTIGEN</button>
+                <button type="button" id="btn-confirm-no" class="action-button flex-1 border-red-500 text-red-400 font-bold">ABBRUCH</button>
             </div>
         `;
 
@@ -159,16 +159,17 @@ Object.assign(UI, {
         infoOverlay.className = "absolute inset-0 z-[90] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 animate-fadeIn pointer-events-auto";
         
         const box = document.createElement('div');
-        box.className = "bg-black border-2 border-yellow-400 p-4 shadow-[0_0_20px_#aa0] max-w-md w-full max-h-full overflow-y-auto relative animate-float-in pointer-events-auto mx-4";
+        box.className = "pip-modal-box relative animate-float-in pointer-events-auto mx-4";
         box.onclick = (e) => e.stopPropagation();
 
         box.innerHTML = `
-            <h2 class="text-2xl font-bold text-yellow-400 mb-4 border-b border-yellow-500 pb-2">${title}</h2>
-            <div class="text-green-300 mb-6 font-mono text-sm max-h-[60vh] overflow-y-auto custom-scroll">${htmlContent}</div>
+            <h2 class="pip-title text-2xl mb-3 border-b-2 border-green-700 pb-2">${title}</h2>
+            <div class="text-green-300 mb-5 font-mono text-sm max-h-[60vh] overflow-y-auto custom-scroll">${htmlContent}</div>
         `;
 
         const btn = document.createElement('button');
-        btn.className = "action-button w-full border-green-500 text-green-500 hover:bg-green-900";
+        btn.type = "button";
+        btn.className = "action-button w-full";
         btn.textContent = "VERSTANDEN";
         
         const closeLayer2 = (e) => {
@@ -438,9 +439,9 @@ Object.assign(UI, {
         this._trapEscKey();
 
         overlay.innerHTML = `
-            <div class="flex flex-col items-center justify-center p-6 border-2 border-green-500 bg-black shadow-[0_0_20px_green] pointer-events-auto" onclick="event.stopPropagation()">
-                <div class="text-green-500 animate-pulse text-2xl mb-6">EMPFANGE DATEN...</div>
-                <button class="action-button border-red-500 text-red-500 w-full" onclick="UI.leaveDialog()">ABBRECHEN</button>
+            <div class="pip-modal-box flex flex-col items-center justify-center pointer-events-auto mx-4" onclick="event.stopPropagation()">
+                <div class="text-[#39ff14] animate-pulse text-2xl mb-6">EMPFANGE DATEN...</div>
+                <button type="button" class="action-button border-red-500 text-red-400 w-full" onclick="UI.leaveDialog()">ABBRECHEN</button>
             </div>`;
 
         try {
@@ -450,25 +451,27 @@ Object.assign(UI, {
             scores.sort((a,b) => b.lvl - a.lvl || b.xp - a.xp);
 
             const box = document.createElement('div');
-            box.className = "bg-black border-4 border-green-600 p-4 shadow-[0_0_30px_green] w-full max-w-2xl max-h-full flex flex-col relative pointer-events-auto";
+            box.className = "pip-modal-box max-w-2xl h-full max-h-full flex flex-col relative pointer-events-auto p-4";
             box.onclick = (e) => e.stopPropagation();
 
             const closeBtn = document.createElement('button');
-            closeBtn.className = "absolute top-2 right-2 text-green-500 text-xl border border-green-500 px-3 hover:bg-green-900 font-bold z-50";
-            closeBtn.textContent = "X";
+            closeBtn.type = "button";
+            closeBtn.className = "action-button w-full mt-3 shrink-0";
+            closeBtn.textContent = "SCHLIESSEN (ESC)";
             closeBtn.onclick = function() { UI.leaveDialog(); }; 
             
             box.innerHTML = `
-                <h2 class="text-3xl font-bold text-green-400 mb-4 text-center border-b-2 border-green-600 pb-2 tracking-widest shrink-0">VAULT LEGENDS</h2>
-                <div class="flex justify-between mb-2 text-xs text-green-300 uppercase font-bold px-2 shrink-0">
+                <div class="pip-header">
+                    <h2 class="pip-title">VAULT LEGENDS</h2>
+                </div>
+                <div class="flex justify-between mb-2 text-xs text-green-400 uppercase font-bold px-2 shrink-0">
                     <span class="w-8">#</span>
-                    <span class="w-1/3 cursor-pointer hover:text-black" onclick="UI.renderHighscoreList(this.dataset.scores, 'name')">NAME</span>
-                    <span class="w-16 text-right cursor-pointer hover:text-black" onclick="UI.renderHighscoreList(this.dataset.scores, 'lvl')">LVL</span>
-                    <span class="w-16 text-right cursor-pointer hover:text-black" onclick="UI.renderHighscoreList(this.dataset.scores, 'kills')">KILLS</span>
-                    <span class="w-24 text-right cursor-pointer hover:text-black" onclick="UI.renderHighscoreList(this.dataset.scores, 'xp')">EXP</span>
+                    <span class="w-1/3 cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList(this.dataset.scores, 'name')">NAME</span>
+                    <span class="w-16 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList(this.dataset.scores, 'lvl')">LVL</span>
+                    <span class="w-16 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList(this.dataset.scores, 'kills')">KILLS</span>
+                    <span class="w-24 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList(this.dataset.scores, 'xp')">EXP</span>
                 </div>
                 <div id="highscore-list" class="flex-1 overflow-y-auto pr-2 custom-scrollbar min-h-0 border-b border-green-900/50 mb-2"></div>
-                <div class="text-[10px] text-center text-green-800 shrink-0">ESC / KLICK NEBEN FENSTER ZUM SCHLIESSEN</div>
             `;
             box.appendChild(closeBtn);
 
@@ -724,15 +727,16 @@ Object.assign(UI, {
         if(Game.state) Game.state.inDialog = true;
 
         const box = document.createElement('div');
-        box.className = "bg-black border-2 border-gray-600 p-4 shadow-[0_0_20px_gray] max-w-sm text-center mb-4 pointer-events-auto";
+        box.className = "pip-modal-box text-center mb-4 pointer-events-auto mx-4";
         box.onclick = (e) => e.stopPropagation();
 
         box.innerHTML = `
-            <h2 class="text-3xl font-bold text-gray-400 mb-2 tracking-widest">🔒 LOCKED</h2>
-            <p class="text-gray-300 mb-4 font-bold">Dieses Gebiet ist versiegelt.<br>Versuche es in ${minutesLeft} Minuten wieder.</p>
+            <h2 class="pip-title mb-2">🔒 VERSIEGELT</h2>
+            <p class="text-green-300 mb-5 font-bold">Dieses Gebiet ist versiegelt.<br>Versuche es in ${minutesLeft} Minuten wieder.</p>
         `;
         const btn = document.createElement('button');
-        btn.className = "border border-gray-500 text-gray-500 hover:bg-gray-900 px-4 py-2 font-bold w-full";
+        btn.type = "button";
+        btn.className = "action-button w-full";
         btn.textContent = "VERSTANDEN";
         btn.onclick = () => UI.leaveDialog();
         box.appendChild(btn); overlay.appendChild(box);
@@ -744,13 +748,13 @@ Object.assign(UI, {
         overlay.className = "absolute inset-0 z-[90] flex flex-col items-center justify-center bg-black/95 p-4 animate-fadeIn pointer-events-auto";
         
         overlay.innerHTML = `
-            <div class="bg-black border-4 border-yellow-400 p-6 shadow-[0_0_30px_gold] max-w-md text-center mb-4 relative" onclick="event.stopPropagation()">
+            <div class="pip-modal-box text-center mb-4 relative mx-4" onclick="event.stopPropagation()">
                 <div class="text-6xl mb-2">👑⚔️</div>
-                <h2 class="text-4xl font-bold text-yellow-400 mb-2 tracking-widest text-shadow-gold">VICTORY!</h2>
-                <p class="text-yellow-200 mb-4 font-bold text-lg">DUNGEON (LVL ${lvl}) GECLEARED!</p>
-                <div class="text-2xl text-[#39ff14] font-bold border-t border-b border-yellow-500 py-2 mb-4 bg-yellow-900/30">+${caps} KRONKORKEN</div>
-                <p class="text-xs text-yellow-600 mb-4">Komme in 10 Minuten wieder!</p>
-                <button id="btn-victory-close" class="action-button w-full border-yellow-500 text-yellow-500 font-bold hover:bg-yellow-900">ZURÜCK ZUR KARTE</button>
+                <h2 class="pip-title text-4xl mb-2">VICTORY!</h2>
+                <p class="text-green-300 mb-4 font-bold text-lg">DUNGEON (LVL ${lvl}) GECLEARED!</p>
+                <div class="text-2xl text-[#39ff14] font-bold border-t border-b border-green-700 py-2 mb-4 bg-[#020d02]">+${caps} KRONKORKEN</div>
+                <p class="text-xs text-green-500 mb-4">Komme in 10 Minuten wieder!</p>
+                <button type="button" id="btn-victory-close" class="action-button w-full font-bold">ZURÜCK</button>
             </div>
         `;
         
@@ -780,12 +784,13 @@ Object.assign(UI, {
         overlay.onclick = null; 
 
         const box = document.createElement('div');
-        box.className = "bg-black border-4 border-red-600 p-6 shadow-[0_0_50px_red] max-w-lg text-center animate-pulse pointer-events-auto";
+        box.className = "pip-modal-box border-red-500 text-center pointer-events-auto mx-4";
+        box.style.boxShadow = "0 0 32px rgba(239, 68, 68, 0.35)";
         box.innerHTML = `
-            <div class="text-6xl text-red-600 mb-4 font-bold">☠️</div>
-            <h1 class="text-4xl font-bold text-red-600 mb-4 tracking-widest border-b-2 border-red-600 pb-2">PERMADEATH AKTIV</h1>
-            <p class="text-red-400 font-mono text-lg mb-6 leading-relaxed">WARNUNG, BEWOHNER!<br>Das Ödland kennt keine Gnade.<br>Wenn deine HP auf 0 fallen, wird dieser Charakter<br><span class="font-bold text-[#39ff14] bg-red-900 px-1">DAUERHAFT GELÖSCHT</span>.</p>
-            <button class="action-button w-full border-red-600 text-red-500 font-bold py-4 text-xl hover:bg-red-900" onclick="UI.leaveDialog()">ICH HABE VERSTANDEN</button>
+            <div class="text-5xl text-red-500 mb-3 font-bold">☠️</div>
+            <h1 class="text-3xl font-bold text-red-500 mb-4 tracking-widest border-b-2 border-red-700 pb-2">PERMADEATH AKTIV</h1>
+            <p class="text-red-300 font-mono text-base mb-6 leading-relaxed">WARNUNG, BEWOHNER!<br>Das Ödland kennt keine Gnade.<br>Wenn deine HP auf 0 fallen, wird dieser Charakter<br><span class="font-bold text-[#39ff14] bg-red-950 px-1">DAUERHAFT GELÖSCHT</span>.</p>
+            <button type="button" class="action-button w-full border-red-500 text-red-400 font-bold py-3 text-xl" onclick="UI.leaveDialog()">ICH HABE VERSTANDEN</button>
         `;
         overlay.appendChild(box);
     },

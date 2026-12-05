@@ -1,13 +1,10 @@
 <!-- [v0.4.2] -->
-<div class="p-4 w-full max-w-full h-full flex flex-col items-center overflow-y-auto overflow-x-hidden">
-    <h1 class="text-3xl font-bold mb-4 text-center border-b border-green-500 w-full text-yellow-400">AKTIVE AUFGABEN</h1>
-    
-    <div id="quest-list" class="w-full space-y-3">
-        </div>
+<div class="pip-window">
+    <div class="pip-header">
+        <h1 class="pip-title">AKTIVE AUFGABEN</h1>
+    </div>
 
-    <!-- Der frühere Detail-Block (quest-detail/quest-content) war nie erreichbar:
-         renderQuests befüllt nur #quest-list, und closeQuestDetail existierte
-         nicht. Die Details stehen jetzt in der Karte selbst. -->
+    <div id="quest-list" class="flex-1 w-full space-y-3 overflow-y-auto custom-scroll pr-1 min-h-0"></div>
 
-    <button type="button" class="action-button w-full mt-auto shrink-0" onclick="UI.switchView('map')">ZURÜCK</button>
+    <button type="button" class="action-button w-full mt-3 shrink-0" onclick="UI.switchView('map')">ZURÜCK</button>
 </div>

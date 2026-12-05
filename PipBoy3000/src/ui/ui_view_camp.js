@@ -25,28 +25,28 @@ Object.assign(UI, {
 
             const currentLvl = (Game.state.camp && Game.state.camp.level) ? Game.state.camp.level : 1;
             const isCurrent = (l === currentLvl);
-            const bgClass = isCurrent ? "bg-yellow-900/40 border border-yellow-600" : "border-b border-gray-800";
-            const textClass = isCurrent ? "text-yellow-400 font-bold" : "text-gray-400";
+            const bgClass = isCurrent ? "bg-green-950/60 border border-yellow-500" : "border-b border-green-900/50";
+            const textClass = isCurrent ? "text-yellow-400 font-bold" : "text-green-400";
 
             rows += `
                 <div class="flex justify-between items-center py-1 px-2 ${bgClass} text-xs">
                     <div class="w-12 ${textClass}">Lvl ${l}</div>
-                    <div class="w-20 text-blue-300 text-center">${Math.floor(healPct)}% HP</div>
-                    <div class="flex-1 text-right text-gray-300">${costStr}</div>
+                    <div class="w-20 text-[#39ff14] text-center">${Math.floor(healPct)}% HP</div>
+                    <div class="flex-1 text-right text-green-300">${costStr}</div>
                 </div>
             `;
         }
 
         const content = `
-            <div class="flex justify-between text-xs text-yellow-600 font-bold mb-2 px-2 uppercase tracking-wider border-b border-yellow-900 pb-1">
+            <div class="flex justify-between text-xs text-yellow-400 font-bold mb-2 px-2 uppercase tracking-wider border-b border-green-800 pb-1">
                 <span class="w-12">Stufe</span>
                 <span class="w-20 text-center">Heilung</span>
                 <span class="flex-1 text-right">Kosten</span>
             </div>
-            <div class="flex flex-col gap-1 max-h-[50vh] overflow-y-auto custom-scroll mb-4 border border-green-900/30 bg-black/50 p-1">
+            <div class="flex flex-col gap-1 max-h-[50vh] overflow-y-auto custom-scroll mb-4 border border-green-800 bg-black/70 p-1">
                 ${rows}
             </div>
-            <div class="text-[10px] text-gray-500 text-center italic">
+            <div class="text-xs text-green-500/80 text-center italic">
                 Höhere Stufen heilen effektiver und vergrößern die Lagertruhe<br>
                 (10 Plätze auf Stufe 1, +5 je Stufe). Schlafen verursacht 5 RAD vor Schutz.
             </div>
@@ -103,24 +103,18 @@ Object.assign(UI, {
         if(cookingView && mainActions) {
             if(this.campMode === 'cooking') {
                 cookingView.classList.remove('hidden');
-                // FIX: Hintergrund und Z-Index setzen, damit nichts durchscheint
-                cookingView.classList.add('bg-gray-900', 'z-50');
-                
+                cookingView.classList.add('bg-black', 'z-50');
+
                 mainActions.classList.add('hidden');
-                
-                // FIX: Die darunterliegenden Elemente explizit ausblenden
                 if(statusBox) statusBox.classList.add('hidden');
                 if(upgradeCont) upgradeCont.classList.add('hidden');
 
-                this.renderCampCooking(false); 
+                this.renderCampCooking(false);
             } else {
                 cookingView.classList.add('hidden');
-                // FIX: Cleanup der Klassen
-                cookingView.classList.remove('bg-gray-900', 'z-50');
+                cookingView.classList.remove('bg-black', 'z-50');
 
                 mainActions.classList.remove('hidden');
-                
-                // FIX: Elemente wieder einblenden
                 if(statusBox) statusBox.classList.remove('hidden');
                 if(upgradeCont) upgradeCont.classList.remove('hidden');
             }
@@ -160,13 +154,13 @@ Object.assign(UI, {
             let upgradeText = "LAGER VERBESSERN";
             let upgradeSub = "Lädt...";
             let upgradeDisabled = false;
-            let btnClass = "border-yellow-500 text-yellow-400 hover:bg-yellow-900/30";
-            
+            let btnClass = "pip-card border-yellow-500 text-yellow-400";
+
             if(lvl >= 10) {
                 upgradeText = "LAGER MAXIMIERT";
                 upgradeSub = "Maximum erreicht (Level 10)";
                 upgradeDisabled = true;
-                btnClass = "border-green-500 text-green-500 cursor-default bg-green-900/20";
+                btnClass = "pip-card border-green-500 text-[#39ff14]";
             } else {
                 const cost = Game.getCampUpgradeCost(lvl);
                 if(cost) {
@@ -174,25 +168,26 @@ Object.assign(UI, {
                     const count = Game.state.inventory.reduce((sum, i) => {
                         return (i.id === cost.id) ? sum + i.count : sum;
                     }, 0);
-                    
+
                     if(count >= cost.count) {
                         upgradeSub = `Kosten: ${cost.count}x ${cost.name}`;
                     } else {
                         upgradeSub = `Fehlt: ${cost.count}x ${cost.name} (Besitz: ${count})`;
                         upgradeDisabled = true;
-                        btnClass = "border-red-500 text-red-500 cursor-not-allowed opacity-70";
+                        btnClass = "pip-card border-red-800 text-red-400";
                     }
                 } else {
                     upgradeSub = "Keine Daten";
                     upgradeDisabled = true;
+                    btnClass = "pip-card border-red-800 text-red-400";
                 }
             }
 
             upgradeCont.innerHTML = `
-                <button class="flex flex-col items-center justify-center border ${btnClass} p-3 transition-all w-full mb-4"
+                <button type="button" class="flex flex-col items-center justify-center ${btnClass} p-3 w-full"
                     onclick="Game.upgradeCamp()" ${upgradeDisabled ? 'disabled' : ''}>
-                    <span class="font-bold text-lg">${upgradeText}</span>
-                    <span class="text-xs opacity-70">${upgradeSub}</span>
+                    <span class="font-bold text-lg tracking-wider">${upgradeText}</span>
+                    <span class="text-xs opacity-85">${upgradeSub}</span>
                 </button>
             `;
         }
@@ -206,7 +201,7 @@ Object.assign(UI, {
         const statusBox = document.getElementById('camp-status-box');
         const upgradeCont = document.getElementById('camp-upgrade-container');
 
-        if(storageView) { storageView.classList.remove('hidden'); storageView.classList.add('bg-gray-900', 'z-50'); }
+        if(storageView) { storageView.classList.remove('hidden'); storageView.classList.add('bg-black', 'z-50'); }
         if(cookingView) cookingView.classList.add('hidden');
         if(mainActions) mainActions.classList.add('hidden');
         if(statusBox) statusBox.classList.add('hidden');
@@ -225,23 +220,23 @@ Object.assign(UI, {
         // --- Schrank ---
         const lager = Game.getCampStorage();
         if(lager.length === 0) {
-            liste.innerHTML = '<div class="text-gray-500 italic text-center mt-6">Die Truhe ist leer.</div>';
+            liste.innerHTML = '<div class="text-green-600/80 italic text-center my-4 py-4 border border-green-900/60 bg-[#020d02]">Die Truhe ist leer.</div>';
         } else {
             lager.forEach((eintrag, i) => {
                 const def = Game.items[eintrag.id] || {};
                 const div = document.createElement('div');
-                div.className = "border border-cyan-900 bg-cyan-900/10 p-2 mb-2 flex justify-between items-center";
+                div.className = "border border-green-600 bg-[#020d02] p-2.5 mb-2 flex justify-between items-center gap-2";
                 div.innerHTML = `
                     <div class="flex items-center gap-2 overflow-hidden">
                         ${UI.itemSymbol(eintrag.id, def.type, 'klein')}
-                        <div class="flex flex-col">
-                            <span class="font-bold text-cyan-300">${eintrag.name || (eintrag.props && eintrag.props.name) || def.name || eintrag.id}</span>
-                            <span class="text-xs text-cyan-600">${eintrag.count}x</span>
+                        <div class="flex flex-col min-w-0">
+                            <span class="font-bold text-yellow-400 truncate">${eintrag.name || (eintrag.props && eintrag.props.name) || def.name || eintrag.id}</span>
+                            <span class="text-xs text-green-400">${eintrag.count}x</span>
                         </div>
                     </div>
                     <div class="flex gap-1 shrink-0">
-                        <button data-einzeln class="border border-cyan-500 text-cyan-400 px-2 py-1 text-sm" aria-label="Ein Stück entnehmen">1x</button>
-                        <button data-alle class="border border-cyan-500 text-cyan-400 px-3 py-1 text-sm font-bold hover:bg-cyan-900/40">ENTNEHMEN</button>
+                        <button type="button" data-einzeln class="action-button px-2.5 text-sm" style="min-height: 2.1rem; margin: 0;" aria-label="Ein Stück entnehmen">1x</button>
+                        <button type="button" data-alle class="action-button px-3 text-sm font-bold" style="min-height: 2.1rem; margin: 0;">ENTNEHMEN</button>
                     </div>
                 `;
                 div.querySelector('[data-einzeln]').onclick = () => { Game.takeFromCamp(i, 1); this.renderCampStorage(); };
@@ -252,7 +247,7 @@ Object.assign(UI, {
 
         // --- Rucksack: was kann rein ---
         const trenner = document.createElement('div');
-        trenner.className = "text-xs text-gray-500 uppercase tracking-widest mt-4 mb-2 border-t border-gray-800 pt-2";
+        trenner.className = "text-xs text-yellow-400/90 uppercase tracking-widest mt-4 mb-2 border-t border-green-800 pt-2 font-bold";
         trenner.textContent = "Aus dem Rucksack einlagern";
         liste.appendChild(trenner);
 
@@ -261,18 +256,18 @@ Object.assign(UI, {
         rucksack.forEach((item, i) => {
             const def = Game.items[item.id] || {};
             const div = document.createElement('div');
-            div.className = "border border-gray-800 bg-black/40 p-2 mb-1 flex justify-between items-center";
+            div.className = "border border-green-800 bg-[#020a02] p-2.5 mb-1.5 flex justify-between items-center gap-2";
             div.innerHTML = `
                 <div class="flex items-center gap-2 overflow-hidden">
                     ${UI.itemSymbol(item.id, def.type, 'klein')}
-                    <div class="flex flex-col">
-                        <span class="text-green-300">${item.name || (item.props && item.props.name) || def.name || item.id}</span>
-                        <span class="text-xs text-gray-500">${item.count}x</span>
+                    <div class="flex flex-col min-w-0">
+                        <span class="text-green-300 truncate">${item.name || (item.props && item.props.name) || def.name || item.id}</span>
+                        <span class="text-xs text-green-500/80">${item.count}x</span>
                     </div>
                 </div>
                 <div class="flex gap-1 shrink-0">
-                    <button data-einzeln class="border border-green-700 text-green-500 px-2 py-1 text-sm" aria-label="Ein Stück einlagern">1x</button>
-                    <button data-alle class="border border-green-700 text-green-500 px-3 py-1 text-sm font-bold hover:bg-green-900/40">EINLAGERN</button>
+                    <button type="button" data-einzeln class="action-button px-2.5 text-sm" style="min-height: 2.1rem; margin: 0;" aria-label="Ein Stück einlagern">1x</button>
+                    <button type="button" data-alle class="action-button px-3 text-sm font-bold" style="min-height: 2.1rem; margin: 0;">EINLAGERN</button>
                 </div>
             `;
             div.querySelector('[data-einzeln]').onclick = () => { Game.storeInCamp(i, 1); this.renderCampStorage(); };
@@ -282,7 +277,7 @@ Object.assign(UI, {
         });
         if(!etwasDa) {
             const leer = document.createElement('div');
-            leer.className = "text-gray-600 italic text-center text-sm";
+            leer.className = "text-green-700 italic text-center text-sm py-3";
             leer.textContent = "Rucksack ist leer.";
             liste.appendChild(leer);
         }
@@ -293,19 +288,15 @@ Object.assign(UI, {
             this.campMode = 'cooking';
             const cookingView = document.getElementById('camp-cooking-view');
             const mainActions = document.getElementById('camp-main-actions');
-            
-            // FIX: Auch hier Referenzen holen zum Ausblenden
+
             const statusBox = document.getElementById('camp-status-box');
             const upgradeCont = document.getElementById('camp-upgrade-container');
 
             if(cookingView) {
                 cookingView.classList.remove('hidden');
-                // FIX: Hintergrund und Z-Index
-                cookingView.classList.add('bg-gray-900', 'z-50');
+                cookingView.classList.add('bg-black', 'z-50');
             }
             if(mainActions) mainActions.classList.add('hidden');
-            
-            // FIX: Explizit ausblenden
             if(statusBox) statusBox.classList.add('hidden');
             if(upgradeCont) upgradeCont.classList.add('hidden');
         }
@@ -320,7 +311,7 @@ Object.assign(UI, {
         const cookingRecipes = recipes.filter(r => r.type === 'cooking');
 
         if(cookingRecipes.length === 0) {
-            list.innerHTML = '<div class="text-gray-500 italic text-center mt-10">Du kennst noch keine Rezepte.</div>';
+            list.innerHTML = '<div class="text-green-600 italic text-center mt-10">Du kennst noch keine Rezepte.</div>';
             return;
         }
 
@@ -333,40 +324,40 @@ Object.assign(UI, {
             }
 
             const div = document.createElement('div');
-            div.className = "border border-yellow-900 bg-yellow-900/10 p-3 mb-2 flex justify-between items-center relative";
-            div.onclick = (e) => e.stopPropagation(); 
-            
+            div.className = "border border-green-700 bg-[#020d02] p-3 mb-2 flex justify-between items-center relative gap-3";
+            div.onclick = (e) => e.stopPropagation();
+
             let reqHtml = '';
             let canCraft = true;
-            
+
             for(let reqId in recipe.req) {
                 const countNeeded = recipe.req[reqId];
-                
+
                 // [FIX] Auch beim Kochen alle Stacks zählen
                 const countHave = Game.state.inventory.reduce((sum, i) => {
                     return (i.id === reqId) ? sum + i.count : sum;
                 }, 0);
-                
-                let color = "text-yellow-500";
-                if (countHave < countNeeded) { 
-                    canCraft = false; 
-                    color = "text-red-500"; 
+
+                let color = "text-green-400";
+                if (countHave < countNeeded) {
+                    canCraft = false;
+                    color = "text-red-400 font-bold";
                 }
-                
+
                 // --- CRASH FIX: Prüfen ob Zutat existiert ---
                 const ingItem = Game.items[reqId];
                 const ingredientName = ingItem ? ingItem.name : `UNKNOWN (${reqId})`;
-                
+
                 reqHtml += `<span class="${color} text-xs mr-2 block">• ${ingredientName}: ${countHave}/${countNeeded}</span>`;
             }
 
             div.innerHTML = `
-                <div class="flex flex-col">
-                    <span class="font-bold text-yellow-400 text-lg">${outItem.name}</span>
-                    <span class="text-xs text-yellow-600 italic">${outItem.desc || ''}</span>
-                    <div class="mt-1 bg-black/50 p-1 rounded">${reqHtml}</div>
+                <div class="flex flex-col min-w-0">
+                    <span class="font-bold text-yellow-400 text-lg truncate">${outItem.name}</span>
+                    <span class="text-xs text-green-500/80 italic">${outItem.desc || ''}</span>
+                    <div class="mt-1 bg-black/70 border border-green-900/60 p-1.5">${reqHtml}</div>
                 </div>
-                <button class="action-button border-yellow-500 text-yellow-500 px-4 py-2 font-bold hover:bg-yellow-500 hover:text-black transition-colors disabled:opacity-30 disabled:cursor-not-allowed h-full ml-2" 
+                <button type="button" class="action-button px-4 py-2 font-bold shrink-0"
                     onclick="event.stopPropagation(); Game.craftItem('${recipe.id}'); setTimeout(() => UI.renderCampCooking(false), 50)" ${canCraft ? '' : 'disabled'}>
                     BRATEN
                 </button>

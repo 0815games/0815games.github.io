@@ -120,19 +120,19 @@ test('keine zusammengesetzten Tailwind-Klassennamen', () => {
   assert.deepEqual(offenders, [], `zusammengesetzte Klassen:\n  ${offenders.join('\n  ')}`);
 });
 
-test('die Stadtkacheln haben für jede Farbe eine Regel', () => {
-  // Gegenprobe zum Vorigen: die Paletten müssen im gebauten CSS ankommen.
-  const css = readFileSync(join(ROOT, 'app.css'), 'utf8');
-  const need = [];
-  for (const color of ['green', 'yellow', 'red', 'blue']) {
-    for (const pattern of ['text-{}-500', 'group-hover:text-{}-300', 'text-{}-700',
-      'group-hover:text-{}-500', 'via-{}-900/10']) {
-      need.push(pattern.replace('{}', color));
-    }
-  }
+test('die Stadtkacheln haben alle benötigten CSS-Regeln im Bundle', () => {
+  const appCss = readFileSync(join(ROOT, 'app.css'), 'utf8');
+  const styleCss = readFileSync(join(ROOT, 'style.css'), 'utf8');
+  assert.match(styleCss, /\.pip-card\s*\{/, 'pip-card fehlt in style.css');
+  const need = [
+    'text-yellow-400',
+    'group-hover:text-[#39ff14]',
+    'text-green-400/80',
+    'text-green-600'
+  ];
   const missing = need.filter(cls => {
-    const escaped = cls.replace(/:/g, '\\:').replace(/\//g, '\\/');
-    return !css.includes(`.${escaped} {`) && !css.includes(`.${escaped},`) && !css.includes(`.${escaped}:`);
+    const escaped = cls.replace(/:/g, '\\:').replace(/\//g, '\\/').replace(/\[/g, '\\[').replace(/\]/g, '\\]').replace(/#/g, '\\#');
+    return !appCss.includes(`.${escaped} {`) && !appCss.includes(`.${escaped},`) && !appCss.includes(`.${escaped}:`);
   });
   assert.deepEqual(missing, [], `Klassen fehlen im CSS: ${missing.join(', ')}`);
 });
