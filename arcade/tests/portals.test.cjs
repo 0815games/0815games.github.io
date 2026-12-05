@@ -54,6 +54,7 @@ assert.match(css, /data-slot=hero/);
 assert.match(css, /data-slot=wide/);
 assert.match(css, /data-slot=small-a/);
 assert.match(css, /\.launcher-world-picker\{flex:1;justify-content:stretch;gap:12px\}/, 'cinematic dock displays all four titles in a single row');
+assert.match(css, /body\[data-atlas-theme=cinematic\] \.world-node\.is-active \.world-action\{display:none\}/, 'cinematic uses the persistent dock action rather than overlapping it with a second CTA');
 assert.match(css, /flex:2\.8 1 0/ , 'Accordion entfaltet das aktive Spiel deutlich');
 assert.match(css, /writing-mode:vertical-rl/);
 assert.match(css, /grid-template-columns:minmax\(320px,45%\) 1fr/ , 'Editorial zeigt Index und Artwork als Split');
