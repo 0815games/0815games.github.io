@@ -104,15 +104,13 @@ Object.assign(UI, {
         `;
 
         if(Combat.turn === 'player') {
-            const zones = [
-                { id: 0, top: 0, height: 30, label: "KOPF" },
-                { id: 1, top: 30, height: 40, label: "KÖRPER" },
-                { id: 2, top: 70, height: 30, label: "BEINE" }
+            const parts = Array.isArray(Combat.bodyParts) && Combat.bodyParts.length ? Combat.bodyParts : [
+                { name: "KOPF" }, { name: "KÖRPER" }, { name: "BEINE" }
             ];
-
-            zones.forEach(z => {
-                const hitChance = Combat.calculateHitChance(z.id);
-                const isSelected = (Combat.selectedPart === z.id);
+            const step = 100 / parts.length;
+            parts.forEach((part, id) => {
+                const hitChance = Combat.calculateHitChance(id);
+                const isSelected = (Combat.selectedPart === id);
                 
                 const zoneEl = document.createElement('div');
                 zoneEl.className = "absolute left-2 right-2 transition-all duration-150 cursor-pointer z-10 flex items-center justify-between px-4 group border border-transparent hover:bg-green-500/10 hover:border-green-500/30 rounded";
@@ -121,17 +119,17 @@ Object.assign(UI, {
                     zoneEl.className += " bg-yellow-500/10 border-yellow-400 shadow-[0_0_15px_rgba(255,215,0,0.2)]";
                 }
 
-                zoneEl.style.top = z.top + "%";
-                zoneEl.style.height = z.height + "%";
+                zoneEl.style.top = (id * step) + "%";
+                zoneEl.style.height = step + "%";
 
                 zoneEl.onclick = (e) => {
                     e.stopPropagation();
-                    Combat.selectPart(z.id);
+                    Combat.selectPart(id);
                 };
 
                 zoneEl.innerHTML = `
                     <div class="font-bold text-xs tracking-widest ${isSelected ? 'text-yellow-400' : 'text-green-600 opacity-50 group-hover:opacity-100 group-hover:text-green-400'} transition-all">
-                        ${z.label}
+                        ${part.name}
                     </div>
                     <div class="font-vt323 text-3xl ${isSelected ? 'text-yellow-400 drop-shadow-[0_0_5px_gold]' : 'text-green-700 opacity-30 group-hover:opacity-100 group-hover:text-green-400'} transition-all">
                         ${hitChance}%

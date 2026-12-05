@@ -696,7 +696,7 @@ Object.assign(UI, {
             },
             tower: {
                 title: 'FUNKTURM-LABYRINTH',
-                img: 'assets/dungeon-bunker.jpg',
+                img: 'assets/dungeon-tower.jpg',
                 desc: 'Dunkles Wartungs-Labyrinth mit Sackgassen, Truhen & Mutanten. Kein Zelt möglich!'
             },
             military: {
@@ -706,12 +706,12 @@ Object.assign(UI, {
             },
             raider: {
                 title: 'RAIDER-LAGER',
-                img: 'assets/dungeon-bunker.jpg',
+                img: 'assets/dungeon-raider.jpg',
                 desc: 'Verwinkelte Barrikaden & Hinterhalte. Kein Zelt möglich!'
             },
             cave: {
                 title: 'VERSTRAHLTE HÖHLE',
-                img: 'assets/dungeon-bunker.jpg',
+                img: 'assets/dungeon-cave.jpg',
                 desc: 'Dunkle Felstunnel voller Skorpione & Mirelurks. Kein Zelt möglich!'
             }
         }[dungeonType] || {

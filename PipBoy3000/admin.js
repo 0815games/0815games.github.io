@@ -602,7 +602,8 @@
       modSlot: "barrel",
       modCategory: "ranged",
       modBonus: { dmgMult: 0.25, valMult: 0.35 },
-      desc: "Schwerer Präzisionslauf für Schusswaffen (+25% Schaden)."
+      vatsAbility: "STABILISIERT (+10% Treffer & +15% DMG auf Torso/Glieder)",
+      desc: "Schwerer Präzisionslauf für Schusswaffen (+25% Schaden, V.A.T.S.-Stabilisierung)."
     },
     mod_scope: {
       name: "Mod: Zielfernrohr",
@@ -611,7 +612,8 @@
       modSlot: "optic",
       modCategory: "ranged",
       modBonus: { hitBonus: 18, critBonus: 10, valMult: 0.3 },
-      desc: "Optisches Visier für Schuss- & Energiewaffen (+18% Treffer, +10% Krit)."
+      vatsAbility: "V.A.T.S.-FOKUS (+12% Präzision & +10% Krit auf Schwachstellen)",
+      desc: "Optisches Visier für Schuss- & Energiewaffen (+18% Treffer, +10% Krit, V.A.T.S.-Fokus)."
     },
     mod_ext_mag: {
       name: "Mod: Effizienz-Magazin",
@@ -620,7 +622,8 @@
       modSlot: "mag",
       modCategory: "ranged",
       modBonus: { dmgMult: 0.1, ammoReduction: 1, valMult: 0.3 },
-      desc: "Spart bis zu 1 Munition pro Schuss und steigert den Schaden um +10%."
+      vatsAbility: "DOPPELSCHUSS (25% Chance auf Gratis-Nachschuss +50% DMG)",
+      desc: "Spart bis zu 1 Munition pro Schuss, +10% Schaden & V.A.T.S.-Doppelschuss-Chance."
     },
     mod_receiver_hardened: {
       name: "Mod: Gehärteter Verschluss",
@@ -629,7 +632,8 @@
       modSlot: "receiver",
       modCategory: "ballistic",
       modBonus: { dmgMult: 0.35, valMult: 0.45 },
-      desc: "Verstärkter Verschluss für ballistische Feuerwaffen (+35% Schaden)."
+      vatsAbility: "AP-DURCHSCHLAG (Durchschlägt 60% Körperteil-Panzerung)",
+      desc: "Verstärkter Verschluss für ballistische Feuerwaffen (+35% Schaden, 60% Panzerbrechend)."
     },
     mod_overcharge_coil: {
       name: "Mod: Überladene Spule",
@@ -638,7 +642,8 @@
       modSlot: "coil",
       modCategory: "energy",
       modBonus: { dmgMult: 0.4, critBonus: 15, valMult: 0.5 },
-      desc: "Hochleistungsspule für Laser-, Plasma- und Alienwaffen (+40% Schaden, +15% Krit)."
+      vatsAbility: "EMP-ÜBERLADUNG (+30% Roboter-DMG, 35% AP, +15% Sensor-Krit)",
+      desc: "Hochleistungsspule für Energiewaffen (+40% DMG, +15% Krit, EMP-Überladung)."
     },
     mod_serrated_blade: {
       name: "Mod: Gezahnte Klinge",
@@ -647,7 +652,8 @@
       modSlot: "edge",
       modCategory: "melee",
       modBonus: { dmgMult: 0.35, critBonus: 10, valMult: 0.35 },
-      desc: "Scharfe Zacken und Dornen für alle Nahkampfwaffen (+35% Schaden, +10% Krit)."
+      vatsAbility: "BLUTUNG (Tiefe Wunden an ungeschützten Körperteilen)",
+      desc: "Scharfe Zacken für Nahkampfwaffen (+35% DMG, +10% Krit, löst Blutung aus)."
     },
     mod_weighted_grip: {
       name: "Mod: Taktischer Griff",
@@ -656,7 +662,8 @@
       modSlot: "grip",
       modCategory: "all",
       modBonus: { dmgMult: 0.15, hitBonus: 15, valMult: 0.25 },
-      desc: "Ausbalancierter Griff für jede Waffe (+15% Schaden, +15% Trefferchance)."
+      vatsAbility: "KRÜPPEL-SCHLAG (+50% Verkrüppelung & +10% Gliedmaßen-Krit)",
+      desc: "Ausbalancierter Griff für jede Waffe (+15% DMG, +15% Treffer, stärkere Verkrüppelung)."
     }
   });
   if (typeof Game !== "undefined") Game.items = window.GameData.items;

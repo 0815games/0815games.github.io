@@ -187,7 +187,10 @@ Object.assign(UI, {
                             const mDef = Game.items[mId] || { name: mId };
                             const slotName = (window.WeaponMods && window.WeaponMods.SLOT_LABELS[slot]) || slot;
                             return `<div class="flex items-center justify-between gap-2 bg-black/60 border border-green-800 px-2 py-1 text-xs">
-                                <span class="text-[#39ff14] font-bold truncate">[${slotName}] ${mDef.name}</span>
+                                <div class="min-w-0">
+                                    <div class="text-[#39ff14] font-bold truncate">[${slotName}] ${mDef.name}</div>
+                                    ${mDef.vatsAbility ? `<div class="text-[10px] text-yellow-400/90 truncate">V.A.T.S.: ${mDef.vatsAbility}</div>` : ''}
+                                </div>
                                 <button type="button" class="text-red-400 hover:text-red-300 border border-red-800 px-2 py-0.5 shrink-0 font-bold"
                                     onclick="window.WeaponMods.removeMod('${entry.targetType}', ${entry.targetIndex}, '${slot}'); UI.renderCrafting('mod');">AUSBAUEN</button>
                             </div>`;
@@ -205,7 +208,7 @@ Object.assign(UI, {
                                     ${UI.itemSymbol(m.item.id, 'weapon_mod', 'klein')}
                                     <div class="min-w-0">
                                         <div class="text-yellow-300 font-bold truncate">${m.def.name} (x${m.item.count})</div>
-                                        <div class="text-[10px] text-green-400/80 truncate">${m.def.desc}</div>
+                                        <div class="text-[10px] text-green-400/80 truncate">${m.def.vatsAbility ? 'V.A.T.S.: ' + m.def.vatsAbility : m.def.desc}</div>
                                     </div>
                                 </div>
                                 <button type="button" class="action-button px-2.5 py-1 text-xs font-bold shrink-0" ${fullSlots ? 'disabled' : ''}

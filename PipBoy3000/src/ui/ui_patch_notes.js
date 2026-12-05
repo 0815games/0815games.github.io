@@ -33,6 +33,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.59',
+    datum: '2026-11-24',
+    title: 'V.A.T.S. 2.0 (Monster-Anatomien & Mod-Fähigkeiten) + fehlende Icons & Dungeon-Artworks',
+    punkte: [
+      'Alle 7 Waffen-Mod-Icons (`img/items/mod_*.png`) als hochauflösende Pip-Boy-Phosphor-Vektorgrafiken generiert sowie 3 neue Dungeon-Szenen-Artworks für Funkturm (`dungeon-tower.jpg`), Raider-Lager (`dungeon-raider.jpg`) und Verstrahlte Höhle (`dungeon-cave.jpg`) ergänzt.',
+      'V.A.T.S. 2.0 eingeführt (`VatsSystem`): Alle 19 Monster besitzen nun 4–5 individuelle Körperteile mit eigenen Trefferchancen (z. B. großer Schädel beim Supermutanten leichter zu treffen), Körperteil-Panzerung (Mirelurk-Panzer, Wachbot-Chassis) und Schwachstellen (Fusionskern, weicher Bauch, Gesichtsschlitze).',
+      'Jeder Waffen-Typ und jede Modifikation schaltet jetzt gezielte V.A.T.S.-Fähigkeiten frei: Zielfernrohr-Fokus, Panzerbrecher-Verschluss (AP), EMP-Überladung gegen Roboter, Gezahnte-Klinge-Blutung, Taktischer-Griff-Verkrüppelung, Stabilisierter Lauf und Magazin-Doppelschuss.'
+    ]
+  },
+  {
     version: '14.0.58',
     datum: '2026-11-24',
     title: '8 neue Monster mit Artworks, Waffen-Modding & Fahrender Karawanen-Händler',
