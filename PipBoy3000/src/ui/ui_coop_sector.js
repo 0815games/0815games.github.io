@@ -8,7 +8,7 @@ window.CoopSectorTravelUI = Object.freeze({
             typeof options.getState!=='function' || typeof options.isCurrent!=='function' || typeof options.uid!=='string' || !document.body)
             throw new Error('Sektorwechselanzeige nicht bereit.');
         const generation=guard.generation(), root=document.createElement('section');
-        root.className='coop-sector-lab'; root.setAttribute('role','region');root.setAttribute('aria-label','Gemeinsamer Sektorwechsel');
+        root.className='coop-sector-lab'; root.dataset.coopInteractive='1'; root.setAttribute('role','region');root.setAttribute('aria-label','Gemeinsamer Sektorwechsel');
         const title=document.createElement('strong');title.textContent='GEMEINSAMER SEKTORWECHSEL';root.appendChild(title);
         const message=document.createElement('p');message.setAttribute('role','status');message.setAttribute('aria-live','polite');root.appendChild(message);
         const actions=document.createElement('div');root.appendChild(actions);document.body.appendChild(root);
@@ -16,7 +16,7 @@ window.CoopSectorTravelUI = Object.freeze({
         const pollMs=options.pollIntervalMs===undefined?1500:options.pollIntervalMs;
         if(!Number.isInteger(pollMs)||pollMs<1000||pollMs>10000){root.remove();throw Error('Sektorintervall ungültig.');}
         const valid=()=>!closed && guard.isBlocked() && guard.generation()===generation && options.isCurrent()===true;
-        const button=(text,callback)=>{const b=document.createElement('button');b.type='button';b.textContent=text;
+        const button=(text,callback)=>{const b=document.createElement('button');b.type='button';b.className='action-button text-xs';b.textContent=text;
             callbacks.set(b,callback);b.addEventListener('click',()=>activate(b));actions.appendChild(b);return b;};
         const render=()=>{
             callbacks.clear();directions.clear();actions.replaceChildren();if(!valid()){message.textContent='Sektorverbindung nicht verfügbar.';return;}

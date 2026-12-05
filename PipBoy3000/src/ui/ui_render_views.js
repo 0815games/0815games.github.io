@@ -215,8 +215,8 @@ Object.assign(UI, {
         wrapper.appendChild(scrollContainer);
 
         const footer = document.createElement('div');
-        footer.className = "absolute bottom-0 left-0 w-full p-3 bg-black border-t-2 border-green-900 z-50 shadow-[0_-5px_15px_rgba(0,0,0,0.9)]";
-        footer.innerHTML = `<button class="action-button w-full border-2 border-green-600 text-green-500 py-3 font-bold text-xl uppercase" onclick="UI.switchView('map')">ZURÜCK</button>`;
+        footer.className = "absolute bottom-0 left-0 w-full p-4 bg-black border-t border-green-900 z-50 shadow-[0_-5px_15px_rgba(0,0,0,0.9)]";
+        footer.innerHTML = `<button type="button" class="action-button w-full shrink-0" onclick="UI.switchView('map')">ZURÜCK</button>`;
         wrapper.appendChild(footer);
 
         view.appendChild(wrapper);

@@ -8,7 +8,7 @@ import {createGuestSlotJournalStore} from './multiplayer/guest-slot-journal.mjs'
 import {createTeamWorldRuntime} from './multiplayer/team-world-runtime.mjs';
 import {createTeamWalkRuntime} from './multiplayer/team-walk-runtime.mjs';
 import {createTeamWalkOnly} from './multiplayer/team-walk-only.mjs';
-import {createTeamWalkInput, createWalkJoystickStopper} from './multiplayer/team-walk-input.mjs';
+import {createWalkJoystickStopper} from './multiplayer/team-walk-input.mjs';
 import {createAuthorityPositionClient} from './multiplayer/team-authority-position-client.mjs';
 import {createTeamPositionTracker} from './multiplayer/team-position-client.mjs';
 import {createAuthoritySectorClient} from './multiplayer/team-authority-sector-client.mjs';
@@ -72,6 +72,96 @@ function buildLootPolicy() {
     }
 }
 
+function createCoopInputController({window, run, stopExistingInput, canRelease, clock = Date.now, minStepMs = 150}) {
+    const blockedEvents = ['keydown', 'keyup', 'keypress', 'click', 'dblclick', 'pointerdown', 'pointerup',
+        'mousedown', 'mouseup', 'submit', 'contextmenu'];
+    const directions = Object.freeze({
+        ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+        w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
+    });
+    let phase = 'new';
+    let lastStep = null;
+
+    const isAllowedTarget = target => {
+        if (!target || typeof target.closest !== 'function') return false;
+        if (target.closest('[data-coop-interactive], .coop-sector-lab, #coop-hud, #coop-combat-overlay, #pip-system-dialog')) {
+            return true;
+        }
+        return false;
+    };
+
+    const isMapCanvasTarget = target => {
+        if (!target || typeof target.closest !== 'function') return false;
+        if (target.closest('button, a, input, select, textarea, #val-sector-display, #nav-pfeil, #btn-camp-overlay')) return false;
+        return Boolean(target.closest('#game-canvas, #map-view'));
+    };
+
+    const step = direction => {
+        if (!direction || run.getPhase() !== 'active') return;
+        const now = clock();
+        if (Number.isFinite(now) && lastStep !== null && now - lastStep < minStepMs) return;
+        if (Number.isFinite(now)) lastStep = now;
+        try {
+            run.move(...direction);
+        } catch { /* ignore move block */ }
+    };
+
+    const intercept = e => {
+        if (phase !== 'active') return;
+        const target = e.target;
+        if (isAllowedTarget(target)) return;
+
+        if (e.type === 'keydown') {
+            if (target && typeof target.closest === 'function' && target.closest('input, textarea, select')) return;
+            if (!e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                const k = typeof e.key === 'string' && e.key.length === 1 ? e.key.toLowerCase() : e.key;
+                if (Object.hasOwn(directions, k) && window.Game?.state?.view === 'map') {
+                    if (e.cancelable) e.preventDefault();
+                    e.stopImmediatePropagation();
+                    step(directions[k]);
+                    return;
+                }
+            }
+            if (window.Game?.state?.view === 'map') {
+                if (e.cancelable) e.preventDefault();
+                e.stopImmediatePropagation();
+            }
+            return;
+        }
+
+        // Canvas/Touch-Joystick auf der Karte zulassen (UI.handleTouchStart routet an CoopSession.move),
+        // aber alle Einzelspieler-Buttons/Header/Nav außerhalb von Koop-Overlays blockieren.
+        if (window.Game?.state?.view === 'map' && isMapCanvasTarget(target)) {
+            return;
+        }
+        if (e.cancelable) e.preventDefault();
+        e.stopImmediatePropagation();
+    };
+
+    return Object.freeze({
+        getPhase: () => phase,
+        start() {
+            if (phase !== 'new') return;
+            const stopped = stopExistingInput();
+            if (stopped && typeof stopped.then === 'function') Promise.resolve(stopped).catch(() => {});
+            for (const name of blockedEvents) {
+                window.addEventListener(name, intercept, {capture: true, passive: false});
+            }
+            phase = 'active';
+        },
+        release({force = false} = {}) {
+            if (phase === 'closed') return;
+            if (!force && typeof canRelease === 'function' && canRelease() !== true) {
+                throw new Error('Eingabefreigabe nicht bestätigt.');
+            }
+            for (const name of blockedEvents) {
+                window.removeEventListener(name, intercept, {capture: true});
+            }
+            phase = 'closed';
+        },
+    });
+}
+
 function renderCoopHud(sessionState, actions) {
     let hud = document.getElementById('coop-hud');
     if (!sessionState || !['waiting-guest', 'joining', 'active', 'combat', 'error', 'recovering'].includes(sessionState.phase)) {
@@ -105,9 +195,11 @@ function renderCoopHud(sessionState, actions) {
     const statusBadge = document.createElement('span');
     statusBadge.className = 'text-green-400';
     const pos = sessionState.partnerPos;
+    const curSec = window.Game?.state?.sector;
+    const secLabel = curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) ? `S[${curSec.x},${curSec.y}] ` : '';
     statusBadge.textContent = pos && Number.isInteger(pos.x) && Number.isInteger(pos.y)
-        ? `PARTNER [${pos.x},${pos.y}]`
-        : (sessionState.phase === 'combat' ? 'IM KAMPF' : 'BEREIT');
+        ? `${secLabel}PARTNER [${pos.x},${pos.y}]`
+        : (sessionState.phase === 'combat' ? `${secLabel}IM KAMPF` : `${secLabel}VERBUNDEN`);
     header.appendChild(statusBadge);
     hud.appendChild(header);
 
@@ -122,6 +214,25 @@ function renderCoopHud(sessionState, actions) {
     row.className = 'flex flex-wrap gap-2 items-center';
 
     if (sessionState.phase === 'active') {
+        if (window.Game?.state?.view === 'map' && typeof actions.move === 'function') {
+            const dpad = document.createElement('div');
+            dpad.className = 'flex items-center gap-1';
+            for (const [label, dx, dy, titleText] of [
+                ['◄', -1, 0, 'Links'],
+                ['▲', 0, -1, 'Hoch'],
+                ['▼', 0, 1, 'Runter'],
+                ['►', 1, 0, 'Rechts'],
+            ]) {
+                const stepBtn = document.createElement('button');
+                stepBtn.type = 'button';
+                stepBtn.className = 'action-button text-xs px-2 py-1';
+                stepBtn.textContent = label;
+                stepBtn.setAttribute('aria-label', titleText);
+                stepBtn.onclick = () => actions.move(dx, dy);
+                dpad.appendChild(stepBtn);
+            }
+            row.appendChild(dpad);
+        }
         if (sessionState.role === 'host') {
             const fightBtn = document.createElement('button');
             fightBtn.type = 'button';
@@ -176,12 +287,14 @@ function renderCoopHud(sessionState, actions) {
     let waitTimer = null;
     let combatPollTimer = null;
     let sectorPollTimer = null;
+    let movePulseTimer = null;
     let activeCombat = null;
     let recoveryPromise = null;
     let busy = false;
 
     const notifyUi = () => {
         renderCoopHud(state, {
+            move: (dx, dy) => api.move(dx, dy),
             startCombat: () => api.startCombat().catch(err => {
                 state.lastError = err?.message || 'Kampfstart fehlgeschlagen.';
                 notifyUi();
@@ -229,16 +342,22 @@ function renderCoopHud(sessionState, actions) {
         if (waitTimer) { clearInterval(waitTimer); waitTimer = null; }
         if (combatPollTimer) { clearInterval(combatPollTimer); combatPollTimer = null; }
         if (sectorPollTimer) { clearInterval(sectorPollTimer); sectorPollTimer = null; }
+        if (movePulseTimer) { clearTimeout(movePulseTimer); movePulseTimer = null; }
     };
 
-    const releaseAllGuards = () => {
+    const releaseAllGuards = ({force = false} = {}) => {
         if (activeRuntime?.hostSaveToken && window.CoopSaveGuard?.isLocked()) {
             try { window.CoopSaveGuard.unlock(activeRuntime.hostSaveToken); } catch { /* ignore */ }
         }
         if (activeRuntime?.walkInput) {
-            try { activeRuntime.walkInput.release(); } catch { /* ignore */ }
+            try { activeRuntime.walkInput.release({force}); } catch {
+                if (force) {
+                    try { activeRuntime.walkInput.release({force: true}); } catch { /* ignore */ }
+                }
+            }
         }
         if (activeRuntime?.actionProof && window.CoopWalkActionGuard?.isBlocked()) {
+            try { activeRuntime.actionProof.release?.(); } catch { /* ignore */ }
             try { window.CoopWalkActionGuard.release(activeRuntime.actionProof); } catch { /* ignore */ }
         }
     };
@@ -248,9 +367,11 @@ function renderCoopHud(sessionState, actions) {
         if (!game?.state?.sector || !Array.isArray(game.state.currentMap)) return;
         const key = `${game.state.sector.x},${game.state.sector.y}`;
         if (!game.worldData) game.worldData = {};
+        const fallbackBiome = window.WorldGen?.getSectorBiome?.(game.state.sector.x, game.state.sector.y) || 'wasteland';
         if (!game.worldData[key] || !Array.isArray(game.worldData[key].layout)) {
-            const biome = window.WorldGen?.getSectorBiome?.(game.state.sector.x, game.state.sector.y) || 'wasteland';
-            game.worldData[key] = {layout: JSON.parse(JSON.stringify(game.state.currentMap)), biome};
+            game.worldData[key] = {layout: JSON.parse(JSON.stringify(game.state.currentMap)), biome: fallbackBiome};
+        } else if (!game.worldData[key].biome) {
+            game.worldData[key].biome = fallbackBiome;
         }
     };
 
@@ -275,11 +396,17 @@ function renderCoopHud(sessionState, actions) {
         const game = window.Game;
         if (!game?.state || game.state.isGameOver) throw new Error('Kein aktiver Charakter.');
         if (game.state.dungeonLevel) throw new Error('Im Dungeon nicht möglich – bitte zuerst den Dungeon verlassen.');
-        if (game.state.view !== 'map') {
-            await window.UI.switchView('map');
+        if (game.state.view !== 'map' || (typeof document !== 'undefined' && !document.getElementById('game-canvas'))) {
+            if (typeof window.UI?.switchView === 'function') {
+                await window.UI.switchView('map');
+            } else {
+                game.state.view = 'map';
+            }
         }
         if (typeof window.UI?.stopJoystick === 'function') window.UI.stopJoystick();
-        if (typeof window.Network?.sendHeartbeat === 'function') await window.Network.sendHeartbeat();
+        if (typeof window.Network?.sendHeartbeat === 'function') {
+            window.Network.sendHeartbeat().catch(() => {});
+        }
         await clock.sync();
 
         const http = createHttp({commitAsRelease: true});
@@ -328,6 +455,22 @@ function renderCoopHud(sessionState, actions) {
         // `CoopSaveGuard` gesperrt.
         const isProtected = () => window.CoopSaveGuard.isLocked() && window.CoopWalkActionGuard.isBlocked();
 
+        // Sektor-Publish nur bei Änderung oder spätestens alle 8 s wiederholen (SECTOR_TTL_MS = 25 s),
+        // damit schnelle Schrittfolgen nicht jedes Mal 2500 Zellen erneut hochladen.
+        let lastPublishedSig = null;
+        let lastPublishedAt = 0;
+        const cachedPublishSector = async input => {
+            const sig = `${input.teamId}|${input.seed}|${input.sectorX},${input.sectorY}|${input.biome}|${input.map}`;
+            const nowMs = Date.now();
+            if (sig === lastPublishedSig && nowMs - lastPublishedAt < 8000) {
+                return {teamId: input.teamId, sequence: input.sequence};
+            }
+            const res = await http.publishSector(input);
+            lastPublishedSig = sig;
+            lastPublishedAt = nowMs;
+            return res;
+        };
+
         const sectorClient = createAuthoritySectorClient({
             teamId,
             until,
@@ -335,7 +478,7 @@ function renderCoopHud(sessionState, actions) {
             getWorldData: () => game.worldData,
             isCurrent,
             nextSequence: http.reservePosition,
-            publishSector: http.publishSector,
+            publishSector: cachedPublishSector,
             readSector: http.readSector,
             clock: () => clock.now(),
         });
@@ -354,6 +497,24 @@ function renderCoopHud(sessionState, actions) {
             if (typeof game.renderStaticMap === 'function') game.renderStaticMap();
             if (typeof game.draw === 'function') game.draw();
             if (typeof window.UI?.update === 'function') window.UI.update();
+        };
+
+        const loadTargetWithRetry = async () => {
+            let lastErr = null;
+            for (let attempt = 0; attempt < 12; attempt++) {
+                if (!isCurrent() || state.phase !== 'active') break;
+                try {
+                    return await targetClient.load();
+                } catch (err) {
+                    lastErr = err;
+                    if (attempt < 11 && /Zielkartendatensatz|ungültig|fehlt/i.test(err?.message || '')) {
+                        await new Promise(r => setTimeout(r, 350));
+                        continue;
+                    }
+                    throw err;
+                }
+            }
+            throw lastErr || new Error('Zielkarte des Gastgebers nicht verfügbar.');
         };
 
         const runSectorHandoff = async () => {
@@ -379,19 +540,37 @@ function renderCoopHud(sessionState, actions) {
                                 await targetClient.publish(p);
                                 return p;
                             })()
-                            : await targetClient.load();
+                            : await loadTargetWithRetry();
                         return adapter.prepare(prop, prepared);
                     },
                     fingerprint: target => fingerprintTeamTarget(target),
                     installTarget: async target => {
                         adapter.install(target);
-                        if (role === 'host') await sectorClient.publish(until, teamId);
+                        if (role === 'host') {
+                            lastPublishedSig = null;
+                            await sectorClient.publish(until, teamId);
+                        }
                     },
                     getTarget: () => adapter.getTarget(),
                 });
-                await handoff.prepare();
+                const prep = await handoff.prepare();
+                // Warten bis der Partner ebenfalls `ready` gemeldet hat, bevor `install()` den
+                // gegenseitigen Ready-Nachweis in RTDB prüft.
+                for (let i = 0; i < 32; i++) {
+                    if (!isCurrent() || state.phase !== 'active') break;
+                    const peerReady = await readyClient.readOther().catch(() => null);
+                    if (peerReady && peerReady.id === prep.id && peerReady.mapDigest === prep.mapDigest &&
+                        ['ready', 'installed'].includes(peerReady.status)) {
+                        break;
+                    }
+                    await new Promise(r => setTimeout(r, 250));
+                }
                 await handoff.install();
-                await handoff.confirmPeer();
+                for (let i = 0; i < 16; i++) {
+                    if (await handoff.confirmPeer()) break;
+                    if (!isCurrent() || state.phase !== 'active') break;
+                    await new Promise(r => setTimeout(r, 250));
+                }
                 window.UI?.log?.(`Trupp wechselte in Sektor [${game.state.sector.x},${game.state.sector.y}].`, 'text-blue-400');
             } catch (err) {
                 state.lastError = err?.message || 'Sektorwechsel abgebrochen.';
@@ -413,7 +592,7 @@ function renderCoopHud(sessionState, actions) {
             Promise.resolve().then(async () => {
                 const proposal = await travelClient.request(toX, toY);
                 window.UI?.log?.('Sektorwechsel vorgeschlagen – warte auf Zustimmung des Partners …', 'text-yellow-400');
-                for (let i = 0; i < 20; i++) {
+                for (let i = 0; i < 50; i++) {
                     if (state.phase !== 'active') break;
                     const latest = await travelClient.read();
                     if (latest?.id === proposal.id && latest.status === 'accepted') {
@@ -425,7 +604,7 @@ function renderCoopHud(sessionState, actions) {
                         window.UI?.log?.('Partner hat den Sektorwechsel abgelehnt – ihr bleibt hier.', 'text-yellow-400');
                         break;
                     }
-                    await new Promise(r => setTimeout(r, 1000));
+                    await new Promise(r => setTimeout(r, 400));
                 }
             }).catch(err => {
                 window.UI?.log?.(err?.message || 'Sektorwechsel fehlgeschlagen.', 'text-red-400');
@@ -438,7 +617,7 @@ function renderCoopHud(sessionState, actions) {
         const loadInitialOrFreshSector = async (limit, group) => {
             if (initialSectorLoaded) return sectorClient.load(limit, group);
             let lastErr = null;
-            for (let attempt = 0; attempt < 15; attempt++) {
+            for (let attempt = 0; attempt < 30; attempt++) {
                 if (!isCurrent()) break;
                 try {
                     const loaded = await sectorClient.load(limit, group);
@@ -446,7 +625,7 @@ function renderCoopHud(sessionState, actions) {
                     return loaded;
                 } catch (err) {
                     lastErr = err;
-                    if (attempt < 14 && /Sektorstand|verfügbar|fehlt|404/i.test(err?.message || '')) {
+                    if (attempt < 29 && /Sektorstand|verfügbar|fehlt|404/i.test(err?.message || '')) {
                         await new Promise(r => setTimeout(r, 400));
                         continue;
                     }
@@ -488,7 +667,28 @@ function renderCoopHud(sessionState, actions) {
                 redraw();
             },
             intervalMs: 2500,
+            pulseTimeoutMs: 20000,
         });
+
+        let lastPulseAt = 0;
+        const scheduleMovePulse = () => {
+            const nowMs = Date.now();
+            if (nowMs - lastPulseAt >= 350) {
+                lastPulseAt = nowMs;
+                if (movePulseTimer) { clearTimeout(movePulseTimer); movePulseTimer = null; }
+                worldRuntime.pulse().catch(() => {});
+                return;
+            }
+            if (!movePulseTimer) {
+                movePulseTimer = setTimeout(() => {
+                    movePulseTimer = null;
+                    if (state.phase === 'active' && activeRuntime?.worldRuntime === worldRuntime) {
+                        lastPulseAt = Date.now();
+                        worldRuntime.pulse().catch(() => {});
+                    }
+                }, Math.max(50, 350 - (nowMs - lastPulseAt)));
+            }
+        };
 
         walkRuntime = createTeamWalkRuntime({
             runtime: worldRuntime,
@@ -506,7 +706,7 @@ function renderCoopHud(sessionState, actions) {
                         }
                     }
                     if (tracker && sectorX === game.state?.sector?.x && sectorY === game.state?.sector?.y) {
-                        worldRuntime.pulse().catch(() => {});
+                        scheduleMovePulse();
                     }
                 },
                 onBoundary: proposeBoundary,
@@ -518,34 +718,10 @@ function renderCoopHud(sessionState, actions) {
         });
 
         let sectorTravelUi = null;
-        let lastTapAt = 0;
-        const interactiveSectorUI = {
-            handleInput(e) {
-                if (sectorTravelUi && typeof sectorTravelUi.handleInput === 'function' && sectorTravelUi.handleInput(e) === true) {
-                    return true;
-                }
-                if (!e) return false;
-                const isTap = e.type === 'click' || (e.type === 'pointerdown' && e.pointerType === 'touch');
-                if (!isTap) return false;
-                const target = e.target;
-                const btn = target && typeof target.closest === 'function' ? target.closest('button') : null;
-                if (!btn || btn.disabled || !btn.closest('[data-coop-interactive]')) return false;
-                const t = Date.now();
-                if (e.type === 'click' && t - lastTapAt < 120) return true;
-                if (e.type === 'pointerdown') lastTapAt = t;
-                if (typeof btn.onclick === 'function') {
-                    btn.onclick(e);
-                    return true;
-                }
-                return false;
-            }
-        };
-
-        walkInput = createTeamWalkInput({
+        walkInput = createCoopInputController({
             window,
             run: walkRuntime,
             stopExistingInput: createWalkJoystickStopper(window.UI),
-            sectorUI: interactiveSectorUI,
             clock: () => clock.now(),
             canRelease: () => ['closed', 'failed'].includes(walkRuntime.getPhase()) && !window.CoopInputGuard.isLocked() && !window.CoopSaveGuard.isLocked(),
         });
@@ -650,6 +826,12 @@ function renderCoopHud(sessionState, actions) {
             if (!['active', 'combat'].includes(state.phase) || checkingCombat) return;
             checkingCombat = true;
             try {
+                if (activeRuntime?.worldRuntime?.getPhase?.() === 'failed') {
+                    const reason = activeRuntime.worldRuntime.getFailure?.()?.message || 'Truppverbindung beendet.';
+                    checkingCombat = false;
+                    await api.leave({reason});
+                    return;
+                }
                 if (activeRuntime?.getTracker?.()) {
                     const vis = activeRuntime.getTracker().getVisible();
                     if (!sameJson(vis, state.partnerPos)) {
@@ -658,7 +840,16 @@ function renderCoopHud(sessionState, actions) {
                         notifyUi();
                     }
                 }
-                const battle = await http.readLabCombat(teamId).catch(() => null);
+                let battle = null;
+                try {
+                    battle = await http.readLabCombat(teamId);
+                } catch (err) {
+                    if (/Trupp nicht aktiv|nicht gefunden/i.test(err?.message || '') && !/Kein Kampf gefunden/i.test(err?.message || '')) {
+                        checkingCombat = false;
+                        await api.leave({reason: 'Partner hat den Trupp verlassen.'});
+                        return;
+                    }
+                }
                 if (!battle) return;
                 if (battle.status === 'active' && !activeCombat) {
                     await openSharedCombat({existing: true});
@@ -808,7 +999,7 @@ function renderCoopHud(sessionState, actions) {
                     teamId: created.id,
                     partnerUid: guestUid,
                     partnerName: guestName || 'Freund',
-                    until: Date.now() + 90000,
+                    until: created.until || (Date.now() + 90000),
                     partnerPos: null,
                     lastError: null,
                 };
@@ -836,6 +1027,18 @@ function renderCoopHud(sessionState, actions) {
                 busy = false;
             }
         },
+        async resumeAsHost(team) {
+            if (busy || state.phase !== 'idle') throw new Error('Es läuft bereits ein Truppvorgang.');
+            if (!team || !HEX_ID.test(team.id || '') || team.state !== 'active') throw new Error('Trupp nicht aktiv.');
+            busy = true;
+            try {
+                await clock.sync();
+                await launchActiveWalk({role: 'host', team});
+                return team;
+            } finally {
+                busy = false;
+            }
+        },
         async joinAsGuest(team) {
             if (busy || state.phase !== 'idle') throw new Error('Es läuft bereits ein Truppvorgang.');
             if (!team || !HEX_ID.test(team.id || '')) throw new Error('Trupp-Einladung ungültig.');
@@ -846,15 +1049,48 @@ function renderCoopHud(sessionState, actions) {
                 if (!game?.state || game.state.isGameOver || game.state.dungeonLevel || !Number.isInteger(game.state.saveSlot)) {
                     throw new Error('Aktueller Spielstand kann keinem Trupp beitreten.');
                 }
-                if (typeof game.saveGame === 'function') game.saveGame(true);
-                if (typeof net.flushSavesForSlot === 'function') await net.flushSavesForSlot(game.state.saveSlot);
-                if (typeof net.sendHeartbeat === 'function') await net.sendHeartbeat();
+                // Laufende Autosaves vor dem Wechsel abschließen, um überlappende Cloud-Saves zu vermeiden.
+                if (typeof net.flushSavesForSlot === 'function') {
+                    await net.flushSavesForSlot(game.state.saveSlot).catch(() => {});
+                }
+                // Vor dem Cloud-Save in die Kartenansicht wechseln, damit der Digest
+                // von `game.state` in `acquireLabSlot` exakt zu `saves/$uid/$slot` passt.
+                if (game.state.view !== 'map') {
+                    if (typeof window.UI?.switchView === 'function') {
+                        await window.UI.switchView('map');
+                    } else {
+                        game.state.view = 'map';
+                    }
+                }
+                game.state.inDialog = false;
+                const saveAndFlush = async () => {
+                    if (typeof game.saveGame === 'function') game.saveGame(true);
+                    if (typeof net.flushSavesForSlot === 'function') await net.flushSavesForSlot(game.state.saveSlot);
+                };
+                try {
+                    await saveAndFlush();
+                } catch (err) {
+                    if (/Überlappende Cloud-Saves/i.test(err?.message || '')) {
+                        await saveAndFlush();
+                    } else {
+                        throw err;
+                    }
+                }
+                if (typeof net.sendHeartbeat === 'function') net.sendHeartbeat().catch(() => {});
                 await clock.sync();
                 if (net.db && typeof net.db.ref === 'function') {
                     const snap = await net.db.ref(`saves/${net.myId}/${game.state.saveSlot}`).once('value');
                     const cloudSave = snap && typeof snap.val === 'function' ? snap.val() : null;
                     if (cloudSave && cloudSave.playerName === game.state.playerName && Number(cloudSave.worldSeed) === Number(game.state.worldSeed)) {
                         game.state = JSON.parse(JSON.stringify(cloudSave));
+                        game.state.view = 'map';
+                        game.state.inDialog = false;
+                        const sk = game.state.sector ? `${game.state.sector.x},${game.state.sector.y}` : null;
+                        if (sk && Array.isArray(game.state.currentMap)) {
+                            if (!game.worldData) game.worldData = {};
+                            const biome = game.worldData[sk]?.biome || window.WorldGen?.getSectorBiome?.(game.state.sector.x, game.state.sector.y) || 'wasteland';
+                            game.worldData[sk] = {layout: JSON.parse(JSON.stringify(game.state.currentMap)), biome};
+                        }
                     }
                 }
 
@@ -867,6 +1103,13 @@ function renderCoopHud(sessionState, actions) {
                 const refreshed = (await http.findMyTeam())?.team || {...team, state: 'active'};
                 await launchActiveWalk({role: 'guest', team: refreshed});
                 return refreshed;
+            } catch (err) {
+                const msg = err?.message || 'Truppbeitritt fehlgeschlagen.';
+                window.UI?.log?.(msg, 'text-red-400');
+                if (window.Game?.state?.view !== 'friends' && typeof window.PipDialog?.alert === 'function') {
+                    window.PipDialog.alert({titel: 'KOOP-BEITRITT FEHLGESCHLAGEN', text: msg}).catch(() => {});
+                }
+                throw err;
             } finally {
                 busy = false;
             }
@@ -875,13 +1118,20 @@ function renderCoopHud(sessionState, actions) {
             if (state.phase !== 'active' || state.role !== 'host') return;
             return openSharedCombat({existing: false});
         },
-        async leave() {
+        async leave(explicitTeamIdOrOptions) {
             if (busy) return;
             busy = true;
             clearTimers();
+            const opts = typeof explicitTeamIdOrOptions === 'string'
+                ? {teamId: explicitTeamIdOrOptions}
+                : (explicitTeamIdOrOptions || {});
             const prev = activeRuntime;
-            const prevTeamId = state.teamId;
+            let targetTeamId = state.teamId || opts.teamId || null;
             try {
+                if (!targetTeamId && window.Network?.active) {
+                    const found = await createHttp().findMyTeam().catch(() => null);
+                    targetTeamId = found?.team?.id || null;
+                }
                 if (activeCombat) {
                     try { await settleActiveCombat(); } catch { /* ignore */ }
                     try { activeCombat?.stop?.(); } catch { /* ignore */ }
@@ -891,22 +1141,41 @@ function renderCoopHud(sessionState, actions) {
                     prev.walking = false;
                     try { prev.getSectorTravelUi?.()?.close?.(); } catch { /* ignore */ }
                     if (prev.walkRuntime && ['active', 'failed'].includes(prev.walkRuntime.getPhase())) {
-                        if (prev.walkRuntime.getPhase() === 'failed' && prev.role === 'guest') {
-                            await prev.walkRuntime.recover();
-                        } else {
-                            await prev.walkRuntime.stop();
+                        try {
+                            if (prev.walkRuntime.getPhase() === 'failed' && prev.role === 'guest') {
+                                await prev.walkRuntime.recover();
+                            } else {
+                                await prev.walkRuntime.stop();
+                            }
+                        } catch {
+                            if (prev.role === 'guest') {
+                                try {
+                                    if (prev.walkRuntime.getPhase() === 'failed') {
+                                        await prev.walkRuntime.recover();
+                                    } else if (prev.guestRuntime?.transition?.phase === 'failed') {
+                                        await prev.guestRuntime.transition.recover();
+                                    }
+                                } catch { /* fallback below */ }
+                            }
                         }
                     }
-                    releaseAllGuards();
+                    if (prev.role === 'guest' && window.CoopSaveGuard?.isLocked()) {
+                        await api.recoverIfNeeded().catch(() => {});
+                    }
                 }
-                if (prevTeamId && window.Network?.active) {
+                if (targetTeamId && window.Network?.active) {
                     await createHttp({commitAsRelease: true}).send({
                         operationId: randomHex(),
                         action: 'leave',
-                        input: {id: prevTeamId},
+                        input: {id: targetTeamId},
                     }).catch(() => {});
                 }
             } finally {
+                if (prev) {
+                    prev.walking = false;
+                    const canForce = prev.role === 'host' || !window.CoopSaveGuard?.isLocked();
+                    releaseAllGuards({force: canForce});
+                }
                 activeRuntime = null;
                 normalizeStateAfterLeave();
                 state = {
@@ -921,6 +1190,9 @@ function renderCoopHud(sessionState, actions) {
                 };
                 busy = false;
                 notifyUi();
+                if (opts.reason) {
+                    window.UI?.log?.(opts.reason, 'text-yellow-400');
+                }
                 if (typeof window.Game?.renderStaticMap === 'function') window.Game.renderStaticMap();
                 if (typeof window.Game?.draw === 'function') window.Game.draw();
                 if (typeof window.UI?.update === 'function') window.UI.update();

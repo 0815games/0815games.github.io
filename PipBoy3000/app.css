@@ -429,6 +429,9 @@
 .ml-\[25\%\] {
     margin-left: 25%
 }
+.ml-auto {
+    margin-left: auto
+}
 .mr-1 {
     margin-right: 0.25rem
 }
@@ -1211,6 +1214,9 @@
 .border-red-500\/50 {
     border-color: rgb(239 68 68 / 0.5)
 }
+.border-red-500\/70 {
+    border-color: rgb(239 68 68 / 0.7)
+}
 .border-red-600 {
     --tw-border-opacity: 1;
     border-color: rgb(220 38 38 / var(--tw-border-opacity, 1))
@@ -1709,9 +1715,6 @@
 }
 .pb-24 {
     padding-bottom: 6rem
-}
-.pb-3 {
-    padding-bottom: 0.75rem
 }
 .pb-4 {
     padding-bottom: 1rem

@@ -418,10 +418,13 @@ Object.assign(UI, {
         }
 
         if (Game.state.view === 'map') {
-            if(['w', 'ArrowUp'].includes(e.key)) Game.move(0, -1);
-            else if(['s', 'ArrowDown'].includes(e.key)) Game.move(0, 1);
-            else if(['a', 'ArrowLeft'].includes(e.key)) Game.move(-1, 0);
-            else if(['d', 'ArrowRight'].includes(e.key)) Game.move(1, 0);
+            const coopWalking = window.CoopSession && typeof window.CoopSession.isWalking === 'function' && window.CoopSession.isWalking();
+            const moveFn = coopWalking ? (dx, dy) => window.CoopSession.move(dx, dy) : (dx, dy) => Game.move(dx, dy);
+            if(['w', 'ArrowUp'].includes(e.key)) moveFn(0, -1);
+            else if(['s', 'ArrowDown'].includes(e.key)) moveFn(0, 1);
+            else if(['a', 'ArrowLeft'].includes(e.key)) moveFn(-1, 0);
+            else if(['d', 'ArrowRight'].includes(e.key)) moveFn(1, 0);
+            if (coopWalking) return;
             
             const k = e.key.toLowerCase();
             if(k === 'i') this.switchView('inventory');
@@ -434,7 +437,7 @@ Object.assign(UI, {
     // --- TOUCH JOYSTICK ---
     handleTouchStart: function(e) {
         if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
-        if(e.target.tagName === 'BUTTON' || e.target.closest('button') || e.target.closest('.no-joystick') || e.target.closest('#val-sector-display')) return;
+        if(e.target.tagName === 'BUTTON' || e.target.closest('button') || e.target.closest('.no-joystick') || e.target.closest('#val-sector-display') || e.target.closest('[data-coop-interactive]') || e.target.closest('.coop-sector-lab')) return;
         if(!Game.state || Game.state.view !== 'map' || Game.state.inDialog || this.touchState.active) return;
         const touch = e.changedTouches[0];
         Object.assign(this.touchState, {
@@ -506,7 +509,11 @@ Object.assign(UI, {
         if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
         const d = this.touchState.moveDir;
         if(d.x !== 0 || d.y !== 0) {
-            Game.move(d.x, d.y);
+            if (window.CoopSession && typeof window.CoopSession.isWalking === 'function' && window.CoopSession.isWalking()) {
+                window.CoopSession.move(d.x, d.y);
+            } else {
+                Game.move(d.x, d.y);
+            }
         }
     },
 

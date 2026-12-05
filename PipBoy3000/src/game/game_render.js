@@ -676,6 +676,30 @@ Object.assign(Game, {
             Navigation.zeichneSpielerPfeil(ctx, navPx, navPy);
         }
 
+        // Koop-Partner auch nachts als Peilpunkt auf der gemeinsamen Karte sichtbar halten
+        if (darkness > 0 && window.CoopSession && typeof window.CoopSession.getPartnerPosition === 'function') {
+            const partner = window.CoopSession.getPartnerPosition();
+            if (partner && Number.isInteger(partner.x) && Number.isInteger(partner.y)) {
+                const spx = (partner.x * this.TILE + this.TILE / 2) - this.camera.x;
+                const spy = (partner.y * this.TILE + this.TILE / 2) - this.camera.y;
+                if (spx >= -20 && spx <= viewW + 20 && spy >= -20 && spy <= viewH + 20) {
+                    ctx.save();
+                    ctx.fillStyle = '#00ffff';
+                    ctx.shadowColor = '#00ffff';
+                    ctx.shadowBlur = 12;
+                    ctx.beginPath();
+                    ctx.arc(spx, spy, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                    ctx.font = 'bold 11px VT323, monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#a5f3fc';
+                    ctx.fillText(partner.name || 'PARTNER', spx, spy - 11);
+                    ctx.restore();
+                }
+            }
+        }
+
         ctx.fillStyle = "rgba(0, 255, 0, 0.02)"; 
         for(let i=0; i<viewH; i+=4) { ctx.fillRect(0, i, viewW, 1); }
 

@@ -358,3 +358,201 @@ test('CoopSession (app.js) führt Host & Gast direkt über RTDB von Truppstart b
         guest.dom.window.close();
     }
 });
+
+test('CoopSession: Beitritt aus Freunde-Menü, Partner-Anzeige, Sektorwechsel, Host-Leave-Recovery & Reload-Leave', async () => {
+    const now = 1700000000000;
+    const hostSave = makePlayerSave({name: 'Bob', seed: 202, sector: {x: 4, y: 5}, x: 49, y: 25});
+    const guestSave = makePlayerSave({name: 'Alice', seed: 101, sector: {x: 1, y: 2}, x: 10, y: 12});
+    guestSave.view = 'friends';
+
+    const [a, b] = ['bob', 'alice'].sort();
+    const root = {
+        sessions: {bob: {id: 'bobS'}, alice: {id: 'aliceS'}},
+        players: {
+            bob: {_session: 'bobS', lastSeen: now, name: 'Bob', sector: {x: 4, y: 5}},
+            alice: {_session: 'aliceS', lastSeen: now, name: 'Alice', sector: {x: 1, y: 2}},
+        },
+        experimentalFriendPairs: {[a]: {[b]: {status: 'accepted', sender: 'bob'}}},
+        saves: {
+            bob: {'0': clone(hostSave)},
+            alice: {'0': clone(guestSave)},
+        },
+    };
+    const {db} = createScopedRtdbMock(root, () => now);
+
+    const setupClient = (uid, sessionId, token, initialSave) => {
+        const loaded = loadBundle(bundle);
+        const w = loaded.window;
+        const realUint8 = Uint8Array;
+        const origArrayBuffer = w.ArrayBuffer;
+        const origUint8 = w.Uint8Array;
+        Object.defineProperty(w, 'crypto', {
+            configurable: true,
+            value: {
+                getRandomValues: arr => webcrypto.getRandomValues(arr),
+                subtle: {
+                    async digest(algo, data) {
+                        const buf = await webcrypto.subtle.digest(algo, data);
+                        const out = new origArrayBuffer(buf.byteLength);
+                        new origUint8(out).set(new realUint8(buf));
+                        return out;
+                    }
+                }
+            }
+        });
+        w.TextEncoder = TextEncoder;
+        w.TextDecoder = TextDecoder;
+        const rawIdb = new IDBFactory();
+        w.indexedDB = {
+            open(name, ver) {
+                const realReq = rawIdb.open(name, ver);
+                const wrapStore = store => ({
+                    get(k) {
+                        const gr = store.get(k);
+                        const out = {result: undefined};
+                        gr.onsuccess = () => { out.result = gr.result === undefined ? undefined : w.JSON.parse(JSON.stringify(gr.result)); out.onsuccess?.({target: out}); };
+                        gr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                    put(v, k) {
+                        const pr = k === undefined ? store.put(JSON.parse(JSON.stringify(v))) : store.put(JSON.parse(JSON.stringify(v)), k);
+                        const out = {};
+                        pr.onsuccess = e => out.onsuccess?.(e);
+                        pr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                    delete(k) {
+                        const dr = store.delete(k);
+                        const out = {};
+                        dr.onsuccess = e => out.onsuccess?.(e);
+                        dr.onerror = e => out.onerror?.(e);
+                        return out;
+                    }
+                });
+                const wrapDb = idb => ({
+                    objectStoreNames: idb.objectStoreNames,
+                    createObjectStore: (...a) => idb.createObjectStore(...a),
+                    transaction(s, m) {
+                        const tx = idb.transaction(s, m);
+                        return {
+                            objectStore: n => wrapStore(tx.objectStore(n)),
+                            set oncomplete(fn) { tx.oncomplete = fn; },
+                            set onerror(fn) { tx.onerror = fn; },
+                            set onabort(fn) { tx.onabort = fn; },
+                            get error() { return tx.error; },
+                        };
+                    },
+                    close: () => idb.close(),
+                });
+                const proxy = {set onupgradeneeded(fn) { realReq.onupgradeneeded = e => fn({target: {result: wrapDb(e.target.result)}}); }};
+                Object.defineProperty(proxy, 'onsuccess', {set(fn) { realReq.onsuccess = e => fn({target: {result: wrapDb(e.target.result)}}); }});
+                Object.defineProperty(proxy, 'onerror', {set(fn) { realReq.onerror = fn; }});
+                Object.defineProperty(proxy, 'result', {get() { return wrapDb(realReq.result); }});
+                return proxy;
+            }
+        };
+        const hostMap = map();
+        w.Game.MAP_W = 50; w.Game.MAP_H = 50; w.Game.WORLD_W = 10; w.Game.WORLD_H = 10;
+        w.Game.state = clone(initialSave);
+        w.Game.state.currentMap = clone(hostMap);
+        w.Game.saveGame = () => {
+            const prune = v => {
+                if (v === null || v === undefined) return undefined;
+                if (Array.isArray(v)) { const out = v.map(prune).filter(x => x !== undefined); return out.length ? out : undefined; }
+                if (typeof v === 'object') { const out = {}; for (const [k, val] of Object.entries(v)) { const p = prune(val); if (p !== undefined) out[k] = p; } return Object.keys(out).length ? out : undefined; }
+                return v;
+            };
+            root.saves[uid]['0'] = prune(JSON.parse(JSON.stringify(w.Game.state)));
+        };
+        w.Game.worldData = {[`${initialSave.sector.x},${initialSave.sector.y}`]: {layout: clone(hostMap), biome: 'wasteland'}};
+        w.Game.renderStaticMap = () => {};
+        w.Game.draw = () => {};
+        w.UI.update = () => {};
+        w.UI.switchView = async v => { w.Game.state.view = v; };
+        w.UI.stopJoystick = () => {};
+        w.UI.log = () => {};
+        w.WorldGen.setSeed = seed => { w.Game.state.worldSeed = seed; };
+        w.WorldGen.getSectorBiome = () => 'wasteland';
+        w.WorldGen.createSector = () => map();
+        w.Network.active = true;
+        w.Network.myId = uid;
+        w.Network.sessionId = sessionId;
+        w.Network.auth = {currentUser: {uid, getIdToken: async () => token}};
+        w.Network.flushSavesForSlot = async () => {};
+        w.Network.sendHeartbeat = async () => {};
+        w.Network.db = db;
+        return loaded;
+    };
+
+    const host = setupClient('bob', 'bobS', 'bob-token', hostSave);
+    const guest = setupClient('alice', 'aliceS', 'alice-token', guestSave);
+
+    try {
+        const created = await host.window.CoopSession.startAsHost('alice', 'Alice');
+        const found = await guest.window.CoopSession.findMyTeam();
+        // Gast startet aus view === 'friends': Digest-Prüfung gegen Cloud-Save muss gelingen!
+        await guest.window.CoopSession.joinAsGuest(found);
+
+        await waitFor(() =>
+            host.window.CoopSession.getState().phase === 'active' &&
+            guest.window.CoopSession.getState().phase === 'active',
+            'Host und Gast müssen beide aktiv auf der Karte landen'
+        );
+        assert.equal(guest.window.Game.state.view, 'map');
+
+        // Beide sehen ihre Partner-Position auf der gemeinsamen Karte
+        await waitFor(() =>
+            Boolean(host.window.CoopSession.getPartnerPosition()) &&
+            Boolean(guest.window.CoopSession.getPartnerPosition()),
+            'Partnerposition muss für beide sichtbar sein'
+        );
+
+        // HUD-Steuerbutton (▲) funktioniert direkt auf der Karte
+        const upBtn = [...guest.window.document.querySelectorAll('#coop-hud button')].find(b => b.textContent === '▲');
+        assert.ok(upBtn, 'HUD-Steuerkreuz muss im Coop-HUD sichtbar sein');
+        upBtn.click();
+        assert.equal(guest.window.Game.state.player.y, 24);
+
+        // Host schlägt Sektorwechsel über Grenze (+1 nach Osten -> [5,5]) vor (Grenzübertritt gibt false zurück und startet Anfrage)
+        assert.equal(host.window.CoopSession.move(1, 0), false);
+        await waitFor(() =>
+            [...guest.window.document.querySelectorAll('.coop-sector-lab button')].some(b => /Gemeinsam wechseln/i.test(b.textContent)),
+            'Gast muss sichtbare Sektorwechsel-Anfrage erhalten'
+        );
+        const acceptBtn = [...guest.window.document.querySelectorAll('.coop-sector-lab button')].find(b => /Gemeinsam wechseln/i.test(b.textContent));
+        acceptBtn.click();
+
+        await waitFor(() =>
+            host.window.Game.state.sector.x === 5 &&
+            guest.window.Game.state.sector.x === 5,
+            () => `Sektorwechsel hing: host=${JSON.stringify(host.window.Game.state.sector)} guest=${JSON.stringify(guest.window.Game.state.sector)} hostErr=${host.window.CoopSession.getState().lastError} guestErr=${guest.window.CoopSession.getState().lastError}`
+        );
+
+        // Host verlässt -> Gast muss sich automatisch sauber wiederherstellen, ohne in CoopInputGuard einzufrieren!
+        await host.window.CoopSession.leave();
+        await waitFor(() =>
+            guest.window.CoopSession.getState().phase === 'idle',
+            () => `Gast hing nach Host-Leave in phase=${guest.window.CoopSession.getState().phase} err=${guest.window.CoopSession.getState().lastError}`
+        );
+        assert.equal(guest.window.Game.state.worldSeed, 101);
+        assert.equal(guest.window.CoopInputGuard.isLocked(), false);
+        assert.equal(guest.window.CoopSaveGuard.isLocked(), false);
+        assert.equal(guest.window.CoopWalkActionGuard.isBlocked(), false);
+
+        // Reload-Leave-Prüfung: frischer Client ohne lokalen State ruft leave(teamId) auf -> räumt aktiven/wartenden Trupp in RTDB auf
+        const host2 = setupClient('bob', 'bobS', 'bob-token', hostSave);
+        const created2 = await host2.window.CoopSession.startAsHost('alice', 'Alice');
+        const reloadedHost = setupClient('bob', 'bobS', 'bob-token', hostSave);
+        assert.equal(reloadedHost.window.CoopSession.getState().teamId, null);
+        await reloadedHost.window.CoopSession.leave(created2.id);
+        assert.equal(root.coopDirect?.teams?.[created2.id]?.meta?.state, 'left');
+        assert.equal(root.coopDirect?.accounts?.bob?.myTeam, undefined);
+        host2.dom.window.close();
+        reloadedHost.dom.window.close();
+    } finally {
+        await host.window.CoopSession?.leave?.().catch(() => {});
+        await guest.window.CoopSession?.leave?.().catch(() => {});
+        host.dom.window.close();
+        guest.dom.window.close();
+    }
+});

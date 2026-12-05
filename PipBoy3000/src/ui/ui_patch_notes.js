@@ -33,6 +33,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.51',
+    datum: '2026-11-24',
+    title: 'Koop-Kartenbeitritt, Verlassen & Menü-Layout',
+    punkte: [
+      'Gastbeitritt aus dem Freunde-Menü korrigiert: Die Kartenansicht wird vor dem Cloud-Save und Digest-Abgleich gewechselt, laufende Autosaves werden vorher abgeschlossen und der Kartenspeicher wird konsistent übernommen.',
+      'Gemeinsame Karte & Steuerung verbessert: Touch-Joystick, Tastatur und kompaktes Koop-Steuerkreuz funktionieren wieder gemeinsam, das Sektorwechsel-Overlay ist sauber sichtbar und Host/Gast synchronisieren sich vor dem Sektorwechsel.',
+      'Trupp verlassen & Verbindung gehärtet: Verlässt ein Partner den Trupp oder bricht die Verbindung ab, erholt sich der Gast automatisch ohne Eingabesperre; auch nach einem Reload lässt sich ein aktiver/wartender Trupp sauber beenden.',
+      'Freunde-Karten und die ZURÜCK-Buttons in allen Menüs (Freunde, Rucksack, Aufgaben, Survival Guide, Charakter) wurden vereinheitlicht.'
+    ]
+  },
+  {
     version: '14.0.50',
     datum: '2026-11-24',
     title: 'Direkter Koop-Trupp ohne Test-UI',
