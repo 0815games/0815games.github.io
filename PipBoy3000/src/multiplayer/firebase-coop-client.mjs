@@ -156,18 +156,30 @@ export function createFirebaseCoopClient({
             await write(path, next);
             return {committed: true, val: next};
         }
-        let cause = null;
-        const res = await ref.transaction(current => {
-            cause = null;
-            try {
-                return updater(current === undefined ? null : current);
-            } catch (err) {
-                cause = err;
-                return undefined;
+        let listener = null;
+        try {
+            if (typeof ref.on === 'function' && typeof ref.off === 'function') {
+                await new Promise((resolve, reject) => {
+                    listener = ref.on('value', () => resolve(), reject);
+                });
             }
-        }, undefined, false);
-        if (!res?.committed && cause) throw cause;
-        return {committed: res?.committed === true, val: res?.snapshot?.val?.() ?? null};
+            let cause = null;
+            const res = await ref.transaction(current => {
+                cause = null;
+                try {
+                    return updater(current === undefined ? null : current);
+                } catch (err) {
+                    cause = err;
+                    return undefined;
+                }
+            }, undefined, false);
+            if (!res?.committed && cause) throw cause;
+            return {committed: res?.committed === true, val: res?.snapshot?.val?.() ?? null};
+        } finally {
+            if (listener && typeof ref.off === 'function') {
+                ref.off('value', listener);
+            }
+        }
     }
 
     function activeItems() {
