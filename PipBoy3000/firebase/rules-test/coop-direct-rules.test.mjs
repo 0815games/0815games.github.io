@@ -137,11 +137,21 @@ test('Direkter Firebase-RTDB-Coop (SDK v8) + database.rules.json im Emulator', {
             crypto: webcrypto,
         });
 
-        // Nicht-Freund (Eve) darf keine Einladung an Gast anlegen.
-        await assertFails(eveClient.send({
-            operationId: randomHex(),
-            action: 'create',
-            input: {guest: guestId, slot: 0, name: 'Eve'},
+        // Nicht-Freund (Eve) darf keine Einladung an Gast anlegen (weder über Client noch direkt über RTDB).
+        await assert.rejects(
+            () => eveClient.send({
+                operationId: randomHex(),
+                action: 'create',
+                input: {guest: guestId, slot: 0, name: 'Eve'},
+            }),
+            /akzeptierten Freunden/
+        );
+        const evilTeamId = randomHex();
+        await assertFails(eveApp.db.ref(`coopDirect/teams/${evilTeamId}/meta`).set({
+            id: evilTeamId, host: eveId, guest: guestId, state: 'waiting', until: now + 60000, session: sessionEve,
+        }));
+        await assertFails(eveApp.db.ref(`coopDirect/invites/${guestId}/${evilTeamId}`).set({
+            id: evilTeamId, host: eveId, guest: guestId, state: 'waiting', until: now + 60000, session: sessionEve,
         }));
 
         // 1. Host erstellt Trupp direkt über RTDB, Gast entdeckt & tritt bei.
@@ -207,7 +217,11 @@ test('Direkter Firebase-RTDB-Coop (SDK v8) + database.rules.json im Emulator', {
         const accepted = await guestTravel.travelClient.respond(prop, 'accepted');
         assert.equal(accepted.status, 'accepted');
         const target = {sector: {x: 2, y: 1}, seed: 42, biome: 'wasteland', map: mapGrid()};
-        await assertFails(guestTravel.targetClient.publish(target));
+        await assert.rejects(() => guestTravel.targetClient.publish(target), /Nur der Gastgeber/);
+        await assertFails(guestApp.db.ref(`coopDirect/teams/${created.id}/travelTarget`).set({
+            session: sessionGuest,
+            payload: {id: prop.id, revision: prop.revision, teamUntil: created.until, sectorX: 2, sectorY: 1, seed: 42, biome: 'wasteland', map: mapStr},
+        }));
         await hostTravel.targetClient.publish(target);
         const loadedTarget = await guestTravel.targetClient.load();
         assert.equal(loadedTarget.sector.x, 2);
