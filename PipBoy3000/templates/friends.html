@@ -1,9 +1,9 @@
 <div class="h-full w-full flex flex-col p-4 bg-black text-green-400 font-mono gap-3 overflow-y-auto custom-scroll">
     <header class="flex items-center justify-between border-b-2 border-green-500 pb-3 gap-2">
-        <div><h1 class="text-2xl font-bold text-green-300">☢ FREUNDE</h1><p class="text-xs text-yellow-400">BETA · EINLADUNGSTEST, NOCH KEIN KOOP</p></div>
+        <div><h1 class="text-2xl font-bold text-green-300">☢ FREUNDE</h1><p class="text-xs text-green-400">KOOP-TRUPP &amp; FREUNDESLISTE</p></div>
         <button type="button" class="action-button" onclick="UI.switchView('map')">ZURÜCK</button>
     </header>
-    <p class="text-sm text-green-300">Gespeicherte Charaktere werden automatisch für die Namenssuche registriert. Eine Freundschaft gilt für den Account, auch wenn gerade ein anderer Charakter gespielt wird. Anfragen sind auch an Offline-Accounts möglich. Einladungen öffnen noch keine gemeinsame Welt. Namen sind in dieser Testversion noch nicht gegen absichtliche Manipulation geschützt.</p>
+    <p class="text-sm text-green-300">Gespeicherte Charaktere werden automatisch für die Namenssuche registriert. Eine Freundschaft gilt für den Account, auch wenn gerade ein anderer Charakter gespielt wird. Mit akzeptierten Freunden kannst du direkt einen Koop-Trupp starten. Diese Ansicht aktualisiert sich alle 10 Sekunden automatisch.</p>
     <p id="friends-registration-error" hidden role="status" class="text-xs text-yellow-400 border border-yellow-700 p-2"></p>
     <form id="friends-search" class="border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-end">
         <label class="flex-1 min-w-[12rem] text-sm">CHARAKTERNAME
@@ -11,18 +11,9 @@
         </label>
         <button type="submit" class="action-button">ANFRAGE SENDEN</button>
     </form>
-    <p class="text-xs text-yellow-400 border border-yellow-700 p-2">EINLADUNGSTEST: Nach Zusage wird der sichtbare Kartenausschnitt des Einladenden vorübergehend geteilt. Nur Vorschau, kein Weltbeitritt. Test-Einladung und Truppreservierung laufen nach spätestens 90 Sekunden ab. Beide müssen selbst reservieren; dies öffnet noch keine gemeinsame Welt. Diese Ansicht aktualisiert sich alle 10 Sekunden automatisch.</p>
     <div class="flex items-center justify-between gap-2 border-b border-green-800 pb-2">
         <h2 class="font-bold text-yellow-400">ANFRAGEN &amp; FREUNDE</h2>
     </div>
     <p id="friends-message" role="status" aria-live="polite" class="text-sm text-green-300"></p>
-    <div id="friends-team-active" hidden class="border border-yellow-700 p-2 text-xs text-yellow-400">Eine Trupp-Testreservierung ist aktiv. <button type="button" id="friends-team-release" class="action-button text-sm">RESERVIERUNG LÖSEN</button></div>
-    <section id="friends-preview" hidden class="border border-green-600 bg-green-950/30 p-3">
-        <h2 class="font-bold text-green-300">GASTGEBERKARTE · VORSCHAU</h2>
-        <p class="text-xs text-yellow-400">Nur ansehen – deine Welt und Position bleiben unverändert.</p>
-        <p id="friends-preview-status" role="status" aria-live="polite" class="text-xs my-2"></p>
-        <canvas id="friends-preview-canvas" width="300" height="300" aria-label="Kartenausschnitt des Gastgebers" class="border border-green-800 w-full max-w-[300px]" style="image-rendering:pixelated"></canvas>
-        <div class="flex gap-2 mt-2"><button type="button" id="friends-preview-refresh" class="action-button">VORSCHAU AKTUALISIEREN</button><button type="button" id="friends-preview-close" class="action-button">SCHLIESSEN</button></div>
-    </section>
     <div id="friends-list" class="flex flex-col gap-2"></div>
 </div>

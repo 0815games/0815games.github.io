@@ -33,6 +33,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.50',
+    datum: '2026-11-24',
+    title: 'Direkter Koop-Trupp ohne Test-UI',
+    punkte: [
+      'Veraltete Beta-Testknöpfe (Test-Einladung, Trupptest-Reservierung und Kartenvorschau ohne Weltbeitritt) wurden aus dem Freunde-Menü und dem Spiel-Popup entfernt.',
+      'Freunde zeigen jetzt direkt den Koop-Trupp-Ablauf (TRUPP STARTEN, TRUPP BEITRETEN, TRUPP ABBRECHEN, ZUR KARTE und TRUPP VERLASSEN).'
+    ]
+  },
+  {
     version: '14.0.49',
     datum: '2026-11-24',
     title: 'Vorbereitung auf gemeinsames Spielen',

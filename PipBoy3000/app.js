@@ -15182,7 +15182,7 @@
       const toggle = document.getElementById("btn-menu-toggle");
       const parts2 = [];
       if (anfragen) parts2.push(`${anfragen} Freundschaftsanfrage${anfragen === 1 ? "" : "n"}`);
-      if (anzahl) parts2.push(`${anzahl} offene Test-Einladung${anzahl === 1 ? "" : "en"}`);
+      if (anzahl) parts2.push(`${anzahl} Koop-Einladung${anzahl === 1 ? "" : "en"}`);
       if (badge) badge.hidden = !parts2.length;
       if (menu) {
         menu.hidden = !parts2.length;
@@ -15245,8 +15245,7 @@
         if (reject) reject.disabled = true;
         if (popupError) popupError.hidden = true;
         try {
-          if (action.kind === "friend") await Social.entscheide(action.uid, status);
-          else await Social.einladungEntscheiden(action.uid, status, action.invite);
+          await Social.entscheide(action.uid, status);
           success = true;
           if (valid2()) {
             popup.hidden = true;
@@ -15282,21 +15281,17 @@
             return;
           }
           const friends = await Social.liste();
-          if (!valid2()) return;
-          const requests = friends.filter((f) => f.status === "pending" && f.sender !== ctx.uid);
-          const now = await Social.serverZeit(ctx).catch(() => null);
-          const accepted = friends.filter((f) => f.status === "accepted");
-          const invitations = await Promise.all(accepted.map((f) => Social.einladungLaden(f.uid).catch(() => null)));
           if (!valid2() || actionBusy) return;
-          const incoming = invitations.map((i, index) => ({ invite: i, friend: accepted[index] })).filter(({ invite: i, friend }) => now !== null && i && i.status === "pending" && i.sender === friend.uid && Number.isFinite(i.expiresAt) && i.expiresAt > now);
+          const requests = friends.filter((f) => f.status === "pending" && f.sender !== ctx.uid);
           const coopInvite = window.CoopSession && typeof window.CoopSession.findMyTeam === "function" && !window.CoopSession.isActive() ? await window.CoopSession.findMyTeam().catch(() => null) : null;
+          if (!valid2() || actionBusy) return;
           const hasCoopInvite = !!(coopInvite && coopInvite.state === "waiting" && coopInvite.guest === ctx.uid);
-          const count = incoming.length + (hasCoopInvite ? 1 : 0);
+          const count = hasCoopInvite ? 1 : 0;
           this.socialNoticeAnzeige(count, requests.length);
-          const nextSignature = JSON.stringify([requests.map((f) => f.uid).sort(), incoming.map(({ friend, invite }) => `${friend.uid}:${invite.expiresAt}`).sort(), hasCoopInvite ? coopInvite.id : ""]);
+          const nextSignature = JSON.stringify([requests.map((f) => f.uid).sort(), hasCoopInvite ? coopInvite.id : ""]);
           if (popupError && nextSignature !== currentSignature) popupError.hidden = true;
           currentSignature = nextSignature;
-          currentAction = requests.length + incoming.length === 1 && !hasCoopInvite ? requests.length ? { kind: "friend", uid: requests[0].uid } : { kind: "invite", uid: incoming[0].friend.uid, invite: incoming[0].invite } : null;
+          currentAction = requests.length === 1 && !hasCoopInvite ? { kind: "friend", uid: requests[0].uid } : null;
           if (accept) accept.hidden = !currentAction;
           if (reject) reject.hidden = !currentAction;
           if (!requests.length && !count) {
@@ -15307,12 +15302,10 @@
             popup.hidden = !safe || dismissed === currentSignature;
             const parts2 = [];
             if (requests.length) parts2.push(`${requests.length} Freundschaftsanfrage${requests.length === 1 ? "" : "n"}`);
-            if (incoming.length) parts2.push(`${incoming.length} Test-Einladung${incoming.length === 1 ? "" : "en"} (noch kein Weltbeitritt)`);
             if (hasCoopInvite) parts2.push(`Koop-Trupp von ${coopInvite.hostName || "Freund"} (siehe FREUNDE)`);
-            const friend = currentAction && (requests.length ? requests[0] : incoming[0].friend);
+            const friend = currentAction && requests[0];
             popupText.textContent = parts2.join(" · ") + (friend && friend.name ? ` · ${friend.name}` : "");
           }
-          await Promise.allSettled(accepted.map((f, i) => invitations[i] && now !== null && invitations[i].status === "accepted" && invitations[i].sender === ctx.uid && invitations[i].expiresAt > now ? Social.vorschauSenden(f.uid, invitations[i], now) : Promise.resolve()));
         } catch (_) {
           if (valid2()) {
             this.socialNoticeAnzeige(0);
@@ -15339,70 +15332,11 @@
       const registrationError = document.getElementById("friends-registration-error");
       const form = document.getElementById("friends-search");
       const name = document.getElementById("friends-name");
-      const activeTeam = document.getElementById("friends-team-active");
-      const releaseTeam = document.getElementById("friends-team-release");
-      const preview = document.getElementById("friends-preview");
-      const previewStatus = document.getElementById("friends-preview-status");
-      const previewCanvas = document.getElementById("friends-preview-canvas");
-      const previewRefresh = document.getElementById("friends-preview-refresh");
-      const previewClose = document.getElementById("friends-preview-close");
       if (!message || !list || !form || !name) return;
       this.stopFriendsRefresh();
       const ctxState = Game.state;
       let disposed = false, busy = false, polling = false, revision = 0, lastSignature = null, autoFehler = false;
       const sichtbar2 = () => !disposed && Game.state === ctxState && Game.state && Game.state.view === "friends" && message.isConnected;
-      let previewHost = null, previewRevision = 0, previewTimer = null;
-      const closePreview = () => {
-        previewHost = null;
-        ++previewRevision;
-        if (previewTimer) clearTimeout(previewTimer);
-        previewTimer = null;
-        if (preview) preview.hidden = true;
-      };
-      const drawPreview = (data) => {
-        const ctx = previewCanvas.getContext("2d");
-        if (!ctx) throw new Error("Kartenvorschau auf diesem Gerät nicht verfügbar.");
-        ctx.fillStyle = "#020b02";
-        ctx.fillRect(0, 0, 300, 300);
-        for (let y = 0; y < 50; y++) for (let x = 0; x < 50; x++) {
-          const t = data.map[y * 50 + x];
-          if (t === " ") continue;
-          ctx.fillStyle = "~bp".includes(t) ? "#428d9c" : "#^Y".includes(t) ? "#7d9173" : "X?".includes(t) ? "#f4d657" : "VCGSHARK".includes(t) ? "#c5ef94" : 't"'.includes(t) ? "#288f43" : "#385b35";
-          ctx.fillRect(x * 6, y * 6, 6, 6);
-        }
-        ctx.fillStyle = "#f5ee51";
-        ctx.fillRect(data.x * 6, data.y * 6, 6, 6);
-        previewCanvas.hidden = false;
-        previewStatus.textContent = `MOMENTAUFNAHME · SEKTOR ${data.sectorX},${data.sectorY} · GELB = GASTGEBER · NUR SICHTBARE UMGEBUNG`;
-      };
-      const loadPreview = async (host) => {
-        if (!preview || !previewStatus || !previewCanvas) return;
-        previewHost = host;
-        const token = ++previewRevision;
-        preview.hidden = false;
-        if (previewTimer) clearTimeout(previewTimer);
-        previewTimer = null;
-        previewCanvas.hidden = true;
-        previewStatus.textContent = "KARTENAUSSCHNITT WIRD GELADEN …";
-        try {
-          const data = await Social.vorschauLaden(host);
-          if (sichtbar2() && previewHost === host && previewRevision === token) {
-            drawPreview(data);
-            const remaining = Number.isFinite(data.remainingMs) ? data.remainingMs : 3e4;
-            previewTimer = setTimeout(() => {
-              if (!sichtbar2() || previewHost !== host || previewRevision !== token) return;
-              previewCanvas.hidden = true;
-              previewStatus.textContent = "MOMENTAUFNAHME ABGELAUFEN · BITTE AKTUALISIEREN";
-            }, remaining);
-          }
-        } catch (e) {
-          if (sichtbar2() && previewHost === host && previewRevision === token) previewStatus.textContent = e && e.message || "Vorschau nicht verfügbar.";
-        }
-      };
-      if (previewRefresh) previewRefresh.onclick = () => {
-        if (previewHost) loadPreview(previewHost);
-      };
-      if (previewClose) previewClose.onclick = closePreview;
       const melden = (text, fehler = false) => {
         if (!sichtbar2()) return;
         message.textContent = text;
@@ -15418,7 +15352,7 @@
           if (erfolg) melden(erfolg);
         } catch (e) {
           const code = e && e.code;
-          melden(code === "PERMISSION_DENIED" || code === "permission-denied" ? "Zugriff verweigert. Sitzung geändert, Aktion veraltet oder Beta-Regeln nicht aktiv." : e && e.message || "Verbindung fehlgeschlagen.", true);
+          melden(code === "PERMISSION_DENIED" || code === "permission-denied" ? "Zugriff verweigert. Sitzung geändert, Aktion veraltet oder Regeln nicht aktiv." : e && e.message || "Verbindung fehlgeschlagen.", true);
         } finally {
           busy = false;
           form.querySelector("button").disabled = false;
@@ -15427,45 +15361,10 @@
       const anzeigen = async (automatic = false) => {
         const callRevision = ++revision;
         const eintraege = await Social.liste();
-        const serverNow = await Social.serverZeit(Social.zugang()).catch(() => null);
-        const invites = await Promise.all(eintraege.map(async (e) => {
-          if (e.status !== "accepted") return null;
-          try {
-            return await Social.einladungLaden(e.uid);
-          } catch (_) {
-            return { error: true };
-          }
-        }));
-        let ownTeam = null;
-        if (serverNow !== null && typeof Social.truppLease === "function") {
-          try {
-            ownTeam = await Social.truppLease(Network.myId, serverNow);
-          } catch (_) {
-          }
-        }
         const myCoopTeam = window.CoopSession && typeof window.CoopSession.findMyTeam === "function" ? await window.CoopSession.findMyTeam().catch(() => null) : null;
         const coopSessionState = window.CoopSession && typeof window.CoopSession.getState === "function" ? window.CoopSession.getState() : null;
-        const teams = await Promise.all(eintraege.map(async (e, i) => {
-          if (e.status !== "accepted" || !invites[i] || invites[i].status !== "accepted" || serverNow === null || invites[i].expiresAt <= serverNow) return null;
-          try {
-            return await Social.truppStatus(e.uid, invites[i], serverNow);
-          } catch (_) {
-            return { status: "error" };
-          }
-        }));
         if (!sichtbar2() || callRevision !== revision || automatic && busy) return;
-        if (activeTeam) activeTeam.hidden = !ownTeam || ownTeam.state !== "held";
-        if (previewHost && !eintraege.some((e, i) => e.uid === previewHost && e.status === "accepted" && invites[i] && invites[i].status === "accepted" && invites[i].sender === previewHost && invites[i].expiresAt > serverNow)) closePreview();
-        const signature = JSON.stringify([
-          eintraege,
-          invites,
-          teams,
-          ownTeam,
-          myCoopTeam,
-          coopSessionState?.phase || "idle",
-          serverNow === null,
-          invites.map((i) => !!(i && i.expiresAt > serverNow))
-        ]);
+        const signature = JSON.stringify([eintraege, myCoopTeam, coopSessionState?.phase || "idle"]);
         if (automatic && signature === lastSignature) {
           if (autoFehler) {
             autoFehler = false;
@@ -15485,7 +15384,7 @@
           melden("Noch keine Freunde oder offenen Anfragen.");
           return;
         }
-        for (const [index, eintrag] of eintraege.entries()) {
+        for (const eintrag of eintraege) {
           const row = document.createElement("section");
           row.className = "border border-green-800 bg-green-950/30 p-3 flex flex-wrap gap-2 items-center";
           row.dataset.friendUid = eintrag.uid;
@@ -15594,85 +15493,6 @@
                 row.appendChild(startBtn);
               }
             }
-            const invitation = invites[index];
-            const note = document.createElement("span");
-            note.className = "block text-xs text-green-300 mt-1";
-            beschreibung.appendChild(note);
-            const inviteButton = (label, action) => {
-              const button = document.createElement("button");
-              button.type = "button";
-              button.className = "action-button text-sm";
-              button.textContent = label;
-              button.onclick = () => running(async () => {
-                if (action === "send") await Social.einladungSenden(eintrag.uid);
-                else {
-                  if (action === "ended") await Social.truppVerlassen(eintrag.uid);
-                  await Social.einladungEntscheiden(eintrag.uid, action);
-                }
-                await anzeigen();
-              }, "Einladungstest aktualisiert.");
-              row.appendChild(button);
-            };
-            if (invitation && invitation.error || serverNow === null) {
-              note.textContent = "Einladungstest nicht verfügbar. Regeln oder Verbindung prüfen.";
-            } else if (invitation && invitation.expiresAt > serverNow && invitation.status === "pending") {
-              if (invitation.sender === Network.myId) {
-                note.textContent = "TEST-EINLADUNG GESENDET";
-                inviteButton("ZURÜCKZIEHEN", "cancelled");
-              } else {
-                note.textContent = "TEST-EINLADUNG ERHALTEN · KEIN WELTBEITRITT";
-                inviteButton("TEST ANNEHMEN", "accepted");
-                inviteButton("ABLEHNEN", "declined");
-              }
-            } else if (invitation && invitation.expiresAt > serverNow && invitation.status === "accepted") {
-              note.textContent = "TEST BESTÄTIGT · NOCH KEINE GEMEINSAME WELT";
-              const team = teams[index] || { status: "error" };
-              const teamNote = document.createElement("span");
-              teamNote.className = "block text-xs text-yellow-400 mt-1";
-              teamNote.textContent = {
-                available: "TRUPPTEST: BEIDE MÜSSEN RESERVIEREN",
-                waiting: "TRUPPTEST: WARTE AUF FREUND",
-                ready: "TRUPPTEST: BEIDE RESERVIERT · KEIN WELTBEITRITT",
-                old: "ALTE RESERVIERUNG BITTE FREIGEBEN",
-                "own-busy": "DU BIST BEREITS FÜR EINEN ANDEREN TRUPP RESERVIERT",
-                "peer-busy": "FREUND BELEGT ODER NICHT VERFÜGBAR",
-                error: "TRUPPTEST NICHT VERFÜGBAR · REGELN ODER VERBINDUNG PRÜFEN"
-              }[team.status] || "TRUPPTEST ABGELAUFEN";
-              beschreibung.appendChild(teamNote);
-              if (team.status === "available") {
-                const button = document.createElement("button");
-                button.type = "button";
-                button.className = "action-button text-sm";
-                button.textContent = "TRUPPTEST RESERVIEREN";
-                button.onclick = () => running(async () => {
-                  await Social.truppReservieren(eintrag.uid);
-                  await anzeigen();
-                }, "Trupptest reserviert.");
-                row.appendChild(button);
-              } else if (["waiting", "ready", "old", "own-busy"].includes(team.status) || team.reserved) {
-                const button = document.createElement("button");
-                button.type = "button";
-                button.className = "action-button text-sm";
-                button.textContent = "RESERVIERUNG LÖSEN";
-                button.onclick = () => running(async () => {
-                  await Social.truppVerlassen();
-                  await anzeigen();
-                }, "Reservierung gelöst.");
-                row.appendChild(button);
-              }
-              if (invitation.sender === eintrag.uid && preview) {
-                const button = document.createElement("button");
-                button.type = "button";
-                button.className = "action-button text-sm";
-                button.textContent = "KARTE ANSEHEN";
-                button.onclick = () => loadPreview(eintrag.uid);
-                row.appendChild(button);
-              }
-              inviteButton("TEST BEENDEN", "ended");
-            } else {
-              note.textContent = "Einladungstest verfügbar.";
-              inviteButton("TEST-EINLADUNG", "send");
-            }
             knopf("ENTFERNEN", "removed");
           }
           list.appendChild(row);
@@ -15684,10 +15504,6 @@
         }
         if (!automatic) melden("Stand aktualisiert.");
       };
-      if (releaseTeam) releaseTeam.onclick = () => running(async () => {
-        await Social.truppVerlassen();
-        await anzeigen();
-      }, "Reservierung gelöst.");
       let registrationPending = false, registrationComplete = false, nextRegistrationAttempt = 0;
       const checkRegistration = async () => {
         if (!sichtbar2() || registrationComplete || registrationPending || Date.now() < nextRegistrationAttempt || typeof Social.registriereAlleCharaktere !== "function") return;
@@ -15739,7 +15555,6 @@
       this._friendsRefreshStop = () => {
         disposed = true;
         ++revision;
-        closePreview();
         clearInterval(timer);
       };
     }
@@ -18089,6 +17904,15 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.50",
+      datum: "2026-11-24",
+      title: "Direkter Koop-Trupp ohne Test-UI",
+      punkte: [
+        "Veraltete Beta-Testknöpfe (Test-Einladung, Trupptest-Reservierung und Kartenvorschau ohne Weltbeitritt) wurden aus dem Freunde-Menü und dem Spiel-Popup entfernt.",
+        "Freunde zeigen jetzt direkt den Koop-Trupp-Ablauf (TRUPP STARTEN, TRUPP BEITRETEN, TRUPP ABBRECHEN, ZUR KARTE und TRUPP VERLASSEN)."
+      ]
+    },
     {
       version: "14.0.49",
       datum: "2026-11-24",

@@ -131,39 +131,47 @@ test('Einladungstest nur in aktiver Sitzung für Freunde und mit Serverzeit', as
   dom.window.close();
 });
 
-test('Freundemenü erklärt Einladungstest ohne Weltbeitritt und bietet Annahme', async () => {
+test('Freundemenü bietet Koop-Trupp ohne alte Beta-Testknöpfe und ermöglicht Beitritt', async () => {
   const {w,dom,write} = setup(); write('.info/serverTimeOffset',0);
   w.document.body.innerHTML=readFileSync(root+'templates/friends.html','utf8');
   w.Social.liste=async()=>[{uid:'bob',sender:'alice',status:'accepted',name:'BEA',online:true}];
-  w.Social.einladungLaden=async()=>({sender:'bob',status:'pending',expiresAt:Date.now()+60000});
-  let action; w.Social.einladungEntscheiden=async (_uid,s)=>{action=s;};
+  w.CoopSession={findMyTeam:async()=>null,isActive:()=>false,getState:()=>({phase:'idle'})};
   w.UI.renderFriends(); await new Promise(resolve=>setTimeout(resolve,0));
-  assert.match(w.document.body.textContent,/kein Weltbeitritt/i);
-  const list=w.document.getElementById('friends-list'); assert.match(list.textContent,/TEST-EINLADUNG ERHALTEN/);
-  [...list.querySelectorAll('button')].find(b=>b.textContent==='TEST ANNEHMEN').click();
-  await new Promise(resolve=>setTimeout(resolve,0)); assert.equal(action,'accepted'); dom.window.close();
+  const list=w.document.getElementById('friends-list');
+  assert.ok([...list.querySelectorAll('button')].some(b=>b.textContent==='TRUPP STARTEN'));
+  assert.equal([...list.querySelectorAll('button')].some(b=>/TEST-EINLADUNG|TRUPPTEST|KARTE ANSEHEN/.test(b.textContent)),false);
+  assert.equal(w.document.getElementById('friends-preview'),null);
+  assert.equal(w.document.getElementById('friends-team-active'),null);
+
+  let joined;
+  w.CoopSession={findMyTeam:async()=>({id:'0123456789abcdef0123456789abcdef',host:'bob',guest:'alice',state:'waiting'}),isActive:()=>false,getState:()=>({phase:'idle'}),joinAsGuest:async t=>{joined=t.id;}};
+  w.UI.renderFriends(); await new Promise(resolve=>setTimeout(resolve,0));
+  assert.match(list.textContent,/lädt dich in seinen Koop-Trupp ein/);
+  [...list.querySelectorAll('button')].find(b=>b.textContent==='TRUPP BEITRETEN').click();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(joined,'0123456789abcdef0123456789abcdef');
+  dom.window.close();
 });
 
-test('Freundesansicht aktualisiert Einladungen automatisch und beendet den Timer', async () => {
+test('Freundesansicht aktualisiert Koop-Einladungen automatisch und beendet den Timer', async () => {
   const {w,dom,write} = setup(); write('.info/serverTimeOffset',0);
   w.document.body.innerHTML=readFileSync(root+'templates/friends.html','utf8');
   const entries=[{uid:'bob',sender:'alice',status:'accepted',name:'BEA',online:true}];
-  let invite = {sender:null,status:null,expiresAt:null}, tick, stopped = false;
+  let team = null, tick, stopped = false;
   w.setInterval=(fn,ms)=>{assert.equal(ms,10000); tick=fn; return 123;};
   w.clearInterval=id=>{assert.equal(id,123);stopped=true;};
   w.Social.liste=async()=>entries;
-  w.Social.einladungLaden=async()=>invite;
+  w.CoopSession={findMyTeam:async()=>team,isActive:()=>false,getState:()=>({phase:'idle'})};
   w.UI.renderFriends(); await new Promise(resolve=>setTimeout(resolve,0));
   const list=w.document.getElementById('friends-list');
-  const button=[...list.querySelectorAll('button')].find(b=>b.textContent==='TEST-EINLADUNG');
+  const button=[...list.querySelectorAll('button')].find(b=>b.textContent==='TRUPP STARTEN');
   assert.ok(button); button.focus(); await tick();
   assert.equal(w.document.activeElement,button,'unveränderte Ansicht darf Fokus nicht verlieren');
-  invite={sender:'bob',status:'pending',expiresAt:Date.now()+60000};
-  await tick(); assert.match(list.textContent,/TEST-EINLADUNG ERHALTEN/);
+  team={id:'0123456789abcdef0123456789abcdef',host:'bob',guest:'alice',state:'waiting'};
+  await tick(); assert.match(list.textContent,/lädt dich in seinen Koop-Trupp ein/);
   assert.equal(w.document.activeElement,w.document.getElementById('friends-name'));
-  invite.expiresAt=Date.now()-1;
-  await tick(); assert.match(list.textContent,/Einladungstest verfügbar/);
-  assert.ok([...list.querySelectorAll('button')].some(b=>b.textContent==='TEST-EINLADUNG'));
+  team=null;
+  await tick(); assert.ok([...list.querySelectorAll('button')].some(b=>b.textContent==='TRUPP STARTEN'));
   w.UI.stopFriendsRefresh(); assert.equal(stopped,true);
   dom.window.close();
 });
@@ -180,25 +188,23 @@ test('Verspätete Aktualisierung nach Verlassen der Ansicht verändert keine Obe
   assert.equal(list.children.length,0); dom.window.close();
 });
 
-test('Testeinladungen erscheinen im Spiel als Menühinweis und verschwinden nach Annahme oder Ablauf', async () => {
+test('Koop-Einladungen erscheinen im Spiel als Menühinweis und verschwinden nach Abbruch oder Start', async () => {
   const {w,dom,write}=setup();
   w.document.body.innerHTML='<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>';
   w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
   write('experimentalFriendIndex/alice/bob',true);
   write('experimentalFriendPairs/alice/bob',{status:'accepted',sender:'alice'});
-  write('experimentalInvitations/alice/bob',{sender:'bob',status:'pending',expiresAt:Date.now()+60000});
+  let team = {id:'0123456789abcdef0123456789abcdef',host:'bob',guest:'alice',hostName:'BEA',state:'waiting'};
+  w.CoopSession={findMyTeam:async()=>team,isActive:()=>false};
   let tick, cleared=false;
   w.setInterval=(f,ms)=>{assert.equal(ms,10000);tick=f;return 17;}; w.clearInterval=id=>{assert.equal(id,17);cleared=true;};
   w.UI.startSocialNotice(); await new Promise(resolve=>setTimeout(resolve,0));
   const notice=w.document.getElementById('friend-notice');
   assert.equal(notice.hidden,false);
-  assert.match(w.document.getElementById('btn-menu-toggle').getAttribute('aria-label'),/1 offene Test-Einladung/);
-  assert.match(w.document.getElementById('friend-notice-menu').textContent,/TEST-EINLADUNG/);
-  write('experimentalInvitations/alice/bob/status','accepted'); await tick(); assert.equal(notice.hidden,true);
-  write('experimentalInvitations/alice/bob/status','pending'); write('experimentalInvitations/alice/bob/expiresAt',Date.now()-1);
-  await tick(); assert.equal(notice.hidden,true);
-  write('experimentalInvitations/alice/bob/expiresAt',Date.now()+60000);
-  write('experimentalInvitations/alice/bob/sender','alice'); await tick(); assert.equal(notice.hidden,true);
+  assert.match(w.document.getElementById('btn-menu-toggle').getAttribute('aria-label'),/1 Koop-Einladung/);
+  assert.match(w.document.getElementById('friend-notice-menu').textContent,/KOOP-EINLADUNG/);
+  team = {...team, state:'active'}; await tick(); assert.equal(notice.hidden,true);
+  team = null; await tick(); assert.equal(notice.hidden,true);
   w.UI.stopSocialNotice(); assert.equal(cleared,true); assert.equal(notice.hidden,true);
   dom.window.close();
 });
@@ -236,21 +242,16 @@ test('Kartenvorschau teilt nur sichtbare Felder und verändert den Gastspielstan
   dom.window.close();
 });
 
-test('Kartenvorschau im Freundemenü zeigt Hinweis, ohne Gastwelt zu wechseln', async () => {
+test('Freundemenü enthält keine Beta-Vorschau mehr und belässt Gastwelt bis Beitritt unverändert', async () => {
   const {w,dom,write}=setup(); write('.info/serverTimeOffset',0);
   w.document.body.innerHTML=readFileSync(root+'templates/friends.html','utf8');
   w.Game.state.view='friends';
   w.Social.liste=async()=>[{uid:'bob',sender:'bob',status:'accepted',name:'BEA',online:true}];
-  w.Social.einladungLaden=async()=>({sender:'bob',status:'accepted',expiresAt:Date.now()+60000});
-  w.Social.vorschauLaden=async()=>({map:'.'.repeat(2500),x:25,y:25,sectorX:4,sectorY:4});
-  w.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},fillStyle:''});
+  w.CoopSession={findMyTeam:async()=>({id:'0123456789abcdef0123456789abcdef',host:'bob',guest:'alice',state:'waiting'}),isActive:()=>false,getState:()=>({phase:'idle'})};
   const before=JSON.stringify(w.Game.state); w.UI.renderFriends(); await new Promise(r=>setTimeout(r,0));
-  const button=[...w.document.querySelectorAll('#friends-list button')].find(b=>b.textContent==='KARTE ANSEHEN');
-  assert.ok(button); button.click(); await new Promise(r=>setTimeout(r,0));
-  assert.equal(w.document.getElementById('friends-preview').hidden,false);
-  assert.match(w.document.getElementById('friends-preview-status').textContent,/SEKTOR 4,4/);
+  assert.equal(w.document.getElementById('friends-preview'),null);
+  assert.equal([...w.document.querySelectorAll('#friends-list button')].some(b=>b.textContent==='KARTE ANSEHEN'),false);
   assert.equal(JSON.stringify(w.Game.state),before);
-  w.document.getElementById('friends-preview-close').click(); assert.equal(w.document.getElementById('friends-preview').hidden,true);
   dom.window.close();
 });
 
@@ -281,18 +282,27 @@ test('Sitzungswechsel und andere laufende Reservierungen werden nicht als Trupp 
   dom.window.close();
 });
 
-test('Freundemenü bietet echte gegenseitige Reservierung ausdrücklich ohne Weltbeitritt', async () => {
+test('Freundemenü startet und beendet echten Koop-Trupp ohne alte Testreservierung', async () => {
   const {w,dom,write}=setup(); write('.info/serverTimeOffset',0);
   w.document.body.innerHTML=readFileSync(root+'templates/friends.html','utf8');
   w.Social.liste=async()=>[{uid:'bob',sender:'alice',status:'accepted',name:'BEA',online:true}];
-  w.Social.einladungLaden=async()=>({sender:'bob',status:'accepted',expiresAt:Date.now()+60000});
-  let reserved=false; w.Social.truppStatus=async()=>({status:reserved?'waiting':'available'});
-  w.Social.truppReservieren=async()=>{reserved=true;};
+  let activeTeam = null, left = false;
+  w.CoopSession={
+    findMyTeam:async()=>activeTeam,
+    isActive:()=>!!activeTeam,
+    getState:()=>({phase:activeTeam?'waiting-guest':'idle'}),
+    startAsHost:async()=>{activeTeam={id:'0123456789abcdef0123456789abcdef',host:'alice',guest:'bob',state:'waiting'};},
+    leave:async()=>{activeTeam=null;left=true;},
+  };
   w.UI.renderFriends(); await new Promise(r=>setTimeout(r,0));
   const list=w.document.getElementById('friends-list');
-  [...list.querySelectorAll('button')].find(b=>b.textContent==='TRUPPTEST RESERVIEREN').click();
-  await new Promise(r=>setTimeout(r,0)); assert.equal(reserved,true);
-  assert.match(list.textContent,/WARTE AUF FREUND/); assert.match(list.textContent,/NOCH KEINE GEMEINSAME WELT/);
+  [...list.querySelectorAll('button')].find(b=>b.textContent==='TRUPP STARTEN').click();
+  await new Promise(r=>setTimeout(r,0));
+  assert.match(list.textContent,/KOOP-TRUPP: Warte auf BEA/);
+  [...list.querySelectorAll('button')].find(b=>b.textContent==='TRUPP ABBRECHEN').click();
+  await new Promise(r=>setTimeout(r,0));
+  assert.equal(left,true);
+  assert.ok([...list.querySelectorAll('button')].some(b=>b.textContent==='TRUPP STARTEN'));
   dom.window.close();
 });
 
@@ -455,21 +465,22 @@ test('Freundeansicht registriert automatisch, meldet Fehler und versucht später
   w.UI.stopFriendsRefresh(); dom.window.close();
 });
 
-test('Testeinladung erscheint als nicht-blockierendes Popup ohne automatischen Beitritt', async () => {
+test('Koop-Einladung erscheint als nicht-blockierendes Popup ohne automatischen Beitritt', async () => {
   const {w,dom,write}=setup();
   w.document.body.innerHTML=`<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>
     <aside id="social-popup" hidden><p id="social-popup-text"></p><button id="social-popup-close">SPÄTER</button><button id="social-popup-open">FREUNDE</button></aside>`;
   w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
   write('experimentalFriendIndex/alice/bob',true);
   write('experimentalFriendPairs/alice/bob',{status:'accepted',sender:'alice'});
-  write('experimentalInvitations/alice/bob',{sender:'bob',status:'pending',expiresAt:Date.now()+60000});
+  let team={id:'0123456789abcdef0123456789abcdef',host:'bob',guest:'alice',hostName:'BEA',state:'waiting'};
+  w.CoopSession={findMyTeam:async()=>team,isActive:()=>false};
   let tick; w.setInterval=f=>{tick=f;return 1;}; w.clearInterval=()=>{};
   const before=JSON.stringify(w.Game.state);
   w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
   assert.equal(w.document.getElementById('social-popup').hidden,false);
-  assert.match(w.document.getElementById('social-popup-text').textContent,/Test-Einladung.*kein Weltbeitritt/);
+  assert.match(w.document.getElementById('social-popup-text').textContent,/Koop-Trupp von BEA.*siehe FREUNDE/);
   assert.equal(JSON.stringify(w.Game.state),before);
-  write('experimentalInvitations/alice/bob/status','cancelled'); await tick();
+  team=null; await tick();
   assert.equal(w.document.getElementById('social-popup').hidden,true);
   w.UI.stopSocialNotice(); dom.window.close();
 });
@@ -493,18 +504,15 @@ test('Freundschaftsanfrage direkt im Popup annehmen', async () => {
   w.UI.stopSocialNotice(); dom.window.close();
 });
 
-test('Geänderte oder abgelaufene Test-Einladung wird nicht im Popup angenommen', async () => {
-  const {w,dom,write,read}=setup(); w.document.body.innerHTML=popupMarkup;
+test('Koop-Einladung im Popup blendet direkte Annahme aus und verweist auf FREUNDE', async () => {
+  const {w,dom,write}=setup(); w.document.body.innerHTML=popupMarkup;
   w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
   write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'accepted',sender:'alice'});
-  const end=Date.now()+60000;
-  write('experimentalInvitations/alice/bob',{sender:'bob',status:'pending',expiresAt:end});
+  w.CoopSession={findMyTeam:async()=>({id:'0123456789abcdef0123456789abcdef',host:'bob',guest:'alice',hostName:'BEA',state:'waiting'}),isActive:()=>false};
   w.setInterval=()=>1; w.clearInterval=()=>{}; w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
-  write('experimentalInvitations/alice/bob/expiresAt',end+1000);
-  w.document.getElementById('social-popup-accept').click(); await new Promise(r=>setTimeout(r,0));
-  assert.equal(read('experimentalInvitations/alice/bob/status'),'pending');
-  assert.equal(w.document.getElementById('social-popup-error').hidden,false);
-  assert.match(w.document.getElementById('social-popup-text').textContent,/kein Weltbeitritt/);
+  assert.equal(w.document.getElementById('social-popup-accept').hidden,true);
+  assert.equal(w.document.getElementById('social-popup-reject').hidden,true);
+  assert.match(w.document.getElementById('social-popup-text').textContent,/Koop-Trupp von BEA/);
   w.UI.stopSocialNotice(); dom.window.close();
 });
 
@@ -519,16 +527,15 @@ test('Mehrere Anfragen müssen im Freundemenü einzeln beantwortet werden', asyn
   w.UI.stopSocialNotice(); dom.window.close();
 });
 
-test('Popup nimmt Test-Einladung nur ausdrücklich an und verändert keine Spielwelt', async () => {
-  const {w,dom,write,read}=setup(); w.document.body.innerHTML=popupMarkup;
+test('Freundschaftsanfrage + Koop-Einladung zusammen erfordern Auswahl im Freundemenü', async () => {
+  const {w,dom,write}=setup(); w.document.body.innerHTML=popupMarkup;
   w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
-  write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'accepted',sender:'alice'});
-  write('experimentalInvitations/alice/bob',{sender:'bob',status:'pending',expiresAt:Date.now()+60000});
+  write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'pending',sender:'bob'});
+  w.CoopSession={findMyTeam:async()=>({id:'0123456789abcdef0123456789abcdef',host:'carol',guest:'alice',hostName:'CORA',state:'waiting'}),isActive:()=>false};
   w.setInterval=()=>1; w.clearInterval=()=>{}; const before=JSON.stringify(w.Game.state);
   w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
-  assert.equal(read('experimentalInvitations/alice/bob/status'),'pending');
-  w.document.getElementById('social-popup-accept').click(); await new Promise(r=>setTimeout(r,0));
-  assert.equal(read('experimentalInvitations/alice/bob/status'),'accepted');
+  assert.equal(w.document.getElementById('social-popup-accept').hidden,true);
+  assert.match(w.document.getElementById('social-popup-text').textContent,/Freundschaftsanfrage.*Koop-Trupp von CORA/);
   assert.equal(JSON.stringify(w.Game.state),before);
   w.UI.stopSocialNotice(); dom.window.close();
 });
