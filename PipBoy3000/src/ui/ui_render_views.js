@@ -5,7 +5,7 @@
 if (!window.vatsObserverInit) {
     window.vatsObserverInit = true;
     setTimeout(() => {
-        if(document.body) {
+        if(typeof document !== 'undefined' && document && document.body) {
             const observer = new MutationObserver(() => {
                 const nameEl = document.getElementById('enemy-name');
                 if (nameEl && !nameEl.dataset.vatsApplied) {

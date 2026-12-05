@@ -92,3 +92,81 @@ test('Regeln verweisen auf UID statt alte Admin-E-Mail', () => {
   assert.match(rules.bug_reports['.read'], new RegExp(uid));
   assert.doesNotMatch(JSON.stringify(rules), /admin@pipboy-system\.com/);
 });
+
+test('Admin-Schreibpfade aktualisieren Spielstand, Inventar, Stats, Teleporter und Bestenliste korrekt', () => {
+  const dom = new JSDOM(html, {runScripts:'outside-only', url:'https://example.test/PipBoy3000/admin.html'});
+  const w = dom.window;
+  const writes = [];
+  const auth = {onAuthStateChanged() {}, signInWithEmailAndPassword: async () => {}};
+  w.Game = {items:{}};
+  w.GameData = {
+    items:{ stimpack: {id:'stimpack', name:'Stimpack', type:'consumable'} },
+    perks:[{id:'toughness', name:'Zähigkeit', max:3}]
+  };
+  w.Network = {
+    init() {},
+    auth,
+    db: {
+      ref(path) {
+        return {
+          path,
+          on() {},
+          off() {},
+          set(val) { writes.push({op:'set', path, val}); },
+          update(val) { writes.push({op:'update', path, val}); },
+          remove() { writes.push({op:'remove', path}); }
+        };
+      }
+    },
+    fehlerText: () => 'Fehler'
+  };
+  w.eval(source);
+  const admin = w.Admin;
+  admin.showToast = () => {};
+  admin.confirm = (_title, _text, cb) => cb();
+
+  admin.dbData = {
+    otherUid: {
+      0: {
+        playerName: 'MAX',
+        lvl: 5, xp: 420, hp: 50, maxHp: 100, rads: 20, caps: 150,
+        sector: {x: 2, y: 3},
+        stats: {STR: 4, PER: 5, END: 4, CHA: 3, INT: 6, AGI: 5, LUC: 3},
+        perks: {toughness: 1},
+        inventory: [{id:'stimpack', count: 2}],
+        equip: {weapon: {id:'pistol_10mm', name:'10mm Pistole'}}
+      }
+    }
+  };
+  admin.selectUser('saves/otherUid/0', true);
+  assert.equal(admin.currentPath, 'saves/otherUid/0');
+
+  admin.saveVal('caps', '250');
+  admin.modVal('caps', 50);
+  admin.saveStat('STR', 9);
+  admin.savePerk('toughness', 2);
+  admin.invAddDirect('stimpack', 3);
+  admin.invUpdate(0, 8);
+  admin.action('heal');
+  admin.action('force-camp');
+  w.document.getElementById('tele-x').value = '7';
+  w.document.getElementById('tele-y').value = '8';
+  admin.teleport();
+  admin.forceUnequip('weapon');
+  admin.lbAction('MAX', 'kill');
+  admin.lbAction('MAX', 'revive');
+
+  assert.ok(writes.some(e => e.op === 'set' && e.path === 'saves/otherUid/0/caps' && e.val === 250));
+  assert.ok(writes.some(e => e.op === 'set' && e.path === 'saves/otherUid/0/stats/STR' && e.val === 9));
+  assert.ok(writes.some(e => e.op === 'set' && e.path === 'saves/otherUid/0/perks/toughness' && e.val === 2));
+  assert.ok(writes.some(e => e.op === 'set' && e.path === 'saves/otherUid/0/inventory' && e.val[0].count === 5));
+  assert.ok(writes.some(e => e.op === 'set' && e.path === 'saves/otherUid/0/inventory/0/count' && e.val === 8));
+  assert.ok(writes.some(e => e.op === 'update' && e.path === 'saves/otherUid/0' && e.val.hp === 100 && e.val.rads === 0));
+  assert.ok(writes.some(e => e.op === 'update' && e.path === 'saves/otherUid/0' && e.val.camp?.sector?.x === 2));
+  assert.ok(writes.some(e => e.op === 'set' && e.path === 'saves/otherUid/0/sector' && e.val.x === 7 && e.val.y === 8));
+  assert.ok(writes.some(e => e.op === 'remove' && e.path === 'saves/otherUid/0/equip/weapon'));
+  assert.ok(writes.some(e => e.op === 'update' && e.path === 'leaderboard/MAX' && e.val.status === 'dead'));
+  assert.ok(writes.some(e => e.op === 'update' && e.path === 'leaderboard/MAX' && e.val.status === 'alive'));
+
+  dom.window.close();
+});

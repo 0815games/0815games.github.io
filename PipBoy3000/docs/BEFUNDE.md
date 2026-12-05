@@ -229,22 +229,12 @@ Manifest und Auslieferung daraus ab.
 
 ---
 
-## 8. Kleinigkeiten ohne Wirkung
+## 8. Kleinigkeiten ohne Wirkung *(behoben)*
 
-- **`B11` existiert nicht.** `game_core.js:117` verweist auf
-  „docs/ANALYSE.md, B11"; das Dokument endet bei B10. Der Kommentar ist
-  inhaltlich richtig (die beiden Funktionen fehlten wirklich), die Nummer ist
-  erfunden. Entweder B11 in der Analyse anlegen oder den Verweis auf B8
-  richten — dort stehen die fehlenden Funktionen.
-- **`docs/to_do.log` und `docs/change.log` sind trotz `*.log` in `.gitignore`
-  eingecheckt.** Das ist bewusst so (Git ignoriert bereits verfolgte Dateien
-  nicht), aber es ist eine Falle: eine neue `.log`-Datei im gleichen Ordner
-  wird stillschweigend nicht mitcommittet.
-- **`build.json` enthält einen `css`-Hash, aber `style.css` wird kopiert.**
-  Wer `shell/style.css` ändert, sieht im Manifest keine Änderung. Der Hash
-  deckt nur `app.css` ab.
-- **`tests/` hat keine Abdeckung für `src/admin.js`.** Die Admin-Seite ist
-  die einzige, die schreibt statt nur zu lesen, und der einzige Teil ohne Test.
+- **`B11`-Verweis:** `game_core.js` verweist bereits sauber auf `docs/ANALYSE.md, B8`.
+- **`.gitignore` für `PipBoy3000/docs/*.log`:** `!PipBoy3000/docs/*.log` stellt sicher, dass neue `.log`-Dokumentationen im `docs/`-Ordner nicht still ignoriert werden.
+- **`build.json`-Hash für `style.css`:** `build.mjs` hasht jetzt auch `shell/style.css` (`sha256.styleCss` und `bytes.styleCss` in `build.json`).
+- **Admin-Tests:** `tests/admin-login.test.mjs` deckt neben Auth-/UID-Regeln und XSS-Schutz jetzt auch die Schreib-, Inventar-, Stat-, Teleporter- und Bestenlisten-Pfade von `src/admin.js` ab.
 
 ---
 

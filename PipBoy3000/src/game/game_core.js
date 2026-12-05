@@ -600,6 +600,7 @@ window.Game = {
                 if (typeof WorldGen !== 'undefined') WorldGen.setSeed(this.state.worldSeed);
                 
                 if(!this.state.explored) this.state.explored = {};
+                if(!(this.state.dungeonLevel > 0) && window.ExploredCodec) window.ExploredCodec.compact(this);
                 if(!this.state.view) this.state.view = 'map';
                 if(typeof this.state.rads === 'undefined') this.state.rads = 0;
                 if(!this.state.activeQuests) this.state.activeQuests = [];

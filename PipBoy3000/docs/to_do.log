@@ -3,10 +3,10 @@
 
 ## Dringend
 
-- [ ] ADMIN-ANMELDUNG: src/admin.js enthält Klartext-Zugangsdaten
-      (gatePass, adminUser, adminPass). Auf GitHub Pages sind sie öffentlich
-      abrufbar. Muss aus dem Client raus — Firebase-Admin-Claim oder Cloud
-      Function. Das ist der wichtigste offene Punkt.
+- [x] ADMIN-ANMELDUNG: Klartext-Zugangsdaten (gatePass, adminUser, adminPass)
+      wurden aus src/admin.js entfernt; Anmeldung läuft über Firebase-Auth mit
+      freigegebener Admin-UID und database.rules.json (tests/admin-login.test.mjs
+      inkl. Schreibpfad-Tests).
 
 ## Aus der alten to_do.log — erledigt oder erklärt
 
@@ -14,27 +14,27 @@
       -> Ursache gefunden und behoben: sechs Monster-Drops hatten keine
          Item-Definition und wurden in der Inventaransicht übersprungen
          (ANALYSE.md B4).
-- [ ] kein Munitionsverbrauch
-      -> erklärt, nicht behoben: der Verbrauchspfad ist korrekt gebaut, aber
-         keine Waffe hat ein ammoType. Braucht eine Design-Entscheidung
-         (ANALYSE.md B9).
-- [ ] POI-Fenster auf der Weltkarte (ohne Funktion, per ESC/X schließbar)
-      -> weiterhin offen. Betrifft ui/ui_view_world.js.
-- [ ] Bewegung sperren, sobald irgendein Menü oder Popup offen ist
-      -> teilweise vorhanden: Game.move prüft isGameOver und inDialog, und
-         elf Overlay-Funktionen setzen inDialog. Es fehlen Stellen, die
-         stattdessen die Klasse 'hidden' togglen.
+- [x] kein Munitionsverbrauch
+      -> verbunden (BEFUNDE.md Punkt 4, löst B9).
+- [x] POI-Fenster auf der Weltkarte (ohne Funktion, per ESC/X schließbar)
+      -> behoben: Klick auf Weltkarten-POIs oder „ORTE“ öffnet #worldmap-poi-overlay
+         mit Entfernungs-/Peilungsinfo, „ALS ZIEL“ & „ZEIGEN“, schließbar per X/ESC.
+- [x] Bewegung sperren, sobald irgendein Menü oder Popup offen ist
+      -> behoben: UI.istBlockierendesOverlayOffen() prüft jetzt zentral auch alle
+         älteren .hidden-/display-Overlays (#main-nav, #manual-overlay,
+         #patch-notes-overlay, #player-list-overlay, #worldmap-poi-overlay,
+         #bug-report-overlay, #reset-overlay) in Game.move, Tastatur & Touch-Joystick.
 - [x] Lockpicking auf Truhen in Dungeons
       -> vorhanden: openChest ab Dungeon-Ebene 3 startet das Minigame.
 - [ ] Neue und mehr Quests (5 Stück, davon eine Anfängerquest)
 - [ ] Tutorial als Abfolge von Anfängerquests
-- [ ] Quests zum Waffen-Modding
+- [ ] Quests zum Waffen-Modding (Anfangsquest „Meisterbüchsenmacher“ vorhanden, weitere Ausbauquests offen)
 
 ## Aus dem Umbau neu
 
-- [ ] Monsterdaten zusammenführen: data_monsters.js ersetzt den Katalog
-      vollständig statt ihn zu ergänzen (ANALYSE.md B10).
-- [ ] Firebase v9/v10 modular — jetzt möglich, weil ES-Module vorhanden sind.
+- [x] Monsterdaten zusammenführen: data_monsters.js nutzt jetzt Object.assign
+      statt den Katalog zu ersetzen (ANALYSE.md B10, tests/punkt2-altlasten.test.mjs).
+- [ ] Firebase v9/v10 modular — bewusst noch auf compat 8.10.1 belassen, da Offline-CDN-Fallback & boot-robustheit.test.mjs darauf aufbauen; spätere Eigenmigration möglich.
 - [x] templates/radio.html und vault.html waren nie erreichbar (radio rief
       nicht existierende Functions). Gelöscht, dazu der tote Detail-Block in
       quests.html (BEFUNDE.md Punkt 2).
@@ -54,6 +54,8 @@
       beeinflusst Preise, Truhen haben drei Typen (Dietrich, Bombe, Terminal)
       und damit sind hacking und defusal erreichbar, Waffenpreise folgen dem
       Schaden. Wächter: tests/balance.test.mjs (13 Tests, jetzt streng).
-- [ ] Spielstand verkleinern: 'explored' wächst um ~45 kB pro Sektor.
+- [x] Spielstand verkleinern: explored speichert Sektoren jetzt RLE-komprimiert
+      unter `s:sx,sy` (>90 % kleiner) inkl. Verlustfreier Altstand-Migration und
+      Wiederherstellung/Bereinigung von sectorExploredCache beim Dungeon-Exit.
 - [x] CI: `.github/workflows/pipboy-verify.yml` baut, testet und prüft, dass der
       eingecheckte Build zum Quellstand passt; dazu der Portal-Test.

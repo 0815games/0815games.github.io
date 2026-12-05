@@ -185,6 +185,8 @@ Object.assign(UI, {
     },
 
     switchView: async function(name) {
+        if (typeof document === 'undefined' || !document) return;
+        if (!this.els || !this.els.view) return;
         if (window.CoopWalkActionGuard?.isBlocked()) return;
         const walkGeneration=window.CoopWalkActionGuard?.generation();
         const walkCurrent=()=>!window.CoopWalkActionGuard?.isBlocked() && window.CoopWalkActionGuard?.generation()===walkGeneration;

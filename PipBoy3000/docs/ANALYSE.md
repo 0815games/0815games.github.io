@@ -113,11 +113,9 @@ Zweig „WAFFE LEER" in `playerAttack` ist erstmals erreichbar. Details und
 Begründungen in [BEFUNDE.md](BEFUNDE.md) Punkt 4, elf Tests in
 `tests/ammo.test.mjs`.
 
-### B10 — Doppelt gepflegte Monsterdaten *(offen, dokumentiert)*
-`data_monsters.js` **ersetzt** `GameData.monsters` vollständig, statt zu
-ergänzen (`data_core.js` nutzt `Object.assign`, `data_monsters.js` eine direkte
-Zuweisung). Änderungen an den Monstern in `data_core.js` wirken nicht. Der
-Katalog ist derzeit in Ordnung, aber die Falle bleibt.
+### B10 — Doppelt gepflegte Monsterdaten *(behoben)*
+`data_monsters.js` nutzt jetzt `Object.assign(window.GameData.monsters || {}, ...)`
+und führt damit vorhandene Einträge zusammen, statt den Katalog zu ersetzen.
 
 ---
 
@@ -205,14 +203,11 @@ Verbrauchsgüter steht in [BALANCING.md](BALANCING.md) (erzeugt von
 
 ## 5. Was noch offen ist
 
-| Punkt | Warum noch offen |
+| Punkt | Status / Hinweis |
 |---|---|
-| **Monsterdaten zusammenführen** (B10) | `data_monsters.js` sollte `Object.assign` nutzen wie die übrigen Datenmodule. Kleiner Eingriff, eigener Schritt. |
-| **Firebase v9/v10 modular** | Der Umbau auf ES-Module ist die Voraussetzung; jetzt möglich, aber ein eigener Schritt mit eigenem Test (Auth-Fluss). |
-| **Admin-Anmeldung** | `src/admin.js` enthält Klartext-Zugangsdaten. Auf GitHub Pages sind sie öffentlich abrufbar. Das muss raus aus dem Client — Firebase-Admin-Claim oder Cloud Function. **Dringendster offener Punkt.** |
-| **Splitter-Duplikate** | `MiniGames.init`/`.end` gibt es absichtlich je Spielart; das ist kein Fehler, aber beim Modularisieren prüfen. |
-| **`templates/radio.html`** | Hängt an einem `btn-radio`, den es in `index.html` nicht gibt. Entweder Button zurück oder Template löschen. |
-| **Speichergröße** | `explored` wächst pro erkundetem Sektor um ~45 kB im Spielstand. Bei 10 Sektoren ~450 kB pro Speicherung. Kompaktere Ablage (Bitmap) wäre sinnvoll. |
+| **Firebase v9/v10 modular** | Der Umbau auf ES-Module ist abgeschlossen; `network.js`/`index.html` nutzen weiter compat `8.10.1` für den abgesicherten Offline-CDN-Fallback (`tests/boot-robustheit.test.mjs`). |
+| **Splitter-Duplikate** | `MiniGames.init`/`.end` gibt es absichtlich je Spielart; beim weiteren Modularisieren prüfen. |
+| **Neue Questreihen / Tutorial-Questline** | Weitere Anfänger- und Waffen-Modding-Quests aus `docs/to_do.log` noch offen. |
 
 ---
 

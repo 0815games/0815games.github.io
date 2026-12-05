@@ -88,6 +88,8 @@ test('Versionsstempel steht an genau einer Stelle', () => {
   assert.match(version, /^\d+\.\d+/, `unerwarteter Versionsstempel: ${version}`);
   const built = JSON.parse(readFileSync(join(ROOT, 'build.json'), 'utf8'));
   assert.equal(built.version, version, 'Build und Quelle nennen unterschiedliche Versionen');
+  assert.match(built.sha256.styleCss || '', /^[a-f0-9]{16}$/, 'build.json fehlt der sha256-Hash für style.css');
+  assert.ok(Number(built.bytes?.styleCss) > 0, 'build.json fehlt bytes.styleCss');
 });
 
 test('die Hüllseiten laden keine Einzeldateien mehr', () => {

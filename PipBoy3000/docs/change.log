@@ -82,6 +82,12 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.60 (Weltkarten-Ortsfenster, Bewegungssperre, RLE-Spielstand & Altlasten, 2026-11-24)
+- **Weltkarten-POI-Fenster**: Entdeckte Dungeons werden auf der Weltkarte gerendert; Klick auf ein POI-Symbol oder auf `ORTE` öffnet `#worldmap-poi-overlay` (Entfernung, Peilung, `ZEIGEN`, `ALS ZIEL`, per X/ESC schließbar).
+- **Einheitliche Bewegungssperre**: `UI.istBlockierendesOverlayOffen()` sperrt Bewegung (`Game.move`, Tastatur, Touch-Joystick) auch bei offenen `.hidden`-Overlays wie Burger-Menü, Handbuch, Patch-Notizen, Spielerliste und POI-Fenster.
+- **Spielstand-Kompaktierung (`explored`)**: Verlustfreie RLE-Kodierung (`s:sx,sy`) reduziert den Speicherbedarf pro Sektor um >90 % inkl. Altstand-Migration und Wiederherstellung/Bereinigung von `sectorExploredCache` beim Dungeon-Exit.
+- **Altlasten (`BEFUNDE.md` Punkt 8 / B10)**: `data_monsters.js` nutzt `Object.assign`, `build.mjs` hasht auch `shell/style.css` (`sha256.styleCss` / `bytes.styleCss` in `build.json`), `.gitignore` enthält `!PipBoy3000/docs/*.log` und `tests/admin-login.test.mjs` testet nun auch die Admin-Schreibpfade.
+
 ## v14.0.59 (V.A.T.S. 2.0, Mod-Icons & Dungeon-Artworks, 2026-11-24)
 - [ARTWORK & ICONS] Alle 7 Waffen-Mod-Icons (`docs/muster/mod_*.png` -> `img/items/mod_*.png`) via Bildgenerierung im einheitlichen `#39ff14`-Pip-Boy-Stil ersetzt sowie eigene Szenen-Artworks für Funkturm (`assets/dungeon-tower.jpg`), Raider-Lager (`assets/dungeon-raider.jpg`) und Verstrahlte Höhle (`assets/dungeon-cave.jpg`) in `ui_render_overlays.js` eingebunden.
 - [V.A.T.S. 2.0] `VatsSystem` (`game_combat.js`, `templates/combat.html`, `ui_render_views.js`, `ui_combat.js`) ergänzt: alle 19 Monster haben nun 4–5 individuelle Körperteile mit eigenen Trefferchancen, Schadensmultiplikatoren, Körperteil-Panzerung und Verkrüppelungs-/Blend-/Überladungs-Effekten.

@@ -2,7 +2,9 @@
 
 if(typeof window.GameData === 'undefined') window.GameData = {};
 
-window.GameData.monsters = {
+// Bestehende Einträge (z. B. aus data_core.js) erhalten statt komplett zu
+// überschreiben (docs/ANALYSE.md, B10).
+window.GameData.monsters = Object.assign(window.GameData.monsters || {}, {
     // Lvl 1 - Farmbar für das Rucksack-Gestell
     radRoach: { 
         name: "Rad-Kakerlake", 
@@ -111,6 +113,6 @@ window.GameData.monsters = {
         name: "Wachbot", hp: 340, dmg: 52, xp: [360,520], loot: 45, minLvl: 9,
         drops: [ {id:'fusion_core', c: 0.45}, {id:'circuit', c: 0.8}, {id:'titanium', c: 0.55}, {id:'ammo_micro', c: 0.6} ]
     }
-};
+});
 
 if(typeof Game !== 'undefined') Game.monsters = window.GameData.monsters;

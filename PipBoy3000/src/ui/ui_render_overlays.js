@@ -1019,10 +1019,14 @@ Object.assign(UI, {
             const nav = document.getElementById('nav-eingabe');
             const bug = document.getElementById('bug-report-overlay');
             const pl = document.getElementById('player-list-overlay');
+            const poi = document.getElementById('worldmap-poi-overlay');
             if (bug) {
                 e.preventDefault(); e.stopPropagation();
                 if (typeof UI.schliesseBugModal === 'function') UI.schliesseBugModal();
                 else bug.remove();
+            } else if (poi && !poi.classList.contains('hidden') && poi.style.display !== 'none') {
+                e.preventDefault(); e.stopPropagation();
+                if (typeof UI.closeWorldPoiWindow === 'function') UI.closeWorldPoiWindow();
             } else if (manual && !manual.classList.contains('hidden')) {
                 e.preventDefault(); e.stopPropagation();
                 if (typeof UI.schliesseHandbuch === 'function') UI.schliesseHandbuch();

@@ -25,13 +25,25 @@ window.GameData = window.GameData || {};
 // veroeffentlichten Eintraegen und bleibt bestehen, bis es erledigt ist.
 window.GameData.offenePunkte = [
     'Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon.',
-    'Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests.'
+    'Firebase-Modularisierung (v9/v10): bleibt bewusst auf compat 8.10.1 für den abgesicherten CDN-Offline-Fallback, bis eine eigene Offline-Bündelung vorgesehen ist.',
+    'Weitere Quests (Anfänger-/Tutorial-Questline & zusätzliche Modding-Quests) laut docs/to_do.log.'
 ];
 
 // Veroeffentlichte Versionen, neueste zuerst. Nach jedem echten Release wird
 // hier ein Eintrag ergaenzt - mit dem, was tatsaechlich ausgeliefert wurde,
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
+  {
+    version: '14.0.60',
+    datum: '2026-11-24',
+    title: 'Weltkarten-Ortsfenster, Overlay-Bewegungssperre, RLE-Spielstand & Altlastenbereinigung',
+    punkte: [
+      'Weltkarte erweitert: Entdeckte Dungeons (Supermarkt, Höhle, Militärbunker, Raider-Lager, Funkturm) werden nun direkt auf der Weltkarte gezeichnet. Ein Klick auf ein POI-Symbol oder auf „ORTE“ öffnet das neue Ortsfenster (`#worldmap-poi-overlay`) mit Richtung, Entfernung, „ZEIGEN“ und „ALS ZIEL“ (schließbar per X/ESC).',
+      'Einheitliche Bewegungssperre (`UI.istBlockierendesOverlayOffen`) eingeführt: Alle älteren `.hidden`/Anzeige-Overlays (Burger-Menü, Handbuch, Patch-Notizen, Spielerliste, POI-Fenster, Bug-Report) blockieren nun zuverlässig Schritt-, Tastatur- und Joystick-Bewegungen.',
+      'Spielstand-Größe um >90 % geschrumpft: `explored` speichert Sektoren jetzt verlustfrei RLE-komprimiert (`s:sx,sy`) inkl. automatischer Migration alter Spielstände und Bereinigung von `sectorExploredCache` beim Verlassen eines Dungeons.',
+      'Altlasten aus `BEFUNDE.md` Punkt 8 / `ANALYSE.md` B10 behoben: `data_monsters.js` führt Monsterdaten via `Object.assign` zusammen, `build.json` hasht jetzt auch `shell/style.css` (`sha256.styleCss`), `.gitignore` nimmt `PipBoy3000/docs/*.log` aus und `tests/admin-login.test.mjs` testet nun auch die Schreibpfade in `src/admin.js`.'
+    ]
+  },
   {
     version: '14.0.59',
     datum: '2026-11-24',

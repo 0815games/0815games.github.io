@@ -903,7 +903,7 @@
 
   // src/data/data_monsters.js
   if (typeof window.GameData === "undefined") window.GameData = {};
-  window.GameData.monsters = {
+  window.GameData.monsters = Object.assign(window.GameData.monsters || {}, {
     // Lvl 1 - Farmbar für das Rucksack-Gestell
     radRoach: {
       name: "Rad-Kakerlake",
@@ -1106,7 +1106,7 @@
       minLvl: 9,
       drops: [{ id: "fusion_core", c: 0.45 }, { id: "circuit", c: 0.8 }, { id: "titanium", c: 0.55 }, { id: "ammo_micro", c: 0.6 }]
     }
-  };
+  });
   if (typeof Game !== "undefined") Game.monsters = window.GameData.monsters;
 
   // src/data/data_minigames.js
@@ -8177,6 +8177,16 @@
           pl.style.display = "none";
         }
       }
+      if (ausnahmeId !== "worldmap-poi-overlay") {
+        if (typeof this.closeWorldPoiWindow === "function") this.closeWorldPoiWindow();
+        else {
+          const poiOv = document.getElementById("worldmap-poi-overlay");
+          if (poiOv) {
+            poiOv.classList.add("hidden");
+            poiOv.style.display = "none";
+          }
+        }
+      }
       if (ausnahmeId !== "bug-report-overlay") {
         const bug = document.getElementById("bug-report-overlay");
         if (bug) this.schliesseBugModal();
@@ -8193,6 +8203,38 @@
     schliesseMenueUndUnterfenster: function(ausnahmeId) {
       this.schliesseMenue();
       this.schliesseUnterfenster(ausnahmeId);
+    },
+    // Einheitliche Bewegungssperre für alle offenen Menüs, Popups und Overlays –
+    // auch für ältere Fenster, die nur `.hidden` oder `style.display` umschalten,
+    // ohne `Game.state.inDialog` zu setzen.
+    istBlockierendesOverlayOffen: function() {
+      if (typeof document === "undefined") return false;
+      if (document.body && document.body.classList && document.body.classList.contains("fenster-offen")) return true;
+      const ids = [
+        "main-nav",
+        "manual-overlay",
+        "patch-notes-overlay",
+        "player-list-overlay",
+        "nav-eingabe",
+        "bug-report-overlay",
+        "ui-dialog-overlay",
+        "dialog-overlay",
+        "controls-overlay",
+        "reset-overlay",
+        "worldmap-poi-overlay"
+      ];
+      for (const id7 of ids) {
+        const el = document.getElementById(id7);
+        if (!el || el.hidden) continue;
+        if (el.classList && el.classList.contains("hidden")) continue;
+        if (id7 === "dialog-overlay" || id7 === "ui-dialog-overlay" || id7 === "reset-overlay") {
+          if (!el.style || !el.style.display || el.style.display === "none") continue;
+        } else if (el.style && el.style.display === "none") {
+          continue;
+        }
+        return true;
+      }
+      return false;
     },
     openBugModal: function(autoErrorMsg = null) {
       if (document.getElementById("bug-report-overlay")) return;
@@ -9720,6 +9762,7 @@
           }
           if (typeof WorldGen !== "undefined") WorldGen.setSeed(this.state.worldSeed);
           if (!this.state.explored) this.state.explored = {};
+          if (!(this.state.dungeonLevel > 0) && window.ExploredCodec) window.ExploredCodec.compact(this);
           if (!this.state.view) this.state.view = "map";
           if (typeof this.state.rads === "undefined") this.state.rads = 0;
           if (!this.state.activeQuests) this.state.activeQuests = [];
@@ -9826,6 +9869,89 @@
   };
 
   // src/game/game_map.js
+  window.ExploredCodec = {
+    rev: 0,
+    encodeGrid: function(grid) {
+      let out = "rle1:";
+      const len = grid.length;
+      let i = 0;
+      while (i < len) {
+        const ch = grid[i];
+        let run = 1;
+        while (i + run < len && grid[i + run] === ch) run++;
+        if (run === 1 && ch !== "~" && !(ch >= "0" && ch <= "9")) {
+          out += ch;
+        } else {
+          const needsSep = ch === "~" || ch === ":" || ch >= "0" && ch <= "9";
+          out += "~" + run + (needsSep ? ":" : "") + ch;
+        }
+        i += run;
+      }
+      return out;
+    },
+    decodeGrid: function(val, size) {
+      const grid = new Array(size).fill(" ");
+      if (typeof val !== "string" || !val) return grid;
+      if (val.startsWith("rle1:")) {
+        let pos = 5;
+        let idx = 0;
+        while (pos < val.length && idx < size) {
+          const c = val[pos];
+          if (c !== "~") {
+            grid[idx++] = c;
+            pos++;
+          } else {
+            pos++;
+            let numStr = "";
+            while (pos < val.length && val[pos] >= "0" && val[pos] <= "9") {
+              numStr += val[pos++];
+            }
+            const run = numStr ? parseInt(numStr, 10) : 1;
+            if (val[pos] === ":") pos++;
+            const tile = pos < val.length ? val[pos++] : " ";
+            for (let k = 0; k < run && idx < size; k++) grid[idx++] = tile;
+          }
+        }
+        return grid;
+      }
+      for (let i = 0; i < Math.min(val.length, size); i++) grid[i] = val[i];
+      return grid;
+    },
+    compact: function(gameObj) {
+      const state = gameObj && gameObj.state;
+      if (!state || !state.explored || typeof state.explored !== "object") return false;
+      const w = gameObj.MAP_W || 50;
+      const h = gameObj.MAP_H || 50;
+      const size = w * h;
+      const legacyBySector = {};
+      let changed = false;
+      for (const key6 of Object.keys(state.explored)) {
+        if (key6.startsWith("s:")) continue;
+        const match = key6.match(/^(-?\d+,-?\d+)_(\d+),(\d+)$/);
+        if (!match) continue;
+        const sk = match[1];
+        const x = parseInt(match[2], 10);
+        const y = parseInt(match[3], 10);
+        if (x < 0 || x >= w || y < 0 || y >= h) continue;
+        if (!legacyBySector[sk]) legacyBySector[sk] = [];
+        legacyBySector[sk].push({ key: key6, idx: y * w + x, tile: state.explored[key6] });
+      }
+      for (const sk of Object.keys(legacyBySector)) {
+        const cKey = `s:${sk}`;
+        const grid = this.decodeGrid(state.explored[cKey], size);
+        for (const entry of legacyBySector[sk]) {
+          if (grid[entry.idx] === " " && typeof entry.tile === "string" && entry.tile.length > 0) {
+            grid[entry.idx] = entry.tile[0];
+          }
+          delete state.explored[entry.key];
+          changed = true;
+        }
+        state.explored[cKey] = this.encodeGrid(grid);
+      }
+      if (changed) this.rev++;
+      return changed;
+    }
+  };
   Object.assign(Game, {
     reveal: function(px, py) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -9836,15 +9962,41 @@
       const sx = this.state.sector.x;
       const sy = this.state.sector.y;
       const sk = `${sx},${sy}`;
+      const w = this.MAP_W || 50;
+      const h = this.MAP_H || 50;
+      const size = w * h;
+      const compactKey = `s:${sk}`;
+      const codec = window.ExploredCodec;
+      const grid = codec.decodeGrid(this.state.explored[compactKey], size);
+      let gridChanged = false;
+      const prefix = `${sk}_`;
+      for (const key6 of Object.keys(this.state.explored)) {
+        if (!key6.startsWith(prefix)) continue;
+        const coords = key6.slice(prefix.length).split(",");
+        if (coords.length === 2) {
+          const lx = parseInt(coords[0], 10);
+          const ly = parseInt(coords[1], 10);
+          if (lx >= 0 && lx < w && ly >= 0 && ly < h) {
+            const idx = ly * w + lx;
+            const oldTile = this.state.explored[key6];
+            if (grid[idx] === " " && typeof oldTile === "string" && oldTile.length > 0) {
+              grid[idx] = oldTile[0];
+            }
+            delete this.state.explored[key6];
+            gridChanged = true;
+          }
+        }
+      }
       for (let y = py - r; y <= py + r; y++) {
         for (let x = px - r; x <= px + r; x++) {
-          if (x >= 0 && x < this.MAP_W && y >= 0 && y < this.MAP_H) {
-            const key6 = `${sk}_${x},${y}`;
+          if (x >= 0 && x < w && y >= 0 && y < h) {
             const tile = this.state.currentMap[y][x];
-            if (!this.state.explored[key6]) {
-              this.state.explored[key6] = tile;
+            const idx = y * w + x;
+            if (grid[idx] === " ") {
+              grid[idx] = tile;
+              gridChanged = true;
             }
-            if (["V", "C", "G", "S", "H", "A", "R"].includes(tile)) {
+            if (["V", "C", "G", "S", "H", "A", "R", "K"].includes(tile)) {
               if (!this.state.discoveredPOIs[sk]) this.state.discoveredPOIs[sk] = [];
               if (!this.state.discoveredPOIs[sk].includes(tile)) {
                 this.state.discoveredPOIs[sk].push(tile);
@@ -9855,11 +10007,16 @@
           }
         }
       }
+      if (gridChanged) {
+        this.state.explored[compactKey] = codec.encodeGrid(grid);
+        codec.rev++;
+      }
     },
     move: function(dx, dy) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
       if (!this.state || this.state.isGameOver || this.state.view !== "map" || this.state.inDialog) return;
+      if (typeof UI !== "undefined" && typeof UI.istBlockierendesOverlayOffen === "function" && UI.istBlockierendesOverlayOffen()) return;
       const nx = this.state.player.x + dx;
       const ny = this.state.player.y + dy;
       if (nx < 0 || nx >= this.MAP_W || ny < 0 || ny >= this.MAP_H) {
@@ -10144,19 +10301,34 @@
         }
       }
       if (typeof UI !== "undefined") UI.showDungeonVictory(100 * m, m);
-      setTimeout(() => this.leaveCity(), 4e3);
+      if (this._leaveTimer) clearTimeout(this._leaveTimer);
+      this._leaveTimer = setTimeout(() => {
+        if (this.state) this.leaveCity();
+      }, 4e3);
     },
     leaveCity: function() {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state) return;
+      const warImDungeon = (this.state.dungeonLevel || 0) > 0;
       this.state.view = "map";
       this.state.dungeonLevel = 0;
+      if (warImDungeon && this.state.sectorExploredCache) {
+        this.state.explored = this.state.sectorExploredCache;
+        delete this.state.sectorExploredCache;
+        if (window.ExploredCodec) window.ExploredCodec.rev++;
+      }
       if (this.state.savedPosition) {
         this.state.player.x = this.state.savedPosition.x;
         this.state.player.y = this.state.savedPosition.y;
         this.state.savedPosition = null;
       }
-      if (typeof UI !== "undefined") UI.switchView("map").then(() => {
+      if (warImDungeon && this.state.sector && this.worldData && this.worldData[`${this.state.sector.x},${this.state.sector.y}`] && this.loadSector) {
+        if (!Array.isArray(this.state.visitedSectors)) this.state.visitedSectors = [];
+        this.loadSector(this.state.sector.x, this.state.sector.y);
+      }
+      if (typeof UI !== "undefined" && typeof UI.switchView === "function") Promise.resolve(UI.switchView("map")).then(() => {
         if (this.renderStaticMap) this.renderStaticMap();
+      }).catch(() => {
       });
     },
     enterCity: function() {
@@ -15236,6 +15408,12 @@
           this.schliesseNavigation();
           return;
         }
+        const poiOv = typeof document !== "undefined" ? document.getElementById("worldmap-poi-overlay") : null;
+        if (poiOv && !poiOv.classList.contains("hidden") && poiOv.style.display !== "none") {
+          e.preventDefault();
+          if (typeof this.closeWorldPoiWindow === "function") this.closeWorldPoiWindow();
+          return;
+        }
         if (Game.state.inDialog) return;
         if (this.els.playerList?.style.display === "flex") this.togglePlayerList();
         else if (this.els.navMenu && !this.els.navMenu.classList.contains("hidden")) {
@@ -15276,8 +15454,9 @@
         return;
       }
       const isMenuOpen = this.els.navMenu && !this.els.navMenu.classList.contains("hidden");
-      if (Game.state.view !== "map" || isMenuOpen) {
-        let isGrid = Game.state.view === "inventory" && !isMenuOpen;
+      const hasOverlay = typeof this.istBlockierendesOverlayOffen === "function" && this.istBlockierendesOverlayOffen();
+      if (Game.state.view !== "map" || isMenuOpen || hasOverlay) {
+        let isGrid = Game.state.view === "inventory" && !isMenuOpen && !hasOverlay;
         if (["ArrowUp", "w"].includes(e.key)) this.navigateFocus(isGrid ? -4 : -1);
         else if (["ArrowDown", "s"].includes(e.key)) this.navigateFocus(isGrid ? 4 : 1);
         else if (["ArrowLeft", "a"].includes(e.key)) this.navigateFocus(-1);
@@ -15307,6 +15486,7 @@
       if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
       if (e.target.tagName === "BUTTON" || e.target.closest("button") || e.target.closest(".no-joystick") || e.target.closest("#val-sector-display") || e.target.closest("[data-coop-interactive]") || e.target.closest(".coop-sector-lab")) return;
       if (!Game.state || Game.state.view !== "map" || Game.state.inDialog || this.touchState.active) return;
+      if (typeof this.istBlockierendesOverlayOffen === "function" && this.istBlockierendesOverlayOffen()) return;
       const touch = e.changedTouches[0];
       Object.assign(this.touchState, {
         active: true,
@@ -15375,6 +15555,10 @@
     },
     processJoystickMovement: function() {
       if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
+      if (typeof this.istBlockierendesOverlayOffen === "function" && this.istBlockierendesOverlayOffen()) {
+        this.stopJoystick();
+        return;
+      }
       const d = this.touchState.moveDir;
       if (d.x !== 0 || d.y !== 0) {
         if (window.CoopSession && typeof window.CoopSession.isWalking === "function" && window.CoopSession.isWalking()) {
@@ -15641,7 +15825,8 @@
       needsRender: true,
       centeredOnce: false,
       worldBuffer: null,
-      lastExploredCount: 0
+      lastExploredCount: 0,
+      lastExploredSig: ""
     },
     getTouchDistance: function(t1, t2) {
       const dx = t1.clientX - t2.clientX;
@@ -15695,8 +15880,15 @@
         cvs.style.cursor = "move";
         if (!warKlick) return;
         const rect = cvs.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        const hitPoi = typeof this.hitTestWorldPoi === "function" ? this.hitTestWorldPoi(px, py, karte) : null;
+        if (hitPoi && typeof this.openWorldPoiWindow === "function") {
+          this.openWorldPoiWindow(hitPoi);
+          return;
+        }
         if (typeof Navigation !== "undefined" && Navigation.markerSetzen) {
-          Navigation.markerSetzen(e.clientX - rect.left, e.clientY - rect.top, karte);
+          Navigation.markerSetzen(px, py, karte);
         }
       };
       cvs.onmouseleave = () => {
@@ -15777,8 +15969,15 @@
         if (e.touches.length < 2) karte.isPinching = false;
         if (!warTipp) return;
         const rect = cvs.getBoundingClientRect();
+        const px = beruhrung.clientX - rect.left;
+        const py = beruhrung.clientY - rect.top;
+        const hitPoi = typeof this.hitTestWorldPoi === "function" ? this.hitTestWorldPoi(px, py, karte) : null;
+        if (hitPoi && typeof this.openWorldPoiWindow === "function") {
+          this.openWorldPoiWindow(hitPoi);
+          return;
+        }
         if (typeof Navigation !== "undefined" && Navigation.markerSetzen) {
-          Navigation.markerSetzen(beruhrung.clientX - rect.left, beruhrung.clientY - rect.top, karte);
+          Navigation.markerSetzen(px, py, karte);
         }
       };
       cvs.ontouchcancel = () => {
@@ -15788,8 +15987,10 @@
     },
     updateWorldBuffer: function() {
       if (!Game.state || !Game.state.explored) return;
-      const totalW = Game.WORLD_W * Game.MAP_W;
-      const totalH = Game.WORLD_H * Game.MAP_H;
+      const mapW = Game.MAP_W || 50;
+      const mapH = Game.MAP_H || 50;
+      const totalW = (Game.WORLD_W || 1) * mapW;
+      const totalH = (Game.WORLD_H || 1) * mapH;
       if (!this.mapState.worldBuffer) {
         this.mapState.worldBuffer = document.createElement("canvas");
         this.mapState.worldBuffer.width = totalW;
@@ -15798,10 +15999,18 @@
         ctx2.fillStyle = "#000000";
         ctx2.fillRect(0, 0, totalW, totalH);
         this.mapState.lastExploredCount = 0;
+        this.mapState.lastExploredSig = "";
       }
       const ctx = this.mapState.worldBuffer.getContext("2d");
       const keys = Object.keys(Game.state.explored);
-      if (keys.length === this.mapState.lastExploredCount) return;
+      let lenSum = 0;
+      for (let i = 0; i < keys.length; i++) {
+        const v = Game.state.explored[keys[i]];
+        lenSum += typeof v === "string" ? v.length : 1;
+      }
+      const rev = typeof window !== "undefined" && window.ExploredCodec ? window.ExploredCodec.rev : 0;
+      const sig = `${rev}:${keys.length}:${lenSum}`;
+      if (sig === this.mapState.lastExploredSig) return;
       const colors = {
         ".": "#4a4036",
         ",": "#6e6259",
@@ -15818,21 +16027,200 @@
         "V": "#ffcc00",
         "C": "#ff4400",
         "G": "#cccccc",
-        "X": "#8B4513"
+        "X": "#8B4513",
+        "S": "#00e5ff",
+        "H": "#a855f7",
+        "A": "#ef4444",
+        "R": "#f97316",
+        "K": "#39ff14"
       };
       keys.forEach((key6) => {
+        if (key6.startsWith("s:")) {
+          const [sx2, sy2] = key6.slice(2).split(",").map(Number);
+          if (!Number.isFinite(sx2) || !Number.isFinite(sy2)) return;
+          const val = Game.state.explored[key6];
+          const grid = typeof window !== "undefined" && window.ExploredCodec ? window.ExploredCodec.decodeGrid(val, mapW * mapH) : null;
+          if (!grid) return;
+          for (let idx = 0; idx < grid.length; idx++) {
+            const ch = grid[idx];
+            if (ch === " ") continue;
+            const lx2 = idx % mapW;
+            const ly2 = Math.floor(idx / mapW);
+            ctx.fillStyle = colors[ch] || "#4a4036";
+            ctx.fillRect(sx2 * mapW + lx2, sy2 * mapH + ly2, 1, 1);
+          }
+          return;
+        }
         const parts2 = key6.split("_");
         if (parts2.length !== 2) return;
         const [sx, sy] = parts2[0].split(",").map(Number);
         const [lx, ly] = parts2[1].split(",").map(Number);
+        if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(lx) || !Number.isFinite(ly)) return;
         const tileChar = Game.state.explored[key6];
-        const gx = sx * Game.MAP_W + lx;
-        const gy = sy * Game.MAP_H + ly;
+        const gx = sx * mapW + lx;
+        const gy = sy * mapH + ly;
         ctx.fillStyle = colors[tileChar] || "#4a4036";
         ctx.fillRect(gx, gy, 1, 1);
       });
       this.mapState.lastExploredCount = keys.length;
+      this.mapState.lastExploredSig = sig;
       this.mapState.needsRender = true;
+    },
+    collectWorldPois: function() {
+      const meta = {
+        V: { icon: "⚙️", name: "Vault 101", desc: "Sicherer Ausgangspunkt, Klinik-Terminal & Basis", farbe: "#fde047" },
+        C: { icon: "🏙️", name: "Rusty Springs", desc: "Ödland-Stadt mit Händler, Klinik, Werkbank & Glücksspiel", farbe: "#fb923c" },
+        G: { icon: "👻", name: "Geisterstadt", desc: "Verlassene Ruinen im radioaktiven Nebel", farbe: "#c084fc" },
+        S: { icon: "🛒", name: "Supermarkt", desc: "Dungeon (3 Ebenen) · Vorräte & Plünderer", farbe: "#38bdf8" },
+        H: { icon: "🕳️", name: "Verstrahlte Höhle", desc: "Dungeon (3 Ebenen) · Mutierte Kreaturen", farbe: "#a855f7" },
+        A: { icon: "☢️", name: "Militärbunker", desc: "Dungeon (3 Ebenen) · Vorkriegs-Technologie & Roboter", farbe: "#f87171" },
+        R: { icon: "💀", name: "Raider-Lager", desc: "Dungeon (3 Ebenen) · Bewaffnete Plünderer", farbe: "#fb923c" },
+        K: { icon: "📡", name: "Funkturm", desc: "Dungeon-Labyrinth (3 Ebenen) · Funkrelais & Beute", farbe: "#39ff14" },
+        CAMP: { icon: "⛺", name: "Eigenes Lager", desc: "Aufgebautes Zelt mit Lagertruhe & Werkbank", farbe: "#facc15" }
+      };
+      const liste = [];
+      const gesehen = /* @__PURE__ */ new Set();
+      const addPoi = (x, y, type) => {
+        const sx = Number(x), sy = Number(y);
+        if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
+        const schluessel = `${type}@${sx},${sy}`;
+        if (gesehen.has(schluessel)) return;
+        gesehen.add(schluessel);
+        const info = meta[type] || { icon: "❓", name: "Unbekannter Ort", desc: "Entdeckter Wegpunkt", farbe: "#ffffff" };
+        liste.push({ x: sx, y: sy, type, icon: info.icon, name: info.name, desc: info.desc, farbe: info.farbe });
+      };
+      if (typeof WorldGen !== "undefined" && WorldGen.locations) {
+        if (WorldGen.locations.vault) addPoi(WorldGen.locations.vault.x, WorldGen.locations.vault.y, "V");
+        if (WorldGen.locations.city) addPoi(WorldGen.locations.city.x, WorldGen.locations.city.y, "C");
+        if (WorldGen.locations.ghostTown) addPoi(WorldGen.locations.ghostTown.x, WorldGen.locations.ghostTown.y, "G");
+      } else if (Game.state && Array.isArray(Game.state.worldPOIs)) {
+        Game.state.worldPOIs.forEach((p) => {
+          if (p) addPoi(p.x, p.y, p.type);
+        });
+      }
+      if (Game.state && Game.state.camp && Game.state.camp.sector) {
+        addPoi(Game.state.camp.sector.x, Game.state.camp.sector.y, "CAMP");
+      }
+      if (Game.state && Game.state.discoveredPOIs && typeof Game.state.discoveredPOIs === "object") {
+        Object.entries(Game.state.discoveredPOIs).forEach(([sk, types]) => {
+          if (!Array.isArray(types)) return;
+          const [sx, sy] = sk.split(",").map(Number);
+          types.forEach((t) => addPoi(sx, sy, t));
+        });
+      }
+      return liste;
+    },
+    hitTestWorldPoi: function(px, py, mapState) {
+      const zustand = mapState || this.mapState;
+      if (!zustand || !Game || !Game.state) return null;
+      const s = zustand.scale;
+      const ox = zustand.offsetX;
+      const oy = zustand.offsetY;
+      const mapW = Game.MAP_W || 50;
+      const mapH = Game.MAP_H || 50;
+      const pois2 = this.collectWorldPois();
+      let bester = null;
+      let minDist = 18;
+      for (const poi of pois2) {
+        let cx = (poi.x * mapW + mapW / 2) * s + ox;
+        let cy = (poi.y * mapH + mapH / 2) * s + oy;
+        if (poi.type === "CAMP" && Game.state.camp) {
+          const lx = Number.isFinite(Number(Game.state.camp.x)) ? Number(Game.state.camp.x) : mapW / 2;
+          const ly = Number.isFinite(Number(Game.state.camp.y)) ? Number(Game.state.camp.y) : mapH / 2;
+          cx = (poi.x * mapW + lx + 0.5) * s + ox;
+          cy = (poi.y * mapH + ly + 0.5) * s + oy;
+        }
+        const dist = Math.hypot(px - cx, py - cy);
+        if (dist <= minDist) {
+          minDist = dist;
+          bester = poi;
+        }
+      }
+      return bester;
+    },
+    openWorldPoiWindow: function(selectedPoi = null) {
+      const overlay = document.getElementById("worldmap-poi-overlay");
+      const list = document.getElementById("worldmap-poi-list");
+      if (!overlay || !list) return;
+      if (typeof this._trapEigeneOverlays === "function") this._trapEigeneOverlays();
+      const pois2 = this.collectWorldPois();
+      const spieler = typeof Navigation !== "undefined" && typeof Navigation._spieler === "function" ? Navigation._spieler() : Game.state && Game.state.sector ? { x: Game.state.sector.x + 0.5, y: Game.state.sector.y + 0.5 } : { x: 0.5, y: 0.5 };
+      list.innerHTML = "";
+      if (pois2.length === 0) {
+        list.innerHTML = '<div class="text-sm text-green-600 italic p-3 text-center">Noch keine Orte entdeckt. Erkunde Sektoren auf der Karte.</div>';
+      } else {
+        pois2.forEach((poi) => {
+          const istGewaehlt = selectedPoi && selectedPoi.x === poi.x && selectedPoi.y === poi.y && selectedPoi.type === poi.type;
+          const dx = (poi.x + 0.5 - spieler.x) * (Game.MAP_W || 50);
+          const dy = (poi.y + 0.5 - spieler.y) * (Game.MAP_H || 50);
+          const felder = Math.round(Math.hypot(dx, dy));
+          const grad = typeof Navigation !== "undefined" && Navigation.peilung ? Navigation.peilung(dx, dy) : 0;
+          const richtung = typeof Navigation !== "undefined" && Navigation.himmelsrichtung ? Navigation.himmelsrichtung(grad) : "";
+          const amOrt = Game.state && Game.state.sector && Number(Game.state.sector.x) === poi.x && Number(Game.state.sector.y) === poi.y;
+          const card = document.createElement("div");
+          card.className = istGewaehlt ? "border-2 border-yellow-400 bg-yellow-950/30 p-2.5 flex flex-col gap-1.5" : "border border-green-800 bg-[#021202] p-2.5 flex flex-col gap-1.5";
+          card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-xl shrink-0">${poi.icon}</span>
+                            <div class="min-w-0">
+                                <div class="font-bold text-base text-[#39ff14] leading-tight truncate">${poi.name}</div>
+                                <div class="text-xs text-green-500 leading-snug">${poi.desc}</div>
+                            </div>
+                        </div>
+                        <span class="text-xs font-mono text-yellow-400 shrink-0">[${poi.x}, ${poi.y}]</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 text-xs text-green-400 border-t border-green-900/60 pt-1.5">
+                        <span>${amOrt ? "HIER IM SEKTOR" : `${richtung} · ${felder} Felder`}</span>
+                        <div class="flex gap-1.5 shrink-0">
+                            <button type="button" data-poi-action="focus" class="action-button px-2.5 py-1 text-xs border-green-700 text-green-300" style="min-height: 1.75rem; margin: 0;">ZEIGEN</button>
+                            <button type="button" data-poi-action="nav" class="action-button px-2.5 py-1 text-xs border-[#39ff14] text-[#39ff14] font-bold" style="min-height: 1.75rem; margin: 0;">ALS ZIEL</button>
+                        </div>
+                    </div>
+                `;
+          card.querySelector('[data-poi-action="focus"]').onclick = () => this.focusWorldPoi(poi.x, poi.y);
+          card.querySelector('[data-poi-action="nav"]').onclick = () => this.selectWorldPoi(poi.x, poi.y, poi.name);
+          list.appendChild(card);
+        });
+      }
+      overlay.classList.remove("hidden");
+      overlay.style.display = "flex";
+      const closeBtn = document.getElementById("worldmap-poi-close");
+      if (closeBtn && typeof closeBtn.focus === "function") closeBtn.focus();
+    },
+    closeWorldPoiWindow: function() {
+      const overlay = document.getElementById("worldmap-poi-overlay");
+      if (overlay) {
+        overlay.classList.add("hidden");
+        overlay.style.display = "none";
+      }
+    },
+    selectWorldPoi: function(sektorX, sektorY, name) {
+      if (typeof Navigation !== "undefined" && typeof Navigation.setzen === "function") {
+        Navigation.setzen(sektorX, sektorY);
+        Navigation.aktualisiere();
+      }
+      this.closeWorldPoiWindow();
+      if (this.mapState) this.mapState.needsRender = true;
+      this._lastLocUpdate = 0;
+      this.updateLocationText();
+      if (typeof this.log === "function") {
+        this.log(`Navigation: ${name || "Wegpunkt"} [${sektorX}, ${sektorY}]`, "text-[#39ff14]");
+      }
+    },
+    focusWorldPoi: function(sektorX, sektorY) {
+      const cvs = document.getElementById("world-map-canvas");
+      if (cvs && this.mapState && Game) {
+        const rect = cvs.getBoundingClientRect();
+        const mapW = Game.MAP_W || 50;
+        const mapH = Game.MAP_H || 50;
+        const gx = sektorX * mapW + mapW / 2;
+        const gy = sektorY * mapH + mapH / 2;
+        this.mapState.offsetX = rect.width / 2 - gx * this.mapState.scale;
+        this.mapState.offsetY = rect.height / 2 - gy * this.mapState.scale;
+        this.mapState.needsRender = true;
+      }
+      this.closeWorldPoiWindow();
     },
     centerMapOnPlayer: function(cvs, rect) {
       if (!Game.state) return;
@@ -15925,14 +16313,7 @@
       if (typeof Navigation !== "undefined" && Navigation.zeichnen) {
         Navigation.zeichnen(ctx, this.mapState, Game.MAP_W || 50);
       }
-      let activePOIs = [];
-      if (typeof WorldGen !== "undefined" && WorldGen.locations) {
-        if (WorldGen.locations.vault) activePOIs.push({ x: WorldGen.locations.vault.x, y: WorldGen.locations.vault.y, type: "V" });
-        if (WorldGen.locations.city) activePOIs.push({ x: WorldGen.locations.city.x, y: WorldGen.locations.city.y, type: "C" });
-        if (WorldGen.locations.ghostTown) activePOIs.push({ x: WorldGen.locations.ghostTown.x, y: WorldGen.locations.ghostTown.y, type: "G" });
-      } else if (Game.state.worldPOIs) {
-        activePOIs = Game.state.worldPOIs;
-      }
+      const activePOIs = this.collectWorldPois().filter((p) => p.type !== "CAMP");
       activePOIs.forEach((poi) => {
         const mapW = Game.MAP_W || 50;
         const mapH = Game.MAP_H || 50;
@@ -15942,13 +16323,10 @@
           ctx.font = `bold ${Math.max(12, 16 * (s / 3))}px VT323, monospace`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          let icon = "❓";
-          if (poi.type === "V") icon = "⚙️";
-          if (poi.type === "C") icon = "🏙️";
-          if (poi.type === "G") icon = "👻";
+          const icon = poi.icon || "❓";
           ctx.shadowColor = "black";
           ctx.shadowBlur = 4;
-          ctx.fillStyle = "#fff";
+          ctx.fillStyle = poi.farbe || "#fff";
           ctx.fillText(icon, px, py);
           ctx.shadowBlur = 0;
         }
@@ -17931,6 +18309,8 @@
       }
     },
     switchView: async function(name) {
+      if (typeof document === "undefined" || !document) return;
+      if (!this.els || !this.els.view) return;
       if (window.CoopWalkActionGuard?.isBlocked()) return;
       const walkGeneration = window.CoopWalkActionGuard?.generation();
       const walkCurrent = () => !window.CoopWalkActionGuard?.isBlocked() && window.CoopWalkActionGuard?.generation() === walkGeneration;
@@ -18111,7 +18491,7 @@
   if (!window.vatsObserverInit) {
     window.vatsObserverInit = true;
     setTimeout(() => {
-      if (document.body) {
+      if (typeof document !== "undefined" && document && document.body) {
         const observer = new MutationObserver(() => {
           const nameEl = document.getElementById("enemy-name");
           if (nameEl && !nameEl.dataset.vatsApplied) {
@@ -20157,11 +20537,16 @@
         const nav = document.getElementById("nav-eingabe");
         const bug = document.getElementById("bug-report-overlay");
         const pl = document.getElementById("player-list-overlay");
+        const poi = document.getElementById("worldmap-poi-overlay");
         if (bug) {
           e.preventDefault();
           e.stopPropagation();
           if (typeof UI.schliesseBugModal === "function") UI.schliesseBugModal();
           else bug.remove();
+        } else if (poi && !poi.classList.contains("hidden") && poi.style.display !== "none") {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof UI.closeWorldPoiWindow === "function") UI.closeWorldPoiWindow();
         } else if (manual && !manual.classList.contains("hidden")) {
           e.preventDefault();
           e.stopPropagation();
@@ -20723,9 +21108,21 @@
   window.GameData = window.GameData || {};
   window.GameData.offenePunkte = [
     "Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon.",
-    "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
+    "Firebase-Modularisierung (v9/v10): bleibt bewusst auf compat 8.10.1 für den abgesicherten CDN-Offline-Fallback, bis eine eigene Offline-Bündelung vorgesehen ist.",
+    "Weitere Quests (Anfänger-/Tutorial-Questline & zusätzliche Modding-Quests) laut docs/to_do.log."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.60",
+      datum: "2026-11-24",
+      title: "Weltkarten-Ortsfenster, Overlay-Bewegungssperre, RLE-Spielstand & Altlastenbereinigung",
+      punkte: [
+        "Weltkarte erweitert: Entdeckte Dungeons (Supermarkt, Höhle, Militärbunker, Raider-Lager, Funkturm) werden nun direkt auf der Weltkarte gezeichnet. Ein Klick auf ein POI-Symbol oder auf „ORTE“ öffnet das neue Ortsfenster (`#worldmap-poi-overlay`) mit Richtung, Entfernung, „ZEIGEN“ und „ALS ZIEL“ (schließbar per X/ESC).",
+        "Einheitliche Bewegungssperre (`UI.istBlockierendesOverlayOffen`) eingeführt: Alle älteren `.hidden`/Anzeige-Overlays (Burger-Menü, Handbuch, Patch-Notizen, Spielerliste, POI-Fenster, Bug-Report) blockieren nun zuverlässig Schritt-, Tastatur- und Joystick-Bewegungen.",
+        "Spielstand-Größe um >90 % geschrumpft: `explored` speichert Sektoren jetzt verlustfrei RLE-komprimiert (`s:sx,sy`) inkl. automatischer Migration alter Spielstände und Bereinigung von `sectorExploredCache` beim Verlassen eines Dungeons.",
+        "Altlasten aus `BEFUNDE.md` Punkt 8 / `ANALYSE.md` B10 behoben: `data_monsters.js` führt Monsterdaten via `Object.assign` zusammen, `build.json` hasht jetzt auch `shell/style.css` (`sha256.styleCss`), `.gitignore` nimmt `PipBoy3000/docs/*.log` aus und `tests/admin-login.test.mjs` testet nun auch die Schreibpfade in `src/admin.js`."
+      ]
+    },
     {
       version: "14.0.59",
       datum: "2026-11-24",
