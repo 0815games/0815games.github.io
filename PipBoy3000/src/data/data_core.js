@@ -126,17 +126,40 @@ window.GameData.questDefs = [
     {
         id: "q_cazador_sting", title: "Stich ins Wespennest", desc: "Erlege 4 giftige Cazadore in Wüste, Dschungel oder Sumpf.",
         type: "kill", target: "cazador", amount: 4, minLvl: 5, reward: { xp: 450, caps: 260, items: [{id:'radaway', c:2}, {id:'super_stimpack', c:1}] }
+    },
+    // ANFÄNGER-, TUTORIAL-, MODDING- & BOSS-QUESTKETTE
+    {
+        id: "q_first_aid", title: "Erste Jagd", desc: "Besorge 2x Kakerlakenfleisch für deine ersten Vorräte im Ödland.",
+        type: "collect", target: "meat_roach", amount: 2, minLvl: 1, reward: { xp: 40, caps: 25, items: [{id:'stimpack', c:1}, {id:'ammo_10mm', c:10}] }
+    },
+    {
+        id: "q_tutorial_gear", title: "Überlebenstraining: Feuer & Zelt", desc: "Schlage dein Zelt im Ödland auf und brate 1 Mahlzeit am Lagerfeuer.",
+        type: "cook", target: "any", preReq: "q_first_aid", amount: 1, minLvl: 1, reward: { xp: 70, caps: 40, items: [{id:'screws', c:2}, {id:'adhesive', c:1}] }
+    },
+    {
+        id: "q_mod_craft", title: "Präzisionsoptik", desc: "Baue an der Werkbank ein Zielfernrohr (mod_scope) oder erhandle eines bei einer Karawane.",
+        type: "collect", target: "mod_scope", navTarget: "city", preReq: "q_weapon_mod", amount: 1, minLvl: 2, reward: { xp: 260, caps: 180, items: [{id:'mod_ext_mag', c:1}] }
+    },
+    {
+        id: "q_mod_master", title: "Voll ausgestattetes Arsenal", desc: "Rüste eine Waffe gleichzeitig mit mindestens 2 Mods aus, um die Mod-Synergie freizuschalten.",
+        type: "weapon_mod_multi", target: "2", navTarget: "city", preReq: "q_mod_craft", amount: 1, minLvl: 4, reward: { xp: 420, caps: 300, items: [{id:'mod_receiver_hardened', c:1}] }
+    },
+    {
+        id: "q_boss_hunter", title: "Wächter der Tiefe", desc: "Stelle dich auf Ebene 3 eines beliebigen Dungeons dem benannten Endboss und besiege ihn vor dem Öffnen der Tresor-Truhe.",
+        type: "dungeon_boss", target: "any", preReq: "q_dungeon_dive", amount: 1, minLvl: 5, reward: { xp: 750, caps: 450, items: [{id:'legendary_part', c:1}, {id:'super_stimpack', c:1}] }
     }
 ];
 
 // --- LOCATIONS (NEU FÜR WIKI) ---
 window.GameData.locations = [
-    { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose Heilung." },
-    { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, einen Arzt und Werkbänke." },
-    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene Ruinenstadt voller Halluzinationen und unheimlicher Signale." },
-    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte (Regalgänge), Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit sichtbaren Gegnern, Truhen, 3 Ebenen und Zelt-Verbot." },
-    { name: "Wälder & Dschungel", coord: "[BIOM]", desc: "Verstrahlte Wälder und überwucherte Dschungel – Heimat von wilden Hunden, Yao Guai und Mirelurks." },
-    { name: "Die Glühende See & Sümpfe", coord: "[BIOM]", desc: "Stark verstrahlte Wüsten und Todes-Sümpfe mit wandernden RAD-Wolken, Skorpionen und Mirelurks." }
+    { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose, strahlungsfreie Heilung." },
+    { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, Doc's Klinik, Glücksspiel und die Werkbank (Herstellen, Modden, Zerlegen)." },
+    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene Ruinenstadt voller Halluzinationen, seltener Funde und unheimlicher Signale." },
+    { name: "Fahrende Karawanen (N)", coord: "[STRASSEN]", desc: "Wandernde Händler entlang von Handelsstraßen: verkaufen seltene Waffen-Mods, zahlen +40 % mehr für Schrott und bieten Feldjustierung, Truhen-Kurier und Späher-Karten." },
+    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte, verstrahlte Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit 3 Ebenen, Minispiel-Truhen und benannten Ebene-3-Endbossen." },
+    { name: "Brunnen & Pfützen (b/p)", coord: "[ÖDLAND]", desc: "Gelegentliche Wasserquellen am Kartenrand: freiwilliges Trinken heilt bis zu 20 TP, verursacht aber Strahlung (Brunnen 5 RAD, Pfütze 10 RAD)." },
+    { name: "Wälder & Dschungel", coord: "[BIOM]", desc: "Verstrahlte Wälder und überwucherte Dschungel – Heimat von wilden Hunden, Blähfliegen, Yao Guai und Nachtpirschern." },
+    { name: "Die Glühende See & Sümpfe", coord: "[BIOM]", desc: "Stark verstrahlte Wüsten und Todes-Sümpfe mit wandernden RAD-Wolken, Skorpionen, Schlingern und Mirelurks." }
 ];
 
 // --- ITEMS ---

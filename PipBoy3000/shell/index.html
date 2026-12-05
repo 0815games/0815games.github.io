@@ -22,20 +22,11 @@
     <meta name="apple-mobile-web-app-title" content="Pip-Boy 3003">
     <meta name="format-detection" content="telephone=no">
     
-    <!-- Die drei Firebase-Skripte sind die einzige verbliebene Abhaengigkeit
-         im Netz (Tailwind laeuft seit dem Umbau zur Buildzeit). Faellt das CDN
-         aus - mobiles Netz, Proxy, Firewall -, ist der Login nicht moeglich,
-         aber das Spiel laeuft offline weiter. Das onerror meldet den Ausfall,
-         statt still zu scheitern; genau dieser Fall erzeugte am 2026-11-24 auf
-         einem iPhone ein "Script error." ohne jede Spur. -->
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js" crossorigin="anonymous"
-            onerror="window.scriptLoadError='firebase-app.js';"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js" crossorigin="anonymous"
-            onerror="window.scriptLoadError='firebase-auth.js';"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js" crossorigin="anonymous"
-            onerror="window.scriptLoadError='firebase-database.js';"></script>
+    <!-- Firebase v10 modular ist direkt im app.js-Bündel enthalten: kein
+         externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
+         Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter. -->
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
-    <meta name="pipboy-build" content="14.0.60">
+    <meta name="pipboy-build" content="14.0.62">
     
     <script>document.write('<link rel="stylesheet" href="style.css?v=' + Date.now() + '">');</script>
     
@@ -140,20 +131,11 @@
             });
         };
 
-        // Welche der drei CDN-Skripte sind nicht angekommen?
-        // firebase.app/auth/database sind die einzigen Fremdabhaengigkeiten,
-        // die fuer den Login gebraucht werden.
         function fehlendeCdns() {
             const fehlt = [];
-            if (typeof firebase === 'undefined') {
-                fehlt.push('Firebase komplett (gstatic.com)');
-            } else {
-                if (!firebase.auth) fehlt.push('firebase-auth.js');
-                if (!firebase.database) fehlt.push('firebase-database.js');
+            if (typeof window.FirebaseModular === 'undefined' && typeof firebase === 'undefined') {
+                fehlt.push('Firebase SDK (gebündelt)');
             }
-            // Die onerror-Attribute an den Script-Tags setzen ein Flag. Das war
-            // bisher gesetzt, aber nirgends ausgelesen - im Bericht fehlte
-            // genau die Angabe, welches Skript nicht ankam.
             if (window.scriptLoadError) fehlt.push(window.scriptLoadError + ' (onerror am Tag)');
             return fehlt;
         }
@@ -185,7 +167,7 @@ ${details.stack}
 
 === UMGEBUNG ===
 Online: ${navigator.onLine ? 'ja' : 'NEIN'}
-firebase: ${typeof firebase === 'undefined' ? 'NICHT GELADEN' : 'geladen'}
+firebase: ${typeof window.FirebaseModular !== 'undefined' ? ('modular ' + (window.FirebaseModular.sdkVersion || 'v10')) : (typeof firebase === 'undefined' ? 'NICHT GELADEN' : 'compat')}
 Bildschirm: ${(window.screen && window.screen.width) || '?'}x${(window.screen && window.screen.height) || '?'} (Geraet), Geraetepixel: ${window.devicePixelRatio || 1}
 Netzwerk aktiv: ${(typeof Network !== 'undefined' && Network.active) ? 'ja' : 'nein / nicht initialisiert'}
 Letzte Aktion: ${window.letzteAktion || 'keine erfasst'}

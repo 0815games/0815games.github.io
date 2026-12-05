@@ -135,11 +135,15 @@ const Network = window.Network = {
 
     init: function() {
         this.active = true;
-        // Drei CDN-Skripte (firebase-app, -auth, -database) muessen geladen
-        // sein. Fehlen sie - Ausfall, mobiles Netz, Proxy -, ist der Login
-        // nicht moeglich. Statt in eine Sackgasse zu laufen, meldet der
-        // Login-Bildschirm den Offline-Weg (window.pruefeNetzwerk).
-        if (typeof firebase === 'undefined') {
+        const hasModular = typeof window !== 'undefined'
+            && window.FirebaseModular
+            && typeof window.FirebaseModular.createClient === 'function';
+        const hasLegacy = typeof firebase !== 'undefined';
+
+        // Fehlt das gebündelte Firebase-SDK (z.B. isolierter Testlauf) oder
+        // schlägt die Initialisierung fehl, öffnet window.pruefeNetzwerk()
+        // den Offline-Weg im Login statt einer Sackgasse.
+        if (!hasModular && !hasLegacy) {
             this.active = false;
             if (typeof window !== 'undefined' && typeof window.pruefeNetzwerk === 'function') {
                 window.pruefeNetzwerk();
@@ -148,9 +152,16 @@ const Network = window.Network = {
         }
         if (!this.db) {
             try {
-                if (!firebase.apps.length) firebase.initializeApp(this.config);
-                this.db = firebase.database();
-                this.auth = firebase.auth();
+                if (hasModular) {
+                    const client = window.FirebaseModular.createClient(this.config);
+                    this.app = client.app;
+                    this.db = client.db;
+                    this.auth = client.auth;
+                } else {
+                    if (!firebase.apps.length) firebase.initializeApp(this.config);
+                    this.db = firebase.database();
+                    this.auth = firebase.auth();
+                }
 
                 this.auth.onAuthStateChanged((user) => {
                     if (!user && this.myId) {
@@ -165,6 +176,9 @@ const Network = window.Network = {
             } catch (e) {
                 console.error("Firebase Init Error:", e);
                 this.active = false;
+                if (typeof window !== 'undefined' && typeof window.pruefeNetzwerk === 'function') {
+                    window.pruefeNetzwerk();
+                }
             }
         }
     },

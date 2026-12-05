@@ -606,7 +606,6 @@ window.Combat = {
 
         if(roll <= hitChance) {
             let dmg = stats.dmg;
-            if(wpn.props && wpn.props.dmgMult) dmg *= wpn.props.dmgMult;
 
             const isRanged = stats.ammoType !== null; 
 
@@ -886,6 +885,16 @@ window.Combat = {
             
             if(mobId && typeof Game.updateQuestProgress === 'function') {
                 Game.updateQuestProgress('kill', mobId, 1);
+            }
+            if (this.enemy && this.enemy.isBoss && Game.state) {
+                Game.state.dungeonBossDefeated = true;
+                this.log('☠️ BOSS BESIEGT! Die Tresor-Truhe (X) auf Ebene 3 ist jetzt frei!', 'text-yellow-300 font-bold');
+                if (typeof Game.updateQuestProgress === 'function') {
+                    Game.updateQuestProgress('dungeon_boss', 'any', 1);
+                    if (this.enemy.bossDungeonType) {
+                        Game.updateQuestProgress('dungeon_boss', this.enemy.bossDungeonType, 1);
+                    }
+                }
             }
 
             if(Game.state) {

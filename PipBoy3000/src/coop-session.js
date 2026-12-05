@@ -196,9 +196,13 @@ function renderCoopHud(sessionState, actions) {
     statusBadge.className = 'text-green-400';
     const pos = sessionState.partnerPos;
     const curSec = window.Game?.state?.sector;
+    const ownPos = window.Game?.state?.player;
     const secLabel = curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) ? `S[${curSec.x},${curSec.y}] ` : '';
+    const dist = (pos && Number.isInteger(pos.x) && Number.isInteger(pos.y) && ownPos && Number.isInteger(ownPos.x) && Number.isInteger(ownPos.y))
+        ? ` · ${Math.abs(pos.x - ownPos.x) + Math.abs(pos.y - ownPos.y)}F`
+        : '';
     statusBadge.textContent = pos && Number.isInteger(pos.x) && Number.isInteger(pos.y)
-        ? `${secLabel}PARTNER [${pos.x},${pos.y}]`
+        ? `${secLabel}PARTNER [${pos.x},${pos.y}]${dist}`
         : (sessionState.phase === 'combat' ? `${secLabel}IM KAMPF` : `${secLabel}VERBUNDEN`);
     header.appendChild(statusBadge);
     hud.appendChild(header);

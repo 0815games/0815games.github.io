@@ -79,9 +79,29 @@
                     imgWrap.appendChild(img);
                     box.appendChild(imgWrap);
                 }
-                box.appendChild(node('p',`${state.enemy.name} · ${state.enemy.hp}/${state.enemy.maxHp} TP`,'text-xl mb-3'));
+                box.appendChild(node('p',`${state.enemy.name} · ${state.enemy.hp}/${state.enemy.maxHp} TP`,'text-xl mb-1'));
+                const enemyPct=Math.max(0,Math.min(100,Math.round((state.enemy.hp/state.enemy.maxHp)*100)));
+                const hpBarWrap=node('div','','w-full h-2 bg-green-950 border border-green-800 mb-3');
+                const hpBarFill=node('div','','h-full bg-green-500');
+                hpBarFill.style.width=`${enemyPct}%`;
+                hpBarWrap.appendChild(hpBarFill);
+                box.appendChild(hpBarWrap);
                 state.players.forEach((p,i)=>box.appendChild(node('p',`${p.uid===options.uid?'DU':i===0?'GASTGEBER':'GAST'} · ${p.hp}/${p.maxHp} TP`,'text-lg')));
                 const own=state.status==='active'&&state.players[state.turn].uid===options.uid;
+                const player=state.players.find(p=>p.uid===options.uid);
+                if(player&&(integer(player.damage,1,100000)||integer(player.stimpacks,0,100000))){
+                    const info=[];
+                    if(integer(player.damage,1,100000))info.push(`DMG ${player.damage}`);
+                    if(player.ranged===true&&integer(player.ammo,0,1000000))info.push(`MUN ${player.ammo}`);
+                    if(integer(player.stimpacks,0,100000))info.push(`STIM ${player.stimpacks}`);
+                    if(info.length)box.appendChild(node('p',info.join(' · '),'text-xs text-green-300 font-mono mt-1'));
+                }
+                if(window.VatsSystem&&typeof window.VatsSystem.getBodyParts==='function'){
+                    const vatsParts=window.VatsSystem.getBodyParts(state.enemy).slice(0,3);
+                    if(vatsParts.length){
+                        box.appendChild(node('p','V.A.T.S.: '+vatsParts.map(p=>`${p.name} (×${p.dmgMod})`).join(' · '),'text-xs text-yellow-300/90 font-mono mt-1'));
+                    }
+                }
                 box.appendChild(node('p',state.status==='active'?(own?'DEIN ZUG':'PARTNER AM ZUG'):
                     state.status==='won'?'GEGNER BESIEGT':state.status==='fled'?'KAMPF VERLASSEN':'KAMPF UNTERBROCHEN','mt-4 text-yellow-400 font-bold'));
                 if(state.status==='won'&&object(state.reward)&&integer(state.reward.xp,0,1000000)&&integer(state.reward.caps,0,1000000)){
@@ -93,7 +113,6 @@
                 if(error)box.appendChild(node('p',error,'text-red-400 mt-3'));
                 const controls=node('div','','mt-4');box.appendChild(controls);
                 const disabled=!valid()||busy||refreshing||uncertain||!connected||!own;
-                const player=state.players.find(p=>p.uid===options.uid);
                 const noAmmo=player.ranged===true&&integer(player.ammo,0,1000000)&&integer(player.ammoCost,1,1000)&&player.ammo<player.ammoCost;
                 const noHeal=integer(player.stimpacks,0,100000)&&player.stimpacks===0||player.hp>=player.maxHp;
                 ['KOPF','KÖRPER','BEINE'].forEach((label,i)=>button(controls,label,()=>perform('attack',i),disabled||noAmmo));

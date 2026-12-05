@@ -1,5 +1,5 @@
 // Direkter Firebase-RTDB-Transport für Zweiertrupp-Coop auf GitHub Pages.
-// Nutzt ausschließlich window.Network.db (Firebase SDK v8) unter `coopDirect/*`
+// Nutzt ausschließlich window.Network.db (Firebase v10 modular) unter `coopDirect/*`
 // und `saves/$uid/$slot` — ohne Vercel, ohne Admin-SDK und ohne Backend-Server.
 import {startSharedCombat, advanceSharedCombat} from './shared-combat-engine.mjs';
 import {fingerprintSlotSnapshotWeb} from './slot-snapshot-fingerprint.mjs';
@@ -45,11 +45,17 @@ export function buildPlayerCombatProfile(uid, save, items = {}) {
         ? weapon.dmg
         : (weapon && Number.isFinite(weapon.baseDmg)
             ? weapon.baseDmg
-            : (def && Number.isFinite(def.dmg) ? def.dmg : 6));
-    const mult = weapon?.props && Number.isFinite(weapon.props.dmgMult) ? weapon.props.dmgMult : 1;
+            : (def && Number.isFinite(def.baseDmg)
+                ? def.baseDmg
+                : (def && Number.isFinite(def.dmg) ? def.dmg : 6)));
+    const dmgMult = weapon?.props && Number.isFinite(weapon.props.dmgMult) ? weapon.props.dmgMult : 1;
+    const modDmgMult = weapon?.props && Number.isFinite(weapon.props.modDmgMult) ? weapon.props.modDmgMult : 1;
+    const mult = (weapon && Number.isFinite(weapon.dmg)) ? modDmgMult : (dmgMult * modDmgMult);
     const ranged = !!(weapon?.ammoType || def?.ammoType);
     const ammoId = weapon?.ammoType || def?.ammoType || 'ammo';
-    const ammoCost = ranged ? Math.max(1, Math.min(100, Number.isSafeInteger(weapon?.ammoCost || def?.ammoCost) ? (weapon?.ammoCost || def?.ammoCost) : 1)) : 0;
+    const baseAmmoCost = Number.isSafeInteger(weapon?.ammoCost || def?.ammoCost) ? (weapon?.ammoCost || def?.ammoCost) : 1;
+    const ammoReduction = weapon?.props && Number.isSafeInteger(weapon.props.ammoReduction) ? weapon.props.ammoReduction : 0;
+    const ammoCost = ranged ? Math.max(1, Math.min(100, baseAmmoCost - ammoReduction)) : 0;
     if (!ranged) damage += Math.max(0, Math.floor(str / 2));
     damage = Math.max(1, Math.min(100000, Math.floor(damage * mult)));
     const bodyArmor = Number.isSafeInteger(save?.equip?.body?.armor) ? save.equip.body.armor : 0;
@@ -58,7 +64,8 @@ export function buildPlayerCombatProfile(uid, save, items = {}) {
     const stimpacks = Math.min(100000, countItem(inv, 'stimpack'));
     const ammo = ranged ? Math.min(1000000, countItem(inv, ammoId)) : 0;
     const heal = Math.max(1, Math.min(100000, 15 + stat('END', 5)));
-    const crit = Math.max(0, Math.min(100, 5 + lck));
+    const modCrit = weapon?.props && Number.isFinite(weapon.props.critBonus) ? weapon.props.critBonus : 0;
+    const crit = Math.max(0, Math.min(100, Math.floor(5 + lck + modCrit)));
     return {uid, hp, maxHp, str, per, agi, armor, damage, ranged, ammo, ammoCost, stimpacks, heal, crit, weaponPerk: 0};
 }
 

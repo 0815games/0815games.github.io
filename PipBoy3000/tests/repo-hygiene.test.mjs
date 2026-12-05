@@ -38,7 +38,7 @@ test('jede .js-Datei in src/ wird von einer Ladereihenfolge erreicht', async () 
       present.push(`src/${dir}/${name}`);
     }
   }
-  present.push('src/network.js', 'src/admin.js');
+  present.push('src/firebase-sdk.js', 'src/network.js', 'src/admin.js');
   const orphaned = present.filter(file => !reached.has(file));
   assert.deepEqual(orphaned, [], `nicht geladene Dateien: ${orphaned.join(', ')}`);
 });
