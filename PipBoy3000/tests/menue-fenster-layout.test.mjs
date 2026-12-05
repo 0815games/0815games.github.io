@@ -23,6 +23,7 @@ import {fileURLToPath} from 'node:url';
 import {JSDOM, VirtualConsole} from 'jsdom';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const TEST_VERSION = readFileSync(join(ROOT, 'shell', 'Version'), 'utf8').trim();
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -77,7 +78,12 @@ async function starteEchteOberflaeche({imSpiel = true} = {}) {
     pretendToBeVisual: true,
     virtualConsole: new VirtualConsole(),
     beforeParse(w) {
-      w.fetch = (u, opts) => fetch(new URL(String(u), `${baseUrl}/`), opts);
+      // Die Versionsanzeige hat für Layouttests keinen Netzwerkbezug. Eine
+      // sofortige Antwort und das explizite Warten auf bekannteVersion unten
+      // verhindern, dass ihr Promise nach window.close() ins DOM schreibt.
+      w.fetch = (u, opts) => String(u).startsWith('Version?')
+        ? Promise.resolve({ok:true,text:async()=> TEST_VERSION})
+        : fetch(new URL(String(u), `${baseUrl}/`), opts);
       w.HTMLCanvasElement.prototype.getContext = function () {
         return {
           scale() {}, clearRect() {}, fillRect() {}, beginPath() {}, arc() {},
@@ -99,10 +105,11 @@ async function starteEchteOberflaeche({imSpiel = true} = {}) {
   // Warten bis app.js geladen und UI.init() durchgelaufen ist.
   const frist = Date.now() + 8000;
   while (Date.now() < frist) {
-    if (window.UI && window.UI.els && window.Game && typeof window.UI.showPatchNotes === 'function') break;
+    if (window.UI && window.UI.els && window.Game && typeof window.UI.showPatchNotes === 'function' && window.bekannteVersion) break;
     await new Promise(r => setTimeout(r, 40));
   }
   assert.ok(window.UI && window.UI.els, 'UI wurde nicht initialisiert');
+  assert.equal(window.bekannteVersion, TEST_VERSION, 'Versionsabruf wurde nicht abgeschlossen');
 
   // Auch ungebundene Klick-Handler starten asynchrone View-Wechsel. Vor dem
   // Schließen der jsdom müssen diese abgeschlossen sein, sonst verwenden sie

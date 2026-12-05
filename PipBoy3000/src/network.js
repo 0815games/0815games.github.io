@@ -63,6 +63,34 @@ window.CoopSaveGuard = (() => {
                 throw new Error('Aktueller Heimatstand nicht bestätigt.');
             binding=null; token=null;
         },
+        // Nur experimenteller Slotjournal-Pfad, nicht im Produktivfluss
+        // aktiviert. Ein Callback und ein lokaler Beleg sind kein Beweis für
+        // einen vertrauenswürdigen Server oder vollständige Geräteexklusivität.
+        // Nach unklarer Serverantwort bleiben lokale Sperren aktiv, auch wenn
+        // der Server die Freigabe möglicherweise schon durchgeführt hat.
+        releaseJournalHome: async (proof, expected, releaseSlot) => {
+            if (token===null || proof!==token || !binding || !expected || typeof releaseSlot!=='function' ||
+                !Number.isInteger(expected.slot) || !/^[a-f0-9]{32}$/.test(expected.lockId) || !/^[a-f0-9]{64}$/.test(expected.digest))
+                throw new Error('Slotjournal-Freigabe nicht bereit.');
+            const network=window.Network,captured=binding;
+            const stable=value=>JSON.stringify(value,function(key,item){return item && typeof item==='object' && !Array.isArray(item)?
+                Object.fromEntries(Object.keys(item).sort().map(k=>[k,item[k]])):item;});
+            const check=()=>{
+                if(binding!==captured||token!==proof||!window.CoopInputGuard?.isLocked()||!window.CoopWalkActionGuard?.isBlocked()||
+                    !network.active||network.myId!==captured.uid||network.sessionId!==captured.session||network.auth?.currentUser?.uid!==captured.uid||
+                    expected.slot!==captured.home.saveSlot)throw new Error('Slotjournal-Freigabe nicht geschützt.');
+                const state=window.Game && window.Game.state,projected=window.CoopSaveGuard.project(proof,expected.slot,state);
+                if(stable(state)!==stable(projected))throw new Error('Heimatwelt noch nicht wiederhergestellt.');
+                return stable(state);
+            };
+            const before=check();await network.flushSavesForSlot(expected.slot);
+            if(check()!==before)throw new Error('Heimatstand vor Freigabe geändert.');
+            const result=await releaseSlot();
+            if(!result||result.status!=='released'||result.slot!==expected.slot||result.lockId!==expected.lockId||result.digest!==expected.digest)
+                throw new Error('Slotfreigabe nicht bestätigt.');
+            if(check()!==before)throw new Error('Heimatstand während Freigabe geändert.');
+            binding=null;token=null;
+        },
         unlock: proof => {
             if (token === null || proof !== token || binding) throw new Error('Ungültige Speicherschutz-Freigabe.');
             token = null;
@@ -88,6 +116,9 @@ const Network = window.Network = {
     pendingSaveMeta: new Map(),
     saveRevision: 0,
     saveOutcomes: new Map(),
+    // Nur dieser JS-Kontext: bekannte Aktivitäten desselben Account-Slots
+    // bleiben über Loginwechsel hinweg sichtbar. Kein dauerhafter Serverlock.
+    saveSlotActivity: new Map(),
 
     config: {
         apiKey: "AIzaSyCgSK4nJ3QOVMBd7m9RSmURflSRWN4ejBY",
@@ -217,7 +248,10 @@ const Network = window.Network = {
             this.sessionId = null;
             if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
             if (typeof Game !== 'undefined' && Game.saveTimer) {
-                clearTimeout(Game.saveTimer); Game.saveTimer = null; Game.isDirty = false;
+                clearTimeout(Game.saveTimer); Game.saveTimer = null;
+                // Ungesicherter Gastfortschritt darf beim Sitzungsverlust nicht
+                // als gespeichert markiert werden. Der Logout quarantänisiert.
+                if (!window.CoopSaveGuard || !window.CoopSaveGuard.isLocked()) Game.isDirty = false;
             }
             if (typeof UI !== 'undefined' && UI.logout) UI.logout('SITZUNG AUF EINEM ANDEREN GERÄT ERSETZT', true);
         };
@@ -315,6 +349,8 @@ const Network = window.Network = {
     },
 
     saveToSlot: function(slotIndex, gameState, protection) {
+        if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked() &&
+            !(window.CoopSaveGuard && window.CoopSaveGuard.isLocked())) throw new Error('Gast-Wiederherstellung erforderlich.');
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
             // Auch mit Token niemals den gelieferten Zustand direkt schreiben.
             gameState = window.CoopSaveGuard.project(protection, slotIndex, gameState);
@@ -323,12 +359,21 @@ const Network = window.Network = {
         const uid = this.myId, session = this.sessionId;
         const key = JSON.stringify([uid, session, String(slotIndex)]);
         const seq = ++this.saveRevision;
+        const slotKey = JSON.stringify([uid, String(slotIndex)]);
+        const activity = this.saveSlotActivity.get(slotKey) || {started:0, sessions:new Map(), confirmed:new Map()};
+        activity.started = seq; activity.sessions.set(session, seq); this.saveSlotActivity.set(slotKey, activity);
+        const slotOverlaps = [...this.pendingSaveMeta.values()].some(meta => meta.slotKey === slotKey);
         const outcome = this.saveOutcomes.get(key) || {started:0,ok:0,failed:0};
         outcome.started = seq; this.saveOutcomes.set(key, outcome);
-        // Eine Löschung kann vor ihrem eigentlichen Schreiben asynchron lesen.
-        // Ein gleichzeitig gestarteter Save beweist daher keinen Endzustand.
-        if ([...this.pendingSaveMeta.values()].some(meta => meta.key === key && meta.kind === 'delete'))
-            outcome.needsSaveAfter = seq;
+        // Überlappende Saves können in anderer Reihenfolge ankommen. Die
+        // Bestätigung des neueren Vorgangs beweist dann keinen finalen Stand.
+        // Nach jeder Überlappung verlangt die Eintrittsbarriere einen weiteren
+        // bestätigten Save, der erst nach Abschluss aller älteren gestartet wurde.
+        const overlapping = [...this.pendingSaveMeta.values()].filter(meta => meta.key === key);
+        if (overlapping.length) outcome.needsOrderedSaveAfter = seq;
+        // Löschungen lesen vor ihrem Schreiben asynchron und benötigen dieselbe
+        // konservative Nachspeicherung, mit eigener Fehlermeldung.
+        if (overlapping.some(meta => meta.kind === 'delete')) outcome.needsSaveAfter = seq;
         let saveObj;
         try {
             saveObj = JSON.parse(JSON.stringify(gameState));
@@ -340,10 +385,11 @@ const Network = window.Network = {
         try { operation = this.db.ref(`saves/${uid}/${slotIndex}`).set(saveObj); }
         catch (e) { outcome.failed = Math.max(outcome.failed,seq); throw e; }
         this.pendingSaves.add(operation);
-        this.pendingSaveMeta.set(operation, {key,seq});
+        this.pendingSaveMeta.set(operation, {key,slotKey,session,seq});
         operation.then(() => {
             outcome.ok = Math.max(outcome.ok,seq);
             outcome.saved = Math.max(outcome.saved || 0,seq);
+            if (!slotOverlaps) activity.confirmed.set(session, Math.max(activity.confirmed.get(session) || 0, seq));
             if (protection !== undefined && window.CoopSaveGuard)
                 window.CoopSaveGuard.noteConfirmed(protection, slotIndex, gameState, seq);
             // Nur ein bestätigter Save des noch aktiven Charakters darf die
@@ -374,24 +420,42 @@ const Network = window.Network = {
         const uid = this.myId, session = this.sessionId;
         const key = JSON.stringify([uid, session, String(slotIndex)]);
         const outcome = this.saveOutcomes.get(key) || {started:0,ok:0,failed:0};
+        const slotKey = JSON.stringify([uid, String(slotIndex)]);
+        const activity = this.saveSlotActivity.get(slotKey);
+        const slotRevision = activity ? activity.started : 0;
         const revision = outcome.started;
-        const pending = [...this.pendingSaveMeta.entries()].filter(([,meta]) => meta.key === key).map(([promise]) => promise);
+        const pendingEntries = [...this.pendingSaveMeta.entries()].filter(([,meta]) => meta.slotKey === slotKey);
+        if (pendingEntries.some(([,meta]) => meta.session !== session))
+            throw new Error('Ältere Sitzung hat einen offenen Slotvorgang.');
+        const pending = pendingEntries.map(([promise]) => promise);
         await Promise.allSettled(pending);
         if (!this.active || this.myId !== uid || this.sessionId !== session || !this.auth.currentUser || this.auth.currentUser.uid !== uid)
             throw new Error('Sitzung während des Speicherns geändert.');
-        if ((this.saveOutcomes.get(key) || outcome).started !== revision)
+        if ((this.saveOutcomes.get(key) || outcome).started !== revision ||
+            (this.saveSlotActivity.get(slotKey)?.started || 0) !== slotRevision)
             throw new Error('Während der Speicherprüfung wurde erneut gespeichert.');
+        // Frühere Sitzungen in diesem Tab dürfen nicht durch einen bloßen
+        // Loginwechsel unsichtbar werden. Ein späterer isolierter Save der
+        // aktuellen Sitzung ist nötig; er ersetzt kein authentisches Neuladen.
+        if (activity) {
+            const foreign = Math.max(0,...[...activity.sessions].filter(([id]) => id !== session).map(([,seq]) => seq));
+            if (foreign && (activity.confirmed.get(session) || 0) <= foreign)
+                throw new Error('Slotvorgang einer anderen Sitzung benötigt einen späteren bestätigten Save.');
+        }
         if (outcome.failed > outcome.ok) throw new Error('Cloud-Speicherung nicht bestätigt. Bitte erneut speichern.');
         // Eine bestätigte Löschung ist kein bestätigter Charakterstand: Der
         // Gastbeitritt darf einen gelöschten Slot nicht wiederherstellen.
         if ((outcome.needsSaveAfter || 0) >= (outcome.saved || 0) && outcome.needsSaveAfter)
             throw new Error('Slot wurde gelöscht oder die Löschung war gleichzeitig aktiv.');
+        if ((outcome.needsOrderedSaveAfter || 0) >= (outcome.saved || 0) && outcome.needsOrderedSaveAfter)
+            throw new Error('Überlappende Cloud-Saves: späteren bestätigten Save abwarten.');
     },
 
     // Auch Löschvorgänge gehören in die Slot-Barriere. Sie beginnen mit einem
     // asynchronen Lesen und könnten sonst nach flushSavesForSlot noch schreiben.
     // Ein Tombstone trägt den ursprünglich erfassten Sitzungsmarker.
     deleteSlot: function(slotIndex) {
+        if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return Promise.reject(new Error('Gast-Wiederherstellung erforderlich.'));
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return Promise.reject(new Error('Speicherschutz aktiv.'));
         if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId)
             return Promise.reject(new Error('Keine aktive Sitzung'));
@@ -399,12 +463,16 @@ const Network = window.Network = {
         const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
         const key = JSON.stringify([uid, session, String(slotIndex)]);
         const seq = ++this.saveRevision;
+        const slotKey = JSON.stringify([uid, String(slotIndex)]);
+        const activity = this.saveSlotActivity.get(slotKey) || {started:0, sessions:new Map(), confirmed:new Map()};
+        activity.started = seq; activity.sessions.set(session, seq); this.saveSlotActivity.set(slotKey, activity);
         const outcome = this.saveOutcomes.get(key) || {started:0,ok:0,failed:0};
         outcome.started = seq; outcome.needsSaveAfter = seq; this.saveOutcomes.set(key, outcome);
         const operation = (async () => {
             const ref = this.db.ref(`saves/${uid}/${slotIndex}`);
             const save = (await ref.once('value')).val();
-            if (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration))
+            if ((window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) ||
+                (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration)))
                 throw new Error('Speicherschutz aktiv oder zwischenzeitlich geändert.');
             if (!this.active || this.myId !== uid || this.sessionId !== session || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== uid)
                 throw new Error('Sitzung während der Löschung geändert.');
@@ -421,7 +489,7 @@ const Network = window.Network = {
             }
         })();
         this.pendingSaves.add(operation);
-        this.pendingSaveMeta.set(operation, {key,seq,kind:'delete'});
+        this.pendingSaveMeta.set(operation, {key,slotKey,session,seq,kind:'delete'});
         operation.then(() => {
             outcome.ok = Math.max(outcome.ok,seq);
         }, () => { outcome.failed = Math.max(outcome.failed,seq); })
@@ -438,6 +506,7 @@ const Network = window.Network = {
     },
     
     deleteSave: function() {
+        if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
         if(!this.active || !this.myId) return;
         if (typeof Game !== 'undefined' && Game.state && Game.state.saveSlot !== undefined) {
             this.deleteSlot(Game.state.saveSlot);

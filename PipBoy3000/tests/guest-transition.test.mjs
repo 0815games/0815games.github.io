@@ -118,3 +118,43 @@ test('Ungültiges Zeitlimit verhindert Einrichtung',()=>{
  assert.throws(()=>new GuestTransition({acquire:()=>{},release:()=>{},getState:()=>{},installGuest:()=>{},installHome:()=>{},
   flush:()=>{},write:()=>{},isCurrent:()=>{},checkpointTimeoutMs:0}),/Unvollständig/);
 });
+
+test('Eintritts-Recovery ist exklusiv und wartet auf den echten Abschluss der Heimatinstallation',async()=>{
+ const pending=deferred();let installs=0,releaseCount=0,checks=0;
+ let x;x=setup({installHome:async state=>{installs++;await pending.promise;x.setState(state);},release:async()=>{releaseCount++;}});
+ await assert.rejects(x.transition.enter({seed:2},async()=>++checks===1),/Truppprüfung/);
+ const restoring=x.transition.restoreFailedEntry();
+ await assert.rejects(x.transition.restoreFailedEntry(),/nicht wiederherstellbar/);
+ assert.equal(installs,1);assert.equal(x.transition.phase,'restoring-entry');assert.equal(releaseCount,0);
+ pending.resolve();await restoring;assert.equal(x.transition.phase,'home-locked');assert.equal(releaseCount,0);
+});
+
+test('Fehler bei Heimatinstallation lässt Rückholversuch unter Sperre wiederholen',async()=>{
+ let attempts=0,checks=0;
+ let x;x=setup({installHome:async state=>{if(++attempts===1)throw Error('render');x.setState(state);}});
+ await assert.rejects(x.transition.enter({seed:2},async()=>++checks===1),/Truppprüfung/);
+ await assert.rejects(x.transition.restoreFailedEntry(),/render/);
+ assert.equal(x.transition.phase,'failed');assert.ok(x.transition.lock);
+ await x.transition.restoreFailedEntry();assert.equal(attempts,2);assert.equal(x.transition.phase,'home-locked');
+ assert.equal(x.events.includes('release:home'),false);
+});
+test('Unvollständige oder nachträglich veränderte Heimatinstallation verhindert Rückkehrfreigabe',async()=>{
+ for(const mode of ['noop','mutate']){
+  let x;x=setup({installHome:async state=>{if(mode==='mutate'){state.xp=999;x.setState(state);}}});
+  await x.transition.enter({seed:2});x.getState().xp=4;
+  await assert.rejects(x.transition.leave(),/Heimatinstallation nicht bestätigt/);
+  assert.ok(x.transition.lock);assert.equal(x.transition.phase,'failed');assert.equal(x.events.includes('release:home'),false);
+ }
+});
+test('Recovery prüft bestätigte Heimatinstallation vor jeder Freigabe',async()=>{
+ let x,fail=false;x=setup({write:async()=>{if(fail)throw Error('offline');},quarantine:()=>({}),installHome:async()=>{}});
+ await x.transition.enter({seed:2});fail=true;await assert.rejects(x.transition.checkpoint(),/offline/);fail=false;
+ await assert.rejects(x.transition.recover(),/Heimatinstallation nicht bestätigt/);assert.equal(x.transition.phase,'failed');
+ assert.ok(x.transition.lock);assert.equal(x.events.includes('release:home'),false);
+});
+test('Eintrittsabbruch bestätigt die tatsächlich installierte Heimat und bleibt bei Abweichung gesperrt',async()=>{
+ let checks=0;const x=setup({installHome:async()=>{}});
+ await assert.rejects(x.transition.enter({seed:2},async()=>++checks===1),/Truppprüfung/);
+ await assert.rejects(x.transition.restoreFailedEntry(),/Heimatinstallation nicht bestätigt/);
+ assert.equal(x.transition.phase,'failed');assert.ok(x.transition.lock);assert.equal(x.events.includes('release:home'),false);
+});

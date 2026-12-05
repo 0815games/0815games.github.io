@@ -15,7 +15,9 @@ export class GuestSaveSession {
         this.phase = 'new'; this.home = null; this.tail = Promise.resolve();
     }
     checkCurrent() {
-        if (!this.isCurrent()) throw new Error('Sitzung geändert.');
+        const current=this.isCurrent();
+        if (current && typeof current.then==='function') Promise.resolve(current).catch(()=>{});
+        if (current!==true) throw new Error('Sitzung geändert.');
     }
     async confirm(operation) {
         // Ein inaktiver Netzwerkadapter kann ohne Schreibvorgang undefined

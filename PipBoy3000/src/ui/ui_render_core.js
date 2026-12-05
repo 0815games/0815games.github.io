@@ -183,6 +183,9 @@ Object.assign(UI, {
     },
 
     switchView: async function(name) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        const walkGeneration=window.CoopWalkActionGuard?.generation();
+        const walkCurrent=()=>!window.CoopWalkActionGuard?.isBlocked() && window.CoopWalkActionGuard?.generation()===walkGeneration;
         const socialPopup = document.getElementById('social-popup');
         if (socialPopup) socialPopup.hidden = true;
         if (typeof this.stopFriendsRefresh === 'function') this.stopFriendsRefresh();
@@ -242,8 +245,10 @@ Object.assign(UI, {
         const path = `templates/${name}.html?v=${ver}`;
         try {
             const res = await fetch(path);
+            if (!walkCurrent()) return;
             if (!res.ok) throw new Error(`View '${name}' not found`);
             const html = await res.text();
+            if (!walkCurrent()) return;
             this.els.view.innerHTML = html;
             Game.state.view = name;
             
@@ -277,7 +282,7 @@ Object.assign(UI, {
             
             setTimeout(() => this.refreshFocusables(), 100);
 
-        } catch (e) { this.error(`Ladefehler: ${e.message}`); }
+        } catch (e) { if (walkCurrent()) this.error(`Ladefehler: ${e.message}`); }
     },
 
     updateButtonStates: function(activeName) {

@@ -13,7 +13,7 @@ window.Combat = {
     ],
 
     // [NEU] REPARATUR-TOOL: Heilt kaputte Spielstände (NaN Errors)
-    repairState: function() {
+    repairState: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (!Game.state) return;
         if (isNaN(Game.state.xp) || Game.state.xp === null) Game.state.xp = 0;
         if (isNaN(Game.state.lvl) || Game.state.lvl === null) Game.state.lvl = 1;
@@ -22,7 +22,7 @@ window.Combat = {
         if (isNaN(Game.state.hp) || Game.state.hp === null) Game.state.hp = Game.state.maxHp || 20;
     },
 
-    start: function(enemyInput) {
+    start: function(enemyInput) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.repairState(); // Repariert den Spieler VOR dem Kampf
 
         let enemyData = enemyInput;
@@ -75,7 +75,7 @@ window.Combat = {
         this.renderLogs();
     },
 
-    moveSelection: function(dir) {
+    moveSelection: function(dir) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (typeof this.selectedPart === 'undefined') this.selectedPart = 1;
         this.selectedPart += dir;
         
@@ -93,12 +93,12 @@ window.Combat = {
         }
     },
     
-    selectPart: function(index) {
+    selectPart: function(index) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.selectedPart = index;
         this.moveSelection(0); 
     },
 
-    confirmSelection: function() {
+    confirmSelection: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(this.turn === 'player') {
             this.playerAttack();
         }
@@ -143,7 +143,7 @@ window.Combat = {
         setTimeout(() => { el.remove(); }, 1000);
     },
 
-    getSafeWeapon: function() {
+    getSafeWeapon: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         let wpn = Game.state.equip.weapon;
         if (!wpn) return { id: 'fists', name: 'Fäuste', baseDmg: 2 };
 
@@ -206,7 +206,7 @@ window.Combat = {
         return Math.min(95, Math.floor(chance));
     },
 
-    playerAttack: function() {
+    playerAttack: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(this.turn !== 'player') return;
 
         const partIndex = this.selectedPart;
@@ -306,7 +306,7 @@ window.Combat = {
         setTimeout(() => this.enemyTurn(), 1000);
     },
 
-    enemyTurn: function() {
+    enemyTurn: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         // Ein bereits geplanter Gegnerzug darf während einer künftigen
         // Übergangssperre keinen Permadeath und keine Löschung auslösen.
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
@@ -354,6 +354,7 @@ window.Combat = {
                 Game.state.saveSlot = -1;
                 const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
                 setTimeout(() => {
+                    if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
                     if (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration)) return;
                     Game.state = null;
                     localStorage.removeItem('pipboy_save');
@@ -389,7 +390,7 @@ window.Combat = {
         return !(zufall() >= chance);
     },
 
-    win: function() {
+    win: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         try {
             this.repairState(); // Sicherheitshalber vor dem Speichern nochmal reparieren
 
@@ -473,7 +474,7 @@ window.Combat = {
         }
     },
 
-    flee: function() {
+    flee: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.repairState(); // Auch bei der Flucht aufräumen
         if(Math.random() < 0.5) {
             this.log("Flucht gelungen!", 'text-green-400');

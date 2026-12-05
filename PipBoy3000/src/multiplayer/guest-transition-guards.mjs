@@ -49,12 +49,15 @@ export function createGuestTransitionGuards(inputGuard, saveGuard) {
                 phase='failed'; throw error;
             }
         },
-        async release(proof,mode) {
+        async release(proof,mode,journalRelease) {
             if (!input || proof!==input || !((phase==='entering' && mode==='guest') || (phase==='leaving' && mode==='home')))
                 throw new Error('Ungültige Übergangsfreigabe.');
             try {
                 if (mode==='home') {
-                    await saveGuard.releaseHome(save);
+                    if(journalRelease!==undefined){
+                        if(!journalRelease||typeof journalRelease.release!=='function'||typeof saveGuard.releaseJournalHome!=='function')throw Error('Slotfreigabe nicht bereit.');
+                        await saveGuard.releaseJournalHome(save,journalRelease.expected,journalRelease.release);
+                    }else await saveGuard.releaseHome(save);
                     save=null;
                 }
                 inputGuard.unlock(input);

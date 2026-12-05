@@ -61,6 +61,14 @@ test('echter Firebase-8-Client: Abbruch und bestätigte Übernahme mit zwei unab
     await assert.rejects(b.network.deleteSlot(0),/Speicherschutz/);
     assert.equal((await b.db.ref('saves/' + user.uid + '/0').once('value')).val().lvl, 4);
     b.guard.unlock(guardToken);
+    // Derselbe JS-Kontext meldet sich nach einer abgeschlossenen Sitzung neu
+    // an: bekannte ältere Schreibvorgänge bleiben für die Barriere relevant.
+    await timeout(b.network.disconnect());
+    const reloaded = await timeout(b.network.login(email, password));
+    assert.equal(reloaded[0].lvl, 4);
+    await assert.rejects(b.network.flushSavesForSlot(0), /anderen Sitzung/);
+    await timeout(b.network.saveToSlot(0, reloaded[0]));
+    await timeout(b.network.flushSavesForSlot(0));
     await b.network.deleteSlot(0);
     assert.equal((await b.db.ref('saves/' + user.uid + '/0').once('value')).val()._deleted, true);
     await assert.rejects(b.network.flushSavesForSlot(0), /Slot wurde gelöscht/);

@@ -2,7 +2,7 @@
 
 Object.assign(Game, {
 
-    upgradeStat: function(key, e) { 
+    upgradeStat: function(key, e) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(e) e.stopPropagation(); 
         
         const currentVal = this.state.stats[key] || 1;
@@ -35,7 +35,7 @@ Object.assign(Game, {
         }
     },
 
-    choosePerk: function(perkId) {
+    choosePerk: function(perkId) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(this.state.perkPoints <= 0) {
             UI.log("Keine Perk-Punkte verfügbar!", "text-red-500");
             return;
@@ -73,7 +73,7 @@ Object.assign(Game, {
         if(typeof UI.update === 'function') UI.update();
     },
 
-    startCombat: function() { 
+    startCombat: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         let pool = []; 
         let lvl = this.state.lvl; 
         const dLvl = this.state.dungeonLevel || 0;
@@ -124,7 +124,7 @@ Object.assign(Game, {
         else { console.error("Combat module missing!"); }
     },
 
-    gambleLegendaryLoot: function(sum) {
+    gambleLegendaryLoot: function(sum) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         UI.log(`🎲 Wasteland Gamble: ${sum}`, "text-yellow-400 font-bold");
         if(sum <= 9) {
             if(Math.random() < 0.5) { this.state.caps += 50; UI.log("Gewinn: 50 Kronkorken", "text-green-400"); } 

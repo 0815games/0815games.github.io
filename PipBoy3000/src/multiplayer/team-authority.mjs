@@ -34,7 +34,7 @@ function validTeam(t,id) {
 }
 function removeTeam(directory,id) {
     const t=directory.teams[id]; validTeam(t,id);
-    if (directory.byAccount[t.host]!==id || directory.byAccount[t.guest]!==id) fail('Inkonsistente Truppbindung.');
+    if (directory.byAccount[t.host]!==id || directory.byAccount[t.guest]!==id || directory.usedIds[id]!==true) fail('Inkonsistente Truppbindung.');
     delete directory.byAccount[t.host]; delete directory.byAccount[t.guest]; delete directory.teams[id];
 }
 function free(directory,uid,now) {
@@ -63,11 +63,18 @@ export function applyTeamOperation(root, command, actor, now) {
         !key(actor.uid) || !key(actor.session) || !key(command.id)) fail('Ungültige Anfrage.');
     if (root.sessions?.[actor.uid]?.id!==actor.session) fail('Sitzung ungültig.');
     const next=copy(root);
-    if (next.coopAuthority == null) next.coopAuthority={teams:{},byAccount:{}};
+    if (next.coopAuthority == null) next.coopAuthority={teams:{},byAccount:{},usedIds:{}};
     const d=next.coopAuthority;
-    if (!record(d) || !record(d.teams) || !record(d.byAccount)) fail('Ungültiges Truppverzeichnis.');
+    if (!record(d) || !record(d.usedIds)) fail('Ungültiges Truppverzeichnis.');
+    // Realtime Database speichert leere Objekte nicht. Ein fehlendes
+    // Nutzungsregister ist dagegen niemals als leer zu interpretieren.
+    if (d.teams == null) d.teams={};
+    if (d.byAccount == null) d.byAccount={};
+    if (!record(d.teams) || !record(d.byAccount)) fail('Ungültiges Truppverzeichnis.');
     if (command.action==='create') {
-        if (!key(command.guest) || command.guest===actor.uid || d.teams[command.id]!==undefined) fail('Trupp-ID oder Partner ungültig.');
+        // Ein einmal vergebener Marker bleibt auch nach Ende/Ablauf gesperrt.
+        // Diese unbegrenzte Test-Tombstone-Liste ist KEIN Produktionsmodell.
+        if (!key(command.guest) || command.guest===actor.uid || d.teams[command.id]!==undefined || d.usedIds[command.id]!==undefined) fail('Trupp-ID oder Partner ungültig.');
         const guestSession=next.sessions?.[command.guest]?.id;
         current(next,actor.uid,actor.session,now); current(next,command.guest,guestSession,now);
         character(next,actor.uid,command.slot,command.name);
@@ -77,10 +84,10 @@ export function applyTeamOperation(root, command, actor, now) {
             until:Math.min(invitation?.expiresAt,now+90000)};
         friendship(next,t,now);
         free(d,t.host,now); free(d,t.guest,now);
-        d.teams[t.id]=t; d.byAccount[t.host]=t.id; d.byAccount[t.guest]=t.id;
+        d.teams[t.id]=t; d.byAccount[t.host]=t.id; d.byAccount[t.guest]=t.id; d.usedIds[t.id]=true;
     } else {
         const t=d.teams[command.id]; validTeam(t,command.id);
-        if (d.byAccount[t.host]!==t.id || d.byAccount[t.guest]!==t.id) fail('Inkonsistente Truppbindung.');
+        if (d.byAccount[t.host]!==t.id || d.byAccount[t.guest]!==t.id || d.usedIds[t.id]!==true) fail('Inkonsistente Truppbindung.');
         if (actor.uid!==t.host && actor.uid!==t.guest) fail('Kein Truppmitglied.');
         if (actor.session!==(actor.uid===t.host?t.hostSession:t.guestSession)) fail('Sitzung gewechselt.');
         if (command.action==='leave') { removeTeam(d,t.id); return next; }
@@ -100,7 +107,7 @@ export function assertActiveTeam(root,id,actor,now) {
     if (!record(root) || !record(actor) || !key(id) || !key(actor.uid) || !key(actor.session) || !Number.isSafeInteger(now) || now<0)
         fail('Ungültige Anfrage.');
     const d=root.coopAuthority, t=d?.teams?.[id]; validTeam(t,id);
-    if (!record(d.byAccount) || d.byAccount[t.host]!==id || d.byAccount[t.guest]!==id) fail('Inkonsistente Truppbindung.');
+    if (!record(d.byAccount) || !record(d.usedIds) || d.usedIds[id]!==true || d.byAccount[t.host]!==id || d.byAccount[t.guest]!==id) fail('Inkonsistente Truppbindung.');
     if (t.state!=='active' || t.until<=now || (actor.uid!==t.host && actor.uid!==t.guest) ||
         actor.session!==(actor.uid===t.host?t.hostSession:t.guestSession)) fail('Trupp nicht aktiv.');
     friendship(root,t,now);

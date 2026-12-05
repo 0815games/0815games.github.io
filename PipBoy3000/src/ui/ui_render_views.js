@@ -89,12 +89,12 @@ Object.assign(UI, {
                     DIAGNOSE: ${Game.state.zone || 'Unbekannt'}
                 </div>
                 <div class="absolute bottom-20 right-4 flex flex-col gap-2 md:hidden z-40">
-                    <button onclick="Game.move(0, -1)" class="p-4 bg-green-900/30 border border-green-500 rounded active:bg-green-500 pointer-events-auto">⬆️</button>
+                    <button data-coop-interactive="1" onclick="(window.CoopSession&&window.CoopSession.isWalking())?window.CoopSession.move(0,-1):Game.move(0, -1)" class="p-4 bg-green-900/30 border border-green-500 rounded active:bg-green-500 pointer-events-auto">⬆️</button>
                     <div class="flex gap-2">
-                        <button onclick="Game.move(-1, 0)" class="p-4 bg-green-900/30 border border-green-500 rounded active:bg-green-500 pointer-events-auto">⬅️</button>
-                        <button onclick="Game.move(1, 0)" class="p-4 bg-green-900/30 border border-green-500 rounded active:bg-green-500 pointer-events-auto">➡️</button>
+                        <button data-coop-interactive="1" onclick="(window.CoopSession&&window.CoopSession.isWalking())?window.CoopSession.move(-1,0):Game.move(-1, 0)" class="p-4 bg-green-900/30 border border-green-500 rounded active:bg-green-500 pointer-events-auto">⬅️</button>
+                        <button data-coop-interactive="1" onclick="(window.CoopSession&&window.CoopSession.isWalking())?window.CoopSession.move(1,0):Game.move(1, 0)" class="p-4 bg-green-900/30 border border-green-500 rounded active:bg-green-500 pointer-events-auto">➡️</button>
                     </div>
-                    <button onclick="Game.move(0, 1)" class="p-4 bg-green-900/30 border border-green-500 rounded active:bg-green-500 pointer-events-auto">⬇️</button>
+                    <button data-coop-interactive="1" onclick="(window.CoopSession&&window.CoopSession.isWalking())?window.CoopSession.move(0,1):Game.move(0, 1)" class="p-4 bg-green-900/30 border border-green-500 rounded active:bg-green-500 pointer-events-auto">⬇️</button>
                 </div>
             </div>
         `;

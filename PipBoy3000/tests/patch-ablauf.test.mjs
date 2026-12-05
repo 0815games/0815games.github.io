@@ -92,6 +92,9 @@ test('ein Bump auf einer Kopie bewegt jeden Anker', () => {
     // 1) shell/Version und die ausgelieferten JSON tragen die neue Nummer.
     assert.equal(currentVersion(ziel), neu);
     assert.match(readFileSync(join(ziel, 'package.json'), 'utf8'), new RegExp(`"version": "${neu}"`));
+    const lock = JSON.parse(readFileSync(join(ziel, 'package-lock.json'), 'utf8'));
+    assert.equal(lock.version, neu);
+    assert.equal(lock.packages[''].version, neu);
 
     // 2) Die QUELLE der Seite traegt den neuen Stempel. `index.html` im
     //    Wurzelverzeichnis ist erzeugt und bleibt bis zum Build alt - das ist

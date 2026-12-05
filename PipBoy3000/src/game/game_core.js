@@ -101,6 +101,10 @@ window.Game = {
     performSave: function() {
         if(this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
         if(!this.isDirty || !this.state) return;
+        // Nach Reload verhindert der lokale Gastmarker einen normalen Save.
+        // Ein aktiver Gastpfad nutzt weiterhin ausschließlich die Projektion.
+        if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked() &&
+            !(window.CoopSaveGuard && window.CoopSaveGuard.isLocked())) return;
         // Ein aktiver Gast darf nur über die gebundene, projizierte Cloud-
         // Warteschlange speichern; niemals direkt lokal oder in die Bestenliste.
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
@@ -149,8 +153,9 @@ window.Game = {
 
     // Wird beim Permadeath aufgerufen (ui_render_overlays.js). Fehlte bisher;
     // der dortige Ersatzweg löschte Schlüssel, die das Spiel nie geschrieben hat.
-    deleteSave: function(slot) {
+    deleteSave: function(slot) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
+        if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
         const index = (slot === undefined || slot === null) ? (this.state ? this.state.saveSlot : 0) : slot;
         if (typeof Network !== 'undefined' && typeof Network.deleteSlot === 'function') {
             Network.deleteSlot(index).catch(() => {});
@@ -160,14 +165,14 @@ window.Game = {
         this.state = null;
     },
 
-    hardReset: function() { if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return; if(typeof Network !== 'undefined') Network.deleteSave(); this.state = null; location.reload(); },
+    hardReset: function() { if (window.CoopWalkActionGuard?.isBlocked()) return; if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return; if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return; if(typeof Network !== 'undefined') Network.deleteSave(); this.state = null; location.reload(); },
 
     getPerkLevel: function(perkId) {
         if (!this.state || !this.state.perks) return 0;
         return this.state.perks[perkId] || 0;
     },
 
-    recalcStats: function() {
+    recalcStats: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state) return;
         let end = this.getStat('END');
         let baseHp = 50 + (end * 10) + (this.state.lvl * 5);
@@ -200,7 +205,7 @@ window.Game = {
             Object.keys(item).every(k => ['id', 'count', 'isNew'].includes(k));
     },
 
-    ordneInventarStapel: function() {
+    ordneInventarStapel: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (!this.state || !Array.isArray(this.state.inventory)) return false;
         const inv = this.state.inventory;
         let geaendert = false;
@@ -225,7 +230,7 @@ window.Game = {
 
     // Zaehlt alle Munitionsarten zusammen. Vorher nur 'ammo' - mit sechs
     // Sorten waere der HUD-Zaehler sonst still falsch (docs/BEFUNDE.md, 4).
-    syncAmmo: function() {
+    syncAmmo: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state) return;
         const t = this.state.inventory.reduce((sum, i) => (i && this.items[i.id] && this.items[i.id].type === 'ammo') ? sum + i.count : sum, 0);
         this.state.ammo = t;
@@ -290,7 +295,7 @@ window.Game = {
     },
     expToNextLevel: function(l) { return Math.floor(100 * Math.pow(l, 1.5)); },
     
-    gainExp: function(amount) {
+    gainExp: function(amount) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         const perkLvl = this.getPerkLevel('swift_learner');
         let finalAmount = amount;
         if (perkLvl > 0) {
@@ -323,7 +328,7 @@ window.Game = {
         }
     },
 
-    checkNewQuests: function() {
+    checkNewQuests: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.questDefs || !this.state) return;
         this.questDefs.forEach(def => {
             const lvlMet = this.state.lvl >= def.minLvl;
@@ -361,7 +366,7 @@ window.Game = {
         });
     },
 
-    updateQuestProgress: function(type, target, value=1) {
+    updateQuestProgress: function(type, target, value=1) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state || !this.state.activeQuests) return;
         let updated = false;
         for(let i = this.state.activeQuests.length - 1; i >= 0; i--) {
@@ -385,7 +390,7 @@ window.Game = {
         if(updated && typeof UI !== 'undefined') { UI.update(); if(UI.updateQuestTracker) UI.updateQuestTracker(); }
     },
 
-    completeQuest: function(index) {
+    completeQuest: function(index) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         const q = this.state.activeQuests[index]; const def = this.questDefs.find(d => d.id === q.id);
         if(def) {
             if(def.reward) {
@@ -415,7 +420,7 @@ window.Game = {
         this.saveGame(true); this.checkNewQuests(); if(typeof UI !== 'undefined' && UI.updateQuestTracker) UI.updateQuestTracker();
     },
     
-    checkShopRestock: function() {
+    checkShopRestock: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         const now = Date.now(); if(!this.state.shop) this.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1000 };
         if(now >= this.state.shop.nextRestock) {
             const stock = {}; stock['stimpack'] = 2+Math.floor(Math.random()*4); stock['radaway']=1+Math.floor(Math.random()*3); stock['nuka_cola']=3+Math.floor(Math.random()*5);
@@ -495,7 +500,7 @@ window.Game = {
     // Der Fehler ist der aus v14.0.10 in neuer Form: Game.items ist nach
     // Schluessel organisiert, die Definition traegt kein id. Damals fehlte es
     // an der Aufrufstelle, jetzt in den gespeicherten Daten.
-    heileAusruestung: function() {
+    heileAusruestung: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state || !this.state.equip || !this.items) return 0;
         let repariert = 0;
         for(const slot of Object.keys(this.state.equip)) {
@@ -508,7 +513,7 @@ window.Game = {
     },
 
     // Einmalige Nachrüstung auch bei vollem Inventar: nichts wird verdrängt.
-    nachruestenZelt: function() {
+    nachruestenZelt: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         const state = this.state;
         if (!state || state.zeltStarthilfeErhalten) return false;
         if (!Array.isArray(state.inventory)) state.inventory = [];
@@ -519,7 +524,7 @@ window.Game = {
         return !vorhanden;
     },
 
-    init: function(saveData, spawnTarget=null, slotIndex=0, newName=null) {
+    init: function(saveData, spawnTarget=null, slotIndex=0, newName=null) { if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return; if (window.CoopWalkActionGuard?.isBlocked()) return; if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
         this.worldData = {}; this.initCache();
         window.addEventListener('beforeunload', () => { if(this.isDirty) this.saveGame(true); });
         if(this.items && Object.keys(this.items).length === 0) this.items.ammo = { name: "Munition", type: "ammo", cost: 2, icon: "bullet" };
@@ -605,6 +610,9 @@ window.Game = {
                     else if (Game.state && Game.state.tutorial === 'laeuft') {
                         // Mitten im Tutorial abgebrochen: dort weitermachen.
                         setTimeout(() => { if (UI.tutorialVielleicht) UI.tutorialVielleicht(); }, 700);
+                    }
+                    if (!isNewGame && window.CoopSession && typeof window.CoopSession.recoverIfNeeded === 'function') {
+                        setTimeout(() => window.CoopSession.recoverIfNeeded().catch(() => {}), 300);
                     }
                 });
             }

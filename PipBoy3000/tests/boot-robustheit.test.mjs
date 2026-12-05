@@ -115,6 +115,17 @@ test('ohne Firebase gibt es einen Weg ins Spiel', () => {
   assert.ok(window.document.getElementById('offline-hinweis'), 'der Hinweis auf den Ausfall fehlt');
 });
 
+test('gebaute Anwendung verweigert Offline-Start bei verbliebenem Gastmarker', async () => {
+  const {window} = ohneVersion;
+  window.localStorage.setItem('pipboy.coop.guest-recovery.v1', '{beschädigt');
+  try {
+    await window.UI.startOffline();
+    assert.equal(window.Game.state, null);
+    assert.match(window.UI.els.loginStatus.textContent, /WIEDERHERSTELLUNG/);
+    assert.ok(window.document.getElementById('game-screen').classList.contains('hidden'));
+  } finally { window.localStorage.removeItem('pipboy.coop.guest-recovery.v1'); }
+});
+
 test('der Offline-Start beginnt ein Spiel ohne Netz', async () => {
   const {window} = mitVersion;
   const {UI, Game} = window;

@@ -91,12 +91,15 @@ Object.assign(UI, {
                 if (!valid() || actionBusy) return;
                 const incoming = invitations.map((i, index) => ({invite:i, friend:accepted[index]})).filter(({invite:i, friend}) =>
                     now !== null && i && i.status === 'pending' && i.sender === friend.uid && Number.isFinite(i.expiresAt) && i.expiresAt > now);
-                const count = incoming.length;
+                const coopInvite = window.CoopSession && typeof window.CoopSession.findMyTeam === 'function' && !window.CoopSession.isActive()
+                    ? await window.CoopSession.findMyTeam().catch(() => null) : null;
+                const hasCoopInvite = !!(coopInvite && coopInvite.state === 'waiting' && coopInvite.guest === ctx.uid);
+                const count = incoming.length + (hasCoopInvite ? 1 : 0);
                 this.socialNoticeAnzeige(count, requests.length);
-                const nextSignature = JSON.stringify([requests.map(f => f.uid).sort(), incoming.map(({friend,invite}) => `${friend.uid}:${invite.expiresAt}`).sort()]);
+                const nextSignature = JSON.stringify([requests.map(f => f.uid).sort(), incoming.map(({friend,invite}) => `${friend.uid}:${invite.expiresAt}`).sort(), hasCoopInvite ? coopInvite.id : '']);
                 if (popupError && nextSignature !== currentSignature) popupError.hidden = true;
                 currentSignature = nextSignature;
-                currentAction = requests.length + count === 1
+                currentAction = requests.length + incoming.length === 1 && !hasCoopInvite
                     ? (requests.length ? {kind:'friend',uid:requests[0].uid} : {kind:'invite',uid:incoming[0].friend.uid,invite:incoming[0].invite}) : null;
                 if (accept) accept.hidden = !currentAction;
                 if (reject) reject.hidden = !currentAction;
@@ -106,7 +109,8 @@ Object.assign(UI, {
                     popup.hidden = !safe || dismissed === currentSignature;
                     const parts = [];
                     if (requests.length) parts.push(`${requests.length} Freundschaftsanfrage${requests.length === 1 ? '' : 'n'}`);
-                    if (count) parts.push(`${count} Test-Einladung${count === 1 ? '' : 'en'} (noch kein Weltbeitritt)`);
+                    if (incoming.length) parts.push(`${incoming.length} Test-Einladung${incoming.length === 1 ? '' : 'en'} (noch kein Weltbeitritt)`);
+                    if (hasCoopInvite) parts.push(`Koop-Trupp von ${coopInvite.hostName || 'Freund'} (siehe FREUNDE)`);
                     const friend = currentAction && (requests.length ? requests[0] : incoming[0].friend);
                     popupText.textContent = parts.join(' · ') + (friend && friend.name ? ` · ${friend.name}` : '');
                 }
@@ -211,6 +215,10 @@ Object.assign(UI, {
             if (serverNow !== null && typeof Social.truppLease === 'function') {
                 try { ownTeam = await Social.truppLease(Network.myId,serverNow); } catch (_) { /* manuell erneut versuchen */ }
             }
+            const myCoopTeam = window.CoopSession && typeof window.CoopSession.findMyTeam === 'function'
+                ? await window.CoopSession.findMyTeam().catch(() => null) : null;
+            const coopSessionState = window.CoopSession && typeof window.CoopSession.getState === 'function'
+                ? window.CoopSession.getState() : null;
             const teams = await Promise.all(eintraege.map(async (e,i) => {
                 if (e.status !== 'accepted' || !invites[i] || invites[i].status !== 'accepted' || serverNow === null || invites[i].expiresAt <= serverNow) return null;
                 try { return await Social.truppStatus(e.uid,invites[i],serverNow); } catch (_) { return {status:'error'}; }
@@ -218,7 +226,7 @@ Object.assign(UI, {
             if (!sichtbar() || callRevision !== revision || (automatic && busy)) return;
             if (activeTeam) activeTeam.hidden = !ownTeam || ownTeam.state !== 'held';
             if (previewHost && !eintraege.some((e,i) => e.uid === previewHost && e.status === 'accepted' && invites[i] && invites[i].status === 'accepted' && invites[i].sender === previewHost && invites[i].expiresAt > serverNow)) closePreview();
-            const signature = JSON.stringify([eintraege, invites, teams, ownTeam, serverNow === null,
+            const signature = JSON.stringify([eintraege, invites, teams, ownTeam, myCoopTeam, coopSessionState?.phase || 'idle', serverNow === null,
                 invites.map(i => !!(i && i.expiresAt > serverNow))]);
             if (automatic && signature === lastSignature) {
                 if (autoFehler) { autoFehler = false; melden('Verbindung wiederhergestellt.'); }
@@ -258,6 +266,65 @@ Object.assign(UI, {
                 if (eintrag.status === 'pending' && eintrag.sender !== Network.myId) { knopf('ANNEHMEN','accepted'); knopf('ABLEHNEN','declined'); }
                 else if (eintrag.status === 'pending') knopf('ZURÜCKZIEHEN','cancelled');
                 else if (eintrag.status === 'accepted') {
+                    if (window.CoopSession) {
+                        const isCoopPeer = myCoopTeam && (myCoopTeam.host === eintrag.uid || myCoopTeam.guest === eintrag.uid);
+                        if (isCoopPeer && myCoopTeam.state === 'waiting' && myCoopTeam.host === Network.myId) {
+                            const waitInfo = document.createElement('span');
+                            waitInfo.className = 'block text-xs text-yellow-300 mt-1';
+                            waitInfo.textContent = `KOOP-TRUPP: Warte auf ${eintrag.name} …`;
+                            beschreibung.appendChild(waitInfo);
+                            const cancelBtn = document.createElement('button');
+                            cancelBtn.type = 'button';
+                            cancelBtn.className = 'action-button text-sm border-red-500 text-red-400';
+                            cancelBtn.textContent = 'TRUPP ABBRECHEN';
+                            cancelBtn.onclick = () => running(async () => { await window.CoopSession.leave(); await anzeigen(); }, 'Trupp abgebrochen.');
+                            row.appendChild(cancelBtn);
+                        } else if (isCoopPeer && myCoopTeam.state === 'waiting' && myCoopTeam.guest === Network.myId) {
+                            const invInfo = document.createElement('span');
+                            invInfo.className = 'block text-xs text-green-300 font-bold mt-1';
+                            invInfo.textContent = `${eintrag.name} lädt dich in seinen Koop-Trupp ein!`;
+                            beschreibung.appendChild(invInfo);
+                            const joinBtn = document.createElement('button');
+                            joinBtn.type = 'button';
+                            joinBtn.className = 'action-button text-sm border-green-400 text-green-300';
+                            joinBtn.textContent = 'TRUPP BEITRETEN';
+                            joinBtn.onclick = () => running(async () => { await window.CoopSession.joinAsGuest(myCoopTeam); }, 'Trupp beigetreten.');
+                            row.appendChild(joinBtn);
+                        } else if (isCoopPeer && myCoopTeam.state === 'active') {
+                            const actInfo = document.createElement('span');
+                            actInfo.className = 'block text-xs text-cyan-300 font-bold mt-1';
+                            actInfo.textContent = 'KOOP-TRUPP AKTIV';
+                            beschreibung.appendChild(actInfo);
+                            if (!window.CoopSession.isActive() && myCoopTeam.guest === Network.myId) {
+                                const joinBtn = document.createElement('button');
+                                joinBtn.type = 'button';
+                                joinBtn.className = 'action-button text-sm border-green-400 text-green-300';
+                                joinBtn.textContent = 'TRUPP BEITRETEN';
+                                joinBtn.onclick = () => running(async () => { await window.CoopSession.joinAsGuest(myCoopTeam); }, 'Trupp beigetreten.');
+                                row.appendChild(joinBtn);
+                            } else {
+                                const mapBtn = document.createElement('button');
+                                mapBtn.type = 'button';
+                                mapBtn.className = 'action-button text-sm';
+                                mapBtn.textContent = 'ZUR KARTE';
+                                mapBtn.onclick = () => UI.switchView('map');
+                                row.appendChild(mapBtn);
+                            }
+                            const leaveBtn = document.createElement('button');
+                            leaveBtn.type = 'button';
+                            leaveBtn.className = 'action-button text-sm border-red-500 text-red-400';
+                            leaveBtn.textContent = 'TRUPP VERLASSEN';
+                            leaveBtn.onclick = () => running(async () => { await window.CoopSession.leave(); await anzeigen(); }, 'Trupp verlassen.');
+                            row.appendChild(leaveBtn);
+                        } else if (!myCoopTeam && !window.CoopSession.isActive()) {
+                            const startBtn = document.createElement('button');
+                            startBtn.type = 'button';
+                            startBtn.className = 'action-button text-sm border-green-400 text-green-300';
+                            startBtn.textContent = 'TRUPP STARTEN';
+                            startBtn.onclick = () => running(async () => { await window.CoopSession.startAsHost(eintrag.uid, eintrag.name); await anzeigen(); }, `Trupp mit ${eintrag.name} gestartet.`);
+                            row.appendChild(startBtn);
+                        }
+                    }
                     const invitation = invites[index];
                     const note = document.createElement('span'); note.className = 'block text-xs text-green-300 mt-1';
                     beschreibung.appendChild(note);

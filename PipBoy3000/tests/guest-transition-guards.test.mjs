@@ -11,7 +11,7 @@ const home=()=>({view:'map',saveSlot:0,playerName:'Ada',worldSeed:1,sector:{x:1,
 function setup({autoBridge=false}={}) {
  const dom=new JSDOM('<!doctype html><body><button id="x">Aktion</button></body>',{url:'https://example.test',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window, writes=[]; w.UI={log(){}}; w.CoopGuestProjection=projection;
- w.eval(read('coop-input-guard.js')); w.eval(read('network.js')); w.eval(read('coop-guest-save-bridge.js'));
+ w.eval(read('coop-input-guard.js')); w.eval(read('coop-reload-barrier.js')); w.eval(read('network.js')); w.eval(read('coop-guest-save-bridge.js'));
  w.eval(read('game/game_core.js')); w.Game.state=home(); const n=w.Network;
  Object.assign(n,{active:true,myId:'a',sessionId:'s',auth:{currentUser:{uid:'a'}},db:{ref:path=>({set:async data=>writes.push({path,data:structuredClone(data)})})}});
  const guards=createGuestTransitionGuards(w.CoopInputGuard,w.CoopSaveGuard);
@@ -104,4 +104,12 @@ test('Gescheiterter Spiel-Save meldet Fehler und friert die Gastwelt im Test ein
  assert.equal(x.w.Game.isDirty,true); assert.equal(x.w.CoopInputGuard.isLocked(),true);
  assert.equal(x.w.CoopSaveGuard.isLocked(),true); assert.equal(x.w.localStorage.getItem('pipboy_save'),null);
  x.dom.window.close();
+});
+
+test('Marker erlaubt ausschließlich geschützte Gastprojektion, nicht direkte Cloud-Saves',async()=>{
+ const x=setup({autoBridge:true});x.w.localStorage.setItem('pipboy.coop.guest-recovery.v1',JSON.stringify({marker:true}));
+ assert.throws(()=>x.n.saveToSlot(0,x.w.Game.state),/Wiederherstellung/);
+ await x.t.enter({seed:2});x.w.Game.state.xp=23;assert.equal(await x.w.Game.saveGame(true),true);
+ assert.equal(x.writes.at(-1).data.worldSeed,1);assert.equal(x.writes.at(-1).data.xp,23);
+ await x.t.leave();assert.throws(()=>x.n.saveToSlot(0,x.w.Game.state),/Wiederherstellung/);x.dom.window.close();
 });

@@ -1,7 +1,7 @@
 // [2026-02-22 12:45:00] game_map.js - Chest Scaling & Minigames Hook
 
 Object.assign(Game, {
-    reveal: function(px, py) { 
+    reveal: function(px, py) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state) return; 
         if(!this.state.explored) this.state.explored = {}; 
         
@@ -37,7 +37,7 @@ Object.assign(Game, {
         }
     },
 
-    move: function(dx, dy) {
+    move: function(dx, dy) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return;
         if(!this.state || this.state.isGameOver || this.state.view !== 'map' || this.state.inDialog) return;
         const nx = this.state.player.x + dx; const ny = this.state.player.y + dy;
@@ -111,7 +111,7 @@ Object.assign(Game, {
         if(typeof UI !== 'undefined' && UI.update) UI.update();
     },
 
-    changeSector: function(px, py) { 
+    changeSector: function(px, py) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         let sx=this.state.sector.x, sy=this.state.sector.y; let newPx=px, newPy=py;
         if(py<0){sy--;newPy=this.MAP_H-1;newPx=this.state.player.x;} else if(py>=this.MAP_H){sy++;newPy=0;newPx=this.state.player.x;}
         if(px<0){sx--;newPx=this.MAP_W-1;newPy=this.state.player.y;} else if(px>=this.MAP_W){sx++;newPx=0;newPy=this.state.player.y;}
@@ -140,7 +140,7 @@ Object.assign(Game, {
         }
     },
 
-    ensureWalkableSpawn: function() {
+    ensureWalkableSpawn: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state||!this.state.currentMap) return;
         
         if(this.state.player.x < 0 || this.state.player.x >= this.MAP_W || 
@@ -161,7 +161,7 @@ Object.assign(Game, {
         if(ct === '~') this.state.currentMap[py][px] = '+';
     },
 
-    loadSector: function(sx_in, sy_in) { 
+    loadSector: function(sx_in, sy_in) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         const sx=parseInt(sx_in), sy=parseInt(sy_in); const key=`${sx},${sy}`;
         if(this.state.worldSeed && typeof WorldGen!=='undefined') WorldGen.setSeed(this.state.worldSeed);
         
@@ -205,14 +205,14 @@ Object.assign(Game, {
         this.reveal(this.state.player.x, this.state.player.y);
     },
     
-    tryEnterDungeon: function(t){const k=`${this.state.sector.x},${this.state.sector.y}_${t}`;const c=this.state.cooldowns?this.state.cooldowns[k]:0;if(c&&Date.now()<c){if(typeof UI!=='undefined')UI.showDungeonLocked(Math.ceil((c-Date.now())/60000));return;}if(typeof UI!=='undefined')UI.showDungeonWarning(()=>this.enterDungeon(t));},
-    enterDungeon: function(t,l=1){if(l===1){this.state.savedPosition={x:this.state.player.x,y:this.state.player.y};this.state.sectorExploredCache=JSON.parse(JSON.stringify(this.state.explored));}this.state.dungeonLevel=l;this.state.dungeonType=t;if(typeof WorldGen!=='undefined'){WorldGen.setSeed((this.state.sector.x+1)*(this.state.sector.y+1)*Date.now()+l);const d=WorldGen.generateDungeonLayout(this.MAP_W,this.MAP_H);this.state.currentMap=d.map;this.state.player.x=d.startX;this.state.player.y=d.startY;if(l<3)for(let y=0;y<this.MAP_H;y++)for(let x=0;x<this.MAP_W;x++)if(this.state.currentMap[y][x]==='X')this.state.currentMap[y][x]='v';}this.state.zone="Dungeon";this.state.explored={};this.reveal(this.state.player.x,this.state.player.y);if(this.renderStaticMap)this.renderStaticMap();if(typeof UI!=='undefined')UI.update();},
-    descendDungeon: function(){this.enterDungeon(this.state.dungeonType,this.state.dungeonLevel+1);if(typeof UI!=='undefined'){UI.shakeView();UI.log("Tiefer...","text-purple-400");}},
-    openChest: function(x,y){if(this.state.dungeonLevel>=3){if(typeof UI!=='undefined')UI.startMinigame('memory',()=>this.forceOpenChest(x,y));return;}this.forceOpenChest(x,y);},
-    forceOpenChest: function(x,y){this.state.currentMap[y][x]='B';if(this.renderStaticMap)this.renderStaticMap();const m=this.state.dungeonLevel||1;this.state.caps+=(100*m);this.addToInventory('legendary_part',1);if(Math.random()<0.5)this.addToInventory('stimpack',1);if(typeof UI!=='undefined')UI.showDungeonVictory(100*m,m);setTimeout(()=>this.leaveCity(),4000);},
-    leaveCity: function(){this.state.view='map';this.state.dungeonLevel=0;if(this.state.savedPosition){this.state.player.x=this.state.savedPosition.x;this.state.player.y=this.state.savedPosition.y;this.state.savedPosition=null;}if(typeof UI!=='undefined')UI.switchView('map').then(()=>{if(this.renderStaticMap)this.renderStaticMap();});},
+    tryEnterDungeon: function(t){ if (window.CoopWalkActionGuard?.isBlocked()) return;const k=`${this.state.sector.x},${this.state.sector.y}_${t}`;const c=this.state.cooldowns?this.state.cooldowns[k]:0;if(c&&Date.now()<c){if(typeof UI!=='undefined')UI.showDungeonLocked(Math.ceil((c-Date.now())/60000));return;}if(typeof UI!=='undefined')UI.showDungeonWarning(()=>this.enterDungeon(t));},
+    enterDungeon: function(t,l=1){ if (window.CoopWalkActionGuard?.isBlocked()) return;if(l===1){this.state.savedPosition={x:this.state.player.x,y:this.state.player.y};this.state.sectorExploredCache=JSON.parse(JSON.stringify(this.state.explored));}this.state.dungeonLevel=l;this.state.dungeonType=t;if(typeof WorldGen!=='undefined'){WorldGen.setSeed((this.state.sector.x+1)*(this.state.sector.y+1)*Date.now()+l);const d=WorldGen.generateDungeonLayout(this.MAP_W,this.MAP_H);this.state.currentMap=d.map;this.state.player.x=d.startX;this.state.player.y=d.startY;if(l<3)for(let y=0;y<this.MAP_H;y++)for(let x=0;x<this.MAP_W;x++)if(this.state.currentMap[y][x]==='X')this.state.currentMap[y][x]='v';}this.state.zone="Dungeon";this.state.explored={};this.reveal(this.state.player.x,this.state.player.y);if(this.renderStaticMap)this.renderStaticMap();if(typeof UI!=='undefined')UI.update();},
+    descendDungeon: function(){ if (window.CoopWalkActionGuard?.isBlocked()) return;this.enterDungeon(this.state.dungeonType,this.state.dungeonLevel+1);if(typeof UI!=='undefined'){UI.shakeView();UI.log("Tiefer...","text-purple-400");}},
+    openChest: function(x,y){ if (window.CoopWalkActionGuard?.isBlocked()) return;if(this.state.dungeonLevel>=3){if(typeof UI!=='undefined')UI.startMinigame('memory',()=>this.forceOpenChest(x,y));return;}this.forceOpenChest(x,y);},
+    forceOpenChest: function(x,y){ if (window.CoopWalkActionGuard?.isBlocked()) return;this.state.currentMap[y][x]='B';if(this.renderStaticMap)this.renderStaticMap();const m=this.state.dungeonLevel||1;this.state.caps+=(100*m);this.addToInventory('legendary_part',1);if(Math.random()<0.5)this.addToInventory('stimpack',1);if(typeof UI!=='undefined')UI.showDungeonVictory(100*m,m);setTimeout(()=>this.leaveCity(),4000);},
+    leaveCity: function(){ if (window.CoopWalkActionGuard?.isBlocked()) return;this.state.view='map';this.state.dungeonLevel=0;if(this.state.savedPosition){this.state.player.x=this.state.savedPosition.x;this.state.player.y=this.state.savedPosition.y;this.state.savedPosition=null;}if(typeof UI!=='undefined')UI.switchView('map').then(()=>{if(this.renderStaticMap)this.renderStaticMap();});},
     
-    enterCity: function() {
+    enterCity: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
         if (typeof UI !== 'undefined' && typeof UI.enterCityCinematic === 'function') {
             UI.enterCityCinematic(() => {
@@ -233,7 +233,7 @@ Object.assign(Game, {
     // NEU: SCALING CHESTS & MINIGAMES LOGIK
     // ==========================================
 
-    interactWithChest: function(x, y) {
+    interactWithChest: function(x, y) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(this.state.inDialog) return;
         this.state.inDialog = true; 
         
@@ -349,7 +349,7 @@ Object.assign(Game, {
         return loot;
     },
 
-    safeGiveItem: function(id, count) {
+    safeGiveItem: function(id, count) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(id === 'caps') {
             this.state.caps = (this.state.caps || 0) + count;
             return;

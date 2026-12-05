@@ -468,10 +468,23 @@ const UI = {
     },
 
     startGame: async function(saveData, slotIndex, newName=null) {
+        // Ein asynchron begonnener Start darf keinen geschützten Gastzustand
+        // ersetzen – auch nicht, wenn die Sperre während der Animation kurz
+        // gesetzt und anschließend wieder aufgehoben wurde.
+        const guard=window.CoopSaveGuard, guardGeneration=guard && guard.generation();
+        if ((guard && guard.isLocked()) || (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked())) {
+            if (this.els.loginStatus) this.els.loginStatus.textContent='GAST-WIEDERHERSTELLUNG ERFORDERLICH – SPIELSTART GESPERRT';
+            if (typeof this.log==='function') this.log('GAST-WIEDERHERSTELLUNG ERFORDERLICH', 'text-red-500'); return false;
+        }
         this.charSelectMode = false;
         this.els.charSelectScreen.style.display = 'none';
         
-        await this.showLoadingSequence(); 
+        await this.showLoadingSequence();
+        if ((guard && (guard.isLocked() || guard.generation()!==guardGeneration)) ||
+            (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked())) {
+            if (typeof this.log==='function') this.log('SPIELSTART WEGEN GAST-SPEICHERSCHUTZ ABGEBROCHEN', 'text-red-500');
+            return false;
+        }
 
         this.els.gameScreen.classList.remove('hidden');
         this.els.gameScreen.classList.remove('opacity-0');
@@ -503,13 +516,39 @@ const UI = {
         if (typeof this.startSocialNotice === 'function') this.startSocialNotice();
     },
 
+    // Bei einer geschützten Gastwelt darf weder manueller Logout noch ein
+    // erzwungener Sitzungsverlust den einzigen Laufzeitstand verwerfen.
+    // Das ist Quarantäne, keine automatische Recovery oder Logout-Freigabe.
+    quarantineGuestLogout: function() {
+        if (!(window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) &&
+            !(window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked())) return false;
+        const guard=window.CoopInputGuard;
+        if (guard && !guard.isLocked() && typeof guard.lockEmergency==='function') {
+            try { guard.lockEmergency(); } catch (error) { console.error('Gast-Eingabesicherung fehlgeschlagen:', error); }
+        }
+        if (typeof this.log==='function') this.log('GAST-SITZUNG UNTERBROCHEN – FORTSCHRITT NICHT FREIGEGEBEN', 'text-red-500');
+        return true;
+    },
+
     logout: async function(msg, skipSave = false) {
+        if (this.quarantineGuestLogout()) return false;
+        const guard=window.CoopSaveGuard, guardGeneration=guard && guard.generation();
+        if (window.CoopSession && typeof window.CoopSession.isActive === 'function' && window.CoopSession.isActive() && !skipSave) {
+            await Promise.race([window.CoopSession.leave().catch(() => {}), new Promise(resolve => setTimeout(resolve, 1500))]);
+        }
         if (typeof this.stopFriendsRefresh === 'function') this.stopFriendsRefresh();
         if (typeof this.stopSocialNotice === 'function') this.stopSocialNotice();
         // Freigabe ist best effort: offline blockiert Logout nicht. Nach Ablauf
         // der Test-Einladung verfällt die Reservierung auch serverseitig.
         if (typeof Social !== 'undefined' && Social._teamReservation && !skipSave) {
             await Promise.race([Social.truppBeimLogoutFreigeben().catch(() => {}), new Promise(resolve => setTimeout(resolve, 1000))]);
+        }
+        // Während der asynchronen Truppfreigabe kann ein Gastübergang
+        // begonnen haben. Dann darf der Zustand ebenfalls nicht gelöscht werden.
+        if (this.quarantineGuestLogout()) return false;
+        if (guard && guard.generation()!==guardGeneration) {
+            if (typeof this.log==='function') this.log('ABMELDUNG WEGEN GASTÜBERGANG ABGEBROCHEN', 'text-red-500');
+            return false;
         }
         if (typeof this._cancelVaultCinematic === 'function') this._cancelVaultCinematic();
         this.loginBusy = false;

@@ -3,6 +3,7 @@
 // SICHERHEIT: Zentrale Funktion für das Quest-Tracking
 if (typeof Game !== 'undefined' && !Game.trackQuest) {
     Game.trackQuest = function(qId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (!this.state) return;
         const navDa = typeof Navigation !== 'undefined' && typeof Navigation.zielAusQuest === 'function';
         const altesQuestZiel = navDa ? Navigation.zielAusQuest(qId) : null;

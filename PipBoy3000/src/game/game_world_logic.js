@@ -17,7 +17,7 @@ Object.assign(Game, {
         }
     },
 
-    deployCamp: function(invIndex, confirmed=false) {
+    deployCamp: function(invIndex, confirmed=false) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(this.state.camp) { UI.log("Lager existiert bereits!", "text-red-500"); return; }
         if(this.state.zone.includes("Stadt") || this.state.dungeonLevel > 0) { UI.log("Hier nicht möglich!", "text-red-500"); return; }
         
@@ -58,7 +58,7 @@ Object.assign(Game, {
         this.saveGame();
     },
 
-    packCamp: function() {
+    packCamp: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state.camp) return;
         
         this.state.savedCampLevel = this.state.camp.level;
@@ -72,7 +72,7 @@ Object.assign(Game, {
         this.saveGame();
     },
 
-    upgradeCamp: function() {
+    upgradeCamp: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state.camp) return;
         const lvl = this.state.camp.level;
         if(lvl >= 10) { UI.log("Lager ist bereits auf Maximalstufe (10)!", "text-yellow-400"); return; }
@@ -122,7 +122,7 @@ Object.assign(Game, {
         return 10 + (lvl - 1) * 5;      // Stufe 1: 10, Stufe 10: 55
     },
 
-    getCampStorage: function() {
+    getCampStorage: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state || !this.state.camp) return [];
         if(!Array.isArray(this.state.camp.storage)) this.state.camp.storage = [];
         return this.state.camp.storage;
@@ -137,7 +137,7 @@ Object.assign(Game, {
         return Object.keys(item).every(k => ['id', 'count', 'isNew'].includes(k));
     },
 
-    storeInCamp: function(invIndex, amount) {
+    storeInCamp: function(invIndex, amount) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state || !this.state.camp) return false;
         const item = this.state.inventory[invIndex];
         if(!item) return false;
@@ -160,7 +160,7 @@ Object.assign(Game, {
         return true;
     },
 
-    takeFromCamp: function(storageIndex, amount) {
+    takeFromCamp: function(storageIndex, amount) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state || !this.state.camp) return false;
         const lager = this.getCampStorage();
         const item = lager[storageIndex];
@@ -196,7 +196,7 @@ Object.assign(Game, {
         return true;
     },
 
-    trinkWasser: function(type) {
+    trinkWasser: function(type) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state || this.state.isGameOver || !['b', 'p'].includes(type)) return false;
         const dosis = type === 'b' ? 5 : 10;
         // Erst Strahlung, dann Heilung bis zum neuen effektiven Maximum.
@@ -226,7 +226,7 @@ Object.assign(Game, {
         return {dosis, radDanach, maxDanach, hpDanach, toedlich};
     },
 
-    restInCamp: function() {
+    restInCamp: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state || !this.state.camp || this.state.isGameOver) return;
         const lvl = this.state.camp.level || 1;
         const dosis = this.strahlungsDosis(5, true);
@@ -252,7 +252,7 @@ Object.assign(Game, {
         this.saveGame(true);
     },
 
-    rest: function() { 
+    rest: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state) return;
         const isSafe = (this.state.view === 'vault' || this.state.view === 'city' || this.state.view === 'clinic' ||
                         (this.state.zone && (this.state.zone.includes("Vault") || this.state.zone.includes("Stadt") || this.state.zone.includes("City"))));
@@ -277,7 +277,7 @@ Object.assign(Game, {
     // wieder 4. Der Schutz waere bei jeder kleinen Dosis wirkungslos
     // (docs/BALANCE_BEFUNDE.md, Nachtrag WOLKEN). Deshalb wird der Rest
     // gesammelt und erst ab einem ganzen Punkt ausgezahlt.
-    strahlungsDosis: function(amount, vorschau = false) {
+    strahlungsDosis: function(amount, vorschau = false) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state || amount <= 0) return amount;
 
         const perkLvl = this.getPerkLevel('rad_resistant');
@@ -305,7 +305,7 @@ Object.assign(Game, {
         return ganz + extra;
     },
 
-    addRadiation: function(amount) {
+    addRadiation: function(amount) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state) return;
         if(typeof this.state.rads === 'undefined') this.state.rads = 0;
         
@@ -330,7 +330,7 @@ Object.assign(Game, {
         UI.update();
     },
 
-    heal: function() { 
+    heal: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(this.state.caps >= 25) { 
             this.state.caps -= 25; 
             this.state.rads = 0; 
@@ -345,7 +345,7 @@ Object.assign(Game, {
         } else { UI.log("Zu wenig Kronkorken.", "text-red-500"); }
     },
 
-    buyAmmo: function(qty) { this.buyItem('ammo', qty); },
+    buyAmmo: function(qty) { if (window.CoopWalkActionGuard?.isBlocked()) return; this.buyItem('ammo', qty); },
 
     // Munition lagert je Sorte. 'ammoStock' bleibt als alter Schluessel
     // bestehen, damit vorhandene Spielstaende nicht leer dastehen.
@@ -356,7 +356,7 @@ Object.assign(Game, {
         return 0;
     },
 
-    addAmmoStock: function(id, amount) {
+    addAmmoStock: function(id, amount) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (!Game.state.shop) Game.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1000 };
         if (!Game.state.shop.ammoStockByType) Game.state.shop.ammoStockByType = {};
         const current = this.ammoStockOf(id);
@@ -378,7 +378,7 @@ Object.assign(Game, {
         return 1 - (stufe / 100);
     },
 
-    buyItem: function(id, qtyMode = 1) {
+    buyItem: function(id, qtyMode = 1) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (id === 'camp_kit' && this.state.inventory.some(i => i.id === 'camp_kit')) {
             if(typeof UI !== 'undefined') UI.error("Du hast bereits einen Zelt-Bausatz."); return;
         }
@@ -449,7 +449,7 @@ Object.assign(Game, {
         Game.saveGame();
     },
 
-    sellItem: function(invIndex, qtyMode = 1) {
+    sellItem: function(invIndex, qtyMode = 1) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         const entry = Game.state.inventory[invIndex];
         if (!entry) return;
         
