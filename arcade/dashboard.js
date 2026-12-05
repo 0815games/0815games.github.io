@@ -178,10 +178,7 @@
       event.preventDefault();
       if (Date.now() < ignoreWorldClickUntil) return;
       const index = worlds.indexOf(world);
-      if (index !== activeIndex) {
-        updateWorldSelection(index);
-        return;
-      }
+      if (index !== activeIndex) updateWorldSelection(index);
       launchWorld(world);
     });
   });
