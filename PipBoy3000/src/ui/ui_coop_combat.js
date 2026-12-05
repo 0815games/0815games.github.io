@@ -5,6 +5,13 @@
 (() => {
     let active=null;
     const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+    const monsterImgFor=enemy=>{
+        const name=String(enemy?.name||'').toLowerCase();
+        for(const [needle,id] of [['todeskralle','deathclaw'],['supermutant','superMutant'],['yao guai','yaoGuai'],['skorpion','radScorpion'],['mirelurk','mirelurk'],['ghul','ghoul'],['blähfliege','bloatfly'],['raider','raider'],['hund','wildDog'],['maulwurfsratte','moleRat'],['kakerlake','radRoach']]){
+            if(name.includes(needle))return `assets/monsters/${id}.jpg`;
+        }
+        return null;
+    };
     const id=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
     const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
     const snapshot=(s,uid,teamId)=>{
@@ -54,6 +61,17 @@
                 overlay.replaceChildren();
                 const box=node('div','','max-w-2xl mx-auto border-2 border-green-500 p-4 bg-black');overlay.appendChild(box);
                 box.appendChild(node('h2','GEMEINSAMER KAMPF','text-3xl font-bold mb-3'));
+                const enemyImgSrc=monsterImgFor(state.enemy);
+                if(enemyImgSrc){
+                    const imgWrap=node('div','','mb-3 w-full max-w-[260px] aspect-[16/9] border border-green-700 bg-black overflow-hidden');
+                    const img=document.createElement('img');
+                    img.src=enemyImgSrc;
+                    img.alt=state.enemy.name;
+                    img.className='w-full h-full object-contain';
+                    img.style.mixBlendMode='screen';
+                    imgWrap.appendChild(img);
+                    box.appendChild(imgWrap);
+                }
                 box.appendChild(node('p',`${state.enemy.name} · ${state.enemy.hp}/${state.enemy.maxHp} TP`,'text-xl mb-3'));
                 state.players.forEach((p,i)=>box.appendChild(node('p',`${p.uid===options.uid?'DU':i===0?'GASTGEBER':'GAST'} · ${p.hp}/${p.maxHp} TP`,'text-lg')));
                 const own=state.status==='active'&&state.players[state.turn].uid===options.uid;

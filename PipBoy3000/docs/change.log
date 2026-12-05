@@ -82,6 +82,12 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.57 (Fallout-Dungeons, Labyrinth, Artwork-Paket & Zelt-Schutz, 2026-11-24)
+- [DUNGEONS] `WorldGen.generateDungeonLayout` baut jetzt 5 echte Dungeon-Typen (`market` mit Regalgängen, `tower` als prozedurales Labyrinth + K-Spawns auf der Weltkarte, `cave` als Höhlensystem, `military` mit Bunkerräumen und `raider` mit Barrikaden), je Ebene mit sichtbaren Gegnern (`M`), Plünder-Truhen (`X`), Abstieg (`v`), Ausgang (`E`) und garantierter BFS-Erreichbarkeit.
+- [KAMPF/QUESTS] Betreten von `M`-Tiles startet direkt einen Kampf; `E` verlässt den Dungeon; 4 neue Dungeon-Quests (`q_supermart_raid`, `q_cave_crawler`, `q_tower_labyrinth`, `q_bunker_breach`) ergänzt.
+- [LAGER-REGEL] `GameCampRules` blockiert das Zelt (`deployCamp` und HUD-Button) in allen Dungeons sowie in jedem Sektor, der einen POI (`V`/`C`/`G`/`S`/`H`/`A`/`R`/`K`) enthält.
+- [ARTWORK] Alle 11 Monster-CRT-Portraits (`assets/monsters/*.jpg`), Rusty-Springs-Bereichs-Icons (`town-*.jpg`), Camp-Icons (`camp-*.jpg`) sowie Szenen-Artworks (`ghost-town.jpg`, `dungeon-supermarket.jpg`, `dungeon-bunker.jpg`) erstellt und in V.A.T.S., Koop-Kampf, Stadt, Camp und Dialogen eingebunden.
+
 ## v14.0.56 (Ausgebaute Quest-Kampagne, Monster & Crafting-Rezepte, 2026-11-24)
 - [QUEST-FIXES] `q_collector_rare` (Klemmbretter-Drop bei `raider` in `data_monsters.js` + Truhen-Loot) und `q_explore` (`target: 'city'` / `navTarget: 'city'` statt festem `[3,3]`) repariert; Vorbestände im Inventar werden bei `collect`-Quests sofort angerechnet.
 - [KAMPAGNE & NEBENQUESTS] Hauptkette um Akt 3 (`q_dungeon_dive`, `q_ghost_signal`) und Akt 4 (`q_apex_predator`) sowie 7 neue Nebenmissionen (`q_camp_builder`, `q_chef_wasteland`, `q_raider_bounty`, `q_locksmith`, `q_swamp_cleanup`, `q_scorpion_venom`, `q_mutant_threat`, `q_bear_hunt`) erweitert.

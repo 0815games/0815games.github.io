@@ -33,6 +33,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.57',
+    datum: '2026-11-24',
+    title: 'Fallout-Dungeons mit Labyrinth & Gegnern, Monster-/Welt-Artworks & Zelt-Schutz',
+    punkte: [
+      'Alle 5 Dungeon-Arten grundlegend ausgebaut: Supermärkte (Regalgänge), Funktürme (echte prozedurale Labyrinthe mit K-Spawns), Höhlen, Militärbunker und Raider-Lager besitzen nun echte Räume, Truhen (Ebene 1–2), erreichbare Abstiege (▼), Ausgänge (EXIT) und sichtbare Gegner (M), die beim Betreten direkt Kämpfe auslösen.',
+      '4 neue Dungeon-Quests ergänzt: „Super-Duper-Plünderer“ (Supermarkt), „Schrecken der Tiefe“ (Höhle), „Signal im Labyrinth“ (Funkturm) und „Sturm auf den Militärbunker“.',
+      'Zelt-Verbot verschärft: In Dungeons und in jedem Sektor mit einem POI (V/C/G/S/H/A/R/K) lässt sich kein Zelt mehr aufschlagen.',
+      'Umfangreiches Artwork-Paket ergänzt: CRT-Portraits für alle 11 Monster im V.A.T.S.- und Koop-Kampf, eigene CRT-Icons für Handelsposten, Klinik, Werkbank und Camp-Aktionen sowie Szenen-Artworks für Supermärkte, Bunker-Dungeons und die Geisterstadt.'
+    ]
+  },
+  {
     version: '14.0.56',
     datum: '2026-11-24',
     title: 'Ausgebaute Quest-Kampagne (Akt 3 & 4), Nebenmissionen, Monster & Rezepte',

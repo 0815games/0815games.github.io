@@ -458,6 +458,32 @@ Object.assign(UI, {
         }
     },
 
+    monsterArtworkPath: function(enemy) {
+        if (!enemy) return null;
+        const known = ['radRoach','moleRat','wildDog','raider','bloatfly','ghoul','mirelurk','radScorpion','yaoGuai','superMutant','deathclaw'];
+        if (enemy.id && known.includes(enemy.id)) return `assets/monsters/${enemy.id}.jpg`;
+        const name = String(enemy.name || '').toLowerCase();
+        if (!name) return null;
+        const map = [
+            ['todeskralle', 'deathclaw'],
+            ['deathclaw', 'deathclaw'],
+            ['supermutant', 'superMutant'],
+            ['yao guai', 'yaoGuai'],
+            ['skorpion', 'radScorpion'],
+            ['mirelurk', 'mirelurk'],
+            ['ghul', 'ghoul'],
+            ['blähfliege', 'bloatfly'],
+            ['raider', 'raider'],
+            ['hund', 'wildDog'],
+            ['maulwurfsratte', 'moleRat'],
+            ['kakerlake', 'radRoach']
+        ];
+        for (const [needle, id] of map) {
+            if (name.includes(needle)) return `assets/monsters/${id}.jpg`;
+        }
+        return null;
+    },
+
     renderCombat: function() {
         this.applyVatsStyle();
     },
@@ -534,8 +560,28 @@ Object.assign(UI, {
         root.insertBefore(fxBg, root.firstChild);
 
         // 5. ZIELNAME DESIGN
-        nameEl.innerHTML = `<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="text-green-300 font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}</span>`;
-        nameEl.className = "text-xl md:text-3xl font-bold flex items-center justify-center w-full border-b-2 border-green-500 pb-2 pt-2 mb-3 z-[10] relative text-shadow-md";
+        const legendTag = enemy.isLegendary ? '<span class="ml-2 text-yellow-400">★</span>' : '';
+        nameEl.innerHTML = `<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isLegendary ? 'text-yellow-300' : 'text-green-300'} font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}${legendTag}</span>`;
+        nameEl.className = "text-xl md:text-3xl font-bold flex items-center justify-center w-full border-b-2 border-green-500 pb-2 pt-2 mb-2 z-[10] relative text-shadow-md";
+
+        // 5b. V.A.T.S. GEGNER-SCANNERBILD
+        const monsterImgPath = this.monsterArtworkPath(enemy);
+        root.querySelectorAll('.vats-monster-frame').forEach(e => e.remove());
+        if (monsterImgPath) {
+            const headerWrap = nameEl.parentElement;
+            if (headerWrap && headerWrap.parentElement) {
+                const frame = document.createElement('div');
+                frame.className = `vats-monster-frame relative mx-auto mb-2 w-full max-w-[280px] sm:max-w-[320px] aspect-[16/9] border ${enemy.isLegendary ? 'border-yellow-500/80 shadow-[0_0_20px_rgba(234,179,8,0.28)]' : 'border-green-600/70 shadow-[0_0_18px_rgba(57,255,20,0.18)]'} bg-black/75 overflow-hidden z-[10] flex items-center justify-center rounded`;
+                frame.innerHTML = `
+                    <div class="absolute top-1 left-1 w-3 h-3 border-t-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
+                    <div class="absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
+                    <div class="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
+                    <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
+                    <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150" style="mix-blend-mode: screen;" onerror="this.closest('.vats-monster-frame')?.remove()">
+                `;
+                headerWrap.parentElement.insertBefore(frame, headerWrap.nextSibling);
+            }
+        }
 
         // 6. HP BAR MIT INTEGRIERTEN ZAHLEN
         const oldHpText = document.getElementById('enemy-hp-text');

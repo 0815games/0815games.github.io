@@ -3,7 +3,7 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 14.0.56
+Stand: Version 14.0.57
 
 ## 1. Waffen
 
@@ -121,7 +121,7 @@ Alle 10 Perks werden im Code gelesen.
 | STR | `src/game/game_combat.js:262` | 1 | 11 |
 | PER | `src/data/data_minigames.js:198`<br>`src/game/game_combat.js:198` | 2 | 3 |
 | END | `src/game/game_core.js:177` | 1 | 44 |
-| CHA | `src/game/game_world_logic.js:373` | 1 | 0 |
+| CHA | `src/game/game_world_logic.js:405` | 1 | 0 |
 | INT | `src/data/data_minigames.js:17`<br>`src/data/data_minigames.js:284` | 2 | 4 |
 | AGI | `src/data/data_minigames.js:197`<br>`src/game/game_combat.js:323` | 2 | -2 |
 | LUC | `src/data/data_minigames.js:146`<br>`src/game/game_combat.js:482`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:282` | 4 | 0 |

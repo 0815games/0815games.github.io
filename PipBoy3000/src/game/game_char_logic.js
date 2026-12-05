@@ -81,9 +81,10 @@ Object.assign(Game, {
         let biome = this.worldData[`${this.state.sector.x},${this.state.sector.y}`]?.biome || 'wasteland'; 
         let zone = this.state.zone; 
         
-        if(zone.includes("Supermarkt")) { pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog]; if(lvl >= 4) pool.push(this.monsters.superMutant); } 
-        else if (zone.includes("Höhle")) { pool = [this.monsters.moleRat, this.monsters.radScorpion, this.monsters.bloatfly, this.monsters.mirelurk]; if(lvl >= 3) pool.push(this.monsters.ghoul); } 
-        else if (zone.includes("Militärbunker") || zone.includes("Funkturm")) { pool = [this.monsters.ghoul, this.monsters.superMutant, this.monsters.raider]; if(lvl >= 6) pool.push(this.monsters.deathclaw); }
+        if(zone.includes("Supermarkt")) { pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog, this.monsters.radRoach]; if(lvl >= 4) pool.push(this.monsters.superMutant); } 
+        else if (zone.includes("Höhle")) { pool = [this.monsters.moleRat, this.monsters.radScorpion, this.monsters.bloatfly, this.monsters.mirelurk]; if(lvl >= 5) pool.push(this.monsters.yaoGuai); } 
+        else if (zone.includes("Militärbunker")) { pool = [this.monsters.superMutant, this.monsters.ghoul, this.monsters.raider]; if(lvl >= 6) pool.push(this.monsters.deathclaw); }
+        else if (zone.includes("Funkturm")) { pool = [this.monsters.moleRat, this.monsters.raider, this.monsters.ghoul]; if(lvl >= 5) pool.push(this.monsters.superMutant); if(lvl >= 6) pool.push(this.monsters.deathclaw); }
         else if (zone.includes("Raider-Lager")) { pool = [this.monsters.raider, this.monsters.wildDog, this.monsters.superMutant]; }
         else if(biome === 'city') { pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog]; if(lvl >= 5) pool.push(this.monsters.superMutant); if(lvl >= 8) pool.push(this.monsters.deathclaw); } 
         else if(biome === 'desert') { pool = [this.monsters.radScorpion, this.monsters.raider, this.monsters.moleRat]; } 
@@ -98,7 +99,9 @@ Object.assign(Game, {
         if(pool.length === 0) pool = [this.monsters.radRoach]; 
 
         const template = pool[Math.floor(Math.random()*pool.length)]; 
+        const enemyId = Object.keys(this.monsters || {}).find(k => this.monsters[k] === template) || null;
         let enemy = { ...template }; 
+        if (enemyId && !enemy.id) enemy.id = enemyId;
         if(isNaN(difficultyMult)) difficultyMult = 1;
         enemy.hp = Math.floor(enemy.hp * difficultyMult);
         enemy.maxHp = enemy.hp;

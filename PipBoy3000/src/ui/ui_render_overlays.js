@@ -675,7 +675,7 @@ Object.assign(UI, {
         };
     },
 
-    showDungeonWarning: function(callback) {
+    showDungeonWarning: function(callback, dungeonType = 'cave') {
         const overlay = this.restoreOverlay();
         overlay.style.display = 'flex';
         overlay.innerHTML = '';
@@ -683,26 +683,73 @@ Object.assign(UI, {
 
         if(Game.state) Game.state.inDialog = true;
         
+        const info = {
+            market: {
+                title: 'SUPER-DUPER-MART',
+                img: 'assets/dungeon-supermarket.jpg',
+                desc: 'Enge Regalreihen voller Raider, Ghule & Plünder-Truhen. Kein Zelt möglich!'
+            },
+            tower: {
+                title: 'FUNKTURM-LABYRINTH',
+                img: 'assets/dungeon-bunker.jpg',
+                desc: 'Dunkles Wartungs-Labyrinth mit Sackgassen, Truhen & Mutanten. Kein Zelt möglich!'
+            },
+            military: {
+                title: 'MILITÄRBUNKER',
+                img: 'assets/dungeon-bunker.jpg',
+                desc: 'Schwer bewachte Waffenkammern auf 3 Ebenen. Kein Zelt möglich!'
+            },
+            raider: {
+                title: 'RAIDER-LAGER',
+                img: 'assets/dungeon-bunker.jpg',
+                desc: 'Verwinkelte Barrikaden & Hinterhalte. Kein Zelt möglich!'
+            },
+            cave: {
+                title: 'VERSTRAHLTE HÖHLE',
+                img: 'assets/dungeon-bunker.jpg',
+                desc: 'Dunkle Felstunnel voller Skorpione & Mirelurks. Kein Zelt möglich!'
+            }
+        }[dungeonType] || {
+            title: 'GEFAHRENZONE',
+            img: 'assets/dungeon-bunker.jpg',
+            desc: 'HOHE GEFAHR! Kämpfe dich bis Ebene 3 vor. Kein Zelt möglich!'
+        };
+
         const box = document.createElement('div');
-        box.className = "bg-black border-2 border-red-600 p-4 shadow-[0_0_20px_red] max-w-sm text-center animate-pulse mb-4 pointer-events-auto";
+        box.className = "bg-black border-2 border-red-600 p-4 shadow-[0_0_25px_rgba(220,38,38,0.55)] max-w-md w-full text-center mb-4 pointer-events-auto mx-4";
         box.onclick = (e) => e.stopPropagation();
 
         box.innerHTML = `
-            <h2 class="text-3xl font-bold text-red-600 mb-2 tracking-widest">⚠️ WARNING ⚠️</h2>
-            <p class="text-red-400 mb-4 font-bold">HOHE GEFAHR!<br>Sicher, dass du eintreten willst?</p>
+            <div class="w-full aspect-[16/9] border border-red-800/80 overflow-hidden mb-3 bg-black">
+                <img src="${info.img}" alt="${info.title}" class="w-full h-full object-cover">
+            </div>
+            <h2 class="text-2xl font-bold text-red-500 mb-1 tracking-widest">⚠️ ${info.title} ⚠️</h2>
+            <p class="text-green-300/90 text-sm mb-4 leading-snug">${info.desc}</p>
         `;
         const btnContainer = document.createElement('div');
         btnContainer.className = "flex gap-2 justify-center w-full";
         const btnYes = document.createElement('button');
-        btnYes.className = "border border-red-500 text-red-500 hover:bg-red-900 px-4 py-2 font-bold w-full";
+        btnYes.className = "action-button border-red-500 text-red-400 font-bold flex-1";
         btnYes.textContent = "BETRETEN";
         btnYes.onclick = () => { UI.leaveDialog(); if(callback) callback(); };
         const btnNo = document.createElement('button');
-        btnNo.className = "border border-green-500 text-green-500 hover:bg-green-900 px-4 py-2 font-bold w-full";
+        btnNo.className = "action-button border-green-500 text-green-400 font-bold flex-1";
         btnNo.textContent = "FLUCHT";
         btnNo.onclick = () => { UI.leaveDialog(); };
         btnContainer.appendChild(btnYes); btnContainer.appendChild(btnNo);
         box.appendChild(btnContainer); overlay.appendChild(box);
+    },
+
+    showGhostTownBanner: function() {
+        const html = `
+            <div class="w-full aspect-[16/9] border border-green-700 overflow-hidden mb-3 bg-black">
+                <img src="assets/ghost-town.jpg" alt="Geisterstadt" class="w-full h-full object-cover">
+            </div>
+            <p class="text-green-300 leading-relaxed">Ein eisiger Nebel legt sich über verfallene Straßenzüge. In der Ferne flackert ein schwaches Funksignal auf dem Relais-Turm.</p>
+        `;
+        if (typeof this.showInfoDialog === 'function') {
+            this.showInfoDialog("GEISTERSTADT ERREICHT", html);
+        }
     },
 
     showWastelandGamble: function(callback) {

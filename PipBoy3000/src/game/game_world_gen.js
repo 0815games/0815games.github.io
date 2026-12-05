@@ -195,9 +195,13 @@ const WorldGen = window.WorldGen = {
         }
 
         let sectorRNG = (sx * 17 + sy * 23 + this._seed) % 100;
-        if(map[21][25] !== 'V' && map[21][25] !== 'C' && map[21][25] !== 'G' && sectorRNG < 15) { 
+        if(map[21][25] !== 'V' && map[21][25] !== 'C' && map[21][25] !== 'G' && sectorRNG < 18) { 
             let type = 'S';
-            if(sectorRNG < 5) type = 'H'; else if(sectorRNG < 8) type = 'A'; else if(sectorRNG < 12) type = 'R';
+            if(sectorRNG < 4) type = 'H';
+            else if(sectorRNG < 8) type = 'S';
+            else if(sectorRNG < 11) type = 'A';
+            else if(sectorRNG < 15) type = 'R';
+            else type = 'K';
             let dx = 10 + (sectorRNG * 3) % 30; let dy = 10 + (sectorRNG * 7) % 30;
             this.placePOI(map, dx, dy, type, 3);
             this.buildRoad(map, this.getRandomEdgePoint(width, height), {x:dx, y:dy});
@@ -366,7 +370,265 @@ const WorldGen = window.WorldGen = {
         }
     },
     generateCityLayout: function(w, h) { return this._genBox(w,h,'='); },
-    generateDungeonLayout: function(w, h) { return this._genBox(w,h,'#'); },
+    generateDungeonLayout: function(w, h, type = 'cave', level = 1, seed = null) {
+        const wallChar = (type === 'cave') ? '^' : '#';
+        let s = Math.abs(Math.floor(seed !== null ? seed : ((this._seed || 1) + level * 7919))) % 2147483647;
+        if (s <= 0) s = 12345;
+        const rng = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+
+        const map = Array(h).fill().map(() => Array(w).fill(wallChar));
+        const inBounds = (x, y) => x >= 1 && x < w - 1 && y >= 1 && y < h - 1;
+        const carve = (x, y, ch = '.') => { if (inBounds(x, y)) map[y][x] = ch; };
+        const carveRect = (x0, y0, rw, rh) => {
+            for (let y = y0; y < y0 + rh; y++) for (let x = x0; x < x0 + rw; x++) carve(x, y, '.');
+        };
+        const carveCorridor = (x0, y0, x1, y1, radius = 0) => {
+            let cx = x0, cy = y0;
+            while (cx !== x1 || cy !== y1) {
+                for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) carve(cx + dx, cy + dy, '.');
+                if (cx !== x1 && (cy === y1 || rng() < 0.5)) cx += (x1 > cx ? 1 : -1);
+                else if (cy !== y1) cy += (y1 > cy ? 1 : -1);
+            }
+            for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) carve(x1 + dx, y1 + dy, '.');
+        };
+
+        const startX = Math.floor(w / 2);
+        const startY = h - 2;
+        let goal = { x: startX, y: 4 };
+        const sideChestCandidates = [];
+        const monsterCandidates = [];
+
+        if (type === 'market') {
+            // Super-Duper-Mart: Kassenhalle unten, lange Regalreihen mit Quergaengen, Lager hinten
+            carveRect(3, h - 10, w - 6, 8);
+            carveRect(3, 2, w - 6, 6);
+            // Kassen-Inseln im Eingangsbereich
+            for (let x = 8; x < w - 8; x += 7) {
+                map[h - 6][x] = '#'; map[h - 6][x + 1] = '#';
+            }
+            // Parallele Regal-Gaenge (Gangbreite 2-3, Regale 2 breit)
+            for (let x = 3; x < w - 3; x++) {
+                const isAisle = (x % 5 === 0 || x % 5 === 1 || x <= 5 || x >= w - 6);
+                for (let y = 8; y < h - 10; y++) {
+                    if (isAisle || y === 17 || y === 28) map[y][x] = '.';
+                }
+            }
+            // Gezielte Durchbrueche in Regalen + Gegner zwischen Regalen
+            for (let x = 7; x < w - 7; x += 5) {
+                const gap1 = 10 + Math.floor(rng() * 5);
+                const gap2 = 20 + Math.floor(rng() * 6);
+                const gap3 = 31 + Math.floor(rng() * 6);
+                for (const gy of [gap1, gap2, gap3]) {
+                    map[gy][x] = '.'; map[gy][x + 1] = '.'; map[gy][x + 2] = '.';
+                }
+                monsterCandidates.push({ x: x - 2, y: 14 }, { x: x - 2, y: 24 }, { x: x - 2, y: 34 });
+            }
+            goal = { x: rng() < 0.5 ? 6 : w - 7, y: 4 };
+            sideChestCandidates.push({ x: 5, y: 17 }, { x: w - 6, y: 28 }, { x: startX, y: 17 });
+        } else if (type === 'tower') {
+            // Funkturm / Wartungs-Labyrinth: Echtes prozedurales Labyrinth (ungerade Zellen)
+            const cellOdd = (v) => (v % 2 === 1 ? v : v - 1);
+            const sx = cellOdd(startX), sy = cellOdd(h - 4);
+            const stack = [[sx, sy]];
+            carve(sx, sy, '.');
+            while (stack.length > 0) {
+                const [cx, cy] = stack[stack.length - 1];
+                const dirs = [[0, -2], [2, 0], [0, 2], [-2, 0]];
+                for (let i = dirs.length - 1; i > 0; i--) {
+                    const j = Math.floor(rng() * (i + 1));
+                    [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
+                }
+                let moved = false;
+                for (const [dx, dy] of dirs) {
+                    const nx = cx + dx, ny = cy + dy;
+                    if (nx >= 3 && nx <= w - 4 && ny >= 3 && ny <= h - 4 && map[ny][nx] !== '.') {
+                        carve(cx + dx / 2, cy + dy / 2, '.');
+                        carve(nx, ny, '.');
+                        stack.push([nx, ny]);
+                        moved = true;
+                        break;
+                    }
+                }
+                if (!moved) {
+                    if (rng() < 0.12 && cy < h - 10) sideChestCandidates.push({ x: cx, y: cy });
+                    stack.pop();
+                }
+            }
+            // Ein paar Schleifen fuer taktische Wege oeffnen
+            for (let y = 5; y < h - 7; y += 2) {
+                for (let x = 5; x < w - 5; x += 2) {
+                    if (map[y][x] === '.' && rng() < 0.08) {
+                        const [ox, oy] = rng() < 0.5 ? [1, 0] : [0, 1];
+                        carve(x + ox, y + oy, '.');
+                    }
+                }
+            }
+            carveRect(startX - 2, h - 5, 5, 4);
+            // Weitesten Punkt im Labyrinth per BFS als Ziel finden
+            const distMap = new Map([[`${startX},${startY}`, 0]]);
+            const q = [[startX, startY]];
+            let farthest = { x: sx, y: 5, d: 0 };
+            for (let i = 0; i < q.length; i++) {
+                const [qx, qy] = q[i];
+                const d = distMap.get(`${qx},${qy}`);
+                if (d > farthest.d && qy < h - 12) farthest = { x: qx, y: qy, d };
+                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                    const nx = qx + dx, ny = qy + dy, key = `${nx},${ny}`;
+                    if (inBounds(nx, ny) && map[ny][nx] === '.' && !distMap.has(key)) {
+                        distMap.set(key, d + 1);
+                        q.push([nx, ny]);
+                    }
+                }
+            }
+            goal = { x: farthest.x, y: farthest.y };
+            carveRect(Math.max(2, goal.x - 1), Math.max(2, goal.y - 1), 3, 3);
+            for (let y = 6; y < h - 10; y += 6) {
+                for (let x = 6; x < w - 6; x += 6) {
+                    if (map[y][x] === '.') monsterCandidates.push({ x, y });
+                }
+            }
+        } else if (type === 'military') {
+            // Militaerbunker: Zentralkorridor + Sicherheitsschleusen + Seitenkammern
+            carveRect(startX - 2, 3, 5, h - 5);
+            const rooms = [
+                { x: 4, y: 5, rw: 14, rh: 8 }, { x: w - 18, y: 5, rw: 14, rh: 8 },
+                { x: 4, y: 17, rw: 14, rh: 10 }, { x: w - 18, y: 17, rw: 14, rh: 10 },
+                { x: 4, y: 31, rw: 14, rh: 10 }, { x: w - 18, y: 31, rw: 14, rh: 10 }
+            ];
+            rooms.forEach((r, idx) => {
+                carveRect(r.x, r.y, r.rw, r.rh);
+                const doorY = r.y + Math.floor(r.rh / 2);
+                const doorStart = (idx % 2 === 0) ? r.x + r.rw : startX + 2;
+                const doorEnd = (idx % 2 === 0) ? startX - 2 : r.x;
+                carveCorridor(doorStart, doorY, doorEnd, doorY, 1);
+                monsterCandidates.push({ x: r.x + Math.floor(r.rw / 2), y: r.y + Math.floor(r.rh / 2) });
+                sideChestCandidates.push({ x: r.x + 2, y: r.y + 2 });
+            });
+            // Innere Bunker-Barrieren
+            for (let y = 12; y <= 36; y += 12) {
+                map[y][startX - 2] = '#'; map[y][startX + 2] = '#';
+                monsterCandidates.push({ x: startX, y: y - 4 });
+            }
+            carveRect(startX - 4, 3, 9, 6);
+            goal = { x: startX, y: 5 };
+        } else if (type === 'raider') {
+            // Raider-Lager: Verschachtelte Schrott-Arenen & Barrikaden-Irrgarten
+            carveRect(4, 4, w - 8, h - 6);
+            for (let i = 0; i < 24; i++) {
+                const bx = 5 + Math.floor(rng() * (w - 14));
+                const by = 6 + Math.floor(rng() * (h - 16));
+                const horiz = rng() < 0.5;
+                const len = 5 + Math.floor(rng() * 8);
+                for (let k = 0; k < len; k++) {
+                    const wx = horiz ? bx + k : bx, wy = horiz ? by : by + k;
+                    if (inBounds(wx, wy) && Math.abs(wx - startX) + Math.abs(wy - startY) > 5) map[wy][wx] = '#';
+                }
+            }
+            for (let i = 0; i < 14; i++) {
+                monsterCandidates.push({ x: 6 + Math.floor(rng() * (w - 12)), y: 6 + Math.floor(rng() * (h - 14)) });
+            }
+            goal = { x: rng() < 0.5 ? 7 : w - 8, y: 6 };
+            sideChestCandidates.push({ x: w - goal.x - 1, y: 8 }, { x: 8, y: Math.floor(h / 2) }, { x: w - 9, y: Math.floor(h / 2) });
+        } else {
+            // Hoehle: Organische Tunnel + verbundene Felskavernen
+            const hubs = [
+                { x: startX, y: startY - 3, r: 3 },
+                { x: 10 + Math.floor(rng() * 10), y: 34, r: 4 },
+                { x: w - 12 - Math.floor(rng() * 8), y: 28, r: 4 },
+                { x: 12 + Math.floor(rng() * 24), y: 18, r: 5 },
+                { x: 8 + Math.floor(rng() * 10), y: 9, r: 4 },
+                { x: w - 10 - Math.floor(rng() * 8), y: 8, r: 4 }
+            ];
+            hubs.forEach(hb => {
+                for (let dy = -hb.r; dy <= hb.r; dy++) for (let dx = -hb.r; dx <= hb.r; dx++) {
+                    if (dx * dx + dy * dy <= hb.r * hb.r + (rng() * 2)) carve(hb.x + dx, hb.y + dy, '.');
+                }
+            });
+            for (let i = 0; i < hubs.length - 1; i++) {
+                carveCorridor(hubs[i].x, hubs[i].y, hubs[i + 1].x, hubs[i + 1].y, 1);
+            }
+            carveCorridor(hubs[1].x, hubs[1].y, hubs[3].x, hubs[3].y, 1);
+            carveCorridor(hubs[2].x, hubs[2].y, hubs[4].x, hubs[4].y, 1);
+            goal = { x: hubs[hubs.length - 1].x, y: hubs[hubs.length - 1].y };
+            hubs.slice(1).forEach(hb => {
+                monsterCandidates.push({ x: hb.x, y: hb.y }, { x: hb.x - 1, y: hb.y + 1 });
+            });
+            sideChestCandidates.push({ x: hubs[1].x, y: hubs[1].y }, { x: hubs[4].x, y: hubs[4].y });
+        }
+
+        // Start- & Ausgangsbereich sicher freihalten
+        carveRect(startX - 1, startY - 2, 3, 3);
+        map[h - 1][startX] = 'E';
+        carve(goal.x, goal.y, '.');
+
+        // BFS-Garantie: Ziel muss vom Start aus erreichbar sein
+        const bfsReachable = () => {
+            const seen = new Set([`${startX},${startY}`]);
+            const q = [[startX, startY]];
+            for (let i = 0; i < q.length; i++) {
+                const [cx, cy] = q[i];
+                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                    const nx = cx + dx, ny = cy + dy, k = `${nx},${ny}`;
+                    if (inBounds(nx, ny) && map[ny][nx] !== '#' && map[ny][nx] !== '^' && !seen.has(k)) {
+                        seen.add(k); q.push([nx, ny]);
+                    }
+                }
+            }
+            return seen;
+        };
+        let reachable = bfsReachable();
+        if (!reachable.has(`${goal.x},${goal.y}`)) {
+            carveCorridor(startX, startY, goal.x, goal.y, 1);
+            reachable = bfsReachable();
+        }
+
+        // Ziel setzen: Ebene 1 & 2 = Abstieg ('v'), Ebene 3 = Boss-Truhe ('X')
+        const goalTile = (level >= 3) ? 'X' : 'v';
+        map[goal.y][goal.x] = goalTile;
+
+        // Optionale Neben-Truhen nur auf Ebene 1 & 2 (damit auf Ebene 3 genau die Boss-Truhe 'X' liegt)
+        if (level < 3) {
+            let chestsPlaced = 0;
+            for (const c of sideChestCandidates) {
+                if (chestsPlaced >= 3) break;
+                if (inBounds(c.x, c.y) && reachable.has(`${c.x},${c.y}`) &&
+                    (c.x !== goal.x || c.y !== goal.y) &&
+                    Math.abs(c.x - startX) + Math.abs(c.y - startY) > 6 &&
+                    map[c.y][c.x] === '.') {
+                    map[c.y][c.x] = 'X';
+                    chestsPlaced++;
+                }
+            }
+        }
+
+        // Sichtbare Gegner ('M') entlang begehbarer Felder verteilen
+        const targetMonsters = 6 + Math.min(4, level * 2);
+        let placedMonsters = 0;
+        for (const m of monsterCandidates) {
+            if (placedMonsters >= targetMonsters) break;
+            if (inBounds(m.x, m.y) && reachable.has(`${m.x},${m.y}`) &&
+                map[m.y][m.x] === '.' &&
+                Math.abs(m.x - startX) + Math.abs(m.y - startY) >= 5 &&
+                Math.abs(m.x - goal.x) + Math.abs(m.y - goal.y) >= 2) {
+                map[m.y][m.x] = 'M';
+                placedMonsters++;
+            }
+        }
+        // Fallback-Monster falls Kandidaten blockiert waren
+        if (placedMonsters < 5) {
+            const freeCells = [...reachable].map(k => k.split(',').map(Number)).filter(([fx, fy]) =>
+                map[fy][fx] === '.' && Math.abs(fx - startX) + Math.abs(fy - startY) >= 6 &&
+                Math.abs(fx - goal.x) + Math.abs(fy - goal.y) >= 2
+            );
+            for (let i = 0; i < freeCells.length && placedMonsters < 6; i += Math.max(1, Math.floor(freeCells.length / 8))) {
+                const [fx, fy] = freeCells[i];
+                map[fy][fx] = 'M';
+                placedMonsters++;
+            }
+        }
+
+        return { map, startX, startY };
+    },
     _genBox: function(w, h, fill) {
         let map = Array(h).fill().map(() => Array(w).fill('.'));
         for(let y=0; y<h; y++) { map[y][0]=fill; map[y][w-1]=fill; }

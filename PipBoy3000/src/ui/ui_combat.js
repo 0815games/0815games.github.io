@@ -91,15 +91,16 @@ Object.assign(UI, {
         const scopeBox = document.createElement('div');
         scopeBox.className = "relative w-full max-w-md aspect-square border-2 border-green-500/30 rounded-lg flex items-center justify-center bg-green-900/5 shadow-[inset_0_0_50px_rgba(0,255,0,0.1)]";
         
+        const monsterImg = (typeof UI.monsterArtworkPath === 'function') ? UI.monsterArtworkPath(Combat.enemy) : null;
         scopeBox.innerHTML = `
             <div class="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-green-400"></div>
             <div class="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-green-400"></div>
             <div class="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-green-400"></div>
             <div class="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-green-400"></div>
             
-            <div id="enemy-img" class="text-[10rem] filter drop-shadow-[0_0_30px_rgba(0,0,0,0.8)] transition-transform duration-100 z-0 select-none">
-                ${Combat.enemy.symbol || "💀"}
-            </div>
+            ${monsterImg
+                ? `<img id="enemy-img" src="${monsterImg}" alt="${Combat.enemy.name}" class="w-full h-full object-contain p-4 z-0 select-none transition-transform duration-100" style="mix-blend-mode: screen;">`
+                : `<div id="enemy-img" class="text-[10rem] filter drop-shadow-[0_0_30px_rgba(0,0,0,0.8)] transition-transform duration-100 z-0 select-none">${Combat.enemy.symbol || "💀"}</div>`}
         `;
 
         if(Combat.turn === 'player') {

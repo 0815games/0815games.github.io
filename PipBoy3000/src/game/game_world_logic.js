@@ -1,5 +1,36 @@
 // [TIMESTAMP] 2026-01-18 16:00:00 - game_world_logic.js - Camp Kit Trading Blocked
 
+window.GameCampRules = {
+    POI_TILES: ['V', 'C', 'G', 'S', 'H', 'A', 'R', 'K'],
+    blockReason: function(state) {
+        if (!state) return 'Kein aktiver Spielstand.';
+        if ((state.dungeonLevel || 0) > 0) return 'In Dungeons und Innenräumen kannst du kein Zelt aufschlagen!';
+        const zone = String(state.zone || '');
+        if (zone.includes('Stadt') || zone.includes('Geister')) return 'In Siedlungen und Gefahrenzonen ist kein Zelt erlaubt!';
+        if (Array.isArray(state.currentMap)) {
+            for (let y = 0; y < state.currentMap.length; y++) {
+                const row = state.currentMap[y];
+                if (!Array.isArray(row)) continue;
+                for (let x = 0; x < row.length; x++) {
+                    if (this.POI_TILES.includes(row[x])) {
+                        return 'In einem Sektor mit POI-Standort kannst du kein Zelt aufschlagen!';
+                    }
+                }
+            }
+        }
+        if (state.sector && typeof WorldGen !== 'undefined' && WorldGen.locations) {
+            const sx = state.sector.x, sy = state.sector.y;
+            for (const key of ['vault', 'city', 'ghostTown']) {
+                const loc = WorldGen.locations[key];
+                if (loc && loc.x === sx && loc.y === sy) {
+                    return 'In einem Sektor mit POI-Standort kannst du kein Zelt aufschlagen!';
+                }
+            }
+        }
+        return null;
+    }
+};
+
 Object.assign(Game, {
 
     getCampUpgradeCost: function(currentLevel) {
@@ -19,7 +50,8 @@ Object.assign(Game, {
 
     deployCamp: function(invIndex, confirmed=false) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(this.state.camp) { UI.log("Lager existiert bereits!", "text-red-500"); return; }
-        if((this.state.zone || '').includes("Stadt") || this.state.dungeonLevel > 0) { UI.log("Hier nicht möglich!", "text-red-500"); return; }
+        const blockMsg = window.GameCampRules?.blockReason(this.state);
+        if(blockMsg) { UI.log(blockMsg, "text-red-500"); return; }
         
         if(!Array.isArray(this.state.inventory) || !this.state.inventory.some(item => item.id === 'camp_kit' && (item.count || 0) > 0)) {
             UI.log("Du benötigst einen Zelt-Bausatz.", "text-red-500"); return;

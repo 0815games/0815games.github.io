@@ -120,7 +120,8 @@ Object.assign(UI, {
                     campBtn.classList.add('hidden');
                 }
             } else {
-                if (hasKit) {
+                const campBlocked = window.GameCampRules && window.GameCampRules.blockReason(Game.state);
+                if (hasKit && !campBlocked) {
                     campBtn.classList.remove('hidden');
                     campBtn.className = "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_10px_rgba(57,255,20,0.4)] cursor-pointer bg-black/90 border-green-500 text-green-500 hover:bg-green-900 transition-colors";
                     campBtn.innerHTML = '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">BAUEN</span>';

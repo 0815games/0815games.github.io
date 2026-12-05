@@ -208,13 +208,53 @@
       amount: 2,
       minLvl: 7,
       reward: { xp: 650, caps: 500, items: [{ id: "cooked_yao", c: 2 }] }
+    },
+    {
+      id: "q_supermart_raid",
+      title: "Super-Duper-Plünderer",
+      desc: "Durchsuche einen verfallenen Supermarkt (S), stelle dich den Gegnern in den Regalgängen, erreiche Ebene 3 und öffne die Tresor-Truhe.",
+      type: "dungeon_clear",
+      target: "market",
+      amount: 1,
+      minLvl: 2,
+      reward: { xp: 320, caps: 180, items: [{ id: "stimpack", c: 2 }, { id: "ammo_10mm", c: 15 }] }
+    },
+    {
+      id: "q_cave_crawler",
+      title: "Schrecken der Tiefe",
+      desc: "Erforsche die dunklen Felstunnel einer Höhle (H), wehre Skorpione und Mirelurks ab und plündere die Boss-Truhe auf Ebene 3.",
+      type: "dungeon_clear",
+      target: "cave",
+      amount: 1,
+      minLvl: 4,
+      reward: { xp: 420, caps: 260, items: [{ id: "radaway", c: 2 }] }
+    },
+    {
+      id: "q_tower_labyrinth",
+      title: "Signal im Labyrinth",
+      desc: "Dringe in das dunkle Wartungs-Labyrinth eines Funkturms (K) ein, finde den Weg durch die Gänge bis Ebene 3 und berge die Boss-Truhe.",
+      type: "dungeon_clear",
+      target: "tower",
+      amount: 1,
+      minLvl: 4,
+      reward: { xp: 480, caps: 300, items: [{ id: "stealth_boy", c: 1 }, { id: "fusion_core", c: 1 }] }
+    },
+    {
+      id: "q_bunker_breach",
+      title: "Sturm auf den Militärbunker",
+      desc: "Infiltriere einen schwer bewachten Militärbunker (A), schalte die Wachposten aus und räume auf Ebene 3 die Waffenkammer.",
+      type: "dungeon_clear",
+      target: "military",
+      amount: 1,
+      minLvl: 6,
+      reward: { xp: 700, caps: 420, items: [{ id: "super_stimpack", c: 2 }, { id: "titanium", c: 2 }] }
     }
   ];
   window.GameData.locations = [
     { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose Heilung." },
     { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, einen Arzt und Werkbänke." },
     { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene Ruinenstadt voller Halluzinationen und unheimlicher Signale." },
-    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte, Höhlen, Militärbunker, Raider-Lager und Funktürme mit 3 Ebenen und Boss-Truhe." },
+    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte (Regalgänge), Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit sichtbaren Gegnern, Truhen, 3 Ebenen und Zelt-Verbot." },
     { name: "Wälder & Dschungel", coord: "[BIOM]", desc: "Verstrahlte Wälder und überwucherte Dschungel – Heimat von wilden Hunden, Yao Guai und Mirelurks." },
     { name: "Die Glühende See & Sümpfe", coord: "[BIOM]", desc: "Stark verstrahlte Wüsten und Todes-Sümpfe mit wandernden RAD-Wolken, Skorpionen und Mirelurks." }
   ];
@@ -8454,6 +8494,13 @@
   (() => {
     let active = null;
     const object6 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+    const monsterImgFor = (enemy) => {
+      const name = String(enemy?.name || "").toLowerCase();
+      for (const [needle, id8] of [["todeskralle", "deathclaw"], ["supermutant", "superMutant"], ["yao guai", "yaoGuai"], ["skorpion", "radScorpion"], ["mirelurk", "mirelurk"], ["ghul", "ghoul"], ["blähfliege", "bloatfly"], ["raider", "raider"], ["hund", "wildDog"], ["maulwurfsratte", "moleRat"], ["kakerlake", "radRoach"]]) {
+        if (name.includes(needle)) return `assets/monsters/${id8}.jpg`;
+      }
+      return null;
+    };
     const id7 = (x) => typeof x === "string" && /^[a-f0-9]{32}$/.test(x);
     const integer2 = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
     const snapshot = (s, uid, teamId) => {
@@ -8537,6 +8584,17 @@
           const box = node("div", "", "max-w-2xl mx-auto border-2 border-green-500 p-4 bg-black");
           overlay.appendChild(box);
           box.appendChild(node("h2", "GEMEINSAMER KAMPF", "text-3xl font-bold mb-3"));
+          const enemyImgSrc = monsterImgFor(state.enemy);
+          if (enemyImgSrc) {
+            const imgWrap = node("div", "", "mb-3 w-full max-w-[260px] aspect-[16/9] border border-green-700 bg-black overflow-hidden");
+            const img = document.createElement("img");
+            img.src = enemyImgSrc;
+            img.alt = state.enemy.name;
+            img.className = "w-full h-full object-contain";
+            img.style.mixBlendMode = "screen";
+            imgWrap.appendChild(img);
+            box.appendChild(imgWrap);
+          }
           box.appendChild(node("p", `${state.enemy.name} · ${state.enemy.hp}/${state.enemy.maxHp} TP`, "text-xl mb-3"));
           state.players.forEach((p, i) => box.appendChild(node("p", `${p.uid === options.uid ? "DU" : i === 0 ? "GASTGEBER" : "GAST"} · ${p.hp}/${p.maxHp} TP`, "text-lg")));
           const own = state.status === "active" && state.players[state.turn].uid === options.uid;
@@ -9606,11 +9664,29 @@
         this.descendDungeon();
         return;
       }
+      if (t === "E" && (this.state.dungeonLevel || 0) > 0) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Dungeon verlassen.", "text-green-400");
+        this.leaveCity();
+        return;
+      }
       if (t === "?") {
         this.testMinigames();
         return;
       }
-      if (["M", "W", "#", "U", "t", "o", "Y", "|", "F", "T", "R", "^", "~"].includes(t) && t !== "R" && t !== "+") {
+      if (t === "M") {
+        this.state.currentMap[ny][nx] = ".";
+        if (this.renderStaticMap) this.renderStaticMap();
+        this.state.player.x = nx;
+        this.state.player.y = ny;
+        if (dx === 1) this.state.player.rot = Math.PI / 2;
+        if (dx === -1) this.state.player.rot = -Math.PI / 2;
+        if (dy === 1) this.state.player.rot = Math.PI;
+        if (dy === -1) this.state.player.rot = 0;
+        this.reveal(nx, ny);
+        this.startCombat();
+        return;
+      }
+      if (["W", "#", "U", "t", "o", "Y", "|", "F", "T", "R", "^", "~"].includes(t) && t !== "R" && t !== "+") {
         if (this.state.hiddenItems && this.state.hiddenItems[pk]) {
           this.addToInventory(this.state.hiddenItems[pk], 1);
           delete this.state.hiddenItems[pk];
@@ -9618,7 +9694,7 @@
         }
         if (typeof UI !== "undefined" && UI.shakeView) UI.shakeView();
         if (["#", "^", "|"].includes(t) && this.spawnParticle) this.spawnParticle(nx, ny, "rubble", 4);
-        if (["M", "W"].includes(t) && this.spawnParticle) this.spawnParticle(nx, ny, "blood", 6);
+        if (t === "W" && this.spawnParticle) this.spawnParticle(nx, ny, "blood", 6);
         return;
       }
       if (this.spawnParticle) this.spawnParticle(this.state.player.x, this.state.player.y, "dust", 3);
@@ -9648,13 +9724,15 @@
         if (typeof UI !== "undefined" && UI.log && !this._ghostLogged) {
           this._ghostLogged = true;
           UI.log("Geisterstadt erreicht... Das Funksignal bricht im Nebel ab.", "text-purple-400 font-bold");
+          if (typeof UI.showGhostTownBanner === "function") UI.showGhostTownBanner();
         }
       }
       if (t === "S" || t === "H" || t === "A" || t === "R" || t === "K") {
         this.tryEnterDungeon(t === "S" ? "market" : t === "H" ? "cave" : t === "A" ? "military" : t === "R" ? "raider" : "tower");
         return;
       }
-      if (Math.random() < 0.03 && !["=", "+", "V", "C"].includes(t)) {
+      const encounterChance = (this.state.dungeonLevel || 0) > 0 ? 0.012 : 0.03;
+      if (Math.random() < encounterChance && !["=", "+", "V", "C", "E", "v", "X", "B"].includes(t)) {
         this.startCombat();
         return;
       }
@@ -9765,7 +9843,7 @@
         if (typeof UI !== "undefined") UI.showDungeonLocked(Math.ceil((c - Date.now()) / 6e4));
         return;
       }
-      if (typeof UI !== "undefined") UI.showDungeonWarning(() => this.enterDungeon(t));
+      if (typeof UI !== "undefined") UI.showDungeonWarning(() => this.enterDungeon(t), t);
     },
     enterDungeon: function(t, l = 1) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -9776,13 +9854,17 @@
       this.state.dungeonLevel = l;
       this.state.dungeonType = t;
       if (typeof WorldGen !== "undefined") {
-        WorldGen.setSeed((this.state.sector.x + 1) * (this.state.sector.y + 1) * Date.now() + l);
-        const d = WorldGen.generateDungeonLayout(this.MAP_W, this.MAP_H);
+        const dSeed = (this.state.sector.x + 1) * 131 + (this.state.sector.y + 1) * 977 + l * 7919 + t.charCodeAt(0) * 37;
+        const d = WorldGen.generateDungeonLayout(this.MAP_W, this.MAP_H, t, l, dSeed);
         this.state.currentMap = d.map;
         this.state.player.x = d.startX;
         this.state.player.y = d.startY;
         if (l < 3) {
-          for (let y = 0; y < this.MAP_H; y++) for (let x = 0; x < this.MAP_W; x++) if (this.state.currentMap[y][x] === "X") this.state.currentMap[y][x] = "v";
+          let hasStairs = false;
+          for (let y = 0; y < this.MAP_H; y++) for (let x = 0; x < this.MAP_W; x++) if (this.state.currentMap[y][x] === "v") hasStairs = true;
+          if (!hasStairs) {
+            for (let y = 0; y < this.MAP_H; y++) for (let x = 0; x < this.MAP_W; x++) if (this.state.currentMap[y][x] === "X") this.state.currentMap[y][x] = "v";
+          }
         }
       }
       const dungeonNames = { market: "Supermarkt", cave: "Höhle", military: "Militärbunker", raider: "Raider-Lager", tower: "Funkturm" };
@@ -9790,7 +9872,10 @@
       this.state.explored = {};
       this.reveal(this.state.player.x, this.state.player.y);
       if (this.renderStaticMap) this.renderStaticMap();
-      if (typeof UI !== "undefined") UI.update();
+      if (typeof UI !== "undefined") {
+        UI.update();
+        if (l === 1 && UI.log) UI.log(`${dungeonNames[t] || "Dungeon"}: Triff Gegner (rot) im Gang oder suche den Abstieg ▼ bis Ebene 3!`, "text-yellow-400");
+      }
     },
     descendDungeon: function() {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -10191,6 +10276,14 @@
       const py = y * ts;
       const rand = this.pseudoRand(x, y);
       let color = "#1a1a1a";
+      if ((this.state?.dungeonLevel || 0) > 0) {
+        const dt = this.state.dungeonType;
+        if (dt === "market") color = (x + y) % 2 === 0 ? "#232a24" : "#1c221d";
+        else if (dt === "military") color = "#1a241b";
+        else if (dt === "tower") color = "#111b19";
+        else if (dt === "raider") color = "#241914";
+        else if (dt === "cave") color = "#1b1815";
+      }
       if (type === '"') color = "#1b331b";
       if (type === "_") color = "#3b3626";
       if (type === ";") color = "#241f1a";
@@ -10283,6 +10376,39 @@
       const py = y * ts;
       const rand = this.pseudoRand(x, y);
       const n = y > 0 && map[y - 1][x] === "#";
+      const dType = (this.state?.dungeonLevel || 0) > 0 ? this.state.dungeonType : null;
+      if (dType === "market") {
+        ctx.fillStyle = "#3b2d26";
+        ctx.fillRect(px, py, ts, ts);
+        ctx.fillStyle = "#6b4c3b";
+        ctx.fillRect(px + 2, py + 2, ts - 4, 4);
+        ctx.fillStyle = "#523b2e";
+        ctx.fillRect(px + 2, py + ts * 0.45, ts - 4, 4);
+        ctx.fillStyle = rand > 0.5 ? "#2d7a4f" : "#9b4a2b";
+        ctx.fillRect(px + 4, py + 6, 5, 6);
+        ctx.fillRect(px + ts - 10, py + ts * 0.55, 6, 5);
+        return;
+      }
+      if (dType === "military") {
+        ctx.fillStyle = "#2f3d30";
+        ctx.fillRect(px, py, ts, ts);
+        ctx.fillStyle = "#1d271e";
+        ctx.fillRect(px, py + ts - 6, ts, 6);
+        ctx.fillStyle = "#4c634e";
+        if (!n) ctx.fillRect(px, py, ts, 4);
+        return;
+      }
+      if (dType === "tower") {
+        ctx.fillStyle = "#1c2b29";
+        ctx.fillRect(px, py, ts, ts);
+        ctx.fillStyle = "#0f1817";
+        ctx.fillRect(px + 2, py + 2, ts - 4, ts - 4);
+        if (rand > 0.55) {
+          ctx.fillStyle = "#22c55e";
+          ctx.fillRect(px + 4, py + ts * 0.4, ts - 8, 2);
+        }
+        return;
+      }
       const shade = Math.floor(70 + rand * 30);
       ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
       ctx.fillRect(px, py, ts, ts);
@@ -10690,6 +10816,35 @@
       ctx.fill();
       ctx.restore();
     },
+    drawTower: function(ctx, x, y, time) {
+      const ts = this.TILE;
+      const px = x * ts + ts / 2;
+      const py = y * ts + ts / 2;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.fillStyle = "#1f2937";
+      ctx.fillRect(-ts * 0.65, -ts * 0.1, ts * 1.3, ts * 0.7);
+      ctx.strokeStyle = "#6b7280";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-ts * 0.35, ts * 0.2);
+      ctx.lineTo(0, -ts * 0.95);
+      ctx.lineTo(ts * 0.35, ts * 0.2);
+      ctx.moveTo(-ts * 0.25, -ts * 0.2);
+      ctx.lineTo(ts * 0.25, -ts * 0.2);
+      ctx.moveTo(-ts * 0.15, -ts * 0.55);
+      ctx.lineTo(ts * 0.15, -ts * 0.55);
+      ctx.stroke();
+      const blink = Math.sin(time / 240) > 0;
+      ctx.fillStyle = blink ? "#39ff14" : "#065f46";
+      ctx.shadowBlur = blink ? 12 : 0;
+      ctx.shadowColor = "#39ff14";
+      ctx.beginPath();
+      ctx.arc(0, -ts * 0.95, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.restore();
+    },
     checkLineOfSight: function(x0, y0, x1, y1) {
       let dx = Math.abs(x1 - x0);
       let dy = Math.abs(y1 - y0);
@@ -10798,7 +10953,8 @@
         if (tile.t === "H") this.drawCave(ctx, tile.x, tile.y, time);
         if (tile.t === "A") this.drawMilitary(ctx, tile.x, tile.y, time);
         if (tile.t === "R") this.drawRaider(ctx, tile.x, tile.y, time);
-        if (["X", "?"].includes(tile.t)) this.drawTile(ctx, tile.x, tile.y, tile.t);
+        if (tile.t === "K") this.drawTower(ctx, tile.x, tile.y, time);
+        if (["X", "?", "v", "E", "B"].includes(tile.t)) this.drawTile(ctx, tile.x, tile.y, tile.t);
       });
       visibleTiles.forEach((tile) => {
         if (tile.t === "M") this.drawMonster(ctx, tile.x, tile.y, time);
@@ -11130,6 +11286,20 @@
           ctx.strokeStyle = "#ffd700";
           ctx.strokeRect(cx - 8, cy - 6, 16, 12);
           break;
+        case "B":
+          ctx.fillStyle = "#332211";
+          ctx.fillRect(cx - 8, cy - 6, 16, 12);
+          ctx.strokeStyle = "#39ff14";
+          ctx.strokeRect(cx - 8, cy - 6, 16, 12);
+          break;
+        case "v":
+          ctx.fillStyle = "#062814";
+          ctx.fillRect(cx - 10, cy - 10, 20, 20);
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(cx - 10, cy - 10, 20, 20);
+          dI("▼", "#facc15", 18);
+          break;
         case "S":
           dI("🏪", "#00ff00", 22);
           break;
@@ -11137,7 +11307,11 @@
           dI("⛰️", "#888", 22);
           break;
         case "E":
-          dI("EXIT", "#00ffff", 10);
+          ctx.fillStyle = "#041d1d";
+          ctx.fillRect(cx - 12, cy - 8, 24, 16);
+          ctx.strokeStyle = "#00ffff";
+          ctx.strokeRect(cx - 12, cy - 8, 24, 16);
+          dI("EXIT", "#00ffff", 11);
           break;
         case "P":
           dI("✚", "#ff0000", 18);
@@ -11363,11 +11537,13 @@
         this.placeGhostTown(map, width, height);
       }
       let sectorRNG = (sx * 17 + sy * 23 + this._seed) % 100;
-      if (map[21][25] !== "V" && map[21][25] !== "C" && map[21][25] !== "G" && sectorRNG < 15) {
+      if (map[21][25] !== "V" && map[21][25] !== "C" && map[21][25] !== "G" && sectorRNG < 18) {
         let type = "S";
-        if (sectorRNG < 5) type = "H";
-        else if (sectorRNG < 8) type = "A";
-        else if (sectorRNG < 12) type = "R";
+        if (sectorRNG < 4) type = "H";
+        else if (sectorRNG < 8) type = "S";
+        else if (sectorRNG < 11) type = "A";
+        else if (sectorRNG < 15) type = "R";
+        else type = "K";
         let dx = 10 + sectorRNG * 3 % 30;
         let dy = 10 + sectorRNG * 7 % 30;
         this.placePOI(map, dx, dy, type, 3);
@@ -11542,8 +11718,244 @@
     generateCityLayout: function(w, h) {
       return this._genBox(w, h, "=");
     },
-    generateDungeonLayout: function(w, h) {
-      return this._genBox(w, h, "#");
+    generateDungeonLayout: function(w, h, type = "cave", level = 1, seed = null) {
+      const wallChar = type === "cave" ? "^" : "#";
+      let s = Math.abs(Math.floor(seed !== null ? seed : (this._seed || 1) + level * 7919)) % 2147483647;
+      if (s <= 0) s = 12345;
+      const rng = () => {
+        s = s * 16807 % 2147483647;
+        return (s - 1) / 2147483646;
+      };
+      const map = Array(h).fill().map(() => Array(w).fill(wallChar));
+      const inBounds = (x, y) => x >= 1 && x < w - 1 && y >= 1 && y < h - 1;
+      const carve = (x, y, ch = ".") => {
+        if (inBounds(x, y)) map[y][x] = ch;
+      };
+      const carveRect = (x0, y0, rw, rh) => {
+        for (let y = y0; y < y0 + rh; y++) for (let x = x0; x < x0 + rw; x++) carve(x, y, ".");
+      };
+      const carveCorridor = (x0, y0, x1, y1, radius = 0) => {
+        let cx = x0, cy = y0;
+        while (cx !== x1 || cy !== y1) {
+          for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) carve(cx + dx, cy + dy, ".");
+          if (cx !== x1 && (cy === y1 || rng() < 0.5)) cx += x1 > cx ? 1 : -1;
+          else if (cy !== y1) cy += y1 > cy ? 1 : -1;
+        }
+        for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) carve(x1 + dx, y1 + dy, ".");
+      };
+      const startX = Math.floor(w / 2);
+      const startY = h - 2;
+      let goal = { x: startX, y: 4 };
+      const sideChestCandidates = [];
+      const monsterCandidates = [];
+      if (type === "market") {
+        carveRect(3, h - 10, w - 6, 8);
+        carveRect(3, 2, w - 6, 6);
+        for (let x = 8; x < w - 8; x += 7) {
+          map[h - 6][x] = "#";
+          map[h - 6][x + 1] = "#";
+        }
+        for (let x = 3; x < w - 3; x++) {
+          const isAisle = x % 5 === 0 || x % 5 === 1 || x <= 5 || x >= w - 6;
+          for (let y = 8; y < h - 10; y++) {
+            if (isAisle || y === 17 || y === 28) map[y][x] = ".";
+          }
+        }
+        for (let x = 7; x < w - 7; x += 5) {
+          const gap1 = 10 + Math.floor(rng() * 5);
+          const gap2 = 20 + Math.floor(rng() * 6);
+          const gap3 = 31 + Math.floor(rng() * 6);
+          for (const gy of [gap1, gap2, gap3]) {
+            map[gy][x] = ".";
+            map[gy][x + 1] = ".";
+            map[gy][x + 2] = ".";
+          }
+          monsterCandidates.push({ x: x - 2, y: 14 }, { x: x - 2, y: 24 }, { x: x - 2, y: 34 });
+        }
+        goal = { x: rng() < 0.5 ? 6 : w - 7, y: 4 };
+        sideChestCandidates.push({ x: 5, y: 17 }, { x: w - 6, y: 28 }, { x: startX, y: 17 });
+      } else if (type === "tower") {
+        const cellOdd = (v) => v % 2 === 1 ? v : v - 1;
+        const sx = cellOdd(startX), sy = cellOdd(h - 4);
+        const stack = [[sx, sy]];
+        carve(sx, sy, ".");
+        while (stack.length > 0) {
+          const [cx, cy] = stack[stack.length - 1];
+          const dirs = [[0, -2], [2, 0], [0, 2], [-2, 0]];
+          for (let i = dirs.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
+          }
+          let moved = false;
+          for (const [dx, dy] of dirs) {
+            const nx = cx + dx, ny = cy + dy;
+            if (nx >= 3 && nx <= w - 4 && ny >= 3 && ny <= h - 4 && map[ny][nx] !== ".") {
+              carve(cx + dx / 2, cy + dy / 2, ".");
+              carve(nx, ny, ".");
+              stack.push([nx, ny]);
+              moved = true;
+              break;
+            }
+          }
+          if (!moved) {
+            if (rng() < 0.12 && cy < h - 10) sideChestCandidates.push({ x: cx, y: cy });
+            stack.pop();
+          }
+        }
+        for (let y = 5; y < h - 7; y += 2) {
+          for (let x = 5; x < w - 5; x += 2) {
+            if (map[y][x] === "." && rng() < 0.08) {
+              const [ox, oy] = rng() < 0.5 ? [1, 0] : [0, 1];
+              carve(x + ox, y + oy, ".");
+            }
+          }
+        }
+        carveRect(startX - 2, h - 5, 5, 4);
+        const distMap = /* @__PURE__ */ new Map([[`${startX},${startY}`, 0]]);
+        const q = [[startX, startY]];
+        let farthest = { x: sx, y: 5, d: 0 };
+        for (let i = 0; i < q.length; i++) {
+          const [qx, qy] = q[i];
+          const d = distMap.get(`${qx},${qy}`);
+          if (d > farthest.d && qy < h - 12) farthest = { x: qx, y: qy, d };
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = qx + dx, ny = qy + dy, key6 = `${nx},${ny}`;
+            if (inBounds(nx, ny) && map[ny][nx] === "." && !distMap.has(key6)) {
+              distMap.set(key6, d + 1);
+              q.push([nx, ny]);
+            }
+          }
+        }
+        goal = { x: farthest.x, y: farthest.y };
+        carveRect(Math.max(2, goal.x - 1), Math.max(2, goal.y - 1), 3, 3);
+        for (let y = 6; y < h - 10; y += 6) {
+          for (let x = 6; x < w - 6; x += 6) {
+            if (map[y][x] === ".") monsterCandidates.push({ x, y });
+          }
+        }
+      } else if (type === "military") {
+        carveRect(startX - 2, 3, 5, h - 5);
+        const rooms = [
+          { x: 4, y: 5, rw: 14, rh: 8 },
+          { x: w - 18, y: 5, rw: 14, rh: 8 },
+          { x: 4, y: 17, rw: 14, rh: 10 },
+          { x: w - 18, y: 17, rw: 14, rh: 10 },
+          { x: 4, y: 31, rw: 14, rh: 10 },
+          { x: w - 18, y: 31, rw: 14, rh: 10 }
+        ];
+        rooms.forEach((r, idx) => {
+          carveRect(r.x, r.y, r.rw, r.rh);
+          const doorY = r.y + Math.floor(r.rh / 2);
+          const doorStart = idx % 2 === 0 ? r.x + r.rw : startX + 2;
+          const doorEnd = idx % 2 === 0 ? startX - 2 : r.x;
+          carveCorridor(doorStart, doorY, doorEnd, doorY, 1);
+          monsterCandidates.push({ x: r.x + Math.floor(r.rw / 2), y: r.y + Math.floor(r.rh / 2) });
+          sideChestCandidates.push({ x: r.x + 2, y: r.y + 2 });
+        });
+        for (let y = 12; y <= 36; y += 12) {
+          map[y][startX - 2] = "#";
+          map[y][startX + 2] = "#";
+          monsterCandidates.push({ x: startX, y: y - 4 });
+        }
+        carveRect(startX - 4, 3, 9, 6);
+        goal = { x: startX, y: 5 };
+      } else if (type === "raider") {
+        carveRect(4, 4, w - 8, h - 6);
+        for (let i = 0; i < 24; i++) {
+          const bx = 5 + Math.floor(rng() * (w - 14));
+          const by = 6 + Math.floor(rng() * (h - 16));
+          const horiz = rng() < 0.5;
+          const len = 5 + Math.floor(rng() * 8);
+          for (let k = 0; k < len; k++) {
+            const wx = horiz ? bx + k : bx, wy = horiz ? by : by + k;
+            if (inBounds(wx, wy) && Math.abs(wx - startX) + Math.abs(wy - startY) > 5) map[wy][wx] = "#";
+          }
+        }
+        for (let i = 0; i < 14; i++) {
+          monsterCandidates.push({ x: 6 + Math.floor(rng() * (w - 12)), y: 6 + Math.floor(rng() * (h - 14)) });
+        }
+        goal = { x: rng() < 0.5 ? 7 : w - 8, y: 6 };
+        sideChestCandidates.push({ x: w - goal.x - 1, y: 8 }, { x: 8, y: Math.floor(h / 2) }, { x: w - 9, y: Math.floor(h / 2) });
+      } else {
+        const hubs = [
+          { x: startX, y: startY - 3, r: 3 },
+          { x: 10 + Math.floor(rng() * 10), y: 34, r: 4 },
+          { x: w - 12 - Math.floor(rng() * 8), y: 28, r: 4 },
+          { x: 12 + Math.floor(rng() * 24), y: 18, r: 5 },
+          { x: 8 + Math.floor(rng() * 10), y: 9, r: 4 },
+          { x: w - 10 - Math.floor(rng() * 8), y: 8, r: 4 }
+        ];
+        hubs.forEach((hb) => {
+          for (let dy = -hb.r; dy <= hb.r; dy++) for (let dx = -hb.r; dx <= hb.r; dx++) {
+            if (dx * dx + dy * dy <= hb.r * hb.r + rng() * 2) carve(hb.x + dx, hb.y + dy, ".");
+          }
+        });
+        for (let i = 0; i < hubs.length - 1; i++) {
+          carveCorridor(hubs[i].x, hubs[i].y, hubs[i + 1].x, hubs[i + 1].y, 1);
+        }
+        carveCorridor(hubs[1].x, hubs[1].y, hubs[3].x, hubs[3].y, 1);
+        carveCorridor(hubs[2].x, hubs[2].y, hubs[4].x, hubs[4].y, 1);
+        goal = { x: hubs[hubs.length - 1].x, y: hubs[hubs.length - 1].y };
+        hubs.slice(1).forEach((hb) => {
+          monsterCandidates.push({ x: hb.x, y: hb.y }, { x: hb.x - 1, y: hb.y + 1 });
+        });
+        sideChestCandidates.push({ x: hubs[1].x, y: hubs[1].y }, { x: hubs[4].x, y: hubs[4].y });
+      }
+      carveRect(startX - 1, startY - 2, 3, 3);
+      map[h - 1][startX] = "E";
+      carve(goal.x, goal.y, ".");
+      const bfsReachable = () => {
+        const seen = /* @__PURE__ */ new Set([`${startX},${startY}`]);
+        const q = [[startX, startY]];
+        for (let i = 0; i < q.length; i++) {
+          const [cx, cy] = q[i];
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = cx + dx, ny = cy + dy, k = `${nx},${ny}`;
+            if (inBounds(nx, ny) && map[ny][nx] !== "#" && map[ny][nx] !== "^" && !seen.has(k)) {
+              seen.add(k);
+              q.push([nx, ny]);
+            }
+          }
+        }
+        return seen;
+      };
+      let reachable = bfsReachable();
+      if (!reachable.has(`${goal.x},${goal.y}`)) {
+        carveCorridor(startX, startY, goal.x, goal.y, 1);
+        reachable = bfsReachable();
+      }
+      const goalTile = level >= 3 ? "X" : "v";
+      map[goal.y][goal.x] = goalTile;
+      if (level < 3) {
+        let chestsPlaced = 0;
+        for (const c of sideChestCandidates) {
+          if (chestsPlaced >= 3) break;
+          if (inBounds(c.x, c.y) && reachable.has(`${c.x},${c.y}`) && (c.x !== goal.x || c.y !== goal.y) && Math.abs(c.x - startX) + Math.abs(c.y - startY) > 6 && map[c.y][c.x] === ".") {
+            map[c.y][c.x] = "X";
+            chestsPlaced++;
+          }
+        }
+      }
+      const targetMonsters = 6 + Math.min(4, level * 2);
+      let placedMonsters = 0;
+      for (const m of monsterCandidates) {
+        if (placedMonsters >= targetMonsters) break;
+        if (inBounds(m.x, m.y) && reachable.has(`${m.x},${m.y}`) && map[m.y][m.x] === "." && Math.abs(m.x - startX) + Math.abs(m.y - startY) >= 5 && Math.abs(m.x - goal.x) + Math.abs(m.y - goal.y) >= 2) {
+          map[m.y][m.x] = "M";
+          placedMonsters++;
+        }
+      }
+      if (placedMonsters < 5) {
+        const freeCells = [...reachable].map((k) => k.split(",").map(Number)).filter(
+          ([fx, fy]) => map[fy][fx] === "." && Math.abs(fx - startX) + Math.abs(fy - startY) >= 6 && Math.abs(fx - goal.x) + Math.abs(fy - goal.y) >= 2
+        );
+        for (let i = 0; i < freeCells.length && placedMonsters < 6; i += Math.max(1, Math.floor(freeCells.length / 8))) {
+          const [fx, fy] = freeCells[i];
+          map[fy][fx] = "M";
+          placedMonsters++;
+        }
+      }
+      return { map, startX, startY };
     },
     _genBox: function(w, h, fill) {
       let map = Array(h).fill().map(() => Array(w).fill("."));
@@ -12166,6 +12578,36 @@
   Game.addItem = Game.addToInventory;
 
   // src/game/game_world_logic.js
+  window.GameCampRules = {
+    POI_TILES: ["V", "C", "G", "S", "H", "A", "R", "K"],
+    blockReason: function(state) {
+      if (!state) return "Kein aktiver Spielstand.";
+      if ((state.dungeonLevel || 0) > 0) return "In Dungeons und Innenräumen kannst du kein Zelt aufschlagen!";
+      const zone = String(state.zone || "");
+      if (zone.includes("Stadt") || zone.includes("Geister")) return "In Siedlungen und Gefahrenzonen ist kein Zelt erlaubt!";
+      if (Array.isArray(state.currentMap)) {
+        for (let y = 0; y < state.currentMap.length; y++) {
+          const row = state.currentMap[y];
+          if (!Array.isArray(row)) continue;
+          for (let x = 0; x < row.length; x++) {
+            if (this.POI_TILES.includes(row[x])) {
+              return "In einem Sektor mit POI-Standort kannst du kein Zelt aufschlagen!";
+            }
+          }
+        }
+      }
+      if (state.sector && typeof WorldGen !== "undefined" && WorldGen.locations) {
+        const sx = state.sector.x, sy = state.sector.y;
+        for (const key6 of ["vault", "city", "ghostTown"]) {
+          const loc = WorldGen.locations[key6];
+          if (loc && loc.x === sx && loc.y === sy) {
+            return "In einem Sektor mit POI-Standort kannst du kein Zelt aufschlagen!";
+          }
+        }
+      }
+      return null;
+    }
+  };
   Object.assign(Game, {
     getCampUpgradeCost: function(currentLevel) {
       switch (currentLevel) {
@@ -12197,8 +12639,9 @@
         UI.log("Lager existiert bereits!", "text-red-500");
         return;
       }
-      if ((this.state.zone || "").includes("Stadt") || this.state.dungeonLevel > 0) {
-        UI.log("Hier nicht möglich!", "text-red-500");
+      const blockMsg = window.GameCampRules?.blockReason(this.state);
+      if (blockMsg) {
+        UI.log(blockMsg, "text-red-500");
         return;
       }
       if (!Array.isArray(this.state.inventory) || !this.state.inventory.some((item) => item.id === "camp_kit" && (item.count || 0) > 0)) {
@@ -12717,13 +13160,17 @@
       let biome = this.worldData[`${this.state.sector.x},${this.state.sector.y}`]?.biome || "wasteland";
       let zone = this.state.zone;
       if (zone.includes("Supermarkt")) {
-        pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog];
+        pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog, this.monsters.radRoach];
         if (lvl >= 4) pool.push(this.monsters.superMutant);
       } else if (zone.includes("Höhle")) {
         pool = [this.monsters.moleRat, this.monsters.radScorpion, this.monsters.bloatfly, this.monsters.mirelurk];
-        if (lvl >= 3) pool.push(this.monsters.ghoul);
-      } else if (zone.includes("Militärbunker") || zone.includes("Funkturm")) {
-        pool = [this.monsters.ghoul, this.monsters.superMutant, this.monsters.raider];
+        if (lvl >= 5) pool.push(this.monsters.yaoGuai);
+      } else if (zone.includes("Militärbunker")) {
+        pool = [this.monsters.superMutant, this.monsters.ghoul, this.monsters.raider];
+        if (lvl >= 6) pool.push(this.monsters.deathclaw);
+      } else if (zone.includes("Funkturm")) {
+        pool = [this.monsters.moleRat, this.monsters.raider, this.monsters.ghoul];
+        if (lvl >= 5) pool.push(this.monsters.superMutant);
         if (lvl >= 6) pool.push(this.monsters.deathclaw);
       } else if (zone.includes("Raider-Lager")) {
         pool = [this.monsters.raider, this.monsters.wildDog, this.monsters.superMutant];
@@ -12753,7 +13200,9 @@
       pool = pool.filter((m) => m && m.name);
       if (pool.length === 0) pool = [this.monsters.radRoach];
       const template = pool[Math.floor(Math.random() * pool.length)];
+      const enemyId = Object.keys(this.monsters || {}).find((k) => this.monsters[k] === template) || null;
       let enemy = { ...template };
+      if (enemyId && !enemy.id) enemy.id = enemyId;
       if (isNaN(difficultyMult)) difficultyMult = 1;
       enemy.hp = Math.floor(enemy.hp * difficultyMult);
       enemy.maxHp = enemy.hp;
@@ -13318,15 +13767,14 @@
       hudContainer.appendChild(topBar);
       const scopeBox = document.createElement("div");
       scopeBox.className = "relative w-full max-w-md aspect-square border-2 border-green-500/30 rounded-lg flex items-center justify-center bg-green-900/5 shadow-[inset_0_0_50px_rgba(0,255,0,0.1)]";
+      const monsterImg = typeof UI.monsterArtworkPath === "function" ? UI.monsterArtworkPath(Combat.enemy) : null;
       scopeBox.innerHTML = `
             <div class="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-green-400"></div>
             <div class="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-green-400"></div>
             <div class="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-green-400"></div>
             <div class="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-green-400"></div>
             
-            <div id="enemy-img" class="text-[10rem] filter drop-shadow-[0_0_30px_rgba(0,0,0,0.8)] transition-transform duration-100 z-0 select-none">
-                ${Combat.enemy.symbol || "💀"}
-            </div>
+            ${monsterImg ? `<img id="enemy-img" src="${monsterImg}" alt="${Combat.enemy.name}" class="w-full h-full object-contain p-4 z-0 select-none transition-transform duration-100" style="mix-blend-mode: screen;">` : `<div id="enemy-img" class="text-[10rem] filter drop-shadow-[0_0_30px_rgba(0,0,0,0.8)] transition-transform duration-100 z-0 select-none">${Combat.enemy.symbol || "💀"}</div>`}
         `;
       if (Combat.turn === "player") {
         const zones = [
@@ -14567,7 +15015,7 @@
             </div>
             
             <div class="flex-1 flex flex-col items-center justify-center gap-5 text-center overflow-y-auto custom-scroll min-h-0">
-                <div class="text-6xl glow-text" aria-hidden="true">⚕️</div>
+                <img src="assets/town-clinic.jpg" alt="Klinik" class="w-24 h-24 object-contain" style="mix-blend-mode: screen;">
                 
                 <div class="pip-subpanel p-4 w-full max-w-md border-2 border-green-700">
                     <div class="text-yellow-400 mb-2 font-bold border-b border-green-800 pb-1 tracking-widest text-sm">PATIENTEN STATUS</div>
@@ -14605,10 +15053,13 @@
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
       const header = document.createElement("div");
-      header.className = "pip-header";
+      header.className = "pip-header flex items-center justify-center gap-3";
       header.innerHTML = `
-            <h2 class="pip-title">WERKBANK</h2>
-            <div class="text-xs text-green-500 tracking-widest uppercase">Zustand: Rostig, aber funktional</div>
+            <img src="assets/town-workbench.jpg" alt="" class="w-11 h-11 object-contain shrink-0" style="mix-blend-mode: screen;">
+            <div>
+                <h2 class="pip-title">WERKBANK</h2>
+                <div class="text-xs text-green-500 tracking-widest uppercase">Zustand: Rostig, aber funktional</div>
+            </div>
         `;
       wrapper.appendChild(header);
       const getTabClass = (t) => tab === t ? "bg-[#39ff14] text-black border-b-4 border-green-300 font-bold" : "bg-[#001100] text-green-600 border-b border-green-900 hover:text-green-300";
@@ -14768,9 +15219,10 @@
             if (conf.onClick) conf.onClick();
           }
         };
-        const iconSize = conf.type === "trader" ? "text-5xl" : "text-4xl";
+        const iconSize = conf.type === "trader" ? "w-16 h-16" : "w-14 h-14";
+        const iconHtml = conf.img ? `<img src="${conf.img}" alt="" class="${iconSize} object-contain flex-shrink-0 z-10 relative" style="mix-blend-mode: screen;">` : `<div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>`;
         card.innerHTML = `
-                <div class="icon flex-shrink-0 ${iconSize} z-10 relative">${conf.icon}</div>
+                ${iconHtml}
                 <div class="flex flex-col z-10 relative min-w-0 pr-6">
                     <span class="text-2xl font-bold text-yellow-400 group-hover:text-[#39ff14] tracking-wider font-vt323 uppercase transition-colors">${conf.label}</span>
                     <span class="text-xs text-green-400/80 font-mono uppercase tracking-widest mt-1">${conf.sub}</span>
@@ -14781,7 +15233,7 @@
       };
       grid.appendChild(createCard({
         type: "trader",
-        icon: "🛒",
+        img: "assets/town-trader.jpg",
         label: "HANDELSPOSTEN",
         sub: "Waffen • Munition • An- & Verkauf",
         onClick: () => {
@@ -14790,7 +15242,7 @@
       }));
       grid.appendChild(createCard({
         type: "clinic",
-        icon: "⚕️",
+        img: "assets/town-clinic.jpg",
         label: "KLINIK",
         sub: "Dr. Zimmermann",
         onClick: () => {
@@ -14799,7 +15251,7 @@
       }));
       grid.appendChild(createCard({
         type: "craft",
-        icon: "🛠️",
+        img: "assets/town-workbench.jpg",
         label: "WERKBANK",
         sub: "Zerlegen & Bauen",
         onClick: () => {
@@ -14836,9 +15288,12 @@
       header.className = "pip-header text-left";
       header.innerHTML = `
             <div class="flex justify-between items-end gap-2">
-                <div>
-                    <h2 class="pip-title leading-none">HANDELSPOSTEN</h2>
-                    <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span></div>
+                <div class="flex items-center gap-3 min-w-0">
+                    <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block" style="mix-blend-mode: screen;">
+                    <div class="min-w-0">
+                        <h2 class="pip-title leading-none">HANDELSPOSTEN</h2>
+                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span></div>
+                    </div>
                 </div>
                 <div class="flex gap-2 shrink-0">
                     <div class="pip-subpanel px-2.5 py-1 flex flex-col items-end">
@@ -16260,7 +16715,8 @@
             campBtn.classList.add("hidden");
           }
         } else {
-          if (hasKit) {
+          const campBlocked = window.GameCampRules && window.GameCampRules.blockReason(Game.state);
+          if (hasKit && !campBlocked) {
             campBtn.classList.remove("hidden");
             campBtn.className = "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_10px_rgba(57,255,20,0.4)] cursor-pointer bg-black/90 border-green-500 text-green-500 hover:bg-green-900 transition-colors";
             campBtn.innerHTML = '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">BAUEN</span>';
@@ -16962,6 +17418,31 @@
         this.els.spawnList.appendChild(btn);
       }
     },
+    monsterArtworkPath: function(enemy) {
+      if (!enemy) return null;
+      const known = ["radRoach", "moleRat", "wildDog", "raider", "bloatfly", "ghoul", "mirelurk", "radScorpion", "yaoGuai", "superMutant", "deathclaw"];
+      if (enemy.id && known.includes(enemy.id)) return `assets/monsters/${enemy.id}.jpg`;
+      const name = String(enemy.name || "").toLowerCase();
+      if (!name) return null;
+      const map = [
+        ["todeskralle", "deathclaw"],
+        ["deathclaw", "deathclaw"],
+        ["supermutant", "superMutant"],
+        ["yao guai", "yaoGuai"],
+        ["skorpion", "radScorpion"],
+        ["mirelurk", "mirelurk"],
+        ["ghul", "ghoul"],
+        ["blähfliege", "bloatfly"],
+        ["raider", "raider"],
+        ["hund", "wildDog"],
+        ["maulwurfsratte", "moleRat"],
+        ["kakerlake", "radRoach"]
+      ];
+      for (const [needle, id7] of map) {
+        if (name.includes(needle)) return `assets/monsters/${id7}.jpg`;
+      }
+      return null;
+    },
     renderCombat: function() {
       this.applyVatsStyle();
     },
@@ -17018,8 +17499,26 @@
             </svg>
         `;
       root.insertBefore(fxBg, root.firstChild);
-      nameEl.innerHTML = `<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="text-green-300 font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}</span>`;
-      nameEl.className = "text-xl md:text-3xl font-bold flex items-center justify-center w-full border-b-2 border-green-500 pb-2 pt-2 mb-3 z-[10] relative text-shadow-md";
+      const legendTag = enemy.isLegendary ? '<span class="ml-2 text-yellow-400">★</span>' : "";
+      nameEl.innerHTML = `<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isLegendary ? "text-yellow-300" : "text-green-300"} font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}${legendTag}</span>`;
+      nameEl.className = "text-xl md:text-3xl font-bold flex items-center justify-center w-full border-b-2 border-green-500 pb-2 pt-2 mb-2 z-[10] relative text-shadow-md";
+      const monsterImgPath = this.monsterArtworkPath(enemy);
+      root.querySelectorAll(".vats-monster-frame").forEach((e) => e.remove());
+      if (monsterImgPath) {
+        const headerWrap = nameEl.parentElement;
+        if (headerWrap && headerWrap.parentElement) {
+          const frame = document.createElement("div");
+          frame.className = `vats-monster-frame relative mx-auto mb-2 w-full max-w-[280px] sm:max-w-[320px] aspect-[16/9] border ${enemy.isLegendary ? "border-yellow-500/80 shadow-[0_0_20px_rgba(234,179,8,0.28)]" : "border-green-600/70 shadow-[0_0_18px_rgba(57,255,20,0.18)]"} bg-black/75 overflow-hidden z-[10] flex items-center justify-center rounded`;
+          frame.innerHTML = `
+                    <div class="absolute top-1 left-1 w-3 h-3 border-t-2 border-l-2 ${enemy.isLegendary ? "border-yellow-400" : "border-[#39ff14]"} pointer-events-none z-20"></div>
+                    <div class="absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 ${enemy.isLegendary ? "border-yellow-400" : "border-[#39ff14]"} pointer-events-none z-20"></div>
+                    <div class="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 ${enemy.isLegendary ? "border-yellow-400" : "border-[#39ff14]"} pointer-events-none z-20"></div>
+                    <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 ${enemy.isLegendary ? "border-yellow-400" : "border-[#39ff14]"} pointer-events-none z-20"></div>
+                    <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150" style="mix-blend-mode: screen;" onerror="this.closest('.vats-monster-frame')?.remove()">
+                `;
+          headerWrap.parentElement.insertBefore(frame, headerWrap.nextSibling);
+        }
+      }
       const oldHpText = document.getElementById("enemy-hp-text");
       if (oldHpText) oldHpText.style.display = "none";
       const hpBar = document.getElementById("enemy-hp-bar");
@@ -18113,30 +18612,64 @@
         Game.trinkWasser(type);
       };
     },
-    showDungeonWarning: function(callback) {
+    showDungeonWarning: function(callback, dungeonType = "cave") {
       const overlay = this.restoreOverlay();
       overlay.style.display = "flex";
       overlay.innerHTML = "";
       this._trapEscKey();
       if (Game.state) Game.state.inDialog = true;
+      const info = {
+        market: {
+          title: "SUPER-DUPER-MART",
+          img: "assets/dungeon-supermarket.jpg",
+          desc: "Enge Regalreihen voller Raider, Ghule & Plünder-Truhen. Kein Zelt möglich!"
+        },
+        tower: {
+          title: "FUNKTURM-LABYRINTH",
+          img: "assets/dungeon-bunker.jpg",
+          desc: "Dunkles Wartungs-Labyrinth mit Sackgassen, Truhen & Mutanten. Kein Zelt möglich!"
+        },
+        military: {
+          title: "MILITÄRBUNKER",
+          img: "assets/dungeon-bunker.jpg",
+          desc: "Schwer bewachte Waffenkammern auf 3 Ebenen. Kein Zelt möglich!"
+        },
+        raider: {
+          title: "RAIDER-LAGER",
+          img: "assets/dungeon-bunker.jpg",
+          desc: "Verwinkelte Barrikaden & Hinterhalte. Kein Zelt möglich!"
+        },
+        cave: {
+          title: "VERSTRAHLTE HÖHLE",
+          img: "assets/dungeon-bunker.jpg",
+          desc: "Dunkle Felstunnel voller Skorpione & Mirelurks. Kein Zelt möglich!"
+        }
+      }[dungeonType] || {
+        title: "GEFAHRENZONE",
+        img: "assets/dungeon-bunker.jpg",
+        desc: "HOHE GEFAHR! Kämpfe dich bis Ebene 3 vor. Kein Zelt möglich!"
+      };
       const box = document.createElement("div");
-      box.className = "bg-black border-2 border-red-600 p-4 shadow-[0_0_20px_red] max-w-sm text-center animate-pulse mb-4 pointer-events-auto";
+      box.className = "bg-black border-2 border-red-600 p-4 shadow-[0_0_25px_rgba(220,38,38,0.55)] max-w-md w-full text-center mb-4 pointer-events-auto mx-4";
       box.onclick = (e) => e.stopPropagation();
       box.innerHTML = `
-            <h2 class="text-3xl font-bold text-red-600 mb-2 tracking-widest">⚠️ WARNING ⚠️</h2>
-            <p class="text-red-400 mb-4 font-bold">HOHE GEFAHR!<br>Sicher, dass du eintreten willst?</p>
+            <div class="w-full aspect-[16/9] border border-red-800/80 overflow-hidden mb-3 bg-black">
+                <img src="${info.img}" alt="${info.title}" class="w-full h-full object-cover">
+            </div>
+            <h2 class="text-2xl font-bold text-red-500 mb-1 tracking-widest">⚠️ ${info.title} ⚠️</h2>
+            <p class="text-green-300/90 text-sm mb-4 leading-snug">${info.desc}</p>
         `;
       const btnContainer = document.createElement("div");
       btnContainer.className = "flex gap-2 justify-center w-full";
       const btnYes = document.createElement("button");
-      btnYes.className = "border border-red-500 text-red-500 hover:bg-red-900 px-4 py-2 font-bold w-full";
+      btnYes.className = "action-button border-red-500 text-red-400 font-bold flex-1";
       btnYes.textContent = "BETRETEN";
       btnYes.onclick = () => {
         UI.leaveDialog();
         if (callback) callback();
       };
       const btnNo = document.createElement("button");
-      btnNo.className = "border border-green-500 text-green-500 hover:bg-green-900 px-4 py-2 font-bold w-full";
+      btnNo.className = "action-button border-green-500 text-green-400 font-bold flex-1";
       btnNo.textContent = "FLUCHT";
       btnNo.onclick = () => {
         UI.leaveDialog();
@@ -18145,6 +18678,17 @@
       btnContainer.appendChild(btnNo);
       box.appendChild(btnContainer);
       overlay.appendChild(box);
+    },
+    showGhostTownBanner: function() {
+      const html = `
+            <div class="w-full aspect-[16/9] border border-green-700 overflow-hidden mb-3 bg-black">
+                <img src="assets/ghost-town.jpg" alt="Geisterstadt" class="w-full h-full object-cover">
+            </div>
+            <p class="text-green-300 leading-relaxed">Ein eisiger Nebel legt sich über verfallene Straßenzüge. In der Ferne flackert ein schwaches Funksignal auf dem Relais-Turm.</p>
+        `;
+      if (typeof this.showInfoDialog === "function") {
+        this.showInfoDialog("GEISTERSTADT ERREICHT", html);
+      }
     },
     showWastelandGamble: function(callback) {
       const overlay = this.restoreOverlay();
@@ -18865,6 +19409,17 @@
     "Befund 8 aus docs/BEFUNDE.md: *.log in .gitignore trifft auch docs/change.log, der build.json-Hash deckt style.css nicht ab, src/admin.js hat keine Tests."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.57",
+      datum: "2026-11-24",
+      title: "Fallout-Dungeons mit Labyrinth & Gegnern, Monster-/Welt-Artworks & Zelt-Schutz",
+      punkte: [
+        "Alle 5 Dungeon-Arten grundlegend ausgebaut: Supermärkte (Regalgänge), Funktürme (echte prozedurale Labyrinthe mit K-Spawns), Höhlen, Militärbunker und Raider-Lager besitzen nun echte Räume, Truhen (Ebene 1–2), erreichbare Abstiege (▼), Ausgänge (EXIT) und sichtbare Gegner (M), die beim Betreten direkt Kämpfe auslösen.",
+        "4 neue Dungeon-Quests ergänzt: „Super-Duper-Plünderer“ (Supermarkt), „Schrecken der Tiefe“ (Höhle), „Signal im Labyrinth“ (Funkturm) und „Sturm auf den Militärbunker“.",
+        "Zelt-Verbot verschärft: In Dungeons und in jedem Sektor mit einem POI (V/C/G/S/H/A/R/K) lässt sich kein Zelt mehr aufschlagen.",
+        "Umfangreiches Artwork-Paket ergänzt: CRT-Portraits für alle 11 Monster im V.A.T.S.- und Koop-Kampf, eigene CRT-Icons für Handelsposten, Klinik, Werkbank und Camp-Aktionen sowie Szenen-Artworks für Supermärkte, Bunker-Dungeons und die Geisterstadt."
+      ]
+    },
     {
       version: "14.0.56",
       datum: "2026-11-24",

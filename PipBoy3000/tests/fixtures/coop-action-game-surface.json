@@ -50,6 +50,7 @@
     "drawRoad",
     "drawText",
     "drawTile",
+    "drawTower",
     "drawTree",
     "drawVault",
     "drawWanderer",

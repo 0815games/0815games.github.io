@@ -94,6 +94,22 @@ window.GameData.questDefs = [
     {
         id: "q_bear_hunt", title: "König der Berge", desc: "Gefährliche Yao Guai streifen durch Wälder und das Felsengebirge. Erlege 2 Stück.",
         type: "kill", target: "yaoGuai", amount: 2, minLvl: 7, reward: { xp: 650, caps: 500, items: [{id:'cooked_yao', c:2}] }
+    },
+    {
+        id: "q_supermart_raid", title: "Super-Duper-Plünderer", desc: "Durchsuche einen verfallenen Supermarkt (S), stelle dich den Gegnern in den Regalgängen, erreiche Ebene 3 und öffne die Tresor-Truhe.",
+        type: "dungeon_clear", target: "market", amount: 1, minLvl: 2, reward: { xp: 320, caps: 180, items: [{id:'stimpack', c:2}, {id:'ammo_10mm', c:15}] }
+    },
+    {
+        id: "q_cave_crawler", title: "Schrecken der Tiefe", desc: "Erforsche die dunklen Felstunnel einer Höhle (H), wehre Skorpione und Mirelurks ab und plündere die Boss-Truhe auf Ebene 3.",
+        type: "dungeon_clear", target: "cave", amount: 1, minLvl: 4, reward: { xp: 420, caps: 260, items: [{id:'radaway', c:2}] }
+    },
+    {
+        id: "q_tower_labyrinth", title: "Signal im Labyrinth", desc: "Dringe in das dunkle Wartungs-Labyrinth eines Funkturms (K) ein, finde den Weg durch die Gänge bis Ebene 3 und berge die Boss-Truhe.",
+        type: "dungeon_clear", target: "tower", amount: 1, minLvl: 4, reward: { xp: 480, caps: 300, items: [{id:'stealth_boy', c:1}, {id:'fusion_core', c:1}] }
+    },
+    {
+        id: "q_bunker_breach", title: "Sturm auf den Militärbunker", desc: "Infiltriere einen schwer bewachten Militärbunker (A), schalte die Wachposten aus und räume auf Ebene 3 die Waffenkammer.",
+        type: "dungeon_clear", target: "military", amount: 1, minLvl: 6, reward: { xp: 700, caps: 420, items: [{id:'super_stimpack', c:2}, {id:'titanium', c:2}] }
     }
 ];
 
@@ -102,7 +118,7 @@ window.GameData.locations = [
     { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose Heilung." },
     { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, einen Arzt und Werkbänke." },
     { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene Ruinenstadt voller Halluzinationen und unheimlicher Signale." },
-    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte, Höhlen, Militärbunker, Raider-Lager und Funktürme mit 3 Ebenen und Boss-Truhe." },
+    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte (Regalgänge), Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit sichtbaren Gegnern, Truhen, 3 Ebenen und Zelt-Verbot." },
     { name: "Wälder & Dschungel", coord: "[BIOM]", desc: "Verstrahlte Wälder und überwucherte Dschungel – Heimat von wilden Hunden, Yao Guai und Mirelurks." },
     { name: "Die Glühende See & Sümpfe", coord: "[BIOM]", desc: "Stark verstrahlte Wüsten und Todes-Sümpfe mit wandernden RAD-Wolken, Skorpionen und Mirelurks." }
 ];

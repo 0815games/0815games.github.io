@@ -386,3 +386,142 @@ test('Neue Quest-Trigger (Camping, Kochen, Dungeon-Abschluss, Geisterstadt, Vorb
   }
 });
 
+test('Fallout-Dungeons (Supermarkt, Labyrinth-Funkturm, Höhle, Bunker, Raider) haben begehbare Wege, sichtbare Gegner und lösen Quests', () => {
+  const { window, close } = bootGame();
+  try {
+    const game = window.Game;
+    const wg = window.WorldGen;
+    game.renderStaticMap = () => {};
+    game.drawMap = () => {};
+
+    // Alle 5 Dungeon-Typen auf Ebene 1, 2 und 3 prüfen (BFS-Erreichbarkeit + sichtbare Gegner)
+    for (const type of ['market', 'tower', 'cave', 'military', 'raider']) {
+      for (const lvl of [1, 2, 3]) {
+        const d = wg.generateDungeonLayout(50, 50, type, lvl, 1000 + lvl * 77);
+        const { map, startX, startY } = d;
+        assert.equal(map[49][startX], 'E', `${type} Lvl ${lvl} hat Ausgang E`);
+        assert.notEqual(map[startY][startX], '#', `${type} Lvl ${lvl} Startfeld frei`);
+
+        const seen = new Set([`${startX},${startY}`]);
+        const queue = [[startX, startY]];
+        let goalCount = 0;
+        let monsterCount = 0;
+        let exitReachable = false;
+        for (let i = 0; i < queue.length; i++) {
+          const [cx, cy] = queue[i];
+          const ch = map[cy][cx];
+          if (lvl < 3 && ch === 'v') goalCount++;
+          if (lvl === 3 && ch === 'X') goalCount++;
+          if (ch === 'M') monsterCount++;
+          if (ch === 'E') exitReachable = true;
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = cx + dx, ny = cy + dy, k = `${nx},${ny}`;
+            if (nx >= 0 && nx < 50 && ny >= 0 && ny < 50 && !seen.has(k) && map[ny][nx] !== '#' && map[ny][nx] !== '^') {
+              seen.add(k);
+              queue.push([nx, ny]);
+            }
+          }
+        }
+        assert.equal(goalCount, 1, `${type} Lvl ${lvl} hat genau 1 erreichbares Hauptziel`);
+        assert.ok(monsterCount >= 4, `${type} Lvl ${lvl} hat mindestens 4 erreichbare Gegner (M), gefunden: ${monsterCount}`);
+        assert.ok(exitReachable, `${type} Lvl ${lvl} hat erreichbaren Ausgang E`);
+      }
+    }
+
+    // Betreten eines M-Tiles löst Kampf aus & setzt enemy.id; E verlässt den Dungeon
+    let combatTriggered = null;
+    window.Combat = {
+      ...(window.Combat || {}),
+      start: (enemy) => { combatTriggered = enemy; }
+    };
+    game.enterDungeon('market', 1);
+    assert.ok(game.state.zone.includes('Supermarkt'), 'Supermarkt-Zone gesetzt');
+    const mx = 25, my = 46;
+    game.state.currentMap[my][mx] = 'M';
+    game.state.player = { x: 25, y: 47 };
+    game.state.inDialog = false;
+    game.state.view = 'map';
+    game.move(0, -1);
+    assert.ok(combatTriggered && combatTriggered.id, 'Betreten von M muss Kampf mit gültiger enemy.id starten');
+    assert.equal(game.state.currentMap[my][mx], '.', 'Besiegbares M-Tile wird beim Betreten geräumt');
+
+    // Ausgang E verlässt den Dungeon
+    game.state.player = { x: 25, y: 48 };
+    game.state.currentMap[49][25] = 'E';
+    game.move(0, 1);
+    assert.equal(game.state.dungeonLevel, 0, 'Betreten von E muss Dungeon verlassen');
+
+    // Neue Dungeon-Quests schließen bei passendem Dungeon-Typ auf Ebene 3 ab
+    game.state.lvl = 6;
+    game.state.completedQuests = [];
+    game.state.activeQuests = [];
+    game.checkNewQuests();
+    for (const [qId, dType] of [['q_supermart_raid', 'market'], ['q_cave_crawler', 'cave'], ['q_tower_labyrinth', 'tower'], ['q_bunker_breach', 'military']]) {
+      assert.ok(game.state.activeQuests.some(q => q.id === qId), `${qId} muss ab Level 6 aktiv sein`);
+      game.state.dungeonLevel = 3;
+      game.state.dungeonType = dType;
+      game.state.currentMap = Array.from({length: 50}, () => Array(50).fill('.'));
+      game.forceOpenChest(5, 5);
+      assert.ok(game.state.completedQuests.includes(qId), `${qId} muss auf Ebene 3 in ${dType} abschließen`);
+    }
+  } finally {
+    close();
+  }
+});
+
+test('Zelt ist in Dungeons und POI-Sektoren verboten; alle neuen Monster-, Stadt-, Camp- & Szenen-Artworks existieren', () => {
+  const { window, close } = bootGame();
+  try {
+    const document = window.document;
+    const game = window.Game;
+    game.state.inventory = [{ id: 'camp_kit', count: 1 }];
+    game.state.camp = null;
+
+    // 1. Verbot im Dungeon
+    game.state.dungeonLevel = 1;
+    game.state.zone = 'Supermarkt (Ebene 1)';
+    game.state.currentMap = Array.from({length: 50}, () => Array(50).fill('.'));
+    game.deployCamp(0, true);
+    assert.equal(game.state.camp, null, 'Zelt darf im Dungeon nicht aufgebaut werden');
+
+    // 2. Verbot in jedem POI-Sektor (z. B. Supermarkt S, Funkturm K, Vault V, Stadt C, Geisterstadt G)
+    game.state.dungeonLevel = 0;
+    game.state.sector = { x: 1, y: 1 };
+    game.state.zone = 'Ödland (1,1)';
+    for (const poiTile of ['S', 'H', 'A', 'R', 'K', 'V', 'C', 'G']) {
+      game.state.currentMap = Array.from({length: 50}, () => Array(50).fill('.'));
+      game.state.currentMap[15][15] = poiTile;
+      game.deployCamp(0, true);
+      assert.equal(game.state.camp, null, `Zelt darf in Sektor mit POI '${poiTile}' nicht aufgebaut werden`);
+    }
+
+    // UI-Button in POI-Sektor ausgeblendet
+    const btnCamp = document.getElementById('btn-camp-overlay');
+    if (btnCamp) {
+      window.UI.update();
+      assert.ok(btnCamp.classList.contains('hidden'), 'Camp-BAUEN-Button muss in POI-Sektoren versteckt sein');
+    }
+
+    // 3. Erlaubt im freien Ödland-Sektor ohne POI
+    game.state.currentMap = Array.from({length: 50}, () => Array(50).fill('.'));
+    game.deployCamp(0, true);
+    assert.ok(game.state.camp, 'Zelt muss im freien Ödland ohne POI aufgebaut werden können');
+
+    // 4. Alle 11 Monster + Stadt-/Camp-/Szenen-Artworks sind als echte Dateien vorhanden
+    for (const id of Object.keys(game.monsters)) {
+      const p = join(ROOT, 'assets', 'monsters', `${id}.jpg`);
+      assert.ok(existsSync(p), `Monster-Artwork fehlt: ${p}`);
+      assert.equal(window.UI.monsterArtworkPath({ id, name: game.monsters[id].name }), `assets/monsters/${id}.jpg`);
+    }
+    for (const asset of [
+      'town-trader.jpg', 'town-clinic.jpg', 'town-workbench.jpg',
+      'camp-sleep.jpg', 'camp-cook.jpg', 'camp-pack.jpg', 'lagertruhe.png',
+      'ghost-town.jpg', 'dungeon-supermarket.jpg', 'dungeon-bunker.jpg'
+    ]) {
+      assert.ok(existsSync(join(ROOT, 'assets', asset)), `Artwork fehlt: assets/${asset}`);
+    }
+  } finally {
+    close();
+  }
+});
+

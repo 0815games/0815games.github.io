@@ -25,7 +25,7 @@ Object.assign(UI, {
             </div>
             
             <div class="flex-1 flex flex-col items-center justify-center gap-5 text-center overflow-y-auto custom-scroll min-h-0">
-                <div class="text-6xl glow-text" aria-hidden="true">⚕️</div>
+                <img src="assets/town-clinic.jpg" alt="Klinik" class="w-24 h-24 object-contain" style="mix-blend-mode: screen;">
                 
                 <div class="pip-subpanel p-4 w-full max-w-md border-2 border-green-700">
                     <div class="text-yellow-400 mb-2 font-bold border-b border-green-800 pb-1 tracking-widest text-sm">PATIENTEN STATUS</div>
@@ -66,10 +66,13 @@ Object.assign(UI, {
         wrapper.className = "pip-window relative";
 
         const header = document.createElement('div');
-        header.className = "pip-header";
+        header.className = "pip-header flex items-center justify-center gap-3";
         header.innerHTML = `
-            <h2 class="pip-title">WERKBANK</h2>
-            <div class="text-xs text-green-500 tracking-widest uppercase">Zustand: Rostig, aber funktional</div>
+            <img src="assets/town-workbench.jpg" alt="" class="w-11 h-11 object-contain shrink-0" style="mix-blend-mode: screen;">
+            <div>
+                <h2 class="pip-title">WERKBANK</h2>
+                <div class="text-xs text-green-500 tracking-widest uppercase">Zustand: Rostig, aber funktional</div>
+            </div>
         `;
         wrapper.appendChild(header);
         
@@ -254,10 +257,13 @@ Object.assign(UI, {
                 }
             };
 
-            const iconSize = conf.type === 'trader' ? 'text-5xl' : 'text-4xl';
+            const iconSize = conf.type === 'trader' ? 'w-16 h-16' : 'w-14 h-14';
+            const iconHtml = conf.img
+                ? `<img src="${conf.img}" alt="" class="${iconSize} object-contain flex-shrink-0 z-10 relative" style="mix-blend-mode: screen;">`
+                : `<div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>`;
 
             card.innerHTML = `
-                <div class="icon flex-shrink-0 ${iconSize} z-10 relative">${conf.icon}</div>
+                ${iconHtml}
                 <div class="flex flex-col z-10 relative min-w-0 pr-6">
                     <span class="text-2xl font-bold text-yellow-400 group-hover:text-[#39ff14] tracking-wider font-vt323 uppercase transition-colors">${conf.label}</span>
                     <span class="text-xs text-green-400/80 font-mono uppercase tracking-widest mt-1">${conf.sub}</span>
@@ -268,17 +274,17 @@ Object.assign(UI, {
         };
 
         grid.appendChild(createCard({
-            type: 'trader', icon: "🛒", label: "HANDELSPOSTEN", sub: "Waffen • Munition • An- & Verkauf",
+            type: 'trader', img: "assets/town-trader.jpg", label: "HANDELSPOSTEN", sub: "Waffen • Munition • An- & Verkauf",
             onClick: () => { if(UI.renderShop) UI.renderShop(); }
         }));
 
         grid.appendChild(createCard({
-            type: 'clinic', icon: "⚕️", label: "KLINIK", sub: "Dr. Zimmermann",
+            type: 'clinic', img: "assets/town-clinic.jpg", label: "KLINIK", sub: "Dr. Zimmermann",
             onClick: () => { if(UI.renderClinic) UI.renderClinic(); }
         }));
 
         grid.appendChild(createCard({
-            type: 'craft', icon: "🛠️", label: "WERKBANK", sub: "Zerlegen & Bauen",
+            type: 'craft', img: "assets/town-workbench.jpg", label: "WERKBANK", sub: "Zerlegen & Bauen",
             onClick: () => { if(UI.renderCrafting) UI.renderCrafting(); }
         }));
 
@@ -319,9 +325,12 @@ Object.assign(UI, {
         header.className = "pip-header text-left";
         header.innerHTML = `
             <div class="flex justify-between items-end gap-2">
-                <div>
-                    <h2 class="pip-title leading-none">HANDELSPOSTEN</h2>
-                    <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span></div>
+                <div class="flex items-center gap-3 min-w-0">
+                    <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block" style="mix-blend-mode: screen;">
+                    <div class="min-w-0">
+                        <h2 class="pip-title leading-none">HANDELSPOSTEN</h2>
+                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span></div>
+                    </div>
                 </div>
                 <div class="flex gap-2 shrink-0">
                     <div class="pip-subpanel px-2.5 py-1 flex flex-col items-end">
