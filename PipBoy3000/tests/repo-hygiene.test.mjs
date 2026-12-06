@@ -61,7 +61,7 @@ test('das gebaute Bündel liegt im Spielordner', () => {
   // GitHub Pages liefert dieses Repository aus der Wurzel; ein dist/ daneben
   // würde nie ausgeliefert.
   for (const file of [
-    'index.html', 'app.js', 'app.css', 'style.css', 'admin.html', 'admin.js', 'Version', 'build.json'
+    'index.html', 'app.js', 'app.css', 'style.css', 'admin.html', 'admin.js', 'Version', 'build.json', 'sw.js'
   ]) {
     assert.ok(existsSync(join(ROOT, file)), `${file} fehlt - Build nicht gelaufen?`);
   }

@@ -1,0 +1,80 @@
+// Pip-Boy 3003 Service Worker — App-Shell-Caching für Offline-Spielbetrieb.
+// Quelle: shell/sw.js (Build ersetzt 14.0.64 und liefert als sw.js aus).
+
+const CACHE_NAME = 'pipboy3000-14.0.64';
+const APP_SHELL = [
+    './',
+    './index.html',
+    './app.js',
+    './app.css',
+    './style.css',
+    './manifest.webmanifest',
+    './icon-192.png',
+    './icon-512.png',
+    './Version'
+];
+
+self.addEventListener('install', (event) => {
+    event.waitUntil(
+        caches.open(CACHE_NAME)
+            .then((cache) => cache.addAll(APP_SHELL))
+            .then(() => self.skipWaiting())
+    );
+});
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil(
+        caches.keys()
+            .then((keys) => Promise.all(
+                keys.filter((k) => k.startsWith('pipboy3000-') && k !== CACHE_NAME)
+                    .map((k) => caches.delete(k))
+            ))
+            .then(() => self.clients.claim())
+    );
+});
+
+self.addEventListener('fetch', (event) => {
+    const req = event.request;
+    if (!req || req.method !== 'GET') return;
+
+    const url = new URL(req.url);
+    if (url.origin !== self.location.origin) return;
+    if (url.pathname.endsWith('/admin.html') || url.pathname.endsWith('/admin.js')) return;
+
+    const isCore = req.mode === 'navigate'
+        || url.pathname.endsWith('/index.html')
+        || url.pathname.endsWith('/app.js')
+        || url.pathname.endsWith('/app.css')
+        || url.pathname.endsWith('/style.css')
+        || url.pathname.endsWith('/Version');
+
+    if (isCore) {
+        // Network-First: Updates greifen sofort, offline dient die gecachte App-Shell.
+        event.respondWith(
+            fetch(req)
+                .then((res) => {
+                    if (res && res.ok) {
+                        const clone = res.clone();
+                        caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
+                    }
+                    return res;
+                })
+                .catch(() => caches.match(req).then((hit) => hit || caches.match('./index.html')))
+        );
+        return;
+    }
+
+    // Cache-First für Bilder, Templates & statische Icons.
+    event.respondWith(
+        caches.match(req).then((cached) => {
+            if (cached) return cached;
+            return fetch(req).then((res) => {
+                if (res && res.ok) {
+                    const clone = res.clone();
+                    caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
+                }
+                return res;
+            });
+        })
+    );
+});

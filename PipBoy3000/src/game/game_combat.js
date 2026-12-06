@@ -172,8 +172,8 @@ window.VatsSystem = {
         const name = String(enemy.name || '').toLowerCase();
         if (!name) return null;
         for (const [needle, id] of [
-            ['todeskralle', 'deathclaw'], ['deathclaw', 'deathclaw'],
-            ['wachbot', 'sentryBot'], ['sentry', 'sentryBot'],
+            ['todeskralle', 'deathclaw'], ['deathclaw', 'deathclaw'], ['matriarchin', 'deathclaw'],
+            ['wachbot', 'sentryBot'], ['sentry', 'sentryBot'], ['koloss', 'sentryBot'],
             ['protectron', 'protectron'],
             ['söldner', 'gunner'], ['gunner', 'gunner'],
             ['zentaur', 'centaur'], ['centaur', 'centaur'],
@@ -181,7 +181,7 @@ window.VatsSystem = {
             ['nachtpirscher', 'nightstalker'], ['nightstalker', 'nightstalker'],
             ['cazador', 'cazador'],
             ['gecko', 'gecko'],
-            ['supermutant', 'superMutant'],
+            ['supermutant', 'superMutant'], ['behemoth', 'superMutant'],
             ['yao guai', 'yaoGuai'],
             ['skorpion', 'radScorpion'],
             ['mirelurk', 'mirelurk'],
@@ -273,10 +273,15 @@ window.VatsSystem = {
         const isRobot = Boolean(enemyId && this.ROBOT_IDS.has(enemyId));
 
         const wpnDef = (typeof Game !== 'undefined' && Game.items && weapon && weapon.id) ? Game.items[weapon.id] : null;
-        let hitBonus = (wpnDef && wpnDef.uniqueHitBonus) ? Number(wpnDef.uniqueHitBonus) : 0;
+        const wProps = (weapon && weapon.props) || {};
+        let hitBonus = ((wpnDef && wpnDef.uniqueHitBonus) ? Number(wpnDef.uniqueHitBonus) : 0) + (Number(wProps.legendaryHitBonus) || 0);
         let dmgMultExtra = 1.0;
-        let critBonus = Number((part && part.critBonus) || 0) + ((wpnDef && wpnDef.uniqueCritBonus) ? Number(wpnDef.uniqueCritBonus) : 0);
-        let armorPierce = (cls.baseArmorPierce || 0) + ((wpnDef && wpnDef.uniqueArmorPierce) ? Number(wpnDef.uniqueArmorPierce) : 0);
+        let critBonus = Number((part && part.critBonus) || 0)
+            + ((wpnDef && wpnDef.uniqueCritBonus) ? Number(wpnDef.uniqueCritBonus) : 0)
+            + (Number(wProps.legendaryCritBonus) || 0);
+        let armorPierce = (cls.baseArmorPierce || 0)
+            + ((wpnDef && wpnDef.uniqueArmorPierce) ? Number(wpnDef.uniqueArmorPierce) : 0)
+            + (Number(wProps.legendaryArmorPierce) || 0);
         let vsRobotMult = 1.0;
         let bleedOnHit = false;
         let followUpChance = 0;
@@ -329,6 +334,18 @@ window.VatsSystem = {
         }
         if (mods.has('mod_ext_mag')) {
             followUpChance = 0.25;
+        }
+
+        // 3. Begleiter-Meister-Perks
+        if (typeof Game !== 'undefined' && Game.state && window.CompanionSystem && typeof window.CompanionSystem.getMasteryBonus === 'function') {
+            const isEnergyWpn = cls.archetype === 'laser' || cls.archetype === 'plasma'
+                || (window.WeaponMods && typeof window.WeaponMods.getWeaponCategory === 'function' && window.WeaponMods.getWeaponCategory(weapon && weapon.id) === 'energy');
+            if (isEnergyWpn) {
+                dmgMultExtra += window.CompanionSystem.getMasteryBonus('energy_dmg_mult', Game.state);
+            }
+            if (key === 'head') {
+                dmgMultExtra += window.CompanionSystem.getMasteryBonus('headshot_dmg_mult', Game.state);
+            }
         }
 
         armorPierce = Math.min(0.85, armorPierce);
@@ -609,6 +626,8 @@ window.Combat = {
         }
         const modDmgMult = (item.props && item.props.modDmgMult) || 1;
         if (modDmgMult !== 1) dmg = Math.floor(dmg * modDmgMult);
+        const legDmgMult = (item.props && item.props.legendaryDmgMult) || 1;
+        if (legDmgMult !== 1) dmg = Math.floor(dmg * legDmgMult);
 
         const ammoType = item.ammoType || dbItem.ammoType || null;
         const baseAmmoCost = (item.ammoCost !== undefined) ? item.ammoCost : (dbItem.ammoCost || 1);
@@ -630,6 +649,7 @@ window.Combat = {
 
         if (!wCls.isRanged) chance += 20;
         if (wpn.props && wpn.props.hitBonus) chance += wpn.props.hitBonus;
+        if (wpn.props && wpn.props.legendaryHitBonus) chance += wpn.props.legendaryHitBonus;
         if (window.CompanionSystem && typeof window.CompanionSystem.getHitBonus === 'function') {
             chance += window.CompanionSystem.getHitBonus(Game.state);
             if (part.key === 'head' && typeof window.CompanionSystem.getStage3PerkBonus === 'function') {
@@ -738,7 +758,7 @@ window.Combat = {
             this.enemy.hp -= dmg;
             
             const wpnDef = (Game.items && wpn && wpn.id) ? Game.items[wpn.id] : null;
-            const healOnHit = wpn.effectHeal || (wpnDef && wpnDef.effectHeal) || 0;
+            const healOnHit = wpn.effectHeal || (wpn.props && wpn.props.legendaryEffectHeal) || (wpnDef && wpnDef.effectHeal) || 0;
             if(healOnHit) {
                 Game.state.hp = Math.min(Game.getMaxHp(), Game.state.hp + healOnHit);
                 this.log(`Vampir-Effekt: +${healOnHit} HP`, "text-green-400");
@@ -1072,7 +1092,11 @@ window.Combat = {
             }
 
             if (window.CompanionSystem && typeof window.CompanionSystem.getStage3PerkBonus === 'function') {
-                const extraChance = window.CompanionSystem.getStage3PerkBonus('extra_loot', Game.state);
+                const extraStage3 = window.CompanionSystem.getStage3PerkBonus('extra_loot', Game.state);
+                const extraMastery = (typeof window.CompanionSystem.getMasteryBonus === 'function')
+                    ? window.CompanionSystem.getMasteryBonus('extra_loot', Game.state)
+                    : 0;
+                const extraChance = extraStage3 + extraMastery;
                 if (extraChance > 0 && Math.random() < extraChance) {
                     const bonusPool = ['junk_metal', 'screws', 'adhesive', 'cloth'];
                     const pick = bonusPool[Math.floor(Math.random() * bonusPool.length)];
@@ -1107,12 +1131,20 @@ window.Combat = {
 
             if(mobId && typeof Game.updateQuestProgress === 'function') {
                 Game.updateQuestProgress('kill', mobId, 1);
+                Game.updateQuestProgress('kill_with_companion', mobId, 1);
             }
             if (window.BountyBoard && typeof window.BountyBoard.onKill === 'function') {
                 window.BountyBoard.onKill(mobId, this.enemy);
             }
             if (this.enemy && this.enemy.isBoss && Game.state) {
-                if (this.enemy.isGhostBoss) {
+                if (this.enemy.isApexBoss) {
+                    if (typeof Game.updateQuestProgress === 'function') {
+                        Game.updateQuestProgress('apex_kill', this.enemy.apexId || 'any', 1);
+                    }
+                    if (typeof window.WastelandApex !== 'undefined' && typeof window.WastelandApex.onBossDefeated === 'function') {
+                        window.WastelandApex.onBossDefeated(this.enemy);
+                    }
+                } else if (this.enemy.isGhostBoss) {
                     Game.state._ghostBossLvl = Game.state.lvl;
                     if (typeof Game.safeGiveItem === 'function') {
                         Game.safeGiveItem('nuclear_mat', 2);

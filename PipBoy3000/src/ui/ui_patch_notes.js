@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.64',
+    datum: '2026-12-06',
+    title: 'Endgame-Ausbau: Legendäre Veredelung, Begleiter-Meisterquests, Apex-Weltbosse & PWA-Offline-Cache',
+    punkte: [
+      'Legendäre Werkbank-Veredelung (`LegendaryForge` im Tab `MODDEN`): `Legendäre Module` (`legendary_part`) haben nun einen dauerhaften Endgame-Nutzen. Für 1× Legendäres Modul + 200 KK lassen sich beliebige Waffen (Brutal, Vampir, Panzerbrechend, Scharfäugig, Atomar) und Rüstungen/Rucksäcke (Bastion, Strahlenschild, Raumwunder, Taktisch) veredeln oder neu rollen — kollisionsfrei neben verbauten Waffen- & Rüstungs-Mods.',
+      '3 Begleiter-Meisterquests (`q_loyalty_rex`, `q_loyalty_ede`, `q_loyalty_boone`): Jede Begleiter-Quest schaltet bei Abschluss einen dauerhaften Meister-Perk frei (`Meister-Instinkt` +10 % Beute & +4 % Krit für Rex, `Energiefeld` +15 RAD-Schutz & +10 % Energiewaffen-DMG für ED-E, `Veteran-Auge` +8 % Krit & +15 % Kopftreffer-DMG für Boone).',
+      '3 Endgame-Apex-Weltbosse (`WastelandApex` ab Level 8+ über das Schwarze Brett aufspürbar) samt Abschlussquest „Ödland-Legende“ (`q_wasteland_legend`): *Matriarchin der Todeskrallen*, *Supermutanten-Behemoth* und *Wachbot-Koloss OMEGA* mit eigenen V.A.T.S.-Anatomien, garantierten Legendären Modulen und Spezial-Beute.',
+      'Offline-fähiger PWA-Service-Worker (`shell/sw.js` → `sw.js`): Cacht die App-Shell mit Versions-Cache (`pipboy3000-14.0.64`) für das mobile Offline-Spiel und aktualisiert Kern-Dateien automatisch per Network-First.'
+    ]
+  },
+  {
     version: '14.0.63',
     datum: '2026-12-06',
     title: '3 Städte & Stadtruf, Geisterstadt-Endzone, Begleiter, Rüstungs-Mods, Unikate & Admin-Editor',

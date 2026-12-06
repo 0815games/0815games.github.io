@@ -758,6 +758,7 @@ test('14. Benannte Unikate (Named Uniques): Drops, Bilder, V.A.T.S.-Boni, Stats 
     maxHp: 120,
     rads: 0,
     caps: 100,
+    perks: { strong_back: 5 },
     stats: { STR: 5, PER: 5, END: 5, INT: 5, AGI: 5, LUC: 5 }
   });
   const { CityReputation, VatsSystem, UI } = window;
@@ -841,6 +842,94 @@ test('14. Benannte Unikate (Named Uniques): Drops, Bilder, V.A.T.S.-Boni, Stats 
   }
   assert.ok(Game.state.hp > 60, 'Stahlbrecher heilt Spieler beim Treffer (effectHeal)');
 });
+
+test('15. Endgame-Ausbau: Legendäre Veredelung (LegendaryForge), Begleiter-Meisterquests, Apex-Weltbosse & PWA-Service-Worker', () => {
+  const { window, Game, Combat, UI } = setupGame({
+    lvl: 9,
+    hp: 100,
+    maxHp: 140,
+    caps: 1000,
+    perks: { strong_back: 5 },
+    completedQuests: ['q_companion_dog', 'q_companion_ed', 'q_companion_boone', 'q_apex_predator'],
+    companions: { unlocked: ['rex', 'ede', 'boone'], active: null, xp: { rex: 25, ede: 25, boone: 25 }, mastery: [] },
+    equip: {
+      weapon: { id: 'laser_rifle', count: 1 },
+      body: { id: 'combat_armor', count: 1 }
+    },
+    inventory: [
+      { id: 'legendary_part', count: 3 },
+      { id: 'mod_scope', count: 1 }
+    ]
+  });
+  const { LegendaryForge, WeaponMods, CompanionSystem, WastelandApex, VatsSystem } = window;
+  Game.renderStaticMap = () => {};
+
+  // 1. Legendäre Veredelung (Waffe + Rüstung) & Mod-Persistenz
+  Game.checkNewQuests();
+  assert.ok(Game.state.activeQuests.some(q => q.id === 'q_legendary_forge'), 'q_legendary_forge aktiviert');
+
+  const forgedWpn = LegendaryForge.forgeWeapon('equip', 0, 'brutal');
+  assert.equal(forgedWpn.id, 'brutal');
+  assert.ok(Game.state.equip.weapon.isLegendary);
+  assert.ok(Game.state.completedQuests.includes('q_legendary_forge'), 'Veredelung schließt q_legendary_forge ab');
+
+  // Mod-Einbau und -Ausbau dürfen das Legendär-Affix nicht löschen
+  const scopeIdx = Game.state.inventory.findIndex(i => i.id === 'mod_scope');
+  assert.equal(WeaponMods.installMod('equip', 0, scopeIdx), true);
+  assert.equal(Game.state.equip.weapon.props.legendaryAffix, 'brutal');
+  assert.equal(WeaponMods.removeMod('equip', 0, 'optic'), true);
+  assert.equal(Game.state.equip.weapon.props.legendaryAffix, 'brutal', 'Legendär-Affix bleibt nach Mod-Ausbau erhalten');
+  assert.ok(Combat.getWeaponStats(Game.state.equip.weapon).dmg > Game.items.laser_rifle.baseDmg, 'Brutale Veredelung erhöht Schaden');
+
+  // Rüstungs-Veredelung (Bastion +3 DEF) + Raumwunder (+2 Slots)
+  const defBefore = Game.equipDef();
+  const forgedArm = LegendaryForge.forgeArmor('equip', 'body', 'bastion');
+  assert.equal(forgedArm.id, 'bastion');
+  assert.equal(Game.equipDef(), defBefore + 3, 'Bastions-Veredelung gibt +3 DEF');
+  const slotsBefore = Game.getMaxSlots();
+  LegendaryForge.forgeArmor('equip', 'body', 'cargo');
+  assert.equal(Game.getMaxSlots(), slotsBefore + 2, 'Raumwunder-Veredelung gibt +2 Inventar-Slots');
+
+  // 2. Werkbank-UI zeigt Legendäre Veredelung
+  UI.renderCrafting('mod');
+  assert.ok(window.document.getElementById('legendary-forge-panel'), 'Veredelungs-Panel im Tab MODDEN gerendert');
+
+  // 3. Begleiter-Meisterquests (nur mit passendem aktivem Begleiter!)
+  assert.ok(Game.state.activeQuests.some(q => q.id === 'q_loyalty_ede'));
+  CompanionSystem.setActive('rex');
+  Game.updateQuestProgress('minigame_with_companion', 'chest', 1);
+  assert.equal(Game.state.activeQuests.find(q => q.id === 'q_loyalty_ede').progress, 0, 'ED-E-Meisterquest zählt nicht mit Rex');
+
+  CompanionSystem.setActive('ede');
+  Game.updateQuestProgress('minigame_with_companion', 'chest', 3);
+  assert.ok(Game.state.completedQuests.includes('q_loyalty_ede'), 'ED-E-Meisterquest nach 3 Truhen abgeschlossen');
+  assert.equal(CompanionSystem.hasMastery('ede', Game.state), true);
+  assert.ok(Game.getStat('RAD_RESIST') >= 15, 'ED-E Energiefeld gibt +15 RAD-Resistenz');
+  const edeEnergyMod = VatsSystem.getPartModifiers(Game.state.equip.weapon, { key: 'torso', armor: 0 }, { id: 'raider' });
+  assert.ok(edeEnergyMod.dmgMultExtra >= 1.10, 'ED-E Energiefeld stärkt Energiewaffen um +10%');
+
+  // 4. Apex-Weltbosse & Abschlussquest Ödland-Legende
+  assert.ok(Game.state.activeQuests.some(q => q.id === 'q_wasteland_legend'));
+  UI.renderBountyBoard();
+  assert.ok(window.document.getElementById('view-container').textContent.includes('Matriarchin der Todeskrallen'));
+
+  for (const apexId of ['apex_deathclaw', 'apex_behemoth', 'apex_koloss']) {
+    assert.equal(WastelandApex.startFight(apexId), true, `${apexId} startet`);
+    assert.ok(VatsSystem.getBodyParts(Game.state.enemy).length >= 4, `${apexId} nutzt passende V.A.T.S.-Anatomie`);
+    Game.state.enemy.hp = 0;
+    Combat.win();
+    assert.equal(WastelandApex.startFight(apexId), false, `${apexId} auf derselben Stufe nicht doppelt farmbar`);
+  }
+  assert.ok(Game.state.completedQuests.includes('q_wasteland_legend'), 'Ödland-Legende nach 3 Apex-Siegen abgeschlossen');
+
+  // 5. PWA Service Worker existiert mit aktueller Version und wird in index.html registriert
+  const version = readFileSync(join(ROOT, 'shell', 'Version'), 'utf8').trim();
+  const swJs = readFileSync(join(ROOT, 'sw.js'), 'utf8');
+  assert.ok(swJs.includes(`pipboy3000-${version}`), 'sw.js trägt aktuelle Cache-Version');
+  const indexHtml = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  assert.ok(indexHtml.includes("serviceWorker.register('sw.js')"), 'index.html registriert sw.js');
+});
+
 
 
 

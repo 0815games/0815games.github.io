@@ -263,9 +263,15 @@ window.Game = {
             if (teil.props && teil.props.bonus && typeof teil.props.bonus[key] === 'number') {
                 summe += teil.props.bonus[key];
             }
+            if (teil.props && teil.props.legendaryBonus && typeof teil.props.legendaryBonus[key] === 'number') {
+                summe += teil.props.legendaryBonus[key];
+            }
         });
         if (window.ArmorSets && typeof window.ArmorSets.getTotalBonus === 'function') {
             summe += window.ArmorSets.getTotalBonus(key, this.state);
+        }
+        if (key === 'RAD_RESIST' && window.CompanionSystem && typeof window.CompanionSystem.getMasteryBonus === 'function') {
+            summe += window.CompanionSystem.getMasteryBonus('rad_resist', this.state);
         }
         return summe;
     },
@@ -287,6 +293,9 @@ window.Game = {
             if (teil.props && typeof teil.props.modDef === 'number') {
                 summe += teil.props.modDef;
             }
+            if (teil.props && typeof teil.props.legendaryDef === 'number') {
+                summe += teil.props.legendaryDef;
+            }
         });
         if (window.ArmorSets && typeof window.ArmorSets.getTotalBonus === 'function') {
             summe += window.ArmorSets.getTotalBonus('DEF', this.state);
@@ -305,9 +314,13 @@ window.Game = {
             const quelle = (i.bonus || !(katalog && katalog.isUnique)) ? i : katalog;
             if (quelle.bonus && quelle.bonus[key]) v += quelle.bonus[key];
             if (i.props && i.props.bonus && i.props.bonus[key]) v += i.props.bonus[key];
+            if (i.props && i.props.legendaryBonus && i.props.legendaryBonus[key]) v += i.props.legendaryBonus[key];
         });
         if (window.ArmorSets && typeof window.ArmorSets.getTotalBonus === 'function') {
             v += window.ArmorSets.getTotalBonus(key, this.state);
+        }
+        if (key === 'RAD_RESIST' && window.CompanionSystem && typeof window.CompanionSystem.getMasteryBonus === 'function') {
+            v += window.CompanionSystem.getMasteryBonus('rad_resist', this.state);
         }
         // Laufende Buffs (Buffout, Jet, Stealth Boy). Vorher gab es sie nicht
         // (docs/BALANCE_BEFUNDE.md, B3).
@@ -417,6 +430,12 @@ window.Game = {
             if (!q || (Array.isArray(this.state.completedQuests) && this.state.completedQuests.includes(q.id))) continue;
             const def = this.questDefs.find(d => d.id === q.id);
             if(!def) continue;
+            if (def.companionId) {
+                const activeComp = (window.CompanionSystem && typeof window.CompanionSystem.getActive === 'function')
+                    ? window.CompanionSystem.getActive(this.state)
+                    : null;
+                if (!activeComp || activeComp.id !== def.companionId) continue;
+            }
             let match = false;
             if(q.type === type && (q.target === target || q.target === 'any')) match = true;
             if(q.id === 'q_explore' && type === 'visit' && target === 'city') match = true;
@@ -467,6 +486,9 @@ window.Game = {
                 }
                 if (def.unlockCompanion && window.CompanionSystem && typeof window.CompanionSystem.unlock === 'function') {
                     window.CompanionSystem.unlock(def.unlockCompanion);
+                }
+                if (def.masteryCompanion && window.CompanionSystem && typeof window.CompanionSystem.unlockMastery === 'function') {
+                    window.CompanionSystem.unlockMastery(def.masteryCompanion);
                 }
                 if(typeof UI !== 'undefined' && UI.showQuestComplete) UI.showQuestComplete(def);
             }

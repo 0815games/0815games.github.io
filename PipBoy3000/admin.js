@@ -33,7 +33,9 @@
       maxDmg: 12,
       crippleChance: 0.3,
       questId: "q_companion_dog",
+      masteryQuestId: "q_loyalty_rex",
       stage3Perk: "Spürnase (+20% Chance auf Bonus-Beute nach Kampf)",
+      masteryPerk: "Meister-Instinkt (+10% Bonus-Beute & +4% Krit)",
       desc: "+4 Inventar-Slots, warnt früh vor RAD-Wolken (4 Felder), 6–12 Biss-Folgeangriff (30% Verkrüppeln)."
     },
     ede: {
@@ -49,7 +51,9 @@
       maxDmg: 15,
       crippleChance: 0,
       questId: "q_companion_ed",
+      masteryQuestId: "q_loyalty_ede",
       stage3Perk: "RobCo-Override (+1 Rateversuch beim Terminal-Hacking)",
+      masteryPerk: "Energiefeld (+15 RAD-Resistenz & +10% Energiewaffen-DMG)",
       desc: "+4 Inventar-Slots, Weitbereichs-RAD-Warnung (6 Felder), +6% V.A.T.S.-Treffer, 8–15 Laser-Folgeangriff."
     },
     boone: {
@@ -66,7 +70,9 @@
       crippleChance: 0,
       critFollowChance: 0.25,
       questId: "q_companion_boone",
+      masteryQuestId: "q_loyalty_boone",
       stage3Perk: "Scharfschützen-Auge (+8% V.A.T.S.-Kopftrefferchance)",
+      masteryPerk: "Veteran-Auge (+8% Krit-Chance & +15% Kopftreffer-DMG)",
       desc: "+3 Inventar-Slots, RAD-Warnung, +5% Spieler-Krit, 12–22 Gewehr-Folgeangriff (25% Krit)."
     }
   };
@@ -521,6 +527,69 @@
       amount: 1,
       minLvl: 6,
       reward: { xp: 900, caps: 500, items: [{ id: "fusion_core", c: 1 }, { id: "legendary_part", c: 1 }] }
+    },
+    // ENDGAME: LEGENDÄRE VEREDELUNG, BEGLEITER-MEISTERQUESTS & APEX-WELTBOSSE
+    {
+      id: "q_legendary_forge",
+      title: "Meisterschmied des Ödlands",
+      desc: "Nutze an der Werkbank im Tab MODDEN 1× Legendäres Modul, um eine Waffe oder Rüstung dauerhaft zu veredeln.",
+      type: "legendary_forge",
+      target: "any",
+      navTarget: "city",
+      amount: 1,
+      minLvl: 5,
+      reward: { xp: 450, caps: 250, items: [{ id: "super_stimpack", c: 1 }] }
+    },
+    {
+      id: "q_loyalty_rex",
+      title: "Rex: Blutspur der Alphabestien",
+      desc: "Erlege 2 Yao Guai mit Rex als aktivem Begleiter, um seinen Meister-Instinkt zu wecken.",
+      type: "kill_with_companion",
+      companionId: "rex",
+      target: "yaoGuai",
+      preReq: "q_companion_dog",
+      amount: 2,
+      minLvl: 6,
+      masteryCompanion: "rex",
+      reward: { xp: 500, caps: 300, items: [{ id: "legendary_part", c: 1 }] }
+    },
+    {
+      id: "q_loyalty_ede",
+      title: "ED-E: Frequenzen der alten Welt",
+      desc: "Knacke oder hacke 3 Truhen bzw. Terminals mit ED-E als aktivem Begleiter, um sein Energiefeld zu kalibrieren.",
+      type: "minigame_with_companion",
+      companionId: "ede",
+      target: "chest",
+      preReq: "q_companion_ed",
+      amount: 3,
+      minLvl: 6,
+      masteryCompanion: "ede",
+      reward: { xp: 550, caps: 320, items: [{ id: "fusion_core", c: 1 }] }
+    },
+    {
+      id: "q_loyalty_boone",
+      title: "Boone: Letzte Rechnung",
+      desc: "Besiege 3 Supermutanten mit Boone als aktivem Begleiter, um sein Veteran-Auge freizuschalten.",
+      type: "kill_with_companion",
+      companionId: "boone",
+      target: "superMutant",
+      preReq: "q_companion_boone",
+      amount: 3,
+      minLvl: 7,
+      masteryCompanion: "boone",
+      reward: { xp: 650, caps: 400, items: [{ id: "super_stimpack", c: 1 }, { id: "ammo_308", c: 20 }] }
+    },
+    {
+      id: "q_wasteland_legend",
+      title: "Ödland-Legende",
+      desc: "Besiege 3 legendäre Apex-Monarchen (über das Schwarze Brett oder die Stahl-Zitadelle ab Lvl 8 aufspürbar).",
+      type: "apex_kill",
+      target: "any",
+      navTarget: "citadel",
+      preReq: "q_apex_predator",
+      amount: 3,
+      minLvl: 9,
+      reward: { xp: 1800, caps: 1e3, items: [{ id: "legendary_part", c: 2 }, { id: "nuka_quantum", c: 1 }] }
     }
   ];
   window.GameData.locations = [
@@ -2403,6 +2472,168 @@
       return true;
     }
   };
+  window.LegendaryForge = {
+    CAPS_COST: 200,
+    PART_ID: "legendary_part",
+    WEAPON_AFFIXES: [
+      { id: "brutal", label: "Brutale Veredelung", dmgMult: 1.25, desc: "+25% Waffenschaden" },
+      { id: "vampire", label: "Vampirische Veredelung", effectHeal: 6, desc: "+6 TP Heilung pro Treffer" },
+      { id: "ap", label: "Panzerbrechende Veredelung", armorPierce: 0.25, desc: "+25% Rüstungsdurchschlag" },
+      { id: "precision", label: "Scharfäugige Veredelung", hitBonus: 12, critBonus: 10, desc: "+12% Treffer & +10% Krit" },
+      { id: "atomic", label: "Atomare Veredelung", dmgMult: 1.15, effectRad: 10, desc: "+15% DMG & +10 Strahlung" }
+    ],
+    ARMOR_AFFIXES: [
+      { id: "bastion", label: "Bastions-Panzerung", def: 3, desc: "+3 DEF" },
+      { id: "leadcore", label: "Strahlenschild-Kern", bonus: { RAD_RESIST: 20 }, desc: "+20 RAD-Resistenz" },
+      { id: "cargo", label: "Raumwunder-Futter", bonus: { slots: 2 }, desc: "+2 Inventar-Slots" },
+      { id: "tactical", label: "Taktische Servonaht", bonus: { PER: 1, AGI: 1 }, desc: "+1 PER & +1 AGI" }
+    ],
+    _pickAffix: function(pool, currentId) {
+      if (!Array.isArray(pool) || pool.length === 0) return null;
+      const choices = currentId && pool.length > 1 ? pool.filter((a) => a.id !== currentId) : pool;
+      return choices[Math.floor(Math.random() * choices.length)];
+    },
+    getModuleCount: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s || !Array.isArray(s.inventory)) return 0;
+      return s.inventory.filter((i) => i && i.id === this.PART_ID).reduce((sum, i) => sum + (Number(i.count) || 0), 0);
+    },
+    _consumeCost: function() {
+      if (!Game || !Game.state) return false;
+      if ((Game.state.caps || 0) < this.CAPS_COST) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Zu wenig Kronkorken (${this.CAPS_COST} KK benötigt).`, "text-red-500");
+        return false;
+      }
+      if (this.getModuleCount(Game.state) < 1) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("1× Legendäres Modul benötigt!", "text-red-500");
+        return false;
+      }
+      if (!Game.removeFromInventory(this.PART_ID, 1)) return false;
+      Game.state.caps -= this.CAPS_COST;
+      return true;
+    },
+    forgeWeapon: function(targetType, targetIndex, forcedAffixId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state || !window.WeaponMods) return false;
+      let weapon = window.WeaponMods.getTargetWeapon(targetType, targetIndex);
+      if (!weapon) return false;
+      if ((Game.state.caps || 0) < this.CAPS_COST || this.getModuleCount(Game.state) < 1) {
+        this._consumeCost();
+        return false;
+      }
+      if (targetType === "inv" && (weapon.count || 1) > 1) {
+        if (Game.getUsedSlots() >= Game.getMaxSlots()) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Inventar voll — kein Platz für veredelte Waffe!", "text-red-500");
+          return false;
+        }
+        weapon.count -= 1;
+        const singleCopy = JSON.parse(JSON.stringify(weapon));
+        singleCopy.count = 1;
+        Game.state.inventory.push(singleCopy);
+        weapon = singleCopy;
+      }
+      if (!this._consumeCost()) return false;
+      if (!weapon.props) weapon.props = {};
+      const currentId = weapon.props.legendaryAffix || null;
+      const affix = forcedAffixId && this.WEAPON_AFFIXES.find((a) => a.id === forcedAffixId) || this._pickAffix(this.WEAPON_AFFIXES, currentId);
+      delete weapon.props.legendaryDmgMult;
+      delete weapon.props.legendaryHitBonus;
+      delete weapon.props.legendaryCritBonus;
+      delete weapon.props.legendaryArmorPierce;
+      delete weapon.props.legendaryEffectHeal;
+      delete weapon.props.legendaryEffectRad;
+      weapon.props.legendaryAffix = affix.id;
+      weapon.props.legendaryLabel = affix.label;
+      weapon.props.legendaryDesc = affix.desc;
+      if (affix.dmgMult) weapon.props.legendaryDmgMult = affix.dmgMult;
+      if (affix.hitBonus) weapon.props.legendaryHitBonus = affix.hitBonus;
+      if (affix.critBonus) weapon.props.legendaryCritBonus = affix.critBonus;
+      if (affix.armorPierce) weapon.props.legendaryArmorPierce = affix.armorPierce;
+      if (affix.effectHeal) weapon.props.legendaryEffectHeal = affix.effectHeal;
+      if (affix.effectRad) weapon.props.legendaryEffectRad = affix.effectRad;
+      weapon.isLegendary = true;
+      if (!weapon.uid) weapon.uid = "FORGE_" + Date.now();
+      const def = Game.items && Game.items[weapon.id];
+      const baseName = weapon._baseName || weapon.name || def && def.name || weapon.id;
+      const starBase = baseName.includes("★") ? baseName : `${baseName} ★`;
+      weapon._baseName = starBase;
+      if (weapon._preModName !== void 0) weapon._preModName = starBase;
+      if (!weapon.mods || Object.keys(weapon.mods).length === 0) {
+        weapon.name = starBase;
+        weapon.props.name = starBase;
+      } else {
+        window.WeaponMods.recalcProps(weapon);
+      }
+      if (typeof Game.recalcStats === "function") Game.recalcStats();
+      if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("legendary_forge", "any", 1);
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`🌟 LEGENDÄRE VEREDELUNG: ${weapon.props.name || weapon.name} (${affix.label}: ${affix.desc})!`, "text-yellow-300 font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return affix;
+    },
+    forgeArmor: function(targetType, targetIndexOrSlot, forcedAffixId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state || !window.ArmorMods) return false;
+      let armor = window.ArmorMods.getTargetArmor(targetType, targetIndexOrSlot);
+      if (!armor) return false;
+      if ((Game.state.caps || 0) < this.CAPS_COST || this.getModuleCount(Game.state) < 1) {
+        this._consumeCost();
+        return false;
+      }
+      if (targetType === "inv" && (armor.count || 1) > 1) {
+        if (Game.getUsedSlots() >= Game.getMaxSlots()) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Inventar voll — kein Platz für veredelte Rüstung!", "text-red-500");
+          return false;
+        }
+        armor.count -= 1;
+        const singleCopy = JSON.parse(JSON.stringify(armor));
+        singleCopy.count = 1;
+        Game.state.inventory.push(singleCopy);
+        armor = singleCopy;
+      }
+      if (!this._consumeCost()) return false;
+      if (!armor.props) armor.props = {};
+      const currentId = armor.props.legendaryAffix || null;
+      const affix = forcedAffixId && this.ARMOR_AFFIXES.find((a) => a.id === forcedAffixId) || this._pickAffix(this.ARMOR_AFFIXES, currentId);
+      delete armor.props.legendaryDef;
+      delete armor.props.legendaryBonus;
+      armor.props.legendaryAffix = affix.id;
+      armor.props.legendaryLabel = affix.label;
+      armor.props.legendaryDesc = affix.desc;
+      if (typeof affix.def === "number") armor.props.legendaryDef = affix.def;
+      if (affix.bonus) armor.props.legendaryBonus = { ...affix.bonus };
+      armor.isLegendary = true;
+      if (!armor.uid) armor.uid = "FORGE_" + Date.now();
+      const def = Game.items && Game.items[armor.id];
+      const baseName = armor._baseName || armor.name || def && def.name || armor.id;
+      const starBase = baseName.includes("★") ? baseName : `${baseName} ★`;
+      armor._baseName = starBase;
+      if (armor._preModName !== void 0) armor._preModName = starBase;
+      if (!armor.mods || Object.keys(armor.mods).length === 0) {
+        armor.name = starBase;
+        armor.props.name = starBase;
+      } else {
+        window.ArmorMods.recalcProps(armor);
+      }
+      if (armor._fromInv) {
+        armor._fromInv.isLegendary = true;
+        armor._fromInv.uid = armor.uid;
+        armor._fromInv.name = armor.name;
+        armor._fromInv._baseName = armor._baseName;
+        armor._fromInv.props = JSON.parse(JSON.stringify(armor.props));
+      }
+      if (typeof Game.recalcStats === "function") Game.recalcStats();
+      if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("legendary_forge", "any", 1);
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`🌟 LEGENDÄRE VEREDELUNG: ${armor.props.name || armor.name} (${affix.label}: ${affix.desc})!`, "text-yellow-300 font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return affix;
+    }
+  };
   window.ArmorSets = {
     SETS: [
       {
@@ -2503,12 +2734,16 @@
             packBonus += this.items[pack.id].bonus.slots;
           }
           if (pack.props && pack.props.bonus && pack.props.bonus.slots) packBonus += pack.props.bonus.slots;
+          if (pack.props && pack.props.legendaryBonus && pack.props.legendaryBonus.slots) packBonus += pack.props.legendaryBonus.slots;
           base += packBonus;
         }
         for (const slot of ["body", "head", "arms", "legs", "feet"]) {
           const piece = this.state.equip[slot];
           if (piece && piece.props && piece.props.bonus && piece.props.bonus.slots) {
             base += piece.props.bonus.slots;
+          }
+          if (piece && piece.props && piece.props.legendaryBonus && piece.props.legendaryBonus.slots) {
+            base += piece.props.legendaryBonus.slots;
           }
         }
       }

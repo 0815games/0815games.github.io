@@ -245,6 +245,7 @@ Object.assign(UI, {
                                     <div class="font-bold text-lg text-yellow-400 truncate">${wName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ''}</div>
                                     <div class="text-xs text-green-400 font-mono">DMG: <span class="text-[#39ff14] font-bold">${stats.dmg}</span> | MODS: ${installed.length}/3</div>
                                     ${w.props && w.props.modSynergy ? `<div class="text-[10px] text-cyan-300 font-mono">★ SYNERGIE: ${w.props.modSynergy}</div>` : ''}
+                                    ${w.props && w.props.legendaryLabel ? `<div class="text-[10px] text-yellow-300 font-mono">🌟 ${w.props.legendaryLabel}: ${w.props.legendaryDesc || ''}</div>` : ''}
                                 </div>
                             </div>
                         </div>
@@ -271,7 +272,7 @@ Object.assign(UI, {
                     const def = Game.items[a.id] || {};
                     const aName = (a.props && a.props.name) || a.name || def.name || a.id;
                     const installed = a.mods && typeof a.mods === 'object' ? Object.entries(a.mods).filter(([, v]) => !!v) : [];
-                    const totalDef = (typeof a.def === 'number' ? a.def : (def.def || 0)) + ((a.props && a.props.modDef) || 0);
+                    const totalDef = (typeof a.def === 'number' ? a.def : (def.def || 0)) + ((a.props && a.props.modDef) || 0) + ((a.props && a.props.legendaryDef) || 0);
                     const targetArg = entry.targetType === 'equip' ? `'${entry.targetIndex}'` : entry.targetIndex;
 
                     const card = document.createElement('div');
@@ -319,6 +320,7 @@ Object.assign(UI, {
                                 <div class="min-w-0">
                                     <div class="font-bold text-lg text-cyan-300 truncate">${aName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ''}</div>
                                     <div class="text-xs text-green-400 font-mono">DEF: <span class="text-[#39ff14] font-bold">${totalDef}</span> | MODS: ${installed.length}/2</div>
+                                    ${a.props && a.props.legendaryLabel ? `<div class="text-[10px] text-yellow-300 font-mono">🌟 ${a.props.legendaryLabel}: ${a.props.legendaryDesc || ''}</div>` : ''}
                                 </div>
                             </div>
                         </div>
@@ -327,6 +329,54 @@ Object.assign(UI, {
                     `;
                     listContent.appendChild(card);
                 });
+            }
+
+            if (window.LegendaryForge) {
+                const modCount = window.LegendaryForge.getModuleCount(Game.state);
+                const canAffordForge = modCount >= 1 && (Game.state.caps || 0) >= window.LegendaryForge.CAPS_COST;
+                const fTitle = document.createElement('div');
+                fTitle.className = 'text-xs text-yellow-300 font-bold tracking-widest uppercase border-b border-yellow-800 pt-3 pb-1';
+                fTitle.textContent = `🌟 LEGENDÄRE VEREDELUNG (1× Legendäres Modul [vorhanden: ${modCount}] + ${window.LegendaryForge.CAPS_COST} KK)`;
+                listContent.appendChild(fTitle);
+
+                const forgeBox = document.createElement('div');
+                forgeBox.id = 'legendary-forge-panel';
+                forgeBox.className = 'border border-yellow-700/80 bg-[#0d0901] p-3 space-y-1.5';
+                const forgeRows = [
+                    ...weapons.map(entry => {
+                        const w = entry.item;
+                        const def = Game.items[w.id] || {};
+                        const nm = (w.props && w.props.name) || w.name || def.name || w.id;
+                        const hasAffix = Boolean(w.props && w.props.legendaryAffix);
+                        return `<div class="flex items-center justify-between gap-2 text-xs bg-black/60 border border-yellow-900/60 px-2 py-1.5">
+                            <div class="min-w-0">
+                                <div class="text-yellow-300 font-bold truncate">⚔️ ${nm}</div>
+                                <div class="text-[10px] text-green-400/80 truncate">${hasAffix ? `${w.props.legendaryLabel} (${w.props.legendaryDesc})` : 'Noch nicht veredelt — verleiht zufälligen Legendär-Affix'}</div>
+                            </div>
+                            <button type="button" class="action-button px-2.5 py-1 text-xs font-bold border-yellow-500 text-yellow-300 shrink-0" ${canAffordForge ? '' : 'disabled'}
+                                onclick="window.LegendaryForge.forgeWeapon('${entry.targetType}', ${entry.targetIndex}); UI.renderCrafting('mod');">${hasAffix ? 'NEU ROLLEN ★' : 'VEREDELN ★'}</button>
+                        </div>`;
+                    }),
+                    ...armors.map(entry => {
+                        const a = entry.item;
+                        const def = Game.items[a.id] || {};
+                        const nm = (a.props && a.props.name) || a.name || def.name || a.id;
+                        const hasAffix = Boolean(a.props && a.props.legendaryAffix);
+                        const targetArg = entry.targetType === 'equip' ? `'${entry.targetIndex}'` : entry.targetIndex;
+                        return `<div class="flex items-center justify-between gap-2 text-xs bg-black/60 border border-yellow-900/60 px-2 py-1.5">
+                            <div class="min-w-0">
+                                <div class="text-cyan-300 font-bold truncate">🛡️ ${nm}</div>
+                                <div class="text-[10px] text-green-400/80 truncate">${hasAffix ? `${a.props.legendaryLabel} (${a.props.legendaryDesc})` : 'Noch nicht veredelt — verleiht Legendär-Schutzbonus'}</div>
+                            </div>
+                            <button type="button" class="action-button px-2.5 py-1 text-xs font-bold border-yellow-500 text-yellow-300 shrink-0" ${canAffordForge ? '' : 'disabled'}
+                                onclick="window.LegendaryForge.forgeArmor('${entry.targetType}', ${targetArg}); UI.renderCrafting('mod');">${hasAffix ? 'NEU ROLLEN ★' : 'VEREDELN ★'}</button>
+                        </div>`;
+                    })
+                ];
+                forgeBox.innerHTML = forgeRows.length > 0
+                    ? forgeRows.join('')
+                    : '<div class="text-xs text-yellow-600">Keine veredelbare Waffe oder Rüstung vorhanden.</div>';
+                listContent.appendChild(forgeBox);
             }
 
             if (modsInInv.length > 0 || armorModsInInv.length > 0) {
@@ -1280,6 +1330,20 @@ Object.assign(UI, {
                     : (lvlMissing ? `Verfügbar ab Level ${qDef.minLvl}` : `Quest: ${qDef.title}`);
             }
 
+            const masteryUnlocked = window.CompanionSystem.hasMastery(comp.id, Game.state);
+            const mQDef = comp.masteryQuestId ? (Game.questDefs || []).find(q => q.id === comp.masteryQuestId) : null;
+            const mActive = comp.masteryQuestId ? (Game.state.activeQuests || []).find(q => q && q.id === comp.masteryQuestId) : null;
+            let masteryHtml = '';
+            if (comp.masteryPerk) {
+                if (masteryUnlocked) {
+                    masteryHtml = `<div class="text-[11px] font-mono text-yellow-300">🌟 MEISTER-PERK AKTIV: ${comp.masteryPerk}</div>`;
+                } else if (mActive && mQDef) {
+                    masteryHtml = `<div class="text-[11px] font-mono text-cyan-300">◇ MEISTERQUEST (${mQDef.title}): ${mActive.progress || 0}/${mActive.max || mQDef.amount || 1} → ${comp.masteryPerk}</div>`;
+                } else if (mQDef && isUnlocked) {
+                    masteryHtml = `<div class="text-[11px] font-mono text-green-600">◇ MEISTERQUEST (ab Lvl ${mQDef.minLvl}): ${mQDef.title} → ${comp.masteryPerk}</div>`;
+                }
+            }
+
             const card = document.createElement('div');
             card.className = `border-2 p-3 flex flex-col gap-2 ${isActive ? 'border-cyan-400 bg-cyan-950/20' : (isUnlocked ? 'border-green-600 bg-[#020d02]' : 'border-green-900/60 bg-[#010601] opacity-85')}`;
             card.innerHTML = `
@@ -1294,6 +1358,7 @@ Object.assign(UI, {
                 </div>
                 <div class="text-xs text-green-300/90">${comp.desc}</div>
                 ${comp.stage3Perk ? `<div class="text-[11px] font-mono ${loy.level >= 3 ? 'text-[#39ff14]' : 'text-green-700'}">${loy.level >= 3 ? '★ STUFE-3-PERK AKTIV:' : '○ AB STUFE 3:'} ${comp.stage3Perk}</div>` : ''}
+                ${masteryHtml}
                 <div class="flex flex-wrap justify-between items-center pt-1.5 border-t border-green-900/50 gap-2">
                     <div class="text-[11px] ${isUnlocked ? 'text-cyan-300' : 'text-yellow-300/90'} font-mono">${questInfoHtml}</div>
                     <div class="flex flex-wrap gap-1.5" data-comp-btn="${comp.id}"></div>
@@ -1464,6 +1529,46 @@ Object.assign(UI, {
             }
             list.appendChild(card);
         });
+
+        if (window.WastelandApex && Array.isArray(window.WastelandApex.BOSSES)) {
+            const apexHead = document.createElement('div');
+            apexHead.className = 'text-xs text-red-400 font-bold tracking-widest uppercase border-b border-red-900 pt-3 pb-1';
+            apexHead.textContent = '☠️ APEX-WELTBOSSE (ENDGAME AB LVL 8 · 1× JE STUFE)';
+            list.appendChild(apexHead);
+
+            window.WastelandApex.BOSSES.forEach(b => {
+                const st = window.WastelandApex.getStatus(b.id, Game.state);
+                const card = document.createElement('div');
+                card.className = `border-2 p-3 flex flex-col gap-1.5 ${st && st.canFight ? 'border-red-600 bg-[#140303]' : 'border-red-900/50 bg-[#090202] opacity-85'}`;
+                card.innerHTML = `
+                    <div class="flex justify-between items-start gap-2">
+                        <div>
+                            <div class="font-bold text-lg font-vt323 text-red-300">${b.name}</div>
+                            <div class="text-[11px] font-mono text-yellow-300">${b.badge} · Erlegt: ${st ? st.kills : 0}×</div>
+                        </div>
+                        <div class="text-xs font-mono text-yellow-400 font-bold">+${b.loot} KK · Legendäres Modul</div>
+                    </div>
+                    <div class="text-xs text-green-300/85">${b.desc}</div>
+                    <div class="flex justify-end pt-1" data-apex-btn="${b.id}"></div>
+                `;
+                const btnBox = card.querySelector(`[data-apex-btn="${b.id}"]`);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'action-button text-xs px-3 py-1 font-bold border-red-500 text-red-300';
+                if (!st || !st.lvlMet) {
+                    btn.textContent = `AB LEVEL ${b.minLvl}`;
+                    btn.disabled = true;
+                } else if (st.doneThisLvl) {
+                    btn.textContent = `ERLEGT (STUFE ${Game.state.lvl})`;
+                    btn.disabled = true;
+                } else {
+                    btn.textContent = 'AUFSPÜREN & KÄMPFEN ▶';
+                    btn.onclick = () => window.WastelandApex.startFight(b.id);
+                }
+                btnBox.appendChild(btn);
+                list.appendChild(card);
+            });
+        }
 
         wrapper.appendChild(list);
 
