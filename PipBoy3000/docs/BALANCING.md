@@ -3,13 +3,14 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 14.0.62
+Stand: Version 14.0.63
 
 ## 1. Waffen
 
 | Waffe | Katalog | Kampf | Munition | Verbrauch | Mun./Schuss | Preis | Preis/DMG |
 |---|---:|---:|---|---:|---:|---:|---:|
 | Alien Blaster | 80 | 80 | — | 1 | 0.00 KK | 3000 | 37.50 |
+| Grüner Zorn ★ | 56 | 56 | Energiezellen | 2 | 10.00 KK | 2100 | 37.50 |
 | Todeskralle | 50 | 50 | — | 1 | 0.00 KK | 1000 | 20.00 |
 | Minigun | 48 | 48 | Mikro-Zellen | 5 | 10.00 KK | 1700 | 35.42 |
 | Lasergewehr | 48 | 48 | Energiezellen | 2 | 10.00 KK | 1250 | 26.04 |
@@ -17,8 +18,10 @@ Stand: Version 14.0.62
 | Scharfschützengewehr | 45 | 45 | .308-Munition | 1 | 3.00 KK | 1150 | 25.56 |
 | Sturmgewehr | 45 | 45 | .308-Munition | 2 | 6.00 KK | 1150 | 25.56 |
 | Plasmagewehr | 45 | 45 | Energiezellen | 3 | 15.00 KK | 900 | 20.00 |
+| Stahlbrecher ★ | 42 | 42 | — | 1 | 0.00 KK | 1150 | 27.38 |
 | Plasmapistole | 40 | 40 | Energiezellen | 3 | 15.00 KK | 880 | 22.00 |
 | Kampfflinte | 38 | 38 | Schrotpatronen | 2 | 8.00 KK | 600 | 15.79 |
+| Staubläufer-Karabiner ★ | 36 | 36 | .308-Munition | 1 | 3.00 KK | 550 | 15.28 |
 | Powerfaust | 30 | 30 | — | 1 | 0.00 KK | 450 | 15.00 |
 | Doppelflinte | 30 | 30 | Schrotpatronen | 2 | 8.00 KK | 350 | 11.67 |
 | Vorschlaghammer | 25 | 25 | — | 1 | 0.00 KK | 180 | 7.20 |
@@ -44,12 +47,12 @@ Stand: Version 14.0.62
 | Nudelholz | 3 | 3 | — | 1 | 0.00 KK | 5 | 1.67 |
 | Fäuste | 2 | 2 | — | 1 | 0.00 KK | 0 | 0.00 |
 
-Katalog- und Kampfwert stimmen bei 34 von 34 Waffen überein.
+Katalog- und Kampfwert stimmen bei 37 von 37 Waffen überein.
 
 Günstigste Leistung: **Nudelholz** (1.67 KK pro Schadenspunkt).
 Teuerste Leistung: **Alien Blaster** (37.50 KK pro Schadenspunkt).
 
-Preis gegen Schaden: Steigung 31.78 KK pro Schadenspunkt, Korrelation r = 0.93.
+Preis gegen Schaden: Steigung 33.17 KK pro Schadenspunkt, Korrelation r = 0.93.
 Der Preis folgt dem Schaden fast linear — es gibt keine Waffe, die ihr Geld nicht wert ist.
 
 ## 2. Rüstung
@@ -73,12 +76,14 @@ Der Preis folgt dem Schaden fast linear — es gibt keine Waffe, die ihr Geld ni
 | Metallrüstung | body | 300 | END+5 AGI-2 | 3 | def | 100.00 |
 | Raider-Rüstung | body | 80 | END+1 STR+1 | 2 | def | 40.00 |
 | Vault-Anzug | body | 0 | END+1 INT+1 | 2 | def | 0.00 |
+| Mantel des Oasen-Hüters ★ | body | 980 | RAD_RESIST+30 END+1 PER+1 | 2 | def | 490.00 |
 | Kampfstiefel | feet | 150 | AGI+1 END+1 | 2 | def | 75.00 |
 | Lederstiefel | feet | 70 | AGI+1 | 1 | def | 70.00 |
 | Alte Stiefel | feet | 20 |  | 0 | def | — |
 | Gasmaske | head | 120 | RAD+20 | 20 | def | 6.00 |
 | Kampfhelm | head | 300 | END+2 PER+1 | 3 | def | 100.00 |
 | Synth-Feldhelm | head | 400 | PER+2 INT+1 | 3 | def | 133.33 |
+| Späher-Helm MK-II ★ | head | 760 | PER+2 RAD_RESIST+15 | 2 | def | 380.00 |
 | Lederkappe | head | 60 | PER+1 | 1 | def | 60.00 |
 | Metallhelm | head | 150 | END+2 PER-1 | 1 | def | 150.00 |
 | Baseballkappe | head | 20 | PER+1 | 1 | def | 20.00 |
@@ -90,7 +95,7 @@ Der Preis folgt dem Schaden fast linear — es gibt keine Waffe, die ihr Geld ni
 | Metallbeinschienen | legs | 140 | END+2 AGI-1 | 1 | def | 140.00 |
 | Jeans | legs | 30 | AGI+1 | 1 | def | 30.00 |
 
-**Schutzfeld:** 28 von 33 Rüstungsteilen haben `def` oder `DR`.
+**Schutzfeld:** 30 von 35 Rüstungsteilen haben `def` oder `DR`.
 
 Der Kampf rechnet über `Game.equipDef()` mit `Math.max(1, Schaden - Math.floor(armor / 2))`
 und summiert die `def`-Werte aller fünf Rüstungsslots (`head`, `body`, `arms`, `legs`, `feet`).
@@ -118,13 +123,13 @@ Alle 10 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:690`<br>`src/ui/ui_view_town.js:1185` | 2 | 11 |
-| PER | `src/data/data_minigames.js:195`<br>`src/data/data_minigames.js:345`<br>`src/game/game_combat.js:619`<br>`src/game/game_combat.js:828` | 4 | 3 |
-| END | `src/game/game_core.js:177` | 1 | 44 |
+| STR | `src/game/game_combat.js:694`<br>`src/ui/ui_view_town.js:1185` | 2 | 11 |
+| PER | `src/data/data_minigames.js:195`<br>`src/data/data_minigames.js:345`<br>`src/game/game_combat.js:623`<br>`src/game/game_combat.js:834` | 4 | 6 |
+| END | `src/game/game_core.js:177` | 1 | 45 |
 | CHA | `src/game/game_world_logic.js:762` | 1 | 0 |
 | INT | `src/data/data_minigames.js:87`<br>`src/data/data_minigames.js:447` | 2 | 4 |
-| AGI | `src/data/data_minigames.js:344`<br>`src/game/game_combat.js:930`<br>`src/ui/ui_view_town.js:1186` | 3 | -2 |
-| LUC | `src/data/data_minigames.js:297`<br>`src/game/game_combat.js:1137`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:303` | 4 | 0 |
+| AGI | `src/data/data_minigames.js:344`<br>`src/game/game_combat.js:936`<br>`src/ui/ui_view_town.js:1186` | 3 | -2 |
+| LUC | `src/data/data_minigames.js:297`<br>`src/game/game_combat.js:1148`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:303` | 4 | 0 |
 
 ## 5. Verbrauchsgüter
 
@@ -223,14 +228,14 @@ kommt mit rund 16 RAD durch - etwa ein halbes RadAway.
 
 ## 9. Wirtschaft
 
-- Waffenpreise: 0 bis 3000 KK (Median 180)
+- Waffenpreise: 0 bis 3000 KK (Median 230)
 - Startkapital: 50 KK
 - Höchste Beute pro Kampf: 50 KK
 - Kämpfe bis zur teuersten Waffe (nur Beute, ohne Verkäufe): **60**
 
 ## 10. Fazit
 
-Das Spiel hat 34 Waffen, 33 Rüstungsteile, 10 Perks,
+Das Spiel hat 37 Waffen, 35 Rüstungsteile, 10 Perks,
 16 Verbrauchsgüter und 19 Monster.
 
 - ✓ Rüstung mindert Schaden

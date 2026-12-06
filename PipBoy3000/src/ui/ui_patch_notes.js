@@ -32,6 +32,18 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.63',
+    datum: '2026-12-06',
+    title: '3 Städte & Stadtruf, Geisterstadt-Endzone, Begleiter, Rüstungs-Mods, Unikate & Admin-Editor',
+    punkte: [
+      'Drei vollwertige Ödland-Städte mit eigenem Stadtruf-System (`CityReputation`): Neben Rusty Springs (Karawanen-Fundbörse) locken nun Oase Neu-Arroyo (Hydroponik-Ernte & Wasserfilter) und die Stahl-Zitadelle (Stählerner Ring / Best-of-3-Arena & Rüstungs-Schmiede). Steigender Ruf (Bekannter, Verbündeter, Ehrenbürger) senkt Preise, schaltet Gratis-Karawanenreisen frei und vergibt Ehrenbürger-Truhen.',
+      '5 benannte Unikate (Named Uniques) mit eigenen CRT-Icons und Sondereffekten ergänzt: „Grüner Zorn ★“ (Geisterstadt-Boss, +25 % Panzerbrecher & Strahlung), „Späher-Helm MK-II ★“ (Geisterstadt-Terminal), sowie die Ehrenbürger-Unikate „Staubläufer-Karabiner ★“ (Rusty Springs), „Mantel des Oasen-Hüters ★“ (Neu-Arroyo) und „Stahlbrecher ★“ (Stahl-Zitadelle, Lebensraub).',
+      'Geisterstadt (`G`) als verstrahlte Endzone (Lvl 6–10) aktiviert: Mutanten-Patrouillen, Relais-Terminal, Versorgungsdepot, Bosskampf gegen „Der Leuchtende Aufseher“ und eine eigene 5-teilige Missionskette.',
+      'Rüstungs-Modding (`ArmorMods` am Werkbank-Tab `MODDEN`: Bleiauskleidung, Tiefe Taschen, Titan-Verstärkung, Servo-Unterstützung), Taktik-Granaten im V.A.T.S. und 3 Ödland-Begleiter (`Rex`, `ED-E`, `Boone`) mit Loyalitätsstufen, Kampf-Folgeangriffen und Extra-Slots.',
+      'Header-UI (Variante B) modernisiert (schlanke XP-Leiste ganz oben, ruhiger Info-Bereich, abgetrennter segmentierter TP-/RAD-Monitor) und das Admin-Panel (`admin.html`) direkt an `GameData`, `WorldGen`, `WeaponMods` und `ArmorMods` angebunden (inkl. `MOD/EDIT`-Waffen-/Rüstungs-Editor, direktem Ausrüsten sowie Begleiter-, Stadtruf- und Quest-Steuerung).'
+    ]
+  },
+  {
     version: '14.0.62',
     datum: '2026-11-24',
     title: 'Interaktives Überlebenshandbuch & V.A.T.S.-Bestiarium mit Monster-Portraits',

@@ -1569,9 +1569,9 @@ window.CityReputation = {
         state._cityHonorClaimed[cityId] = true;
         state.caps = (state.caps || 0) + 150;
         const gifts = {
-            rusty_springs: { id: 'mod_weighted_grip', count: 1, label: '1× Gewichteter Griff & 150 KK' },
-            new_arroyo:    { id: 'super_stimpack',    count: 2, label: '2× Super-Stimpack & 150 KK' },
-            steel_citadel: { id: 'ammo_cell',         count: 25, label: '25× Energiezellen & 150 KK' }
+            rusty_springs: { id: 'unique_rusty_carbine', count: 1, label: 'Staubläufer-Karabiner ★ & 150 KK' },
+            new_arroyo:    { id: 'unique_arroyo_coat',   count: 1, label: 'Mantel des Oasen-Hüters ★ & 150 KK' },
+            steel_citadel: { id: 'unique_citadel_fist',  count: 1, label: 'Stahlbrecher ★ & 150 KK' }
         };
         const g = gifts[cityId] || gifts.rusty_springs;
         if (typeof Game !== 'undefined' && typeof Game.safeGiveItem === 'function') Game.safeGiveItem(g.id, g.count);

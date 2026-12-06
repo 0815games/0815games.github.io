@@ -1,5 +1,5 @@
 # Pip-Boy 3003 — Aufgaben- & Statusliste
-# Stand: 24.11.2026 (aktualisiert nach v14.0.62)
+# Stand: 06.12.2026 (aktualisiert nach v14.0.63)
 
 ## Erledigt
 
@@ -42,6 +42,8 @@
       Kampflauf-Anzeige (`lastEvent`), sauberer `TRUPP VERLASSEN`-Ausstieg bei
       Kampfniederlage (`status === 'down'`) inkl. Overlay-Bereinigung,
       Host-Sektorwechsel-Menü (`SEKTOR ▸`) und Trupp-Restlaufzeit im Koop-HUD.
+
+- [x] Drei Städte & Stadtruf (`Rusty Springs`, `Oase Neu-Arroyo`, `Stahl-Zitadelle` inkl. Arena, Fundbörse, Ernte & Gratis-Karawane), Rüstungs-Modding (`ArmorMods`), Taktik-Granaten, 3 Begleiter (`Rex`, `ED-E`, `Boone`), Geisterstadt (`G`) inkl. Boss *Der Leuchtende Aufseher*, 5 benannte Unikate (`Named Uniques`), Header-Variante B und überarbeitetes Admin-Panel mit `MOD/EDIT`-Editor (`v14.0.63`).
 
 ## Noch offen (Geräteprüfung)
 

@@ -82,6 +82,13 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.63 (3 Städte & Stadtruf, Geisterstadt-Endzone, Begleiter, Rüstungs-Mods, Unikate & Admin-Editor, 2026-12-06)
+- **3 Städte & Stadtruf (`CityReputation`, `ui_view_town.js`, `data_core.js`)**: Rusty Springs (Karawanen-Fundbörse), Oase Neu-Arroyo (Hydroponik-Ernte & Filter) und Stahl-Zitadelle (Stählerner Ring / Arena & Schmiede) mit 4 Ruf-Rängen, Rabatten, Gratis-Karawanenreise und Ehrenbürger-Truhen.
+- **5 benannte Unikate (`data_items.js`, `game_combat.js`, `game_map.js`, `game_world_logic.js`)**: „Grüner Zorn ★“, „Staubläufer-Karabiner ★“, „Mantel des Oasen-Hüters ★“, „Stahlbrecher ★“ und „Späher-Helm MK-II ★“ inkl. `iconId`-Iconauflösung und `getStat`-/`VatsSystem`-Effekten.
+- **Geisterstadt (`G`, `game_char_logic.js`, `ui_view_town.js`)**: Mutanten-Patrouillen, Relais-Terminal, Depot-Plünderung, Boss *Der Leuchtende Aufseher* und 5 neue Geisterstadt-Quests.
+- **Begleiter & Rüstungs-Modding (`world_air.js`, `game_inv_logic.js`)**: Rex, ED-E und Boone mit Loyalitätsstufen & Folgeangriffen sowie 4 Rüstungs-Mods (`ArmorMods`) und Taktik-Granaten im V.A.T.S.
+- **Header B & Admin-Panel (`shell/index.html`, `src/admin.js`, `entries.mjs`)**: Ruhiger Zweizeilen-Header mit segmentiertem TP-/RAD-Monitor und vollständiger Admin-Modifikation über `WeaponMods`/`ArmorMods`, direktes Ausrüsten, Begleiter-, Stadtruf- und Quest-Steuerung.
+
 ## v14.0.62 (Interaktives Handbuch & V.A.T.S.-Bestiarium mit Monster-Portraits, 2026-11-24)
 - **Handbuch (`docs/README.md`)**: Vollständig auf den aktuellen Spielstand aktualisiert (Permadeath/Vault 101, V.A.T.S. 2.0, Modding & Synergien, C.A.M.P./Wasser/RAD-Wolken, Rusty Springs & Karawanen, Dungeons & Ebene-3-Endbosse, Koop-Zweiertrupp).
 - **Interaktives Handbuch-UI (`ui_render_overlays.js`, `ui_view_journal.js`)**: Aufklappbare Pip-Boy-Kapitelkarten, Live-Suchfeld, Kapitel-Schnellwahl-Chips und „ALLE AUF / ALLE ZU“-Steuerung im Survival Guide und Handbuch-Overlay.

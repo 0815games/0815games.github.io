@@ -212,8 +212,11 @@ window.VatsSystem = {
                 .some(k => wId.includes(k))
         );
         if (wId === 'fists') return { id: wId, archetype: 'fists', label: 'FÄUSTE', isRanged: false, baseArmorPierce: 0 };
-        if (wId === 'hunting_rifle' || wId === 'laser_rifle') {
+        if (wId === 'hunting_rifle' || wId === 'laser_rifle' || wId === 'unique_rusty_carbine') {
             return { id: wId, archetype: 'sniper', label: 'PRÄZISION', isRanged: true, baseArmorPierce: wId === 'laser_rifle' ? 0.15 : 0.10 };
+        }
+        if (wId === 'unique_reaktor_plasma') {
+            return { id: wId, archetype: 'laser', label: 'ENERGIE', isRanged: true, baseArmorPierce: 0.20 };
         }
         if (wId === 'shotgun' || wId === 'combat_shotgun') {
             return { id: wId, archetype: 'shotgun', label: 'STREUUNG', isRanged: true, baseArmorPierce: 0.05 };
@@ -269,10 +272,11 @@ window.VatsSystem = {
         const enemyId = this.resolveEnemyId(enemy);
         const isRobot = Boolean(enemyId && this.ROBOT_IDS.has(enemyId));
 
-        let hitBonus = 0;
+        const wpnDef = (typeof Game !== 'undefined' && Game.items && weapon && weapon.id) ? Game.items[weapon.id] : null;
+        let hitBonus = (wpnDef && wpnDef.uniqueHitBonus) ? Number(wpnDef.uniqueHitBonus) : 0;
         let dmgMultExtra = 1.0;
-        let critBonus = Number((part && part.critBonus) || 0);
-        let armorPierce = cls.baseArmorPierce || 0;
+        let critBonus = Number((part && part.critBonus) || 0) + ((wpnDef && wpnDef.uniqueCritBonus) ? Number(wpnDef.uniqueCritBonus) : 0);
+        let armorPierce = (cls.baseArmorPierce || 0) + ((wpnDef && wpnDef.uniqueArmorPierce) ? Number(wpnDef.uniqueArmorPierce) : 0);
         let vsRobotMult = 1.0;
         let bleedOnHit = false;
         let followUpChance = 0;
@@ -733,9 +737,11 @@ window.Combat = {
 
             this.enemy.hp -= dmg;
             
-            if(wpn.effectHeal) {
-                Game.state.hp = Math.min(Game.getMaxHp(), Game.state.hp + wpn.effectHeal);
-                this.log(`Vampir: +${wpn.effectHeal} HP`, "text-green-400");
+            const wpnDef = (Game.items && wpn && wpn.id) ? Game.items[wpn.id] : null;
+            const healOnHit = wpn.effectHeal || (wpnDef && wpnDef.effectHeal) || 0;
+            if(healOnHit) {
+                Game.state.hp = Math.min(Game.getMaxHp(), Game.state.hp + healOnHit);
+                this.log(`Vampir-Effekt: +${healOnHit} HP`, "text-green-400");
             }
 
             if (pMod.effectiveArmor >= 0.25) {
@@ -1111,6 +1117,11 @@ window.Combat = {
                     if (typeof Game.safeGiveItem === 'function') {
                         Game.safeGiveItem('nuclear_mat', 2);
                         Game.safeGiveItem('fusion_core', 1);
+                        if (!Game.state._ghostBossUnique) {
+                            Game.state._ghostBossUnique = true;
+                            Game.safeGiveItem('unique_reaktor_plasma', 1);
+                            this.log('🌟 UNIKAT ERBEUTET: Grüner Zorn ★ (Plasmagewehr)!', 'text-yellow-300 font-bold');
+                        }
                     }
                     this.log('☢️ GEISTERSTADT-BOSS BESIEGT! +2× Nukleares Material & +1× Fusionskern!', 'text-purple-300 font-bold');
                     if (typeof Game.updateQuestProgress === 'function') {

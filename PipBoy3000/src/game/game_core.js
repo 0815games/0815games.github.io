@@ -195,9 +195,11 @@ window.Game = {
     // Vercel denselben Code benutzen koennen.
     itemBildPfad: function(id) {
         if(!id) return null;
+        const def = (this.items && this.items[id]) || (window.GameData && window.GameData.items && window.GameData.items[id]);
+        const key = (def && def.iconId) ? def.iconId : id;
         const liste = (window.GameData && window.GameData.itemBilder) || [];
-        if(!liste.includes(id)) return null;
-        return `img/items/${id}.png`;
+        if(!liste.includes(key)) return null;
+        return `img/items/${key}.png`;
     },
 
     getUsedSlots: function() { if(!this.state || !this.state.inventory) return 0; return this.state.inventory.length; },
@@ -299,7 +301,9 @@ window.Game = {
         ['weapon','body','head','legs','feet','arms','back'].forEach(s => {
             const i = this.state.equip[s];
             if (!i) return;
-            if (i.bonus && i.bonus[key]) v += i.bonus[key];
+            const katalog = (i.id && this.items && this.items[i.id]) ? this.items[i.id] : null;
+            const quelle = (i.bonus || !(katalog && katalog.isUnique)) ? i : katalog;
+            if (quelle.bonus && quelle.bonus[key]) v += quelle.bonus[key];
             if (i.props && i.props.bonus && i.props.bonus[key]) v += i.props.bonus[key];
         });
         if (window.ArmorSets && typeof window.ArmorSets.getTotalBonus === 'function') {
