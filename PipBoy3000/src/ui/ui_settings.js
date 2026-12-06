@@ -166,6 +166,10 @@
                 case 'campfire':
                     this._tone(320, 0.08, 'sine', 0.04, 0, 480);
                     break;
+                case 'craft':
+                    this._tone(420, 0.06, 'triangle', 0.07, 0, 560);
+                    this._tone(680, 0.09, 'square', 0.06, 0.07, 880);
+                    break;
                 case 'error':
                     this._tone(190, 0.18, 'square', 0.08, 0, 130);
                     break;

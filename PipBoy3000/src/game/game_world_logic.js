@@ -1024,7 +1024,10 @@ window.BountyBoard = {
 
     countClaimable: function(state) {
         const board = this.getBoard(state);
-        return board.filter(c => this.isReady(c, state)).length;
+        let n = board.filter(c => this.isReady(c, state)).length;
+        const dc = (typeof this.getDailyChallenge === 'function') ? this.getDailyChallenge(state) : null;
+        if (dc && !dc.claimed && (dc.progress || 0) >= dc.max) n += 1;
+        return n;
     },
 
     accept: function(bountyId) {
@@ -1143,6 +1146,78 @@ window.BountyBoard = {
         b.seq = (Number(b.seq) || 1) + 1;
         b.board = this._buildContracts(s.lvl || 1, b.seq);
         if (typeof UI !== 'undefined' && UI.log) UI.log(cost > 0 ? `Neue Kopfgeld-Aushänge angefordert (-${cost} KK).` : 'Frische Kopfgeld-Aushänge ausgehängt!', 'text-cyan-300');
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    DAILY_POOL: [
+        { kind: 'kills', title: 'TAGES-HERAUSFORDERUNG: Ödland-Säuberung', desc: 'Besiege 5 beliebige Gegner im Ödland oder in Dungeons.', max: 5, caps: 140, xp: 120, itemId: 'legendary_part', itemQty: 1 },
+        { kind: 'vats_headshot', title: 'TAGES-HERAUSFORDERUNG: Präzisionsschütze', desc: 'Erziele 2 finale V.A.T.S.-Kopftreffer (Kopf-Eliminierungen).', max: 2, caps: 160, xp: 140, itemId: 'legendary_part', itemQty: 1 },
+        { kind: 'boss_kill', title: 'TAGES-HERAUSFORDERUNG: Wächter-Jäger', desc: 'Besiege 1 Dungeon-, Geisterstadt- oder Apex-Boss.', max: 1, caps: 220, xp: 190, itemId: 'legendary_part', itemQty: 1 }
+    ],
+
+    _todayKey: function() {
+        return new Date().toISOString().slice(0, 10);
+    },
+
+    getDailyChallenge: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return null;
+        const today = this._todayKey();
+        if (!s.dailyChallenge || s.dailyChallenge.date !== today) {
+            let hash = 0;
+            for (let i = 0; i < today.length; i++) hash = (hash * 31 + today.charCodeAt(i)) >>> 0;
+            const tpl = this.DAILY_POOL[hash % this.DAILY_POOL.length];
+            s.dailyChallenge = {
+                date: today,
+                kind: tpl.kind,
+                title: tpl.title,
+                desc: tpl.desc,
+                max: tpl.max,
+                progress: 0,
+                claimed: false,
+                reward: { caps: tpl.caps, xp: tpl.xp, itemId: tpl.itemId, itemQty: tpl.itemQty }
+            };
+        }
+        return s.dailyChallenge;
+    },
+
+    onDailyProgress: function(kind, amount = 1) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const s = typeof Game !== 'undefined' ? Game.state : null;
+        const dc = this.getDailyChallenge(s);
+        if (!dc || dc.claimed || dc.kind !== kind) return false;
+        const prev = dc.progress || 0;
+        if (prev >= dc.max) return false;
+        dc.progress = Math.min(dc.max, prev + Math.max(1, Number(amount) || 1));
+        if (dc.progress >= dc.max && typeof UI !== 'undefined' && UI.log) {
+            UI.log(`⭐ ${dc.title} abgeschlossen — Belohnung am Schwarzen Brett abholen!`, 'text-yellow-300 font-bold');
+        }
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    claimDailyChallenge: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const s = typeof Game !== 'undefined' ? Game.state : null;
+        const dc = this.getDailyChallenge(s);
+        if (!s || !dc || dc.claimed || (dc.progress || 0) < dc.max) return false;
+        const r = dc.reward || {};
+        if (r.caps) s.caps = (s.caps || 0) + r.caps;
+        if (r.xp && typeof Game.gainExp === 'function') Game.gainExp(r.xp);
+        if (r.itemId && r.itemQty) {
+            if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem(r.itemId, r.itemQty);
+            else if (typeof Game.addToInventory === 'function') Game.addToInventory(r.itemId, r.itemQty);
+        }
+        dc.claimed = true;
+        if (window.CityReputation && typeof window.CityReputation.add === 'function') {
+            window.CityReputation.add(s, s.currentCityId || 'rusty_springs', 20, 'Tages-Herausforderung');
+        }
+        if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('quest');
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`⭐ Tages-Herausforderung eingelöst! +${r.caps || 0} KK, +${r.xp || 0} XP, +1× Legendäres Modul & +20 Stadtruf`, 'text-yellow-300 font-bold');
+            if (UI.update) UI.update();
+        }
         if (typeof Game.saveGame === 'function') Game.saveGame();
         return true;
     }

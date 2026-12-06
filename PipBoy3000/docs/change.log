@@ -82,6 +82,14 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.66 (Welle 1: Ausrüstungs-Loadouts, Legendär-Recycling, Begleiter-Kampfhaltungen & Tages-Herausforderung, 2026-12-06)
+- **Update-Plan (`docs/UPDATE-PLAN.md`)**: Vollständige 6-Wochen-Roadmap (`v14.0.66`–`v14.0.71`) am echten Ist-Stand angelegt.
+- **Ausrüstungs-Loadouts (`EquipLoadouts`, `src/game/game_inv_logic.js`, `src/ui/ui_render_views.js`)**: 2 speicher- und per Klick wechselbare Profile (`⚔️ KAMPF` & `☢️ ÖDLAND`) im Status-Tab (`#char-loadouts`).
+- **Legendär-Recycling & Mod-Rettung (`Game.scrapItem`, `src/ui/ui_view_town.js`)**: Legendäre Waffen/Rüstungen liefern beim Zerlegen garantiert `1× Legendäres Modul (legendary_part)` und retten automatisch verbaute Mods; über Vorab-Platzprüfung abgesichert.
+- **Begleiter-Kampfhaltungen (`CompanionSystem.STANCES`, `src/game/world_air.js`, `src/game/game_combat.js`, `src/ui/ui_combat.js`)**: Umschaltbare Haltungen (`⚔️ OFFENSIV`, `🛡️ DEFENSIV`, `🎯 SPÄHER`) im Begleiter-Treff und direkt im Kampf-HUD.
+- **Tages-Herausforderung (`BountyBoard.getDailyChallenge`, `src/game/game_world_logic.js`, `src/ui/ui_view_town.js`)**: Täglich wechselnde Bonus-Aufgabe am Schwarzen Brett (`#daily-challenge-card`) für KK, XP, +20 Stadtruf und `1× Legendäres Modul`.
+- **Rüstungs-Sets, Run-Statistik & Audio (`ArmorSets`, `ui_render_views.js`, `ui_settings.js`)**: 2 neue Sets (*Strahlenläufer-Set* & *Ödland-Streuner-Set*, jetzt 7 Sets), `#char-survival-stats` im Status-Tab und `PipAudio.play('craft')`.
+
 ## v14.0.65 (Werkbank-Modding-Tutorial, Bestandsaufnahme & Dokumentations-/Städte-/Wiki-Abgleich, 2026-12-06)
 - **Werkbank- & Modding-Tutorial (`src/ui/ui_view_town.js`)**: Interaktive 4-Schritte-Live-Anleitung (`#workbench-tutorial-panel`) im Tab `MODDEN` samt jederzeit nutzbarem `❓ TUTORIAL`-Button im Werkbank-Kopf, `VERSTANDEN / AUSBLENDEN`-Status in `Game.state._workbenchTutDismissed`, Kategorie-Badges (`BALLISTIK`, `ENERGIE`, `NAHKAMPF`, `RÜSTUNG`, `RUCKSACK`) und klaren Hinweisen zur Mod-Kompatibilität.
 - **Städte, Weltkarte & Kopfgeld-Brett (`ui_view_town.js`, `game_world_logic.js`, `ui_view_world.js`)**: Stadtbezogene Klinik- & Kopfgeld-Anzeigen für alle 3 Städte, Karawanen-Tor-Hinweis zu Gratis-Schnellreisen ab *Verbündeter*, Bereinigung des veralteten Glücksspiel-Texts bei Rusty Springs und angepasste NPC-Tipps auf Moira/Tark.

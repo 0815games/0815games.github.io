@@ -788,6 +788,9 @@
 .max-w-4xl {
     max-width: 56rem
 }
+.max-w-\[140px\] {
+    max-width: 140px
+}
 .max-w-\[160px\] {
     max-width: 160px
 }
@@ -1569,6 +1572,10 @@
 .bg-\[\#020a02\]\/95 {
     background-color: rgb(2 10 2 / 0.95)
 }
+.bg-\[\#020b02\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(2 11 2 / var(--tw-bg-opacity, 1))
+}
 .bg-\[\#020c04\] {
     --tw-bg-opacity: 1;
     background-color: rgb(2 12 4 / var(--tw-bg-opacity, 1))
@@ -1712,6 +1719,9 @@
     --tw-bg-opacity: 1;
     background-color: rgb(8 51 68 / var(--tw-bg-opacity, 1))
 }
+.bg-cyan-950\/15 {
+    background-color: rgb(8 51 68 / 0.15)
+}
 .bg-cyan-950\/20 {
     background-color: rgb(8 51 68 / 0.2)
 }
@@ -1720,6 +1730,9 @@
 }
 .bg-cyan-950\/40 {
     background-color: rgb(8 51 68 / 0.4)
+}
+.bg-cyan-950\/50 {
+    background-color: rgb(8 51 68 / 0.5)
 }
 .bg-gray-800 {
     --tw-bg-opacity: 1;
@@ -1874,8 +1887,14 @@
 .bg-yellow-900\/40 {
     background-color: rgb(113 63 18 / 0.4)
 }
+.bg-yellow-950\/15 {
+    background-color: rgb(66 32 6 / 0.15)
+}
 .bg-yellow-950\/20 {
     background-color: rgb(66 32 6 / 0.2)
+}
+.bg-yellow-950\/25 {
+    background-color: rgb(66 32 6 / 0.25)
 }
 .bg-yellow-950\/30 {
     background-color: rgb(66 32 6 / 0.3)
@@ -2035,6 +2054,9 @@
 .py-4 {
     padding-top: 1rem;
     padding-bottom: 1rem
+}
+.pb-0\.5 {
+    padding-bottom: 0.125rem
 }
 .pb-1 {
     padding-bottom: 0.25rem
@@ -3001,6 +3023,10 @@
 }
 .hover\:border-green-500\/30:hover {
     border-color: rgb(34 197 94 / 0.3)
+}
+.hover\:border-green-600:hover {
+    --tw-border-opacity: 1;
+    border-color: rgb(22 163 74 / var(--tw-border-opacity, 1))
 }
 .hover\:border-purple-400:hover {
     --tw-border-opacity: 1;

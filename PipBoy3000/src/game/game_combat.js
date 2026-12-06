@@ -739,6 +739,10 @@ window.Combat = {
             if(Math.random() * 100 <= critChance) {
                 dmg *= 2;
                 isCrit = true;
+                if (Game.state) {
+                    if (!Game.state.statsLog) Game.state.statsLog = {};
+                    Game.state.statsLog.vatsCrits = (Number(Game.state.statsLog.vatsCrits) || 0) + 1;
+                }
                 this.log(">> KRITISCHER TREFFER! <<", "text-yellow-400 font-bold animate-pulse");
                 if(typeof UI.showCombatEffect === 'function') UI.showCombatEffect("CRITICAL!", "DOPPELTER SCHADEN", "yellow", 1500);
                 
@@ -812,6 +816,9 @@ window.Combat = {
             }
 
             if(this.enemy.hp <= 0) {
+                if (part && part.key === 'head' && window.BountyBoard && typeof window.BountyBoard.onDailyProgress === 'function') {
+                    window.BountyBoard.onDailyProgress('vats_headshot', 1);
+                }
                 this.win();
                 return;
             }
@@ -966,6 +973,15 @@ window.Combat = {
             const armor = (typeof Game.equipDef === 'function') ? Game.equipDef() : 0;
             
             let dmgTaken = Math.max(1, dmg - Math.floor(armor / 2));
+            if (window.CompanionSystem && typeof window.CompanionSystem.getDefenseReduction === 'function') {
+                const red = window.CompanionSystem.getDefenseReduction(Game.state);
+                if (red > 0) {
+                    const blocked = Math.max(1, Math.floor(dmgTaken * red));
+                    dmgTaken = Math.max(1, dmgTaken - blocked);
+                    const comp = window.CompanionSystem.getActive(Game.state);
+                    if (comp) this.log(`🛡️ ${comp.name.split(' ')[0]} deckt dich (-${blocked} Schaden)!`, 'text-cyan-300 text-xs');
+                }
+            }
             Game.state.hp -= dmgTaken;
             this.log(`${this.enemy.name} trifft dich: -${dmgTaken} HP`, 'text-red-500 font-bold');
             this.triggerFeedback('damage', dmgTaken);
@@ -1135,6 +1151,10 @@ window.Combat = {
             }
             if (window.BountyBoard && typeof window.BountyBoard.onKill === 'function') {
                 window.BountyBoard.onKill(mobId, this.enemy);
+            }
+            if (window.BountyBoard && typeof window.BountyBoard.onDailyProgress === 'function') {
+                window.BountyBoard.onDailyProgress('kills', 1);
+                if (this.enemy && this.enemy.isBoss) window.BountyBoard.onDailyProgress('boss_kill', 1);
             }
             if (this.enemy && this.enemy.isBoss && Game.state) {
                 if (this.enemy.isApexBoss) {

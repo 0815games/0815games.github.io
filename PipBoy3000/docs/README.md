@@ -1,4 +1,4 @@
-# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.65)
+# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.66)
 **Herausgeber:** Vault-Tec Publikationen (Post-War Edition) · **Status:** Genehmigt für Vault-101-Bewohner
 
 Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 2.0, Waffen-Modding, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
@@ -39,8 +39,8 @@ An der Werkbank in **Rusty Springs**, **Oase Neu-Arroyo** und **Stahl-Zitadelle*
 - **V.A.T.S.-Mod-Fähigkeiten & Taktik-Granaten:** Mods verleihen echte taktische Effekte wie **AP-Durchschlag**, **EMP-Überladung** (+30 % Roboter-DMG), **Blutung**, **Doppelschuss** oder **Krüppel-Schlag**. Taktik-Granaten (Splitter-, EMP- und Blendgranate) lassen sich direkt im V.A.T.S. werfen.
 - **Mod-Set-Synergie:** Ab **2 Waffen-Mods** greift **`ABGESTIMMT (2/3)`** (+5 % DMG, +5 % Treffer), ab **3 Mods** **`MEISTERWERK (3/3)`** (+10 % DMG, +5 % Treffer).
 - **Benannte Unikate (`★`):** Besondere Funde wie *Grüner Zorn ★*, *Späher-Helm MK-II ★* (Geisterstadt) sowie die Ehrenbürger-Unikate *Staubläufer-Karabiner ★*, *Mantel des Oasen-Hüters ★* und *Stahlbrecher ★* besitzen einzigartige Effekte und lassen sich ebenfalls modden.
-- **Legendäre Veredelung (`★ VEREDELN`):** Im Tab `MODDEN` kannst du für **1× Legendäres Modul (`legendary_part`) + 200 KK** jede Waffe und jedes Rüstungsteil dauerhaft veredeln (oder neu rollen) – z. B. *Brutal* (+25 % DMG), *Vampir* (+6 TP/Treffer), *Panzerbrechend* (+25 % AP), *Bastion* (+3 DEF) oder *Raumwunder* (+2 Slots). Verbaute Mods bleiben dabei erhalten!
-- **Ausbau & Zerlegung:** Verbaute Mods lassen sich verlustfrei **`AUSBAUEN`** und wiederverwenden; überzählige Mods können im Tab `MODDEN` zu `Schrauben`, `Federn` und `Schaltkreisen` **`ZERLEGT`** werden.
+- **Legendäre Veredelung (`★ VEREDELN`) & Legendär-Recycling:** Im Tab `MODDEN` kannst du für **1× Legendäres Modul (`legendary_part`) + 200 KK** jede Waffe und jedes Rüstungsteil dauerhaft veredeln (oder neu rollen) – z. B. *Brutal* (+25 % DMG), *Vampir* (+6 TP/Treffer), *Panzerbrechend* (+25 % AP), *Bastion* (+3 DEF) oder *Raumwunder* (+2 Slots). Verbaute Mods bleiben erhalten! Überzählige legendäre Items lassen sich unter `ZERLEGEN` zu einem garantierten **Legendären Modul** recyceln; verbaute Mods werden dabei automatisch gerettet.
+- **Ausbau, Loadouts & Rüstungs-Sets:** Verbaute Mods lassen sich verlustfrei **`AUSBAUEN`** und wiederverwenden; überzählige Mods können im Tab `MODDEN` zu `Schrauben`, `Federn` und `Schaltkreisen` **`ZERLEGT`** werden. Im Status-Tab speicherst und wechselst du per Klick **2 Ausrüstungs-Loadouts** (`⚔️ KAMPF` & `☢️ ÖDLAND`) über **7 Rüstungs-Sets** (*Raider*, *Leder*, *Metall*, *Kampf*, *Synth*, *Strahlenläufer* & *Ödland-Streuner*).
 
 ---
 
@@ -60,8 +60,8 @@ Die Positionen aller Orte werden pro Welt neu gewürfelt (über Quest-Kompass un
 - **Stahl-Zitadelle (`Z`):** Schwer befestigte Bastion mit Waffenkammer, **Stählernem Ring** (Best-of-3-Kampfarena), **Taktik-Simulator**, Zitadellen-Medbay, **Panzer-Werkbank**, Stadtplatz, Schwarzem Brett & **Apex-Weltboss-Koordinaten** (ab Lvl 8).
 - **Stadtruf & Karawanen-Tor:** Aufträge, Spenden und Kopfgelder steigern deinen Ruf je Stadt (`FREMDER` → `BEKANNTER` → `VERBÜNDETER` → `EHRENBÜRGER`) mit Preisnachlässen, kostenloser Karawanen-Schnellreise und einer einmaligen **Ehrenbürger-Unikat-Truhe**.
 - **Geisterstadt (`G`, Lvl 6–10):** Verstrahlte Sperrzone mit Mutanten-Patrouillen, hackbarem Relais-Terminal, Versorgungsdepot, Bosskampf gegen **„Der Leuchtende Aufseher“** und eigener 5-teiliger Questkette.
-- **Ödland-Begleiter & Meisterquests:** Rekrutiere **Rex** (Fährtenleser & Kampfhund), **ED-E** (Sensor-Drohne) und **Boone** (Scharfschütze) für extra Inventar-Slots, RAD-Wolken-Warnungen, Kampf-Folgeangriffe, Loyalitäts-Perks und eigene **Meisterquests** (Beute-Instinkt, Energie-Feld, Veteran-Auge).
-- **Apex-Weltbosse (Lvl 8+):** Ab Level 8 lassen sich am **Schwarzen Brett** drei legendäre Apex-Monarchen (*Matriarchin der Todeskrallen*, *Supermutanten-Behemoth*, *Wachbot-Koloss OMEGA*) aufspüren, die garantierte **Legendäre Module** droppen.
+- **Ödland-Begleiter, Kampfhaltungen & Meisterquests:** Rekrutiere **Rex** (Fährtenleser & Kampfhund), **ED-E** (Sensor-Drohne) und **Boone** (Scharfschütze) für extra Inventar-Slots, RAD-Wolken-Warnungen, Kampf-Folgeangriffe, Loyalitäts-Perks und eigene **Meisterquests** (Beute-Instinkt, Energie-Feld, Veteran-Auge). Über den Begleiter-Treff und direkt im Kampf schaltest du zwischen **`⚔️ OFFENSIV`**, **`🛡️ DEFENSIV`** und **`🎯 SPÄHER`** um.
+- **Schwarzes Brett, Tages-Herausforderung & Apex-Weltbosse (Lvl 8+):** Neben den 3 Standard-Kopfgeldern hängt täglich eine **⭐ Tages-Herausforderung** mit Bonus-KK, XP, +20 Ruf und `1× Legendäres Modul`. Ab Level 8 lassen sich außerdem drei legendäre Apex-Monarchen (*Matriarchin der Todeskrallen*, *Supermutanten-Behemoth*, *Wachbot-Koloss OMEGA*) aufspüren, die garantierte **Legendäre Module** droppen.
 - **Fahrender Karawanen-Händler (`N`):** Triffst du Händler entlang von Straßen im Ödland, bieten sie seltene **Waffen-Mods**, **+40 % Schrottankauf**, **Feldjustierung (45 KK)**, **Truhen-Kurier (25 KK)** und **Späher-Karten (40 KK)**.
 
 ---

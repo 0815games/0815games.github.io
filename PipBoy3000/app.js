@@ -29609,6 +29609,11 @@
     }
   });
   window.CompanionSystem = {
+    STANCES: {
+      offensive: { id: "offensive", label: "OFFENSIV", icon: "⚔️", dmgMult: 1.4, hitBonus: 0, critBonus: 0, dmgReduction: 0, desc: "+40% Begleiter-Schaden" },
+      defensive: { id: "defensive", label: "DEFENSIV", icon: "🛡️", dmgMult: 0.75, hitBonus: 0, critBonus: 0, dmgReduction: 0.12, desc: "Fängt 12–18% Feindschaden ab" },
+      scout: { id: "scout", label: "SPÄHER", icon: "🎯", dmgMult: 0.9, hitBonus: 6, critBonus: 4, dmgReduction: 0, desc: "+6% V.A.T.S.-Treffer & +4% Krit" }
+    },
     get ROSTER() {
       return window.GameData && window.GameData.companions ? window.GameData.companions : {};
     },
@@ -29616,12 +29621,43 @@
       const s = state || (typeof Game !== "undefined" ? Game.state : null);
       if (!s) return null;
       if (!s.companions || typeof s.companions !== "object") {
-        s.companions = { unlocked: [], active: null, xp: {} };
+        s.companions = { unlocked: [], active: null, xp: {}, stance: "offensive" };
       }
       if (!Array.isArray(s.companions.unlocked)) s.companions.unlocked = [];
       if (!s.companions.xp || typeof s.companions.xp !== "object") s.companions.xp = {};
       if (!Array.isArray(s.companions.mastery)) s.companions.mastery = [];
+      if (!s.companions.stance || !this.STANCES[s.companions.stance]) s.companions.stance = "offensive";
       return s.companions;
+    },
+    getStance: function(state) {
+      const c = this.ensureState(state);
+      return c && this.STANCES[c.stance] ? c.stance : "offensive";
+    },
+    getStanceDef: function(state) {
+      return this.STANCES[this.getStance(state)] || this.STANCES.offensive;
+    },
+    setStance: function(stanceId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const def = this.STANCES[stanceId];
+      const c = this.ensureState();
+      if (!def || !c) return false;
+      c.stance = stanceId;
+      if (typeof Game !== "undefined" && typeof Game.recalcStats === "function") Game.recalcStats();
+      if (window.PipAudio && typeof window.PipAudio.play === "function") window.PipAudio.play("click");
+      const active = this.getActive();
+      if (typeof UI !== "undefined" && UI.log && active) {
+        UI.log(`${def.icon} ${active.name.split(" ")[0]} wechselt auf Haltung „${def.label}“ (${def.desc}).`, "text-cyan-300 font-bold");
+      }
+      if (typeof Game !== "undefined" && typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    },
+    getDefenseReduction: function(state) {
+      const active = this.getActive(state);
+      if (!active) return 0;
+      const stance = this.getStanceDef(state);
+      if (!stance.dmgReduction) return 0;
+      const loy = this.getLoyaltyInfo(active.id, state);
+      return loy.level >= 3 ? 0.18 : stance.dmgReduction;
     },
     hasMastery: function(compId, state) {
       const c = this.ensureState(state);
@@ -29749,12 +29785,14 @@
       const active = this.getActive(state);
       if (!active) return 0;
       const loy = this.getLoyaltyInfo(active.id, state);
-      return (active.hitBonus || 0) + (loy.bonusHit || 0);
+      const stance = this.getStanceDef(state);
+      return (active.hitBonus || 0) + (loy.bonusHit || 0) + (stance.hitBonus || 0);
     },
     getCritBonus: function(state) {
       const active = this.getActive(state);
       const base = active ? active.critBonus || 0 : 0;
-      return base + this.getMasteryBonus("crit_bonus", state);
+      const stance = active ? this.getStanceDef(state).critBonus || 0 : 0;
+      return base + stance + this.getMasteryBonus("crit_bonus", state);
     },
     checkRadWarning: function(state) {
       const s = state || (typeof Game !== "undefined" ? Game.state : null);
@@ -29798,7 +29836,9 @@
       if (!active) return null;
       const cState = this.ensureState(state);
       const loy = this.getLoyaltyInfo(active.id, state);
+      const stance = this.getStanceDef(state);
       let dmg = active.minDmg + Math.floor(Math.random() * (active.maxDmg - active.minDmg + 1)) + (loy.bonusDmg || 0);
+      dmg = Math.floor(dmg * (stance.dmgMult || 1));
       let isCrit = false;
       if (active.critFollowChance && Math.random() < active.critFollowChance) {
         dmg = Math.floor(dmg * 1.75);
@@ -32860,6 +32900,23 @@
         tiers: [
           { count: 2, label: "2/2", bonus: { DEF: 5, INT: 2, PER: 2, RAD_RESIST: 15 }, desc: "+5 DEF, +2 INT, +2 PER, +15 RAD-Schutz" }
         ]
+      },
+      {
+        id: "hazmat",
+        name: "Strahlenläufer-Set",
+        pieces: ["hazmat_suit", "gas_mask"],
+        tiers: [
+          { count: 2, label: "2/2", bonus: { DEF: 3, PER: 1, RAD_RESIST: 25 }, desc: "+3 DEF, +1 PER, +25 RAD-Schutz" }
+        ]
+      },
+      {
+        id: "drifter",
+        name: "Ödland-Streuner-Set",
+        pieces: ["cap_baseball", "jeans", "boots_worn"],
+        tiers: [
+          { count: 2, label: "2/3", bonus: { DEF: 2, AGI: 1 }, desc: "+2 DEF, +1 AGI" },
+          { count: 3, label: "3/3", bonus: { DEF: 4, AGI: 2, LUC: 1 }, desc: "+4 DEF, +2 AGI, +1 LUC" }
+        ]
       }
     ],
     getActiveSets: function(state) {
@@ -33079,11 +33136,22 @@
       if (!def) return;
       let name5 = item.props && item.props.name ? item.props.name : item.name || def.name;
       let value = def.cost || 5;
-      if (item.isLegendary) value *= 2;
+      const isLegendaryItem = Boolean(item.isLegendary || item.props && item.props.legendaryAffix);
+      if (isLegendaryItem) value *= 2;
       let scrapAmount = Math.max(1, Math.floor(value / 10));
       const perkLvl = this.getPerkLevel("scrapper");
       if (perkLvl > 0) scrapAmount += perkLvl;
       const outputs = [{ id: "junk_metal", count: scrapAmount }];
+      if (isLegendaryItem && this.items && this.items.legendary_part) {
+        outputs.push({ id: "legendary_part", count: 1 });
+      }
+      if (item.mods && typeof item.mods === "object") {
+        for (const modId of Object.values(item.mods)) {
+          if (modId && this.items && this.items[modId]) {
+            outputs.push({ id: modId, count: 1 });
+          }
+        }
+      }
       const screwChance = 0.3 + perkLvl * 0.15;
       const isComplex = def.type === "weapon" || def.type === "junk" || def.type === "tool";
       if (isComplex && Math.random() < screwChance) {
@@ -33121,8 +33189,15 @@
       else this.state.inventory.splice(invIndex, 1);
       for (const output of outputs) this.addToInventory(output.id, output.count);
       let msg = `Zerlegt: ${name5} -> ${scrapAmount}x Schrott`;
-      for (const output of outputs.slice(1)) msg += `, ${output.count}x ${this.items[output.id].name}`;
-      UI.log(msg, "text-orange-400 font-bold");
+      for (const output of outputs.slice(1)) {
+        const oName = this.items[output.id] && this.items[output.id].name || output.id;
+        msg += `, ${output.count}x ${oName}`;
+      }
+      if (this.state.statsLog) {
+        this.state.statsLog.scrapped = (Number(this.state.statsLog.scrapped) || 0) + 1;
+      }
+      if (window.PipAudio && typeof window.PipAudio.play === "function") window.PipAudio.play("craft");
+      UI.log(msg, isLegendaryItem ? "text-yellow-300 font-bold" : "text-orange-400 font-bold");
       this.updateWeight();
       UI.update();
       if (typeof UI.renderCrafting === "function") UI.renderCrafting("scrap");
@@ -33523,6 +33598,134 @@
     }
   });
   Game.addItem = Game.addToInventory;
+  window.EquipLoadouts = {
+    SLOTS: ["back", "weapon", "body", "head", "arms", "legs", "feet"],
+    DEFAULT_NAMES: { 1: "⚔️ KAMPF", 2: "☢️ ÖDLAND" },
+    ensureState: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return null;
+      if (!s.loadouts || typeof s.loadouts !== "object") {
+        s.loadouts = {
+          1: { name: this.DEFAULT_NAMES[1], slots: null },
+          2: { name: this.DEFAULT_NAMES[2], slots: null }
+        };
+      }
+      for (const k of [1, 2]) {
+        if (!s.loadouts[k] || typeof s.loadouts[k] !== "object") {
+          s.loadouts[k] = { name: this.DEFAULT_NAMES[k], slots: null };
+        }
+        if (!s.loadouts[k].name) s.loadouts[k].name = this.DEFAULT_NAMES[k];
+      }
+      return s.loadouts;
+    },
+    _sig: function(item) {
+      if (!item || !item.id) return null;
+      return {
+        id: item.id,
+        uid: item.uid || null,
+        name: item.props && item.props.name || item.name || null,
+        isLegendary: Boolean(item.isLegendary || item.props && item.props.legendaryAffix),
+        modsKey: item.mods ? JSON.stringify(item.mods) : null
+      };
+    },
+    _matches: function(item, sig, strict = true) {
+      if (!item || !sig) return false;
+      if (item.id !== sig.id) return false;
+      if (!strict) return true;
+      if (sig.uid && item.uid && item.uid !== sig.uid) return false;
+      if (sig.isLegendary !== Boolean(item.isLegendary || item.props && item.props.legendaryAffix)) return false;
+      const mKey = item.mods ? JSON.stringify(item.mods) : null;
+      if (sig.modsKey && mKey !== sig.modsKey) return false;
+      return true;
+    },
+    save: function(slotNum) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const s = Game.state;
+      const loadouts = this.ensureState(s);
+      if (!s || !loadouts || !loadouts[slotNum] || !s.equip) return false;
+      const snap = {};
+      for (const slot of this.SLOTS) {
+        snap[slot] = this._sig(s.equip[slot]);
+      }
+      loadouts[slotNum].slots = snap;
+      if (window.PipAudio && typeof window.PipAudio.play === "function") window.PipAudio.play("open");
+      if (typeof UI !== "undefined" && UI.log) {
+        UI.log(`⚡ Loadout ${slotNum} (${loadouts[slotNum].name}) gespeichert.`, "text-cyan-300 font-bold");
+      }
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    },
+    apply: function(slotNum) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const s = Game.state;
+      const loadouts = this.ensureState(s);
+      const entry = loadouts && loadouts[slotNum];
+      if (!s || !entry || !entry.slots || !s.equip) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Loadout ${slotNum} ist noch leer — zuerst speichern.`, "text-yellow-400");
+        return false;
+      }
+      let changed = 0;
+      const missing = [];
+      for (const slot of this.SLOTS) {
+        const sig = entry.slots[slot];
+        const cur = s.equip[slot];
+        if (!sig) {
+          if (cur && cur.id && cur.id !== "fists" && cur.id !== "vault_suit" && typeof Game.unequipItem === "function") {
+            if (Game.getUsedSlots() < Game.getMaxSlots()) {
+              Game.unequipItem(slot);
+              changed++;
+            }
+          }
+          continue;
+        }
+        if (this._matches(cur, sig, true)) continue;
+        if ((sig.id === "fists" || sig.id === "vault_suit") && Game.items && Game.items[sig.id]) {
+          if (cur && cur.id !== "fists" && cur.id !== "vault_suit" && typeof Game.unequipItem === "function") {
+            Game.unequipItem(slot);
+          }
+          if (!s.equip[slot] || s.equip[slot].id !== sig.id) {
+            s.equip[slot] = { ...Game.items[sig.id], id: sig.id };
+            changed++;
+          }
+          continue;
+        }
+        const inv = Array.isArray(s.inventory) ? s.inventory : [];
+        let idx = inv.findIndex((it) => this._matches(it, sig, true));
+        if (idx === -1) idx = inv.findIndex((it) => this._matches(it, sig, false));
+        if (idx !== -1 && typeof Game.useItem === "function") {
+          Game.useItem(idx);
+          changed++;
+        } else {
+          const label = sig.name || Game.items && Game.items[sig.id]?.name || sig.id;
+          missing.push(label);
+        }
+      }
+      if (typeof Game.recalcStats === "function") Game.recalcStats();
+      if (typeof Game.updateWeight === "function") Game.updateWeight();
+      if (window.PipAudio && typeof window.PipAudio.play === "function") window.PipAudio.play("open");
+      if (typeof UI !== "undefined") {
+        if (UI.log) {
+          const missText = missing.length ? ` (fehlt im Rucksack: ${missing.join(", ")})` : "";
+          UI.log(`⚡ Loadout ${slotNum} (${entry.name}) geladen${changed ? ` — ${changed} Slot(s) gewechselt` : ""}${missText}.`, missing.length ? "text-yellow-300" : "text-[#39ff14] font-bold");
+        }
+        if (UI.update) UI.update();
+        if (s.view === "char" && UI.renderCharacterTab) UI.renderCharacterTab("stats");
+        if (s.view === "inventory" && UI.renderInventory) UI.renderInventory();
+      }
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    },
+    getSummary: function(slotNum, state) {
+      const loadouts = this.ensureState(state);
+      const entry = loadouts && loadouts[slotNum];
+      if (!entry || !entry.slots) return "Leer";
+      const w = entry.slots.weapon;
+      const b = entry.slots.body;
+      const wName = w ? w.name || typeof Game !== "undefined" && Game.items?.[w.id]?.name || w.id : "Fäuste";
+      const bName = b ? b.name || typeof Game !== "undefined" && Game.items?.[b.id]?.name || b.id : "Keine Rüstung";
+      return `${wName} · ${bName}`;
+    }
+  };
 
   // src/game/game_world_logic.js
   window.GameCampRules = {
@@ -34490,7 +34693,10 @@
     },
     countClaimable: function(state) {
       const board = this.getBoard(state);
-      return board.filter((c) => this.isReady(c, state)).length;
+      let n = board.filter((c) => this.isReady(c, state)).length;
+      const dc = typeof this.getDailyChallenge === "function" ? this.getDailyChallenge(state) : null;
+      if (dc && !dc.claimed && (dc.progress || 0) >= dc.max) n += 1;
+      return n;
     },
     accept: function(bountyId) {
       if (window.CoopWalkActionGuard?.isBlocked()) return false;
@@ -34601,6 +34807,73 @@
       b.seq = (Number(b.seq) || 1) + 1;
       b.board = this._buildContracts(s.lvl || 1, b.seq);
       if (typeof UI !== "undefined" && UI.log) UI.log(cost > 0 ? `Neue Kopfgeld-Aushänge angefordert (-${cost} KK).` : "Frische Kopfgeld-Aushänge ausgehängt!", "text-cyan-300");
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    },
+    DAILY_POOL: [
+      { kind: "kills", title: "TAGES-HERAUSFORDERUNG: Ödland-Säuberung", desc: "Besiege 5 beliebige Gegner im Ödland oder in Dungeons.", max: 5, caps: 140, xp: 120, itemId: "legendary_part", itemQty: 1 },
+      { kind: "vats_headshot", title: "TAGES-HERAUSFORDERUNG: Präzisionsschütze", desc: "Erziele 2 finale V.A.T.S.-Kopftreffer (Kopf-Eliminierungen).", max: 2, caps: 160, xp: 140, itemId: "legendary_part", itemQty: 1 },
+      { kind: "boss_kill", title: "TAGES-HERAUSFORDERUNG: Wächter-Jäger", desc: "Besiege 1 Dungeon-, Geisterstadt- oder Apex-Boss.", max: 1, caps: 220, xp: 190, itemId: "legendary_part", itemQty: 1 }
+    ],
+    _todayKey: function() {
+      return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    },
+    getDailyChallenge: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return null;
+      const today = this._todayKey();
+      if (!s.dailyChallenge || s.dailyChallenge.date !== today) {
+        let hash4 = 0;
+        for (let i = 0; i < today.length; i++) hash4 = hash4 * 31 + today.charCodeAt(i) >>> 0;
+        const tpl = this.DAILY_POOL[hash4 % this.DAILY_POOL.length];
+        s.dailyChallenge = {
+          date: today,
+          kind: tpl.kind,
+          title: tpl.title,
+          desc: tpl.desc,
+          max: tpl.max,
+          progress: 0,
+          claimed: false,
+          reward: { caps: tpl.caps, xp: tpl.xp, itemId: tpl.itemId, itemQty: tpl.itemQty }
+        };
+      }
+      return s.dailyChallenge;
+    },
+    onDailyProgress: function(kind, amount = 1) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const s = typeof Game !== "undefined" ? Game.state : null;
+      const dc = this.getDailyChallenge(s);
+      if (!dc || dc.claimed || dc.kind !== kind) return false;
+      const prev = dc.progress || 0;
+      if (prev >= dc.max) return false;
+      dc.progress = Math.min(dc.max, prev + Math.max(1, Number(amount) || 1));
+      if (dc.progress >= dc.max && typeof UI !== "undefined" && UI.log) {
+        UI.log(`⭐ ${dc.title} abgeschlossen — Belohnung am Schwarzen Brett abholen!`, "text-yellow-300 font-bold");
+      }
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    },
+    claimDailyChallenge: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const s = typeof Game !== "undefined" ? Game.state : null;
+      const dc = this.getDailyChallenge(s);
+      if (!s || !dc || dc.claimed || (dc.progress || 0) < dc.max) return false;
+      const r = dc.reward || {};
+      if (r.caps) s.caps = (s.caps || 0) + r.caps;
+      if (r.xp && typeof Game.gainExp === "function") Game.gainExp(r.xp);
+      if (r.itemId && r.itemQty) {
+        if (typeof Game.safeGiveItem === "function") Game.safeGiveItem(r.itemId, r.itemQty);
+        else if (typeof Game.addToInventory === "function") Game.addToInventory(r.itemId, r.itemQty);
+      }
+      dc.claimed = true;
+      if (window.CityReputation && typeof window.CityReputation.add === "function") {
+        window.CityReputation.add(s, s.currentCityId || "rusty_springs", 20, "Tages-Herausforderung");
+      }
+      if (window.PipAudio && typeof window.PipAudio.play === "function") window.PipAudio.play("quest");
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`⭐ Tages-Herausforderung eingelöst! +${r.caps || 0} KK, +${r.xp || 0} XP, +1× Legendäres Modul & +20 Stadtruf`, "text-yellow-300 font-bold");
+        if (UI.update) UI.update();
+      }
       if (typeof Game.saveGame === "function") Game.saveGame();
       return true;
     }
@@ -36221,6 +36494,10 @@
         if (Math.random() * 100 <= critChance) {
           dmg *= 2;
           isCrit = true;
+          if (Game.state) {
+            if (!Game.state.statsLog) Game.state.statsLog = {};
+            Game.state.statsLog.vatsCrits = (Number(Game.state.statsLog.vatsCrits) || 0) + 1;
+          }
           this.log(">> KRITISCHER TREFFER! <<", "text-yellow-400 font-bold animate-pulse");
           if (typeof UI.showCombatEffect === "function") UI.showCombatEffect("CRITICAL!", "DOPPELTER SCHADEN", "yellow", 1500);
           if (Game.getPerkLevel("mysterious_stranger") > 0) {
@@ -36284,6 +36561,9 @@
           setTimeout(() => el.classList.remove("animate-pulse"), 200);
         }
         if (this.enemy.hp <= 0) {
+          if (part && part.key === "head" && window.BountyBoard && typeof window.BountyBoard.onDailyProgress === "function") {
+            window.BountyBoard.onDailyProgress("vats_headshot", 1);
+          }
           this.win();
           return;
         }
@@ -36421,6 +36701,15 @@
         let dmg = Math.max(1, Math.round(this.enemy.dmg * (debuffs.dmgMult || 1)));
         const armor = typeof Game.equipDef === "function" ? Game.equipDef() : 0;
         let dmgTaken = Math.max(1, dmg - Math.floor(armor / 2));
+        if (window.CompanionSystem && typeof window.CompanionSystem.getDefenseReduction === "function") {
+          const red = window.CompanionSystem.getDefenseReduction(Game.state);
+          if (red > 0) {
+            const blocked = Math.max(1, Math.floor(dmgTaken * red));
+            dmgTaken = Math.max(1, dmgTaken - blocked);
+            const comp = window.CompanionSystem.getActive(Game.state);
+            if (comp) this.log(`🛡️ ${comp.name.split(" ")[0]} deckt dich (-${blocked} Schaden)!`, "text-cyan-300 text-xs");
+          }
+        }
         Game.state.hp -= dmgTaken;
         this.log(`${this.enemy.name} trifft dich: -${dmgTaken} HP`, "text-red-500 font-bold");
         this.triggerFeedback("damage", dmgTaken);
@@ -36555,6 +36844,10 @@
         }
         if (window.BountyBoard && typeof window.BountyBoard.onKill === "function") {
           window.BountyBoard.onKill(mobId, this.enemy);
+        }
+        if (window.BountyBoard && typeof window.BountyBoard.onDailyProgress === "function") {
+          window.BountyBoard.onDailyProgress("kills", 1);
+          if (this.enemy && this.enemy.isBoss) window.BountyBoard.onDailyProgress("boss_kill", 1);
         }
         if (this.enemy && this.enemy.isBoss && Game.state) {
           if (this.enemy.isApexBoss) {
@@ -36801,6 +37094,19 @@
       logArea.id = "combat-log";
       logArea.className = "h-20 p-2 font-mono text-xs overflow-hidden flex flex-col justify-end text-green-400 leading-tight opacity-80 border-b border-green-900";
       footerArea.appendChild(logArea);
+      const activeComp = window.CompanionSystem && typeof window.CompanionSystem.getActive === "function" ? window.CompanionSystem.getActive(Game.state) : null;
+      if (activeComp && Combat.turn === "player" && !Combat.ended) {
+        const curStance = window.CompanionSystem.getStance(Game.state);
+        const stanceBar = document.createElement("div");
+        stanceBar.id = "combat-companion-stance";
+        stanceBar.className = "flex items-center justify-between gap-2 px-3 py-1.5 border-b border-green-900/70 bg-[#020b02] text-[11px] font-mono";
+        const stanceBtns = Object.values(window.CompanionSystem.STANCES).map((st) => {
+          const on = curStance === st.id;
+          return `<button type="button" onclick="window.CompanionSystem.setStance('${st.id}'); Combat.render();" title="${st.desc}" class="px-2 py-0.5 border ${on ? "border-cyan-400 bg-cyan-950/50 text-cyan-300 font-bold" : "border-green-900 text-green-500 hover:border-green-600"}">${st.icon} ${st.label}</button>`;
+        }).join("");
+        stanceBar.innerHTML = `<span class="text-green-400 truncate">${activeComp.icon} ${activeComp.name.split(" ")[0]}:</span><div class="flex gap-1.5 shrink-0">${stanceBtns}</div>`;
+        footerArea.appendChild(stanceBar);
+      }
       const btnRow = document.createElement("div");
       btnRow.className = "flex p-3 gap-3";
       if (Combat.turn === "player" && !Combat.ended) {
@@ -38694,10 +39000,19 @@
           listContent.innerHTML = '<div class="text-center text-green-700 mt-10 p-4 border border-green-900 bg-[#020a02]">Kein zerlegbarer Schrott im Inventar.</div>';
         } else {
           scrappables.forEach((entry) => {
+            const isLeg = Boolean(entry.item.isLegendary || entry.item.props && entry.item.props.legendaryAffix);
+            const hasMods = Boolean(entry.item.mods && Object.values(entry.item.mods).some(Boolean));
+            const bonusBadges = [
+              isLeg ? '<span class="text-[10px] font-mono px-1.5 py-0.5 border border-yellow-500 text-yellow-300 bg-yellow-950/30">★ +1× LEGENDÄRES MODUL</span>' : "",
+              hasMods ? '<span class="text-[10px] font-mono px-1.5 py-0.5 border border-cyan-600 text-cyan-300 bg-cyan-950/30">🔧 RETTET VERBAUTE MODS</span>' : ""
+            ].filter(Boolean).join(" ");
             const div = document.createElement("div");
-            div.className = "flex justify-between items-center p-3 border border-green-700 bg-[#020d02] gap-3";
+            div.className = `flex justify-between items-center p-3 border ${isLeg ? "border-yellow-500 bg-yellow-950/15" : "border-green-700 bg-[#020d02]"} gap-3`;
             div.innerHTML = `
-                        ${UI.itemReihe(entry.item, entry.def, "text-yellow-400", "mittel")}
+                        <div class="min-w-0 flex-1">
+                            ${UI.itemReihe(entry.item, entry.def, isLeg ? "text-yellow-300" : "text-yellow-400", "mittel")}
+                            ${bonusBadges ? `<div class="flex flex-wrap gap-1 mt-1">${bonusBadges}</div>` : ""}
+                        </div>
                         <button type="button" class="action-button px-3 py-1 text-sm font-bold border-yellow-500 text-yellow-400 shrink-0" onclick="Game.scrapItem(${entry.idx})">ZERLEGEN</button>
                     `;
             listContent.appendChild(div);
@@ -39577,9 +39892,20 @@
                     <div class="text-xs text-green-500 tracking-widest uppercase mt-1">TREUE GEFÄHRTEN FÜR KAMPF, SPÄHUNG &amp; TRAGELAST</div>
                 </div>
             </div>
-            <div id="companion-active-banner" class="border border-green-700 bg-[#020e02] p-2.5 mb-2.5 text-xs flex flex-wrap justify-between items-center gap-2 shrink-0">
-                ${activeComp ? `<div><span class="text-green-500 uppercase">AKTIVER GEFÄHRTE:</span> <span class="text-cyan-300 font-bold">${activeComp.icon} ${activeComp.name}</span> <span class="text-yellow-300 font-mono">(${activeLoy.title} • Stufe ${activeLoy.level})</span></div>
-                       <div class="text-[#39ff14] font-mono">+${window.CompanionSystem.getSlotBonus(Game.state)} Slots • +${window.CompanionSystem.getHitBonus(Game.state)}% V.A.T.S.${activeComp.critBonus ? ` • +${activeComp.critBonus}% Krit` : ""}</div>` : `<div class="text-yellow-300">Kein Begleiter aktiv — rekrutiere einen Gefährten oder aktiviere einen freigeschalteten Begleiter.</div>`}
+            <div id="companion-active-banner" class="border border-green-700 bg-[#020e02] p-2.5 mb-2.5 text-xs flex flex-col gap-2 shrink-0">
+                ${activeComp ? `<div class="flex flex-wrap justify-between items-center gap-2">
+                           <div><span class="text-green-500 uppercase">AKTIVER GEFÄHRTE:</span> <span class="text-cyan-300 font-bold">${activeComp.icon} ${activeComp.name}</span> <span class="text-yellow-300 font-mono">(${activeLoy.title} • Stufe ${activeLoy.level})</span></div>
+                           <div class="text-[#39ff14] font-mono">+${window.CompanionSystem.getSlotBonus(Game.state)} Slots • +${window.CompanionSystem.getHitBonus(Game.state)}% V.A.T.S.${window.CompanionSystem.getCritBonus(Game.state) ? ` • +${window.CompanionSystem.getCritBonus(Game.state)}% Krit` : ""}</div>
+                       </div>
+                       <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-green-900/60">
+                           <span class="text-green-400 uppercase font-mono">KAMPFHALTUNG:</span>
+                           <div class="flex flex-wrap gap-1.5">
+                               ${Object.values(window.CompanionSystem.STANCES).map((st) => {
+        const on = window.CompanionSystem.getStance(Game.state) === st.id;
+        return `<button type="button" onclick="window.CompanionSystem.setStance('${st.id}'); UI.renderCompanions();" title="${st.desc}" class="action-button text-[11px] px-2 py-0.5 ${on ? "border-cyan-400 bg-cyan-950/50 text-cyan-300 font-bold" : "border-green-800 text-green-400"}">${st.icon} ${st.label} (${st.desc})</button>`;
+      }).join("")}
+                           </div>
+                       </div>` : `<div class="text-yellow-300">Kein Begleiter aktiv — rekrutiere einen Gefährten oder aktiviere einen freigeschalteten Begleiter.</div>`}
             </div>
         `;
       const list = document.createElement("div");
@@ -39727,6 +40053,34 @@
       const list = document.createElement("div");
       list.id = "bounty-board-list";
       list.className = "flex-1 overflow-y-auto overflow-x-hidden custom-scroll space-y-2.5 pr-1 min-h-0";
+      if (typeof window.BountyBoard.getDailyChallenge === "function") {
+        const dc = window.BountyBoard.getDailyChallenge(Game.state);
+        if (dc) {
+          const dcProg = Math.min(dc.max, Number(dc.progress) || 0);
+          const dcReady = !dc.claimed && dcProg >= dc.max;
+          const dcPct = Math.min(100, Math.floor(dcProg / Math.max(1, dc.max) * 100));
+          const dcCard = document.createElement("div");
+          dcCard.id = "daily-challenge-card";
+          dcCard.className = `border-2 p-3 flex flex-col gap-1.5 ${dc.claimed ? "border-green-900/50 bg-[#010601] opacity-60" : dcReady ? "border-yellow-400 bg-yellow-950/25" : "border-cyan-500 bg-cyan-950/15"}`;
+          dcCard.innerHTML = `
+                    <div class="flex justify-between items-start gap-2">
+                        <div>
+                            <div class="font-bold text-lg font-vt323 ${dc.claimed ? "text-green-600 line-through" : "text-yellow-300"}">⭐ ${dc.title}</div>
+                            <div class="text-xs text-green-300/90">${dc.desc}</div>
+                        </div>
+                        <span class="text-[10px] font-mono px-2 py-0.5 border ${dc.claimed ? "border-green-800 text-green-500" : dcReady ? "border-yellow-400 text-yellow-300" : "border-cyan-500 text-cyan-300"}">${dc.claimed ? "EINGELÖST" : `${dcProg}/${dc.max}`}</span>
+                    </div>
+                    <div class="w-full bg-black border border-green-900 h-2 overflow-hidden">
+                        <div class="${dcReady ? "bg-yellow-400" : "bg-cyan-400"} h-full transition-all" style="width:${dcPct}%"></div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-mono">
+                        <span class="text-yellow-300">BONUS (${dc.date}): ${dc.reward.caps} KK · ${dc.reward.xp} XP · 1× Legendäres Modul · +20 Ruf</span>
+                        ${dcReady ? `<button type="button" onclick="window.BountyBoard.claimDailyChallenge(); UI.renderBountyBoard();" class="action-button text-xs px-3 py-1 font-bold border-yellow-400 text-yellow-300">EINLÖSEN ★</button>` : ""}
+                    </div>
+                `;
+          list.appendChild(dcCard);
+        }
+      }
       board.forEach((c) => {
         const prog = window.BountyBoard.getProgress(c, Game.state);
         const ready = window.BountyBoard.isReady(c, Game.state);
@@ -42260,6 +42614,30 @@
                     <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">LOAD</span><span class="text-[#39ff14] font-bold">${p.inventory?.length || 0}/${typeof Game.getMaxSlots === "function" ? Game.getMaxSlots() : 20}</span></div>
                 </div>
                 ${(() => {
+        if (!window.EquipLoadouts) return "";
+        const loadouts = window.EquipLoadouts.ensureState(p);
+        return `<div id="char-loadouts" class="w-full bg-[#001100]/70 border border-green-800 p-2.5 text-xs space-y-1.5 z-10">
+                        <div class="text-cyan-300 font-bold tracking-widest uppercase">⚡ AUSRÜSTUNGS-LOADOUTS</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            ${[1, 2].map((num) => {
+          const entry = loadouts[num];
+          const hasSaved = Boolean(entry && entry.slots);
+          const summary = window.EquipLoadouts.getSummary(num, p);
+          return `<div class="border border-green-900 bg-black/50 p-2 flex flex-col gap-1">
+                                    <div class="flex justify-between items-center gap-1">
+                                        <span class="font-bold text-[#39ff14]">${entry.name}</span>
+                                        <span class="text-[10px] text-green-500 font-mono truncate max-w-[140px]" title="${summary}">${summary}</span>
+                                    </div>
+                                    <div class="flex gap-1.5">
+                                        <button type="button" onclick="window.EquipLoadouts.save(${num}); if(UI.renderCharacterTab) UI.renderCharacterTab('stats');" class="action-button flex-1 text-[10px] py-0.5 border-green-700 text-green-300">SPEICHERN</button>
+                                        <button type="button" onclick="window.EquipLoadouts.apply(${num});" ${hasSaved ? "" : "disabled"} class="action-button flex-1 text-[10px] py-0.5 ${hasSaved ? "border-cyan-500 text-cyan-300 font-bold" : "border-green-900 text-green-800 opacity-50 cursor-not-allowed"}">LADEN</button>
+                                    </div>
+                                </div>`;
+        }).join("")}
+                        </div>
+                    </div>`;
+      })()}
+                ${(() => {
         const sets = window.ArmorSets && typeof window.ArmorSets.getActiveSets === "function" ? window.ArmorSets.getActiveSets(p) : [];
         const comp = window.CompanionSystem && typeof window.CompanionSystem.getActive === "function" ? window.CompanionSystem.getActive(p) : null;
         const weather = window.WorldWeather && typeof window.WorldWeather.getStatus === "function" ? window.WorldWeather.getStatus(p) : null;
@@ -42302,6 +42680,18 @@
                         <div class="text-yellow-400 font-bold tracking-widest uppercase mb-1.5">★ ÖDLAND-ABZEICHEN (${badges.filter((b) => b.ok).length}/${badges.length})</div>
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                             ${badges.map((b) => `<div title="${b.hint}" class="px-2 py-1 border ${b.ok ? "border-[#39ff14] text-[#39ff14] bg-green-950/40 font-bold" : "border-green-900/40 text-green-800 opacity-55"} truncate text-[11px]">${b.ok ? "✔" : "○"} ${b.label}</div>`).join("")}
+                        </div>
+                    </div>`);
+        const exploredCount = p.explored ? Object.keys(p.explored).length : 0;
+        const vatsCrits = Number(p.statsLog && p.statsLog.vatsCrits || 0);
+        const scrapped = Number(p.statsLog && p.statsLog.scrapped || 0);
+        blocks.push(`<div id="char-survival-stats" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs">
+                        <div class="text-green-400 font-bold tracking-widest uppercase mb-1">📊 ÖDLAND-STATISTIK</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
+                            <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">SEKTOREN:</span><span class="text-[#39ff14] font-bold">${exploredCount}/100</span></div>
+                            <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">GEGNER:</span><span class="text-[#39ff14] font-bold">${kills}</span></div>
+                            <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">KRITS:</span><span class="text-yellow-300 font-bold">${vatsCrits}</span></div>
+                            <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">ZERLEGT:</span><span class="text-cyan-300 font-bold">${scrapped}</span></div>
                         </div>
                     </div>`);
         return blocks.join("");
@@ -42798,6 +43188,21 @@
           btns.push(`<button type="button" data-tactical-item="${t.id}" ${disabled} onclick="Combat.useCombatItem('${t.id}')" class="px-2 py-1 text-xs font-bold border ${t.cls} bg-black/80 hover:bg-green-950/70 transition-colors shrink-0">${t.icon} ${t.label} (${count})</button>`);
         }
         tacBar.innerHTML = btns.join("");
+      }
+      const stanceBar = document.getElementById("combat-companion-stance");
+      if (stanceBar && window.CompanionSystem && typeof window.CompanionSystem.getActive === "function") {
+        const activeComp = window.CompanionSystem.getActive(Game.state);
+        if (activeComp && window.CompanionSystem.STANCES) {
+          const curStance = window.CompanionSystem.getStance(Game.state);
+          const disabled = typeof Combat !== "undefined" && (Combat.ended || Combat.turn !== "player") ? "disabled" : "";
+          const stanceBtns = Object.values(window.CompanionSystem.STANCES).map((st) => {
+            const on = curStance === st.id;
+            return `<button type="button" ${disabled} onclick="window.CompanionSystem.setStance('${st.id}'); if(typeof Combat!=='undefined') Combat.render();" title="${st.desc}" class="px-2 py-0.5 text-[11px] font-mono border ${on ? "border-cyan-400 bg-cyan-950/50 text-cyan-300 font-bold" : "border-green-900 bg-black/75 text-green-500 hover:border-green-600"}">${st.icon} ${st.label}</button>`;
+          }).join("");
+          stanceBar.innerHTML = `<span class="text-[11px] font-mono text-green-400">${activeComp.icon} ${activeComp.name.split(" ")[0]}:</span>${stanceBtns}`;
+        } else {
+          stanceBar.innerHTML = "";
+        }
       }
     },
     renderVatsTargets: function(root, enemy) {
@@ -45097,6 +45502,10 @@
           case "campfire":
             this._tone(320, 0.08, "sine", 0.04, 0, 480);
             break;
+          case "craft":
+            this._tone(420, 0.06, "triangle", 0.07, 0, 560);
+            this._tone(680, 0.09, "square", 0.06, 0.07, 880);
+            break;
           case "error":
             this._tone(190, 0.18, "square", 0.08, 0, 130);
             break;
@@ -45263,6 +45672,18 @@
     "Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.66",
+      datum: "2026-12-06",
+      title: "Welle 1: Ausrüstungs-Loadouts, Legendär-Recycling, Begleiter-Kampfhaltungen & Tages-Herausforderung",
+      punkte: [
+        "Ausrüstungs-Loadouts (`EquipLoadouts` im Status-Tab): Zwei eigene Ausrüstungs-Profile (`⚔️ KAMPF` & `☢️ ÖDLAND`) speichern alle 7 Slots (Waffe, Kopf, Körper, Arme, Beine, Füße, Rucksack) und wechseln per Klick zwischen Kampf- und Strahlungs-/Späh-Ausrüstung.",
+        "Legendär-Recycling & Mod-Rettung (`Game.scrapItem` & Tab `ZERLEGEN`): Wer überflüssige legendäre Waffen oder Rüstungen an der Werkbank zerlegt, erhält garantiert `1× Legendäres Modul` zurück; verbaute Waffen- und Rüstungs-Mods werden beim Zerlegen automatisch gerettet und durch eine Vorab-Platzprüfung geschützt.",
+        "Begleiter-Kampfhaltungen (`CompanionSystem.STANCES`): Im Begleiter-Treff und direkt im V.A.T.S.-Kampf lassen sich `⚔️ OFFENSIV` (+40 % Begleiter-Schaden), `🛡️ DEFENSIV` (fängt 12–18 % Feindschaden ab) und `🎯 SPÄHER` (+6 % V.A.T.S.-Treffer & +4 % Krit) umschalten.",
+        "Tages-Herausforderung am Schwarzen Brett (`BountyBoard.getDailyChallenge`): Neben den 3 Standard-Kopfgeldern wartet täglich eine Bonus-Aufgabe (Gegnerjagd, V.A.T.S.-Kopftreffer oder Boss-Jagd) mit Kronkorken, XP, +20 Stadtruf und `1× Legendäres Modul`.",
+        "Zwei neue Rüstungs-Sets (*Strahlenläufer-Set* & *Ödland-Streuner-Set*, damit 7 Sets insgesamt), kompakte Ödland-Statistik (`#char-survival-stats`) im Status-Tab, Werkbank-Audio (`PipAudio.play('craft')`) und `docs/UPDATE-PLAN.md` angelegt."
+      ]
+    },
     {
       version: "14.0.65",
       datum: "2026-12-06",

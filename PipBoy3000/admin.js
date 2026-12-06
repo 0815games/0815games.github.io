@@ -2682,6 +2682,23 @@
         tiers: [
           { count: 2, label: "2/2", bonus: { DEF: 5, INT: 2, PER: 2, RAD_RESIST: 15 }, desc: "+5 DEF, +2 INT, +2 PER, +15 RAD-Schutz" }
         ]
+      },
+      {
+        id: "hazmat",
+        name: "Strahlenläufer-Set",
+        pieces: ["hazmat_suit", "gas_mask"],
+        tiers: [
+          { count: 2, label: "2/2", bonus: { DEF: 3, PER: 1, RAD_RESIST: 25 }, desc: "+3 DEF, +1 PER, +25 RAD-Schutz" }
+        ]
+      },
+      {
+        id: "drifter",
+        name: "Ödland-Streuner-Set",
+        pieces: ["cap_baseball", "jeans", "boots_worn"],
+        tiers: [
+          { count: 2, label: "2/3", bonus: { DEF: 2, AGI: 1 }, desc: "+2 DEF, +1 AGI" },
+          { count: 3, label: "3/3", bonus: { DEF: 4, AGI: 2, LUC: 1 }, desc: "+4 DEF, +2 AGI, +1 LUC" }
+        ]
       }
     ],
     getActiveSets: function(state) {
@@ -2901,11 +2918,22 @@
       if (!def) return;
       let name5 = item.props && item.props.name ? item.props.name : item.name || def.name;
       let value = def.cost || 5;
-      if (item.isLegendary) value *= 2;
+      const isLegendaryItem = Boolean(item.isLegendary || item.props && item.props.legendaryAffix);
+      if (isLegendaryItem) value *= 2;
       let scrapAmount = Math.max(1, Math.floor(value / 10));
       const perkLvl = this.getPerkLevel("scrapper");
       if (perkLvl > 0) scrapAmount += perkLvl;
       const outputs = [{ id: "junk_metal", count: scrapAmount }];
+      if (isLegendaryItem && this.items && this.items.legendary_part) {
+        outputs.push({ id: "legendary_part", count: 1 });
+      }
+      if (item.mods && typeof item.mods === "object") {
+        for (const modId of Object.values(item.mods)) {
+          if (modId && this.items && this.items[modId]) {
+            outputs.push({ id: modId, count: 1 });
+          }
+        }
+      }
       const screwChance = 0.3 + perkLvl * 0.15;
       const isComplex = def.type === "weapon" || def.type === "junk" || def.type === "tool";
       if (isComplex && Math.random() < screwChance) {
@@ -2943,8 +2971,15 @@
       else this.state.inventory.splice(invIndex, 1);
       for (const output of outputs) this.addToInventory(output.id, output.count);
       let msg = `Zerlegt: ${name5} -> ${scrapAmount}x Schrott`;
-      for (const output of outputs.slice(1)) msg += `, ${output.count}x ${this.items[output.id].name}`;
-      UI.log(msg, "text-orange-400 font-bold");
+      for (const output of outputs.slice(1)) {
+        const oName = this.items[output.id] && this.items[output.id].name || output.id;
+        msg += `, ${output.count}x ${oName}`;
+      }
+      if (this.state.statsLog) {
+        this.state.statsLog.scrapped = (Number(this.state.statsLog.scrapped) || 0) + 1;
+      }
+      if (window.PipAudio && typeof window.PipAudio.play === "function") window.PipAudio.play("craft");
+      UI.log(msg, isLegendaryItem ? "text-yellow-300 font-bold" : "text-orange-400 font-bold");
       this.updateWeight();
       UI.update();
       if (typeof UI.renderCrafting === "function") UI.renderCrafting("scrap");
@@ -3345,6 +3380,134 @@
     }
   });
   Game.addItem = Game.addToInventory;
+  window.EquipLoadouts = {
+    SLOTS: ["back", "weapon", "body", "head", "arms", "legs", "feet"],
+    DEFAULT_NAMES: { 1: "⚔️ KAMPF", 2: "☢️ ÖDLAND" },
+    ensureState: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return null;
+      if (!s.loadouts || typeof s.loadouts !== "object") {
+        s.loadouts = {
+          1: { name: this.DEFAULT_NAMES[1], slots: null },
+          2: { name: this.DEFAULT_NAMES[2], slots: null }
+        };
+      }
+      for (const k of [1, 2]) {
+        if (!s.loadouts[k] || typeof s.loadouts[k] !== "object") {
+          s.loadouts[k] = { name: this.DEFAULT_NAMES[k], slots: null };
+        }
+        if (!s.loadouts[k].name) s.loadouts[k].name = this.DEFAULT_NAMES[k];
+      }
+      return s.loadouts;
+    },
+    _sig: function(item) {
+      if (!item || !item.id) return null;
+      return {
+        id: item.id,
+        uid: item.uid || null,
+        name: item.props && item.props.name || item.name || null,
+        isLegendary: Boolean(item.isLegendary || item.props && item.props.legendaryAffix),
+        modsKey: item.mods ? JSON.stringify(item.mods) : null
+      };
+    },
+    _matches: function(item, sig, strict = true) {
+      if (!item || !sig) return false;
+      if (item.id !== sig.id) return false;
+      if (!strict) return true;
+      if (sig.uid && item.uid && item.uid !== sig.uid) return false;
+      if (sig.isLegendary !== Boolean(item.isLegendary || item.props && item.props.legendaryAffix)) return false;
+      const mKey = item.mods ? JSON.stringify(item.mods) : null;
+      if (sig.modsKey && mKey !== sig.modsKey) return false;
+      return true;
+    },
+    save: function(slotNum) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const s = Game.state;
+      const loadouts = this.ensureState(s);
+      if (!s || !loadouts || !loadouts[slotNum] || !s.equip) return false;
+      const snap = {};
+      for (const slot of this.SLOTS) {
+        snap[slot] = this._sig(s.equip[slot]);
+      }
+      loadouts[slotNum].slots = snap;
+      if (window.PipAudio && typeof window.PipAudio.play === "function") window.PipAudio.play("open");
+      if (typeof UI !== "undefined" && UI.log) {
+        UI.log(`⚡ Loadout ${slotNum} (${loadouts[slotNum].name}) gespeichert.`, "text-cyan-300 font-bold");
+      }
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    },
+    apply: function(slotNum) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const s = Game.state;
+      const loadouts = this.ensureState(s);
+      const entry = loadouts && loadouts[slotNum];
+      if (!s || !entry || !entry.slots || !s.equip) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Loadout ${slotNum} ist noch leer — zuerst speichern.`, "text-yellow-400");
+        return false;
+      }
+      let changed = 0;
+      const missing = [];
+      for (const slot of this.SLOTS) {
+        const sig = entry.slots[slot];
+        const cur = s.equip[slot];
+        if (!sig) {
+          if (cur && cur.id && cur.id !== "fists" && cur.id !== "vault_suit" && typeof Game.unequipItem === "function") {
+            if (Game.getUsedSlots() < Game.getMaxSlots()) {
+              Game.unequipItem(slot);
+              changed++;
+            }
+          }
+          continue;
+        }
+        if (this._matches(cur, sig, true)) continue;
+        if ((sig.id === "fists" || sig.id === "vault_suit") && Game.items && Game.items[sig.id]) {
+          if (cur && cur.id !== "fists" && cur.id !== "vault_suit" && typeof Game.unequipItem === "function") {
+            Game.unequipItem(slot);
+          }
+          if (!s.equip[slot] || s.equip[slot].id !== sig.id) {
+            s.equip[slot] = { ...Game.items[sig.id], id: sig.id };
+            changed++;
+          }
+          continue;
+        }
+        const inv = Array.isArray(s.inventory) ? s.inventory : [];
+        let idx = inv.findIndex((it) => this._matches(it, sig, true));
+        if (idx === -1) idx = inv.findIndex((it) => this._matches(it, sig, false));
+        if (idx !== -1 && typeof Game.useItem === "function") {
+          Game.useItem(idx);
+          changed++;
+        } else {
+          const label = sig.name || Game.items && Game.items[sig.id]?.name || sig.id;
+          missing.push(label);
+        }
+      }
+      if (typeof Game.recalcStats === "function") Game.recalcStats();
+      if (typeof Game.updateWeight === "function") Game.updateWeight();
+      if (window.PipAudio && typeof window.PipAudio.play === "function") window.PipAudio.play("open");
+      if (typeof UI !== "undefined") {
+        if (UI.log) {
+          const missText = missing.length ? ` (fehlt im Rucksack: ${missing.join(", ")})` : "";
+          UI.log(`⚡ Loadout ${slotNum} (${entry.name}) geladen${changed ? ` — ${changed} Slot(s) gewechselt` : ""}${missText}.`, missing.length ? "text-yellow-300" : "text-[#39ff14] font-bold");
+        }
+        if (UI.update) UI.update();
+        if (s.view === "char" && UI.renderCharacterTab) UI.renderCharacterTab("stats");
+        if (s.view === "inventory" && UI.renderInventory) UI.renderInventory();
+      }
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    },
+    getSummary: function(slotNum, state) {
+      const loadouts = this.ensureState(state);
+      const entry = loadouts && loadouts[slotNum];
+      if (!entry || !entry.slots) return "Leer";
+      const w = entry.slots.weapon;
+      const b = entry.slots.body;
+      const wName = w ? w.name || typeof Game !== "undefined" && Game.items?.[w.id]?.name || w.id : "Fäuste";
+      const bName = b ? b.name || typeof Game !== "undefined" && Game.items?.[b.id]?.name || b.id : "Keine Rüstung";
+      return `${wName} · ${bName}`;
+    }
+  };
 
   // node_modules/@firebase/util/dist/index.esm2017.js
   var CONSTANTS = {
