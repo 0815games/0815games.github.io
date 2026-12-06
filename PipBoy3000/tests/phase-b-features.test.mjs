@@ -610,6 +610,7 @@ test('Städte-Ruf, Saloon/Ernte/Arena & Ödland-Radio-Funkfeuer funktionieren zu
   CityReputation.add(Game.state, 'new_arroyo', 50); // >= 100 -> Ehrenbürger
   assert.equal(CityReputation.claimHonorGift(Game.state, 'new_arroyo'), true);
   assert.equal(Game.state.caps, 250);
+  assert.ok(Game.state.inventory.some(i => i.id === 'unique_arroyo_coat'), 'Ehrenbürger-Truhe in Neu-Arroyo vergibt Unikat-Mantel');
   assert.equal(CityReputation.claimHonorGift(Game.state, 'new_arroyo'), false);
 
   // Fundbörse, Ernte, Arena sichtbar in jeweiliger Stadt
@@ -749,6 +750,98 @@ test('13. Header Vorschlag B (XP oben, sauberer 2-Zeilen-Segment-Monitor), Admin
   assert.equal(Game.state._ghostBossLvl, 6);
   assert.ok(Game.state.completedQuests.includes('q_ghost_overseer') || (Game.state.activeQuests.find(q => q.id === 'q_ghost_overseer')?.progress || 0) >= 1);
 });
+
+test('14. Benannte Unikate (Named Uniques): Drops, Bilder, V.A.T.S.-Boni, Stats & On-Hit-Heilung', () => {
+  const { window, Game, Combat } = setupGame({
+    lvl: 8,
+    hp: 60,
+    maxHp: 120,
+    rads: 0,
+    caps: 100,
+    stats: { STR: 5, PER: 5, END: 5, INT: 5, AGI: 5, LUC: 5 }
+  });
+  const { CityReputation, VatsSystem, UI } = window;
+  Game.renderStaticMap = () => {};
+
+  const uniques = [
+    'unique_reaktor_plasma',
+    'unique_rusty_carbine',
+    'unique_arroyo_coat',
+    'unique_citadel_fist',
+    'unique_tundra_helm'
+  ];
+  for (const id of uniques) {
+    assert.ok(Game.items[id] && Game.items[id].isUnique, `${id} als Unikat im Katalog`);
+    assert.ok(Game.itemBildPfad(id), `${id} besitzt registriertes Bild über iconId`);
+  }
+
+  // V.A.T.S.-Boni (Treffer, Krit, AP) wirken direkt aus dem Katalog
+  const carbineMod = VatsSystem.getPartModifiers({ id: 'unique_rusty_carbine' }, { key: 'head', armor: 0.2 }, { id: 'raider' });
+  assert.ok(carbineMod.hitBonus >= 15, 'Staubläufer-Karabiner gibt +15% V.A.T.S.-Treffer');
+  assert.ok(carbineMod.critBonus >= 10, 'Staubläufer-Karabiner gibt +10% Krit');
+
+  const plasmaMod = VatsSystem.getPartModifiers({ id: 'unique_reaktor_plasma' }, { key: 'torso', armor: 0.4 }, { id: 'superMutant' });
+  assert.ok(plasmaMod.armorPierce >= 0.45, 'Grüner Zorn kombiniert Energie-AP +25% Durchschlag');
+
+  // Rüstungs-Unikate liefern Katalog-Stats über Game.getStat
+  const baseRadResist = Game.getStat('RAD_RESIST');
+  Game.state.equip.body = { id: 'unique_arroyo_coat', count: 1 };
+  Game.state.equip.head = { id: 'unique_tundra_helm', count: 1 };
+  assert.equal(Game.getStat('END'), 6, 'Mantel des Oasen-Hüters gibt +1 END');
+  assert.equal(Game.getStat('PER'), 8, 'Mantel (+1) + Späher-Helm (+2) geben zusammen +3 PER');
+  assert.ok(Game.getStat('RAD_RESIST') >= baseRadResist + 45, 'Beide Unikate liefern mindestens +45 RAD-Resistenz');
+
+  // Erstkill Geisterstadt-Boss dropt unique_reaktor_plasma genau 1×
+  Game.startGhostCityBoss();
+  Game.state.enemy.hp = 0;
+  Combat.win();
+  assert.equal(Game.state.inventory.filter(i => i.id === 'unique_reaktor_plasma').length, 1);
+  Game.state.lvl = 9;
+  Game.startGhostCityBoss();
+  Game.state.enemy.hp = 0;
+  Combat.win();
+  assert.equal(Game.state.inventory.find(i => i.id === 'unique_reaktor_plasma').count, 1, 'Boss-Unikat dropt nur beim Erstkill');
+
+  // Ersthack Geisterstadt-Terminal dropt unique_tundra_helm genau 1×
+  UI.startMinigame = (_type, onWin) => onWin();
+  Game.runGhostCityTerminal();
+  assert.equal(Game.state.inventory.find(i => i.id === 'unique_tundra_helm')?.count, 1);
+  Game.state.lvl = 10;
+  Game.runGhostCityTerminal();
+  assert.equal(Game.state.inventory.find(i => i.id === 'unique_tundra_helm')?.count, 1, 'Terminal-Unikat dropt nur beim Ersthack');
+
+  // Ehrenbürger-Truhen vergeben alle 3 Stadt-Unikate
+  CityReputation.add(Game.state, 'rusty_springs', 100);
+  CityReputation.add(Game.state, 'new_arroyo', 100);
+  CityReputation.add(Game.state, 'steel_citadel', 100);
+  assert.equal(CityReputation.claimHonorGift(Game.state, 'rusty_springs'), true);
+  assert.equal(CityReputation.claimHonorGift(Game.state, 'new_arroyo'), true);
+  assert.equal(CityReputation.claimHonorGift(Game.state, 'steel_citadel'), true);
+  assert.ok(Game.state.inventory.some(i => i.id === 'unique_rusty_carbine'));
+  assert.ok(Game.state.inventory.some(i => i.id === 'unique_arroyo_coat'));
+  assert.ok(Game.state.inventory.some(i => i.id === 'unique_citadel_fist'));
+
+  // Stahlbrecher (effectHeal) heilt beim Treffer
+  Game.state.equip.weapon = { id: 'unique_citadel_fist', count: 1 };
+  Game.state.hp = 60;
+  Game.state.maxHp = 120;
+  Combat.enemy = { id: 'raider', name: 'Raider', hp: 500, maxHp: 500, dmg: 1 };
+  Combat.bodyParts = [{ key: 'torso', name: 'TORSO', hitMod: 2.0, dmgMod: 1.0, armor: 0 }];
+  Combat.turn = 'player';
+  Combat.ended = false;
+  const origRandom = Math.random;
+  const origEnemyTurn = Combat.enemyTurn;
+  Math.random = () => 0.01; // garantierter Treffer, kein Krit-Problem
+  Combat.enemyTurn = () => {};
+  try {
+    Combat.playerAttack(0);
+  } finally {
+    Math.random = origRandom;
+    Combat.enemyTurn = origEnemyTurn;
+  }
+  assert.ok(Game.state.hp > 60, 'Stahlbrecher heilt Spieler beim Treffer (effectHeal)');
+});
+
 
 
 

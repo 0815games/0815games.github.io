@@ -302,6 +302,41 @@ Object.assign(window.GameData.items, {
         name: "Blendgranate", type: "grenade", cost: 50,
         dmg: 10, grenadeKind: "flash",
         desc: "Taktik-Granate im V.A.T.S.: Blendet (-35% Feind-Treffer) & ermöglicht 100% sichere Flucht."
+    },
+
+    // --- BENANNTE UNIKATE (NAMED UNIQUES) ---
+    unique_reaktor_plasma: {
+        name: "Grüner Zorn ★", type: "weapon", slot: "weapon",
+        baseDmg: 56, usesAmmo: true, ammoType: "ammo_cell", ammoCost: 2, cost: 2100,
+        iconId: "plasma_rifle", isUnique: true, isLegendary: true,
+        uniqueArmorPierce: 0.25, uniqueCritBonus: 12, effectRad: 8,
+        desc: "Unikat-Plasmagewehr des Aufsehers: +25% Rüstungsdurchschlag, +12% Krit & +8 Strahlung."
+    },
+    unique_rusty_carbine: {
+        name: "Staubläufer-Karabiner ★", type: "weapon", slot: "weapon",
+        baseDmg: 36, usesAmmo: true, ammoType: "ammo_308", ammoCost: 1, cost: 550,
+        iconId: "hunting_rifle", isUnique: true, isLegendary: true,
+        uniqueHitBonus: 15, uniqueCritBonus: 10,
+        desc: "Unikat aus Rusty Springs: +15% V.A.T.S.-Treffer & +10% Kritische Treffer."
+    },
+    unique_arroyo_coat: {
+        name: "Mantel des Oasen-Hüters ★", type: "body", slot: "body",
+        def: 11, cost: 980, iconId: "combat_armor", isUnique: true, isLegendary: true,
+        bonus: { RAD_RESIST: 30, END: 1, PER: 1 },
+        desc: "Unikat aus Oase Neu-Arroyo: +11 DEF, +30 RAD-Resistenz, +1 END & +1 PER."
+    },
+    unique_citadel_fist: {
+        name: "Stahlbrecher ★", type: "weapon", slot: "weapon",
+        baseDmg: 42, usesAmmo: false, cost: 1150,
+        iconId: "power_fist", isUnique: true, isLegendary: true,
+        uniqueArmorPierce: 0.35, effectHeal: 4,
+        desc: "Unikat der Stahl-Zitadelle: +35% Panzerbrecher & regeneriert 4 TP pro Treffer."
+    },
+    unique_tundra_helm: {
+        name: "Späher-Helm MK-II ★", type: "head", slot: "head",
+        def: 7, cost: 760, iconId: "helmet_combat", isUnique: true, isLegendary: true,
+        bonus: { PER: 2, RAD_RESIST: 15 },
+        desc: "Unikat-Taktikhelm aus der Geisterstadt: +7 DEF, +2 PER & +15 RAD-Resistenz."
     }
 });
 

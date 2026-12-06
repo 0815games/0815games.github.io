@@ -962,6 +962,78 @@
       dmg: 10,
       grenadeKind: "flash",
       desc: "Taktik-Granate im V.A.T.S.: Blendet (-35% Feind-Treffer) & ermöglicht 100% sichere Flucht."
+    },
+    // --- BENANNTE UNIKATE (NAMED UNIQUES) ---
+    unique_reaktor_plasma: {
+      name: "Grüner Zorn ★",
+      type: "weapon",
+      slot: "weapon",
+      baseDmg: 56,
+      usesAmmo: true,
+      ammoType: "ammo_cell",
+      ammoCost: 2,
+      cost: 2100,
+      iconId: "plasma_rifle",
+      isUnique: true,
+      isLegendary: true,
+      uniqueArmorPierce: 0.25,
+      uniqueCritBonus: 12,
+      effectRad: 8,
+      desc: "Unikat-Plasmagewehr des Aufsehers: +25% Rüstungsdurchschlag, +12% Krit & +8 Strahlung."
+    },
+    unique_rusty_carbine: {
+      name: "Staubläufer-Karabiner ★",
+      type: "weapon",
+      slot: "weapon",
+      baseDmg: 36,
+      usesAmmo: true,
+      ammoType: "ammo_308",
+      ammoCost: 1,
+      cost: 550,
+      iconId: "hunting_rifle",
+      isUnique: true,
+      isLegendary: true,
+      uniqueHitBonus: 15,
+      uniqueCritBonus: 10,
+      desc: "Unikat aus Rusty Springs: +15% V.A.T.S.-Treffer & +10% Kritische Treffer."
+    },
+    unique_arroyo_coat: {
+      name: "Mantel des Oasen-Hüters ★",
+      type: "body",
+      slot: "body",
+      def: 11,
+      cost: 980,
+      iconId: "combat_armor",
+      isUnique: true,
+      isLegendary: true,
+      bonus: { RAD_RESIST: 30, END: 1, PER: 1 },
+      desc: "Unikat aus Oase Neu-Arroyo: +11 DEF, +30 RAD-Resistenz, +1 END & +1 PER."
+    },
+    unique_citadel_fist: {
+      name: "Stahlbrecher ★",
+      type: "weapon",
+      slot: "weapon",
+      baseDmg: 42,
+      usesAmmo: false,
+      cost: 1150,
+      iconId: "power_fist",
+      isUnique: true,
+      isLegendary: true,
+      uniqueArmorPierce: 0.35,
+      effectHeal: 4,
+      desc: "Unikat der Stahl-Zitadelle: +35% Panzerbrecher & regeneriert 4 TP pro Treffer."
+    },
+    unique_tundra_helm: {
+      name: "Späher-Helm MK-II ★",
+      type: "head",
+      slot: "head",
+      def: 7,
+      cost: 760,
+      iconId: "helmet_combat",
+      isUnique: true,
+      isLegendary: true,
+      bonus: { PER: 2, RAD_RESIST: 15 },
+      desc: "Unikat-Taktikhelm aus der Geisterstadt: +7 DEF, +2 PER & +15 RAD-Resistenz."
     }
   });
   if (typeof Game !== "undefined") Game.items = window.GameData.items;
@@ -27778,9 +27850,11 @@
     // Vercel denselben Code benutzen koennen.
     itemBildPfad: function(id7) {
       if (!id7) return null;
+      const def = this.items && this.items[id7] || window.GameData && window.GameData.items && window.GameData.items[id7];
+      const key6 = def && def.iconId ? def.iconId : id7;
       const liste = window.GameData && window.GameData.itemBilder || [];
-      if (!liste.includes(id7)) return null;
-      return `img/items/${id7}.png`;
+      if (!liste.includes(key6)) return null;
+      return `img/items/${key6}.png`;
     },
     getUsedSlots: function() {
       if (!this.state || !this.state.inventory) return 0;
@@ -27886,7 +27960,9 @@
       ["weapon", "body", "head", "legs", "feet", "arms", "back"].forEach((s) => {
         const i = this.state.equip[s];
         if (!i) return;
-        if (i.bonus && i.bonus[key6]) v += i.bonus[key6];
+        const katalog = i.id && this.items && this.items[i.id] ? this.items[i.id] : null;
+        const quelle = i.bonus || !(katalog && katalog.isUnique) ? i : katalog;
+        if (quelle.bonus && quelle.bonus[key6]) v += quelle.bonus[key6];
         if (i.props && i.props.bonus && i.props.bonus[key6]) v += i.props.bonus[key6];
       });
       if (window.ArmorSets && typeof window.ArmorSets.getTotalBonus === "function") {
@@ -29023,6 +29099,8 @@
           if (!this.state._ghostTerminalFirst) {
             this.state._ghostTerminalFirst = true;
             this.safeGiveItem("stealth_boy", 1);
+            this.safeGiveItem("unique_tundra_helm", 1);
+            if (typeof UI !== "undefined" && UI.log) UI.log("🌟 UNIKAT GEFUNDEN: Späher-Helm MK-II ★!", "text-yellow-300 font-bold");
           }
         }
         if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("ghost_action", "terminal", 1);
@@ -32085,7 +32163,7 @@
     },
     getWeaponCategory: function(weaponId) {
       if (!weaponId || weaponId === "fists") return null;
-      if (["laser_pistol", "laser_rifle", "plasma_pistol", "plasma_rifle", "alien_blaster"].includes(weaponId)) {
+      if (["laser_pistol", "laser_rifle", "plasma_pistol", "plasma_rifle", "alien_blaster", "unique_reaktor_plasma"].includes(weaponId)) {
         return "energy";
       }
       const def = typeof Game !== "undefined" && Game.items ? Game.items[weaponId] : null;
@@ -34636,9 +34714,9 @@
       state._cityHonorClaimed[cityId] = true;
       state.caps = (state.caps || 0) + 150;
       const gifts = {
-        rusty_springs: { id: "mod_weighted_grip", count: 1, label: "1× Gewichteter Griff & 150 KK" },
-        new_arroyo: { id: "super_stimpack", count: 2, label: "2× Super-Stimpack & 150 KK" },
-        steel_citadel: { id: "ammo_cell", count: 25, label: "25× Energiezellen & 150 KK" }
+        rusty_springs: { id: "unique_rusty_carbine", count: 1, label: "Staubläufer-Karabiner ★ & 150 KK" },
+        new_arroyo: { id: "unique_arroyo_coat", count: 1, label: "Mantel des Oasen-Hüters ★ & 150 KK" },
+        steel_citadel: { id: "unique_citadel_fist", count: 1, label: "Stahlbrecher ★ & 150 KK" }
       };
       const g = gifts[cityId] || gifts.rusty_springs;
       if (typeof Game !== "undefined" && typeof Game.safeGiveItem === "function") Game.safeGiveItem(g.id, g.count);
@@ -35265,8 +35343,11 @@
         dbItem.usesAmmo || dbItem.ammoType || ["pistol", "rifle", "gun", "shotgun", "smg", "minigun", "blaster", "sniper", "cannon", "revolver", "laser", "plasma"].some((k) => wId.includes(k))
       );
       if (wId === "fists") return { id: wId, archetype: "fists", label: "FÄUSTE", isRanged: false, baseArmorPierce: 0 };
-      if (wId === "hunting_rifle" || wId === "laser_rifle") {
+      if (wId === "hunting_rifle" || wId === "laser_rifle" || wId === "unique_rusty_carbine") {
         return { id: wId, archetype: "sniper", label: "PRÄZISION", isRanged: true, baseArmorPierce: wId === "laser_rifle" ? 0.15 : 0.1 };
+      }
+      if (wId === "unique_reaktor_plasma") {
+        return { id: wId, archetype: "laser", label: "ENERGIE", isRanged: true, baseArmorPierce: 0.2 };
       }
       if (wId === "shotgun" || wId === "combat_shotgun") {
         return { id: wId, archetype: "shotgun", label: "STREUUNG", isRanged: true, baseArmorPierce: 0.05 };
@@ -35318,10 +35399,11 @@
       const isLimb = this.LIMB_KEYS.has(key6);
       const enemyId = this.resolveEnemyId(enemy);
       const isRobot = Boolean(enemyId && this.ROBOT_IDS.has(enemyId));
-      let hitBonus = 0;
+      const wpnDef = typeof Game !== "undefined" && Game.items && weapon && weapon.id ? Game.items[weapon.id] : null;
+      let hitBonus = wpnDef && wpnDef.uniqueHitBonus ? Number(wpnDef.uniqueHitBonus) : 0;
       let dmgMultExtra = 1;
-      let critBonus = Number(part && part.critBonus || 0);
-      let armorPierce = cls.baseArmorPierce || 0;
+      let critBonus = Number(part && part.critBonus || 0) + (wpnDef && wpnDef.uniqueCritBonus ? Number(wpnDef.uniqueCritBonus) : 0);
+      let armorPierce = (cls.baseArmorPierce || 0) + (wpnDef && wpnDef.uniqueArmorPierce ? Number(wpnDef.uniqueArmorPierce) : 0);
       let vsRobotMult = 1;
       let bleedOnHit = false;
       let followUpChance = 0;
@@ -35719,9 +35801,11 @@
           this.log(`🔁 V.A.T.S.-DOPPELSCHUSS! +${bonusShot} Extraschaden`, "text-yellow-300 font-bold");
         }
         this.enemy.hp -= dmg;
-        if (wpn.effectHeal) {
-          Game.state.hp = Math.min(Game.getMaxHp(), Game.state.hp + wpn.effectHeal);
-          this.log(`Vampir: +${wpn.effectHeal} HP`, "text-green-400");
+        const wpnDef = Game.items && wpn && wpn.id ? Game.items[wpn.id] : null;
+        const healOnHit = wpn.effectHeal || wpnDef && wpnDef.effectHeal || 0;
+        if (healOnHit) {
+          Game.state.hp = Math.min(Game.getMaxHp(), Game.state.hp + healOnHit);
+          this.log(`Vampir-Effekt: +${healOnHit} HP`, "text-green-400");
         }
         if (pMod.effectiveArmor >= 0.25) {
           this.log(`Panzerung dämpft Treffer (-${Math.round(pMod.effectiveArmor * 100)}%).`, "text-yellow-500 text-xs");
@@ -36042,6 +36126,11 @@
             if (typeof Game.safeGiveItem === "function") {
               Game.safeGiveItem("nuclear_mat", 2);
               Game.safeGiveItem("fusion_core", 1);
+              if (!Game.state._ghostBossUnique) {
+                Game.state._ghostBossUnique = true;
+                Game.safeGiveItem("unique_reaktor_plasma", 1);
+                this.log("🌟 UNIKAT ERBEUTET: Grüner Zorn ★ (Plasmagewehr)!", "text-yellow-300 font-bold");
+              }
             }
             this.log("☢️ GEISTERSTADT-BOSS BESIEGT! +2× Nukleares Material & +1× Fusionskern!", "text-purple-300 font-bold");
             if (typeof Game.updateQuestProgress === "function") {
@@ -44477,6 +44566,18 @@
     "Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.63",
+      datum: "2026-12-06",
+      title: "3 Städte & Stadtruf, Geisterstadt-Endzone, Begleiter, Rüstungs-Mods, Unikate & Admin-Editor",
+      punkte: [
+        "Drei vollwertige Ödland-Städte mit eigenem Stadtruf-System (`CityReputation`): Neben Rusty Springs (Karawanen-Fundbörse) locken nun Oase Neu-Arroyo (Hydroponik-Ernte & Wasserfilter) und die Stahl-Zitadelle (Stählerner Ring / Best-of-3-Arena & Rüstungs-Schmiede). Steigender Ruf (Bekannter, Verbündeter, Ehrenbürger) senkt Preise, schaltet Gratis-Karawanenreisen frei und vergibt Ehrenbürger-Truhen.",
+        "5 benannte Unikate (Named Uniques) mit eigenen CRT-Icons und Sondereffekten ergänzt: „Grüner Zorn ★“ (Geisterstadt-Boss, +25 % Panzerbrecher & Strahlung), „Späher-Helm MK-II ★“ (Geisterstadt-Terminal), sowie die Ehrenbürger-Unikate „Staubläufer-Karabiner ★“ (Rusty Springs), „Mantel des Oasen-Hüters ★“ (Neu-Arroyo) und „Stahlbrecher ★“ (Stahl-Zitadelle, Lebensraub).",
+        "Geisterstadt (`G`) als verstrahlte Endzone (Lvl 6–10) aktiviert: Mutanten-Patrouillen, Relais-Terminal, Versorgungsdepot, Bosskampf gegen „Der Leuchtende Aufseher“ und eine eigene 5-teilige Missionskette.",
+        "Rüstungs-Modding (`ArmorMods` am Werkbank-Tab `MODDEN`: Bleiauskleidung, Tiefe Taschen, Titan-Verstärkung, Servo-Unterstützung), Taktik-Granaten im V.A.T.S. und 3 Ödland-Begleiter (`Rex`, `ED-E`, `Boone`) mit Loyalitätsstufen, Kampf-Folgeangriffen und Extra-Slots.",
+        "Header-UI (Variante B) modernisiert (schlanke XP-Leiste ganz oben, ruhiger Info-Bereich, abgetrennter segmentierter TP-/RAD-Monitor) und das Admin-Panel (`admin.html`) direkt an `GameData`, `WorldGen`, `WeaponMods` und `ArmorMods` angebunden (inkl. `MOD/EDIT`-Waffen-/Rüstungs-Editor, direktem Ausrüsten sowie Begleiter-, Stadtruf- und Quest-Steuerung)."
+      ]
+    },
     {
       version: "14.0.62",
       datum: "2026-11-24",

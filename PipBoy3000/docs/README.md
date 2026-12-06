@@ -1,4 +1,4 @@
-# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.62)
+# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.63)
 **Herausgeber:** Vault-Tec Publikationen (Post-War Edition) · **Status:** Genehmigt für Vault-101-Bewohner
 
 Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 2.0, Waffen-Modding, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
@@ -32,11 +32,12 @@ Triffst du auf einen Gegner (Zufallsbegegnung oder rotes `M` im Dungeon), starte
 
 ---
 
-## 🔧 4. Waffen-Modding, Synergien & Werkbank
-An der Werkbank in **Rusty Springs** findest du drei Reiter: **`HERSTELLEN`**, **`MODDEN`** und **`ZERLEGEN`**.
-- **3 Mod-Slots pro Waffe:** Verbaut werden können Optik (`mod_scope`), Lauf/Klinge/Griff (`mod_heavy_barrel`, `mod_serrated_blade`, `mod_weighted_grip`) und Magazin/Verschluss/Spule (`mod_ext_mag`, `mod_receiver_hardened`, `mod_overcharge_coil`).
-- **V.A.T.S.-Mod-Fähigkeiten:** Mods verleihen echte taktische Effekte wie **AP-Durchschlag** (durchschlägt Körperteil-Panzerung), **EMP-Überladung** (+30 % Roboter-DMG), **Blutung**, **Doppelschuss** (25 % Bonus-Schuss) oder **Krüppel-Schlag**.
-- **Mod-Set-Synergie:** Sobald mindestens **2 Mods** verbaut sind, greift der Bonus **`ABGESTIMMT (2/3)`** (+5 % DMG, +5 % Treffer); bei **3 Mods** **`MEISTERWERK (3/3)`** (+10 % DMG, +5 % Treffer).
+## 🔧 4. Waffen- & Rüstungs-Modding, Unikate & Werkbank
+An der Werkbank in **Rusty Springs** (und in der Stahl-Zitadelle) findest du drei Reiter: **`HERSTELLEN`**, **`MODDEN`** und **`ZERLEGEN`**.
+- **3 Mod-Slots pro Waffe / 2 Slots pro Rüstung:** Waffen nutzen Optik, Lauf/Klinge/Griff und Magazin/Verschluss/Spule; Rüstungen & Rucksäcke nutzen Futter (`armor_mod_lead`), Taschen (`armor_mod_pockets`), Panzerung (`armor_mod_titanium`) und Servo-Unterstützung (`armor_mod_servo`).
+- **V.A.T.S.-Mod-Fähigkeiten & Taktik-Granaten:** Mods verleihen echte taktische Effekte wie **AP-Durchschlag**, **EMP-Überladung** (+30 % Roboter-DMG), **Blutung**, **Doppelschuss** oder **Krüppel-Schlag**. Taktik-Granaten (Splitter-, EMP- und Blendgranate) lassen sich direkt im V.A.T.S. werfen.
+- **Mod-Set-Synergie:** Ab **2 Waffen-Mods** greift **`ABGESTIMMT (2/3)`** (+5 % DMG, +5 % Treffer), ab **3 Mods** **`MEISTERWERK (3/3)`** (+10 % DMG, +5 % Treffer).
+- **Benannte Unikate (`★`):** Besondere Funde wie *Grüner Zorn ★*, *Späher-Helm MK-II ★* (Geisterstadt) sowie die Ehrenbürger-Unikate *Staubläufer-Karabiner ★*, *Mantel des Oasen-Hüters ★* und *Stahlbrecher ★* besitzen einzigartige Effekte und lassen sich ebenfalls modden.
 - **Ausbau & Zerlegung:** Verbaute Mods lassen sich verlustfrei **`AUSBAUEN`** und wiederverwenden; überzählige Mods können im Tab `MODDEN` zu `Schrauben`, `Federn` und `Schaltkreisen` **`ZERLEGT`** werden.
 
 ---
@@ -50,11 +51,14 @@ An der Werkbank in **Rusty Springs** findest du drei Reiter: **`HERSTELLEN`**, *
 
 ---
 
-## 🏙️ 6. Rusty Springs & Fahrende Karawanen (`N`)
-Die Lage von **Rusty Springs** wird pro Welt neu generiert (über Quest-Kompass und `ORTE` auffindbar):
-- **Doc's Klinik:** Vollständige Heilung von TP und Entfernung aller RADS für 25 KK.
-- **Handelsposten:** Kauf von 10er-Munitionspaketen, Heilmitteln, Bauplänen und Rüstung; Verkauf von Schrott (beeinflusst durch **CHA**).
-- **Wasteland Gamble:** Glücksspiel mit 3 Würfeln (beeinflusst durch **LUC**) mit Chance auf Kronkorken, Stimpacks und legendäre Waffen.
+## 🏙️ 6. Die 3 Ödland-Städte, Stadtruf, Geisterstadt (`G`) & Begleiter
+Die Positionen aller Orte werden pro Welt neu gewürfelt (über Quest-Kompass und `ORTE` auffindbar):
+- **Rusty Springs (`C`):** Doc's Klinik, Handelsposten, Waffen-/Rüstungs-Werkbank, **Wasteland Gamble**, **Schwarzes Brett** und **Karawanen-Fundbörse**.
+- **Oase Neu-Arroyo (`O`):** Hydroponik-Ernte (sauberes Essen/Wasser), Heiler und Wasserfilter.
+- **Stahl-Zitadelle (`Z`):** **Stählerner Ring** (Best-of-3-Kampfarena mit Prämien), Rüstungs-Schmiede und Munitionslager.
+- **Stadtruf & Karawanen-Tor:** Aufträge, Spenden und Kopfgelder steigern deinen Ruf je Stadt (`FREMDER` → `BEKANNTER` → `VERBÜNDETER` → `EHRENBÜRGER`) mit Preisnachlässen, kostenloser Karawanen-Schnellreise und einer einmaligen **Ehrenbürger-Unikat-Truhe**.
+- **Geisterstadt (`G`, Lvl 6–10):** Verstrahlte Sperrzone mit Mutanten-Patrouillen, hackbarem Relais-Terminal, Versorgungsdepot, Bosskampf gegen **„Der Leuchtende Aufseher“** und eigener 5-teiliger Questkette.
+- **Ödland-Begleiter:** Rekrutiere **Rex** (Fährtenleser & Kampfhund), **ED-E** (Sensor-Drohne) und **Boone** (Scharfschütze) für extra Inventar-Slots, RAD-Wolken-Warnungen, Kampf-Folgeangriffe und Loyalitäts-Perks.
 - **Fahrender Karawanen-Händler (`N`):** Triffst du Händler entlang von Straßen im Ödland, bieten sie seltene **Waffen-Mods**, **+40 % Schrottankauf**, **Feldjustierung (45 KK)**, **Truhen-Kurier (25 KK)** und **Späher-Karten (40 KK)**.
 
 ---

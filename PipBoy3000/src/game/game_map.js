@@ -485,6 +485,8 @@ Object.assign(Game, {
                 if (!this.state._ghostTerminalFirst) {
                     this.state._ghostTerminalFirst = true;
                     this.safeGiveItem('stealth_boy', 1);
+                    this.safeGiveItem('unique_tundra_helm', 1);
+                    if (typeof UI !== 'undefined' && UI.log) UI.log('🌟 UNIKAT GEFUNDEN: Späher-Helm MK-II ★!', 'text-yellow-300 font-bold');
                 }
             }
             if (typeof this.updateQuestProgress === 'function') this.updateQuestProgress('ghost_action', 'terminal', 1);

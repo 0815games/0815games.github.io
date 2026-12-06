@@ -8,7 +8,7 @@ window.WeaponMods = {
     },
     getWeaponCategory: function(weaponId) {
         if (!weaponId || weaponId === 'fists') return null;
-        if (['laser_pistol', 'laser_rifle', 'plasma_pistol', 'plasma_rifle', 'alien_blaster'].includes(weaponId)) {
+        if (['laser_pistol', 'laser_rifle', 'plasma_pistol', 'plasma_rifle', 'alien_blaster', 'unique_reaktor_plasma'].includes(weaponId)) {
             return 'energy';
         }
         const def = (typeof Game !== 'undefined' && Game.items) ? Game.items[weaponId] : null;
