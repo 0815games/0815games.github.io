@@ -684,21 +684,27 @@ test('12. Gebietsabhängiges Gegner-Scaling, Gefahrenanzeige & ausführliches St
   }
 });
 
-test('13. Header Vorschlag A (XP oben, Full-Bleed TP/RAD) & Geisterstadt mit Mutanten, Boss & Missionen', () => {
+test('13. Header Vorschlag B (XP oben, sauberer 2-Zeilen-Segment-Monitor), Admin-Panel-Abgleich & Geisterstadt', () => {
   const { window, Game, UI } = setupGame({ lvl: 6, hp: 90, maxHp: 120, rads: 20, caps: 150 });
   const { WorldGen, Combat } = window;
   Game.renderStaticMap = () => {};
   WorldGen.setSeed(246810);
 
-  // Header Vorschlag A: XP-Balken liegt in index.html vor .hud-leiste, TP-Balken im Vollbild-Hintergrund
+  // Header Vorschlag B: XP-Balken ganz oben vor .hud-leiste, .hud-leben hat Segment-Overlay
   const indexHtml = readFileSync(join(ROOT, 'index.html'), 'utf8');
   const indexDom = new JSDOM(indexHtml);
   const header = indexDom.window.document.getElementById('game-header');
   assert.ok(header, 'Header vorhanden');
   const firstChild = header.firstElementChild;
   assert.ok(firstChild && firstChild.classList.contains('hud-xp'), 'XP-Balken steht ganz oben im Header');
-  assert.ok(header.querySelector('.hud-tp-bg #bar-hp'), 'Vollflächiger TP-Balken im Header-Hintergrund');
-  assert.ok(header.querySelector('.hud-tp-bg .hud-tp-segments'), 'Segment-Overlay vorhanden');
+  assert.ok(header.querySelector('.hud-leben #bar-hp'), 'TP-Balken liegt in .hud-leben');
+  assert.ok(header.querySelector('.hud-leben .hud-tp-segments'), 'Segment-Overlay in .hud-leben vorhanden');
+
+  // Admin-Bundle enthält alle aktuellen Daten, Mods, Stadt-Ruf, Lager & 50x50-Teleport
+  const adminJs = readFileSync(join(ROOT, 'admin.js'), 'utf8');
+  assert.ok(adminJs.includes('mod_heavy_barrel') && adminJs.includes('armor_mod_lead'), 'Admin-Items enthalten neue Waffen-/Rüstungs-Mods');
+  assert.ok(adminJs.includes('q_ghost_overseer') && adminJs.includes('superMutant'), 'Admin-Bundle enthält Geisterstadt-Quests & Monster');
+  assert.ok(adminJs.includes('cityRep/') && adminJs.includes('world-quick-warps'), 'Admin-Panel unterstützt Stadt-Ruf & Schnell-Teleport');
 
   // Geisterstadt-Karte besitzt Truhen (X), Strahlungs-Hotspots (r) & Zentrum (G)
   const ghostLoc = WorldGen.locations.ghostTown;

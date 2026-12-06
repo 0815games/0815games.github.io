@@ -901,6 +901,999 @@
     if (def && typeof def === "object" && !def.id) def.id = k;
   });
 
+  // src/data/data_monsters.js
+  if (typeof window.GameData === "undefined") window.GameData = {};
+  window.GameData.monsters = Object.assign(window.GameData.monsters || {}, {
+    // Lvl 1 - Farmbar für das Rucksack-Gestell
+    radRoach: {
+      name: "Rad-Kakerlake",
+      hp: 15,
+      dmg: 3,
+      xp: [10, 20],
+      loot: 2,
+      minLvl: 1,
+      drops: [
+        { id: "junk_metal", c: 0.6 },
+        // Häufiger Schrott
+        { id: "screws", c: 0.3 },
+        // NEU: Schrauben (30% Chance)
+        { id: "meat_roach", c: 0.4 }
+      ]
+    },
+    moleRat: {
+      name: "Maulwurfsratte",
+      hp: 25,
+      dmg: 5,
+      xp: [15, 30],
+      loot: 5,
+      minLvl: 1,
+      drops: [
+        { id: "meat_mole", c: 0.5 },
+        { id: "leather", c: 0.3 },
+        // Leder für das nächste Upgrade
+        { id: "junk_metal", c: 0.4 },
+        { id: "screws", c: 0.2 }
+        // NEU: Schrauben (20% Chance)
+      ]
+    },
+    // Lvl 2+
+    wildDog: {
+      name: "Wilder Hund",
+      hp: 35,
+      dmg: 8,
+      xp: [25, 40],
+      loot: 0,
+      minLvl: 2,
+      drops: [
+        { id: "meat_dog", c: 0.6 },
+        { id: "leather", c: 0.5 },
+        { id: "bone", c: 0.4 }
+        // Knochen (falls wir das Item haben/hinzufügen)
+      ]
+    },
+    // Humanoid - Droppt Waffen zum Zerlegen (Hauptquelle für Schrauben im Mid-Game)
+    raider: {
+      name: "Raider",
+      hp: 60,
+      dmg: 12,
+      xp: [50, 80],
+      loot: 15,
+      minLvl: 2,
+      drops: [
+        { id: "ammo", c: 0.6 },
+        { id: "stimpack", c: 0.2 },
+        { id: "knife", c: 0.2 },
+        { id: "pipe_pistol", c: 0.3 },
+        // Waffe -> Zerlegen -> Schrauben
+        { id: "junk_metal", c: 0.5 },
+        { id: "cloth", c: 0.3 },
+        { id: "clipboard", c: 0.35 }
+      ]
+    },
+    // Mid/High Level
+    bloatfly: {
+      name: "Blähfliege",
+      hp: 20,
+      dmg: 15,
+      xp: [20, 35],
+      loot: 0,
+      minLvl: 2,
+      drops: [{ id: "meat_fly", c: 0.6 }, { id: "acid", c: 0.3 }]
+    },
+    ghoul: {
+      name: "Wilder Ghul",
+      hp: 80,
+      dmg: 18,
+      xp: [60, 90],
+      loot: 5,
+      minLvl: 3,
+      drops: [{ id: "radaway", c: 0.15 }, { id: "junk_metal", c: 0.4 }, { id: "cloth", c: 0.5 }]
+    },
+    mirelurk: {
+      name: "Mirelurk",
+      hp: 95,
+      dmg: 20,
+      xp: [75, 115],
+      loot: 8,
+      minLvl: 4,
+      drops: [{ id: "meat_lurk", c: 0.8 }, { id: "junk_metal", c: 0.4 }, { id: "adhesive", c: 0.25 }]
+    },
+    radScorpion: {
+      name: "Rad-Skorpion",
+      hp: 120,
+      dmg: 25,
+      xp: [100, 150],
+      loot: 0,
+      minLvl: 4,
+      drops: [{ id: "meat_scorp", c: 0.8 }, { id: "poison_gland", c: 0.5 }]
+    },
+    yaoGuai: {
+      name: "Yao Guai",
+      hp: 180,
+      dmg: 32,
+      xp: [160, 240],
+      loot: 15,
+      minLvl: 6,
+      drops: [{ id: "meat_yao", c: 0.9 }, { id: "hide_yao", c: 0.8 }, { id: "bone", c: 0.6 }]
+    },
+    superMutant: {
+      name: "Supermutant",
+      hp: 200,
+      dmg: 30,
+      xp: [150, 250],
+      loot: 30,
+      minLvl: 5,
+      drops: [{ id: "pipe_rifle", c: 0.4 }, { id: "ammo", c: 0.8 }, { id: "gunpowder", c: 0.5 }, { id: "caps", c: 1 }]
+    },
+    deathclaw: {
+      name: "Todeskralle",
+      hp: 500,
+      dmg: 80,
+      xp: [500, 800],
+      loot: 50,
+      minLvl: 10,
+      drops: [{ id: "deathclaw_hand", c: 1 }, { id: "leather", c: 1 }, { id: "titanium", c: 0.5 }]
+    },
+    gecko: {
+      name: "Feuergecko",
+      hp: 42,
+      dmg: 11,
+      xp: [30, 50],
+      loot: 4,
+      minLvl: 2,
+      drops: [{ id: "leather", c: 0.6 }, { id: "oil", c: 0.35 }, { id: "acid", c: 0.25 }]
+    },
+    protectron: {
+      name: "Protectron",
+      hp: 110,
+      dmg: 18,
+      xp: [90, 140],
+      loot: 20,
+      minLvl: 4,
+      drops: [{ id: "circuit", c: 0.55 }, { id: "gears", c: 0.6 }, { id: "screws", c: 0.6 }, { id: "ammo_cell", c: 0.45 }]
+    },
+    cazador: {
+      name: "Cazador",
+      hp: 78,
+      dmg: 28,
+      xp: [95, 145],
+      loot: 5,
+      minLvl: 5,
+      drops: [{ id: "poison_gland", c: 0.65 }, { id: "acid", c: 0.4 }, { id: "meat_fly", c: 0.5 }]
+    },
+    nightstalker: {
+      name: "Nachtpirscher",
+      hp: 135,
+      dmg: 28,
+      xp: [140, 210],
+      loot: 8,
+      minLvl: 6,
+      drops: [{ id: "hide_yao", c: 0.5 }, { id: "leather", c: 0.7 }, { id: "poison_gland", c: 0.4 }]
+    },
+    gulper: {
+      name: "Schlinger",
+      hp: 160,
+      dmg: 26,
+      xp: [145, 210],
+      loot: 12,
+      minLvl: 6,
+      drops: [{ id: "meat_lurk", c: 0.75 }, { id: "acid", c: 0.55 }, { id: "adhesive", c: 0.45 }]
+    },
+    centaur: {
+      name: "Zentaur",
+      hp: 175,
+      dmg: 32,
+      xp: [170, 250],
+      loot: 15,
+      minLvl: 7,
+      drops: [{ id: "nuclear_mat", c: 0.45 }, { id: "acid", c: 0.5 }, { id: "radaway", c: 0.25 }]
+    },
+    gunner: {
+      name: "Ödland-Söldner",
+      hp: 165,
+      dmg: 34,
+      xp: [180, 260],
+      loot: 35,
+      minLvl: 7,
+      drops: [{ id: "ammo_308", c: 0.65 }, { id: "ammo_10mm", c: 0.55 }, { id: "springs", c: 0.45 }, { id: "gunpowder", c: 0.45 }, { id: "clipboard", c: 0.3 }]
+    },
+    sentryBot: {
+      name: "Wachbot",
+      hp: 340,
+      dmg: 52,
+      xp: [360, 520],
+      loot: 45,
+      minLvl: 9,
+      drops: [{ id: "fusion_core", c: 0.45 }, { id: "circuit", c: 0.8 }, { id: "titanium", c: 0.55 }, { id: "ammo_micro", c: 0.6 }]
+    }
+  });
+  if (typeof Game !== "undefined") Game.monsters = window.GameData.monsters;
+
+  // src/game/game_world_gen.js
+  var WorldGen = window.WorldGen = {
+    _seed: 12345,
+    locations: { vault: { x: 4, y: 4 }, city: { x: 7, y: 7 }, ghostTown: { x: 2, y: 8 }, oasis: { x: 2, y: 3 }, citadel: { x: 8, y: 2 } },
+    sectorRoads: {},
+    // Separate mutable generator state for a speculative map. The methods are
+    // shared but all data are copied; the running world's RNG, locations and
+    // roads must not change when a multiplayer target is prepared.
+    createIsolated: function() {
+      const isolated = {};
+      for (const [key, value] of Object.entries(this)) {
+        isolated[key] = typeof value === "function" ? value : JSON.parse(JSON.stringify(value));
+      }
+      return isolated;
+    },
+    setSeed: function(val) {
+      this._seed = val % 2147483647;
+      if (this._seed <= 0) this._seed += 2147483646;
+      this.calculateLocations();
+    },
+    rand: function() {
+      this._seed = this._seed * 16807 % 2147483647;
+      return (this._seed - 1) / 2147483646;
+    },
+    calculateLocations: function() {
+      let tempSeed = this._seed;
+      const pseudoRand = () => {
+        tempSeed = tempSeed * 16807 % 2147483647;
+        return (tempSeed - 1) / 2147483646;
+      };
+      this.locations.vault = { x: Math.floor(pseudoRand() * 8) + 1, y: Math.floor(pseudoRand() * 8) + 1 };
+      do {
+        this.locations.city = { x: Math.floor(pseudoRand() * 8) + 1, y: Math.floor(pseudoRand() * 8) + 1 };
+      } while (this.locations.city.x === this.locations.vault.x && this.locations.city.y === this.locations.vault.y);
+      do {
+        this.locations.ghostTown = { x: Math.floor(pseudoRand() * 8) + 1, y: Math.floor(pseudoRand() * 8) + 1 };
+      } while (this.locations.ghostTown.x === this.locations.vault.x && this.locations.ghostTown.y === this.locations.vault.y || this.locations.ghostTown.x === this.locations.city.x && this.locations.ghostTown.y === this.locations.city.y);
+      this.sectorRoads = {};
+      this.generateGlobalPath(this.locations.vault, this.locations.city, pseudoRand);
+      this.generateGlobalPath(this.locations.city, this.locations.ghostTown, pseudoRand);
+      for (let i = 0; i < 1; i++) {
+        const start = { x: Math.floor(pseudoRand() * 10), y: Math.floor(pseudoRand() * 10) };
+        const end = { x: Math.floor(pseudoRand() * 10), y: Math.floor(pseudoRand() * 10) };
+        this.generateGlobalPath(start, end, pseudoRand);
+      }
+      const isTaken = (x, y, list) => list.some((l) => l && l.x === x && l.y === y);
+      const taken = [this.locations.vault, this.locations.city, this.locations.ghostTown];
+      let guard = 0;
+      do {
+        this.locations.oasis = { x: Math.floor(pseudoRand() * 8) + 1, y: Math.floor(pseudoRand() * 8) + 1 };
+        guard++;
+      } while (isTaken(this.locations.oasis.x, this.locations.oasis.y, taken) && guard < 100);
+      taken.push(this.locations.oasis);
+      guard = 0;
+      do {
+        this.locations.citadel = { x: Math.floor(pseudoRand() * 8) + 1, y: Math.floor(pseudoRand() * 8) + 1 };
+        guard++;
+      } while (isTaken(this.locations.citadel.x, this.locations.citadel.y, taken) && guard < 100);
+      this.generateGlobalPath(this.locations.city, this.locations.oasis, pseudoRand);
+      this.generateGlobalPath(this.locations.city, this.locations.citadel, pseudoRand);
+    },
+    generateGlobalPath: function(start, end, rng) {
+      let curr = { x: start.x, y: start.y };
+      const target = { x: end.x, y: end.y };
+      let steps = 0;
+      while ((curr.x !== target.x || curr.y !== target.y) && steps < 30) {
+        let next = { x: curr.x, y: curr.y };
+        if (curr.x !== target.x && (curr.y === target.y || rng() > 0.5)) {
+          next.x += target.x > curr.x ? 1 : -1;
+        } else {
+          next.y += target.y > curr.y ? 1 : -1;
+        }
+        this.addRoadSegment(curr, next);
+        curr = next;
+        steps++;
+      }
+    },
+    addRoadSegment: function(s1, s2) {
+      let dirFromS1 = "";
+      if (s2.y < s1.y) dirFromS1 = "N";
+      if (s2.y > s1.y) dirFromS1 = "S";
+      if (s2.x > s1.x) dirFromS1 = "E";
+      if (s2.x < s1.x) dirFromS1 = "W";
+      const s1Key = `${s1.x},${s1.y}`;
+      const s2Key = `${s2.x},${s2.y}`;
+      if (!this.sectorRoads[s1Key]) this.sectorRoads[s1Key] = [];
+      if (!this.sectorRoads[s1Key].includes(dirFromS1)) this.sectorRoads[s1Key].push(dirFromS1);
+      let dirFromS2 = "";
+      if (dirFromS1 === "N") dirFromS2 = "S";
+      if (dirFromS1 === "S") dirFromS2 = "N";
+      if (dirFromS1 === "E") dirFromS2 = "W";
+      if (dirFromS1 === "W") dirFromS2 = "E";
+      if (!this.sectorRoads[s2Key]) this.sectorRoads[s2Key] = [];
+      if (!this.sectorRoads[s2Key].includes(dirFromS2)) this.sectorRoads[s2Key].push(dirFromS2);
+    },
+    getStartSector: function() {
+      return this.locations.vault;
+    },
+    noise: function(nx, ny) {
+      const val = Math.sin(nx * 12.9898 + ny * 78.233) * 43758.5453;
+      return val - Math.floor(val);
+    },
+    smoothNoise: function(x, y, seed) {
+      const corners = (this.noise(x - 1 + seed, y - 1 + seed) + this.noise(x + 1 + seed, y - 1 + seed) + this.noise(x - 1 + seed, y + 1 + seed) + this.noise(x + 1 + seed, y + 1 + seed)) / 16;
+      const sides = (this.noise(x - 1 + seed, y + seed) + this.noise(x + 1 + seed, y + seed) + this.noise(x + seed, y - 1 + seed) + this.noise(x + seed, y + 1 + seed)) / 8;
+      const center = this.noise(x + seed, y + seed) / 4;
+      return Math.abs(corners + sides + center);
+    },
+    isGlobalRiver: function(gx, gy) {
+      const riverWidth = 2.5;
+      let r1 = 100 + Math.sin(gy * 0.02) * 40;
+      if (Math.abs(gx - r1) < riverWidth) return true;
+      let r2 = 380 + Math.sin(gy * 0.03 + 2) * 30;
+      if (Math.abs(gx - r2) < riverWidth) return true;
+      let r3 = 400 + Math.cos(gx * 0.015) * 50;
+      if (Math.abs(gy - r3) < riverWidth + 1) return true;
+      let r4 = gx + Math.sin(gx * 0.02) * 40;
+      if (Math.abs(gy - r4) < riverWidth) return true;
+      return false;
+    },
+    getSectorBiome: function(sx, sy) {
+      if (this.locations) {
+        if (this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y || this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y || this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) {
+          return "city";
+        }
+      }
+      const gx = sx * 50 + 25;
+      const gy = sy * 50 + 25;
+      const moisture = this.smoothNoise(gx * 3e-3, gy * 3e-3, this._seed + 200);
+      const heat = this.smoothNoise(gx * 3e-3 + 100, gy * 3e-3 + 100, 888);
+      const urban = this.smoothNoise(gx * 4e-3 + 300, gy * 4e-3 + 300, this._seed + 300);
+      if (urban > 0.78 && heat < 0.7) return "city";
+      if (moisture > 0.6 && heat < 0.5) return "forest";
+      if (moisture > 0.65 && heat > 0.62) return "jungle";
+      if (moisture > 0.65 && heat > 0.5) return "swamp";
+      if (heat > 0.7 && moisture < 0.4) return "desert";
+      if (this.smoothNoise(gx * 5e-3, gy * 5e-3, this._seed + 100) > 0.75) return "mountain";
+      return "wasteland";
+    },
+    getSectorDanger: function(sx, sy) {
+      const vx = this.locations && this.locations.vault ? Number(this.locations.vault.x) : 4;
+      const vy = this.locations && this.locations.vault ? Number(this.locations.vault.y) : 4;
+      const dist = Math.abs((Number(sx) || 0) - vx) + Math.abs((Number(sy) || 0) - vy);
+      if (this.locations) {
+        if (this.locations.ghostTown && sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) {
+          return { minLvl: 6, maxLvl: 10, tier: "EXTREM", shortLabel: "LVL 6-10", label: "EXTREM (LVL 6–10)", color: "#ef4444", textClass: "text-red-400" };
+        }
+        if (this.locations.vault && sx === this.locations.vault.x && sy === this.locations.vault.y || this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y || this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y) {
+          return { minLvl: 1, maxLvl: 2, tier: "SICHER", shortLabel: "LVL 1-2", label: "SICHER (LVL 1–2)", color: "#39ff14", textClass: "text-[#39ff14]" };
+        }
+        if (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) {
+          return { minLvl: 1, maxLvl: 3, tier: "SICHER", shortLabel: "LVL 1-3", label: "BEFESTIGT (LVL 1–3)", color: "#39ff14", textClass: "text-[#39ff14]" };
+        }
+      }
+      const biome = this.getSectorBiome(sx, sy);
+      let score = dist;
+      if (biome === "desert") score += 2;
+      else if (biome === "swamp" || biome === "mountain" || biome === "city" || biome === "jungle") score += 1;
+      if (score <= 2) {
+        return { minLvl: 1, maxLvl: 2, tier: "NIEDRIG", shortLabel: "LVL 1-2", label: "NIEDRIG (LVL 1–2)", color: "#39ff14", textClass: "text-[#39ff14]" };
+      }
+      if (score <= 4) {
+        return { minLvl: 2, maxLvl: 4, tier: "MITTEL", shortLabel: "LVL 2-4", label: "MITTEL (LVL 2–4)", color: "#facc15", textClass: "text-yellow-300" };
+      }
+      if (score <= 6) {
+        return { minLvl: 4, maxLvl: 6, tier: "HOCH", shortLabel: "LVL 4-6", label: "HOCH (LVL 4–6)", color: "#fb923c", textClass: "text-orange-400" };
+      }
+      return { minLvl: 6, maxLvl: 10, tier: "EXTREM", shortLabel: "LVL 6-10", label: "EXTREM (LVL 6–10)", color: "#ef4444", textClass: "text-red-400" };
+    },
+    createSector: function(width, height, sx, sy) {
+      let map2 = Array(height).fill().map(() => Array(width).fill("."));
+      const worldSeed = this._seed;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          let gx = sx * width + x;
+          let gy = sy * height + y;
+          let moisture = this.smoothNoise(gx * 3e-3, gy * 3e-3, worldSeed + 200);
+          let heat = this.smoothNoise(gx * 3e-3 + 500, gy * 3e-3 + 500, worldSeed + 500);
+          let elevation = this.smoothNoise(gx * 6e-3, gy * 6e-3, worldSeed + 100);
+          let isRiver = this.isGlobalRiver(gx, gy);
+          let ground = ".";
+          let treeThresh = 0.15;
+          if (heat > 0.7 && moisture < 0.4) {
+            ground = "_";
+            treeThresh = 0.02;
+          } else if (moisture > 0.65 && heat > 0.5) {
+            ground = ";";
+            treeThresh = 0.35;
+          } else if (moisture > 0.6 && heat < 0.5) {
+            ground = '"';
+            treeThresh = 0.55;
+          }
+          if (ground === "." || ground === "_") {
+            if (this.rand() > 0.92) ground = ",";
+          }
+          let detail = this.smoothNoise(gx * 0.15, gy * 0.15, worldSeed + 300);
+          map2[y][x] = ground;
+          if (isRiver) map2[y][x] = "~";
+          else if (elevation > 0.94) map2[y][x] = "Y";
+          else if (elevation > 0.85) map2[y][x] = "^";
+          else if (detail < treeThresh) map2[y][x] = "t";
+          if (x < 2 || x > width - 3 || y < 2 || y > height - 3) {
+            if (["^", "Y", "t", "#"].includes(map2[y][x])) map2[y][x] = ground;
+          }
+        }
+      }
+      for (let y = 3; y < height - 3; y += 5) {
+        for (let x = 3; x < width - 3; x += 5) {
+          let gx = sx * width + x;
+          let gy = sy * height + y;
+          let ruinVal = this.smoothNoise(gx * 0.04, gy * 0.04, worldSeed + 800);
+          if (ruinVal > 0.82) this.placeHouseRuin(map2, x, y);
+        }
+      }
+      if (sx === this.locations.vault.x && sy === this.locations.vault.y) {
+        this.placePOI(map2, 25, 21, "V", 4);
+        for (let py = 22; py <= 25; py++) map2[py][25] = "=";
+      }
+      if (sx === this.locations.city.x && sy === this.locations.city.y) {
+        this.placePOI(map2, 25, 21, "C", 6);
+        for (let py = 22; py <= 25; py++) map2[py][25] = "=";
+        for (let i = 0; i < 15; i++) {
+          let rx = 15 + Math.floor(this.rand() * 20);
+          let ry = 15 + Math.floor(this.rand() * 20);
+          if (map2[ry][rx] === ".") this.placeHouseRuin(map2, rx, ry);
+        }
+      }
+      if (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y) {
+        this.placePOI(map2, 25, 21, "O", 7);
+        for (let dy = -6; dy <= 6; dy++) {
+          for (let dx = -6; dx <= 6; dx++) {
+            const ny = 21 + dy, nx = 25 + dx;
+            if (ny < 0 || ny >= height || nx < 0 || nx >= width) continue;
+            if (dx === 0 && dy === 0) continue;
+            if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) map2[ny][nx] = '"';
+            if (Math.abs(dx) === 5 && Math.abs(dy) <= 2) map2[ny][nx] = "~";
+            if (Math.abs(dx) === 4 && Math.abs(dy) === 4) map2[ny][nx] = "t";
+          }
+        }
+        for (let py = 22; py <= 25; py++) map2[py][25] = "=";
+      }
+      if (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) {
+        this.placePOI(map2, 25, 21, "Z", 8);
+        for (let dy = -6; dy <= 6; dy++) {
+          for (let dx = -6; dx <= 6; dx++) {
+            const ny = 21 + dy, nx = 25 + dx;
+            if (ny < 0 || ny >= height || nx < 0 || nx >= width) continue;
+            if (dx === 0 && dy === 0) continue;
+            const border = Math.abs(dx) === 6 || Math.abs(dy) === 6;
+            if (border) {
+              if (!(dy === 6 && Math.abs(dx) <= 1)) map2[ny][nx] = "#";
+            } else if (Math.abs(dx) <= 2 || Math.abs(dy) <= 2) {
+              map2[ny][nx] = "=";
+            }
+          }
+        }
+        for (let py = 22; py <= 27; py++) map2[py][25] = "=";
+      }
+      if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) {
+        this.placeGhostTown(map2, width, height);
+      }
+      let sectorRNG = (sx * 17 + sy * 23 + this._seed) % 100;
+      if (!["V", "C", "G", "O", "Z"].includes(map2[21][25]) && sectorRNG < 18) {
+        let type = "S";
+        if (sectorRNG < 4) type = "H";
+        else if (sectorRNG < 8) type = "S";
+        else if (sectorRNG < 11) type = "A";
+        else if (sectorRNG < 15) type = "R";
+        else type = "K";
+        let dx = 10 + sectorRNG * 3 % 30;
+        let dy = 10 + sectorRNG * 7 % 30;
+        this.placePOI(map2, dx, dy, type, 3);
+        this.buildRoad(map2, this.getRandomEdgePoint(width, height), { x: dx, y: dy });
+      }
+      const connections = this.sectorRoads[`${sx},${sy}`] || [];
+      let gates = [];
+      connections.forEach((dir) => {
+        let seed = 0;
+        let gate = { x: 25, y: 25 };
+        if (dir === "N") {
+          seed = sx * 1e3 + sy;
+          gate = { x: Math.floor(this.seededRand(seed) * (width - 4)) + 2, y: 0 };
+        }
+        if (dir === "S") {
+          seed = sx * 1e3 + (sy + 1);
+          gate = { x: Math.floor(this.seededRand(seed) * (width - 4)) + 2, y: height - 1 };
+        }
+        if (dir === "W") {
+          seed = sx * 1e3 + sy + 5e3;
+          gate = { x: 0, y: Math.floor(this.seededRand(seed) * (height - 4)) + 2 };
+        }
+        if (dir === "E") {
+          seed = (sx + 1) * 1e3 + sy + 5e3;
+          gate = { x: width - 1, y: Math.floor(this.seededRand(seed) * (height - 4)) + 2 };
+        }
+        gates.push(gate);
+      });
+      if (gates.length > 0) {
+        let center = { x: 25, y: 25 };
+        gates.forEach((g) => this.buildRoad(map2, g, center));
+      }
+      this.placeCaravanTrader(map2, sx, sy, gates);
+      this.placeWastelandWanderer(map2, sx, sy, gates);
+      return map2;
+    },
+    placeCaravanTrader: function(map2, sx, sy, gates) {
+      if (!Array.isArray(map2) || map2.length < 30 || !map2[0] || map2[0].length < 30) return null;
+      if (sx === this.locations.vault.x && sy === this.locations.vault.y) return null;
+      if (sx === this.locations.city.x && sy === this.locations.city.y) return null;
+      if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) return null;
+      if (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y) return null;
+      if (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) return null;
+      const seed = Math.abs((sx + 13) * 73856093 ^ (sy + 29) * 19349663 ^ (this._seed || 12345));
+      const hasRoad = Array.isArray(gates) && gates.length > 0;
+      if (!hasRoad && seed % 10 >= 3) return null;
+      const walkable = [".", '"', "_", ";", ",", "="];
+      const candidates = [];
+      for (let y = 10; y <= 40; y++) {
+        for (let x = 10; x <= 40; x++) {
+          if (x === 25 && y === 25) continue;
+          const ch = map2[y] && map2[y][x];
+          if (!walkable.includes(ch)) continue;
+          if (hasRoad && ch === "=") candidates.push([x, y]);
+        }
+      }
+      const pool = candidates.length > 0 ? candidates : [];
+      if (pool.length === 0) {
+        for (let y = 14; y <= 36; y++) {
+          for (let x = 14; x <= 36; x++) {
+            if (x === 25 && y === 25) continue;
+            if (walkable.includes(map2[y]?.[x])) pool.push([x, y]);
+          }
+        }
+      }
+      if (pool.length === 0) return null;
+      const pick = pool[seed % pool.length];
+      map2[pick[1]][pick[0]] = "N";
+      return { x: pick[0], y: pick[1] };
+    },
+    placeWastelandWanderer: function(map2, sx, sy, gates) {
+      if (!Array.isArray(map2) || map2.length < 30 || !map2[0] || map2[0].length < 30) return [];
+      if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) return [];
+      const isSettlement = this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y || this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y || this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y;
+      const seed = Math.abs((sx + 31) * 48271 ^ (sy + 17) * 97531 ^ (this._seed || 12345));
+      const hasRoad = Array.isArray(gates) && gates.length > 0;
+      if (!isSettlement && !hasRoad && seed % 10 >= 5) return [];
+      const targetCount = isSettlement ? 2 : 1;
+      const walkable = [".", '"', "_", ";", ",", "="];
+      const placed = [];
+      for (let n = 0; n < targetCount; n++) {
+        const subSeed = Math.abs(seed + (n + 1) * 7919);
+        const pool = [];
+        const minC = isSettlement ? 18 : 11;
+        const maxC = isSettlement ? 32 : 39;
+        for (let y = minC; y <= maxC; y++) {
+          for (let x = minC; x <= maxC; x++) {
+            if (x === 25 && y === 25 || x === 25 && y === 21) continue;
+            if (!walkable.includes(map2[y]?.[x])) continue;
+            if (!isSettlement && hasRoad && map2[y][x] === "=") pool.push([x, y]);
+            else if (isSettlement || !hasRoad) pool.push([x, y]);
+          }
+        }
+        if (pool.length === 0) {
+          for (let y = 12; y <= 38; y++) {
+            for (let x = 12; x <= 38; x++) {
+              if (x === 25 && y === 25 || x === 25 && y === 21) continue;
+              if (walkable.includes(map2[y]?.[x])) pool.push([x, y]);
+            }
+          }
+        }
+        if (pool.length > 0) {
+          const pick = pool[subSeed % pool.length];
+          map2[pick[1]][pick[0]] = "W";
+          placed.push({ x: pick[0], y: pick[1] });
+        }
+      }
+      return placed;
+    },
+    // Deterministisch und ohne bestehende Orte/Wege zu ueberschreiben. Auch
+    // bereits erzeugte Sektoren koennen so beim Laden nachgeruestet werden.
+    placeWaterSources: function(map2, sx, sy) {
+      if (!Array.isArray(map2) || map2.length < 12 || !map2[0] || map2[0].length < 12) return;
+      if (map2.some((row) => row && row.some((tile) => tile === "b" || tile === "p"))) return;
+      const h = map2.length, w = map2[0].length;
+      const seed = (this._seed || 1) + sx * 7919 + sy * 104729;
+      const zufall = (n) => this.noise(seed * 1e-3 + n * 31.73, sx * 19.37 + sy * 47.19 + n);
+      if (zufall(1) >= 0.6) return;
+      const type = zufall(2) < 0.5 ? "b" : "p";
+      const frei = (t) => [".", ",", "_", ";", '"', "=", "+"].includes(t);
+      const startX = Math.min(w - 1, 25), startY = Math.min(h - 1, 25);
+      const queue = [[startX, startY]], erreichbar = /* @__PURE__ */ new Set([`${startX},${startY}`]);
+      for (let j = 0; j < queue.length; j++) {
+        const [x, y] = queue[j];
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, ny = y + dy, key = `${nx},${ny}`;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h || erreichbar.has(key) || !frei(map2[ny][nx])) continue;
+          erreichbar.add(key);
+          queue.push([nx, ny]);
+        }
+      }
+      for (let i = 0; i < 80; i++) {
+        const x = 3 + Math.floor(zufall(3 + i * 2) * (w - 6));
+        const y = 3 + Math.floor(zufall(4 + i * 2) * (h - 6));
+        if (Math.abs(x - 25) + Math.abs(y - 25) < 5) continue;
+        if (![".", ",", "_", ";", '"'].includes(map2[y][x])) continue;
+        if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => erreichbar.has(`${x + dx},${y + dy}`))) continue;
+        map2[y][x] = type;
+        return;
+      }
+    },
+    placeHouseRuin: function(map2, x, y) {
+      const w = 3 + Math.floor(this.rand() * 2);
+      const h = 3 + Math.floor(this.rand() * 2);
+      if (x + w >= map2[0].length || y + h >= map2.length) return;
+      for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) {
+        if (["~", "^", "Y", "V", "C", "G", "O", "Z"].includes(map2[y + dy][x + dx])) return;
+      }
+      for (let dy = 0; dy < h; dy++) {
+        for (let dx = 0; dx < w; dx++) {
+          if (dy === 0 || dy === h - 1 || dx === 0 || dx === w - 1) {
+            if (this.rand() > 0.2) map2[y + dy][x + dx] = "#";
+          } else {
+            map2[y + dy][x + dx] = ".";
+          }
+        }
+      }
+      if (this.rand() < 0.3) map2[y + Math.floor(h / 2)][x + Math.floor(w / 2)] = "X";
+    },
+    placeGhostTown: function(map2, w, h) {
+      this.clearArea(map2, 25, 25, 19);
+      for (let i = 9; i < 41; i++) {
+        map2[25][i] = "=";
+        map2[i][25] = "=";
+      }
+      const blocks = [{ x: 12, y: 12 }, { x: 30, y: 12 }, { x: 12, y: 30 }, { x: 30, y: 30 }];
+      blocks.forEach((b, idx) => {
+        this.placeHouseRuin(map2, b.x, b.y);
+        if (this.rand() < 0.7) this.placeHouseRuin(map2, b.x + 5, b.y);
+        if (this.rand() < 0.7) this.placeHouseRuin(map2, b.x, b.y + 5);
+        const cx = Math.min(w - 2, b.x + 2);
+        const cy = Math.min(h - 2, b.y + 2);
+        map2[cy][cx] = "X";
+        const rx = idx % 2 === 0 ? cx + 4 : cx - 4;
+        const ry = idx < 2 ? cy + 4 : cy - 4;
+        if (rx > 1 && rx < w - 1 && ry > 1 && ry < h - 1 && map2[ry][rx] !== "=") {
+          map2[ry][rx] = "r";
+        }
+      });
+      for (let y = 21; y <= 25; y++) map2[y][25] = "=";
+      map2[21][24] = ".";
+      map2[21][26] = ".";
+      map2[20][25] = ".";
+      map2[21][25] = "G";
+    },
+    seededRand: function(seed) {
+      let t = seed % 2147483647;
+      if (t <= 0) t += 2147483646;
+      t = t * 16807 % 2147483647;
+      return (t - 1) / 2147483646;
+    },
+    placePOI: function(map2, cx, cy, type, radius) {
+      const h = map2.length;
+      const w = map2[0].length;
+      for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+        const ny = cy + dy, nx = cx + dx;
+        if (ny >= 0 && ny < h && nx >= 0 && nx < w) {
+          const t = map2[ny][nx];
+          if (["^", "Y", "t", "~", "#"].includes(t)) map2[ny][nx] = ".";
+        }
+      }
+      map2[cy][cx] = type;
+    },
+    getRandomEdgePoint: function(w, h) {
+      const side = Math.floor(this.rand() * 4);
+      if (side === 0) return { x: Math.floor(this.rand() * (w - 4)) + 2, y: 0 };
+      if (side === 1) return { x: Math.floor(this.rand() * (w - 4)) + 2, y: h - 1 };
+      if (side === 2) return { x: 0, y: Math.floor(this.rand() * (h - 4)) + 2 };
+      return { x: w - 1, y: Math.floor(this.rand() * (h - 4)) + 2 };
+    },
+    buildRoad: function(map2, start, end) {
+      let x = start.x, y = start.y;
+      let steps = 0;
+      const isWater = (tx, ty) => {
+        if (tx < 0 || tx >= map2[0].length || ty < 0 || ty >= map2.length) return false;
+        return map2[ty][tx] === "~" || map2[ty][tx] === "+";
+      };
+      while ((x !== end.x || y !== end.y) && steps < 200) {
+        steps++;
+        let dx = end.x - x;
+        let dy = end.y - y;
+        let moveX = Math.abs(dx) > Math.abs(dy);
+        let nextX = x + (moveX ? dx > 0 ? 1 : -1 : 0);
+        let nextY = y + (!moveX ? dy > 0 ? 1 : -1 : 0);
+        if (isWater(nextX, nextY)) {
+          let altX = x + (!moveX ? dx > 0 ? 1 : -1 : 0);
+          let altY = y + (moveX ? dy > 0 ? 1 : -1 : 0);
+          if (!isWater(altX, altY) && (moveX ? dy !== 0 : dx !== 0)) {
+            moveX = !moveX;
+          }
+        }
+        if (moveX) x += dx > 0 ? 1 : -1;
+        else y += dy > 0 ? 1 : -1;
+        if (x < 0 || x >= map2[0].length || y < 0 || y >= map2.length) continue;
+        const setRoad = (tx, ty) => {
+          if (tx < 0 || tx >= map2[0].length || ty < 0 || ty >= map2.length) return;
+          const t = map2[ty][tx];
+          if (t === "~" || t === "+") map2[ty][tx] = "+";
+          else {
+            if (["^", "Y", "t", "#"].includes(t)) map2[ty][tx] = "=";
+            else map2[ty][tx] = "=";
+            this.clearArea(map2, tx, ty, 1);
+          }
+        };
+        setRoad(x, y);
+        if (x + 1 < map2[0].length && map2[y][x + 1] !== "~") setRoad(x + 1, y);
+      }
+    },
+    clearArea: function(map2, cx, cy, radius) {
+      const h = map2.length;
+      const w = map2[0].length;
+      for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+        const ny = cy + dy, nx = cx + dx;
+        if (ny >= 0 && ny < h && nx >= 0 && nx < w) {
+          if (["^", "Y", "t", "#"].includes(map2[ny][nx])) map2[ny][nx] = ".";
+        }
+      }
+    },
+    generateCityLayout: function(w, h) {
+      return this._genBox(w, h, "=");
+    },
+    generateDungeonLayout: function(w, h, type = "cave", level = 1, seed = null) {
+      const wallChar = type === "cave" ? "^" : "#";
+      let s = Math.abs(Math.floor(seed !== null ? seed : (this._seed || 1) + level * 7919)) % 2147483647;
+      if (s <= 0) s = 12345;
+      const rng = () => {
+        s = s * 16807 % 2147483647;
+        return (s - 1) / 2147483646;
+      };
+      const map2 = Array(h).fill().map(() => Array(w).fill(wallChar));
+      const inBounds = (x, y) => x >= 1 && x < w - 1 && y >= 1 && y < h - 1;
+      const carve = (x, y, ch = ".") => {
+        if (inBounds(x, y)) map2[y][x] = ch;
+      };
+      const carveRect = (x0, y0, rw, rh) => {
+        for (let y = y0; y < y0 + rh; y++) for (let x = x0; x < x0 + rw; x++) carve(x, y, ".");
+      };
+      const carveCorridor = (x0, y0, x1, y1, radius = 0) => {
+        let cx = x0, cy = y0;
+        while (cx !== x1 || cy !== y1) {
+          for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) carve(cx + dx, cy + dy, ".");
+          if (cx !== x1 && (cy === y1 || rng() < 0.5)) cx += x1 > cx ? 1 : -1;
+          else if (cy !== y1) cy += y1 > cy ? 1 : -1;
+        }
+        for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) carve(x1 + dx, y1 + dy, ".");
+      };
+      const startX = Math.floor(w / 2);
+      const startY = h - 2;
+      let goal = { x: startX, y: 4 };
+      const sideChestCandidates = [];
+      const monsterCandidates = [];
+      if (type === "market") {
+        carveRect(3, h - 10, w - 6, 8);
+        carveRect(3, 2, w - 6, 6);
+        for (let x = 8; x < w - 8; x += 7) {
+          map2[h - 6][x] = "#";
+          map2[h - 6][x + 1] = "#";
+        }
+        for (let x = 3; x < w - 3; x++) {
+          const isAisle = x % 5 === 0 || x % 5 === 1 || x <= 5 || x >= w - 6;
+          for (let y = 8; y < h - 10; y++) {
+            if (isAisle || y === 17 || y === 28) map2[y][x] = ".";
+          }
+        }
+        for (let x = 7; x < w - 7; x += 5) {
+          const gap1 = 10 + Math.floor(rng() * 5);
+          const gap2 = 20 + Math.floor(rng() * 6);
+          const gap3 = 31 + Math.floor(rng() * 6);
+          for (const gy of [gap1, gap2, gap3]) {
+            map2[gy][x] = ".";
+            map2[gy][x + 1] = ".";
+            map2[gy][x + 2] = ".";
+          }
+          monsterCandidates.push({ x: x - 2, y: 14 }, { x: x - 2, y: 24 }, { x: x - 2, y: 34 });
+        }
+        goal = { x: rng() < 0.5 ? 6 : w - 7, y: 4 };
+        sideChestCandidates.push({ x: 5, y: 17 }, { x: w - 6, y: 28 }, { x: startX, y: 17 });
+      } else if (type === "tower") {
+        const cellOdd = (v) => v % 2 === 1 ? v : v - 1;
+        const sx = cellOdd(startX), sy = cellOdd(h - 4);
+        const stack = [[sx, sy]];
+        carve(sx, sy, ".");
+        while (stack.length > 0) {
+          const [cx, cy] = stack[stack.length - 1];
+          const dirs = [[0, -2], [2, 0], [0, 2], [-2, 0]];
+          for (let i = dirs.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
+          }
+          let moved = false;
+          for (const [dx, dy] of dirs) {
+            const nx = cx + dx, ny = cy + dy;
+            if (nx >= 3 && nx <= w - 4 && ny >= 3 && ny <= h - 4 && map2[ny][nx] !== ".") {
+              carve(cx + dx / 2, cy + dy / 2, ".");
+              carve(nx, ny, ".");
+              stack.push([nx, ny]);
+              moved = true;
+              break;
+            }
+          }
+          if (!moved) {
+            if (rng() < 0.12 && cy < h - 10) sideChestCandidates.push({ x: cx, y: cy });
+            stack.pop();
+          }
+        }
+        for (let y = 5; y < h - 7; y += 2) {
+          for (let x = 5; x < w - 5; x += 2) {
+            if (map2[y][x] === "." && rng() < 0.08) {
+              const [ox, oy] = rng() < 0.5 ? [1, 0] : [0, 1];
+              carve(x + ox, y + oy, ".");
+            }
+          }
+        }
+        carveRect(startX - 2, h - 5, 5, 4);
+        const distMap = /* @__PURE__ */ new Map([[`${startX},${startY}`, 0]]);
+        const q = [[startX, startY]];
+        let farthest = { x: sx, y: 5, d: 0 };
+        for (let i = 0; i < q.length; i++) {
+          const [qx, qy] = q[i];
+          const d = distMap.get(`${qx},${qy}`);
+          if (d > farthest.d && qy < h - 12) farthest = { x: qx, y: qy, d };
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = qx + dx, ny = qy + dy, key = `${nx},${ny}`;
+            if (inBounds(nx, ny) && map2[ny][nx] === "." && !distMap.has(key)) {
+              distMap.set(key, d + 1);
+              q.push([nx, ny]);
+            }
+          }
+        }
+        goal = { x: farthest.x, y: farthest.y };
+        carveRect(Math.max(2, goal.x - 1), Math.max(2, goal.y - 1), 3, 3);
+        for (let y = 6; y < h - 10; y += 6) {
+          for (let x = 6; x < w - 6; x += 6) {
+            if (map2[y][x] === ".") monsterCandidates.push({ x, y });
+          }
+        }
+      } else if (type === "military") {
+        carveRect(startX - 2, 3, 5, h - 5);
+        const rooms = [
+          { x: 4, y: 5, rw: 14, rh: 8 },
+          { x: w - 18, y: 5, rw: 14, rh: 8 },
+          { x: 4, y: 17, rw: 14, rh: 10 },
+          { x: w - 18, y: 17, rw: 14, rh: 10 },
+          { x: 4, y: 31, rw: 14, rh: 10 },
+          { x: w - 18, y: 31, rw: 14, rh: 10 }
+        ];
+        rooms.forEach((r, idx) => {
+          carveRect(r.x, r.y, r.rw, r.rh);
+          const doorY = r.y + Math.floor(r.rh / 2);
+          const doorStart = idx % 2 === 0 ? r.x + r.rw : startX + 2;
+          const doorEnd = idx % 2 === 0 ? startX - 2 : r.x;
+          carveCorridor(doorStart, doorY, doorEnd, doorY, 1);
+          monsterCandidates.push({ x: r.x + Math.floor(r.rw / 2), y: r.y + Math.floor(r.rh / 2) });
+          sideChestCandidates.push({ x: r.x + 2, y: r.y + 2 });
+        });
+        for (let y = 12; y <= 36; y += 12) {
+          map2[y][startX - 2] = "#";
+          map2[y][startX + 2] = "#";
+          monsterCandidates.push({ x: startX, y: y - 4 });
+        }
+        carveRect(startX - 4, 3, 9, 6);
+        goal = { x: startX, y: 5 };
+      } else if (type === "raider") {
+        carveRect(4, 4, w - 8, h - 6);
+        for (let i = 0; i < 24; i++) {
+          const bx = 5 + Math.floor(rng() * (w - 14));
+          const by = 6 + Math.floor(rng() * (h - 16));
+          const horiz = rng() < 0.5;
+          const len = 5 + Math.floor(rng() * 8);
+          for (let k = 0; k < len; k++) {
+            const wx = horiz ? bx + k : bx, wy = horiz ? by : by + k;
+            if (inBounds(wx, wy) && Math.abs(wx - startX) + Math.abs(wy - startY) > 5) map2[wy][wx] = "#";
+          }
+        }
+        for (let i = 0; i < 14; i++) {
+          monsterCandidates.push({ x: 6 + Math.floor(rng() * (w - 12)), y: 6 + Math.floor(rng() * (h - 14)) });
+        }
+        goal = { x: rng() < 0.5 ? 7 : w - 8, y: 6 };
+        sideChestCandidates.push({ x: w - goal.x - 1, y: 8 }, { x: 8, y: Math.floor(h / 2) }, { x: w - 9, y: Math.floor(h / 2) });
+      } else {
+        const hubs = [
+          { x: startX, y: startY - 3, r: 3 },
+          { x: 10 + Math.floor(rng() * 10), y: 34, r: 4 },
+          { x: w - 12 - Math.floor(rng() * 8), y: 28, r: 4 },
+          { x: 12 + Math.floor(rng() * 24), y: 18, r: 5 },
+          { x: 8 + Math.floor(rng() * 10), y: 9, r: 4 },
+          { x: w - 10 - Math.floor(rng() * 8), y: 8, r: 4 }
+        ];
+        hubs.forEach((hb) => {
+          for (let dy = -hb.r; dy <= hb.r; dy++) for (let dx = -hb.r; dx <= hb.r; dx++) {
+            if (dx * dx + dy * dy <= hb.r * hb.r + rng() * 2) carve(hb.x + dx, hb.y + dy, ".");
+          }
+        });
+        for (let i = 0; i < hubs.length - 1; i++) {
+          carveCorridor(hubs[i].x, hubs[i].y, hubs[i + 1].x, hubs[i + 1].y, 1);
+        }
+        carveCorridor(hubs[1].x, hubs[1].y, hubs[3].x, hubs[3].y, 1);
+        carveCorridor(hubs[2].x, hubs[2].y, hubs[4].x, hubs[4].y, 1);
+        goal = { x: hubs[hubs.length - 1].x, y: hubs[hubs.length - 1].y };
+        hubs.slice(1).forEach((hb) => {
+          monsterCandidates.push({ x: hb.x, y: hb.y }, { x: hb.x - 1, y: hb.y + 1 });
+        });
+        sideChestCandidates.push({ x: hubs[1].x, y: hubs[1].y }, { x: hubs[4].x, y: hubs[4].y });
+      }
+      carveRect(startX - 1, startY - 2, 3, 3);
+      map2[h - 1][startX] = "E";
+      carve(goal.x, goal.y, ".");
+      const bfsReachable = () => {
+        const seen = /* @__PURE__ */ new Set([`${startX},${startY}`]);
+        const q = [[startX, startY]];
+        for (let i = 0; i < q.length; i++) {
+          const [cx, cy] = q[i];
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = cx + dx, ny = cy + dy, k = `${nx},${ny}`;
+            if (inBounds(nx, ny) && map2[ny][nx] !== "#" && map2[ny][nx] !== "^" && !seen.has(k)) {
+              seen.add(k);
+              q.push([nx, ny]);
+            }
+          }
+        }
+        return seen;
+      };
+      let reachable = bfsReachable();
+      if (!reachable.has(`${goal.x},${goal.y}`)) {
+        carveCorridor(startX, startY, goal.x, goal.y, 1);
+        reachable = bfsReachable();
+      }
+      const goalTile = level >= 3 ? "X" : "v";
+      map2[goal.y][goal.x] = goalTile;
+      if (level < 3) {
+        let chestsPlaced = 0;
+        for (const c of sideChestCandidates) {
+          if (chestsPlaced >= 3) break;
+          if (inBounds(c.x, c.y) && reachable.has(`${c.x},${c.y}`) && (c.x !== goal.x || c.y !== goal.y) && Math.abs(c.x - startX) + Math.abs(c.y - startY) > 6 && map2[c.y][c.x] === ".") {
+            map2[c.y][c.x] = "X";
+            chestsPlaced++;
+          }
+        }
+      }
+      const targetMonsters = 6 + Math.min(4, level * 2);
+      let placedMonsters = 0;
+      for (const m of monsterCandidates) {
+        if (placedMonsters >= targetMonsters) break;
+        if (inBounds(m.x, m.y) && reachable.has(`${m.x},${m.y}`) && map2[m.y][m.x] === "." && Math.abs(m.x - startX) + Math.abs(m.y - startY) >= 5 && Math.abs(m.x - goal.x) + Math.abs(m.y - goal.y) >= 2) {
+          map2[m.y][m.x] = "M";
+          placedMonsters++;
+        }
+      }
+      if (placedMonsters < 5) {
+        const freeCells = [...reachable].map((k) => k.split(",").map(Number)).filter(
+          ([fx, fy]) => map2[fy][fx] === "." && Math.abs(fx - startX) + Math.abs(fy - startY) >= 6 && Math.abs(fx - goal.x) + Math.abs(fy - goal.y) >= 2
+        );
+        for (let i = 0; i < freeCells.length && placedMonsters < 6; i += Math.max(1, Math.floor(freeCells.length / 8))) {
+          const [fx, fy] = freeCells[i];
+          map2[fy][fx] = "M";
+          placedMonsters++;
+        }
+      }
+      return { map: map2, startX, startY };
+    },
+    _genBox: function(w, h, fill) {
+      let map2 = Array(h).fill().map(() => Array(w).fill("."));
+      for (let y = 0; y < h; y++) {
+        map2[y][0] = fill;
+        map2[y][w - 1] = fill;
+      }
+      for (let x = 0; x < w; x++) {
+        map2[0][x] = fill;
+        map2[h - 1][x] = fill;
+      }
+      map2[h - 1][Math.floor(w / 2)] = "E";
+      if (fill === "#") map2[Math.floor(h / 2)][Math.floor(w / 2)] = "X";
+      return { map: map2, startX: Math.floor(w / 2), startY: h - 2 };
+    }
+  };
+
   // node_modules/@firebase/util/dist/index.esm2017.js
   var CONSTANTS = {
     /**
@@ -19385,7 +20378,7 @@
             `;
         tbody.appendChild(tr);
       });
-      const cats = ["ALL", "WEAPON", "APPAREL", "AID", "JUNK", "NOTES"];
+      const cats = ["ALL", "WEAPON", "APPAREL", "MODS", "AID", "JUNK", "NOTES"];
       const btnContainer = document.getElementById("filter-btns");
       cats.forEach((c) => {
         const btn = document.createElement("button");
@@ -19406,7 +20399,8 @@
     },
     getItemCategory: function(type) {
       if (!type) return "MISC";
-      if (type === "weapon" || type === "ammo") return "WEAPON";
+      if (type === "weapon" || type === "ammo" || type === "combat" || type === "grenade") return "WEAPON";
+      if (type === "weapon_mod" || type === "armor_mod") return "MODS";
       if (["body", "head", "legs", "feet", "arms", "back"].includes(type)) return "APPAREL";
       if (type === "consumable") return "AID";
       if (type === "blueprint") return "NOTES";
@@ -19417,7 +20411,7 @@
       const tbody = document.getElementById("admin-item-table-body");
       if (!tbody) return;
       tbody.innerHTML = "";
-      const allItems = this.itemsList;
+      const allItems = [...this.itemsList];
       let count = 0;
       allItems.sort((a, b) => a.name.localeCompare(b.name));
       allItems.forEach((item) => {
@@ -19432,6 +20426,8 @@
         let icon = "📦";
         if (item.type === "weapon") icon = "🔫";
         if (item.type === "ammo") icon = "🧨";
+        if (item.type === "combat" || item.type === "grenade") icon = "💣";
+        if (item.type === "weapon_mod" || item.type === "armor_mod") icon = "🔧";
         if (item.type === "consumable") icon = "💉";
         if (item.type === "back") icon = "🎒";
         if (["body", "head", "arms", "legs", "feet"].includes(item.type)) icon = "🛡️";
@@ -19479,20 +20475,47 @@
       if (!d.camp) {
         html += `<div class="mb-4 text-gray-500 italic">No camp deployed.</div>`;
         const savedLvl = d.savedCampLevel || 1;
+        const savedStore = Array.isArray(d.savedCampStorage) ? d.savedCampStorage : [];
         html += `
                 <div class="panel-box p-3 border border-gray-700 mb-4">
                     <label class="block text-xs text-gray-500 mb-1">STORED CAMP LEVEL</label>
                     <div class="flex items-center gap-2">
                          <input type="number" value="${this.escape(savedLvl)}" class="text-xl font-bold w-16 text-center bg-black border border-gray-600 text-gray-300" onchange="Admin.saveVal('savedCampLevel', this.value)">
-                         <span class="text-[10px] text-gray-600">Persisted Level</span>
+                         <span class="text-[10px] text-gray-600">Persisted Level (${savedStore.length} eingelagerte Items)</span>
                     </div>
                 </div>
             `;
         html += `<button onclick="Admin.action('force-camp')" class="btn border-yellow-500 text-yellow-500 w-full text-sm">FORCE DEPLOY (Using Stored Lvl)</button>`;
       } else {
-        html += `<div class="grid grid-cols-2 gap-4"><div><label class="block text-xs text-green-600 mb-1">LEVEL</label><input type="number" value="${this.escape(d.camp.level || 1)}" class="text-2xl font-bold w-20 text-center" onchange="Admin.saveVal('camp/level', this.value)"></div><div><label class="block text-xs text-green-600 mb-1">LOCATION</label><div class="text-xs text-gray-500">Sector: ${this.escape(d.camp.sector.x)},${this.escape(d.camp.sector.y)}</div></div></div><button onclick="Admin.action('destroy-camp')" class="btn btn-danger w-full mt-4">DESTROY CAMP</button>`;
+        const cLvl = d.camp.level || 1;
+        const maxSlots = 10 + (cLvl - 1) * 5;
+        const storage = Array.isArray(d.camp.storage) ? d.camp.storage : [];
+        const itemsMap = window.GameData && window.GameData.items ? window.GameData.items : {};
+        const storageList = storage.length ? storage.map((s) => `<div class="flex justify-between border-b border-green-900/40 py-0.5 text-xs"><span>${this.escape(itemsMap[s.id]?.name || s.id)}</span><span class="text-yellow-400">×${this.escape(s.count || 1)}</span></div>`).join("") : '<div class="text-gray-500 italic text-xs">Lagerschrank leer</div>';
+        html += `
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="block text-xs text-green-600 mb-1">LEVEL</label><input type="number" value="${this.escape(cLvl)}" class="text-2xl font-bold w-20 text-center" onchange="Admin.saveVal('camp/level', this.value)"></div>
+                    <div><label class="block text-xs text-green-600 mb-1">LOCATION</label><div class="text-xs text-gray-400">Sektor: ${this.escape(d.camp.sector?.x ?? "?")},${this.escape(d.camp.sector?.y ?? "?")} · Tile: ${this.escape(d.camp.x ?? "?")},${this.escape(d.camp.y ?? "?")}</div></div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-[#1a551a]">
+                    <div class="text-xs text-yellow-400 font-bold mb-1">LAGERSCHRANK (${storage.length} / ${maxSlots})</div>
+                    <div class="max-h-36 overflow-y-auto custom-scroll bg-black/50 p-2 border border-[#1a331a]">${storageList}</div>
+                </div>
+                <button onclick="Admin.action('destroy-camp')" class="btn btn-danger w-full mt-4">DESTROY CAMP</button>`;
       }
       container.innerHTML = html;
+    },
+    getPlayerLocations: function(d) {
+      const fallback = { vault: { x: 4, y: 4 }, city: { x: 7, y: 7 }, oasis: { x: 2, y: 3 }, citadel: { x: 8, y: 2 }, ghostTown: { x: 2, y: 8 } };
+      if (typeof window !== "undefined" && window.WorldGen && typeof window.WorldGen.createIsolated === "function") {
+        try {
+          const wg = window.WorldGen.createIsolated();
+          wg.setSeed(Number(d && d.worldSeed) || 12345);
+          return wg.locations || fallback;
+        } catch (e) {
+        }
+      }
+      return fallback;
     },
     fillWorld: function(d) {
       const sx = d.sector ? d.sector.x : 0;
@@ -19500,25 +20523,86 @@
       document.getElementById("view-sector").textContent = `${sx},${sy}`;
       document.getElementById("tele-x").value = sx;
       document.getElementById("tele-y").value = sy;
+      const locs = this.getPlayerLocations(d);
+      const warpBox = document.getElementById("world-quick-warps");
+      if (warpBox) {
+        const targets = [
+          { key: "vault", label: "Vault 101" },
+          { key: "city", label: "Rusty Springs" },
+          { key: "oasis", label: "Neu-Arroyo" },
+          { key: "citadel", label: "Stahl-Zitadelle" },
+          { key: "ghostTown", label: "Geisterstadt" }
+        ];
+        warpBox.innerHTML = "";
+        targets.forEach((t) => {
+          const pos = locs[t.key];
+          if (!pos) return;
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "btn text-[10px] px-2 py-1 border-cyan-700 text-cyan-300";
+          b.textContent = `${t.label} [${pos.x},${pos.y}]`;
+          b.onclick = () => this.teleportTo(pos.x, pos.y);
+          warpBox.appendChild(b);
+        });
+      }
+      const repBox = document.getElementById("admin-city-rep");
+      if (repBox) {
+        const rep = d.cityRep || {};
+        const cities = [
+          { id: "rusty_springs", name: "Rusty Springs" },
+          { id: "new_arroyo", name: "Oase Neu-Arroyo" },
+          { id: "steel_citadel", name: "Stahl-Zitadelle" }
+        ];
+        repBox.innerHTML = "";
+        cities.forEach((c) => {
+          const pts = Number(rep[c.id]) || 0;
+          const rank = pts >= 100 ? "EHRENBÜRGER" : pts >= 60 ? "VERBÜNDETER" : pts >= 25 ? "BEKANNTER" : "FREMDER";
+          const row = document.createElement("div");
+          row.className = "flex items-center justify-between gap-2 border-b border-[#1a331a] pb-1";
+          row.innerHTML = `
+                    <span class="text-green-300">${this.escape(c.name)} <span class="text-cyan-400">(${rank})</span></span>
+                    <input type="number" min="0" max="200" value="${pts}" class="w-16 text-right" onchange="Admin.saveVal('cityRep/${c.id}', this.value)">
+                `;
+          repBox.appendChild(row);
+        });
+      }
+      const compBox = document.getElementById("admin-companions-info");
+      if (compBox) {
+        const comp = d.companions || {};
+        const unlocked = Array.isArray(comp.unlocked) ? comp.unlocked : [];
+        const active2 = comp.active || "Keiner";
+        const killed = Number(d.kills) || 0;
+        const visited = Array.isArray(d.visitedSectors) ? d.visitedSectors.length : 0;
+        compBox.innerHTML = `
+                <div>Aktiver Begleiter: <span class="text-yellow-300 font-bold">${this.escape(active2)}</span></div>
+                <div>Freigeschaltet: <span class="text-green-300">${this.escape(unlocked.length ? unlocked.join(", ") : "Keine")}</span></div>
+                <div>Besiegte Gegner: <span class="text-green-300">${this.escape(killed)}</span> · Entdeckte Sektoren: <span class="text-green-300">${this.escape(visited)}</span></div>
+                <div>Aktuelle Zone: <span class="text-purple-300">${this.escape(d.zone || "Unbekannt")}</span></div>
+            `;
+      }
       const qList = document.getElementById("quest-list");
       qList.innerHTML = "";
       const active = d.activeQuests || d.quests || [];
       const completed = d.completedQuests || [];
+      const questDefs = window.GameData && Array.isArray(window.GameData.questDefs) ? window.GameData.questDefs : [];
       if (active.length === 0 && completed.length === 0) {
         qList.innerHTML = '<div class="text-gray-500 italic">No quest data found.</div>';
       }
       active.forEach((q) => {
         const id = q.id || q;
-        const progress = q.progress !== void 0 ? `${q.progress}/${q.max}` : "?";
+        const def = questDefs.find((x) => x.id === id);
+        const targetMax = q.amount ?? def?.amount ?? q.max ?? "?";
+        const progress = q.progress !== void 0 ? `${q.progress}/${targetMax}` : "?";
         const div = document.createElement("div");
         div.className = "flex justify-between border-b border-[#1a331a] p-2 text-sm bg-yellow-900/20";
-        div.innerHTML = `<div><span class="font-bold text-yellow-400">${this.escape(id)}</span><div class="text-xs opacity-70">Progress: ${this.escape(progress)}</div></div><span class="text-yellow-500 text-xs">ACTIVE</span>`;
+        div.innerHTML = `<div><span class="font-bold text-yellow-400">${this.escape(def ? def.title : id)}</span> <span class="text-[10px] text-gray-500">(${this.escape(id)})</span><div class="text-xs opacity-70">Progress: ${this.escape(progress)}</div></div><span class="text-yellow-500 text-xs">ACTIVE</span>`;
         qList.appendChild(div);
       });
       completed.forEach((qid) => {
+        const def = questDefs.find((x) => x.id === qid);
         const div = document.createElement("div");
         div.className = "flex justify-between border-b border-[#1a331a] p-2 text-sm opacity-60";
-        div.innerHTML = `<span class="text-gray-400">${this.escape(qid)}</span><span class="text-green-500 text-xs">DONE</span>`;
+        div.innerHTML = `<span class="text-gray-400">${this.escape(def ? def.title : qid)} <span class="text-[10px]">(${this.escape(qid)})</span></span><span class="text-green-500 text-xs">DONE</span>`;
         qList.appendChild(div);
       });
     },
@@ -19585,9 +20669,11 @@
           this.showToast("SAVE DELETED.");
         });
       } else if (type === "reset-vault") {
-        this.confirm("RESET TO VAULT", "Zurück zu Vault 101?", () => {
-          updates["sector"] = { x: 4, y: 4 };
-          updates["player"] = { x: 100, y: 100 };
+        const locs = this.getPlayerLocations(this.currentUserData);
+        const vLoc = locs.vault || { x: 4, y: 4 };
+        this.confirm("RESET TO VAULT", `Zurück zu Vault 101 (${vLoc.x},${vLoc.y})?`, () => {
+          updates["sector"] = { x: vLoc.x, y: vLoc.y };
+          updates["player"] = { x: 25, y: 25 };
           updates["view"] = "map";
           performUpdate();
         });
@@ -19598,17 +20684,29 @@
         });
       } else if (type === "force-camp") {
         const sec = this.currentUserData.sector || { x: 4, y: 4 };
-        const pos = this.currentUserData.player || { x: 100, y: 100 };
+        const pos = this.currentUserData.player || { x: 25, y: 25 };
         const lvl = this.currentUserData.savedCampLevel || 1;
         updates["camp"] = { sector: sec, x: pos.x, y: pos.y, level: lvl };
         performUpdate();
       }
     },
+    teleportTo: function(x, y) {
+      if (!this.currentPath) return;
+      const nx = Math.max(0, Math.min(9, Number(x) || 0));
+      const ny = Math.max(0, Math.min(9, Number(y) || 0));
+      Network.db.ref(this.currentPath + "/sector").set({ x: nx, y: ny });
+      Network.db.ref(this.currentPath + "/player").set({ x: 25, y: 25 });
+      const tx = document.getElementById("tele-x");
+      const ty = document.getElementById("tele-y");
+      if (tx) tx.value = nx;
+      if (ty) ty.value = ny;
+      this.showToast(`WARPED TO [${nx},${ny}]. SYNC!`, "warning");
+    },
     teleport: function() {
       const x = Number(document.getElementById("tele-x").value);
       const y = Number(document.getElementById("tele-y").value);
       Network.db.ref(this.currentPath + "/sector").set({ x, y });
-      Network.db.ref(this.currentPath + "/player").set({ x: 300, y: 200 });
+      Network.db.ref(this.currentPath + "/player").set({ x: 25, y: 25 });
       this.showToast("PLAYER TELEPORTED. SYNC!", "warning");
     },
     invUpdate: function(idx, val) {

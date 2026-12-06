@@ -611,8 +611,8 @@
 .h-9 {
     height: 2.25rem
 }
-.h-\[18px\] {
-    height: 18px
+.h-\[16px\] {
+    height: 16px
 }
 .h-\[1px\] {
     height: 1px
@@ -628,6 +628,9 @@
 }
 .h-px {
     height: 1px
+}
+.max-h-36 {
+    max-height: 9rem
 }
 .max-h-\[260px\] {
     max-height: 260px
@@ -1287,18 +1290,12 @@
     --tw-border-opacity: 1;
     border-color: rgb(74 222 128 / var(--tw-border-opacity, 1))
 }
-.border-green-400\/50 {
-    border-color: rgb(74 222 128 / 0.5)
-}
 .border-green-500 {
     --tw-border-opacity: 1;
     border-color: rgb(34 197 94 / var(--tw-border-opacity, 1))
 }
 .border-green-500\/30 {
     border-color: rgb(34 197 94 / 0.3)
-}
-.border-green-500\/35 {
-    border-color: rgb(34 197 94 / 0.35)
 }
 .border-green-500\/50 {
     border-color: rgb(34 197 94 / 0.5)
@@ -1377,6 +1374,10 @@
 }
 .border-purple-800\/50 {
     border-color: rgb(107 33 168 / 0.5)
+}
+.border-red-400 {
+    --tw-border-opacity: 1;
+    border-color: rgb(248 113 113 / var(--tw-border-opacity, 1))
 }
 .border-red-500 {
     --tw-border-opacity: 1;
@@ -1547,9 +1548,9 @@
     --tw-bg-opacity: 1;
     background-color: rgb(2 18 2 / var(--tw-bg-opacity, 1))
 }
-.bg-\[\#040d04\] {
+.bg-\[\#040b04\] {
     --tw-bg-opacity: 1;
-    background-color: rgb(4 13 4 / var(--tw-bg-opacity, 1))
+    background-color: rgb(4 11 4 / var(--tw-bg-opacity, 1))
 }
 .bg-\[\#050a05\] {
     --tw-bg-opacity: 1;
@@ -1559,9 +1560,9 @@
     --tw-bg-opacity: 1;
     background-color: rgb(5 17 5 / var(--tw-bg-opacity, 1))
 }
-.bg-\[\#071107\] {
+.bg-\[\#061006\] {
     --tw-bg-opacity: 1;
-    background-color: rgb(7 17 7 / var(--tw-bg-opacity, 1))
+    background-color: rgb(6 16 6 / var(--tw-bg-opacity, 1))
 }
 .bg-\[\#0d0414\] {
     --tw-bg-opacity: 1;
@@ -1722,6 +1723,9 @@
 }
 .bg-red-600\/30 {
     background-color: rgb(220 38 38 / 0.3)
+}
+.bg-red-600\/90 {
+    background-color: rgb(220 38 38 / 0.9)
 }
 .bg-red-800 {
     --tw-bg-opacity: 1;
@@ -2958,9 +2962,6 @@
     --tw-bg-opacity: 1;
     background-color: rgb(57 255 20 / var(--tw-bg-opacity, 1))
 }
-.hover\:bg-black\/85:hover {
-    background-color: rgb(0 0 0 / 0.85)
-}
 .hover\:bg-cyan-400:hover {
     --tw-bg-opacity: 1;
     background-color: rgb(34 211 238 / var(--tw-bg-opacity, 1))
@@ -2989,6 +2990,9 @@
 }
 .hover\:bg-green-900\/20:hover {
     background-color: rgb(20 83 45 / 0.2)
+}
+.hover\:bg-green-900\/30:hover {
+    background-color: rgb(20 83 45 / 0.3)
 }
 .hover\:bg-green-900\/40:hover {
     background-color: rgb(20 83 45 / 0.4)

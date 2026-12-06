@@ -101,6 +101,8 @@ export const KNOWN_OVERRIDES = [
 export const ADMIN_ORDER = [
   'src/data/data_core.js',
   'src/data/data_items.js',
+  'src/data/data_monsters.js',
+  'src/game/game_world_gen.js',
   'src/firebase-sdk.js',
   'src/network.js',
   'src/admin.js'
