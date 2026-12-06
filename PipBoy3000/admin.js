@@ -86,7 +86,11 @@
     { id: "swift_learner", name: "Heller Kopf", desc: "+5% Erfahrungspunkte (XP) pro Stufe.", icon: "🧠", max: 5 },
     { id: "mysterious_stranger", name: "Mysteriöser Fremder", desc: "+2% Krit-Chance im V.A.T.S. pro Stufe.", icon: "🕵️", max: 5 },
     { id: "gunslinger", name: "Revolverheld", desc: "+10% Schaden mit Schusswaffen pro Stufe.", icon: "🔫", max: 5 },
-    { id: "slugger", name: "Schläger", desc: "+10% Schaden im Nahkampf pro Stufe.", icon: "🏏", max: 5 }
+    { id: "slugger", name: "Schläger", desc: "+10% Schaden im Nahkampf pro Stufe.", icon: "🏏", max: 5 },
+    { id: "master_crafter", name: "Meister-Tüftler", desc: "+1 Bonus-Ausbeute beim Munitions-, Chem- & Koch-Craften sowie +1 Schrott (und ab Stufe 2 +1 Schraube) beim Zerlegen pro Stufe.", icon: "🔧", max: 3 },
+    { id: "demolition_expert", name: "Sprengmeister", desc: "+25% Granatenschaden (Splitter, EMP, Blend) pro Stufe im V.A.T.S.", icon: "💣", max: 3 },
+    { id: "night_stalker", name: "Nachtpirscher", desc: "+10% V.A.T.S.-Schaden & +4% Krit-Chance bei Nacht (20:00–06:00) pro Stufe.", icon: "🌙", max: 3 },
+    { id: "caravan_favorite", name: "Karawanen-Liebling", desc: "-5% Einkaufspreise & +10% Verkaufspreise bei Händlern pro Stufe.", icon: "🐪", max: 3 }
   ];
   window.GameData.questDefs = [
     // HAUPT-MISSIONEN: AKT 1 (Überleben & Aufbruch)
@@ -956,6 +960,26 @@
       vatsAbility: "EMP-ÜBERLADUNG (+30% Roboter-DMG, 35% AP, +15% Sensor-Krit)",
       desc: "Hochleistungsspule für Energiewaffen (+40% DMG, +15% Krit, EMP-Überladung)."
     },
+    mod_suppressor: {
+      name: "Mod: Schalldämpfer",
+      type: "weapon_mod",
+      cost: 340,
+      modSlot: "barrel",
+      modCategory: "ballistic",
+      modBonus: { dmgMult: 0.2, critBonus: 12, hitBonus: 8, valMult: 0.45 },
+      vatsAbility: "LAUTLOS (+15% Präzisions-Krit, +20% Nacht-Krit)",
+      desc: "Präzisions-Schalldämpfer für ballistische Waffen (+20% DMG, +8% Treffer, +12% Krit, tödlich bei Nacht)."
+    },
+    mod_cryo_coil: {
+      name: "Mod: Kryo-Spule",
+      type: "weapon_mod",
+      cost: 380,
+      modSlot: "coil",
+      modCategory: "energy",
+      modBonus: { dmgMult: 0.35, hitBonus: 10, critBonus: 10, valMult: 0.55 },
+      vatsAbility: "KÄLTE-SCHOCK (25% Betäubungs-Chance & -15% Gegner-Treffer)",
+      desc: "Kryo-Emitter für Energiewaffen (+35% DMG, +10% Treffer, +10% Krit, friert Gegner ein)."
+    },
     mod_serrated_blade: {
       name: "Mod: Gezahnte Klinge",
       type: "weapon_mod",
@@ -1012,6 +1036,24 @@
       modCategory: "armor",
       modBonus: { def: 2, STR: 1, AGI: 1, valMult: 0.45 },
       desc: "Hydraulische Stützstreben (+2 DEF, +1 STR, +1 AGI)."
+    },
+    armor_mod_ceramic: {
+      name: "Mod: Keramikplatte",
+      type: "armor_mod",
+      cost: 320,
+      modSlot: "plating",
+      modCategory: "armor",
+      modBonus: { def: 6, RAD_RESIST: 15, valMult: 0.5 },
+      desc: "Verbund-Keramikpanzerung für Rüstung (+6 DEF, +15 RAD-Schutz)."
+    },
+    armor_mod_exo_pack: {
+      name: "Mod: Exo-Tragegestell",
+      type: "armor_mod",
+      cost: 300,
+      modSlot: "utility",
+      modCategory: "back",
+      modBonus: { slots: 8, STR: 1, valMult: 0.45 },
+      desc: "Leichtbau-Rucksackgestell (+8 Inventar-Slots, +1 STR nur für Rucksäcke)."
     },
     // --- TAKTIK-GRANATEN (V.A.T.S.-Kampf) ---
     frag_grenade: {
@@ -1855,7 +1897,7 @@
     generateCityLayout: function(w, h) {
       return this._genBox(w, h, "=");
     },
-    generateDungeonLayout: function(w, h, type = "cave", level = 1, seed = null) {
+    generateDungeonLayout: function(w, h, type = "cave", level = 1, seed = null, maxLevel = 3) {
       const wallChar = type === "cave" ? "^" : "#";
       let s = Math.abs(Math.floor(seed !== null ? seed : (this._seed || 1) + level * 7919)) % 2147483647;
       if (s <= 0) s = 12345;
@@ -2061,9 +2103,10 @@
         carveCorridor(startX, startY, goal.x, goal.y, 1);
         reachable = bfsReachable();
       }
-      const goalTile = level >= 3 ? "X" : "v";
+      const effectiveMax = Math.max(3, Number(maxLevel) || 3);
+      const goalTile = level >= effectiveMax ? "X" : "v";
       map2[goal.y][goal.x] = goalTile;
-      if (level < 3) {
+      if (level < effectiveMax) {
         let chestsPlaced = 0;
         for (const c of sideChestCandidates) {
           if (chestsPlaced >= 3) break;
@@ -2925,7 +2968,9 @@
       if (isLegendaryItem) value *= 2;
       let scrapAmount = Math.max(1, Math.floor(value / 10));
       const perkLvl = this.getPerkLevel("scrapper");
+      const masterCraftLvl = this.getPerkLevel("master_crafter");
       if (perkLvl > 0) scrapAmount += perkLvl;
+      if (masterCraftLvl > 0) scrapAmount += masterCraftLvl;
       const outputs = [{ id: "junk_metal", count: scrapAmount }];
       if (isLegendaryItem && this.items && this.items.legendary_part) {
         outputs.push({ id: "legendary_part", count: 1 });
@@ -2943,6 +2988,9 @@
         let screws = Math.max(1, Math.floor(value / 50));
         if (perkLvl >= 2 && Math.random() < 0.4) screws *= 2;
         outputs.push({ id: "screws", count: screws });
+      }
+      if (isComplex && masterCraftLvl >= 2 && !outputs.some((o) => o.id === "screws")) {
+        outputs.push({ id: "screws", count: 1 });
       }
       const plasticChance = 0.2 + perkLvl * 0.15;
       if (value >= 100 && Math.random() < plasticChance) {
@@ -3016,18 +3064,22 @@
         }
       }
       const outputId = recipe.out === "AMMO" ? "ammo" : recipe.out;
+      const masterCraftLvl = typeof this.getPerkLevel === "function" ? this.getPerkLevel("master_crafter") : 0;
+      const bonusCount = masterCraftLvl > 0 && ["ammo", "med", "cooking"].includes(recipe.type) ? masterCraftLvl : 0;
+      const outCount = (recipe.count || 1) + bonusCount;
       const limit = this.getStackLimit(outputId);
       const frei = danach.filter((i) => i.id === outputId && this.istEinfacherStapel(i)).reduce((n, i) => n + Math.max(0, limit - i.count), 0);
       const slots = Math.max(0, this.getMaxSlots() - danach.length);
-      if (recipe.count > frei + slots * limit || outputId === "camp_kit" && danach.some((i) => i.id === "camp_kit")) {
+      if (outCount > frei + slots * limit || outputId === "camp_kit" && danach.some((i) => i.id === "camp_kit")) {
         UI.log("Nicht genug Platz für das hergestellte Item.", "text-red-500");
         return;
       }
       for (const [reqId, needed] of Object.entries(recipe.req)) this.removeFromInventory(reqId, needed);
-      this.addToInventory(outputId, recipe.count);
-      UI.log(`Hergestellt: ${recipe.count}x ${recipe.out === "AMMO" ? "Munition" : this.items[recipe.out].name}`, "text-green-400 font-bold");
+      this.addToInventory(outputId, outCount);
+      const bonusText = bonusCount > 0 ? ` (+${bonusCount} Meister-Tüftler)` : "";
+      UI.log(`Hergestellt: ${outCount}x ${recipe.out === "AMMO" ? "Munition" : this.items[recipe.out].name}${bonusText}`, "text-green-400 font-bold");
       if (typeof Game.updateQuestProgress === "function" && recipe.out !== "AMMO") {
-        Game.updateQuestProgress("collect", recipe.out, recipe.count);
+        Game.updateQuestProgress("collect", recipe.out, outCount);
       }
       if (typeof Game.updateQuestProgress === "function" && recipe.type === "cooking") {
         Game.updateQuestProgress("cook", "any", 1);

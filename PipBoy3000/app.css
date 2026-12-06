@@ -1240,6 +1240,9 @@
     --tw-border-opacity: 1;
     border-color: rgb(217 119 6 / var(--tw-border-opacity, 1))
 }
+.border-amber-700\/70 {
+    border-color: rgb(180 83 9 / 0.7)
+}
 .border-amber-900\/50 {
     border-color: rgb(120 53 15 / 0.5)
 }
@@ -1682,12 +1685,18 @@
     --tw-bg-opacity: 1;
     background-color: rgb(146 64 14 / var(--tw-bg-opacity, 1))
 }
+.bg-amber-900\/40 {
+    background-color: rgb(120 53 15 / 0.4)
+}
 .bg-amber-950 {
     --tw-bg-opacity: 1;
     background-color: rgb(69 26 3 / var(--tw-bg-opacity, 1))
 }
 .bg-amber-950\/15 {
     background-color: rgb(69 26 3 / 0.15)
+}
+.bg-amber-950\/20 {
+    background-color: rgb(69 26 3 / 0.2)
 }
 .bg-black {
     --tw-bg-opacity: 1;
@@ -2280,6 +2289,9 @@
 .text-amber-300 {
     --tw-text-opacity: 1;
     color: rgb(252 211 77 / var(--tw-text-opacity, 1))
+}
+.text-amber-400\/80 {
+    color: rgb(251 191 36 / 0.8)
 }
 .text-black {
     --tw-text-opacity: 1;
@@ -3033,6 +3045,10 @@
 .hover\:border-\[\#39ff14\]:hover {
     --tw-border-opacity: 1;
     border-color: rgb(57 255 20 / var(--tw-border-opacity, 1))
+}
+.hover\:border-amber-400:hover {
+    --tw-border-opacity: 1;
+    border-color: rgb(251 191 36 / var(--tw-border-opacity, 1))
 }
 .hover\:border-green-400:hover {
     --tw-border-opacity: 1;

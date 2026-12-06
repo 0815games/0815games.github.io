@@ -249,6 +249,20 @@ Object.assign(window.GameData.items, {
         vatsAbility: "EMP-ÜBERLADUNG (+30% Roboter-DMG, 35% AP, +15% Sensor-Krit)",
         desc: "Hochleistungsspule für Energiewaffen (+40% DMG, +15% Krit, EMP-Überladung)."
     },
+    mod_suppressor: {
+        name: "Mod: Schalldämpfer", type: "weapon_mod", cost: 340,
+        modSlot: "barrel", modCategory: "ballistic",
+        modBonus: { dmgMult: 0.20, critBonus: 12, hitBonus: 8, valMult: 0.45 },
+        vatsAbility: "LAUTLOS (+15% Präzisions-Krit, +20% Nacht-Krit)",
+        desc: "Präzisions-Schalldämpfer für ballistische Waffen (+20% DMG, +8% Treffer, +12% Krit, tödlich bei Nacht)."
+    },
+    mod_cryo_coil: {
+        name: "Mod: Kryo-Spule", type: "weapon_mod", cost: 380,
+        modSlot: "coil", modCategory: "energy",
+        modBonus: { dmgMult: 0.35, hitBonus: 10, critBonus: 10, valMult: 0.55 },
+        vatsAbility: "KÄLTE-SCHOCK (25% Betäubungs-Chance & -15% Gegner-Treffer)",
+        desc: "Kryo-Emitter für Energiewaffen (+35% DMG, +10% Treffer, +10% Krit, friert Gegner ein)."
+    },
     mod_serrated_blade: {
         name: "Mod: Gezahnte Klinge", type: "weapon_mod", cost: 120,
         modSlot: "edge", modCategory: "melee",
@@ -288,6 +302,18 @@ Object.assign(window.GameData.items, {
         modSlot: "frame", modCategory: "armor",
         modBonus: { def: 2, STR: 1, AGI: 1, valMult: 0.45 },
         desc: "Hydraulische Stützstreben (+2 DEF, +1 STR, +1 AGI)."
+    },
+    armor_mod_ceramic: {
+        name: "Mod: Keramikplatte", type: "armor_mod", cost: 320,
+        modSlot: "plating", modCategory: "armor",
+        modBonus: { def: 6, RAD_RESIST: 15, valMult: 0.50 },
+        desc: "Verbund-Keramikpanzerung für Rüstung (+6 DEF, +15 RAD-Schutz)."
+    },
+    armor_mod_exo_pack: {
+        name: "Mod: Exo-Tragegestell", type: "armor_mod", cost: 300,
+        modSlot: "utility", modCategory: "back",
+        modBonus: { slots: 8, STR: 1, valMult: 0.45 },
+        desc: "Leichtbau-Rucksackgestell (+8 Inventar-Slots, +1 STR nur für Rucksäcke)."
     },
 
     // --- TAKTIK-GRANATEN (V.A.T.S.-Kampf) ---

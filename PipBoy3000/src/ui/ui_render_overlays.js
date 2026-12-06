@@ -756,7 +756,7 @@ Object.assign(UI, {
         };
 
         const box = document.createElement('div');
-        box.className = "bg-black border-2 border-red-600 p-4 shadow-[0_0_25px_rgba(220,38,38,0.55)] max-w-md w-full text-center mb-4 pointer-events-auto mx-4";
+        box.className = "bg-black border-2 border-red-600 p-4 shadow-[0_0_25px_rgba(220,38,38,0.55)] max-w-md w-full max-h-[90dvh] overflow-y-auto text-center mb-4 pointer-events-auto mx-4";
         box.onclick = (e) => e.stopPropagation();
 
         box.innerHTML = `
@@ -764,14 +764,74 @@ Object.assign(UI, {
                 <img src="${info.img}" alt="${info.title}" class="w-full h-full object-cover">
             </div>
             <h2 class="text-2xl font-bold text-red-500 mb-1 tracking-widest">⚠️ ${info.title} ⚠️</h2>
-            <p class="text-green-300/90 text-sm mb-4 leading-snug">${info.desc}</p>
+            <p class="text-green-300/90 text-sm mb-3 leading-snug">${info.desc}</p>
         `;
+
+        let selectedTier = 1;
+        const supportsTier = dungeonType === 'military' || dungeonType === 'tower';
+        const unlocked = (window.DungeonTiers && typeof window.DungeonTiers.isUnlocked === 'function')
+            ? window.DungeonTiers.isUnlocked(Game.state)
+            : (Array.isArray(Game.state?.completedQuests) && (Game.state.completedQuests.includes('q_wasteland_legend') || Game.state.completedQuests.includes('q_apex_predator')));
+        if (supportsTier) {
+            const tierWrap = document.createElement('div');
+            tierWrap.id = 'dungeon-tier-selector';
+            tierWrap.className = 'mb-3 text-left border border-amber-700/70 bg-amber-950/20 p-2';
+            const tierTitle = document.createElement('div');
+            tierTitle.className = 'text-[10px] font-mono text-amber-300 uppercase tracking-wider mb-1.5';
+            tierTitle.textContent = unlocked
+                ? '☠️ GEFAHRENSTUFE WÄHLEN (ENDGAME FREIGESCHALTET):'
+                : '🔒 GEFAHRENSTUFE II–III (EBENE 4–5):';
+            tierWrap.appendChild(tierTitle);
+
+            const tierGrid = document.createElement('div');
+            tierGrid.className = 'grid grid-cols-3 gap-1.5';
+            const tiers = [
+                { id: 1, label: 'STUFE I', sub: 'Ebene 3' },
+                { id: 2, label: 'STUFE II', sub: 'Ebene 4 · +35%' },
+                { id: 3, label: 'STUFE III', sub: 'Ebene 5 · +70%' }
+            ];
+            const buttons = [];
+            const updateTierButtons = () => {
+                buttons.forEach(({ btn, tId, locked }) => {
+                    if (locked) {
+                        btn.className = 'border border-gray-700 bg-black/50 text-gray-500 p-1.5 text-[10px] font-mono cursor-not-allowed opacity-60';
+                    } else if (selectedTier === tId) {
+                        btn.className = 'border-2 border-amber-400 bg-amber-900/40 text-amber-200 p-1.5 text-[10px] font-mono font-bold';
+                    } else {
+                        btn.className = 'border border-green-800 bg-black/70 text-green-400 hover:border-amber-400 p-1.5 text-[10px] font-mono';
+                    }
+                });
+            };
+            tiers.forEach(t => {
+                const locked = t.id > 1 && !unlocked;
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.dataset.tier = String(t.id);
+                b.disabled = locked;
+                b.innerHTML = `<div>${locked ? '🔒 ' : ''}${t.label}</div><div class="text-[9px] opacity-80">${t.sub}</div>`;
+                if (!locked) {
+                    b.onclick = () => { selectedTier = t.id; updateTierButtons(); };
+                }
+                buttons.push({ btn: b, tId: t.id, locked });
+                tierGrid.appendChild(b);
+            });
+            updateTierButtons();
+            tierWrap.appendChild(tierGrid);
+            if (!unlocked) {
+                const hint = document.createElement('div');
+                hint.className = 'text-[10px] text-amber-400/80 font-mono mt-1.5';
+                hint.textContent = "Schließe 'Der Schrecken des Ödlands' ab, um Ebene 4–5 & seltene Mod-Drops freizuschalten.";
+                tierWrap.appendChild(hint);
+            }
+            box.appendChild(tierWrap);
+        }
+
         const btnContainer = document.createElement('div');
         btnContainer.className = "flex gap-2 justify-center w-full";
         const btnYes = document.createElement('button');
         btnYes.className = "action-button border-red-500 text-red-400 font-bold flex-1";
         btnYes.textContent = "BETRETEN";
-        btnYes.onclick = () => { UI.leaveDialog(); if(callback) callback(); };
+        btnYes.onclick = () => { UI.leaveDialog(); if(callback) callback(selectedTier); };
         const btnNo = document.createElement('button');
         btnNo.className = "action-button border-green-500 text-green-400 font-bold flex-1";
         btnNo.textContent = "FLUCHT";
@@ -1058,16 +1118,17 @@ Object.assign(UI, {
         box.appendChild(btn); overlay.appendChild(box);
     },
 
-    showDungeonVictory: function(caps, lvl) {
+    showDungeonVictory: function(caps, lvl, tier = 1) {
         const overlay = document.createElement('div');
         overlay.id = "victory-overlay";
         overlay.className = "absolute inset-0 z-[90] flex flex-col items-center justify-center bg-black/95 p-4 animate-fadeIn pointer-events-auto";
+        const tierTxt = tier >= 3 ? ' · STUFE III' : (tier === 2 ? ' · STUFE II' : '');
         
         overlay.innerHTML = `
             <div class="pip-modal-box text-center mb-4 relative mx-4" onclick="event.stopPropagation()">
                 <div class="text-6xl mb-2">👑⚔️</div>
                 <h2 class="pip-title text-4xl mb-2">VICTORY!</h2>
-                <p class="text-green-300 mb-4 font-bold text-lg">DUNGEON (LVL ${lvl}) GECLEARED!</p>
+                <p class="text-green-300 mb-4 font-bold text-lg">DUNGEON (EBENE ${lvl}${tierTxt}) GECLEARED!</p>
                 <div class="text-2xl text-[#39ff14] font-bold border-t border-b border-green-700 py-2 mb-4 bg-[#020d02]">+${caps} KRONKORKEN</div>
                 <p class="text-xs text-green-500 mb-4">Komme in 10 Minuten wieder!</p>
                 <button type="button" id="btn-victory-close" class="action-button w-full font-bold">ZURÜCK</button>

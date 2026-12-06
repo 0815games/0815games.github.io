@@ -869,7 +869,9 @@ Object.assign(Game, {
         
         let scrapAmount = Math.max(1, Math.floor(value / 10));
         const perkLvl = this.getPerkLevel('scrapper');
+        const masterCraftLvl = this.getPerkLevel('master_crafter');
         if (perkLvl > 0) scrapAmount += perkLvl;
+        if (masterCraftLvl > 0) scrapAmount += masterCraftLvl;
         const outputs = [{id: 'junk_metal', count: scrapAmount}];
         if (isLegendaryItem && this.items && this.items.legendary_part) {
             outputs.push({ id: 'legendary_part', count: 1 });
@@ -888,6 +890,9 @@ Object.assign(Game, {
             let screws = Math.max(1, Math.floor(value / 50));
             if (perkLvl >= 2 && Math.random() < 0.4) screws *= 2;
             outputs.push({id: 'screws', count: screws});
+        }
+        if (isComplex && masterCraftLvl >= 2 && !outputs.some(o => o.id === 'screws')) {
+            outputs.push({id: 'screws', count: 1});
         }
         const plasticChance = 0.2 + (perkLvl * 0.15);
         if (value >= 100 && Math.random() < plasticChance) {
@@ -956,21 +961,25 @@ Object.assign(Game, {
             }
         }
         const outputId = recipe.out === 'AMMO' ? 'ammo' : recipe.out;
+        const masterCraftLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('master_crafter') : 0;
+        const bonusCount = (masterCraftLvl > 0 && ['ammo', 'med', 'cooking'].includes(recipe.type)) ? masterCraftLvl : 0;
+        const outCount = (recipe.count || 1) + bonusCount;
         const limit = this.getStackLimit(outputId);
         const frei = danach.filter(i => i.id === outputId && this.istEinfacherStapel(i))
             .reduce((n, i) => n + Math.max(0, limit - i.count), 0);
         const slots = Math.max(0, this.getMaxSlots() - danach.length);
-        if (recipe.count > frei + slots * limit ||
+        if (outCount > frei + slots * limit ||
             (outputId === 'camp_kit' && danach.some(i => i.id === 'camp_kit'))) {
             UI.log('Nicht genug Platz für das hergestellte Item.', 'text-red-500'); return;
         }
         for (const [reqId, needed] of Object.entries(recipe.req)) this.removeFromInventory(reqId, needed);
-        this.addToInventory(outputId, recipe.count);
+        this.addToInventory(outputId, outCount);
 
-        UI.log(`Hergestellt: ${recipe.count}x ${recipe.out === "AMMO" ? "Munition" : this.items[recipe.out].name}`, "text-green-400 font-bold");
+        const bonusText = bonusCount > 0 ? ` (+${bonusCount} Meister-Tüftler)` : '';
+        UI.log(`Hergestellt: ${outCount}x ${recipe.out === "AMMO" ? "Munition" : this.items[recipe.out].name}${bonusText}`, "text-green-400 font-bold");
 
         if(typeof Game.updateQuestProgress === 'function' && recipe.out !== "AMMO") {
-            Game.updateQuestProgress('collect', recipe.out, recipe.count);
+            Game.updateQuestProgress('collect', recipe.out, outCount);
         }
         if(typeof Game.updateQuestProgress === 'function' && recipe.type === 'cooking') {
             Game.updateQuestProgress('cook', 'any', 1);

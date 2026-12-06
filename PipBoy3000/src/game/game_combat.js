@@ -325,6 +325,16 @@ window.VatsSystem = {
             if (isRobot) vsRobotMult = 1.30;
             if (key === 'sensor' || key === 'core') critBonus += 15;
         }
+        if (mods.has('mod_suppressor')) {
+            if (isPrecision) critBonus += 15;
+            const isNight = (typeof Game !== 'undefined' && Game.state && window.WorldWeather && typeof window.WorldWeather.isNight === 'function')
+                ? window.WorldWeather.isNight(Game.state) : false;
+            if (isNight) critBonus += 20;
+        }
+        if (mods.has('mod_cryo_coil')) {
+            armorPierce += 0.20;
+            critBonus += 10;
+        }
         if (mods.has('mod_serrated_blade') && armor <= 0.15) {
             bleedOnHit = true;
         }
@@ -731,9 +741,17 @@ window.Combat = {
             const mastery = window.BestiaryMastery ? window.BestiaryMastery.getBonus(this.enemy, Game.state) : null;
             if (mastery && mastery.dmgMult > 1) dmg *= mastery.dmgMult;
 
+            const isNightCombat = (window.WorldWeather && typeof window.WorldWeather.isNight === 'function' && window.WorldWeather.isNight(Game.state))
+                || Boolean(this.enemy && this.enemy.isNocturnal);
+            const nightStalkerLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('night_stalker') : 0;
+            if (nightStalkerLvl > 0 && isNightCombat) {
+                dmg *= (1 + nightStalkerLvl * 0.10);
+            }
+
             let isCrit = false;
             const stealthCrit = (this.enemy && this.enemy._vatsDebuffs && this.enemy._vatsDebuffs.stealthCrit) ? 25 : 0;
-            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0) + (pMod.critBonus || 0) + (mastery ? mastery.critBonus : 0) + stealthCrit; 
+            const nightCrit = (nightStalkerLvl > 0 && isNightCombat) ? (nightStalkerLvl * 4) : 0;
+            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0) + (pMod.critBonus || 0) + (mastery ? mastery.critBonus : 0) + stealthCrit + nightCrit; 
             if (stealthCrit && this.enemy && this.enemy._vatsDebuffs) this.enemy._vatsDebuffs.stealthCrit = false; 
             
             if(Math.random() * 100 <= critChance) {
@@ -777,6 +795,14 @@ window.Combat = {
 
             if (!this.enemy._vatsDebuffs) {
                 this.enemy._vatsDebuffs = { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] };
+            }
+            const activeWpnMods = window.VatsSystem ? window.VatsSystem.getActiveModIds(wpn) : [];
+            if (activeWpnMods.includes('mod_cryo_coil') && this.enemy.hp > 0) {
+                this.enemy._vatsDebuffs.hitPenalty = Math.min(45, (this.enemy._vatsDebuffs.hitPenalty || 0) + 15);
+                if (Math.random() < 0.25) {
+                    this.enemy._vatsDebuffs.stunnedTurns = Math.max(this.enemy._vatsDebuffs.stunnedTurns || 0, 1);
+                    this.log('❄️ KRYO-SCHOCK! Gegner eingefroren & betäubt!', 'text-cyan-300 font-bold');
+                }
             }
             const debuffs = this.enemy._vatsDebuffs;
             if (part.effect && !debuffs.crippledParts.includes(part.key)) {
@@ -859,7 +885,9 @@ window.Combat = {
         if (itemDef.type === 'grenade') {
             if (!Game.removeFromInventory(itemId, 1)) return false;
             const perBonus = Math.floor((typeof Game.getStat === 'function' ? Game.getStat('PER') : 5) * 1.5);
+            const demoLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('demolition_expert') : 0;
             let dmg = (itemDef.dmg || 25) + perBonus;
+            if (demoLvl > 0) dmg = Math.floor(dmg * (1 + demoLvl * 0.25));
             const eId = window.VatsSystem ? window.VatsSystem.resolveEnemyId(this.enemy) : null;
             const isRobot = eId === 'protectron' || eId === 'sentryBot' || this.enemy.bossDungeonType === 'military';
 

@@ -3,7 +3,7 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 14.0.67
+Stand: Version 14.0.68
 
 ## 1. Waffen
 
@@ -116,20 +116,24 @@ Die END- und AGI-Boni wirken trotzdem: END erhöht die Maximal-HP, AGI senkt die
 | Mysteriöser Fremder | 5 | +2% Krit-Chance im V.A.T.S. pro Stufe. | ja |
 | Revolverheld | 5 | +10% Schaden mit Schusswaffen pro Stufe. | ja |
 | Schläger | 5 | +10% Schaden im Nahkampf pro Stufe. | ja |
+| Meister-Tüftler | 3 | +1 Bonus-Ausbeute beim Munitions-, Chem- & Koch-Craften sowie +1 Schrott (und ab Stufe 2 +1 Schraube) beim Zerlegen pro Stufe. | ja |
+| Sprengmeister | 3 | +25% Granatenschaden (Splitter, EMP, Blend) pro Stufe im V.A.T.S. | ja |
+| Nachtpirscher | 3 | +10% V.A.T.S.-Schaden & +4% Krit-Chance bei Nacht (20:00–06:00) pro Stufe. | ja |
+| Karawanen-Liebling | 3 | -5% Einkaufspreise & +10% Verkaufspreise bei Händlern pro Stufe. | ja |
 
-Alle 10 Perks werden im Code gelesen.
+Alle 14 Perks werden im Code gelesen.
 
 ## 4. SPECIAL
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:714`<br>`src/ui/ui_view_town.js:1367` | 2 | 11 |
-| PER | `src/data/data_minigames.js:195`<br>`src/data/data_minigames.js:345`<br>`src/game/game_combat.js:642`<br>`src/game/game_combat.js:861` | 4 | 6 |
+| STR | `src/game/game_combat.js:724`<br>`src/ui/ui_view_town.js:1367` | 2 | 11 |
+| PER | `src/data/data_minigames.js:195`<br>`src/data/data_minigames.js:345`<br>`src/game/game_combat.js:652`<br>`src/game/game_combat.js:887` | 4 | 6 |
 | END | `src/game/game_core.js:177` | 1 | 45 |
-| CHA | `src/game/game_world_logic.js:762` | 1 | 0 |
+| CHA | `src/game/game_world_logic.js:766` | 1 | 0 |
 | INT | `src/data/data_minigames.js:87`<br>`src/data/data_minigames.js:447` | 2 | 4 |
-| AGI | `src/data/data_minigames.js:344`<br>`src/game/game_combat.js:963`<br>`src/ui/ui_view_town.js:1368` | 3 | -2 |
-| LUC | `src/data/data_minigames.js:297`<br>`src/game/game_combat.js:1200`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:303` | 4 | 0 |
+| AGI | `src/data/data_minigames.js:344`<br>`src/game/game_combat.js:991`<br>`src/ui/ui_view_town.js:1368` | 3 | -2 |
+| LUC | `src/data/data_minigames.js:297`<br>`src/game/game_combat.js:1228`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:303` | 4 | 0 |
 
 ## 5. Verbrauchsgüter
 
@@ -238,7 +242,7 @@ kommt mit rund 16 RAD durch - etwa ein halbes RadAway.
 
 ## 10. Fazit
 
-Das Spiel hat 37 Waffen, 35 Rüstungsteile, 10 Perks,
+Das Spiel hat 37 Waffen, 35 Rüstungsteile, 14 Perks,
 19 Verbrauchsgüter und 19 Monster.
 
 - ✓ Rüstung mindert Schaden

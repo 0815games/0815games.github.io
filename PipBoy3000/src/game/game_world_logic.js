@@ -207,12 +207,14 @@ window.CaravanTrader = {
         const stock = Game.state ? this.ensureStock(sector) : { items: this._buildInventory(sector, 0) };
         const rawList = (stock && Array.isArray(stock.items)) ? stock.items : [];
         const factor = typeof Game.charismaFaktor === 'function' ? Game.charismaFaktor('kaufen') : 1;
+        const caravanLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('caravan_favorite') : 0;
+        const buyFactor = factor * Math.max(0.85, 1 - caravanLvl * 0.05);
         return rawList.map(entry => {
             const def = Game.items[entry.id];
             if (!def) return null;
             const mult = Number.isFinite(entry.priceMult) ? entry.priceMult : 1;
             const basePrice = (def.cost || 10) * entry.qty * mult;
-            const price = Math.max(1, Math.round(basePrice * factor));
+            const price = Math.max(1, Math.round(basePrice * buyFactor));
             return { ...entry, def, price };
         }).filter(Boolean);
     },
@@ -255,13 +257,15 @@ window.CaravanTrader = {
         if (window.CoopWalkActionGuard?.isBlocked()) return { count: 0, caps: 0 };
         if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return { count: 0, caps: 0 };
         const cha = typeof Game.charismaFaktor === 'function' ? Game.charismaFaktor('verkaufen') : 1;
+        const caravanSellLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('caravan_favorite') : 0;
+        const sellFactor = cha * (1 + caravanSellLvl * 0.10);
         let totalCount = 0;
         let totalCaps = 0;
         const keep = [];
         for (const item of Game.state.inventory) {
             const def = Game.items && Game.items[item.id];
             if (def && def.type === 'junk') {
-                const unitPrice = Math.max(1, Math.floor((def.cost || 2) * 0.40 * cha));
+                const unitPrice = Math.max(1, Math.floor((def.cost || 2) * 0.40 * sellFactor));
                 totalCaps += unitPrice * (item.count || 1);
                 totalCount += (item.count || 1);
             } else {
@@ -790,13 +794,15 @@ Object.assign(Game, {
             stock = (this.state.shop.stock && this.state.shop.stock[id] !== undefined) ? this.state.shop.stock[id] : 0;
         }
 
-        // Charisma + Rusty-Springs-Kopfgeld-Ruf + Stadt-Ruf wirken auf den Endpreis.
+        // Charisma + Rusty-Springs-Kopfgeld-Ruf + Stadt-Ruf + Karawanen-Liebling wirken auf den Endpreis.
         const bountiesDone = Number((this.state.bounties && this.state.bounties.completed) || 0);
         const repFactor = bountiesDone >= 15 ? 0.85 : (bountiesDone >= 5 ? 0.90 : 1);
         const cityRepFactor = (window.CityReputation && typeof window.CityReputation.getShopFactor === 'function')
             ? window.CityReputation.getShopFactor(this.state, this.state.currentCityId)
             : 1;
-        const combinedRep = Math.max(0.70, Math.min(repFactor, cityRepFactor));
+        const caravanLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('caravan_favorite') : 0;
+        const caravanBuyFactor = Math.max(0.85, 1 - (caravanLvl * 0.05));
+        const combinedRep = Math.max(0.65, Math.min(repFactor, cityRepFactor) * caravanBuyFactor);
         if (pricePerUnit > 0) {
             pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor('kaufen') * combinedRep));
         }
@@ -856,8 +862,10 @@ Object.assign(Game, {
         if (!item) return;
 
         let valMult = (entry.props && entry.props.valMult ? entry.props.valMult : 1) + (entry.props && entry.props.modValBonus ? entry.props.modValBonus : 0);
-        // Grundwert 25 % des Katalogpreises, CHA hebt ihn an.
-        let unitPrice = Math.floor((item.cost * 0.25) * valMult * this.charismaFaktor('verkaufen'));
+        const caravanSellLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('caravan_favorite') : 0;
+        const caravanSellMult = 1 + (caravanSellLvl * 0.10);
+        // Grundwert 25 % des Katalogpreises, CHA & Karawanen-Liebling heben ihn an.
+        let unitPrice = Math.floor((item.cost * 0.25) * valMult * this.charismaFaktor('verkaufen') * caravanSellMult);
         if (unitPrice < 1) unitPrice = 1;
 
         let amount = 1;

@@ -1,8 +1,13 @@
 # Pip-Boy 3003 — Aufgaben- & Statusliste
-# Stand: 06.12.2026 (aktualisiert zu v14.0.67)
+# Stand: 06.12.2026 (aktualisiert zu v14.0.68)
 
 ## Erledigt
 
+- [x] WELLE 4 (`v14.0.68`): 4 späte Mod-Upgrades (`mod_suppressor`,
+      `mod_cryo_coil`, `armor_mod_ceramic`, `armor_mod_exo_pack` + PNG-Icons),
+      4 neue Perks (`master_crafter`, `demolition_expert`, `night_stalker`,
+      `caravan_favorite`, jetzt 14 Perks) sowie Gefahrenstufe II/III (Ebene 4–5)
+      für Militärbunker & Funkturm.
 - [x] ADMIN-ANMELDUNG: Klartext-Zugangsdaten entfernt; Firebase-Auth mit
       freigegebener Admin-UID und `database.rules.json` aktiv
       (`tests/admin-login.test.mjs` inkl. Schreibpfad-Tests).

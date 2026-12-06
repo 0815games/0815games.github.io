@@ -1,4 +1,4 @@
-# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.67)
+# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.68)
 **Herausgeber:** Vault-Tec Publikationen (Post-War Edition) · **Status:** Genehmigt für Vault-101-Bewohner
 
 Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 2.0, Waffen-Modding, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
@@ -70,7 +70,7 @@ Die Positionen aller Orte werden pro Welt neu gewürfelt (über Quest-Kompass un
 Im Ödland warten **5 Dungeon-Typen** mit je **3 Ebenen**:
 - `S` **Supermarkt** (Regalgänge) · `H` **Verstrahlte Höhle** · `A` **Militärbunker** · `R` **Raider-Lager** · `K` **Funkturm-Labyrinth**
 - **Minispiele an Truhen:** Schlösser knacken (`lockpicking`), Bomben entschärfen (`defusal`), Terminals hacken (`hacking`, skaliert mit **INT**) und Sicherheits-Memory (`memory`).
-- **Benannte Endbosse auf Ebene 3:** Vor dem Öffnen der Ebene-3-Tresor-Truhe (`X`) stellt sich dir der jeweilige Endboss (z. B. *Plünderer-Boss „Klingenzahn“*, *Königin der Tiefe*, *Bunker-Wachbot MK-IX*, *Kriegsherr „Eisenfaust“* oder *Alpha-Todeskralle des Turms*). Ein Sieg schaltet die Truhe frei und droppt garantiert einen **Waffen-Mod** und ein **Legendäres Modul**.
+- **Benannte Endbosse & Gefahrenstufe II/III (bis Ebene 5):** Vor dem Öffnen der End-Tresor-Truhe (`X`) stellt sich dir der jeweilige Endboss (z. B. *Plünderer-Boss „Klingenzahn“*, *Königin der Tiefe*, *Bunker-Wachbot MK-IX*, *Kriegsherr „Eisenfaust“* oder *Alpha-Todeskralle des Turms*). Ein Sieg schaltet die Truhe frei und droppt garantiert einen **Waffen-Mod** und ein **Legendäres Modul**. Nach Abschluss der Endgame-Quest stehen bei **Militärbunker (`A`)** und **Funkturm (`K`)** zusätzlich **Gefahrenstufe II (Ebene 4, +35 %)** und **Stufe III (Ebene 5, +70 %)** mit späten Mod-Drops (*Schalldämpfer*, *Kryo-Spule*, *Keramikplatte*, *Exo-Tragegestell*) bereit.
 
 ---
 
@@ -82,7 +82,7 @@ Im Ödland warten **5 Dungeon-Typen** mit je **3 Ebenen**:
 ---
 
 ## 👥 9. S.P.E.C.I.A.L., Perks & Koop-Modus
-- **S.P.E.C.I.A.L. & Perks:** Attribute lassen sich bis **20** steigern (ab 10 gilt Soft-Cap mit 2 Punkten pro Stufe). **10 Perks** verstärken Heilung, Traglast, Schaden, Krit-Chance, XP, Schrottfunde und Strahlungsschutz.
+- **S.P.E.C.I.A.L. & Perks:** Attribute lassen sich bis **20** steigern (ab 10 gilt Soft-Cap mit 2 Punkten pro Stufe). **14 Perks** verstärken Heilung, Traglast, Schaden, Krit-Chance, XP, Schrottfunde, Strahlungsschutz, Crafting-Ausbeute (*Meister-Tüftler*), Granaten (*Sprengmeister*), Nachtkampf (*Nachtpirscher*) und Handel (*Karawanen-Liebling*).
 - **Freunde & Zweiertrupp (Koop):** Über das Freunde-Menü lassen sich Mitspieler per Name suchen, Freundschaften schließen und ein **Zweiertrupp** bilden. Gastgeber und Gast erkunden denselben Sektor gemeinsam, können **gemeinsame Sektorwechsel** abstimmen und im **gemeinsamen V.A.T.S.-Kampf** abwechselnd angreifen, heilen oder fliehen — mit synchronisierten XP/Kronkorken und geschütztem Gast-Heimatspeicher.
 
 ---

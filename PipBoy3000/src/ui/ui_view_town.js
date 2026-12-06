@@ -1796,6 +1796,8 @@ Object.assign(UI, {
             : 1;
         const cityPct = Math.round((1 - cityFactor) * 100);
         const repDiscPct = Math.max(bountyPct, cityPct);
+        const caravanPerkLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('caravan_favorite') : 0;
+        const caravanPerkPct = caravanPerkLvl * 5;
         const shopTitle = Game.state.currentCityId === 'new_arroyo'
             ? 'BOTANIK-BASAR'
             : (Game.state.currentCityId === 'steel_citadel' ? 'ZITADELLEN-WAFFENKAMMER' : 'HANDELSPOSTEN');
@@ -1808,7 +1810,7 @@ Object.assign(UI, {
                     <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block" style="mix-blend-mode: screen;">
                     <div class="min-w-0">
                         <h2 class="pip-title leading-none">${shopTitle}</h2>
-                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ''}</div>
+                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ''}${caravanPerkPct > 0 ? ` · <span class="text-amber-300">KARAWANEN-PERK -${caravanPerkPct}%/+${caravanPerkLvl * 10}%</span>` : ''}</div>
                     </div>
                 </div>
                 <div class="flex gap-2 shrink-0">
@@ -2013,7 +2015,9 @@ Object.assign(UI, {
             if (item.id === 'fists' || item.id === 'camp_kit') return;
 
             let valMult = (item.props && item.props.valMult ? item.props.valMult : 1) + (item.props && item.props.modValBonus ? item.props.modValBonus : 0);
-            let sellPrice = Math.floor((def.cost * 0.25) * valMult);
+            const chaSell = typeof Game.charismaFaktor === 'function' ? Game.charismaFaktor('verkaufen') : 1;
+            const caravanSellLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('caravan_favorite') : 0;
+            let sellPrice = Math.floor((def.cost * 0.25) * valMult * chaSell * (1 + caravanSellLvl * 0.10));
             if(sellPrice < 1) sellPrice = 1;
             const canSell = Game.state.shop.merchantCaps >= sellPrice;
             const name = (item.props && item.props.name) ? item.props.name : def.name;

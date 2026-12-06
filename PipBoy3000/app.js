@@ -86,7 +86,11 @@
     { id: "swift_learner", name: "Heller Kopf", desc: "+5% Erfahrungspunkte (XP) pro Stufe.", icon: "🧠", max: 5 },
     { id: "mysterious_stranger", name: "Mysteriöser Fremder", desc: "+2% Krit-Chance im V.A.T.S. pro Stufe.", icon: "🕵️", max: 5 },
     { id: "gunslinger", name: "Revolverheld", desc: "+10% Schaden mit Schusswaffen pro Stufe.", icon: "🔫", max: 5 },
-    { id: "slugger", name: "Schläger", desc: "+10% Schaden im Nahkampf pro Stufe.", icon: "🏏", max: 5 }
+    { id: "slugger", name: "Schläger", desc: "+10% Schaden im Nahkampf pro Stufe.", icon: "🏏", max: 5 },
+    { id: "master_crafter", name: "Meister-Tüftler", desc: "+1 Bonus-Ausbeute beim Munitions-, Chem- & Koch-Craften sowie +1 Schrott (und ab Stufe 2 +1 Schraube) beim Zerlegen pro Stufe.", icon: "🔧", max: 3 },
+    { id: "demolition_expert", name: "Sprengmeister", desc: "+25% Granatenschaden (Splitter, EMP, Blend) pro Stufe im V.A.T.S.", icon: "💣", max: 3 },
+    { id: "night_stalker", name: "Nachtpirscher", desc: "+10% V.A.T.S.-Schaden & +4% Krit-Chance bei Nacht (20:00–06:00) pro Stufe.", icon: "🌙", max: 3 },
+    { id: "caravan_favorite", name: "Karawanen-Liebling", desc: "-5% Einkaufspreise & +10% Verkaufspreise bei Händlern pro Stufe.", icon: "🐪", max: 3 }
   ];
   window.GameData.questDefs = [
     // HAUPT-MISSIONEN: AKT 1 (Überleben & Aufbruch)
@@ -956,6 +960,26 @@
       vatsAbility: "EMP-ÜBERLADUNG (+30% Roboter-DMG, 35% AP, +15% Sensor-Krit)",
       desc: "Hochleistungsspule für Energiewaffen (+40% DMG, +15% Krit, EMP-Überladung)."
     },
+    mod_suppressor: {
+      name: "Mod: Schalldämpfer",
+      type: "weapon_mod",
+      cost: 340,
+      modSlot: "barrel",
+      modCategory: "ballistic",
+      modBonus: { dmgMult: 0.2, critBonus: 12, hitBonus: 8, valMult: 0.45 },
+      vatsAbility: "LAUTLOS (+15% Präzisions-Krit, +20% Nacht-Krit)",
+      desc: "Präzisions-Schalldämpfer für ballistische Waffen (+20% DMG, +8% Treffer, +12% Krit, tödlich bei Nacht)."
+    },
+    mod_cryo_coil: {
+      name: "Mod: Kryo-Spule",
+      type: "weapon_mod",
+      cost: 380,
+      modSlot: "coil",
+      modCategory: "energy",
+      modBonus: { dmgMult: 0.35, hitBonus: 10, critBonus: 10, valMult: 0.55 },
+      vatsAbility: "KÄLTE-SCHOCK (25% Betäubungs-Chance & -15% Gegner-Treffer)",
+      desc: "Kryo-Emitter für Energiewaffen (+35% DMG, +10% Treffer, +10% Krit, friert Gegner ein)."
+    },
     mod_serrated_blade: {
       name: "Mod: Gezahnte Klinge",
       type: "weapon_mod",
@@ -1012,6 +1036,24 @@
       modCategory: "armor",
       modBonus: { def: 2, STR: 1, AGI: 1, valMult: 0.45 },
       desc: "Hydraulische Stützstreben (+2 DEF, +1 STR, +1 AGI)."
+    },
+    armor_mod_ceramic: {
+      name: "Mod: Keramikplatte",
+      type: "armor_mod",
+      cost: 320,
+      modSlot: "plating",
+      modCategory: "armor",
+      modBonus: { def: 6, RAD_RESIST: 15, valMult: 0.5 },
+      desc: "Verbund-Keramikpanzerung für Rüstung (+6 DEF, +15 RAD-Schutz)."
+    },
+    armor_mod_exo_pack: {
+      name: "Mod: Exo-Tragegestell",
+      type: "armor_mod",
+      cost: 300,
+      modSlot: "utility",
+      modCategory: "back",
+      modBonus: { slots: 8, STR: 1, valMult: 0.45 },
+      desc: "Leichtbau-Rucksackgestell (+8 Inventar-Slots, +1 STR nur für Rucksäcke)."
     },
     // --- TAKTIK-GRANATEN (V.A.T.S.-Kampf) ---
     frag_grenade: {
@@ -1129,6 +1171,8 @@
     "ammo_cell",
     "ammo_micro",
     "ammo_shell",
+    "armor_mod_ceramic",
+    "armor_mod_exo_pack",
     "armor_mod_lead",
     "armor_mod_pockets",
     "armor_mod_servo",
@@ -1208,12 +1252,14 @@
     "metal_armor",
     "metal_arms",
     "minigun",
+    "mod_cryo_coil",
     "mod_ext_mag",
     "mod_heavy_barrel",
     "mod_overcharge_coil",
     "mod_receiver_hardened",
     "mod_scope",
     "mod_serrated_blade",
+    "mod_suppressor",
     "mod_weighted_grip",
     "nuclear_mat",
     "nuka_boost",
@@ -1345,11 +1391,15 @@
     { id: "craft_mod_ext_mag", type: "weapon_mod", out: "mod_ext_mag", count: 1, req: { "springs": 3, "gears": 3, "junk_metal": 4 }, lvl: 4 },
     { id: "craft_mod_receiver_hardened", type: "weapon_mod", out: "mod_receiver_hardened", count: 1, req: { "titanium": 1, "gears": 4, "screws": 5, "oil": 2 }, lvl: 5 },
     { id: "craft_mod_overcharge_coil", type: "weapon_mod", out: "mod_overcharge_coil", count: 1, req: { "circuit": 3, "nuclear_mat": 2, "springs": 2 }, lvl: 6 },
+    { id: "craft_mod_suppressor", type: "weapon_mod", out: "mod_suppressor", count: 1, req: { "titanium": 1, "adhesive": 3, "springs": 3, "cloth": 2 }, lvl: 5 },
+    { id: "craft_mod_cryo_coil", type: "weapon_mod", out: "mod_cryo_coil", count: 1, req: { "circuit": 3, "nuclear_mat": 2, "titanium": 1, "adhesive": 2 }, lvl: 6 },
     // --- RÜSTUNGS-MODS & TAKTIK-GRANATEN ---
     { id: "craft_armor_mod_lead", type: "armor_mod", out: "armor_mod_lead", count: 1, req: { "junk_metal": 4, "adhesive": 1 }, lvl: 1 },
     { id: "craft_armor_mod_pockets", type: "armor_mod", out: "armor_mod_pockets", count: 1, req: { "leather": 3, "cloth": 4, "duct_tape": 2 }, lvl: 1 },
     { id: "craft_armor_mod_titanium", type: "armor_mod", out: "armor_mod_titanium", count: 1, req: { "titanium": 1, "screws": 4, "adhesive": 2 }, lvl: 3 },
     { id: "craft_armor_mod_servo", type: "armor_mod", out: "armor_mod_servo", count: 1, req: { "circuit": 2, "springs": 3, "gears": 3 }, lvl: 4 },
+    { id: "craft_armor_mod_ceramic", type: "armor_mod", out: "armor_mod_ceramic", count: 1, req: { "titanium": 2, "adhesive": 3, "plastic": 4 }, lvl: 5 },
+    { id: "craft_armor_mod_exo_pack", type: "armor_mod", out: "armor_mod_exo_pack", count: 1, req: { "titanium": 1, "springs": 4, "gears": 3, "duct_tape": 2 }, lvl: 5 },
     { id: "craft_frag_grenade", type: "ammo", out: "frag_grenade", count: 2, req: { "junk_metal": 2, "gunpowder": 2, "screws": 1 }, lvl: 1 },
     { id: "craft_flash_grenade", type: "ammo", out: "flash_grenade", count: 2, req: { "junk_metal": 2, "oil": 1, "adhesive": 1 }, lvl: 1 },
     { id: "craft_emp_grenade", type: "ammo", out: "emp_grenade", count: 2, req: { "circuit": 2, "springs": 1, "nuclear_mat": 1 }, lvl: 3 },
@@ -29104,24 +29154,37 @@
         if (typeof UI !== "undefined") UI.showDungeonLocked(Math.ceil((c - Date.now()) / 6e4));
         return;
       }
-      if (typeof UI !== "undefined") UI.showDungeonWarning(() => this.enterDungeon(t), t);
+      if (typeof UI !== "undefined") UI.showDungeonWarning((tier = 1) => this.enterDungeon(t, 1, tier), t);
     },
-    enterDungeon: function(t, l = 1) {
+    enterDungeon: function(t, l = 1, tier = null) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
+      const tiers = window.DungeonTiers || {
+        getMaxLevel: (dt, tr = 1) => (dt === "military" || dt === "tower") && Number(tr) >= 3 ? 5 : (dt === "military" || dt === "tower") && Number(tr) === 2 ? 4 : 3,
+        isUnlocked: (st) => {
+          const done = st && Array.isArray(st.completedQuests) ? st.completedQuests : [];
+          return done.includes("q_wasteland_legend") || done.includes("q_apex_predator");
+        }
+      };
       if (l === 1) {
         this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
         this.state.sectorExploredCache = JSON.parse(JSON.stringify(this.state.explored));
+        const unlocked = tiers.isUnlocked(this.state);
+        const chosenTier = (t === "military" || t === "tower") && unlocked && [1, 2, 3].includes(Number(tier)) ? Number(tier) : 1;
+        this.state.dungeonTier = chosenTier;
+        this.state.dungeonMaxLevel = tiers.getMaxLevel(t, chosenTier);
       }
-      if (l === 1 || l >= 3) this.state.dungeonBossDefeated = false;
+      const activeTier = this.state.dungeonTier || 1;
+      const maxL = this.state.dungeonMaxLevel || 3;
+      if (l === 1 || l >= maxL) this.state.dungeonBossDefeated = false;
       this.state.dungeonLevel = l;
       this.state.dungeonType = t;
       if (typeof WorldGen !== "undefined") {
-        const dSeed = (this.state.sector.x + 1) * 131 + (this.state.sector.y + 1) * 977 + l * 7919 + t.charCodeAt(0) * 37;
-        const d = WorldGen.generateDungeonLayout(this.MAP_W, this.MAP_H, t, l, dSeed);
+        const dSeed = (this.state.sector.x + 1) * 131 + (this.state.sector.y + 1) * 977 + l * 7919 + t.charCodeAt(0) * 37 + activeTier * 997;
+        const d = WorldGen.generateDungeonLayout(this.MAP_W, this.MAP_H, t, l, dSeed, maxL);
         this.state.currentMap = d.map;
         this.state.player.x = d.startX;
         this.state.player.y = d.startY;
-        if (l < 3) {
+        if (l < maxL) {
           let hasStairs = false;
           for (let y = 0; y < this.MAP_H; y++) for (let x = 0; x < this.MAP_W; x++) if (this.state.currentMap[y][x] === "v") hasStairs = true;
           if (!hasStairs) {
@@ -29130,13 +29193,15 @@
         }
       }
       const dungeonNames = { market: "Supermarkt", cave: "Höhle", military: "Militärbunker", raider: "Raider-Lager", tower: "Funkturm" };
-      this.state.zone = `${dungeonNames[t] || "Dungeon"} (Ebene ${l})`;
+      const tierLabel = activeTier === 3 ? " [STUFE III]" : activeTier === 2 ? " [STUFE II]" : "";
+      const depthLabel = maxL > 3 ? ` (Ebene ${l}/${maxL})` : ` (Ebene ${l})`;
+      this.state.zone = `${dungeonNames[t] || "Dungeon"}${tierLabel}${depthLabel}`;
       this.state.explored = {};
       this.reveal(this.state.player.x, this.state.player.y);
       if (this.renderStaticMap) this.renderStaticMap();
       if (typeof UI !== "undefined") {
         UI.update();
-        if (l === 1 && UI.log) UI.log(`${dungeonNames[t] || "Dungeon"}: Triff Gegner (rot) im Gang oder suche den Abstieg ▼ bis Ebene 3!`, "text-yellow-400");
+        if (l === 1 && UI.log) UI.log(`${dungeonNames[t] || "Dungeon"}${tierLabel}: Triff Gegner (rot) im Gang oder suche den Abstieg ▼ bis Ebene ${maxL}!`, "text-yellow-400");
       }
     },
     descendDungeon: function() {
@@ -29149,7 +29214,8 @@
     },
     openChest: function(x, y) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
-      if (this.state.dungeonLevel >= 3) {
+      const targetBossLvl = this.state.dungeonMaxLevel || 3;
+      if (this.state.dungeonLevel >= targetBossLvl) {
         if (!this.state.dungeonBossDefeated && window.DungeonBosses && typeof window.DungeonBosses.start === "function") {
           window.DungeonBosses.start();
           return;
@@ -29164,18 +29230,30 @@
       this.state.currentMap[y][x] = "B";
       if (this.renderStaticMap) this.renderStaticMap();
       const m = this.state.dungeonLevel || 1;
-      this.state.caps += 100 * m;
-      this.addToInventory("legendary_part", 1);
+      const tier = this.state.dungeonTier || 1;
+      const maxL = this.state.dungeonMaxLevel || 3;
+      const isFinal = m >= maxL;
+      const capsReward = 100 * m * (isFinal && tier >= 2 ? tier : 1);
+      this.state.caps += capsReward;
+      this.addToInventory("legendary_part", isFinal && tier >= 3 ? 2 : 1);
       if (Math.random() < 0.5) this.addToInventory("stimpack", 1);
+      if (isFinal && tier >= 2) {
+        const endgameMods = ["mod_suppressor", "mod_cryo_coil", "armor_mod_ceramic", "armor_mod_exo_pack"].filter((id7) => this.items && this.items[id7]);
+        if (endgameMods.length) {
+          const pick = endgameMods[Math.floor(Math.random() * endgameMods.length)];
+          this.addToInventory(pick, 1);
+          if (typeof UI !== "undefined" && UI.log) UI.log(`🎁 STUFE-${tier === 3 ? "III" : "II"}-TRESOR: ${this.items[pick].name} erhalten!`, "text-amber-300 font-bold");
+        }
+      }
       if (typeof this.updateQuestProgress === "function") {
         this.updateQuestProgress("minigame", "chest", 1);
         this.updateQuestProgress("minigame_with_companion", "chest", 1);
-        if (m >= 3) {
+        if (isFinal) {
           this.updateQuestProgress("dungeon_clear", "any", 1);
           if (this.state.dungeonType) this.updateQuestProgress("dungeon_clear", this.state.dungeonType, 1);
         }
       }
-      if (typeof UI !== "undefined") UI.showDungeonVictory(100 * m, m);
+      if (typeof UI !== "undefined") UI.showDungeonVictory(capsReward, m, tier);
       if (this._leaveTimer) clearTimeout(this._leaveTimer);
       this._leaveTimer = setTimeout(() => {
         if (this.state) this.leaveCity();
@@ -29187,6 +29265,8 @@
       const warImDungeon = (this.state.dungeonLevel || 0) > 0;
       this.state.view = "map";
       this.state.dungeonLevel = 0;
+      this.state.dungeonTier = 1;
+      this.state.dungeonMaxLevel = 3;
       if (warImDungeon && this.state.sectorExploredCache) {
         this.state.explored = this.state.sectorExploredCache;
         delete this.state.sectorExploredCache;
@@ -29553,6 +29633,18 @@
       }
     }
   });
+  window.DungeonTiers = {
+    getMaxLevel: function(type, tier = 1) {
+      if ((type === "military" || type === "tower") && Number(tier) >= 3) return 5;
+      if ((type === "military" || type === "tower") && Number(tier) === 2) return 4;
+      return 3;
+    },
+    isUnlocked: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      const done = s && Array.isArray(s.completedQuests) ? s.completedQuests : [];
+      return done.includes("q_wasteland_legend") || done.includes("q_apex_predator");
+    }
+  };
 
   // src/game/world_air.js
   Object.assign(Game, {
@@ -32160,7 +32252,7 @@
     generateCityLayout: function(w, h) {
       return this._genBox(w, h, "=");
     },
-    generateDungeonLayout: function(w, h, type = "cave", level = 1, seed = null) {
+    generateDungeonLayout: function(w, h, type = "cave", level = 1, seed = null, maxLevel = 3) {
       const wallChar = type === "cave" ? "^" : "#";
       let s = Math.abs(Math.floor(seed !== null ? seed : (this._seed || 1) + level * 7919)) % 2147483647;
       if (s <= 0) s = 12345;
@@ -32366,9 +32458,10 @@
         carveCorridor(startX, startY, goal.x, goal.y, 1);
         reachable = bfsReachable();
       }
-      const goalTile = level >= 3 ? "X" : "v";
+      const effectiveMax = Math.max(3, Number(maxLevel) || 3);
+      const goalTile = level >= effectiveMax ? "X" : "v";
       map2[goal.y][goal.x] = goalTile;
-      if (level < 3) {
+      if (level < effectiveMax) {
         let chestsPlaced = 0;
         for (const c of sideChestCandidates) {
           if (chestsPlaced >= 3) break;
@@ -33230,7 +33323,9 @@
       if (isLegendaryItem) value *= 2;
       let scrapAmount = Math.max(1, Math.floor(value / 10));
       const perkLvl = this.getPerkLevel("scrapper");
+      const masterCraftLvl = this.getPerkLevel("master_crafter");
       if (perkLvl > 0) scrapAmount += perkLvl;
+      if (masterCraftLvl > 0) scrapAmount += masterCraftLvl;
       const outputs = [{ id: "junk_metal", count: scrapAmount }];
       if (isLegendaryItem && this.items && this.items.legendary_part) {
         outputs.push({ id: "legendary_part", count: 1 });
@@ -33248,6 +33343,9 @@
         let screws = Math.max(1, Math.floor(value / 50));
         if (perkLvl >= 2 && Math.random() < 0.4) screws *= 2;
         outputs.push({ id: "screws", count: screws });
+      }
+      if (isComplex && masterCraftLvl >= 2 && !outputs.some((o) => o.id === "screws")) {
+        outputs.push({ id: "screws", count: 1 });
       }
       const plasticChance = 0.2 + perkLvl * 0.15;
       if (value >= 100 && Math.random() < plasticChance) {
@@ -33321,18 +33419,22 @@
         }
       }
       const outputId = recipe.out === "AMMO" ? "ammo" : recipe.out;
+      const masterCraftLvl = typeof this.getPerkLevel === "function" ? this.getPerkLevel("master_crafter") : 0;
+      const bonusCount = masterCraftLvl > 0 && ["ammo", "med", "cooking"].includes(recipe.type) ? masterCraftLvl : 0;
+      const outCount = (recipe.count || 1) + bonusCount;
       const limit2 = this.getStackLimit(outputId);
       const frei = danach.filter((i) => i.id === outputId && this.istEinfacherStapel(i)).reduce((n, i) => n + Math.max(0, limit2 - i.count), 0);
       const slots = Math.max(0, this.getMaxSlots() - danach.length);
-      if (recipe.count > frei + slots * limit2 || outputId === "camp_kit" && danach.some((i) => i.id === "camp_kit")) {
+      if (outCount > frei + slots * limit2 || outputId === "camp_kit" && danach.some((i) => i.id === "camp_kit")) {
         UI.log("Nicht genug Platz für das hergestellte Item.", "text-red-500");
         return;
       }
       for (const [reqId, needed] of Object.entries(recipe.req)) this.removeFromInventory(reqId, needed);
-      this.addToInventory(outputId, recipe.count);
-      UI.log(`Hergestellt: ${recipe.count}x ${recipe.out === "AMMO" ? "Munition" : this.items[recipe.out].name}`, "text-green-400 font-bold");
+      this.addToInventory(outputId, outCount);
+      const bonusText = bonusCount > 0 ? ` (+${bonusCount} Meister-Tüftler)` : "";
+      UI.log(`Hergestellt: ${outCount}x ${recipe.out === "AMMO" ? "Munition" : this.items[recipe.out].name}${bonusText}`, "text-green-400 font-bold");
       if (typeof Game.updateQuestProgress === "function" && recipe.out !== "AMMO") {
-        Game.updateQuestProgress("collect", recipe.out, recipe.count);
+        Game.updateQuestProgress("collect", recipe.out, outCount);
       }
       if (typeof Game.updateQuestProgress === "function" && recipe.type === "cooking") {
         Game.updateQuestProgress("cook", "any", 1);
@@ -34007,12 +34109,14 @@
       const stock = Game.state ? this.ensureStock(sector) : { items: this._buildInventory(sector, 0) };
       const rawList = stock && Array.isArray(stock.items) ? stock.items : [];
       const factor = typeof Game.charismaFaktor === "function" ? Game.charismaFaktor("kaufen") : 1;
+      const caravanLvl = typeof Game.getPerkLevel === "function" ? Game.getPerkLevel("caravan_favorite") : 0;
+      const buyFactor = factor * Math.max(0.85, 1 - caravanLvl * 0.05);
       return rawList.map((entry) => {
         const def = Game.items[entry.id];
         if (!def) return null;
         const mult = Number.isFinite(entry.priceMult) ? entry.priceMult : 1;
         const basePrice = (def.cost || 10) * entry.qty * mult;
-        const price = Math.max(1, Math.round(basePrice * factor));
+        const price = Math.max(1, Math.round(basePrice * buyFactor));
         return { ...entry, def, price };
       }).filter(Boolean);
     },
@@ -34052,13 +34156,15 @@
       if (window.CoopWalkActionGuard?.isBlocked()) return { count: 0, caps: 0 };
       if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return { count: 0, caps: 0 };
       const cha = typeof Game.charismaFaktor === "function" ? Game.charismaFaktor("verkaufen") : 1;
+      const caravanSellLvl = typeof Game.getPerkLevel === "function" ? Game.getPerkLevel("caravan_favorite") : 0;
+      const sellFactor = cha * (1 + caravanSellLvl * 0.1);
       let totalCount = 0;
       let totalCaps = 0;
       const keep = [];
       for (const item of Game.state.inventory) {
         const def = Game.items && Game.items[item.id];
         if (def && def.type === "junk") {
-          const unitPrice = Math.max(1, Math.floor((def.cost || 2) * 0.4 * cha));
+          const unitPrice = Math.max(1, Math.floor((def.cost || 2) * 0.4 * sellFactor));
           totalCaps += unitPrice * (item.count || 1);
           totalCount += item.count || 1;
         } else {
@@ -34576,7 +34682,9 @@
       const bountiesDone = Number(this.state.bounties && this.state.bounties.completed || 0);
       const repFactor = bountiesDone >= 15 ? 0.85 : bountiesDone >= 5 ? 0.9 : 1;
       const cityRepFactor = window.CityReputation && typeof window.CityReputation.getShopFactor === "function" ? window.CityReputation.getShopFactor(this.state, this.state.currentCityId) : 1;
-      const combinedRep = Math.max(0.7, Math.min(repFactor, cityRepFactor));
+      const caravanLvl = typeof this.getPerkLevel === "function" ? this.getPerkLevel("caravan_favorite") : 0;
+      const caravanBuyFactor = Math.max(0.85, 1 - caravanLvl * 0.05);
+      const combinedRep = Math.max(0.65, Math.min(repFactor, cityRepFactor) * caravanBuyFactor);
       if (pricePerUnit > 0) {
         pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor("kaufen") * combinedRep));
       }
@@ -34634,7 +34742,9 @@
       const item = Game.items[entry.id];
       if (!item) return;
       let valMult = (entry.props && entry.props.valMult ? entry.props.valMult : 1) + (entry.props && entry.props.modValBonus ? entry.props.modValBonus : 0);
-      let unitPrice = Math.floor(item.cost * 0.25 * valMult * this.charismaFaktor("verkaufen"));
+      const caravanSellLvl = typeof this.getPerkLevel === "function" ? this.getPerkLevel("caravan_favorite") : 0;
+      const caravanSellMult = 1 + caravanSellLvl * 0.1;
+      let unitPrice = Math.floor(item.cost * 0.25 * valMult * this.charismaFaktor("verkaufen") * caravanSellMult);
       if (unitPrice < 1) unitPrice = 1;
       let amount = 1;
       if (typeof qtyMode === "number") amount = qtyMode;
@@ -35899,7 +36009,9 @@
       let pool = [];
       let lvl = this.state.lvl;
       const dLvl = this.state.dungeonLevel || 0;
-      let difficultyMult = 1 + dLvl * 0.2;
+      const dTier = dLvl > 0 ? this.state.dungeonTier || 1 : 1;
+      const tierMult = dTier >= 3 ? 1.7 : dTier === 2 ? 1.35 : 1;
+      let difficultyMult = (1 + dLvl * 0.2) * tierMult;
       let biome = this.worldData[`${this.state.sector.x},${this.state.sector.y}`]?.biome || "wasteland";
       let zone = this.state.zone;
       if (zone.includes("Supermarkt")) {
@@ -36133,22 +36245,32 @@
         drops: []
       };
       const lvl = Game.state.lvl || 1;
-      const hpScale = 1 + Math.max(0, lvl - 1) * 0.08;
-      const dmgScale = 1 + Math.max(0, lvl - 1) * 0.05;
+      const dTier = Game.state.dungeonTier || 1;
+      const tierMult = dTier >= 3 ? 1.7 : dTier === 2 ? 1.35 : 1;
+      const hpScale = (1 + Math.max(0, lvl - 1) * 0.08) * tierMult;
+      const dmgScale = (1 + Math.max(0, lvl - 1) * 0.05) * (dTier >= 3 ? 1.45 : dTier === 2 ? 1.25 : 1);
+      const extraTierDrops = [];
+      if (dTier >= 2) {
+        const tierMod = dType === "military" ? dTier >= 3 ? "mod_cryo_coil" : "armor_mod_ceramic" : dType === "tower" ? dTier >= 3 ? "mod_suppressor" : "armor_mod_exo_pack" : cfg.dropMod;
+        if (tierMod && Game.items && Game.items[tierMod]) extraTierDrops.push({ id: tierMod, c: 1 });
+        if (dTier >= 3) extraTierDrops.push({ id: "legendary_part", c: 1 });
+      }
+      const tierBadge = dTier >= 3 ? " [STUFE III]" : dTier === 2 ? " [STUFE II]" : "";
       const enemy = {
         ...template,
         id: cfg.baseId,
-        name: cfg.name,
+        name: `${cfg.name}${tierBadge}`,
         isBoss: true,
         bossDungeonType: dType,
         hp: Math.max(40, Math.floor(template.hp * cfg.hpMult * hpScale)),
         dmg: Math.max(6, Math.floor(template.dmg * cfg.dmgMult * dmgScale)),
-        loot: Math.floor((template.loot || 25) * cfg.lootMult),
-        xp: Array.isArray(template.xp) ? [Math.floor(template.xp[0] * cfg.xpMult), Math.floor(template.xp[1] * cfg.xpMult)] : Math.floor((template.xp || 50) * cfg.xpMult),
+        loot: Math.floor((template.loot || 25) * cfg.lootMult * tierMult),
+        xp: Array.isArray(template.xp) ? [Math.floor(template.xp[0] * cfg.xpMult * tierMult), Math.floor(template.xp[1] * cfg.xpMult * tierMult)] : Math.floor((template.xp || 50) * cfg.xpMult * tierMult),
         drops: [
           ...Array.isArray(template.drops) ? template.drops : [],
           { id: cfg.dropMod, c: 1 },
-          { id: "legendary_part", c: 1 }
+          { id: "legendary_part", c: 1 },
+          ...extraTierDrops
         ]
       };
       enemy.maxHp = enemy.hp;
@@ -36473,6 +36595,15 @@
         armorPierce += 0.35;
         if (isRobot) vsRobotMult = 1.3;
         if (key6 === "sensor" || key6 === "core") critBonus += 15;
+      }
+      if (mods.has("mod_suppressor")) {
+        if (isPrecision) critBonus += 15;
+        const isNight = typeof Game !== "undefined" && Game.state && window.WorldWeather && typeof window.WorldWeather.isNight === "function" ? window.WorldWeather.isNight(Game.state) : false;
+        if (isNight) critBonus += 20;
+      }
+      if (mods.has("mod_cryo_coil")) {
+        armorPierce += 0.2;
+        critBonus += 10;
       }
       if (mods.has("mod_serrated_blade") && armor <= 0.15) {
         bleedOnHit = true;
@@ -36824,9 +36955,15 @@
         if (pMod.vsRobotMult && pMod.vsRobotMult !== 1) dmg *= pMod.vsRobotMult;
         const mastery = window.BestiaryMastery ? window.BestiaryMastery.getBonus(this.enemy, Game.state) : null;
         if (mastery && mastery.dmgMult > 1) dmg *= mastery.dmgMult;
+        const isNightCombat = window.WorldWeather && typeof window.WorldWeather.isNight === "function" && window.WorldWeather.isNight(Game.state) || Boolean(this.enemy && this.enemy.isNocturnal);
+        const nightStalkerLvl = typeof Game.getPerkLevel === "function" ? Game.getPerkLevel("night_stalker") : 0;
+        if (nightStalkerLvl > 0 && isNightCombat) {
+          dmg *= 1 + nightStalkerLvl * 0.1;
+        }
         let isCrit = false;
         const stealthCrit = this.enemy && this.enemy._vatsDebuffs && this.enemy._vatsDebuffs.stealthCrit ? 25 : 0;
-        let critChance = (Game.state.critChance || 5) + (wpn.props && wpn.props.critBonus || 0) + (pMod.critBonus || 0) + (mastery ? mastery.critBonus : 0) + stealthCrit;
+        const nightCrit = nightStalkerLvl > 0 && isNightCombat ? nightStalkerLvl * 4 : 0;
+        let critChance = (Game.state.critChance || 5) + (wpn.props && wpn.props.critBonus || 0) + (pMod.critBonus || 0) + (mastery ? mastery.critBonus : 0) + stealthCrit + nightCrit;
         if (stealthCrit && this.enemy && this.enemy._vatsDebuffs) this.enemy._vatsDebuffs.stealthCrit = false;
         if (Math.random() * 100 <= critChance) {
           dmg *= 2;
@@ -36862,6 +36999,14 @@
         }
         if (!this.enemy._vatsDebuffs) {
           this.enemy._vatsDebuffs = { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] };
+        }
+        const activeWpnMods = window.VatsSystem ? window.VatsSystem.getActiveModIds(wpn) : [];
+        if (activeWpnMods.includes("mod_cryo_coil") && this.enemy.hp > 0) {
+          this.enemy._vatsDebuffs.hitPenalty = Math.min(45, (this.enemy._vatsDebuffs.hitPenalty || 0) + 15);
+          if (Math.random() < 0.25) {
+            this.enemy._vatsDebuffs.stunnedTurns = Math.max(this.enemy._vatsDebuffs.stunnedTurns || 0, 1);
+            this.log("❄️ KRYO-SCHOCK! Gegner eingefroren & betäubt!", "text-cyan-300 font-bold");
+          }
         }
         const debuffs = this.enemy._vatsDebuffs;
         if (part.effect && !debuffs.crippledParts.includes(part.key)) {
@@ -36937,7 +37082,9 @@
       if (itemDef.type === "grenade") {
         if (!Game.removeFromInventory(itemId, 1)) return false;
         const perBonus = Math.floor((typeof Game.getStat === "function" ? Game.getStat("PER") : 5) * 1.5);
+        const demoLvl = typeof Game.getPerkLevel === "function" ? Game.getPerkLevel("demolition_expert") : 0;
         let dmg = (itemDef.dmg || 25) + perBonus;
+        if (demoLvl > 0) dmg = Math.floor(dmg * (1 + demoLvl * 0.25));
         const eId = window.VatsSystem ? window.VatsSystem.resolveEnemyId(this.enemy) : null;
         const isRobot = eId === "protectron" || eId === "sentryBot" || this.enemy.bossDungeonType === "military";
         if (itemDef.grenadeKind === "frag") {
@@ -40610,6 +40757,8 @@
       const cityFactor = window.CityReputation && typeof window.CityReputation.getShopFactor === "function" ? window.CityReputation.getShopFactor(Game.state, Game.state.currentCityId) : 1;
       const cityPct = Math.round((1 - cityFactor) * 100);
       const repDiscPct = Math.max(bountyPct, cityPct);
+      const caravanPerkLvl = typeof Game.getPerkLevel === "function" ? Game.getPerkLevel("caravan_favorite") : 0;
+      const caravanPerkPct = caravanPerkLvl * 5;
       const shopTitle = Game.state.currentCityId === "new_arroyo" ? "BOTANIK-BASAR" : Game.state.currentCityId === "steel_citadel" ? "ZITADELLEN-WAFFENKAMMER" : "HANDELSPOSTEN";
       const header = document.createElement("div");
       header.className = "pip-header text-left";
@@ -40619,7 +40768,7 @@
                     <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block" style="mix-blend-mode: screen;">
                     <div class="min-w-0">
                         <h2 class="pip-title leading-none">${shopTitle}</h2>
-                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ""}</div>
+                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ""}${caravanPerkPct > 0 ? ` · <span class="text-amber-300">KARAWANEN-PERK -${caravanPerkPct}%/+${caravanPerkLvl * 10}%</span>` : ""}</div>
                     </div>
                 </div>
                 <div class="flex gap-2 shrink-0">
@@ -40797,7 +40946,9 @@
         if (!def) return;
         if (item.id === "fists" || item.id === "camp_kit") return;
         let valMult = (item.props && item.props.valMult ? item.props.valMult : 1) + (item.props && item.props.modValBonus ? item.props.modValBonus : 0);
-        let sellPrice = Math.floor(def.cost * 0.25 * valMult);
+        const chaSell = typeof Game.charismaFaktor === "function" ? Game.charismaFaktor("verkaufen") : 1;
+        const caravanSellLvl = typeof Game.getPerkLevel === "function" ? Game.getPerkLevel("caravan_favorite") : 0;
+        let sellPrice = Math.floor(def.cost * 0.25 * valMult * chaSell * (1 + caravanSellLvl * 0.1));
         if (sellPrice < 1) sellPrice = 1;
         const canSell = Game.state.shop.merchantCaps >= sellPrice;
         const name5 = item.props && item.props.name ? item.props.name : def.name;
@@ -44813,15 +44964,71 @@
         desc: "HOHE GEFAHR! Kämpfe dich bis Ebene 3 vor. Kein Zelt möglich!"
       };
       const box = document.createElement("div");
-      box.className = "bg-black border-2 border-red-600 p-4 shadow-[0_0_25px_rgba(220,38,38,0.55)] max-w-md w-full text-center mb-4 pointer-events-auto mx-4";
+      box.className = "bg-black border-2 border-red-600 p-4 shadow-[0_0_25px_rgba(220,38,38,0.55)] max-w-md w-full max-h-[90dvh] overflow-y-auto text-center mb-4 pointer-events-auto mx-4";
       box.onclick = (e) => e.stopPropagation();
       box.innerHTML = `
             <div class="w-full aspect-[16/9] border border-red-800/80 overflow-hidden mb-3 bg-black">
                 <img src="${info.img}" alt="${info.title}" class="w-full h-full object-cover">
             </div>
             <h2 class="text-2xl font-bold text-red-500 mb-1 tracking-widest">⚠️ ${info.title} ⚠️</h2>
-            <p class="text-green-300/90 text-sm mb-4 leading-snug">${info.desc}</p>
+            <p class="text-green-300/90 text-sm mb-3 leading-snug">${info.desc}</p>
         `;
+      let selectedTier = 1;
+      const supportsTier = dungeonType === "military" || dungeonType === "tower";
+      const unlocked = window.DungeonTiers && typeof window.DungeonTiers.isUnlocked === "function" ? window.DungeonTiers.isUnlocked(Game.state) : Array.isArray(Game.state?.completedQuests) && (Game.state.completedQuests.includes("q_wasteland_legend") || Game.state.completedQuests.includes("q_apex_predator"));
+      if (supportsTier) {
+        const tierWrap = document.createElement("div");
+        tierWrap.id = "dungeon-tier-selector";
+        tierWrap.className = "mb-3 text-left border border-amber-700/70 bg-amber-950/20 p-2";
+        const tierTitle = document.createElement("div");
+        tierTitle.className = "text-[10px] font-mono text-amber-300 uppercase tracking-wider mb-1.5";
+        tierTitle.textContent = unlocked ? "☠️ GEFAHRENSTUFE WÄHLEN (ENDGAME FREIGESCHALTET):" : "🔒 GEFAHRENSTUFE II–III (EBENE 4–5):";
+        tierWrap.appendChild(tierTitle);
+        const tierGrid = document.createElement("div");
+        tierGrid.className = "grid grid-cols-3 gap-1.5";
+        const tiers = [
+          { id: 1, label: "STUFE I", sub: "Ebene 3" },
+          { id: 2, label: "STUFE II", sub: "Ebene 4 · +35%" },
+          { id: 3, label: "STUFE III", sub: "Ebene 5 · +70%" }
+        ];
+        const buttons = [];
+        const updateTierButtons = () => {
+          buttons.forEach(({ btn, tId, locked }) => {
+            if (locked) {
+              btn.className = "border border-gray-700 bg-black/50 text-gray-500 p-1.5 text-[10px] font-mono cursor-not-allowed opacity-60";
+            } else if (selectedTier === tId) {
+              btn.className = "border-2 border-amber-400 bg-amber-900/40 text-amber-200 p-1.5 text-[10px] font-mono font-bold";
+            } else {
+              btn.className = "border border-green-800 bg-black/70 text-green-400 hover:border-amber-400 p-1.5 text-[10px] font-mono";
+            }
+          });
+        };
+        tiers.forEach((t) => {
+          const locked = t.id > 1 && !unlocked;
+          const b = document.createElement("button");
+          b.type = "button";
+          b.dataset.tier = String(t.id);
+          b.disabled = locked;
+          b.innerHTML = `<div>${locked ? "🔒 " : ""}${t.label}</div><div class="text-[9px] opacity-80">${t.sub}</div>`;
+          if (!locked) {
+            b.onclick = () => {
+              selectedTier = t.id;
+              updateTierButtons();
+            };
+          }
+          buttons.push({ btn: b, tId: t.id, locked });
+          tierGrid.appendChild(b);
+        });
+        updateTierButtons();
+        tierWrap.appendChild(tierGrid);
+        if (!unlocked) {
+          const hint = document.createElement("div");
+          hint.className = "text-[10px] text-amber-400/80 font-mono mt-1.5";
+          hint.textContent = "Schließe 'Der Schrecken des Ödlands' ab, um Ebene 4–5 & seltene Mod-Drops freizuschalten.";
+          tierWrap.appendChild(hint);
+        }
+        box.appendChild(tierWrap);
+      }
       const btnContainer = document.createElement("div");
       btnContainer.className = "flex gap-2 justify-center w-full";
       const btnYes = document.createElement("button");
@@ -44829,7 +45036,7 @@
       btnYes.textContent = "BETRETEN";
       btnYes.onclick = () => {
         UI.leaveDialog();
-        if (callback) callback();
+        if (callback) callback(selectedTier);
       };
       const btnNo = document.createElement("button");
       btnNo.className = "action-button border-green-500 text-green-400 font-bold flex-1";
@@ -45094,15 +45301,16 @@
       box.appendChild(btn);
       overlay.appendChild(box);
     },
-    showDungeonVictory: function(caps, lvl) {
+    showDungeonVictory: function(caps, lvl, tier = 1) {
       const overlay = document.createElement("div");
       overlay.id = "victory-overlay";
       overlay.className = "absolute inset-0 z-[90] flex flex-col items-center justify-center bg-black/95 p-4 animate-fadeIn pointer-events-auto";
+      const tierTxt = tier >= 3 ? " · STUFE III" : tier === 2 ? " · STUFE II" : "";
       overlay.innerHTML = `
             <div class="pip-modal-box text-center mb-4 relative mx-4" onclick="event.stopPropagation()">
                 <div class="text-6xl mb-2">👑⚔️</div>
                 <h2 class="pip-title text-4xl mb-2">VICTORY!</h2>
-                <p class="text-green-300 mb-4 font-bold text-lg">DUNGEON (LVL ${lvl}) GECLEARED!</p>
+                <p class="text-green-300 mb-4 font-bold text-lg">DUNGEON (EBENE ${lvl}${tierTxt}) GECLEARED!</p>
                 <div class="text-2xl text-[#39ff14] font-bold border-t border-b border-green-700 py-2 mb-4 bg-[#020d02]">+${caps} KRONKORKEN</div>
                 <p class="text-xs text-green-500 mb-4">Komme in 10 Minuten wieder!</p>
                 <button type="button" id="btn-victory-close" class="action-button w-full font-bold">ZURÜCK</button>
@@ -46042,6 +46250,16 @@
     "Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.68",
+      datum: "2026-12-06",
+      title: "Welle 4: Späte Mod-Upgrades, 4 neue Perks & Endgame-Dungeons (Ebene 4–5)",
+      punkte: [
+        "Vier späte Werkbank- & Karawanen-Mods inkl. `128×128`-CRT-Icons: *Schalldämpfer* (+15 % Präzisions-Krit & +20 % Nacht-Krit), *Kryo-Spule* (25 % Kälte-Schock/Betäubung im V.A.T.S.), *Keramikplatte* (+6 DEF, +15 RAD-Schutz) und *Exo-Tragegestell* (+8 Inventar-Slots, +1 STR für Rucksäcke).",
+        "Vier neue Perks (jetzt 14 Perks gesamt, geprüft durch `tools/balance.mjs` & `balance.test.mjs`): *Meister-Tüftler* (Bonus-Ausbeute beim Craften & Zerlegen), *Sprengmeister* (+25 % Granatenschaden/Stufe), *Nachtpirscher* (+10 % V.A.T.S.-Schaden & +4 % Krit bei Nacht/Stufe) und *Karawanen-Liebling* (-5 % Kauf- / +10 % Verkaufspreise/Stufe).",
+        "Optionale Gefahrenstufe II & III (Ebene 4–5) für *Militärbunker* (`A`) und *Funkturm* (`K`) nach Abschluss der Endgame-Quest (*Der Schrecken des Ödlands* / *Apex-Jäger*): wählbar im Betreten-Dialog mit stärkeren Gegnern/Bossen, doppelten Legendär-Modulen und garantierten späten Mod-Drops."
+      ]
+    },
     {
       version: "14.0.67",
       datum: "2026-12-06",

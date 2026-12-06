@@ -1167,6 +1167,198 @@ test('18. Welle 2 + 3: Mobile-Viewport/Safe-Area, Sektor-Events auf Weltkarte & 
   assert.ok(Game.state.buffs.some(b => b.id === 'nuka_boost'), 'Nuka-Boost aktiviert Buff');
 });
 
+test('19. Welle 4: Späte Mods (Schalldämpfer/Kryo/Keramik/Exo), 4 neue Perks & Dungeon-Gefahrenstufe II/III (Ebene 4-5)', () => {
+  const { window, Game, Combat, UI } = setupGame({
+    lvl: 10,
+    hp: 160,
+    maxHp: 160,
+    caps: 1000,
+    rads: 0,
+    stats: { STR: 5, PER: 6, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 },
+    perks: {
+      master_crafter: 2,
+      demolition_expert: 2,
+      night_stalker: 2,
+      caravan_favorite: 2
+    },
+    completedQuests: ['q_wasteland_legend'],
+    equip: {
+      weapon: { id: 'hunting_rifle', count: 1 },
+      body: { id: 'combat_armor', count: 1 },
+      back: { id: 'backpack_military', count: 1 }
+    },
+    inventory: [
+      { id: 'mod_suppressor', count: 1 },
+      { id: 'mod_cryo_coil', count: 1 },
+      { id: 'armor_mod_ceramic', count: 1 },
+      { id: 'armor_mod_exo_pack', count: 1 },
+      { id: 'laser_rifle', count: 1 },
+      { id: 'ammo_308', count: 10 },
+      { id: 'frag_grenade', count: 2 },
+      { id: 'junk_metal', count: 10 },
+      { id: 'gunpowder', count: 10 },
+      { id: 'screws', count: 10 },
+      { id: 'leather', count: 10 }
+    ]
+  });
+  const { WeaponMods, ArmorMods, VatsSystem, GameData, CaravanTrader } = window;
+  Game.renderStaticMap = () => {};
+
+  // 1. Alle 4 neuen Mods in Items, Rezepten & Icon-Manifest
+  for (const id of ['mod_suppressor', 'mod_cryo_coil', 'armor_mod_ceramic', 'armor_mod_exo_pack']) {
+    assert.ok(Game.items[id], `${id} in Game.items`);
+    assert.ok(GameData.itemBilder.includes(id), `${id} in itemBilder`);
+    assert.ok(Game.recipes.some(r => r.out === id), `${id} hat Crafting-Rezept`);
+  }
+
+  // Kompatibilität & Boni prüfen
+  const supIdx = Game.state.inventory.findIndex(i => i.id === 'mod_suppressor');
+  assert.equal(WeaponMods.installMod('equip', 0, supIdx), true, 'Schalldämpfer auf ballistisches Gewehr');
+  Game.state.worldMinutes = 23 * 60; // Nachtzeit (23:00) -> +20% Nacht-Krit durch Schalldämpfer
+  const pModNight = VatsSystem.getPartModifiers(Game.state.equip.weapon, { key: 'head', dmgMod: 2.0, armor: 0 }, { id: 'raider' });
+  assert.ok(pModNight.critBonus >= 35, 'Schalldämpfer gibt Präzisions- & Nacht-Krit-Bonus');
+
+  const laserInvIdx = Game.state.inventory.findIndex(i => i.id === 'laser_rifle');
+  const cryoIdx = Game.state.inventory.findIndex(i => i.id === 'mod_cryo_coil');
+  assert.equal(WeaponMods.installMod('inv', laserInvIdx, cryoIdx), true, 'Kryo-Spule auf Energiewaffe');
+
+  const cerIdx = Game.state.inventory.findIndex(i => i.id === 'armor_mod_ceramic');
+  const defBeforeCer = Game.equipDef();
+  const radResBefore = Game.equipBonus('RAD_RESIST');
+  assert.equal(ArmorMods.installMod('equip', 'body', cerIdx), true, 'Keramikplatte auf Rüstung');
+  assert.equal(Game.equipDef(), defBeforeCer + 6, 'Keramikplatte gibt +6 DEF');
+  assert.equal(Game.equipBonus('RAD_RESIST'), radResBefore + 15, 'Keramikplatte gibt +15 RAD_RESIST');
+
+  const exoIdx = Game.state.inventory.findIndex(i => i.id === 'armor_mod_exo_pack');
+  assert.equal(ArmorMods.isCompatible(Game.state.equip.body, Game.items.armor_mod_exo_pack), false, 'Exo-Tragegestell passt nicht auf Brustrüstung');
+  const slotsBeforeExo = Game.getMaxSlots();
+  assert.equal(ArmorMods.installMod('equip', 'back', exoIdx), true, 'Exo-Tragegestell auf Rucksack');
+  assert.equal(Game.getMaxSlots(), slotsBeforeExo + 8, 'Exo-Tragegestell gibt +8 Inventar-Slots');
+
+  // 2. Alle 14 Perks vorhanden & aktiv
+  assert.equal(GameData.perks.length, 14);
+  // Meister-Tüftler: +2 Bonus bei Munition/Granaten-Crafting & +2 Schrott (+1 Schraube) beim Zerlegen
+  const fragBefore = Game.state.inventory.filter(i => i.id === 'frag_grenade').reduce((s, i) => s + i.count, 0);
+  Game.craftItem('craft_frag_grenade');
+  const fragAfter = Game.state.inventory.filter(i => i.id === 'frag_grenade').reduce((s, i) => s + i.count, 0);
+  assert.equal(fragAfter - fragBefore, 4, 'Meister-Tüftler Stufe 2 liefert 2+2=4 Splittergranaten');
+
+  Game.state.view = 'crafting';
+  const junkBefore = Game.state.inventory.find(i => i.id === 'junk_metal').count;
+  const laserScrapIdx = Game.state.inventory.findIndex(i => i.id === 'laser_rifle');
+  Game.scrapItem(laserScrapIdx);
+  const junkAfter = Game.state.inventory.find(i => i.id === 'junk_metal').count;
+  assert.ok(junkAfter > junkBefore + 2, 'Meister-Tüftler erhöht Schrott-Ausbeute beim Zerlegen');
+
+  // Sprengmeister: +50% Granatenschaden auf Stufe 2
+  const origSetTimeout = window.setTimeout;
+  window.setTimeout = () => 1;
+  try {
+    Combat.enemy = { name: 'Raider', hp: 200, maxHp: 200, dmg: 10 };
+    Combat.turn = 'player';
+    Combat.ended = false;
+    Combat.useCombatItem('frag_grenade');
+    const dmgWithDemo = 200 - Combat.enemy.hp;
+    // Basis 35 + floor(6*1.5)=9 = 44; mit Stufe 2 (+50%) = 66
+    assert.equal(dmgWithDemo, 66, 'Sprengmeister Stufe 2 erhöht Splittergranaten-Schaden um 50%');
+
+    // Nachtpirscher bei Nacht vs. Tag (deterministischer Zufall ohne Krit)
+    Combat.bodyParts = [{ key: 'torso', name: 'TORSO', hitMod: 2.0, dmgMod: 1.0, armor: 0 }];
+    const origRand = window.Math.random;
+    const origEnemyTurn = Combat.enemyTurn;
+    window.Math.random = () => 0.50;
+    Combat.enemyTurn = () => {};
+    let dmgNight = 0;
+    let dmgDay = 0;
+    try {
+      Game.state.worldMinutes = 23 * 60;
+      Combat.enemy = { name: 'Raider', hp: 300, maxHp: 300, dmg: 10 };
+      Combat.turn = 'player';
+      Combat.ended = false;
+      Combat.playerAttack(0);
+      dmgNight = 300 - Combat.enemy.hp;
+
+      Game.state.worldMinutes = 12 * 60;
+      Combat.enemy = { name: 'Raider', hp: 300, maxHp: 300, dmg: 10 };
+      Combat.turn = 'player';
+      Combat.ended = false;
+      Combat.playerAttack(0);
+      dmgDay = 300 - Combat.enemy.hp;
+    } finally {
+      window.Math.random = origRand;
+      Combat.enemyTurn = origEnemyTurn;
+    }
+    assert.ok(dmgDay > 0, 'Schuss trifft am Tag');
+    assert.ok(dmgNight > dmgDay, `Nachtpirscher erhöht Nachtschaden (${dmgNight}) > Tagschaden (${dmgDay})`);
+  } finally {
+    window.setTimeout = origSetTimeout;
+  }
+
+  // Karawanen-Liebling: Kaufpreis sinkt, Verkaufspreis steigt
+  Game.state.shop = { stock: { stimpack: 5 }, merchantCaps: 1000, ammoStock: 50 };
+  const capsBeforeBuy = Game.state.caps;
+  Game.buyItem('stimpack', 1);
+  const spentWithPerk = capsBeforeBuy - Game.state.caps;
+  Game.state.perks.caravan_favorite = 0;
+  const capsBeforeBuyNoPerk = Game.state.caps;
+  Game.buyItem('stimpack', 1);
+  const spentNoPerk = capsBeforeBuyNoPerk - Game.state.caps;
+  assert.ok(spentWithPerk < spentNoPerk, 'Karawanen-Liebling senkt Kaufpreis');
+
+  Game.state.perks.caravan_favorite = 2;
+  const offerWithPerk = CaravanTrader.getOffer(Game.state.sector);
+  Game.state.perks.caravan_favorite = 0;
+  const offerNoPerk = CaravanTrader.getOffer(Game.state.sector);
+  if (offerWithPerk.length && offerNoPerk.length) {
+    assert.ok(offerWithPerk[0].price <= offerNoPerk[0].price, 'Karawanen-Liebling reduziert Karawanen-Angebote');
+  }
+
+  // 3. Endgame-Dungeon Gefahrenstufe II / III (bis Ebene 5) für Militärbunker & Funkturm
+  assert.equal(window.DungeonTiers.isUnlocked(Game.state), true);
+  UI.showDungeonWarning(() => {}, 'military');
+  const tierSel = window.document.getElementById('dungeon-tier-selector');
+  assert.ok(tierSel, 'Gefahrenstufen-Auswahl im Militärbunker-Overlay');
+  const tier3Btn = tierSel.querySelector('button[data-tier="3"]');
+  assert.ok(tier3Btn && !tier3Btn.disabled, 'Stufe III nach q_wasteland_legend freigeschaltet');
+  UI.leaveDialog();
+
+  Game.state.view = 'map';
+  Game.enterDungeon('military', 1, 3);
+  assert.equal(Game.state.dungeonTier, 3);
+  assert.equal(Game.state.dungeonMaxLevel, 5);
+  assert.match(Game.state.zone, /\[STUFE III\] \(Ebene 1\/5\)/);
+  // Ebene 1 hat Abstieg 'v'
+  let hasStairsL1 = false;
+  for (let y = 0; y < Game.MAP_H; y++) for (let x = 0; x < Game.MAP_W; x++) if (Game.state.currentMap[y][x] === 'v') hasStairsL1 = true;
+  assert.equal(hasStairsL1, true, 'Ebene 1 hat Abstieg auf Stufe III');
+
+  // Ebene 5 hat Boss-Truhe 'X' und keine Treppe 'v'
+  Game.enterDungeon('military', 5);
+  let hasChestL5 = false;
+  let hasStairsL5 = false;
+  for (let y = 0; y < Game.MAP_H; y++) {
+    for (let x = 0; x < Game.MAP_W; x++) {
+      if (Game.state.currentMap[y][x] === 'X') hasChestL5 = true;
+      if (Game.state.currentMap[y][x] === 'v') hasStairsL5 = true;
+    }
+  }
+  assert.equal(hasChestL5, true, 'Ebene 5 hat Boss-Truhe X');
+  assert.equal(hasStairsL5, false, 'Ebene 5 hat keinen weiteren Abstieg');
+
+  // Boss-Start skaliert Stufe III & droppt späten Mod
+  window.DungeonBosses.start();
+  assert.match(Combat.enemy.name, /\[STUFE III\]/);
+  assert.ok(Combat.enemy.drops.some(d => d.id === 'mod_cryo_coil'), 'Stufe-III-Militärbunker-Boss droppt Kryo-Spule');
+
+  // Sperre vor Endgame-Quest verifizieren
+  Game.state.completedQuests = [];
+  assert.equal(window.DungeonTiers.isUnlocked(Game.state), false);
+  Game.enterDungeon('tower', 1, 3);
+  assert.equal(Game.state.dungeonTier, 1, 'Ohne Endgame-Quest fällt Gefahrenstufe auf Stufe I zurück');
+  assert.equal(Game.state.dungeonMaxLevel, 3);
+});
+
+
 
 
 

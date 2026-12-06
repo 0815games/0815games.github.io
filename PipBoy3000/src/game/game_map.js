@@ -414,12 +414,45 @@ Object.assign(Game, {
         this.reveal(this.state.player.x, this.state.player.y);
     },
     
-    tryEnterDungeon: function(t){ if (window.CoopWalkActionGuard?.isBlocked()) return;const k=`${this.state.sector.x},${this.state.sector.y}_${t}`;const c=this.state.cooldowns?this.state.cooldowns[k]:0;if(c&&Date.now()<c){if(typeof UI!=='undefined')UI.showDungeonLocked(Math.ceil((c-Date.now())/60000));return;}if(typeof UI!=='undefined')UI.showDungeonWarning(()=>this.enterDungeon(t), t);},
-    enterDungeon: function(t,l=1){ if (window.CoopWalkActionGuard?.isBlocked()) return;if(l===1){this.state.savedPosition={x:this.state.player.x,y:this.state.player.y};this.state.sectorExploredCache=JSON.parse(JSON.stringify(this.state.explored));}if(l===1||l>=3)this.state.dungeonBossDefeated=false;this.state.dungeonLevel=l;this.state.dungeonType=t;if(typeof WorldGen!=='undefined'){const dSeed=(this.state.sector.x+1)*131+(this.state.sector.y+1)*977+l*7919+t.charCodeAt(0)*37;const d=WorldGen.generateDungeonLayout(this.MAP_W,this.MAP_H,t,l,dSeed);this.state.currentMap=d.map;this.state.player.x=d.startX;this.state.player.y=d.startY;if(l<3){let hasStairs=false;for(let y=0;y<this.MAP_H;y++)for(let x=0;x<this.MAP_W;x++)if(this.state.currentMap[y][x]==='v')hasStairs=true;if(!hasStairs)for(let y=0;y<this.MAP_H;y++)for(let x=0;x<this.MAP_W;x++)if(this.state.currentMap[y][x]==='X')this.state.currentMap[y][x]='v';}}const dungeonNames={market:'Supermarkt',cave:'Höhle',military:'Militärbunker',raider:'Raider-Lager',tower:'Funkturm'};this.state.zone=`${dungeonNames[t]||'Dungeon'} (Ebene ${l})`;this.state.explored={};this.reveal(this.state.player.x,this.state.player.y);if(this.renderStaticMap)this.renderStaticMap();if(typeof UI!=='undefined'){UI.update();if(l===1&&UI.log)UI.log(`${dungeonNames[t]||'Dungeon'}: Triff Gegner (rot) im Gang oder suche den Abstieg ▼ bis Ebene 3!`,'text-yellow-400');}},
+    tryEnterDungeon: function(t){ if (window.CoopWalkActionGuard?.isBlocked()) return;const k=`${this.state.sector.x},${this.state.sector.y}_${t}`;const c=this.state.cooldowns?this.state.cooldowns[k]:0;if(c&&Date.now()<c){if(typeof UI!=='undefined')UI.showDungeonLocked(Math.ceil((c-Date.now())/60000));return;}if(typeof UI!=='undefined')UI.showDungeonWarning((tier=1)=>this.enterDungeon(t,1,tier), t);},
+    enterDungeon: function(t,l=1,tier=null){ if (window.CoopWalkActionGuard?.isBlocked()) return;
+        const tiers = window.DungeonTiers || {
+            getMaxLevel: (dt, tr = 1) => ((dt === 'military' || dt === 'tower') && Number(tr) >= 3) ? 5 : (((dt === 'military' || dt === 'tower') && Number(tr) === 2) ? 4 : 3),
+            isUnlocked: (st) => {
+                const done = (st && Array.isArray(st.completedQuests)) ? st.completedQuests : [];
+                return done.includes('q_wasteland_legend') || done.includes('q_apex_predator');
+            }
+        };
+        if(l===1){
+            this.state.savedPosition={x:this.state.player.x,y:this.state.player.y};
+            this.state.sectorExploredCache=JSON.parse(JSON.stringify(this.state.explored));
+            const unlocked=tiers.isUnlocked(this.state);
+            const chosenTier=((t==='military'||t==='tower')&&unlocked&&[1,2,3].includes(Number(tier)))?Number(tier):1;
+            this.state.dungeonTier=chosenTier;
+            this.state.dungeonMaxLevel=tiers.getMaxLevel(t,chosenTier);
+        }
+        const activeTier=this.state.dungeonTier||1;
+        const maxL=this.state.dungeonMaxLevel||3;
+        if(l===1||l>=maxL)this.state.dungeonBossDefeated=false;
+        this.state.dungeonLevel=l;this.state.dungeonType=t;
+        if(typeof WorldGen!=='undefined'){
+            const dSeed=(this.state.sector.x+1)*131+(this.state.sector.y+1)*977+l*7919+t.charCodeAt(0)*37+activeTier*997;
+            const d=WorldGen.generateDungeonLayout(this.MAP_W,this.MAP_H,t,l,dSeed,maxL);
+            this.state.currentMap=d.map;this.state.player.x=d.startX;this.state.player.y=d.startY;
+            if(l<maxL){let hasStairs=false;for(let y=0;y<this.MAP_H;y++)for(let x=0;x<this.MAP_W;x++)if(this.state.currentMap[y][x]==='v')hasStairs=true;if(!hasStairs)for(let y=0;y<this.MAP_H;y++)for(let x=0;x<this.MAP_W;x++)if(this.state.currentMap[y][x]==='X')this.state.currentMap[y][x]='v';}
+        }
+        const dungeonNames={market:'Supermarkt',cave:'Höhle',military:'Militärbunker',raider:'Raider-Lager',tower:'Funkturm'};
+        const tierLabel=activeTier===3?' [STUFE III]':(activeTier===2?' [STUFE II]':'');
+        const depthLabel=maxL>3?` (Ebene ${l}/${maxL})`:` (Ebene ${l})`;
+        this.state.zone=`${dungeonNames[t]||'Dungeon'}${tierLabel}${depthLabel}`;
+        this.state.explored={};this.reveal(this.state.player.x,this.state.player.y);
+        if(this.renderStaticMap)this.renderStaticMap();
+        if(typeof UI!=='undefined'){UI.update();if(l===1&&UI.log)UI.log(`${dungeonNames[t]||'Dungeon'}${tierLabel}: Triff Gegner (rot) im Gang oder suche den Abstieg ▼ bis Ebene ${maxL}!`,'text-yellow-400');}
+    },
     descendDungeon: function(){ if (window.CoopWalkActionGuard?.isBlocked()) return;this.enterDungeon(this.state.dungeonType,this.state.dungeonLevel+1);if(typeof UI!=='undefined'){UI.shakeView();UI.log("Tiefer...","text-purple-400");}},
-    openChest: function(x,y){ if (window.CoopWalkActionGuard?.isBlocked()) return;if(this.state.dungeonLevel>=3){if(!this.state.dungeonBossDefeated&&window.DungeonBosses&&typeof window.DungeonBosses.start==='function'){window.DungeonBosses.start();return;}if(typeof UI!=='undefined')UI.startMinigame('memory',()=>this.forceOpenChest(x,y));return;}this.forceOpenChest(x,y);},
-    forceOpenChest: function(x,y){ if (window.CoopWalkActionGuard?.isBlocked()) return;this.state.currentMap[y][x]='B';if(this.renderStaticMap)this.renderStaticMap();const m=this.state.dungeonLevel||1;this.state.caps+=(100*m);this.addToInventory('legendary_part',1);if(Math.random()<0.5)this.addToInventory('stimpack',1);if(typeof this.updateQuestProgress==='function'){this.updateQuestProgress('minigame','chest',1);this.updateQuestProgress('minigame_with_companion','chest',1);if(m>=3){this.updateQuestProgress('dungeon_clear','any',1);if(this.state.dungeonType)this.updateQuestProgress('dungeon_clear',this.state.dungeonType,1);}}if(typeof UI!=='undefined')UI.showDungeonVictory(100*m,m);if(this._leaveTimer)clearTimeout(this._leaveTimer);this._leaveTimer=setTimeout(()=>{if(this.state)this.leaveCity();},4000);},
-    leaveCity: function(){ if (window.CoopWalkActionGuard?.isBlocked()) return;if(!this.state)return;const warImDungeon = (this.state.dungeonLevel || 0) > 0;this.state.view='map';this.state.dungeonLevel=0;if(warImDungeon && this.state.sectorExploredCache){this.state.explored=this.state.sectorExploredCache;delete this.state.sectorExploredCache;if(window.ExploredCodec)window.ExploredCodec.rev++;}if(this.state.savedPosition){this.state.player.x=this.state.savedPosition.x;this.state.player.y=this.state.savedPosition.y;this.state.savedPosition=null;}if(warImDungeon && this.state.sector && this.worldData && this.worldData[`${this.state.sector.x},${this.state.sector.y}`] && this.loadSector){if(!Array.isArray(this.state.visitedSectors))this.state.visitedSectors=[];this.loadSector(this.state.sector.x,this.state.sector.y);}if(typeof UI!=='undefined' && typeof UI.switchView==='function')Promise.resolve(UI.switchView('map')).then(()=>{if(this.renderStaticMap)this.renderStaticMap();}).catch(()=>{});},
+    openChest: function(x,y){ if (window.CoopWalkActionGuard?.isBlocked()) return;const targetBossLvl=this.state.dungeonMaxLevel||3;if(this.state.dungeonLevel>=targetBossLvl){if(!this.state.dungeonBossDefeated&&window.DungeonBosses&&typeof window.DungeonBosses.start==='function'){window.DungeonBosses.start();return;}if(typeof UI!=='undefined')UI.startMinigame('memory',()=>this.forceOpenChest(x,y));return;}this.forceOpenChest(x,y);},
+    forceOpenChest: function(x,y){ if (window.CoopWalkActionGuard?.isBlocked()) return;this.state.currentMap[y][x]='B';if(this.renderStaticMap)this.renderStaticMap();const m=this.state.dungeonLevel||1;const tier=this.state.dungeonTier||1;const maxL=this.state.dungeonMaxLevel||3;const isFinal=m>=maxL;const capsReward=100*m*(isFinal&&tier>=2?tier:1);this.state.caps+=capsReward;this.addToInventory('legendary_part',isFinal&&tier>=3?2:1);if(Math.random()<0.5)this.addToInventory('stimpack',1);if(isFinal&&tier>=2){const endgameMods=['mod_suppressor','mod_cryo_coil','armor_mod_ceramic','armor_mod_exo_pack'].filter(id=>this.items&&this.items[id]);if(endgameMods.length){const pick=endgameMods[Math.floor(Math.random()*endgameMods.length)];this.addToInventory(pick,1);if(typeof UI!=='undefined'&&UI.log)UI.log(`🎁 STUFE-${tier===3?'III':'II'}-TRESOR: ${this.items[pick].name} erhalten!`,'text-amber-300 font-bold');}}if(typeof this.updateQuestProgress==='function'){this.updateQuestProgress('minigame','chest',1);this.updateQuestProgress('minigame_with_companion','chest',1);if(isFinal){this.updateQuestProgress('dungeon_clear','any',1);if(this.state.dungeonType)this.updateQuestProgress('dungeon_clear',this.state.dungeonType,1);}}if(typeof UI!=='undefined')UI.showDungeonVictory(capsReward,m,tier);if(this._leaveTimer)clearTimeout(this._leaveTimer);this._leaveTimer=setTimeout(()=>{if(this.state)this.leaveCity();},4000);},
+    leaveCity: function(){ if (window.CoopWalkActionGuard?.isBlocked()) return;if(!this.state)return;const warImDungeon = (this.state.dungeonLevel || 0) > 0;this.state.view='map';this.state.dungeonLevel=0;this.state.dungeonTier=1;this.state.dungeonMaxLevel=3;if(warImDungeon && this.state.sectorExploredCache){this.state.explored=this.state.sectorExploredCache;delete this.state.sectorExploredCache;if(window.ExploredCodec)window.ExploredCodec.rev++;}if(this.state.savedPosition){this.state.player.x=this.state.savedPosition.x;this.state.player.y=this.state.savedPosition.y;this.state.savedPosition=null;}if(warImDungeon && this.state.sector && this.worldData && this.worldData[`${this.state.sector.x},${this.state.sector.y}`] && this.loadSector){if(!Array.isArray(this.state.visitedSectors))this.state.visitedSectors=[];this.loadSector(this.state.sector.x,this.state.sector.y);}if(typeof UI!=='undefined' && typeof UI.switchView==='function')Promise.resolve(UI.switchView('map')).then(()=>{if(this.renderStaticMap)this.renderStaticMap();}).catch(()=>{});},
     
     enterCity: function(cityId = 'rusty_springs') { if (window.CoopWalkActionGuard?.isBlocked()) return;
         const cid = cityId || 'rusty_springs';
@@ -797,3 +830,17 @@ Object.assign(Game, {
         }
     }
 });
+
+window.DungeonTiers = {
+    getMaxLevel: function(type, tier = 1) {
+        if ((type === 'military' || type === 'tower') && Number(tier) >= 3) return 5;
+        if ((type === 'military' || type === 'tower') && Number(tier) === 2) return 4;
+        return 3;
+    },
+    isUnlocked: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const done = (s && Array.isArray(s.completedQuests)) ? s.completedQuests : [];
+        return done.includes('q_wasteland_legend') || done.includes('q_apex_predator');
+    }
+};
+

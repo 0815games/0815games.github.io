@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.68',
+    datum: '2026-12-06',
+    title: 'Welle 4: Späte Mod-Upgrades, 4 neue Perks & Endgame-Dungeons (Ebene 4–5)',
+    punkte: [
+      'Vier späte Werkbank- & Karawanen-Mods inkl. `128×128`-CRT-Icons: *Schalldämpfer* (+15 % Präzisions-Krit & +20 % Nacht-Krit), *Kryo-Spule* (25 % Kälte-Schock/Betäubung im V.A.T.S.), *Keramikplatte* (+6 DEF, +15 RAD-Schutz) und *Exo-Tragegestell* (+8 Inventar-Slots, +1 STR für Rucksäcke).',
+      'Vier neue Perks (jetzt 14 Perks gesamt, geprüft durch `tools/balance.mjs` & `balance.test.mjs`): *Meister-Tüftler* (Bonus-Ausbeute beim Craften & Zerlegen), *Sprengmeister* (+25 % Granatenschaden/Stufe), *Nachtpirscher* (+10 % V.A.T.S.-Schaden & +4 % Krit bei Nacht/Stufe) und *Karawanen-Liebling* (-5 % Kauf- / +10 % Verkaufspreise/Stufe).',
+      'Optionale Gefahrenstufe II & III (Ebene 4–5) für *Militärbunker* (`A`) und *Funkturm* (`K`) nach Abschluss der Endgame-Quest (*Der Schrecken des Ödlands* / *Apex-Jäger*): wählbar im Betreten-Dialog mit stärkeren Gegnern/Bossen, doppelten Legendär-Modulen und garantierten späten Mod-Drops.'
+    ]
+  },
+  {
     version: '14.0.67',
     datum: '2026-12-06',
     title: 'Welle 2 + 3: Mobile-Safe-Area, Koop-Sync-Anzeige, Dynamische Sektor-Events & Lagerfeuer-Küche',
