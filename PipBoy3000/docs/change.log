@@ -82,6 +82,12 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.67 (Welle 2 + 3: Mobile-Safe-Area, Koop-Sync-Status, Dynamische Sektor-Events & Lagerfeuer-Küche, 2026-12-06)
+- **Mobile-Viewport & Touch-Feinschliff (`shell/index.html`, `shell/style.css`, `src/ui/ui_render_overlays.js`)**: `viewport-fit=cover` ergänzt, `env(safe-area-inset-*)` auf `#pipboy-case` und `#coop-hud` angewendet, `touch-action: manipulation` für verzögerungsfreie Button-Taps ergänzt sowie Karawanen- und Zufallsereignis-Modals auf `90dvh` mit `overflow-y-auto` angepasst.
+- **Koop-Status-, Reconnect-, Dungeon- & Handels-Klarheit (`src/coop-session.js`)**: Live-Sync-Pill (`🟢 SYNC` / `🟡 RECONNECT …` / `🔴 OFFLINE`), 3-Ebenen-Fortschrittsanzeige (`✓ E1` / `▶ E2` / `⚔️ E3 BOSS`) im `#coop-hud` sowie klares Bestätigungs-Banner und Eingabesperre nach Bestätigung im `coop-trade-overlay`.
+- **Dynamische Sektor-Events (`SectorEvents`, `src/game/game_world_logic.js`, `src/game/game_map.js`, `src/ui/ui_view_world.js`)**: Bis zu 2 gleichzeitig aktive Weltkarten-Events (*Abgestürzter Vertibird*, *Karawanen-Hilferuf*, *EMP-Anomalie*) inkl. *Three-Volt*-Funkmeldung, pulsierendem Weltkarten-Marker, Eintrag im `ORTE`-Fenster (`ALS ZIEL`) und S.P.E.C.I.A.L.-Auswahlfenster beim Betreten des Sektors.
+- **Erweiterte Lagerfeuer-Küche (`src/data/data_items.js`, `src/data/data_recipes.js`, `src/data/data_item_icons.js`, `src/ui/ui_view_camp.js`)**: Drei neue kombinierte Mahlzeiten (*Ödland-Eintopf*, *Oasen-Kräutertee*, *Nuka-Boost*) samt drei neuen `128×128`-PNG-Icons (`wasteland_stew.png`, `rad_antidote_broth.png`, `nuka_boost.png`) und Item-Icon-Anzeige in der Kochliste.
+
 ## v14.0.66 (Welle 1: Ausrüstungs-Loadouts, Legendär-Recycling, Begleiter-Kampfhaltungen & Tages-Herausforderung, 2026-12-06)
 - **Update-Plan (`docs/UPDATE-PLAN.md`)**: Vollständige 6-Wochen-Roadmap (`v14.0.66`–`v14.0.71`) am echten Ist-Stand angelegt.
 - **Ausrüstungs-Loadouts (`EquipLoadouts`, `src/game/game_inv_logic.js`, `src/ui/ui_render_views.js`)**: 2 speicher- und per Klick wechselbare Profile (`⚔️ KAMPF` & `☢️ ÖDLAND`) im Status-Tab (`#char-loadouts`).

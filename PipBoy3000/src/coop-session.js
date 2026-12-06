@@ -172,13 +172,14 @@ function renderCoopHud(sessionState, actions) {
         hud = document.createElement('section');
         hud.id = 'coop-hud';
         hud.dataset.coopInteractive = '1';
-        hud.className = 'fixed top-14 left-2 right-2 md:left-auto md:right-4 md:max-w-md z-[3500] bg-black/95 border-2 border-green-500 p-2 font-mono text-xs text-green-300 shadow-lg flex flex-col gap-2';
+        hud.className = 'fixed top-14 left-2 right-2 md:left-auto md:right-4 md:max-w-md z-[3500] bg-black/95 border-2 border-green-500 p-2 font-mono text-xs text-green-300 shadow-lg flex flex-col gap-2 max-h-[70dvh] overflow-y-auto';
+        hud.style.top = 'max(3.5rem, calc(env(safe-area-inset-top, 0px) + 3.25rem))';
         document.body.appendChild(hud);
     }
     hud.replaceChildren();
 
     const header = document.createElement('div');
-    header.className = 'flex items-center justify-between gap-2';
+    header.className = 'flex items-center justify-between gap-2 flex-wrap';
     const title = document.createElement('strong');
     title.className = 'text-yellow-400';
     const roleLabel = sessionState.role === 'host' ? 'GASTGEBER' : 'GAST';
@@ -191,6 +192,24 @@ function renderCoopHud(sessionState, actions) {
                 ? 'HEIMATSPEICHER WIRD WIEDERHERGESTELLT …'
                 : `KOOP (${roleLabel}) · ${partnerLabel}`;
     header.appendChild(title);
+
+    const statusWrap = document.createElement('div');
+    statusWrap.className = 'flex items-center gap-1.5 flex-wrap';
+
+    const syncPill = document.createElement('span');
+    const syncHealth = sessionState.syncHealth || 'online';
+    syncPill.dataset.coopSync = syncHealth;
+    if (syncHealth === 'offline') {
+        syncPill.className = 'px-1.5 py-0.5 border border-red-600 text-red-300 bg-red-950/60 text-[10px] font-bold';
+        syncPill.textContent = '🔴 OFFLINE';
+    } else if (syncHealth === 'reconnecting') {
+        syncPill.className = 'px-1.5 py-0.5 border border-yellow-500 text-yellow-300 bg-yellow-950/60 text-[10px] font-bold animate-pulse';
+        syncPill.textContent = '🟡 RECONNECT …';
+    } else {
+        syncPill.className = 'px-1.5 py-0.5 border border-green-700 text-[#39ff14] bg-green-950/40 text-[10px]';
+        syncPill.textContent = '🟢 SYNC';
+    }
+    statusWrap.appendChild(syncPill);
 
     const statusBadge = document.createElement('span');
     statusBadge.className = 'text-green-400';
@@ -207,7 +226,8 @@ function renderCoopHud(sessionState, actions) {
     statusBadge.textContent = (pos && Number.isInteger(pos.x) && Number.isInteger(pos.y)
         ? `${secLabel}PARTNER [${pos.x},${pos.y}]${dist}`
         : (sessionState.phase === 'combat' ? `${secLabel}IM KAMPF` : `${secLabel}VERBUNDEN`)) + minLeft;
-    header.appendChild(statusBadge);
+    statusWrap.appendChild(statusBadge);
+    header.appendChild(statusWrap);
     hud.appendChild(header);
 
     if (sessionState.pendingSector) {
@@ -219,10 +239,36 @@ function renderCoopHud(sessionState, actions) {
 
     if (sessionState.dungeon && sessionState.dungeon.status === 'active') {
         const dNames = {market: 'Supermarkt', cave: 'Höhle', military: 'Militärbunker', raider: 'Raider-Lager', tower: 'Funkturm'};
+        const lvl = Math.max(1, Math.min(3, Number(sessionState.dungeon.level) || 1));
+        const dBox = document.createElement('div');
+        dBox.className = 'border border-yellow-600/70 bg-yellow-950/30 px-2 py-1 flex flex-col gap-1';
         const dLine = document.createElement('p');
         dLine.className = 'text-yellow-300 font-bold';
-        dLine.textContent = `🏰 KOOP-DUNGEON: ${dNames[sessionState.dungeon.type] || 'Dungeon'} — EBENE ${sessionState.dungeon.level}/3`;
-        hud.appendChild(dLine);
+        dLine.textContent = `🏰 KOOP-DUNGEON: ${dNames[sessionState.dungeon.type] || 'Dungeon'} — EBENE ${lvl}/3`;
+        const dSteps = document.createElement('div');
+        dSteps.className = 'grid grid-cols-3 gap-1 text-[10px] text-center';
+        for (let step = 1; step <= 3; step++) {
+            const cell = document.createElement('span');
+            if (step < lvl) {
+                cell.className = 'border border-green-600 bg-green-950/60 text-[#39ff14] py-0.5';
+                cell.textContent = `✓ E${step}`;
+            } else if (step === lvl) {
+                cell.className = 'border border-yellow-400 bg-yellow-900/50 text-yellow-200 font-bold py-0.5';
+                cell.textContent = step === 3 ? '⚔️ E3 BOSS' : `▶ E${step}`;
+            } else {
+                cell.className = 'border border-green-900 text-green-700 py-0.5';
+                cell.textContent = step === 3 ? 'E3 BOSS' : `E${step}`;
+            }
+            dSteps.appendChild(cell);
+        }
+        dBox.appendChild(dLine);
+        dBox.appendChild(dSteps);
+        hud.appendChild(dBox);
+    } else if (sessionState.dungeon && sessionState.dungeon.status === 'cleared') {
+        const dDone = document.createElement('p');
+        dDone.className = 'text-[#39ff14] font-bold border border-green-700 bg-green-950/40 px-2 py-1';
+        dDone.textContent = '🏆 KOOP-DUNGEON ABGESCHLOSSEN — TRESOR-BEUTE VERBUCHT!';
+        hud.appendChild(dDone);
     }
 
     if (sessionState.trade && sessionState.trade.status === 'open') {
@@ -394,11 +440,13 @@ function renderCoopHud(sessionState, actions) {
         pendingSector: null,
         dungeon: null,
         trade: null,
+        syncHealth: 'online',
         lastError: null,
     };
 
     const appliedTradeIds = new Set();
     const claimedDungeonIds = new Set();
+    let pollFailCount = 0;
 
     let activeRuntime = null;
     let waitTimer = null;
@@ -1026,7 +1074,22 @@ function renderCoopHud(sessionState, actions) {
                     state.lastError = 'Kampf verloren – bitte Trupp verlassen.';
                     notifyUi();
                 }
-            } catch { /* ignore poll errors */ }
+                pollFailCount = 0;
+                const nextHealth = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'online';
+                if (state.syncHealth !== nextHealth) {
+                    state.syncHealth = nextHealth;
+                    notifyUi();
+                }
+            } catch {
+                pollFailCount++;
+                const nextHealth = (typeof navigator !== 'undefined' && navigator.onLine === false)
+                    ? 'offline'
+                    : (pollFailCount >= 2 ? 'reconnecting' : state.syncHealth);
+                if (state.syncHealth !== nextHealth) {
+                    state.syncHealth = nextHealth;
+                    notifyUi();
+                }
+            }
             finally { checkingCombat = false; }
         }, 1000);
     }
@@ -1200,13 +1263,27 @@ function renderCoopHud(sessionState, actions) {
 
         overlay.replaceChildren();
         const box = document.createElement('div');
-        box.className = 'w-full max-w-lg border-2 border-cyan-500 bg-[#020c04] p-4 font-mono text-xs text-green-300 space-y-3';
+        box.className = 'w-full max-w-lg border-2 border-cyan-500 bg-[#020c04] p-4 font-mono text-xs text-green-300 space-y-3 max-h-[90dvh] overflow-y-auto';
         overlay.appendChild(box);
 
         const title = document.createElement('h3');
         title.className = 'text-lg font-bold text-cyan-300 border-b border-cyan-800 pb-1';
         title.textContent = `🤝 SPIELER-HANDEL MIT ${state.partnerName || 'PARTNER'}`;
         box.appendChild(title);
+
+        const statusNote = document.createElement('div');
+        statusNote.className = 'border border-cyan-900 bg-black/70 px-2.5 py-1.5 text-xs';
+        if (myOffer.confirmed && !pOffer.confirmed) {
+            statusNote.className += ' text-yellow-300';
+            statusNote.textContent = '⏳ Dein Angebot ist bestätigt — warte auf Bestätigung durch den Partner.';
+        } else if (!myOffer.confirmed && pOffer.confirmed) {
+            statusNote.className += ' text-[#39ff14] font-bold';
+            statusNote.textContent = '✓ Partner hat bestätigt! Prüfe sein Angebot und klicke HANDEL BESTÄTIGEN.';
+        } else {
+            statusNote.className += ' text-cyan-300';
+            statusNote.textContent = 'Beide Seiten setzen ihr Angebot und bestätigen anschließend den Tausch.';
+        }
+        box.appendChild(statusNote);
 
         const grid = document.createElement('div');
         grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-3';
@@ -1216,7 +1293,7 @@ function renderCoopHud(sessionState, actions) {
         myCol.className = 'border border-green-700 bg-black/70 p-2.5 space-y-2';
         const myHdr = document.createElement('div');
         myHdr.className = 'font-bold text-[#39ff14]';
-        myHdr.textContent = `DEIN ANGEBOT ${myOffer.confirmed ? '✓ BESTÄTIGT' : ''}`;
+        myHdr.textContent = `DEIN ANGEBOT ${myOffer.confirmed ? '✓ BEREIT' : '⏳ OFFEN'}`;
         myCol.appendChild(myHdr);
 
         const capsInp = document.createElement('input');
@@ -1224,11 +1301,13 @@ function renderCoopHud(sessionState, actions) {
         capsInp.min = '0';
         capsInp.max = String(Math.max(0, Number(window.Game?.state?.caps) || 0));
         capsInp.value = String(myOffer.caps || 0);
-        capsInp.className = 'w-full bg-black border border-green-600 text-yellow-300 px-2 py-1';
+        capsInp.disabled = Boolean(myOffer.confirmed);
+        capsInp.className = 'w-full bg-black border border-green-600 text-yellow-300 px-2 py-1 disabled:opacity-60';
         myCol.appendChild(capsInp);
 
         const itemSel = document.createElement('select');
-        itemSel.className = 'w-full bg-black border border-green-600 text-green-300 px-2 py-1';
+        itemSel.disabled = Boolean(myOffer.confirmed);
+        itemSel.className = 'w-full bg-black border border-green-600 text-green-300 px-2 py-1 disabled:opacity-60';
         const noneOpt = document.createElement('option');
         noneOpt.value = '';
         noneOpt.textContent = '-- Kein Item --';
@@ -1246,8 +1325,9 @@ function renderCoopHud(sessionState, actions) {
 
         const sendBtn = document.createElement('button');
         sendBtn.type = 'button';
+        sendBtn.disabled = Boolean(myOffer.confirmed);
         sendBtn.className = 'action-button w-full text-xs py-1';
-        sendBtn.textContent = 'ANGEBOT SETZEN';
+        sendBtn.textContent = myOffer.confirmed ? 'ANGEBOT GESPERRT' : 'ANGEBOT SETZEN';
         sendBtn.onclick = () => {
             const capsVal = Math.max(0, Math.min(Number(window.Game?.state?.caps) || 0, Math.floor(Number(capsInp.value) || 0)));
             const selIdx = itemSel.value === '' ? -1 : Number(itemSel.value);
@@ -1271,7 +1351,7 @@ function renderCoopHud(sessionState, actions) {
         pCol.className = 'border border-cyan-800 bg-black/70 p-2.5 space-y-2';
         const pHdr = document.createElement('div');
         pHdr.className = 'font-bold text-cyan-300';
-        pHdr.textContent = `PARTNER-ANGEBOT ${pOffer.confirmed ? '✓ BESTÄTIGT' : ''}`;
+        pHdr.textContent = `PARTNER-ANGEBOT ${pOffer.confirmed ? '✓ BEREIT' : '⏳ OFFEN'}`;
         pCol.appendChild(pHdr);
         const pCaps = document.createElement('div');
         pCaps.className = 'text-yellow-300';

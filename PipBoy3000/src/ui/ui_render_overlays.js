@@ -820,7 +820,7 @@ Object.assign(UI, {
         const hasCamp = !!Game.state.camp;
 
         const box = document.createElement('div');
-        box.className = "pip-modal-box max-w-lg w-full max-h-[90vh] flex flex-col p-4 mx-3 pointer-events-auto text-left";
+        box.className = "pip-modal-box max-w-lg w-full max-h-[90dvh] overflow-y-auto flex flex-col p-4 mx-3 pointer-events-auto text-left";
         box.onclick = (e) => e.stopPropagation();
 
         const introHtml = showIntro ? `
@@ -922,7 +922,7 @@ Object.assign(UI, {
         if (typeof this.stopJoystick === 'function') this.stopJoystick();
 
         const box = document.createElement('div');
-        box.className = "pip-modal-box max-w-lg w-full max-h-[90vh] flex flex-col p-4 mx-3 pointer-events-auto text-left";
+        box.className = "pip-modal-box max-w-lg w-full max-h-[90dvh] overflow-y-auto flex flex-col p-4 mx-3 pointer-events-auto text-left";
         box.onclick = (e) => e.stopPropagation();
 
         const renderChoices = () => {

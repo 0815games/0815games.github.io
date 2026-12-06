@@ -1,4 +1,4 @@
-# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.66)
+# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.67)
 **Herausgeber:** Vault-Tec Publikationen (Post-War Edition) · **Status:** Genehmigt für Vault-101-Bewohner
 
 Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 2.0, Waffen-Modding, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
@@ -46,7 +46,7 @@ An der Werkbank in **Rusty Springs**, **Oase Neu-Arroyo** und **Stahl-Zitadelle*
 
 ## ⛺ 5. C.A.M.P., Lagerfeuer, Wasser & RAD-Wolken
 - **Wiederverwendbarer Zelt-Bausatz:** Jeder Überlebende startet mit einem Zelt-Bausatz (`camp_kit`). Im freien Ödland schlägst du das Lager per Klick auf das Zelt-Symbol auf (verboten in Siedlungen, Dungeons und POI-Sektoren). Beim Abbau reisen Lagerstufe und Truheninhalt mit.
-- **Kochen & Proviant:** Rohes Fleisch heilt nur wenig und verstrahlt stark. Brate es am Lagerfeuer, um sauberere und deutlich stärkere Mahlzeiten zu erhalten.
+- **Kochen & Proviant:** Rohes Fleisch heilt nur wenig und verstrahlt stark. Brate es am Lagerfeuer, um sauberere und deutlich stärkere Mahlzeiten zu erhalten — oder koche kombinierte Rezepte wie **Ödland-Eintopf** (+70 HP), **Oasen-Kräutertee** (+25 HP & −25 RAD) und **Nuka-Boost** (+40 HP, +15 AP & +1 STR).
 - **Lagertruhe & Schlafen:** Die Truhe wächst mit der Lagerstufe (`Ausbau`). Vor dem Schlafen zeigt eine Vorschau Heilung und Strahlungsrisiko an.
 - **Brunnen (`b`) & Pfützen (`p`):** Freiwilliges Trinken am Kartenrand heilt bis zu 20 TP, verursacht aber Strahlung (Brunnen 5 RAD, Pfütze 10 RAD vor Strahlenschutz).
 - **Wandernde RAD-Wolken:** Je nach Biom ziehen radioaktive Wolken langsam über die Karte. Stehst du darin, steigt deine Strahlung — eine **Gasmaske** senkt die Dosis deutlich.
@@ -76,6 +76,7 @@ Im Ödland warten **5 Dungeon-Typen** mit je **3 Ebenen**:
 
 ## 🌍 8. Weltkarte, Biome & Quests
 - Die Welt umfasst **10×10 Sektoren** mit Flüssen, Straßen, Ruinen und **7 Biomen**: Ödland, Verstrahlter Wald, Todes-Sümpfe, Die Glühende See (Wüste), Felsengebirge, Zerfallene Stadt und Überwucherter Dschungel.
+- **Dynamische Sektor-Events (`SectorEvents`):** Bis zu 2 zeitlich begrenzte Welt-Ereignisse (*Abgestürzter Vertibird*, *Karawanen-Hilferuf*, *EMP-Anomalie*) erscheinen auf der `10×10`-Weltkarte, werden über *Three-Volt* angekündigt, pulsieren auf der Karte und lassen sich im Fenster `ORTE` als Kompass-Ziel setzen.
 - **Haupt- & Nebenquests:** Über **40 Quests** (44 Aufträge) führen dich von den ersten Schritten (`Erste Jagd`, `Überleben 101`, `Überlebenstraining: Feuer & Zelt`) über das Waffen-Modding (`Meisterbüchsenmacher`, `Präzisionsoptik`, `Voll ausgestattetes Arsenal`, `Meisterschmied des Ödlands`), alle 3 Städte (`Die grüne Oase`, `Bastion aus Stahl`), Begleiter-Meisterquests und Dungeon-Endbosse (`Wächter der Tiefe`) bis zur Geisterstadt und den Apex-Weltbossen (`Ödland-Legende`).
 
 ---

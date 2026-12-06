@@ -3,7 +3,7 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 14.0.66
+Stand: Version 14.0.67
 
 ## 1. Waffen
 
@@ -142,10 +142,13 @@ Alle 10 Perks werden im Code gelesen.
 | Ratten-Steak | heal_rad | 25 | 3 | 20 | 1.25 |
 | Mirelurk-Happen | heal_rad | 35 | 4 | 30 | 1.17 |
 | Skorpion-Überraschung | heal_rad | 45 | 5 | 40 | 1.13 |
+| Ödland-Eintopf | heal_rad | 70 | 3 | 65 | 1.08 |
 | Nuka Quantum | heal | 100 | 0 | 100 | 1.00 |
 | Yao Guai Steak | heal_rad | 50 | 6 | 55 | 0.91 |
 | Super-Stimpack | heal | 100 | 0 | 120 | 0.83 |
 | Stimpack | heal | 40 | 0 | 50 | 0.80 |
+| Oasen-Kräutertee | heal_rad | 25 | -25 | 55 | 0.45 |
+| Nuka-Boost | buff {"AP":15,"STR":1} | 40 | 0 | 75 | — |
 | Stealth Boy | buff {"AGI":10} | — | 0 | 200 | — |
 | RadAway | rad | -50 | 0 | 40 | — |
 | Rad-X | buff {"RAD_RESIST":20} | — | 0 | 40 | — |
@@ -154,8 +157,8 @@ Alle 10 Perks werden im Code gelesen.
 
 ### Wirken die Effekte?
 
-- **Heilung** (`heal`, `heal_rad`): wirkt. 11 Items heilen, der Sanitäter-Perk verstärkt sie.
-- **Buffs** (`buff`, 4 Items: Stealth Boy, Rad-X, Jet, Buffout): werden angewandt, mit Ablaufzeit.
+- **Heilung** (`heal`, `heal_rad`): wirkt. 13 Items heilen, der Sanitäter-Perk verstärkt sie.
+- **Buffs** (`buff`, 5 Items: Nuka-Boost, Stealth Boy, Rad-X, Jet, Buffout): werden angewandt, mit Ablaufzeit.
 - **Strahlungsresistenz** (`RAD_RESIST` aus Rad-X und Strahlenschutzanzug): wird gelesen.
 
 ### Roh oder gebraten
@@ -236,7 +239,7 @@ kommt mit rund 16 RAD durch - etwa ein halbes RadAway.
 ## 10. Fazit
 
 Das Spiel hat 37 Waffen, 35 Rüstungsteile, 10 Perks,
-16 Verbrauchsgüter und 19 Monster.
+19 Verbrauchsgüter und 19 Monster.
 
 - ✓ Rüstung mindert Schaden
 - ✓ Buffs wirken

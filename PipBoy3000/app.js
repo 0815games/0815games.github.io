@@ -786,6 +786,9 @@
     // sonst gibt es keine Wahl zwischen den beiden.
     cooked_dog: { name: "Hunde-Steak", type: "consumable", effect: "heal_rad", val: 28, rad: 3, cost: 22, desc: "+28 HP, +3 RAD" },
     cooked_yao: { name: "Yao Guai Steak", type: "consumable", effect: "heal_rad", val: 50, rad: 6, cost: 55, desc: "+50 HP, +6 RAD" },
+    wasteland_stew: { name: "Ödland-Eintopf", type: "consumable", effect: "heal_rad", val: 70, rad: 3, cost: 65, desc: "Herzhafter Eintopf vom Lagerfeuer. +70 HP, +3 RAD" },
+    rad_antidote_broth: { name: "Oasen-Kräutertee", type: "consumable", effect: "heal_rad", val: 25, rad: -25, cost: 55, desc: "Reinigt Körper & Blut. +25 HP, -25 RAD" },
+    nuka_boost: { name: "Nuka-Boost", type: "consumable", effect: "buff", val: 40, bonus: { AP: 15, STR: 1 }, duration: 45, cost: 75, desc: "Feuriger Nuka-Sud. +40 HP, +15 AP & +1 STR (45s)" },
     stealth_boy: { name: "Stealth Boy", type: "consumable", effect: "buff", bonus: { AGI: 10 }, duration: 60, cost: 200, desc: "Macht kurzzeitig unsichtbar." },
     // --- CONSUMABLES (CHEMIS & MEDS) ---
     stimpack: { name: "Stimpack", type: "consumable", effect: "heal", val: 40, cost: 50, desc: "Sofortige Heilung (+40 HP)." },
@@ -1213,6 +1216,7 @@
     "mod_serrated_blade",
     "mod_weighted_grip",
     "nuclear_mat",
+    "nuka_boost",
     "nuka_cola",
     "nuka_quantum",
     "oil",
@@ -1230,6 +1234,7 @@
     "police_baton",
     "power_armor",
     "power_fist",
+    "rad_antidote_broth",
     "radaway",
     "radio_part",
     "radx",
@@ -1256,6 +1261,7 @@
     "tin_can",
     "titanium",
     "vault_suit",
+    "wasteland_stew",
     "wrench"
   ];
 
@@ -1354,7 +1360,10 @@
     { id: "cook_lurk", type: "cooking", out: "cooked_lurk", count: 1, req: { "meat_lurk": 1 }, lvl: 2 },
     { id: "cook_scorp", type: "cooking", out: "cooked_scorp", count: 1, req: { "meat_scorp": 1 }, lvl: 3 },
     { id: "cook_dog", type: "cooking", out: "cooked_dog", count: 1, req: { "meat_dog": 1 }, lvl: 2 },
-    { id: "cook_yao", type: "cooking", out: "cooked_yao", count: 1, req: { "meat_yao": 1 }, lvl: 4 }
+    { id: "cook_yao", type: "cooking", out: "cooked_yao", count: 1, req: { "meat_yao": 1 }, lvl: 4 },
+    { id: "cook_wasteland_stew", type: "cooking", out: "wasteland_stew", count: 1, req: { "meat_mole": 1, "meat_lurk": 1, "tin_can": 1 }, lvl: 2 },
+    { id: "cook_rad_antidote_broth", type: "cooking", out: "rad_antidote_broth", count: 1, req: { "meat_fly": 2, "acid": 1, "cloth": 1 }, lvl: 2 },
+    { id: "cook_nuka_boost", type: "cooking", out: "nuka_boost", count: 1, req: { "nuka_cola": 1, "meat_scorp": 1 }, lvl: 3 }
   ];
   if (typeof Game !== "undefined") Game.recipes = window.GameData.recipes;
 
@@ -24978,18 +24987,35 @@
       hud = document.createElement("section");
       hud.id = "coop-hud";
       hud.dataset.coopInteractive = "1";
-      hud.className = "fixed top-14 left-2 right-2 md:left-auto md:right-4 md:max-w-md z-[3500] bg-black/95 border-2 border-green-500 p-2 font-mono text-xs text-green-300 shadow-lg flex flex-col gap-2";
+      hud.className = "fixed top-14 left-2 right-2 md:left-auto md:right-4 md:max-w-md z-[3500] bg-black/95 border-2 border-green-500 p-2 font-mono text-xs text-green-300 shadow-lg flex flex-col gap-2 max-h-[70dvh] overflow-y-auto";
+      hud.style.top = "max(3.5rem, calc(env(safe-area-inset-top, 0px) + 3.25rem))";
       document.body.appendChild(hud);
     }
     hud.replaceChildren();
     const header = document.createElement("div");
-    header.className = "flex items-center justify-between gap-2";
+    header.className = "flex items-center justify-between gap-2 flex-wrap";
     const title = document.createElement("strong");
     title.className = "text-yellow-400";
     const roleLabel = sessionState.role === "host" ? "GASTGEBER" : "GAST";
     const partnerLabel = sessionState.partnerName || "Partner";
     title.textContent = sessionState.phase === "waiting-guest" ? `TRUPP WARTET AUF ${partnerLabel.toUpperCase()} …` : sessionState.phase === "joining" ? `VERBINDE MIT ${partnerLabel.toUpperCase()} …` : sessionState.phase === "recovering" ? "HEIMATSPEICHER WIRD WIEDERHERGESTELLT …" : `KOOP (${roleLabel}) · ${partnerLabel}`;
     header.appendChild(title);
+    const statusWrap = document.createElement("div");
+    statusWrap.className = "flex items-center gap-1.5 flex-wrap";
+    const syncPill = document.createElement("span");
+    const syncHealth = sessionState.syncHealth || "online";
+    syncPill.dataset.coopSync = syncHealth;
+    if (syncHealth === "offline") {
+      syncPill.className = "px-1.5 py-0.5 border border-red-600 text-red-300 bg-red-950/60 text-[10px] font-bold";
+      syncPill.textContent = "🔴 OFFLINE";
+    } else if (syncHealth === "reconnecting") {
+      syncPill.className = "px-1.5 py-0.5 border border-yellow-500 text-yellow-300 bg-yellow-950/60 text-[10px] font-bold animate-pulse";
+      syncPill.textContent = "🟡 RECONNECT …";
+    } else {
+      syncPill.className = "px-1.5 py-0.5 border border-green-700 text-[#39ff14] bg-green-950/40 text-[10px]";
+      syncPill.textContent = "🟢 SYNC";
+    }
+    statusWrap.appendChild(syncPill);
     const statusBadge = document.createElement("span");
     statusBadge.className = "text-green-400";
     const pos = sessionState.partnerPos;
@@ -24999,7 +25025,8 @@
     const dist = pos && Number.isInteger(pos.x) && Number.isInteger(pos.y) && ownPos && Number.isInteger(ownPos.x) && Number.isInteger(ownPos.y) ? ` · ${Math.abs(pos.x - ownPos.x) + Math.abs(pos.y - ownPos.y)}F` : "";
     const minLeft = Number.isFinite(sessionState.until) ? ` · ⏳${Math.max(1, Math.ceil((sessionState.until - Date.now()) / 6e4))}m` : "";
     statusBadge.textContent = (pos && Number.isInteger(pos.x) && Number.isInteger(pos.y) ? `${secLabel}PARTNER [${pos.x},${pos.y}]${dist}` : sessionState.phase === "combat" ? `${secLabel}IM KAMPF` : `${secLabel}VERBUNDEN`) + minLeft;
-    header.appendChild(statusBadge);
+    statusWrap.appendChild(statusBadge);
+    header.appendChild(statusWrap);
     hud.appendChild(header);
     if (sessionState.pendingSector) {
       const secNotice = document.createElement("p");
@@ -25009,10 +25036,36 @@
     }
     if (sessionState.dungeon && sessionState.dungeon.status === "active") {
       const dNames = { market: "Supermarkt", cave: "Höhle", military: "Militärbunker", raider: "Raider-Lager", tower: "Funkturm" };
+      const lvl = Math.max(1, Math.min(3, Number(sessionState.dungeon.level) || 1));
+      const dBox = document.createElement("div");
+      dBox.className = "border border-yellow-600/70 bg-yellow-950/30 px-2 py-1 flex flex-col gap-1";
       const dLine = document.createElement("p");
       dLine.className = "text-yellow-300 font-bold";
-      dLine.textContent = `🏰 KOOP-DUNGEON: ${dNames[sessionState.dungeon.type] || "Dungeon"} — EBENE ${sessionState.dungeon.level}/3`;
-      hud.appendChild(dLine);
+      dLine.textContent = `🏰 KOOP-DUNGEON: ${dNames[sessionState.dungeon.type] || "Dungeon"} — EBENE ${lvl}/3`;
+      const dSteps = document.createElement("div");
+      dSteps.className = "grid grid-cols-3 gap-1 text-[10px] text-center";
+      for (let step = 1; step <= 3; step++) {
+        const cell = document.createElement("span");
+        if (step < lvl) {
+          cell.className = "border border-green-600 bg-green-950/60 text-[#39ff14] py-0.5";
+          cell.textContent = `✓ E${step}`;
+        } else if (step === lvl) {
+          cell.className = "border border-yellow-400 bg-yellow-900/50 text-yellow-200 font-bold py-0.5";
+          cell.textContent = step === 3 ? "⚔️ E3 BOSS" : `▶ E${step}`;
+        } else {
+          cell.className = "border border-green-900 text-green-700 py-0.5";
+          cell.textContent = step === 3 ? "E3 BOSS" : `E${step}`;
+        }
+        dSteps.appendChild(cell);
+      }
+      dBox.appendChild(dLine);
+      dBox.appendChild(dSteps);
+      hud.appendChild(dBox);
+    } else if (sessionState.dungeon && sessionState.dungeon.status === "cleared") {
+      const dDone = document.createElement("p");
+      dDone.className = "text-[#39ff14] font-bold border border-green-700 bg-green-950/40 px-2 py-1";
+      dDone.textContent = "🏆 KOOP-DUNGEON ABGESCHLOSSEN — TRESOR-BEUTE VERBUCHT!";
+      hud.appendChild(dDone);
     }
     if (sessionState.trade && sessionState.trade.status === "open") {
       const tLine = document.createElement("p");
@@ -25169,10 +25222,12 @@
       pendingSector: null,
       dungeon: null,
       trade: null,
+      syncHealth: "online",
       lastError: null
     };
     const appliedTradeIds = /* @__PURE__ */ new Set();
     const claimedDungeonIds = /* @__PURE__ */ new Set();
+    let pollFailCount = 0;
     let activeRuntime = null;
     let waitTimer = null;
     let combatPollTimer = null;
@@ -25798,7 +25853,19 @@
             state.lastError = "Kampf verloren – bitte Trupp verlassen.";
             notifyUi();
           }
+          pollFailCount = 0;
+          const nextHealth = typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "online";
+          if (state.syncHealth !== nextHealth) {
+            state.syncHealth = nextHealth;
+            notifyUi();
+          }
         } catch {
+          pollFailCount++;
+          const nextHealth = typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : pollFailCount >= 2 ? "reconnecting" : state.syncHealth;
+          if (state.syncHealth !== nextHealth) {
+            state.syncHealth = nextHealth;
+            notifyUi();
+          }
         } finally {
           checkingCombat = false;
         }
@@ -25968,12 +26035,25 @@
       const items = window.Game?.items || {};
       overlay.replaceChildren();
       const box = document.createElement("div");
-      box.className = "w-full max-w-lg border-2 border-cyan-500 bg-[#020c04] p-4 font-mono text-xs text-green-300 space-y-3";
+      box.className = "w-full max-w-lg border-2 border-cyan-500 bg-[#020c04] p-4 font-mono text-xs text-green-300 space-y-3 max-h-[90dvh] overflow-y-auto";
       overlay.appendChild(box);
       const title = document.createElement("h3");
       title.className = "text-lg font-bold text-cyan-300 border-b border-cyan-800 pb-1";
       title.textContent = `🤝 SPIELER-HANDEL MIT ${state.partnerName || "PARTNER"}`;
       box.appendChild(title);
+      const statusNote = document.createElement("div");
+      statusNote.className = "border border-cyan-900 bg-black/70 px-2.5 py-1.5 text-xs";
+      if (myOffer.confirmed && !pOffer.confirmed) {
+        statusNote.className += " text-yellow-300";
+        statusNote.textContent = "⏳ Dein Angebot ist bestätigt — warte auf Bestätigung durch den Partner.";
+      } else if (!myOffer.confirmed && pOffer.confirmed) {
+        statusNote.className += " text-[#39ff14] font-bold";
+        statusNote.textContent = "✓ Partner hat bestätigt! Prüfe sein Angebot und klicke HANDEL BESTÄTIGEN.";
+      } else {
+        statusNote.className += " text-cyan-300";
+        statusNote.textContent = "Beide Seiten setzen ihr Angebot und bestätigen anschließend den Tausch.";
+      }
+      box.appendChild(statusNote);
       const grid = document.createElement("div");
       grid.className = "grid grid-cols-1 md:grid-cols-2 gap-3";
       box.appendChild(grid);
@@ -25981,17 +26061,19 @@
       myCol.className = "border border-green-700 bg-black/70 p-2.5 space-y-2";
       const myHdr = document.createElement("div");
       myHdr.className = "font-bold text-[#39ff14]";
-      myHdr.textContent = `DEIN ANGEBOT ${myOffer.confirmed ? "✓ BESTÄTIGT" : ""}`;
+      myHdr.textContent = `DEIN ANGEBOT ${myOffer.confirmed ? "✓ BEREIT" : "⏳ OFFEN"}`;
       myCol.appendChild(myHdr);
       const capsInp = document.createElement("input");
       capsInp.type = "number";
       capsInp.min = "0";
       capsInp.max = String(Math.max(0, Number(window.Game?.state?.caps) || 0));
       capsInp.value = String(myOffer.caps || 0);
-      capsInp.className = "w-full bg-black border border-green-600 text-yellow-300 px-2 py-1";
+      capsInp.disabled = Boolean(myOffer.confirmed);
+      capsInp.className = "w-full bg-black border border-green-600 text-yellow-300 px-2 py-1 disabled:opacity-60";
       myCol.appendChild(capsInp);
       const itemSel = document.createElement("select");
-      itemSel.className = "w-full bg-black border border-green-600 text-green-300 px-2 py-1";
+      itemSel.disabled = Boolean(myOffer.confirmed);
+      itemSel.className = "w-full bg-black border border-green-600 text-green-300 px-2 py-1 disabled:opacity-60";
       const noneOpt = document.createElement("option");
       noneOpt.value = "";
       noneOpt.textContent = "-- Kein Item --";
@@ -26008,8 +26090,9 @@
       myCol.appendChild(itemSel);
       const sendBtn = document.createElement("button");
       sendBtn.type = "button";
+      sendBtn.disabled = Boolean(myOffer.confirmed);
       sendBtn.className = "action-button w-full text-xs py-1";
-      sendBtn.textContent = "ANGEBOT SETZEN";
+      sendBtn.textContent = myOffer.confirmed ? "ANGEBOT GESPERRT" : "ANGEBOT SETZEN";
       sendBtn.onclick = () => {
         const capsVal = Math.max(0, Math.min(Number(window.Game?.state?.caps) || 0, Math.floor(Number(capsInp.value) || 0)));
         const selIdx = itemSel.value === "" ? -1 : Number(itemSel.value);
@@ -26032,7 +26115,7 @@
       pCol.className = "border border-cyan-800 bg-black/70 p-2.5 space-y-2";
       const pHdr = document.createElement("div");
       pHdr.className = "font-bold text-cyan-300";
-      pHdr.textContent = `PARTNER-ANGEBOT ${pOffer.confirmed ? "✓ BESTÄTIGT" : ""}`;
+      pHdr.textContent = `PARTNER-ANGEBOT ${pOffer.confirmed ? "✓ BEREIT" : "⏳ OFFEN"}`;
       pCol.appendChild(pHdr);
       const pCaps = document.createElement("div");
       pCaps.className = "text-yellow-300";
@@ -28842,6 +28925,10 @@
         }
         window.WastelandRadio.triggerCompanionChatter(this.state, "walk");
       }
+      if (window.SectorEvents && !(this.state.dungeonLevel > 0)) {
+        window.SectorEvents.tick(this.state);
+        if (window.SectorEvents.checkEntry(this.state)) return;
+      }
       if (typeof Network !== "undefined") Network.sendHeartbeat();
       if (t === "V") {
         if (typeof UI !== "undefined" && typeof UI.enterVault === "function") {
@@ -28928,6 +29015,9 @@
       this.ensureWalkableSpawn();
       this.reveal(newPx, newPy);
       this.saveGame();
+      if (window.SectorEvents && !(this.state.dungeonLevel > 0)) {
+        window.SectorEvents.checkEntry(this.state);
+      }
       if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", `${sx},${sy}`, 1);
       const danger = typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" ? WorldGen.getSectorDanger(sx, sy) : null;
       if (typeof UI !== "undefined") {
@@ -33417,6 +33507,7 @@
             }
             if (itemDef.effect === "buff") {
               this.applyBuff(itemDef);
+              if (totalHeal > 0) UI.log(`Verwendet: ${countToUse}x ${itemDef.name} (+${totalHeal} HP)`, "text-blue-400");
             } else {
               UI.log(`Verwendet: ${countToUse}x ${itemDef.name} (+${totalHeal} HP)`, "text-blue-400");
             }
@@ -35203,7 +35294,7 @@
     resolve: function(eventId, choiceIndex) {
       if (window.CoopWalkActionGuard?.isBlocked()) return null;
       const s = typeof Game !== "undefined" ? Game.state : null;
-      const ev = this.EVENTS.find((e) => e.id === eventId);
+      const ev = this.EVENTS.find((e) => e.id === eventId) || (typeof window !== "undefined" && window.SectorEvents && Array.isArray(window.SectorEvents.TYPES) ? window.SectorEvents.TYPES.find((e) => e.id === eventId) : null);
       if (!s || !ev || !ev.choices || !ev.choices[choiceIndex]) return null;
       const choice = ev.choices[choiceIndex];
       let passed = true;
@@ -35497,6 +35588,252 @@
         Combat.log(`👑 APEX-MONARCH ERLEGT: ${enemy.name}! +1× Legendäres Modul & +1× ${bonusName}!`, "text-yellow-300 font-bold");
       }
       return true;
+    }
+  };
+  window.SectorEvents = {
+    MAX_ACTIVE: 2,
+    DURATION_TICKS: 120,
+    COOLDOWN_TICKS: 35,
+    TYPES: [
+      {
+        id: "sector_vertibird",
+        icon: "🚁",
+        name: "Abgestürzter Vertibird",
+        farbe: "#38bdf8",
+        desc: "Welt-Event · Rauchendes Vorkriegs-Wrack mit Energiezellen & Bauteilen",
+        title: "ABGESTÜRZTER VERTIBIRD",
+        subtitle: "WELT-EVENT · RAUCHENDES WRACK",
+        text: "Ein verrosteter Enklave-Vertibird qualmt zwischen Kratern und Stahlträgern. Das Heckfach flackert noch unter Restspannung.",
+        choices: [
+          {
+            label: "Frachtraum mit Scanner knacken",
+            stat: "INT",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                s.caps = (s.caps || 0) + 55;
+                Game.safeGiveItem("ammo_cell", 12);
+                Game.safeGiveItem("circuit", 2);
+                Game.gainExp(60);
+                return { title: "FRACHTRAUM GEBORGEN", text: "Du legst das Relais sauber lahm: +55 KK, 12x Energiezellen, 2x Schaltkreis & +60 XP!", tone: "success" };
+              }
+              s.hp = Math.max(1, (s.hp || 20) - 10);
+              Game.safeGiveItem("junk_metal", 3);
+              return { title: "LICHTBOGEN!", text: "Ein Kondensator entlädt sich (-10 TP), aber du rettest 3x Schrottmetall.", tone: "warn" };
+            }
+          },
+          {
+            label: "Pilotenkabine rasch durchsuchen",
+            stat: "PER",
+            min: 5,
+            run: (s, ok) => {
+              if (ok) {
+                s.caps = (s.caps || 0) + 35;
+                Game.safeGiveItem("stimpack", 1);
+                Game.safeGiveItem("radx", 1);
+                Game.gainExp(45);
+                return { title: "NOTFALLKIT GEFUNDEN", text: "Du bergst +35 KK, 1x Stimpack, 1x Rad-X und +45 XP!", tone: "success" };
+              }
+              Game.safeGiveItem("stimpack", 1);
+              Game.gainExp(20);
+              return { title: "KLEINER FUND", text: "Die Konsole ist zerstört, aber ein Stimpack bleibt übrig (+20 XP).", tone: "neutral" };
+            }
+          },
+          {
+            label: "Wrack meiden",
+            run: () => ({ title: "WEITERGEZOGEN", text: "Du lässt das rauchende Wrack hinter dir.", tone: "neutral" })
+          }
+        ]
+      },
+      {
+        id: "sector_caravan",
+        icon: "🐪",
+        name: "Karawanen-Hilferuf",
+        farbe: "#facc15",
+        desc: "Welt-Event · Festgefahrener Händler sucht Eskorte & Hilfe",
+        title: "KARAWANEN-HILFERUF",
+        subtitle: "WELT-EVENT · BLOCKIERTE HANDELSROUTE",
+        text: "Ein schwer beladener Brahmin-Karren steckt mit gebrochener Achse fest. Der Händler winkt dir erleichtert entgegen.",
+        choices: [
+          {
+            label: "Achse richten & Geleitschutz geben",
+            stat: "STR",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                s.caps = (s.caps || 0) + 75;
+                if (window.CityReputation) window.CityReputation.add(s, "rusty_springs", 15, "Karawanen-Hilfe");
+                Game.safeGiveItem("wasteland_stew", 1);
+                Game.gainExp(55);
+                return { title: "KARAWANE GERETTET", text: "Der Händler zahlt +75 KK, +15 Ruf in Rusty Springs und spendiert 1x Ödland-Eintopf (+55 XP)!", tone: "success" };
+              }
+              s.caps = (s.caps || 0) + 25;
+              Game.gainExp(25);
+              return { title: "PROVISORISCH GERICHTET", text: "Es dauert etwas, aber der Wagen rollt wieder: +25 KK & +25 XP.", tone: "neutral" };
+            }
+          },
+          {
+            label: "Verletzten Kutscher verarzten",
+            stat: "INT",
+            min: 5,
+            run: (s, ok) => {
+              if (ok) {
+                s.caps = (s.caps || 0) + 50;
+                if (window.CityReputation) window.CityReputation.add(s, "new_arroyo", 15, "Karawanen-Arzt");
+                Game.safeGiveItem("rad_antidote_broth", 1);
+                Game.gainExp(50);
+                return { title: "WUNDE VERSORGT", text: "Dankbare Oasen-Händler! +50 KK, +15 Ruf in Neu-Arroyo, 1x Oasen-Kräutertee & +50 XP!", tone: "success" };
+              }
+              s.caps = (s.caps || 0) + 20;
+              Game.gainExp(20);
+              return { title: "KURZE HILFE", text: "Der Kutscher dankt für das Wasser (+20 KK, +20 XP).", tone: "neutral" };
+            }
+          },
+          {
+            label: "Weiterziehen",
+            run: () => ({ title: "WEITERGEZOGEN", text: "Du wünschst dem Händler eine sichere Weiterfahrt.", tone: "neutral" })
+          }
+        ]
+      },
+      {
+        id: "sector_emp",
+        icon: "⚡",
+        name: "EMP-Anomalie",
+        farbe: "#c084fc",
+        desc: "Welt-Event · Knisternde Vorkriegs-Relais mit Elektronik-Beute",
+        title: "EMP-ANOMALIE",
+        subtitle: "WELT-EVENT · ELEKTROMAGNETISCHES FELD",
+        text: "Bläuliche Funken tanzen über einem alten Sendemast. Im Zentrum schimmern unversehrte Vorkriegs-Kondensatoren.",
+        choices: [
+          {
+            label: "Kondensatoren sicher entladen",
+            stat: "LUC",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                Game.safeGiveItem("circuit", 3);
+                Game.safeGiveItem("nuclear_mat", 2);
+                Game.safeGiveItem("emp_grenade", 1);
+                Game.gainExp(65);
+                return { title: "RELAIS GEBORGEN", text: "Perfektes Timing! 3x Schaltkreis, 2x Nuklear-Material, 1x EMP-Granate & +65 XP!", tone: "success" };
+              }
+              s.hp = Math.max(1, (s.hp || 20) - 12);
+              Game.safeGiveItem("circuit", 1);
+              Game.gainExp(20);
+              return { title: "ÜBERSPANNUNG!", text: "Ein Blitz streift dich (-12 TP), immerhin 1x Schaltkreis gerettet.", tone: "warn" };
+            }
+          },
+          {
+            label: "Schutzanzug testen & Kern bergen",
+            stat: "END",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                Game.safeGiveItem("circuit", 2);
+                Game.safeGiveItem("ammo_cell", 10);
+                Game.safeGiveItem("nuka_boost", 1);
+                Game.gainExp(55);
+                return { title: "STABILER ZUGRIFF", text: "Du trotzt dem Feld: 2x Schaltkreis, 10x Energiezellen, 1x Nuka-Boost & +55 XP!", tone: "success" };
+              }
+              if (typeof Game.addRadiation === "function") Game.addRadiation(8);
+              Game.safeGiveItem("circuit", 1);
+              Game.gainExp(25);
+              return { title: "STRAHLUNGSSTOSS", text: "+8 RAD aufgenommen, aber 1x Schaltkreis geborgen (+25 XP).", tone: "warn" };
+            }
+          },
+          {
+            label: "Feld umgehen",
+            run: () => ({ title: "SICHERER ABSTAND", text: "Du umgehst das knisternde Feld weiträumig.", tone: "neutral" })
+          }
+        ]
+      }
+    ],
+    getActive: function(state) {
+      if (!state) return [];
+      if (!Array.isArray(state.sectorEvents)) state.sectorEvents = [];
+      const tick = state._sectorEventTick || 0;
+      state.sectorEvents = state.sectorEvents.filter(
+        (ev) => ev && !ev.resolved && Number.isFinite(Number(ev.x)) && Number.isFinite(Number(ev.y)) && (!Number.isFinite(ev.expiresAtTick) || tick < ev.expiresAtTick)
+      );
+      return state.sectorEvents;
+    },
+    spawnOne: function(state, { announce = true } = {}) {
+      if (!state) return null;
+      const active = this.getActive(state);
+      if (active.length >= this.MAX_ACTIVE) return null;
+      const w = typeof Game !== "undefined" && Game.WORLD_W ? Game.WORLD_W : 10;
+      const h = typeof Game !== "undefined" && Game.WORLD_H ? Game.WORLD_H : 10;
+      const curX = state.sector ? Number(state.sector.x) : 5;
+      const curY = state.sector ? Number(state.sector.y) : 5;
+      const usedKeys = new Set(active.map((e) => `${e.x},${e.y}`));
+      usedKeys.add(`${curX},${curY}`);
+      let tx = null, ty = null;
+      for (let tries = 0; tries < 25; tries++) {
+        const cx = Math.floor(Math.random() * w);
+        const cy = Math.floor(Math.random() * h);
+        if (!usedKeys.has(`${cx},${cy}`)) {
+          tx = cx;
+          ty = cy;
+          break;
+        }
+      }
+      if (tx === null) return null;
+      const usedTypes = new Set(active.map((e) => e.type));
+      const pool = this.TYPES.filter((t) => !usedTypes.has(t.id));
+      const def = (pool.length > 0 ? pool : this.TYPES)[Math.floor(Math.random() * (pool.length > 0 ? pool.length : this.TYPES.length))];
+      const tick = state._sectorEventTick || 0;
+      const entry = {
+        id: def.id,
+        type: def.id,
+        x: tx,
+        y: ty,
+        createdTick: tick,
+        expiresAtTick: tick + this.DURATION_TICKS,
+        resolved: false
+      };
+      active.push(entry);
+      if (announce && typeof UI !== "undefined" && UI.log) {
+        UI.log(`📻 [THREE-VOLT]: „${def.icon} ${def.name} in Sektor [${tx}, ${ty}] gemeldet!“`, "text-cyan-300 font-bold");
+      }
+      return entry;
+    },
+    ensureActive: function(state, targetCount = 1) {
+      if (!state) return [];
+      const cap = Math.min(this.MAX_ACTIVE, Math.max(0, targetCount));
+      while (this.getActive(state).length < cap) {
+        if (!this.spawnOne(state, { announce: false })) break;
+      }
+      return this.getActive(state);
+    },
+    tick: function(state) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return null;
+      if (!state || state.isGameOver || (state.dungeonLevel || 0) > 0) return null;
+      state._sectorEventTick = (state._sectorEventTick || 0) + 1;
+      const active = this.getActive(state);
+      if ((state._sectorEventCooldown || 0) > 0) state._sectorEventCooldown--;
+      if (active.length < this.MAX_ACTIVE && (state._sectorEventCooldown || 0) <= 0) {
+        const spawned = this.spawnOne(state, { announce: true });
+        state._sectorEventCooldown = this.COOLDOWN_TICKS;
+        return spawned;
+      }
+      return null;
+    },
+    checkEntry: function(state) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return null;
+      if (!state || state.inDialog || state.isGameOver || (state.dungeonLevel || 0) > 0 || !state.sector) return null;
+      const active = this.getActive(state);
+      const idx = active.findIndex((e) => Number(e.x) === Number(state.sector.x) && Number(e.y) === Number(state.sector.y));
+      if (idx === -1) return null;
+      const ev = active[idx];
+      active.splice(idx, 1);
+      const def = this.TYPES.find((t) => t.id === ev.type) || this.TYPES[0];
+      if (typeof UI !== "undefined" && typeof UI.showWastelandEvent === "function") {
+        UI.showWastelandEvent(def);
+      } else if (typeof UI !== "undefined" && UI.log) {
+        UI.log(`${def.icon} Sektor-Event entdeckt: ${def.name}`, "text-yellow-300 font-bold");
+      }
+      if (typeof Game !== "undefined" && typeof Game.saveGame === "function") Game.saveGame();
+      return def;
     }
   };
 
@@ -38167,6 +38504,23 @@
           types.forEach((t) => addPoi(sx, sy, t));
         });
       }
+      if (Game.state && window.SectorEvents && typeof window.SectorEvents.ensureActive === "function") {
+        const activeEvents = window.SectorEvents.ensureActive(Game.state, 1);
+        activeEvents.forEach((ev) => {
+          const def = window.SectorEvents.TYPES.find((t) => t.id === ev.type);
+          if (!def) return;
+          liste.push({
+            x: Number(ev.x),
+            y: Number(ev.y),
+            type: `EVENT_${ev.type}`,
+            icon: def.icon,
+            name: def.name,
+            desc: def.desc,
+            farbe: def.farbe,
+            isSectorEvent: true
+          });
+        });
+      }
       return liste;
     },
     hitTestWorldPoi: function(px, py, mapState) {
@@ -38403,6 +38757,16 @@
         const px = (poi.x * mapW + mapW / 2) * s + ox;
         const py = (poi.y * mapH + mapH / 2) * s + oy;
         if (px > -50 && px < rect.width + 50 && py > -50 && py < rect.height + 50) {
+          if (poi.isSectorEvent) {
+            const evPulse = 9 + Math.sin(Date.now() / 220) * 3;
+            ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+            ctx.beginPath();
+            ctx.arc(px, py, Math.max(7, evPulse * (s / 3)), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = poi.farbe || "#38bdf8";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
           ctx.font = `bold ${Math.max(12, 16 * (s / 3))}px VT323, monospace`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
@@ -41536,15 +41900,21 @@
           const ingredientName = ingItem ? ingItem.name : `UNKNOWN (${reqId})`;
           reqHtml += `<span class="${color} text-xs mr-2 block">• ${ingredientName}: ${countHave}/${countNeeded}</span>`;
         }
+        const hasImg = typeof window !== "undefined" && Array.isArray(window.GameData?.itemBilder) && window.GameData.itemBilder.includes(recipe.out);
+        const iconHtml = hasImg ? `<img src="img/items/${recipe.out}.png" alt="" class="w-10 h-10 object-contain shrink-0 border border-green-900/70 bg-black p-0.5">` : "";
+        const actionLabel = ["wasteland_stew", "rad_antidote_broth", "nuka_boost"].includes(recipe.out) ? "KOCHEN" : "BRATEN";
         div.innerHTML = `
-                <div class="flex flex-col min-w-0">
-                    <span class="font-bold text-yellow-400 text-lg truncate">${outItem.name}</span>
-                    <span class="text-xs text-green-500/80 italic">${outItem.desc || ""}</span>
-                    <div class="mt-1 bg-black/70 border border-green-900/60 p-1.5">${reqHtml}</div>
+                <div class="flex items-start gap-2.5 min-w-0">
+                    ${iconHtml}
+                    <div class="flex flex-col min-w-0">
+                        <span class="font-bold text-yellow-400 text-lg truncate">${outItem.name}</span>
+                        <span class="text-xs text-green-500/80 italic">${outItem.desc || ""}</span>
+                        <div class="mt-1 bg-black/70 border border-green-900/60 p-1.5">${reqHtml}</div>
+                    </div>
                 </div>
                 <button type="button" class="action-button px-4 py-2 font-bold shrink-0"
                     onclick="event.stopPropagation(); Game.craftItem('${recipe.id}'); setTimeout(() => UI.renderCampCooking(false), 50)" ${canCraft ? "" : "disabled"}>
-                    BRATEN
+                    ${actionLabel}
                 </button>
             `;
         list.appendChild(div);
@@ -44506,7 +44876,7 @@
       const canTune = !!(eq3 && eq3.id && eq3.id !== "fists" && !(eq3.props && eq3.props.caravanTuned) && Game.state.caps >= 45);
       const hasCamp = !!Game.state.camp;
       const box = document.createElement("div");
-      box.className = "pip-modal-box max-w-lg w-full max-h-[90vh] flex flex-col p-4 mx-3 pointer-events-auto text-left";
+      box.className = "pip-modal-box max-w-lg w-full max-h-[90dvh] overflow-y-auto flex flex-col p-4 mx-3 pointer-events-auto text-left";
       box.onclick = (e) => e.stopPropagation();
       const introHtml = showIntro ? `
             <div id="caravan-first-meet-info" class="border border-yellow-500/80 bg-[#0d1202] p-2.5 mb-3 text-xs text-green-300 space-y-1 shrink-0">
@@ -44606,7 +44976,7 @@
       Game.state.inDialog = true;
       if (typeof this.stopJoystick === "function") this.stopJoystick();
       const box = document.createElement("div");
-      box.className = "pip-modal-box max-w-lg w-full max-h-[90vh] flex flex-col p-4 mx-3 pointer-events-auto text-left";
+      box.className = "pip-modal-box max-w-lg w-full max-h-[90dvh] overflow-y-auto flex flex-col p-4 mx-3 pointer-events-auto text-left";
       box.onclick = (e) => e.stopPropagation();
       const renderChoices = () => {
         const choicesHtml = (ev.choices || []).map((c, idx) => {
@@ -45672,6 +46042,17 @@
     "Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.67",
+      datum: "2026-12-06",
+      title: "Welle 2 + 3: Mobile-Safe-Area, Koop-Sync-Anzeige, Dynamische Sektor-Events & Lagerfeuer-Küche",
+      punkte: [
+        "Mobile- & Touch-Feinschliff (`viewport-fit=cover`, `env(safe-area-inset-*)`, `touch-action: manipulation`): Randlose Darstellung auf Notch-Displays, sichere Abstände für Gehäuse & Koop-HUD sowie scrollbare Overlays (`90dvh`) für kleine Bildschirme.",
+        "Klareres Koop-HUD & Handels-Overlay (`src/coop-session.js`): Live-Verbindungsstatus (`🟢 SYNC` / `🟡 RECONNECT …` / `🔴 OFFLINE`), 3-Ebenen-Dungeon-Fortschrittsleiste (`E1 → E2 → E3 BOSS`) sowie Status-Banner & Angebotssperre nach Bestätigung im Spieler-Handel.",
+        "Dynamische Sektor-Events (`SectorEvents`): Auf der Weltkarte erscheinen bis zu 2 zeitlich begrenzte Ereignisse (*Abgestürzter Vertibird*, *Karawanen-Hilferuf*, *EMP-Anomalie*) mit *Three-Volt*-Funkspruch, Puls-Ring auf der Karte, Eintrag im `ORTE`-Fenster (`ALS ZIEL`) und S.P.E.C.I.A.L.-Begegnung beim Betreten.",
+        "Erweiterte Lagerfeuer-Küche: Drei neue kombinierte Rezepte mit eigenen `128×128`-CRT-Icons (*Ödland-Eintopf* +70 HP, *Oasen-Kräutertee* +25 HP / −25 RAD und *Nuka-Boost* +40 HP / +15 AP / +1 STR)."
+      ]
+    },
     {
       version: "14.0.66",
       datum: "2026-12-06",

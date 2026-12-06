@@ -1545,7 +1545,10 @@ window.WastelandEvents = {
     resolve: function(eventId, choiceIndex) {
         if (window.CoopWalkActionGuard?.isBlocked()) return null;
         const s = typeof Game !== 'undefined' ? Game.state : null;
-        const ev = this.EVENTS.find(e => e.id === eventId);
+        const ev = this.EVENTS.find(e => e.id === eventId)
+            || (typeof window !== 'undefined' && window.SectorEvents && Array.isArray(window.SectorEvents.TYPES)
+                ? window.SectorEvents.TYPES.find(e => e.id === eventId)
+                : null);
         if (!s || !ev || !ev.choices || !ev.choices[choiceIndex]) return null;
         const choice = ev.choices[choiceIndex];
         let passed = true;
@@ -1868,6 +1871,251 @@ window.WastelandApex = {
             Combat.log(`👑 APEX-MONARCH ERLEGT: ${enemy.name}! +1× Legendäres Modul & +1× ${bonusName}!`, 'text-yellow-300 font-bold');
         }
         return true;
+    }
+};
+
+window.SectorEvents = {
+    MAX_ACTIVE: 2,
+    DURATION_TICKS: 120,
+    COOLDOWN_TICKS: 35,
+    TYPES: [
+        {
+            id: 'sector_vertibird',
+            icon: '🚁',
+            name: 'Abgestürzter Vertibird',
+            farbe: '#38bdf8',
+            desc: 'Welt-Event · Rauchendes Vorkriegs-Wrack mit Energiezellen & Bauteilen',
+            title: 'ABGESTÜRZTER VERTIBIRD',
+            subtitle: 'WELT-EVENT · RAUCHENDES WRACK',
+            text: 'Ein verrosteter Enklave-Vertibird qualmt zwischen Kratern und Stahlträgern. Das Heckfach flackert noch unter Restspannung.',
+            choices: [
+                {
+                    label: 'Frachtraum mit Scanner knacken',
+                    stat: 'INT', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            s.caps = (s.caps || 0) + 55;
+                            Game.safeGiveItem('ammo_cell', 12);
+                            Game.safeGiveItem('circuit', 2);
+                            Game.gainExp(60);
+                            return { title: 'FRACHTRAUM GEBORGEN', text: 'Du legst das Relais sauber lahm: +55 KK, 12x Energiezellen, 2x Schaltkreis & +60 XP!', tone: 'success' };
+                        }
+                        s.hp = Math.max(1, (s.hp || 20) - 10);
+                        Game.safeGiveItem('junk_metal', 3);
+                        return { title: 'LICHTBOGEN!', text: 'Ein Kondensator entlädt sich (-10 TP), aber du rettest 3x Schrottmetall.', tone: 'warn' };
+                    }
+                },
+                {
+                    label: 'Pilotenkabine rasch durchsuchen',
+                    stat: 'PER', min: 5,
+                    run: (s, ok) => {
+                        if (ok) {
+                            s.caps = (s.caps || 0) + 35;
+                            Game.safeGiveItem('stimpack', 1);
+                            Game.safeGiveItem('radx', 1);
+                            Game.gainExp(45);
+                            return { title: 'NOTFALLKIT GEFUNDEN', text: 'Du bergst +35 KK, 1x Stimpack, 1x Rad-X und +45 XP!', tone: 'success' };
+                        }
+                        Game.safeGiveItem('stimpack', 1);
+                        Game.gainExp(20);
+                        return { title: 'KLEINER FUND', text: 'Die Konsole ist zerstört, aber ein Stimpack bleibt übrig (+20 XP).', tone: 'neutral' };
+                    }
+                },
+                {
+                    label: 'Wrack meiden',
+                    run: () => ({ title: 'WEITERGEZOGEN', text: 'Du lässt das rauchende Wrack hinter dir.', tone: 'neutral' })
+                }
+            ]
+        },
+        {
+            id: 'sector_caravan',
+            icon: '🐪',
+            name: 'Karawanen-Hilferuf',
+            farbe: '#facc15',
+            desc: 'Welt-Event · Festgefahrener Händler sucht Eskorte & Hilfe',
+            title: 'KARAWANEN-HILFERUF',
+            subtitle: 'WELT-EVENT · BLOCKIERTE HANDELSROUTE',
+            text: 'Ein schwer beladener Brahmin-Karren steckt mit gebrochener Achse fest. Der Händler winkt dir erleichtert entgegen.',
+            choices: [
+                {
+                    label: 'Achse richten & Geleitschutz geben',
+                    stat: 'STR', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            s.caps = (s.caps || 0) + 75;
+                            if (window.CityReputation) window.CityReputation.add(s, 'rusty_springs', 15, 'Karawanen-Hilfe');
+                            Game.safeGiveItem('wasteland_stew', 1);
+                            Game.gainExp(55);
+                            return { title: 'KARAWANE GERETTET', text: 'Der Händler zahlt +75 KK, +15 Ruf in Rusty Springs und spendiert 1x Ödland-Eintopf (+55 XP)!', tone: 'success' };
+                        }
+                        s.caps = (s.caps || 0) + 25;
+                        Game.gainExp(25);
+                        return { title: 'PROVISORISCH GERICHTET', text: 'Es dauert etwas, aber der Wagen rollt wieder: +25 KK & +25 XP.', tone: 'neutral' };
+                    }
+                },
+                {
+                    label: 'Verletzten Kutscher verarzten',
+                    stat: 'INT', min: 5,
+                    run: (s, ok) => {
+                        if (ok) {
+                            s.caps = (s.caps || 0) + 50;
+                            if (window.CityReputation) window.CityReputation.add(s, 'new_arroyo', 15, 'Karawanen-Arzt');
+                            Game.safeGiveItem('rad_antidote_broth', 1);
+                            Game.gainExp(50);
+                            return { title: 'WUNDE VERSORGT', text: 'Dankbare Oasen-Händler! +50 KK, +15 Ruf in Neu-Arroyo, 1x Oasen-Kräutertee & +50 XP!', tone: 'success' };
+                        }
+                        s.caps = (s.caps || 0) + 20;
+                        Game.gainExp(20);
+                        return { title: 'KURZE HILFE', text: 'Der Kutscher dankt für das Wasser (+20 KK, +20 XP).', tone: 'neutral' };
+                    }
+                },
+                {
+                    label: 'Weiterziehen',
+                    run: () => ({ title: 'WEITERGEZOGEN', text: 'Du wünschst dem Händler eine sichere Weiterfahrt.', tone: 'neutral' })
+                }
+            ]
+        },
+        {
+            id: 'sector_emp',
+            icon: '⚡',
+            name: 'EMP-Anomalie',
+            farbe: '#c084fc',
+            desc: 'Welt-Event · Knisternde Vorkriegs-Relais mit Elektronik-Beute',
+            title: 'EMP-ANOMALIE',
+            subtitle: 'WELT-EVENT · ELEKTROMAGNETISCHES FELD',
+            text: 'Bläuliche Funken tanzen über einem alten Sendemast. Im Zentrum schimmern unversehrte Vorkriegs-Kondensatoren.',
+            choices: [
+                {
+                    label: 'Kondensatoren sicher entladen',
+                    stat: 'LUC', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            Game.safeGiveItem('circuit', 3);
+                            Game.safeGiveItem('nuclear_mat', 2);
+                            Game.safeGiveItem('emp_grenade', 1);
+                            Game.gainExp(65);
+                            return { title: 'RELAIS GEBORGEN', text: 'Perfektes Timing! 3x Schaltkreis, 2x Nuklear-Material, 1x EMP-Granate & +65 XP!', tone: 'success' };
+                        }
+                        s.hp = Math.max(1, (s.hp || 20) - 12);
+                        Game.safeGiveItem('circuit', 1);
+                        Game.gainExp(20);
+                        return { title: 'ÜBERSPANNUNG!', text: 'Ein Blitz streift dich (-12 TP), immerhin 1x Schaltkreis gerettet.', tone: 'warn' };
+                    }
+                },
+                {
+                    label: 'Schutzanzug testen & Kern bergen',
+                    stat: 'END', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            Game.safeGiveItem('circuit', 2);
+                            Game.safeGiveItem('ammo_cell', 10);
+                            Game.safeGiveItem('nuka_boost', 1);
+                            Game.gainExp(55);
+                            return { title: 'STABILER ZUGRIFF', text: 'Du trotzt dem Feld: 2x Schaltkreis, 10x Energiezellen, 1x Nuka-Boost & +55 XP!', tone: 'success' };
+                        }
+                        if (typeof Game.addRadiation === 'function') Game.addRadiation(8);
+                        Game.safeGiveItem('circuit', 1);
+                        Game.gainExp(25);
+                        return { title: 'STRAHLUNGSSTOSS', text: '+8 RAD aufgenommen, aber 1x Schaltkreis geborgen (+25 XP).', tone: 'warn' };
+                    }
+                },
+                {
+                    label: 'Feld umgehen',
+                    run: () => ({ title: 'SICHERER ABSTAND', text: 'Du umgehst das knisternde Feld weiträumig.', tone: 'neutral' })
+                }
+            ]
+        }
+    ],
+
+    getActive: function(state) {
+        if (!state) return [];
+        if (!Array.isArray(state.sectorEvents)) state.sectorEvents = [];
+        const tick = state._sectorEventTick || 0;
+        state.sectorEvents = state.sectorEvents.filter(ev =>
+            ev && !ev.resolved && Number.isFinite(Number(ev.x)) && Number.isFinite(Number(ev.y)) &&
+            (!Number.isFinite(ev.expiresAtTick) || tick < ev.expiresAtTick)
+        );
+        return state.sectorEvents;
+    },
+
+    spawnOne: function(state, { announce = true } = {}) {
+        if (!state) return null;
+        const active = this.getActive(state);
+        if (active.length >= this.MAX_ACTIVE) return null;
+        const w = (typeof Game !== 'undefined' && Game.WORLD_W) ? Game.WORLD_W : 10;
+        const h = (typeof Game !== 'undefined' && Game.WORLD_H) ? Game.WORLD_H : 10;
+        const curX = state.sector ? Number(state.sector.x) : 5;
+        const curY = state.sector ? Number(state.sector.y) : 5;
+        const usedKeys = new Set(active.map(e => `${e.x},${e.y}`));
+        usedKeys.add(`${curX},${curY}`);
+
+        let tx = null, ty = null;
+        for (let tries = 0; tries < 25; tries++) {
+            const cx = Math.floor(Math.random() * w);
+            const cy = Math.floor(Math.random() * h);
+            if (!usedKeys.has(`${cx},${cy}`)) { tx = cx; ty = cy; break; }
+        }
+        if (tx === null) return null;
+
+        const usedTypes = new Set(active.map(e => e.type));
+        const pool = this.TYPES.filter(t => !usedTypes.has(t.id));
+        const def = (pool.length > 0 ? pool : this.TYPES)[Math.floor(Math.random() * (pool.length > 0 ? pool.length : this.TYPES.length))];
+        const tick = state._sectorEventTick || 0;
+        const entry = {
+            id: def.id,
+            type: def.id,
+            x: tx,
+            y: ty,
+            createdTick: tick,
+            expiresAtTick: tick + this.DURATION_TICKS,
+            resolved: false
+        };
+        active.push(entry);
+        if (announce && typeof UI !== 'undefined' && UI.log) {
+            UI.log(`📻 [THREE-VOLT]: „${def.icon} ${def.name} in Sektor [${tx}, ${ty}] gemeldet!“`, 'text-cyan-300 font-bold');
+        }
+        return entry;
+    },
+
+    ensureActive: function(state, targetCount = 1) {
+        if (!state) return [];
+        const cap = Math.min(this.MAX_ACTIVE, Math.max(0, targetCount));
+        while (this.getActive(state).length < cap) {
+            if (!this.spawnOne(state, { announce: false })) break;
+        }
+        return this.getActive(state);
+    },
+
+    tick: function(state) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return null;
+        if (!state || state.isGameOver || (state.dungeonLevel || 0) > 0) return null;
+        state._sectorEventTick = (state._sectorEventTick || 0) + 1;
+        const active = this.getActive(state);
+        if ((state._sectorEventCooldown || 0) > 0) state._sectorEventCooldown--;
+        if (active.length < this.MAX_ACTIVE && (state._sectorEventCooldown || 0) <= 0) {
+            const spawned = this.spawnOne(state, { announce: true });
+            state._sectorEventCooldown = this.COOLDOWN_TICKS;
+            return spawned;
+        }
+        return null;
+    },
+
+    checkEntry: function(state) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return null;
+        if (!state || state.inDialog || state.isGameOver || (state.dungeonLevel || 0) > 0 || !state.sector) return null;
+        const active = this.getActive(state);
+        const idx = active.findIndex(e => Number(e.x) === Number(state.sector.x) && Number(e.y) === Number(state.sector.y));
+        if (idx === -1) return null;
+        const ev = active[idx];
+        active.splice(idx, 1);
+        const def = this.TYPES.find(t => t.id === ev.type) || this.TYPES[0];
+        if (typeof UI !== 'undefined' && typeof UI.showWastelandEvent === 'function') {
+            UI.showWastelandEvent(def);
+        } else if (typeof UI !== 'undefined' && UI.log) {
+            UI.log(`${def.icon} Sektor-Event entdeckt: ${def.name}`, 'text-yellow-300 font-bold');
+        }
+        if (typeof Game !== 'undefined' && typeof Game.saveGame === 'function') Game.saveGame();
+        return def;
     }
 };
 

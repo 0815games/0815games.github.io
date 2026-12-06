@@ -332,6 +332,24 @@ Object.assign(UI, {
             });
         }
 
+        if (Game.state && window.SectorEvents && typeof window.SectorEvents.ensureActive === 'function') {
+            const activeEvents = window.SectorEvents.ensureActive(Game.state, 1);
+            activeEvents.forEach(ev => {
+                const def = window.SectorEvents.TYPES.find(t => t.id === ev.type);
+                if (!def) return;
+                liste.push({
+                    x: Number(ev.x),
+                    y: Number(ev.y),
+                    type: `EVENT_${ev.type}`,
+                    icon: def.icon,
+                    name: def.name,
+                    desc: def.desc,
+                    farbe: def.farbe,
+                    isSectorEvent: true
+                });
+            });
+        }
+
         return liste;
     },
 
@@ -598,6 +616,16 @@ Object.assign(UI, {
             const py = (poi.y * mapH + (mapH/2)) * s + oy;
             
             if(px > -50 && px < rect.width+50 && py > -50 && py < rect.height+50) {
+                if (poi.isSectorEvent) {
+                    const evPulse = 9 + Math.sin(Date.now() / 220) * 3;
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+                    ctx.beginPath();
+                    ctx.arc(px, py, Math.max(7, evPulse * (s / 3)), 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = poi.farbe || '#38bdf8';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                }
                 ctx.font = `bold ${Math.max(12, 16 * (s/3))}px VT323, monospace`; 
                 ctx.textAlign = "center"; ctx.textBaseline = "middle";
                 const icon = poi.icon || "❓";

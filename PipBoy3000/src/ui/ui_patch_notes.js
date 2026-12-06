@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.67',
+    datum: '2026-12-06',
+    title: 'Welle 2 + 3: Mobile-Safe-Area, Koop-Sync-Anzeige, Dynamische Sektor-Events & Lagerfeuer-Küche',
+    punkte: [
+      'Mobile- & Touch-Feinschliff (`viewport-fit=cover`, `env(safe-area-inset-*)`, `touch-action: manipulation`): Randlose Darstellung auf Notch-Displays, sichere Abstände für Gehäuse & Koop-HUD sowie scrollbare Overlays (`90dvh`) für kleine Bildschirme.',
+      'Klareres Koop-HUD & Handels-Overlay (`src/coop-session.js`): Live-Verbindungsstatus (`🟢 SYNC` / `🟡 RECONNECT …` / `🔴 OFFLINE`), 3-Ebenen-Dungeon-Fortschrittsleiste (`E1 → E2 → E3 BOSS`) sowie Status-Banner & Angebotssperre nach Bestätigung im Spieler-Handel.',
+      'Dynamische Sektor-Events (`SectorEvents`): Auf der Weltkarte erscheinen bis zu 2 zeitlich begrenzte Ereignisse (*Abgestürzter Vertibird*, *Karawanen-Hilferuf*, *EMP-Anomalie*) mit *Three-Volt*-Funkspruch, Puls-Ring auf der Karte, Eintrag im `ORTE`-Fenster (`ALS ZIEL`) und S.P.E.C.I.A.L.-Begegnung beim Betreten.',
+      'Erweiterte Lagerfeuer-Küche: Drei neue kombinierte Rezepte mit eigenen `128×128`-CRT-Icons (*Ödland-Eintopf* +70 HP, *Oasen-Kräutertee* +25 HP / −25 RAD und *Nuka-Boost* +40 HP / +15 AP / +1 STR).'
+    ]
+  },
+  {
     version: '14.0.66',
     datum: '2026-12-06',
     title: 'Welle 1: Ausrüstungs-Loadouts, Legendär-Recycling, Begleiter-Kampfhaltungen & Tages-Herausforderung',

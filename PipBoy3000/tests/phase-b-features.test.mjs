@@ -1083,6 +1083,90 @@ test('17. Welle 1 (v14.0.66): Loadouts, Legendär-Recycling, Begleiter-Haltungen
   assert.match(statsEl.textContent, /KRITS:\s*4/);
 });
 
+test('18. Welle 2 + 3: Mobile-Viewport/Safe-Area, Sektor-Events auf Weltkarte & kombinierte Lagerfeuer-Küche', () => {
+  // 1. Mobile Viewport & Safe-Area-Meta/CSS
+  const shellHtml = readFileSync(join(ROOT, 'shell', 'index.html'), 'utf8');
+  assert.match(shellHtml, /viewport-fit=cover/, 'viewport-fit=cover für Notch-Mobilgeräte gesetzt');
+  const styleCss = readFileSync(join(ROOT, 'shell', 'style.css'), 'utf8');
+  assert.match(styleCss, /env\(safe-area-inset-top/, 'Safe-Area-Insets im CSS verankert');
+  assert.match(styleCss, /touch-action:\s*manipulation/, 'touch-action: manipulation auf Buttons gesetzt');
+
+  // 2. Dynamische Sektor-Events + Weltkarten-POIs + Auflösung
+  const { window, Game, UI } = setupGame({
+    lvl: 5,
+    hp: 60,
+    maxHp: 120,
+    rads: 30,
+    caps: 100,
+    sector: { x: 4, y: 4 },
+    stats: { STR: 7, PER: 7, END: 7, INT: 7, AGI: 6, LUC: 7 },
+    inventory: [
+      { id: 'meat_mole', count: 2 },
+      { id: 'meat_lurk', count: 1 },
+      { id: 'tin_can', count: 1 },
+      { id: 'meat_fly', count: 2 },
+      { id: 'acid', count: 1 },
+      { id: 'cloth', count: 1 },
+      { id: 'nuka_cola', count: 1 },
+      { id: 'meat_scorp', count: 1 }
+    ]
+  });
+
+  const activeEvs = window.SectorEvents.ensureActive(Game.state, 2);
+  assert.equal(activeEvs.length, 2, 'Maximal 2 Sektor-Events aktiv');
+  const pois = UI.collectWorldPois();
+  assert.ok(pois.filter(p => p.isSectorEvent).length >= 2, 'Sektor-Events erscheinen als POIs für Weltkarte & ORTE-Fenster');
+
+  // Eintritt in Event-Sektor löst Event aus und entfernt Marker
+  const firstEv = activeEvs[0];
+  Game.state.sector = { x: firstEv.x, y: firstEv.y };
+  let openedTitle = '';
+  UI.showWastelandEvent = (ev) => { openedTitle = ev.title; };
+  const triggered = window.SectorEvents.checkEntry(Game.state);
+  assert.ok(triggered, 'Betreten eines Event-Sektors triggert das Event');
+  assert.equal(openedTitle, triggered.title);
+  assert.equal(window.SectorEvents.getActive(Game.state).length, 1, 'Ausgelöstes Event wird aus aktiven Markern entfernt');
+
+  // Event-Entscheidungen über WastelandEvents.resolve auflösbar
+  const resEmp = window.WastelandEvents.resolve('sector_emp', 0);
+  assert.equal(resEmp.tone, 'success');
+  assert.ok(Game.state.inventory.some(i => i.id === 'emp_grenade'), 'EMP-Anomalie vergibt EMP-Granate');
+
+  // 3. Erweiterte Lagerfeuer-Küche (3 kombinierte Rezepte + Kochliste-UI)
+  const campCooking = window.document.createElement('div');
+  campCooking.id = 'camp-cooking-view';
+  const cookingList = window.document.createElement('div');
+  cookingList.id = 'cooking-list';
+  campCooking.appendChild(cookingList);
+  window.document.body.appendChild(campCooking);
+
+  UI.renderCampCooking(true);
+  assert.match(cookingList.textContent, /Ödland-Eintopf/);
+  assert.match(cookingList.textContent, /Oasen-Kräutertee/);
+  assert.match(cookingList.textContent, /Nuka-Boost/);
+  assert.match(cookingList.textContent, /KOCHEN/);
+
+  Game.craftItem('cook_wasteland_stew');
+  Game.craftItem('cook_rad_antidote_broth');
+  Game.craftItem('cook_nuka_boost');
+  assert.ok(Game.state.inventory.some(i => i.id === 'wasteland_stew'));
+  assert.ok(Game.state.inventory.some(i => i.id === 'rad_antidote_broth'));
+  assert.ok(Game.state.inventory.some(i => i.id === 'nuka_boost'));
+
+  // Oasen-Kräutertee entfernt RADs und heilt HP
+  const radsBefore = Game.state.rads;
+  const brothIdx = Game.state.inventory.findIndex(i => i.id === 'rad_antidote_broth');
+  Game.useItem(brothIdx);
+  assert.equal(Game.state.rads, radsBefore - 25, 'Oasen-Kräutertee senkt Strahlung um 25 RAD');
+
+  // Nuka-Boost heilt HP und setzt AP/STR-Buff
+  const hpBefore = Game.state.hp;
+  const boostIdx = Game.state.inventory.findIndex(i => i.id === 'nuka_boost');
+  Game.useItem(boostIdx);
+  assert.ok(Game.state.hp > hpBefore, 'Nuka-Boost heilt HP');
+  assert.ok(Game.state.buffs.some(b => b.id === 'nuka_boost'), 'Nuka-Boost aktiviert Buff');
+});
+
 
 
 

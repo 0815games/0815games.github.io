@@ -252,6 +252,10 @@ Object.assign(Game, {
             }
             window.WastelandRadio.triggerCompanionChatter(this.state, 'walk');
         }
+        if (window.SectorEvents && !(this.state.dungeonLevel > 0)) {
+            window.SectorEvents.tick(this.state);
+            if (window.SectorEvents.checkEntry(this.state)) return;
+        }
 
         if(typeof Network!=='undefined') Network.sendHeartbeat();
 
@@ -313,6 +317,9 @@ Object.assign(Game, {
         this.ensureWalkableSpawn(); 
         this.reveal(newPx, newPy); 
         this.saveGame();
+        if (window.SectorEvents && !(this.state.dungeonLevel > 0)) {
+            window.SectorEvents.checkEntry(this.state);
+        }
         
         if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', `${sx},${sy}`, 1);
         const danger = (typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function')

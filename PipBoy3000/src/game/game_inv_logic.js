@@ -1180,6 +1180,7 @@ Object.assign(Game, {
                     }
                     if(itemDef.effect === 'buff') {
                         this.applyBuff(itemDef);
+                        if (totalHeal > 0) UI.log(`Verwendet: ${countToUse}x ${itemDef.name} (+${totalHeal} HP)`, "text-blue-400");
                     } else {
                          UI.log(`Verwendet: ${countToUse}x ${itemDef.name} (+${totalHeal} HP)`, "text-blue-400"); 
                     }

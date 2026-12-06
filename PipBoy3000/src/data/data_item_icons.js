@@ -107,6 +107,7 @@ window.GameData.itemBilder = [
   'mod_serrated_blade',
   'mod_weighted_grip',
   'nuclear_mat',
+  'nuka_boost',
   'nuka_cola',
   'nuka_quantum',
   'oil',
@@ -124,6 +125,7 @@ window.GameData.itemBilder = [
   'police_baton',
   'power_armor',
   'power_fist',
+  'rad_antidote_broth',
   'radaway',
   'radio_part',
   'radx',
@@ -150,5 +152,6 @@ window.GameData.itemBilder = [
   'tin_can',
   'titanium',
   'vault_suit',
+  'wasteland_stew',
   'wrench'
 ];

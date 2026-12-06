@@ -86,7 +86,10 @@ window.GameData.recipes = [
     { id: 'cook_lurk', type: 'cooking', out: 'cooked_lurk', count: 1, req: { 'meat_lurk': 1 }, lvl: 2 },
     { id: 'cook_scorp', type: 'cooking', out: 'cooked_scorp', count: 1, req: { 'meat_scorp': 1 }, lvl: 3 },
     { id: 'cook_dog', type: 'cooking', out: 'cooked_dog', count: 1, req: { 'meat_dog': 1 }, lvl: 2 },
-    { id: 'cook_yao', type: 'cooking', out: 'cooked_yao', count: 1, req: { 'meat_yao': 1 }, lvl: 4 }
+    { id: 'cook_yao', type: 'cooking', out: 'cooked_yao', count: 1, req: { 'meat_yao': 1 }, lvl: 4 },
+    { id: 'cook_wasteland_stew', type: 'cooking', out: 'wasteland_stew', count: 1, req: { 'meat_mole': 1, 'meat_lurk': 1, 'tin_can': 1 }, lvl: 2 },
+    { id: 'cook_rad_antidote_broth', type: 'cooking', out: 'rad_antidote_broth', count: 1, req: { 'meat_fly': 2, 'acid': 1, 'cloth': 1 }, lvl: 2 },
+    { id: 'cook_nuka_boost', type: 'cooking', out: 'nuka_boost', count: 1, req: { 'nuka_cola': 1, 'meat_scorp': 1 }, lvl: 3 }
 ];
 
 if(typeof Game !== 'undefined') Game.recipes = window.GameData.recipes;
