@@ -1106,12 +1106,24 @@ window.Combat = {
                 window.BountyBoard.onKill(mobId, this.enemy);
             }
             if (this.enemy && this.enemy.isBoss && Game.state) {
-                Game.state.dungeonBossDefeated = true;
-                this.log('☠️ BOSS BESIEGT! Die Tresor-Truhe (X) auf Ebene 3 ist jetzt frei!', 'text-yellow-300 font-bold');
-                if (typeof Game.updateQuestProgress === 'function') {
-                    Game.updateQuestProgress('dungeon_boss', 'any', 1);
-                    if (this.enemy.bossDungeonType) {
-                        Game.updateQuestProgress('dungeon_boss', this.enemy.bossDungeonType, 1);
+                if (this.enemy.isGhostBoss) {
+                    Game.state._ghostBossLvl = Game.state.lvl;
+                    if (typeof Game.safeGiveItem === 'function') {
+                        Game.safeGiveItem('nuclear_mat', 2);
+                        Game.safeGiveItem('fusion_core', 1);
+                    }
+                    this.log('☢️ GEISTERSTADT-BOSS BESIEGT! +2× Nukleares Material & +1× Fusionskern!', 'text-purple-300 font-bold');
+                    if (typeof Game.updateQuestProgress === 'function') {
+                        Game.updateQuestProgress('ghost_action', 'boss', 1);
+                    }
+                } else {
+                    Game.state.dungeonBossDefeated = true;
+                    this.log('☠️ BOSS BESIEGT! Die Tresor-Truhe (X) auf Ebene 3 ist jetzt frei!', 'text-yellow-300 font-bold');
+                    if (typeof Game.updateQuestProgress === 'function') {
+                        Game.updateQuestProgress('dungeon_boss', 'any', 1);
+                        if (this.enemy.bossDungeonType) {
+                            Game.updateQuestProgress('dungeon_boss', this.enemy.bossDungeonType, 1);
+                        }
                     }
                 }
             }

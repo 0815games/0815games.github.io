@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {webcrypto} from 'node:crypto';
+import {JSDOM} from 'jsdom';
 import {loadBundle} from './helpers/load-bundle.mjs';
 import {createFirebaseCoopClient} from '../src/multiplayer/firebase-coop-client.mjs';
 
@@ -584,5 +585,165 @@ test('Neue Städte (Oase Neu-Arroyo & Stahl-Zitadelle), Stadtplatz, Karawanen-Sc
   window.document.getElementById('w-btn-close').click();
   assert.equal(Game.state.inDialog, false);
 });
+
+test('Städte-Ruf, Saloon/Ernte/Arena & Ödland-Radio-Funkfeuer funktionieren zusammen', () => {
+  const { window, Game, UI } = setupGame();
+  const { WorldGen, CityReputation, WastelandRadio } = window;
+  Game.renderStaticMap = () => {};
+  WorldGen.setSeed(246810);
+
+  // Stadt-Ruf: Erstbesuch, Spende, Rabatt, Gratis-Karawane & Ehrenbürger-Truhe
+  Game.state.caps = 200;
+  Game.state.currentCityId = 'new_arroyo';
+  CityReputation.add(Game.state, 'new_arroyo', 25);
+  assert.equal(CityReputation.getRank(Game.state, 'new_arroyo').label, 'BEKANNTER');
+  assert.equal(CityReputation.getShopFactor(Game.state, 'new_arroyo'), 0.90);
+
+  CityReputation.add(Game.state, 'new_arroyo', 40); // >= 60 -> Verbündeter + Gratis-Karawane
+  assert.equal(CityReputation.isFreeTravel(Game.state, 'new_arroyo'), true);
+
+  Game.state.currentCityId = 'rusty_springs';
+  Game.state.caps = 100;
+  assert.equal(Game.travelBetweenCities('new_arroyo'), true);
+  assert.equal(Game.state.caps, 100, 'Verbündete reisen kostenlos nach Neu-Arroyo');
+
+  CityReputation.add(Game.state, 'new_arroyo', 50); // >= 100 -> Ehrenbürger
+  assert.equal(CityReputation.claimHonorGift(Game.state, 'new_arroyo'), true);
+  assert.equal(Game.state.caps, 250);
+  assert.equal(CityReputation.claimHonorGift(Game.state, 'new_arroyo'), false);
+
+  // Fundbörse, Ernte, Arena sichtbar in jeweiliger Stadt
+  UI.renderCity('rusty_springs');
+  assert.ok(window.document.getElementById('view-container').textContent.includes('KARAWANEN-FUNDBÖRSE'));
+  UI.renderCity('new_arroyo');
+  assert.ok(window.document.getElementById('view-container').textContent.includes('HYDROPONIK-ERNTE'));
+  UI.renderCity('steel_citadel');
+  assert.ok(window.document.getElementById('view-container').textContent.includes('STÄHLERNER RING'));
+
+  // Zitadellen-Sparring-Arena öffnet Best-of-3-UI
+  UI.renderCitadelArena();
+  assert.ok(window.document.getElementById('view-container').textContent.includes('STÄHLERNER RING'));
+
+  // Ödland-Radio Funkfeuer-Fund
+  Game.state.sector = { x: 4, y: 4 };
+  Game.state.radioCacheTarget = { x: 4, y: 4 };
+  const capsBefore = Game.state.caps;
+  assert.equal(WastelandRadio.checkCachePickup(Game.state), true);
+  assert.equal(Game.state.caps, capsBefore + 45);
+  assert.equal(WastelandRadio.checkCachePickup(Game.state), false);
+});
+
+test('12. Gebietsabhängiges Gegner-Scaling, Gefahrenanzeige & ausführliches Stadt-Briefing', () => {
+  const { window, Game, UI } = setupGame({ lvl: 1, hp: 100, maxHp: 100, caps: 100 });
+  const { WorldGen } = window;
+  Game.renderStaticMap = () => {};
+  WorldGen.setSeed(246810);
+
+  const vault = WorldGen.locations.vault;
+  const startDanger = WorldGen.getSectorDanger(vault.x, vault.y);
+  assert.equal(startDanger.minLvl, 1);
+  assert.equal(startDanger.maxLvl, 2);
+  assert.equal(startDanger.shortLabel, 'LVL 1-2');
+
+  const ghost = WorldGen.locations.ghostTown;
+  const ghostDanger = WorldGen.getSectorDanger(ghost.x, ghost.y);
+  assert.equal(ghostDanger.tier, 'EXTREM');
+  assert.ok(ghostDanger.minLvl >= 6);
+
+  // Selbst im Sumpf-Biom spawnt in einem LVL 1-2 Sektor kein Mirelurk (minLvl 4 / 95 TP) gegen einen Level-1-Spieler
+  Game.state.lvl = 1;
+  Game.state.sector = { x: vault.x, y: vault.y };
+  Game.state.zone = 'Sumpf-Schneise (0,0)';
+  Game.state.dungeon = { active: false, level: 0 };
+  for (let i = 0; i < 20; i++) {
+    Game.startCombat();
+    const e = Game.state.enemy || (Game.state.combat && Game.state.combat.enemy);
+    assert.ok(e, 'Gegner wurde erzeugt');
+    assert.ok((e.minLvl || 1) <= 2, `Startsektor darf keine Hochlevel-Monster spawnen (bekam ${e.name} minLvl=${e.minLvl})`);
+    assert.ok(e.level >= 1 && e.level <= 2, `Enemy-Level im Startsektor sollte 1-2 sein (war ${e.level})`);
+    Game.state.inCombat = false;
+    Game.state.enemy = null;
+  }
+
+  // Quickbar zeigt Gefahren-Stufe an
+  Game.initCanvas = () => {};
+  UI.renderMapScanline(window.document.getElementById('view-container'));
+  Game.state.sectorDanger = startDanger;
+  UI.updateQuickbar();
+  assert.ok(window.document.getElementById('hud-quickbar').textContent.includes('LVL 1-2'));
+
+  // Stadt-Briefing erklärt Spezialität, Ruf & Aktivitäten für alle 3 Städte
+  for (const cid of ['rusty_springs', 'new_arroyo', 'steel_citadel']) {
+    UI.renderCity(cid);
+    const panel = window.document.getElementById('city-briefing-panel');
+    assert.ok(panel, `Briefing-Panel in ${cid} vorhanden`);
+    const txt = panel.textContent;
+    assert.ok(txt.includes('STADT-SPEZIALITÄT'), `${cid} erklärt Stadt-Spezialität`);
+    assert.ok(txt.includes('DEIN RUF'), `${cid} erklärt Ruf-Vorteile`);
+    assert.ok(txt.includes('VERFÜGBARE ORTE & AKTIVITÄTEN'), `${cid} erklärt alle Aktivitäten`);
+  }
+});
+
+test('13. Header Vorschlag A (XP oben, Full-Bleed TP/RAD) & Geisterstadt mit Mutanten, Boss & Missionen', () => {
+  const { window, Game, UI } = setupGame({ lvl: 6, hp: 90, maxHp: 120, rads: 20, caps: 150 });
+  const { WorldGen, Combat } = window;
+  Game.renderStaticMap = () => {};
+  WorldGen.setSeed(246810);
+
+  // Header Vorschlag A: XP-Balken liegt in index.html vor .hud-leiste, TP-Balken im Vollbild-Hintergrund
+  const indexHtml = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  const indexDom = new JSDOM(indexHtml);
+  const header = indexDom.window.document.getElementById('game-header');
+  assert.ok(header, 'Header vorhanden');
+  const firstChild = header.firstElementChild;
+  assert.ok(firstChild && firstChild.classList.contains('hud-xp'), 'XP-Balken steht ganz oben im Header');
+  assert.ok(header.querySelector('.hud-tp-bg #bar-hp'), 'Vollflächiger TP-Balken im Header-Hintergrund');
+  assert.ok(header.querySelector('.hud-tp-bg .hud-tp-segments'), 'Segment-Overlay vorhanden');
+
+  // Geisterstadt-Karte besitzt Truhen (X), Strahlungs-Hotspots (r) & Zentrum (G)
+  const ghostLoc = WorldGen.locations.ghostTown;
+  const gMap = Array.from({ length: 50 }, () => Array(50).fill('.'));
+  WorldGen.placeGhostTown(gMap, 50, 50);
+  assert.equal(gMap[21][25], 'G');
+  const flat = gMap.flat();
+  assert.ok(flat.filter(c => c === 'X').length >= 4, 'Geisterstadt enthält mindestens 4 Ruinen-Truhen');
+  assert.ok(flat.filter(c => c === 'r').length >= 4, 'Geisterstadt enthält Strahlungs-Hotspots');
+
+  // Geisterstadt-Betreten öffnet Hub mit Aktivitäten & Missionen
+  Game.enterGhostCity();
+  assert.equal(Game.state.view, 'ghost_city');
+  UI.renderGhostCity();
+  const vc = window.document.getElementById('view-container');
+  assert.ok(vc.textContent.includes('NEBEL-PATROUILLE JAGEN'));
+  assert.ok(vc.textContent.includes('LEUCHTENDES REAKTOR-HERZ'));
+  assert.ok(vc.textContent.includes('STIMMEN-TERMINAL HACKEN'));
+  assert.ok(window.document.getElementById('ghost-briefing-panel'));
+
+  // Geisterstadt-Gegner im Sektor spawnen Mutanten-Varianten mit gültiger Basis-ID
+  Game.state.sector = { x: ghostLoc.x, y: ghostLoc.y };
+  Game.state.zone = `Geisterstadt (${ghostLoc.x},${ghostLoc.y})`;
+  Game.state.dungeon = { active: false, level: 0 };
+  Game.startCombat();
+  assert.ok(Game.state.enemy && Game.state.enemy.isGhostMutant, 'Geisterstadt-Begegnung erzeugt Geisterstadt-Mutanten');
+  assert.ok(Game.monsters[Game.state.enemy.id], 'Basis-Monster-ID für V.A.T.S. & Artwork gültig');
+  Game.state.inCombat = false;
+  Game.state.enemy = null;
+
+  // Geisterstadt-Patrouille & Boss inkl. Questfortschritt
+  Game.startGhostCityPatrol();
+  assert.ok(Game.state.enemy && Game.state.enemy.isGhostMutant);
+  Game.state.inCombat = false;
+  Game.state.enemy = null;
+
+  Game.state.activeQuests.push({ id: 'q_ghost_overseer', type: 'ghost_action', target: 'boss', progress: 0, amount: 1 });
+  Game.startGhostCityBoss();
+  assert.ok(Game.state.enemy && Game.state.enemy.isGhostBoss && Game.state.enemy.name.includes('Leuchtende Aufseher'));
+  Game.state.enemy.hp = 0;
+  Combat.win();
+  assert.equal(Game.state._ghostBossLvl, 6);
+  assert.ok(Game.state.completedQuests.includes('q_ghost_overseer') || (Game.state.activeQuests.find(q => q.id === 'q_ghost_overseer')?.progress || 0) >= 1);
+});
+
+
 
 

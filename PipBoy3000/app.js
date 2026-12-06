@@ -405,12 +405,59 @@
       minLvl: 5,
       unlockCompanion: "boone",
       reward: { xp: 460, caps: 260, items: [{ id: "ammo_308", c: 15 }] }
+    },
+    // GEISTERSTADT (Mutanten, Relais & Boss)
+    {
+      id: "q_ghost_ghouls",
+      title: "Schatten im Nebel",
+      desc: "Leuchtende Nebel-Ghule streifen durch die Ruinen der Geisterstadt (G). Besiege 4 Ghule.",
+      type: "kill",
+      target: "ghoul",
+      navTarget: "ghostTown",
+      amount: 4,
+      minLvl: 5,
+      reward: { xp: 450, caps: 240, items: [{ id: "radaway", c: 2 }] }
+    },
+    {
+      id: "q_ghost_mutants",
+      title: "Mutanten der Ruinen",
+      desc: "Verstrahlte Geister-Zentauren bewachen die Kreuzungen der Geisterstadt. Besiege 3 Zentauren.",
+      type: "kill",
+      target: "centaur",
+      navTarget: "ghostTown",
+      preReq: "q_ghost_ghouls",
+      amount: 3,
+      minLvl: 6,
+      reward: { xp: 620, caps: 350, items: [{ id: "super_stimpack", c: 1 }, { id: "nuclear_mat", c: 2 }] }
+    },
+    {
+      id: "q_ghost_beacon",
+      title: "Relais im Sperrgebiet",
+      desc: "Betritt das Zentrum der Geisterstadt (G) und hacke das Stimmen-Terminal, um die alten Notsignale zu entschlüsseln.",
+      type: "ghost_action",
+      target: "terminal",
+      navTarget: "ghostTown",
+      amount: 1,
+      minLvl: 5,
+      reward: { xp: 480, caps: 260, items: [{ id: "stealth_boy", c: 1 }, { id: "circuit", c: 2 }] }
+    },
+    {
+      id: "q_ghost_overseer",
+      title: "Der Leuchtende Aufseher",
+      desc: "Stelle dich am Reaktor-Herz der Geisterstadt (G) dem Leuchtenden Aufseher und versiegele den verstrahlten Kern.",
+      type: "ghost_action",
+      target: "boss",
+      navTarget: "ghostTown",
+      preReq: "q_ghost_beacon",
+      amount: 1,
+      minLvl: 6,
+      reward: { xp: 900, caps: 500, items: [{ id: "fusion_core", c: 1 }, { id: "legendary_part", c: 1 }] }
     }
   ];
   window.GameData.locations = [
     { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose, strahlungsfreie Heilung." },
     { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, Doc's Klinik, Glücksspiel und die Werkbank (Herstellen, Modden, Zerlegen)." },
-    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene Ruinenstadt voller Halluzinationen, seltener Funde und unheimlicher Signale." },
+    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene, schwer verstrahlte Ruinenstadt voller Leuchtender Nebel-Ghule, Mutanten, verschlossener Schließfächer, Stimmen-Terminal und dem Leuchtenden Aufseher." },
     { name: "Fahrende Karawanen (N)", coord: "[STRASSEN]", desc: "Wandernde Händler entlang von Handelsstraßen: verkaufen seltene Waffen-Mods, zahlen +40 % mehr für Schrott und bieten Feldjustierung, Truhen-Kurier und Späher-Karten." },
     { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte, verstrahlte Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit 3 Ebenen, Minispiel-Truhen und benannten Ebene-3-Endbossen." },
     { name: "Brunnen & Pfützen (b/p)", coord: "[ÖDLAND]", desc: "Gelegentliche Wasserquellen am Kartenrand: freiwilliges Trinken heilt bis zu 20 TP, verursacht aber Strahlung (Brunnen 5 RAD, Pfütze 10 RAD)." },
@@ -28551,6 +28598,13 @@
         window.WorldWeather.tickStep(this.state);
       }
       if (typeof this.tickLivingWorld === "function") this.tickLivingWorld();
+      if (window.WastelandRadio) {
+        window.WastelandRadio.checkCachePickup(this.state);
+        if (window.PipAudio && typeof window.PipAudio.isRadioOn === "function" && window.PipAudio.isRadioOn()) {
+          window.WastelandRadio.broadcast(this.state, false);
+        }
+        window.WastelandRadio.triggerCompanionChatter(this.state, "walk");
+      }
       if (typeof Network !== "undefined") Network.sendHeartbeat();
       if (t === "V") {
         if (typeof UI !== "undefined" && typeof UI.enterVault === "function") {
@@ -28573,12 +28627,8 @@
         return;
       }
       if (t === "G") {
-        if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", "ghostTown", 1);
-        if (typeof UI !== "undefined" && UI.log && !this._ghostLogged) {
-          this._ghostLogged = true;
-          UI.log("Geisterstadt erreicht... Das Funksignal bricht im Nebel ab.", "text-purple-400 font-bold");
-          if (typeof UI.showGhostTownBanner === "function") UI.showGhostTownBanner();
-        }
+        this.enterGhostCity();
+        return;
       }
       if (t === "S" || t === "H" || t === "A" || t === "R" || t === "K") {
         this.tryEnterDungeon(t === "S" ? "market" : t === "H" ? "cave" : t === "A" ? "military" : t === "R" ? "raider" : "tower");
@@ -28642,8 +28692,16 @@
       this.reveal(newPx, newPy);
       this.saveGame();
       if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", `${sx},${sy}`, 1);
+      const danger = typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" ? WorldGen.getSectorDanger(sx, sy) : null;
       if (typeof UI !== "undefined") {
-        UI.log(`Sektor: ${sx},${sy}`, "text-blue-400");
+        if (danger) {
+          UI.log(`Sektor [${sx},${sy}] · Gefahr: ${danger.label}`, danger.textClass || "text-blue-400");
+          if ((this.state.lvl || 1) < danger.minLvl) {
+            UI.log(`⚠ ACHTUNG: Starke Gegner (LVL ${danger.minLvl}–${danger.maxLvl}) in diesem Gebiet!`, "text-red-400 font-bold");
+          }
+        } else {
+          UI.log(`Sektor: ${sx},${sy}`, "text-blue-400");
+        }
         if (typeof UI.update === "function") UI.update();
         else if (typeof Navigation !== "undefined" && Navigation.aktualisiere) Navigation.aktualisiere();
       } else if (typeof Navigation !== "undefined" && Navigation.aktualisiere) {
@@ -28705,6 +28763,7 @@
         else if (WorldGen.locations.citadel && WorldGen.locations.citadel.x === sx && WorldGen.locations.citadel.y === sy) zn = "Stahl-Zitadelle";
       }
       this.state.zone = `${zn} (${sx},${sy})`;
+      this.state.sectorDanger = typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" ? WorldGen.getSectorDanger(sx, sy) : { minLvl: 1, maxLvl: 2, tier: "NIEDRIG", shortLabel: "LVL 1-2", label: "NIEDRIG (LVL 1–2)", color: "#39ff14", textClass: "text-[#39ff14]" };
       this.ensureWalkableSpawn();
       if (typeof this.baueRadWolken === "function") this.baueRadWolken(bd);
       if (this.renderStaticMap) this.renderStaticMap();
@@ -28826,6 +28885,14 @@
       this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
       const visitTarget = cid === "rusty_springs" ? "city" : cid;
       if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", visitTarget, 1);
+      if (!this.state._firstCityRep || typeof this.state._firstCityRep !== "object") this.state._firstCityRep = {};
+      if (!this.state._firstCityRep[cid]) {
+        this.state._firstCityRep[cid] = true;
+        if (window.CityReputation && typeof window.CityReputation.add === "function") {
+          window.CityReputation.add(this.state, cid, 10, "Erstbesuch");
+        }
+      }
+      if (window.WastelandRadio) window.WastelandRadio.triggerCompanionChatter(this.state, "city", cid);
       if (typeof UI !== "undefined" && typeof UI.enterCityCinematic === "function") {
         UI.enterCityCinematic(() => {
           this.state.view = "city";
@@ -28840,6 +28907,106 @@
         if (typeof UI !== "undefined") UI.switchView("city").then(() => {
           if (UI.renderCity) UI.renderCity(cid);
         });
+      }
+    },
+    enterGhostCity: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state) return;
+      this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
+      if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", "ghostTown", 1);
+      if (typeof UI !== "undefined" && UI.log && !this._ghostLogged) {
+        this._ghostLogged = true;
+        UI.log("Geisterstadt erreicht... Radioaktiver Nebel & Mutanten durchstreifen die Ruinen.", "text-purple-400 font-bold");
+      }
+      this.state.view = "ghost_city";
+      this.saveGame();
+      if (typeof UI !== "undefined" && typeof UI.switchView === "function") {
+        UI.switchView("ghost_city");
+      }
+    },
+    leaveGhostCity: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state) return;
+      this.state.view = "map";
+      if (this.state.savedPosition) {
+        this.state.player.x = this.state.savedPosition.x;
+        this.state.player.y = this.state.savedPosition.y;
+        this.state.savedPosition = null;
+      }
+      this.saveGame();
+      if (typeof UI !== "undefined" && typeof UI.switchView === "function") {
+        UI.switchView("map");
+      }
+    },
+    runGhostCityTerminal: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state) return;
+      if (this.state._ghostTerminalLvl === this.state.lvl) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Das Relais-Terminal wurde für diese Stufe bereits entschlüsselt.", "text-purple-300");
+        return;
+      }
+      const onWin = () => {
+        this.state._ghostTerminalLvl = this.state.lvl;
+        this.state.caps = (this.state.caps || 0) + 95;
+        if (typeof this.gainExp === "function") this.gainExp(120);
+        if (typeof this.safeGiveItem === "function") {
+          this.safeGiveItem("circuit", 2);
+          if (!this.state._ghostTerminalFirst) {
+            this.state._ghostTerminalFirst = true;
+            this.safeGiveItem("stealth_boy", 1);
+          }
+        }
+        if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("ghost_action", "terminal", 1);
+        this.saveGame();
+        if (typeof UI !== "undefined") {
+          if (UI.log) UI.log("💻 Stimmen-Terminal gehackt! +95 KK, +120 XP, +2× Schaltkreis!", "text-purple-300 font-bold");
+          if (typeof UI.switchView === "function") UI.switchView("ghost_city");
+        }
+      };
+      const onFail = () => {
+        if (typeof UI !== "undefined") {
+          if (UI.log) UI.log("⚡ Terminal-Sperre ausgelöst! Versuche es erneut.", "text-red-400");
+          if (typeof UI.switchView === "function") UI.switchView("ghost_city");
+        }
+      };
+      if (typeof UI !== "undefined" && typeof UI.startMinigame === "function") {
+        UI.startMinigame("hacking", onWin, onFail, 5);
+      } else {
+        onWin();
+      }
+    },
+    lootGhostCityLocker: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state) return;
+      if (this.state._ghostLockerLvl === this.state.lvl) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Die Schließfächer in diesem Block wurden für diese Stufe bereits geplündert.", "text-purple-300");
+        return;
+      }
+      const onWin = () => {
+        this.state._ghostLockerLvl = this.state.lvl;
+        this.state.caps = (this.state.caps || 0) + 60;
+        if (typeof this.gainExp === "function") this.gainExp(80);
+        if (typeof this.safeGiveItem === "function") {
+          this.safeGiveItem("radaway", 1);
+          this.safeGiveItem("nuclear_mat", 1);
+          this.safeGiveItem("ammo_10mm", 12);
+        }
+        this.saveGame();
+        if (typeof UI !== "undefined") {
+          if (UI.log) UI.log("🔓 Geisterstadt-Schließfach geknackt! +60 KK, +1× RadAway, +1× Nukleares Material, +12× 10mm!", "text-[#39ff14] font-bold");
+          if (typeof UI.switchView === "function") UI.switchView("ghost_city");
+        }
+      };
+      const onFail = () => {
+        if (typeof UI !== "undefined") {
+          if (UI.log) UI.log("Dietrich abgebrochen! Versuche es erneut.", "text-yellow-400");
+          if (typeof UI.switchView === "function") UI.switchView("ghost_city");
+        }
+      };
+      if (typeof UI !== "undefined" && typeof UI.startMinigame === "function") {
+        UI.startMinigame("lockpicking", onWin, onFail, 5);
+      } else {
+        onWin();
       }
     },
     talkToWanderer: function(tx, ty) {
@@ -28864,8 +29031,9 @@
       const cfg = locMap[targetCityId];
       const loc = cfg && typeof WorldGen !== "undefined" && WorldGen.locations ? WorldGen.locations[cfg.key] : null;
       if (!cfg || !loc) return false;
-      const cost = 25;
-      if ((this.state.caps || 0) < cost) {
+      const free = window.CityReputation && typeof window.CityReputation.isFreeTravel === "function" ? window.CityReputation.isFreeTravel(this.state, targetCityId) : false;
+      const cost = free ? 0 : 25;
+      if (cost > 0 && (this.state.caps || 0) < cost) {
         if (typeof UI !== "undefined" && UI.log) UI.log(`Karawanen-Passage kostet ${cost} KK!`, "text-red-400");
         return false;
       }
@@ -30403,6 +30571,55 @@
         }
       }
     },
+    drawAmbientLife: function(ctx, time) {
+      if (!this.state || !this.state.player || (this.state.dungeonLevel || 0) > 0) return;
+      const ts = this.TILE;
+      const biome = this.state.currentBiome || "wasteland";
+      const px = this.state.player.x * ts;
+      const py = this.state.player.y * ts;
+      const isGreen = biome === "forest" || biome === "jungle" || this.state.zone && this.state.zone.includes("Arroyo");
+      const isCitadel = this.state.zone && this.state.zone.includes("Zitadelle");
+      const isGhost = this.state.zone && this.state.zone.includes("Geisterstadt");
+      const col = isGhost ? "rgba(192, 132, 252," : isGreen ? "rgba(57, 255, 20," : isCitadel ? "rgba(250, 204, 21," : "rgba(214, 211, 209,";
+      for (let i = 0; i < (isGhost ? 14 : 10); i++) {
+        const ang = time / (2200 + i * 240) + i * 1.37;
+        const rad = ts * (2.5 + i % 4 * 1.8);
+        const fx = px + Math.cos(ang) * rad + Math.sin(time / 900 + i) * 10;
+        const fy = py + Math.sin(ang * 0.85) * rad + Math.cos(time / 1100 + i) * 8;
+        const alpha = isGreen || isCitadel || isGhost ? 0.28 + Math.abs(Math.sin(time / 450 + i)) * 0.48 : 0.16;
+        ctx.fillStyle = `${col} ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, isGreen || isGhost ? 2.1 : 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (isGhost) {
+        const patrols = [
+          { cx: 16, cy: 25, dx: 5, dy: 0, speed: 1600 },
+          { cx: 34, cy: 25, dx: 5, dy: 0, speed: 1900 },
+          { cx: 25, cy: 15, dx: 0, dy: 4, speed: 1750 },
+          { cx: 25, cy: 34, dx: 0, dy: 5, speed: 2100 }
+        ];
+        ctx.save();
+        patrols.forEach((pt, idx) => {
+          const wave = Math.sin((time || 0) / pt.speed + idx * 1.4);
+          const mx = (pt.cx + wave * pt.dx) * ts + ts / 2;
+          const my = (pt.cy + wave * pt.dy) * ts + ts / 2;
+          const glow = 0.55 + Math.abs(Math.sin((time || 0) / 360 + idx)) * 0.35;
+          ctx.fillStyle = `rgba(168, 85, 247, ${(glow * 0.35).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(mx, my, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#c084fc";
+          ctx.strokeStyle = "#39ff14";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(mx, my, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+    },
     draw: function() {
       if (!this.ctx || !this.cacheCanvas) return;
       if (!this.state.currentMap) return;
@@ -30467,6 +30684,7 @@
         drawCampTile(ctx, this.TILE, this.state.camp.x, this.state.camp.y, time);
       }
       this.drawRadClouds(ctx, time);
+      if (typeof this.drawAmbientLife === "function") this.drawAmbientLife(ctx, time);
       this.drawPlayer(ctx);
       this.drawCompanionOnMap(ctx, time);
       this.drawOtherPlayers(ctx);
@@ -30846,11 +31064,12 @@
       const mh = this.MAP_H || this.map.length || 45;
       const sx = size / mw;
       const sy = size / mh;
+      const danger = this.state && this.state.sectorDanger || (typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" && this.state.sector ? WorldGen.getSectorDanger(this.state.sector.x, this.state.sector.y) : { shortLabel: "LVL 1-2", color: "#39ff14" });
       ctx.save();
-      ctx.fillStyle = "rgba(0, 12, 0, 0.82)";
+      ctx.fillStyle = "rgba(0, 12, 0, 0.84)";
       ctx.fillRect(rx, ry, size, size);
-      ctx.strokeStyle = "rgba(57, 255, 20, 0.65)";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = danger.color || "rgba(57, 255, 20, 0.65)";
+      ctx.lineWidth = 1.8;
       ctx.strokeRect(rx, ry, size, size);
       const exp = this.state.explored || {};
       const secPre = this.state.sector ? `${this.state.sector.x},${this.state.sector.y},` : "";
@@ -30891,10 +31110,10 @@
       ctx.beginPath();
       ctx.arc(rx + this.state.player.x * sx, ry + this.state.player.y * sy, pPulse, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "rgba(57, 255, 20, 0.65)";
-      ctx.font = "10px VT323, monospace";
+      ctx.fillStyle = danger.color || "rgba(57, 255, 20, 0.75)";
+      ctx.font = "bold 10px VT323, monospace";
       ctx.textAlign = "left";
-      ctx.fillText("RADAR", rx + 3, ry + size - 3);
+      ctx.fillText(danger.shortLabel || "RADAR", rx + 3, ry + size - 3);
       ctx.restore();
     },
     drawTile: function(ctx, x, y, type) {
@@ -31185,6 +31404,36 @@
       if (this.smoothNoise(gx * 5e-3, gy * 5e-3, this._seed + 100) > 0.75) return "mountain";
       return "wasteland";
     },
+    getSectorDanger: function(sx, sy) {
+      const vx = this.locations && this.locations.vault ? Number(this.locations.vault.x) : 4;
+      const vy = this.locations && this.locations.vault ? Number(this.locations.vault.y) : 4;
+      const dist = Math.abs((Number(sx) || 0) - vx) + Math.abs((Number(sy) || 0) - vy);
+      if (this.locations) {
+        if (this.locations.ghostTown && sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) {
+          return { minLvl: 6, maxLvl: 10, tier: "EXTREM", shortLabel: "LVL 6-10", label: "EXTREM (LVL 6–10)", color: "#ef4444", textClass: "text-red-400" };
+        }
+        if (this.locations.vault && sx === this.locations.vault.x && sy === this.locations.vault.y || this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y || this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y) {
+          return { minLvl: 1, maxLvl: 2, tier: "SICHER", shortLabel: "LVL 1-2", label: "SICHER (LVL 1–2)", color: "#39ff14", textClass: "text-[#39ff14]" };
+        }
+        if (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) {
+          return { minLvl: 1, maxLvl: 3, tier: "SICHER", shortLabel: "LVL 1-3", label: "BEFESTIGT (LVL 1–3)", color: "#39ff14", textClass: "text-[#39ff14]" };
+        }
+      }
+      const biome = this.getSectorBiome(sx, sy);
+      let score = dist;
+      if (biome === "desert") score += 2;
+      else if (biome === "swamp" || biome === "mountain" || biome === "city" || biome === "jungle") score += 1;
+      if (score <= 2) {
+        return { minLvl: 1, maxLvl: 2, tier: "NIEDRIG", shortLabel: "LVL 1-2", label: "NIEDRIG (LVL 1–2)", color: "#39ff14", textClass: "text-[#39ff14]" };
+      }
+      if (score <= 4) {
+        return { minLvl: 2, maxLvl: 4, tier: "MITTEL", shortLabel: "LVL 2-4", label: "MITTEL (LVL 2–4)", color: "#facc15", textClass: "text-yellow-300" };
+      }
+      if (score <= 6) {
+        return { minLvl: 4, maxLvl: 6, tier: "HOCH", shortLabel: "LVL 4-6", label: "HOCH (LVL 4–6)", color: "#fb923c", textClass: "text-orange-400" };
+      }
+      return { minLvl: 6, maxLvl: 10, tier: "EXTREM", shortLabel: "LVL 6-10", label: "EXTREM (LVL 6–10)", color: "#ef4444", textClass: "text-red-400" };
+    },
     createSector: function(width, height, sx, sy) {
       let map2 = Array(height).fill().map(() => Array(width).fill("."));
       const worldSeed = this._seed;
@@ -31445,17 +31694,29 @@
       if (this.rand() < 0.3) map2[y + Math.floor(h / 2)][x + Math.floor(w / 2)] = "X";
     },
     placeGhostTown: function(map2, w, h) {
-      this.clearArea(map2, 25, 25, 18);
-      for (let i = 10; i < 40; i++) {
+      this.clearArea(map2, 25, 25, 19);
+      for (let i = 9; i < 41; i++) {
         map2[25][i] = "=";
         map2[i][25] = "=";
       }
       const blocks = [{ x: 12, y: 12 }, { x: 30, y: 12 }, { x: 12, y: 30 }, { x: 30, y: 30 }];
-      blocks.forEach((b) => {
+      blocks.forEach((b, idx) => {
         this.placeHouseRuin(map2, b.x, b.y);
         if (this.rand() < 0.7) this.placeHouseRuin(map2, b.x + 5, b.y);
         if (this.rand() < 0.7) this.placeHouseRuin(map2, b.x, b.y + 5);
+        const cx = Math.min(w - 2, b.x + 2);
+        const cy = Math.min(h - 2, b.y + 2);
+        map2[cy][cx] = "X";
+        const rx = idx % 2 === 0 ? cx + 4 : cx - 4;
+        const ry = idx < 2 ? cy + 4 : cy - 4;
+        if (rx > 1 && rx < w - 1 && ry > 1 && ry < h - 1 && map2[ry][rx] !== "=") {
+          map2[ry][rx] = "r";
+        }
       });
+      for (let y = 21; y <= 25; y++) map2[y][25] = "=";
+      map2[21][24] = ".";
+      map2[21][26] = ".";
+      map2[20][25] = ".";
       map2[21][25] = "G";
     },
     seededRand: function(seed) {
@@ -33619,8 +33880,10 @@
       }
       const bountiesDone = Number(this.state.bounties && this.state.bounties.completed || 0);
       const repFactor = bountiesDone >= 15 ? 0.85 : bountiesDone >= 5 ? 0.9 : 1;
+      const cityRepFactor = window.CityReputation && typeof window.CityReputation.getShopFactor === "function" ? window.CityReputation.getShopFactor(this.state, this.state.currentCityId) : 1;
+      const combinedRep = Math.max(0.7, Math.min(repFactor, cityRepFactor));
       if (pricePerUnit > 0) {
-        pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor("kaufen") * repFactor));
+        pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor("kaufen") * combinedRep));
       }
       if (stock < itemsPerUnit) {
         if (typeof UI !== "undefined") UI.error("Händler hat das nicht mehr.");
@@ -33912,6 +34175,9 @@
       }
       c.status = "claimed";
       b.completed = (Number(b.completed) || 0) + 1;
+      if (window.CityReputation && typeof window.CityReputation.add === "function") {
+        window.CityReputation.add(s, s.currentCityId || "rusty_springs", 15, "Kopfgeld-Abschluss");
+      }
       if (typeof UI !== "undefined" && UI.log) {
         UI.log(`✔ Kopfgeld eingelöst: ${c.title} (+${r.caps || 0} KK, +${r.xp || 0} XP)`, "text-[#39ff14] font-bold");
         if (typeof UI.update === "function") UI.update();
@@ -34281,6 +34547,164 @@
       return result;
     }
   };
+  window.CityReputation = {
+    CITIES: ["rusty_springs", "new_arroyo", "steel_citadel"],
+    NAMES: {
+      rusty_springs: "Rusty Springs",
+      new_arroyo: "Oase Neu-Arroyo",
+      steel_citadel: "Stahl-Zitadelle"
+    },
+    RANKS: [
+      { min: 100, label: "EHRENBÜRGER", color: "text-yellow-300", shopFactor: 0.75, serviceFactor: 0.5, freeTravel: true },
+      { min: 60, label: "VERBÜNDETER", color: "text-cyan-300", shopFactor: 0.82, serviceFactor: 0.5, freeTravel: true },
+      { min: 25, label: "BEKANNTER", color: "text-[#39ff14]", shopFactor: 0.9, serviceFactor: 0.8, freeTravel: false },
+      { min: 0, label: "FREMDER", color: "text-green-500", shopFactor: 1, serviceFactor: 1, freeTravel: false }
+    ],
+    ensure: function(state) {
+      if (!state) return {};
+      if (!state.cityRep || typeof state.cityRep !== "object") state.cityRep = {};
+      return state.cityRep;
+    },
+    get: function(state, cityId) {
+      if (!state || !cityId) return 0;
+      const map2 = this.ensure(state);
+      return Math.max(0, Number(map2[cityId]) || 0);
+    },
+    getRank: function(state, cityId) {
+      const val = this.get(state, cityId);
+      return this.RANKS.find((r) => val >= r.min) || this.RANKS[this.RANKS.length - 1];
+    },
+    add: function(state, cityId, delta, reason) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return 0;
+      if (!state || !cityId || !delta) return 0;
+      const map2 = this.ensure(state);
+      const beforeRank = this.getRank(state, cityId);
+      const nextVal = Math.max(0, Math.min(200, (Number(map2[cityId]) || 0) + Number(delta)));
+      map2[cityId] = nextVal;
+      const afterRank = this.getRank(state, cityId);
+      if (afterRank.min > beforeRank.min && typeof UI !== "undefined" && UI.log) {
+        const cname = this.NAMES[cityId] || cityId;
+        UI.log(`★ Ruf in ${cname} gestiegen: ${afterRank.label}!`, "text-yellow-300 font-bold");
+      } else if (reason && typeof UI !== "undefined" && UI.log) {
+        const cname = this.NAMES[cityId] || cityId;
+        UI.log(`+${delta} Ruf in ${cname} (${reason})`, "text-cyan-300");
+      }
+      return nextVal;
+    },
+    getShopFactor: function(state, cityId) {
+      const cid = cityId || state && state.currentCityId || "rusty_springs";
+      return this.getRank(state, cid).shopFactor;
+    },
+    getServiceDiscount: function(state, cityId) {
+      const cid = cityId || state && state.currentCityId || "rusty_springs";
+      return this.getRank(state, cid).serviceFactor;
+    },
+    isFreeTravel: function(state, cityId) {
+      return !!this.getRank(state, cityId).freeTravel;
+    },
+    claimHonorGift: function(state, cityId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!state || this.get(state, cityId) < 100) return false;
+      if (!state._cityHonorClaimed || typeof state._cityHonorClaimed !== "object") state._cityHonorClaimed = {};
+      if (state._cityHonorClaimed[cityId]) return false;
+      state._cityHonorClaimed[cityId] = true;
+      state.caps = (state.caps || 0) + 150;
+      const gifts = {
+        rusty_springs: { id: "mod_weighted_grip", count: 1, label: "1× Gewichteter Griff & 150 KK" },
+        new_arroyo: { id: "super_stimpack", count: 2, label: "2× Super-Stimpack & 150 KK" },
+        steel_citadel: { id: "ammo_cell", count: 25, label: "25× Energiezellen & 150 KK" }
+      };
+      const g = gifts[cityId] || gifts.rusty_springs;
+      if (typeof Game !== "undefined" && typeof Game.safeGiveItem === "function") Game.safeGiveItem(g.id, g.count);
+      if (typeof UI !== "undefined" && UI.log) {
+        UI.log(`🏆 Ehrenbürger-Truhe (${this.NAMES[cityId] || cityId}): ${g.label}!`, "text-yellow-300 font-bold");
+      }
+      if (typeof Game !== "undefined" && typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    }
+  };
+  window.WastelandRadio = {
+    broadcast: function(state, force = false) {
+      if (!state || state.isGameOver || (state.dungeonLevel || 0) > 0) return null;
+      if (!force && (state._radioCooldown || 0) > 0) {
+        state._radioCooldown--;
+        return null;
+      }
+      state._radioCooldown = 14;
+      const locs = typeof WorldGen !== "undefined" && WorldGen.locations ? WorldGen.locations : {};
+      const sx = state.sector ? state.sector.x : 5;
+      const sy = state.sector ? state.sector.y : 5;
+      const wx = state.weather && state.weather.type || "clear";
+      const messages = [
+        "📻 [THREE-VOLT]: „Willkommen bei Radio Ödland-Welle! Haltet die Stiefel trocken und die Magazine voll!“",
+        wx === "radstorm" ? "📻 [THREE-VOLT]: „Sturmwarnung auf allen Bändern! Zieht eure Gasmaske über oder sucht Schutz in der Oase Neu-Arroyo!“" : "📻 [THREE-VOLT]: „Wetterbericht: Klarer Himmel über den Karawanenrouten – beste Zeit zum Erkunden!“",
+        locs.oasis ? `📻 [THREE-VOLT]: „Frisches Wasser gefällig? Sektor [${locs.oasis.x}, ${locs.oasis.y}] meldet grüne Kuppeln in Oase Neu-Arroyo!“` : null,
+        locs.citadel ? `📻 [THREE-VOLT]: „Stahl-Zitadelle in Sektor [${locs.citadel.x}, ${locs.citadel.y}] sucht fähige Kämpfer für den Stählernen Ring!“` : null,
+        "📻 [THREE-VOLT]: „Tipp des Tages: Wer sich in den Städten einen guten Ruf erarbeitet, reist bei den Karawanen gratis!“"
+      ].filter(Boolean);
+      if (!state.radioCacheTarget && Math.random() < 0.32) {
+        const tx = Math.max(0, Math.min(9, sx + (Math.random() < 0.5 ? 1 : -1)));
+        const ty = Math.max(0, Math.min(9, sy + (Math.random() < 0.5 ? 1 : -1)));
+        state.radioCacheTarget = { x: tx, y: ty };
+        const signalMsg = `📻 [NOTRUF-SIGNAL]: „Schwaches Vorkriegs-Funkfeuer in Sektor [${tx}, ${ty}] geortet! Vorratskiste vermutet!“`;
+        if (typeof UI !== "undefined" && UI.log) UI.log(signalMsg, "text-cyan-300 font-bold");
+        return signalMsg;
+      }
+      const msg = messages[Math.floor(Math.random() * messages.length)];
+      if (typeof UI !== "undefined" && UI.log) UI.log(msg, "text-cyan-300");
+      return msg;
+    },
+    checkCachePickup: function(state) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!state || !state.radioCacheTarget || !state.sector) return false;
+      const t = state.radioCacheTarget;
+      if (Number(state.sector.x) !== Number(t.x) || Number(state.sector.y) !== Number(t.y)) return false;
+      state.radioCacheTarget = null;
+      state.caps = (state.caps || 0) + 45;
+      if (typeof Game !== "undefined") {
+        if (typeof Game.safeGiveItem === "function") {
+          Game.safeGiveItem("stimpack", 1);
+          Game.safeGiveItem("screws", 3);
+        }
+        if (typeof Game.gainExp === "function") Game.gainExp(30);
+        if (typeof Game.saveGame === "function") Game.saveGame();
+      }
+      if (typeof UI !== "undefined" && UI.log) {
+        UI.log("📦 Funkfeuer-Vorratskiste gefunden! (+45 KK, 1× Stimpack, 3× Schrauben, +30 XP)", "text-yellow-300 font-bold");
+      }
+      return true;
+    },
+    triggerCompanionChatter: function(state, context = "walk", cityId = null) {
+      if (!state || !window.CompanionSystem || typeof window.CompanionSystem.getActive !== "function") return null;
+      const comp = window.CompanionSystem.getActive(state);
+      if (!comp) return null;
+      if (context === "walk") {
+        if ((state._compChatterCooldown || 0) > 0) {
+          state._compChatterCooldown--;
+          return null;
+        }
+        state._compChatterCooldown = 22;
+      }
+      const lines = {
+        rex: {
+          city: cityId === "new_arroyo" ? "🐕 Rex wedelt begeistert am klaren Wasserbecken von Neu-Arroyo." : cityId === "steel_citadel" ? "🐕 Rex beschnuppert misstrauisch die schweren Stahlschotten." : "🐕 Rex schnüffelt nach bekannten Händlern in Rusty Springs.",
+          walk: "🐕 Rex spitzt die Ohren und wittert Verstecke im Staub."
+        },
+        ede: {
+          city: cityId === "steel_citadel" ? "🤖 ED-E piept eine Vorkriegs-Militärfanfare zur Begrüßung." : "🤖 ED-E scannt fröhlich die Marktstände und speichert Frequenzen.",
+          walk: "🤖 ED-E summt leise eine alte Radiosendung im Flug."
+        },
+        boone: {
+          city: cityId === "steel_citadel" ? "🎯 Boone nickt den Wachen anerkennend zu: „Gute Verteidigungslinie.“" : "🎯 Boone behält trotz ruhiger Straßen stets die Dächer im Blick.",
+          walk: "🎯 Boone überprüft sein Zielfernrohr: „Alles ruhig am Horizont.“"
+        }
+      };
+      const set2 = lines[comp.id];
+      const msg = set2 ? set2[context] || set2.walk : null;
+      if (msg && typeof UI !== "undefined" && UI.log) UI.log(msg, "text-green-300 italic");
+      return msg;
+    }
+  };
 
   // src/game/game_char_logic.js
   Object.assign(Game, {
@@ -34366,8 +34790,8 @@
         pool = [this.monsters.raider, this.monsters.wildDog, this.monsters.superMutant];
         if (lvl >= 6) pool.push(this.monsters.gunner);
       } else if (zone.includes("Geisterstadt")) {
-        pool = [this.monsters.ghoul, this.monsters.nightstalker, this.monsters.centaur, this.monsters.radScorpion];
-        if (lvl >= 8) pool.push(this.monsters.deathclaw);
+        pool = [this.monsters.ghoul, this.monsters.centaur, this.monsters.superMutant, this.monsters.nightstalker, this.monsters.gulper, this.monsters.radScorpion];
+        if (lvl >= 7) pool.push(this.monsters.deathclaw);
       } else if (biome === "city") {
         pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog];
         if (lvl >= 5) pool.push(this.monsters.superMutant, this.monsters.gunner);
@@ -34396,22 +34820,58 @@
       }
       if (dLvl >= 3 && lvl >= 6 && Math.random() < 0.35) pool = [this.monsters.deathclaw];
       else if (lvl >= 8 && Math.random() < 0.12) pool = [this.monsters.deathclaw];
+      const sx = this.state.sector ? this.state.sector.x : 5;
+      const sy = this.state.sector ? this.state.sector.y : 5;
+      const sectorDanger = dLvl === 0 && typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" ? WorldGen.getSectorDanger(sx, sy) : { minLvl: Math.max(1, dLvl * 2 - 1), maxLvl: Math.max(3, dLvl * 3 + 1), tier: dLvl >= 3 ? "HOCH" : "MITTEL" };
       const isNight = dLvl === 0 && window.WorldWeather && typeof window.WorldWeather.isNight === "function" ? window.WorldWeather.isNight(this.state) : false;
       if (isNight) {
-        if (this.monsters.ghoul) pool.push(this.monsters.ghoul);
-        if (lvl >= 4 && this.monsters.nightstalker) pool.push(this.monsters.nightstalker);
-        if (lvl >= 4 && this.monsters.radScorpion) pool.push(this.monsters.radScorpion);
+        if (this.monsters.ghoul && sectorDanger.maxLvl >= 3) pool.push(this.monsters.ghoul);
+        if (lvl >= 4 && sectorDanger.maxLvl >= 5 && this.monsters.nightstalker) pool.push(this.monsters.nightstalker);
+        if (lvl >= 4 && sectorDanger.maxLvl >= 4 && this.monsters.radScorpion) pool.push(this.monsters.radScorpion);
       }
       pool = pool.filter((m) => m && m.name);
+      const maxAllowedMonsterLvl = dLvl > 0 ? Math.max(3, lvl + dLvl * 2) : Math.max(2, sectorDanger.maxLvl || 2);
+      const areaPool = pool.filter((m) => (m.minLvl || 1) <= maxAllowedMonsterLvl);
+      if (areaPool.length > 0) {
+        pool = areaPool;
+      } else {
+        const safeFallback = [this.monsters.radRoach, this.monsters.moleRat, this.monsters.wildDog, this.monsters.gecko].filter((m) => m && (m.minLvl || 1) <= maxAllowedMonsterLvl);
+        pool = safeFallback.length > 0 ? safeFallback : [this.monsters.radRoach];
+      }
+      if (dLvl === 0 && lvl <= 2 && sectorDanger.maxLvl <= 2) {
+        const starterPool = pool.filter((m) => (m.minLvl || 1) <= 2);
+        if (starterPool.length > 0) pool = starterPool;
+      }
       if (pool.length === 0) pool = [this.monsters.radRoach];
       const template = pool[Math.floor(Math.random() * pool.length)];
       const enemyId = Object.keys(this.monsters || {}).find((k) => this.monsters[k] === template) || null;
       let enemy = { ...template };
       if (enemyId && !enemy.id) enemy.id = enemyId;
+      enemy.level = Math.max(sectorDanger.minLvl || 1, Math.min(sectorDanger.maxLvl || 10, template.minLvl || 1));
+      if (dLvl === 0 && zone.includes("Geisterstadt")) {
+        const ghostVariants = {
+          ghoul: "Leuchtender Nebel-Ghul",
+          centaur: "Verstrahlter Geister-Zentaur",
+          superMutant: "Nebel-Supermutant",
+          gulper: "Katakomben-Schlinger",
+          nightstalker: "Phantom-Nachtpirscher",
+          radScorpion: "Leucht-Skorpion",
+          deathclaw: "Geister-Alpha-Todeskralle"
+        };
+        if (ghostVariants[enemy.id]) {
+          enemy.name = ghostVariants[enemy.id];
+          enemy.isGhostMutant = true;
+          enemy.drops = [...enemy.drops || [], { id: "nuclear_mat", c: 0.35 }];
+        }
+      }
+      if (dLvl === 0) {
+        if (sectorDanger.tier === "SICHER" || sectorDanger.tier === "NIEDRIG") difficultyMult *= 0.88;
+        else if (sectorDanger.tier === "EXTREM") difficultyMult *= 1.15;
+      }
       if (isNaN(difficultyMult)) difficultyMult = 1;
-      enemy.hp = Math.floor(enemy.hp * difficultyMult);
+      enemy.hp = Math.max(8, Math.floor(enemy.hp * difficultyMult));
       enemy.maxHp = enemy.hp;
-      enemy.dmg = Math.floor(enemy.dmg * difficultyMult);
+      enemy.dmg = Math.max(2, Math.floor(enemy.dmg * difficultyMult));
       enemy.loot = Math.floor(enemy.loot * difficultyMult);
       if (isNight) {
         enemy.isNocturnal = true;
@@ -34464,6 +34924,60 @@
         UI.log("JACKPOT! Legendäre Waffe + 300 KK!", "text-yellow-400 font-bold animate-pulse");
       }
       this.saveGame();
+    },
+    startGhostCityPatrol: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      const lvl = this.state ? this.state.lvl || 1 : 1;
+      const candidates = [
+        { id: "ghoul", name: "Leuchtender Nebel-Ghul" },
+        { id: "centaur", name: "Verstrahlter Geister-Zentaur" },
+        { id: "superMutant", name: "Nebel-Supermutant" },
+        { id: "nightstalker", name: "Phantom-Nachtpirscher" },
+        { id: "gulper", name: "Katakomben-Schlinger" }
+      ];
+      if (lvl >= 7) candidates.push({ id: "deathclaw", name: "Geister-Alpha-Todeskralle" });
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      const base = this.monsters && this.monsters[pick.id] ? this.monsters[pick.id] : this.monsters.ghoul;
+      const mult = Math.max(1, 1 + (lvl - 5) * 0.08);
+      const enemy = {
+        ...base,
+        id: pick.id,
+        name: pick.name,
+        level: Math.max(6, Math.min(10, lvl)),
+        isGhostMutant: true,
+        hp: Math.floor((base.hp || 80) * mult),
+        dmg: Math.floor((base.dmg || 18) * mult),
+        loot: Math.floor(((base.loot || 15) + 15) * mult),
+        drops: [...base.drops || [], { id: "nuclear_mat", c: 0.45 }, { id: "radaway", c: 0.25 }]
+      };
+      enemy.maxHp = enemy.hp;
+      if (typeof Combat !== "undefined") Combat.start(enemy);
+    },
+    startGhostCityBoss: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (this.state && this.state._ghostBossLvl === this.state.lvl) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Der Leuchtende Aufseher sammelt erst ab der nächsten Stufe neue Energie.", "text-purple-300");
+        return;
+      }
+      const lvl = this.state ? this.state.lvl || 1 : 1;
+      const base = this.monsters && this.monsters.superMutant ? this.monsters.superMutant : this.monsters.ghoul;
+      const scale = Math.max(1, 1 + Math.max(0, lvl - 6) * 0.12);
+      const enemy = {
+        ...base,
+        id: "superMutant",
+        name: "Der Leuchtende Aufseher",
+        level: Math.max(7, lvl + 1),
+        hp: Math.floor(380 * scale),
+        dmg: Math.floor(38 * scale),
+        loot: Math.floor(180 * scale),
+        xp: [320, 460],
+        isBoss: true,
+        isGhostBoss: true,
+        guaranteedDrop: "nuclear_mat",
+        drops: [...base.drops || [], { id: "fusion_core", c: 0.8 }, { id: "nuclear_mat", c: 1 }]
+      };
+      enemy.maxHp = enemy.hp;
+      if (typeof Combat !== "undefined") Combat.start(enemy);
     }
   });
   window.DungeonBosses = {
@@ -35497,12 +36011,24 @@
           window.BountyBoard.onKill(mobId, this.enemy);
         }
         if (this.enemy && this.enemy.isBoss && Game.state) {
-          Game.state.dungeonBossDefeated = true;
-          this.log("☠️ BOSS BESIEGT! Die Tresor-Truhe (X) auf Ebene 3 ist jetzt frei!", "text-yellow-300 font-bold");
-          if (typeof Game.updateQuestProgress === "function") {
-            Game.updateQuestProgress("dungeon_boss", "any", 1);
-            if (this.enemy.bossDungeonType) {
-              Game.updateQuestProgress("dungeon_boss", this.enemy.bossDungeonType, 1);
+          if (this.enemy.isGhostBoss) {
+            Game.state._ghostBossLvl = Game.state.lvl;
+            if (typeof Game.safeGiveItem === "function") {
+              Game.safeGiveItem("nuclear_mat", 2);
+              Game.safeGiveItem("fusion_core", 1);
+            }
+            this.log("☢️ GEISTERSTADT-BOSS BESIEGT! +2× Nukleares Material & +1× Fusionskern!", "text-purple-300 font-bold");
+            if (typeof Game.updateQuestProgress === "function") {
+              Game.updateQuestProgress("ghost_action", "boss", 1);
+            }
+          } else {
+            Game.state.dungeonBossDefeated = true;
+            this.log("☠️ BOSS BESIEGT! Die Tresor-Truhe (X) auf Ebene 3 ist jetzt frei!", "text-yellow-300 font-bold");
+            if (typeof Game.updateQuestProgress === "function") {
+              Game.updateQuestProgress("dungeon_boss", "any", 1);
+              if (this.enemy.bossDungeonType) {
+                Game.updateQuestProgress("dungeon_boss", this.enemy.bossDungeonType, 1);
+              }
             }
           }
         }
@@ -36964,6 +37490,30 @@
         ctx.lineTo(rect.width, pos);
       }
       ctx.stroke();
+      if (typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" && s >= 0.9) {
+        const secW = (Game.MAP_W || 45) * s;
+        const secH = (Game.MAP_H || 45) * s;
+        const minSX = Math.max(0, Math.floor(-ox / secW));
+        const maxSX = Math.min((Game.WORLD_W || 10) - 1, Math.ceil((rect.width - ox) / secW));
+        const minSY = Math.max(0, Math.floor(-oy / secH));
+        const maxSY = Math.min((Game.WORLD_H || 10) - 1, Math.ceil((rect.height - oy) / secH));
+        ctx.save();
+        ctx.font = `bold ${s >= 2 ? 11 : 9}px VT323, monospace`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        for (let sy = minSY; sy <= maxSY; sy++) {
+          for (let sx = minSX; sx <= maxSX; sx++) {
+            const d = WorldGen.getSectorDanger(sx, sy);
+            const cellX = ox + sx * secW + 3;
+            const cellY = oy + sy * secH + 2;
+            ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+            ctx.fillRect(cellX - 1, cellY - 1, s >= 2 ? 44 : 36, s >= 2 ? 12 : 10);
+            ctx.fillStyle = d.color || "#39ff14";
+            ctx.fillText(d.shortLabel, cellX, cellY);
+          }
+        }
+        ctx.restore();
+      }
       const currSX = Game.state.sector.x;
       const currSY = Game.state.sector.y;
       const pGlobalX = currSX * Game.MAP_W + Game.state.player.x;
@@ -37096,6 +37646,10 @@
           txt += ` // ${zoneName.toUpperCase()}`;
         } else {
           txt += " // UNBEKANNTES GEBIET";
+        }
+        const danger = typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" ? WorldGen.getSectorDanger(Game.state.sector.x, Game.state.sector.y) : Game.state.sectorDanger;
+        if (danger) {
+          txt += ` // ☠ ${danger.label || danger.shortLabel}`;
         }
         if (typeof Navigation !== "undefined" && Navigation.stand && Navigation.stand()) {
           const ziel = Navigation.stand();
@@ -37461,6 +38015,12 @@
           rad: "NIEDRIG",
           traderName: "MOIRAS HANDELSPOSTEN",
           traderSub: "Waffen • Munition • An- & Verkauf",
+          specialty: "Größtes Handelskreuz des Ödlands: breites Waffen-, Munitions- & Schrott-Sortiment plus exklusive Karawanen-Fundbörse (Material-Kiste 1× pro Level).",
+          activities: [
+            "Moiras Handelsposten: Waffen, Munition & Werkzeuge an-/verkaufen (Ruf senkt Preise um bis zu 25%).",
+            "Karawanen-Fundbörse: 1× pro Stufe Materialpaket (4× Schrottmetall, 3× Schrauben, 2× Kleber, +25 XP, +8 Ruf) für 30 KK.",
+            "Klinik, Werkbank (Fertigen/Modden/Zerlegen), Stadtplatz, Schwarzes Brett (+15 Ruf/Auftrag), Begleiter-Treff & Karawanen-Tor."
+          ],
           flairs: [
             "Die Luft riecht nach Rost, Schweiß und Ozon.",
             "Ein alter Generator brummt im Takt der Marktrufe.",
@@ -37477,6 +38037,13 @@
           rad: "NULL",
           traderName: "BOTANIK-BASAR",
           traderSub: "Medizin • Proviant • Vorräte & Tausch",
+          specialty: "Strahlungsfreie Medizin- & Proviant-Oase: günstige Heilquelle (+35 TP & -35 RAD) und Hydroponik-Ernte (gratis Stimpack/RadAway + XP +12 Ruf je Stufe).",
+          activities: [
+            "Botanik-Basar: Spezialisiert auf Heilmittel, RadAway, Nahrung & saubere Vorräte.",
+            "Oasen-Heilquelle: Günstige Sofort-Erholung (+35 TP & -35 RAD, Basis 10 KK – halbiert ab Ruf Verbündeter).",
+            "Hydroponik-Ernte: 1× pro Stufe kostenlos mitarbeiten für +1× Stimpack/RadAway, +25 XP & +12 Ruf.",
+            "Kräuter-Klinik, Werkbank, Stadtplatz, Schwarzes Brett, Begleiter-Treff & Karawanen-Tor."
+          ],
           flairs: [
             "Kühler Sprühnebel steigt aus den Gewächshaus-Kuppeln.",
             "Plätscherndes Wasser übertönt das Heulen des Ödlandwinds.",
@@ -37493,6 +38060,13 @@
           rad: "NIEDRIG",
           traderName: "ZITADELLEN-WAFFENKAMMER",
           traderSub: "Rüstung • Energie-Munition • Mods & Handel",
+          specialty: "Militärische Hightech-Bastion: Energie-Waffen, Rüstungs-Mods, Taktik-Simulator (+45 XP/Stufe) und Stählerner Ring (Sparring: +65 KK, +45 XP, +15 Ruf).",
+          activities: [
+            "Zitadellen-Waffenkammer: Fokus auf schwere Rüstung, Energie-Munition & Waffen-/Rüstungs-Mods.",
+            "Taktik-Simulator: 1× pro Stufe Gefechtsübung für +45 XP & +6 Ruf (Basis 20 KK – mit Ruf rabattiert).",
+            "Stählerner Ring: 1× pro Stufe 3-Runden-Übungsturnier um +65 KK, +45 XP & +15 Ruf.",
+            "Zitadellen-Medbay, Panzer-Werkbank, Stadtplatz, Schwarzes Brett, Begleiter-Treff & Karawanen-Tor."
+          ],
           flairs: [
             "Schwere Stiefel hallen über die Stahlstege der Bastion.",
             "Eine Radarschüssel surrt über dem Kommandoturm.",
@@ -37510,6 +38084,15 @@
       const weatherMood = weatherType === "radstorm" ? " · ☢️ Schutzschilde gegen Staubsturm aktiv" : weatherType === "rain" ? " · 🌧️ Leichter Regen auf Blechdächern" : "";
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
+      const repPts = window.CityReputation && typeof window.CityReputation.get === "function" ? window.CityReputation.get(Game.state, cid) : 0;
+      const repRank = window.CityReputation && typeof window.CityReputation.getRank === "function" ? window.CityReputation.getRank(Game.state, cid) : { label: "FREMDER", color: "text-green-500", shopFactor: 1, serviceFactor: 1, freeTravel: false };
+      const svcFactor = repRank.serviceFactor || 1;
+      const shopDiscountPct = Math.round((1 - (repRank.shopFactor || 1)) * 100);
+      const svcDiscountPct = Math.round((1 - svcFactor) * 100);
+      const nextThreshold = repPts < 25 ? { need: 25, label: "BEKANNTER (10% Handel / -20% Dienste)" } : repPts < 60 ? { need: 60, label: "VERBÜNDETER (18% Handel / -50% Dienste / Gratis-Karawane)" } : repPts < 100 ? { need: 100, label: "EHRENBÜRGER (25% Handel / -50% Dienste / Gratis-Karawane)" } : null;
+      if (!Game.state._seenCityBriefing || typeof Game.state._seenCityBriefing !== "object") Game.state._seenCityBriefing = {};
+      const openBriefingByDefault = !Game.state._seenCityBriefing[cid];
+      Game.state._seenCityBriefing[cid] = true;
       const header = document.createElement("div");
       header.className = "pip-header text-left city-header-art";
       header.innerHTML = `
@@ -37530,7 +38113,29 @@
                 <div class="bg-[#020d02] px-2 py-1 border border-green-800">POP: <span class="text-[#39ff14] font-bold">${data.pop}</span></div>
                 <div class="bg-[#020d02] px-2 py-1 border border-green-800">SEC: <span class="text-[#39ff14] font-bold">${data.sec}</span></div>
                 <div class="bg-[#020d02] px-2 py-1 border border-green-800">RAD: <span class="text-yellow-400 font-bold">${data.rad}</span></div>
+                <div class="bg-[#020d02] px-2 py-1 border border-cyan-800">RUF: <span class="${repRank.color} font-bold">${repRank.label} (${repPts})</span></div>
             </div>
+
+            <details id="city-briefing-panel" class="mt-2 border border-cyan-800/70 bg-[#010d0a] rounded px-3 py-2 text-left" ${openBriefingByDefault ? "open" : ""}>
+                <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-mono uppercase tracking-wider text-cyan-300 font-bold">
+                    <span>ⓘ STADT-BRIEFING, BONI & RUF-VORTEILE (${repRank.label}: -${shopDiscountPct}% HANDEL${repRank.freeTravel ? " · GRATIS-KARAWANE" : ""})</span>
+                    <span class="text-[10px] text-green-500">[AUF-/ZUKLAPPEN]</span>
+                </summary>
+                <div class="mt-2 pt-2 border-t border-cyan-900/50 space-y-2 text-xs font-mono leading-relaxed text-green-200/90">
+                    <div><span class="text-yellow-300 font-bold">★ STADT-SPEZIALITÄT:</span> ${data.specialty}</div>
+                    <div>
+                        <span class="text-cyan-300 font-bold">★ DEIN RUF (${repPts} PKT · ${repRank.label}):</span>
+                        Handelsrabatt <span class="text-[#39ff14] font-bold">-${shopDiscountPct}%</span> · Stadt-Dienste <span class="text-[#39ff14] font-bold">-${svcDiscountPct}%</span> · Karawanen-Schnellreise: <span class="${repRank.freeTravel ? "text-[#39ff14] font-bold" : "text-yellow-300"}">${repRank.freeTravel ? "GRATIS (0 KK)" : "25 KK (gratis ab Verbündeter)"}</span>.
+                        ${nextThreshold ? `<div class="text-green-400/80 mt-0.5">Nächste Stufe bei ${nextThreshold.need} Pkt (noch ${nextThreshold.need - repPts}): ${nextThreshold.label}. Ruf steigt durch Erstbesuch (+10), Kopfgeld-Aufträge (+15) & Stadt-Aktionen.</div>` : '<div class="text-yellow-300 mt-0.5">Maximaler Ruf in dieser Stadt erreicht!</div>'}
+                    </div>
+                    <div>
+                        <span class="text-[#39ff14] font-bold">★ VERFÜGBARE ORTE & AKTIVITÄTEN:</span>
+                        <ul class="list-disc pl-4 mt-0.5 space-y-0.5 text-green-300/85">
+                            ${(data.activities || []).map((a) => `<li>${a}</li>`).join("")}
+                        </ul>
+                    </div>
+                </div>
+            </details>
         `;
       wrapper.appendChild(header);
       const grid = document.createElement("div");
@@ -37572,18 +38177,50 @@
           if (UI.renderShop) UI.renderShop();
         }
       }));
-      if (cid === "new_arroyo") {
+      if (cid === "rusty_springs") {
+        const crateDone = Game.state._rustyCrateLvl === Game.state.lvl;
+        grid.appendChild(createCard({
+          type: "salvage_exchange",
+          icon: "📦",
+          label: "KARAWANEN-FUNDBÖRSE",
+          sub: crateDone ? "Fracht für diese Stufe gesichert" : "Überraschungskiste: Material & +8 Ruf (30 KK)",
+          onClick: () => {
+            if (Game.state._rustyCrateLvl === Game.state.lvl) {
+              if (UI.log) UI.log("Die nächste Karawanen-Fracht trifft erst ab der nächsten Stufe ein.", "text-yellow-300");
+              return;
+            }
+            if ((Game.state.caps || 0) < 30) {
+              if (UI.log) UI.log("Eine Karawanen-Fundkiste kostet 30 KK.", "text-red-400");
+              return;
+            }
+            Game.state.caps -= 30;
+            Game.state._rustyCrateLvl = Game.state.lvl;
+            if (typeof Game.safeGiveItem === "function") {
+              Game.safeGiveItem("junk_metal", 4);
+              Game.safeGiveItem("screws", 3);
+              Game.safeGiveItem("adhesive", 2);
+            }
+            if (typeof Game.gainExp === "function") Game.gainExp(25);
+            if (window.CityReputation) window.CityReputation.add(Game.state, "rusty_springs", 8, "Karawanen-Börse");
+            if (typeof Game.saveGame === "function") Game.saveGame();
+            if (UI.log) UI.log("📦 Karawanen-Fundkiste gesichert: 4× Schrottmetall, 3× Schrauben, 2× Kleber & +25 XP!", "text-[#39ff14] font-bold");
+            UI.renderCity("rusty_springs");
+            if (typeof UI.update === "function") UI.update();
+          }
+        }));
+      } else if (cid === "new_arroyo") {
+        const springCost = Math.max(1, Math.round(10 * svcFactor));
         grid.appendChild(createCard({
           type: "spring",
           icon: "💧",
           label: "OASEN-HEILQUELLE",
-          sub: "Gereinigtes Wasser: +35 TP & -35 RAD (10 KK)",
+          sub: `Gereinigtes Wasser: +35 TP & -35 RAD (${springCost} KK)`,
           onClick: () => {
-            if ((Game.state.caps || 0) < 10) {
-              if (UI.log) UI.log("Die Pflege der Oasen-Filter kostet 10 KK.", "text-red-400");
+            if ((Game.state.caps || 0) < springCost) {
+              if (UI.log) UI.log(`Die Pflege der Oasen-Filter kostet ${springCost} KK.`, "text-red-400");
               return;
             }
-            Game.state.caps -= 10;
+            Game.state.caps -= springCost;
             Game.state.hp = Math.min(Game.state.maxHp || 100, (Game.state.hp || 0) + 35);
             Game.state.rads = Math.max(0, (Game.state.rads || 0) - 35);
             if (typeof Game.saveGame === "function") Game.saveGame();
@@ -37592,29 +38229,63 @@
             if (typeof UI.update === "function") UI.update();
           }
         }));
+        const harvested = Game.state._arroyoHarvestLvl === Game.state.lvl;
+        grid.appendChild(createCard({
+          type: "harvest",
+          icon: "🌱",
+          label: "HYDROPONIK-ERNTE",
+          sub: harvested ? "Ernte für diese Stufe erledigt" : "Botanikern helfen: +1 Stimpack/RadAway, +25 XP & +12 Ruf",
+          onClick: () => {
+            if (Game.state._arroyoHarvestLvl === Game.state.lvl) {
+              if (UI.log) UI.log("Die Beete wachsen nach – ab nächster Stufe gibt es neue Arbeit.", "text-yellow-300");
+              return;
+            }
+            Game.state._arroyoHarvestLvl = Game.state.lvl;
+            const item = Math.random() < 0.5 ? "stimpack" : "radaway";
+            if (typeof Game.safeGiveItem === "function") Game.safeGiveItem(item, 1);
+            if (typeof Game.gainExp === "function") Game.gainExp(25);
+            if (window.CityReputation) window.CityReputation.add(Game.state, "new_arroyo", 12, "Ernte-Hilfe");
+            if (typeof Game.saveGame === "function") Game.saveGame();
+            if (UI.log) UI.log(`Hydroponik-Ernte abgeschlossen: +1× ${item === "stimpack" ? "Stimpack" : "RadAway"}, +25 XP!`, "text-[#39ff14] font-bold");
+            UI.renderCity(cid);
+            if (typeof UI.update === "function") UI.update();
+          }
+        }));
       } else if (cid === "steel_citadel") {
+        const simCost = Math.max(1, Math.round(20 * svcFactor));
         const lvlTrained = Game.state._citadelTrainedLvl === Game.state.lvl;
         grid.appendChild(createCard({
           type: "sim",
           icon: "🎯",
           label: "TAKTIK-SIMULATOR",
-          sub: lvlTrained ? "Übung für diese Stufe absolviert" : "Gefechtstraining: +45 XP (20 KK)",
+          sub: lvlTrained ? "Übung für diese Stufe absolviert" : `Gefechtstraining: +45 XP (${simCost} KK)`,
           onClick: () => {
             if (Game.state._citadelTrainedLvl === Game.state.lvl) {
               if (UI.log) UI.log("Der Simulator bietet erst auf der nächsten Stufe neue Daten.", "text-yellow-300");
               return;
             }
-            if ((Game.state.caps || 0) < 20) {
-              if (UI.log) UI.log("Simulator-Nutzung kostet 20 KK Energiegebühr.", "text-red-400");
+            if ((Game.state.caps || 0) < simCost) {
+              if (UI.log) UI.log(`Simulator-Nutzung kostet ${simCost} KK Energiegebühr.`, "text-red-400");
               return;
             }
-            Game.state.caps -= 20;
+            Game.state.caps -= simCost;
             Game.state._citadelTrainedLvl = Game.state.lvl;
             if (typeof Game.gainExp === "function") Game.gainExp(45);
+            if (window.CityReputation) window.CityReputation.add(Game.state, "steel_citadel", 6, "Taktik-Übung");
             if (typeof Game.saveGame === "function") Game.saveGame();
             if (UI.log) UI.log("Zitadellen-Simulation abgeschlossen! (+45 XP)", "text-[#39ff14] font-bold");
             UI.renderCity(cid);
             if (typeof UI.update === "function") UI.update();
+          }
+        }));
+        const arenaDone = Game.state._citadelArenaLvl === Game.state.lvl;
+        grid.appendChild(createCard({
+          type: "arena",
+          icon: "⚔️",
+          label: "STÄHLERNER RING",
+          sub: arenaDone ? "Sparring für diese Stufe absolviert" : "Übungsturnier: +65 KK, +45 XP & +15 Ruf",
+          onClick: () => {
+            if (UI.renderCitadelArena) UI.renderCitadelArena();
           }
         }));
       }
@@ -37677,7 +38348,7 @@
         type: "caravan_gate",
         icon: "🐪",
         label: "KARAWANEN-TOR",
-        sub: "Schnellreise zwischen entdeckten Städten (25 KK)",
+        sub: "Schnellreise zwischen entdeckten Städten (25 KK · Verbündete gratis)",
         onClick: () => {
           if (UI.renderCaravanTravel) UI.renderCaravanTravel(cid);
         }
@@ -37688,6 +38359,133 @@
       footerBtn.className = "action-button w-full mt-3 shrink-0";
       footerBtn.textContent = "ZURÜCK";
       footerBtn.onclick = () => Game.leaveCity();
+      wrapper.appendChild(footerBtn);
+      view.appendChild(wrapper);
+    },
+    renderGhostCity: function() {
+      const view = document.getElementById("view-container");
+      if (!view || !Game || !Game.state) return;
+      view.innerHTML = "";
+      Game.state.view = "ghost_city";
+      const wrapper = document.createElement("div");
+      wrapper.className = "pip-window relative";
+      const bossDone = Game.state._ghostBossLvl === Game.state.lvl;
+      const termDone = Game.state._ghostTerminalLvl === Game.state.lvl;
+      const lockDone = Game.state._ghostLockerLvl === Game.state.lvl;
+      const ghostQuestIds = ["q_ghost_signal", "q_ghost_ghouls", "q_ghost_mutants", "q_ghost_beacon", "q_ghost_overseer"];
+      const activeQuests = (Game.state.activeQuests || []).filter((q) => ghostQuestIds.includes(q.id));
+      const completedIds = new Set(Game.state.completedQuests || []);
+      const questLines = (Game.questDefs || []).filter((def) => ghostQuestIds.includes(def.id)).map((def) => {
+        const act = activeQuests.find((q) => q.id === def.id);
+        if (completedIds.has(def.id)) return `<li class="text-green-500/80">✔ ${def.title} (Abgeschlossen)</li>`;
+        if (act) return `<li class="text-purple-200 font-bold">▶ ${def.title}: ${act.progress || 0}/${def.amount || 1}</li>`;
+        return `<li class="text-gray-400">○ ${def.title} (Ab Lvl ${def.minLvl || 5})</li>`;
+      }).join("");
+      const header = document.createElement("div");
+      header.className = "pip-header text-left border-purple-500/70";
+      header.innerHTML = `
+            <div class="flex justify-between items-start gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <img src="assets/ghost-town.jpg" alt="Geisterstadt" class="w-16 h-16 object-cover border border-purple-500/70 rounded shrink-0" style="mix-blend-mode: screen;">
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-mono text-purple-300 tracking-widest uppercase">VERSTRAHLTE SPERRZONE // LVL 6–10</div>
+                        <h1 class="pip-title text-purple-300 leading-none">GEISTERSTADT</h1>
+                        <div class="text-green-400/85 text-xs italic mt-1 font-mono">"Grüner Nebel kriecht durch verfallene Banken. Leuchtende Ghule und Mutanten patrouillieren."</div>
+                    </div>
+                </div>
+                <div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0 border-purple-600/70">
+                    <span class="text-[10px] text-purple-300 font-bold tracking-widest">STRAHLUNG</span>
+                    <span class="text-xl text-red-400 font-bold font-vt323 tracking-wider leading-none">${Math.floor(Game.state.rads || 0)} RAD</span>
+                </div>
+            </div>
+            <details id="ghost-briefing-panel" class="mt-2 border border-purple-600/60 bg-[#0d0414] rounded px-3 py-2 text-left" open>
+                <summary class="cursor-pointer select-none flex items-center justify-between text-xs font-mono uppercase tracking-wider text-purple-300 font-bold">
+                    <span>☢ GEISTERSTADT-LAGEBERICHT &amp; MISSIONEN</span>
+                    <span class="text-[10px] text-purple-400">[AUF-/ZUKLAPPEN]</span>
+                </summary>
+                <div class="mt-2 pt-2 border-t border-purple-800/50 text-xs font-mono space-y-1.5 text-green-200/90">
+                    <div><span class="text-yellow-300 font-bold">★ GEFAHREN &amp; MONSTER:</span> Leuchtende Nebel-Ghule, Verstrahlte Geister-Zentauren, Nebel-Supermutanten, Phantom-Nachtpirscher &amp; Katakomben-Schlinger.</div>
+                    <div><span class="text-purple-300 font-bold">★ GEISTERSTADT-MISSIONEN:</span>
+                        <ul class="list-none pl-1 mt-0.5 space-y-0.5">${questLines}</ul>
+                    </div>
+                </div>
+            </details>
+        `;
+      wrapper.appendChild(header);
+      const grid = document.createElement("div");
+      grid.className = "flex-1 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-2 gap-3 content-start pr-1 min-h-0 mt-2";
+      const makeGhostCard = (conf) => {
+        const card = document.createElement("div");
+        card.setAttribute("role", "button");
+        card.tabIndex = 0;
+        card.className = `pip-card cursor-pointer relative overflow-hidden group p-4 flex items-center gap-4 text-left min-h-[104px] border-purple-700/70 hover:border-purple-400 ${conf.full ? "md:col-span-2" : ""}`;
+        card.onclick = conf.onClick;
+        card.onkeydown = (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            conf.onClick();
+          }
+        };
+        card.innerHTML = `
+                <div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>
+                <div class="flex flex-col z-10 relative min-w-0 pr-6">
+                    <span class="text-2xl font-bold text-purple-300 group-hover:text-[#39ff14] tracking-wider font-vt323 uppercase transition-colors">${conf.label}</span>
+                    <span class="text-xs text-green-400/85 font-mono uppercase tracking-widest mt-1">${conf.sub}</span>
+                </div>
+                <div class="absolute right-4 text-2xl text-purple-500 group-hover:text-[#39ff14] group-hover:translate-x-1 transition-all">▶</div>
+            `;
+        return card;
+      };
+      grid.appendChild(makeGhostCard({
+        full: true,
+        icon: "☢️",
+        label: "NEBEL-PATROUILLE JAGEN",
+        sub: "Mutanten & Leuchtende Ghule im Ruinennebel stellen (+Nukleares Material & XP)",
+        onClick: () => {
+          if (Game.startGhostCityPatrol) Game.startGhostCityPatrol();
+        }
+      }));
+      grid.appendChild(makeGhostCard({
+        icon: "👹",
+        label: "LEUCHTENDES REAKTOR-HERZ",
+        sub: bossDone ? "Aufseher für diese Stufe besiegt" : "Bosskampf: Der Leuchtende Aufseher (+180 KK, Fusionskern & +350 XP)",
+        onClick: () => {
+          if (Game.startGhostCityBoss) Game.startGhostCityBoss();
+        }
+      }));
+      grid.appendChild(makeGhostCard({
+        icon: "💻",
+        label: "STIMMEN-TERMINAL HACKEN",
+        sub: termDone ? "Relais für diese Stufe entschlüsselt" : "Hacking-Minispiel: +95 KK, +120 XP, Schaltkreise & Stealth Boy",
+        onClick: () => {
+          if (Game.runGhostCityTerminal) Game.runGhostCityTerminal();
+        }
+      }));
+      grid.appendChild(makeGhostCard({
+        icon: "🔓",
+        label: "VERGESSENE SCHLIESSFÄCHER",
+        sub: lockDone ? "Schließfächer für diese Stufe geplündert" : "Schlossknacken: +60 KK, RadAway, Nukleares Material & Munition",
+        onClick: () => {
+          if (Game.lootGhostCityLocker) Game.lootGhostCityLocker();
+        }
+      }));
+      grid.appendChild(makeGhostCard({
+        icon: "🧪",
+        label: "RAD-NOTVERSORGUNG",
+        sub: "Schnell-Menü öffnen (RadAway / Stimpacks im Inventar nutzen)",
+        onClick: () => {
+          if (UI.switchView) UI.switchView("inventory");
+        }
+      }));
+      wrapper.appendChild(grid);
+      const footerBtn = document.createElement("button");
+      footerBtn.type = "button";
+      footerBtn.className = "action-button w-full mt-3 shrink-0 border-purple-500 text-purple-300";
+      footerBtn.textContent = "RUINENZENTRUM VERLASSEN";
+      footerBtn.onclick = () => {
+        if (Game.leaveGhostCity) Game.leaveGhostCity();
+        else Game.leaveCity();
+      };
       wrapper.appendChild(footerBtn);
       view.appendChild(wrapper);
     },
@@ -37790,17 +38588,66 @@
       };
       const residents = npcsByCity[cid] || npcsByCity.rusty_springs;
       if (!Game.state._townGifts) Game.state._townGifts = {};
+      const repPts = window.CityReputation ? window.CityReputation.get(Game.state, cid) : 0;
+      const repRank = window.CityReputation ? window.CityReputation.getRank(Game.state, cid) : { label: "FREMDER", color: "text-green-500", shopFactor: 1 };
+      const honorClaimed = !!(Game.state._cityHonorClaimed && Game.state._cityHonorClaimed[cid]);
+      const repPct = Math.min(100, Math.floor(repPts / 100 * 100));
+      const shopDisc = Math.round((1 - (repRank.shopFactor || 1)) * 100);
       view.innerHTML = "";
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
       wrapper.innerHTML = `
             <div class="pip-header">
                 <h2 class="pip-title">STADTPLATZ & BEWOHNER</h2>
-                <div class="text-xs text-cyan-300 font-mono uppercase tracking-widest">Gespräche • Ortskoordinaten • Kleine Gefallen</div>
+                <div class="text-xs text-cyan-300 font-mono uppercase tracking-widest">Gespräche • Siedlungs-Ruf • Ortskoordinaten</div>
             </div>
         `;
       const list = document.createElement("div");
       list.className = "flex-1 overflow-y-auto custom-scroll space-y-3 pr-1 min-h-0";
+      const repBox = document.createElement("div");
+      repBox.className = "border-2 border-cyan-700 bg-[#021010] p-3 space-y-2";
+      repBox.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">SIEDLUNGS-ANSEHEN</div>
+                    <div class="text-xl font-vt323 ${repRank.color} font-bold leading-none">${repRank.label} · ${repPts} / 100 RUF</div>
+                </div>
+                <div class="text-[11px] font-mono text-yellow-300">
+                    ${shopDisc > 0 ? `✓ -${shopDisc}% Shop-Rabatt` : "Ab 25 Ruf: Shop-Rabatt"}
+                    ${repRank.freeTravel ? " · ✓ Gratis-Karawane" : ""}
+                </div>
+            </div>
+            <div class="w-full h-2 bg-black border border-cyan-900 overflow-hidden">
+                <div class="h-full bg-cyan-400 transition-all" style="width:${repPct}%"></div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" id="btn-town-donate" class="action-button text-xs px-3 py-1.5 border-yellow-400 text-yellow-300" ${(Game.state.caps || 0) < 20 ? "disabled" : ""}>
+                    🤝 VORRÄTE SPENDEN (20 KK → +12 RUF)
+                </button>
+                ${repPts >= 100 ? `<button type="button" id="btn-town-honor" class="action-button text-xs px-3 py-1.5 border-[#39ff14] text-[#39ff14] font-bold" ${honorClaimed ? "disabled" : ""}>${honorClaimed ? "✓ EHREN-TRUHE ABGEHOLT" : "🏆 EHRENBÜRGER-TRUHE ÖFFNEN"}</button>` : ""}
+            </div>
+        `;
+      const donateBtn = repBox.querySelector("#btn-town-donate");
+      if (donateBtn) {
+        donateBtn.onclick = () => {
+          if ((Game.state.caps || 0) < 20) return;
+          Game.state.caps -= 20;
+          if (window.CityReputation) window.CityReputation.add(Game.state, cid, 12, "Vorrats-Spende");
+          if (typeof Game.saveGame === "function") Game.saveGame();
+          UI.renderTownSquare(cid);
+          if (typeof UI.update === "function") UI.update();
+        };
+      }
+      const honorBtn = repBox.querySelector("#btn-town-honor");
+      if (honorBtn) {
+        honorBtn.onclick = () => {
+          if (window.CityReputation && window.CityReputation.claimHonorGift(Game.state, cid)) {
+            UI.renderTownSquare(cid);
+            if (typeof UI.update === "function") UI.update();
+          }
+        };
+      }
+      list.appendChild(repBox);
       residents.forEach((npc) => {
         const giftKey = `${cid}:${npc.id}`;
         const claimed = !!Game.state._townGifts[giftKey];
@@ -37877,7 +38724,9 @@
       cities.forEach((c) => {
         const here = c.id === cid;
         const known = here || isDiscovered(c.poi, c.loc);
-        const canAfford = (Game.state.caps || 0) >= 25;
+        const free = window.CityReputation && typeof window.CityReputation.isFreeTravel === "function" ? window.CityReputation.isFreeTravel(Game.state, c.id) : false;
+        const cost = free ? 0 : 25;
+        const canAfford = (Game.state.caps || 0) >= cost;
         const card = document.createElement("div");
         card.className = `border-2 p-3 flex items-center justify-between gap-3 ${here ? "border-cyan-400 bg-cyan-950/20" : known ? "border-green-600 bg-[#020d02]" : "border-green-900/50 bg-[#010601] opacity-65"}`;
         card.innerHTML = `
@@ -37890,7 +38739,7 @@
                     </div>
                 </div>
                 <button type="button" class="action-button text-xs px-3 py-2 font-bold shrink-0" ${here || !known || !canAfford ? "disabled" : ""}>
-                    ${here ? "HIER" : known ? "REISEN (25 KK)" : "UNBEKANNT"}
+                    ${here ? "HIER" : known ? free ? "REISEN (GRATIS ★)" : "REISEN (25 KK)" : "UNBEKANNT"}
                 </button>
             `;
         const btn = card.querySelector("button");
@@ -37908,6 +38757,93 @@
       backBtn.textContent = "ZURÜCK";
       backBtn.onclick = () => UI.renderCity(cid);
       wrapper.appendChild(backBtn);
+      view.appendChild(wrapper);
+    },
+    renderCitadelArena: function(round = 1, playerScore = 0, foeScore = 0, lastNote = "Wähle deine Kampfhaltung für Runde 1!") {
+      const view = document.getElementById("view-container");
+      if (!view || !Game.state) return;
+      Game.state.view = "citadel_arena";
+      if (Game.state._citadelArenaLvl === Game.state.lvl && round === 1 && playerScore === 0 && foeScore === 0) {
+        if (UI.log) UI.log("Das Sparring-Turnier der Zitadelle ist erst ab der nächsten Stufe wieder frei.", "text-yellow-300");
+        UI.renderCity("steel_citadel");
+        return;
+      }
+      const done = round > 3 || playerScore >= 2 || foeScore >= 2;
+      const won = playerScore > foeScore;
+      if (done && Game.state._citadelArenaLvl !== Game.state.lvl) {
+        Game.state._citadelArenaLvl = Game.state.lvl;
+        if (won) {
+          Game.state.caps = (Game.state.caps || 0) + 65;
+          if (typeof Game.gainExp === "function") Game.gainExp(45);
+          if (window.CityReputation) window.CityReputation.add(Game.state, "steel_citadel", 15, "Arena-Sieg");
+          if (UI.log) UI.log("⚔️ Sieg im Stählernen Ring! (+65 KK, +45 XP, +15 Ruf)", "text-yellow-300 font-bold");
+        } else {
+          if (typeof Game.gainExp === "function") Game.gainExp(15);
+          if (window.CityReputation) window.CityReputation.add(Game.state, "steel_citadel", 5, "Arena-Teilnahme");
+          if (UI.log) UI.log("⚔️ Knappes Sparring im Stählernen Ring (+15 XP, +5 Ruf).", "text-cyan-300");
+        }
+        if (typeof Game.saveGame === "function") Game.saveGame();
+        if (typeof UI.update === "function") UI.update();
+      }
+      view.innerHTML = "";
+      const wrapper = document.createElement("div");
+      wrapper.className = "pip-window relative";
+      wrapper.innerHTML = `
+            <div class="pip-header">
+                <h2 class="pip-title">STÄHLERNER RING</h2>
+                <div class="text-xs text-yellow-300 font-mono uppercase tracking-widest">Zitadellen-Sparring • Best of 3 (Kein TP-Risiko)</div>
+            </div>
+            <div class="flex-1 flex flex-col items-center justify-center gap-4 text-center p-2">
+                <div class="border-2 border-yellow-500/70 bg-[#020d02] p-4 w-full max-w-md space-y-2">
+                    <div class="text-xs font-mono text-cyan-300 tracking-widest">${done ? "TURNIER ENDE" : `RUNDE ${round} / 3`}</div>
+                    <div class="text-3xl font-vt323 text-[#39ff14] font-bold">DU ${playerScore} : ${foeScore} PALADIN-INITIAND</div>
+                    <div class="text-sm text-green-200/90 italic border-t border-green-900 pt-2">${lastNote}</div>
+                </div>
+                ${done ? `
+                    <div class="text-lg font-vt323 ${won ? "text-yellow-300" : "text-cyan-300"} font-bold">
+                        ${won ? "🏆 SIEGER-PRÄMIE: +65 KK, +45 XP & +15 ZITADELLEN-RUF!" : "🛡 GUTE ÜBUNG: +15 XP & +5 ZITADELLEN-RUF!"}
+                    </div>
+                ` : `
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full max-w-md">
+                        <button type="button" data-move="heavy" class="action-button py-3 border-red-500 text-red-300 font-bold">💥 WUCHT<br><small class="text-[10px] font-normal">schlägt Konter</small></button>
+                        <button type="button" data-move="feint" class="action-button py-3 border-cyan-500 text-cyan-300 font-bold">⚡ FINTE<br><small class="text-[10px] font-normal">schlägt Wucht</small></button>
+                        <button type="button" data-move="guard" class="action-button py-3 border-yellow-500 text-yellow-300 font-bold">🛡️ KONTER<br><small class="text-[10px] font-normal">schlägt Finte</small></button>
+                    </div>
+                `}
+            </div>
+            <button type="button" id="btn-arena-back" class="action-button w-full mt-3 shrink-0">ZURÜCK ZUR ZITADELLE</button>
+        `;
+      if (!done) {
+        const beats = { heavy: "guard", feint: "heavy", guard: "feint" };
+        const labels = { heavy: "Wuchtstoß", feint: "Finte", guard: "Schildkonter" };
+        const moves = ["heavy", "feint", "guard"];
+        wrapper.querySelectorAll("[data-move]").forEach((btn) => {
+          btn.onclick = () => {
+            const pMove = btn.getAttribute("data-move");
+            const fMove = moves[Math.floor(Math.random() * moves.length)];
+            let ps = playerScore, fs = foeScore, msg = "";
+            if (pMove === fMove) {
+              const str = typeof Game.getStat === "function" ? Game.getStat("STR") : 5;
+              const agi = typeof Game.getStat === "function" ? Game.getStat("AGI") : 5;
+              if (str + agi >= 11) {
+                ps++;
+                msg = `Gleichstand bei ${labels[pMove]} – deine Technik setzt sich knapp durch! (+1 Punkt)`;
+              } else {
+                fs++;
+                msg = `Gleichstand bei ${labels[pMove]} – der Initiand drängt dich zurück!`;
+              }
+            } else if (beats[pMove] === fMove) {
+              ps++;
+              msg = `Volltreffer! Dein ${labels[pMove]} durchbricht ${labels[fMove]}! (+1 Punkt)`;
+            } else {
+              fs++;
+              msg = `Abfangen! Gegner kontert deinen ${labels[pMove]} mit ${labels[fMove]}.`;
+            }
+            UI.renderCitadelArena(round + 1, ps, fs, msg);
+          };
+        });
+      }
+      wrapper.querySelector("#btn-arena-back").onclick = () => UI.renderCity("steel_citadel");
       view.appendChild(wrapper);
     },
     // ==========================================
@@ -38189,7 +39125,10 @@
       const isFull = usedSlots >= maxSlots;
       const invColor = isFull ? "text-red-400 animate-pulse" : "text-[#39ff14]";
       const bountiesDone = Number(Game.state.bounties && Game.state.bounties.completed || 0);
-      const repDiscPct = bountiesDone >= 15 ? 15 : bountiesDone >= 5 ? 10 : 0;
+      const bountyPct = bountiesDone >= 15 ? 15 : bountiesDone >= 5 ? 10 : 0;
+      const cityFactor = window.CityReputation && typeof window.CityReputation.getShopFactor === "function" ? window.CityReputation.getShopFactor(Game.state, Game.state.currentCityId) : 1;
+      const cityPct = Math.round((1 - cityFactor) * 100);
+      const repDiscPct = Math.max(bountyPct, cityPct);
       const shopTitle = Game.state.currentCityId === "new_arroyo" ? "BOTANIK-BASAR" : Game.state.currentCityId === "steel_citadel" ? "ZITADELLEN-WAFFENKAMMER" : "HANDELSPOSTEN";
       const header = document.createElement("div");
       header.className = "pip-header text-left";
@@ -40081,6 +41020,14 @@
         Game.state.view = name5;
         return;
       }
+      if (name5 === "ghost_city") {
+        if (typeof this.renderGhostCity === "function") this.renderGhostCity();
+        Game.state.view = "ghost_city";
+        this.toggleControls(false);
+        this.updateButtonStates(name5);
+        this.update();
+        return;
+      }
       const path = `templates/${name5}.html?v=${ver}`;
       try {
         const res = await fetch(path);
@@ -40305,7 +41252,11 @@
       const stimCnt = countOf(stimId);
       const radCnt = countOf("radaway");
       const radioOn = typeof window !== "undefined" && window.PipAudio && typeof window.PipAudio.isRadioOn === "function" ? window.PipAudio.isRadioOn() : false;
+      const sectorDanger = Game.state.sectorDanger || (typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" && Game.state.sector ? WorldGen.getSectorDanger(Game.state.sector.x, Game.state.sector.y) : { shortLabel: "LVL 1-2", label: "NIEDRIG (LVL 1–2)", color: "#39ff14", textClass: "text-[#39ff14]" });
       bar.innerHTML = `
+            <span class="px-2 py-1 text-xs font-mono font-bold border bg-black/90 ${sectorDanger.textClass || "text-[#39ff14]"}" style="border-color:${sectorDanger.color || "#39ff14"};" title="Gegner-Level in diesem Sektor: ${sectorDanger.label || sectorDanger.shortLabel}">
+                ☠ ${sectorDanger.shortLabel || "LVL 1-2"}
+            </span>
             <button type="button" data-quickbar-item="${stimId}" ${stimCnt > 0 ? "" : "disabled"}
                 onclick="UI.quickUseItem('${stimId}')"
                 class="px-2 py-1 text-xs font-mono font-bold border bg-black/85 transition-colors ${stimCnt > 0 ? "border-green-500 text-[#39ff14] hover:bg-green-950/80" : "border-green-900/50 text-green-800 opacity-50 cursor-not-allowed"}">
@@ -40925,7 +41876,8 @@
       root.insertBefore(fxBg, root.firstChild);
       const bossTag = enemy.isBoss ? '<span class="mr-2 px-1.5 py-0.5 text-xs bg-red-900/80 border border-red-500 text-red-200 rounded">☠️ BOSS</span>' : "";
       const legendTag = enemy.isLegendary ? '<span class="ml-2 text-yellow-400">★</span>' : "";
-      nameEl.innerHTML = `${bossTag}<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isBoss ? "text-red-300" : enemy.isLegendary ? "text-yellow-300" : "text-green-300"} font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}${legendTag}</span>`;
+      const lvlTag = enemy.level ? `<span class="ml-2 px-1.5 py-0.5 text-xs md:text-sm border border-green-600/70 bg-black/70 text-green-300 rounded">LVL ${enemy.level}</span>` : "";
+      nameEl.innerHTML = `${bossTag}<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isBoss ? "text-red-300" : enemy.isLegendary ? "text-yellow-300" : "text-green-300"} font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}${legendTag}</span>${lvlTag}`;
       nameEl.className = "text-xl md:text-3xl font-bold flex items-center justify-center w-full border-b-2 border-green-500 pb-2 pt-2 mb-2 z-[10] relative text-shadow-md";
       const monsterImgPath = this.monsterArtworkPath(enemy);
       root.querySelectorAll(".vats-monster-frame, #vats-weapon-mods-bar, #vats-debuffs-bar").forEach((e) => e.remove());
@@ -43370,6 +44322,9 @@
           this._radioStep++;
         }, 680);
         this.play("open");
+        if (typeof window !== "undefined" && window.WastelandRadio && typeof Game !== "undefined" && Game.state) {
+          window.WastelandRadio.broadcast(Game.state, true);
+        }
         return true;
       }
     };

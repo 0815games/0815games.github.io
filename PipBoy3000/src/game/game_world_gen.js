@@ -150,6 +150,42 @@ const WorldGen = window.WorldGen = {
         return 'wasteland';
     },
 
+    getSectorDanger: function(sx, sy) {
+        const vx = this.locations && this.locations.vault ? Number(this.locations.vault.x) : 4;
+        const vy = this.locations && this.locations.vault ? Number(this.locations.vault.y) : 4;
+        const dist = Math.abs((Number(sx) || 0) - vx) + Math.abs((Number(sy) || 0) - vy);
+
+        if (this.locations) {
+            if (this.locations.ghostTown && sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) {
+                return { minLvl: 6, maxLvl: 10, tier: 'EXTREM', shortLabel: 'LVL 6-10', label: 'EXTREM (LVL 6–10)', color: '#ef4444', textClass: 'text-red-400' };
+            }
+            if ((this.locations.vault && sx === this.locations.vault.x && sy === this.locations.vault.y) ||
+                (this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y) ||
+                (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y)) {
+                return { minLvl: 1, maxLvl: 2, tier: 'SICHER', shortLabel: 'LVL 1-2', label: 'SICHER (LVL 1–2)', color: '#39ff14', textClass: 'text-[#39ff14]' };
+            }
+            if (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) {
+                return { minLvl: 1, maxLvl: 3, tier: 'SICHER', shortLabel: 'LVL 1-3', label: 'BEFESTIGT (LVL 1–3)', color: '#39ff14', textClass: 'text-[#39ff14]' };
+            }
+        }
+
+        const biome = this.getSectorBiome(sx, sy);
+        let score = dist;
+        if (biome === 'desert') score += 2;
+        else if (biome === 'swamp' || biome === 'mountain' || biome === 'city' || biome === 'jungle') score += 1;
+
+        if (score <= 2) {
+            return { minLvl: 1, maxLvl: 2, tier: 'NIEDRIG', shortLabel: 'LVL 1-2', label: 'NIEDRIG (LVL 1–2)', color: '#39ff14', textClass: 'text-[#39ff14]' };
+        }
+        if (score <= 4) {
+            return { minLvl: 2, maxLvl: 4, tier: 'MITTEL', shortLabel: 'LVL 2-4', label: 'MITTEL (LVL 2–4)', color: '#facc15', textClass: 'text-yellow-300' };
+        }
+        if (score <= 6) {
+            return { minLvl: 4, maxLvl: 6, tier: 'HOCH', shortLabel: 'LVL 4-6', label: 'HOCH (LVL 4–6)', color: '#fb923c', textClass: 'text-orange-400' };
+        }
+        return { minLvl: 6, maxLvl: 10, tier: 'EXTREM', shortLabel: 'LVL 6-10', label: 'EXTREM (LVL 6–10)', color: '#ef4444', textClass: 'text-red-400' };
+    },
+
     createSector: function(width, height, sx, sy) {
         let map = Array(height).fill().map(() => Array(width).fill('.'));
         const worldSeed = this._seed;
@@ -425,16 +461,26 @@ const WorldGen = window.WorldGen = {
     },
 
     placeGhostTown: function(map, w, h) {
-        this.clearArea(map, 25, 25, 18);
-        for(let i=10; i<40; i++) { map[25][i] = '='; map[i][25] = '='; }
+        this.clearArea(map, 25, 25, 19);
+        for(let i=9; i<41; i++) { map[25][i] = '='; map[i][25] = '='; }
         const blocks = [{x: 12, y: 12}, {x: 30, y: 12}, {x: 12, y: 30}, {x: 30, y: 30}];
-        blocks.forEach(b => {
+        blocks.forEach((b, idx) => {
             this.placeHouseRuin(map, b.x, b.y);
             if(this.rand() < 0.7) this.placeHouseRuin(map, b.x+5, b.y);
             if(this.rand() < 0.7) this.placeHouseRuin(map, b.x, b.y+5);
+            // Begehbare Vorrats-Truhen & Strahlungs-Hotspots in den Ruinenbezirken
+            const cx = Math.min(w - 2, b.x + 2);
+            const cy = Math.min(h - 2, b.y + 2);
+            map[cy][cx] = 'X';
+            const rx = idx % 2 === 0 ? cx + 4 : cx - 4;
+            const ry = idx < 2 ? cy + 4 : cy - 4;
+            if (rx > 1 && rx < w - 1 && ry > 1 && ry < h - 1 && map[ry][rx] !== '=') {
+                map[ry][rx] = 'r';
+            }
         });
-        
-        // Verschiebt die Ghost Town nach oben (auf Y: 21 statt 25)
+        // Gepflasterter Zugang zum zentralen Geisterstadt-Hub (Y: 21, X: 25)
+        for (let y = 21; y <= 25; y++) map[y][25] = '=';
+        map[21][24] = '.'; map[21][26] = '.'; map[20][25] = '.';
         map[21][25] = 'G'; 
     },
 

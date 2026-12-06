@@ -245,6 +245,13 @@ Object.assign(Game, {
             window.WorldWeather.tickStep(this.state);
         }
         if (typeof this.tickLivingWorld === 'function') this.tickLivingWorld();
+        if (window.WastelandRadio) {
+            window.WastelandRadio.checkCachePickup(this.state);
+            if (window.PipAudio && typeof window.PipAudio.isRadioOn === 'function' && window.PipAudio.isRadioOn()) {
+                window.WastelandRadio.broadcast(this.state, false);
+            }
+            window.WastelandRadio.triggerCompanionChatter(this.state, 'walk');
+        }
 
         if(typeof Network!=='undefined') Network.sendHeartbeat();
 
@@ -261,12 +268,8 @@ Object.assign(Game, {
         if(t==='O') { this.enterCity('new_arroyo'); return; }
         if(t==='Z') { this.enterCity('steel_citadel'); return; }
         if(t==='G') {
-            if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', 'ghostTown', 1);
-            if(typeof UI !== 'undefined' && UI.log && !this._ghostLogged) {
-                this._ghostLogged = true;
-                UI.log("Geisterstadt erreicht... Das Funksignal bricht im Nebel ab.", "text-purple-400 font-bold");
-                if(typeof UI.showGhostTownBanner === 'function') UI.showGhostTownBanner();
-            }
+            this.enterGhostCity();
+            return;
         }
         if(t==='S'||t==='H'||t==='A'||t==='R'||t==='K') { this.tryEnterDungeon(t==='S'?'market':(t==='H'?'cave':(t==='A'?'military':(t==='R'?'raider':'tower')))); return; }
         if(t==='N') {
@@ -312,8 +315,18 @@ Object.assign(Game, {
         this.saveGame();
         
         if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', `${sx},${sy}`, 1);
+        const danger = (typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function')
+            ? WorldGen.getSectorDanger(sx, sy)
+            : null;
         if(typeof UI !== 'undefined') {
-            UI.log(`Sektor: ${sx},${sy}`, "text-blue-400");
+            if (danger) {
+                UI.log(`Sektor [${sx},${sy}] · Gefahr: ${danger.label}`, danger.textClass || 'text-blue-400');
+                if ((this.state.lvl || 1) < danger.minLvl) {
+                    UI.log(`⚠ ACHTUNG: Starke Gegner (LVL ${danger.minLvl}–${danger.maxLvl}) in diesem Gebiet!`, 'text-red-400 font-bold');
+                }
+            } else {
+                UI.log(`Sektor: ${sx},${sy}`, "text-blue-400");
+            }
             if(typeof UI.update === 'function') UI.update();
             else if(typeof Navigation !== 'undefined' && Navigation.aktualisiere) Navigation.aktualisiere();
         } else if (typeof Navigation !== 'undefined' && Navigation.aktualisiere) {
@@ -379,6 +392,9 @@ Object.assign(Game, {
             else if (WorldGen.locations.citadel && WorldGen.locations.citadel.x === sx && WorldGen.locations.citadel.y === sy) zn = "Stahl-Zitadelle";
         }
         this.state.zone = `${zn} (${sx},${sy})`; 
+        this.state.sectorDanger = (typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function')
+            ? WorldGen.getSectorDanger(sx, sy)
+            : { minLvl: 1, maxLvl: 2, tier: 'NIEDRIG', shortLabel: 'LVL 1-2', label: 'NIEDRIG (LVL 1–2)', color: '#39ff14', textClass: 'text-[#39ff14]' };
         
         this.ensureWalkableSpawn(); 
 
@@ -404,6 +420,14 @@ Object.assign(Game, {
         this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
         const visitTarget = cid === 'rusty_springs' ? 'city' : cid;
         if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', visitTarget, 1);
+        if (!this.state._firstCityRep || typeof this.state._firstCityRep !== 'object') this.state._firstCityRep = {};
+        if (!this.state._firstCityRep[cid]) {
+            this.state._firstCityRep[cid] = true;
+            if (window.CityReputation && typeof window.CityReputation.add === 'function') {
+                window.CityReputation.add(this.state, cid, 10, 'Erstbesuch');
+            }
+        }
+        if (window.WastelandRadio) window.WastelandRadio.triggerCompanionChatter(this.state, 'city', cid);
         if (typeof UI !== 'undefined' && typeof UI.enterCityCinematic === 'function') {
             UI.enterCityCinematic(() => {
                 this.state.view = 'city';
@@ -414,6 +438,106 @@ Object.assign(Game, {
             this.state.view = 'city';
             this.saveGame();
             if(typeof UI !== 'undefined') UI.switchView('city').then(() => { if(UI.renderCity) UI.renderCity(cid); });
+        }
+    },
+
+    enterGhostCity: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state) return;
+        this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
+        if (typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', 'ghostTown', 1);
+        if (typeof UI !== 'undefined' && UI.log && !this._ghostLogged) {
+            this._ghostLogged = true;
+            UI.log("Geisterstadt erreicht... Radioaktiver Nebel & Mutanten durchstreifen die Ruinen.", "text-purple-400 font-bold");
+        }
+        this.state.view = 'ghost_city';
+        this.saveGame();
+        if (typeof UI !== 'undefined' && typeof UI.switchView === 'function') {
+            UI.switchView('ghost_city');
+        }
+    },
+
+    leaveGhostCity: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state) return;
+        this.state.view = 'map';
+        if (this.state.savedPosition) {
+            this.state.player.x = this.state.savedPosition.x;
+            this.state.player.y = this.state.savedPosition.y;
+            this.state.savedPosition = null;
+        }
+        this.saveGame();
+        if (typeof UI !== 'undefined' && typeof UI.switchView === 'function') {
+            UI.switchView('map');
+        }
+    },
+
+    runGhostCityTerminal: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state) return;
+        if (this.state._ghostTerminalLvl === this.state.lvl) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log('Das Relais-Terminal wurde für diese Stufe bereits entschlüsselt.', 'text-purple-300');
+            return;
+        }
+        const onWin = () => {
+            this.state._ghostTerminalLvl = this.state.lvl;
+            this.state.caps = (this.state.caps || 0) + 95;
+            if (typeof this.gainExp === 'function') this.gainExp(120);
+            if (typeof this.safeGiveItem === 'function') {
+                this.safeGiveItem('circuit', 2);
+                if (!this.state._ghostTerminalFirst) {
+                    this.state._ghostTerminalFirst = true;
+                    this.safeGiveItem('stealth_boy', 1);
+                }
+            }
+            if (typeof this.updateQuestProgress === 'function') this.updateQuestProgress('ghost_action', 'terminal', 1);
+            this.saveGame();
+            if (typeof UI !== 'undefined') {
+                if (UI.log) UI.log('💻 Stimmen-Terminal gehackt! +95 KK, +120 XP, +2× Schaltkreis!', 'text-purple-300 font-bold');
+                if (typeof UI.switchView === 'function') UI.switchView('ghost_city');
+            }
+        };
+        const onFail = () => {
+            if (typeof UI !== 'undefined') {
+                if (UI.log) UI.log('⚡ Terminal-Sperre ausgelöst! Versuche es erneut.', 'text-red-400');
+                if (typeof UI.switchView === 'function') UI.switchView('ghost_city');
+            }
+        };
+        if (typeof UI !== 'undefined' && typeof UI.startMinigame === 'function') {
+            UI.startMinigame('hacking', onWin, onFail, 5);
+        } else {
+            onWin();
+        }
+    },
+
+    lootGhostCityLocker: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state) return;
+        if (this.state._ghostLockerLvl === this.state.lvl) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log('Die Schließfächer in diesem Block wurden für diese Stufe bereits geplündert.', 'text-purple-300');
+            return;
+        }
+        const onWin = () => {
+            this.state._ghostLockerLvl = this.state.lvl;
+            this.state.caps = (this.state.caps || 0) + 60;
+            if (typeof this.gainExp === 'function') this.gainExp(80);
+            if (typeof this.safeGiveItem === 'function') {
+                this.safeGiveItem('radaway', 1);
+                this.safeGiveItem('nuclear_mat', 1);
+                this.safeGiveItem('ammo_10mm', 12);
+            }
+            this.saveGame();
+            if (typeof UI !== 'undefined') {
+                if (UI.log) UI.log('🔓 Geisterstadt-Schließfach geknackt! +60 KK, +1× RadAway, +1× Nukleares Material, +12× 10mm!', 'text-[#39ff14] font-bold');
+                if (typeof UI.switchView === 'function') UI.switchView('ghost_city');
+            }
+        };
+        const onFail = () => {
+            if (typeof UI !== 'undefined') {
+                if (UI.log) UI.log('Dietrich abgebrochen! Versuche es erneut.', 'text-yellow-400');
+                if (typeof UI.switchView === 'function') UI.switchView('ghost_city');
+            }
+        };
+        if (typeof UI !== 'undefined' && typeof UI.startMinigame === 'function') {
+            UI.startMinigame('lockpicking', onWin, onFail, 5);
+        } else {
+            onWin();
         }
     },
 
@@ -438,8 +562,11 @@ Object.assign(Game, {
         const cfg = locMap[targetCityId];
         const loc = cfg && typeof WorldGen !== 'undefined' && WorldGen.locations ? WorldGen.locations[cfg.key] : null;
         if (!cfg || !loc) return false;
-        const cost = 25;
-        if ((this.state.caps || 0) < cost) {
+        const free = window.CityReputation && typeof window.CityReputation.isFreeTravel === 'function'
+            ? window.CityReputation.isFreeTravel(this.state, targetCityId)
+            : false;
+        const cost = free ? 0 : 25;
+        if (cost > 0 && (this.state.caps || 0) < cost) {
             if (typeof UI !== 'undefined' && UI.log) UI.log(`Karawanen-Passage kostet ${cost} KK!`, 'text-red-400');
             return false;
         }
