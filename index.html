@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="arcade/dashboard.css?v=7.1.0">
   <script defer src="arcade/dashboard.js?v=7.1.0"></script>
 </head>
-<body data-atlas-theme="bento">
+<body data-atlas-theme="accordion">
   <a class="skip-link" href="#atlas-board">Direkt zu den Spielen</a>
   <main class="atlas-shell">
     <header class="atlas-header">
@@ -37,9 +37,9 @@
         <span class="launcher-profile" aria-label="0815 Games Profil">08</span>
         <div class="atlas-theme-switch" role="group" aria-label="Launcher-Layout auswählen">
           <span class="theme-switch-label">LAYOUT</span>
-          <button type="button" data-atlas-theme-choice="bento" aria-label="Layout 1: Bento Grid" aria-pressed="true" title="Bento Grid">01</button>
+          <button type="button" data-atlas-theme-choice="bento" aria-label="Layout 1: Bento Grid" aria-pressed="false" title="Bento Grid">01</button>
           <button type="button" data-atlas-theme-choice="cinematic" aria-label="Layout 2: Cinematic Stage" aria-pressed="false" title="Cinematic Stage">02</button>
-          <button type="button" data-atlas-theme-choice="accordion" aria-label="Layout 3: Vertical Accordion" aria-pressed="false" title="Vertical Accordion">03</button>
+          <button type="button" data-atlas-theme-choice="accordion" aria-label="Layout 3: Vertical Accordion" aria-pressed="true" title="Vertical Accordion">03</button>
           <button type="button" data-atlas-theme-choice="editorial" aria-label="Layout 4: Editorial" aria-pressed="false" title="Editorial">04</button>
         </div>
       </div>
@@ -52,7 +52,6 @@
         <span class="world-brand brand-pipboy"><small>ROBCO INDUSTRIES</small><strong>PIP-BOY <b>3003</b></strong></span>
         <span class="world-description">Ein grünes Signal im Ödland. Zeit, deine eigene Geschichte zu schreiben.</span>
         <span class="world-meta"><span>BROWSER-SPIEL</span><i>·</i><span>SOFORT SPIELBAR</span></span>
-        <span class="world-action">SPIELEN <b aria-hidden="true">↗</b></span>
       </a>
       <a class="world-node world-towns" data-world="towns" data-accent="#a5d9d1" href="tiny-tycoon-towns/index.html" aria-label="Tiny Tycoon Towns starten">
         <span class="world-art"><img src="tiny-tycoon-towns/icons/town.png" alt="Kleinstadt mit Windmühle und Leuchtturm" width="512" height="512" loading="lazy"></span>
@@ -60,7 +59,6 @@
         <span class="world-brand brand-towns"><small>TINY TYCOON</small><strong>TOWNS</strong></span>
         <span class="world-description">Aus einem Fleckchen Land wird ein Zuhause. Bau dir deine kleine Welt.</span>
         <span class="world-meta"><span>BROWSER-SPIEL</span><i>·</i><span>SOFORT SPIELBAR</span></span>
-        <span class="world-action">SPIELEN <b aria-hidden="true">↗</b></span>
       </a>
       <a class="world-node world-iron" data-world="iron" data-accent="#f2c97e" href="IronPath/index.html" aria-label="IronPath starten">
         <span class="world-art"><img src="IronPath/assets/command-horizon.jpg" alt="Befestigte Front im Abendlicht" width="1536" height="1024" loading="lazy"></span>
@@ -68,7 +66,6 @@
         <span class="world-brand brand-iron"><small>FIELD COMMAND</small><strong>IRONPATH</strong><i>THE LAST FRONTIER</i></span>
         <span class="world-description">Verstärke die Linie, setz deine Türme und halt Welle um Welle stand.</span>
         <span class="world-meta"><span>BROWSER-SPIEL</span><i>·</i><span>SOFORT SPIELBAR</span></span>
-        <span class="world-action">SPIELEN <b aria-hidden="true">↗</b></span>
       </a>
       <a class="world-node world-crypt" data-world="crypt" data-accent="#d4a957" href="schattengruft/index.html" aria-label="Schattengruft starten">
         <span class="world-art"><img src="arcade/art/schattengruft-artwork.jpg" alt="Abenteurer vor dem leuchtenden Gruftportal" width="1536" height="1024" loading="lazy"></span>
@@ -76,21 +73,16 @@
         <span class="world-brand brand-crypt"><small>CHRONIKEN DER</small><strong>SCHATTEN<br>GRUFT</strong></span>
         <span class="world-description">Steig hinab ins Unbekannte. Was in der Dunkelheit wartet, liegt an dir.</span>
         <span class="world-meta"><span>BROWSER-SPIEL</span><i>·</i><span>SOFORT SPIELBAR</span></span>
-        <span class="world-action">SPIELEN <b aria-hidden="true">↗</b></span>
       </a>
     </nav>
 
-    <nav class="launcher-controls" aria-label="Spielauswahl und Start">
-      <button class="launcher-step" type="button" data-world-step="-1" aria-label="Vorheriges Spiel">←</button>
+    <nav class="launcher-controls" aria-label="Spiel auswählen">
       <div class="launcher-world-picker" role="group" aria-label="Spiel direkt auswählen">
         <button type="button" data-world-select="pipboy" aria-label="Pip-Boy 3003 auswählen" aria-pressed="true" title="Pip-Boy 3003"><i>01</i><span>PIP-BOY</span></button>
         <button type="button" data-world-select="towns" aria-label="Tiny Tycoon Towns auswählen" aria-pressed="false" title="Tiny Tycoon Towns"><i>02</i><span>TOWNS</span></button>
         <button type="button" data-world-select="iron" aria-label="IronPath auswählen" aria-pressed="false" title="IronPath"><i>03</i><span>IRONPATH</span></button>
         <button type="button" data-world-select="crypt" aria-label="Schattengruft auswählen" aria-pressed="false" title="Schattengruft"><i>04</i><span>GRUFT</span></button>
       </div>
-      <p class="launcher-readout" aria-live="polite"><span data-launch-index>01</span><i>/04</i><strong data-launch-name>PIP-BOY 3003</strong></p>
-      <button class="launcher-launch" type="button" data-launch-active>SPIELEN <b aria-hidden="true">↗</b></button>
-      <button class="launcher-step" type="button" data-world-step="1" aria-label="Nächstes Spiel">→</button>
     </nav>
   </main>
 
@@ -98,7 +90,7 @@
     <div class="theme-help-card">
       <p class="theme-help-kicker" data-help-kicker>GAME LIBRARY · BEDIENUNG</p>
       <h2 id="theme-help-title">Wähle dein nächstes Spiel.</h2>
-      <p class="theme-help-copy" data-help-copy>Wähle eine Kachel oder nutze die Spielauswahl. Mit „Spielen“ startest du deine Auswahl.</p>
+      <p class="theme-help-copy" data-help-copy>Wähle ein Spiel mit einem Tippen auf seine Kachel. Wenn es groß angezeigt wird, tippe ein zweites Mal auf das Artwork, um es zu starten.</p>
       <button class="theme-help-close" type="button" data-close-theme-help>VERSTANDEN <span aria-hidden="true">↗</span></button>
     </div>
   </dialog>
