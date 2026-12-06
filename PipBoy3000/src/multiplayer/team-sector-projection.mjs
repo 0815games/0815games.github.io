@@ -3,7 +3,7 @@
 // Weltaktionen; die externen Eingabe-, Aktions- und Savesperren bleiben aktiv.
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const copy=x=>JSON.parse(JSON.stringify(x));
-const pois=new Set(['V','C','G','S','H','A','R']);
+const pois=new Set(['V','C','O','Z','G','S','H','A','R','K']);
 const names={wasteland:'Ödland',forest:'Verstrahlter Wald',swamp:'Todes-Sümpfe',desert:'Die Glühende See',mountain:'Felsengebirge',city:'Zerfallene Stadt',jungle:'Überwucherter Dschungel'};
 export function captureSectorProjection(state){
  if(!obj(state)||!Array.isArray(state.visitedSectors)||state.visitedSectors.some(k=>typeof k!=='string')||

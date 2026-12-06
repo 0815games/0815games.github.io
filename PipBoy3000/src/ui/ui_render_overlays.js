@@ -1472,17 +1472,43 @@ Object.assign(UI, {
         if (layer) layer.remove();
     },
 
-    enterCityCinematic: function(onComplete) {
+    enterCityCinematic: function(onComplete, cityId = 'rusty_springs') {
         if (!Game || !Game.state || document.getElementById('city-anim-layer')) return false;
         const spielstand = Game.state;
         spielstand.inDialog = true;
         if (typeof this.stopJoystick === 'function') this.stopJoystick();
         if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('gate');
 
+        const gateMeta = {
+            rusty_springs: {
+                title: 'RUSTY SPRINGS',
+                sub: 'EST. 2077 // HANDELSPOSTEN',
+                log: 'Die rostigen Tore von Rusty Springs öffnen sich...',
+                aria: 'Das Tor von Rusty Springs öffnet sich'
+            },
+            new_arroyo: {
+                title: 'OASE NEU-ARROYO',
+                sub: 'HYDROPONIK-ZUFLUCHT // REINES WASSER',
+                log: 'Die grünen Schleusen der Oase Neu-Arroyo öffnen sich...',
+                aria: 'Die Schleuse von Oase Neu-Arroyo öffnet sich'
+            },
+            steel_citadel: {
+                title: 'STAHL-ZITADELLE',
+                sub: 'GEPANZERTE BASTION // WAFFENKAMMER',
+                log: 'Die schweren Panzertore der Stahl-Zitadelle fahren auf...',
+                aria: 'Das Panzertor der Stahl-Zitadelle öffnet sich'
+            }
+        }[cityId || 'rusty_springs'] || {
+            title: 'RUSTY SPRINGS',
+            sub: 'EST. 2077 // HANDELSPOSTEN',
+            log: 'Die rostigen Tore von Rusty Springs öffnen sich...',
+            aria: 'Das Tor von Rusty Springs öffnet sich'
+        };
+
         const animAus = typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations');
         const reduziert = animAus || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         if (reduziert) {
-            if (typeof UI !== 'undefined' && UI.log) UI.log("Die rostigen Tore von Rusty Springs öffnen sich...", "text-yellow-400 font-bold");
+            if (typeof UI !== 'undefined' && UI.log) UI.log(gateMeta.log, "text-yellow-400 font-bold");
             spielstand.inDialog = false;
             if (typeof onComplete === 'function') onComplete();
             return true;
@@ -1492,13 +1518,13 @@ Object.assign(UI, {
         animLayer.id = 'city-anim-layer';
         animLayer.className = 'city-cinematic';
         animLayer.setAttribute('role', 'dialog');
-        animLayer.setAttribute('aria-label', 'Das Tor von Rusty Springs öffnet sich');
+        animLayer.setAttribute('aria-label', gateMeta.aria);
         animLayer.innerHTML = `
             <div class="city-cinematic-street" aria-hidden="true"></div>
             <div class="city-cinematic-vignette" aria-hidden="true"></div>
             <div class="city-cinematic-door-left" aria-hidden="true"></div>
             <div class="city-cinematic-door-right" aria-hidden="true"></div>
-            <div class="city-cinematic-caption" aria-hidden="true"><span>RUSTY SPRINGS</span><small>EST. 2077 // HANDELSPOSTEN</small></div>
+            <div class="city-cinematic-caption" aria-hidden="true"><span>${gateMeta.title}</span><small>${gateMeta.sub}</small></div>
             <button type="button" class="city-cinematic-skip">ÜBERSPRINGEN</button>
         `;
 
@@ -1520,6 +1546,112 @@ Object.assign(UI, {
         }
         this._cityTimer = setTimeout(abschliessen, 5000);
         return true;
+    },
+
+    showWandererEncounter: function(tx, ty) {
+        if (!Game || !Game.state) return;
+        const overlay = this.els && this.els.dialog ? this.els.dialog : document.getElementById('dialog-overlay');
+        if (!overlay) return;
+
+        const personas = [
+            { name: 'Siedlerin Nora', role: 'BOTANIK-BOTIN', quote: '„Schön, ein freundliches Gesicht draußen im Staub zu sehen! Die Straßen zwischen den Städten sind heute besonders belebt.“' },
+            { name: 'Ödland-Sammler Ben', role: 'SCHROTT-SUCHER', quote: '„Habe gerade einen alten Konvoi geplündert – brauche Platz im Rucksack, bevor es dunkel wird.“' },
+            { name: 'Späherin Kai', role: 'KARAWANEN-SCOUT', quote: '„Halte die Augen offen nach den leuchtenden Kuppeln von Neu-Arroyo oder den Türmen der Stahl-Zitadelle!“' },
+            { name: 'Veteran Gus', role: 'REISENDER', quote: '„Früher gab es hier nur Krater. Heute rollen wieder Karawanen zwischen drei Siedlungen!“' }
+        ];
+        const seed = Math.abs((tx || 1) * 31 + (ty || 1) * 17 + ((Game.state.sector?.x || 0) * 7));
+        const npc = personas[seed % personas.length];
+        const wKey = `${Game.state.sector?.x || 0},${Game.state.sector?.y || 0}:${tx},${ty}`;
+        if (!Game.state._talkedWanderers) Game.state._talkedWanderers = {};
+        const alreadyGifted = !!Game.state._talkedWanderers[wKey];
+
+        Game.state.inDialog = true;
+        overlay.style.display = 'flex';
+
+        const box = document.createElement('div');
+        box.className = 'pip-modal-box w-full max-w-md border-2 border-cyan-400 bg-[#021010] p-5 text-green-300 shadow-2xl space-y-4';
+
+        const close = () => {
+            overlay.style.display = 'none';
+            overlay.innerHTML = '';
+            if (Game.state) Game.state.inDialog = false;
+            if (typeof UI.update === 'function') UI.update();
+        };
+
+        const tipTarget = () => {
+            const locs = (typeof WorldGen !== 'undefined' && WorldGen.locations) ? WorldGen.locations : {};
+            const candidates = [
+                locs.oasis ? { name: 'Oase Neu-Arroyo', x: locs.oasis.x, y: locs.oasis.y } : null,
+                locs.citadel ? { name: 'Stahl-Zitadelle', x: locs.citadel.x, y: locs.citadel.y } : null,
+                locs.city ? { name: 'Rusty Springs', x: locs.city.x, y: locs.city.y } : null,
+                locs.ghostTown ? { name: 'Geisterstadt', x: locs.ghostTown.x, y: locs.ghostTown.y } : null
+            ].filter(Boolean);
+            const pick = candidates[seed % Math.max(1, candidates.length)];
+            return pick ? `${pick.name} liegt in Sektor [${pick.x}, ${pick.y}].` : 'Im Zentrum des Ödlands kreuzen sich alle Karawanenrouten.';
+        };
+
+        box.innerHTML = `
+            <div class="flex items-start justify-between gap-2 border-b border-cyan-800 pb-2">
+                <div>
+                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">${npc.role}</div>
+                    <h3 class="text-2xl font-vt323 text-yellow-300 tracking-wider leading-none">${npc.name}</h3>
+                </div>
+                <span class="text-2xl">🧭</span>
+            </div>
+            <p class="text-sm italic text-green-200/90 leading-relaxed">${npc.quote}</p>
+            <div id="wanderer-feedback" class="hidden text-xs font-mono p-2 border border-green-700 bg-black/60 text-[#39ff14]"></div>
+            <div class="flex flex-col gap-2">
+                <button type="button" id="w-btn-rumor" class="action-button text-sm py-2 border-cyan-500 text-cyan-300 text-left px-3">🗺️ NACH ORTEN & GERÜCHTEN FRAGEN (+10 XP)</button>
+                <button type="button" id="w-btn-trade" class="action-button text-sm py-2 border-yellow-500 text-yellow-300 text-left px-3">💊 VORRAT TAUSCHEN: 1× STIMPACK (35 KK)</button>
+                <button type="button" id="w-btn-gift" class="action-button text-sm py-2 border-green-500 text-[#39ff14] text-left px-3" ${alreadyGifted ? 'disabled' : ''}>🎁 ${alreadyGifted ? 'BEREITS GRUSS GETAUSCHT' : 'FREUNDLICH GRÜSSEN & WEITERZIEHEN (+12 KK)'}</button>
+                <button type="button" id="w-btn-close" class="action-button text-sm py-2 border-green-800 text-green-400">VERABSCHIEDEN</button>
+            </div>
+        `;
+
+        overlay.innerHTML = '';
+        overlay.appendChild(box);
+
+        const fb = box.querySelector('#wanderer-feedback');
+        const showFb = (msg) => {
+            if (!fb) return;
+            fb.classList.remove('hidden');
+            fb.textContent = msg;
+        };
+
+        box.querySelector('#w-btn-rumor').onclick = () => {
+            if (!Game.state._talkedWanderers[wKey + '_xp']) {
+                Game.state._talkedWanderers[wKey + '_xp'] = true;
+                if (typeof Game.gainExp === 'function') Game.gainExp(10);
+            }
+            const msg = tipTarget();
+            showFb(`💡 ${msg}`);
+            if (typeof UI.log === 'function') UI.log(`${npc.name}: ${msg}`, 'text-cyan-300');
+            if (typeof Game.saveGame === 'function') Game.saveGame();
+        };
+
+        box.querySelector('#w-btn-trade').onclick = () => {
+            if ((Game.state.caps || 0) < 35) {
+                showFb('Nicht genug Kronkorken (35 KK benötigt).');
+                return;
+            }
+            Game.state.caps -= 35;
+            if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem('stimpack', 1);
+            showFb('✓ 1× Stimpack gegen 35 KK getauscht!');
+            if (typeof UI.log === 'function') UI.log(`Tausch mit ${npc.name}: +1 Stimpack (-35 KK).`, 'text-yellow-300');
+            if (typeof Game.saveGame === 'function') Game.saveGame();
+        };
+
+        box.querySelector('#w-btn-gift').onclick = (ev) => {
+            if (Game.state._talkedWanderers[wKey]) return;
+            Game.state._talkedWanderers[wKey] = true;
+            Game.state.caps = (Game.state.caps || 0) + 12;
+            ev.currentTarget.disabled = true;
+            showFb('✓ „Hier, nimm 12 KK für den Weg!“');
+            if (typeof UI.log === 'function') UI.log(`${npc.name} schenkt dir +12 KK für die Reise.`, 'text-[#39ff14]');
+            if (typeof Game.saveGame === 'function') Game.saveGame();
+        };
+
+        box.querySelector('#w-btn-close').onclick = close;
     },
 
     // ==========================================

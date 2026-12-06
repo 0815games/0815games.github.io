@@ -378,28 +378,69 @@ Object.assign(UI, {
     // ==========================================
     // === CITY HUB ===
     // ==========================================
-    renderCity: function(cityId = 'rusty_springs') {
+    renderCity: function(cityId) {
         const view = document.getElementById('view-container');
         if(!view) return;
         view.innerHTML = ''; 
         
+        const cid = cityId || (Game.state && Game.state.currentCityId) || 'rusty_springs';
         Game.state.view = 'city';
+        Game.state.currentCityId = cid;
 
         const cityData = {
             'rusty_springs': {
                 name: "RUSTY SPRINGS",
+                badge: "HANDELSZENTRUM",
                 pop: 142, sec: "HOCH", rad: "NIEDRIG",
+                traderName: "MOIRAS HANDELSPOSTEN",
+                traderSub: "Waffen • Munition • An- & Verkauf",
                 flairs: [
-                    "Die Luft riecht nach Rost und Ozon.",
-                    "Ein Generator brummt in der Ferne.",
-                    "Händler schreien ihre Preise aus.",
-                    "Der sicherste Ort im Sektor."
+                    "Die Luft riecht nach Rost, Schweiß und Ozon.",
+                    "Ein alter Generator brummt im Takt der Marktrufe.",
+                    "Karawanen-Treiber feilschen lautstark über Munition.",
+                    "Der sicherste Handelsplatz im zentralen Ödland.",
+                    "Metallplatten scheppern, als Schmiede Schrott einschmelzen."
+                ]
+            },
+            'new_arroyo': {
+                name: "OASE NEU-ARROYO",
+                badge: "HYDROPONIK-ZUFLUCHT",
+                pop: 96, sec: "MITTEL", rad: "NULL",
+                traderName: "BOTANIK-BASAR",
+                traderSub: "Medizin • Proviant • Vorräte & Tausch",
+                flairs: [
+                    "Kühler Sprühnebel steigt aus den Gewächshaus-Kuppeln.",
+                    "Plätscherndes Wasser übertönt das Heulen des Ödlandwinds.",
+                    "Grüne Farne und saubere Luft geben neue Kraft.",
+                    "Kinder lachen am Brunnen, während Händler Körbe tragen.",
+                    "Ein ruhiges Refugium voller gereinigter Quellen."
+                ]
+            },
+            'steel_citadel': {
+                name: "STAHL-ZITADELLE",
+                badge: "GEPANZERTE BASTION",
+                pop: 215, sec: "SEHR HOCH", rad: "NIEDRIG",
+                traderName: "ZITADELLEN-WAFFENKAMMER",
+                traderSub: "Rüstung • Energie-Munition • Mods & Handel",
+                flairs: [
+                    "Schwere Stiefel hallen über die Stahlstege der Bastion.",
+                    "Eine Radarschüssel surrt über dem Kommandoturm.",
+                    "Funkgeräte knistern mit Meldungen aus allen Sektoren.",
+                    "Techniker schrauben funkensprühend an alten Kampfanzügen.",
+                    "Unter den Panzertoren herrscht eiserne Ordnung."
                 ]
             }
         };
 
-        const data = cityData[cityId] || cityData['rusty_springs'];
+        const data = cityData[cid] || cityData['rusty_springs'];
         const flair = data.flairs[Math.floor(Math.random() * data.flairs.length)];
+        const hour = Math.floor((Game.state.worldTime || 480) / 60) % 24;
+        const timeMood = (hour >= 21 || hour < 5)
+            ? "🌙 Nachtwachen prüfen Laternen & Torverriegelung"
+            : (hour >= 17 ? "🌆 Abendbetrieb – Arbeiter strömen zum Stadtplatz" : "☀️ Reger Tagesbetrieb auf den Straßen");
+        const weatherType = (Game.state.weather && Game.state.weather.type) || 'clear';
+        const weatherMood = weatherType === 'radstorm' ? ' · ☢️ Schutzschilde gegen Staubsturm aktiv'
+            : (weatherType === 'rain' ? ' · 🌧️ Leichter Regen auf Blechdächern' : '');
 
         const wrapper = document.createElement('div');
         wrapper.className = "pip-window relative";
@@ -410,8 +451,10 @@ Object.assign(UI, {
         header.innerHTML = `
             <div class="flex justify-between items-start gap-3">
                 <div class="min-w-0">
+                    <div class="text-[10px] font-mono text-cyan-300 tracking-widest uppercase">${data.badge}</div>
                     <h1 class="pip-title leading-none">${data.name}</h1>
                     <div class="text-green-500 text-sm italic mt-1 font-mono">"${flair}"</div>
+                    <div class="text-[11px] font-mono text-green-300/80 mt-0.5">${timeMood}${weatherMood}</div>
                 </div>
                 <div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0">
                     <span class="text-[10px] text-green-500 font-bold tracking-widest">VERMÖGEN</span>
@@ -465,18 +508,64 @@ Object.assign(UI, {
         };
 
         grid.appendChild(createCard({
-            type: 'trader', img: "assets/town-trader.jpg", label: "HANDELSPOSTEN", sub: "Waffen • Munition • An- & Verkauf",
+            type: 'trader', img: "assets/town-trader.jpg", label: data.traderName, sub: data.traderSub,
             onClick: () => { if(UI.renderShop) UI.renderShop(); }
         }));
 
+        if (cid === 'new_arroyo') {
+            grid.appendChild(createCard({
+                type: 'spring', icon: "💧", label: "OASEN-HEILQUELLE", sub: "Gereinigtes Wasser: +35 TP & -35 RAD (10 KK)",
+                onClick: () => {
+                    if ((Game.state.caps || 0) < 10) {
+                        if (UI.log) UI.log('Die Pflege der Oasen-Filter kostet 10 KK.', 'text-red-400');
+                        return;
+                    }
+                    Game.state.caps -= 10;
+                    Game.state.hp = Math.min(Game.state.maxHp || 100, (Game.state.hp || 0) + 35);
+                    Game.state.rads = Math.max(0, (Game.state.rads || 0) - 35);
+                    if (typeof Game.saveGame === 'function') Game.saveGame();
+                    if (UI.log) UI.log('Klares Oasen-Wasser erfrischt dich (+35 TP, -35 RAD).', 'text-cyan-300 font-bold');
+                    UI.renderCity(cid);
+                    if (typeof UI.update === 'function') UI.update();
+                }
+            }));
+        } else if (cid === 'steel_citadel') {
+            const lvlTrained = Game.state._citadelTrainedLvl === Game.state.lvl;
+            grid.appendChild(createCard({
+                type: 'sim', icon: "🎯", label: "TAKTIK-SIMULATOR", sub: lvlTrained ? "Übung für diese Stufe absolviert" : "Gefechtstraining: +45 XP (20 KK)",
+                onClick: () => {
+                    if (Game.state._citadelTrainedLvl === Game.state.lvl) {
+                        if (UI.log) UI.log('Der Simulator bietet erst auf der nächsten Stufe neue Daten.', 'text-yellow-300');
+                        return;
+                    }
+                    if ((Game.state.caps || 0) < 20) {
+                        if (UI.log) UI.log('Simulator-Nutzung kostet 20 KK Energiegebühr.', 'text-red-400');
+                        return;
+                    }
+                    Game.state.caps -= 20;
+                    Game.state._citadelTrainedLvl = Game.state.lvl;
+                    if (typeof Game.gainExp === 'function') Game.gainExp(45);
+                    if (typeof Game.saveGame === 'function') Game.saveGame();
+                    if (UI.log) UI.log('Zitadellen-Simulation abgeschlossen! (+45 XP)', 'text-[#39ff14] font-bold');
+                    UI.renderCity(cid);
+                    if (typeof UI.update === 'function') UI.update();
+                }
+            }));
+        }
+
         grid.appendChild(createCard({
-            type: 'clinic', img: "assets/town-clinic.jpg", label: "KLINIK", sub: "Dr. Zimmermann",
+            type: 'clinic', img: "assets/town-clinic.jpg", label: cid === 'steel_citadel' ? "ZITADELLEN-MEDBAY" : (cid === 'new_arroyo' ? "KRÄUTER-KLINIK" : "KLINIK"), sub: "Dr. Zimmermann · Vollheilung",
             onClick: () => { if(UI.renderClinic) UI.renderClinic(); }
         }));
 
         grid.appendChild(createCard({
-            type: 'craft', img: "assets/town-workbench.jpg", label: "WERKBANK", sub: "Zerlegen & Bauen",
+            type: 'craft', img: "assets/town-workbench.jpg", label: cid === 'steel_citadel' ? "PANZER-WERKBANK" : "WERKBANK", sub: "Fertigen • Modden • Zerlegen",
             onClick: () => { if(UI.renderCrafting) UI.renderCrafting(); }
+        }));
+
+        grid.appendChild(createCard({
+            type: 'square', icon: "💬", label: "STADTPLATZ & BEWOHNER", sub: "Mit Siedlern reden • Gerüchte & Tipps",
+            onClick: () => { if(UI.renderTownSquare) UI.renderTownSquare(cid); }
         }));
 
         if (window.BountyBoard) {
@@ -503,6 +592,11 @@ Object.assign(UI, {
             }));
         }
 
+        grid.appendChild(createCard({
+            type: 'caravan_gate', icon: "🐪", label: "KARAWANEN-TOR", sub: "Schnellreise zwischen entdeckten Städten (25 KK)",
+            onClick: () => { if (UI.renderCaravanTravel) UI.renderCaravanTravel(cid); }
+        }));
+
         wrapper.appendChild(grid);
 
         const footerBtn = document.createElement('button');
@@ -512,6 +606,227 @@ Object.assign(UI, {
         footerBtn.onclick = () => Game.leaveCity();
         wrapper.appendChild(footerBtn);
 
+        view.appendChild(wrapper);
+    },
+
+    renderTownSquare: function(cityId) {
+        const view = document.getElementById('view-container');
+        if (!view || !Game.state) return;
+        const cid = cityId || Game.state.currentCityId || 'rusty_springs';
+        Game.state.view = 'town_square';
+
+        const comp = window.CompanionSystem ? window.CompanionSystem.getActive(Game.state) : null;
+        const bounties = Number((Game.state.bounties && Game.state.bounties.completed) || 0);
+        const locs = (typeof WorldGen !== 'undefined' && WorldGen.locations) ? WorldGen.locations : {};
+
+        const npcsByCity = {
+            rusty_springs: [
+                {
+                    id: 'pete', icon: '🤠', name: 'Old Pete', role: 'TORWÄCHTER',
+                    line: comp
+                        ? `„${comp.name} an deiner Seite? Gute Wahl – hier draußen überlebt man nicht gern allein.“`
+                        : '„Halte die Augen auf nach Oase Neu-Arroyo und der Stahl-Zitadelle. Alle drei Siedlungen treiben inzwischen Handel!“',
+                    tip: locs.oasis ? `Karawanen-Route nach Oase Neu-Arroyo: Sektor [${locs.oasis.x}, ${locs.oasis.y}].` : 'Karawanen ziehen täglich nach Norden.',
+                    gift: { caps: 15, label: '15 KK Finderlohn' }
+                },
+                {
+                    id: 'moira', icon: '🔧', name: 'Tüftlerin Moira', role: 'SCHROTT-EXPERTIN',
+                    line: bounties >= 5
+                        ? `„${bounties} Kopfgelder schon erledigt? Mein Laden gibt dir inzwischen einen saftigen Ruf-Rabatt!“`
+                        : '„Bring mir alte Rüstungen oder Waffen-Mods an die Werkbank – dort holst du richtig Schaden raus.“',
+                    tip: 'Jede Waffen-Mod verändert sogar deine V.A.T.S.-Trefferchancen & Spezialeffekte!',
+                    gift: { item: 'screws', count: 2, label: '2× Schrauben' }
+                },
+                {
+                    id: 'doc_talk', icon: '🩺', name: 'Schwester Mira', role: 'FELDMEDIZINERIN',
+                    line: (Game.state.rads || 0) > 25
+                        ? '„Du glühst ja fast im Dunkeln! Ab in die Klinik oder nach Neu-Arroyo an die Heilquelle!“'
+                        : '„Vergiss im Ödland nicht das Rad-X, wenn grüne Wolken über die Karte ziehen.“',
+                    tip: locs.citadel ? `Stahl-Zitadelle gemeldet bei Sektor [${locs.citadel.x}, ${locs.citadel.y}].` : 'Die Zitadelle liegt hinter den alten Straßen.',
+                    gift: null
+                }
+            ],
+            new_arroyo: [
+                {
+                    id: 'lin', icon: '🌿', name: 'Botanikerin Lin', role: 'HYDROPONIK-LEITERIN',
+                    line: '„Unsere Kuppeln filtern selbst die schlimmsten Strahlungsstürme heraus. Hier atmet das Ödland wieder.“',
+                    tip: 'Die Oasen-Heilquelle heilt Verletzungen UND spült Strahlung für nur 10 KK fort.',
+                    gift: { item: 'stimpack', count: 1, label: '1× Stimpack' }
+                },
+                {
+                    id: 'toma', icon: '💧', name: 'Wassermeister Toma', role: 'QUELLENWÄCHTER',
+                    line: comp && comp.id === 'rex'
+                        ? '„Dein Cyber-Hund Rex schnüffelt hier besonders gern an den Bewässerungskanälen!“'
+                        : '„Wir schicken frische Vorräte bis nach Rusty Springs – über das Karawanen-Tor reist du mit!“',
+                    tip: locs.city ? `Rusty Springs liegt bei Sektor [${locs.city.x}, ${locs.city.y}].` : 'Rusty Springs liegt entlang der Hauptstraße.',
+                    gift: { caps: 15, label: '15 KK Wegzehrung' }
+                },
+                {
+                    id: 'soren', icon: '🔭', name: 'Späher Soren', role: 'KARTOGRAPH',
+                    line: '„Vom Dach der Kuppel sieht man abends die Scheinwerfer der Stahl-Zitadelle am Horizont blinken.“',
+                    tip: locs.citadel ? `Stahl-Zitadelle gesichtet bei Sektor [${locs.citadel.x}, ${locs.citadel.y}].` : 'Die Zitadelle liegt fern der Oase.',
+                    gift: null
+                }
+            ],
+            steel_citadel: [
+                {
+                    id: 'vance', icon: '🛡️', name: 'Paladin Vance', role: 'BASTIONS-KOMMANDANT',
+                    line: (Game.state.lvl || 1) >= 6
+                        ? '„Solide Kampferfahrung, Ödland-Wanderer. Unsere Taktik-Simulationen stehen dir offen.“'
+                        : '„Disziplin hält diese Mauern aufrecht. Trainiere im Simulator, bevor du tiefe Bunker betrittst.“',
+                    tip: locs.ghostTown ? `Hohe RAD-Signatur aus der Geisterstadt bei Sektor [${locs.ghostTown.x}, ${locs.ghostTown.y}].` : 'Die Geisterstadt strahlt stark.',
+                    gift: { item: 'ammo_cell', count: 6, label: '6× Energiezellen' }
+                },
+                {
+                    id: 'tark', icon: '⚒️', name: 'Meisterschmied Tark', role: 'WAFFENMEISTER',
+                    line: comp && comp.id === 'ede'
+                        ? '„Ein echter Enklave-Augenbot?! ED-E summt ja wie am ersten Tag!“'
+                        : '„An unserer Panzer-Werkbank kannst du bis zu 3 Waffen-Mods und 2 Rüstungs-Mods kombinieren.“',
+                    tip: 'Seltene Mods findest du oft in Militärbunkern [A] und Funktürmen [K] auf Ebene 3.',
+                    gift: { item: 'junk_metal', count: 3, label: '3× Schrottmetall' }
+                },
+                {
+                    id: 'kay', icon: '📡', name: 'Funker Kay', role: 'SIGNALKORPS',
+                    line: '„Unsere Relais empfangen inzwischen Karawanen-Signale aus Rusty Springs und Oase Neu-Arroyo.“',
+                    tip: locs.oasis ? `Oase Neu-Arroyo empfangen bei Sektor [${locs.oasis.x}, ${locs.oasis.y}].` : 'Neu-Arroyo sendet auf Kanal 4.',
+                    gift: null
+                }
+            ]
+        };
+
+        const residents = npcsByCity[cid] || npcsByCity.rusty_springs;
+        if (!Game.state._townGifts) Game.state._townGifts = {};
+
+        view.innerHTML = '';
+        const wrapper = document.createElement('div');
+        wrapper.className = "pip-window relative";
+        wrapper.innerHTML = `
+            <div class="pip-header">
+                <h2 class="pip-title">STADTPLATZ & BEWOHNER</h2>
+                <div class="text-xs text-cyan-300 font-mono uppercase tracking-widest">Gespräche • Ortskoordinaten • Kleine Gefallen</div>
+            </div>
+        `;
+
+        const list = document.createElement('div');
+        list.className = "flex-1 overflow-y-auto custom-scroll space-y-3 pr-1 min-h-0";
+
+        residents.forEach(npc => {
+            const giftKey = `${cid}:${npc.id}`;
+            const claimed = !!Game.state._townGifts[giftKey];
+            const card = document.createElement('div');
+            card.className = "border-2 border-green-700 bg-[#020d02] p-3 space-y-2";
+            card.innerHTML = `
+                <div class="flex items-start justify-between gap-2 border-b border-green-900 pb-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="text-2xl">${npc.icon}</span>
+                        <div>
+                            <div class="font-bold text-lg font-vt323 text-yellow-300 leading-none">${npc.name}</div>
+                            <div class="text-[10px] font-mono text-cyan-400 tracking-widest">${npc.role}</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-sm italic text-green-200/90">${npc.line}</div>
+                <div class="text-xs font-mono text-green-400 bg-black/50 border border-green-900 px-2 py-1">💡 ${npc.tip}</div>
+                ${npc.gift ? `<div class="flex justify-end"><button type="button" data-gift="${npc.id}" class="action-button text-xs px-3 py-1 font-bold ${claimed ? 'opacity-50' : 'border-yellow-400 text-yellow-300'}" ${claimed ? 'disabled' : ''}>${claimed ? '✓ BEREITS ERHALTEN' : `🎁 ANNEHMEN: ${npc.gift.label}`}</button></div>` : ''}
+            `;
+            const giftBtn = card.querySelector(`[data-gift="${npc.id}"]`);
+            if (giftBtn && npc.gift) {
+                giftBtn.onclick = () => {
+                    if (Game.state._townGifts[giftKey]) return;
+                    Game.state._townGifts[giftKey] = true;
+                    if (npc.gift.caps) Game.state.caps = (Game.state.caps || 0) + npc.gift.caps;
+                    if (npc.gift.item && typeof Game.safeGiveItem === 'function') Game.safeGiveItem(npc.gift.item, npc.gift.count || 1);
+                    if (typeof Game.saveGame === 'function') Game.saveGame();
+                    if (UI.log) UI.log(`${npc.name} überlässt dir: ${npc.gift.label}`, 'text-[#39ff14]');
+                    UI.renderTownSquare(cid);
+                    if (typeof UI.update === 'function') UI.update();
+                };
+            }
+            list.appendChild(card);
+        });
+
+        wrapper.appendChild(list);
+
+        const backBtn = document.createElement('button');
+        backBtn.type = "button";
+        backBtn.className = "action-button w-full mt-3 shrink-0";
+        backBtn.textContent = "ZURÜCK";
+        backBtn.onclick = () => UI.renderCity(cid);
+        wrapper.appendChild(backBtn);
+        view.appendChild(wrapper);
+    },
+
+    renderCaravanTravel: function(cityId) {
+        const view = document.getElementById('view-container');
+        if (!view || !Game.state) return;
+        const cid = cityId || Game.state.currentCityId || 'rusty_springs';
+        Game.state.view = 'caravan_travel';
+
+        const locs = (typeof WorldGen !== 'undefined' && WorldGen.locations) ? WorldGen.locations : {};
+        const discovered = Game.state.discoveredPOIs || {};
+        const isDiscovered = (poiChar, loc) => {
+            if (!loc) return false;
+            const sk = `${loc.x},${loc.y}`;
+            if (Array.isArray(discovered[sk]) && discovered[sk].includes(poiChar)) return true;
+            if (Array.isArray(Game.state.visitedSectors) && Game.state.visitedSectors.includes(sk)) return true;
+            return false;
+        };
+
+        const cities = [
+            { id: 'rusty_springs', poi: 'C', loc: locs.city, icon: '🏙️', name: 'Rusty Springs', desc: 'Zentraler Handelsposten & Werkstätten' },
+            { id: 'new_arroyo', poi: 'O', loc: locs.oasis, icon: '🌴', name: 'Oase Neu-Arroyo', desc: 'Hydroponik-Kuppeln & reine Heilquelle' },
+            { id: 'steel_citadel', poi: 'Z', loc: locs.citadel, icon: '🏰', name: 'Stahl-Zitadelle', desc: 'Schwere Bastion, Waffenkammer & Simulator' }
+        ];
+
+        view.innerHTML = '';
+        const wrapper = document.createElement('div');
+        wrapper.className = "pip-window relative";
+        wrapper.innerHTML = `
+            <div class="pip-header">
+                <h2 class="pip-title">KARAWANEN-TOR</h2>
+                <div class="text-xs text-yellow-300 font-mono uppercase tracking-widest">Direkte Schnellreise zwischen entdeckten Siedlungen · 25 KK</div>
+            </div>
+        `;
+
+        const list = document.createElement('div');
+        list.className = "flex-1 overflow-y-auto custom-scroll space-y-3 pr-1 min-h-0";
+
+        cities.forEach(c => {
+            const here = c.id === cid;
+            const known = here || isDiscovered(c.poi, c.loc);
+            const canAfford = (Game.state.caps || 0) >= 25;
+            const card = document.createElement('div');
+            card.className = `border-2 p-3 flex items-center justify-between gap-3 ${here ? 'border-cyan-400 bg-cyan-950/20' : (known ? 'border-green-600 bg-[#020d02]' : 'border-green-900/50 bg-[#010601] opacity-65')}`;
+            card.innerHTML = `
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="text-3xl shrink-0">${c.icon}</span>
+                    <div class="min-w-0">
+                        <div class="font-bold text-xl font-vt323 text-yellow-300 leading-none">${c.name}</div>
+                        <div class="text-xs text-green-400/85 mt-1">${c.desc}</div>
+                        <div class="text-[11px] font-mono text-cyan-300 mt-0.5">${c.loc ? `Sektor [${c.loc.x}, ${c.loc.y}]` : ''}</div>
+                    </div>
+                </div>
+                <button type="button" class="action-button text-xs px-3 py-2 font-bold shrink-0" ${here || !known || !canAfford ? 'disabled' : ''}>
+                    ${here ? 'HIER' : (known ? 'REISEN (25 KK)' : 'UNBEKANNT')}
+                </button>
+            `;
+            const btn = card.querySelector('button');
+            if (btn && !here && known && canAfford) {
+                btn.onclick = () => {
+                    if (typeof Game.travelBetweenCities === 'function') Game.travelBetweenCities(c.id);
+                };
+            }
+            list.appendChild(card);
+        });
+
+        wrapper.appendChild(list);
+
+        const backBtn = document.createElement('button');
+        backBtn.type = "button";
+        backBtn.className = "action-button w-full mt-3 shrink-0";
+        backBtn.textContent = "ZURÜCK";
+        backBtn.onclick = () => UI.renderCity(cid);
+        wrapper.appendChild(backBtn);
         view.appendChild(wrapper);
     },
 
@@ -819,6 +1134,9 @@ Object.assign(UI, {
 
         const bountiesDone = Number((Game.state.bounties && Game.state.bounties.completed) || 0);
         const repDiscPct = bountiesDone >= 15 ? 15 : (bountiesDone >= 5 ? 10 : 0);
+        const shopTitle = Game.state.currentCityId === 'new_arroyo'
+            ? 'BOTANIK-BASAR'
+            : (Game.state.currentCityId === 'steel_citadel' ? 'ZITADELLEN-WAFFENKAMMER' : 'HANDELSPOSTEN');
 
         const header = document.createElement('div');
         header.className = "pip-header text-left";
@@ -827,7 +1145,7 @@ Object.assign(UI, {
                 <div class="flex items-center gap-3 min-w-0">
                     <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block" style="mix-blend-mode: screen;">
                     <div class="min-w-0">
-                        <h2 class="pip-title leading-none">HANDELSPOSTEN</h2>
+                        <h2 class="pip-title leading-none">${shopTitle}</h2>
                         <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ''}</div>
                     </div>
                 </div>

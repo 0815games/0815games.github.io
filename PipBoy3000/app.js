@@ -49,6 +49,30 @@
       minLvl: 1,
       reward: { xp: 150, caps: 50, items: [{ id: "stimpack", c: 2 }] }
     },
+    {
+      id: "q_visit_arroyo",
+      title: "Die grüne Oase",
+      desc: "Karawanen berichten von 'Oase Neu-Arroyo' – einer blühenden Hydroponik-Siedlung im Ödland. Entdecke und betritt die Oase.",
+      type: "visit",
+      target: "new_arroyo",
+      navTarget: "oasis",
+      amount: 1,
+      preReq: "q_explore",
+      minLvl: 2,
+      reward: { xp: 240, caps: 120, items: [{ id: "stimpack", c: 2 }, { id: "radaway", c: 1 }] }
+    },
+    {
+      id: "q_visit_citadel",
+      title: "Bastion aus Stahl",
+      desc: "Hoch im Sektor-Netz liegt die schwer befestigte 'Stahl-Zitadelle' voller Technik und Waffenmeister. Finde und betritt die Zitadelle.",
+      type: "visit",
+      target: "steel_citadel",
+      navTarget: "citadel",
+      amount: 1,
+      preReq: "q_explore",
+      minLvl: 4,
+      reward: { xp: 380, caps: 200, items: [{ id: "mod_receiver_hardened", c: 1 }, { id: "ammo_cell", c: 15 }] }
+    },
     // AKT 2 (Der Funkmast)
     {
       id: "q_radio_silence",
@@ -422,6 +446,8 @@
     "line_wall": "#39ff14",
     "V": "#39ff14",
     "C": "#eab308",
+    "O": "#22d3ee",
+    "Z": "#facc15",
     "S": "#ff0000",
     "G": "#00ffff",
     "H": "#888888",
@@ -23634,7 +23660,7 @@
   // src/multiplayer/team-sector-projection.mjs
   var obj6 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
   var copy9 = (x) => JSON.parse(JSON.stringify(x));
-  var pois = /* @__PURE__ */ new Set(["V", "C", "G", "S", "H", "A", "R"]);
+  var pois = /* @__PURE__ */ new Set(["V", "C", "O", "Z", "G", "S", "H", "A", "R", "K"]);
   var names = { wasteland: "Ödland", forest: "Verstrahlter Wald", swamp: "Todes-Sümpfe", desert: "Die Glühende See", mountain: "Felsengebirge", city: "Zerfallene Stadt", jungle: "Überwucherter Dschungel" };
   function captureSectorProjection(state) {
     if (!obj6(state) || !Array.isArray(state.visitedSectors) || state.visitedSectors.some((k) => typeof k !== "string") || state.explored !== void 0 && !obj6(state.explored) || state.discoveredPOIs !== void 0 && !obj6(state.discoveredPOIs) || state.hiddenItems !== void 0 && !obj6(state.hiddenItems) || state.zone !== void 0 && typeof state.zone !== "string")
@@ -28422,11 +28448,14 @@
               grid[idx] = tile;
               gridChanged = true;
             }
-            if (["V", "C", "G", "S", "H", "A", "R", "K"].includes(tile)) {
+            if (["V", "C", "O", "Z", "G", "S", "H", "A", "R", "K"].includes(tile)) {
               if (!this.state.discoveredPOIs[sk]) this.state.discoveredPOIs[sk] = [];
               if (!this.state.discoveredPOIs[sk].includes(tile)) {
                 this.state.discoveredPOIs[sk].push(tile);
-                if (typeof UI !== "undefined" && UI.log) UI.log("Neuen Ort auf Weltkarte verzeichnet!", "text-yellow-400 font-bold");
+                if (typeof UI !== "undefined" && UI.log) {
+                  const msg = tile === "O" ? "Oase Neu-Arroyo auf Weltkarte verzeichnet!" : tile === "Z" ? "Stahl-Zitadelle auf Weltkarte verzeichnet!" : "Neuen Ort auf Weltkarte verzeichnet!";
+                  UI.log(msg, "text-yellow-400 font-bold");
+                }
                 this.saveGame();
               }
             }
@@ -28495,7 +28524,11 @@
         this.startCombat();
         return;
       }
-      if (["W", "#", "U", "t", "o", "Y", "|", "F", "T", "R", "^", "~"].includes(t) && t !== "R" && t !== "+") {
+      if (t === "W") {
+        if (typeof this.talkToWanderer === "function") this.talkToWanderer(nx, ny);
+        return;
+      }
+      if (["#", "U", "t", "o", "Y", "|", "F", "T", "R", "^", "~"].includes(t) && t !== "R" && t !== "+") {
         if (this.state.hiddenItems && this.state.hiddenItems[pk]) {
           this.addToInventory(this.state.hiddenItems[pk], 1);
           delete this.state.hiddenItems[pk];
@@ -28503,7 +28536,6 @@
         }
         if (typeof UI !== "undefined" && UI.shakeView) UI.shakeView();
         if (["#", "^", "|"].includes(t) && this.spawnParticle) this.spawnParticle(nx, ny, "rubble", 4);
-        if (t === "W" && this.spawnParticle) this.spawnParticle(nx, ny, "blood", 6);
         return;
       }
       if (this.spawnParticle) this.spawnParticle(this.state.player.x, this.state.player.y, "dust", 3);
@@ -28518,6 +28550,7 @@
       if (window.WorldWeather && typeof window.WorldWeather.tickStep === "function") {
         window.WorldWeather.tickStep(this.state);
       }
+      if (typeof this.tickLivingWorld === "function") this.tickLivingWorld();
       if (typeof Network !== "undefined") Network.sendHeartbeat();
       if (t === "V") {
         if (typeof UI !== "undefined" && typeof UI.enterVault === "function") {
@@ -28528,7 +28561,15 @@
         return;
       }
       if (t === "C") {
-        this.enterCity();
+        this.enterCity("rusty_springs");
+        return;
+      }
+      if (t === "O") {
+        this.enterCity("new_arroyo");
+        return;
+      }
+      if (t === "Z") {
+        this.enterCity("steel_citadel");
         return;
       }
       if (t === "G") {
@@ -28553,11 +28594,11 @@
         return;
       }
       const encounterChance = (this.state.dungeonLevel || 0) > 0 ? 0.012 : 0.03;
-      if (Math.random() < encounterChance && !["=", "+", "V", "C", "E", "v", "X", "B", "N"].includes(t) && typeof this.startCombat === "function") {
+      if (Math.random() < encounterChance && !["=", "+", "V", "C", "O", "Z", "E", "v", "X", "B", "N", "W"].includes(t) && typeof this.startCombat === "function") {
         this.startCombat();
         return;
       }
-      if (!(this.state.dungeonLevel > 0) && !["=", "+", "V", "C", "E", "v", "X", "B", "N"].includes(t) && window.WastelandEvents) {
+      if (!(this.state.dungeonLevel > 0) && !["=", "+", "V", "C", "O", "Z", "E", "v", "X", "B", "N", "W"].includes(t) && window.WastelandEvents) {
         if ((this.state._eventCooldown || 0) > 0) {
           this.state._eventCooldown--;
         } else if (Math.random() < 0.025) {
@@ -28658,6 +28699,11 @@
       if (bd === "mountain") zn = "Felsengebirge";
       if (bd === "city") zn = "Zerfallene Stadt";
       if (bd === "jungle") zn = "Überwucherter Dschungel";
+      if (typeof WorldGen !== "undefined" && WorldGen.locations) {
+        if (WorldGen.locations.city && WorldGen.locations.city.x === sx && WorldGen.locations.city.y === sy) zn = "Rusty Springs";
+        else if (WorldGen.locations.oasis && WorldGen.locations.oasis.x === sx && WorldGen.locations.oasis.y === sy) zn = "Oase Neu-Arroyo";
+        else if (WorldGen.locations.citadel && WorldGen.locations.citadel.x === sx && WorldGen.locations.citadel.y === sy) zn = "Stahl-Zitadelle";
+      }
       this.state.zone = `${zn} (${sx},${sy})`;
       this.ensureWalkableSpawn();
       if (typeof this.baueRadWolken === "function") this.baueRadWolken(bd);
@@ -28773,25 +28819,116 @@
       }).catch(() => {
       });
     },
-    enterCity: function() {
+    enterCity: function(cityId = "rusty_springs") {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
+      const cid = cityId || "rusty_springs";
+      this.state.currentCityId = cid;
       this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
-      if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", "city", 1);
+      const visitTarget = cid === "rusty_springs" ? "city" : cid;
+      if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", visitTarget, 1);
       if (typeof UI !== "undefined" && typeof UI.enterCityCinematic === "function") {
         UI.enterCityCinematic(() => {
           this.state.view = "city";
           this.saveGame();
           UI.switchView("city").then(() => {
-            if (UI.renderCity) UI.renderCity();
+            if (UI.renderCity) UI.renderCity(cid);
           });
-        });
+        }, cid);
       } else {
         this.state.view = "city";
         this.saveGame();
         if (typeof UI !== "undefined") UI.switchView("city").then(() => {
-          if (UI.renderCity) UI.renderCity();
+          if (UI.renderCity) UI.renderCity(cid);
         });
       }
+    },
+    talkToWanderer: function(tx, ty) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state) return;
+      if (typeof UI !== "undefined" && typeof UI.showWandererEncounter === "function") {
+        UI.showWandererEncounter(tx, ty);
+        return;
+      }
+      this.state.caps = (this.state.caps || 0) + 10;
+      if (typeof UI !== "undefined" && UI.log) UI.log("Ödland-Wanderer grüßt dich (+10 KK).", "text-cyan-300");
+      this.saveGame();
+    },
+    travelBetweenCities: function(targetCityId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!this.state || !targetCityId || targetCityId === (this.state.currentCityId || "rusty_springs")) return false;
+      const locMap = {
+        rusty_springs: { key: "city", poi: "C", name: "Rusty Springs" },
+        new_arroyo: { key: "oasis", poi: "O", name: "Oase Neu-Arroyo" },
+        steel_citadel: { key: "citadel", poi: "Z", name: "Stahl-Zitadelle" }
+      };
+      const cfg = locMap[targetCityId];
+      const loc = cfg && typeof WorldGen !== "undefined" && WorldGen.locations ? WorldGen.locations[cfg.key] : null;
+      if (!cfg || !loc) return false;
+      const cost = 25;
+      if ((this.state.caps || 0) < cost) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Karawanen-Passage kostet ${cost} KK!`, "text-red-400");
+        return false;
+      }
+      this.state.caps -= cost;
+      this.state.sector = { x: loc.x, y: loc.y };
+      if (typeof this.loadSector === "function") this.loadSector(loc.x, loc.y);
+      this.state.player.x = 25;
+      this.state.player.y = 22;
+      if (typeof this.ensureWalkableSpawn === "function") this.ensureWalkableSpawn();
+      if (typeof this.reveal === "function") this.reveal(25, 22);
+      this.state.currentCityId = targetCityId;
+      this.state.savedPosition = { x: 25, y: 22 };
+      const visitTarget = targetCityId === "rusty_springs" ? "city" : targetCityId;
+      if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", visitTarget, 1);
+      this.state.view = "city";
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`Karawanen-Reise nach ${cfg.name} abgeschlossen (-${cost} KK).`, "text-yellow-300 font-bold");
+        if (UI.renderCity) UI.renderCity(targetCityId);
+        if (UI.update) UI.update();
+      }
+      return true;
+    },
+    tickLivingWorld: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state || (this.state.dungeonLevel || 0) > 0 || this.state.inDialog || !Array.isArray(this.state.currentMap)) return;
+      this.state._livingTick = (this.state._livingTick || 0) + 1;
+      if (this.state._livingTick % 3 !== 0) return;
+      const map2 = this.state.currentMap;
+      const h = map2.length, w = map2[0] ? map2[0].length : 0;
+      if (!h || !w || !this.state.player) return;
+      const px = this.state.player.x, py = this.state.player.y;
+      const walkable2 = [".", ",", "_", ";", '"', "="];
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      const moved = [];
+      for (let y = 2; y < h - 2; y++) {
+        for (let x = 2; x < w - 2; x++) {
+          const ch = map2[y][x];
+          if (ch !== "W" && ch !== "N" && ch !== "M") continue;
+          const dist = Math.abs(x - px) + Math.abs(y - py);
+          if (dist <= 2) continue;
+          if (ch === "M" && (dist > 14 || Math.random() > 0.45)) continue;
+          if ((ch === "W" || ch === "N") && Math.random() > 0.65) continue;
+          const [dx, dy] = dirs[Math.floor(Math.random() * dirs.length)];
+          const nx = x + dx, ny = y + dy;
+          if (nx <= 1 || nx >= w - 2 || ny <= 1 || ny >= h - 2) continue;
+          if (nx === px && ny === py) continue;
+          if (!walkable2.includes(map2[ny][nx])) continue;
+          moved.push({ x, y, nx, ny, ch });
+        }
+      }
+      if (moved.length === 0) return;
+      const usedDest = /* @__PURE__ */ new Set();
+      let anyChanged = false;
+      for (const m of moved) {
+        const dk = `${m.nx},${m.ny}`;
+        if (usedDest.has(dk) || map2[m.y][m.x] !== m.ch || !walkable2.includes(map2[m.ny][m.nx])) continue;
+        usedDest.add(dk);
+        map2[m.ny][m.nx] = m.ch;
+        map2[m.y][m.x] = ".";
+        anyChanged = true;
+      }
+      if (anyChanged && this.renderStaticMap) this.renderStaticMap();
     },
     testMinigames: function() {
       if (UI.els.dialog) {
@@ -29487,6 +29624,7 @@
     renderStaticMap: function() {
       if (!this.cacheCtx) this.initCache();
       const ctx = this.cacheCtx;
+      if (!ctx) return;
       const map2 = this.state.currentMap;
       ctx.fillStyle = "#0d0d0d";
       ctx.fillRect(0, 0, this.cacheCanvas.width, this.cacheCanvas.height);
@@ -29803,6 +29941,94 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("RUSTY SPRINGS", 0, -ts * 0.75);
+      ctx.shadowBlur = 0;
+      ctx.restore();
+    },
+    drawOasis: function(ctx, x, y, time) {
+      const ts = this.TILE;
+      const px = x * ts + ts / 2;
+      const py = y * ts + ts / 2;
+      ctx.save();
+      ctx.translate(px, py);
+      const ripple = Math.sin((time || 0) / 360) * 1.5;
+      ctx.fillStyle = "rgba(8, 145, 178, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(0, ts * 0.25, ts * 2.4 + ripple, ts * 1.7 + ripple * 0.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(16, 185, 129, 0.28)";
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, -ts * 0.2, ts * 1.45, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(165, 243, 252, 0.55)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(0, -ts * 0.2, ts * 0.65, ts * 1.45, 0, Math.PI, 0);
+      ctx.moveTo(-ts * 1.45, -ts * 0.2);
+      ctx.lineTo(ts * 1.45, -ts * 0.2);
+      ctx.stroke();
+      ctx.fillStyle = "#22c55e";
+      ctx.beginPath();
+      ctx.arc(-ts * 1.65, ts * 0.3, ts * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ts * 1.65, ts * 0.2, ts * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      const glow = Math.sin((time || 0) / 220) * 0.2 + 0.8;
+      ctx.fillStyle = `rgba(34, 211, 238, ${glow})`;
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = "#22d3ee";
+      ctx.font = `bold ${ts * 0.25}px VT323, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("OASE NEU-ARROYO", 0, -ts * 1.9);
+      ctx.shadowBlur = 0;
+      ctx.restore();
+    },
+    drawCitadel: function(ctx, x, y, time) {
+      const ts = this.TILE;
+      const px = x * ts + ts / 2;
+      const py = y * ts + ts / 2;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.fillStyle = "#1f2937";
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-ts * 2.1, -ts * 1.6, ts * 4.2, ts * 3);
+      ctx.strokeRect(-ts * 2.1, -ts * 1.6, ts * 4.2, ts * 3);
+      ctx.fillStyle = "#374151";
+      ctx.fillRect(-ts * 2.3, -ts * 1.8, ts * 0.9, ts * 0.9);
+      ctx.fillRect(ts * 1.4, -ts * 1.8, ts * 0.9, ts * 0.9);
+      ctx.fillRect(-ts * 2.3, ts * 0.7, ts * 0.9, ts * 0.9);
+      ctx.fillRect(ts * 1.4, ts * 0.7, ts * 0.9, ts * 0.9);
+      ctx.fillStyle = "#4b5563";
+      ctx.fillRect(-ts * 1.1, -ts * 1, ts * 2.2, ts * 1.8);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-ts * 0.45, ts * 0.1, ts * 0.9, ts * 0.7);
+      const sweep = (time || 0) / 700 % (Math.PI * 2);
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, -ts * 0.35, ts * 0.45, sweep, sweep + 1.1);
+      ctx.stroke();
+      const beacon = Math.sin((time || 0) / 180) * 0.35 + 0.65;
+      ctx.fillStyle = `rgba(250, 204, 21, ${beacon})`;
+      ctx.beginPath();
+      ctx.arc(-ts * 1.85, -ts * 1.35, ts * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ts * 1.85, -ts * 1.35, ts * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(253, 224, 71, ${beacon})`;
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = "#facc15";
+      ctx.font = `bold ${ts * 0.25}px VT323, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("STAHL-ZITADELLE", 0, -ts * 2.05);
       ctx.shadowBlur = 0;
       ctx.restore();
     },
@@ -30221,6 +30447,8 @@
       visibleTiles.forEach((tile) => {
         if (tile.t === "V") this.drawVault(ctx, tile.x, tile.y, time);
         if (tile.t === "C") this.drawCity(ctx, tile.x, tile.y, time);
+        if (tile.t === "O") this.drawOasis(ctx, tile.x, tile.y, time);
+        if (tile.t === "Z") this.drawCitadel(ctx, tile.x, tile.y, time);
         if (tile.t === "G") this.drawGhostTown(ctx, tile.x, tile.y, time);
         if (tile.t === "S") this.drawMarket(ctx, tile.x, tile.y, time);
         if (tile.t === "H") this.drawCave(ctx, tile.x, tile.y, time);
@@ -30542,7 +30770,7 @@
       const ts = this.TILE;
       const px = x * ts + ts / 2;
       const py = y * ts + ts / 2;
-      const b = Math.abs(Math.sin(time / 300)) * 3;
+      const b = Math.abs(Math.sin((time || 0) / 300)) * 3;
       ctx.save();
       ctx.translate(px, py - b);
       ctx.fillStyle = "#4fc3f7";
@@ -30553,6 +30781,11 @@
       ctx.fill();
       ctx.fillStyle = "#8d6e63";
       ctx.fillRect(-4, 0, 8, 6);
+      const pip = 0.55 + Math.sin((time || 0) / 250) * 0.4;
+      ctx.fillStyle = `rgba(57, 255, 20, ${pip})`;
+      ctx.beginPath();
+      ctx.arc(0, -14, 2.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     },
     drawCompanionOnMap: function(ctx, time) {
@@ -30634,12 +30867,15 @@
             ctx.fillStyle = "rgba(57, 255, 20, 0.08)";
             ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1, sx), Math.max(1, sy));
           }
-          if (t === "E") {
-            ctx.fillStyle = "#00ffff";
+          if (t === "E" || t === "O") {
+            ctx.fillStyle = "#22d3ee";
             ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
-          } else if (t === "C" || t === "V" || t === "S" || t === "N") {
+          } else if (t === "C" || t === "V" || t === "Z" || t === "S" || t === "N") {
             ctx.fillStyle = "#eab308";
             ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
+          } else if (t === "W") {
+            ctx.fillStyle = "#4fc3f7";
+            ctx.fillRect(rx + x * sx, ry + y * sy, 2.2, 2.2);
           } else if (t === "X" || t === "B" || t === "?") {
             ctx.fillStyle = "#f472b6";
             ctx.fillRect(rx + x * sx, ry + y * sy, 2, 2);
@@ -30813,7 +31049,7 @@
   // src/game/game_world_gen.js
   var WorldGen2 = window.WorldGen = {
     _seed: 12345,
-    locations: { vault: { x: 4, y: 4 }, city: { x: 7, y: 7 }, ghostTown: { x: 2, y: 8 } },
+    locations: { vault: { x: 4, y: 4 }, city: { x: 7, y: 7 }, ghostTown: { x: 2, y: 8 }, oasis: { x: 2, y: 3 }, citadel: { x: 8, y: 2 } },
     sectorRoads: {},
     // Separate mutable generator state for a speculative map. The methods are
     // shared but all data are copied; the running world's RNG, locations and
@@ -30855,6 +31091,21 @@
         const end = { x: Math.floor(pseudoRand() * 10), y: Math.floor(pseudoRand() * 10) };
         this.generateGlobalPath(start, end, pseudoRand);
       }
+      const isTaken = (x, y, list) => list.some((l) => l && l.x === x && l.y === y);
+      const taken = [this.locations.vault, this.locations.city, this.locations.ghostTown];
+      let guard = 0;
+      do {
+        this.locations.oasis = { x: Math.floor(pseudoRand() * 8) + 1, y: Math.floor(pseudoRand() * 8) + 1 };
+        guard++;
+      } while (isTaken(this.locations.oasis.x, this.locations.oasis.y, taken) && guard < 100);
+      taken.push(this.locations.oasis);
+      guard = 0;
+      do {
+        this.locations.citadel = { x: Math.floor(pseudoRand() * 8) + 1, y: Math.floor(pseudoRand() * 8) + 1 };
+        guard++;
+      } while (isTaken(this.locations.citadel.x, this.locations.citadel.y, taken) && guard < 100);
+      this.generateGlobalPath(this.locations.city, this.locations.oasis, pseudoRand);
+      this.generateGlobalPath(this.locations.city, this.locations.citadel, pseudoRand);
     },
     generateGlobalPath: function(start, end, rng) {
       let curr = { x: start.x, y: start.y };
@@ -30916,6 +31167,11 @@
       return false;
     },
     getSectorBiome: function(sx, sy) {
+      if (this.locations) {
+        if (this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y || this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y || this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) {
+          return "city";
+        }
+      }
       const gx = sx * 50 + 25;
       const gy = sy * 50 + 25;
       const moisture = this.smoothNoise(gx * 3e-3, gy * 3e-3, this._seed + 200);
@@ -30987,11 +31243,42 @@
           if (map2[ry][rx] === ".") this.placeHouseRuin(map2, rx, ry);
         }
       }
+      if (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y) {
+        this.placePOI(map2, 25, 21, "O", 7);
+        for (let dy = -6; dy <= 6; dy++) {
+          for (let dx = -6; dx <= 6; dx++) {
+            const ny = 21 + dy, nx = 25 + dx;
+            if (ny < 0 || ny >= height || nx < 0 || nx >= width) continue;
+            if (dx === 0 && dy === 0) continue;
+            if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) map2[ny][nx] = '"';
+            if (Math.abs(dx) === 5 && Math.abs(dy) <= 2) map2[ny][nx] = "~";
+            if (Math.abs(dx) === 4 && Math.abs(dy) === 4) map2[ny][nx] = "t";
+          }
+        }
+        for (let py = 22; py <= 25; py++) map2[py][25] = "=";
+      }
+      if (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) {
+        this.placePOI(map2, 25, 21, "Z", 8);
+        for (let dy = -6; dy <= 6; dy++) {
+          for (let dx = -6; dx <= 6; dx++) {
+            const ny = 21 + dy, nx = 25 + dx;
+            if (ny < 0 || ny >= height || nx < 0 || nx >= width) continue;
+            if (dx === 0 && dy === 0) continue;
+            const border = Math.abs(dx) === 6 || Math.abs(dy) === 6;
+            if (border) {
+              if (!(dy === 6 && Math.abs(dx) <= 1)) map2[ny][nx] = "#";
+            } else if (Math.abs(dx) <= 2 || Math.abs(dy) <= 2) {
+              map2[ny][nx] = "=";
+            }
+          }
+        }
+        for (let py = 22; py <= 27; py++) map2[py][25] = "=";
+      }
       if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) {
         this.placeGhostTown(map2, width, height);
       }
       let sectorRNG = (sx * 17 + sy * 23 + this._seed) % 100;
-      if (map2[21][25] !== "V" && map2[21][25] !== "C" && map2[21][25] !== "G" && sectorRNG < 18) {
+      if (!["V", "C", "G", "O", "Z"].includes(map2[21][25]) && sectorRNG < 18) {
         let type = "S";
         if (sectorRNG < 4) type = "H";
         else if (sectorRNG < 8) type = "S";
@@ -31031,6 +31318,7 @@
         gates.forEach((g) => this.buildRoad(map2, g, center));
       }
       this.placeCaravanTrader(map2, sx, sy, gates);
+      this.placeWastelandWanderer(map2, sx, sy, gates);
       return map2;
     },
     placeCaravanTrader: function(map2, sx, sy, gates) {
@@ -31038,6 +31326,8 @@
       if (sx === this.locations.vault.x && sy === this.locations.vault.y) return null;
       if (sx === this.locations.city.x && sy === this.locations.city.y) return null;
       if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) return null;
+      if (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y) return null;
+      if (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) return null;
       const seed = Math.abs((sx + 13) * 73856093 ^ (sy + 29) * 19349663 ^ (this._seed || 12345));
       const hasRoad = Array.isArray(gates) && gates.length > 0;
       if (!hasRoad && seed % 10 >= 3) return null;
@@ -31064,6 +31354,45 @@
       const pick = pool[seed % pool.length];
       map2[pick[1]][pick[0]] = "N";
       return { x: pick[0], y: pick[1] };
+    },
+    placeWastelandWanderer: function(map2, sx, sy, gates) {
+      if (!Array.isArray(map2) || map2.length < 30 || !map2[0] || map2[0].length < 30) return [];
+      if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) return [];
+      const isSettlement = this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y || this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y || this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y;
+      const seed = Math.abs((sx + 31) * 48271 ^ (sy + 17) * 97531 ^ (this._seed || 12345));
+      const hasRoad = Array.isArray(gates) && gates.length > 0;
+      if (!isSettlement && !hasRoad && seed % 10 >= 5) return [];
+      const targetCount = isSettlement ? 2 : 1;
+      const walkable2 = [".", '"', "_", ";", ",", "="];
+      const placed = [];
+      for (let n = 0; n < targetCount; n++) {
+        const subSeed = Math.abs(seed + (n + 1) * 7919);
+        const pool = [];
+        const minC = isSettlement ? 18 : 11;
+        const maxC = isSettlement ? 32 : 39;
+        for (let y = minC; y <= maxC; y++) {
+          for (let x = minC; x <= maxC; x++) {
+            if (x === 25 && y === 25 || x === 25 && y === 21) continue;
+            if (!walkable2.includes(map2[y]?.[x])) continue;
+            if (!isSettlement && hasRoad && map2[y][x] === "=") pool.push([x, y]);
+            else if (isSettlement || !hasRoad) pool.push([x, y]);
+          }
+        }
+        if (pool.length === 0) {
+          for (let y = 12; y <= 38; y++) {
+            for (let x = 12; x <= 38; x++) {
+              if (x === 25 && y === 25 || x === 25 && y === 21) continue;
+              if (walkable2.includes(map2[y]?.[x])) pool.push([x, y]);
+            }
+          }
+        }
+        if (pool.length > 0) {
+          const pick = pool[subSeed % pool.length];
+          map2[pick[1]][pick[0]] = "W";
+          placed.push({ x: pick[0], y: pick[1] });
+        }
+      }
+      return placed;
     },
     // Deterministisch und ohne bestehende Orte/Wege zu ueberschreiben. Auch
     // bereits erzeugte Sektoren koennen so beim Laden nachgeruestet werden.
@@ -31102,7 +31431,7 @@
       const h = 3 + Math.floor(this.rand() * 2);
       if (x + w >= map2[0].length || y + h >= map2.length) return;
       for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) {
-        if (["~", "^", "Y", "V", "C", "G"].includes(map2[y + dy][x + dx])) return;
+        if (["~", "^", "Y", "V", "C", "G", "O", "Z"].includes(map2[y + dy][x + dx])) return;
       }
       for (let dy = 0; dy < h; dy++) {
         for (let dx = 0; dx < w; dx++) {
@@ -32535,12 +32864,12 @@
 
   // src/game/game_world_logic.js
   window.GameCampRules = {
-    POI_TILES: ["V", "C", "G", "S", "H", "A", "R", "K"],
+    POI_TILES: ["V", "C", "O", "Z", "G", "S", "H", "A", "R", "K"],
     blockReason: function(state) {
       if (!state) return "Kein aktiver Spielstand.";
       if ((state.dungeonLevel || 0) > 0) return "In Dungeons und Innenräumen kannst du kein Zelt aufschlagen!";
       const zone = String(state.zone || "");
-      if (zone.includes("Stadt") || zone.includes("Geister")) return "In Siedlungen und Gefahrenzonen ist kein Zelt erlaubt!";
+      if (zone.includes("Stadt") || zone.includes("Geister") || zone.includes("Rusty Springs") || zone.includes("Arroyo") || zone.includes("Zitadelle")) return "In Siedlungen und Gefahrenzonen ist kein Zelt erlaubt!";
       if (Array.isArray(state.currentMap)) {
         for (let y = 0; y < state.currentMap.length; y++) {
           const row = state.currentMap[y];
@@ -32554,7 +32883,7 @@
       }
       if (state.sector && typeof WorldGen !== "undefined" && WorldGen.locations) {
         const sx = state.sector.x, sy = state.sector.y;
-        for (const key6 of ["vault", "city", "ghostTown"]) {
+        for (const key6 of ["vault", "city", "oasis", "citadel", "ghostTown"]) {
           const loc = WorldGen.locations[key6];
           if (loc && loc.x === sx && loc.y === sy) {
             return "In einem Sektor mit POI-Standort kannst du kein Zelt aufschlagen!";
@@ -33847,6 +34176,68 @@
           {
             label: "Ziehen lassen",
             run: () => ({ title: "FRIEDLICHER WEG", text: "Du lässt den Späher laufen und sparst deine Energie.", tone: "neutral" })
+          }
+        ]
+      },
+      {
+        id: "arroyo_courier",
+        title: "KURIER AUS NEU-ARROYO",
+        subtitle: "GRÜNER SCHUTZANZUG AM WEGESRAND",
+        text: "Ein keuchender Bote der Oase Neu-Arroyo hält eine gekühlte Probentasche fest und sucht Geleitschutz oder sauberes Verbandszeug.",
+        choices: [
+          {
+            label: "Mit 1x Stimpack aushelfen",
+            run: (s) => {
+              const idx = (s.inventory || []).findIndex((i) => i.id === "stimpack" && i.count > 0);
+              if (idx === -1) return { title: "LEERE TASCHEN", text: "Du hast kein Stimpack dabei – der Kurier nickt verständnisvoll und eilt weiter.", tone: "neutral" };
+              s.inventory[idx].count--;
+              if (s.inventory[idx].count <= 0) s.inventory.splice(idx, 1);
+              s.caps = (s.caps || 0) + 75;
+              Game.safeGiveItem("radaway", 1);
+              Game.gainExp(45);
+              return { title: "DANKBARER KURIER", text: "„Die Oase vergisst keine Freunde!“ Du erhältst +75 KK, 1x RadAway und +45 XP.", tone: "success" };
+            }
+          },
+          {
+            label: "Nach dem Weg zur Oase fragen",
+            run: () => {
+              const o = typeof WorldGen !== "undefined" && WorldGen.locations && WorldGen.locations.oasis ? WorldGen.locations.oasis : null;
+              Game.gainExp(20);
+              return {
+                title: "WEGBESCHREIBUNG",
+                text: o ? `Der Kurier markiert Sektor [${o.x}, ${o.y}] auf deiner Karte: „Dort liegt Oase Neu-Arroyo!“ (+20 XP)` : "„Immer den grünen Schildern Richtung Wasser folgen!“ (+20 XP)",
+                tone: "success"
+              };
+            }
+          }
+        ]
+      },
+      {
+        id: "citadel_patrol",
+        title: "SPÄHTRUPP DER STAHL-ZITADELLE",
+        subtitle: "SCHWERE SCHRITTE IM STAUB",
+        text: "Zwei Späher in verstärkten Metallrüstungen kalibrieren ein Funkgerät und mustern deine Ausrüstung.",
+        choices: [
+          {
+            label: "Taktische Daten austauschen",
+            stat: "INT",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                Game.safeGiveItem("ammo_cell", 8);
+                Game.gainExp(40);
+                return { title: "FUNK-PROTOKOLL GETEILT", text: "Die Späher überlassen dir 8x Energiezellen für deinen Pip-Boy-Abgleich (+40 XP)!", tone: "success" };
+              }
+              return { title: "ABGEWIESEN", text: "„Erst in der Stahl-Zitadelle melden, Zivilist.“", tone: "neutral" };
+            }
+          },
+          {
+            label: "Nach Munition oder Route fragen",
+            run: () => {
+              const c = typeof WorldGen !== "undefined" && WorldGen.locations && WorldGen.locations.citadel ? WorldGen.locations.citadel : null;
+              const caps = 25;
+              return c ? { title: "ZITADELLEN-KOORDINATEN", text: `„Die Stahl-Zitadelle steht bei Sektor [${c.x}, ${c.y}]. Unsere Waffenkammer ist für Verbündete offen.“`, tone: "success" } : { title: "KURZER GRUSS", text: `Die Patrouille zieht weiter Richtung Horizont (+0 Kosten, ${caps - 25} Risiko).`, tone: "neutral" };
+            }
           }
         ]
       }
@@ -36298,6 +36689,8 @@
         "t": "#0f2405",
         "V": "#ffcc00",
         "C": "#ff4400",
+        "O": "#22d3ee",
+        "Z": "#facc15",
         "G": "#cccccc",
         "X": "#8B4513",
         "S": "#00e5ff",
@@ -36342,6 +36735,8 @@
       const meta = {
         V: { icon: "⚙️", name: "Vault 101", desc: "Sicherer Ausgangspunkt, Klinik-Terminal & Basis", farbe: "#fde047" },
         C: { icon: "🏙️", name: "Rusty Springs", desc: "Ödland-Stadt mit Händler, Klinik, Werkbank & Glücksspiel", farbe: "#fb923c" },
+        O: { icon: "🌴", name: "Oase Neu-Arroyo", desc: "Grüne Hydroponik-Siedlung mit Heilquelle, Botanik-Handel & Stadtplatz", farbe: "#22d3ee" },
+        Z: { icon: "🏰", name: "Stahl-Zitadelle", desc: "Befestigte Bastion mit Waffenkammer, Taktik-Simulator & Mod-Werkbank", farbe: "#facc15" },
         G: { icon: "👻", name: "Geisterstadt", desc: "Verlassene Ruinen im radioaktiven Nebel", farbe: "#c084fc" },
         S: { icon: "🛒", name: "Supermarkt", desc: "Dungeon (3 Ebenen) · Vorräte & Plünderer", farbe: "#38bdf8" },
         H: { icon: "🕳️", name: "Verstrahlte Höhle", desc: "Dungeon (3 Ebenen) · Mutierte Kreaturen", farbe: "#a855f7" },
@@ -36364,6 +36759,8 @@
       if (typeof WorldGen !== "undefined" && WorldGen.locations) {
         if (WorldGen.locations.vault) addPoi(WorldGen.locations.vault.x, WorldGen.locations.vault.y, "V");
         if (WorldGen.locations.city) addPoi(WorldGen.locations.city.x, WorldGen.locations.city.y, "C");
+        if (WorldGen.locations.oasis) addPoi(WorldGen.locations.oasis.x, WorldGen.locations.oasis.y, "O");
+        if (WorldGen.locations.citadel) addPoi(WorldGen.locations.citadel.x, WorldGen.locations.citadel.y, "Z");
         if (WorldGen.locations.ghostTown) addPoi(WorldGen.locations.ghostTown.x, WorldGen.locations.ghostTown.y, "G");
       } else if (Game.state && Array.isArray(Game.state.worldPOIs)) {
         Game.state.worldPOIs.forEach((p) => {
@@ -37048,27 +37445,69 @@
     // ==========================================
     // === CITY HUB ===
     // ==========================================
-    renderCity: function(cityId = "rusty_springs") {
+    renderCity: function(cityId) {
       const view = document.getElementById("view-container");
       if (!view) return;
       view.innerHTML = "";
+      const cid = cityId || Game.state && Game.state.currentCityId || "rusty_springs";
       Game.state.view = "city";
+      Game.state.currentCityId = cid;
       const cityData = {
         "rusty_springs": {
           name: "RUSTY SPRINGS",
+          badge: "HANDELSZENTRUM",
           pop: 142,
           sec: "HOCH",
           rad: "NIEDRIG",
+          traderName: "MOIRAS HANDELSPOSTEN",
+          traderSub: "Waffen • Munition • An- & Verkauf",
           flairs: [
-            "Die Luft riecht nach Rost und Ozon.",
-            "Ein Generator brummt in der Ferne.",
-            "Händler schreien ihre Preise aus.",
-            "Der sicherste Ort im Sektor."
+            "Die Luft riecht nach Rost, Schweiß und Ozon.",
+            "Ein alter Generator brummt im Takt der Marktrufe.",
+            "Karawanen-Treiber feilschen lautstark über Munition.",
+            "Der sicherste Handelsplatz im zentralen Ödland.",
+            "Metallplatten scheppern, als Schmiede Schrott einschmelzen."
+          ]
+        },
+        "new_arroyo": {
+          name: "OASE NEU-ARROYO",
+          badge: "HYDROPONIK-ZUFLUCHT",
+          pop: 96,
+          sec: "MITTEL",
+          rad: "NULL",
+          traderName: "BOTANIK-BASAR",
+          traderSub: "Medizin • Proviant • Vorräte & Tausch",
+          flairs: [
+            "Kühler Sprühnebel steigt aus den Gewächshaus-Kuppeln.",
+            "Plätscherndes Wasser übertönt das Heulen des Ödlandwinds.",
+            "Grüne Farne und saubere Luft geben neue Kraft.",
+            "Kinder lachen am Brunnen, während Händler Körbe tragen.",
+            "Ein ruhiges Refugium voller gereinigter Quellen."
+          ]
+        },
+        "steel_citadel": {
+          name: "STAHL-ZITADELLE",
+          badge: "GEPANZERTE BASTION",
+          pop: 215,
+          sec: "SEHR HOCH",
+          rad: "NIEDRIG",
+          traderName: "ZITADELLEN-WAFFENKAMMER",
+          traderSub: "Rüstung • Energie-Munition • Mods & Handel",
+          flairs: [
+            "Schwere Stiefel hallen über die Stahlstege der Bastion.",
+            "Eine Radarschüssel surrt über dem Kommandoturm.",
+            "Funkgeräte knistern mit Meldungen aus allen Sektoren.",
+            "Techniker schrauben funkensprühend an alten Kampfanzügen.",
+            "Unter den Panzertoren herrscht eiserne Ordnung."
           ]
         }
       };
-      const data = cityData[cityId] || cityData["rusty_springs"];
+      const data = cityData[cid] || cityData["rusty_springs"];
       const flair = data.flairs[Math.floor(Math.random() * data.flairs.length)];
+      const hour = Math.floor((Game.state.worldTime || 480) / 60) % 24;
+      const timeMood = hour >= 21 || hour < 5 ? "🌙 Nachtwachen prüfen Laternen & Torverriegelung" : hour >= 17 ? "🌆 Abendbetrieb – Arbeiter strömen zum Stadtplatz" : "☀️ Reger Tagesbetrieb auf den Straßen";
+      const weatherType = Game.state.weather && Game.state.weather.type || "clear";
+      const weatherMood = weatherType === "radstorm" ? " · ☢️ Schutzschilde gegen Staubsturm aktiv" : weatherType === "rain" ? " · 🌧️ Leichter Regen auf Blechdächern" : "";
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
       const header = document.createElement("div");
@@ -37076,8 +37515,10 @@
       header.innerHTML = `
             <div class="flex justify-between items-start gap-3">
                 <div class="min-w-0">
+                    <div class="text-[10px] font-mono text-cyan-300 tracking-widest uppercase">${data.badge}</div>
                     <h1 class="pip-title leading-none">${data.name}</h1>
                     <div class="text-green-500 text-sm italic mt-1 font-mono">"${flair}"</div>
+                    <div class="text-[11px] font-mono text-green-300/80 mt-0.5">${timeMood}${weatherMood}</div>
                 </div>
                 <div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0">
                     <span class="text-[10px] text-green-500 font-bold tracking-widest">VERMÖGEN</span>
@@ -37125,17 +37566,63 @@
       grid.appendChild(createCard({
         type: "trader",
         img: "assets/town-trader.jpg",
-        label: "HANDELSPOSTEN",
-        sub: "Waffen • Munition • An- & Verkauf",
+        label: data.traderName,
+        sub: data.traderSub,
         onClick: () => {
           if (UI.renderShop) UI.renderShop();
         }
       }));
+      if (cid === "new_arroyo") {
+        grid.appendChild(createCard({
+          type: "spring",
+          icon: "💧",
+          label: "OASEN-HEILQUELLE",
+          sub: "Gereinigtes Wasser: +35 TP & -35 RAD (10 KK)",
+          onClick: () => {
+            if ((Game.state.caps || 0) < 10) {
+              if (UI.log) UI.log("Die Pflege der Oasen-Filter kostet 10 KK.", "text-red-400");
+              return;
+            }
+            Game.state.caps -= 10;
+            Game.state.hp = Math.min(Game.state.maxHp || 100, (Game.state.hp || 0) + 35);
+            Game.state.rads = Math.max(0, (Game.state.rads || 0) - 35);
+            if (typeof Game.saveGame === "function") Game.saveGame();
+            if (UI.log) UI.log("Klares Oasen-Wasser erfrischt dich (+35 TP, -35 RAD).", "text-cyan-300 font-bold");
+            UI.renderCity(cid);
+            if (typeof UI.update === "function") UI.update();
+          }
+        }));
+      } else if (cid === "steel_citadel") {
+        const lvlTrained = Game.state._citadelTrainedLvl === Game.state.lvl;
+        grid.appendChild(createCard({
+          type: "sim",
+          icon: "🎯",
+          label: "TAKTIK-SIMULATOR",
+          sub: lvlTrained ? "Übung für diese Stufe absolviert" : "Gefechtstraining: +45 XP (20 KK)",
+          onClick: () => {
+            if (Game.state._citadelTrainedLvl === Game.state.lvl) {
+              if (UI.log) UI.log("Der Simulator bietet erst auf der nächsten Stufe neue Daten.", "text-yellow-300");
+              return;
+            }
+            if ((Game.state.caps || 0) < 20) {
+              if (UI.log) UI.log("Simulator-Nutzung kostet 20 KK Energiegebühr.", "text-red-400");
+              return;
+            }
+            Game.state.caps -= 20;
+            Game.state._citadelTrainedLvl = Game.state.lvl;
+            if (typeof Game.gainExp === "function") Game.gainExp(45);
+            if (typeof Game.saveGame === "function") Game.saveGame();
+            if (UI.log) UI.log("Zitadellen-Simulation abgeschlossen! (+45 XP)", "text-[#39ff14] font-bold");
+            UI.renderCity(cid);
+            if (typeof UI.update === "function") UI.update();
+          }
+        }));
+      }
       grid.appendChild(createCard({
         type: "clinic",
         img: "assets/town-clinic.jpg",
-        label: "KLINIK",
-        sub: "Dr. Zimmermann",
+        label: cid === "steel_citadel" ? "ZITADELLEN-MEDBAY" : cid === "new_arroyo" ? "KRÄUTER-KLINIK" : "KLINIK",
+        sub: "Dr. Zimmermann · Vollheilung",
         onClick: () => {
           if (UI.renderClinic) UI.renderClinic();
         }
@@ -37143,10 +37630,19 @@
       grid.appendChild(createCard({
         type: "craft",
         img: "assets/town-workbench.jpg",
-        label: "WERKBANK",
-        sub: "Zerlegen & Bauen",
+        label: cid === "steel_citadel" ? "PANZER-WERKBANK" : "WERKBANK",
+        sub: "Fertigen • Modden • Zerlegen",
         onClick: () => {
           if (UI.renderCrafting) UI.renderCrafting();
+        }
+      }));
+      grid.appendChild(createCard({
+        type: "square",
+        icon: "💬",
+        label: "STADTPLATZ & BEWOHNER",
+        sub: "Mit Siedlern reden • Gerüchte & Tipps",
+        onClick: () => {
+          if (UI.renderTownSquare) UI.renderTownSquare(cid);
         }
       }));
       if (window.BountyBoard) {
@@ -37177,6 +37673,15 @@
           }
         }));
       }
+      grid.appendChild(createCard({
+        type: "caravan_gate",
+        icon: "🐪",
+        label: "KARAWANEN-TOR",
+        sub: "Schnellreise zwischen entdeckten Städten (25 KK)",
+        onClick: () => {
+          if (UI.renderCaravanTravel) UI.renderCaravanTravel(cid);
+        }
+      }));
       wrapper.appendChild(grid);
       const footerBtn = document.createElement("button");
       footerBtn.type = "button";
@@ -37184,6 +37689,225 @@
       footerBtn.textContent = "ZURÜCK";
       footerBtn.onclick = () => Game.leaveCity();
       wrapper.appendChild(footerBtn);
+      view.appendChild(wrapper);
+    },
+    renderTownSquare: function(cityId) {
+      const view = document.getElementById("view-container");
+      if (!view || !Game.state) return;
+      const cid = cityId || Game.state.currentCityId || "rusty_springs";
+      Game.state.view = "town_square";
+      const comp = window.CompanionSystem ? window.CompanionSystem.getActive(Game.state) : null;
+      const bounties = Number(Game.state.bounties && Game.state.bounties.completed || 0);
+      const locs = typeof WorldGen !== "undefined" && WorldGen.locations ? WorldGen.locations : {};
+      const npcsByCity = {
+        rusty_springs: [
+          {
+            id: "pete",
+            icon: "🤠",
+            name: "Old Pete",
+            role: "TORWÄCHTER",
+            line: comp ? `„${comp.name} an deiner Seite? Gute Wahl – hier draußen überlebt man nicht gern allein.“` : "„Halte die Augen auf nach Oase Neu-Arroyo und der Stahl-Zitadelle. Alle drei Siedlungen treiben inzwischen Handel!“",
+            tip: locs.oasis ? `Karawanen-Route nach Oase Neu-Arroyo: Sektor [${locs.oasis.x}, ${locs.oasis.y}].` : "Karawanen ziehen täglich nach Norden.",
+            gift: { caps: 15, label: "15 KK Finderlohn" }
+          },
+          {
+            id: "moira",
+            icon: "🔧",
+            name: "Tüftlerin Moira",
+            role: "SCHROTT-EXPERTIN",
+            line: bounties >= 5 ? `„${bounties} Kopfgelder schon erledigt? Mein Laden gibt dir inzwischen einen saftigen Ruf-Rabatt!“` : "„Bring mir alte Rüstungen oder Waffen-Mods an die Werkbank – dort holst du richtig Schaden raus.“",
+            tip: "Jede Waffen-Mod verändert sogar deine V.A.T.S.-Trefferchancen & Spezialeffekte!",
+            gift: { item: "screws", count: 2, label: "2× Schrauben" }
+          },
+          {
+            id: "doc_talk",
+            icon: "🩺",
+            name: "Schwester Mira",
+            role: "FELDMEDIZINERIN",
+            line: (Game.state.rads || 0) > 25 ? "„Du glühst ja fast im Dunkeln! Ab in die Klinik oder nach Neu-Arroyo an die Heilquelle!“" : "„Vergiss im Ödland nicht das Rad-X, wenn grüne Wolken über die Karte ziehen.“",
+            tip: locs.citadel ? `Stahl-Zitadelle gemeldet bei Sektor [${locs.citadel.x}, ${locs.citadel.y}].` : "Die Zitadelle liegt hinter den alten Straßen.",
+            gift: null
+          }
+        ],
+        new_arroyo: [
+          {
+            id: "lin",
+            icon: "🌿",
+            name: "Botanikerin Lin",
+            role: "HYDROPONIK-LEITERIN",
+            line: "„Unsere Kuppeln filtern selbst die schlimmsten Strahlungsstürme heraus. Hier atmet das Ödland wieder.“",
+            tip: "Die Oasen-Heilquelle heilt Verletzungen UND spült Strahlung für nur 10 KK fort.",
+            gift: { item: "stimpack", count: 1, label: "1× Stimpack" }
+          },
+          {
+            id: "toma",
+            icon: "💧",
+            name: "Wassermeister Toma",
+            role: "QUELLENWÄCHTER",
+            line: comp && comp.id === "rex" ? "„Dein Cyber-Hund Rex schnüffelt hier besonders gern an den Bewässerungskanälen!“" : "„Wir schicken frische Vorräte bis nach Rusty Springs – über das Karawanen-Tor reist du mit!“",
+            tip: locs.city ? `Rusty Springs liegt bei Sektor [${locs.city.x}, ${locs.city.y}].` : "Rusty Springs liegt entlang der Hauptstraße.",
+            gift: { caps: 15, label: "15 KK Wegzehrung" }
+          },
+          {
+            id: "soren",
+            icon: "🔭",
+            name: "Späher Soren",
+            role: "KARTOGRAPH",
+            line: "„Vom Dach der Kuppel sieht man abends die Scheinwerfer der Stahl-Zitadelle am Horizont blinken.“",
+            tip: locs.citadel ? `Stahl-Zitadelle gesichtet bei Sektor [${locs.citadel.x}, ${locs.citadel.y}].` : "Die Zitadelle liegt fern der Oase.",
+            gift: null
+          }
+        ],
+        steel_citadel: [
+          {
+            id: "vance",
+            icon: "🛡️",
+            name: "Paladin Vance",
+            role: "BASTIONS-KOMMANDANT",
+            line: (Game.state.lvl || 1) >= 6 ? "„Solide Kampferfahrung, Ödland-Wanderer. Unsere Taktik-Simulationen stehen dir offen.“" : "„Disziplin hält diese Mauern aufrecht. Trainiere im Simulator, bevor du tiefe Bunker betrittst.“",
+            tip: locs.ghostTown ? `Hohe RAD-Signatur aus der Geisterstadt bei Sektor [${locs.ghostTown.x}, ${locs.ghostTown.y}].` : "Die Geisterstadt strahlt stark.",
+            gift: { item: "ammo_cell", count: 6, label: "6× Energiezellen" }
+          },
+          {
+            id: "tark",
+            icon: "⚒️",
+            name: "Meisterschmied Tark",
+            role: "WAFFENMEISTER",
+            line: comp && comp.id === "ede" ? "„Ein echter Enklave-Augenbot?! ED-E summt ja wie am ersten Tag!“" : "„An unserer Panzer-Werkbank kannst du bis zu 3 Waffen-Mods und 2 Rüstungs-Mods kombinieren.“",
+            tip: "Seltene Mods findest du oft in Militärbunkern [A] und Funktürmen [K] auf Ebene 3.",
+            gift: { item: "junk_metal", count: 3, label: "3× Schrottmetall" }
+          },
+          {
+            id: "kay",
+            icon: "📡",
+            name: "Funker Kay",
+            role: "SIGNALKORPS",
+            line: "„Unsere Relais empfangen inzwischen Karawanen-Signale aus Rusty Springs und Oase Neu-Arroyo.“",
+            tip: locs.oasis ? `Oase Neu-Arroyo empfangen bei Sektor [${locs.oasis.x}, ${locs.oasis.y}].` : "Neu-Arroyo sendet auf Kanal 4.",
+            gift: null
+          }
+        ]
+      };
+      const residents = npcsByCity[cid] || npcsByCity.rusty_springs;
+      if (!Game.state._townGifts) Game.state._townGifts = {};
+      view.innerHTML = "";
+      const wrapper = document.createElement("div");
+      wrapper.className = "pip-window relative";
+      wrapper.innerHTML = `
+            <div class="pip-header">
+                <h2 class="pip-title">STADTPLATZ & BEWOHNER</h2>
+                <div class="text-xs text-cyan-300 font-mono uppercase tracking-widest">Gespräche • Ortskoordinaten • Kleine Gefallen</div>
+            </div>
+        `;
+      const list = document.createElement("div");
+      list.className = "flex-1 overflow-y-auto custom-scroll space-y-3 pr-1 min-h-0";
+      residents.forEach((npc) => {
+        const giftKey = `${cid}:${npc.id}`;
+        const claimed = !!Game.state._townGifts[giftKey];
+        const card = document.createElement("div");
+        card.className = "border-2 border-green-700 bg-[#020d02] p-3 space-y-2";
+        card.innerHTML = `
+                <div class="flex items-start justify-between gap-2 border-b border-green-900 pb-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="text-2xl">${npc.icon}</span>
+                        <div>
+                            <div class="font-bold text-lg font-vt323 text-yellow-300 leading-none">${npc.name}</div>
+                            <div class="text-[10px] font-mono text-cyan-400 tracking-widest">${npc.role}</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-sm italic text-green-200/90">${npc.line}</div>
+                <div class="text-xs font-mono text-green-400 bg-black/50 border border-green-900 px-2 py-1">💡 ${npc.tip}</div>
+                ${npc.gift ? `<div class="flex justify-end"><button type="button" data-gift="${npc.id}" class="action-button text-xs px-3 py-1 font-bold ${claimed ? "opacity-50" : "border-yellow-400 text-yellow-300"}" ${claimed ? "disabled" : ""}>${claimed ? "✓ BEREITS ERHALTEN" : `🎁 ANNEHMEN: ${npc.gift.label}`}</button></div>` : ""}
+            `;
+        const giftBtn = card.querySelector(`[data-gift="${npc.id}"]`);
+        if (giftBtn && npc.gift) {
+          giftBtn.onclick = () => {
+            if (Game.state._townGifts[giftKey]) return;
+            Game.state._townGifts[giftKey] = true;
+            if (npc.gift.caps) Game.state.caps = (Game.state.caps || 0) + npc.gift.caps;
+            if (npc.gift.item && typeof Game.safeGiveItem === "function") Game.safeGiveItem(npc.gift.item, npc.gift.count || 1);
+            if (typeof Game.saveGame === "function") Game.saveGame();
+            if (UI.log) UI.log(`${npc.name} überlässt dir: ${npc.gift.label}`, "text-[#39ff14]");
+            UI.renderTownSquare(cid);
+            if (typeof UI.update === "function") UI.update();
+          };
+        }
+        list.appendChild(card);
+      });
+      wrapper.appendChild(list);
+      const backBtn = document.createElement("button");
+      backBtn.type = "button";
+      backBtn.className = "action-button w-full mt-3 shrink-0";
+      backBtn.textContent = "ZURÜCK";
+      backBtn.onclick = () => UI.renderCity(cid);
+      wrapper.appendChild(backBtn);
+      view.appendChild(wrapper);
+    },
+    renderCaravanTravel: function(cityId) {
+      const view = document.getElementById("view-container");
+      if (!view || !Game.state) return;
+      const cid = cityId || Game.state.currentCityId || "rusty_springs";
+      Game.state.view = "caravan_travel";
+      const locs = typeof WorldGen !== "undefined" && WorldGen.locations ? WorldGen.locations : {};
+      const discovered = Game.state.discoveredPOIs || {};
+      const isDiscovered = (poiChar, loc) => {
+        if (!loc) return false;
+        const sk = `${loc.x},${loc.y}`;
+        if (Array.isArray(discovered[sk]) && discovered[sk].includes(poiChar)) return true;
+        if (Array.isArray(Game.state.visitedSectors) && Game.state.visitedSectors.includes(sk)) return true;
+        return false;
+      };
+      const cities = [
+        { id: "rusty_springs", poi: "C", loc: locs.city, icon: "🏙️", name: "Rusty Springs", desc: "Zentraler Handelsposten & Werkstätten" },
+        { id: "new_arroyo", poi: "O", loc: locs.oasis, icon: "🌴", name: "Oase Neu-Arroyo", desc: "Hydroponik-Kuppeln & reine Heilquelle" },
+        { id: "steel_citadel", poi: "Z", loc: locs.citadel, icon: "🏰", name: "Stahl-Zitadelle", desc: "Schwere Bastion, Waffenkammer & Simulator" }
+      ];
+      view.innerHTML = "";
+      const wrapper = document.createElement("div");
+      wrapper.className = "pip-window relative";
+      wrapper.innerHTML = `
+            <div class="pip-header">
+                <h2 class="pip-title">KARAWANEN-TOR</h2>
+                <div class="text-xs text-yellow-300 font-mono uppercase tracking-widest">Direkte Schnellreise zwischen entdeckten Siedlungen · 25 KK</div>
+            </div>
+        `;
+      const list = document.createElement("div");
+      list.className = "flex-1 overflow-y-auto custom-scroll space-y-3 pr-1 min-h-0";
+      cities.forEach((c) => {
+        const here = c.id === cid;
+        const known = here || isDiscovered(c.poi, c.loc);
+        const canAfford = (Game.state.caps || 0) >= 25;
+        const card = document.createElement("div");
+        card.className = `border-2 p-3 flex items-center justify-between gap-3 ${here ? "border-cyan-400 bg-cyan-950/20" : known ? "border-green-600 bg-[#020d02]" : "border-green-900/50 bg-[#010601] opacity-65"}`;
+        card.innerHTML = `
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="text-3xl shrink-0">${c.icon}</span>
+                    <div class="min-w-0">
+                        <div class="font-bold text-xl font-vt323 text-yellow-300 leading-none">${c.name}</div>
+                        <div class="text-xs text-green-400/85 mt-1">${c.desc}</div>
+                        <div class="text-[11px] font-mono text-cyan-300 mt-0.5">${c.loc ? `Sektor [${c.loc.x}, ${c.loc.y}]` : ""}</div>
+                    </div>
+                </div>
+                <button type="button" class="action-button text-xs px-3 py-2 font-bold shrink-0" ${here || !known || !canAfford ? "disabled" : ""}>
+                    ${here ? "HIER" : known ? "REISEN (25 KK)" : "UNBEKANNT"}
+                </button>
+            `;
+        const btn = card.querySelector("button");
+        if (btn && !here && known && canAfford) {
+          btn.onclick = () => {
+            if (typeof Game.travelBetweenCities === "function") Game.travelBetweenCities(c.id);
+          };
+        }
+        list.appendChild(card);
+      });
+      wrapper.appendChild(list);
+      const backBtn = document.createElement("button");
+      backBtn.type = "button";
+      backBtn.className = "action-button w-full mt-3 shrink-0";
+      backBtn.textContent = "ZURÜCK";
+      backBtn.onclick = () => UI.renderCity(cid);
+      wrapper.appendChild(backBtn);
       view.appendChild(wrapper);
     },
     // ==========================================
@@ -37466,6 +38190,7 @@
       const invColor = isFull ? "text-red-400 animate-pulse" : "text-[#39ff14]";
       const bountiesDone = Number(Game.state.bounties && Game.state.bounties.completed || 0);
       const repDiscPct = bountiesDone >= 15 ? 15 : bountiesDone >= 5 ? 10 : 0;
+      const shopTitle = Game.state.currentCityId === "new_arroyo" ? "BOTANIK-BASAR" : Game.state.currentCityId === "steel_citadel" ? "ZITADELLEN-WAFFENKAMMER" : "HANDELSPOSTEN";
       const header = document.createElement("div");
       header.className = "pip-header text-left";
       header.innerHTML = `
@@ -37473,7 +38198,7 @@
                 <div class="flex items-center gap-3 min-w-0">
                     <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block" style="mix-blend-mode: screen;">
                     <div class="min-w-0">
-                        <h2 class="pip-title leading-none">HANDELSPOSTEN</h2>
+                        <h2 class="pip-title leading-none">${shopTitle}</h2>
                         <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ""}</div>
                     </div>
                 </div>
@@ -42204,16 +42929,41 @@
       const layer = document.getElementById("city-anim-layer");
       if (layer) layer.remove();
     },
-    enterCityCinematic: function(onComplete) {
+    enterCityCinematic: function(onComplete, cityId = "rusty_springs") {
       if (!Game || !Game.state || document.getElementById("city-anim-layer")) return false;
       const spielstand = Game.state;
       spielstand.inDialog = true;
       if (typeof this.stopJoystick === "function") this.stopJoystick();
       if (typeof window !== "undefined" && window.PipAudio) window.PipAudio.play("gate");
+      const gateMeta = {
+        rusty_springs: {
+          title: "RUSTY SPRINGS",
+          sub: "EST. 2077 // HANDELSPOSTEN",
+          log: "Die rostigen Tore von Rusty Springs öffnen sich...",
+          aria: "Das Tor von Rusty Springs öffnet sich"
+        },
+        new_arroyo: {
+          title: "OASE NEU-ARROYO",
+          sub: "HYDROPONIK-ZUFLUCHT // REINES WASSER",
+          log: "Die grünen Schleusen der Oase Neu-Arroyo öffnen sich...",
+          aria: "Die Schleuse von Oase Neu-Arroyo öffnet sich"
+        },
+        steel_citadel: {
+          title: "STAHL-ZITADELLE",
+          sub: "GEPANZERTE BASTION // WAFFENKAMMER",
+          log: "Die schweren Panzertore der Stahl-Zitadelle fahren auf...",
+          aria: "Das Panzertor der Stahl-Zitadelle öffnet sich"
+        }
+      }[cityId || "rusty_springs"] || {
+        title: "RUSTY SPRINGS",
+        sub: "EST. 2077 // HANDELSPOSTEN",
+        log: "Die rostigen Tore von Rusty Springs öffnen sich...",
+        aria: "Das Tor von Rusty Springs öffnet sich"
+      };
       const animAus = typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("animations");
       const reduziert = animAus || typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (reduziert) {
-        if (typeof UI !== "undefined" && UI.log) UI.log("Die rostigen Tore von Rusty Springs öffnen sich...", "text-yellow-400 font-bold");
+        if (typeof UI !== "undefined" && UI.log) UI.log(gateMeta.log, "text-yellow-400 font-bold");
         spielstand.inDialog = false;
         if (typeof onComplete === "function") onComplete();
         return true;
@@ -42222,13 +42972,13 @@
       animLayer.id = "city-anim-layer";
       animLayer.className = "city-cinematic";
       animLayer.setAttribute("role", "dialog");
-      animLayer.setAttribute("aria-label", "Das Tor von Rusty Springs öffnet sich");
+      animLayer.setAttribute("aria-label", gateMeta.aria);
       animLayer.innerHTML = `
             <div class="city-cinematic-street" aria-hidden="true"></div>
             <div class="city-cinematic-vignette" aria-hidden="true"></div>
             <div class="city-cinematic-door-left" aria-hidden="true"></div>
             <div class="city-cinematic-door-right" aria-hidden="true"></div>
-            <div class="city-cinematic-caption" aria-hidden="true"><span>RUSTY SPRINGS</span><small>EST. 2077 // HANDELSPOSTEN</small></div>
+            <div class="city-cinematic-caption" aria-hidden="true"><span>${gateMeta.title}</span><small>${gateMeta.sub}</small></div>
             <button type="button" class="city-cinematic-skip">ÜBERSPRINGEN</button>
         `;
       document.body.appendChild(animLayer);
@@ -42247,6 +42997,99 @@
       }
       this._cityTimer = setTimeout(abschliessen, 5e3);
       return true;
+    },
+    showWandererEncounter: function(tx, ty) {
+      if (!Game || !Game.state) return;
+      const overlay = this.els && this.els.dialog ? this.els.dialog : document.getElementById("dialog-overlay");
+      if (!overlay) return;
+      const personas = [
+        { name: "Siedlerin Nora", role: "BOTANIK-BOTIN", quote: "„Schön, ein freundliches Gesicht draußen im Staub zu sehen! Die Straßen zwischen den Städten sind heute besonders belebt.“" },
+        { name: "Ödland-Sammler Ben", role: "SCHROTT-SUCHER", quote: "„Habe gerade einen alten Konvoi geplündert – brauche Platz im Rucksack, bevor es dunkel wird.“" },
+        { name: "Späherin Kai", role: "KARAWANEN-SCOUT", quote: "„Halte die Augen offen nach den leuchtenden Kuppeln von Neu-Arroyo oder den Türmen der Stahl-Zitadelle!“" },
+        { name: "Veteran Gus", role: "REISENDER", quote: "„Früher gab es hier nur Krater. Heute rollen wieder Karawanen zwischen drei Siedlungen!“" }
+      ];
+      const seed = Math.abs((tx || 1) * 31 + (ty || 1) * 17 + (Game.state.sector?.x || 0) * 7);
+      const npc = personas[seed % personas.length];
+      const wKey = `${Game.state.sector?.x || 0},${Game.state.sector?.y || 0}:${tx},${ty}`;
+      if (!Game.state._talkedWanderers) Game.state._talkedWanderers = {};
+      const alreadyGifted = !!Game.state._talkedWanderers[wKey];
+      Game.state.inDialog = true;
+      overlay.style.display = "flex";
+      const box = document.createElement("div");
+      box.className = "pip-modal-box w-full max-w-md border-2 border-cyan-400 bg-[#021010] p-5 text-green-300 shadow-2xl space-y-4";
+      const close = () => {
+        overlay.style.display = "none";
+        overlay.innerHTML = "";
+        if (Game.state) Game.state.inDialog = false;
+        if (typeof UI.update === "function") UI.update();
+      };
+      const tipTarget = () => {
+        const locs = typeof WorldGen !== "undefined" && WorldGen.locations ? WorldGen.locations : {};
+        const candidates = [
+          locs.oasis ? { name: "Oase Neu-Arroyo", x: locs.oasis.x, y: locs.oasis.y } : null,
+          locs.citadel ? { name: "Stahl-Zitadelle", x: locs.citadel.x, y: locs.citadel.y } : null,
+          locs.city ? { name: "Rusty Springs", x: locs.city.x, y: locs.city.y } : null,
+          locs.ghostTown ? { name: "Geisterstadt", x: locs.ghostTown.x, y: locs.ghostTown.y } : null
+        ].filter(Boolean);
+        const pick = candidates[seed % Math.max(1, candidates.length)];
+        return pick ? `${pick.name} liegt in Sektor [${pick.x}, ${pick.y}].` : "Im Zentrum des Ödlands kreuzen sich alle Karawanenrouten.";
+      };
+      box.innerHTML = `
+            <div class="flex items-start justify-between gap-2 border-b border-cyan-800 pb-2">
+                <div>
+                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">${npc.role}</div>
+                    <h3 class="text-2xl font-vt323 text-yellow-300 tracking-wider leading-none">${npc.name}</h3>
+                </div>
+                <span class="text-2xl">🧭</span>
+            </div>
+            <p class="text-sm italic text-green-200/90 leading-relaxed">${npc.quote}</p>
+            <div id="wanderer-feedback" class="hidden text-xs font-mono p-2 border border-green-700 bg-black/60 text-[#39ff14]"></div>
+            <div class="flex flex-col gap-2">
+                <button type="button" id="w-btn-rumor" class="action-button text-sm py-2 border-cyan-500 text-cyan-300 text-left px-3">🗺️ NACH ORTEN & GERÜCHTEN FRAGEN (+10 XP)</button>
+                <button type="button" id="w-btn-trade" class="action-button text-sm py-2 border-yellow-500 text-yellow-300 text-left px-3">💊 VORRAT TAUSCHEN: 1× STIMPACK (35 KK)</button>
+                <button type="button" id="w-btn-gift" class="action-button text-sm py-2 border-green-500 text-[#39ff14] text-left px-3" ${alreadyGifted ? "disabled" : ""}>🎁 ${alreadyGifted ? "BEREITS GRUSS GETAUSCHT" : "FREUNDLICH GRÜSSEN & WEITERZIEHEN (+12 KK)"}</button>
+                <button type="button" id="w-btn-close" class="action-button text-sm py-2 border-green-800 text-green-400">VERABSCHIEDEN</button>
+            </div>
+        `;
+      overlay.innerHTML = "";
+      overlay.appendChild(box);
+      const fb = box.querySelector("#wanderer-feedback");
+      const showFb = (msg) => {
+        if (!fb) return;
+        fb.classList.remove("hidden");
+        fb.textContent = msg;
+      };
+      box.querySelector("#w-btn-rumor").onclick = () => {
+        if (!Game.state._talkedWanderers[wKey + "_xp"]) {
+          Game.state._talkedWanderers[wKey + "_xp"] = true;
+          if (typeof Game.gainExp === "function") Game.gainExp(10);
+        }
+        const msg = tipTarget();
+        showFb(`💡 ${msg}`);
+        if (typeof UI.log === "function") UI.log(`${npc.name}: ${msg}`, "text-cyan-300");
+        if (typeof Game.saveGame === "function") Game.saveGame();
+      };
+      box.querySelector("#w-btn-trade").onclick = () => {
+        if ((Game.state.caps || 0) < 35) {
+          showFb("Nicht genug Kronkorken (35 KK benötigt).");
+          return;
+        }
+        Game.state.caps -= 35;
+        if (typeof Game.safeGiveItem === "function") Game.safeGiveItem("stimpack", 1);
+        showFb("✓ 1× Stimpack gegen 35 KK getauscht!");
+        if (typeof UI.log === "function") UI.log(`Tausch mit ${npc.name}: +1 Stimpack (-35 KK).`, "text-yellow-300");
+        if (typeof Game.saveGame === "function") Game.saveGame();
+      };
+      box.querySelector("#w-btn-gift").onclick = (ev) => {
+        if (Game.state._talkedWanderers[wKey]) return;
+        Game.state._talkedWanderers[wKey] = true;
+        Game.state.caps = (Game.state.caps || 0) + 12;
+        ev.currentTarget.disabled = true;
+        showFb("✓ „Hier, nimm 12 KK für den Weg!“");
+        if (typeof UI.log === "function") UI.log(`${npc.name} schenkt dir +12 KK für die Reise.`, "text-[#39ff14]");
+        if (typeof Game.saveGame === "function") Game.saveGame();
+      };
+      box.querySelector("#w-btn-close").onclick = close;
     },
     // ==========================================
     // NEU: GHOST TOWN PSYCHO HORROR EFFEKTE
@@ -44120,6 +44963,12 @@
           if (ort === "city" && WorldGen.locations.city) {
             return { x: Number(WorldGen.locations.city.x), y: Number(WorldGen.locations.city.y) };
           }
+          if ((ort === "oasis" || ort === "new_arroyo") && WorldGen.locations.oasis) {
+            return { x: Number(WorldGen.locations.oasis.x), y: Number(WorldGen.locations.oasis.y) };
+          }
+          if ((ort === "citadel" || ort === "steel_citadel") && WorldGen.locations.citadel) {
+            return { x: Number(WorldGen.locations.citadel.x), y: Number(WorldGen.locations.citadel.y) };
+          }
           if (ort === "vault" && WorldGen.locations.vault) {
             return { x: Number(WorldGen.locations.vault.x), y: Number(WorldGen.locations.vault.y) };
           }
@@ -44128,7 +44977,7 @@
           }
         }
         if (Game.state && Array.isArray(Game.state.worldPOIs)) {
-          const typ = ort === "city" ? "C" : ort === "vault" ? "V" : ort === "ghostTown" ? "G" : null;
+          const typ = ort === "city" ? "C" : ort === "oasis" || ort === "new_arroyo" ? "O" : ort === "citadel" || ort === "steel_citadel" ? "Z" : ort === "vault" ? "V" : ort === "ghostTown" ? "G" : null;
           const poi = typ ? Game.state.worldPOIs.find((p) => p && p.type === typ) : null;
           if (poi && Number.isFinite(Number(poi.x)) && Number.isFinite(Number(poi.y))) {
             return { x: Number(poi.x), y: Number(poi.y) };

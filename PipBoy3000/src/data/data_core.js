@@ -31,6 +31,14 @@ window.GameData.questDefs = [
         id: "q_explore", title: "Licht am Horizont", desc: "Gerüchten zufolge gibt es eine befestigte Siedlung namens 'Rusty Springs'. Folge dem Kompass und betritt die Stadt.", 
         type: "visit", target: "city", navTarget: "city", amount: 1, preReq: "q_backpack", minLvl: 1, reward: { xp: 150, caps: 50, items: [{id:'stimpack', c:2}] } 
     },
+    {
+        id: "q_visit_arroyo", title: "Die grüne Oase", desc: "Karawanen berichten von 'Oase Neu-Arroyo' – einer blühenden Hydroponik-Siedlung im Ödland. Entdecke und betritt die Oase.",
+        type: "visit", target: "new_arroyo", navTarget: "oasis", amount: 1, preReq: "q_explore", minLvl: 2, reward: { xp: 240, caps: 120, items: [{id:'stimpack', c:2}, {id:'radaway', c:1}] }
+    },
+    {
+        id: "q_visit_citadel", title: "Bastion aus Stahl", desc: "Hoch im Sektor-Netz liegt die schwer befestigte 'Stahl-Zitadelle' voller Technik und Waffenmeister. Finde und betritt die Zitadelle.",
+        type: "visit", target: "steel_citadel", navTarget: "citadel", amount: 1, preReq: "q_explore", minLvl: 4, reward: { xp: 380, caps: 200, items: [{id:'mod_receiver_hardened', c:1}, {id:'ammo_cell', c:15}] }
+    },
     // AKT 2 (Der Funkmast)
     {
         id: "q_radio_silence", title: "Funkstille", desc: "Beschaffe Schrott und Schrauben, um den Frequenz-Chip für den Funkmast in Rusty Springs zu bauen.",
@@ -203,7 +211,7 @@ window.GameData.colors = {
     '.':'#2d241b', '_':'#4a4036', ',':'#1a261a', ';':'#1e1e11', '=':'#333333', 
     '#':'#555', 
     'line_default': '#2a5a2a', 'line_wall': '#39ff14', 
-    'V': '#39ff14', 'C': '#eab308', 'S': '#ff0000', 'G': '#00ffff', 'H': '#888888', 
+    'V': '#39ff14', 'C': '#eab308', 'O': '#22d3ee', 'Z': '#facc15', 'S': '#ff0000', 'G': '#00ffff', 'H': '#888888', 
     '^': '#111', 'v':'#111', '<':'#111', '>':'#111',
     'M': '#3e2723', 'W': '#0d47a1', '~': '#2f4f2f', 
     't': '#1b5e20', 'T': '#0a3d0a', 'x': '#8b4513', 'o': '#808080',

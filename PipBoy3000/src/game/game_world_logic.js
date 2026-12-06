@@ -1,12 +1,12 @@
 // [TIMESTAMP] 2026-01-18 16:00:00 - game_world_logic.js - Camp Kit Trading Blocked
 
 window.GameCampRules = {
-    POI_TILES: ['V', 'C', 'G', 'S', 'H', 'A', 'R', 'K'],
+    POI_TILES: ['V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K'],
     blockReason: function(state) {
         if (!state) return 'Kein aktiver Spielstand.';
         if ((state.dungeonLevel || 0) > 0) return 'In Dungeons und Innenräumen kannst du kein Zelt aufschlagen!';
         const zone = String(state.zone || '');
-        if (zone.includes('Stadt') || zone.includes('Geister')) return 'In Siedlungen und Gefahrenzonen ist kein Zelt erlaubt!';
+        if (zone.includes('Stadt') || zone.includes('Geister') || zone.includes('Rusty Springs') || zone.includes('Arroyo') || zone.includes('Zitadelle')) return 'In Siedlungen und Gefahrenzonen ist kein Zelt erlaubt!';
         if (Array.isArray(state.currentMap)) {
             for (let y = 0; y < state.currentMap.length; y++) {
                 const row = state.currentMap[y];
@@ -20,7 +20,7 @@ window.GameCampRules = {
         }
         if (state.sector && typeof WorldGen !== 'undefined' && WorldGen.locations) {
             const sx = state.sector.x, sy = state.sector.y;
-            for (const key of ['vault', 'city', 'ghostTown']) {
+            for (const key of ['vault', 'city', 'oasis', 'citadel', 'ghostTown']) {
                 const loc = WorldGen.locations[key];
                 if (loc && loc.x === sx && loc.y === sy) {
                     return 'In einem Sektor mit POI-Standort kannst du kein Zelt aufschlagen!';
@@ -1372,6 +1372,69 @@ window.WastelandEvents = {
                 {
                     label: 'Ziehen lassen',
                     run: () => ({ title: 'FRIEDLICHER WEG', text: 'Du lässt den Späher laufen und sparst deine Energie.', tone: 'neutral' })
+                }
+            ]
+        },
+        {
+            id: 'arroyo_courier',
+            title: 'KURIER AUS NEU-ARROYO',
+            subtitle: 'GRÜNER SCHUTZANZUG AM WEGESRAND',
+            text: 'Ein keuchender Bote der Oase Neu-Arroyo hält eine gekühlte Probentasche fest und sucht Geleitschutz oder sauberes Verbandszeug.',
+            choices: [
+                {
+                    label: 'Mit 1x Stimpack aushelfen',
+                    run: (s) => {
+                        const idx = (s.inventory || []).findIndex(i => i.id === 'stimpack' && i.count > 0);
+                        if (idx === -1) return { title: 'LEERE TASCHEN', text: 'Du hast kein Stimpack dabei – der Kurier nickt verständnisvoll und eilt weiter.', tone: 'neutral' };
+                        s.inventory[idx].count--;
+                        if (s.inventory[idx].count <= 0) s.inventory.splice(idx, 1);
+                        s.caps = (s.caps || 0) + 75;
+                        Game.safeGiveItem('radaway', 1);
+                        Game.gainExp(45);
+                        return { title: 'DANKBARER KURIER', text: '„Die Oase vergisst keine Freunde!“ Du erhältst +75 KK, 1x RadAway und +45 XP.', tone: 'success' };
+                    }
+                },
+                {
+                    label: 'Nach dem Weg zur Oase fragen',
+                    run: () => {
+                        const o = (typeof WorldGen !== 'undefined' && WorldGen.locations && WorldGen.locations.oasis) ? WorldGen.locations.oasis : null;
+                        Game.gainExp(20);
+                        return {
+                            title: 'WEGBESCHREIBUNG',
+                            text: o ? `Der Kurier markiert Sektor [${o.x}, ${o.y}] auf deiner Karte: „Dort liegt Oase Neu-Arroyo!“ (+20 XP)` : '„Immer den grünen Schildern Richtung Wasser folgen!“ (+20 XP)',
+                            tone: 'success'
+                        };
+                    }
+                }
+            ]
+        },
+        {
+            id: 'citadel_patrol',
+            title: 'SPÄHTRUPP DER STAHL-ZITADELLE',
+            subtitle: 'SCHWERE SCHRITTE IM STAUB',
+            text: 'Zwei Späher in verstärkten Metallrüstungen kalibrieren ein Funkgerät und mustern deine Ausrüstung.',
+            choices: [
+                {
+                    label: 'Taktische Daten austauschen',
+                    stat: 'INT', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            Game.safeGiveItem('ammo_cell', 8);
+                            Game.gainExp(40);
+                            return { title: 'FUNK-PROTOKOLL GETEILT', text: 'Die Späher überlassen dir 8x Energiezellen für deinen Pip-Boy-Abgleich (+40 XP)!', tone: 'success' };
+                        }
+                        return { title: 'ABGEWIESEN', text: '„Erst in der Stahl-Zitadelle melden, Zivilist.“', tone: 'neutral' };
+                    }
+                },
+                {
+                    label: 'Nach Munition oder Route fragen',
+                    run: () => {
+                        const c = (typeof WorldGen !== 'undefined' && WorldGen.locations && WorldGen.locations.citadel) ? WorldGen.locations.citadel : null;
+                        const caps = 25;
+                        return c
+                            ? { title: 'ZITADELLEN-KOORDINATEN', text: `„Die Stahl-Zitadelle steht bei Sektor [${c.x}, ${c.y}]. Unsere Waffenkammer ist für Verbündete offen.“`, tone: 'success' }
+                            : { title: 'KURZER GRUSS', text: `Die Patrouille zieht weiter Richtung Horizont (+0 Kosten, ${caps - 25} Risiko).`, tone: 'neutral' };
+                    }
                 }
             ]
         }

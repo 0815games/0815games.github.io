@@ -142,11 +142,16 @@ Object.assign(Game, {
                     }
                     
                     // Wenn es ein wichtiges Gebäude ist, in Liste eintragen
-                    if (['V', 'C', 'G', 'S', 'H', 'A', 'R', 'K'].includes(tile)) {
+                    if (['V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K'].includes(tile)) {
                         if (!this.state.discoveredPOIs[sk]) this.state.discoveredPOIs[sk] = [];
                         if (!this.state.discoveredPOIs[sk].includes(tile)) {
                             this.state.discoveredPOIs[sk].push(tile);
-                            if(typeof UI !== 'undefined' && UI.log) UI.log("Neuen Ort auf Weltkarte verzeichnet!", "text-yellow-400 font-bold");
+                            if (typeof UI !== 'undefined' && UI.log) {
+                                const msg = tile === 'O' ? "Oase Neu-Arroyo auf Weltkarte verzeichnet!"
+                                    : (tile === 'Z' ? "Stahl-Zitadelle auf Weltkarte verzeichnet!"
+                                    : "Neuen Ort auf Weltkarte verzeichnet!");
+                                UI.log(msg, "text-yellow-400 font-bold");
+                            }
                             this.saveGame();
                         }
                     }
@@ -211,11 +216,15 @@ Object.assign(Game, {
             return;
         }
 
-        if(['W', '#', 'U', 't', 'o', 'Y', '|', 'F', 'T', 'R', '^', '~'].includes(t) && t !== 'R' && t !== '+') { 
+        if (t === 'W') {
+            if (typeof this.talkToWanderer === 'function') this.talkToWanderer(nx, ny);
+            return;
+        }
+
+        if(['#', 'U', 't', 'o', 'Y', '|', 'F', 'T', 'R', '^', '~'].includes(t) && t !== 'R' && t !== '+') { 
             if(this.state.hiddenItems && this.state.hiddenItems[pk]) { this.addToInventory(this.state.hiddenItems[pk], 1); delete this.state.hiddenItems[pk]; return; }
             if(typeof UI !== 'undefined' && UI.shakeView) UI.shakeView();
             if(['#', '^', '|'].includes(t) && this.spawnParticle) this.spawnParticle(nx, ny, 'rubble', 4);
-            if(t === 'W' && this.spawnParticle) this.spawnParticle(nx, ny, 'blood', 6);
             return; 
         }
         
@@ -235,6 +244,7 @@ Object.assign(Game, {
         if (window.WorldWeather && typeof window.WorldWeather.tickStep === 'function') {
             window.WorldWeather.tickStep(this.state);
         }
+        if (typeof this.tickLivingWorld === 'function') this.tickLivingWorld();
 
         if(typeof Network!=='undefined') Network.sendHeartbeat();
 
@@ -247,7 +257,9 @@ Object.assign(Game, {
             return; 
         }
         
-        if(t==='C') { this.enterCity(); return; } 
+        if(t==='C') { this.enterCity('rusty_springs'); return; } 
+        if(t==='O') { this.enterCity('new_arroyo'); return; }
+        if(t==='Z') { this.enterCity('steel_citadel'); return; }
         if(t==='G') {
             if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', 'ghostTown', 1);
             if(typeof UI !== 'undefined' && UI.log && !this._ghostLogged) {
@@ -268,8 +280,8 @@ Object.assign(Game, {
         }
         
         const encounterChance = (this.state.dungeonLevel || 0) > 0 ? 0.012 : 0.03;
-        if(Math.random() < encounterChance && !['=', '+', 'V', 'C', 'E', 'v', 'X', 'B', 'N'].includes(t) && typeof this.startCombat === 'function') { this.startCombat(); return; }
-        if (!(this.state.dungeonLevel > 0) && !['=', '+', 'V', 'C', 'E', 'v', 'X', 'B', 'N'].includes(t) && window.WastelandEvents) {
+        if(Math.random() < encounterChance && !['=', '+', 'V', 'C', 'O', 'Z', 'E', 'v', 'X', 'B', 'N', 'W'].includes(t) && typeof this.startCombat === 'function') { this.startCombat(); return; }
+        if (!(this.state.dungeonLevel > 0) && !['=', '+', 'V', 'C', 'O', 'Z', 'E', 'v', 'X', 'B', 'N', 'W'].includes(t) && window.WastelandEvents) {
             if ((this.state._eventCooldown || 0) > 0) {
                 this.state._eventCooldown--;
             } else if (Math.random() < 0.025) {
@@ -361,6 +373,11 @@ Object.assign(Game, {
         if(bd === 'mountain') zn = "Felsengebirge";
         if(bd === 'city') zn = "Zerfallene Stadt";
         if(bd === 'jungle') zn = "Überwucherter Dschungel";
+        if(typeof WorldGen !== 'undefined' && WorldGen.locations) {
+            if (WorldGen.locations.city && WorldGen.locations.city.x === sx && WorldGen.locations.city.y === sy) zn = "Rusty Springs";
+            else if (WorldGen.locations.oasis && WorldGen.locations.oasis.x === sx && WorldGen.locations.oasis.y === sy) zn = "Oase Neu-Arroyo";
+            else if (WorldGen.locations.citadel && WorldGen.locations.citadel.x === sx && WorldGen.locations.citadel.y === sy) zn = "Stahl-Zitadelle";
+        }
         this.state.zone = `${zn} (${sx},${sy})`; 
         
         this.ensureWalkableSpawn(); 
@@ -381,20 +398,114 @@ Object.assign(Game, {
     forceOpenChest: function(x,y){ if (window.CoopWalkActionGuard?.isBlocked()) return;this.state.currentMap[y][x]='B';if(this.renderStaticMap)this.renderStaticMap();const m=this.state.dungeonLevel||1;this.state.caps+=(100*m);this.addToInventory('legendary_part',1);if(Math.random()<0.5)this.addToInventory('stimpack',1);if(typeof this.updateQuestProgress==='function'){this.updateQuestProgress('minigame','chest',1);if(m>=3){this.updateQuestProgress('dungeon_clear','any',1);if(this.state.dungeonType)this.updateQuestProgress('dungeon_clear',this.state.dungeonType,1);}}if(typeof UI!=='undefined')UI.showDungeonVictory(100*m,m);if(this._leaveTimer)clearTimeout(this._leaveTimer);this._leaveTimer=setTimeout(()=>{if(this.state)this.leaveCity();},4000);},
     leaveCity: function(){ if (window.CoopWalkActionGuard?.isBlocked()) return;if(!this.state)return;const warImDungeon = (this.state.dungeonLevel || 0) > 0;this.state.view='map';this.state.dungeonLevel=0;if(warImDungeon && this.state.sectorExploredCache){this.state.explored=this.state.sectorExploredCache;delete this.state.sectorExploredCache;if(window.ExploredCodec)window.ExploredCodec.rev++;}if(this.state.savedPosition){this.state.player.x=this.state.savedPosition.x;this.state.player.y=this.state.savedPosition.y;this.state.savedPosition=null;}if(warImDungeon && this.state.sector && this.worldData && this.worldData[`${this.state.sector.x},${this.state.sector.y}`] && this.loadSector){if(!Array.isArray(this.state.visitedSectors))this.state.visitedSectors=[];this.loadSector(this.state.sector.x,this.state.sector.y);}if(typeof UI!=='undefined' && typeof UI.switchView==='function')Promise.resolve(UI.switchView('map')).then(()=>{if(this.renderStaticMap)this.renderStaticMap();}).catch(()=>{});},
     
-    enterCity: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+    enterCity: function(cityId = 'rusty_springs') { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        const cid = cityId || 'rusty_springs';
+        this.state.currentCityId = cid;
         this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
-        if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', 'city', 1);
+        const visitTarget = cid === 'rusty_springs' ? 'city' : cid;
+        if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', visitTarget, 1);
         if (typeof UI !== 'undefined' && typeof UI.enterCityCinematic === 'function') {
             UI.enterCityCinematic(() => {
                 this.state.view = 'city';
                 this.saveGame();
-                UI.switchView('city').then(() => { if(UI.renderCity) UI.renderCity(); });
-            });
+                UI.switchView('city').then(() => { if(UI.renderCity) UI.renderCity(cid); });
+            }, cid);
         } else {
             this.state.view = 'city';
             this.saveGame();
-            if(typeof UI !== 'undefined') UI.switchView('city').then(() => { if(UI.renderCity) UI.renderCity(); });
+            if(typeof UI !== 'undefined') UI.switchView('city').then(() => { if(UI.renderCity) UI.renderCity(cid); });
         }
+    },
+
+    talkToWanderer: function(tx, ty) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state) return;
+        if (typeof UI !== 'undefined' && typeof UI.showWandererEncounter === 'function') {
+            UI.showWandererEncounter(tx, ty);
+            return;
+        }
+        this.state.caps = (this.state.caps || 0) + 10;
+        if (typeof UI !== 'undefined' && UI.log) UI.log('Ödland-Wanderer grüßt dich (+10 KK).', 'text-cyan-300');
+        this.saveGame();
+    },
+
+    travelBetweenCities: function(targetCityId) { if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!this.state || !targetCityId || targetCityId === (this.state.currentCityId || 'rusty_springs')) return false;
+        const locMap = {
+            rusty_springs: { key: 'city', poi: 'C', name: 'Rusty Springs' },
+            new_arroyo: { key: 'oasis', poi: 'O', name: 'Oase Neu-Arroyo' },
+            steel_citadel: { key: 'citadel', poi: 'Z', name: 'Stahl-Zitadelle' }
+        };
+        const cfg = locMap[targetCityId];
+        const loc = cfg && typeof WorldGen !== 'undefined' && WorldGen.locations ? WorldGen.locations[cfg.key] : null;
+        if (!cfg || !loc) return false;
+        const cost = 25;
+        if ((this.state.caps || 0) < cost) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`Karawanen-Passage kostet ${cost} KK!`, 'text-red-400');
+            return false;
+        }
+        this.state.caps -= cost;
+        this.state.sector = { x: loc.x, y: loc.y };
+        if (typeof this.loadSector === 'function') this.loadSector(loc.x, loc.y);
+        this.state.player.x = 25;
+        this.state.player.y = 22;
+        if (typeof this.ensureWalkableSpawn === 'function') this.ensureWalkableSpawn();
+        if (typeof this.reveal === 'function') this.reveal(25, 22);
+        this.state.currentCityId = targetCityId;
+        this.state.savedPosition = { x: 25, y: 22 };
+        const visitTarget = targetCityId === 'rusty_springs' ? 'city' : targetCityId;
+        if (typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', visitTarget, 1);
+        this.state.view = 'city';
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`Karawanen-Reise nach ${cfg.name} abgeschlossen (-${cost} KK).`, 'text-yellow-300 font-bold');
+            if (UI.renderCity) UI.renderCity(targetCityId);
+            if (UI.update) UI.update();
+        }
+        return true;
+    },
+
+    tickLivingWorld: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state || (this.state.dungeonLevel || 0) > 0 || this.state.inDialog || !Array.isArray(this.state.currentMap)) return;
+        this.state._livingTick = (this.state._livingTick || 0) + 1;
+        if (this.state._livingTick % 3 !== 0) return;
+
+        const map = this.state.currentMap;
+        const h = map.length, w = map[0] ? map[0].length : 0;
+        if (!h || !w || !this.state.player) return;
+        const px = this.state.player.x, py = this.state.player.y;
+        const walkable = ['.', ',', '_', ';', '"', '='];
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        const moved = [];
+
+        for (let y = 2; y < h - 2; y++) {
+            for (let x = 2; x < w - 2; x++) {
+                const ch = map[y][x];
+                if (ch !== 'W' && ch !== 'N' && ch !== 'M') continue;
+                const dist = Math.abs(x - px) + Math.abs(y - py);
+                if (dist <= 2) continue;
+                if (ch === 'M' && (dist > 14 || Math.random() > 0.45)) continue;
+                if ((ch === 'W' || ch === 'N') && Math.random() > 0.65) continue;
+                const [dx, dy] = dirs[Math.floor(Math.random() * dirs.length)];
+                const nx = x + dx, ny = y + dy;
+                if (nx <= 1 || nx >= w - 2 || ny <= 1 || ny >= h - 2) continue;
+                if (nx === px && ny === py) continue;
+                if (!walkable.includes(map[ny][nx])) continue;
+                moved.push({ x, y, nx, ny, ch });
+            }
+        }
+        if (moved.length === 0) return;
+        const usedDest = new Set();
+        let anyChanged = false;
+        for (const m of moved) {
+            const dk = `${m.nx},${m.ny}`;
+            if (usedDest.has(dk) || map[m.y][m.x] !== m.ch || !walkable.includes(map[m.ny][m.nx])) continue;
+            usedDest.add(dk);
+            map[m.ny][m.nx] = m.ch;
+            map[m.y][m.x] = '.';
+            anyChanged = true;
+        }
+        if (anyChanged && this.renderStaticMap) this.renderStaticMap();
     },
     
     testMinigames: function(){if(UI.els.dialog){UI.els.dialog.style.display='flex';UI.els.dialog.innerHTML='<div class="pip-modal-box text-green-300 p-4 border border-green-500 flex flex-wrap gap-2"><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'hacking\')">HACK</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'lockpicking\')">LOCK</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'defusal\')">DEFUSE</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'memory\')">MEMORY</button><button type="button" class="action-button border-red-500 text-red-400" onclick="UI.els.dialog.style.display=\'none\'">X</button></div>';}},

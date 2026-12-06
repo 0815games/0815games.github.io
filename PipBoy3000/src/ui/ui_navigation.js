@@ -135,6 +135,12 @@ window.Navigation = {
                 if (ort === 'city' && WorldGen.locations.city) {
                     return {x: Number(WorldGen.locations.city.x), y: Number(WorldGen.locations.city.y)};
                 }
+                if ((ort === 'oasis' || ort === 'new_arroyo') && WorldGen.locations.oasis) {
+                    return {x: Number(WorldGen.locations.oasis.x), y: Number(WorldGen.locations.oasis.y)};
+                }
+                if ((ort === 'citadel' || ort === 'steel_citadel') && WorldGen.locations.citadel) {
+                    return {x: Number(WorldGen.locations.citadel.x), y: Number(WorldGen.locations.citadel.y)};
+                }
                 if (ort === 'vault' && WorldGen.locations.vault) {
                     return {x: Number(WorldGen.locations.vault.x), y: Number(WorldGen.locations.vault.y)};
                 }
@@ -143,7 +149,11 @@ window.Navigation = {
                 }
             }
             if (Game.state && Array.isArray(Game.state.worldPOIs)) {
-                const typ = ort === 'city' ? 'C' : (ort === 'vault' ? 'V' : (ort === 'ghostTown' ? 'G' : null));
+                const typ = ort === 'city' ? 'C'
+                    : ((ort === 'oasis' || ort === 'new_arroyo') ? 'O'
+                    : ((ort === 'citadel' || ort === 'steel_citadel') ? 'Z'
+                    : (ort === 'vault' ? 'V'
+                    : (ort === 'ghostTown' ? 'G' : null))));
                 const poi = typ ? Game.state.worldPOIs.find(p => p && p.type === typ) : null;
                 if (poi && Number.isFinite(Number(poi.x)) && Number.isFinite(Number(poi.y))) {
                     return {x: Number(poi.x), y: Number(poi.y)};

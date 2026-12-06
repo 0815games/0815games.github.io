@@ -524,3 +524,65 @@ test('Visuelle & QoL-Upgrades: Quickbar, Item-Vergleich, Begleiter-Stufe-3-Perks
   assert.ok(window.document.getElementById('char-milestones').textContent.includes('KAMMERJÄGER'), 'Abzeichen sichtbar');
 });
 
+test('Neue Städte (Oase Neu-Arroyo & Stahl-Zitadelle), Stadtplatz, Karawanen-Schnellreise & Wanderer funktionieren', () => {
+  const { window, Game, UI } = setupGame();
+  const { WorldGen, Navigation } = window;
+  Game.renderStaticMap = () => {};
+  WorldGen.setSeed(987654);
+
+  assert.ok(WorldGen.locations.oasis && WorldGen.locations.citadel, 'oasis und citadel erzeugt');
+  const oasisLoc = WorldGen.locations.oasis;
+  const citLoc = WorldGen.locations.citadel;
+  assert.notDeepEqual(oasisLoc, WorldGen.locations.city);
+  assert.notDeepEqual(citLoc, WorldGen.locations.city);
+  assert.notDeepEqual(oasisLoc, citLoc);
+
+  const oasisMap = WorldGen.createSector(50, 50, oasisLoc.x, oasisLoc.y);
+  assert.equal(oasisMap[21][25], 'O');
+  assert.equal(WorldGen.getSectorBiome(oasisLoc.x, oasisLoc.y), 'city');
+
+  const citMap = WorldGen.createSector(50, 50, citLoc.x, citLoc.y);
+  assert.equal(citMap[21][25], 'Z');
+  assert.equal(WorldGen.getSectorBiome(citLoc.x, citLoc.y), 'city');
+
+  const pois = UI.collectWorldPois();
+  assert.ok(pois.some(p => p.type === 'O' && p.name.includes('Neu-Arroyo')));
+  assert.ok(pois.some(p => p.type === 'Z' && p.name.includes('Stahl-Zitadelle')));
+
+  assert.deepEqual(Navigation.zielAusQuest('q_visit_arroyo'), oasisLoc);
+  assert.deepEqual(Navigation.zielAusQuest('q_visit_citadel'), citLoc);
+
+  // Städte rendern & Bewohner-Dialog / Schnellreise prüfen
+  Game.state.caps = 100;
+  Game.state.discoveredPOIs = {
+    [`${WorldGen.locations.city.x},${WorldGen.locations.city.y}`]: ['C'],
+    [`${oasisLoc.x},${oasisLoc.y}`]: ['O'],
+    [`${citLoc.x},${citLoc.y}`]: ['Z']
+  };
+  UI.renderCity('new_arroyo');
+  assert.ok(window.document.getElementById('view-container').textContent.includes('OASE NEU-ARROYO'));
+  assert.ok(window.document.getElementById('view-container').textContent.includes('OASEN-HEILQUELLE'));
+
+  UI.renderTownSquare('steel_citadel');
+  assert.ok(window.document.getElementById('view-container').textContent.includes('Paladin Vance'));
+
+  assert.equal(Game.travelBetweenCities('steel_citadel'), true);
+  assert.equal(Game.state.currentCityId, 'steel_citadel');
+  assert.equal(Game.state.caps, 75);
+
+  // Wanderer-Begegnung
+  if (!window.document.getElementById('dialog-overlay')) {
+    const dlg = window.document.createElement('div');
+    dlg.id = 'dialog-overlay';
+    window.document.body.appendChild(dlg);
+  }
+  Game.state.view = 'map';
+  Game.talkToWanderer(24, 24);
+  assert.ok(window.document.getElementById('w-btn-rumor'));
+  window.document.getElementById('w-btn-gift').click();
+  assert.equal(Game.state.caps, 87);
+  window.document.getElementById('w-btn-close').click();
+  assert.equal(Game.state.inDialog, false);
+});
+
+

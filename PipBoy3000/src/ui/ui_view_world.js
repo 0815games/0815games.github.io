@@ -240,7 +240,7 @@ Object.assign(UI, {
             '.': '#4a4036', ',': '#6e6259', '_': '#8b5a2b', '"': '#1a3300', 
             ';': '#1e1e11', '~': '#2244aa', '^': '#6b5b45', 'Y': '#333333', 
             '#': '#222222', '=': '#555555', '+': '#654321', 't': '#0f2405', 
-            'V': '#ffcc00', 'C': '#ff4400', 'G': '#cccccc', 'X': '#8B4513',
+            'V': '#ffcc00', 'C': '#ff4400', 'O': '#22d3ee', 'Z': '#facc15', 'G': '#cccccc', 'X': '#8B4513',
             'S': '#00e5ff', 'H': '#a855f7', 'A': '#ef4444', 'R': '#f97316', 'K': '#39ff14'
         };
 
@@ -288,6 +288,8 @@ Object.assign(UI, {
         const meta = {
             V: { icon: '⚙️', name: 'Vault 101', desc: 'Sicherer Ausgangspunkt, Klinik-Terminal & Basis', farbe: '#fde047' },
             C: { icon: '🏙️', name: 'Rusty Springs', desc: 'Ödland-Stadt mit Händler, Klinik, Werkbank & Glücksspiel', farbe: '#fb923c' },
+            O: { icon: '🌴', name: 'Oase Neu-Arroyo', desc: 'Grüne Hydroponik-Siedlung mit Heilquelle, Botanik-Handel & Stadtplatz', farbe: '#22d3ee' },
+            Z: { icon: '🏰', name: 'Stahl-Zitadelle', desc: 'Befestigte Bastion mit Waffenkammer, Taktik-Simulator & Mod-Werkbank', farbe: '#facc15' },
             G: { icon: '👻', name: 'Geisterstadt', desc: 'Verlassene Ruinen im radioaktiven Nebel', farbe: '#c084fc' },
             S: { icon: '🛒', name: 'Supermarkt', desc: 'Dungeon (3 Ebenen) · Vorräte & Plünderer', farbe: '#38bdf8' },
             H: { icon: '🕳️', name: 'Verstrahlte Höhle', desc: 'Dungeon (3 Ebenen) · Mutierte Kreaturen', farbe: '#a855f7' },
@@ -311,6 +313,8 @@ Object.assign(UI, {
         if (typeof WorldGen !== 'undefined' && WorldGen.locations) {
             if (WorldGen.locations.vault) addPoi(WorldGen.locations.vault.x, WorldGen.locations.vault.y, 'V');
             if (WorldGen.locations.city) addPoi(WorldGen.locations.city.x, WorldGen.locations.city.y, 'C');
+            if (WorldGen.locations.oasis) addPoi(WorldGen.locations.oasis.x, WorldGen.locations.oasis.y, 'O');
+            if (WorldGen.locations.citadel) addPoi(WorldGen.locations.citadel.x, WorldGen.locations.citadel.y, 'Z');
             if (WorldGen.locations.ghostTown) addPoi(WorldGen.locations.ghostTown.x, WorldGen.locations.ghostTown.y, 'G');
         } else if (Game.state && Array.isArray(Game.state.worldPOIs)) {
             Game.state.worldPOIs.forEach(p => { if (p) addPoi(p.x, p.y, p.type); });

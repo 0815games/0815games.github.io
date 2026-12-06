@@ -49,6 +49,30 @@
       minLvl: 1,
       reward: { xp: 150, caps: 50, items: [{ id: "stimpack", c: 2 }] }
     },
+    {
+      id: "q_visit_arroyo",
+      title: "Die grüne Oase",
+      desc: "Karawanen berichten von 'Oase Neu-Arroyo' – einer blühenden Hydroponik-Siedlung im Ödland. Entdecke und betritt die Oase.",
+      type: "visit",
+      target: "new_arroyo",
+      navTarget: "oasis",
+      amount: 1,
+      preReq: "q_explore",
+      minLvl: 2,
+      reward: { xp: 240, caps: 120, items: [{ id: "stimpack", c: 2 }, { id: "radaway", c: 1 }] }
+    },
+    {
+      id: "q_visit_citadel",
+      title: "Bastion aus Stahl",
+      desc: "Hoch im Sektor-Netz liegt die schwer befestigte 'Stahl-Zitadelle' voller Technik und Waffenmeister. Finde und betritt die Zitadelle.",
+      type: "visit",
+      target: "steel_citadel",
+      navTarget: "citadel",
+      amount: 1,
+      preReq: "q_explore",
+      minLvl: 4,
+      reward: { xp: 380, caps: 200, items: [{ id: "mod_receiver_hardened", c: 1 }, { id: "ammo_cell", c: 15 }] }
+    },
     // AKT 2 (Der Funkmast)
     {
       id: "q_radio_silence",
@@ -422,6 +446,8 @@
     "line_wall": "#39ff14",
     "V": "#39ff14",
     "C": "#eab308",
+    "O": "#22d3ee",
+    "Z": "#facc15",
     "S": "#ff0000",
     "G": "#00ffff",
     "H": "#888888",
