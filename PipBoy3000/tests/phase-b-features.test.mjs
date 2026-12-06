@@ -930,6 +930,62 @@ test('15. Endgame-Ausbau: Legendäre Veredelung (LegendaryForge), Begleiter-Meis
   assert.ok(indexHtml.includes("serviceWorker.register('sw.js')"), 'index.html registriert sw.js');
 });
 
+test('16. Werkbank-Modding-Tutorial, aktualisierte Städte-Wiki & Apex-Bestiarium', () => {
+  const { window, Game, UI } = setupGame({
+    lvl: 6,
+    caps: 300,
+    equip: {
+      weapon: { id: 'laser_rifle', name: 'Lasergewehr', count: 1 },
+      body: { id: 'leather_armor', name: 'Lederrüstung', count: 1 }
+    },
+    inventory: [
+      { id: 'mod_scope', count: 1 },
+      { id: 'legendary_part', count: 1 }
+    ]
+  });
+  Game.renderStaticMap = () => {};
+
+  // 1. Werkbank-Modding-Tutorial öffnet beim ersten Besuch von MODDEN automatisch
+  UI.renderCrafting('mod');
+  const tutPanel = window.document.getElementById('workbench-tutorial-panel');
+  assert.ok(tutPanel, 'Werkbank-Modding-Tutorial wird im MODDEN-Tab automatisch angezeigt');
+  assert.match(tutPanel.textContent, /WERKBANK- & MODDING-TUTORIAL/);
+  assert.match(tutPanel.textContent, /ABGESTIMMT/);
+  assert.match(tutPanel.textContent, /Legendäre Veredelung/);
+  assert.match(window.document.getElementById('crafting-list').textContent, /ENERGIE/, 'Waffen-Kategorie-Badge wird angezeigt');
+
+  // Ausblenden speichert Zustand, Toggle öffnet auf jedem Reiter wieder
+  window.document.getElementById('workbench-tutorial-dismiss').click();
+  assert.equal(Game.state._workbenchTutDismissed, true, 'Dismiss-Flag wird gespeichert');
+  assert.equal(window.document.getElementById('workbench-tutorial-panel'), null, 'Tutorial nach Ausblenden geschlossen');
+
+  UI.renderCrafting('create');
+  assert.equal(window.document.getElementById('workbench-tutorial-panel'), null, 'Auf HERSTELLEN bleibt Tutorial ausgeblendet');
+  window.document.getElementById('workbench-tutorial-toggle').click();
+  assert.ok(window.document.getElementById('workbench-tutorial-panel'), 'Tutorial lässt sich über Toggle-Button jederzeit wieder öffnen');
+
+  // 2. Städte-Wiki & Kopfgeldbrett spiegeln alle 3 Städte ohne veraltetes Glücksspiel
+  const locNames = (window.GameData.locations || []).map(l => l.name).join(' | ');
+  const locDescs = (window.GameData.locations || []).map(l => l.desc).join(' | ');
+  assert.ok(locNames.includes('Rusty Springs'), 'Rusty Springs im Wiki ORTE');
+  assert.ok(locNames.includes('Oase Neu-Arroyo'), 'Oase Neu-Arroyo im Wiki ORTE');
+  assert.ok(locNames.includes('Stahl-Zitadelle'), 'Stahl-Zitadelle im Wiki ORTE');
+  assert.ok(!locDescs.includes('Glücksspiel'), 'Veraltetes Stadt-Glücksspiel aus Rusty Springs entfernt');
+
+  Game.state.currentCityId = 'new_arroyo';
+  UI.renderBountyBoard();
+  assert.match(window.document.getElementById('view-container').textContent, /OASE NEU-ARROYO KOPFGELDER/);
+
+  // 3. Bestiarium zeigt auch Apex-Weltbosse
+  const wikiContent = window.document.createElement('div');
+  wikiContent.id = 'wiki-content';
+  window.document.body.appendChild(wikiContent);
+  UI.renderWiki('monsters');
+  assert.match(wikiContent.textContent, /Matriarchin der Todeskrallen/);
+  assert.match(wikiContent.textContent, /Supermutanten-Behemoth/);
+  assert.match(wikiContent.textContent, /Wachbot-Koloss OMEGA/);
+});
+
 
 
 

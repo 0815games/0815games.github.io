@@ -594,10 +594,13 @@
   ];
   window.GameData.locations = [
     { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose, strahlungsfreie Heilung." },
-    { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, Doc's Klinik, Glücksspiel und die Werkbank (Herstellen, Modden, Zerlegen)." },
-    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene, schwer verstrahlte Ruinenstadt voller Leuchtender Nebel-Ghule, Mutanten, verschlossener Schließfächer, Stimmen-Terminal und dem Leuchtenden Aufseher." },
+    { name: "Rusty Springs (C)", coord: "[KOMPASS / KARAWANE]", desc: "Das zentrale Handelskreuz des Ödlands: Moiras Handelsposten, Karawanen-Fundbörse, Dr. Zimmermanns Klinik, Werkbank (Herstellen, Modden & Legendäre Veredelung, Zerlegen), Stadtplatz, Schwarzes Brett, Begleiter-Treff & Karawanen-Tor." },
+    { name: "Oase Neu-Arroyo (O)", coord: "[KOMPASS / KARAWANE]", desc: "Grüne, strahlungsfreie Hydroponik-Siedlung: Botanik-Basar für Medizin & Proviant, günstige Heilquelle (+35 TP & -35 RAD), Hydroponik-Ernte, Werkbank, Schwarzes Brett, Begleiter-Treff & Karawanen-Tor." },
+    { name: "Stahl-Zitadelle (Z)", coord: "[KOMPASS / KARAWANE]", desc: "Schwer befestigte Bastion: Rüstungs- & Waffenkammer, Taktik-Simulator, Stählerner Ring (Best-of-3-Arena), Panzer-Werkbank (inkl. Modding & Veredelung), Schwarzes Brett & Apex-Weltboss-Koordinaten ab Lvl 8." },
+    { name: "Stadtruf & Karawanen-Tor", coord: "[STÄDTE]", desc: "Jede Stadt hat eigenen Ruf (Fremder → Bekannter → Verbündeter → Ehrenbürger): bis zu −25 % Händlerpreise, ab Verbündeter kostenlose Schnellreise am Karawanen-Tor und ab 100 Ruf ein Ehrenbürger-Unikat (★)." },
+    { name: "Geisterstadt (G)", coord: "[KOMPASS]", desc: "Eine verlassene, schwer verstrahlte Ruinenstadt voller Leuchtender Nebel-Ghule, Mutanten, verschlossener Schließfächer, Stimmen-Terminal und dem Leuchtenden Aufseher." },
     { name: "Fahrende Karawanen (N)", coord: "[STRASSEN]", desc: "Wandernde Händler entlang von Handelsstraßen: verkaufen seltene Waffen-Mods, zahlen +40 % mehr für Schrott und bieten Feldjustierung, Truhen-Kurier und Späher-Karten." },
-    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte, verstrahlte Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit 3 Ebenen, Minispiel-Truhen und benannten Ebene-3-Endbossen." },
+    { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte, verstrahlte Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit 3 Ebenen, Minispiel-Truhen und benannten Ebene-3-Endbossen (garantierter Mod + Legendäres Modul)." },
     { name: "Brunnen & Pfützen (b/p)", coord: "[ÖDLAND]", desc: "Gelegentliche Wasserquellen am Kartenrand: freiwilliges Trinken heilt bis zu 20 TP, verursacht aber Strahlung (Brunnen 5 RAD, Pfütze 10 RAD)." },
     { name: "Wälder & Dschungel", coord: "[BIOM]", desc: "Verstrahlte Wälder und überwucherte Dschungel – Heimat von wilden Hunden, Blähfliegen, Yao Guai und Nachtpirschern." },
     { name: "Die Glühende See & Sümpfe", coord: "[BIOM]", desc: "Stark verstrahlte Wüsten und Todes-Sümpfe mit wandernden RAD-Wolken, Skorpionen, Schlingern und Mirelurks." }
@@ -34436,7 +34439,7 @@
           kind: "collect",
           target: c.target,
           title: `LIEFERUNG: ${cAmt}× ${c.label}`,
-          desc: `Bringe ${cAmt}× ${c.label} zurück ans Schwarze Brett in Rusty Springs.`,
+          desc: `Bringe ${cAmt}× ${c.label} zurück an das Schwarze Brett einer Siedlung.`,
           max: cAmt,
           progress: 0,
           status: "open",
@@ -34524,7 +34527,7 @@
             c.progress += 1;
             changed = true;
             if (c.progress >= c.max && typeof UI !== "undefined" && UI.log) {
-              UI.log(`📌 Kopfgeld bereit in Rusty Springs: ${c.title}`, "text-yellow-300 font-bold");
+              UI.log(`📌 Kopfgeld bereit am Schwarzen Brett: ${c.title}`, "text-yellow-300 font-bold");
             }
           }
         } else if (c.kind === "dungeon_boss" && enemy && enemy.isBoss) {
@@ -34533,7 +34536,7 @@
               c.progress = c.max;
               changed = true;
               if (typeof UI !== "undefined" && UI.log) {
-                UI.log(`📌 Boss-Kopfgeld bereit in Rusty Springs: ${c.title}`, "text-yellow-300 font-bold");
+                UI.log(`📌 Boss-Kopfgeld bereit am Schwarzen Brett: ${c.title}`, "text-yellow-300 font-bold");
               }
             }
           }
@@ -37815,7 +37818,7 @@
     collectWorldPois: function() {
       const meta = {
         V: { icon: "⚙️", name: "Vault 101", desc: "Sicherer Ausgangspunkt, Klinik-Terminal & Basis", farbe: "#fde047" },
-        C: { icon: "🏙️", name: "Rusty Springs", desc: "Ödland-Stadt mit Händler, Klinik, Werkbank & Glücksspiel", farbe: "#fb923c" },
+        C: { icon: "🏙️", name: "Rusty Springs", desc: "Handelszentrum mit Moiras Laden, Klinik, Werkbank, Fundbörse & Kopfgeld-Brett", farbe: "#fb923c" },
         O: { icon: "🌴", name: "Oase Neu-Arroyo", desc: "Grüne Hydroponik-Siedlung mit Heilquelle, Botanik-Handel & Stadtplatz", farbe: "#22d3ee" },
         Z: { icon: "🏰", name: "Stahl-Zitadelle", desc: "Befestigte Bastion mit Waffenkammer, Taktik-Simulator & Mod-Werkbank", farbe: "#facc15" },
         G: { icon: "👻", name: "Geisterstadt", desc: "Verlassene Ruinen im radioaktiven Nebel", farbe: "#c084fc" },
@@ -38237,12 +38240,14 @@
       const view = document.getElementById("view-container");
       if (!view) return;
       view.innerHTML = "";
+      const cid = Game.state.currentCityId || "rusty_springs";
+      const clinicMeta = cid === "new_arroyo" ? { title: "KRÄUTER-KLINIK", sub: "OASE NEU-ARROYO · DR. ZIMMERMANN & FELDMEDIZIN" } : cid === "steel_citadel" ? { title: "ZITADELLEN-MEDBAY", sub: "STAHL-ZITADELLE · TRAUMA- & STRAHLUNGSSTATION" } : { title: "DR. ZIMMERMANN", sub: "RUSTY SPRINGS · MEDIZINISCHES ZENTRUM" };
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
       wrapper.innerHTML = `
             <div class="pip-header">
-                <h2 class="pip-title">DR. ZIMMERMANN</h2>
-                <div class="text-xs text-green-500 tracking-widest uppercase">MEDIZINISCHES ZENTRUM</div>
+                <h2 class="pip-title">${clinicMeta.title}</h2>
+                <div class="text-xs text-green-500 tracking-widest uppercase">${clinicMeta.sub}</div>
             </div>
             
             <div class="flex-1 flex flex-col items-center justify-center gap-5 text-center overflow-y-auto custom-scroll min-h-0">
@@ -38281,26 +38286,47 @@
       const view = document.getElementById("view-container");
       if (!view) return;
       view.innerHTML = "";
+      const manualTut = Game.state ? Game.state._workbenchTutManual : void 0;
+      const showTutorial = typeof manualTut === "boolean" ? manualTut : tab === "mod" && !(Game.state && Game.state._workbenchTutDismissed);
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
+      const headerSub = tab === "mod" ? "Waffen-, Rüstungs-Mods & Legendäre Veredelung" : tab === "scrap" ? "Alte Ausrüstung & Schrott wiederverwerten" : "Ausrüstung, Mods & Munition fertigen";
       const header = document.createElement("div");
-      header.className = "pip-header flex items-center justify-center gap-3";
+      header.className = "pip-header flex items-center justify-between gap-3";
       header.innerHTML = `
-            <img src="${tab === "mod" ? "assets/town-modbench.jpg" : "assets/town-workbench.jpg"}" alt="" class="w-11 h-11 object-contain shrink-0" style="mix-blend-mode: screen;">
-            <div>
-                <h2 class="pip-title">${tab === "mod" ? "WAFFEN-WERKBANK" : "WERKBANK"}</h2>
-                <div class="text-xs text-green-500 tracking-widest uppercase">${tab === "mod" ? "Waffen-Mods montieren & anpassen" : "Zustand: Rostig, aber funktional"}</div>
+            <div class="flex items-center gap-3 min-w-0">
+                <img src="${tab === "mod" ? "assets/town-modbench.jpg" : "assets/town-workbench.jpg"}" alt="" class="w-11 h-11 object-contain shrink-0" style="mix-blend-mode: screen;">
+                <div class="min-w-0">
+                    <h2 class="pip-title truncate">${tab === "mod" ? "WAFFEN-WERKBANK" : "WERKBANK"}</h2>
+                    <div class="text-xs text-green-500 tracking-widest uppercase truncate">${headerSub}</div>
+                </div>
             </div>
+            <button type="button" id="workbench-tutorial-toggle" class="action-button text-xs px-2.5 py-1.5 font-bold shrink-0 ${showTutorial ? "border-yellow-400 text-yellow-300 bg-yellow-950/30" : "border-cyan-700 text-cyan-300"}">
+                ${showTutorial ? "✕ ANLEITUNG" : "❓ TUTORIAL"}
+            </button>
         `;
       wrapper.appendChild(header);
+      header.querySelector("#workbench-tutorial-toggle").onclick = () => {
+        if (!Game.state) return;
+        const next = !showTutorial;
+        Game.state._workbenchTutManual = next;
+        if (!next && tab === "mod") Game.state._workbenchTutDismissed = true;
+        UI.renderCrafting(tab);
+      };
       const getTabClass = (t) => tab === t ? "bg-[#39ff14] text-black border-b-4 border-green-300 font-bold" : "bg-[#001100] text-green-600 border-b border-green-900 hover:text-green-300";
       const tabsDiv = document.createElement("div");
       tabsDiv.className = "flex w-full border-b-2 border-green-800 bg-black shrink-0 mb-3";
       tabsDiv.innerHTML = `
-            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass("create")}" onclick="UI.renderCrafting('create')">HERSTELLEN</button>
-            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass("mod")}" onclick="UI.renderCrafting('mod')">MODDEN</button>
-            <button type="button" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass("scrap")}" onclick="UI.renderCrafting('scrap')">ZERLEGEN</button>
+            <button type="button" data-craft-tab="create" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass("create")}">HERSTELLEN</button>
+            <button type="button" data-craft-tab="mod" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass("mod")}">MODDEN</button>
+            <button type="button" data-craft-tab="scrap" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass("scrap")}">ZERLEGEN</button>
         `;
+      tabsDiv.querySelectorAll("[data-craft-tab]").forEach((btn) => {
+        btn.onclick = () => {
+          if (Game.state) Game.state._workbenchTutManual = void 0;
+          UI.renderCrafting(btn.dataset.craftTab);
+        };
+      });
       wrapper.appendChild(tabsDiv);
       const listContent = document.createElement("div");
       listContent.id = "crafting-list";
@@ -38313,6 +38339,85 @@
       footerBtn.onclick = () => UI.renderCity();
       wrapper.appendChild(footerBtn);
       view.appendChild(wrapper);
+      const armorSlotsAll = ["body", "head", "arms", "legs", "feet", "back"];
+      const moddableWeaponsCount = (Game.state.equip?.weapon && Game.state.equip.weapon.id && Game.state.equip.weapon.id !== "fists" ? 1 : 0) + (Game.state.inventory || []).filter((i) => Game.items?.[i.id]?.type === "weapon" && i.id !== "fists").length;
+      const moddableArmorsCount = armorSlotsAll.filter((s) => Game.state.equip?.[s]?.id).length + (Game.state.inventory || []).filter((i) => armorSlotsAll.includes(Game.items?.[i.id]?.type)).length;
+      const modsAvailableCount = (Game.state.inventory || []).filter((i) => {
+        const t = Game.items?.[i.id]?.type;
+        return (t === "weapon_mod" || t === "armor_mod") && (i.count || 0) > 0;
+      }).length;
+      let installedModsTotal = 0;
+      let hasForgedItem = false;
+      const inspectItem = (it) => {
+        if (!it) return;
+        if (it.mods && typeof it.mods === "object") {
+          installedModsTotal += Object.values(it.mods).filter(Boolean).length;
+        }
+        if (it.props && it.props.legendaryAffix) hasForgedItem = true;
+      };
+      inspectItem(Game.state.equip?.weapon);
+      armorSlotsAll.forEach((s) => inspectItem(Game.state.equip?.[s]));
+      (Game.state.inventory || []).forEach(inspectItem);
+      const legModCount = window.LegendaryForge ? window.LegendaryForge.getModuleCount(Game.state) : 0;
+      if (showTutorial) {
+        const step1Done = moddableWeaponsCount + moddableArmorsCount > 0;
+        const step2Done = modsAvailableCount + installedModsTotal > 0;
+        const step3Done = installedModsTotal > 0;
+        const step4Done = hasForgedItem;
+        const doneTotal = [step1Done, step2Done, step3Done, step4Done].filter(Boolean).length;
+        const tutCard = document.createElement("section");
+        tutCard.id = "workbench-tutorial-panel";
+        tutCard.className = "border-2 border-cyan-500/80 bg-[#01100e] p-3 mb-2 space-y-2 text-xs font-mono";
+        tutCard.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-900 pb-1.5">
+                    <div class="font-bold text-cyan-300 text-sm tracking-wider uppercase">🔧 WERKBANK- &amp; MODDING-TUTORIAL</div>
+                    <span class="text-[11px] bg-cyan-950 border border-cyan-700 text-yellow-300 px-2 py-0.5">${doneTotal}/4 SCHRITTE</span>
+                </div>
+                <div class="space-y-1.5 leading-relaxed text-green-200/90">
+                    <div class="flex items-start gap-2 border border-green-900/70 bg-black/50 p-2">
+                        <span class="${step1Done ? "text-[#39ff14]" : "text-yellow-400"} font-bold shrink-0">${step1Done ? "✔" : "○"}</span>
+                        <div><span class="text-yellow-300 font-bold">1. Ausrüstung bereitlegen:</span> Rüste eine Waffe (keine Fäuste) oder Rüstung/Rucksack aus bzw. trage sie im Rucksack. Jede Karte zeigt ihre Kategorie (<span class="text-cyan-300">BALLISTIK / ENERGIE / NAHKAMPF / RÜSTUNG / RUCKSACK</span>).</div>
+                    </div>
+                    <div class="flex items-start justify-between gap-2 border border-green-900/70 bg-black/50 p-2">
+                        <div class="flex items-start gap-2">
+                            <span class="${step2Done ? "text-[#39ff14]" : "text-yellow-400"} font-bold shrink-0">${step2Done ? "✔" : "○"}</span>
+                            <div><span class="text-yellow-300 font-bold">2. Mod-Teile beschaffen:</span> Stelle Mods im Reiter <span class="text-[#39ff14] font-bold">HERSTELLEN</span> selbst her, kaufe sie bei <span class="text-cyan-300">Fahrenden Karawanen (N)</span> oder plündere sie von <span class="text-red-300">Dungeon-Ebene-3-Bossen</span>.</div>
+                        </div>
+                        ${tab !== "create" ? `<button type="button" class="action-button text-[11px] px-2 py-1 shrink-0" onclick="if(Game.state)Game.state._workbenchTutManual=undefined; UI.renderCrafting('create')">→ HERSTELLEN</button>` : ""}
+                    </div>
+                    <div class="flex items-start gap-2 border border-green-900/70 bg-black/50 p-2">
+                        <span class="${step3Done ? "text-[#39ff14]" : "text-yellow-400"} font-bold shrink-0">${step3Done ? "✔" : "○"}</span>
+                        <div><span class="text-yellow-300 font-bold">3. Einbauen &amp; Set-Synergie:</span> Waffen tragen bis zu <span class="text-[#39ff14]">3 Mods</span> (je 1× pro Slot: Lauf, Visier, Magazin, Verschluss/Spule, Klinge, Griff). Ab <span class="text-cyan-300">2 Mods = ABGESTIMMT</span> (+5% DMG, +5% Treffer), ab <span class="text-cyan-300">3 Mods = MEISTERWERK</span> (+10% DMG, +5% Treffer). Rüstung &amp; Rucksäcke tragen <span class="text-cyan-300">2 Mods</span> (z. B. Bleiauskleidung +25 RAD, Tiefe Taschen +4 Slots). <span class="text-yellow-200">Ausbauen ist 100 % verlustfrei!</span></div>
+                    </div>
+                    <div class="flex items-start gap-2 border border-yellow-900/70 bg-black/50 p-2">
+                        <span class="${step4Done ? "text-[#39ff14]" : "text-yellow-400"} font-bold shrink-0">${step4Done ? "✔" : "○"}</span>
+                        <div><span class="text-yellow-300 font-bold">4. Legendäre Veredelung (★):</span> Mit <span class="text-yellow-300">1× Legendäres Modul</span> (vorhanden: ${legModCount}) + <span class="text-yellow-300">200 KK</span> prägst du im Abschnitt unten einen dauerhaften Legendär-Affix auf — vorhandene Mods bleiben erhalten!</div>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-cyan-900/70">
+                    ${tab !== "mod" ? `<button type="button" class="action-button text-[11px] px-2.5 py-1 border-cyan-500 text-cyan-300" onclick="if(Game.state)Game.state._workbenchTutManual=true; UI.renderCrafting('mod')">→ ZUM MODDEN-REITER</button>` : '<span class="text-[11px] text-cyan-400/90">Tipp: Über ❓ TUTORIAL im Kopf jederzeit wieder aufrufbar.</span>'}
+                    <button type="button" id="workbench-tutorial-dismiss" class="action-button text-[11px] px-2.5 py-1 border-green-600 text-green-300">VERSTANDEN / AUSBLENDEN</button>
+                </div>
+            `;
+        listContent.appendChild(tutCard);
+        tutCard.querySelector("#workbench-tutorial-dismiss").onclick = () => {
+          if (Game.state) {
+            Game.state._workbenchTutDismissed = true;
+            Game.state._workbenchTutManual = false;
+            if (typeof Game.saveGame === "function") Game.saveGame();
+          }
+          UI.renderCrafting(tab);
+        };
+      } else if (tab !== "mod") {
+        const tipBar = document.createElement("div");
+        tipBar.className = "flex items-center justify-between gap-2 border border-cyan-900/60 bg-[#010b0a] px-2.5 py-1.5 text-[11px] font-mono text-cyan-300/90";
+        tipBar.innerHTML = `<span>💡 Neu beim Waffen- &amp; Rüstungs-Modding?</span><button type="button" class="underline text-yellow-300 hover:text-yellow-200 font-bold shrink-0">MODDING-TUTORIAL ÖFFNEN</button>`;
+        tipBar.querySelector("button").onclick = () => {
+          if (Game.state) Game.state._workbenchTutManual = true;
+          UI.renderCrafting("mod");
+        };
+        listContent.appendChild(tipBar);
+      }
       if (tab === "create") {
         const recipes = Game.recipes || [];
         const known = Game.state.knownRecipes || [];
@@ -38415,8 +38520,10 @@
                                     onclick="window.WeaponMods.removeMod('${entry.targetType}', ${entry.targetIndex}, '${slot}'); UI.renderCrafting('mod');">AUSBAUEN</button>
                             </div>`;
             }).join("");
+            const wCatRaw = window.WeaponMods && window.WeaponMods.getWeaponCategory ? window.WeaponMods.getWeaponCategory(w.id) : null;
+            const wCatLabel = wCatRaw === "energy" ? "ENERGIE" : wCatRaw === "melee" ? "NAHKAMPF" : "BALLISTIK";
             const compatibleMods = modsInInv.filter((m) => window.WeaponMods && window.WeaponMods.isCompatible(w, m.def));
-            const availHtml = compatibleMods.length === 0 ? '<div class="text-xs text-green-800">Keine passenden Waffen-Mods im Rucksack.</div>' : compatibleMods.map((m) => {
+            const availHtml = compatibleMods.length === 0 ? `<div class="text-xs text-green-700">${modsInInv.length === 0 ? "Keine Waffen-Mods im Rucksack — fertige welche unter HERSTELLEN oder kaufe sie bei Karawanen (N)." : `Kein Mod im Rucksack passt zu ${wCatLabel} (z. B. Klinge = Nahkampf, Spule = Energie, Verschluss = Ballistik).`}</div>` : compatibleMods.map((m) => {
               const hasInSlot = w.mods && w.mods[m.def.modSlot];
               const fullSlots = !hasInSlot && installed.length >= 3;
               const label = hasInSlot ? "ERSETZEN" : "EINBAUEN";
@@ -38438,7 +38545,7 @@
                                 ${UI.itemSymbol(w.id, "weapon", "mittel")}
                                 <div class="min-w-0">
                                     <div class="font-bold text-lg text-yellow-400 truncate">${wName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ""}</div>
-                                    <div class="text-xs text-green-400 font-mono">DMG: <span class="text-[#39ff14] font-bold">${stats.dmg}</span> | MODS: ${installed.length}/3</div>
+                                    <div class="text-xs text-green-400 font-mono">DMG: <span class="text-[#39ff14] font-bold">${stats.dmg}</span> | MODS: ${installed.length}/3 | <span class="text-cyan-300">${wCatLabel}</span></div>
                                     ${w.props && w.props.modSynergy ? `<div class="text-[10px] text-cyan-300 font-mono">★ SYNERGIE: ${w.props.modSynergy}</div>` : ""}
                                     ${w.props && w.props.legendaryLabel ? `<div class="text-[10px] text-yellow-300 font-mono">🌟 ${w.props.legendaryLabel}: ${w.props.legendaryDesc || ""}</div>` : ""}
                                 </div>
@@ -38498,13 +38605,14 @@
                                     onclick="window.ArmorMods.installMod('${entry.targetType}', ${targetArg}, ${m.idx}); UI.renderCrafting('mod');">${label}</button>
                             </div>`;
             }).join("");
+            const aCatLabel = entry.slot === "back" ? "RUCKSACK" : "RÜSTUNG";
             card.innerHTML = `
                         <div class="flex items-center justify-between gap-2 border-b border-green-900 pb-2">
                             <div class="flex items-center gap-2 min-w-0">
                                 ${UI.itemSymbol(a.id, entry.slot, "mittel")}
                                 <div class="min-w-0">
                                     <div class="font-bold text-lg text-cyan-300 truncate">${aName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ""}</div>
-                                    <div class="text-xs text-green-400 font-mono">DEF: <span class="text-[#39ff14] font-bold">${totalDef}</span> | MODS: ${installed.length}/2</div>
+                                    <div class="text-xs text-green-400 font-mono">DEF: <span class="text-[#39ff14] font-bold">${totalDef}</span> | MODS: ${installed.length}/2 | <span class="text-cyan-300">${aCatLabel}</span></div>
                                     ${a.props && a.props.legendaryLabel ? `<div class="text-[10px] text-yellow-300 font-mono">🌟 ${a.props.legendaryLabel}: ${a.props.legendaryDesc || ""}</div>` : ""}
                                 </div>
                             </div>
@@ -38903,7 +39011,7 @@
         type: "craft",
         img: "assets/town-workbench.jpg",
         label: cid === "steel_citadel" ? "PANZER-WERKBANK" : "WERKBANK",
-        sub: "Fertigen • Modden • Zerlegen",
+        sub: "Fertigen • Modden & Veredeln • Zerlegen",
         onClick: () => {
           if (UI.renderCrafting) UI.renderCrafting();
         }
@@ -39114,8 +39222,8 @@
             icon: "🔧",
             name: "Tüftlerin Moira",
             role: "SCHROTT-EXPERTIN",
-            line: bounties >= 5 ? `„${bounties} Kopfgelder schon erledigt? Mein Laden gibt dir inzwischen einen saftigen Ruf-Rabatt!“` : "„Bring mir alte Rüstungen oder Waffen-Mods an die Werkbank – dort holst du richtig Schaden raus.“",
-            tip: "Jede Waffen-Mod verändert sogar deine V.A.T.S.-Trefferchancen & Spezialeffekte!",
+            line: bounties >= 5 ? `„${bounties} Kopfgelder schon erledigt? Mein Laden gibt dir inzwischen einen saftigen Ruf-Rabatt!“` : "„Bring mir alte Rüstungen oder Waffen-Mods an die Werkbank – dort hilft dir auch unser Modding-Tutorial weiter.“",
+            tip: "Ab 2 Mods greifen Set-Synergien, und mit einem Legendären Modul veredelst du Ausrüstung dauerhaft (★)!",
             gift: { item: "screws", count: 2, label: "2× Schrauben" }
           },
           {
@@ -39172,8 +39280,8 @@
             icon: "⚒️",
             name: "Meisterschmied Tark",
             role: "WAFFENMEISTER",
-            line: comp && comp.id === "ede" ? "„Ein echter Enklave-Augenbot?! ED-E summt ja wie am ersten Tag!“" : "„An unserer Panzer-Werkbank kannst du bis zu 3 Waffen-Mods und 2 Rüstungs-Mods kombinieren.“",
-            tip: "Seltene Mods findest du oft in Militärbunkern [A] und Funktürmen [K] auf Ebene 3.",
+            line: comp && comp.id === "ede" ? "„Ein echter Enklave-Augenbot?! ED-E summt ja wie am ersten Tag!“" : "„An unserer Panzer-Werkbank kombinierst du bis zu 3 Waffen-Mods, 2 Rüstungs-Mods und Legendäre Veredelung (★).“",
+            tip: "Seltene Mods & Legendäre Module findest du in Dungeons (Ebene 3) oder über das Modding-Tutorial (❓) an der Werkbank.",
             gift: { item: "junk_metal", count: 3, label: "3× Schrottmetall" }
           },
           {
@@ -39317,7 +39425,7 @@
       wrapper.innerHTML = `
             <div class="pip-header">
                 <h2 class="pip-title">KARAWANEN-TOR</h2>
-                <div class="text-xs text-yellow-300 font-mono uppercase tracking-widest">Direkte Schnellreise zwischen entdeckten Siedlungen · 25 KK</div>
+                <div class="text-xs text-yellow-300 font-mono uppercase tracking-widest">Direkte Schnellreise zwischen entdeckten Siedlungen · 25 KK (ab Verbündeter gratis)</div>
             </div>
         `;
       const list = document.createElement("div");
@@ -39602,11 +39710,13 @@
       const completedTotal = Number(Game.state.bounties?.completed || 0);
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
+      const cid = Game.state && Game.state.currentCityId || "rusty_springs";
+      const cityBoardLabel = cid === "new_arroyo" ? "OASE NEU-ARROYO" : cid === "steel_citadel" ? "STAHL-ZITADELLE" : "RUSTY SPRINGS";
       wrapper.innerHTML = `
             <div class="pip-header flex items-center justify-between gap-3">
                 <div>
                     <h2 class="pip-title leading-none">📌 SCHWARZES BRETT</h2>
-                    <div class="text-xs text-green-500 tracking-widest uppercase mt-1">RUSTY SPRINGS KOPFGELDER · ERLEDIGT: ${completedTotal}</div>
+                    <div class="text-xs text-green-500 tracking-widest uppercase mt-1">${cityBoardLabel} KOPFGELDER · ERLEDIGT: ${completedTotal}</div>
                 </div>
                 <div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0">
                     <span class="text-[10px] text-green-500 font-bold tracking-widest">VERMÖGEN</span>
@@ -40138,6 +40248,8 @@
         };
         const entries = Object.entries(Game.monsters || {}).sort((a, b) => (a[1].minLvl || 1) - (b[1].minLvl || 1));
         const bossConfigs = typeof window !== "undefined" && window.DungeonBosses && window.DungeonBosses.configs ? Object.entries(window.DungeonBosses.configs) : [];
+        const apexBosses = typeof window !== "undefined" && window.WastelandApex && Array.isArray(window.WastelandApex.BOSSES) ? window.WastelandApex.BOSSES : [];
+        const totalBossCount = bossConfigs.length + apexBosses.length;
         if (entries.length === 0) {
           html = '<div class="text-gray-400 text-center mt-10">Keine Bestiarium-Daten verfügbar.</div>';
         } else {
@@ -40195,16 +40307,17 @@
                         <div class="flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
                             <input id="bestiary-search" type="search" placeholder="BESTIARIUM DURCHSUCHEN (NAME, BIOM, KÖRPERTEIL, DROP)..." class="w-full sm:flex-1 bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
                             <div class="flex items-center gap-1.5 shrink-0">
-                                <span id="bestiary-count" class="text-[11px] font-mono text-yellow-300 border border-green-800 bg-green-950/40 px-2 py-1">${entries.length} KREATUREN · ${bossConfigs.length} BOSSE</span>
+                                <span id="bestiary-count" class="text-[11px] font-mono text-yellow-300 border border-green-800 bg-green-950/40 px-2 py-1">${entries.length} KREATUREN · ${totalBossCount} BOSSE</span>
                                 <button type="button" id="bestiary-toggle-scans" class="text-[11px] font-mono border border-cyan-700 text-cyan-300 hover:bg-cyan-950/50 px-2 py-1">SCANS AUF</button>
                             </div>
                         </div>
                         <div class="flex flex-wrap gap-1.5">
-                            <button type="button" data-bestiary-filter="all" class="bestiary-filter-btn text-[11px] font-mono border border-green-500 bg-green-500 text-black font-bold px-2 py-1">ALLE (${entries.length + bossConfigs.length})</button>
+                            <button type="button" data-bestiary-filter="all" class="bestiary-filter-btn text-[11px] font-mono border border-green-500 bg-green-500 text-black font-bold px-2 py-1">ALLE (${entries.length + totalBossCount})</button>
                             <button type="button" data-bestiary-filter="low" class="bestiary-filter-btn text-[11px] font-mono border border-green-700 text-green-300 hover:bg-green-900/40 px-2 py-1">LEICHT (LVL 1–3)</button>
                             <button type="button" data-bestiary-filter="mid" class="bestiary-filter-btn text-[11px] font-mono border border-yellow-700 text-yellow-300 hover:bg-yellow-900/30 px-2 py-1">MITTEL (LVL 4–6)</button>
                             <button type="button" data-bestiary-filter="high" class="bestiary-filter-btn text-[11px] font-mono border border-red-700 text-red-300 hover:bg-red-900/30 px-2 py-1">TÖDLICH (LVL 7+)</button>
                             <button type="button" data-bestiary-filter="boss" class="bestiary-filter-btn text-[11px] font-mono border border-red-500 text-red-300 hover:bg-red-900/40 px-2 py-1">☠️ DUNGEON-BOSSE (${bossConfigs.length})</button>
+                            ${apexBosses.length > 0 ? `<button type="button" data-bestiary-filter="apex" class="bestiary-filter-btn text-[11px] font-mono border border-amber-500 text-amber-300 hover:bg-amber-900/40 px-2 py-1">👑 APEX-BOSSE (${apexBosses.length})</button>` : ""}
                         </div>
                     </div>
                     <div id="bestiary-empty" class="hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 p-4 text-sm font-mono">Keine Kreatur passt zu diesem Filter.</div>
@@ -40301,6 +40414,47 @@
                             </article>`;
             });
           }
+          if (apexBosses.length > 0) {
+            html += `<div id="bestiary-apex-header" class="text-sm font-bold text-amber-300 border-b border-amber-600 pb-1 pt-2 mb-2 tracking-wider uppercase flex items-center justify-between">
+                        <span>👑 APEX-WELTBOSSE (ENDGAME · AB LVL 8 IN STAHL-ZITADELLE / BRETT)</span>
+                        <span class="text-[11px] font-mono text-yellow-400">2× LEGENDÄRES MODUL + GARANTIE-UNIKAT/MOD</span>
+                    </div>`;
+            apexBosses.forEach((ab) => {
+              const base = Game.monsters && Game.monsters[ab.baseMonsterId] || { name: ab.baseMonsterId, drops: [] };
+              const apexXp = Array.isArray(ab.xp) ? `${ab.xp[0]}–${ab.xp[1]}` : ab.xp;
+              const apexDrops = [
+                { id: "legendary_part", c: 1 },
+                ...ab.bonusItem ? [{ id: ab.bonusItem, c: 1 }] : [],
+                ...base.drops || []
+              ];
+              const apexSearch = `${ab.name} ${ab.badge || ""} ${ab.desc || ""} ${base.name || ab.baseMonsterId} apex weltboss stahl-zitadelle`.toLowerCase();
+              const baseKills = Number(killsMap[ab.baseMonsterId] || 0);
+              html += `
+                            <article data-apex-card="true" data-tier="apex" data-search="${apexSearch.replace(/"/g, "&quot;")}" class="border border-amber-500 bg-amber-950/15 p-3 mb-2.5 flex flex-col gap-2">
+                                <div class="flex gap-3 items-start">
+                                    <div class="relative w-24 h-20 sm:w-28 sm:h-24 border border-amber-500 bg-black shrink-0 overflow-hidden flex items-center justify-center">
+                                        <img src="assets/monsters/${ab.baseMonsterId}.jpg" alt="${ab.name}" loading="lazy" class="w-full h-full object-cover opacity-95" style="mix-blend-mode: screen;" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
+                                        <span class="hidden text-3xl">👑</span>
+                                        <span class="absolute top-0.5 right-0.5 bg-amber-800 text-yellow-200 text-[9px] font-mono px-1 border border-amber-400">APEX</span>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex flex-wrap justify-between items-start gap-1.5 border-b border-amber-900/70 pb-1">
+                                            <div class="font-bold text-amber-300 text-base sm:text-lg leading-tight">👑 ${ab.name}</div>
+                                            <span class="text-[10px] font-mono border border-amber-500 bg-amber-950 text-amber-200 px-2 py-0.5">${ab.badge || `LVL ${ab.minLvl}+`}</span>
+                                        </div>
+                                        <div class="text-[11px] font-mono text-yellow-200/90 mt-1">${ab.desc || ""} · Basis-Typ: ${base.name || ab.baseMonsterId}</div>
+                                        <div class="grid grid-cols-4 gap-1.5 text-xs font-mono text-center bg-black/60 border border-amber-900/50 p-1.5 mt-2">
+                                            <div class="flex flex-col"><span class="text-[10px] text-gray-400">HP</span><span class="text-[#39ff14] font-bold">${ab.hp}</span></div>
+                                            <div class="flex flex-col"><span class="text-[10px] text-gray-400">DMG</span><span class="text-red-400 font-bold">${ab.dmg}</span></div>
+                                            <div class="flex flex-col"><span class="text-[10px] text-gray-400">XP</span><span class="text-cyan-400 font-bold">${apexXp}</span></div>
+                                            <div class="flex flex-col"><span class="text-[10px] text-gray-400">LOOT</span><span class="text-yellow-400 font-bold">~${ab.loot}</span></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                ${renderVatsBlock(ab.baseMonsterId, ab.name, `${ab.desc} Aufspürbar über das Schwarze Brett oder die Stahl-Zitadelle ab Level ${ab.minLvl}.`, apexDrops, Math.max(1, baseKills))}
+                            </article>`;
+            });
+          }
         }
       } else if (category === "items") {
         const groups = {};
@@ -40314,7 +40468,7 @@
             if (!groups[i.type]) groups[i.type] = [];
             groups[i.type].push({ ...i, id: i.id || k });
           });
-          const order = ["weapon", "mod", "body", "head", "arms", "legs", "feet", "back", "consumable", "ammo", "tool", "blueprint", "component", "junk", "quest", "valuable"];
+          const order = ["weapon", "weapon_mod", "armor_mod", "body", "head", "arms", "legs", "feet", "back", "consumable", "ammo", "grenade", "tool", "blueprint", "component", "rare", "junk", "quest", "valuable"];
           const sortedKeys = Object.keys(groups).sort((a, b) => {
             let ia = order.indexOf(a), ib = order.indexOf(b);
             if (ia === -1) ia = 99;
@@ -40439,16 +40593,18 @@
       if (category === "monsters") {
         const searchEl = content.querySelector("#bestiary-search");
         const filterBtns = Array.from(content.querySelectorAll(".bestiary-filter-btn"));
-        const cards = Array.from(content.querySelectorAll("[data-monster-card]"));
+        const cards = Array.from(content.querySelectorAll("[data-monster-card], [data-apex-card]"));
         const countEl = content.querySelector("#bestiary-count");
         const emptyEl = content.querySelector("#bestiary-empty");
         const bossHeader = content.querySelector("#bestiary-boss-header");
+        const apexHeader = content.querySelector("#bestiary-apex-header");
         const toggleScansBtn = content.querySelector("#bestiary-toggle-scans");
         let activeTier = "all";
         const applyBestiaryFilter = () => {
           const q = (searchEl ? searchEl.value : "").trim().toLowerCase();
           let visibleMonsters = 0;
-          let visibleBosses = 0;
+          let visibleDungeonBosses = 0;
+          let visibleApexBosses = 0;
           cards.forEach((card) => {
             const tier = card.dataset.tier;
             const txt = card.dataset.search || "";
@@ -40457,11 +40613,14 @@
             const show = tierOk && textOk;
             card.classList.toggle("hidden", !show);
             if (show) {
-              if (card.dataset.bossCard === "true") visibleBosses++;
+              if (card.dataset.apexCard === "true") visibleApexBosses++;
+              else if (card.dataset.bossCard === "true") visibleDungeonBosses++;
               else visibleMonsters++;
             }
           });
-          if (bossHeader) bossHeader.classList.toggle("hidden", visibleBosses === 0);
+          const visibleBosses = visibleDungeonBosses + visibleApexBosses;
+          if (bossHeader) bossHeader.classList.toggle("hidden", visibleDungeonBosses === 0);
+          if (apexHeader) apexHeader.classList.toggle("hidden", visibleApexBosses === 0);
           if (emptyEl) emptyEl.classList.toggle("hidden", visibleMonsters + visibleBosses > 0);
           if (countEl) countEl.textContent = `${visibleMonsters} KREATUREN · ${visibleBosses} BOSSE`;
         };
@@ -40546,7 +40705,7 @@
           });
         } else {
           karte.innerHTML = `<div class="text-yellow-400 font-bold">◉ TUTORIAL – ERSTE SCHRITTE</div>
-                    <div class="text-green-100 text-sm mt-2">Lerne die Grundlagen von Karte, Pip-Boy, V.A.T.S., Zelt-Lager und Aufgaben. Du kannst jederzeit pausieren und hier weitermachen.</div>
+                    <div class="text-green-100 text-sm mt-2">Lerne die Grundlagen von Karte, Pip-Boy, V.A.T.S., Zelt-Lager, Werkbank-Modding und Städten. Du kannst jederzeit pausieren und hier weitermachen.</div>
                     <div class="w-full bg-gray-800 border border-gray-600 h-2.5 mt-2 rounded-sm overflow-hidden">
                         <div class="bg-[#39ff14] h-full transition-all duration-300" style="width: ${tutPct}%"></div>
                     </div>
@@ -45105,6 +45264,17 @@
   ];
   window.GameData.RELEASED_PATCHES = [
     {
+      version: "14.0.65",
+      datum: "2026-12-06",
+      title: "Werkbank-Modding-Tutorial, Bestandsaufnahme & Abgleich von Handbüchern, Städten, Wiki & Tutorial",
+      punkte: [
+        "Interaktives Werkbank- & Modding-Tutorial (`#workbench-tutorial-panel` + `❓ TUTORIAL`-Button in `renderCrafting`): Öffnet beim ersten Besuch im Tab `MODDEN` automatisch und begleitet mit einer 4-Schritte-Live-Checkliste durch Ausrüstung, Mod-Beschaffung (mit Direkt-Sprung zu `HERSTELLEN`), Set-Synergien (`ABGESTIMMT` / `MEISTERWERK`), Rüstungs-/Rucksack-Mods, verlustfreien Ausbau und `Legendäre Veredelung ★`. Waffen-/Rüstungskarten zeigen nun zusätzlich ihre Kategorie (`BALLISTIK`, `ENERGIE`, `NAHKAMPF`, `RÜSTUNG`, `RUCKSACK`) sowie verständliche Hinweise bei fehlenden Mods.",
+        "Städte, Weltkarte, Klinik & Schwarzes Brett abgeglichen: `BountyBoard` (Titel & Log-Meldungen) nennt nun die jeweils aktive Siedlung (*Rusty Springs*, *Oase Neu-Arroyo* oder *Stahl-Zitadelle*), `renderClinic` passt Titel/Untertitel je Stadt an, das *Karawanen-Tor* weist auf Gratisreisen ab Ruf *Verbündeter* hin, die Weltkarten-POI-Info für *Rusty Springs* entfernt das frühere Stadt-Glücksspiel und Stadtplatz-NPCs verweisen auf Modding-Tutorial & Legendäre Veredelung.",
+        "In-Game-Wiki (`GameData.locations` & `ui_view_journal.js`) + Tutorial (`ui_tutorial.js`) aktualisiert: Reiter `ORTE` enthält nun alle drei Siedlungen (*Rusty Springs*, *Oase Neu-Arroyo*, *Stahl-Zitadelle*) samt *Stadtruf & Karawanen-Tor*; im Bestiarium erscheinen neben den 19 Kreaturen und 5 Dungeon-Bossen nun auch die 3 Apex-Weltbosse; im Item-Wiki sind `weapon_mod`, `armor_mod`, Taktik-Granaten und seltene Materialien sauber einsortiert; Tutorial-Schritt 7 spiegelt alle 3 Städte und Werkbank-Modding.",
+        "Handbücher & Projektdokumentation synchronisiert (`docs/README.md`, `docs/ANALYSE.md`, `docs/to_do.log`, `docs/change.log`): Quest-Anzahl (44 Aufträge), alle 3 Städte, das neue Werkbank-Modding-Tutorial, der Wegfall des alten Stadt-Würfelspiels und die abgeschlossenen Punkte (`Minispiel-Konsolidierung`, `Koop-Finalisierung`) sind nun konsistent dokumentiert."
+      ]
+    },
+    {
       version: "14.0.64",
       datum: "2026-12-06",
       title: "Endgame-Ausbau: Legendäre Veredelung, Begleiter-Meisterquests, Apex-Weltbosse & PWA-Offline-Cache",
@@ -46236,7 +46406,7 @@
     {
       id: "fertig",
       titel: "RAUS INS ÖDLAND",
-      text: "Dein Zelt-Bausatz schützt dich im Ödland (auch bei RAD-Stürmen!). Besuche Rusty Springs für Werkbank, Kopfgeld-Brett & Begleiter und handle unterwegs mit Karawanen (N). Viel Erfolg!",
+      text: "Dein Zelt-Bausatz schützt dich im Ödland (auch bei RAD-Stürmen!). Besuche Rusty Springs, Oase Neu-Arroyo & die Stahl-Zitadelle für Werkbank (inkl. Modding-Tutorial & Legendäre Veredelung), Kopfgelder & Begleiter — und handle unterwegs mit Karawanen (N). Viel Erfolg!",
       ziel: null,
       weiter: "FERTIG",
       pruefung: null

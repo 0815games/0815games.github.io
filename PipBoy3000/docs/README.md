@@ -1,4 +1,4 @@
-# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.64)
+# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.65)
 **Herausgeber:** Vault-Tec Publikationen (Post-War Edition) · **Status:** Genehmigt für Vault-101-Bewohner
 
 Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 2.0, Waffen-Modding, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
@@ -32,13 +32,14 @@ Triffst du auf einen Gegner (Zufallsbegegnung oder rotes `M` im Dungeon), starte
 
 ---
 
-## 🔧 4. Waffen- & Rüstungs-Modding, Unikate & Werkbank
-An der Werkbank in **Rusty Springs** (und in der Stahl-Zitadelle) findest du drei Reiter: **`HERSTELLEN`**, **`MODDEN`** und **`ZERLEGEN`**.
-- **3 Mod-Slots pro Waffe / 2 Slots pro Rüstung:** Waffen nutzen Optik, Lauf/Klinge/Griff und Magazin/Verschluss/Spule; Rüstungen & Rucksäcke nutzen Futter (`armor_mod_lead`), Taschen (`armor_mod_pockets`), Panzerung (`armor_mod_titanium`) und Servo-Unterstützung (`armor_mod_servo`).
+## 🔧 4. Waffen- & Rüstungs-Modding, Werkbank-Tutorial & Unikate
+An der Werkbank in **Rusty Springs**, **Oase Neu-Arroyo** und **Stahl-Zitadelle** findest du drei Reiter: **`HERSTELLEN`**, **`MODDEN`** und **`ZERLEGEN`**.
+- **Interaktives Werkbank- & Modding-Tutorial:** Beim ersten Öffnen des Reiters `MODDEN` (und jederzeit über **`❓ TUTORIAL`** oben rechts) begleitet dich eine **4-Schritte-Live-Anleitung** durch deinen aktuellen Bestand – von der richtigen Ausrüstungskategorie über das Beschaffen von Mods bis zu Set-Synergien und Legendärer Veredelung.
+- **Waffenkategorien & 3 Mod-Slots / 2 Rüstungs-Slots:** Jede Waffe zeigt ihre Kategorie (**BALLISTIK**, **ENERGIE** oder **NAHKAMPF**): z. B. passt *Gezahnte Klinge* nur auf Nahkampf, *Überladene Spule* nur auf Energie, *Gehärteter Verschluss* nur auf Ballistik, *Taktischer Griff* überall. Waffen nutzen bis zu **3 Mods**, Rüstungen & Rucksäcke bis zu **2 Mods** (*Bleiauskleidung* +25 RAD-Resistenz, *Tiefe Taschen* +4 Slots, *Titan-Verstärkung* +4 DEF, *Servo-Unterstützung* +2 DEF/+1 STR/+1 AGI).
 - **V.A.T.S.-Mod-Fähigkeiten & Taktik-Granaten:** Mods verleihen echte taktische Effekte wie **AP-Durchschlag**, **EMP-Überladung** (+30 % Roboter-DMG), **Blutung**, **Doppelschuss** oder **Krüppel-Schlag**. Taktik-Granaten (Splitter-, EMP- und Blendgranate) lassen sich direkt im V.A.T.S. werfen.
 - **Mod-Set-Synergie:** Ab **2 Waffen-Mods** greift **`ABGESTIMMT (2/3)`** (+5 % DMG, +5 % Treffer), ab **3 Mods** **`MEISTERWERK (3/3)`** (+10 % DMG, +5 % Treffer).
 - **Benannte Unikate (`★`):** Besondere Funde wie *Grüner Zorn ★*, *Späher-Helm MK-II ★* (Geisterstadt) sowie die Ehrenbürger-Unikate *Staubläufer-Karabiner ★*, *Mantel des Oasen-Hüters ★* und *Stahlbrecher ★* besitzen einzigartige Effekte und lassen sich ebenfalls modden.
-- **Legendäre Veredelung (`★ VEREDELN`):** Im Tab `MODDEN` kannst du für **1× Legendäres Modul (`legendary_part`) + 200 KK** jede Waffe und jedes Rüstungsteil dauerhaft veredeln (oder neu rollen) – z. B. *Brutal* (+25 % DMG), *Vampir* (+6 TP/Treffer), *Panzerbrechend* (+25 % AP), *Bastion* (+3 DEF) oder *Raumwunder* (+2 Slots).
+- **Legendäre Veredelung (`★ VEREDELN`):** Im Tab `MODDEN` kannst du für **1× Legendäres Modul (`legendary_part`) + 200 KK** jede Waffe und jedes Rüstungsteil dauerhaft veredeln (oder neu rollen) – z. B. *Brutal* (+25 % DMG), *Vampir* (+6 TP/Treffer), *Panzerbrechend* (+25 % AP), *Bastion* (+3 DEF) oder *Raumwunder* (+2 Slots). Verbaute Mods bleiben dabei erhalten!
 - **Ausbau & Zerlegung:** Verbaute Mods lassen sich verlustfrei **`AUSBAUEN`** und wiederverwenden; überzählige Mods können im Tab `MODDEN` zu `Schrauben`, `Federn` und `Schaltkreisen` **`ZERLEGT`** werden.
 
 ---
@@ -54,9 +55,9 @@ An der Werkbank in **Rusty Springs** (und in der Stahl-Zitadelle) findest du dre
 
 ## 🏙️ 6. Die 3 Ödland-Städte, Stadtruf, Geisterstadt (`G`) & Begleiter
 Die Positionen aller Orte werden pro Welt neu gewürfelt (über Quest-Kompass und `ORTE` auffindbar):
-- **Rusty Springs (`C`):** Doc's Klinik, Handelsposten, Waffen-/Rüstungs-Werkbank, **Wasteland Gamble**, **Schwarzes Brett** und **Karawanen-Fundbörse**.
-- **Oase Neu-Arroyo (`O`):** Hydroponik-Ernte (sauberes Essen/Wasser), Heiler und Wasserfilter.
-- **Stahl-Zitadelle (`Z`):** **Stählerner Ring** (Best-of-3-Kampfarena mit Prämien), Rüstungs-Schmiede und Munitionslager.
+- **Rusty Springs (`C`):** Moiras Handelsposten, Doc's Klinik, Werkbank (inkl. Modden & Veredeln), **Karawanen-Fundbörse** (Materialkiste 1×/Stufe), **Stadtplatz**, **Schwarzes Brett** und **Begleiter-Treff** *(Hinweis: Das Würfelspiel erscheint direkt nach dem Sieg über legendäre Monster).*
+- **Oase Neu-Arroyo (`O`):** Strahlungsfreie Hydroponik-Zuflucht mit **Botanik-Basar**, **Oasen-Heilquelle** (+35 TP & −35 RAD), **Hydroponik-Ernte**, Kräuter-Klinik, Werkbank, Stadtplatz, Schwarzem Brett & Begleiter-Treff.
+- **Stahl-Zitadelle (`Z`):** Schwer befestigte Bastion mit Waffenkammer, **Stählernem Ring** (Best-of-3-Kampfarena), **Taktik-Simulator**, Zitadellen-Medbay, **Panzer-Werkbank**, Stadtplatz, Schwarzem Brett & **Apex-Weltboss-Koordinaten** (ab Lvl 8).
 - **Stadtruf & Karawanen-Tor:** Aufträge, Spenden und Kopfgelder steigern deinen Ruf je Stadt (`FREMDER` → `BEKANNTER` → `VERBÜNDETER` → `EHRENBÜRGER`) mit Preisnachlässen, kostenloser Karawanen-Schnellreise und einer einmaligen **Ehrenbürger-Unikat-Truhe**.
 - **Geisterstadt (`G`, Lvl 6–10):** Verstrahlte Sperrzone mit Mutanten-Patrouillen, hackbarem Relais-Terminal, Versorgungsdepot, Bosskampf gegen **„Der Leuchtende Aufseher“** und eigener 5-teiliger Questkette.
 - **Ödland-Begleiter & Meisterquests:** Rekrutiere **Rex** (Fährtenleser & Kampfhund), **ED-E** (Sensor-Drohne) und **Boone** (Scharfschütze) für extra Inventar-Slots, RAD-Wolken-Warnungen, Kampf-Folgeangriffe, Loyalitäts-Perks und eigene **Meisterquests** (Beute-Instinkt, Energie-Feld, Veteran-Auge).
@@ -75,7 +76,7 @@ Im Ödland warten **5 Dungeon-Typen** mit je **3 Ebenen**:
 
 ## 🌍 8. Weltkarte, Biome & Quests
 - Die Welt umfasst **10×10 Sektoren** mit Flüssen, Straßen, Ruinen und **7 Biomen**: Ödland, Verstrahlter Wald, Todes-Sümpfe, Die Glühende See (Wüste), Felsengebirge, Zerfallene Stadt und Überwucherter Dschungel.
-- **Haupt- & Nebenquests:** Über **30 Quests** führen dich von den ersten Schritten (`Erste Jagd`, `Überleben 101`, `Überlebenstraining: Feuer & Zelt`) über das Waffen-Modding (`Meisterbüchsenmacher`, `Präzisionsoptik`, `Voll ausgestattetes Arsenal`) bis zu Dungeon-Endbossen (`Wächter der Tiefe`) und der Geisterstadt.
+- **Haupt- & Nebenquests:** Über **40 Quests** (44 Aufträge) führen dich von den ersten Schritten (`Erste Jagd`, `Überleben 101`, `Überlebenstraining: Feuer & Zelt`) über das Waffen-Modding (`Meisterbüchsenmacher`, `Präzisionsoptik`, `Voll ausgestattetes Arsenal`, `Meisterschmied des Ödlands`), alle 3 Städte (`Die grüne Oase`, `Bastion aus Stahl`), Begleiter-Meisterquests und Dungeon-Endbosse (`Wächter der Tiefe`) bis zur Geisterstadt und den Apex-Weltbossen (`Ödland-Legende`).
 
 ---
 
