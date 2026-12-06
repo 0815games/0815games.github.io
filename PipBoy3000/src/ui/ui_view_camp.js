@@ -215,6 +215,7 @@ Object.assign(UI, {
         const plaetze = Game.getCampStorageSlots();
         if(kopf) kopf.textContent = `Belegt: ${belegt} / ${plaetze} Plätze · Truhe wächst mit der Lagerstufe`;
 
+        if (typeof Game.heileInventarUndLager === 'function') Game.heileInventarUndLager();
         liste.innerHTML = '';
 
         // --- Schrank ---
@@ -224,14 +225,15 @@ Object.assign(UI, {
         } else {
             lager.forEach((eintrag, i) => {
                 const def = Game.items[eintrag.id] || {};
+                const displayName = (eintrag.props && eintrag.props.name) || eintrag.name || def.name || eintrag.id || 'Unbekanntes Item';
                 const div = document.createElement('div');
                 div.className = "border border-green-600 bg-[#020d02] p-2.5 mb-2 flex justify-between items-center gap-2";
                 div.innerHTML = `
                     <div class="flex items-center gap-2 overflow-hidden">
                         ${UI.itemSymbol(eintrag.id, def.type, 'klein')}
                         <div class="flex flex-col min-w-0">
-                            <span class="font-bold text-yellow-400 truncate">${eintrag.name || (eintrag.props && eintrag.props.name) || def.name || eintrag.id}</span>
-                            <span class="text-xs text-green-400">${eintrag.count}x</span>
+                            <span class="font-bold text-yellow-400 truncate">${displayName}</span>
+                            <span class="text-xs text-green-400">${eintrag.count || 1}x</span>
                         </div>
                     </div>
                     <div class="flex gap-1 shrink-0">
@@ -255,14 +257,15 @@ Object.assign(UI, {
         let etwasDa = false;
         rucksack.forEach((item, i) => {
             const def = Game.items[item.id] || {};
+            const displayName = (item.props && item.props.name) || item.name || def.name || item.id || 'Unbekanntes Item';
             const div = document.createElement('div');
             div.className = "border border-green-800 bg-[#020a02] p-2.5 mb-1.5 flex justify-between items-center gap-2";
             div.innerHTML = `
                 <div class="flex items-center gap-2 overflow-hidden">
                     ${UI.itemSymbol(item.id, def.type, 'klein')}
                     <div class="flex flex-col min-w-0">
-                        <span class="text-green-300 truncate">${item.name || (item.props && item.props.name) || def.name || item.id}</span>
-                        <span class="text-xs text-green-500/80">${item.count}x</span>
+                        <span class="text-green-300 truncate">${displayName}</span>
+                        <span class="text-xs text-green-500/80">${item.count || 1}x</span>
                     </div>
                 </div>
                 <div class="flex gap-1 shrink-0">

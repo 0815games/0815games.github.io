@@ -307,11 +307,46 @@ Object.assign(UI, {
         // Das Bild ist hier die Hauptsache: der Dialog ist die einzige Ansicht,
         // in der man das Motiv in Ruhe ansieht. 128 px sind die Originalgroesse,
         // also scharf - vorher standen hier 32 px (v14.0.12).
+        let compareHtml = '';
+        const armorSlotTypes = ['head', 'body', 'arms', 'legs', 'feet'];
+        if (Game.state && Game.state.equip) {
+            if (item.type === 'weapon') {
+                const eqW = Game.state.equip.weapon;
+                const newDmg = (invItem.props && invItem.props.modDmgMult)
+                    ? Math.floor((item.baseDmg || 2) * (invItem.props.dmgMult || 1) * invItem.props.modDmgMult)
+                    : Math.floor((item.baseDmg || 2) * ((invItem.props && invItem.props.dmgMult) || 1));
+                const curDef = eqW ? (Game.items[eqW.id] || eqW) : null;
+                const curDmg = eqW ? Math.floor((curDef.baseDmg || 2) * ((eqW.props && eqW.props.dmgMult) || 1) * ((eqW.props && eqW.props.modDmgMult) || 1)) : 2;
+                const diff = newDmg - curDmg;
+                const cls = diff > 0 ? 'text-[#39ff14]' : (diff < 0 ? 'text-red-400' : 'text-gray-400');
+                const arrow = diff > 0 ? '▲' : (diff < 0 ? '▼' : '=');
+                compareHtml = `<div class="text-xs font-mono ${cls} mt-1">VERGLEICH VS. AKTIV: ${diff >= 0 ? '+' : ''}${diff} DMG ${arrow}</div>`;
+            } else if (armorSlotTypes.includes(item.type)) {
+                const eqA = Game.state.equip[item.type];
+                const newDef = (item.def || 0) + ((item.bonus && item.bonus.DEF) || 0);
+                const eqDefObj = eqA ? (Game.items[eqA.id] || eqA) : null;
+                const curDef = eqDefObj ? ((eqDefObj.def || 0) + ((eqDefObj.bonus && eqDefObj.bonus.DEF) || 0)) : 0;
+                const diff = newDef - curDef;
+                const cls = diff > 0 ? 'text-[#39ff14]' : (diff < 0 ? 'text-red-400' : 'text-gray-400');
+                const arrow = diff > 0 ? '▲' : (diff < 0 ? '▼' : '=');
+                compareHtml = `<div class="text-xs font-mono ${cls} mt-1">VERGLEICH VS. AKTIV: ${diff >= 0 ? '+' : ''}${diff} DEF ${arrow}</div>`;
+            } else if (item.type === 'back') {
+                const eqB = Game.state.equip.back;
+                const newSlots = (item.bonus && item.bonus.slots) || 0;
+                const eqBDef = eqB ? (Game.items[eqB.id] || eqB) : null;
+                const curSlots = eqBDef ? ((eqBDef.bonus && eqBDef.bonus.slots) || 0) : 0;
+                const diff = newSlots - curSlots;
+                const cls = diff > 0 ? 'text-[#39ff14]' : (diff < 0 ? 'text-red-400' : 'text-gray-400');
+                const arrow = diff > 0 ? '▲' : (diff < 0 ? '▼' : '=');
+                compareHtml = `<div class="text-xs font-mono ${cls} mt-1">VERGLEICH VS. AKTIV: ${diff >= 0 ? '+' : ''}${diff} SLOTS ${arrow}</div>`;
+            }
+        }
+
         box.innerHTML = `
             <div class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, 'voll')}</div>
             <h2 class="text-2xl font-bold text-green-400 mb-2 tracking-wider">${displayName}</h2>
             <div class="text-sm text-green-200 mb-4 border-t border-b border-green-900 py-2 uppercase">
-                TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>
+                TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>${compareHtml}
             </div>
             <p class="text-green-300 mb-4 text-sm leading-snug">${item.type === 'weapon_mod' ? "AN DER WAFFEN-WERKBANK (RUSTY SPRINGS -> MODDEN) ANBRINGBAR." : (isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN ODER CRAFTEN GEEIGNET.")}</p>
         `;
@@ -757,7 +792,7 @@ Object.assign(UI, {
         }
     },
 
-    openCaravanTrader: function() {
+    openCaravanTrader: function(nx, ny, opts = {}) {
         if (!window.CaravanTrader || !Game || !Game.state) return;
         const overlay = this.restoreOverlay();
         overlay.style.display = 'flex';
@@ -765,7 +800,20 @@ Object.assign(UI, {
         this._trapEscKey();
         Game.state.inDialog = true;
 
-        const traderName = window.CaravanTrader.getTraderName(Game.state.sector);
+        let showIntro = !!opts.showIntro;
+        if (!Game.state.seenCaravanIntro && !opts.dismissIntro) {
+            Game.state.seenCaravanIntro = true;
+            showIntro = true;
+            if (typeof UI.log === 'function') {
+                UI.log('Erste Karawanen-Begegnung! Tipp: Jede Karawane führt ein wechselndes, begrenztes Sortiment — gekaufte Posten verschwinden.', 'text-yellow-300 font-bold');
+            }
+            if (typeof Game.saveGame === 'function') Game.saveGame();
+        }
+
+        const info = typeof window.CaravanTrader.getTraderInfo === 'function'
+            ? window.CaravanTrader.getTraderInfo(Game.state.sector)
+            : { name: window.CaravanTrader.getTraderName(Game.state.sector), specialty: 'Ödland-Waren' };
+        const traderName = info.name;
         const offers = window.CaravanTrader.getOffer(Game.state.sector);
         const eq = Game.state.equip && Game.state.equip.weapon;
         const canTune = !!(eq && eq.id && eq.id !== 'fists' && !(eq.props && eq.props.caravanTuned) && Game.state.caps >= 45);
@@ -775,31 +823,49 @@ Object.assign(UI, {
         box.className = "pip-modal-box max-w-lg w-full max-h-[90vh] flex flex-col p-4 mx-3 pointer-events-auto text-left";
         box.onclick = (e) => e.stopPropagation();
 
-        const offersHtml = offers.map((o, idx) => {
+        const introHtml = showIntro ? `
+            <div id="caravan-first-meet-info" class="border border-yellow-500/80 bg-[#0d1202] p-2.5 mb-3 text-xs text-green-300 space-y-1 shrink-0">
+                <div class="flex justify-between items-center gap-2">
+                    <span class="font-bold text-yellow-300 tracking-wide">ℹ️ ERSTE KARAWANEN-BEGEGNUNG</span>
+                    <button type="button" id="caravan-intro-dismiss" class="text-[11px] px-2 py-0.5 border border-yellow-500/70 text-yellow-300">VERSTANDEN ✓</button>
+                </div>
+                <p class="leading-snug text-green-300">• <strong>Wechselndes Sortiment:</strong> Jeder Sektor &amp; jede Karawane bringt eigene Mods, Granaten, Munition, Medizin und Bauteile mit (Rotation alle 12 Spielstunden).</p>
+                <p class="leading-snug text-green-300">• <strong>Begrenzter Vorrat:</strong> Was du kaufst, ist sofort ausverkauft und verschwindet aus dem Angebot!</p>
+                <p class="leading-snug text-green-300">• <strong>Karawanen-Dienste:</strong> +40 % beim Schrottverkauf, einmalige Waffen-Justierung, Material-Kurier ins Lager und Späher-Infos.</p>
+            </div>
+        ` : '';
+
+        const offersHtml = offers.length > 0 ? offers.map((o, idx) => {
             const affordable = Game.state.caps >= o.price;
             return `<div class="flex items-center justify-between gap-2 border border-green-800 bg-[#020e02] px-2.5 py-2">
                 <div class="flex items-center gap-2 min-w-0">
                     ${UI.itemSymbol(o.id, o.def.type, 'mittel')}
                     <div class="min-w-0">
                         <div class="text-sm font-bold text-yellow-300 truncate">${o.qty > 1 ? o.qty + 'x ' : ''}${o.def.name}</div>
-                        <div class="text-[11px] text-green-400/80 truncate">${o.def.desc || o.tag}</div>
+                        <div class="text-[11px] text-green-400/80 truncate">${o.tag ? '[' + o.tag + '] ' : ''}${o.def.desc || ''}</div>
                     </div>
                 </div>
                 <button type="button" data-caravan-buy="${idx}" class="action-button px-3 py-1 text-xs font-bold shrink-0 ${affordable ? '' : 'opacity-45'}" ${affordable ? '' : 'disabled'}>${o.price} KK</button>
             </div>`;
-        }).join('');
+        }).join('') : `
+            <div id="caravan-sold-out" class="border border-green-800 bg-[#020e02] p-3 text-center text-xs text-yellow-300">
+                Alles ausverkauft! Diese Karawane hat keine Waren mehr übrig — in anderen Sektoren oder nach einiger Reisezeit warten neue Händler.
+            </div>
+        `;
 
         box.innerHTML = `
             <div class="flex justify-between items-center border-b border-green-800 pb-2 mb-3">
-                <div>
+                <div class="min-w-0 pr-2">
                     <div class="text-xs text-yellow-400 tracking-widest uppercase">FAHRENDER HÄNDLER</div>
-                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none">${traderName.toUpperCase()}</h2>
+                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none truncate">${traderName.toUpperCase()}</h2>
+                    <div class="text-[11px] text-green-400/90 mt-0.5 truncate">${info.specialty || 'Ödland-Handel'} • ${offers.length}/${info.initialCount || offers.length} Posten</div>
                 </div>
-                <div class="text-right">
+                <div class="text-right shrink-0">
                     <div class="text-[10px] text-green-500">DEIN GUTHABEN</div>
                     <div class="text-xl font-bold text-yellow-400 font-vt323">${Game.state.caps} KK</div>
                 </div>
             </div>
+            ${introHtml}
             <div class="w-full aspect-[16/9] border border-green-700 overflow-hidden mb-3 bg-black shrink-0">
                 <img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover">
             </div>
@@ -815,26 +881,32 @@ Object.assign(UI, {
         `;
         overlay.appendChild(box);
 
+        const dismissBtn = document.getElementById('caravan-intro-dismiss');
+        if (dismissBtn) {
+            dismissBtn.onclick = () => { this.openCaravanTrader(nx, ny, { dismissIntro: true }); };
+        }
         box.querySelectorAll('[data-caravan-buy]').forEach(btn => {
             btn.onclick = () => {
-                if (window.CaravanTrader.buyOffer(Number(btn.dataset.caravanBuy))) this.openCaravanTrader();
+                if (window.CaravanTrader.buyOffer(Number(btn.dataset.caravanBuy))) {
+                    this.openCaravanTrader(nx, ny, { showIntro });
+                }
             };
         });
         document.getElementById('caravan-btn-junk').onclick = () => {
             window.CaravanTrader.sellAllJunk();
-            this.openCaravanTrader();
+            this.openCaravanTrader(nx, ny, { showIntro });
         };
         document.getElementById('caravan-btn-tune').onclick = () => {
             window.CaravanTrader.tuneEquippedWeapon();
-            this.openCaravanTrader();
+            this.openCaravanTrader(nx, ny, { showIntro });
         };
         document.getElementById('caravan-btn-courier').onclick = () => {
             window.CaravanTrader.sendMaterialsToCamp();
-            this.openCaravanTrader();
+            this.openCaravanTrader(nx, ny, { showIntro });
         };
         document.getElementById('caravan-btn-scout').onclick = () => {
             const res = window.CaravanTrader.buyScoutIntel();
-            this.openCaravanTrader();
+            this.openCaravanTrader(nx, ny, { showIntro });
             if (res && typeof UI.log === 'function') UI.log(`Späher: ${res.length} Orte gemeldet.`, 'text-[#39ff14]');
         };
         document.getElementById('caravan-btn-close').onclick = () => { UI.leaveDialog(); };
@@ -1400,17 +1472,43 @@ Object.assign(UI, {
         if (layer) layer.remove();
     },
 
-    enterCityCinematic: function(onComplete) {
+    enterCityCinematic: function(onComplete, cityId = 'rusty_springs') {
         if (!Game || !Game.state || document.getElementById('city-anim-layer')) return false;
         const spielstand = Game.state;
         spielstand.inDialog = true;
         if (typeof this.stopJoystick === 'function') this.stopJoystick();
         if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('gate');
 
+        const gateMeta = {
+            rusty_springs: {
+                title: 'RUSTY SPRINGS',
+                sub: 'EST. 2077 // HANDELSPOSTEN',
+                log: 'Die rostigen Tore von Rusty Springs öffnen sich...',
+                aria: 'Das Tor von Rusty Springs öffnet sich'
+            },
+            new_arroyo: {
+                title: 'OASE NEU-ARROYO',
+                sub: 'HYDROPONIK-ZUFLUCHT // REINES WASSER',
+                log: 'Die grünen Schleusen der Oase Neu-Arroyo öffnen sich...',
+                aria: 'Die Schleuse von Oase Neu-Arroyo öffnet sich'
+            },
+            steel_citadel: {
+                title: 'STAHL-ZITADELLE',
+                sub: 'GEPANZERTE BASTION // WAFFENKAMMER',
+                log: 'Die schweren Panzertore der Stahl-Zitadelle fahren auf...',
+                aria: 'Das Panzertor der Stahl-Zitadelle öffnet sich'
+            }
+        }[cityId || 'rusty_springs'] || {
+            title: 'RUSTY SPRINGS',
+            sub: 'EST. 2077 // HANDELSPOSTEN',
+            log: 'Die rostigen Tore von Rusty Springs öffnen sich...',
+            aria: 'Das Tor von Rusty Springs öffnet sich'
+        };
+
         const animAus = typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations');
         const reduziert = animAus || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         if (reduziert) {
-            if (typeof UI !== 'undefined' && UI.log) UI.log("Die rostigen Tore von Rusty Springs öffnen sich...", "text-yellow-400 font-bold");
+            if (typeof UI !== 'undefined' && UI.log) UI.log(gateMeta.log, "text-yellow-400 font-bold");
             spielstand.inDialog = false;
             if (typeof onComplete === 'function') onComplete();
             return true;
@@ -1420,13 +1518,13 @@ Object.assign(UI, {
         animLayer.id = 'city-anim-layer';
         animLayer.className = 'city-cinematic';
         animLayer.setAttribute('role', 'dialog');
-        animLayer.setAttribute('aria-label', 'Das Tor von Rusty Springs öffnet sich');
+        animLayer.setAttribute('aria-label', gateMeta.aria);
         animLayer.innerHTML = `
             <div class="city-cinematic-street" aria-hidden="true"></div>
             <div class="city-cinematic-vignette" aria-hidden="true"></div>
             <div class="city-cinematic-door-left" aria-hidden="true"></div>
             <div class="city-cinematic-door-right" aria-hidden="true"></div>
-            <div class="city-cinematic-caption" aria-hidden="true"><span>RUSTY SPRINGS</span><small>EST. 2077 // HANDELSPOSTEN</small></div>
+            <div class="city-cinematic-caption" aria-hidden="true"><span>${gateMeta.title}</span><small>${gateMeta.sub}</small></div>
             <button type="button" class="city-cinematic-skip">ÜBERSPRINGEN</button>
         `;
 
@@ -1448,6 +1546,112 @@ Object.assign(UI, {
         }
         this._cityTimer = setTimeout(abschliessen, 5000);
         return true;
+    },
+
+    showWandererEncounter: function(tx, ty) {
+        if (!Game || !Game.state) return;
+        const overlay = this.els && this.els.dialog ? this.els.dialog : document.getElementById('dialog-overlay');
+        if (!overlay) return;
+
+        const personas = [
+            { name: 'Siedlerin Nora', role: 'BOTANIK-BOTIN', quote: '„Schön, ein freundliches Gesicht draußen im Staub zu sehen! Die Straßen zwischen den Städten sind heute besonders belebt.“' },
+            { name: 'Ödland-Sammler Ben', role: 'SCHROTT-SUCHER', quote: '„Habe gerade einen alten Konvoi geplündert – brauche Platz im Rucksack, bevor es dunkel wird.“' },
+            { name: 'Späherin Kai', role: 'KARAWANEN-SCOUT', quote: '„Halte die Augen offen nach den leuchtenden Kuppeln von Neu-Arroyo oder den Türmen der Stahl-Zitadelle!“' },
+            { name: 'Veteran Gus', role: 'REISENDER', quote: '„Früher gab es hier nur Krater. Heute rollen wieder Karawanen zwischen drei Siedlungen!“' }
+        ];
+        const seed = Math.abs((tx || 1) * 31 + (ty || 1) * 17 + ((Game.state.sector?.x || 0) * 7));
+        const npc = personas[seed % personas.length];
+        const wKey = `${Game.state.sector?.x || 0},${Game.state.sector?.y || 0}:${tx},${ty}`;
+        if (!Game.state._talkedWanderers) Game.state._talkedWanderers = {};
+        const alreadyGifted = !!Game.state._talkedWanderers[wKey];
+
+        Game.state.inDialog = true;
+        overlay.style.display = 'flex';
+
+        const box = document.createElement('div');
+        box.className = 'pip-modal-box w-full max-w-md border-2 border-cyan-400 bg-[#021010] p-5 text-green-300 shadow-2xl space-y-4';
+
+        const close = () => {
+            overlay.style.display = 'none';
+            overlay.innerHTML = '';
+            if (Game.state) Game.state.inDialog = false;
+            if (typeof UI.update === 'function') UI.update();
+        };
+
+        const tipTarget = () => {
+            const locs = (typeof WorldGen !== 'undefined' && WorldGen.locations) ? WorldGen.locations : {};
+            const candidates = [
+                locs.oasis ? { name: 'Oase Neu-Arroyo', x: locs.oasis.x, y: locs.oasis.y } : null,
+                locs.citadel ? { name: 'Stahl-Zitadelle', x: locs.citadel.x, y: locs.citadel.y } : null,
+                locs.city ? { name: 'Rusty Springs', x: locs.city.x, y: locs.city.y } : null,
+                locs.ghostTown ? { name: 'Geisterstadt', x: locs.ghostTown.x, y: locs.ghostTown.y } : null
+            ].filter(Boolean);
+            const pick = candidates[seed % Math.max(1, candidates.length)];
+            return pick ? `${pick.name} liegt in Sektor [${pick.x}, ${pick.y}].` : 'Im Zentrum des Ödlands kreuzen sich alle Karawanenrouten.';
+        };
+
+        box.innerHTML = `
+            <div class="flex items-start justify-between gap-2 border-b border-cyan-800 pb-2">
+                <div>
+                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">${npc.role}</div>
+                    <h3 class="text-2xl font-vt323 text-yellow-300 tracking-wider leading-none">${npc.name}</h3>
+                </div>
+                <span class="text-2xl">🧭</span>
+            </div>
+            <p class="text-sm italic text-green-200/90 leading-relaxed">${npc.quote}</p>
+            <div id="wanderer-feedback" class="hidden text-xs font-mono p-2 border border-green-700 bg-black/60 text-[#39ff14]"></div>
+            <div class="flex flex-col gap-2">
+                <button type="button" id="w-btn-rumor" class="action-button text-sm py-2 border-cyan-500 text-cyan-300 text-left px-3">🗺️ NACH ORTEN & GERÜCHTEN FRAGEN (+10 XP)</button>
+                <button type="button" id="w-btn-trade" class="action-button text-sm py-2 border-yellow-500 text-yellow-300 text-left px-3">💊 VORRAT TAUSCHEN: 1× STIMPACK (35 KK)</button>
+                <button type="button" id="w-btn-gift" class="action-button text-sm py-2 border-green-500 text-[#39ff14] text-left px-3" ${alreadyGifted ? 'disabled' : ''}>🎁 ${alreadyGifted ? 'BEREITS GRUSS GETAUSCHT' : 'FREUNDLICH GRÜSSEN & WEITERZIEHEN (+12 KK)'}</button>
+                <button type="button" id="w-btn-close" class="action-button text-sm py-2 border-green-800 text-green-400">VERABSCHIEDEN</button>
+            </div>
+        `;
+
+        overlay.innerHTML = '';
+        overlay.appendChild(box);
+
+        const fb = box.querySelector('#wanderer-feedback');
+        const showFb = (msg) => {
+            if (!fb) return;
+            fb.classList.remove('hidden');
+            fb.textContent = msg;
+        };
+
+        box.querySelector('#w-btn-rumor').onclick = () => {
+            if (!Game.state._talkedWanderers[wKey + '_xp']) {
+                Game.state._talkedWanderers[wKey + '_xp'] = true;
+                if (typeof Game.gainExp === 'function') Game.gainExp(10);
+            }
+            const msg = tipTarget();
+            showFb(`💡 ${msg}`);
+            if (typeof UI.log === 'function') UI.log(`${npc.name}: ${msg}`, 'text-cyan-300');
+            if (typeof Game.saveGame === 'function') Game.saveGame();
+        };
+
+        box.querySelector('#w-btn-trade').onclick = () => {
+            if ((Game.state.caps || 0) < 35) {
+                showFb('Nicht genug Kronkorken (35 KK benötigt).');
+                return;
+            }
+            Game.state.caps -= 35;
+            if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem('stimpack', 1);
+            showFb('✓ 1× Stimpack gegen 35 KK getauscht!');
+            if (typeof UI.log === 'function') UI.log(`Tausch mit ${npc.name}: +1 Stimpack (-35 KK).`, 'text-yellow-300');
+            if (typeof Game.saveGame === 'function') Game.saveGame();
+        };
+
+        box.querySelector('#w-btn-gift').onclick = (ev) => {
+            if (Game.state._talkedWanderers[wKey]) return;
+            Game.state._talkedWanderers[wKey] = true;
+            Game.state.caps = (Game.state.caps || 0) + 12;
+            ev.currentTarget.disabled = true;
+            showFb('✓ „Hier, nimm 12 KK für den Weg!“');
+            if (typeof UI.log === 'function') UI.log(`${npc.name} schenkt dir +12 KK für die Reise.`, 'text-[#39ff14]');
+            if (typeof Game.saveGame === 'function') Game.saveGame();
+        };
+
+        box.querySelector('#w-btn-close').onclick = close;
     },
 
     // ==========================================

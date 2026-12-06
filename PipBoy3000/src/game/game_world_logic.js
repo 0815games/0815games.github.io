@@ -1,12 +1,12 @@
 // [TIMESTAMP] 2026-01-18 16:00:00 - game_world_logic.js - Camp Kit Trading Blocked
 
 window.GameCampRules = {
-    POI_TILES: ['V', 'C', 'G', 'S', 'H', 'A', 'R', 'K'],
+    POI_TILES: ['V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K'],
     blockReason: function(state) {
         if (!state) return 'Kein aktiver Spielstand.';
         if ((state.dungeonLevel || 0) > 0) return 'In Dungeons und Innenräumen kannst du kein Zelt aufschlagen!';
         const zone = String(state.zone || '');
-        if (zone.includes('Stadt') || zone.includes('Geister')) return 'In Siedlungen und Gefahrenzonen ist kein Zelt erlaubt!';
+        if (zone.includes('Stadt') || zone.includes('Geister') || zone.includes('Rusty Springs') || zone.includes('Arroyo') || zone.includes('Zitadelle')) return 'In Siedlungen und Gefahrenzonen ist kein Zelt erlaubt!';
         if (Array.isArray(state.currentMap)) {
             for (let y = 0; y < state.currentMap.length; y++) {
                 const row = state.currentMap[y];
@@ -20,7 +20,7 @@ window.GameCampRules = {
         }
         if (state.sector && typeof WorldGen !== 'undefined' && WorldGen.locations) {
             const sx = state.sector.x, sy = state.sector.y;
-            for (const key of ['vault', 'city', 'ghostTown']) {
+            for (const key of ['vault', 'city', 'oasis', 'citadel', 'ghostTown']) {
                 const loc = WorldGen.locations[key];
                 if (loc && loc.x === sx && loc.y === sy) {
                     return 'In einem Sektor mit POI-Standort kannst du kein Zelt aufschlagen!';
@@ -32,43 +32,186 @@ window.GameCampRules = {
 };
 
 window.CaravanTrader = {
-    NAMES: ['Karawanen-Händlerin Mara', 'Fahrender Händler Doc Carter', 'Büchsen-Karawane Vex', 'Ödland-Kaufmann Barnaby'],
-    getSeedForSector: function(sector) {
+    TRADERS: [
+        { name: 'Karawanen-Händlerin Mara', specialty: 'Medizin, Chems & Munition', bias: 'meds' },
+        { name: 'Fahrender Händler Doc Carter', specialty: 'Stimpacks, RAD-Schutz & Proviant', bias: 'chems' },
+        { name: 'Büchsen-Karawane Vex', specialty: 'Waffen-Mods & Taktik-Granaten', bias: 'weapons' },
+        { name: 'Ödland-Kaufmann Barnaby', specialty: 'Seltene Bauteile & Werkzeuge', bias: 'materials' },
+        { name: 'Rüstungsschmiedin Kora', specialty: 'Rüstungs-Mods & Schutzausrüstung', bias: 'armor' },
+        { name: 'Schrotthändler-Trupp Rusty', specialty: 'Munitionspakete & Feldfunde', bias: 'ammo' }
+    ],
+    NAMES: [
+        'Karawanen-Händlerin Mara',
+        'Fahrender Händler Doc Carter',
+        'Büchsen-Karawane Vex',
+        'Ödland-Kaufmann Barnaby',
+        'Rüstungsschmiedin Kora',
+        'Schrotthändler-Trupp Rusty'
+    ],
+    ROTATION_MINUTES: 720, // alle 12 Ingame-Stunden zieht eine neue Karawane weiter
+    getRotation: function() {
+        const mins = (typeof Game !== 'undefined' && Game.state && Number.isFinite(Game.state.worldMinutes))
+            ? Game.state.worldMinutes
+            : 0;
+        return Math.floor(Math.max(0, mins) / this.ROTATION_MINUTES);
+    },
+    getSectorKey: function(sector) {
         const sx = (sector && Number.isFinite(sector.x)) ? sector.x : 0;
         const sy = (sector && Number.isFinite(sector.y)) ? sector.y : 0;
-        return Math.abs((sx + 7) * 92821 ^ (sy + 11) * 68917);
+        return `${sx},${sy}`;
+    },
+    getSeedForSector: function(sector, rotation = this.getRotation()) {
+        const sx = (sector && Number.isFinite(sector.x)) ? sector.x : 0;
+        const sy = (sector && Number.isFinite(sector.y)) ? sector.y : 0;
+        const ws = (typeof Game !== 'undefined' && Game.state && Number.isFinite(Game.state.worldSeed))
+            ? (Game.state.worldSeed % 100000)
+            : 1337;
+        const rot = Number.isFinite(rotation) ? rotation : 0;
+        return Math.abs(((sx + 7) * 92821) ^ ((sy + 11) * 68917) ^ ((rot + 3) * 31337) ^ ws) || 1;
+    },
+    _rng: function(seed) {
+        let s = (seed >>> 0) || 1;
+        return function() {
+            s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+            return s / 4294967296;
+        };
+    },
+    getTraderInfo: function(sector) {
+        const rot = this.getRotation();
+        const seed = this.getSeedForSector(sector, rot);
+        const idx = seed % this.TRADERS.length;
+        const trader = this.TRADERS[idx];
+        const stock = this.ensureStock(sector);
+        return {
+            ...trader,
+            rotation: rot,
+            remainingCount: stock && Array.isArray(stock.items) ? stock.items.length : 0,
+            initialCount: stock && Number.isFinite(stock.initialCount) ? stock.initialCount : 0
+        };
     },
     getTraderName: function(sector) {
-        const seed = this.getSeedForSector(sector);
-        return this.NAMES[seed % this.NAMES.length];
+        return this.getTraderInfo(sector).name;
+    },
+    _buildInventory: function(sector, rotation) {
+        if (typeof Game === 'undefined' || !Game.items) return [];
+        const seed = this.getSeedForSector(sector, rotation);
+        const rnd = this._rng(seed);
+        const trader = this.TRADERS[seed % this.TRADERS.length];
+        const pick = (arr) => arr.length ? arr[Math.floor(rnd() * arr.length)] : null;
+        const existing = (list) => list.filter(id => !!Game.items[id]);
+
+        const weaponMods = Object.keys(Game.items).filter(k => Game.items[k] && Game.items[k].type === 'weapon_mod');
+        const armorMods = Object.keys(Game.items).filter(k => Game.items[k] && Game.items[k].type === 'armor_mod');
+        const ammoPool = existing(['ammo_10mm', 'ammo_308', 'ammo_shell', 'ammo_micro', 'ammo_cell']);
+        const medPool = existing(['stimpack', 'super_stimpack', 'radaway', 'radx']);
+        const chemFoodPool = existing(['jet', 'buffout', 'nuka_cola', 'nuka_quantum', 'stealth_boy']);
+        const tacticalPool = existing(['frag_grenade', 'emp_grenade', 'flash_grenade', 'lockpick']);
+        const matPool = existing(['screws', 'springs', 'circuit', 'adhesive', 'gears', 'titanium', 'nuclear_mat']);
+        const bpPool = existing(['bp_ammo', 'bp_stimpack']);
+
+        const chosen = [];
+        const usedIds = new Set();
+        const addLot = (id, qty, tag) => {
+            if (!id || !Game.items[id] || usedIds.has(id)) return false;
+            usedIds.add(id);
+            const priceMult = Number((0.92 + rnd() * 0.18).toFixed(2));
+            chosen.push({ id, qty, tag, priceMult });
+            return true;
+        };
+
+        // 1-2 Mods (je nach Händler-Spezialität auch Rüstungs-Mods)
+        if (trader.bias === 'armor' && armorMods.length) {
+            addLot(pick(armorMods), 1, 'RÜSTUNGS-MOD');
+            if (rnd() < 0.75) addLot(pick(armorMods), 1, 'RÜSTUNGS-MOD');
+            if (weaponMods.length && rnd() < 0.5) addLot(pick(weaponMods), 1, 'WAFFEN-MOD');
+        } else if (trader.bias === 'weapons' && weaponMods.length) {
+            addLot(pick(weaponMods), 1, 'WAFFEN-MOD');
+            if (rnd() < 0.75) addLot(pick(weaponMods), 1, 'WAFFEN-MOD');
+            if (armorMods.length && rnd() < 0.5) addLot(pick(armorMods), 1, 'RÜSTUNGS-MOD');
+        } else {
+            const mixedMods = [...weaponMods, ...armorMods];
+            const firstMod = pick(mixedMods);
+            if (firstMod) addLot(firstMod, 1, Game.items[firstMod].type === 'armor_mod' ? 'RÜSTUNGS-MOD' : 'WAFFEN-MOD');
+            if (rnd() < 0.65) {
+                const secondMod = pick(mixedMods);
+                if (secondMod) addLot(secondMod, 1, Game.items[secondMod].type === 'armor_mod' ? 'RÜSTUNGS-MOD' : 'WAFFEN-MOD');
+            }
+        }
+
+        // 1-2 Taktik-Items / Granaten / Werkzeuge
+        const tac1 = pick(tacticalPool);
+        if (tac1) addLot(tac1, tac1 === 'lockpick' ? (1 + Math.floor(rnd() * 3)) : (1 + (rnd() < 0.35 ? 1 : 0)), Game.items[tac1].type === 'grenade' ? 'GRANATE' : 'WERKZEUG');
+        if (rnd() < 0.65) {
+            const tac2 = pick(tacticalPool);
+            if (tac2) addLot(tac2, tac2 === 'lockpick' ? 2 : 1, Game.items[tac2].type === 'grenade' ? 'GRANATE' : 'WERKZEUG');
+        }
+
+        // 1-2 Munitionspakete
+        const ammoQtys = { ammo_10mm: 12, ammo_308: 8, ammo_shell: 8, ammo_micro: 14, ammo_cell: 10 };
+        const a1 = pick(ammoPool);
+        if (a1) addLot(a1, ammoQtys[a1] || 10, 'MUNITION');
+        if ((trader.bias === 'ammo' || rnd() < 0.45) && ammoPool.length > 1) {
+            const a2 = pick(ammoPool);
+            if (a2) addLot(a2, ammoQtys[a2] || 10, 'MUNITION');
+        }
+
+        // 1-2 Medizin / Chems / Proviant
+        const m1 = pick(medPool);
+        if (m1) addLot(m1, m1 === 'super_stimpack' ? 1 : (1 + (rnd() < 0.4 ? 1 : 0)), 'MED');
+        if (trader.bias === 'chems' || trader.bias === 'meds' || rnd() < 0.7) {
+            const c1 = pick(chemFoodPool);
+            if (c1) addLot(c1, 1, c1 === 'nuka_cola' && rnd() < 0.4 ? 'PROVIANT' : 'CHEM / SPEZIAL');
+        }
+
+        // 1-2 Materialien / Raritäten
+        const matQty = (id) => (id === 'titanium' || id === 'nuclear_mat') ? 1 : (2 + Math.floor(rnd() * 2));
+        const mt1 = pick(matPool);
+        if (mt1) addLot(mt1, matQty(mt1), 'MATERIAL');
+        if (trader.bias === 'materials' || rnd() < 0.7) {
+            const mt2 = pick(matPool);
+            if (mt2) addLot(mt2, matQty(mt2), 'MATERIAL');
+        }
+
+        // Gelegentlich seltenes Bauteil oder Bauplan
+        if (rnd() < 0.22 && Game.items.legendary_part) {
+            addLot('legendary_part', 1, 'RARITÄT');
+        } else if (rnd() < 0.25 && bpPool.length) {
+            const bp = pick(bpPool);
+            if (bp) addLot(bp, 1, 'BAUPLAN');
+        }
+
+        return chosen;
+    },
+    ensureStock: function(sector) {
+        if (typeof Game === 'undefined' || !Game.state) return null;
+        if (!Game.state.caravanStock || typeof Game.state.caravanStock !== 'object') {
+            Game.state.caravanStock = {};
+        }
+        const rot = this.getRotation();
+        const key = this.getSectorKey(sector);
+        const existing = Game.state.caravanStock[key];
+        if (existing && existing.rotation === rot && Array.isArray(existing.items)) {
+            return existing;
+        }
+        const items = this._buildInventory(sector, rot);
+        const fresh = {
+            rotation: rot,
+            initialCount: items.length,
+            items
+        };
+        Game.state.caravanStock[key] = fresh;
+        return fresh;
     },
     getOffer: function(sector) {
         if (!Game || !Game.items) return [];
-        const seed = this.getSeedForSector(sector);
-        const allMods = Object.keys(Game.items).filter(k => Game.items[k] && Game.items[k].type === 'weapon_mod');
-        const mod1 = allMods[seed % allMods.length];
-        const mod2 = allMods[(seed + 3) % allMods.length];
-        const ammoPool = ['ammo_10mm', 'ammo_308', 'ammo_shell', 'ammo_cell'];
-        const ammoId = ammoPool[seed % ammoPool.length];
-        const matPool = ['screws', 'springs', 'circuit', 'titanium'];
-        const mat1 = matPool[seed % matPool.length];
-        const mat2 = matPool[(seed + 1) % matPool.length];
-
-        const rawList = [
-            { id: mod1, qty: 1, tag: 'MOD' },
-            ...(mod2 !== mod1 ? [{ id: mod2, qty: 1, tag: 'MOD' }] : []),
-            { id: ammoId, qty: 10, isPack: true, tag: 'MUNITION' },
-            { id: 'stimpack', qty: 1, tag: 'MED' },
-            { id: 'radaway', qty: 1, tag: 'MED' },
-            { id: 'lockpick', qty: 1, tag: 'WERKZEUG' },
-            { id: mat1, qty: 2, tag: 'MATERIAL' },
-            { id: mat2, qty: 2, tag: 'MATERIAL' }
-        ];
+        const stock = Game.state ? this.ensureStock(sector) : { items: this._buildInventory(sector, 0) };
+        const rawList = (stock && Array.isArray(stock.items)) ? stock.items : [];
         const factor = typeof Game.charismaFaktor === 'function' ? Game.charismaFaktor('kaufen') : 1;
         return rawList.map(entry => {
             const def = Game.items[entry.id];
             if (!def) return null;
-            const basePrice = (def.cost || 10) * entry.qty;
+            const mult = Number.isFinite(entry.priceMult) ? entry.priceMult : 1;
+            const basePrice = (def.cost || 10) * entry.qty * mult;
             const price = Math.max(1, Math.round(basePrice * factor));
             return { ...entry, def, price };
         }).filter(Boolean);
@@ -76,9 +219,11 @@ window.CaravanTrader = {
     buyOffer: function(offerIndex) {
         if (window.CoopWalkActionGuard?.isBlocked()) return false;
         if (!Game || !Game.state) return false;
-        const offers = this.getOffer(Game.state.sector);
+        const sector = Game.state.sector;
+        const stock = this.ensureStock(sector);
+        const offers = this.getOffer(sector);
         const offer = offers[offerIndex];
-        if (!offer) return false;
+        if (!offer || !stock || !Array.isArray(stock.items)) return false;
         if (Game.state.caps < offer.price) {
             if (typeof UI !== 'undefined' && UI.log) UI.log('Nicht genug Kronkorken für dieses Karawanen-Angebot!', 'text-red-500');
             return false;
@@ -94,9 +239,13 @@ window.CaravanTrader = {
         }
         Game.state.caps -= offer.price;
         Game.addToInventory(offer.id, offer.qty);
+        // Gekaufter Posten verschwindet aus dem aktuellen Karawanen-Bestand
+        const idxInStock = stock.items.findIndex(it => it && it.id === offer.id && it.qty === offer.qty && it.tag === offer.tag);
+        if (idxInStock >= 0) stock.items.splice(idxInStock, 1);
+        else if (offerIndex >= 0 && offerIndex < stock.items.length) stock.items.splice(offerIndex, 1);
         if (typeof Game.updateQuestProgress === 'function') Game.updateQuestProgress('caravan', 'any', 1);
         if (typeof UI !== 'undefined') {
-            if (UI.log) UI.log(`Bei Karawane gekauft: ${offer.qty}x ${offer.def.name} (-${offer.price} KK).`, 'text-[#39ff14]');
+            if (UI.log) UI.log(`Bei Karawane gekauft: ${offer.qty}x ${offer.def.name} (-${offer.price} KK) — Posten ausverkauft.`, 'text-[#39ff14]');
             if (UI.update) UI.update();
         }
         Game.saveGame();
@@ -641,9 +790,11 @@ Object.assign(Game, {
             stock = (this.state.shop.stock && this.state.shop.stock[id] !== undefined) ? this.state.shop.stock[id] : 0;
         }
 
-        // Charisma wirkt auf den Endpreis, nachdem die Paketgröße feststeht.
+        // Charisma + Rusty-Springs-Kopfgeld-Ruf wirken auf den Endpreis.
+        const bountiesDone = Number((this.state.bounties && this.state.bounties.completed) || 0);
+        const repFactor = bountiesDone >= 15 ? 0.85 : (bountiesDone >= 5 ? 0.90 : 1);
         if (pricePerUnit > 0) {
-            pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor('kaufen')));
+            pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor('kaufen') * repFactor));
         }
 
         if (stock < itemsPerUnit) { if(typeof UI !== 'undefined') UI.error("Händler hat das nicht mehr."); return; }
@@ -1221,6 +1372,69 @@ window.WastelandEvents = {
                 {
                     label: 'Ziehen lassen',
                     run: () => ({ title: 'FRIEDLICHER WEG', text: 'Du lässt den Späher laufen und sparst deine Energie.', tone: 'neutral' })
+                }
+            ]
+        },
+        {
+            id: 'arroyo_courier',
+            title: 'KURIER AUS NEU-ARROYO',
+            subtitle: 'GRÜNER SCHUTZANZUG AM WEGESRAND',
+            text: 'Ein keuchender Bote der Oase Neu-Arroyo hält eine gekühlte Probentasche fest und sucht Geleitschutz oder sauberes Verbandszeug.',
+            choices: [
+                {
+                    label: 'Mit 1x Stimpack aushelfen',
+                    run: (s) => {
+                        const idx = (s.inventory || []).findIndex(i => i.id === 'stimpack' && i.count > 0);
+                        if (idx === -1) return { title: 'LEERE TASCHEN', text: 'Du hast kein Stimpack dabei – der Kurier nickt verständnisvoll und eilt weiter.', tone: 'neutral' };
+                        s.inventory[idx].count--;
+                        if (s.inventory[idx].count <= 0) s.inventory.splice(idx, 1);
+                        s.caps = (s.caps || 0) + 75;
+                        Game.safeGiveItem('radaway', 1);
+                        Game.gainExp(45);
+                        return { title: 'DANKBARER KURIER', text: '„Die Oase vergisst keine Freunde!“ Du erhältst +75 KK, 1x RadAway und +45 XP.', tone: 'success' };
+                    }
+                },
+                {
+                    label: 'Nach dem Weg zur Oase fragen',
+                    run: () => {
+                        const o = (typeof WorldGen !== 'undefined' && WorldGen.locations && WorldGen.locations.oasis) ? WorldGen.locations.oasis : null;
+                        Game.gainExp(20);
+                        return {
+                            title: 'WEGBESCHREIBUNG',
+                            text: o ? `Der Kurier markiert Sektor [${o.x}, ${o.y}] auf deiner Karte: „Dort liegt Oase Neu-Arroyo!“ (+20 XP)` : '„Immer den grünen Schildern Richtung Wasser folgen!“ (+20 XP)',
+                            tone: 'success'
+                        };
+                    }
+                }
+            ]
+        },
+        {
+            id: 'citadel_patrol',
+            title: 'SPÄHTRUPP DER STAHL-ZITADELLE',
+            subtitle: 'SCHWERE SCHRITTE IM STAUB',
+            text: 'Zwei Späher in verstärkten Metallrüstungen kalibrieren ein Funkgerät und mustern deine Ausrüstung.',
+            choices: [
+                {
+                    label: 'Taktische Daten austauschen',
+                    stat: 'INT', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            Game.safeGiveItem('ammo_cell', 8);
+                            Game.gainExp(40);
+                            return { title: 'FUNK-PROTOKOLL GETEILT', text: 'Die Späher überlassen dir 8x Energiezellen für deinen Pip-Boy-Abgleich (+40 XP)!', tone: 'success' };
+                        }
+                        return { title: 'ABGEWIESEN', text: '„Erst in der Stahl-Zitadelle melden, Zivilist.“', tone: 'neutral' };
+                    }
+                },
+                {
+                    label: 'Nach Munition oder Route fragen',
+                    run: () => {
+                        const c = (typeof WorldGen !== 'undefined' && WorldGen.locations && WorldGen.locations.citadel) ? WorldGen.locations.citadel : null;
+                        const caps = 25;
+                        return c
+                            ? { title: 'ZITADELLEN-KOORDINATEN', text: `„Die Stahl-Zitadelle steht bei Sektor [${c.x}, ${c.y}]. Unsere Waffenkammer ist für Verbündete offen.“`, tone: 'success' }
+                            : { title: 'KURZER GRUSS', text: `Die Patrouille zieht weiter Richtung Horizont (+0 Kosten, ${caps - 25} Risiko).`, tone: 'neutral' };
+                    }
                 }
             ]
         }

@@ -18,7 +18,7 @@
     {
       id: "q_start",
       title: "Überleben 101",
-      desc: "Das Ödland ist unerbittlich. Zeig den Rad-Kakerlaken vor Vault 101, wer der Boss ist.",
+      desc: "Das Ödland ist unerbittlich. Besiege 3 Rad-Kakerlaken in der Nähe von Vault 101.",
       type: "kill",
       target: "radRoach",
       amount: 3,
@@ -28,7 +28,7 @@
     {
       id: "q_backpack",
       title: "Der Packesel",
-      desc: "Sammle Material (5x Schrott, 2x Schrauben) und crafte ein Rucksack-Gestell an der Werkbank in Rusty Springs.",
+      desc: "Sammle Material (5× Schrottmetall, 2× Schrauben) und baue ein Rucksack-Gestell an der Werkbank in Rusty Springs.",
       type: "collect",
       target: "backpack_frame",
       navTarget: "city",
@@ -40,7 +40,7 @@
     {
       id: "q_explore",
       title: "Licht am Horizont",
-      desc: "Gerüchten zufolge gibt es eine befestigte Siedlung namens 'Rusty Springs'. Folge deinem Kompass und betritt die Stadt.",
+      desc: "Gerüchten zufolge gibt es eine befestigte Siedlung namens 'Rusty Springs'. Folge dem Kompass und betritt die Stadt.",
       type: "visit",
       target: "city",
       navTarget: "city",
@@ -48,6 +48,30 @@
       preReq: "q_backpack",
       minLvl: 1,
       reward: { xp: 150, caps: 50, items: [{ id: "stimpack", c: 2 }] }
+    },
+    {
+      id: "q_visit_arroyo",
+      title: "Die grüne Oase",
+      desc: "Karawanen berichten von 'Oase Neu-Arroyo' – einer blühenden Hydroponik-Siedlung im Ödland. Entdecke und betritt die Oase.",
+      type: "visit",
+      target: "new_arroyo",
+      navTarget: "oasis",
+      amount: 1,
+      preReq: "q_explore",
+      minLvl: 2,
+      reward: { xp: 240, caps: 120, items: [{ id: "stimpack", c: 2 }, { id: "radaway", c: 1 }] }
+    },
+    {
+      id: "q_visit_citadel",
+      title: "Bastion aus Stahl",
+      desc: "Hoch im Sektor-Netz liegt die schwer befestigte 'Stahl-Zitadelle' voller Technik und Waffenmeister. Finde und betritt die Zitadelle.",
+      type: "visit",
+      target: "steel_citadel",
+      navTarget: "citadel",
+      amount: 1,
+      preReq: "q_explore",
+      minLvl: 4,
+      reward: { xp: 380, caps: 200, items: [{ id: "mod_receiver_hardened", c: 1 }, { id: "ammo_cell", c: 15 }] }
     },
     // AKT 2 (Der Funkmast)
     {
@@ -294,7 +318,7 @@
     {
       id: "q_first_aid",
       title: "Erste Jagd",
-      desc: "Besorge 2x Kakerlakenfleisch für deine ersten Vorräte im Ödland.",
+      desc: "Besorge 2× Kakerlakenfleisch (von Rad-Kakerlaken) für deine ersten Vorräte im Ödland.",
       type: "collect",
       target: "meat_roach",
       amount: 2,
@@ -304,7 +328,7 @@
     {
       id: "q_tutorial_gear",
       title: "Überlebenstraining: Feuer & Zelt",
-      desc: "Schlage dein Zelt im Ödland auf und brate 1 Mahlzeit am Lagerfeuer.",
+      desc: "Schlage deinen Zelt-Bausatz im freien Ödland auf (Zelt-Symbol auf der Karte) und brate 1 Mahlzeit am Lagerfeuer.",
       type: "cook",
       target: "any",
       preReq: "q_first_aid",
@@ -315,7 +339,7 @@
     {
       id: "q_mod_craft",
       title: "Präzisionsoptik",
-      desc: "Baue an der Werkbank ein Zielfernrohr (mod_scope) oder erhandle eines bei einer Karawane.",
+      desc: "Baue an der Werkbank ein Zielfernrohr oder erhandle eines bei einer fahrenden Karawane (N).",
       type: "collect",
       target: "mod_scope",
       navTarget: "city",
@@ -422,6 +446,8 @@
     "line_wall": "#39ff14",
     "V": "#39ff14",
     "C": "#eab308",
+    "O": "#22d3ee",
+    "Z": "#facc15",
     "S": "#ff0000",
     "G": "#00ffff",
     "H": "#888888",
@@ -1379,7 +1405,8 @@
         }
         this.password = this.words[Math.floor(Math.random() * this.words.length)] || "PASS";
         this.wordLen = this.password.length;
-        this.attempts = 4;
+        const extraTry = typeof window !== "undefined" && window.CompanionSystem && typeof window.CompanionSystem.getStage3PerkBonus === "function" ? window.CompanionSystem.getStage3PerkBonus("hack_attempts") : 0;
+        this.attempts = 4 + extraTry;
         this.logs = ["> ROBCO TERM-LINK v3.1", "> SYSTEM LOCKED", `> PASSWORT (${this.wordLen} ZEICHEN) EINGEBEN`];
         if (typeof UI !== "undefined" && typeof UI.renderHacking === "function") UI.renderHacking();
       },
@@ -23633,7 +23660,7 @@
   // src/multiplayer/team-sector-projection.mjs
   var obj6 = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
   var copy9 = (x) => JSON.parse(JSON.stringify(x));
-  var pois = /* @__PURE__ */ new Set(["V", "C", "G", "S", "H", "A", "R"]);
+  var pois = /* @__PURE__ */ new Set(["V", "C", "O", "Z", "G", "S", "H", "A", "R", "K"]);
   var names = { wasteland: "Ödland", forest: "Verstrahlter Wald", swamp: "Todes-Sümpfe", desert: "Die Glühende See", mountain: "Felsengebirge", city: "Zerfallene Stadt", jungle: "Überwucherter Dschungel" };
   function captureSectorProjection(state) {
     if (!obj6(state) || !Array.isArray(state.visitedSectors) || state.visitedSectors.some((k) => typeof k !== "string") || state.explored !== void 0 && !obj6(state.explored) || state.discoveredPOIs !== void 0 && !obj6(state.discoveredPOIs) || state.hiddenItems !== void 0 && !obj6(state.hiddenItems) || state.zone !== void 0 && typeof state.zone !== "string")
@@ -27806,6 +27833,15 @@
               const inInv = this.state.inventory.filter((i) => i.id === def.target).reduce((s, i) => s + (i.count || 0), 0);
               if (inInv > 0) newQuest.progress = Math.min(inInv, newQuest.max || inInv);
             }
+            if (def.id === "q_backpack") {
+              const bpIds = ["backpack_frame", "backpack_leather", "backpack_metal", "backpack_military", "backpack_cargo"];
+              const hasBp = this.state.equip && this.state.equip.back && bpIds.includes(this.state.equip.back.id) || Array.isArray(this.state.inventory) && this.state.inventory.some((i) => i && bpIds.includes(i.id));
+              if (hasBp) newQuest.progress = newQuest.max || 1;
+            }
+            if ((def.unlockCompanion || def.id === "q_start") && def.type === "kill" && def.target && this.state.bestiary && this.state.bestiary[def.target]) {
+              const prevKills = Number(this.state.bestiary[def.target].kills) || 0;
+              if (prevKills > 0) newQuest.progress = Math.min(prevKills, newQuest.max || prevKills);
+            }
             if (def.type === "collect_multi" && def.reqItems) {
               newQuest.max = Object.values(def.reqItems).reduce((a, b) => a + b, 0);
               let currentTotal = 0;
@@ -28010,6 +28046,98 @@
         }
       };
     },
+    // Repariert veraltete Item-IDs (z.B. scrap_metal, alte Mod-IDs) sowie kaputte
+    // Eintraege ohne gueltige ID ("undefined") in Rucksack, Lagertruhe und
+    // Ausruestung, und fasst einfache Stapel wieder sauber zusammen.
+    LEGACY_ITEM_MAP: {
+      scrap_metal: "junk_metal",
+      metal_scrap: "junk_metal",
+      scrap: "junk_metal",
+      bp_machete: "mod_serrated_blade",
+      mod_shotgun_rec_auto: "mod_receiver_hardened",
+      mod_10mm_rec_hard: "mod_receiver_hardened",
+      mod_machete_blade_serrated: "mod_serrated_blade",
+      mod_10mm_grip_comfort: "mod_weighted_grip",
+      mod_10mm_grip_comf: "mod_weighted_grip",
+      mod_rifle_bar_long: "mod_heavy_barrel"
+    },
+    heileInventarUndLager: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state || !this.items) return 0;
+      let geaendert = 0;
+      const repariereListe = (liste) => {
+        if (!Array.isArray(liste)) return false;
+        let localChanged = false;
+        for (let i = liste.length - 1; i >= 0; i--) {
+          const eintrag = liste[i];
+          if (!eintrag || typeof eintrag !== "object") {
+            liste.splice(i, 1);
+            localChanged = true;
+            continue;
+          }
+          if (typeof eintrag.id === "string" && this.LEGACY_ITEM_MAP[eintrag.id]) {
+            const zielId = this.LEGACY_ITEM_MAP[eintrag.id];
+            if (this.items[zielId]) {
+              if (eintrag.name === eintrag.id) delete eintrag.name;
+              eintrag.id = zielId;
+              localChanged = true;
+            }
+          }
+          if (!eintrag.id || typeof eintrag.id !== "string" || eintrag.id === "undefined") {
+            const suchName = eintrag.props && eintrag.props.name || eintrag.name;
+            const treffer = suchName ? Object.keys(this.items).find((k) => this.items[k].name === suchName) : null;
+            if (treffer) {
+              eintrag.id = treffer;
+              localChanged = true;
+            } else {
+              liste.splice(i, 1);
+              localChanged = true;
+              continue;
+            }
+          }
+          if (!Number.isSafeInteger(eintrag.count) || eintrag.count <= 0) {
+            eintrag.count = Math.max(1, Math.floor(Number(eintrag.count) || 1));
+            localChanged = true;
+          }
+        }
+        for (let i = 0; i < liste.length; i++) {
+          const ziel = liste[i];
+          if (!this.istEinfacherStapel(ziel)) continue;
+          const limit2 = this.getStackLimit(ziel.id);
+          if (limit2 <= 1 || ziel.count >= limit2) continue;
+          for (let j = i + 1; j < liste.length && ziel.count < limit2; j++) {
+            const quelle = liste[j];
+            if (!this.istEinfacherStapel(quelle) || quelle.id !== ziel.id) continue;
+            const menge = Math.min(limit2 - ziel.count, quelle.count);
+            ziel.count += menge;
+            quelle.count -= menge;
+            localChanged = true;
+            if (quelle.count <= 0) {
+              liste.splice(j, 1);
+              j--;
+            }
+          }
+        }
+        return localChanged;
+      };
+      if (repariereListe(this.state.inventory)) geaendert++;
+      if (this.state.camp && repariereListe(this.state.camp.storage)) geaendert++;
+      if (repariereListe(this.state.savedCampStorage)) geaendert++;
+      if (this.state.equip && typeof this.state.equip === "object") {
+        for (const slot of Object.keys(this.state.equip)) {
+          const teil = this.state.equip[slot];
+          if (!teil) continue;
+          if (typeof teil.id === "string" && this.LEGACY_ITEM_MAP[teil.id]) {
+            const zielId = this.LEGACY_ITEM_MAP[teil.id];
+            if (this.items[zielId]) {
+              teil.id = zielId;
+              geaendert++;
+            }
+          }
+        }
+      }
+      return geaendert;
+    },
     // Alte Spielstaende tragen in state.equip die *Definition* aus dem Katalog,
     // nicht den Inventareintrag: kein id-Feld, dafuer type, cost, desc, bonus.
     // Seit v14.0.12 zieht der Ausruestungs-Dialog sein Bild aus item.id - bei
@@ -28097,6 +28225,7 @@
           if (!this.state.perks) this.state.perks = {};
           if (!this.state.shop) this.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1e3 };
           if (!this.state.equip) this.state.equip = { weapon: null, body: null };
+          const heilungen = this.heileInventarUndLager();
           this.heileAusruestung();
           this.state.saveSlot = slotIndex;
           const zeltMigration = !this.state.zeltStarthilfeErhalten;
@@ -28106,9 +28235,10 @@
           this.recalcStats();
           if (typeof UI !== "undefined") {
             UI.log(">> Spielstand geladen.", "text-cyan-400");
+            if (heilungen > 0) UI.log("Pip-Boy Datenbank-Sync: Veraltete/defekte Inventar-Einträge repariert & gestapelt.", "text-yellow-300");
             if (zeltErhalten) UI.log("Vault-Tec Starthilfe: Zelt-Bausatz erhalten!", "text-green-400 font-bold");
           }
-          if (zeltMigration) this.saveGame();
+          if (zeltMigration || heilungen > 0) this.saveGame();
         } else {
           isNewGame = true;
           const seed = Date.now();
@@ -28318,11 +28448,14 @@
               grid[idx] = tile;
               gridChanged = true;
             }
-            if (["V", "C", "G", "S", "H", "A", "R", "K"].includes(tile)) {
+            if (["V", "C", "O", "Z", "G", "S", "H", "A", "R", "K"].includes(tile)) {
               if (!this.state.discoveredPOIs[sk]) this.state.discoveredPOIs[sk] = [];
               if (!this.state.discoveredPOIs[sk].includes(tile)) {
                 this.state.discoveredPOIs[sk].push(tile);
-                if (typeof UI !== "undefined" && UI.log) UI.log("Neuen Ort auf Weltkarte verzeichnet!", "text-yellow-400 font-bold");
+                if (typeof UI !== "undefined" && UI.log) {
+                  const msg = tile === "O" ? "Oase Neu-Arroyo auf Weltkarte verzeichnet!" : tile === "Z" ? "Stahl-Zitadelle auf Weltkarte verzeichnet!" : "Neuen Ort auf Weltkarte verzeichnet!";
+                  UI.log(msg, "text-yellow-400 font-bold");
+                }
                 this.saveGame();
               }
             }
@@ -28391,7 +28524,11 @@
         this.startCombat();
         return;
       }
-      if (["W", "#", "U", "t", "o", "Y", "|", "F", "T", "R", "^", "~"].includes(t) && t !== "R" && t !== "+") {
+      if (t === "W") {
+        if (typeof this.talkToWanderer === "function") this.talkToWanderer(nx, ny);
+        return;
+      }
+      if (["#", "U", "t", "o", "Y", "|", "F", "T", "R", "^", "~"].includes(t) && t !== "R" && t !== "+") {
         if (this.state.hiddenItems && this.state.hiddenItems[pk]) {
           this.addToInventory(this.state.hiddenItems[pk], 1);
           delete this.state.hiddenItems[pk];
@@ -28399,7 +28536,6 @@
         }
         if (typeof UI !== "undefined" && UI.shakeView) UI.shakeView();
         if (["#", "^", "|"].includes(t) && this.spawnParticle) this.spawnParticle(nx, ny, "rubble", 4);
-        if (t === "W" && this.spawnParticle) this.spawnParticle(nx, ny, "blood", 6);
         return;
       }
       if (this.spawnParticle) this.spawnParticle(this.state.player.x, this.state.player.y, "dust", 3);
@@ -28414,6 +28550,7 @@
       if (window.WorldWeather && typeof window.WorldWeather.tickStep === "function") {
         window.WorldWeather.tickStep(this.state);
       }
+      if (typeof this.tickLivingWorld === "function") this.tickLivingWorld();
       if (typeof Network !== "undefined") Network.sendHeartbeat();
       if (t === "V") {
         if (typeof UI !== "undefined" && typeof UI.enterVault === "function") {
@@ -28424,7 +28561,15 @@
         return;
       }
       if (t === "C") {
-        this.enterCity();
+        this.enterCity("rusty_springs");
+        return;
+      }
+      if (t === "O") {
+        this.enterCity("new_arroyo");
+        return;
+      }
+      if (t === "Z") {
+        this.enterCity("steel_citadel");
         return;
       }
       if (t === "G") {
@@ -28449,11 +28594,11 @@
         return;
       }
       const encounterChance = (this.state.dungeonLevel || 0) > 0 ? 0.012 : 0.03;
-      if (Math.random() < encounterChance && !["=", "+", "V", "C", "E", "v", "X", "B", "N"].includes(t) && typeof this.startCombat === "function") {
+      if (Math.random() < encounterChance && !["=", "+", "V", "C", "O", "Z", "E", "v", "X", "B", "N", "W"].includes(t) && typeof this.startCombat === "function") {
         this.startCombat();
         return;
       }
-      if (!(this.state.dungeonLevel > 0) && !["=", "+", "V", "C", "E", "v", "X", "B", "N"].includes(t) && window.WastelandEvents) {
+      if (!(this.state.dungeonLevel > 0) && !["=", "+", "V", "C", "O", "Z", "E", "v", "X", "B", "N", "W"].includes(t) && window.WastelandEvents) {
         if ((this.state._eventCooldown || 0) > 0) {
           this.state._eventCooldown--;
         } else if (Math.random() < 0.025) {
@@ -28554,6 +28699,11 @@
       if (bd === "mountain") zn = "Felsengebirge";
       if (bd === "city") zn = "Zerfallene Stadt";
       if (bd === "jungle") zn = "Überwucherter Dschungel";
+      if (typeof WorldGen !== "undefined" && WorldGen.locations) {
+        if (WorldGen.locations.city && WorldGen.locations.city.x === sx && WorldGen.locations.city.y === sy) zn = "Rusty Springs";
+        else if (WorldGen.locations.oasis && WorldGen.locations.oasis.x === sx && WorldGen.locations.oasis.y === sy) zn = "Oase Neu-Arroyo";
+        else if (WorldGen.locations.citadel && WorldGen.locations.citadel.x === sx && WorldGen.locations.citadel.y === sy) zn = "Stahl-Zitadelle";
+      }
       this.state.zone = `${zn} (${sx},${sy})`;
       this.ensureWalkableSpawn();
       if (typeof this.baueRadWolken === "function") this.baueRadWolken(bd);
@@ -28669,25 +28819,116 @@
       }).catch(() => {
       });
     },
-    enterCity: function() {
+    enterCity: function(cityId = "rusty_springs") {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
+      const cid = cityId || "rusty_springs";
+      this.state.currentCityId = cid;
       this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
-      if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", "city", 1);
+      const visitTarget = cid === "rusty_springs" ? "city" : cid;
+      if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", visitTarget, 1);
       if (typeof UI !== "undefined" && typeof UI.enterCityCinematic === "function") {
         UI.enterCityCinematic(() => {
           this.state.view = "city";
           this.saveGame();
           UI.switchView("city").then(() => {
-            if (UI.renderCity) UI.renderCity();
+            if (UI.renderCity) UI.renderCity(cid);
           });
-        });
+        }, cid);
       } else {
         this.state.view = "city";
         this.saveGame();
         if (typeof UI !== "undefined") UI.switchView("city").then(() => {
-          if (UI.renderCity) UI.renderCity();
+          if (UI.renderCity) UI.renderCity(cid);
         });
       }
+    },
+    talkToWanderer: function(tx, ty) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state) return;
+      if (typeof UI !== "undefined" && typeof UI.showWandererEncounter === "function") {
+        UI.showWandererEncounter(tx, ty);
+        return;
+      }
+      this.state.caps = (this.state.caps || 0) + 10;
+      if (typeof UI !== "undefined" && UI.log) UI.log("Ödland-Wanderer grüßt dich (+10 KK).", "text-cyan-300");
+      this.saveGame();
+    },
+    travelBetweenCities: function(targetCityId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!this.state || !targetCityId || targetCityId === (this.state.currentCityId || "rusty_springs")) return false;
+      const locMap = {
+        rusty_springs: { key: "city", poi: "C", name: "Rusty Springs" },
+        new_arroyo: { key: "oasis", poi: "O", name: "Oase Neu-Arroyo" },
+        steel_citadel: { key: "citadel", poi: "Z", name: "Stahl-Zitadelle" }
+      };
+      const cfg = locMap[targetCityId];
+      const loc = cfg && typeof WorldGen !== "undefined" && WorldGen.locations ? WorldGen.locations[cfg.key] : null;
+      if (!cfg || !loc) return false;
+      const cost = 25;
+      if ((this.state.caps || 0) < cost) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Karawanen-Passage kostet ${cost} KK!`, "text-red-400");
+        return false;
+      }
+      this.state.caps -= cost;
+      this.state.sector = { x: loc.x, y: loc.y };
+      if (typeof this.loadSector === "function") this.loadSector(loc.x, loc.y);
+      this.state.player.x = 25;
+      this.state.player.y = 22;
+      if (typeof this.ensureWalkableSpawn === "function") this.ensureWalkableSpawn();
+      if (typeof this.reveal === "function") this.reveal(25, 22);
+      this.state.currentCityId = targetCityId;
+      this.state.savedPosition = { x: 25, y: 22 };
+      const visitTarget = targetCityId === "rusty_springs" ? "city" : targetCityId;
+      if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", visitTarget, 1);
+      this.state.view = "city";
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`Karawanen-Reise nach ${cfg.name} abgeschlossen (-${cost} KK).`, "text-yellow-300 font-bold");
+        if (UI.renderCity) UI.renderCity(targetCityId);
+        if (UI.update) UI.update();
+      }
+      return true;
+    },
+    tickLivingWorld: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state || (this.state.dungeonLevel || 0) > 0 || this.state.inDialog || !Array.isArray(this.state.currentMap)) return;
+      this.state._livingTick = (this.state._livingTick || 0) + 1;
+      if (this.state._livingTick % 3 !== 0) return;
+      const map2 = this.state.currentMap;
+      const h = map2.length, w = map2[0] ? map2[0].length : 0;
+      if (!h || !w || !this.state.player) return;
+      const px = this.state.player.x, py = this.state.player.y;
+      const walkable2 = [".", ",", "_", ";", '"', "="];
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      const moved = [];
+      for (let y = 2; y < h - 2; y++) {
+        for (let x = 2; x < w - 2; x++) {
+          const ch = map2[y][x];
+          if (ch !== "W" && ch !== "N" && ch !== "M") continue;
+          const dist = Math.abs(x - px) + Math.abs(y - py);
+          if (dist <= 2) continue;
+          if (ch === "M" && (dist > 14 || Math.random() > 0.45)) continue;
+          if ((ch === "W" || ch === "N") && Math.random() > 0.65) continue;
+          const [dx, dy] = dirs[Math.floor(Math.random() * dirs.length)];
+          const nx = x + dx, ny = y + dy;
+          if (nx <= 1 || nx >= w - 2 || ny <= 1 || ny >= h - 2) continue;
+          if (nx === px && ny === py) continue;
+          if (!walkable2.includes(map2[ny][nx])) continue;
+          moved.push({ x, y, nx, ny, ch });
+        }
+      }
+      if (moved.length === 0) return;
+      const usedDest = /* @__PURE__ */ new Set();
+      let anyChanged = false;
+      for (const m of moved) {
+        const dk = `${m.nx},${m.ny}`;
+        if (usedDest.has(dk) || map2[m.y][m.x] !== m.ch || !walkable2.includes(map2[m.ny][m.nx])) continue;
+        usedDest.add(dk);
+        map2[m.ny][m.nx] = m.ch;
+        map2[m.y][m.x] = ".";
+        anyChanged = true;
+      }
+      if (anyChanged && this.renderStaticMap) this.renderStaticMap();
     },
     testMinigames: function() {
       if (UI.els.dialog) {
@@ -28927,6 +29168,11 @@
       const w = this.radWolkeAufFeld(this.state.player.x, this.state.player.y);
       if (w) {
         this.addRadiation(this.RAD_PRO_FELD);
+        const nowMs = Date.now();
+        if (typeof window !== "undefined" && window.PipAudio && (!this._lastGeigerMs || nowMs - this._lastGeigerMs > 1800)) {
+          this._lastGeigerMs = nowMs;
+          window.PipAudio.play("geiger");
+        }
         if (typeof UI !== "undefined" && UI.log && !this._radWolkenMeldung) {
           UI.log("Du stehst in einer Strahlungswolke!", "text-green-400 font-bold");
           this._radWolkenMeldung = true;
@@ -28960,6 +29206,7 @@
         maxDmg: 12,
         crippleChance: 0.3,
         questId: "q_companion_dog",
+        stage3Perk: "Spürnase (+20% Chance auf Bonus-Beute nach Kampf)",
         desc: "+4 Inventar-Slots, warnt früh vor RAD-Wolken (4 Felder), 6–12 Biss-Folgeangriff (30% Verkrüppeln)."
       },
       ede: {
@@ -28975,6 +29222,7 @@
         maxDmg: 15,
         crippleChance: 0,
         questId: "q_companion_ed",
+        stage3Perk: "RobCo-Override (+1 Rateversuch beim Terminal-Hacking)",
         desc: "+4 Inventar-Slots, Weitbereichs-RAD-Warnung (6 Felder), +6% V.A.T.S.-Treffer, 8–15 Laser-Folgeangriff."
       },
       boone: {
@@ -28991,6 +29239,7 @@
         crippleChance: 0,
         critFollowChance: 0.25,
         questId: "q_companion_boone",
+        stage3Perk: "Scharfschützen-Auge (+8% V.A.T.S.-Kopftrefferchance)",
         desc: "+3 Inventar-Slots, RAD-Warnung, +5% Spieler-Krit, 12–22 Gewehr-Folgeangriff (25% Krit)."
       }
     },
@@ -28998,10 +29247,51 @@
       const s = state || (typeof Game !== "undefined" ? Game.state : null);
       if (!s) return null;
       if (!s.companions || typeof s.companions !== "object") {
-        s.companions = { unlocked: [], active: null };
+        s.companions = { unlocked: [], active: null, xp: {} };
       }
       if (!Array.isArray(s.companions.unlocked)) s.companions.unlocked = [];
+      if (!s.companions.xp || typeof s.companions.xp !== "object") s.companions.xp = {};
       return s.companions;
+    },
+    getLoyaltyInfo: function(compId, state) {
+      const c = this.ensureState(state);
+      const assists = c && c.xp && Number.isFinite(c.xp[compId]) ? c.xp[compId] : 0;
+      if (assists >= 25) return { level: 3, title: "Treuer Kamerad", assists, nextAt: null, bonusDmg: 4, bonusSlots: 2, bonusHit: 2 };
+      if (assists >= 10) return { level: 2, title: "Gefährte", assists, nextAt: 25, bonusDmg: 2, bonusSlots: 1, bonusHit: 0 };
+      return { level: 1, title: "Rekrut", assists, nextAt: 10, bonusDmg: 0, bonusSlots: 0, bonusHit: 0 };
+    },
+    getStage3PerkBonus: function(kind, state) {
+      const active = this.getActive(state);
+      if (!active) return 0;
+      const loy = this.getLoyaltyInfo(active.id, state);
+      if (loy.level < 3) return 0;
+      if (kind === "hack_attempts" && active.id === "ede") return 1;
+      if (kind === "headshot_hit" && active.id === "boone") return 8;
+      if (kind === "extra_loot" && active.id === "rex") return 0.2;
+      return 0;
+    },
+    recruitRexWithMeat: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (typeof Game === "undefined" || !Game.state) return false;
+      const c = this.ensureState(Game.state);
+      if (c && c.unlocked.includes("rex")) return false;
+      const meatCount = (Game.state.inventory || []).filter((i) => i && i.id === "meat_dog").reduce((s, i) => s + (Number(i.count) || 0), 0);
+      if (meatCount < 2) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Du brauchst 2× Hundefleisch, um Rex anzulocken!", "text-red-400");
+        return false;
+      }
+      if (typeof Game.removeFromInventory === "function" && !Game.removeFromInventory("meat_dog", 2)) return false;
+      const qIdx = Array.isArray(Game.state.activeQuests) ? Game.state.activeQuests.findIndex((q) => q && q.id === "q_companion_dog") : -1;
+      if (qIdx >= 0 && typeof Game.completeQuest === "function") {
+        Game.completeQuest(qIdx);
+      } else {
+        this.unlock("rex", true);
+        if (Array.isArray(Game.state.completedQuests) && !Game.state.completedQuests.includes("q_companion_dog")) {
+          Game.state.completedQuests.push("q_companion_dog");
+        }
+        if (typeof Game.checkNewQuests === "function") Game.checkNewQuests();
+      }
+      return true;
     },
     getActive: function(state) {
       const c = this.ensureState(state);
@@ -29049,11 +29339,15 @@
     },
     getSlotBonus: function(state) {
       const active = this.getActive(state);
-      return active ? active.slotsBonus || 0 : 0;
+      if (!active) return 0;
+      const loy = this.getLoyaltyInfo(active.id, state);
+      return (active.slotsBonus || 0) + (loy.bonusSlots || 0);
     },
     getHitBonus: function(state) {
       const active = this.getActive(state);
-      return active ? active.hitBonus || 0 : 0;
+      if (!active) return 0;
+      const loy = this.getLoyaltyInfo(active.id, state);
+      return (active.hitBonus || 0) + (loy.bonusHit || 0);
     },
     getCritBonus: function(state) {
       const active = this.getActive(state);
@@ -29096,9 +29390,12 @@
     },
     performFollowUp: function(enemy, combatRef) {
       if (!enemy || enemy.hp <= 0 || enemy._defeated) return null;
-      const active = this.getActive(typeof Game !== "undefined" ? Game.state : null);
+      const state = typeof Game !== "undefined" ? Game.state : null;
+      const active = this.getActive(state);
       if (!active) return null;
-      let dmg = active.minDmg + Math.floor(Math.random() * (active.maxDmg - active.minDmg + 1));
+      const cState = this.ensureState(state);
+      const loy = this.getLoyaltyInfo(active.id, state);
+      let dmg = active.minDmg + Math.floor(Math.random() * (active.maxDmg - active.minDmg + 1)) + (loy.bonusDmg || 0);
       let isCrit = false;
       if (active.critFollowChance && Math.random() < active.critFollowChance) {
         dmg = Math.floor(dmg * 1.75);
@@ -29106,6 +29403,9 @@
       }
       dmg = Math.max(1, dmg);
       enemy.hp -= dmg;
+      if (cState && cState.xp) {
+        cState.xp[active.id] = (Number(cState.xp[active.id]) || 0) + 1;
+      }
       if (!enemy._vatsDebuffs) {
         enemy._vatsDebuffs = { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] };
       }
@@ -29324,6 +29624,7 @@
     renderStaticMap: function() {
       if (!this.cacheCtx) this.initCache();
       const ctx = this.cacheCtx;
+      if (!ctx) return;
       const map2 = this.state.currentMap;
       ctx.fillStyle = "#0d0d0d";
       ctx.fillRect(0, 0, this.cacheCanvas.width, this.cacheCanvas.height);
@@ -29640,6 +29941,94 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("RUSTY SPRINGS", 0, -ts * 0.75);
+      ctx.shadowBlur = 0;
+      ctx.restore();
+    },
+    drawOasis: function(ctx, x, y, time) {
+      const ts = this.TILE;
+      const px = x * ts + ts / 2;
+      const py = y * ts + ts / 2;
+      ctx.save();
+      ctx.translate(px, py);
+      const ripple = Math.sin((time || 0) / 360) * 1.5;
+      ctx.fillStyle = "rgba(8, 145, 178, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(0, ts * 0.25, ts * 2.4 + ripple, ts * 1.7 + ripple * 0.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(16, 185, 129, 0.28)";
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, -ts * 0.2, ts * 1.45, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(165, 243, 252, 0.55)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(0, -ts * 0.2, ts * 0.65, ts * 1.45, 0, Math.PI, 0);
+      ctx.moveTo(-ts * 1.45, -ts * 0.2);
+      ctx.lineTo(ts * 1.45, -ts * 0.2);
+      ctx.stroke();
+      ctx.fillStyle = "#22c55e";
+      ctx.beginPath();
+      ctx.arc(-ts * 1.65, ts * 0.3, ts * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ts * 1.65, ts * 0.2, ts * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      const glow = Math.sin((time || 0) / 220) * 0.2 + 0.8;
+      ctx.fillStyle = `rgba(34, 211, 238, ${glow})`;
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = "#22d3ee";
+      ctx.font = `bold ${ts * 0.25}px VT323, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("OASE NEU-ARROYO", 0, -ts * 1.9);
+      ctx.shadowBlur = 0;
+      ctx.restore();
+    },
+    drawCitadel: function(ctx, x, y, time) {
+      const ts = this.TILE;
+      const px = x * ts + ts / 2;
+      const py = y * ts + ts / 2;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.fillStyle = "#1f2937";
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-ts * 2.1, -ts * 1.6, ts * 4.2, ts * 3);
+      ctx.strokeRect(-ts * 2.1, -ts * 1.6, ts * 4.2, ts * 3);
+      ctx.fillStyle = "#374151";
+      ctx.fillRect(-ts * 2.3, -ts * 1.8, ts * 0.9, ts * 0.9);
+      ctx.fillRect(ts * 1.4, -ts * 1.8, ts * 0.9, ts * 0.9);
+      ctx.fillRect(-ts * 2.3, ts * 0.7, ts * 0.9, ts * 0.9);
+      ctx.fillRect(ts * 1.4, ts * 0.7, ts * 0.9, ts * 0.9);
+      ctx.fillStyle = "#4b5563";
+      ctx.fillRect(-ts * 1.1, -ts * 1, ts * 2.2, ts * 1.8);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-ts * 0.45, ts * 0.1, ts * 0.9, ts * 0.7);
+      const sweep = (time || 0) / 700 % (Math.PI * 2);
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, -ts * 0.35, ts * 0.45, sweep, sweep + 1.1);
+      ctx.stroke();
+      const beacon = Math.sin((time || 0) / 180) * 0.35 + 0.65;
+      ctx.fillStyle = `rgba(250, 204, 21, ${beacon})`;
+      ctx.beginPath();
+      ctx.arc(-ts * 1.85, -ts * 1.35, ts * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ts * 1.85, -ts * 1.35, ts * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(253, 224, 71, ${beacon})`;
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = "#facc15";
+      ctx.font = `bold ${ts * 0.25}px VT323, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("STAHL-ZITADELLE", 0, -ts * 2.05);
       ctx.shadowBlur = 0;
       ctx.restore();
     },
@@ -30058,6 +30447,8 @@
       visibleTiles.forEach((tile) => {
         if (tile.t === "V") this.drawVault(ctx, tile.x, tile.y, time);
         if (tile.t === "C") this.drawCity(ctx, tile.x, tile.y, time);
+        if (tile.t === "O") this.drawOasis(ctx, tile.x, tile.y, time);
+        if (tile.t === "Z") this.drawCitadel(ctx, tile.x, tile.y, time);
         if (tile.t === "G") this.drawGhostTown(ctx, tile.x, tile.y, time);
         if (tile.t === "S") this.drawMarket(ctx, tile.x, tile.y, time);
         if (tile.t === "H") this.drawCave(ctx, tile.x, tile.y, time);
@@ -30077,6 +30468,7 @@
       }
       this.drawRadClouds(ctx, time);
       this.drawPlayer(ctx);
+      this.drawCompanionOnMap(ctx, time);
       this.drawOtherPlayers(ctx);
       this.updateParticles();
       this.drawParticles(ctx);
@@ -30222,7 +30614,7 @@
           ctx.fillStyle = "#fde047";
           ctx.shadowColor = "#000";
           ctx.shadowBlur = 6;
-          ctx.fillText("⛺ LAGER", scx, scy - 16);
+          ctx.fillText("▲ LAGER", scx, scy - 16);
           ctx.restore();
         }
       }
@@ -30233,11 +30625,12 @@
       const totalMinutes = Math.floor(timePhase * 24 * 60);
       const hours = Math.floor(totalMinutes / 60).toString().padStart(2, "0");
       const mins = (totalMinutes % 60).toString().padStart(2, "0");
-      const wTag = weatherStatus ? ` · ${weatherStatus.icon} ${weatherStatus.label}` : "";
+      const wTag = weatherStatus ? ` · ${weatherStatus.label}` : "";
       ctx.fillStyle = weatherStatus && weatherStatus.kind === "radstorm" ? "#bef264" : "#39ff14";
       ctx.font = "bold 14px VT323, monospace";
       ctx.textAlign = "right";
       ctx.fillText(`ZEIT: ${hours}:${mins}${wTag}`, viewW - 15, 25);
+      this.drawSectorRadar(ctx, viewW, viewH, time);
       const domMissionHud = typeof document !== "undefined" ? document.getElementById("hud-mission-tracker") : null;
       if (!domMissionHud && this.state && this.state.trackedQuestId && this.state.view === "map" && !this.state.inDialog) {
         const qId = this.state.trackedQuestId;
@@ -30377,7 +30770,7 @@
       const ts = this.TILE;
       const px = x * ts + ts / 2;
       const py = y * ts + ts / 2;
-      const b = Math.abs(Math.sin(time / 300)) * 3;
+      const b = Math.abs(Math.sin((time || 0) / 300)) * 3;
       ctx.save();
       ctx.translate(px, py - b);
       ctx.fillStyle = "#4fc3f7";
@@ -30388,6 +30781,120 @@
       ctx.fill();
       ctx.fillStyle = "#8d6e63";
       ctx.fillRect(-4, 0, 8, 6);
+      const pip = 0.55 + Math.sin((time || 0) / 250) * 0.4;
+      ctx.fillStyle = `rgba(57, 255, 20, ${pip})`;
+      ctx.beginPath();
+      ctx.arc(0, -14, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    },
+    drawCompanionOnMap: function(ctx, time) {
+      if (!window.CompanionSystem || typeof window.CompanionSystem.getActive !== "function") return;
+      const comp = window.CompanionSystem.getActive(this.state);
+      if (!comp || !this.state || !this.state.player) return;
+      const ts = this.TILE;
+      const rot = this.state.player.rot || 0;
+      const ox = this.state.player.x * ts + ts / 2 - Math.sin(rot) * 14 - Math.cos(rot) * 10;
+      const oy = this.state.player.y * ts + ts / 2 + Math.cos(rot) * 14 - Math.sin(rot) * 10;
+      const bob = Math.sin((time || 0) / 260) * 1.5;
+      ctx.save();
+      ctx.translate(ox, oy + bob);
+      if (comp.id === "ede") {
+        ctx.fillStyle = "#06b6d4";
+        ctx.strokeStyle = "#a5f3fc";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-6, -3);
+        ctx.lineTo(-9, -6);
+        ctx.moveTo(6, -3);
+        ctx.lineTo(9, -6);
+        ctx.stroke();
+      } else if (comp.id === "boone") {
+        ctx.fillStyle = "#22c55e";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = "#eab308";
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(5, 0);
+        ctx.lineTo(-4, 4);
+        ctx.lineTo(-2, 0);
+        ctx.lineTo(-4, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+    drawSectorRadar: function(ctx, viewW, viewH, time) {
+      if (!this.map || !this.map.length || !this.state || !this.state.player || viewW < 300) return;
+      if (this.state.inDialog || this.state.showRadar === false) return;
+      const size = 68;
+      const rx = viewW - size - 14;
+      const ry = 36;
+      const mw = this.MAP_W || this.map[0].length || 45;
+      const mh = this.MAP_H || this.map.length || 45;
+      const sx = size / mw;
+      const sy = size / mh;
+      ctx.save();
+      ctx.fillStyle = "rgba(0, 12, 0, 0.82)";
+      ctx.fillRect(rx, ry, size, size);
+      ctx.strokeStyle = "rgba(57, 255, 20, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(rx, ry, size, size);
+      const exp = this.state.explored || {};
+      const secPre = this.state.sector ? `${this.state.sector.x},${this.state.sector.y},` : "";
+      for (let y = 0; y < mh; y++) {
+        const row = this.map[y];
+        if (!row) continue;
+        for (let x = 0; x < mw; x++) {
+          const t = row[x];
+          if (!exp[secPre + x + "," + y] && !exp[x + "," + y]) continue;
+          if (t === "#" || t === "H") {
+            ctx.fillStyle = "rgba(57, 255, 20, 0.22)";
+            ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
+          } else {
+            ctx.fillStyle = "rgba(57, 255, 20, 0.08)";
+            ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1, sx), Math.max(1, sy));
+          }
+          if (t === "E" || t === "O") {
+            ctx.fillStyle = "#22d3ee";
+            ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
+          } else if (t === "C" || t === "V" || t === "Z" || t === "S" || t === "N") {
+            ctx.fillStyle = "#eab308";
+            ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
+          } else if (t === "W") {
+            ctx.fillStyle = "#4fc3f7";
+            ctx.fillRect(rx + x * sx, ry + y * sy, 2.2, 2.2);
+          } else if (t === "X" || t === "B" || t === "?") {
+            ctx.fillStyle = "#f472b6";
+            ctx.fillRect(rx + x * sx, ry + y * sy, 2, 2);
+          }
+        }
+      }
+      if (this.state.camp && this.state.camp.sector && this.state.sector && this.state.camp.sector.x === this.state.sector.x && this.state.camp.sector.y === this.state.sector.y) {
+        ctx.fillStyle = "#fde047";
+        ctx.fillRect(rx + this.state.camp.x * sx - 1.5, ry + this.state.camp.y * sy - 1.5, 3.5, 3.5);
+      }
+      const pPulse = 2 + Math.sin((time || 0) / 220) * 0.6;
+      ctx.fillStyle = "#39ff14";
+      ctx.beginPath();
+      ctx.arc(rx + this.state.player.x * sx, ry + this.state.player.y * sy, pPulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(57, 255, 20, 0.65)";
+      ctx.font = "10px VT323, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("RADAR", rx + 3, ry + size - 3);
       ctx.restore();
     },
     drawTile: function(ctx, x, y, type) {
@@ -30406,19 +30913,38 @@
       };
       switch (type) {
         case "R":
-          dI("💰", "#ff3333", 22);
+          ctx.save();
+          ctx.fillStyle = "#450a0a";
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy + 1, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          dI("KK", "#facc15", 11);
+          ctx.restore();
           break;
         case "X":
-          ctx.fillStyle = "#8B4513";
-          ctx.fillRect(cx - 8, cy - 6, 16, 12);
+          ctx.save();
+          ctx.fillStyle = "#5c2d0c";
+          ctx.fillRect(cx - 9, cy - 6, 18, 12);
           ctx.strokeStyle = "#ffd700";
-          ctx.strokeRect(cx - 8, cy - 6, 16, 12);
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cx - 9, cy - 6, 18, 12);
+          ctx.fillStyle = "#ffd700";
+          ctx.fillRect(cx - 2, cy - 2, 4, 4);
+          ctx.restore();
           break;
         case "B":
-          ctx.fillStyle = "#332211";
-          ctx.fillRect(cx - 8, cy - 6, 16, 12);
+          ctx.save();
+          ctx.fillStyle = "#1a2e1a";
+          ctx.fillRect(cx - 9, cy - 6, 18, 12);
           ctx.strokeStyle = "#39ff14";
-          ctx.strokeRect(cx - 8, cy - 6, 16, 12);
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cx - 9, cy - 6, 18, 12);
+          ctx.fillStyle = "#39ff14";
+          ctx.fillRect(cx - 5, cy - 2, 10, 3);
+          ctx.restore();
           break;
         case "v":
           ctx.fillStyle = "#062814";
@@ -30429,10 +30955,32 @@
           dI("▼", "#facc15", 18);
           break;
         case "S":
-          dI("🏪", "#00ff00", 22);
+          ctx.save();
+          ctx.fillStyle = "#052e16";
+          ctx.strokeStyle = "#39ff14";
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(cx - 9, cy - 7, 18, 14);
+          ctx.strokeRect(cx - 9, cy - 7, 18, 14);
+          ctx.fillStyle = "#39ff14";
+          ctx.fillRect(cx - 9, cy - 7, 18, 4);
+          dI("$", "#facc15", 12);
+          ctx.restore();
           break;
         case "H":
-          dI("⛰️", "#888", 22);
+          ctx.save();
+          ctx.fillStyle = "#1f2937";
+          ctx.strokeStyle = "#6b7280";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(cx - 11, cy + 8);
+          ctx.lineTo(cx - 2, cy - 8);
+          ctx.lineTo(cx + 3, cy + 1);
+          ctx.lineTo(cx + 6, cy - 4);
+          ctx.lineTo(cx + 11, cy + 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
           break;
         case "E":
           ctx.fillStyle = "#041d1d";
@@ -30442,10 +30990,24 @@
           dI("EXIT", "#00ffff", 11);
           break;
         case "P":
-          dI("✚", "#ff0000", 18);
+          ctx.save();
+          ctx.fillStyle = "#450a0a";
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(cx - 8, cy - 8, 16, 16);
+          ctx.strokeRect(cx - 8, cy - 8, 16, 16);
+          dI("+", "#ef4444", 18);
+          ctx.restore();
           break;
         case "?":
-          dI("?", "#ff00ff", 20);
+          ctx.save();
+          ctx.strokeStyle = "rgba(232, 121, 249, 0.7)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+          ctx.stroke();
+          dI("?", "#f0abfc", 17);
+          ctx.restore();
           break;
       }
     }
@@ -30487,7 +31049,7 @@
   // src/game/game_world_gen.js
   var WorldGen2 = window.WorldGen = {
     _seed: 12345,
-    locations: { vault: { x: 4, y: 4 }, city: { x: 7, y: 7 }, ghostTown: { x: 2, y: 8 } },
+    locations: { vault: { x: 4, y: 4 }, city: { x: 7, y: 7 }, ghostTown: { x: 2, y: 8 }, oasis: { x: 2, y: 3 }, citadel: { x: 8, y: 2 } },
     sectorRoads: {},
     // Separate mutable generator state for a speculative map. The methods are
     // shared but all data are copied; the running world's RNG, locations and
@@ -30529,6 +31091,21 @@
         const end = { x: Math.floor(pseudoRand() * 10), y: Math.floor(pseudoRand() * 10) };
         this.generateGlobalPath(start, end, pseudoRand);
       }
+      const isTaken = (x, y, list) => list.some((l) => l && l.x === x && l.y === y);
+      const taken = [this.locations.vault, this.locations.city, this.locations.ghostTown];
+      let guard = 0;
+      do {
+        this.locations.oasis = { x: Math.floor(pseudoRand() * 8) + 1, y: Math.floor(pseudoRand() * 8) + 1 };
+        guard++;
+      } while (isTaken(this.locations.oasis.x, this.locations.oasis.y, taken) && guard < 100);
+      taken.push(this.locations.oasis);
+      guard = 0;
+      do {
+        this.locations.citadel = { x: Math.floor(pseudoRand() * 8) + 1, y: Math.floor(pseudoRand() * 8) + 1 };
+        guard++;
+      } while (isTaken(this.locations.citadel.x, this.locations.citadel.y, taken) && guard < 100);
+      this.generateGlobalPath(this.locations.city, this.locations.oasis, pseudoRand);
+      this.generateGlobalPath(this.locations.city, this.locations.citadel, pseudoRand);
     },
     generateGlobalPath: function(start, end, rng) {
       let curr = { x: start.x, y: start.y };
@@ -30590,6 +31167,11 @@
       return false;
     },
     getSectorBiome: function(sx, sy) {
+      if (this.locations) {
+        if (this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y || this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y || this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) {
+          return "city";
+        }
+      }
       const gx = sx * 50 + 25;
       const gy = sy * 50 + 25;
       const moisture = this.smoothNoise(gx * 3e-3, gy * 3e-3, this._seed + 200);
@@ -30661,11 +31243,42 @@
           if (map2[ry][rx] === ".") this.placeHouseRuin(map2, rx, ry);
         }
       }
+      if (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y) {
+        this.placePOI(map2, 25, 21, "O", 7);
+        for (let dy = -6; dy <= 6; dy++) {
+          for (let dx = -6; dx <= 6; dx++) {
+            const ny = 21 + dy, nx = 25 + dx;
+            if (ny < 0 || ny >= height || nx < 0 || nx >= width) continue;
+            if (dx === 0 && dy === 0) continue;
+            if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) map2[ny][nx] = '"';
+            if (Math.abs(dx) === 5 && Math.abs(dy) <= 2) map2[ny][nx] = "~";
+            if (Math.abs(dx) === 4 && Math.abs(dy) === 4) map2[ny][nx] = "t";
+          }
+        }
+        for (let py = 22; py <= 25; py++) map2[py][25] = "=";
+      }
+      if (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) {
+        this.placePOI(map2, 25, 21, "Z", 8);
+        for (let dy = -6; dy <= 6; dy++) {
+          for (let dx = -6; dx <= 6; dx++) {
+            const ny = 21 + dy, nx = 25 + dx;
+            if (ny < 0 || ny >= height || nx < 0 || nx >= width) continue;
+            if (dx === 0 && dy === 0) continue;
+            const border = Math.abs(dx) === 6 || Math.abs(dy) === 6;
+            if (border) {
+              if (!(dy === 6 && Math.abs(dx) <= 1)) map2[ny][nx] = "#";
+            } else if (Math.abs(dx) <= 2 || Math.abs(dy) <= 2) {
+              map2[ny][nx] = "=";
+            }
+          }
+        }
+        for (let py = 22; py <= 27; py++) map2[py][25] = "=";
+      }
       if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) {
         this.placeGhostTown(map2, width, height);
       }
       let sectorRNG = (sx * 17 + sy * 23 + this._seed) % 100;
-      if (map2[21][25] !== "V" && map2[21][25] !== "C" && map2[21][25] !== "G" && sectorRNG < 18) {
+      if (!["V", "C", "G", "O", "Z"].includes(map2[21][25]) && sectorRNG < 18) {
         let type = "S";
         if (sectorRNG < 4) type = "H";
         else if (sectorRNG < 8) type = "S";
@@ -30705,6 +31318,7 @@
         gates.forEach((g) => this.buildRoad(map2, g, center));
       }
       this.placeCaravanTrader(map2, sx, sy, gates);
+      this.placeWastelandWanderer(map2, sx, sy, gates);
       return map2;
     },
     placeCaravanTrader: function(map2, sx, sy, gates) {
@@ -30712,6 +31326,8 @@
       if (sx === this.locations.vault.x && sy === this.locations.vault.y) return null;
       if (sx === this.locations.city.x && sy === this.locations.city.y) return null;
       if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) return null;
+      if (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y) return null;
+      if (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) return null;
       const seed = Math.abs((sx + 13) * 73856093 ^ (sy + 29) * 19349663 ^ (this._seed || 12345));
       const hasRoad = Array.isArray(gates) && gates.length > 0;
       if (!hasRoad && seed % 10 >= 3) return null;
@@ -30738,6 +31354,45 @@
       const pick = pool[seed % pool.length];
       map2[pick[1]][pick[0]] = "N";
       return { x: pick[0], y: pick[1] };
+    },
+    placeWastelandWanderer: function(map2, sx, sy, gates) {
+      if (!Array.isArray(map2) || map2.length < 30 || !map2[0] || map2[0].length < 30) return [];
+      if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) return [];
+      const isSettlement = this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y || this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y || this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y;
+      const seed = Math.abs((sx + 31) * 48271 ^ (sy + 17) * 97531 ^ (this._seed || 12345));
+      const hasRoad = Array.isArray(gates) && gates.length > 0;
+      if (!isSettlement && !hasRoad && seed % 10 >= 5) return [];
+      const targetCount = isSettlement ? 2 : 1;
+      const walkable2 = [".", '"', "_", ";", ",", "="];
+      const placed = [];
+      for (let n = 0; n < targetCount; n++) {
+        const subSeed = Math.abs(seed + (n + 1) * 7919);
+        const pool = [];
+        const minC = isSettlement ? 18 : 11;
+        const maxC = isSettlement ? 32 : 39;
+        for (let y = minC; y <= maxC; y++) {
+          for (let x = minC; x <= maxC; x++) {
+            if (x === 25 && y === 25 || x === 25 && y === 21) continue;
+            if (!walkable2.includes(map2[y]?.[x])) continue;
+            if (!isSettlement && hasRoad && map2[y][x] === "=") pool.push([x, y]);
+            else if (isSettlement || !hasRoad) pool.push([x, y]);
+          }
+        }
+        if (pool.length === 0) {
+          for (let y = 12; y <= 38; y++) {
+            for (let x = 12; x <= 38; x++) {
+              if (x === 25 && y === 25 || x === 25 && y === 21) continue;
+              if (walkable2.includes(map2[y]?.[x])) pool.push([x, y]);
+            }
+          }
+        }
+        if (pool.length > 0) {
+          const pick = pool[subSeed % pool.length];
+          map2[pick[1]][pick[0]] = "W";
+          placed.push({ x: pick[0], y: pick[1] });
+        }
+      }
+      return placed;
     },
     // Deterministisch und ohne bestehende Orte/Wege zu ueberschreiben. Auch
     // bereits erzeugte Sektoren koennen so beim Laden nachgeruestet werden.
@@ -30776,7 +31431,7 @@
       const h = 3 + Math.floor(this.rand() * 2);
       if (x + w >= map2[0].length || y + h >= map2.length) return;
       for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) {
-        if (["~", "^", "Y", "V", "C", "G"].includes(map2[y + dy][x + dx])) return;
+        if (["~", "^", "Y", "V", "C", "G", "O", "Z"].includes(map2[y + dy][x + dx])) return;
       }
       for (let dy = 0; dy < h; dy++) {
         for (let dx = 0; dx < w; dx++) {
@@ -31630,6 +32285,12 @@
         itemId = idOrItem;
         if (customData) fullItemObj = customData;
       }
+      if (typeof itemId === "string" && this.LEGACY_ITEM_MAP && this.LEGACY_ITEM_MAP[itemId]) {
+        itemId = this.LEGACY_ITEM_MAP[itemId];
+      }
+      if (!itemId || typeof itemId !== "string" || itemId === "undefined" || !this.items[itemId] && itemId !== "ammo") {
+        return false;
+      }
       if (itemId === "camp_kit") {
         const hasCamp = this.state.inventory.some((i) => i.id === "camp_kit");
         if (hasCamp) return false;
@@ -32031,14 +32692,14 @@
           const slot = itemDef.slot || itemDef.type;
           let oldEquip = this.state.equip[slot];
           if (oldEquip && oldEquip.id !== "fists" && oldEquip.id !== "vault_suit") {
-            if (oldEquip._fromInv) this.state.inventory.push(oldEquip._fromInv);
+            if (oldEquip._fromInv && oldEquip._fromInv.id) this.state.inventory.push(oldEquip._fromInv);
             else {
+              const fallbackId = oldEquip.id || Object.keys(this.items).find((k) => this.items[k].name === oldEquip.name);
               if (oldEquip.uid || oldEquip.mods || oldEquip.props) {
                 const { _fromInv, ...rest } = oldEquip;
-                this.state.inventory.push({ ...rest, count: 1, isNew: true });
-              } else {
-                const oldKey = Object.keys(this.items).find((k) => this.items[k].name === oldEquip.name);
-                if (oldKey) this.state.inventory.push({ id: oldKey, count: 1, isNew: true });
+                if (fallbackId) this.state.inventory.push({ ...rest, id: fallbackId, count: 1, isNew: true });
+              } else if (fallbackId) {
+                this.state.inventory.push({ id: fallbackId, count: 1, isNew: true });
               }
             }
           }
@@ -32203,12 +32864,12 @@
 
   // src/game/game_world_logic.js
   window.GameCampRules = {
-    POI_TILES: ["V", "C", "G", "S", "H", "A", "R", "K"],
+    POI_TILES: ["V", "C", "O", "Z", "G", "S", "H", "A", "R", "K"],
     blockReason: function(state) {
       if (!state) return "Kein aktiver Spielstand.";
       if ((state.dungeonLevel || 0) > 0) return "In Dungeons und Innenräumen kannst du kein Zelt aufschlagen!";
       const zone = String(state.zone || "");
-      if (zone.includes("Stadt") || zone.includes("Geister")) return "In Siedlungen und Gefahrenzonen ist kein Zelt erlaubt!";
+      if (zone.includes("Stadt") || zone.includes("Geister") || zone.includes("Rusty Springs") || zone.includes("Arroyo") || zone.includes("Zitadelle")) return "In Siedlungen und Gefahrenzonen ist kein Zelt erlaubt!";
       if (Array.isArray(state.currentMap)) {
         for (let y = 0; y < state.currentMap.length; y++) {
           const row = state.currentMap[y];
@@ -32222,7 +32883,7 @@
       }
       if (state.sector && typeof WorldGen !== "undefined" && WorldGen.locations) {
         const sx = state.sector.x, sy = state.sector.y;
-        for (const key6 of ["vault", "city", "ghostTown"]) {
+        for (const key6 of ["vault", "city", "oasis", "citadel", "ghostTown"]) {
           const loc = WorldGen.locations[key6];
           if (loc && loc.x === sx && loc.y === sy) {
             return "In einem Sektor mit POI-Standort kannst du kein Zelt aufschlagen!";
@@ -32233,42 +32894,168 @@
     }
   };
   window.CaravanTrader = {
-    NAMES: ["Karawanen-Händlerin Mara", "Fahrender Händler Doc Carter", "Büchsen-Karawane Vex", "Ödland-Kaufmann Barnaby"],
-    getSeedForSector: function(sector) {
+    TRADERS: [
+      { name: "Karawanen-Händlerin Mara", specialty: "Medizin, Chems & Munition", bias: "meds" },
+      { name: "Fahrender Händler Doc Carter", specialty: "Stimpacks, RAD-Schutz & Proviant", bias: "chems" },
+      { name: "Büchsen-Karawane Vex", specialty: "Waffen-Mods & Taktik-Granaten", bias: "weapons" },
+      { name: "Ödland-Kaufmann Barnaby", specialty: "Seltene Bauteile & Werkzeuge", bias: "materials" },
+      { name: "Rüstungsschmiedin Kora", specialty: "Rüstungs-Mods & Schutzausrüstung", bias: "armor" },
+      { name: "Schrotthändler-Trupp Rusty", specialty: "Munitionspakete & Feldfunde", bias: "ammo" }
+    ],
+    NAMES: [
+      "Karawanen-Händlerin Mara",
+      "Fahrender Händler Doc Carter",
+      "Büchsen-Karawane Vex",
+      "Ödland-Kaufmann Barnaby",
+      "Rüstungsschmiedin Kora",
+      "Schrotthändler-Trupp Rusty"
+    ],
+    ROTATION_MINUTES: 720,
+    // alle 12 Ingame-Stunden zieht eine neue Karawane weiter
+    getRotation: function() {
+      const mins = typeof Game !== "undefined" && Game.state && Number.isFinite(Game.state.worldMinutes) ? Game.state.worldMinutes : 0;
+      return Math.floor(Math.max(0, mins) / this.ROTATION_MINUTES);
+    },
+    getSectorKey: function(sector) {
       const sx = sector && Number.isFinite(sector.x) ? sector.x : 0;
       const sy = sector && Number.isFinite(sector.y) ? sector.y : 0;
-      return Math.abs((sx + 7) * 92821 ^ (sy + 11) * 68917);
+      return `${sx},${sy}`;
+    },
+    getSeedForSector: function(sector, rotation = this.getRotation()) {
+      const sx = sector && Number.isFinite(sector.x) ? sector.x : 0;
+      const sy = sector && Number.isFinite(sector.y) ? sector.y : 0;
+      const ws = typeof Game !== "undefined" && Game.state && Number.isFinite(Game.state.worldSeed) ? Game.state.worldSeed % 1e5 : 1337;
+      const rot = Number.isFinite(rotation) ? rotation : 0;
+      return Math.abs((sx + 7) * 92821 ^ (sy + 11) * 68917 ^ (rot + 3) * 31337 ^ ws) || 1;
+    },
+    _rng: function(seed) {
+      let s = seed >>> 0 || 1;
+      return function() {
+        s = Math.imul(1664525, s) + 1013904223 >>> 0;
+        return s / 4294967296;
+      };
+    },
+    getTraderInfo: function(sector) {
+      const rot = this.getRotation();
+      const seed = this.getSeedForSector(sector, rot);
+      const idx = seed % this.TRADERS.length;
+      const trader = this.TRADERS[idx];
+      const stock = this.ensureStock(sector);
+      return {
+        ...trader,
+        rotation: rot,
+        remainingCount: stock && Array.isArray(stock.items) ? stock.items.length : 0,
+        initialCount: stock && Number.isFinite(stock.initialCount) ? stock.initialCount : 0
+      };
     },
     getTraderName: function(sector) {
-      const seed = this.getSeedForSector(sector);
-      return this.NAMES[seed % this.NAMES.length];
+      return this.getTraderInfo(sector).name;
+    },
+    _buildInventory: function(sector, rotation) {
+      if (typeof Game === "undefined" || !Game.items) return [];
+      const seed = this.getSeedForSector(sector, rotation);
+      const rnd = this._rng(seed);
+      const trader = this.TRADERS[seed % this.TRADERS.length];
+      const pick = (arr) => arr.length ? arr[Math.floor(rnd() * arr.length)] : null;
+      const existing = (list) => list.filter((id7) => !!Game.items[id7]);
+      const weaponMods = Object.keys(Game.items).filter((k) => Game.items[k] && Game.items[k].type === "weapon_mod");
+      const armorMods = Object.keys(Game.items).filter((k) => Game.items[k] && Game.items[k].type === "armor_mod");
+      const ammoPool = existing(["ammo_10mm", "ammo_308", "ammo_shell", "ammo_micro", "ammo_cell"]);
+      const medPool = existing(["stimpack", "super_stimpack", "radaway", "radx"]);
+      const chemFoodPool = existing(["jet", "buffout", "nuka_cola", "nuka_quantum", "stealth_boy"]);
+      const tacticalPool = existing(["frag_grenade", "emp_grenade", "flash_grenade", "lockpick"]);
+      const matPool = existing(["screws", "springs", "circuit", "adhesive", "gears", "titanium", "nuclear_mat"]);
+      const bpPool = existing(["bp_ammo", "bp_stimpack"]);
+      const chosen = [];
+      const usedIds = /* @__PURE__ */ new Set();
+      const addLot = (id7, qty, tag) => {
+        if (!id7 || !Game.items[id7] || usedIds.has(id7)) return false;
+        usedIds.add(id7);
+        const priceMult = Number((0.92 + rnd() * 0.18).toFixed(2));
+        chosen.push({ id: id7, qty, tag, priceMult });
+        return true;
+      };
+      if (trader.bias === "armor" && armorMods.length) {
+        addLot(pick(armorMods), 1, "RÜSTUNGS-MOD");
+        if (rnd() < 0.75) addLot(pick(armorMods), 1, "RÜSTUNGS-MOD");
+        if (weaponMods.length && rnd() < 0.5) addLot(pick(weaponMods), 1, "WAFFEN-MOD");
+      } else if (trader.bias === "weapons" && weaponMods.length) {
+        addLot(pick(weaponMods), 1, "WAFFEN-MOD");
+        if (rnd() < 0.75) addLot(pick(weaponMods), 1, "WAFFEN-MOD");
+        if (armorMods.length && rnd() < 0.5) addLot(pick(armorMods), 1, "RÜSTUNGS-MOD");
+      } else {
+        const mixedMods = [...weaponMods, ...armorMods];
+        const firstMod = pick(mixedMods);
+        if (firstMod) addLot(firstMod, 1, Game.items[firstMod].type === "armor_mod" ? "RÜSTUNGS-MOD" : "WAFFEN-MOD");
+        if (rnd() < 0.65) {
+          const secondMod = pick(mixedMods);
+          if (secondMod) addLot(secondMod, 1, Game.items[secondMod].type === "armor_mod" ? "RÜSTUNGS-MOD" : "WAFFEN-MOD");
+        }
+      }
+      const tac1 = pick(tacticalPool);
+      if (tac1) addLot(tac1, tac1 === "lockpick" ? 1 + Math.floor(rnd() * 3) : 1 + (rnd() < 0.35 ? 1 : 0), Game.items[tac1].type === "grenade" ? "GRANATE" : "WERKZEUG");
+      if (rnd() < 0.65) {
+        const tac2 = pick(tacticalPool);
+        if (tac2) addLot(tac2, tac2 === "lockpick" ? 2 : 1, Game.items[tac2].type === "grenade" ? "GRANATE" : "WERKZEUG");
+      }
+      const ammoQtys = { ammo_10mm: 12, ammo_308: 8, ammo_shell: 8, ammo_micro: 14, ammo_cell: 10 };
+      const a1 = pick(ammoPool);
+      if (a1) addLot(a1, ammoQtys[a1] || 10, "MUNITION");
+      if ((trader.bias === "ammo" || rnd() < 0.45) && ammoPool.length > 1) {
+        const a2 = pick(ammoPool);
+        if (a2) addLot(a2, ammoQtys[a2] || 10, "MUNITION");
+      }
+      const m1 = pick(medPool);
+      if (m1) addLot(m1, m1 === "super_stimpack" ? 1 : 1 + (rnd() < 0.4 ? 1 : 0), "MED");
+      if (trader.bias === "chems" || trader.bias === "meds" || rnd() < 0.7) {
+        const c1 = pick(chemFoodPool);
+        if (c1) addLot(c1, 1, c1 === "nuka_cola" && rnd() < 0.4 ? "PROVIANT" : "CHEM / SPEZIAL");
+      }
+      const matQty = (id7) => id7 === "titanium" || id7 === "nuclear_mat" ? 1 : 2 + Math.floor(rnd() * 2);
+      const mt1 = pick(matPool);
+      if (mt1) addLot(mt1, matQty(mt1), "MATERIAL");
+      if (trader.bias === "materials" || rnd() < 0.7) {
+        const mt2 = pick(matPool);
+        if (mt2) addLot(mt2, matQty(mt2), "MATERIAL");
+      }
+      if (rnd() < 0.22 && Game.items.legendary_part) {
+        addLot("legendary_part", 1, "RARITÄT");
+      } else if (rnd() < 0.25 && bpPool.length) {
+        const bp = pick(bpPool);
+        if (bp) addLot(bp, 1, "BAUPLAN");
+      }
+      return chosen;
+    },
+    ensureStock: function(sector) {
+      if (typeof Game === "undefined" || !Game.state) return null;
+      if (!Game.state.caravanStock || typeof Game.state.caravanStock !== "object") {
+        Game.state.caravanStock = {};
+      }
+      const rot = this.getRotation();
+      const key6 = this.getSectorKey(sector);
+      const existing = Game.state.caravanStock[key6];
+      if (existing && existing.rotation === rot && Array.isArray(existing.items)) {
+        return existing;
+      }
+      const items = this._buildInventory(sector, rot);
+      const fresh = {
+        rotation: rot,
+        initialCount: items.length,
+        items
+      };
+      Game.state.caravanStock[key6] = fresh;
+      return fresh;
     },
     getOffer: function(sector) {
       if (!Game || !Game.items) return [];
-      const seed = this.getSeedForSector(sector);
-      const allMods = Object.keys(Game.items).filter((k) => Game.items[k] && Game.items[k].type === "weapon_mod");
-      const mod1 = allMods[seed % allMods.length];
-      const mod2 = allMods[(seed + 3) % allMods.length];
-      const ammoPool = ["ammo_10mm", "ammo_308", "ammo_shell", "ammo_cell"];
-      const ammoId = ammoPool[seed % ammoPool.length];
-      const matPool = ["screws", "springs", "circuit", "titanium"];
-      const mat1 = matPool[seed % matPool.length];
-      const mat2 = matPool[(seed + 1) % matPool.length];
-      const rawList = [
-        { id: mod1, qty: 1, tag: "MOD" },
-        ...mod2 !== mod1 ? [{ id: mod2, qty: 1, tag: "MOD" }] : [],
-        { id: ammoId, qty: 10, isPack: true, tag: "MUNITION" },
-        { id: "stimpack", qty: 1, tag: "MED" },
-        { id: "radaway", qty: 1, tag: "MED" },
-        { id: "lockpick", qty: 1, tag: "WERKZEUG" },
-        { id: mat1, qty: 2, tag: "MATERIAL" },
-        { id: mat2, qty: 2, tag: "MATERIAL" }
-      ];
+      const stock = Game.state ? this.ensureStock(sector) : { items: this._buildInventory(sector, 0) };
+      const rawList = stock && Array.isArray(stock.items) ? stock.items : [];
       const factor = typeof Game.charismaFaktor === "function" ? Game.charismaFaktor("kaufen") : 1;
       return rawList.map((entry) => {
         const def = Game.items[entry.id];
         if (!def) return null;
-        const basePrice = (def.cost || 10) * entry.qty;
+        const mult = Number.isFinite(entry.priceMult) ? entry.priceMult : 1;
+        const basePrice = (def.cost || 10) * entry.qty * mult;
         const price = Math.max(1, Math.round(basePrice * factor));
         return { ...entry, def, price };
       }).filter(Boolean);
@@ -32276,9 +33063,11 @@
     buyOffer: function(offerIndex) {
       if (window.CoopWalkActionGuard?.isBlocked()) return false;
       if (!Game || !Game.state) return false;
-      const offers = this.getOffer(Game.state.sector);
+      const sector = Game.state.sector;
+      const stock = this.ensureStock(sector);
+      const offers = this.getOffer(sector);
       const offer = offers[offerIndex];
-      if (!offer) return false;
+      if (!offer || !stock || !Array.isArray(stock.items)) return false;
       if (Game.state.caps < offer.price) {
         if (typeof UI !== "undefined" && UI.log) UI.log("Nicht genug Kronkorken für dieses Karawanen-Angebot!", "text-red-500");
         return false;
@@ -32292,9 +33081,12 @@
       }
       Game.state.caps -= offer.price;
       Game.addToInventory(offer.id, offer.qty);
+      const idxInStock = stock.items.findIndex((it) => it && it.id === offer.id && it.qty === offer.qty && it.tag === offer.tag);
+      if (idxInStock >= 0) stock.items.splice(idxInStock, 1);
+      else if (offerIndex >= 0 && offerIndex < stock.items.length) stock.items.splice(offerIndex, 1);
       if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("caravan", "any", 1);
       if (typeof UI !== "undefined") {
-        if (UI.log) UI.log(`Bei Karawane gekauft: ${offer.qty}x ${offer.def.name} (-${offer.price} KK).`, "text-[#39ff14]");
+        if (UI.log) UI.log(`Bei Karawane gekauft: ${offer.qty}x ${offer.def.name} (-${offer.price} KK) — Posten ausverkauft.`, "text-[#39ff14]");
         if (UI.update) UI.update();
       }
       Game.saveGame();
@@ -32825,8 +33617,10 @@
       } else {
         stock = this.state.shop.stock && this.state.shop.stock[id7] !== void 0 ? this.state.shop.stock[id7] : 0;
       }
+      const bountiesDone = Number(this.state.bounties && this.state.bounties.completed || 0);
+      const repFactor = bountiesDone >= 15 ? 0.85 : bountiesDone >= 5 ? 0.9 : 1;
       if (pricePerUnit > 0) {
-        pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor("kaufen")));
+        pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor("kaufen") * repFactor));
       }
       if (stock < itemsPerUnit) {
         if (typeof UI !== "undefined") UI.error("Händler hat das nicht mehr.");
@@ -33382,6 +34176,68 @@
           {
             label: "Ziehen lassen",
             run: () => ({ title: "FRIEDLICHER WEG", text: "Du lässt den Späher laufen und sparst deine Energie.", tone: "neutral" })
+          }
+        ]
+      },
+      {
+        id: "arroyo_courier",
+        title: "KURIER AUS NEU-ARROYO",
+        subtitle: "GRÜNER SCHUTZANZUG AM WEGESRAND",
+        text: "Ein keuchender Bote der Oase Neu-Arroyo hält eine gekühlte Probentasche fest und sucht Geleitschutz oder sauberes Verbandszeug.",
+        choices: [
+          {
+            label: "Mit 1x Stimpack aushelfen",
+            run: (s) => {
+              const idx = (s.inventory || []).findIndex((i) => i.id === "stimpack" && i.count > 0);
+              if (idx === -1) return { title: "LEERE TASCHEN", text: "Du hast kein Stimpack dabei – der Kurier nickt verständnisvoll und eilt weiter.", tone: "neutral" };
+              s.inventory[idx].count--;
+              if (s.inventory[idx].count <= 0) s.inventory.splice(idx, 1);
+              s.caps = (s.caps || 0) + 75;
+              Game.safeGiveItem("radaway", 1);
+              Game.gainExp(45);
+              return { title: "DANKBARER KURIER", text: "„Die Oase vergisst keine Freunde!“ Du erhältst +75 KK, 1x RadAway und +45 XP.", tone: "success" };
+            }
+          },
+          {
+            label: "Nach dem Weg zur Oase fragen",
+            run: () => {
+              const o = typeof WorldGen !== "undefined" && WorldGen.locations && WorldGen.locations.oasis ? WorldGen.locations.oasis : null;
+              Game.gainExp(20);
+              return {
+                title: "WEGBESCHREIBUNG",
+                text: o ? `Der Kurier markiert Sektor [${o.x}, ${o.y}] auf deiner Karte: „Dort liegt Oase Neu-Arroyo!“ (+20 XP)` : "„Immer den grünen Schildern Richtung Wasser folgen!“ (+20 XP)",
+                tone: "success"
+              };
+            }
+          }
+        ]
+      },
+      {
+        id: "citadel_patrol",
+        title: "SPÄHTRUPP DER STAHL-ZITADELLE",
+        subtitle: "SCHWERE SCHRITTE IM STAUB",
+        text: "Zwei Späher in verstärkten Metallrüstungen kalibrieren ein Funkgerät und mustern deine Ausrüstung.",
+        choices: [
+          {
+            label: "Taktische Daten austauschen",
+            stat: "INT",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                Game.safeGiveItem("ammo_cell", 8);
+                Game.gainExp(40);
+                return { title: "FUNK-PROTOKOLL GETEILT", text: "Die Späher überlassen dir 8x Energiezellen für deinen Pip-Boy-Abgleich (+40 XP)!", tone: "success" };
+              }
+              return { title: "ABGEWIESEN", text: "„Erst in der Stahl-Zitadelle melden, Zivilist.“", tone: "neutral" };
+            }
+          },
+          {
+            label: "Nach Munition oder Route fragen",
+            run: () => {
+              const c = typeof WorldGen !== "undefined" && WorldGen.locations && WorldGen.locations.citadel ? WorldGen.locations.citadel : null;
+              const caps = 25;
+              return c ? { title: "ZITADELLEN-KOORDINATEN", text: `„Die Stahl-Zitadelle steht bei Sektor [${c.x}, ${c.y}]. Unsere Waffenkammer ist für Verbündete offen.“`, tone: "success" } : { title: "KURZER GRUSS", text: `Die Patrouille zieht weiter Richtung Horizont (+0 Kosten, ${caps - 25} Risiko).`, tone: "neutral" };
+            }
           }
         ]
       }
@@ -34239,6 +35095,9 @@
       if (wpn.props && wpn.props.hitBonus) chance += wpn.props.hitBonus;
       if (window.CompanionSystem && typeof window.CompanionSystem.getHitBonus === "function") {
         chance += window.CompanionSystem.getHitBonus(Game.state);
+        if (part.key === "head" && typeof window.CompanionSystem.getStage3PerkBonus === "function") {
+          chance += window.CompanionSystem.getStage3PerkBonus("headshot_hit", Game.state);
+        }
       }
       if (window.VatsSystem) {
         const pMod = window.VatsSystem.getPartModifiers(wpn, part, this.enemy);
@@ -34599,6 +35458,17 @@
             }
             give(d.id, 1);
           });
+        }
+        if (window.CompanionSystem && typeof window.CompanionSystem.getStage3PerkBonus === "function") {
+          const extraChance = window.CompanionSystem.getStage3PerkBonus("extra_loot", Game.state);
+          if (extraChance > 0 && Math.random() < extraChance) {
+            const bonusPool = ["junk_metal", "screws", "adhesive", "cloth"];
+            const pick = bonusPool[Math.floor(Math.random() * bonusPool.length)];
+            if (Game.items && Game.items[pick] && typeof Game.addToInventory === "function") {
+              Game.addToInventory(pick, 1);
+              this.log(`🐕 Rex erschnüffelt Bonus-Material: 1× ${Game.items[pick].name}!`, "text-cyan-300 font-bold");
+            }
+          }
         }
         let mobId = this.enemy && this.enemy.id ? this.enemy.id : null;
         if (!mobId && typeof Game.monsters === "object" && Game.monsters !== null) {
@@ -35482,7 +36352,31 @@
         let displayName = entry.props && entry.props.name ? entry.props.name : itemDef.name;
         let extraClass = entry.props && entry.props.color ? entry.props.color : "";
         const countDisplay2 = entry.count > 1 || itemDef.type === "ammo" ? `<div class="absolute top-0 right-0 bg-green-900 text-[#39ff14] text-[11px] px-1 font-mono border-l border-b border-green-700">${entry.count}</div>` : "";
+        let upgradeBadge = "";
+        if (!isEquipped && Game.state && Game.state.equip) {
+          const eq3 = Game.state.equip;
+          if (itemDef.type === "weapon") {
+            const nDmg = Math.floor((itemDef.baseDmg || 2) * (entry.props && entry.props.dmgMult || 1) * (entry.props && entry.props.modDmgMult || 1));
+            const cW = eq3.weapon;
+            const cDef = cW ? Game.items[cW.id] || cW : null;
+            const cDmg = cW ? Math.floor((cDef.baseDmg || 2) * (cW.props && cW.props.dmgMult || 1) * (cW.props && cW.props.modDmgMult || 1)) : 2;
+            if (nDmg > cDmg) upgradeBadge = '<div class="absolute top-0 left-0 bg-green-950 text-[#39ff14] text-[10px] px-1 font-bold border-r border-b border-green-600" title="Stärker als aktuelle Waffe">▲</div>';
+          } else if (["head", "body", "arms", "legs", "feet"].includes(itemDef.type)) {
+            const nDef = (itemDef.def || 0) + (itemDef.bonus && itemDef.bonus.DEF || 0);
+            const cA = eq3[itemDef.type];
+            const cADef = cA ? Game.items[cA.id] || cA : null;
+            const cDefVal = cADef ? (cADef.def || 0) + (cADef.bonus && cADef.bonus.DEF || 0) : 0;
+            if (nDef > cDefVal) upgradeBadge = '<div class="absolute top-0 left-0 bg-green-950 text-[#39ff14] text-[10px] px-1 font-bold border-r border-b border-green-600" title="Mehr Schutz als aktuell ausgerüstet">▲</div>';
+          } else if (itemDef.type === "back") {
+            const nSl = itemDef.bonus && itemDef.bonus.slots || 0;
+            const cB = eq3.back;
+            const cBDef = cB ? Game.items[cB.id] || cB : null;
+            const cSl = cBDef ? cBDef.bonus && cBDef.bonus.slots || 0 : 0;
+            if (nSl > cSl) upgradeBadge = '<div class="absolute top-0 left-0 bg-green-950 text-[#39ff14] text-[10px] px-1 font-bold border-r border-b border-green-600" title="Mehr Plätze als aktueller Rucksack">▲</div>';
+          }
+        }
         btn.innerHTML = `
+                ${upgradeBadge}
                 <div class="flex items-center justify-center">${itemBild(itemDef, entry)}</div>
                 <div class="text-[11px] leading-tight truncate max-w-full px-1 font-bold text-green-300 ${extraClass}">${displayName}</div>
                 ${countDisplay2}
@@ -35795,6 +36689,8 @@
         "t": "#0f2405",
         "V": "#ffcc00",
         "C": "#ff4400",
+        "O": "#22d3ee",
+        "Z": "#facc15",
         "G": "#cccccc",
         "X": "#8B4513",
         "S": "#00e5ff",
@@ -35839,6 +36735,8 @@
       const meta = {
         V: { icon: "⚙️", name: "Vault 101", desc: "Sicherer Ausgangspunkt, Klinik-Terminal & Basis", farbe: "#fde047" },
         C: { icon: "🏙️", name: "Rusty Springs", desc: "Ödland-Stadt mit Händler, Klinik, Werkbank & Glücksspiel", farbe: "#fb923c" },
+        O: { icon: "🌴", name: "Oase Neu-Arroyo", desc: "Grüne Hydroponik-Siedlung mit Heilquelle, Botanik-Handel & Stadtplatz", farbe: "#22d3ee" },
+        Z: { icon: "🏰", name: "Stahl-Zitadelle", desc: "Befestigte Bastion mit Waffenkammer, Taktik-Simulator & Mod-Werkbank", farbe: "#facc15" },
         G: { icon: "👻", name: "Geisterstadt", desc: "Verlassene Ruinen im radioaktiven Nebel", farbe: "#c084fc" },
         S: { icon: "🛒", name: "Supermarkt", desc: "Dungeon (3 Ebenen) · Vorräte & Plünderer", farbe: "#38bdf8" },
         H: { icon: "🕳️", name: "Verstrahlte Höhle", desc: "Dungeon (3 Ebenen) · Mutierte Kreaturen", farbe: "#a855f7" },
@@ -35861,6 +36759,8 @@
       if (typeof WorldGen !== "undefined" && WorldGen.locations) {
         if (WorldGen.locations.vault) addPoi(WorldGen.locations.vault.x, WorldGen.locations.vault.y, "V");
         if (WorldGen.locations.city) addPoi(WorldGen.locations.city.x, WorldGen.locations.city.y, "C");
+        if (WorldGen.locations.oasis) addPoi(WorldGen.locations.oasis.x, WorldGen.locations.oasis.y, "O");
+        if (WorldGen.locations.citadel) addPoi(WorldGen.locations.citadel.x, WorldGen.locations.citadel.y, "Z");
         if (WorldGen.locations.ghostTown) addPoi(WorldGen.locations.ghostTown.x, WorldGen.locations.ghostTown.y, "G");
       } else if (Game.state && Array.isArray(Game.state.worldPOIs)) {
         Game.state.worldPOIs.forEach((p) => {
@@ -36545,27 +37445,69 @@
     // ==========================================
     // === CITY HUB ===
     // ==========================================
-    renderCity: function(cityId = "rusty_springs") {
+    renderCity: function(cityId) {
       const view = document.getElementById("view-container");
       if (!view) return;
       view.innerHTML = "";
+      const cid = cityId || Game.state && Game.state.currentCityId || "rusty_springs";
       Game.state.view = "city";
+      Game.state.currentCityId = cid;
       const cityData = {
         "rusty_springs": {
           name: "RUSTY SPRINGS",
+          badge: "HANDELSZENTRUM",
           pop: 142,
           sec: "HOCH",
           rad: "NIEDRIG",
+          traderName: "MOIRAS HANDELSPOSTEN",
+          traderSub: "Waffen • Munition • An- & Verkauf",
           flairs: [
-            "Die Luft riecht nach Rost und Ozon.",
-            "Ein Generator brummt in der Ferne.",
-            "Händler schreien ihre Preise aus.",
-            "Der sicherste Ort im Sektor."
+            "Die Luft riecht nach Rost, Schweiß und Ozon.",
+            "Ein alter Generator brummt im Takt der Marktrufe.",
+            "Karawanen-Treiber feilschen lautstark über Munition.",
+            "Der sicherste Handelsplatz im zentralen Ödland.",
+            "Metallplatten scheppern, als Schmiede Schrott einschmelzen."
+          ]
+        },
+        "new_arroyo": {
+          name: "OASE NEU-ARROYO",
+          badge: "HYDROPONIK-ZUFLUCHT",
+          pop: 96,
+          sec: "MITTEL",
+          rad: "NULL",
+          traderName: "BOTANIK-BASAR",
+          traderSub: "Medizin • Proviant • Vorräte & Tausch",
+          flairs: [
+            "Kühler Sprühnebel steigt aus den Gewächshaus-Kuppeln.",
+            "Plätscherndes Wasser übertönt das Heulen des Ödlandwinds.",
+            "Grüne Farne und saubere Luft geben neue Kraft.",
+            "Kinder lachen am Brunnen, während Händler Körbe tragen.",
+            "Ein ruhiges Refugium voller gereinigter Quellen."
+          ]
+        },
+        "steel_citadel": {
+          name: "STAHL-ZITADELLE",
+          badge: "GEPANZERTE BASTION",
+          pop: 215,
+          sec: "SEHR HOCH",
+          rad: "NIEDRIG",
+          traderName: "ZITADELLEN-WAFFENKAMMER",
+          traderSub: "Rüstung • Energie-Munition • Mods & Handel",
+          flairs: [
+            "Schwere Stiefel hallen über die Stahlstege der Bastion.",
+            "Eine Radarschüssel surrt über dem Kommandoturm.",
+            "Funkgeräte knistern mit Meldungen aus allen Sektoren.",
+            "Techniker schrauben funkensprühend an alten Kampfanzügen.",
+            "Unter den Panzertoren herrscht eiserne Ordnung."
           ]
         }
       };
-      const data = cityData[cityId] || cityData["rusty_springs"];
+      const data = cityData[cid] || cityData["rusty_springs"];
       const flair = data.flairs[Math.floor(Math.random() * data.flairs.length)];
+      const hour = Math.floor((Game.state.worldTime || 480) / 60) % 24;
+      const timeMood = hour >= 21 || hour < 5 ? "🌙 Nachtwachen prüfen Laternen & Torverriegelung" : hour >= 17 ? "🌆 Abendbetrieb – Arbeiter strömen zum Stadtplatz" : "☀️ Reger Tagesbetrieb auf den Straßen";
+      const weatherType = Game.state.weather && Game.state.weather.type || "clear";
+      const weatherMood = weatherType === "radstorm" ? " · ☢️ Schutzschilde gegen Staubsturm aktiv" : weatherType === "rain" ? " · 🌧️ Leichter Regen auf Blechdächern" : "";
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
       const header = document.createElement("div");
@@ -36573,8 +37515,10 @@
       header.innerHTML = `
             <div class="flex justify-between items-start gap-3">
                 <div class="min-w-0">
+                    <div class="text-[10px] font-mono text-cyan-300 tracking-widest uppercase">${data.badge}</div>
                     <h1 class="pip-title leading-none">${data.name}</h1>
                     <div class="text-green-500 text-sm italic mt-1 font-mono">"${flair}"</div>
+                    <div class="text-[11px] font-mono text-green-300/80 mt-0.5">${timeMood}${weatherMood}</div>
                 </div>
                 <div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0">
                     <span class="text-[10px] text-green-500 font-bold tracking-widest">VERMÖGEN</span>
@@ -36622,17 +37566,63 @@
       grid.appendChild(createCard({
         type: "trader",
         img: "assets/town-trader.jpg",
-        label: "HANDELSPOSTEN",
-        sub: "Waffen • Munition • An- & Verkauf",
+        label: data.traderName,
+        sub: data.traderSub,
         onClick: () => {
           if (UI.renderShop) UI.renderShop();
         }
       }));
+      if (cid === "new_arroyo") {
+        grid.appendChild(createCard({
+          type: "spring",
+          icon: "💧",
+          label: "OASEN-HEILQUELLE",
+          sub: "Gereinigtes Wasser: +35 TP & -35 RAD (10 KK)",
+          onClick: () => {
+            if ((Game.state.caps || 0) < 10) {
+              if (UI.log) UI.log("Die Pflege der Oasen-Filter kostet 10 KK.", "text-red-400");
+              return;
+            }
+            Game.state.caps -= 10;
+            Game.state.hp = Math.min(Game.state.maxHp || 100, (Game.state.hp || 0) + 35);
+            Game.state.rads = Math.max(0, (Game.state.rads || 0) - 35);
+            if (typeof Game.saveGame === "function") Game.saveGame();
+            if (UI.log) UI.log("Klares Oasen-Wasser erfrischt dich (+35 TP, -35 RAD).", "text-cyan-300 font-bold");
+            UI.renderCity(cid);
+            if (typeof UI.update === "function") UI.update();
+          }
+        }));
+      } else if (cid === "steel_citadel") {
+        const lvlTrained = Game.state._citadelTrainedLvl === Game.state.lvl;
+        grid.appendChild(createCard({
+          type: "sim",
+          icon: "🎯",
+          label: "TAKTIK-SIMULATOR",
+          sub: lvlTrained ? "Übung für diese Stufe absolviert" : "Gefechtstraining: +45 XP (20 KK)",
+          onClick: () => {
+            if (Game.state._citadelTrainedLvl === Game.state.lvl) {
+              if (UI.log) UI.log("Der Simulator bietet erst auf der nächsten Stufe neue Daten.", "text-yellow-300");
+              return;
+            }
+            if ((Game.state.caps || 0) < 20) {
+              if (UI.log) UI.log("Simulator-Nutzung kostet 20 KK Energiegebühr.", "text-red-400");
+              return;
+            }
+            Game.state.caps -= 20;
+            Game.state._citadelTrainedLvl = Game.state.lvl;
+            if (typeof Game.gainExp === "function") Game.gainExp(45);
+            if (typeof Game.saveGame === "function") Game.saveGame();
+            if (UI.log) UI.log("Zitadellen-Simulation abgeschlossen! (+45 XP)", "text-[#39ff14] font-bold");
+            UI.renderCity(cid);
+            if (typeof UI.update === "function") UI.update();
+          }
+        }));
+      }
       grid.appendChild(createCard({
         type: "clinic",
         img: "assets/town-clinic.jpg",
-        label: "KLINIK",
-        sub: "Dr. Zimmermann",
+        label: cid === "steel_citadel" ? "ZITADELLEN-MEDBAY" : cid === "new_arroyo" ? "KRÄUTER-KLINIK" : "KLINIK",
+        sub: "Dr. Zimmermann · Vollheilung",
         onClick: () => {
           if (UI.renderClinic) UI.renderClinic();
         }
@@ -36640,10 +37630,19 @@
       grid.appendChild(createCard({
         type: "craft",
         img: "assets/town-workbench.jpg",
-        label: "WERKBANK",
-        sub: "Zerlegen & Bauen",
+        label: cid === "steel_citadel" ? "PANZER-WERKBANK" : "WERKBANK",
+        sub: "Fertigen • Modden • Zerlegen",
         onClick: () => {
           if (UI.renderCrafting) UI.renderCrafting();
+        }
+      }));
+      grid.appendChild(createCard({
+        type: "square",
+        icon: "💬",
+        label: "STADTPLATZ & BEWOHNER",
+        sub: "Mit Siedlern reden • Gerüchte & Tipps",
+        onClick: () => {
+          if (UI.renderTownSquare) UI.renderTownSquare(cid);
         }
       }));
       if (window.BountyBoard) {
@@ -36674,6 +37673,15 @@
           }
         }));
       }
+      grid.appendChild(createCard({
+        type: "caravan_gate",
+        icon: "🐪",
+        label: "KARAWANEN-TOR",
+        sub: "Schnellreise zwischen entdeckten Städten (25 KK)",
+        onClick: () => {
+          if (UI.renderCaravanTravel) UI.renderCaravanTravel(cid);
+        }
+      }));
       wrapper.appendChild(grid);
       const footerBtn = document.createElement("button");
       footerBtn.type = "button";
@@ -36683,6 +37691,225 @@
       wrapper.appendChild(footerBtn);
       view.appendChild(wrapper);
     },
+    renderTownSquare: function(cityId) {
+      const view = document.getElementById("view-container");
+      if (!view || !Game.state) return;
+      const cid = cityId || Game.state.currentCityId || "rusty_springs";
+      Game.state.view = "town_square";
+      const comp = window.CompanionSystem ? window.CompanionSystem.getActive(Game.state) : null;
+      const bounties = Number(Game.state.bounties && Game.state.bounties.completed || 0);
+      const locs = typeof WorldGen !== "undefined" && WorldGen.locations ? WorldGen.locations : {};
+      const npcsByCity = {
+        rusty_springs: [
+          {
+            id: "pete",
+            icon: "🤠",
+            name: "Old Pete",
+            role: "TORWÄCHTER",
+            line: comp ? `„${comp.name} an deiner Seite? Gute Wahl – hier draußen überlebt man nicht gern allein.“` : "„Halte die Augen auf nach Oase Neu-Arroyo und der Stahl-Zitadelle. Alle drei Siedlungen treiben inzwischen Handel!“",
+            tip: locs.oasis ? `Karawanen-Route nach Oase Neu-Arroyo: Sektor [${locs.oasis.x}, ${locs.oasis.y}].` : "Karawanen ziehen täglich nach Norden.",
+            gift: { caps: 15, label: "15 KK Finderlohn" }
+          },
+          {
+            id: "moira",
+            icon: "🔧",
+            name: "Tüftlerin Moira",
+            role: "SCHROTT-EXPERTIN",
+            line: bounties >= 5 ? `„${bounties} Kopfgelder schon erledigt? Mein Laden gibt dir inzwischen einen saftigen Ruf-Rabatt!“` : "„Bring mir alte Rüstungen oder Waffen-Mods an die Werkbank – dort holst du richtig Schaden raus.“",
+            tip: "Jede Waffen-Mod verändert sogar deine V.A.T.S.-Trefferchancen & Spezialeffekte!",
+            gift: { item: "screws", count: 2, label: "2× Schrauben" }
+          },
+          {
+            id: "doc_talk",
+            icon: "🩺",
+            name: "Schwester Mira",
+            role: "FELDMEDIZINERIN",
+            line: (Game.state.rads || 0) > 25 ? "„Du glühst ja fast im Dunkeln! Ab in die Klinik oder nach Neu-Arroyo an die Heilquelle!“" : "„Vergiss im Ödland nicht das Rad-X, wenn grüne Wolken über die Karte ziehen.“",
+            tip: locs.citadel ? `Stahl-Zitadelle gemeldet bei Sektor [${locs.citadel.x}, ${locs.citadel.y}].` : "Die Zitadelle liegt hinter den alten Straßen.",
+            gift: null
+          }
+        ],
+        new_arroyo: [
+          {
+            id: "lin",
+            icon: "🌿",
+            name: "Botanikerin Lin",
+            role: "HYDROPONIK-LEITERIN",
+            line: "„Unsere Kuppeln filtern selbst die schlimmsten Strahlungsstürme heraus. Hier atmet das Ödland wieder.“",
+            tip: "Die Oasen-Heilquelle heilt Verletzungen UND spült Strahlung für nur 10 KK fort.",
+            gift: { item: "stimpack", count: 1, label: "1× Stimpack" }
+          },
+          {
+            id: "toma",
+            icon: "💧",
+            name: "Wassermeister Toma",
+            role: "QUELLENWÄCHTER",
+            line: comp && comp.id === "rex" ? "„Dein Cyber-Hund Rex schnüffelt hier besonders gern an den Bewässerungskanälen!“" : "„Wir schicken frische Vorräte bis nach Rusty Springs – über das Karawanen-Tor reist du mit!“",
+            tip: locs.city ? `Rusty Springs liegt bei Sektor [${locs.city.x}, ${locs.city.y}].` : "Rusty Springs liegt entlang der Hauptstraße.",
+            gift: { caps: 15, label: "15 KK Wegzehrung" }
+          },
+          {
+            id: "soren",
+            icon: "🔭",
+            name: "Späher Soren",
+            role: "KARTOGRAPH",
+            line: "„Vom Dach der Kuppel sieht man abends die Scheinwerfer der Stahl-Zitadelle am Horizont blinken.“",
+            tip: locs.citadel ? `Stahl-Zitadelle gesichtet bei Sektor [${locs.citadel.x}, ${locs.citadel.y}].` : "Die Zitadelle liegt fern der Oase.",
+            gift: null
+          }
+        ],
+        steel_citadel: [
+          {
+            id: "vance",
+            icon: "🛡️",
+            name: "Paladin Vance",
+            role: "BASTIONS-KOMMANDANT",
+            line: (Game.state.lvl || 1) >= 6 ? "„Solide Kampferfahrung, Ödland-Wanderer. Unsere Taktik-Simulationen stehen dir offen.“" : "„Disziplin hält diese Mauern aufrecht. Trainiere im Simulator, bevor du tiefe Bunker betrittst.“",
+            tip: locs.ghostTown ? `Hohe RAD-Signatur aus der Geisterstadt bei Sektor [${locs.ghostTown.x}, ${locs.ghostTown.y}].` : "Die Geisterstadt strahlt stark.",
+            gift: { item: "ammo_cell", count: 6, label: "6× Energiezellen" }
+          },
+          {
+            id: "tark",
+            icon: "⚒️",
+            name: "Meisterschmied Tark",
+            role: "WAFFENMEISTER",
+            line: comp && comp.id === "ede" ? "„Ein echter Enklave-Augenbot?! ED-E summt ja wie am ersten Tag!“" : "„An unserer Panzer-Werkbank kannst du bis zu 3 Waffen-Mods und 2 Rüstungs-Mods kombinieren.“",
+            tip: "Seltene Mods findest du oft in Militärbunkern [A] und Funktürmen [K] auf Ebene 3.",
+            gift: { item: "junk_metal", count: 3, label: "3× Schrottmetall" }
+          },
+          {
+            id: "kay",
+            icon: "📡",
+            name: "Funker Kay",
+            role: "SIGNALKORPS",
+            line: "„Unsere Relais empfangen inzwischen Karawanen-Signale aus Rusty Springs und Oase Neu-Arroyo.“",
+            tip: locs.oasis ? `Oase Neu-Arroyo empfangen bei Sektor [${locs.oasis.x}, ${locs.oasis.y}].` : "Neu-Arroyo sendet auf Kanal 4.",
+            gift: null
+          }
+        ]
+      };
+      const residents = npcsByCity[cid] || npcsByCity.rusty_springs;
+      if (!Game.state._townGifts) Game.state._townGifts = {};
+      view.innerHTML = "";
+      const wrapper = document.createElement("div");
+      wrapper.className = "pip-window relative";
+      wrapper.innerHTML = `
+            <div class="pip-header">
+                <h2 class="pip-title">STADTPLATZ & BEWOHNER</h2>
+                <div class="text-xs text-cyan-300 font-mono uppercase tracking-widest">Gespräche • Ortskoordinaten • Kleine Gefallen</div>
+            </div>
+        `;
+      const list = document.createElement("div");
+      list.className = "flex-1 overflow-y-auto custom-scroll space-y-3 pr-1 min-h-0";
+      residents.forEach((npc) => {
+        const giftKey = `${cid}:${npc.id}`;
+        const claimed = !!Game.state._townGifts[giftKey];
+        const card = document.createElement("div");
+        card.className = "border-2 border-green-700 bg-[#020d02] p-3 space-y-2";
+        card.innerHTML = `
+                <div class="flex items-start justify-between gap-2 border-b border-green-900 pb-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="text-2xl">${npc.icon}</span>
+                        <div>
+                            <div class="font-bold text-lg font-vt323 text-yellow-300 leading-none">${npc.name}</div>
+                            <div class="text-[10px] font-mono text-cyan-400 tracking-widest">${npc.role}</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-sm italic text-green-200/90">${npc.line}</div>
+                <div class="text-xs font-mono text-green-400 bg-black/50 border border-green-900 px-2 py-1">💡 ${npc.tip}</div>
+                ${npc.gift ? `<div class="flex justify-end"><button type="button" data-gift="${npc.id}" class="action-button text-xs px-3 py-1 font-bold ${claimed ? "opacity-50" : "border-yellow-400 text-yellow-300"}" ${claimed ? "disabled" : ""}>${claimed ? "✓ BEREITS ERHALTEN" : `🎁 ANNEHMEN: ${npc.gift.label}`}</button></div>` : ""}
+            `;
+        const giftBtn = card.querySelector(`[data-gift="${npc.id}"]`);
+        if (giftBtn && npc.gift) {
+          giftBtn.onclick = () => {
+            if (Game.state._townGifts[giftKey]) return;
+            Game.state._townGifts[giftKey] = true;
+            if (npc.gift.caps) Game.state.caps = (Game.state.caps || 0) + npc.gift.caps;
+            if (npc.gift.item && typeof Game.safeGiveItem === "function") Game.safeGiveItem(npc.gift.item, npc.gift.count || 1);
+            if (typeof Game.saveGame === "function") Game.saveGame();
+            if (UI.log) UI.log(`${npc.name} überlässt dir: ${npc.gift.label}`, "text-[#39ff14]");
+            UI.renderTownSquare(cid);
+            if (typeof UI.update === "function") UI.update();
+          };
+        }
+        list.appendChild(card);
+      });
+      wrapper.appendChild(list);
+      const backBtn = document.createElement("button");
+      backBtn.type = "button";
+      backBtn.className = "action-button w-full mt-3 shrink-0";
+      backBtn.textContent = "ZURÜCK";
+      backBtn.onclick = () => UI.renderCity(cid);
+      wrapper.appendChild(backBtn);
+      view.appendChild(wrapper);
+    },
+    renderCaravanTravel: function(cityId) {
+      const view = document.getElementById("view-container");
+      if (!view || !Game.state) return;
+      const cid = cityId || Game.state.currentCityId || "rusty_springs";
+      Game.state.view = "caravan_travel";
+      const locs = typeof WorldGen !== "undefined" && WorldGen.locations ? WorldGen.locations : {};
+      const discovered = Game.state.discoveredPOIs || {};
+      const isDiscovered = (poiChar, loc) => {
+        if (!loc) return false;
+        const sk = `${loc.x},${loc.y}`;
+        if (Array.isArray(discovered[sk]) && discovered[sk].includes(poiChar)) return true;
+        if (Array.isArray(Game.state.visitedSectors) && Game.state.visitedSectors.includes(sk)) return true;
+        return false;
+      };
+      const cities = [
+        { id: "rusty_springs", poi: "C", loc: locs.city, icon: "🏙️", name: "Rusty Springs", desc: "Zentraler Handelsposten & Werkstätten" },
+        { id: "new_arroyo", poi: "O", loc: locs.oasis, icon: "🌴", name: "Oase Neu-Arroyo", desc: "Hydroponik-Kuppeln & reine Heilquelle" },
+        { id: "steel_citadel", poi: "Z", loc: locs.citadel, icon: "🏰", name: "Stahl-Zitadelle", desc: "Schwere Bastion, Waffenkammer & Simulator" }
+      ];
+      view.innerHTML = "";
+      const wrapper = document.createElement("div");
+      wrapper.className = "pip-window relative";
+      wrapper.innerHTML = `
+            <div class="pip-header">
+                <h2 class="pip-title">KARAWANEN-TOR</h2>
+                <div class="text-xs text-yellow-300 font-mono uppercase tracking-widest">Direkte Schnellreise zwischen entdeckten Siedlungen · 25 KK</div>
+            </div>
+        `;
+      const list = document.createElement("div");
+      list.className = "flex-1 overflow-y-auto custom-scroll space-y-3 pr-1 min-h-0";
+      cities.forEach((c) => {
+        const here = c.id === cid;
+        const known = here || isDiscovered(c.poi, c.loc);
+        const canAfford = (Game.state.caps || 0) >= 25;
+        const card = document.createElement("div");
+        card.className = `border-2 p-3 flex items-center justify-between gap-3 ${here ? "border-cyan-400 bg-cyan-950/20" : known ? "border-green-600 bg-[#020d02]" : "border-green-900/50 bg-[#010601] opacity-65"}`;
+        card.innerHTML = `
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="text-3xl shrink-0">${c.icon}</span>
+                    <div class="min-w-0">
+                        <div class="font-bold text-xl font-vt323 text-yellow-300 leading-none">${c.name}</div>
+                        <div class="text-xs text-green-400/85 mt-1">${c.desc}</div>
+                        <div class="text-[11px] font-mono text-cyan-300 mt-0.5">${c.loc ? `Sektor [${c.loc.x}, ${c.loc.y}]` : ""}</div>
+                    </div>
+                </div>
+                <button type="button" class="action-button text-xs px-3 py-2 font-bold shrink-0" ${here || !known || !canAfford ? "disabled" : ""}>
+                    ${here ? "HIER" : known ? "REISEN (25 KK)" : "UNBEKANNT"}
+                </button>
+            `;
+        const btn = card.querySelector("button");
+        if (btn && !here && known && canAfford) {
+          btn.onclick = () => {
+            if (typeof Game.travelBetweenCities === "function") Game.travelBetweenCities(c.id);
+          };
+        }
+        list.appendChild(card);
+      });
+      wrapper.appendChild(list);
+      const backBtn = document.createElement("button");
+      backBtn.type = "button";
+      backBtn.className = "action-button w-full mt-3 shrink-0";
+      backBtn.textContent = "ZURÜCK";
+      backBtn.onclick = () => UI.renderCity(cid);
+      wrapper.appendChild(backBtn);
+      view.appendChild(wrapper);
+    },
     // ==========================================
     // === BEGLEITER-TREFF (Gefährten-Menü) ===
     // ==========================================
@@ -36690,44 +37917,77 @@
       const view = document.getElementById("view-container");
       if (!view || !window.CompanionSystem || !Game.state) return;
       Game.state.view = "companions";
+      if (typeof Game.checkNewQuests === "function") Game.checkNewQuests();
       view.innerHTML = "";
       const cState = window.CompanionSystem.ensureState(Game.state);
       const activeId = cState ? cState.active : null;
+      const activeComp = window.CompanionSystem.getActive(Game.state);
+      const activeLoy = activeComp ? window.CompanionSystem.getLoyaltyInfo(activeComp.id, Game.state) : null;
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
       wrapper.innerHTML = `
             <div class="pip-header flex items-center justify-between gap-3">
                 <div>
                     <h2 class="pip-title leading-none">🐕 BEGLEITER-TREFF</h2>
-                    <div class="text-xs text-green-500 tracking-widest uppercase mt-1">TREUE GEFÄHRTEN FÜR KAMPF, SPÄHUNG & TRAGELAST</div>
+                    <div class="text-xs text-green-500 tracking-widest uppercase mt-1">TREUE GEFÄHRTEN FÜR KAMPF, SPÄHUNG &amp; TRAGELAST</div>
                 </div>
+            </div>
+            <div id="companion-active-banner" class="border border-green-700 bg-[#020e02] p-2.5 mb-2.5 text-xs flex flex-wrap justify-between items-center gap-2 shrink-0">
+                ${activeComp ? `<div><span class="text-green-500 uppercase">AKTIVER GEFÄHRTE:</span> <span class="text-cyan-300 font-bold">${activeComp.icon} ${activeComp.name}</span> <span class="text-yellow-300 font-mono">(${activeLoy.title} • Stufe ${activeLoy.level})</span></div>
+                       <div class="text-[#39ff14] font-mono">+${window.CompanionSystem.getSlotBonus(Game.state)} Slots • +${window.CompanionSystem.getHitBonus(Game.state)}% V.A.T.S.${activeComp.critBonus ? ` • +${activeComp.critBonus}% Krit` : ""}</div>` : `<div class="text-yellow-300">Kein Begleiter aktiv — rekrutiere einen Gefährten oder aktiviere einen freigeschalteten Begleiter.</div>`}
             </div>
         `;
       const list = document.createElement("div");
       list.id = "companion-list";
       list.className = "flex-1 overflow-y-auto overflow-x-hidden custom-scroll space-y-2.5 pr-1 min-h-0";
+      const inv = Array.isArray(Game.state.inventory) ? Game.state.inventory : [];
+      const dogMeatCount = inv.filter((i) => i && i.id === "meat_dog").reduce((s, i) => s + (Number(i.count) || 0), 0);
       Object.values(window.CompanionSystem.ROSTER).forEach((comp) => {
         const isUnlocked = cState && cState.unlocked.includes(comp.id);
         const isActive = activeId === comp.id;
+        const loy = window.CompanionSystem.getLoyaltyInfo(comp.id, Game.state);
         const qDef = (Game.questDefs || []).find((q) => q.id === comp.questId);
+        const activeQuest = (Game.state.activeQuests || []).find((q) => q && q.id === comp.questId);
+        const completedQuest = Array.isArray(Game.state.completedQuests) && Game.state.completedQuests.includes(comp.questId);
+        let questInfoHtml = "";
+        if (isUnlocked) {
+          questInfoHtml = `Stufe ${loy.level} (${loy.title}) • ${loy.assists}${loy.nextAt ? "/" + loy.nextAt : ""} Kampfeinsätze`;
+        } else if (activeQuest && qDef) {
+          if (qDef.type === "collect_multi" && qDef.reqItems) {
+            const parts2 = Object.entries(qDef.reqItems).map(([id7, req]) => {
+              const have = inv.filter((i) => i && i.id === id7).reduce((s, i) => s + (Number(i.count) || 0), 0);
+              const nm = Game.items && Game.items[id7] && Game.items[id7].name || id7;
+              return `${nm}: ${Math.min(have, req)}/${req}`;
+            });
+            questInfoHtml = `${qDef.title}: ${parts2.join(" • ")}`;
+          } else {
+            const cur = Math.min(activeQuest.progress || 0, activeQuest.max || qDef.amount || 1);
+            const max = activeQuest.max || qDef.amount || 1;
+            questInfoHtml = `${qDef.title}: ${cur}/${max}${comp.id === "rex" ? ` (oder 2× Hundefleisch: ${Math.min(dogMeatCount, 2)}/2)` : ""}`;
+          }
+        } else if (qDef) {
+          const preDef = qDef.preReq ? (Game.questDefs || []).find((q) => q.id === qDef.preReq) : null;
+          const preMissing = qDef.preReq && !(Game.state.completedQuests || []).includes(qDef.preReq);
+          const lvlMissing = (Game.state.lvl || 1) < (qDef.minLvl || 1);
+          questInfoHtml = preMissing ? `Voraussetzung: Erst „${preDef ? preDef.title : qDef.preReq}“ abschließen` : lvlMissing ? `Verfügbar ab Level ${qDef.minLvl}` : `Quest: ${qDef.title}`;
+        }
         const card = document.createElement("div");
-        card.className = `border-2 p-3 flex flex-col gap-2 ${isActive ? "border-cyan-400 bg-cyan-950/20" : isUnlocked ? "border-green-600 bg-[#020d02]" : "border-green-900/60 bg-[#010601] opacity-70"}`;
+        card.className = `border-2 p-3 flex flex-col gap-2 ${isActive ? "border-cyan-400 bg-cyan-950/20" : isUnlocked ? "border-green-600 bg-[#020d02]" : "border-green-900/60 bg-[#010601] opacity-85"}`;
         card.innerHTML = `
                 <div class="flex justify-between items-start gap-2">
                     <div>
                         <div class="font-bold text-lg font-vt323 ${isActive ? "text-cyan-300" : "text-[#39ff14]"}">${comp.icon} ${comp.name}</div>
-                        <div class="text-[11px] text-yellow-300 font-mono">${comp.role}</div>
+                        <div class="text-[11px] text-yellow-300 font-mono">${comp.role}${isUnlocked && loy.level > 1 ? ` • +${loy.bonusDmg} DMG, +${loy.bonusSlots} Slots${loy.bonusHit ? `, +${loy.bonusHit}% Treffer` : ""}` : ""}</div>
                     </div>
-                    <span class="text-[10px] font-mono px-2 py-0.5 border ${isActive ? "border-cyan-400 text-cyan-300" : isUnlocked ? "border-green-600 text-green-300" : "border-green-900 text-green-600"}">
+                    <span class="text-[10px] font-mono px-2 py-0.5 border ${isActive ? "border-cyan-400 text-cyan-300" : isUnlocked ? "border-green-600 text-green-300" : "border-green-900 text-green-500"}">
                         ${isActive ? "AKTIV" : isUnlocked ? "BEREIT" : "GESPERRT"}
                     </span>
                 </div>
                 <div class="text-xs text-green-300/90">${comp.desc}</div>
-                <div class="flex justify-between items-center pt-1 border-t border-green-900/50 gap-2">
-                    <div class="text-[11px] text-green-500 font-mono">
-                        ${isUnlocked ? "Freigeschaltet" : `Quest: ${qDef ? qDef.title : comp.questId}`}
-                    </div>
-                    <div data-comp-btn="${comp.id}"></div>
+                ${comp.stage3Perk ? `<div class="text-[11px] font-mono ${loy.level >= 3 ? "text-[#39ff14]" : "text-green-700"}">${loy.level >= 3 ? "★ STUFE-3-PERK AKTIV:" : "○ AB STUFE 3:"} ${comp.stage3Perk}</div>` : ""}
+                <div class="flex flex-wrap justify-between items-center pt-1.5 border-t border-green-900/50 gap-2">
+                    <div class="text-[11px] ${isUnlocked ? "text-cyan-300" : "text-yellow-300/90"} font-mono">${questInfoHtml}</div>
+                    <div class="flex flex-wrap gap-1.5" data-comp-btn="${comp.id}"></div>
                 </div>
             `;
         const btnBox = card.querySelector(`[data-comp-btn="${comp.id}"]`);
@@ -36741,6 +38001,30 @@
             UI.renderCompanions();
           };
           btnBox.appendChild(btn);
+        } else {
+          if (comp.id === "rex" && !completedQuest && dogMeatCount >= 2) {
+            const meatBtn = document.createElement("button");
+            meatBtn.type = "button";
+            meatBtn.className = "action-button text-xs px-2.5 py-1 font-bold border-yellow-500 text-yellow-300";
+            meatBtn.textContent = "2× HUNDEFLEISCH GEBEN";
+            meatBtn.onclick = () => {
+              if (window.CompanionSystem.recruitRexWithMeat()) UI.renderCompanions();
+            };
+            btnBox.appendChild(meatBtn);
+          }
+          if (activeQuest) {
+            const isTracked = Game.state.trackedQuestId === comp.questId;
+            const trkBtn = document.createElement("button");
+            trkBtn.type = "button";
+            trkBtn.className = `action-button text-xs px-2.5 py-1 ${isTracked ? "border-cyan-400 text-cyan-300" : ""}`;
+            trkBtn.textContent = isTracked ? "IM FOKUS ✓" : "VERFOLGEN";
+            trkBtn.onclick = () => {
+              if (typeof Game.trackQuest === "function") Game.trackQuest(comp.questId);
+              else Game.state.trackedQuestId = comp.questId;
+              UI.renderCompanions();
+            };
+            btnBox.appendChild(trkBtn);
+          }
         }
         list.appendChild(card);
       });
@@ -36904,6 +38188,9 @@
       const maxSlots = Game.getMaxSlots();
       const isFull = usedSlots >= maxSlots;
       const invColor = isFull ? "text-red-400 animate-pulse" : "text-[#39ff14]";
+      const bountiesDone = Number(Game.state.bounties && Game.state.bounties.completed || 0);
+      const repDiscPct = bountiesDone >= 15 ? 15 : bountiesDone >= 5 ? 10 : 0;
+      const shopTitle = Game.state.currentCityId === "new_arroyo" ? "BOTANIK-BASAR" : Game.state.currentCityId === "steel_citadel" ? "ZITADELLEN-WAFFENKAMMER" : "HANDELSPOSTEN";
       const header = document.createElement("div");
       header.className = "pip-header text-left";
       header.innerHTML = `
@@ -36911,8 +38198,8 @@
                 <div class="flex items-center gap-3 min-w-0">
                     <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block" style="mix-blend-mode: screen;">
                     <div class="min-w-0">
-                        <h2 class="pip-title leading-none">HANDELSPOSTEN</h2>
-                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span></div>
+                        <h2 class="pip-title leading-none">${shopTitle}</h2>
+                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ""}</div>
                     </div>
                 </div>
                 <div class="flex gap-2 shrink-0">
@@ -37015,6 +38302,22 @@
         return row;
       };
       if (ammoRows.length > 0) {
+        const eqWpn = Game.state && Game.state.equip && Game.state.equip.weapon;
+        const eqWpnDef = eqWpn && Game.items && Game.items[eqWpn.id];
+        const activeAmmoId = eqWpn && (eqWpn.ammoType || eqWpnDef && eqWpnDef.ammoType);
+        const activeAmmoEntry = activeAmmoId ? ammoRows.find((a) => a.id === activeAmmoId) : null;
+        if (activeAmmoEntry && activeAmmoEntry.qty >= 10) {
+          const refillPrice = Math.max(1, Math.round((activeAmmoEntry.item.cost || 1) * 10 * (typeof Game.charismaFaktor === "function" ? Game.charismaFaktor("kaufen") : 1)));
+          const canRefill = myCaps >= refillPrice;
+          const refillBtn = document.createElement("button");
+          refillBtn.type = "button";
+          refillBtn.id = "btn-shop-refill-ammo";
+          refillBtn.disabled = !canRefill;
+          refillBtn.className = `action-button w-full mb-2 text-xs font-bold ${canRefill ? "border-cyan-400 text-cyan-300" : "opacity-50 cursor-not-allowed"}`;
+          refillBtn.textContent = `SCHNELLKAUF: 10× ${activeAmmoEntry.item.name.toUpperCase()} FÜR AKTIVE WAFFE (${refillPrice} KK)`;
+          refillBtn.onclick = () => Game.buyItem(activeAmmoEntry.id, 1);
+          container.appendChild(refillBtn);
+        }
         ammoRows.forEach((entry) => {
           container.appendChild(createRow(
             UI.itemSymbol(entry.id, "ammo", "gross"),
@@ -37635,15 +38938,35 @@
       if (tut) {
         const karte = document.createElement("section");
         karte.id = "tutorial-mission";
-        karte.className = "border-l-4 border-green-400 bg-black/80 pl-4 py-3 mb-4";
+        karte.className = "border-l-4 border-green-400 bg-black/80 pl-4 pr-3 py-3 mb-4";
+        const tutPct = tut.gesamt > 0 ? Math.min(100, Math.round(tut.erledigt / tut.gesamt * 100)) : 100;
         if (tut.fertig) {
-          karte.innerHTML = '<div class="text-green-400 font-bold">✔ TUTORIAL – ABGESCHLOSSEN</div>';
+          karte.innerHTML = `<div class="flex flex-wrap justify-between items-center gap-2">
+                        <div class="text-green-400 font-bold">✔ TUTORIAL – ABGESCHLOSSEN</div>
+                        <button type="button" class="action-button text-xs px-2.5 py-1" data-tutorial-wiederholen>WIEDERHOLEN</button>
+                    </div>`;
+          karte.querySelector("[data-tutorial-wiederholen]").addEventListener("click", () => {
+            if (typeof Game !== "undefined" && Game.state) {
+              Game.state.tutorial = null;
+              Game.state.tutorialSchritt = 0;
+            }
+            UI.starteTutorial();
+          });
         } else {
           karte.innerHTML = `<div class="text-yellow-400 font-bold">◉ TUTORIAL – ERSTE SCHRITTE</div>
-                    <div class="text-green-100 text-sm mt-2">Lerne die Grundlagen im Ödland. Du kannst jederzeit pausieren und hier weitermachen.</div>
-                    <div class="text-yellow-200 text-sm mt-2">Fortschritt: ${tut.erledigt} / ${tut.gesamt} · ${tut.titel}</div>
-                    <button type="button" class="action-button mt-3" data-tutorial-fortsetzen>TUTORIAL FORTSETZEN</button>`;
+                    <div class="text-green-100 text-sm mt-2">Lerne die Grundlagen von Karte, Pip-Boy, V.A.T.S., Zelt-Lager und Aufgaben. Du kannst jederzeit pausieren und hier weitermachen.</div>
+                    <div class="w-full bg-gray-800 border border-gray-600 h-2.5 mt-2 rounded-sm overflow-hidden">
+                        <div class="bg-[#39ff14] h-full transition-all duration-300" style="width: ${tutPct}%"></div>
+                    </div>
+                    <div class="text-yellow-200 text-sm mt-1.5 font-mono">Fortschritt: ${tut.erledigt} / ${tut.gesamt} · ${tut.titel}</div>
+                    <div class="flex flex-wrap gap-2 mt-3">
+                        <button type="button" class="action-button" data-tutorial-fortsetzen>TUTORIAL FORTSETZEN</button>
+                        <button type="button" class="action-button text-xs border-green-700 text-green-400" data-tutorial-abschliessen>ALS ERLEDIGT MARKIEREN</button>
+                    </div>`;
           karte.querySelector("[data-tutorial-fortsetzen]").addEventListener("click", () => UI.starteTutorial());
+          karte.querySelector("[data-tutorial-abschliessen]").addEventListener("click", () => {
+            if (typeof Tutorial !== "undefined" && Tutorial.beenden) Tutorial.beenden();
+          });
         }
         list.appendChild(karte);
       }
@@ -37733,24 +39056,36 @@
                         </div>
                         ${detailHtml}
                         ${navZiel ? `<div class="mt-2 text-xs font-mono text-cyan-300 flex items-center gap-1">🧭 ZIELSETZUNG: [${navZiel.x}, ${navZiel.y}]${def.navTarget === "city" ? " (STADT)" : ""}</div>` : ""}
-                        <div class="mt-3 text-xs text-yellow-500 font-bold border-t border-dashed border-gray-700 pt-2 flex items-center gap-2">
+                        <div class="mt-3 text-xs text-yellow-500 font-bold border-t border-dashed border-gray-700 pt-2 flex flex-wrap items-center gap-2">
                             <span>BELOHNUNG:</span>
                             ${def.reward?.caps ? '<span class="text-yellow-300">' + def.reward.caps + " KK</span>" : ""}
                             ${def.reward?.xp ? '<span class="text-cyan-300">' + def.reward.xp + " XP</span>" : ""}
+                            ${Array.isArray(def.reward?.items) ? def.reward.items.map((it) => {
+          const nm = Game.items && Game.items[it.id] && Game.items[it.id].name || it.id;
+          return `<span class="text-green-300">${it.c > 1 ? it.c + "× " : ""}${nm}</span>`;
+        }).join("") : ""}
+                            ${def.unlockCompanion ? `<span class="text-cyan-300">🐕 Begleiter (${def.unlockCompanion.toUpperCase()})</span>` : ""}
                         </div>
                     ` : ""}
                 </div>
             `;
       };
       if (chains.length > 0) {
-        list.insertAdjacentHTML("beforeend", `<h3 class="text-yellow-500 font-bold text-sm tracking-[0.2em] border-b-2 border-yellow-800 mb-4 pb-1 uppercase">Haupt-Missionen</h3>`);
+        list.insertAdjacentHTML("beforeend", `<h3 class="text-yellow-500 font-bold text-sm tracking-[0.2em] border-b-2 border-yellow-800 mb-4 pb-1 uppercase">Missionsketten &amp; Geschichte</h3>`);
+        const chainLabels = {
+          q_start: "HAUPT-GESCHICHTE",
+          q_first_aid: "EINSTIEG & ÜBERLEBEN",
+          q_weapon_mod: "WAFFEN-WERKSTATT",
+          q_companion_dog: "BEGLEITER-PFAD"
+        };
         chains.forEach((chain) => {
           const chainContainer = document.createElement("div");
           chainContainer.className = "mb-8 bg-black/40 p-3 rounded border border-green-900";
           const isComplete = chain.every((q) => Game.state.completedQuests.includes(q.id));
           const isActive = chain.some((q) => Game.state.activeQuests.find((aq) => aq.id === q.id));
           let headerColor = isComplete ? "text-green-600" : isActive ? "text-green-300" : "text-gray-500";
-          chainContainer.innerHTML = `<div class="font-bold ${headerColor} mb-4 text-base uppercase tracking-wider flex items-center gap-3 border-b border-gray-800 pb-2"><span class="text-2xl">${isActive ? "📖" : isComplete ? "✅" : "🔒"}</span> <span>GESCHICHTE: ${chain[0].title}</span></div>`;
+          const prefix = chainLabels[chain[0].id] || "GESCHICHTE";
+          chainContainer.innerHTML = `<div class="font-bold ${headerColor} mb-4 text-base uppercase tracking-wider flex items-center gap-3 border-b border-gray-800 pb-2"><span class="text-2xl">${isActive ? "📖" : isComplete ? "✅" : "🔒"}</span> <span>${prefix}: ${chain[0].title}</span></div>`;
           let lineHtml = `<div class="flex flex-col gap-1 border-l-2 border-gray-800 ml-3 pl-4">`;
           let lockedFound = false;
           chain.forEach((q) => {
@@ -37969,6 +39304,7 @@
       const belegt = Game.getCampStorageUsed();
       const plaetze = Game.getCampStorageSlots();
       if (kopf) kopf.textContent = `Belegt: ${belegt} / ${plaetze} Plätze · Truhe wächst mit der Lagerstufe`;
+      if (typeof Game.heileInventarUndLager === "function") Game.heileInventarUndLager();
       liste.innerHTML = "";
       const lager = Game.getCampStorage();
       if (lager.length === 0) {
@@ -37976,14 +39312,15 @@
       } else {
         lager.forEach((eintrag, i) => {
           const def = Game.items[eintrag.id] || {};
+          const displayName = eintrag.props && eintrag.props.name || eintrag.name || def.name || eintrag.id || "Unbekanntes Item";
           const div = document.createElement("div");
           div.className = "border border-green-600 bg-[#020d02] p-2.5 mb-2 flex justify-between items-center gap-2";
           div.innerHTML = `
                     <div class="flex items-center gap-2 overflow-hidden">
                         ${UI.itemSymbol(eintrag.id, def.type, "klein")}
                         <div class="flex flex-col min-w-0">
-                            <span class="font-bold text-yellow-400 truncate">${eintrag.name || eintrag.props && eintrag.props.name || def.name || eintrag.id}</span>
-                            <span class="text-xs text-green-400">${eintrag.count}x</span>
+                            <span class="font-bold text-yellow-400 truncate">${displayName}</span>
+                            <span class="text-xs text-green-400">${eintrag.count || 1}x</span>
                         </div>
                     </div>
                     <div class="flex gap-1 shrink-0">
@@ -38010,14 +39347,15 @@
       let etwasDa = false;
       rucksack.forEach((item, i) => {
         const def = Game.items[item.id] || {};
+        const displayName = item.props && item.props.name || item.name || def.name || item.id || "Unbekanntes Item";
         const div = document.createElement("div");
         div.className = "border border-green-800 bg-[#020a02] p-2.5 mb-1.5 flex justify-between items-center gap-2";
         div.innerHTML = `
                 <div class="flex items-center gap-2 overflow-hidden">
                     ${UI.itemSymbol(item.id, def.type, "klein")}
                     <div class="flex flex-col min-w-0">
-                        <span class="text-green-300 truncate">${item.name || item.props && item.props.name || def.name || item.id}</span>
-                        <span class="text-xs text-green-500/80">${item.count}x</span>
+                        <span class="text-green-300 truncate">${displayName}</span>
+                        <span class="text-xs text-green-500/80">${item.count || 1}x</span>
                     </div>
                 </div>
                 <div class="flex gap-1 shrink-0">
@@ -38646,6 +39984,9 @@
           onlineBadge.className = "absolute top-2 right-2 text-[10px] font-mono border border-green-900 bg-black/80 px-1 rounded " + (count > 1 ? "text-green-400" : "text-gray-600");
         }
       }
+      if (typeof this.updateQuickbar === "function") {
+        this.updateQuickbar();
+      }
     },
     shakeView: function() {
       if (this.els.view) {
@@ -38927,9 +40268,10 @@
                 <div id="scanline" class="pointer-events-none absolute inset-0 bg-repeat-y opacity-10"></div>
                 <div id="vignette" class="pointer-events-none absolute inset-0 radial-gradient"></div>
 
-                <div class="absolute bottom-4 left-4 text-green-400 font-mono text-sm bg-black/50 px-2 py-1 border border-green-900 z-40 pointer-events-none">
+                <div class="hidden sm:block absolute bottom-4 left-4 text-green-400 font-mono text-sm bg-black/50 px-2 py-1 border border-green-900 z-40 pointer-events-none">
                     DIAGNOSE: ${Game.state.zone || "Unbekannt"}
                 </div>
+                <div id="hud-quickbar" class="absolute bottom-3 left-3 sm:left-1/2 sm:-translate-x-1/2 flex items-center gap-1.5 z-40 pointer-events-auto"></div>
                 <div class="absolute bottom-20 right-4 flex flex-col gap-2 md:hidden z-40">
                     <button data-coop-interactive="1" onclick="(window.CoopSession&&window.CoopSession.isWalking())?window.CoopSession.move(0,-1):Game.move(0, -1)" class="p-4 bg-green-900/30 border border-green-500 rounded active:bg-green-500 pointer-events-auto">⬆️</button>
                     <div class="flex gap-2">
@@ -38940,7 +40282,46 @@
                 </div>
             </div>
         `;
+      if (typeof this.updateQuickbar === "function") this.updateQuickbar();
       if (Game.initCanvas) Game.initCanvas();
+    },
+    quickUseItem: function(itemId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return false;
+      if (Game.state.view === "combat" || Game.state.inDialog) return false;
+      const idx = Game.state.inventory.findIndex((i) => i && i.id === itemId && i.count > 0);
+      if (idx < 0) return false;
+      if (typeof Game.useItem === "function") Game.useItem(idx, 1);
+      if (window.PipAudio) window.PipAudio.play("open");
+      if (typeof UI.update === "function") UI.update();
+      return true;
+    },
+    updateQuickbar: function() {
+      const bar = document.getElementById("hud-quickbar");
+      if (!bar || !Game || !Game.state) return;
+      const inv = Array.isArray(Game.state.inventory) ? Game.state.inventory : [];
+      const countOf = (id7) => inv.filter((i) => i && i.id === id7).reduce((s, i) => s + (Number(i.count) || 0), 0);
+      const stimId = countOf("super_stimpack") > 0 && Game.state.hp < Game.state.maxHp * 0.5 ? "super_stimpack" : "stimpack";
+      const stimCnt = countOf(stimId);
+      const radCnt = countOf("radaway");
+      const radioOn = typeof window !== "undefined" && window.PipAudio && typeof window.PipAudio.isRadioOn === "function" ? window.PipAudio.isRadioOn() : false;
+      bar.innerHTML = `
+            <button type="button" data-quickbar-item="${stimId}" ${stimCnt > 0 ? "" : "disabled"}
+                onclick="UI.quickUseItem('${stimId}')"
+                class="px-2 py-1 text-xs font-mono font-bold border bg-black/85 transition-colors ${stimCnt > 0 ? "border-green-500 text-[#39ff14] hover:bg-green-950/80" : "border-green-900/50 text-green-800 opacity-50 cursor-not-allowed"}">
+                +${stimId === "super_stimpack" ? "S-STIM" : "STIM"} (${stimCnt})
+            </button>
+            <button type="button" data-quickbar-item="radaway" ${radCnt > 0 ? "" : "disabled"}
+                onclick="UI.quickUseItem('radaway')"
+                class="px-2 py-1 text-xs font-mono font-bold border bg-black/85 transition-colors ${radCnt > 0 ? "border-yellow-600 text-yellow-300 hover:bg-yellow-950/70" : "border-green-900/50 text-green-800 opacity-50 cursor-not-allowed"}">
+                RAD-AW (${radCnt})
+            </button>
+            <button type="button" data-quickbar-radio="1"
+                onclick="if(window.PipAudio){window.PipAudio.toggleRadio(); UI.updateQuickbar();}"
+                class="px-2 py-1 text-xs font-mono font-bold border bg-black/85 transition-colors ${radioOn ? "border-cyan-400 text-cyan-300" : "border-green-800 text-green-500 hover:border-green-500"}">
+                ${radioOn ? "♪ RADIO EIN" : "♪ RADIO"}
+            </button>
+        `;
     },
     renderFullscreenWorldMap: function(container) {
       container.innerHTML = `
@@ -39126,10 +40507,12 @@
                             ${sets.map((s) => `<div class="flex justify-between gap-2"><span class="text-yellow-300 font-bold">${s.name} (${s.count}/${s.total})</span><span class="text-[#39ff14] font-mono">${s.desc}</span></div>`).join("")}
                         </div>`);
         }
-        if (comp || window.CompanionSystem && window.CompanionSystem.getUnlocked(p).length > 0) {
+        if (window.CompanionSystem) {
+          const unlockedComps = window.CompanionSystem.getUnlocked(p);
+          const loy = comp ? window.CompanionSystem.getLoyaltyInfo(comp.id, p) : null;
           blocks.push(`<div class="w-full bg-[#001100]/70 border border-green-800 p-2.5 text-xs flex justify-between items-center gap-2">
-                            <div><span class="text-green-600 uppercase tracking-wider">BEGLEITER: </span><span class="text-cyan-300 font-bold">${comp ? `${comp.icon} ${comp.name}` : "Keiner aktiv"}</span></div>
-                            <span class="text-[11px] text-green-400 font-mono">${comp ? `+${comp.slotsBonus} Slots` : "Rusty Springs → Funk"}</span>
+                            <div><span class="text-green-600 uppercase tracking-wider">BEGLEITER: </span><span class="text-cyan-300 font-bold">${comp ? `${comp.icon} ${comp.name} (Stufe ${loy.level})` : unlockedComps.length > 0 ? "Keiner aktiv" : "Noch keiner (Rusty Springs → Begleiter)"}</span></div>
+                            <span class="text-[11px] text-green-400 font-mono">${comp ? `+${window.CompanionSystem.getSlotBonus(p)} Slots` : unlockedComps.length > 0 ? `${unlockedComps.length} bereit` : "Ab Lvl 2"}</span>
                         </div>`);
         }
         if (weather) {
@@ -39138,6 +40521,26 @@
                             <span class="${weather.color} font-bold">${weather.icon} ${weather.label}</span>
                         </div>`);
         }
+        const kills = Number(p.kills || 0);
+        const bountiesDone = Number(p.bounties && p.bounties.completed || 0);
+        const compCount = window.CompanionSystem && window.CompanionSystem.getUnlocked(p).length || 0;
+        const modded = !!(eq3.weapon && eq3.weapon.mods && Object.values(eq3.weapon.mods).some(Boolean));
+        const campLvl = p.camp && p.camp.level || 0;
+        const bestiaryKeys = p.bestiary ? Object.keys(p.bestiary).filter((k) => (p.bestiary[k]?.kills || 0) > 0).length : 0;
+        const badges = [
+          { ok: kills >= 15, label: "KAMMERJÄGER", hint: "15+ Gegner besiegt" },
+          { ok: bountiesDone >= 5, label: "KOPFGELDJÄGER", hint: "5+ Kopfgelder" },
+          { ok: compCount >= 2, label: "RUDELFÜHRER", hint: "2+ Begleiter" },
+          { ok: modded, label: "TÜFTLER", hint: "Modifizierte Waffe" },
+          { ok: campLvl >= 2, label: "PIONIER", hint: "Lager Stufe 2+" },
+          { ok: bestiaryKeys >= 6, label: "FORSCHER", hint: "6+ Monsterarten" }
+        ];
+        blocks.push(`<div id="char-milestones" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs">
+                        <div class="text-yellow-400 font-bold tracking-widest uppercase mb-1.5">★ ÖDLAND-ABZEICHEN (${badges.filter((b) => b.ok).length}/${badges.length})</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                            ${badges.map((b) => `<div title="${b.hint}" class="px-2 py-1 border ${b.ok ? "border-[#39ff14] text-[#39ff14] bg-green-950/40 font-bold" : "border-green-900/40 text-green-800 opacity-55"} truncate text-[11px]">${b.ok ? "✔" : "○"} ${b.label}</div>`).join("")}
+                        </div>
+                    </div>`);
         return blocks.join("");
       })()}
             </div>
@@ -39200,50 +40603,119 @@
       const canvas = document.getElementById(canvasId);
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
+      if (!ctx) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = "#1aff1a";
-      ctx.fillStyle = "#1aff1a";
-      ctx.lineWidth = 2.5;
+      const eq3 = typeof Game !== "undefined" && Game.state && Game.state.equip || {};
       const cx = canvas.width / 2;
       const cy = canvas.height / 2;
+      ctx.save();
+      ctx.strokeStyle = "#39ff14";
+      ctx.fillStyle = "#39ff14";
+      ctx.lineWidth = 2.5;
+      if (eq3.back && eq3.back.id) {
+        ctx.save();
+        ctx.fillStyle = "rgba(57, 255, 20, 0.14)";
+        ctx.fillRect(cx - 34, cy - 30, 14, 52);
+        ctx.strokeRect(cx - 34, cy - 30, 14, 52);
+        ctx.restore();
+      }
       ctx.beginPath();
-      ctx.arc(cx, cy - 60, 30, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 60, 28, 0, Math.PI * 2);
       ctx.stroke();
+      if (eq3.head && eq3.head.id) {
+        if (eq3.head.id === "gas_mask") {
+          ctx.beginPath();
+          ctx.arc(cx - 10, cy - 62, 6, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx + 10, cy - 62, 6, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, cy - 45, 8, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(cx, cy - 63, 32, Math.PI * 1.05, Math.PI * 1.95);
+          ctx.stroke();
+        }
+      } else {
+        ctx.beginPath();
+        ctx.arc(cx - 10, cy - 84, 11, Math.PI, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx - 10, cy - 65, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx + 10, cy - 65, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy - 58, 13, 0.2 * Math.PI, 0.8 * Math.PI);
+        ctx.stroke();
+      }
+      const isHeavy = eq3.body && (eq3.body.id === "power_armor" || eq3.body.id === "combat_armor" || eq3.body.id === "metal_armor");
       ctx.beginPath();
-      ctx.arc(cx - 10, cy - 85, 12, Math.PI, 0);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx - 18, cy - 30);
-      ctx.lineTo(cx + 18, cy - 30);
-      ctx.lineTo(cx + 22, cy + 30);
-      ctx.lineTo(cx - 22, cy + 30);
+      ctx.moveTo(cx - (isHeavy ? 24 : 18), cy - 30);
+      ctx.lineTo(cx + (isHeavy ? 24 : 18), cy - 30);
+      ctx.lineTo(cx + 22, cy + 32);
+      ctx.lineTo(cx - 22, cy + 32);
       ctx.closePath();
       ctx.stroke();
+      if (isHeavy) {
+        ctx.strokeRect(cx - 32, cy - 34, 12, 16);
+        ctx.strokeRect(cx + 20, cy - 34, 12, 16);
+      }
       ctx.beginPath();
       ctx.moveTo(cx + 18, cy - 20);
-      ctx.lineTo(cx + 50, cy - 40);
+      ctx.lineTo(cx + 46, cy - 32);
       ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(cx - 18, cy - 20);
-      ctx.lineTo(cx - 40, cy);
+      ctx.lineTo(cx - 38, cy);
+      ctx.stroke();
+      if (eq3.weapon && eq3.weapon.id && eq3.weapon.id !== "fists") {
+        ctx.save();
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 2.5;
+        const wId = String(eq3.weapon.id);
+        if (wId.includes("rifle") || wId.includes("shotgun") || wId.includes("plasma") || wId.includes("laser")) {
+          ctx.beginPath();
+          ctx.moveTo(cx + 38, cy - 32);
+          ctx.lineTo(cx + 76, cy - 42);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(cx + 44, cy - 32);
+          ctx.lineTo(cx + 62, cy - 48);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, cy + 32);
+      ctx.lineTo(cx - 18, cy + 88);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(cx - 12, cy + 30);
-      ctx.lineTo(cx - 18, cy + 85);
+      ctx.moveTo(cx + 12, cy + 32);
+      ctx.lineTo(cx + 18, cy + 88);
       ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx + 12, cy + 30);
-      ctx.lineTo(cx + 18, cy + 85);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(cx - 10, cy - 65, 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(cx + 10, cy - 65, 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(cx, cy - 60, 15, 0.2 * Math.PI, 0.8 * Math.PI);
-      ctx.stroke();
+      if (eq3.feet && eq3.feet.id) {
+        ctx.fillRect(cx - 26, cy + 84, 14, 6);
+        ctx.fillRect(cx + 12, cy + 84, 14, 6);
+      }
+      const comp = window.CompanionSystem && typeof window.CompanionSystem.getActive === "function" ? window.CompanionSystem.getActive(Game.state) : null;
+      if (comp) {
+        ctx.save();
+        ctx.strokeStyle = "#22d3ee";
+        ctx.fillStyle = "#22d3ee";
+        ctx.font = "bold 12px VT323, monospace";
+        ctx.textAlign = "center";
+        ctx.beginPath();
+        ctx.arc(cx - 58, cy + 64, 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillText(comp.id.toUpperCase(), cx - 58, cy + 88);
+        ctx.restore();
+      }
+      ctx.restore();
     },
     renderCharacterSelection: function(saves) {
       this.charSelectMode = true;
@@ -39469,6 +40941,7 @@
                     <div class="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 ${enemy.isLegendary ? "border-yellow-400" : "border-[#39ff14]"} pointer-events-none z-20"></div>
                     <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 ${enemy.isLegendary ? "border-yellow-400" : "border-[#39ff14]"} pointer-events-none z-20"></div>
                     <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150" style="mix-blend-mode: screen;" onerror="this.closest('.vats-monster-frame')?.remove()">
+                    <div id="vats-reticle-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
                 `;
           headerWrap.parentElement.insertBefore(frame, insertAnchor.nextSibling);
           insertAnchor = frame;
@@ -39524,7 +40997,8 @@
         const mastery = window.BestiaryMastery && enemy ? window.BestiaryMastery.getBonus(enemy, Game.state) : null;
         const masteryBadge = mastery && mastery.tier ? `<span class="text-[10px] border border-cyan-500/70 text-cyan-300 bg-cyan-950/40 px-1.5 py-0.5 font-mono">🏆 ${mastery.tier} (+${mastery.dmgPct}% DMG)</span>` : "";
         const comp = window.CompanionSystem && typeof window.CompanionSystem.getActive === "function" ? window.CompanionSystem.getActive(Game.state) : null;
-        const compBadge = comp ? `<span class="text-[10px] border border-green-600 text-green-300 bg-black/80 px-1.5 py-0.5 font-mono">${comp.icon} ${comp.name.split(" ")[0]}</span>` : "";
+        const compLoy = comp ? window.CompanionSystem.getLoyaltyInfo(comp.id, Game.state) : null;
+        const compBadge = comp ? `<span class="text-[10px] border border-green-600 text-green-300 bg-black/80 px-1.5 py-0.5 font-mono">${comp.icon} ${comp.name.split(" ")[0]} St.${compLoy ? compLoy.level : 1}</span>` : "";
         modsBar.innerHTML = `<span class="text-[10px] border border-green-700 bg-black/80 text-[#39ff14] px-1.5 py-0.5 font-bold truncate max-w-[160px]">${wName}</span>` + badges.map((b) => `<span title="${b.desc || ""}" class="text-[10px] border ${b.desc ? "border-yellow-500/70 text-yellow-300 bg-yellow-950/30" : "border-green-800 text-green-400 bg-black/70"} px-1.5 py-0.5 font-mono">${b.badge}</span>`).join("") + synBadge + masteryBadge + compBadge;
       }
       const debuffsBar = document.getElementById("vats-debuffs-bar");
@@ -39616,6 +41090,25 @@
             `;
         container.appendChild(btn);
       });
+      const reticleLayer = document.getElementById("vats-reticle-overlay");
+      if (reticleLayer) {
+        const coords = [
+          { top: "18%", left: "50%" },
+          { top: "50%", left: "50%" },
+          { top: "76%", left: "36%" },
+          { top: "76%", left: "64%" }
+        ];
+        reticleLayer.innerHTML = Combat.bodyParts.slice(0, 4).map((part, idx) => {
+          const pos = coords[idx] || coords[1];
+          const chance = typeof Combat.calculateHitChance === "function" ? Combat.calculateHitChance(idx) : 0;
+          const active = Combat.selectedPart === idx;
+          return `<button type="button" data-vats-node="${idx}" onclick="UI.triggerVatsAttack(${idx}, ${chance})"
+                    style="top:${pos.top};left:${pos.left};transform:translate(-50%,-50%)"
+                    class="pointer-events-auto absolute px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-sm transition-all ${active ? "border-yellow-400 bg-yellow-950/80 text-yellow-300 shadow-[0_0_8px_rgba(250,204,21,0.7)]" : "border-green-500/70 bg-black/75 text-[#39ff14] hover:border-yellow-400"}">
+                    ◎ ${chance}%
+                </button>`;
+        }).join("");
+      }
       if (typeof Combat.moveSelection === "function") Combat.moveSelection(0);
     },
     triggerVatsAttack: function(index, chance) {
@@ -39625,18 +41118,20 @@
       const nameEl = document.getElementById("enemy-name");
       const box = nameEl ? nameEl.closest(".bg-black") || nameEl.parentElement : null;
       const btn = document.getElementById(`btn-vats-${index}`);
+      const enemyImg = document.getElementById("enemy-img");
+      const animOn = !(typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("animations"));
       const enemyPreHp = Game.state.enemy ? Game.state.enemy.hp : 0;
       const playerPreHp = Game.state.hp;
       if (btn) btn.style.transform = "scale(1.05)";
-      if (box) {
+      if (animOn && box) {
         box.style.transform = "translate(2px, 3px) rotate(0.5deg)";
+        setTimeout(() => {
+          if (box) box.style.transform = "translate(-2px, -1px) rotate(-0.5deg)";
+        }, 50);
+        setTimeout(() => {
+          if (box) box.style.transform = "translate(0px, 0px) rotate(0deg)";
+        }, 200);
       }
-      setTimeout(() => {
-        if (box) box.style.transform = "translate(-2px, -1px) rotate(-0.5deg)";
-      }, 50);
-      setTimeout(() => {
-        if (box) box.style.transform = "translate(0px, 0px) rotate(0deg)";
-      }, 200);
       setTimeout(() => {
         if (typeof Combat !== "undefined") Combat.playerAttack(index);
         const enemyPostHp = Game.state.enemy ? Game.state.enemy.hp : 0;
@@ -39644,7 +41139,7 @@
         const dmgDealt = enemyPreHp - enemyPostHp;
         const dmgTaken = playerPreHp - playerPostHp;
         if (dmgTaken > 0) {
-          this.spawnFloatingText(`-${Math.round(dmgTaken)} HP`, "#ef4444", "bottom-[20%] left-1/2", box);
+          this.spawnFloatingText(`-${Math.round(dmgTaken)} TP`, "#ef4444", "bottom-[20%] left-1/2", box);
           const dmgFlash = document.createElement("div");
           dmgFlash.className = "absolute inset-0 z-[4900] bg-red-600/30 pointer-events-none opacity-0 transition-opacity mix-blend-overlay";
           if (box) box.appendChild(dmgFlash);
@@ -39655,9 +41150,20 @@
           }, 100);
         }
         if (dmgDealt > 0) {
-          this.spawnFloatingText(`-${Math.round(dmgDealt)} HP`, "#39ff14", "top-[20%] right-[10%]", box);
+          const isBig = dmgDealt >= Math.max(18, Math.round(enemyPreHp * 0.35));
+          this.spawnFloatingText(isBig ? `KRIT! -${Math.round(dmgDealt)}` : `-${Math.round(dmgDealt)} TP`, isBig ? "#facc15" : "#39ff14", "top-[22%] left-1/2", box);
+          if (enemyImg && animOn) {
+            enemyImg.style.filter = "brightness(2) drop-shadow(0 0 12px #39ff14)";
+            enemyImg.style.transform = "scale(0.95)";
+            setTimeout(() => {
+              if (enemyImg) {
+                enemyImg.style.filter = "";
+                enemyImg.style.transform = "";
+              }
+            }, 160);
+          }
         } else if (Game.state.enemy && dmgDealt === 0) {
-          this.spawnFloatingText(`MISSED!`, "#9ca3af", "top-[20%] right-[10%]", box);
+          this.spawnFloatingText(`VERFEHLT!`, "#9ca3af", "top-[22%] left-1/2", box);
         }
         if (btn) btn.style.transform = "scale(1)";
         if (nameEl) nameEl.dataset.vatsApplied = "false";
@@ -40362,11 +41868,43 @@
         else statsText = item.desc || "Item";
       }
       const isUsable = !!item.raw || !["junk", "component", "misc", "rare", "ammo", "weapon_mod"].includes(item.type);
+      let compareHtml = "";
+      const armorSlotTypes = ["head", "body", "arms", "legs", "feet"];
+      if (Game.state && Game.state.equip) {
+        if (item.type === "weapon") {
+          const eqW = Game.state.equip.weapon;
+          const newDmg = invItem.props && invItem.props.modDmgMult ? Math.floor((item.baseDmg || 2) * (invItem.props.dmgMult || 1) * invItem.props.modDmgMult) : Math.floor((item.baseDmg || 2) * (invItem.props && invItem.props.dmgMult || 1));
+          const curDef = eqW ? Game.items[eqW.id] || eqW : null;
+          const curDmg = eqW ? Math.floor((curDef.baseDmg || 2) * (eqW.props && eqW.props.dmgMult || 1) * (eqW.props && eqW.props.modDmgMult || 1)) : 2;
+          const diff = newDmg - curDmg;
+          const cls = diff > 0 ? "text-[#39ff14]" : diff < 0 ? "text-red-400" : "text-gray-400";
+          const arrow = diff > 0 ? "▲" : diff < 0 ? "▼" : "=";
+          compareHtml = `<div class="text-xs font-mono ${cls} mt-1">VERGLEICH VS. AKTIV: ${diff >= 0 ? "+" : ""}${diff} DMG ${arrow}</div>`;
+        } else if (armorSlotTypes.includes(item.type)) {
+          const eqA = Game.state.equip[item.type];
+          const newDef = (item.def || 0) + (item.bonus && item.bonus.DEF || 0);
+          const eqDefObj = eqA ? Game.items[eqA.id] || eqA : null;
+          const curDef = eqDefObj ? (eqDefObj.def || 0) + (eqDefObj.bonus && eqDefObj.bonus.DEF || 0) : 0;
+          const diff = newDef - curDef;
+          const cls = diff > 0 ? "text-[#39ff14]" : diff < 0 ? "text-red-400" : "text-gray-400";
+          const arrow = diff > 0 ? "▲" : diff < 0 ? "▼" : "=";
+          compareHtml = `<div class="text-xs font-mono ${cls} mt-1">VERGLEICH VS. AKTIV: ${diff >= 0 ? "+" : ""}${diff} DEF ${arrow}</div>`;
+        } else if (item.type === "back") {
+          const eqB = Game.state.equip.back;
+          const newSlots = item.bonus && item.bonus.slots || 0;
+          const eqBDef = eqB ? Game.items[eqB.id] || eqB : null;
+          const curSlots = eqBDef ? eqBDef.bonus && eqBDef.bonus.slots || 0 : 0;
+          const diff = newSlots - curSlots;
+          const cls = diff > 0 ? "text-[#39ff14]" : diff < 0 ? "text-red-400" : "text-gray-400";
+          const arrow = diff > 0 ? "▲" : diff < 0 ? "▼" : "=";
+          compareHtml = `<div class="text-xs font-mono ${cls} mt-1">VERGLEICH VS. AKTIV: ${diff >= 0 ? "+" : ""}${diff} SLOTS ${arrow}</div>`;
+        }
+      }
       box.innerHTML = `
             <div class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, "voll")}</div>
             <h2 class="text-2xl font-bold text-green-400 mb-2 tracking-wider">${displayName}</h2>
             <div class="text-sm text-green-200 mb-4 border-t border-b border-green-900 py-2 uppercase">
-                TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>
+                TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>${compareHtml}
             </div>
             <p class="text-green-300 mb-4 text-sm leading-snug">${item.type === "weapon_mod" ? "AN DER WAFFEN-WERKBANK (RUSTY SPRINGS -> MODDEN) ANBRINGBAR." : isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN ODER CRAFTEN GEEIGNET."}</p>
         `;
@@ -40776,14 +42314,24 @@
         this.showInfoDialog("GEISTERSTADT ERREICHT", html);
       }
     },
-    openCaravanTrader: function() {
+    openCaravanTrader: function(nx, ny, opts = {}) {
       if (!window.CaravanTrader || !Game || !Game.state) return;
       const overlay = this.restoreOverlay();
       overlay.style.display = "flex";
       overlay.innerHTML = "";
       this._trapEscKey();
       Game.state.inDialog = true;
-      const traderName = window.CaravanTrader.getTraderName(Game.state.sector);
+      let showIntro = !!opts.showIntro;
+      if (!Game.state.seenCaravanIntro && !opts.dismissIntro) {
+        Game.state.seenCaravanIntro = true;
+        showIntro = true;
+        if (typeof UI.log === "function") {
+          UI.log("Erste Karawanen-Begegnung! Tipp: Jede Karawane führt ein wechselndes, begrenztes Sortiment — gekaufte Posten verschwinden.", "text-yellow-300 font-bold");
+        }
+        if (typeof Game.saveGame === "function") Game.saveGame();
+      }
+      const info = typeof window.CaravanTrader.getTraderInfo === "function" ? window.CaravanTrader.getTraderInfo(Game.state.sector) : { name: window.CaravanTrader.getTraderName(Game.state.sector), specialty: "Ödland-Waren" };
+      const traderName = info.name;
       const offers = window.CaravanTrader.getOffer(Game.state.sector);
       const eq3 = Game.state.equip && Game.state.equip.weapon;
       const canTune = !!(eq3 && eq3.id && eq3.id !== "fists" && !(eq3.props && eq3.props.caravanTuned) && Game.state.caps >= 45);
@@ -40791,30 +42339,47 @@
       const box = document.createElement("div");
       box.className = "pip-modal-box max-w-lg w-full max-h-[90vh] flex flex-col p-4 mx-3 pointer-events-auto text-left";
       box.onclick = (e) => e.stopPropagation();
-      const offersHtml = offers.map((o, idx) => {
+      const introHtml = showIntro ? `
+            <div id="caravan-first-meet-info" class="border border-yellow-500/80 bg-[#0d1202] p-2.5 mb-3 text-xs text-green-300 space-y-1 shrink-0">
+                <div class="flex justify-between items-center gap-2">
+                    <span class="font-bold text-yellow-300 tracking-wide">ℹ️ ERSTE KARAWANEN-BEGEGNUNG</span>
+                    <button type="button" id="caravan-intro-dismiss" class="text-[11px] px-2 py-0.5 border border-yellow-500/70 text-yellow-300">VERSTANDEN ✓</button>
+                </div>
+                <p class="leading-snug text-green-300">• <strong>Wechselndes Sortiment:</strong> Jeder Sektor &amp; jede Karawane bringt eigene Mods, Granaten, Munition, Medizin und Bauteile mit (Rotation alle 12 Spielstunden).</p>
+                <p class="leading-snug text-green-300">• <strong>Begrenzter Vorrat:</strong> Was du kaufst, ist sofort ausverkauft und verschwindet aus dem Angebot!</p>
+                <p class="leading-snug text-green-300">• <strong>Karawanen-Dienste:</strong> +40 % beim Schrottverkauf, einmalige Waffen-Justierung, Material-Kurier ins Lager und Späher-Infos.</p>
+            </div>
+        ` : "";
+      const offersHtml = offers.length > 0 ? offers.map((o, idx) => {
         const affordable = Game.state.caps >= o.price;
         return `<div class="flex items-center justify-between gap-2 border border-green-800 bg-[#020e02] px-2.5 py-2">
                 <div class="flex items-center gap-2 min-w-0">
                     ${UI.itemSymbol(o.id, o.def.type, "mittel")}
                     <div class="min-w-0">
                         <div class="text-sm font-bold text-yellow-300 truncate">${o.qty > 1 ? o.qty + "x " : ""}${o.def.name}</div>
-                        <div class="text-[11px] text-green-400/80 truncate">${o.def.desc || o.tag}</div>
+                        <div class="text-[11px] text-green-400/80 truncate">${o.tag ? "[" + o.tag + "] " : ""}${o.def.desc || ""}</div>
                     </div>
                 </div>
                 <button type="button" data-caravan-buy="${idx}" class="action-button px-3 py-1 text-xs font-bold shrink-0 ${affordable ? "" : "opacity-45"}" ${affordable ? "" : "disabled"}>${o.price} KK</button>
             </div>`;
-      }).join("");
+      }).join("") : `
+            <div id="caravan-sold-out" class="border border-green-800 bg-[#020e02] p-3 text-center text-xs text-yellow-300">
+                Alles ausverkauft! Diese Karawane hat keine Waren mehr übrig — in anderen Sektoren oder nach einiger Reisezeit warten neue Händler.
+            </div>
+        `;
       box.innerHTML = `
             <div class="flex justify-between items-center border-b border-green-800 pb-2 mb-3">
-                <div>
+                <div class="min-w-0 pr-2">
                     <div class="text-xs text-yellow-400 tracking-widest uppercase">FAHRENDER HÄNDLER</div>
-                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none">${traderName.toUpperCase()}</h2>
+                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none truncate">${traderName.toUpperCase()}</h2>
+                    <div class="text-[11px] text-green-400/90 mt-0.5 truncate">${info.specialty || "Ödland-Handel"} • ${offers.length}/${info.initialCount || offers.length} Posten</div>
                 </div>
-                <div class="text-right">
+                <div class="text-right shrink-0">
                     <div class="text-[10px] text-green-500">DEIN GUTHABEN</div>
                     <div class="text-xl font-bold text-yellow-400 font-vt323">${Game.state.caps} KK</div>
                 </div>
             </div>
+            ${introHtml}
             <div class="w-full aspect-[16/9] border border-green-700 overflow-hidden mb-3 bg-black shrink-0">
                 <img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover">
             </div>
@@ -40829,26 +42394,34 @@
             <button type="button" id="caravan-btn-close" class="action-button w-full mt-3 shrink-0">WEITERZIEHEN</button>
         `;
       overlay.appendChild(box);
+      const dismissBtn = document.getElementById("caravan-intro-dismiss");
+      if (dismissBtn) {
+        dismissBtn.onclick = () => {
+          this.openCaravanTrader(nx, ny, { dismissIntro: true });
+        };
+      }
       box.querySelectorAll("[data-caravan-buy]").forEach((btn) => {
         btn.onclick = () => {
-          if (window.CaravanTrader.buyOffer(Number(btn.dataset.caravanBuy))) this.openCaravanTrader();
+          if (window.CaravanTrader.buyOffer(Number(btn.dataset.caravanBuy))) {
+            this.openCaravanTrader(nx, ny, { showIntro });
+          }
         };
       });
       document.getElementById("caravan-btn-junk").onclick = () => {
         window.CaravanTrader.sellAllJunk();
-        this.openCaravanTrader();
+        this.openCaravanTrader(nx, ny, { showIntro });
       };
       document.getElementById("caravan-btn-tune").onclick = () => {
         window.CaravanTrader.tuneEquippedWeapon();
-        this.openCaravanTrader();
+        this.openCaravanTrader(nx, ny, { showIntro });
       };
       document.getElementById("caravan-btn-courier").onclick = () => {
         window.CaravanTrader.sendMaterialsToCamp();
-        this.openCaravanTrader();
+        this.openCaravanTrader(nx, ny, { showIntro });
       };
       document.getElementById("caravan-btn-scout").onclick = () => {
         const res = window.CaravanTrader.buyScoutIntel();
-        this.openCaravanTrader();
+        this.openCaravanTrader(nx, ny, { showIntro });
         if (res && typeof UI.log === "function") UI.log(`Späher: ${res.length} Orte gemeldet.`, "text-[#39ff14]");
       };
       document.getElementById("caravan-btn-close").onclick = () => {
@@ -41356,16 +42929,41 @@
       const layer = document.getElementById("city-anim-layer");
       if (layer) layer.remove();
     },
-    enterCityCinematic: function(onComplete) {
+    enterCityCinematic: function(onComplete, cityId = "rusty_springs") {
       if (!Game || !Game.state || document.getElementById("city-anim-layer")) return false;
       const spielstand = Game.state;
       spielstand.inDialog = true;
       if (typeof this.stopJoystick === "function") this.stopJoystick();
       if (typeof window !== "undefined" && window.PipAudio) window.PipAudio.play("gate");
+      const gateMeta = {
+        rusty_springs: {
+          title: "RUSTY SPRINGS",
+          sub: "EST. 2077 // HANDELSPOSTEN",
+          log: "Die rostigen Tore von Rusty Springs öffnen sich...",
+          aria: "Das Tor von Rusty Springs öffnet sich"
+        },
+        new_arroyo: {
+          title: "OASE NEU-ARROYO",
+          sub: "HYDROPONIK-ZUFLUCHT // REINES WASSER",
+          log: "Die grünen Schleusen der Oase Neu-Arroyo öffnen sich...",
+          aria: "Die Schleuse von Oase Neu-Arroyo öffnet sich"
+        },
+        steel_citadel: {
+          title: "STAHL-ZITADELLE",
+          sub: "GEPANZERTE BASTION // WAFFENKAMMER",
+          log: "Die schweren Panzertore der Stahl-Zitadelle fahren auf...",
+          aria: "Das Panzertor der Stahl-Zitadelle öffnet sich"
+        }
+      }[cityId || "rusty_springs"] || {
+        title: "RUSTY SPRINGS",
+        sub: "EST. 2077 // HANDELSPOSTEN",
+        log: "Die rostigen Tore von Rusty Springs öffnen sich...",
+        aria: "Das Tor von Rusty Springs öffnet sich"
+      };
       const animAus = typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("animations");
       const reduziert = animAus || typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (reduziert) {
-        if (typeof UI !== "undefined" && UI.log) UI.log("Die rostigen Tore von Rusty Springs öffnen sich...", "text-yellow-400 font-bold");
+        if (typeof UI !== "undefined" && UI.log) UI.log(gateMeta.log, "text-yellow-400 font-bold");
         spielstand.inDialog = false;
         if (typeof onComplete === "function") onComplete();
         return true;
@@ -41374,13 +42972,13 @@
       animLayer.id = "city-anim-layer";
       animLayer.className = "city-cinematic";
       animLayer.setAttribute("role", "dialog");
-      animLayer.setAttribute("aria-label", "Das Tor von Rusty Springs öffnet sich");
+      animLayer.setAttribute("aria-label", gateMeta.aria);
       animLayer.innerHTML = `
             <div class="city-cinematic-street" aria-hidden="true"></div>
             <div class="city-cinematic-vignette" aria-hidden="true"></div>
             <div class="city-cinematic-door-left" aria-hidden="true"></div>
             <div class="city-cinematic-door-right" aria-hidden="true"></div>
-            <div class="city-cinematic-caption" aria-hidden="true"><span>RUSTY SPRINGS</span><small>EST. 2077 // HANDELSPOSTEN</small></div>
+            <div class="city-cinematic-caption" aria-hidden="true"><span>${gateMeta.title}</span><small>${gateMeta.sub}</small></div>
             <button type="button" class="city-cinematic-skip">ÜBERSPRINGEN</button>
         `;
       document.body.appendChild(animLayer);
@@ -41399,6 +42997,99 @@
       }
       this._cityTimer = setTimeout(abschliessen, 5e3);
       return true;
+    },
+    showWandererEncounter: function(tx, ty) {
+      if (!Game || !Game.state) return;
+      const overlay = this.els && this.els.dialog ? this.els.dialog : document.getElementById("dialog-overlay");
+      if (!overlay) return;
+      const personas = [
+        { name: "Siedlerin Nora", role: "BOTANIK-BOTIN", quote: "„Schön, ein freundliches Gesicht draußen im Staub zu sehen! Die Straßen zwischen den Städten sind heute besonders belebt.“" },
+        { name: "Ödland-Sammler Ben", role: "SCHROTT-SUCHER", quote: "„Habe gerade einen alten Konvoi geplündert – brauche Platz im Rucksack, bevor es dunkel wird.“" },
+        { name: "Späherin Kai", role: "KARAWANEN-SCOUT", quote: "„Halte die Augen offen nach den leuchtenden Kuppeln von Neu-Arroyo oder den Türmen der Stahl-Zitadelle!“" },
+        { name: "Veteran Gus", role: "REISENDER", quote: "„Früher gab es hier nur Krater. Heute rollen wieder Karawanen zwischen drei Siedlungen!“" }
+      ];
+      const seed = Math.abs((tx || 1) * 31 + (ty || 1) * 17 + (Game.state.sector?.x || 0) * 7);
+      const npc = personas[seed % personas.length];
+      const wKey = `${Game.state.sector?.x || 0},${Game.state.sector?.y || 0}:${tx},${ty}`;
+      if (!Game.state._talkedWanderers) Game.state._talkedWanderers = {};
+      const alreadyGifted = !!Game.state._talkedWanderers[wKey];
+      Game.state.inDialog = true;
+      overlay.style.display = "flex";
+      const box = document.createElement("div");
+      box.className = "pip-modal-box w-full max-w-md border-2 border-cyan-400 bg-[#021010] p-5 text-green-300 shadow-2xl space-y-4";
+      const close = () => {
+        overlay.style.display = "none";
+        overlay.innerHTML = "";
+        if (Game.state) Game.state.inDialog = false;
+        if (typeof UI.update === "function") UI.update();
+      };
+      const tipTarget = () => {
+        const locs = typeof WorldGen !== "undefined" && WorldGen.locations ? WorldGen.locations : {};
+        const candidates = [
+          locs.oasis ? { name: "Oase Neu-Arroyo", x: locs.oasis.x, y: locs.oasis.y } : null,
+          locs.citadel ? { name: "Stahl-Zitadelle", x: locs.citadel.x, y: locs.citadel.y } : null,
+          locs.city ? { name: "Rusty Springs", x: locs.city.x, y: locs.city.y } : null,
+          locs.ghostTown ? { name: "Geisterstadt", x: locs.ghostTown.x, y: locs.ghostTown.y } : null
+        ].filter(Boolean);
+        const pick = candidates[seed % Math.max(1, candidates.length)];
+        return pick ? `${pick.name} liegt in Sektor [${pick.x}, ${pick.y}].` : "Im Zentrum des Ödlands kreuzen sich alle Karawanenrouten.";
+      };
+      box.innerHTML = `
+            <div class="flex items-start justify-between gap-2 border-b border-cyan-800 pb-2">
+                <div>
+                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">${npc.role}</div>
+                    <h3 class="text-2xl font-vt323 text-yellow-300 tracking-wider leading-none">${npc.name}</h3>
+                </div>
+                <span class="text-2xl">🧭</span>
+            </div>
+            <p class="text-sm italic text-green-200/90 leading-relaxed">${npc.quote}</p>
+            <div id="wanderer-feedback" class="hidden text-xs font-mono p-2 border border-green-700 bg-black/60 text-[#39ff14]"></div>
+            <div class="flex flex-col gap-2">
+                <button type="button" id="w-btn-rumor" class="action-button text-sm py-2 border-cyan-500 text-cyan-300 text-left px-3">🗺️ NACH ORTEN & GERÜCHTEN FRAGEN (+10 XP)</button>
+                <button type="button" id="w-btn-trade" class="action-button text-sm py-2 border-yellow-500 text-yellow-300 text-left px-3">💊 VORRAT TAUSCHEN: 1× STIMPACK (35 KK)</button>
+                <button type="button" id="w-btn-gift" class="action-button text-sm py-2 border-green-500 text-[#39ff14] text-left px-3" ${alreadyGifted ? "disabled" : ""}>🎁 ${alreadyGifted ? "BEREITS GRUSS GETAUSCHT" : "FREUNDLICH GRÜSSEN & WEITERZIEHEN (+12 KK)"}</button>
+                <button type="button" id="w-btn-close" class="action-button text-sm py-2 border-green-800 text-green-400">VERABSCHIEDEN</button>
+            </div>
+        `;
+      overlay.innerHTML = "";
+      overlay.appendChild(box);
+      const fb = box.querySelector("#wanderer-feedback");
+      const showFb = (msg) => {
+        if (!fb) return;
+        fb.classList.remove("hidden");
+        fb.textContent = msg;
+      };
+      box.querySelector("#w-btn-rumor").onclick = () => {
+        if (!Game.state._talkedWanderers[wKey + "_xp"]) {
+          Game.state._talkedWanderers[wKey + "_xp"] = true;
+          if (typeof Game.gainExp === "function") Game.gainExp(10);
+        }
+        const msg = tipTarget();
+        showFb(`💡 ${msg}`);
+        if (typeof UI.log === "function") UI.log(`${npc.name}: ${msg}`, "text-cyan-300");
+        if (typeof Game.saveGame === "function") Game.saveGame();
+      };
+      box.querySelector("#w-btn-trade").onclick = () => {
+        if ((Game.state.caps || 0) < 35) {
+          showFb("Nicht genug Kronkorken (35 KK benötigt).");
+          return;
+        }
+        Game.state.caps -= 35;
+        if (typeof Game.safeGiveItem === "function") Game.safeGiveItem("stimpack", 1);
+        showFb("✓ 1× Stimpack gegen 35 KK getauscht!");
+        if (typeof UI.log === "function") UI.log(`Tausch mit ${npc.name}: +1 Stimpack (-35 KK).`, "text-yellow-300");
+        if (typeof Game.saveGame === "function") Game.saveGame();
+      };
+      box.querySelector("#w-btn-gift").onclick = (ev) => {
+        if (Game.state._talkedWanderers[wKey]) return;
+        Game.state._talkedWanderers[wKey] = true;
+        Game.state.caps = (Game.state.caps || 0) + 12;
+        ev.currentTarget.disabled = true;
+        showFb("✓ „Hier, nimm 12 KK für den Weg!“");
+        if (typeof UI.log === "function") UI.log(`${npc.name} schenkt dir +12 KK für die Reise.`, "text-[#39ff14]");
+        if (typeof Game.saveGame === "function") Game.saveGame();
+      };
+      box.querySelector("#w-btn-close").onclick = close;
     },
     // ==========================================
     // NEU: GHOST TOWN PSYCHO HORROR EFFEKTE
@@ -41630,12 +43321,56 @@
             this._tone(95, 0.45, "sawtooth", 0.08, 0, 58);
             this._tone(160, 0.25, "triangle", 0.05, 0.22, 120);
             break;
+          case "geiger":
+            this._tone(1800, 0.015, "square", 0.04, 0);
+            this._tone(2400, 0.012, "square", 0.03, 0.05);
+            this._tone(1500, 0.015, "square", 0.04, 0.11);
+            break;
+          case "loot":
+            this._tone(660, 0.07, "triangle", 0.07, 0);
+            this._tone(990, 0.12, "triangle", 0.07, 0.06);
+            break;
+          case "campfire":
+            this._tone(320, 0.08, "sine", 0.04, 0, 480);
+            break;
           case "error":
             this._tone(190, 0.18, "square", 0.08, 0, 130);
             break;
           default:
             this._tone(660, 0.05, "triangle", 0.05);
         }
+      },
+      _radioTimer: null,
+      _radioStep: 0,
+      _radioNotes: [220, 261.63, 329.63, 293.66, 220, 246.94, 329.63, 196],
+      isRadioOn: function() {
+        return !!this._radioTimer;
+      },
+      toggleRadio: function() {
+        if (this._radioTimer) {
+          clearInterval(this._radioTimer);
+          this._radioTimer = null;
+          this.play("click");
+          return false;
+        }
+        if (!window.PipSettings || !window.PipSettings.get("sound")) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Aktiviere zuerst Pip-Boy Töne in den Einstellungen.", "text-yellow-400");
+          return false;
+        }
+        this._radioStep = 0;
+        this._radioTimer = setInterval(() => {
+          if (!window.PipSettings || !window.PipSettings.get("sound")) {
+            clearInterval(this._radioTimer);
+            this._radioTimer = null;
+            return;
+          }
+          const note = this._radioNotes[this._radioStep % this._radioNotes.length];
+          this._tone(note, 0.48, "triangle", 0.025, 0);
+          if (this._radioStep % 4 === 0) this._tone(note * 0.5, 0.65, "sine", 0.02, 0.02);
+          this._radioStep++;
+        }, 680);
+        this.play("open");
+        return true;
       }
     };
   })();
@@ -42806,7 +44541,7 @@
     {
       id: "willkommen",
       titel: "VAULT-TEC ORIENTIERUNG",
-      text: "Willkommen im Ödland. Ich zeige dir die ersten Griffe - das dauert zwei Minuten.",
+      text: "Willkommen im Ödland. Ich zeige dir die wichtigsten Griffe für Karte, Pip-Boy, Aufgaben und Kampf — das dauert zwei Minuten.",
       ziel: null,
       weiter: "LOS GEHT'S",
       pruefung: null
@@ -42814,7 +44549,7 @@
     {
       id: "karte",
       titel: "DIE KARTE",
-      text: "Bewege dich am Desktop mit WASD oder den Pfeiltasten. Auf dem Handy: Finger auf den Spielbereich legen, halten und in die gewünschte Richtung ziehen. Oben steht dein Sektor.",
+      text: "Bewege dich am Desktop mit WASD oder den Pfeiltasten. Auf dem Handy: Finger auf den Spielbereich legen, halten und in die gewünschte Richtung ziehen. Oben siehst du Sektor, Uhrzeit und Wetter.",
       ziel: "#game-canvas",
       weiter: "VERSTANDEN",
       // Wirklich bewegt: die Position hat sich seit dem Start geaendert.
@@ -42828,7 +44563,7 @@
     {
       id: "menue",
       titel: "DAS MENÜ",
-      text: "Oben rechts das Menü (drei Striche). Dahinter liegen Inventar, Charakter, Aufgaben und das Handbuch.",
+      text: "Oben rechts liegt das Menü (drei Striche). Dahinter findest du Inventar, Charakter & Set-Boni, Aufgaben sowie das Handbuch/Bestiarium.",
       ziel: "#btn-menu-toggle",
       weiter: "MENÜ ÖFFNEN",
       oeffnet: "toggleMenu",
@@ -42837,7 +44572,7 @@
     {
       id: "inventar",
       titel: "DEIN ZEUG",
-      text: "Im Inventar liegen Stimpacks und Munition. Ein Stimpack heilt. In der Welt findest du gelegentlich Brunnen und Pfützen: Bewege dich dagegen und bestätige TRINKEN. Das heilt, verursacht aber bei jedem Schluck RAD.",
+      text: "Im Inventar liegen Waffen, Rüstungen, Mods, Stimpacks und Munition. In der Welt findest du Brunnen und Pfützen: Bewege dich dagegen und bestätige TRINKEN (heilt, verursacht aber bei jedem Schluck RAD). Mit ESC schließt du Ansichten.",
       ziel: "#btn-inv",
       weiter: "INVENTAR ÖFFNEN",
       // 'inventory', nicht 'inv': das Template heisst templates/inventory.html.
@@ -42849,7 +44584,7 @@
     {
       id: "aufgaben",
       titel: "AUFGABEN",
-      text: "Hier stehen deine Missionen und dein Tutorial-Fortschritt. Mit ESC kommst du am Desktop zurück zum Spielbild; mobil mit SCHLIESSEN.",
+      text: "Hier stehen deine Einstiegs-, Story-, Begleiter- und Nebenmissionen samt Tutorial-Fortschritt. Mit 📌 fixierst du ein Ziel für Kompass & HUD. Zurück am Desktop mit ESC, mobil mit SCHLIESSEN.",
       ziel: "#btn-quests",
       weiter: "AUFGABEN ÖFFNEN",
       oeffnet: "switchView",
@@ -42860,7 +44595,7 @@
     {
       id: "kampf",
       titel: "GEFAHR",
-      text: "Gegner erscheinen zufällig, wenn du dich im Ödland bewegst. Zurück zum Spielbild: ESC oder SCHLIESSEN. Im Kampf wählst du ein Ziel und drückst FEUER.",
+      text: "Gegner erscheinen zufällig, wenn du dich im Ödland bewegst (nachts gefährlicher, aber +25 % Beute). Im V.A.T.S.-Kampf wählst du ein Körperteil, nutzt ggf. Granaten/Stimpacks und drückst FEUER.",
       ziel: "#game-canvas",
       weiter: "ALLES KLAR",
       // Die Mission bleibt offen, bis ein Kampf erlebt wurde. Pausieren ist
@@ -42870,7 +44605,7 @@
     {
       id: "fertig",
       titel: "RAUS INS ÖDLAND",
-      text: "Dein Zelt-Bausatz liegt im Inventar. Im Ödland baust du ihn kostenlos über das Zelt-Symbol auf; beim Abbau bleibt er erhalten. Im Handbuch steht der Rest.",
+      text: "Dein Zelt-Bausatz schützt dich im Ödland (auch bei RAD-Stürmen!). Besuche Rusty Springs für Werkbank, Kopfgeld-Brett & Begleiter und handle unterwegs mit Karawanen (N). Viel Erfolg!",
       ziel: null,
       weiter: "FERTIG",
       pruefung: null
@@ -42961,6 +44696,7 @@
         <span class="tut-titel" data-tut-titel></span>
         <button type="button" class="tut-zu" data-tut-ueberspringen title="Tutorial pausieren" aria-label="Tutorial pausieren">✕</button>
       </div>
+      <div class="tut-balken"><div class="tut-balken-innen" data-tut-balken></div></div>
       <div class="tut-text" data-tut-text></div>
       <div class="tut-fuss">
         <span class="tut-warten" data-tut-warten hidden>WARTE AUF DICH...</span>
@@ -42990,6 +44726,8 @@
       feld.querySelector("[data-tut-schritt]").textContent = `${index + 1}/${SCHRITTE.length}`;
       feld.querySelector("[data-tut-titel]").textContent = schritt.titel;
       feld.querySelector("[data-tut-text]").textContent = schritt.text;
+      const balken = feld.querySelector("[data-tut-balken]");
+      if (balken) balken.style.width = `${Math.round((index + 1) / SCHRITTE.length * 100)}%`;
       const weiter = feld.querySelector("[data-tut-weiter]");
       const warten = feld.querySelector("[data-tut-warten]");
       const erledigt = !schritt.pruefung || schritt.pruefung();
@@ -43225,6 +44963,12 @@
           if (ort === "city" && WorldGen.locations.city) {
             return { x: Number(WorldGen.locations.city.x), y: Number(WorldGen.locations.city.y) };
           }
+          if ((ort === "oasis" || ort === "new_arroyo") && WorldGen.locations.oasis) {
+            return { x: Number(WorldGen.locations.oasis.x), y: Number(WorldGen.locations.oasis.y) };
+          }
+          if ((ort === "citadel" || ort === "steel_citadel") && WorldGen.locations.citadel) {
+            return { x: Number(WorldGen.locations.citadel.x), y: Number(WorldGen.locations.citadel.y) };
+          }
           if (ort === "vault" && WorldGen.locations.vault) {
             return { x: Number(WorldGen.locations.vault.x), y: Number(WorldGen.locations.vault.y) };
           }
@@ -43233,7 +44977,7 @@
           }
         }
         if (Game.state && Array.isArray(Game.state.worldPOIs)) {
-          const typ = ort === "city" ? "C" : ort === "vault" ? "V" : ort === "ghostTown" ? "G" : null;
+          const typ = ort === "city" ? "C" : ort === "oasis" || ort === "new_arroyo" ? "O" : ort === "citadel" || ort === "steel_citadel" ? "Z" : ort === "vault" ? "V" : ort === "ghostTown" ? "G" : null;
           const poi = typ ? Game.state.worldPOIs.find((p) => p && p.type === typ) : null;
           if (poi && Number.isFinite(Number(poi.x)) && Number.isFinite(Number(poi.y))) {
             return { x: Number(poi.x), y: Number(poi.y) };

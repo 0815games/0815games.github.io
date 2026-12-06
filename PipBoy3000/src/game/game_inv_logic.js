@@ -512,6 +512,13 @@ Object.assign(Game, {
             if(customData) fullItemObj = customData;
         }
 
+        if (typeof itemId === 'string' && this.LEGACY_ITEM_MAP && this.LEGACY_ITEM_MAP[itemId]) {
+            itemId = this.LEGACY_ITEM_MAP[itemId];
+        }
+        if (!itemId || typeof itemId !== 'string' || itemId === 'undefined' || (!this.items[itemId] && itemId !== 'ammo')) {
+            return false;
+        }
+
         if (itemId === 'camp_kit') {
             const hasCamp = this.state.inventory.some(i => i.id === 'camp_kit');
             if (hasCamp) return false; 
@@ -977,14 +984,14 @@ Object.assign(Game, {
                 let oldEquip = this.state.equip[slot];
                 
                 if(oldEquip && oldEquip.id !== "fists" && oldEquip.id !== "vault_suit") {
-                    if(oldEquip._fromInv) this.state.inventory.push(oldEquip._fromInv);
+                    if(oldEquip._fromInv && oldEquip._fromInv.id) this.state.inventory.push(oldEquip._fromInv);
                     else {
+                        const fallbackId = oldEquip.id || Object.keys(this.items).find(k => this.items[k].name === oldEquip.name);
                         if(oldEquip.uid || oldEquip.mods || oldEquip.props) {
                              const { _fromInv, ...rest } = oldEquip;
-                             this.state.inventory.push({ ...rest, count: 1, isNew: true });
-                        } else {
-                             const oldKey = Object.keys(this.items).find(k => this.items[k].name === oldEquip.name);
-                             if(oldKey) this.state.inventory.push({id: oldKey, count: 1, isNew: true});
+                             if (fallbackId) this.state.inventory.push({ ...rest, id: fallbackId, count: 1, isNew: true });
+                        } else if (fallbackId) {
+                             this.state.inventory.push({id: fallbackId, count: 1, isNew: true});
                         }
                     }
                 } 

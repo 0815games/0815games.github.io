@@ -20,7 +20,7 @@ const gameMethods=['reveal','move','changeSector','ensureWalkableSpawn','loadSec
  'addAmmoStock','buyItem','sellItem','addToInventory','addItem','removeFromInventory','destroyItem','scrapItem','craftItem','unequipItem',
  'useItem','switchToBestMelee','applyBuff','pruneBuffs','updateWeight','upgradeStat','choosePerk','startCombat','gambleLegendaryLoot',
  'deleteSave','hardReset','recalcStats','ordneInventarStapel','syncAmmo','gainExp','checkNewQuests','updateQuestProgress',
- 'completeQuest','checkShopRestock','heileAusruestung','nachruestenZelt','init','baueRadWolken','_neueRadWolke',
+ 'completeQuest','checkShopRestock','heileInventarUndLager','heileAusruestung','nachruestenZelt','init','baueRadWolken','_neueRadWolke',
  'bewegeRadWolken','tickRadWolken','trackQuest'];
 const combatMethods=['repairState','start','moveSelection','selectPart','confirmSelection','getSafeWeapon','playerAttack','useCombatItem','enemyTurn','win','flee'];
 test('Markierte Spiel-, Kampf- und Minispielaktionen verweigern direkte Aufrufe',()=>{

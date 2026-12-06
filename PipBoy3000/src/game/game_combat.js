@@ -628,6 +628,9 @@ window.Combat = {
         if (wpn.props && wpn.props.hitBonus) chance += wpn.props.hitBonus;
         if (window.CompanionSystem && typeof window.CompanionSystem.getHitBonus === 'function') {
             chance += window.CompanionSystem.getHitBonus(Game.state);
+            if (part.key === 'head' && typeof window.CompanionSystem.getStage3PerkBonus === 'function') {
+                chance += window.CompanionSystem.getStage3PerkBonus('headshot_hit', Game.state);
+            }
         }
         if (window.VatsSystem) {
             const pMod = window.VatsSystem.getPartModifiers(wpn, part, this.enemy);
@@ -1060,6 +1063,18 @@ window.Combat = {
                     }
                     give(d.id, 1);
                 });
+            }
+
+            if (window.CompanionSystem && typeof window.CompanionSystem.getStage3PerkBonus === 'function') {
+                const extraChance = window.CompanionSystem.getStage3PerkBonus('extra_loot', Game.state);
+                if (extraChance > 0 && Math.random() < extraChance) {
+                    const bonusPool = ['junk_metal', 'screws', 'adhesive', 'cloth'];
+                    const pick = bonusPool[Math.floor(Math.random() * bonusPool.length)];
+                    if (Game.items && Game.items[pick] && typeof Game.addToInventory === 'function') {
+                        Game.addToInventory(pick, 1);
+                        this.log(`🐕 Rex erschnüffelt Bonus-Material: 1× ${Game.items[pick].name}!`, 'text-cyan-300 font-bold');
+                    }
+                }
             }
 
             let mobId = (this.enemy && this.enemy.id) ? this.enemy.id : null;

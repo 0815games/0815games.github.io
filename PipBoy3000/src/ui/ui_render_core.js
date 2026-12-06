@@ -165,6 +165,10 @@ Object.assign(UI, {
                 onlineBadge.className = "absolute top-2 right-2 text-[10px] font-mono border border-green-900 bg-black/80 px-1 rounded " + (count > 1 ? "text-green-400" : "text-gray-600");
             }
         }
+
+        if (typeof this.updateQuickbar === 'function') {
+            this.updateQuickbar();
+        }
     },
 
     shakeView: function() {

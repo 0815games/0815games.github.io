@@ -107,7 +107,10 @@ window.MiniGames = {
 
             this.password = this.words[Math.floor(Math.random() * this.words.length)] || "PASS";
             this.wordLen = this.password.length;
-            this.attempts = 4;
+            const extraTry = (typeof window !== 'undefined' && window.CompanionSystem && typeof window.CompanionSystem.getStage3PerkBonus === 'function')
+                ? window.CompanionSystem.getStage3PerkBonus('hack_attempts')
+                : 0;
+            this.attempts = 4 + extraTry;
             this.logs = ["> ROBCO TERM-LINK v3.1", "> SYSTEM LOCKED", `> PASSWORT (${this.wordLen} ZEICHEN) EINGEBEN`];
 
             if (typeof UI !== 'undefined' && typeof UI.renderHacking === 'function') UI.renderHacking();

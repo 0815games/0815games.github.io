@@ -2,7 +2,7 @@
 
 const WorldGen = window.WorldGen = {
     _seed: 12345,
-    locations: { vault: {x:4, y:4}, city: {x:7, y:7}, ghostTown: {x:2, y:8} }, 
+    locations: { vault: {x:4, y:4}, city: {x:7, y:7}, ghostTown: {x:2, y:8}, oasis: {x:2, y:3}, citadel: {x:8, y:2} }, 
     sectorRoads: {}, 
 
     // Separate mutable generator state for a speculative map. The methods are
@@ -54,6 +54,24 @@ const WorldGen = window.WorldGen = {
             const end = { x: Math.floor(pseudoRand() * 10), y: Math.floor(pseudoRand() * 10) };
             this.generateGlobalPath(start, end, pseudoRand);
         }
+
+        const isTaken = (x, y, list) => list.some(l => l && l.x === x && l.y === y);
+        const taken = [this.locations.vault, this.locations.city, this.locations.ghostTown];
+        let guard = 0;
+        do {
+            this.locations.oasis = { x: Math.floor(pseudoRand() * 8) + 1, y: Math.floor(pseudoRand() * 8) + 1 };
+            guard++;
+        } while (isTaken(this.locations.oasis.x, this.locations.oasis.y, taken) && guard < 100);
+        taken.push(this.locations.oasis);
+
+        guard = 0;
+        do {
+            this.locations.citadel = { x: Math.floor(pseudoRand() * 8) + 1, y: Math.floor(pseudoRand() * 8) + 1 };
+            guard++;
+        } while (isTaken(this.locations.citadel.x, this.locations.citadel.y, taken) && guard < 100);
+
+        this.generateGlobalPath(this.locations.city, this.locations.oasis, pseudoRand);
+        this.generateGlobalPath(this.locations.city, this.locations.citadel, pseudoRand);
     },
 
     generateGlobalPath: function(start, end, rng) {
@@ -109,6 +127,13 @@ const WorldGen = window.WorldGen = {
         return false;
     },
     getSectorBiome: function(sx, sy) {
+        if (this.locations) {
+            if ((this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y)
+                || (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y)
+                || (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y)) {
+                return 'city';
+            }
+        }
         const gx = sx * 50 + 25; const gy = sy * 50 + 25;
         const moisture = this.smoothNoise(gx * 0.003, gy * 0.003, this._seed + 200);
         const heat = this.smoothNoise(gx * 0.003 + 100, gy * 0.003 + 100, 888);
@@ -188,6 +213,39 @@ const WorldGen = window.WorldGen = {
                 if(map[ry][rx] === '.') this.placeHouseRuin(map, rx, ry);
             }
         }
+
+        if(this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y) {
+            this.placePOI(map, 25, 21, 'O', 7);
+            for(let dy=-6; dy<=6; dy++) {
+                for(let dx=-6; dx<=6; dx++) {
+                    const ny = 21 + dy, nx = 25 + dx;
+                    if (ny < 0 || ny >= height || nx < 0 || nx >= width) continue;
+                    if (dx === 0 && dy === 0) continue;
+                    if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) map[ny][nx] = '"';
+                    if (Math.abs(dx) === 5 && Math.abs(dy) <= 2) map[ny][nx] = '~';
+                    if ((Math.abs(dx) === 4 && Math.abs(dy) === 4)) map[ny][nx] = 't';
+                }
+            }
+            for(let py=22; py<=25; py++) map[py][25] = '=';
+        }
+
+        if(this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) {
+            this.placePOI(map, 25, 21, 'Z', 8);
+            for(let dy=-6; dy<=6; dy++) {
+                for(let dx=-6; dx<=6; dx++) {
+                    const ny = 21 + dy, nx = 25 + dx;
+                    if (ny < 0 || ny >= height || nx < 0 || nx >= width) continue;
+                    if (dx === 0 && dy === 0) continue;
+                    const border = Math.abs(dx) === 6 || Math.abs(dy) === 6;
+                    if (border) {
+                        if (!(dy === 6 && Math.abs(dx) <= 1)) map[ny][nx] = '#';
+                    } else if (Math.abs(dx) <= 2 || Math.abs(dy) <= 2) {
+                        map[ny][nx] = '=';
+                    }
+                }
+            }
+            for(let py=22; py<=27; py++) map[py][25] = '=';
+        }
         
         if(sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) {
             // Geisterstadt-Platzierung (wird auf 25,21 gesetzt)
@@ -195,7 +253,7 @@ const WorldGen = window.WorldGen = {
         }
 
         let sectorRNG = (sx * 17 + sy * 23 + this._seed) % 100;
-        if(map[21][25] !== 'V' && map[21][25] !== 'C' && map[21][25] !== 'G' && sectorRNG < 18) { 
+        if(!['V', 'C', 'G', 'O', 'Z'].includes(map[21][25]) && sectorRNG < 18) { 
             let type = 'S';
             if(sectorRNG < 4) type = 'H';
             else if(sectorRNG < 8) type = 'S';
@@ -225,6 +283,8 @@ const WorldGen = window.WorldGen = {
 
         // Fahrender Karawanen-Händler ('N') entlang von Handelsstraßen oder vereinzelt im Ödland
         this.placeCaravanTrader(map, sx, sy, gates);
+        // Lebendige Ödland-Wanderer & Siedler ('W')
+        this.placeWastelandWanderer(map, sx, sy, gates);
 
         return map;
     },
@@ -234,6 +294,8 @@ const WorldGen = window.WorldGen = {
         if (sx === this.locations.vault.x && sy === this.locations.vault.y) return null;
         if (sx === this.locations.city.x && sy === this.locations.city.y) return null;
         if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) return null;
+        if (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y) return null;
+        if (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) return null;
 
         const seed = Math.abs((sx + 13) * 73856093 ^ (sy + 29) * 19349663 ^ (this._seed || 12345));
         const hasRoad = Array.isArray(gates) && gates.length > 0;
@@ -262,6 +324,52 @@ const WorldGen = window.WorldGen = {
         const pick = pool[seed % pool.length];
         map[pick[1]][pick[0]] = 'N';
         return { x: pick[0], y: pick[1] };
+    },
+
+    placeWastelandWanderer: function(map, sx, sy, gates) {
+        if (!Array.isArray(map) || map.length < 30 || !map[0] || map[0].length < 30) return [];
+        if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) return [];
+
+        const isSettlement = (
+            (this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y) ||
+            (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y) ||
+            (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y)
+        );
+        const seed = Math.abs((sx + 31) * 48271 ^ (sy + 17) * 97531 ^ (this._seed || 12345));
+        const hasRoad = Array.isArray(gates) && gates.length > 0;
+        if (!isSettlement && !hasRoad && (seed % 10) >= 5) return [];
+
+        const targetCount = isSettlement ? 2 : 1;
+        const walkable = ['.', '"', '_', ';', ',', '='];
+        const placed = [];
+        for (let n = 0; n < targetCount; n++) {
+            const subSeed = Math.abs(seed + (n + 1) * 7919);
+            const pool = [];
+            const minC = isSettlement ? 18 : 11;
+            const maxC = isSettlement ? 32 : 39;
+            for (let y = minC; y <= maxC; y++) {
+                for (let x = minC; x <= maxC; x++) {
+                    if ((x === 25 && y === 25) || (x === 25 && y === 21)) continue;
+                    if (!walkable.includes(map[y]?.[x])) continue;
+                    if (!isSettlement && hasRoad && map[y][x] === '=') pool.push([x, y]);
+                    else if (isSettlement || !hasRoad) pool.push([x, y]);
+                }
+            }
+            if (pool.length === 0) {
+                for (let y = 12; y <= 38; y++) {
+                    for (let x = 12; x <= 38; x++) {
+                        if ((x === 25 && y === 25) || (x === 25 && y === 21)) continue;
+                        if (walkable.includes(map[y]?.[x])) pool.push([x, y]);
+                    }
+                }
+            }
+            if (pool.length > 0) {
+                const pick = pool[subSeed % pool.length];
+                map[pick[1]][pick[0]] = 'W';
+                placed.push({ x: pick[0], y: pick[1] });
+            }
+        }
+        return placed;
     },
 
     // Deterministisch und ohne bestehende Orte/Wege zu ueberschreiben. Auch
@@ -302,7 +410,7 @@ const WorldGen = window.WorldGen = {
         const h = 3 + Math.floor(this.rand() * 2);
         if(x+w >= map[0].length || y+h >= map.length) return;
         for(let dy=0; dy<h; dy++) for(let dx=0; dx<w; dx++) {
-            if(['~', '^', 'Y', 'V', 'C', 'G'].includes(map[y+dy][x+dx])) return; 
+            if(['~', '^', 'Y', 'V', 'C', 'G', 'O', 'Z'].includes(map[y+dy][x+dx])) return; 
         }
         for(let dy=0; dy<h; dy++) {
             for(let dx=0; dx<w; dx++) {
