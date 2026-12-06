@@ -342,6 +342,30 @@ Object.assign(UI, {
                     <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">LOAD</span><span class="text-[#39ff14] font-bold">${p.inventory?.length || 0}/${(typeof Game.getMaxSlots === 'function') ? Game.getMaxSlots() : 20}</span></div>
                 </div>
                 ${(() => {
+                    if (!window.EquipLoadouts) return '';
+                    const loadouts = window.EquipLoadouts.ensureState(p);
+                    return `<div id="char-loadouts" class="w-full bg-[#001100]/70 border border-green-800 p-2.5 text-xs space-y-1.5 z-10">
+                        <div class="text-cyan-300 font-bold tracking-widest uppercase">⚡ AUSRÜSTUNGS-LOADOUTS</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            ${[1, 2].map(num => {
+                                const entry = loadouts[num];
+                                const hasSaved = Boolean(entry && entry.slots);
+                                const summary = window.EquipLoadouts.getSummary(num, p);
+                                return `<div class="border border-green-900 bg-black/50 p-2 flex flex-col gap-1">
+                                    <div class="flex justify-between items-center gap-1">
+                                        <span class="font-bold text-[#39ff14]">${entry.name}</span>
+                                        <span class="text-[10px] text-green-500 font-mono truncate max-w-[140px]" title="${summary}">${summary}</span>
+                                    </div>
+                                    <div class="flex gap-1.5">
+                                        <button type="button" onclick="window.EquipLoadouts.save(${num}); if(UI.renderCharacterTab) UI.renderCharacterTab('stats');" class="action-button flex-1 text-[10px] py-0.5 border-green-700 text-green-300">SPEICHERN</button>
+                                        <button type="button" onclick="window.EquipLoadouts.apply(${num});" ${hasSaved ? '' : 'disabled'} class="action-button flex-1 text-[10px] py-0.5 ${hasSaved ? 'border-cyan-500 text-cyan-300 font-bold' : 'border-green-900 text-green-800 opacity-50 cursor-not-allowed'}">LADEN</button>
+                                    </div>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    </div>`;
+                })()}
+                ${(() => {
                     const sets = (window.ArmorSets && typeof window.ArmorSets.getActiveSets === 'function') ? window.ArmorSets.getActiveSets(p) : [];
                     const comp = (window.CompanionSystem && typeof window.CompanionSystem.getActive === 'function') ? window.CompanionSystem.getActive(p) : null;
                     const weather = (window.WorldWeather && typeof window.WorldWeather.getStatus === 'function') ? window.WorldWeather.getStatus(p) : null;
@@ -384,6 +408,18 @@ Object.assign(UI, {
                         <div class="text-yellow-400 font-bold tracking-widest uppercase mb-1.5">★ ÖDLAND-ABZEICHEN (${badges.filter(b => b.ok).length}/${badges.length})</div>
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                             ${badges.map(b => `<div title="${b.hint}" class="px-2 py-1 border ${b.ok ? 'border-[#39ff14] text-[#39ff14] bg-green-950/40 font-bold' : 'border-green-900/40 text-green-800 opacity-55'} truncate text-[11px]">${b.ok ? '✔' : '○'} ${b.label}</div>`).join('')}
+                        </div>
+                    </div>`);
+                    const exploredCount = p.explored ? Object.keys(p.explored).length : 0;
+                    const vatsCrits = Number((p.statsLog && p.statsLog.vatsCrits) || 0);
+                    const scrapped = Number((p.statsLog && p.statsLog.scrapped) || 0);
+                    blocks.push(`<div id="char-survival-stats" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs">
+                        <div class="text-green-400 font-bold tracking-widest uppercase mb-1">📊 ÖDLAND-STATISTIK</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
+                            <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">SEKTOREN:</span><span class="text-[#39ff14] font-bold">${exploredCount}/100</span></div>
+                            <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">GEGNER:</span><span class="text-[#39ff14] font-bold">${kills}</span></div>
+                            <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">KRITS:</span><span class="text-yellow-300 font-bold">${vatsCrits}</span></div>
+                            <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">ZERLEGT:</span><span class="text-cyan-300 font-bold">${scrapped}</span></div>
                         </div>
                     </div>`);
                     return blocks.join('');
@@ -883,6 +919,21 @@ Object.assign(UI, {
                 btns.push(`<button type="button" data-tactical-item="${t.id}" ${disabled} onclick="Combat.useCombatItem('${t.id}')" class="px-2 py-1 text-xs font-bold border ${t.cls} bg-black/80 hover:bg-green-950/70 transition-colors shrink-0">${t.icon} ${t.label} (${count})</button>`);
             }
             tacBar.innerHTML = btns.join('');
+        }
+        const stanceBar = document.getElementById('combat-companion-stance');
+        if (stanceBar && window.CompanionSystem && typeof window.CompanionSystem.getActive === 'function') {
+            const activeComp = window.CompanionSystem.getActive(Game.state);
+            if (activeComp && window.CompanionSystem.STANCES) {
+                const curStance = window.CompanionSystem.getStance(Game.state);
+                const disabled = (typeof Combat !== 'undefined' && (Combat.ended || Combat.turn !== 'player')) ? 'disabled' : '';
+                const stanceBtns = Object.values(window.CompanionSystem.STANCES).map(st => {
+                    const on = curStance === st.id;
+                    return `<button type="button" ${disabled} onclick="window.CompanionSystem.setStance('${st.id}'); if(typeof Combat!=='undefined') Combat.render();" title="${st.desc}" class="px-2 py-0.5 text-[11px] font-mono border ${on ? 'border-cyan-400 bg-cyan-950/50 text-cyan-300 font-bold' : 'border-green-900 bg-black/75 text-green-500 hover:border-green-600'}">${st.icon} ${st.label}</button>`;
+                }).join('');
+                stanceBar.innerHTML = `<span class="text-[11px] font-mono text-green-400">${activeComp.icon} ${activeComp.name.split(' ')[0]}:</span>${stanceBtns}`;
+            } else {
+                stanceBar.innerHTML = '';
+            }
         }
     },
 

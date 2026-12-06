@@ -830,14 +830,14 @@ test('14. Benannte Unikate (Named Uniques): Drops, Bilder, V.A.T.S.-Boni, Stats 
   Combat.bodyParts = [{ key: 'torso', name: 'TORSO', hitMod: 2.0, dmgMod: 1.0, armor: 0 }];
   Combat.turn = 'player';
   Combat.ended = false;
-  const origRandom = Math.random;
+  const origRandom = window.Math.random;
   const origEnemyTurn = Combat.enemyTurn;
-  Math.random = () => 0.01; // garantierter Treffer, kein Krit-Problem
+  window.Math.random = () => 0.01; // garantierter Treffer, kein Krit-Problem
   Combat.enemyTurn = () => {};
   try {
     Combat.playerAttack(0);
   } finally {
-    Math.random = origRandom;
+    window.Math.random = origRandom;
     Combat.enemyTurn = origEnemyTurn;
   }
   assert.ok(Game.state.hp > 60, 'Stahlbrecher heilt Spieler beim Treffer (effectHeal)');
@@ -984,6 +984,103 @@ test('16. Werkbank-Modding-Tutorial, aktualisierte Städte-Wiki & Apex-Bestiariu
   assert.match(wikiContent.textContent, /Matriarchin der Todeskrallen/);
   assert.match(wikiContent.textContent, /Supermutanten-Behemoth/);
   assert.match(wikiContent.textContent, /Wachbot-Koloss OMEGA/);
+});
+
+test('17. Welle 1 (v14.0.66): Loadouts, Legendär-Recycling, Begleiter-Haltungen, Tages-Herausforderung, neue Sets & Statistiken', () => {
+  const { window, Game, UI } = setupGame({
+    lvl: 6,
+    caps: 100,
+    kills: 12,
+    explored: { '4,4': true, '4,5': true },
+    statsLog: { vatsCrits: 4, scrapped: 2 },
+    equip: {
+      weapon: { id: 'laser_rifle', name: 'Lasergewehr', type: 'weapon', count: 1, mods: { optic: 'mod_scope' } },
+      body: { id: 'combat_armor', name: 'Kampfrüstung', type: 'body', count: 1, def: 12 },
+      head: { id: 'helmet_combat', name: 'Kampfhelm', type: 'head', count: 1, def: 5 }
+    },
+    inventory: [
+      { id: 'pipe_pistol', name: 'Rohrpistole', count: 1 },
+      { id: 'hazmat_suit', name: 'Strahlenschutzanzug', count: 1 },
+      { id: 'gas_mask', name: 'Gasmaske', count: 1 },
+      {
+        id: 'hunting_rifle',
+        name: 'Brutale Jagdgewehr ★',
+        isLegendary: true,
+        mods: { optic: 'mod_scope' },
+        count: 1
+      }
+    ],
+    companions: { unlocked: ['rex'], active: 'rex', xp: { rex: 25 }, stance: 'offensive' }
+  });
+
+  // 1. Ausrüstungs-Loadouts speichern & wechseln
+  assert.equal(window.EquipLoadouts.save(1), true);
+  const pipeIdx = Game.state.inventory.findIndex(i => i.id === 'pipe_pistol');
+  Game.useItem(pipeIdx);
+  const hazIdx = Game.state.inventory.findIndex(i => i.id === 'hazmat_suit');
+  Game.useItem(hazIdx);
+  const maskIdx = Game.state.inventory.findIndex(i => i.id === 'gas_mask');
+  Game.useItem(maskIdx);
+  assert.equal(Game.state.equip.weapon.id, 'pipe_pistol');
+  assert.equal(Game.state.equip.body.id, 'hazmat_suit');
+  assert.equal(window.EquipLoadouts.save(2), true);
+
+  // Neues Rüstungs-Set „Strahlenläufer-Set“ aktiv
+  const hazSet = window.ArmorSets.getActiveSets(Game.state).find(s => s.id === 'hazmat');
+  assert.ok(hazSet, 'Strahlenläufer-Set (hazmat_suit + gas_mask) muss aktiv sein');
+  assert.equal(window.ArmorSets.getTotalBonus('RAD_RESIST', Game.state), 25);
+
+  // Zurück zu Loadout 1 wechseln
+  assert.equal(window.EquipLoadouts.apply(1), true);
+  assert.equal(Game.state.equip.weapon.id, 'laser_rifle');
+  assert.equal(Game.state.equip.body.id, 'combat_armor');
+
+  // 2. Legendär-Recycling + Mod-Rettung an der Werkbank
+  Game.state.view = 'crafting';
+  const legIdx = Game.state.inventory.findIndex(i => i.isLegendary && i.id === 'hunting_rifle');
+  assert.ok(legIdx >= 0);
+  Game.scrapItem(legIdx);
+  assert.ok(Game.state.inventory.some(i => i.id === 'legendary_part'), 'Legendäres Zerlegen liefert legendary_part');
+  assert.ok(Game.state.inventory.some(i => i.id === 'mod_scope'), 'Legendäres Zerlegen rettet verbaute Mods');
+  assert.equal(Game.state.statsLog.scrapped, 3);
+
+  // 3. Begleiter-Kampfhaltungen & Kampf-UI
+  window.CompanionSystem.setStance('scout');
+  assert.equal(window.CompanionSystem.getHitBonus(Game.state), 2 + 6);
+  assert.equal(window.CompanionSystem.getCritBonus(Game.state), 4);
+  window.CompanionSystem.setStance('defensive');
+  assert.equal(window.CompanionSystem.getDefenseReduction(Game.state), 0.18);
+
+  UI.renderCompanions();
+  assert.match(window.document.getElementById('companion-active-banner').textContent, /KAMPFHALTUNG/);
+
+  window.document.getElementById('view-container').innerHTML = readFileSync(join(ROOT, 'templates', 'combat.html'), 'utf8');
+  window.Combat.start({ id: 'raider', name: 'Raider', hp: 30, maxHp: 30, dmg: 6, xp: 10, loot: 5 });
+  UI.renderCombat();
+  assert.ok(window.document.getElementById('combat-companion-stance')?.textContent.includes('DEFENSIV'), 'Kampf-HUD zeigt Haltungs-Umschalter');
+  window.Combat.ended = true;
+
+  // 4. Tages-Herausforderung am Schwarzen Brett
+  const dc = window.BountyBoard.getDailyChallenge(Game.state);
+  assert.ok(dc && dc.max > 0);
+  window.BountyBoard.onDailyProgress(dc.kind, dc.max);
+  assert.equal(window.BountyBoard.countClaimable(Game.state), 1);
+  const capsBefore = Game.state.caps;
+  const partsBefore = Game.state.inventory.filter(i => i.id === 'legendary_part').reduce((s, i) => s + i.count, 0);
+  assert.equal(window.BountyBoard.claimDailyChallenge(), true);
+  assert.equal(Game.state.caps, capsBefore + dc.reward.caps);
+  const partsAfter = Game.state.inventory.filter(i => i.id === 'legendary_part').reduce((s, i) => s + i.count, 0);
+  assert.equal(partsAfter, partsBefore + 1);
+  UI.renderBountyBoard();
+  assert.ok(window.document.getElementById('daily-challenge-card'), 'Tages-Herausforderung wird am Schwarzen Brett gerendert');
+
+  // 5. Status-Ansicht zeigt Loadouts & Überlebens-Statistiken
+  UI.renderCharacterVisuals(window.document.getElementById('view-container'));
+  assert.ok(window.document.getElementById('char-loadouts'), 'Loadout-Leiste in renderCharacterVisuals sichtbar');
+  const statsEl = window.document.getElementById('char-survival-stats');
+  assert.ok(statsEl, 'Überlebens-Statistik in renderCharacterVisuals sichtbar');
+  assert.match(statsEl.textContent, /2\/100/);
+  assert.match(statsEl.textContent, /KRITS:\s*4/);
 });
 
 

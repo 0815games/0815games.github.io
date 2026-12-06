@@ -32,6 +32,18 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.66',
+    datum: '2026-12-06',
+    title: 'Welle 1: Ausrüstungs-Loadouts, Legendär-Recycling, Begleiter-Kampfhaltungen & Tages-Herausforderung',
+    punkte: [
+      'Ausrüstungs-Loadouts (`EquipLoadouts` im Status-Tab): Zwei eigene Ausrüstungs-Profile (`⚔️ KAMPF` & `☢️ ÖDLAND`) speichern alle 7 Slots (Waffe, Kopf, Körper, Arme, Beine, Füße, Rucksack) und wechseln per Klick zwischen Kampf- und Strahlungs-/Späh-Ausrüstung.',
+      'Legendär-Recycling & Mod-Rettung (`Game.scrapItem` & Tab `ZERLEGEN`): Wer überflüssige legendäre Waffen oder Rüstungen an der Werkbank zerlegt, erhält garantiert `1× Legendäres Modul` zurück; verbaute Waffen- und Rüstungs-Mods werden beim Zerlegen automatisch gerettet und durch eine Vorab-Platzprüfung geschützt.',
+      'Begleiter-Kampfhaltungen (`CompanionSystem.STANCES`): Im Begleiter-Treff und direkt im V.A.T.S.-Kampf lassen sich `⚔️ OFFENSIV` (+40 % Begleiter-Schaden), `🛡️ DEFENSIV` (fängt 12–18 % Feindschaden ab) und `🎯 SPÄHER` (+6 % V.A.T.S.-Treffer & +4 % Krit) umschalten.',
+      'Tages-Herausforderung am Schwarzen Brett (`BountyBoard.getDailyChallenge`): Neben den 3 Standard-Kopfgeldern wartet täglich eine Bonus-Aufgabe (Gegnerjagd, V.A.T.S.-Kopftreffer oder Boss-Jagd) mit Kronkorken, XP, +20 Stadtruf und `1× Legendäres Modul`.',
+      'Zwei neue Rüstungs-Sets (*Strahlenläufer-Set* & *Ödland-Streuner-Set*, damit 7 Sets insgesamt), kompakte Ödland-Statistik (`#char-survival-stats`) im Status-Tab, Werkbank-Audio (`PipAudio.play(\'craft\')`) und `docs/UPDATE-PLAN.md` angelegt.'
+    ]
+  },
+  {
     version: '14.0.65',
     datum: '2026-12-06',
     title: 'Werkbank-Modding-Tutorial, Bestandsaufnahme & Abgleich von Handbüchern, Städten, Wiki & Tutorial',

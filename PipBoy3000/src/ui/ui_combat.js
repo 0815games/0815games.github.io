@@ -182,6 +182,21 @@ Object.assign(UI, {
         logArea.className = "h-20 p-2 font-mono text-xs overflow-hidden flex flex-col justify-end text-green-400 leading-tight opacity-80 border-b border-green-900";
         footerArea.appendChild(logArea);
 
+        // Begleiter-Kampfhaltung (wenn aktiver Begleiter vorhanden)
+        const activeComp = (window.CompanionSystem && typeof window.CompanionSystem.getActive === 'function') ? window.CompanionSystem.getActive(Game.state) : null;
+        if (activeComp && Combat.turn === 'player' && !Combat.ended) {
+            const curStance = window.CompanionSystem.getStance(Game.state);
+            const stanceBar = document.createElement('div');
+            stanceBar.id = 'combat-companion-stance';
+            stanceBar.className = "flex items-center justify-between gap-2 px-3 py-1.5 border-b border-green-900/70 bg-[#020b02] text-[11px] font-mono";
+            const stanceBtns = Object.values(window.CompanionSystem.STANCES).map(st => {
+                const on = curStance === st.id;
+                return `<button type="button" onclick="window.CompanionSystem.setStance('${st.id}'); Combat.render();" title="${st.desc}" class="px-2 py-0.5 border ${on ? 'border-cyan-400 bg-cyan-950/50 text-cyan-300 font-bold' : 'border-green-900 text-green-500 hover:border-green-600'}">${st.icon} ${st.label}</button>`;
+            }).join('');
+            stanceBar.innerHTML = `<span class="text-green-400 truncate">${activeComp.icon} ${activeComp.name.split(' ')[0]}:</span><div class="flex gap-1.5 shrink-0">${stanceBtns}</div>`;
+            footerArea.appendChild(stanceBar);
+        }
+
         // Action Buttons
         const btnRow = document.createElement('div');
         btnRow.className = "flex p-3 gap-3";
