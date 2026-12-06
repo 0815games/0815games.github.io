@@ -405,12 +405,59 @@
       minLvl: 5,
       unlockCompanion: "boone",
       reward: { xp: 460, caps: 260, items: [{ id: "ammo_308", c: 15 }] }
+    },
+    // GEISTERSTADT (Mutanten, Relais & Boss)
+    {
+      id: "q_ghost_ghouls",
+      title: "Schatten im Nebel",
+      desc: "Leuchtende Nebel-Ghule streifen durch die Ruinen der Geisterstadt (G). Besiege 4 Ghule.",
+      type: "kill",
+      target: "ghoul",
+      navTarget: "ghostTown",
+      amount: 4,
+      minLvl: 5,
+      reward: { xp: 450, caps: 240, items: [{ id: "radaway", c: 2 }] }
+    },
+    {
+      id: "q_ghost_mutants",
+      title: "Mutanten der Ruinen",
+      desc: "Verstrahlte Geister-Zentauren bewachen die Kreuzungen der Geisterstadt. Besiege 3 Zentauren.",
+      type: "kill",
+      target: "centaur",
+      navTarget: "ghostTown",
+      preReq: "q_ghost_ghouls",
+      amount: 3,
+      minLvl: 6,
+      reward: { xp: 620, caps: 350, items: [{ id: "super_stimpack", c: 1 }, { id: "nuclear_mat", c: 2 }] }
+    },
+    {
+      id: "q_ghost_beacon",
+      title: "Relais im Sperrgebiet",
+      desc: "Betritt das Zentrum der Geisterstadt (G) und hacke das Stimmen-Terminal, um die alten Notsignale zu entschlüsseln.",
+      type: "ghost_action",
+      target: "terminal",
+      navTarget: "ghostTown",
+      amount: 1,
+      minLvl: 5,
+      reward: { xp: 480, caps: 260, items: [{ id: "stealth_boy", c: 1 }, { id: "circuit", c: 2 }] }
+    },
+    {
+      id: "q_ghost_overseer",
+      title: "Der Leuchtende Aufseher",
+      desc: "Stelle dich am Reaktor-Herz der Geisterstadt (G) dem Leuchtenden Aufseher und versiegele den verstrahlten Kern.",
+      type: "ghost_action",
+      target: "boss",
+      navTarget: "ghostTown",
+      preReq: "q_ghost_beacon",
+      amount: 1,
+      minLvl: 6,
+      reward: { xp: 900, caps: 500, items: [{ id: "fusion_core", c: 1 }, { id: "legendary_part", c: 1 }] }
     }
   ];
   window.GameData.locations = [
     { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose, strahlungsfreie Heilung." },
     { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, Doc's Klinik, Glücksspiel und die Werkbank (Herstellen, Modden, Zerlegen)." },
-    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene Ruinenstadt voller Halluzinationen, seltener Funde und unheimlicher Signale." },
+    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene, schwer verstrahlte Ruinenstadt voller Leuchtender Nebel-Ghule, Mutanten, verschlossener Schließfächer, Stimmen-Terminal und dem Leuchtenden Aufseher." },
     { name: "Fahrende Karawanen (N)", coord: "[STRASSEN]", desc: "Wandernde Händler entlang von Handelsstraßen: verkaufen seltene Waffen-Mods, zahlen +40 % mehr für Schrott und bieten Feldjustierung, Truhen-Kurier und Späher-Karten." },
     { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte, verstrahlte Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit 3 Ebenen, Minispiel-Truhen und benannten Ebene-3-Endbossen." },
     { name: "Brunnen & Pfützen (b/p)", coord: "[ÖDLAND]", desc: "Gelegentliche Wasserquellen am Kartenrand: freiwilliges Trinken heilt bis zu 20 TP, verursacht aber Strahlung (Brunnen 5 RAD, Pfütze 10 RAD)." },

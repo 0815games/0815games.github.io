@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {webcrypto} from 'node:crypto';
+import {JSDOM} from 'jsdom';
 import {loadBundle} from './helpers/load-bundle.mjs';
 import {createFirebaseCoopClient} from '../src/multiplayer/firebase-coop-client.mjs';
 
@@ -682,6 +683,67 @@ test('12. Gebietsabhängiges Gegner-Scaling, Gefahrenanzeige & ausführliches St
     assert.ok(txt.includes('VERFÜGBARE ORTE & AKTIVITÄTEN'), `${cid} erklärt alle Aktivitäten`);
   }
 });
+
+test('13. Header Vorschlag A (XP oben, Full-Bleed TP/RAD) & Geisterstadt mit Mutanten, Boss & Missionen', () => {
+  const { window, Game, UI } = setupGame({ lvl: 6, hp: 90, maxHp: 120, rads: 20, caps: 150 });
+  const { WorldGen, Combat } = window;
+  Game.renderStaticMap = () => {};
+  WorldGen.setSeed(246810);
+
+  // Header Vorschlag A: XP-Balken liegt in index.html vor .hud-leiste, TP-Balken im Vollbild-Hintergrund
+  const indexHtml = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  const indexDom = new JSDOM(indexHtml);
+  const header = indexDom.window.document.getElementById('game-header');
+  assert.ok(header, 'Header vorhanden');
+  const firstChild = header.firstElementChild;
+  assert.ok(firstChild && firstChild.classList.contains('hud-xp'), 'XP-Balken steht ganz oben im Header');
+  assert.ok(header.querySelector('.hud-tp-bg #bar-hp'), 'Vollflächiger TP-Balken im Header-Hintergrund');
+  assert.ok(header.querySelector('.hud-tp-bg .hud-tp-segments'), 'Segment-Overlay vorhanden');
+
+  // Geisterstadt-Karte besitzt Truhen (X), Strahlungs-Hotspots (r) & Zentrum (G)
+  const ghostLoc = WorldGen.locations.ghostTown;
+  const gMap = Array.from({ length: 50 }, () => Array(50).fill('.'));
+  WorldGen.placeGhostTown(gMap, 50, 50);
+  assert.equal(gMap[21][25], 'G');
+  const flat = gMap.flat();
+  assert.ok(flat.filter(c => c === 'X').length >= 4, 'Geisterstadt enthält mindestens 4 Ruinen-Truhen');
+  assert.ok(flat.filter(c => c === 'r').length >= 4, 'Geisterstadt enthält Strahlungs-Hotspots');
+
+  // Geisterstadt-Betreten öffnet Hub mit Aktivitäten & Missionen
+  Game.enterGhostCity();
+  assert.equal(Game.state.view, 'ghost_city');
+  UI.renderGhostCity();
+  const vc = window.document.getElementById('view-container');
+  assert.ok(vc.textContent.includes('NEBEL-PATROUILLE JAGEN'));
+  assert.ok(vc.textContent.includes('LEUCHTENDES REAKTOR-HERZ'));
+  assert.ok(vc.textContent.includes('STIMMEN-TERMINAL HACKEN'));
+  assert.ok(window.document.getElementById('ghost-briefing-panel'));
+
+  // Geisterstadt-Gegner im Sektor spawnen Mutanten-Varianten mit gültiger Basis-ID
+  Game.state.sector = { x: ghostLoc.x, y: ghostLoc.y };
+  Game.state.zone = `Geisterstadt (${ghostLoc.x},${ghostLoc.y})`;
+  Game.state.dungeon = { active: false, level: 0 };
+  Game.startCombat();
+  assert.ok(Game.state.enemy && Game.state.enemy.isGhostMutant, 'Geisterstadt-Begegnung erzeugt Geisterstadt-Mutanten');
+  assert.ok(Game.monsters[Game.state.enemy.id], 'Basis-Monster-ID für V.A.T.S. & Artwork gültig');
+  Game.state.inCombat = false;
+  Game.state.enemy = null;
+
+  // Geisterstadt-Patrouille & Boss inkl. Questfortschritt
+  Game.startGhostCityPatrol();
+  assert.ok(Game.state.enemy && Game.state.enemy.isGhostMutant);
+  Game.state.inCombat = false;
+  Game.state.enemy = null;
+
+  Game.state.activeQuests.push({ id: 'q_ghost_overseer', type: 'ghost_action', target: 'boss', progress: 0, amount: 1 });
+  Game.startGhostCityBoss();
+  assert.ok(Game.state.enemy && Game.state.enemy.isGhostBoss && Game.state.enemy.name.includes('Leuchtende Aufseher'));
+  Game.state.enemy.hp = 0;
+  Combat.win();
+  assert.equal(Game.state._ghostBossLvl, 6);
+  assert.ok(Game.state.completedQuests.includes('q_ghost_overseer') || (Game.state.activeQuests.find(q => q.id === 'q_ghost_overseer')?.progress || 0) >= 1);
+});
+
 
 
 

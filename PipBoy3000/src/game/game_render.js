@@ -670,20 +670,49 @@ Object.assign(Game, {
         const py = this.state.player.y * ts;
         const isGreen = biome === 'forest' || biome === 'jungle' || (this.state.zone && this.state.zone.includes('Arroyo'));
         const isCitadel = this.state.zone && this.state.zone.includes('Zitadelle');
-        const col = isGreen ? 'rgba(57, 255, 20,' : (isCitadel ? 'rgba(250, 204, 21,' : 'rgba(214, 211, 209,');
+        const isGhost = this.state.zone && this.state.zone.includes('Geisterstadt');
+        const col = isGhost ? 'rgba(192, 132, 252,' : (isGreen ? 'rgba(57, 255, 20,' : (isCitadel ? 'rgba(250, 204, 21,' : 'rgba(214, 211, 209,'));
 
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < (isGhost ? 14 : 10); i++) {
             const ang = (time / (2200 + i * 240)) + i * 1.37;
             const rad = ts * (2.5 + (i % 4) * 1.8);
             const fx = px + Math.cos(ang) * rad + Math.sin(time / 900 + i) * 10;
             const fy = py + Math.sin(ang * 0.85) * rad + Math.cos(time / 1100 + i) * 8;
-            const alpha = isGreen || isCitadel
-                ? (0.25 + Math.abs(Math.sin(time / 450 + i)) * 0.45)
+            const alpha = isGreen || isCitadel || isGhost
+                ? (0.28 + Math.abs(Math.sin(time / 450 + i)) * 0.48)
                 : 0.16;
             ctx.fillStyle = `${col} ${alpha.toFixed(2)})`;
             ctx.beginPath();
-            ctx.arc(fx, fy, isGreen ? 1.8 : 1.3, 0, Math.PI * 2);
+            ctx.arc(fx, fy, (isGreen || isGhost) ? 2.1 : 1.3, 0, Math.PI * 2);
             ctx.fill();
+        }
+
+        if (isGhost) {
+            const patrols = [
+                { cx: 16, cy: 25, dx: 5, dy: 0, speed: 1600 },
+                { cx: 34, cy: 25, dx: 5, dy: 0, speed: 1900 },
+                { cx: 25, cy: 15, dx: 0, dy: 4, speed: 1750 },
+                { cx: 25, cy: 34, dx: 0, dy: 5, speed: 2100 }
+            ];
+            ctx.save();
+            patrols.forEach((pt, idx) => {
+                const wave = Math.sin((time || 0) / pt.speed + idx * 1.4);
+                const mx = (pt.cx + wave * pt.dx) * ts + ts / 2;
+                const my = (pt.cy + wave * pt.dy) * ts + ts / 2;
+                const glow = 0.55 + Math.abs(Math.sin((time || 0) / 360 + idx)) * 0.35;
+                ctx.fillStyle = `rgba(168, 85, 247, ${(glow * 0.35).toFixed(2)})`;
+                ctx.beginPath();
+                ctx.arc(mx, my, 10, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#c084fc';
+                ctx.strokeStyle = '#39ff14';
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.arc(mx, my, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            });
+            ctx.restore();
         }
     },
 

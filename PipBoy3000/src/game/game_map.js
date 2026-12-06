@@ -268,12 +268,8 @@ Object.assign(Game, {
         if(t==='O') { this.enterCity('new_arroyo'); return; }
         if(t==='Z') { this.enterCity('steel_citadel'); return; }
         if(t==='G') {
-            if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', 'ghostTown', 1);
-            if(typeof UI !== 'undefined' && UI.log && !this._ghostLogged) {
-                this._ghostLogged = true;
-                UI.log("Geisterstadt erreicht... Das Funksignal bricht im Nebel ab.", "text-purple-400 font-bold");
-                if(typeof UI.showGhostTownBanner === 'function') UI.showGhostTownBanner();
-            }
+            this.enterGhostCity();
+            return;
         }
         if(t==='S'||t==='H'||t==='A'||t==='R'||t==='K') { this.tryEnterDungeon(t==='S'?'market':(t==='H'?'cave':(t==='A'?'military':(t==='R'?'raider':'tower')))); return; }
         if(t==='N') {
@@ -442,6 +438,106 @@ Object.assign(Game, {
             this.state.view = 'city';
             this.saveGame();
             if(typeof UI !== 'undefined') UI.switchView('city').then(() => { if(UI.renderCity) UI.renderCity(cid); });
+        }
+    },
+
+    enterGhostCity: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state) return;
+        this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
+        if (typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', 'ghostTown', 1);
+        if (typeof UI !== 'undefined' && UI.log && !this._ghostLogged) {
+            this._ghostLogged = true;
+            UI.log("Geisterstadt erreicht... Radioaktiver Nebel & Mutanten durchstreifen die Ruinen.", "text-purple-400 font-bold");
+        }
+        this.state.view = 'ghost_city';
+        this.saveGame();
+        if (typeof UI !== 'undefined' && typeof UI.switchView === 'function') {
+            UI.switchView('ghost_city');
+        }
+    },
+
+    leaveGhostCity: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state) return;
+        this.state.view = 'map';
+        if (this.state.savedPosition) {
+            this.state.player.x = this.state.savedPosition.x;
+            this.state.player.y = this.state.savedPosition.y;
+            this.state.savedPosition = null;
+        }
+        this.saveGame();
+        if (typeof UI !== 'undefined' && typeof UI.switchView === 'function') {
+            UI.switchView('map');
+        }
+    },
+
+    runGhostCityTerminal: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state) return;
+        if (this.state._ghostTerminalLvl === this.state.lvl) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log('Das Relais-Terminal wurde für diese Stufe bereits entschlüsselt.', 'text-purple-300');
+            return;
+        }
+        const onWin = () => {
+            this.state._ghostTerminalLvl = this.state.lvl;
+            this.state.caps = (this.state.caps || 0) + 95;
+            if (typeof this.gainExp === 'function') this.gainExp(120);
+            if (typeof this.safeGiveItem === 'function') {
+                this.safeGiveItem('circuit', 2);
+                if (!this.state._ghostTerminalFirst) {
+                    this.state._ghostTerminalFirst = true;
+                    this.safeGiveItem('stealth_boy', 1);
+                }
+            }
+            if (typeof this.updateQuestProgress === 'function') this.updateQuestProgress('ghost_action', 'terminal', 1);
+            this.saveGame();
+            if (typeof UI !== 'undefined') {
+                if (UI.log) UI.log('💻 Stimmen-Terminal gehackt! +95 KK, +120 XP, +2× Schaltkreis!', 'text-purple-300 font-bold');
+                if (typeof UI.switchView === 'function') UI.switchView('ghost_city');
+            }
+        };
+        const onFail = () => {
+            if (typeof UI !== 'undefined') {
+                if (UI.log) UI.log('⚡ Terminal-Sperre ausgelöst! Versuche es erneut.', 'text-red-400');
+                if (typeof UI.switchView === 'function') UI.switchView('ghost_city');
+            }
+        };
+        if (typeof UI !== 'undefined' && typeof UI.startMinigame === 'function') {
+            UI.startMinigame('hacking', onWin, onFail, 5);
+        } else {
+            onWin();
+        }
+    },
+
+    lootGhostCityLocker: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state) return;
+        if (this.state._ghostLockerLvl === this.state.lvl) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log('Die Schließfächer in diesem Block wurden für diese Stufe bereits geplündert.', 'text-purple-300');
+            return;
+        }
+        const onWin = () => {
+            this.state._ghostLockerLvl = this.state.lvl;
+            this.state.caps = (this.state.caps || 0) + 60;
+            if (typeof this.gainExp === 'function') this.gainExp(80);
+            if (typeof this.safeGiveItem === 'function') {
+                this.safeGiveItem('radaway', 1);
+                this.safeGiveItem('nuclear_mat', 1);
+                this.safeGiveItem('ammo_10mm', 12);
+            }
+            this.saveGame();
+            if (typeof UI !== 'undefined') {
+                if (UI.log) UI.log('🔓 Geisterstadt-Schließfach geknackt! +60 KK, +1× RadAway, +1× Nukleares Material, +12× 10mm!', 'text-[#39ff14] font-bold');
+                if (typeof UI.switchView === 'function') UI.switchView('ghost_city');
+            }
+        };
+        const onFail = () => {
+            if (typeof UI !== 'undefined') {
+                if (UI.log) UI.log('Dietrich abgebrochen! Versuche es erneut.', 'text-yellow-400');
+                if (typeof UI.switchView === 'function') UI.switchView('ghost_city');
+            }
+        };
+        if (typeof UI !== 'undefined' && typeof UI.startMinigame === 'function') {
+            UI.startMinigame('lockpicking', onWin, onFail, 5);
+        } else {
+            onWin();
         }
     },
 

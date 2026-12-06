@@ -405,12 +405,59 @@
       minLvl: 5,
       unlockCompanion: "boone",
       reward: { xp: 460, caps: 260, items: [{ id: "ammo_308", c: 15 }] }
+    },
+    // GEISTERSTADT (Mutanten, Relais & Boss)
+    {
+      id: "q_ghost_ghouls",
+      title: "Schatten im Nebel",
+      desc: "Leuchtende Nebel-Ghule streifen durch die Ruinen der Geisterstadt (G). Besiege 4 Ghule.",
+      type: "kill",
+      target: "ghoul",
+      navTarget: "ghostTown",
+      amount: 4,
+      minLvl: 5,
+      reward: { xp: 450, caps: 240, items: [{ id: "radaway", c: 2 }] }
+    },
+    {
+      id: "q_ghost_mutants",
+      title: "Mutanten der Ruinen",
+      desc: "Verstrahlte Geister-Zentauren bewachen die Kreuzungen der Geisterstadt. Besiege 3 Zentauren.",
+      type: "kill",
+      target: "centaur",
+      navTarget: "ghostTown",
+      preReq: "q_ghost_ghouls",
+      amount: 3,
+      minLvl: 6,
+      reward: { xp: 620, caps: 350, items: [{ id: "super_stimpack", c: 1 }, { id: "nuclear_mat", c: 2 }] }
+    },
+    {
+      id: "q_ghost_beacon",
+      title: "Relais im Sperrgebiet",
+      desc: "Betritt das Zentrum der Geisterstadt (G) und hacke das Stimmen-Terminal, um die alten Notsignale zu entschlüsseln.",
+      type: "ghost_action",
+      target: "terminal",
+      navTarget: "ghostTown",
+      amount: 1,
+      minLvl: 5,
+      reward: { xp: 480, caps: 260, items: [{ id: "stealth_boy", c: 1 }, { id: "circuit", c: 2 }] }
+    },
+    {
+      id: "q_ghost_overseer",
+      title: "Der Leuchtende Aufseher",
+      desc: "Stelle dich am Reaktor-Herz der Geisterstadt (G) dem Leuchtenden Aufseher und versiegele den verstrahlten Kern.",
+      type: "ghost_action",
+      target: "boss",
+      navTarget: "ghostTown",
+      preReq: "q_ghost_beacon",
+      amount: 1,
+      minLvl: 6,
+      reward: { xp: 900, caps: 500, items: [{ id: "fusion_core", c: 1 }, { id: "legendary_part", c: 1 }] }
     }
   ];
   window.GameData.locations = [
     { name: "Vault 101", coord: "[START]", desc: "Dein Startpunkt. Ein sicherer Bunker unter der Erde. Bietet Schutz und kostenlose, strahlungsfreie Heilung." },
     { name: "Rusty Springs", coord: "[KOMPASS]", desc: "Die größte bekannte Siedlung (Position wird pro Welt generiert). Hier findest du Händler, Doc's Klinik, Glücksspiel und die Werkbank (Herstellen, Modden, Zerlegen)." },
-    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene Ruinenstadt voller Halluzinationen, seltener Funde und unheimlicher Signale." },
+    { name: "Geisterstadt", coord: "[KOMPASS]", desc: "Eine verlassene, schwer verstrahlte Ruinenstadt voller Leuchtender Nebel-Ghule, Mutanten, verschlossener Schließfächer, Stimmen-Terminal und dem Leuchtenden Aufseher." },
     { name: "Fahrende Karawanen (N)", coord: "[STRASSEN]", desc: "Wandernde Händler entlang von Handelsstraßen: verkaufen seltene Waffen-Mods, zahlen +40 % mehr für Schrott und bieten Feldjustierung, Truhen-Kurier und Späher-Karten." },
     { name: "Dungeons (S/H/A/R/K)", coord: "[WELT]", desc: "Supermärkte, verstrahlte Höhlen, Militärbunker, Raider-Lager und Funkturm-Labyrinthe mit 3 Ebenen, Minispiel-Truhen und benannten Ebene-3-Endbossen." },
     { name: "Brunnen & Pfützen (b/p)", coord: "[ÖDLAND]", desc: "Gelegentliche Wasserquellen am Kartenrand: freiwilliges Trinken heilt bis zu 20 TP, verursacht aber Strahlung (Brunnen 5 RAD, Pfütze 10 RAD)." },
@@ -28580,12 +28627,8 @@
         return;
       }
       if (t === "G") {
-        if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", "ghostTown", 1);
-        if (typeof UI !== "undefined" && UI.log && !this._ghostLogged) {
-          this._ghostLogged = true;
-          UI.log("Geisterstadt erreicht... Das Funksignal bricht im Nebel ab.", "text-purple-400 font-bold");
-          if (typeof UI.showGhostTownBanner === "function") UI.showGhostTownBanner();
-        }
+        this.enterGhostCity();
+        return;
       }
       if (t === "S" || t === "H" || t === "A" || t === "R" || t === "K") {
         this.tryEnterDungeon(t === "S" ? "market" : t === "H" ? "cave" : t === "A" ? "military" : t === "R" ? "raider" : "tower");
@@ -28864,6 +28907,106 @@
         if (typeof UI !== "undefined") UI.switchView("city").then(() => {
           if (UI.renderCity) UI.renderCity(cid);
         });
+      }
+    },
+    enterGhostCity: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state) return;
+      this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
+      if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", "ghostTown", 1);
+      if (typeof UI !== "undefined" && UI.log && !this._ghostLogged) {
+        this._ghostLogged = true;
+        UI.log("Geisterstadt erreicht... Radioaktiver Nebel & Mutanten durchstreifen die Ruinen.", "text-purple-400 font-bold");
+      }
+      this.state.view = "ghost_city";
+      this.saveGame();
+      if (typeof UI !== "undefined" && typeof UI.switchView === "function") {
+        UI.switchView("ghost_city");
+      }
+    },
+    leaveGhostCity: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state) return;
+      this.state.view = "map";
+      if (this.state.savedPosition) {
+        this.state.player.x = this.state.savedPosition.x;
+        this.state.player.y = this.state.savedPosition.y;
+        this.state.savedPosition = null;
+      }
+      this.saveGame();
+      if (typeof UI !== "undefined" && typeof UI.switchView === "function") {
+        UI.switchView("map");
+      }
+    },
+    runGhostCityTerminal: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state) return;
+      if (this.state._ghostTerminalLvl === this.state.lvl) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Das Relais-Terminal wurde für diese Stufe bereits entschlüsselt.", "text-purple-300");
+        return;
+      }
+      const onWin = () => {
+        this.state._ghostTerminalLvl = this.state.lvl;
+        this.state.caps = (this.state.caps || 0) + 95;
+        if (typeof this.gainExp === "function") this.gainExp(120);
+        if (typeof this.safeGiveItem === "function") {
+          this.safeGiveItem("circuit", 2);
+          if (!this.state._ghostTerminalFirst) {
+            this.state._ghostTerminalFirst = true;
+            this.safeGiveItem("stealth_boy", 1);
+          }
+        }
+        if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("ghost_action", "terminal", 1);
+        this.saveGame();
+        if (typeof UI !== "undefined") {
+          if (UI.log) UI.log("💻 Stimmen-Terminal gehackt! +95 KK, +120 XP, +2× Schaltkreis!", "text-purple-300 font-bold");
+          if (typeof UI.switchView === "function") UI.switchView("ghost_city");
+        }
+      };
+      const onFail = () => {
+        if (typeof UI !== "undefined") {
+          if (UI.log) UI.log("⚡ Terminal-Sperre ausgelöst! Versuche es erneut.", "text-red-400");
+          if (typeof UI.switchView === "function") UI.switchView("ghost_city");
+        }
+      };
+      if (typeof UI !== "undefined" && typeof UI.startMinigame === "function") {
+        UI.startMinigame("hacking", onWin, onFail, 5);
+      } else {
+        onWin();
+      }
+    },
+    lootGhostCityLocker: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state) return;
+      if (this.state._ghostLockerLvl === this.state.lvl) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Die Schließfächer in diesem Block wurden für diese Stufe bereits geplündert.", "text-purple-300");
+        return;
+      }
+      const onWin = () => {
+        this.state._ghostLockerLvl = this.state.lvl;
+        this.state.caps = (this.state.caps || 0) + 60;
+        if (typeof this.gainExp === "function") this.gainExp(80);
+        if (typeof this.safeGiveItem === "function") {
+          this.safeGiveItem("radaway", 1);
+          this.safeGiveItem("nuclear_mat", 1);
+          this.safeGiveItem("ammo_10mm", 12);
+        }
+        this.saveGame();
+        if (typeof UI !== "undefined") {
+          if (UI.log) UI.log("🔓 Geisterstadt-Schließfach geknackt! +60 KK, +1× RadAway, +1× Nukleares Material, +12× 10mm!", "text-[#39ff14] font-bold");
+          if (typeof UI.switchView === "function") UI.switchView("ghost_city");
+        }
+      };
+      const onFail = () => {
+        if (typeof UI !== "undefined") {
+          if (UI.log) UI.log("Dietrich abgebrochen! Versuche es erneut.", "text-yellow-400");
+          if (typeof UI.switchView === "function") UI.switchView("ghost_city");
+        }
+      };
+      if (typeof UI !== "undefined" && typeof UI.startMinigame === "function") {
+        UI.startMinigame("lockpicking", onWin, onFail, 5);
+      } else {
+        onWin();
       }
     },
     talkToWanderer: function(tx, ty) {
@@ -30436,17 +30579,45 @@
       const py = this.state.player.y * ts;
       const isGreen = biome === "forest" || biome === "jungle" || this.state.zone && this.state.zone.includes("Arroyo");
       const isCitadel = this.state.zone && this.state.zone.includes("Zitadelle");
-      const col = isGreen ? "rgba(57, 255, 20," : isCitadel ? "rgba(250, 204, 21," : "rgba(214, 211, 209,";
-      for (let i = 0; i < 10; i++) {
+      const isGhost = this.state.zone && this.state.zone.includes("Geisterstadt");
+      const col = isGhost ? "rgba(192, 132, 252," : isGreen ? "rgba(57, 255, 20," : isCitadel ? "rgba(250, 204, 21," : "rgba(214, 211, 209,";
+      for (let i = 0; i < (isGhost ? 14 : 10); i++) {
         const ang = time / (2200 + i * 240) + i * 1.37;
         const rad = ts * (2.5 + i % 4 * 1.8);
         const fx = px + Math.cos(ang) * rad + Math.sin(time / 900 + i) * 10;
         const fy = py + Math.sin(ang * 0.85) * rad + Math.cos(time / 1100 + i) * 8;
-        const alpha = isGreen || isCitadel ? 0.25 + Math.abs(Math.sin(time / 450 + i)) * 0.45 : 0.16;
+        const alpha = isGreen || isCitadel || isGhost ? 0.28 + Math.abs(Math.sin(time / 450 + i)) * 0.48 : 0.16;
         ctx.fillStyle = `${col} ${alpha.toFixed(2)})`;
         ctx.beginPath();
-        ctx.arc(fx, fy, isGreen ? 1.8 : 1.3, 0, Math.PI * 2);
+        ctx.arc(fx, fy, isGreen || isGhost ? 2.1 : 1.3, 0, Math.PI * 2);
         ctx.fill();
+      }
+      if (isGhost) {
+        const patrols = [
+          { cx: 16, cy: 25, dx: 5, dy: 0, speed: 1600 },
+          { cx: 34, cy: 25, dx: 5, dy: 0, speed: 1900 },
+          { cx: 25, cy: 15, dx: 0, dy: 4, speed: 1750 },
+          { cx: 25, cy: 34, dx: 0, dy: 5, speed: 2100 }
+        ];
+        ctx.save();
+        patrols.forEach((pt, idx) => {
+          const wave = Math.sin((time || 0) / pt.speed + idx * 1.4);
+          const mx = (pt.cx + wave * pt.dx) * ts + ts / 2;
+          const my = (pt.cy + wave * pt.dy) * ts + ts / 2;
+          const glow = 0.55 + Math.abs(Math.sin((time || 0) / 360 + idx)) * 0.35;
+          ctx.fillStyle = `rgba(168, 85, 247, ${(glow * 0.35).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(mx, my, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#c084fc";
+          ctx.strokeStyle = "#39ff14";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(mx, my, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+        ctx.restore();
       }
     },
     draw: function() {
@@ -31523,17 +31694,29 @@
       if (this.rand() < 0.3) map2[y + Math.floor(h / 2)][x + Math.floor(w / 2)] = "X";
     },
     placeGhostTown: function(map2, w, h) {
-      this.clearArea(map2, 25, 25, 18);
-      for (let i = 10; i < 40; i++) {
+      this.clearArea(map2, 25, 25, 19);
+      for (let i = 9; i < 41; i++) {
         map2[25][i] = "=";
         map2[i][25] = "=";
       }
       const blocks = [{ x: 12, y: 12 }, { x: 30, y: 12 }, { x: 12, y: 30 }, { x: 30, y: 30 }];
-      blocks.forEach((b) => {
+      blocks.forEach((b, idx) => {
         this.placeHouseRuin(map2, b.x, b.y);
         if (this.rand() < 0.7) this.placeHouseRuin(map2, b.x + 5, b.y);
         if (this.rand() < 0.7) this.placeHouseRuin(map2, b.x, b.y + 5);
+        const cx = Math.min(w - 2, b.x + 2);
+        const cy = Math.min(h - 2, b.y + 2);
+        map2[cy][cx] = "X";
+        const rx = idx % 2 === 0 ? cx + 4 : cx - 4;
+        const ry = idx < 2 ? cy + 4 : cy - 4;
+        if (rx > 1 && rx < w - 1 && ry > 1 && ry < h - 1 && map2[ry][rx] !== "=") {
+          map2[ry][rx] = "r";
+        }
       });
+      for (let y = 21; y <= 25; y++) map2[y][25] = "=";
+      map2[21][24] = ".";
+      map2[21][26] = ".";
+      map2[20][25] = ".";
       map2[21][25] = "G";
     },
     seededRand: function(seed) {
@@ -34607,8 +34790,8 @@
         pool = [this.monsters.raider, this.monsters.wildDog, this.monsters.superMutant];
         if (lvl >= 6) pool.push(this.monsters.gunner);
       } else if (zone.includes("Geisterstadt")) {
-        pool = [this.monsters.ghoul, this.monsters.nightstalker, this.monsters.centaur, this.monsters.radScorpion];
-        if (lvl >= 8) pool.push(this.monsters.deathclaw);
+        pool = [this.monsters.ghoul, this.monsters.centaur, this.monsters.superMutant, this.monsters.nightstalker, this.monsters.gulper, this.monsters.radScorpion];
+        if (lvl >= 7) pool.push(this.monsters.deathclaw);
       } else if (biome === "city") {
         pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog];
         if (lvl >= 5) pool.push(this.monsters.superMutant, this.monsters.gunner);
@@ -34665,6 +34848,22 @@
       let enemy = { ...template };
       if (enemyId && !enemy.id) enemy.id = enemyId;
       enemy.level = Math.max(sectorDanger.minLvl || 1, Math.min(sectorDanger.maxLvl || 10, template.minLvl || 1));
+      if (dLvl === 0 && zone.includes("Geisterstadt")) {
+        const ghostVariants = {
+          ghoul: "Leuchtender Nebel-Ghul",
+          centaur: "Verstrahlter Geister-Zentaur",
+          superMutant: "Nebel-Supermutant",
+          gulper: "Katakomben-Schlinger",
+          nightstalker: "Phantom-Nachtpirscher",
+          radScorpion: "Leucht-Skorpion",
+          deathclaw: "Geister-Alpha-Todeskralle"
+        };
+        if (ghostVariants[enemy.id]) {
+          enemy.name = ghostVariants[enemy.id];
+          enemy.isGhostMutant = true;
+          enemy.drops = [...enemy.drops || [], { id: "nuclear_mat", c: 0.35 }];
+        }
+      }
       if (dLvl === 0) {
         if (sectorDanger.tier === "SICHER" || sectorDanger.tier === "NIEDRIG") difficultyMult *= 0.88;
         else if (sectorDanger.tier === "EXTREM") difficultyMult *= 1.15;
@@ -34725,6 +34924,60 @@
         UI.log("JACKPOT! Legendäre Waffe + 300 KK!", "text-yellow-400 font-bold animate-pulse");
       }
       this.saveGame();
+    },
+    startGhostCityPatrol: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      const lvl = this.state ? this.state.lvl || 1 : 1;
+      const candidates = [
+        { id: "ghoul", name: "Leuchtender Nebel-Ghul" },
+        { id: "centaur", name: "Verstrahlter Geister-Zentaur" },
+        { id: "superMutant", name: "Nebel-Supermutant" },
+        { id: "nightstalker", name: "Phantom-Nachtpirscher" },
+        { id: "gulper", name: "Katakomben-Schlinger" }
+      ];
+      if (lvl >= 7) candidates.push({ id: "deathclaw", name: "Geister-Alpha-Todeskralle" });
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      const base = this.monsters && this.monsters[pick.id] ? this.monsters[pick.id] : this.monsters.ghoul;
+      const mult = Math.max(1, 1 + (lvl - 5) * 0.08);
+      const enemy = {
+        ...base,
+        id: pick.id,
+        name: pick.name,
+        level: Math.max(6, Math.min(10, lvl)),
+        isGhostMutant: true,
+        hp: Math.floor((base.hp || 80) * mult),
+        dmg: Math.floor((base.dmg || 18) * mult),
+        loot: Math.floor(((base.loot || 15) + 15) * mult),
+        drops: [...base.drops || [], { id: "nuclear_mat", c: 0.45 }, { id: "radaway", c: 0.25 }]
+      };
+      enemy.maxHp = enemy.hp;
+      if (typeof Combat !== "undefined") Combat.start(enemy);
+    },
+    startGhostCityBoss: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (this.state && this.state._ghostBossLvl === this.state.lvl) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Der Leuchtende Aufseher sammelt erst ab der nächsten Stufe neue Energie.", "text-purple-300");
+        return;
+      }
+      const lvl = this.state ? this.state.lvl || 1 : 1;
+      const base = this.monsters && this.monsters.superMutant ? this.monsters.superMutant : this.monsters.ghoul;
+      const scale = Math.max(1, 1 + Math.max(0, lvl - 6) * 0.12);
+      const enemy = {
+        ...base,
+        id: "superMutant",
+        name: "Der Leuchtende Aufseher",
+        level: Math.max(7, lvl + 1),
+        hp: Math.floor(380 * scale),
+        dmg: Math.floor(38 * scale),
+        loot: Math.floor(180 * scale),
+        xp: [320, 460],
+        isBoss: true,
+        isGhostBoss: true,
+        guaranteedDrop: "nuclear_mat",
+        drops: [...base.drops || [], { id: "fusion_core", c: 0.8 }, { id: "nuclear_mat", c: 1 }]
+      };
+      enemy.maxHp = enemy.hp;
+      if (typeof Combat !== "undefined") Combat.start(enemy);
     }
   });
   window.DungeonBosses = {
@@ -35758,12 +36011,24 @@
           window.BountyBoard.onKill(mobId, this.enemy);
         }
         if (this.enemy && this.enemy.isBoss && Game.state) {
-          Game.state.dungeonBossDefeated = true;
-          this.log("☠️ BOSS BESIEGT! Die Tresor-Truhe (X) auf Ebene 3 ist jetzt frei!", "text-yellow-300 font-bold");
-          if (typeof Game.updateQuestProgress === "function") {
-            Game.updateQuestProgress("dungeon_boss", "any", 1);
-            if (this.enemy.bossDungeonType) {
-              Game.updateQuestProgress("dungeon_boss", this.enemy.bossDungeonType, 1);
+          if (this.enemy.isGhostBoss) {
+            Game.state._ghostBossLvl = Game.state.lvl;
+            if (typeof Game.safeGiveItem === "function") {
+              Game.safeGiveItem("nuclear_mat", 2);
+              Game.safeGiveItem("fusion_core", 1);
+            }
+            this.log("☢️ GEISTERSTADT-BOSS BESIEGT! +2× Nukleares Material & +1× Fusionskern!", "text-purple-300 font-bold");
+            if (typeof Game.updateQuestProgress === "function") {
+              Game.updateQuestProgress("ghost_action", "boss", 1);
+            }
+          } else {
+            Game.state.dungeonBossDefeated = true;
+            this.log("☠️ BOSS BESIEGT! Die Tresor-Truhe (X) auf Ebene 3 ist jetzt frei!", "text-yellow-300 font-bold");
+            if (typeof Game.updateQuestProgress === "function") {
+              Game.updateQuestProgress("dungeon_boss", "any", 1);
+              if (this.enemy.bossDungeonType) {
+                Game.updateQuestProgress("dungeon_boss", this.enemy.bossDungeonType, 1);
+              }
             }
           }
         }
@@ -38094,6 +38359,133 @@
       footerBtn.className = "action-button w-full mt-3 shrink-0";
       footerBtn.textContent = "ZURÜCK";
       footerBtn.onclick = () => Game.leaveCity();
+      wrapper.appendChild(footerBtn);
+      view.appendChild(wrapper);
+    },
+    renderGhostCity: function() {
+      const view = document.getElementById("view-container");
+      if (!view || !Game || !Game.state) return;
+      view.innerHTML = "";
+      Game.state.view = "ghost_city";
+      const wrapper = document.createElement("div");
+      wrapper.className = "pip-window relative";
+      const bossDone = Game.state._ghostBossLvl === Game.state.lvl;
+      const termDone = Game.state._ghostTerminalLvl === Game.state.lvl;
+      const lockDone = Game.state._ghostLockerLvl === Game.state.lvl;
+      const ghostQuestIds = ["q_ghost_signal", "q_ghost_ghouls", "q_ghost_mutants", "q_ghost_beacon", "q_ghost_overseer"];
+      const activeQuests = (Game.state.activeQuests || []).filter((q) => ghostQuestIds.includes(q.id));
+      const completedIds = new Set(Game.state.completedQuests || []);
+      const questLines = (Game.questDefs || []).filter((def) => ghostQuestIds.includes(def.id)).map((def) => {
+        const act = activeQuests.find((q) => q.id === def.id);
+        if (completedIds.has(def.id)) return `<li class="text-green-500/80">✔ ${def.title} (Abgeschlossen)</li>`;
+        if (act) return `<li class="text-purple-200 font-bold">▶ ${def.title}: ${act.progress || 0}/${def.amount || 1}</li>`;
+        return `<li class="text-gray-400">○ ${def.title} (Ab Lvl ${def.minLvl || 5})</li>`;
+      }).join("");
+      const header = document.createElement("div");
+      header.className = "pip-header text-left border-purple-500/70";
+      header.innerHTML = `
+            <div class="flex justify-between items-start gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <img src="assets/ghost-town.jpg" alt="Geisterstadt" class="w-16 h-16 object-cover border border-purple-500/70 rounded shrink-0" style="mix-blend-mode: screen;">
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-mono text-purple-300 tracking-widest uppercase">VERSTRAHLTE SPERRZONE // LVL 6–10</div>
+                        <h1 class="pip-title text-purple-300 leading-none">GEISTERSTADT</h1>
+                        <div class="text-green-400/85 text-xs italic mt-1 font-mono">"Grüner Nebel kriecht durch verfallene Banken. Leuchtende Ghule und Mutanten patrouillieren."</div>
+                    </div>
+                </div>
+                <div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0 border-purple-600/70">
+                    <span class="text-[10px] text-purple-300 font-bold tracking-widest">STRAHLUNG</span>
+                    <span class="text-xl text-red-400 font-bold font-vt323 tracking-wider leading-none">${Math.floor(Game.state.rads || 0)} RAD</span>
+                </div>
+            </div>
+            <details id="ghost-briefing-panel" class="mt-2 border border-purple-600/60 bg-[#0d0414] rounded px-3 py-2 text-left" open>
+                <summary class="cursor-pointer select-none flex items-center justify-between text-xs font-mono uppercase tracking-wider text-purple-300 font-bold">
+                    <span>☢ GEISTERSTADT-LAGEBERICHT &amp; MISSIONEN</span>
+                    <span class="text-[10px] text-purple-400">[AUF-/ZUKLAPPEN]</span>
+                </summary>
+                <div class="mt-2 pt-2 border-t border-purple-800/50 text-xs font-mono space-y-1.5 text-green-200/90">
+                    <div><span class="text-yellow-300 font-bold">★ GEFAHREN &amp; MONSTER:</span> Leuchtende Nebel-Ghule, Verstrahlte Geister-Zentauren, Nebel-Supermutanten, Phantom-Nachtpirscher &amp; Katakomben-Schlinger.</div>
+                    <div><span class="text-purple-300 font-bold">★ GEISTERSTADT-MISSIONEN:</span>
+                        <ul class="list-none pl-1 mt-0.5 space-y-0.5">${questLines}</ul>
+                    </div>
+                </div>
+            </details>
+        `;
+      wrapper.appendChild(header);
+      const grid = document.createElement("div");
+      grid.className = "flex-1 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-2 gap-3 content-start pr-1 min-h-0 mt-2";
+      const makeGhostCard = (conf) => {
+        const card = document.createElement("div");
+        card.setAttribute("role", "button");
+        card.tabIndex = 0;
+        card.className = `pip-card cursor-pointer relative overflow-hidden group p-4 flex items-center gap-4 text-left min-h-[104px] border-purple-700/70 hover:border-purple-400 ${conf.full ? "md:col-span-2" : ""}`;
+        card.onclick = conf.onClick;
+        card.onkeydown = (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            conf.onClick();
+          }
+        };
+        card.innerHTML = `
+                <div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>
+                <div class="flex flex-col z-10 relative min-w-0 pr-6">
+                    <span class="text-2xl font-bold text-purple-300 group-hover:text-[#39ff14] tracking-wider font-vt323 uppercase transition-colors">${conf.label}</span>
+                    <span class="text-xs text-green-400/85 font-mono uppercase tracking-widest mt-1">${conf.sub}</span>
+                </div>
+                <div class="absolute right-4 text-2xl text-purple-500 group-hover:text-[#39ff14] group-hover:translate-x-1 transition-all">▶</div>
+            `;
+        return card;
+      };
+      grid.appendChild(makeGhostCard({
+        full: true,
+        icon: "☢️",
+        label: "NEBEL-PATROUILLE JAGEN",
+        sub: "Mutanten & Leuchtende Ghule im Ruinennebel stellen (+Nukleares Material & XP)",
+        onClick: () => {
+          if (Game.startGhostCityPatrol) Game.startGhostCityPatrol();
+        }
+      }));
+      grid.appendChild(makeGhostCard({
+        icon: "👹",
+        label: "LEUCHTENDES REAKTOR-HERZ",
+        sub: bossDone ? "Aufseher für diese Stufe besiegt" : "Bosskampf: Der Leuchtende Aufseher (+180 KK, Fusionskern & +350 XP)",
+        onClick: () => {
+          if (Game.startGhostCityBoss) Game.startGhostCityBoss();
+        }
+      }));
+      grid.appendChild(makeGhostCard({
+        icon: "💻",
+        label: "STIMMEN-TERMINAL HACKEN",
+        sub: termDone ? "Relais für diese Stufe entschlüsselt" : "Hacking-Minispiel: +95 KK, +120 XP, Schaltkreise & Stealth Boy",
+        onClick: () => {
+          if (Game.runGhostCityTerminal) Game.runGhostCityTerminal();
+        }
+      }));
+      grid.appendChild(makeGhostCard({
+        icon: "🔓",
+        label: "VERGESSENE SCHLIESSFÄCHER",
+        sub: lockDone ? "Schließfächer für diese Stufe geplündert" : "Schlossknacken: +60 KK, RadAway, Nukleares Material & Munition",
+        onClick: () => {
+          if (Game.lootGhostCityLocker) Game.lootGhostCityLocker();
+        }
+      }));
+      grid.appendChild(makeGhostCard({
+        icon: "🧪",
+        label: "RAD-NOTVERSORGUNG",
+        sub: "Schnell-Menü öffnen (RadAway / Stimpacks im Inventar nutzen)",
+        onClick: () => {
+          if (UI.switchView) UI.switchView("inventory");
+        }
+      }));
+      wrapper.appendChild(grid);
+      const footerBtn = document.createElement("button");
+      footerBtn.type = "button";
+      footerBtn.className = "action-button w-full mt-3 shrink-0 border-purple-500 text-purple-300";
+      footerBtn.textContent = "RUINENZENTRUM VERLASSEN";
+      footerBtn.onclick = () => {
+        if (Game.leaveGhostCity) Game.leaveGhostCity();
+        else Game.leaveCity();
+      };
       wrapper.appendChild(footerBtn);
       view.appendChild(wrapper);
     },
@@ -40626,6 +41018,14 @@
       if (name5 === "memory") {
         this.renderMemory();
         Game.state.view = name5;
+        return;
+      }
+      if (name5 === "ghost_city") {
+        if (typeof this.renderGhostCity === "function") this.renderGhostCity();
+        Game.state.view = "ghost_city";
+        this.toggleControls(false);
+        this.updateButtonStates(name5);
+        this.update();
         return;
       }
       const path = `templates/${name5}.html?v=${ver}`;

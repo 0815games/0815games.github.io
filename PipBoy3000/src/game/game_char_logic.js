@@ -86,7 +86,7 @@ Object.assign(Game, {
         else if (zone.includes("Militärbunker")) { pool = [this.monsters.superMutant, this.monsters.ghoul, this.monsters.raider, this.monsters.protectron]; if(lvl >= 6) pool.push(this.monsters.gunner, this.monsters.centaur); if(lvl >= 8) pool.push(this.monsters.sentryBot, this.monsters.deathclaw); }
         else if (zone.includes("Funkturm")) { pool = [this.monsters.moleRat, this.monsters.raider, this.monsters.ghoul, this.monsters.protectron]; if(lvl >= 5) pool.push(this.monsters.superMutant, this.monsters.gunner); if(lvl >= 7) pool.push(this.monsters.sentryBot, this.monsters.deathclaw); }
         else if (zone.includes("Raider-Lager")) { pool = [this.monsters.raider, this.monsters.wildDog, this.monsters.superMutant]; if(lvl >= 6) pool.push(this.monsters.gunner); }
-        else if (zone.includes("Geisterstadt")) { pool = [this.monsters.ghoul, this.monsters.nightstalker, this.monsters.centaur, this.monsters.radScorpion]; if(lvl >= 8) pool.push(this.monsters.deathclaw); }
+        else if (zone.includes("Geisterstadt")) { pool = [this.monsters.ghoul, this.monsters.centaur, this.monsters.superMutant, this.monsters.nightstalker, this.monsters.gulper, this.monsters.radScorpion]; if(lvl >= 7) pool.push(this.monsters.deathclaw); }
         else if(biome === 'city') { pool = [this.monsters.raider, this.monsters.ghoul, this.monsters.wildDog]; if(lvl >= 5) pool.push(this.monsters.superMutant, this.monsters.gunner); if(lvl >= 6) pool.push(this.monsters.centaur); if(lvl >= 8) pool.push(this.monsters.deathclaw); } 
         else if(biome === 'desert') { pool = [this.monsters.radScorpion, this.monsters.raider, this.monsters.moleRat, this.monsters.gecko]; if(lvl >= 5) pool.push(this.monsters.cazador); } 
         else if(biome === 'jungle') { pool = [this.monsters.bloatfly, this.monsters.ghoul, this.monsters.wildDog]; if(lvl >= 4) pool.push(this.monsters.radScorpion, this.monsters.mirelurk, this.monsters.cazador); if(lvl >= 6) pool.push(this.monsters.gulper); } 
@@ -137,6 +137,22 @@ Object.assign(Game, {
         let enemy = { ...template }; 
         if (enemyId && !enemy.id) enemy.id = enemyId;
         enemy.level = Math.max(sectorDanger.minLvl || 1, Math.min(sectorDanger.maxLvl || 10, template.minLvl || 1));
+        if (dLvl === 0 && zone.includes("Geisterstadt")) {
+            const ghostVariants = {
+                ghoul: "Leuchtender Nebel-Ghul",
+                centaur: "Verstrahlter Geister-Zentaur",
+                superMutant: "Nebel-Supermutant",
+                gulper: "Katakomben-Schlinger",
+                nightstalker: "Phantom-Nachtpirscher",
+                radScorpion: "Leucht-Skorpion",
+                deathclaw: "Geister-Alpha-Todeskralle"
+            };
+            if (ghostVariants[enemy.id]) {
+                enemy.name = ghostVariants[enemy.id];
+                enemy.isGhostMutant = true;
+                enemy.drops = [...(enemy.drops || []), { id: 'nuclear_mat', c: 0.35 }];
+            }
+        }
         if (dLvl === 0) {
             if (sectorDanger.tier === 'SICHER' || sectorDanger.tier === 'NIEDRIG') difficultyMult *= 0.88;
             else if (sectorDanger.tier === 'EXTREM') difficultyMult *= 1.15;
@@ -198,6 +214,60 @@ Object.assign(Game, {
             UI.log("JACKPOT! Legendäre Waffe + 300 KK!", "text-yellow-400 font-bold animate-pulse");
         }
         this.saveGame();
+    },
+
+    startGhostCityPatrol: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        const lvl = this.state ? (this.state.lvl || 1) : 1;
+        const candidates = [
+            { id: 'ghoul', name: 'Leuchtender Nebel-Ghul' },
+            { id: 'centaur', name: 'Verstrahlter Geister-Zentaur' },
+            { id: 'superMutant', name: 'Nebel-Supermutant' },
+            { id: 'nightstalker', name: 'Phantom-Nachtpirscher' },
+            { id: 'gulper', name: 'Katakomben-Schlinger' }
+        ];
+        if (lvl >= 7) candidates.push({ id: 'deathclaw', name: 'Geister-Alpha-Todeskralle' });
+        const pick = candidates[Math.floor(Math.random() * candidates.length)];
+        const base = (this.monsters && this.monsters[pick.id]) ? this.monsters[pick.id] : this.monsters.ghoul;
+        const mult = Math.max(1, 1 + (lvl - 5) * 0.08);
+        const enemy = {
+            ...base,
+            id: pick.id,
+            name: pick.name,
+            level: Math.max(6, Math.min(10, lvl)),
+            isGhostMutant: true,
+            hp: Math.floor((base.hp || 80) * mult),
+            dmg: Math.floor((base.dmg || 18) * mult),
+            loot: Math.floor(((base.loot || 15) + 15) * mult),
+            drops: [...(base.drops || []), { id: 'nuclear_mat', c: 0.45 }, { id: 'radaway', c: 0.25 }]
+        };
+        enemy.maxHp = enemy.hp;
+        if (typeof Combat !== 'undefined') Combat.start(enemy);
+    },
+
+    startGhostCityBoss: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (this.state && this.state._ghostBossLvl === this.state.lvl) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log('Der Leuchtende Aufseher sammelt erst ab der nächsten Stufe neue Energie.', 'text-purple-300');
+            return;
+        }
+        const lvl = this.state ? (this.state.lvl || 1) : 1;
+        const base = (this.monsters && this.monsters.superMutant) ? this.monsters.superMutant : this.monsters.ghoul;
+        const scale = Math.max(1, 1 + Math.max(0, lvl - 6) * 0.12);
+        const enemy = {
+            ...base,
+            id: 'superMutant',
+            name: 'Der Leuchtende Aufseher',
+            level: Math.max(7, lvl + 1),
+            hp: Math.floor(380 * scale),
+            dmg: Math.floor(38 * scale),
+            loot: Math.floor(180 * scale),
+            xp: [320, 460],
+            isBoss: true,
+            isGhostBoss: true,
+            guaranteedDrop: 'nuclear_mat',
+            drops: [...(base.drops || []), { id: 'fusion_core', c: 0.8 }, { id: 'nuclear_mat', c: 1.0 }]
+        };
+        enemy.maxHp = enemy.hp;
+        if (typeof Combat !== 'undefined') Combat.start(enemy);
     }
 });
 

@@ -718,6 +718,126 @@ Object.assign(UI, {
         view.appendChild(wrapper);
     },
 
+    renderGhostCity: function() {
+        const view = document.getElementById('view-container');
+        if (!view || !Game || !Game.state) return;
+        view.innerHTML = '';
+        Game.state.view = 'ghost_city';
+
+        const wrapper = document.createElement('div');
+        wrapper.className = "pip-window relative";
+
+        const bossDone = Game.state._ghostBossLvl === Game.state.lvl;
+        const termDone = Game.state._ghostTerminalLvl === Game.state.lvl;
+        const lockDone = Game.state._ghostLockerLvl === Game.state.lvl;
+
+        const ghostQuestIds = ['q_ghost_signal', 'q_ghost_ghouls', 'q_ghost_mutants', 'q_ghost_beacon', 'q_ghost_overseer'];
+        const activeQuests = (Game.state.activeQuests || []).filter(q => ghostQuestIds.includes(q.id));
+        const completedIds = new Set(Game.state.completedQuests || []);
+        const questLines = (Game.questDefs || [])
+            .filter(def => ghostQuestIds.includes(def.id))
+            .map(def => {
+                const act = activeQuests.find(q => q.id === def.id);
+                if (completedIds.has(def.id)) return `<li class="text-green-500/80">✔ ${def.title} (Abgeschlossen)</li>`;
+                if (act) return `<li class="text-purple-200 font-bold">▶ ${def.title}: ${act.progress || 0}/${def.amount || 1}</li>`;
+                return `<li class="text-gray-400">○ ${def.title} (Ab Lvl ${def.minLvl || 5})</li>`;
+            }).join('');
+
+        const header = document.createElement('div');
+        header.className = "pip-header text-left border-purple-500/70";
+        header.innerHTML = `
+            <div class="flex justify-between items-start gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <img src="assets/ghost-town.jpg" alt="Geisterstadt" class="w-16 h-16 object-cover border border-purple-500/70 rounded shrink-0" style="mix-blend-mode: screen;">
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-mono text-purple-300 tracking-widest uppercase">VERSTRAHLTE SPERRZONE // LVL 6–10</div>
+                        <h1 class="pip-title text-purple-300 leading-none">GEISTERSTADT</h1>
+                        <div class="text-green-400/85 text-xs italic mt-1 font-mono">"Grüner Nebel kriecht durch verfallene Banken. Leuchtende Ghule und Mutanten patrouillieren."</div>
+                    </div>
+                </div>
+                <div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0 border-purple-600/70">
+                    <span class="text-[10px] text-purple-300 font-bold tracking-widest">STRAHLUNG</span>
+                    <span class="text-xl text-red-400 font-bold font-vt323 tracking-wider leading-none">${Math.floor(Game.state.rads || 0)} RAD</span>
+                </div>
+            </div>
+            <details id="ghost-briefing-panel" class="mt-2 border border-purple-600/60 bg-[#0d0414] rounded px-3 py-2 text-left" open>
+                <summary class="cursor-pointer select-none flex items-center justify-between text-xs font-mono uppercase tracking-wider text-purple-300 font-bold">
+                    <span>☢ GEISTERSTADT-LAGEBERICHT &amp; MISSIONEN</span>
+                    <span class="text-[10px] text-purple-400">[AUF-/ZUKLAPPEN]</span>
+                </summary>
+                <div class="mt-2 pt-2 border-t border-purple-800/50 text-xs font-mono space-y-1.5 text-green-200/90">
+                    <div><span class="text-yellow-300 font-bold">★ GEFAHREN &amp; MONSTER:</span> Leuchtende Nebel-Ghule, Verstrahlte Geister-Zentauren, Nebel-Supermutanten, Phantom-Nachtpirscher &amp; Katakomben-Schlinger.</div>
+                    <div><span class="text-purple-300 font-bold">★ GEISTERSTADT-MISSIONEN:</span>
+                        <ul class="list-none pl-1 mt-0.5 space-y-0.5">${questLines}</ul>
+                    </div>
+                </div>
+            </details>
+        `;
+        wrapper.appendChild(header);
+
+        const grid = document.createElement('div');
+        grid.className = "flex-1 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-2 gap-3 content-start pr-1 min-h-0 mt-2";
+
+        const makeGhostCard = (conf) => {
+            const card = document.createElement('div');
+            card.setAttribute('role', 'button');
+            card.tabIndex = 0;
+            card.className = `pip-card cursor-pointer relative overflow-hidden group p-4 flex items-center gap-4 text-left min-h-[104px] border-purple-700/70 hover:border-purple-400 ${conf.full ? 'md:col-span-2' : ''}`;
+            card.onclick = conf.onClick;
+            card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); conf.onClick(); } };
+            card.innerHTML = `
+                <div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>
+                <div class="flex flex-col z-10 relative min-w-0 pr-6">
+                    <span class="text-2xl font-bold text-purple-300 group-hover:text-[#39ff14] tracking-wider font-vt323 uppercase transition-colors">${conf.label}</span>
+                    <span class="text-xs text-green-400/85 font-mono uppercase tracking-widest mt-1">${conf.sub}</span>
+                </div>
+                <div class="absolute right-4 text-2xl text-purple-500 group-hover:text-[#39ff14] group-hover:translate-x-1 transition-all">▶</div>
+            `;
+            return card;
+        };
+
+        grid.appendChild(makeGhostCard({
+            full: true, icon: "☢️", label: "NEBEL-PATROUILLE JAGEN",
+            sub: "Mutanten & Leuchtende Ghule im Ruinennebel stellen (+Nukleares Material & XP)",
+            onClick: () => { if (Game.startGhostCityPatrol) Game.startGhostCityPatrol(); }
+        }));
+
+        grid.appendChild(makeGhostCard({
+            icon: "👹", label: "LEUCHTENDES REAKTOR-HERZ",
+            sub: bossDone ? "Aufseher für diese Stufe besiegt" : "Bosskampf: Der Leuchtende Aufseher (+180 KK, Fusionskern & +350 XP)",
+            onClick: () => { if (Game.startGhostCityBoss) Game.startGhostCityBoss(); }
+        }));
+
+        grid.appendChild(makeGhostCard({
+            icon: "💻", label: "STIMMEN-TERMINAL HACKEN",
+            sub: termDone ? "Relais für diese Stufe entschlüsselt" : "Hacking-Minispiel: +95 KK, +120 XP, Schaltkreise & Stealth Boy",
+            onClick: () => { if (Game.runGhostCityTerminal) Game.runGhostCityTerminal(); }
+        }));
+
+        grid.appendChild(makeGhostCard({
+            icon: "🔓", label: "VERGESSENE SCHLIESSFÄCHER",
+            sub: lockDone ? "Schließfächer für diese Stufe geplündert" : "Schlossknacken: +60 KK, RadAway, Nukleares Material & Munition",
+            onClick: () => { if (Game.lootGhostCityLocker) Game.lootGhostCityLocker(); }
+        }));
+
+        grid.appendChild(makeGhostCard({
+            icon: "🧪", label: "RAD-NOTVERSORGUNG",
+            sub: "Schnell-Menü öffnen (RadAway / Stimpacks im Inventar nutzen)",
+            onClick: () => { if (UI.switchView) UI.switchView('inventory'); }
+        }));
+
+        wrapper.appendChild(grid);
+
+        const footerBtn = document.createElement('button');
+        footerBtn.type = "button";
+        footerBtn.className = "action-button w-full mt-3 shrink-0 border-purple-500 text-purple-300";
+        footerBtn.textContent = "RUINENZENTRUM VERLASSEN";
+        footerBtn.onclick = () => { if (Game.leaveGhostCity) Game.leaveGhostCity(); else Game.leaveCity(); };
+        wrapper.appendChild(footerBtn);
+
+        view.appendChild(wrapper);
+    },
+
     renderTownSquare: function(cityId) {
         const view = document.getElementById('view-container');
         if (!view || !Game.state) return;

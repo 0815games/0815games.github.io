@@ -254,6 +254,14 @@ Object.assign(UI, {
         if(name === 'lockpicking') { this.renderLockpicking(true); Game.state.view = name; return; }
         if(name === 'defusal') { this.renderDefusal(); Game.state.view = name; return; }
         if(name === 'memory') { this.renderMemory(); Game.state.view = name; return; }
+        if(name === 'ghost_city') {
+            if (typeof this.renderGhostCity === 'function') this.renderGhostCity();
+            Game.state.view = 'ghost_city';
+            this.toggleControls(false);
+            this.updateButtonStates(name);
+            this.update();
+            return;
+        }
 
         const path = `templates/${name}.html?v=${ver}`;
         try {
