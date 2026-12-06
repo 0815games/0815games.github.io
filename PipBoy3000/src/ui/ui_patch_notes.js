@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.65',
+    datum: '2026-12-06',
+    title: 'Werkbank-Modding-Tutorial, Bestandsaufnahme & Abgleich von Handbüchern, Städten, Wiki & Tutorial',
+    punkte: [
+      'Interaktives Werkbank- & Modding-Tutorial (`#workbench-tutorial-panel` + `❓ TUTORIAL`-Button in `renderCrafting`): Öffnet beim ersten Besuch im Tab `MODDEN` automatisch und begleitet mit einer 4-Schritte-Live-Checkliste durch Ausrüstung, Mod-Beschaffung (mit Direkt-Sprung zu `HERSTELLEN`), Set-Synergien (`ABGESTIMMT` / `MEISTERWERK`), Rüstungs-/Rucksack-Mods, verlustfreien Ausbau und `Legendäre Veredelung ★`. Waffen-/Rüstungskarten zeigen nun zusätzlich ihre Kategorie (`BALLISTIK`, `ENERGIE`, `NAHKAMPF`, `RÜSTUNG`, `RUCKSACK`) sowie verständliche Hinweise bei fehlenden Mods.',
+      'Städte, Weltkarte, Klinik & Schwarzes Brett abgeglichen: `BountyBoard` (Titel & Log-Meldungen) nennt nun die jeweils aktive Siedlung (*Rusty Springs*, *Oase Neu-Arroyo* oder *Stahl-Zitadelle*), `renderClinic` passt Titel/Untertitel je Stadt an, das *Karawanen-Tor* weist auf Gratisreisen ab Ruf *Verbündeter* hin, die Weltkarten-POI-Info für *Rusty Springs* entfernt das frühere Stadt-Glücksspiel und Stadtplatz-NPCs verweisen auf Modding-Tutorial & Legendäre Veredelung.',
+      'In-Game-Wiki (`GameData.locations` & `ui_view_journal.js`) + Tutorial (`ui_tutorial.js`) aktualisiert: Reiter `ORTE` enthält nun alle drei Siedlungen (*Rusty Springs*, *Oase Neu-Arroyo*, *Stahl-Zitadelle*) samt *Stadtruf & Karawanen-Tor*; im Bestiarium erscheinen neben den 19 Kreaturen und 5 Dungeon-Bossen nun auch die 3 Apex-Weltbosse; im Item-Wiki sind `weapon_mod`, `armor_mod`, Taktik-Granaten und seltene Materialien sauber einsortiert; Tutorial-Schritt 7 spiegelt alle 3 Städte und Werkbank-Modding.',
+      'Handbücher & Projektdokumentation synchronisiert (`docs/README.md`, `docs/ANALYSE.md`, `docs/to_do.log`, `docs/change.log`): Quest-Anzahl (44 Aufträge), alle 3 Städte, das neue Werkbank-Modding-Tutorial, der Wegfall des alten Stadt-Würfelspiels und die abgeschlossenen Punkte (`Minispiel-Konsolidierung`, `Koop-Finalisierung`) sind nun konsistent dokumentiert.'
+    ]
+  },
+  {
     version: '14.0.64',
     datum: '2026-12-06',
     title: 'Endgame-Ausbau: Legendäre Veredelung, Begleiter-Meisterquests, Apex-Weltbosse & PWA-Offline-Cache',

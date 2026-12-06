@@ -966,7 +966,7 @@ window.BountyBoard = {
                 kind: 'collect',
                 target: c.target,
                 title: `LIEFERUNG: ${cAmt}× ${c.label}`,
-                desc: `Bringe ${cAmt}× ${c.label} zurück ans Schwarze Brett in Rusty Springs.`,
+                desc: `Bringe ${cAmt}× ${c.label} zurück an das Schwarze Brett einer Siedlung.`,
                 max: cAmt,
                 progress: 0,
                 status: 'open',
@@ -1064,7 +1064,7 @@ window.BountyBoard = {
                     c.progress += 1;
                     changed = true;
                     if (c.progress >= c.max && typeof UI !== 'undefined' && UI.log) {
-                        UI.log(`📌 Kopfgeld bereit in Rusty Springs: ${c.title}`, 'text-yellow-300 font-bold');
+                        UI.log(`📌 Kopfgeld bereit am Schwarzen Brett: ${c.title}`, 'text-yellow-300 font-bold');
                     }
                 }
             } else if (c.kind === 'dungeon_boss' && enemy && enemy.isBoss) {
@@ -1073,7 +1073,7 @@ window.BountyBoard = {
                         c.progress = c.max;
                         changed = true;
                         if (typeof UI !== 'undefined' && UI.log) {
-                            UI.log(`📌 Boss-Kopfgeld bereit in Rusty Springs: ${c.title}`, 'text-yellow-300 font-bold');
+                            UI.log(`📌 Boss-Kopfgeld bereit am Schwarzen Brett: ${c.title}`, 'text-yellow-300 font-bold');
                         }
                     }
                 }

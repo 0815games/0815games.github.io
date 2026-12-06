@@ -1,6 +1,6 @@
 # Pip-Boy 3003 — Analyse und Umbau
 
-Stand: 24.11.2026 · Branch `arena/2d96483a-0815games-github-io`
+Stand: 24.11.2026 (aktualisiert zu v14.0.65 auf Branch `arena/d5b56b51-0815games-github-io`)
 
 Dieses Dokument beantwortet die Ausgangsfrage „ist der Aufbau, die Mechanik und
 alles veraltet?" mit Belegen aus dem Quellcode und beschreibt, was daraus
@@ -206,10 +206,11 @@ Verbrauchsgüter steht in [BALANCING.md](BALANCING.md) (erzeugt von
 | Punkt | Status / Hinweis |
 |---|---|
 | **Firebase v10 modular** | Erledigt (`v14.0.61`): `src/firebase-sdk.js` bündelt `firebase@10.14.1` modular in `app.js` und `admin.js`, ohne `8.10.1`-CDN-Abhängigkeit. |
-| **Neue Questreihen / Modding-Quests** | Erledigt (`v14.0.61`): Anfänger-, Tutorial-, Modding- und Boss-Questkette (`q_first_aid`, `q_tutorial_gear`, `q_mod_craft`, `q_mod_master`, `q_boss_hunter`). |
-| **Minispiel-Konsolidierung** | Offen: `MiniGames`-Lebenszyklus (`init`/`end`/`abort`, `lockpicking`-Rückrufe, View-/Input-Zustände und saubere Einbindung) vereinheitlichen. |
-| **Koop-Finalisierung** | Offen: Siehe [MEHRSPIELER-PLAN.md](MEHRSPIELER-PLAN.md) — gemeinsamer Ablauf inkl. Dungeon-/Kampf-Runden, Belohnungsabschluss & Rückkehr absichern. |
-| **Geräteabnahme** | Offen: Echte Smartphone-/Touch-Prüfung steht noch aus. |
+| **Neue Questreihen / Modding-Quests** | Erledigt (`v14.0.61`–`v14.0.65`): Anfänger-, Tutorial-, Modding-, Werkbank-Anleitung, Begleiter-Meister-, Geisterstadt- und Apex-Boss-Quests (44 Quests). |
+| **Minispiel-Konsolidierung** | Erledigt (`v14.0.62`): `MiniGames`-Lebenszyklus (`init`/`end`/`abort`), ESC-/Button-Abbruch (`end(null)`), Touch-/Maus-/Tastatur-Steuerung und Terminal-Truhen vereinheitlicht. |
+| **Koop-Finalisierung** | Erledigt (`v14.0.62`–`v14.0.63`): `coop-session.js` & `ui_coop_combat.js` mit Kampflauf-Anzeige, sicherem `TRUPP VERLASSEN`-Ausstieg, Host-Sektorwechsel (`SEKTOR ▸`) und Trupp-Restlaufzeit abgeschlossen. |
+| **Städte, Endgame & Werkbank-Tutorial** | Erledigt (`v14.0.63`–`v14.0.65`): 3 Städte mit Stadtruf & Karawanen-Tor, `ArmorMods`, `LegendaryForge`, 3 Apex-Weltbosse, PWA-Service-Worker (`sw.js`) sowie interaktives 4-Schritte-Werkbank-/Modding-Tutorial. |
+| **Geräteabnahme** | Offen: Echte Smartphone-/Touch-Prüfung und Live-Koop-Test zu zweit im Browser stehen noch aus. |
 
 ---
 

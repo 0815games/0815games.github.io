@@ -96,7 +96,7 @@ const SCHRITTE = [
   {
     id: 'fertig',
     titel: 'RAUS INS ÖDLAND',
-    text: 'Dein Zelt-Bausatz schützt dich im Ödland (auch bei RAD-Stürmen!). Besuche Rusty Springs für Werkbank, Kopfgeld-Brett & Begleiter und handle unterwegs mit Karawanen (N). Viel Erfolg!',
+    text: 'Dein Zelt-Bausatz schützt dich im Ödland (auch bei RAD-Stürmen!). Besuche Rusty Springs, Oase Neu-Arroyo & die Stahl-Zitadelle für Werkbank (inkl. Modding-Tutorial & Legendäre Veredelung), Kopfgelder & Begleiter — und handle unterwegs mit Karawanen (N). Viel Erfolg!',
     ziel: null,
     weiter: 'FERTIG',
     pruefung: null

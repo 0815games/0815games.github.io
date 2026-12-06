@@ -1,5 +1,5 @@
 # Pip-Boy 3003 — Aufgaben- & Statusliste
-# Stand: 06.12.2026 (aktualisiert nach v14.0.64)
+# Stand: 06.12.2026 (aktualisiert zu v14.0.65)
 
 ## Erledigt
 
@@ -45,6 +45,7 @@
 
 - [x] Drei Städte & Stadtruf (`Rusty Springs`, `Oase Neu-Arroyo`, `Stahl-Zitadelle` inkl. Arena, Fundbörse, Ernte & Gratis-Karawane), Rüstungs-Modding (`ArmorMods`), Taktik-Granaten, 3 Begleiter (`Rex`, `ED-E`, `Boone`), Geisterstadt (`G`) inkl. Boss *Der Leuchtende Aufseher*, 5 benannte Unikate (`Named Uniques`), Header-Variante B und überarbeitetes Admin-Panel mit `MOD/EDIT`-Editor (`v14.0.63`).
 - [x] Endgame-Ausbau (`v14.0.64`): Legendäre Werkbank-Veredelung (`LegendaryForge` für `legendary_part`), 3 Begleiter-Meisterquests (`q_loyalty_rex`, `q_loyalty_ede`, `q_loyalty_boone`), 3 Apex-Weltbosse (`WastelandApex` ab Level 8+) inkl. `q_wasteland_legend` sowie Offline-fähiger PWA-Service-Worker (`shell/sw.js` → `sw.js`).
+- [x] Bestandsaufnahme & Werkbank-Modding-Tutorial (`v14.0.65`): Interaktives 4-Schritte-Modding-Tutorial (`#workbench-tutorial-panel` + `❓ TUTORIAL`) und Kategorie-Badges in `renderCrafting`, Wiki-Abgleich (`GameData.locations` inkl. `Oase Neu-Arroyo` & `Stahl-Zitadelle`, Apex-Bosse & Item-Sortierung im Bestiarium/Wiki), Stadt- & Tutorial-Aktualisierung sowie Synchronisation von `docs/README.md`, `docs/ANALYSE.md` und `docs/to_do.log`.
 
 ## Noch offen (Geräteprüfung)
 

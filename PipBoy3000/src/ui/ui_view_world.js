@@ -287,7 +287,7 @@ Object.assign(UI, {
     collectWorldPois: function() {
         const meta = {
             V: { icon: '⚙️', name: 'Vault 101', desc: 'Sicherer Ausgangspunkt, Klinik-Terminal & Basis', farbe: '#fde047' },
-            C: { icon: '🏙️', name: 'Rusty Springs', desc: 'Ödland-Stadt mit Händler, Klinik, Werkbank & Glücksspiel', farbe: '#fb923c' },
+            C: { icon: '🏙️', name: 'Rusty Springs', desc: 'Handelszentrum mit Moiras Laden, Klinik, Werkbank, Fundbörse & Kopfgeld-Brett', farbe: '#fb923c' },
             O: { icon: '🌴', name: 'Oase Neu-Arroyo', desc: 'Grüne Hydroponik-Siedlung mit Heilquelle, Botanik-Handel & Stadtplatz', farbe: '#22d3ee' },
             Z: { icon: '🏰', name: 'Stahl-Zitadelle', desc: 'Befestigte Bastion mit Waffenkammer, Taktik-Simulator & Mod-Werkbank', farbe: '#facc15' },
             G: { icon: '👻', name: 'Geisterstadt', desc: 'Verlassene Ruinen im radioaktiven Nebel', farbe: '#c084fc' },

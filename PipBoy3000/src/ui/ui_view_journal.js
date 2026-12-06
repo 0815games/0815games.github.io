@@ -133,6 +133,10 @@ Object.assign(UI, {
             const bossConfigs = (typeof window !== 'undefined' && window.DungeonBosses && window.DungeonBosses.configs)
                 ? Object.entries(window.DungeonBosses.configs)
                 : [];
+            const apexBosses = (typeof window !== 'undefined' && window.WastelandApex && Array.isArray(window.WastelandApex.BOSSES))
+                ? window.WastelandApex.BOSSES
+                : [];
+            const totalBossCount = bossConfigs.length + apexBosses.length;
 
             if (entries.length === 0) {
                 html = '<div class="text-gray-400 text-center mt-10">Keine Bestiarium-Daten verfügbar.</div>';
@@ -200,16 +204,17 @@ Object.assign(UI, {
                         <div class="flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
                             <input id="bestiary-search" type="search" placeholder="BESTIARIUM DURCHSUCHEN (NAME, BIOM, KÖRPERTEIL, DROP)..." class="w-full sm:flex-1 bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
                             <div class="flex items-center gap-1.5 shrink-0">
-                                <span id="bestiary-count" class="text-[11px] font-mono text-yellow-300 border border-green-800 bg-green-950/40 px-2 py-1">${entries.length} KREATUREN · ${bossConfigs.length} BOSSE</span>
+                                <span id="bestiary-count" class="text-[11px] font-mono text-yellow-300 border border-green-800 bg-green-950/40 px-2 py-1">${entries.length} KREATUREN · ${totalBossCount} BOSSE</span>
                                 <button type="button" id="bestiary-toggle-scans" class="text-[11px] font-mono border border-cyan-700 text-cyan-300 hover:bg-cyan-950/50 px-2 py-1">SCANS AUF</button>
                             </div>
                         </div>
                         <div class="flex flex-wrap gap-1.5">
-                            <button type="button" data-bestiary-filter="all" class="bestiary-filter-btn text-[11px] font-mono border border-green-500 bg-green-500 text-black font-bold px-2 py-1">ALLE (${entries.length + bossConfigs.length})</button>
+                            <button type="button" data-bestiary-filter="all" class="bestiary-filter-btn text-[11px] font-mono border border-green-500 bg-green-500 text-black font-bold px-2 py-1">ALLE (${entries.length + totalBossCount})</button>
                             <button type="button" data-bestiary-filter="low" class="bestiary-filter-btn text-[11px] font-mono border border-green-700 text-green-300 hover:bg-green-900/40 px-2 py-1">LEICHT (LVL 1–3)</button>
                             <button type="button" data-bestiary-filter="mid" class="bestiary-filter-btn text-[11px] font-mono border border-yellow-700 text-yellow-300 hover:bg-yellow-900/30 px-2 py-1">MITTEL (LVL 4–6)</button>
                             <button type="button" data-bestiary-filter="high" class="bestiary-filter-btn text-[11px] font-mono border border-red-700 text-red-300 hover:bg-red-900/30 px-2 py-1">TÖDLICH (LVL 7+)</button>
                             <button type="button" data-bestiary-filter="boss" class="bestiary-filter-btn text-[11px] font-mono border border-red-500 text-red-300 hover:bg-red-900/40 px-2 py-1">☠️ DUNGEON-BOSSE (${bossConfigs.length})</button>
+                            ${apexBosses.length > 0 ? `<button type="button" data-bestiary-filter="apex" class="bestiary-filter-btn text-[11px] font-mono border border-amber-500 text-amber-300 hover:bg-amber-900/40 px-2 py-1">👑 APEX-BOSSE (${apexBosses.length})</button>` : ''}
                         </div>
                     </div>
                     <div id="bestiary-empty" class="hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 p-4 text-sm font-mono">Keine Kreatur passt zu diesem Filter.</div>
@@ -324,6 +329,48 @@ Object.assign(UI, {
                             </article>`;
                     });
                 }
+
+                if (apexBosses.length > 0) {
+                    html += `<div id="bestiary-apex-header" class="text-sm font-bold text-amber-300 border-b border-amber-600 pb-1 pt-2 mb-2 tracking-wider uppercase flex items-center justify-between">
+                        <span>👑 APEX-WELTBOSSE (ENDGAME · AB LVL 8 IN STAHL-ZITADELLE / BRETT)</span>
+                        <span class="text-[11px] font-mono text-yellow-400">2× LEGENDÄRES MODUL + GARANTIE-UNIKAT/MOD</span>
+                    </div>`;
+                    apexBosses.forEach(ab => {
+                        const base = (Game.monsters && Game.monsters[ab.baseMonsterId]) || { name: ab.baseMonsterId, drops: [] };
+                        const apexXp = Array.isArray(ab.xp) ? `${ab.xp[0]}–${ab.xp[1]}` : ab.xp;
+                        const apexDrops = [
+                            { id: 'legendary_part', c: 1.0 },
+                            ...(ab.bonusItem ? [{ id: ab.bonusItem, c: 1.0 }] : []),
+                            ...(base.drops || [])
+                        ];
+                        const apexSearch = `${ab.name} ${ab.badge || ''} ${ab.desc || ''} ${base.name || ab.baseMonsterId} apex weltboss stahl-zitadelle`.toLowerCase();
+                        const baseKills = Number(killsMap[ab.baseMonsterId] || 0);
+                        html += `
+                            <article data-apex-card="true" data-tier="apex" data-search="${apexSearch.replace(/"/g, '&quot;')}" class="border border-amber-500 bg-amber-950/15 p-3 mb-2.5 flex flex-col gap-2">
+                                <div class="flex gap-3 items-start">
+                                    <div class="relative w-24 h-20 sm:w-28 sm:h-24 border border-amber-500 bg-black shrink-0 overflow-hidden flex items-center justify-center">
+                                        <img src="assets/monsters/${ab.baseMonsterId}.jpg" alt="${ab.name}" loading="lazy" class="w-full h-full object-cover opacity-95" style="mix-blend-mode: screen;" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
+                                        <span class="hidden text-3xl">👑</span>
+                                        <span class="absolute top-0.5 right-0.5 bg-amber-800 text-yellow-200 text-[9px] font-mono px-1 border border-amber-400">APEX</span>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex flex-wrap justify-between items-start gap-1.5 border-b border-amber-900/70 pb-1">
+                                            <div class="font-bold text-amber-300 text-base sm:text-lg leading-tight">👑 ${ab.name}</div>
+                                            <span class="text-[10px] font-mono border border-amber-500 bg-amber-950 text-amber-200 px-2 py-0.5">${ab.badge || `LVL ${ab.minLvl}+`}</span>
+                                        </div>
+                                        <div class="text-[11px] font-mono text-yellow-200/90 mt-1">${ab.desc || ''} · Basis-Typ: ${base.name || ab.baseMonsterId}</div>
+                                        <div class="grid grid-cols-4 gap-1.5 text-xs font-mono text-center bg-black/60 border border-amber-900/50 p-1.5 mt-2">
+                                            <div class="flex flex-col"><span class="text-[10px] text-gray-400">HP</span><span class="text-[#39ff14] font-bold">${ab.hp}</span></div>
+                                            <div class="flex flex-col"><span class="text-[10px] text-gray-400">DMG</span><span class="text-red-400 font-bold">${ab.dmg}</span></div>
+                                            <div class="flex flex-col"><span class="text-[10px] text-gray-400">XP</span><span class="text-cyan-400 font-bold">${apexXp}</span></div>
+                                            <div class="flex flex-col"><span class="text-[10px] text-gray-400">LOOT</span><span class="text-yellow-400 font-bold">~${ab.loot}</span></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                ${renderVatsBlock(ab.baseMonsterId, ab.name, `${ab.desc} Aufspürbar über das Schwarze Brett oder die Stahl-Zitadelle ab Level ${ab.minLvl}.`, apexDrops, Math.max(1, baseKills))}
+                            </article>`;
+                    });
+                }
             }
         } 
         else if (category === 'items') {
@@ -338,7 +385,7 @@ Object.assign(UI, {
                     if(!groups[i.type]) groups[i.type] = [];
                     groups[i.type].push({ ...i, id: i.id || k });
                 });
-                const order = ['weapon', 'mod', 'body', 'head', 'arms', 'legs', 'feet', 'back', 'consumable', 'ammo', 'tool', 'blueprint', 'component', 'junk', 'quest', 'valuable'];
+                const order = ['weapon', 'weapon_mod', 'armor_mod', 'body', 'head', 'arms', 'legs', 'feet', 'back', 'consumable', 'ammo', 'grenade', 'tool', 'blueprint', 'component', 'rare', 'junk', 'quest', 'valuable'];
                 const sortedKeys = Object.keys(groups).sort((a,b) => {
                     let ia = order.indexOf(a), ib = order.indexOf(b);
                     if(ia === -1) ia = 99; if(ib === -1) ib = 99;
@@ -468,33 +515,38 @@ Object.assign(UI, {
         if (category === 'monsters') {
             const searchEl = content.querySelector('#bestiary-search');
             const filterBtns = Array.from(content.querySelectorAll('.bestiary-filter-btn'));
-            const cards = Array.from(content.querySelectorAll('[data-monster-card]'));
+            const cards = Array.from(content.querySelectorAll('[data-monster-card], [data-apex-card]'));
             const countEl = content.querySelector('#bestiary-count');
             const emptyEl = content.querySelector('#bestiary-empty');
-            const bossHeader = content.querySelector('#bestiary-boss-header');
-            const toggleScansBtn = content.querySelector('#bestiary-toggle-scans');
-            let activeTier = 'all';
+                const bossHeader = content.querySelector('#bestiary-boss-header');
+                const apexHeader = content.querySelector('#bestiary-apex-header');
+                const toggleScansBtn = content.querySelector('#bestiary-toggle-scans');
+                let activeTier = 'all';
 
-            const applyBestiaryFilter = () => {
-                const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
-                let visibleMonsters = 0;
-                let visibleBosses = 0;
-                cards.forEach(card => {
-                    const tier = card.dataset.tier;
-                    const txt = card.dataset.search || '';
-                    const tierOk = activeTier === 'all' || tier === activeTier;
-                    const textOk = !q || txt.includes(q);
-                    const show = tierOk && textOk;
-                    card.classList.toggle('hidden', !show);
-                    if (show) {
-                        if (card.dataset.bossCard === 'true') visibleBosses++;
-                        else visibleMonsters++;
-                    }
-                });
-                if (bossHeader) bossHeader.classList.toggle('hidden', visibleBosses === 0);
-                if (emptyEl) emptyEl.classList.toggle('hidden', (visibleMonsters + visibleBosses) > 0);
-                if (countEl) countEl.textContent = `${visibleMonsters} KREATUREN · ${visibleBosses} BOSSE`;
-            };
+                const applyBestiaryFilter = () => {
+                    const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+                    let visibleMonsters = 0;
+                    let visibleDungeonBosses = 0;
+                    let visibleApexBosses = 0;
+                    cards.forEach(card => {
+                        const tier = card.dataset.tier;
+                        const txt = card.dataset.search || '';
+                        const tierOk = activeTier === 'all' || tier === activeTier;
+                        const textOk = !q || txt.includes(q);
+                        const show = tierOk && textOk;
+                        card.classList.toggle('hidden', !show);
+                        if (show) {
+                            if (card.dataset.apexCard === 'true') visibleApexBosses++;
+                            else if (card.dataset.bossCard === 'true') visibleDungeonBosses++;
+                            else visibleMonsters++;
+                        }
+                    });
+                    const visibleBosses = visibleDungeonBosses + visibleApexBosses;
+                    if (bossHeader) bossHeader.classList.toggle('hidden', visibleDungeonBosses === 0);
+                    if (apexHeader) apexHeader.classList.toggle('hidden', visibleApexBosses === 0);
+                    if (emptyEl) emptyEl.classList.toggle('hidden', (visibleMonsters + visibleBosses) > 0);
+                    if (countEl) countEl.textContent = `${visibleMonsters} KREATUREN · ${visibleBosses} BOSSE`;
+                };
 
             filterBtns.forEach(btn => {
                 btn.addEventListener('click', () => {
@@ -583,7 +635,7 @@ Object.assign(UI, {
                 });
             } else {
                 karte.innerHTML = `<div class="text-yellow-400 font-bold">◉ TUTORIAL – ERSTE SCHRITTE</div>
-                    <div class="text-green-100 text-sm mt-2">Lerne die Grundlagen von Karte, Pip-Boy, V.A.T.S., Zelt-Lager und Aufgaben. Du kannst jederzeit pausieren und hier weitermachen.</div>
+                    <div class="text-green-100 text-sm mt-2">Lerne die Grundlagen von Karte, Pip-Boy, V.A.T.S., Zelt-Lager, Werkbank-Modding und Städten. Du kannst jederzeit pausieren und hier weitermachen.</div>
                     <div class="w-full bg-gray-800 border border-gray-600 h-2.5 mt-2 rounded-sm overflow-hidden">
                         <div class="bg-[#39ff14] h-full transition-all duration-300" style="width: ${tutPct}%"></div>
                     </div>
