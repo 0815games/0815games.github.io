@@ -154,12 +154,56 @@
                     this._tone(95, 0.45, 'sawtooth', 0.08, 0, 58);
                     this._tone(160, 0.25, 'triangle', 0.05, 0.22, 120);
                     break;
+                case 'geiger':
+                    this._tone(1800, 0.015, 'square', 0.04, 0);
+                    this._tone(2400, 0.012, 'square', 0.03, 0.05);
+                    this._tone(1500, 0.015, 'square', 0.04, 0.11);
+                    break;
+                case 'loot':
+                    this._tone(660, 0.07, 'triangle', 0.07, 0);
+                    this._tone(990, 0.12, 'triangle', 0.07, 0.06);
+                    break;
+                case 'campfire':
+                    this._tone(320, 0.08, 'sine', 0.04, 0, 480);
+                    break;
                 case 'error':
                     this._tone(190, 0.18, 'square', 0.08, 0, 130);
                     break;
                 default:
                     this._tone(660, 0.05, 'triangle', 0.05);
             }
+        },
+        _radioTimer: null,
+        _radioStep: 0,
+        _radioNotes: [220, 261.63, 329.63, 293.66, 220, 246.94, 329.63, 196],
+        isRadioOn: function() {
+            return !!this._radioTimer;
+        },
+        toggleRadio: function() {
+            if (this._radioTimer) {
+                clearInterval(this._radioTimer);
+                this._radioTimer = null;
+                this.play('click');
+                return false;
+            }
+            if (!window.PipSettings || !window.PipSettings.get('sound')) {
+                if (typeof UI !== 'undefined' && UI.log) UI.log('Aktiviere zuerst Pip-Boy Töne in den Einstellungen.', 'text-yellow-400');
+                return false;
+            }
+            this._radioStep = 0;
+            this._radioTimer = setInterval(() => {
+                if (!window.PipSettings || !window.PipSettings.get('sound')) {
+                    clearInterval(this._radioTimer);
+                    this._radioTimer = null;
+                    return;
+                }
+                const note = this._radioNotes[this._radioStep % this._radioNotes.length];
+                this._tone(note, 0.48, 'triangle', 0.025, 0);
+                if (this._radioStep % 4 === 0) this._tone(note * 0.5, 0.65, 'sine', 0.02, 0.02);
+                this._radioStep++;
+            }, 680);
+            this.play('open');
+            return true;
         }
     };
 })();

@@ -85,9 +85,10 @@ Object.assign(UI, {
                 <div id="scanline" class="pointer-events-none absolute inset-0 bg-repeat-y opacity-10"></div>
                 <div id="vignette" class="pointer-events-none absolute inset-0 radial-gradient"></div>
 
-                <div class="absolute bottom-4 left-4 text-green-400 font-mono text-sm bg-black/50 px-2 py-1 border border-green-900 z-40 pointer-events-none">
+                <div class="hidden sm:block absolute bottom-4 left-4 text-green-400 font-mono text-sm bg-black/50 px-2 py-1 border border-green-900 z-40 pointer-events-none">
                     DIAGNOSE: ${Game.state.zone || 'Unbekannt'}
                 </div>
+                <div id="hud-quickbar" class="absolute bottom-3 left-3 sm:left-1/2 sm:-translate-x-1/2 flex items-center gap-1.5 z-40 pointer-events-auto"></div>
                 <div class="absolute bottom-20 right-4 flex flex-col gap-2 md:hidden z-40">
                     <button data-coop-interactive="1" onclick="(window.CoopSession&&window.CoopSession.isWalking())?window.CoopSession.move(0,-1):Game.move(0, -1)" class="p-4 bg-green-900/30 border border-green-500 rounded active:bg-green-500 pointer-events-auto">⬆️</button>
                     <div class="flex gap-2">
@@ -98,7 +99,50 @@ Object.assign(UI, {
                 </div>
             </div>
         `;
+        if (typeof this.updateQuickbar === 'function') this.updateQuickbar();
         if(Game.initCanvas) Game.initCanvas();
+    },
+
+    quickUseItem: function(itemId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return false;
+        if (Game.state.view === 'combat' || Game.state.inDialog) return false;
+        const idx = Game.state.inventory.findIndex(i => i && i.id === itemId && i.count > 0);
+        if (idx < 0) return false;
+        if (typeof Game.useItem === 'function') Game.useItem(idx, 1);
+        if (window.PipAudio) window.PipAudio.play('open');
+        if (typeof UI.update === 'function') UI.update();
+        return true;
+    },
+
+    updateQuickbar: function() {
+        const bar = document.getElementById('hud-quickbar');
+        if (!bar || !Game || !Game.state) return;
+        const inv = Array.isArray(Game.state.inventory) ? Game.state.inventory : [];
+        const countOf = (id) => inv.filter(i => i && i.id === id).reduce((s, i) => s + (Number(i.count) || 0), 0);
+        const stimId = countOf('super_stimpack') > 0 && Game.state.hp < (Game.state.maxHp * 0.5) ? 'super_stimpack' : 'stimpack';
+        const stimCnt = countOf(stimId);
+        const radCnt = countOf('radaway');
+        const radioOn = (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.isRadioOn === 'function')
+            ? window.PipAudio.isRadioOn() : false;
+
+        bar.innerHTML = `
+            <button type="button" data-quickbar-item="${stimId}" ${stimCnt > 0 ? '' : 'disabled'}
+                onclick="UI.quickUseItem('${stimId}')"
+                class="px-2 py-1 text-xs font-mono font-bold border bg-black/85 transition-colors ${stimCnt > 0 ? 'border-green-500 text-[#39ff14] hover:bg-green-950/80' : 'border-green-900/50 text-green-800 opacity-50 cursor-not-allowed'}">
+                +${stimId === 'super_stimpack' ? 'S-STIM' : 'STIM'} (${stimCnt})
+            </button>
+            <button type="button" data-quickbar-item="radaway" ${radCnt > 0 ? '' : 'disabled'}
+                onclick="UI.quickUseItem('radaway')"
+                class="px-2 py-1 text-xs font-mono font-bold border bg-black/85 transition-colors ${radCnt > 0 ? 'border-yellow-600 text-yellow-300 hover:bg-yellow-950/70' : 'border-green-900/50 text-green-800 opacity-50 cursor-not-allowed'}">
+                RAD-AW (${radCnt})
+            </button>
+            <button type="button" data-quickbar-radio="1"
+                onclick="if(window.PipAudio){window.PipAudio.toggleRadio(); UI.updateQuickbar();}"
+                class="px-2 py-1 text-xs font-mono font-bold border bg-black/85 transition-colors ${radioOn ? 'border-cyan-400 text-cyan-300' : 'border-green-800 text-green-500 hover:border-green-500'}">
+                ${radioOn ? '♪ RADIO EIN' : '♪ RADIO'}
+            </button>
+        `;
     },
 
     renderFullscreenWorldMap: function(container) {
@@ -315,6 +359,26 @@ Object.assign(UI, {
                             <span class="${weather.color} font-bold">${weather.icon} ${weather.label}</span>
                         </div>`);
                     }
+                    const kills = Number(p.kills || 0);
+                    const bountiesDone = Number((p.bounties && p.bounties.completed) || 0);
+                    const compCount = (window.CompanionSystem && window.CompanionSystem.getUnlocked(p).length) || 0;
+                    const modded = !!(eq.weapon && eq.weapon.mods && Object.values(eq.weapon.mods).some(Boolean));
+                    const campLvl = (p.camp && p.camp.level) || 0;
+                    const bestiaryKeys = p.bestiary ? Object.keys(p.bestiary).filter(k => (p.bestiary[k]?.kills || 0) > 0).length : 0;
+                    const badges = [
+                        { ok: kills >= 15, label: 'KAMMERJÄGER', hint: '15+ Gegner besiegt' },
+                        { ok: bountiesDone >= 5, label: 'KOPFGELDJÄGER', hint: '5+ Kopfgelder' },
+                        { ok: compCount >= 2, label: 'RUDELFÜHRER', hint: '2+ Begleiter' },
+                        { ok: modded, label: 'TÜFTLER', hint: 'Modifizierte Waffe' },
+                        { ok: campLvl >= 2, label: 'PIONIER', hint: 'Lager Stufe 2+' },
+                        { ok: bestiaryKeys >= 6, label: 'FORSCHER', hint: '6+ Monsterarten' }
+                    ];
+                    blocks.push(`<div id="char-milestones" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs">
+                        <div class="text-yellow-400 font-bold tracking-widest uppercase mb-1.5">★ ÖDLAND-ABZEICHEN (${badges.filter(b => b.ok).length}/${badges.length})</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                            ${badges.map(b => `<div title="${b.hint}" class="px-2 py-1 border ${b.ok ? 'border-[#39ff14] text-[#39ff14] bg-green-950/40 font-bold' : 'border-green-900/40 text-green-800 opacity-55'} truncate text-[11px]">${b.ok ? '✔' : '○'} ${b.label}</div>`).join('')}
+                        </div>
+                    </div>`);
                     return blocks.join('');
                 })()}
             </div>
@@ -382,19 +446,92 @@ Object.assign(UI, {
         const canvas = document.getElementById(canvasId);
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
+        if (!ctx) return;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.strokeStyle = "#1aff1a"; ctx.fillStyle = "#1aff1a"; ctx.lineWidth = 2.5;
+        const eq = (typeof Game !== 'undefined' && Game.state && Game.state.equip) || {};
         const cx = canvas.width / 2; const cy = canvas.height / 2;
-        ctx.beginPath(); ctx.arc(cx, cy - 60, 30, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(cx - 10, cy - 85, 12, Math.PI, 0); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(cx-18, cy-30); ctx.lineTo(cx+18, cy-30); ctx.lineTo(cx+22, cy+30); ctx.lineTo(cx-22, cy+30); ctx.closePath(); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(cx+18, cy-20); ctx.lineTo(cx+50, cy-40); ctx.stroke(); 
-        ctx.beginPath(); ctx.moveTo(cx-18, cy-20); ctx.lineTo(cx-40, cy); ctx.stroke(); 
-        ctx.beginPath(); ctx.moveTo(cx-12, cy+30); ctx.lineTo(cx-18, cy+85); ctx.stroke(); 
-        ctx.beginPath(); ctx.moveTo(cx+12, cy+30); ctx.lineTo(cx+18, cy+85); ctx.stroke(); 
-        ctx.beginPath(); ctx.arc(cx - 10, cy - 65, 2, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(cx + 10, cy - 65, 2, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(cx, cy - 60, 15, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+
+        ctx.save();
+        ctx.strokeStyle = "#39ff14"; ctx.fillStyle = "#39ff14"; ctx.lineWidth = 2.5;
+
+        // Rucksack hinter dem Körper
+        if (eq.back && eq.back.id) {
+            ctx.save();
+            ctx.fillStyle = "rgba(57, 255, 20, 0.14)";
+            ctx.fillRect(cx - 34, cy - 30, 14, 52);
+            ctx.strokeRect(cx - 34, cy - 30, 14, 52);
+            ctx.restore();
+        }
+
+        // Kopf + Helm/Gasmaske
+        ctx.beginPath(); ctx.arc(cx, cy - 60, 28, 0, Math.PI * 2); ctx.stroke();
+        if (eq.head && eq.head.id) {
+            if (eq.head.id === 'gas_mask') {
+                ctx.beginPath(); ctx.arc(cx - 10, cy - 62, 6, 0, Math.PI * 2); ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx + 10, cy - 62, 6, 0, Math.PI * 2); ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx, cy - 45, 8, 0, Math.PI * 2); ctx.stroke();
+            } else {
+                ctx.beginPath(); ctx.arc(cx, cy - 63, 32, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+            }
+        } else {
+            ctx.beginPath(); ctx.arc(cx - 10, cy - 84, 11, Math.PI, 0); ctx.stroke();
+            ctx.beginPath(); ctx.arc(cx - 10, cy - 65, 2, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(cx + 10, cy - 65, 2, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(cx, cy - 58, 13, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+        }
+
+        // Torso / Power Armor Schulterplatten
+        const isHeavy = eq.body && (eq.body.id === 'power_armor' || eq.body.id === 'combat_armor' || eq.body.id === 'metal_armor');
+        ctx.beginPath();
+        ctx.moveTo(cx - (isHeavy ? 24 : 18), cy - 30);
+        ctx.lineTo(cx + (isHeavy ? 24 : 18), cy - 30);
+        ctx.lineTo(cx + 22, cy + 32);
+        ctx.lineTo(cx - 22, cy + 32);
+        ctx.closePath();
+        ctx.stroke();
+        if (isHeavy) {
+            ctx.strokeRect(cx - 32, cy - 34, 12, 16);
+            ctx.strokeRect(cx + 20, cy - 34, 12, 16);
+        }
+
+        // Arme + Waffe
+        ctx.beginPath(); ctx.moveTo(cx + 18, cy - 20); ctx.lineTo(cx + 46, cy - 32); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx - 18, cy - 20); ctx.lineTo(cx - 38, cy); ctx.stroke();
+        if (eq.weapon && eq.weapon.id && eq.weapon.id !== 'fists') {
+            ctx.save();
+            ctx.strokeStyle = "#facc15";
+            ctx.lineWidth = 2.5;
+            const wId = String(eq.weapon.id);
+            if (wId.includes('rifle') || wId.includes('shotgun') || wId.includes('plasma') || wId.includes('laser')) {
+                ctx.beginPath(); ctx.moveTo(cx + 38, cy - 32); ctx.lineTo(cx + 76, cy - 42); ctx.stroke();
+            } else {
+                ctx.beginPath(); ctx.moveTo(cx + 44, cy - 32); ctx.lineTo(cx + 62, cy - 48); ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // Beine & Stiefel
+        ctx.beginPath(); ctx.moveTo(cx - 12, cy + 32); ctx.lineTo(cx - 18, cy + 88); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx + 12, cy + 32); ctx.lineTo(cx + 18, cy + 88); ctx.stroke();
+        if (eq.feet && eq.feet.id) {
+            ctx.fillRect(cx - 26, cy + 84, 14, 6);
+            ctx.fillRect(cx + 12, cy + 84, 14, 6);
+        }
+
+        // Aktiver Begleiter neben dem Charakter
+        const comp = (window.CompanionSystem && typeof window.CompanionSystem.getActive === 'function')
+            ? window.CompanionSystem.getActive(Game.state) : null;
+        if (comp) {
+            ctx.save();
+            ctx.strokeStyle = "#22d3ee";
+            ctx.fillStyle = "#22d3ee";
+            ctx.font = "bold 12px VT323, monospace";
+            ctx.textAlign = "center";
+            ctx.beginPath(); ctx.arc(cx - 58, cy + 64, 12, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillText(comp.id.toUpperCase(), cx - 58, cy + 88);
+            ctx.restore();
+        }
+        ctx.restore();
     },
 
     renderCharacterSelection: function(saves) {
@@ -625,6 +762,7 @@ Object.assign(UI, {
                     <div class="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
                     <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
                     <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150" style="mix-blend-mode: screen;" onerror="this.closest('.vats-monster-frame')?.remove()">
+                    <div id="vats-reticle-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
                 `;
                 headerWrap.parentElement.insertBefore(frame, insertAnchor.nextSibling);
                 insertAnchor = frame;
@@ -696,8 +834,9 @@ Object.assign(UI, {
                 ? `<span class="text-[10px] border border-cyan-500/70 text-cyan-300 bg-cyan-950/40 px-1.5 py-0.5 font-mono">🏆 ${mastery.tier} (+${mastery.dmgPct}% DMG)</span>`
                 : '';
             const comp = (window.CompanionSystem && typeof window.CompanionSystem.getActive === 'function') ? window.CompanionSystem.getActive(Game.state) : null;
+            const compLoy = comp ? window.CompanionSystem.getLoyaltyInfo(comp.id, Game.state) : null;
             const compBadge = comp
-                ? `<span class="text-[10px] border border-green-600 text-green-300 bg-black/80 px-1.5 py-0.5 font-mono">${comp.icon} ${comp.name.split(' ')[0]}</span>`
+                ? `<span class="text-[10px] border border-green-600 text-green-300 bg-black/80 px-1.5 py-0.5 font-mono">${comp.icon} ${comp.name.split(' ')[0]} St.${compLoy ? compLoy.level : 1}</span>`
                 : '';
             modsBar.innerHTML = `<span class="text-[10px] border border-green-700 bg-black/80 text-[#39ff14] px-1.5 py-0.5 font-bold truncate max-w-[160px]">${wName}</span>` +
                 badges.map(b => `<span title="${b.desc || ''}" class="text-[10px] border ${b.desc ? 'border-yellow-500/70 text-yellow-300 bg-yellow-950/30' : 'border-green-800 text-green-400 bg-black/70'} px-1.5 py-0.5 font-mono">${b.badge}</span>`).join('') +
@@ -801,6 +940,26 @@ Object.assign(UI, {
             `;
             container.appendChild(btn);
         });
+
+        const reticleLayer = document.getElementById('vats-reticle-overlay');
+        if (reticleLayer) {
+            const coords = [
+                { top: '18%', left: '50%' },
+                { top: '50%', left: '50%' },
+                { top: '76%', left: '36%' },
+                { top: '76%', left: '64%' }
+            ];
+            reticleLayer.innerHTML = Combat.bodyParts.slice(0, 4).map((part, idx) => {
+                const pos = coords[idx] || coords[1];
+                const chance = (typeof Combat.calculateHitChance === 'function') ? Combat.calculateHitChance(idx) : 0;
+                const active = Combat.selectedPart === idx;
+                return `<button type="button" data-vats-node="${idx}" onclick="UI.triggerVatsAttack(${idx}, ${chance})"
+                    style="top:${pos.top};left:${pos.left};transform:translate(-50%,-50%)"
+                    class="pointer-events-auto absolute px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-sm transition-all ${active ? 'border-yellow-400 bg-yellow-950/80 text-yellow-300 shadow-[0_0_8px_rgba(250,204,21,0.7)]' : 'border-green-500/70 bg-black/75 text-[#39ff14] hover:border-yellow-400'}">
+                    ◎ ${chance}%
+                </button>`;
+            }).join('');
+        }
         if (typeof Combat.moveSelection === 'function') Combat.moveSelection(0);
     },
 
@@ -812,22 +971,19 @@ Object.assign(UI, {
         const nameEl = document.getElementById('enemy-name'); 
         const box = nameEl ? (nameEl.closest('.bg-black') || nameEl.parentElement) : null;
         const btn = document.getElementById(`btn-vats-${index}`);
+        const enemyImg = document.getElementById('enemy-img');
+        const animOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations'));
         
         const enemyPreHp = Game.state.enemy ? Game.state.enemy.hp : 0;
         const playerPreHp = Game.state.hp;
 
         if(btn) btn.style.transform = "scale(1.05)";
 
-        // Screen Shake
-        if(box) { box.style.transform = "translate(2px, 3px) rotate(0.5deg)"; }
-        
-        setTimeout(() => {
-            if(box) box.style.transform = "translate(-2px, -1px) rotate(-0.5deg)";
-        }, 50);
-
-        setTimeout(() => {
-            if(box) box.style.transform = "translate(0px, 0px) rotate(0deg)";
-        }, 200);
+        if (animOn && box) {
+            box.style.transform = "translate(2px, 3px) rotate(0.5deg)";
+            setTimeout(() => { if(box) box.style.transform = "translate(-2px, -1px) rotate(-0.5deg)"; }, 50);
+            setTimeout(() => { if(box) box.style.transform = "translate(0px, 0px) rotate(0deg)"; }, 200);
+        }
 
         setTimeout(() => {
             // Echte Engine auslösen -> Die Engine rechnet Schaden aus
@@ -840,7 +996,7 @@ Object.assign(UI, {
             const dmgTaken = playerPreHp - playerPostHp;
 
             if (dmgTaken > 0) {
-                this.spawnFloatingText(`-${Math.round(dmgTaken)} HP`, '#ef4444', 'bottom-[20%] left-1/2', box); 
+                this.spawnFloatingText(`-${Math.round(dmgTaken)} TP`, '#ef4444', 'bottom-[20%] left-1/2', box); 
                 const dmgFlash = document.createElement('div');
                 dmgFlash.className = "absolute inset-0 z-[4900] bg-red-600/30 pointer-events-none opacity-0 transition-opacity mix-blend-overlay";
                 if(box) box.appendChild(dmgFlash);
@@ -849,9 +1005,17 @@ Object.assign(UI, {
             }
 
             if (dmgDealt > 0) {
-                this.spawnFloatingText(`-${Math.round(dmgDealt)} HP`, '#39ff14', 'top-[20%] right-[10%]', box); 
+                const isBig = dmgDealt >= Math.max(18, Math.round(enemyPreHp * 0.35));
+                this.spawnFloatingText(isBig ? `KRIT! -${Math.round(dmgDealt)}` : `-${Math.round(dmgDealt)} TP`, isBig ? '#facc15' : '#39ff14', 'top-[22%] left-1/2', box);
+                if (enemyImg && animOn) {
+                    enemyImg.style.filter = 'brightness(2) drop-shadow(0 0 12px #39ff14)';
+                    enemyImg.style.transform = 'scale(0.95)';
+                    setTimeout(() => {
+                        if (enemyImg) { enemyImg.style.filter = ''; enemyImg.style.transform = ''; }
+                    }, 160);
+                }
             } else if (Game.state.enemy && dmgDealt === 0) {
-                this.spawnFloatingText(`MISSED!`, '#9ca3af', 'top-[20%] right-[10%]', box); 
+                this.spawnFloatingText(`VERFEHLT!`, '#9ca3af', 'top-[22%] left-1/2', box); 
             }
 
             if(btn) btn.style.transform = "scale(1)";

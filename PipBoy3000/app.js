@@ -1379,7 +1379,8 @@
         }
         this.password = this.words[Math.floor(Math.random() * this.words.length)] || "PASS";
         this.wordLen = this.password.length;
-        this.attempts = 4;
+        const extraTry = typeof window !== "undefined" && window.CompanionSystem && typeof window.CompanionSystem.getStage3PerkBonus === "function" ? window.CompanionSystem.getStage3PerkBonus("hack_attempts") : 0;
+        this.attempts = 4 + extraTry;
         this.logs = ["> ROBCO TERM-LINK v3.1", "> SYSTEM LOCKED", `> PASSWORT (${this.wordLen} ZEICHEN) EINGEBEN`];
         if (typeof UI !== "undefined" && typeof UI.renderHacking === "function") UI.renderHacking();
       },
@@ -29030,6 +29031,11 @@
       const w = this.radWolkeAufFeld(this.state.player.x, this.state.player.y);
       if (w) {
         this.addRadiation(this.RAD_PRO_FELD);
+        const nowMs = Date.now();
+        if (typeof window !== "undefined" && window.PipAudio && (!this._lastGeigerMs || nowMs - this._lastGeigerMs > 1800)) {
+          this._lastGeigerMs = nowMs;
+          window.PipAudio.play("geiger");
+        }
         if (typeof UI !== "undefined" && UI.log && !this._radWolkenMeldung) {
           UI.log("Du stehst in einer Strahlungswolke!", "text-green-400 font-bold");
           this._radWolkenMeldung = true;
@@ -29063,6 +29069,7 @@
         maxDmg: 12,
         crippleChance: 0.3,
         questId: "q_companion_dog",
+        stage3Perk: "Spürnase (+20% Chance auf Bonus-Beute nach Kampf)",
         desc: "+4 Inventar-Slots, warnt früh vor RAD-Wolken (4 Felder), 6–12 Biss-Folgeangriff (30% Verkrüppeln)."
       },
       ede: {
@@ -29078,6 +29085,7 @@
         maxDmg: 15,
         crippleChance: 0,
         questId: "q_companion_ed",
+        stage3Perk: "RobCo-Override (+1 Rateversuch beim Terminal-Hacking)",
         desc: "+4 Inventar-Slots, Weitbereichs-RAD-Warnung (6 Felder), +6% V.A.T.S.-Treffer, 8–15 Laser-Folgeangriff."
       },
       boone: {
@@ -29094,6 +29102,7 @@
         crippleChance: 0,
         critFollowChance: 0.25,
         questId: "q_companion_boone",
+        stage3Perk: "Scharfschützen-Auge (+8% V.A.T.S.-Kopftrefferchance)",
         desc: "+3 Inventar-Slots, RAD-Warnung, +5% Spieler-Krit, 12–22 Gewehr-Folgeangriff (25% Krit)."
       }
     },
@@ -29113,6 +29122,16 @@
       if (assists >= 25) return { level: 3, title: "Treuer Kamerad", assists, nextAt: null, bonusDmg: 4, bonusSlots: 2, bonusHit: 2 };
       if (assists >= 10) return { level: 2, title: "Gefährte", assists, nextAt: 25, bonusDmg: 2, bonusSlots: 1, bonusHit: 0 };
       return { level: 1, title: "Rekrut", assists, nextAt: 10, bonusDmg: 0, bonusSlots: 0, bonusHit: 0 };
+    },
+    getStage3PerkBonus: function(kind, state) {
+      const active = this.getActive(state);
+      if (!active) return 0;
+      const loy = this.getLoyaltyInfo(active.id, state);
+      if (loy.level < 3) return 0;
+      if (kind === "hack_attempts" && active.id === "ede") return 1;
+      if (kind === "headshot_hit" && active.id === "boone") return 8;
+      if (kind === "extra_loot" && active.id === "rex") return 0.2;
+      return 0;
     },
     recruitRexWithMeat: function() {
       if (window.CoopWalkActionGuard?.isBlocked()) return false;
@@ -30221,6 +30240,7 @@
       }
       this.drawRadClouds(ctx, time);
       this.drawPlayer(ctx);
+      this.drawCompanionOnMap(ctx, time);
       this.drawOtherPlayers(ctx);
       this.updateParticles();
       this.drawParticles(ctx);
@@ -30366,7 +30386,7 @@
           ctx.fillStyle = "#fde047";
           ctx.shadowColor = "#000";
           ctx.shadowBlur = 6;
-          ctx.fillText("⛺ LAGER", scx, scy - 16);
+          ctx.fillText("▲ LAGER", scx, scy - 16);
           ctx.restore();
         }
       }
@@ -30377,11 +30397,12 @@
       const totalMinutes = Math.floor(timePhase * 24 * 60);
       const hours = Math.floor(totalMinutes / 60).toString().padStart(2, "0");
       const mins = (totalMinutes % 60).toString().padStart(2, "0");
-      const wTag = weatherStatus ? ` · ${weatherStatus.icon} ${weatherStatus.label}` : "";
+      const wTag = weatherStatus ? ` · ${weatherStatus.label}` : "";
       ctx.fillStyle = weatherStatus && weatherStatus.kind === "radstorm" ? "#bef264" : "#39ff14";
       ctx.font = "bold 14px VT323, monospace";
       ctx.textAlign = "right";
       ctx.fillText(`ZEIT: ${hours}:${mins}${wTag}`, viewW - 15, 25);
+      this.drawSectorRadar(ctx, viewW, viewH, time);
       const domMissionHud = typeof document !== "undefined" ? document.getElementById("hud-mission-tracker") : null;
       if (!domMissionHud && this.state && this.state.trackedQuestId && this.state.view === "map" && !this.state.inDialog) {
         const qId = this.state.trackedQuestId;
@@ -30534,6 +30555,112 @@
       ctx.fillRect(-4, 0, 8, 6);
       ctx.restore();
     },
+    drawCompanionOnMap: function(ctx, time) {
+      if (!window.CompanionSystem || typeof window.CompanionSystem.getActive !== "function") return;
+      const comp = window.CompanionSystem.getActive(this.state);
+      if (!comp || !this.state || !this.state.player) return;
+      const ts = this.TILE;
+      const rot = this.state.player.rot || 0;
+      const ox = this.state.player.x * ts + ts / 2 - Math.sin(rot) * 14 - Math.cos(rot) * 10;
+      const oy = this.state.player.y * ts + ts / 2 + Math.cos(rot) * 14 - Math.sin(rot) * 10;
+      const bob = Math.sin((time || 0) / 260) * 1.5;
+      ctx.save();
+      ctx.translate(ox, oy + bob);
+      if (comp.id === "ede") {
+        ctx.fillStyle = "#06b6d4";
+        ctx.strokeStyle = "#a5f3fc";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-6, -3);
+        ctx.lineTo(-9, -6);
+        ctx.moveTo(6, -3);
+        ctx.lineTo(9, -6);
+        ctx.stroke();
+      } else if (comp.id === "boone") {
+        ctx.fillStyle = "#22c55e";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = "#eab308";
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(5, 0);
+        ctx.lineTo(-4, 4);
+        ctx.lineTo(-2, 0);
+        ctx.lineTo(-4, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+    drawSectorRadar: function(ctx, viewW, viewH, time) {
+      if (!this.map || !this.map.length || !this.state || !this.state.player || viewW < 300) return;
+      if (this.state.inDialog || this.state.showRadar === false) return;
+      const size = 68;
+      const rx = viewW - size - 14;
+      const ry = 36;
+      const mw = this.MAP_W || this.map[0].length || 45;
+      const mh = this.MAP_H || this.map.length || 45;
+      const sx = size / mw;
+      const sy = size / mh;
+      ctx.save();
+      ctx.fillStyle = "rgba(0, 12, 0, 0.82)";
+      ctx.fillRect(rx, ry, size, size);
+      ctx.strokeStyle = "rgba(57, 255, 20, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(rx, ry, size, size);
+      const exp = this.state.explored || {};
+      const secPre = this.state.sector ? `${this.state.sector.x},${this.state.sector.y},` : "";
+      for (let y = 0; y < mh; y++) {
+        const row = this.map[y];
+        if (!row) continue;
+        for (let x = 0; x < mw; x++) {
+          const t = row[x];
+          if (!exp[secPre + x + "," + y] && !exp[x + "," + y]) continue;
+          if (t === "#" || t === "H") {
+            ctx.fillStyle = "rgba(57, 255, 20, 0.22)";
+            ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
+          } else {
+            ctx.fillStyle = "rgba(57, 255, 20, 0.08)";
+            ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1, sx), Math.max(1, sy));
+          }
+          if (t === "E") {
+            ctx.fillStyle = "#00ffff";
+            ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
+          } else if (t === "C" || t === "V" || t === "S" || t === "N") {
+            ctx.fillStyle = "#eab308";
+            ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
+          } else if (t === "X" || t === "B" || t === "?") {
+            ctx.fillStyle = "#f472b6";
+            ctx.fillRect(rx + x * sx, ry + y * sy, 2, 2);
+          }
+        }
+      }
+      if (this.state.camp && this.state.camp.sector && this.state.sector && this.state.camp.sector.x === this.state.sector.x && this.state.camp.sector.y === this.state.sector.y) {
+        ctx.fillStyle = "#fde047";
+        ctx.fillRect(rx + this.state.camp.x * sx - 1.5, ry + this.state.camp.y * sy - 1.5, 3.5, 3.5);
+      }
+      const pPulse = 2 + Math.sin((time || 0) / 220) * 0.6;
+      ctx.fillStyle = "#39ff14";
+      ctx.beginPath();
+      ctx.arc(rx + this.state.player.x * sx, ry + this.state.player.y * sy, pPulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(57, 255, 20, 0.65)";
+      ctx.font = "10px VT323, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("RADAR", rx + 3, ry + size - 3);
+      ctx.restore();
+    },
     drawTile: function(ctx, x, y, type) {
       const ts = this.TILE;
       const cx = x * ts + ts / 2;
@@ -30550,19 +30677,38 @@
       };
       switch (type) {
         case "R":
-          dI("💰", "#ff3333", 22);
+          ctx.save();
+          ctx.fillStyle = "#450a0a";
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy + 1, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          dI("KK", "#facc15", 11);
+          ctx.restore();
           break;
         case "X":
-          ctx.fillStyle = "#8B4513";
-          ctx.fillRect(cx - 8, cy - 6, 16, 12);
+          ctx.save();
+          ctx.fillStyle = "#5c2d0c";
+          ctx.fillRect(cx - 9, cy - 6, 18, 12);
           ctx.strokeStyle = "#ffd700";
-          ctx.strokeRect(cx - 8, cy - 6, 16, 12);
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cx - 9, cy - 6, 18, 12);
+          ctx.fillStyle = "#ffd700";
+          ctx.fillRect(cx - 2, cy - 2, 4, 4);
+          ctx.restore();
           break;
         case "B":
-          ctx.fillStyle = "#332211";
-          ctx.fillRect(cx - 8, cy - 6, 16, 12);
+          ctx.save();
+          ctx.fillStyle = "#1a2e1a";
+          ctx.fillRect(cx - 9, cy - 6, 18, 12);
           ctx.strokeStyle = "#39ff14";
-          ctx.strokeRect(cx - 8, cy - 6, 16, 12);
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cx - 9, cy - 6, 18, 12);
+          ctx.fillStyle = "#39ff14";
+          ctx.fillRect(cx - 5, cy - 2, 10, 3);
+          ctx.restore();
           break;
         case "v":
           ctx.fillStyle = "#062814";
@@ -30573,10 +30719,32 @@
           dI("▼", "#facc15", 18);
           break;
         case "S":
-          dI("🏪", "#00ff00", 22);
+          ctx.save();
+          ctx.fillStyle = "#052e16";
+          ctx.strokeStyle = "#39ff14";
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(cx - 9, cy - 7, 18, 14);
+          ctx.strokeRect(cx - 9, cy - 7, 18, 14);
+          ctx.fillStyle = "#39ff14";
+          ctx.fillRect(cx - 9, cy - 7, 18, 4);
+          dI("$", "#facc15", 12);
+          ctx.restore();
           break;
         case "H":
-          dI("⛰️", "#888", 22);
+          ctx.save();
+          ctx.fillStyle = "#1f2937";
+          ctx.strokeStyle = "#6b7280";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(cx - 11, cy + 8);
+          ctx.lineTo(cx - 2, cy - 8);
+          ctx.lineTo(cx + 3, cy + 1);
+          ctx.lineTo(cx + 6, cy - 4);
+          ctx.lineTo(cx + 11, cy + 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
           break;
         case "E":
           ctx.fillStyle = "#041d1d";
@@ -30586,10 +30754,24 @@
           dI("EXIT", "#00ffff", 11);
           break;
         case "P":
-          dI("✚", "#ff0000", 18);
+          ctx.save();
+          ctx.fillStyle = "#450a0a";
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(cx - 8, cy - 8, 16, 16);
+          ctx.strokeRect(cx - 8, cy - 8, 16, 16);
+          dI("+", "#ef4444", 18);
+          ctx.restore();
           break;
         case "?":
-          dI("?", "#ff00ff", 20);
+          ctx.save();
+          ctx.strokeStyle = "rgba(232, 121, 249, 0.7)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+          ctx.stroke();
+          dI("?", "#f0abfc", 17);
+          ctx.restore();
           break;
       }
     }
@@ -33106,8 +33288,10 @@
       } else {
         stock = this.state.shop.stock && this.state.shop.stock[id7] !== void 0 ? this.state.shop.stock[id7] : 0;
       }
+      const bountiesDone = Number(this.state.bounties && this.state.bounties.completed || 0);
+      const repFactor = bountiesDone >= 15 ? 0.85 : bountiesDone >= 5 ? 0.9 : 1;
       if (pricePerUnit > 0) {
-        pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor("kaufen")));
+        pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor("kaufen") * repFactor));
       }
       if (stock < itemsPerUnit) {
         if (typeof UI !== "undefined") UI.error("Händler hat das nicht mehr.");
@@ -34520,6 +34704,9 @@
       if (wpn.props && wpn.props.hitBonus) chance += wpn.props.hitBonus;
       if (window.CompanionSystem && typeof window.CompanionSystem.getHitBonus === "function") {
         chance += window.CompanionSystem.getHitBonus(Game.state);
+        if (part.key === "head" && typeof window.CompanionSystem.getStage3PerkBonus === "function") {
+          chance += window.CompanionSystem.getStage3PerkBonus("headshot_hit", Game.state);
+        }
       }
       if (window.VatsSystem) {
         const pMod = window.VatsSystem.getPartModifiers(wpn, part, this.enemy);
@@ -34880,6 +35067,17 @@
             }
             give(d.id, 1);
           });
+        }
+        if (window.CompanionSystem && typeof window.CompanionSystem.getStage3PerkBonus === "function") {
+          const extraChance = window.CompanionSystem.getStage3PerkBonus("extra_loot", Game.state);
+          if (extraChance > 0 && Math.random() < extraChance) {
+            const bonusPool = ["junk_metal", "screws", "adhesive", "cloth"];
+            const pick = bonusPool[Math.floor(Math.random() * bonusPool.length)];
+            if (Game.items && Game.items[pick] && typeof Game.addToInventory === "function") {
+              Game.addToInventory(pick, 1);
+              this.log(`🐕 Rex erschnüffelt Bonus-Material: 1× ${Game.items[pick].name}!`, "text-cyan-300 font-bold");
+            }
+          }
         }
         let mobId = this.enemy && this.enemy.id ? this.enemy.id : null;
         if (!mobId && typeof Game.monsters === "object" && Game.monsters !== null) {
@@ -35763,7 +35961,31 @@
         let displayName = entry.props && entry.props.name ? entry.props.name : itemDef.name;
         let extraClass = entry.props && entry.props.color ? entry.props.color : "";
         const countDisplay2 = entry.count > 1 || itemDef.type === "ammo" ? `<div class="absolute top-0 right-0 bg-green-900 text-[#39ff14] text-[11px] px-1 font-mono border-l border-b border-green-700">${entry.count}</div>` : "";
+        let upgradeBadge = "";
+        if (!isEquipped && Game.state && Game.state.equip) {
+          const eq3 = Game.state.equip;
+          if (itemDef.type === "weapon") {
+            const nDmg = Math.floor((itemDef.baseDmg || 2) * (entry.props && entry.props.dmgMult || 1) * (entry.props && entry.props.modDmgMult || 1));
+            const cW = eq3.weapon;
+            const cDef = cW ? Game.items[cW.id] || cW : null;
+            const cDmg = cW ? Math.floor((cDef.baseDmg || 2) * (cW.props && cW.props.dmgMult || 1) * (cW.props && cW.props.modDmgMult || 1)) : 2;
+            if (nDmg > cDmg) upgradeBadge = '<div class="absolute top-0 left-0 bg-green-950 text-[#39ff14] text-[10px] px-1 font-bold border-r border-b border-green-600" title="Stärker als aktuelle Waffe">▲</div>';
+          } else if (["head", "body", "arms", "legs", "feet"].includes(itemDef.type)) {
+            const nDef = (itemDef.def || 0) + (itemDef.bonus && itemDef.bonus.DEF || 0);
+            const cA = eq3[itemDef.type];
+            const cADef = cA ? Game.items[cA.id] || cA : null;
+            const cDefVal = cADef ? (cADef.def || 0) + (cADef.bonus && cADef.bonus.DEF || 0) : 0;
+            if (nDef > cDefVal) upgradeBadge = '<div class="absolute top-0 left-0 bg-green-950 text-[#39ff14] text-[10px] px-1 font-bold border-r border-b border-green-600" title="Mehr Schutz als aktuell ausgerüstet">▲</div>';
+          } else if (itemDef.type === "back") {
+            const nSl = itemDef.bonus && itemDef.bonus.slots || 0;
+            const cB = eq3.back;
+            const cBDef = cB ? Game.items[cB.id] || cB : null;
+            const cSl = cBDef ? cBDef.bonus && cBDef.bonus.slots || 0 : 0;
+            if (nSl > cSl) upgradeBadge = '<div class="absolute top-0 left-0 bg-green-950 text-[#39ff14] text-[10px] px-1 font-bold border-r border-b border-green-600" title="Mehr Plätze als aktueller Rucksack">▲</div>';
+          }
+        }
         btn.innerHTML = `
+                ${upgradeBadge}
                 <div class="flex items-center justify-center">${itemBild(itemDef, entry)}</div>
                 <div class="text-[11px] leading-tight truncate max-w-full px-1 font-bold text-green-300 ${extraClass}">${displayName}</div>
                 ${countDisplay2}
@@ -37038,6 +37260,7 @@
                     </span>
                 </div>
                 <div class="text-xs text-green-300/90">${comp.desc}</div>
+                ${comp.stage3Perk ? `<div class="text-[11px] font-mono ${loy.level >= 3 ? "text-[#39ff14]" : "text-green-700"}">${loy.level >= 3 ? "★ STUFE-3-PERK AKTIV:" : "○ AB STUFE 3:"} ${comp.stage3Perk}</div>` : ""}
                 <div class="flex flex-wrap justify-between items-center pt-1.5 border-t border-green-900/50 gap-2">
                     <div class="text-[11px] ${isUnlocked ? "text-cyan-300" : "text-yellow-300/90"} font-mono">${questInfoHtml}</div>
                     <div class="flex flex-wrap gap-1.5" data-comp-btn="${comp.id}"></div>
@@ -37241,6 +37464,8 @@
       const maxSlots = Game.getMaxSlots();
       const isFull = usedSlots >= maxSlots;
       const invColor = isFull ? "text-red-400 animate-pulse" : "text-[#39ff14]";
+      const bountiesDone = Number(Game.state.bounties && Game.state.bounties.completed || 0);
+      const repDiscPct = bountiesDone >= 15 ? 15 : bountiesDone >= 5 ? 10 : 0;
       const header = document.createElement("div");
       header.className = "pip-header text-left";
       header.innerHTML = `
@@ -37249,7 +37474,7 @@
                     <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block" style="mix-blend-mode: screen;">
                     <div class="min-w-0">
                         <h2 class="pip-title leading-none">HANDELSPOSTEN</h2>
-                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span></div>
+                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ""}</div>
                     </div>
                 </div>
                 <div class="flex gap-2 shrink-0">
@@ -37352,6 +37577,22 @@
         return row;
       };
       if (ammoRows.length > 0) {
+        const eqWpn = Game.state && Game.state.equip && Game.state.equip.weapon;
+        const eqWpnDef = eqWpn && Game.items && Game.items[eqWpn.id];
+        const activeAmmoId = eqWpn && (eqWpn.ammoType || eqWpnDef && eqWpnDef.ammoType);
+        const activeAmmoEntry = activeAmmoId ? ammoRows.find((a) => a.id === activeAmmoId) : null;
+        if (activeAmmoEntry && activeAmmoEntry.qty >= 10) {
+          const refillPrice = Math.max(1, Math.round((activeAmmoEntry.item.cost || 1) * 10 * (typeof Game.charismaFaktor === "function" ? Game.charismaFaktor("kaufen") : 1)));
+          const canRefill = myCaps >= refillPrice;
+          const refillBtn = document.createElement("button");
+          refillBtn.type = "button";
+          refillBtn.id = "btn-shop-refill-ammo";
+          refillBtn.disabled = !canRefill;
+          refillBtn.className = `action-button w-full mb-2 text-xs font-bold ${canRefill ? "border-cyan-400 text-cyan-300" : "opacity-50 cursor-not-allowed"}`;
+          refillBtn.textContent = `SCHNELLKAUF: 10× ${activeAmmoEntry.item.name.toUpperCase()} FÜR AKTIVE WAFFE (${refillPrice} KK)`;
+          refillBtn.onclick = () => Game.buyItem(activeAmmoEntry.id, 1);
+          container.appendChild(refillBtn);
+        }
         ammoRows.forEach((entry) => {
           container.appendChild(createRow(
             UI.itemSymbol(entry.id, "ammo", "gross"),
@@ -39018,6 +39259,9 @@
           onlineBadge.className = "absolute top-2 right-2 text-[10px] font-mono border border-green-900 bg-black/80 px-1 rounded " + (count > 1 ? "text-green-400" : "text-gray-600");
         }
       }
+      if (typeof this.updateQuickbar === "function") {
+        this.updateQuickbar();
+      }
     },
     shakeView: function() {
       if (this.els.view) {
@@ -39299,9 +39543,10 @@
                 <div id="scanline" class="pointer-events-none absolute inset-0 bg-repeat-y opacity-10"></div>
                 <div id="vignette" class="pointer-events-none absolute inset-0 radial-gradient"></div>
 
-                <div class="absolute bottom-4 left-4 text-green-400 font-mono text-sm bg-black/50 px-2 py-1 border border-green-900 z-40 pointer-events-none">
+                <div class="hidden sm:block absolute bottom-4 left-4 text-green-400 font-mono text-sm bg-black/50 px-2 py-1 border border-green-900 z-40 pointer-events-none">
                     DIAGNOSE: ${Game.state.zone || "Unbekannt"}
                 </div>
+                <div id="hud-quickbar" class="absolute bottom-3 left-3 sm:left-1/2 sm:-translate-x-1/2 flex items-center gap-1.5 z-40 pointer-events-auto"></div>
                 <div class="absolute bottom-20 right-4 flex flex-col gap-2 md:hidden z-40">
                     <button data-coop-interactive="1" onclick="(window.CoopSession&&window.CoopSession.isWalking())?window.CoopSession.move(0,-1):Game.move(0, -1)" class="p-4 bg-green-900/30 border border-green-500 rounded active:bg-green-500 pointer-events-auto">⬆️</button>
                     <div class="flex gap-2">
@@ -39312,7 +39557,46 @@
                 </div>
             </div>
         `;
+      if (typeof this.updateQuickbar === "function") this.updateQuickbar();
       if (Game.initCanvas) Game.initCanvas();
+    },
+    quickUseItem: function(itemId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return false;
+      if (Game.state.view === "combat" || Game.state.inDialog) return false;
+      const idx = Game.state.inventory.findIndex((i) => i && i.id === itemId && i.count > 0);
+      if (idx < 0) return false;
+      if (typeof Game.useItem === "function") Game.useItem(idx, 1);
+      if (window.PipAudio) window.PipAudio.play("open");
+      if (typeof UI.update === "function") UI.update();
+      return true;
+    },
+    updateQuickbar: function() {
+      const bar = document.getElementById("hud-quickbar");
+      if (!bar || !Game || !Game.state) return;
+      const inv = Array.isArray(Game.state.inventory) ? Game.state.inventory : [];
+      const countOf = (id7) => inv.filter((i) => i && i.id === id7).reduce((s, i) => s + (Number(i.count) || 0), 0);
+      const stimId = countOf("super_stimpack") > 0 && Game.state.hp < Game.state.maxHp * 0.5 ? "super_stimpack" : "stimpack";
+      const stimCnt = countOf(stimId);
+      const radCnt = countOf("radaway");
+      const radioOn = typeof window !== "undefined" && window.PipAudio && typeof window.PipAudio.isRadioOn === "function" ? window.PipAudio.isRadioOn() : false;
+      bar.innerHTML = `
+            <button type="button" data-quickbar-item="${stimId}" ${stimCnt > 0 ? "" : "disabled"}
+                onclick="UI.quickUseItem('${stimId}')"
+                class="px-2 py-1 text-xs font-mono font-bold border bg-black/85 transition-colors ${stimCnt > 0 ? "border-green-500 text-[#39ff14] hover:bg-green-950/80" : "border-green-900/50 text-green-800 opacity-50 cursor-not-allowed"}">
+                +${stimId === "super_stimpack" ? "S-STIM" : "STIM"} (${stimCnt})
+            </button>
+            <button type="button" data-quickbar-item="radaway" ${radCnt > 0 ? "" : "disabled"}
+                onclick="UI.quickUseItem('radaway')"
+                class="px-2 py-1 text-xs font-mono font-bold border bg-black/85 transition-colors ${radCnt > 0 ? "border-yellow-600 text-yellow-300 hover:bg-yellow-950/70" : "border-green-900/50 text-green-800 opacity-50 cursor-not-allowed"}">
+                RAD-AW (${radCnt})
+            </button>
+            <button type="button" data-quickbar-radio="1"
+                onclick="if(window.PipAudio){window.PipAudio.toggleRadio(); UI.updateQuickbar();}"
+                class="px-2 py-1 text-xs font-mono font-bold border bg-black/85 transition-colors ${radioOn ? "border-cyan-400 text-cyan-300" : "border-green-800 text-green-500 hover:border-green-500"}">
+                ${radioOn ? "♪ RADIO EIN" : "♪ RADIO"}
+            </button>
+        `;
     },
     renderFullscreenWorldMap: function(container) {
       container.innerHTML = `
@@ -39512,6 +39796,26 @@
                             <span class="${weather.color} font-bold">${weather.icon} ${weather.label}</span>
                         </div>`);
         }
+        const kills = Number(p.kills || 0);
+        const bountiesDone = Number(p.bounties && p.bounties.completed || 0);
+        const compCount = window.CompanionSystem && window.CompanionSystem.getUnlocked(p).length || 0;
+        const modded = !!(eq3.weapon && eq3.weapon.mods && Object.values(eq3.weapon.mods).some(Boolean));
+        const campLvl = p.camp && p.camp.level || 0;
+        const bestiaryKeys = p.bestiary ? Object.keys(p.bestiary).filter((k) => (p.bestiary[k]?.kills || 0) > 0).length : 0;
+        const badges = [
+          { ok: kills >= 15, label: "KAMMERJÄGER", hint: "15+ Gegner besiegt" },
+          { ok: bountiesDone >= 5, label: "KOPFGELDJÄGER", hint: "5+ Kopfgelder" },
+          { ok: compCount >= 2, label: "RUDELFÜHRER", hint: "2+ Begleiter" },
+          { ok: modded, label: "TÜFTLER", hint: "Modifizierte Waffe" },
+          { ok: campLvl >= 2, label: "PIONIER", hint: "Lager Stufe 2+" },
+          { ok: bestiaryKeys >= 6, label: "FORSCHER", hint: "6+ Monsterarten" }
+        ];
+        blocks.push(`<div id="char-milestones" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs">
+                        <div class="text-yellow-400 font-bold tracking-widest uppercase mb-1.5">★ ÖDLAND-ABZEICHEN (${badges.filter((b) => b.ok).length}/${badges.length})</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                            ${badges.map((b) => `<div title="${b.hint}" class="px-2 py-1 border ${b.ok ? "border-[#39ff14] text-[#39ff14] bg-green-950/40 font-bold" : "border-green-900/40 text-green-800 opacity-55"} truncate text-[11px]">${b.ok ? "✔" : "○"} ${b.label}</div>`).join("")}
+                        </div>
+                    </div>`);
         return blocks.join("");
       })()}
             </div>
@@ -39574,50 +39878,119 @@
       const canvas = document.getElementById(canvasId);
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
+      if (!ctx) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = "#1aff1a";
-      ctx.fillStyle = "#1aff1a";
-      ctx.lineWidth = 2.5;
+      const eq3 = typeof Game !== "undefined" && Game.state && Game.state.equip || {};
       const cx = canvas.width / 2;
       const cy = canvas.height / 2;
+      ctx.save();
+      ctx.strokeStyle = "#39ff14";
+      ctx.fillStyle = "#39ff14";
+      ctx.lineWidth = 2.5;
+      if (eq3.back && eq3.back.id) {
+        ctx.save();
+        ctx.fillStyle = "rgba(57, 255, 20, 0.14)";
+        ctx.fillRect(cx - 34, cy - 30, 14, 52);
+        ctx.strokeRect(cx - 34, cy - 30, 14, 52);
+        ctx.restore();
+      }
       ctx.beginPath();
-      ctx.arc(cx, cy - 60, 30, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 60, 28, 0, Math.PI * 2);
       ctx.stroke();
+      if (eq3.head && eq3.head.id) {
+        if (eq3.head.id === "gas_mask") {
+          ctx.beginPath();
+          ctx.arc(cx - 10, cy - 62, 6, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx + 10, cy - 62, 6, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, cy - 45, 8, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(cx, cy - 63, 32, Math.PI * 1.05, Math.PI * 1.95);
+          ctx.stroke();
+        }
+      } else {
+        ctx.beginPath();
+        ctx.arc(cx - 10, cy - 84, 11, Math.PI, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx - 10, cy - 65, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx + 10, cy - 65, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy - 58, 13, 0.2 * Math.PI, 0.8 * Math.PI);
+        ctx.stroke();
+      }
+      const isHeavy = eq3.body && (eq3.body.id === "power_armor" || eq3.body.id === "combat_armor" || eq3.body.id === "metal_armor");
       ctx.beginPath();
-      ctx.arc(cx - 10, cy - 85, 12, Math.PI, 0);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx - 18, cy - 30);
-      ctx.lineTo(cx + 18, cy - 30);
-      ctx.lineTo(cx + 22, cy + 30);
-      ctx.lineTo(cx - 22, cy + 30);
+      ctx.moveTo(cx - (isHeavy ? 24 : 18), cy - 30);
+      ctx.lineTo(cx + (isHeavy ? 24 : 18), cy - 30);
+      ctx.lineTo(cx + 22, cy + 32);
+      ctx.lineTo(cx - 22, cy + 32);
       ctx.closePath();
       ctx.stroke();
+      if (isHeavy) {
+        ctx.strokeRect(cx - 32, cy - 34, 12, 16);
+        ctx.strokeRect(cx + 20, cy - 34, 12, 16);
+      }
       ctx.beginPath();
       ctx.moveTo(cx + 18, cy - 20);
-      ctx.lineTo(cx + 50, cy - 40);
+      ctx.lineTo(cx + 46, cy - 32);
       ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(cx - 18, cy - 20);
-      ctx.lineTo(cx - 40, cy);
+      ctx.lineTo(cx - 38, cy);
+      ctx.stroke();
+      if (eq3.weapon && eq3.weapon.id && eq3.weapon.id !== "fists") {
+        ctx.save();
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 2.5;
+        const wId = String(eq3.weapon.id);
+        if (wId.includes("rifle") || wId.includes("shotgun") || wId.includes("plasma") || wId.includes("laser")) {
+          ctx.beginPath();
+          ctx.moveTo(cx + 38, cy - 32);
+          ctx.lineTo(cx + 76, cy - 42);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(cx + 44, cy - 32);
+          ctx.lineTo(cx + 62, cy - 48);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, cy + 32);
+      ctx.lineTo(cx - 18, cy + 88);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(cx - 12, cy + 30);
-      ctx.lineTo(cx - 18, cy + 85);
+      ctx.moveTo(cx + 12, cy + 32);
+      ctx.lineTo(cx + 18, cy + 88);
       ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx + 12, cy + 30);
-      ctx.lineTo(cx + 18, cy + 85);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(cx - 10, cy - 65, 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(cx + 10, cy - 65, 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(cx, cy - 60, 15, 0.2 * Math.PI, 0.8 * Math.PI);
-      ctx.stroke();
+      if (eq3.feet && eq3.feet.id) {
+        ctx.fillRect(cx - 26, cy + 84, 14, 6);
+        ctx.fillRect(cx + 12, cy + 84, 14, 6);
+      }
+      const comp = window.CompanionSystem && typeof window.CompanionSystem.getActive === "function" ? window.CompanionSystem.getActive(Game.state) : null;
+      if (comp) {
+        ctx.save();
+        ctx.strokeStyle = "#22d3ee";
+        ctx.fillStyle = "#22d3ee";
+        ctx.font = "bold 12px VT323, monospace";
+        ctx.textAlign = "center";
+        ctx.beginPath();
+        ctx.arc(cx - 58, cy + 64, 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillText(comp.id.toUpperCase(), cx - 58, cy + 88);
+        ctx.restore();
+      }
+      ctx.restore();
     },
     renderCharacterSelection: function(saves) {
       this.charSelectMode = true;
@@ -39843,6 +40216,7 @@
                     <div class="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 ${enemy.isLegendary ? "border-yellow-400" : "border-[#39ff14]"} pointer-events-none z-20"></div>
                     <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 ${enemy.isLegendary ? "border-yellow-400" : "border-[#39ff14]"} pointer-events-none z-20"></div>
                     <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150" style="mix-blend-mode: screen;" onerror="this.closest('.vats-monster-frame')?.remove()">
+                    <div id="vats-reticle-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
                 `;
           headerWrap.parentElement.insertBefore(frame, insertAnchor.nextSibling);
           insertAnchor = frame;
@@ -39898,7 +40272,8 @@
         const mastery = window.BestiaryMastery && enemy ? window.BestiaryMastery.getBonus(enemy, Game.state) : null;
         const masteryBadge = mastery && mastery.tier ? `<span class="text-[10px] border border-cyan-500/70 text-cyan-300 bg-cyan-950/40 px-1.5 py-0.5 font-mono">🏆 ${mastery.tier} (+${mastery.dmgPct}% DMG)</span>` : "";
         const comp = window.CompanionSystem && typeof window.CompanionSystem.getActive === "function" ? window.CompanionSystem.getActive(Game.state) : null;
-        const compBadge = comp ? `<span class="text-[10px] border border-green-600 text-green-300 bg-black/80 px-1.5 py-0.5 font-mono">${comp.icon} ${comp.name.split(" ")[0]}</span>` : "";
+        const compLoy = comp ? window.CompanionSystem.getLoyaltyInfo(comp.id, Game.state) : null;
+        const compBadge = comp ? `<span class="text-[10px] border border-green-600 text-green-300 bg-black/80 px-1.5 py-0.5 font-mono">${comp.icon} ${comp.name.split(" ")[0]} St.${compLoy ? compLoy.level : 1}</span>` : "";
         modsBar.innerHTML = `<span class="text-[10px] border border-green-700 bg-black/80 text-[#39ff14] px-1.5 py-0.5 font-bold truncate max-w-[160px]">${wName}</span>` + badges.map((b) => `<span title="${b.desc || ""}" class="text-[10px] border ${b.desc ? "border-yellow-500/70 text-yellow-300 bg-yellow-950/30" : "border-green-800 text-green-400 bg-black/70"} px-1.5 py-0.5 font-mono">${b.badge}</span>`).join("") + synBadge + masteryBadge + compBadge;
       }
       const debuffsBar = document.getElementById("vats-debuffs-bar");
@@ -39990,6 +40365,25 @@
             `;
         container.appendChild(btn);
       });
+      const reticleLayer = document.getElementById("vats-reticle-overlay");
+      if (reticleLayer) {
+        const coords = [
+          { top: "18%", left: "50%" },
+          { top: "50%", left: "50%" },
+          { top: "76%", left: "36%" },
+          { top: "76%", left: "64%" }
+        ];
+        reticleLayer.innerHTML = Combat.bodyParts.slice(0, 4).map((part, idx) => {
+          const pos = coords[idx] || coords[1];
+          const chance = typeof Combat.calculateHitChance === "function" ? Combat.calculateHitChance(idx) : 0;
+          const active = Combat.selectedPart === idx;
+          return `<button type="button" data-vats-node="${idx}" onclick="UI.triggerVatsAttack(${idx}, ${chance})"
+                    style="top:${pos.top};left:${pos.left};transform:translate(-50%,-50%)"
+                    class="pointer-events-auto absolute px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-sm transition-all ${active ? "border-yellow-400 bg-yellow-950/80 text-yellow-300 shadow-[0_0_8px_rgba(250,204,21,0.7)]" : "border-green-500/70 bg-black/75 text-[#39ff14] hover:border-yellow-400"}">
+                    ◎ ${chance}%
+                </button>`;
+        }).join("");
+      }
       if (typeof Combat.moveSelection === "function") Combat.moveSelection(0);
     },
     triggerVatsAttack: function(index, chance) {
@@ -39999,18 +40393,20 @@
       const nameEl = document.getElementById("enemy-name");
       const box = nameEl ? nameEl.closest(".bg-black") || nameEl.parentElement : null;
       const btn = document.getElementById(`btn-vats-${index}`);
+      const enemyImg = document.getElementById("enemy-img");
+      const animOn = !(typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("animations"));
       const enemyPreHp = Game.state.enemy ? Game.state.enemy.hp : 0;
       const playerPreHp = Game.state.hp;
       if (btn) btn.style.transform = "scale(1.05)";
-      if (box) {
+      if (animOn && box) {
         box.style.transform = "translate(2px, 3px) rotate(0.5deg)";
+        setTimeout(() => {
+          if (box) box.style.transform = "translate(-2px, -1px) rotate(-0.5deg)";
+        }, 50);
+        setTimeout(() => {
+          if (box) box.style.transform = "translate(0px, 0px) rotate(0deg)";
+        }, 200);
       }
-      setTimeout(() => {
-        if (box) box.style.transform = "translate(-2px, -1px) rotate(-0.5deg)";
-      }, 50);
-      setTimeout(() => {
-        if (box) box.style.transform = "translate(0px, 0px) rotate(0deg)";
-      }, 200);
       setTimeout(() => {
         if (typeof Combat !== "undefined") Combat.playerAttack(index);
         const enemyPostHp = Game.state.enemy ? Game.state.enemy.hp : 0;
@@ -40018,7 +40414,7 @@
         const dmgDealt = enemyPreHp - enemyPostHp;
         const dmgTaken = playerPreHp - playerPostHp;
         if (dmgTaken > 0) {
-          this.spawnFloatingText(`-${Math.round(dmgTaken)} HP`, "#ef4444", "bottom-[20%] left-1/2", box);
+          this.spawnFloatingText(`-${Math.round(dmgTaken)} TP`, "#ef4444", "bottom-[20%] left-1/2", box);
           const dmgFlash = document.createElement("div");
           dmgFlash.className = "absolute inset-0 z-[4900] bg-red-600/30 pointer-events-none opacity-0 transition-opacity mix-blend-overlay";
           if (box) box.appendChild(dmgFlash);
@@ -40029,9 +40425,20 @@
           }, 100);
         }
         if (dmgDealt > 0) {
-          this.spawnFloatingText(`-${Math.round(dmgDealt)} HP`, "#39ff14", "top-[20%] right-[10%]", box);
+          const isBig = dmgDealt >= Math.max(18, Math.round(enemyPreHp * 0.35));
+          this.spawnFloatingText(isBig ? `KRIT! -${Math.round(dmgDealt)}` : `-${Math.round(dmgDealt)} TP`, isBig ? "#facc15" : "#39ff14", "top-[22%] left-1/2", box);
+          if (enemyImg && animOn) {
+            enemyImg.style.filter = "brightness(2) drop-shadow(0 0 12px #39ff14)";
+            enemyImg.style.transform = "scale(0.95)";
+            setTimeout(() => {
+              if (enemyImg) {
+                enemyImg.style.filter = "";
+                enemyImg.style.transform = "";
+              }
+            }, 160);
+          }
         } else if (Game.state.enemy && dmgDealt === 0) {
-          this.spawnFloatingText(`MISSED!`, "#9ca3af", "top-[20%] right-[10%]", box);
+          this.spawnFloatingText(`VERFEHLT!`, "#9ca3af", "top-[22%] left-1/2", box);
         }
         if (btn) btn.style.transform = "scale(1)";
         if (nameEl) nameEl.dataset.vatsApplied = "false";
@@ -40736,11 +41143,43 @@
         else statsText = item.desc || "Item";
       }
       const isUsable = !!item.raw || !["junk", "component", "misc", "rare", "ammo", "weapon_mod"].includes(item.type);
+      let compareHtml = "";
+      const armorSlotTypes = ["head", "body", "arms", "legs", "feet"];
+      if (Game.state && Game.state.equip) {
+        if (item.type === "weapon") {
+          const eqW = Game.state.equip.weapon;
+          const newDmg = invItem.props && invItem.props.modDmgMult ? Math.floor((item.baseDmg || 2) * (invItem.props.dmgMult || 1) * invItem.props.modDmgMult) : Math.floor((item.baseDmg || 2) * (invItem.props && invItem.props.dmgMult || 1));
+          const curDef = eqW ? Game.items[eqW.id] || eqW : null;
+          const curDmg = eqW ? Math.floor((curDef.baseDmg || 2) * (eqW.props && eqW.props.dmgMult || 1) * (eqW.props && eqW.props.modDmgMult || 1)) : 2;
+          const diff = newDmg - curDmg;
+          const cls = diff > 0 ? "text-[#39ff14]" : diff < 0 ? "text-red-400" : "text-gray-400";
+          const arrow = diff > 0 ? "▲" : diff < 0 ? "▼" : "=";
+          compareHtml = `<div class="text-xs font-mono ${cls} mt-1">VERGLEICH VS. AKTIV: ${diff >= 0 ? "+" : ""}${diff} DMG ${arrow}</div>`;
+        } else if (armorSlotTypes.includes(item.type)) {
+          const eqA = Game.state.equip[item.type];
+          const newDef = (item.def || 0) + (item.bonus && item.bonus.DEF || 0);
+          const eqDefObj = eqA ? Game.items[eqA.id] || eqA : null;
+          const curDef = eqDefObj ? (eqDefObj.def || 0) + (eqDefObj.bonus && eqDefObj.bonus.DEF || 0) : 0;
+          const diff = newDef - curDef;
+          const cls = diff > 0 ? "text-[#39ff14]" : diff < 0 ? "text-red-400" : "text-gray-400";
+          const arrow = diff > 0 ? "▲" : diff < 0 ? "▼" : "=";
+          compareHtml = `<div class="text-xs font-mono ${cls} mt-1">VERGLEICH VS. AKTIV: ${diff >= 0 ? "+" : ""}${diff} DEF ${arrow}</div>`;
+        } else if (item.type === "back") {
+          const eqB = Game.state.equip.back;
+          const newSlots = item.bonus && item.bonus.slots || 0;
+          const eqBDef = eqB ? Game.items[eqB.id] || eqB : null;
+          const curSlots = eqBDef ? eqBDef.bonus && eqBDef.bonus.slots || 0 : 0;
+          const diff = newSlots - curSlots;
+          const cls = diff > 0 ? "text-[#39ff14]" : diff < 0 ? "text-red-400" : "text-gray-400";
+          const arrow = diff > 0 ? "▲" : diff < 0 ? "▼" : "=";
+          compareHtml = `<div class="text-xs font-mono ${cls} mt-1">VERGLEICH VS. AKTIV: ${diff >= 0 ? "+" : ""}${diff} SLOTS ${arrow}</div>`;
+        }
+      }
       box.innerHTML = `
             <div class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, "voll")}</div>
             <h2 class="text-2xl font-bold text-green-400 mb-2 tracking-wider">${displayName}</h2>
             <div class="text-sm text-green-200 mb-4 border-t border-b border-green-900 py-2 uppercase">
-                TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>
+                TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>${compareHtml}
             </div>
             <p class="text-green-300 mb-4 text-sm leading-snug">${item.type === "weapon_mod" ? "AN DER WAFFEN-WERKBANK (RUSTY SPRINGS -> MODDEN) ANBRINGBAR." : isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN ODER CRAFTEN GEEIGNET."}</p>
         `;
@@ -42039,12 +42478,56 @@
             this._tone(95, 0.45, "sawtooth", 0.08, 0, 58);
             this._tone(160, 0.25, "triangle", 0.05, 0.22, 120);
             break;
+          case "geiger":
+            this._tone(1800, 0.015, "square", 0.04, 0);
+            this._tone(2400, 0.012, "square", 0.03, 0.05);
+            this._tone(1500, 0.015, "square", 0.04, 0.11);
+            break;
+          case "loot":
+            this._tone(660, 0.07, "triangle", 0.07, 0);
+            this._tone(990, 0.12, "triangle", 0.07, 0.06);
+            break;
+          case "campfire":
+            this._tone(320, 0.08, "sine", 0.04, 0, 480);
+            break;
           case "error":
             this._tone(190, 0.18, "square", 0.08, 0, 130);
             break;
           default:
             this._tone(660, 0.05, "triangle", 0.05);
         }
+      },
+      _radioTimer: null,
+      _radioStep: 0,
+      _radioNotes: [220, 261.63, 329.63, 293.66, 220, 246.94, 329.63, 196],
+      isRadioOn: function() {
+        return !!this._radioTimer;
+      },
+      toggleRadio: function() {
+        if (this._radioTimer) {
+          clearInterval(this._radioTimer);
+          this._radioTimer = null;
+          this.play("click");
+          return false;
+        }
+        if (!window.PipSettings || !window.PipSettings.get("sound")) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Aktiviere zuerst Pip-Boy Töne in den Einstellungen.", "text-yellow-400");
+          return false;
+        }
+        this._radioStep = 0;
+        this._radioTimer = setInterval(() => {
+          if (!window.PipSettings || !window.PipSettings.get("sound")) {
+            clearInterval(this._radioTimer);
+            this._radioTimer = null;
+            return;
+          }
+          const note = this._radioNotes[this._radioStep % this._radioNotes.length];
+          this._tone(note, 0.48, "triangle", 0.025, 0);
+          if (this._radioStep % 4 === 0) this._tone(note * 0.5, 0.65, "sine", 0.02, 0.02);
+          this._radioStep++;
+        }, 680);
+        this.play("open");
+        return true;
       }
     };
   })();

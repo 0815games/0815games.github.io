@@ -644,6 +644,7 @@ Object.assign(Game, {
         this.drawRadClouds(ctx, time);
 
         this.drawPlayer(ctx); 
+        this.drawCompanionOnMap(ctx, time);
         this.drawOtherPlayers(ctx);
 
         this.updateParticles(); 
@@ -823,7 +824,7 @@ Object.assign(Game, {
                 ctx.fillStyle = '#fde047';
                 ctx.shadowColor = '#000';
                 ctx.shadowBlur = 6;
-                ctx.fillText('⛺ LAGER', scx, scy - 16);
+                ctx.fillText('▲ LAGER', scx, scy - 16);
                 ctx.restore();
             }
         }
@@ -834,12 +835,14 @@ Object.assign(Game, {
         const totalMinutes = Math.floor(timePhase * 24 * 60);
         const hours = Math.floor(totalMinutes / 60).toString().padStart(2, '0');
         const mins = (totalMinutes % 60).toString().padStart(2, '0');
-        const wTag = weatherStatus ? ` · ${weatherStatus.icon} ${weatherStatus.label}` : '';
+        const wTag = weatherStatus ? ` · ${weatherStatus.label}` : '';
         
         ctx.fillStyle = (weatherStatus && weatherStatus.kind === 'radstorm') ? "#bef264" : "#39ff14";
         ctx.font = "bold 14px VT323, monospace";
         ctx.textAlign = "right";
         ctx.fillText(`ZEIT: ${hours}:${mins}${wTag}`, viewW - 15, 25);
+
+        this.drawSectorRadar(ctx, viewW, viewH, time);
 
         const domMissionHud = (typeof document !== 'undefined') ? document.getElementById('hud-mission-tracker') : null;
         if(!domMissionHud && this.state && this.state.trackedQuestId && this.state.view === 'map' && !this.state.inDialog) {
@@ -946,7 +949,170 @@ Object.assign(Game, {
     },
     drawMonster: function(ctx,x,y,time) { const ts=this.TILE; const px=x*ts+ts/2; const py=y*ts+ts/2; const sc=1+Math.sin(time/200)*0.1; ctx.save(); ctx.translate(px,py); ctx.scale(sc,sc); ctx.fillStyle="#d32f2f"; ctx.beginPath(); ctx.arc(0,0,8,0,Math.PI*2); ctx.fill(); ctx.strokeStyle="#ff5252"; ctx.lineWidth=2; for(let i=0;i<8;i++){ ctx.beginPath(); ctx.moveTo(0,0); const a=(i/8)*Math.PI*2; ctx.lineTo(Math.cos(a)*12,Math.sin(a)*12); ctx.stroke(); } ctx.fillStyle="#ffeb3b"; ctx.fillRect(-4,-2,3,3); ctx.fillRect(2,-2,3,3); ctx.restore(); },
     drawWanderer: function(ctx,x,y,time) { const ts=this.TILE; const px=x*ts+ts/2; const py=y*ts+ts/2; const b=Math.abs(Math.sin(time/300))*3; ctx.save(); ctx.translate(px,py-b); ctx.fillStyle="#4fc3f7"; ctx.beginPath(); ctx.arc(0,-6,5,Math.PI,0); ctx.lineTo(6,10); ctx.lineTo(-6,10); ctx.fill(); ctx.fillStyle="#8d6e63"; ctx.fillRect(-4,0,8,6); ctx.restore(); },
-    drawTile: function(ctx,x,y,type) { const ts=this.TILE; const cx=x*ts+ts/2; const cy=y*ts+ts/2; const dI=(c,cl,s=20)=>{ctx.font=`bold ${s}px VT323, monospace`;ctx.fillStyle=cl;ctx.textAlign="center";ctx.textBaseline="middle";ctx.shadowColor=cl;ctx.shadowBlur=5;ctx.fillText(c,cx,cy);ctx.shadowBlur=0;}; switch(type){ case 'R':dI("💰","#ff3333",22);break; case 'X':ctx.fillStyle="#8B4513";ctx.fillRect(cx-8,cy-6,16,12);ctx.strokeStyle="#ffd700";ctx.strokeRect(cx-8,cy-6,16,12);break; case 'B':ctx.fillStyle="#332211";ctx.fillRect(cx-8,cy-6,16,12);ctx.strokeStyle="#39ff14";ctx.strokeRect(cx-8,cy-6,16,12);break; case 'v':ctx.fillStyle="#062814";ctx.fillRect(cx-10,cy-10,20,20);ctx.strokeStyle="#facc15";ctx.lineWidth=2;ctx.strokeRect(cx-10,cy-10,20,20);dI("▼","#facc15",18);break; case 'S':dI("🏪","#00ff00",22);break; case 'H':dI("⛰️","#888",22);break; case 'E':ctx.fillStyle="#041d1d";ctx.fillRect(cx-12,cy-8,24,16);ctx.strokeStyle="#00ffff";ctx.strokeRect(cx-12,cy-8,24,16);dI("EXIT","#00ffff",11);break; case 'P':dI("✚","#ff0000",18);break; case '?':dI("?","#ff00ff",20);break; } }
+    drawCompanionOnMap: function(ctx, time) {
+        if (!window.CompanionSystem || typeof window.CompanionSystem.getActive !== 'function') return;
+        const comp = window.CompanionSystem.getActive(this.state);
+        if (!comp || !this.state || !this.state.player) return;
+        const ts = this.TILE;
+        const rot = this.state.player.rot || 0;
+        const ox = this.state.player.x * ts + ts / 2 - Math.sin(rot) * 14 - Math.cos(rot) * 10;
+        const oy = this.state.player.y * ts + ts / 2 + Math.cos(rot) * 14 - Math.sin(rot) * 10;
+        const bob = Math.sin((time || 0) / 260) * 1.5;
+
+        ctx.save();
+        ctx.translate(ox, oy + bob);
+        if (comp.id === 'ede') {
+            ctx.fillStyle = '#06b6d4';
+            ctx.strokeStyle = '#a5f3fc';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-6, -3); ctx.lineTo(-9, -6); ctx.moveTo(6, -3); ctx.lineTo(9, -6); ctx.stroke();
+        } else if (comp.id === 'boone') {
+            ctx.fillStyle = '#22c55e';
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        } else {
+            ctx.fillStyle = '#eab308';
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(5, 0); ctx.lineTo(-4, 4); ctx.lineTo(-2, 0); ctx.lineTo(-4, -4);
+            ctx.closePath();
+            ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+    },
+
+    drawSectorRadar: function(ctx, viewW, viewH, time) {
+        if (!this.map || !this.map.length || !this.state || !this.state.player || viewW < 300) return;
+        if (this.state.inDialog || this.state.showRadar === false) return;
+        const size = 68;
+        const rx = viewW - size - 14;
+        const ry = 36;
+        const mw = this.MAP_W || this.map[0].length || 45;
+        const mh = this.MAP_H || this.map.length || 45;
+        const sx = size / mw;
+        const sy = size / mh;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 12, 0, 0.82)';
+        ctx.fillRect(rx, ry, size, size);
+        ctx.strokeStyle = 'rgba(57, 255, 20, 0.65)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(rx, ry, size, size);
+
+        const exp = this.state.explored || {};
+        const secPre = this.state.sector ? `${this.state.sector.x},${this.state.sector.y},` : '';
+        for (let y = 0; y < mh; y++) {
+            const row = this.map[y];
+            if (!row) continue;
+            for (let x = 0; x < mw; x++) {
+                const t = row[x];
+                if (!exp[secPre + x + ',' + y] && !exp[x + ',' + y]) continue;
+                if (t === '#' || t === 'H') {
+                    ctx.fillStyle = 'rgba(57, 255, 20, 0.22)';
+                    ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
+                } else {
+                    ctx.fillStyle = 'rgba(57, 255, 20, 0.08)';
+                    ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1, sx), Math.max(1, sy));
+                }
+                if (t === 'E') {
+                    ctx.fillStyle = '#00ffff';
+                    ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
+                } else if (t === 'C' || t === 'V' || t === 'S' || t === 'N') {
+                    ctx.fillStyle = '#eab308';
+                    ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
+                } else if (t === 'X' || t === 'B' || t === '?') {
+                    ctx.fillStyle = '#f472b6';
+                    ctx.fillRect(rx + x * sx, ry + y * sy, 2, 2);
+                }
+            }
+        }
+
+        if (this.state.camp && this.state.camp.sector && this.state.sector &&
+            this.state.camp.sector.x === this.state.sector.x &&
+            this.state.camp.sector.y === this.state.sector.y) {
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(rx + this.state.camp.x * sx - 1.5, ry + this.state.camp.y * sy - 1.5, 3.5, 3.5);
+        }
+
+        const pPulse = 2 + Math.sin((time || 0) / 220) * 0.6;
+        ctx.fillStyle = '#39ff14';
+        ctx.beginPath();
+        ctx.arc(rx + this.state.player.x * sx, ry + this.state.player.y * sy, pPulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(57, 255, 20, 0.65)';
+        ctx.font = '10px VT323, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('RADAR', rx + 3, ry + size - 3);
+        ctx.restore();
+    },
+
+    drawTile: function(ctx,x,y,type) {
+        const ts=this.TILE; const cx=x*ts+ts/2; const cy=y*ts+ts/2;
+        const dI=(c,cl,s=20)=>{ctx.font=`bold ${s}px VT323, monospace`;ctx.fillStyle=cl;ctx.textAlign="center";ctx.textBaseline="middle";ctx.shadowColor=cl;ctx.shadowBlur=5;ctx.fillText(c,cx,cy);ctx.shadowBlur=0;};
+        switch(type){
+            case 'R':
+                ctx.save();
+                ctx.fillStyle='#450a0a'; ctx.strokeStyle='#facc15'; ctx.lineWidth=1.5;
+                ctx.beginPath(); ctx.arc(cx, cy+1, 8, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                dI('KK','#facc15',11);
+                ctx.restore();
+                break;
+            case 'X':
+                ctx.save();
+                ctx.fillStyle="#5c2d0c"; ctx.fillRect(cx-9,cy-6,18,12);
+                ctx.strokeStyle="#ffd700"; ctx.lineWidth=1.5; ctx.strokeRect(cx-9,cy-6,18,12);
+                ctx.fillStyle="#ffd700"; ctx.fillRect(cx-2,cy-2,4,4);
+                ctx.restore();
+                break;
+            case 'B':
+                ctx.save();
+                ctx.fillStyle="#1a2e1a"; ctx.fillRect(cx-9,cy-6,18,12);
+                ctx.strokeStyle="#39ff14"; ctx.lineWidth=1.5; ctx.strokeRect(cx-9,cy-6,18,12);
+                ctx.fillStyle="#39ff14"; ctx.fillRect(cx-5,cy-2,10,3);
+                ctx.restore();
+                break;
+            case 'v':
+                ctx.fillStyle="#062814";ctx.fillRect(cx-10,cy-10,20,20);ctx.strokeStyle="#facc15";ctx.lineWidth=2;ctx.strokeRect(cx-10,cy-10,20,20);dI("▼","#facc15",18);
+                break;
+            case 'S':
+                ctx.save();
+                ctx.fillStyle='#052e16'; ctx.strokeStyle='#39ff14'; ctx.lineWidth=1.5;
+                ctx.fillRect(cx-9, cy-7, 18, 14); ctx.strokeRect(cx-9, cy-7, 18, 14);
+                ctx.fillStyle='#39ff14'; ctx.fillRect(cx-9, cy-7, 18, 4);
+                dI('$','#facc15',12);
+                ctx.restore();
+                break;
+            case 'H':
+                ctx.save();
+                ctx.fillStyle='#1f2937'; ctx.strokeStyle='#6b7280'; ctx.lineWidth=1.5;
+                ctx.beginPath();
+                ctx.moveTo(cx-11, cy+8); ctx.lineTo(cx-2, cy-8); ctx.lineTo(cx+3, cy+1); ctx.lineTo(cx+6, cy-4); ctx.lineTo(cx+11, cy+8);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.restore();
+                break;
+            case 'E':
+                ctx.fillStyle="#041d1d";ctx.fillRect(cx-12,cy-8,24,16);ctx.strokeStyle="#00ffff";ctx.strokeRect(cx-12,cy-8,24,16);dI("EXIT","#00ffff",11);
+                break;
+            case 'P':
+                ctx.save();
+                ctx.fillStyle='#450a0a'; ctx.strokeStyle='#ef4444'; ctx.lineWidth=1.5;
+                ctx.fillRect(cx-8, cy-8, 16, 16); ctx.strokeRect(cx-8, cy-8, 16, 16);
+                dI('+','#ef4444',18);
+                ctx.restore();
+                break;
+            case '?':
+                ctx.save();
+                ctx.strokeStyle='rgba(232, 121, 249, 0.7)'; ctx.lineWidth=1.5;
+                ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI*2); ctx.stroke();
+                dI('?','#f0abfc',17);
+                ctx.restore();
+                break;
+        }
+    }
 });
 
 function drawCampTile(ctx, ts, x, y, time) {

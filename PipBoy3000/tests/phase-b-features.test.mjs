@@ -463,3 +463,64 @@ test('Tutorial & Tutorial-Missionen: Fortschrittsbalken, Überspringen/Wiederhol
   assert.ok(window.document.getElementById('tutorial-mission').querySelector('[data-tutorial-wiederholen]'), 'Wiederholen-Button nach Abschluss vorhanden');
 });
 
+test('Visuelle & QoL-Upgrades: Quickbar, Item-Vergleich, Begleiter-Stufe-3-Perks, Shop-Ruf-Rabatt & Abzeichen', () => {
+  const { window, Game, UI } = setupGame({
+    lvl: 6,
+    hp: 40,
+    maxHp: 100,
+    rads: 15,
+    caps: 1000,
+    kills: 20,
+    bounties: { completed: 5, items: [] },
+    companions: { unlocked: ['ede', 'boone', 'rex'], active: 'ede', xp: { ede: 25, boone: 25, rex: 25 } },
+    equip: {
+      weapon: { id: 'pipe_pistol', name: 'Rohrpistole', type: 'weapon', ammoType: 'ammo_10mm', baseDmg: 6 },
+      body: { id: 'vault_suit', name: 'Vault-Anzug', type: 'body', def: 1 },
+      back: { id: 'backpack_frame', name: 'Rucksack-Gestell', type: 'back', bonus: { slots: 2 } }
+    },
+    inventory: [
+      { id: 'stimpack', count: 2 },
+      { id: 'radaway', count: 1 },
+      { id: 'hunting_rifle', count: 1 },
+      { id: 'ammo_10mm', count: 10 }
+    ]
+  });
+
+  // Quickbar auf Map
+  Game.initCanvas = () => {};
+  UI.renderMapScanline(window.document.getElementById('view-container'));
+  const qb = window.document.getElementById('hud-quickbar');
+  assert.ok(qb && qb.textContent.includes('STIM (2)') && qb.textContent.includes('RAD-AW (1)'), 'Quickbar zeigt Stimpack & RadAway');
+  assert.equal(UI.quickUseItem('stimpack'), true);
+  assert.ok(Game.state.hp > 40, 'Quickbar-Stimpack heilt direkt');
+
+  // Delta-Vergleich im Item-Dialog
+  const rifleIdx = Game.state.inventory.findIndex(i => i.id === 'hunting_rifle');
+  UI.showItemConfirm(rifleIdx);
+  assert.ok(window.document.getElementById('ui-dialog-overlay').textContent.includes('VERGLEICH VS. AKTIV'), 'Item-Vergleich im Dialog sichtbar');
+  UI.leaveDialog();
+
+  // Begleiter Stufe-3-Perks (ED-E Hacking +1 Versuch, Boone Kopftreffer +8%)
+  window.MiniGames.hacking.init(() => {}, () => {}, 1);
+  assert.equal(window.MiniGames.hacking.attempts, 5, 'ED-E Stufe 3 gibt 5 Hacking-Versuche');
+  window.MiniGames._cleanup();
+
+  window.CompanionSystem.setActive('boone');
+  Game.state.enemy = { id: 'raider', name: 'Raider', hp: 50, maxHp: 50, dmg: 5 };
+  window.Combat.bodyParts = [{ key: 'head', name: 'KOPF', hitMod: 0.6, dmgMod: 2.0, armor: 0 }];
+  const booneHeadChance = window.Combat.calculateHitChance(0);
+  window.CompanionSystem.setActive(null);
+  const soloHeadChance = window.Combat.calculateHitChance(0);
+  assert.ok(booneHeadChance > soloHeadChance + 5, 'Boone Stufe 3 erhöht Kopftrefferchance deutlich');
+
+  // Shop Ruf-Rabatt (-10% ab 5 Kopfgeldern) & Munitions-Schnellkauf
+  UI.renderShop('buy');
+  const shopText = window.document.getElementById('view-container').textContent;
+  assert.ok(shopText.includes('RUF-RABATT -10%'), 'Shop zeigt Ruf-Rabatt ab 5 Kopfgeldern');
+  assert.ok(window.document.getElementById('btn-shop-refill-ammo'), 'Schnellkauf für aktive Munition vorhanden');
+
+  // Ödland-Abzeichen im Charakterbildschirm
+  UI.renderStats('stats');
+  assert.ok(window.document.getElementById('char-milestones').textContent.includes('KAMMERJÄGER'), 'Abzeichen sichtbar');
+});
+

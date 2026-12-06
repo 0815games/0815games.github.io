@@ -601,6 +601,7 @@ Object.assign(UI, {
                     </span>
                 </div>
                 <div class="text-xs text-green-300/90">${comp.desc}</div>
+                ${comp.stage3Perk ? `<div class="text-[11px] font-mono ${loy.level >= 3 ? 'text-[#39ff14]' : 'text-green-700'}">${loy.level >= 3 ? '★ STUFE-3-PERK AKTIV:' : '○ AB STUFE 3:'} ${comp.stage3Perk}</div>` : ''}
                 <div class="flex flex-wrap justify-between items-center pt-1.5 border-t border-green-900/50 gap-2">
                     <div class="text-[11px] ${isUnlocked ? 'text-cyan-300' : 'text-yellow-300/90'} font-mono">${questInfoHtml}</div>
                     <div class="flex flex-wrap gap-1.5" data-comp-btn="${comp.id}"></div>
@@ -816,6 +817,9 @@ Object.assign(UI, {
         const isFull = usedSlots >= maxSlots;
         const invColor = isFull ? "text-red-400 animate-pulse" : "text-[#39ff14]";
 
+        const bountiesDone = Number((Game.state.bounties && Game.state.bounties.completed) || 0);
+        const repDiscPct = bountiesDone >= 15 ? 15 : (bountiesDone >= 5 ? 10 : 0);
+
         const header = document.createElement('div');
         header.className = "pip-header text-left";
         header.innerHTML = `
@@ -824,7 +828,7 @@ Object.assign(UI, {
                     <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block" style="mix-blend-mode: screen;">
                     <div class="min-w-0">
                         <h2 class="pip-title leading-none">HANDELSPOSTEN</h2>
-                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span></div>
+                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ''}</div>
                     </div>
                 </div>
                 <div class="flex gap-2 shrink-0">
@@ -954,6 +958,22 @@ Object.assign(UI, {
         };
 
         if(ammoRows.length > 0) {
+            const eqWpn = Game.state && Game.state.equip && Game.state.equip.weapon;
+            const eqWpnDef = eqWpn && Game.items && Game.items[eqWpn.id];
+            const activeAmmoId = eqWpn && (eqWpn.ammoType || (eqWpnDef && eqWpnDef.ammoType));
+            const activeAmmoEntry = activeAmmoId ? ammoRows.find(a => a.id === activeAmmoId) : null;
+            if (activeAmmoEntry && activeAmmoEntry.qty >= 10) {
+                const refillPrice = Math.max(1, Math.round((activeAmmoEntry.item.cost || 1) * 10 * (typeof Game.charismaFaktor === 'function' ? Game.charismaFaktor('kaufen') : 1)));
+                const canRefill = myCaps >= refillPrice;
+                const refillBtn = document.createElement('button');
+                refillBtn.type = 'button';
+                refillBtn.id = 'btn-shop-refill-ammo';
+                refillBtn.disabled = !canRefill;
+                refillBtn.className = `action-button w-full mb-2 text-xs font-bold ${canRefill ? 'border-cyan-400 text-cyan-300' : 'opacity-50 cursor-not-allowed'}`;
+                refillBtn.textContent = `SCHNELLKAUF: 10× ${activeAmmoEntry.item.name.toUpperCase()} FÜR AKTIVE WAFFE (${refillPrice} KK)`;
+                refillBtn.onclick = () => Game.buyItem(activeAmmoEntry.id, 1);
+                container.appendChild(refillBtn);
+            }
             ammoRows.forEach(entry => {
                 container.appendChild(createRow(UI.itemSymbol(entry.id, 'ammo', 'gross'),
                     "10x " + entry.item.name.toUpperCase(),

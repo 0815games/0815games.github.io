@@ -86,7 +86,32 @@ Object.assign(UI, {
             const countDisplay = (entry.count > 1 || itemDef.type === 'ammo') ?
                 `<div class="absolute top-0 right-0 bg-green-900 text-[#39ff14] text-[11px] px-1 font-mono border-l border-b border-green-700">${entry.count}</div>` : '';
 
+            let upgradeBadge = '';
+            if (!isEquipped && Game.state && Game.state.equip) {
+                const eq = Game.state.equip;
+                if (itemDef.type === 'weapon') {
+                    const nDmg = Math.floor((itemDef.baseDmg || 2) * ((entry.props && entry.props.dmgMult) || 1) * ((entry.props && entry.props.modDmgMult) || 1));
+                    const cW = eq.weapon;
+                    const cDef = cW ? (Game.items[cW.id] || cW) : null;
+                    const cDmg = cW ? Math.floor((cDef.baseDmg || 2) * ((cW.props && cW.props.dmgMult) || 1) * ((cW.props && cW.props.modDmgMult) || 1)) : 2;
+                    if (nDmg > cDmg) upgradeBadge = '<div class="absolute top-0 left-0 bg-green-950 text-[#39ff14] text-[10px] px-1 font-bold border-r border-b border-green-600" title="Stärker als aktuelle Waffe">▲</div>';
+                } else if (['head', 'body', 'arms', 'legs', 'feet'].includes(itemDef.type)) {
+                    const nDef = (itemDef.def || 0) + ((itemDef.bonus && itemDef.bonus.DEF) || 0);
+                    const cA = eq[itemDef.type];
+                    const cADef = cA ? (Game.items[cA.id] || cA) : null;
+                    const cDefVal = cADef ? ((cADef.def || 0) + ((cADef.bonus && cADef.bonus.DEF) || 0)) : 0;
+                    if (nDef > cDefVal) upgradeBadge = '<div class="absolute top-0 left-0 bg-green-950 text-[#39ff14] text-[10px] px-1 font-bold border-r border-b border-green-600" title="Mehr Schutz als aktuell ausgerüstet">▲</div>';
+                } else if (itemDef.type === 'back') {
+                    const nSl = (itemDef.bonus && itemDef.bonus.slots) || 0;
+                    const cB = eq.back;
+                    const cBDef = cB ? (Game.items[cB.id] || cB) : null;
+                    const cSl = cBDef ? ((cBDef.bonus && cBDef.bonus.slots) || 0) : 0;
+                    if (nSl > cSl) upgradeBadge = '<div class="absolute top-0 left-0 bg-green-950 text-[#39ff14] text-[10px] px-1 font-bold border-r border-b border-green-600" title="Mehr Plätze als aktueller Rucksack">▲</div>';
+                }
+            }
+
             btn.innerHTML = `
+                ${upgradeBadge}
                 <div class="flex items-center justify-center">${itemBild(itemDef, entry)}</div>
                 <div class="text-[11px] leading-tight truncate max-w-full px-1 font-bold text-green-300 ${extraClass}">${displayName}</div>
                 ${countDisplay}

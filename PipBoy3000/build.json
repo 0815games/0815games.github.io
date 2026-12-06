@@ -2,15 +2,15 @@
   "version": "14.0.62",
   "scripts": 46,
   "bytes": {
-    "js": 1957027,
+    "js": 1982931,
     "admin": 739155,
-    "css": 80269,
+    "css": 81550,
     "styleCss": 45428,
     "html": 44798
   },
   "sha256": {
-    "js": "7d307bf942abe435",
-    "css": "6127b02f9f65ee30",
+    "js": "b645fcc0bd47ee17",
+    "css": "673ac3740e7bfd2a",
     "styleCss": "8f4a87d534cd8b8d"
   }
 }

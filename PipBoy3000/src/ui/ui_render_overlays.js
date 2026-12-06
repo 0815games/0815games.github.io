@@ -307,11 +307,46 @@ Object.assign(UI, {
         // Das Bild ist hier die Hauptsache: der Dialog ist die einzige Ansicht,
         // in der man das Motiv in Ruhe ansieht. 128 px sind die Originalgroesse,
         // also scharf - vorher standen hier 32 px (v14.0.12).
+        let compareHtml = '';
+        const armorSlotTypes = ['head', 'body', 'arms', 'legs', 'feet'];
+        if (Game.state && Game.state.equip) {
+            if (item.type === 'weapon') {
+                const eqW = Game.state.equip.weapon;
+                const newDmg = (invItem.props && invItem.props.modDmgMult)
+                    ? Math.floor((item.baseDmg || 2) * (invItem.props.dmgMult || 1) * invItem.props.modDmgMult)
+                    : Math.floor((item.baseDmg || 2) * ((invItem.props && invItem.props.dmgMult) || 1));
+                const curDef = eqW ? (Game.items[eqW.id] || eqW) : null;
+                const curDmg = eqW ? Math.floor((curDef.baseDmg || 2) * ((eqW.props && eqW.props.dmgMult) || 1) * ((eqW.props && eqW.props.modDmgMult) || 1)) : 2;
+                const diff = newDmg - curDmg;
+                const cls = diff > 0 ? 'text-[#39ff14]' : (diff < 0 ? 'text-red-400' : 'text-gray-400');
+                const arrow = diff > 0 ? '▲' : (diff < 0 ? '▼' : '=');
+                compareHtml = `<div class="text-xs font-mono ${cls} mt-1">VERGLEICH VS. AKTIV: ${diff >= 0 ? '+' : ''}${diff} DMG ${arrow}</div>`;
+            } else if (armorSlotTypes.includes(item.type)) {
+                const eqA = Game.state.equip[item.type];
+                const newDef = (item.def || 0) + ((item.bonus && item.bonus.DEF) || 0);
+                const eqDefObj = eqA ? (Game.items[eqA.id] || eqA) : null;
+                const curDef = eqDefObj ? ((eqDefObj.def || 0) + ((eqDefObj.bonus && eqDefObj.bonus.DEF) || 0)) : 0;
+                const diff = newDef - curDef;
+                const cls = diff > 0 ? 'text-[#39ff14]' : (diff < 0 ? 'text-red-400' : 'text-gray-400');
+                const arrow = diff > 0 ? '▲' : (diff < 0 ? '▼' : '=');
+                compareHtml = `<div class="text-xs font-mono ${cls} mt-1">VERGLEICH VS. AKTIV: ${diff >= 0 ? '+' : ''}${diff} DEF ${arrow}</div>`;
+            } else if (item.type === 'back') {
+                const eqB = Game.state.equip.back;
+                const newSlots = (item.bonus && item.bonus.slots) || 0;
+                const eqBDef = eqB ? (Game.items[eqB.id] || eqB) : null;
+                const curSlots = eqBDef ? ((eqBDef.bonus && eqBDef.bonus.slots) || 0) : 0;
+                const diff = newSlots - curSlots;
+                const cls = diff > 0 ? 'text-[#39ff14]' : (diff < 0 ? 'text-red-400' : 'text-gray-400');
+                const arrow = diff > 0 ? '▲' : (diff < 0 ? '▼' : '=');
+                compareHtml = `<div class="text-xs font-mono ${cls} mt-1">VERGLEICH VS. AKTIV: ${diff >= 0 ? '+' : ''}${diff} SLOTS ${arrow}</div>`;
+            }
+        }
+
         box.innerHTML = `
             <div class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, 'voll')}</div>
             <h2 class="text-2xl font-bold text-green-400 mb-2 tracking-wider">${displayName}</h2>
             <div class="text-sm text-green-200 mb-4 border-t border-b border-green-900 py-2 uppercase">
-                TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>
+                TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>${compareHtml}
             </div>
             <p class="text-green-300 mb-4 text-sm leading-snug">${item.type === 'weapon_mod' ? "AN DER WAFFEN-WERKBANK (RUSTY SPRINGS -> MODDEN) ANBRINGBAR." : (isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN ODER CRAFTEN GEEIGNET.")}</p>
         `;

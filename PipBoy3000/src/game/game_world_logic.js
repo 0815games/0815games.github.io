@@ -790,9 +790,11 @@ Object.assign(Game, {
             stock = (this.state.shop.stock && this.state.shop.stock[id] !== undefined) ? this.state.shop.stock[id] : 0;
         }
 
-        // Charisma wirkt auf den Endpreis, nachdem die Paketgröße feststeht.
+        // Charisma + Rusty-Springs-Kopfgeld-Ruf wirken auf den Endpreis.
+        const bountiesDone = Number((this.state.bounties && this.state.bounties.completed) || 0);
+        const repFactor = bountiesDone >= 15 ? 0.85 : (bountiesDone >= 5 ? 0.90 : 1);
         if (pricePerUnit > 0) {
-            pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor('kaufen')));
+            pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor('kaufen') * repFactor));
         }
 
         if (stock < itemsPerUnit) { if(typeof UI !== 'undefined') UI.error("Händler hat das nicht mehr."); return; }
