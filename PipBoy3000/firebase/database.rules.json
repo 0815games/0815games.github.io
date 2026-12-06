@@ -366,6 +366,14 @@
           "travelTarget": {
             ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
             ".write": "auth != null && root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid && root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active' && newData.exists() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()"
+          },
+          "dungeon": {
+            ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+            ".write": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid) && root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active' && newData.exists() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()"
+          },
+          "trade": {
+            ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+            ".write": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid) && root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active' && newData.exists() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()"
           }
         }
       }
