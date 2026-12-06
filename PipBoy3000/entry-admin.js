@@ -5,6 +5,7 @@ import './src/data/data_core.js';
 import './src/data/data_items.js';
 import './src/data/data_monsters.js';
 import './src/game/game_world_gen.js';
+import './src/game/game_inv_logic.js';
 import './src/firebase-sdk.js';
 import './src/network.js';
 import './src/admin.js';

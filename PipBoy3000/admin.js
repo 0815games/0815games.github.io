@@ -19,6 +19,57 @@
     { min: 25, label: "BEKANNTER", color: "text-[#39ff14]", shopFactor: 0.9, serviceFactor: 0.8, freeTravel: false },
     { min: 0, label: "FREMDER", color: "text-green-500", shopFactor: 1, serviceFactor: 1, freeTravel: false }
   ];
+  window.GameData.companions = {
+    rex: {
+      id: "rex",
+      name: "Rex (Ödland-Hund)",
+      icon: "🐕",
+      role: "Fährtenleser & Kampfhund",
+      slotsBonus: 4,
+      radWarnRadius: 4,
+      hitBonus: 0,
+      critBonus: 0,
+      minDmg: 6,
+      maxDmg: 12,
+      crippleChance: 0.3,
+      questId: "q_companion_dog",
+      stage3Perk: "Spürnase (+20% Chance auf Bonus-Beute nach Kampf)",
+      desc: "+4 Inventar-Slots, warnt früh vor RAD-Wolken (4 Felder), 6–12 Biss-Folgeangriff (30% Verkrüppeln)."
+    },
+    ede: {
+      id: "ede",
+      name: "ED-E (Augenbot)",
+      icon: "🛸",
+      role: "Sensor-Drohne",
+      slotsBonus: 4,
+      radWarnRadius: 6,
+      hitBonus: 6,
+      critBonus: 0,
+      minDmg: 8,
+      maxDmg: 15,
+      crippleChance: 0,
+      questId: "q_companion_ed",
+      stage3Perk: "RobCo-Override (+1 Rateversuch beim Terminal-Hacking)",
+      desc: "+4 Inventar-Slots, Weitbereichs-RAD-Warnung (6 Felder), +6% V.A.T.S.-Treffer, 8–15 Laser-Folgeangriff."
+    },
+    boone: {
+      id: "boone",
+      name: "Boone (Scharfschütze)",
+      icon: "🎯",
+      role: "Veteran-Schütze",
+      slotsBonus: 3,
+      radWarnRadius: 4,
+      hitBonus: 3,
+      critBonus: 5,
+      minDmg: 12,
+      maxDmg: 22,
+      crippleChance: 0,
+      critFollowChance: 0.25,
+      questId: "q_companion_boone",
+      stage3Perk: "Scharfschützen-Auge (+8% V.A.T.S.-Kopftrefferchance)",
+      desc: "+3 Inventar-Slots, RAD-Warnung, +5% Spieler-Krit, 12–22 Gewehr-Folgeangriff (25% Krit)."
+    }
+  };
   window.GameData.perks = [
     { id: "toughness", name: "Zähigkeit", desc: "+10 Max HP pro Stufe.", icon: "🛡️", max: 5 },
     { id: "medic", name: "Sanitäter", desc: "+20% Heilung durch Stimpacks pro Stufe.", icon: "💉", max: 5 },
@@ -1911,6 +1962,1079 @@
       return { map: map2, startX: Math.floor(w / 2), startY: h - 2 };
     }
   };
+
+  // src/game/game_inv_logic.js
+  window.WeaponMods = {
+    MAX_MODS: 3,
+    SLOT_LABELS: {
+      barrel: "Lauf",
+      optic: "Visier",
+      mag: "Magazin",
+      receiver: "Verschluss",
+      coil: "Spule",
+      edge: "Klinge",
+      grip: "Griff"
+    },
+    getWeaponCategory: function(weaponId) {
+      if (!weaponId || weaponId === "fists") return null;
+      if (["laser_pistol", "laser_rifle", "plasma_pistol", "plasma_rifle", "alien_blaster"].includes(weaponId)) {
+        return "energy";
+      }
+      const def = typeof Game !== "undefined" && Game.items ? Game.items[weaponId] : null;
+      if (!def || def.type !== "weapon") return null;
+      return def.usesAmmo || def.ammoType ? "ballistic" : "melee";
+    },
+    isCompatible: function(weaponItem, modDef) {
+      if (!weaponItem || !modDef || modDef.type !== "weapon_mod") return false;
+      const cat = this.getWeaponCategory(weaponItem.id);
+      if (!cat) return false;
+      const mCat = modDef.modCategory || "all";
+      if (mCat === "all") return true;
+      if (mCat === "ranged") return cat === "ballistic" || cat === "energy";
+      return mCat === cat;
+    },
+    recalcProps: function(weaponItem) {
+      if (!weaponItem) return;
+      const def = typeof Game !== "undefined" && Game.items ? Game.items[weaponItem.id] : null;
+      const baseName = weaponItem._baseName || (weaponItem.isLegendary ? weaponItem.name : null) || def && def.name || weaponItem.name || weaponItem.id;
+      if (!weaponItem._baseName) weaponItem._baseName = baseName;
+      const mods = weaponItem.mods && typeof weaponItem.mods === "object" ? weaponItem.mods : {};
+      const modIds = Object.values(mods).filter(Boolean);
+      if (!weaponItem.props) weaponItem.props = {};
+      const isCaravanTuned = !!weaponItem.props.caravanTuned;
+      if (modIds.length === 0 && !isCaravanTuned) {
+        delete weaponItem.props.modDmgMult;
+        delete weaponItem.props.hitBonus;
+        delete weaponItem.props.critBonus;
+        delete weaponItem.props.ammoReduction;
+        delete weaponItem.props.modCount;
+        delete weaponItem.props.modValBonus;
+        if (weaponItem._preModName !== void 0) {
+          weaponItem.props.name = weaponItem._preModName;
+          if (!weaponItem.props.name) delete weaponItem.props.name;
+        }
+        if (weaponItem.isLegendary) weaponItem.name = baseName;
+        return;
+      }
+      let dmgBonus = isCaravanTuned ? 0.15 : 0;
+      let hitBonus = isCaravanTuned ? 10 : 0;
+      let critBonus = 0;
+      let ammoReduction = 0;
+      let valBonus = isCaravanTuned ? 0.15 : 0;
+      for (const mId of modIds) {
+        const mDef = Game.items && Game.items[mId];
+        const b = mDef && mDef.modBonus;
+        if (!b) continue;
+        if (b.dmgMult) dmgBonus += b.dmgMult;
+        if (b.hitBonus) hitBonus += b.hitBonus;
+        if (b.critBonus) critBonus += b.critBonus;
+        if (b.ammoReduction) ammoReduction += b.ammoReduction;
+        if (b.valMult) valBonus += b.valMult;
+      }
+      if (weaponItem._preModName === void 0) {
+        weaponItem._preModName = weaponItem.props.name || "";
+      }
+      const synergyDmg = modIds.length >= 2 ? 0.05 * (modIds.length - 1) : 0;
+      const synergyHit = modIds.length >= 2 ? 5 : 0;
+      weaponItem.props.modDmgMult = Number((1 + dmgBonus + synergyDmg).toFixed(2));
+      weaponItem.props.hitBonus = hitBonus + synergyHit;
+      weaponItem.props.critBonus = critBonus;
+      weaponItem.props.ammoReduction = ammoReduction;
+      weaponItem.props.modCount = modIds.length;
+      weaponItem.props.modValBonus = valBonus;
+      weaponItem.props.modSynergy = modIds.length >= 3 ? "MEISTERWERK (3/3: +10% DMG, +5% TREFFER)" : modIds.length === 2 ? "ABGESTIMMT (2/3: +5% DMG, +5% TREFFER)" : null;
+      const cleanBase = weaponItem._preModName || baseName;
+      const tag = modIds.length > 0 ? `[MODx${modIds.length}${isCaravanTuned ? "+" : ""}] ` : "[JUSTIERT] ";
+      const modName = `${tag}${cleanBase}`;
+      weaponItem.props.name = modName;
+      if (weaponItem.isLegendary) weaponItem.name = modName;
+    },
+    getTargetWeapon: function(targetType, targetIndex) {
+      if (!Game || !Game.state) return null;
+      if (targetType === "equip") {
+        const w = Game.state.equip && Game.state.equip.weapon;
+        return w && w.id && w.id !== "fists" ? w : null;
+      }
+      if (targetType === "inv") {
+        const item = Game.state.inventory && Game.state.inventory[targetIndex];
+        const def = item && Game.items && Game.items[item.id];
+        return item && def && def.type === "weapon" && item.id !== "fists" ? item : null;
+      }
+      return null;
+    },
+    installMod: function(targetType, targetIndex, modInvIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state) return false;
+      const modEntry = Game.state.inventory && Game.state.inventory[modInvIndex];
+      const modDef = modEntry && Game.items && Game.items[modEntry.id];
+      let weapon = this.getTargetWeapon(targetType, targetIndex);
+      if (!weapon || !modDef) return false;
+      if (!this.isCompatible(weapon, modDef)) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`${modDef.name} passt nicht auf diese Waffe.`, "text-red-500");
+        return false;
+      }
+      const slot = modDef.modSlot || "misc";
+      if (!weapon.mods) weapon.mods = {};
+      const existingModId = weapon.mods[slot];
+      if (!existingModId && Object.keys(weapon.mods).length >= this.MAX_MODS) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Maximal ${this.MAX_MODS} Mods pro Waffe möglich.`, "text-red-500");
+        return false;
+      }
+      if (targetType === "inv" && (weapon.count || 1) > 1) {
+        if (Game.getUsedSlots() >= Game.getMaxSlots()) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Inventar voll — kein Platz für modifizierte Waffe!", "text-red-500");
+          return false;
+        }
+        weapon.count -= 1;
+        const singleCopy = JSON.parse(JSON.stringify(weapon));
+        singleCopy.count = 1;
+        Game.state.inventory.push(singleCopy);
+        weapon = singleCopy;
+      }
+      const installedModId = modEntry.id;
+      modEntry.count -= 1;
+      if (modEntry.count <= 0) Game.state.inventory.splice(modInvIndex, 1);
+      if (existingModId) {
+        Game.addToInventory(existingModId, 1);
+      }
+      weapon.mods[slot] = installedModId;
+      this.recalcProps(weapon);
+      if (typeof Game.updateQuestProgress === "function") {
+        Game.updateQuestProgress("weapon_mod", "any", 1);
+        const count = Object.keys(weapon.mods).filter((k) => !!weapon.mods[k]).length;
+        if (count >= 2) {
+          Game.updateQuestProgress("weapon_mod_multi", "2", 1);
+          Game.updateQuestProgress("weapon_mod_multi", "any", 1);
+        }
+      }
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`${modDef.name} eingebaut!`, "text-[#39ff14] font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    },
+    scrapMod: function(modInvIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return false;
+      const entry = Game.state.inventory[modInvIndex];
+      const def = entry && Game.items && Game.items[entry.id];
+      if (!entry || !def || def.type !== "weapon_mod" || (entry.count || 0) <= 0) return false;
+      entry.count -= 1;
+      if (entry.count <= 0) Game.state.inventory.splice(modInvIndex, 1);
+      Game.addToInventory("screws", 2);
+      Game.addToInventory("springs", 1);
+      Game.addToInventory("circuit", 1);
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`${def.name} zerlegt: +2 Schrauben, +1 Feder, +1 Schaltkreis.`, "text-yellow-300");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    },
+    removeMod: function(targetType, targetIndex, slot) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state) return false;
+      const weapon = this.getTargetWeapon(targetType, targetIndex);
+      if (!weapon || !weapon.mods || !weapon.mods[slot]) return false;
+      const modId = weapon.mods[slot];
+      if (!Game.addToInventory(modId, 1)) return false;
+      delete weapon.mods[slot];
+      this.recalcProps(weapon);
+      const modDef = Game.items && Game.items[modId];
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`${modDef ? modDef.name : modId} ausgebaut.`, "text-yellow-400");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    }
+  };
+  window.ArmorMods = {
+    MAX_MODS: 2,
+    ARMOR_SLOTS: ["body", "head", "arms", "legs", "feet", "back"],
+    SLOT_LABELS: {
+      lining: "Futter",
+      utility: "Taschen",
+      plating: "Panzerung",
+      frame: "Servo"
+    },
+    getArmorCategory: function(item) {
+      if (!item) return null;
+      const def = typeof Game !== "undefined" && Game.items ? Game.items[item.id] : null;
+      const t = item.type || def && def.type || "";
+      if (t === "back") return "back";
+      if (["body", "head", "arms", "legs", "feet"].includes(t)) return "armor";
+      return null;
+    },
+    isCompatible: function(armorItem, modDef) {
+      if (!armorItem || !modDef || modDef.type !== "armor_mod") return false;
+      const cat = this.getArmorCategory(armorItem);
+      if (!cat) return false;
+      const mCat = modDef.modCategory || "all";
+      if (mCat === "all") return true;
+      return mCat === cat;
+    },
+    recalcProps: function(armorItem) {
+      if (!armorItem) return;
+      const def = typeof Game !== "undefined" && Game.items ? Game.items[armorItem.id] : null;
+      const baseName = armorItem._baseName || (armorItem.isLegendary ? armorItem.name : null) || def && def.name || armorItem.name || armorItem.id;
+      if (!armorItem._baseName) armorItem._baseName = baseName;
+      const mods = armorItem.mods && typeof armorItem.mods === "object" ? armorItem.mods : {};
+      const modIds = Object.values(mods).filter(Boolean);
+      if (!armorItem.props) armorItem.props = {};
+      if (modIds.length === 0) {
+        delete armorItem.props.modDef;
+        delete armorItem.props.modCount;
+        delete armorItem.props.modValBonus;
+        if (armorItem._preModBonus !== void 0) {
+          if (armorItem._preModBonus) armorItem.props.bonus = { ...armorItem._preModBonus };
+          else delete armorItem.props.bonus;
+        } else {
+          delete armorItem.props.bonus;
+        }
+        if (armorItem._preModName !== void 0) {
+          armorItem.props.name = armorItem._preModName;
+          if (!armorItem.props.name) delete armorItem.props.name;
+        }
+        if (armorItem.isLegendary) armorItem.name = baseName;
+        return;
+      }
+      if (armorItem._preModName === void 0) {
+        armorItem._preModName = armorItem.props.name || "";
+      }
+      if (armorItem._preModBonus === void 0) {
+        armorItem._preModBonus = armorItem.props.bonus ? { ...armorItem.props.bonus } : null;
+      }
+      let modDef = 0;
+      let valBonus = 0;
+      const modBonus = armorItem._preModBonus ? { ...armorItem._preModBonus } : {};
+      for (const mId of modIds) {
+        const mDef = Game.items && Game.items[mId];
+        const b = mDef && mDef.modBonus;
+        if (!b) continue;
+        if (b.def) modDef += b.def;
+        if (b.valMult) valBonus += b.valMult;
+        for (const [k, v] of Object.entries(b)) {
+          if (k === "def" || k === "valMult" || typeof v !== "number") continue;
+          modBonus[k] = (modBonus[k] || 0) + v;
+        }
+      }
+      armorItem.props.modDef = modDef;
+      armorItem.props.modCount = modIds.length;
+      armorItem.props.modValBonus = valBonus;
+      if (Object.keys(modBonus).length > 0) armorItem.props.bonus = modBonus;
+      else delete armorItem.props.bonus;
+      const cleanBase = armorItem._preModName || baseName;
+      const modName = `[AMODx${modIds.length}] ${cleanBase}`;
+      armorItem.props.name = modName;
+      if (armorItem.isLegendary) armorItem.name = modName;
+      if (armorItem._fromInv) {
+        armorItem._fromInv.mods = { ...armorItem.mods };
+        armorItem._fromInv.props = JSON.parse(JSON.stringify(armorItem.props));
+        armorItem._fromInv._baseName = armorItem._baseName;
+        armorItem._fromInv._preModName = armorItem._preModName;
+        armorItem._fromInv._preModBonus = armorItem._preModBonus ? { ...armorItem._preModBonus } : null;
+      }
+    },
+    getTargetArmor: function(targetType, targetIndexOrSlot) {
+      if (!Game || !Game.state) return null;
+      if (targetType === "equip") {
+        const slot = String(targetIndexOrSlot || "");
+        if (!this.ARMOR_SLOTS.includes(slot)) return null;
+        const eq = Game.state.equip && Game.state.equip[slot];
+        return eq && eq.id ? eq : null;
+      }
+      if (targetType === "inv") {
+        const item = Game.state.inventory && Game.state.inventory[targetIndexOrSlot];
+        return item && this.getArmorCategory(item) ? item : null;
+      }
+      return null;
+    },
+    installMod: function(targetType, targetIndexOrSlot, modInvIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state) return false;
+      const modEntry = Game.state.inventory && Game.state.inventory[modInvIndex];
+      const modDef = modEntry && Game.items && Game.items[modEntry.id];
+      let armor = this.getTargetArmor(targetType, targetIndexOrSlot);
+      if (!armor || !modDef) return false;
+      if (!this.isCompatible(armor, modDef)) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`${modDef.name} passt nicht auf dieses Teil.`, "text-red-500");
+        return false;
+      }
+      const slot = modDef.modSlot || "lining";
+      if (!armor.mods) armor.mods = {};
+      const existingModId = armor.mods[slot];
+      if (!existingModId && Object.keys(armor.mods).filter((k) => !!armor.mods[k]).length >= this.MAX_MODS) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Maximal ${this.MAX_MODS} Rüstungs-Mods pro Teil.`, "text-red-500");
+        return false;
+      }
+      if (targetType === "inv" && (armor.count || 1) > 1) {
+        if (Game.getUsedSlots() >= Game.getMaxSlots()) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Inventar voll — kein Platz für modifizierte Rüstung!", "text-red-500");
+          return false;
+        }
+        armor.count -= 1;
+        const singleCopy = JSON.parse(JSON.stringify(armor));
+        singleCopy.count = 1;
+        Game.state.inventory.push(singleCopy);
+        armor = singleCopy;
+      }
+      const installedModId = modEntry.id;
+      modEntry.count -= 1;
+      if (modEntry.count <= 0) Game.state.inventory.splice(modInvIndex, 1);
+      if (existingModId) Game.addToInventory(existingModId, 1);
+      armor.mods[slot] = installedModId;
+      this.recalcProps(armor);
+      if (typeof Game.recalcStats === "function") Game.recalcStats();
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`${modDef.name} montiert!`, "text-[#39ff14] font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    },
+    removeMod: function(targetType, targetIndexOrSlot, slot) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state) return false;
+      const armor = this.getTargetArmor(targetType, targetIndexOrSlot);
+      if (!armor || !armor.mods || !armor.mods[slot]) return false;
+      const modId = armor.mods[slot];
+      if (!Game.addToInventory(modId, 1)) return false;
+      delete armor.mods[slot];
+      this.recalcProps(armor);
+      if (typeof Game.recalcStats === "function") Game.recalcStats();
+      const modDef = Game.items && Game.items[modId];
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`${modDef ? modDef.name : modId} ausgebaut.`, "text-yellow-400");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    },
+    scrapMod: function(modInvIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return false;
+      const entry = Game.state.inventory[modInvIndex];
+      const def = entry && Game.items && Game.items[entry.id];
+      if (!entry || !def || def.type !== "armor_mod" || (entry.count || 0) <= 0) return false;
+      entry.count -= 1;
+      if (entry.count <= 0) Game.state.inventory.splice(modInvIndex, 1);
+      Game.addToInventory("junk_metal", 2);
+      Game.addToInventory("screws", 2);
+      Game.addToInventory("adhesive", 1);
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`${def.name} zerlegt: +2 Schrott, +2 Schrauben, +1 Kleber.`, "text-yellow-300");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    }
+  };
+  window.ArmorSets = {
+    SETS: [
+      {
+        id: "raider",
+        name: "Raider-Set",
+        pieces: ["raider_armor", "raider_helm", "raider_arm_l", "raider_leg_r"],
+        tiers: [
+          { count: 2, label: "2/4", bonus: { DEF: 2, STR: 1 }, desc: "+2 DEF, +1 STR" },
+          { count: 4, label: "4/4", bonus: { DEF: 5, STR: 2, END: 1 }, desc: "+5 DEF, +2 STR, +1 END" }
+        ]
+      },
+      {
+        id: "leather",
+        name: "Leder-Set",
+        pieces: ["leather_armor", "leather_helm", "bracers_leather", "pants_leather", "boots_leather"],
+        tiers: [
+          { count: 2, label: "2/5", bonus: { DEF: 2, AGI: 1 }, desc: "+2 DEF, +1 AGI" },
+          { count: 4, label: "4/5", bonus: { DEF: 5, AGI: 2, PER: 1 }, desc: "+5 DEF, +2 AGI, +1 PER" }
+        ]
+      },
+      {
+        id: "metal",
+        name: "Metall-Set",
+        pieces: ["metal_armor", "helmet_metal", "metal_arms", "greaves_metal"],
+        tiers: [
+          { count: 2, label: "2/4", bonus: { DEF: 3, END: 2 }, desc: "+3 DEF, +2 END" },
+          { count: 4, label: "4/4", bonus: { DEF: 7, END: 3, RAD_RESIST: 10 }, desc: "+7 DEF, +3 END, +10 RAD-Schutz" }
+        ]
+      },
+      {
+        id: "combat",
+        name: "Kampf-Set",
+        pieces: ["combat_armor", "helmet_combat", "combat_arms", "combat_legs", "boots_combat"],
+        tiers: [
+          { count: 2, label: "2/5", bonus: { DEF: 4, STR: 1, END: 1 }, desc: "+4 DEF, +1 STR, +1 END" },
+          { count: 4, label: "4/5", bonus: { DEF: 8, STR: 2, END: 2, CRIT: 5 }, desc: "+8 DEF, +2 STR, +2 END, +5% Krit" }
+        ]
+      },
+      {
+        id: "synth",
+        name: "Synth-Set",
+        pieces: ["synth_armor", "synth_helmet"],
+        tiers: [
+          { count: 2, label: "2/2", bonus: { DEF: 5, INT: 2, PER: 2, RAD_RESIST: 15 }, desc: "+5 DEF, +2 INT, +2 PER, +15 RAD-Schutz" }
+        ]
+      }
+    ],
+    getActiveSets: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s || !s.equip) return [];
+      const equippedIds = /* @__PURE__ */ new Set();
+      for (const slot of ["body", "head", "arms", "legs", "feet"]) {
+        const item = s.equip[slot];
+        if (item && item.id) equippedIds.add(item.id);
+      }
+      const active = [];
+      for (const setDef of this.SETS) {
+        const count = setDef.pieces.filter((id) => equippedIds.has(id)).length;
+        if (count === 0) continue;
+        let bestTier = null;
+        for (const tier of setDef.tiers) {
+          if (count >= tier.count) bestTier = tier;
+        }
+        if (bestTier) {
+          active.push({
+            id: setDef.id,
+            name: setDef.name,
+            count,
+            total: setDef.pieces.length,
+            tier: bestTier,
+            bonus: bestTier.bonus,
+            desc: bestTier.desc
+          });
+        }
+      }
+      return active;
+    },
+    getTotalBonus: function(key, state) {
+      let sum = 0;
+      for (const entry of this.getActiveSets(state)) {
+        if (entry.bonus && typeof entry.bonus[key] === "number") sum += entry.bonus[key];
+      }
+      return sum;
+    }
+  };
+  Object.assign(Game, {
+    getMaxSlots: function() {
+      let base = 10;
+      if (this.state.stats) base += this.state.stats.STR || 1;
+      const strongBack = this.getPerkLevel("strong_back");
+      if (strongBack > 0) base += strongBack * 5;
+      if (this.state.equip) {
+        const pack = this.state.equip.back;
+        if (pack) {
+          let packBonus = 0;
+          if (pack.bonus && pack.bonus.slots) packBonus += pack.bonus.slots;
+          else if (this.items[pack.id] && this.items[pack.id].bonus && this.items[pack.id].bonus.slots) {
+            packBonus += this.items[pack.id].bonus.slots;
+          }
+          if (pack.props && pack.props.bonus && pack.props.bonus.slots) packBonus += pack.props.bonus.slots;
+          base += packBonus;
+        }
+        for (const slot of ["body", "head", "arms", "legs", "feet"]) {
+          const piece = this.state.equip[slot];
+          if (piece && piece.props && piece.props.bonus && piece.props.bonus.slots) {
+            base += piece.props.bonus.slots;
+          }
+        }
+      }
+      if (window.CompanionSystem && typeof window.CompanionSystem.getSlotBonus === "function") {
+        base += window.CompanionSystem.getSlotBonus(this.state);
+      }
+      return base;
+    },
+    // [MODIFIED] addToInventory supports custom full item objects (for Legendaries)
+    addToInventory: function(idOrItem, count = 1, customData = null) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state.inventory) this.state.inventory = [];
+      let itemId, props = null, fullItemObj = null;
+      if (typeof idOrItem === "object") {
+        itemId = idOrItem.id;
+        props = idOrItem.props;
+        count = idOrItem.count || count || 1;
+        fullItemObj = idOrItem;
+      } else {
+        itemId = idOrItem;
+        if (customData) fullItemObj = customData;
+      }
+      if (typeof itemId === "string" && this.LEGACY_ITEM_MAP && this.LEGACY_ITEM_MAP[itemId]) {
+        itemId = this.LEGACY_ITEM_MAP[itemId];
+      }
+      if (!itemId || typeof itemId !== "string" || itemId === "undefined" || !this.items[itemId] && itemId !== "ammo") {
+        return false;
+      }
+      if (itemId === "camp_kit") {
+        const hasCamp = this.state.inventory.some((i) => i.id === "camp_kit");
+        if (hasCamp) return false;
+      }
+      const limit = this.getStackLimit(itemId);
+      let remaining = count;
+      let added = false;
+      let isActuallyNew = false;
+      const incomingSimple = !fullItemObj || this.istEinfacherStapel({ ...fullItemObj, id: itemId, count });
+      if (limit > 1 && incomingSimple) {
+        for (let item of this.state.inventory) {
+          if (item.id === itemId && this.istEinfacherStapel(item) && item.count < limit) {
+            const space = limit - item.count;
+            const take = Math.min(space, remaining);
+            item.count += take;
+            remaining -= take;
+            added = true;
+            if (remaining <= 0) break;
+          }
+        }
+      }
+      if (remaining > 0) {
+        const maxSlots = this.getMaxSlots();
+        while (remaining > 0) {
+          if (this.getUsedSlots() >= maxSlots) {
+            UI.log("INVENTAR VOLL!", "text-red-500 font-bold blink-red");
+            if (added && itemId === "ammo") this.syncAmmo();
+            return false;
+          }
+          const take = Math.min(limit, remaining);
+          let newItem;
+          if (fullItemObj && !incomingSimple) {
+            newItem = JSON.parse(JSON.stringify(fullItemObj));
+            newItem.count = take;
+            newItem.isNew = true;
+            newItem.id = itemId;
+          } else {
+            newItem = { id: itemId, count: take, isNew: true };
+            if (props) newItem.props = props;
+          }
+          this.state.inventory.push(newItem);
+          remaining -= take;
+          added = true;
+          isActuallyNew = true;
+        }
+      }
+      if (added) {
+        const itemDef = this.items[itemId];
+        let name5 = fullItemObj && fullItemObj.name ? fullItemObj.name : props && props.name ? props.name : itemDef ? itemDef.name : itemId;
+        const color = props && props.color ? props.color.split(" ")[0] : "text-green-400";
+        if (itemId !== "ammo" || count < 10) {
+          UI.log(`+ ${name5} (${count})`, color);
+        } else {
+          UI.log(`+ ${count} Munition`, "text-green-400");
+        }
+        if (itemId === "ammo") this.syncAmmo();
+        if (typeof Game.updateQuestProgress === "function") {
+          Game.updateQuestProgress("collect", itemId, count);
+        }
+        if (isActuallyNew && typeof UI !== "undefined" && UI.triggerInventoryAlert) {
+          UI.triggerInventoryAlert();
+        }
+        this.updateWeight();
+        return true;
+      }
+      return false;
+    },
+    removeFromInventory: function(itemId, amount = 1) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state) return false;
+      let remaining = amount;
+      for (let i = 0; i < this.state.inventory.length; i++) {
+        const item = this.state.inventory[i];
+        if (item.id === itemId) {
+          const take = Math.min(item.count, remaining);
+          item.count -= take;
+          remaining -= take;
+          if (item.count <= 0) {
+            this.state.inventory.splice(i, 1);
+            i--;
+          }
+          if (remaining <= 0) break;
+        }
+      }
+      if (itemId === "ammo") this.syncAmmo();
+      this.updateWeight();
+      return remaining === 0;
+    },
+    destroyItem: function(invIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state.inventory || !this.state.inventory[invIndex]) return;
+      const item = this.state.inventory[invIndex];
+      if (item.id === "fists" || item.id === "vault_suit" || item.id === "camp_kit") {
+        UI.log("Das ist ein permanenter Gegenstand.", "text-gray-500");
+        return;
+      }
+      const def = this.items[item.id];
+      let name5 = item.props && item.props.name ? item.props.name : item.name || def.name;
+      this.state.inventory.splice(invIndex, 1);
+      if (item.id === "ammo") this.syncAmmo();
+      UI.log(`${name5} weggeworfen.`, "text-red-500 italic");
+      this.updateWeight();
+      UI.update();
+      if (this.state.view === "inventory") UI.renderInventory();
+      this.saveGame();
+    },
+    scrapItem: function(invIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state.inventory || !this.state.inventory[invIndex]) return;
+      const item = this.state.inventory[invIndex];
+      if (item.id === "fists" || item.id === "vault_suit" || item.id === "camp_kit") {
+        UI.log("Dieses Objekt kann nicht zerlegt werden!", "text-red-500");
+        return;
+      }
+      if (this.state.view !== "crafting") {
+        UI.log("Zerlegen nur an einer Werkbank möglich!", "text-red-500");
+        return;
+      }
+      if (item.id === "junk_metal") {
+        UI.log("Das ist bereits Schrott.", "text-orange-500");
+        return;
+      }
+      const def = this.items[item.id];
+      if (!def) return;
+      let name5 = item.props && item.props.name ? item.props.name : item.name || def.name;
+      let value = def.cost || 5;
+      if (item.isLegendary) value *= 2;
+      let scrapAmount = Math.max(1, Math.floor(value / 10));
+      const perkLvl = this.getPerkLevel("scrapper");
+      if (perkLvl > 0) scrapAmount += perkLvl;
+      const outputs = [{ id: "junk_metal", count: scrapAmount }];
+      const screwChance = 0.3 + perkLvl * 0.15;
+      const isComplex = def.type === "weapon" || def.type === "junk" || def.type === "tool";
+      if (isComplex && Math.random() < screwChance) {
+        let screws = Math.max(1, Math.floor(value / 50));
+        if (perkLvl >= 2 && Math.random() < 0.4) screws *= 2;
+        outputs.push({ id: "screws", count: screws });
+      }
+      const plasticChance = 0.2 + perkLvl * 0.15;
+      if (value >= 100 && Math.random() < plasticChance) {
+        outputs.push({ id: "plastic", count: perkLvl >= 3 ? 2 : 1 });
+      }
+      const probe = this.state.inventory.map((entry) => ({ ...entry }));
+      if (probe[invIndex].count > 1) probe[invIndex].count--;
+      else probe.splice(invIndex, 1);
+      for (const output of outputs) {
+        const limit = this.getStackLimit(output.id);
+        let rest = output.count;
+        for (const entry of probe) {
+          if (entry.id !== output.id || !this.istEinfacherStapel(entry)) continue;
+          const n = Math.min(rest, Math.max(0, limit - entry.count));
+          entry.count += n;
+          rest -= n;
+        }
+        while (rest > 0) {
+          if (probe.length >= this.getMaxSlots()) {
+            UI.log("Nicht genug Platz für die Materialien.", "text-red-500");
+            return;
+          }
+          const n = Math.min(limit, rest);
+          probe.push({ id: output.id, count: n });
+          rest -= n;
+        }
+      }
+      if (item.count > 1) item.count--;
+      else this.state.inventory.splice(invIndex, 1);
+      for (const output of outputs) this.addToInventory(output.id, output.count);
+      let msg = `Zerlegt: ${name5} -> ${scrapAmount}x Schrott`;
+      for (const output of outputs.slice(1)) msg += `, ${output.count}x ${this.items[output.id].name}`;
+      UI.log(msg, "text-orange-400 font-bold");
+      this.updateWeight();
+      UI.update();
+      if (typeof UI.renderCrafting === "function") UI.renderCrafting("scrap");
+      this.saveGame();
+    },
+    craftItem: function(recipeId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      const recipe = this.recipes.find((r) => r.id === recipeId);
+      if (!recipe) return;
+      if (this.state.lvl < recipe.lvl) {
+        UI.log(`Benötigt Level ${recipe.lvl}!`, "text-red-500");
+        return;
+      }
+      const danach = this.state.inventory.map((item) => ({ ...item }));
+      for (const [reqId, needed] of Object.entries(recipe.req)) {
+        let rest = needed;
+        for (let i = 0; i < danach.length && rest > 0; i++) {
+          const item = danach[i];
+          if (item.id !== reqId) continue;
+          const take = Math.min(item.count, rest);
+          item.count -= take;
+          rest -= take;
+          if (item.count <= 0) {
+            danach.splice(i, 1);
+            i--;
+          }
+        }
+        if (rest > 0) {
+          UI.log(`Material fehlt: ${(this.items[reqId] || {}).name || reqId}`, "text-red-500");
+          return;
+        }
+      }
+      const outputId = recipe.out === "AMMO" ? "ammo" : recipe.out;
+      const limit = this.getStackLimit(outputId);
+      const frei = danach.filter((i) => i.id === outputId && this.istEinfacherStapel(i)).reduce((n, i) => n + Math.max(0, limit - i.count), 0);
+      const slots = Math.max(0, this.getMaxSlots() - danach.length);
+      if (recipe.count > frei + slots * limit || outputId === "camp_kit" && danach.some((i) => i.id === "camp_kit")) {
+        UI.log("Nicht genug Platz für das hergestellte Item.", "text-red-500");
+        return;
+      }
+      for (const [reqId, needed] of Object.entries(recipe.req)) this.removeFromInventory(reqId, needed);
+      this.addToInventory(outputId, recipe.count);
+      UI.log(`Hergestellt: ${recipe.count}x ${recipe.out === "AMMO" ? "Munition" : this.items[recipe.out].name}`, "text-green-400 font-bold");
+      if (typeof Game.updateQuestProgress === "function" && recipe.out !== "AMMO") {
+        Game.updateQuestProgress("collect", recipe.out, recipe.count);
+      }
+      if (typeof Game.updateQuestProgress === "function" && recipe.type === "cooking") {
+        Game.updateQuestProgress("cook", "any", 1);
+      }
+      this.updateWeight();
+      this.saveGame();
+      if (typeof UI.update === "function") UI.update();
+      if (recipe.type === "cooking") {
+        if (typeof UI.renderCampCooking === "function") UI.renderCampCooking();
+      } else {
+        if (typeof UI !== "undefined") UI.renderCrafting();
+      }
+    },
+    unequipItem: function(slot) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state.equip[slot]) return;
+      const item = this.state.equip[slot];
+      if (item.id === "fists" || item.id === "vault_suit" || item.name === "Fäuste" || item.name === "Vault-Anzug") {
+        UI.log("Das gehört zu deiner Grundausstattung.", "text-gray-500");
+        return;
+      }
+      if (this.getUsedSlots() >= this.getMaxSlots()) {
+        UI.log("Inventar voll! Ablegen nicht möglich.", "text-red-500");
+        return;
+      }
+      let itemToAdd = item._fromInv || item.id;
+      if (item.uid || item.isLegendary || item.mods || item.props) {
+        const { _fromInv, ...rest } = item;
+        itemToAdd = rest;
+        itemToAdd.count = 1;
+      } else {
+        if (!itemToAdd && item.id) itemToAdd = item.id;
+        let objToAdd = itemToAdd;
+        if (!item._fromInv && item.props) objToAdd = { id: item.id, count: 1, props: item.props };
+        else if (typeof itemToAdd === "string") objToAdd = { id: itemToAdd, count: 1 };
+        itemToAdd = objToAdd;
+      }
+      this.state.inventory.push(itemToAdd);
+      if (slot === "weapon") {
+        const fists = this.items["fists"] ? { ...this.items["fists"] } : { id: "fists", name: "Fäuste", baseDmg: 2, type: "weapon" };
+        this.state.equip.weapon = fists;
+        UI.log(`${item.name || "Waffe"} abgelegt. Du nutzt nun deine Fäuste.`, "text-yellow-400");
+      } else if (slot === "body") {
+        const suit = this.items["vault_suit"] ? { ...this.items["vault_suit"] } : { id: "vault_suit", name: "Vault-Anzug", def: 1, type: "body" };
+        this.state.equip.body = suit;
+        UI.log(`${item.name || "Rüstung"} abgelegt. Du trägst wieder deinen Vault-Anzug.`, "text-blue-400");
+      } else {
+        this.state.equip[slot] = null;
+        UI.log(`${item.name || "Item"} abgelegt.`, "text-yellow-400");
+      }
+      this.recalcStats();
+      this.updateWeight();
+      if (typeof UI !== "undefined") {
+        if (this.state.view === "char" && typeof UI.renderStats === "function") UI.renderStats(Game.state.charTab || "stats");
+        if (this.state.view === "inventory") UI.renderInventory();
+      }
+      this.saveGame();
+    },
+    useItem: function(invIndexOrId, mode = 1) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      let invItem, index;
+      if (typeof invIndexOrId === "string") {
+        index = this.state.inventory.findIndex((i) => i.id === invIndexOrId);
+      } else {
+        index = invIndexOrId;
+      }
+      if (index === -1 || !this.state.inventory[index]) return;
+      invItem = this.state.inventory[index];
+      const itemDef = this.items[invItem.id];
+      if (itemDef.type === "back") {
+        const slot = "back";
+        let oldEquip = this.state.equip[slot];
+        this.state.inventory.splice(index, 1);
+        if (oldEquip) {
+          if (oldEquip.uid || oldEquip.isLegendary || oldEquip.mods || oldEquip.props) {
+            const { _fromInv, ...rest } = oldEquip;
+            const oldItem = { ...rest, count: 1, isNew: true };
+            this.state.inventory.push(oldItem);
+          } else {
+            const oldItem = { id: oldEquip.id, count: 1, props: oldEquip.props, isNew: true };
+            this.state.inventory.push(oldItem);
+          }
+        }
+        this.state.equip[slot] = { ...itemDef, ...invItem, count: 1 };
+        UI.log(`Rucksack angelegt: ${invItem.name || itemDef.name}`, "text-yellow-400");
+        if (this.getUsedSlots() > this.getMaxSlots()) UI.log("WARNUNG: Überladen!", "text-red-500 blink-red");
+        this.updateWeight();
+        UI.update();
+        if (this.state.view === "inventory") UI.renderInventory();
+        this.saveGame();
+        return;
+      }
+      if (invItem.id === "camp_kit") {
+        this.deployCamp(index);
+        return;
+      }
+      if (itemDef.raw) {
+        const healAmt = itemDef.raw.heal || 0;
+        const radAmt = itemDef.raw.rad || 0;
+        const effectiveMax = this.state.maxHp - (this.state.rads || 0);
+        if (this.state.hp >= effectiveMax && radAmt > 0) {
+          UI.log("Du bist satt - roh essen wuerde nur verstrahlen.", "text-gray-500");
+          return;
+        }
+        this.state.hp = Math.min(effectiveMax, this.state.hp + healAmt);
+        UI.log(`Roh gegessen: ${itemDef.name} (+${healAmt} HP, +${radAmt} RAD)`, "text-orange-300");
+        this.removeFromInventory(invItem.id, 1);
+        this.addRadiation(radAmt);
+        this.updateWeight();
+        UI.update();
+        if (this.state.view === "inventory") UI.renderInventory();
+        this.saveGame();
+        return;
+      }
+      if (invItem.id === "nuka_cola") {
+        const effectiveMax = this.state.maxHp - (this.state.rads || 0);
+        this.state.hp = Math.min(this.state.hp + itemDef.val, effectiveMax);
+        this.state.caps += 1;
+        this.addRadiation(5);
+        UI.log("Nuka Cola: Erfrischend... und strahlend.", "text-blue-400");
+        this.removeFromInventory("nuka_cola", 1);
+        UI.update();
+        if (this.state.view === "inventory") UI.renderInventory();
+        this.saveGame();
+        return;
+      }
+      if (invItem.id === "radaway") {
+        this.addRadiation(-50);
+        UI.log("RadAway verwendet. Strahlung sinkt.", "text-green-300 font-bold");
+        this.removeFromInventory("radaway", 1);
+        UI.update();
+        return;
+      }
+      if (itemDef.type === "blueprint") {
+        if (!this.state.knownRecipes.includes(itemDef.recipeId)) {
+          this.state.knownRecipes.push(itemDef.recipeId);
+          UI.log(`Gelernt: ${itemDef.name}`, "text-cyan-400 font-bold");
+          invItem.count--;
+          if (invItem.count <= 0) this.state.inventory.splice(index, 1);
+        } else {
+          UI.log("Du kennst diesen Bauplan bereits.", "text-gray-500");
+        }
+        return;
+      } else if (itemDef.type === "consumable") {
+        if (itemDef.effect === "heal" || itemDef.effect === "heal_rad" || itemDef.effect === "buff") {
+          let healAmt = itemDef.val || 0;
+          const medicLvl = this.getPerkLevel("medic");
+          if (medicLvl > 0 && healAmt > 0) {
+            const bonus = 1 + medicLvl * 0.2;
+            healAmt = Math.floor(healAmt * bonus);
+          }
+          const effectiveMax = this.state.maxHp - (this.state.rads || 0);
+          if (itemDef.effect === "heal" && this.state.hp >= effectiveMax) {
+            UI.log("Gesundheit voll.", "text-gray-500");
+            return;
+          }
+          let countToUse = 1;
+          if (mode === "max" && healAmt > 0) {
+            const missing = effectiveMax - this.state.hp;
+            if (missing > 0) {
+              countToUse = Math.ceil(missing / healAmt);
+              if (countToUse > invItem.count) countToUse = invItem.count;
+            } else {
+              countToUse = 0;
+            }
+          }
+          if (countToUse > 0) {
+            const totalHeal = healAmt * countToUse;
+            if (totalHeal > 0) this.state.hp = Math.min(effectiveMax, this.state.hp + totalHeal);
+            if (itemDef.effect === "heal_rad" && itemDef.rad) {
+              this.addRadiation(itemDef.rad * countToUse);
+            }
+            if (itemDef.effect === "buff") {
+              this.applyBuff(itemDef);
+            } else {
+              UI.log(`Verwendet: ${countToUse}x ${itemDef.name} (+${totalHeal} HP)`, "text-blue-400");
+            }
+            this.removeFromInventory(invItem.id, countToUse);
+          }
+        }
+      } else {
+        const validSlots = ["weapon", "body", "head", "legs", "feet", "arms"];
+        if (validSlots.includes(itemDef.type)) {
+          const slot = itemDef.slot || itemDef.type;
+          let oldEquip = this.state.equip[slot];
+          if (oldEquip && oldEquip.id !== "fists" && oldEquip.id !== "vault_suit") {
+            if (oldEquip._fromInv && oldEquip._fromInv.id) this.state.inventory.push(oldEquip._fromInv);
+            else {
+              const fallbackId = oldEquip.id || Object.keys(this.items).find((k) => this.items[k].name === oldEquip.name);
+              if (oldEquip.uid || oldEquip.mods || oldEquip.props) {
+                const { _fromInv, ...rest } = oldEquip;
+                if (fallbackId) this.state.inventory.push({ ...rest, id: fallbackId, count: 1, isNew: true });
+              } else if (fallbackId) {
+                this.state.inventory.push({ id: fallbackId, count: 1, isNew: true });
+              }
+            }
+          }
+          this.state.inventory.splice(index, 1);
+          const equipObject = { ...itemDef, ...invItem, _fromInv: invItem, count: 1 };
+          this.state.equip[slot] = equipObject;
+          const displayName = invItem.name || itemDef.name;
+          UI.log(`Ausgerüstet: ${displayName}`, "text-yellow-400");
+          this.recalcStats();
+          const effectiveMax = this.state.maxHp - (this.state.rads || 0);
+          if (this.state.hp > effectiveMax) this.state.hp = effectiveMax;
+        }
+      }
+      this.updateWeight();
+      UI.update();
+      if (this.state.view === "inventory") UI.renderInventory();
+      this.saveGame();
+    },
+    switchToBestMelee: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      const oldWeapon = this.state.equip.weapon;
+      const oldName = oldWeapon && oldWeapon.name && oldWeapon.id !== "fists" ? oldWeapon.props?.name || oldWeapon.name : "Fernkampfwaffe";
+      if (!this.state.inventory || this.state.inventory.length === 0) {
+        const fists = this.items["fists"] ? { ...this.items["fists"] } : { id: "fists", name: "Fäuste", baseDmg: 2, type: "weapon" };
+        this.state.equip.weapon = fists;
+        UI.log("Waffe abgelegt. Nutze Fäuste.", "text-red-500 font-bold");
+        if (typeof UI.update === "function") UI.update();
+        return;
+      }
+      let bestWeapon = null;
+      let bestDmg = -1;
+      let bestIndex = -1;
+      this.state.inventory.forEach((item, idx) => {
+        const def = this.items[item.id];
+        if (!def) return;
+        const type = def.type ? def.type.toLowerCase() : "";
+        const isWeaponType = type === "weapon" || type === "melee" || type === "weapon_melee" || type.includes("weapon");
+        const needsAmmo = (item.ammoType || def.ammoType) && (item.ammoType || def.ammoType) !== "none";
+        if (isWeaponType && !needsAmmo) {
+          let dmg = def.baseDmg || def.dmg || item.dmg || 0;
+          if (item.props && item.props.dmgMult) dmg *= item.props.dmgMult;
+          if (dmg > bestDmg) {
+            bestDmg = dmg;
+            bestWeapon = item;
+            bestIndex = idx;
+          }
+        }
+      });
+      if (bestWeapon) {
+        this.useItem(bestIndex);
+        const newName = bestWeapon.name || bestWeapon.props?.name || this.items[bestWeapon.id].name;
+        UI.log(`${newName} wurde statt ${oldName} angelegt (Munition leer)`, "text-yellow-400 blink-red");
+      } else {
+        const fists = this.items["fists"] ? { ...this.items["fists"] } : { id: "fists", name: "Fäuste", baseDmg: 2, type: "weapon" };
+        this.state.equip.weapon = fists;
+        UI.log("Keine Nahkampfwaffe gefunden! Du kämpfst mit Fäusten!", "text-red-500");
+      }
+      if (typeof UI.update === "function") UI.update();
+    },
+    // Die Belohnung des Glücksspiels liegt in game_char_logic.js (dort mit
+    // klaren Stufen und ohne Zufalls-Abbruch). Die frühere Fassung an dieser
+    // Stelle war durch die Ladereihenfolge wirkungslos und ist entfernt.
+    // Die wiederverwendbare Erzeugung legendärer Waffen steht unten in
+    // createLegendaryItem() und wird von beiden Wegen genutzt.
+    createLegendaryItem: function(baseId = null) {
+      const bases = ["pipe_pistol", "hunting_rifle", "shotgun", "machete", "super_sledge"];
+      if (!baseId) baseId = bases[Math.floor(Math.random() * bases.length)];
+      const baseItem = this.items[baseId];
+      if (!baseItem) return;
+      const prefixes = [
+        { name: "Brutale", dmgMod: 1.3, desc: "+30% Schaden" },
+        { name: "Doppelschuss", dmgMod: 1.5, ammoMod: 2, desc: "Doppelter Schaden, doppelter Verbrauch" },
+        { name: "Vampir", hpDrain: 5, desc: "Heilt 5 TP pro Treffer" },
+        { name: "Atomare", dmgMod: 1.2, rads: 5, desc: "Verstrahlt den Gegner" },
+        { name: "Leichte", weightMod: 0.5, desc: "50% weniger Gewicht" }
+      ];
+      const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+      const legendaryItem = JSON.parse(JSON.stringify(baseItem));
+      legendaryItem.id = baseId;
+      legendaryItem.uid = "LEGEND_" + Date.now();
+      legendaryItem.name = `${prefix.name} ${baseItem.name} ★`;
+      legendaryItem.isLegendary = true;
+      legendaryItem.desc = prefix.desc;
+      const basisSchaden = baseItem.baseDmg || baseItem.dmg || 1;
+      const basisWert = baseItem.cost || baseItem.value || 10;
+      legendaryItem.value = basisWert * 5;
+      if (prefix.dmgMod) legendaryItem.dmg = Math.floor(basisSchaden * prefix.dmgMod);
+      else delete legendaryItem.dmg;
+      legendaryItem.ammoType = baseItem.ammoType;
+      if (prefix.ammoMod) legendaryItem.ammoCost = (baseItem.ammoCost || 1) * prefix.ammoMod;
+      else legendaryItem.ammoCost = baseItem.ammoCost || 1;
+      if (prefix.hpDrain) legendaryItem.effectHeal = prefix.hpDrain;
+      if (prefix.rads) legendaryItem.effectRad = prefix.rads;
+      if (prefix.weightMod) legendaryItem.weight = (baseItem.weight || 1) * prefix.weightMod;
+      this.addToInventory(legendaryItem, 1);
+      return legendaryItem;
+    },
+    // Legt einen Buff aus einem Verbrauchsgut an. Vorher schrieb useItem nur
+    // "(Effekte noch WIP)" ins Log und verbrauchte das Item - Buffout, Jet,
+    // Rad-X und Stealth Boy (zusammen 310 KK Ladenwert) hatten keine Wirkung
+    // (docs/BALANCE_BEFUNDE.md, B3).
+    applyBuff: function(itemDef) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state) return false;
+      if (!this.state.buffs) this.state.buffs = [];
+      const bonus = itemDef.bonus || {};
+      if (Object.keys(bonus).length === 0) return false;
+      const sekunden = itemDef.duration || 1800;
+      const vorhanden = this.state.buffs.find((b) => b.id === itemDef.id);
+      if (vorhanden) {
+        vorhanden.expires = Date.now() + sekunden * 1e3;
+      } else {
+        this.state.buffs.push({ id: itemDef.id, name: itemDef.name, bonus, expires: Date.now() + sekunden * 1e3 });
+      }
+      const beschreibung = Object.entries(bonus).map(([k, v]) => `${k}+${v}`).join(", ");
+      const minuten = Math.round(sekunden / 60);
+      UI.log(`${itemDef.name}: ${beschreibung} für ${minuten} Min.`, "text-pink-400 font-bold");
+      this.recalcStats();
+      return true;
+    },
+    // Summe aller noch laufenden Buffs für einen Schlüssel.
+    buffBonus: function(key) {
+      if (!this.state || !Array.isArray(this.state.buffs)) return 0;
+      const jetzt = Date.now();
+      let summe = 0;
+      for (const buff of this.state.buffs) {
+        if (!buff || !buff.bonus) continue;
+        if (buff.expires && buff.expires <= jetzt) continue;
+        if (typeof buff.bonus[key] === "number") summe += buff.bonus[key];
+      }
+      return summe;
+    },
+    // Abgelaufene Buffs entfernen. Wird von getStat und recalcStats gerufen,
+    // damit kein Zeitgeber nötig ist.
+    pruneBuffs: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state || !Array.isArray(this.state.buffs)) return false;
+      const jetzt = Date.now();
+      const vorher = this.state.buffs.length;
+      this.state.buffs = this.state.buffs.filter((b) => !b.expires || b.expires > jetzt);
+      return this.state.buffs.length !== vorher;
+    },
+    // Anzeige des zuletzt erzeugten legendären Items
+    announceLegendary: function(legendaryItem) {
+      UI.log("LEGENDÄRES ITEM ERHALTEN!", "text-yellow-400 font-bold animate-pulse");
+      if (typeof UI.showItemOverlay === "function") UI.showItemOverlay(legendaryItem);
+    },
+    updateWeight: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state.player) return;
+      let w = 0;
+      if (this.state.inventory) {
+        this.state.inventory.forEach((i) => {
+          const weight = i.weight !== void 0 ? i.weight : this.items[i.id] ? this.items[i.id].weight : 0;
+          w += weight * (i.count || 1);
+        });
+      }
+      this.state.player.carryWeight = Math.floor(w * 10) / 10;
+    }
+  });
+  Game.addItem = Game.addToInventory;
 
   // node_modules/@firebase/util/dist/index.esm2017.js
   var CONSTANTS = {
@@ -19829,7 +20953,7 @@
         const el = document.getElementById(id);
         if (el) el.textContent = "";
       }
-      for (const id of ["bug-overlay", "lb-overlay", "admin-confirm-overlay"]) {
+      for (const id of ["bug-overlay", "lb-overlay", "admin-confirm-overlay", "admin-item-editor-overlay"]) {
         const el = document.getElementById(id);
         if (el) el.classList.add("hidden");
       }
@@ -19899,7 +21023,10 @@
       });
     },
     initData: function() {
-      const items = typeof Game !== "undefined" && Game.items ? Game.items : window.GameData ? window.GameData.items : {};
+      const items = window.GameData && window.GameData.items ? window.GameData.items : typeof Game !== "undefined" && Game.items ? Game.items : {};
+      if (typeof Game !== "undefined" && window.GameData && window.GameData.items) {
+        Game.items = window.GameData.items;
+      }
       this.itemsList = Object.entries(items).map(([k, v]) => ({ id: k, ...v }));
       this.updateLoader(50, "LISTENING TO VAULT-TEC FREQUENCIES...");
       const generation = this.generation;
@@ -20322,8 +21449,11 @@
                     <span class="text-xs font-bold ${loadColor}">${usedSlots} / ${this.escape(maxSlots)}</span>
                 </div>
                 <div class="panel-box p-2 shrink-0">
-                    <h3 class="text-yellow-400 font-bold border-b border-[#1a551a] mb-1 text-xs">EQUIPPED</h3>
-                    <div id="equip-list" class="grid grid-cols-2 gap-1 text-[10px]"></div>
+                    <div class="flex justify-between items-center border-b border-[#1a551a] mb-1 pb-1">
+                        <h3 class="text-yellow-400 font-bold text-xs">EQUIPPED (KLICK EDIT/MOD)</h3>
+                        <button type="button" onclick="Admin.giveLegendaryWeapon()" class="btn text-[10px] px-2 py-0.5 border-yellow-500 text-yellow-300">✨ LEGENDÄRE WAFFE</button>
+                    </div>
+                    <div id="equip-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[10px]"></div>
                 </div>
                 <div class="panel-box flex flex-col flex-1 min-h-0 overflow-hidden relative">
                     <div class="bg-[#002200] p-2 border-b border-[#1a551a] shrink-0 z-10">
@@ -20349,8 +21479,8 @@
                         </table>
                     </div>
                 </div>
-                <div class="panel-box p-2 h-1/4 shrink-0 flex flex-col">
-                    <h3 class="text-gray-500 font-bold text-[10px] mb-1">PLAYER INVENTORY</h3>
+                <div class="panel-box p-2 h-1/3 shrink-0 flex flex-col">
+                    <h3 class="text-gray-400 font-bold text-[10px] mb-1">PLAYER INVENTORY (EDIT / MOD / EQUIP)</h3>
                     <div class="flex-1 custom-scroll bg-black border border-[#1a551a]">
                         <table class="w-full text-left border-collapse">
                             <thead class="text-[9px] text-gray-400 bg-[#001100] sticky top-0">
@@ -20363,16 +21493,23 @@
             </div>
         `;
       const equipList = document.getElementById("equip-list");
+      const itemsMap = window.GameData && window.GameData.items ? window.GameData.items : {};
       if (d.equip) {
         for (let slot in d.equip) {
           const item = d.equip[slot];
           if (item) {
+            const modCount = item.mods ? Object.values(item.mods).filter(Boolean).length : 0;
+            const dispName = item.props && item.props.name || item.name || itemsMap[item.id] && itemsMap[item.id].name || item.id;
             const div = document.createElement("div");
-            div.className = "flex justify-between items-center bg-black/50 p-1 border border-[#1a551a]";
+            div.className = "flex justify-between items-center bg-black/50 p-1 border border-[#1a551a] gap-1";
             div.innerHTML = `
-                        <div class="truncate"><span class="text-gray-500 mr-1">${this.escape(slot.substr(0, 1).toUpperCase())}:</span><span class="text-green-300">${this.escape(item.name)}</span></div>
-                        <button data-action="unequip" class="text-red-500 hover:text-white ml-1 font-bold">×</button>
+                        <div class="truncate"><span class="text-gray-500 mr-1">${this.escape(slot.toUpperCase())}:</span><span class="text-green-300">${this.escape(dispName)}</span>${modCount ? ` <span class="text-cyan-400">[M${modCount}]</span>` : ""}</div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button data-action="edit" class="text-cyan-300 border border-cyan-800 px-1 hover:bg-cyan-900 text-[9px]">MOD/EDIT</button>
+                            <button data-action="unequip" class="text-red-500 hover:text-white px-1 font-bold">×</button>
+                        </div>
                     `;
+            div.querySelector('[data-action="edit"]').onclick = () => this.openItemEditor("equip", slot);
             div.querySelector('[data-action="unequip"]').onclick = () => this.forceUnequip(slot);
             equipList.appendChild(div);
           }
@@ -20380,20 +21517,31 @@
       }
       const tbody = document.getElementById("inv-table-body");
       const inv = d.inventory || [];
-      const items = window.GameData && window.GameData.items ? window.GameData.items : {};
+      const items = itemsMap;
+      const equipTypes = /* @__PURE__ */ new Set(["weapon", "body", "head", "arms", "legs", "feet", "back"]);
       inv.forEach((item, idx) => {
         const tr = document.createElement("tr");
         tr.className = "border-b border-[#1a331a] hover:bg-[#002200]";
+        const def = items[item.id];
         let name5 = item.id;
-        if (items[item.id]) name5 = items[item.id].name;
-        if (item.props && item.props.name) name5 = item.props.name + "*";
+        if (def) name5 = def.name;
+        if (item.name) name5 = item.name;
+        if (item.props && item.props.name) name5 = item.props.name;
+        const modCount = item.mods ? Object.values(item.mods).filter(Boolean).length : 0;
+        const itemType = item.type || def && def.type || "";
+        const canEquip = equipTypes.has(itemType) && item.id !== "fists";
         tr.innerHTML = `
-                <td class="p-1 truncate max-w-[120px]" title="${this.escape(name5)}">${this.escape(name5)}</td>
+                <td class="p-1 truncate max-w-[160px]" title="${this.escape(name5)}">${this.escape(name5)}${item.isLegendary ? ' <span class="text-yellow-400">★</span>' : ""}${modCount ? ` <span class="text-cyan-400">[M${modCount}]</span>` : ""}</td>
                 <td class="p-1 text-center text-yellow-500">${this.escape(item.count)}</td>
-                <td class="p-1 text-right">
-                    <button onclick="Admin.invDelete(${idx})" class="text-red-500 hover:text-white font-bold px-1">DEL</button>
+                <td class="p-1 text-right whitespace-nowrap">
+                    ${canEquip ? `<button data-action="equip" class="text-green-400 border border-green-800 px-1 hover:bg-green-900 mr-1">EQ</button>` : ""}
+                    <button data-action="edit" class="text-cyan-300 border border-cyan-800 px-1 hover:bg-cyan-900 mr-1">EDIT</button>
+                    <button data-action="del" class="text-red-500 hover:text-white font-bold px-1">DEL</button>
                 </td>
             `;
+        if (canEquip) tr.querySelector('[data-action="equip"]').onclick = () => this.adminEquipFromInv(idx);
+        tr.querySelector('[data-action="edit"]').onclick = () => this.openItemEditor("inv", idx);
+        tr.querySelector('[data-action="del"]').onclick = () => this.invDelete(idx);
         tbody.appendChild(tr);
       });
       const baseCats = ["ALL", "WEAPON", "APPAREL", "MODS", "AID", "JUNK", "NOTES"];
@@ -20584,41 +21732,106 @@
       }
       const compBox = document.getElementById("admin-companions-info");
       if (compBox) {
-        const comp = d.companions || {};
+        const comp = d.companions || { unlocked: [], active: null, xp: {} };
         const unlocked = Array.isArray(comp.unlocked) ? comp.unlocked : [];
-        const active2 = comp.active || "Keiner";
+        const active2 = comp.active || null;
+        const xpMap = comp.xp || {};
+        const catalog = window.GameData && window.GameData.companions ? window.GameData.companions : {};
+        const allCompIds = [.../* @__PURE__ */ new Set([...Object.keys(catalog), ...unlocked])];
         const killed = Number(d.kills) || 0;
         const visited = Array.isArray(d.visitedSectors) ? d.visitedSectors.length : 0;
         compBox.innerHTML = `
-                <div>Aktiver Begleiter: <span class="text-yellow-300 font-bold">${this.escape(active2)}</span></div>
-                <div>Freigeschaltet: <span class="text-green-300">${this.escape(unlocked.length ? unlocked.join(", ") : "Keine")}</span></div>
-                <div>Besiegte Gegner: <span class="text-green-300">${this.escape(killed)}</span> · Entdeckte Sektoren: <span class="text-green-300">${this.escape(visited)}</span></div>
-                <div>Aktuelle Zone: <span class="text-purple-300">${this.escape(d.zone || "Unbekannt")}</span></div>
+                <div class="text-[11px] text-gray-400 mb-2">Besiegte Gegner: <span class="text-green-300">${this.escape(killed)}</span> · Sektoren: <span class="text-green-300">${this.escape(visited)}</span> · Zone: <span class="text-purple-300">${this.escape(d.zone || "Unbekannt")}</span></div>
+                <div id="admin-comp-rows" class="space-y-1.5"></div>
             `;
+        const rowsEl = compBox.querySelector("#admin-comp-rows");
+        allCompIds.forEach((cid) => {
+          const cDef = catalog[cid] || { id: cid, name: cid, icon: "🐾" };
+          const isUnlocked = unlocked.includes(cid);
+          const isActive = active2 === cid;
+          const assists = Number(xpMap[cid]) || 0;
+          const row = document.createElement("div");
+          row.className = "flex flex-wrap items-center justify-between gap-1 border-b border-[#1a331a] pb-1";
+          row.innerHTML = `
+                    <span class="font-bold ${isActive ? "text-yellow-300" : isUnlocked ? "text-green-300" : "text-gray-500"}">${this.escape(cDef.icon || "")} ${this.escape(cDef.name || cid)}</span>
+                    <div class="flex items-center gap-1">
+                        <input type="number" min="0" max="999" value="${assists}" title="Einsätze/Loyalität" class="w-12 text-right text-[10px]">
+                        <button data-act="toggle-unlock" class="btn text-[10px] px-1.5 py-0.5 ${isUnlocked ? "border-green-500 text-green-300" : "border-gray-600 text-gray-400"}">${isUnlocked ? "FREI" : "GESP."}</button>
+                        <button data-act="toggle-active" class="btn text-[10px] px-1.5 py-0.5 ${isActive ? "border-yellow-400 text-yellow-300 font-bold" : "border-cyan-700 text-cyan-300"}">${isActive ? "AKTIV" : "WÄHLEN"}</button>
+                    </div>
+                `;
+          row.querySelector("input").onchange = (e) => this.saveVal(`companions/xp/${cid}`, Math.max(0, Number(e.target.value) || 0));
+          row.querySelector('[data-act="toggle-unlock"]').onclick = () => this.toggleCompanionUnlock(cid);
+          row.querySelector('[data-act="toggle-active"]').onclick = () => this.toggleCompanionActive(cid);
+          rowsEl.appendChild(row);
+        });
       }
       const qList = document.getElementById("quest-list");
       qList.innerHTML = "";
-      const active = d.activeQuests || d.quests || [];
-      const completed = d.completedQuests || [];
+      const active = Array.isArray(d.activeQuests) ? d.activeQuests : Array.isArray(d.quests) ? d.quests : [];
+      const completed = Array.isArray(d.completedQuests) ? d.completedQuests : [];
       const questDefs = window.GameData && Array.isArray(window.GameData.questDefs) ? window.GameData.questDefs : [];
-      if (active.length === 0 && completed.length === 0) {
-        qList.innerHTML = '<div class="text-gray-500 italic">No quest data found.</div>';
+      if (questDefs.length > 0) {
+        const addBar = document.createElement("div");
+        addBar.className = "flex gap-2 mb-2 pb-2 border-b border-[#1a551a]";
+        const sel = document.createElement("select");
+        sel.className = "flex-1 bg-black border border-green-700 text-green-300 text-xs p-1 font-mono";
+        questDefs.forEach((qd) => {
+          const opt = document.createElement("option");
+          opt.value = qd.id;
+          opt.textContent = `${qd.title} (${qd.id})`;
+          sel.appendChild(opt);
+        });
+        const addBtn = document.createElement("button");
+        addBtn.type = "button";
+        addBtn.className = "btn text-xs px-2 py-1 border-green-500 text-green-300";
+        addBtn.textContent = "+ QUEST STARTEN";
+        addBtn.onclick = () => this.adminAddQuest(sel.value);
+        addBar.appendChild(sel);
+        addBar.appendChild(addBtn);
+        qList.appendChild(addBar);
       }
-      active.forEach((q) => {
+      if (active.length === 0 && completed.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "text-gray-500 italic text-xs";
+        empty.textContent = "No quest data found.";
+        qList.appendChild(empty);
+      }
+      active.forEach((q, idx) => {
         const id = q.id || q;
         const def = questDefs.find((x) => x.id === id);
-        const targetMax = q.amount ?? def?.amount ?? q.max ?? "?";
-        const progress = q.progress !== void 0 ? `${q.progress}/${targetMax}` : "?";
+        const targetMax = q.amount ?? def?.amount ?? q.max ?? 1;
+        const progressVal = Number(q.progress) || 0;
         const div = document.createElement("div");
-        div.className = "flex justify-between border-b border-[#1a331a] p-2 text-sm bg-yellow-900/20";
-        div.innerHTML = `<div><span class="font-bold text-yellow-400">${this.escape(def ? def.title : id)}</span> <span class="text-[10px] text-gray-500">(${this.escape(id)})</span><div class="text-xs opacity-70">Progress: ${this.escape(progress)}</div></div><span class="text-yellow-500 text-xs">ACTIVE</span>`;
+        div.className = "flex justify-between items-center gap-2 border-b border-[#1a331a] p-2 text-sm bg-yellow-900/20";
+        div.innerHTML = `
+                <div class="min-w-0">
+                    <span class="font-bold text-yellow-400">${this.escape(def ? def.title : id)}</span> <span class="text-[10px] text-gray-500">(${this.escape(id)})</span>
+                    <div class="text-xs opacity-70">Progress: ${this.escape(progressVal)}/${this.escape(targetMax)}</div>
+                </div>
+                <div class="flex gap-1 shrink-0">
+                    <button data-act="step" class="btn text-[10px] px-1.5 py-0.5 border-cyan-600 text-cyan-300">+1</button>
+                    <button data-act="done" class="btn text-[10px] px-1.5 py-0.5 border-green-500 text-green-300">FERTIG</button>
+                    <button data-act="del" class="btn btn-danger text-[10px] px-1.5 py-0.5">DEL</button>
+                </div>
+            `;
+        div.querySelector('[data-act="step"]').onclick = () => this.adminQuestAction("step", idx);
+        div.querySelector('[data-act="done"]').onclick = () => this.adminQuestAction("done", idx);
+        div.querySelector('[data-act="del"]').onclick = () => this.adminQuestAction("del-active", idx);
         qList.appendChild(div);
       });
-      completed.forEach((qid) => {
+      completed.forEach((qid, idx) => {
         const def = questDefs.find((x) => x.id === qid);
         const div = document.createElement("div");
-        div.className = "flex justify-between border-b border-[#1a331a] p-2 text-sm opacity-60";
-        div.innerHTML = `<span class="text-gray-400">${this.escape(def ? def.title : qid)} <span class="text-[10px]">(${this.escape(qid)})</span></span><span class="text-green-500 text-xs">DONE</span>`;
+        div.className = "flex justify-between items-center gap-2 border-b border-[#1a331a] p-2 text-sm opacity-75";
+        div.innerHTML = `
+                <span class="text-gray-400">${this.escape(def ? def.title : qid)} <span class="text-[10px]">(${this.escape(qid)})</span></span>
+                <div class="flex items-center gap-1 shrink-0">
+                    <span class="text-green-500 text-xs mr-1">DONE</span>
+                    <button data-act="del" class="btn btn-danger text-[10px] px-1.5 py-0.5">DEL</button>
+                </div>
+            `;
+        div.querySelector('[data-act="del"]').onclick = () => this.adminQuestAction("del-done", idx);
         qList.appendChild(div);
       });
     },
@@ -20747,11 +21960,334 @@
         const item = this.currentUserData.equip[slot];
         if (!item) return;
         const inv = [...this.currentUserData.inventory || []];
-        inv.push({ id: item.id, count: 1, props: item.props });
+        const copy = JSON.parse(JSON.stringify(item));
+        copy.count = 1;
+        inv.push(copy);
         Network.db.ref(this.currentPath + "/inventory").set(inv);
         Network.db.ref(this.currentPath + "/equip/" + slot).remove();
         this.showToast("FORCED UNEQUIP. SYNC!", "warning");
       });
+    },
+    adminEquipFromInv: function(idx) {
+      if (!this.currentPath || !this.currentUserData) return;
+      const inv = JSON.parse(JSON.stringify(this.currentUserData.inventory || []));
+      const item = inv[idx];
+      if (!item) return;
+      const itemsMap = window.GameData && window.GameData.items ? window.GameData.items : {};
+      const def = itemsMap[item.id] || {};
+      const slot = item.type || def.type;
+      if (!["weapon", "body", "head", "arms", "legs", "feet", "back"].includes(slot)) return;
+      const equip = JSON.parse(JSON.stringify(this.currentUserData.equip || {}));
+      const prev = equip[slot];
+      if ((item.count || 1) > 1) {
+        item.count -= 1;
+      } else {
+        inv.splice(idx, 1);
+      }
+      if (prev && prev.id && prev.id !== "fists") {
+        const prevCopy = JSON.parse(JSON.stringify(prev));
+        prevCopy.count = 1;
+        inv.push(prevCopy);
+      }
+      const eqItem = JSON.parse(JSON.stringify(item));
+      eqItem.count = 1;
+      eqItem.name = eqItem.name || def.name || eqItem.id;
+      eqItem.type = eqItem.type || def.type;
+      equip[slot] = eqItem;
+      Network.db.ref(this.currentPath).update({ inventory: inv, equip });
+      this.showToast(`EQUIPPED ${eqItem.name} -> ${slot.toUpperCase()}.`, "warning");
+    },
+    giveLegendaryWeapon: function() {
+      if (!this.currentPath || !this.currentUserData) return;
+      if (typeof Game !== "undefined" && window.GameData?.items) Game.items = window.GameData.items;
+      const itemsMap = window.GameData && window.GameData.items ? window.GameData.items : {};
+      const weapons = Object.entries(itemsMap).filter(([id, d]) => d && d.type === "weapon" && id !== "fists");
+      if (weapons.length === 0) return;
+      const [baseId, baseItem] = weapons[Math.floor(Math.random() * weapons.length)];
+      const prefixes = [
+        { name: "Brutale", dmgMod: 1.3, desc: "+30% Schaden" },
+        { name: "Doppelschuss", dmgMod: 1.5, ammoMod: 2, desc: "Doppelter Schaden, doppelter Verbrauch" },
+        { name: "Vampir", hpDrain: 5, desc: "Heilt 5 TP pro Treffer" },
+        { name: "Atomare", dmgMod: 1.2, rads: 5, desc: "Verstrahlt den Gegner" },
+        { name: "Leichte", weightMod: 0.5, desc: "50% weniger Gewicht" }
+      ];
+      const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+      const legendaryItem = JSON.parse(JSON.stringify(baseItem));
+      legendaryItem.id = baseId;
+      legendaryItem.uid = "LEGEND_" + Date.now();
+      legendaryItem.name = `${prefix.name} ${baseItem.name} ★`;
+      legendaryItem.isLegendary = true;
+      legendaryItem.desc = prefix.desc;
+      legendaryItem.count = 1;
+      const basisSchaden = baseItem.baseDmg || baseItem.dmg || 1;
+      const basisWert = baseItem.cost || baseItem.value || 10;
+      legendaryItem.value = basisWert * 5;
+      if (prefix.dmgMod) legendaryItem.dmg = Math.floor(basisSchaden * prefix.dmgMod);
+      else delete legendaryItem.dmg;
+      legendaryItem.ammoType = baseItem.ammoType;
+      legendaryItem.ammoCost = prefix.ammoMod ? (baseItem.ammoCost || 1) * prefix.ammoMod : baseItem.ammoCost || 1;
+      if (prefix.hpDrain) legendaryItem.effectHeal = prefix.hpDrain;
+      if (prefix.rads) legendaryItem.effectRad = prefix.rads;
+      if (prefix.weightMod) legendaryItem.weight = (baseItem.weight || 1) * prefix.weightMod;
+      const inv = [...this.currentUserData.inventory || [], legendaryItem];
+      Network.db.ref(this.currentPath + "/inventory").set(inv);
+      this.showToast(`LEGENDÄR HINZUGEFÜGT: ${legendaryItem.name}`, "warning");
+    },
+    openItemEditor: function(targetType, targetKey) {
+      if (!this.currentPath || !this.currentUserData) return;
+      if (typeof Game !== "undefined" && window.GameData?.items) Game.items = window.GameData.items;
+      const itemsMap = window.GameData && window.GameData.items ? window.GameData.items : {};
+      const rawItem = targetType === "equip" ? this.currentUserData.equip && this.currentUserData.equip[targetKey] : this.currentUserData.inventory && this.currentUserData.inventory[targetKey];
+      if (!rawItem) return;
+      const workingItem = JSON.parse(JSON.stringify(rawItem));
+      const def = itemsMap[workingItem.id] || {};
+      const isWeapon = (workingItem.type || def.type) === "weapon" && workingItem.id !== "fists";
+      const isArmor = !!(window.ArmorMods && window.ArmorMods.getArmorCategory(workingItem));
+      let overlay = document.getElementById("admin-item-editor-overlay");
+      if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = "admin-item-editor-overlay";
+        overlay.className = "fixed inset-0 bg-black/90 z-[2100] flex items-center justify-center p-4 admin-font";
+        document.body.appendChild(overlay);
+      }
+      const modEngine = isWeapon ? window.WeaponMods : isArmor ? window.ArmorMods : null;
+      const compatibleMods = modEngine ? Object.entries(itemsMap).map(([id, m]) => ({ id, ...m })).filter((m) => modEngine.isCompatible(workingItem, m)) : [];
+      const slotsMap = /* @__PURE__ */ new Map();
+      compatibleMods.forEach((m) => {
+        const slot = m.modSlot || (isWeapon ? "barrel" : "lining");
+        if (!slotsMap.has(slot)) slotsMap.set(slot, []);
+        slotsMap.get(slot).push(m);
+      });
+      const currentMods = workingItem.mods && typeof workingItem.mods === "object" ? workingItem.mods : {};
+      const modSectionHtml = modEngine ? `
+            <div class="border border-cyan-800 bg-cyan-950/20 p-3 space-y-2">
+                <div class="text-xs font-bold text-cyan-300 tracking-wider">MODIFIKATIONEN (${isWeapon ? `MAX ${modEngine.MAX_MODS} WAFFEN-MODS` : `MAX ${modEngine.MAX_MODS} RÜSTUNGS-MODS`})</div>
+                <div id="edit-mod-slots" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+                ${isWeapon ? `
+                    <label class="flex items-center gap-2 text-xs text-yellow-300 pt-1 cursor-pointer">
+                        <input type="checkbox" id="edit-caravan-tuned" ${workingItem.props?.caravanTuned ? "checked" : ""}>
+                        Karawanen-Feinjustierung (+15% DMG, +10% Treffer)
+                    </label>
+                ` : ""}
+            </div>
+        ` : "";
+      const curName = workingItem.props && workingItem.props.name || workingItem.name || def.name || workingItem.id;
+      const curDmg = workingItem.dmg ?? def.baseDmg ?? def.dmg ?? "";
+      const curDef = workingItem.def ?? def.def ?? "";
+      const curWeight = workingItem.weight ?? def.weight ?? "";
+      const curMaxDur = workingItem.maxDurability ?? workingItem.props?.maxDurability ?? def.maxDurability ?? "";
+      const curDur = workingItem.durability ?? workingItem.props?.durability ?? curMaxDur;
+      overlay.innerHTML = `
+            <div class="panel-box w-full max-w-2xl max-h-[90vh] flex flex-col border-2 border-cyan-500 shadow-[0_0_25px_#0aa]">
+                <div class="p-3 border-b border-cyan-900 flex justify-between items-center bg-cyan-950/30 shrink-0">
+                    <div>
+                        <h3 class="text-lg font-bold text-cyan-300">ITEM &amp; MOD EDITOR</h3>
+                        <div class="text-[11px] text-gray-400 font-mono">${this.escape(targetType.toUpperCase())}:${this.escape(targetKey)} · ID: ${this.escape(workingItem.id)}</div>
+                    </div>
+                    <button id="edit-item-close" class="btn btn-danger text-xs px-3 py-1">SCHLIESSEN</button>
+                </div>
+                <div class="p-4 overflow-y-auto custom-scroll space-y-3 text-xs">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-green-500 mb-1">ANZEIGENAME</label>
+                            <input id="edit-item-name" type="text" value="${this.escape(curName)}" class="w-full p-1.5">
+                        </div>
+                        ${targetType === "inv" ? `
+                        <div>
+                            <label class="block text-green-500 mb-1">MENGE (COUNT)</label>
+                            <input id="edit-item-count" type="number" min="1" value="${this.escape(workingItem.count || 1)}" class="w-full p-1.5">
+                        </div>` : `<div>
+                            <label class="block text-green-500 mb-1">SLOT</label>
+                            <div class="p-1.5 border border-green-900 text-yellow-300 font-bold">${this.escape(targetKey.toUpperCase())}</div>
+                        </div>`}
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                        <div>
+                            <label class="block text-green-500 mb-1">SCHADEN (DMG)</label>
+                            <input id="edit-item-dmg" type="number" placeholder="-" value="${this.escape(curDmg)}" class="w-full p-1">
+                        </div>
+                        <div>
+                            <label class="block text-green-500 mb-1">RÜSTUNG (DEF)</label>
+                            <input id="edit-item-def" type="number" placeholder="-" value="${this.escape(curDef)}" class="w-full p-1">
+                        </div>
+                        <div>
+                            <label class="block text-green-500 mb-1">GEWICHT</label>
+                            <input id="edit-item-weight" type="number" step="0.1" placeholder="-" value="${this.escape(curWeight)}" class="w-full p-1">
+                        </div>
+                        <div class="flex items-end pb-1">
+                            <label class="flex items-center gap-2 text-yellow-300 cursor-pointer">
+                                <input type="checkbox" id="edit-item-legendary" ${workingItem.isLegendary ? "checked" : ""}>
+                                Legendär ★
+                            </label>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 items-end">
+                        <div>
+                            <label class="block text-green-500 mb-1">HALTBARKEIT</label>
+                            <input id="edit-item-dur" type="number" min="0" placeholder="-" value="${this.escape(curDur)}" class="w-full p-1">
+                        </div>
+                        <div>
+                            <label class="block text-green-500 mb-1">MAX HALTBARKEIT</label>
+                            <input id="edit-item-maxdur" type="number" min="1" placeholder="-" value="${this.escape(curMaxDur)}" class="w-full p-1">
+                        </div>
+                        <button type="button" id="edit-item-repair" class="btn border-green-500 text-green-300 py-1">🔧 100% REPARIEREN</button>
+                    </div>
+                    ${modSectionHtml}
+                </div>
+                <div class="p-3 border-t border-cyan-900 flex justify-end gap-2 bg-black shrink-0">
+                    <button id="edit-item-save" class="btn border-green-500 text-green-300 px-4 py-1.5 font-bold">💾 ÄNDERUNGEN SPEICHERN</button>
+                </div>
+            </div>
+        `;
+      const modSlotsBox = overlay.querySelector("#edit-mod-slots");
+      if (modSlotsBox && modEngine) {
+        if (slotsMap.size === 0) {
+          modSlotsBox.innerHTML = '<div class="text-gray-500 italic">Keine kompatiblen Mods im Katalog.</div>';
+        } else {
+          slotsMap.forEach((modsForSlot, slot) => {
+            const wrap2 = document.createElement("div");
+            const slotLabel = modEngine.SLOT_LABELS && modEngine.SLOT_LABELS[slot] || slot;
+            const sel = document.createElement("select");
+            sel.dataset.modSlot = slot;
+            sel.className = "w-full bg-black border border-cyan-800 text-cyan-200 p-1 font-mono text-xs";
+            const noneOpt = document.createElement("option");
+            noneOpt.value = "";
+            noneOpt.textContent = `— ${slotLabel}: Kein Mod —`;
+            sel.appendChild(noneOpt);
+            modsForSlot.forEach((m) => {
+              const opt = document.createElement("option");
+              opt.value = m.id;
+              opt.textContent = `${m.name}`;
+              if (currentMods[slot] === m.id) opt.selected = true;
+              sel.appendChild(opt);
+            });
+            wrap2.innerHTML = `<label class="block text-[10px] text-cyan-400 mb-0.5">${this.escape(slotLabel.toUpperCase())}</label>`;
+            wrap2.appendChild(sel);
+            modSlotsBox.appendChild(wrap2);
+          });
+        }
+      }
+      overlay.classList.remove("hidden");
+      overlay.querySelector("#edit-item-close").onclick = () => overlay.classList.add("hidden");
+      overlay.querySelector("#edit-item-repair").onclick = () => {
+        const maxVal = Number(overlay.querySelector("#edit-item-maxdur").value) || 100;
+        overlay.querySelector("#edit-item-maxdur").value = maxVal;
+        overlay.querySelector("#edit-item-dur").value = maxVal;
+      };
+      overlay.querySelector("#edit-item-save").onclick = () => {
+        const newName = overlay.querySelector("#edit-item-name").value.trim();
+        const dmgRaw = overlay.querySelector("#edit-item-dmg").value;
+        const defRaw = overlay.querySelector("#edit-item-def").value;
+        const weightRaw = overlay.querySelector("#edit-item-weight").value;
+        const durRaw = overlay.querySelector("#edit-item-dur").value;
+        const maxDurRaw = overlay.querySelector("#edit-item-maxdur").value;
+        const isLeg = overlay.querySelector("#edit-item-legendary").checked;
+        if (targetType === "inv") {
+          workingItem.count = Math.max(1, Number(overlay.querySelector("#edit-item-count").value) || 1);
+        }
+        if (dmgRaw !== "") workingItem.dmg = Number(dmgRaw);
+        else delete workingItem.dmg;
+        if (defRaw !== "") workingItem.def = Number(defRaw);
+        else delete workingItem.def;
+        if (weightRaw !== "") workingItem.weight = Number(weightRaw);
+        else delete workingItem.weight;
+        if (maxDurRaw !== "") workingItem.maxDurability = Number(maxDurRaw);
+        if (durRaw !== "") workingItem.durability = Number(durRaw);
+        workingItem.isLegendary = isLeg;
+        if (!workingItem.props) workingItem.props = {};
+        if (newName) {
+          workingItem.name = newName;
+          workingItem._baseName = newName;
+          workingItem._preModName = newName;
+          workingItem.props.name = newName;
+        }
+        if (modEngine) {
+          const nextMods = {};
+          let selectedCount = 0;
+          overlay.querySelectorAll("#edit-mod-slots select[data-mod-slot]").forEach((sel) => {
+            if (sel.value && selectedCount < modEngine.MAX_MODS) {
+              nextMods[sel.dataset.modSlot] = sel.value;
+              selectedCount++;
+            }
+          });
+          workingItem.mods = nextMods;
+          if (isWeapon) {
+            const tuned = !!overlay.querySelector("#edit-caravan-tuned")?.checked;
+            if (tuned) workingItem.props.caravanTuned = true;
+            else delete workingItem.props.caravanTuned;
+          }
+          modEngine.recalcProps(workingItem);
+        }
+        const dbPath = targetType === "equip" ? `${this.currentPath}/equip/${targetKey}` : `${this.currentPath}/inventory/${targetKey}`;
+        Network.db.ref(dbPath).set(workingItem);
+        overlay.classList.add("hidden");
+        this.showToast(`ITEM AKTUALISIERT (${workingItem.props?.name || workingItem.name || workingItem.id})!`, "warning");
+      };
+    },
+    toggleCompanionUnlock: function(cid) {
+      if (!this.currentPath || !this.currentUserData) return;
+      const comp = JSON.parse(JSON.stringify(this.currentUserData.companions || { unlocked: [], active: null, xp: {} }));
+      if (!Array.isArray(comp.unlocked)) comp.unlocked = [];
+      if (comp.unlocked.includes(cid)) {
+        comp.unlocked = comp.unlocked.filter((x) => x !== cid);
+        if (comp.active === cid) comp.active = null;
+      } else {
+        comp.unlocked.push(cid);
+      }
+      Network.db.ref(this.currentPath + "/companions").set(comp);
+      this.showToast(`BEGLEITER ${cid.toUpperCase()} AKTUALISIERT.`, "warning");
+    },
+    toggleCompanionActive: function(cid) {
+      if (!this.currentPath || !this.currentUserData) return;
+      const comp = JSON.parse(JSON.stringify(this.currentUserData.companions || { unlocked: [], active: null, xp: {} }));
+      if (!Array.isArray(comp.unlocked)) comp.unlocked = [];
+      if (comp.active === cid) {
+        comp.active = null;
+      } else {
+        if (!comp.unlocked.includes(cid)) comp.unlocked.push(cid);
+        comp.active = cid;
+      }
+      Network.db.ref(this.currentPath + "/companions").set(comp);
+      this.showToast(`AKTIVER BEGLEITER: ${comp.active || "KEINER"}.`, "warning");
+    },
+    adminAddQuest: function(questId) {
+      if (!this.currentPath || !this.currentUserData || !questId) return;
+      const questDefs = window.GameData && Array.isArray(window.GameData.questDefs) ? window.GameData.questDefs : [];
+      const def = questDefs.find((x) => x.id === questId);
+      const active = JSON.parse(JSON.stringify(this.currentUserData.activeQuests || this.currentUserData.quests || []));
+      if (active.some((q) => (q.id || q) === questId)) {
+        this.showToast(`QUEST ${questId} BEREITS AKTIV.`, "warning");
+        return;
+      }
+      active.push({ id: questId, progress: 0, amount: def && def.amount || 1 });
+      Network.db.ref(this.currentPath + "/activeQuests").set(active);
+      this.showToast(`QUEST GESTARTET: ${def ? def.title : questId}.`, "warning");
+    },
+    adminQuestAction: function(action, idx) {
+      if (!this.currentPath || !this.currentUserData) return;
+      const questDefs = window.GameData && Array.isArray(window.GameData.questDefs) ? window.GameData.questDefs : [];
+      const activeKey = Array.isArray(this.currentUserData.activeQuests) ? "activeQuests" : Array.isArray(this.currentUserData.quests) ? "quests" : "activeQuests";
+      const active = JSON.parse(JSON.stringify(this.currentUserData[activeKey] || []));
+      const completed = JSON.parse(JSON.stringify(this.currentUserData.completedQuests || []));
+      if (action === "step" && active[idx]) {
+        const q = active[idx];
+        const def = questDefs.find((x) => x.id === (q.id || q));
+        const max = q.amount ?? def?.amount ?? 1;
+        q.progress = Math.min(max, (Number(q.progress) || 0) + 1);
+        Network.db.ref(`${this.currentPath}/${activeKey}`).set(active);
+      } else if (action === "done" && active[idx]) {
+        const q = active.splice(idx, 1)[0];
+        const qid = q.id || q;
+        if (!completed.includes(qid)) completed.push(qid);
+        Network.db.ref(this.currentPath).update({ [activeKey]: active, completedQuests: completed });
+      } else if (action === "del-active") {
+        active.splice(idx, 1);
+        Network.db.ref(`${this.currentPath}/${activeKey}`).set(active);
+      } else if (action === "del-done") {
+        completed.splice(idx, 1);
+        Network.db.ref(`${this.currentPath}/completedQuests`).set(completed);
+      }
+      this.showToast("QUEST LOG AKTUALISIERT.", "warning");
     },
     saveRaw: function() {
       try {
