@@ -1589,6 +1589,10 @@
 .bg-black\/95 {
     background-color: rgb(0 0 0 / 0.95)
 }
+.bg-cyan-400 {
+    --tw-bg-opacity: 1;
+    background-color: rgb(34 211 238 / var(--tw-bg-opacity, 1))
+}
 .bg-cyan-950\/20 {
     background-color: rgb(8 51 68 / 0.2)
 }

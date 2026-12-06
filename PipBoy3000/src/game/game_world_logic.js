@@ -790,11 +790,15 @@ Object.assign(Game, {
             stock = (this.state.shop.stock && this.state.shop.stock[id] !== undefined) ? this.state.shop.stock[id] : 0;
         }
 
-        // Charisma + Rusty-Springs-Kopfgeld-Ruf wirken auf den Endpreis.
+        // Charisma + Rusty-Springs-Kopfgeld-Ruf + Stadt-Ruf wirken auf den Endpreis.
         const bountiesDone = Number((this.state.bounties && this.state.bounties.completed) || 0);
         const repFactor = bountiesDone >= 15 ? 0.85 : (bountiesDone >= 5 ? 0.90 : 1);
+        const cityRepFactor = (window.CityReputation && typeof window.CityReputation.getShopFactor === 'function')
+            ? window.CityReputation.getShopFactor(this.state, this.state.currentCityId)
+            : 1;
+        const combinedRep = Math.max(0.70, Math.min(repFactor, cityRepFactor));
         if (pricePerUnit > 0) {
-            pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor('kaufen') * repFactor));
+            pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor('kaufen') * combinedRep));
         }
 
         if (stock < itemsPerUnit) { if(typeof UI !== 'undefined') UI.error("Händler hat das nicht mehr."); return; }
@@ -1113,6 +1117,9 @@ window.BountyBoard = {
 
         c.status = 'claimed';
         b.completed = (Number(b.completed) || 0) + 1;
+        if (window.CityReputation && typeof window.CityReputation.add === 'function') {
+            window.CityReputation.add(s, s.currentCityId || 'rusty_springs', 15, 'Kopfgeld-Abschluss');
+        }
         if (typeof UI !== 'undefined' && UI.log) {
             UI.log(`✔ Kopfgeld eingelöst: ${c.title} (+${r.caps || 0} KK, +${r.xp || 0} XP)`, 'text-[#39ff14] font-bold');
             if (typeof UI.update === 'function') UI.update();
@@ -1481,3 +1488,186 @@ window.WastelandEvents = {
         return result;
     }
 };
+
+window.CityReputation = {
+    CITIES: ['rusty_springs', 'new_arroyo', 'steel_citadel'],
+    NAMES: {
+        rusty_springs: 'Rusty Springs',
+        new_arroyo: 'Oase Neu-Arroyo',
+        steel_citadel: 'Stahl-Zitadelle'
+    },
+    RANKS: [
+        { min: 100, label: 'EHRENBÜRGER', color: 'text-yellow-300', shopFactor: 0.75, serviceFactor: 0.5, freeTravel: true },
+        { min: 60,  label: 'VERBÜNDETER', color: 'text-cyan-300',   shopFactor: 0.82, serviceFactor: 0.5, freeTravel: true },
+        { min: 25,  label: 'BEKANNTER',   color: 'text-[#39ff14]',  shopFactor: 0.90, serviceFactor: 0.8, freeTravel: false },
+        { min: 0,   label: 'FREMDER',     color: 'text-green-500',  shopFactor: 1.00, serviceFactor: 1.0, freeTravel: false }
+    ],
+
+    ensure: function(state) {
+        if (!state) return {};
+        if (!state.cityRep || typeof state.cityRep !== 'object') state.cityRep = {};
+        return state.cityRep;
+    },
+
+    get: function(state, cityId) {
+        if (!state || !cityId) return 0;
+        const map = this.ensure(state);
+        return Math.max(0, Number(map[cityId]) || 0);
+    },
+
+    getRank: function(state, cityId) {
+        const val = this.get(state, cityId);
+        return this.RANKS.find(r => val >= r.min) || this.RANKS[this.RANKS.length - 1];
+    },
+
+    add: function(state, cityId, delta, reason) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return 0;
+        if (!state || !cityId || !delta) return 0;
+        const map = this.ensure(state);
+        const beforeRank = this.getRank(state, cityId);
+        const nextVal = Math.max(0, Math.min(200, (Number(map[cityId]) || 0) + Number(delta)));
+        map[cityId] = nextVal;
+        const afterRank = this.getRank(state, cityId);
+        if (afterRank.min > beforeRank.min && typeof UI !== 'undefined' && UI.log) {
+            const cname = this.NAMES[cityId] || cityId;
+            UI.log(`★ Ruf in ${cname} gestiegen: ${afterRank.label}!`, 'text-yellow-300 font-bold');
+        } else if (reason && typeof UI !== 'undefined' && UI.log) {
+            const cname = this.NAMES[cityId] || cityId;
+            UI.log(`+${delta} Ruf in ${cname} (${reason})`, 'text-cyan-300');
+        }
+        return nextVal;
+    },
+
+    getShopFactor: function(state, cityId) {
+        const cid = cityId || (state && state.currentCityId) || 'rusty_springs';
+        return this.getRank(state, cid).shopFactor;
+    },
+
+    getServiceDiscount: function(state, cityId) {
+        const cid = cityId || (state && state.currentCityId) || 'rusty_springs';
+        return this.getRank(state, cid).serviceFactor;
+    },
+
+    isFreeTravel: function(state, cityId) {
+        return !!this.getRank(state, cityId).freeTravel;
+    },
+
+    claimHonorGift: function(state, cityId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!state || this.get(state, cityId) < 100) return false;
+        if (!state._cityHonorClaimed || typeof state._cityHonorClaimed !== 'object') state._cityHonorClaimed = {};
+        if (state._cityHonorClaimed[cityId]) return false;
+        state._cityHonorClaimed[cityId] = true;
+        state.caps = (state.caps || 0) + 150;
+        const gifts = {
+            rusty_springs: { id: 'mod_weighted_grip', count: 1, label: '1× Gewichteter Griff & 150 KK' },
+            new_arroyo:    { id: 'super_stimpack',    count: 2, label: '2× Super-Stimpack & 150 KK' },
+            steel_citadel: { id: 'ammo_cell',         count: 25, label: '25× Energiezellen & 150 KK' }
+        };
+        const g = gifts[cityId] || gifts.rusty_springs;
+        if (typeof Game !== 'undefined' && typeof Game.safeGiveItem === 'function') Game.safeGiveItem(g.id, g.count);
+        if (typeof UI !== 'undefined' && UI.log) {
+            UI.log(`🏆 Ehrenbürger-Truhe (${this.NAMES[cityId] || cityId}): ${g.label}!`, 'text-yellow-300 font-bold');
+        }
+        if (typeof Game !== 'undefined' && typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    }
+};
+
+window.WastelandRadio = {
+    broadcast: function(state, force = false) {
+        if (!state || state.isGameOver || (state.dungeonLevel || 0) > 0) return null;
+        if (!force && (state._radioCooldown || 0) > 0) {
+            state._radioCooldown--;
+            return null;
+        }
+        state._radioCooldown = 14;
+        const locs = (typeof WorldGen !== 'undefined' && WorldGen.locations) ? WorldGen.locations : {};
+        const sx = state.sector ? state.sector.x : 5;
+        const sy = state.sector ? state.sector.y : 5;
+        const wx = (state.weather && state.weather.type) || 'clear';
+
+        const messages = [
+            '📻 [THREE-VOLT]: „Willkommen bei Radio Ödland-Welle! Haltet die Stiefel trocken und die Magazine voll!“',
+            wx === 'radstorm'
+                ? '📻 [THREE-VOLT]: „Sturmwarnung auf allen Bändern! Zieht eure Gasmaske über oder sucht Schutz in der Oase Neu-Arroyo!“'
+                : '📻 [THREE-VOLT]: „Wetterbericht: Klarer Himmel über den Karawanenrouten – beste Zeit zum Erkunden!“',
+            locs.oasis ? `📻 [THREE-VOLT]: „Frisches Wasser gefällig? Sektor [${locs.oasis.x}, ${locs.oasis.y}] meldet grüne Kuppeln in Oase Neu-Arroyo!“` : null,
+            locs.citadel ? `📻 [THREE-VOLT]: „Stahl-Zitadelle in Sektor [${locs.citadel.x}, ${locs.citadel.y}] sucht fähige Kämpfer für den Stählernen Ring!“` : null,
+            '📻 [THREE-VOLT]: „Tipp des Tages: Wer sich in den Städten einen guten Ruf erarbeitet, reist bei den Karawanen gratis!“'
+        ].filter(Boolean);
+
+        // 30% Chance auf einen echten Abwurf-Notruf in einem Nachbarsektor!
+        if (!state.radioCacheTarget && Math.random() < 0.32) {
+            const tx = Math.max(0, Math.min(9, sx + (Math.random() < 0.5 ? 1 : -1)));
+            const ty = Math.max(0, Math.min(9, sy + (Math.random() < 0.5 ? 1 : -1)));
+            state.radioCacheTarget = { x: tx, y: ty };
+            const signalMsg = `📻 [NOTRUF-SIGNAL]: „Schwaches Vorkriegs-Funkfeuer in Sektor [${tx}, ${ty}] geortet! Vorratskiste vermutet!“`;
+            if (typeof UI !== 'undefined' && UI.log) UI.log(signalMsg, 'text-cyan-300 font-bold');
+            return signalMsg;
+        }
+
+        const msg = messages[Math.floor(Math.random() * messages.length)];
+        if (typeof UI !== 'undefined' && UI.log) UI.log(msg, 'text-cyan-300');
+        return msg;
+    },
+
+    checkCachePickup: function(state) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!state || !state.radioCacheTarget || !state.sector) return false;
+        const t = state.radioCacheTarget;
+        if (Number(state.sector.x) !== Number(t.x) || Number(state.sector.y) !== Number(t.y)) return false;
+        state.radioCacheTarget = null;
+        state.caps = (state.caps || 0) + 45;
+        if (typeof Game !== 'undefined') {
+            if (typeof Game.safeGiveItem === 'function') {
+                Game.safeGiveItem('stimpack', 1);
+                Game.safeGiveItem('screws', 3);
+            }
+            if (typeof Game.gainExp === 'function') Game.gainExp(30);
+            if (typeof Game.saveGame === 'function') Game.saveGame();
+        }
+        if (typeof UI !== 'undefined' && UI.log) {
+            UI.log('📦 Funkfeuer-Vorratskiste gefunden! (+45 KK, 1× Stimpack, 3× Schrauben, +30 XP)', 'text-yellow-300 font-bold');
+        }
+        return true;
+    },
+
+    triggerCompanionChatter: function(state, context = 'walk', cityId = null) {
+        if (!state || !window.CompanionSystem || typeof window.CompanionSystem.getActive !== 'function') return null;
+        const comp = window.CompanionSystem.getActive(state);
+        if (!comp) return null;
+        if (context === 'walk') {
+            if ((state._compChatterCooldown || 0) > 0) {
+                state._compChatterCooldown--;
+                return null;
+            }
+            state._compChatterCooldown = 22;
+        }
+        const lines = {
+            rex: {
+                city: cityId === 'new_arroyo'
+                    ? '🐕 Rex wedelt begeistert am klaren Wasserbecken von Neu-Arroyo.'
+                    : (cityId === 'steel_citadel' ? '🐕 Rex beschnuppert misstrauisch die schweren Stahlschotten.' : '🐕 Rex schnüffelt nach bekannten Händlern in Rusty Springs.'),
+                walk: '🐕 Rex spitzt die Ohren und wittert Verstecke im Staub.'
+            },
+            ede: {
+                city: cityId === 'steel_citadel'
+                    ? '🤖 ED-E piept eine Vorkriegs-Militärfanfare zur Begrüßung.'
+                    : '🤖 ED-E scannt fröhlich die Marktstände und speichert Frequenzen.',
+                walk: '🤖 ED-E summt leise eine alte Radiosendung im Flug.'
+            },
+            boone: {
+                city: cityId === 'steel_citadel'
+                    ? '🎯 Boone nickt den Wachen anerkennend zu: „Gute Verteidigungslinie.“'
+                    : '🎯 Boone behält trotz ruhiger Straßen stets die Dächer im Blick.',
+                walk: '🎯 Boone überprüft sein Zielfernrohr: „Alles ruhig am Horizont.“'
+            }
+        };
+        const set = lines[comp.id];
+        const msg = set ? (set[context] || set.walk) : null;
+        if (msg && typeof UI !== 'undefined' && UI.log) UI.log(msg, 'text-green-300 italic');
+        return msg;
+    }
+};
+

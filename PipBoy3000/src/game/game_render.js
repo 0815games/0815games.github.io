@@ -662,6 +662,31 @@ Object.assign(Game, {
         }
     },
 
+    drawAmbientLife: function(ctx, time) {
+        if (!this.state || !this.state.player || (this.state.dungeonLevel || 0) > 0) return;
+        const ts = this.TILE;
+        const biome = this.state.currentBiome || 'wasteland';
+        const px = this.state.player.x * ts;
+        const py = this.state.player.y * ts;
+        const isGreen = biome === 'forest' || biome === 'jungle' || (this.state.zone && this.state.zone.includes('Arroyo'));
+        const isCitadel = this.state.zone && this.state.zone.includes('Zitadelle');
+        const col = isGreen ? 'rgba(57, 255, 20,' : (isCitadel ? 'rgba(250, 204, 21,' : 'rgba(214, 211, 209,');
+
+        for (let i = 0; i < 10; i++) {
+            const ang = (time / (2200 + i * 240)) + i * 1.37;
+            const rad = ts * (2.5 + (i % 4) * 1.8);
+            const fx = px + Math.cos(ang) * rad + Math.sin(time / 900 + i) * 10;
+            const fy = py + Math.sin(ang * 0.85) * rad + Math.cos(time / 1100 + i) * 8;
+            const alpha = isGreen || isCitadel
+                ? (0.25 + Math.abs(Math.sin(time / 450 + i)) * 0.45)
+                : 0.16;
+            ctx.fillStyle = `${col} ${alpha.toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(fx, fy, isGreen ? 1.8 : 1.3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    },
+
     draw: function() { 
         if(!this.ctx || !this.cacheCanvas) return; 
         if(!this.state.currentMap) return;
@@ -740,6 +765,7 @@ Object.assign(Game, {
         // Wolken unter den Spieler legen: er soll sichtbar bleiben, auch
         // wenn er drinsteht.
         this.drawRadClouds(ctx, time);
+        if (typeof this.drawAmbientLife === 'function') this.drawAmbientLife(ctx, time);
 
         this.drawPlayer(ctx); 
         this.drawCompanionOnMap(ctx, time);

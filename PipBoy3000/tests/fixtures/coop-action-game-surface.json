@@ -29,6 +29,7 @@
     "descendDungeon",
     "destroyItem",
     "draw",
+    "drawAmbientLife",
     "drawBridge",
     "drawCaravan",
     "drawCave",

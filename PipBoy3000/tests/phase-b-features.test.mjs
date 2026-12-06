@@ -585,4 +585,52 @@ test('Neue Städte (Oase Neu-Arroyo & Stahl-Zitadelle), Stadtplatz, Karawanen-Sc
   assert.equal(Game.state.inDialog, false);
 });
 
+test('Städte-Ruf, Saloon/Ernte/Arena & Ödland-Radio-Funkfeuer funktionieren zusammen', () => {
+  const { window, Game, UI } = setupGame();
+  const { WorldGen, CityReputation, WastelandRadio } = window;
+  Game.renderStaticMap = () => {};
+  WorldGen.setSeed(246810);
+
+  // Stadt-Ruf: Erstbesuch, Spende, Rabatt, Gratis-Karawane & Ehrenbürger-Truhe
+  Game.state.caps = 200;
+  Game.state.currentCityId = 'new_arroyo';
+  CityReputation.add(Game.state, 'new_arroyo', 25);
+  assert.equal(CityReputation.getRank(Game.state, 'new_arroyo').label, 'BEKANNTER');
+  assert.equal(CityReputation.getShopFactor(Game.state, 'new_arroyo'), 0.90);
+
+  CityReputation.add(Game.state, 'new_arroyo', 40); // >= 60 -> Verbündeter + Gratis-Karawane
+  assert.equal(CityReputation.isFreeTravel(Game.state, 'new_arroyo'), true);
+
+  Game.state.currentCityId = 'rusty_springs';
+  Game.state.caps = 100;
+  assert.equal(Game.travelBetweenCities('new_arroyo'), true);
+  assert.equal(Game.state.caps, 100, 'Verbündete reisen kostenlos nach Neu-Arroyo');
+
+  CityReputation.add(Game.state, 'new_arroyo', 50); // >= 100 -> Ehrenbürger
+  assert.equal(CityReputation.claimHonorGift(Game.state, 'new_arroyo'), true);
+  assert.equal(Game.state.caps, 250);
+  assert.equal(CityReputation.claimHonorGift(Game.state, 'new_arroyo'), false);
+
+  // Fundbörse, Ernte, Arena sichtbar in jeweiliger Stadt
+  UI.renderCity('rusty_springs');
+  assert.ok(window.document.getElementById('view-container').textContent.includes('KARAWANEN-FUNDBÖRSE'));
+  UI.renderCity('new_arroyo');
+  assert.ok(window.document.getElementById('view-container').textContent.includes('HYDROPONIK-ERNTE'));
+  UI.renderCity('steel_citadel');
+  assert.ok(window.document.getElementById('view-container').textContent.includes('STÄHLERNER RING'));
+
+  // Zitadellen-Sparring-Arena öffnet Best-of-3-UI
+  UI.renderCitadelArena();
+  assert.ok(window.document.getElementById('view-container').textContent.includes('STÄHLERNER RING'));
+
+  // Ödland-Radio Funkfeuer-Fund
+  Game.state.sector = { x: 4, y: 4 };
+  Game.state.radioCacheTarget = { x: 4, y: 4 };
+  const capsBefore = Game.state.caps;
+  assert.equal(WastelandRadio.checkCachePickup(Game.state), true);
+  assert.equal(Game.state.caps, capsBefore + 45);
+  assert.equal(Game.state.radioCacheTarget, null);
+});
+
+
 

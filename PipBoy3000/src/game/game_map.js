@@ -245,6 +245,13 @@ Object.assign(Game, {
             window.WorldWeather.tickStep(this.state);
         }
         if (typeof this.tickLivingWorld === 'function') this.tickLivingWorld();
+        if (window.WastelandRadio) {
+            window.WastelandRadio.checkCachePickup(this.state);
+            if (window.PipAudio && typeof window.PipAudio.isRadioOn === 'function' && window.PipAudio.isRadioOn()) {
+                window.WastelandRadio.broadcast(this.state, false);
+            }
+            window.WastelandRadio.triggerCompanionChatter(this.state, 'walk');
+        }
 
         if(typeof Network!=='undefined') Network.sendHeartbeat();
 
@@ -404,6 +411,14 @@ Object.assign(Game, {
         this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
         const visitTarget = cid === 'rusty_springs' ? 'city' : cid;
         if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', visitTarget, 1);
+        if (!this.state._firstCityRep || typeof this.state._firstCityRep !== 'object') this.state._firstCityRep = {};
+        if (!this.state._firstCityRep[cid]) {
+            this.state._firstCityRep[cid] = true;
+            if (window.CityReputation && typeof window.CityReputation.add === 'function') {
+                window.CityReputation.add(this.state, cid, 10, 'Erstbesuch');
+            }
+        }
+        if (window.WastelandRadio) window.WastelandRadio.triggerCompanionChatter(this.state, 'city', cid);
         if (typeof UI !== 'undefined' && typeof UI.enterCityCinematic === 'function') {
             UI.enterCityCinematic(() => {
                 this.state.view = 'city';
@@ -438,8 +453,11 @@ Object.assign(Game, {
         const cfg = locMap[targetCityId];
         const loc = cfg && typeof WorldGen !== 'undefined' && WorldGen.locations ? WorldGen.locations[cfg.key] : null;
         if (!cfg || !loc) return false;
-        const cost = 25;
-        if ((this.state.caps || 0) < cost) {
+        const free = window.CityReputation && typeof window.CityReputation.isFreeTravel === 'function'
+            ? window.CityReputation.isFreeTravel(this.state, targetCityId)
+            : false;
+        const cost = free ? 0 : 25;
+        if (cost > 0 && (this.state.caps || 0) < cost) {
             if (typeof UI !== 'undefined' && UI.log) UI.log(`Karawanen-Passage kostet ${cost} KK!`, 'text-red-400');
             return false;
         }

@@ -28551,6 +28551,13 @@
         window.WorldWeather.tickStep(this.state);
       }
       if (typeof this.tickLivingWorld === "function") this.tickLivingWorld();
+      if (window.WastelandRadio) {
+        window.WastelandRadio.checkCachePickup(this.state);
+        if (window.PipAudio && typeof window.PipAudio.isRadioOn === "function" && window.PipAudio.isRadioOn()) {
+          window.WastelandRadio.broadcast(this.state, false);
+        }
+        window.WastelandRadio.triggerCompanionChatter(this.state, "walk");
+      }
       if (typeof Network !== "undefined") Network.sendHeartbeat();
       if (t === "V") {
         if (typeof UI !== "undefined" && typeof UI.enterVault === "function") {
@@ -28826,6 +28833,14 @@
       this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
       const visitTarget = cid === "rusty_springs" ? "city" : cid;
       if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", visitTarget, 1);
+      if (!this.state._firstCityRep || typeof this.state._firstCityRep !== "object") this.state._firstCityRep = {};
+      if (!this.state._firstCityRep[cid]) {
+        this.state._firstCityRep[cid] = true;
+        if (window.CityReputation && typeof window.CityReputation.add === "function") {
+          window.CityReputation.add(this.state, cid, 10, "Erstbesuch");
+        }
+      }
+      if (window.WastelandRadio) window.WastelandRadio.triggerCompanionChatter(this.state, "city", cid);
       if (typeof UI !== "undefined" && typeof UI.enterCityCinematic === "function") {
         UI.enterCityCinematic(() => {
           this.state.view = "city";
@@ -28864,8 +28879,9 @@
       const cfg = locMap[targetCityId];
       const loc = cfg && typeof WorldGen !== "undefined" && WorldGen.locations ? WorldGen.locations[cfg.key] : null;
       if (!cfg || !loc) return false;
-      const cost = 25;
-      if ((this.state.caps || 0) < cost) {
+      const free = window.CityReputation && typeof window.CityReputation.isFreeTravel === "function" ? window.CityReputation.isFreeTravel(this.state, targetCityId) : false;
+      const cost = free ? 0 : 25;
+      if (cost > 0 && (this.state.caps || 0) < cost) {
         if (typeof UI !== "undefined" && UI.log) UI.log(`Karawanen-Passage kostet ${cost} KK!`, "text-red-400");
         return false;
       }
@@ -30403,6 +30419,27 @@
         }
       }
     },
+    drawAmbientLife: function(ctx, time) {
+      if (!this.state || !this.state.player || (this.state.dungeonLevel || 0) > 0) return;
+      const ts = this.TILE;
+      const biome = this.state.currentBiome || "wasteland";
+      const px = this.state.player.x * ts;
+      const py = this.state.player.y * ts;
+      const isGreen = biome === "forest" || biome === "jungle" || this.state.zone && this.state.zone.includes("Arroyo");
+      const isCitadel = this.state.zone && this.state.zone.includes("Zitadelle");
+      const col = isGreen ? "rgba(57, 255, 20," : isCitadel ? "rgba(250, 204, 21," : "rgba(214, 211, 209,";
+      for (let i = 0; i < 10; i++) {
+        const ang = time / (2200 + i * 240) + i * 1.37;
+        const rad = ts * (2.5 + i % 4 * 1.8);
+        const fx = px + Math.cos(ang) * rad + Math.sin(time / 900 + i) * 10;
+        const fy = py + Math.sin(ang * 0.85) * rad + Math.cos(time / 1100 + i) * 8;
+        const alpha = isGreen || isCitadel ? 0.25 + Math.abs(Math.sin(time / 450 + i)) * 0.45 : 0.16;
+        ctx.fillStyle = `${col} ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, isGreen ? 1.8 : 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
     draw: function() {
       if (!this.ctx || !this.cacheCanvas) return;
       if (!this.state.currentMap) return;
@@ -30467,6 +30504,7 @@
         drawCampTile(ctx, this.TILE, this.state.camp.x, this.state.camp.y, time);
       }
       this.drawRadClouds(ctx, time);
+      if (typeof this.drawAmbientLife === "function") this.drawAmbientLife(ctx, time);
       this.drawPlayer(ctx);
       this.drawCompanionOnMap(ctx, time);
       this.drawOtherPlayers(ctx);
@@ -33619,8 +33657,10 @@
       }
       const bountiesDone = Number(this.state.bounties && this.state.bounties.completed || 0);
       const repFactor = bountiesDone >= 15 ? 0.85 : bountiesDone >= 5 ? 0.9 : 1;
+      const cityRepFactor = window.CityReputation && typeof window.CityReputation.getShopFactor === "function" ? window.CityReputation.getShopFactor(this.state, this.state.currentCityId) : 1;
+      const combinedRep = Math.max(0.7, Math.min(repFactor, cityRepFactor));
       if (pricePerUnit > 0) {
-        pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor("kaufen") * repFactor));
+        pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor("kaufen") * combinedRep));
       }
       if (stock < itemsPerUnit) {
         if (typeof UI !== "undefined") UI.error("Händler hat das nicht mehr.");
@@ -33912,6 +33952,9 @@
       }
       c.status = "claimed";
       b.completed = (Number(b.completed) || 0) + 1;
+      if (window.CityReputation && typeof window.CityReputation.add === "function") {
+        window.CityReputation.add(s, s.currentCityId || "rusty_springs", 15, "Kopfgeld-Abschluss");
+      }
       if (typeof UI !== "undefined" && UI.log) {
         UI.log(`✔ Kopfgeld eingelöst: ${c.title} (+${r.caps || 0} KK, +${r.xp || 0} XP)`, "text-[#39ff14] font-bold");
         if (typeof UI.update === "function") UI.update();
@@ -34279,6 +34322,164 @@
       if (typeof Game.saveGame === "function") Game.saveGame();
       if (typeof UI !== "undefined" && UI.update) UI.update();
       return result;
+    }
+  };
+  window.CityReputation = {
+    CITIES: ["rusty_springs", "new_arroyo", "steel_citadel"],
+    NAMES: {
+      rusty_springs: "Rusty Springs",
+      new_arroyo: "Oase Neu-Arroyo",
+      steel_citadel: "Stahl-Zitadelle"
+    },
+    RANKS: [
+      { min: 100, label: "EHRENBÜRGER", color: "text-yellow-300", shopFactor: 0.75, serviceFactor: 0.5, freeTravel: true },
+      { min: 60, label: "VERBÜNDETER", color: "text-cyan-300", shopFactor: 0.82, serviceFactor: 0.5, freeTravel: true },
+      { min: 25, label: "BEKANNTER", color: "text-[#39ff14]", shopFactor: 0.9, serviceFactor: 0.8, freeTravel: false },
+      { min: 0, label: "FREMDER", color: "text-green-500", shopFactor: 1, serviceFactor: 1, freeTravel: false }
+    ],
+    ensure: function(state) {
+      if (!state) return {};
+      if (!state.cityRep || typeof state.cityRep !== "object") state.cityRep = {};
+      return state.cityRep;
+    },
+    get: function(state, cityId) {
+      if (!state || !cityId) return 0;
+      const map2 = this.ensure(state);
+      return Math.max(0, Number(map2[cityId]) || 0);
+    },
+    getRank: function(state, cityId) {
+      const val = this.get(state, cityId);
+      return this.RANKS.find((r) => val >= r.min) || this.RANKS[this.RANKS.length - 1];
+    },
+    add: function(state, cityId, delta, reason) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return 0;
+      if (!state || !cityId || !delta) return 0;
+      const map2 = this.ensure(state);
+      const beforeRank = this.getRank(state, cityId);
+      const nextVal = Math.max(0, Math.min(200, (Number(map2[cityId]) || 0) + Number(delta)));
+      map2[cityId] = nextVal;
+      const afterRank = this.getRank(state, cityId);
+      if (afterRank.min > beforeRank.min && typeof UI !== "undefined" && UI.log) {
+        const cname = this.NAMES[cityId] || cityId;
+        UI.log(`★ Ruf in ${cname} gestiegen: ${afterRank.label}!`, "text-yellow-300 font-bold");
+      } else if (reason && typeof UI !== "undefined" && UI.log) {
+        const cname = this.NAMES[cityId] || cityId;
+        UI.log(`+${delta} Ruf in ${cname} (${reason})`, "text-cyan-300");
+      }
+      return nextVal;
+    },
+    getShopFactor: function(state, cityId) {
+      const cid = cityId || state && state.currentCityId || "rusty_springs";
+      return this.getRank(state, cid).shopFactor;
+    },
+    getServiceDiscount: function(state, cityId) {
+      const cid = cityId || state && state.currentCityId || "rusty_springs";
+      return this.getRank(state, cid).serviceFactor;
+    },
+    isFreeTravel: function(state, cityId) {
+      return !!this.getRank(state, cityId).freeTravel;
+    },
+    claimHonorGift: function(state, cityId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!state || this.get(state, cityId) < 100) return false;
+      if (!state._cityHonorClaimed || typeof state._cityHonorClaimed !== "object") state._cityHonorClaimed = {};
+      if (state._cityHonorClaimed[cityId]) return false;
+      state._cityHonorClaimed[cityId] = true;
+      state.caps = (state.caps || 0) + 150;
+      const gifts = {
+        rusty_springs: { id: "mod_weighted_grip", count: 1, label: "1× Gewichteter Griff & 150 KK" },
+        new_arroyo: { id: "super_stimpack", count: 2, label: "2× Super-Stimpack & 150 KK" },
+        steel_citadel: { id: "ammo_cell", count: 25, label: "25× Energiezellen & 150 KK" }
+      };
+      const g = gifts[cityId] || gifts.rusty_springs;
+      if (typeof Game !== "undefined" && typeof Game.safeGiveItem === "function") Game.safeGiveItem(g.id, g.count);
+      if (typeof UI !== "undefined" && UI.log) {
+        UI.log(`🏆 Ehrenbürger-Truhe (${this.NAMES[cityId] || cityId}): ${g.label}!`, "text-yellow-300 font-bold");
+      }
+      if (typeof Game !== "undefined" && typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    }
+  };
+  window.WastelandRadio = {
+    broadcast: function(state, force = false) {
+      if (!state || state.isGameOver || (state.dungeonLevel || 0) > 0) return null;
+      if (!force && (state._radioCooldown || 0) > 0) {
+        state._radioCooldown--;
+        return null;
+      }
+      state._radioCooldown = 14;
+      const locs = typeof WorldGen !== "undefined" && WorldGen.locations ? WorldGen.locations : {};
+      const sx = state.sector ? state.sector.x : 5;
+      const sy = state.sector ? state.sector.y : 5;
+      const wx = state.weather && state.weather.type || "clear";
+      const messages = [
+        "📻 [THREE-VOLT]: „Willkommen bei Radio Ödland-Welle! Haltet die Stiefel trocken und die Magazine voll!“",
+        wx === "radstorm" ? "📻 [THREE-VOLT]: „Sturmwarnung auf allen Bändern! Zieht eure Gasmaske über oder sucht Schutz in der Oase Neu-Arroyo!“" : "📻 [THREE-VOLT]: „Wetterbericht: Klarer Himmel über den Karawanenrouten – beste Zeit zum Erkunden!“",
+        locs.oasis ? `📻 [THREE-VOLT]: „Frisches Wasser gefällig? Sektor [${locs.oasis.x}, ${locs.oasis.y}] meldet grüne Kuppeln in Oase Neu-Arroyo!“` : null,
+        locs.citadel ? `📻 [THREE-VOLT]: „Stahl-Zitadelle in Sektor [${locs.citadel.x}, ${locs.citadel.y}] sucht fähige Kämpfer für den Stählernen Ring!“` : null,
+        "📻 [THREE-VOLT]: „Tipp des Tages: Wer sich in den Städten einen guten Ruf erarbeitet, reist bei den Karawanen gratis!“"
+      ].filter(Boolean);
+      if (!state.radioCacheTarget && Math.random() < 0.32) {
+        const tx = Math.max(0, Math.min(9, sx + (Math.random() < 0.5 ? 1 : -1)));
+        const ty = Math.max(0, Math.min(9, sy + (Math.random() < 0.5 ? 1 : -1)));
+        state.radioCacheTarget = { x: tx, y: ty };
+        const signalMsg = `📻 [NOTRUF-SIGNAL]: „Schwaches Vorkriegs-Funkfeuer in Sektor [${tx}, ${ty}] geortet! Vorratskiste vermutet!“`;
+        if (typeof UI !== "undefined" && UI.log) UI.log(signalMsg, "text-cyan-300 font-bold");
+        return signalMsg;
+      }
+      const msg = messages[Math.floor(Math.random() * messages.length)];
+      if (typeof UI !== "undefined" && UI.log) UI.log(msg, "text-cyan-300");
+      return msg;
+    },
+    checkCachePickup: function(state) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!state || !state.radioCacheTarget || !state.sector) return false;
+      const t = state.radioCacheTarget;
+      if (Number(state.sector.x) !== Number(t.x) || Number(state.sector.y) !== Number(t.y)) return false;
+      state.radioCacheTarget = null;
+      state.caps = (state.caps || 0) + 45;
+      if (typeof Game !== "undefined") {
+        if (typeof Game.safeGiveItem === "function") {
+          Game.safeGiveItem("stimpack", 1);
+          Game.safeGiveItem("screws", 3);
+        }
+        if (typeof Game.gainExp === "function") Game.gainExp(30);
+        if (typeof Game.saveGame === "function") Game.saveGame();
+      }
+      if (typeof UI !== "undefined" && UI.log) {
+        UI.log("📦 Funkfeuer-Vorratskiste gefunden! (+45 KK, 1× Stimpack, 3× Schrauben, +30 XP)", "text-yellow-300 font-bold");
+      }
+      return true;
+    },
+    triggerCompanionChatter: function(state, context = "walk", cityId = null) {
+      if (!state || !window.CompanionSystem || typeof window.CompanionSystem.getActive !== "function") return null;
+      const comp = window.CompanionSystem.getActive(state);
+      if (!comp) return null;
+      if (context === "walk") {
+        if ((state._compChatterCooldown || 0) > 0) {
+          state._compChatterCooldown--;
+          return null;
+        }
+        state._compChatterCooldown = 22;
+      }
+      const lines = {
+        rex: {
+          city: cityId === "new_arroyo" ? "🐕 Rex wedelt begeistert am klaren Wasserbecken von Neu-Arroyo." : cityId === "steel_citadel" ? "🐕 Rex beschnuppert misstrauisch die schweren Stahlschotten." : "🐕 Rex schnüffelt nach bekannten Händlern in Rusty Springs.",
+          walk: "🐕 Rex spitzt die Ohren und wittert Verstecke im Staub."
+        },
+        ede: {
+          city: cityId === "steel_citadel" ? "🤖 ED-E piept eine Vorkriegs-Militärfanfare zur Begrüßung." : "🤖 ED-E scannt fröhlich die Marktstände und speichert Frequenzen.",
+          walk: "🤖 ED-E summt leise eine alte Radiosendung im Flug."
+        },
+        boone: {
+          city: cityId === "steel_citadel" ? "🎯 Boone nickt den Wachen anerkennend zu: „Gute Verteidigungslinie.“" : "🎯 Boone behält trotz ruhiger Straßen stets die Dächer im Blick.",
+          walk: "🎯 Boone überprüft sein Zielfernrohr: „Alles ruhig am Horizont.“"
+        }
+      };
+      const set2 = lines[comp.id];
+      const msg = set2 ? set2[context] || set2.walk : null;
+      if (msg && typeof UI !== "undefined" && UI.log) UI.log(msg, "text-green-300 italic");
+      return msg;
     }
   };
 
@@ -37510,6 +37711,9 @@
       const weatherMood = weatherType === "radstorm" ? " · ☢️ Schutzschilde gegen Staubsturm aktiv" : weatherType === "rain" ? " · 🌧️ Leichter Regen auf Blechdächern" : "";
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
+      const repPts = window.CityReputation && typeof window.CityReputation.get === "function" ? window.CityReputation.get(Game.state, cid) : 0;
+      const repRank = window.CityReputation && typeof window.CityReputation.getRank === "function" ? window.CityReputation.getRank(Game.state, cid) : { label: "FREMDER", color: "text-green-500", serviceFactor: 1 };
+      const svcFactor = repRank.serviceFactor || 1;
       const header = document.createElement("div");
       header.className = "pip-header text-left city-header-art";
       header.innerHTML = `
@@ -37530,6 +37734,7 @@
                 <div class="bg-[#020d02] px-2 py-1 border border-green-800">POP: <span class="text-[#39ff14] font-bold">${data.pop}</span></div>
                 <div class="bg-[#020d02] px-2 py-1 border border-green-800">SEC: <span class="text-[#39ff14] font-bold">${data.sec}</span></div>
                 <div class="bg-[#020d02] px-2 py-1 border border-green-800">RAD: <span class="text-yellow-400 font-bold">${data.rad}</span></div>
+                <div class="bg-[#020d02] px-2 py-1 border border-cyan-800">RUF: <span class="${repRank.color} font-bold">${repRank.label} (${repPts})</span></div>
             </div>
         `;
       wrapper.appendChild(header);
@@ -37572,18 +37777,50 @@
           if (UI.renderShop) UI.renderShop();
         }
       }));
-      if (cid === "new_arroyo") {
+      if (cid === "rusty_springs") {
+        const crateDone = Game.state._rustyCrateLvl === Game.state.lvl;
+        grid.appendChild(createCard({
+          type: "salvage_exchange",
+          icon: "📦",
+          label: "KARAWANEN-FUNDBÖRSE",
+          sub: crateDone ? "Fracht für diese Stufe gesichert" : "Überraschungskiste: Material & +8 Ruf (30 KK)",
+          onClick: () => {
+            if (Game.state._rustyCrateLvl === Game.state.lvl) {
+              if (UI.log) UI.log("Die nächste Karawanen-Fracht trifft erst ab der nächsten Stufe ein.", "text-yellow-300");
+              return;
+            }
+            if ((Game.state.caps || 0) < 30) {
+              if (UI.log) UI.log("Eine Karawanen-Fundkiste kostet 30 KK.", "text-red-400");
+              return;
+            }
+            Game.state.caps -= 30;
+            Game.state._rustyCrateLvl = Game.state.lvl;
+            if (typeof Game.safeGiveItem === "function") {
+              Game.safeGiveItem("junk_metal", 4);
+              Game.safeGiveItem("screws", 3);
+              Game.safeGiveItem("adhesive", 2);
+            }
+            if (typeof Game.gainExp === "function") Game.gainExp(25);
+            if (window.CityReputation) window.CityReputation.add(Game.state, "rusty_springs", 8, "Karawanen-Börse");
+            if (typeof Game.saveGame === "function") Game.saveGame();
+            if (UI.log) UI.log("📦 Karawanen-Fundkiste gesichert: 4× Schrottmetall, 3× Schrauben, 2× Kleber & +25 XP!", "text-[#39ff14] font-bold");
+            UI.renderCity("rusty_springs");
+            if (typeof UI.update === "function") UI.update();
+          }
+        }));
+      } else if (cid === "new_arroyo") {
+        const springCost = Math.max(1, Math.round(10 * svcFactor));
         grid.appendChild(createCard({
           type: "spring",
           icon: "💧",
           label: "OASEN-HEILQUELLE",
-          sub: "Gereinigtes Wasser: +35 TP & -35 RAD (10 KK)",
+          sub: `Gereinigtes Wasser: +35 TP & -35 RAD (${springCost} KK)`,
           onClick: () => {
-            if ((Game.state.caps || 0) < 10) {
-              if (UI.log) UI.log("Die Pflege der Oasen-Filter kostet 10 KK.", "text-red-400");
+            if ((Game.state.caps || 0) < springCost) {
+              if (UI.log) UI.log(`Die Pflege der Oasen-Filter kostet ${springCost} KK.`, "text-red-400");
               return;
             }
-            Game.state.caps -= 10;
+            Game.state.caps -= springCost;
             Game.state.hp = Math.min(Game.state.maxHp || 100, (Game.state.hp || 0) + 35);
             Game.state.rads = Math.max(0, (Game.state.rads || 0) - 35);
             if (typeof Game.saveGame === "function") Game.saveGame();
@@ -37592,29 +37829,63 @@
             if (typeof UI.update === "function") UI.update();
           }
         }));
+        const harvested = Game.state._arroyoHarvestLvl === Game.state.lvl;
+        grid.appendChild(createCard({
+          type: "harvest",
+          icon: "🌱",
+          label: "HYDROPONIK-ERNTE",
+          sub: harvested ? "Ernte für diese Stufe erledigt" : "Botanikern helfen: +1 Stimpack/RadAway, +25 XP & +12 Ruf",
+          onClick: () => {
+            if (Game.state._arroyoHarvestLvl === Game.state.lvl) {
+              if (UI.log) UI.log("Die Beete wachsen nach – ab nächster Stufe gibt es neue Arbeit.", "text-yellow-300");
+              return;
+            }
+            Game.state._arroyoHarvestLvl = Game.state.lvl;
+            const item = Math.random() < 0.5 ? "stimpack" : "radaway";
+            if (typeof Game.safeGiveItem === "function") Game.safeGiveItem(item, 1);
+            if (typeof Game.gainExp === "function") Game.gainExp(25);
+            if (window.CityReputation) window.CityReputation.add(Game.state, "new_arroyo", 12, "Ernte-Hilfe");
+            if (typeof Game.saveGame === "function") Game.saveGame();
+            if (UI.log) UI.log(`Hydroponik-Ernte abgeschlossen: +1× ${item === "stimpack" ? "Stimpack" : "RadAway"}, +25 XP!`, "text-[#39ff14] font-bold");
+            UI.renderCity(cid);
+            if (typeof UI.update === "function") UI.update();
+          }
+        }));
       } else if (cid === "steel_citadel") {
+        const simCost = Math.max(1, Math.round(20 * svcFactor));
         const lvlTrained = Game.state._citadelTrainedLvl === Game.state.lvl;
         grid.appendChild(createCard({
           type: "sim",
           icon: "🎯",
           label: "TAKTIK-SIMULATOR",
-          sub: lvlTrained ? "Übung für diese Stufe absolviert" : "Gefechtstraining: +45 XP (20 KK)",
+          sub: lvlTrained ? "Übung für diese Stufe absolviert" : `Gefechtstraining: +45 XP (${simCost} KK)`,
           onClick: () => {
             if (Game.state._citadelTrainedLvl === Game.state.lvl) {
               if (UI.log) UI.log("Der Simulator bietet erst auf der nächsten Stufe neue Daten.", "text-yellow-300");
               return;
             }
-            if ((Game.state.caps || 0) < 20) {
-              if (UI.log) UI.log("Simulator-Nutzung kostet 20 KK Energiegebühr.", "text-red-400");
+            if ((Game.state.caps || 0) < simCost) {
+              if (UI.log) UI.log(`Simulator-Nutzung kostet ${simCost} KK Energiegebühr.`, "text-red-400");
               return;
             }
-            Game.state.caps -= 20;
+            Game.state.caps -= simCost;
             Game.state._citadelTrainedLvl = Game.state.lvl;
             if (typeof Game.gainExp === "function") Game.gainExp(45);
+            if (window.CityReputation) window.CityReputation.add(Game.state, "steel_citadel", 6, "Taktik-Übung");
             if (typeof Game.saveGame === "function") Game.saveGame();
             if (UI.log) UI.log("Zitadellen-Simulation abgeschlossen! (+45 XP)", "text-[#39ff14] font-bold");
             UI.renderCity(cid);
             if (typeof UI.update === "function") UI.update();
+          }
+        }));
+        const arenaDone = Game.state._citadelArenaLvl === Game.state.lvl;
+        grid.appendChild(createCard({
+          type: "arena",
+          icon: "⚔️",
+          label: "STÄHLERNER RING",
+          sub: arenaDone ? "Sparring für diese Stufe absolviert" : "Übungsturnier: +65 KK, +45 XP & +15 Ruf",
+          onClick: () => {
+            if (UI.renderCitadelArena) UI.renderCitadelArena();
           }
         }));
       }
@@ -37677,7 +37948,7 @@
         type: "caravan_gate",
         icon: "🐪",
         label: "KARAWANEN-TOR",
-        sub: "Schnellreise zwischen entdeckten Städten (25 KK)",
+        sub: "Schnellreise zwischen entdeckten Städten (25 KK · Verbündete gratis)",
         onClick: () => {
           if (UI.renderCaravanTravel) UI.renderCaravanTravel(cid);
         }
@@ -37790,17 +38061,66 @@
       };
       const residents = npcsByCity[cid] || npcsByCity.rusty_springs;
       if (!Game.state._townGifts) Game.state._townGifts = {};
+      const repPts = window.CityReputation ? window.CityReputation.get(Game.state, cid) : 0;
+      const repRank = window.CityReputation ? window.CityReputation.getRank(Game.state, cid) : { label: "FREMDER", color: "text-green-500", shopFactor: 1 };
+      const honorClaimed = !!(Game.state._cityHonorClaimed && Game.state._cityHonorClaimed[cid]);
+      const repPct = Math.min(100, Math.floor(repPts / 100 * 100));
+      const shopDisc = Math.round((1 - (repRank.shopFactor || 1)) * 100);
       view.innerHTML = "";
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
       wrapper.innerHTML = `
             <div class="pip-header">
                 <h2 class="pip-title">STADTPLATZ & BEWOHNER</h2>
-                <div class="text-xs text-cyan-300 font-mono uppercase tracking-widest">Gespräche • Ortskoordinaten • Kleine Gefallen</div>
+                <div class="text-xs text-cyan-300 font-mono uppercase tracking-widest">Gespräche • Siedlungs-Ruf • Ortskoordinaten</div>
             </div>
         `;
       const list = document.createElement("div");
       list.className = "flex-1 overflow-y-auto custom-scroll space-y-3 pr-1 min-h-0";
+      const repBox = document.createElement("div");
+      repBox.className = "border-2 border-cyan-700 bg-[#021010] p-3 space-y-2";
+      repBox.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">SIEDLUNGS-ANSEHEN</div>
+                    <div class="text-xl font-vt323 ${repRank.color} font-bold leading-none">${repRank.label} · ${repPts} / 100 RUF</div>
+                </div>
+                <div class="text-[11px] font-mono text-yellow-300">
+                    ${shopDisc > 0 ? `✓ -${shopDisc}% Shop-Rabatt` : "Ab 25 Ruf: Shop-Rabatt"}
+                    ${repRank.freeTravel ? " · ✓ Gratis-Karawane" : ""}
+                </div>
+            </div>
+            <div class="w-full h-2 bg-black border border-cyan-900 overflow-hidden">
+                <div class="h-full bg-cyan-400 transition-all" style="width:${repPct}%"></div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" id="btn-town-donate" class="action-button text-xs px-3 py-1.5 border-yellow-400 text-yellow-300" ${(Game.state.caps || 0) < 20 ? "disabled" : ""}>
+                    🤝 VORRÄTE SPENDEN (20 KK → +12 RUF)
+                </button>
+                ${repPts >= 100 ? `<button type="button" id="btn-town-honor" class="action-button text-xs px-3 py-1.5 border-[#39ff14] text-[#39ff14] font-bold" ${honorClaimed ? "disabled" : ""}>${honorClaimed ? "✓ EHREN-TRUHE ABGEHOLT" : "🏆 EHRENBÜRGER-TRUHE ÖFFNEN"}</button>` : ""}
+            </div>
+        `;
+      const donateBtn = repBox.querySelector("#btn-town-donate");
+      if (donateBtn) {
+        donateBtn.onclick = () => {
+          if ((Game.state.caps || 0) < 20) return;
+          Game.state.caps -= 20;
+          if (window.CityReputation) window.CityReputation.add(Game.state, cid, 12, "Vorrats-Spende");
+          if (typeof Game.saveGame === "function") Game.saveGame();
+          UI.renderTownSquare(cid);
+          if (typeof UI.update === "function") UI.update();
+        };
+      }
+      const honorBtn = repBox.querySelector("#btn-town-honor");
+      if (honorBtn) {
+        honorBtn.onclick = () => {
+          if (window.CityReputation && window.CityReputation.claimHonorGift(Game.state, cid)) {
+            UI.renderTownSquare(cid);
+            if (typeof UI.update === "function") UI.update();
+          }
+        };
+      }
+      list.appendChild(repBox);
       residents.forEach((npc) => {
         const giftKey = `${cid}:${npc.id}`;
         const claimed = !!Game.state._townGifts[giftKey];
@@ -37877,7 +38197,9 @@
       cities.forEach((c) => {
         const here = c.id === cid;
         const known = here || isDiscovered(c.poi, c.loc);
-        const canAfford = (Game.state.caps || 0) >= 25;
+        const free = window.CityReputation && typeof window.CityReputation.isFreeTravel === "function" ? window.CityReputation.isFreeTravel(Game.state, c.id) : false;
+        const cost = free ? 0 : 25;
+        const canAfford = (Game.state.caps || 0) >= cost;
         const card = document.createElement("div");
         card.className = `border-2 p-3 flex items-center justify-between gap-3 ${here ? "border-cyan-400 bg-cyan-950/20" : known ? "border-green-600 bg-[#020d02]" : "border-green-900/50 bg-[#010601] opacity-65"}`;
         card.innerHTML = `
@@ -37890,7 +38212,7 @@
                     </div>
                 </div>
                 <button type="button" class="action-button text-xs px-3 py-2 font-bold shrink-0" ${here || !known || !canAfford ? "disabled" : ""}>
-                    ${here ? "HIER" : known ? "REISEN (25 KK)" : "UNBEKANNT"}
+                    ${here ? "HIER" : known ? free ? "REISEN (GRATIS ★)" : "REISEN (25 KK)" : "UNBEKANNT"}
                 </button>
             `;
         const btn = card.querySelector("button");
@@ -37908,6 +38230,93 @@
       backBtn.textContent = "ZURÜCK";
       backBtn.onclick = () => UI.renderCity(cid);
       wrapper.appendChild(backBtn);
+      view.appendChild(wrapper);
+    },
+    renderCitadelArena: function(round = 1, playerScore = 0, foeScore = 0, lastNote = "Wähle deine Kampfhaltung für Runde 1!") {
+      const view = document.getElementById("view-container");
+      if (!view || !Game.state) return;
+      Game.state.view = "citadel_arena";
+      if (Game.state._citadelArenaLvl === Game.state.lvl && round === 1 && playerScore === 0 && foeScore === 0) {
+        if (UI.log) UI.log("Das Sparring-Turnier der Zitadelle ist erst ab der nächsten Stufe wieder frei.", "text-yellow-300");
+        UI.renderCity("steel_citadel");
+        return;
+      }
+      const done = round > 3 || playerScore >= 2 || foeScore >= 2;
+      const won = playerScore > foeScore;
+      if (done && Game.state._citadelArenaLvl !== Game.state.lvl) {
+        Game.state._citadelArenaLvl = Game.state.lvl;
+        if (won) {
+          Game.state.caps = (Game.state.caps || 0) + 65;
+          if (typeof Game.gainExp === "function") Game.gainExp(45);
+          if (window.CityReputation) window.CityReputation.add(Game.state, "steel_citadel", 15, "Arena-Sieg");
+          if (UI.log) UI.log("⚔️ Sieg im Stählernen Ring! (+65 KK, +45 XP, +15 Ruf)", "text-yellow-300 font-bold");
+        } else {
+          if (typeof Game.gainExp === "function") Game.gainExp(15);
+          if (window.CityReputation) window.CityReputation.add(Game.state, "steel_citadel", 5, "Arena-Teilnahme");
+          if (UI.log) UI.log("⚔️ Knappes Sparring im Stählernen Ring (+15 XP, +5 Ruf).", "text-cyan-300");
+        }
+        if (typeof Game.saveGame === "function") Game.saveGame();
+        if (typeof UI.update === "function") UI.update();
+      }
+      view.innerHTML = "";
+      const wrapper = document.createElement("div");
+      wrapper.className = "pip-window relative";
+      wrapper.innerHTML = `
+            <div class="pip-header">
+                <h2 class="pip-title">STÄHLERNER RING</h2>
+                <div class="text-xs text-yellow-300 font-mono uppercase tracking-widest">Zitadellen-Sparring • Best of 3 (Kein TP-Risiko)</div>
+            </div>
+            <div class="flex-1 flex flex-col items-center justify-center gap-4 text-center p-2">
+                <div class="border-2 border-yellow-500/70 bg-[#020d02] p-4 w-full max-w-md space-y-2">
+                    <div class="text-xs font-mono text-cyan-300 tracking-widest">${done ? "TURNIER ENDE" : `RUNDE ${round} / 3`}</div>
+                    <div class="text-3xl font-vt323 text-[#39ff14] font-bold">DU ${playerScore} : ${foeScore} PALADIN-INITIAND</div>
+                    <div class="text-sm text-green-200/90 italic border-t border-green-900 pt-2">${lastNote}</div>
+                </div>
+                ${done ? `
+                    <div class="text-lg font-vt323 ${won ? "text-yellow-300" : "text-cyan-300"} font-bold">
+                        ${won ? "🏆 SIEGER-PRÄMIE: +65 KK, +45 XP & +15 ZITADELLEN-RUF!" : "🛡 GUTE ÜBUNG: +15 XP & +5 ZITADELLEN-RUF!"}
+                    </div>
+                ` : `
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full max-w-md">
+                        <button type="button" data-move="heavy" class="action-button py-3 border-red-500 text-red-300 font-bold">💥 WUCHT<br><small class="text-[10px] font-normal">schlägt Konter</small></button>
+                        <button type="button" data-move="feint" class="action-button py-3 border-cyan-500 text-cyan-300 font-bold">⚡ FINTE<br><small class="text-[10px] font-normal">schlägt Wucht</small></button>
+                        <button type="button" data-move="guard" class="action-button py-3 border-yellow-500 text-yellow-300 font-bold">🛡️ KONTER<br><small class="text-[10px] font-normal">schlägt Finte</small></button>
+                    </div>
+                `}
+            </div>
+            <button type="button" id="btn-arena-back" class="action-button w-full mt-3 shrink-0">ZURÜCK ZUR ZITADELLE</button>
+        `;
+      if (!done) {
+        const beats = { heavy: "guard", feint: "heavy", guard: "feint" };
+        const labels = { heavy: "Wuchtstoß", feint: "Finte", guard: "Schildkonter" };
+        const moves = ["heavy", "feint", "guard"];
+        wrapper.querySelectorAll("[data-move]").forEach((btn) => {
+          btn.onclick = () => {
+            const pMove = btn.getAttribute("data-move");
+            const fMove = moves[Math.floor(Math.random() * moves.length)];
+            let ps = playerScore, fs = foeScore, msg = "";
+            if (pMove === fMove) {
+              const str = typeof Game.getStat === "function" ? Game.getStat("STR") : 5;
+              const agi = typeof Game.getStat === "function" ? Game.getStat("AGI") : 5;
+              if (str + agi >= 11) {
+                ps++;
+                msg = `Gleichstand bei ${labels[pMove]} – deine Technik setzt sich knapp durch! (+1 Punkt)`;
+              } else {
+                fs++;
+                msg = `Gleichstand bei ${labels[pMove]} – der Initiand drängt dich zurück!`;
+              }
+            } else if (beats[pMove] === fMove) {
+              ps++;
+              msg = `Volltreffer! Dein ${labels[pMove]} durchbricht ${labels[fMove]}! (+1 Punkt)`;
+            } else {
+              fs++;
+              msg = `Abfangen! Gegner kontert deinen ${labels[pMove]} mit ${labels[fMove]}.`;
+            }
+            UI.renderCitadelArena(round + 1, ps, fs, msg);
+          };
+        });
+      }
+      wrapper.querySelector("#btn-arena-back").onclick = () => UI.renderCity("steel_citadel");
       view.appendChild(wrapper);
     },
     // ==========================================
@@ -38189,7 +38598,10 @@
       const isFull = usedSlots >= maxSlots;
       const invColor = isFull ? "text-red-400 animate-pulse" : "text-[#39ff14]";
       const bountiesDone = Number(Game.state.bounties && Game.state.bounties.completed || 0);
-      const repDiscPct = bountiesDone >= 15 ? 15 : bountiesDone >= 5 ? 10 : 0;
+      const bountyPct = bountiesDone >= 15 ? 15 : bountiesDone >= 5 ? 10 : 0;
+      const cityFactor = window.CityReputation && typeof window.CityReputation.getShopFactor === "function" ? window.CityReputation.getShopFactor(Game.state, Game.state.currentCityId) : 1;
+      const cityPct = Math.round((1 - cityFactor) * 100);
+      const repDiscPct = Math.max(bountyPct, cityPct);
       const shopTitle = Game.state.currentCityId === "new_arroyo" ? "BOTANIK-BASAR" : Game.state.currentCityId === "steel_citadel" ? "ZITADELLEN-WAFFENKAMMER" : "HANDELSPOSTEN";
       const header = document.createElement("div");
       header.className = "pip-header text-left";
@@ -43370,6 +43782,9 @@
           this._radioStep++;
         }, 680);
         this.play("open");
+        if (typeof window !== "undefined" && window.WastelandRadio && typeof Game !== "undefined" && Game.state) {
+          window.WastelandRadio.broadcast(Game.state, true);
+        }
         return true;
       }
     };

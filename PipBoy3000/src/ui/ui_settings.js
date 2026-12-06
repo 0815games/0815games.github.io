@@ -203,6 +203,9 @@
                 this._radioStep++;
             }, 680);
             this.play('open');
+            if (typeof window !== 'undefined' && window.WastelandRadio && typeof Game !== 'undefined' && Game.state) {
+                window.WastelandRadio.broadcast(Game.state, true);
+            }
             return true;
         }
     };
