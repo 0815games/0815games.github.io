@@ -1490,18 +1490,27 @@ window.WastelandEvents = {
 };
 
 window.CityReputation = {
-    CITIES: ['rusty_springs', 'new_arroyo', 'steel_citadel'],
-    NAMES: {
-        rusty_springs: 'Rusty Springs',
-        new_arroyo: 'Oase Neu-Arroyo',
-        steel_citadel: 'Stahl-Zitadelle'
+    get CITIES() {
+        return Array.isArray(window.GameData?.cities)
+            ? window.GameData.cities.map(c => c.id)
+            : ['rusty_springs', 'new_arroyo', 'steel_citadel'];
     },
-    RANKS: [
-        { min: 100, label: 'EHRENBÜRGER', color: 'text-yellow-300', shopFactor: 0.75, serviceFactor: 0.5, freeTravel: true },
-        { min: 60,  label: 'VERBÜNDETER', color: 'text-cyan-300',   shopFactor: 0.82, serviceFactor: 0.5, freeTravel: true },
-        { min: 25,  label: 'BEKANNTER',   color: 'text-[#39ff14]',  shopFactor: 0.90, serviceFactor: 0.8, freeTravel: false },
-        { min: 0,   label: 'FREMDER',     color: 'text-green-500',  shopFactor: 1.00, serviceFactor: 1.0, freeTravel: false }
-    ],
+    get NAMES() {
+        if (Array.isArray(window.GameData?.cities)) {
+            return Object.fromEntries(window.GameData.cities.map(c => [c.id, c.name]));
+        }
+        return { rusty_springs: 'Rusty Springs', new_arroyo: 'Oase Neu-Arroyo', steel_citadel: 'Stahl-Zitadelle' };
+    },
+    get RANKS() {
+        return Array.isArray(window.GameData?.reputationRanks)
+            ? window.GameData.reputationRanks
+            : [
+                { min: 100, label: 'EHRENBÜRGER', color: 'text-yellow-300', shopFactor: 0.75, serviceFactor: 0.5, freeTravel: true },
+                { min: 60,  label: 'VERBÜNDETER', color: 'text-cyan-300',   shopFactor: 0.82, serviceFactor: 0.5, freeTravel: true },
+                { min: 25,  label: 'BEKANNTER',   color: 'text-[#39ff14]',  shopFactor: 0.90, serviceFactor: 0.8, freeTravel: false },
+                { min: 0,   label: 'FREMDER',     color: 'text-green-500',  shopFactor: 1.00, serviceFactor: 1.0, freeTravel: false }
+            ];
+    },
 
     ensure: function(state) {
         if (!state) return {};

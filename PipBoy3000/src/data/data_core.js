@@ -2,6 +2,28 @@
 
 window.GameData = window.GameData || {};
 
+// --- WELT-ORTE, STÄDTE & RUF-RÄNGE (Single Source of Truth für Spiel & Admin) ---
+window.GameData.worldPois = {
+    vault:     { label: 'Vault 101' },
+    city:      { label: 'Rusty Springs' },
+    oasis:     { label: 'Oase Neu-Arroyo' },
+    citadel:   { label: 'Stahl-Zitadelle' },
+    ghostTown: { label: 'Geisterstadt' }
+};
+
+window.GameData.cities = [
+    { id: 'rusty_springs', name: 'Rusty Springs', poiKey: 'city' },
+    { id: 'new_arroyo',    name: 'Oase Neu-Arroyo', poiKey: 'oasis' },
+    { id: 'steel_citadel', name: 'Stahl-Zitadelle', poiKey: 'citadel' }
+];
+
+window.GameData.reputationRanks = [
+    { min: 100, label: 'EHRENBÜRGER', color: 'text-yellow-300', shopFactor: 0.75, serviceFactor: 0.5, freeTravel: true },
+    { min: 60,  label: 'VERBÜNDETER', color: 'text-cyan-300',   shopFactor: 0.82, serviceFactor: 0.5, freeTravel: true },
+    { min: 25,  label: 'BEKANNTER',   color: 'text-[#39ff14]',  shopFactor: 0.90, serviceFactor: 0.8, freeTravel: false },
+    { min: 0,   label: 'FREMDER',     color: 'text-green-500',  shopFactor: 1.00, serviceFactor: 1.0, freeTravel: false }
+];
+
 // --- PERKS ---
 window.GameData.perks = [
     { id: 'toughness', name: 'Zähigkeit', desc: '+10 Max HP pro Stufe.', icon: '🛡️', max: 5 },

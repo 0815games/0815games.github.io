@@ -669,7 +669,10 @@ const Admin = window.Admin = {
             tbody.appendChild(tr);
         });
 
-        const cats = ['ALL', 'WEAPON', 'APPAREL', 'AID', 'JUNK', 'NOTES'];
+        const baseCats = ['ALL', 'WEAPON', 'APPAREL', 'MODS', 'AID', 'JUNK', 'NOTES'];
+        const extraCats = [...new Set(this.itemsList.map(i => this.getItemCategory(i.type)))]
+            .filter(c => !baseCats.includes(c));
+        const cats = [...baseCats, ...extraCats];
         const btnContainer = document.getElementById('filter-btns');
         cats.forEach(c => {
             const btn = document.createElement('button');
@@ -690,7 +693,8 @@ const Admin = window.Admin = {
 
     getItemCategory: function(type) {
         if (!type) return 'MISC';
-        if (type === 'weapon' || type === 'ammo') return 'WEAPON';
+        if (type === 'weapon' || type === 'ammo' || type === 'combat' || type === 'grenade') return 'WEAPON';
+        if (type === 'weapon_mod' || type === 'armor_mod') return 'MODS';
         if (['body', 'head', 'legs', 'feet', 'arms', 'back'].includes(type)) return 'APPAREL';
         if (type === 'consumable') return 'AID';
         if (type === 'blueprint') return 'NOTES';
@@ -702,7 +706,7 @@ const Admin = window.Admin = {
         const tbody = document.getElementById('admin-item-table-body');
         if(!tbody) return;
         tbody.innerHTML = '';
-        const allItems = this.itemsList; 
+        const allItems = [...this.itemsList]; 
         let count = 0;
         allItems.sort((a,b) => a.name.localeCompare(b.name));
 
@@ -719,6 +723,8 @@ const Admin = window.Admin = {
             let icon = "📦";
             if(item.type === 'weapon') icon = "🔫";
             if(item.type === 'ammo') icon = "🧨";
+            if(item.type === 'combat' || item.type === 'grenade') icon = "💣";
+            if(item.type === 'weapon_mod' || item.type === 'armor_mod') icon = "🔧";
             if(item.type === 'consumable') icon = "💉";
             if(item.type === 'back') icon = "🎒";
             if(['body','head','arms','legs','feet'].includes(item.type)) icon = "🛡️";
@@ -769,24 +775,52 @@ const Admin = window.Admin = {
         if(!d.camp) {
             html += `<div class="mb-4 text-gray-500 italic">No camp deployed.</div>`;
             
-            // [ADDED] Saved Level Display & Edit
             const savedLvl = d.savedCampLevel || 1;
+            const savedStore = Array.isArray(d.savedCampStorage) ? d.savedCampStorage : [];
             html += `
                 <div class="panel-box p-3 border border-gray-700 mb-4">
                     <label class="block text-xs text-gray-500 mb-1">STORED CAMP LEVEL</label>
                     <div class="flex items-center gap-2">
                          <input type="number" value="${this.escape(savedLvl)}" class="text-xl font-bold w-16 text-center bg-black border border-gray-600 text-gray-300" onchange="Admin.saveVal('savedCampLevel', this.value)">
-                         <span class="text-[10px] text-gray-600">Persisted Level</span>
+                         <span class="text-[10px] text-gray-600">Persisted Level (${savedStore.length} eingelagerte Items)</span>
                     </div>
                 </div>
             `;
             
             html += `<button onclick="Admin.action('force-camp')" class="btn border-yellow-500 text-yellow-500 w-full text-sm">FORCE DEPLOY (Using Stored Lvl)</button>`;
         } else {
-             html += `<div class="grid grid-cols-2 gap-4"><div><label class="block text-xs text-green-600 mb-1">LEVEL</label><input type="number" value="${this.escape(d.camp.level || 1)}" class="text-2xl font-bold w-20 text-center" onchange="Admin.saveVal('camp/level', this.value)"></div><div><label class="block text-xs text-green-600 mb-1">LOCATION</label><div class="text-xs text-gray-500">Sector: ${this.escape(d.camp.sector.x)},${this.escape(d.camp.sector.y)}</div></div></div><button onclick="Admin.action('destroy-camp')" class="btn btn-danger w-full mt-4">DESTROY CAMP</button>`;
+            const cLvl = d.camp.level || 1;
+            const maxSlots = 10 + (cLvl - 1) * 5;
+            const storage = Array.isArray(d.camp.storage) ? d.camp.storage : [];
+            const itemsMap = (window.GameData && window.GameData.items) ? window.GameData.items : {};
+            const storageList = storage.length
+                ? storage.map(s => `<div class="flex justify-between border-b border-green-900/40 py-0.5 text-xs"><span>${this.escape((itemsMap[s.id]?.name) || s.id)}</span><span class="text-yellow-400">×${this.escape(s.count || 1)}</span></div>`).join('')
+                : '<div class="text-gray-500 italic text-xs">Lagerschrank leer</div>';
+            html += `
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="block text-xs text-green-600 mb-1">LEVEL</label><input type="number" value="${this.escape(cLvl)}" class="text-2xl font-bold w-20 text-center" onchange="Admin.saveVal('camp/level', this.value)"></div>
+                    <div><label class="block text-xs text-green-600 mb-1">LOCATION</label><div class="text-xs text-gray-400">Sektor: ${this.escape(d.camp.sector?.x ?? '?')},${this.escape(d.camp.sector?.y ?? '?')} · Tile: ${this.escape(d.camp.x ?? '?')},${this.escape(d.camp.y ?? '?')}</div></div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-[#1a551a]">
+                    <div class="text-xs text-yellow-400 font-bold mb-1">LAGERSCHRANK (${storage.length} / ${maxSlots})</div>
+                    <div class="max-h-36 overflow-y-auto custom-scroll bg-black/50 p-2 border border-[#1a331a]">${storageList}</div>
+                </div>
+                <button onclick="Admin.action('destroy-camp')" class="btn btn-danger w-full mt-4">DESTROY CAMP</button>`;
         }
         
         container.innerHTML = html;
+    },
+
+    getPlayerLocations: function(d) {
+        const fallback = { vault: {x:4, y:4}, city: {x:7, y:7}, oasis: {x:2, y:3}, citadel: {x:8, y:2}, ghostTown: {x:2, y:8} };
+        if (typeof window !== 'undefined' && window.WorldGen && typeof window.WorldGen.createIsolated === 'function') {
+            try {
+                const wg = window.WorldGen.createIsolated();
+                wg.setSeed(Number(d && d.worldSeed) || 12345);
+                return wg.locations || fallback;
+            } catch (e) { /* fallback */ }
+        }
+        return fallback;
     },
 
     fillWorld: function(d) {
@@ -795,25 +829,88 @@ const Admin = window.Admin = {
         document.getElementById('view-sector').textContent = `${sx},${sy}`;
         document.getElementById('tele-x').value = sx;
         document.getElementById('tele-y').value = sy;
+
+        const locs = this.getPlayerLocations(d);
+        const poiMeta = (window.GameData && window.GameData.worldPois) ? window.GameData.worldPois : {};
+        const warpBox = document.getElementById('world-quick-warps');
+        if (warpBox) {
+            warpBox.innerHTML = '';
+            Object.entries(locs).forEach(([key, pos]) => {
+                if (!pos || pos.x === undefined || pos.y === undefined) return;
+                const label = (poiMeta[key] && poiMeta[key].label) ? poiMeta[key].label : key;
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'btn text-[10px] px-2 py-1 border-cyan-700 text-cyan-300';
+                b.textContent = `${label} [${pos.x},${pos.y}]`;
+                b.onclick = () => this.teleportTo(pos.x, pos.y);
+                warpBox.appendChild(b);
+            });
+        }
+
+        const repBox = document.getElementById('admin-city-rep');
+        if (repBox) {
+            const rep = d.cityRep || {};
+            const baseCities = (window.GameData && Array.isArray(window.GameData.cities)) ? window.GameData.cities : [];
+            const knownIds = new Set(baseCities.map(c => c.id));
+            const dbExtraCities = Object.keys(rep).filter(id => !knownIds.has(id)).map(id => ({ id, name: id }));
+            const cities = [...baseCities, ...dbExtraCities];
+            const ranks = (window.GameData && Array.isArray(window.GameData.reputationRanks))
+                ? window.GameData.reputationRanks
+                : [{ min: 0, label: 'FREMDER' }];
+            repBox.innerHTML = '';
+            cities.forEach(c => {
+                const pts = Number(rep[c.id]) || 0;
+                const rankObj = ranks.find(r => pts >= r.min) || ranks[ranks.length - 1];
+                const rank = rankObj ? rankObj.label : 'FREMDER';
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-2 border-b border-[#1a331a] pb-1';
+                row.innerHTML = `
+                    <span class="text-green-300">${this.escape(c.name)} <span class="text-cyan-400">(${this.escape(rank)})</span></span>
+                    <input type="number" min="0" max="200" value="${pts}" class="w-16 text-right">
+                `;
+                row.querySelector('input').onchange = (e) => this.saveVal(`cityRep/${c.id}`, e.target.value);
+                repBox.appendChild(row);
+            });
+        }
+
+        const compBox = document.getElementById('admin-companions-info');
+        if (compBox) {
+            const comp = d.companions || {};
+            const unlocked = Array.isArray(comp.unlocked) ? comp.unlocked : [];
+            const active = comp.active || 'Keiner';
+            const killed = Number(d.kills) || 0;
+            const visited = Array.isArray(d.visitedSectors) ? d.visitedSectors.length : 0;
+            compBox.innerHTML = `
+                <div>Aktiver Begleiter: <span class="text-yellow-300 font-bold">${this.escape(active)}</span></div>
+                <div>Freigeschaltet: <span class="text-green-300">${this.escape(unlocked.length ? unlocked.join(', ') : 'Keine')}</span></div>
+                <div>Besiegte Gegner: <span class="text-green-300">${this.escape(killed)}</span> · Entdeckte Sektoren: <span class="text-green-300">${this.escape(visited)}</span></div>
+                <div>Aktuelle Zone: <span class="text-purple-300">${this.escape(d.zone || 'Unbekannt')}</span></div>
+            `;
+        }
+
         const qList = document.getElementById('quest-list');
         qList.innerHTML = '';
         const active = d.activeQuests || d.quests || [];
         const completed = d.completedQuests || [];
+        const questDefs = (window.GameData && Array.isArray(window.GameData.questDefs)) ? window.GameData.questDefs : [];
         if(active.length === 0 && completed.length === 0) {
             qList.innerHTML = '<div class="text-gray-500 italic">No quest data found.</div>';
         }
         active.forEach(q => {
             const id = q.id || q;
-            const progress = q.progress !== undefined ? `${q.progress}/${q.max}` : '?';
+            const def = questDefs.find(x => x.id === id);
+            const targetMax = q.amount ?? def?.amount ?? q.max ?? '?';
+            const progress = q.progress !== undefined ? `${q.progress}/${targetMax}` : '?';
             const div = document.createElement('div');
             div.className = "flex justify-between border-b border-[#1a331a] p-2 text-sm bg-yellow-900/20";
-            div.innerHTML = `<div><span class="font-bold text-yellow-400">${this.escape(id)}</span><div class="text-xs opacity-70">Progress: ${this.escape(progress)}</div></div><span class="text-yellow-500 text-xs">ACTIVE</span>`;
+            div.innerHTML = `<div><span class="font-bold text-yellow-400">${this.escape(def ? def.title : id)}</span> <span class="text-[10px] text-gray-500">(${this.escape(id)})</span><div class="text-xs opacity-70">Progress: ${this.escape(progress)}</div></div><span class="text-yellow-500 text-xs">ACTIVE</span>`;
             qList.appendChild(div);
         });
         completed.forEach(qid => {
+            const def = questDefs.find(x => x.id === qid);
             const div = document.createElement('div');
             div.className = "flex justify-between border-b border-[#1a331a] p-2 text-sm opacity-60";
-            div.innerHTML = `<span class="text-gray-400">${this.escape(qid)}</span><span class="text-green-500 text-xs">DONE</span>`;
+            div.innerHTML = `<span class="text-gray-400">${this.escape(def ? def.title : qid)} <span class="text-[10px]">(${this.escape(qid)})</span></span><span class="text-green-500 text-xs">DONE</span>`;
             qList.appendChild(div);
         });
     },
@@ -861,11 +958,20 @@ const Admin = window.Admin = {
         else if (type === 'kill') { this.confirm("KILL PLAYER", "Dies setzt HP auf 0...", () => { updates['hp'] = 0; updates['isGameOver'] = true; performUpdate(); }); }
         else if (type === 'revive') { updates['hp'] = 10; updates['isGameOver'] = false; performUpdate(); }
         else if (type === 'delete') { this.confirm("DELETE SAVE", "Permanent löschen?", () => { Network.db.ref(p).remove(); this.currentPath = null; document.getElementById('editor-content').classList.add('hidden'); document.getElementById('no-selection').classList.remove('hidden'); this.showToast("SAVE DELETED."); }); }
-        else if (type === 'reset-vault') { this.confirm("RESET TO VAULT", "Zurück zu Vault 101?", () => { updates['sector'] = {x: 4, y: 4}; updates['player'] = {x: 100, y: 100}; updates['view'] = 'map'; performUpdate(); }); }
+        else if (type === 'reset-vault') {
+            const locs = this.getPlayerLocations(this.currentUserData);
+            const vLoc = locs.vault || { x: 4, y: 4 };
+            this.confirm("RESET TO VAULT", `Zurück zu Vault 101 (${vLoc.x},${vLoc.y})?`, () => {
+                updates['sector'] = { x: vLoc.x, y: vLoc.y };
+                updates['player'] = { x: 25, y: 25 };
+                updates['view'] = 'map';
+                performUpdate();
+            });
+        }
         else if (type === 'destroy-camp') { this.confirm("DESTROY CAMP", "Camp löschen?", () => { Network.db.ref(p + '/camp').remove(); this.showToast("CAMP DESTROYED. SYNC!", "warning"); }); }
         else if (type === 'force-camp') { 
             const sec = this.currentUserData.sector || {x:4, y:4}; 
-            const pos = this.currentUserData.player || {x:100, y:100}; 
+            const pos = this.currentUserData.player || {x:25, y:25}; 
             // [UPDATED] Use Stored Level
             const lvl = this.currentUserData.savedCampLevel || 1;
             updates['camp'] = { sector: sec, x: pos.x, y: pos.y, level: lvl }; 
@@ -873,11 +979,24 @@ const Admin = window.Admin = {
         }
     },
 
+    teleportTo: function(x, y) {
+        if (!this.currentPath) return;
+        const nx = Math.max(0, Math.min(9, Number(x) || 0));
+        const ny = Math.max(0, Math.min(9, Number(y) || 0));
+        Network.db.ref(this.currentPath + '/sector').set({ x: nx, y: ny });
+        Network.db.ref(this.currentPath + '/player').set({ x: 25, y: 25 });
+        const tx = document.getElementById('tele-x');
+        const ty = document.getElementById('tele-y');
+        if (tx) tx.value = nx;
+        if (ty) ty.value = ny;
+        this.showToast(`WARPED TO [${nx},${ny}]. SYNC!`, "warning");
+    },
+
     teleport: function() {
         const x = Number(document.getElementById('tele-x').value);
         const y = Number(document.getElementById('tele-y').value);
         Network.db.ref(this.currentPath + '/sector').set({x:x, y:y});
-        Network.db.ref(this.currentPath + '/player').set({x:300, y:200}); 
+        Network.db.ref(this.currentPath + '/player').set({x:25, y:25}); 
         this.showToast("PLAYER TELEPORTED. SYNC!", "warning");
     },
 

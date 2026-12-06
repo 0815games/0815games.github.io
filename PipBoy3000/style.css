@@ -33,38 +33,34 @@
    ein eigenes Leben-Feld auf schmalen Bildschirmen. IDs bleiben unveraendert. */
 .hud-leiste {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) max-content minmax(7.5rem, 2fr) 2.9rem;
+    grid-template-columns: minmax(0, 1fr) max-content minmax(8rem, 2fr) 2.9rem;
     grid-template-areas: "char ressourcen leben menu";
     align-items: center;
     gap: .45rem;
-    min-height: 3.35rem;
+    min-height: 3.4rem;
     padding: .35rem .5rem;
     width: 100%;
     box-sizing: border-box;
-    position: relative;
-}
-.hud-tp-bg {
-    background: rgba(6, 14, 6, 0.94);
 }
 .hud-tp-segments {
     position: absolute;
     inset: 0;
-    z-index: 5;
+    z-index: 15;
     pointer-events: none;
     background-image:
-        repeating-linear-gradient(90deg, transparent 0, transparent 14px, rgba(2, 10, 2, 0.48) 14px, rgba(2, 10, 2, 0.48) 16px),
-        linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, transparent 45%, rgba(0, 0, 0, 0.25) 100%);
+        repeating-linear-gradient(90deg, transparent 0, transparent 12px, rgba(2, 12, 2, 0.55) 12px, rgba(2, 12, 2, 0.55) 14px),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, transparent 50%, rgba(0, 0, 0, 0.25) 100%);
 }
 .hud-char { grid-area: char; min-width: 0; min-height: 2.55rem; overflow: hidden; }
 .hud-char #val-name { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; }
-.hud-ressourcen { grid-area: ressourcen; min-width: 0; min-height: 2.55rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hud-ressourcen { grid-area: ressourcen; min-width: 0; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .hud-leben { grid-area: leben; min-width: 0; width: 100%; max-width: 32rem; }
 #val-hp {
-    font-size: clamp(0.95rem, 2.2vw, 1.45rem);
+    font-size: clamp(1.05rem, 2.2vw, 1.5rem);
     letter-spacing: .04em;
     white-space: nowrap;
-    color: #b8ff9e;
-    text-shadow: 0 1px 2px #000;
+    color: #071007;
+    text-shadow: -1px -1px 0 #d5f5cb, 1px -1px 0 #d5f5cb, -1px 1px 0 #d5f5cb, 1px 1px 0 #d5f5cb;
     font-variant-numeric: tabular-nums;
 }
 #game-header #btn-menu-toggle {
@@ -99,14 +95,12 @@
     .hud-leiste {
         grid-template-columns: minmax(0, 1fr) max-content 2.65rem;
         grid-template-areas: "char ressourcen menu" "leben leben leben";
-        gap: .25rem .45rem;
+        gap: .3rem .45rem;
         min-height: 3.1rem;
         padding: .3rem .4rem;
     }
-    .hud-char { min-height: 2.45rem; padding: .15rem .35rem; }
-    .hud-ressourcen { min-height: 2.45rem; padding: .15rem .35rem; }
-    .hud-leben { max-width: none; }
-    #val-hp { font-size: 0.88rem; padding: .15rem .5rem; }
+    .hud-char { min-height: 2.45rem; }
+    .hud-leben { max-width: none; height: 1.65rem; }
     #game-header #btn-menu-toggle { width: 2.65rem; height: 2.55rem; }
 }
 
