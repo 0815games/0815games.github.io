@@ -233,10 +233,47 @@ window.CompanionSystem = {
         const s = state || (typeof Game !== 'undefined' ? Game.state : null);
         if (!s) return null;
         if (!s.companions || typeof s.companions !== 'object') {
-            s.companions = { unlocked: [], active: null };
+            s.companions = { unlocked: [], active: null, xp: {} };
         }
         if (!Array.isArray(s.companions.unlocked)) s.companions.unlocked = [];
+        if (!s.companions.xp || typeof s.companions.xp !== 'object') s.companions.xp = {};
         return s.companions;
+    },
+
+    getLoyaltyInfo: function(compId, state) {
+        const c = this.ensureState(state);
+        const assists = (c && c.xp && Number.isFinite(c.xp[compId])) ? c.xp[compId] : 0;
+        if (assists >= 25) return { level: 3, title: 'Treuer Kamerad', assists, nextAt: null, bonusDmg: 4, bonusSlots: 2, bonusHit: 2 };
+        if (assists >= 10) return { level: 2, title: 'Gefährte', assists, nextAt: 25, bonusDmg: 2, bonusSlots: 1, bonusHit: 0 };
+        return { level: 1, title: 'Rekrut', assists, nextAt: 10, bonusDmg: 0, bonusSlots: 0, bonusHit: 0 };
+    },
+
+    recruitRexWithMeat: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (typeof Game === 'undefined' || !Game.state) return false;
+        const c = this.ensureState(Game.state);
+        if (c && c.unlocked.includes('rex')) return false;
+        const meatCount = (Game.state.inventory || [])
+            .filter(i => i && i.id === 'meat_dog')
+            .reduce((s, i) => s + (Number(i.count) || 0), 0);
+        if (meatCount < 2) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log('Du brauchst 2× Hundefleisch, um Rex anzulocken!', 'text-red-400');
+            return false;
+        }
+        if (typeof Game.removeFromInventory === 'function' && !Game.removeFromInventory('meat_dog', 2)) return false;
+        const qIdx = Array.isArray(Game.state.activeQuests)
+            ? Game.state.activeQuests.findIndex(q => q && q.id === 'q_companion_dog')
+            : -1;
+        if (qIdx >= 0 && typeof Game.completeQuest === 'function') {
+            Game.completeQuest(qIdx);
+        } else {
+            this.unlock('rex', true);
+            if (Array.isArray(Game.state.completedQuests) && !Game.state.completedQuests.includes('q_companion_dog')) {
+                Game.state.completedQuests.push('q_companion_dog');
+            }
+            if (typeof Game.checkNewQuests === 'function') Game.checkNewQuests();
+        }
+        return true;
     },
 
     getActive: function(state) {
@@ -289,12 +326,16 @@ window.CompanionSystem = {
 
     getSlotBonus: function(state) {
         const active = this.getActive(state);
-        return active ? (active.slotsBonus || 0) : 0;
+        if (!active) return 0;
+        const loy = this.getLoyaltyInfo(active.id, state);
+        return (active.slotsBonus || 0) + (loy.bonusSlots || 0);
     },
 
     getHitBonus: function(state) {
         const active = this.getActive(state);
-        return active ? (active.hitBonus || 0) : 0;
+        if (!active) return 0;
+        const loy = this.getLoyaltyInfo(active.id, state);
+        return (active.hitBonus || 0) + (loy.bonusHit || 0);
     },
 
     getCritBonus: function(state) {
@@ -340,10 +381,13 @@ window.CompanionSystem = {
 
     performFollowUp: function(enemy, combatRef) {
         if (!enemy || enemy.hp <= 0 || enemy._defeated) return null;
-        const active = this.getActive(typeof Game !== 'undefined' ? Game.state : null);
+        const state = typeof Game !== 'undefined' ? Game.state : null;
+        const active = this.getActive(state);
         if (!active) return null;
 
-        let dmg = active.minDmg + Math.floor(Math.random() * (active.maxDmg - active.minDmg + 1));
+        const cState = this.ensureState(state);
+        const loy = this.getLoyaltyInfo(active.id, state);
+        let dmg = active.minDmg + Math.floor(Math.random() * (active.maxDmg - active.minDmg + 1)) + (loy.bonusDmg || 0);
         let isCrit = false;
         if (active.critFollowChance && Math.random() < active.critFollowChance) {
             dmg = Math.floor(dmg * 1.75);
@@ -351,6 +395,9 @@ window.CompanionSystem = {
         }
         dmg = Math.max(1, dmg);
         enemy.hp -= dmg;
+        if (cState && cState.xp) {
+            cState.xp[active.id] = (Number(cState.xp[active.id]) || 0) + 1;
+        }
 
         if (!enemy._vatsDebuffs) {
             enemy._vatsDebuffs = { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] };

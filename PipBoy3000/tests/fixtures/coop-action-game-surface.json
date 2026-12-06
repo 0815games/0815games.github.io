@@ -81,6 +81,7 @@
     "hardReset",
     "heal",
     "heileAusruestung",
+    "heileInventarUndLager",
     "init",
     "initCache",
     "initCanvas",

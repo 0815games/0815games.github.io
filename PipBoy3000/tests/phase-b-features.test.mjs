@@ -347,3 +347,119 @@ test('B5: Koop-Dungeons (3-Stufen-Run + Boss) & Spieler-Handel (Bait-and-Switch-
   assert.equal(committed.offers.host1.caps, 100);
   assert.equal(committed.offers.guest1.caps, 25);
 });
+
+test('Savegame-Reparatur: Veraltete IDs (scrap_metal, alte Mods, bp_machete) & undefined-Einträge werden migriert und sauber im Lager angezeigt', () => {
+  const { window, Game, UI } = setupGame({
+    inventory: [
+      { count: 1 }, // kaputter undefined-Eintrag
+      { id: 'scrap_metal', count: 2 },
+      { id: 'scrap_metal', count: 1 },
+      { id: 'bp_machete', count: 1 },
+      { id: 'mod_shotgun_rec_auto', count: 1 },
+      { id: 'mod_10mm_rec_hard', count: 1 },
+      { id: 'mod_machete_blade_serrated', count: 1 },
+      { id: 'mod_10mm_grip_comf', count: 1 },
+      { id: 'mod_rifle_bar_long', count: 1 }
+    ],
+    camp: {
+      level: 1,
+      storage: [
+        { count: 1 },
+        { id: 'scrap_metal', count: 3 }
+      ]
+    }
+  });
+
+  const repaired = Game.heileInventarUndLager();
+  assert.ok(repaired > 0, 'Veraltete/kaputte Einträge werden repariert');
+
+  // Keine undefined-Einträge mehr und jede ID existiert in Game.items + hat ein Icon
+  for (const item of [...Game.state.inventory, ...Game.state.camp.storage]) {
+    assert.ok(item && item.id && item.id !== 'undefined', `Gültige ID erwartet, war ${item && item.id}`);
+    assert.ok(Game.items[item.id], `Item ${item.id} existiert im Katalog`);
+    assert.ok(Game.itemBildPfad(item.id), `Item ${item.id} besitzt registriertes Bild`);
+  }
+
+  // scrap_metal-Stapel wurden zu junk_metal zusammengeführt (2 + 1 = 3)
+  const junkStacks = Game.state.inventory.filter(i => i.id === 'junk_metal');
+  assert.equal(junkStacks.length, 1);
+  assert.equal(junkStacks[0].count, 3);
+  assert.equal(Game.state.camp.storage[0].id, 'junk_metal');
+  assert.equal(Game.state.camp.storage[0].count, 3);
+
+  // addToInventory lehnt undefined/ungültige IDs ab
+  assert.equal(Game.addToInventory(undefined, 1), false);
+  assert.equal(Game.addToInventory({ count: 1 }, 1), false);
+
+  // Lagertruhe rendert ohne "undefined"
+  window.document.getElementById('view-container').innerHTML =
+    '<div id="camp-storage-view"><div id="camp-storage-head"></div><div id="camp-storage-list"></div></div>';
+  UI.renderCampStorage();
+  const text = window.document.getElementById('camp-storage-list').textContent;
+  assert.equal(text.includes('undefined'), false, 'Lagertruhe darf niemals "undefined" anzeigen');
+  assert.ok(text.includes('Schrottmetall'), 'Migriertes Schrottmetall wird mit echtem Namen angezeigt');
+});
+
+test('Begleitersystem-Erweiterung: Hundefleisch-Rekrutierung, Bestiarium-Übernahme & Loyalitätsstufen 1–3', () => {
+  const { window, Game, UI } = setupGame({
+    lvl: 10,
+    inventory: [{ id: 'meat_dog', count: 2 }],
+    bestiary: { wildDog: { kills: 4 } }
+  });
+
+  // Hundefleisch-Rekrutierung schaltet Rex sofort frei
+  assert.equal(window.CompanionSystem.recruitRexWithMeat(), true);
+  assert.ok(window.CompanionSystem.getActive(Game.state)?.id === 'rex');
+  assert.equal(Game.state.inventory.filter(i => i.id === 'meat_dog').length, 0);
+
+  // Loyalitätsstufen skalieren Slots (+1 ab 10, +2 ab 25) & V.A.T.S.-Treffer (+2% ab 25)
+  const baseSlots = window.CompanionSystem.getSlotBonus(Game.state);
+  Game.state.companions.xp.rex = 10;
+  assert.equal(window.CompanionSystem.getSlotBonus(Game.state), baseSlots + 1);
+  Game.state.companions.xp.rex = 25;
+  assert.equal(window.CompanionSystem.getSlotBonus(Game.state), baseSlots + 2);
+  assert.equal(window.CompanionSystem.getHitBonus(Game.state), 2);
+
+  // Begleiter-Treff rendert Banner, Stufen-Anzeige und Quest-Fortschritt für ED-E/Boone
+  UI.renderCompanions();
+  const banner = window.document.getElementById('companion-active-banner').textContent;
+  assert.ok(banner.includes('Treuer Kamerad') && banner.includes('Stufe 3'));
+  const listText = window.document.getElementById('companion-list').textContent;
+  assert.ok(listText.includes('ED-E') && listText.includes('Boone'));
+});
+
+test('Tutorial & Tutorial-Missionen: Fortschrittsbalken, Überspringen/Wiederholen, Rucksack-Vorbestand & Belohnungsanzeige', () => {
+  const { window, Game, UI } = setupGame({
+    lvl: 3,
+    completedQuests: ['q_start'],
+    equip: {
+      weapon: { id: 'fists', name: 'Fäuste', type: 'weapon', baseDmg: 2 },
+      body: { id: 'vault_suit', name: 'Vault-Anzug', type: 'body', def: 1 },
+      back: { id: 'backpack_leather', name: 'Leder-Rucksack', type: 'back', bonus: { slots: 4 } }
+    }
+  });
+
+  // q_mod_craft leakt keine rohe Item-ID im Text
+  const modQuest = Game.questDefs.find(q => q.id === 'q_mod_craft');
+  assert.ok(modQuest && !modQuest.desc.includes('mod_scope'), 'Quest-Text sollte keine rohe ID mod_scope enthalten');
+
+  // Bereits getragener Rucksack schließt q_backpack automatisch ab (kein Soft-Lock)
+  Game.checkNewQuests();
+  assert.ok(Game.state.completedQuests.includes('q_backpack'), 'Vorhandener Rucksack muss q_backpack freigeben');
+
+  // Tutorial-Fortschrittsbalken + Abschließen/Wiederholen in renderQuests
+  window.Tutorial.start();
+  const tutBar = window.document.querySelector('[data-tut-balken]');
+  assert.ok(tutBar && parseInt(tutBar.style.width, 10) > 0, 'Tutorial-Fortschrittsbalken gesetzt');
+
+  window.document.getElementById('view-container').innerHTML = '<div id="quest-list"></div>';
+  UI.renderQuests();
+  const missionEl = window.document.getElementById('tutorial-mission');
+  assert.ok(missionEl.querySelector('[data-tutorial-abschliessen]'), 'Abschließen-Button vorhanden');
+  assert.ok(window.document.getElementById('quest-list').textContent.includes('Stimpack'), 'Item-Belohnungen werden angezeigt');
+
+  missionEl.querySelector('[data-tutorial-abschliessen]').click();
+  assert.equal(Game.state.tutorial, 'fertig');
+  assert.ok(window.document.getElementById('tutorial-mission').querySelector('[data-tutorial-wiederholen]'), 'Wiederholen-Button nach Abschluss vorhanden');
+});
+

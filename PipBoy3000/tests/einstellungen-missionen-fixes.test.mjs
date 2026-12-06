@@ -811,6 +811,65 @@ test('Dungeon-Endbosse auf Ebene 3, Mod-Tiefe (Synergie/Zerlegen), 5 neue Quests
   }
 });
 
+test('Karawanen-Kauflogik: Erstbegegnungs-Info, Ausverkauf gekaufter Posten & wechselnde Sortimente', () => {
+  const { window, close } = bootGame();
+  try {
+    const game = window.Game;
+    const caravan = window.CaravanTrader;
+    const doc = window.document;
+
+    game.state.caps = 5000;
+    game.state.worldSeed = 424242;
+    game.state.worldMinutes = 0;
+    game.state.sector = { x: 2, y: 2 };
+    game.state.seenCaravanIntro = false;
+    game.state.caravanStock = {};
+    game.state.inventory = [];
+    game.state.equip = { weapon: { id: 'fists', name: 'Fäuste', type: 'weapon', baseDmg: 2 } };
+    game.getMaxSlots = () => 50;
+
+    // 1. Erstbegegnung zeigt Karawanen-Info-Kasten, danach beim nächsten Öffnen nicht mehr
+    window.UI.openCaravanTrader(10, 10);
+    assert.ok(doc.getElementById('caravan-first-meet-info'), 'Erstbegegnungs-Info wird beim ersten Treffen angezeigt');
+    assert.equal(game.state.seenCaravanIntro, true, 'seenCaravanIntro wird gespeichert');
+
+    window.UI.leaveDialog();
+    window.UI.openCaravanTrader(10, 10);
+    assert.equal(doc.getElementById('caravan-first-meet-info'), null, 'Bei Folgebesuch erscheint das Erstbegegnungs-Info nicht erneut');
+
+    // 2. Verschiedene Sektoren haben unterschiedliche Sortimente
+    const offersS1 = caravan.getOffer({ x: 2, y: 2 });
+    const offersS2 = caravan.getOffer({ x: 5, y: 6 });
+    assert.ok(offersS1.length >= 5, 'Karawane bietet vielfältiges Sortiment');
+    assert.notDeepEqual(offersS1.map(o => o.id), offersS2.map(o => o.id), 'Unterschiedliche Sektoren haben verschiedene Waren');
+
+    // 3. Gekaufte Ware verschwindet sofort aus dem Angebot
+    const firstOffer = offersS1[0];
+    const capsBefore = game.state.caps;
+    assert.equal(caravan.buyOffer(0), true, 'Erster Posten erfolgreich gekauft');
+    assert.equal(game.state.caps, capsBefore - firstOffer.price, 'Kronkorken exakt abgezogen');
+
+    const offersAfterBuy = caravan.getOffer({ x: 2, y: 2 });
+    assert.equal(offersAfterBuy.length, offersS1.length - 1, 'Gekaufter Posten verschwindet aus dem Bestand');
+    assert.equal(offersAfterBuy.some(o => o.id === firstOffer.id), false, 'Gekauftes Item ist nicht mehr im Sortiment');
+
+    // Alles leerkaufen -> Ausverkauft-Anzeige
+    while (caravan.getOffer({ x: 2, y: 2 }).length > 0) {
+      assert.equal(caravan.buyOffer(0), true);
+    }
+    window.UI.openCaravanTrader(10, 10);
+    assert.ok(doc.getElementById('caravan-sold-out'), 'Leerkauf zeigt Ausverkauft-Meldung');
+
+    // 4. Nach 12 Spielstunden (Rotation) kommt im selben Sektor ein frisches Sortiment
+    game.state.worldMinutes += caravan.ROTATION_MINUTES;
+    const offersRotated = caravan.getOffer({ x: 2, y: 2 });
+    assert.ok(offersRotated.length >= 5, 'Nach Karawanen-Rotation ist wieder frische Ware da');
+    assert.notDeepEqual(offersRotated.map(o => o.id), offersS1.map(o => o.id), 'Rotierte Karawane bringt neues Sortiment');
+  } finally {
+    close();
+  }
+});
+
 
 
 

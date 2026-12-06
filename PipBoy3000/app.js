@@ -18,7 +18,7 @@
     {
       id: "q_start",
       title: "Überleben 101",
-      desc: "Das Ödland ist unerbittlich. Zeig den Rad-Kakerlaken vor Vault 101, wer der Boss ist.",
+      desc: "Das Ödland ist unerbittlich. Besiege 3 Rad-Kakerlaken in der Nähe von Vault 101.",
       type: "kill",
       target: "radRoach",
       amount: 3,
@@ -28,7 +28,7 @@
     {
       id: "q_backpack",
       title: "Der Packesel",
-      desc: "Sammle Material (5x Schrott, 2x Schrauben) und crafte ein Rucksack-Gestell an der Werkbank in Rusty Springs.",
+      desc: "Sammle Material (5× Schrottmetall, 2× Schrauben) und baue ein Rucksack-Gestell an der Werkbank in Rusty Springs.",
       type: "collect",
       target: "backpack_frame",
       navTarget: "city",
@@ -40,7 +40,7 @@
     {
       id: "q_explore",
       title: "Licht am Horizont",
-      desc: "Gerüchten zufolge gibt es eine befestigte Siedlung namens 'Rusty Springs'. Folge deinem Kompass und betritt die Stadt.",
+      desc: "Gerüchten zufolge gibt es eine befestigte Siedlung namens 'Rusty Springs'. Folge dem Kompass und betritt die Stadt.",
       type: "visit",
       target: "city",
       navTarget: "city",
@@ -294,7 +294,7 @@
     {
       id: "q_first_aid",
       title: "Erste Jagd",
-      desc: "Besorge 2x Kakerlakenfleisch für deine ersten Vorräte im Ödland.",
+      desc: "Besorge 2× Kakerlakenfleisch (von Rad-Kakerlaken) für deine ersten Vorräte im Ödland.",
       type: "collect",
       target: "meat_roach",
       amount: 2,
@@ -304,7 +304,7 @@
     {
       id: "q_tutorial_gear",
       title: "Überlebenstraining: Feuer & Zelt",
-      desc: "Schlage dein Zelt im Ödland auf und brate 1 Mahlzeit am Lagerfeuer.",
+      desc: "Schlage deinen Zelt-Bausatz im freien Ödland auf (Zelt-Symbol auf der Karte) und brate 1 Mahlzeit am Lagerfeuer.",
       type: "cook",
       target: "any",
       preReq: "q_first_aid",
@@ -315,7 +315,7 @@
     {
       id: "q_mod_craft",
       title: "Präzisionsoptik",
-      desc: "Baue an der Werkbank ein Zielfernrohr (mod_scope) oder erhandle eines bei einer Karawane.",
+      desc: "Baue an der Werkbank ein Zielfernrohr oder erhandle eines bei einer fahrenden Karawane (N).",
       type: "collect",
       target: "mod_scope",
       navTarget: "city",
@@ -27806,6 +27806,15 @@
               const inInv = this.state.inventory.filter((i) => i.id === def.target).reduce((s, i) => s + (i.count || 0), 0);
               if (inInv > 0) newQuest.progress = Math.min(inInv, newQuest.max || inInv);
             }
+            if (def.id === "q_backpack") {
+              const bpIds = ["backpack_frame", "backpack_leather", "backpack_metal", "backpack_military", "backpack_cargo"];
+              const hasBp = this.state.equip && this.state.equip.back && bpIds.includes(this.state.equip.back.id) || Array.isArray(this.state.inventory) && this.state.inventory.some((i) => i && bpIds.includes(i.id));
+              if (hasBp) newQuest.progress = newQuest.max || 1;
+            }
+            if ((def.unlockCompanion || def.id === "q_start") && def.type === "kill" && def.target && this.state.bestiary && this.state.bestiary[def.target]) {
+              const prevKills = Number(this.state.bestiary[def.target].kills) || 0;
+              if (prevKills > 0) newQuest.progress = Math.min(prevKills, newQuest.max || prevKills);
+            }
             if (def.type === "collect_multi" && def.reqItems) {
               newQuest.max = Object.values(def.reqItems).reduce((a, b) => a + b, 0);
               let currentTotal = 0;
@@ -28010,6 +28019,98 @@
         }
       };
     },
+    // Repariert veraltete Item-IDs (z.B. scrap_metal, alte Mod-IDs) sowie kaputte
+    // Eintraege ohne gueltige ID ("undefined") in Rucksack, Lagertruhe und
+    // Ausruestung, und fasst einfache Stapel wieder sauber zusammen.
+    LEGACY_ITEM_MAP: {
+      scrap_metal: "junk_metal",
+      metal_scrap: "junk_metal",
+      scrap: "junk_metal",
+      bp_machete: "mod_serrated_blade",
+      mod_shotgun_rec_auto: "mod_receiver_hardened",
+      mod_10mm_rec_hard: "mod_receiver_hardened",
+      mod_machete_blade_serrated: "mod_serrated_blade",
+      mod_10mm_grip_comfort: "mod_weighted_grip",
+      mod_10mm_grip_comf: "mod_weighted_grip",
+      mod_rifle_bar_long: "mod_heavy_barrel"
+    },
+    heileInventarUndLager: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (!this.state || !this.items) return 0;
+      let geaendert = 0;
+      const repariereListe = (liste) => {
+        if (!Array.isArray(liste)) return false;
+        let localChanged = false;
+        for (let i = liste.length - 1; i >= 0; i--) {
+          const eintrag = liste[i];
+          if (!eintrag || typeof eintrag !== "object") {
+            liste.splice(i, 1);
+            localChanged = true;
+            continue;
+          }
+          if (typeof eintrag.id === "string" && this.LEGACY_ITEM_MAP[eintrag.id]) {
+            const zielId = this.LEGACY_ITEM_MAP[eintrag.id];
+            if (this.items[zielId]) {
+              if (eintrag.name === eintrag.id) delete eintrag.name;
+              eintrag.id = zielId;
+              localChanged = true;
+            }
+          }
+          if (!eintrag.id || typeof eintrag.id !== "string" || eintrag.id === "undefined") {
+            const suchName = eintrag.props && eintrag.props.name || eintrag.name;
+            const treffer = suchName ? Object.keys(this.items).find((k) => this.items[k].name === suchName) : null;
+            if (treffer) {
+              eintrag.id = treffer;
+              localChanged = true;
+            } else {
+              liste.splice(i, 1);
+              localChanged = true;
+              continue;
+            }
+          }
+          if (!Number.isSafeInteger(eintrag.count) || eintrag.count <= 0) {
+            eintrag.count = Math.max(1, Math.floor(Number(eintrag.count) || 1));
+            localChanged = true;
+          }
+        }
+        for (let i = 0; i < liste.length; i++) {
+          const ziel = liste[i];
+          if (!this.istEinfacherStapel(ziel)) continue;
+          const limit2 = this.getStackLimit(ziel.id);
+          if (limit2 <= 1 || ziel.count >= limit2) continue;
+          for (let j = i + 1; j < liste.length && ziel.count < limit2; j++) {
+            const quelle = liste[j];
+            if (!this.istEinfacherStapel(quelle) || quelle.id !== ziel.id) continue;
+            const menge = Math.min(limit2 - ziel.count, quelle.count);
+            ziel.count += menge;
+            quelle.count -= menge;
+            localChanged = true;
+            if (quelle.count <= 0) {
+              liste.splice(j, 1);
+              j--;
+            }
+          }
+        }
+        return localChanged;
+      };
+      if (repariereListe(this.state.inventory)) geaendert++;
+      if (this.state.camp && repariereListe(this.state.camp.storage)) geaendert++;
+      if (repariereListe(this.state.savedCampStorage)) geaendert++;
+      if (this.state.equip && typeof this.state.equip === "object") {
+        for (const slot of Object.keys(this.state.equip)) {
+          const teil = this.state.equip[slot];
+          if (!teil) continue;
+          if (typeof teil.id === "string" && this.LEGACY_ITEM_MAP[teil.id]) {
+            const zielId = this.LEGACY_ITEM_MAP[teil.id];
+            if (this.items[zielId]) {
+              teil.id = zielId;
+              geaendert++;
+            }
+          }
+        }
+      }
+      return geaendert;
+    },
     // Alte Spielstaende tragen in state.equip die *Definition* aus dem Katalog,
     // nicht den Inventareintrag: kein id-Feld, dafuer type, cost, desc, bonus.
     // Seit v14.0.12 zieht der Ausruestungs-Dialog sein Bild aus item.id - bei
@@ -28097,6 +28198,7 @@
           if (!this.state.perks) this.state.perks = {};
           if (!this.state.shop) this.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1e3 };
           if (!this.state.equip) this.state.equip = { weapon: null, body: null };
+          const heilungen = this.heileInventarUndLager();
           this.heileAusruestung();
           this.state.saveSlot = slotIndex;
           const zeltMigration = !this.state.zeltStarthilfeErhalten;
@@ -28106,9 +28208,10 @@
           this.recalcStats();
           if (typeof UI !== "undefined") {
             UI.log(">> Spielstand geladen.", "text-cyan-400");
+            if (heilungen > 0) UI.log("Pip-Boy Datenbank-Sync: Veraltete/defekte Inventar-Einträge repariert & gestapelt.", "text-yellow-300");
             if (zeltErhalten) UI.log("Vault-Tec Starthilfe: Zelt-Bausatz erhalten!", "text-green-400 font-bold");
           }
-          if (zeltMigration) this.saveGame();
+          if (zeltMigration || heilungen > 0) this.saveGame();
         } else {
           isNewGame = true;
           const seed = Date.now();
@@ -28998,10 +29101,41 @@
       const s = state || (typeof Game !== "undefined" ? Game.state : null);
       if (!s) return null;
       if (!s.companions || typeof s.companions !== "object") {
-        s.companions = { unlocked: [], active: null };
+        s.companions = { unlocked: [], active: null, xp: {} };
       }
       if (!Array.isArray(s.companions.unlocked)) s.companions.unlocked = [];
+      if (!s.companions.xp || typeof s.companions.xp !== "object") s.companions.xp = {};
       return s.companions;
+    },
+    getLoyaltyInfo: function(compId, state) {
+      const c = this.ensureState(state);
+      const assists = c && c.xp && Number.isFinite(c.xp[compId]) ? c.xp[compId] : 0;
+      if (assists >= 25) return { level: 3, title: "Treuer Kamerad", assists, nextAt: null, bonusDmg: 4, bonusSlots: 2, bonusHit: 2 };
+      if (assists >= 10) return { level: 2, title: "Gefährte", assists, nextAt: 25, bonusDmg: 2, bonusSlots: 1, bonusHit: 0 };
+      return { level: 1, title: "Rekrut", assists, nextAt: 10, bonusDmg: 0, bonusSlots: 0, bonusHit: 0 };
+    },
+    recruitRexWithMeat: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (typeof Game === "undefined" || !Game.state) return false;
+      const c = this.ensureState(Game.state);
+      if (c && c.unlocked.includes("rex")) return false;
+      const meatCount = (Game.state.inventory || []).filter((i) => i && i.id === "meat_dog").reduce((s, i) => s + (Number(i.count) || 0), 0);
+      if (meatCount < 2) {
+        if (typeof UI !== "undefined" && UI.log) UI.log("Du brauchst 2× Hundefleisch, um Rex anzulocken!", "text-red-400");
+        return false;
+      }
+      if (typeof Game.removeFromInventory === "function" && !Game.removeFromInventory("meat_dog", 2)) return false;
+      const qIdx = Array.isArray(Game.state.activeQuests) ? Game.state.activeQuests.findIndex((q) => q && q.id === "q_companion_dog") : -1;
+      if (qIdx >= 0 && typeof Game.completeQuest === "function") {
+        Game.completeQuest(qIdx);
+      } else {
+        this.unlock("rex", true);
+        if (Array.isArray(Game.state.completedQuests) && !Game.state.completedQuests.includes("q_companion_dog")) {
+          Game.state.completedQuests.push("q_companion_dog");
+        }
+        if (typeof Game.checkNewQuests === "function") Game.checkNewQuests();
+      }
+      return true;
     },
     getActive: function(state) {
       const c = this.ensureState(state);
@@ -29049,11 +29183,15 @@
     },
     getSlotBonus: function(state) {
       const active = this.getActive(state);
-      return active ? active.slotsBonus || 0 : 0;
+      if (!active) return 0;
+      const loy = this.getLoyaltyInfo(active.id, state);
+      return (active.slotsBonus || 0) + (loy.bonusSlots || 0);
     },
     getHitBonus: function(state) {
       const active = this.getActive(state);
-      return active ? active.hitBonus || 0 : 0;
+      if (!active) return 0;
+      const loy = this.getLoyaltyInfo(active.id, state);
+      return (active.hitBonus || 0) + (loy.bonusHit || 0);
     },
     getCritBonus: function(state) {
       const active = this.getActive(state);
@@ -29096,9 +29234,12 @@
     },
     performFollowUp: function(enemy, combatRef) {
       if (!enemy || enemy.hp <= 0 || enemy._defeated) return null;
-      const active = this.getActive(typeof Game !== "undefined" ? Game.state : null);
+      const state = typeof Game !== "undefined" ? Game.state : null;
+      const active = this.getActive(state);
       if (!active) return null;
-      let dmg = active.minDmg + Math.floor(Math.random() * (active.maxDmg - active.minDmg + 1));
+      const cState = this.ensureState(state);
+      const loy = this.getLoyaltyInfo(active.id, state);
+      let dmg = active.minDmg + Math.floor(Math.random() * (active.maxDmg - active.minDmg + 1)) + (loy.bonusDmg || 0);
       let isCrit = false;
       if (active.critFollowChance && Math.random() < active.critFollowChance) {
         dmg = Math.floor(dmg * 1.75);
@@ -29106,6 +29247,9 @@
       }
       dmg = Math.max(1, dmg);
       enemy.hp -= dmg;
+      if (cState && cState.xp) {
+        cState.xp[active.id] = (Number(cState.xp[active.id]) || 0) + 1;
+      }
       if (!enemy._vatsDebuffs) {
         enemy._vatsDebuffs = { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] };
       }
@@ -31630,6 +31774,12 @@
         itemId = idOrItem;
         if (customData) fullItemObj = customData;
       }
+      if (typeof itemId === "string" && this.LEGACY_ITEM_MAP && this.LEGACY_ITEM_MAP[itemId]) {
+        itemId = this.LEGACY_ITEM_MAP[itemId];
+      }
+      if (!itemId || typeof itemId !== "string" || itemId === "undefined" || !this.items[itemId] && itemId !== "ammo") {
+        return false;
+      }
       if (itemId === "camp_kit") {
         const hasCamp = this.state.inventory.some((i) => i.id === "camp_kit");
         if (hasCamp) return false;
@@ -32031,14 +32181,14 @@
           const slot = itemDef.slot || itemDef.type;
           let oldEquip = this.state.equip[slot];
           if (oldEquip && oldEquip.id !== "fists" && oldEquip.id !== "vault_suit") {
-            if (oldEquip._fromInv) this.state.inventory.push(oldEquip._fromInv);
+            if (oldEquip._fromInv && oldEquip._fromInv.id) this.state.inventory.push(oldEquip._fromInv);
             else {
+              const fallbackId = oldEquip.id || Object.keys(this.items).find((k) => this.items[k].name === oldEquip.name);
               if (oldEquip.uid || oldEquip.mods || oldEquip.props) {
                 const { _fromInv, ...rest } = oldEquip;
-                this.state.inventory.push({ ...rest, count: 1, isNew: true });
-              } else {
-                const oldKey = Object.keys(this.items).find((k) => this.items[k].name === oldEquip.name);
-                if (oldKey) this.state.inventory.push({ id: oldKey, count: 1, isNew: true });
+                if (fallbackId) this.state.inventory.push({ ...rest, id: fallbackId, count: 1, isNew: true });
+              } else if (fallbackId) {
+                this.state.inventory.push({ id: fallbackId, count: 1, isNew: true });
               }
             }
           }
@@ -32233,42 +32383,168 @@
     }
   };
   window.CaravanTrader = {
-    NAMES: ["Karawanen-Händlerin Mara", "Fahrender Händler Doc Carter", "Büchsen-Karawane Vex", "Ödland-Kaufmann Barnaby"],
-    getSeedForSector: function(sector) {
+    TRADERS: [
+      { name: "Karawanen-Händlerin Mara", specialty: "Medizin, Chems & Munition", bias: "meds" },
+      { name: "Fahrender Händler Doc Carter", specialty: "Stimpacks, RAD-Schutz & Proviant", bias: "chems" },
+      { name: "Büchsen-Karawane Vex", specialty: "Waffen-Mods & Taktik-Granaten", bias: "weapons" },
+      { name: "Ödland-Kaufmann Barnaby", specialty: "Seltene Bauteile & Werkzeuge", bias: "materials" },
+      { name: "Rüstungsschmiedin Kora", specialty: "Rüstungs-Mods & Schutzausrüstung", bias: "armor" },
+      { name: "Schrotthändler-Trupp Rusty", specialty: "Munitionspakete & Feldfunde", bias: "ammo" }
+    ],
+    NAMES: [
+      "Karawanen-Händlerin Mara",
+      "Fahrender Händler Doc Carter",
+      "Büchsen-Karawane Vex",
+      "Ödland-Kaufmann Barnaby",
+      "Rüstungsschmiedin Kora",
+      "Schrotthändler-Trupp Rusty"
+    ],
+    ROTATION_MINUTES: 720,
+    // alle 12 Ingame-Stunden zieht eine neue Karawane weiter
+    getRotation: function() {
+      const mins = typeof Game !== "undefined" && Game.state && Number.isFinite(Game.state.worldMinutes) ? Game.state.worldMinutes : 0;
+      return Math.floor(Math.max(0, mins) / this.ROTATION_MINUTES);
+    },
+    getSectorKey: function(sector) {
       const sx = sector && Number.isFinite(sector.x) ? sector.x : 0;
       const sy = sector && Number.isFinite(sector.y) ? sector.y : 0;
-      return Math.abs((sx + 7) * 92821 ^ (sy + 11) * 68917);
+      return `${sx},${sy}`;
+    },
+    getSeedForSector: function(sector, rotation = this.getRotation()) {
+      const sx = sector && Number.isFinite(sector.x) ? sector.x : 0;
+      const sy = sector && Number.isFinite(sector.y) ? sector.y : 0;
+      const ws = typeof Game !== "undefined" && Game.state && Number.isFinite(Game.state.worldSeed) ? Game.state.worldSeed % 1e5 : 1337;
+      const rot = Number.isFinite(rotation) ? rotation : 0;
+      return Math.abs((sx + 7) * 92821 ^ (sy + 11) * 68917 ^ (rot + 3) * 31337 ^ ws) || 1;
+    },
+    _rng: function(seed) {
+      let s = seed >>> 0 || 1;
+      return function() {
+        s = Math.imul(1664525, s) + 1013904223 >>> 0;
+        return s / 4294967296;
+      };
+    },
+    getTraderInfo: function(sector) {
+      const rot = this.getRotation();
+      const seed = this.getSeedForSector(sector, rot);
+      const idx = seed % this.TRADERS.length;
+      const trader = this.TRADERS[idx];
+      const stock = this.ensureStock(sector);
+      return {
+        ...trader,
+        rotation: rot,
+        remainingCount: stock && Array.isArray(stock.items) ? stock.items.length : 0,
+        initialCount: stock && Number.isFinite(stock.initialCount) ? stock.initialCount : 0
+      };
     },
     getTraderName: function(sector) {
-      const seed = this.getSeedForSector(sector);
-      return this.NAMES[seed % this.NAMES.length];
+      return this.getTraderInfo(sector).name;
+    },
+    _buildInventory: function(sector, rotation) {
+      if (typeof Game === "undefined" || !Game.items) return [];
+      const seed = this.getSeedForSector(sector, rotation);
+      const rnd = this._rng(seed);
+      const trader = this.TRADERS[seed % this.TRADERS.length];
+      const pick = (arr) => arr.length ? arr[Math.floor(rnd() * arr.length)] : null;
+      const existing = (list) => list.filter((id7) => !!Game.items[id7]);
+      const weaponMods = Object.keys(Game.items).filter((k) => Game.items[k] && Game.items[k].type === "weapon_mod");
+      const armorMods = Object.keys(Game.items).filter((k) => Game.items[k] && Game.items[k].type === "armor_mod");
+      const ammoPool = existing(["ammo_10mm", "ammo_308", "ammo_shell", "ammo_micro", "ammo_cell"]);
+      const medPool = existing(["stimpack", "super_stimpack", "radaway", "radx"]);
+      const chemFoodPool = existing(["jet", "buffout", "nuka_cola", "nuka_quantum", "stealth_boy"]);
+      const tacticalPool = existing(["frag_grenade", "emp_grenade", "flash_grenade", "lockpick"]);
+      const matPool = existing(["screws", "springs", "circuit", "adhesive", "gears", "titanium", "nuclear_mat"]);
+      const bpPool = existing(["bp_ammo", "bp_stimpack"]);
+      const chosen = [];
+      const usedIds = /* @__PURE__ */ new Set();
+      const addLot = (id7, qty, tag) => {
+        if (!id7 || !Game.items[id7] || usedIds.has(id7)) return false;
+        usedIds.add(id7);
+        const priceMult = Number((0.92 + rnd() * 0.18).toFixed(2));
+        chosen.push({ id: id7, qty, tag, priceMult });
+        return true;
+      };
+      if (trader.bias === "armor" && armorMods.length) {
+        addLot(pick(armorMods), 1, "RÜSTUNGS-MOD");
+        if (rnd() < 0.75) addLot(pick(armorMods), 1, "RÜSTUNGS-MOD");
+        if (weaponMods.length && rnd() < 0.5) addLot(pick(weaponMods), 1, "WAFFEN-MOD");
+      } else if (trader.bias === "weapons" && weaponMods.length) {
+        addLot(pick(weaponMods), 1, "WAFFEN-MOD");
+        if (rnd() < 0.75) addLot(pick(weaponMods), 1, "WAFFEN-MOD");
+        if (armorMods.length && rnd() < 0.5) addLot(pick(armorMods), 1, "RÜSTUNGS-MOD");
+      } else {
+        const mixedMods = [...weaponMods, ...armorMods];
+        const firstMod = pick(mixedMods);
+        if (firstMod) addLot(firstMod, 1, Game.items[firstMod].type === "armor_mod" ? "RÜSTUNGS-MOD" : "WAFFEN-MOD");
+        if (rnd() < 0.65) {
+          const secondMod = pick(mixedMods);
+          if (secondMod) addLot(secondMod, 1, Game.items[secondMod].type === "armor_mod" ? "RÜSTUNGS-MOD" : "WAFFEN-MOD");
+        }
+      }
+      const tac1 = pick(tacticalPool);
+      if (tac1) addLot(tac1, tac1 === "lockpick" ? 1 + Math.floor(rnd() * 3) : 1 + (rnd() < 0.35 ? 1 : 0), Game.items[tac1].type === "grenade" ? "GRANATE" : "WERKZEUG");
+      if (rnd() < 0.65) {
+        const tac2 = pick(tacticalPool);
+        if (tac2) addLot(tac2, tac2 === "lockpick" ? 2 : 1, Game.items[tac2].type === "grenade" ? "GRANATE" : "WERKZEUG");
+      }
+      const ammoQtys = { ammo_10mm: 12, ammo_308: 8, ammo_shell: 8, ammo_micro: 14, ammo_cell: 10 };
+      const a1 = pick(ammoPool);
+      if (a1) addLot(a1, ammoQtys[a1] || 10, "MUNITION");
+      if ((trader.bias === "ammo" || rnd() < 0.45) && ammoPool.length > 1) {
+        const a2 = pick(ammoPool);
+        if (a2) addLot(a2, ammoQtys[a2] || 10, "MUNITION");
+      }
+      const m1 = pick(medPool);
+      if (m1) addLot(m1, m1 === "super_stimpack" ? 1 : 1 + (rnd() < 0.4 ? 1 : 0), "MED");
+      if (trader.bias === "chems" || trader.bias === "meds" || rnd() < 0.7) {
+        const c1 = pick(chemFoodPool);
+        if (c1) addLot(c1, 1, c1 === "nuka_cola" && rnd() < 0.4 ? "PROVIANT" : "CHEM / SPEZIAL");
+      }
+      const matQty = (id7) => id7 === "titanium" || id7 === "nuclear_mat" ? 1 : 2 + Math.floor(rnd() * 2);
+      const mt1 = pick(matPool);
+      if (mt1) addLot(mt1, matQty(mt1), "MATERIAL");
+      if (trader.bias === "materials" || rnd() < 0.7) {
+        const mt2 = pick(matPool);
+        if (mt2) addLot(mt2, matQty(mt2), "MATERIAL");
+      }
+      if (rnd() < 0.22 && Game.items.legendary_part) {
+        addLot("legendary_part", 1, "RARITÄT");
+      } else if (rnd() < 0.25 && bpPool.length) {
+        const bp = pick(bpPool);
+        if (bp) addLot(bp, 1, "BAUPLAN");
+      }
+      return chosen;
+    },
+    ensureStock: function(sector) {
+      if (typeof Game === "undefined" || !Game.state) return null;
+      if (!Game.state.caravanStock || typeof Game.state.caravanStock !== "object") {
+        Game.state.caravanStock = {};
+      }
+      const rot = this.getRotation();
+      const key6 = this.getSectorKey(sector);
+      const existing = Game.state.caravanStock[key6];
+      if (existing && existing.rotation === rot && Array.isArray(existing.items)) {
+        return existing;
+      }
+      const items = this._buildInventory(sector, rot);
+      const fresh = {
+        rotation: rot,
+        initialCount: items.length,
+        items
+      };
+      Game.state.caravanStock[key6] = fresh;
+      return fresh;
     },
     getOffer: function(sector) {
       if (!Game || !Game.items) return [];
-      const seed = this.getSeedForSector(sector);
-      const allMods = Object.keys(Game.items).filter((k) => Game.items[k] && Game.items[k].type === "weapon_mod");
-      const mod1 = allMods[seed % allMods.length];
-      const mod2 = allMods[(seed + 3) % allMods.length];
-      const ammoPool = ["ammo_10mm", "ammo_308", "ammo_shell", "ammo_cell"];
-      const ammoId = ammoPool[seed % ammoPool.length];
-      const matPool = ["screws", "springs", "circuit", "titanium"];
-      const mat1 = matPool[seed % matPool.length];
-      const mat2 = matPool[(seed + 1) % matPool.length];
-      const rawList = [
-        { id: mod1, qty: 1, tag: "MOD" },
-        ...mod2 !== mod1 ? [{ id: mod2, qty: 1, tag: "MOD" }] : [],
-        { id: ammoId, qty: 10, isPack: true, tag: "MUNITION" },
-        { id: "stimpack", qty: 1, tag: "MED" },
-        { id: "radaway", qty: 1, tag: "MED" },
-        { id: "lockpick", qty: 1, tag: "WERKZEUG" },
-        { id: mat1, qty: 2, tag: "MATERIAL" },
-        { id: mat2, qty: 2, tag: "MATERIAL" }
-      ];
+      const stock = Game.state ? this.ensureStock(sector) : { items: this._buildInventory(sector, 0) };
+      const rawList = stock && Array.isArray(stock.items) ? stock.items : [];
       const factor = typeof Game.charismaFaktor === "function" ? Game.charismaFaktor("kaufen") : 1;
       return rawList.map((entry) => {
         const def = Game.items[entry.id];
         if (!def) return null;
-        const basePrice = (def.cost || 10) * entry.qty;
+        const mult = Number.isFinite(entry.priceMult) ? entry.priceMult : 1;
+        const basePrice = (def.cost || 10) * entry.qty * mult;
         const price = Math.max(1, Math.round(basePrice * factor));
         return { ...entry, def, price };
       }).filter(Boolean);
@@ -32276,9 +32552,11 @@
     buyOffer: function(offerIndex) {
       if (window.CoopWalkActionGuard?.isBlocked()) return false;
       if (!Game || !Game.state) return false;
-      const offers = this.getOffer(Game.state.sector);
+      const sector = Game.state.sector;
+      const stock = this.ensureStock(sector);
+      const offers = this.getOffer(sector);
       const offer = offers[offerIndex];
-      if (!offer) return false;
+      if (!offer || !stock || !Array.isArray(stock.items)) return false;
       if (Game.state.caps < offer.price) {
         if (typeof UI !== "undefined" && UI.log) UI.log("Nicht genug Kronkorken für dieses Karawanen-Angebot!", "text-red-500");
         return false;
@@ -32292,9 +32570,12 @@
       }
       Game.state.caps -= offer.price;
       Game.addToInventory(offer.id, offer.qty);
+      const idxInStock = stock.items.findIndex((it) => it && it.id === offer.id && it.qty === offer.qty && it.tag === offer.tag);
+      if (idxInStock >= 0) stock.items.splice(idxInStock, 1);
+      else if (offerIndex >= 0 && offerIndex < stock.items.length) stock.items.splice(offerIndex, 1);
       if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("caravan", "any", 1);
       if (typeof UI !== "undefined") {
-        if (UI.log) UI.log(`Bei Karawane gekauft: ${offer.qty}x ${offer.def.name} (-${offer.price} KK).`, "text-[#39ff14]");
+        if (UI.log) UI.log(`Bei Karawane gekauft: ${offer.qty}x ${offer.def.name} (-${offer.price} KK) — Posten ausverkauft.`, "text-[#39ff14]");
         if (UI.update) UI.update();
       }
       Game.saveGame();
@@ -36690,44 +36971,76 @@
       const view = document.getElementById("view-container");
       if (!view || !window.CompanionSystem || !Game.state) return;
       Game.state.view = "companions";
+      if (typeof Game.checkNewQuests === "function") Game.checkNewQuests();
       view.innerHTML = "";
       const cState = window.CompanionSystem.ensureState(Game.state);
       const activeId = cState ? cState.active : null;
+      const activeComp = window.CompanionSystem.getActive(Game.state);
+      const activeLoy = activeComp ? window.CompanionSystem.getLoyaltyInfo(activeComp.id, Game.state) : null;
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
       wrapper.innerHTML = `
             <div class="pip-header flex items-center justify-between gap-3">
                 <div>
                     <h2 class="pip-title leading-none">🐕 BEGLEITER-TREFF</h2>
-                    <div class="text-xs text-green-500 tracking-widest uppercase mt-1">TREUE GEFÄHRTEN FÜR KAMPF, SPÄHUNG & TRAGELAST</div>
+                    <div class="text-xs text-green-500 tracking-widest uppercase mt-1">TREUE GEFÄHRTEN FÜR KAMPF, SPÄHUNG &amp; TRAGELAST</div>
                 </div>
+            </div>
+            <div id="companion-active-banner" class="border border-green-700 bg-[#020e02] p-2.5 mb-2.5 text-xs flex flex-wrap justify-between items-center gap-2 shrink-0">
+                ${activeComp ? `<div><span class="text-green-500 uppercase">AKTIVER GEFÄHRTE:</span> <span class="text-cyan-300 font-bold">${activeComp.icon} ${activeComp.name}</span> <span class="text-yellow-300 font-mono">(${activeLoy.title} • Stufe ${activeLoy.level})</span></div>
+                       <div class="text-[#39ff14] font-mono">+${window.CompanionSystem.getSlotBonus(Game.state)} Slots • +${window.CompanionSystem.getHitBonus(Game.state)}% V.A.T.S.${activeComp.critBonus ? ` • +${activeComp.critBonus}% Krit` : ""}</div>` : `<div class="text-yellow-300">Kein Begleiter aktiv — rekrutiere einen Gefährten oder aktiviere einen freigeschalteten Begleiter.</div>`}
             </div>
         `;
       const list = document.createElement("div");
       list.id = "companion-list";
       list.className = "flex-1 overflow-y-auto overflow-x-hidden custom-scroll space-y-2.5 pr-1 min-h-0";
+      const inv = Array.isArray(Game.state.inventory) ? Game.state.inventory : [];
+      const dogMeatCount = inv.filter((i) => i && i.id === "meat_dog").reduce((s, i) => s + (Number(i.count) || 0), 0);
       Object.values(window.CompanionSystem.ROSTER).forEach((comp) => {
         const isUnlocked = cState && cState.unlocked.includes(comp.id);
         const isActive = activeId === comp.id;
+        const loy = window.CompanionSystem.getLoyaltyInfo(comp.id, Game.state);
         const qDef = (Game.questDefs || []).find((q) => q.id === comp.questId);
+        const activeQuest = (Game.state.activeQuests || []).find((q) => q && q.id === comp.questId);
+        const completedQuest = Array.isArray(Game.state.completedQuests) && Game.state.completedQuests.includes(comp.questId);
+        let questInfoHtml = "";
+        if (isUnlocked) {
+          questInfoHtml = `Stufe ${loy.level} (${loy.title}) • ${loy.assists}${loy.nextAt ? "/" + loy.nextAt : ""} Kampfeinsätze`;
+        } else if (activeQuest && qDef) {
+          if (qDef.type === "collect_multi" && qDef.reqItems) {
+            const parts2 = Object.entries(qDef.reqItems).map(([id7, req]) => {
+              const have = inv.filter((i) => i && i.id === id7).reduce((s, i) => s + (Number(i.count) || 0), 0);
+              const nm = Game.items && Game.items[id7] && Game.items[id7].name || id7;
+              return `${nm}: ${Math.min(have, req)}/${req}`;
+            });
+            questInfoHtml = `${qDef.title}: ${parts2.join(" • ")}`;
+          } else {
+            const cur = Math.min(activeQuest.progress || 0, activeQuest.max || qDef.amount || 1);
+            const max = activeQuest.max || qDef.amount || 1;
+            questInfoHtml = `${qDef.title}: ${cur}/${max}${comp.id === "rex" ? ` (oder 2× Hundefleisch: ${Math.min(dogMeatCount, 2)}/2)` : ""}`;
+          }
+        } else if (qDef) {
+          const preDef = qDef.preReq ? (Game.questDefs || []).find((q) => q.id === qDef.preReq) : null;
+          const preMissing = qDef.preReq && !(Game.state.completedQuests || []).includes(qDef.preReq);
+          const lvlMissing = (Game.state.lvl || 1) < (qDef.minLvl || 1);
+          questInfoHtml = preMissing ? `Voraussetzung: Erst „${preDef ? preDef.title : qDef.preReq}“ abschließen` : lvlMissing ? `Verfügbar ab Level ${qDef.minLvl}` : `Quest: ${qDef.title}`;
+        }
         const card = document.createElement("div");
-        card.className = `border-2 p-3 flex flex-col gap-2 ${isActive ? "border-cyan-400 bg-cyan-950/20" : isUnlocked ? "border-green-600 bg-[#020d02]" : "border-green-900/60 bg-[#010601] opacity-70"}`;
+        card.className = `border-2 p-3 flex flex-col gap-2 ${isActive ? "border-cyan-400 bg-cyan-950/20" : isUnlocked ? "border-green-600 bg-[#020d02]" : "border-green-900/60 bg-[#010601] opacity-85"}`;
         card.innerHTML = `
                 <div class="flex justify-between items-start gap-2">
                     <div>
                         <div class="font-bold text-lg font-vt323 ${isActive ? "text-cyan-300" : "text-[#39ff14]"}">${comp.icon} ${comp.name}</div>
-                        <div class="text-[11px] text-yellow-300 font-mono">${comp.role}</div>
+                        <div class="text-[11px] text-yellow-300 font-mono">${comp.role}${isUnlocked && loy.level > 1 ? ` • +${loy.bonusDmg} DMG, +${loy.bonusSlots} Slots${loy.bonusHit ? `, +${loy.bonusHit}% Treffer` : ""}` : ""}</div>
                     </div>
-                    <span class="text-[10px] font-mono px-2 py-0.5 border ${isActive ? "border-cyan-400 text-cyan-300" : isUnlocked ? "border-green-600 text-green-300" : "border-green-900 text-green-600"}">
+                    <span class="text-[10px] font-mono px-2 py-0.5 border ${isActive ? "border-cyan-400 text-cyan-300" : isUnlocked ? "border-green-600 text-green-300" : "border-green-900 text-green-500"}">
                         ${isActive ? "AKTIV" : isUnlocked ? "BEREIT" : "GESPERRT"}
                     </span>
                 </div>
                 <div class="text-xs text-green-300/90">${comp.desc}</div>
-                <div class="flex justify-between items-center pt-1 border-t border-green-900/50 gap-2">
-                    <div class="text-[11px] text-green-500 font-mono">
-                        ${isUnlocked ? "Freigeschaltet" : `Quest: ${qDef ? qDef.title : comp.questId}`}
-                    </div>
-                    <div data-comp-btn="${comp.id}"></div>
+                <div class="flex flex-wrap justify-between items-center pt-1.5 border-t border-green-900/50 gap-2">
+                    <div class="text-[11px] ${isUnlocked ? "text-cyan-300" : "text-yellow-300/90"} font-mono">${questInfoHtml}</div>
+                    <div class="flex flex-wrap gap-1.5" data-comp-btn="${comp.id}"></div>
                 </div>
             `;
         const btnBox = card.querySelector(`[data-comp-btn="${comp.id}"]`);
@@ -36741,6 +37054,30 @@
             UI.renderCompanions();
           };
           btnBox.appendChild(btn);
+        } else {
+          if (comp.id === "rex" && !completedQuest && dogMeatCount >= 2) {
+            const meatBtn = document.createElement("button");
+            meatBtn.type = "button";
+            meatBtn.className = "action-button text-xs px-2.5 py-1 font-bold border-yellow-500 text-yellow-300";
+            meatBtn.textContent = "2× HUNDEFLEISCH GEBEN";
+            meatBtn.onclick = () => {
+              if (window.CompanionSystem.recruitRexWithMeat()) UI.renderCompanions();
+            };
+            btnBox.appendChild(meatBtn);
+          }
+          if (activeQuest) {
+            const isTracked = Game.state.trackedQuestId === comp.questId;
+            const trkBtn = document.createElement("button");
+            trkBtn.type = "button";
+            trkBtn.className = `action-button text-xs px-2.5 py-1 ${isTracked ? "border-cyan-400 text-cyan-300" : ""}`;
+            trkBtn.textContent = isTracked ? "IM FOKUS ✓" : "VERFOLGEN";
+            trkBtn.onclick = () => {
+              if (typeof Game.trackQuest === "function") Game.trackQuest(comp.questId);
+              else Game.state.trackedQuestId = comp.questId;
+              UI.renderCompanions();
+            };
+            btnBox.appendChild(trkBtn);
+          }
         }
         list.appendChild(card);
       });
@@ -37635,15 +37972,35 @@
       if (tut) {
         const karte = document.createElement("section");
         karte.id = "tutorial-mission";
-        karte.className = "border-l-4 border-green-400 bg-black/80 pl-4 py-3 mb-4";
+        karte.className = "border-l-4 border-green-400 bg-black/80 pl-4 pr-3 py-3 mb-4";
+        const tutPct = tut.gesamt > 0 ? Math.min(100, Math.round(tut.erledigt / tut.gesamt * 100)) : 100;
         if (tut.fertig) {
-          karte.innerHTML = '<div class="text-green-400 font-bold">✔ TUTORIAL – ABGESCHLOSSEN</div>';
+          karte.innerHTML = `<div class="flex flex-wrap justify-between items-center gap-2">
+                        <div class="text-green-400 font-bold">✔ TUTORIAL – ABGESCHLOSSEN</div>
+                        <button type="button" class="action-button text-xs px-2.5 py-1" data-tutorial-wiederholen>WIEDERHOLEN</button>
+                    </div>`;
+          karte.querySelector("[data-tutorial-wiederholen]").addEventListener("click", () => {
+            if (typeof Game !== "undefined" && Game.state) {
+              Game.state.tutorial = null;
+              Game.state.tutorialSchritt = 0;
+            }
+            UI.starteTutorial();
+          });
         } else {
           karte.innerHTML = `<div class="text-yellow-400 font-bold">◉ TUTORIAL – ERSTE SCHRITTE</div>
-                    <div class="text-green-100 text-sm mt-2">Lerne die Grundlagen im Ödland. Du kannst jederzeit pausieren und hier weitermachen.</div>
-                    <div class="text-yellow-200 text-sm mt-2">Fortschritt: ${tut.erledigt} / ${tut.gesamt} · ${tut.titel}</div>
-                    <button type="button" class="action-button mt-3" data-tutorial-fortsetzen>TUTORIAL FORTSETZEN</button>`;
+                    <div class="text-green-100 text-sm mt-2">Lerne die Grundlagen von Karte, Pip-Boy, V.A.T.S., Zelt-Lager und Aufgaben. Du kannst jederzeit pausieren und hier weitermachen.</div>
+                    <div class="w-full bg-gray-800 border border-gray-600 h-2.5 mt-2 rounded-sm overflow-hidden">
+                        <div class="bg-[#39ff14] h-full transition-all duration-300" style="width: ${tutPct}%"></div>
+                    </div>
+                    <div class="text-yellow-200 text-sm mt-1.5 font-mono">Fortschritt: ${tut.erledigt} / ${tut.gesamt} · ${tut.titel}</div>
+                    <div class="flex flex-wrap gap-2 mt-3">
+                        <button type="button" class="action-button" data-tutorial-fortsetzen>TUTORIAL FORTSETZEN</button>
+                        <button type="button" class="action-button text-xs border-green-700 text-green-400" data-tutorial-abschliessen>ALS ERLEDIGT MARKIEREN</button>
+                    </div>`;
           karte.querySelector("[data-tutorial-fortsetzen]").addEventListener("click", () => UI.starteTutorial());
+          karte.querySelector("[data-tutorial-abschliessen]").addEventListener("click", () => {
+            if (typeof Tutorial !== "undefined" && Tutorial.beenden) Tutorial.beenden();
+          });
         }
         list.appendChild(karte);
       }
@@ -37733,24 +38090,36 @@
                         </div>
                         ${detailHtml}
                         ${navZiel ? `<div class="mt-2 text-xs font-mono text-cyan-300 flex items-center gap-1">🧭 ZIELSETZUNG: [${navZiel.x}, ${navZiel.y}]${def.navTarget === "city" ? " (STADT)" : ""}</div>` : ""}
-                        <div class="mt-3 text-xs text-yellow-500 font-bold border-t border-dashed border-gray-700 pt-2 flex items-center gap-2">
+                        <div class="mt-3 text-xs text-yellow-500 font-bold border-t border-dashed border-gray-700 pt-2 flex flex-wrap items-center gap-2">
                             <span>BELOHNUNG:</span>
                             ${def.reward?.caps ? '<span class="text-yellow-300">' + def.reward.caps + " KK</span>" : ""}
                             ${def.reward?.xp ? '<span class="text-cyan-300">' + def.reward.xp + " XP</span>" : ""}
+                            ${Array.isArray(def.reward?.items) ? def.reward.items.map((it) => {
+          const nm = Game.items && Game.items[it.id] && Game.items[it.id].name || it.id;
+          return `<span class="text-green-300">${it.c > 1 ? it.c + "× " : ""}${nm}</span>`;
+        }).join("") : ""}
+                            ${def.unlockCompanion ? `<span class="text-cyan-300">🐕 Begleiter (${def.unlockCompanion.toUpperCase()})</span>` : ""}
                         </div>
                     ` : ""}
                 </div>
             `;
       };
       if (chains.length > 0) {
-        list.insertAdjacentHTML("beforeend", `<h3 class="text-yellow-500 font-bold text-sm tracking-[0.2em] border-b-2 border-yellow-800 mb-4 pb-1 uppercase">Haupt-Missionen</h3>`);
+        list.insertAdjacentHTML("beforeend", `<h3 class="text-yellow-500 font-bold text-sm tracking-[0.2em] border-b-2 border-yellow-800 mb-4 pb-1 uppercase">Missionsketten &amp; Geschichte</h3>`);
+        const chainLabels = {
+          q_start: "HAUPT-GESCHICHTE",
+          q_first_aid: "EINSTIEG & ÜBERLEBEN",
+          q_weapon_mod: "WAFFEN-WERKSTATT",
+          q_companion_dog: "BEGLEITER-PFAD"
+        };
         chains.forEach((chain) => {
           const chainContainer = document.createElement("div");
           chainContainer.className = "mb-8 bg-black/40 p-3 rounded border border-green-900";
           const isComplete = chain.every((q) => Game.state.completedQuests.includes(q.id));
           const isActive = chain.some((q) => Game.state.activeQuests.find((aq) => aq.id === q.id));
           let headerColor = isComplete ? "text-green-600" : isActive ? "text-green-300" : "text-gray-500";
-          chainContainer.innerHTML = `<div class="font-bold ${headerColor} mb-4 text-base uppercase tracking-wider flex items-center gap-3 border-b border-gray-800 pb-2"><span class="text-2xl">${isActive ? "📖" : isComplete ? "✅" : "🔒"}</span> <span>GESCHICHTE: ${chain[0].title}</span></div>`;
+          const prefix = chainLabels[chain[0].id] || "GESCHICHTE";
+          chainContainer.innerHTML = `<div class="font-bold ${headerColor} mb-4 text-base uppercase tracking-wider flex items-center gap-3 border-b border-gray-800 pb-2"><span class="text-2xl">${isActive ? "📖" : isComplete ? "✅" : "🔒"}</span> <span>${prefix}: ${chain[0].title}</span></div>`;
           let lineHtml = `<div class="flex flex-col gap-1 border-l-2 border-gray-800 ml-3 pl-4">`;
           let lockedFound = false;
           chain.forEach((q) => {
@@ -37969,6 +38338,7 @@
       const belegt = Game.getCampStorageUsed();
       const plaetze = Game.getCampStorageSlots();
       if (kopf) kopf.textContent = `Belegt: ${belegt} / ${plaetze} Plätze · Truhe wächst mit der Lagerstufe`;
+      if (typeof Game.heileInventarUndLager === "function") Game.heileInventarUndLager();
       liste.innerHTML = "";
       const lager = Game.getCampStorage();
       if (lager.length === 0) {
@@ -37976,14 +38346,15 @@
       } else {
         lager.forEach((eintrag, i) => {
           const def = Game.items[eintrag.id] || {};
+          const displayName = eintrag.props && eintrag.props.name || eintrag.name || def.name || eintrag.id || "Unbekanntes Item";
           const div = document.createElement("div");
           div.className = "border border-green-600 bg-[#020d02] p-2.5 mb-2 flex justify-between items-center gap-2";
           div.innerHTML = `
                     <div class="flex items-center gap-2 overflow-hidden">
                         ${UI.itemSymbol(eintrag.id, def.type, "klein")}
                         <div class="flex flex-col min-w-0">
-                            <span class="font-bold text-yellow-400 truncate">${eintrag.name || eintrag.props && eintrag.props.name || def.name || eintrag.id}</span>
-                            <span class="text-xs text-green-400">${eintrag.count}x</span>
+                            <span class="font-bold text-yellow-400 truncate">${displayName}</span>
+                            <span class="text-xs text-green-400">${eintrag.count || 1}x</span>
                         </div>
                     </div>
                     <div class="flex gap-1 shrink-0">
@@ -38010,14 +38381,15 @@
       let etwasDa = false;
       rucksack.forEach((item, i) => {
         const def = Game.items[item.id] || {};
+        const displayName = item.props && item.props.name || item.name || def.name || item.id || "Unbekanntes Item";
         const div = document.createElement("div");
         div.className = "border border-green-800 bg-[#020a02] p-2.5 mb-1.5 flex justify-between items-center gap-2";
         div.innerHTML = `
                 <div class="flex items-center gap-2 overflow-hidden">
                     ${UI.itemSymbol(item.id, def.type, "klein")}
                     <div class="flex flex-col min-w-0">
-                        <span class="text-green-300 truncate">${item.name || item.props && item.props.name || def.name || item.id}</span>
-                        <span class="text-xs text-green-500/80">${item.count}x</span>
+                        <span class="text-green-300 truncate">${displayName}</span>
+                        <span class="text-xs text-green-500/80">${item.count || 1}x</span>
                     </div>
                 </div>
                 <div class="flex gap-1 shrink-0">
@@ -39126,10 +39498,12 @@
                             ${sets.map((s) => `<div class="flex justify-between gap-2"><span class="text-yellow-300 font-bold">${s.name} (${s.count}/${s.total})</span><span class="text-[#39ff14] font-mono">${s.desc}</span></div>`).join("")}
                         </div>`);
         }
-        if (comp || window.CompanionSystem && window.CompanionSystem.getUnlocked(p).length > 0) {
+        if (window.CompanionSystem) {
+          const unlockedComps = window.CompanionSystem.getUnlocked(p);
+          const loy = comp ? window.CompanionSystem.getLoyaltyInfo(comp.id, p) : null;
           blocks.push(`<div class="w-full bg-[#001100]/70 border border-green-800 p-2.5 text-xs flex justify-between items-center gap-2">
-                            <div><span class="text-green-600 uppercase tracking-wider">BEGLEITER: </span><span class="text-cyan-300 font-bold">${comp ? `${comp.icon} ${comp.name}` : "Keiner aktiv"}</span></div>
-                            <span class="text-[11px] text-green-400 font-mono">${comp ? `+${comp.slotsBonus} Slots` : "Rusty Springs → Funk"}</span>
+                            <div><span class="text-green-600 uppercase tracking-wider">BEGLEITER: </span><span class="text-cyan-300 font-bold">${comp ? `${comp.icon} ${comp.name} (Stufe ${loy.level})` : unlockedComps.length > 0 ? "Keiner aktiv" : "Noch keiner (Rusty Springs → Begleiter)"}</span></div>
+                            <span class="text-[11px] text-green-400 font-mono">${comp ? `+${window.CompanionSystem.getSlotBonus(p)} Slots` : unlockedComps.length > 0 ? `${unlockedComps.length} bereit` : "Ab Lvl 2"}</span>
                         </div>`);
         }
         if (weather) {
@@ -40776,14 +41150,24 @@
         this.showInfoDialog("GEISTERSTADT ERREICHT", html);
       }
     },
-    openCaravanTrader: function() {
+    openCaravanTrader: function(nx, ny, opts = {}) {
       if (!window.CaravanTrader || !Game || !Game.state) return;
       const overlay = this.restoreOverlay();
       overlay.style.display = "flex";
       overlay.innerHTML = "";
       this._trapEscKey();
       Game.state.inDialog = true;
-      const traderName = window.CaravanTrader.getTraderName(Game.state.sector);
+      let showIntro = !!opts.showIntro;
+      if (!Game.state.seenCaravanIntro && !opts.dismissIntro) {
+        Game.state.seenCaravanIntro = true;
+        showIntro = true;
+        if (typeof UI.log === "function") {
+          UI.log("Erste Karawanen-Begegnung! Tipp: Jede Karawane führt ein wechselndes, begrenztes Sortiment — gekaufte Posten verschwinden.", "text-yellow-300 font-bold");
+        }
+        if (typeof Game.saveGame === "function") Game.saveGame();
+      }
+      const info = typeof window.CaravanTrader.getTraderInfo === "function" ? window.CaravanTrader.getTraderInfo(Game.state.sector) : { name: window.CaravanTrader.getTraderName(Game.state.sector), specialty: "Ödland-Waren" };
+      const traderName = info.name;
       const offers = window.CaravanTrader.getOffer(Game.state.sector);
       const eq3 = Game.state.equip && Game.state.equip.weapon;
       const canTune = !!(eq3 && eq3.id && eq3.id !== "fists" && !(eq3.props && eq3.props.caravanTuned) && Game.state.caps >= 45);
@@ -40791,30 +41175,47 @@
       const box = document.createElement("div");
       box.className = "pip-modal-box max-w-lg w-full max-h-[90vh] flex flex-col p-4 mx-3 pointer-events-auto text-left";
       box.onclick = (e) => e.stopPropagation();
-      const offersHtml = offers.map((o, idx) => {
+      const introHtml = showIntro ? `
+            <div id="caravan-first-meet-info" class="border border-yellow-500/80 bg-[#0d1202] p-2.5 mb-3 text-xs text-green-300 space-y-1 shrink-0">
+                <div class="flex justify-between items-center gap-2">
+                    <span class="font-bold text-yellow-300 tracking-wide">ℹ️ ERSTE KARAWANEN-BEGEGNUNG</span>
+                    <button type="button" id="caravan-intro-dismiss" class="text-[11px] px-2 py-0.5 border border-yellow-500/70 text-yellow-300">VERSTANDEN ✓</button>
+                </div>
+                <p class="leading-snug text-green-300">• <strong>Wechselndes Sortiment:</strong> Jeder Sektor &amp; jede Karawane bringt eigene Mods, Granaten, Munition, Medizin und Bauteile mit (Rotation alle 12 Spielstunden).</p>
+                <p class="leading-snug text-green-300">• <strong>Begrenzter Vorrat:</strong> Was du kaufst, ist sofort ausverkauft und verschwindet aus dem Angebot!</p>
+                <p class="leading-snug text-green-300">• <strong>Karawanen-Dienste:</strong> +40 % beim Schrottverkauf, einmalige Waffen-Justierung, Material-Kurier ins Lager und Späher-Infos.</p>
+            </div>
+        ` : "";
+      const offersHtml = offers.length > 0 ? offers.map((o, idx) => {
         const affordable = Game.state.caps >= o.price;
         return `<div class="flex items-center justify-between gap-2 border border-green-800 bg-[#020e02] px-2.5 py-2">
                 <div class="flex items-center gap-2 min-w-0">
                     ${UI.itemSymbol(o.id, o.def.type, "mittel")}
                     <div class="min-w-0">
                         <div class="text-sm font-bold text-yellow-300 truncate">${o.qty > 1 ? o.qty + "x " : ""}${o.def.name}</div>
-                        <div class="text-[11px] text-green-400/80 truncate">${o.def.desc || o.tag}</div>
+                        <div class="text-[11px] text-green-400/80 truncate">${o.tag ? "[" + o.tag + "] " : ""}${o.def.desc || ""}</div>
                     </div>
                 </div>
                 <button type="button" data-caravan-buy="${idx}" class="action-button px-3 py-1 text-xs font-bold shrink-0 ${affordable ? "" : "opacity-45"}" ${affordable ? "" : "disabled"}>${o.price} KK</button>
             </div>`;
-      }).join("");
+      }).join("") : `
+            <div id="caravan-sold-out" class="border border-green-800 bg-[#020e02] p-3 text-center text-xs text-yellow-300">
+                Alles ausverkauft! Diese Karawane hat keine Waren mehr übrig — in anderen Sektoren oder nach einiger Reisezeit warten neue Händler.
+            </div>
+        `;
       box.innerHTML = `
             <div class="flex justify-between items-center border-b border-green-800 pb-2 mb-3">
-                <div>
+                <div class="min-w-0 pr-2">
                     <div class="text-xs text-yellow-400 tracking-widest uppercase">FAHRENDER HÄNDLER</div>
-                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none">${traderName.toUpperCase()}</h2>
+                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none truncate">${traderName.toUpperCase()}</h2>
+                    <div class="text-[11px] text-green-400/90 mt-0.5 truncate">${info.specialty || "Ödland-Handel"} • ${offers.length}/${info.initialCount || offers.length} Posten</div>
                 </div>
-                <div class="text-right">
+                <div class="text-right shrink-0">
                     <div class="text-[10px] text-green-500">DEIN GUTHABEN</div>
                     <div class="text-xl font-bold text-yellow-400 font-vt323">${Game.state.caps} KK</div>
                 </div>
             </div>
+            ${introHtml}
             <div class="w-full aspect-[16/9] border border-green-700 overflow-hidden mb-3 bg-black shrink-0">
                 <img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover">
             </div>
@@ -40829,26 +41230,34 @@
             <button type="button" id="caravan-btn-close" class="action-button w-full mt-3 shrink-0">WEITERZIEHEN</button>
         `;
       overlay.appendChild(box);
+      const dismissBtn = document.getElementById("caravan-intro-dismiss");
+      if (dismissBtn) {
+        dismissBtn.onclick = () => {
+          this.openCaravanTrader(nx, ny, { dismissIntro: true });
+        };
+      }
       box.querySelectorAll("[data-caravan-buy]").forEach((btn) => {
         btn.onclick = () => {
-          if (window.CaravanTrader.buyOffer(Number(btn.dataset.caravanBuy))) this.openCaravanTrader();
+          if (window.CaravanTrader.buyOffer(Number(btn.dataset.caravanBuy))) {
+            this.openCaravanTrader(nx, ny, { showIntro });
+          }
         };
       });
       document.getElementById("caravan-btn-junk").onclick = () => {
         window.CaravanTrader.sellAllJunk();
-        this.openCaravanTrader();
+        this.openCaravanTrader(nx, ny, { showIntro });
       };
       document.getElementById("caravan-btn-tune").onclick = () => {
         window.CaravanTrader.tuneEquippedWeapon();
-        this.openCaravanTrader();
+        this.openCaravanTrader(nx, ny, { showIntro });
       };
       document.getElementById("caravan-btn-courier").onclick = () => {
         window.CaravanTrader.sendMaterialsToCamp();
-        this.openCaravanTrader();
+        this.openCaravanTrader(nx, ny, { showIntro });
       };
       document.getElementById("caravan-btn-scout").onclick = () => {
         const res = window.CaravanTrader.buyScoutIntel();
-        this.openCaravanTrader();
+        this.openCaravanTrader(nx, ny, { showIntro });
         if (res && typeof UI.log === "function") UI.log(`Späher: ${res.length} Orte gemeldet.`, "text-[#39ff14]");
       };
       document.getElementById("caravan-btn-close").onclick = () => {
@@ -42806,7 +43215,7 @@
     {
       id: "willkommen",
       titel: "VAULT-TEC ORIENTIERUNG",
-      text: "Willkommen im Ödland. Ich zeige dir die ersten Griffe - das dauert zwei Minuten.",
+      text: "Willkommen im Ödland. Ich zeige dir die wichtigsten Griffe für Karte, Pip-Boy, Aufgaben und Kampf — das dauert zwei Minuten.",
       ziel: null,
       weiter: "LOS GEHT'S",
       pruefung: null
@@ -42814,7 +43223,7 @@
     {
       id: "karte",
       titel: "DIE KARTE",
-      text: "Bewege dich am Desktop mit WASD oder den Pfeiltasten. Auf dem Handy: Finger auf den Spielbereich legen, halten und in die gewünschte Richtung ziehen. Oben steht dein Sektor.",
+      text: "Bewege dich am Desktop mit WASD oder den Pfeiltasten. Auf dem Handy: Finger auf den Spielbereich legen, halten und in die gewünschte Richtung ziehen. Oben siehst du Sektor, Uhrzeit und Wetter.",
       ziel: "#game-canvas",
       weiter: "VERSTANDEN",
       // Wirklich bewegt: die Position hat sich seit dem Start geaendert.
@@ -42828,7 +43237,7 @@
     {
       id: "menue",
       titel: "DAS MENÜ",
-      text: "Oben rechts das Menü (drei Striche). Dahinter liegen Inventar, Charakter, Aufgaben und das Handbuch.",
+      text: "Oben rechts liegt das Menü (drei Striche). Dahinter findest du Inventar, Charakter & Set-Boni, Aufgaben sowie das Handbuch/Bestiarium.",
       ziel: "#btn-menu-toggle",
       weiter: "MENÜ ÖFFNEN",
       oeffnet: "toggleMenu",
@@ -42837,7 +43246,7 @@
     {
       id: "inventar",
       titel: "DEIN ZEUG",
-      text: "Im Inventar liegen Stimpacks und Munition. Ein Stimpack heilt. In der Welt findest du gelegentlich Brunnen und Pfützen: Bewege dich dagegen und bestätige TRINKEN. Das heilt, verursacht aber bei jedem Schluck RAD.",
+      text: "Im Inventar liegen Waffen, Rüstungen, Mods, Stimpacks und Munition. In der Welt findest du Brunnen und Pfützen: Bewege dich dagegen und bestätige TRINKEN (heilt, verursacht aber bei jedem Schluck RAD). Mit ESC schließt du Ansichten.",
       ziel: "#btn-inv",
       weiter: "INVENTAR ÖFFNEN",
       // 'inventory', nicht 'inv': das Template heisst templates/inventory.html.
@@ -42849,7 +43258,7 @@
     {
       id: "aufgaben",
       titel: "AUFGABEN",
-      text: "Hier stehen deine Missionen und dein Tutorial-Fortschritt. Mit ESC kommst du am Desktop zurück zum Spielbild; mobil mit SCHLIESSEN.",
+      text: "Hier stehen deine Einstiegs-, Story-, Begleiter- und Nebenmissionen samt Tutorial-Fortschritt. Mit 📌 fixierst du ein Ziel für Kompass & HUD. Zurück am Desktop mit ESC, mobil mit SCHLIESSEN.",
       ziel: "#btn-quests",
       weiter: "AUFGABEN ÖFFNEN",
       oeffnet: "switchView",
@@ -42860,7 +43269,7 @@
     {
       id: "kampf",
       titel: "GEFAHR",
-      text: "Gegner erscheinen zufällig, wenn du dich im Ödland bewegst. Zurück zum Spielbild: ESC oder SCHLIESSEN. Im Kampf wählst du ein Ziel und drückst FEUER.",
+      text: "Gegner erscheinen zufällig, wenn du dich im Ödland bewegst (nachts gefährlicher, aber +25 % Beute). Im V.A.T.S.-Kampf wählst du ein Körperteil, nutzt ggf. Granaten/Stimpacks und drückst FEUER.",
       ziel: "#game-canvas",
       weiter: "ALLES KLAR",
       // Die Mission bleibt offen, bis ein Kampf erlebt wurde. Pausieren ist
@@ -42870,7 +43279,7 @@
     {
       id: "fertig",
       titel: "RAUS INS ÖDLAND",
-      text: "Dein Zelt-Bausatz liegt im Inventar. Im Ödland baust du ihn kostenlos über das Zelt-Symbol auf; beim Abbau bleibt er erhalten. Im Handbuch steht der Rest.",
+      text: "Dein Zelt-Bausatz schützt dich im Ödland (auch bei RAD-Stürmen!). Besuche Rusty Springs für Werkbank, Kopfgeld-Brett & Begleiter und handle unterwegs mit Karawanen (N). Viel Erfolg!",
       ziel: null,
       weiter: "FERTIG",
       pruefung: null
@@ -42961,6 +43370,7 @@
         <span class="tut-titel" data-tut-titel></span>
         <button type="button" class="tut-zu" data-tut-ueberspringen title="Tutorial pausieren" aria-label="Tutorial pausieren">✕</button>
       </div>
+      <div class="tut-balken"><div class="tut-balken-innen" data-tut-balken></div></div>
       <div class="tut-text" data-tut-text></div>
       <div class="tut-fuss">
         <span class="tut-warten" data-tut-warten hidden>WARTE AUF DICH...</span>
@@ -42990,6 +43400,8 @@
       feld.querySelector("[data-tut-schritt]").textContent = `${index + 1}/${SCHRITTE.length}`;
       feld.querySelector("[data-tut-titel]").textContent = schritt.titel;
       feld.querySelector("[data-tut-text]").textContent = schritt.text;
+      const balken = feld.querySelector("[data-tut-balken]");
+      if (balken) balken.style.width = `${Math.round((index + 1) / SCHRITTE.length * 100)}%`;
       const weiter = feld.querySelector("[data-tut-weiter]");
       const warten = feld.querySelector("[data-tut-warten]");
       const erledigt = !schritt.pruefung || schritt.pruefung();

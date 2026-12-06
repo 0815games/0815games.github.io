@@ -20,15 +20,15 @@ window.GameData.perks = [
 window.GameData.questDefs = [
     // HAUPT-MISSIONEN: AKT 1 (Überleben & Aufbruch)
     { 
-        id: "q_start", title: "Überleben 101", desc: "Das Ödland ist unerbittlich. Zeig den Rad-Kakerlaken vor Vault 101, wer der Boss ist.", 
+        id: "q_start", title: "Überleben 101", desc: "Das Ödland ist unerbittlich. Besiege 3 Rad-Kakerlaken in der Nähe von Vault 101.", 
         type: "kill", target: "radRoach", amount: 3, minLvl: 1, reward: { xp: 50, caps: 25 } 
     },
     { 
-        id: "q_backpack", title: "Der Packesel", desc: "Sammle Material (5x Schrott, 2x Schrauben) und crafte ein Rucksack-Gestell an der Werkbank in Rusty Springs.", 
+        id: "q_backpack", title: "Der Packesel", desc: "Sammle Material (5× Schrottmetall, 2× Schrauben) und baue ein Rucksack-Gestell an der Werkbank in Rusty Springs.", 
         type: "collect", target: "backpack_frame", navTarget: "city", amount: 1, preReq: "q_start", minLvl: 1, reward: { xp: 100, items: [{id:'leather', c:4}] }
     },
     { 
-        id: "q_explore", title: "Licht am Horizont", desc: "Gerüchten zufolge gibt es eine befestigte Siedlung namens 'Rusty Springs'. Folge deinem Kompass und betritt die Stadt.", 
+        id: "q_explore", title: "Licht am Horizont", desc: "Gerüchten zufolge gibt es eine befestigte Siedlung namens 'Rusty Springs'. Folge dem Kompass und betritt die Stadt.", 
         type: "visit", target: "city", navTarget: "city", amount: 1, preReq: "q_backpack", minLvl: 1, reward: { xp: 150, caps: 50, items: [{id:'stimpack', c:2}] } 
     },
     // AKT 2 (Der Funkmast)
@@ -129,15 +129,15 @@ window.GameData.questDefs = [
     },
     // ANFÄNGER-, TUTORIAL-, MODDING- & BOSS-QUESTKETTE
     {
-        id: "q_first_aid", title: "Erste Jagd", desc: "Besorge 2x Kakerlakenfleisch für deine ersten Vorräte im Ödland.",
+        id: "q_first_aid", title: "Erste Jagd", desc: "Besorge 2× Kakerlakenfleisch (von Rad-Kakerlaken) für deine ersten Vorräte im Ödland.",
         type: "collect", target: "meat_roach", amount: 2, minLvl: 1, reward: { xp: 40, caps: 25, items: [{id:'stimpack', c:1}, {id:'ammo_10mm', c:10}] }
     },
     {
-        id: "q_tutorial_gear", title: "Überlebenstraining: Feuer & Zelt", desc: "Schlage dein Zelt im Ödland auf und brate 1 Mahlzeit am Lagerfeuer.",
+        id: "q_tutorial_gear", title: "Überlebenstraining: Feuer & Zelt", desc: "Schlage deinen Zelt-Bausatz im freien Ödland auf (Zelt-Symbol auf der Karte) und brate 1 Mahlzeit am Lagerfeuer.",
         type: "cook", target: "any", preReq: "q_first_aid", amount: 1, minLvl: 1, reward: { xp: 70, caps: 40, items: [{id:'screws', c:2}, {id:'adhesive', c:1}] }
     },
     {
-        id: "q_mod_craft", title: "Präzisionsoptik", desc: "Baue an der Werkbank ein Zielfernrohr (mod_scope) oder erhandle eines bei einer Karawane.",
+        id: "q_mod_craft", title: "Präzisionsoptik", desc: "Baue an der Werkbank ein Zielfernrohr oder erhandle eines bei einer fahrenden Karawane (N).",
         type: "collect", target: "mod_scope", navTarget: "city", preReq: "q_weapon_mod", amount: 1, minLvl: 2, reward: { xp: 260, caps: 180, items: [{id:'mod_ext_mag', c:1}] }
     },
     {

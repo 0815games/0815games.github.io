@@ -301,10 +301,12 @@ Object.assign(UI, {
                             ${sets.map(s => `<div class="flex justify-between gap-2"><span class="text-yellow-300 font-bold">${s.name} (${s.count}/${s.total})</span><span class="text-[#39ff14] font-mono">${s.desc}</span></div>`).join('')}
                         </div>`);
                     }
-                    if (comp || (window.CompanionSystem && window.CompanionSystem.getUnlocked(p).length > 0)) {
+                    if (window.CompanionSystem) {
+                        const unlockedComps = window.CompanionSystem.getUnlocked(p);
+                        const loy = comp ? window.CompanionSystem.getLoyaltyInfo(comp.id, p) : null;
                         blocks.push(`<div class="w-full bg-[#001100]/70 border border-green-800 p-2.5 text-xs flex justify-between items-center gap-2">
-                            <div><span class="text-green-600 uppercase tracking-wider">BEGLEITER: </span><span class="text-cyan-300 font-bold">${comp ? `${comp.icon} ${comp.name}` : 'Keiner aktiv'}</span></div>
-                            <span class="text-[11px] text-green-400 font-mono">${comp ? `+${comp.slotsBonus} Slots` : 'Rusty Springs → Funk'}</span>
+                            <div><span class="text-green-600 uppercase tracking-wider">BEGLEITER: </span><span class="text-cyan-300 font-bold">${comp ? `${comp.icon} ${comp.name} (Stufe ${loy.level})` : (unlockedComps.length > 0 ? 'Keiner aktiv' : 'Noch keiner (Rusty Springs → Begleiter)')}</span></div>
+                            <span class="text-[11px] text-green-400 font-mono">${comp ? `+${window.CompanionSystem.getSlotBonus(p)} Slots` : (unlockedComps.length > 0 ? `${unlockedComps.length} bereit` : 'Ab Lvl 2')}</span>
                         </div>`);
                     }
                     if (weather) {

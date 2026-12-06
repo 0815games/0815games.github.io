@@ -31,7 +31,7 @@ const SCHRITTE = [
   {
     id: 'willkommen',
     titel: 'VAULT-TEC ORIENTIERUNG',
-    text: 'Willkommen im Ödland. Ich zeige dir die ersten Griffe - das dauert zwei Minuten.',
+    text: 'Willkommen im Ödland. Ich zeige dir die wichtigsten Griffe für Karte, Pip-Boy, Aufgaben und Kampf — das dauert zwei Minuten.',
     ziel: null,
     weiter: 'LOS GEHT\'S',
     pruefung: null
@@ -39,7 +39,7 @@ const SCHRITTE = [
   {
     id: 'karte',
     titel: 'DIE KARTE',
-    text: 'Bewege dich am Desktop mit WASD oder den Pfeiltasten. Auf dem Handy: Finger auf den Spielbereich legen, halten und in die gewünschte Richtung ziehen. Oben steht dein Sektor.',
+    text: 'Bewege dich am Desktop mit WASD oder den Pfeiltasten. Auf dem Handy: Finger auf den Spielbereich legen, halten und in die gewünschte Richtung ziehen. Oben siehst du Sektor, Uhrzeit und Wetter.',
     ziel: '#game-canvas',
     weiter: 'VERSTANDEN',
     // Wirklich bewegt: die Position hat sich seit dem Start geaendert.
@@ -53,7 +53,7 @@ const SCHRITTE = [
   {
     id: 'menue',
     titel: 'DAS MENÜ',
-    text: 'Oben rechts das Menü (drei Striche). Dahinter liegen Inventar, Charakter, Aufgaben und das Handbuch.',
+    text: 'Oben rechts liegt das Menü (drei Striche). Dahinter findest du Inventar, Charakter & Set-Boni, Aufgaben sowie das Handbuch/Bestiarium.',
     ziel: '#btn-menu-toggle',
     weiter: 'MENÜ ÖFFNEN',
     oeffnet: 'toggleMenu',
@@ -62,7 +62,7 @@ const SCHRITTE = [
   {
     id: 'inventar',
     titel: 'DEIN ZEUG',
-    text: 'Im Inventar liegen Stimpacks und Munition. Ein Stimpack heilt. In der Welt findest du gelegentlich Brunnen und Pfützen: Bewege dich dagegen und bestätige TRINKEN. Das heilt, verursacht aber bei jedem Schluck RAD.',
+    text: 'Im Inventar liegen Waffen, Rüstungen, Mods, Stimpacks und Munition. In der Welt findest du Brunnen und Pfützen: Bewege dich dagegen und bestätige TRINKEN (heilt, verursacht aber bei jedem Schluck RAD). Mit ESC schließt du Ansichten.',
     ziel: '#btn-inv',
     weiter: 'INVENTAR ÖFFNEN',
     // 'inventory', nicht 'inv': das Template heisst templates/inventory.html.
@@ -74,7 +74,7 @@ const SCHRITTE = [
   {
     id: 'aufgaben',
     titel: 'AUFGABEN',
-    text: 'Hier stehen deine Missionen und dein Tutorial-Fortschritt. Mit ESC kommst du am Desktop zurück zum Spielbild; mobil mit SCHLIESSEN.',
+    text: 'Hier stehen deine Einstiegs-, Story-, Begleiter- und Nebenmissionen samt Tutorial-Fortschritt. Mit 📌 fixierst du ein Ziel für Kompass & HUD. Zurück am Desktop mit ESC, mobil mit SCHLIESSEN.',
     ziel: '#btn-quests',
     weiter: 'AUFGABEN ÖFFNEN',
     oeffnet: 'switchView',
@@ -85,7 +85,7 @@ const SCHRITTE = [
   {
     id: 'kampf',
     titel: 'GEFAHR',
-    text: 'Gegner erscheinen zufällig, wenn du dich im Ödland bewegst. Zurück zum Spielbild: ESC oder SCHLIESSEN. Im Kampf wählst du ein Ziel und drückst FEUER.',
+    text: 'Gegner erscheinen zufällig, wenn du dich im Ödland bewegst (nachts gefährlicher, aber +25 % Beute). Im V.A.T.S.-Kampf wählst du ein Körperteil, nutzt ggf. Granaten/Stimpacks und drückst FEUER.',
     ziel: '#game-canvas',
     weiter: 'ALLES KLAR',
     // Die Mission bleibt offen, bis ein Kampf erlebt wurde. Pausieren ist
@@ -96,7 +96,7 @@ const SCHRITTE = [
   {
     id: 'fertig',
     titel: 'RAUS INS ÖDLAND',
-    text: 'Dein Zelt-Bausatz liegt im Inventar. Im Ödland baust du ihn kostenlos über das Zelt-Symbol auf; beim Abbau bleibt er erhalten. Im Handbuch steht der Rest.',
+    text: 'Dein Zelt-Bausatz schützt dich im Ödland (auch bei RAD-Stürmen!). Besuche Rusty Springs für Werkbank, Kopfgeld-Brett & Begleiter und handle unterwegs mit Karawanen (N). Viel Erfolg!',
     ziel: null,
     weiter: 'FERTIG',
     pruefung: null
@@ -193,6 +193,7 @@ const TUTORIAL = {
         <span class="tut-titel" data-tut-titel></span>
         <button type="button" class="tut-zu" data-tut-ueberspringen title="Tutorial pausieren" aria-label="Tutorial pausieren">✕</button>
       </div>
+      <div class="tut-balken"><div class="tut-balken-innen" data-tut-balken></div></div>
       <div class="tut-text" data-tut-text></div>
       <div class="tut-fuss">
         <span class="tut-warten" data-tut-warten hidden>WARTE AUF DICH...</span>
@@ -224,6 +225,8 @@ const TUTORIAL = {
     feld.querySelector('[data-tut-schritt]').textContent = `${index + 1}/${SCHRITTE.length}`;
     feld.querySelector('[data-tut-titel]').textContent = schritt.titel;
     feld.querySelector('[data-tut-text]').textContent = schritt.text;
+    const balken = feld.querySelector('[data-tut-balken]');
+    if (balken) balken.style.width = `${Math.round(((index + 1) / SCHRITTE.length) * 100)}%`;
 
     const weiter = feld.querySelector('[data-tut-weiter]');
     const warten = feld.querySelector('[data-tut-warten]');

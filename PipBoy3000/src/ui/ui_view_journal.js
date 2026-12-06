@@ -567,15 +567,35 @@ Object.assign(UI, {
         if (tut) {
             const karte = document.createElement('section');
             karte.id = 'tutorial-mission';
-            karte.className = 'border-l-4 border-green-400 bg-black/80 pl-4 py-3 mb-4';
+            karte.className = 'border-l-4 border-green-400 bg-black/80 pl-4 pr-3 py-3 mb-4';
+            const tutPct = tut.gesamt > 0 ? Math.min(100, Math.round((tut.erledigt / tut.gesamt) * 100)) : 100;
             if (tut.fertig) {
-                karte.innerHTML = '<div class="text-green-400 font-bold">✔ TUTORIAL – ABGESCHLOSSEN</div>';
+                karte.innerHTML = `<div class="flex flex-wrap justify-between items-center gap-2">
+                        <div class="text-green-400 font-bold">✔ TUTORIAL – ABGESCHLOSSEN</div>
+                        <button type="button" class="action-button text-xs px-2.5 py-1" data-tutorial-wiederholen>WIEDERHOLEN</button>
+                    </div>`;
+                karte.querySelector('[data-tutorial-wiederholen]').addEventListener('click', () => {
+                    if (typeof Game !== 'undefined' && Game.state) {
+                        Game.state.tutorial = null;
+                        Game.state.tutorialSchritt = 0;
+                    }
+                    UI.starteTutorial();
+                });
             } else {
                 karte.innerHTML = `<div class="text-yellow-400 font-bold">◉ TUTORIAL – ERSTE SCHRITTE</div>
-                    <div class="text-green-100 text-sm mt-2">Lerne die Grundlagen im Ödland. Du kannst jederzeit pausieren und hier weitermachen.</div>
-                    <div class="text-yellow-200 text-sm mt-2">Fortschritt: ${tut.erledigt} / ${tut.gesamt} · ${tut.titel}</div>
-                    <button type="button" class="action-button mt-3" data-tutorial-fortsetzen>TUTORIAL FORTSETZEN</button>`;
+                    <div class="text-green-100 text-sm mt-2">Lerne die Grundlagen von Karte, Pip-Boy, V.A.T.S., Zelt-Lager und Aufgaben. Du kannst jederzeit pausieren und hier weitermachen.</div>
+                    <div class="w-full bg-gray-800 border border-gray-600 h-2.5 mt-2 rounded-sm overflow-hidden">
+                        <div class="bg-[#39ff14] h-full transition-all duration-300" style="width: ${tutPct}%"></div>
+                    </div>
+                    <div class="text-yellow-200 text-sm mt-1.5 font-mono">Fortschritt: ${tut.erledigt} / ${tut.gesamt} · ${tut.titel}</div>
+                    <div class="flex flex-wrap gap-2 mt-3">
+                        <button type="button" class="action-button" data-tutorial-fortsetzen>TUTORIAL FORTSETZEN</button>
+                        <button type="button" class="action-button text-xs border-green-700 text-green-400" data-tutorial-abschliessen>ALS ERLEDIGT MARKIEREN</button>
+                    </div>`;
                 karte.querySelector('[data-tutorial-fortsetzen]').addEventListener('click', () => UI.starteTutorial());
+                karte.querySelector('[data-tutorial-abschliessen]').addEventListener('click', () => {
+                    if (typeof Tutorial !== 'undefined' && Tutorial.beenden) Tutorial.beenden();
+                });
             }
             list.appendChild(karte);
         }
@@ -677,10 +697,15 @@ Object.assign(UI, {
                         </div>
                         ${detailHtml}
                         ${navZiel ? `<div class="mt-2 text-xs font-mono text-cyan-300 flex items-center gap-1">🧭 ZIELSETZUNG: [${navZiel.x}, ${navZiel.y}]${def.navTarget === 'city' ? ' (STADT)' : ''}</div>` : ''}
-                        <div class="mt-3 text-xs text-yellow-500 font-bold border-t border-dashed border-gray-700 pt-2 flex items-center gap-2">
+                        <div class="mt-3 text-xs text-yellow-500 font-bold border-t border-dashed border-gray-700 pt-2 flex flex-wrap items-center gap-2">
                             <span>BELOHNUNG:</span>
                             ${def.reward?.caps ? '<span class="text-yellow-300">'+def.reward.caps + ' KK</span>' : ''}
                             ${def.reward?.xp ? '<span class="text-cyan-300">'+def.reward.xp + ' XP</span>' : ''}
+                            ${Array.isArray(def.reward?.items) ? def.reward.items.map(it => {
+                                const nm = (Game.items && Game.items[it.id] && Game.items[it.id].name) || it.id;
+                                return `<span class="text-green-300">${it.c > 1 ? it.c + '× ' : ''}${nm}</span>`;
+                            }).join('') : ''}
+                            ${def.unlockCompanion ? `<span class="text-cyan-300">🐕 Begleiter (${def.unlockCompanion.toUpperCase()})</span>` : ''}
                         </div>
                     ` : ''}
                 </div>
@@ -688,14 +713,21 @@ Object.assign(UI, {
         };
 
         if(chains.length > 0) {
-            list.insertAdjacentHTML('beforeend', `<h3 class="text-yellow-500 font-bold text-sm tracking-[0.2em] border-b-2 border-yellow-800 mb-4 pb-1 uppercase">Haupt-Missionen</h3>`);
+            list.insertAdjacentHTML('beforeend', `<h3 class="text-yellow-500 font-bold text-sm tracking-[0.2em] border-b-2 border-yellow-800 mb-4 pb-1 uppercase">Missionsketten &amp; Geschichte</h3>`);
+            const chainLabels = {
+                q_start: 'HAUPT-GESCHICHTE',
+                q_first_aid: 'EINSTIEG & ÜBERLEBEN',
+                q_weapon_mod: 'WAFFEN-WERKSTATT',
+                q_companion_dog: 'BEGLEITER-PFAD'
+            };
             chains.forEach((chain) => {
                 const chainContainer = document.createElement('div');
                 chainContainer.className = "mb-8 bg-black/40 p-3 rounded border border-green-900"; 
                 const isComplete = chain.every(q => Game.state.completedQuests.includes(q.id));
                 const isActive = chain.some(q => Game.state.activeQuests.find(aq => aq.id === q.id));
                 let headerColor = isComplete ? "text-green-600" : (isActive ? "text-green-300" : "text-gray-500");
-                chainContainer.innerHTML = `<div class="font-bold ${headerColor} mb-4 text-base uppercase tracking-wider flex items-center gap-3 border-b border-gray-800 pb-2"><span class="text-2xl">${isActive ? '📖' : (isComplete ? '✅' : '🔒')}</span> <span>GESCHICHTE: ${chain[0].title}</span></div>`;
+                const prefix = chainLabels[chain[0].id] || 'GESCHICHTE';
+                chainContainer.innerHTML = `<div class="font-bold ${headerColor} mb-4 text-base uppercase tracking-wider flex items-center gap-3 border-b border-gray-800 pb-2"><span class="text-2xl">${isActive ? '📖' : (isComplete ? '✅' : '🔒')}</span> <span>${prefix}: ${chain[0].title}</span></div>`;
                 let lineHtml = `<div class="flex flex-col gap-1 border-l-2 border-gray-800 ml-3 pl-4">`;
                 let lockedFound = false;
                 chain.forEach(q => {

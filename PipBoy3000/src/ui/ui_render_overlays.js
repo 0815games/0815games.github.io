@@ -757,7 +757,7 @@ Object.assign(UI, {
         }
     },
 
-    openCaravanTrader: function() {
+    openCaravanTrader: function(nx, ny, opts = {}) {
         if (!window.CaravanTrader || !Game || !Game.state) return;
         const overlay = this.restoreOverlay();
         overlay.style.display = 'flex';
@@ -765,7 +765,20 @@ Object.assign(UI, {
         this._trapEscKey();
         Game.state.inDialog = true;
 
-        const traderName = window.CaravanTrader.getTraderName(Game.state.sector);
+        let showIntro = !!opts.showIntro;
+        if (!Game.state.seenCaravanIntro && !opts.dismissIntro) {
+            Game.state.seenCaravanIntro = true;
+            showIntro = true;
+            if (typeof UI.log === 'function') {
+                UI.log('Erste Karawanen-Begegnung! Tipp: Jede Karawane führt ein wechselndes, begrenztes Sortiment — gekaufte Posten verschwinden.', 'text-yellow-300 font-bold');
+            }
+            if (typeof Game.saveGame === 'function') Game.saveGame();
+        }
+
+        const info = typeof window.CaravanTrader.getTraderInfo === 'function'
+            ? window.CaravanTrader.getTraderInfo(Game.state.sector)
+            : { name: window.CaravanTrader.getTraderName(Game.state.sector), specialty: 'Ödland-Waren' };
+        const traderName = info.name;
         const offers = window.CaravanTrader.getOffer(Game.state.sector);
         const eq = Game.state.equip && Game.state.equip.weapon;
         const canTune = !!(eq && eq.id && eq.id !== 'fists' && !(eq.props && eq.props.caravanTuned) && Game.state.caps >= 45);
@@ -775,31 +788,49 @@ Object.assign(UI, {
         box.className = "pip-modal-box max-w-lg w-full max-h-[90vh] flex flex-col p-4 mx-3 pointer-events-auto text-left";
         box.onclick = (e) => e.stopPropagation();
 
-        const offersHtml = offers.map((o, idx) => {
+        const introHtml = showIntro ? `
+            <div id="caravan-first-meet-info" class="border border-yellow-500/80 bg-[#0d1202] p-2.5 mb-3 text-xs text-green-300 space-y-1 shrink-0">
+                <div class="flex justify-between items-center gap-2">
+                    <span class="font-bold text-yellow-300 tracking-wide">ℹ️ ERSTE KARAWANEN-BEGEGNUNG</span>
+                    <button type="button" id="caravan-intro-dismiss" class="text-[11px] px-2 py-0.5 border border-yellow-500/70 text-yellow-300">VERSTANDEN ✓</button>
+                </div>
+                <p class="leading-snug text-green-300">• <strong>Wechselndes Sortiment:</strong> Jeder Sektor &amp; jede Karawane bringt eigene Mods, Granaten, Munition, Medizin und Bauteile mit (Rotation alle 12 Spielstunden).</p>
+                <p class="leading-snug text-green-300">• <strong>Begrenzter Vorrat:</strong> Was du kaufst, ist sofort ausverkauft und verschwindet aus dem Angebot!</p>
+                <p class="leading-snug text-green-300">• <strong>Karawanen-Dienste:</strong> +40 % beim Schrottverkauf, einmalige Waffen-Justierung, Material-Kurier ins Lager und Späher-Infos.</p>
+            </div>
+        ` : '';
+
+        const offersHtml = offers.length > 0 ? offers.map((o, idx) => {
             const affordable = Game.state.caps >= o.price;
             return `<div class="flex items-center justify-between gap-2 border border-green-800 bg-[#020e02] px-2.5 py-2">
                 <div class="flex items-center gap-2 min-w-0">
                     ${UI.itemSymbol(o.id, o.def.type, 'mittel')}
                     <div class="min-w-0">
                         <div class="text-sm font-bold text-yellow-300 truncate">${o.qty > 1 ? o.qty + 'x ' : ''}${o.def.name}</div>
-                        <div class="text-[11px] text-green-400/80 truncate">${o.def.desc || o.tag}</div>
+                        <div class="text-[11px] text-green-400/80 truncate">${o.tag ? '[' + o.tag + '] ' : ''}${o.def.desc || ''}</div>
                     </div>
                 </div>
                 <button type="button" data-caravan-buy="${idx}" class="action-button px-3 py-1 text-xs font-bold shrink-0 ${affordable ? '' : 'opacity-45'}" ${affordable ? '' : 'disabled'}>${o.price} KK</button>
             </div>`;
-        }).join('');
+        }).join('') : `
+            <div id="caravan-sold-out" class="border border-green-800 bg-[#020e02] p-3 text-center text-xs text-yellow-300">
+                Alles ausverkauft! Diese Karawane hat keine Waren mehr übrig — in anderen Sektoren oder nach einiger Reisezeit warten neue Händler.
+            </div>
+        `;
 
         box.innerHTML = `
             <div class="flex justify-between items-center border-b border-green-800 pb-2 mb-3">
-                <div>
+                <div class="min-w-0 pr-2">
                     <div class="text-xs text-yellow-400 tracking-widest uppercase">FAHRENDER HÄNDLER</div>
-                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none">${traderName.toUpperCase()}</h2>
+                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none truncate">${traderName.toUpperCase()}</h2>
+                    <div class="text-[11px] text-green-400/90 mt-0.5 truncate">${info.specialty || 'Ödland-Handel'} • ${offers.length}/${info.initialCount || offers.length} Posten</div>
                 </div>
-                <div class="text-right">
+                <div class="text-right shrink-0">
                     <div class="text-[10px] text-green-500">DEIN GUTHABEN</div>
                     <div class="text-xl font-bold text-yellow-400 font-vt323">${Game.state.caps} KK</div>
                 </div>
             </div>
+            ${introHtml}
             <div class="w-full aspect-[16/9] border border-green-700 overflow-hidden mb-3 bg-black shrink-0">
                 <img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover">
             </div>
@@ -815,26 +846,32 @@ Object.assign(UI, {
         `;
         overlay.appendChild(box);
 
+        const dismissBtn = document.getElementById('caravan-intro-dismiss');
+        if (dismissBtn) {
+            dismissBtn.onclick = () => { this.openCaravanTrader(nx, ny, { dismissIntro: true }); };
+        }
         box.querySelectorAll('[data-caravan-buy]').forEach(btn => {
             btn.onclick = () => {
-                if (window.CaravanTrader.buyOffer(Number(btn.dataset.caravanBuy))) this.openCaravanTrader();
+                if (window.CaravanTrader.buyOffer(Number(btn.dataset.caravanBuy))) {
+                    this.openCaravanTrader(nx, ny, { showIntro });
+                }
             };
         });
         document.getElementById('caravan-btn-junk').onclick = () => {
             window.CaravanTrader.sellAllJunk();
-            this.openCaravanTrader();
+            this.openCaravanTrader(nx, ny, { showIntro });
         };
         document.getElementById('caravan-btn-tune').onclick = () => {
             window.CaravanTrader.tuneEquippedWeapon();
-            this.openCaravanTrader();
+            this.openCaravanTrader(nx, ny, { showIntro });
         };
         document.getElementById('caravan-btn-courier').onclick = () => {
             window.CaravanTrader.sendMaterialsToCamp();
-            this.openCaravanTrader();
+            this.openCaravanTrader(nx, ny, { showIntro });
         };
         document.getElementById('caravan-btn-scout').onclick = () => {
             const res = window.CaravanTrader.buyScoutIntel();
-            this.openCaravanTrader();
+            this.openCaravanTrader(nx, ny, { showIntro });
             if (res && typeof UI.log === 'function') UI.log(`Späher: ${res.length} Orte gemeldet.`, 'text-[#39ff14]');
         };
         document.getElementById('caravan-btn-close').onclick = () => { UI.leaveDialog(); };

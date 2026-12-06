@@ -18,7 +18,7 @@
     {
       id: "q_start",
       title: "Überleben 101",
-      desc: "Das Ödland ist unerbittlich. Zeig den Rad-Kakerlaken vor Vault 101, wer der Boss ist.",
+      desc: "Das Ödland ist unerbittlich. Besiege 3 Rad-Kakerlaken in der Nähe von Vault 101.",
       type: "kill",
       target: "radRoach",
       amount: 3,
@@ -28,7 +28,7 @@
     {
       id: "q_backpack",
       title: "Der Packesel",
-      desc: "Sammle Material (5x Schrott, 2x Schrauben) und crafte ein Rucksack-Gestell an der Werkbank in Rusty Springs.",
+      desc: "Sammle Material (5× Schrottmetall, 2× Schrauben) und baue ein Rucksack-Gestell an der Werkbank in Rusty Springs.",
       type: "collect",
       target: "backpack_frame",
       navTarget: "city",
@@ -40,7 +40,7 @@
     {
       id: "q_explore",
       title: "Licht am Horizont",
-      desc: "Gerüchten zufolge gibt es eine befestigte Siedlung namens 'Rusty Springs'. Folge deinem Kompass und betritt die Stadt.",
+      desc: "Gerüchten zufolge gibt es eine befestigte Siedlung namens 'Rusty Springs'. Folge dem Kompass und betritt die Stadt.",
       type: "visit",
       target: "city",
       navTarget: "city",
@@ -294,7 +294,7 @@
     {
       id: "q_first_aid",
       title: "Erste Jagd",
-      desc: "Besorge 2x Kakerlakenfleisch für deine ersten Vorräte im Ödland.",
+      desc: "Besorge 2× Kakerlakenfleisch (von Rad-Kakerlaken) für deine ersten Vorräte im Ödland.",
       type: "collect",
       target: "meat_roach",
       amount: 2,
@@ -304,7 +304,7 @@
     {
       id: "q_tutorial_gear",
       title: "Überlebenstraining: Feuer & Zelt",
-      desc: "Schlage dein Zelt im Ödland auf und brate 1 Mahlzeit am Lagerfeuer.",
+      desc: "Schlage deinen Zelt-Bausatz im freien Ödland auf (Zelt-Symbol auf der Karte) und brate 1 Mahlzeit am Lagerfeuer.",
       type: "cook",
       target: "any",
       preReq: "q_first_aid",
@@ -315,7 +315,7 @@
     {
       id: "q_mod_craft",
       title: "Präzisionsoptik",
-      desc: "Baue an der Werkbank ein Zielfernrohr (mod_scope) oder erhandle eines bei einer Karawane.",
+      desc: "Baue an der Werkbank ein Zielfernrohr oder erhandle eines bei einer fahrenden Karawane (N).",
       type: "collect",
       target: "mod_scope",
       navTarget: "city",

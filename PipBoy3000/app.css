@@ -500,6 +500,9 @@
 .mt-1 {
     margin-top: 0.25rem
 }
+.mt-1\.5 {
+    margin-top: 0.375rem
+}
 .mt-10 {
     margin-top: 2.5rem
 }
@@ -1503,6 +1506,10 @@
     --tw-bg-opacity: 1;
     background-color: rgb(5 17 5 / var(--tw-bg-opacity, 1))
 }
+.bg-\[\#0d1202\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(13 18 2 / var(--tw-bg-opacity, 1))
+}
 .bg-\[\#0f0f00\]\/60 {
     background-color: rgb(15 15 0 / 0.6)
 }
@@ -1918,6 +1925,9 @@
 .pr-2 {
     padding-right: 0.5rem
 }
+.pr-3 {
+    padding-right: 0.75rem
+}
 .pr-6 {
     padding-right: 1.5rem
 }
@@ -2151,6 +2161,9 @@
 }
 .text-green-400\/80 {
     color: rgb(74 222 128 / 0.8)
+}
+.text-green-400\/90 {
+    color: rgb(74 222 128 / 0.9)
 }
 .text-green-500 {
     --tw-text-opacity: 1;

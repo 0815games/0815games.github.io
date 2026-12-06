@@ -363,6 +363,16 @@ window.Game = {
                         const inInv = this.state.inventory.filter(i => i.id === def.target).reduce((s, i) => s + (i.count || 0), 0);
                         if (inInv > 0) newQuest.progress = Math.min(inInv, newQuest.max || inInv);
                     }
+                    if(def.id === 'q_backpack') {
+                        const bpIds = ['backpack_frame', 'backpack_leather', 'backpack_metal', 'backpack_military', 'backpack_cargo'];
+                        const hasBp = (this.state.equip && this.state.equip.back && bpIds.includes(this.state.equip.back.id))
+                            || (Array.isArray(this.state.inventory) && this.state.inventory.some(i => i && bpIds.includes(i.id)));
+                        if (hasBp) newQuest.progress = newQuest.max || 1;
+                    }
+                    if((def.unlockCompanion || def.id === 'q_start') && def.type === 'kill' && def.target && this.state.bestiary && this.state.bestiary[def.target]) {
+                        const prevKills = Number(this.state.bestiary[def.target].kills) || 0;
+                        if (prevKills > 0) newQuest.progress = Math.min(prevKills, newQuest.max || prevKills);
+                    }
                     if(def.type === 'collect_multi' && def.reqItems) {
                         newQuest.max = Object.values(def.reqItems).reduce((a, b) => a + b, 0);
                         let currentTotal = 0;
@@ -558,6 +568,97 @@ window.Game = {
         };
     },
 
+    // Repariert veraltete Item-IDs (z.B. scrap_metal, alte Mod-IDs) sowie kaputte
+    // Eintraege ohne gueltige ID ("undefined") in Rucksack, Lagertruhe und
+    // Ausruestung, und fasst einfache Stapel wieder sauber zusammen.
+    LEGACY_ITEM_MAP: {
+        scrap_metal: 'junk_metal',
+        metal_scrap: 'junk_metal',
+        scrap: 'junk_metal',
+        bp_machete: 'mod_serrated_blade',
+        mod_shotgun_rec_auto: 'mod_receiver_hardened',
+        mod_10mm_rec_hard: 'mod_receiver_hardened',
+        mod_machete_blade_serrated: 'mod_serrated_blade',
+        mod_10mm_grip_comfort: 'mod_weighted_grip',
+        mod_10mm_grip_comf: 'mod_weighted_grip',
+        mod_rifle_bar_long: 'mod_heavy_barrel'
+    },
+
+    heileInventarUndLager: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state || !this.items) return 0;
+        let geaendert = 0;
+
+        const repariereListe = (liste) => {
+            if (!Array.isArray(liste)) return false;
+            let localChanged = false;
+            for (let i = liste.length - 1; i >= 0; i--) {
+                const eintrag = liste[i];
+                if (!eintrag || typeof eintrag !== 'object') {
+                    liste.splice(i, 1);
+                    localChanged = true;
+                    continue;
+                }
+                if (typeof eintrag.id === 'string' && this.LEGACY_ITEM_MAP[eintrag.id]) {
+                    const zielId = this.LEGACY_ITEM_MAP[eintrag.id];
+                    if (this.items[zielId]) {
+                        if (eintrag.name === eintrag.id) delete eintrag.name;
+                        eintrag.id = zielId;
+                        localChanged = true;
+                    }
+                }
+                if (!eintrag.id || typeof eintrag.id !== 'string' || eintrag.id === 'undefined') {
+                    const suchName = (eintrag.props && eintrag.props.name) || eintrag.name;
+                    const treffer = suchName ? Object.keys(this.items).find(k => this.items[k].name === suchName) : null;
+                    if (treffer) {
+                        eintrag.id = treffer;
+                        localChanged = true;
+                    } else {
+                        liste.splice(i, 1);
+                        localChanged = true;
+                        continue;
+                    }
+                }
+                if (!Number.isSafeInteger(eintrag.count) || eintrag.count <= 0) {
+                    eintrag.count = Math.max(1, Math.floor(Number(eintrag.count) || 1));
+                    localChanged = true;
+                }
+            }
+            // Doppelte einfache Stapel in derselben Liste zusammenfuehren (z.B. migriertes Schrottmetall)
+            for (let i = 0; i < liste.length; i++) {
+                const ziel = liste[i];
+                if (!this.istEinfacherStapel(ziel)) continue;
+                const limit = this.getStackLimit(ziel.id);
+                if (limit <= 1 || ziel.count >= limit) continue;
+                for (let j = i + 1; j < liste.length && ziel.count < limit; j++) {
+                    const quelle = liste[j];
+                    if (!this.istEinfacherStapel(quelle) || quelle.id !== ziel.id) continue;
+                    const menge = Math.min(limit - ziel.count, quelle.count);
+                    ziel.count += menge;
+                    quelle.count -= menge;
+                    localChanged = true;
+                    if (quelle.count <= 0) { liste.splice(j, 1); j--; }
+                }
+            }
+            return localChanged;
+        };
+
+        if (repariereListe(this.state.inventory)) geaendert++;
+        if (this.state.camp && repariereListe(this.state.camp.storage)) geaendert++;
+        if (repariereListe(this.state.savedCampStorage)) geaendert++;
+
+        if (this.state.equip && typeof this.state.equip === 'object') {
+            for (const slot of Object.keys(this.state.equip)) {
+                const teil = this.state.equip[slot];
+                if (!teil) continue;
+                if (typeof teil.id === 'string' && this.LEGACY_ITEM_MAP[teil.id]) {
+                    const zielId = this.LEGACY_ITEM_MAP[teil.id];
+                    if (this.items[zielId]) { teil.id = zielId; geaendert++; }
+                }
+            }
+        }
+        return geaendert;
+    },
+
     // Alte Spielstaende tragen in state.equip die *Definition* aus dem Katalog,
     // nicht den Inventareintrag: kein id-Feld, dafuer type, cost, desc, bonus.
     // Seit v14.0.12 zieht der Ausruestungs-Dialog sein Bild aus item.id - bei
@@ -637,6 +738,7 @@ window.Game = {
                 if(!this.state.perks) this.state.perks = {}; 
                 if(!this.state.shop) this.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1000 };
                 if(!this.state.equip) this.state.equip = { weapon: null, body: null };
+                const heilungen = this.heileInventarUndLager();
                 this.heileAusruestung();
                 
                 this.state.saveSlot = slotIndex;
@@ -646,9 +748,10 @@ window.Game = {
                 this.syncAmmo(); this.recalcStats();
                 if(typeof UI !== 'undefined') {
                     UI.log(">> Spielstand geladen.", "text-cyan-400");
+                    if(heilungen > 0) UI.log("Pip-Boy Datenbank-Sync: Veraltete/defekte Inventar-Einträge repariert & gestapelt.", "text-yellow-300");
                     if(zeltErhalten) UI.log("Vault-Tec Starthilfe: Zelt-Bausatz erhalten!", "text-green-400 font-bold");
                 }
-                if(zeltMigration) this.saveGame();
+                if(zeltMigration || heilungen > 0) this.saveGame();
             } else {
                 isNewGame = true;
                 const seed = Date.now();

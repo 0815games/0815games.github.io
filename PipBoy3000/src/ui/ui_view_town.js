@@ -522,10 +522,13 @@ Object.assign(UI, {
         const view = document.getElementById('view-container');
         if (!view || !window.CompanionSystem || !Game.state) return;
         Game.state.view = 'companions';
+        if (typeof Game.checkNewQuests === 'function') Game.checkNewQuests();
         view.innerHTML = '';
 
         const cState = window.CompanionSystem.ensureState(Game.state);
         const activeId = cState ? cState.active : null;
+        const activeComp = window.CompanionSystem.getActive(Game.state);
+        const activeLoy = activeComp ? window.CompanionSystem.getLoyaltyInfo(activeComp.id, Game.state) : null;
 
         const wrapper = document.createElement('div');
         wrapper.className = "pip-window relative";
@@ -533,8 +536,15 @@ Object.assign(UI, {
             <div class="pip-header flex items-center justify-between gap-3">
                 <div>
                     <h2 class="pip-title leading-none">🐕 BEGLEITER-TREFF</h2>
-                    <div class="text-xs text-green-500 tracking-widest uppercase mt-1">TREUE GEFÄHRTEN FÜR KAMPF, SPÄHUNG & TRAGELAST</div>
+                    <div class="text-xs text-green-500 tracking-widest uppercase mt-1">TREUE GEFÄHRTEN FÜR KAMPF, SPÄHUNG &amp; TRAGELAST</div>
                 </div>
+            </div>
+            <div id="companion-active-banner" class="border border-green-700 bg-[#020e02] p-2.5 mb-2.5 text-xs flex flex-wrap justify-between items-center gap-2 shrink-0">
+                ${activeComp
+                    ? `<div><span class="text-green-500 uppercase">AKTIVER GEFÄHRTE:</span> <span class="text-cyan-300 font-bold">${activeComp.icon} ${activeComp.name}</span> <span class="text-yellow-300 font-mono">(${activeLoy.title} • Stufe ${activeLoy.level})</span></div>
+                       <div class="text-[#39ff14] font-mono">+${window.CompanionSystem.getSlotBonus(Game.state)} Slots • +${window.CompanionSystem.getHitBonus(Game.state)}% V.A.T.S.${activeComp.critBonus ? ` • +${activeComp.critBonus}% Krit` : ''}</div>`
+                    : `<div class="text-yellow-300">Kein Begleiter aktiv — rekrutiere einen Gefährten oder aktiviere einen freigeschalteten Begleiter.</div>`
+                }
             </div>
         `;
 
@@ -542,28 +552,58 @@ Object.assign(UI, {
         list.id = 'companion-list';
         list.className = "flex-1 overflow-y-auto overflow-x-hidden custom-scroll space-y-2.5 pr-1 min-h-0";
 
+        const inv = Array.isArray(Game.state.inventory) ? Game.state.inventory : [];
+        const dogMeatCount = inv.filter(i => i && i.id === 'meat_dog').reduce((s, i) => s + (Number(i.count) || 0), 0);
+
         Object.values(window.CompanionSystem.ROSTER).forEach(comp => {
             const isUnlocked = cState && cState.unlocked.includes(comp.id);
             const isActive = activeId === comp.id;
+            const loy = window.CompanionSystem.getLoyaltyInfo(comp.id, Game.state);
             const qDef = (Game.questDefs || []).find(q => q.id === comp.questId);
+            const activeQuest = (Game.state.activeQuests || []).find(q => q && q.id === comp.questId);
+            const completedQuest = Array.isArray(Game.state.completedQuests) && Game.state.completedQuests.includes(comp.questId);
+
+            let questInfoHtml = '';
+            if (isUnlocked) {
+                questInfoHtml = `Stufe ${loy.level} (${loy.title}) • ${loy.assists}${loy.nextAt ? '/' + loy.nextAt : ''} Kampfeinsätze`;
+            } else if (activeQuest && qDef) {
+                if (qDef.type === 'collect_multi' && qDef.reqItems) {
+                    const parts = Object.entries(qDef.reqItems).map(([id, req]) => {
+                        const have = inv.filter(i => i && i.id === id).reduce((s, i) => s + (Number(i.count) || 0), 0);
+                        const nm = (Game.items && Game.items[id] && Game.items[id].name) || id;
+                        return `${nm}: ${Math.min(have, req)}/${req}`;
+                    });
+                    questInfoHtml = `${qDef.title}: ${parts.join(' • ')}`;
+                } else {
+                    const cur = Math.min(activeQuest.progress || 0, activeQuest.max || qDef.amount || 1);
+                    const max = activeQuest.max || qDef.amount || 1;
+                    questInfoHtml = `${qDef.title}: ${cur}/${max}${comp.id === 'rex' ? ` (oder 2× Hundefleisch: ${Math.min(dogMeatCount, 2)}/2)` : ''}`;
+                }
+            } else if (qDef) {
+                const preDef = qDef.preReq ? (Game.questDefs || []).find(q => q.id === qDef.preReq) : null;
+                const preMissing = qDef.preReq && !(Game.state.completedQuests || []).includes(qDef.preReq);
+                const lvlMissing = (Game.state.lvl || 1) < (qDef.minLvl || 1);
+                questInfoHtml = preMissing
+                    ? `Voraussetzung: Erst „${preDef ? preDef.title : qDef.preReq}“ abschließen`
+                    : (lvlMissing ? `Verfügbar ab Level ${qDef.minLvl}` : `Quest: ${qDef.title}`);
+            }
+
             const card = document.createElement('div');
-            card.className = `border-2 p-3 flex flex-col gap-2 ${isActive ? 'border-cyan-400 bg-cyan-950/20' : (isUnlocked ? 'border-green-600 bg-[#020d02]' : 'border-green-900/60 bg-[#010601] opacity-70')}`;
+            card.className = `border-2 p-3 flex flex-col gap-2 ${isActive ? 'border-cyan-400 bg-cyan-950/20' : (isUnlocked ? 'border-green-600 bg-[#020d02]' : 'border-green-900/60 bg-[#010601] opacity-85')}`;
             card.innerHTML = `
                 <div class="flex justify-between items-start gap-2">
                     <div>
                         <div class="font-bold text-lg font-vt323 ${isActive ? 'text-cyan-300' : 'text-[#39ff14]'}">${comp.icon} ${comp.name}</div>
-                        <div class="text-[11px] text-yellow-300 font-mono">${comp.role}</div>
+                        <div class="text-[11px] text-yellow-300 font-mono">${comp.role}${isUnlocked && loy.level > 1 ? ` • +${loy.bonusDmg} DMG, +${loy.bonusSlots} Slots${loy.bonusHit ? `, +${loy.bonusHit}% Treffer` : ''}` : ''}</div>
                     </div>
-                    <span class="text-[10px] font-mono px-2 py-0.5 border ${isActive ? 'border-cyan-400 text-cyan-300' : (isUnlocked ? 'border-green-600 text-green-300' : 'border-green-900 text-green-600')}">
+                    <span class="text-[10px] font-mono px-2 py-0.5 border ${isActive ? 'border-cyan-400 text-cyan-300' : (isUnlocked ? 'border-green-600 text-green-300' : 'border-green-900 text-green-500')}">
                         ${isActive ? 'AKTIV' : (isUnlocked ? 'BEREIT' : 'GESPERRT')}
                     </span>
                 </div>
                 <div class="text-xs text-green-300/90">${comp.desc}</div>
-                <div class="flex justify-between items-center pt-1 border-t border-green-900/50 gap-2">
-                    <div class="text-[11px] text-green-500 font-mono">
-                        ${isUnlocked ? 'Freigeschaltet' : `Quest: ${qDef ? qDef.title : comp.questId}`}
-                    </div>
-                    <div data-comp-btn="${comp.id}"></div>
+                <div class="flex flex-wrap justify-between items-center pt-1.5 border-t border-green-900/50 gap-2">
+                    <div class="text-[11px] ${isUnlocked ? 'text-cyan-300' : 'text-yellow-300/90'} font-mono">${questInfoHtml}</div>
+                    <div class="flex flex-wrap gap-1.5" data-comp-btn="${comp.id}"></div>
                 </div>
             `;
             const btnBox = card.querySelector(`[data-comp-btn="${comp.id}"]`);
@@ -577,6 +617,30 @@ Object.assign(UI, {
                     UI.renderCompanions();
                 };
                 btnBox.appendChild(btn);
+            } else {
+                if (comp.id === 'rex' && !completedQuest && dogMeatCount >= 2) {
+                    const meatBtn = document.createElement('button');
+                    meatBtn.type = 'button';
+                    meatBtn.className = 'action-button text-xs px-2.5 py-1 font-bold border-yellow-500 text-yellow-300';
+                    meatBtn.textContent = '2× HUNDEFLEISCH GEBEN';
+                    meatBtn.onclick = () => {
+                        if (window.CompanionSystem.recruitRexWithMeat()) UI.renderCompanions();
+                    };
+                    btnBox.appendChild(meatBtn);
+                }
+                if (activeQuest) {
+                    const isTracked = Game.state.trackedQuestId === comp.questId;
+                    const trkBtn = document.createElement('button');
+                    trkBtn.type = 'button';
+                    trkBtn.className = `action-button text-xs px-2.5 py-1 ${isTracked ? 'border-cyan-400 text-cyan-300' : ''}`;
+                    trkBtn.textContent = isTracked ? 'IM FOKUS ✓' : 'VERFOLGEN';
+                    trkBtn.onclick = () => {
+                        if (typeof Game.trackQuest === 'function') Game.trackQuest(comp.questId);
+                        else Game.state.trackedQuestId = comp.questId;
+                        UI.renderCompanions();
+                    };
+                    btnBox.appendChild(trkBtn);
+                }
             }
             list.appendChild(card);
         });
