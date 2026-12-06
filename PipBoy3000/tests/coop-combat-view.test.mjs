@@ -72,3 +72,11 @@ test('Polling kann während eines ungeklärten Zuges den Vergleichsstand nicht v
  const view=f.open();f.button('KOPF').click();await tick();assert.throws(()=>view.update(snapshot({revision:1,turn:1})),/nicht bereit/);
  f.button('VORGANG SICHER KLÄREN').click();await tick();assert.match(f.w.document.body.textContent,/PARTNER AM ZUG/);f.dom.window.close();
 });
+test('Niederlage zeigt Kampflauf-Ereignis und Trupp-verlassen-Knopf',async()=>{
+ let left=false;const f=fixture({state:snapshot({status:'down',lastEvent:{type:'enemy',target:'alice',damage:12},players:[{uid:'alice',hp:0,maxHp:25},{uid:'bob',hp:10,maxHp:30}]})});
+ f.w.CoopSession={leave:async()=>{left=true;}};
+ f.open();const text=f.w.document.body.textContent;
+ assert.match(text,/TRUPP BESIEGT/);assert.match(text,/Rad-Kakerlake trifft Du für 12 TP/);
+ const btn=f.button('TRUPP VERLASSEN');assert.ok(btn);btn.click();await tick();
+ assert.equal(left,true);f.dom.window.close();
+});

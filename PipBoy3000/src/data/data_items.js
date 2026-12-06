@@ -259,6 +259,49 @@ Object.assign(window.GameData.items, {
         modBonus: { dmgMult: 0.15, hitBonus: 15, valMult: 0.25 },
         vatsAbility: "KRÜPPEL-SCHLAG (+50% Verkrüppelung & +10% Gliedmaßen-Krit)",
         desc: "Ausbalancierter Griff für jede Waffe (+15% DMG, +15% Treffer, stärkere Verkrüppelung)."
+    },
+
+    // --- RÜSTUNGS-MODS ---
+    armor_mod_lead: {
+        name: "Mod: Bleiauskleidung", type: "armor_mod", cost: 120,
+        modSlot: "lining", modCategory: "all",
+        modBonus: { def: 1, RAD_RESIST: 25, valMult: 0.25 },
+        desc: "Schirmt Strahlung ab (+25 RAD-Resistenz, +1 DEF — hilft auch in RAD-Stürmen)."
+    },
+    armor_mod_pockets: {
+        name: "Mod: Tiefe Taschen", type: "armor_mod", cost: 140,
+        modSlot: "utility", modCategory: "all",
+        modBonus: { slots: 4, valMult: 0.25 },
+        desc: "Zusätzliche Trageschlaufen (+4 Inventar-Slots auf Rüstung oder Rucksack)."
+    },
+    armor_mod_titanium: {
+        name: "Mod: Titan-Verstärkung", type: "armor_mod", cost: 220,
+        modSlot: "plating", modCategory: "armor",
+        modBonus: { def: 4, valMult: 0.40 },
+        desc: "Aufgeschraubte Titanplatten (+4 DEF auf Kopf, Brust, Arme, Beine oder Stiefel)."
+    },
+    armor_mod_servo: {
+        name: "Mod: Servo-Unterstützung", type: "armor_mod", cost: 280,
+        modSlot: "frame", modCategory: "armor",
+        modBonus: { def: 2, STR: 1, AGI: 1, valMult: 0.45 },
+        desc: "Hydraulische Stützstreben (+2 DEF, +1 STR, +1 AGI)."
+    },
+
+    // --- TAKTIK-GRANATEN (V.A.T.S.-Kampf) ---
+    frag_grenade: {
+        name: "Splittergranate", type: "grenade", cost: 60,
+        dmg: 35, grenadeKind: "frag",
+        desc: "Taktik-Granate im V.A.T.S.: 35+ panzerbrechender Schaden & Blutung."
+    },
+    emp_grenade: {
+        name: "Impulsgranate (EMP)", type: "grenade", cost: 85,
+        dmg: 25, grenadeKind: "emp",
+        desc: "Taktik-Granate im V.A.T.S.: 2.5× DMG gegen Roboter, betäubt & senkt Feind-Treffer (-30%)."
+    },
+    flash_grenade: {
+        name: "Blendgranate", type: "grenade", cost: 50,
+        dmg: 10, grenadeKind: "flash",
+        desc: "Taktik-Granate im V.A.T.S.: Blendet (-35% Feind-Treffer) & ermöglicht 100% sichere Flucht."
     }
 });
 

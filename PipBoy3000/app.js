@@ -346,6 +346,41 @@
       amount: 1,
       minLvl: 5,
       reward: { xp: 750, caps: 450, items: [{ id: "legendary_part", c: 1 }, { id: "super_stimpack", c: 1 }] }
+    },
+    // ÖDLAND-BEGLEITER (Rekrutierung über Quests)
+    {
+      id: "q_companion_dog",
+      title: "Ein treuer Streuner",
+      desc: "Ein verletzter Ödland-Hund streift bei Rusty Springs umher. Besorge 2× Hundefleisch (oder zeige dich gegen Wilde Hunde) und gewinne 'Rex' als Begleiter.",
+      type: "kill",
+      target: "wildDog",
+      amount: 3,
+      minLvl: 2,
+      unlockCompanion: "rex",
+      reward: { xp: 180, caps: 100, items: [{ id: "stimpack", c: 1 }] }
+    },
+    {
+      id: "q_companion_ed",
+      title: "Blechkumpel ED-E",
+      desc: "Aktiviere eine abgestürzte Augenbot-Drohne mit 2× Schaltkreis und 1× Fusionskern, um 'ED-E' als Späher zu rekrutieren.",
+      type: "collect_multi",
+      reqItems: { circuit: 2, fusion_core: 1 },
+      preReq: "q_companion_dog",
+      minLvl: 4,
+      unlockCompanion: "ede",
+      reward: { xp: 340, caps: 180, items: [{ id: "ammo_cell", c: 10 }] }
+    },
+    {
+      id: "q_companion_boone",
+      title: "Der stille Schütze",
+      desc: "Bezwinge die Raider-Plage (6 Raider), damit sich dir der Ex-Scharfschütze 'Boone' im Kampf anschließt.",
+      type: "kill",
+      target: "raider",
+      amount: 6,
+      preReq: "q_companion_dog",
+      minLvl: 5,
+      unlockCompanion: "boone",
+      reward: { xp: 460, caps: 260, items: [{ id: "ammo_308", c: 15 }] }
     }
   ];
   window.GameData.locations = [
@@ -723,6 +758,68 @@
       modBonus: { dmgMult: 0.15, hitBonus: 15, valMult: 0.25 },
       vatsAbility: "KRÜPPEL-SCHLAG (+50% Verkrüppelung & +10% Gliedmaßen-Krit)",
       desc: "Ausbalancierter Griff für jede Waffe (+15% DMG, +15% Treffer, stärkere Verkrüppelung)."
+    },
+    // --- RÜSTUNGS-MODS ---
+    armor_mod_lead: {
+      name: "Mod: Bleiauskleidung",
+      type: "armor_mod",
+      cost: 120,
+      modSlot: "lining",
+      modCategory: "all",
+      modBonus: { def: 1, RAD_RESIST: 25, valMult: 0.25 },
+      desc: "Schirmt Strahlung ab (+25 RAD-Resistenz, +1 DEF — hilft auch in RAD-Stürmen)."
+    },
+    armor_mod_pockets: {
+      name: "Mod: Tiefe Taschen",
+      type: "armor_mod",
+      cost: 140,
+      modSlot: "utility",
+      modCategory: "all",
+      modBonus: { slots: 4, valMult: 0.25 },
+      desc: "Zusätzliche Trageschlaufen (+4 Inventar-Slots auf Rüstung oder Rucksack)."
+    },
+    armor_mod_titanium: {
+      name: "Mod: Titan-Verstärkung",
+      type: "armor_mod",
+      cost: 220,
+      modSlot: "plating",
+      modCategory: "armor",
+      modBonus: { def: 4, valMult: 0.4 },
+      desc: "Aufgeschraubte Titanplatten (+4 DEF auf Kopf, Brust, Arme, Beine oder Stiefel)."
+    },
+    armor_mod_servo: {
+      name: "Mod: Servo-Unterstützung",
+      type: "armor_mod",
+      cost: 280,
+      modSlot: "frame",
+      modCategory: "armor",
+      modBonus: { def: 2, STR: 1, AGI: 1, valMult: 0.45 },
+      desc: "Hydraulische Stützstreben (+2 DEF, +1 STR, +1 AGI)."
+    },
+    // --- TAKTIK-GRANATEN (V.A.T.S.-Kampf) ---
+    frag_grenade: {
+      name: "Splittergranate",
+      type: "grenade",
+      cost: 60,
+      dmg: 35,
+      grenadeKind: "frag",
+      desc: "Taktik-Granate im V.A.T.S.: 35+ panzerbrechender Schaden & Blutung."
+    },
+    emp_grenade: {
+      name: "Impulsgranate (EMP)",
+      type: "grenade",
+      cost: 85,
+      dmg: 25,
+      grenadeKind: "emp",
+      desc: "Taktik-Granate im V.A.T.S.: 2.5× DMG gegen Roboter, betäubt & senkt Feind-Treffer (-30%)."
+    },
+    flash_grenade: {
+      name: "Blendgranate",
+      type: "grenade",
+      cost: 50,
+      dmg: 10,
+      grenadeKind: "flash",
+      desc: "Taktik-Granate im V.A.T.S.: Blendet (-35% Feind-Treffer) & ermöglicht 100% sichere Flucht."
     }
   });
   if (typeof Game !== "undefined") Game.items = window.GameData.items;
@@ -743,6 +840,10 @@
     "ammo_cell",
     "ammo_micro",
     "ammo_shell",
+    "armor_mod_lead",
+    "armor_mod_pockets",
+    "armor_mod_servo",
+    "armor_mod_titanium",
     "assault_rifle",
     "backpack_cargo",
     "backpack_frame",
@@ -779,7 +880,10 @@
     "deathclaw_gauntlet",
     "deathclaw_hand",
     "duct_tape",
+    "emp_grenade",
     "fists",
+    "flash_grenade",
+    "frag_grenade",
     "fusion_core",
     "gas_mask",
     "gears",
@@ -949,6 +1053,14 @@
     { id: "craft_mod_ext_mag", type: "weapon_mod", out: "mod_ext_mag", count: 1, req: { "springs": 3, "gears": 3, "junk_metal": 4 }, lvl: 4 },
     { id: "craft_mod_receiver_hardened", type: "weapon_mod", out: "mod_receiver_hardened", count: 1, req: { "titanium": 1, "gears": 4, "screws": 5, "oil": 2 }, lvl: 5 },
     { id: "craft_mod_overcharge_coil", type: "weapon_mod", out: "mod_overcharge_coil", count: 1, req: { "circuit": 3, "nuclear_mat": 2, "springs": 2 }, lvl: 6 },
+    // --- RÜSTUNGS-MODS & TAKTIK-GRANATEN ---
+    { id: "craft_armor_mod_lead", type: "armor_mod", out: "armor_mod_lead", count: 1, req: { "junk_metal": 4, "adhesive": 1 }, lvl: 1 },
+    { id: "craft_armor_mod_pockets", type: "armor_mod", out: "armor_mod_pockets", count: 1, req: { "leather": 3, "cloth": 4, "duct_tape": 2 }, lvl: 1 },
+    { id: "craft_armor_mod_titanium", type: "armor_mod", out: "armor_mod_titanium", count: 1, req: { "titanium": 1, "screws": 4, "adhesive": 2 }, lvl: 3 },
+    { id: "craft_armor_mod_servo", type: "armor_mod", out: "armor_mod_servo", count: 1, req: { "circuit": 2, "springs": 3, "gears": 3 }, lvl: 4 },
+    { id: "craft_frag_grenade", type: "ammo", out: "frag_grenade", count: 2, req: { "junk_metal": 2, "gunpowder": 2, "screws": 1 }, lvl: 1 },
+    { id: "craft_flash_grenade", type: "ammo", out: "flash_grenade", count: 2, req: { "junk_metal": 2, "oil": 1, "adhesive": 1 }, lvl: 1 },
+    { id: "craft_emp_grenade", type: "ammo", out: "emp_grenade", count: 2, req: { "circuit": 2, "springs": 1, "nuclear_mat": 1 }, lvl: 3 },
     // --- COOKING ---
     { id: "cook_roach", type: "cooking", out: "cooked_roach", count: 1, req: { "meat_roach": 1 }, lvl: 1 },
     { id: "cook_fly", type: "cooking", out: "cooked_fly", count: 1, req: { "meat_fly": 1 }, lvl: 1 },
@@ -1171,111 +1283,248 @@
   // src/data/data_minigames.js
   window.MiniGames = {
     active: null,
+    _cleanup: function() {
+      if (this.defusal && this.defusal.gameLoop) {
+        clearInterval(this.defusal.gameLoop);
+        this.defusal.gameLoop = null;
+      }
+      if (this.defusal) this.defusal.isRunning = false;
+      if (this.dice && this.dice._rollInterval) {
+        clearInterval(this.dice._rollInterval);
+        this.dice._rollInterval = null;
+      }
+      if (this.dice && this.dice._doneTimer) {
+        clearTimeout(this.dice._doneTimer);
+        this.dice._doneTimer = null;
+      }
+      if (this.dice) this.dice.rolling = false;
+      if (this.hacking && this.hacking._endTimer) {
+        clearTimeout(this.hacking._endTimer);
+        this.hacking._endTimer = null;
+      }
+      if (this.lockpicking && this.lockpicking._endTimer) {
+        clearTimeout(this.lockpicking._endTimer);
+        this.lockpicking._endTimer = null;
+      }
+      if (this.memory) {
+        if (this.memory._playTimer) {
+          clearInterval(this.memory._playTimer);
+          this.memory._playTimer = null;
+        }
+        if (this.memory._startTimer) {
+          clearTimeout(this.memory._startTimer);
+          this.memory._startTimer = null;
+        }
+        if (this.memory._endTimer) {
+          clearTimeout(this.memory._endTimer);
+          this.memory._endTimer = null;
+        }
+        if (Array.isArray(this.memory._stepTimers)) {
+          this.memory._stepTimers.forEach((t) => clearTimeout(t));
+          this.memory._stepTimers = [];
+        }
+        this.memory.showing = false;
+        this.memory.activeCell = null;
+      }
+    },
+    _complete: function({ success = null, onSuccess = null, onFail = null, delay = 0 } = {}) {
+      const rueckruf = success === true ? onSuccess : success === false ? onFail : null;
+      const finishNow = () => {
+        this._cleanup();
+        if (typeof UI !== "undefined" && typeof UI.stopMinigame === "function") {
+          UI.stopMinigame();
+        }
+        if (success === null && typeof Game !== "undefined" && Game.state) {
+          Game.state.inDialog = false;
+        }
+        if (typeof rueckruf === "function") {
+          rueckruf();
+        }
+      };
+      if (delay > 0 && success !== null) {
+        return setTimeout(finishNow, delay);
+      }
+      finishNow();
+      return null;
+    },
     // --- HACKING ---
     hacking: {
       words: [],
       password: "",
+      wordLen: 4,
       attempts: 4,
       logs: [],
       onSuccess: null,
       onFail: null,
-      // Wie bei defusal: der Aufrufer (Terminal-Truhe) muss das Ergebnis
-      // erfahren. Ohne Rückruf blieb die Truhe zu und inDialog gesperrt.
-      init: function(onSuccess, onFail) {
+      _done: false,
+      _endTimer: null,
+      init: function(onSuccess, onFail, diff = 1) {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
+        MiniGames._cleanup();
         this.onSuccess = typeof onSuccess === "function" ? onSuccess : null;
         this.onFail = typeof onFail === "function" ? onFail : null;
-        const int3 = Game.getStat("INT") || 1;
-        const diff = 12 - Math.min(8, int3);
-        const wordList = ["PASS", "FAIL", "DATA", "CODE", "HACK", "BIOS", "BOOT", "USER", "ROOT", "WIFI", "LINK", "NODE", "CORE", "DISK", "FILE", "SAVE", "LOAD", "EXIT"];
+        this._done = false;
+        this._endTimer = null;
+        const int3 = typeof Game !== "undefined" && Game.getStat ? Game.getStat("INT") || 1 : 5;
+        const diffNum = Math.max(1, Number(diff) || 1);
+        const targetCount = Math.max(4, Math.min(12, 11 + Math.floor(diffNum / 3) - Math.min(7, int3)));
+        const dataWords = typeof window !== "undefined" && window.GameData && window.GameData.hackWords || {};
+        const pool = diffNum >= 7 && Array.isArray(dataWords.hard) ? dataWords.hard : diffNum >= 4 && Array.isArray(dataWords.medium) ? dataWords.medium : Array.isArray(dataWords.easy) && dataWords.easy.length >= 8 ? dataWords.easy : ["PASS", "FAIL", "DATA", "CODE", "HACK", "BIOS", "BOOT", "USER", "ROOT", "WIFI", "LINK", "NODE", "CORE", "DISK", "FILE", "SAVE", "LOAD", "EXIT"];
         this.words = [];
-        while (this.words.length < diff) {
-          const w = wordList[Math.floor(Math.random() * wordList.length)];
-          if (!this.words.includes(w)) {
-            this.words.push(w);
-          }
+        const copy15 = [...pool];
+        while (this.words.length < targetCount && copy15.length > 0) {
+          const idx = Math.floor(Math.random() * copy15.length);
+          const w = copy15.splice(idx, 1)[0];
+          if (!this.words.includes(w)) this.words.push(w);
         }
-        this.password = this.words[Math.floor(Math.random() * this.words.length)];
+        this.password = this.words[Math.floor(Math.random() * this.words.length)] || "PASS";
+        this.wordLen = this.password.length;
         this.attempts = 4;
-        this.logs = ["> SYSTEM LOCKED", "> ENTER PASSWORD"];
-        if (typeof UI.renderHacking === "function") UI.renderHacking();
+        this.logs = ["> ROBCO TERM-LINK v3.1", "> SYSTEM LOCKED", `> PASSWORT (${this.wordLen} ZEICHEN) EINGEBEN`];
+        if (typeof UI !== "undefined" && typeof UI.renderHacking === "function") UI.renderHacking();
       },
       checkWord: function(word) {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
-        if (this.attempts <= 0) return;
+        if (this._done || this.attempts <= 0 || !word) return;
         let likeness = 0;
-        for (let i = 0; i < 4; i++) {
+        const len = this.password.length || word.length;
+        for (let i = 0; i < len; i++) {
           if (word[i] === this.password[i]) likeness++;
         }
-        this.logs.unshift(`> ${word}: ${likeness}/4 MATCH`);
+        this.logs.unshift(`> ${word}: ${likeness}/${len} MATCH`);
         this.attempts--;
         if (word === this.password) {
+          this._done = true;
           this.logs.unshift("> ACCESS GRANTED");
-          setTimeout(() => this.end(true), 1e3);
+          this._endTimer = setTimeout(() => this.end(true), 700);
         } else if (this.attempts <= 0) {
-          this.logs.unshift("> SYSTEM LOCKOUT");
-          setTimeout(() => this.end(false), 1e3);
+          this._done = true;
+          this.logs.unshift(`> SYSTEM LOCKOUT (${this.password})`);
+          this._endTimer = setTimeout(() => this.end(false), 900);
         }
-        if (typeof UI.renderHacking === "function") UI.renderHacking();
+        if (typeof UI !== "undefined" && typeof UI.renderHacking === "function") UI.renderHacking();
       },
-      end: function(success) {
+      end: function(success = null) {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
-        if (success) {
-          if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("hack", "terminal", 1);
-          UI.log("Terminal gehackt!", "text-green-400");
-        } else {
-          UI.log("Zugriff verweigert.", "text-red-500");
+        if (this._endTimer) {
+          clearTimeout(this._endTimer);
+          this._endTimer = null;
         }
-        const rueckruf = success ? this.onSuccess : this.onFail;
+        this._done = true;
+        const onSuccess = this.onSuccess;
+        const onFail = this.onFail;
         this.onSuccess = null;
         this.onFail = null;
-        if (rueckruf) setTimeout(rueckruf, 800);
-        else UI.stopMinigame();
+        if (success === true) {
+          if (typeof Game !== "undefined" && typeof Game.updateQuestProgress === "function") {
+            Game.updateQuestProgress("hack", "terminal", 1);
+          }
+          if (typeof UI !== "undefined" && UI.log) UI.log("Terminal gehackt!", "text-green-400");
+          this._endTimer = MiniGames._complete({ success: true, onSuccess, onFail, delay: 700 });
+        } else if (success === false) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Zugriff verweigert.", "text-red-500");
+          this._endTimer = MiniGames._complete({ success: false, onSuccess, onFail, delay: 700 });
+        } else {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Terminal-Sitzung abgebrochen.", "text-yellow-400");
+          MiniGames._complete({ success: null });
+        }
       }
     },
     // --- LOCKPICKING ---
     lockpicking: {
       difficulty: "easy",
+      diffLevel: 2,
+      tolerance: 12,
       lockAngle: 0,
       currentAngle: 0,
       sweetSpot: 0,
       health: 100,
-      init: function(diff = "easy") {
+      onSuccess: null,
+      onFail: null,
+      _done: false,
+      _endTimer: null,
+      init: function(onSuccessOrDiff = "easy", onFail = null, diffArg = null) {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
-        this.difficulty = diff;
+        MiniGames._cleanup();
+        if (typeof onSuccessOrDiff === "function") {
+          this.onSuccess = onSuccessOrDiff;
+          this.onFail = typeof onFail === "function" ? onFail : null;
+          diffArg = diffArg || 1;
+        } else {
+          this.onSuccess = null;
+          this.onFail = typeof onFail === "function" ? onFail : null;
+          diffArg = onSuccessOrDiff || "easy";
+        }
+        if (typeof diffArg === "number") {
+          this.diffLevel = Math.max(1, Math.min(10, Math.round(diffArg)));
+          this.difficulty = this.diffLevel >= 7 ? "hard" : this.diffLevel >= 4 ? "medium" : "easy";
+        } else {
+          this.difficulty = String(diffArg || "easy");
+          this.diffLevel = this.difficulty === "hard" ? 8 : this.difficulty === "medium" ? 5 : 2;
+        }
+        const per = typeof Game !== "undefined" && Game.getStat ? Game.getStat("PER") || 1 : 5;
+        this.tolerance = Math.max(5, Math.min(18, 14 - this.diffLevel + Math.floor(per / 3)));
         this.lockAngle = 0;
         this.currentAngle = 0;
         this.health = 100;
+        this._done = false;
+        this._endTimer = null;
         this.sweetSpot = Math.floor(Math.random() * 160) - 80;
-        if (typeof UI.renderLockpicking === "function") UI.renderLockpicking(true);
+        if (typeof UI !== "undefined" && typeof UI.renderLockpicking === "function") UI.renderLockpicking(true);
+      },
+      rotatePin: function(delta) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (this._done) return;
+        this.currentAngle = Math.max(-90, Math.min(90, this.currentAngle + (Number(delta) || 0)));
+        if (typeof UI !== "undefined" && typeof UI.renderLockpicking === "function") UI.renderLockpicking(false);
       },
       rotateLock: function() {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (this._done) return;
         const dist = Math.abs(this.currentAngle - this.sweetSpot);
-        const maxRot = Math.max(0, 90 - dist);
+        const maxRot = Math.max(0, Math.min(88, 90 - dist));
         this.lockAngle = maxRot;
-        if (dist < 10) {
+        if (dist <= this.tolerance) {
           this.lockAngle = 90;
-          setTimeout(() => this.end(true), 500);
+          this._done = true;
+          this._endTimer = setTimeout(() => this.end(true), 450);
         } else {
-          this.health -= 10;
+          const wear = 10 + Math.floor(this.diffLevel * 1.2);
+          this.health = Math.max(0, this.health - wear);
           if (this.health <= 0) {
-            Game.removeFromInventory("bobby_pin", 1);
-            this.end(false);
+            this._done = true;
+            this._endTimer = setTimeout(() => this.end(false), 300);
           }
         }
-        if (typeof UI.renderLockpicking === "function") UI.renderLockpicking();
+        if (typeof UI !== "undefined" && typeof UI.renderLockpicking === "function") UI.renderLockpicking(false);
       },
       releaseLock: function() {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (this._done) return;
         this.lockAngle = 0;
-        if (typeof UI.renderLockpicking === "function") UI.renderLockpicking();
+        if (typeof UI !== "undefined" && typeof UI.renderLockpicking === "function") UI.renderLockpicking(false);
       },
-      end: function(success) {
+      end: function(success = null) {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
-        if (success) UI.log("Schloss geknackt!", "text-green-400");
-        else UI.log("Dietrich abgebrochen!", "text-red-500");
-        UI.stopMinigame();
+        if (this._endTimer) {
+          clearTimeout(this._endTimer);
+          this._endTimer = null;
+        }
+        this._done = true;
+        const onSuccess = this.onSuccess;
+        const onFail = this.onFail;
+        this.onSuccess = null;
+        this.onFail = null;
+        if (success === true) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Schloss geknackt!", "text-green-400");
+          MiniGames._complete({ success: true, onSuccess, onFail });
+        } else if (success === false) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Dietrich abgebrochen!", "text-red-500");
+          MiniGames._complete({ success: false, onSuccess, onFail });
+        } else {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Schlossknacken abgebrochen.", "text-yellow-400");
+          MiniGames._complete({ success: null });
+        }
       }
     },
     // --- DICE GAME (3 Dice) ---
@@ -1285,8 +1534,11 @@
       d3: 1,
       rolling: false,
       onComplete: null,
+      _rollInterval: null,
+      _doneTimer: null,
       init: function(onComplete = null) {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
+        MiniGames._cleanup();
         this.d1 = 1;
         this.d2 = 1;
         this.d3 = 1;
@@ -1300,14 +1552,15 @@
         this.rolling = true;
         if (typeof window !== "undefined" && window.PipAudio) window.PipAudio.play("click");
         let rolls = 0;
-        const rollInterval = setInterval(() => {
+        this._rollInterval = setInterval(() => {
           this.d1 = Math.floor(Math.random() * 6) + 1;
           this.d2 = Math.floor(Math.random() * 6) + 1;
           this.d3 = Math.floor(Math.random() * 6) + 1;
           this.render();
           rolls++;
           if (rolls >= 10) {
-            clearInterval(rollInterval);
+            clearInterval(this._rollInterval);
+            this._rollInterval = null;
             this.rolling = false;
             this.finish();
           }
@@ -1316,26 +1569,27 @@
       finish: function() {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
         const sum = this.d1 + this.d2 + this.d3;
-        const luck = Game.getStat("LUC") || 1;
+        const luck = typeof Game !== "undefined" && Game.getStat ? Game.getStat("LUC") || 1 : 1;
         const bonus = Math.floor(luck / 2);
         const total = sum + bonus;
         this.render(total);
-        if (typeof Game.gambleLegendaryLoot === "function") {
+        if (typeof Game !== "undefined" && typeof Game.gambleLegendaryLoot === "function") {
           Game.gambleLegendaryLoot(total);
-        } else {
-          UI.log(`Ergebnis: ${total}`, "text-yellow-400");
+        } else if (typeof Game !== "undefined" && Game.state) {
+          if (typeof UI !== "undefined" && UI.log) UI.log(`Ergebnis: ${total}`, "text-yellow-400");
           Game.state.caps += total * 10;
-          Game.saveGame();
+          if (typeof Game.saveGame === "function") Game.saveGame();
         }
         const done = this.onComplete;
         this.onComplete = null;
-        setTimeout(() => {
-          UI.stopMinigame();
+        this._doneTimer = setTimeout(() => {
+          this._doneTimer = null;
+          if (typeof UI !== "undefined" && typeof UI.stopMinigame === "function") UI.stopMinigame();
           if (typeof done === "function") done();
         }, 2500);
       },
       render: function(finalResult = null) {
-        if (typeof UI.renderDice === "function") UI.renderDice(this, finalResult);
+        if (typeof UI !== "undefined" && typeof UI.renderDice === "function") UI.renderDice(this, finalResult);
       }
     },
     // --- BOMB DEFUSAL (TIMING) ---
@@ -1349,31 +1603,31 @@
       zoneWidth: 20,
       gameLoop: null,
       isRunning: false,
+      hasCut: false,
       onSuccess: null,
       onFail: null,
-      // Die Truhe ruft das Minispiel mit ihren Rückrufen auf. Vorher nahm
-      // init() keine Argumente - der Aufrufer erfuhr deshalb nie, wie es
-      // ausging, und die Truhe blieb für immer zu (docs/BALANCE_BEFUNDE.md,
-      // B2). `memory` macht es seit jeher so.
+      _endTimer: null,
       init: function(onSuccess, onFail) {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
+        MiniGames._cleanup();
         this.onSuccess = typeof onSuccess === "function" ? onSuccess : null;
         this.onFail = typeof onFail === "function" ? onFail : null;
         this.round = 1;
         this.maxRounds = 3;
         this.isRunning = true;
+        this.hasCut = false;
+        this._endTimer = null;
         this.setupRound();
-        if (this.gameLoop) clearInterval(this.gameLoop);
         this.gameLoop = setInterval(() => this.update(), 20);
-        if (typeof UI.renderDefusal === "function") UI.renderDefusal();
+        if (typeof UI !== "undefined" && typeof UI.renderDefusal === "function") UI.renderDefusal();
       },
       setupRound: function() {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
-        const agi = Game.getStat("AGI") || 1;
-        const per = Game.getStat("PER") || 1;
-        let baseSpeed = 1.5 + this.round * 0.5;
+        const agi = typeof Game !== "undefined" && Game.getStat ? Game.getStat("AGI") || 1 : 5;
+        const per = typeof Game !== "undefined" && Game.getStat ? Game.getStat("PER") || 1 : 5;
+        const baseSpeed = 1.5 + this.round * 0.5;
         this.speed = Math.max(0.5, baseSpeed - agi * 0.15);
-        let baseWidth = 25 - this.round * 3;
+        const baseWidth = 25 - this.round * 3;
         this.zoneWidth = Math.max(5, baseWidth + per * 2);
         const maxStart = 100 - this.zoneWidth;
         this.zoneStart = Math.floor(Math.random() * maxStart);
@@ -1391,11 +1645,12 @@
           this.cursor = 0;
           this.direction = 1;
         }
-        if (typeof UI.renderDefusal === "function") UI.renderDefusal();
+        if (typeof UI !== "undefined" && typeof UI.renderDefusal === "function") UI.renderDefusal();
       },
       cutWire: function() {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (!this.isRunning) return;
+        this.hasCut = true;
         const hit = this.cursor >= this.zoneStart && this.cursor <= this.zoneStart + this.zoneWidth;
         if (hit) {
           if (this.round >= this.maxRounds) {
@@ -1408,28 +1663,47 @@
           this.end(false);
         }
       },
-      end: function(success) {
+      end: function(success = null) {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.isRunning = false;
-        clearInterval(this.gameLoop);
-        if (success) {
-          UI.log("Bombe entschärft!", "text-green-400 font-bold");
-          Game.gainExp(50);
-        } else {
-          UI.log("BOOM! Explosion!", "text-red-500 font-bold blink-red");
-          if (typeof Game.addRadiation === "function") {
-            Game.addRadiation(20);
-          } else {
-            Game.state.rads = (Game.state.rads || 0) + 20;
-          }
-          Game.state.hp = Math.max(0, Game.state.hp - 30);
-          if (typeof UI.update === "function") UI.update();
+        if (this.gameLoop) {
+          clearInterval(this.gameLoop);
+          this.gameLoop = null;
         }
-        const rueckruf = success ? this.onSuccess : this.onFail;
+        if (this._endTimer) {
+          clearTimeout(this._endTimer);
+          this._endTimer = null;
+        }
+        const onSuccess = this.onSuccess;
+        const onFail = this.onFail;
         this.onSuccess = null;
         this.onFail = null;
-        if (rueckruf) setTimeout(rueckruf, 1500);
-        else setTimeout(() => UI.stopMinigame(), 1500);
+        if (success === null && !this.hasCut) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Entschärfung vor erstem Schnitt abgebrochen.", "text-yellow-400");
+          MiniGames._complete({ success: null });
+          return;
+        }
+        const resultSuccess = success === true;
+        if (resultSuccess) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Bombe entschärft!", "text-green-400 font-bold");
+          if (typeof Game !== "undefined" && typeof Game.gainExp === "function") Game.gainExp(50);
+        } else {
+          if (typeof UI !== "undefined" && UI.log) UI.log("BOOM! Explosion!", "text-red-500 font-bold blink-red");
+          if (typeof Game !== "undefined") {
+            if (typeof Game.addRadiation === "function") Game.addRadiation(15);
+            else if (Game.state) Game.state.rads = (Game.state.rads || 0) + 15;
+            if (!onFail && Game.state) {
+              Game.state.hp = Math.max(0, (Game.state.hp || 0) - 25);
+            }
+            if (typeof UI !== "undefined" && typeof UI.update === "function") UI.update();
+          }
+        }
+        this._endTimer = MiniGames._complete({
+          success: resultSuccess,
+          onSuccess,
+          onFail,
+          delay: 1500
+        });
       }
     },
     // --- MEMORY OVERRIDE (CHEST UNLOCK) ---
@@ -1439,75 +1713,102 @@
       showing: false,
       activeCell: null,
       onSuccess: null,
+      _playTimer: null,
+      _startTimer: null,
+      _endTimer: null,
+      _stepTimers: [],
+      _done: false,
       init: function(callback) {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
-        this.onSuccess = callback;
+        MiniGames._cleanup();
+        this.onSuccess = typeof callback === "function" ? callback : null;
         this.sequence = [];
         this.playerInput = [];
         this.showing = false;
         this.activeCell = null;
-        const int3 = Game.getStat("INT") || 1;
+        this._done = false;
+        this._stepTimers = [];
+        const int3 = typeof Game !== "undefined" && Game.getStat ? Game.getStat("INT") || 1 : 5;
         const len = Math.max(3, 7 - Math.floor(int3 / 3));
         for (let i = 0; i < len; i++) {
           this.sequence.push(Math.floor(Math.random() * 9));
         }
-        setTimeout(() => this.playSequence(), 500);
-        if (typeof UI.renderMemory === "function") UI.renderMemory();
+        this._startTimer = setTimeout(() => this.playSequence(), 500);
+        if (typeof UI !== "undefined" && typeof UI.renderMemory === "function") UI.renderMemory();
       },
       playSequence: function() {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.showing = true;
         this.playerInput = [];
         let i = 0;
-        const interval = setInterval(() => {
+        this._playTimer = setInterval(() => {
+          if (MiniGames.active !== "memory" || this._done) {
+            clearInterval(this._playTimer);
+            this._playTimer = null;
+            return;
+          }
           this.activeCell = this.sequence[i];
-          if (typeof UI.renderMemory === "function") UI.renderMemory();
-          setTimeout(() => {
+          if (typeof UI !== "undefined" && typeof UI.renderMemory === "function") UI.renderMemory();
+          const offTimer = setTimeout(() => {
             this.activeCell = null;
-            if (typeof UI.renderMemory === "function") UI.renderMemory();
+            if (typeof UI !== "undefined" && typeof UI.renderMemory === "function") UI.renderMemory();
           }, 400);
+          this._stepTimers.push(offTimer);
           i++;
           if (i >= this.sequence.length) {
-            clearInterval(interval);
-            setTimeout(() => {
+            clearInterval(this._playTimer);
+            this._playTimer = null;
+            const readyTimer = setTimeout(() => {
               this.showing = false;
-              if (typeof UI.renderMemory === "function") UI.renderMemory();
-              UI.log("Code wiederholen...", "text-blue-400");
+              if (typeof UI !== "undefined" && typeof UI.renderMemory === "function") UI.renderMemory();
+              if (typeof UI !== "undefined" && UI.log) UI.log("Code wiederholen...", "text-blue-400");
             }, 500);
+            this._stepTimers.push(readyTimer);
           }
         }, 800);
       },
       input: function(idx) {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
-        if (this.showing) return;
+        if (this.showing || this._done) return;
         this.playerInput.push(idx);
         this.activeCell = idx;
-        if (typeof UI.renderMemory === "function") UI.renderMemory();
-        setTimeout(() => {
+        if (typeof UI !== "undefined" && typeof UI.renderMemory === "function") UI.renderMemory();
+        const flashTimer = setTimeout(() => {
           this.activeCell = null;
-          if (typeof UI.renderMemory === "function") UI.renderMemory();
+          if (typeof UI !== "undefined" && typeof UI.renderMemory === "function") UI.renderMemory();
         }, 150);
+        this._stepTimers.push(flashTimer);
         const currentStep = this.playerInput.length - 1;
         if (this.playerInput[currentStep] !== this.sequence[currentStep]) {
+          this._done = true;
           this.end(false);
           return;
         }
         if (this.playerInput.length === this.sequence.length) {
-          setTimeout(() => this.end(true), 300);
+          this._done = true;
+          this._endTimer = setTimeout(() => this.end(true), 300);
         }
       },
-      end: function(success) {
+      end: function(success = null) {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
-        if (success) {
-          UI.log("Sicherheitssperre deaktiviert!", "text-green-400 font-bold");
-          if (this.onSuccess) this.onSuccess();
+        this._done = true;
+        const onSuccess = this.onSuccess;
+        this.onSuccess = null;
+        if (success === true) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Sicherheitssperre deaktiviert!", "text-green-400 font-bold");
+          MiniGames._complete({ success: true, onSuccess });
+        } else if (success === false) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("FEHLER! Alarm ausgelöst!", "text-red-500 font-bold");
+          if (typeof UI !== "undefined" && typeof UI.shakeView === "function") UI.shakeView();
+          if (typeof Game !== "undefined" && Game.state && Game.state.hp) {
+            Game.state.hp = Math.max(1, Game.state.hp - 10);
+            if (typeof UI !== "undefined" && typeof UI.update === "function") UI.update();
+          }
+          this._endTimer = MiniGames._complete({ success: false, delay: 1200 });
         } else {
-          UI.log("FEHLER! Alarm ausgelöst!", "text-red-500 font-bold");
-          UI.shakeView();
-          if (Game.state.hp) Game.state.hp = Math.max(1, Game.state.hp - 10);
-          UI.update();
+          if (typeof UI !== "undefined" && UI.log) UI.log("Sicherheits-Override abgebrochen.", "text-yellow-400");
+          MiniGames._complete({ success: null });
         }
-        setTimeout(() => UI.stopMinigame(), 1500);
       }
     }
   };
@@ -20256,7 +20557,16 @@
     damage = Math.max(1, Math.min(1e5, Math.floor(damage * mult)));
     const bodyArmor = Number.isSafeInteger(save?.equip?.body?.armor) ? save.equip.body.armor : 0;
     const headArmor = Number.isSafeInteger(save?.equip?.head?.armor) ? save.equip.head.armor : 0;
-    const armor = Math.max(0, Math.min(1e5, bodyArmor + headArmor));
+    let slotDef = 0;
+    for (const s of ["body", "head", "arms", "legs", "feet"]) {
+      const piece = save?.equip?.[s];
+      if (!piece) continue;
+      const catDef = piece.id && Object.hasOwn(items, piece.id) && Number.isFinite(items[piece.id]?.def) ? items[piece.id].def : 0;
+      const baseD = Number.isFinite(piece.def) ? piece.def : catDef;
+      const modD = Number.isFinite(piece?.props?.modDef) ? piece.props.modDef : 0;
+      slotDef += Math.max(0, Math.floor(baseD + modD));
+    }
+    const armor = Math.max(0, Math.min(1e5, bodyArmor + headArmor + slotDef));
     const stimpacks = Math.min(1e5, countItem(inv, "stimpack"));
     const ammo = ranged ? Math.min(1e6, countItem(inv, ammoId)) : 0;
     const heal = Math.max(1, Math.min(1e5, 15 + stat("END", 5)));
@@ -20871,10 +21181,11 @@
       const { uid, session, meta, partnerUid } = await requireActiveMember(input.teamId);
       if (meta.host !== uid) throw new Error("Nur der Gastgeber startet einen gemeinsamen Kampf.");
       await syncCombatProfile(input.teamId);
-      const [hostProfileRaw, guestProfileRaw, existing] = await Promise.all([
+      const [hostProfileRaw, guestProfileRaw, existing, activeDungeon] = await Promise.all([
         read(`coopDirect/teams/${input.teamId}/profiles/${uid}`),
         read(`coopDirect/teams/${input.teamId}/profiles/${partnerUid}`),
-        read(`coopDirect/teams/${input.teamId}/combat`)
+        read(`coopDirect/teams/${input.teamId}/combat`),
+        read(`coopDirect/teams/${input.teamId}/dungeon/payload`)
       ]);
       assertSameSession(uid, session);
       if (isObj(existing) && existing.lastOp === operationId && isObj(existing.state)) {
@@ -20915,6 +21226,45 @@
         items: activeItems(),
         rng
       });
+      if (isObj(activeDungeon) && activeDungeon.status === "active" && Number.isInteger(activeDungeon.level)) {
+        const dLevel = Math.max(1, Math.min(3, activeDungeon.level));
+        const dungeonLabel = {
+          market: "Supermarkt",
+          cave: "Höhle",
+          military: "Militärbunker",
+          raider: "Raider-Lager",
+          tower: "Funkturm"
+        }[activeDungeon.type] || "Dungeon";
+        if (dLevel === 3) {
+          const bossConfigs = {
+            market: { baseId: "raider", name: "Koop-Boss: „Klingenzahn“", hpMult: 3, dmgMult: 1.5, lootMult: 3 },
+            cave: { baseId: "radScorpion", name: "Koop-Boss: Königin der Tiefe", hpMult: 2.8, dmgMult: 1.45, lootMult: 3 },
+            military: { baseId: "sentryBot", name: "Koop-Boss: Wachbot MK-IX", hpMult: 2.6, dmgMult: 1.4, lootMult: 3 },
+            raider: { baseId: "superMutant", name: "Koop-Boss: Kriegsherr „Eisenfaust“", hpMult: 2.8, dmgMult: 1.45, lootMult: 3 },
+            tower: { baseId: "deathclaw", name: "Koop-Boss: Alpha-Todeskralle", hpMult: 2.5, dmgMult: 1.35, lootMult: 3 }
+          };
+          const cfg = bossConfigs[activeDungeon.type] || bossConfigs.market;
+          const monsters = activeMonsters();
+          const tmpl = monsters[cfg.baseId] || encounter.enemy;
+          const minXp = Array.isArray(tmpl.xp) ? Number(tmpl.xp[0] || 20) : Number(tmpl.xp || 20);
+          const maxXp = Array.isArray(tmpl.xp) ? Number(tmpl.xp[1] || minXp) : minXp;
+          encounter.enemy = {
+            ...encounter.enemy,
+            id: cfg.baseId,
+            name: `${cfg.name} (${dungeonLabel} E3)`,
+            hp: Math.max(40, Math.round((Number(tmpl.hp) || 50) * cfg.hpMult)),
+            dmg: Math.max(5, Math.round((Number(tmpl.dmg) || 10) * cfg.dmgMult)),
+            xp: [Math.round(minXp * 3), Math.round(maxXp * 3)],
+            loot: Math.round((Number(tmpl.loot) || 30) * cfg.lootMult)
+          };
+        } else {
+          const mult = dLevel === 2 ? 1.5 : 1.2;
+          encounter.enemy.name = `${encounter.enemy.name} (${dungeonLabel} E${dLevel})`;
+          encounter.enemy.hp = Math.max(10, Math.round(encounter.enemy.hp * mult));
+          encounter.enemy.dmg = Math.max(2, Math.round(encounter.enemy.dmg * (1 + (dLevel - 1) * 0.2)));
+          encounter.enemy.loot = Math.round((encounter.enemy.loot || 10) * (1 + dLevel * 0.25));
+        }
+      }
       const battle = startSharedCombat({
         id: input.encounterId,
         teamId: input.teamId,
@@ -21159,6 +21509,155 @@
       });
       return { travelClient, readyClient, targetClient };
     }
+    const DUNGEON_TYPES = /* @__PURE__ */ new Set(["market", "cave", "military", "raider", "tower"]);
+    async function readDungeon(teamId) {
+      await requireActiveMember(teamId);
+      const payload = await read(`coopDirect/teams/${teamId}/dungeon/payload`);
+      return isObj(payload) ? copy3(payload) : null;
+    }
+    async function startDungeon(teamId, type = "market") {
+      const { uid, session, meta } = await requireActiveMember(teamId);
+      if (meta.host !== uid) throw new Error("Nur der Gastgeber startet einen Koop-Dungeon.");
+      if (!DUNGEON_TYPES.has(type)) throw new Error("Dungeon-Typ ungültig.");
+      const cur = await read(`coopDirect/teams/${teamId}/dungeon/payload`);
+      if (isObj(cur) && cur.status === "active") throw new Error("Es läuft bereits ein Koop-Dungeon.");
+      const dungeon = {
+        id: randomHex2(),
+        type,
+        level: 1,
+        status: "active",
+        startedBy: uid,
+        startedAt: now(),
+        claimedBy: {}
+      };
+      await write(`coopDirect/teams/${teamId}/dungeon`, { session, payload: dungeon });
+      return copy3(dungeon);
+    }
+    async function advanceDungeon(teamId, expectedDungeonId) {
+      const { uid, session, meta } = await requireActiveMember(teamId);
+      if (meta.host !== uid) throw new Error("Nur der Gastgeber steuert den Dungeon-Fortschritt.");
+      const res = await transact(`coopDirect/teams/${teamId}/dungeon`, (cur) => {
+        const d = cur?.payload;
+        if (!isObj(d) || d.status !== "active") throw new Error("Kein aktiver Koop-Dungeon.");
+        if (expectedDungeonId && d.id !== expectedDungeonId) return cur;
+        const next = copy3(d);
+        if (next.level < 3) {
+          next.level += 1;
+        } else {
+          next.status = "cleared";
+          next.clearedAt = now();
+        }
+        return { session, payload: next };
+      });
+      return copy3(res.val.payload);
+    }
+    async function claimDungeonReward(teamId, dungeonId) {
+      const { uid, session } = await requireActiveMember(teamId);
+      const res = await transact(`coopDirect/teams/${teamId}/dungeon`, (cur) => {
+        const d = cur?.payload;
+        if (!isObj(d) || d.id !== dungeonId || d.status !== "cleared") {
+          throw new Error("Dungeon-Tresor noch nicht freigeschaltet.");
+        }
+        const next = copy3(d);
+        if (!isObj(next.claimedBy)) next.claimedBy = {};
+        next.claimedBy[uid] = true;
+        return { session, payload: next };
+      });
+      return copy3(res.val.payload);
+    }
+    function sanitizeTradeOffer(rawOffer) {
+      if (!isObj(rawOffer)) return { caps: 0, item: null, confirmed: false };
+      const caps = Number.isSafeInteger(rawOffer.caps) ? Math.max(0, Math.min(999999, rawOffer.caps)) : 0;
+      let item = null;
+      if (isObj(rawOffer.item) && typeof rawOffer.item.id === "string" && rawOffer.item.id) {
+        const count = Number.isSafeInteger(rawOffer.item.count) ? Math.max(1, Math.min(100, rawOffer.item.count)) : 1;
+        item = {
+          id: String(rawOffer.item.id).slice(0, 64),
+          count,
+          name: typeof rawOffer.item.name === "string" ? rawOffer.item.name.slice(0, 80) : null,
+          props: isObj(rawOffer.item.props) ? copy3(rawOffer.item.props) : null,
+          mods: isObj(rawOffer.item.mods) ? copy3(rawOffer.item.mods) : null
+        };
+      }
+      return { caps, item, confirmed: false };
+    }
+    async function readTrade(teamId) {
+      await requireActiveMember(teamId);
+      const payload = await read(`coopDirect/teams/${teamId}/trade/payload`);
+      return isObj(payload) ? copy3(payload) : null;
+    }
+    async function openTrade(teamId) {
+      const { uid, session, meta, partnerUid } = await requireActiveMember(teamId);
+      const cur = await read(`coopDirect/teams/${teamId}/trade/payload`);
+      if (isObj(cur) && cur.status === "open") return copy3(cur);
+      const trade = {
+        id: randomHex2(),
+        revision: 1,
+        status: "open",
+        initiator: uid,
+        host: meta.host,
+        guest: meta.guest,
+        offers: {
+          [uid]: { caps: 0, item: null, confirmed: false },
+          [partnerUid]: { caps: 0, item: null, confirmed: false }
+        },
+        updatedAt: now()
+      };
+      await write(`coopDirect/teams/${teamId}/trade`, { session, payload: trade });
+      return copy3(trade);
+    }
+    async function offerTrade(teamId, { tradeId, caps = 0, item = null } = {}) {
+      const { uid, session, partnerUid } = await requireActiveMember(teamId);
+      const clean = sanitizeTradeOffer({ caps, item });
+      const res = await transact(`coopDirect/teams/${teamId}/trade`, (cur) => {
+        const t = cur?.payload;
+        if (!isObj(t) || t.status !== "open" || tradeId && t.id !== tradeId) {
+          throw new Error("Kein offener Handel.");
+        }
+        const next = copy3(t);
+        if (!isObj(next.offers)) next.offers = {};
+        next.offers[uid] = clean;
+        if (!isObj(next.offers[partnerUid])) next.offers[partnerUid] = { caps: 0, item: null, confirmed: false };
+        next.offers[partnerUid].confirmed = false;
+        next.revision = (Number(next.revision) || 0) + 1;
+        next.updatedAt = now();
+        return { session, payload: next };
+      });
+      return copy3(res.val.payload);
+    }
+    async function confirmTrade(teamId, tradeId) {
+      const { uid, session, partnerUid } = await requireActiveMember(teamId);
+      const res = await transact(`coopDirect/teams/${teamId}/trade`, (cur) => {
+        const t = cur?.payload;
+        if (!isObj(t) || t.status !== "open" || tradeId && t.id !== tradeId) {
+          throw new Error("Handel nicht mehr offen.");
+        }
+        const next = copy3(t);
+        if (!isObj(next.offers)) next.offers = {};
+        if (!isObj(next.offers[uid])) next.offers[uid] = { caps: 0, item: null, confirmed: false };
+        next.offers[uid].confirmed = true;
+        if (next.offers[uid].confirmed && next.offers[partnerUid]?.confirmed) {
+          next.status = "committed";
+          next.committedAt = now();
+        }
+        next.revision = (Number(next.revision) || 0) + 1;
+        next.updatedAt = now();
+        return { session, payload: next };
+      });
+      return copy3(res.val.payload);
+    }
+    async function cancelTrade(teamId, tradeId) {
+      const { session } = await requireActiveMember(teamId);
+      const res = await transact(`coopDirect/teams/${teamId}/trade`, (cur) => {
+        const t = cur?.payload;
+        if (!isObj(t) || t.status !== "open" || tradeId && t.id !== tradeId) return cur;
+        const next = copy3(t);
+        next.status = "cancelled";
+        next.updatedAt = now();
+        return { session, payload: next };
+      });
+      return isObj(res?.val?.payload) ? copy3(res.val.payload) : null;
+    }
     return Object.freeze({
       findMyTeam,
       send,
@@ -21185,7 +21684,16 @@
       settleLabCombat: (input) => settleCombatCore(input, ["won"]),
       settleLabCombatOutcome: (input) => settleCombatCore(input, ["won", "fled"]),
       syncCombatProfile,
-      createDirectSectorClients
+      createDirectSectorClients,
+      readDungeon,
+      startDungeon,
+      advanceDungeon,
+      claimDungeonReward,
+      readTrade,
+      openTrade,
+      offerTrade,
+      confirmTrade,
+      cancelTrade
     });
   }
 
@@ -24202,9 +24710,29 @@
     const ownPos = window.Game?.state?.player;
     const secLabel = curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) ? `S[${curSec.x},${curSec.y}] ` : "";
     const dist = pos && Number.isInteger(pos.x) && Number.isInteger(pos.y) && ownPos && Number.isInteger(ownPos.x) && Number.isInteger(ownPos.y) ? ` · ${Math.abs(pos.x - ownPos.x) + Math.abs(pos.y - ownPos.y)}F` : "";
-    statusBadge.textContent = pos && Number.isInteger(pos.x) && Number.isInteger(pos.y) ? `${secLabel}PARTNER [${pos.x},${pos.y}]${dist}` : sessionState.phase === "combat" ? `${secLabel}IM KAMPF` : `${secLabel}VERBUNDEN`;
+    const minLeft = Number.isFinite(sessionState.until) ? ` · ⏳${Math.max(1, Math.ceil((sessionState.until - Date.now()) / 6e4))}m` : "";
+    statusBadge.textContent = (pos && Number.isInteger(pos.x) && Number.isInteger(pos.y) ? `${secLabel}PARTNER [${pos.x},${pos.y}]${dist}` : sessionState.phase === "combat" ? `${secLabel}IM KAMPF` : `${secLabel}VERBUNDEN`) + minLeft;
     header.appendChild(statusBadge);
     hud.appendChild(header);
+    if (sessionState.pendingSector) {
+      const secNotice = document.createElement("p");
+      secNotice.className = "text-cyan-300";
+      secNotice.textContent = `⏳ SEKTORWECHSEL NACH [${sessionState.pendingSector.toX},${sessionState.pendingSector.toY}] ANGEFRAGT …`;
+      hud.appendChild(secNotice);
+    }
+    if (sessionState.dungeon && sessionState.dungeon.status === "active") {
+      const dNames = { market: "Supermarkt", cave: "Höhle", military: "Militärbunker", raider: "Raider-Lager", tower: "Funkturm" };
+      const dLine = document.createElement("p");
+      dLine.className = "text-yellow-300 font-bold";
+      dLine.textContent = `🏰 KOOP-DUNGEON: ${dNames[sessionState.dungeon.type] || "Dungeon"} — EBENE ${sessionState.dungeon.level}/3`;
+      hud.appendChild(dLine);
+    }
+    if (sessionState.trade && sessionState.trade.status === "open") {
+      const tLine = document.createElement("p");
+      tLine.className = "text-cyan-300";
+      tLine.textContent = '🤝 SPIELER-HANDEL OFFEN — KLICKE "HANDEL" ZUM PRÜFEN';
+      hud.appendChild(tLine);
+    }
     if (sessionState.lastError) {
       const err = document.createElement("p");
       err.className = "text-red-400";
@@ -24237,9 +24765,39 @@
         const fightBtn = document.createElement("button");
         fightBtn.type = "button";
         fightBtn.className = "action-button text-xs border-yellow-500 text-yellow-300";
-        fightBtn.textContent = "GEMEINSAMER KAMPF";
+        fightBtn.textContent = sessionState.dungeon && sessionState.dungeon.status === "active" ? `EBENE ${sessionState.dungeon.level} KAMPF` : "GEMEINSAMER KAMPF";
         fightBtn.onclick = () => actions.startCombat();
         row.appendChild(fightBtn);
+        if (!sessionState.dungeon || sessionState.dungeon.status !== "active") {
+          const dunToggle = document.createElement("button");
+          dunToggle.type = "button";
+          dunToggle.className = "action-button text-xs border-yellow-600 text-yellow-200";
+          dunToggle.textContent = hud.dataset.dungeonOpen === "1" ? "DUNGEON ▾" : "DUNGEON ▸";
+          dunToggle.onclick = () => {
+            hud.dataset.dungeonOpen = hud.dataset.dungeonOpen === "1" ? "0" : "1";
+            renderCoopHud(sessionState, actions);
+          };
+          row.appendChild(dunToggle);
+        }
+        if (curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) && typeof actions.proposeSector === "function") {
+          const secToggle = document.createElement("button");
+          secToggle.type = "button";
+          secToggle.className = "action-button text-xs border-cyan-500 text-cyan-300";
+          secToggle.textContent = hud.dataset.sectorOpen === "1" ? "SEKTOR ▾" : "SEKTOR ▸";
+          secToggle.onclick = () => {
+            hud.dataset.sectorOpen = hud.dataset.sectorOpen === "1" ? "0" : "1";
+            renderCoopHud(sessionState, actions);
+          };
+          row.appendChild(secToggle);
+        }
+      }
+      if (typeof actions.openTrade === "function") {
+        const tradeBtn = document.createElement("button");
+        tradeBtn.type = "button";
+        tradeBtn.className = "action-button text-xs border-cyan-400 text-cyan-300";
+        tradeBtn.textContent = "HANDEL";
+        tradeBtn.onclick = () => actions.openTrade();
+        row.appendChild(tradeBtn);
       }
       if (window.Game?.state?.view !== "map") {
         const mapBtn = document.createElement("button");
@@ -24265,6 +24823,50 @@
     leaveBtn.onclick = () => actions.leave();
     row.appendChild(leaveBtn);
     hud.appendChild(row);
+    if (sessionState.phase === "active" && sessionState.role === "host" && hud.dataset.sectorOpen === "1" && curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) && typeof actions.proposeSector === "function") {
+      const maxW = Number.isInteger(window.Game?.WORLD_W) ? window.Game.WORLD_W : 10;
+      const maxH = Number.isInteger(window.Game?.WORLD_H) ? window.Game.WORLD_H : 10;
+      const secBar = document.createElement("div");
+      secBar.className = "flex flex-wrap gap-1 pt-1 border-t border-green-900";
+      for (const [dir, dx, dy] of [["N", 0, -1], ["W", -1, 0], ["S", 0, 1], ["O", 1, 0]]) {
+        const nx = curSec.x + dx;
+        const ny = curSec.y + dy;
+        if (nx < 0 || nx >= maxW || ny < 0 || ny >= maxH) continue;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "action-button text-xs px-2 py-0.5 border-cyan-600 text-cyan-300";
+        btn.textContent = `${dir} [${nx},${ny}]`;
+        btn.disabled = Boolean(sessionState.pendingSector);
+        btn.onclick = () => {
+          hud.dataset.sectorOpen = "0";
+          actions.proposeSector(dx, dy);
+        };
+        secBar.appendChild(btn);
+      }
+      hud.appendChild(secBar);
+    }
+    if (sessionState.phase === "active" && sessionState.role === "host" && hud.dataset.dungeonOpen === "1" && (!sessionState.dungeon || sessionState.dungeon.status !== "active") && typeof actions.startDungeon === "function") {
+      const dunBar = document.createElement("div");
+      dunBar.className = "flex flex-wrap gap-1 pt-1 border-t border-yellow-900/70";
+      for (const [label, dType] of [
+        ["Supermarkt", "market"],
+        ["Höhle", "cave"],
+        ["Militärbunker", "military"],
+        ["Raider-Lager", "raider"],
+        ["Funkturm", "tower"]
+      ]) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "action-button text-xs px-2 py-0.5 border-yellow-600 text-yellow-300";
+        btn.textContent = label;
+        btn.onclick = () => {
+          hud.dataset.dungeonOpen = "0";
+          actions.startDungeon(dType);
+        };
+        dunBar.appendChild(btn);
+      }
+      hud.appendChild(dunBar);
+    }
   }
   (() => {
     const clock = createServerClockOffset();
@@ -24277,8 +24879,13 @@
       partnerName: null,
       until: null,
       partnerPos: null,
+      pendingSector: null,
+      dungeon: null,
+      trade: null,
       lastError: null
     };
+    const appliedTradeIds = /* @__PURE__ */ new Set();
+    const claimedDungeonIds = /* @__PURE__ */ new Set();
     let activeRuntime = null;
     let waitTimer = null;
     let combatPollTimer = null;
@@ -24290,8 +24897,21 @@
     const notifyUi = () => {
       renderCoopHud(state, {
         move: (dx, dy) => api.move(dx, dy),
+        proposeSector: (dx, dy) => {
+          const sec = window.Game?.state?.sector;
+          if (!sec || !activeRuntime?.proposeBoundary) return;
+          activeRuntime.proposeBoundary({ dx, dy, sectorX: sec.x, sectorY: sec.y });
+        },
         startCombat: () => api.startCombat().catch((err) => {
           state.lastError = err?.message || "Kampfstart fehlgeschlagen.";
+          notifyUi();
+        }),
+        startDungeon: (type) => api.startDungeon(type).catch((err) => {
+          state.lastError = err?.message || "Koop-Dungeon-Start fehlgeschlagen.";
+          notifyUi();
+        }),
+        openTrade: () => api.openTrade().catch((err) => {
+          state.lastError = err?.message || "Handel konnte nicht geöffnet werden.";
           notifyUi();
         }),
         leave: () => api.leave().catch((err) => {
@@ -24303,6 +24923,7 @@
           notifyUi();
         })
       });
+      renderCoopTradeOverlay();
     };
     const assertLoggedIn = () => {
       const net = window.Network;
@@ -24580,6 +25201,8 @@
           return;
         }
         sectorChangeBusy = true;
+        state.pendingSector = { toX, toY };
+        notifyUi();
         Promise.resolve().then(async () => {
           const proposal = await travelClient.request(toX, toY);
           window.UI?.log?.("Sektorwechsel vorgeschlagen – warte auf Zustimmung des Partners …", "text-yellow-400");
@@ -24588,6 +25211,8 @@
             const latest = await travelClient.read();
             if (latest?.id === proposal.id && latest.status === "accepted") {
               sectorChangeBusy = false;
+              state.pendingSector = null;
+              notifyUi();
               await runSectorHandoff();
               return;
             }
@@ -24601,6 +25226,8 @@
           window.UI?.log?.(err?.message || "Sektorwechsel fehlgeschlagen.", "text-red-400");
         }).finally(() => {
           sectorChangeBusy = false;
+          state.pendingSector = null;
+          notifyUi();
         });
       };
       let initialSectorLoaded = false;
@@ -24728,6 +25355,7 @@
         walkRuntime,
         walkInput,
         actionProof,
+        proposeBoundary,
         setSectorTravelUi: (ui) => {
           sectorTravelUi = ui;
         },
@@ -24743,6 +25371,7 @@
         partnerUid,
         partnerName,
         until,
+        pendingSector: null,
         lastError: null
       };
       notifyUi();
@@ -24766,7 +25395,7 @@
           releaseAllGuards();
           await http.send({ operationId: randomHex(), action: "leave", input: { id: teamId } }).catch(() => {
           });
-          state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, lastError: err?.message || "Truppstart fehlgeschlagen." };
+          state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, lastError: err?.message || "Truppstart fehlgeschlagen." };
           activeRuntime = null;
         }
         notifyUi();
@@ -24833,6 +25462,26 @@
             if (!sameJson(vis, state.partnerPos)) {
               state.partnerPos = vis;
               if (typeof game.draw === "function") game.draw();
+              notifyUi();
+            }
+          }
+          if (typeof http.readDungeon === "function") {
+            const dun = await http.readDungeon(teamId).catch(() => null);
+            if (!sameJson(dun, state.dungeon)) {
+              state.dungeon = dun;
+              notifyUi();
+            }
+            if (dun && dun.status === "cleared" && !claimedDungeonIds.has(dun.id) && !(dun.claimedBy && dun.claimedBy[window.Network?.myId])) {
+              await claimClearedDungeon(dun, http);
+            }
+          }
+          if (typeof http.readTrade === "function") {
+            const tr = await http.readTrade(teamId).catch(() => null);
+            if (!sameJson(tr, state.trade)) {
+              state.trade = tr;
+              if (tr && tr.status === "committed" && !appliedTradeIds.has(tr.id)) {
+                await applyCommittedTrade(tr);
+              }
               notifyUi();
             }
           }
@@ -24911,8 +25560,222 @@
       const res = await activeCombat.settleAndApply();
       activeCombat = null;
       if (state.phase === "combat") state.phase = "active";
+      if (res?.applied?.status === "won" && state.role === "host" && state.dungeon?.status === "active" && typeof activeRuntime?.http?.advanceDungeon === "function") {
+        try {
+          const updatedDun = await activeRuntime.http.advanceDungeon(state.teamId, state.dungeon.id);
+          state.dungeon = updatedDun;
+          if (updatedDun.status === "cleared") {
+            await claimClearedDungeon(updatedDun, activeRuntime.http);
+          } else {
+            window.UI?.log?.(`🏰 Koop-Dungeon Ebene ${updatedDun.level - 1}/3 geschafft! Bereit für Ebene ${updatedDun.level}.`, "text-yellow-300 font-bold");
+          }
+        } catch {
+        }
+      }
       notifyUi();
       return res;
+    }
+    async function claimClearedDungeon(dungeon, http) {
+      if (!dungeon || dungeon.status !== "cleared" || claimedDungeonIds.has(dungeon.id)) return;
+      const game = window.Game;
+      const myUid = window.Network?.myId;
+      if (!game?.state || !myUid) return;
+      claimedDungeonIds.add(dungeon.id);
+      try {
+        const claimed = await http.claimDungeonReward(state.teamId, dungeon.id);
+        state.dungeon = claimed;
+      } catch {
+        claimedDungeonIds.delete(dungeon.id);
+        return;
+      }
+      const bonusCaps = 250;
+      const bonusXp = 150;
+      game.state.caps = (Number(game.state.caps) || 0) + bonusCaps;
+      game.state.xp = (Number(game.state.xp) || 0) + bonusXp;
+      if (typeof game.addToInventory === "function") {
+        if (game.getUsedSlots() < game.getMaxSlots()) game.addToInventory("legendary_part", 1);
+        if (game.getUsedSlots() < game.getMaxSlots()) game.addToInventory("frag_grenade", 1);
+      }
+      if (typeof game.updateQuestProgress === "function") {
+        game.updateQuestProgress("dungeon_clear", "any", 1);
+        if (dungeon.type) game.updateQuestProgress("dungeon_clear", dungeon.type, 1);
+        game.updateQuestProgress("dungeon_boss", "any", 1);
+        if (dungeon.type) game.updateQuestProgress("dungeon_boss", dungeon.type, 1);
+      }
+      if (activeRuntime?.guestRuntime) {
+        await activeRuntime.guestRuntime.transition.checkpoint().catch(() => {
+        });
+      } else if (typeof game.saveGame === "function") {
+        game.saveGame(true);
+      }
+      window.UI?.log?.(`🏆 KOOP-DUNGEON-TRESOR GEPLÜNDERT! +${bonusCaps} KK, +${bonusXp} XP, 1× Legendäres Modul, 1× Splittergranate!`, "text-yellow-300 font-bold");
+      if (typeof window.UI?.update === "function") window.UI.update();
+    }
+    async function applyCommittedTrade(trade) {
+      if (!trade || trade.status !== "committed" || appliedTradeIds.has(trade.id)) return;
+      const game = window.Game;
+      const myUid = window.Network?.myId;
+      const partnerUid = state.partnerUid;
+      if (!game?.state || !myUid || !partnerUid || !trade.offers) return;
+      const myOffer = trade.offers[myUid] || { caps: 0, item: null };
+      const partnerOffer = trade.offers[partnerUid] || { caps: 0, item: null };
+      appliedTradeIds.add(trade.id);
+      const giveCaps = Math.max(0, Math.min(Number(game.state.caps) || 0, Number(myOffer.caps) || 0));
+      const getCaps = Math.max(0, Number(partnerOffer.caps) || 0);
+      game.state.caps = Math.max(0, (Number(game.state.caps) || 0) - giveCaps + getCaps);
+      if (myOffer.item && myOffer.item.id && Array.isArray(game.state.inventory)) {
+        let need = myOffer.item.count || 1;
+        for (let i = game.state.inventory.length - 1; i >= 0 && need > 0; i--) {
+          const entry = game.state.inventory[i];
+          if (!entry || entry.id !== myOffer.item.id) continue;
+          const take = Math.min(need, Number(entry.count) || 1);
+          entry.count = (Number(entry.count) || 1) - take;
+          need -= take;
+          if (entry.count <= 0) game.state.inventory.splice(i, 1);
+        }
+      }
+      if (partnerOffer.item && partnerOffer.item.id && typeof game.addToInventory === "function") {
+        const pItem = partnerOffer.item;
+        if (pItem.props || pItem.mods) {
+          game.addToInventory({
+            id: pItem.id,
+            count: pItem.count || 1,
+            ...pItem.props ? { props: JSON.parse(JSON.stringify(pItem.props)) } : {},
+            ...pItem.mods ? { mods: JSON.parse(JSON.stringify(pItem.mods)) } : {}
+          });
+        } else {
+          game.addToInventory(pItem.id, pItem.count || 1);
+        }
+      }
+      if (typeof game.updateWeight === "function") game.updateWeight();
+      if (activeRuntime?.guestRuntime) {
+        await activeRuntime.guestRuntime.transition.checkpoint().catch(() => {
+        });
+      } else if (typeof game.saveGame === "function") {
+        game.saveGame(true);
+      }
+      const existingOverlay = document.getElementById("coop-trade-overlay");
+      if (existingOverlay) existingOverlay.remove();
+      window.UI?.log?.("🤝 Spieler-Handel erfolgreich abgeschlossen!", "text-cyan-300 font-bold");
+      if (typeof window.UI?.update === "function") window.UI.update();
+    }
+    function renderCoopTradeOverlay() {
+      const existing = document.getElementById("coop-trade-overlay");
+      const tr = state.trade;
+      const myUid = window.Network?.myId;
+      if (!tr || tr.status !== "open" || state.phase !== "active" || !myUid) {
+        if (existing) existing.remove();
+        return;
+      }
+      let overlay = existing;
+      if (!overlay) {
+        overlay = document.createElement("section");
+        overlay.id = "coop-trade-overlay";
+        overlay.dataset.coopInteractive = "1";
+        overlay.className = "fixed inset-0 z-[4200] bg-black/85 flex items-center justify-center p-4";
+        document.body.appendChild(overlay);
+      }
+      const myOffer = tr.offers?.[myUid] || { caps: 0, item: null, confirmed: false };
+      const pOffer = tr.offers?.[state.partnerUid] || { caps: 0, item: null, confirmed: false };
+      const inv = Array.isArray(window.Game?.state?.inventory) ? window.Game.state.inventory : [];
+      const items = window.Game?.items || {};
+      overlay.replaceChildren();
+      const box = document.createElement("div");
+      box.className = "w-full max-w-lg border-2 border-cyan-500 bg-[#020c04] p-4 font-mono text-xs text-green-300 space-y-3";
+      overlay.appendChild(box);
+      const title = document.createElement("h3");
+      title.className = "text-lg font-bold text-cyan-300 border-b border-cyan-800 pb-1";
+      title.textContent = `🤝 SPIELER-HANDEL MIT ${state.partnerName || "PARTNER"}`;
+      box.appendChild(title);
+      const grid = document.createElement("div");
+      grid.className = "grid grid-cols-1 md:grid-cols-2 gap-3";
+      box.appendChild(grid);
+      const myCol = document.createElement("div");
+      myCol.className = "border border-green-700 bg-black/70 p-2.5 space-y-2";
+      const myHdr = document.createElement("div");
+      myHdr.className = "font-bold text-[#39ff14]";
+      myHdr.textContent = `DEIN ANGEBOT ${myOffer.confirmed ? "✓ BESTÄTIGT" : ""}`;
+      myCol.appendChild(myHdr);
+      const capsInp = document.createElement("input");
+      capsInp.type = "number";
+      capsInp.min = "0";
+      capsInp.max = String(Math.max(0, Number(window.Game?.state?.caps) || 0));
+      capsInp.value = String(myOffer.caps || 0);
+      capsInp.className = "w-full bg-black border border-green-600 text-yellow-300 px-2 py-1";
+      myCol.appendChild(capsInp);
+      const itemSel = document.createElement("select");
+      itemSel.className = "w-full bg-black border border-green-600 text-green-300 px-2 py-1";
+      const noneOpt = document.createElement("option");
+      noneOpt.value = "";
+      noneOpt.textContent = "-- Kein Item --";
+      itemSel.appendChild(noneOpt);
+      inv.forEach((entry, idx) => {
+        if (!entry || !entry.id || ["fists", "vault_suit", "camp_kit"].includes(entry.id)) return;
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        const nm = entry.props?.name || entry.name || items[entry.id]?.name || entry.id;
+        opt.textContent = `${nm} (x${entry.count || 1})`;
+        if (myOffer.item && myOffer.item.id === entry.id) opt.selected = true;
+        itemSel.appendChild(opt);
+      });
+      myCol.appendChild(itemSel);
+      const sendBtn = document.createElement("button");
+      sendBtn.type = "button";
+      sendBtn.className = "action-button w-full text-xs py-1";
+      sendBtn.textContent = "ANGEBOT SETZEN";
+      sendBtn.onclick = () => {
+        const capsVal = Math.max(0, Math.min(Number(window.Game?.state?.caps) || 0, Math.floor(Number(capsInp.value) || 0)));
+        const selIdx = itemSel.value === "" ? -1 : Number(itemSel.value);
+        const selItem = selIdx >= 0 ? inv[selIdx] : null;
+        const itemPayload = selItem ? {
+          id: selItem.id,
+          count: 1,
+          name: selItem.props?.name || selItem.name || items[selItem.id]?.name || selItem.id,
+          props: selItem.props || null,
+          mods: selItem.mods || null
+        } : null;
+        api.offerTrade({ caps: capsVal, item: itemPayload }).catch((err) => {
+          state.lastError = err?.message || "Angebot fehlgeschlagen.";
+          notifyUi();
+        });
+      };
+      myCol.appendChild(sendBtn);
+      grid.appendChild(myCol);
+      const pCol = document.createElement("div");
+      pCol.className = "border border-cyan-800 bg-black/70 p-2.5 space-y-2";
+      const pHdr = document.createElement("div");
+      pHdr.className = "font-bold text-cyan-300";
+      pHdr.textContent = `PARTNER-ANGEBOT ${pOffer.confirmed ? "✓ BESTÄTIGT" : ""}`;
+      pCol.appendChild(pHdr);
+      const pCaps = document.createElement("div");
+      pCaps.className = "text-yellow-300";
+      pCaps.textContent = `Kronkorken: ${pOffer.caps || 0} KK`;
+      pCol.appendChild(pCaps);
+      const pItemEl = document.createElement("div");
+      pItemEl.className = "text-green-300";
+      pItemEl.textContent = pOffer.item ? `Item: ${pOffer.item.name || items[pOffer.item.id]?.name || pOffer.item.id} (${pOffer.item.count || 1}x)` : "Item: —";
+      pCol.appendChild(pItemEl);
+      grid.appendChild(pCol);
+      const foot = document.createElement("div");
+      foot.className = "flex gap-2 pt-2 border-t border-cyan-900";
+      const okBtn = document.createElement("button");
+      okBtn.type = "button";
+      okBtn.className = "action-button flex-1 text-xs border-[#39ff14] text-[#39ff14] py-1.5 font-bold";
+      okBtn.textContent = myOffer.confirmed ? "WARTE AUF PARTNER …" : "HANDEL BESTÄTIGEN";
+      okBtn.disabled = Boolean(myOffer.confirmed);
+      okBtn.onclick = () => api.confirmTrade().catch((err) => {
+        state.lastError = err?.message || "Bestätigung fehlgeschlagen.";
+        notifyUi();
+      });
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "action-button text-xs border-red-600 text-red-400 px-3 py-1.5";
+      cancelBtn.textContent = "ABBRECHEN";
+      cancelBtn.onclick = () => api.cancelTrade().catch(() => {
+      });
+      foot.appendChild(okBtn);
+      foot.appendChild(cancelBtn);
+      box.appendChild(foot);
     }
     const normalizeStateAfterLeave = () => {
       const s = window.Game?.state;
@@ -24994,6 +25857,7 @@
             partnerName: guestName || "Freund",
             until: created.until || Date.now() + 9e4,
             partnerPos: null,
+            pendingSector: null,
             lastError: null
           };
           notifyUi();
@@ -25009,7 +25873,7 @@
               if (!team || team.id !== created.id) {
                 clearInterval(waitTimer);
                 waitTimer = null;
-                state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, lastError: null };
+                state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, lastError: null };
                 notifyUi();
                 return;
               }
@@ -25116,6 +25980,53 @@
         if (state.phase !== "active" || state.role !== "host") return;
         return openSharedCombat({ existing: false });
       },
+      async startDungeon(type = "market") {
+        if (state.phase !== "active" || state.role !== "host" || !activeRuntime?.http?.startDungeon) {
+          throw new Error("Koop-Dungeon nur als aktiver Gastgeber möglich.");
+        }
+        const dun = await activeRuntime.http.startDungeon(state.teamId, type);
+        state.dungeon = dun;
+        notifyUi();
+        window.UI?.log?.(`🏰 KOOP-DUNGEON GESTARTET (${type}) — EBENE 1/3!`, "text-yellow-300 font-bold");
+        return dun;
+      },
+      async openTrade() {
+        if (state.phase !== "active" || !activeRuntime?.http?.openTrade) {
+          throw new Error("Handel nur im aktiven Trupp möglich.");
+        }
+        const tr = await activeRuntime.http.openTrade(state.teamId);
+        state.trade = tr;
+        notifyUi();
+        return tr;
+      },
+      async offerTrade(offer) {
+        if (state.phase !== "active" || !state.trade?.id || !activeRuntime?.http?.offerTrade) return null;
+        const tr = await activeRuntime.http.offerTrade(state.teamId, { tradeId: state.trade.id, ...offer });
+        state.trade = tr;
+        notifyUi();
+        return tr;
+      },
+      async confirmTrade() {
+        if (state.phase !== "active" || !state.trade?.id || !activeRuntime?.http?.confirmTrade) return null;
+        const tr = await activeRuntime.http.confirmTrade(state.teamId, state.trade.id);
+        state.trade = tr;
+        if (tr?.status === "committed" && !appliedTradeIds.has(tr.id)) {
+          await applyCommittedTrade(tr);
+        }
+        notifyUi();
+        return tr;
+      },
+      async cancelTrade() {
+        if (!state.trade?.id || !activeRuntime?.http?.cancelTrade) {
+          state.trade = null;
+          notifyUi();
+          return null;
+        }
+        const tr = await activeRuntime.http.cancelTrade(state.teamId, state.trade.id);
+        state.trade = tr;
+        notifyUi();
+        return tr;
+      },
       async leave(explicitTeamIdOrOptions) {
         if (busy) return;
         busy = true;
@@ -25185,6 +26096,7 @@
             releaseAllGuards({ force: canForce });
           }
           activeRuntime = null;
+          document.querySelectorAll('[data-coop-combat-overlay="1"], #coop-trade-overlay').forEach((el) => el.remove());
           normalizeStateAfterLeave();
           state = {
             phase: "idle",
@@ -25194,6 +26106,9 @@
             partnerName: null,
             until: null,
             partnerPos: null,
+            pendingSector: null,
+            dungeon: null,
+            trade: null,
             lastError: null
           };
           busy = false;
@@ -25239,7 +26154,7 @@
               window.localStorage.removeItem(BOOT_FENCE_KEY);
             } catch {
             }
-            state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, lastError: null };
+            state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, lastError: null };
             window.UI?.log?.("Heimatspeicher nach Unterbrechung sicher wiederhergestellt.", "text-green-400");
           } finally {
             if (inputToken && window.CoopInputGuard?.isLocked()) {
@@ -26112,6 +27027,7 @@
         const overlay = document.createElement("section");
         overlay.className = "fixed inset-0 z-[5000] overflow-y-auto bg-black text-green-400 p-4";
         overlay.dataset.coopInteractive = "1";
+        overlay.dataset.coopCombatOverlay = "1";
         overlay.setAttribute("role", "dialog");
         overlay.setAttribute("aria-modal", "true");
         overlay.setAttribute("aria-label", "Gemeinsamer Kampf");
@@ -26214,7 +27130,23 @@
               box.appendChild(node("p", "V.A.T.S.: " + vatsParts.map((p) => `${p.name} (×${p.dmgMod})`).join(" · "), "text-xs text-yellow-300/90 font-mono mt-1"));
             }
           }
-          box.appendChild(node("p", state.status === "active" ? own ? "DEIN ZUG" : "PARTNER AM ZUG" : state.status === "won" ? "GEGNER BESIEGT" : state.status === "fled" ? "KAMPF VERLASSEN" : "KAMPF UNTERBROCHEN", "mt-4 text-yellow-400 font-bold"));
+          const formatLastEvent = (ev) => {
+            if (!ev || typeof ev !== "object") return "";
+            const actor = (aUid) => aUid === options.uid ? "Du" : "Partner";
+            if (ev.type === "hit") return `${actor(ev.uid)} trifft für ${ev.damage} TP${ev.crit ? " (KRIT!)" : ""}.`;
+            if (ev.type === "miss") return `${actor(ev.uid)} verfehlt das Ziel.`;
+            if (ev.type === "heal") return `${actor(ev.uid)} heilt +${ev.healed} TP.`;
+            if (ev.type === "flee") return `${actor(ev.uid)} leitet Rückzug ein.`;
+            if (ev.type === "flee-failed") return `${actor(ev.uid)}: Fluchtversuch gescheitert!`;
+            if (ev.type === "enemy") {
+              const pre = ev.after ? formatLastEvent(ev.after) + " " : "";
+              return pre + (ev.damage > 0 ? `${state.enemy.name} trifft ${actor(ev.target)} für ${ev.damage} TP!` : `${state.enemy.name} verfehlt ${actor(ev.target)}.`);
+            }
+            return "";
+          };
+          const eventLine = formatLastEvent(state.lastEvent);
+          if (eventLine) box.appendChild(node("p", eventLine, "text-xs text-cyan-300 font-mono mt-2 border-l-2 border-cyan-700 pl-2"));
+          box.appendChild(node("p", state.status === "active" ? own ? "DEIN ZUG" : "PARTNER AM ZUG" : state.status === "won" ? "GEGNER BESIEGT" : state.status === "fled" ? "KAMPF VERLASSEN" : "TRUPP BESIEGT – KAMPF UNTERBROCHEN", "mt-4 text-yellow-400 font-bold"));
           if (state.status === "won" && object6(state.reward) && integer2(state.reward.xp, 0, 1e6) && integer2(state.reward.caps, 0, 1e6)) {
             box.appendChild(node("p", `EP: ${state.reward.xp} · KRONKORKEN: ${state.reward.caps}`, "mt-2"));
             const items = state.reward.items?.[options.uid];
@@ -26234,6 +27166,12 @@
           if (uncertain) {
             button(controls, "VORGANG ERNEUT PRÜFEN", () => perform(void 0, void 0, true), !valid2() || busy || refreshing);
             if (typeof options.onResolve === "function") button(controls, "VORGANG SICHER KLÄREN", resolve, !valid2() || busy || refreshing);
+          }
+          if (state.status === "down" && window.CoopSession && typeof window.CoopSession.leave === "function") {
+            button(controls, "TRUPP VERLASSEN", () => {
+              window.CoopSession.leave({ reason: "Trupp nach Kampfniederlage verlassen." }).catch(() => {
+              });
+            }, busy || refreshing);
           }
           button(controls, "SCHLIESSEN", () => {
             if (!busy && !refreshing && !uncertain && valid2() && options.canClose() === true) handle.close();
@@ -26465,6 +27403,10 @@
         return "📜";
       case "weapon_mod":
         return "🔧";
+      case "armor_mod":
+        return "🛡️";
+      case "grenade":
+        return "💣";
       case "tool":
         return "⛺";
       default:
@@ -26683,7 +27625,9 @@
       if (this.state.hp > this.state.maxHp) this.state.hp = this.state.maxHp;
       let luc = this.getStat("LUC");
       let strangerLvl = this.getPerkLevel("mysterious_stranger");
-      this.state.critChance = luc * 1 + strangerLvl * 2;
+      const setCrit = window.ArmorSets && typeof window.ArmorSets.getTotalBonus === "function" ? window.ArmorSets.getTotalBonus("CRIT", this.state) : 0;
+      const compCrit = window.CompanionSystem && typeof window.CompanionSystem.getCritBonus === "function" ? window.CompanionSystem.getCritBonus(this.state) : 0;
+      this.state.critChance = luc * 1 + strangerLvl * 2 + setCrit + compCrit;
       if (typeof UI !== "undefined" && UI.update) UI.update();
     },
     // Pfad zum Item-Bild oder null. Die Bilder liegen neben der Seite in
@@ -26705,7 +27649,7 @@
       const i = this.items[itemId];
       if (!i) return 1;
       if (i.type === "component" || i.type === "rare" || i.type === "consumable" || i.type === "junk") return 20;
-      if (i.type === "weapon_mod") return 10;
+      if (i.type === "weapon_mod" || i.type === "armor_mod" || i.type === "grenade") return 10;
       if (i.type === "ammo") return 100;
       return 1;
     },
@@ -26766,6 +27710,9 @@
           summe += teil.props.bonus[key6];
         }
       });
+      if (window.ArmorSets && typeof window.ArmorSets.getTotalBonus === "function") {
+        summe += window.ArmorSets.getTotalBonus(key6, this.state);
+      }
       return summe;
     },
     // Rüstungsschutz aus allen Teilen. Der Kampf rechnet damit gegen den
@@ -26780,11 +27727,18 @@
         else if (teil.id && this.items[teil.id] && typeof this.items[teil.id].def === "number") {
           summe += this.items[teil.id].def;
         }
+        if (teil.props && typeof teil.props.modDef === "number") {
+          summe += teil.props.modDef;
+        }
       });
+      if (window.ArmorSets && typeof window.ArmorSets.getTotalBonus === "function") {
+        summe += window.ArmorSets.getTotalBonus("DEF", this.state);
+      }
       return summe;
     },
     getStat: function(key6) {
       if (!this.state) return 5;
+      if (key6 === "DEF") return this.equipDef();
       let v = this.state.stats[key6] || 5;
       ["weapon", "body", "head", "legs", "feet", "arms", "back"].forEach((s) => {
         const i = this.state.equip[s];
@@ -26792,6 +27746,9 @@
         if (i.bonus && i.bonus[key6]) v += i.bonus[key6];
         if (i.props && i.props.bonus && i.props.bonus[key6]) v += i.props.bonus[key6];
       });
+      if (window.ArmorSets && typeof window.ArmorSets.getTotalBonus === "function") {
+        v += window.ArmorSets.getTotalBonus(key6, this.state);
+      }
       if (typeof this.buffBonus === "function") v += this.buffBonus(key6);
       return v;
     },
@@ -26945,6 +27902,9 @@
               if (typeof Game.addItem === "function") Game.addItem(item.id, item.c || 1);
             });
           }
+          if (def.unlockCompanion && window.CompanionSystem && typeof window.CompanionSystem.unlock === "function") {
+            window.CompanionSystem.unlock(def.unlockCompanion);
+          }
           if (typeof UI !== "undefined" && UI.showQuestComplete) UI.showQuestComplete(def);
         }
         if (this.state.trackedQuestId === q.id) {
@@ -26996,6 +27956,14 @@
         allMods.sort(() => Math.random() - 0.5).slice(0, 3).forEach((mId) => {
           stock2[mId] = 1;
         });
+        const armorMods = Object.keys(this.items || {}).filter((k) => this.items[k] && this.items[k].type === "armor_mod");
+        armorMods.sort(() => Math.random() - 0.5).slice(0, 2).forEach((mId) => {
+          stock2[mId] = 1;
+        });
+        stock2["frag_grenade"] = 2 + Math.floor(Math.random() * 3);
+        stock2["flash_grenade"] = 2 + Math.floor(Math.random() * 2);
+        stock2["emp_grenade"] = 1 + Math.floor(Math.random() * 2);
+        stock2["stealth_boy"] = 1;
         this.state.shop.merchantCaps = 500 + Math.floor(Math.random() * 1e3);
         this.state.shop.stock = stock2;
         this.state.shop.nextRestock = now + 36e5;
@@ -27443,6 +28411,9 @@
       if (dy === -1) this.state.player.rot = 0;
       this.reveal(nx, ny);
       if (typeof this.tickRadWolken === "function") this.tickRadWolken();
+      if (window.WorldWeather && typeof window.WorldWeather.tickStep === "function") {
+        window.WorldWeather.tickStep(this.state);
+      }
       if (typeof Network !== "undefined") Network.sendHeartbeat();
       if (t === "V") {
         if (typeof UI !== "undefined" && typeof UI.enterVault === "function") {
@@ -27481,6 +28452,14 @@
       if (Math.random() < encounterChance && !["=", "+", "V", "C", "E", "v", "X", "B", "N"].includes(t) && typeof this.startCombat === "function") {
         this.startCombat();
         return;
+      }
+      if (!(this.state.dungeonLevel > 0) && !["=", "+", "V", "C", "E", "v", "X", "B", "N"].includes(t) && window.WastelandEvents) {
+        if ((this.state._eventCooldown || 0) > 0) {
+          this.state._eventCooldown--;
+        } else if (Math.random() < 0.025) {
+          window.WastelandEvents.triggerRandom();
+          return;
+        }
       }
       if (typeof UI !== "undefined" && UI.update) UI.update();
     },
@@ -27713,7 +28692,7 @@
     testMinigames: function() {
       if (UI.els.dialog) {
         UI.els.dialog.style.display = "flex";
-        UI.els.dialog.innerHTML = `<div class="bg-black text-white p-4 border border-green-500"><button onclick="UI.startMinigame('hacking')">HACK</button><button onclick="UI.els.dialog.style.display='none'">X</button></div>`;
+        UI.els.dialog.innerHTML = `<div class="pip-modal-box text-green-300 p-4 border border-green-500 flex flex-wrap gap-2"><button type="button" class="action-button" onclick="UI.els.dialog.style.display='none';UI.startMinigame('hacking')">HACK</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display='none';UI.startMinigame('lockpicking')">LOCK</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display='none';UI.startMinigame('defusal')">DEFUSE</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display='none';UI.startMinigame('memory')">MEMORY</button><button type="button" class="action-button border-red-500 text-red-400" onclick="UI.els.dialog.style.display='none'">X</button></div>`;
       }
     },
     // ==========================================
@@ -27724,7 +28703,8 @@
       if (this.state.inDialog) return;
       this.state.inDialog = true;
       const typWurf = Math.random();
-      const istTerminal = (this.state.dungeonLevel || 0) >= 2 && typWurf < 0.25;
+      const istTerminalUmgebung = (this.state.dungeonLevel || 0) >= 2 || ["military", "tower"].includes(this.state.dungeonType) || this.state.currentBiome === "city";
+      const istTerminal = istTerminalUmgebung && typWurf < 0.25;
       const isBomb = !istTerminal && typWurf >= 0.7;
       const diff = Math.max(1, Math.min(10, Math.floor(this.state.lvl / 5) + 1));
       const onSuccess = () => {
@@ -27953,6 +28933,9 @@
         }
       } else {
         this._radWolkenMeldung = false;
+        if (window.CompanionSystem && typeof window.CompanionSystem.checkRadWarning === "function") {
+          window.CompanionSystem.checkRadWarning(this.state);
+        }
       }
     },
     // Strahlungswert eines Feldes - fuer Vorschau und Tests.
@@ -27962,6 +28945,332 @@
       return Math.ceil(this.RAD_PRO_FELD * (w.dichte || 1));
     }
   });
+  window.CompanionSystem = {
+    ROSTER: {
+      rex: {
+        id: "rex",
+        name: "Rex (Ödland-Hund)",
+        icon: "🐕",
+        role: "Fährtenleser & Kampfhund",
+        slotsBonus: 4,
+        radWarnRadius: 4,
+        hitBonus: 0,
+        critBonus: 0,
+        minDmg: 6,
+        maxDmg: 12,
+        crippleChance: 0.3,
+        questId: "q_companion_dog",
+        desc: "+4 Inventar-Slots, warnt früh vor RAD-Wolken (4 Felder), 6–12 Biss-Folgeangriff (30% Verkrüppeln)."
+      },
+      ede: {
+        id: "ede",
+        name: "ED-E (Augenbot)",
+        icon: "🛸",
+        role: "Sensor-Drohne",
+        slotsBonus: 4,
+        radWarnRadius: 6,
+        hitBonus: 6,
+        critBonus: 0,
+        minDmg: 8,
+        maxDmg: 15,
+        crippleChance: 0,
+        questId: "q_companion_ed",
+        desc: "+4 Inventar-Slots, Weitbereichs-RAD-Warnung (6 Felder), +6% V.A.T.S.-Treffer, 8–15 Laser-Folgeangriff."
+      },
+      boone: {
+        id: "boone",
+        name: "Boone (Scharfschütze)",
+        icon: "🎯",
+        role: "Veteran-Schütze",
+        slotsBonus: 3,
+        radWarnRadius: 4,
+        hitBonus: 3,
+        critBonus: 5,
+        minDmg: 12,
+        maxDmg: 22,
+        crippleChance: 0,
+        critFollowChance: 0.25,
+        questId: "q_companion_boone",
+        desc: "+3 Inventar-Slots, RAD-Warnung, +5% Spieler-Krit, 12–22 Gewehr-Folgeangriff (25% Krit)."
+      }
+    },
+    ensureState: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return null;
+      if (!s.companions || typeof s.companions !== "object") {
+        s.companions = { unlocked: [], active: null };
+      }
+      if (!Array.isArray(s.companions.unlocked)) s.companions.unlocked = [];
+      return s.companions;
+    },
+    getActive: function(state) {
+      const c = this.ensureState(state);
+      if (!c || !c.active) return null;
+      return this.ROSTER[c.active] || null;
+    },
+    getUnlocked: function(state) {
+      const c = this.ensureState(state);
+      if (!c) return [];
+      return c.unlocked.map((id7) => this.ROSTER[id7]).filter(Boolean);
+    },
+    unlock: function(compId, activateIfEmpty = true) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const def = this.ROSTER[compId];
+      const c = this.ensureState();
+      if (!def || !c) return false;
+      const already = c.unlocked.includes(compId);
+      if (!already) c.unlocked.push(compId);
+      if (activateIfEmpty && !c.active) c.active = compId;
+      if (typeof Game !== "undefined" && typeof Game.recalcStats === "function") Game.recalcStats();
+      if (typeof UI !== "undefined" && UI.log && !already) {
+        UI.log(`${def.icon} BEGLEITER REKRUTIERT: ${def.name}!`, "text-cyan-300 font-bold");
+      }
+      if (typeof Game !== "undefined" && typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    },
+    setActive: function(compId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const c = this.ensureState();
+      if (!c) return false;
+      if (!compId) {
+        c.active = null;
+        if (typeof Game.recalcStats === "function") Game.recalcStats();
+        if (typeof UI !== "undefined" && UI.log) UI.log("Begleiter wartet nun im Lager.", "text-yellow-300");
+        if (typeof Game.saveGame === "function") Game.saveGame();
+        return true;
+      }
+      if (!c.unlocked.includes(compId) || !this.ROSTER[compId]) return false;
+      c.active = compId;
+      const def = this.ROSTER[compId];
+      if (typeof Game.recalcStats === "function") Game.recalcStats();
+      if (typeof UI !== "undefined" && UI.log) UI.log(`${def.icon} ${def.name} begleitet dich jetzt!`, "text-cyan-300 font-bold");
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    },
+    getSlotBonus: function(state) {
+      const active = this.getActive(state);
+      return active ? active.slotsBonus || 0 : 0;
+    },
+    getHitBonus: function(state) {
+      const active = this.getActive(state);
+      return active ? active.hitBonus || 0 : 0;
+    },
+    getCritBonus: function(state) {
+      const active = this.getActive(state);
+      return active ? active.critBonus || 0 : 0;
+    },
+    checkRadWarning: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      const active = this.getActive(s);
+      if (!s || !active || !s.player || typeof Game.radWolkenImSektor !== "function") return null;
+      const clouds = Game.radWolkenImSektor();
+      const px = s.player.x, py = s.player.y;
+      const warnRadius = (active.radWarnRadius || 4) + 2;
+      let nearest = null;
+      let minDist = Infinity;
+      for (const w of clouds) {
+        const dx = w.x - px;
+        const dy = w.y - py;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist > w.radius && dist <= warnRadius && dist < minDist) {
+          minDist = dist;
+          nearest = { w, dx, dy, dist };
+        }
+      }
+      if (!nearest) {
+        this._lastWarnKey = null;
+        return null;
+      }
+      const dirV = nearest.dy < -1 ? "Norden" : nearest.dy > 1 ? "Süden" : "";
+      const dirH = nearest.dx > 1 ? "Osten" : nearest.dx < -1 ? "Westen" : "";
+      const dir = [dirV, dirH].filter(Boolean).join("-") || "der Nähe";
+      const key6 = `${s.sector?.x},${s.sector?.y}:${nearest.w.x},${nearest.w.y}`;
+      if (this._lastWarnKey !== key6) {
+        this._lastWarnKey = key6;
+        const stepsAway = Math.max(1, Math.round(nearest.dist - nearest.w.radius));
+        const msg = `${active.icon} ${active.name.split(" ")[0]} warnt: RAD-Wolke ca. ${stepsAway} Felder im ${dir}!`;
+        if (typeof UI !== "undefined" && UI.log) UI.log(msg, "text-lime-300 font-bold");
+        return msg;
+      }
+      return null;
+    },
+    performFollowUp: function(enemy, combatRef) {
+      if (!enemy || enemy.hp <= 0 || enemy._defeated) return null;
+      const active = this.getActive(typeof Game !== "undefined" ? Game.state : null);
+      if (!active) return null;
+      let dmg = active.minDmg + Math.floor(Math.random() * (active.maxDmg - active.minDmg + 1));
+      let isCrit = false;
+      if (active.critFollowChance && Math.random() < active.critFollowChance) {
+        dmg = Math.floor(dmg * 1.75);
+        isCrit = true;
+      }
+      dmg = Math.max(1, dmg);
+      enemy.hp -= dmg;
+      if (!enemy._vatsDebuffs) {
+        enemy._vatsDebuffs = { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] };
+      }
+      let extraNote = "";
+      if (active.crippleChance && Math.random() < active.crippleChance) {
+        enemy._vatsDebuffs.hitPenalty = Math.min(45, (enemy._vatsDebuffs.hitPenalty || 0) + 12);
+        extraNote = " (Feind -12% Treffer)";
+      }
+      if (combatRef && typeof combatRef.log === "function") {
+        combatRef.log(
+          `${active.icon} ${active.name.split(" ")[0]} setzt nach: -${dmg} TP${isCrit ? " [KRIT!]" : ""}${extraNote}`,
+          "text-cyan-300 text-xs font-bold"
+        );
+      }
+      return { dmg, isCrit };
+    }
+  };
+  window.WorldWeather = {
+    KINDS: {
+      clear: { id: "clear", label: "KLAR", icon: "☀️", color: "text-[#39ff14]" },
+      dust: { id: "dust", label: "STAUBWIND", icon: "🌬️", color: "text-yellow-300" },
+      rain: { id: "rain", label: "SCHAUER", icon: "🌧️", color: "text-cyan-300" },
+      radstorm: { id: "radstorm", label: "RAD-STURM", icon: "☢️", color: "text-lime-400" }
+    },
+    NIGHT_START_MIN: 20 * 60,
+    // 20:00
+    NIGHT_END_MIN: 6 * 60,
+    // 06:00
+    STORM_RAD_BASE: 6,
+    ensureState: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return null;
+      if (!Number.isFinite(s.worldMinutes)) s.worldMinutes = 8 * 60;
+      if (!s.weather || typeof s.weather !== "object") {
+        s.weather = { kind: "clear", turnsLeft: 18 };
+      }
+      if (!this.KINDS[s.weather.kind]) s.weather.kind = "clear";
+      if (!Number.isFinite(s.weather.turnsLeft)) s.weather.turnsLeft = 12;
+      return s.weather;
+    },
+    getClock: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      this.ensureState(s);
+      const mins = (Math.floor(s ? s.worldMinutes : 480) % 1440 + 1440) % 1440;
+      const hh = String(Math.floor(mins / 60)).padStart(2, "0");
+      const mm = String(mins % 60).padStart(2, "0");
+      return { minutes: mins, formatted: `${hh}:${mm}`, phase: mins / 1440 };
+    },
+    isNight: function(state) {
+      const { minutes } = this.getClock(state);
+      return minutes >= this.NIGHT_START_MIN || minutes < this.NIGHT_END_MIN;
+    },
+    getStatus: function(state) {
+      const w = this.ensureState(state);
+      const clock = this.getClock(state);
+      const night = this.isNight(state);
+      const meta = w && this.KINDS[w.kind] || this.KINDS.clear;
+      return {
+        kind: meta.id,
+        label: meta.label,
+        icon: meta.icon,
+        color: meta.color,
+        turnsLeft: w ? w.turnsLeft : 0,
+        isNight: night,
+        timeText: clock.formatted,
+        phase: clock.phase
+      };
+    },
+    _isSheltered: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return true;
+      if ((s.dungeonLevel || 0) > 0) return true;
+      if (["city", "clinic", "shop", "crafting", "bounties", "vault"].includes(s.view)) return true;
+      const zone = String(s.zone || "");
+      if (zone.includes("Vault") || zone.includes("Rusty") || zone.includes("C.A.M.P")) return true;
+      if (s.camp && s.camp.sector && s.sector && s.player && s.camp.sector.x === s.sector.x && s.camp.sector.y === s.sector.y) {
+        const dist = Math.abs(s.player.x - s.camp.x) + Math.abs(s.player.y - s.camp.y);
+        if (dist <= 2) return true;
+      }
+      return false;
+    },
+    getStormProtection: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return { protected: true, reason: "Unbekannt", reduction: 1 };
+      if (this._isSheltered(s)) return { protected: true, reason: "Unterschlupf (Zelt/Stadt/Vault/Dungeon)", reduction: 1 };
+      const eq3 = s.equip || {};
+      if (eq3.body && (eq3.body.id === "hazmat_suit" || eq3.body.id === "power_armor")) {
+        return { protected: true, reason: eq3.body.name || "Schutzanzug", reduction: 1 };
+      }
+      const hasMask = eq3.head && eq3.head.id === "gas_mask";
+      const radResist = typeof Game !== "undefined" && typeof Game.equipBonus === "function" ? Game.equipBonus("RAD_RESIST") + Game.equipBonus("RAD") : 0;
+      if (hasMask && radResist >= 50) {
+        return { protected: true, reason: "Gasmaske + Strahlenschutz", reduction: 0.9 };
+      }
+      return { protected: false, reason: hasMask ? "Gasmaske (Teilschutz)" : "Ungeschützt", reduction: 0 };
+    },
+    _rollNextWeather: function(biome) {
+      const r = Math.random();
+      if (biome === "desert") {
+        if (r < 0.24) return { kind: "radstorm", turnsLeft: 10 + Math.floor(Math.random() * 6) };
+        if (r < 0.6) return { kind: "dust", turnsLeft: 12 + Math.floor(Math.random() * 8) };
+        return { kind: "clear", turnsLeft: 14 + Math.floor(Math.random() * 8) };
+      }
+      if (biome === "swamp" || biome === "jungle") {
+        if (r < 0.12) return { kind: "radstorm", turnsLeft: 9 + Math.floor(Math.random() * 5) };
+        if (r < 0.55) return { kind: "rain", turnsLeft: 12 + Math.floor(Math.random() * 8) };
+        return { kind: "clear", turnsLeft: 14 + Math.floor(Math.random() * 8) };
+      }
+      if (r < 0.1) return { kind: "radstorm", turnsLeft: 9 + Math.floor(Math.random() * 5) };
+      if (r < 0.3) return { kind: "dust", turnsLeft: 12 + Math.floor(Math.random() * 7) };
+      if (r < 0.48) return { kind: "rain", turnsLeft: 10 + Math.floor(Math.random() * 6) };
+      return { kind: "clear", turnsLeft: 16 + Math.floor(Math.random() * 10) };
+    },
+    tickStep: function(state) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return null;
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return null;
+      const w = this.ensureState(s);
+      const wasNight = this.isNight(s);
+      s.worldMinutes = (s.worldMinutes + 15) % 1440;
+      const nowNight = this.isNight(s);
+      if (wasNight !== nowNight && typeof UI !== "undefined" && UI.log) {
+        UI.log(
+          nowNight ? "🌙 Die Nacht bricht herein (+25% XP & KK-Beute, gefährlichere Kreaturen)." : "☀️ Die Sonne geht über dem Ödland auf.",
+          nowNight ? "text-cyan-300 font-bold" : "text-yellow-300"
+        );
+      }
+      if ((s.dungeonLevel || 0) <= 0) {
+        w.turnsLeft -= 1;
+        if (w.turnsLeft <= 0) {
+          const secKey = s.sector ? `${s.sector.x},${s.sector.y}` : "0,0";
+          const biome = typeof Game !== "undefined" && Game.worldData && Game.worldData[secKey]?.biome || "wasteland";
+          const next = this._rollNextWeather(biome);
+          const prevKind = w.kind;
+          w.kind = next.kind;
+          w.turnsLeft = next.turnsLeft;
+          if (prevKind !== w.kind && typeof UI !== "undefined" && UI.log) {
+            const info = this.KINDS[w.kind];
+            if (w.kind === "radstorm") {
+              UI.log("☢️ WARNUNG: EIN RAD-STURM ZIEHT AUF! Suche Schutz (Zelt/Stadt/Vault) oder nutze Gasmaske/Bleischutz!", "text-lime-400 font-bold animate-pulse");
+            } else {
+              UI.log(`${info.icon} Wetterumschwung: ${info.label}.`, info.color);
+            }
+          }
+        }
+        if (w.kind === "radstorm") {
+          const prot = this.getStormProtection(s);
+          if (!prot.protected) {
+            if (typeof Game !== "undefined" && typeof Game.addRadiation === "function") {
+              Game.addRadiation(this.STORM_RAD_BASE);
+            }
+            if (!this._stormWarned && typeof UI !== "undefined" && UI.log) {
+              this._stormWarned = true;
+              UI.log(`☢️ RAD-Sturm trifft dich! (${prot.reason})`, "text-lime-400 font-bold");
+            }
+          } else {
+            this._stormWarned = false;
+          }
+        } else {
+          this._stormWarned = false;
+        }
+      }
+      return this.getStatus(s);
+    }
+  };
 
   // src/game/game_render.js
   Object.assign(Game, {
@@ -28779,10 +30088,19 @@
         }
       });
       if (!this.weatherParticles) this.weatherParticles = [];
+      const weatherStatus = window.WorldWeather && typeof window.WorldWeather.getStatus === "function" ? window.WorldWeather.getStatus(this.state) : null;
       let wType = "ash";
       const zn = this.state.zone || "";
-      if (zn.includes("Glühende")) wType = "radstorm";
-      else if (zn.includes("Sümpfe")) wType = "rain";
+      if (weatherStatus && (this.state.dungeonLevel || 0) <= 0) {
+        if (weatherStatus.kind === "radstorm") wType = "radstorm";
+        else if (weatherStatus.kind === "rain") wType = "rain";
+        else if (weatherStatus.kind === "dust") wType = "ash";
+        else if (zn.includes("Glühende")) wType = "radstorm";
+        else if (zn.includes("Sümpfe")) wType = "rain";
+      } else {
+        if (zn.includes("Glühende")) wType = "radstorm";
+        else if (zn.includes("Sümpfe")) wType = "rain";
+      }
       const particlesOn = !(typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("particles"));
       if (!particlesOn) {
         this.weatherParticles = [];
@@ -28830,13 +30148,20 @@
         ctx.fillRect(0, 0, viewW, viewH);
       }
       const cycleLength = 10 * 60 * 1e3;
-      const timePhase = (time + 6e4) % cycleLength / cycleLength;
+      const timePhase = weatherStatus ? weatherStatus.phase : (time + 6e4) % cycleLength / cycleLength;
       const lightingOn = !(typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("dayNightLighting"));
       let darkness = 0;
       if (lightingOn) {
-        if (timePhase < 0.25 || timePhase > 0.75) darkness = 0.85;
-        else if (timePhase < 0.35) darkness = 0.85 - (timePhase - 0.25) / 0.1 * 0.85;
-        else if (timePhase > 0.65) darkness = (timePhase - 0.65) / 0.1 * 0.85;
+        if (weatherStatus) {
+          const mins2 = weatherStatus.phase * 1440;
+          if (mins2 >= 1200 || mins2 < 360) darkness = 0.85;
+          else if (mins2 >= 360 && mins2 < 480) darkness = 0.85 - (mins2 - 360) / 120 * 0.85;
+          else if (mins2 >= 1080 && mins2 < 1200) darkness = (mins2 - 1080) / 120 * 0.85;
+        } else {
+          if (timePhase < 0.25 || timePhase > 0.75) darkness = 0.85;
+          else if (timePhase < 0.35) darkness = 0.85 - (timePhase - 0.25) / 0.1 * 0.85;
+          else if (timePhase > 0.65) darkness = (timePhase - 0.65) / 0.1 * 0.85;
+        }
       }
       if (darkness > 0) {
         ctx.save();
@@ -28908,10 +30233,11 @@
       const totalMinutes = Math.floor(timePhase * 24 * 60);
       const hours = Math.floor(totalMinutes / 60).toString().padStart(2, "0");
       const mins = (totalMinutes % 60).toString().padStart(2, "0");
-      ctx.fillStyle = "#39ff14";
+      const wTag = weatherStatus ? ` · ${weatherStatus.icon} ${weatherStatus.label}` : "";
+      ctx.fillStyle = weatherStatus && weatherStatus.kind === "radstorm" ? "#bef264" : "#39ff14";
       ctx.font = "bold 14px VT323, monospace";
       ctx.textAlign = "right";
-      ctx.fillText(`LOKALE ZEIT: ${hours}:${mins}`, viewW - 15, 25);
+      ctx.fillText(`ZEIT: ${hours}:${mins}${wTag}`, viewW - 15, 25);
       const domMissionHud = typeof document !== "undefined" ? document.getElementById("hud-mission-tracker") : null;
       if (!domMissionHud && this.state && this.state.trackedQuestId && this.state.view === "map" && !this.state.inDialog) {
         const qId = this.state.trackedQuestId;
@@ -29995,21 +31321,298 @@
       return true;
     }
   };
+  window.ArmorMods = {
+    MAX_MODS: 2,
+    ARMOR_SLOTS: ["body", "head", "arms", "legs", "feet", "back"],
+    SLOT_LABELS: {
+      lining: "Futter",
+      utility: "Taschen",
+      plating: "Panzerung",
+      frame: "Servo"
+    },
+    getArmorCategory: function(item) {
+      if (!item) return null;
+      const def = typeof Game !== "undefined" && Game.items ? Game.items[item.id] : null;
+      const t = item.type || def && def.type || "";
+      if (t === "back") return "back";
+      if (["body", "head", "arms", "legs", "feet"].includes(t)) return "armor";
+      return null;
+    },
+    isCompatible: function(armorItem, modDef) {
+      if (!armorItem || !modDef || modDef.type !== "armor_mod") return false;
+      const cat = this.getArmorCategory(armorItem);
+      if (!cat) return false;
+      const mCat = modDef.modCategory || "all";
+      if (mCat === "all") return true;
+      return mCat === cat;
+    },
+    recalcProps: function(armorItem) {
+      if (!armorItem) return;
+      const def = typeof Game !== "undefined" && Game.items ? Game.items[armorItem.id] : null;
+      const baseName = armorItem._baseName || (armorItem.isLegendary ? armorItem.name : null) || def && def.name || armorItem.name || armorItem.id;
+      if (!armorItem._baseName) armorItem._baseName = baseName;
+      const mods = armorItem.mods && typeof armorItem.mods === "object" ? armorItem.mods : {};
+      const modIds = Object.values(mods).filter(Boolean);
+      if (!armorItem.props) armorItem.props = {};
+      if (modIds.length === 0) {
+        delete armorItem.props.modDef;
+        delete armorItem.props.modCount;
+        delete armorItem.props.modValBonus;
+        if (armorItem._preModBonus !== void 0) {
+          if (armorItem._preModBonus) armorItem.props.bonus = { ...armorItem._preModBonus };
+          else delete armorItem.props.bonus;
+        } else {
+          delete armorItem.props.bonus;
+        }
+        if (armorItem._preModName !== void 0) {
+          armorItem.props.name = armorItem._preModName;
+          if (!armorItem.props.name) delete armorItem.props.name;
+        }
+        if (armorItem.isLegendary) armorItem.name = baseName;
+        return;
+      }
+      if (armorItem._preModName === void 0) {
+        armorItem._preModName = armorItem.props.name || "";
+      }
+      if (armorItem._preModBonus === void 0) {
+        armorItem._preModBonus = armorItem.props.bonus ? { ...armorItem.props.bonus } : null;
+      }
+      let modDef = 0;
+      let valBonus = 0;
+      const modBonus = armorItem._preModBonus ? { ...armorItem._preModBonus } : {};
+      for (const mId of modIds) {
+        const mDef = Game.items && Game.items[mId];
+        const b = mDef && mDef.modBonus;
+        if (!b) continue;
+        if (b.def) modDef += b.def;
+        if (b.valMult) valBonus += b.valMult;
+        for (const [k, v] of Object.entries(b)) {
+          if (k === "def" || k === "valMult" || typeof v !== "number") continue;
+          modBonus[k] = (modBonus[k] || 0) + v;
+        }
+      }
+      armorItem.props.modDef = modDef;
+      armorItem.props.modCount = modIds.length;
+      armorItem.props.modValBonus = valBonus;
+      if (Object.keys(modBonus).length > 0) armorItem.props.bonus = modBonus;
+      else delete armorItem.props.bonus;
+      const cleanBase = armorItem._preModName || baseName;
+      const modName = `[AMODx${modIds.length}] ${cleanBase}`;
+      armorItem.props.name = modName;
+      if (armorItem.isLegendary) armorItem.name = modName;
+      if (armorItem._fromInv) {
+        armorItem._fromInv.mods = { ...armorItem.mods };
+        armorItem._fromInv.props = JSON.parse(JSON.stringify(armorItem.props));
+        armorItem._fromInv._baseName = armorItem._baseName;
+        armorItem._fromInv._preModName = armorItem._preModName;
+        armorItem._fromInv._preModBonus = armorItem._preModBonus ? { ...armorItem._preModBonus } : null;
+      }
+    },
+    getTargetArmor: function(targetType, targetIndexOrSlot) {
+      if (!Game || !Game.state) return null;
+      if (targetType === "equip") {
+        const slot = String(targetIndexOrSlot || "");
+        if (!this.ARMOR_SLOTS.includes(slot)) return null;
+        const eq3 = Game.state.equip && Game.state.equip[slot];
+        return eq3 && eq3.id ? eq3 : null;
+      }
+      if (targetType === "inv") {
+        const item = Game.state.inventory && Game.state.inventory[targetIndexOrSlot];
+        return item && this.getArmorCategory(item) ? item : null;
+      }
+      return null;
+    },
+    installMod: function(targetType, targetIndexOrSlot, modInvIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state) return false;
+      const modEntry = Game.state.inventory && Game.state.inventory[modInvIndex];
+      const modDef = modEntry && Game.items && Game.items[modEntry.id];
+      let armor = this.getTargetArmor(targetType, targetIndexOrSlot);
+      if (!armor || !modDef) return false;
+      if (!this.isCompatible(armor, modDef)) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`${modDef.name} passt nicht auf dieses Teil.`, "text-red-500");
+        return false;
+      }
+      const slot = modDef.modSlot || "lining";
+      if (!armor.mods) armor.mods = {};
+      const existingModId = armor.mods[slot];
+      if (!existingModId && Object.keys(armor.mods).filter((k) => !!armor.mods[k]).length >= this.MAX_MODS) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Maximal ${this.MAX_MODS} Rüstungs-Mods pro Teil.`, "text-red-500");
+        return false;
+      }
+      if (targetType === "inv" && (armor.count || 1) > 1) {
+        if (Game.getUsedSlots() >= Game.getMaxSlots()) {
+          if (typeof UI !== "undefined" && UI.log) UI.log("Inventar voll — kein Platz für modifizierte Rüstung!", "text-red-500");
+          return false;
+        }
+        armor.count -= 1;
+        const singleCopy = JSON.parse(JSON.stringify(armor));
+        singleCopy.count = 1;
+        Game.state.inventory.push(singleCopy);
+        armor = singleCopy;
+      }
+      const installedModId = modEntry.id;
+      modEntry.count -= 1;
+      if (modEntry.count <= 0) Game.state.inventory.splice(modInvIndex, 1);
+      if (existingModId) Game.addToInventory(existingModId, 1);
+      armor.mods[slot] = installedModId;
+      this.recalcProps(armor);
+      if (typeof Game.recalcStats === "function") Game.recalcStats();
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`${modDef.name} montiert!`, "text-[#39ff14] font-bold");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    },
+    removeMod: function(targetType, targetIndexOrSlot, slot) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state) return false;
+      const armor = this.getTargetArmor(targetType, targetIndexOrSlot);
+      if (!armor || !armor.mods || !armor.mods[slot]) return false;
+      const modId = armor.mods[slot];
+      if (!Game.addToInventory(modId, 1)) return false;
+      delete armor.mods[slot];
+      this.recalcProps(armor);
+      if (typeof Game.recalcStats === "function") Game.recalcStats();
+      const modDef = Game.items && Game.items[modId];
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`${modDef ? modDef.name : modId} ausgebaut.`, "text-yellow-400");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    },
+    scrapMod: function(modInvIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return false;
+      const entry = Game.state.inventory[modInvIndex];
+      const def = entry && Game.items && Game.items[entry.id];
+      if (!entry || !def || def.type !== "armor_mod" || (entry.count || 0) <= 0) return false;
+      entry.count -= 1;
+      if (entry.count <= 0) Game.state.inventory.splice(modInvIndex, 1);
+      Game.addToInventory("junk_metal", 2);
+      Game.addToInventory("screws", 2);
+      Game.addToInventory("adhesive", 1);
+      if (typeof UI !== "undefined") {
+        if (UI.log) UI.log(`${def.name} zerlegt: +2 Schrott, +2 Schrauben, +1 Kleber.`, "text-yellow-300");
+        if (UI.update) UI.update();
+      }
+      Game.saveGame();
+      return true;
+    }
+  };
+  window.ArmorSets = {
+    SETS: [
+      {
+        id: "raider",
+        name: "Raider-Set",
+        pieces: ["raider_armor", "raider_helm", "raider_arm_l", "raider_leg_r"],
+        tiers: [
+          { count: 2, label: "2/4", bonus: { DEF: 2, STR: 1 }, desc: "+2 DEF, +1 STR" },
+          { count: 4, label: "4/4", bonus: { DEF: 5, STR: 2, END: 1 }, desc: "+5 DEF, +2 STR, +1 END" }
+        ]
+      },
+      {
+        id: "leather",
+        name: "Leder-Set",
+        pieces: ["leather_armor", "leather_helm", "bracers_leather", "pants_leather", "boots_leather"],
+        tiers: [
+          { count: 2, label: "2/5", bonus: { DEF: 2, AGI: 1 }, desc: "+2 DEF, +1 AGI" },
+          { count: 4, label: "4/5", bonus: { DEF: 5, AGI: 2, PER: 1 }, desc: "+5 DEF, +2 AGI, +1 PER" }
+        ]
+      },
+      {
+        id: "metal",
+        name: "Metall-Set",
+        pieces: ["metal_armor", "helmet_metal", "metal_arms", "greaves_metal"],
+        tiers: [
+          { count: 2, label: "2/4", bonus: { DEF: 3, END: 2 }, desc: "+3 DEF, +2 END" },
+          { count: 4, label: "4/4", bonus: { DEF: 7, END: 3, RAD_RESIST: 10 }, desc: "+7 DEF, +3 END, +10 RAD-Schutz" }
+        ]
+      },
+      {
+        id: "combat",
+        name: "Kampf-Set",
+        pieces: ["combat_armor", "helmet_combat", "combat_arms", "combat_legs", "boots_combat"],
+        tiers: [
+          { count: 2, label: "2/5", bonus: { DEF: 4, STR: 1, END: 1 }, desc: "+4 DEF, +1 STR, +1 END" },
+          { count: 4, label: "4/5", bonus: { DEF: 8, STR: 2, END: 2, CRIT: 5 }, desc: "+8 DEF, +2 STR, +2 END, +5% Krit" }
+        ]
+      },
+      {
+        id: "synth",
+        name: "Synth-Set",
+        pieces: ["synth_armor", "synth_helmet"],
+        tiers: [
+          { count: 2, label: "2/2", bonus: { DEF: 5, INT: 2, PER: 2, RAD_RESIST: 15 }, desc: "+5 DEF, +2 INT, +2 PER, +15 RAD-Schutz" }
+        ]
+      }
+    ],
+    getActiveSets: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s || !s.equip) return [];
+      const equippedIds = /* @__PURE__ */ new Set();
+      for (const slot of ["body", "head", "arms", "legs", "feet"]) {
+        const item = s.equip[slot];
+        if (item && item.id) equippedIds.add(item.id);
+      }
+      const active = [];
+      for (const setDef of this.SETS) {
+        const count = setDef.pieces.filter((id7) => equippedIds.has(id7)).length;
+        if (count === 0) continue;
+        let bestTier = null;
+        for (const tier of setDef.tiers) {
+          if (count >= tier.count) bestTier = tier;
+        }
+        if (bestTier) {
+          active.push({
+            id: setDef.id,
+            name: setDef.name,
+            count,
+            total: setDef.pieces.length,
+            tier: bestTier,
+            bonus: bestTier.bonus,
+            desc: bestTier.desc
+          });
+        }
+      }
+      return active;
+    },
+    getTotalBonus: function(key6, state) {
+      let sum = 0;
+      for (const entry of this.getActiveSets(state)) {
+        if (entry.bonus && typeof entry.bonus[key6] === "number") sum += entry.bonus[key6];
+      }
+      return sum;
+    }
+  };
   Object.assign(Game, {
     getMaxSlots: function() {
       let base = 10;
       if (this.state.stats) base += this.state.stats.STR || 1;
       const strongBack = this.getPerkLevel("strong_back");
       if (strongBack > 0) base += strongBack * 5;
-      if (this.state.equip && this.state.equip.back) {
+      if (this.state.equip) {
         const pack = this.state.equip.back;
-        let packBonus = 0;
-        if (pack.bonus && pack.bonus.slots) packBonus = pack.bonus.slots;
-        else if (pack.props && pack.props.bonus && pack.props.bonus.slots) packBonus = pack.props.bonus.slots;
-        else if (this.items[pack.id] && this.items[pack.id].bonus && this.items[pack.id].bonus.slots) {
-          packBonus = this.items[pack.id].bonus.slots;
+        if (pack) {
+          let packBonus = 0;
+          if (pack.bonus && pack.bonus.slots) packBonus += pack.bonus.slots;
+          else if (this.items[pack.id] && this.items[pack.id].bonus && this.items[pack.id].bonus.slots) {
+            packBonus += this.items[pack.id].bonus.slots;
+          }
+          if (pack.props && pack.props.bonus && pack.props.bonus.slots) packBonus += pack.props.bonus.slots;
+          base += packBonus;
         }
-        base += packBonus;
+        for (const slot of ["body", "head", "arms", "legs", "feet"]) {
+          const piece = this.state.equip[slot];
+          if (piece && piece.props && piece.props.bonus && piece.props.bonus.slots) {
+            base += piece.props.bonus.slots;
+          }
+        }
+      }
+      if (window.CompanionSystem && typeof window.CompanionSystem.getSlotBonus === "function") {
+        base += window.CompanionSystem.getSlotBonus(this.state);
       }
       return base;
     },
@@ -30268,7 +31871,7 @@
         return;
       }
       let itemToAdd = item._fromInv || item.id;
-      if (item.uid || item.isLegendary) {
+      if (item.uid || item.isLegendary || item.mods || item.props) {
         const { _fromInv, ...rest } = item;
         itemToAdd = rest;
         itemToAdd.count = 1;
@@ -30316,7 +31919,7 @@
         let oldEquip = this.state.equip[slot];
         this.state.inventory.splice(index, 1);
         if (oldEquip) {
-          if (oldEquip.uid || oldEquip.isLegendary) {
+          if (oldEquip.uid || oldEquip.isLegendary || oldEquip.mods || oldEquip.props) {
             const { _fromInv, ...rest } = oldEquip;
             const oldItem = { ...rest, count: 1, isNew: true };
             this.state.inventory.push(oldItem);
@@ -30430,7 +32033,7 @@
           if (oldEquip && oldEquip.id !== "fists" && oldEquip.id !== "vault_suit") {
             if (oldEquip._fromInv) this.state.inventory.push(oldEquip._fromInv);
             else {
-              if (oldEquip.uid) {
+              if (oldEquip.uid || oldEquip.mods || oldEquip.props) {
                 const { _fromInv, ...rest } = oldEquip;
                 this.state.inventory.push({ ...rest, count: 1, isNew: true });
               } else {
@@ -31318,6 +32921,510 @@
       Game.saveGame();
     }
   });
+  window.BountyBoard = {
+    KILL_POOL: [
+      { target: "radRoach", label: "Rad-Kakerlaken", minLvl: 1, count: [3, 5], caps: 55, xp: 45, ammo: { id: "ammo_10mm", qty: 10 } },
+      { target: "moleRat", label: "Maulwurfsratten", minLvl: 1, count: [3, 5], caps: 65, xp: 55, ammo: { id: "ammo_10mm", qty: 10 } },
+      { target: "wildDog", label: "Wilde Hunde", minLvl: 2, count: [3, 4], caps: 80, xp: 70, ammo: { id: "ammo_shell", qty: 8 } },
+      { target: "raider", label: "Raider", minLvl: 2, count: [3, 5], caps: 110, xp: 90, ammo: { id: "ammo_10mm", qty: 15 } },
+      { target: "ghoul", label: "Wilde Ghule", minLvl: 3, count: [3, 5], caps: 120, xp: 100, ammo: { id: "ammo_shell", qty: 10 } },
+      { target: "radScorpion", label: "Rad-Skorpione", minLvl: 4, count: [2, 4], caps: 145, xp: 130, ammo: { id: "ammo_308", qty: 10 } },
+      { target: "mirelurk", label: "Mirelurks", minLvl: 4, count: [2, 4], caps: 150, xp: 135, ammo: { id: "ammo_shell", qty: 12 } },
+      { target: "superMutant", label: "Supermutanten", minLvl: 5, count: [2, 3], caps: 185, xp: 170, ammo: { id: "ammo_308", qty: 12 } },
+      { target: "protectron", label: "Protectrons", minLvl: 5, count: [2, 3], caps: 175, xp: 160, ammo: { id: "ammo_cell", qty: 10 } },
+      { target: "yaoGuai", label: "Yao Guai", minLvl: 6, count: [2, 3], caps: 210, xp: 200, ammo: { id: "ammo_308", qty: 15 } },
+      { target: "deathclaw", label: "Todeskrallen", minLvl: 8, count: [1, 2], caps: 300, xp: 290, ammo: { id: "ammo_cell", qty: 15 } }
+    ],
+    COLLECT_POOL: [
+      { target: "screws", label: "Schrauben", minLvl: 1, count: [4, 7], caps: 70, xp: 50, ammo: { id: "ammo_10mm", qty: 10 } },
+      { target: "duct_tape", label: "Klebeband", minLvl: 1, count: [3, 5], caps: 75, xp: 55, ammo: { id: "ammo_shell", qty: 8 } },
+      { target: "gears", label: "Zahnräder", minLvl: 2, count: [3, 5], caps: 95, xp: 75, ammo: { id: "ammo_10mm", qty: 15 } },
+      { target: "adhesive", label: "Kleber", minLvl: 2, count: [2, 4], caps: 110, xp: 85, ammo: { id: "ammo_308", qty: 10 } },
+      { target: "springs", label: "Federn", minLvl: 3, count: [3, 5], caps: 120, xp: 95, ammo: { id: "ammo_308", qty: 12 } },
+      { target: "circuit", label: "Schaltkreise", minLvl: 4, count: [2, 3], caps: 150, xp: 120, ammo: { id: "ammo_cell", qty: 10 } }
+    ],
+    BOSS_POOL: [
+      { target: "market", label: "Supermarkt-Boss („Klingenzahn“)", minLvl: 2, caps: 180, xp: 160, recipeId: "craft_mod_serrated_blade", modFallback: "mod_serrated_blade" },
+      { target: "cave", label: "Höhlen-Boss („Königin der Tiefe“)", minLvl: 3, caps: 210, xp: 190, recipeId: "craft_mod_weighted_grip", modFallback: "mod_weighted_grip" },
+      { target: "raider", label: "Raider-Boss („Eisenfaust“)", minLvl: 3, caps: 220, xp: 200, recipeId: "craft_mod_heavy_barrel", modFallback: "mod_heavy_barrel" },
+      { target: "military", label: "Bunker-Boss („Wachbot MK-IX“)", minLvl: 4, caps: 260, xp: 240, recipeId: "craft_mod_overcharge_coil", modFallback: "mod_overcharge_coil" },
+      { target: "tower", label: "Funkturm-Boss („Alpha-Todeskralle“)", minLvl: 5, caps: 320, xp: 300, recipeId: "craft_mod_receiver_hardened", modFallback: "mod_receiver_hardened" },
+      { target: "any", label: "Beliebiger Dungeon-Boss (Ebene 3)", minLvl: 1, caps: 190, xp: 175, recipeId: "craft_mod_scope", modFallback: "mod_scope" }
+    ],
+    _pick: function(pool, lvl, seed) {
+      const eligible = pool.filter((e) => (e.minLvl || 1) <= Math.max(1, lvl + 1));
+      const src = eligible.length > 0 ? eligible : [pool[0]];
+      return src[Math.abs(seed) % src.length];
+    },
+    _buildContracts: function(lvl, seq) {
+      const safeLvl = Math.max(1, Number(lvl) || 1);
+      const seed = seq * 131 + safeLvl * 17;
+      const k = this._pick(this.KILL_POOL, safeLvl, seed);
+      const kAmt = k.count[0] + Math.abs(seed) % (k.count[1] - k.count[0] + 1);
+      const c = this._pick(this.COLLECT_POOL, safeLvl, seed + 5);
+      const cAmt = c.count[0] + Math.abs(seed + 3) % (c.count[1] - c.count[0] + 1);
+      const b = this._pick(this.BOSS_POOL, safeLvl, seed + 11);
+      return [
+        {
+          id: `bounty_${seq}_kill`,
+          kind: "kill",
+          target: k.target,
+          title: `JAGD: ${kAmt}× ${k.label}`,
+          desc: `Erlege ${kAmt} ${k.label} im Ödland oder in Dungeons.`,
+          max: kAmt,
+          progress: 0,
+          status: "open",
+          reward: { caps: k.caps, xp: k.xp, itemId: k.ammo.id, itemQty: k.ammo.qty }
+        },
+        {
+          id: `bounty_${seq}_collect`,
+          kind: "collect",
+          target: c.target,
+          title: `LIEFERUNG: ${cAmt}× ${c.label}`,
+          desc: `Bringe ${cAmt}× ${c.label} zurück ans Schwarze Brett in Rusty Springs.`,
+          max: cAmt,
+          progress: 0,
+          status: "open",
+          reward: { caps: c.caps, xp: c.xp, itemId: c.ammo.id, itemQty: c.ammo.qty }
+        },
+        {
+          id: `bounty_${seq}_boss`,
+          kind: "dungeon_boss",
+          target: b.target,
+          title: `KOPFGELD: ${b.label}`,
+          desc: `Bezwinge den Wächter auf Dungeon-Ebene 3.`,
+          max: 1,
+          progress: 0,
+          status: "open",
+          reward: { caps: b.caps, xp: b.xp, recipeId: b.recipeId, modFallback: b.modFallback }
+        }
+      ];
+    },
+    ensureState: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return null;
+      if (!s.bounties || typeof s.bounties !== "object") {
+        s.bounties = { seq: 1, completed: 0, board: this._buildContracts(s.lvl || 1, 1) };
+      }
+      if (!Array.isArray(s.bounties.board) || s.bounties.board.length === 0) {
+        const nextSeq = (Number(s.bounties.seq) || 0) + 1;
+        s.bounties.seq = nextSeq;
+        s.bounties.board = this._buildContracts(s.lvl || 1, nextSeq);
+      }
+      return s.bounties;
+    },
+    getBoard: function(state) {
+      const b = this.ensureState(state);
+      return b ? b.board : [];
+    },
+    getProgress: function(contract, state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!contract || !s) return 0;
+      if (contract.kind === "collect") {
+        const count = (s.inventory || []).filter((i) => i && i.id === contract.target).reduce((sum, i) => sum + (Number(i.count) || 0), 0);
+        return Math.min(contract.max, count);
+      }
+      return Math.min(contract.max, Number(contract.progress) || 0);
+    },
+    isReady: function(contract, state) {
+      if (!contract || contract.status !== "active") return false;
+      return this.getProgress(contract, state) >= contract.max;
+    },
+    countClaimable: function(state) {
+      const board = this.getBoard(state);
+      return board.filter((c) => this.isReady(c, state)).length;
+    },
+    accept: function(bountyId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const b = this.ensureState();
+      if (!b) return false;
+      const c = b.board.find((x) => x.id === bountyId);
+      if (!c || c.status !== "open") return false;
+      c.status = "active";
+      if (typeof UI !== "undefined" && UI.log) UI.log(`Kopfgeld angenommen: ${c.title}`, "text-cyan-400 font-bold");
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    },
+    abandon: function(bountyId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const b = this.ensureState();
+      if (!b) return false;
+      const c = b.board.find((x) => x.id === bountyId);
+      if (!c || c.status !== "active") return false;
+      c.status = "open";
+      c.progress = 0;
+      if (typeof UI !== "undefined" && UI.log) UI.log(`Auftrag zurückgelegt: ${c.title}`, "text-yellow-400");
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    },
+    onKill: function(mobId, enemy) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      const b = this.ensureState();
+      if (!b) return;
+      let changed = false;
+      for (const c of b.board) {
+        if (c.status !== "active") continue;
+        if (c.kind === "kill" && mobId && (c.target === mobId || c.target === "any")) {
+          if (c.progress < c.max) {
+            c.progress += 1;
+            changed = true;
+            if (c.progress >= c.max && typeof UI !== "undefined" && UI.log) {
+              UI.log(`📌 Kopfgeld bereit in Rusty Springs: ${c.title}`, "text-yellow-300 font-bold");
+            }
+          }
+        } else if (c.kind === "dungeon_boss" && enemy && enemy.isBoss) {
+          if (c.target === "any" || c.target === enemy.bossDungeonType) {
+            if (c.progress < c.max) {
+              c.progress = c.max;
+              changed = true;
+              if (typeof UI !== "undefined" && UI.log) {
+                UI.log(`📌 Boss-Kopfgeld bereit in Rusty Springs: ${c.title}`, "text-yellow-300 font-bold");
+              }
+            }
+          }
+        }
+      }
+      if (changed && typeof Game.saveGame === "function") Game.saveGame();
+    },
+    claim: function(bountyId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const s = Game.state;
+      const b = this.ensureState(s);
+      if (!s || !b) return false;
+      const c = b.board.find((x) => x.id === bountyId);
+      if (!this.isReady(c, s)) return false;
+      if (c.kind === "collect") {
+        if (!Game.removeFromInventory(c.target, c.max)) {
+          if (typeof UI !== "undefined" && UI.error) UI.error("Nicht genug Material im Inventar!");
+          return false;
+        }
+      }
+      const r = c.reward || {};
+      if (r.caps) s.caps = (s.caps || 0) + r.caps;
+      if (r.xp && typeof Game.gainExp === "function") Game.gainExp(r.xp);
+      if (r.itemId && r.itemQty) {
+        if (typeof Game.safeGiveItem === "function") Game.safeGiveItem(r.itemId, r.itemQty);
+        else Game.addToInventory(r.itemId, r.itemQty);
+      }
+      if (r.recipeId) {
+        if (!Array.isArray(s.knownRecipes)) s.knownRecipes = [];
+        if (!s.knownRecipes.includes(r.recipeId)) {
+          s.knownRecipes.push(r.recipeId);
+          if (typeof UI !== "undefined" && UI.log) UI.log(`📜 Neuer Mod-Bauplan freigeschaltet!`, "text-cyan-300 font-bold");
+        } else if (r.modFallback) {
+          if (typeof Game.safeGiveItem === "function") Game.safeGiveItem(r.modFallback, 1);
+          else Game.addToInventory(r.modFallback, 1);
+        }
+      }
+      c.status = "claimed";
+      b.completed = (Number(b.completed) || 0) + 1;
+      if (typeof UI !== "undefined" && UI.log) {
+        UI.log(`✔ Kopfgeld eingelöst: ${c.title} (+${r.caps || 0} KK, +${r.xp || 0} XP)`, "text-[#39ff14] font-bold");
+        if (typeof UI.update === "function") UI.update();
+      }
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    },
+    refresh: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const s = Game.state;
+      const b = this.ensureState(s);
+      if (!s || !b) return false;
+      const allDoneOrOpen = b.board.every((c) => c.status === "claimed");
+      const cost = allDoneOrOpen ? 0 : 15;
+      if (cost > 0 && (s.caps || 0) < cost) {
+        if (typeof UI !== "undefined" && UI.error) UI.error(`Neue Aushänge kosten ${cost} KK.`);
+        return false;
+      }
+      if (cost > 0) s.caps -= cost;
+      b.seq = (Number(b.seq) || 1) + 1;
+      b.board = this._buildContracts(s.lvl || 1, b.seq);
+      if (typeof UI !== "undefined" && UI.log) UI.log(cost > 0 ? `Neue Kopfgeld-Aushänge angefordert (-${cost} KK).` : "Frische Kopfgeld-Aushänge ausgehängt!", "text-cyan-300");
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    }
+  };
+  window.WastelandEvents = {
+    EVENTS: [
+      {
+        id: "vault_safe",
+        title: "KLEMMENDER VAULT-TRESOR",
+        subtitle: "VERROSTETER NOTFALLSCHRANK AM STRASSENRAND",
+        text: "Halb im Geröll liegt eine schwere Vault-Tec-Stahlkassette. Das Zahlenschloss ist verschmort, aber die Scharniere wirken morsch.",
+        choices: [
+          {
+            label: "Scharnier aufhebeln",
+            stat: "STR",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                const caps = 35 + Math.floor(Math.random() * 30);
+                s.caps = (s.caps || 0) + caps;
+                Game.safeGiveItem("ammo_10mm", 10);
+                Game.safeGiveItem("screws", 3);
+                Game.gainExp(30);
+                return { title: "AUFGESTEMMT!", text: `Mit roher Kraft reißt du den Deckel ab: +${caps} KK, 10x 10mm-Munition und 3x Schrauben!`, tone: "success" };
+              }
+              s.hp = Math.max(1, (s.hp || 20) - 8);
+              return { title: "ABGERUTSCHT!", text: "Der Deckel rührt sich kaum und du schrammst dir den Arm auf (-8 TP).", tone: "warn" };
+            }
+          },
+          {
+            label: "Schloss vorsichtig abtasten",
+            stat: "PER",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                s.caps = (s.caps || 0) + 45;
+                Game.safeGiveItem("stimpack", 1);
+                Game.gainExp(25);
+                return { title: "SAUBER GEKNACKT", text: "Du ertastest den gelösten Sperrbolzen: +45 KK und ein unversehrtes Stimpack!", tone: "success" };
+              }
+              return { title: "NICHTS ZU MACHEN", text: "Das Schloss ist komplett geschmolzen. Du lässt den Tresor liegen.", tone: "neutral" };
+            }
+          },
+          {
+            label: "Weiterziehen",
+            run: () => ({ title: "WEITERGEZOGEN", text: "Du sparst deine Kräfte und gehst weiter.", tone: "neutral" })
+          }
+        ]
+      },
+      {
+        id: "broken_bot",
+        title: "DEFEKTER KARAWANEN-ROBOTER",
+        subtitle: "FUNKENSPRÜHENDER PROTECTRON",
+        text: "Ein umgestürzter Wachbot piept hilflos im Sand. Seine Wartungsklappe steht offen, doch die Kondensatoren stehen noch unter Spannung.",
+        choices: [
+          {
+            label: "Platine fachgerecht überbrücken",
+            stat: "INT",
+            min: 5,
+            run: (s, ok) => {
+              if (ok) {
+                Game.safeGiveItem("circuit", 2);
+                Game.safeGiveItem("ammo_cell", 10);
+                s.caps = (s.caps || 0) + 30;
+                Game.gainExp(35);
+                return { title: "SYSTEM ENTLADEN", text: "Du legst den Kern sauber still und bergst 2x Schaltkreis, 10x Energiezellen und +30 KK!", tone: "success" };
+              }
+              s.hp = Math.max(1, (s.hp || 20) - 10);
+              return { title: "KURZSCHLUSS!", text: "Ein Lichtbogen trifft deine Handschuhe (-10 TP). Immerhin hast du etwas Schrott.", tone: "warn" };
+            }
+          },
+          {
+            label: "Grob ausschlachten",
+            run: (s) => {
+              Game.safeGiveItem("junk_metal", 3);
+              Game.safeGiveItem("screws", 2);
+              if (Math.random() < 0.35) {
+                s.hp = Math.max(1, (s.hp || 20) - 6);
+                return { title: "RESTSTROM!", text: "3x Schrottmetall & 2x Schrauben geborgen, aber ein Funke verletzt dich (-6 TP).", tone: "warn" };
+              }
+              return { title: "GEPLÜNDERT", text: "Du schraubst 3x Schrottmetall und 2x Schrauben heraus.", tone: "success" };
+            }
+          },
+          {
+            label: "Abstand halten",
+            run: () => ({ title: "SICHERHEIT VOR", text: "Du machst einen Bogen um die zuckenden Kabel.", tone: "neutral" })
+          }
+        ]
+      },
+      {
+        id: "lost_trader",
+        title: "VERIRRTER ÖDLAND-HÄNDLER",
+        subtitle: "ERSCHÖPFTER KUNDENSCHAFTER MIT BRAHMIN",
+        text: "Ein verirrter Händler hat seine Karten im Staub verloren und bietet dir einen Finderlohn, falls du ihm eine sichere Route zurück zeigst.",
+        choices: [
+          {
+            label: "Sichere Route durch die Ruinen verhandeln",
+            stat: "LUC",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                s.caps = (s.caps || 0) + 75;
+                Game.safeGiveItem("stimpack", 1);
+                Game.gainExp(40);
+                return { title: "DANKBARER KAUFMANN", text: "Deine Wegbeschreibung rettet seine Ladung: +75 KK, 1x Stimpack und +40 XP!", tone: "success" };
+              }
+              s.caps = (s.caps || 0) + 20;
+              return { title: "UMWEG", text: "Die Route war holprig, aber er gibt dir trotzdem +20 KK fürs Geleit.", tone: "neutral" };
+            }
+          },
+          {
+            label: "Kartenmaterial gemeinsam auswerten",
+            stat: "INT",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                s.caps = (s.caps || 0) + 60;
+                Game.safeGiveItem("radaway", 1);
+                Game.gainExp(35);
+                return { title: "KLUGE NAVIGATION", text: "Ihr markiert einen alten Highway: +60 KK, 1x RadAway und +35 XP!", tone: "success" };
+              }
+              return { title: "KEIN ERGEBNIS", text: "Die Karte ist zu verwaschen – ihr trennt euch freundlich.", tone: "neutral" };
+            }
+          },
+          {
+            label: "Viel Glück wünschen",
+            run: () => ({ title: "WEITERGEZOGEN", text: "Du winkst dem Händler zu und setzt deinen Weg fort.", tone: "neutral" })
+          }
+        ]
+      },
+      {
+        id: "rad_storm",
+        title: "AUFZIEHENDER STRAHLUNGSSTURM",
+        subtitle: "GRÜNE BLITZE AM HORIZONT",
+        text: "Ein dichter Sturm aus ionisiertem Staub rollt über das Ödland heran. Die Luft riecht metallisch und dein Geigerzähler knattert.",
+        choices: [
+          {
+            label: "Dem Sturm trotzen & Verwehung absuchen",
+            stat: "END",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                Game.addRadiation(3);
+                s.caps = (s.caps || 0) + 40;
+                Game.safeGiveItem("radx", 1);
+                Game.gainExp(30);
+                return { title: "HART IM NEHMEN", text: "Kaum Strahlung (+3 RAD) und du entdeckst im Sturm eine verwehte Tasche: +40 KK & 1x Rad-X!", tone: "success" };
+              }
+              Game.addRadiation(14);
+              return { title: "VERSTRAHLT!", text: "Der Staub brennt in der Lunge (+14 RAD).", tone: "warn" };
+            }
+          },
+          {
+            label: "Schnell in eine Felsspalte sprinten",
+            stat: "AGI",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                Game.gainExp(20);
+                return { title: "RECHTZEITIG IN DECKUNG", text: "Du erreichst die Spalte vor der ersten Böe – 0 RAD!", tone: "success" };
+              }
+              Game.addRadiation(9);
+              return { title: "ZU LANGSAM", text: "Ein Ausläufer erwischt dich noch kurz vor dem Schutz (+9 RAD).", tone: "warn" };
+            }
+          },
+          {
+            label: "Kapuze hochziehen & durchrennen",
+            run: () => {
+              Game.addRadiation(10);
+              return { title: "STURM ÜBERSTANDEN", text: "Du schaffst es durch den Sturm, nimmst aber +10 RAD auf.", tone: "warn" };
+            }
+          }
+        ]
+      },
+      {
+        id: "sniper_nest",
+        title: "VERLASSENES SPÄHERNEST",
+        subtitle: "STOLPERDRAHT IN EINER RUINE",
+        text: "Zwischen zerbrochenen Ziegeln siehst du einen verlassenen Munitionskoffer – gesichert durch einen dünnen Draht an einer Granatfalle.",
+        choices: [
+          {
+            label: "Stolperdraht behutsam entschärfen",
+            stat: "PER",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                Game.safeGiveItem("ammo_308", 10);
+                Game.safeGiveItem("screws", 3);
+                Game.gainExp(35);
+                return { title: "FALLE ENTSCHÄRFT!", text: "Im Koffer liegen 10x .308-Munition und 3x Schrauben!", tone: "success" };
+              }
+              s.hp = Math.max(1, (s.hp || 20) - 12);
+              return { title: "KLICK – BUMM!", text: "Der Draht schnellt zurück! Eine Splitterladung verletzt dich (-12 TP).", tone: "warn" };
+            }
+          },
+          {
+            label: "Falle aus der Deckung auslösen",
+            run: () => {
+              Game.safeGiveItem("junk_metal", 2);
+              return { title: "SICHER AUSGELÖST", text: "Ein Stein löst die Explosion aus – der Koffer ist hinüber, aber 2x Schrottmetall bleiben.", tone: "neutral" };
+            }
+          }
+        ]
+      },
+      {
+        id: "scavenger_chase",
+        title: "FLIEHENDER PLÜNDERER-SPÄHER",
+        subtitle: "RASCHELN IM GESTRÜPP",
+        text: "Ein schwer bepackter Plünderer erschrickt bei deinem Anblick und stürzt mit seiner Beute davon.",
+        choices: [
+          {
+            label: "Hinterhersprinten & stellen",
+            stat: "AGI",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                const caps = 45 + Math.floor(Math.random() * 25);
+                s.caps = (s.caps || 0) + caps;
+                Game.safeGiveItem("adhesive", 2);
+                Game.gainExp(30);
+                return { title: "BEUTE ABGENOMMEN", text: `Du holst ihn ein – er wirft seinen Beutel ab und flieht: +${caps} KK und 2x Kleber!`, tone: "success" };
+              }
+              return { title: "ENTKOMMEN", text: "Der Späher verschwindet zwischen den Trümmern.", tone: "neutral" };
+            }
+          },
+          {
+            label: "Mit drohender Haltung stoppen",
+            stat: "STR",
+            min: 6,
+            run: (s, ok) => {
+              if (ok) {
+                s.caps = (s.caps || 0) + 50;
+                Game.safeGiveItem("ammo_shell", 6);
+                Game.gainExp(25);
+                return { title: "EINGESCHÜCHTERT", text: "Er wirft dir freiwillig +50 KK und 6x Schrotpatronen zu.", tone: "success" };
+              }
+              return { title: "KEINE WIRKUNG", text: "Er lacht nur nervös und rennt noch schneller.", tone: "neutral" };
+            }
+          },
+          {
+            label: "Ziehen lassen",
+            run: () => ({ title: "FRIEDLICHER WEG", text: "Du lässt den Späher laufen und sparst deine Energie.", tone: "neutral" })
+          }
+        ]
+      }
+    ],
+    triggerRandom: function() {
+      if (window.CoopWalkActionGuard?.isBlocked()) return null;
+      const s = typeof Game !== "undefined" ? Game.state : null;
+      if (!s || s.inDialog || s.isGameOver || (s.dungeonLevel || 0) > 0) return null;
+      const idx = Math.floor(Math.random() * this.EVENTS.length);
+      return this.trigger(this.EVENTS[idx].id);
+    },
+    trigger: function(eventId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return null;
+      const s = typeof Game !== "undefined" ? Game.state : null;
+      if (!s) return null;
+      const ev = this.EVENTS.find((e) => e.id === eventId) || this.EVENTS[0];
+      s._eventCooldown = 18;
+      if (typeof UI !== "undefined" && typeof UI.showWastelandEvent === "function") {
+        UI.showWastelandEvent(ev);
+      }
+      return ev;
+    },
+    resolve: function(eventId, choiceIndex) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return null;
+      const s = typeof Game !== "undefined" ? Game.state : null;
+      const ev = this.EVENTS.find((e) => e.id === eventId);
+      if (!s || !ev || !ev.choices || !ev.choices[choiceIndex]) return null;
+      const choice = ev.choices[choiceIndex];
+      let passed = true;
+      if (choice.stat && typeof choice.min === "number") {
+        const val = typeof Game.getStat === "function" ? Game.getStat(choice.stat) : s.stats?.[choice.stat] || 5;
+        passed = val >= choice.min;
+      }
+      const result = choice.run(s, passed) || { title: ev.title, text: "Ereignis beendet.", tone: "neutral" };
+      if (typeof UI !== "undefined" && UI.log) {
+        const cls = result.tone === "success" ? "text-[#39ff14]" : result.tone === "warn" ? "text-red-400" : "text-yellow-300";
+        UI.log(`${ev.title}: ${result.text}`, cls);
+      }
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      if (typeof UI !== "undefined" && UI.update) UI.update();
+      return result;
+    }
+  };
 
   // src/game/game_char_logic.js
   Object.assign(Game, {
@@ -31433,6 +33540,12 @@
       }
       if (dLvl >= 3 && lvl >= 6 && Math.random() < 0.35) pool = [this.monsters.deathclaw];
       else if (lvl >= 8 && Math.random() < 0.12) pool = [this.monsters.deathclaw];
+      const isNight = dLvl === 0 && window.WorldWeather && typeof window.WorldWeather.isNight === "function" ? window.WorldWeather.isNight(this.state) : false;
+      if (isNight) {
+        if (this.monsters.ghoul) pool.push(this.monsters.ghoul);
+        if (lvl >= 4 && this.monsters.nightstalker) pool.push(this.monsters.nightstalker);
+        if (lvl >= 4 && this.monsters.radScorpion) pool.push(this.monsters.radScorpion);
+      }
       pool = pool.filter((m) => m && m.name);
       if (pool.length === 0) pool = [this.monsters.radRoach];
       const template = pool[Math.floor(Math.random() * pool.length)];
@@ -31444,6 +33557,12 @@
       enemy.maxHp = enemy.hp;
       enemy.dmg = Math.floor(enemy.dmg * difficultyMult);
       enemy.loot = Math.floor(enemy.loot * difficultyMult);
+      if (isNight) {
+        enemy.isNocturnal = true;
+        enemy.loot = Math.floor((enemy.loot || 10) * 1.25);
+        if (Array.isArray(enemy.xp)) enemy.xp = [Math.ceil(enemy.xp[0] * 1.25), Math.ceil(enemy.xp[1] * 1.25)];
+        else enemy.xp = Math.ceil((enemy.xp || 5) * 1.25);
+      }
       const fortuneLvl = this.getPerkLevel("fortune_finder");
       if (fortuneLvl > 0) {
         enemy.loot = Math.floor(enemy.loot * (1 + fortuneLvl * 0.1));
@@ -31873,6 +33992,75 @@
       };
     }
   };
+  window.BestiaryMastery = {
+    TIERS: [
+      { min: 5, dmgPct: 5, critPct: 0, label: "JÄGER I" },
+      { min: 15, dmgPct: 10, critPct: 5, label: "JÄGER II" },
+      { min: 30, dmgPct: 15, critPct: 10, label: "MEISTERJÄGER" }
+    ],
+    resolveId: function(enemyOrId) {
+      if (!enemyOrId) return null;
+      if (typeof enemyOrId === "string") return enemyOrId;
+      if (enemyOrId.bossBaseId) return enemyOrId.bossBaseId;
+      if (enemyOrId.id) return enemyOrId.id;
+      const name5 = String(enemyOrId.name || "").replace(/^Legendäre\s+/i, "").replace(/^Legendärer\s+/i, "").trim();
+      if (typeof Game !== "undefined" && Game.monsters) {
+        for (const k of Object.keys(Game.monsters)) {
+          if (Game.monsters[k] && Game.monsters[k].name === name5) return k;
+        }
+      }
+      if (typeof window !== "undefined" && window.DungeonBosses && window.DungeonBosses.configs) {
+        for (const cfg of Object.values(window.DungeonBosses.configs)) {
+          if (cfg && cfg.name === name5) return cfg.baseId;
+        }
+      }
+      return null;
+    },
+    getKills: function(enemyOrId, state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      const id7 = this.resolveId(enemyOrId);
+      if (!s || !id7 || !s.bestiary || typeof s.bestiary !== "object") return 0;
+      const n = Number(s.bestiary[id7] || 0);
+      return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    },
+    getBonus: function(enemyOrId, state) {
+      const id7 = this.resolveId(enemyOrId);
+      const kills = this.getKills(id7, state);
+      let activeTier = null;
+      let nextThreshold = this.TIERS[0].min;
+      for (const t of this.TIERS) {
+        if (kills >= t.min) activeTier = t;
+        else {
+          nextThreshold = t.min;
+          break;
+        }
+      }
+      if (activeTier && kills >= this.TIERS[this.TIERS.length - 1].min) nextThreshold = null;
+      const dmgPct = activeTier ? activeTier.dmgPct : 0;
+      const critPct = activeTier ? activeTier.critPct : 0;
+      return {
+        id: id7,
+        kills,
+        tier: activeTier ? activeTier.label : null,
+        dmgPct,
+        critPct,
+        dmgMult: 1 + dmgPct / 100,
+        critBonus: critPct,
+        nextThreshold
+      };
+    },
+    recordKill: function(enemy, state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      const id7 = this.resolveId(enemy);
+      if (!s || !id7) return { id: null, kills: 0, unlockedTier: null };
+      if (!s.bestiary || typeof s.bestiary !== "object") s.bestiary = {};
+      const prev = Number(s.bestiary[id7] || 0);
+      const next = (Number.isFinite(prev) && prev > 0 ? Math.floor(prev) : 0) + 1;
+      s.bestiary[id7] = next;
+      const unlockedTier = this.TIERS.find((t) => t.min === next) || null;
+      return { id: id7, kills: next, unlockedTier };
+    }
+  };
   window.Combat = {
     enemy: null,
     turn: "player",
@@ -31917,6 +34105,10 @@
       this.ended = false;
       this.selectedPart = Math.min(1, Math.max(0, this.bodyParts.length - 1));
       this.log(`Kampf gestartet gegen: ${this.enemy.name}`, "text-yellow-400 blink-red");
+      const mastery = window.BestiaryMastery ? window.BestiaryMastery.getBonus(this.enemy, Game.state) : null;
+      if (mastery && mastery.tier) {
+        this.log(`🏆 ${mastery.tier}: +${mastery.dmgPct}% DMG${mastery.critPct ? `, +${mastery.critPct}% KRIT` : ""}`, "text-cyan-300 text-xs");
+      }
       UI.switchView("combat").then(() => {
         this.render();
         this.moveSelection(0);
@@ -32045,6 +34237,9 @@
       const wCls = window.VatsSystem ? window.VatsSystem.getWeaponClass(wpn) : { isRanged: true };
       if (!wCls.isRanged) chance += 20;
       if (wpn.props && wpn.props.hitBonus) chance += wpn.props.hitBonus;
+      if (window.CompanionSystem && typeof window.CompanionSystem.getHitBonus === "function") {
+        chance += window.CompanionSystem.getHitBonus(Game.state);
+      }
       if (window.VatsSystem) {
         const pMod = window.VatsSystem.getPartModifiers(wpn, part, this.enemy);
         chance += pMod.hitBonus;
@@ -32103,8 +34298,12 @@
         if (pMod.effectiveArmor > 0) dmg *= 1 - pMod.effectiveArmor;
         if (pMod.dmgMultExtra && pMod.dmgMultExtra !== 1) dmg *= pMod.dmgMultExtra;
         if (pMod.vsRobotMult && pMod.vsRobotMult !== 1) dmg *= pMod.vsRobotMult;
+        const mastery = window.BestiaryMastery ? window.BestiaryMastery.getBonus(this.enemy, Game.state) : null;
+        if (mastery && mastery.dmgMult > 1) dmg *= mastery.dmgMult;
         let isCrit = false;
-        let critChance = (Game.state.critChance || 5) + (wpn.props && wpn.props.critBonus || 0) + (pMod.critBonus || 0);
+        const stealthCrit = this.enemy && this.enemy._vatsDebuffs && this.enemy._vatsDebuffs.stealthCrit ? 25 : 0;
+        let critChance = (Game.state.critChance || 5) + (wpn.props && wpn.props.critBonus || 0) + (pMod.critBonus || 0) + (mastery ? mastery.critBonus : 0) + stealthCrit;
+        if (stealthCrit && this.enemy && this.enemy._vatsDebuffs) this.enemy._vatsDebuffs.stealthCrit = false;
         if (Math.random() * 100 <= critChance) {
           dmg *= 2;
           isCrit = true;
@@ -32176,9 +34375,106 @@
         this.log("Daneben!", "text-gray-500");
         this.triggerFeedback("miss");
       }
+      if (window.CompanionSystem && typeof window.CompanionSystem.performFollowUp === "function" && this.enemy && this.enemy.hp > 0) {
+        window.CompanionSystem.performFollowUp(this.enemy, this);
+        if (this.enemy.hp <= 0) {
+          this.win();
+          return;
+        }
+      }
       this.turn = "enemy";
       this.render();
       setTimeout(() => this.enemyTurn(), 1e3);
+    },
+    useCombatItem: function(itemId) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return;
+      if (this.ended || !this.enemy || this.enemy.hp <= 0 || this.enemy._defeated || this.turn !== "player") return false;
+      if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return false;
+      const itemDef = Game.items && Game.items[itemId];
+      if (!itemDef) return false;
+      const invCount = Game.state.inventory.filter((i) => i && i.id === itemId).reduce((s, i) => s + (Number(i.count) || 0), 0);
+      if (invCount <= 0) {
+        this.log(`${itemDef.name} nicht mehr im Inventar!`, "text-red-400");
+        return false;
+      }
+      if (!this.enemy._vatsDebuffs) {
+        this.enemy._vatsDebuffs = { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] };
+      }
+      const debuffs = this.enemy._vatsDebuffs;
+      if (itemDef.type === "grenade") {
+        if (!Game.removeFromInventory(itemId, 1)) return false;
+        const perBonus = Math.floor((typeof Game.getStat === "function" ? Game.getStat("PER") : 5) * 1.5);
+        let dmg = (itemDef.dmg || 25) + perBonus;
+        const eId = window.VatsSystem ? window.VatsSystem.resolveEnemyId(this.enemy) : null;
+        const isRobot = eId === "protectron" || eId === "sentryBot" || this.enemy.bossDungeonType === "military";
+        if (itemDef.grenadeKind === "frag") {
+          debuffs.bleedDmg = Math.max(debuffs.bleedDmg || 0, 6);
+          debuffs.bleedTurns = Math.max(debuffs.bleedTurns || 0, 2);
+          this.enemy.hp -= dmg;
+          this.log(`💣 SPLITTERGRANATE! -${dmg} panzerbrechender DMG + Blutung!`, "text-yellow-300 font-bold");
+          this.triggerFeedback("crit", dmg);
+        } else if (itemDef.grenadeKind === "emp") {
+          if (isRobot) dmg = Math.floor(dmg * 2.5);
+          this.enemy.hp -= dmg;
+          debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + 30);
+          debuffs.stunnedTurns = Math.max(debuffs.stunnedTurns || 0, 1);
+          this.log(`⚡ EMP-GRANATE! -${dmg} DMG${isRobot ? " (2.5× gegen Roboter!)" : ""} & BETÄUBT!`, "text-cyan-300 font-bold");
+          this.triggerFeedback(isRobot ? "crit" : "hit", dmg);
+        } else if (itemDef.grenadeKind === "flash") {
+          this.enemy.hp -= dmg;
+          debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + 35);
+          debuffs.guaranteedFlee = true;
+          this.log(`💥 BLENDGRANATE! -${dmg} DMG, Feind geblendet (-35% Treffer, sichere Flucht)!`, "text-yellow-200 font-bold");
+          this.triggerFeedback("hit", dmg);
+        }
+        if (this.enemy.hp <= 0) {
+          this.win();
+          return true;
+        }
+        if (window.CompanionSystem && typeof window.CompanionSystem.performFollowUp === "function" && this.enemy.hp > 0) {
+          window.CompanionSystem.performFollowUp(this.enemy, this);
+          if (this.enemy.hp <= 0) {
+            this.win();
+            return true;
+          }
+        }
+      } else if (itemId === "stimpack" || itemId === "super_stimpack") {
+        const effectiveMax = (Game.state.maxHp || 100) - (Game.state.rads || 0);
+        if (Game.state.hp >= effectiveMax) {
+          this.log("TP bereits voll — Stimpack gespart.", "text-yellow-300");
+          return false;
+        }
+        if (!Game.removeFromInventory(itemId, 1)) return false;
+        const medicLvl = typeof Game.getPerkLevel === "function" ? Game.getPerkLevel("medic") : 0;
+        const val = Math.floor((itemDef.val || 40) * (1 + medicLvl * 0.2));
+        Game.state.hp = Math.min(effectiveMax, Game.state.hp + val);
+        this.log(`💉 ${itemDef.name}: +${val} TP im Gefecht!`, "text-[#39ff14] font-bold");
+      } else if (itemId === "radaway") {
+        if ((Game.state.rads || 0) <= 0) {
+          this.log("Keine Strahlung vorhanden.", "text-yellow-300");
+          return false;
+        }
+        if (!Game.removeFromInventory(itemId, 1)) return false;
+        if (typeof Game.addRadiation === "function") Game.addRadiation(-50);
+        this.log("☢️ RadAway injiziert (-50 RAD).", "text-[#39ff14] font-bold");
+      } else if (itemId === "stealth_boy") {
+        if (!Game.removeFromInventory(itemId, 1)) return false;
+        if (typeof Game.applyBuff === "function") Game.applyBuff(itemDef);
+        debuffs.guaranteedFlee = true;
+        debuffs.stealthCrit = true;
+        this.log("👻 STEALTH BOY AKTIV! (+10 AGI, +25% Krit nächster Schuss, sichere Flucht!)", "text-cyan-300 font-bold");
+      } else if (itemId === "jet" || itemId === "buffout" || itemId === "radx") {
+        if (!Game.removeFromInventory(itemId, 1)) return false;
+        if (typeof Game.applyBuff === "function") Game.applyBuff(itemDef);
+        this.log(`💊 ${itemDef.name} eingenommen!`, "text-pink-400 font-bold");
+      } else {
+        return false;
+      }
+      if (typeof UI !== "undefined" && typeof UI.update === "function") UI.update();
+      this.turn = "enemy";
+      this.render();
+      setTimeout(() => this.enemyTurn(), 800);
+      return true;
     },
     enemyTurn: function() {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -32193,6 +34489,14 @@
           this.win();
           return;
         }
+      }
+      if ((debuffs.stunnedTurns || 0) > 0) {
+        debuffs.stunnedTurns -= 1;
+        this.log(`⚡ ${this.enemy.name} ist betäubt und setzt diese Runde aus!`, "text-cyan-300 font-bold");
+        this.turn = "player";
+        if (typeof UI !== "undefined" && UI.update) UI.update();
+        this.render();
+        return;
       }
       const agi = Game.getStat("AGI");
       const enemyHitChance = Math.max(15, 85 - agi * 3 - (debuffs.hitPenalty || 0));
@@ -32306,8 +34610,21 @@
             }
           }
         }
+        if (window.BestiaryMastery && Game.state) {
+          const rec = window.BestiaryMastery.recordKill(this.enemy, Game.state);
+          if (!mobId && rec.id) mobId = rec.id;
+          if (rec.unlockedTier) {
+            const t = rec.unlockedTier;
+            const msg = `🏆 BESTIARIUM ${t.label} (${enemyName}): +${t.dmgPct}% DMG${t.critPct ? `, +${t.critPct}% KRIT` : ""}!`;
+            this.log(msg, "text-cyan-300 font-bold");
+            if (typeof UI !== "undefined" && typeof UI.log === "function") UI.log(msg, "text-cyan-300 font-bold");
+          }
+        }
         if (mobId && typeof Game.updateQuestProgress === "function") {
           Game.updateQuestProgress("kill", mobId, 1);
+        }
+        if (window.BountyBoard && typeof window.BountyBoard.onKill === "function") {
+          window.BountyBoard.onKill(mobId, this.enemy);
         }
         if (this.enemy && this.enemy.isBoss && Game.state) {
           Game.state.dungeonBossDefeated = true;
@@ -32358,7 +34675,8 @@
       if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (this.ended || !this.enemy || this.turn !== "player") return;
       this.repairState();
-      if (Math.random() < 0.5) {
+      const guaranteed = Boolean(this.enemy._vatsDebuffs && this.enemy._vatsDebuffs.guaranteedFlee);
+      if (guaranteed || Math.random() < 0.5) {
         this.ended = true;
         this.turn = "ended";
         this.log("Flucht gelungen!", "text-green-400");
@@ -32734,7 +35052,7 @@
             this.toggleMenu();
           }
         }
-        if (Game.state && !["map", "combat", "city", "hacking", "lockpicking"].includes(Game.state.view) && !Game.state.view.includes("shop") && !Game.state.view.includes("crafting") && !Game.state.view.includes("clinic") && !Game.state.view.includes("vault")) {
+        if (Game.state && !["map", "combat", "city", "hacking", "lockpicking", "defusal", "memory"].includes(Game.state.view) && !Game.state.view.includes("shop") && !Game.state.view.includes("crafting") && !Game.state.view.includes("clinic") && !Game.state.view.includes("vault")) {
           const inUnterfenster = e.target && e.target.closest && e.target.closest(
             "#game-header, #main-nav, .unter-header-fenster, #ui-dialog-overlay, #manual-overlay, #patch-notes-overlay, #nav-eingabe, #bug-report-overlay, #player-list-overlay"
           );
@@ -32744,7 +35062,7 @@
       });
       if (this.els.log && this.els.log.parentElement) {
         this.els.log.parentElement.addEventListener("click", () => {
-          if (Game.state && !["map", "combat", "hacking", "lockpicking"].includes(Game.state.view)) {
+          if (Game.state && !["map", "combat", "hacking", "lockpicking", "defusal", "memory"].includes(Game.state.view)) {
             if (Game.state.view === "city") {
               Game.leaveCity();
               return;
@@ -32829,14 +35147,24 @@
         return;
       }
       if (Game.state.view === "lockpicking") {
-        if (["ArrowLeft", "a"].includes(e.key)) MiniGames.lockpicking.rotatePin(-5);
-        else if (["ArrowRight", "d"].includes(e.key)) MiniGames.lockpicking.rotatePin(5);
-        else if ([" ", "ArrowUp", "w", "Enter"].includes(e.key)) MiniGames.lockpicking.rotateLock();
-        else if (e.key === "Escape") MiniGames.lockpicking.end();
+        if (["ArrowLeft", "a", "A"].includes(e.key)) MiniGames.lockpicking.rotatePin(-5);
+        else if (["ArrowRight", "d", "D"].includes(e.key)) MiniGames.lockpicking.rotatePin(5);
+        else if ([" ", "ArrowUp", "w", "W", "Enter"].includes(e.key)) MiniGames.lockpicking.rotateLock();
+        else if (e.key === "Escape") MiniGames.lockpicking.end(null);
         return;
       }
       if (Game.state.view === "hacking") {
-        if (e.key === "Escape") MiniGames.hacking.end();
+        if (e.key === "Escape") MiniGames.hacking.end(null);
+        return;
+      }
+      if (Game.state.view === "defusal") {
+        if ([" ", "Enter"].includes(e.key)) MiniGames.defusal.cutWire();
+        else if (e.key === "Escape") MiniGames.defusal.end(null);
+        return;
+      }
+      if (Game.state.view === "memory") {
+        if (/^[1-9]$/.test(e.key)) MiniGames.memory.input(Number(e.key) - 1);
+        else if (e.key === "Escape") MiniGames.memory.end(null);
         return;
       }
       const navEingabeEl = typeof document !== "undefined" ? document.getElementById("nav-eingabe") : null;
@@ -34025,9 +36353,11 @@
         if (knownCount === 0) listContent.innerHTML = '<div class="text-green-700 italic mt-10 text-center">Keine bekannten Baupläne.</div>';
       } else if (tab === "mod") {
         const modsInInv = [];
+        const armorModsInInv = [];
         (Game.state.inventory || []).forEach((item, idx) => {
           const def = Game.items && Game.items[item.id];
           if (def && def.type === "weapon_mod" && item.count > 0) modsInInv.push({ idx, item, def });
+          if (def && def.type === "armor_mod" && item.count > 0) armorModsInInv.push({ idx, item, def });
         });
         const weapons = [];
         const eq3 = Game.state.equip && Game.state.equip.weapon;
@@ -34036,8 +36366,25 @@
           const def = Game.items && Game.items[item.id];
           if (def && def.type === "weapon" && item.id !== "fists") weapons.push({ targetType: "inv", targetIndex: idx, item, equipped: false });
         });
+        const armors = [];
+        const armorSlots = ["body", "head", "arms", "legs", "feet", "back"];
+        armorSlots.forEach((slot) => {
+          const a = Game.state.equip && Game.state.equip[slot];
+          if (a && a.id) armors.push({ targetType: "equip", targetIndex: slot, item: a, equipped: true, slot });
+        });
+        (Game.state.inventory || []).forEach((item, idx) => {
+          const def = Game.items && Game.items[item.id];
+          if (def && armorSlots.includes(def.type)) armors.push({ targetType: "inv", targetIndex: idx, item, equipped: false, slot: def.type });
+        });
+        const wSecTitle = document.createElement("div");
+        wSecTitle.className = "text-xs text-yellow-400 font-bold tracking-widest uppercase border-b border-green-900 pb-1";
+        wSecTitle.textContent = "🔫 WAFFEN-MODDING (bis 3 Mods)";
+        listContent.appendChild(wSecTitle);
         if (weapons.length === 0) {
-          listContent.innerHTML = '<div class="text-center text-green-700 mt-10 p-4 border border-green-900 bg-[#020a02]">Keine moddbare Waffe ausgerüstet oder im Rucksack (Fäuste sind nicht moddbar).</div>';
+          const emptyW = document.createElement("div");
+          emptyW.className = "text-center text-green-700 p-3 border border-green-900 bg-[#020a02] text-xs";
+          emptyW.textContent = "Keine moddbare Waffe ausgerüstet oder im Rucksack (Fäuste sind nicht moddbar).";
+          listContent.appendChild(emptyW);
         } else {
           weapons.forEach((entry) => {
             const w = entry.item;
@@ -34060,7 +36407,7 @@
                             </div>`;
             }).join("");
             const compatibleMods = modsInInv.filter((m) => window.WeaponMods && window.WeaponMods.isCompatible(w, m.def));
-            const availHtml = compatibleMods.length === 0 ? '<div class="text-xs text-green-800">Keine passenden Mods im Rucksack (im Tab HERSTELLEN fertigen oder bei Karawanen kaufen).</div>' : compatibleMods.map((m) => {
+            const availHtml = compatibleMods.length === 0 ? '<div class="text-xs text-green-800">Keine passenden Waffen-Mods im Rucksack.</div>' : compatibleMods.map((m) => {
               const hasInSlot = w.mods && w.mods[m.def.modSlot];
               const fullSlots = !hasInSlot && installed.length >= 3;
               const label = hasInSlot ? "ERSETZEN" : "EINBAUEN";
@@ -34093,12 +36440,79 @@
             listContent.appendChild(card);
           });
         }
-        if (modsInInv.length > 0) {
+        const aSecTitle = document.createElement("div");
+        aSecTitle.className = "text-xs text-cyan-300 font-bold tracking-widest uppercase border-b border-green-900 pt-3 pb-1";
+        aSecTitle.textContent = "🛡️ RÜSTUNGS- & RUCKSACK-MODDING (bis 2 Mods)";
+        listContent.appendChild(aSecTitle);
+        if (armors.length === 0) {
+          const emptyA = document.createElement("div");
+          emptyA.className = "text-center text-green-700 p-3 border border-green-900 bg-[#020a02] text-xs";
+          emptyA.textContent = "Keine Rüstung oder Rucksack vorhanden.";
+          listContent.appendChild(emptyA);
+        } else {
+          armors.forEach((entry) => {
+            const a = entry.item;
+            const def = Game.items[a.id] || {};
+            const aName = a.props && a.props.name || a.name || def.name || a.id;
+            const installed = a.mods && typeof a.mods === "object" ? Object.entries(a.mods).filter(([, v]) => !!v) : [];
+            const totalDef = (typeof a.def === "number" ? a.def : def.def || 0) + (a.props && a.props.modDef || 0);
+            const targetArg = entry.targetType === "equip" ? `'${entry.targetIndex}'` : entry.targetIndex;
+            const card = document.createElement("div");
+            card.className = "border-2 border-cyan-800/80 bg-[#020d02] p-3 space-y-2";
+            const installedHtml = installed.length === 0 ? '<div class="text-xs text-green-700 italic">Noch keine Rüstungs-Mods verbaut (0/2)</div>' : installed.map(([slot, mId]) => {
+              const mDef = Game.items[mId] || { name: mId };
+              const slotName = window.ArmorMods && window.ArmorMods.SLOT_LABELS[slot] || slot;
+              return `<div class="flex items-center justify-between gap-2 bg-black/60 border border-cyan-900 px-2 py-1 text-xs">
+                                <div class="min-w-0">
+                                    <div class="text-[#39ff14] font-bold truncate">[${slotName}] ${mDef.name}</div>
+                                    <div class="text-[10px] text-cyan-300/90 truncate">${mDef.desc || ""}</div>
+                                </div>
+                                <button type="button" class="text-red-400 hover:text-red-300 border border-red-800 px-2 py-0.5 shrink-0 font-bold"
+                                    onclick="window.ArmorMods.removeMod('${entry.targetType}', ${targetArg}, '${slot}'); UI.renderCrafting('mod');">AUSBAUEN</button>
+                            </div>`;
+            }).join("");
+            const compatibleAMods = armorModsInInv.filter((m) => window.ArmorMods && window.ArmorMods.isCompatible(a, m.def));
+            const availAHtml = compatibleAMods.length === 0 ? '<div class="text-xs text-green-800">Keine passenden Rüstungs-Mods im Rucksack (Tab HERSTELLEN).</div>' : compatibleAMods.map((m) => {
+              const hasInSlot = a.mods && a.mods[m.def.modSlot];
+              const fullSlots = !hasInSlot && installed.length >= 2;
+              const label = hasInSlot ? "ERSETZEN" : "MONTIEREN";
+              return `<div class="flex items-center justify-between gap-2 bg-[#011401] border border-cyan-700/70 px-2 py-1.5 text-xs">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    ${UI.itemSymbol(m.item.id, "armor_mod", "klein")}
+                                    <div class="min-w-0">
+                                        <div class="text-yellow-300 font-bold truncate">${m.def.name} (x${m.item.count})</div>
+                                        <div class="text-[10px] text-green-400/80 truncate">${m.def.desc}</div>
+                                    </div>
+                                </div>
+                                <button type="button" class="action-button px-2.5 py-1 text-xs font-bold shrink-0" ${fullSlots ? "disabled" : ""}
+                                    onclick="window.ArmorMods.installMod('${entry.targetType}', ${targetArg}, ${m.idx}); UI.renderCrafting('mod');">${label}</button>
+                            </div>`;
+            }).join("");
+            card.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 border-b border-green-900 pb-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                ${UI.itemSymbol(a.id, entry.slot, "mittel")}
+                                <div class="min-w-0">
+                                    <div class="font-bold text-lg text-cyan-300 truncate">${aName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ""}</div>
+                                    <div class="text-xs text-green-400 font-mono">DEF: <span class="text-[#39ff14] font-bold">${totalDef}</span> | MODS: ${installed.length}/2</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="space-y-1">${installedHtml}</div>
+                        <div class="pt-1 border-t border-green-900/60 space-y-1">${availAHtml}</div>
+                    `;
+            listContent.appendChild(card);
+          });
+        }
+        if (modsInInv.length > 0 || armorModsInInv.length > 0) {
           const spareBox = document.createElement("div");
           spareBox.className = "border border-green-900 bg-[#010901] p-3 mt-3 space-y-1.5";
-          spareBox.innerHTML = `<div class="text-xs text-yellow-400 font-bold uppercase tracking-wider">Übrige Mods im Rucksack zerlegen (+2 Schrauben, +1 Feder, +1 Schaltkreis)</div>` + modsInInv.map((m) => `<div class="flex items-center justify-between gap-2 text-xs bg-black/50 border border-green-900/60 px-2 py-1">
+          spareBox.innerHTML = `<div class="text-xs text-yellow-400 font-bold uppercase tracking-wider">Übrige Mods im Rucksack zerlegen</div>` + modsInInv.map((m) => `<div class="flex items-center justify-between gap-2 text-xs bg-black/50 border border-green-900/60 px-2 py-1">
                         <span class="text-green-300 truncate">${m.def.name} (x${m.item.count})</span>
                         <button type="button" class="text-yellow-400 border border-yellow-700 px-2 py-0.5 shrink-0 font-bold" onclick="window.WeaponMods.scrapMod(${m.idx}); UI.renderCrafting('mod');">ZERLEGEN</button>
+                    </div>`).join("") + armorModsInInv.map((m) => `<div class="flex items-center justify-between gap-2 text-xs bg-black/50 border border-cyan-900/60 px-2 py-1">
+                        <span class="text-cyan-300 truncate">${m.def.name} (x${m.item.count})</span>
+                        <button type="button" class="text-yellow-400 border border-yellow-700 px-2 py-0.5 shrink-0 font-bold" onclick="window.ArmorMods.scrapMod(${m.idx}); UI.renderCrafting('mod');">ZERLEGEN</button>
                     </div>`).join("");
           listContent.appendChild(spareBox);
         }
@@ -34232,6 +36646,34 @@
           if (UI.renderCrafting) UI.renderCrafting();
         }
       }));
+      if (window.BountyBoard) {
+        const readyCount = window.BountyBoard.countClaimable(Game.state);
+        const activeCount = window.BountyBoard.getBoard(Game.state).filter((c) => c.status === "active").length;
+        const subText = readyCount > 0 ? `★ ${readyCount} BELOHNUNG${readyCount > 1 ? "EN" : ""} ABHOLBEREIT!` : activeCount > 0 ? `${activeCount} aktive Aufträge · 3 Aushänge` : "3 wechselnde Kopfgeld-Aufträge";
+        grid.appendChild(createCard({
+          type: "bounty",
+          icon: "📌",
+          label: "SCHWARZES BRETT",
+          sub: subText,
+          onClick: () => {
+            if (UI.renderBountyBoard) UI.renderBountyBoard();
+          }
+        }));
+      }
+      if (window.CompanionSystem) {
+        const activeComp = window.CompanionSystem.getActive(Game.state);
+        const unlockedCount = window.CompanionSystem.getUnlocked(Game.state).length;
+        const compSub = activeComp ? `${activeComp.icon} Aktiv: ${activeComp.name}` : unlockedCount > 0 ? `${unlockedCount} Gefährte(n) bereit` : "Ödland-Begleiter rekrutieren";
+        grid.appendChild(createCard({
+          type: "companion",
+          icon: "🐕",
+          label: "BEGLEITER-TREFF",
+          sub: compSub,
+          onClick: () => {
+            if (UI.renderCompanions) UI.renderCompanions();
+          }
+        }));
+      }
       wrapper.appendChild(grid);
       const footerBtn = document.createElement("button");
       footerBtn.type = "button";
@@ -34239,6 +36681,210 @@
       footerBtn.textContent = "ZURÜCK";
       footerBtn.onclick = () => Game.leaveCity();
       wrapper.appendChild(footerBtn);
+      view.appendChild(wrapper);
+    },
+    // ==========================================
+    // === BEGLEITER-TREFF (Gefährten-Menü) ===
+    // ==========================================
+    renderCompanions: function() {
+      const view = document.getElementById("view-container");
+      if (!view || !window.CompanionSystem || !Game.state) return;
+      Game.state.view = "companions";
+      view.innerHTML = "";
+      const cState = window.CompanionSystem.ensureState(Game.state);
+      const activeId = cState ? cState.active : null;
+      const wrapper = document.createElement("div");
+      wrapper.className = "pip-window relative";
+      wrapper.innerHTML = `
+            <div class="pip-header flex items-center justify-between gap-3">
+                <div>
+                    <h2 class="pip-title leading-none">🐕 BEGLEITER-TREFF</h2>
+                    <div class="text-xs text-green-500 tracking-widest uppercase mt-1">TREUE GEFÄHRTEN FÜR KAMPF, SPÄHUNG & TRAGELAST</div>
+                </div>
+            </div>
+        `;
+      const list = document.createElement("div");
+      list.id = "companion-list";
+      list.className = "flex-1 overflow-y-auto overflow-x-hidden custom-scroll space-y-2.5 pr-1 min-h-0";
+      Object.values(window.CompanionSystem.ROSTER).forEach((comp) => {
+        const isUnlocked = cState && cState.unlocked.includes(comp.id);
+        const isActive = activeId === comp.id;
+        const qDef = (Game.questDefs || []).find((q) => q.id === comp.questId);
+        const card = document.createElement("div");
+        card.className = `border-2 p-3 flex flex-col gap-2 ${isActive ? "border-cyan-400 bg-cyan-950/20" : isUnlocked ? "border-green-600 bg-[#020d02]" : "border-green-900/60 bg-[#010601] opacity-70"}`;
+        card.innerHTML = `
+                <div class="flex justify-between items-start gap-2">
+                    <div>
+                        <div class="font-bold text-lg font-vt323 ${isActive ? "text-cyan-300" : "text-[#39ff14]"}">${comp.icon} ${comp.name}</div>
+                        <div class="text-[11px] text-yellow-300 font-mono">${comp.role}</div>
+                    </div>
+                    <span class="text-[10px] font-mono px-2 py-0.5 border ${isActive ? "border-cyan-400 text-cyan-300" : isUnlocked ? "border-green-600 text-green-300" : "border-green-900 text-green-600"}">
+                        ${isActive ? "AKTIV" : isUnlocked ? "BEREIT" : "GESPERRT"}
+                    </span>
+                </div>
+                <div class="text-xs text-green-300/90">${comp.desc}</div>
+                <div class="flex justify-between items-center pt-1 border-t border-green-900/50 gap-2">
+                    <div class="text-[11px] text-green-500 font-mono">
+                        ${isUnlocked ? "Freigeschaltet" : `Quest: ${qDef ? qDef.title : comp.questId}`}
+                    </div>
+                    <div data-comp-btn="${comp.id}"></div>
+                </div>
+            `;
+        const btnBox = card.querySelector(`[data-comp-btn="${comp.id}"]`);
+        if (isUnlocked) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `action-button text-xs px-3 py-1 font-bold ${isActive ? "border-yellow-500 text-yellow-300" : ""}`;
+          btn.textContent = isActive ? "PAUSIEREN" : "MITNEHMEN";
+          btn.onclick = () => {
+            window.CompanionSystem.setActive(isActive ? null : comp.id);
+            UI.renderCompanions();
+          };
+          btnBox.appendChild(btn);
+        }
+        list.appendChild(card);
+      });
+      wrapper.appendChild(list);
+      const footerBtn = document.createElement("button");
+      footerBtn.type = "button";
+      footerBtn.className = "action-button w-full mt-3 shrink-0";
+      footerBtn.textContent = "ZURÜCK";
+      footerBtn.onclick = () => UI.renderCity();
+      wrapper.appendChild(footerBtn);
+      view.appendChild(wrapper);
+    },
+    // ==========================================
+    // === SCHWARZES BRETT (Kopfgeld-Aufträge) ===
+    // ==========================================
+    renderBountyBoard: function() {
+      const view = document.getElementById("view-container");
+      if (!view || !window.BountyBoard || !Game.state) return;
+      Game.state.view = "bounties";
+      view.innerHTML = "";
+      const board = window.BountyBoard.getBoard(Game.state);
+      const allClaimed = board.every((c) => c.status === "claimed");
+      const refreshCost = allClaimed ? 0 : 15;
+      const completedTotal = Number(Game.state.bounties?.completed || 0);
+      const wrapper = document.createElement("div");
+      wrapper.className = "pip-window relative";
+      wrapper.innerHTML = `
+            <div class="pip-header flex items-center justify-between gap-3">
+                <div>
+                    <h2 class="pip-title leading-none">📌 SCHWARZES BRETT</h2>
+                    <div class="text-xs text-green-500 tracking-widest uppercase mt-1">RUSTY SPRINGS KOPFGELDER · ERLEDIGT: ${completedTotal}</div>
+                </div>
+                <div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0">
+                    <span class="text-[10px] text-green-500 font-bold tracking-widest">VERMÖGEN</span>
+                    <span class="text-xl text-yellow-400 font-bold font-vt323 leading-none">${Game.state.caps} KK</span>
+                </div>
+            </div>
+        `;
+      const list = document.createElement("div");
+      list.id = "bounty-board-list";
+      list.className = "flex-1 overflow-y-auto overflow-x-hidden custom-scroll space-y-2.5 pr-1 min-h-0";
+      board.forEach((c) => {
+        const prog = window.BountyBoard.getProgress(c, Game.state);
+        const ready = window.BountyBoard.isReady(c, Game.state);
+        const claimed = c.status === "claimed";
+        const active = c.status === "active";
+        const pct = Math.min(100, Math.floor(prog / Math.max(1, c.max) * 100));
+        const r = c.reward || {};
+        const rewardParts = [];
+        if (r.caps) rewardParts.push(`${r.caps} KK`);
+        if (r.xp) rewardParts.push(`${r.xp} XP`);
+        if (r.itemId && r.itemQty) {
+          const iName = Game.items && Game.items[r.itemId]?.name || r.itemId;
+          rewardParts.push(`${r.itemQty}× ${iName}`);
+        }
+        if (r.recipeId) {
+          const known = Array.isArray(Game.state.knownRecipes) && Game.state.knownRecipes.includes(r.recipeId);
+          const modName = Game.items && r.modFallback && Game.items[r.modFallback]?.name || "Mod-Bauplan";
+          rewardParts.push(known ? `1× ${modName}` : `Bauplan: ${modName}`);
+        }
+        const borderCls = claimed ? "border-green-900/50 bg-[#010601] opacity-55" : ready ? "border-yellow-400 bg-yellow-950/20" : active ? "border-cyan-600 bg-[#020d02]" : "border-green-700 bg-[#020d02]";
+        const card = document.createElement("div");
+        card.className = `border-2 ${borderCls} p-3 flex flex-col gap-2`;
+        card.innerHTML = `
+                <div class="flex justify-between items-start gap-2">
+                    <div class="min-w-0">
+                        <div class="font-bold text-lg font-vt323 tracking-wider ${claimed ? "text-green-600 line-through" : ready ? "text-yellow-300" : "text-[#39ff14]"}">${c.title}</div>
+                        <div class="text-xs text-green-300/85 mt-0.5">${c.desc}</div>
+                    </div>
+                    <span class="text-[10px] font-mono px-2 py-0.5 border shrink-0 ${claimed ? "border-green-800 text-green-500" : ready ? "border-yellow-400 text-yellow-300" : active ? "border-cyan-500 text-cyan-300" : "border-green-700 text-green-400"}">
+                        ${claimed ? "ERLEDIGT" : ready ? "ABHOLBEREIT" : active ? "AKTIV" : "OFFEN"}
+                    </span>
+                </div>
+                ${active ? `
+                    <div class="w-full bg-black border border-green-900 h-2.5 overflow-hidden">
+                        <div class="${ready ? "bg-yellow-400" : "bg-[#39ff14]"} h-full transition-all" style="width:${pct}%"></div>
+                    </div>
+                    <div class="flex justify-between text-[11px] font-mono text-yellow-200">
+                        <span>FORTSCHRITT: ${prog} / ${c.max}</span>
+                        <span>${pct}%</span>
+                    </div>
+                ` : ""}
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-green-900/60">
+                    <div class="text-xs font-mono text-yellow-300">BELOHNUNG: ${rewardParts.join(" · ")}</div>
+                    <div class="flex gap-2" data-bounty-actions="${c.id}"></div>
+                </div>
+            `;
+        const actBox = card.querySelector(`[data-bounty-actions="${c.id}"]`);
+        if (!claimed) {
+          if (!active) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "action-button text-xs px-3 py-1 font-bold";
+            btn.textContent = "ANNEHMEN";
+            btn.onclick = () => {
+              window.BountyBoard.accept(c.id);
+              UI.renderBountyBoard();
+            };
+            actBox.appendChild(btn);
+          } else {
+            if (ready) {
+              const claimBtn = document.createElement("button");
+              claimBtn.type = "button";
+              claimBtn.className = "action-button text-xs px-3 py-1 font-bold border-yellow-400 text-yellow-300";
+              claimBtn.textContent = "BELOHNUNG ABHOLEN";
+              claimBtn.onclick = () => {
+                window.BountyBoard.claim(c.id);
+                UI.renderBountyBoard();
+              };
+              actBox.appendChild(claimBtn);
+            }
+            const dropBtn = document.createElement("button");
+            dropBtn.type = "button";
+            dropBtn.className = "action-button text-xs px-2 py-1 border-red-700 text-red-400";
+            dropBtn.textContent = "AUFGEBEN";
+            dropBtn.onclick = () => {
+              window.BountyBoard.abandon(c.id);
+              UI.renderBountyBoard();
+            };
+            actBox.appendChild(dropBtn);
+          }
+        }
+        list.appendChild(card);
+      });
+      wrapper.appendChild(list);
+      const footer = document.createElement("div");
+      footer.className = "grid grid-cols-2 gap-2 mt-3 shrink-0";
+      const refBtn = document.createElement("button");
+      refBtn.type = "button";
+      refBtn.className = "action-button text-sm border-cyan-600 text-cyan-300";
+      refBtn.textContent = refreshCost === 0 ? "NEUE AUSHÄNGE (GRATIS)" : `NEUE AUSHÄNGE (${refreshCost} KK)`;
+      refBtn.disabled = refreshCost > 0 && Game.state.caps < refreshCost;
+      refBtn.onclick = () => {
+        window.BountyBoard.refresh();
+        UI.renderBountyBoard();
+      };
+      footer.appendChild(refBtn);
+      const backBtn = document.createElement("button");
+      backBtn.type = "button";
+      backBtn.className = "action-button text-sm";
+      backBtn.textContent = "ZURÜCK";
+      backBtn.onclick = () => UI.renderCity();
+      footer.appendChild(backBtn);
+      wrapper.appendChild(footer);
       view.appendChild(wrapper);
     },
     // ==========================================
@@ -34600,8 +37246,8 @@
         if (entries.length === 0) {
           html = '<div class="text-gray-400 text-center mt-10">Keine Bestiarium-Daten verfügbar.</div>';
         } else {
-          const killsMap = Game.state && (Game.state.kills || Game.state.bestiary) || {};
-          const renderVatsBlock = (enemyId, enemyName, taktikText, dropsArr) => {
+          const killsMap = Game.state && Game.state.bestiary && typeof Game.state.bestiary === "object" ? Game.state.bestiary : {};
+          const renderVatsBlock = (enemyId, enemyName, taktikText, dropsArr, killsCount = 0) => {
             const parts2 = typeof window !== "undefined" && window.VatsSystem && typeof window.VatsSystem.getBodyParts === "function" ? window.VatsSystem.getBodyParts({ id: enemyId, name: enemyName }) : [];
             const partsHtml = parts2.map((p) => {
               const armorPct = Math.round((p.armor || 0) * 100);
@@ -34626,7 +37272,9 @@
               const item = Game.items && Game.items[d.id];
               const name5 = item ? item.name : d.id;
               const icon = typeof UI.itemSymbol === "function" ? UI.itemSymbol(d.id, item ? item.type : null, "klein") : "";
-              return `<span class="inline-flex items-center gap-1 border border-green-900/80 bg-black/70 px-1.5 py-0.5 text-[11px] text-green-200">${icon}<span>${name5}</span><span class="text-yellow-400 font-mono">${Math.round((d.c || 0) * 100)}%</span></span>`;
+              const pctText = killsCount > 0 ? `${Math.round((d.c || 0) * 100)}%` : "??%";
+              const pctCls = killsCount > 0 ? "text-yellow-400" : "text-gray-400";
+              return `<span class="inline-flex items-center gap-1 border border-green-900/80 bg-black/70 px-1.5 py-0.5 text-[11px] text-green-200">${icon}<span>${name5}</span><span class="${pctCls} font-mono">${pctText}</span></span>`;
             }).join(" ") : '<span class="text-xs text-gray-400">Keine Gegenstands-Drops</span>';
             return `
                         <details class="bestiary-details border-t border-green-900/70 pt-2 mt-1">
@@ -34638,7 +37286,10 @@
                                 ${taktikText ? `<div class="text-xs text-green-100 bg-green-950/30 border-l-2 border-yellow-500 pl-2 py-1"><span class="text-yellow-400 font-bold">TAKTIK:</span> ${taktikText}</div>` : ""}
                                 ${parts2.length > 0 ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${partsHtml}</div>` : ""}
                                 <div class="pt-1">
-                                    <div class="text-[10px] font-mono text-green-400 mb-1 uppercase">Bekannte Beute:</div>
+                                    <div class="text-[10px] font-mono text-green-400 mb-1 uppercase flex items-center justify-between gap-2">
+                                        <span>Bekannte Beute:</span>
+                                        ${killsCount === 0 ? '<span class="text-gray-400">Nebel des Krieges: 1. Kill enthüllt %</span>' : ""}
+                                    </div>
                                     <div class="flex flex-wrap gap-1.5">${dropsHtml}</div>
                                 </div>
                             </div>
@@ -34671,6 +37322,8 @@
             const cardBorder = tier === "low" ? "border-green-800 hover:border-green-500" : tier === "mid" ? "border-yellow-800/80 hover:border-yellow-500" : "border-red-800/80 hover:border-red-500";
             const xpText = Array.isArray(m.xp) ? `${m.xp[0]}–${m.xp[1]}` : m.xp;
             const kills = Number(killsMap[id7] || 0);
+            const mastery = typeof window !== "undefined" && window.BestiaryMastery ? window.BestiaryMastery.getBonus(id7, Game.state) : { kills, tier: null, dmgPct: 0, critPct: 0, nextThreshold: 5 };
+            const masteryBadge = mastery.tier ? `<span class="text-[10px] font-mono border border-cyan-500 bg-cyan-950/40 text-cyan-300 px-1.5 py-0.5">🏆 ${mastery.tier}: +${mastery.dmgPct}% DMG${mastery.critPct ? ` / +${mastery.critPct}% KRIT` : ""}</span>` : mastery.nextThreshold ? `<span class="text-[10px] font-mono text-gray-400">Bonus ab ${mastery.nextThreshold} Kills</span>` : "";
             const parts2 = typeof window !== "undefined" && window.VatsSystem && typeof window.VatsSystem.getBodyParts === "function" ? window.VatsSystem.getBodyParts({ id: id7, name: m.name }) : [];
             const dropNames = (m.drops || []).map((d) => Game.items && Game.items[d.id] ? Game.items[d.id].name : d.id).join(" ");
             const searchIndex = `${m.name} ${id7} ${meta.habitat} ${meta.taktik} ${parts2.map((p) => p.name + " " + (p.tag || "")).join(" ")} ${dropNames}`.toLowerCase();
@@ -34693,7 +37346,10 @@
                                     </div>
                                     <div class="text-[11px] font-mono text-cyan-300/90 mt-1 flex flex-wrap items-center justify-between gap-2">
                                         <span>📍 ${meta.habitat}</span>
-                                        ${kills > 0 ? `<span class="text-green-400">✔ ERLEGT: ${kills}</span>` : ""}
+                                        <span class="flex items-center gap-1.5 flex-wrap">
+                                            ${kills > 0 ? `<span class="text-green-400">✔ ERLEGT: ${kills}</span>` : '<span class="text-gray-500">ERLEGT: 0</span>'}
+                                            ${masteryBadge}
+                                        </span>
                                     </div>
                                     <div class="grid grid-cols-4 gap-1.5 text-xs font-mono text-center bg-green-950/35 border border-green-900/50 p-1.5 mt-2">
                                         <div class="flex flex-col"><span class="text-[10px] text-gray-400">HP</span><span class="text-[#39ff14] font-bold">${m.hp}</span></div>
@@ -34703,7 +37359,7 @@
                                     </div>
                                 </div>
                             </div>
-                            ${renderVatsBlock(id7, m.name, meta.taktik, m.drops)}
+                            ${renderVatsBlock(id7, m.name, meta.taktik, m.drops, kills)}
                         </article>`;
           });
           if (bossConfigs.length > 0) {
@@ -34723,6 +37379,7 @@
               ];
               const dLabel = dungeonNamen[dType] || dType.toUpperCase();
               const bossSearch = `${cfg.name} ${base.name || cfg.baseId} ${dLabel} boss endboss ${cfg.dropMod}`.toLowerCase();
+              const baseKills = Number(killsMap[cfg.baseId] || 0);
               html += `
                             <article data-monster-card="true" data-boss-card="true" data-tier="boss" data-search="${bossSearch.replace(/"/g, "&quot;")}" class="border border-red-600 bg-red-950/15 p-3 mb-2.5 flex flex-col gap-2">
                                 <div class="flex gap-3 items-start">
@@ -34745,7 +37402,7 @@
                                         </div>
                                     </div>
                                 </div>
-                                ${renderVatsBlock(cfg.baseId, cfg.name, `Bewacht die Tresor-Truhe im ${dLabel}. Erst nach dem Sieg öffnet sich die Truhe!`, bossDrops)}
+                                ${renderVatsBlock(cfg.baseId, cfg.name, `Bewacht die Tresor-Truhe im ${dLabel}. Erst nach dem Sieg öffnet sich die Truhe!`, bossDrops, Math.max(1, baseKills))}
                             </article>`;
             });
           }
@@ -36073,6 +38730,16 @@
         Game.state.view = name5;
         return;
       }
+      if (name5 === "defusal") {
+        this.renderDefusal();
+        Game.state.view = name5;
+        return;
+      }
+      if (name5 === "memory") {
+        this.renderMemory();
+        Game.state.view = name5;
+        return;
+      }
       const path = `templates/${name5}.html?v=${ver}`;
       try {
         const res = await fetch(path);
@@ -36448,6 +39115,31 @@
                     <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">KRIT</span><span class="text-[#39ff14] font-bold">${p.critChance || 5}%</span></div>
                     <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">LOAD</span><span class="text-[#39ff14] font-bold">${p.inventory?.length || 0}/${typeof Game.getMaxSlots === "function" ? Game.getMaxSlots() : 20}</span></div>
                 </div>
+                ${(() => {
+        const sets = window.ArmorSets && typeof window.ArmorSets.getActiveSets === "function" ? window.ArmorSets.getActiveSets(p) : [];
+        const comp = window.CompanionSystem && typeof window.CompanionSystem.getActive === "function" ? window.CompanionSystem.getActive(p) : null;
+        const weather = window.WorldWeather && typeof window.WorldWeather.getStatus === "function" ? window.WorldWeather.getStatus(p) : null;
+        const blocks = [];
+        if (sets.length > 0) {
+          blocks.push(`<div class="w-full bg-[#001100]/70 border border-cyan-700/80 p-2.5 text-xs space-y-1">
+                            <div class="text-cyan-300 font-bold tracking-widest uppercase">★ RÜSTUNGS-SET-BONI</div>
+                            ${sets.map((s) => `<div class="flex justify-between gap-2"><span class="text-yellow-300 font-bold">${s.name} (${s.count}/${s.total})</span><span class="text-[#39ff14] font-mono">${s.desc}</span></div>`).join("")}
+                        </div>`);
+        }
+        if (comp || window.CompanionSystem && window.CompanionSystem.getUnlocked(p).length > 0) {
+          blocks.push(`<div class="w-full bg-[#001100]/70 border border-green-800 p-2.5 text-xs flex justify-between items-center gap-2">
+                            <div><span class="text-green-600 uppercase tracking-wider">BEGLEITER: </span><span class="text-cyan-300 font-bold">${comp ? `${comp.icon} ${comp.name}` : "Keiner aktiv"}</span></div>
+                            <span class="text-[11px] text-green-400 font-mono">${comp ? `+${comp.slotsBonus} Slots` : "Rusty Springs → Funk"}</span>
+                        </div>`);
+        }
+        if (weather) {
+          blocks.push(`<div class="w-full bg-[#001100]/70 border border-green-900 p-2 text-xs flex justify-between items-center">
+                            <span class="text-green-600 uppercase tracking-wider">UMGEBUNG: <span class="text-[#39ff14] font-bold">${weather.isNight ? "🌙 NACHT" : "☀️ TAG"} (${weather.timeText})</span></span>
+                            <span class="${weather.color} font-bold">${weather.icon} ${weather.label}</span>
+                        </div>`);
+        }
+        return blocks.join("");
+      })()}
             </div>
         `;
     },
@@ -36829,7 +39521,11 @@
         const wName = wpn.props && wpn.props.name || wpn.name || wpn.id;
         const badges = window.VatsSystem && window.VatsSystem.getWeaponBadges(wpn) || [];
         const synBadge = wpn.props && wpn.props.modSynergy ? `<span class="text-[10px] border border-cyan-500/70 text-cyan-300 bg-cyan-950/30 px-1.5 py-0.5 font-mono">★ ${wpn.props.modSynergy}</span>` : "";
-        modsBar.innerHTML = `<span class="text-[10px] border border-green-700 bg-black/80 text-[#39ff14] px-1.5 py-0.5 font-bold truncate max-w-[160px]">${wName}</span>` + badges.map((b) => `<span title="${b.desc || ""}" class="text-[10px] border ${b.desc ? "border-yellow-500/70 text-yellow-300 bg-yellow-950/30" : "border-green-800 text-green-400 bg-black/70"} px-1.5 py-0.5 font-mono">${b.badge}</span>`).join("") + synBadge;
+        const mastery = window.BestiaryMastery && enemy ? window.BestiaryMastery.getBonus(enemy, Game.state) : null;
+        const masteryBadge = mastery && mastery.tier ? `<span class="text-[10px] border border-cyan-500/70 text-cyan-300 bg-cyan-950/40 px-1.5 py-0.5 font-mono">🏆 ${mastery.tier} (+${mastery.dmgPct}% DMG)</span>` : "";
+        const comp = window.CompanionSystem && typeof window.CompanionSystem.getActive === "function" ? window.CompanionSystem.getActive(Game.state) : null;
+        const compBadge = comp ? `<span class="text-[10px] border border-green-600 text-green-300 bg-black/80 px-1.5 py-0.5 font-mono">${comp.icon} ${comp.name.split(" ")[0]}</span>` : "";
+        modsBar.innerHTML = `<span class="text-[10px] border border-green-700 bg-black/80 text-[#39ff14] px-1.5 py-0.5 font-bold truncate max-w-[160px]">${wName}</span>` + badges.map((b) => `<span title="${b.desc || ""}" class="text-[10px] border ${b.desc ? "border-yellow-500/70 text-yellow-300 bg-yellow-950/30" : "border-green-800 text-green-400 bg-black/70"} px-1.5 py-0.5 font-mono">${b.badge}</span>`).join("") + synBadge + masteryBadge + compBadge;
       }
       const debuffsBar = document.getElementById("vats-debuffs-bar");
       if (debuffsBar && enemy) {
@@ -36838,7 +39534,32 @@
         if (d.hitPenalty > 0) tags.push(`<span class="text-[10px] border border-yellow-600 bg-black/80 text-yellow-300 px-1.5 py-0.5">👁️ FEIND-TREFFER -${d.hitPenalty}%</span>`);
         if (d.dmgMult && d.dmgMult < 1) tags.push(`<span class="text-[10px] border border-yellow-600 bg-black/80 text-yellow-300 px-1.5 py-0.5">💥 FEIND-DMG ${Math.round(d.dmgMult * 100)}%</span>`);
         if (d.bleedTurns > 0) tags.push(`<span class="text-[10px] border border-red-600 bg-red-950/40 text-red-300 px-1.5 py-0.5">🩸 BLUTET (-${d.bleedDmg} TP ×${d.bleedTurns})</span>`);
+        if ((d.stunnedTurns || 0) > 0) tags.push(`<span class="text-[10px] border border-cyan-500 bg-cyan-950/40 text-cyan-300 px-1.5 py-0.5">⚡ BETÄUBT</span>`);
+        if (d.guaranteedFlee) tags.push(`<span class="text-[10px] border border-green-500 bg-black/80 text-[#39ff14] px-1.5 py-0.5">💨 FLUCHT 100%</span>`);
+        if (d.stealthCrit) tags.push(`<span class="text-[10px] border border-cyan-400 bg-black/80 text-cyan-300 px-1.5 py-0.5">👻 +25% KRIT</span>`);
         debuffsBar.innerHTML = tags.join("");
+      }
+      const tacBar = document.getElementById("vats-tactical-bar");
+      if (tacBar && Game && Game.state && Array.isArray(Game.state.inventory)) {
+        const tacticalIds = [
+          { id: "frag_grenade", icon: "💣", label: "SPLITTER", cls: "border-yellow-500 text-yellow-300" },
+          { id: "emp_grenade", icon: "⚡", label: "EMP", cls: "border-cyan-500 text-cyan-300" },
+          { id: "flash_grenade", icon: "💥", label: "BLITZ", cls: "border-yellow-400 text-yellow-200" },
+          { id: "stimpack", icon: "💉", label: "STIM", cls: "border-green-500 text-[#39ff14]" },
+          { id: "super_stimpack", icon: "💉", label: "S-STIM", cls: "border-green-400 text-[#39ff14]" },
+          { id: "radaway", icon: "☢️", label: "RAD-AW", cls: "border-green-600 text-green-300" },
+          { id: "stealth_boy", icon: "👻", label: "STEALTH", cls: "border-cyan-500 text-cyan-300" },
+          { id: "jet", icon: "💊", label: "JET", cls: "border-pink-500 text-pink-300" },
+          { id: "buffout", icon: "💪", label: "BUFF", cls: "border-pink-500 text-pink-300" }
+        ];
+        const disabled = typeof Combat !== "undefined" && (Combat.ended || Combat.turn !== "player") ? "disabled" : "";
+        const btns = [];
+        for (const t of tacticalIds) {
+          const count = Game.state.inventory.filter((i) => i && i.id === t.id).reduce((s, i) => s + (Number(i.count) || 0), 0);
+          if (count <= 0) continue;
+          btns.push(`<button type="button" data-tactical-item="${t.id}" ${disabled} onclick="Combat.useCombatItem('${t.id}')" class="px-2 py-1 text-xs font-bold border ${t.cls} bg-black/80 hover:bg-green-950/70 transition-colors shrink-0">${t.icon} ${t.label} (${count})</button>`);
+        }
+        tacBar.innerHTML = btns.join("");
       }
     },
     renderVatsTargets: function(root, enemy) {
@@ -36968,24 +39689,22 @@
       let title = "MINIGAME", text = "";
       if (type === "hacking") {
         title = "TERMINAL HACKING";
-        text = "Finde das korrekte Passwort.<br>Likeness = Anzahl korrekter Buchstaben an der richtigen Position.<br><span class='text-yellow-500'>Sperrt das Terminal bei Fehlschlag.</span>";
+        text = "Finde das korrekte Passwort.<br>Match = Anzahl korrekter Buchstaben an der richtigen Position.<br><span class='text-yellow-400'>Bei 0 Versuchen sperrt sich das Terminal.</span>";
       } else if (type === "lockpicking") {
         title = "SCHLOSS KNACKEN";
-        text = "Bewege die Maus (links/rechts), um den Dietrich zu platzieren.<br>Drücke LEERTASTE oder 'DREHEN', um das Schloss zu testen.<br><span class='text-yellow-500'>Dietrich kann bei zu viel Druck abbrechen!</span>";
+        text = "Bewege Maus/Touch oder drücke A / D (Pfeile), um den Dietrich zu platzieren.<br>Drücke LEERTASTE oder 'DREHEN', um das Schloss zu testen.<br><span class='text-yellow-400'>Dietrich bricht ab, wenn die Haltbarkeit auf 0% fällt!</span>";
       } else if (type === "dice") {
         title = "LEGENDÄRE BEUTE-CHANCE";
         text = "Ein legendäres Monster hat das Würfelspiel freigeschaltet!<br>Würfle eine hohe Augenzahl für starken Loot.<br>Dein Glück (LUC) Attribut gibt einen Bonus auf das Ergebnis.";
       } else if (type === "defusal") {
         title = "BOMBE ENTSCHÄRFEN";
-        text = "Reaktionstest: Drücke 'CUT WIRE', genau wenn der weiße Balken über dem grünen Bereich ist.<br>Du musst 3 Kabel trennen.<br><span class='text-red-500 animate-pulse'>WARNUNG: Bei Fehler explodiert die Bombe (Schaden + Strahlung)!</span>";
+        text = "Reaktionstest: Drücke LEERTASTE oder 'CUT WIRE', genau wenn der gelbe Balken über dem grünen Bereich ist.<br>Du musst 3 Kabel trennen.<br><span class='text-red-500 animate-pulse'>WARNUNG: Bei Fehler explodiert die Bombe (Schaden + Strahlung)!</span>";
       } else if (type === "memory") {
         title = "SECURITY OVERRIDE";
-        text = "Merk dir die Sequenz! Die Felder leuchten auf. Wiederhole die Reihenfolge danach exakt.<br><span class='text-red-500'>ACHTUNG: Falsche Eingabe löst Abwehrmechanismus aus (Schaden)!</span>";
+        text = "Merk dir die Sequenz! Die Felder leuchten auf. Wiederhole die Reihenfolge danach per Klick oder Ziffern 1–9.<br><span class='text-red-500'>ACHTUNG: Falsche Eingabe löst Abwehrmechanismus aus (Schaden)!</span>";
       }
       return { title, text };
     },
-    // Prüft, ob ein Minispiel überhaupt existiert. Aufrufer können damit
-    // vorher fragen, statt auf einen stillen Abbruch zu laufen.
     hasMinigame: function(type) {
       return typeof MiniGames !== "undefined" && !!MiniGames[type];
     },
@@ -37000,6 +39719,10 @@
       const launch = () => {
         if (!walkCurrent()) return;
         MiniGames.active = type;
+        if (type !== "dice") {
+          if (typeof Game !== "undefined" && Game.state) Game.state.view = type;
+          if (typeof UI.toggleControls === "function") UI.toggleControls(false);
+        }
         if (typeof MiniGames[type].init === "function") {
           try {
             MiniGames[type].init(...args);
@@ -37010,7 +39733,7 @@
       };
       if (!Game || !Game.state) {
         launch();
-        return;
+        return true;
       }
       if (!Game.state.tutorialsSeen) Game.state.tutorialsSeen = {};
       setTimeout(() => {
@@ -37019,13 +39742,14 @@
           this.showMinigameTutorial(type, () => {
             if (!walkCurrent()) return;
             Game.state.tutorialsSeen[type] = true;
-            Game.saveGame();
+            if (typeof Game.saveGame === "function") Game.saveGame();
             launch();
           });
         } else {
           launch();
         }
       }, 50);
+      return true;
     },
     showMinigameTutorial: function(type, onConfirm) {
       const info = this.getMinigameInfo(type);
@@ -37052,24 +39776,30 @@
             if (onConfirm) onConfirm();
           };
         }
-      } else {
+      } else if (typeof window !== "undefined" && window.PipDialog) {
         window.PipDialog.info({ titel: info.title, text: info.text.replace(/<[^>]*>?/gm, "\n"), bestaetigen: "SYSTEM STARTEN" }).then(() => {
           if (onConfirm) onConfirm();
         });
+      } else if (onConfirm) {
+        onConfirm();
       }
     },
     stopMinigame: function() {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
-      if (typeof MiniGames !== "undefined" && MiniGames.defusal && MiniGames.defusal.gameLoop) {
+      if (typeof MiniGames !== "undefined" && typeof MiniGames._cleanup === "function") {
+        MiniGames._cleanup();
+      } else if (typeof MiniGames !== "undefined" && MiniGames.defusal && MiniGames.defusal.gameLoop) {
         clearInterval(MiniGames.defusal.gameLoop);
       }
+      const wasView = typeof Game !== "undefined" && Game.state ? Game.state.view : null;
       if (typeof MiniGames !== "undefined") MiniGames.active = null;
       const dice = document.getElementById("dice-overlay");
       if (dice) dice.classList.add("hidden");
+      if (wasView === "dice") return;
       if (typeof UI.switchView === "function") {
         UI.switchView("map");
       } else {
-        if (Game.state) Game.state.view = "map";
+        if (typeof Game !== "undefined" && Game.state) Game.state.view = "map";
         if (this.els && this.els.view) this.els.view.innerHTML = "";
       }
     },
@@ -37083,39 +39813,41 @@
     // --- HACKING ---
     renderHacking: function() {
       const h = MiniGames.hacking;
-      if (!h) return;
-      let html = `
-            <div class="w-full h-full flex flex-col p-2 font-mono text-green-500 bg-black overflow-hidden relative">
-                <div class="flex justify-between border-b border-green-500 mb-2 pb-1">
-                    <span class="font-bold">ROBCO TERM-LINK</span>
-                    <div class="flex gap-2">
-                        <button class="border border-green-500 px-2 text-xs hover:bg-green-900" onclick="UI.showMiniGameHelp('hacking')">?</button>
-                        <span class="animate-pulse">ATTEMPTS: ${"█ ".repeat(h.attempts)}</span>
+      if (!h || !this.els || !this.els.view) return;
+      if (!document.getElementById("hacking-game-root")) {
+        this.els.view.innerHTML = `
+                <div id="hacking-game-root" class="w-full h-full flex flex-col p-3 font-mono text-green-500 bg-black overflow-hidden relative">
+                    <div class="flex justify-between items-center border-b border-green-500 mb-2 pb-1">
+                        <span class="font-bold tracking-wider">ROBCO TERM-LINK</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" class="border border-green-500 px-2 text-xs hover:bg-green-900" onclick="UI.showMiniGameHelp('hacking')">?</button>
+                            <span id="hack-attempts" class="animate-pulse text-yellow-400 text-xs sm:text-sm">VERSUCHE: ${"█ ".repeat(h.attempts)}</span>
+                        </div>
+                    </div>
+                    <div class="flex-grow flex flex-col sm:flex-row gap-4 overflow-hidden relative min-h-0">
+                        <div id="hack-words" class="flex flex-col flex-wrap content-start gap-x-6 gap-y-1 text-sm overflow-y-auto flex-1"></div>
+                        <div class="sm:w-2/5 border-t sm:border-t-0 sm:border-l border-green-900 pt-2 sm:pt-0 sm:pl-3 text-xs overflow-y-auto flex flex-col-reverse min-h-[90px]" id="hack-log">
+                            ${h.logs.map((l) => `<div>${l}</div>`).join("")}
+                        </div>
+                    </div>
+                    <div class="flex justify-end pt-2 border-t border-green-900/60 mt-2">
+                        <button type="button" class="border border-red-500 text-red-400 px-3 py-1 text-xs hover:bg-red-950" onclick="MiniGames.hacking.end(null)">ABBRECHEN (ESC)</button>
                     </div>
                 </div>
-                <div class="flex-grow flex gap-4 overflow-hidden relative">
-                    <div id="hack-words" class="flex flex-col flex-wrap h-full content-start gap-x-8 text-sm"></div>
-                    <div class="w-1/3 border-l border-green-900 pl-2 text-xs overflow-y-auto flex flex-col-reverse" id="hack-log">
-                        ${h.logs.map((l) => `<div>${l}</div>`).join("")}
-                    </div>
-                </div>
-                <button class="absolute bottom-2 right-2 border border-red-500 text-red-500 px-2 text-xs hover:bg-red-900" onclick="MiniGames.hacking.end()">ABORT</button>
-            </div>
-        `;
-      if (this.els.view && !this.els.view.innerHTML.includes("ROBCO")) {
-        this.els.view.innerHTML = html;
+            `;
       } else {
         const log2 = document.getElementById("hack-log");
         if (log2) log2.innerHTML = h.logs.map((l) => `<div>${l}</div>`).join("");
-        const attempts = document.querySelector(".animate-pulse");
-        if (attempts) attempts.textContent = `ATTEMPTS: ${"█ ".repeat(h.attempts)}`;
+        const attempts = document.getElementById("hack-attempts");
+        if (attempts) attempts.textContent = `VERSUCHE: ${"█ ".repeat(Math.max(0, h.attempts))}`;
       }
       const wordContainer = document.getElementById("hack-words");
       if (wordContainer && wordContainer.innerHTML === "") {
         h.words.forEach((word) => {
-          const hex = `0x${Math.floor(Math.random() * 65535).toString(16).toUpperCase()}`;
-          const btn = document.createElement("div");
-          btn.className = "hack-row";
+          const hex = `0x${Math.floor(Math.random() * 65535).toString(16).toUpperCase().padStart(4, "0")}`;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "hack-row text-left";
           btn.innerHTML = `<span class="hack-hex">${hex}</span> ${word}`;
           btn.onclick = () => MiniGames.hacking.checkWord(word);
           wordContainer.appendChild(btn);
@@ -37124,12 +39856,15 @@
     },
     // --- LOCKPICKING ---
     renderLockpicking: function(init = false) {
-      if (init && this.els.view) {
+      const lp = MiniGames.lockpicking;
+      if (!lp) return;
+      if ((init || !document.getElementById("lockpicking-root")) && this.els && this.els.view) {
+        const diffText = lp.difficulty === "hard" ? "SCHWER" : lp.difficulty === "medium" ? "MITTEL" : "LEICHT";
         this.els.view.innerHTML = `
-                <div id="lockpicking-root" class="w-full h-full flex flex-col items-center justify-center bg-black relative select-none">
-                    <div class="absolute top-2 left-2 text-xs text-gray-500">LEVEL: ${MiniGames.lockpicking.difficulty.toUpperCase()}</div>
-                    <button class="absolute top-2 right-2 border border-green-500 text-green-500 px-2 font-bold hover:bg-green-900 z-50" onclick="UI.showMiniGameHelp('lockpicking')">?</button>
-                    
+                <div id="lockpicking-root" class="w-full h-full flex flex-col items-center justify-center bg-black relative select-none p-3">
+                    <div class="absolute top-2 left-3 text-xs font-mono text-yellow-400 border border-green-800 bg-black/80 px-2 py-0.5">SCHLOSS: ${diffText}</div>
+                    <button type="button" class="absolute top-2 right-3 border border-green-500 text-green-500 px-2 font-bold hover:bg-green-900 z-50" onclick="UI.showMiniGameHelp('lockpicking')">?</button>
+
                     <div class="lock-container" id="lock-zone">
                         <div class="lock-inner" id="lock-rotator">
                              <div class="lock-center"></div>
@@ -37138,20 +39873,36 @@
                         <div class="screwdriver"></div>
                     </div>
 
-                    <div class="mt-8 text-center text-sm text-green-300 font-mono">
-                        <p class="mb-1">MAUS: Dietrich bewegen</p>
-                        <p>LEERTASTE / KNOPF: Drehen</p>
+                    <div class="w-48 mt-4 font-mono text-xs">
+                        <div class="flex justify-between text-green-300 mb-1">
+                            <span>DIETRICH</span>
+                            <span id="lockpick-health-text">${lp.health}%</span>
+                        </div>
+                        <div class="w-full h-2 border border-green-700 bg-black overflow-hidden">
+                            <div id="lockpick-health-bar" class="h-full bg-[#39ff14] transition-all" style="width:${lp.health}%"></div>
+                        </div>
                     </div>
-                    
-                    <button id="btn-turn-lock" class="mt-4 border-2 border-yellow-400 bg-yellow-900/30 text-yellow-400 w-48 h-16 text-xl font-bold tracking-widest active:bg-yellow-400 active:text-black md:hidden">
-                        DREHEN
-                    </button>
-                    
-                    <button class="absolute bottom-4 right-4 border border-red-500 text-red-500 px-3 py-1 hover:bg-red-900" onclick="MiniGames.lockpicking.end()">ABBRECHEN</button>
+
+                    <div class="mt-4 text-center text-xs sm:text-sm text-green-300 font-mono">
+                        <p class="mb-1">MAUS / TOUCH / A-D: Dietrich drehen</p>
+                        <p>LEERTASTE / KNOPF: Schloss testen</p>
+                    </div>
+
+                    <div class="flex gap-3 mt-4 items-center">
+                        <button type="button" id="btn-pin-left" class="border border-green-600 text-green-300 px-3 py-2 font-mono text-lg hover:bg-green-900/40" aria-label="Dietrich links">◀</button>
+                        <button type="button" id="btn-turn-lock" class="border-2 border-yellow-400 bg-yellow-900/30 text-yellow-400 w-40 h-12 text-lg font-bold tracking-widest active:bg-yellow-400 active:text-black hover:bg-yellow-500/20">
+                            DREHEN
+                        </button>
+                        <button type="button" id="btn-pin-right" class="border border-green-600 text-green-300 px-3 py-2 font-mono text-lg hover:bg-green-900/40" aria-label="Dietrich rechts">▶</button>
+                    </div>
+
+                    <button type="button" class="absolute bottom-3 right-3 border border-red-500 text-red-400 px-3 py-1 text-xs hover:bg-red-950" onclick="MiniGames.lockpicking.end(null)">ABBRECHEN (ESC)</button>
                 </div>
             `;
         const root = document.getElementById("lockpicking-root");
         const btn = document.getElementById("btn-turn-lock");
+        const btnLeft = document.getElementById("btn-pin-left");
+        const btnRight = document.getElementById("btn-pin-right");
         const tryRotate = (e) => {
           if (e && e.preventDefault) e.preventDefault();
           MiniGames.lockpicking.rotateLock();
@@ -37166,15 +39917,11 @@
           btn.addEventListener("mousedown", tryRotate);
           btn.addEventListener("mouseup", stopRotate);
         }
-        document.onkeydown = (e) => {
-          if (e.code === "Space") MiniGames.lockpicking.rotateLock();
-        };
-        document.onkeyup = (e) => {
-          if (e.code === "Space") MiniGames.lockpicking.releaseLock();
-        };
+        if (btnLeft) btnLeft.addEventListener("click", () => MiniGames.lockpicking.rotatePin(-8));
+        if (btnRight) btnRight.addEventListener("click", () => MiniGames.lockpicking.rotatePin(8));
         const updatePinPosition = (clientX) => {
           if (MiniGames.active !== "lockpicking") return;
-          const screenWidth = window.innerWidth;
+          const screenWidth = window.innerWidth || 320;
           const percentage = Math.max(0, Math.min(1, clientX / screenWidth));
           const angle = percentage * 180 - 90;
           MiniGames.lockpicking.currentAngle = angle;
@@ -37184,14 +39931,18 @@
         if (root) {
           root.addEventListener("mousemove", (e) => updatePinPosition(e.clientX));
           root.addEventListener("touchmove", (e) => {
-            if (e.touches[0]) updatePinPosition(e.touches[0].clientX);
-          });
+            if (e.touches && e.touches[0]) updatePinPosition(e.touches[0].clientX);
+          }, { passive: true });
         }
       }
       const pin = document.getElementById("bobby-pin");
       const lock = document.getElementById("lock-rotator");
-      if (pin && !init) pin.style.transform = `rotate(${MiniGames.lockpicking.currentAngle}deg)`;
-      if (lock) lock.style.transform = `rotate(${MiniGames.lockpicking.lockAngle}deg)`;
+      const hpBar = document.getElementById("lockpick-health-bar");
+      const hpText = document.getElementById("lockpick-health-text");
+      if (pin) pin.style.transform = `rotate(${lp.currentAngle}deg)`;
+      if (lock) lock.style.transform = `rotate(${lp.lockAngle}deg)`;
+      if (hpBar) hpBar.style.width = `${Math.max(0, lp.health)}%`;
+      if (hpText) hpText.textContent = `${Math.max(0, lp.health)}%`;
     },
     // --- DICE ---
     renderDice: function(game, finalResult = null) {
@@ -37203,7 +39954,7 @@
         document.body.appendChild(container);
       }
       container.classList.remove("hidden");
-      const luck = Game.getStat("LUC") || 1;
+      const luck = typeof Game !== "undefined" && Game.getStat ? Game.getStat("LUC") || 1 : 1;
       const bonus = Math.floor(luck / 2);
       let resultHtml = "";
       if (finalResult !== null) {
@@ -37225,10 +39976,10 @@
                         </div>
                     </div>
                     <div class="text-yellow-200 font-mono text-sm mb-6 bg-black/40 p-2 rounded">
-                        Glück (LUC): <span class="text-[#39ff14] font-bold">${luck}</span> 
+                        Glück (LUC): <span class="text-[#39ff14] font-bold">${luck}</span>
                         <span class="text-gray-400">|</span> Bonus: <span class="text-[#39ff14] font-bold">+${bonus}</span>
                     </div>
-                    ${!game.rolling && finalResult === null ? `<button onclick="MiniGames.dice.roll()" class="w-full py-4 text-2xl font-bold bg-yellow-600 text-black hover:bg-yellow-400 transition-all border-2 border-yellow-400 uppercase tracking-widest shadow-lg cursor-pointer">🎲 WÜRFELN</button>` : `<div class="text-yellow-500 text-xl font-bold h-16 flex items-center justify-center">${finalResult !== null ? "Loot wird berechnet..." : "ROLLING..."}</div>`}
+                    ${!game.rolling && finalResult === null ? `<button type="button" onclick="MiniGames.dice.roll()" class="w-full py-4 text-2xl font-bold bg-yellow-600 text-black hover:bg-yellow-400 transition-all border-2 border-yellow-400 uppercase tracking-widest shadow-lg cursor-pointer">🎲 WÜRFELN</button>` : `<div class="text-yellow-500 text-xl font-bold h-16 flex items-center justify-center">${finalResult !== null ? "Loot wird berechnet..." : "ROLLING..."}</div>`}
                     ${resultHtml}
                 </div>
             </div>
@@ -37237,29 +39988,35 @@
     // --- DEFUSAL ---
     renderDefusal: function() {
       const game = MiniGames.defusal;
-      if (!document.getElementById("defusal-game-root") && this.els.view) {
+      if (!game) return;
+      if (!document.getElementById("defusal-game-root") && this.els && this.els.view) {
         this.els.view.innerHTML = `
                 <div id="defusal-game-root" class="w-full h-full flex flex-col items-center justify-center bg-black p-4 select-none relative font-mono text-green-500">
                     <div class="border-2 border-green-500 bg-[#001100] p-6 w-full max-w-lg shadow-[0_0_20px_#0f0] relative">
                         <div class="flex justify-between items-center border-b border-green-700 pb-2 mb-4">
                             <h2 class="text-2xl font-bold tracking-widest animate-pulse text-red-500">BOMB DEFUSAL</h2>
-                            <button class="border border-green-500 px-2 text-xs hover:bg-green-900" onclick="UI.showMiniGameHelp('defusal')">?</button>
+                            <button type="button" class="border border-green-500 px-2 text-xs hover:bg-green-900" onclick="UI.showMiniGameHelp('defusal')">?</button>
                         </div>
 
                         <div id="defusal-lights" class="flex justify-center gap-4 mb-6"></div>
 
                         <div class="w-full h-12 border-2 border-green-500 relative bg-black overflow-hidden mb-6">
                             <div id="defusal-zone" class="absolute top-0 bottom-0 bg-green-500/30 border-x border-green-500"></div>
-                            <div id="defusal-cursor" class="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_10px_white]"></div>
+                            <div id="defusal-cursor" class="absolute top-0 bottom-0 w-1.5 bg-yellow-300 shadow-[0_0_10px_#fde047]"></div>
                         </div>
 
-                        <button onmousedown="MiniGames.defusal.cutWire()" ontouchstart="event.preventDefault(); MiniGames.defusal.cutWire()"
-                            class="w-full py-4 text-xl font-bold bg-red-900/30 border-2 border-red-500 text-red-500 hover:bg-red-500 hover:text-black transition-all uppercase tracking-widest active:scale-95">
-                            ✂️ CUT WIRE
+                        <button type="button" onmousedown="MiniGames.defusal.cutWire()" ontouchstart="event.preventDefault(); MiniGames.defusal.cutWire()"
+                            class="w-full py-4 text-xl font-bold bg-red-900/30 border-2 border-red-500 text-red-400 hover:bg-red-500 hover:text-black transition-all uppercase tracking-widest active:scale-95">
+                            ✂️ CUT WIRE (LEERTASTE)
+                        </button>
+
+                        <button type="button" id="btn-defusal-abort" onclick="MiniGames.defusal.end(null)"
+                            class="mt-3 w-full py-1.5 text-xs border border-green-800 text-green-400 hover:border-yellow-500 hover:text-yellow-300">
+                            ZURÜCKTRETEN (VOR 1. SCHNITT)
                         </button>
                     </div>
-                    
-                    <div class="absolute bottom-4 text-xs text-gray-500 text-center">
+
+                    <div class="absolute bottom-3 text-xs text-green-500/80 text-center">
                         PER erhöht Breite • AGI senkt Tempo
                     </div>
                 </div>
@@ -37272,10 +40029,12 @@
         zone.style.left = game.zoneStart + "%";
         zone.style.width = game.zoneWidth + "%";
       }
+      const abortBtn = document.getElementById("btn-defusal-abort");
+      if (abortBtn) abortBtn.classList.toggle("hidden", Boolean(game.hasCut));
       const lightsContainer = document.getElementById("defusal-lights");
       if (lightsContainer) {
         const lightsHtml = [1, 2, 3].map((i) => {
-          let color = "bg-gray-800";
+          let color = "bg-green-950";
           if (i < game.round) color = "bg-green-500 shadow-[0_0_10px_#0f0]";
           if (i === game.round) color = "bg-red-500 animate-ping";
           return `<div class="w-4 h-4 rounded-full ${color} border border-green-900"></div>`;
@@ -37288,30 +40047,38 @@
     // --- MEMORY UI ---
     renderMemory: function() {
       const game = MiniGames.memory;
-      if (!document.getElementById("memory-game-root") && this.els.view) {
+      if (!game) return;
+      if (!document.getElementById("memory-game-root") && this.els && this.els.view) {
         this.els.view.innerHTML = `
                 <div id="memory-game-root" class="w-full h-full flex flex-col items-center justify-center bg-black p-4 select-none relative font-mono text-green-500">
                     <div class="border-2 border-green-500 bg-[#001100] p-6 shadow-[0_0_25px_#0f0] flex flex-col items-center gap-4">
-                        <div class="flex justify-between w-full border-b border-green-700 pb-2">
+                        <div class="flex justify-between items-center w-full border-b border-green-700 pb-2 gap-4">
                             <h2 class="text-xl font-bold tracking-widest animate-pulse">SECURITY OVERRIDE</h2>
-                            <button class="border border-green-500 px-2 text-xs hover:bg-green-900" onclick="UI.showMiniGameHelp('memory')">?</button>
+                            <button type="button" class="border border-green-500 px-2 text-xs hover:bg-green-900" onclick="UI.showMiniGameHelp('memory')">?</button>
                         </div>
-                        
+
                         <div class="grid grid-cols-3 gap-3 bg-black border border-green-900 p-3">
                             ${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => `
-                                <button id="mem-btn-${i}" onclick="MiniGames.memory.input(${i})" 
+                                <button type="button" id="mem-btn-${i}" onclick="MiniGames.memory.input(${i})"
                                     class="w-16 h-16 border-2 border-green-800 bg-black hover:border-green-400 active:bg-green-900 transition-all shadow-inner relative">
+                                    <span class="absolute top-0.5 left-1 text-[10px] text-green-700">${i + 1}</span>
                                     <div class="absolute inset-2 bg-green-500 opacity-0 transition-opacity duration-100" id="mem-light-${i}"></div>
                                 </button>
                             `).join("")}
                         </div>
 
-                        <div class="text-center text-xs h-4">
-                            ${game.showing ? '<span class="text-red-400 animate-pulse">DATEN EMPFANG...</span>' : '<span class="text-green-400">BEREIT FÜR EINGABE</span>'}
-                        </div>
+                        <div id="mem-status" class="text-center text-xs h-4"></div>
+
+                        <button type="button" onclick="MiniGames.memory.end(null)" class="w-full border border-red-500 text-red-400 py-1 text-xs hover:bg-red-950">
+                            ABBRECHEN (ESC)
+                        </button>
                     </div>
                 </div>
             `;
+      }
+      const status = document.getElementById("mem-status");
+      if (status) {
+        status.innerHTML = game.showing ? '<span class="text-red-400 animate-pulse">DATEN EMPFANG...</span>' : `<span class="text-green-400">EINGABE (${game.playerInput.length} / ${game.sequence.length})</span>`;
       }
       for (let i = 0; i < 9; i++) {
         const light = document.getElementById(`mem-light-${i}`);
@@ -37330,7 +40097,7 @@
       const info = this.getMinigameInfo(type);
       if (typeof this.showInfoDialog === "function") {
         this.showInfoDialog(info.title, info.text);
-      } else {
+      } else if (typeof window !== "undefined" && window.PipDialog) {
         window.PipDialog.info({ titel: info.title, text: info.text.replace(/<[^>]*>?/gm, "") });
       }
     }
@@ -38087,6 +40854,61 @@
       document.getElementById("caravan-btn-close").onclick = () => {
         UI.leaveDialog();
       };
+    },
+    showWastelandEvent: function(ev) {
+      if (!ev || !window.WastelandEvents || !Game || !Game.state) return;
+      const overlay = this.restoreOverlay();
+      overlay.style.display = "flex";
+      overlay.innerHTML = "";
+      this._trapEscKey();
+      Game.state.inDialog = true;
+      if (typeof this.stopJoystick === "function") this.stopJoystick();
+      const box = document.createElement("div");
+      box.className = "pip-modal-box max-w-lg w-full max-h-[90vh] flex flex-col p-4 mx-3 pointer-events-auto text-left";
+      box.onclick = (e) => e.stopPropagation();
+      const renderChoices = () => {
+        const choicesHtml = (ev.choices || []).map((c, idx) => {
+          let badge = "";
+          if (c.stat && typeof c.min === "number") {
+            const cur = typeof Game.getStat === "function" ? Game.getStat(c.stat) : Game.state.stats?.[c.stat] || 5;
+            const ok = cur >= c.min;
+            badge = `<span class="text-[11px] font-mono px-1.5 py-0.5 border ${ok ? "border-[#39ff14] text-[#39ff14]" : "border-yellow-700 text-yellow-400"}">[${c.stat} ${c.min}] ${ok ? `✔ (${cur})` : `✖ (${cur})`}</span>`;
+          }
+          return `<button type="button" data-event-choice="${idx}" class="action-button w-full text-left px-3 py-2.5 flex items-center justify-between gap-2 text-sm">
+                    <span>▶ ${c.label}</span>
+                    ${badge}
+                </button>`;
+        }).join("");
+        box.innerHTML = `
+                <div class="border-b border-green-800 pb-2 mb-3">
+                    <div class="text-[11px] text-yellow-400 font-mono tracking-widest uppercase">${ev.subtitle || "ÖDLAND-BEGEGNUNG"}</div>
+                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-tight">${ev.title}</h2>
+                </div>
+                <p class="text-sm text-green-200 leading-relaxed border-l-2 border-green-700 pl-3 mb-4">${ev.text}</p>
+                <div class="space-y-2">${choicesHtml}</div>
+            `;
+        box.querySelectorAll("[data-event-choice]").forEach((btn) => {
+          btn.onclick = () => {
+            const res = window.WastelandEvents.resolve(ev.id, Number(btn.dataset.eventChoice));
+            if (!res) {
+              UI.leaveDialog();
+              return;
+            }
+            const toneCls = res.tone === "success" ? "text-[#39ff14]" : res.tone === "warn" ? "text-red-400" : "text-yellow-300";
+            box.innerHTML = `
+                        <div class="border-b border-green-800 pb-2 mb-3">
+                            <div class="text-[11px] text-yellow-400 font-mono tracking-widest uppercase">${ev.title}</div>
+                            <h2 class="text-2xl font-bold ${toneCls} font-vt323 leading-tight">${res.title}</h2>
+                        </div>
+                        <p class="text-sm text-green-100 leading-relaxed mb-4">${res.text}</p>
+                        <button type="button" id="wasteland-event-done" class="action-button w-full py-2.5 font-bold">WEITERZIEHEN (ESC)</button>
+                    `;
+            document.getElementById("wasteland-event-done").onclick = () => UI.leaveDialog();
+          };
+        });
+      };
+      renderChoices();
+      overlay.appendChild(box);
     },
     showWastelandGamble: function(callback) {
       const overlay = this.restoreOverlay();

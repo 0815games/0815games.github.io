@@ -39,6 +39,7 @@
             let state=snapshot(options.state,options.uid,options.teamId),busy=false,uncertain=false,connected=true,refreshing=false,error='',closed=false;
             const overlay=document.createElement('section');overlay.className='fixed inset-0 z-[5000] overflow-y-auto bg-black text-green-400 p-4';
             overlay.dataset.coopInteractive='1';
+            overlay.dataset.coopCombatOverlay='1';
             overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Gemeinsamer Kampf');
             const token={},guardGeneration=window.CoopWalkActionGuard.generation();active=token;
             const valid=()=>!closed&&active===token&&window.CoopWalkActionGuard?.isBlocked()===true&&window.CoopWalkActionGuard.generation()===guardGeneration&&options.isCurrent()===true;
@@ -102,8 +103,24 @@
                         box.appendChild(node('p','V.A.T.S.: '+vatsParts.map(p=>`${p.name} (×${p.dmgMod})`).join(' · '),'text-xs text-yellow-300/90 font-mono mt-1'));
                     }
                 }
+                const formatLastEvent=ev=>{
+                    if(!ev||typeof ev!=='object')return '';
+                    const actor=aUid=>aUid===options.uid?'Du':'Partner';
+                    if(ev.type==='hit')return `${actor(ev.uid)} trifft für ${ev.damage} TP${ev.crit?' (KRIT!)':''}.`;
+                    if(ev.type==='miss')return `${actor(ev.uid)} verfehlt das Ziel.`;
+                    if(ev.type==='heal')return `${actor(ev.uid)} heilt +${ev.healed} TP.`;
+                    if(ev.type==='flee')return `${actor(ev.uid)} leitet Rückzug ein.`;
+                    if(ev.type==='flee-failed')return `${actor(ev.uid)}: Fluchtversuch gescheitert!`;
+                    if(ev.type==='enemy'){
+                        const pre=ev.after?formatLastEvent(ev.after)+' ':'';
+                        return pre+(ev.damage>0?`${state.enemy.name} trifft ${actor(ev.target)} für ${ev.damage} TP!`:`${state.enemy.name} verfehlt ${actor(ev.target)}.`);
+                    }
+                    return '';
+                };
+                const eventLine=formatLastEvent(state.lastEvent);
+                if(eventLine)box.appendChild(node('p',eventLine,'text-xs text-cyan-300 font-mono mt-2 border-l-2 border-cyan-700 pl-2'));
                 box.appendChild(node('p',state.status==='active'?(own?'DEIN ZUG':'PARTNER AM ZUG'):
-                    state.status==='won'?'GEGNER BESIEGT':state.status==='fled'?'KAMPF VERLASSEN':'KAMPF UNTERBROCHEN','mt-4 text-yellow-400 font-bold'));
+                    state.status==='won'?'GEGNER BESIEGT':state.status==='fled'?'KAMPF VERLASSEN':'TRUPP BESIEGT – KAMPF UNTERBROCHEN','mt-4 text-yellow-400 font-bold'));
                 if(state.status==='won'&&object(state.reward)&&integer(state.reward.xp,0,1000000)&&integer(state.reward.caps,0,1000000)){
                     box.appendChild(node('p',`EP: ${state.reward.xp} · KRONKORKEN: ${state.reward.caps}`,'mt-2'));
                     const items=state.reward.items?.[options.uid];if(Array.isArray(items))box.appendChild(node('p',`DEINE BEUTE: ${items.map(item=>typeof item==='string'?item:item?.props?.name||item?.id||'UNBEKANNT').join(', ')||'KEINE'}`,'mt-1'));
@@ -119,6 +136,9 @@
                 button(controls,'HEILEN',()=>perform('heal'),disabled||noHeal);button(controls,'FLUCHT',()=>perform('flee'),disabled);
                 if(uncertain){button(controls,'VORGANG ERNEUT PRÜFEN',()=>perform(undefined,undefined,true),!valid()||busy||refreshing);
                     if(typeof options.onResolve==='function')button(controls,'VORGANG SICHER KLÄREN',resolve,!valid()||busy||refreshing);}
+                if(state.status==='down'&&window.CoopSession&&typeof window.CoopSession.leave==='function'){
+                    button(controls,'TRUPP VERLASSEN',()=>{window.CoopSession.leave({reason:'Trupp nach Kampfniederlage verlassen.'}).catch(()=>{});},busy||refreshing);
+                }
                 button(controls,'SCHLIESSEN',()=>{if(!busy&&!refreshing&&!uncertain&&valid()&&options.canClose()===true)handle.close();},busy||refreshing||uncertain||!valid());
             }
             const handle=Object.freeze({

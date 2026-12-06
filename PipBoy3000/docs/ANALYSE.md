@@ -187,8 +187,8 @@ ein Fund im Browser:
 Eine Nachlese nach dem Umbau steht in [BEFUNDE.md](BEFUNDE.md) — inklusive
 eines Fehlers, den der Umbau selbst verursacht hat (Handbuch/Changelog 404).
 
-B1–B9 behoben und durch Tests abgesichert. B10 (doppelt gepflegte
-Monsterdaten) ist offen — reine Datenpflege ohne Absturzfolge.
+B1–B10 sind vollständig behoben und durch Tests abgesichert (inkl.
+`Object.assign` in `data_monsters.js` für B10).
 
 Nachträglich gefunden und in [BEFUNDE.md](BEFUNDE.md) als Punkt 9 und 10
 geführt: das Loot-Würfelsystem hatte keinen Aufrufer, und der Katalogschaden
@@ -205,9 +205,11 @@ Verbrauchsgüter steht in [BALANCING.md](BALANCING.md) (erzeugt von
 
 | Punkt | Status / Hinweis |
 |---|---|
-| **Firebase v9/v10 modular** | Der Umbau auf ES-Module ist abgeschlossen; `network.js`/`index.html` nutzen weiter compat `8.10.1` für den abgesicherten Offline-CDN-Fallback (`tests/boot-robustheit.test.mjs`). |
-| **Splitter-Duplikate** | `MiniGames.init`/`.end` gibt es absichtlich je Spielart; beim weiteren Modularisieren prüfen. |
-| **Neue Questreihen / Tutorial-Questline** | Weitere Anfänger- und Waffen-Modding-Quests aus `docs/to_do.log` noch offen. |
+| **Firebase v10 modular** | Erledigt (`v14.0.61`): `src/firebase-sdk.js` bündelt `firebase@10.14.1` modular in `app.js` und `admin.js`, ohne `8.10.1`-CDN-Abhängigkeit. |
+| **Neue Questreihen / Modding-Quests** | Erledigt (`v14.0.61`): Anfänger-, Tutorial-, Modding- und Boss-Questkette (`q_first_aid`, `q_tutorial_gear`, `q_mod_craft`, `q_mod_master`, `q_boss_hunter`). |
+| **Minispiel-Konsolidierung** | Offen: `MiniGames`-Lebenszyklus (`init`/`end`/`abort`, `lockpicking`-Rückrufe, View-/Input-Zustände und saubere Einbindung) vereinheitlichen. |
+| **Koop-Finalisierung** | Offen: Siehe [MEHRSPIELER-PLAN.md](MEHRSPIELER-PLAN.md) — gemeinsamer Ablauf inkl. Dungeon-/Kampf-Runden, Belohnungsabschluss & Rückkehr absichern. |
+| **Geräteabnahme** | Offen: Echte Smartphone-/Touch-Prüfung steht noch aus. |
 
 ---
 

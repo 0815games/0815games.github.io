@@ -147,6 +147,19 @@ window.GameData.questDefs = [
     {
         id: "q_boss_hunter", title: "Wächter der Tiefe", desc: "Stelle dich auf Ebene 3 eines beliebigen Dungeons dem benannten Endboss und besiege ihn vor dem Öffnen der Tresor-Truhe.",
         type: "dungeon_boss", target: "any", preReq: "q_dungeon_dive", amount: 1, minLvl: 5, reward: { xp: 750, caps: 450, items: [{id:'legendary_part', c:1}, {id:'super_stimpack', c:1}] }
+    },
+    // ÖDLAND-BEGLEITER (Rekrutierung über Quests)
+    {
+        id: "q_companion_dog", title: "Ein treuer Streuner", desc: "Ein verletzter Ödland-Hund streift bei Rusty Springs umher. Besorge 2× Hundefleisch (oder zeige dich gegen Wilde Hunde) und gewinne 'Rex' als Begleiter.",
+        type: "kill", target: "wildDog", amount: 3, minLvl: 2, unlockCompanion: "rex", reward: { xp: 180, caps: 100, items: [{id:'stimpack', c:1}] }
+    },
+    {
+        id: "q_companion_ed", title: "Blechkumpel ED-E", desc: "Aktiviere eine abgestürzte Augenbot-Drohne mit 2× Schaltkreis und 1× Fusionskern, um 'ED-E' als Späher zu rekrutieren.",
+        type: "collect_multi", reqItems: { circuit: 2, fusion_core: 1 }, preReq: "q_companion_dog", minLvl: 4, unlockCompanion: "ede", reward: { xp: 340, caps: 180, items: [{id:'ammo_cell', c:10}] }
+    },
+    {
+        id: "q_companion_boone", title: "Der stille Schütze", desc: "Bezwinge die Raider-Plage (6 Raider), damit sich dir der Ex-Scharfschütze 'Boone' im Kampf anschließt.",
+        type: "kill", target: "raider", amount: 6, preReq: "q_companion_dog", minLvl: 5, unlockCompanion: "boone", reward: { xp: 460, caps: 260, items: [{id:'ammo_308', c:15}] }
     }
 ];
 

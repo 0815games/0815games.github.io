@@ -162,6 +162,9 @@ Object.assign(Game, {
             }
         } else {
             this._radWolkenMeldung = false;
+            if (window.CompanionSystem && typeof window.CompanionSystem.checkRadWarning === 'function') {
+                window.CompanionSystem.checkRadWarning(this.state);
+            }
         }
     },
 
@@ -172,3 +175,362 @@ Object.assign(Game, {
         return Math.ceil(this.RAD_PRO_FELD * (w.dichte || 1));
     }
 });
+
+// ============================================================================
+// B3: Ödland-Begleiter (CompanionSystem)
+// ============================================================================
+window.CompanionSystem = {
+    ROSTER: {
+        rex: {
+            id: 'rex',
+            name: 'Rex (Ödland-Hund)',
+            icon: '🐕',
+            role: 'Fährtenleser & Kampfhund',
+            slotsBonus: 4,
+            radWarnRadius: 4,
+            hitBonus: 0,
+            critBonus: 0,
+            minDmg: 6,
+            maxDmg: 12,
+            crippleChance: 0.30,
+            questId: 'q_companion_dog',
+            desc: '+4 Inventar-Slots, warnt früh vor RAD-Wolken (4 Felder), 6–12 Biss-Folgeangriff (30% Verkrüppeln).'
+        },
+        ede: {
+            id: 'ede',
+            name: 'ED-E (Augenbot)',
+            icon: '🛸',
+            role: 'Sensor-Drohne',
+            slotsBonus: 4,
+            radWarnRadius: 6,
+            hitBonus: 6,
+            critBonus: 0,
+            minDmg: 8,
+            maxDmg: 15,
+            crippleChance: 0,
+            questId: 'q_companion_ed',
+            desc: '+4 Inventar-Slots, Weitbereichs-RAD-Warnung (6 Felder), +6% V.A.T.S.-Treffer, 8–15 Laser-Folgeangriff.'
+        },
+        boone: {
+            id: 'boone',
+            name: 'Boone (Scharfschütze)',
+            icon: '🎯',
+            role: 'Veteran-Schütze',
+            slotsBonus: 3,
+            radWarnRadius: 4,
+            hitBonus: 3,
+            critBonus: 5,
+            minDmg: 12,
+            maxDmg: 22,
+            crippleChance: 0,
+            critFollowChance: 0.25,
+            questId: 'q_companion_boone',
+            desc: '+3 Inventar-Slots, RAD-Warnung, +5% Spieler-Krit, 12–22 Gewehr-Folgeangriff (25% Krit).'
+        }
+    },
+
+    ensureState: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return null;
+        if (!s.companions || typeof s.companions !== 'object') {
+            s.companions = { unlocked: [], active: null };
+        }
+        if (!Array.isArray(s.companions.unlocked)) s.companions.unlocked = [];
+        return s.companions;
+    },
+
+    getActive: function(state) {
+        const c = this.ensureState(state);
+        if (!c || !c.active) return null;
+        return this.ROSTER[c.active] || null;
+    },
+
+    getUnlocked: function(state) {
+        const c = this.ensureState(state);
+        if (!c) return [];
+        return c.unlocked.map(id => this.ROSTER[id]).filter(Boolean);
+    },
+
+    unlock: function(compId, activateIfEmpty = true) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const def = this.ROSTER[compId];
+        const c = this.ensureState();
+        if (!def || !c) return false;
+        const already = c.unlocked.includes(compId);
+        if (!already) c.unlocked.push(compId);
+        if (activateIfEmpty && !c.active) c.active = compId;
+        if (typeof Game !== 'undefined' && typeof Game.recalcStats === 'function') Game.recalcStats();
+        if (typeof UI !== 'undefined' && UI.log && !already) {
+            UI.log(`${def.icon} BEGLEITER REKRUTIERT: ${def.name}!`, 'text-cyan-300 font-bold');
+        }
+        if (typeof Game !== 'undefined' && typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    setActive: function(compId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const c = this.ensureState();
+        if (!c) return false;
+        if (!compId) {
+            c.active = null;
+            if (typeof Game.recalcStats === 'function') Game.recalcStats();
+            if (typeof UI !== 'undefined' && UI.log) UI.log('Begleiter wartet nun im Lager.', 'text-yellow-300');
+            if (typeof Game.saveGame === 'function') Game.saveGame();
+            return true;
+        }
+        if (!c.unlocked.includes(compId) || !this.ROSTER[compId]) return false;
+        c.active = compId;
+        const def = this.ROSTER[compId];
+        if (typeof Game.recalcStats === 'function') Game.recalcStats();
+        if (typeof UI !== 'undefined' && UI.log) UI.log(`${def.icon} ${def.name} begleitet dich jetzt!`, 'text-cyan-300 font-bold');
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    getSlotBonus: function(state) {
+        const active = this.getActive(state);
+        return active ? (active.slotsBonus || 0) : 0;
+    },
+
+    getHitBonus: function(state) {
+        const active = this.getActive(state);
+        return active ? (active.hitBonus || 0) : 0;
+    },
+
+    getCritBonus: function(state) {
+        const active = this.getActive(state);
+        return active ? (active.critBonus || 0) : 0;
+    },
+
+    checkRadWarning: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const active = this.getActive(s);
+        if (!s || !active || !s.player || typeof Game.radWolkenImSektor !== 'function') return null;
+        const clouds = Game.radWolkenImSektor();
+        const px = s.player.x, py = s.player.y;
+        const warnRadius = (active.radWarnRadius || 4) + 2;
+        let nearest = null;
+        let minDist = Infinity;
+        for (const w of clouds) {
+            const dx = w.x - px;
+            const dy = w.y - py;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist > w.radius && dist <= warnRadius && dist < minDist) {
+                minDist = dist;
+                nearest = { w, dx, dy, dist };
+            }
+        }
+        if (!nearest) {
+            this._lastWarnKey = null;
+            return null;
+        }
+        const dirV = nearest.dy < -1 ? 'Norden' : (nearest.dy > 1 ? 'Süden' : '');
+        const dirH = nearest.dx > 1 ? 'Osten' : (nearest.dx < -1 ? 'Westen' : '');
+        const dir = [dirV, dirH].filter(Boolean).join('-') || 'der Nähe';
+        const key = `${s.sector?.x},${s.sector?.y}:${nearest.w.x},${nearest.w.y}`;
+        if (this._lastWarnKey !== key) {
+            this._lastWarnKey = key;
+            const stepsAway = Math.max(1, Math.round(nearest.dist - nearest.w.radius));
+            const msg = `${active.icon} ${active.name.split(' ')[0]} warnt: RAD-Wolke ca. ${stepsAway} Felder im ${dir}!`;
+            if (typeof UI !== 'undefined' && UI.log) UI.log(msg, 'text-lime-300 font-bold');
+            return msg;
+        }
+        return null;
+    },
+
+    performFollowUp: function(enemy, combatRef) {
+        if (!enemy || enemy.hp <= 0 || enemy._defeated) return null;
+        const active = this.getActive(typeof Game !== 'undefined' ? Game.state : null);
+        if (!active) return null;
+
+        let dmg = active.minDmg + Math.floor(Math.random() * (active.maxDmg - active.minDmg + 1));
+        let isCrit = false;
+        if (active.critFollowChance && Math.random() < active.critFollowChance) {
+            dmg = Math.floor(dmg * 1.75);
+            isCrit = true;
+        }
+        dmg = Math.max(1, dmg);
+        enemy.hp -= dmg;
+
+        if (!enemy._vatsDebuffs) {
+            enemy._vatsDebuffs = { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] };
+        }
+        let extraNote = '';
+        if (active.crippleChance && Math.random() < active.crippleChance) {
+            enemy._vatsDebuffs.hitPenalty = Math.min(45, (enemy._vatsDebuffs.hitPenalty || 0) + 12);
+            extraNote = ' (Feind -12% Treffer)';
+        }
+        if (combatRef && typeof combatRef.log === 'function') {
+            combatRef.log(
+                `${active.icon} ${active.name.split(' ')[0]} setzt nach: -${dmg} TP${isCrit ? ' [KRIT!]' : ''}${extraNote}`,
+                'text-cyan-300 text-xs font-bold'
+            );
+        }
+        return { dmg, isCrit };
+    }
+};
+
+// ============================================================================
+// B4: Wetter- & Tag/Nacht-Zyklus inkl. RAD-Stürme (WorldWeather)
+// ============================================================================
+window.WorldWeather = {
+    KINDS: {
+        clear: { id: 'clear', label: 'KLAR', icon: '☀️', color: 'text-[#39ff14]' },
+        dust: { id: 'dust', label: 'STAUBWIND', icon: '🌬️', color: 'text-yellow-300' },
+        rain: { id: 'rain', label: 'SCHAUER', icon: '🌧️', color: 'text-cyan-300' },
+        radstorm: { id: 'radstorm', label: 'RAD-STURM', icon: '☢️', color: 'text-lime-400' }
+    },
+    NIGHT_START_MIN: 20 * 60, // 20:00
+    NIGHT_END_MIN: 6 * 60,    // 06:00
+    STORM_RAD_BASE: 6,
+
+    ensureState: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return null;
+        if (!Number.isFinite(s.worldMinutes)) s.worldMinutes = 8 * 60; // Start 08:00
+        if (!s.weather || typeof s.weather !== 'object') {
+            s.weather = { kind: 'clear', turnsLeft: 18 };
+        }
+        if (!this.KINDS[s.weather.kind]) s.weather.kind = 'clear';
+        if (!Number.isFinite(s.weather.turnsLeft)) s.weather.turnsLeft = 12;
+        return s.weather;
+    },
+
+    getClock: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        this.ensureState(s);
+        const mins = ((Math.floor(s ? s.worldMinutes : 480) % 1440) + 1440) % 1440;
+        const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+        const mm = String(mins % 60).padStart(2, '0');
+        return { minutes: mins, formatted: `${hh}:${mm}`, phase: mins / 1440 };
+    },
+
+    isNight: function(state) {
+        const { minutes } = this.getClock(state);
+        return minutes >= this.NIGHT_START_MIN || minutes < this.NIGHT_END_MIN;
+    },
+
+    getStatus: function(state) {
+        const w = this.ensureState(state);
+        const clock = this.getClock(state);
+        const night = this.isNight(state);
+        const meta = (w && this.KINDS[w.kind]) || this.KINDS.clear;
+        return {
+            kind: meta.id,
+            label: meta.label,
+            icon: meta.icon,
+            color: meta.color,
+            turnsLeft: w ? w.turnsLeft : 0,
+            isNight: night,
+            timeText: clock.formatted,
+            phase: clock.phase
+        };
+    },
+
+    _isSheltered: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return true;
+        if ((s.dungeonLevel || 0) > 0) return true;
+        if (['city', 'clinic', 'shop', 'crafting', 'bounties', 'vault'].includes(s.view)) return true;
+        const zone = String(s.zone || '');
+        if (zone.includes('Vault') || zone.includes('Rusty') || zone.includes('C.A.M.P')) return true;
+        // Aufgeschlagenes Zelt im aktuellen Sektor innerhalb von 2 Feldern schützt
+        if (s.camp && s.camp.sector && s.sector && s.player &&
+            s.camp.sector.x === s.sector.x && s.camp.sector.y === s.sector.y) {
+            const dist = Math.abs(s.player.x - s.camp.x) + Math.abs(s.player.y - s.camp.y);
+            if (dist <= 2) return true;
+        }
+        return false;
+    },
+
+    getStormProtection: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return { protected: true, reason: 'Unbekannt', reduction: 1 };
+        if (this._isSheltered(s)) return { protected: true, reason: 'Unterschlupf (Zelt/Stadt/Vault/Dungeon)', reduction: 1 };
+        const eq = s.equip || {};
+        if (eq.body && (eq.body.id === 'hazmat_suit' || eq.body.id === 'power_armor')) {
+            return { protected: true, reason: eq.body.name || 'Schutzanzug', reduction: 1 };
+        }
+        const hasMask = eq.head && eq.head.id === 'gas_mask';
+        const radResist = (typeof Game !== 'undefined' && typeof Game.equipBonus === 'function')
+            ? (Game.equipBonus('RAD_RESIST') + Game.equipBonus('RAD')) : 0;
+        if (hasMask && radResist >= 50) {
+            return { protected: true, reason: 'Gasmaske + Strahlenschutz', reduction: 0.9 };
+        }
+        return { protected: false, reason: hasMask ? 'Gasmaske (Teilschutz)' : 'Ungeschützt', reduction: 0 };
+    },
+
+    _rollNextWeather: function(biome) {
+        const r = Math.random();
+        if (biome === 'desert') {
+            if (r < 0.24) return { kind: 'radstorm', turnsLeft: 10 + Math.floor(Math.random() * 6) };
+            if (r < 0.60) return { kind: 'dust', turnsLeft: 12 + Math.floor(Math.random() * 8) };
+            return { kind: 'clear', turnsLeft: 14 + Math.floor(Math.random() * 8) };
+        }
+        if (biome === 'swamp' || biome === 'jungle') {
+            if (r < 0.12) return { kind: 'radstorm', turnsLeft: 9 + Math.floor(Math.random() * 5) };
+            if (r < 0.55) return { kind: 'rain', turnsLeft: 12 + Math.floor(Math.random() * 8) };
+            return { kind: 'clear', turnsLeft: 14 + Math.floor(Math.random() * 8) };
+        }
+        if (r < 0.10) return { kind: 'radstorm', turnsLeft: 9 + Math.floor(Math.random() * 5) };
+        if (r < 0.30) return { kind: 'dust', turnsLeft: 12 + Math.floor(Math.random() * 7) };
+        if (r < 0.48) return { kind: 'rain', turnsLeft: 10 + Math.floor(Math.random() * 6) };
+        return { kind: 'clear', turnsLeft: 16 + Math.floor(Math.random() * 10) };
+    },
+
+    tickStep: function(state) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return null;
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return null;
+        const w = this.ensureState(s);
+        const wasNight = this.isNight(s);
+        s.worldMinutes = (s.worldMinutes + 15) % 1440;
+        const nowNight = this.isNight(s);
+
+        if (wasNight !== nowNight && typeof UI !== 'undefined' && UI.log) {
+            UI.log(
+                nowNight ? '🌙 Die Nacht bricht herein (+25% XP & KK-Beute, gefährlichere Kreaturen).' : '☀️ Die Sonne geht über dem Ödland auf.',
+                nowNight ? 'text-cyan-300 font-bold' : 'text-yellow-300'
+            );
+        }
+
+        if ((s.dungeonLevel || 0) <= 0) {
+            w.turnsLeft -= 1;
+            if (w.turnsLeft <= 0) {
+                const secKey = s.sector ? `${s.sector.x},${s.sector.y}` : '0,0';
+                const biome = (typeof Game !== 'undefined' && Game.worldData && Game.worldData[secKey]?.biome) || 'wasteland';
+                const next = this._rollNextWeather(biome);
+                const prevKind = w.kind;
+                w.kind = next.kind;
+                w.turnsLeft = next.turnsLeft;
+                if (prevKind !== w.kind && typeof UI !== 'undefined' && UI.log) {
+                    const info = this.KINDS[w.kind];
+                    if (w.kind === 'radstorm') {
+                        UI.log('☢️ WARNUNG: EIN RAD-STURM ZIEHT AUF! Suche Schutz (Zelt/Stadt/Vault) oder nutze Gasmaske/Bleischutz!', 'text-lime-400 font-bold animate-pulse');
+                    } else {
+                        UI.log(`${info.icon} Wetterumschwung: ${info.label}.`, info.color);
+                    }
+                }
+            }
+
+            if (w.kind === 'radstorm') {
+                const prot = this.getStormProtection(s);
+                if (!prot.protected) {
+                    if (typeof Game !== 'undefined' && typeof Game.addRadiation === 'function') {
+                        Game.addRadiation(this.STORM_RAD_BASE);
+                    }
+                    if (!this._stormWarned && typeof UI !== 'undefined' && UI.log) {
+                        this._stormWarned = true;
+                        UI.log(`☢️ RAD-Sturm trifft dich! (${prot.reason})`, 'text-lime-400 font-bold');
+                    }
+                } else {
+                    this._stormWarned = false;
+                }
+            } else {
+                this._stormWarned = false;
+            }
+        }
+        return this.getStatus(s);
+    }
+};
+

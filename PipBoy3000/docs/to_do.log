@@ -1,61 +1,49 @@
-# Pip-Boy 3003 — offene Punkte
-# Stand: 24.11.2026 (nach dem Umbau auf Bündel + Tests, siehe ANALYSE.md)
+# Pip-Boy 3003 — Aufgaben- & Statusliste
+# Stand: 24.11.2026 (aktualisiert nach v14.0.62)
 
-## Dringend
+## Erledigt
 
-- [x] ADMIN-ANMELDUNG: Klartext-Zugangsdaten (gatePass, adminUser, adminPass)
-      wurden aus src/admin.js entfernt; Anmeldung läuft über Firebase-Auth mit
-      freigegebener Admin-UID und database.rules.json (tests/admin-login.test.mjs
-      inkl. Schreibpfad-Tests).
+- [x] ADMIN-ANMELDUNG: Klartext-Zugangsdaten entfernt; Firebase-Auth mit
+      freigegebener Admin-UID und `database.rules.json` aktiv
+      (`tests/admin-login.test.mjs` inkl. Schreibpfad-Tests).
+- [x] Monster-Drops & Bestiarium-Items vervollständigt (`ANALYSE.md` B4).
+- [x] Munitionssystem verbunden (6 Munitionssorten, gestaffelter Verbrauch,
+      Shop-Bestände, Rezepte, automatischer Nahkampfwechsel bei leerer Waffe).
+- [x] Loot-Präfixe, Würfelspiel und echter Katalogschaden angeschlossen
+      (`BEFUNDE.md` 9, 10).
+- [x] Kronkorken-Drops über `safeGiveItem` als Guthaben verbucht (`BEFUNDE.md` 5).
+- [x] Dynamische Tailwind-Klassen durch vollständige Paletten ersetzt (`BEFUNDE.md` 6).
+- [x] Toter Code entfernt (`radio.html`, `vault.html`, `renderCharStats`/`Perks`,
+      `quests.html`-Detailrest; `BEFUNDE.md` 2, 3).
+- [x] POI-Fenster (`#worldmap-poi-overlay`) auf der Weltkarte samt „ZEIGEN“,
+      „ALS ZIEL“ und X/ESC-Schließen implementiert (`v14.0.60`).
+- [x] Bewegungssperre (`UI.istBlockierendesOverlayOffen`) für alle Overlays
+      inkl. `.hidden`/Anzeige-Fenstern umgesetzt (`v14.0.60`).
+- [x] Spielstand-Kompaktierung: `explored` speichert Sektoren RLE-komprimiert
+      unter `s:sx,sy` (>90 % kleiner) inkl. Altstand-Migration (`v14.0.60`).
+- [x] Monsterdaten zusammengeführt (`data_monsters.js` nutzt `Object.assign`,
+      `ANALYSE.md` B10; `v14.0.60`).
+- [x] Balancing-Befunde aus `docs/BALANCE_BEFUNDE.md` behoben und durch
+      `tests/balance.test.mjs` abgesichert.
+- [x] CI-Workflow `.github/workflows/pipboy-verify.yml` eingerichtet.
+- [x] Firebase v10 modular (`src/firebase-sdk.js`, `firebase@10.14.1`) lokal
+      in `app.js` und `admin.js` gebündelt (`v14.0.61`).
+- [x] 5 neue Quests inkl. Anfänger-, Tutorial-, Waffen-Modding- und Boss-Kette
+      (`q_first_aid`, `q_tutorial_gear`, `q_mod_craft`, `q_mod_master`,
+      `q_boss_hunter`; `v14.0.61`).
+- [x] Handbuch (`docs/README.md`) und V.A.T.S.-Bestiarium mit Monster-Portraits
+      sowie Live-Suche und Akkordeon-Kapiteln modernisiert (`v14.0.62`).
+- [x] Minispiele konsolidiert (`data_minigames.js`, `ui_render_minigames.js`,
+      `ui_input.js`, `ui_render_core.js`, `game_map.js`): einheitliches Cleanup,
+      Abbruch über ESC/Button (`end(null)`), Haltbarkeits-/Schwierigkeitsanzeige,
+      Touch/Maus/Tastatur-Steuerung und Terminal-Hacking-Truhen in City/Military/Tower.
+- [x] Koop-Modus finalisiert (`coop-session.js`, `ui_coop_combat.js`,
+      `tests/coop-combat-view.test.mjs`, `tests/coop-session-ui.test.mjs`):
+      Kampflauf-Anzeige (`lastEvent`), sauberer `TRUPP VERLASSEN`-Ausstieg bei
+      Kampfniederlage (`status === 'down'`) inkl. Overlay-Bereinigung,
+      Host-Sektorwechsel-Menü (`SEKTOR ▸`) und Trupp-Restlaufzeit im Koop-HUD.
 
-## Aus der alten to_do.log — erledigt oder erklärt
+## Noch offen (Geräteprüfung)
 
-- [x] Items werden beim Aufsammeln nicht immer richtig angezeigt
-      -> Ursache gefunden und behoben: sechs Monster-Drops hatten keine
-         Item-Definition und wurden in der Inventaransicht übersprungen
-         (ANALYSE.md B4).
-- [x] kein Munitionsverbrauch
-      -> verbunden (BEFUNDE.md Punkt 4, löst B9).
-- [x] POI-Fenster auf der Weltkarte (ohne Funktion, per ESC/X schließbar)
-      -> behoben: Klick auf Weltkarten-POIs oder „ORTE“ öffnet #worldmap-poi-overlay
-         mit Entfernungs-/Peilungsinfo, „ALS ZIEL“ & „ZEIGEN“, schließbar per X/ESC.
-- [x] Bewegung sperren, sobald irgendein Menü oder Popup offen ist
-      -> behoben: UI.istBlockierendesOverlayOffen() prüft jetzt zentral auch alle
-         älteren .hidden-/display-Overlays (#main-nav, #manual-overlay,
-         #patch-notes-overlay, #player-list-overlay, #worldmap-poi-overlay,
-         #bug-report-overlay, #reset-overlay) in Game.move, Tastatur & Touch-Joystick.
-- [x] Lockpicking auf Truhen in Dungeons
-      -> vorhanden: openChest ab Dungeon-Ebene 3 startet das Minigame.
-- [ ] Neue und mehr Quests (5 Stück, davon eine Anfängerquest)
-- [ ] Tutorial als Abfolge von Anfängerquests
-- [ ] Quests zum Waffen-Modding (Anfangsquest „Meisterbüchsenmacher“ vorhanden, weitere Ausbauquests offen)
-
-## Aus dem Umbau neu
-
-- [x] Monsterdaten zusammenführen: data_monsters.js nutzt jetzt Object.assign
-      statt den Katalog zu ersetzen (ANALYSE.md B10, tests/punkt2-altlasten.test.mjs).
-- [ ] Firebase v9/v10 modular — bewusst noch auf compat 8.10.1 belassen, da Offline-CDN-Fallback & boot-robustheit.test.mjs darauf aufbauen; spätere Eigenmigration möglich.
-- [x] templates/radio.html und vault.html waren nie erreichbar (radio rief
-      nicht existierende Functions). Gelöscht, dazu der tote Detail-Block in
-      quests.html (BEFUNDE.md Punkt 2).
-- [x] Munition ist verbunden: sechs Arten, gestaffelter Verbrauch, eigener
-      Shop-Bestand, fünf neue Rezepte. Der "WAFFE LEER"-Zweig ist erstmals
-      erreichbar (BEFUNDE.md Punkt 4, löst B9).
-- [x] Loot-Präfixe und das Würfelspiel sind angeschlossen, Waffen machen
-      endlich ihren Katalogschaden statt überall 2 (BEFUNDE.md Punkte 9, 10).
-- [x] Kronkorken-Drops landen als Guthaben statt als Phantom-Item: Combat.win
-      nutzt jetzt safeGiveItem (BEFUNDE.md Punkt 5).
-- [x] Dynamische Tailwind-Klassen durch vollständige Paletten ersetzt
-      (BEFUNDE.md Punkt 6).
-- [x] renderCharStats/renderCharPerks in ui_view_inv.js waren toter Code —
-      205 Zeilen entfernt, Aufrufer umgestellt (BEFUNDE.md Punkt 3).
-- [x] Balancing: alle sieben Punkte aus docs/BALANCE_BEFUNDE.md behoben.
-      Rüstung schützt, Buff-Items wirken, Strahlungsresistenz zählt, CHA
-      beeinflusst Preise, Truhen haben drei Typen (Dietrich, Bombe, Terminal)
-      und damit sind hacking und defusal erreichbar, Waffenpreise folgen dem
-      Schaden. Wächter: tests/balance.test.mjs (13 Tests, jetzt streng).
-- [x] Spielstand verkleinern: explored speichert Sektoren jetzt RLE-komprimiert
-      unter `s:sx,sy` (>90 % kleiner) inkl. Verlustfreier Altstand-Migration und
-      Wiederherstellung/Bereinigung von sectorExploredCache beim Dungeon-Exit.
-- [x] CI: `.github/workflows/pipboy-verify.yml` baut, testet und prüft, dass der
-      eingecheckte Build zum Quellstand passt; dazu der Portal-Test.
+- [ ] Manuelle Geräteabnahme auf echtem Smartphone/Touch-Gerät und zu zweit im
+      Live-Browser (Firebase-RTDB-Koop; derzeit per JSDOM- und Render-Tests geprüft).

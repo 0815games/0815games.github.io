@@ -69,6 +69,15 @@ window.GameData.recipes = [
     { id: 'craft_mod_ext_mag', type: 'weapon_mod', out: 'mod_ext_mag', count: 1, req: { 'springs': 3, 'gears': 3, 'junk_metal': 4 }, lvl: 4 },
     { id: 'craft_mod_receiver_hardened', type: 'weapon_mod', out: 'mod_receiver_hardened', count: 1, req: { 'titanium': 1, 'gears': 4, 'screws': 5, 'oil': 2 }, lvl: 5 },
     { id: 'craft_mod_overcharge_coil', type: 'weapon_mod', out: 'mod_overcharge_coil', count: 1, req: { 'circuit': 3, 'nuclear_mat': 2, 'springs': 2 }, lvl: 6 },
+
+    // --- RÜSTUNGS-MODS & TAKTIK-GRANATEN ---
+    { id: 'craft_armor_mod_lead', type: 'armor_mod', out: 'armor_mod_lead', count: 1, req: { 'junk_metal': 4, 'adhesive': 1 }, lvl: 1 },
+    { id: 'craft_armor_mod_pockets', type: 'armor_mod', out: 'armor_mod_pockets', count: 1, req: { 'leather': 3, 'cloth': 4, 'duct_tape': 2 }, lvl: 1 },
+    { id: 'craft_armor_mod_titanium', type: 'armor_mod', out: 'armor_mod_titanium', count: 1, req: { 'titanium': 1, 'screws': 4, 'adhesive': 2 }, lvl: 3 },
+    { id: 'craft_armor_mod_servo', type: 'armor_mod', out: 'armor_mod_servo', count: 1, req: { 'circuit': 2, 'springs': 3, 'gears': 3 }, lvl: 4 },
+    { id: 'craft_frag_grenade', type: 'ammo', out: 'frag_grenade', count: 2, req: { 'junk_metal': 2, 'gunpowder': 2, 'screws': 1 }, lvl: 1 },
+    { id: 'craft_flash_grenade', type: 'ammo', out: 'flash_grenade', count: 2, req: { 'junk_metal': 2, 'oil': 1, 'adhesive': 1 }, lvl: 1 },
+    { id: 'craft_emp_grenade', type: 'ammo', out: 'emp_grenade', count: 2, req: { 'circuit': 2, 'springs': 1, 'nuclear_mat': 1 }, lvl: 3 },
     
     // --- COOKING ---
     { id: 'cook_roach', type: 'cooking', out: 'cooked_roach', count: 1, req: { 'meat_roach': 1 }, lvl: 1 },

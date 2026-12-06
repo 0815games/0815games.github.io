@@ -1,0 +1,349 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {join, dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {webcrypto} from 'node:crypto';
+import {loadBundle} from './helpers/load-bundle.mjs';
+import {createFirebaseCoopClient} from '../src/multiplayer/firebase-coop-client.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+function setupGame(overrides = {}) {
+  const {window} = loadBundle(join(ROOT, 'app.js'));
+  window.document.body.innerHTML = '<div id="view-container"></div>';
+  window.Game.state = {
+    playerName: 'Tester',
+    lvl: 5,
+    xp: 0,
+    hp: 100,
+    maxHp: 100,
+    rads: 0,
+    caps: 500,
+    kills: 0,
+    stats: {STR: 5, PER: 5, END: 5, INT: 5, AGI: 5, LUC: 5},
+    perks: {},
+    inventory: [],
+    equip: {
+      weapon: {id: 'pistol_10mm', name: '10mm Pistole', type: 'weapon', count: 1},
+      body: {id: 'vault_suit', name: 'Vault-Anzug', type: 'body', def: 1, count: 1}
+    },
+    activeQuests: [],
+    completedQuests: [],
+    knownRecipes: [],
+    visitedSectors: ['0,0'],
+    sector: {x: 0, y: 0},
+    player: {x: 25, y: 25, rot: 0},
+    explored: {},
+    discoveredPOIs: {},
+    zone: 'Ödland (0,0)',
+    worldMinutes: 480,
+    weather: {kind: 'clear', turnsLeft: 12},
+    bestiary: {},
+    ...overrides
+  };
+  window.Game.saveGame = () => {};
+  window.Game.draw = () => {};
+  if (window.UI) {
+    window.UI.log = () => {};
+    window.UI.update = () => {};
+    window.UI.switchView = async () => {};
+  }
+  return {window, Game: window.Game, UI: window.UI, Combat: window.Combat};
+}
+
+test('B1: Rüstungs-Modding & Set-Boni wirken auf DEF, Tragekapazität, RAD-Schutz und Werkbank-UI', () => {
+  const {window, Game, UI} = setupGame({
+    inventory: [
+      {id: 'armor_mod_lead', count: 1},
+      {id: 'armor_mod_pockets', count: 1},
+      {id: 'armor_mod_titanium', count: 1},
+      {id: 'armor_mod_servo', count: 1}
+    ],
+    equip: {
+      weapon: {id: 'fists', name: 'Fäuste', baseDmg: 2, type: 'weapon'},
+      body: {id: 'combat_armor', name: 'Kampfrüstung', type: 'body', def: 12, count: 1},
+      head: {id: 'helmet_combat', name: 'Kampfhelm', type: 'head', def: 5, count: 1},
+      arms: {id: 'combat_arms', name: 'Kampfarmschienen', type: 'arms', def: 5, count: 1},
+      legs: {id: 'combat_legs', name: 'Kampfbeinschützer', type: 'legs', def: 5, count: 1},
+      back: {id: 'backpack_leather', name: 'Leder-Rucksack', type: 'back', bonus: {slots: 6}, count: 1}
+    }
+  });
+
+  // Combat Set 4/5 aktiv: +8 DEF, +2 STR, +2 END, +5% Krit
+  const activeSets = window.ArmorSets.getActiveSets(Game.state);
+  assert.equal(activeSets.length, 1);
+  assert.equal(activeSets[0].id, 'combat');
+  assert.equal(activeSets[0].count, 4);
+
+  const defBeforeMods = Game.equipDef();
+  // 12 + 5 + 5 + 5 + 8 (Set-Bonus) = 35
+  assert.equal(defBeforeMods, 35);
+  const slotsBeforeMods = Game.getMaxSlots();
+  // 10 + 5 Base-STR + 6 Rucksack = 21; Combat-Set (4/5) gibt +2 STR -> getStat('STR') == 7
+  assert.equal(slotsBeforeMods, 21);
+  assert.equal(Game.getStat('STR'), 7);
+
+  // Mods anlegen: Blei + Titan auf Körper, Taschen auf Rucksack, Servo auf Arme
+  assert.equal(window.ArmorMods.installMod('equip', 'body', 0), true); // armor_mod_lead (+1 DEF, +25 RAD_RESIST)
+  // Nach splice ist titanium jetzt Index 1, pockets Index 0
+  assert.equal(window.ArmorMods.installMod('equip', 'back', 0), true); // armor_mod_pockets (+4 slots)
+  assert.equal(window.ArmorMods.installMod('equip', 'body', 0), true); // armor_mod_titanium (+4 DEF)
+  assert.equal(window.ArmorMods.installMod('equip', 'arms', 0), true); // armor_mod_servo (+2 DEF, +1 STR, +1 AGI)
+
+  assert.equal(Game.equipDef(), 35 + 1 + 4 + 2);
+  // +4 slots von Taschen auf Rucksack; Servo erhöht STR & AGI auf 8 bzw. 6
+  assert.equal(Game.getMaxSlots(), 21 + 4);
+  assert.equal(Game.getStat('STR'), 8);
+  assert.equal(Game.getStat('AGI'), 6);
+  assert.ok(Game.equipBonus('RAD_RESIST') >= 25);
+  // Strahlungsdosis sinkt durch Bleiauskleidung
+  assert.ok(Game.strahlungsDosis(20, true) <= 15);
+
+  // Werkbank MODDEN & Charakteransicht rendern sauber
+  UI.renderCrafting('mod');
+  assert.ok(window.document.getElementById('crafting-list').textContent.includes('RÜSTUNGS- & RUCKSACK-MODDING'));
+  UI.renderStats('stats');
+  assert.ok(window.document.getElementById('char-scroll-content').textContent.includes('Kampf-Set'));
+
+  // Ausbauen & Zerlegen
+  assert.equal(window.ArmorMods.removeMod('equip', 'body', 'lining'), true);
+  const modIdx = Game.state.inventory.findIndex(i => i.id === 'armor_mod_lead');
+  assert.ok(modIdx >= 0);
+  assert.equal(window.ArmorMods.scrapMod(modIdx), true);
+  assert.ok(Game.state.inventory.some(i => i.id === 'screws' && i.count >= 2));
+});
+
+test('B2: Taktik-Granaten & Kampf-Items wirken im V.A.T.S.-Kampf (inkl. 2.5× EMP-Betäubung & 100% Blend-Flucht)', () => {
+  const {window, Game, UI, Combat} = setupGame({
+    inventory: [
+      {id: 'frag_grenade', count: 1},
+      {id: 'emp_grenade', count: 1},
+      {id: 'flash_grenade', count: 1},
+      {id: 'stealth_boy', count: 1}
+    ]
+  });
+
+  // Combat HTML in DOM laden
+  window.document.getElementById('view-container').innerHTML = readFileSync(join(ROOT, 'templates/combat.html'), 'utf8');
+
+  // Protectron spawnen
+  Combat.start({id: 'protectron', name: 'Protectron', hp: 180, maxHp: 180, dmg: 15, xp: 40});
+  Combat.turn = 'player';
+  UI.updateVatsStatusBars(Combat.enemy);
+
+  const tacBar = window.document.getElementById('vats-tactical-bar');
+  assert.ok(tacBar && tacBar.textContent.includes('EMP'));
+  assert.ok(tacBar.textContent.includes('SPLITTER'));
+  assert.ok(tacBar.textContent.includes('BLITZ'));
+
+  // 1. EMP-Granate gegen Roboter: 2.5x Schaden & Betäubung
+  const hpBeforeEmp = Combat.enemy.hp;
+  assert.equal(Combat.useCombatItem('emp_grenade'), true);
+  const empDmg = hpBeforeEmp - Combat.enemy.hp;
+  assert.ok(empDmg >= 70, `EMP sollte gegen Protectron >=70 Schaden machen, war ${empDmg}`);
+  assert.equal(Combat.enemy._vatsDebuffs.stunnedTurns, 1);
+
+  // enemyTurn überspringt Zug wegen Betäubung
+  const playerHpBefore = Game.state.hp;
+  Combat.enemyTurn();
+  assert.equal(Game.state.hp, playerHpBefore);
+  assert.equal(Combat.turn, 'player');
+
+  // 2. Splittergranate verursacht Schaden + Blutung
+  const hpBeforeFrag = Combat.enemy.hp;
+  assert.equal(Combat.useCombatItem('frag_grenade'), true);
+  assert.ok(hpBeforeFrag - Combat.enemy.hp >= 35);
+  assert.ok(Combat.enemy._vatsDebuffs.bleedTurns >= 2);
+
+  // 3. Blendgranate garantiert sichere Flucht trotz schlechtem Random
+  Combat.turn = 'player';
+  assert.equal(Combat.useCombatItem('flash_grenade'), true);
+  assert.equal(Combat.enemy._vatsDebuffs.guaranteedFlee, true);
+  Combat.turn = 'player';
+  const origRandom = window.Math.random;
+  window.Math.random = () => 0.99; // ohne Blendgranate würde Flucht scheitern
+  try {
+    Combat.flee();
+  } finally {
+    window.Math.random = origRandom;
+  }
+  assert.equal(Combat.ended, true);
+});
+
+test('B3: Ödland-Begleiter wird per Quest freigeschaltet, trägt Slots bei, warnt vor RAD-Wolken und greift im Kampf nach', () => {
+  const {window, Game, UI, Combat} = setupGame({
+    inventory: [{id: 'ammo_10mm', count: 10}]
+  });
+
+  const slotsBase = Game.getMaxSlots();
+  // Begleiter-Quest starten & abschließen
+  Game.state.activeQuests.push({id: 'q_companion_dog', progress: 2, max: 3, type: 'kill', target: 'wildDog'});
+  Game.updateQuestProgress('kill', 'wildDog', 1);
+
+  assert.ok(Game.state.completedQuests.includes('q_companion_dog'));
+  const active = window.CompanionSystem.getActive(Game.state);
+  assert.ok(active && active.id === 'rex');
+  assert.equal(Game.getMaxSlots(), slotsBase + active.slotsBonus);
+
+  // RAD-Wolken-Frühwarnung
+  Game.state.radClouds = [{sektor: {x: 0, y: 0}, x: 29, y: 25, radius: 2, dichte: 1, zug: Date.now()}];
+  const warnMsg = window.CompanionSystem.checkRadWarning(Game.state);
+  assert.ok(warnMsg && warnMsg.includes('RAD-Wolke'));
+
+  // Folgeangriff im Kampf
+  Combat.start({id: 'raider', name: 'Raider', hp: 100, maxHp: 100, dmg: 5, xp: 20});
+  Combat.turn = 'player';
+  const origRandom = window.Math.random;
+  window.Math.random = () => 0.1; // trifft UND löst Begleiter-Folgeangriff (< 0.35) aus
+  try {
+    Combat.playerAttack(1);
+  } finally {
+    window.Math.random = origRandom;
+  }
+  assert.ok(Combat.enemy.hp < 100, 'Gegner hätte Schaden nehmen müssen');
+  assert.ok(Array.isArray(Combat.logData) && Combat.logData.some(e => (e && (e.t || '')).includes('Rex')), 'Begleiter Rex hätte Folgeangriff ausführen müssen');
+
+  // Begleiter-Treff UI in Rusty Springs
+  UI.renderCompanions();
+  assert.ok(window.document.getElementById('companion-list').textContent.includes('Rex'));
+});
+
+test('B4: Wetter- & Tag/Nacht-Zyklus erhöht Nachtbeute/+XP und schützt/bestraft bei RAD-Stürmen', () => {
+  const {window, Game} = setupGame({
+    worldMinutes: 19 * 60 + 50, // 19:50
+    weather: {kind: 'radstorm', turnsLeft: 5}
+  });
+
+  // 1 Schritt (+15 Min) -> 20:05 (Nacht) & ungeschützt im RAD-Sturm -> RAD steigt
+  const radsBefore = Game.state.rads;
+  const st = window.WorldWeather.tickStep(Game.state);
+  assert.equal(st.isNight, true);
+  assert.ok(Game.state.rads > radsBefore, 'Ungeschützt im RAD-Sturm muss RAD steigen');
+
+  // Nacht-Spawns geben +25% Loot/XP
+  let startedEnemy = null;
+  window.Combat.start = (e) => { startedEnemy = e; };
+  Game.startCombat();
+  assert.ok(startedEnemy && startedEnemy.isNocturnal === true);
+
+  // Schutz durch C.A.M.P. / Zelt oder Schutzanzug / Gasmaske+Bleiauskleidung
+  Game.state.equip.body = {id: 'hazmat_suit', name: 'Strahlenschutzanzug', type: 'body', def: 2, bonus: {RAD: 1000}};
+  const protSuit = window.WorldWeather.getStormProtection(Game.state);
+  assert.equal(protSuit.protected, true);
+
+  Game.state.equip.body = {id: 'vault_suit', name: 'Vault-Anzug', type: 'body', def: 1};
+  Game.state.equip.head = {id: 'gas_mask', name: 'Gasmaske', type: 'head', def: 2, bonus: {RAD: 20}};
+  Game.state.equip.body.props = {bonus: {RAD_RESIST: 50}};
+  const protMaskLead = window.WorldWeather.getStormProtection(Game.state);
+  assert.equal(protMaskLead.protected, true);
+
+  const radsProtectedBefore = Game.state.rads;
+  window.WorldWeather.tickStep(Game.state);
+  assert.equal(Game.state.rads, radsProtectedBefore);
+});
+
+test('B5: Koop-Dungeons (3-Stufen-Run + Boss) & Spieler-Handel (Bait-and-Switch-Schutz + Commit)', async () => {
+  const store = {};
+  const setAt = (path, val) => {
+    const parts = path.split('/').filter(Boolean);
+    let cur = store;
+    for (let i = 0; i < parts.length - 1; i++) {
+      if (!cur[parts[i]] || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+      cur = cur[parts[i]];
+    }
+    cur[parts[parts.length - 1]] = val === undefined ? null : JSON.parse(JSON.stringify(val));
+  };
+  const getAt = (path) => {
+    const parts = path.split('/').filter(Boolean);
+    let cur = store;
+    for (const p of parts) {
+      if (!cur || typeof cur !== 'object') return null;
+      cur = cur[p];
+    }
+    return cur === undefined ? null : JSON.parse(JSON.stringify(cur));
+  };
+  const makeDb = () => ({
+    ref(path) {
+      return {
+        once: async () => ({exists: () => getAt(path) !== null, val: () => getAt(path)}),
+        set: async (v) => setAt(path, v),
+        transaction: async (fn) => {
+          const next = fn(getAt(path));
+          setAt(path, next);
+          return {committed: true, snapshot: {val: () => getAt(path)}};
+        }
+      };
+    }
+  });
+
+  const db = makeDb();
+  const teamId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  setAt(`coopDirect/teams/${teamId}/meta`, {
+    id: teamId, host: 'host1', guest: 'guest1', state: 'active', until: Date.now() + 600000
+  });
+  setAt(`coopDirect/teams/${teamId}/profiles/host1`, {
+    uid: 'host1', hp: 100, maxHp: 100, str: 5, per: 5, agi: 5, armor: 5, damage: 20, ranged: false, ammo: 0, ammoCost: 0, stimpacks: 2, heal: 20, crit: 10, lvl: 5
+  });
+  setAt(`coopDirect/teams/${teamId}/profiles/guest1`, {
+    uid: 'guest1', hp: 100, maxHp: 100, str: 5, per: 5, agi: 5, armor: 5, damage: 20, ranged: false, ammo: 0, ammoCost: 0, stimpacks: 2, heal: 20, crit: 10, lvl: 5
+  });
+
+  const makeClient = (uid) => createFirebaseCoopClient({
+    network: {db, myId: uid, sessionId: `sess_${uid}`, active: true, auth: {currentUser: {uid}}},
+    identity: {check() {}},
+    getGame: () => ({state: {sector: {x: 0, y: 0}, view: 'map', lvl: 5, equip: {}, inventory: []}}),
+    getGameData: () => ({
+      items: {frag_grenade: {name: 'Splittergranate', type: 'grenade'}, mod_scope: {name: 'Zielfernrohr', type: 'weapon_mod'}},
+      monsters: {raider: {name: 'Raider', hp: 40, dmg: 6, xp: [10, 20], loot: 20, drops: []}}
+    }),
+    crypto: webcrypto
+  });
+
+  const host = makeClient('host1');
+  const guest = makeClient('guest1');
+
+  // 1. Koop-Dungeon: Start Ebene 1 -> 2 -> 3 (Boss) -> Cleared -> Belohnung
+  const d1 = await host.startDungeon(teamId, 'market');
+  assert.equal(d1.level, 1);
+  assert.equal(d1.status, 'active');
+
+  // Ebene 1 Kampf startet skaliert mit Dungeon-Kontext
+  const b1 = await host.startLabCombat('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', {teamId, encounterId: 'cccccccccccccccccccccccccccccccc'});
+  assert.equal(b1.status, 'active');
+
+  const d2 = await host.advanceDungeon(teamId, d1.id);
+  assert.equal(d2.level, 2);
+  const d3 = await host.advanceDungeon(teamId, d1.id);
+  assert.equal(d3.level, 3);
+  const dCleared = await host.advanceDungeon(teamId, d1.id);
+  assert.equal(dCleared.status, 'cleared');
+
+  const claimedHost = await host.claimDungeonReward(teamId, d1.id);
+  const claimedGuest = await guest.claimDungeonReward(teamId, d1.id);
+  assert.equal(claimedHost.claimedBy.host1, true);
+  assert.equal(claimedGuest.claimedBy.guest1, true);
+
+  // 2. Spieler-Handel mit Bait-and-Switch-Schutz
+  const tOpen = await host.openTrade(teamId);
+  assert.equal(tOpen.status, 'open');
+
+  await host.offerTrade(teamId, {tradeId: tOpen.id, caps: 100, item: {id: 'frag_grenade', count: 1}});
+  await guest.offerTrade(teamId, {tradeId: tOpen.id, caps: 0, item: {id: 'mod_scope', count: 1}});
+
+  // Host bestätigt zuerst
+  const cHost1 = await host.confirmTrade(teamId, tOpen.id);
+  assert.equal(cHost1.status, 'open');
+  assert.equal(cHost1.offers.host1.confirmed, true);
+
+  // Gast ändert Angebot -> Host-Bestätigung wird zurückgesetzt!
+  const afterEdit = await guest.offerTrade(teamId, {tradeId: tOpen.id, caps: 25, item: {id: 'mod_scope', count: 1}});
+  assert.equal(afterEdit.offers.host1.confirmed, false);
+
+  // Jetzt bestätigen beide -> committed!
+  await host.confirmTrade(teamId, tOpen.id);
+  const committed = await guest.confirmTrade(teamId, tOpen.id);
+  assert.equal(committed.status, 'committed');
+  assert.equal(committed.offers.host1.caps, 100);
+  assert.equal(committed.offers.guest1.caps, 25);
+});

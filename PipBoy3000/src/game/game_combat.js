@@ -346,6 +346,73 @@ window.VatsSystem = {
     }
 };
 
+window.BestiaryMastery = {
+    TIERS: [
+        { min: 5, dmgPct: 5, critPct: 0, label: 'JÄGER I' },
+        { min: 15, dmgPct: 10, critPct: 5, label: 'JÄGER II' },
+        { min: 30, dmgPct: 15, critPct: 10, label: 'MEISTERJÄGER' }
+    ],
+    resolveId: function(enemyOrId) {
+        if (!enemyOrId) return null;
+        if (typeof enemyOrId === 'string') return enemyOrId;
+        if (enemyOrId.bossBaseId) return enemyOrId.bossBaseId;
+        if (enemyOrId.id) return enemyOrId.id;
+        const name = String(enemyOrId.name || '').replace(/^Legendäre\s+/i, '').replace(/^Legendärer\s+/i, '').trim();
+        if (typeof Game !== 'undefined' && Game.monsters) {
+            for (const k of Object.keys(Game.monsters)) {
+                if (Game.monsters[k] && Game.monsters[k].name === name) return k;
+            }
+        }
+        if (typeof window !== 'undefined' && window.DungeonBosses && window.DungeonBosses.configs) {
+            for (const cfg of Object.values(window.DungeonBosses.configs)) {
+                if (cfg && cfg.name === name) return cfg.baseId;
+            }
+        }
+        return null;
+    },
+    getKills: function(enemyOrId, state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const id = this.resolveId(enemyOrId);
+        if (!s || !id || !s.bestiary || typeof s.bestiary !== 'object') return 0;
+        const n = Number(s.bestiary[id] || 0);
+        return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    },
+    getBonus: function(enemyOrId, state) {
+        const id = this.resolveId(enemyOrId);
+        const kills = this.getKills(id, state);
+        let activeTier = null;
+        let nextThreshold = this.TIERS[0].min;
+        for (const t of this.TIERS) {
+            if (kills >= t.min) activeTier = t;
+            else { nextThreshold = t.min; break; }
+        }
+        if (activeTier && kills >= this.TIERS[this.TIERS.length - 1].min) nextThreshold = null;
+        const dmgPct = activeTier ? activeTier.dmgPct : 0;
+        const critPct = activeTier ? activeTier.critPct : 0;
+        return {
+            id,
+            kills,
+            tier: activeTier ? activeTier.label : null,
+            dmgPct,
+            critPct,
+            dmgMult: 1 + (dmgPct / 100),
+            critBonus: critPct,
+            nextThreshold
+        };
+    },
+    recordKill: function(enemy, state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const id = this.resolveId(enemy);
+        if (!s || !id) return { id: null, kills: 0, unlockedTier: null };
+        if (!s.bestiary || typeof s.bestiary !== 'object') s.bestiary = {};
+        const prev = Number(s.bestiary[id] || 0);
+        const next = (Number.isFinite(prev) && prev > 0 ? Math.floor(prev) : 0) + 1;
+        s.bestiary[id] = next;
+        const unlockedTier = this.TIERS.find(t => t.min === next) || null;
+        return { id, kills: next, unlockedTier };
+    }
+};
+
 window.Combat = {
     enemy: null,
     turn: 'player', 
@@ -398,6 +465,10 @@ window.Combat = {
         this.selectedPart = Math.min(1, Math.max(0, this.bodyParts.length - 1)); 
         
         this.log(`Kampf gestartet gegen: ${this.enemy.name}`, 'text-yellow-400 blink-red');
+        const mastery = window.BestiaryMastery ? window.BestiaryMastery.getBonus(this.enemy, Game.state) : null;
+        if (mastery && mastery.tier) {
+            this.log(`🏆 ${mastery.tier}: +${mastery.dmgPct}% DMG${mastery.critPct ? `, +${mastery.critPct}% KRIT` : ''}`, 'text-cyan-300 text-xs');
+        }
         UI.switchView('combat').then(() => {
             this.render();
             this.moveSelection(0); 
@@ -555,6 +626,9 @@ window.Combat = {
 
         if (!wCls.isRanged) chance += 20;
         if (wpn.props && wpn.props.hitBonus) chance += wpn.props.hitBonus;
+        if (window.CompanionSystem && typeof window.CompanionSystem.getHitBonus === 'function') {
+            chance += window.CompanionSystem.getHitBonus(Game.state);
+        }
         if (window.VatsSystem) {
             const pMod = window.VatsSystem.getPartModifiers(wpn, part, this.enemy);
             chance += pMod.hitBonus;
@@ -627,8 +701,13 @@ window.Combat = {
             if (pMod.dmgMultExtra && pMod.dmgMultExtra !== 1) dmg *= pMod.dmgMultExtra;
             if (pMod.vsRobotMult && pMod.vsRobotMult !== 1) dmg *= pMod.vsRobotMult;
 
+            const mastery = window.BestiaryMastery ? window.BestiaryMastery.getBonus(this.enemy, Game.state) : null;
+            if (mastery && mastery.dmgMult > 1) dmg *= mastery.dmgMult;
+
             let isCrit = false;
-            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0) + (pMod.critBonus || 0); 
+            const stealthCrit = (this.enemy && this.enemy._vatsDebuffs && this.enemy._vatsDebuffs.stealthCrit) ? 25 : 0;
+            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0) + (pMod.critBonus || 0) + (mastery ? mastery.critBonus : 0) + stealthCrit; 
+            if (stealthCrit && this.enemy && this.enemy._vatsDebuffs) this.enemy._vatsDebuffs.stealthCrit = false; 
             
             if(Math.random() * 100 <= critChance) {
                 dmg *= 2;
@@ -712,9 +791,112 @@ window.Combat = {
             this.triggerFeedback('miss');
         }
 
+        if (window.CompanionSystem && typeof window.CompanionSystem.performFollowUp === 'function' && this.enemy && this.enemy.hp > 0) {
+            window.CompanionSystem.performFollowUp(this.enemy, this);
+            if (this.enemy.hp <= 0) {
+                this.win();
+                return;
+            }
+        }
+
         this.turn = 'enemy';
         this.render(); 
         setTimeout(() => this.enemyTurn(), 1000);
+    },
+
+    useCombatItem: function(itemId) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (this.ended || !this.enemy || this.enemy.hp <= 0 || this.enemy._defeated || this.turn !== 'player') return false;
+        if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return false;
+        const itemDef = Game.items && Game.items[itemId];
+        if (!itemDef) return false;
+        const invCount = Game.state.inventory.filter(i => i && i.id === itemId).reduce((s, i) => s + (Number(i.count) || 0), 0);
+        if (invCount <= 0) {
+            this.log(`${itemDef.name} nicht mehr im Inventar!`, 'text-red-400');
+            return false;
+        }
+
+        if (!this.enemy._vatsDebuffs) {
+            this.enemy._vatsDebuffs = { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] };
+        }
+        const debuffs = this.enemy._vatsDebuffs;
+
+        if (itemDef.type === 'grenade') {
+            if (!Game.removeFromInventory(itemId, 1)) return false;
+            const perBonus = Math.floor((typeof Game.getStat === 'function' ? Game.getStat('PER') : 5) * 1.5);
+            let dmg = (itemDef.dmg || 25) + perBonus;
+            const eId = window.VatsSystem ? window.VatsSystem.resolveEnemyId(this.enemy) : null;
+            const isRobot = eId === 'protectron' || eId === 'sentryBot' || this.enemy.bossDungeonType === 'military';
+
+            if (itemDef.grenadeKind === 'frag') {
+                debuffs.bleedDmg = Math.max(debuffs.bleedDmg || 0, 6);
+                debuffs.bleedTurns = Math.max(debuffs.bleedTurns || 0, 2);
+                this.enemy.hp -= dmg;
+                this.log(`💣 SPLITTERGRANATE! -${dmg} panzerbrechender DMG + Blutung!`, 'text-yellow-300 font-bold');
+                this.triggerFeedback('crit', dmg);
+            } else if (itemDef.grenadeKind === 'emp') {
+                if (isRobot) dmg = Math.floor(dmg * 2.5);
+                this.enemy.hp -= dmg;
+                debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + 30);
+                debuffs.stunnedTurns = Math.max(debuffs.stunnedTurns || 0, 1);
+                this.log(`⚡ EMP-GRANATE! -${dmg} DMG${isRobot ? ' (2.5× gegen Roboter!)' : ''} & BETÄUBT!`, 'text-cyan-300 font-bold');
+                this.triggerFeedback(isRobot ? 'crit' : 'hit', dmg);
+            } else if (itemDef.grenadeKind === 'flash') {
+                this.enemy.hp -= dmg;
+                debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + 35);
+                debuffs.guaranteedFlee = true;
+                this.log(`💥 BLENDGRANATE! -${dmg} DMG, Feind geblendet (-35% Treffer, sichere Flucht)!`, 'text-yellow-200 font-bold');
+                this.triggerFeedback('hit', dmg);
+            }
+
+            if (this.enemy.hp <= 0) {
+                this.win();
+                return true;
+            }
+            if (window.CompanionSystem && typeof window.CompanionSystem.performFollowUp === 'function' && this.enemy.hp > 0) {
+                window.CompanionSystem.performFollowUp(this.enemy, this);
+                if (this.enemy.hp <= 0) {
+                    this.win();
+                    return true;
+                }
+            }
+        } else if (itemId === 'stimpack' || itemId === 'super_stimpack') {
+            const effectiveMax = (Game.state.maxHp || 100) - (Game.state.rads || 0);
+            if (Game.state.hp >= effectiveMax) {
+                this.log('TP bereits voll — Stimpack gespart.', 'text-yellow-300');
+                return false;
+            }
+            if (!Game.removeFromInventory(itemId, 1)) return false;
+            const medicLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('medic') : 0;
+            const val = Math.floor((itemDef.val || 40) * (1 + medicLvl * 0.2));
+            Game.state.hp = Math.min(effectiveMax, Game.state.hp + val);
+            this.log(`💉 ${itemDef.name}: +${val} TP im Gefecht!`, 'text-[#39ff14] font-bold');
+        } else if (itemId === 'radaway') {
+            if ((Game.state.rads || 0) <= 0) {
+                this.log('Keine Strahlung vorhanden.', 'text-yellow-300');
+                return false;
+            }
+            if (!Game.removeFromInventory(itemId, 1)) return false;
+            if (typeof Game.addRadiation === 'function') Game.addRadiation(-50);
+            this.log('☢️ RadAway injiziert (-50 RAD).', 'text-[#39ff14] font-bold');
+        } else if (itemId === 'stealth_boy') {
+            if (!Game.removeFromInventory(itemId, 1)) return false;
+            if (typeof Game.applyBuff === 'function') Game.applyBuff(itemDef);
+            debuffs.guaranteedFlee = true;
+            debuffs.stealthCrit = true;
+            this.log('👻 STEALTH BOY AKTIV! (+10 AGI, +25% Krit nächster Schuss, sichere Flucht!)', 'text-cyan-300 font-bold');
+        } else if (itemId === 'jet' || itemId === 'buffout' || itemId === 'radx') {
+            if (!Game.removeFromInventory(itemId, 1)) return false;
+            if (typeof Game.applyBuff === 'function') Game.applyBuff(itemDef);
+            this.log(`💊 ${itemDef.name} eingenommen!`, 'text-pink-400 font-bold');
+        } else {
+            return false;
+        }
+
+        if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();
+        this.turn = 'enemy';
+        this.render();
+        setTimeout(() => this.enemyTurn(), 800);
+        return true;
     },
 
     enemyTurn: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -732,6 +914,14 @@ window.Combat = {
                 this.win();
                 return;
             }
+        }
+        if ((debuffs.stunnedTurns || 0) > 0) {
+            debuffs.stunnedTurns -= 1;
+            this.log(`⚡ ${this.enemy.name} ist betäubt und setzt diese Runde aus!`, 'text-cyan-300 font-bold');
+            this.turn = 'player';
+            if (typeof UI !== 'undefined' && UI.update) UI.update();
+            this.render();
+            return;
         }
         
         const agi = Game.getStat('AGI');
@@ -883,8 +1073,22 @@ window.Combat = {
                 }
             }
             
+            if (window.BestiaryMastery && Game.state) {
+                const rec = window.BestiaryMastery.recordKill(this.enemy, Game.state);
+                if (!mobId && rec.id) mobId = rec.id;
+                if (rec.unlockedTier) {
+                    const t = rec.unlockedTier;
+                    const msg = `🏆 BESTIARIUM ${t.label} (${enemyName}): +${t.dmgPct}% DMG${t.critPct ? `, +${t.critPct}% KRIT` : ''}!`;
+                    this.log(msg, 'text-cyan-300 font-bold');
+                    if (typeof UI !== 'undefined' && typeof UI.log === 'function') UI.log(msg, 'text-cyan-300 font-bold');
+                }
+            }
+
             if(mobId && typeof Game.updateQuestProgress === 'function') {
                 Game.updateQuestProgress('kill', mobId, 1);
+            }
+            if (window.BountyBoard && typeof window.BountyBoard.onKill === 'function') {
+                window.BountyBoard.onKill(mobId, this.enemy);
             }
             if (this.enemy && this.enemy.isBoss && Game.state) {
                 Game.state.dungeonBossDefeated = true;
@@ -939,7 +1143,8 @@ window.Combat = {
     flee: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (this.ended || !this.enemy || this.turn !== 'player') return;
         this.repairState(); // Auch bei der Flucht aufräumen
-        if(Math.random() < 0.5) {
+        const guaranteed = Boolean(this.enemy._vatsDebuffs && this.enemy._vatsDebuffs.guaranteedFlee);
+        if(guaranteed || Math.random() < 0.5) {
             this.ended = true;
             this.turn = 'ended';
             this.log("Flucht gelungen!", 'text-green-400');

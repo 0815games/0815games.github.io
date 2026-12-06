@@ -118,13 +118,13 @@ Alle 10 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:613` | 1 | 11 |
-| PER | `src/data/data_minigames.js:198`<br>`src/game/game_combat.js:548` | 2 | 3 |
+| STR | `src/game/game_combat.js:687` | 1 | 11 |
+| PER | `src/data/data_minigames.js:192`<br>`src/data/data_minigames.js:342`<br>`src/game/game_combat.js:619`<br>`src/game/game_combat.js:825` | 4 | 3 |
 | END | `src/game/game_core.js:177` | 1 | 44 |
 | CHA | `src/game/game_world_logic.js:613` | 1 | 0 |
-| INT | `src/data/data_minigames.js:17`<br>`src/data/data_minigames.js:284` | 2 | 4 |
-| AGI | `src/data/data_minigames.js:197`<br>`src/game/game_combat.js:737` | 2 | -2 |
-| LUC | `src/data/data_minigames.js:146`<br>`src/game/game_combat.js:906`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:282` | 4 | 0 |
+| INT | `src/data/data_minigames.js:87`<br>`src/data/data_minigames.js:444` | 2 | 4 |
+| AGI | `src/data/data_minigames.js:341`<br>`src/game/game_combat.js:927` | 2 | -2 |
+| LUC | `src/data/data_minigames.js:294`<br>`src/game/game_combat.js:1110`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:303` | 4 | 0 |
 
 ## 5. Verbrauchsgüter
 
