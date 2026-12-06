@@ -1,6 +1,24 @@
 (() => {
   // src/data/data_core.js
   window.GameData = window.GameData || {};
+  window.GameData.worldPois = {
+    vault: { label: "Vault 101" },
+    city: { label: "Rusty Springs" },
+    oasis: { label: "Oase Neu-Arroyo" },
+    citadel: { label: "Stahl-Zitadelle" },
+    ghostTown: { label: "Geisterstadt" }
+  };
+  window.GameData.cities = [
+    { id: "rusty_springs", name: "Rusty Springs", poiKey: "city" },
+    { id: "new_arroyo", name: "Oase Neu-Arroyo", poiKey: "oasis" },
+    { id: "steel_citadel", name: "Stahl-Zitadelle", poiKey: "citadel" }
+  ];
+  window.GameData.reputationRanks = [
+    { min: 100, label: "EHRENBÜRGER", color: "text-yellow-300", shopFactor: 0.75, serviceFactor: 0.5, freeTravel: true },
+    { min: 60, label: "VERBÜNDETER", color: "text-cyan-300", shopFactor: 0.82, serviceFactor: 0.5, freeTravel: true },
+    { min: 25, label: "BEKANNTER", color: "text-[#39ff14]", shopFactor: 0.9, serviceFactor: 0.8, freeTravel: false },
+    { min: 0, label: "FREMDER", color: "text-green-500", shopFactor: 1, serviceFactor: 1, freeTravel: false }
+  ];
   window.GameData.perks = [
     { id: "toughness", name: "Zähigkeit", desc: "+10 Max HP pro Stufe.", icon: "🛡️", max: 5 },
     { id: "medic", name: "Sanitäter", desc: "+20% Heilung durch Stimpacks pro Stufe.", icon: "💉", max: 5 },
@@ -20378,7 +20396,9 @@
             `;
         tbody.appendChild(tr);
       });
-      const cats = ["ALL", "WEAPON", "APPAREL", "MODS", "AID", "JUNK", "NOTES"];
+      const baseCats = ["ALL", "WEAPON", "APPAREL", "MODS", "AID", "JUNK", "NOTES"];
+      const extraCats = [...new Set(this.itemsList.map((i) => this.getItemCategory(i.type)))].filter((c) => !baseCats.includes(c));
+      const cats = [...baseCats, ...extraCats];
       const btnContainer = document.getElementById("filter-btns");
       cats.forEach((c) => {
         const btn = document.createElement("button");
@@ -20524,23 +20544,17 @@
       document.getElementById("tele-x").value = sx;
       document.getElementById("tele-y").value = sy;
       const locs = this.getPlayerLocations(d);
+      const poiMeta = window.GameData && window.GameData.worldPois ? window.GameData.worldPois : {};
       const warpBox = document.getElementById("world-quick-warps");
       if (warpBox) {
-        const targets = [
-          { key: "vault", label: "Vault 101" },
-          { key: "city", label: "Rusty Springs" },
-          { key: "oasis", label: "Neu-Arroyo" },
-          { key: "citadel", label: "Stahl-Zitadelle" },
-          { key: "ghostTown", label: "Geisterstadt" }
-        ];
         warpBox.innerHTML = "";
-        targets.forEach((t) => {
-          const pos = locs[t.key];
-          if (!pos) return;
+        Object.entries(locs).forEach(([key, pos]) => {
+          if (!pos || pos.x === void 0 || pos.y === void 0) return;
+          const label = poiMeta[key] && poiMeta[key].label ? poiMeta[key].label : key;
           const b = document.createElement("button");
           b.type = "button";
           b.className = "btn text-[10px] px-2 py-1 border-cyan-700 text-cyan-300";
-          b.textContent = `${t.label} [${pos.x},${pos.y}]`;
+          b.textContent = `${label} [${pos.x},${pos.y}]`;
           b.onclick = () => this.teleportTo(pos.x, pos.y);
           warpBox.appendChild(b);
         });
@@ -20548,21 +20562,23 @@
       const repBox = document.getElementById("admin-city-rep");
       if (repBox) {
         const rep = d.cityRep || {};
-        const cities = [
-          { id: "rusty_springs", name: "Rusty Springs" },
-          { id: "new_arroyo", name: "Oase Neu-Arroyo" },
-          { id: "steel_citadel", name: "Stahl-Zitadelle" }
-        ];
+        const baseCities = window.GameData && Array.isArray(window.GameData.cities) ? window.GameData.cities : [];
+        const knownIds = new Set(baseCities.map((c) => c.id));
+        const dbExtraCities = Object.keys(rep).filter((id) => !knownIds.has(id)).map((id) => ({ id, name: id }));
+        const cities = [...baseCities, ...dbExtraCities];
+        const ranks = window.GameData && Array.isArray(window.GameData.reputationRanks) ? window.GameData.reputationRanks : [{ min: 0, label: "FREMDER" }];
         repBox.innerHTML = "";
         cities.forEach((c) => {
           const pts = Number(rep[c.id]) || 0;
-          const rank = pts >= 100 ? "EHRENBÜRGER" : pts >= 60 ? "VERBÜNDETER" : pts >= 25 ? "BEKANNTER" : "FREMDER";
+          const rankObj = ranks.find((r) => pts >= r.min) || ranks[ranks.length - 1];
+          const rank = rankObj ? rankObj.label : "FREMDER";
           const row = document.createElement("div");
           row.className = "flex items-center justify-between gap-2 border-b border-[#1a331a] pb-1";
           row.innerHTML = `
-                    <span class="text-green-300">${this.escape(c.name)} <span class="text-cyan-400">(${rank})</span></span>
-                    <input type="number" min="0" max="200" value="${pts}" class="w-16 text-right" onchange="Admin.saveVal('cityRep/${c.id}', this.value)">
+                    <span class="text-green-300">${this.escape(c.name)} <span class="text-cyan-400">(${this.escape(rank)})</span></span>
+                    <input type="number" min="0" max="200" value="${pts}" class="w-16 text-right">
                 `;
+          row.querySelector("input").onchange = (e) => this.saveVal(`cityRep/${c.id}`, e.target.value);
           repBox.appendChild(row);
         });
       }
