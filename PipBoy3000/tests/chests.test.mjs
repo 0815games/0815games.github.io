@@ -189,3 +189,72 @@ test('nach einer Truhe lässt sich die nächste öffnen', async () => {
 
   assert.ok(zweiteGestartet, 'die zweite Truhe reagiert nicht mehr — inDialog war gesperrt');
 });
+
+test('Schlossknacken-Truhe übernimmt Rückrufe, unterstützt rotatePin und öffnet bei Erfolg', async () => {
+  const setup = truhenSetup({typ: 'dietrich'});
+  const {MiniGames, state} = setup;
+
+  klickTruhe(setup);
+  await warte(120);
+
+  assert.equal(MiniGames.active, 'lockpicking');
+  assert.equal(state.view, 'lockpicking');
+  const lp = MiniGames.lockpicking;
+  assert.equal(typeof lp.difficulty, 'string', 'difficulty darf keine Funktion sein');
+  lp.currentAngle = lp.sweetSpot;
+  lp.rotatePin(0);
+  lp.rotateLock();
+  await warte(550);
+
+  assert.equal(state.inDialog, false, 'inDialog bleibt nach Schlossknacken hängen');
+  assert.equal(state.currentMap[0][0], '.', 'geöffnete Schloss-Truhe nicht entfernt');
+  assert.ok(state.caps > 0 || state.inventory.length > 0, 'Schloss-Truhe hat keine Beute gegeben');
+});
+
+test('Schlossknacken-Abbruch gibt inDialog frei und erhält die ungeöffnete Truhe', async () => {
+  const setup = truhenSetup({typ: 'dietrich'});
+  const {MiniGames, state} = setup;
+
+  klickTruhe(setup);
+  await warte(120);
+
+  MiniGames.lockpicking.end(null);
+
+  assert.equal(state.inDialog, false, 'inDialog nach Abbruch noch gesperrt');
+  assert.equal(state.currentMap[0][0], 'X', 'abgebrochene Truhe darf nicht zerstört werden');
+});
+
+test('Terminal-Hacking öffnet Truhe bei Erfolg und zählt Quest-Fortschritt', async () => {
+  const setup = truhenSetup({typ: 'terminal'});
+  const {MiniGames, state} = setup;
+
+  klickTruhe(setup);
+  await warte(120);
+
+  assert.equal(MiniGames.active, 'hacking');
+  assert.equal(state.view, 'hacking');
+  const h = MiniGames.hacking;
+  h.checkWord(h.password);
+  await warte(1600);
+
+  assert.equal(state.inDialog, false, 'inDialog bleibt nach Hacking hängen');
+  assert.equal(state.currentMap[0][0], '.', 'gehackte Truhe nicht entfernt');
+  assert.ok(state.caps > 0 || state.inventory.length > 0, 'Hacking-Truhe hat keine Beute gegeben');
+});
+
+test('Memory-Abbruch räumt Timer auf und entsperrt Minispiel', async () => {
+  const setup = truhenSetup({typ: 'bombe'});
+  const {UI, MiniGames} = setup;
+  setup.state.tutorialsSeen.memory = true;
+  let cleared = false;
+  UI.stopMinigame = () => { cleared = true; MiniGames.active = null; };
+
+  UI.startMinigame('memory', () => {});
+  await warte(120);
+  assert.equal(MiniGames.active, 'memory');
+  MiniGames.memory.end(null);
+
+  assert.equal(cleared, true);
+  assert.equal(MiniGames.active, null);
+});
+

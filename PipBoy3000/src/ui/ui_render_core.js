@@ -248,6 +248,8 @@ Object.assign(UI, {
 
         if(name === 'hacking') { this.renderHacking(); Game.state.view = name; return; }
         if(name === 'lockpicking') { this.renderLockpicking(true); Game.state.view = name; return; }
+        if(name === 'defusal') { this.renderDefusal(); Game.state.view = name; return; }
+        if(name === 'memory') { this.renderMemory(); Game.state.view = name; return; }
 
         const path = `templates/${name}.html?v=${ver}`;
         try {

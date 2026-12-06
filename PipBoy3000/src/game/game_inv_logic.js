@@ -194,6 +194,274 @@ window.WeaponMods = {
     }
 };
 
+window.ArmorMods = {
+    MAX_MODS: 2,
+    ARMOR_SLOTS: ['body', 'head', 'arms', 'legs', 'feet', 'back'],
+    SLOT_LABELS: {
+        lining: 'Futter', utility: 'Taschen', plating: 'Panzerung', frame: 'Servo'
+    },
+    getArmorCategory: function(item) {
+        if (!item) return null;
+        const def = (typeof Game !== 'undefined' && Game.items) ? Game.items[item.id] : null;
+        const t = (item.type || (def && def.type) || '');
+        if (t === 'back') return 'back';
+        if (['body', 'head', 'arms', 'legs', 'feet'].includes(t)) return 'armor';
+        return null;
+    },
+    isCompatible: function(armorItem, modDef) {
+        if (!armorItem || !modDef || modDef.type !== 'armor_mod') return false;
+        const cat = this.getArmorCategory(armorItem);
+        if (!cat) return false;
+        const mCat = modDef.modCategory || 'all';
+        if (mCat === 'all') return true;
+        return mCat === cat;
+    },
+    recalcProps: function(armorItem) {
+        if (!armorItem) return;
+        const def = (typeof Game !== 'undefined' && Game.items) ? Game.items[armorItem.id] : null;
+        const baseName = armorItem._baseName || (armorItem.isLegendary ? armorItem.name : null) || (def && def.name) || armorItem.name || armorItem.id;
+        if (!armorItem._baseName) armorItem._baseName = baseName;
+
+        const mods = armorItem.mods && typeof armorItem.mods === 'object' ? armorItem.mods : {};
+        const modIds = Object.values(mods).filter(Boolean);
+        if (!armorItem.props) armorItem.props = {};
+
+        if (modIds.length === 0) {
+            delete armorItem.props.modDef;
+            delete armorItem.props.modCount;
+            delete armorItem.props.modValBonus;
+            if (armorItem._preModBonus !== undefined) {
+                if (armorItem._preModBonus) armorItem.props.bonus = { ...armorItem._preModBonus };
+                else delete armorItem.props.bonus;
+            } else {
+                delete armorItem.props.bonus;
+            }
+            if (armorItem._preModName !== undefined) {
+                armorItem.props.name = armorItem._preModName;
+                if (!armorItem.props.name) delete armorItem.props.name;
+            }
+            if (armorItem.isLegendary) armorItem.name = baseName;
+            return;
+        }
+
+        if (armorItem._preModName === undefined) {
+            armorItem._preModName = armorItem.props.name || '';
+        }
+        if (armorItem._preModBonus === undefined) {
+            armorItem._preModBonus = armorItem.props.bonus ? { ...armorItem.props.bonus } : null;
+        }
+
+        let modDef = 0;
+        let valBonus = 0;
+        const modBonus = armorItem._preModBonus ? { ...armorItem._preModBonus } : {};
+        for (const mId of modIds) {
+            const mDef = Game.items && Game.items[mId];
+            const b = mDef && mDef.modBonus;
+            if (!b) continue;
+            if (b.def) modDef += b.def;
+            if (b.valMult) valBonus += b.valMult;
+            for (const [k, v] of Object.entries(b)) {
+                if (k === 'def' || k === 'valMult' || typeof v !== 'number') continue;
+                modBonus[k] = (modBonus[k] || 0) + v;
+            }
+        }
+        armorItem.props.modDef = modDef;
+        armorItem.props.modCount = modIds.length;
+        armorItem.props.modValBonus = valBonus;
+        if (Object.keys(modBonus).length > 0) armorItem.props.bonus = modBonus;
+        else delete armorItem.props.bonus;
+
+        const cleanBase = armorItem._preModName || baseName;
+        const modName = `[AMODx${modIds.length}] ${cleanBase}`;
+        armorItem.props.name = modName;
+        if (armorItem.isLegendary) armorItem.name = modName;
+        if (armorItem._fromInv) {
+            armorItem._fromInv.mods = { ...armorItem.mods };
+            armorItem._fromInv.props = JSON.parse(JSON.stringify(armorItem.props));
+            armorItem._fromInv._baseName = armorItem._baseName;
+            armorItem._fromInv._preModName = armorItem._preModName;
+            armorItem._fromInv._preModBonus = armorItem._preModBonus ? { ...armorItem._preModBonus } : null;
+        }
+    },
+    getTargetArmor: function(targetType, targetIndexOrSlot) {
+        if (!Game || !Game.state) return null;
+        if (targetType === 'equip') {
+            const slot = String(targetIndexOrSlot || '');
+            if (!this.ARMOR_SLOTS.includes(slot)) return null;
+            const eq = Game.state.equip && Game.state.equip[slot];
+            return (eq && eq.id) ? eq : null;
+        }
+        if (targetType === 'inv') {
+            const item = Game.state.inventory && Game.state.inventory[targetIndexOrSlot];
+            return (item && this.getArmorCategory(item)) ? item : null;
+        }
+        return null;
+    },
+    installMod: function(targetType, targetIndexOrSlot, modInvIndex) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!Game || !Game.state) return false;
+        const modEntry = Game.state.inventory && Game.state.inventory[modInvIndex];
+        const modDef = modEntry && Game.items && Game.items[modEntry.id];
+        let armor = this.getTargetArmor(targetType, targetIndexOrSlot);
+        if (!armor || !modDef) return false;
+        if (!this.isCompatible(armor, modDef)) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`${modDef.name} passt nicht auf dieses Teil.`, 'text-red-500');
+            return false;
+        }
+        const slot = modDef.modSlot || 'lining';
+        if (!armor.mods) armor.mods = {};
+        const existingModId = armor.mods[slot];
+        if (!existingModId && Object.keys(armor.mods).filter(k => !!armor.mods[k]).length >= this.MAX_MODS) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`Maximal ${this.MAX_MODS} Rüstungs-Mods pro Teil.`, 'text-red-500');
+            return false;
+        }
+
+        if (targetType === 'inv' && (armor.count || 1) > 1) {
+            if (Game.getUsedSlots() >= Game.getMaxSlots()) {
+                if (typeof UI !== 'undefined' && UI.log) UI.log('Inventar voll — kein Platz für modifizierte Rüstung!', 'text-red-500');
+                return false;
+            }
+            armor.count -= 1;
+            const singleCopy = JSON.parse(JSON.stringify(armor));
+            singleCopy.count = 1;
+            Game.state.inventory.push(singleCopy);
+            armor = singleCopy;
+        }
+
+        const installedModId = modEntry.id;
+        modEntry.count -= 1;
+        if (modEntry.count <= 0) Game.state.inventory.splice(modInvIndex, 1);
+        if (existingModId) Game.addToInventory(existingModId, 1);
+
+        armor.mods[slot] = installedModId;
+        this.recalcProps(armor);
+        if (typeof Game.recalcStats === 'function') Game.recalcStats();
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`${modDef.name} montiert!`, 'text-[#39ff14] font-bold');
+            if (UI.update) UI.update();
+        }
+        Game.saveGame();
+        return true;
+    },
+    removeMod: function(targetType, targetIndexOrSlot, slot) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!Game || !Game.state) return false;
+        const armor = this.getTargetArmor(targetType, targetIndexOrSlot);
+        if (!armor || !armor.mods || !armor.mods[slot]) return false;
+        const modId = armor.mods[slot];
+        if (!Game.addToInventory(modId, 1)) return false;
+        delete armor.mods[slot];
+        this.recalcProps(armor);
+        if (typeof Game.recalcStats === 'function') Game.recalcStats();
+        const modDef = Game.items && Game.items[modId];
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`${modDef ? modDef.name : modId} ausgebaut.`, 'text-yellow-400');
+            if (UI.update) UI.update();
+        }
+        Game.saveGame();
+        return true;
+    },
+    scrapMod: function(modInvIndex) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return false;
+        const entry = Game.state.inventory[modInvIndex];
+        const def = entry && Game.items && Game.items[entry.id];
+        if (!entry || !def || def.type !== 'armor_mod' || (entry.count || 0) <= 0) return false;
+        entry.count -= 1;
+        if (entry.count <= 0) Game.state.inventory.splice(modInvIndex, 1);
+        Game.addToInventory('junk_metal', 2);
+        Game.addToInventory('screws', 2);
+        Game.addToInventory('adhesive', 1);
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`${def.name} zerlegt: +2 Schrott, +2 Schrauben, +1 Kleber.`, 'text-yellow-300');
+            if (UI.update) UI.update();
+        }
+        Game.saveGame();
+        return true;
+    }
+};
+
+window.ArmorSets = {
+    SETS: [
+        {
+            id: 'raider', name: 'Raider-Set',
+            pieces: ['raider_armor', 'raider_helm', 'raider_arm_l', 'raider_leg_r'],
+            tiers: [
+                { count: 2, label: '2/4', bonus: { DEF: 2, STR: 1 }, desc: '+2 DEF, +1 STR' },
+                { count: 4, label: '4/4', bonus: { DEF: 5, STR: 2, END: 1 }, desc: '+5 DEF, +2 STR, +1 END' }
+            ]
+        },
+        {
+            id: 'leather', name: 'Leder-Set',
+            pieces: ['leather_armor', 'leather_helm', 'bracers_leather', 'pants_leather', 'boots_leather'],
+            tiers: [
+                { count: 2, label: '2/5', bonus: { DEF: 2, AGI: 1 }, desc: '+2 DEF, +1 AGI' },
+                { count: 4, label: '4/5', bonus: { DEF: 5, AGI: 2, PER: 1 }, desc: '+5 DEF, +2 AGI, +1 PER' }
+            ]
+        },
+        {
+            id: 'metal', name: 'Metall-Set',
+            pieces: ['metal_armor', 'helmet_metal', 'metal_arms', 'greaves_metal'],
+            tiers: [
+                { count: 2, label: '2/4', bonus: { DEF: 3, END: 2 }, desc: '+3 DEF, +2 END' },
+                { count: 4, label: '4/4', bonus: { DEF: 7, END: 3, RAD_RESIST: 10 }, desc: '+7 DEF, +3 END, +10 RAD-Schutz' }
+            ]
+        },
+        {
+            id: 'combat', name: 'Kampf-Set',
+            pieces: ['combat_armor', 'helmet_combat', 'combat_arms', 'combat_legs', 'boots_combat'],
+            tiers: [
+                { count: 2, label: '2/5', bonus: { DEF: 4, STR: 1, END: 1 }, desc: '+4 DEF, +1 STR, +1 END' },
+                { count: 4, label: '4/5', bonus: { DEF: 8, STR: 2, END: 2, CRIT: 5 }, desc: '+8 DEF, +2 STR, +2 END, +5% Krit' }
+            ]
+        },
+        {
+            id: 'synth', name: 'Synth-Set',
+            pieces: ['synth_armor', 'synth_helmet'],
+            tiers: [
+                { count: 2, label: '2/2', bonus: { DEF: 5, INT: 2, PER: 2, RAD_RESIST: 15 }, desc: '+5 DEF, +2 INT, +2 PER, +15 RAD-Schutz' }
+            ]
+        }
+    ],
+    getActiveSets: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s || !s.equip) return [];
+        const equippedIds = new Set();
+        for (const slot of ['body', 'head', 'arms', 'legs', 'feet']) {
+            const item = s.equip[slot];
+            if (item && item.id) equippedIds.add(item.id);
+        }
+        const active = [];
+        for (const setDef of this.SETS) {
+            const count = setDef.pieces.filter(id => equippedIds.has(id)).length;
+            if (count === 0) continue;
+            let bestTier = null;
+            for (const tier of setDef.tiers) {
+                if (count >= tier.count) bestTier = tier;
+            }
+            if (bestTier) {
+                active.push({
+                    id: setDef.id,
+                    name: setDef.name,
+                    count,
+                    total: setDef.pieces.length,
+                    tier: bestTier,
+                    bonus: bestTier.bonus,
+                    desc: bestTier.desc
+                });
+            }
+        }
+        return active;
+    },
+    getTotalBonus: function(key, state) {
+        let sum = 0;
+        for (const entry of this.getActiveSets(state)) {
+            if (entry.bonus && typeof entry.bonus[key] === 'number') sum += entry.bonus[key];
+        }
+        return sum;
+    }
+};
+
 Object.assign(Game, {
 
     getMaxSlots: function() {
@@ -203,15 +471,26 @@ Object.assign(Game, {
         const strongBack = this.getPerkLevel('strong_back');
         if (strongBack > 0) base += (strongBack * 5);
 
-        if (this.state.equip && this.state.equip.back) {
+        if (this.state.equip) {
             const pack = this.state.equip.back;
-            let packBonus = 0;
-            if (pack.bonus && pack.bonus.slots) packBonus = pack.bonus.slots;
-            else if (pack.props && pack.props.bonus && pack.props.bonus.slots) packBonus = pack.props.bonus.slots;
-            else if (this.items[pack.id] && this.items[pack.id].bonus && this.items[pack.id].bonus.slots) {
-                packBonus = this.items[pack.id].bonus.slots;
+            if (pack) {
+                let packBonus = 0;
+                if (pack.bonus && pack.bonus.slots) packBonus += pack.bonus.slots;
+                else if (this.items[pack.id] && this.items[pack.id].bonus && this.items[pack.id].bonus.slots) {
+                    packBonus += this.items[pack.id].bonus.slots;
+                }
+                if (pack.props && pack.props.bonus && pack.props.bonus.slots) packBonus += pack.props.bonus.slots;
+                base += packBonus;
             }
-            base += packBonus;
+            for (const slot of ['body', 'head', 'arms', 'legs', 'feet']) {
+                const piece = this.state.equip[slot];
+                if (piece && piece.props && piece.props.bonus && piece.props.bonus.slots) {
+                    base += piece.props.bonus.slots;
+                }
+            }
+        }
+        if (window.CompanionSystem && typeof window.CompanionSystem.getSlotBonus === 'function') {
+            base += window.CompanionSystem.getSlotBonus(this.state);
         }
         return base;
     },
@@ -509,7 +788,7 @@ Object.assign(Game, {
         let itemToAdd = item._fromInv || item.id;
         
         // [FIX] Wenn es ein Legendary oder bearbeitetes Item ist, als Objekt speichern
-        if (item.uid || item.isLegendary) {
+        if (item.uid || item.isLegendary || item.mods || item.props) {
             // Kopiere alle Eigenschaften außer _fromInv
             const { _fromInv, ...rest } = item;
             itemToAdd = rest;
@@ -568,7 +847,7 @@ Object.assign(Game, {
             
             if(oldEquip) {
                 // [FIX] Wenn alt Item custom war, als solches zurückgeben
-                if(oldEquip.uid || oldEquip.isLegendary) {
+                if(oldEquip.uid || oldEquip.isLegendary || oldEquip.mods || oldEquip.props) {
                      const { _fromInv, ...rest } = oldEquip;
                      const oldItem = { ...rest, count: 1, isNew: true };
                      this.state.inventory.push(oldItem);
@@ -700,9 +979,7 @@ Object.assign(Game, {
                 if(oldEquip && oldEquip.id !== "fists" && oldEquip.id !== "vault_suit") {
                     if(oldEquip._fromInv) this.state.inventory.push(oldEquip._fromInv);
                     else {
-                        // Wenn oldEquip legendär war und kein _fromInv hat (sollte nicht passieren),
-                        // müssen wir es rekonstruieren
-                        if(oldEquip.uid) {
+                        if(oldEquip.uid || oldEquip.mods || oldEquip.props) {
                              const { _fromInv, ...rest } = oldEquip;
                              this.state.inventory.push({ ...rest, count: 1, isNew: true });
                         } else {

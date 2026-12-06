@@ -137,8 +137,8 @@ Object.assign(UI, {
             if (entries.length === 0) {
                 html = '<div class="text-gray-400 text-center mt-10">Keine Bestiarium-Daten verfügbar.</div>';
             } else {
-                const killsMap = (Game.state && (Game.state.kills || Game.state.bestiary)) || {};
-                const renderVatsBlock = (enemyId, enemyName, taktikText, dropsArr) => {
+                const killsMap = (Game.state && Game.state.bestiary && typeof Game.state.bestiary === 'object') ? Game.state.bestiary : {};
+                const renderVatsBlock = (enemyId, enemyName, taktikText, dropsArr, killsCount = 0) => {
                     const parts = (typeof window !== 'undefined' && window.VatsSystem && typeof window.VatsSystem.getBodyParts === 'function')
                         ? window.VatsSystem.getBodyParts({ id: enemyId, name: enemyName })
                         : [];
@@ -169,7 +169,9 @@ Object.assign(UI, {
                             const item = Game.items && Game.items[d.id];
                             const name = item ? item.name : d.id;
                             const icon = typeof UI.itemSymbol === 'function' ? UI.itemSymbol(d.id, item ? item.type : null, 'klein') : '';
-                            return `<span class="inline-flex items-center gap-1 border border-green-900/80 bg-black/70 px-1.5 py-0.5 text-[11px] text-green-200">${icon}<span>${name}</span><span class="text-yellow-400 font-mono">${Math.round((d.c || 0) * 100)}%</span></span>`;
+                            const pctText = killsCount > 0 ? `${Math.round((d.c || 0) * 100)}%` : '??%';
+                            const pctCls = killsCount > 0 ? 'text-yellow-400' : 'text-gray-400';
+                            return `<span class="inline-flex items-center gap-1 border border-green-900/80 bg-black/70 px-1.5 py-0.5 text-[11px] text-green-200">${icon}<span>${name}</span><span class="${pctCls} font-mono">${pctText}</span></span>`;
                         }).join(' ')
                         : '<span class="text-xs text-gray-400">Keine Gegenstands-Drops</span>';
 
@@ -183,7 +185,10 @@ Object.assign(UI, {
                                 ${taktikText ? `<div class="text-xs text-green-100 bg-green-950/30 border-l-2 border-yellow-500 pl-2 py-1"><span class="text-yellow-400 font-bold">TAKTIK:</span> ${taktikText}</div>` : ''}
                                 ${parts.length > 0 ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${partsHtml}</div>` : ''}
                                 <div class="pt-1">
-                                    <div class="text-[10px] font-mono text-green-400 mb-1 uppercase">Bekannte Beute:</div>
+                                    <div class="text-[10px] font-mono text-green-400 mb-1 uppercase flex items-center justify-between gap-2">
+                                        <span>Bekannte Beute:</span>
+                                        ${killsCount === 0 ? '<span class="text-gray-400">Nebel des Krieges: 1. Kill enthüllt %</span>' : ''}
+                                    </div>
                                     <div class="flex flex-wrap gap-1.5">${dropsHtml}</div>
                                 </div>
                             </div>
@@ -224,6 +229,12 @@ Object.assign(UI, {
                         : (tier === 'mid' ? 'border-yellow-800/80 hover:border-yellow-500' : 'border-red-800/80 hover:border-red-500');
                     const xpText = Array.isArray(m.xp) ? `${m.xp[0]}–${m.xp[1]}` : m.xp;
                     const kills = Number(killsMap[id] || 0);
+                    const mastery = (typeof window !== 'undefined' && window.BestiaryMastery)
+                        ? window.BestiaryMastery.getBonus(id, Game.state)
+                        : { kills, tier: null, dmgPct: 0, critPct: 0, nextThreshold: 5 };
+                    const masteryBadge = mastery.tier
+                        ? `<span class="text-[10px] font-mono border border-cyan-500 bg-cyan-950/40 text-cyan-300 px-1.5 py-0.5">🏆 ${mastery.tier}: +${mastery.dmgPct}% DMG${mastery.critPct ? ` / +${mastery.critPct}% KRIT` : ''}</span>`
+                        : (mastery.nextThreshold ? `<span class="text-[10px] font-mono text-gray-400">Bonus ab ${mastery.nextThreshold} Kills</span>` : '');
                     const parts = (typeof window !== 'undefined' && window.VatsSystem && typeof window.VatsSystem.getBodyParts === 'function')
                         ? window.VatsSystem.getBodyParts({ id, name: m.name })
                         : [];
@@ -249,7 +260,10 @@ Object.assign(UI, {
                                     </div>
                                     <div class="text-[11px] font-mono text-cyan-300/90 mt-1 flex flex-wrap items-center justify-between gap-2">
                                         <span>📍 ${meta.habitat}</span>
-                                        ${kills > 0 ? `<span class="text-green-400">✔ ERLEGT: ${kills}</span>` : ''}
+                                        <span class="flex items-center gap-1.5 flex-wrap">
+                                            ${kills > 0 ? `<span class="text-green-400">✔ ERLEGT: ${kills}</span>` : '<span class="text-gray-500">ERLEGT: 0</span>'}
+                                            ${masteryBadge}
+                                        </span>
                                     </div>
                                     <div class="grid grid-cols-4 gap-1.5 text-xs font-mono text-center bg-green-950/35 border border-green-900/50 p-1.5 mt-2">
                                         <div class="flex flex-col"><span class="text-[10px] text-gray-400">HP</span><span class="text-[#39ff14] font-bold">${m.hp}</span></div>
@@ -259,7 +273,7 @@ Object.assign(UI, {
                                     </div>
                                 </div>
                             </div>
-                            ${renderVatsBlock(id, m.name, meta.taktik, m.drops)}
+                            ${renderVatsBlock(id, m.name, meta.taktik, m.drops, kills)}
                         </article>`;
                 });
 
@@ -282,6 +296,7 @@ Object.assign(UI, {
                         ];
                         const dLabel = dungeonNamen[dType] || dType.toUpperCase();
                         const bossSearch = `${cfg.name} ${base.name || cfg.baseId} ${dLabel} boss endboss ${cfg.dropMod}`.toLowerCase();
+                        const baseKills = Number(killsMap[cfg.baseId] || 0);
 
                         html += `
                             <article data-monster-card="true" data-boss-card="true" data-tier="boss" data-search="${bossSearch.replace(/"/g, '&quot;')}" class="border border-red-600 bg-red-950/15 p-3 mb-2.5 flex flex-col gap-2">
@@ -305,7 +320,7 @@ Object.assign(UI, {
                                         </div>
                                     </div>
                                 </div>
-                                ${renderVatsBlock(cfg.baseId, cfg.name, `Bewacht die Tresor-Truhe im ${dLabel}. Erst nach dem Sieg öffnet sich die Truhe!`, bossDrops)}
+                                ${renderVatsBlock(cfg.baseId, cfg.name, `Bewacht die Tresor-Truhe im ${dLabel}. Erst nach dem Sieg öffnet sich die Truhe!`, bossDrops, Math.max(1, baseKills))}
                             </article>`;
                     });
                 }

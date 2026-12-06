@@ -659,10 +659,21 @@ Object.assign(Game, {
 
         // WETTER SYSTEM
         if (!this.weatherParticles) this.weatherParticles = [];
+        const weatherStatus = (window.WorldWeather && typeof window.WorldWeather.getStatus === 'function')
+            ? window.WorldWeather.getStatus(this.state)
+            : null;
         let wType = 'ash'; 
         const zn = this.state.zone || '';
-        if (zn.includes('Glühende')) wType = 'radstorm';
-        else if (zn.includes('Sümpfe')) wType = 'rain';
+        if (weatherStatus && (this.state.dungeonLevel || 0) <= 0) {
+            if (weatherStatus.kind === 'radstorm') wType = 'radstorm';
+            else if (weatherStatus.kind === 'rain') wType = 'rain';
+            else if (weatherStatus.kind === 'dust') wType = 'ash';
+            else if (zn.includes('Glühende')) wType = 'radstorm';
+            else if (zn.includes('Sümpfe')) wType = 'rain';
+        } else {
+            if (zn.includes('Glühende')) wType = 'radstorm';
+            else if (zn.includes('Sümpfe')) wType = 'rain';
+        }
 
         const particlesOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
         if (!particlesOn) {
@@ -716,16 +727,23 @@ Object.assign(Game, {
             ctx.fillRect(0, 0, viewW, viewH);
         }
 
-        // TAGESZEIT & TASCHENLAMPE (10 Minuten Zyklus)
+        // TAGESZEIT & TASCHENLAMPE (WorldWeather-Zyklus oder Fallback 10-Min-Timer)
         const cycleLength = 10 * 60 * 1000; 
-        const timePhase = ((time + 60000) % cycleLength) / cycleLength; 
+        const timePhase = weatherStatus ? weatherStatus.phase : (((time + 60000) % cycleLength) / cycleLength); 
         
         const lightingOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('dayNightLighting'));
         let darkness = 0;
         if (lightingOn) {
-            if (timePhase < 0.25 || timePhase > 0.75) darkness = 0.85; 
-            else if (timePhase < 0.35) darkness = 0.85 - ((timePhase - 0.25) / 0.1) * 0.85; 
-            else if (timePhase > 0.65) darkness = ((timePhase - 0.65) / 0.1) * 0.85; 
+            if (weatherStatus) {
+                const mins = weatherStatus.phase * 1440;
+                if (mins >= 1200 || mins < 360) darkness = 0.85;
+                else if (mins >= 360 && mins < 480) darkness = 0.85 - ((mins - 360) / 120) * 0.85;
+                else if (mins >= 1080 && mins < 1200) darkness = ((mins - 1080) / 120) * 0.85;
+            } else {
+                if (timePhase < 0.25 || timePhase > 0.75) darkness = 0.85; 
+                else if (timePhase < 0.35) darkness = 0.85 - ((timePhase - 0.25) / 0.1) * 0.85; 
+                else if (timePhase > 0.65) darkness = ((timePhase - 0.65) / 0.1) * 0.85; 
+            }
         }
 
         if (darkness > 0) {
@@ -816,11 +834,12 @@ Object.assign(Game, {
         const totalMinutes = Math.floor(timePhase * 24 * 60);
         const hours = Math.floor(totalMinutes / 60).toString().padStart(2, '0');
         const mins = (totalMinutes % 60).toString().padStart(2, '0');
+        const wTag = weatherStatus ? ` · ${weatherStatus.icon} ${weatherStatus.label}` : '';
         
-        ctx.fillStyle = "#39ff14";
+        ctx.fillStyle = (weatherStatus && weatherStatus.kind === 'radstorm') ? "#bef264" : "#39ff14";
         ctx.font = "bold 14px VT323, monospace";
         ctx.textAlign = "right";
-        ctx.fillText(`LOKALE ZEIT: ${hours}:${mins}`, viewW - 15, 25);
+        ctx.fillText(`ZEIT: ${hours}:${mins}${wTag}`, viewW - 15, 25);
 
         const domMissionHud = (typeof document !== 'undefined') ? document.getElementById('hud-mission-tracker') : null;
         if(!domMissionHud && this.state && this.state.trackedQuestId && this.state.view === 'map' && !this.state.inDialog) {

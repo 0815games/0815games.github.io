@@ -743,3 +743,527 @@ Object.assign(Game, {
         Game.saveGame();
     }
 });
+
+// ==========================================
+// === SCHWARZES BRETT (KOPFGELD-AUFTRÄGE) ===
+// ==========================================
+window.BountyBoard = {
+    KILL_POOL: [
+        { target: 'radRoach', label: 'Rad-Kakerlaken', minLvl: 1, count: [3, 5], caps: 55, xp: 45, ammo: { id: 'ammo_10mm', qty: 10 } },
+        { target: 'moleRat', label: 'Maulwurfsratten', minLvl: 1, count: [3, 5], caps: 65, xp: 55, ammo: { id: 'ammo_10mm', qty: 10 } },
+        { target: 'wildDog', label: 'Wilde Hunde', minLvl: 2, count: [3, 4], caps: 80, xp: 70, ammo: { id: 'ammo_shell', qty: 8 } },
+        { target: 'raider', label: 'Raider', minLvl: 2, count: [3, 5], caps: 110, xp: 90, ammo: { id: 'ammo_10mm', qty: 15 } },
+        { target: 'ghoul', label: 'Wilde Ghule', minLvl: 3, count: [3, 5], caps: 120, xp: 100, ammo: { id: 'ammo_shell', qty: 10 } },
+        { target: 'radScorpion', label: 'Rad-Skorpione', minLvl: 4, count: [2, 4], caps: 145, xp: 130, ammo: { id: 'ammo_308', qty: 10 } },
+        { target: 'mirelurk', label: 'Mirelurks', minLvl: 4, count: [2, 4], caps: 150, xp: 135, ammo: { id: 'ammo_shell', qty: 12 } },
+        { target: 'superMutant', label: 'Supermutanten', minLvl: 5, count: [2, 3], caps: 185, xp: 170, ammo: { id: 'ammo_308', qty: 12 } },
+        { target: 'protectron', label: 'Protectrons', minLvl: 5, count: [2, 3], caps: 175, xp: 160, ammo: { id: 'ammo_cell', qty: 10 } },
+        { target: 'yaoGuai', label: 'Yao Guai', minLvl: 6, count: [2, 3], caps: 210, xp: 200, ammo: { id: 'ammo_308', qty: 15 } },
+        { target: 'deathclaw', label: 'Todeskrallen', minLvl: 8, count: [1, 2], caps: 300, xp: 290, ammo: { id: 'ammo_cell', qty: 15 } }
+    ],
+    COLLECT_POOL: [
+        { target: 'screws', label: 'Schrauben', minLvl: 1, count: [4, 7], caps: 70, xp: 50, ammo: { id: 'ammo_10mm', qty: 10 } },
+        { target: 'duct_tape', label: 'Klebeband', minLvl: 1, count: [3, 5], caps: 75, xp: 55, ammo: { id: 'ammo_shell', qty: 8 } },
+        { target: 'gears', label: 'Zahnräder', minLvl: 2, count: [3, 5], caps: 95, xp: 75, ammo: { id: 'ammo_10mm', qty: 15 } },
+        { target: 'adhesive', label: 'Kleber', minLvl: 2, count: [2, 4], caps: 110, xp: 85, ammo: { id: 'ammo_308', qty: 10 } },
+        { target: 'springs', label: 'Federn', minLvl: 3, count: [3, 5], caps: 120, xp: 95, ammo: { id: 'ammo_308', qty: 12 } },
+        { target: 'circuit', label: 'Schaltkreise', minLvl: 4, count: [2, 3], caps: 150, xp: 120, ammo: { id: 'ammo_cell', qty: 10 } }
+    ],
+    BOSS_POOL: [
+        { target: 'market', label: 'Supermarkt-Boss („Klingenzahn“)', minLvl: 2, caps: 180, xp: 160, recipeId: 'craft_mod_serrated_blade', modFallback: 'mod_serrated_blade' },
+        { target: 'cave', label: 'Höhlen-Boss („Königin der Tiefe“)', minLvl: 3, caps: 210, xp: 190, recipeId: 'craft_mod_weighted_grip', modFallback: 'mod_weighted_grip' },
+        { target: 'raider', label: 'Raider-Boss („Eisenfaust“)', minLvl: 3, caps: 220, xp: 200, recipeId: 'craft_mod_heavy_barrel', modFallback: 'mod_heavy_barrel' },
+        { target: 'military', label: 'Bunker-Boss („Wachbot MK-IX“)', minLvl: 4, caps: 260, xp: 240, recipeId: 'craft_mod_overcharge_coil', modFallback: 'mod_overcharge_coil' },
+        { target: 'tower', label: 'Funkturm-Boss („Alpha-Todeskralle“)', minLvl: 5, caps: 320, xp: 300, recipeId: 'craft_mod_receiver_hardened', modFallback: 'mod_receiver_hardened' },
+        { target: 'any', label: 'Beliebiger Dungeon-Boss (Ebene 3)', minLvl: 1, caps: 190, xp: 175, recipeId: 'craft_mod_scope', modFallback: 'mod_scope' }
+    ],
+
+    _pick: function(pool, lvl, seed) {
+        const eligible = pool.filter(e => (e.minLvl || 1) <= Math.max(1, lvl + 1));
+        const src = eligible.length > 0 ? eligible : [pool[0]];
+        return src[Math.abs(seed) % src.length];
+    },
+
+    _buildContracts: function(lvl, seq) {
+        const safeLvl = Math.max(1, Number(lvl) || 1);
+        const seed = seq * 131 + safeLvl * 17;
+
+        const k = this._pick(this.KILL_POOL, safeLvl, seed);
+        const kAmt = k.count[0] + (Math.abs(seed) % (k.count[1] - k.count[0] + 1));
+        const c = this._pick(this.COLLECT_POOL, safeLvl, seed + 5);
+        const cAmt = c.count[0] + (Math.abs(seed + 3) % (c.count[1] - c.count[0] + 1));
+        const b = this._pick(this.BOSS_POOL, safeLvl, seed + 11);
+
+        return [
+            {
+                id: `bounty_${seq}_kill`,
+                kind: 'kill',
+                target: k.target,
+                title: `JAGD: ${kAmt}× ${k.label}`,
+                desc: `Erlege ${kAmt} ${k.label} im Ödland oder in Dungeons.`,
+                max: kAmt,
+                progress: 0,
+                status: 'open',
+                reward: { caps: k.caps, xp: k.xp, itemId: k.ammo.id, itemQty: k.ammo.qty }
+            },
+            {
+                id: `bounty_${seq}_collect`,
+                kind: 'collect',
+                target: c.target,
+                title: `LIEFERUNG: ${cAmt}× ${c.label}`,
+                desc: `Bringe ${cAmt}× ${c.label} zurück ans Schwarze Brett in Rusty Springs.`,
+                max: cAmt,
+                progress: 0,
+                status: 'open',
+                reward: { caps: c.caps, xp: c.xp, itemId: c.ammo.id, itemQty: c.ammo.qty }
+            },
+            {
+                id: `bounty_${seq}_boss`,
+                kind: 'dungeon_boss',
+                target: b.target,
+                title: `KOPFGELD: ${b.label}`,
+                desc: `Bezwinge den Wächter auf Dungeon-Ebene 3.`,
+                max: 1,
+                progress: 0,
+                status: 'open',
+                reward: { caps: b.caps, xp: b.xp, recipeId: b.recipeId, modFallback: b.modFallback }
+            }
+        ];
+    },
+
+    ensureState: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return null;
+        if (!s.bounties || typeof s.bounties !== 'object') {
+            s.bounties = { seq: 1, completed: 0, board: this._buildContracts(s.lvl || 1, 1) };
+        }
+        if (!Array.isArray(s.bounties.board) || s.bounties.board.length === 0) {
+            const nextSeq = (Number(s.bounties.seq) || 0) + 1;
+            s.bounties.seq = nextSeq;
+            s.bounties.board = this._buildContracts(s.lvl || 1, nextSeq);
+        }
+        return s.bounties;
+    },
+
+    getBoard: function(state) {
+        const b = this.ensureState(state);
+        return b ? b.board : [];
+    },
+
+    getProgress: function(contract, state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!contract || !s) return 0;
+        if (contract.kind === 'collect') {
+            const count = (s.inventory || [])
+                .filter(i => i && i.id === contract.target)
+                .reduce((sum, i) => sum + (Number(i.count) || 0), 0);
+            return Math.min(contract.max, count);
+        }
+        return Math.min(contract.max, Number(contract.progress) || 0);
+    },
+
+    isReady: function(contract, state) {
+        if (!contract || contract.status !== 'active') return false;
+        return this.getProgress(contract, state) >= contract.max;
+    },
+
+    countClaimable: function(state) {
+        const board = this.getBoard(state);
+        return board.filter(c => this.isReady(c, state)).length;
+    },
+
+    accept: function(bountyId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const b = this.ensureState();
+        if (!b) return false;
+        const c = b.board.find(x => x.id === bountyId);
+        if (!c || c.status !== 'open') return false;
+        c.status = 'active';
+        if (typeof UI !== 'undefined' && UI.log) UI.log(`Kopfgeld angenommen: ${c.title}`, 'text-cyan-400 font-bold');
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    abandon: function(bountyId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const b = this.ensureState();
+        if (!b) return false;
+        const c = b.board.find(x => x.id === bountyId);
+        if (!c || c.status !== 'active') return false;
+        c.status = 'open';
+        c.progress = 0;
+        if (typeof UI !== 'undefined' && UI.log) UI.log(`Auftrag zurückgelegt: ${c.title}`, 'text-yellow-400');
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    onKill: function(mobId, enemy) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        const b = this.ensureState();
+        if (!b) return;
+        let changed = false;
+        for (const c of b.board) {
+            if (c.status !== 'active') continue;
+            if (c.kind === 'kill' && mobId && (c.target === mobId || c.target === 'any')) {
+                if (c.progress < c.max) {
+                    c.progress += 1;
+                    changed = true;
+                    if (c.progress >= c.max && typeof UI !== 'undefined' && UI.log) {
+                        UI.log(`📌 Kopfgeld bereit in Rusty Springs: ${c.title}`, 'text-yellow-300 font-bold');
+                    }
+                }
+            } else if (c.kind === 'dungeon_boss' && enemy && enemy.isBoss) {
+                if (c.target === 'any' || c.target === enemy.bossDungeonType) {
+                    if (c.progress < c.max) {
+                        c.progress = c.max;
+                        changed = true;
+                        if (typeof UI !== 'undefined' && UI.log) {
+                            UI.log(`📌 Boss-Kopfgeld bereit in Rusty Springs: ${c.title}`, 'text-yellow-300 font-bold');
+                        }
+                    }
+                }
+            }
+        }
+        if (changed && typeof Game.saveGame === 'function') Game.saveGame();
+    },
+
+    claim: function(bountyId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const s = Game.state;
+        const b = this.ensureState(s);
+        if (!s || !b) return false;
+        const c = b.board.find(x => x.id === bountyId);
+        if (!this.isReady(c, s)) return false;
+
+        if (c.kind === 'collect') {
+            if (!Game.removeFromInventory(c.target, c.max)) {
+                if (typeof UI !== 'undefined' && UI.error) UI.error('Nicht genug Material im Inventar!');
+                return false;
+            }
+        }
+
+        const r = c.reward || {};
+        if (r.caps) s.caps = (s.caps || 0) + r.caps;
+        if (r.xp && typeof Game.gainExp === 'function') Game.gainExp(r.xp);
+        if (r.itemId && r.itemQty) {
+            if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem(r.itemId, r.itemQty);
+            else Game.addToInventory(r.itemId, r.itemQty);
+        }
+        if (r.recipeId) {
+            if (!Array.isArray(s.knownRecipes)) s.knownRecipes = [];
+            if (!s.knownRecipes.includes(r.recipeId)) {
+                s.knownRecipes.push(r.recipeId);
+                if (typeof UI !== 'undefined' && UI.log) UI.log(`📜 Neuer Mod-Bauplan freigeschaltet!`, 'text-cyan-300 font-bold');
+            } else if (r.modFallback) {
+                if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem(r.modFallback, 1);
+                else Game.addToInventory(r.modFallback, 1);
+            }
+        }
+
+        c.status = 'claimed';
+        b.completed = (Number(b.completed) || 0) + 1;
+        if (typeof UI !== 'undefined' && UI.log) {
+            UI.log(`✔ Kopfgeld eingelöst: ${c.title} (+${r.caps || 0} KK, +${r.xp || 0} XP)`, 'text-[#39ff14] font-bold');
+            if (typeof UI.update === 'function') UI.update();
+        }
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    refresh: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const s = Game.state;
+        const b = this.ensureState(s);
+        if (!s || !b) return false;
+        const allDoneOrOpen = b.board.every(c => c.status === 'claimed');
+        const cost = allDoneOrOpen ? 0 : 15;
+        if (cost > 0 && (s.caps || 0) < cost) {
+            if (typeof UI !== 'undefined' && UI.error) UI.error(`Neue Aushänge kosten ${cost} KK.`);
+            return false;
+        }
+        if (cost > 0) s.caps -= cost;
+        b.seq = (Number(b.seq) || 1) + 1;
+        b.board = this._buildContracts(s.lvl || 1, b.seq);
+        if (typeof UI !== 'undefined' && UI.log) UI.log(cost > 0 ? `Neue Kopfgeld-Aushänge angefordert (-${cost} KK).` : 'Frische Kopfgeld-Aushänge ausgehängt!', 'text-cyan-300');
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    }
+};
+
+// ==========================================
+// === S.P.E.C.I.A.L.-ZUFALLSBEGEGNUNGEN ===
+// ==========================================
+window.WastelandEvents = {
+    EVENTS: [
+        {
+            id: 'vault_safe',
+            title: 'KLEMMENDER VAULT-TRESOR',
+            subtitle: 'VERROSTETER NOTFALLSCHRANK AM STRASSENRAND',
+            text: 'Halb im Geröll liegt eine schwere Vault-Tec-Stahlkassette. Das Zahlenschloss ist verschmort, aber die Scharniere wirken morsch.',
+            choices: [
+                {
+                    label: 'Scharnier aufhebeln',
+                    stat: 'STR', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            const caps = 35 + Math.floor(Math.random() * 30);
+                            s.caps = (s.caps || 0) + caps;
+                            Game.safeGiveItem('ammo_10mm', 10);
+                            Game.safeGiveItem('screws', 3);
+                            Game.gainExp(30);
+                            return { title: 'AUFGESTEMMT!', text: `Mit roher Kraft reißt du den Deckel ab: +${caps} KK, 10x 10mm-Munition und 3x Schrauben!`, tone: 'success' };
+                        }
+                        s.hp = Math.max(1, (s.hp || 20) - 8);
+                        return { title: 'ABGERUTSCHT!', text: 'Der Deckel rührt sich kaum und du schrammst dir den Arm auf (-8 TP).', tone: 'warn' };
+                    }
+                },
+                {
+                    label: 'Schloss vorsichtig abtasten',
+                    stat: 'PER', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            s.caps = (s.caps || 0) + 45;
+                            Game.safeGiveItem('stimpack', 1);
+                            Game.gainExp(25);
+                            return { title: 'SAUBER GEKNACKT', text: 'Du ertastest den gelösten Sperrbolzen: +45 KK und ein unversehrtes Stimpack!', tone: 'success' };
+                        }
+                        return { title: 'NICHTS ZU MACHEN', text: 'Das Schloss ist komplett geschmolzen. Du lässt den Tresor liegen.', tone: 'neutral' };
+                    }
+                },
+                {
+                    label: 'Weiterziehen',
+                    run: () => ({ title: 'WEITERGEZOGEN', text: 'Du sparst deine Kräfte und gehst weiter.', tone: 'neutral' })
+                }
+            ]
+        },
+        {
+            id: 'broken_bot',
+            title: 'DEFEKTER KARAWANEN-ROBOTER',
+            subtitle: 'FUNKENSPRÜHENDER PROTECTRON',
+            text: 'Ein umgestürzter Wachbot piept hilflos im Sand. Seine Wartungsklappe steht offen, doch die Kondensatoren stehen noch unter Spannung.',
+            choices: [
+                {
+                    label: 'Platine fachgerecht überbrücken',
+                    stat: 'INT', min: 5,
+                    run: (s, ok) => {
+                        if (ok) {
+                            Game.safeGiveItem('circuit', 2);
+                            Game.safeGiveItem('ammo_cell', 10);
+                            s.caps = (s.caps || 0) + 30;
+                            Game.gainExp(35);
+                            return { title: 'SYSTEM ENTLADEN', text: 'Du legst den Kern sauber still und bergst 2x Schaltkreis, 10x Energiezellen und +30 KK!', tone: 'success' };
+                        }
+                        s.hp = Math.max(1, (s.hp || 20) - 10);
+                        return { title: 'KURZSCHLUSS!', text: 'Ein Lichtbogen trifft deine Handschuhe (-10 TP). Immerhin hast du etwas Schrott.', tone: 'warn' };
+                    }
+                },
+                {
+                    label: 'Grob ausschlachten',
+                    run: (s) => {
+                        Game.safeGiveItem('junk_metal', 3);
+                        Game.safeGiveItem('screws', 2);
+                        if (Math.random() < 0.35) {
+                            s.hp = Math.max(1, (s.hp || 20) - 6);
+                            return { title: 'RESTSTROM!', text: '3x Schrottmetall & 2x Schrauben geborgen, aber ein Funke verletzt dich (-6 TP).', tone: 'warn' };
+                        }
+                        return { title: 'GEPLÜNDERT', text: 'Du schraubst 3x Schrottmetall und 2x Schrauben heraus.', tone: 'success' };
+                    }
+                },
+                {
+                    label: 'Abstand halten',
+                    run: () => ({ title: 'SICHERHEIT VOR', text: 'Du machst einen Bogen um die zuckenden Kabel.', tone: 'neutral' })
+                }
+            ]
+        },
+        {
+            id: 'lost_trader',
+            title: 'VERIRRTER ÖDLAND-HÄNDLER',
+            subtitle: 'ERSCHÖPFTER KUNDENSCHAFTER MIT BRAHMIN',
+            text: 'Ein verirrter Händler hat seine Karten im Staub verloren und bietet dir einen Finderlohn, falls du ihm eine sichere Route zurück zeigst.',
+            choices: [
+                {
+                    label: 'Sichere Route durch die Ruinen verhandeln',
+                    stat: 'LUC', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            s.caps = (s.caps || 0) + 75;
+                            Game.safeGiveItem('stimpack', 1);
+                            Game.gainExp(40);
+                            return { title: 'DANKBARER KAUFMANN', text: 'Deine Wegbeschreibung rettet seine Ladung: +75 KK, 1x Stimpack und +40 XP!', tone: 'success' };
+                        }
+                        s.caps = (s.caps || 0) + 20;
+                        return { title: 'UMWEG', text: 'Die Route war holprig, aber er gibt dir trotzdem +20 KK fürs Geleit.', tone: 'neutral' };
+                    }
+                },
+                {
+                    label: 'Kartenmaterial gemeinsam auswerten',
+                    stat: 'INT', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            s.caps = (s.caps || 0) + 60;
+                            Game.safeGiveItem('radaway', 1);
+                            Game.gainExp(35);
+                            return { title: 'KLUGE NAVIGATION', text: 'Ihr markiert einen alten Highway: +60 KK, 1x RadAway und +35 XP!', tone: 'success' };
+                        }
+                        return { title: 'KEIN ERGEBNIS', text: 'Die Karte ist zu verwaschen – ihr trennt euch freundlich.', tone: 'neutral' };
+                    }
+                },
+                {
+                    label: 'Viel Glück wünschen',
+                    run: () => ({ title: 'WEITERGEZOGEN', text: 'Du winkst dem Händler zu und setzt deinen Weg fort.', tone: 'neutral' })
+                }
+            ]
+        },
+        {
+            id: 'rad_storm',
+            title: 'AUFZIEHENDER STRAHLUNGSSTURM',
+            subtitle: 'GRÜNE BLITZE AM HORIZONT',
+            text: 'Ein dichter Sturm aus ionisiertem Staub rollt über das Ödland heran. Die Luft riecht metallisch und dein Geigerzähler knattert.',
+            choices: [
+                {
+                    label: 'Dem Sturm trotzen & Verwehung absuchen',
+                    stat: 'END', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            Game.addRadiation(3);
+                            s.caps = (s.caps || 0) + 40;
+                            Game.safeGiveItem('radx', 1);
+                            Game.gainExp(30);
+                            return { title: 'HART IM NEHMEN', text: 'Kaum Strahlung (+3 RAD) und du entdeckst im Sturm eine verwehte Tasche: +40 KK & 1x Rad-X!', tone: 'success' };
+                        }
+                        Game.addRadiation(14);
+                        return { title: 'VERSTRAHLT!', text: 'Der Staub brennt in der Lunge (+14 RAD).', tone: 'warn' };
+                    }
+                },
+                {
+                    label: 'Schnell in eine Felsspalte sprinten',
+                    stat: 'AGI', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            Game.gainExp(20);
+                            return { title: 'RECHTZEITIG IN DECKUNG', text: 'Du erreichst die Spalte vor der ersten Böe – 0 RAD!', tone: 'success' };
+                        }
+                        Game.addRadiation(9);
+                        return { title: 'ZU LANGSAM', text: 'Ein Ausläufer erwischt dich noch kurz vor dem Schutz (+9 RAD).', tone: 'warn' };
+                    }
+                },
+                {
+                    label: 'Kapuze hochziehen & durchrennen',
+                    run: () => {
+                        Game.addRadiation(10);
+                        return { title: 'STURM ÜBERSTANDEN', text: 'Du schaffst es durch den Sturm, nimmst aber +10 RAD auf.', tone: 'warn' };
+                    }
+                }
+            ]
+        },
+        {
+            id: 'sniper_nest',
+            title: 'VERLASSENES SPÄHERNEST',
+            subtitle: 'STOLPERDRAHT IN EINER RUINE',
+            text: 'Zwischen zerbrochenen Ziegeln siehst du einen verlassenen Munitionskoffer – gesichert durch einen dünnen Draht an einer Granatfalle.',
+            choices: [
+                {
+                    label: 'Stolperdraht behutsam entschärfen',
+                    stat: 'PER', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            Game.safeGiveItem('ammo_308', 10);
+                            Game.safeGiveItem('screws', 3);
+                            Game.gainExp(35);
+                            return { title: 'FALLE ENTSCHÄRFT!', text: 'Im Koffer liegen 10x .308-Munition und 3x Schrauben!', tone: 'success' };
+                        }
+                        s.hp = Math.max(1, (s.hp || 20) - 12);
+                        return { title: 'KLICK – BUMM!', text: 'Der Draht schnellt zurück! Eine Splitterladung verletzt dich (-12 TP).', tone: 'warn' };
+                    }
+                },
+                {
+                    label: 'Falle aus der Deckung auslösen',
+                    run: () => {
+                        Game.safeGiveItem('junk_metal', 2);
+                        return { title: 'SICHER AUSGELÖST', text: 'Ein Stein löst die Explosion aus – der Koffer ist hinüber, aber 2x Schrottmetall bleiben.', tone: 'neutral' };
+                    }
+                }
+            ]
+        },
+        {
+            id: 'scavenger_chase',
+            title: 'FLIEHENDER PLÜNDERER-SPÄHER',
+            subtitle: 'RASCHELN IM GESTRÜPP',
+            text: 'Ein schwer bepackter Plünderer erschrickt bei deinem Anblick und stürzt mit seiner Beute davon.',
+            choices: [
+                {
+                    label: 'Hinterhersprinten & stellen',
+                    stat: 'AGI', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            const caps = 45 + Math.floor(Math.random() * 25);
+                            s.caps = (s.caps || 0) + caps;
+                            Game.safeGiveItem('adhesive', 2);
+                            Game.gainExp(30);
+                            return { title: 'BEUTE ABGENOMMEN', text: `Du holst ihn ein – er wirft seinen Beutel ab und flieht: +${caps} KK und 2x Kleber!`, tone: 'success' };
+                        }
+                        return { title: 'ENTKOMMEN', text: 'Der Späher verschwindet zwischen den Trümmern.', tone: 'neutral' };
+                    }
+                },
+                {
+                    label: 'Mit drohender Haltung stoppen',
+                    stat: 'STR', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            s.caps = (s.caps || 0) + 50;
+                            Game.safeGiveItem('ammo_shell', 6);
+                            Game.gainExp(25);
+                            return { title: 'EINGESCHÜCHTERT', text: 'Er wirft dir freiwillig +50 KK und 6x Schrotpatronen zu.', tone: 'success' };
+                        }
+                        return { title: 'KEINE WIRKUNG', text: 'Er lacht nur nervös und rennt noch schneller.', tone: 'neutral' };
+                    }
+                },
+                {
+                    label: 'Ziehen lassen',
+                    run: () => ({ title: 'FRIEDLICHER WEG', text: 'Du lässt den Späher laufen und sparst deine Energie.', tone: 'neutral' })
+                }
+            ]
+        }
+    ],
+
+    triggerRandom: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return null;
+        const s = typeof Game !== 'undefined' ? Game.state : null;
+        if (!s || s.inDialog || s.isGameOver || (s.dungeonLevel || 0) > 0) return null;
+        const idx = Math.floor(Math.random() * this.EVENTS.length);
+        return this.trigger(this.EVENTS[idx].id);
+    },
+
+    trigger: function(eventId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return null;
+        const s = typeof Game !== 'undefined' ? Game.state : null;
+        if (!s) return null;
+        const ev = this.EVENTS.find(e => e.id === eventId) || this.EVENTS[0];
+        s._eventCooldown = 18;
+        if (typeof UI !== 'undefined' && typeof UI.showWastelandEvent === 'function') {
+            UI.showWastelandEvent(ev);
+        }
+        return ev;
+    },
+
+    resolve: function(eventId, choiceIndex) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return null;
+        const s = typeof Game !== 'undefined' ? Game.state : null;
+        const ev = this.EVENTS.find(e => e.id === eventId);
+        if (!s || !ev || !ev.choices || !ev.choices[choiceIndex]) return null;
+        const choice = ev.choices[choiceIndex];
+        let passed = true;
+        if (choice.stat && typeof choice.min === 'number') {
+            const val = typeof Game.getStat === 'function' ? Game.getStat(choice.stat) : (s.stats?.[choice.stat] || 5);
+            passed = val >= choice.min;
+        }
+        const result = choice.run(s, passed) || { title: ev.title, text: 'Ereignis beendet.', tone: 'neutral' };
+        if (typeof UI !== 'undefined' && UI.log) {
+            const cls = result.tone === 'success' ? 'text-[#39ff14]' : (result.tone === 'warn' ? 'text-red-400' : 'text-yellow-300');
+            UI.log(`${ev.title}: ${result.text}`, cls);
+        }
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        if (typeof UI !== 'undefined' && UI.update) UI.update();
+        return result;
+    }
+};

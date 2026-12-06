@@ -513,6 +513,11 @@ test('CoopSession: Beitritt aus Freunde-Menü, Partner-Anzeige, Sektorwechsel, H
         upBtn.click();
         assert.equal(guest.window.Game.state.player.y, 24);
 
+        // Host sieht SEKTOR-Steuerung und Restlaufzeit im HUD und kann auch darüber einen Sektorwechsel vorschlagen
+        assert.match(host.window.document.querySelector('#coop-hud').textContent, /⏳\d+m/);
+        const secToggle = [...host.window.document.querySelectorAll('#coop-hud button')].find(b => b.textContent.startsWith('SEKTOR'));
+        assert.ok(secToggle, 'Host muss SEKTOR-Menü im Coop-HUD haben');
+
         // Host schlägt Sektorwechsel über Grenze (+1 nach Osten -> [5,5]) vor (Grenzübertritt gibt false zurück und startet Anfrage)
         assert.equal(host.window.CoopSession.move(1, 0), false);
         await waitFor(() =>

@@ -346,6 +346,41 @@
       amount: 1,
       minLvl: 5,
       reward: { xp: 750, caps: 450, items: [{ id: "legendary_part", c: 1 }, { id: "super_stimpack", c: 1 }] }
+    },
+    // ÖDLAND-BEGLEITER (Rekrutierung über Quests)
+    {
+      id: "q_companion_dog",
+      title: "Ein treuer Streuner",
+      desc: "Ein verletzter Ödland-Hund streift bei Rusty Springs umher. Besorge 2× Hundefleisch (oder zeige dich gegen Wilde Hunde) und gewinne 'Rex' als Begleiter.",
+      type: "kill",
+      target: "wildDog",
+      amount: 3,
+      minLvl: 2,
+      unlockCompanion: "rex",
+      reward: { xp: 180, caps: 100, items: [{ id: "stimpack", c: 1 }] }
+    },
+    {
+      id: "q_companion_ed",
+      title: "Blechkumpel ED-E",
+      desc: "Aktiviere eine abgestürzte Augenbot-Drohne mit 2× Schaltkreis und 1× Fusionskern, um 'ED-E' als Späher zu rekrutieren.",
+      type: "collect_multi",
+      reqItems: { circuit: 2, fusion_core: 1 },
+      preReq: "q_companion_dog",
+      minLvl: 4,
+      unlockCompanion: "ede",
+      reward: { xp: 340, caps: 180, items: [{ id: "ammo_cell", c: 10 }] }
+    },
+    {
+      id: "q_companion_boone",
+      title: "Der stille Schütze",
+      desc: "Bezwinge die Raider-Plage (6 Raider), damit sich dir der Ex-Scharfschütze 'Boone' im Kampf anschließt.",
+      type: "kill",
+      target: "raider",
+      amount: 6,
+      preReq: "q_companion_dog",
+      minLvl: 5,
+      unlockCompanion: "boone",
+      reward: { xp: 460, caps: 260, items: [{ id: "ammo_308", c: 15 }] }
     }
   ];
   window.GameData.locations = [
@@ -723,6 +758,68 @@
       modBonus: { dmgMult: 0.15, hitBonus: 15, valMult: 0.25 },
       vatsAbility: "KRÜPPEL-SCHLAG (+50% Verkrüppelung & +10% Gliedmaßen-Krit)",
       desc: "Ausbalancierter Griff für jede Waffe (+15% DMG, +15% Treffer, stärkere Verkrüppelung)."
+    },
+    // --- RÜSTUNGS-MODS ---
+    armor_mod_lead: {
+      name: "Mod: Bleiauskleidung",
+      type: "armor_mod",
+      cost: 120,
+      modSlot: "lining",
+      modCategory: "all",
+      modBonus: { def: 1, RAD_RESIST: 25, valMult: 0.25 },
+      desc: "Schirmt Strahlung ab (+25 RAD-Resistenz, +1 DEF — hilft auch in RAD-Stürmen)."
+    },
+    armor_mod_pockets: {
+      name: "Mod: Tiefe Taschen",
+      type: "armor_mod",
+      cost: 140,
+      modSlot: "utility",
+      modCategory: "all",
+      modBonus: { slots: 4, valMult: 0.25 },
+      desc: "Zusätzliche Trageschlaufen (+4 Inventar-Slots auf Rüstung oder Rucksack)."
+    },
+    armor_mod_titanium: {
+      name: "Mod: Titan-Verstärkung",
+      type: "armor_mod",
+      cost: 220,
+      modSlot: "plating",
+      modCategory: "armor",
+      modBonus: { def: 4, valMult: 0.4 },
+      desc: "Aufgeschraubte Titanplatten (+4 DEF auf Kopf, Brust, Arme, Beine oder Stiefel)."
+    },
+    armor_mod_servo: {
+      name: "Mod: Servo-Unterstützung",
+      type: "armor_mod",
+      cost: 280,
+      modSlot: "frame",
+      modCategory: "armor",
+      modBonus: { def: 2, STR: 1, AGI: 1, valMult: 0.45 },
+      desc: "Hydraulische Stützstreben (+2 DEF, +1 STR, +1 AGI)."
+    },
+    // --- TAKTIK-GRANATEN (V.A.T.S.-Kampf) ---
+    frag_grenade: {
+      name: "Splittergranate",
+      type: "grenade",
+      cost: 60,
+      dmg: 35,
+      grenadeKind: "frag",
+      desc: "Taktik-Granate im V.A.T.S.: 35+ panzerbrechender Schaden & Blutung."
+    },
+    emp_grenade: {
+      name: "Impulsgranate (EMP)",
+      type: "grenade",
+      cost: 85,
+      dmg: 25,
+      grenadeKind: "emp",
+      desc: "Taktik-Granate im V.A.T.S.: 2.5× DMG gegen Roboter, betäubt & senkt Feind-Treffer (-30%)."
+    },
+    flash_grenade: {
+      name: "Blendgranate",
+      type: "grenade",
+      cost: 50,
+      dmg: 10,
+      grenadeKind: "flash",
+      desc: "Taktik-Granate im V.A.T.S.: Blendet (-35% Feind-Treffer) & ermöglicht 100% sichere Flucht."
     }
   });
   if (typeof Game !== "undefined") Game.items = window.GameData.items;

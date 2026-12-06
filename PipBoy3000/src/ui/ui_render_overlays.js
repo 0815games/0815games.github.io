@@ -840,6 +840,64 @@ Object.assign(UI, {
         document.getElementById('caravan-btn-close').onclick = () => { UI.leaveDialog(); };
     },
 
+    showWastelandEvent: function(ev) {
+        if (!ev || !window.WastelandEvents || !Game || !Game.state) return;
+        const overlay = this.restoreOverlay();
+        overlay.style.display = 'flex';
+        overlay.innerHTML = '';
+        this._trapEscKey();
+        Game.state.inDialog = true;
+        if (typeof this.stopJoystick === 'function') this.stopJoystick();
+
+        const box = document.createElement('div');
+        box.className = "pip-modal-box max-w-lg w-full max-h-[90vh] flex flex-col p-4 mx-3 pointer-events-auto text-left";
+        box.onclick = (e) => e.stopPropagation();
+
+        const renderChoices = () => {
+            const choicesHtml = (ev.choices || []).map((c, idx) => {
+                let badge = '';
+                if (c.stat && typeof c.min === 'number') {
+                    const cur = typeof Game.getStat === 'function' ? Game.getStat(c.stat) : (Game.state.stats?.[c.stat] || 5);
+                    const ok = cur >= c.min;
+                    badge = `<span class="text-[11px] font-mono px-1.5 py-0.5 border ${ok ? 'border-[#39ff14] text-[#39ff14]' : 'border-yellow-700 text-yellow-400'}">[${c.stat} ${c.min}] ${ok ? `✔ (${cur})` : `✖ (${cur})`}</span>`;
+                }
+                return `<button type="button" data-event-choice="${idx}" class="action-button w-full text-left px-3 py-2.5 flex items-center justify-between gap-2 text-sm">
+                    <span>▶ ${c.label}</span>
+                    ${badge}
+                </button>`;
+            }).join('');
+
+            box.innerHTML = `
+                <div class="border-b border-green-800 pb-2 mb-3">
+                    <div class="text-[11px] text-yellow-400 font-mono tracking-widest uppercase">${ev.subtitle || 'ÖDLAND-BEGEGNUNG'}</div>
+                    <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-tight">${ev.title}</h2>
+                </div>
+                <p class="text-sm text-green-200 leading-relaxed border-l-2 border-green-700 pl-3 mb-4">${ev.text}</p>
+                <div class="space-y-2">${choicesHtml}</div>
+            `;
+
+            box.querySelectorAll('[data-event-choice]').forEach(btn => {
+                btn.onclick = () => {
+                    const res = window.WastelandEvents.resolve(ev.id, Number(btn.dataset.eventChoice));
+                    if (!res) { UI.leaveDialog(); return; }
+                    const toneCls = res.tone === 'success' ? 'text-[#39ff14]' : (res.tone === 'warn' ? 'text-red-400' : 'text-yellow-300');
+                    box.innerHTML = `
+                        <div class="border-b border-green-800 pb-2 mb-3">
+                            <div class="text-[11px] text-yellow-400 font-mono tracking-widest uppercase">${ev.title}</div>
+                            <h2 class="text-2xl font-bold ${toneCls} font-vt323 leading-tight">${res.title}</h2>
+                        </div>
+                        <p class="text-sm text-green-100 leading-relaxed mb-4">${res.text}</p>
+                        <button type="button" id="wasteland-event-done" class="action-button w-full py-2.5 font-bold">WEITERZIEHEN (ESC)</button>
+                    `;
+                    document.getElementById('wasteland-event-done').onclick = () => UI.leaveDialog();
+                };
+            });
+        };
+
+        renderChoices();
+        overlay.appendChild(box);
+    },
+
     showWastelandGamble: function(callback) {
         const overlay = this.restoreOverlay();
         overlay.style.display = 'flex';

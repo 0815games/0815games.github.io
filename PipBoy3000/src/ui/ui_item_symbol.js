@@ -20,6 +20,8 @@ window.UI.itemTypEmoji = function(type) {
         case 'back': return '🎒'; case 'consumable': return '💉'; case 'junk': return '⚙️';
         case 'component': return '🔩'; case 'ammo': return '🧨'; case 'blueprint': return '📜';
         case 'weapon_mod': return '🔧';
+        case 'armor_mod': return '🛡️';
+        case 'grenade': return '💣';
         case 'tool': return '⛺'; default: return '📦';
     }
 };

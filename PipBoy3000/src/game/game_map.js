@@ -232,6 +232,9 @@ Object.assign(Game, {
         // (world_air.js). Bewusst hier und nicht im Renderer - sonst haenge
         // die Strahlung an der Bildrate statt an den Zuegen.
         if(typeof this.tickRadWolken === 'function') this.tickRadWolken();
+        if (window.WorldWeather && typeof window.WorldWeather.tickStep === 'function') {
+            window.WorldWeather.tickStep(this.state);
+        }
 
         if(typeof Network!=='undefined') Network.sendHeartbeat();
 
@@ -266,6 +269,14 @@ Object.assign(Game, {
         
         const encounterChance = (this.state.dungeonLevel || 0) > 0 ? 0.012 : 0.03;
         if(Math.random() < encounterChance && !['=', '+', 'V', 'C', 'E', 'v', 'X', 'B', 'N'].includes(t) && typeof this.startCombat === 'function') { this.startCombat(); return; }
+        if (!(this.state.dungeonLevel > 0) && !['=', '+', 'V', 'C', 'E', 'v', 'X', 'B', 'N'].includes(t) && window.WastelandEvents) {
+            if ((this.state._eventCooldown || 0) > 0) {
+                this.state._eventCooldown--;
+            } else if (Math.random() < 0.025) {
+                window.WastelandEvents.triggerRandom();
+                return;
+            }
+        }
         if(typeof UI !== 'undefined' && UI.update) UI.update();
     },
 
@@ -386,7 +397,7 @@ Object.assign(Game, {
         }
     },
     
-    testMinigames: function(){if(UI.els.dialog){UI.els.dialog.style.display='flex';UI.els.dialog.innerHTML='<div class="bg-black text-white p-4 border border-green-500"><button onclick="UI.startMinigame(\'hacking\')">HACK</button><button onclick="UI.els.dialog.style.display=\'none\'">X</button></div>';}},
+    testMinigames: function(){if(UI.els.dialog){UI.els.dialog.style.display='flex';UI.els.dialog.innerHTML='<div class="pip-modal-box text-green-300 p-4 border border-green-500 flex flex-wrap gap-2"><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'hacking\')">HACK</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'lockpicking\')">LOCK</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'defusal\')">DEFUSE</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'memory\')">MEMORY</button><button type="button" class="action-button border-red-500 text-red-400" onclick="UI.els.dialog.style.display=\'none\'">X</button></div>';}},
 
     // ==========================================
     // NEU: SCALING CHESTS & MINIGAMES LOGIK
@@ -397,12 +408,13 @@ Object.assign(Game, {
         this.state.inDialog = true; 
         
         // Truhentyp auswürfeln: Dietrich, Bombe oder Terminal.
-        // Das Terminal ist der einzige Weg ins Hacking-Minispiel - dort senkt
-        // INT die Anzahl der Passwörter (12 - INT). Solange es keinen Auslöser
-        // gab, hatte INT außerhalb der Merksequenz keine Wirkung
-        // (docs/BALANCE_BEFUNDE.md, B5/B6).
+        // Terminals erscheinen ab Dungeon-Ebene 2, in Militärbunkern/Funktürmen
+        // ab Ebene 1 sowie in Stadt-Ruinen (INT-Bezug abseits der Merksequenz).
         const typWurf = Math.random();
-        const istTerminal = (this.state.dungeonLevel || 0) >= 2 && typWurf < 0.25;
+        const istTerminalUmgebung = (this.state.dungeonLevel || 0) >= 2 ||
+            ['military', 'tower'].includes(this.state.dungeonType) ||
+            this.state.currentBiome === 'city';
+        const istTerminal = istTerminalUmgebung && typWurf < 0.25;
         const isBomb = !istTerminal && typWurf >= 0.7;
         const diff = Math.max(1, Math.min(10, Math.floor(this.state.lvl / 5) + 1));
         

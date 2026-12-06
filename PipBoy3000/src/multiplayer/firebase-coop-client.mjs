@@ -60,7 +60,16 @@ export function buildPlayerCombatProfile(uid, save, items = {}) {
     damage = Math.max(1, Math.min(100000, Math.floor(damage * mult)));
     const bodyArmor = Number.isSafeInteger(save?.equip?.body?.armor) ? save.equip.body.armor : 0;
     const headArmor = Number.isSafeInteger(save?.equip?.head?.armor) ? save.equip.head.armor : 0;
-    const armor = Math.max(0, Math.min(100000, bodyArmor + headArmor));
+    let slotDef = 0;
+    for (const s of ['body', 'head', 'arms', 'legs', 'feet']) {
+        const piece = save?.equip?.[s];
+        if (!piece) continue;
+        const catDef = piece.id && Object.hasOwn(items, piece.id) && Number.isFinite(items[piece.id]?.def) ? items[piece.id].def : 0;
+        const baseD = Number.isFinite(piece.def) ? piece.def : catDef;
+        const modD = Number.isFinite(piece?.props?.modDef) ? piece.props.modDef : 0;
+        slotDef += Math.max(0, Math.floor(baseD + modD));
+    }
+    const armor = Math.max(0, Math.min(100000, bodyArmor + headArmor + slotDef));
     const stimpacks = Math.min(100000, countItem(inv, 'stimpack'));
     const ammo = ranged ? Math.min(1000000, countItem(inv, ammoId)) : 0;
     const heal = Math.max(1, Math.min(100000, 15 + stat('END', 5)));
@@ -721,10 +730,11 @@ export function createFirebaseCoopClient({
         const {uid, session, meta, partnerUid} = await requireActiveMember(input.teamId);
         if (meta.host !== uid) throw new Error('Nur der Gastgeber startet einen gemeinsamen Kampf.');
         await syncCombatProfile(input.teamId);
-        const [hostProfileRaw, guestProfileRaw, existing] = await Promise.all([
+        const [hostProfileRaw, guestProfileRaw, existing, activeDungeon] = await Promise.all([
             read(`coopDirect/teams/${input.teamId}/profiles/${uid}`),
             read(`coopDirect/teams/${input.teamId}/profiles/${partnerUid}`),
             read(`coopDirect/teams/${input.teamId}/combat`),
+            read(`coopDirect/teams/${input.teamId}/dungeon/payload`),
         ]);
         assertSameSession(uid, session);
         if (isObj(existing) && existing.lastOp === operationId && isObj(existing.state)) {
@@ -753,6 +763,41 @@ export function createFirebaseCoopClient({
             items: activeItems(),
             rng,
         });
+        if (isObj(activeDungeon) && activeDungeon.status === 'active' && Number.isInteger(activeDungeon.level)) {
+            const dLevel = Math.max(1, Math.min(3, activeDungeon.level));
+            const dungeonLabel = {
+                market: 'Supermarkt', cave: 'Höhle', military: 'Militärbunker', raider: 'Raider-Lager', tower: 'Funkturm'
+            }[activeDungeon.type] || 'Dungeon';
+            if (dLevel === 3) {
+                const bossConfigs = {
+                    market: {baseId: 'raider', name: 'Koop-Boss: „Klingenzahn“', hpMult: 3.0, dmgMult: 1.5, lootMult: 3.0},
+                    cave: {baseId: 'radScorpion', name: 'Koop-Boss: Königin der Tiefe', hpMult: 2.8, dmgMult: 1.45, lootMult: 3.0},
+                    military: {baseId: 'sentryBot', name: 'Koop-Boss: Wachbot MK-IX', hpMult: 2.6, dmgMult: 1.4, lootMult: 3.0},
+                    raider: {baseId: 'superMutant', name: 'Koop-Boss: Kriegsherr „Eisenfaust“', hpMult: 2.8, dmgMult: 1.45, lootMult: 3.0},
+                    tower: {baseId: 'deathclaw', name: 'Koop-Boss: Alpha-Todeskralle', hpMult: 2.5, dmgMult: 1.35, lootMult: 3.0},
+                };
+                const cfg = bossConfigs[activeDungeon.type] || bossConfigs.market;
+                const monsters = activeMonsters();
+                const tmpl = monsters[cfg.baseId] || encounter.enemy;
+                const minXp = Array.isArray(tmpl.xp) ? Number(tmpl.xp[0] || 20) : Number(tmpl.xp || 20);
+                const maxXp = Array.isArray(tmpl.xp) ? Number(tmpl.xp[1] || minXp) : minXp;
+                encounter.enemy = {
+                    ...encounter.enemy,
+                    id: cfg.baseId,
+                    name: `${cfg.name} (${dungeonLabel} E3)`,
+                    hp: Math.max(40, Math.round((Number(tmpl.hp) || 50) * cfg.hpMult)),
+                    dmg: Math.max(5, Math.round((Number(tmpl.dmg) || 10) * cfg.dmgMult)),
+                    xp: [Math.round(minXp * 3), Math.round(maxXp * 3)],
+                    loot: Math.round((Number(tmpl.loot) || 30) * cfg.lootMult),
+                };
+            } else {
+                const mult = dLevel === 2 ? 1.5 : 1.2;
+                encounter.enemy.name = `${encounter.enemy.name} (${dungeonLabel} E${dLevel})`;
+                encounter.enemy.hp = Math.max(10, Math.round(encounter.enemy.hp * mult));
+                encounter.enemy.dmg = Math.max(2, Math.round(encounter.enemy.dmg * (1 + (dLevel - 1) * 0.2)));
+                encounter.enemy.loot = Math.round((encounter.enemy.loot || 10) * (1 + dLevel * 0.25));
+            }
+        }
         const battle = startSharedCombat({
             id: input.encounterId,
             teamId: input.teamId,
@@ -1024,6 +1069,172 @@ export function createFirebaseCoopClient({
         return {travelClient, readyClient, targetClient};
     }
 
+    // -------------------------------------------------------------------------
+    // Koop-Dungeons (`coopDirect/teams/$teamId/dungeon`)
+    // -------------------------------------------------------------------------
+    const DUNGEON_TYPES = new Set(['market', 'cave', 'military', 'raider', 'tower']);
+
+    async function readDungeon(teamId) {
+        await requireActiveMember(teamId);
+        const payload = await read(`coopDirect/teams/${teamId}/dungeon/payload`);
+        return isObj(payload) ? copy(payload) : null;
+    }
+
+    async function startDungeon(teamId, type = 'market') {
+        const {uid, session, meta} = await requireActiveMember(teamId);
+        if (meta.host !== uid) throw new Error('Nur der Gastgeber startet einen Koop-Dungeon.');
+        if (!DUNGEON_TYPES.has(type)) throw new Error('Dungeon-Typ ungültig.');
+        const cur = await read(`coopDirect/teams/${teamId}/dungeon/payload`);
+        if (isObj(cur) && cur.status === 'active') throw new Error('Es läuft bereits ein Koop-Dungeon.');
+        const dungeon = {
+            id: randomHex(),
+            type,
+            level: 1,
+            status: 'active',
+            startedBy: uid,
+            startedAt: now(),
+            claimedBy: {},
+        };
+        await write(`coopDirect/teams/${teamId}/dungeon`, {session, payload: dungeon});
+        return copy(dungeon);
+    }
+
+    async function advanceDungeon(teamId, expectedDungeonId) {
+        const {uid, session, meta} = await requireActiveMember(teamId);
+        if (meta.host !== uid) throw new Error('Nur der Gastgeber steuert den Dungeon-Fortschritt.');
+        const res = await transact(`coopDirect/teams/${teamId}/dungeon`, cur => {
+            const d = cur?.payload;
+            if (!isObj(d) || d.status !== 'active') throw new Error('Kein aktiver Koop-Dungeon.');
+            if (expectedDungeonId && d.id !== expectedDungeonId) return cur;
+            const next = copy(d);
+            if (next.level < 3) {
+                next.level += 1;
+            } else {
+                next.status = 'cleared';
+                next.clearedAt = now();
+            }
+            return {session, payload: next};
+        });
+        return copy(res.val.payload);
+    }
+
+    async function claimDungeonReward(teamId, dungeonId) {
+        const {uid, session} = await requireActiveMember(teamId);
+        const res = await transact(`coopDirect/teams/${teamId}/dungeon`, cur => {
+            const d = cur?.payload;
+            if (!isObj(d) || d.id !== dungeonId || d.status !== 'cleared') {
+                throw new Error('Dungeon-Tresor noch nicht freigeschaltet.');
+            }
+            const next = copy(d);
+            if (!isObj(next.claimedBy)) next.claimedBy = {};
+            next.claimedBy[uid] = true;
+            return {session, payload: next};
+        });
+        return copy(res.val.payload);
+    }
+
+    // -------------------------------------------------------------------------
+    // Spieler-Handel (`coopDirect/teams/$teamId/trade`)
+    // -------------------------------------------------------------------------
+    function sanitizeTradeOffer(rawOffer) {
+        if (!isObj(rawOffer)) return {caps: 0, item: null, confirmed: false};
+        const caps = Number.isSafeInteger(rawOffer.caps) ? Math.max(0, Math.min(999999, rawOffer.caps)) : 0;
+        let item = null;
+        if (isObj(rawOffer.item) && typeof rawOffer.item.id === 'string' && rawOffer.item.id) {
+            const count = Number.isSafeInteger(rawOffer.item.count) ? Math.max(1, Math.min(100, rawOffer.item.count)) : 1;
+            item = {
+                id: String(rawOffer.item.id).slice(0, 64),
+                count,
+                name: typeof rawOffer.item.name === 'string' ? rawOffer.item.name.slice(0, 80) : null,
+                props: isObj(rawOffer.item.props) ? copy(rawOffer.item.props) : null,
+                mods: isObj(rawOffer.item.mods) ? copy(rawOffer.item.mods) : null,
+            };
+        }
+        return {caps, item, confirmed: false};
+    }
+
+    async function readTrade(teamId) {
+        await requireActiveMember(teamId);
+        const payload = await read(`coopDirect/teams/${teamId}/trade/payload`);
+        return isObj(payload) ? copy(payload) : null;
+    }
+
+    async function openTrade(teamId) {
+        const {uid, session, meta, partnerUid} = await requireActiveMember(teamId);
+        const cur = await read(`coopDirect/teams/${teamId}/trade/payload`);
+        if (isObj(cur) && cur.status === 'open') return copy(cur);
+        const trade = {
+            id: randomHex(),
+            revision: 1,
+            status: 'open',
+            initiator: uid,
+            host: meta.host,
+            guest: meta.guest,
+            offers: {
+                [uid]: {caps: 0, item: null, confirmed: false},
+                [partnerUid]: {caps: 0, item: null, confirmed: false},
+            },
+            updatedAt: now(),
+        };
+        await write(`coopDirect/teams/${teamId}/trade`, {session, payload: trade});
+        return copy(trade);
+    }
+
+    async function offerTrade(teamId, {tradeId, caps = 0, item = null} = {}) {
+        const {uid, session, partnerUid} = await requireActiveMember(teamId);
+        const clean = sanitizeTradeOffer({caps, item});
+        const res = await transact(`coopDirect/teams/${teamId}/trade`, cur => {
+            const t = cur?.payload;
+            if (!isObj(t) || t.status !== 'open' || (tradeId && t.id !== tradeId)) {
+                throw new Error('Kein offener Handel.');
+            }
+            const next = copy(t);
+            if (!isObj(next.offers)) next.offers = {};
+            next.offers[uid] = clean;
+            if (!isObj(next.offers[partnerUid])) next.offers[partnerUid] = {caps: 0, item: null, confirmed: false};
+            next.offers[partnerUid].confirmed = false;
+            next.revision = (Number(next.revision) || 0) + 1;
+            next.updatedAt = now();
+            return {session, payload: next};
+        });
+        return copy(res.val.payload);
+    }
+
+    async function confirmTrade(teamId, tradeId) {
+        const {uid, session, partnerUid} = await requireActiveMember(teamId);
+        const res = await transact(`coopDirect/teams/${teamId}/trade`, cur => {
+            const t = cur?.payload;
+            if (!isObj(t) || t.status !== 'open' || (tradeId && t.id !== tradeId)) {
+                throw new Error('Handel nicht mehr offen.');
+            }
+            const next = copy(t);
+            if (!isObj(next.offers)) next.offers = {};
+            if (!isObj(next.offers[uid])) next.offers[uid] = {caps: 0, item: null, confirmed: false};
+            next.offers[uid].confirmed = true;
+            if (next.offers[uid].confirmed && next.offers[partnerUid]?.confirmed) {
+                next.status = 'committed';
+                next.committedAt = now();
+            }
+            next.revision = (Number(next.revision) || 0) + 1;
+            next.updatedAt = now();
+            return {session, payload: next};
+        });
+        return copy(res.val.payload);
+    }
+
+    async function cancelTrade(teamId, tradeId) {
+        const {session} = await requireActiveMember(teamId);
+        const res = await transact(`coopDirect/teams/${teamId}/trade`, cur => {
+            const t = cur?.payload;
+            if (!isObj(t) || t.status !== 'open' || (tradeId && t.id !== tradeId)) return cur;
+            const next = copy(t);
+            next.status = 'cancelled';
+            next.updatedAt = now();
+            return {session, payload: next};
+        });
+        return isObj(res?.val?.payload) ? copy(res.val.payload) : null;
+    }
+
     return Object.freeze({
         findMyTeam,
         send,
@@ -1051,5 +1262,14 @@ export function createFirebaseCoopClient({
         settleLabCombatOutcome: input => settleCombatCore(input, ['won', 'fled']),
         syncCombatProfile,
         createDirectSectorClients,
+        readDungeon,
+        startDungeon,
+        advanceDungeon,
+        claimDungeonReward,
+        readTrade,
+        openTrade,
+        offerTrade,
+        confirmTrade,
+        cancelTrade,
     });
 }

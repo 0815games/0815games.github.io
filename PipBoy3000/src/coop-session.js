@@ -201,11 +201,36 @@ function renderCoopHud(sessionState, actions) {
     const dist = (pos && Number.isInteger(pos.x) && Number.isInteger(pos.y) && ownPos && Number.isInteger(ownPos.x) && Number.isInteger(ownPos.y))
         ? ` · ${Math.abs(pos.x - ownPos.x) + Math.abs(pos.y - ownPos.y)}F`
         : '';
-    statusBadge.textContent = pos && Number.isInteger(pos.x) && Number.isInteger(pos.y)
+    const minLeft = Number.isFinite(sessionState.until)
+        ? ` · ⏳${Math.max(1, Math.ceil((sessionState.until - Date.now()) / 60000))}m`
+        : '';
+    statusBadge.textContent = (pos && Number.isInteger(pos.x) && Number.isInteger(pos.y)
         ? `${secLabel}PARTNER [${pos.x},${pos.y}]${dist}`
-        : (sessionState.phase === 'combat' ? `${secLabel}IM KAMPF` : `${secLabel}VERBUNDEN`);
+        : (sessionState.phase === 'combat' ? `${secLabel}IM KAMPF` : `${secLabel}VERBUNDEN`)) + minLeft;
     header.appendChild(statusBadge);
     hud.appendChild(header);
+
+    if (sessionState.pendingSector) {
+        const secNotice = document.createElement('p');
+        secNotice.className = 'text-cyan-300';
+        secNotice.textContent = `⏳ SEKTORWECHSEL NACH [${sessionState.pendingSector.toX},${sessionState.pendingSector.toY}] ANGEFRAGT …`;
+        hud.appendChild(secNotice);
+    }
+
+    if (sessionState.dungeon && sessionState.dungeon.status === 'active') {
+        const dNames = {market: 'Supermarkt', cave: 'Höhle', military: 'Militärbunker', raider: 'Raider-Lager', tower: 'Funkturm'};
+        const dLine = document.createElement('p');
+        dLine.className = 'text-yellow-300 font-bold';
+        dLine.textContent = `🏰 KOOP-DUNGEON: ${dNames[sessionState.dungeon.type] || 'Dungeon'} — EBENE ${sessionState.dungeon.level}/3`;
+        hud.appendChild(dLine);
+    }
+
+    if (sessionState.trade && sessionState.trade.status === 'open') {
+        const tLine = document.createElement('p');
+        tLine.className = 'text-cyan-300';
+        tLine.textContent = '🤝 SPIELER-HANDEL OFFEN — KLICKE "HANDEL" ZUM PRÜFEN';
+        hud.appendChild(tLine);
+    }
 
     if (sessionState.lastError) {
         const err = document.createElement('p');
@@ -241,9 +266,43 @@ function renderCoopHud(sessionState, actions) {
             const fightBtn = document.createElement('button');
             fightBtn.type = 'button';
             fightBtn.className = 'action-button text-xs border-yellow-500 text-yellow-300';
-            fightBtn.textContent = 'GEMEINSAMER KAMPF';
+            fightBtn.textContent = (sessionState.dungeon && sessionState.dungeon.status === 'active')
+                ? `EBENE ${sessionState.dungeon.level} KAMPF`
+                : 'GEMEINSAMER KAMPF';
             fightBtn.onclick = () => actions.startCombat();
             row.appendChild(fightBtn);
+
+            if (!sessionState.dungeon || sessionState.dungeon.status !== 'active') {
+                const dunToggle = document.createElement('button');
+                dunToggle.type = 'button';
+                dunToggle.className = 'action-button text-xs border-yellow-600 text-yellow-200';
+                dunToggle.textContent = hud.dataset.dungeonOpen === '1' ? 'DUNGEON ▾' : 'DUNGEON ▸';
+                dunToggle.onclick = () => {
+                    hud.dataset.dungeonOpen = hud.dataset.dungeonOpen === '1' ? '0' : '1';
+                    renderCoopHud(sessionState, actions);
+                };
+                row.appendChild(dunToggle);
+            }
+
+            if (curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) && typeof actions.proposeSector === 'function') {
+                const secToggle = document.createElement('button');
+                secToggle.type = 'button';
+                secToggle.className = 'action-button text-xs border-cyan-500 text-cyan-300';
+                secToggle.textContent = hud.dataset.sectorOpen === '1' ? 'SEKTOR ▾' : 'SEKTOR ▸';
+                secToggle.onclick = () => {
+                    hud.dataset.sectorOpen = hud.dataset.sectorOpen === '1' ? '0' : '1';
+                    renderCoopHud(sessionState, actions);
+                };
+                row.appendChild(secToggle);
+            }
+        }
+        if (typeof actions.openTrade === 'function') {
+            const tradeBtn = document.createElement('button');
+            tradeBtn.type = 'button';
+            tradeBtn.className = 'action-button text-xs border-cyan-400 text-cyan-300';
+            tradeBtn.textContent = 'HANDEL';
+            tradeBtn.onclick = () => actions.openTrade();
+            row.appendChild(tradeBtn);
         }
         if (window.Game?.state?.view !== 'map') {
             const mapBtn = document.createElement('button');
@@ -272,6 +331,54 @@ function renderCoopHud(sessionState, actions) {
     row.appendChild(leaveBtn);
 
     hud.appendChild(row);
+
+    if (sessionState.phase === 'active' && sessionState.role === 'host' && hud.dataset.sectorOpen === '1' &&
+        curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) && typeof actions.proposeSector === 'function') {
+        const maxW = Number.isInteger(window.Game?.WORLD_W) ? window.Game.WORLD_W : 10;
+        const maxH = Number.isInteger(window.Game?.WORLD_H) ? window.Game.WORLD_H : 10;
+        const secBar = document.createElement('div');
+        secBar.className = 'flex flex-wrap gap-1 pt-1 border-t border-green-900';
+        for (const [dir, dx, dy] of [['N', 0, -1], ['W', -1, 0], ['S', 0, 1], ['O', 1, 0]]) {
+            const nx = curSec.x + dx;
+            const ny = curSec.y + dy;
+            if (nx < 0 || nx >= maxW || ny < 0 || ny >= maxH) continue;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'action-button text-xs px-2 py-0.5 border-cyan-600 text-cyan-300';
+            btn.textContent = `${dir} [${nx},${ny}]`;
+            btn.disabled = Boolean(sessionState.pendingSector);
+            btn.onclick = () => {
+                hud.dataset.sectorOpen = '0';
+                actions.proposeSector(dx, dy);
+            };
+            secBar.appendChild(btn);
+        }
+        hud.appendChild(secBar);
+    }
+
+    if (sessionState.phase === 'active' && sessionState.role === 'host' && hud.dataset.dungeonOpen === '1' &&
+        (!sessionState.dungeon || sessionState.dungeon.status !== 'active') && typeof actions.startDungeon === 'function') {
+        const dunBar = document.createElement('div');
+        dunBar.className = 'flex flex-wrap gap-1 pt-1 border-t border-yellow-900/70';
+        for (const [label, dType] of [
+            ['Supermarkt', 'market'],
+            ['Höhle', 'cave'],
+            ['Militärbunker', 'military'],
+            ['Raider-Lager', 'raider'],
+            ['Funkturm', 'tower'],
+        ]) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'action-button text-xs px-2 py-0.5 border-yellow-600 text-yellow-300';
+            btn.textContent = label;
+            btn.onclick = () => {
+                hud.dataset.dungeonOpen = '0';
+                actions.startDungeon(dType);
+            };
+            dunBar.appendChild(btn);
+        }
+        hud.appendChild(dunBar);
+    }
 }
 
 (() => {
@@ -284,8 +391,14 @@ function renderCoopHud(sessionState, actions) {
         partnerName: null,
         until: null,
         partnerPos: null,
+        pendingSector: null,
+        dungeon: null,
+        trade: null,
         lastError: null,
     };
+
+    const appliedTradeIds = new Set();
+    const claimedDungeonIds = new Set();
 
     let activeRuntime = null;
     let waitTimer = null;
@@ -299,8 +412,21 @@ function renderCoopHud(sessionState, actions) {
     const notifyUi = () => {
         renderCoopHud(state, {
             move: (dx, dy) => api.move(dx, dy),
+            proposeSector: (dx, dy) => {
+                const sec = window.Game?.state?.sector;
+                if (!sec || !activeRuntime?.proposeBoundary) return;
+                activeRuntime.proposeBoundary({dx, dy, sectorX: sec.x, sectorY: sec.y});
+            },
             startCombat: () => api.startCombat().catch(err => {
                 state.lastError = err?.message || 'Kampfstart fehlgeschlagen.';
+                notifyUi();
+            }),
+            startDungeon: type => api.startDungeon(type).catch(err => {
+                state.lastError = err?.message || 'Koop-Dungeon-Start fehlgeschlagen.';
+                notifyUi();
+            }),
+            openTrade: () => api.openTrade().catch(err => {
+                state.lastError = err?.message || 'Handel konnte nicht geöffnet werden.';
                 notifyUi();
             }),
             leave: () => api.leave().catch(err => {
@@ -312,6 +438,7 @@ function renderCoopHud(sessionState, actions) {
                 notifyUi();
             }),
         });
+        renderCoopTradeOverlay();
     };
 
     const assertLoggedIn = () => {
@@ -593,6 +720,8 @@ function renderCoopHud(sessionState, actions) {
                 return;
             }
             sectorChangeBusy = true;
+            state.pendingSector = {toX, toY};
+            notifyUi();
             Promise.resolve().then(async () => {
                 const proposal = await travelClient.request(toX, toY);
                 window.UI?.log?.('Sektorwechsel vorgeschlagen – warte auf Zustimmung des Partners …', 'text-yellow-400');
@@ -601,6 +730,8 @@ function renderCoopHud(sessionState, actions) {
                     const latest = await travelClient.read();
                     if (latest?.id === proposal.id && latest.status === 'accepted') {
                         sectorChangeBusy = false;
+                        state.pendingSector = null;
+                        notifyUi();
                         await runSectorHandoff();
                         return;
                     }
@@ -614,6 +745,8 @@ function renderCoopHud(sessionState, actions) {
                 window.UI?.log?.(err?.message || 'Sektorwechsel fehlgeschlagen.', 'text-red-400');
             }).finally(() => {
                 sectorChangeBusy = false;
+                state.pendingSector = null;
+                notifyUi();
             });
         };
 
@@ -742,6 +875,7 @@ function renderCoopHud(sessionState, actions) {
             walkRuntime,
             walkInput,
             actionProof,
+            proposeBoundary,
             setSectorTravelUi: ui => { sectorTravelUi = ui; },
             getSectorTravelUi: () => sectorTravelUi,
             walking: true,
@@ -756,6 +890,7 @@ function renderCoopHud(sessionState, actions) {
             partnerUid,
             partnerName,
             until,
+            pendingSector: null,
             lastError: null,
         };
         notifyUi();
@@ -776,7 +911,7 @@ function renderCoopHud(sessionState, actions) {
                 try { await walkRuntime.stop(); } catch { /* ignore */ }
                 releaseAllGuards();
                 await http.send({operationId: randomHex(), action: 'leave', input: {id: teamId}}).catch(() => {});
-                state = {phase: 'idle', role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, lastError: err?.message || 'Truppstart fehlgeschlagen.'};
+                state = {phase: 'idle', role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, lastError: err?.message || 'Truppstart fehlgeschlagen.'};
                 activeRuntime = null;
             }
             notifyUi();
@@ -841,6 +976,27 @@ function renderCoopHud(sessionState, actions) {
                     if (!sameJson(vis, state.partnerPos)) {
                         state.partnerPos = vis;
                         if (typeof game.draw === 'function') game.draw();
+                        notifyUi();
+                    }
+                }
+                if (typeof http.readDungeon === 'function') {
+                    const dun = await http.readDungeon(teamId).catch(() => null);
+                    if (!sameJson(dun, state.dungeon)) {
+                        state.dungeon = dun;
+                        notifyUi();
+                    }
+                    if (dun && dun.status === 'cleared' && !claimedDungeonIds.has(dun.id) &&
+                        !(dun.claimedBy && dun.claimedBy[window.Network?.myId])) {
+                        await claimClearedDungeon(dun, http);
+                    }
+                }
+                if (typeof http.readTrade === 'function') {
+                    const tr = await http.readTrade(teamId).catch(() => null);
+                    if (!sameJson(tr, state.trade)) {
+                        state.trade = tr;
+                        if (tr && tr.status === 'committed' && !appliedTradeIds.has(tr.id)) {
+                            await applyCommittedTrade(tr);
+                        }
                         notifyUi();
                     }
                 }
@@ -919,8 +1075,235 @@ function renderCoopHud(sessionState, actions) {
         const res = await activeCombat.settleAndApply();
         activeCombat = null;
         if (state.phase === 'combat') state.phase = 'active';
+        if (res?.applied?.status === 'won' && state.role === 'host' && state.dungeon?.status === 'active' &&
+            typeof activeRuntime?.http?.advanceDungeon === 'function') {
+            try {
+                const updatedDun = await activeRuntime.http.advanceDungeon(state.teamId, state.dungeon.id);
+                state.dungeon = updatedDun;
+                if (updatedDun.status === 'cleared') {
+                    await claimClearedDungeon(updatedDun, activeRuntime.http);
+                } else {
+                    window.UI?.log?.(`🏰 Koop-Dungeon Ebene ${updatedDun.level - 1}/3 geschafft! Bereit für Ebene ${updatedDun.level}.`, 'text-yellow-300 font-bold');
+                }
+            } catch { /* ignore */ }
+        }
         notifyUi();
         return res;
+    }
+
+    async function claimClearedDungeon(dungeon, http) {
+        if (!dungeon || dungeon.status !== 'cleared' || claimedDungeonIds.has(dungeon.id)) return;
+        const game = window.Game;
+        const myUid = window.Network?.myId;
+        if (!game?.state || !myUid) return;
+        claimedDungeonIds.add(dungeon.id);
+        try {
+            const claimed = await http.claimDungeonReward(state.teamId, dungeon.id);
+            state.dungeon = claimed;
+        } catch {
+            claimedDungeonIds.delete(dungeon.id);
+            return;
+        }
+        const bonusCaps = 250;
+        const bonusXp = 150;
+        game.state.caps = (Number(game.state.caps) || 0) + bonusCaps;
+        game.state.xp = (Number(game.state.xp) || 0) + bonusXp;
+        if (typeof game.addToInventory === 'function') {
+            if (game.getUsedSlots() < game.getMaxSlots()) game.addToInventory('legendary_part', 1);
+            if (game.getUsedSlots() < game.getMaxSlots()) game.addToInventory('frag_grenade', 1);
+        }
+        if (typeof game.updateQuestProgress === 'function') {
+            game.updateQuestProgress('dungeon_clear', 'any', 1);
+            if (dungeon.type) game.updateQuestProgress('dungeon_clear', dungeon.type, 1);
+            game.updateQuestProgress('dungeon_boss', 'any', 1);
+            if (dungeon.type) game.updateQuestProgress('dungeon_boss', dungeon.type, 1);
+        }
+        if (activeRuntime?.guestRuntime) {
+            await activeRuntime.guestRuntime.transition.checkpoint().catch(() => {});
+        } else if (typeof game.saveGame === 'function') {
+            game.saveGame(true);
+        }
+        window.UI?.log?.(`🏆 KOOP-DUNGEON-TRESOR GEPLÜNDERT! +${bonusCaps} KK, +${bonusXp} XP, 1× Legendäres Modul, 1× Splittergranate!`, 'text-yellow-300 font-bold');
+        if (typeof window.UI?.update === 'function') window.UI.update();
+    }
+
+    async function applyCommittedTrade(trade) {
+        if (!trade || trade.status !== 'committed' || appliedTradeIds.has(trade.id)) return;
+        const game = window.Game;
+        const myUid = window.Network?.myId;
+        const partnerUid = state.partnerUid;
+        if (!game?.state || !myUid || !partnerUid || !trade.offers) return;
+        const myOffer = trade.offers[myUid] || {caps: 0, item: null};
+        const partnerOffer = trade.offers[partnerUid] || {caps: 0, item: null};
+        appliedTradeIds.add(trade.id);
+
+        const giveCaps = Math.max(0, Math.min(Number(game.state.caps) || 0, Number(myOffer.caps) || 0));
+        const getCaps = Math.max(0, Number(partnerOffer.caps) || 0);
+        game.state.caps = Math.max(0, (Number(game.state.caps) || 0) - giveCaps + getCaps);
+
+        if (myOffer.item && myOffer.item.id && Array.isArray(game.state.inventory)) {
+            let need = myOffer.item.count || 1;
+            for (let i = game.state.inventory.length - 1; i >= 0 && need > 0; i--) {
+                const entry = game.state.inventory[i];
+                if (!entry || entry.id !== myOffer.item.id) continue;
+                const take = Math.min(need, Number(entry.count) || 1);
+                entry.count = (Number(entry.count) || 1) - take;
+                need -= take;
+                if (entry.count <= 0) game.state.inventory.splice(i, 1);
+            }
+        }
+        if (partnerOffer.item && partnerOffer.item.id && typeof game.addToInventory === 'function') {
+            const pItem = partnerOffer.item;
+            if (pItem.props || pItem.mods) {
+                game.addToInventory({
+                    id: pItem.id,
+                    count: pItem.count || 1,
+                    ...(pItem.props ? {props: JSON.parse(JSON.stringify(pItem.props))} : {}),
+                    ...(pItem.mods ? {mods: JSON.parse(JSON.stringify(pItem.mods))} : {}),
+                });
+            } else {
+                game.addToInventory(pItem.id, pItem.count || 1);
+            }
+        }
+        if (typeof game.updateWeight === 'function') game.updateWeight();
+        if (activeRuntime?.guestRuntime) {
+            await activeRuntime.guestRuntime.transition.checkpoint().catch(() => {});
+        } else if (typeof game.saveGame === 'function') {
+            game.saveGame(true);
+        }
+        const existingOverlay = document.getElementById('coop-trade-overlay');
+        if (existingOverlay) existingOverlay.remove();
+        window.UI?.log?.('🤝 Spieler-Handel erfolgreich abgeschlossen!', 'text-cyan-300 font-bold');
+        if (typeof window.UI?.update === 'function') window.UI.update();
+    }
+
+    function renderCoopTradeOverlay() {
+        const existing = document.getElementById('coop-trade-overlay');
+        const tr = state.trade;
+        const myUid = window.Network?.myId;
+        if (!tr || tr.status !== 'open' || state.phase !== 'active' || !myUid) {
+            if (existing) existing.remove();
+            return;
+        }
+        let overlay = existing;
+        if (!overlay) {
+            overlay = document.createElement('section');
+            overlay.id = 'coop-trade-overlay';
+            overlay.dataset.coopInteractive = '1';
+            overlay.className = 'fixed inset-0 z-[4200] bg-black/85 flex items-center justify-center p-4';
+            document.body.appendChild(overlay);
+        }
+        const myOffer = tr.offers?.[myUid] || {caps: 0, item: null, confirmed: false};
+        const pOffer = tr.offers?.[state.partnerUid] || {caps: 0, item: null, confirmed: false};
+        const inv = Array.isArray(window.Game?.state?.inventory) ? window.Game.state.inventory : [];
+        const items = window.Game?.items || {};
+
+        overlay.replaceChildren();
+        const box = document.createElement('div');
+        box.className = 'w-full max-w-lg border-2 border-cyan-500 bg-[#020c04] p-4 font-mono text-xs text-green-300 space-y-3';
+        overlay.appendChild(box);
+
+        const title = document.createElement('h3');
+        title.className = 'text-lg font-bold text-cyan-300 border-b border-cyan-800 pb-1';
+        title.textContent = `🤝 SPIELER-HANDEL MIT ${state.partnerName || 'PARTNER'}`;
+        box.appendChild(title);
+
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-3';
+        box.appendChild(grid);
+
+        const myCol = document.createElement('div');
+        myCol.className = 'border border-green-700 bg-black/70 p-2.5 space-y-2';
+        const myHdr = document.createElement('div');
+        myHdr.className = 'font-bold text-[#39ff14]';
+        myHdr.textContent = `DEIN ANGEBOT ${myOffer.confirmed ? '✓ BESTÄTIGT' : ''}`;
+        myCol.appendChild(myHdr);
+
+        const capsInp = document.createElement('input');
+        capsInp.type = 'number';
+        capsInp.min = '0';
+        capsInp.max = String(Math.max(0, Number(window.Game?.state?.caps) || 0));
+        capsInp.value = String(myOffer.caps || 0);
+        capsInp.className = 'w-full bg-black border border-green-600 text-yellow-300 px-2 py-1';
+        myCol.appendChild(capsInp);
+
+        const itemSel = document.createElement('select');
+        itemSel.className = 'w-full bg-black border border-green-600 text-green-300 px-2 py-1';
+        const noneOpt = document.createElement('option');
+        noneOpt.value = '';
+        noneOpt.textContent = '-- Kein Item --';
+        itemSel.appendChild(noneOpt);
+        inv.forEach((entry, idx) => {
+            if (!entry || !entry.id || ['fists', 'vault_suit', 'camp_kit'].includes(entry.id)) return;
+            const opt = document.createElement('option');
+            opt.value = String(idx);
+            const nm = entry.props?.name || entry.name || items[entry.id]?.name || entry.id;
+            opt.textContent = `${nm} (x${entry.count || 1})`;
+            if (myOffer.item && myOffer.item.id === entry.id) opt.selected = true;
+            itemSel.appendChild(opt);
+        });
+        myCol.appendChild(itemSel);
+
+        const sendBtn = document.createElement('button');
+        sendBtn.type = 'button';
+        sendBtn.className = 'action-button w-full text-xs py-1';
+        sendBtn.textContent = 'ANGEBOT SETZEN';
+        sendBtn.onclick = () => {
+            const capsVal = Math.max(0, Math.min(Number(window.Game?.state?.caps) || 0, Math.floor(Number(capsInp.value) || 0)));
+            const selIdx = itemSel.value === '' ? -1 : Number(itemSel.value);
+            const selItem = selIdx >= 0 ? inv[selIdx] : null;
+            const itemPayload = selItem ? {
+                id: selItem.id,
+                count: 1,
+                name: selItem.props?.name || selItem.name || items[selItem.id]?.name || selItem.id,
+                props: selItem.props || null,
+                mods: selItem.mods || null,
+            } : null;
+            api.offerTrade({caps: capsVal, item: itemPayload}).catch(err => {
+                state.lastError = err?.message || 'Angebot fehlgeschlagen.';
+                notifyUi();
+            });
+        };
+        myCol.appendChild(sendBtn);
+        grid.appendChild(myCol);
+
+        const pCol = document.createElement('div');
+        pCol.className = 'border border-cyan-800 bg-black/70 p-2.5 space-y-2';
+        const pHdr = document.createElement('div');
+        pHdr.className = 'font-bold text-cyan-300';
+        pHdr.textContent = `PARTNER-ANGEBOT ${pOffer.confirmed ? '✓ BESTÄTIGT' : ''}`;
+        pCol.appendChild(pHdr);
+        const pCaps = document.createElement('div');
+        pCaps.className = 'text-yellow-300';
+        pCaps.textContent = `Kronkorken: ${pOffer.caps || 0} KK`;
+        pCol.appendChild(pCaps);
+        const pItemEl = document.createElement('div');
+        pItemEl.className = 'text-green-300';
+        pItemEl.textContent = pOffer.item
+            ? `Item: ${pOffer.item.name || items[pOffer.item.id]?.name || pOffer.item.id} (${pOffer.item.count || 1}x)`
+            : 'Item: —';
+        pCol.appendChild(pItemEl);
+        grid.appendChild(pCol);
+
+        const foot = document.createElement('div');
+        foot.className = 'flex gap-2 pt-2 border-t border-cyan-900';
+        const okBtn = document.createElement('button');
+        okBtn.type = 'button';
+        okBtn.className = 'action-button flex-1 text-xs border-[#39ff14] text-[#39ff14] py-1.5 font-bold';
+        okBtn.textContent = myOffer.confirmed ? 'WARTE AUF PARTNER …' : 'HANDEL BESTÄTIGEN';
+        okBtn.disabled = Boolean(myOffer.confirmed);
+        okBtn.onclick = () => api.confirmTrade().catch(err => {
+            state.lastError = err?.message || 'Bestätigung fehlgeschlagen.';
+            notifyUi();
+        });
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'action-button text-xs border-red-600 text-red-400 px-3 py-1.5';
+        cancelBtn.textContent = 'ABBRECHEN';
+        cancelBtn.onclick = () => api.cancelTrade().catch(() => {});
+        foot.appendChild(okBtn);
+        foot.appendChild(cancelBtn);
+        box.appendChild(foot);
     }
 
     const normalizeStateAfterLeave = () => {
@@ -1005,6 +1388,7 @@ function renderCoopHud(sessionState, actions) {
                     partnerName: guestName || 'Freund',
                     until: created.until || (Date.now() + 90000),
                     partnerPos: null,
+                    pendingSector: null,
                     lastError: null,
                 };
                 notifyUi();
@@ -1016,7 +1400,7 @@ function renderCoopHud(sessionState, actions) {
                         const team = res?.team;
                         if (!team || team.id !== created.id) {
                             clearInterval(waitTimer); waitTimer = null;
-                            state = {phase: 'idle', role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, lastError: null};
+                            state = {phase: 'idle', role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, lastError: null};
                             notifyUi();
                             return;
                         }
@@ -1122,6 +1506,53 @@ function renderCoopHud(sessionState, actions) {
             if (state.phase !== 'active' || state.role !== 'host') return;
             return openSharedCombat({existing: false});
         },
+        async startDungeon(type = 'market') {
+            if (state.phase !== 'active' || state.role !== 'host' || !activeRuntime?.http?.startDungeon) {
+                throw new Error('Koop-Dungeon nur als aktiver Gastgeber möglich.');
+            }
+            const dun = await activeRuntime.http.startDungeon(state.teamId, type);
+            state.dungeon = dun;
+            notifyUi();
+            window.UI?.log?.(`🏰 KOOP-DUNGEON GESTARTET (${type}) — EBENE 1/3!`, 'text-yellow-300 font-bold');
+            return dun;
+        },
+        async openTrade() {
+            if (state.phase !== 'active' || !activeRuntime?.http?.openTrade) {
+                throw new Error('Handel nur im aktiven Trupp möglich.');
+            }
+            const tr = await activeRuntime.http.openTrade(state.teamId);
+            state.trade = tr;
+            notifyUi();
+            return tr;
+        },
+        async offerTrade(offer) {
+            if (state.phase !== 'active' || !state.trade?.id || !activeRuntime?.http?.offerTrade) return null;
+            const tr = await activeRuntime.http.offerTrade(state.teamId, {tradeId: state.trade.id, ...offer});
+            state.trade = tr;
+            notifyUi();
+            return tr;
+        },
+        async confirmTrade() {
+            if (state.phase !== 'active' || !state.trade?.id || !activeRuntime?.http?.confirmTrade) return null;
+            const tr = await activeRuntime.http.confirmTrade(state.teamId, state.trade.id);
+            state.trade = tr;
+            if (tr?.status === 'committed' && !appliedTradeIds.has(tr.id)) {
+                await applyCommittedTrade(tr);
+            }
+            notifyUi();
+            return tr;
+        },
+        async cancelTrade() {
+            if (!state.trade?.id || !activeRuntime?.http?.cancelTrade) {
+                state.trade = null;
+                notifyUi();
+                return null;
+            }
+            const tr = await activeRuntime.http.cancelTrade(state.teamId, state.trade.id);
+            state.trade = tr;
+            notifyUi();
+            return tr;
+        },
         async leave(explicitTeamIdOrOptions) {
             if (busy) return;
             busy = true;
@@ -1181,6 +1612,7 @@ function renderCoopHud(sessionState, actions) {
                     releaseAllGuards({force: canForce});
                 }
                 activeRuntime = null;
+                document.querySelectorAll('[data-coop-combat-overlay="1"], #coop-trade-overlay').forEach(el => el.remove());
                 normalizeStateAfterLeave();
                 state = {
                     phase: 'idle',
@@ -1190,6 +1622,9 @@ function renderCoopHud(sessionState, actions) {
                     partnerName: null,
                     until: null,
                     partnerPos: null,
+                    pendingSector: null,
+                    dungeon: null,
+                    trade: null,
                     lastError: null,
                 };
                 busy = false;
@@ -1233,7 +1668,7 @@ function renderCoopHud(sessionState, actions) {
                         await rec.journal.retry();
                     }
                     try { window.localStorage.removeItem(BOOT_FENCE_KEY); } catch { /* ignore */ }
-                    state = {phase: 'idle', role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, lastError: null};
+                    state = {phase: 'idle', role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, lastError: null};
                     window.UI?.log?.('Heimatspeicher nach Unterbrechung sicher wiederhergestellt.', 'text-green-400');
                 } finally {
                     if (inputToken && window.CoopInputGuard?.isLocked()) {

@@ -227,7 +227,7 @@ Object.assign(UI, {
                     this.toggleMenu();
                 }
             }
-            if (Game.state && !['map', 'combat', 'city', 'hacking', 'lockpicking'].includes(Game.state.view) && 
+            if (Game.state && !['map', 'combat', 'city', 'hacking', 'lockpicking', 'defusal', 'memory'].includes(Game.state.view) && 
                 !Game.state.view.includes('shop') && !Game.state.view.includes('crafting') && 
                 !Game.state.view.includes('clinic') && !Game.state.view.includes('vault')) {
                  const inUnterfenster = e.target && e.target.closest && e.target.closest(
@@ -240,7 +240,7 @@ Object.assign(UI, {
         
         if(this.els.log && this.els.log.parentElement) {
             this.els.log.parentElement.addEventListener('click', () => {
-                if (Game.state && !['map', 'combat', 'hacking', 'lockpicking'].includes(Game.state.view)) {
+                if (Game.state && !['map', 'combat', 'hacking', 'lockpicking', 'defusal', 'memory'].includes(Game.state.view)) {
                      if (Game.state.view === 'city') { Game.leaveCity(); return; }
                      this.switchView('map');
                 }
@@ -339,16 +339,28 @@ Object.assign(UI, {
         }
         
         if (Game.state.view === 'lockpicking') {
-            if (['ArrowLeft', 'a'].includes(e.key)) MiniGames.lockpicking.rotatePin(-5);
-            else if (['ArrowRight', 'd'].includes(e.key)) MiniGames.lockpicking.rotatePin(5);
-            else if ([' ', 'ArrowUp', 'w', 'Enter'].includes(e.key)) MiniGames.lockpicking.rotateLock();
-            else if (e.key === 'Escape') MiniGames.lockpicking.end();
+            if (['ArrowLeft', 'a', 'A'].includes(e.key)) MiniGames.lockpicking.rotatePin(-5);
+            else if (['ArrowRight', 'd', 'D'].includes(e.key)) MiniGames.lockpicking.rotatePin(5);
+            else if ([' ', 'ArrowUp', 'w', 'W', 'Enter'].includes(e.key)) MiniGames.lockpicking.rotateLock();
+            else if (e.key === 'Escape') MiniGames.lockpicking.end(null);
             return;
         }
         
         if (Game.state.view === 'hacking') {
-             if (e.key === 'Escape') MiniGames.hacking.end();
+             if (e.key === 'Escape') MiniGames.hacking.end(null);
              return;
+        }
+
+        if (Game.state.view === 'defusal') {
+            if ([' ', 'Enter'].includes(e.key)) MiniGames.defusal.cutWire();
+            else if (e.key === 'Escape') MiniGames.defusal.end(null);
+            return;
+        }
+
+        if (Game.state.view === 'memory') {
+            if (/^[1-9]$/.test(e.key)) MiniGames.memory.input(Number(e.key) - 1);
+            else if (e.key === 'Escape') MiniGames.memory.end(null);
+            return;
         }
 
         const navEingabeEl = typeof document !== 'undefined' ? document.getElementById('nav-eingabe') : null;

@@ -290,6 +290,31 @@ Object.assign(UI, {
                     <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">KRIT</span><span class="text-[#39ff14] font-bold">${p.critChance || 5}%</span></div>
                     <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">LOAD</span><span class="text-[#39ff14] font-bold">${p.inventory?.length || 0}/${(typeof Game.getMaxSlots === 'function') ? Game.getMaxSlots() : 20}</span></div>
                 </div>
+                ${(() => {
+                    const sets = (window.ArmorSets && typeof window.ArmorSets.getActiveSets === 'function') ? window.ArmorSets.getActiveSets(p) : [];
+                    const comp = (window.CompanionSystem && typeof window.CompanionSystem.getActive === 'function') ? window.CompanionSystem.getActive(p) : null;
+                    const weather = (window.WorldWeather && typeof window.WorldWeather.getStatus === 'function') ? window.WorldWeather.getStatus(p) : null;
+                    const blocks = [];
+                    if (sets.length > 0) {
+                        blocks.push(`<div class="w-full bg-[#001100]/70 border border-cyan-700/80 p-2.5 text-xs space-y-1">
+                            <div class="text-cyan-300 font-bold tracking-widest uppercase">★ RÜSTUNGS-SET-BONI</div>
+                            ${sets.map(s => `<div class="flex justify-between gap-2"><span class="text-yellow-300 font-bold">${s.name} (${s.count}/${s.total})</span><span class="text-[#39ff14] font-mono">${s.desc}</span></div>`).join('')}
+                        </div>`);
+                    }
+                    if (comp || (window.CompanionSystem && window.CompanionSystem.getUnlocked(p).length > 0)) {
+                        blocks.push(`<div class="w-full bg-[#001100]/70 border border-green-800 p-2.5 text-xs flex justify-between items-center gap-2">
+                            <div><span class="text-green-600 uppercase tracking-wider">BEGLEITER: </span><span class="text-cyan-300 font-bold">${comp ? `${comp.icon} ${comp.name}` : 'Keiner aktiv'}</span></div>
+                            <span class="text-[11px] text-green-400 font-mono">${comp ? `+${comp.slotsBonus} Slots` : 'Rusty Springs → Funk'}</span>
+                        </div>`);
+                    }
+                    if (weather) {
+                        blocks.push(`<div class="w-full bg-[#001100]/70 border border-green-900 p-2 text-xs flex justify-between items-center">
+                            <span class="text-green-600 uppercase tracking-wider">UMGEBUNG: <span class="text-[#39ff14] font-bold">${weather.isNight ? '🌙 NACHT' : '☀️ TAG'} (${weather.timeText})</span></span>
+                            <span class="${weather.color} font-bold">${weather.icon} ${weather.label}</span>
+                        </div>`);
+                    }
+                    return blocks.join('');
+                })()}
             </div>
         `;
     },
@@ -664,9 +689,17 @@ Object.assign(UI, {
             const synBadge = (wpn.props && wpn.props.modSynergy)
                 ? `<span class="text-[10px] border border-cyan-500/70 text-cyan-300 bg-cyan-950/30 px-1.5 py-0.5 font-mono">★ ${wpn.props.modSynergy}</span>`
                 : '';
+            const mastery = (window.BestiaryMastery && enemy) ? window.BestiaryMastery.getBonus(enemy, Game.state) : null;
+            const masteryBadge = (mastery && mastery.tier)
+                ? `<span class="text-[10px] border border-cyan-500/70 text-cyan-300 bg-cyan-950/40 px-1.5 py-0.5 font-mono">🏆 ${mastery.tier} (+${mastery.dmgPct}% DMG)</span>`
+                : '';
+            const comp = (window.CompanionSystem && typeof window.CompanionSystem.getActive === 'function') ? window.CompanionSystem.getActive(Game.state) : null;
+            const compBadge = comp
+                ? `<span class="text-[10px] border border-green-600 text-green-300 bg-black/80 px-1.5 py-0.5 font-mono">${comp.icon} ${comp.name.split(' ')[0]}</span>`
+                : '';
             modsBar.innerHTML = `<span class="text-[10px] border border-green-700 bg-black/80 text-[#39ff14] px-1.5 py-0.5 font-bold truncate max-w-[160px]">${wName}</span>` +
                 badges.map(b => `<span title="${b.desc || ''}" class="text-[10px] border ${b.desc ? 'border-yellow-500/70 text-yellow-300 bg-yellow-950/30' : 'border-green-800 text-green-400 bg-black/70'} px-1.5 py-0.5 font-mono">${b.badge}</span>`).join('') +
-                synBadge;
+                synBadge + masteryBadge + compBadge;
         }
         const debuffsBar = document.getElementById('vats-debuffs-bar');
         if (debuffsBar && enemy) {
@@ -675,7 +708,32 @@ Object.assign(UI, {
             if (d.hitPenalty > 0) tags.push(`<span class="text-[10px] border border-yellow-600 bg-black/80 text-yellow-300 px-1.5 py-0.5">👁️ FEIND-TREFFER -${d.hitPenalty}%</span>`);
             if (d.dmgMult && d.dmgMult < 1) tags.push(`<span class="text-[10px] border border-yellow-600 bg-black/80 text-yellow-300 px-1.5 py-0.5">💥 FEIND-DMG ${Math.round(d.dmgMult * 100)}%</span>`);
             if (d.bleedTurns > 0) tags.push(`<span class="text-[10px] border border-red-600 bg-red-950/40 text-red-300 px-1.5 py-0.5">🩸 BLUTET (-${d.bleedDmg} TP ×${d.bleedTurns})</span>`);
+            if ((d.stunnedTurns || 0) > 0) tags.push(`<span class="text-[10px] border border-cyan-500 bg-cyan-950/40 text-cyan-300 px-1.5 py-0.5">⚡ BETÄUBT</span>`);
+            if (d.guaranteedFlee) tags.push(`<span class="text-[10px] border border-green-500 bg-black/80 text-[#39ff14] px-1.5 py-0.5">💨 FLUCHT 100%</span>`);
+            if (d.stealthCrit) tags.push(`<span class="text-[10px] border border-cyan-400 bg-black/80 text-cyan-300 px-1.5 py-0.5">👻 +25% KRIT</span>`);
             debuffsBar.innerHTML = tags.join('');
+        }
+        const tacBar = document.getElementById('vats-tactical-bar');
+        if (tacBar && Game && Game.state && Array.isArray(Game.state.inventory)) {
+            const tacticalIds = [
+                { id: 'frag_grenade', icon: '💣', label: 'SPLITTER', cls: 'border-yellow-500 text-yellow-300' },
+                { id: 'emp_grenade', icon: '⚡', label: 'EMP', cls: 'border-cyan-500 text-cyan-300' },
+                { id: 'flash_grenade', icon: '💥', label: 'BLITZ', cls: 'border-yellow-400 text-yellow-200' },
+                { id: 'stimpack', icon: '💉', label: 'STIM', cls: 'border-green-500 text-[#39ff14]' },
+                { id: 'super_stimpack', icon: '💉', label: 'S-STIM', cls: 'border-green-400 text-[#39ff14]' },
+                { id: 'radaway', icon: '☢️', label: 'RAD-AW', cls: 'border-green-600 text-green-300' },
+                { id: 'stealth_boy', icon: '👻', label: 'STEALTH', cls: 'border-cyan-500 text-cyan-300' },
+                { id: 'jet', icon: '💊', label: 'JET', cls: 'border-pink-500 text-pink-300' },
+                { id: 'buffout', icon: '💪', label: 'BUFF', cls: 'border-pink-500 text-pink-300' }
+            ];
+            const disabled = (typeof Combat !== 'undefined' && (Combat.ended || Combat.turn !== 'player')) ? 'disabled' : '';
+            const btns = [];
+            for (const t of tacticalIds) {
+                const count = Game.state.inventory.filter(i => i && i.id === t.id).reduce((s, i) => s + (Number(i.count) || 0), 0);
+                if (count <= 0) continue;
+                btns.push(`<button type="button" data-tactical-item="${t.id}" ${disabled} onclick="Combat.useCombatItem('${t.id}')" class="px-2 py-1 text-xs font-bold border ${t.cls} bg-black/80 hover:bg-green-950/70 transition-colors shrink-0">${t.icon} ${t.label} (${count})</button>`);
+            }
+            tacBar.innerHTML = btns.join('');
         }
     },
 

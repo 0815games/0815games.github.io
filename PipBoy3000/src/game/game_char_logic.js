@@ -96,6 +96,13 @@ Object.assign(Game, {
         
         if(dLvl >= 3 && lvl >= 6 && Math.random() < 0.35) pool = [this.monsters.deathclaw];
         else if(lvl >= 8 && Math.random() < 0.12) pool = [this.monsters.deathclaw]; 
+        const isNight = (dLvl === 0 && window.WorldWeather && typeof window.WorldWeather.isNight === 'function')
+            ? window.WorldWeather.isNight(this.state) : false;
+        if (isNight) {
+            if (this.monsters.ghoul) pool.push(this.monsters.ghoul);
+            if (lvl >= 4 && this.monsters.nightstalker) pool.push(this.monsters.nightstalker);
+            if (lvl >= 4 && this.monsters.radScorpion) pool.push(this.monsters.radScorpion);
+        }
         pool = pool.filter(m => m && m.name);
         if(pool.length === 0) pool = [this.monsters.radRoach]; 
 
@@ -108,6 +115,12 @@ Object.assign(Game, {
         enemy.maxHp = enemy.hp;
         enemy.dmg = Math.floor(enemy.dmg * difficultyMult);
         enemy.loot = Math.floor(enemy.loot * difficultyMult);
+        if (isNight) {
+            enemy.isNocturnal = true;
+            enemy.loot = Math.floor((enemy.loot || 10) * 1.25);
+            if (Array.isArray(enemy.xp)) enemy.xp = [Math.ceil(enemy.xp[0] * 1.25), Math.ceil(enemy.xp[1] * 1.25)];
+            else enemy.xp = Math.ceil((enemy.xp || 5) * 1.25);
+        }
 
         const fortuneLvl = this.getPerkLevel('fortune_finder');
         if(fortuneLvl > 0) {

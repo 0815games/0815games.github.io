@@ -155,9 +155,11 @@ Object.assign(UI, {
             if(knownCount === 0) listContent.innerHTML = '<div class="text-green-700 italic mt-10 text-center">Keine bekannten Baupläne.</div>';
         } else if (tab === 'mod') {
             const modsInInv = [];
+            const armorModsInInv = [];
             (Game.state.inventory || []).forEach((item, idx) => {
                 const def = Game.items && Game.items[item.id];
                 if (def && def.type === 'weapon_mod' && item.count > 0) modsInInv.push({ idx, item, def });
+                if (def && def.type === 'armor_mod' && item.count > 0) armorModsInInv.push({ idx, item, def });
             });
 
             const weapons = [];
@@ -168,8 +170,27 @@ Object.assign(UI, {
                 if (def && def.type === 'weapon' && item.id !== 'fists') weapons.push({ targetType: 'inv', targetIndex: idx, item, equipped: false });
             });
 
+            const armors = [];
+            const armorSlots = ['body', 'head', 'arms', 'legs', 'feet', 'back'];
+            armorSlots.forEach(slot => {
+                const a = Game.state.equip && Game.state.equip[slot];
+                if (a && a.id) armors.push({ targetType: 'equip', targetIndex: slot, item: a, equipped: true, slot });
+            });
+            (Game.state.inventory || []).forEach((item, idx) => {
+                const def = Game.items && Game.items[item.id];
+                if (def && armorSlots.includes(def.type)) armors.push({ targetType: 'inv', targetIndex: idx, item, equipped: false, slot: def.type });
+            });
+
+            const wSecTitle = document.createElement('div');
+            wSecTitle.className = 'text-xs text-yellow-400 font-bold tracking-widest uppercase border-b border-green-900 pb-1';
+            wSecTitle.textContent = '🔫 WAFFEN-MODDING (bis 3 Mods)';
+            listContent.appendChild(wSecTitle);
+
             if (weapons.length === 0) {
-                listContent.innerHTML = '<div class="text-center text-green-700 mt-10 p-4 border border-green-900 bg-[#020a02]">Keine moddbare Waffe ausgerüstet oder im Rucksack (Fäuste sind nicht moddbar).</div>';
+                const emptyW = document.createElement('div');
+                emptyW.className = 'text-center text-green-700 p-3 border border-green-900 bg-[#020a02] text-xs';
+                emptyW.textContent = 'Keine moddbare Waffe ausgerüstet oder im Rucksack (Fäuste sind nicht moddbar).';
+                listContent.appendChild(emptyW);
             } else {
                 weapons.forEach(entry => {
                     const w = entry.item;
@@ -198,7 +219,7 @@ Object.assign(UI, {
 
                     const compatibleMods = modsInInv.filter(m => window.WeaponMods && window.WeaponMods.isCompatible(w, m.def));
                     const availHtml = compatibleMods.length === 0
-                        ? '<div class="text-xs text-green-800">Keine passenden Mods im Rucksack (im Tab HERSTELLEN fertigen oder bei Karawanen kaufen).</div>'
+                        ? '<div class="text-xs text-green-800">Keine passenden Waffen-Mods im Rucksack.</div>'
                         : compatibleMods.map(m => {
                             const hasInSlot = w.mods && w.mods[m.def.modSlot];
                             const fullSlots = !hasInSlot && installed.length >= 3;
@@ -233,13 +254,92 @@ Object.assign(UI, {
                     listContent.appendChild(card);
                 });
             }
-            if (modsInInv.length > 0) {
+
+            const aSecTitle = document.createElement('div');
+            aSecTitle.className = 'text-xs text-cyan-300 font-bold tracking-widest uppercase border-b border-green-900 pt-3 pb-1';
+            aSecTitle.textContent = '🛡️ RÜSTUNGS- & RUCKSACK-MODDING (bis 2 Mods)';
+            listContent.appendChild(aSecTitle);
+
+            if (armors.length === 0) {
+                const emptyA = document.createElement('div');
+                emptyA.className = 'text-center text-green-700 p-3 border border-green-900 bg-[#020a02] text-xs';
+                emptyA.textContent = 'Keine Rüstung oder Rucksack vorhanden.';
+                listContent.appendChild(emptyA);
+            } else {
+                armors.forEach(entry => {
+                    const a = entry.item;
+                    const def = Game.items[a.id] || {};
+                    const aName = (a.props && a.props.name) || a.name || def.name || a.id;
+                    const installed = a.mods && typeof a.mods === 'object' ? Object.entries(a.mods).filter(([, v]) => !!v) : [];
+                    const totalDef = (typeof a.def === 'number' ? a.def : (def.def || 0)) + ((a.props && a.props.modDef) || 0);
+                    const targetArg = entry.targetType === 'equip' ? `'${entry.targetIndex}'` : entry.targetIndex;
+
+                    const card = document.createElement('div');
+                    card.className = 'border-2 border-cyan-800/80 bg-[#020d02] p-3 space-y-2';
+
+                    const installedHtml = installed.length === 0
+                        ? '<div class="text-xs text-green-700 italic">Noch keine Rüstungs-Mods verbaut (0/2)</div>'
+                        : installed.map(([slot, mId]) => {
+                            const mDef = Game.items[mId] || { name: mId };
+                            const slotName = (window.ArmorMods && window.ArmorMods.SLOT_LABELS[slot]) || slot;
+                            return `<div class="flex items-center justify-between gap-2 bg-black/60 border border-cyan-900 px-2 py-1 text-xs">
+                                <div class="min-w-0">
+                                    <div class="text-[#39ff14] font-bold truncate">[${slotName}] ${mDef.name}</div>
+                                    <div class="text-[10px] text-cyan-300/90 truncate">${mDef.desc || ''}</div>
+                                </div>
+                                <button type="button" class="text-red-400 hover:text-red-300 border border-red-800 px-2 py-0.5 shrink-0 font-bold"
+                                    onclick="window.ArmorMods.removeMod('${entry.targetType}', ${targetArg}, '${slot}'); UI.renderCrafting('mod');">AUSBAUEN</button>
+                            </div>`;
+                        }).join('');
+
+                    const compatibleAMods = armorModsInInv.filter(m => window.ArmorMods && window.ArmorMods.isCompatible(a, m.def));
+                    const availAHtml = compatibleAMods.length === 0
+                        ? '<div class="text-xs text-green-800">Keine passenden Rüstungs-Mods im Rucksack (Tab HERSTELLEN).</div>'
+                        : compatibleAMods.map(m => {
+                            const hasInSlot = a.mods && a.mods[m.def.modSlot];
+                            const fullSlots = !hasInSlot && installed.length >= 2;
+                            const label = hasInSlot ? 'ERSETZEN' : 'MONTIEREN';
+                            return `<div class="flex items-center justify-between gap-2 bg-[#011401] border border-cyan-700/70 px-2 py-1.5 text-xs">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    ${UI.itemSymbol(m.item.id, 'armor_mod', 'klein')}
+                                    <div class="min-w-0">
+                                        <div class="text-yellow-300 font-bold truncate">${m.def.name} (x${m.item.count})</div>
+                                        <div class="text-[10px] text-green-400/80 truncate">${m.def.desc}</div>
+                                    </div>
+                                </div>
+                                <button type="button" class="action-button px-2.5 py-1 text-xs font-bold shrink-0" ${fullSlots ? 'disabled' : ''}
+                                    onclick="window.ArmorMods.installMod('${entry.targetType}', ${targetArg}, ${m.idx}); UI.renderCrafting('mod');">${label}</button>
+                            </div>`;
+                        }).join('');
+
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 border-b border-green-900 pb-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                ${UI.itemSymbol(a.id, entry.slot, 'mittel')}
+                                <div class="min-w-0">
+                                    <div class="font-bold text-lg text-cyan-300 truncate">${aName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ''}</div>
+                                    <div class="text-xs text-green-400 font-mono">DEF: <span class="text-[#39ff14] font-bold">${totalDef}</span> | MODS: ${installed.length}/2</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="space-y-1">${installedHtml}</div>
+                        <div class="pt-1 border-t border-green-900/60 space-y-1">${availAHtml}</div>
+                    `;
+                    listContent.appendChild(card);
+                });
+            }
+
+            if (modsInInv.length > 0 || armorModsInInv.length > 0) {
                 const spareBox = document.createElement('div');
                 spareBox.className = 'border border-green-900 bg-[#010901] p-3 mt-3 space-y-1.5';
-                spareBox.innerHTML = `<div class="text-xs text-yellow-400 font-bold uppercase tracking-wider">Übrige Mods im Rucksack zerlegen (+2 Schrauben, +1 Feder, +1 Schaltkreis)</div>` +
+                spareBox.innerHTML = `<div class="text-xs text-yellow-400 font-bold uppercase tracking-wider">Übrige Mods im Rucksack zerlegen</div>` +
                     modsInInv.map(m => `<div class="flex items-center justify-between gap-2 text-xs bg-black/50 border border-green-900/60 px-2 py-1">
                         <span class="text-green-300 truncate">${m.def.name} (x${m.item.count})</span>
                         <button type="button" class="text-yellow-400 border border-yellow-700 px-2 py-0.5 shrink-0 font-bold" onclick="window.WeaponMods.scrapMod(${m.idx}); UI.renderCrafting('mod');">ZERLEGEN</button>
+                    </div>`).join('') +
+                    armorModsInInv.map(m => `<div class="flex items-center justify-between gap-2 text-xs bg-black/50 border border-cyan-900/60 px-2 py-1">
+                        <span class="text-cyan-300 truncate">${m.def.name} (x${m.item.count})</span>
+                        <button type="button" class="text-yellow-400 border border-yellow-700 px-2 py-0.5 shrink-0 font-bold" onclick="window.ArmorMods.scrapMod(${m.idx}); UI.renderCrafting('mod');">ZERLEGEN</button>
                     </div>`).join('');
                 listContent.appendChild(spareBox);
             }
@@ -379,6 +479,30 @@ Object.assign(UI, {
             onClick: () => { if(UI.renderCrafting) UI.renderCrafting(); }
         }));
 
+        if (window.BountyBoard) {
+            const readyCount = window.BountyBoard.countClaimable(Game.state);
+            const activeCount = window.BountyBoard.getBoard(Game.state).filter(c => c.status === 'active').length;
+            const subText = readyCount > 0
+                ? `★ ${readyCount} BELOHNUNG${readyCount > 1 ? 'EN' : ''} ABHOLBEREIT!`
+                : (activeCount > 0 ? `${activeCount} aktive Aufträge · 3 Aushänge` : '3 wechselnde Kopfgeld-Aufträge');
+            grid.appendChild(createCard({
+                type: 'bounty', icon: "📌", label: "SCHWARZES BRETT", sub: subText,
+                onClick: () => { if(UI.renderBountyBoard) UI.renderBountyBoard(); }
+            }));
+        }
+
+        if (window.CompanionSystem) {
+            const activeComp = window.CompanionSystem.getActive(Game.state);
+            const unlockedCount = window.CompanionSystem.getUnlocked(Game.state).length;
+            const compSub = activeComp
+                ? `${activeComp.icon} Aktiv: ${activeComp.name}`
+                : (unlockedCount > 0 ? `${unlockedCount} Gefährte(n) bereit` : 'Ödland-Begleiter rekrutieren');
+            grid.appendChild(createCard({
+                type: 'companion', icon: "🐕", label: "BEGLEITER-TREFF", sub: compSub,
+                onClick: () => { if (UI.renderCompanions) UI.renderCompanions(); }
+            }));
+        }
+
         wrapper.appendChild(grid);
 
         const footerBtn = document.createElement('button');
@@ -387,6 +511,222 @@ Object.assign(UI, {
         footerBtn.textContent = "ZURÜCK";
         footerBtn.onclick = () => Game.leaveCity();
         wrapper.appendChild(footerBtn);
+
+        view.appendChild(wrapper);
+    },
+
+    // ==========================================
+    // === BEGLEITER-TREFF (Gefährten-Menü) ===
+    // ==========================================
+    renderCompanions: function() {
+        const view = document.getElementById('view-container');
+        if (!view || !window.CompanionSystem || !Game.state) return;
+        Game.state.view = 'companions';
+        view.innerHTML = '';
+
+        const cState = window.CompanionSystem.ensureState(Game.state);
+        const activeId = cState ? cState.active : null;
+
+        const wrapper = document.createElement('div');
+        wrapper.className = "pip-window relative";
+        wrapper.innerHTML = `
+            <div class="pip-header flex items-center justify-between gap-3">
+                <div>
+                    <h2 class="pip-title leading-none">🐕 BEGLEITER-TREFF</h2>
+                    <div class="text-xs text-green-500 tracking-widest uppercase mt-1">TREUE GEFÄHRTEN FÜR KAMPF, SPÄHUNG & TRAGELAST</div>
+                </div>
+            </div>
+        `;
+
+        const list = document.createElement('div');
+        list.id = 'companion-list';
+        list.className = "flex-1 overflow-y-auto overflow-x-hidden custom-scroll space-y-2.5 pr-1 min-h-0";
+
+        Object.values(window.CompanionSystem.ROSTER).forEach(comp => {
+            const isUnlocked = cState && cState.unlocked.includes(comp.id);
+            const isActive = activeId === comp.id;
+            const qDef = (Game.questDefs || []).find(q => q.id === comp.questId);
+            const card = document.createElement('div');
+            card.className = `border-2 p-3 flex flex-col gap-2 ${isActive ? 'border-cyan-400 bg-cyan-950/20' : (isUnlocked ? 'border-green-600 bg-[#020d02]' : 'border-green-900/60 bg-[#010601] opacity-70')}`;
+            card.innerHTML = `
+                <div class="flex justify-between items-start gap-2">
+                    <div>
+                        <div class="font-bold text-lg font-vt323 ${isActive ? 'text-cyan-300' : 'text-[#39ff14]'}">${comp.icon} ${comp.name}</div>
+                        <div class="text-[11px] text-yellow-300 font-mono">${comp.role}</div>
+                    </div>
+                    <span class="text-[10px] font-mono px-2 py-0.5 border ${isActive ? 'border-cyan-400 text-cyan-300' : (isUnlocked ? 'border-green-600 text-green-300' : 'border-green-900 text-green-600')}">
+                        ${isActive ? 'AKTIV' : (isUnlocked ? 'BEREIT' : 'GESPERRT')}
+                    </span>
+                </div>
+                <div class="text-xs text-green-300/90">${comp.desc}</div>
+                <div class="flex justify-between items-center pt-1 border-t border-green-900/50 gap-2">
+                    <div class="text-[11px] text-green-500 font-mono">
+                        ${isUnlocked ? 'Freigeschaltet' : `Quest: ${qDef ? qDef.title : comp.questId}`}
+                    </div>
+                    <div data-comp-btn="${comp.id}"></div>
+                </div>
+            `;
+            const btnBox = card.querySelector(`[data-comp-btn="${comp.id}"]`);
+            if (isUnlocked) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `action-button text-xs px-3 py-1 font-bold ${isActive ? 'border-yellow-500 text-yellow-300' : ''}`;
+                btn.textContent = isActive ? 'PAUSIEREN' : 'MITNEHMEN';
+                btn.onclick = () => {
+                    window.CompanionSystem.setActive(isActive ? null : comp.id);
+                    UI.renderCompanions();
+                };
+                btnBox.appendChild(btn);
+            }
+            list.appendChild(card);
+        });
+
+        wrapper.appendChild(list);
+
+        const footerBtn = document.createElement('button');
+        footerBtn.type = "button";
+        footerBtn.className = "action-button w-full mt-3 shrink-0";
+        footerBtn.textContent = "ZURÜCK";
+        footerBtn.onclick = () => UI.renderCity();
+        wrapper.appendChild(footerBtn);
+
+        view.appendChild(wrapper);
+    },
+
+    // ==========================================
+    // === SCHWARZES BRETT (Kopfgeld-Aufträge) ===
+    // ==========================================
+    renderBountyBoard: function() {
+        const view = document.getElementById('view-container');
+        if (!view || !window.BountyBoard || !Game.state) return;
+        Game.state.view = 'bounties';
+        view.innerHTML = '';
+
+        const board = window.BountyBoard.getBoard(Game.state);
+        const allClaimed = board.every(c => c.status === 'claimed');
+        const refreshCost = allClaimed ? 0 : 15;
+        const completedTotal = Number(Game.state.bounties?.completed || 0);
+
+        const wrapper = document.createElement('div');
+        wrapper.className = "pip-window relative";
+
+        wrapper.innerHTML = `
+            <div class="pip-header flex items-center justify-between gap-3">
+                <div>
+                    <h2 class="pip-title leading-none">📌 SCHWARZES BRETT</h2>
+                    <div class="text-xs text-green-500 tracking-widest uppercase mt-1">RUSTY SPRINGS KOPFGELDER · ERLEDIGT: ${completedTotal}</div>
+                </div>
+                <div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0">
+                    <span class="text-[10px] text-green-500 font-bold tracking-widest">VERMÖGEN</span>
+                    <span class="text-xl text-yellow-400 font-bold font-vt323 leading-none">${Game.state.caps} KK</span>
+                </div>
+            </div>
+        `;
+
+        const list = document.createElement('div');
+        list.id = 'bounty-board-list';
+        list.className = "flex-1 overflow-y-auto overflow-x-hidden custom-scroll space-y-2.5 pr-1 min-h-0";
+
+        board.forEach(c => {
+            const prog = window.BountyBoard.getProgress(c, Game.state);
+            const ready = window.BountyBoard.isReady(c, Game.state);
+            const claimed = c.status === 'claimed';
+            const active = c.status === 'active';
+            const pct = Math.min(100, Math.floor((prog / Math.max(1, c.max)) * 100));
+
+            const r = c.reward || {};
+            const rewardParts = [];
+            if (r.caps) rewardParts.push(`${r.caps} KK`);
+            if (r.xp) rewardParts.push(`${r.xp} XP`);
+            if (r.itemId && r.itemQty) {
+                const iName = (Game.items && Game.items[r.itemId]?.name) || r.itemId;
+                rewardParts.push(`${r.itemQty}× ${iName}`);
+            }
+            if (r.recipeId) {
+                const known = Array.isArray(Game.state.knownRecipes) && Game.state.knownRecipes.includes(r.recipeId);
+                const modName = (Game.items && r.modFallback && Game.items[r.modFallback]?.name) || 'Mod-Bauplan';
+                rewardParts.push(known ? `1× ${modName}` : `Bauplan: ${modName}`);
+            }
+
+            const borderCls = claimed
+                ? 'border-green-900/50 bg-[#010601] opacity-55'
+                : (ready ? 'border-yellow-400 bg-yellow-950/20' : (active ? 'border-cyan-600 bg-[#020d02]' : 'border-green-700 bg-[#020d02]'));
+
+            const card = document.createElement('div');
+            card.className = `border-2 ${borderCls} p-3 flex flex-col gap-2`;
+            card.innerHTML = `
+                <div class="flex justify-between items-start gap-2">
+                    <div class="min-w-0">
+                        <div class="font-bold text-lg font-vt323 tracking-wider ${claimed ? 'text-green-600 line-through' : (ready ? 'text-yellow-300' : 'text-[#39ff14]')}">${c.title}</div>
+                        <div class="text-xs text-green-300/85 mt-0.5">${c.desc}</div>
+                    </div>
+                    <span class="text-[10px] font-mono px-2 py-0.5 border shrink-0 ${claimed ? 'border-green-800 text-green-500' : (ready ? 'border-yellow-400 text-yellow-300' : (active ? 'border-cyan-500 text-cyan-300' : 'border-green-700 text-green-400'))}">
+                        ${claimed ? 'ERLEDIGT' : (ready ? 'ABHOLBEREIT' : (active ? 'AKTIV' : 'OFFEN'))}
+                    </span>
+                </div>
+                ${active ? `
+                    <div class="w-full bg-black border border-green-900 h-2.5 overflow-hidden">
+                        <div class="${ready ? 'bg-yellow-400' : 'bg-[#39ff14]'} h-full transition-all" style="width:${pct}%"></div>
+                    </div>
+                    <div class="flex justify-between text-[11px] font-mono text-yellow-200">
+                        <span>FORTSCHRITT: ${prog} / ${c.max}</span>
+                        <span>${pct}%</span>
+                    </div>
+                ` : ''}
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-green-900/60">
+                    <div class="text-xs font-mono text-yellow-300">BELOHNUNG: ${rewardParts.join(' · ')}</div>
+                    <div class="flex gap-2" data-bounty-actions="${c.id}"></div>
+                </div>
+            `;
+
+            const actBox = card.querySelector(`[data-bounty-actions="${c.id}"]`);
+            if (!claimed) {
+                if (!active) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'action-button text-xs px-3 py-1 font-bold';
+                    btn.textContent = 'ANNEHMEN';
+                    btn.onclick = () => { window.BountyBoard.accept(c.id); UI.renderBountyBoard(); };
+                    actBox.appendChild(btn);
+                } else {
+                    if (ready) {
+                        const claimBtn = document.createElement('button');
+                        claimBtn.type = 'button';
+                        claimBtn.className = 'action-button text-xs px-3 py-1 font-bold border-yellow-400 text-yellow-300';
+                        claimBtn.textContent = 'BELOHNUNG ABHOLEN';
+                        claimBtn.onclick = () => { window.BountyBoard.claim(c.id); UI.renderBountyBoard(); };
+                        actBox.appendChild(claimBtn);
+                    }
+                    const dropBtn = document.createElement('button');
+                    dropBtn.type = 'button';
+                    dropBtn.className = 'action-button text-xs px-2 py-1 border-red-700 text-red-400';
+                    dropBtn.textContent = 'AUFGEBEN';
+                    dropBtn.onclick = () => { window.BountyBoard.abandon(c.id); UI.renderBountyBoard(); };
+                    actBox.appendChild(dropBtn);
+                }
+            }
+            list.appendChild(card);
+        });
+
+        wrapper.appendChild(list);
+
+        const footer = document.createElement('div');
+        footer.className = "grid grid-cols-2 gap-2 mt-3 shrink-0";
+        const refBtn = document.createElement('button');
+        refBtn.type = "button";
+        refBtn.className = "action-button text-sm border-cyan-600 text-cyan-300";
+        refBtn.textContent = refreshCost === 0 ? "NEUE AUSHÄNGE (GRATIS)" : `NEUE AUSHÄNGE (${refreshCost} KK)`;
+        refBtn.disabled = refreshCost > 0 && Game.state.caps < refreshCost;
+        refBtn.onclick = () => { window.BountyBoard.refresh(); UI.renderBountyBoard(); };
+        footer.appendChild(refBtn);
+
+        const backBtn = document.createElement('button');
+        backBtn.type = "button";
+        backBtn.className = "action-button text-sm";
+        backBtn.textContent = "ZURÜCK";
+        backBtn.onclick = () => UI.renderCity();
+        footer.appendChild(backBtn);
+        wrapper.appendChild(footer);
 
         view.appendChild(wrapper);
     },
