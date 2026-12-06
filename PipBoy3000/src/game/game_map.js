@@ -319,8 +319,18 @@ Object.assign(Game, {
         this.saveGame();
         
         if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', `${sx},${sy}`, 1);
+        const danger = (typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function')
+            ? WorldGen.getSectorDanger(sx, sy)
+            : null;
         if(typeof UI !== 'undefined') {
-            UI.log(`Sektor: ${sx},${sy}`, "text-blue-400");
+            if (danger) {
+                UI.log(`Sektor [${sx},${sy}] · Gefahr: ${danger.label}`, danger.textClass || 'text-blue-400');
+                if ((this.state.lvl || 1) < danger.minLvl) {
+                    UI.log(`⚠ ACHTUNG: Starke Gegner (LVL ${danger.minLvl}–${danger.maxLvl}) in diesem Gebiet!`, 'text-red-400 font-bold');
+                }
+            } else {
+                UI.log(`Sektor: ${sx},${sy}`, "text-blue-400");
+            }
             if(typeof UI.update === 'function') UI.update();
             else if(typeof Navigation !== 'undefined' && Navigation.aktualisiere) Navigation.aktualisiere();
         } else if (typeof Navigation !== 'undefined' && Navigation.aktualisiere) {
@@ -386,6 +396,9 @@ Object.assign(Game, {
             else if (WorldGen.locations.citadel && WorldGen.locations.citadel.x === sx && WorldGen.locations.citadel.y === sy) zn = "Stahl-Zitadelle";
         }
         this.state.zone = `${zn} (${sx},${sy})`; 
+        this.state.sectorDanger = (typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function')
+            ? WorldGen.getSectorDanger(sx, sy)
+            : { minLvl: 1, maxLvl: 2, tier: 'NIEDRIG', shortLabel: 'LVL 1-2', label: 'NIEDRIG (LVL 1–2)', color: '#39ff14', textClass: 'text-[#39ff14]' };
         
         this.ensureWalkableSpawn(); 
 

@@ -394,6 +394,12 @@ Object.assign(UI, {
                 pop: 142, sec: "HOCH", rad: "NIEDRIG",
                 traderName: "MOIRAS HANDELSPOSTEN",
                 traderSub: "Waffen • Munition • An- & Verkauf",
+                specialty: "Größtes Handelskreuz des Ödlands: breites Waffen-, Munitions- & Schrott-Sortiment plus exklusive Karawanen-Fundbörse (Material-Kiste 1× pro Level).",
+                activities: [
+                    "Moiras Handelsposten: Waffen, Munition & Werkzeuge an-/verkaufen (Ruf senkt Preise um bis zu 25%).",
+                    "Karawanen-Fundbörse: 1× pro Stufe Materialpaket (4× Schrottmetall, 3× Schrauben, 2× Kleber, +25 XP, +8 Ruf) für 30 KK.",
+                    "Klinik, Werkbank (Fertigen/Modden/Zerlegen), Stadtplatz, Schwarzes Brett (+15 Ruf/Auftrag), Begleiter-Treff & Karawanen-Tor."
+                ],
                 flairs: [
                     "Die Luft riecht nach Rost, Schweiß und Ozon.",
                     "Ein alter Generator brummt im Takt der Marktrufe.",
@@ -408,6 +414,13 @@ Object.assign(UI, {
                 pop: 96, sec: "MITTEL", rad: "NULL",
                 traderName: "BOTANIK-BASAR",
                 traderSub: "Medizin • Proviant • Vorräte & Tausch",
+                specialty: "Strahlungsfreie Medizin- & Proviant-Oase: günstige Heilquelle (+35 TP & -35 RAD) und Hydroponik-Ernte (gratis Stimpack/RadAway + XP +12 Ruf je Stufe).",
+                activities: [
+                    "Botanik-Basar: Spezialisiert auf Heilmittel, RadAway, Nahrung & saubere Vorräte.",
+                    "Oasen-Heilquelle: Günstige Sofort-Erholung (+35 TP & -35 RAD, Basis 10 KK – halbiert ab Ruf Verbündeter).",
+                    "Hydroponik-Ernte: 1× pro Stufe kostenlos mitarbeiten für +1× Stimpack/RadAway, +25 XP & +12 Ruf.",
+                    "Kräuter-Klinik, Werkbank, Stadtplatz, Schwarzes Brett, Begleiter-Treff & Karawanen-Tor."
+                ],
                 flairs: [
                     "Kühler Sprühnebel steigt aus den Gewächshaus-Kuppeln.",
                     "Plätscherndes Wasser übertönt das Heulen des Ödlandwinds.",
@@ -422,6 +435,13 @@ Object.assign(UI, {
                 pop: 215, sec: "SEHR HOCH", rad: "NIEDRIG",
                 traderName: "ZITADELLEN-WAFFENKAMMER",
                 traderSub: "Rüstung • Energie-Munition • Mods & Handel",
+                specialty: "Militärische Hightech-Bastion: Energie-Waffen, Rüstungs-Mods, Taktik-Simulator (+45 XP/Stufe) und Stählerner Ring (Sparring: +65 KK, +45 XP, +15 Ruf).",
+                activities: [
+                    "Zitadellen-Waffenkammer: Fokus auf schwere Rüstung, Energie-Munition & Waffen-/Rüstungs-Mods.",
+                    "Taktik-Simulator: 1× pro Stufe Gefechtsübung für +45 XP & +6 Ruf (Basis 20 KK – mit Ruf rabattiert).",
+                    "Stählerner Ring: 1× pro Stufe 3-Runden-Übungsturnier um +65 KK, +45 XP & +15 Ruf.",
+                    "Zitadellen-Medbay, Panzer-Werkbank, Stadtplatz, Schwarzes Brett, Begleiter-Treff & Karawanen-Tor."
+                ],
                 flairs: [
                     "Schwere Stiefel hallen über die Stahlstege der Bastion.",
                     "Eine Radarschüssel surrt über dem Kommandoturm.",
@@ -446,8 +466,16 @@ Object.assign(UI, {
         wrapper.className = "pip-window relative";
 
         const repPts = (window.CityReputation && typeof window.CityReputation.get === 'function') ? window.CityReputation.get(Game.state, cid) : 0;
-        const repRank = (window.CityReputation && typeof window.CityReputation.getRank === 'function') ? window.CityReputation.getRank(Game.state, cid) : { label: 'FREMDER', color: 'text-green-500', serviceFactor: 1 };
+        const repRank = (window.CityReputation && typeof window.CityReputation.getRank === 'function') ? window.CityReputation.getRank(Game.state, cid) : { label: 'FREMDER', color: 'text-green-500', shopFactor: 1, serviceFactor: 1, freeTravel: false };
         const svcFactor = repRank.serviceFactor || 1;
+        const shopDiscountPct = Math.round((1 - (repRank.shopFactor || 1)) * 100);
+        const svcDiscountPct = Math.round((1 - svcFactor) * 100);
+        const nextThreshold = repPts < 25 ? { need: 25, label: 'BEKANNTER (10% Handel / -20% Dienste)' }
+            : (repPts < 60 ? { need: 60, label: 'VERBÜNDETER (18% Handel / -50% Dienste / Gratis-Karawane)' }
+            : (repPts < 100 ? { need: 100, label: 'EHRENBÜRGER (25% Handel / -50% Dienste / Gratis-Karawane)' } : null));
+        if (!Game.state._seenCityBriefing || typeof Game.state._seenCityBriefing !== 'object') Game.state._seenCityBriefing = {};
+        const openBriefingByDefault = !Game.state._seenCityBriefing[cid];
+        Game.state._seenCityBriefing[cid] = true;
 
         const header = document.createElement('div');
         header.className = "pip-header text-left city-header-art";
@@ -472,6 +500,27 @@ Object.assign(UI, {
                 <div class="bg-[#020d02] px-2 py-1 border border-green-800">RAD: <span class="text-yellow-400 font-bold">${data.rad}</span></div>
                 <div class="bg-[#020d02] px-2 py-1 border border-cyan-800">RUF: <span class="${repRank.color} font-bold">${repRank.label} (${repPts})</span></div>
             </div>
+
+            <details id="city-briefing-panel" class="mt-2 border border-cyan-800/70 bg-[#010d0a] rounded px-3 py-2 text-left" ${openBriefingByDefault ? 'open' : ''}>
+                <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-mono uppercase tracking-wider text-cyan-300 font-bold">
+                    <span>ⓘ STADT-BRIEFING, BONI & RUF-VORTEILE (${repRank.label}: -${shopDiscountPct}% HANDEL${repRank.freeTravel ? ' · GRATIS-KARAWANE' : ''})</span>
+                    <span class="text-[10px] text-green-500">[AUF-/ZUKLAPPEN]</span>
+                </summary>
+                <div class="mt-2 pt-2 border-t border-cyan-900/50 space-y-2 text-xs font-mono leading-relaxed text-green-200/90">
+                    <div><span class="text-yellow-300 font-bold">★ STADT-SPEZIALITÄT:</span> ${data.specialty}</div>
+                    <div>
+                        <span class="text-cyan-300 font-bold">★ DEIN RUF (${repPts} PKT · ${repRank.label}):</span>
+                        Handelsrabatt <span class="text-[#39ff14] font-bold">-${shopDiscountPct}%</span> · Stadt-Dienste <span class="text-[#39ff14] font-bold">-${svcDiscountPct}%</span> · Karawanen-Schnellreise: <span class="${repRank.freeTravel ? 'text-[#39ff14] font-bold' : 'text-yellow-300'}">${repRank.freeTravel ? 'GRATIS (0 KK)' : '25 KK (gratis ab Verbündeter)'}</span>.
+                        ${nextThreshold ? `<div class="text-green-400/80 mt-0.5">Nächste Stufe bei ${nextThreshold.need} Pkt (noch ${nextThreshold.need - repPts}): ${nextThreshold.label}. Ruf steigt durch Erstbesuch (+10), Kopfgeld-Aufträge (+15) & Stadt-Aktionen.</div>` : '<div class="text-yellow-300 mt-0.5">Maximaler Ruf in dieser Stadt erreicht!</div>'}
+                    </div>
+                    <div>
+                        <span class="text-[#39ff14] font-bold">★ VERFÜGBARE ORTE & AKTIVITÄTEN:</span>
+                        <ul class="list-disc pl-4 mt-0.5 space-y-0.5 text-green-300/85">
+                            ${(data.activities || []).map(a => `<li>${a}</li>`).join('')}
+                        </ul>
+                    </div>
+                </div>
+            </details>
         `;
         wrapper.appendChild(header);
 

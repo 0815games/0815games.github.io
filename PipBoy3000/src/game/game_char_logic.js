@@ -96,24 +96,55 @@ Object.assign(Game, {
         
         if(dLvl >= 3 && lvl >= 6 && Math.random() < 0.35) pool = [this.monsters.deathclaw];
         else if(lvl >= 8 && Math.random() < 0.12) pool = [this.monsters.deathclaw]; 
+        const sx = this.state.sector ? this.state.sector.x : 5;
+        const sy = this.state.sector ? this.state.sector.y : 5;
+        const sectorDanger = (dLvl === 0 && typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function')
+            ? WorldGen.getSectorDanger(sx, sy)
+            : { minLvl: Math.max(1, dLvl * 2 - 1), maxLvl: Math.max(3, dLvl * 3 + 1), tier: dLvl >= 3 ? 'HOCH' : 'MITTEL' };
         const isNight = (dLvl === 0 && window.WorldWeather && typeof window.WorldWeather.isNight === 'function')
             ? window.WorldWeather.isNight(this.state) : false;
+
         if (isNight) {
-            if (this.monsters.ghoul) pool.push(this.monsters.ghoul);
-            if (lvl >= 4 && this.monsters.nightstalker) pool.push(this.monsters.nightstalker);
-            if (lvl >= 4 && this.monsters.radScorpion) pool.push(this.monsters.radScorpion);
+            if (this.monsters.ghoul && sectorDanger.maxLvl >= 3) pool.push(this.monsters.ghoul);
+            if (lvl >= 4 && sectorDanger.maxLvl >= 5 && this.monsters.nightstalker) pool.push(this.monsters.nightstalker);
+            if (lvl >= 4 && sectorDanger.maxLvl >= 4 && this.monsters.radScorpion) pool.push(this.monsters.radScorpion);
         }
         pool = pool.filter(m => m && m.name);
+
+        // Gebietsabhängige Gegner-Filterung: Im Start- & Niedrig-Sektor spawnen
+        // keine Hochlevel-Monster (z. B. 95-HP-Mirelurk gegen Lvl-1-Spieler).
+        const maxAllowedMonsterLvl = dLvl > 0
+            ? Math.max(3, lvl + dLvl * 2)
+            : Math.max(2, sectorDanger.maxLvl || 2);
+        const areaPool = pool.filter(m => (m.minLvl || 1) <= maxAllowedMonsterLvl);
+        if (areaPool.length > 0) {
+            pool = areaPool;
+        } else {
+            const safeFallback = [this.monsters.radRoach, this.monsters.moleRat, this.monsters.wildDog, this.monsters.gecko]
+                .filter(m => m && (m.minLvl || 1) <= maxAllowedMonsterLvl);
+            pool = safeFallback.length > 0 ? safeFallback : [this.monsters.radRoach];
+        }
+
+        // In sicheren/niedrigen Sektoren für Lvl 1-2 Spieler Starter-Pool bevorzugen
+        if (dLvl === 0 && lvl <= 2 && sectorDanger.maxLvl <= 2) {
+            const starterPool = pool.filter(m => (m.minLvl || 1) <= 2);
+            if (starterPool.length > 0) pool = starterPool;
+        }
         if(pool.length === 0) pool = [this.monsters.radRoach]; 
 
         const template = pool[Math.floor(Math.random()*pool.length)]; 
         const enemyId = Object.keys(this.monsters || {}).find(k => this.monsters[k] === template) || null;
         let enemy = { ...template }; 
         if (enemyId && !enemy.id) enemy.id = enemyId;
+        enemy.level = Math.max(sectorDanger.minLvl || 1, Math.min(sectorDanger.maxLvl || 10, template.minLvl || 1));
+        if (dLvl === 0) {
+            if (sectorDanger.tier === 'SICHER' || sectorDanger.tier === 'NIEDRIG') difficultyMult *= 0.88;
+            else if (sectorDanger.tier === 'EXTREM') difficultyMult *= 1.15;
+        }
         if(isNaN(difficultyMult)) difficultyMult = 1;
-        enemy.hp = Math.floor(enemy.hp * difficultyMult);
+        enemy.hp = Math.max(8, Math.floor(enemy.hp * difficultyMult));
         enemy.maxHp = enemy.hp;
-        enemy.dmg = Math.floor(enemy.dmg * difficultyMult);
+        enemy.dmg = Math.max(2, Math.floor(enemy.dmg * difficultyMult));
         enemy.loot = Math.floor(enemy.loot * difficultyMult);
         if (isNight) {
             enemy.isNocturnal = true;

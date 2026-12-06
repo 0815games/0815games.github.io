@@ -950,6 +950,9 @@
 .resize {
     resize: both
 }
+.list-disc {
+    list-style-type: disc
+}
 .list-none {
     list-style-type: none
 }
@@ -1042,6 +1045,11 @@
 }
 .gap-y-1 {
     row-gap: 0.25rem
+}
+.space-y-0\.5 > :not([hidden]) ~ :not([hidden]) {
+    --tw-space-y-reverse: 0;
+    margin-top: calc(0.125rem * calc(1 - var(--tw-space-y-reverse)));
+    margin-bottom: calc(0.125rem * var(--tw-space-y-reverse))
 }
 .space-y-1 > :not([hidden]) ~ :not([hidden]) {
     --tw-space-y-reverse: 0;
@@ -1232,12 +1240,18 @@
     --tw-border-opacity: 1;
     border-color: rgb(21 94 117 / var(--tw-border-opacity, 1))
 }
+.border-cyan-800\/70 {
+    border-color: rgb(21 94 117 / 0.7)
+}
 .border-cyan-800\/80 {
     border-color: rgb(21 94 117 / 0.8)
 }
 .border-cyan-900 {
     --tw-border-opacity: 1;
     border-color: rgb(22 78 99 / var(--tw-border-opacity, 1))
+}
+.border-cyan-900\/50 {
+    border-color: rgb(22 78 99 / 0.5)
 }
 .border-cyan-900\/60 {
     border-color: rgb(22 78 99 / 0.6)
@@ -1473,6 +1487,10 @@
 .bg-\[\#010901\] {
     --tw-bg-opacity: 1;
     background-color: rgb(1 9 1 / var(--tw-bg-opacity, 1))
+}
+.bg-\[\#010d0a\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(1 13 10 / var(--tw-bg-opacity, 1))
 }
 .bg-\[\#011401\] {
     --tw-bg-opacity: 1;

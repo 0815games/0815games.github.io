@@ -629,7 +629,58 @@ test('Städte-Ruf, Saloon/Ernte/Arena & Ödland-Radio-Funkfeuer funktionieren zu
   const capsBefore = Game.state.caps;
   assert.equal(WastelandRadio.checkCachePickup(Game.state), true);
   assert.equal(Game.state.caps, capsBefore + 45);
-  assert.equal(Game.state.radioCacheTarget, null);
+  assert.equal(WastelandRadio.checkCachePickup(Game.state), false);
+});
+
+test('12. Gebietsabhängiges Gegner-Scaling, Gefahrenanzeige & ausführliches Stadt-Briefing', () => {
+  const { window, Game, UI } = setupGame({ lvl: 1, hp: 100, maxHp: 100, caps: 100 });
+  const { WorldGen } = window;
+  Game.renderStaticMap = () => {};
+  WorldGen.setSeed(246810);
+
+  const vault = WorldGen.locations.vault;
+  const startDanger = WorldGen.getSectorDanger(vault.x, vault.y);
+  assert.equal(startDanger.minLvl, 1);
+  assert.equal(startDanger.maxLvl, 2);
+  assert.equal(startDanger.shortLabel, 'LVL 1-2');
+
+  const ghost = WorldGen.locations.ghostTown;
+  const ghostDanger = WorldGen.getSectorDanger(ghost.x, ghost.y);
+  assert.equal(ghostDanger.tier, 'EXTREM');
+  assert.ok(ghostDanger.minLvl >= 6);
+
+  // Selbst im Sumpf-Biom spawnt in einem LVL 1-2 Sektor kein Mirelurk (minLvl 4 / 95 TP) gegen einen Level-1-Spieler
+  Game.state.lvl = 1;
+  Game.state.sector = { x: vault.x, y: vault.y };
+  Game.state.zone = 'Sumpf-Schneise (0,0)';
+  Game.state.dungeon = { active: false, level: 0 };
+  for (let i = 0; i < 20; i++) {
+    Game.startCombat();
+    const e = Game.state.enemy || (Game.state.combat && Game.state.combat.enemy);
+    assert.ok(e, 'Gegner wurde erzeugt');
+    assert.ok((e.minLvl || 1) <= 2, `Startsektor darf keine Hochlevel-Monster spawnen (bekam ${e.name} minLvl=${e.minLvl})`);
+    assert.ok(e.level >= 1 && e.level <= 2, `Enemy-Level im Startsektor sollte 1-2 sein (war ${e.level})`);
+    Game.state.inCombat = false;
+    Game.state.enemy = null;
+  }
+
+  // Quickbar zeigt Gefahren-Stufe an
+  Game.initCanvas = () => {};
+  UI.renderMapScanline(window.document.getElementById('view-container'));
+  Game.state.sectorDanger = startDanger;
+  UI.updateQuickbar();
+  assert.ok(window.document.getElementById('hud-quickbar').textContent.includes('LVL 1-2'));
+
+  // Stadt-Briefing erklärt Spezialität, Ruf & Aktivitäten für alle 3 Städte
+  for (const cid of ['rusty_springs', 'new_arroyo', 'steel_citadel']) {
+    UI.renderCity(cid);
+    const panel = window.document.getElementById('city-briefing-panel');
+    assert.ok(panel, `Briefing-Panel in ${cid} vorhanden`);
+    const txt = panel.textContent;
+    assert.ok(txt.includes('STADT-SPEZIALITÄT'), `${cid} erklärt Stadt-Spezialität`);
+    assert.ok(txt.includes('DEIN RUF'), `${cid} erklärt Ruf-Vorteile`);
+    assert.ok(txt.includes('VERFÜGBARE ORTE & AKTIVITÄTEN'), `${cid} erklärt alle Aktivitäten`);
+  }
 });
 
 

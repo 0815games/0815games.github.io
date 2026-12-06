@@ -1130,11 +1130,16 @@ Object.assign(Game, {
         const sx = size / mw;
         const sy = size / mh;
 
+        const danger = (this.state && this.state.sectorDanger)
+            || ((typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function' && this.state.sector)
+                ? WorldGen.getSectorDanger(this.state.sector.x, this.state.sector.y)
+                : { shortLabel: 'LVL 1-2', color: '#39ff14' });
+
         ctx.save();
-        ctx.fillStyle = 'rgba(0, 12, 0, 0.82)';
+        ctx.fillStyle = 'rgba(0, 12, 0, 0.84)';
         ctx.fillRect(rx, ry, size, size);
-        ctx.strokeStyle = 'rgba(57, 255, 20, 0.65)';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = danger.color || 'rgba(57, 255, 20, 0.65)';
+        ctx.lineWidth = 1.8;
         ctx.strokeRect(rx, ry, size, size);
 
         const exp = this.state.explored || {};
@@ -1181,10 +1186,10 @@ Object.assign(Game, {
         ctx.arc(rx + this.state.player.x * sx, ry + this.state.player.y * sy, pPulse, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = 'rgba(57, 255, 20, 0.65)';
-        ctx.font = '10px VT323, monospace';
+        ctx.fillStyle = danger.color || 'rgba(57, 255, 20, 0.75)';
+        ctx.font = 'bold 10px VT323, monospace';
         ctx.textAlign = 'left';
-        ctx.fillText('RADAR', rx + 3, ry + size - 3);
+        ctx.fillText(danger.shortLabel || 'RADAR', rx + 3, ry + size - 3);
         ctx.restore();
     },
 

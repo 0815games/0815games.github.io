@@ -150,6 +150,42 @@ const WorldGen = window.WorldGen = {
         return 'wasteland';
     },
 
+    getSectorDanger: function(sx, sy) {
+        const vx = this.locations && this.locations.vault ? Number(this.locations.vault.x) : 4;
+        const vy = this.locations && this.locations.vault ? Number(this.locations.vault.y) : 4;
+        const dist = Math.abs((Number(sx) || 0) - vx) + Math.abs((Number(sy) || 0) - vy);
+
+        if (this.locations) {
+            if (this.locations.ghostTown && sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) {
+                return { minLvl: 6, maxLvl: 10, tier: 'EXTREM', shortLabel: 'LVL 6-10', label: 'EXTREM (LVL 6–10)', color: '#ef4444', textClass: 'text-red-400' };
+            }
+            if ((this.locations.vault && sx === this.locations.vault.x && sy === this.locations.vault.y) ||
+                (this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y) ||
+                (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y)) {
+                return { minLvl: 1, maxLvl: 2, tier: 'SICHER', shortLabel: 'LVL 1-2', label: 'SICHER (LVL 1–2)', color: '#39ff14', textClass: 'text-[#39ff14]' };
+            }
+            if (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) {
+                return { minLvl: 1, maxLvl: 3, tier: 'SICHER', shortLabel: 'LVL 1-3', label: 'BEFESTIGT (LVL 1–3)', color: '#39ff14', textClass: 'text-[#39ff14]' };
+            }
+        }
+
+        const biome = this.getSectorBiome(sx, sy);
+        let score = dist;
+        if (biome === 'desert') score += 2;
+        else if (biome === 'swamp' || biome === 'mountain' || biome === 'city' || biome === 'jungle') score += 1;
+
+        if (score <= 2) {
+            return { minLvl: 1, maxLvl: 2, tier: 'NIEDRIG', shortLabel: 'LVL 1-2', label: 'NIEDRIG (LVL 1–2)', color: '#39ff14', textClass: 'text-[#39ff14]' };
+        }
+        if (score <= 4) {
+            return { minLvl: 2, maxLvl: 4, tier: 'MITTEL', shortLabel: 'LVL 2-4', label: 'MITTEL (LVL 2–4)', color: '#facc15', textClass: 'text-yellow-300' };
+        }
+        if (score <= 6) {
+            return { minLvl: 4, maxLvl: 6, tier: 'HOCH', shortLabel: 'LVL 4-6', label: 'HOCH (LVL 4–6)', color: '#fb923c', textClass: 'text-orange-400' };
+        }
+        return { minLvl: 6, maxLvl: 10, tier: 'EXTREM', shortLabel: 'LVL 6-10', label: 'EXTREM (LVL 6–10)', color: '#ef4444', textClass: 'text-red-400' };
+    },
+
     createSector: function(width, height, sx, sy) {
         let map = Array(height).fill().map(() => Array(width).fill('.'));
         const worldSeed = this._seed;

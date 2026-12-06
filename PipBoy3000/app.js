@@ -28649,8 +28649,16 @@
       this.reveal(newPx, newPy);
       this.saveGame();
       if (typeof this.updateQuestProgress === "function") this.updateQuestProgress("visit", `${sx},${sy}`, 1);
+      const danger = typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" ? WorldGen.getSectorDanger(sx, sy) : null;
       if (typeof UI !== "undefined") {
-        UI.log(`Sektor: ${sx},${sy}`, "text-blue-400");
+        if (danger) {
+          UI.log(`Sektor [${sx},${sy}] · Gefahr: ${danger.label}`, danger.textClass || "text-blue-400");
+          if ((this.state.lvl || 1) < danger.minLvl) {
+            UI.log(`⚠ ACHTUNG: Starke Gegner (LVL ${danger.minLvl}–${danger.maxLvl}) in diesem Gebiet!`, "text-red-400 font-bold");
+          }
+        } else {
+          UI.log(`Sektor: ${sx},${sy}`, "text-blue-400");
+        }
         if (typeof UI.update === "function") UI.update();
         else if (typeof Navigation !== "undefined" && Navigation.aktualisiere) Navigation.aktualisiere();
       } else if (typeof Navigation !== "undefined" && Navigation.aktualisiere) {
@@ -28712,6 +28720,7 @@
         else if (WorldGen.locations.citadel && WorldGen.locations.citadel.x === sx && WorldGen.locations.citadel.y === sy) zn = "Stahl-Zitadelle";
       }
       this.state.zone = `${zn} (${sx},${sy})`;
+      this.state.sectorDanger = typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" ? WorldGen.getSectorDanger(sx, sy) : { minLvl: 1, maxLvl: 2, tier: "NIEDRIG", shortLabel: "LVL 1-2", label: "NIEDRIG (LVL 1–2)", color: "#39ff14", textClass: "text-[#39ff14]" };
       this.ensureWalkableSpawn();
       if (typeof this.baueRadWolken === "function") this.baueRadWolken(bd);
       if (this.renderStaticMap) this.renderStaticMap();
@@ -30884,11 +30893,12 @@
       const mh = this.MAP_H || this.map.length || 45;
       const sx = size / mw;
       const sy = size / mh;
+      const danger = this.state && this.state.sectorDanger || (typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" && this.state.sector ? WorldGen.getSectorDanger(this.state.sector.x, this.state.sector.y) : { shortLabel: "LVL 1-2", color: "#39ff14" });
       ctx.save();
-      ctx.fillStyle = "rgba(0, 12, 0, 0.82)";
+      ctx.fillStyle = "rgba(0, 12, 0, 0.84)";
       ctx.fillRect(rx, ry, size, size);
-      ctx.strokeStyle = "rgba(57, 255, 20, 0.65)";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = danger.color || "rgba(57, 255, 20, 0.65)";
+      ctx.lineWidth = 1.8;
       ctx.strokeRect(rx, ry, size, size);
       const exp = this.state.explored || {};
       const secPre = this.state.sector ? `${this.state.sector.x},${this.state.sector.y},` : "";
@@ -30929,10 +30939,10 @@
       ctx.beginPath();
       ctx.arc(rx + this.state.player.x * sx, ry + this.state.player.y * sy, pPulse, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "rgba(57, 255, 20, 0.65)";
-      ctx.font = "10px VT323, monospace";
+      ctx.fillStyle = danger.color || "rgba(57, 255, 20, 0.75)";
+      ctx.font = "bold 10px VT323, monospace";
       ctx.textAlign = "left";
-      ctx.fillText("RADAR", rx + 3, ry + size - 3);
+      ctx.fillText(danger.shortLabel || "RADAR", rx + 3, ry + size - 3);
       ctx.restore();
     },
     drawTile: function(ctx, x, y, type) {
@@ -31222,6 +31232,36 @@
       if (heat > 0.7 && moisture < 0.4) return "desert";
       if (this.smoothNoise(gx * 5e-3, gy * 5e-3, this._seed + 100) > 0.75) return "mountain";
       return "wasteland";
+    },
+    getSectorDanger: function(sx, sy) {
+      const vx = this.locations && this.locations.vault ? Number(this.locations.vault.x) : 4;
+      const vy = this.locations && this.locations.vault ? Number(this.locations.vault.y) : 4;
+      const dist = Math.abs((Number(sx) || 0) - vx) + Math.abs((Number(sy) || 0) - vy);
+      if (this.locations) {
+        if (this.locations.ghostTown && sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) {
+          return { minLvl: 6, maxLvl: 10, tier: "EXTREM", shortLabel: "LVL 6-10", label: "EXTREM (LVL 6–10)", color: "#ef4444", textClass: "text-red-400" };
+        }
+        if (this.locations.vault && sx === this.locations.vault.x && sy === this.locations.vault.y || this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y || this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y) {
+          return { minLvl: 1, maxLvl: 2, tier: "SICHER", shortLabel: "LVL 1-2", label: "SICHER (LVL 1–2)", color: "#39ff14", textClass: "text-[#39ff14]" };
+        }
+        if (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) {
+          return { minLvl: 1, maxLvl: 3, tier: "SICHER", shortLabel: "LVL 1-3", label: "BEFESTIGT (LVL 1–3)", color: "#39ff14", textClass: "text-[#39ff14]" };
+        }
+      }
+      const biome = this.getSectorBiome(sx, sy);
+      let score = dist;
+      if (biome === "desert") score += 2;
+      else if (biome === "swamp" || biome === "mountain" || biome === "city" || biome === "jungle") score += 1;
+      if (score <= 2) {
+        return { minLvl: 1, maxLvl: 2, tier: "NIEDRIG", shortLabel: "LVL 1-2", label: "NIEDRIG (LVL 1–2)", color: "#39ff14", textClass: "text-[#39ff14]" };
+      }
+      if (score <= 4) {
+        return { minLvl: 2, maxLvl: 4, tier: "MITTEL", shortLabel: "LVL 2-4", label: "MITTEL (LVL 2–4)", color: "#facc15", textClass: "text-yellow-300" };
+      }
+      if (score <= 6) {
+        return { minLvl: 4, maxLvl: 6, tier: "HOCH", shortLabel: "LVL 4-6", label: "HOCH (LVL 4–6)", color: "#fb923c", textClass: "text-orange-400" };
+      }
+      return { minLvl: 6, maxLvl: 10, tier: "EXTREM", shortLabel: "LVL 6-10", label: "EXTREM (LVL 6–10)", color: "#ef4444", textClass: "text-red-400" };
     },
     createSector: function(width, height, sx, sy) {
       let map2 = Array(height).fill().map(() => Array(width).fill("."));
@@ -34597,22 +34637,42 @@
       }
       if (dLvl >= 3 && lvl >= 6 && Math.random() < 0.35) pool = [this.monsters.deathclaw];
       else if (lvl >= 8 && Math.random() < 0.12) pool = [this.monsters.deathclaw];
+      const sx = this.state.sector ? this.state.sector.x : 5;
+      const sy = this.state.sector ? this.state.sector.y : 5;
+      const sectorDanger = dLvl === 0 && typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" ? WorldGen.getSectorDanger(sx, sy) : { minLvl: Math.max(1, dLvl * 2 - 1), maxLvl: Math.max(3, dLvl * 3 + 1), tier: dLvl >= 3 ? "HOCH" : "MITTEL" };
       const isNight = dLvl === 0 && window.WorldWeather && typeof window.WorldWeather.isNight === "function" ? window.WorldWeather.isNight(this.state) : false;
       if (isNight) {
-        if (this.monsters.ghoul) pool.push(this.monsters.ghoul);
-        if (lvl >= 4 && this.monsters.nightstalker) pool.push(this.monsters.nightstalker);
-        if (lvl >= 4 && this.monsters.radScorpion) pool.push(this.monsters.radScorpion);
+        if (this.monsters.ghoul && sectorDanger.maxLvl >= 3) pool.push(this.monsters.ghoul);
+        if (lvl >= 4 && sectorDanger.maxLvl >= 5 && this.monsters.nightstalker) pool.push(this.monsters.nightstalker);
+        if (lvl >= 4 && sectorDanger.maxLvl >= 4 && this.monsters.radScorpion) pool.push(this.monsters.radScorpion);
       }
       pool = pool.filter((m) => m && m.name);
+      const maxAllowedMonsterLvl = dLvl > 0 ? Math.max(3, lvl + dLvl * 2) : Math.max(2, sectorDanger.maxLvl || 2);
+      const areaPool = pool.filter((m) => (m.minLvl || 1) <= maxAllowedMonsterLvl);
+      if (areaPool.length > 0) {
+        pool = areaPool;
+      } else {
+        const safeFallback = [this.monsters.radRoach, this.monsters.moleRat, this.monsters.wildDog, this.monsters.gecko].filter((m) => m && (m.minLvl || 1) <= maxAllowedMonsterLvl);
+        pool = safeFallback.length > 0 ? safeFallback : [this.monsters.radRoach];
+      }
+      if (dLvl === 0 && lvl <= 2 && sectorDanger.maxLvl <= 2) {
+        const starterPool = pool.filter((m) => (m.minLvl || 1) <= 2);
+        if (starterPool.length > 0) pool = starterPool;
+      }
       if (pool.length === 0) pool = [this.monsters.radRoach];
       const template = pool[Math.floor(Math.random() * pool.length)];
       const enemyId = Object.keys(this.monsters || {}).find((k) => this.monsters[k] === template) || null;
       let enemy = { ...template };
       if (enemyId && !enemy.id) enemy.id = enemyId;
+      enemy.level = Math.max(sectorDanger.minLvl || 1, Math.min(sectorDanger.maxLvl || 10, template.minLvl || 1));
+      if (dLvl === 0) {
+        if (sectorDanger.tier === "SICHER" || sectorDanger.tier === "NIEDRIG") difficultyMult *= 0.88;
+        else if (sectorDanger.tier === "EXTREM") difficultyMult *= 1.15;
+      }
       if (isNaN(difficultyMult)) difficultyMult = 1;
-      enemy.hp = Math.floor(enemy.hp * difficultyMult);
+      enemy.hp = Math.max(8, Math.floor(enemy.hp * difficultyMult));
       enemy.maxHp = enemy.hp;
-      enemy.dmg = Math.floor(enemy.dmg * difficultyMult);
+      enemy.dmg = Math.max(2, Math.floor(enemy.dmg * difficultyMult));
       enemy.loot = Math.floor(enemy.loot * difficultyMult);
       if (isNight) {
         enemy.isNocturnal = true;
@@ -37165,6 +37225,30 @@
         ctx.lineTo(rect.width, pos);
       }
       ctx.stroke();
+      if (typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" && s >= 0.9) {
+        const secW = (Game.MAP_W || 45) * s;
+        const secH = (Game.MAP_H || 45) * s;
+        const minSX = Math.max(0, Math.floor(-ox / secW));
+        const maxSX = Math.min((Game.WORLD_W || 10) - 1, Math.ceil((rect.width - ox) / secW));
+        const minSY = Math.max(0, Math.floor(-oy / secH));
+        const maxSY = Math.min((Game.WORLD_H || 10) - 1, Math.ceil((rect.height - oy) / secH));
+        ctx.save();
+        ctx.font = `bold ${s >= 2 ? 11 : 9}px VT323, monospace`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        for (let sy = minSY; sy <= maxSY; sy++) {
+          for (let sx = minSX; sx <= maxSX; sx++) {
+            const d = WorldGen.getSectorDanger(sx, sy);
+            const cellX = ox + sx * secW + 3;
+            const cellY = oy + sy * secH + 2;
+            ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+            ctx.fillRect(cellX - 1, cellY - 1, s >= 2 ? 44 : 36, s >= 2 ? 12 : 10);
+            ctx.fillStyle = d.color || "#39ff14";
+            ctx.fillText(d.shortLabel, cellX, cellY);
+          }
+        }
+        ctx.restore();
+      }
       const currSX = Game.state.sector.x;
       const currSY = Game.state.sector.y;
       const pGlobalX = currSX * Game.MAP_W + Game.state.player.x;
@@ -37297,6 +37381,10 @@
           txt += ` // ${zoneName.toUpperCase()}`;
         } else {
           txt += " // UNBEKANNTES GEBIET";
+        }
+        const danger = typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" ? WorldGen.getSectorDanger(Game.state.sector.x, Game.state.sector.y) : Game.state.sectorDanger;
+        if (danger) {
+          txt += ` // ☠ ${danger.label || danger.shortLabel}`;
         }
         if (typeof Navigation !== "undefined" && Navigation.stand && Navigation.stand()) {
           const ziel = Navigation.stand();
@@ -37662,6 +37750,12 @@
           rad: "NIEDRIG",
           traderName: "MOIRAS HANDELSPOSTEN",
           traderSub: "Waffen • Munition • An- & Verkauf",
+          specialty: "Größtes Handelskreuz des Ödlands: breites Waffen-, Munitions- & Schrott-Sortiment plus exklusive Karawanen-Fundbörse (Material-Kiste 1× pro Level).",
+          activities: [
+            "Moiras Handelsposten: Waffen, Munition & Werkzeuge an-/verkaufen (Ruf senkt Preise um bis zu 25%).",
+            "Karawanen-Fundbörse: 1× pro Stufe Materialpaket (4× Schrottmetall, 3× Schrauben, 2× Kleber, +25 XP, +8 Ruf) für 30 KK.",
+            "Klinik, Werkbank (Fertigen/Modden/Zerlegen), Stadtplatz, Schwarzes Brett (+15 Ruf/Auftrag), Begleiter-Treff & Karawanen-Tor."
+          ],
           flairs: [
             "Die Luft riecht nach Rost, Schweiß und Ozon.",
             "Ein alter Generator brummt im Takt der Marktrufe.",
@@ -37678,6 +37772,13 @@
           rad: "NULL",
           traderName: "BOTANIK-BASAR",
           traderSub: "Medizin • Proviant • Vorräte & Tausch",
+          specialty: "Strahlungsfreie Medizin- & Proviant-Oase: günstige Heilquelle (+35 TP & -35 RAD) und Hydroponik-Ernte (gratis Stimpack/RadAway + XP +12 Ruf je Stufe).",
+          activities: [
+            "Botanik-Basar: Spezialisiert auf Heilmittel, RadAway, Nahrung & saubere Vorräte.",
+            "Oasen-Heilquelle: Günstige Sofort-Erholung (+35 TP & -35 RAD, Basis 10 KK – halbiert ab Ruf Verbündeter).",
+            "Hydroponik-Ernte: 1× pro Stufe kostenlos mitarbeiten für +1× Stimpack/RadAway, +25 XP & +12 Ruf.",
+            "Kräuter-Klinik, Werkbank, Stadtplatz, Schwarzes Brett, Begleiter-Treff & Karawanen-Tor."
+          ],
           flairs: [
             "Kühler Sprühnebel steigt aus den Gewächshaus-Kuppeln.",
             "Plätscherndes Wasser übertönt das Heulen des Ödlandwinds.",
@@ -37694,6 +37795,13 @@
           rad: "NIEDRIG",
           traderName: "ZITADELLEN-WAFFENKAMMER",
           traderSub: "Rüstung • Energie-Munition • Mods & Handel",
+          specialty: "Militärische Hightech-Bastion: Energie-Waffen, Rüstungs-Mods, Taktik-Simulator (+45 XP/Stufe) und Stählerner Ring (Sparring: +65 KK, +45 XP, +15 Ruf).",
+          activities: [
+            "Zitadellen-Waffenkammer: Fokus auf schwere Rüstung, Energie-Munition & Waffen-/Rüstungs-Mods.",
+            "Taktik-Simulator: 1× pro Stufe Gefechtsübung für +45 XP & +6 Ruf (Basis 20 KK – mit Ruf rabattiert).",
+            "Stählerner Ring: 1× pro Stufe 3-Runden-Übungsturnier um +65 KK, +45 XP & +15 Ruf.",
+            "Zitadellen-Medbay, Panzer-Werkbank, Stadtplatz, Schwarzes Brett, Begleiter-Treff & Karawanen-Tor."
+          ],
           flairs: [
             "Schwere Stiefel hallen über die Stahlstege der Bastion.",
             "Eine Radarschüssel surrt über dem Kommandoturm.",
@@ -37712,8 +37820,14 @@
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
       const repPts = window.CityReputation && typeof window.CityReputation.get === "function" ? window.CityReputation.get(Game.state, cid) : 0;
-      const repRank = window.CityReputation && typeof window.CityReputation.getRank === "function" ? window.CityReputation.getRank(Game.state, cid) : { label: "FREMDER", color: "text-green-500", serviceFactor: 1 };
+      const repRank = window.CityReputation && typeof window.CityReputation.getRank === "function" ? window.CityReputation.getRank(Game.state, cid) : { label: "FREMDER", color: "text-green-500", shopFactor: 1, serviceFactor: 1, freeTravel: false };
       const svcFactor = repRank.serviceFactor || 1;
+      const shopDiscountPct = Math.round((1 - (repRank.shopFactor || 1)) * 100);
+      const svcDiscountPct = Math.round((1 - svcFactor) * 100);
+      const nextThreshold = repPts < 25 ? { need: 25, label: "BEKANNTER (10% Handel / -20% Dienste)" } : repPts < 60 ? { need: 60, label: "VERBÜNDETER (18% Handel / -50% Dienste / Gratis-Karawane)" } : repPts < 100 ? { need: 100, label: "EHRENBÜRGER (25% Handel / -50% Dienste / Gratis-Karawane)" } : null;
+      if (!Game.state._seenCityBriefing || typeof Game.state._seenCityBriefing !== "object") Game.state._seenCityBriefing = {};
+      const openBriefingByDefault = !Game.state._seenCityBriefing[cid];
+      Game.state._seenCityBriefing[cid] = true;
       const header = document.createElement("div");
       header.className = "pip-header text-left city-header-art";
       header.innerHTML = `
@@ -37736,6 +37850,27 @@
                 <div class="bg-[#020d02] px-2 py-1 border border-green-800">RAD: <span class="text-yellow-400 font-bold">${data.rad}</span></div>
                 <div class="bg-[#020d02] px-2 py-1 border border-cyan-800">RUF: <span class="${repRank.color} font-bold">${repRank.label} (${repPts})</span></div>
             </div>
+
+            <details id="city-briefing-panel" class="mt-2 border border-cyan-800/70 bg-[#010d0a] rounded px-3 py-2 text-left" ${openBriefingByDefault ? "open" : ""}>
+                <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-mono uppercase tracking-wider text-cyan-300 font-bold">
+                    <span>ⓘ STADT-BRIEFING, BONI & RUF-VORTEILE (${repRank.label}: -${shopDiscountPct}% HANDEL${repRank.freeTravel ? " · GRATIS-KARAWANE" : ""})</span>
+                    <span class="text-[10px] text-green-500">[AUF-/ZUKLAPPEN]</span>
+                </summary>
+                <div class="mt-2 pt-2 border-t border-cyan-900/50 space-y-2 text-xs font-mono leading-relaxed text-green-200/90">
+                    <div><span class="text-yellow-300 font-bold">★ STADT-SPEZIALITÄT:</span> ${data.specialty}</div>
+                    <div>
+                        <span class="text-cyan-300 font-bold">★ DEIN RUF (${repPts} PKT · ${repRank.label}):</span>
+                        Handelsrabatt <span class="text-[#39ff14] font-bold">-${shopDiscountPct}%</span> · Stadt-Dienste <span class="text-[#39ff14] font-bold">-${svcDiscountPct}%</span> · Karawanen-Schnellreise: <span class="${repRank.freeTravel ? "text-[#39ff14] font-bold" : "text-yellow-300"}">${repRank.freeTravel ? "GRATIS (0 KK)" : "25 KK (gratis ab Verbündeter)"}</span>.
+                        ${nextThreshold ? `<div class="text-green-400/80 mt-0.5">Nächste Stufe bei ${nextThreshold.need} Pkt (noch ${nextThreshold.need - repPts}): ${nextThreshold.label}. Ruf steigt durch Erstbesuch (+10), Kopfgeld-Aufträge (+15) & Stadt-Aktionen.</div>` : '<div class="text-yellow-300 mt-0.5">Maximaler Ruf in dieser Stadt erreicht!</div>'}
+                    </div>
+                    <div>
+                        <span class="text-[#39ff14] font-bold">★ VERFÜGBARE ORTE & AKTIVITÄTEN:</span>
+                        <ul class="list-disc pl-4 mt-0.5 space-y-0.5 text-green-300/85">
+                            ${(data.activities || []).map((a) => `<li>${a}</li>`).join("")}
+                        </ul>
+                    </div>
+                </div>
+            </details>
         `;
       wrapper.appendChild(header);
       const grid = document.createElement("div");
@@ -40717,7 +40852,11 @@
       const stimCnt = countOf(stimId);
       const radCnt = countOf("radaway");
       const radioOn = typeof window !== "undefined" && window.PipAudio && typeof window.PipAudio.isRadioOn === "function" ? window.PipAudio.isRadioOn() : false;
+      const sectorDanger = Game.state.sectorDanger || (typeof WorldGen !== "undefined" && typeof WorldGen.getSectorDanger === "function" && Game.state.sector ? WorldGen.getSectorDanger(Game.state.sector.x, Game.state.sector.y) : { shortLabel: "LVL 1-2", label: "NIEDRIG (LVL 1–2)", color: "#39ff14", textClass: "text-[#39ff14]" });
       bar.innerHTML = `
+            <span class="px-2 py-1 text-xs font-mono font-bold border bg-black/90 ${sectorDanger.textClass || "text-[#39ff14]"}" style="border-color:${sectorDanger.color || "#39ff14"};" title="Gegner-Level in diesem Sektor: ${sectorDanger.label || sectorDanger.shortLabel}">
+                ☠ ${sectorDanger.shortLabel || "LVL 1-2"}
+            </span>
             <button type="button" data-quickbar-item="${stimId}" ${stimCnt > 0 ? "" : "disabled"}
                 onclick="UI.quickUseItem('${stimId}')"
                 class="px-2 py-1 text-xs font-mono font-bold border bg-black/85 transition-colors ${stimCnt > 0 ? "border-green-500 text-[#39ff14] hover:bg-green-950/80" : "border-green-900/50 text-green-800 opacity-50 cursor-not-allowed"}">
@@ -41337,7 +41476,8 @@
       root.insertBefore(fxBg, root.firstChild);
       const bossTag = enemy.isBoss ? '<span class="mr-2 px-1.5 py-0.5 text-xs bg-red-900/80 border border-red-500 text-red-200 rounded">☠️ BOSS</span>' : "";
       const legendTag = enemy.isLegendary ? '<span class="ml-2 text-yellow-400">★</span>' : "";
-      nameEl.innerHTML = `${bossTag}<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isBoss ? "text-red-300" : enemy.isLegendary ? "text-yellow-300" : "text-green-300"} font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}${legendTag}</span>`;
+      const lvlTag = enemy.level ? `<span class="ml-2 px-1.5 py-0.5 text-xs md:text-sm border border-green-600/70 bg-black/70 text-green-300 rounded">LVL ${enemy.level}</span>` : "";
+      nameEl.innerHTML = `${bossTag}<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isBoss ? "text-red-300" : enemy.isLegendary ? "text-yellow-300" : "text-green-300"} font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}${legendTag}</span>${lvlTag}`;
       nameEl.className = "text-xl md:text-3xl font-bold flex items-center justify-center w-full border-b-2 border-green-500 pb-2 pt-2 mb-2 z-[10] relative text-shadow-md";
       const monsterImgPath = this.monsterArtworkPath(enemy);
       root.querySelectorAll(".vats-monster-frame, #vats-weapon-mods-bar, #vats-debuffs-bar").forEach((e) => e.remove());

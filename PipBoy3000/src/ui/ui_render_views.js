@@ -125,8 +125,15 @@ Object.assign(UI, {
         const radCnt = countOf('radaway');
         const radioOn = (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.isRadioOn === 'function')
             ? window.PipAudio.isRadioOn() : false;
+        const sectorDanger = Game.state.sectorDanger
+            || ((typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function' && Game.state.sector)
+                ? WorldGen.getSectorDanger(Game.state.sector.x, Game.state.sector.y)
+                : { shortLabel: 'LVL 1-2', label: 'NIEDRIG (LVL 1–2)', color: '#39ff14', textClass: 'text-[#39ff14]' });
 
         bar.innerHTML = `
+            <span class="px-2 py-1 text-xs font-mono font-bold border bg-black/90 ${sectorDanger.textClass || 'text-[#39ff14]'}" style="border-color:${sectorDanger.color || '#39ff14'};" title="Gegner-Level in diesem Sektor: ${sectorDanger.label || sectorDanger.shortLabel}">
+                ☠ ${sectorDanger.shortLabel || 'LVL 1-2'}
+            </span>
             <button type="button" data-quickbar-item="${stimId}" ${stimCnt > 0 ? '' : 'disabled'}
                 onclick="UI.quickUseItem('${stimId}')"
                 class="px-2 py-1 text-xs font-mono font-bold border bg-black/85 transition-colors ${stimCnt > 0 ? 'border-green-500 text-[#39ff14] hover:bg-green-950/80' : 'border-green-900/50 text-green-800 opacity-50 cursor-not-allowed'}">
@@ -744,7 +751,8 @@ Object.assign(UI, {
         // 5. ZIELNAME DESIGN
         const bossTag = enemy.isBoss ? '<span class="mr-2 px-1.5 py-0.5 text-xs bg-red-900/80 border border-red-500 text-red-200 rounded">☠️ BOSS</span>' : '';
         const legendTag = enemy.isLegendary ? '<span class="ml-2 text-yellow-400">★</span>' : '';
-        nameEl.innerHTML = `${bossTag}<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isBoss ? 'text-red-300' : (enemy.isLegendary ? 'text-yellow-300' : 'text-green-300')} font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}${legendTag}</span>`;
+        const lvlTag = enemy.level ? `<span class="ml-2 px-1.5 py-0.5 text-xs md:text-sm border border-green-600/70 bg-black/70 text-green-300 rounded">LVL ${enemy.level}</span>` : '';
+        nameEl.innerHTML = `${bossTag}<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isBoss ? 'text-red-300' : (enemy.isLegendary ? 'text-yellow-300' : 'text-green-300')} font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}${legendTag}</span>${lvlTag}`;
         nameEl.className = "text-xl md:text-3xl font-bold flex items-center justify-center w-full border-b-2 border-green-500 pb-2 pt-2 mb-2 z-[10] relative text-shadow-md";
 
         // 5b. V.A.T.S. GEGNER-SCANNERBILD + WAFFEN-/MOD-LEISTE

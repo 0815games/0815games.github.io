@@ -541,6 +541,32 @@ Object.assign(UI, {
         for(let y=startGridY; y<=endGridY; y++) { const pos = oy + y * gridSize; ctx.moveTo(0, pos); ctx.lineTo(rect.width, pos); }
         ctx.stroke();
 
+        // 3b. Sektor-Gefahrenstufen im sichtbaren Kartenbereich einblenden
+        if (typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function' && s >= 0.9) {
+            const secW = (Game.MAP_W || 45) * s;
+            const secH = (Game.MAP_H || 45) * s;
+            const minSX = Math.max(0, Math.floor(-ox / secW));
+            const maxSX = Math.min((Game.WORLD_W || 10) - 1, Math.ceil((rect.width - ox) / secW));
+            const minSY = Math.max(0, Math.floor(-oy / secH));
+            const maxSY = Math.min((Game.WORLD_H || 10) - 1, Math.ceil((rect.height - oy) / secH));
+            ctx.save();
+            ctx.font = `bold ${s >= 2 ? 11 : 9}px VT323, monospace`;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            for (let sy = minSY; sy <= maxSY; sy++) {
+                for (let sx = minSX; sx <= maxSX; sx++) {
+                    const d = WorldGen.getSectorDanger(sx, sy);
+                    const cellX = ox + sx * secW + 3;
+                    const cellY = oy + sy * secH + 2;
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+                    ctx.fillRect(cellX - 1, cellY - 1, s >= 2 ? 44 : 36, s >= 2 ? 12 : 10);
+                    ctx.fillStyle = d.color || '#39ff14';
+                    ctx.fillText(d.shortLabel, cellX, cellY);
+                }
+            }
+            ctx.restore();
+        }
+
         // 4. Player
         const currSX = Game.state.sector.x; const currSY = Game.state.sector.y;
         const pGlobalX = (currSX * Game.MAP_W) + Game.state.player.x;
@@ -665,6 +691,12 @@ Object.assign(UI, {
                 let zoneName = Game.state.zone.split('(')[0].trim();
                 txt += ` // ${zoneName.toUpperCase()}`;
             } else { txt += " // UNBEKANNTES GEBIET"; }
+            const danger = (typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function')
+                ? WorldGen.getSectorDanger(Game.state.sector.x, Game.state.sector.y)
+                : Game.state.sectorDanger;
+            if (danger) {
+                txt += ` // ☠ ${danger.label || danger.shortLabel}`;
+            }
             if (typeof Navigation !== 'undefined' && Navigation.stand && Navigation.stand()) {
                 const ziel = Navigation.stand();
                 if (Navigation.angekommen && Navigation.angekommen()) {
