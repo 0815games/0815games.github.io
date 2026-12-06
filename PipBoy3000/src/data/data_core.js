@@ -24,6 +24,58 @@ window.GameData.reputationRanks = [
     { min: 0,   label: 'FREMDER',     color: 'text-green-500',  shopFactor: 1.00, serviceFactor: 1.0, freeTravel: false }
 ];
 
+window.GameData.companions = {
+    rex: {
+        id: 'rex',
+        name: 'Rex (Ödland-Hund)',
+        icon: '🐕',
+        role: 'Fährtenleser & Kampfhund',
+        slotsBonus: 4,
+        radWarnRadius: 4,
+        hitBonus: 0,
+        critBonus: 0,
+        minDmg: 6,
+        maxDmg: 12,
+        crippleChance: 0.30,
+        questId: 'q_companion_dog',
+        stage3Perk: 'Spürnase (+20% Chance auf Bonus-Beute nach Kampf)',
+        desc: '+4 Inventar-Slots, warnt früh vor RAD-Wolken (4 Felder), 6–12 Biss-Folgeangriff (30% Verkrüppeln).'
+    },
+    ede: {
+        id: 'ede',
+        name: 'ED-E (Augenbot)',
+        icon: '🛸',
+        role: 'Sensor-Drohne',
+        slotsBonus: 4,
+        radWarnRadius: 6,
+        hitBonus: 6,
+        critBonus: 0,
+        minDmg: 8,
+        maxDmg: 15,
+        crippleChance: 0,
+        questId: 'q_companion_ed',
+        stage3Perk: 'RobCo-Override (+1 Rateversuch beim Terminal-Hacking)',
+        desc: '+4 Inventar-Slots, Weitbereichs-RAD-Warnung (6 Felder), +6% V.A.T.S.-Treffer, 8–15 Laser-Folgeangriff.'
+    },
+    boone: {
+        id: 'boone',
+        name: 'Boone (Scharfschütze)',
+        icon: '🎯',
+        role: 'Veteran-Schütze',
+        slotsBonus: 3,
+        radWarnRadius: 4,
+        hitBonus: 3,
+        critBonus: 5,
+        minDmg: 12,
+        maxDmg: 22,
+        crippleChance: 0,
+        critFollowChance: 0.25,
+        questId: 'q_companion_boone',
+        stage3Perk: 'Scharfschützen-Auge (+8% V.A.T.S.-Kopftrefferchance)',
+        desc: '+3 Inventar-Slots, RAD-Warnung, +5% Spieler-Krit, 12–22 Gewehr-Folgeangriff (25% Krit).'
+    }
+};
+
 // --- PERKS ---
 window.GameData.perks = [
     { id: 'toughness', name: 'Zähigkeit', desc: '+10 Max HP pro Stufe.', icon: '🛡️', max: 5 },

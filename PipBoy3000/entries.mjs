@@ -103,6 +103,7 @@ export const ADMIN_ORDER = [
   'src/data/data_items.js',
   'src/data/data_monsters.js',
   'src/game/game_world_gen.js',
+  'src/game/game_inv_logic.js',
   'src/firebase-sdk.js',
   'src/network.js',
   'src/admin.js'

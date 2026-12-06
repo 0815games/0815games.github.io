@@ -170,3 +170,92 @@ test('Admin-Schreibpfade aktualisieren Spielstand, Inventar, Stats, Teleporter u
 
   dom.window.close();
 });
+
+test('Admin-Panel modifiziert Waffen/Rüstungen über WeaponMods/ArmorMods, rüstet Items aus und steuert Begleiter & Quests', () => {
+  const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'https://example.test/PipBoy3000/admin.html' });
+  const w = dom.window;
+  const writes = [];
+  w.Game = { items: {}, recipes: [] };
+  w.GameData = { items: {}, perks: [], monsters: {} };
+  const dataCore = readFileSync(new URL('../src/data/data_core.js', import.meta.url), 'utf8');
+  const dataItems = readFileSync(new URL('../src/data/data_items.js', import.meta.url), 'utf8');
+  const worldGen = readFileSync(new URL('../src/game/game_world_gen.js', import.meta.url), 'utf8');
+  const invLogic = readFileSync(new URL('../src/game/game_inv_logic.js', import.meta.url), 'utf8');
+  w.eval(dataCore);
+  w.eval(dataItems);
+  w.eval(worldGen);
+  w.eval(invLogic);
+  w.Network = {
+    init() {},
+    auth: { onAuthStateChanged() {}, signInWithEmailAndPassword: async () => {} },
+    db: {
+      ref(path) {
+        return {
+          path,
+          on() {},
+          off() {},
+          set(val) { writes.push({ op: 'set', path, val }); },
+          update(val) { writes.push({ op: 'update', path, val }); },
+          remove() { writes.push({ op: 'remove', path }); }
+        };
+      }
+    },
+    fehlerText: () => 'Fehler'
+  };
+  w.eval(source);
+  const admin = w.Admin;
+  admin.showToast = () => {};
+  admin.confirm = (_title, _text, cb) => cb();
+  admin.initData();
+  admin.dbData = {
+    otherUid: {
+      0: {
+        playerName: 'MODDER',
+        lvl: 8, xp: 900, hp: 120, maxHp: 120, rads: 0, caps: 500,
+        sector: { x: 4, y: 4 },
+        stats: { STR: 5, PER: 6, END: 5, CHA: 4, INT: 7, AGI: 6, LUC: 5 },
+        inventory: [{ id: 'leather_armor', count: 1, type: 'body' }],
+        equip: { weapon: { id: 'pipe_pistol', name: 'Rohrpistole', type: 'weapon' } },
+        companions: { unlocked: [], active: null, xp: {} },
+        activeQuests: [],
+        completedQuests: []
+      }
+    }
+  };
+  admin.selectUser('saves/otherUid/0', true);
+
+  // 1. Item & Mod Editor auf ausgerüsteter Waffe öffnen, Mods + Feinjustierung wählen und speichern
+  admin.openItemEditor('equip', 'weapon');
+  const overlay = w.document.getElementById('admin-item-editor-overlay');
+  assert.ok(overlay && !overlay.classList.contains('hidden'), 'Item-Editor geöffnet');
+  const barrelSel = overlay.querySelector('select[data-mod-slot="barrel"]');
+  const opticSel = overlay.querySelector('select[data-mod-slot="optic"]');
+  assert.ok(barrelSel && opticSel, 'Kompatible Waffen-Mod-Slots geladen');
+  barrelSel.value = 'mod_heavy_barrel';
+  opticSel.value = 'mod_scope';
+  overlay.querySelector('#edit-caravan-tuned').checked = true;
+  overlay.querySelector('#edit-item-dmg').value = '42';
+  overlay.querySelector('#edit-item-save').click();
+
+  const modSave = writes.find(e => e.op === 'set' && e.path === 'saves/otherUid/0/equip/weapon');
+  assert.ok(modSave, 'Modifizierte Waffe in Firebase gespeichert');
+  assert.equal(modSave.val.dmg, 42);
+  assert.equal(modSave.val.mods.barrel, 'mod_heavy_barrel');
+  assert.equal(modSave.val.mods.optic, 'mod_scope');
+  assert.equal(modSave.val.props.caravanTuned, true);
+  assert.ok(modSave.val.props.modDmgMult > 1.2, 'WeaponMods.recalcProps berechnet Schadensmultiplikator');
+
+  // 2. Rüstung direkt aus Inventar ausrüsten
+  admin.adminEquipFromInv(0);
+  const eqWrite = writes.find(e => e.op === 'update' && e.path === 'saves/otherUid/0' && e.val.equip?.body?.id === 'leather_armor');
+  assert.ok(eqWrite, 'Rüstung aus Inventar ausgerüstet');
+
+  // 3. Begleiter freischalten & aktivieren + Quest starten/abschließen
+  admin.toggleCompanionActive('rex');
+  assert.ok(writes.some(e => e.op === 'set' && e.path === 'saves/otherUid/0/companions' && e.val.active === 'rex'));
+  admin.adminAddQuest('q_start');
+  assert.ok(writes.some(e => e.op === 'set' && e.path === 'saves/otherUid/0/activeQuests' && e.val[0].id === 'q_start'));
+
+  dom.window.close();
+});
+
