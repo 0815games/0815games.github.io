@@ -719,7 +719,9 @@ Object.assign(Game, {
         
         if(this.state.hp <= 0 && finalAmount > 0) {
             this.state.hp = 0; this.state.isGameOver = true;
-            if(UI && UI.showGameOver) UI.showGameOver();
+            this.state.deathCause = 'Tödliche Verstrahlung (RAD)';
+            if (window.WastelandChronicle) window.WastelandChronicle.record(this.state, '☢️', this.state.deathCause);
+            if(UI && UI.showGameOver) UI.showGameOver(this.state.deathCause);
         }
         UI.update();
     },

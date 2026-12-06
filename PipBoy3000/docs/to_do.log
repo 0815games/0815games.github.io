@@ -1,8 +1,11 @@
 # Pip-Boy 3003 — Aufgaben- & Statusliste
-# Stand: 06.12.2026 (aktualisiert zu v14.0.68)
+# Stand: 06.12.2026 (aktualisiert zu v14.0.69)
 
 ## Erledigt
 
+- [x] WELLE 5 (`v14.0.69`): Erweiterte *Vault Legends* (Bosse, Filter,
+      Hardcore-Siegel, Todesursache), `WastelandChronicle` mit 12 Abzeichen
+      und Live-Meilenstein-Chronik im Status-Tab & Game-Over.
 - [x] WELLE 4 (`v14.0.68`): 4 späte Mod-Upgrades (`mod_suppressor`,
       `mod_cryo_coil`, `armor_mod_ceramic`, `armor_mod_exo_pack` + PNG-Icons),
       4 neue Perks (`master_crafter`, `demolition_expert`, `night_stalker`,

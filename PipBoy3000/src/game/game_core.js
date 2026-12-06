@@ -356,6 +356,9 @@ window.Game = {
             this.state.hp = this.state.maxHp; 
             if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('levelup');
             UI.log(`LEVEL UP! Du bist jetzt Level ${this.state.lvl}`, "text-yellow-400 font-bold animate-pulse");
+            if (window.WastelandChronicle && (this.state.lvl === 2 || this.state.lvl % 5 === 0)) {
+                window.WastelandChronicle.record(this.state, '⬆️', `Stufe ${this.state.lvl} erreicht`);
+            }
             this.checkNewQuests(); 
             this.saveGame(true);
         } else {

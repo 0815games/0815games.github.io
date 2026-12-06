@@ -1019,7 +1019,11 @@ window.Combat = {
                 Game.state.isGameOver = true;
                 
                 console.log("☠️ PERMADEATH: Player died. Initiating deletion...");
-                
+                Game.state.deathCause = `Erschlagen von ${(this.enemy && this.enemy.name) || 'Ödland-Gegner'}`;
+                if (window.WastelandChronicle) {
+                    window.WastelandChronicle.record(Game.state, '💀', Game.state.deathCause);
+                }
+
                 const slotToDelete = Game.state.saveSlot;
                 
                 if(typeof Network !== 'undefined' && Network.active) {
@@ -1185,7 +1189,13 @@ window.Combat = {
                 if (this.enemy && this.enemy.isBoss) window.BountyBoard.onDailyProgress('boss_kill', 1);
             }
             if (this.enemy && this.enemy.isBoss && Game.state) {
+                if (!Game.state.statsLog) Game.state.statsLog = {};
+                Game.state.statsLog.bossesKilled = (Number(Game.state.statsLog.bossesKilled) || 0) + 1;
                 if (this.enemy.isApexBoss) {
+                    Game.state.statsLog.apexKilled = (Number(Game.state.statsLog.apexKilled) || 0) + 1;
+                    if (window.WastelandChronicle) {
+                        window.WastelandChronicle.record(Game.state, '👑', `Apex-Weltboss besiegt: ${enemyName}`);
+                    }
                     if (typeof Game.updateQuestProgress === 'function') {
                         Game.updateQuestProgress('apex_kill', this.enemy.apexId || 'any', 1);
                     }
@@ -1193,6 +1203,9 @@ window.Combat = {
                         window.WastelandApex.onBossDefeated(this.enemy);
                     }
                 } else if (this.enemy.isGhostBoss) {
+                    if (window.WastelandChronicle) {
+                        window.WastelandChronicle.record(Game.state, '☢️', `Geisterstadt-Boss besiegt: ${enemyName}`);
+                    }
                     Game.state._ghostBossLvl = Game.state.lvl;
                     if (typeof Game.safeGiveItem === 'function') {
                         Game.safeGiveItem('nuclear_mat', 2);
@@ -1209,7 +1222,10 @@ window.Combat = {
                     }
                 } else {
                     Game.state.dungeonBossDefeated = true;
-                    this.log('☠️ BOSS BESIEGT! Die Tresor-Truhe (X) auf Ebene 3 ist jetzt frei!', 'text-yellow-300 font-bold');
+                    if (window.WastelandChronicle) {
+                        window.WastelandChronicle.record(Game.state, '☠️', `Endboss besiegt: ${enemyName}`);
+                    }
+                    this.log('☠️ BOSS BESIEGT! Die End-Tresor-Truhe (X) ist jetzt frei!', 'text-yellow-300 font-bold');
                     if (typeof Game.updateQuestProgress === 'function') {
                         Game.updateQuestProgress('dungeon_boss', 'any', 1);
                         if (this.enemy.bossDungeonType) {

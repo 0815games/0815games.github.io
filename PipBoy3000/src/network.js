@@ -383,11 +383,19 @@ const Network = window.Network = {
         if(!this.active || !this.myId || !gameState || !this.auth.currentUser) return;
         
         const safeName = (gameState.playerName || "Unknown").replace(/[.#$\[\]]/g, "_");
+        const chron = (typeof window !== 'undefined' && window.WastelandChronicle)
+            ? window.WastelandChronicle.getSummary(gameState)
+            : null;
         const entry = {
             name: gameState.playerName || "Unknown",
             lvl: gameState.lvl,
             kills: gameState.kills || 0,
-            xp: gameState.xp + (gameState.lvl * 1000), 
+            xp: gameState.xp + (gameState.lvl * 1000),
+            bossesKilled: chron ? chron.bossesKilled : Number((gameState.statsLog && gameState.statsLog.bossesKilled) || 0),
+            dungeonsCleared: chron ? chron.dungeonsCleared : Number((gameState.statsLog && gameState.statsLog.dungeonsCleared) || 0),
+            badgesCount: chron ? chron.badgesUnlocked : 0,
+            badgesTotal: chron ? chron.badgesTotal : 12,
+            seal: chron ? chron.seal.label : '☢️ ÖDLAND',
             status: 'alive',
             owner: this.myId,
             timestamp: Date.now()
@@ -400,17 +408,28 @@ const Network = window.Network = {
     registerDeath: function(gameState) {
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
         if(!this.active || !gameState || !this.auth.currentUser) return;
+        if (gameState._deathRegistered) return;
+        gameState._deathRegistered = true;
         
         const safeName = (gameState.playerName || "Unknown").replace(/[.#$\[\]]/g, "_");
         const ts = Date.now();
         // Wir erstellen einen einzigartigen Key für tote Charaktere
         const deadSafeName = safeName + "_RIP_" + ts;
+        const chron = (typeof window !== 'undefined' && window.WastelandChronicle)
+            ? window.WastelandChronicle.getSummary(gameState)
+            : null;
         
         const entry = {
             name: gameState.playerName || "Unknown", // Der Anzeigename bleibt sauber!
             lvl: gameState.lvl,
             kills: gameState.kills || 0,
             xp: gameState.xp + (gameState.lvl * 1000),
+            bossesKilled: chron ? chron.bossesKilled : Number((gameState.statsLog && gameState.statsLog.bossesKilled) || 0),
+            dungeonsCleared: chron ? chron.dungeonsCleared : Number((gameState.statsLog && gameState.statsLog.dungeonsCleared) || 0),
+            badgesCount: chron ? chron.badgesUnlocked : 0,
+            badgesTotal: chron ? chron.badgesTotal : 12,
+            seal: chron ? chron.seal.label : '☢️ ÖDLAND',
+            deathCause: String(gameState.deathCause || 'Ödland-Tod').slice(0, 80),
             status: 'dead', 
             owner: this.myId,
             deathTime: ts

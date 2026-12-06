@@ -1358,6 +1358,128 @@ test('19. Welle 4: Späte Mods (Schalldämpfer/Kryo/Keramik/Exo), 4 neue Perks &
   assert.equal(Game.state.dungeonMaxLevel, 3);
 });
 
+test('20. Welle 5: Ruhmeshalle (Vault Legends), Ödland-Chronik, 12 Abzeichen, Hardcore-Siegel & Todesursache', async () => {
+  const { window, Game, Combat, UI } = setupGame({
+    playerName: 'VaultHero',
+    lvl: 10,
+    hp: 160,
+    maxHp: 160,
+    caps: 1000,
+    kills: 26,
+    bounties: { active: [], completed: 5 },
+    companions: { unlocked: ['rex', 'ede'], active: 'rex', xp: { rex: 5, ede: 5 }, mastery: [] },
+    camp: { level: 2 },
+    explored: Object.fromEntries(Array.from({ length: 26 }, (_, i) => [`${i % 10},${Math.floor(i / 10)}`, {}])),
+    bestiary: { raider: { kills: 2 }, ghoul: { kills: 2 }, moleRat: { kills: 2 }, radRoach: { kills: 2 }, wildDog: { kills: 2 }, sentryBot: { kills: 1 } },
+    equip: {
+      weapon: { id: 'laser_rifle', count: 1, mods: { optic: 'mod_scope' }, isLegendary: true, props: { legendaryAffix: 'brutal' } },
+      body: { id: 'combat_armor', count: 1 }
+    },
+    statsLog: { vatsCrits: 12, scrapped: 8, bossesKilled: 2, apexKilled: 0, dungeonsCleared: 2, forgedCount: 1, chronicle: [] }
+  });
+  const { WastelandChronicle, Network } = window;
+  Game.renderStaticMap = () => {};
+
+  // 1. 12 Abzeichen & Hardcore-Siegel
+  assert.ok(WastelandChronicle, 'WastelandChronicle global registriert');
+  assert.equal(WastelandChronicle.getBadges(Game.state).length, 12, '12 Langzeit-Abzeichen');
+  assert.equal(WastelandChronicle.getHardcoreSeal(Game.state).id, 'VETERAN', 'VETERAN-Siegel vor Boss-Schwellenwert');
+
+  // Boss-Sieg in Combat.win erhöht bossesKilled, apexKilled & schreibt Chronik
+  Combat.enemy = { id: 'deathclaw', name: 'Ödland-Behemoth', isBoss: true, isApexBoss: true, apexId: 'apex_behemoth', hp: 0, maxHp: 500, loot: 100, xp: 300, drops: [] };
+  Combat.ended = false;
+  Combat.win();
+  assert.equal(Game.state.statsLog.bossesKilled, 3);
+  assert.equal(Game.state.statsLog.apexKilled, 1);
+  assert.ok(Game.state.statsLog.chronicle.some(e => e.text.includes('Apex-Weltboss besiegt')));
+  assert.equal(WastelandChronicle.getHardcoreSeal(Game.state).id, 'LEGEND', 'LEGEND-Siegel nach 3 Bossen / Apex-Sieg');
+
+  // Final-Truhe im Dungeon erhöht dungeonsCleared
+  Game.state.dungeonLevel = 3;
+  Game.state.dungeonMaxLevel = 3;
+  Game.state.dungeonType = 'military';
+  Game.state.currentMap = Array.from({ length: Game.MAP_H }, () => Array(Game.MAP_W).fill('.'));
+  const origSetTimeout = window.setTimeout;
+  window.setTimeout = () => 1;
+  try {
+    Game.forceOpenChest(2, 2);
+  } finally {
+    window.setTimeout = origSetTimeout;
+  }
+  assert.equal(Game.state.statsLog.dungeonsCleared, 3);
+  const badgesNow = WastelandChronicle.getBadges(Game.state);
+  assert.equal(badgesNow.filter(b => b.ok).length, 12, 'Alle 12 Abzeichen freigeschaltet');
+
+  // 2. Status-Tab rendert 12 Abzeichen, Hardcore-Siegel, Chronik & 6 Statistiken
+  Game.state.view = 'char';
+  UI.renderCharacterVisuals(window.document.getElementById('view-container'));
+  const sealEl = window.document.getElementById('char-hardcore-seal');
+  const milEl = window.document.getElementById('char-milestones');
+  const chronEl = window.document.getElementById('char-chronicle');
+  assert.ok(sealEl && sealEl.textContent.includes('LEGENDE'), 'Hardcore-Siegel im Status-Tab');
+  assert.ok(milEl && milEl.textContent.includes('(12/12)'), '12/12 Abzeichen im Status-Tab');
+  assert.ok(chronEl && chronEl.textContent.includes('Dungeon gecleared'), 'Chronik-Meilenstein sichtbar');
+
+  // 3. Network.updateHighscore & registerDeath schreiben erweiterte Legenden-Felder
+  const written = {};
+  Network.active = true;
+  Network.myId = 'uid-test';
+  Network.auth = { currentUser: { uid: 'uid-test' } };
+  Network.db = {
+    ref: (path) => ({
+      update: async (v) => { written[path] = { op: 'update', v }; },
+      set: async (v) => { written[path] = { op: 'set', v }; },
+      remove: async () => { written[path] = { op: 'remove' }; }
+    })
+  };
+  Network.updateHighscore(Game.state);
+  const aliveEntry = written['leaderboard/VaultHero']?.v;
+  assert.ok(aliveEntry, 'Lebender Leaderboard-Eintrag geschrieben');
+  assert.equal(aliveEntry.bossesKilled, 3);
+  assert.equal(aliveEntry.dungeonsCleared, 3);
+  assert.equal(aliveEntry.badgesCount, 12);
+  assert.match(aliveEntry.seal, /LEGENDE/);
+
+  // Tödliche Verstrahlung setzt Todesursache & befüllt #game-over-chronicle
+  window.document.body.insertAdjacentHTML('beforeend', '<div id="game-over-screen" class="hidden"><div class="login-box"><button id="btn-restart"></button></div></div>');
+  Game.state.hp = 10;
+  Game.state.maxHp = 100;
+  Game.state.rads = 0;
+  Game.state.perks = {};
+  Game.state.equip = {};
+  Game.state.buffs = [];
+  Game.deleteSave = () => {};
+  Game.addRadiation(120);
+  assert.equal(Game.state.isGameOver, true);
+  assert.equal(Game.state.deathCause, 'Tödliche Verstrahlung (RAD)');
+  const goChron = window.document.getElementById('game-over-chronicle');
+  assert.ok(goChron && goChron.textContent.includes('Tödliche Verstrahlung (RAD)'), 'Game-Over zeigt Todesursache');
+  const ripKey = Object.keys(written).find(k => k.startsWith('leaderboard/VaultHero_RIP_'));
+  assert.ok(ripKey, 'Todeseintrag mit _RIP_ geschrieben');
+  assert.equal(written[ripKey].v.deathCause, 'Tödliche Verstrahlung (RAD)');
+  assert.equal(written[ripKey].v.bossesKilled, 3);
+
+  // 4. Erweiterte Vault Legends UI (Filter, Boss-Sortierung, Todesursache, XSS-sicher)
+  Network.getHighscores = async () => [
+    { name: 'AliveLegend', lvl: 12, kills: 40, bossesKilled: 5, dungeonsCleared: 4, badgesCount: 11, badgesTotal: 12, seal: '🏆 LEGENDE', xp: 15000, status: 'alive' },
+    { name: '<script>Bad', lvl: 6, kills: 18, bossesKilled: 1, dungeonsCleared: 1, badgesCount: 4, badgesTotal: 12, seal: '🛡️ VETERAN', deathCause: 'Erschlagen von Alpha-Todeskralle', xp: 6400, status: 'dead' }
+  ];
+  await UI.showHighscoreBoard();
+  const sumEl = window.document.getElementById('vault-legends-summary');
+  const listEl = window.document.getElementById('highscore-list');
+  assert.ok(sumEl && sumEl.textContent.includes('BOSSE'), 'Ruhmeshallen-Zusammenfassung sichtbar');
+  assert.ok(listEl && listEl.textContent.includes('Erschlagen von Alpha-Todeskralle'), 'Todesursache in Ruhmeshalle sichtbar');
+  assert.equal(listEl.querySelector('script'), null, 'Keine rohen Script-Tags in Ruhmeshalle');
+
+  // Filter auf Gefallene
+  const deadFilterBtn = window.document.querySelector('button[data-legend-filter="dead"]');
+  deadFilterBtn.click();
+  assert.equal(listEl.textContent.includes('AliveLegend'), false, 'Lebende beim Gefallenen-Filter ausgeblendet');
+  assert.equal(listEl.textContent.includes('Erschlagen von Alpha-Todeskralle'), true, 'Gefallene beim Gefallenen-Filter sichtbar');
+  UI.leaveDialog();
+});
+
+
 
 
 

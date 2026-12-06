@@ -480,6 +480,13 @@ window.LegendaryForge = {
 
         if (typeof Game.recalcStats === 'function') Game.recalcStats();
         if (typeof Game.updateQuestProgress === 'function') Game.updateQuestProgress('legendary_forge', 'any', 1);
+        if (Game.state) {
+            if (!Game.state.statsLog) Game.state.statsLog = {};
+            Game.state.statsLog.forgedCount = (Number(Game.state.statsLog.forgedCount) || 0) + 1;
+            if (window.WastelandChronicle) {
+                window.WastelandChronicle.record(Game.state, '★', `Waffe veredelt: ${weapon.props.name || weapon.name}`);
+            }
+        }
         if (typeof UI !== 'undefined') {
             if (UI.log) UI.log(`🌟 LEGENDÄRE VEREDELUNG: ${weapon.props.name || weapon.name} (${affix.label}: ${affix.desc})!`, 'text-yellow-300 font-bold');
             if (UI.update) UI.update();
@@ -544,6 +551,13 @@ window.LegendaryForge = {
 
         if (typeof Game.recalcStats === 'function') Game.recalcStats();
         if (typeof Game.updateQuestProgress === 'function') Game.updateQuestProgress('legendary_forge', 'any', 1);
+        if (Game.state) {
+            if (!Game.state.statsLog) Game.state.statsLog = {};
+            Game.state.statsLog.forgedCount = (Number(Game.state.statsLog.forgedCount) || 0) + 1;
+            if (window.WastelandChronicle) {
+                window.WastelandChronicle.record(Game.state, '★', `Rüstung veredelt: ${armor.props.name || armor.name}`);
+            }
+        }
         if (typeof UI !== 'undefined') {
             if (UI.log) UI.log(`🌟 LEGENDÄRE VEREDELUNG: ${armor.props.name || armor.name} (${affix.label}: ${affix.desc})!`, 'text-yellow-300 font-bold');
             if (UI.update) UI.update();
@@ -1562,5 +1576,121 @@ window.EquipLoadouts = {
         const wName = w ? (w.name || (typeof Game !== 'undefined' && Game.items?.[w.id]?.name) || w.id) : 'Fäuste';
         const bName = b ? (b.name || (typeof Game !== 'undefined' && Game.items?.[b.id]?.name) || b.id) : 'Keine Rüstung';
         return `${wName} · ${bName}`;
+    }
+};
+
+// ============================================================================
+// Welle 5: Ödland-Chronik, 12 Langzeit-Abzeichen & Hardcore-Siegel
+// ============================================================================
+window.WastelandChronicle = {
+    MAX_ENTRIES: 24,
+
+    ensureStatsLog: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return null;
+        if (!s.statsLog || typeof s.statsLog !== 'object') s.statsLog = {};
+        if (!Array.isArray(s.statsLog.chronicle)) s.statsLog.chronicle = [];
+        return s.statsLog;
+    },
+
+    record: function(state, icon, text) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const log = this.ensureStatsLog(s);
+        if (!log || !text) return null;
+        const cleanText = String(text).trim().slice(0, 96);
+        if (!cleanText) return null;
+        const entry = {
+            ts: Date.now(),
+            lvl: Number(s.lvl || 1),
+            icon: String(icon || '📜'),
+            text: cleanText
+        };
+        const latest = log.chronicle[0];
+        if (latest && latest.text === entry.text && latest.lvl === entry.lvl) return latest;
+        log.chronicle.unshift(entry);
+        if (log.chronicle.length > this.MAX_ENTRIES) {
+            log.chronicle.length = this.MAX_ENTRIES;
+        }
+        return entry;
+    },
+
+    getBadges: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return [];
+        const eq = s.equip || {};
+        const stats = s.statsLog || {};
+        const kills = Number(s.kills || 0);
+        const bountiesDone = Number((s.bounties && s.bounties.completed) || 0);
+        const compCount = (window.CompanionSystem && typeof window.CompanionSystem.getUnlocked === 'function')
+            ? window.CompanionSystem.getUnlocked(s).length
+            : (s.companions && Array.isArray(s.companions.unlocked) ? s.companions.unlocked.length : 0);
+        const modded = !!(eq.weapon && eq.weapon.mods && Object.values(eq.weapon.mods).some(Boolean));
+        const campLvl = (s.camp && s.camp.level) || 0;
+        const bestiaryKeys = s.bestiary ? Object.keys(s.bestiary).filter(k => (s.bestiary[k]?.kills || 0) > 0).length : 0;
+        const bossesKilled = Number(stats.bossesKilled || 0);
+        const apexKilled = Number(stats.apexKilled || 0)
+            + ((s.apexDefeated && Array.isArray(s.apexDefeated)) ? s.apexDefeated.length : 0);
+        const forged = Number(stats.forgedCount || 0) > 0
+            || Boolean(eq.weapon && (eq.weapon.isLegendary || (eq.weapon.props && eq.weapon.props.legendaryAffix)))
+            || Boolean(eq.body && (eq.body.isLegendary || (eq.body.props && eq.body.props.legendaryAffix)));
+        const dungeonsCleared = Number(stats.dungeonsCleared || 0);
+        const exploredCount = s.explored ? Object.keys(s.explored).length : 0;
+        const completed = Array.isArray(s.completedQuests) ? s.completedQuests : [];
+        const legendDone = (Number(s.lvl || 1) >= 10 && kills >= 25) || completed.includes('q_wasteland_legend');
+
+        return [
+            { id: 'slayer', ok: kills >= 15, label: 'KAMMERJÄGER', hint: '15+ Gegner besiegt' },
+            { id: 'bounty', ok: bountiesDone >= 5, label: 'KOPFGELDJÄGER', hint: '5+ Kopfgelder' },
+            { id: 'pack', ok: compCount >= 2, label: 'RUDELFÜHRER', hint: '2+ Begleiter' },
+            { id: 'tinker', ok: modded, label: 'TÜFTLER', hint: 'Modifizierte Waffe' },
+            { id: 'pioneer', ok: campLvl >= 2, label: 'PIONIER', hint: 'Lager Stufe 2+' },
+            { id: 'scholar', ok: bestiaryKeys >= 6, label: 'FORSCHER', hint: '6+ Monsterarten' },
+            { id: 'boss_hunter', ok: bossesKilled >= 3, label: 'BOSSJÄGER', hint: '3+ Bosse besiegt' },
+            { id: 'apex_slayer', ok: apexKilled >= 1, label: 'APEX-BEZWINGER', hint: '1+ Apex-Weltboss' },
+            { id: 'master_smith', ok: forged, label: 'MEISTERSCHMIED', hint: 'Legendäre Veredelung ★' },
+            { id: 'vault_cracker', ok: dungeonsCleared >= 3, label: 'TRESOR-KNACKER', hint: '3+ Dungeons gecleared' },
+            { id: 'globetrotter', ok: exploredCount >= 25, label: 'WELTUMSEGLER', hint: '25+ Sektoren erkundet' },
+            { id: 'wasteland_legend', ok: legendDone, label: 'ÖDLAND-LEGENDE', hint: 'Lvl 10+ & 25 Kills / Endgame' }
+        ];
+    },
+
+    getHardcoreSeal: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return { id: 'SURVIVOR', label: '☢️ ÖDLAND', cls: 'border-green-700 text-[#39ff14]' };
+        const lvl = Number(s.lvl || 1);
+        const kills = Number(s.kills || 0);
+        const stats = s.statsLog || {};
+        const bosses = Number(stats.bossesKilled || 0);
+        const apex = Number(stats.apexKilled || 0);
+        const done = Array.isArray(s.completedQuests) ? s.completedQuests : [];
+        if (lvl >= 10 && (bosses >= 3 || apex >= 1 || done.includes('q_wasteland_legend'))) {
+            return { id: 'LEGEND', label: '🏆 LEGENDE', cls: 'border-yellow-400 text-yellow-300 bg-yellow-950/40' };
+        }
+        if (lvl >= 5 && kills >= 15) {
+            return { id: 'VETERAN', label: '🛡️ VETERAN', cls: 'border-cyan-400 text-cyan-300 bg-cyan-950/30' };
+        }
+        return { id: 'SURVIVOR', label: '☢️ ÖDLAND', cls: 'border-green-700 text-[#39ff14] bg-green-950/25' };
+    },
+
+    getSummary: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const log = (s && s.statsLog) ? s.statsLog : {};
+        const badges = this.getBadges(s);
+        const seal = this.getHardcoreSeal(s);
+        return {
+            badges,
+            badgesUnlocked: badges.filter(b => b.ok).length,
+            badgesTotal: badges.length,
+            seal,
+            kills: Number((s && s.kills) || 0),
+            bossesKilled: Number(log.bossesKilled || 0),
+            apexKilled: Number(log.apexKilled || 0),
+            dungeonsCleared: Number(log.dungeonsCleared || 0),
+            exploredCount: (s && s.explored) ? Object.keys(s.explored).length : 0,
+            vatsCrits: Number(log.vatsCrits || 0),
+            scrapped: Number(log.scrapped || 0),
+            chronicle: Array.isArray(log.chronicle) ? log.chronicle : [],
+            deathCause: (s && s.deathCause) ? String(s.deathCause) : ''
+        };
     }
 };

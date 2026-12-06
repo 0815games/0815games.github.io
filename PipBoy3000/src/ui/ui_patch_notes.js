@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.69',
+    datum: '2026-12-06',
+    title: 'Welle 5: Ruhmeshalle (Vault Legends) & Ödland-Chronik',
+    punkte: [
+      'Erweiterte *Vault Legends* (`UI.showHighscoreBoard` & `src/network.js`): Zusammenfassung oben (Legenden, Gefallene, Max-Level, erlegte Bosse), Filter-Tabs (`ALLE`, `🟢 LEBEND`, `💀 GEFALLEN`), neue Sortierspalte `BOSSE` sowie Anzeige von Hardcore-Siegel, Abzeichen (`X/12`), Dungeons und Todesursache bei gefallenen Charakteren.',
+      'Ödland-Chronik & Hardcore-Siegel (`WastelandChronicle` im Status-Tab & Game-Over): Ausgebaut von 6 auf **12 Langzeit-Abzeichen** (*Kammerjäger* bis *Ödland-Legende*), gestuftes Hardcore-Siegel (`☢️ ÖDLAND` / `🛡️ VETERAN` / `🏆 LEGENDE`), erweiterte 6-Werte-Statistik (inkl. Bosse & Dungeons) und Live-Meilenstein-Chronik (`#char-chronicle`).',
+      'Saubere Todesursachen-Erfassung (`Combat.enemyTurn`, `Game.addRadiation`, Truhenfalle & `UI.showGameOver`): Jeder Permadeath protokolliert Ursache, Stufe, Bosse, Abzeichen und Siegel im Game-Over-Fenster und in der Ruhmeshalle.'
+    ]
+  },
+  {
     version: '14.0.68',
     datum: '2026-12-06',
     title: 'Welle 4: Späte Mod-Upgrades, 4 neue Perks & Endgame-Dungeons (Ebene 4–5)',

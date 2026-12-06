@@ -390,36 +390,45 @@ Object.assign(UI, {
                             <span class="${weather.color} font-bold">${weather.icon} ${weather.label}</span>
                         </div>`);
                     }
+                    const chronSummary = (window.WastelandChronicle && typeof window.WastelandChronicle.getSummary === 'function')
+                        ? window.WastelandChronicle.getSummary(p)
+                        : null;
                     const kills = Number(p.kills || 0);
-                    const bountiesDone = Number((p.bounties && p.bounties.completed) || 0);
-                    const compCount = (window.CompanionSystem && window.CompanionSystem.getUnlocked(p).length) || 0;
-                    const modded = !!(eq.weapon && eq.weapon.mods && Object.values(eq.weapon.mods).some(Boolean));
-                    const campLvl = (p.camp && p.camp.level) || 0;
-                    const bestiaryKeys = p.bestiary ? Object.keys(p.bestiary).filter(k => (p.bestiary[k]?.kills || 0) > 0).length : 0;
-                    const badges = [
-                        { ok: kills >= 15, label: 'KAMMERJÄGER', hint: '15+ Gegner besiegt' },
-                        { ok: bountiesDone >= 5, label: 'KOPFGELDJÄGER', hint: '5+ Kopfgelder' },
-                        { ok: compCount >= 2, label: 'RUDELFÜHRER', hint: '2+ Begleiter' },
-                        { ok: modded, label: 'TÜFTLER', hint: 'Modifizierte Waffe' },
-                        { ok: campLvl >= 2, label: 'PIONIER', hint: 'Lager Stufe 2+' },
-                        { ok: bestiaryKeys >= 6, label: 'FORSCHER', hint: '6+ Monsterarten' }
-                    ];
+                    const badges = chronSummary ? chronSummary.badges : [];
+                    const badgesUnlocked = chronSummary ? chronSummary.badgesUnlocked : badges.filter(b => b.ok).length;
+                    const seal = chronSummary ? chronSummary.seal : { label: '☢️ ÖDLAND', cls: 'border-green-700 text-[#39ff14]' };
                     blocks.push(`<div id="char-milestones" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs">
-                        <div class="text-yellow-400 font-bold tracking-widest uppercase mb-1.5">★ ÖDLAND-ABZEICHEN (${badges.filter(b => b.ok).length}/${badges.length})</div>
+                        <div class="flex flex-wrap justify-between items-center gap-2 mb-1.5">
+                            <span class="text-yellow-400 font-bold tracking-widest uppercase">★ ÖDLAND-ABZEICHEN (${badgesUnlocked}/${badges.length})</span>
+                            <span id="char-hardcore-seal" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${seal.cls}">${seal.label}</span>
+                        </div>
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                             ${badges.map(b => `<div title="${b.hint}" class="px-2 py-1 border ${b.ok ? 'border-[#39ff14] text-[#39ff14] bg-green-950/40 font-bold' : 'border-green-900/40 text-green-800 opacity-55'} truncate text-[11px]">${b.ok ? '✔' : '○'} ${b.label}</div>`).join('')}
                         </div>
                     </div>`);
-                    const exploredCount = p.explored ? Object.keys(p.explored).length : 0;
-                    const vatsCrits = Number((p.statsLog && p.statsLog.vatsCrits) || 0);
-                    const scrapped = Number((p.statsLog && p.statsLog.scrapped) || 0);
-                    blocks.push(`<div id="char-survival-stats" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs">
-                        <div class="text-green-400 font-bold tracking-widest uppercase mb-1">📊 ÖDLAND-STATISTIK</div>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
+                    const exploredCount = chronSummary ? chronSummary.exploredCount : (p.explored ? Object.keys(p.explored).length : 0);
+                    const vatsCrits = chronSummary ? chronSummary.vatsCrits : Number((p.statsLog && p.statsLog.vatsCrits) || 0);
+                    const scrapped = chronSummary ? chronSummary.scrapped : Number((p.statsLog && p.statsLog.scrapped) || 0);
+                    const bossesKilled = chronSummary ? chronSummary.bossesKilled : Number((p.statsLog && p.statsLog.bossesKilled) || 0);
+                    const dungeonsCleared = chronSummary ? chronSummary.dungeonsCleared : Number((p.statsLog && p.statsLog.dungeonsCleared) || 0);
+                    const chronicleList = chronSummary ? chronSummary.chronicle : [];
+                    blocks.push(`<div id="char-survival-stats" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs space-y-2">
+                        <div class="flex justify-between items-center gap-2">
+                            <span class="text-green-400 font-bold tracking-widest uppercase">📊 ÖDLAND-CHRONIK &amp; STATISTIK</span>
+                            <button type="button" onclick="UI.showHighscoreBoard()" class="px-2 py-0.5 border border-yellow-600/80 text-yellow-300 hover:bg-yellow-950/40 text-[10px] font-mono">🏆 VAULT LEGENDS</button>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] font-mono">
                             <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">SEKTOREN:</span><span class="text-[#39ff14] font-bold">${exploredCount}/100</span></div>
                             <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">GEGNER:</span><span class="text-[#39ff14] font-bold">${kills}</span></div>
+                            <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">BOSSE:</span><span class="text-red-400 font-bold">${bossesKilled}</span></div>
+                            <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">DUNGEONS:</span><span class="text-amber-300 font-bold">${dungeonsCleared}</span></div>
                             <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">KRITS:</span><span class="text-yellow-300 font-bold">${vatsCrits}</span></div>
                             <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">ZERLEGT:</span><span class="text-cyan-300 font-bold">${scrapped}</span></div>
+                        </div>
+                        <div id="char-chronicle" class="pt-1 border-t border-green-900/40 text-[11px] font-mono space-y-0.5">
+                            ${chronicleList.length > 0
+                                ? chronicleList.slice(0, 5).map(ev => `<div class="text-green-300/90 truncate">${ev.icon || '📜'} <span class="text-green-600">[Lvl ${ev.lvl || 1}]</span> ${(ev.text || '').replace(/[<>&]/g, '')}</div>`).join('')
+                                : '<div class="text-green-700 italic">Noch keine besonderen Chronik-Meilensteine erfasst.</div>'}
                         </div>
                     </div>`);
                     return blocks.join('');

@@ -19953,11 +19953,17 @@
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (!this.active || !this.myId || !gameState || !this.auth.currentUser) return;
       const safeName = (gameState.playerName || "Unknown").replace(/[.#$\[\]]/g, "_");
+      const chron = typeof window !== "undefined" && window.WastelandChronicle ? window.WastelandChronicle.getSummary(gameState) : null;
       const entry = {
         name: gameState.playerName || "Unknown",
         lvl: gameState.lvl,
         kills: gameState.kills || 0,
         xp: gameState.xp + gameState.lvl * 1e3,
+        bossesKilled: chron ? chron.bossesKilled : Number(gameState.statsLog && gameState.statsLog.bossesKilled || 0),
+        dungeonsCleared: chron ? chron.dungeonsCleared : Number(gameState.statsLog && gameState.statsLog.dungeonsCleared || 0),
+        badgesCount: chron ? chron.badgesUnlocked : 0,
+        badgesTotal: chron ? chron.badgesTotal : 12,
+        seal: chron ? chron.seal.label : "☢️ ÖDLAND",
         status: "alive",
         owner: this.myId,
         timestamp: Date.now()
@@ -19969,15 +19975,24 @@
     registerDeath: function(gameState) {
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (!this.active || !gameState || !this.auth.currentUser) return;
+      if (gameState._deathRegistered) return;
+      gameState._deathRegistered = true;
       const safeName = (gameState.playerName || "Unknown").replace(/[.#$\[\]]/g, "_");
       const ts = Date.now();
       const deadSafeName = safeName + "_RIP_" + ts;
+      const chron = typeof window !== "undefined" && window.WastelandChronicle ? window.WastelandChronicle.getSummary(gameState) : null;
       const entry = {
         name: gameState.playerName || "Unknown",
         // Der Anzeigename bleibt sauber!
         lvl: gameState.lvl,
         kills: gameState.kills || 0,
         xp: gameState.xp + gameState.lvl * 1e3,
+        bossesKilled: chron ? chron.bossesKilled : Number(gameState.statsLog && gameState.statsLog.bossesKilled || 0),
+        dungeonsCleared: chron ? chron.dungeonsCleared : Number(gameState.statsLog && gameState.statsLog.dungeonsCleared || 0),
+        badgesCount: chron ? chron.badgesUnlocked : 0,
+        badgesTotal: chron ? chron.badgesTotal : 12,
+        seal: chron ? chron.seal.label : "☢️ ÖDLAND",
+        deathCause: String(gameState.deathCause || "Ödland-Tod").slice(0, 80),
         status: "dead",
         owner: this.myId,
         deathTime: ts
@@ -28219,6 +28234,9 @@
         this.state.hp = this.state.maxHp;
         if (typeof window !== "undefined" && window.PipAudio) window.PipAudio.play("levelup");
         UI.log(`LEVEL UP! Du bist jetzt Level ${this.state.lvl}`, "text-yellow-400 font-bold animate-pulse");
+        if (window.WastelandChronicle && (this.state.lvl === 2 || this.state.lvl % 5 === 0)) {
+          window.WastelandChronicle.record(this.state, "⬆️", `Stufe ${this.state.lvl} erreicht`);
+        }
         this.checkNewQuests();
         this.saveGame(true);
       } else {
@@ -29237,6 +29255,14 @@
       this.state.caps += capsReward;
       this.addToInventory("legendary_part", isFinal && tier >= 3 ? 2 : 1);
       if (Math.random() < 0.5) this.addToInventory("stimpack", 1);
+      if (isFinal) {
+        if (!this.state.statsLog) this.state.statsLog = {};
+        this.state.statsLog.dungeonsCleared = (Number(this.state.statsLog.dungeonsCleared) || 0) + 1;
+        if (window.WastelandChronicle) {
+          const dN = { market: "Supermarkt", cave: "Höhle", military: "Militärbunker", raider: "Raider-Lager", tower: "Funkturm" }[this.state.dungeonType] || "Dungeon";
+          window.WastelandChronicle.record(this.state, "🏰", `Dungeon gecleared: ${dN}${tier > 1 ? ` (Stufe ${tier === 3 ? "III" : "II"})` : ""}`);
+        }
+      }
       if (isFinal && tier >= 2) {
         const endgameMods = ["mod_suppressor", "mod_cryo_coil", "armor_mod_ceramic", "armor_mod_exo_pack"].filter((id7) => this.items && this.items[id7]);
         if (endgameMods.length) {
@@ -29565,7 +29591,11 @@
           if (typeof UI !== "undefined" && UI.showInfoDialog) {
             UI.showInfoDialog("💥 BOOOM! 💥", `Du hast den Zünder ausgelöst! Die Kiste ist explodiert und der Loot vernichtet.<br><br>Du verlierst <span class="text-red-500 font-bold">${dmg} TP</span>.`);
           }
-          if (this.state.hp <= 0 && typeof UI !== "undefined" && UI.showGameOver) UI.showGameOver();
+          if (this.state.hp <= 0) {
+            this.state.deathCause = "Fallen-Explosion an Truhe";
+            if (window.WastelandChronicle) window.WastelandChronicle.record(this.state, "💀", this.state.deathCause);
+            if (typeof UI !== "undefined" && UI.showGameOver) UI.showGameOver(this.state.deathCause);
+          }
         } else if (istTerminal) {
           if (typeof UI !== "undefined" && UI.showInfoDialog) {
             UI.showInfoDialog("ZUGRIFF VERWEIGERT", "Das Terminal hat sich gesperrt. Die Truhe bleibt zu.");
@@ -32970,6 +33000,13 @@
       }
       if (typeof Game.recalcStats === "function") Game.recalcStats();
       if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("legendary_forge", "any", 1);
+      if (Game.state) {
+        if (!Game.state.statsLog) Game.state.statsLog = {};
+        Game.state.statsLog.forgedCount = (Number(Game.state.statsLog.forgedCount) || 0) + 1;
+        if (window.WastelandChronicle) {
+          window.WastelandChronicle.record(Game.state, "★", `Waffe veredelt: ${weapon.props.name || weapon.name}`);
+        }
+      }
       if (typeof UI !== "undefined") {
         if (UI.log) UI.log(`🌟 LEGENDÄRE VEREDELUNG: ${weapon.props.name || weapon.name} (${affix.label}: ${affix.desc})!`, "text-yellow-300 font-bold");
         if (UI.update) UI.update();
@@ -33030,6 +33067,13 @@
       }
       if (typeof Game.recalcStats === "function") Game.recalcStats();
       if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("legendary_forge", "any", 1);
+      if (Game.state) {
+        if (!Game.state.statsLog) Game.state.statsLog = {};
+        Game.state.statsLog.forgedCount = (Number(Game.state.statsLog.forgedCount) || 0) + 1;
+        if (window.WastelandChronicle) {
+          window.WastelandChronicle.record(Game.state, "★", `Rüstung veredelt: ${armor.props.name || armor.name}`);
+        }
+      }
       if (typeof UI !== "undefined") {
         if (UI.log) UI.log(`🌟 LEGENDÄRE VEREDELUNG: ${armor.props.name || armor.name} (${affix.label}: ${affix.desc})!`, "text-yellow-300 font-bold");
         if (UI.update) UI.update();
@@ -33919,6 +33963,107 @@
       return `${wName} · ${bName}`;
     }
   };
+  window.WastelandChronicle = {
+    MAX_ENTRIES: 24,
+    ensureStatsLog: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return null;
+      if (!s.statsLog || typeof s.statsLog !== "object") s.statsLog = {};
+      if (!Array.isArray(s.statsLog.chronicle)) s.statsLog.chronicle = [];
+      return s.statsLog;
+    },
+    record: function(state, icon, text) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      const log2 = this.ensureStatsLog(s);
+      if (!log2 || !text) return null;
+      const cleanText = String(text).trim().slice(0, 96);
+      if (!cleanText) return null;
+      const entry = {
+        ts: Date.now(),
+        lvl: Number(s.lvl || 1),
+        icon: String(icon || "📜"),
+        text: cleanText
+      };
+      const latest = log2.chronicle[0];
+      if (latest && latest.text === entry.text && latest.lvl === entry.lvl) return latest;
+      log2.chronicle.unshift(entry);
+      if (log2.chronicle.length > this.MAX_ENTRIES) {
+        log2.chronicle.length = this.MAX_ENTRIES;
+      }
+      return entry;
+    },
+    getBadges: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return [];
+      const eq3 = s.equip || {};
+      const stats = s.statsLog || {};
+      const kills = Number(s.kills || 0);
+      const bountiesDone = Number(s.bounties && s.bounties.completed || 0);
+      const compCount = window.CompanionSystem && typeof window.CompanionSystem.getUnlocked === "function" ? window.CompanionSystem.getUnlocked(s).length : s.companions && Array.isArray(s.companions.unlocked) ? s.companions.unlocked.length : 0;
+      const modded = !!(eq3.weapon && eq3.weapon.mods && Object.values(eq3.weapon.mods).some(Boolean));
+      const campLvl = s.camp && s.camp.level || 0;
+      const bestiaryKeys = s.bestiary ? Object.keys(s.bestiary).filter((k) => (s.bestiary[k]?.kills || 0) > 0).length : 0;
+      const bossesKilled = Number(stats.bossesKilled || 0);
+      const apexKilled = Number(stats.apexKilled || 0) + (s.apexDefeated && Array.isArray(s.apexDefeated) ? s.apexDefeated.length : 0);
+      const forged = Number(stats.forgedCount || 0) > 0 || Boolean(eq3.weapon && (eq3.weapon.isLegendary || eq3.weapon.props && eq3.weapon.props.legendaryAffix)) || Boolean(eq3.body && (eq3.body.isLegendary || eq3.body.props && eq3.body.props.legendaryAffix));
+      const dungeonsCleared = Number(stats.dungeonsCleared || 0);
+      const exploredCount = s.explored ? Object.keys(s.explored).length : 0;
+      const completed = Array.isArray(s.completedQuests) ? s.completedQuests : [];
+      const legendDone = Number(s.lvl || 1) >= 10 && kills >= 25 || completed.includes("q_wasteland_legend");
+      return [
+        { id: "slayer", ok: kills >= 15, label: "KAMMERJÄGER", hint: "15+ Gegner besiegt" },
+        { id: "bounty", ok: bountiesDone >= 5, label: "KOPFGELDJÄGER", hint: "5+ Kopfgelder" },
+        { id: "pack", ok: compCount >= 2, label: "RUDELFÜHRER", hint: "2+ Begleiter" },
+        { id: "tinker", ok: modded, label: "TÜFTLER", hint: "Modifizierte Waffe" },
+        { id: "pioneer", ok: campLvl >= 2, label: "PIONIER", hint: "Lager Stufe 2+" },
+        { id: "scholar", ok: bestiaryKeys >= 6, label: "FORSCHER", hint: "6+ Monsterarten" },
+        { id: "boss_hunter", ok: bossesKilled >= 3, label: "BOSSJÄGER", hint: "3+ Bosse besiegt" },
+        { id: "apex_slayer", ok: apexKilled >= 1, label: "APEX-BEZWINGER", hint: "1+ Apex-Weltboss" },
+        { id: "master_smith", ok: forged, label: "MEISTERSCHMIED", hint: "Legendäre Veredelung ★" },
+        { id: "vault_cracker", ok: dungeonsCleared >= 3, label: "TRESOR-KNACKER", hint: "3+ Dungeons gecleared" },
+        { id: "globetrotter", ok: exploredCount >= 25, label: "WELTUMSEGLER", hint: "25+ Sektoren erkundet" },
+        { id: "wasteland_legend", ok: legendDone, label: "ÖDLAND-LEGENDE", hint: "Lvl 10+ & 25 Kills / Endgame" }
+      ];
+    },
+    getHardcoreSeal: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return { id: "SURVIVOR", label: "☢️ ÖDLAND", cls: "border-green-700 text-[#39ff14]" };
+      const lvl = Number(s.lvl || 1);
+      const kills = Number(s.kills || 0);
+      const stats = s.statsLog || {};
+      const bosses = Number(stats.bossesKilled || 0);
+      const apex = Number(stats.apexKilled || 0);
+      const done = Array.isArray(s.completedQuests) ? s.completedQuests : [];
+      if (lvl >= 10 && (bosses >= 3 || apex >= 1 || done.includes("q_wasteland_legend"))) {
+        return { id: "LEGEND", label: "🏆 LEGENDE", cls: "border-yellow-400 text-yellow-300 bg-yellow-950/40" };
+      }
+      if (lvl >= 5 && kills >= 15) {
+        return { id: "VETERAN", label: "🛡️ VETERAN", cls: "border-cyan-400 text-cyan-300 bg-cyan-950/30" };
+      }
+      return { id: "SURVIVOR", label: "☢️ ÖDLAND", cls: "border-green-700 text-[#39ff14] bg-green-950/25" };
+    },
+    getSummary: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      const log2 = s && s.statsLog ? s.statsLog : {};
+      const badges = this.getBadges(s);
+      const seal = this.getHardcoreSeal(s);
+      return {
+        badges,
+        badgesUnlocked: badges.filter((b) => b.ok).length,
+        badgesTotal: badges.length,
+        seal,
+        kills: Number(s && s.kills || 0),
+        bossesKilled: Number(log2.bossesKilled || 0),
+        apexKilled: Number(log2.apexKilled || 0),
+        dungeonsCleared: Number(log2.dungeonsCleared || 0),
+        exploredCount: s && s.explored ? Object.keys(s.explored).length : 0,
+        vatsCrits: Number(log2.vatsCrits || 0),
+        scrapped: Number(log2.scrapped || 0),
+        chronicle: Array.isArray(log2.chronicle) ? log2.chronicle : [],
+        deathCause: s && s.deathCause ? String(s.deathCause) : ""
+      };
+    }
+  };
 
   // src/game/game_world_logic.js
   window.GameCampRules = {
@@ -34607,7 +34752,9 @@
       if (this.state.hp <= 0 && finalAmount > 0) {
         this.state.hp = 0;
         this.state.isGameOver = true;
-        if (UI && UI.showGameOver) UI.showGameOver();
+        this.state.deathCause = "Tödliche Verstrahlung (RAD)";
+        if (window.WastelandChronicle) window.WastelandChronicle.record(this.state, "☢️", this.state.deathCause);
+        if (UI && UI.showGameOver) UI.showGameOver(this.state.deathCause);
       }
       UI.update();
     },
@@ -37201,6 +37348,10 @@
           Game.state.hp = 0;
           Game.state.isGameOver = true;
           console.log("☠️ PERMADEATH: Player died. Initiating deletion...");
+          Game.state.deathCause = `Erschlagen von ${this.enemy && this.enemy.name || "Ödland-Gegner"}`;
+          if (window.WastelandChronicle) {
+            window.WastelandChronicle.record(Game.state, "💀", Game.state.deathCause);
+          }
           const slotToDelete = Game.state.saveSlot;
           if (typeof Network !== "undefined" && Network.active) {
             Network.registerDeath(Game.state);
@@ -37334,7 +37485,13 @@
           if (this.enemy && this.enemy.isBoss) window.BountyBoard.onDailyProgress("boss_kill", 1);
         }
         if (this.enemy && this.enemy.isBoss && Game.state) {
+          if (!Game.state.statsLog) Game.state.statsLog = {};
+          Game.state.statsLog.bossesKilled = (Number(Game.state.statsLog.bossesKilled) || 0) + 1;
           if (this.enemy.isApexBoss) {
+            Game.state.statsLog.apexKilled = (Number(Game.state.statsLog.apexKilled) || 0) + 1;
+            if (window.WastelandChronicle) {
+              window.WastelandChronicle.record(Game.state, "👑", `Apex-Weltboss besiegt: ${enemyName}`);
+            }
             if (typeof Game.updateQuestProgress === "function") {
               Game.updateQuestProgress("apex_kill", this.enemy.apexId || "any", 1);
             }
@@ -37342,6 +37499,9 @@
               window.WastelandApex.onBossDefeated(this.enemy);
             }
           } else if (this.enemy.isGhostBoss) {
+            if (window.WastelandChronicle) {
+              window.WastelandChronicle.record(Game.state, "☢️", `Geisterstadt-Boss besiegt: ${enemyName}`);
+            }
             Game.state._ghostBossLvl = Game.state.lvl;
             if (typeof Game.safeGiveItem === "function") {
               Game.safeGiveItem("nuclear_mat", 2);
@@ -37358,7 +37518,10 @@
             }
           } else {
             Game.state.dungeonBossDefeated = true;
-            this.log("☠️ BOSS BESIEGT! Die Tresor-Truhe (X) auf Ebene 3 ist jetzt frei!", "text-yellow-300 font-bold");
+            if (window.WastelandChronicle) {
+              window.WastelandChronicle.record(Game.state, "☠️", `Endboss besiegt: ${enemyName}`);
+            }
+            this.log("☠️ BOSS BESIEGT! Die End-Tresor-Truhe (X) ist jetzt frei!", "text-yellow-300 font-bold");
             if (typeof Game.updateQuestProgress === "function") {
               Game.updateQuestProgress("dungeon_boss", "any", 1);
               if (this.enemy.bossDungeonType) {
@@ -43183,36 +43346,41 @@
                             <span class="${weather.color} font-bold">${weather.icon} ${weather.label}</span>
                         </div>`);
         }
+        const chronSummary = window.WastelandChronicle && typeof window.WastelandChronicle.getSummary === "function" ? window.WastelandChronicle.getSummary(p) : null;
         const kills = Number(p.kills || 0);
-        const bountiesDone = Number(p.bounties && p.bounties.completed || 0);
-        const compCount = window.CompanionSystem && window.CompanionSystem.getUnlocked(p).length || 0;
-        const modded = !!(eq3.weapon && eq3.weapon.mods && Object.values(eq3.weapon.mods).some(Boolean));
-        const campLvl = p.camp && p.camp.level || 0;
-        const bestiaryKeys = p.bestiary ? Object.keys(p.bestiary).filter((k) => (p.bestiary[k]?.kills || 0) > 0).length : 0;
-        const badges = [
-          { ok: kills >= 15, label: "KAMMERJÄGER", hint: "15+ Gegner besiegt" },
-          { ok: bountiesDone >= 5, label: "KOPFGELDJÄGER", hint: "5+ Kopfgelder" },
-          { ok: compCount >= 2, label: "RUDELFÜHRER", hint: "2+ Begleiter" },
-          { ok: modded, label: "TÜFTLER", hint: "Modifizierte Waffe" },
-          { ok: campLvl >= 2, label: "PIONIER", hint: "Lager Stufe 2+" },
-          { ok: bestiaryKeys >= 6, label: "FORSCHER", hint: "6+ Monsterarten" }
-        ];
+        const badges = chronSummary ? chronSummary.badges : [];
+        const badgesUnlocked = chronSummary ? chronSummary.badgesUnlocked : badges.filter((b) => b.ok).length;
+        const seal = chronSummary ? chronSummary.seal : { label: "☢️ ÖDLAND", cls: "border-green-700 text-[#39ff14]" };
         blocks.push(`<div id="char-milestones" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs">
-                        <div class="text-yellow-400 font-bold tracking-widest uppercase mb-1.5">★ ÖDLAND-ABZEICHEN (${badges.filter((b) => b.ok).length}/${badges.length})</div>
+                        <div class="flex flex-wrap justify-between items-center gap-2 mb-1.5">
+                            <span class="text-yellow-400 font-bold tracking-widest uppercase">★ ÖDLAND-ABZEICHEN (${badgesUnlocked}/${badges.length})</span>
+                            <span id="char-hardcore-seal" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${seal.cls}">${seal.label}</span>
+                        </div>
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                             ${badges.map((b) => `<div title="${b.hint}" class="px-2 py-1 border ${b.ok ? "border-[#39ff14] text-[#39ff14] bg-green-950/40 font-bold" : "border-green-900/40 text-green-800 opacity-55"} truncate text-[11px]">${b.ok ? "✔" : "○"} ${b.label}</div>`).join("")}
                         </div>
                     </div>`);
-        const exploredCount = p.explored ? Object.keys(p.explored).length : 0;
-        const vatsCrits = Number(p.statsLog && p.statsLog.vatsCrits || 0);
-        const scrapped = Number(p.statsLog && p.statsLog.scrapped || 0);
-        blocks.push(`<div id="char-survival-stats" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs">
-                        <div class="text-green-400 font-bold tracking-widest uppercase mb-1">📊 ÖDLAND-STATISTIK</div>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
+        const exploredCount = chronSummary ? chronSummary.exploredCount : p.explored ? Object.keys(p.explored).length : 0;
+        const vatsCrits = chronSummary ? chronSummary.vatsCrits : Number(p.statsLog && p.statsLog.vatsCrits || 0);
+        const scrapped = chronSummary ? chronSummary.scrapped : Number(p.statsLog && p.statsLog.scrapped || 0);
+        const bossesKilled = chronSummary ? chronSummary.bossesKilled : Number(p.statsLog && p.statsLog.bossesKilled || 0);
+        const dungeonsCleared = chronSummary ? chronSummary.dungeonsCleared : Number(p.statsLog && p.statsLog.dungeonsCleared || 0);
+        const chronicleList = chronSummary ? chronSummary.chronicle : [];
+        blocks.push(`<div id="char-survival-stats" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs space-y-2">
+                        <div class="flex justify-between items-center gap-2">
+                            <span class="text-green-400 font-bold tracking-widest uppercase">📊 ÖDLAND-CHRONIK &amp; STATISTIK</span>
+                            <button type="button" onclick="UI.showHighscoreBoard()" class="px-2 py-0.5 border border-yellow-600/80 text-yellow-300 hover:bg-yellow-950/40 text-[10px] font-mono">🏆 VAULT LEGENDS</button>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] font-mono">
                             <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">SEKTOREN:</span><span class="text-[#39ff14] font-bold">${exploredCount}/100</span></div>
                             <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">GEGNER:</span><span class="text-[#39ff14] font-bold">${kills}</span></div>
+                            <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">BOSSE:</span><span class="text-red-400 font-bold">${bossesKilled}</span></div>
+                            <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">DUNGEONS:</span><span class="text-amber-300 font-bold">${dungeonsCleared}</span></div>
                             <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">KRITS:</span><span class="text-yellow-300 font-bold">${vatsCrits}</span></div>
                             <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">ZERLEGT:</span><span class="text-cyan-300 font-bold">${scrapped}</span></div>
+                        </div>
+                        <div id="char-chronicle" class="pt-1 border-t border-green-900/40 text-[11px] font-mono space-y-0.5">
+                            ${chronicleList.length > 0 ? chronicleList.slice(0, 5).map((ev) => `<div class="text-green-300/90 truncate">${ev.icon || "📜"} <span class="text-green-600">[Lvl ${ev.lvl || 1}]</span> ${(ev.text || "").replace(/[<>&]/g, "")}</div>`).join("") : '<div class="text-green-700 italic">Noch keine besonderen Chronik-Meilensteine erfasst.</div>'}
                         </div>
                     </div>`);
         return blocks.join("");
@@ -44771,52 +44939,116 @@
         closeBtn.onclick = function() {
           UI.leaveDialog();
         };
+        const totalLegends = scores.length;
+        const fallenCount = scores.filter((s) => s && s.status === "dead").length;
+        const maxLvl = scores.reduce((mx, s) => Math.max(mx, Number(s && s.lvl || 0)), 0);
+        const totalBosses = scores.reduce((sum, s) => sum + Number(s && s.bossesKilled || 0), 0);
         box.innerHTML = `
                 <div class="pip-header">
-                    <h2 class="pip-title">VAULT LEGENDS</h2>
+                    <h2 class="pip-title">VAULT LEGENDS · RUHMESHALLE</h2>
+                </div>
+                <div id="vault-legends-summary" class="grid grid-cols-4 gap-1.5 text-center text-[11px] font-mono border border-green-900/70 bg-green-950/20 p-1.5 mb-2 shrink-0">
+                    <div><div class="text-green-600 text-[9px]">LEGENDEN</div><div class="text-[#39ff14] font-bold">${totalLegends}</div></div>
+                    <div><div class="text-green-600 text-[9px]">GEFALLEN</div><div class="text-red-400 font-bold">${fallenCount}</div></div>
+                    <div><div class="text-green-600 text-[9px]">MAX LVL</div><div class="text-yellow-300 font-bold">${maxLvl}</div></div>
+                    <div><div class="text-green-600 text-[9px]">BOSSE</div><div class="text-amber-300 font-bold">${totalBosses}</div></div>
+                </div>
+                <div id="vault-legends-filters" class="flex gap-1.5 mb-2 shrink-0 text-[11px] font-mono">
+                    <button type="button" data-legend-filter="all" class="legend-filter-btn flex-1 border border-[#39ff14] bg-green-950/40 text-[#39ff14] font-bold py-1">ALLE (${totalLegends})</button>
+                    <button type="button" data-legend-filter="alive" class="legend-filter-btn flex-1 border border-green-900 text-green-400 py-1">🟢 LEBEND (${totalLegends - fallenCount})</button>
+                    <button type="button" data-legend-filter="dead" class="legend-filter-btn flex-1 border border-green-900 text-red-400 py-1">💀 GEFALLEN (${fallenCount})</button>
                 </div>
                 <div class="flex justify-between mb-2 text-xs text-green-400 uppercase font-bold px-2 shrink-0">
-                    <span class="w-8">#</span>
-                    <span class="w-1/3 cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList(this.dataset.scores, 'name')">NAME</span>
-                    <span class="w-16 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList(this.dataset.scores, 'lvl')">LVL</span>
-                    <span class="w-16 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList(this.dataset.scores, 'kills')">KILLS</span>
-                    <span class="w-24 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList(this.dataset.scores, 'xp')">EXP</span>
+                    <span class="w-7">#</span>
+                    <span class="flex-1 cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('name')">NAME</span>
+                    <span class="w-12 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('lvl')">LVL</span>
+                    <span class="w-14 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('kills')">KILLS</span>
+                    <span class="w-14 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('bosses')">BOSSE</span>
+                    <span class="w-20 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('xp')">EXP</span>
                 </div>
                 <div id="highscore-list" class="flex-1 overflow-y-auto pr-2 custom-scrollbar min-h-0 border-b border-green-900/50 mb-2"></div>
             `;
         box.appendChild(closeBtn);
         const listContainer = box.querySelector("#highscore-list");
         if (listContainer) listContainer.dataset.rawScores = JSON.stringify(scores);
+        let activeSort = "lvl";
+        let activeFilter = "all";
         this.renderHighscoreList = (sortBy) => {
+          if (sortBy) activeSort = sortBy;
           const container = document.getElementById("highscore-list");
           if (!container) return;
-          let data = JSON.parse(container.dataset.rawScores);
-          if (sortBy === "name") data.sort((a, b) => a.name.localeCompare(b.name));
-          else if (sortBy === "lvl") data.sort((a, b) => b.lvl - a.lvl || b.xp - a.xp);
-          else if (sortBy === "kills") data.sort((a, b) => b.kills - a.kills || b.lvl - a.lvl);
-          else if (sortBy === "xp") data.sort((a, b) => b.xp - a.xp);
+          let data = JSON.parse(container.dataset.rawScores || "[]");
+          if (activeFilter === "alive") data = data.filter((e) => e && e.status !== "dead");
+          else if (activeFilter === "dead") data = data.filter((e) => e && e.status === "dead");
+          if (activeSort === "name") data.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+          else if (activeSort === "lvl") data.sort((a, b) => (b.lvl || 0) - (a.lvl || 0) || (b.xp || 0) - (a.xp || 0));
+          else if (activeSort === "kills") data.sort((a, b) => (b.kills || 0) - (a.kills || 0) || (b.lvl || 0) - (a.lvl || 0));
+          else if (activeSort === "bosses") data.sort((a, b) => (b.bossesKilled || 0) - (a.bossesKilled || 0) || (b.lvl || 0) - (a.lvl || 0));
+          else if (activeSort === "xp") data.sort((a, b) => (b.xp || 0) - (a.xp || 0));
           container.innerHTML = "";
+          if (data.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "text-green-700 text-sm font-mono py-4 text-center";
+            empty.textContent = "Keine Einträge für diesen Filter.";
+            container.appendChild(empty);
+            return;
+          }
           data.forEach((entry, idx) => {
             const isDead = entry.status === "dead";
-            const isTop3 = idx < 3;
-            let rowClass = "flex justify-between items-center py-2 border-b border-green-900/30 text-lg ";
+            const isTop3 = idx < 3 && activeFilter === "all";
+            let rowClass = "py-2 border-b border-green-900/30 ";
             if (isTop3) rowClass += "text-yellow-400 font-bold bg-yellow-900/10 ";
-            else if (isDead) rowClass += "text-gray-500 italic ";
+            else if (isDead) rowClass += "text-gray-400 italic ";
             else rowClass += "text-green-400 ";
-            const icon = isDead ? "❌" : isTop3 ? "🏆" : "";
-            const nameDisplay = `${icon} ${entry.name}`;
+            const icon = isDead ? "💀" : isTop3 ? "🏆" : "🟢";
             const row = document.createElement("div");
             row.className = rowClass;
-            row.innerHTML = `
-                        <span class="w-8 opacity-50">${idx + 1}</span>
-                        <span class="w-1/3 truncate">${nameDisplay}</span>
-                        <span class="w-16 text-right">${entry.lvl}</span>
-                        <span class="w-16 text-right">${entry.kills}</span>
-                        <span class="w-24 text-right font-mono text-sm opacity-80">${entry.xp}</span>
-                    `;
+            const topLine = document.createElement("div");
+            topLine.className = "flex justify-between items-center text-base px-1";
+            const rankSpan = document.createElement("span");
+            rankSpan.className = "w-7 opacity-50";
+            rankSpan.textContent = String(idx + 1);
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "flex-1 truncate pr-2";
+            nameSpan.textContent = `${icon} ${entry.name || "Unknown"}`;
+            const lvlSpan = document.createElement("span");
+            lvlSpan.className = "w-12 text-right";
+            lvlSpan.textContent = String(entry.lvl || 1);
+            const killsSpan = document.createElement("span");
+            killsSpan.className = "w-14 text-right";
+            killsSpan.textContent = String(entry.kills || 0);
+            const bossesSpan = document.createElement("span");
+            bossesSpan.className = "w-14 text-right text-red-300";
+            bossesSpan.textContent = String(entry.bossesKilled || 0);
+            const xpSpan = document.createElement("span");
+            xpSpan.className = "w-20 text-right font-mono text-sm opacity-80";
+            xpSpan.textContent = String(entry.xp || 0);
+            topLine.append(rankSpan, nameSpan, lvlSpan, killsSpan, bossesSpan, xpSpan);
+            row.appendChild(topLine);
+            const metaBits = [];
+            if (entry.seal) metaBits.push(String(entry.seal));
+            if (Number.isFinite(entry.badgesCount)) metaBits.push(`Abzeichen ${entry.badgesCount}/${entry.badgesTotal || 12}`);
+            if (Number(entry.dungeonsCleared) > 0) metaBits.push(`Dungeons ${entry.dungeonsCleared}`);
+            if (isDead && entry.deathCause) metaBits.push(`Ursache: ${entry.deathCause}`);
+            if (metaBits.length > 0) {
+              const subLine = document.createElement("div");
+              subLine.className = `text-[10px] font-mono pl-8 pr-2 truncate ${isDead ? "text-red-400/85" : "text-green-500/80"}`;
+              subLine.textContent = metaBits.join(" · ");
+              row.appendChild(subLine);
+            }
             container.appendChild(row);
           });
         };
+        box.querySelectorAll(".legend-filter-btn").forEach((btn) => {
+          btn.onclick = () => {
+            activeFilter = btn.dataset.legendFilter || "all";
+            box.querySelectorAll(".legend-filter-btn").forEach((b) => {
+              const active = (b.dataset.legendFilter || "all") === activeFilter;
+              b.className = active ? "legend-filter-btn flex-1 border border-[#39ff14] bg-green-950/40 text-[#39ff14] font-bold py-1" : "legend-filter-btn flex-1 border border-green-900 text-green-400 py-1";
+            });
+            this.renderHighscoreList();
+          };
+        });
         overlay.innerHTML = "";
         overlay.appendChild(box);
         this.renderHighscoreList("lvl");
@@ -45346,10 +45578,36 @@
         `;
       overlay.appendChild(box);
     },
-    showGameOver: function() {
+    showGameOver: function(cause) {
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
-      if (this.els.gameOver) this.els.gameOver.classList.remove("hidden");
-      if (typeof Network !== "undefined" && Game.state) Network.registerDeath(Game.state);
+      const goEl = this.els.gameOver || document.getElementById("game-over-screen");
+      if (goEl) {
+        goEl.classList.remove("hidden");
+        const box = goEl.querySelector(".login-box");
+        if (box && Game && Game.state) {
+          if (cause && !Game.state.deathCause) Game.state.deathCause = String(cause);
+          const finalCause = Game.state.deathCause || "Ödland-Tod";
+          const chron = window.WastelandChronicle && typeof window.WastelandChronicle.getSummary === "function" ? window.WastelandChronicle.getSummary(Game.state) : null;
+          let chronBox = box.querySelector("#game-over-chronicle");
+          if (!chronBox) {
+            chronBox = document.createElement("div");
+            chronBox.id = "game-over-chronicle";
+            chronBox.className = "border border-red-800/80 bg-red-950/30 p-3 mb-5 text-left text-xs font-mono text-red-200 space-y-1 w-full";
+            const btnRestart = box.querySelector("#btn-restart");
+            if (btnRestart) box.insertBefore(chronBox, btnRestart);
+            else box.appendChild(chronBox);
+          }
+          chronBox.innerHTML = "";
+          const cLine = document.createElement("div");
+          cLine.className = "text-red-300 font-bold";
+          cLine.textContent = `💀 TODESURSACHE: ${finalCause}`;
+          const sLine = document.createElement("div");
+          sLine.className = "text-yellow-300";
+          sLine.textContent = chron ? `Stufe ${Game.state.lvl || 1} · ${chron.kills} Kills · ${chron.bossesKilled} Bosse · ${chron.badgesUnlocked}/${chron.badgesTotal} Abzeichen · ${chron.seal.label}` : `Stufe ${Game.state.lvl || 1} · ${Game.state.kills || 0} Kills`;
+          chronBox.append(cLine, sLine);
+        }
+      }
+      if (typeof Network !== "undefined" && Game && Game.state) Network.registerDeath(Game.state);
       this.toggleControls(false);
       if (Game && Game.state) {
         Game.state.hp = 0;
@@ -46250,6 +46508,16 @@
     "Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.69",
+      datum: "2026-12-06",
+      title: "Welle 5: Ruhmeshalle (Vault Legends) & Ödland-Chronik",
+      punkte: [
+        "Erweiterte *Vault Legends* (`UI.showHighscoreBoard` & `src/network.js`): Zusammenfassung oben (Legenden, Gefallene, Max-Level, erlegte Bosse), Filter-Tabs (`ALLE`, `🟢 LEBEND`, `💀 GEFALLEN`), neue Sortierspalte `BOSSE` sowie Anzeige von Hardcore-Siegel, Abzeichen (`X/12`), Dungeons und Todesursache bei gefallenen Charakteren.",
+        "Ödland-Chronik & Hardcore-Siegel (`WastelandChronicle` im Status-Tab & Game-Over): Ausgebaut von 6 auf **12 Langzeit-Abzeichen** (*Kammerjäger* bis *Ödland-Legende*), gestuftes Hardcore-Siegel (`☢️ ÖDLAND` / `🛡️ VETERAN` / `🏆 LEGENDE`), erweiterte 6-Werte-Statistik (inkl. Bosse & Dungeons) und Live-Meilenstein-Chronik (`#char-chronicle`).",
+        "Saubere Todesursachen-Erfassung (`Combat.enemyTurn`, `Game.addRadiation`, Truhenfalle & `UI.showGameOver`): Jeder Permadeath protokolliert Ursache, Stufe, Bosse, Abzeichen und Siegel im Game-Over-Fenster und in der Ruhmeshalle."
+      ]
+    },
     {
       version: "14.0.68",
       datum: "2026-12-06",

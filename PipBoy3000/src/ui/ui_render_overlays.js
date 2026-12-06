@@ -550,17 +550,34 @@ Object.assign(UI, {
             closeBtn.className = "action-button w-full mt-3 shrink-0";
             closeBtn.textContent = "SCHLIESSEN (ESC)";
             closeBtn.onclick = function() { UI.leaveDialog(); }; 
+
+            const totalLegends = scores.length;
+            const fallenCount = scores.filter(s => s && s.status === 'dead').length;
+            const maxLvl = scores.reduce((mx, s) => Math.max(mx, Number((s && s.lvl) || 0)), 0);
+            const totalBosses = scores.reduce((sum, s) => sum + Number((s && s.bossesKilled) || 0), 0);
             
             box.innerHTML = `
                 <div class="pip-header">
-                    <h2 class="pip-title">VAULT LEGENDS</h2>
+                    <h2 class="pip-title">VAULT LEGENDS · RUHMESHALLE</h2>
+                </div>
+                <div id="vault-legends-summary" class="grid grid-cols-4 gap-1.5 text-center text-[11px] font-mono border border-green-900/70 bg-green-950/20 p-1.5 mb-2 shrink-0">
+                    <div><div class="text-green-600 text-[9px]">LEGENDEN</div><div class="text-[#39ff14] font-bold">${totalLegends}</div></div>
+                    <div><div class="text-green-600 text-[9px]">GEFALLEN</div><div class="text-red-400 font-bold">${fallenCount}</div></div>
+                    <div><div class="text-green-600 text-[9px]">MAX LVL</div><div class="text-yellow-300 font-bold">${maxLvl}</div></div>
+                    <div><div class="text-green-600 text-[9px]">BOSSE</div><div class="text-amber-300 font-bold">${totalBosses}</div></div>
+                </div>
+                <div id="vault-legends-filters" class="flex gap-1.5 mb-2 shrink-0 text-[11px] font-mono">
+                    <button type="button" data-legend-filter="all" class="legend-filter-btn flex-1 border border-[#39ff14] bg-green-950/40 text-[#39ff14] font-bold py-1">ALLE (${totalLegends})</button>
+                    <button type="button" data-legend-filter="alive" class="legend-filter-btn flex-1 border border-green-900 text-green-400 py-1">🟢 LEBEND (${totalLegends - fallenCount})</button>
+                    <button type="button" data-legend-filter="dead" class="legend-filter-btn flex-1 border border-green-900 text-red-400 py-1">💀 GEFALLEN (${fallenCount})</button>
                 </div>
                 <div class="flex justify-between mb-2 text-xs text-green-400 uppercase font-bold px-2 shrink-0">
-                    <span class="w-8">#</span>
-                    <span class="w-1/3 cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList(this.dataset.scores, 'name')">NAME</span>
-                    <span class="w-16 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList(this.dataset.scores, 'lvl')">LVL</span>
-                    <span class="w-16 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList(this.dataset.scores, 'kills')">KILLS</span>
-                    <span class="w-24 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList(this.dataset.scores, 'xp')">EXP</span>
+                    <span class="w-7">#</span>
+                    <span class="flex-1 cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('name')">NAME</span>
+                    <span class="w-12 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('lvl')">LVL</span>
+                    <span class="w-14 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('kills')">KILLS</span>
+                    <span class="w-14 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('bosses')">BOSSE</span>
+                    <span class="w-20 text-right cursor-pointer hover:text-yellow-400" onclick="UI.renderHighscoreList('xp')">EXP</span>
                 </div>
                 <div id="highscore-list" class="flex-1 overflow-y-auto pr-2 custom-scrollbar min-h-0 border-b border-green-900/50 mb-2"></div>
             `;
@@ -568,42 +585,102 @@ Object.assign(UI, {
 
             const listContainer = box.querySelector('#highscore-list');
             if(listContainer) listContainer.dataset.rawScores = JSON.stringify(scores);
+            let activeSort = 'lvl';
+            let activeFilter = 'all';
             
             this.renderHighscoreList = (sortBy) => {
+                if (sortBy) activeSort = sortBy;
                 const container = document.getElementById('highscore-list');
                 if(!container) return;
-                let data = JSON.parse(container.dataset.rawScores);
+                let data = JSON.parse(container.dataset.rawScores || '[]');
+                if (activeFilter === 'alive') data = data.filter(e => e && e.status !== 'dead');
+                else if (activeFilter === 'dead') data = data.filter(e => e && e.status === 'dead');
                 
-                if(sortBy === 'name') data.sort((a,b) => a.name.localeCompare(b.name));
-                else if(sortBy === 'lvl') data.sort((a,b) => b.lvl - a.lvl || b.xp - a.xp);
-                else if(sortBy === 'kills') data.sort((a,b) => b.kills - a.kills || b.lvl - a.lvl);
-                else if(sortBy === 'xp') data.sort((a,b) => b.xp - a.xp);
+                if(activeSort === 'name') data.sort((a,b) => String(a.name || '').localeCompare(String(b.name || '')));
+                else if(activeSort === 'lvl') data.sort((a,b) => (b.lvl || 0) - (a.lvl || 0) || (b.xp || 0) - (a.xp || 0));
+                else if(activeSort === 'kills') data.sort((a,b) => (b.kills || 0) - (a.kills || 0) || (b.lvl || 0) - (a.lvl || 0));
+                else if(activeSort === 'bosses') data.sort((a,b) => (b.bossesKilled || 0) - (a.bossesKilled || 0) || (b.lvl || 0) - (a.lvl || 0));
+                else if(activeSort === 'xp') data.sort((a,b) => (b.xp || 0) - (a.xp || 0));
 
                 container.innerHTML = '';
+                if (data.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'text-green-700 text-sm font-mono py-4 text-center';
+                    empty.textContent = 'Keine Einträge für diesen Filter.';
+                    container.appendChild(empty);
+                    return;
+                }
                 data.forEach((entry, idx) => {
                     const isDead = entry.status === 'dead';
-                    const isTop3 = idx < 3;
+                    const isTop3 = idx < 3 && activeFilter === 'all';
                     
-                    let rowClass = "flex justify-between items-center py-2 border-b border-green-900/30 text-lg ";
+                    let rowClass = "py-2 border-b border-green-900/30 ";
                     if(isTop3) rowClass += "text-yellow-400 font-bold bg-yellow-900/10 ";
-                    else if(isDead) rowClass += "text-gray-500 italic ";
+                    else if(isDead) rowClass += "text-gray-400 italic ";
                     else rowClass += "text-green-400 ";
 
-                    const icon = isDead ? '❌' : (isTop3 ? '🏆' : '');
-                    const nameDisplay = `${icon} ${entry.name}`;
-
+                    const icon = isDead ? '💀' : (isTop3 ? '🏆' : '🟢');
                     const row = document.createElement('div');
                     row.className = rowClass;
-                    row.innerHTML = `
-                        <span class="w-8 opacity-50">${idx+1}</span>
-                        <span class="w-1/3 truncate">${nameDisplay}</span>
-                        <span class="w-16 text-right">${entry.lvl}</span>
-                        <span class="w-16 text-right">${entry.kills}</span>
-                        <span class="w-24 text-right font-mono text-sm opacity-80">${entry.xp}</span>
-                    `;
+
+                    const topLine = document.createElement('div');
+                    topLine.className = 'flex justify-between items-center text-base px-1';
+
+                    const rankSpan = document.createElement('span');
+                    rankSpan.className = 'w-7 opacity-50';
+                    rankSpan.textContent = String(idx + 1);
+
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'flex-1 truncate pr-2';
+                    nameSpan.textContent = `${icon} ${entry.name || 'Unknown'}`;
+
+                    const lvlSpan = document.createElement('span');
+                    lvlSpan.className = 'w-12 text-right';
+                    lvlSpan.textContent = String(entry.lvl || 1);
+
+                    const killsSpan = document.createElement('span');
+                    killsSpan.className = 'w-14 text-right';
+                    killsSpan.textContent = String(entry.kills || 0);
+
+                    const bossesSpan = document.createElement('span');
+                    bossesSpan.className = 'w-14 text-right text-red-300';
+                    bossesSpan.textContent = String(entry.bossesKilled || 0);
+
+                    const xpSpan = document.createElement('span');
+                    xpSpan.className = 'w-20 text-right font-mono text-sm opacity-80';
+                    xpSpan.textContent = String(entry.xp || 0);
+
+                    topLine.append(rankSpan, nameSpan, lvlSpan, killsSpan, bossesSpan, xpSpan);
+                    row.appendChild(topLine);
+
+                    const metaBits = [];
+                    if (entry.seal) metaBits.push(String(entry.seal));
+                    if (Number.isFinite(entry.badgesCount)) metaBits.push(`Abzeichen ${entry.badgesCount}/${entry.badgesTotal || 12}`);
+                    if (Number(entry.dungeonsCleared) > 0) metaBits.push(`Dungeons ${entry.dungeonsCleared}`);
+                    if (isDead && entry.deathCause) metaBits.push(`Ursache: ${entry.deathCause}`);
+                    if (metaBits.length > 0) {
+                        const subLine = document.createElement('div');
+                        subLine.className = `text-[10px] font-mono pl-8 pr-2 truncate ${isDead ? 'text-red-400/85' : 'text-green-500/80'}`;
+                        subLine.textContent = metaBits.join(' · ');
+                        row.appendChild(subLine);
+                    }
+
                     container.appendChild(row);
                 });
             };
+
+            box.querySelectorAll('.legend-filter-btn').forEach(btn => {
+                btn.onclick = () => {
+                    activeFilter = btn.dataset.legendFilter || 'all';
+                    box.querySelectorAll('.legend-filter-btn').forEach(b => {
+                        const active = (b.dataset.legendFilter || 'all') === activeFilter;
+                        b.className = active
+                            ? 'legend-filter-btn flex-1 border border-[#39ff14] bg-green-950/40 text-[#39ff14] font-bold py-1'
+                            : 'legend-filter-btn flex-1 border border-green-900 text-green-400 py-1';
+                    });
+                    this.renderHighscoreList();
+                };
+            });
 
             overlay.innerHTML = '';
             overlay.appendChild(box);
@@ -1172,10 +1249,40 @@ Object.assign(UI, {
         overlay.appendChild(box);
     },
 
-    showGameOver: function() {
+    showGameOver: function(cause) {
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
-        if(this.els.gameOver) this.els.gameOver.classList.remove('hidden');
-        if(typeof Network !== 'undefined' && Game.state) Network.registerDeath(Game.state);
+        const goEl = this.els.gameOver || document.getElementById('game-over-screen');
+        if(goEl) {
+            goEl.classList.remove('hidden');
+            const box = goEl.querySelector('.login-box');
+            if (box && Game && Game.state) {
+                if (cause && !Game.state.deathCause) Game.state.deathCause = String(cause);
+                const finalCause = Game.state.deathCause || 'Ödland-Tod';
+                const chron = (window.WastelandChronicle && typeof window.WastelandChronicle.getSummary === 'function')
+                    ? window.WastelandChronicle.getSummary(Game.state)
+                    : null;
+                let chronBox = box.querySelector('#game-over-chronicle');
+                if (!chronBox) {
+                    chronBox = document.createElement('div');
+                    chronBox.id = 'game-over-chronicle';
+                    chronBox.className = 'border border-red-800/80 bg-red-950/30 p-3 mb-5 text-left text-xs font-mono text-red-200 space-y-1 w-full';
+                    const btnRestart = box.querySelector('#btn-restart');
+                    if (btnRestart) box.insertBefore(chronBox, btnRestart);
+                    else box.appendChild(chronBox);
+                }
+                chronBox.innerHTML = '';
+                const cLine = document.createElement('div');
+                cLine.className = 'text-red-300 font-bold';
+                cLine.textContent = `💀 TODESURSACHE: ${finalCause}`;
+                const sLine = document.createElement('div');
+                sLine.className = 'text-yellow-300';
+                sLine.textContent = chron
+                    ? `Stufe ${Game.state.lvl || 1} · ${chron.kills} Kills · ${chron.bossesKilled} Bosse · ${chron.badgesUnlocked}/${chron.badgesTotal} Abzeichen · ${chron.seal.label}`
+                    : `Stufe ${Game.state.lvl || 1} · ${Game.state.kills || 0} Kills`;
+                chronBox.append(cLine, sLine);
+            }
+        }
+        if(typeof Network !== 'undefined' && Game && Game.state) Network.registerDeath(Game.state);
         this.toggleControls(false);
 
         if (Game && Game.state) {
