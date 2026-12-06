@@ -1680,3 +1680,120 @@ window.WastelandRadio = {
     }
 };
 
+window.WastelandApex = {
+    BOSSES: [
+        {
+            id: 'apex_deathclaw',
+            baseMonsterId: 'deathclaw',
+            name: 'Matriarchin der Todeskrallen',
+            minLvl: 8,
+            hp: 680,
+            dmg: 88,
+            loot: 350,
+            xp: [750, 980],
+            bonusItem: 'nuka_quantum',
+            badge: 'APEX-BESTIE · LVL 8+',
+            desc: 'Uralte Alpha-Todeskralle aus den tiefsten Kratern. Enorme Klauenhiebe.'
+        },
+        {
+            id: 'apex_behemoth',
+            baseMonsterId: 'superMutant',
+            name: 'Supermutanten-Behemoth',
+            minLvl: 8,
+            hp: 560,
+            dmg: 68,
+            loot: 320,
+            xp: [680, 900],
+            bonusItem: 'fusion_core',
+            badge: 'APEX-MUTANT · LVL 8+',
+            desc: 'Haushoher Mutant mit Hydranten-Keule und schwerer Stahlpanzerung.'
+        },
+        {
+            id: 'apex_koloss',
+            baseMonsterId: 'sentryBot',
+            name: 'Wachbot-Koloss OMEGA',
+            minLvl: 9,
+            hp: 620,
+            dmg: 72,
+            loot: 340,
+            xp: [780, 1050],
+            bonusItem: 'mod_overcharge_coil',
+            badge: 'APEX-MASCHINE · LVL 9+',
+            desc: 'Schwer gepanzerter Vorkriegs-Koloss. Fusionskern im V.A.T.S. anvisieren!'
+        }
+    ],
+    getStatus: function(apexId, state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const def = this.BOSSES.find(b => b.id === apexId);
+        if (!s || !def) return null;
+        const lvl = s.lvl || 1;
+        const killedLvl = (s._apexKilledLvl && s._apexKilledLvl[apexId]) || 0;
+        const kills = (s._apexKills && s._apexKills[apexId]) || 0;
+        return {
+            def,
+            lvlMet: lvl >= def.minLvl,
+            doneThisLvl: killedLvl === lvl,
+            canFight: lvl >= def.minLvl && killedLvl !== lvl,
+            kills
+        };
+    },
+    startFight: function(apexId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (typeof Game === 'undefined' || !Game.state) return false;
+        const st = this.getStatus(apexId, Game.state);
+        if (!st) return false;
+        if (!st.lvlMet) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`${st.def.name} erst ab Level ${st.def.minLvl} aufspürbar!`, 'text-red-400');
+            return false;
+        }
+        if (st.doneThisLvl) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`${st.def.name} wurde auf Stufe ${Game.state.lvl} bereits erlegt.`, 'text-yellow-300');
+            return false;
+        }
+        const lvl = Game.state.lvl || 8;
+        const scale = Math.max(1, 1 + Math.max(0, lvl - st.def.minLvl) * 0.12);
+        const base = (Game.monsters && Game.monsters[st.def.baseMonsterId]) || { drops: [] };
+        const enemy = {
+            ...base,
+            id: st.def.baseMonsterId,
+            name: st.def.name,
+            level: Math.max(st.def.minLvl, lvl + 1),
+            hp: Math.floor(st.def.hp * scale),
+            dmg: Math.floor(st.def.dmg * scale),
+            loot: Math.floor(st.def.loot * scale),
+            xp: [Math.floor(st.def.xp[0] * scale), Math.floor(st.def.xp[1] * scale)],
+            isBoss: true,
+            isApexBoss: true,
+            apexId: st.def.id,
+            isLegendary: true,
+            drops: [...(base.drops || [])]
+        };
+        enemy.maxHp = enemy.hp;
+        if (typeof Combat !== 'undefined' && typeof Combat.start === 'function') {
+            Combat.start(enemy);
+            return true;
+        }
+        return false;
+    },
+    onBossDefeated: function(enemy) {
+        if (!enemy || !enemy.apexId || typeof Game === 'undefined' || !Game.state) return false;
+        const def = this.BOSSES.find(b => b.id === enemy.apexId);
+        if (!Game.state._apexKilledLvl || typeof Game.state._apexKilledLvl !== 'object') Game.state._apexKilledLvl = {};
+        if (!Game.state._apexKills || typeof Game.state._apexKills !== 'object') Game.state._apexKills = {};
+        Game.state._apexKilledLvl[enemy.apexId] = Game.state.lvl || 1;
+        Game.state._apexKills[enemy.apexId] = (Game.state._apexKills[enemy.apexId] || 0) + 1;
+        if (typeof Game.safeGiveItem === 'function') {
+            Game.safeGiveItem('legendary_part', 1);
+            if (def && def.bonusItem && Game.items && Game.items[def.bonusItem]) {
+                Game.safeGiveItem(def.bonusItem, 1);
+            }
+        }
+        const bonusName = (def && def.bonusItem && Game.items && Game.items[def.bonusItem]) ? Game.items[def.bonusItem].name : 'Spezial-Beute';
+        if (typeof Combat !== 'undefined' && typeof Combat.log === 'function') {
+            Combat.log(`👑 APEX-MONARCH ERLEGT: ${enemy.name}! +1× Legendäres Modul & +1× ${bonusName}!`, 'text-yellow-300 font-bold');
+        }
+        return true;
+    }
+};
+
+

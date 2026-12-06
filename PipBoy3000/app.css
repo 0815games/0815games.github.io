@@ -1451,6 +1451,9 @@
 .border-yellow-700\/70 {
     border-color: rgb(161 98 7 / 0.7)
 }
+.border-yellow-700\/80 {
+    border-color: rgb(161 98 7 / 0.8)
+}
 .border-yellow-800 {
     --tw-border-opacity: 1;
     border-color: rgb(133 77 14 / var(--tw-border-opacity, 1))
@@ -1464,6 +1467,9 @@
 }
 .border-yellow-900\/50 {
     border-color: rgb(113 63 18 / 0.5)
+}
+.border-yellow-900\/60 {
+    border-color: rgb(113 63 18 / 0.6)
 }
 .border-yellow-900\/70 {
     border-color: rgb(113 63 18 / 0.7)
@@ -1567,9 +1573,17 @@
     --tw-bg-opacity: 1;
     background-color: rgb(6 16 6 / var(--tw-bg-opacity, 1))
 }
+.bg-\[\#090202\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(9 2 2 / var(--tw-bg-opacity, 1))
+}
 .bg-\[\#0d0414\] {
     --tw-bg-opacity: 1;
     background-color: rgb(13 4 20 / var(--tw-bg-opacity, 1))
+}
+.bg-\[\#0d0901\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(13 9 1 / var(--tw-bg-opacity, 1))
 }
 .bg-\[\#0d1202\] {
     --tw-bg-opacity: 1;
@@ -1585,6 +1599,10 @@
 .bg-\[\#120404\] {
     --tw-bg-opacity: 1;
     background-color: rgb(18 4 4 / var(--tw-bg-opacity, 1))
+}
+.bg-\[\#140303\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(20 3 3 / var(--tw-bg-opacity, 1))
 }
 .bg-\[\#1a0000\] {
     --tw-bg-opacity: 1;

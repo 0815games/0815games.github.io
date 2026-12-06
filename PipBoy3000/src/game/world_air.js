@@ -197,7 +197,43 @@ window.CompanionSystem = {
         }
         if (!Array.isArray(s.companions.unlocked)) s.companions.unlocked = [];
         if (!s.companions.xp || typeof s.companions.xp !== 'object') s.companions.xp = {};
+        if (!Array.isArray(s.companions.mastery)) s.companions.mastery = [];
         return s.companions;
+    },
+
+    hasMastery: function(compId, state) {
+        const c = this.ensureState(state);
+        return Boolean(c && Array.isArray(c.mastery) && c.mastery.includes(compId));
+    },
+
+    unlockMastery: function(compId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const c = this.ensureState();
+        const def = this.ROSTER[compId];
+        if (!c || !def) return false;
+        if (!c.unlocked.includes(compId)) c.unlocked.push(compId);
+        if (!c.mastery.includes(compId)) {
+            c.mastery.push(compId);
+            if (typeof Game !== 'undefined' && typeof Game.recalcStats === 'function') Game.recalcStats();
+            if (typeof UI !== 'undefined' && UI.log) {
+                UI.log(`🌟 MEISTER-PERK FREIGESCHALTET: ${def.name} — ${def.masteryPerk || 'Meisterschaft'}!`, 'text-yellow-300 font-bold');
+            }
+            if (typeof Game !== 'undefined' && typeof Game.saveGame === 'function') Game.saveGame();
+            return true;
+        }
+        return false;
+    },
+
+    getMasteryBonus: function(kind, state) {
+        const active = this.getActive(state);
+        if (!active || !this.hasMastery(active.id, state)) return 0;
+        if (kind === 'extra_loot' && active.id === 'rex') return 0.10;
+        if (kind === 'crit_bonus' && active.id === 'rex') return 4;
+        if (kind === 'crit_bonus' && active.id === 'boone') return 8;
+        if (kind === 'rad_resist' && active.id === 'ede') return 15;
+        if (kind === 'energy_dmg_mult' && active.id === 'ede') return 0.10;
+        if (kind === 'headshot_dmg_mult' && active.id === 'boone') return 0.15;
+        return 0;
     },
 
     getLoyaltyInfo: function(compId, state) {
@@ -311,7 +347,8 @@ window.CompanionSystem = {
 
     getCritBonus: function(state) {
         const active = this.getActive(state);
-        return active ? (active.critBonus || 0) : 0;
+        const base = active ? (active.critBonus || 0) : 0;
+        return base + this.getMasteryBonus('crit_bonus', state);
     },
 
     checkRadWarning: function(state) {

@@ -82,6 +82,12 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.64 (Endgame-Ausbau: Legendäre Veredelung, Begleiter-Meisterquests, Apex-Weltbosse & PWA-Service-Worker, 2026-12-06)
+- **Legendäre Veredelung (`LegendaryForge`, `game_inv_logic.js`, `ui_view_town.js`, `game_combat.js`, `game_core.js`)**: `legendary_part` + 200 KK veredeln Waffen und Rüstungen/Rucksäcke am Werkbank-Tab `MODDEN` dauerhaft mit eigenen Affixen (`legendaryDmgMult`, `legendaryEffectHeal`, `legendaryArmorPierce`, `legendaryHitBonus`/`CritBonus`, `legendaryDef`, `legendaryBonus`) und bleiben beim Modden erhalten; dazu neue Quest `q_legendary_forge`.
+- **Begleiter-Meisterquests (`data_core.js`, `world_air.js`, `game_core.js`, `game_map.js`)**: `q_loyalty_rex`, `q_loyalty_ede` und `q_loyalty_boone` zählen Einsätze mit dem jeweiligen aktiven Begleiter und schalten `CompanionSystem.unlockMastery` frei (Beute-/Krit-/RAD-/Energie-/Kopftreffer-Boni).
+- **Apex-Weltbosse (`WastelandApex`, `game_world_logic.js`, `ui_view_town.js`)**: 3 skalierte Endgame-Bosse ab Lvl 8+ (*Matriarchin der Todeskrallen*, *Supermutanten-Behemoth*, *Wachbot-Koloss OMEGA*) am Schwarzen Brett aufspürbar inkl. Quest `q_wasteland_legend`.
+- **PWA-Service-Worker (`shell/sw.js`, `build.mjs`, `shell/index.html`, `tools/patch.mjs`)**: App-Shell-Caching mit Network-First für Kern-Dateien und automatischer Registrierung.
+
 ## v14.0.63 (3 Städte & Stadtruf, Geisterstadt-Endzone, Begleiter, Rüstungs-Mods, Unikate & Admin-Editor, 2026-12-06)
 - **3 Städte & Stadtruf (`CityReputation`, `ui_view_town.js`, `data_core.js`)**: Rusty Springs (Karawanen-Fundbörse), Oase Neu-Arroyo (Hydroponik-Ernte & Filter) und Stahl-Zitadelle (Stählerner Ring / Arena & Schmiede) mit 4 Ruf-Rängen, Rabatten, Gratis-Karawanenreise und Ehrenbürger-Truhen.
 - **5 benannte Unikate (`data_items.js`, `game_combat.js`, `game_map.js`, `game_world_logic.js`)**: „Grüner Zorn ★“, „Staubläufer-Karabiner ★“, „Mantel des Oasen-Hüters ★“, „Stahlbrecher ★“ und „Späher-Helm MK-II ★“ inkl. `iconId`-Iconauflösung und `getStat`-/`VatsSystem`-Effekten.

@@ -38,7 +38,9 @@ window.GameData.companions = {
         maxDmg: 12,
         crippleChance: 0.30,
         questId: 'q_companion_dog',
+        masteryQuestId: 'q_loyalty_rex',
         stage3Perk: 'Spürnase (+20% Chance auf Bonus-Beute nach Kampf)',
+        masteryPerk: 'Meister-Instinkt (+10% Bonus-Beute & +4% Krit)',
         desc: '+4 Inventar-Slots, warnt früh vor RAD-Wolken (4 Felder), 6–12 Biss-Folgeangriff (30% Verkrüppeln).'
     },
     ede: {
@@ -54,7 +56,9 @@ window.GameData.companions = {
         maxDmg: 15,
         crippleChance: 0,
         questId: 'q_companion_ed',
+        masteryQuestId: 'q_loyalty_ede',
         stage3Perk: 'RobCo-Override (+1 Rateversuch beim Terminal-Hacking)',
+        masteryPerk: 'Energiefeld (+15 RAD-Resistenz & +10% Energiewaffen-DMG)',
         desc: '+4 Inventar-Slots, Weitbereichs-RAD-Warnung (6 Felder), +6% V.A.T.S.-Treffer, 8–15 Laser-Folgeangriff.'
     },
     boone: {
@@ -71,7 +75,9 @@ window.GameData.companions = {
         crippleChance: 0,
         critFollowChance: 0.25,
         questId: 'q_companion_boone',
+        masteryQuestId: 'q_loyalty_boone',
         stage3Perk: 'Scharfschützen-Auge (+8% V.A.T.S.-Kopftrefferchance)',
+        masteryPerk: 'Veteran-Auge (+8% Krit-Chance & +15% Kopftreffer-DMG)',
         desc: '+3 Inventar-Slots, RAD-Warnung, +5% Spieler-Krit, 12–22 Gewehr-Folgeangriff (25% Krit).'
     }
 };
@@ -259,6 +265,27 @@ window.GameData.questDefs = [
     {
         id: "q_ghost_overseer", title: "Der Leuchtende Aufseher", desc: "Stelle dich am Reaktor-Herz der Geisterstadt (G) dem Leuchtenden Aufseher und versiegele den verstrahlten Kern.",
         type: "ghost_action", target: "boss", navTarget: "ghostTown", preReq: "q_ghost_beacon", amount: 1, minLvl: 6, reward: { xp: 900, caps: 500, items: [{id:'fusion_core', c:1}, {id:'legendary_part', c:1}] }
+    },
+    // ENDGAME: LEGENDÄRE VEREDELUNG, BEGLEITER-MEISTERQUESTS & APEX-WELTBOSSE
+    {
+        id: "q_legendary_forge", title: "Meisterschmied des Ödlands", desc: "Nutze an der Werkbank im Tab MODDEN 1× Legendäres Modul, um eine Waffe oder Rüstung dauerhaft zu veredeln.",
+        type: "legendary_forge", target: "any", navTarget: "city", amount: 1, minLvl: 5, reward: { xp: 450, caps: 250, items: [{id:'super_stimpack', c:1}] }
+    },
+    {
+        id: "q_loyalty_rex", title: "Rex: Blutspur der Alphabestien", desc: "Erlege 2 Yao Guai mit Rex als aktivem Begleiter, um seinen Meister-Instinkt zu wecken.",
+        type: "kill_with_companion", companionId: "rex", target: "yaoGuai", preReq: "q_companion_dog", amount: 2, minLvl: 6, masteryCompanion: "rex", reward: { xp: 500, caps: 300, items: [{id:'legendary_part', c:1}] }
+    },
+    {
+        id: "q_loyalty_ede", title: "ED-E: Frequenzen der alten Welt", desc: "Knacke oder hacke 3 Truhen bzw. Terminals mit ED-E als aktivem Begleiter, um sein Energiefeld zu kalibrieren.",
+        type: "minigame_with_companion", companionId: "ede", target: "chest", preReq: "q_companion_ed", amount: 3, minLvl: 6, masteryCompanion: "ede", reward: { xp: 550, caps: 320, items: [{id:'fusion_core', c:1}] }
+    },
+    {
+        id: "q_loyalty_boone", title: "Boone: Letzte Rechnung", desc: "Besiege 3 Supermutanten mit Boone als aktivem Begleiter, um sein Veteran-Auge freizuschalten.",
+        type: "kill_with_companion", companionId: "boone", target: "superMutant", preReq: "q_companion_boone", amount: 3, minLvl: 7, masteryCompanion: "boone", reward: { xp: 650, caps: 400, items: [{id:'super_stimpack', c:1}, {id:'ammo_308', c:20}] }
+    },
+    {
+        id: "q_wasteland_legend", title: "Ödland-Legende", desc: "Besiege 3 legendäre Apex-Monarchen (über das Schwarze Brett oder die Stahl-Zitadelle ab Lvl 8 aufspürbar).",
+        type: "apex_kill", target: "any", navTarget: "citadel", preReq: "q_apex_predator", amount: 3, minLvl: 9, reward: { xp: 1800, caps: 1000, items: [{id:'legendary_part', c:2}, {id:'nuka_quantum', c:1}] }
     }
 ];
 

@@ -38,7 +38,7 @@ const APP_ICONS = ICON_NAMEN.map(n => `shell/${n}`);
 // templates/ ist Quelle und darf hier nicht stehen - es wird mit ausgeliefert,
 // aber nicht erzeugt.
 const ARTIFACTS = [
-  'style.css','index.html', 'admin.html', 'app.js', 'admin.js', 'app.css', 'build.json', 'Version',
+  'style.css','index.html', 'admin.html', 'app.js', 'admin.js', 'app.css', 'build.json', 'Version', 'sw.js',
   // Die Kopien im Wurzelverzeichnis, NICHT shell/ - dort liegen die Quellen.
   ...ICON_NAMEN];
 
@@ -99,7 +99,7 @@ async function preflight() {
   // Quelle des App-Icons. Fehlt eine, zeigt der Startbildschirm ein leeres
   // Feld - und das faellt im Browser niemandem als Fehler auf.
   for (const file of [...ORDER, ...ADMIN_ORDER, 'shell/index.html', 'shell/admin.html', 'shell/style.css', 'shell/pip-dialog.js',
-                      'shell/Version', ...APP_ICONS]) {
+                      'shell/sw.js', 'shell/Version', ...APP_ICONS]) {
     try {
       await stat(join(ROOT, file));
     } catch {
@@ -174,6 +174,7 @@ export async function run({check = CHECK} = {}) {
   const adminJs = await bundle('entry-admin.js', 'admin.js');
   const css = await buildCss();
   const styleCss = await readFile(join(ROOT, 'shell', 'style.css'));
+  const swJs = (await readFile(join(ROOT, 'shell', 'sw.js'), 'utf8')).replace(/__PIPBOY_VERSION__/g, version);
   const indexHtml = await renderShell('index.html', version, {game: true});
   const adminHtml = await renderShell('admin.html', version, {game: false});
   const manifest = {
@@ -205,6 +206,7 @@ export async function run({check = CHECK} = {}) {
     // shell/style.css bleibt die Quelle, wird aber mit ausgeliefert: die
     // Hüllseite verlinkt style.css, und Pages liefert nur diesen Ordner.
     await writeFile(join(ROOT, 'style.css'), styleCss);
+    await writeFile(join(ROOT, 'sw.js'), swJs);
     // App-Icon mit ausliefern - shell/ ist Quelle, das Wurzelverzeichnis ist
     // das, was Pages und Vercel tatsaechlich zeigen.
     for (const name of ICON_NAMEN) {
