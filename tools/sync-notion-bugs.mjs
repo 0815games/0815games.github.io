@@ -48,8 +48,11 @@ export function extractBugSummary(page, databaseId = '') {
     if (!prop || typeof prop !== 'object') continue;
     if (prop.type === 'title' && Array.isArray(prop.title)) {
       title = prop.title.map(item => item.plain_text || '').join('').trim();
-    } else if (prop.type === 'select' && propName.toLowerCase() === 'status' && prop.select?.name) {
-      status = prop.select.name;
+    } else if (
+      propName.toLowerCase() === 'status' &&
+      ((prop.type === 'select' && prop.select?.name) || (prop.type === 'status' && prop.status?.name))
+    ) {
+      status = prop.select?.name || prop.status?.name;
     } else if (prop.type === 'files' && Array.isArray(prop.files)) {
       for (const entry of prop.files) {
         const url = entry?.file?.url || entry?.external?.url || '';
@@ -155,11 +158,16 @@ export async function syncNotionBugs({
   await mkdir(screenshotsDir, {recursive: true});
 
   const bugs = [];
+  const dbErrors = [];
+  let queriedCount = 0;
+
   for (const databaseId of databaseIds) {
     let pages;
     try {
       pages = await queryAllDatabasePages(token, databaseId, fetchImpl);
+      queriedCount += 1;
     } catch (err) {
+      dbErrors.push(`${databaseId}: ${err.message}`);
       console.warn(`Datenbank ${databaseId} übersprungen: ${err.message}`);
       continue;
     }
@@ -212,6 +220,12 @@ export async function syncNotionBugs({
         files: savedFiles,
       });
     }
+  }
+
+  if (queriedCount === 0 && dbErrors.length > 0) {
+    throw new Error(
+      `Keine Notion-Datenbank abrufbar (prüfe unter Notion -> '0815 Games' -> '...' -> Connections, ob die Integration verbunden ist): ${dbErrors.join(' | ')}`,
+    );
   }
 
   bugs.sort((a, b) => a.createdTime.localeCompare(b.createdTime) || a.id.localeCompare(b.id));

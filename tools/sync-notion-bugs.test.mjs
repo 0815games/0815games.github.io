@@ -130,3 +130,26 @@ test('syncNotionBugs lädt Bilder offener Bugs herunter und überspringt behoben
     await rm(outDir, {recursive: true, force: true});
   }
 });
+
+test('syncNotionBugs wirft Fehler statt leeres index.json zu schreiben wenn alle Datenbanken 404 liefern', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'notion-sync-fail-'));
+  const mockFetch = async () => ({
+    ok: false,
+    status: 404,
+    text: async () => JSON.stringify({object: 'error', code: 'object_not_found'}),
+  });
+
+  try {
+    await assert.rejects(
+      syncNotionBugs({
+        token: 'secret_test',
+        outDir,
+        databaseIds: ['db-missing'],
+        fetchImpl: mockFetch,
+      }),
+      /Keine Notion-Datenbank abrufbar/,
+    );
+  } finally {
+    await rm(outDir, {recursive: true, force: true});
+  }
+});
