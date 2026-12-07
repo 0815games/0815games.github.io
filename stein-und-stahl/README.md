@@ -28,8 +28,19 @@ Spiel im 0815-Games-Atlas, gebaut mit Canvas 2D und ohne Bibliotheken.
   Rahmen, Befehle per Rechtsklick, Baumenü mit Hotkey, Gebäudefenster (Ausbildung, Forschung,
   Zeitalter, Sammelpunkt), Minimap mit Sichtfenster, Tastaturkürzel, Touch-Steuerung,
   automatisches Speichern im Browser, generierte Soundkulisse (abschaltbar).
-- **Grafik:** vollständig prozedural gezeichnet – Gebäude mit Fahnen in Spielerfarbe,
-  animierte Einheiten, Bäume, Wasserufer und Bodentextur. Keine Bilddateien nötig.
+- **Grafik:** vollständig prozedural gezeichnet – keine Bilddateien nötig.
+  - **Perspektive:** halbe Draufsicht, Licht von links oben. Gebäude haben Steinsockel,
+    sichtbare Dachflächen mit Schindelstruktur, leuchtende Fenster, Rauch und Fahnen in
+    Spielerfarbe; Böden bekommen weiche, gezeichnete Schatten.
+  - **Gelände:** eine zusammenhängende, vorgerenderte Karte (keine Kachelnähte), mit
+    weichen Übergängen zwischen Wiese, Erde, Wasser und Fels, Gischt am Ufer,
+    Geröll am Felsrand, verstreutem Gras, Blumen, Büschen, Kieseln und Baumstämmen
+    sowie langsam ziehenden Wolkenschatten.
+  - **Figuren:** gezeichnete Silhouetten mit Kopf, Nase, Augen, Helm mit Krempe,
+    Tunika mit Falten, konischen Beinen und Stiefeln; Lauf-, Arbeits- und
+    Angriffsanimationen.
+  - **Oberfläche:** gemalte Icons für alle Gebäude, Einheiten, Rohstoffe und Befehle
+    statt Emojis, dazu eine gezeichnete Abendkulisse hinter dem Startmenü.
 
 ## Starten
 
@@ -95,6 +106,26 @@ Die Tests laufen ohne DOM und prüfen unter anderem:
 - Pfadfindung um Gebäude herum, kein Weg durch Wasser
 - KI wirtschaftet auf allen drei Stufen, greift an und gewinnt gegen ein tatenloses Dorf
 - Simulation bleibt schnell (10 Minuten Spielzeit deutlich unter einer Sekunde)
+- Oberflächen-Verdrahtung: alle Dateiverweise existieren, HUD-Elemente und Modulimporte
+  sind vorhanden, Stylesheet deckt Mobil-Layouts ab
+
+## Grafik im Detail
+
+Alles wird zur Laufzeit mit Canvas 2D gezeichnet (`src/sprites.js`). Die Datei ist in
+Bausteine gegliedert, die auch einzeln nützlich sind:
+
+| Baustein | Zweck |
+| --- | --- |
+| `createGroundTiles`, `createMacroCanvas` | nahtlose Wiesentextur plus großflächige Farbvariation |
+| `drawDirtTile`, `drawWaterTile`, `drawRockTile` | Erd-, Wasser- und Felsflächen |
+| `drawResource`, `drawScenery` | Bäume, Beeren, Gold, Stein sowie Gras, Blumen, Büsche, Kiesel, Baumstämme |
+| `drawUnit` | Dorfbewohner, Speer, Bogen, Reiter, Rammbock mit Animationen |
+| `drawBuilding` | 11 Gebäude mit Sockel, Dach, Fenstern, Rauch und Fahne |
+| `drawBlueprint` | Bauvorschau mit laufendem Markierungsrahmen |
+
+Das Gelände wird **einmal** als durchgehende Karte in `ui.terrain` gebacken (72 × 48 px
+je Kachel, in Zeilen über mehrere Frames verteilt) und danach nur noch als Ausschnitt
+skaliert – dadurch gibt es keine Kachelnähte und der Start bleibt schnell.
 
 ## Bekannte Grenzen
 

@@ -519,3 +519,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .build-btn.poor .ico-art { filter: saturate(.5) brightness(.75); }
 .tc .ico, .bc .ico { filter: none; }
+
+/* Kopfzeilen-Icons */
+.topbar .stat .ico-act,
+.topbar .icon-btn .ico-act { width: 15px; height: 15px; margin-right: 5px; vertical-align: -3px; }
+.topbar .icon-btn .ico-act { margin: 0; width: 18px; height: 18px; }
+.bar-pin .ico-act { width: 16px; height: 16px; margin: 0; vertical-align: -3px; }
+.bar-pin.on { color: var(--gold); }

@@ -820,17 +820,48 @@ function drawUnitIcon(u, depth) {
   }
   // Arbeits-/Kampfsymbol
   if (u.order && u.order.type === 'build') {
-    ctx.font = `${14 * k}px sans-serif`;
-    ctx.fillStyle = 'rgba(255, 235, 170, .95)';
-    ctx.fillText('⚒', u.x * TILE - 6 * k, u.y * TILE - 50 * k);
+    drawStatusGlyph(u.x * TILE, u.y * TILE - 50 * k, 'build', k);
   } else if (u.state === 'attacking') {
-    ctx.font = `${13 * k}px sans-serif`;
-    ctx.fillStyle = 'rgba(255, 186, 150, .95)';
-    ctx.fillText('⚔', u.x * TILE - 5 * k, u.y * TILE - 50 * k);
+    drawStatusGlyph(u.x * TILE, u.y * TILE - 50 * k, 'attack', k);
   }
 }
 
 // Wegweiser: dünne Linien zu Zielen der ausgewählten Einheiten.
+// Kleine Status-Symbole über Einheiten (bauen, angreifen) – gezeichnet, nicht Emoji.
+function drawStatusGlyph(cx, cy, kind, k = 1) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(0.9 * k, 0.9 * k);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(20, 16, 10, .55)';
+  ctx.lineWidth = 4.4;
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.globalAlpha = pass === 0 ? 0.55 : 1;
+    ctx.strokeStyle = pass === 0 ? 'rgba(20, 16, 10, .55)' : (kind === 'attack' ? '#ffcf9e' : '#ffe8b0');
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.beginPath();
+    if (kind === 'attack') {
+      ctx.moveTo(-5, 5); ctx.lineTo(5, -5);
+      ctx.moveTo(5, 5); ctx.lineTo(-5, -5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-5, 5); ctx.lineTo(-2, 4.5); ctx.lineTo(-4.5, 2);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.lineWidth = pass === 0 ? 4.4 : 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, 6); ctx.lineTo(0, -3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-6, -3); ctx.lineTo(6, -3); ctx.lineTo(5, -8); ctx.lineTo(-5, -8);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function drawOrders(g, ts) {
   if (ui.selection.length > 4) return;
   const z = ui.camera.zoom;
@@ -1118,7 +1149,8 @@ function installIcons() {
 }
 
 // Kleine, gemalte Symbole statt Emojis (Tinte auf Steinplatte).
-const ACTION_GLYPHS = { attack: 0, stop: 0, build: 0, age: 0, idle: 0, rally: 0, repair: 0, 'sound-on': 0, 'sound-off': 0 };
+const ACTION_GLYPHS = { attack: 0, stop: 0, build: 0, age: 0, idle: 0, rally: 0, repair: 0,
+  'sound-on': 0, 'sound-off': 0, 'pin-on': 0, 'pin-off': 0, pop: 0, menu: 0 };
 
 function buildResIcon(kind) {
   const w = 32;
@@ -1310,6 +1342,48 @@ function buildGlyph(kind) {
     c.moveTo(6, -5); c.lineTo(13, 5);
     c.moveTo(13, -5); c.lineTo(6, 5);
     c.stroke();
+  } else if (kind === 'pin-on' || kind === 'pin-off') {
+    // Reißzwecke / leere Markierung
+    c.lineWidth = 2;
+    if (kind === 'pin-on') {
+      c.beginPath();
+      c.arc(0, -3, 5.4, 0, Math.PI * 2);
+      c.fill();
+      c.beginPath();
+      c.moveTo(0, 2.4);
+      c.lineTo(0, 11);
+      c.stroke();
+    } else {
+      c.strokeStyle = 'rgba(239, 231, 210, .7)';
+      c.beginPath();
+      c.arc(0, -3, 5.4, 0, Math.PI * 2);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(0, 2.4);
+      c.lineTo(0, 11);
+      c.stroke();
+    }
+  } else if (kind === 'pop') {
+    // Zelt der Bevölkerung
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(0, -9);
+    c.lineTo(9, 8);
+    c.lineTo(-9, 8);
+    c.closePath();
+    c.stroke();
+    c.beginPath();
+    c.moveTo(0, -9);
+    c.lineTo(0, 8);
+    c.stroke();
+  } else if (kind === 'menu') {
+    c.lineWidth = 2.6;
+    for (let i = -1; i <= 1; i++) {
+      c.beginPath();
+      c.moveTo(-9, i * 6);
+      c.lineTo(9, i * 6);
+      c.stroke();
+    }
   } else if (kind === 'rally' || kind === 'repair') {
     c.lineWidth = 2.2;
     c.beginPath();
@@ -1744,7 +1818,7 @@ function updateBuildBar() {
     return true;
   });
   els.buildBar.innerHTML = `<div class="bar-title">Bauen <span>${villagers.length} Dorfbewohner</span>
-      <button type="button" class="bar-pin" data-pin title="Leiste offen halten">${ui.barPinned ? '📌' : '☆'}</button>
+      <button type="button" class="bar-pin${ui.barPinned ? ' on' : ''}" data-pin aria-pressed="${ui.barPinned}" title="Leiste offen halten"><i class="ico-act" style="background-image:var(--icon-act-${ui.barPinned ? 'pin-on' : 'pin-off'})"></i></button>
     </div>`
     + `<div class="build-grid">${types.map(t => {
       const def = BUILDINGS[t];
@@ -1855,8 +1929,8 @@ function renderInfoPanel() {
     </div>
     <div class="hp-row"><span>Leben</span><div class="bar"><i style="width:${(hpTotal / hpMax) * 100}%"></i></div><em>${Math.round(hpTotal)}/${hpMax}</em></div>
     <div class="unit-stats">
-      <span title="Angriff">⚔ ${def.attack}</span>
-      <span title="Rüstung">🛡 ${def.armor}</span>
+      <span title="Angriff">Angriff ${def.attack}</span>
+      <span title="Rüstung">Rüstung ${def.armor}</span>
       <span title="Reichweite">◎ ${def.range < 1 ? 'Nah' : def.range.toFixed(1)}</span>
       <span title="Tempo">» ${def.speed.toFixed(1)}</span>
     </div>
@@ -1896,7 +1970,7 @@ function renderBuildingPanel(b) {
         <button type="button" class="close" aria-label="Schließen" data-close>×</button>
       </div>
       <div class="hp-row"><span>Leben</span><div class="bar"><i class="low" style="width:${(b.hp / b.maxHp) * 100}%"></i></div><em>${Math.round(b.hp)}/${b.maxHp}</em></div>
-      <div class="quick-actions"><button type="button" data-attack-building>⚔ Angreifen</button></div>`;
+      <div class="quick-actions"><button type="button" data-attack-building><i class="ico-act" style="background-image:var(--icon-act-attack)"></i>Angreifen</button></div>`;
     panel.querySelector('[data-close]').onclick = clearSelection;
     panel.querySelector('[data-attack-building]').onclick = () => {
       const ids = ui.selection.filter(u => g.units.includes(u)).map(u => u.id);
@@ -1966,7 +2040,7 @@ function renderBuildingPanel(b) {
         parts.push('<div class="sub-title">Höchstes Zeitalter erreicht.</div>');
       }
       if (def.dropoff) {
-        parts.push(`<div class="quick-actions"><button type="button" data-rally>⛳ Sammelpunkt setzen</button><button type="button" data-goto>⌖ Zentrieren</button></div>`);
+        parts.push(`<div class="quick-actions"><button type="button" data-rally><i class="ico-act" style="background-image:var(--icon-act-rally)"></i>Sammelpunkt setzen</button><button type="button" data-goto>Zentrieren</button></div>`);
       }
     }
   }
@@ -2185,7 +2259,7 @@ function bindMenuEvents() {
     ui.soundOn = !ui.soundOn;
     sfx.setEnabled(ui.soundOn);
     if (ui.soundOn) sfx.click();
-    ev.currentTarget.textContent = ui.soundOn ? '🔊 Ton an' : '🔇 Ton aus';
+    ev.currentTarget.innerHTML = `<i class="ico-act" style="background-image:var(--icon-act-${ui.soundOn ? 'sound-on' : 'sound-off'})"></i>${ui.soundOn ? 'Ton an' : 'Ton aus'}`;
     ev.currentTarget.setAttribute('aria-pressed', String(ui.soundOn));
     saveSettings();
   });
