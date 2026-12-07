@@ -79,3 +79,62 @@ test('Sprite-Modul exportiert die neuen Zeichenbausteine', async () => {
     assert.match(src, new RegExp(`export function ${name}\\(`), `Export fehlt: ${name}`);
   }
 });
+
+// ------------------------------------------------------------ Neue Runde
+// Die folgenden Prüfungen halten fest, was am Handy und im Tagebuch gelten soll.
+// Sie schauen nur in den Quelltext — kein Browser nötig.
+
+const glyphSrc = await readFile(resolve(root, 'src/glyphs.js'), 'utf8');
+const journalSrc = await readFile(resolve(root, 'src/journal.js'), 'utf8');
+const daySrc = await readFile(resolve(root, 'src/daycycle.js'), 'utf8');
+
+test('Tagebuch ist verdrahtet: Reiter, Panels und Schaltflächen', () => {
+  for (const id of ['journal', 'journal-body', 'journal-close', 'btn-journal', 'bug-badge', 'phase-text']) {
+    assert.match(html, new RegExp(`id="${id}"`), `Tagebuch-Element fehlt: ${id}`);
+  }
+  for (const tab of ['log', 'patch', 'bugs', 'afk', 'about']) {
+    assert.match(html, new RegExp(`data-tab="${tab}"`), `Reiter fehlt: ${tab}`);
+  }
+  assert.match(mainSrc, /openJournal/, 'Tagebuch wird nicht geöffnet');
+  assert.match(mainSrc, /installBugCatcher/, 'Fehlerfänger wird nicht installiert');
+  assert.match(mainSrc, /setupSparmodus/, 'Sparmodus wird nicht eingerichtet');
+  assert.match(css, /\.journal/, 'Stylesheet für das Tagebuch fehlt');
+});
+
+test('Bedienung am Handy: Wischen, Doppeltipp, Auswahlrahmen, Pinch', () => {
+  assert.match(mainSrc, /pointerType === 'touch'/, 'Touch wird nicht unterschieden');
+  assert.match(mainSrc, /handleTapSelect/, 'Tipp-Auswahl fehlt');
+  assert.match(mainSrc, /selectInRadius/, 'Doppeltipp-Auswahl fehlt');
+  assert.match(mainSrc, /longPressTimer/, 'Langes Drücken für den Auswahlrahmen fehlt');
+  assert.match(mainSrc, /pinch\.anchor/, 'Pinch-Zoom rechnet nicht um den Fingermittelpunkt');
+  assert.match(mainSrc, /minimapDrag/, 'Karte lässt sich nicht über die Minimap ziehen');
+  // Die Karte oben rechts darf das Auswahlfenster nicht mehr überdecken.
+  assert.match(css, /\.minimap-wrap\s*\{[^}]*\btop:/, 'Minimap sitzt nicht oben');
+  assert.match(css, /\.info-panel\s*\{[^}]*left:/, 'Auswahlfenster ist auf dem Handy kein unteres Blatt');
+});
+
+test('Chronik, Patchnotes, Fehler und Sparmodus sind inhaltlich gefüllt', () => {
+  assert.match(journalSrc, /export const CHANGELOG/, 'Patchnotes fehlen');
+  assert.match(journalSrc, /export const APP_VERSION/, 'Fassungsnummer fehlt');
+  assert.match(journalSrc, /export function addLog/, 'Chronik schreibt nichts');
+  assert.match(journalSrc, /export function reportBug/, 'Fehlerbericht fehlt');
+  assert.match(journalSrc, /export function awaySeconds/, 'Sparmodus misst keine Abwesenheit');
+  // Fehler dürfen nicht nur in der Konsole landen.
+  assert.match(journalSrc, /addEventListener\('error'/, 'Laufzeitfehler werden nicht gesammelt');
+});
+
+test('Tageszeit hat eine Anzeige und ein eigenes Modul', () => {
+  assert.match(daySrc, /export function dayPhaseLabel/);
+  assert.match(mainSrc, /dayPhaseLabel\(/, 'Tageszeit wird nicht angezeigt');
+  assert.match(mainSrc, /drawDayLight\(/, 'Tageszeit färbt die Karte nicht');
+  assert.match(mainSrc, /LIGHT_KEYS/, 'Lichtstufen fehlen');
+});
+
+test('Symbole für die neuen Panels werden gemalt, nicht gesetzt', () => {
+  assert.match(glyphSrc, /export function buildPanelGlyph/);
+  assert.match(glyphSrc, /export function buildPhaseGlyph/);
+  assert.match(mainSrc, /buildPanelGlyph/);
+  const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  const visible = glyphSrc.replace(/^\s*\/\/.*$/gm, '');
+  assert.ok(!emoji.test(visible), 'Symbole enthalten Emoji-Zeichen');
+});

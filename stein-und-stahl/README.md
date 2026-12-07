@@ -71,9 +71,42 @@ Im Atlas ist es direkt über [`index.html`](index.html) verlinkt.
 | `Leertaste` | Pause |
 | `+` / `-` | Spieltempo |
 | `Esc` | Abbrechen / Auswahl aufheben / Menü |
+| `J` | Tagebuch (Chronik, Patchnotes, Fehler, Sparmodus) |
 
 Ziel: alle Gebäude des Gegners zerstören – oder das Weltwunder fertigstellen.
 Wer keine Gebäude mehr hat, verliert.
+
+### Am Handy
+
+| Geste | Wirkung |
+| --- | --- |
+| Ziehen mit einem Finger | Karte verschieben (immer, auch über Einheiten) |
+| Tippen | Einheit oder Gebäude wählen |
+| Doppeltipp | Alle eigenen Einheiten im Umkreis wählen |
+| Lange drücken, dann ziehen | Auswahlrahmen aufziehen wie unter Windows |
+| Zwei Finger | Zoomen um den Punkt zwischen den Fingern |
+| Ziehen auf der Minimap | Karte springt mit, wie ein Kartenausschnitt |
+| Tagebuch-Knopf in der Kopfzeile | Chronik, Patchnotes, Fehlerbericht, Sparmodus |
+
+Die Minimap sitzt jetzt **oben rechts**, das Auswahlfenster ist auf schmalen
+Bildschirmen ein **Blatt am unteren Rand**. Damit bleibt die Mitte der Karte frei
+und man sieht seine Dorfbewohner, auch wenn ein Fenster offen ist.
+
+## Tagebuch, Patchnotes, Fehler und Sparmodus
+
+Ein eigenes Fenster (`J` oder der Notizblock in der Kopfzeile) bündelt alles,
+was man während einer Partie nachlesen will:
+
+| Reiter | Inhalt |
+| --- | --- |
+| **Chronik** | Jedes Spielereignis (Bau, Forschung, Zeitalter, Angriff, Verlust) mit Spielzeit. Bleibt im Browser gespeichert, auch über einen Neustart hinweg. |
+| **Patchnotes** | Was sich in welcher Fassung geändert hat. Die aktuelle Fassung steht auch im Startmenü. |
+| **Fehler** | Sammelt Laufzeitfehler (`window.onerror`, unbehandelte Zusagen) mit Datei und Zeile, zählt Wiederholungen und erlaubt eigene Berichte. Einträge lassen sich als erledigt markieren. |
+| **Sparmodus** | Läuft der Reiter im Hintergrund oder schläft das Gerät, wird die Zeit gemessen und beim Zurückkommen in wenigen großen Schritten nachgerechnet — gedeckelt auf zehn Minuten Spielzeit, damit eine Siedlung nicht über Nacht verfällt. Speichert beim Verlassen des Tabs. |
+| **Über** | Fassung, Bildrate, Steuerung, Speicherstand, Knopf zum sofortigen Speichern. |
+
+Alles davon ist lokal: Chronik und Fehler liegen im `localStorage`, es gibt
+keinen Server und keine Übertragung.
 
 ## Struktur
 
@@ -86,6 +119,9 @@ src/rng.js          deterministischer Zufall und Geometriehelfer
 src/pathfinding.js  A*-Pfadfindung auf dem Kachelgitter mit Sichtlinien-Glättung
 src/engine.js       Simulation: Wirtschaft, Bau, Kampf, KI, Siegbedingungen (ohne DOM)
 src/sprites.js      prozedurale Grafik für Gelände, Rohstoffe, Einheiten, Gebäude
+src/glyphs.js       gemalte Symbole für Kopfzeile und Tagebuch (Sonne, Mond, Schild, Notizen …)
+src/journal.js      Chronik, Patchnotes, Fehlerbericht und Sparmodus
+src/daycycle.js     Tageszeit (Morgen, Mittag, Abend, Nacht) für Licht und Anzeige
 src/sfx.js          WebAudio-Töne (Klick, Bau, Angriff, Sieg …)
 src/main.js         Renderer, Kamera, Eingabe, Panels, Menü, Speichern
 tests/              Unit-Tests der Simulation und der Karten
