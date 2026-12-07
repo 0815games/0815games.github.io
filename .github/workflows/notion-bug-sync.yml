@@ -17,14 +17,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Prüfen ob NOTION_TOKEN gesetzt ist
+      - name: Prüfen ob Notion-Token gesetzt ist
         id: check
         env:
-          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN || secrets.notion }}
         run: |
           if [ -z "$NOTION_TOKEN" ]; then
             echo "has_token=false" >> "$GITHUB_OUTPUT"
-            echo "NOTION_TOKEN Secret ist noch nicht hinterlegt — Sync übersprungen."
+            echo "Weder NOTION_TOKEN noch notion Secret ist hinterlegt — Sync übersprungen."
           else
             echo "has_token=true" >> "$GITHUB_OUTPUT"
           fi
@@ -44,7 +44,7 @@ jobs:
       - name: Notion-Screenshots herunterladen
         if: steps.check.outputs.has_token == 'true'
         env:
-          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN || secrets.notion }}
         run: node tools/sync-notion-bugs.mjs /tmp/bug-assets
 
       - name: Screenshots in Branch bug-assets spiegeln
