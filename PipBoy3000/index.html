@@ -97,10 +97,10 @@
          externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
          Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter. -->
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
-    <meta name="pipboy-build" content="14.0.73">
+    <meta name="pipboy-build" content="14.0.74">
     
-    <link rel="stylesheet" href="app.css?v=14.0.73">
-    <link rel="stylesheet" href="style.css?v=14.0.73">
+    <link rel="stylesheet" href="app.css?v=14.0.74">
+    <link rel="stylesheet" href="style.css?v=14.0.74">
     
     <style>
         @keyframes spin-reverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
@@ -281,8 +281,9 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
             <h1 class="text-3xl text-red-500 font-bold mb-2 blink-red border-b-2 border-red-600 pb-2 tracking-widest uppercase">FATAL SYSTEM ERROR</h1>
             <p class="text-red-400 mb-3 text-sm">Das System ist abgestürzt. Bitte kopiere diesen Bericht:</p>
             <textarea id="crash-report-text" class="w-full h-56 bg-[#110000] border-2 border-red-600 text-red-300 font-mono text-xs p-2 mb-4 selectable" readonly></textarea>
-            <div class="flex gap-2 w-full">
+            <div class="flex gap-2 w-full flex-wrap">
                 <button onclick="copyCrashReport()" class="action-button flex-1 border-red-500 text-red-400 font-bold">BERICHT KOPIEREN</button>
+                <button onclick="if(typeof UI!=='undefined'&&UI.openQuickBugReport)UI.openQuickBugReport('crash', document.getElementById('crash-report-text')?.value?.slice(0, 260) || null)" class="action-button flex-1 border-yellow-500 text-yellow-400 font-bold">BUG-BOARD</button>
                 <button onclick="location.reload()" class="action-button flex-1 border-green-700 text-green-400">NEUSTART</button>
             </div>
         </div>
@@ -451,8 +452,9 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
 
     <div id="game-screen" class="hidden opacity-0 transition-opacity duration-1000 bg-[#000]">
         <header id="game-header" class="flex flex-col w-full z-30 shrink-0 relative bg-[#001100] border-b-2 border-[#39ff14]">
-            <div class="hud-xp w-full h-[16px] bg-[#040b04] border-b border-yellow-500/70 relative overflow-hidden">
+            <div class="hud-xp w-full h-[16px] bg-[#040b04] border-b border-yellow-500/70 relative overflow-hidden" title="1 Sekunde gedrückt halten: Quick-Bug-Report (PC: Strg+Shift+B)">
                  <div id="bar-exp-top" class="absolute top-0 left-0 h-full bg-gradient-to-r from-yellow-600 via-amber-400 to-yellow-300 transition-all duration-300" style="width: 0%"></div>
+                 <div id="hud-xp-hold-fill" class="hud-xp-hold-fill" aria-hidden="true"></div>
                  <div class="relative z-10 h-full text-[11px] font-mono tracking-widest flex items-center justify-center text-white font-bold leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]"><span id="val-xp-txt">0</span>% XP</div>
             </div>
             <div class="hud-leiste">
@@ -753,6 +755,6 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     };
 </script>
 
-    <script src="app.js?v=14.0.73"></script>
+    <script src="app.js?v=14.0.74"></script>
 </body>
 </html>

@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.74',
+    datum: '2026-11-24',
+    title: 'Ingame Quick-Bug-Report mit Live-Screenshot & Notion-Sync',
+    punkte: [
+      'Sofort-Auslöser (`ui_bug_report.js`, `shell/index.html`): **EXP-Leiste oben 1 Sekunde gedrückt halten** (Handy & Desktop) oder **`Strg+Shift+B`** (PC) sowie ein Direkt-Button (`🐞 MELDEN`) in roten Fehler-Toasts und am Absturz-Bildschirm öffnen sofort das Bug-Fenster.',
+      'Live-Screenshot & Bestätigung (`ui_bug_report.js`): Friert den aktuellen Spielbildschirm ein, **bevor** das Eingabefenster erscheint, zeigt eine Vorschau und sendet erst nach ausdrücklicher Checkbox-Bestätigung an das 0815-Bug-Board (Notion `Bugs — Schnell-Liste`, ohne E-Mail-/Passwortdaten).'
+    ]
+  },
+  {
     version: '14.0.73',
     datum: '2026-11-24',
     title: 'Koop-Bugfixes: Trupp-Beitritt & Mobile-/Vollbild-HUD-Layout',

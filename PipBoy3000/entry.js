@@ -20,6 +20,7 @@ import './src/network.js';
 import './src/social.js';
 import './src/coop-session.js';
 import './src/ui/ui_core.js';
+import './src/ui/ui_bug_report.js';
 import './src/ui/ui_coop_combat.js';
 import './src/ui/ui_coop_sector.js';
 import './src/ui/ui_item_symbol.js';
