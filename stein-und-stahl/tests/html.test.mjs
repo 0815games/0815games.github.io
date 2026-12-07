@@ -138,3 +138,129 @@ test('Symbole für die neuen Panels werden gemalt, nicht gesetzt', () => {
   const visible = glyphSrc.replace(/^\s*\/\/.*$/gm, '');
   assert.ok(!emoji.test(visible), 'Symbole enthalten Emoji-Zeichen');
 });
+
+// ------------------------------------------------------------ Volles Spielerlebnis
+// Startbildschirm, Vorspann, Einstellungen und Tageszeit-Musik. Geprüft wird
+// die Verdrahtung im Quelltext, damit ein fehlender Import nicht erst im
+// Browser auffällt.
+
+const settingsSrc = await readFile(resolve(root, 'src/settings.js'), 'utf8');
+const settingsUiSrc = await readFile(resolve(root, 'src/settingsui.js'), 'utf8');
+const introSrc = await readFile(resolve(root, 'src/intro.js'), 'utf8');
+const introPlayerSrc = await readFile(resolve(root, 'src/introplayer.js'), 'utf8');
+const musicSrc = await readFile(resolve(root, 'src/music.js'), 'utf8');
+const sfxSrc = await readFile(resolve(root, 'src/sfx.js'), 'utf8');
+
+test('Einstellungen haben einen eigenen Speicherort und alle Gruppen', () => {
+  assert.match(settingsSrc, /stein-stahl\.settings\.v2/, 'kein eigener Schlüssel für Fassung 2');
+  assert.match(settingsSrc, /export const DEFAULTS/);
+  assert.match(settingsSrc, /export const SETTING_GROUPS/);
+  assert.match(settingsSrc, /export function loadSettings/);
+  assert.match(settingsSrc, /export function resetSettings/);
+  assert.match(settingsSrc, /export function sanitize/, 'kaputte Werte werden nicht abgefangen');
+  // Alte Tonwahl darf nicht verloren gehen.
+  assert.match(settingsSrc, /stein-stahl\.settings\.v1/);
+  for (const key of ['soundOn', 'sfxVolume', 'musicOn', 'musicVolume', 'effects', 'dayNight',
+    'critters', 'cloudShadows', 'autosaveSeconds', 'afkCapMinutes', 'tutorialHints',
+    'introOn', 'cameraFlyIn', 'doubleTapMs', 'panSensitivity', 'tapClearsSelection']) {
+    assert.match(settingsSrc, new RegExp(`\\b${key}:`), `Einstellung fehlt: ${key}`);
+  }
+  for (const group of ['Ton', 'Grafik', 'Spiel', 'Einstieg', 'Bedienung']) {
+    assert.match(settingsSrc, new RegExp(`title: '${group}'`), `Gruppe fehlt: ${group}`);
+  }
+});
+
+test('Einstellungen werden als Oberfläche gebaut und gebunden', () => {
+  assert.match(settingsUiSrc, /export function settingsHtml/);
+  assert.match(settingsUiSrc, /export function bindSettings/);
+  assert.match(settingsUiSrc, /export function syncSettings/);
+  assert.match(settingsUiSrc, /type === 'toggle'/);
+  assert.match(settingsUiSrc, /type === 'range'/);
+  assert.match(mainSrc, /settingsHtml\(/, 'Einstellungsfläche wird nicht gebaut');
+  assert.match(mainSrc, /applySetting\(/, 'Änderungen kommen nicht im Spiel an');
+  assert.match(mainSrc, /bindSettings\(/, 'Schalter werden nicht verdrahtet');
+  // Auch mitten im Spiel erreichbar.
+  assert.match(html, /data-tab="settings"/, 'kein Einstellungs-Reiter im Tagebuch');
+  assert.match(mainSrc, /journalSettingsHtml/);
+  // Und im Startbildschirm.
+  assert.match(mainSrc, /mode === 'settings'/);
+  assert.match(mainSrc, /data-reset-settings/);
+  assert.match(css, /\.set-switch/, 'Stylesheet für Schalter fehlt');
+  assert.match(css, /\.set-range/);
+});
+
+test('Einstellungen wirken: Effekte, Tageslicht, Kleintiere, Eingabe, Speichern', () => {
+  assert.match(mainSrc, /settings\.effects === 'minimal'/, 'Effektstufe wird nicht ausgewertet');
+  assert.match(mainSrc, /settings\.dayNight/, 'Tageslicht lässt sich nicht abschalten');
+  assert.match(mainSrc, /settings\.cloudShadows/, 'Wolkenschatten lassen sich nicht abschalten');
+  assert.match(mainSrc, /settings\.critters/, 'Kleintiere lassen sich nicht abschalten');
+  assert.match(mainSrc, /drawCritters/, 'Kleintiere werden nicht gezeichnet');
+  assert.match(mainSrc, /ui\.flyTo/, 'Kameraflug fehlt');
+  assert.match(mainSrc, /settings\.doubleTapMs/, 'Doppeltipp-Zeit ist fest verdrahtet');
+  assert.match(mainSrc, /settings\.panSensitivity/, 'Wisch-Empfindlichkeit fehlt');
+  assert.match(mainSrc, /settings\.tapClearsSelection/, 'Tippen hebt Auswahl nicht mehr auf');
+  assert.match(mainSrc, /settings\.autosaveSeconds/, 'Speicherintervall ist fest');
+  assert.match(mainSrc, /settings\.afkCapMinutes/, 'Sparmodus-Deckel ist fest');
+  assert.match(mainSrc, /settings\.tutorialHints/, 'Tutorial-Hinweise fehlen');
+  assert.match(html, /id="tutorial"/, 'Sprechblase für Hinweise fehlt');
+  assert.match(mainSrc, /tutorialBubble/, 'Hinweise werden nicht angezeigt');
+  assert.match(css, /\.tutorial/, 'Stylesheet für Hinweise fehlt');
+  assert.match(mainSrc, /settings\.musicOn/, 'Musik lässt sich nicht abschalten');
+  assert.match(mainSrc, /sfx\.setVolume/, 'Geräusch-Lautstärke wird nicht gesetzt');
+});
+
+test('Vorspann: gemalte Bilder, überspringbar, merkt sich das Überspringen', () => {
+  assert.match(html, /id="intro"/, 'Vorspann-Overlay fehlt');
+  assert.match(html, /data-intro-next/, 'Weiter-Knopf fehlt');
+  assert.match(html, /data-intro-skip/, 'Überspringen-Knopf fehlt');
+  assert.match(html, /data-intro-never/, '„Nicht mehr zeigen“ fehlt');
+  assert.match(introSrc, /export const INTRO_SCENES/);
+  assert.match(introSrc, /export function paintIntroScene/);
+  assert.match(introSrc, /export function paintKeyArt/);
+  for (const id of ['arrival', 'felling', 'smoke', 'banner']) {
+    assert.match(introSrc, new RegExp(`id: '${id}'`), `Vorspann-Bild fehlt: ${id}`);
+  }
+  assert.match(introPlayerSrc, /export function createIntro/);
+  assert.match(introPlayerSrc, /Escape/, 'Vorspann lässt sich nicht mit Esc beenden');
+  assert.match(mainSrc, /beginNewGame/, 'Neue Partie geht nicht über den Vorspann');
+  assert.match(mainSrc, /settings\.introOn/, 'Vorspann-Schalter wird nicht gelesen');
+  // Kein Video, keine Bilddatei.
+  assert.ok(!/\.(?:png|jpe?g|webp|mp4|webm)['"]/.test(introSrc + introPlayerSrc), 'Vorspann lädt Bilddateien');
+});
+
+test('Startbildschirm: Artwork, Fassung, Ladebalken und alle Wege ins Spiel', () => {
+  assert.match(mainSrc, /menu-art-wide/, 'Artwork-Fläche fehlt');
+  assert.match(mainSrc, /paintKeyArt/, 'Artwork wird nicht gemalt');
+  assert.match(mainSrc, /menu-keyart/, 'Canvas für das Artwork fehlt');
+  assert.match(mainSrc, /menu-load/, 'Ladebalken fehlt');
+  assert.match(css, /\.menu-art-wide/, 'Stylesheet für das Artwork fehlt');
+  assert.match(css, /\.menu-load/, 'Stylesheet für den Ladebalken fehlt');
+  for (const btn of ['data-resume', 'data-new', 'data-continue', 'data-settings', 'data-help', 'data-journal-menu']) {
+    assert.match(mainSrc, new RegExp(btn), `Startknopf fehlt: ${btn}`);
+  }
+  assert.match(mainSrc, /APP_VERSION/, 'Fassungsnummer fehlt im Startbildschirm');
+  // Sieg und Niederlage bekommen ebenfalls ein Bild.
+  assert.match(mainSrc, /paintMenuKeyArt\(win \? 'victory' : 'defeat'\)/, 'Sieg/Niederlage ohne Bild');
+  assert.match(css, /\.intro-never/, 'Stylesheet für „nicht mehr zeigen“ fehlt');
+  const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  for (const [name, src] of [['settings', settingsSrc], ['settingsui', settingsUiSrc],
+    ['intro', introSrc], ['introplayer', introPlayerSrc], ['music', musicSrc]]) {
+    const visible = src.replace(/^\s*\/\/.*$/gm, '');
+    assert.ok(!emoji.test(visible), `${name}.js enthält Emoji-Zeichen`);
+  }
+});
+
+test('Musik ist synthetisch und folgt der Tageszeit', () => {
+  assert.match(musicSrc, /AudioContext/, 'keine WebAudio-Kette');
+  assert.match(musicSrc, /export const music/);
+  for (const phase of ['Morgen', 'Mittag', 'Abend', 'Nacht']) {
+    assert.match(musicSrc, new RegExp(`${phase}: \\[`), `Tonleiter fehlt: ${phase}`);
+  }
+  assert.match(musicSrc, /setPhase/, 'Musik kennt die Tageszeit nicht');
+  assert.match(mainSrc, /music\.setPhase\(/, 'Musik wird nicht an die Tageszeit gekoppelt');
+  assert.match(mainSrc, /music\.start\(/, 'Musik startet nicht');
+  assert.match(mainSrc, /music\.stop\(/, 'Musik hört nicht auf');
+  assert.match(sfxSrc, /setVolume/, 'Geräusche ohne Lautstärke');
+  assert.match(sfxSrc, /gain \*= sfxVolume/, 'Lautstärke wird nicht angewendet');
+  assert.ok(!/\.(?:mp3|ogg|wav|m4a)['"]/.test(musicSrc), 'Musik lädt Audiodateien');
+});

@@ -3,6 +3,7 @@
 
 let ctx = null;
 let enabled = false;
+let sfxVolume = 0.7;
 
 function ensure() {
   if (!enabled) return null;
@@ -18,6 +19,7 @@ function ensure() {
 function tone(freq, duration, type = 'sine', gain = 0.04, slideTo = null, delay = 0) {
   const audio = ensure();
   if (!audio) return;
+  gain *= sfxVolume;
   const start = audio.currentTime + delay;
   const osc = audio.createOscillator();
   const amp = audio.createGain();
@@ -35,6 +37,7 @@ function tone(freq, duration, type = 'sine', gain = 0.04, slideTo = null, delay 
 function noise(duration, gain = 0.03) {
   const audio = ensure();
   if (!audio) return;
+  gain *= sfxVolume;
   const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * duration), audio.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
@@ -50,6 +53,17 @@ export const sfx = {
   setEnabled(value) {
     enabled = !!value;
     if (enabled) ensure();
+  },
+  setVolume(value) {
+    const n = Number(value);
+    sfxVolume = Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.7;
+  },
+  get volume() { return sfxVolume; },
+  /** Kurzer Ton, wenn eine neue Partie beginnt. */
+  begin() {
+    tone(262, 0.24, 'triangle', 0.05);
+    tone(392, 0.3, 'triangle', 0.04, null, 0.12);
+    tone(523, 0.4, 'sine', 0.045, null, 0.24);
   },
   get enabled() { return enabled; },
   click() { tone(520, 0.06, 'triangle', 0.03); },
