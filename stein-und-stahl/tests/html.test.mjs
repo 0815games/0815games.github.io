@@ -57,3 +57,25 @@ test('Spiel verweist auf die Spielebibliothek und speichert lokal', () => {
   assert.match(mainSrc, /addEventListener\('pointerdown'/);
   assert.match(mainSrc, /requestAnimationFrame\(frame\)/);
 });
+
+test('Grafikschicht stellt Icons und Startszene ohne Emojis bereit', () => {
+  assert.match(html, /id="menu-scene"/, 'Startszene-Canvas fehlt');
+  assert.match(css, /\.ico-art/, 'Icon-Klasse für gemalte Sprites fehlt');
+  assert.match(css, /\.menu-scene/, 'Stylesheet für die Startszene fehlt');
+  assert.match(mainSrc, /installIcons\(\)/, 'Icons werden nicht installiert');
+  assert.match(mainSrc, /--icon-/, 'Icons werden nicht als CSS-Variablen gesetzt');
+  assert.match(mainSrc, /bakeTerrainChunks/, 'Gelände wird nicht vorgerendert');
+  // Keine Emoji-Icons mehr in der generierten Oberfläche
+  const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  const visible = mainSrc.replace(/^\s*\/\/.*$/gm, '');
+  assert.ok(!emoji.test(visible), 'Oberfläche enthält noch Emoji-Zeichen');
+});
+
+test('Sprite-Modul exportiert die neuen Zeichenbausteine', async () => {
+  const src = await readFile(resolve(root, 'src/sprites.js'), 'utf8');
+  for (const name of ['createGroundTiles', 'createMacroCanvas', 'drawDirtTile', 'drawWaterTile',
+    'drawRockTile', 'drawResource', 'drawScenery', 'drawUnit', 'drawBuilding', 'drawBlueprint',
+    'softShadow']) {
+    assert.match(src, new RegExp(`export function ${name}\\(`), `Export fehlt: ${name}`);
+  }
+});
