@@ -1,0 +1,169 @@
+// Stein & Stahl — Spieltagebuch (Chronik), Patchnotes, Fehlerbericht und
+// Sparmodus. Alles läuft im Browser, ohne Server: Einträge liegen im
+// localStorage, damit sie einen Neustart überleben.
+
+const KEY_LOG = 'stein-stahl.log.v1';
+const KEY_BUGS = 'stein-stahl.bugs.v1';
+const KEY_AFK = 'stein-stahl.afk.v1';
+
+export const APP_VERSION = '1.2.0';
+export const APP_VERSION_NAME = 'Ufer & Wege';
+
+// ---------------------------------------------------------------- Chronik
+
+/** Eine Zeile ins Tagebuch schreiben. Nicht jede Meldung ist ein Bauwerk –
+ *  das Feld `kind` steuert nur die Farbe in der Liste. */
+export function addLog(kind, text, extra = {}) {
+  const entries = read(KEY_LOG, []);
+  entries.push({
+    t: extra.time ?? Date.now(),
+    game: extra.gameTime ?? null,
+    kind,
+    text: String(text).slice(0, 240),
+  });
+  // Nur die letzten 80 Zeilen behalten: ein Tagebuch, kein Archiv.
+  const trimmed = entries.slice(-80);
+  write(KEY_LOG, trimmed);
+  return trimmed;
+}
+
+export function readLog() {
+  return read(KEY_LOG, []);
+}
+
+export function clearLog() {
+  write(KEY_LOG, []);
+}
+
+// ---------------------------------------------------------------- Patchnotes
+
+export const CHANGELOG = [
+  {
+    version: '1.2.0',
+    name: 'Ufer & Wege',
+    date: '2026-12-07',
+    entries: [
+      ['neu', 'Uferlinie als echte Kurve: Sandufer, Flachwasser und Gischt statt Treppenkanten.'],
+      ['neu', 'Wege mit Radspuren, Kieseln und Holzbrücken zwischen den Gebäuden.'],
+      ['neu', 'Waldboden aus Laub und Moos, blühende Wiesen, Schmetterlinge und Vögel.'],
+      ['neu', 'Tageszeit mit Morgen, Mittag, Abend und Nacht; Fenster leuchten im Dunkeln.'],
+      ['neu', 'Höfe mit Garten, Wäscheleine, Hühnern und Zäunen; Marktstand und Brunnen.'],
+    ],
+  },
+  {
+    version: '1.1.0',
+    name: 'Volle Hütte',
+    date: '2026-12-07',
+    entries: [
+      ['neu', 'Durchgehende Geländekarte ohne Kachelnähte.'],
+      ['neu', 'Gemalte Symbole für alle Gebäude, Einheiten und Befehle.'],
+      ['besser', 'Startbildschirm mit Abenddorf und neues Schlüsselbild.'],
+    ],
+  },
+  {
+    version: '1.0.0',
+    name: 'Grundstein',
+    date: '2026-12-06',
+    entries: [
+      ['neu', 'Echtzeit-Strategie mit drei Zeitaltern, vier Rohstoffen und Weltwunder.'],
+      ['neu', 'Dorfaufbau, Forschung, Belagerung und drei Schwierigkeitsstufen.'],
+    ],
+  },
+];
+
+// ---------------------------------------------------------------- Fehlerbericht
+
+export function readBugs() {
+  return read(KEY_BUGS, []);
+}
+
+/** Fehler sammeln statt nur in der Konsole zu landen. Doppelte Meldungen
+ *  werden gezählt, damit ein Dauerfehler die Liste nicht flutet. */
+export function reportBug(text, detail = '') {
+  const bugs = readBugs();
+  const clean = String(text).slice(0, 240);
+  const same = bugs.find(b => b.text === clean);
+  if (same) {
+    same.count = (same.count || 1) + 1;
+    same.last = Date.now();
+  } else {
+    bugs.push({
+      id: `bug-${Date.now().toString(36)}`,
+      text: clean,
+      detail: String(detail).slice(0, 600),
+      count: 1,
+      first: Date.now(),
+      last: Date.now(),
+      version: APP_VERSION,
+      open: true,
+    });
+  }
+  write(KEY_BUGS, bugs.slice(-40));
+  return bugs;
+}
+
+export function closeBug(id) {
+  const bugs = readBugs().map(b => (b.id === id ? { ...b, open: false } : b));
+  write(KEY_BUGS, bugs);
+  return bugs;
+}
+
+export function clearBugs() {
+  write(KEY_BUGS, []);
+}
+
+/** Sammelt Laufzeitfehler des Spiels ein, ohne den Ablauf zu stören. */
+export function installBugCatcher(win = window) {
+  if (win.__steinBugCatcher) return;
+  win.__steinBugCatcher = true;
+  win.addEventListener('error', ev => {
+    try {
+      const where = ev.filename ? `${ev.filename.split('/').pop()}:${ev.lineno}` : 'unbekannt';
+      reportBug(ev.message || 'Unbekannter Fehler', where);
+    } catch {}
+  });
+  win.addEventListener('unhandledrejection', ev => {
+    try {
+      reportBug(`Unbehandelte Zusage: ${ev.reason?.message || ev.reason}`, 'Promise');
+    } catch {}
+  });
+}
+
+// ---------------------------------------------------------------- Sparmodus
+// Läuft der Reiter im Hintergrund oder schläft das Gerät, sammelt der Sparmodus
+// die verstrichene Zeit und lässt die Siedlung beim Zurückkommen in wenigen
+// großen Schritten nachrechnen — gedeckelt, damit nichts unkontrolliert wächst.
+
+export function loadAfk() {
+  return read(KEY_AFK, { lastSeen: Date.now(), totalAway: 0, sessions: 0 });
+}
+
+export function saveAfk(state) {
+  write(KEY_AFK, state);
+}
+
+/** Wie viel Zeit ist seit dem letzten Besuch vergangen (in Sekunden Spielzeit,
+ *  mit Deckel)? Rechnet auch die Zeit mit, in der der Reiter nur inaktiv war. */
+export function awaySeconds(state, now = Date.now(), cap = 3600 * 6) {
+  const away = Math.max(0, (now - (state.lastSeen || now)) / 1000);
+  return Math.min(cap, away * 2);
+}
+
+// ---------------------------------------------------------------- Speicher
+
+function read(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const value = JSON.parse(raw);
+    return value ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function write(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}

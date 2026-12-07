@@ -22,7 +22,9 @@
       </div>
       <div class="stat" id="pop-stat" title="Bevölkerung"><i class="ico-act" style="background-image:var(--icon-act-pop)" aria-hidden="true"></i><b id="pop-text">0/0</b></div>
       <div class="stat age" id="age-stat"><i class="ico-act" style="background-image:var(--icon-act-age)" aria-hidden="true"></i><b id="age-text">Stämme</b></div>
+      <div class="stat" id="phase-stat" title="Tageszeit"><i class="ico-act" style="background-image:var(--icon-act-sun)" aria-hidden="true"></i><b id="phase-text">Tag</b></div>
       <div class="stat clock" id="clock">00:00</div>
+      <button type="button" class="icon-btn" id="btn-journal" aria-label="Tagebuch" title="Tagebuch: Chronik, Patchnotes, Fehler"><i class="ico-act" style="background-image:var(--icon-act-notes)" aria-hidden="true"></i></button>
       <button type="button" class="icon-btn" id="btn-menu" aria-label="Menü" title="Menü (Esc)"><i class="ico-act" style="background-image:var(--icon-act-menu)" aria-hidden="true"></i></button>
     </header>
 
@@ -35,6 +37,18 @@
     <div class="minimap-wrap" id="minimap-wrap">
       <canvas id="minimap" width="220" height="220" aria-label="Minimap"></canvas>
       <button type="button" class="idle-btn" id="btn-idle" title="Zum nächsten müßigen Dorfbewohner (.)">Ø</button>
+    </div>
+
+    <div id="journal" class="journal" hidden role="dialog" aria-label="Tagebuch">
+      <div class="journal-tabs" role="tablist" aria-label="Tagebuch-Bereiche">
+        <button type="button" class="jt on" data-tab="log" role="tab" aria-selected="true"><i class="ico-act" style="background-image:var(--icon-act-shield)" aria-hidden="true"></i><span>Chronik</span></button>
+        <button type="button" class="jt" data-tab="patch" role="tab" aria-selected="false"><i class="ico-act" style="background-image:var(--icon-act-notes)" aria-hidden="true"></i><span>Patchnotes</span></button>
+        <button type="button" class="jt" data-tab="bugs" role="tab" aria-selected="false"><i class="ico-act" style="background-image:var(--icon-act-bell)" aria-hidden="true"></i><span>Fehler</span><b class="badge" id="bug-badge" hidden>0</b></button>
+        <button type="button" class="jt" data-tab="afk" role="tab" aria-selected="false"><i class="ico-act" style="background-image:var(--icon-act-moon)" aria-hidden="true"></i><span>Sparmodus</span></button>
+        <button type="button" class="jt" data-tab="about" role="tab" aria-selected="false"><i class="ico-act" style="background-image:var(--icon-act-gear)" aria-hidden="true"></i><span>Über</span></button>
+        <button type="button" class="journal-close" id="journal-close" aria-label="Tagebuch schließen">×</button>
+      </div>
+      <div class="journal-body" id="journal-body"></div>
     </div>
 
     <div id="overlay" class="overlay">

@@ -125,6 +125,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: var(--shadow);
 }
 .stat.full { color: #ffb1a6; border-color: #e6604f88; }
+/* Tageszeit: Symbol plus Wort, damit man ohne Uhr weiß, wann es ist. */
+#phase-stat { display: inline-flex; align-items: center; gap: 6px; color: #ffe6b0; }
+#phase-stat .ico-act { width: 17px; height: 17px; background-size: contain; background-repeat: no-repeat; }
 .stat.age { color: #f4dfa6; }
 .stat.clock { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
 .icon-btn {
@@ -324,7 +327,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   position: absolute;
   z-index: 5;
   right: max(12px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
+  top: calc(max(8px, env(safe-area-inset-top)) + 46px);
   padding: 5px;
   border: 1px solid var(--panel-edge);
   border-radius: 12px;
@@ -360,6 +363,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   overflow: auto;
 }
 .overlay[hidden] { display: none; }
+/* Tagebuch über dem Startmenü, damit „Patchnotes ansehen“ das Blatt nach vorn holt. */
+.journal { z-index: 30; }
 .menu-card {
   width: min(620px, 100%);
   padding: 26px 28px 22px;
@@ -448,24 +453,41 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* --------------------------------------------------- Mobil */
 @media (max-width: 760px) {
-  .topbar { gap: 5px; }
+  .topbar { gap: 4px; }
+  /* Auf schmalen Geräten nur das Symbol für die Tageszeit — der Platz gehört
+     den Rohstoffen und Knöpfen. */
+  #phase-stat { padding: 5px 7px; }
+  #phase-stat b { display: none; }
+  .icon-btn { width: 32px; height: 32px; }
   .res { padding: 3px 4px; }
   .res-item { padding: 2px 5px; font-size: 12px; gap: 4px; }
   .res-item .ico { width: 12px; height: 12px; }
-  .stat { padding: 5px 8px; font-size: 11px; }
+  .stat { padding: 5px 7px; font-size: 11px; }
   .stat.clock { display: none; }
   .icon-btn { width: 34px; height: 34px; }
-  .build-bar { width: calc(100vw - 24px); bottom: max(10px, env(safe-area-inset-bottom)); }
+  .build-bar {
+    width: calc(100vw - 16px);
+    left: 8px;
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 6px);
+  }
+  /* Wenn das Auswahlfenster offen ist, rutscht die Bauleiste darüber.
+     Die Höhe des Blattes meldet das Skript als --sheet-h. */
+  #app.sheet-info .build-bar { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 10px + var(--sheet-h, 0px)); }
   .build-grid { grid-template-columns: repeat(4, 1fr); }
   .bn { font-size: 10px; }
+  /* Auswahlfenster: unten als Blatt über die ganze Breite, damit nichts
+     Wichtiges am rechten Rand unter der Karte verschwindet. */
   .info-panel {
+    left: 8px;
     right: 8px;
-    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 150px);
-    width: min(300px, 68vw);
-    max-height: 46vh;
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 6px);
+    width: auto;
+    max-height: 34vh;
+    font-size: 12.5px;
   }
+  .info-panel .panel-head { padding-right: 34px; }
   #minimap { width: 104px; height: 104px; }
-  .minimap-wrap { right: 8px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 152px); }
+  .minimap-wrap { right: 8px; top: calc(max(8px, env(safe-area-inset-top)) + 48px); }
   .menu-card { padding: 20px 16px 18px; }
   .diff-row { grid-template-columns: 1fr; }
   .train-grid { grid-template-columns: 1fr; }
@@ -474,8 +496,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .build-bar { width: calc(100vw - 230px); left: 10px; transform: none; }
   .build-grid { grid-template-columns: repeat(6, 1fr); }
   .info-panel { bottom: 10px; right: 190px; width: 300px; max-height: 72vh; }
-  .minimap-wrap { right: 10px; bottom: 10px; }
-  #minimap { width: 120px; height: 120px; }
+  .minimap-wrap { right: 10px; top: 52px; }
+  #minimap { width: 118px; height: 118px; }
   .menu-card { max-height: 92vh; overflow: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -526,3 +548,183 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .topbar .icon-btn .ico-act { margin: 0; width: 18px; height: 18px; }
 .bar-pin .ico-act { width: 16px; height: 16px; margin: 0; vertical-align: -3px; }
 .bar-pin.on { color: var(--gold); }
+
+/* --------------------------------------------------- Tagebuch
+   Ein Blatt über dem Spiel: oben Reiter, darunter die Liste. Auf dem Handy
+   nimmt es fast den ganzen Bildschirm ein, auf dem Desktop bleibt es ein
+   Fenster in der Mitte. */
+.journal {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(680px, calc(100vw - 24px));
+  max-height: min(78vh, 720px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #d6c48c4d;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(240, 193, 74, .10), transparent 60%),
+    linear-gradient(180deg, rgba(29, 33, 24, .98), rgba(16, 19, 14, .99));
+  box-shadow: 0 30px 70px #000c, inset 0 1px 0 rgba(255, 245, 214, .08);
+  overflow: hidden;
+}
+.journal[hidden] { display: none; }
+.journal-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #ffffff12;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.journal-tabs::-webkit-scrollbar { display: none; }
+.jt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 7px 11px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.jt .ico-act { width: 17px; height: 17px; background-size: contain; background-repeat: no-repeat; opacity: .8; }
+.jt:hover { color: var(--ink); background: #ffffff0d; }
+.jt.on {
+  color: #fff3d4;
+  border-color: #d6c48c59;
+  background: linear-gradient(180deg, #3a4230, #262c1f);
+}
+.jt.on .ico-act { opacity: 1; }
+.jt .badge {
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-size: 10.5px;
+  line-height: 16px;
+  text-align: center;
+}
+.journal-close {
+  margin-left: auto;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #ffffff1f;
+  border-radius: 8px;
+  background: #ffffff0a;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+}
+.journal-close:hover { color: var(--ink); border-color: #ffffff40; }
+.journal-body {
+  padding: 12px 14px 16px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.journal-body h3 {
+  margin: 2px 0 8px;
+  font-size: 13px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.journal-body p { margin: 0 0 10px; color: #d8cfb6; }
+.journal-body small { color: var(--muted); }
+.log-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.log-list li {
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #ffffff08;
+  border-left: 3px solid #ffffff20;
+}
+.log-list li.k-build { border-left-color: var(--green); }
+.log-list li.k-attack, .log-list li.k-lost { border-left-color: var(--red); }
+.log-list li.k-tech, .log-list li.k-age { border-left-color: var(--gold); }
+.log-list li.k-trade { border-left-color: var(--blue); }
+.log-list li time { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11.5px; }
+.patch { margin: 0 0 16px; }
+.patch-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.patch-head b { font-size: 15px; color: #fff3d4; }
+.patch-head span { color: var(--gold); font-size: 12px; letter-spacing: .08em; }
+.patch-head small { margin-left: auto; }
+.patch ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.patch li { display: flex; gap: 8px; align-items: flex-start; }
+.patch li i {
+  flex: none;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  background: #ffffff14;
+  color: var(--muted);
+}
+.patch li.t-neu i { background: #2f5a2c; color: #b8f0a0; }
+.patch li.t-besser i { background: #4a4322; color: #f2dfa0; }
+.patch li.t-fix i { background: #4d2a26; color: #f3b3a8; }
+.bug-list { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.bug-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  border: 1px solid #ffffff14;
+  border-radius: 9px;
+  background: #ffffff08;
+}
+.bug-list li.done { opacity: .5; }
+.bug-list b { font-weight: 600; }
+.bug-list small { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; }
+.bug-list .pill { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; background: #ffffff14; }
+.journal textarea {
+  width: 100%;
+  min-height: 68px;
+  margin: 4px 0 8px;
+  padding: 9px 10px;
+  border: 1px solid #ffffff1f;
+  border-radius: 9px;
+  background: #0f130e;
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+.journal textarea:focus { outline: 2px solid #d6c48c66; outline-offset: 1px; }
+.journal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.journal-actions button {
+  padding: 8px 14px;
+  border: 1px solid #ffffff26;
+  border-radius: 9px;
+  background: #333a29;
+  font-size: 12.5px;
+}
+.journal-actions button.primary { background: #4d6b33; border-color: #8bbf5b66; }
+.journal-actions button.ghost { background: #ffffff0a; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0 0 12px; font-size: 12.5px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+.switch { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; background: #ffffff08; margin-bottom: 8px; }
+.switch b { font-weight: 600; }
+.switch small { display: block; color: var(--muted); font-size: 11.5px; }
+
+@media (max-width: 760px) {
+  .journal { width: calc(100vw - 12px); max-height: 84vh; border-radius: 13px; }
+  .journal-body { font-size: 12.5px; padding: 10px 11px 14px; }
+  .jt span { font-size: 11.5px; }
+  .log-list li { grid-template-columns: 52px 1fr; }
+}

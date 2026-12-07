@@ -11,9 +11,16 @@ import {
 import {
   makeCanvas, createGroundTiles, createMacroCanvas, drawDirtTile, drawWaterTile, drawRockTile,
   drawResource, drawScenery, drawUnit, drawBuilding, drawBlueprint, ellipse,
-  softShadow, mulberry,
+  softShadow, mulberry, shade,
 } from './sprites.js';
 import { sfx } from './sfx.js';
+import { buildPanelGlyph, buildPhaseGlyph } from './glyphs.js';
+import { dayPhaseLabel, dayTime } from './daycycle.js';
+import {
+  APP_VERSION, APP_VERSION_NAME, CHANGELOG,
+  addLog, readLog, clearLog, readBugs, reportBug, closeBug, clearBugs,
+  installBugCatcher, loadAfk, saveAfk, awaySeconds,
+} from './journal.js';
 
 const TILE = 64;
 // Farbe, mit der Gebäude/Einheiten in den UI-Icons eingefärbt werden.
@@ -42,6 +49,10 @@ const els = {
   overlay: document.getElementById('overlay'),
   menuCard: document.getElementById('menu-card'),
   minimapWrap: document.getElementById('minimap-wrap'),
+  journal: document.getElementById('journal'),
+  journalBody: document.getElementById('journal-body'),
+  bugBadge: document.getElementById('bug-badge'),
+  phase: document.getElementById('phase-text'),
 };
 
 const ui = {
@@ -625,6 +636,9 @@ function render(now) {
 
   ctx.restore();
 
+  // Lichtstimmung je Tageszeit (vor allen Bedienelementen)
+  drawDayLight(w, h);
+
   // Auswahlringe in Bildschirmkoordinaten (gleichmäßig dick)
   ctx.save();
   for (const unit of ui.selection) {
@@ -665,6 +679,71 @@ function render(now) {
   ctx.restore();
 
   drawMinimap();
+}
+
+
+// ---------------------------------------------------------------- Licht
+// Sehr weiche Farbflächen: morgens kühl, mittags klar, abends warm, nachts
+// tiefblau. Kein Bild, nur Verläufe.
+const LIGHT_KEYS = [
+  { at: 0.0, sky: '#8fa6c8', a: 0.44, warm: 0.0 },
+  { at: 0.14, sky: '#b9c3cf', a: 0.30, warm: 0.10 },
+  { at: 0.30, sky: '#fff1cf', a: 0.16, warm: 0.16 },
+  { at: 0.50, sky: '#fffdf2', a: 0.09, warm: 0.05 },
+  { at: 0.72, sky: '#ffb877', a: 0.24, warm: 0.28 },
+  { at: 0.86, sky: '#c98f86', a: 0.34, warm: 0.18 },
+  { at: 1.0, sky: '#8fa6c8', a: 0.44, warm: 0.0 },
+];
+
+const hexRgb = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+// Das Licht wird einmal je Farbstufe in eine kleine Zwischenfläche gezeichnet
+// und dann nur noch kopiert. Zwei Vollbild-Verläufe pro Frame wären auf
+// schwachen Geräten zu teuer.
+let lightCache = { key: '', canvas: null };
+
+function drawDayLight(w, h) {
+  const t = dayTime(ui.game ? ui.game.time : 0);
+  const step = Math.round(t * 180);            // 180 Stufen pro Tag
+  const key = `${step}:${Math.round(w)}x${Math.round(h)}`;
+  if (lightCache.key !== key || !lightCache.canvas) {
+    const tt = step / 180;
+    let a = LIGHT_KEYS[0], b = LIGHT_KEYS[LIGHT_KEYS.length - 1];
+    for (let i = 0; i < LIGHT_KEYS.length - 1; i++) {
+      if (tt >= LIGHT_KEYS[i].at && tt <= LIGHT_KEYS[i + 1].at) { a = LIGHT_KEYS[i]; b = LIGHT_KEYS[i + 1]; break; }
+    }
+    const k = (tt - a.at) / Math.max(0.0001, b.at - a.at);
+    const ca = hexRgb(a.sky), cb = hexRgb(b.sky);
+    const rgb = ca.map((v, i) => Math.round(v + (cb[i] - v) * k));
+    const alpha = a.a + (b.a - a.a) * k;
+    const warm = a.warm + (b.warm - a.warm) * k;
+    const k2 = Math.max(1, Math.min(2, w / 900));
+    const cv = makeCanvas(Math.round(w / k2), Math.round(h / k2));
+    const c = cv.getContext('2d');
+    const gw = cv.width, gh = cv.height;
+    const grad = c.createLinearGradient(0, 0, 0, gh);
+    grad.addColorStop(0, `rgba(${rgb.join(',')}, ${(alpha * 0.9).toFixed(3)})`);
+    grad.addColorStop(0.62, `rgba(${rgb.join(',')}, ${(alpha * 0.55).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(${rgb.join(',')}, ${(alpha * 0.75).toFixed(3)})`);
+    c.fillStyle = grad;
+    c.fillRect(0, 0, gw, gh);
+    if (warm > 0.02) {
+      c.globalCompositeOperation = 'overlay';
+      const warmGrad = c.createRadialGradient(gw * 0.3, gh * 0.18, 0, gw * 0.3, gh * 0.18, Math.max(gw, gh) * 0.85);
+      warmGrad.addColorStop(0, `rgba(255, 186, 108, ${warm.toFixed(3)})`);
+      warmGrad.addColorStop(1, 'rgba(255, 150, 90, 0)');
+      c.fillStyle = warmGrad;
+      c.fillRect(0, 0, gw, gh);
+    }
+    lightCache = { key, canvas: cv };
+  }
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(lightCache.canvas, 0, 0, w, h);
+  ctx.restore();
 }
 
 function drawCloudShadows(now, x0, y0, x1, y1, ts) {
@@ -1133,6 +1212,10 @@ function installIcons() {
   for (const key of RESOURCES) set(`res-${key}`, buildResIcon(key));
   // Aktionssymbole für Knöpfe (Angriff, Stopp, Bauen, Stufenaufstieg …)
   for (const key of Object.keys(ACTION_GLYPHS)) set(`act-${key}`, buildGlyph(key));
+  // Symbole für die neuen Panels (Chronik, Patchnotes, Fehlerbericht …)
+  for (const key of ['sun', 'sun-high', 'sun-down', 'moon', 'shield', 'notes', 'gear', 'bell', 'balance']) {
+    set(`act-${key}`, buildPanelGlyph(key));
+  }
   // Technologie-Icon: Schriftrolle, gezeichnet statt Emoji
   const scroll = makeCanvas(40, 40);
   const sc = scroll.getContext('2d');
@@ -1537,15 +1620,24 @@ let pinch = null;
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
+// Ein Zeigegerät für alles: Maus (ziehen = Rahmen), Finger (ziehen = Karte,
+// Doppeltipp = Einheiten in der Nähe) und Stift.
+let tapState = null;
+
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture?.(e.pointerId);
-  if (e.button === 2 || e.button === 1) {
+  if (e.pointerType === 'mouse' && e.button === 2) {
     e.preventDefault();
-    // Rechtsklick: Befehl
     handleRightClick(e.clientX, e.clientY);
     return;
   }
-  if (e.button !== 0) return;
+  if (e.pointerType === 'mouse' && e.button === 1) {
+    // Mittlere Maustaste: Karte greifen und schieben (wie in Kartenprogrammen).
+    e.preventDefault();
+    panning = { x: e.clientX, y: e.clientY, camX: ui.camera.x, camY: ui.camera.y };
+    return;
+  }
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
   const tile = screenToTile(e.clientX, e.clientY);
   const world = screenToWorld(e.clientX, e.clientY);
   if (ui.placing && ui.placing.type) {
@@ -1556,20 +1648,32 @@ canvas.addEventListener('pointerdown', e => {
     handlePlacingClick(world, tile);
     return;
   }
-  if (e.shiftKey) {
-    // Kamera-Pan per Shift+Ziehen
-    panning = { x: e.clientX, y: e.clientY, camX: ui.camera.x, camY: ui.camera.y, camY0: ui.camera.y };
+  if (e.shiftKey && e.pointerType === 'mouse') {
+    panning = { x: e.clientX, y: e.clientY, camX: ui.camera.x, camY: ui.camera.y };
     return;
   }
-  if (e.pointerType === 'touch') {
-    const w = screenToWorld(e.clientX, e.clientY);
-    const onOwn = g.units.some(u => u.player === 0 && Math.hypot(u.x - w.x, u.y - w.y) < 0.7)
-      || g.buildings.some(b => w.x >= b.tx && w.x < b.tx + b.w && w.y >= b.ty - b.h && w.y < b.ty + b.h);
-    if (!onOwn) {
-      // Freie Fläche: Wischen bewegt die Karte, kurzes Tippen wählt.
-      panning = { x: e.clientX, y: e.clientY, camX: ui.camera.x, camY: ui.camera.y, touch: true };
-      return;
-    }
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+    // Finger ziehen immer die Karte — wie in einem Kartenprogramm. Ein kurzes
+    // Tippen (ohne Bewegung) wählt aus; zwei Tipps kurz hintereinander wählen
+    // alle eigenen Einheiten im Umkreis.
+    const now = performance.now();
+    const isDouble = tapState && now - tapState.time < 320
+      && Math.hypot(e.clientX - tapState.x, e.clientY - tapState.y) < 34;
+    tapState = { time: now, x: e.clientX, y: e.clientY, double: isDouble };
+    panning = { x: e.clientX, y: e.clientY, camX: ui.camera.x, camY: ui.camera.y,
+      touch: true, moved: false, startX: e.clientX, startY: e.clientY, double: isDouble };
+    // Lange drücken und dann ziehen: Auswahlrahmen (wie auf dem Desktop).
+    if (ui.longPressTimer) clearTimeout(ui.longPressTimer);
+    ui.longPressTimer = setTimeout(() => {
+      ui.longPressTimer = null;
+      if (!panning || panning.moved) return;
+      panning = null;
+      pointer.down = true;
+      ui.dragStart = { x: e.clientX, y: e.clientY };
+      ui.touchFrame = true;
+      toast('Rahmen aufziehen: Einheiten im Rechteck wählen.');
+    }, 420);
+    return;
   }
   pointer.down = true;
   pointer.id = e.pointerId;
@@ -1586,14 +1690,17 @@ canvas.addEventListener('pointermove', e => {
     const dy = (e.clientY - panning.y) / (TILE * ui.camera.zoom);
     ui.camera.x = panning.camX - dx;
     ui.camera.y = panning.camY - dy;
-    if (panning.touch) panning.moved = panning.moved || Math.hypot(dx, dy) > 0.35;
+    if (panning.touch && Math.hypot(e.clientX - panning.startX, e.clientY - panning.startY) > 9) {
+      panning.moved = true;
+      if (ui.longPressTimer) { clearTimeout(ui.longPressTimer); ui.longPressTimer = null; }
+    }
     clampCamera();
     return;
   }
   if (pointer.down && ui.dragStart && !ui.placing) {
     const dx = e.clientX - ui.dragStart.x;
     const dy = e.clientY - ui.dragStart.y;
-    if (Math.hypot(dx, dy) > 12) {
+    if (Math.hypot(dx, dy) > 8) {
       const a = screenToWorld(ui.dragStart.x, ui.dragStart.y);
       const b = screenToWorld(e.clientX, e.clientY);
       ui.dragRect = { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
@@ -1602,12 +1709,12 @@ canvas.addEventListener('pointermove', e => {
 });
 
 canvas.addEventListener('pointerup', e => {
+  if (ui.longPressTimer) { clearTimeout(ui.longPressTimer); ui.longPressTimer = null; }
   if (panning) {
     const wasPan = panning;
     panning = null;
     if (wasPan.touch && !wasPan.moved) {
-      // Kurzes Tippen auf freie Fläche: Auswahl aufheben.
-      clearSelection();
+      handleTapSelect(e.clientX, e.clientY, wasPan.double);
     }
     return;
   }
@@ -1618,16 +1725,19 @@ canvas.addEventListener('pointerup', e => {
   ui.dragRect = null;
   if (wasClick) {
     const world = screenToWorld(e.clientX, e.clientY);
-    if (!selectAt(world.x, world.y, e.shiftKey || e.ctrlKey || e.metaKey)) {
-      if (!(e.shiftKey || e.ctrlKey || e.metaKey)) clearSelection();
-    }
+    const additive = e.shiftKey || e.ctrlKey || e.metaKey;
+    if (!selectAt(world.x, world.y, additive) && !additive) clearSelection();
   } else if (moved) {
     selectInRect(moved.x0, moved.y0, moved.x1, moved.y1, e.shiftKey);
   }
   ui.dragStart = null;
+  ui.touchFrame = false;
 });
 
-canvas.addEventListener('pointercancel', () => { pointer.down = false; ui.dragStart = null; ui.dragRect = null; panning = null; });
+canvas.addEventListener('pointercancel', () => {
+  if (ui.longPressTimer) { clearTimeout(ui.longPressTimer); ui.longPressTimer = null; }
+  pointer.down = false; ui.dragStart = null; ui.dragRect = null; panning = null; ui.touchFrame = false;
+});
 
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
@@ -1640,23 +1750,78 @@ canvas.addEventListener('wheel', e => {
   clampCamera();
 }, { passive: false });
 
-// Zwei-Finger-Zoom und Wischen auf Touchgeräten
+// Zwei-Finger-Zoom: Pinch um den Mittelpunkt der Finger, zusätzlich verschiebbar.
+const touchPts = new Map();
 canvas.addEventListener('touchstart', e => {
+  for (const t of e.changedTouches) touchPts.set(t.identifier, t);
   if (e.touches.length === 2) {
     const [a, b] = e.touches;
-    pinch = { dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), zoom: ui.camera.zoom,
-      cx: (a.clientX + b.clientX) / 2, cy: (a.clientY + b.clientY) / 2 };
+    const cx = (a.clientX + b.clientX) / 2, cy = (a.clientY + b.clientY) / 2;
+    pinch = {
+      dist: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+      zoom: ui.camera.zoom,
+      anchor: screenToWorld(cx, cy),
+    };
+    panning = null;
+    if (ui.longPressTimer) { clearTimeout(ui.longPressTimer); ui.longPressTimer = null; }
+    pointer.down = false; ui.dragRect = null;
   }
 }, { passive: true });
+
 canvas.addEventListener('touchmove', e => {
   if (e.touches.length === 2 && pinch) {
     const [a, b] = e.touches;
     const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-    ui.camera.zoom = Math.max(0.45, Math.min(1.9, pinch.zoom * (d / pinch.dist)));
+    const zoom = Math.max(0.45, Math.min(1.9, pinch.zoom * (d / pinch.dist)));
+    ui.camera.zoom = zoom;
+    // Der Punkt zwischen den Fingern bleibt stehen, die Karte zoomt darum herum.
+    const cx = (a.clientX + b.clientX) / 2, cy = (a.clientY + b.clientY) / 2;
+    ui.camera.x = pinch.anchor.x - (cx - screenW() / 2) / (TILE * zoom);
+    ui.camera.y = pinch.anchor.y - (cy - screenH() / 2) / (TILE * zoom);
     clampCamera();
+    e.preventDefault();
   }
+}, { passive: false });
+
+canvas.addEventListener('touchend', e => {
+  for (const t of e.changedTouches) touchPts.delete(t.identifier);
+  if (e.touches.length < 2) pinch = null;
 }, { passive: true });
-canvas.addEventListener('touchend', () => { if (pinch && event.touches.length < 2) pinch = null; });
+
+// Liegt der Punkt auf eigenem Boden (Einheit oder Gebäude)?
+function ownsPoint(wx, wy) {
+  const g = ui.game;
+  if (!g) return false;
+  if (g.units.some(u => u.player === 0 && Math.hypot(u.x - wx, u.y - wy) < 0.7)) return true;
+  return g.buildings.some(b => b.player === 0 && wx >= b.tx && wx < b.tx + b.w && wy >= b.ty - b.h && wy < b.ty + b.h);
+}
+
+// Tippen auf dem Touchscreen: Einheit wählen, Doppeltipp = Umkreis wählen,
+// Tippen auf eigene Fläche ohne Einheit = Auswahl aufheben.
+function handleTapSelect(px, py, double) {
+  const world = screenToWorld(px, py);
+  if (double) {
+    selectInRadius(world.x, world.y, 2.6);
+    return;
+  }
+  if (!selectAt(world.x, world.y, false)) {
+    if (ownsPoint(world.x, world.y)) return;
+    clearSelection();
+  }
+}
+
+function selectInRadius(wx, wy, radius) {
+  const g = ui.game;
+  const found = g.units.filter(u => u.player === 0 && Math.hypot(u.x - wx, u.y - wy) <= radius);
+  const soldiers = found.filter(u => u.type !== 'villager');
+  const picked = soldiers.length ? soldiers : found;
+  if (!picked.length) { clearSelection(); return; }
+  ui.selection = picked;
+  ui.selectedBuilding = null;
+  sfx.select();
+  renderInfoPanel();
+  updateBuildBar();
+}
 
 function handleRightClick(px, py) {
   const g = ui.game;
@@ -1727,6 +1892,7 @@ window.addEventListener('keydown', e => {
   const g = ui.game;
   if (!g) return;
   if (e.key === 'Escape') {
+    if (!els.journal.hidden) { closeJournal(); e.preventDefault(); return; }
     if (!els.overlay.hidden) { els.overlay.hidden = true; ui.paused = false; e.preventDefault(); return; }
     if (ui.placing) { ui.placing = null; els.hint.hidden = true; updateBuildBar(); }
     else if (ui.selection.length || ui.selectedBuilding) clearSelection();
@@ -1742,6 +1908,7 @@ window.addEventListener('keydown', e => {
   if (e.key === '+' || e.key === ']') { ui.speed = Math.min(3, ui.speed + 0.5); toast(`Tempo ${ui.speed}×`); }
   if (e.key === '-' || e.key === '[') { ui.speed = Math.max(0.5, ui.speed - 0.5); toast(`Tempo ${ui.speed}×`); }
   if (e.key === '.') focusIdleVillager();
+  if (e.key.toLowerCase() === 'j') { if (els.journal.hidden) openJournal(); else closeJournal(); }
   if (e.key === 'h') {
     const tc = g.townCenter(0) || g.buildings.find(b => b.player === 0);
     if (tc) centerOn(tc.x, tc.y);
@@ -1902,6 +2069,19 @@ function handlePlacingClick(world) {
 
 // ------------------------------------------------------------------ Infopanel
 
+
+// Meldet die Höhe des unteren Auswahlblatts an das Layout, damit die Bauleiste
+// auf schmalen Bildschirmen nicht darüber liegt. Auf dem Desktop bleibt es bei 0.
+function updateSheetMetrics() {
+  const app = document.getElementById('app');
+  if (!app) return;
+  const open = !els.info.hidden && window.matchMedia('(max-width: 760px)').matches;
+  app.classList.toggle('sheet-info', open);
+  if (open) app.style.setProperty('--sheet-h', `${Math.round(els.info.offsetHeight || 0)}px`);
+  else app.style.setProperty('--sheet-h', '0px');
+}
+window.addEventListener('resize', () => updateSheetMetrics());
+
 function renderInfoPanel() {
   const g = ui.game;
   const panel = els.info;
@@ -1909,11 +2089,13 @@ function renderInfoPanel() {
   if (ui.selectedBuilding && g.buildings.includes(ui.selectedBuilding)) {
     renderBuildingPanel(ui.selectedBuilding);
     panel.hidden = false;
+    updateSheetMetrics();
     return;
   }
   const sel = ui.selection.filter(u => g.units.includes(u));
-  if (!sel.length) { panel.hidden = true; return; }
+  if (!sel.length) { panel.hidden = true; updateSheetMetrics(); return; }
   panel.hidden = false;
+  updateSheetMetrics();
   const first = sel[0];
   const def = UNITS[first.type];
   const counts = {};
@@ -2087,11 +2269,21 @@ function updateHud() {
     const text = Math.floor(res[key]).toString();
     if (els.res[key].textContent !== text) els.res[key].textContent = text;
   }
+  if (!els.pop || !els.age || !els.clock) return;
   const pop = g.populationInfo();
   els.pop.textContent = `${pop.used}/${pop.cap}`;
   els.pop.parentElement.classList.toggle('full', pop.used >= pop.cap);
   els.age.textContent = AGES[g.human.age - 1].short;
   els.clock.textContent = formatClock(g.time);
+  const phase = dayPhaseLabel(g.time);
+  if (els.phase && els.phase.textContent !== phase) els.phase.textContent = phase;
+  if (phase !== ui.lastPhase) {
+    ui.lastPhase = phase;
+    try {
+      const url = canvasDataUrl(buildPhaseGlyph(phase));
+      if (url) els.phase?.parentElement?.querySelector('.ico-act')?.style.setProperty('background-image', `url("${url}")`);
+    } catch {}
+  }
 }
 
 let lastPanelRefresh = 0;
@@ -2176,13 +2368,261 @@ function toast(text, kind = 'info') {
   while (els.alerts.children.length > 4) els.alerts.firstElementChild.remove();
 }
 
+
+// ------------------------------------------------------------------ Tagebuch
+// Ein Fenster für alles, was man im Spiel wissen will: was passiert ist
+// (Chronik), was sich geändert hat (Patchnotes), was klemmt (Fehler) und was
+// passiert, wenn das Spiel im Hintergrund läuft (Sparmodus).
+
+let journalTab = 'log';
+let afkState = loadAfk();
+let afkWatch = null;
+
+function fmtDateTime(ms) {
+  try {
+    return new Date(ms).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  } catch { return ''; }
+}
+
+function openJournal(tab = journalTab) {
+  journalTab = tab;
+  els.journal.hidden = false;
+  ui.journalOpen = true;
+  ui.paused = true;
+  renderJournal();
+}
+
+function closeJournal() {
+  els.journal.hidden = true;
+  ui.journalOpen = false;
+  if (ui.running && !ui.game?.gameOver) ui.paused = false;
+}
+
+function renderJournal() {
+  const body = els.journalBody;
+  if (!body) return;
+  els.journal.querySelectorAll('.jt').forEach(b => {
+    const on = b.dataset.tab === journalTab;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  if (journalTab === 'log') body.innerHTML = journalLogHtml();
+  else if (journalTab === 'patch') body.innerHTML = journalPatchHtml();
+  else if (journalTab === 'bugs') body.innerHTML = journalBugsHtml();
+  else if (journalTab === 'afk') body.innerHTML = journalAfkHtml();
+  else body.innerHTML = journalAboutHtml();
+  bindJournalEvents();
+  updateBugBadge();
+}
+
+// Chronik: die letzten Meldungen des Spiels, neueste zuerst.
+function journalLogHtml() {
+  const entries = readLog().slice().reverse();
+  const g = ui.game;
+  const head = `<h3>Chronik</h3>
+    <p>Was in dieser und den letzten Sitzungen passiert ist. Die Liste bleibt im
+    Browser gespeichert, damit ein Absturz nicht alles vergisst.</p>`;
+  if (!entries.length) {
+    return head + '<p><small>Noch nichts eingetragen. Baue dein erstes Haus oder schicke Dorfbewohner zum Holz.</small></p>';
+  }
+  const zh = (t) => {
+    const m = Math.floor(t / 60), s = Math.floor(t % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
+  };
+  const rows = entries.map(e => {
+    const stamp = e.game != null ? zh(e.game) : fmtDateTime(e.t);
+    return `<li class="k-${e.kind}"><time>${stamp}</time><span>${escapeHtml(e.text)}</span></li>`;
+  }).join('');
+  return head + `<ul class="log-list">${rows}</ul>`
+    + `<div class="journal-actions" style="margin-top:12px">
+        <button type="button" data-j="clear-log" class="ghost">Chronik leeren</button>
+      </div>`
+    + (g ? `<p style="margin-top:12px"><small>Aktuelle Partie: ${formatClock(g.time)} · ${AGES[g.human.age - 1].name} · Schwierigkeit ${(DIFFICULTIES[g.difficultyId] || {}).name || g.difficultyId}</small></p>` : '');
+}
+
+// Patchnotes: was sich in welcher Fassung geändert hat.
+function journalPatchHtml() {
+  const list = CHANGELOG.map(v => {
+    const items = v.entries.map(([kind, text]) =>
+      `<li class="t-${kind}"><i>${kind}</i><span>${escapeHtml(text)}</span></li>`).join('');
+    return `<section class="patch">
+      <div class="patch-head"><b>Fassung ${v.version}</b><span>${escapeHtml(v.name)}</span><small>${v.date}</small></div>
+      <ul>${items}</ul>
+    </section>`;
+  }).join('');
+  return `<h3>Patchnotes</h3>
+    <p>Du spielst <b>Fassung ${APP_VERSION} · ${APP_VERSION_NAME}</b>. Alles Weitere folgt hier.</p>
+    ${list}
+    <p><small>Die Fassungsnummer findest du auch im Startmenü.</small></p>`;
+}
+
+// Fehlerbericht: gesammelte Laufzeitfehler und eigene Meldungen.
+function journalBugsHtml() {
+  const bugs = readBugs();
+  const open = bugs.filter(b => b.open);
+  const rows = bugs.length ? bugs.slice().reverse().map(b => `
+    <li class="${b.open ? '' : 'done'}">
+      <b>${escapeHtml(b.text)}</b>
+      <span class="pill">${b.open ? 'offen' : 'erledigt'}${b.count > 1 ? ` · ${b.count}×` : ''}</span>
+      <small>${escapeHtml(b.detail || 'ohne Ort')} · ${fmtDateTime(b.last)} · ${b.version}</small>
+      ${b.open ? `<button type="button" class="ghost" data-j="close-bug" data-id="${b.id}" style="grid-column:1/-1;justify-self:start;padding:4px 10px;border-radius:7px;border:1px solid #ffffff26;background:#ffffff0a;font-size:11.5px">als erledigt markieren</button>` : ''}
+    </li>`).join('') : '<li><b>Keine Fehler gesammelt.</b><span class="pill">sauber</span><small>Wenn etwas klemmt, steht es hier.</small></li>';
+  return `<h3>Fehlerbericht</h3>
+    <p>Das Spiel schreibt Laufzeitfehler hierher, statt sie nur in der Konsole zu
+    verstecken. ${open.length ? `<b>${open.length} offen.</b>` : 'Zurzeit ist nichts offen.'}</p>
+    <ul class="bug-list">${rows}</ul>
+    <h3 style="margin-top:14px">Etwas melden</h3>
+    <textarea id="bug-text" placeholder="Was ist passiert? Zum Beispiel: Karte lässt sich mit dem Finger nicht verschieben." aria-label="Fehlerbeschreibung"></textarea>
+    <div class="journal-actions">
+      <button type="button" class="primary" data-j="send-bug">Bericht speichern</button>
+      <button type="button" class="ghost" data-j="clear-bugs">Liste leeren</button>
+    </div>
+    <p style="margin-top:10px"><small>Der Bericht bleibt auf diesem Gerät. Zusätzlich werden automatisch
+    Meldungen von JavaScript-Fehlern gesammelt (mit Datei und Zeile).</small></p>`;
+}
+
+// Sparmodus: was passiert, wenn das Spiel im Hintergrund läuft.
+function journalAfkHtml() {
+  const total = Math.round(afkState.totalAway || 0);
+  const cap = ui.afkCap ?? 600;
+  return `<h3>Sparmodus</h3>
+    <p>Läuft das Spiel im Hintergrund oder schläft das Gerät, sammelt der Sparmodus
+    die Zeit und rechnet sie beim Zurückkommen in wenigen großen Schritten nach.
+    So bleibt der Akku geschont und nichts läuft unkontrolliert weiter.</p>
+    <dl class="kv">
+      <dt>Insgesamt abwesend</dt><dd>${formatClock(total)}</dd>
+      <dt>Sitzungen</dt><dd>${afkState.sessions || 0}</dd>
+      <dt>Nachrechnen pro Rückkehr</dt><dd>höchstens ${Math.round(cap / 60)} Minuten Spielzeit</dd>
+      <dt>Pause bei verstecktem Reiter</dt><dd>automatisch</dd>
+    </dl>
+    <div class="switch">
+      <input type="checkbox" id="afk-toggle" ${ui.afkEnabled !== false ? 'checked' : ''}>
+      <label for="afk-toggle"><b>Sparmodus aktiv</b><small>Ohne Haken läuft die Simulation im Hintergrund weiter.</small></label>
+    </div>
+    <div class="journal-actions">
+      <button type="button" data-j="afk-reset" class="ghost">Zähler zurücksetzen</button>
+    </div>
+    <p style="margin-top:12px"><small>Tipp: Das Spiel speichert zusätzlich jede Minute und beim Verlassen des Tabs.</small></p>`;
+}
+
+function journalAboutHtml() {
+  const g = ui.game;
+  return `<h3>Über Stein &amp; Stahl</h3>
+    <p><b>Fassung ${APP_VERSION} · ${APP_VERSION_NAME}</b></p>
+    <dl class="kv">
+      <dt>Spiel</dt><dd>Echtzeit-Strategie, Solo gegen die KI</dd>
+      <dt>Steuerung Handy</dt><dd>Ziehen bewegt die Karte, Tippen wählt, Doppeltipp wählt alle Einheiten in der Nähe, lange drücken und ziehen spannt einen Auswahlrahmen auf.</dd>
+      <dt>Steuerung Desktop</dt><dd>Ziehen wählt einen Rahmen, Rechtsklick gibt Befehle, Mausrad zoomt.</dd>
+      <dt>Bildrate</dt><dd>${Math.round(ui.fps || 0)} fps</dd>
+      ${g ? `<dt>Partie</dt><dd>${formatClock(g.time)} · Karte ${g.size}×${g.size}</dd>` : ''}
+      <dt>Speicherstand</dt><dd>${hasSave() ? 'vorhanden' : 'keiner'}</dd>
+    </dl>
+    <div class="journal-actions">
+      <button type="button" data-j="save-now" class="primary">Jetzt speichern</button>
+      <button type="button" data-j="help" class="ghost">Steuerung</button>
+    </div>`;
+}
+
+function updateBugBadge() {
+  if (!els.bugBadge) return;
+  const open = readBugs().filter(b => b.open).length;
+  els.bugBadge.hidden = open === 0;
+  els.bugBadge.textContent = String(open);
+}
+
+function bindJournalEvents() {
+  const body = els.journalBody;
+  body.querySelectorAll('[data-j]').forEach(btn => btn.addEventListener('click', () => {
+    const what = btn.dataset.j;
+    if (what === 'clear-log') { clearLog(); addLog('info', 'Chronik geleert.'); renderJournal(); }
+    else if (what === 'send-bug') {
+      const field = body.querySelector('#bug-text');
+      const text = (field?.value || '').trim();
+      if (!text) { toast('Bitte kurz beschreiben, was klemmt.', 'error'); return; }
+      reportBug(text, `manuell · ${ui.game ? formatClock(ui.game.time) : 'ohne Partie'}`);
+      addLog('info', `Fehler gemeldet: ${text}`);
+      renderJournal();
+      toast('Bericht gespeichert.');
+    } else if (what === 'close-bug') {
+      closeBug(btn.dataset.id);
+      renderJournal();
+    } else if (what === 'clear-bugs') { clearBugs(); renderJournal(); }
+    else if (what === 'afk-reset') {
+      afkState = { lastSeen: Date.now(), totalAway: 0, sessions: 0 };
+      saveAfk(afkState);
+      renderJournal();
+    } else if (what === 'save-now') { saveGame(); }
+    else if (what === 'help') { closeJournal(); showMenu('help'); }
+  }));
+  body.querySelector('#afk-toggle')?.addEventListener('change', ev => {
+    ui.afkEnabled = ev.target.checked;
+    toast(ui.afkEnabled ? 'Sparmodus an.' : 'Sparmodus aus.');
+  });
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, ch => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+  ));
+}
+
+// ------------------------------------------------------------- Sparmodus
+// Zwei Wege: Seite ist unsichtbar (Tab weg) oder Gerät schläft. Beim Zurück­
+// kommen wird die Zeit gedeckelt nachgerechnet — die Siedlung soll weiterlaufen,
+// aber nicht über Nacht zum Trümmerhaufen werden.
+
+const AFK_CAP = 600; // höchstens 10 Minuten Spielzeit pro Rückkehr
+
+function setupSparmodus() {
+  ui.afkEnabled = true;
+  ui.afkCap = AFK_CAP;
+  afkState.lastSeen = afkState.lastSeen || Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (!ui.afkEnabled) return;
+      afkState.lastSeen = Date.now();
+      saveAfk(afkState);
+      saveGame();
+      if (ui.running) ui.paused = true;
+    } else {
+      const away = awaySeconds(afkState, Date.now(), AFK_CAP);
+      afkState.totalAway = (afkState.totalAway || 0) + away;
+      afkState.sessions = (afkState.sessions || 0) + 1;
+      afkState.lastSeen = Date.now();
+      saveAfk(afkState);
+      const g = ui.game;
+      if (ui.afkEnabled && g && ui.running && !g.gameOver && away > 4) {
+        // In wenigen großen Schritten nachrechnen: schnell und ohne Sprünge
+        // in der Wegfindung.
+        const steps = 24;
+        for (let i = 0; i < steps; i++) g.update(away / steps);
+        toast(`Willkommen zurück — ${formatClock(away)} nachgerechnet.`);
+        addLog('info', `Sparmodus: ${formatClock(away)} nachgerechnet.`, { gameTime: g.time });
+      }
+      if (ui.running && !ui.game?.gameOver) ui.paused = false;
+      ui.lastFrame = 0;
+    }
+  });
+  // Sicherheitsnetz: alle 20 Sekunden den Zeitstempel festhalten, damit ein
+  // Absturz nicht mehr als diese Spanne kostet.
+  if (afkWatch) clearInterval(afkWatch);
+  afkWatch = setInterval(() => {
+    if (document.hidden) return;
+    afkState.lastSeen = Date.now();
+    saveAfk(afkState);
+  }, 20000);
+}
+
 // ------------------------------------------------------------------ Menü / Spielablauf
 
 function showMenu(mode = 'start') {
   els.overlay.hidden = false;
   ui.running = false;
   renderMenuScene();
-  const settings = loadSettings();
+  installBugCatcher(window);
+setupSparmodus();
+addLog('info', `Spiel gestartet — Fassung ${APP_VERSION} „${APP_VERSION_NAME}“.`);
+const settings = loadSettings();
   const diffKey = settings.difficulty || 'normal';
   if (mode === 'start') {
     els.menuCard.innerHTML = `
@@ -2200,6 +2640,7 @@ function showMenu(mode = 'start') {
         ${Object.values(DIFFICULTIES).map(d => `<button type="button" class="${d.id === diffKey ? 'on' : ''}" data-diff="${d.id}" role="radio" aria-checked="${d.id === diffKey}"><b>${d.name}</b><small>${d.desc}</small></button>`).join('')}
       </div>
       <p class="menu-foot">Tipp: Erst Dorfbewohner auf Holz und Beeren schicken, dann Häuser bauen.</p>
+      <p class="menu-foot">Fassung ${APP_VERSION} · ${APP_VERSION_NAME} · <a href="#" data-journal>Patchnotes ansehen</a></p>
       <button type="button" class="sound-toggle" data-sound aria-pressed="${ui.soundOn}"><i class="ico-act" style="background-image:var(--icon-act-${ui.soundOn ? 'sound-on' : 'sound-off'})"></i>${ui.soundOn ? 'Ton an' : 'Ton aus'}</button>
       <p class="menu-foot"><a href="../index.html">← Zurück zur Spielebibliothek</a></p>`;
   } else if (mode === 'help') {
@@ -2208,6 +2649,8 @@ function showMenu(mode = 'start') {
       <h1>So spielst du</h1>
       <ul class="help-list">
         <li><b>Linksklick</b> Einheit/Gebäude wählen, <b>Ziehen</b> mehrere wählen.</li>
+        <li><b>Handy:</b> Ziehen bewegt die Karte, Tippen wählt, <b>Doppeltipp</b> wählt alle Einheiten in der Nähe, <b>lange drücken und ziehen</b> spannt einen Auswahlrahmen auf, zwei Finger zoomen.</li>
+        <li><b>J</b> öffnet das Tagebuch mit Chronik, Patchnotes, Fehlerbericht und Sparmodus.</li>
         <li><b>Rechtsklick</b> Bewegen, Sammeln, Bauen oder Angreifen.</li>
         <li><b>WASD / Pfeile</b> Kamera, <b>Mausrad</b> zoomen, <b>H</b> zum Dorfzentrum.</li>
         <li><b>B</b> Baumenü, <b>.</b> nächster müßiger Dorfbewohner, <b>Alt+1…9</b> Gruppen.</li>
@@ -2264,6 +2707,11 @@ function bindMenuEvents() {
     saveSettings();
   });
   card.querySelector('[data-back]')?.addEventListener('click', () => showMenu('start'));
+  card.querySelector('[data-journal]')?.addEventListener('click', ev => {
+    ev.preventDefault();
+    els.overlay.hidden = true;
+    openJournal('patch');
+  });
   card.querySelector('[data-close-overlay]')?.addEventListener('click', () => { els.overlay.hidden = true; });
 }
 
@@ -2330,6 +2778,9 @@ function startNewGame(difficulty = 'normal', restore = null) {
     else if (type === 'victory') sfx.victory();
     else if (type === 'defeat') sfx.defeat();
     if (type === 'attack' || type === 'lost' || type === 'victory' || type === 'defeat') toast(text);
+    // Jedes Ereignis landet zusätzlich in der Chronik — dort kann man in Ruhe
+    // nachlesen, was passiert ist, statt nur den kurzen Hinweis zu sehen.
+    if (type !== 'blueprint') addLog(type, text, { gameTime: game.time });
     else if (type === 'build' || type === 'age' || type === 'trained' || type === 'tech') {
       if (performance.now() - ui.lastAlert > 1200) {
         ui.lastAlert = performance.now();
@@ -2412,19 +2863,44 @@ function endGame() {
 // ------------------------------------------------------------------ Start
 
 document.getElementById('btn-menu').addEventListener('click', toggleMenu);
+document.getElementById('btn-journal')?.addEventListener('click', () => {
+  if (els.journal.hidden) openJournal(); else closeJournal();
+});
+document.getElementById('journal-close')?.addEventListener('click', closeJournal);
+document.querySelectorAll('.jt').forEach(btn => {
+  btn.addEventListener('click', () => openJournal(btn.dataset.tab));
+});
 document.getElementById('btn-idle').addEventListener('click', focusIdleVillager);
-minimap.addEventListener('pointerdown', e => {
+// Minimap: antippen springt dorthin, ziehen schiebt die Kamera mit — genau wie
+// eine Karte in der Hand. Rechtsklick gibt weiterhin Befehle.
+let minimapDrag = false;
+function minimapToWorld(e) {
   const rect = minimap.getBoundingClientRect();
-  const x = (e.clientX - rect.left) / rect.width * ui.game.size;
-  const y = (e.clientY - rect.top) / rect.height * ui.game.size;
+  return {
+    x: Math.max(0, Math.min(ui.game.size, (e.clientX - rect.left) / rect.width * ui.game.size)),
+    y: Math.max(0, Math.min(ui.game.size, (e.clientY - rect.top) / rect.height * ui.game.size)),
+  };
+}
+minimap.addEventListener('pointerdown', e => {
+  if (!ui.game) return;
+  const p = minimapToWorld(e);
   if (e.button === 2) {
-    // Rechtsklick auf Minimap: Befehl
     const g = ui.game;
-    if (ui.selection.length) g.issueMove(ui.selection.map(u => u.id), x, y);
+    if (ui.selection.length) g.issueMove(ui.selection.map(u => u.id), p.x, p.y);
     return;
   }
-  centerOn(x, y, true);
+  minimap.setPointerCapture?.(e.pointerId);
+  minimapDrag = true;
+  centerOn(p.x, p.y, true);
 });
+minimap.addEventListener('pointermove', e => {
+  if (!minimapDrag || !ui.game) return;
+  const p = minimapToWorld(e);
+  centerOn(p.x, p.y, true);
+});
+const endMinimapDrag = () => { minimapDrag = false; };
+minimap.addEventListener('pointerup', endMinimapDrag);
+minimap.addEventListener('pointercancel', endMinimapDrag);
 minimap.addEventListener('contextmenu', e => e.preventDefault());
 
 const settings = loadSettings();
@@ -2437,4 +2913,8 @@ showMenu('start');
 requestAnimationFrame(frame);
 
 // Kleiner Haken für Tests und Fehlersuche: nichts davon verändert das Spiel selbst.
-window.__steinUndStahl = { ui, startNewGame, showMenu, selectAt, renderInfoPanel, updateBuildBar, toast, saveGame, loadSave, hasSave, handleRightClick, placeFromGhost, render, resize };
+window.__steinUndStahl = {
+  ui, startNewGame, showMenu, selectAt, renderInfoPanel, updateBuildBar, toast, saveGame, loadSave,
+  hasSave, handleRightClick, placeFromGhost, render, resize,
+  openJournal, closeJournal, selectInRadius, updateSheetMetrics, ownsPoint,
+};
