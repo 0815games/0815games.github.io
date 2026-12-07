@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#141a12">
+  <meta name="color-scheme" content="dark">
+  <title>Stein &amp; Stahl — Echtzeit-Strategie</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <canvas id="game" aria-label="Spielfeld" role="img"></canvas>
+
+    <header class="topbar">
+      <div class="res" id="res-bar" aria-label="Rohstoffe">
+        <span class="res-item" data-res="wood"><i class="ico ico-wood" aria-hidden="true"></i><b id="res-wood">0</b></span>
+        <span class="res-item" data-res="food"><i class="ico ico-food" aria-hidden="true"></i><b id="res-food">0</b></span>
+        <span class="res-item" data-res="gold"><i class="ico ico-gold" aria-hidden="true"></i><b id="res-gold">0</b></span>
+        <span class="res-item" data-res="stone"><i class="ico ico-stone" aria-hidden="true"></i><b id="res-stone">0</b></span>
+      </div>
+      <div class="stat" id="pop-stat" title="Bevölkerung">⛺ <b id="pop-text">0/0</b></div>
+      <div class="stat age" id="age-stat">◆ <b id="age-text">Stämme</b></div>
+      <div class="stat clock" id="clock">00:00</div>
+      <button type="button" class="icon-btn" id="btn-menu" aria-label="Menü" title="Menü (Esc)">☰</button>
+    </header>
+
+    <div id="alerts" class="alerts" aria-live="polite"></div>
+
+    <aside id="build-bar" class="panel build-bar" hidden aria-label="Bauen"></aside>
+    <section id="info-panel" class="panel info-panel" hidden aria-label="Auswahl"></section>
+    <section id="hint" class="hint" hidden></section>
+
+    <div class="minimap-wrap" id="minimap-wrap">
+      <canvas id="minimap" width="220" height="220" aria-label="Minimap"></canvas>
+      <button type="button" class="idle-btn" id="btn-idle" title="Zum nächsten müßigen Dorfbewohner (.)">Ø</button>
+    </div>
+
+    <div id="overlay" class="overlay">
+      <div class="menu-card" id="menu-card"></div>
+    </div>
+  </main>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

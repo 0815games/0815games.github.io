@@ -35,5 +35,14 @@
     "description": "Steig hinab ins Unbekannte. Was in der Dunkelheit wartet, liegt an dir.",
     "image": "arcade/art/schattengruft-artwork.jpg",
     "accent": "#d4a957"
+  },
+  {
+    "id": "stein-und-stahl",
+    "title": "Stein & Stahl",
+    "path": "stein-und-stahl/index.html",
+    "category": "Echtzeit-Strategie",
+    "description": "Baue deine Siedlung, sammle Rohstoffe, bilde ein Heer — und schlage den Feind.",
+    "image": "stein-und-stahl/assets/key-art.jpg",
+    "accent": "#e0b45c"
   }
 ]
