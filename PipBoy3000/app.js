@@ -21553,14 +21553,76 @@
       const g = getGame();
       if (!g?.state || g.state.isGameOver) return;
       const profile = buildPlayerCombatProfile(uid, g.state, activeItems());
+      const eqWpn = g.state.equip?.weapon;
+      const weaponName = eqWpn ? String(eqWpn.props?.name || eqWpn.name || activeItems()[eqWpn.id]?.name || eqWpn.id || "").slice(0, 40) : null;
       await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, (cur) => {
         const existingChat = Array.isArray(cur?.chat) ? cur.chat : void 0;
+        const existingPing = isObj(cur?.ping) ? cur.ping : void 0;
+        const existingChests = Array.isArray(cur?.openedChests) ? cur.openedChests : void 0;
         return {
           ...profile,
           lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1,
+          ...weaponName ? { weaponName } : {},
           session,
-          ...existingChat ? { chat: existingChat } : {}
+          ...existingChat ? { chat: existingChat } : {},
+          ...existingPing ? { ping: existingPing } : {},
+          ...existingChests ? { openedChests: existingChests } : {}
         };
+      });
+    }
+    async function readPartnerProfile(teamId) {
+      const { partnerUid } = await requireTeamMember(teamId);
+      if (!isKey(partnerUid)) return null;
+      const raw = await read(`coopDirect/teams/${teamId}/profiles/${partnerUid}`).catch(() => null);
+      if (!isObj(raw)) return null;
+      return {
+        uid: partnerUid,
+        hp: Number.isFinite(raw.hp) ? raw.hp : null,
+        maxHp: Number.isFinite(raw.maxHp) ? raw.maxHp : null,
+        lvl: Number.isInteger(raw.lvl) ? raw.lvl : null,
+        weaponName: typeof raw.weaponName === "string" ? raw.weaponName.slice(0, 40) : null,
+        ping: isObj(raw.ping) && Number.isInteger(raw.ping.x) && Number.isInteger(raw.ping.y) ? {
+          id: typeof raw.ping.id === "string" ? raw.ping.id : "",
+          x: raw.ping.x,
+          y: raw.ping.y,
+          sx: Number.isInteger(raw.ping.sx) ? raw.ping.sx : 0,
+          sy: Number.isInteger(raw.ping.sy) ? raw.ping.sy : 0,
+          label: typeof raw.ping.label === "string" ? raw.ping.label.slice(0, 32) : "PING",
+          at: Number.isFinite(raw.ping.at) ? raw.ping.at : 0
+        } : null,
+        openedChests: Array.isArray(raw.openedChests) ? raw.openedChests.filter((k) => typeof k === "string" && /^\d+,\d+:\d+,\d+$/.test(k)).slice(-40) : []
+      };
+    }
+    async function publishPing(teamId, { x, y, sx, sy, label = "HIERHIN" } = {}) {
+      const { uid, session } = await requireTeamMember(teamId);
+      if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(sx) || !Number.isInteger(sy)) {
+        throw new Error("Ungültige Ping-Koordinaten.");
+      }
+      const g = getGame();
+      const ping = {
+        id: randomHex2().slice(0, 12),
+        x,
+        y,
+        sx,
+        sy,
+        label: String(label || "HIERHIN").slice(0, 32),
+        at: now()
+      };
+      await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, (cur) => {
+        const base = isObj(cur) ? copy3(cur) : g?.state && !g.state.isGameOver ? { ...buildPlayerCombatProfile(uid, g.state, activeItems()), lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1 } : { uid };
+        return { ...base, uid, session, ping };
+      });
+      return ping;
+    }
+    async function recordOpenedChest(teamId, chestKey) {
+      if (typeof chestKey !== "string" || !/^\d+,\d+:\d+,\d+$/.test(chestKey)) return;
+      const { uid, session } = await requireTeamMember(teamId);
+      const g = getGame();
+      await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, (cur) => {
+        const base = isObj(cur) ? copy3(cur) : g?.state && !g.state.isGameOver ? { ...buildPlayerCombatProfile(uid, g.state, activeItems()), lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1 } : { uid };
+        const prev = Array.isArray(base.openedChests) ? base.openedChests.filter((k) => typeof k === "string") : [];
+        if (prev.includes(chestKey)) return { ...base, uid, session };
+        return { ...base, uid, session, openedChests: [...prev, chestKey].slice(-40) };
       });
     }
     async function readMeta(teamId) {
@@ -22591,6 +22653,9 @@
       settleLabCombat: (input) => settleCombatCore(input, ["won"]),
       settleLabCombatOutcome: (input) => settleCombatCore(input, ["won", "fled"]),
       syncCombatProfile,
+      readPartnerProfile,
+      publishPing,
+      recordOpenedChest,
       sendChat,
       readChat,
       createDirectSectorClients,
@@ -25755,6 +25820,30 @@
     statusWrap.appendChild(statusBadge);
     header.appendChild(statusWrap);
     panel.appendChild(header);
+    const pp = sessionState.partnerProfile;
+    if (["active", "combat"].includes(sessionState.phase) && pp && Number.isFinite(pp.hp) && Number.isFinite(pp.maxHp) && pp.maxHp > 0) {
+      const pct = Math.max(0, Math.min(100, Math.round(pp.hp / pp.maxHp * 100)));
+      const vitals = document.createElement("div");
+      vitals.id = "coop-partner-vitals";
+      vitals.className = "flex flex-col gap-0.5 border border-green-900/80 bg-black/60 px-2 py-1";
+      const vRow = document.createElement("div");
+      vRow.className = "flex items-center justify-between gap-2 text-[11px]";
+      const vLeft = document.createElement("span");
+      vLeft.className = pct <= 30 ? "text-red-400 font-bold" : pct <= 60 ? "text-yellow-300" : "text-[#39ff14]";
+      vLeft.textContent = `❤️ ${Math.round(pp.hp)}/${Math.round(pp.maxHp)} TP${pp.lvl ? ` · LVL ${pp.lvl}` : ""}`;
+      const vRight = document.createElement("span");
+      vRight.className = "text-cyan-300/90 truncate";
+      vRight.textContent = pp.weaponName ? `🔫 ${pp.weaponName}` : "";
+      vRow.append(vLeft, vRight);
+      const barTrack = document.createElement("div");
+      barTrack.className = "w-full h-1 bg-green-950 overflow-hidden";
+      const barFill = document.createElement("div");
+      barFill.className = pct <= 30 ? "h-full bg-red-500" : pct <= 60 ? "h-full bg-yellow-400" : "h-full bg-[#39ff14]";
+      barFill.style.width = `${pct}%`;
+      barTrack.appendChild(barFill);
+      vitals.append(vRow, barTrack);
+      panel.appendChild(vitals);
+    }
     if (sessionState.pendingSector) {
       const secNotice = document.createElement("p");
       secNotice.className = "text-cyan-300";
@@ -25866,6 +25955,14 @@
         tradeBtn.onclick = () => actions.openTrade();
         row.appendChild(tradeBtn);
       }
+      if (typeof actions.sendPing === "function") {
+        const pingBtn = document.createElement("button");
+        pingBtn.type = "button";
+        pingBtn.className = "coop-btn-compact border-cyan-500 text-cyan-300";
+        pingBtn.textContent = "📍 PING";
+        pingBtn.onclick = () => actions.sendPing();
+        row.appendChild(pingBtn);
+      }
       if (window.Game?.state?.view !== "map") {
         const mapBtn = document.createElement("button");
         mapBtn.type = "button";
@@ -25947,6 +26044,23 @@
       chatMessages.className = "max-h-28 overflow-y-auto border border-green-900 bg-black/75 p-1.5 flex flex-col gap-0.5 text-[11px]";
       renderCoopChatMessages(chatMessages, sessionState.chat, window.Network?.myId);
       chatBox.appendChild(chatMessages);
+      const quickChips = document.createElement("div");
+      quickChips.className = "flex flex-wrap gap-1";
+      for (const chipText of ["📍 HIERHIN", "⚔️ KAMPF?", "🤝 HANDEL?", "❤️ HEILUNG!", "👍 OK"]) {
+        const chipBtn = document.createElement("button");
+        chipBtn.type = "button";
+        chipBtn.className = "coop-btn-compact border-green-800 text-green-300 text-[10px]";
+        chipBtn.textContent = chipText;
+        chipBtn.onclick = () => {
+          chipBtn.disabled = true;
+          Promise.resolve(actions.sendChat(chipText)).catch(() => {
+          }).finally(() => {
+            chipBtn.disabled = false;
+          });
+        };
+        quickChips.appendChild(chipBtn);
+      }
+      chatBox.appendChild(quickChips);
       const chatForm = document.createElement("form");
       chatForm.className = "flex gap-1 items-center";
       const chatInput = document.createElement("input");
@@ -25992,6 +26106,9 @@
       partnerName: null,
       until: null,
       partnerPos: null,
+      partnerProfile: null,
+      partnerPing: null,
+      myPing: null,
       pendingSector: null,
       dungeon: null,
       trade: null,
@@ -26004,6 +26121,9 @@
     const appliedTradeIds = /* @__PURE__ */ new Set();
     const claimedDungeonIds = /* @__PURE__ */ new Set();
     const seenChatIds = /* @__PURE__ */ new Set();
+    const seenPingIds = /* @__PURE__ */ new Set();
+    const openedChestKeys = /* @__PURE__ */ new Set();
+    let chestOpening = false;
     let chatToastTimer = null;
     let chatRealtimeStop = null;
     let pollFailCount = 0;
@@ -26033,6 +26153,10 @@
         }),
         openTrade: () => api.openTrade().catch((err) => {
           state.lastError = err?.message || "Handel konnte nicht geöffnet werden.";
+          notifyUi();
+        }),
+        sendPing: () => api.sendPing().catch((err) => {
+          state.lastError = err?.message || "Ping konnte nicht gesendet werden.";
           notifyUi();
         }),
         sendChat: (text) => api.sendChat(text).catch((err) => {
@@ -26135,6 +26259,144 @@
           window.localStorage?.removeItem?.(BOOT_FENCE_KEY);
         } catch {
         }
+      }
+    };
+    const syncPartnerOpenedChests = (openedList) => {
+      const game = window.Game;
+      if (!Array.isArray(openedList) || !openedList.length || !game?.state?.sector || !Array.isArray(game.state.currentMap)) return;
+      const secPrefix = `${game.state.sector.x},${game.state.sector.y}:`;
+      let mapChanged = false;
+      for (const key6 of openedList) {
+        openedChestKeys.add(key6);
+        if (!key6.startsWith(secPrefix)) continue;
+        const [cxStr, cyStr] = key6.slice(secPrefix.length).split(",");
+        const cx = Number(cxStr), cy = Number(cyStr);
+        if (Number.isInteger(cx) && Number.isInteger(cy) && game.state.currentMap[cy]?.[cx] === "X") {
+          game.state.currentMap[cy][cx] = ".";
+          mapChanged = true;
+        }
+      }
+      if (mapChanged) {
+        const sk = `${game.state.sector.x},${game.state.sector.y}`;
+        if (state.role === "host" && game.worldData?.[sk]?.layout?.[0]) {
+          game.worldData[sk].layout = JSON.parse(JSON.stringify(game.state.currentMap));
+        }
+        if (typeof game.renderStaticMap === "function") game.renderStaticMap();
+        if (typeof game.draw === "function") game.draw();
+      }
+    };
+    const refreshPartnerProfile = async (http, teamId) => {
+      if (!http || typeof http.readPartnerProfile !== "function" || !teamId || !["active", "combat"].includes(state.phase)) return;
+      try {
+        const profile = await http.readPartnerProfile(teamId);
+        if (!profile) return;
+        const nextProfile = {
+          hp: profile.hp,
+          maxHp: profile.maxHp,
+          lvl: profile.lvl,
+          weaponName: profile.weaponName
+        };
+        let uiChanged = !sameJson(nextProfile, state.partnerProfile);
+        if (uiChanged) state.partnerProfile = nextProfile;
+        if (profile.ping && profile.ping.id && Number.isFinite(profile.ping.at) && clock.now() - profile.ping.at < 2e4) {
+          if (!seenPingIds.has(profile.ping.id)) {
+            seenPingIds.add(profile.ping.id);
+            state.partnerPing = profile.ping;
+            window.UI?.log?.(`📍 ${state.partnerName || "Partner"} pingt Sektor [${profile.ping.sx},${profile.ping.sy}] · [${profile.ping.x},${profile.ping.y}]!`, "text-cyan-300 font-bold");
+            if (typeof window.Game?.draw === "function") window.Game.draw();
+            uiChanged = true;
+          }
+        } else if (state.partnerPing && clock.now() - state.partnerPing.at >= 2e4) {
+          state.partnerPing = null;
+          if (typeof window.Game?.draw === "function") window.Game.draw();
+          uiChanged = true;
+        }
+        if (Array.isArray(profile.openedChests) && profile.openedChests.length) {
+          syncPartnerOpenedChests(profile.openedChests);
+        }
+        if (uiChanged) notifyUi();
+      } catch {
+      }
+    };
+    const openCoopChest = async (nx, ny) => {
+      if (chestOpening || state.phase !== "active" || !activeRuntime?.http) return false;
+      const game = window.Game;
+      const s = game?.state;
+      if (!s || !s.sector || !Array.isArray(s.currentMap) || s.currentMap[ny]?.[nx] !== "X") return false;
+      const chestKey = `${s.sector.x},${s.sector.y}:${nx},${ny}`;
+      if (openedChestKeys.has(chestKey)) {
+        s.currentMap[ny][nx] = ".";
+        if (typeof game.renderStaticMap === "function") game.renderStaticMap();
+        if (typeof game.draw === "function") game.draw();
+        return false;
+      }
+      chestOpening = true;
+      try {
+        openedChestKeys.add(chestKey);
+        s.currentMap[ny][nx] = ".";
+        const sk = `${s.sector.x},${s.sector.y}`;
+        if (state.role === "host" && game.worldData?.[sk]?.layout) {
+          game.worldData[sk].layout = JSON.parse(JSON.stringify(s.currentMap));
+        }
+        if (typeof game.renderStaticMap === "function") game.renderStaticMap();
+        if (typeof game.draw === "function") game.draw();
+        const lvl = Math.max(1, Number(s.lvl) || 1);
+        const scaled = typeof game.generateScaledLoot === "function" ? game.generateScaledLoot(lvl) : [{ id: "caps", count: 20 + lvl * 8 }, { id: "stimpack", count: 1 }];
+        const gained = [];
+        for (const item of Array.isArray(scaled) ? scaled : []) {
+          if (!item || !item.id) continue;
+          const count = Math.max(1, Number(item.count) || 1);
+          if (item.id === "caps") {
+            s.caps = (Number(s.caps) || 0) + count;
+            gained.push(`${count} KK`);
+          } else if (item.id === "ammo") {
+            s.ammo = (Number(s.ammo) || 0) + count;
+            gained.push(`${count} Mun.`);
+          } else if (typeof game.addToInventory === "function") {
+            game.addToInventory(item.id, count);
+            const label = game.items?.[item.id]?.name || item.id.toUpperCase();
+            gained.push(`${count}× ${label}`);
+          }
+        }
+        if (typeof game.updateQuestProgress === "function") {
+          game.updateQuestProgress("minigame", "chest", 1);
+          game.updateQuestProgress("minigame_with_companion", "chest", 1);
+        }
+        window.UI?.log?.(`📦 KOOP-TRUHE GEPLÜNDERT: ${gained.join(", ") || "Beute erhalten"}!`, "text-yellow-300 font-bold");
+        if (typeof window.UI?.update === "function") window.UI.update();
+        const http = activeRuntime.http;
+        if (typeof http.recordOpenedChest === "function") {
+          await http.recordOpenedChest(state.teamId, chestKey).catch(() => {
+          });
+        }
+        if (typeof http.syncCombatProfile === "function") {
+          await http.syncCombatProfile(state.teamId).catch(() => {
+          });
+        }
+        if (state.role === "host" && typeof http.publishSector === "function") {
+          const flatMap = s.currentMap.map((r) => r.join("")).join("");
+          const biome = game.worldData?.[sk]?.biome || window.WorldGen?.getSectorBiome?.(s.sector.x, s.sector.y) || "wasteland";
+          await http.publishSector({
+            teamId: state.teamId,
+            biome,
+            map: flatMap,
+            seed: s.worldSeed,
+            x: s.player.x,
+            y: s.player.y,
+            sectorX: s.sector.x,
+            sectorY: s.sector.y
+          }).catch(() => {
+          });
+        }
+        if (activeRuntime.guestRuntime) {
+          await activeRuntime.guestRuntime.transition.checkpoint().catch(() => {
+          });
+        } else if (typeof game.saveGame === "function") {
+          game.saveGame(true);
+        }
+        return true;
+      } finally {
+        chestOpening = false;
       }
     };
     const refreshChat = async (http, teamId) => {
@@ -26634,6 +26896,11 @@
         startBackgroundLoops({ role, teamId, isCurrent, http, travelClient, runSectorHandoff });
         startChatRealtimeListener(http, teamId);
         refreshChat(http, teamId);
+        if (typeof http.syncCombatProfile === "function") {
+          Promise.resolve(http.syncCombatProfile(teamId)).catch(() => {
+          });
+        }
+        refreshPartnerProfile(http, teamId);
       } catch (err) {
         state.lastError = err?.message || "Truppstart fehlgeschlagen.";
         state.phase = "error";
@@ -26646,8 +26913,27 @@
           releaseAllGuards();
           await http.send({ operationId: randomHex(), action: "leave", input: { id: teamId } }).catch(() => {
           });
-          state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: err?.message || "Truppstart fehlgeschlagen." };
+          state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, partnerProfile: null, partnerPing: null, myPing: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: err?.message || "Truppstart fehlgeschlagen." };
           activeRuntime = null;
+        } else {
+          try {
+            if (walkRuntime.getPhase() === "failed") await walkRuntime.recover();
+            else if (walkRuntime.getPhase() === "active") await walkRuntime.stop();
+          } catch {
+            try {
+              if (guestRuntime?.transition?.phase === "failed") await guestRuntime.transition.recover();
+            } catch {
+            }
+          }
+          const canForce = !window.CoopSaveGuard?.isLocked();
+          releaseAllGuards({ force: canForce });
+          await http.send({ operationId: randomHex(), action: "leave", input: { id: teamId } }).catch(() => {
+          });
+          if (!window.CoopSaveGuard?.isLocked()) {
+            await clearCompletedGuestJournalIfSafe();
+            activeRuntime = null;
+            state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, partnerProfile: null, partnerPing: null, myPing: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: err?.message || "Truppstart fehlgeschlagen." };
+          }
         }
         notifyUi();
         throw err;
@@ -26737,6 +27023,11 @@
             }
           }
           await refreshChat(http, teamId);
+          await refreshPartnerProfile(http, teamId);
+          if (typeof http.syncCombatProfile === "function" && Math.random() < 0.25) {
+            Promise.resolve(http.syncCombatProfile(teamId)).catch(() => {
+            });
+          }
           let battle = null;
           try {
             battle = await http.readLabCombat(teamId);
@@ -27087,10 +27378,69 @@
           ...state.partnerPos
         };
       },
+      getPartnerPing() {
+        const p = state.partnerPing;
+        const sec = window.Game?.state?.sector;
+        if (!p || !["active", "combat"].includes(state.phase) || !sec) return null;
+        if (p.sx !== sec.x || p.sy !== sec.y) return null;
+        if (clock.now() - p.at >= 2e4) return null;
+        return p;
+      },
+      getMyPing() {
+        const p = state.myPing;
+        const sec = window.Game?.state?.sector;
+        if (!p || !["active", "combat"].includes(state.phase) || !sec) return null;
+        if (p.sx !== sec.x || p.sy !== sec.y) return null;
+        if (clock.now() - p.at >= 2e4) return null;
+        return p;
+      },
+      async sendPing(label = "HIERHIN") {
+        if (!["active", "combat"].includes(state.phase) || !activeRuntime?.http?.publishPing) {
+          throw new Error("Ping nur im aktiven Trupp verfügbar.");
+        }
+        const s = window.Game?.state;
+        if (!s?.player || !s?.sector) throw new Error("Position nicht bereit.");
+        const ping = await activeRuntime.http.publishPing(state.teamId, {
+          x: s.player.x,
+          y: s.player.y,
+          sx: s.sector.x,
+          sy: s.sector.y,
+          label
+        });
+        state.myPing = ping;
+        window.UI?.log?.(`📍 Taktik-Ping an [${ping.x},${ping.y}] gesendet!`, "text-cyan-300");
+        if (typeof window.Game?.draw === "function") window.Game.draw();
+        notifyUi();
+        return ping;
+      },
       move(dx, dy) {
         if (!api.isWalking() || !activeRuntime?.walkRuntime) return false;
         try {
-          return activeRuntime.walkRuntime.move(dx, dy);
+          const moved = activeRuntime.walkRuntime.move(dx, dy);
+          if (moved) return true;
+          const s = window.Game?.state;
+          if (s?.view === "map" && s.player && Array.isArray(s.currentMap)) {
+            const nx = s.player.x + dx;
+            const ny = s.player.y + dy;
+            const tile = s.currentMap[ny]?.[nx];
+            if (tile === "X") {
+              Promise.resolve().then(() => openCoopChest(nx, ny)).catch(() => {
+              });
+              return true;
+            }
+            if (tile === "M" && state.role === "host" && !activeCombat) {
+              s.currentMap[ny][nx] = ".";
+              const sk = s.sector ? `${s.sector.x},${s.sector.y}` : null;
+              if (sk && window.Game.worldData?.[sk]?.layout) {
+                window.Game.worldData[sk].layout = JSON.parse(JSON.stringify(s.currentMap));
+              }
+              if (typeof window.Game.renderStaticMap === "function") window.Game.renderStaticMap();
+              Promise.resolve().then(() => api.startCombat()).catch(() => {
+              });
+              return true;
+            }
+          }
+          return false;
         } catch (err) {
           state.lastError = err?.message || "Laufbewegung blockiert.";
           notifyUi();
@@ -27423,6 +27773,8 @@
           }
           activeRuntime = null;
           seenChatIds.clear();
+          seenPingIds.clear();
+          openedChestKeys.clear();
           document.querySelectorAll('[data-coop-combat-overlay="1"], #coop-trade-overlay').forEach((el) => el.remove());
           normalizeStateAfterLeave();
           await clearCompletedGuestJournalIfSafe();
@@ -27434,6 +27786,9 @@
             partnerName: null,
             until: null,
             partnerPos: null,
+            partnerProfile: null,
+            partnerPing: null,
+            myPing: null,
             pendingSector: null,
             dungeon: null,
             trade: null,
@@ -27481,7 +27836,7 @@
               await rec.journal.beginRelease();
               await rec.journal.retry();
             }
-            state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: null };
+            state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, partnerProfile: null, partnerPing: null, myPing: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: null };
             window.UI?.log?.("Heimatspeicher nach Unterbrechung sicher wiederhergestellt.", "text-green-400");
           } finally {
             if (inputToken && window.CoopInputGuard?.isLocked()) {
@@ -27509,6 +27864,130 @@
         } finally {
           recoveryPromise = null;
         }
+      },
+      async recoverFromCharSelect(saves) {
+        if (recoveryPromise) return recoveryPromise;
+        recoveryPromise = (async () => {
+          const blocked = Boolean(window.CoopReloadBarrier?.isBlocked?.());
+          const idb = window.indexedDB && typeof window.indexedDB.open === "function" ? window.indexedDB : null;
+          const store = idb ? createGuestSlotJournalStore(idb) : null;
+          const journalState = store ? await store.read().catch(() => null) : null;
+          const marker = journalState?.marker || null;
+          if (!blocked && !marker) return { status: "clean" };
+          if (!marker) {
+            try {
+              window.localStorage?.removeItem?.(BOOT_FENCE_KEY);
+            } catch {
+            }
+            return { status: "recovered", reason: "stale-fence" };
+          }
+          if (!journalState?.pending && ["released", "aborted"].includes(marker.phase)) {
+            if (store) await store.update((r) => ({ ...r, marker: null, pending: null })).catch(() => {
+            });
+            try {
+              window.localStorage?.removeItem?.(BOOT_FENCE_KEY);
+            } catch {
+            }
+            return { status: "recovered", reason: "completed-marker" };
+          }
+          const net = window.Network;
+          const game = window.Game;
+          if (!net?.active || !net.myId || !net.sessionId || marker.account !== net.myId) {
+            return {
+              status: "manual-required",
+              slot: marker.slot,
+              account: marker.account,
+              reason: "Unterbrochene Koop-Gastsitzung eines anderen Kontos oder vor Anmeldung."
+            };
+          }
+          const slotSave = saves && Number.isInteger(marker.slot) ? saves[marker.slot] : null;
+          if (!slotSave || slotSave.isGameOver || !game) {
+            return {
+              status: "manual-required",
+              slot: marker.slot,
+              account: marker.account,
+              reason: "Kein aktiver Spielstand für automatische Wiederherstellung gefunden."
+            };
+          }
+          const prevState = game.state;
+          const hadInputLock = Boolean(window.CoopInputGuard?.isLocked?.());
+          const hadSaveLock = Boolean(window.CoopSaveGuard?.isLocked?.());
+          const inputToken = !hadInputLock ? window.CoopInputGuard?.lockEmergency?.() : null;
+          const saveToken = !hadSaveLock ? window.CoopSaveGuard?.lock?.() : null;
+          try {
+            const tempState = JSON.parse(JSON.stringify(slotSave));
+            tempState.saveSlot = marker.slot;
+            if (!tempState.view) tempState.view = "map";
+            game.state = tempState;
+            await clock.sync();
+            const http = createHttp({ commitAsRelease: true });
+            const rec = await createGuestSlotRecoveryRuntime({
+              window,
+              http,
+              locks: window.navigator?.locks,
+              reacquireReleased: false
+            });
+            const res = await rec.restore();
+            if (res?.status === "home-locked") {
+              await rec.journal.beginRelease();
+              await rec.journal.retry();
+            }
+            let updatedSave = game.state ? JSON.parse(JSON.stringify(game.state)) : slotSave;
+            if (net.db && typeof net.db.ref === "function") {
+              const cloudSnap = await net.db.ref(`saves/${net.myId}/${marker.slot}`).once("value").catch(() => null);
+              const cloudVal = cloudSnap && typeof cloudSnap.val === "function" ? cloudSnap.val() : null;
+              if (cloudVal && typeof cloudVal === "object") updatedSave = cloudVal;
+            }
+            if (store) await store.update((r) => ({ ...r, marker: null, pending: null })).catch(() => {
+            });
+            try {
+              window.localStorage?.removeItem?.(BOOT_FENCE_KEY);
+            } catch {
+            }
+            return { status: "recovered", slot: marker.slot, updatedSave };
+          } catch (err) {
+            return {
+              status: "manual-required",
+              slot: marker.slot,
+              account: marker.account,
+              reason: err?.message || "Automatische Gast-Wiederherstellung fehlgeschlagen."
+            };
+          } finally {
+            game.state = prevState;
+            if (inputToken && window.CoopInputGuard?.isLocked?.()) {
+              try {
+                window.CoopInputGuard.unlock(inputToken);
+              } catch {
+              }
+            }
+            if (saveToken && window.CoopSaveGuard?.isLocked?.()) {
+              try {
+                window.CoopSaveGuard.unlock(saveToken);
+              } catch {
+              }
+            }
+          }
+        })();
+        try {
+          return await recoveryPromise;
+        } finally {
+          recoveryPromise = null;
+        }
+      },
+      async forceClearCharSelectLock() {
+        if (window.Game?.state || state.phase !== "idle") {
+          throw new Error("Manuelle Sperrfreigabe nur in der Charakterwahl möglich.");
+        }
+        if (window.indexedDB && typeof window.indexedDB.open === "function") {
+          const store = createGuestSlotJournalStore(window.indexedDB);
+          await store.update((r) => ({ ...r, marker: null, pending: null })).catch(() => {
+          });
+        }
+        try {
+          window.localStorage?.removeItem?.(BOOT_FENCE_KEY);
+        } catch {
+        }
+        return { status: "cleared" };
       }
     };
     window.CoopSession = Object.freeze(api);
@@ -27988,6 +28467,9 @@
       const guard = window.CoopSaveGuard, guardGeneration = guard && guard.generation();
       if (guard && guard.isLocked() || window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) {
         if (this.els.loginStatus) this.els.loginStatus.textContent = "GAST-WIEDERHERSTELLUNG ERFORDERLICH – SPIELSTART GESPERRT";
+        if (this.charSelectMode && typeof this.syncCharCoopRecoveryBanner === "function") {
+          this.syncCharCoopRecoveryBanner(this.currentSaves);
+        }
         if (typeof this.log === "function") this.log("GAST-WIEDERHERSTELLUNG ERFORDERLICH", "text-red-500");
         return false;
       }
@@ -33105,7 +33587,28 @@
         ctx.fillStyle = "#a5f3fc";
         ctx.fillText(coopPartner.name || "PARTNER", px, py - 11);
         ctx.restore();
-        return;
+      }
+      if (window.CoopSession) {
+        const pings = [
+          typeof window.CoopSession.getPartnerPing === "function" ? { p: window.CoopSession.getPartnerPing(), color: "#22d3ee", tag: "📍 PARTNER" } : null,
+          typeof window.CoopSession.getMyPing === "function" ? { p: window.CoopSession.getMyPing(), color: "#fde047", tag: "📍 PING" } : null
+        ].filter((item) => item && item.p);
+        for (const item of pings) {
+          const px = item.p.x * this.TILE + this.TILE / 2;
+          const py = item.p.y * this.TILE + this.TILE / 2;
+          const pulse = 9 + Math.sin(Date.now() % 1200 / 1200 * Math.PI * 2) * 3;
+          ctx.save();
+          ctx.strokeStyle = item.color;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(px, py, pulse, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.font = "bold 11px VT323, monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = item.color;
+          ctx.fillText(item.tag, px, py - pulse - 3);
+          ctx.restore();
+        }
       }
       if (window.CoopSession && typeof window.CoopSession.isActive === "function" && window.CoopSession.isActive()) return;
       if (typeof Network === "undefined" || !Network.otherPlayers) return;
@@ -45673,13 +46176,74 @@
       }
       ctx.restore();
     },
+    syncCharCoopRecoveryBanner: function(saves) {
+      if (typeof document === "undefined") return;
+      const banner = document.getElementById("char-coop-recovery-banner");
+      const textEl = document.getElementById("char-coop-recovery-text");
+      const btn = document.getElementById("btn-char-coop-recover");
+      const isBlocked = Boolean(
+        window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked() || window.CoopSaveGuard && window.CoopSaveGuard.isLocked()
+      );
+      if (!isBlocked) {
+        if (banner) banner.classList.add("hidden");
+        return;
+      }
+      if (banner) banner.classList.remove("hidden");
+      if (textEl) {
+        textEl.textContent = "Unterbrochene Koop-Gastsitzung erkannt — prüfe Speicherstand …";
+      }
+      if (btn) {
+        btn.disabled = true;
+        btn.onclick = async () => {
+          if (!window.CoopSession || typeof window.CoopSession.forceClearCharSelectLock !== "function") return;
+          btn.disabled = true;
+          if (textEl) textEl.textContent = "Löse Gast-Sperre …";
+          try {
+            await window.CoopSession.forceClearCharSelectLock();
+            if (banner) banner.classList.add("hidden");
+            if (this.els?.loginStatus) this.els.loginStatus.textContent = "";
+          } catch (err) {
+            btn.disabled = false;
+            if (textEl) textEl.textContent = err && err.message || "Sperre konnte nicht gelöst werden.";
+          }
+        };
+      }
+      if (window.CoopSession && typeof window.CoopSession.recoverFromCharSelect === "function" && !this._charRecoveryBusy) {
+        this._charRecoveryBusy = true;
+        window.CoopSession.recoverFromCharSelect(saves).then((res) => {
+          this._charRecoveryBusy = false;
+          if (!res || res.status === "clean" || res.status === "recovered") {
+            if (banner) banner.classList.add("hidden");
+            if (this.els?.loginStatus) this.els.loginStatus.textContent = "";
+            if (res && Number.isInteger(res.slot) && res.updatedSave && this.currentSaves) {
+              this.currentSaves[res.slot] = res.updatedSave;
+              if (this.charSelectMode) this.renderCharacterSelection(this.currentSaves);
+            }
+          } else {
+            if (banner) banner.classList.remove("hidden");
+            if (btn) btn.disabled = false;
+            if (textEl) {
+              textEl.textContent = res.reason || "Automatische Wiederherstellung nicht möglich. Tippe auf den Button, um die Gast-Sperre manuell zu lösen.";
+            }
+          }
+        }).catch((err) => {
+          this._charRecoveryBusy = false;
+          if (banner) banner.classList.remove("hidden");
+          if (btn) btn.disabled = false;
+          if (textEl) textEl.textContent = err && err.message || "Wiederherstellung fehlgeschlagen. Nutze den Button zum Entsperren.";
+        });
+      } else if (btn) {
+        btn.disabled = false;
+      }
+    },
     renderCharacterSelection: function(saves) {
       this.charSelectMode = true;
       this.currentSaves = saves;
-      if (this.els.loginScreen) this.els.loginScreen.style.display = "none";
+      if (this.els?.loginScreen) this.els.loginScreen.style.display = "none";
       if (typeof UI !== "undefined" && UI.stoppeAfkSchutz) UI.stoppeAfkSchutz();
-      if (this.els.charSelectScreen) this.els.charSelectScreen.style.display = "flex";
-      if (this.els.charSlotsList) this.els.charSlotsList.innerHTML = "";
+      if (this.els?.charSelectScreen) this.els.charSelectScreen.style.display = "flex";
+      if (this.els?.charSlotsList) this.els.charSlotsList.innerHTML = "";
+      if (typeof this.syncCharCoopRecoveryBanner === "function") this.syncCharCoopRecoveryBanner(saves);
       if (!this.deleteSaveSlot) {
         this.deleteSaveSlot = async function(index) {
           if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
@@ -49040,6 +49604,16 @@
     "Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.76",
+      datum: "2026-11-24",
+      title: "Char-Select-Wiederherstellung, Partner-Vitalwerte, Taktik-Ping & Koop-Truhen",
+      punkte: [
+        "Char-Select-Gast-Wiederherstellung (`coop-session.js`, `ui_render_views.js`, `shell/index.html`): Verbliebene Koop-Gast-Sperren (`GAST-WIEDERHERSTELLUNG ERFORDERLICH`) werden beim Öffnen der Charakterwahl automatisch geprüft, bereinigt bzw. wiederhergestellt und bieten bei Bedarf direkt einen Entsperr-Button (`#btn-char-coop-recover`) statt eines blockierten Spielstarts.",
+        "Partner-Vitalwerte, Taktik-Ping & Schnell-Funk (`coop-session.js`, `firebase-coop-client.mjs`, `game_render.js`): Das Trupp-HUD zeigt Live-HP, Stufe und Waffe des Partners, bietet Schnell-Funk-Chips für den Mobil-Chat und sendet per `📍 PING` ein 20 Sekunden pulsierendes Karten-Signal.",
+        "Synchronisierte Koop-Truhen (`coop-session.js`): Truhen (`X`) auf der Sektorkarte lassen sich nun im Koop öffnen, schütten Beute aus und verschwinden für beide Truppmitglieder synchron."
+      ]
+    },
     {
       version: "14.0.75",
       datum: "2026-11-24",

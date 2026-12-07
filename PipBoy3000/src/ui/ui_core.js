@@ -494,6 +494,9 @@ const UI = {
         const guard=window.CoopSaveGuard, guardGeneration=guard && guard.generation();
         if ((guard && guard.isLocked()) || (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked())) {
             if (this.els.loginStatus) this.els.loginStatus.textContent='GAST-WIEDERHERSTELLUNG ERFORDERLICH – SPIELSTART GESPERRT';
+            if (this.charSelectMode && typeof this.syncCharCoopRecoveryBanner === 'function') {
+                this.syncCharCoopRecoveryBanner(this.currentSaves);
+            }
             if (typeof this.log==='function') this.log('GAST-WIEDERHERSTELLUNG ERFORDERLICH', 'text-red-500'); return false;
         }
         this.charSelectMode = false;
