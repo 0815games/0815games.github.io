@@ -1,8 +1,20 @@
 # Pip-Boy 3003 — Aufgaben- & Statusliste
-# Stand: 06.12.2026 (aktualisiert zu v14.0.70)
+# Stand: 24.11.2026 (aktualisiert zu v14.0.72)
 
 ## Erledigt
 
+- [x] TUTORIAL-AUSBAU & MINISPIEL-TRAINER (`v14.0.72`): 9-Schritte-Tutorial
+      (`ui_tutorial.js`) inkl. Starter-Paket (`pipe_pistol`, `switchblade`,
+      `boots_worn`, `lockpick`), Schritt `BASISAUSRÜSTUNG` (`5/9`) sowie
+      Schritt `MINISPIEL-TRAINING` (`7/9`); risikofreier Simulator für alle
+      7 Minispiele (`UI.openMinigameTrainer`, `MiniGames.practiceMode`) auch
+      über Handbuch (`#wiki-minigame-trainer`) und Missionskarte erreichbar.
+- [x] MINISPIEL-AUSBAU & WELT-INTEGRATION (`v14.0.71`): Zwei neue Minispiele
+      (`wiring` Schaltkreis-Überbrückung & `safecracker` Tresor-Knacker),
+      Gebäude-Zugangssicherung `DoorSecurity` vor Supermarkt/Bunker/Funkturm/
+      Raider-Lager inkl. Not-Zugang und Daueröffnung, automatischer
+      Haarklammer-Ersatz beim Schlossknacken, Stadt-Minispiele (Saloon-Würfel,
+      Schleusen-Ventil, Relais-Verkabelung) sowie Ödland-Event-Direktaktionen.
 - [x] WELLE 6 (`v14.0.70`): Lategame-Kronkorken-/Munitions-Balancing
       (`data_items`, `data_recipes`, `data_monsters`, `checkShopRestock`,
       `docs/BALANCING.md`), optionaler *„Harter Ödland-Modus“* (+25 % XP,

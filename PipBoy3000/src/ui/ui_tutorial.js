@@ -72,6 +72,27 @@ const SCHRITTE = [
     pruefung: () => (typeof Game !== 'undefined' && Game.state && Game.state.view === 'inventory')
   },
   {
+    id: 'ausruestung',
+    titel: 'BASISAUSRÜSTUNG',
+    text: 'In deinem Rucksack wartet deine Vault-Tec Start-Ausrüstung (mit ▲ markiert): Tippe auf Rohrpistole oder Springmesser sowie Alte Stiefel und wähle BENUTZEN / AUSRÜSTEN. Haarklammern bleiben als Dietrich-Ersatz im Rucksack.',
+    ziel: '#inventory-list',
+    weiter: 'AUSRÜSTUNG BEREIT',
+    pruefung: () => {
+      if (typeof Game === 'undefined' || !Game.state) return false;
+      const eq = Game.state.equip || {};
+      const hatWaffe = Boolean(eq.weapon && eq.weapon.id && eq.weapon.id !== 'fists');
+      const hatRuestung = Boolean(eq.feet || eq.head || eq.legs || eq.arms || (eq.body && eq.body.id && eq.body.id !== 'vault_suit'));
+      if (hatWaffe || hatRuestung) return true;
+      const inv = Array.isArray(Game.state.inventory) ? Game.state.inventory : [];
+      const items = Game.items || {};
+      const ausruestbar = inv.some(e => {
+        const def = e && items[e.id];
+        return def && ['weapon', 'head', 'body', 'arms', 'legs', 'feet'].includes(def.type) && e.count > 0;
+      });
+      return !ausruestbar;
+    }
+  },
+  {
     id: 'aufgaben',
     titel: 'AUFGABEN',
     text: 'Hier stehen deine Einstiegs-, Story-, Begleiter- und Nebenmissionen samt Tutorial-Fortschritt. Mit 📌 fixierst du ein Ziel für Kompass & HUD. Zurück am Desktop mit ESC, mobil mit SCHLIESSEN.',
@@ -81,6 +102,14 @@ const SCHRITTE = [
     oeffnetArg: 'quests',
     menueZu: true,
     pruefung: () => (typeof Game !== 'undefined' && Game.state && Game.state.view === 'quests')
+  },
+  {
+    id: 'minispiele',
+    titel: 'MINISPIEL-TRAINING',
+    text: 'Türen zu Supermärkten (S), Bunkern (A), Funktürmen (K) & Raider-Lagern (R) sowie Tresore sind gesichert. Teste im risikofreien Simulator mindestens 1 Minispiel (später jederzeit unter WIKI → HANDBUCH)!',
+    ziel: null,
+    weiter: 'TRAINING OK — WEITER',
+    pruefung: () => Boolean(typeof Game !== 'undefined' && Game.state && Game.state.minigameTrained && Object.keys(Game.state.minigameTrained).length > 0)
   },
   {
     id: 'kampf',
@@ -96,7 +125,7 @@ const SCHRITTE = [
   {
     id: 'fertig',
     titel: 'RAUS INS ÖDLAND',
-    text: 'Dein Zelt-Bausatz schützt dich im Ödland (auch bei RAD-Stürmen!). Besuche Rusty Springs, Oase Neu-Arroyo & die Stahl-Zitadelle für Werkbank (inkl. Modding-Tutorial & Legendäre Veredelung), Kopfgelder & Begleiter — und handle unterwegs mit Karawanen (N). Viel Erfolg!',
+    text: 'Dein Zelt-Bausatz schützt dich im Ödland (auch bei RAD-Stürmen!). Besuche Rusty Springs, Oase Neu-Arroyo & die Stahl-Zitadelle für Werkbank (inkl. Modding-Tutorial & Legendäre Veredelung), Kopfgelder, Stadt-Minispiele & Begleiter — handle mit Karawanen (N) und trainiere Minispiele jederzeit im Wiki. Viel Erfolg!',
     ziel: null,
     weiter: 'FERTIG',
     pruefung: null
@@ -195,6 +224,7 @@ const TUTORIAL = {
       </div>
       <div class="tut-balken"><div class="tut-balken-innen" data-tut-balken></div></div>
       <div class="tut-text" data-tut-text></div>
+      <div class="tut-extra" data-tut-extra hidden></div>
       <div class="tut-fuss">
         <span class="tut-warten" data-tut-warten hidden>WARTE AUF DICH...</span>
         <button type="button" class="action-button tut-weiter" data-tut-weiter></button>
@@ -225,6 +255,21 @@ const TUTORIAL = {
     feld.querySelector('[data-tut-schritt]').textContent = `${index + 1}/${SCHRITTE.length}`;
     feld.querySelector('[data-tut-titel]').textContent = schritt.titel;
     feld.querySelector('[data-tut-text]').textContent = schritt.text;
+    const extra = feld.querySelector('[data-tut-extra]');
+    if (extra) {
+      if (schritt.id === 'minispiele') {
+        extra.hidden = false;
+        extra.innerHTML = `<button type="button" id="btn-tut-minigame-trainer" class="action-button w-full text-sm py-1.5 mt-2 border-cyan-500 text-cyan-300 font-bold">🎮 MINISPIEL-SIMULATOR ÖFFNEN</button>`;
+        extra.querySelector('#btn-tut-minigame-trainer').onclick = () => {
+          if (typeof UI !== 'undefined' && typeof UI.openMinigameTrainer === 'function') {
+            UI.openMinigameTrainer({ fromTutorial: true });
+          }
+        };
+      } else {
+        extra.hidden = true;
+        extra.innerHTML = '';
+      }
+    }
     const balken = feld.querySelector('[data-tut-balken]');
     if (balken) balken.style.width = `${Math.round(((index + 1) / SCHRITTE.length) * 100)}%`;
 

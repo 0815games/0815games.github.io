@@ -1563,11 +1563,204 @@ test('21. Welle 6: Harter Ödland-Modus (+25% XP, +35% RAD, -25% Heilung, Abzeic
   UI.leaveDialog();
 });
 
+test('22. Minispiele & Integration (v14.0.71): Wiring, Safecracker, Haarklammer-Ersatz, DoorSecurity & Events', async () => {
+  const { window, Game } = setupGame();
+  const { MiniGames, DoorSecurity, WastelandEvents, UI } = window;
+  Game.init(null, null, 0, 'TUEFTLER');
+  Game.state.tutorialsSeen = {
+    hacking: true, lockpicking: true, defusal: true, memory: true,
+    dice: true, wiring: true, safecracker: true
+  };
+  Game.saveGame = () => {};
+  UI.log = () => {};
+  UI.switchView = async () => {};
 
+  // 1. MiniGames.wiring: Start ungelöst, Drehen auf solvedRot schließt Stromkreis
+  let wireWon = false;
+  MiniGames.active = 'wiring';
+  MiniGames.wiring.init(() => { wireWon = true; }, () => {}, 2);
+  assert.equal(MiniGames.wiring.size, 3);
+  assert.equal(MiniGames.wiring.solved, false, 'Schaltkreis startet nicht bereits gelöst');
+  for (let r = 0; r < MiniGames.wiring.size; r++) {
+    for (let c = 0; c < MiniGames.wiring.size; c++) {
+      const tile = MiniGames.wiring.grid[r][c];
+      if (tile.isPath) tile.rot = tile.solvedRot;
+    }
+  }
+  assert.equal(MiniGames.wiring.computePower(), true, 'Pfad auf solvedRot schließt den Stromkreis per BFS');
+  MiniGames.wiring.end(true);
+  await new Promise(r => setTimeout(r, 520));
+  assert.equal(wireWon, true, 'Wiring-Erfolg löst onSuccess-Callback aus');
 
+  // 2. MiniGames.safecracker: PER-Hinweis, exact/misplaced-Auswertung und Knacken
+  let safeWon = false;
+  Game.state.stats.PER = 7;
+  MiniGames.active = 'safecracker';
+  MiniGames.safecracker.init(() => { safeWon = true; }, () => {}, 6);
+  assert.equal(MiniGames.safecracker.digits, 4, 'Schwierigkeit >= 6 nutzt 4 Walzen');
+  assert.equal(MiniGames.safecracker.maxAttempts, 6, 'PER >= 6 gibt Bonusversuch');
+  MiniGames.safecracker.secret = [4, 7, 2, 9];
+  MiniGames.safecracker.setDigit(0, 1);
+  MiniGames.safecracker.setDigit(1, 7);
+  MiniGames.safecracker.setDigit(2, 9);
+  MiniGames.safecracker.setDigit(3, 0);
+  MiniGames.safecracker.submit();
+  const lastHist = MiniGames.safecracker.history[0];
+  assert.equal(lastHist.exact, 1, '1 exakter Treffer (7)');
+  assert.equal(lastHist.misplaced, 1, '1 verschobener Treffer (9)');
+  assert.match(lastHist.hint, /Walze 1: ▲ höher/, 'PER >= 6 liefert Richtungshinweis');
+  MiniGames.safecracker.guess = [4, 7, 2, 9];
+  MiniGames.safecracker.submit();
+  await new Promise(r => setTimeout(r, 1100));
+  assert.equal(safeWon, true, 'Exakter Code knackt den Tresor');
 
+  // 3. MiniGames.lockpicking: Haarklammer im Inventar rettet vor sofortigem Bruch
+  Game.state.inventory = [{ id: 'lockpick', count: 1 }];
+  let pickFailed = false;
+  MiniGames.active = 'lockpicking';
+  MiniGames.lockpicking.init(() => {}, () => { pickFailed = true; }, 5);
+  MiniGames.lockpicking.sweetSpot = 80;
+  MiniGames.lockpicking.currentAngle = -80;
+  MiniGames.lockpicking.health = 5;
+  MiniGames.lockpicking.rotateLock();
+  assert.equal(pickFailed, false, 'Ersatz-Haarklammer verhindert sofortigen Abbruch');
+  assert.equal(MiniGames.lockpicking.health, 100, 'Haltbarkeit wieder auf 100% nach Ersatz');
+  assert.equal(MiniGames.lockpicking.getSpareCount(), 0, '1 Haarklammer wurde verbraucht');
+  MiniGames._cleanup();
 
+  // 4. DoorSecurity: Supermarkt, Militärbunker, Funkturm, Raider-Lager & Höhle
+  assert.equal(DoorSecurity.isUnlocked(Game.state, 'cave'), true, 'Höhle ist ohne Schloss betretbar');
+  assert.equal(DoorSecurity.isUnlocked(Game.state, 'market'), false, 'Supermarkt-Rolltor zunächst verschlossen');
+  assert.equal(DoorSecurity.getConfig('market').minigame, 'lockpicking');
+  assert.equal(DoorSecurity.getConfig('military').minigame, 'hacking');
+  assert.equal(DoorSecurity.getConfig('tower').minigame, 'wiring');
+  assert.equal(DoorSecurity.getConfig('raider').minigame, 'defusal');
 
+  const capsBefore = Game.state.caps || 0;
+  DoorSecurity.markUnlocked(Game.state, 'market', true);
+  assert.equal(DoorSecurity.isUnlocked(Game.state, 'market'), true, 'Supermarkt bleibt nach Knacken offen');
+  assert.equal(Game.state.statsLog.doorsUnlocked, 1, 'Geknackte Türen werden gezählt');
+  assert.ok(Game.state.caps > capsBefore, 'Sauberes Knacken gewährt Kassenrest-Bonus');
 
+  // Not-Zugang bei ungenügendem Attribut kostet HP und öffnet Tür
+  Game.state.stats.AGI = 3;
+  Game.state.hp = 50;
+  const bypassRes = DoorSecurity.bypass(Game.state, 'raider');
+  assert.equal(bypassRes.waived, false);
+  assert.equal(bypassRes.dmg, 14);
+  assert.equal(Game.state.hp, 36);
+  assert.equal(DoorSecurity.isUnlocked(Game.state, 'raider'), true);
 
+  // showDungeonWarning zeigt Sicherheitspanel bei verschlossenem Funkturm
+  let launchedType = null;
+  const origStart = UI.startMinigame;
+  UI.startMinigame = (t, onWin) => { launchedType = t; onWin(); return true; };
+  let enteredDungeon = false;
+  UI.showDungeonWarning(() => { enteredDungeon = true; }, 'tower');
+  const secPanel = window.document.getElementById('door-security-panel');
+  const crackBtn = window.document.getElementById('btn-door-crack');
+  assert.ok(secPanel && secPanel.textContent.includes('HOCHSPANNUNGS-WARTUNGSTÜR'));
+  assert.ok(crackBtn, 'Knacken-Button im Dungeon-Dialog sichtbar');
+  crackBtn.click();
+  assert.equal(launchedType, 'wiring', 'Funkturm-Tür startet wiring-Minispiel');
+  assert.equal(enteredDungeon, true, 'Nach Tür-Überbrückung wird Dungeon betreten');
+  assert.equal(DoorSecurity.isUnlocked(Game.state, 'tower'), true);
 
+  // 5. WastelandEvents-Direktaktionen starten Minispiele
+  const evTypes = [];
+  UI.startMinigame = (t) => { evTypes.push(t); return true; };
+  const rSafe = WastelandEvents.resolve('vault_safe', 2);
+  const rBot = WastelandEvents.resolve('broken_bot', 1);
+  const rNest = WastelandEvents.resolve('sniper_nest', 1);
+  assert.equal(rSafe.handled, true);
+  assert.equal(rBot.handled, true);
+  assert.equal(rNest.handled, true);
+  assert.deepEqual(evTypes, ['safecracker', 'wiring', 'defusal']);
+  UI.startMinigame = origStart;
+});
+
+test('23. Basisausrüstung zum Spielstart, Minispiel-Trainer & risikofreier Trainingsmodus', async () => {
+  const { window, Game } = setupGame();
+  const { UI, MiniGames, Tutorial } = window;
+  Game.saveGame = () => {};
+  UI.log = () => {};
+  UI.switchView = async (v) => { if (Game.state) Game.state.view = v; };
+  UI.els = UI.els || {};
+  UI.els.view = window.document.getElementById('view-container');
+
+  // 1. Neuer Charakter erhält Vault-Tec Basisausrüstung im Rucksack (Start ausgerüstet: Fäuste + Vault-Anzug)
+  Game.init(null, null, 0, 'REKRUT');
+  Game.saveGame = () => {};
+  assert.equal(Game.state.equip.weapon.id, 'fists');
+  assert.equal(Game.state.equip.body.id, 'vault_suit');
+  const invIds = Game.state.inventory.map(i => i.id);
+  for (const expectedId of ['camp_kit', 'stimpack', 'ammo', 'pipe_pistol', 'switchblade', 'boots_worn', 'lockpick']) {
+    assert.ok(invIds.includes(expectedId), `Basisausrüstung ${expectedId} fehlt im Startinventar`);
+  }
+
+  // 2. Trainer-Modal listet alle 7 Minispiele und Status
+  Game.state.tutorialsSeen = {
+    hacking: true, lockpicking: true, defusal: true, memory: true,
+    wiring: true, safecracker: true, dice: true
+  };
+  UI.openMinigameTrainer({ fromTutorial: true });
+  const modal = window.document.getElementById('minigame-trainer-modal');
+  assert.ok(modal, 'Minispiel-Trainer-Modal geöffnet');
+  assert.equal(modal.querySelectorAll('[data-train-game]').length, 7, 'Alle 7 Minispiele im Trainer verfügbar');
+  UI.leaveDialog();
+
+  // 3. Training lockpicking: verbraucht keine Haarklammern aus dem Rucksack
+  const startPicks = Game.state.inventory.find(i => i.id === 'lockpick').count;
+  UI.startMinigamePractice('lockpicking');
+  await new Promise(r => setTimeout(r, 70));
+  assert.equal(MiniGames.active, 'lockpicking');
+  assert.equal(MiniGames.practiceMode, true);
+  MiniGames.lockpicking.sweetSpot = 80;
+  MiniGames.lockpicking.currentAngle = -80;
+  MiniGames.lockpicking.health = 5;
+  MiniGames.lockpicking.rotateLock();
+  assert.equal(Game.state.inventory.find(i => i.id === 'lockpick').count, startPicks, 'Haarklammer darf im Training nicht verbraucht werden');
+  MiniGames.lockpicking.end(null);
+  assert.equal(MiniGames.practiceMode, false, 'practiceMode nach Abbruch zurückgesetzt');
+  assert.equal(Game.state.minigameTrained.lockpicking, true, 'lockpicking als geübt markiert');
+
+  // 4. Training defusal: kein Schaden/RAD bei Fehler und kein XP-Exploit bei Erfolg
+  const hpBefore = Game.state.hp;
+  const xpBefore = Game.state.xp;
+  UI.startMinigamePractice('defusal');
+  await new Promise(r => setTimeout(r, 70));
+  MiniGames.defusal.end(false);
+  await new Promise(r => setTimeout(r, 300));
+  assert.equal(Game.state.hp, hpBefore, 'Kein TP-Verlust bei Fehlversuch im Training');
+  assert.equal(Game.state.rads, 0, 'Keine Strahlung bei Fehlversuch im Training');
+
+  UI.startMinigamePractice('defusal');
+  await new Promise(r => setTimeout(r, 70));
+  MiniGames.defusal.end(true);
+  await new Promise(r => setTimeout(r, 300));
+  assert.equal(Game.state.xp, xpBefore, 'Kein XP-Exploit im Trainingsmodus');
+  assert.equal(Game.state.minigameTrained.defusal, true);
+
+  // 5. Training dice: kein Loot-/Caps-Exploit & sauberer Abbruch via abort()
+  const capsBefore = Game.state.caps;
+  UI.startMinigamePractice('dice');
+  await new Promise(r => setTimeout(r, 70));
+  assert.equal(MiniGames.active, 'dice');
+  MiniGames.dice.abort();
+  assert.equal(Game.state.caps, capsBefore);
+  assert.equal(MiniGames.practiceMode, false);
+  assert.equal(Game.state.minigameTrained.dice, true);
+
+  // 6. Tutorial prüft Basisausrüstung und Minispiel-Training korrekt
+  Tutorial.start();
+  Tutorial.zeigen(4);
+  const tutBtn = window.document.querySelector('#tutorial-feld [data-tut-weiter]');
+  assert.equal(tutBtn.hidden, true, 'Basisausrüstung vor Anlegen noch gesperrt');
+  const pipeIdx = Game.state.inventory.findIndex(i => i.id === 'pipe_pistol');
+  Game.useItem(pipeIdx);
+  Tutorial.pruefen();
+  assert.equal(tutBtn.hidden, false, 'Nach Anlegen der Rohrpistole freigeschaltet');
+  Tutorial.zeigen(6);
+  assert.equal(tutBtn.hidden, false, 'Minispiel-Schritt nach abgeschlossenem Training freigeschaltet');
+  Tutorial.pausieren();
+});

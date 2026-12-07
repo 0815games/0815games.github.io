@@ -10,7 +10,7 @@ Object.assign(UI, {
             text = "Finde das korrekte Passwort.<br>Match = Anzahl korrekter Buchstaben an der richtigen Position.<br><span class='text-yellow-400'>Bei 0 Versuchen sperrt sich das Terminal.</span>";
         } else if (type === 'lockpicking') {
             title = "SCHLOSS KNACKEN";
-            text = "Bewege Maus/Touch oder drücke A / D (Pfeile), um den Dietrich zu platzieren.<br>Drücke LEERTASTE oder 'DREHEN', um das Schloss zu testen.<br><span class='text-yellow-400'>Dietrich bricht ab, wenn die Haltbarkeit auf 0% fällt!</span>";
+            text = "Bewege Maus/Touch oder drücke A / D (Pfeile), um den Dietrich zu platzieren.<br>Drücke LEERTASTE oder 'DREHEN', um das Schloss zu testen.<br><span class='text-yellow-400'>Haarklammern im Rucksack dienen bei Bruch automatisch als Ersatz!</span>";
         } else if (type === 'dice') {
             title = "LEGENDÄRE BEUTE-CHANCE";
             text = "Ein legendäres Monster hat das Würfelspiel freigeschaltet!<br>Würfle eine hohe Augenzahl für starken Loot.<br>Dein Glück (LUC) Attribut gibt einen Bonus auf das Ergebnis.";
@@ -20,6 +20,12 @@ Object.assign(UI, {
         } else if (type === 'memory') {
             title = "SECURITY OVERRIDE";
             text = "Merk dir die Sequenz! Die Felder leuchten auf. Wiederhole die Reihenfolge danach per Klick oder Ziffern 1–9.<br><span class='text-red-500'>ACHTUNG: Falsche Eingabe löst Abwehrmechanismus aus (Schaden)!</span>";
+        } else if (type === 'wiring') {
+            title = "SCHALTKREIS-ÜBERBRÜCKUNG";
+            text = "Drehe die Leiterbahnen per Klick/Tap (oder Pfeile + LEERTASTE), damit Strom von <span class='text-[#39ff14]'>⚡ IN</span> links oben nach <span class='text-yellow-300'>🔓 OUT</span> rechts unten fließt.<br><span class='text-cyan-300'>INT erhöht das Zug-Budget!</span>";
+        } else if (type === 'safecracker') {
+            title = "TRESOR-KNACKER";
+            text = "Finde den geheimen Zahlencode mit + / - oder Zifferntasten 0–9.<br><span class='text-[#39ff14]'>█ Grün</span> = richtige Stelle • <span class='text-yellow-300'>▓ Gelb</span> = Ziffer im Code an anderer Stelle.<br><span class='text-cyan-300'>PER ≥ 6 liefert Richtungshinweise (▲/▼) &amp; Bonusversuch!</span>";
         }
 
         return { title, text };
@@ -139,6 +145,19 @@ Object.assign(UI, {
        if (MiniGames.active === 'lockpicking') UI.renderLockpicking();
        if (MiniGames.active === 'defusal') UI.renderDefusal();
        if (MiniGames.active === 'memory') UI.renderMemory();
+       if (MiniGames.active === 'wiring') UI.renderWiring();
+       if (MiniGames.active === 'safecracker') UI.renderSafecracker();
+
+       if (MiniGames.practiceMode && this.els && this.els.view && !document.getElementById('minigame-practice-banner')) {
+           const root = this.els.view.firstElementChild;
+           if (root) {
+               const banner = document.createElement('div');
+               banner.id = 'minigame-practice-banner';
+               banner.className = 'w-full text-center text-[11px] font-mono font-bold tracking-widest bg-cyan-950/80 border border-cyan-500 text-cyan-200 px-2 py-1 mb-2 shrink-0';
+               banner.textContent = '🎓 TRAININGS-SIMULATOR · KEIN SCHADEN & KEIN ITEM-VERBRAUCH';
+               root.insertBefore(banner, root.firstChild);
+           }
+       }
     },
 
     // --- HACKING ---
@@ -208,7 +227,7 @@ Object.assign(UI, {
                         <div class="screwdriver"></div>
                     </div>
 
-                    <div class="w-48 mt-4 font-mono text-xs">
+                    <div class="w-56 mt-4 font-mono text-xs">
                         <div class="flex justify-between text-green-300 mb-1">
                             <span>DIETRICH</span>
                             <span id="lockpick-health-text">${lp.health}%</span>
@@ -216,6 +235,11 @@ Object.assign(UI, {
                         <div class="w-full h-2 border border-green-700 bg-black overflow-hidden">
                             <div id="lockpick-health-bar" class="h-full bg-[#39ff14] transition-all" style="width:${lp.health}%"></div>
                         </div>
+                        <div class="flex justify-between text-[11px] text-cyan-300/90 mt-1.5">
+                            <span>🔧 Haarklammern (Ersatz):</span>
+                            <span id="lockpick-spare-count" class="font-bold">${typeof lp.getSpareCount === 'function' ? lp.getSpareCount() : 0}</span>
+                        </div>
+                        <div id="lockpick-spare-notice" class="text-[10px] text-yellow-300 h-4 text-center mt-0.5"></div>
                     </div>
 
                     <div class="mt-4 text-center text-xs sm:text-sm text-green-300 font-mono">
@@ -280,11 +304,15 @@ Object.assign(UI, {
         const lock = document.getElementById('lock-rotator');
         const hpBar = document.getElementById('lockpick-health-bar');
         const hpText = document.getElementById('lockpick-health-text');
+        const spareCount = document.getElementById('lockpick-spare-count');
+        const spareNotice = document.getElementById('lockpick-spare-notice');
 
         if(pin) pin.style.transform = `rotate(${lp.currentAngle}deg)`;
         if(lock) lock.style.transform = `rotate(${lp.lockAngle}deg)`;
         if(hpBar) hpBar.style.width = `${Math.max(0, lp.health)}%`;
         if(hpText) hpText.textContent = `${Math.max(0, lp.health)}%`;
+        if(spareCount && typeof lp.getSpareCount === 'function') spareCount.textContent = String(lp.getSpareCount());
+        if(spareNotice) spareNotice.textContent = lp.lastSpareNotice || '';
     },
 
     // --- DICE ---
@@ -308,9 +336,13 @@ Object.assign(UI, {
             resultHtml = `<div class="mt-4 text-3xl font-bold text-green-400 animate-pulse border-2 border-green-500 bg-black/80 p-2">ERGEBNIS: ${finalResult}</div>`;
         }
 
+        const isPractice = Boolean(MiniGames.practiceMode);
+        const canAbort = Boolean(!game.rolling && finalResult === null && (isPractice || game.customResolver));
+
         container.innerHTML = `
             <div class="fixed inset-0 z-[2000] bg-black/90 flex flex-col items-center justify-center p-6">
                 <div class="border-4 border-yellow-500 p-8 bg-[#1a1100] shadow-[0_0_50px_#ffd700] text-center w-full max-w-md relative">
+                    ${isPractice ? '<div class="text-[11px] font-mono font-bold tracking-widest bg-cyan-950/90 border border-cyan-500 text-cyan-200 px-2 py-1 mb-3">🎓 TRAININGS-SIMULATOR · OHNE EINSATZ</div>' : ''}
                     <h2 class="text-4xl font-bold text-yellow-400 mb-6 font-vt323 tracking-widest animate-pulse">WASTELAND GAMBLE</h2>
                     <div class="flex justify-center gap-4 mb-8">
                         <div class="w-20 h-20 bg-black border-2 border-yellow-600 flex items-center justify-center text-5xl text-yellow-500 font-bold shadow-inner">
@@ -329,8 +361,9 @@ Object.assign(UI, {
                     </div>
                     ${!game.rolling && finalResult === null ?
                         `<button type="button" onclick="MiniGames.dice.roll()" class="w-full py-4 text-2xl font-bold bg-yellow-600 text-black hover:bg-yellow-400 transition-all border-2 border-yellow-400 uppercase tracking-widest shadow-lg cursor-pointer">🎲 WÜRFELN</button>` :
-                        `<div class="text-yellow-500 text-xl font-bold h-16 flex items-center justify-center">${finalResult !== null ? 'Loot wird berechnet...' : 'ROLLING...'}</div>`
+                        `<div class="text-yellow-500 text-xl font-bold h-16 flex items-center justify-center">${finalResult !== null ? (isPractice ? 'Training abgeschlossen!' : 'Loot wird berechnet...') : 'ROLLING...'}</div>`
                     }
+                    ${canAbort ? `<button type="button" onclick="MiniGames.dice.abort()" class="mt-3 w-full py-1.5 text-xs border border-red-500 text-red-400 hover:bg-red-950 font-mono cursor-pointer">ABBRECHEN (ESC)</button>` : ''}
                     ${resultHtml}
                 </div>
             </div>
@@ -458,6 +491,182 @@ Object.assign(UI, {
         }
     },
 
+    // --- WIRING UI ---
+    renderWiring: function() {
+        const game = MiniGames.wiring;
+        if (!game || !this.els || !this.els.view) return;
+
+        if (!document.getElementById('wiring-game-root')) {
+            this.els.view.innerHTML = `
+                <div id="wiring-game-root" class="w-full h-full flex flex-col items-center justify-center bg-black p-3 select-none relative font-mono text-green-500 overflow-y-auto">
+                    <div class="border-2 border-green-500 bg-[#001100] p-4 sm:p-5 w-full max-w-md shadow-[0_0_25px_rgba(57,255,20,0.35)] flex flex-col gap-3">
+                        <div class="flex justify-between items-center border-b border-green-800 pb-2 gap-2">
+                            <div>
+                                <div class="text-[10px] text-cyan-400 tracking-widest">ROBCO SCHALTKASTEN</div>
+                                <h2 class="text-lg sm:text-xl font-bold tracking-wider text-[#39ff14]">SCHALTKREIS-ÜBERBRÜCKUNG</h2>
+                            </div>
+                            <button type="button" class="border border-green-500 px-2 py-0.5 text-xs hover:bg-green-900" onclick="UI.showMiniGameHelp('wiring')">?</button>
+                        </div>
+                        <div class="flex justify-between items-center text-xs bg-black/70 border border-green-900 px-2.5 py-1.5">
+                            <span id="wiring-status" class="text-yellow-300 font-bold">STROM UNTERBROCHEN</span>
+                            <span id="wiring-moves" class="text-cyan-300 font-bold">ZÜGE: ${game.movesLeft}</span>
+                        </div>
+                        <div class="flex items-center justify-center gap-2">
+                            <div class="flex flex-col justify-between self-stretch py-2 text-[10px] font-bold text-[#39ff14]">
+                                <span>⚡ IN</span>
+                                <span></span>
+                            </div>
+                            <div id="wiring-grid" class="grid gap-1.5 bg-black border border-green-800 p-2"></div>
+                            <div class="flex flex-col justify-between self-stretch py-2 text-[10px] font-bold text-yellow-300">
+                                <span></span>
+                                <span id="wiring-out-badge">🔓 OUT</span>
+                            </div>
+                        </div>
+                        <div class="text-[11px] text-green-400/80 text-center">
+                            Tippen / Klicken dreht Leitung um 90° · Pfeile + LEERTASTE
+                        </div>
+                        <button type="button" onclick="MiniGames.wiring.end(null)" class="w-full border border-red-500 text-red-400 py-1.5 text-xs hover:bg-red-950">
+                            ABBRECHEN (ESC)
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        const statusEl = document.getElementById('wiring-status');
+        const movesEl = document.getElementById('wiring-moves');
+        const outBadge = document.getElementById('wiring-out-badge');
+        const gridEl = document.getElementById('wiring-grid');
+
+        if (statusEl) {
+            statusEl.textContent = game.solved ? '⚡ STROMKREIS GESCHLOSSEN!' : 'STROM UNTERBROCHEN';
+            statusEl.className = game.solved ? 'text-[#39ff14] font-bold animate-pulse' : 'text-yellow-300 font-bold';
+        }
+        if (movesEl) {
+            movesEl.textContent = `ZÜGE: ${game.movesLeft}`;
+            movesEl.className = game.movesLeft <= 4 ? 'text-red-400 font-bold animate-pulse' : 'text-cyan-300 font-bold';
+        }
+        if (outBadge) {
+            outBadge.className = game.solved ? 'text-[#39ff14] font-bold animate-pulse' : 'text-yellow-300 font-bold';
+        }
+        if (gridEl) {
+            gridEl.style.gridTemplateColumns = `repeat(${game.size}, minmax(0, 1fr))`;
+            const cellSize = game.size === 3 ? 'w-16 h-16 sm:w-20 sm:h-20' : 'w-14 h-14 sm:w-16 sm:h-16';
+            gridEl.innerHTML = game.grid.map((row, r) => row.map((tile, c) => {
+                const ports = game.getPorts(tile);
+                const stroke = tile.powered ? '#39ff14' : '#166534';
+                const glow = tile.powered ? 'filter:drop-shadow(0 0 4px #39ff14);' : '';
+                const isCursor = game.cursorR === r && game.cursorC === c;
+                const borderCls = isCursor ? 'border-yellow-400 ring-1 ring-yellow-400/70' : (tile.powered ? 'border-green-500' : 'border-green-900');
+                const segs = [
+                    ports[0] ? `<line x1="50" y1="50" x2="50" y2="0" stroke="${stroke}" stroke-width="14" stroke-linecap="round"/>` : '',
+                    ports[1] ? `<line x1="50" y1="50" x2="100" y2="50" stroke="${stroke}" stroke-width="14" stroke-linecap="round"/>` : '',
+                    ports[2] ? `<line x1="50" y1="50" x2="50" y2="100" stroke="${stroke}" stroke-width="14" stroke-linecap="round"/>` : '',
+                    ports[3] ? `<line x1="50" y1="50" x2="0" y2="50" stroke="${stroke}" stroke-width="14" stroke-linecap="round"/>` : ''
+                ].join('');
+                return `
+                    <button type="button" data-wire-r="${r}" data-wire-c="${c}"
+                        onclick="MiniGames.wiring.rotate(${r}, ${c})"
+                        class="${cellSize} border-2 ${borderCls} bg-[#020d03] hover:border-green-400 active:scale-95 transition-all flex items-center justify-center p-1 cursor-pointer"
+                        aria-label="Feld ${r + 1},${c + 1} drehen">
+                        <svg viewBox="0 0 100 100" class="w-full h-full" style="${glow}">
+                            <circle cx="50" cy="50" r="10" fill="${stroke}"/>
+                            ${segs}
+                        </svg>
+                    </button>
+                `;
+            }).join('')).join('');
+        }
+    },
+
+    // --- SAFECRACKER UI ---
+    renderSafecracker: function() {
+        const game = MiniGames.safecracker;
+        if (!game || !this.els || !this.els.view) return;
+
+        if (!document.getElementById('safecracker-game-root')) {
+            this.els.view.innerHTML = `
+                <div id="safecracker-game-root" class="w-full h-full flex flex-col items-center justify-center bg-black p-3 select-none relative font-mono text-green-500 overflow-y-auto">
+                    <div class="border-2 border-green-500 bg-[#001100] p-4 sm:p-5 w-full max-w-md shadow-[0_0_25px_rgba(57,255,20,0.35)] flex flex-col gap-3">
+                        <div class="flex justify-between items-center border-b border-green-800 pb-2 gap-2">
+                            <div>
+                                <div class="text-[10px] text-yellow-400 tracking-widest">VAULT-TEC KOMBINATIONSSCHLOSS</div>
+                                <h2 class="text-lg sm:text-xl font-bold tracking-wider text-[#39ff14]">TRESOR-KNACKER</h2>
+                            </div>
+                            <button type="button" class="border border-green-500 px-2 py-0.5 text-xs hover:bg-green-900" onclick="UI.showMiniGameHelp('safecracker')">?</button>
+                        </div>
+                        <div class="flex justify-between items-center text-xs bg-black/70 border border-green-900 px-2.5 py-1.5">
+                            <span class="text-green-300">CODE: ${game.digits} STELLEN</span>
+                            <span id="safe-attempts" class="text-yellow-300 font-bold">VERSUCHE: ${game.attempts}</span>
+                        </div>
+                        <div id="safe-dials" class="flex justify-center gap-3 py-2"></div>
+                        <button type="button" id="safe-submit-btn" onclick="MiniGames.safecracker.submit()"
+                            class="action-button w-full py-2.5 font-bold tracking-wider text-base">
+                            🔓 KOMBINATION TESTEN (ENTER)
+                        </button>
+                        <div id="safe-history" class="border border-green-900 bg-black/80 p-2 min-h-[84px] max-h-36 overflow-y-auto text-xs space-y-1"></div>
+                        <div class="text-[11px] text-green-400/80 text-center">
+                            +/- oder Ziffern 0–9 · Pfeile wählen Walze
+                        </div>
+                        <button type="button" onclick="MiniGames.safecracker.end(null)" class="w-full border border-red-500 text-red-400 py-1.5 text-xs hover:bg-red-950">
+                            ABBRECHEN (ESC)
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        const attemptsEl = document.getElementById('safe-attempts');
+        if (attemptsEl) {
+            attemptsEl.textContent = `VERSUCHE: ${game.attempts}`;
+            attemptsEl.className = game.attempts <= 2 ? 'text-red-400 font-bold animate-pulse' : 'text-yellow-300 font-bold';
+        }
+
+        const dialsEl = document.getElementById('safe-dials');
+        if (dialsEl) {
+            dialsEl.innerHTML = game.guess.map((val, idx) => {
+                const active = game.cursor === idx;
+                const borderCls = active ? 'border-yellow-400 shadow-[0_0_12px_rgba(250,204,21,0.35)]' : 'border-green-700';
+                return `
+                    <div class="flex flex-col items-center gap-1">
+                        <button type="button" onclick="MiniGames.safecracker.stepDigit(${idx}, 1)"
+                            class="w-12 h-8 border border-green-700 bg-green-950/40 hover:bg-green-900 text-[#39ff14] font-bold text-lg leading-none" aria-label="Walze ${idx + 1} hoch">+</button>
+                        <button type="button" onclick="MiniGames.safecracker.selectDial(${idx})"
+                            class="w-12 h-14 border-2 ${borderCls} bg-black text-3xl font-bold font-vt323 text-[#39ff14] flex items-center justify-center">${val}</button>
+                        <button type="button" onclick="MiniGames.safecracker.stepDigit(${idx}, -1)"
+                            class="w-12 h-8 border border-green-700 bg-green-950/40 hover:bg-green-900 text-[#39ff14] font-bold text-lg leading-none" aria-label="Walze ${idx + 1} runter">-</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        const histEl = document.getElementById('safe-history');
+        if (histEl) {
+            if (!game.history || game.history.length === 0) {
+                histEl.innerHTML = '<div class="text-green-600 text-center py-2">Noch kein Code getestet.</div>';
+            } else {
+                histEl.innerHTML = game.history.map(entry => {
+                    const cells = entry.guess.map((d, i) => {
+                        const m = entry.marks[i];
+                        const cls = m === 'exact'
+                            ? 'bg-green-900/70 border-[#39ff14] text-[#39ff14]'
+                            : (m === 'misplaced' ? 'bg-yellow-900/50 border-yellow-400 text-yellow-300' : 'bg-black border-green-950 text-gray-500');
+                        return `<span class="inline-block w-6 text-center border ${cls} font-bold">${d}</span>`;
+                    }).join(' ');
+                    const hintHtml = entry.hint ? `<span class="text-cyan-300 text-[10px]">${entry.hint}</span>` : '';
+                    return `<div class="flex items-center justify-between gap-2 border-b border-green-950/70 pb-1">
+                        <div class="flex items-center gap-1">${cells}</div>
+                        <div class="flex items-center gap-2 text-[11px]">
+                            <span class="text-[#39ff14]">█${entry.exact}</span>
+                            <span class="text-yellow-300">▓${entry.misplaced}</span>
+                            ${hintHtml}
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+        }
+    },
+
     showMiniGameHelp: function(type) {
         const info = this.getMinigameInfo(type);
 
@@ -466,5 +675,157 @@ Object.assign(UI, {
         } else if (typeof window !== 'undefined' && window.PipDialog) {
             window.PipDialog.info({titel: info.title, text: info.text.replace(/<[^>]*>?/gm, '')});
         }
+    },
+
+    MINIGAME_TRAINING_CATALOG: [
+        { id: 'lockpicking', icon: '🔓', name: 'Schlossknacken', where: 'Supermarkt-Rolltor (S) & Truhen' },
+        { id: 'hacking', icon: '💻', name: 'Terminal-Hacking', where: 'Militärbunker (A), Terminals & Geisterstadt' },
+        { id: 'wiring', icon: '⚡', name: 'Schaltkreis-Überbrückung', where: 'Funkturm (K), Relais & Stahl-Zitadelle' },
+        { id: 'safecracker', icon: '🔢', name: 'Tresor-Knacker', where: 'Tresor-Truhen & Vault-Safes' },
+        { id: 'defusal', icon: '💣', name: 'Bombe entschärfen', where: 'Raider-Lager (R), Bomben-Truhen & Ventile' },
+        { id: 'memory', icon: '🧠', name: 'Security Override', where: 'Sicherheits-Truhen & Speziallager' },
+        { id: 'dice', icon: '🎲', name: 'Würfelspiel', where: 'Rusty Springs Saloon & Legendäre Beute' }
+    ],
+
+    startMinigamePractice: function(type, opts = {}) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!this.hasMinigame(type)) return false;
+
+        if (this.els && this.els.dialog) {
+            this.els.dialog.style.display = 'none';
+            this.els.dialog.innerHTML = '';
+        }
+        if (typeof Game !== 'undefined' && Game.state) {
+            Game.state.inDialog = false;
+            if (!Game.state.minigameTrained) Game.state.minigameTrained = {};
+        }
+
+        const tutorialWarOffen = Boolean(typeof window !== 'undefined' && window.Tutorial && window.Tutorial.offen);
+        if (tutorialWarOffen && typeof window.Tutorial.ausblenden === 'function') {
+            window.Tutorial.ausblenden();
+        }
+
+        const reopenTrainer = Boolean(opts && opts.reopenTrainer);
+        const fromTutorial = Boolean(opts && opts.fromTutorial);
+        const onDone = (opts && typeof opts.onDone === 'function') ? opts.onDone : null;
+
+        MiniGames.practiceMode = true;
+        MiniGames._practiceExit = (res) => {
+            if (typeof Game !== 'undefined' && Game.state) {
+                if (!Game.state.minigameTrained) Game.state.minigameTrained = {};
+                Game.state.minigameTrained[type] = true;
+                if (typeof Game.saveGame === 'function') Game.saveGame();
+            }
+            const info = UI.getMinigameInfo(type);
+            if (typeof UI.log === 'function') {
+                UI.log(`🎓 Training '${info.title}' beendet (${res && res.success === true ? 'geschafft' : 'geübt'}).`, 'text-cyan-300');
+            }
+            if ((tutorialWarOffen || fromTutorial) && typeof window !== 'undefined' && window.Tutorial) {
+                if (Game?.state?.tutorial === 'laeuft') {
+                    window.Tutorial.vielleichtStarten();
+                    if (typeof window.Tutorial.pruefen === 'function') window.Tutorial.pruefen();
+                }
+            } else if (reopenTrainer) {
+                setTimeout(() => UI.openMinigameTrainer(opts), 30);
+            }
+            if (onDone) onDone(res);
+        };
+
+        const started = type === 'dice'
+            ? this.startMinigame('dice', null, { customResolver: true })
+            : this.startMinigame(type, () => {}, () => {}, 1);
+
+        if (!started) {
+            MiniGames.practiceMode = false;
+            MiniGames._practiceExit = null;
+            return false;
+        }
+        return true;
+    },
+
+    openMinigameTrainer: function(opts = {}) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const overlay = typeof this.restoreOverlay === 'function' ? this.restoreOverlay() : this.els?.dialog;
+        if (!overlay) return false;
+
+        overlay.style.display = 'flex';
+        overlay.innerHTML = '';
+        if (typeof this._trapEscKey === 'function') this._trapEscKey();
+        if (typeof Game !== 'undefined' && Game.state) {
+            Game.state.inDialog = true;
+            if (!Game.state.minigameTrained) Game.state.minigameTrained = {};
+        }
+
+        const trained = (typeof Game !== 'undefined' && Game.state && Game.state.minigameTrained) || {};
+        const catalog = this.MINIGAME_TRAINING_CATALOG || [];
+        const trainedCount = catalog.filter(m => Boolean(trained[m.id])).length;
+        const fromTutorial = Boolean(opts && opts.fromTutorial);
+
+        const box = document.createElement('div');
+        box.id = 'minigame-trainer-modal';
+        box.className = 'bg-black border-2 border-green-500 p-4 sm:p-5 shadow-[0_0_25px_rgba(57,255,20,0.4)] max-w-lg w-full max-h-[85vh] overflow-y-auto pointer-events-auto font-mono';
+        box.onclick = (e) => e.stopPropagation();
+
+        const rowsHtml = catalog.map(m => {
+            const done = Boolean(trained[m.id]);
+            return `
+                <div class="flex items-center justify-between gap-2 border ${done ? 'border-green-500 bg-green-950/30' : 'border-green-900 bg-black/80'} p-2.5">
+                    <div class="min-w-0 text-left">
+                        <div class="flex items-center gap-2 text-sm font-bold ${done ? 'text-[#39ff14]' : 'text-green-200'}">
+                            <span>${m.icon}</span>
+                            <span class="truncate">${m.name}</span>
+                            ${done ? '<span class="text-[10px] px-1.5 py-0.5 bg-green-900/70 border border-green-500 text-[#39ff14] shrink-0">✔ GEÜBT</span>' : ''}
+                        </div>
+                        <div class="text-[11px] text-green-400/80 truncate mt-0.5">${m.where}</div>
+                    </div>
+                    <button type="button" data-train-game="${m.id}" class="action-button text-xs px-3 py-1.5 shrink-0 font-bold">
+                        ÜBEN
+                    </button>
+                </div>`;
+        }).join('');
+
+        box.innerHTML = `
+            <div class="flex items-center justify-between border-b border-green-700 pb-2 mb-3 gap-2">
+                <div>
+                    <div class="text-[10px] text-cyan-400 tracking-widest">VAULT-TEC SIMULATOR</div>
+                    <h3 class="text-xl font-bold text-[#39ff14] tracking-wider">🎮 MINISPIEL-TRAINING</h3>
+                </div>
+                <span class="text-xs px-2 py-0.5 border border-cyan-700 text-cyan-300 font-bold">${trainedCount}/${catalog.length} GEÜBT</span>
+            </div>
+            <p class="text-xs text-green-200 mb-3 leading-relaxed text-left">
+                Trainiere alle 7 Minispiele risikofrei — kein Verlust von Haarklammern, TP oder Kronkorken. Im Ödland findest du sie an verschlossenen Türen (<span class="text-yellow-300">S/A/K/R</span>), Truhen und in Städten.
+            </p>
+            <div class="flex flex-col gap-2 mb-4">
+                ${rowsHtml}
+            </div>
+            <button type="button" id="btn-close-minigame-trainer" class="action-button w-full py-2 font-bold border-green-700 text-green-300">
+                SCHLIESSEN (ESC)
+            </button>
+        `;
+
+        overlay.appendChild(box);
+
+        box.querySelectorAll('[data-train-game]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-train-game');
+                this.startMinigamePractice(id, {
+                    fromTutorial,
+                    reopenTrainer: !fromTutorial
+                });
+            });
+        });
+
+        const closeBtn = box.querySelector('#btn-close-minigame-trainer');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => {
+                if (typeof this.leaveDialog === 'function') this.leaveDialog();
+                else {
+                    overlay.style.display = 'none';
+                    overlay.innerHTML = '';
+                    if (Game?.state) Game.state.inDialog = false;
+                }
+            });
+        }
+        return true;
     }
 });

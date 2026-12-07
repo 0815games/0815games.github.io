@@ -79,10 +79,16 @@ Object.assign(UI, {
         content.dataset.wikiCategory = category;
         if(category === 'manual') {
             content.innerHTML = `<section class="wiki-handbuch">
-                <div class="wiki-tutorial-box"><div><strong>TUTORIAL</strong><p>Grundlagen lernen oder an deinem gespeicherten Fortschritt weitermachen.</p></div>
-                <button type="button" id="wiki-tutorial-start" class="action-button">TUTORIAL STARTEN / FORTSETZEN</button></div>
+                <div class="wiki-tutorial-box"><div><strong>TUTORIAL &amp; TRAINING</strong><p>Grundlagen lernen, an deinem gespeicherten Fortschritt weitermachen oder Minispiele risikofrei üben.</p></div>
+                <div class="flex flex-wrap gap-2 shrink-0">
+                    <button type="button" id="wiki-tutorial-start" class="action-button">TUTORIAL STARTEN / FORTSETZEN</button>
+                    <button type="button" id="wiki-minigame-trainer" class="action-button border-cyan-500 text-cyan-300">🎮 MINISPIEL-TRAINING</button>
+                </div></div>
                 <div id="wiki-handbuch-text" role="status">Lade Handbuch...</div></section>`;
             content.querySelector('#wiki-tutorial-start').onclick = () => UI.starteTutorialAusWiki();
+            content.querySelector('#wiki-minigame-trainer').onclick = () => {
+                if (typeof UI.openMinigameTrainer === 'function') UI.openMinigameTrainer();
+            };
             const ziel = content.querySelector('#wiki-handbuch-text');
             UI.ladeHandbuch().then(html => {
                 if(document.getElementById('wiki-handbuch-text') === ziel && content.dataset.wikiCategory === 'manual') {
@@ -624,7 +630,10 @@ Object.assign(UI, {
             if (tut.fertig) {
                 karte.innerHTML = `<div class="flex flex-wrap justify-between items-center gap-2">
                         <div class="text-green-400 font-bold">✔ TUTORIAL – ABGESCHLOSSEN</div>
-                        <button type="button" class="action-button text-xs px-2.5 py-1" data-tutorial-wiederholen>WIEDERHOLEN</button>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" class="action-button text-xs px-2.5 py-1 border-cyan-500 text-cyan-300" data-tutorial-minispiele>🎮 MINISPIEL-TRAINING</button>
+                            <button type="button" class="action-button text-xs px-2.5 py-1" data-tutorial-wiederholen>WIEDERHOLEN</button>
+                        </div>
                     </div>`;
                 karte.querySelector('[data-tutorial-wiederholen]').addEventListener('click', () => {
                     if (typeof Game !== 'undefined' && Game.state) {
@@ -633,18 +642,25 @@ Object.assign(UI, {
                     }
                     UI.starteTutorial();
                 });
+                karte.querySelector('[data-tutorial-minispiele]').addEventListener('click', () => {
+                    if (typeof UI.openMinigameTrainer === 'function') UI.openMinigameTrainer();
+                });
             } else {
                 karte.innerHTML = `<div class="text-yellow-400 font-bold">◉ TUTORIAL – ERSTE SCHRITTE</div>
-                    <div class="text-green-100 text-sm mt-2">Lerne die Grundlagen von Karte, Pip-Boy, V.A.T.S., Zelt-Lager, Werkbank-Modding und Städten. Du kannst jederzeit pausieren und hier weitermachen.</div>
+                    <div class="text-green-100 text-sm mt-2">Lerne Karte, Basisausrüstung, Minispiele, V.A.T.S., Zelt-Lager, Werkbank-Modding und Städte. Du kannst jederzeit pausieren und hier weitermachen.</div>
                     <div class="w-full bg-gray-800 border border-gray-600 h-2.5 mt-2 rounded-sm overflow-hidden">
                         <div class="bg-[#39ff14] h-full transition-all duration-300" style="width: ${tutPct}%"></div>
                     </div>
                     <div class="text-yellow-200 text-sm mt-1.5 font-mono">Fortschritt: ${tut.erledigt} / ${tut.gesamt} · ${tut.titel}</div>
                     <div class="flex flex-wrap gap-2 mt-3">
                         <button type="button" class="action-button" data-tutorial-fortsetzen>TUTORIAL FORTSETZEN</button>
+                        <button type="button" class="action-button text-xs border-cyan-500 text-cyan-300" data-tutorial-minispiele>🎮 MINISPIEL-TRAINING</button>
                         <button type="button" class="action-button text-xs border-green-700 text-green-400" data-tutorial-abschliessen>ALS ERLEDIGT MARKIEREN</button>
                     </div>`;
                 karte.querySelector('[data-tutorial-fortsetzen]').addEventListener('click', () => UI.starteTutorial());
+                karte.querySelector('[data-tutorial-minispiele]').addEventListener('click', () => {
+                    if (typeof UI.openMinigameTrainer === 'function') UI.openMinigameTrainer();
+                });
                 karte.querySelector('[data-tutorial-abschliessen]').addEventListener('click', () => {
                     if (typeof Tutorial !== 'undefined' && Tutorial.beenden) Tutorial.beenden();
                 });

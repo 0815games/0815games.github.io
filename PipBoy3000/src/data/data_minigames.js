@@ -2,6 +2,8 @@
 
 window.MiniGames = {
     active: null,
+    practiceMode: false,
+    _practiceExit: null,
 
     _cleanup: function() {
         if (this.defusal && this.defusal.gameLoop) {
@@ -48,11 +50,24 @@ window.MiniGames = {
             this.memory.showing = false;
             this.memory.activeCell = null;
         }
+        if (this.wiring && this.wiring._endTimer) {
+            clearTimeout(this.wiring._endTimer);
+            this.wiring._endTimer = null;
+        }
+        if (this.safecracker && this.safecracker._endTimer) {
+            clearTimeout(this.safecracker._endTimer);
+            this.safecracker._endTimer = null;
+        }
     },
 
     _complete: function({ success = null, onSuccess = null, onFail = null, delay = 0 } = {}) {
         const rueckruf = success === true ? onSuccess : (success === false ? onFail : null);
+        const wasPractice = Boolean(this.practiceMode);
+        const practiceExit = this._practiceExit;
+        const practiceType = this.active;
         const finishNow = () => {
+            this.practiceMode = false;
+            this._practiceExit = null;
             this._cleanup();
             if (typeof UI !== 'undefined' && typeof UI.stopMinigame === 'function') {
                 UI.stopMinigame();
@@ -63,10 +78,14 @@ window.MiniGames = {
             if (typeof rueckruf === 'function') {
                 rueckruf();
             }
+            if (wasPractice && typeof practiceExit === 'function') {
+                practiceExit({ type: practiceType, success });
+            }
         };
 
-        if (delay > 0 && success !== null) {
-            return setTimeout(finishNow, delay);
+        const effectiveDelay = (wasPractice && delay > 250) ? 250 : delay;
+        if (effectiveDelay > 0 && success !== null) {
+            return setTimeout(finishNow, effectiveDelay);
         }
         finishNow();
         return null;
@@ -151,10 +170,10 @@ window.MiniGames = {
             this.onFail = null;
 
             if (success === true) {
-                if (typeof Game !== 'undefined' && typeof Game.updateQuestProgress === 'function') {
+                if (!MiniGames.practiceMode && typeof Game !== 'undefined' && typeof Game.updateQuestProgress === 'function') {
                     Game.updateQuestProgress('hack', 'terminal', 1);
                 }
-                if (typeof UI !== 'undefined' && UI.log) UI.log("Terminal gehackt!", "text-green-400");
+                if (typeof UI !== 'undefined' && UI.log) UI.log(MiniGames.practiceMode ? "[TRAINING] Terminal erfolgreich gehackt!" : "Terminal gehackt!", "text-green-400");
                 this._endTimer = MiniGames._complete({ success: true, onSuccess, onFail, delay: 700 });
             } else if (success === false) {
                 if (typeof UI !== 'undefined' && UI.log) UI.log("Zugriff verweigert.", "text-red-500");
@@ -170,7 +189,15 @@ window.MiniGames = {
     lockpicking: {
         difficulty: 'easy', diffLevel: 2, tolerance: 12,
         lockAngle: 0, currentAngle: 0, sweetSpot: 0, health: 100,
+        sparesUsed: 0, lastSpareNotice: '',
         onSuccess: null, onFail: null, _done: false, _endTimer: null,
+
+        getSpareCount: function() {
+            const inv = (typeof Game !== 'undefined' && Game.state && Array.isArray(Game.state.inventory))
+                ? Game.state.inventory
+                : [];
+            return inv.reduce((sum, it) => (it && it.id === 'lockpick' ? sum + (Number(it.count) || 0) : sum), 0);
+        },
 
         init: function(onSuccessOrDiff = 'easy', onFail = null, diffArg = null) { if (window.CoopWalkActionGuard?.isBlocked()) return;
             MiniGames._cleanup();
@@ -197,6 +224,8 @@ window.MiniGames = {
             this.lockAngle = 0;
             this.currentAngle = 0;
             this.health = 100;
+            this.sparesUsed = 0;
+            this.lastSpareNotice = '';
             this._done = false;
             this._endTimer = null;
             this.sweetSpot = Math.floor(Math.random() * 160) - 80;
@@ -219,13 +248,35 @@ window.MiniGames = {
             if (dist <= this.tolerance) {
                 this.lockAngle = 90;
                 this._done = true;
+                if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('craft');
                 this._endTimer = setTimeout(() => this.end(true), 450);
             } else {
                 const wear = 10 + Math.floor(this.diffLevel * 1.2);
                 this.health = Math.max(0, this.health - wear);
+                if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('click');
                 if (this.health <= 0) {
-                    this._done = true;
-                    this._endTimer = setTimeout(() => this.end(false), 300);
+                    const spares = this.getSpareCount();
+                    if (spares > 0 && MiniGames.practiceMode) {
+                        this.health = 100;
+                        this.lockAngle = 0;
+                        this.sparesUsed++;
+                        this.lastSpareNotice = '[TRAINING] Ersatz-Haarklammer simuliert (kein Verbrauch).';
+                        if (typeof UI !== 'undefined' && UI.log) {
+                            UI.log('🔧 [TRAINING] Haarklammer verbogen — im Ernstfall würde 1 Ersatz verbraucht.', 'text-yellow-300');
+                        }
+                    } else if (spares > 0 && typeof Game !== 'undefined' && typeof Game.removeFromInventory === 'function' && Game.removeFromInventory('lockpick', 1)) {
+                        this.health = 100;
+                        this.lockAngle = 0;
+                        this.sparesUsed++;
+                        const left = this.getSpareCount();
+                        this.lastSpareNotice = `Ersatz-Haarklammer eingesetzt! (noch ${left})`;
+                        if (typeof UI !== 'undefined' && UI.log) {
+                            UI.log(`🔧 Haarklammer verbogen – Ersatz eingesetzt (noch ${left} im Rucksack).`, 'text-yellow-300');
+                        }
+                    } else {
+                        this._done = true;
+                        this._endTimer = setTimeout(() => this.end(false), 300);
+                    }
                 }
             }
             if (typeof UI !== 'undefined' && typeof UI.renderLockpicking === 'function') UI.renderLockpicking(false);
@@ -261,14 +312,15 @@ window.MiniGames = {
 
     // --- DICE GAME (3 Dice) ---
     dice: {
-        d1: 1, d2: 1, d3: 1, rolling: false, onComplete: null,
+        d1: 1, d2: 1, d3: 1, rolling: false, onComplete: null, customResolver: false,
         _rollInterval: null, _doneTimer: null,
 
-        init: function(onComplete = null) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        init: function(onComplete = null, opts = null) { if (window.CoopWalkActionGuard?.isBlocked()) return;
             MiniGames._cleanup();
             this.d1 = 1; this.d2 = 1; this.d3 = 1;
             this.rolling = false;
             this.onComplete = (typeof onComplete === 'function') ? onComplete : null;
+            this.customResolver = Boolean(opts && opts.customResolver);
             this.render();
         },
 
@@ -300,21 +352,47 @@ window.MiniGames = {
 
             this.render(total);
 
-            if (typeof Game !== 'undefined' && typeof Game.gambleLegendaryLoot === 'function') {
-                Game.gambleLegendaryLoot(total);
-            } else if (typeof Game !== 'undefined' && Game.state) {
-                if (typeof UI !== 'undefined' && UI.log) UI.log(`Ergebnis: ${total}`, "text-yellow-400");
-                Game.state.caps += total * 10;
-                if (typeof Game.saveGame === 'function') Game.saveGame();
+            const isPractice = Boolean(MiniGames.practiceMode);
+            if (!this.customResolver && !isPractice) {
+                if (typeof Game !== 'undefined' && typeof Game.gambleLegendaryLoot === 'function') {
+                    Game.gambleLegendaryLoot(total);
+                } else if (typeof Game !== 'undefined' && Game.state) {
+                    if (typeof UI !== 'undefined' && UI.log) UI.log(`Ergebnis: ${total}`, "text-yellow-400");
+                    Game.state.caps += total * 10;
+                    if (typeof Game.saveGame === 'function') Game.saveGame();
+                }
+            } else if (isPractice && typeof UI !== 'undefined' && UI.log) {
+                UI.log(`[TRAINING] Würfel-Ergebnis: ${total} (${sum} + ${bonus} LUC) — ohne Einsatz.`, "text-yellow-300");
             }
 
             const done = this.onComplete;
+            const practiceExit = MiniGames._practiceExit;
             this.onComplete = null;
+            this.customResolver = false;
             this._doneTimer = setTimeout(() => {
                 this._doneTimer = null;
+                if (isPractice) {
+                    MiniGames.practiceMode = false;
+                    MiniGames._practiceExit = null;
+                }
                 if (typeof UI !== 'undefined' && typeof UI.stopMinigame === 'function') UI.stopMinigame();
-                if (typeof done === 'function') done();
-            }, 2500);
+                if (typeof done === 'function') done(total, sum, bonus);
+                if (isPractice && typeof practiceExit === 'function') practiceExit({ type: 'dice', success: true, total });
+            }, isPractice ? 1600 : 2500);
+        },
+
+        abort: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+            const wasPractice = Boolean(MiniGames.practiceMode);
+            const practiceExit = MiniGames._practiceExit;
+            if (this._rollInterval) { clearInterval(this._rollInterval); this._rollInterval = null; }
+            if (this._doneTimer) { clearTimeout(this._doneTimer); this._doneTimer = null; }
+            this.rolling = false;
+            this.onComplete = null;
+            this.customResolver = false;
+            MiniGames.practiceMode = false;
+            MiniGames._practiceExit = null;
+            if (typeof UI !== 'undefined' && typeof UI.stopMinigame === 'function') UI.stopMinigame();
+            if (wasPractice && typeof practiceExit === 'function') practiceExit({ type: 'dice', success: null });
         },
 
         render: function(finalResult = null) {
@@ -403,12 +481,15 @@ window.MiniGames = {
             }
 
             const resultSuccess = success === true;
+            const isPractice = Boolean(MiniGames.practiceMode);
             if (resultSuccess) {
-                if (typeof UI !== 'undefined' && UI.log) UI.log("Bombe entschärft!", "text-green-400 font-bold");
-                if (typeof Game !== 'undefined' && typeof Game.gainExp === 'function') Game.gainExp(50);
+                if (typeof UI !== 'undefined' && UI.log) UI.log(isPractice ? "[TRAINING] Bombe erfolgreich entschärft!" : "Bombe entschärft!", "text-green-400 font-bold");
+                if (!isPractice && typeof Game !== 'undefined' && typeof Game.gainExp === 'function') Game.gainExp(50);
             } else {
-                if (typeof UI !== 'undefined' && UI.log) UI.log("BOOM! Explosion!", "text-red-500 font-bold blink-red");
-                if (typeof Game !== 'undefined') {
+                if (typeof UI !== 'undefined' && UI.log) {
+                    UI.log(isPractice ? "[TRAINING] Fehlschnitt! Im Ernstfall kostet dies TP & +15 RAD." : "BOOM! Explosion!", "text-red-500 font-bold blink-red");
+                }
+                if (!isPractice && typeof Game !== 'undefined') {
                     if (typeof Game.addRadiation === 'function') Game.addRadiation(15);
                     else if (Game.state) Game.state.rads = (Game.state.rads || 0) + 15;
 
@@ -520,18 +601,389 @@ window.MiniGames = {
             this.onSuccess = null;
 
             if (success === true) {
-                if (typeof UI !== 'undefined' && UI.log) UI.log("Sicherheitssperre deaktiviert!", "text-green-400 font-bold");
+                if (typeof UI !== 'undefined' && UI.log) UI.log(MiniGames.practiceMode ? "[TRAINING] Sicherheitssperre deaktiviert!" : "Sicherheitssperre deaktiviert!", "text-green-400 font-bold");
                 MiniGames._complete({ success: true, onSuccess });
             } else if (success === false) {
-                if (typeof UI !== 'undefined' && UI.log) UI.log("FEHLER! Alarm ausgelöst!", "text-red-500 font-bold");
+                const isPractice = Boolean(MiniGames.practiceMode);
+                if (typeof UI !== 'undefined' && UI.log) UI.log(isPractice ? "[TRAINING] Falsche Sequenz — im Ernstfall -10 TP!" : "FEHLER! Alarm ausgelöst!", "text-red-500 font-bold");
                 if (typeof UI !== 'undefined' && typeof UI.shakeView === 'function') UI.shakeView();
-                if (typeof Game !== 'undefined' && Game.state && Game.state.hp) {
+                if (!isPractice && typeof Game !== 'undefined' && Game.state && Game.state.hp) {
                     Game.state.hp = Math.max(1, Game.state.hp - 10);
                     if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();
                 }
                 this._endTimer = MiniGames._complete({ success: false, delay: 1200 });
             } else {
                 if (typeof UI !== 'undefined' && UI.log) UI.log("Sicherheits-Override abgebrochen.", "text-yellow-400");
+                MiniGames._complete({ success: null });
+            }
+        }
+    },
+
+    // --- WIRING (SCHALTKREIS-ÜBERBRÜCKUNG) ---
+    wiring: {
+        size: 3, grid: [], movesLeft: 16, maxMoves: 16, diffLevel: 2,
+        cursorR: 0, cursorC: 0, solved: false,
+        onSuccess: null, onFail: null, _done: false, _endTimer: null,
+
+        // Ports: [N, E, S, W] bei rot = 0
+        BASE_PORTS: {
+            straight: [1, 0, 1, 0],
+            corner: [1, 1, 0, 0],
+            tee: [1, 1, 1, 0],
+            cross: [1, 1, 1, 1]
+        },
+
+        getPorts: function(tile) {
+            if (!tile) return [0, 0, 0, 0];
+            const base = this.BASE_PORTS[tile.kind] || [0, 0, 0, 0];
+            const rot = ((Number(tile.rot) || 0) % 4 + 4) % 4;
+            return [
+                base[(4 - rot) % 4],
+                base[(5 - rot) % 4],
+                base[(6 - rot) % 4],
+                base[(7 - rot) % 4]
+            ];
+        },
+
+        _findMatchingShape: function(reqDirs) {
+            const kinds = ['straight', 'corner', 'tee', 'cross'];
+            for (const kind of kinds) {
+                for (let rot = 0; rot < 4; rot++) {
+                    const p = this.getPorts({ kind, rot });
+                    if (reqDirs.every((v, idx) => !v || p[idx] === 1)) {
+                        // Bevorzuge passgenauen Typ (straight/corner vor tee/cross)
+                        const exact = reqDirs.every((v, idx) => p[idx] === (v ? 1 : 0));
+                        if (exact) return { kind, rot };
+                    }
+                }
+            }
+            return { kind: 'cross', rot: 0 };
+        },
+
+        _buildRandomPath: function(size) {
+            // Garantiert einfacher Pfad von (0,0) nach (size-1, size-1)
+            const visited = Array.from({ length: size }, () => Array(size).fill(false));
+            const path = [];
+            const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+            const dfs = (r, c) => {
+                visited[r][c] = true;
+                path.push([r, c]);
+                if (r === size - 1 && c === size - 1) return true;
+                // Leichte Tendenz Richtung Ziel unten rechts für flüssige Pfade
+                const sorted = [...dirs].sort(() => Math.random() - 0.42);
+                for (const [dr, dc] of sorted) {
+                    const nr = r + dr, nc = c + dc;
+                    if (nr >= 0 && nr < size && nc >= 0 && nc < size && !visited[nr][nc]) {
+                        if (dfs(nr, nc)) return true;
+                    }
+                }
+                path.pop();
+                return false;
+            };
+            dfs(0, 0);
+            if (path.length < 2) {
+                // Fallback deterministischer L-Pfad
+                const fallback = [];
+                for (let c = 0; c < size; c++) fallback.push([0, c]);
+                for (let r = 1; r < size; r++) fallback.push([r, size - 1]);
+                return fallback;
+            }
+            return path;
+        },
+
+        init: function(onSuccess = null, onFail = null, diff = 1) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+            MiniGames._cleanup();
+            this.onSuccess = (typeof onSuccess === 'function') ? onSuccess : null;
+            this.onFail = (typeof onFail === 'function') ? onFail : null;
+            this._done = false;
+            this._endTimer = null;
+            this.solved = false;
+            this.diffLevel = Math.max(1, Math.min(10, Math.round(Number(diff) || 1)));
+            this.size = this.diffLevel >= 5 ? 4 : 3;
+            const intStat = (typeof Game !== 'undefined' && Game.getStat) ? (Game.getStat('INT') || 1) : 5;
+            this.maxMoves = (this.size === 3 ? 16 : 24) + Math.floor(intStat / 2);
+            this.movesLeft = this.maxMoves;
+            this.cursorR = 0;
+            this.cursorC = 0;
+
+            const path = this._buildRandomPath(this.size);
+            const pathSet = new Set(path.map(([r, c]) => `${r},${c}`));
+            const grid = Array.from({ length: this.size }, () => Array(this.size).fill(null));
+            const decoKinds = ['straight', 'corner', 'tee'];
+
+            for (let i = 0; i < path.length; i++) {
+                const [r, c] = path[i];
+                const req = [0, 0, 0, 0];
+                if (i === 0) req[3] = 1; // Eingang von links (W)
+                else {
+                    const [pr, pc] = path[i - 1];
+                    if (pr < r) req[0] = 1;
+                    else if (pr > r) req[2] = 1;
+                    else if (pc < c) req[3] = 1;
+                    else if (pc > c) req[1] = 1;
+                }
+                if (i === path.length - 1) req[1] = 1; // Ausgang nach rechts (E)
+                else {
+                    const [nr, nc] = path[i + 1];
+                    if (nr < r) req[0] = 1;
+                    else if (nr > r) req[2] = 1;
+                    else if (nc < c) req[3] = 1;
+                    else if (nc > c) req[1] = 1;
+                }
+                const shape = this._findMatchingShape(req);
+                grid[r][c] = { kind: shape.kind, rot: shape.rot, solvedRot: shape.rot, powered: false, isPath: true };
+            }
+
+            for (let r = 0; r < this.size; r++) {
+                for (let c = 0; c < this.size; c++) {
+                    if (!grid[r][c]) {
+                        const kind = decoKinds[Math.floor(Math.random() * decoKinds.length)];
+                        const rot = Math.floor(Math.random() * 4);
+                        grid[r][c] = { kind, rot, solvedRot: rot, powered: false, isPath: false };
+                    }
+                }
+            }
+
+            // Pfad-Teile verdrehen, sodass der Stromkreis am Anfang unterbrochen ist
+            const scrambleTarget = Math.min(path.length, this.size === 3 ? 4 : 6);
+            const candidates = path.filter(([r, c]) => grid[r][c].kind !== 'cross');
+            for (let s = 0; s < scrambleTarget && candidates.length > 0; s++) {
+                const [sr, sc] = candidates[s % candidates.length];
+                const step = grid[sr][sc].kind === 'straight' ? 1 : (1 + Math.floor(Math.random() * 3));
+                grid[sr][sc].rot = (grid[sr][sc].rot + step) % 4;
+            }
+            this.grid = grid;
+            if (this.computePower() && candidates.length > 0) {
+                const [sr, sc] = candidates[0];
+                grid[sr][sc].rot = (grid[sr][sc].rot + 1) % 4;
+                this.computePower();
+            }
+
+            if (typeof UI !== 'undefined' && typeof UI.renderWiring === 'function') UI.renderWiring(true);
+        },
+
+        computePower: function() {
+            const n = this.size;
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    if (this.grid[r] && this.grid[r][c]) this.grid[r][c].powered = false;
+                }
+            }
+            const startTile = this.grid[0] && this.grid[0][0];
+            if (!startTile) return false;
+            const startPorts = this.getPorts(startTile);
+            if (!startPorts[3]) {
+                this.solved = false;
+                return false;
+            }
+
+            const q = [[0, 0]];
+            startTile.powered = true;
+            const dirs = [[-1, 0, 0, 2], [0, 1, 1, 3], [1, 0, 2, 0], [0, -1, 3, 1]];
+            for (let i = 0; i < q.length; i++) {
+                const [r, c] = q[i];
+                const p = this.getPorts(this.grid[r][c]);
+                for (const [dr, dc, outDir, inDir] of dirs) {
+                    if (!p[outDir]) continue;
+                    const nr = r + dr, nc = c + dc;
+                    if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
+                    const nextTile = this.grid[nr][nc];
+                    if (!nextTile || nextTile.powered) continue;
+                    const np = this.getPorts(nextTile);
+                    if (np[inDir]) {
+                        nextTile.powered = true;
+                        q.push([nr, nc]);
+                    }
+                }
+            }
+            const endTile = this.grid[n - 1] && this.grid[n - 1][n - 1];
+            const endPorts = this.getPorts(endTile);
+            this.solved = Boolean(endTile && endTile.powered && endPorts[1] === 1);
+            return this.solved;
+        },
+
+        rotate: function(r, c) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+            if (this._done) return;
+            const tile = this.grid[r] && this.grid[r][c];
+            if (!tile) return;
+            this.cursorR = r;
+            this.cursorC = c;
+            tile.rot = (tile.rot + 1) % 4;
+            this.movesLeft = Math.max(0, this.movesLeft - 1);
+            if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('click');
+
+            const ok = this.computePower();
+            if (ok) {
+                this._done = true;
+                if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('craft');
+                this._endTimer = setTimeout(() => this.end(true), 500);
+            } else if (this.movesLeft <= 0) {
+                this._done = true;
+                this._endTimer = setTimeout(() => this.end(false), 550);
+            }
+            if (typeof UI !== 'undefined' && typeof UI.renderWiring === 'function') UI.renderWiring(false);
+        },
+
+        moveCursor: function(dr, dc) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+            if (this._done) return;
+            this.cursorR = (this.cursorR + dr + this.size) % this.size;
+            this.cursorC = (this.cursorC + dc + this.size) % this.size;
+            if (typeof UI !== 'undefined' && typeof UI.renderWiring === 'function') UI.renderWiring(false);
+        },
+
+        rotateSelected: function() {
+            this.rotate(this.cursorR, this.cursorC);
+        },
+
+        end: function(success = null) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+            if (this._endTimer) { clearTimeout(this._endTimer); this._endTimer = null; }
+            this._done = true;
+            const onSuccess = this.onSuccess;
+            const onFail = this.onFail;
+            this.onSuccess = null;
+            this.onFail = null;
+
+            if (success === true) {
+                const isPractice = Boolean(MiniGames.practiceMode);
+                if (!isPractice && typeof Game !== 'undefined' && typeof Game.updateQuestProgress === 'function') {
+                    Game.updateQuestProgress('hack', 'terminal', 1);
+                }
+                if (typeof UI !== 'undefined' && UI.log) UI.log(isPractice ? "⚡ [TRAINING] Schaltkreis überbrückt!" : "⚡ Schaltkreis überbrückt! Strom fließt.", "text-green-400 font-bold");
+                this._endTimer = MiniGames._complete({ success: true, onSuccess, onFail, delay: 450 });
+            } else if (success === false) {
+                const isPractice = Boolean(MiniGames.practiceMode);
+                if (typeof UI !== 'undefined' && UI.log) UI.log(isPractice ? "⚡ [TRAINING] Kurzschluss im Training — im Ernstfall -8 TP." : "⚡ Kurzschluss im Schaltkasten! (-8 TP)", "text-red-500 font-bold");
+                if (!isPractice && !onFail && typeof Game !== 'undefined' && Game.state && Game.state.hp) {
+                    Game.state.hp = Math.max(1, Game.state.hp - 8);
+                    if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();
+                }
+                this._endTimer = MiniGames._complete({ success: false, onSuccess, onFail, delay: 650 });
+            } else {
+                if (typeof UI !== 'undefined' && UI.log) UI.log("Schaltkreis-Überbrückung abgebrochen.", "text-yellow-400");
+                MiniGames._complete({ success: null });
+            }
+        }
+    },
+
+    // --- SAFECRACKER (ZAHLENSCHLOSS-KOMBINATION) ---
+    safecracker: {
+        digits: 3, secret: [], guess: [], cursor: 0, attempts: 5, maxAttempts: 5,
+        history: [], diffLevel: 2, hasPerHint: false,
+        onSuccess: null, onFail: null, _done: false, _endTimer: null,
+
+        init: function(onSuccess = null, onFail = null, diff = 1) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+            MiniGames._cleanup();
+            this.onSuccess = (typeof onSuccess === 'function') ? onSuccess : null;
+            this.onFail = (typeof onFail === 'function') ? onFail : null;
+            this._done = false;
+            this._endTimer = null;
+            this.diffLevel = Math.max(1, Math.min(10, Math.round(Number(diff) || 1)));
+            this.digits = this.diffLevel >= 6 ? 4 : 3;
+
+            const per = (typeof Game !== 'undefined' && Game.getStat) ? (Game.getStat('PER') || 1) : 5;
+            const luc = (typeof Game !== 'undefined' && Game.getStat) ? (Game.getStat('LUC') || 1) : 5;
+            this.hasPerHint = per >= 6;
+            this.maxAttempts = 5 + ((per >= 6 || luc >= 6) ? 1 : 0);
+            this.attempts = this.maxAttempts;
+            this.cursor = 0;
+            this.secret = Array.from({ length: this.digits }, () => Math.floor(Math.random() * 10));
+            this.guess = Array(this.digits).fill(0);
+            this.history = [];
+
+            if (typeof UI !== 'undefined' && typeof UI.renderSafecracker === 'function') UI.renderSafecracker(true);
+        },
+
+        selectDial: function(idx) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+            if (this._done) return;
+            this.cursor = ((Number(idx) || 0) % this.digits + this.digits) % this.digits;
+            if (typeof UI !== 'undefined' && typeof UI.renderSafecracker === 'function') UI.renderSafecracker(false);
+        },
+
+        stepDigit: function(idx, delta) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+            if (this._done) return;
+            const pos = ((Number(idx) || 0) % this.digits + this.digits) % this.digits;
+            this.cursor = pos;
+            this.guess[pos] = ((this.guess[pos] || 0) + (Number(delta) || 0) + 10) % 10;
+            if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('click');
+            if (typeof UI !== 'undefined' && typeof UI.renderSafecracker === 'function') UI.renderSafecracker(false);
+        },
+
+        setDigit: function(idx, digit) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+            if (this._done) return;
+            const pos = ((Number(idx) || 0) % this.digits + this.digits) % this.digits;
+            const val = Math.max(0, Math.min(9, Number(digit) || 0));
+            this.guess[pos] = val;
+            this.cursor = (pos + 1) % this.digits;
+            if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('click');
+            if (typeof UI !== 'undefined' && typeof UI.renderSafecracker === 'function') UI.renderSafecracker(false);
+        },
+
+        submit: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+            if (this._done || this.attempts <= 0) return;
+            const g = [...this.guess];
+            const s = [...this.secret];
+            const marks = Array(this.digits).fill('miss');
+            const usedSecret = Array(this.digits).fill(false);
+
+            let exact = 0;
+            for (let i = 0; i < this.digits; i++) {
+                if (g[i] === s[i]) {
+                    marks[i] = 'exact';
+                    usedSecret[i] = true;
+                    exact++;
+                }
+            }
+            let misplaced = 0;
+            for (let i = 0; i < this.digits; i++) {
+                if (marks[i] === 'exact') continue;
+                const foundIdx = s.findIndex((val, si) => !usedSecret[si] && val === g[i]);
+                if (foundIdx !== -1) {
+                    marks[i] = 'misplaced';
+                    usedSecret[foundIdx] = true;
+                    misplaced++;
+                }
+            }
+
+            let hint = '';
+            if (this.hasPerHint && exact < this.digits) {
+                const missIdx = marks.findIndex(m => m !== 'exact');
+                if (missIdx !== -1) {
+                    hint = g[missIdx] < s[missIdx] ? `Walze ${missIdx + 1}: ▲ höher` : `Walze ${missIdx + 1}: ▼ tiefer`;
+                }
+            }
+
+            this.attempts--;
+            this.history.unshift({ guess: g, marks, exact, misplaced, hint });
+
+            if (exact === this.digits) {
+                this._done = true;
+                if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('craft');
+                this._endTimer = setTimeout(() => this.end(true), 550);
+            } else if (this.attempts <= 0) {
+                this._done = true;
+                this._endTimer = setTimeout(() => this.end(false), 750);
+            } else if (typeof window !== 'undefined' && window.PipAudio) {
+                window.PipAudio.play('click');
+            }
+            if (typeof UI !== 'undefined' && typeof UI.renderSafecracker === 'function') UI.renderSafecracker(false);
+        },
+
+        end: function(success = null) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+            if (this._endTimer) { clearTimeout(this._endTimer); this._endTimer = null; }
+            this._done = true;
+            const onSuccess = this.onSuccess;
+            const onFail = this.onFail;
+            this.onSuccess = null;
+            this.onFail = null;
+
+            if (success === true) {
+                if (typeof UI !== 'undefined' && UI.log) UI.log(`🔓 Zahlenschloss geknackt! (Code ${this.secret.join('')})`, "text-green-400 font-bold");
+                this._endTimer = MiniGames._complete({ success: true, onSuccess, onFail, delay: 450 });
+            } else if (success === false) {
+                if (typeof UI !== 'undefined' && UI.log) UI.log(`🔒 Tresor gesperrt! Richtiger Code war ${this.secret.join('')}.`, "text-red-500");
+                this._endTimer = MiniGames._complete({ success: false, onSuccess, onFail, delay: 650 });
+            } else {
+                if (typeof UI !== 'undefined' && UI.log) UI.log("Tresor-Knacken abgebrochen.", "text-yellow-400");
                 MiniGames._complete({ success: null });
             }
         }

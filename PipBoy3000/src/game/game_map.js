@@ -90,6 +90,156 @@ window.ExploredCodec = {
     }
 };
 
+// ============================================================================
+// Gebäude- & Dungeon-Zugangssicherung (Türen knacken / Terminals / Fallen)
+// ============================================================================
+window.DoorSecurity = {
+    CONFIGS: {
+        market: {
+            minigame: 'lockpicking',
+            title: 'VERRIEGELTES ROLLTOR',
+            actionLabel: '🔓 SCHLOSS KNACKEN',
+            bypassLabel: '🔧 LÜFTUNGSSCHACHT',
+            desc: 'Das Lieferanten-Rolltor des Super-Duper-Mart ist mit einem massiven Vorhängeschloss gesichert.',
+            bonusHint: '+25 XP & Kassenrest (+18 KK)',
+            bypassStat: 'STR',
+            bypassMin: 6,
+            bypassDmg: 6,
+            bypassText: 'Du zwängst dich laut durch den engen Lüftungsschacht',
+            chronicle: 'Rolltor geknackt: Super-Duper-Mart',
+            bonus: (s) => {
+                s.caps = (s.caps || 0) + 18;
+                if (typeof Game.gainExp === 'function') Game.gainExp(25);
+                return '+18 KK & +25 XP';
+            }
+        },
+        military: {
+            minigame: 'hacking',
+            title: 'VERSCHLÜSSELTE BUNKERSCHLEUSE',
+            actionLabel: '💻 TERMINAL HACKEN',
+            bypassLabel: '🔧 WARTUNGSKLAPPE',
+            desc: 'Ein gepanzertes RobCo-Sicherheits-Terminal verriegelt das Druckschott des Militärbunkers.',
+            bonusHint: '+35 XP & +1× Schaltkreis',
+            bypassStat: 'INT',
+            bypassMin: 6,
+            bypassDmg: 10,
+            bypassText: 'Du überbrückst die Wartungsklappe provisorisch',
+            chronicle: 'Bunkerschleuse gehackt: Militärbunker',
+            bonus: (_s) => {
+                if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem('circuit', 1);
+                if (typeof Game.gainExp === 'function') Game.gainExp(35);
+                return '+1× Schaltkreis & +35 XP';
+            }
+        },
+        tower: {
+            minigame: 'wiring',
+            title: 'HOCHSPANNUNGS-WARTUNGSTÜR',
+            actionLabel: '⚡ LEITUNG BRÜCKEN',
+            bypassLabel: '🔧 ISOLIERTER DURCHBRUCH',
+            desc: 'Die stählerne Wartungstür des Funkturms steht unter Spannung. Überbrücke den Steuer-Schaltkreis!',
+            bonusHint: '+35 XP & +6× Energiezellen',
+            bypassStat: 'AGI',
+            bypassMin: 6,
+            bypassDmg: 8,
+            bypassText: 'Du springst durch das knisternde Türfeld',
+            chronicle: 'Schaltkreis gebrückt: Funkturm',
+            bonus: (_s) => {
+                if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem('ammo_cell', 6);
+                if (typeof Game.gainExp === 'function') Game.gainExp(35);
+                return '+6× Energiezellen & +35 XP';
+            }
+        },
+        raider: {
+            minigame: 'defusal',
+            title: 'VERMINTES SCHROTT-TOR',
+            actionLabel: '✂️ FALLE ENTSCHÄRFEN',
+            bypassLabel: '🔧 DURCHSPRINTEN',
+            desc: 'Ein dünner Stolperdraht verbindet das Eingangstor der Raider mit einer scharfen Granatfalle.',
+            bonusHint: '+30 XP & +1× Splittergranate',
+            bypassStat: 'AGI',
+            bypassMin: 7,
+            bypassDmg: 14,
+            bypassText: 'Du rennst durch die Stolperfalle',
+            chronicle: 'Eingangsfalle entschärft: Raider-Lager',
+            bonus: (_s) => {
+                if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem('frag_grenade', 1);
+                if (typeof Game.gainExp === 'function') Game.gainExp(30);
+                return '+1× Splittergranate & +30 XP';
+            }
+        }
+    },
+
+    getConfig: function(dungeonType) {
+        return this.CONFIGS[dungeonType] || null;
+    },
+
+    getDoorKey: function(state, dungeonType) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const sx = s && s.sector ? s.sector.x : 0;
+        const sy = s && s.sector ? s.sector.y : 0;
+        return `${sx},${sy}_${dungeonType || 'cave'}`;
+    },
+
+    isUnlocked: function(state, dungeonType) {
+        if (!this.getConfig(dungeonType)) return true;
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s || !s.unlockedDoors) return false;
+        return s.unlockedDoors[this.getDoorKey(s, dungeonType)] === true;
+    },
+
+    markUnlocked: function(state, dungeonType, viaMinigame = false) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return null;
+        if (!s.unlockedDoors || typeof s.unlockedDoors !== 'object') s.unlockedDoors = {};
+        const key = this.getDoorKey(s, dungeonType);
+        const already = s.unlockedDoors[key] === true;
+        s.unlockedDoors[key] = true;
+
+        const cfg = this.getConfig(dungeonType);
+        let bonusText = '';
+        if (viaMinigame && !already && cfg) {
+            if (!s.statsLog || typeof s.statsLog !== 'object') s.statsLog = {};
+            s.statsLog.doorsUnlocked = (Number(s.statsLog.doorsUnlocked) || 0) + 1;
+            if (typeof cfg.bonus === 'function') bonusText = cfg.bonus(s) || '';
+            if (window.WastelandChronicle) window.WastelandChronicle.record(s, '🔓', cfg.chronicle);
+            if (typeof Game !== 'undefined' && typeof Game.updateQuestProgress === 'function') {
+                Game.updateQuestProgress('minigame', 'chest', 1);
+                Game.updateQuestProgress('minigame_with_companion', 'chest', 1);
+            }
+            if (typeof UI !== 'undefined' && UI.log) {
+                UI.log(`🔓 ${cfg.title} sauber geöffnet! ${bonusText}`, 'text-[#39ff14] font-bold');
+            }
+        }
+        if (typeof Game !== 'undefined' && typeof Game.saveGame === 'function') Game.saveGame();
+        return { key, bonusText };
+    },
+
+    bypass: function(state, dungeonType) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const cfg = this.getConfig(dungeonType);
+        if (!s || !cfg) return { dmg: 0, waived: true };
+        const statVal = (typeof Game !== 'undefined' && typeof Game.getStat === 'function')
+            ? (Game.getStat(cfg.bypassStat) || 5)
+            : Number((s.stats && s.stats[cfg.bypassStat]) || 5);
+        const waived = statVal >= cfg.bypassMin;
+        const dmg = waived ? 0 : cfg.bypassDmg;
+        if (dmg > 0) {
+            s.hp = Math.max(1, (Number(s.hp) || 1) - dmg);
+        }
+        this.markUnlocked(s, dungeonType, false);
+        if (typeof UI !== 'undefined' && UI.log) {
+            UI.log(
+                waived
+                    ? `🔧 ${cfg.bypassText} (${cfg.bypassStat} ${statVal} ≥ ${cfg.bypassMin}: ohne Schaden)!`
+                    : `💥 ${cfg.bypassText} und kassierst -${dmg} TP!`,
+                waived ? 'text-yellow-300' : 'text-red-400'
+            );
+            if (typeof UI.update === 'function') UI.update();
+        }
+        return { dmg, waived };
+    }
+};
+
 Object.assign(Game, {
     reveal: function(px, py) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state) return; 
@@ -187,14 +337,15 @@ Object.assign(Game, {
             return;
         }
 
-        // NEU: Kisten-Logik ausgelagert (Dungeon Truhen behalten ihr altes System)
-        if (t === 'X') { 
-            if (this.state.dungeonLevel >= 3) {
+        // NEU: Kisten-Logik ausgelagert (Boss-Truhe auf Endebene nutzt Memory)
+        if (t === 'X') {
+            const bossLevel = this.state.dungeonMaxLevel || 3;
+            if ((this.state.dungeonLevel || 0) >= bossLevel) {
                  this.openChest(nx, ny); // Boss-Truhe im Dungeon (Memory)
             } else {
                  this.interactWithChest(nx, ny); // Standard Map-Truhe (Scaling + Minigames)
             }
-            return; 
+            return;
         } 
         
         if (t === 'v') { this.descendDungeon(); return; }
@@ -683,7 +834,7 @@ Object.assign(Game, {
         if (anyChanged && this.renderStaticMap) this.renderStaticMap();
     },
     
-    testMinigames: function(){if(UI.els.dialog){UI.els.dialog.style.display='flex';UI.els.dialog.innerHTML='<div class="pip-modal-box text-green-300 p-4 border border-green-500 flex flex-wrap gap-2"><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'hacking\')">HACK</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'lockpicking\')">LOCK</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'defusal\')">DEFUSE</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'memory\')">MEMORY</button><button type="button" class="action-button border-red-500 text-red-400" onclick="UI.els.dialog.style.display=\'none\'">X</button></div>';}},
+    testMinigames: function(){if(UI.els.dialog){UI.els.dialog.style.display='flex';UI.els.dialog.innerHTML='<div class="pip-modal-box text-green-300 p-4 border border-green-500 flex flex-wrap gap-2"><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'hacking\')">HACK</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'lockpicking\')">LOCK</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'defusal\')">DEFUSE</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'memory\')">MEMORY</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'wiring\')">WIRING</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'safecracker\')">SAFE</button><button type="button" class="action-button border-red-500 text-red-400" onclick="UI.els.dialog.style.display=\'none\'">X</button></div>';}},
 
     // ==========================================
     // NEU: SCALING CHESTS & MINIGAMES LOGIK
@@ -693,15 +844,20 @@ Object.assign(Game, {
         if(this.state.inDialog) return;
         this.state.inDialog = true; 
         
-        // Truhentyp auswürfeln: Dietrich, Bombe oder Terminal.
+        // Truhentyp auswürfeln: Dietrich, Bombe, Terminal, Schaltkreis oder Zahlenschloss.
         // Terminals erscheinen ab Dungeon-Ebene 2, in Militärbunkern/Funktürmen
-        // ab Ebene 1 sowie in Stadt-Ruinen (INT-Bezug abseits der Merksequenz).
+        // ab Ebene 1 sowie in Stadt-Ruinen; Schaltkästen in Bunker/Funkturm,
+        // Zahlenschlösser in Supermärkten & Stadtruinen.
         const typWurf = Math.random();
         const istTerminalUmgebung = (this.state.dungeonLevel || 0) >= 2 ||
             ['military', 'tower'].includes(this.state.dungeonType) ||
             this.state.currentBiome === 'city';
+        const istWiringUmgebung = ['military', 'tower'].includes(this.state.dungeonType);
+        const istSafeUmgebung = this.state.dungeonType === 'market' || this.state.currentBiome === 'city';
         const istTerminal = istTerminalUmgebung && typWurf < 0.25;
-        const isBomb = !istTerminal && typWurf >= 0.7;
+        const istWiring = !istTerminal && istWiringUmgebung && typWurf >= 0.25 && typWurf < 0.48;
+        const istSafe = !istTerminal && !istWiring && istSafeUmgebung && typWurf >= 0.25 && typWurf < 0.48;
+        const isBomb = !istTerminal && !istWiring && !istSafe && typWurf >= 0.7;
         const diff = Math.max(1, Math.min(10, Math.floor(this.state.lvl / 5) + 1));
         
         const onSuccess = () => {
@@ -752,6 +908,16 @@ Object.assign(Game, {
                 if(typeof UI !== 'undefined' && UI.showInfoDialog) {
                     UI.showInfoDialog("ZUGRIFF VERWEIGERT", "Das Terminal hat sich gesperrt. Die Truhe bleibt zu.");
                 }
+            } else if (istWiring) {
+                const shock = 8;
+                this.state.hp = Math.max(1, (this.state.hp || 1) - shock);
+                if(typeof UI !== 'undefined' && UI.showInfoDialog) {
+                    UI.showInfoDialog("⚡ KURZSCHLUSS!", `Der Schaltkasten ist durchgebrannt (-${shock} TP). Die Sperre verriegelt dauerhaft.`);
+                }
+            } else if (istSafe) {
+                if(typeof UI !== 'undefined' && UI.showInfoDialog) {
+                    UI.showInfoDialog("TRESOR VERRIEGELT", "Nach zu vielen Fehlversuchen blockiert die Stahlwalze dauerhaft.");
+                }
             } else {
                 if(typeof UI !== 'undefined' && UI.showInfoDialog) {
                     UI.showInfoDialog("VERKLEMMT", "Dein Dietrich ist abgebrochen und das Schloss hat sich für immer verklemmt. Die Truhe lässt sich nicht mehr öffnen.");
@@ -767,7 +933,7 @@ Object.assign(Game, {
         // Schlüssel brach startMinigame still ab: kein Rückruf, keine Meldung,
         // und state.inDialog blieb auf true - danach reagierte keine Truhe
         // mehr (docs/BALANCE_BEFUNDE.md, B2).
-        const typ = istTerminal ? 'hacking' : (isBomb ? 'defusal' : 'lockpicking');
+        const typ = istTerminal ? 'hacking' : (istWiring ? 'wiring' : (istSafe ? 'safecracker' : (isBomb ? 'defusal' : 'lockpicking')));
 
         if(typeof UI !== 'undefined' && UI.startMinigame && UI.hasMinigame && UI.hasMinigame(typ)) {
             UI.startMinigame(typ, onSuccess, onFail, diff);

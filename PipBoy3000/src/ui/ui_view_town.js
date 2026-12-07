@@ -777,6 +777,50 @@ Object.assign(UI, {
                     if (typeof UI.update === 'function') UI.update();
                 }
             }));
+            const diceRoundsLeft = Game.state._rustyDiceLvl === Game.state.lvl ? (Game.state._rustyDiceLeft ?? 0) : 3;
+            grid.appendChild(createCard({
+                type: 'saloon_dice', icon: "🎲", label: "SALOON-WÜRFELTISCH",
+                sub: diceRoundsLeft > 0 ? `Einsatz 20 KK · Ab 13: 45–75 KK + Nuka Cola (${diceRoundsLeft}/3 diese Stufe)` : "Tisch für diese Stufe geschlossen",
+                onClick: () => {
+                    if (Game.state._rustyDiceLvl !== Game.state.lvl) {
+                        Game.state._rustyDiceLvl = Game.state.lvl;
+                        Game.state._rustyDiceLeft = 3;
+                    }
+                    if ((Game.state._rustyDiceLeft || 0) <= 0) {
+                        if (UI.log) UI.log('Der Saloon-Wirt macht Pause – nächste Runde ab der nächsten Stufe!', 'text-yellow-300');
+                        return;
+                    }
+                    if ((Game.state.caps || 0) < 20) {
+                        if (UI.log) UI.log('Für eine Würfelrunde brauchst du 20 KK Einsatz.', 'text-red-400');
+                        return;
+                    }
+                    Game.state.caps -= 20;
+                    Game.state._rustyDiceLeft--;
+                    if (typeof Game.saveGame === 'function') Game.saveGame();
+                    if (typeof UI.update === 'function') UI.update();
+                    if (typeof UI.startMinigame === 'function') {
+                        UI.startMinigame('dice', (total) => {
+                            const score = Number(total) || 0;
+                            if (score >= 16) {
+                                Game.state.caps = (Game.state.caps || 0) + 75;
+                                if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem('nuka_cola', 1);
+                                if (typeof Game.gainExp === 'function') Game.gainExp(25);
+                                if (window.CityReputation) window.CityReputation.add(Game.state, 'rusty_springs', 8, 'Saloon-Jackpot');
+                                if (UI.log) UI.log(`🎲 SALOON-JACKPOT (${score})! +75 KK, +1× Nuka Cola & +8 Ruf!`, 'text-yellow-300 font-bold');
+                            } else if (score >= 13) {
+                                Game.state.caps = (Game.state.caps || 0) + 45;
+                                if (typeof Game.gainExp === 'function') Game.gainExp(15);
+                                if (UI.log) UI.log(`🎲 Gewonnen (${score})! +45 KK & +15 XP!`, 'text-[#39ff14] font-bold');
+                            } else {
+                                if (typeof Game.gainExp === 'function') Game.gainExp(10);
+                                if (UI.log) UI.log(`🎲 Knapp daneben (${score} < 13). Der Saloon kassiert 20 KK (+10 XP).`, 'text-yellow-400');
+                            }
+                            if (typeof Game.saveGame === 'function') Game.saveGame();
+                            if (typeof UI.switchView === 'function') UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity('rusty_springs'); });
+                        }, { customResolver: true });
+                    }
+                }
+            }));
         } else if (cid === 'new_arroyo') {
             const springCost = Math.max(1, Math.round(10 * svcFactor));
             grid.appendChild(createCard({
@@ -814,6 +858,31 @@ Object.assign(UI, {
                     if (typeof UI.update === 'function') UI.update();
                 }
             }));
+            const valveDone = Game.state._arroyoValveLvl === Game.state.lvl;
+            grid.appendChild(createCard({
+                type: 'valve', icon: "💧", label: "SCHLEUSEN-VENTIL",
+                sub: valveDone ? "Filterdruck für diese Stufe kalibriert" : "Druck-Timing (Defusal): +30 XP, +12 Ruf & +1× RadAway",
+                onClick: () => {
+                    if (Game.state._arroyoValveLvl === Game.state.lvl) {
+                        if (UI.log) UI.log('Die Wasserfilter laufen bereits im grünen Bereich.', 'text-cyan-300');
+                        return;
+                    }
+                    if (typeof UI.startMinigame === 'function') {
+                        UI.startMinigame('defusal', () => {
+                            Game.state._arroyoValveLvl = Game.state.lvl;
+                            if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem('radaway', 1);
+                            if (typeof Game.gainExp === 'function') Game.gainExp(30);
+                            if (window.CityReputation) window.CityReputation.add(Game.state, 'new_arroyo', 12, 'Schleusenwartung');
+                            if (typeof Game.saveGame === 'function') Game.saveGame();
+                            if (UI.log) UI.log('💧 Schleusenventil kalibriert! +1× RadAway, +30 XP & +12 Ruf!', 'text-cyan-300 font-bold');
+                            if (typeof UI.switchView === 'function') UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity('new_arroyo'); });
+                        }, () => {
+                            if (UI.log) UI.log('💥 Überdruck im Filter! Versuche es später erneut.', 'text-red-400');
+                            if (typeof UI.switchView === 'function') UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity('new_arroyo'); });
+                        });
+                    }
+                }
+            }));
         } else if (cid === 'steel_citadel') {
             const simCost = Math.max(1, Math.round(20 * svcFactor));
             const lvlTrained = Game.state._citadelTrainedLvl === Game.state.lvl;
@@ -842,6 +911,32 @@ Object.assign(UI, {
             grid.appendChild(createCard({
                 type: 'arena', icon: "⚔️", label: "STÄHLERNER RING", sub: arenaDone ? "Sparring für diese Stufe absolviert" : "Übungsturnier: +65 KK, +45 XP & +15 Ruf",
                 onClick: () => { if (UI.renderCitadelArena) UI.renderCitadelArena(); }
+            }));
+            const relayDone = Game.state._citadelRelayLvl === Game.state.lvl;
+            grid.appendChild(createCard({
+                type: 'relay', icon: "⚡", label: "RELAIS-VERKABELUNG",
+                sub: relayDone ? "Verteiler für diese Stufe überbrückt" : "Schaltkreis-Puzzle: +45 KK, +35 XP, +10 Ruf & +1× Schaltkreis",
+                onClick: () => {
+                    if (Game.state._citadelRelayLvl === Game.state.lvl) {
+                        if (UI.log) UI.log('Der Energie-Verteiler der Zitadelle steht bereits voll unter Strom.', 'text-yellow-300');
+                        return;
+                    }
+                    if (typeof UI.startMinigame === 'function') {
+                        UI.startMinigame('wiring', () => {
+                            Game.state._citadelRelayLvl = Game.state.lvl;
+                            Game.state.caps = (Game.state.caps || 0) + 45;
+                            if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem('circuit', 1);
+                            if (typeof Game.gainExp === 'function') Game.gainExp(35);
+                            if (window.CityReputation) window.CityReputation.add(Game.state, 'steel_citadel', 10, 'Relais-Wartung');
+                            if (typeof Game.saveGame === 'function') Game.saveGame();
+                            if (UI.log) UI.log('⚡ Zitadellen-Relais überbrückt! +45 KK, +1× Schaltkreis, +35 XP & +10 Ruf!', 'text-[#39ff14] font-bold');
+                            if (typeof UI.switchView === 'function') UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity('steel_citadel'); });
+                        }, () => {
+                            if (UI.log) UI.log('⚡ Kurzschluss beim Relais-Test! Versuche es erneut.', 'text-red-400');
+                            if (typeof UI.switchView === 'function') UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity('steel_citadel'); });
+                        }, Math.max(1, Math.min(8, Math.floor((Game.state.lvl || 1) / 3) + 2)));
+                    }
+                }
             }));
         }
 

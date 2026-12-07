@@ -904,17 +904,96 @@ Object.assign(UI, {
             box.appendChild(tierWrap);
         }
 
+        const doorSec = window.DoorSecurity;
+        const doorCfg = doorSec ? doorSec.getConfig(dungeonType) : null;
+        const doorUnlocked = !doorSec || !doorCfg || doorSec.isUnlocked(Game.state, dungeonType);
+
+        if (doorCfg) {
+            const secPanel = document.createElement('div');
+            secPanel.id = 'door-security-panel';
+            if (doorUnlocked) {
+                secPanel.className = 'mb-3 text-left border border-green-700/70 bg-green-950/20 px-2.5 py-2 text-xs font-mono text-[#39ff14]';
+                secPanel.innerHTML = `<div class="font-bold">🔓 ZUGANG GEÖFFNET</div><div class="text-[11px] text-green-300/80">${doorCfg.title} wurde in diesem Sektor bereits überwunden.</div>`;
+            } else {
+                const statVal = typeof Game.getStat === 'function' ? (Game.getStat(doorCfg.bypassStat) || 5) : 5;
+                const freeBypass = statVal >= doorCfg.bypassMin;
+                secPanel.className = 'mb-3 text-left border border-yellow-600/80 bg-yellow-950/20 px-2.5 py-2 text-xs font-mono';
+                secPanel.innerHTML = `
+                    <div class="text-yellow-300 font-bold">🔒 ${doorCfg.title}</div>
+                    <div class="text-[11px] text-green-200/90 mt-0.5 leading-snug">${doorCfg.desc}</div>
+                    <div class="text-[10px] text-cyan-300 mt-1">Sauber knacken: ${doorCfg.bonusHint} · Not-Zugang: ${freeBypass ? `${doorCfg.bypassStat} ${statVal} ≥ ${doorCfg.bypassMin} (0 TP)` : `-${doorCfg.bypassDmg} TP`}</div>
+                `;
+            }
+            box.appendChild(secPanel);
+        }
+
         const btnContainer = document.createElement('div');
-        btnContainer.className = "flex gap-2 justify-center w-full";
-        const btnYes = document.createElement('button');
-        btnYes.className = "action-button border-red-500 text-red-400 font-bold flex-1";
-        btnYes.textContent = "BETRETEN";
-        btnYes.onclick = () => { UI.leaveDialog(); if(callback) callback(selectedTier); };
-        const btnNo = document.createElement('button');
-        btnNo.className = "action-button border-green-500 text-green-400 font-bold flex-1";
-        btnNo.textContent = "FLUCHT";
-        btnNo.onclick = () => { UI.leaveDialog(); };
-        btnContainer.appendChild(btnYes); btnContainer.appendChild(btnNo);
+        btnContainer.className = "flex flex-col gap-2 justify-center w-full";
+        if (doorCfg && !doorUnlocked) {
+            const rowTop = document.createElement('div');
+            rowTop.className = 'flex gap-2 w-full';
+            const btnCrack = document.createElement('button');
+            btnCrack.type = 'button';
+            btnCrack.id = 'btn-door-crack';
+            btnCrack.className = "action-button border-yellow-400 text-yellow-300 font-bold flex-1";
+            btnCrack.textContent = doorCfg.actionLabel;
+            btnCrack.onclick = () => {
+                const tierChoice = selectedTier;
+                UI.leaveDialog();
+                const diff = Math.max(1, Math.min(10, Math.floor((Game.state?.lvl || 1) / 4) + 2));
+                if (typeof UI.startMinigame === 'function') {
+                    UI.startMinigame(
+                        doorCfg.minigame,
+                        () => {
+                            doorSec.markUnlocked(Game.state, dungeonType, true);
+                            if (callback) callback(tierChoice);
+                        },
+                        () => {
+                            if (UI.log) UI.log(`🔒 ${doorCfg.title} bleibt verriegelt. Neuer Versuch oder Not-Zugang möglich.`, 'text-yellow-400');
+                        },
+                        diff
+                    );
+                } else {
+                    doorSec.markUnlocked(Game.state, dungeonType, true);
+                    if (callback) callback(tierChoice);
+                }
+            };
+            const btnBypass = document.createElement('button');
+            btnBypass.type = 'button';
+            btnBypass.id = 'btn-door-bypass';
+            btnBypass.className = "action-button border-red-500 text-red-400 font-bold flex-1";
+            btnBypass.textContent = doorCfg.bypassLabel;
+            btnBypass.onclick = () => {
+                const tierChoice = selectedTier;
+                UI.leaveDialog();
+                doorSec.bypass(Game.state, dungeonType);
+                if (callback) callback(tierChoice);
+            };
+            rowTop.appendChild(btnCrack);
+            rowTop.appendChild(btnBypass);
+            const btnNo = document.createElement('button');
+            btnNo.type = 'button';
+            btnNo.className = "action-button border-green-500 text-green-400 font-bold w-full";
+            btnNo.textContent = "FLUCHT";
+            btnNo.onclick = () => { UI.leaveDialog(); };
+            btnContainer.appendChild(rowTop);
+            btnContainer.appendChild(btnNo);
+        } else {
+            const row = document.createElement('div');
+            row.className = 'flex gap-2 justify-center w-full';
+            const btnYes = document.createElement('button');
+            btnYes.type = 'button';
+            btnYes.className = "action-button border-red-500 text-red-400 font-bold flex-1";
+            btnYes.textContent = "BETRETEN";
+            btnYes.onclick = () => { UI.leaveDialog(); if(callback) callback(selectedTier); };
+            const btnNo = document.createElement('button');
+            btnNo.type = 'button';
+            btnNo.className = "action-button border-green-500 text-green-400 font-bold flex-1";
+            btnNo.textContent = "FLUCHT";
+            btnNo.onclick = () => { UI.leaveDialog(); };
+            row.appendChild(btnYes); row.appendChild(btnNo);
+            btnContainer.appendChild(row);
+        }
         box.appendChild(btnContainer); overlay.appendChild(box);
     },
 
@@ -1090,6 +1169,7 @@ Object.assign(UI, {
                 btn.onclick = () => {
                     const res = window.WastelandEvents.resolve(ev.id, Number(btn.dataset.eventChoice));
                     if (!res) { UI.leaveDialog(); return; }
+                    if (res.handled) { UI.leaveDialog(); return; }
                     const toneCls = res.tone === 'success' ? 'text-[#39ff14]' : (res.tone === 'warn' ? 'text-red-400' : 'text-yellow-300');
                     box.innerHTML = `
                         <div class="border-b border-green-800 pb-2 mb-3">

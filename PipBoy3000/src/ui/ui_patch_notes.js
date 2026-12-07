@@ -32,6 +32,26 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.72',
+    datum: '2026-11-24',
+    title: 'Tutorial-Ausbau: Basisausrüstung & geführter Minispiel-Trainer',
+    punkte: [
+      'Starter-Paket & Basisausrüstung zum Spielstart (`game_core.js`, `ui_tutorial.js`): Neue Charaktere starten zusätzlich mit **Improvisierter Pistole (`.38`)**, **Klappmesser**, **Abgetragenen Stiefeln** und **Haarklammern** (`lockpick`) im Rucksack. Der neue Tutorial-Schritt **5/9 (`BASISAUSRÜSTUNG`)** führt direkt ins Inventar und zeigt, wie Waffe und Rüstung ausgerüstet werden.',
+      'Geführter **Minispiel-Trainer (`#minigame-trainer-modal`, `ui_render_minigames.js`, `data_minigames.js`)**: Alle **7 Ödland-Minispiele** (*Schlossknacken*, *Terminal-Hacking*, *Bombenentschärfung*, *Schaltkreis-Überbrückung*, *Tresor-Knacker*, *Sicherheits-Memory* und *Glückswürfel*) lassen sich jetzt risikofrei, ohne Item-Verbrauch, Schaden oder Speichern von Gewinnen/Verlusten üben und sauber per **`ESC` / `ABBRECHEN`** verlassen (`dice.abort`, `effectiveDelay`-Kappung).',
+      '9-Schritte-Tutorial & Handbuch-Integration (`ui_tutorial.js`, `ui_view_journal.js`): Schritt **7/9 (`MINISPIEL-TRAINING`)** öffnet direkt den Trainings-Simulator; zusätzlich sind der Simulator und die Übungs-Knöpfe jederzeit im **`HANDBUCH`-Tab** (`#wiki-minigame-trainer`) sowie auf der **Tutorial-Missionskarte** (`[data-tutorial-minispiele]`) erreichbar.'
+    ]
+  },
+  {
+    version: '14.0.71',
+    datum: '2026-12-07',
+    title: 'Minispiel-Ausbau & Welt-Integration (Türen knacken, Schaltkreise & Tresore)',
+    punkte: [
+      'Zwei neue CRT-Minispiele in `data_minigames.js` & `ui_render_minigames.js`: **Schaltkreis-Überbrückung (`wiring`)** (drehbare Leiterbahnen mit Live-Stromfluss von `⚡ IN` nach `🔓 OUT`, `INT`-Zugbonus) und **Tresor-Knacker (`safecracker`)** (3-/4-stelliges Zahlenschloss mit `█`/`▓`-Feedback und `PER ≥ 6` Richtungshinweisen), jeweils per Maus, Touch und Tastatur bedienbar.',
+      'Gebäude- & Dungeon-Zugangssicherung (`DoorSecurity` in `game_map.js` & `UI.showDungeonWarning`): **Super-Duper-Mart (`S`)** startet Schlossknacken am Rolltor, **Militärbunker (`A`)** verlangt Terminal-Hacking an der Schleuse, **Funkturm (`K`)** nutzt die neue Schaltkreis-Überbrückung und **Raider-Lager (`R`)** hat eine entschärfbare Eingangsfalle. Einmal geöffnete Türen bleiben im Sektor gespeichert (`statsLog.doorsUnlocked`), und ein Not-Zugang verhindert jederzeit ein Feststecken.',
+      'Haarklammern (`lockpick`) werden im Schlossknacken-Minispiel jetzt automatisch als Ersatz-Dietriche aus dem Rucksack verbraucht; zusätzlich integrieren **Saloon-Würfeltisch** (Rusty Springs), **Schleusen-Ventil** (Oase Neu-Arroyo), **Relais-Verkabelung** (Stahl-Zitadelle), Spezial-Truhen in Ruinen/Dungeons sowie Direktoptionen in Ödland-Begegnungen (`WastelandEvents`) alle Minispiele direkt ins Spielgeschehen.'
+    ]
+  },
+  {
     version: '14.0.70',
     datum: '2026-12-06',
     title: 'Welle 6: Ökonomie-Balancing, Harter Ödland-Modus & Portal-Sync',
