@@ -593,14 +593,77 @@ Object.assign(UI, {
         ctx.restore();
     },
 
+    syncCharCoopRecoveryBanner: function(saves) {
+        if (typeof document === 'undefined') return;
+        const banner = document.getElementById('char-coop-recovery-banner');
+        const textEl = document.getElementById('char-coop-recovery-text');
+        const btn = document.getElementById('btn-char-coop-recover');
+        const isBlocked = Boolean(
+            (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) ||
+            (window.CoopSaveGuard && window.CoopSaveGuard.isLocked())
+        );
+        if (!isBlocked) {
+            if (banner) banner.classList.add('hidden');
+            return;
+        }
+        if (banner) banner.classList.remove('hidden');
+        if (textEl) {
+            textEl.textContent = 'Unterbrochene Koop-Gastsitzung erkannt — prüfe Speicherstand …';
+        }
+        if (btn) {
+            btn.disabled = true;
+            btn.onclick = async () => {
+                if (!window.CoopSession || typeof window.CoopSession.forceClearCharSelectLock !== 'function') return;
+                btn.disabled = true;
+                if (textEl) textEl.textContent = 'Löse Gast-Sperre …';
+                try {
+                    await window.CoopSession.forceClearCharSelectLock();
+                    if (banner) banner.classList.add('hidden');
+                    if (this.els?.loginStatus) this.els.loginStatus.textContent = '';
+                } catch (err) {
+                    btn.disabled = false;
+                    if (textEl) textEl.textContent = (err && err.message) || 'Sperre konnte nicht gelöst werden.';
+                }
+            };
+        }
+        if (window.CoopSession && typeof window.CoopSession.recoverFromCharSelect === 'function' && !this._charRecoveryBusy) {
+            this._charRecoveryBusy = true;
+            window.CoopSession.recoverFromCharSelect(saves).then(res => {
+                this._charRecoveryBusy = false;
+                if (!res || res.status === 'clean' || res.status === 'recovered') {
+                    if (banner) banner.classList.add('hidden');
+                    if (this.els?.loginStatus) this.els.loginStatus.textContent = '';
+                    if (res && Number.isInteger(res.slot) && res.updatedSave && this.currentSaves) {
+                        this.currentSaves[res.slot] = res.updatedSave;
+                        if (this.charSelectMode) this.renderCharacterSelection(this.currentSaves);
+                    }
+                } else {
+                    if (banner) banner.classList.remove('hidden');
+                    if (btn) btn.disabled = false;
+                    if (textEl) {
+                        textEl.textContent = res.reason || 'Automatische Wiederherstellung nicht möglich. Tippe auf den Button, um die Gast-Sperre manuell zu lösen.';
+                    }
+                }
+            }).catch(err => {
+                this._charRecoveryBusy = false;
+                if (banner) banner.classList.remove('hidden');
+                if (btn) btn.disabled = false;
+                if (textEl) textEl.textContent = (err && err.message) || 'Wiederherstellung fehlgeschlagen. Nutze den Button zum Entsperren.';
+            });
+        } else if (btn) {
+            btn.disabled = false;
+        }
+    },
+
     renderCharacterSelection: function(saves) {
         this.charSelectMode = true; this.currentSaves = saves;
-        if(this.els.loginScreen) this.els.loginScreen.style.display = 'none';
+        if(this.els?.loginScreen) this.els.loginScreen.style.display = 'none';
         // Hier ist noch niemand im Spiel - der AFK-Schutz darf nicht laufen,
         // sonst loggt er waehrend der Charakterwahl aus.
         if (typeof UI !== 'undefined' && UI.stoppeAfkSchutz) UI.stoppeAfkSchutz();
-        if(this.els.charSelectScreen) this.els.charSelectScreen.style.display = 'flex';
-        if(this.els.charSlotsList) this.els.charSlotsList.innerHTML = '';
+        if(this.els?.charSelectScreen) this.els.charSelectScreen.style.display = 'flex';
+        if(this.els?.charSlotsList) this.els.charSlotsList.innerHTML = '';
+        if(typeof this.syncCharCoopRecoveryBanner === 'function') this.syncCharCoopRecoveryBanner(saves);
         
         if (!this.deleteSaveSlot) {
             this.deleteSaveSlot = async function(index) {

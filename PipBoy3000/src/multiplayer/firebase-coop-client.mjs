@@ -229,14 +229,93 @@ export function createFirebaseCoopClient({
         const g = getGame();
         if (!g?.state || g.state.isGameOver) return;
         const profile = buildPlayerCombatProfile(uid, g.state, activeItems());
+        const eqWpn = g.state.equip?.weapon;
+        const weaponName = eqWpn
+            ? String(eqWpn.props?.name || eqWpn.name || activeItems()[eqWpn.id]?.name || eqWpn.id || '').slice(0, 40)
+            : null;
         await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, cur => {
             const existingChat = Array.isArray(cur?.chat) ? cur.chat : undefined;
+            const existingPing = isObj(cur?.ping) ? cur.ping : undefined;
+            const existingChests = Array.isArray(cur?.openedChests) ? cur.openedChests : undefined;
             return {
                 ...profile,
                 lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1,
+                ...(weaponName ? {weaponName} : {}),
                 session,
                 ...(existingChat ? {chat: existingChat} : {}),
+                ...(existingPing ? {ping: existingPing} : {}),
+                ...(existingChests ? {openedChests: existingChests} : {}),
             };
+        });
+    }
+
+    async function readPartnerProfile(teamId) {
+        const {partnerUid} = await requireTeamMember(teamId);
+        if (!isKey(partnerUid)) return null;
+        const raw = await read(`coopDirect/teams/${teamId}/profiles/${partnerUid}`).catch(() => null);
+        if (!isObj(raw)) return null;
+        return {
+            uid: partnerUid,
+            hp: Number.isFinite(raw.hp) ? raw.hp : null,
+            maxHp: Number.isFinite(raw.maxHp) ? raw.maxHp : null,
+            lvl: Number.isInteger(raw.lvl) ? raw.lvl : null,
+            weaponName: typeof raw.weaponName === 'string' ? raw.weaponName.slice(0, 40) : null,
+            ping: isObj(raw.ping) && Number.isInteger(raw.ping.x) && Number.isInteger(raw.ping.y)
+                ? {
+                    id: typeof raw.ping.id === 'string' ? raw.ping.id : '',
+                    x: raw.ping.x,
+                    y: raw.ping.y,
+                    sx: Number.isInteger(raw.ping.sx) ? raw.ping.sx : 0,
+                    sy: Number.isInteger(raw.ping.sy) ? raw.ping.sy : 0,
+                    label: typeof raw.ping.label === 'string' ? raw.ping.label.slice(0, 32) : 'PING',
+                    at: Number.isFinite(raw.ping.at) ? raw.ping.at : 0,
+                }
+                : null,
+            openedChests: Array.isArray(raw.openedChests)
+                ? raw.openedChests.filter(k => typeof k === 'string' && /^\d+,\d+:\d+,\d+$/.test(k)).slice(-40)
+                : [],
+        };
+    }
+
+    async function publishPing(teamId, {x, y, sx, sy, label = 'HIERHIN'} = {}) {
+        const {uid, session} = await requireTeamMember(teamId);
+        if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(sx) || !Number.isInteger(sy)) {
+            throw new Error('Ungültige Ping-Koordinaten.');
+        }
+        const g = getGame();
+        const ping = {
+            id: randomHex().slice(0, 12),
+            x,
+            y,
+            sx,
+            sy,
+            label: String(label || 'HIERHIN').slice(0, 32),
+            at: now(),
+        };
+        await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, cur => {
+            const base = isObj(cur) ? copy(cur) : (
+                g?.state && !g.state.isGameOver
+                    ? {...buildPlayerCombatProfile(uid, g.state, activeItems()), lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1}
+                    : {uid}
+            );
+            return {...base, uid, session, ping};
+        });
+        return ping;
+    }
+
+    async function recordOpenedChest(teamId, chestKey) {
+        if (typeof chestKey !== 'string' || !/^\d+,\d+:\d+,\d+$/.test(chestKey)) return;
+        const {uid, session} = await requireTeamMember(teamId);
+        const g = getGame();
+        await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, cur => {
+            const base = isObj(cur) ? copy(cur) : (
+                g?.state && !g.state.isGameOver
+                    ? {...buildPlayerCombatProfile(uid, g.state, activeItems()), lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1}
+                    : {uid}
+            );
+            const prev = Array.isArray(base.openedChests) ? base.openedChests.filter(k => typeof k === 'string') : [];
+            if (prev.includes(chestKey)) return {...base, uid, session};
+            return {...base, uid, session, openedChests: [...prev, chestKey].slice(-40)};
         });
     }
 
@@ -1340,6 +1419,9 @@ export function createFirebaseCoopClient({
         settleLabCombat: input => settleCombatCore(input, ['won']),
         settleLabCombatOutcome: input => settleCombatCore(input, ['won', 'fled']),
         syncCombatProfile,
+        readPartnerProfile,
+        publishPing,
+        recordOpenedChest,
         sendChat,
         readChat,
         createDirectSectorClients,

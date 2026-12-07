@@ -1094,7 +1094,28 @@ Object.assign(Game, {
                 ctx.fillStyle = '#a5f3fc';
                 ctx.fillText(coopPartner.name || 'PARTNER', px, py - 11);
                 ctx.restore();
-                return;
+            }
+            if (window.CoopSession) {
+                const pings = [
+                    typeof window.CoopSession.getPartnerPing === 'function' ? {p: window.CoopSession.getPartnerPing(), color: '#22d3ee', tag: '📍 PARTNER'} : null,
+                    typeof window.CoopSession.getMyPing === 'function' ? {p: window.CoopSession.getMyPing(), color: '#fde047', tag: '📍 PING'} : null,
+                ].filter(item => item && item.p);
+                for (const item of pings) {
+                    const px = item.p.x * this.TILE + this.TILE / 2;
+                    const py = item.p.y * this.TILE + this.TILE / 2;
+                    const pulse = 9 + Math.sin((Date.now() % 1200) / 1200 * Math.PI * 2) * 3;
+                    ctx.save();
+                    ctx.strokeStyle = item.color;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(px, py, pulse, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.font = 'bold 11px VT323, monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = item.color;
+                    ctx.fillText(item.tag, px, py - pulse - 3);
+                    ctx.restore();
+                }
             }
             if (window.CoopSession && typeof window.CoopSession.isActive === 'function' && window.CoopSession.isActive()) return;
         if(typeof Network==='undefined'||!Network.otherPlayers)return;

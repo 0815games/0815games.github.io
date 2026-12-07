@@ -773,6 +773,28 @@ test('Regression: joinAsGuest scheitert nicht bei synchronem sendHeartbeat und #
             guest.window.CoopSession.getState().phase === 'active',
             'Zweiter Trupp-Beitritt nacheinander muss fehlerfrei gelingen'
         );
+
+        // Big Moves (v14.0.76): Partner-Vitalwerte, Taktik-Ping, Schnell-Funk & Koop-Truhe
+        await waitFor(() => Boolean(
+            host.window.document.getElementById('coop-partner-vitals') &&
+            guest.window.document.getElementById('coop-partner-vitals')
+        ), 'Partner-Vitalleiste muss im Koop-HUD sichtbar werden');
+        assert.match(host.window.document.getElementById('coop-partner-vitals').textContent, /TP/);
+
+        await host.window.CoopSession.sendPing();
+        assert.ok(host.window.CoopSession.getMyPing(), 'Eigener Ping muss aktiv sein');
+        await waitFor(() => Boolean(guest.window.CoopSession.getPartnerPing()), 'Partner muss Taktik-Ping empfangen');
+
+        host.window.Game.state.currentMap[25][26] = 'X';
+        guest.window.Game.state.currentMap[25][26] = 'X';
+        const capsBefore = Number(host.window.Game.state.caps) || 0;
+        assert.equal(host.window.CoopSession.move(1, 0), true, 'Schritt auf Koop-Truhe X muss akzeptiert werden');
+        await waitFor(() =>
+            host.window.Game.state.currentMap[25][26] === '.' &&
+            guest.window.Game.state.currentMap[25][26] === '.',
+            'Geöffnete Koop-Truhe X muss für beide zu . werden'
+        );
+        assert.ok(host.window.Game.state.caps >= capsBefore, 'Koop-Truhe darf Kronkorken-Bestand nicht verringern');
     } finally {
         await host.window.CoopSession?.leave?.().catch(() => {});
         await guest.window.CoopSession?.leave?.().catch(() => {});
@@ -780,3 +802,79 @@ test('Regression: joinAsGuest scheitert nicht bei synchronem sendHeartbeat und #
         guest.dom.window.close();
     }
 });
+
+test('Char-Select-Wiederherstellung löst verbliebene Gast-Sperren automatisch oder per Recovery-Button', async () => {
+    const loaded = loadBundle(bundle);
+    const w = loaded.window;
+    w.document.body.innerHTML = `
+        <div id="char-select-screen" style="display:none">
+            <div id="char-coop-recovery-banner" class="hidden">
+                <div id="char-coop-recovery-text"></div>
+                <button id="btn-char-coop-recover" type="button">WIEDERHERSTELLEN</button>
+            </div>
+            <div id="char-slots-list"></div>
+        </div>
+        <div id="login-screen"></div>
+        <div id="login-status"></div>
+        <div id="game-screen" class="hidden"></div>
+    `;
+    w.UI.els = {
+        loginScreen: w.document.getElementById('login-screen'),
+        loginStatus: w.document.getElementById('login-status'),
+        charSelectScreen: w.document.getElementById('char-select-screen'),
+        charSlotsList: w.document.getElementById('char-slots-list'),
+        gameScreen: w.document.getElementById('game-screen'),
+    };
+    w.UI.stoppeAfkSchutz = () => {};
+    w.UI.showLoadingSequence = async () => {};
+    w.Game.init = save => { w.Game.state = clone(save); };
+    w.Network.active = true;
+    w.Network.myId = 'alice';
+    w.Network.sessionId = 'aliceS';
+    w.Network.auth = {currentUser: {uid: 'alice'}};
+    const saves = {0: makePlayerSave({name: 'Alice', seed: 101, sector: {x: 1, y: 2}, x: 10, y: 12})};
+
+    try {
+        // Fall 1: Verwaister Boot-Marker ohne aktives IndexedDB-Journal -> automatische Bereinigung
+        w.localStorage.setItem('pipboy.coop.guest-recovery.v1', '{kaputt');
+        assert.equal(w.CoopReloadBarrier.isBlocked(), true);
+        w.UI.renderCharacterSelection(saves);
+        await waitFor(() => w.CoopReloadBarrier.isBlocked() === false, 'Verwaister Marker muss in Char-Select automatisch bereinigt werden');
+        const banner = w.document.getElementById('char-coop-recovery-banner');
+        assert.equal(banner.classList.contains('hidden'), true, 'Banner muss nach erfolgreicher Bereinigung versteckt sein');
+
+        // Fall 2: Fremde/nicht automatisch auflösbare Sperre -> Banner & manueller Entsperr-Button
+        const realIndexedDb = new IDBFactory();
+        Object.defineProperty(w, 'indexedDB', {configurable: true, value: realIndexedDb});
+        await new Promise((resolve, reject) => {
+            const req = realIndexedDb.open('pipboy-coop-slot-journal-v1', 1);
+            req.onupgradeneeded = () => {
+                if (!req.result.objectStoreNames.contains('state')) req.result.createObjectStore('state');
+            };
+            req.onsuccess = () => {
+                const tx = req.result.transaction('state', 'readwrite');
+                tx.objectStore('state').put({
+                    version: 1,
+                    marker: {account: 'other-user', slot: 0, phase: 'active', lockId: 'a'.repeat(32), digest: 'b'.repeat(64)},
+                    pending: null,
+                }, 'journal');
+                tx.oncomplete = () => { req.result.close(); resolve(); };
+                tx.onerror = () => reject(tx.error);
+            };
+            req.onerror = () => reject(req.error);
+        });
+        w.localStorage.setItem('pipboy.coop.guest-recovery.v1', JSON.stringify({account: 'other-user', slot: 0}));
+        w.UI.renderCharacterSelection(saves);
+        await waitFor(() =>
+            !banner.classList.contains('hidden') &&
+            w.document.getElementById('btn-char-coop-recover').disabled === false,
+            'Bei fremdem Marker muss das Recovery-Banner mit aktivem Button erscheinen'
+        );
+        w.document.getElementById('btn-char-coop-recover').click();
+        await waitFor(() => w.CoopReloadBarrier.isBlocked() === false, 'Manueller Recovery-Button muss die Sperre lösen');
+        assert.equal(banner.classList.contains('hidden'), true, 'Banner muss nach manuellem Entsperren verschwinden');
+    } finally {
+        loaded.dom.window.close();
+    }
+});
+

@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.76',
+    datum: '2026-11-24',
+    title: 'Char-Select-Wiederherstellung, Partner-Vitalwerte, Taktik-Ping & Koop-Truhen',
+    punkte: [
+      'Char-Select-Gast-Wiederherstellung (`coop-session.js`, `ui_render_views.js`, `shell/index.html`): Verbliebene Koop-Gast-Sperren (`GAST-WIEDERHERSTELLUNG ERFORDERLICH`) werden beim Öffnen der Charakterwahl automatisch geprüft, bereinigt bzw. wiederhergestellt und bieten bei Bedarf direkt einen Entsperr-Button (`#btn-char-coop-recover`) statt eines blockierten Spielstarts.',
+      'Partner-Vitalwerte, Taktik-Ping & Schnell-Funk (`coop-session.js`, `firebase-coop-client.mjs`, `game_render.js`): Das Trupp-HUD zeigt Live-HP, Stufe und Waffe des Partners, bietet Schnell-Funk-Chips für den Mobil-Chat und sendet per `📍 PING` ein 20 Sekunden pulsierendes Karten-Signal.',
+      'Synchronisierte Koop-Truhen (`coop-session.js`): Truhen (`X`) auf der Sektorkarte lassen sich nun im Koop öffnen, schütten Beute aus und verschwinden für beide Truppmitglieder synchron.'
+    ]
+  },
+  {
     version: '14.0.75',
     datum: '2026-11-24',
     title: 'Koop-Seitenleiste mit Trupp-Chat, Sofort-Einladung & Online-Freundesliste',
