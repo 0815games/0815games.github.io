@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v14.0.75 (Koop-Seitenleiste mit Trupp-Chat, Sofort-Einladung & Online-Freundesliste, 2026-11-24)
+- **Koop-Seitenleiste & Trupp-Chat (`src/coop-session.js`, `src/multiplayer/firebase-coop-client.mjs`, `shell/style.css`, `src/ui/ui_input.js`)**: `#coop-hud` ist nun eine kompakt an der rechten Seite von `#main-content` ein- und ausfahrbare Leiste (`#coop-drawer-tab`) mit kleinen `.coop-btn-compact`-Buttons und integriertem Live-Trupp-Chat (`#coop-chat-input`, gespeichert unter `coopDirect/teams/$teamId/profiles/$uid.chat`) inkl. Ungelesen-Anzeige & Vorschau-Hinweis bei eingeklapptem Drawer.
+- **Sofort-Popup & Gast-Stabilität (`src/ui/ui_friends.js`, `shell/index.html`, `src/coop-session.js`)**: `startSocialNotice()` & `renderFriends()` reagieren über RTDB-`.on('value')`-Listener sofort auf eingehende Trupp-Einladungen (auch im `FREUNDE`-Tab) und bieten direkten Beitritt (`#social-popup-coop-join`); abgeschlossene Gast-Slot-Marker (`released`/`aborted`) sowie der Bootmarker werden beim sauberen Verlassen und vor neuem Beitritt bereinigt, und halb beigetretene Gast-Trupps bei Startfehler sauber zurückgerollt.
+- **Freunde-Tab (`templates/friends.html`, `src/ui/ui_friends.js`, `src/network.js`, `src/social.js`, `src/ui/ui_render_core.js`)**: Manueller Button `#friends-manual-refresh` (`↻ AKTUALISIEREN`), `game`/`activity`-Präsenzfeld (`SPIEL: Pip-Boy 3003`), und Offline-Freunde werden automatisch ausgeblendet (nur Online-Freunde und offene Anfragen sind sichtbar).
+
 ## v14.0.74 (Ingame Quick-Bug-Report mit Live-Screenshot & Notion-Upload, 2026-11-24)
 - **Quick-Bug-Report (`src/ui/ui_bug_report.js`, `src/ui/ui_core.js`, `shell/index.html`, `shell/style.css`)**: 1 Sekunde Gedrückthalten der EXP-Leiste (`#game-header .hud-xp`), `Strg+Shift+B` am PC, ein Direkt-Button in roten Fehler-Toasts (`🐞 MELDEN`) und der `BUG-BOARD`-Knopf im `#crash-overlay` erfassen zunächst einen Live-Screenshot (ohne Passwort-/E-Mail-Felder), zeigen Vorschau sowie Bestätigungs-Checkbox und senden an `bug-report-api` (Vercel → Notion `📱 Bugs — Schnell-Liste`) samt schlankem Firebase-Fallback.
 - **Serverless-API (`bug-report-api/`)**: Node-22-Endpoint `/api/bug-report` mit CORS, Bildformat-/Größenprüfung, Rate-Limiter, Diagnosedaten-Sanitizing und Notion File-Upload-API-Anbindung (`7/7` Unit-Tests).

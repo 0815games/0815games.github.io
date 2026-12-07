@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.75',
+    datum: '2026-11-24',
+    title: 'Koop-Seitenleiste mit Trupp-Chat, Sofort-Einladung & Online-Freundesliste',
+    punkte: [
+      'Koop-Seitenleiste & Trupp-Funk (`coop-session.js`, `firebase-coop-client.mjs`, `shell/style.css`): Die riesige obere Trupp-Leiste wurde durch eine kompakte, rechts ein- und ausfahrbare Seitenleiste (`#coop-drawer-tab`) ersetzt — inklusive Live-**Trupp-Chat** (`#coop-chat-input`) zwischen Gastgeber und Gast schon beim Warten sowie während des Spiels.',
+      'Sofort-Popup & Gast-Stabilität (`ui_friends.js`, `coop-session.js`): Trupp-Einladungen lösen über Firebase-Echtzeit-Listener sofort eine Meldung inkl. direktem **`TRUPP BEITRETEN`**-Knopf auf allen Ansichten außerhalb des Kampfes (auch im `FREUNDE`-Tab) aus; verbliebene Gast-Slot-Marker werden beim sauberen Verlassen und vor einem neuen Beitritt bereinigt, sodass ein zweiter Koop-Beitritt zuverlässig gelingt.',
+      'Freunde-Tab (`templates/friends.html`, `ui_friends.js`, `network.js`, `social.js`): Neuer manueller **`↻ AKTUALISIEREN`**-Button, Anzeige welches Spiel und welche Aktivität Freunde gerade spielen (`SPIEL: Pip-Boy 3003`), und Offline-Freunde werden automatisch ausgeblendet (nur Online-Freunde und offene Anfragen sind sichtbar).'
+    ]
+  },
+  {
     version: '14.0.74',
     datum: '2026-11-24',
     title: 'Ingame Quick-Bug-Report mit Live-Screenshot & Notion-Sync',

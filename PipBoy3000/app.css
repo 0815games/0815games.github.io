@@ -360,9 +360,6 @@
 .z-\[9000\] {
     z-index: 9000
 }
-.z-\[900\] {
-    z-index: 900
-}
 .z-\[90\] {
     z-index: 90
 }
@@ -530,9 +527,6 @@
 .mt-auto {
     margin-top: auto
 }
-.box-border {
-    box-sizing: border-box
-}
 .block {
     display: block
 }
@@ -645,23 +639,20 @@
 .h-px {
     height: 1px
 }
+.max-h-28 {
+    max-height: 7rem
+}
 .max-h-36 {
     max-height: 9rem
 }
 .max-h-\[260px\] {
     max-height: 260px
 }
-.max-h-\[38dvh\] {
-    max-height: 38dvh
-}
 .max-h-\[50vh\] {
     max-height: 50vh
 }
 .max-h-\[60vh\] {
     max-height: 60vh
-}
-.max-h-\[70dvh\] {
-    max-height: 70dvh
 }
 .max-h-\[85vh\] {
     max-height: 85vh
@@ -830,6 +821,9 @@
 }
 .max-w-\[90vw\] {
     max-width: 90vw
+}
+.max-w-\[calc\(100\%-0\.35rem\)\] {
+    max-width: calc(100% - 0.35rem)
 }
 .max-w-\[calc\(100vw-1\.5rem\)\] {
     max-width: calc(100vw - 1.5rem)
@@ -1014,6 +1008,9 @@
 .grid-rows-4 {
     grid-template-rows: repeat(4, minmax(0, 1fr))
 }
+.flex-row {
+    flex-direction: row
+}
 .flex-col {
     flex-direction: column
 }
@@ -1049,6 +1046,9 @@
 }
 .gap-0 {
     gap: 0px
+}
+.gap-0\.5 {
+    gap: 0.125rem
 }
 .gap-1 {
     gap: 0.25rem
@@ -2946,11 +2946,6 @@
     --tw-shadow-colored: 0 0 8px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
-.shadow-\[0_4px_14px_rgba\(0\2c 0\2c 0\2c 0\.85\)\] {
-    --tw-shadow: 0 4px 14px rgba(0,0,0,0.85);
-    --tw-shadow-colored: 0 4px 14px var(--tw-shadow-color);
-    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
-}
 .shadow-\[0_5px_15px_\#000\] {
     --tw-shadow: 0 5px 15px #000;
     --tw-shadow-colored: 0 5px 15px var(--tw-shadow-color);
@@ -3539,12 +3534,6 @@
 @media (min-width: 768px) {
     .md\:static {
         position: static
-    }
-    .md\:left-auto {
-        left: auto
-    }
-    .md\:right-4 {
-        right: 1rem
     }
     .md\:col-span-2 {
         grid-column: span 2 / span 2

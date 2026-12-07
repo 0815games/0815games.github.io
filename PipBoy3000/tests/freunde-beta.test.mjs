@@ -613,3 +613,60 @@ test('Bei noch nicht veröffentlichten Regeln bleibt die alte Suche verfügbar',
   await assert.rejects(w.Social.suche('bea'),/Kein registrierter/);
   dom.window.close();
 });
+
+test('Freunde-Tab: Manueller Refresh, Spielanzeige und Ausblenden von Offline-Freunden', async () => {
+  const {w,dom,write}=setup(); write('.info/serverTimeOffset',0);
+  w.document.body.innerHTML=readFileSync(root+'templates/friends.html','utf8');
+  let entries=[
+    {uid:'bob',sender:'alice',status:'accepted',name:'BEA',online:true,lvl:5,sector:{x:2,y:3},game:'Pip-Boy 3003',activity:'Ödland'},
+    {uid:'carol',sender:'alice',status:'accepted',name:'CORA',online:false,lvl:9},
+    {uid:'dan',sender:'dan',status:'pending',name:'DAN',online:false},
+  ];
+  let heartbeats=0; w.Network.sendHeartbeat=async()=>{heartbeats++;};
+  w.Social.liste=async()=>entries;
+  w.CoopSession={findMyTeam:async()=>null,isActive:()=>false,getState:()=>({phase:'idle'})};
+  w.UI.renderFriends(); await new Promise(r=>setTimeout(r,0));
+  const list=w.document.getElementById('friends-list');
+  const summary=w.document.getElementById('friends-online-summary');
+  assert.match(list.textContent,/BEA/);
+  assert.match(list.textContent,/SPIEL: Pip-Boy 3003 · Ödland/);
+  assert.doesNotMatch(list.textContent,/CORA/);
+  assert.match(list.textContent,/DAN/);
+  assert.match(summary.textContent,/1 ONLINE · 1 OFFLINE AUSGEBLENDET/);
+
+  entries=[
+    {uid:'bob',sender:'alice',status:'accepted',name:'BEA',online:true,lvl:5,sector:{x:2,y:3},game:'Pip-Boy 3003',activity:'Im Kampf'},
+    {uid:'carol',sender:'alice',status:'accepted',name:'CORA',online:true,lvl:9,game:'Pip-Boy 3003',activity:'In der Stadt'},
+  ];
+  w.document.getElementById('friends-manual-refresh').click();
+  await new Promise(r=>setTimeout(r,20));
+  assert.ok(heartbeats>=1);
+  assert.match(list.textContent,/CORA/);
+  assert.match(list.textContent,/SPIEL: Pip-Boy 3003 · In der Stadt/);
+  assert.match(summary.textContent,/2 ONLINE/);
+  w.UI.stopFriendsRefresh();
+  dom.window.close();
+});
+
+test('Trupp-Einladung zeigt Popup auch im Freunde-Tab und bietet Direktbeitritt', async () => {
+  const {w,dom,write}=setup();
+  w.document.body.innerHTML=`<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>
+    <aside id="social-popup" hidden><p id="social-popup-text"></p><p id="social-popup-error" hidden></p>
+    <button id="social-popup-close">SPÄTER</button><button id="social-popup-reject" hidden>ABLEHNEN</button>
+    <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-join" hidden>TRUPP BEITRETEN</button>
+    <button id="social-popup-open">FREUNDE ÖFFNEN</button></aside>`;
+  w.Game.state.view='friends'; write('.info/connected',true); write('.info/serverTimeOffset',0);
+  w.Social.liste=async()=>[];
+  let joinedId=null;
+  const team={id:'0123456789abcdef0123456789abcdef',host:'bob',guest:'alice',hostName:'BEA',state:'waiting'};
+  w.CoopSession={findMyTeam:async()=>team,isActive:()=>false,joinAsGuest:async t=>{joinedId=t.id;}};
+  w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,20));
+  assert.equal(w.document.getElementById('social-popup').hidden,false);
+  assert.equal(w.document.getElementById('social-popup-accept').hidden,true);
+  assert.equal(w.document.getElementById('social-popup-coop-join').hidden,false);
+  w.document.getElementById('social-popup-coop-join').click();
+  await new Promise(r=>setTimeout(r,20));
+  assert.equal(joinedId,team.id);
+  w.UI.stopSocialNotice();
+  dom.window.close();
+});
