@@ -6,8 +6,8 @@ const KEY_LOG = 'stein-stahl.log.v1';
 const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 
-export const APP_VERSION = '1.2.0';
-export const APP_VERSION_NAME = 'Ufer & Wege';
+export const APP_VERSION = '1.3.0';
+export const APP_VERSION_NAME = 'Vorspann & Schalter';
 
 // ---------------------------------------------------------------- Chronik
 
@@ -38,6 +38,19 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.3.0',
+    name: 'Vorspann & Schalter',
+    date: '2026-12-07',
+    entries: [
+      ['neu', 'Vorspann mit vier gemalten Zwischenbildern: Ankunft, erster Baum, Rauch am Horizont, erstes Banner. Überspringbar, mit „nicht mehr zeigen“.'],
+      ['neu', 'Einstellungen für Ton, Grafik, Spiel, Einstieg und Bedienung — im Startbildschirm und als eigener Reiter im Tagebuch.'],
+      ['neu', 'Titelbild im Startbildschirm, Sieg- und Niederlage-Bild, jeweils bei Bedarf mit Kameraflug ins Dorf.'],
+      ['neu', 'Musik als ruhiger, synthetischer Klangteppich, der mit der Tageszeit die Tonlage wechselt.'],
+      ['neu', 'Lautstärke getrennt für Geräusche und Musik; Kleintiere, Wolkenschatten und Tageslicht lassen sich abschalten.'],
+      ['besser', 'Kurze Hinweise am Partiebeginn, abschaltbar.'],
+    ],
+  },
   {
     version: '1.2.0',
     name: 'Ufer & Wege',

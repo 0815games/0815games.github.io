@@ -16,6 +16,11 @@ import {
 import { sfx } from './sfx.js';
 import { buildPanelGlyph, buildPhaseGlyph } from './glyphs.js';
 import { dayPhaseLabel, dayTime } from './daycycle.js';
+import { loadSettings, saveSettings as persistSettings, resetSettings } from './settings.js';
+import { settingsHtml, bindSettings, syncSettings } from './settingsui.js';
+import { music } from './music.js';
+import { paintKeyArt } from './intro.js';
+import { createIntro } from './introplayer.js';
 import {
   APP_VERSION, APP_VERSION_NAME, CHANGELOG,
   addLog, readLog, clearLog, readBugs, reportBug, closeBug, clearBugs,
@@ -26,7 +31,6 @@ const TILE = 64;
 // Farbe, mit der Gebäude/Einheiten in den UI-Icons eingefärbt werden.
 const ICON_TEAM = { main: '#5aa9e6', dark: '#2b6ea8', light: '#bfe2ff' };
 const SAVE_KEY = 'stein-stahl.save.v1';
-const SETTINGS_KEY = 'stein-stahl.settings.v1';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -53,6 +57,7 @@ const els = {
   journalBody: document.getElementById('journal-body'),
   bugBadge: document.getElementById('bug-badge'),
   phase: document.getElementById('phase-text'),
+  tutorial: document.getElementById('tutorial'),
 };
 
 const ui = {
@@ -83,17 +88,68 @@ const ui = {
   idleCursor: 0,
 };
 
+// Alle Einstellungen liegen in src/settings.js; hier steht nur der aktuelle
+// Stand und die Stelle, an der eine Änderung im Spiel ankommt.
+let settings = loadSettings();
+ui.settings = settings;
+
+// Vorspann-Abspieler: braucht nur das Overlay aus index.html.
+const introEl = document.getElementById('intro');
+const intro = introEl ? createIntro(introEl) : null;
+introEl?.querySelector('[data-intro-never]')?.addEventListener('change', ev => {
+  settings = { ...settings, introOn: !ev.target.checked, introSeen: true };
+  ui.settings = settings;
+  saveSettings();
+  toast(ev.target.checked ? 'Vorspann wird nicht mehr gezeigt.' : 'Vorspann wird wieder gezeigt.');
+});
+
 // ------------------------------------------------------------------ Speicher
 
-function loadSettings() {
-  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch { return {}; }
+function saveSettings(extra = null) {
+  if (extra) Object.assign(settings, extra);
+  if (ui.lastDifficulty) settings.difficulty = ui.lastDifficulty;
+  settings = persistSettings(settings);
+  ui.settings = settings;
+  return settings;
 }
-function saveSettings() {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-      soundOn: ui.soundOn, difficulty: ui.lastDifficulty || 'normal',
-    }));
-  } catch {}
+
+/** Eine Einstellung ändern und sofort anwenden. */
+function applySetting(key, value) {
+  settings = { ...settings, [key]: value };
+  ui.settings = settings;
+  if (key === 'soundOn') ui.soundOn = !!value;
+  if (key === 'difficulty') ui.lastDifficulty = value;
+  applySettings();
+  saveSettings();
+  return settings;
+}
+
+/** Was der aktuelle Stand für Ton, Licht, Eingabe und Speichern bedeutet. */
+function applySettings() {
+  ui.soundOn = !!settings.soundOn;
+  sfx.setEnabled(ui.soundOn);
+  sfx.setVolume(settings.sfxVolume);
+  music.setVolume(settings.musicVolume);
+  if (settings.musicOn && ui.running && !ui.paused) music.start();
+  else if (!settings.musicOn) music.stop();
+  ui.lastDifficulty = settings.difficulty;
+  ui.afkCap = Math.round(settings.afkCapMinutes * 60);
+  ui.autosaveMs = Math.max(10, Number(settings.autosaveSeconds) || 60) * 1000;
+  if (ui.saveTimer) {
+    clearInterval(ui.saveTimer);
+    ui.saveTimer = null;
+  }
+  restartAutosave();
+}
+
+function restartAutosave() {
+  if (ui.saveTimer) clearInterval(ui.saveTimer);
+  ui.saveTimer = null;
+  const g = ui.game;
+  if (!g || !ui.running) return;
+  ui.saveTimer = setInterval(() => {
+    if (ui.game === g && ui.running && !g.gameOver) saveGame();
+  }, ui.autosaveMs || 60000);
 }
 
 // ------------------------------------------------------------------ Welt/Gitter
@@ -473,7 +529,9 @@ function render(now) {
 
   // Wolkenschatten: langsam ziehende, sehr weiche Flecken. Sie geben der
   // Karte Tiefe und Bewegung, ohne die Lesbarkeit zu stören.
-  drawCloudShadows(now, viewX0, viewY0, viewX1, viewY1, ts);
+  if (settings.cloudShadows && settings.effects !== 'minimal') {
+    drawCloudShadows(now, viewX0, viewY0, viewX1, viewY1, ts);
+  }
 
   // Rohstoffvorkommen (nur sichtbare zeichnen)
   for (const node of g.map.resources) {
@@ -530,8 +588,12 @@ function render(now) {
     ctx.restore();
   }
 
-  // Effekte
-  for (const e of g.effects) {
+  // Effekte (bei „Sparsam“ nur jedes zweite, bei „Minimal“ keine)
+  const effectStep = settings.effects === 'minimal' ? 0 : settings.effects === 'light' ? 2 : 1;
+  for (let ei = 0; ei < g.effects.length; ei++) {
+    if (effectStep === 0) break;
+    if (effectStep > 1 && ei % effectStep) continue;
+    const e = g.effects[ei];
     const t = 1 - e.t / e.life;
     ctx.save();
     ctx.translate(e.x * ts, e.y * ts);
@@ -636,8 +698,11 @@ function render(now) {
 
   ctx.restore();
 
+  // Kleintiere: ein paar Schmetterlinge über der Wiese und Vögel am Himmel.
+  if (settings.critters && settings.effects === 'full') drawCritters(now, viewX0, viewY0, viewX1, viewY1, ts);
+
   // Lichtstimmung je Tageszeit (vor allen Bedienelementen)
-  drawDayLight(w, h);
+  if (settings.dayNight && settings.effects !== 'minimal') drawDayLight(w, h);
 
   // Auswahlringe in Bildschirmkoordinaten (gleichmäßig dick)
   ctx.save();
@@ -743,6 +808,46 @@ function drawDayLight(w, h) {
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(lightCache.canvas, 0, 0, w, h);
+  ctx.restore();
+}
+
+// Kleintiere: Schmetterlinge flattern über die Wiese, Vögel ziehen am Himmel.
+// Alles rein gezeichnet, nichts geladen. Die Position folgt der Zeit, damit es
+// ohne Zustand auskommt.
+function drawCritters(now, x0, y0, x1, y1, ts) {
+  const t = now / 1000;
+  const spanX = x1 - x0, spanY = y1 - y0;
+  if (spanX <= 0 || spanY <= 0) return;
+  ctx.save();
+  // Schmetterlinge
+  for (let i = 0; i < 7; i++) {
+    const seed = i * 1.7;
+    const cx = x0 + ((seed * 3.1 + Math.sin(t * 0.31 + seed) * 1.6 + t * 0.22) % spanX + spanX) % spanX;
+    const cy = y0 + ((seed * 5.7 + Math.cos(t * 0.27 + seed) * 1.2) % spanY + spanY) % spanY;
+    const b = Math.sin(t * 7 + i) * 0.5 + 0.5;
+    const wx = cx * ts, wy = cy * ts;
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = i % 2 ? '#f4e6a4' : '#cfe6f2';
+    ctx.beginPath();
+    ctx.ellipse(wx - 2.2, wy - b * 1.8, 2.4, 1.3 + b * 1.4, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(wx + 2.2, wy - b * 1.8, 2.4, 1.3 + b * 1.4, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Vögel: kleine V-Häkchen, die langsam nach Osten ziehen
+  ctx.globalAlpha = 0.5;
+  ctx.strokeStyle = '#1c2a24';
+  ctx.lineWidth = 1.6 / Math.max(0.5, ui.camera.zoom);
+  for (let i = 0; i < 4; i++) {
+    const prog = ((t * (0.08 + i * 0.012) + i * 0.27) % 1);
+    const vx = (x0 + spanX * prog) * ts;
+    const vy = (y0 + spanY * (0.12 + i * 0.06) + Math.sin(t * 0.6 + i) * 0.4) * ts;
+    const flap = Math.sin(t * 6 + i * 2) * 3;
+    ctx.beginPath();
+    ctx.moveTo(vx - 7, vy + flap);
+    ctx.lineTo(vx, vy - 3);
+    ctx.lineTo(vx + 7, vy + flap);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -1657,7 +1762,7 @@ canvas.addEventListener('pointerdown', e => {
     // Tippen (ohne Bewegung) wählt aus; zwei Tipps kurz hintereinander wählen
     // alle eigenen Einheiten im Umkreis.
     const now = performance.now();
-    const isDouble = tapState && now - tapState.time < 320
+    const isDouble = tapState && now - tapState.time < (settings.doubleTapMs || 320)
       && Math.hypot(e.clientX - tapState.x, e.clientY - tapState.y) < 34;
     tapState = { time: now, x: e.clientX, y: e.clientY, double: isDouble };
     panning = { x: e.clientX, y: e.clientY, camX: ui.camera.x, camY: ui.camera.y,
@@ -1686,8 +1791,9 @@ canvas.addEventListener('pointermove', e => {
   const t = screenToTile(e.clientX, e.clientY);
   ui.hoverTile = t;
   if (panning) {
-    const dx = (e.clientX - panning.x) / (TILE * ui.camera.zoom);
-    const dy = (e.clientY - panning.y) / (TILE * ui.camera.zoom);
+    const sens = panning.touch ? (settings.panSensitivity || 1) : 1;
+    const dx = (e.clientX - panning.x) * sens / (TILE * ui.camera.zoom);
+    const dy = (e.clientY - panning.y) * sens / (TILE * ui.camera.zoom);
     ui.camera.x = panning.camX - dx;
     ui.camera.y = panning.camY - dy;
     if (panning.touch && Math.hypot(e.clientX - panning.startX, e.clientY - panning.startY) > 9) {
@@ -1805,6 +1911,7 @@ function handleTapSelect(px, py, double) {
     return;
   }
   if (!selectAt(world.x, world.y, false)) {
+    if (!settings.tapClearsSelection) return;
     if (ownsPoint(world.x, world.y)) return;
     clearSelection();
   }
@@ -1888,6 +1995,27 @@ function ping(x, y, color) {
 // Tastatur
 window.addEventListener('keydown', e => {
   if (e.target.matches?.('input, textarea')) return;
+  // Solange der Vorspann läuft, gehören Tasten ihm allein.
+  if (introEl && !introEl.hidden) return;
+  // Im Menü und in den Einstellungen nur Esc: sonst würden Spielkürzel wie
+  // „B“ oder „J“ hinter dem offenen Fenster arbeiten.
+  if (!els.overlay.hidden) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (ui.menuMode === 'settings' || ui.menuMode === 'help') showMenu('start');
+      else if (ui.running) {
+        // Laufende Partie: Menü zu, Spiel weiter.
+        els.overlay.hidden = true;
+        ui.paused = false;
+        restartAutosave();
+        if (settings.musicOn) music.start();
+        ui.lastFrame = 0;
+      }
+      // Sonst bleibt der Startbildschirm offen — dort gibt es kein Spiel,
+      // in das man zurückkehren könnte.
+    }
+    return;
+  }
   keys.add(e.key.toLowerCase());
   const g = ui.game;
   if (!g) return;
@@ -2277,6 +2405,10 @@ function updateHud() {
   els.clock.textContent = formatClock(g.time);
   const phase = dayPhaseLabel(g.time);
   if (els.phase && els.phase.textContent !== phase) els.phase.textContent = phase;
+  if (phase !== ui.musicPhase) {
+    ui.musicPhase = phase;
+    music.setPhase(phase);
+  }
   if (phase !== ui.lastPhase) {
     ui.lastPhase = phase;
     try {
@@ -2301,6 +2433,17 @@ function frame(now) {
   if (keys.has('arrowright') || keys.has('d')) ui.camera.x += panSpeed * dt;
   if (keys.has('arrowup') || keys.has('w')) ui.camera.y -= panSpeed * dt;
   if (keys.has('arrowdown') || keys.has('s')) ui.camera.y += panSpeed * dt;
+
+  // Kameraflug zum Partiebeginn (Einstellung „Kamera fliegt zum Dorf“).
+  if (ui.flyTo) {
+    const fly = ui.flyTo;
+    fly.t = Math.min(1, fly.t + dt / fly.dur);
+    const k = fly.t < 0.5 ? 2 * fly.t * fly.t : 1 - Math.pow(-2 * fly.t + 2, 2) / 2;
+    ui.camera.x = ui.camera.x + (fly.x - ui.camera.x) * Math.min(1, k * 0.24);
+    ui.camera.y = ui.camera.y + (fly.y - ui.camera.y) * Math.min(1, k * 0.24);
+    ui.camera.zoom = ui.camera.zoom + (fly.zoom - ui.camera.zoom) * Math.min(1, k * 0.18);
+    if (fly.t >= 1) { ui.camera.zoom = fly.zoom; ui.flyTo = null; }
+  }
 
   // Simulation
   if (!ui.paused && ui.running && !g.gameOver) {
@@ -2407,6 +2550,7 @@ function renderJournal() {
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
   if (journalTab === 'log') body.innerHTML = journalLogHtml();
+  else if (journalTab === 'settings') body.innerHTML = journalSettingsHtml();
   else if (journalTab === 'patch') body.innerHTML = journalPatchHtml();
   else if (journalTab === 'bugs') body.innerHTML = journalBugsHtml();
   else if (journalTab === 'afk') body.innerHTML = journalAfkHtml();
@@ -2482,6 +2626,22 @@ function journalBugsHtml() {
 }
 
 // Sparmodus: was passiert, wenn das Spiel im Hintergrund läuft.
+// Einstellungen: dieselben Schalter wie im Startbildschirm, mitten im Spiel.
+function journalSettingsHtml() {
+  return `<h3>Einstellungen</h3>
+    <p>Alles wird sofort übernommen und in diesem Browser gespeichert. Die
+    Lautstärke lässt sich mit den Reglern fein stellen; Musik ist ein ruhiger,
+    erzeugter Klangteppich.</p>
+    <div id="journal-settings">${settingsHtml(settings)}</div>
+    <div class="journal-actions">
+      <button type="button" data-j="reset-settings" class="ghost">Auf Standard zurücksetzen</button>
+      <button type="button" data-j="replay-intro" class="ghost">Vorspann ansehen</button>
+      <button type="button" data-j="close-journal" class="primary">Zurück ins Spiel</button>
+    </div>
+    <p style="margin-top:10px"><small>Der Vorspann läuft beim Start einer neuen Partie. Mit
+    „Vorspann ansehen“ siehst du ihn sofort.</small></p>`;
+}
+
 function journalAfkHtml() {
   const total = Math.round(afkState.totalAway || 0);
   const cap = ui.afkCap ?? 600;
@@ -2553,7 +2713,27 @@ function bindJournalEvents() {
       renderJournal();
     } else if (what === 'save-now') { saveGame(); }
     else if (what === 'help') { closeJournal(); showMenu('help'); }
+    else if (what === 'reset-settings') {
+      settings = resetSettings();
+      ui.soundOn = !!settings.soundOn;
+      settings = persistSettings(settings);
+      ui.settings = settings;
+      applySettings();
+      renderJournal();
+      toast('Einstellungen zurückgesetzt.');
+    } else if (what === 'replay-intro') {
+      closeJournal();
+      if (intro) intro.play(0);
+    } else if (what === 'close-journal') closeJournal();
   }));
+  const box = body.querySelector('#journal-settings');
+  if (box) {
+    bindSettings(box, (key, value) => {
+      applySetting(key, value);
+      syncSettings(body.querySelector('#journal-settings'), settings);
+      if (key === 'soundOn' && ui.soundOn) sfx.click();
+    });
+  }
   body.querySelector('#afk-toggle')?.addEventListener('change', ev => {
     ui.afkEnabled = ev.target.checked;
     toast(ui.afkEnabled ? 'Sparmodus an.' : 'Sparmodus aus.');
@@ -2617,24 +2797,39 @@ function setupSparmodus() {
 
 function showMenu(mode = 'start') {
   els.overlay.hidden = false;
-  ui.running = false;
+  // Eine laufende Partie bleibt lauffähig, nur angehalten: sonst würde
+  // „Weiterspielen“ die Simulation für immer einfrieren.
+  const live = !!(ui.game && !ui.game.gameOver);
+  ui.running = live;
+  ui.paused = true;
+  ui.menuMode = mode;
+  music.stop();
   renderMenuScene();
   installBugCatcher(window);
-setupSparmodus();
-addLog('info', `Spiel gestartet — Fassung ${APP_VERSION} „${APP_VERSION_NAME}“.`);
-const settings = loadSettings();
+  setupSparmodus();
+  if (!ui.bootLogged) {
+    ui.bootLogged = true;
+    addLog('info', `Spiel gestartet — Fassung ${APP_VERSION} „${APP_VERSION_NAME}“.`);
+  }
+  if (settings.difficulty) ui.lastDifficulty = settings.difficulty;
   const diffKey = settings.difficulty || 'normal';
+  const running = ui.game && !ui.game.gameOver;
+  const neverBox = introEl?.querySelector('[data-intro-never]');
+  if (neverBox) neverBox.checked = !settings.introOn;
   if (mode === 'start') {
     els.menuCard.innerHTML = `
-      <div class="menu-art"></div>
+      <div class="menu-art-wide"><canvas id="menu-keyart" aria-hidden="true"></canvas><span class="menu-badge">Fassung ${APP_VERSION}</span></div>
       <p class="kicker">0815 GAMES · ECHTZEIT-STRATEGIE</p>
       <h1>Stein &amp; Stahl</h1>
-      <p class="tagline">Baue deine Siedlung, sammle Rohstoffe, bilde ein Heer — und schlage den Feind, bevor er dich findet.</p>
+      <p class="tagline">${APP_VERSION_NAME} — Baue deine Siedlung, sammle Rohstoffe, bilde ein Heer und schlage den Feind, bevor er dich findet.</p>
+      <div class="menu-load" aria-hidden="true"><b>Lade Siedlung</b><i data-load-bar></i></div>
       <div class="menu-actions">
-        ${ui.game && !ui.game.gameOver ? '<button type="button" class="primary" data-resume>Weiterspielen</button>' : ''}
-        <button type="button" class="${ui.game && !ui.game.gameOver ? '' : 'primary'}" data-new>Neue Partie</button>
+        ${running ? '<button type="button" class="primary" data-resume>Weiterspielen</button>' : ''}
+        <button type="button" class="${running ? '' : 'primary'}" data-new>Neue Partie</button>
         <button type="button" data-continue ${hasSave() ? '' : 'disabled'}>Fortsetzen</button>
+        <button type="button" data-settings>Einstellungen</button>
         <button type="button" data-help>Steuerung</button>
+        <button type="button" data-journal-menu>Tagebuch</button>
       </div>
       <div class="diff-row" role="radiogroup" aria-label="Schwierigkeit">
         ${Object.values(DIFFICULTIES).map(d => `<button type="button" class="${d.id === diffKey ? 'on' : ''}" data-diff="${d.id}" role="radio" aria-checked="${d.id === diffKey}"><b>${d.name}</b><small>${d.desc}</small></button>`).join('')}
@@ -2643,14 +2838,29 @@ const settings = loadSettings();
       <p class="menu-foot">Fassung ${APP_VERSION} · ${APP_VERSION_NAME} · <a href="#" data-journal>Patchnotes ansehen</a></p>
       <button type="button" class="sound-toggle" data-sound aria-pressed="${ui.soundOn}"><i class="ico-act" style="background-image:var(--icon-act-${ui.soundOn ? 'sound-on' : 'sound-off'})"></i>${ui.soundOn ? 'Ton an' : 'Ton aus'}</button>
       <p class="menu-foot"><a href="../index.html">← Zurück zur Spielebibliothek</a></p>`;
-  } else if (mode === 'help') {
+    paintMenuKeyArt();
+    fillMenuLoad();
+  }
+  if (mode === 'settings') {
+    els.menuCard.innerHTML = `
+      <p class="kicker">EINSTELLUNGEN</p>
+      <h1>Einrichten</h1>
+      <p class="tagline">Ton, Grafik, Spiel und Bedienung. Alles wird sofort übernommen und bleibt in diesem Browser gespeichert.</p>
+      <div class="menu-settings" id="menu-settings">${settingsHtml(settings)}</div>
+      <div class="settings-foot">
+        <button type="button" class="primary" data-back>Fertig</button>
+        <button type="button" data-reset-settings>Zurücksetzen</button>
+      </div>`;
+    bindMenuSettings();
+  }
+  if (mode === 'help') {
     els.menuCard.innerHTML = `
       <p class="kicker">STEUERUNG</p>
       <h1>So spielst du</h1>
       <ul class="help-list">
         <li><b>Linksklick</b> Einheit/Gebäude wählen, <b>Ziehen</b> mehrere wählen.</li>
         <li><b>Handy:</b> Ziehen bewegt die Karte, Tippen wählt, <b>Doppeltipp</b> wählt alle Einheiten in der Nähe, <b>lange drücken und ziehen</b> spannt einen Auswahlrahmen auf, zwei Finger zoomen.</li>
-        <li><b>J</b> öffnet das Tagebuch mit Chronik, Patchnotes, Fehlerbericht und Sparmodus.</li>
+        <li><b>J</b> öffnet das Tagebuch mit Chronik, Patchnotes, Fehlerbericht, Einstellungen und Sparmodus.</li>
         <li><b>Rechtsklick</b> Bewegen, Sammeln, Bauen oder Angreifen.</li>
         <li><b>WASD / Pfeile</b> Kamera, <b>Mausrad</b> zoomen, <b>H</b> zum Dorfzentrum.</li>
         <li><b>B</b> Baumenü, <b>.</b> nächster müßiger Dorfbewohner, <b>Alt+1…9</b> Gruppen.</li>
@@ -2658,9 +2868,13 @@ const settings = loadSettings();
         <li><b>Ziel:</b> Zerstöre das feindliche Dorfzentrum — oder baue das Weltwunder.</li>
       </ul>
       <div class="menu-actions"><button type="button" class="primary" data-back>Zurück</button></div>`;
-  } else if (mode === 'victory' || mode === 'defeat') {
+  }
+  if (mode === 'victory' || mode === 'defeat') {
     const win = mode === 'victory';
+    // Ohne Partie gibt es nichts zu feiern — dann zurück zum Startbildschirm.
+    if (!ui.game) { showMenu('start'); return; }
     els.menuCard.innerHTML = `
+      <div class="menu-art-wide"><canvas id="menu-keyart" aria-hidden="true"></canvas><span class="menu-badge">${win ? 'Sieg' : 'Niederlage'}</span></div>
       <p class="kicker">${win ? 'SIEG' : 'NIEDERLAGE'}</p>
       <h1>${win ? 'Die Front hält!' : 'Das Dorf ist gefallen'}</h1>
       <p class="tagline">${win ? 'Die feindliche Siedlung ist zerstört. Dein Volk erinnert sich.' : 'Der Feind war zu stark. Ein neuer Versuch?'}</p>
@@ -2674,8 +2888,62 @@ const settings = loadSettings();
         <button type="button" class="primary" data-new>Neue Partie</button>
         <button type="button" data-close-overlay>Weiter ansehen</button>
       </div>`;
+    paintMenuKeyArt(win ? 'victory' : 'defeat');
   }
   bindMenuEvents();
+}
+
+/** Titelfläche im Startbildschirm malen — groß, gemalt, ohne Bilddatei. */
+function paintMenuKeyArt(variant = 'title') {
+  const cv = document.getElementById('menu-keyart');
+  if (!cv) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(320, cv.clientWidth || 720);
+  const h = Math.max(140, cv.clientHeight || Math.round(w * 0.44));
+  cv.width = Math.floor(w * dpr);
+  cv.height = Math.floor(h * dpr);
+  const c = cv.getContext('2d');
+  if (!c) return;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  try { paintKeyArt(c, w, h, variant); } catch (err) { console.warn('Titelbild', err); }
+}
+
+// Kleine Ladeanzeige: das Gelände der nächsten Partie wird vorbereitet.
+function fillMenuLoad() {
+  const bar = els.menuCard.querySelector('[data-load-bar]');
+  if (!bar) return;
+  let p = 0;
+  const tick = () => {
+    if (!bar.isConnected) return;
+    p = Math.min(1, p + 0.07 + Math.random() * 0.11);
+    bar.style.width = `${Math.round(p * 100)}%`;
+    if (p < 1) setTimeout(tick, 90 + Math.random() * 120);
+  };
+  setTimeout(tick, 60);
+}
+
+// Einstellungen im Startbildschirm: ändert sofort, zeigt sofort.
+function bindMenuSettings() {
+  const box = document.getElementById('menu-settings');
+  if (!box) return;
+  bindSettings(box, (key, value) => {
+    applySetting(key, value);
+    syncSettings(box, settings);
+    if (key === 'soundOn' && ui.soundOn) sfx.click();
+    if (key === 'introOn' && value) {
+      // Vorschau anbieten, damit man weiß, was man einschaltet.
+      settings.introSeen = false;
+      saveSettings();
+    }
+  });
+  els.menuCard.querySelector('[data-reset-settings]')?.addEventListener('click', () => {
+    settings = resetSettings();
+    ui.soundOn = !!settings.soundOn;
+    applySettings();
+    saveSettings({});
+    showMenu('settings');
+    toast('Einstellungen zurückgesetzt.');
+  });
 }
 
 function bindMenuEvents() {
@@ -2686,21 +2954,29 @@ function bindMenuEvents() {
       b.classList.toggle('on', b === btn);
       b.setAttribute('aria-checked', b === btn ? 'true' : 'false');
     });
-    saveSettings();
+    saveSettings({ difficulty: btn.dataset.diff });
   }));
   card.querySelector('[data-new]')?.addEventListener('click', () => {
     if (ui.game && !ui.game.gameOver && !confirm('Laufende Partie verwerfen und neu starten?')) return;
-    startNewGame(ui.lastDifficulty || loadSettings().difficulty || 'normal');
+    beginNewGame(ui.lastDifficulty || settings.difficulty || 'normal');
   });
   card.querySelector('[data-resume]')?.addEventListener('click', () => {
     els.overlay.hidden = true;
+    ui.running = true;
     ui.paused = false;
+    restartAutosave();
+    if (settings.musicOn) music.start();
+    ui.lastFrame = 0;
   });
   card.querySelector('[data-continue]')?.addEventListener('click', () => { if (!loadSave()) startNewGame('normal'); });
   card.querySelector('[data-help]')?.addEventListener('click', () => showMenu('help'));
+  card.querySelector('[data-settings]')?.addEventListener('click', () => showMenu('settings'));
+  card.querySelector('[data-journal-menu]')?.addEventListener('click', () => {
+    els.overlay.hidden = true;
+    openJournal('log');
+  });
   card.querySelector('[data-sound]')?.addEventListener('click', ev => {
-    ui.soundOn = !ui.soundOn;
-    sfx.setEnabled(ui.soundOn);
+    applySetting('soundOn', !ui.soundOn);
     if (ui.soundOn) sfx.click();
     ev.currentTarget.innerHTML = `<i class="ico-act" style="background-image:var(--icon-act-${ui.soundOn ? 'sound-on' : 'sound-off'})"></i>${ui.soundOn ? 'Ton an' : 'Ton aus'}`;
     ev.currentTarget.setAttribute('aria-pressed', String(ui.soundOn));
@@ -2722,6 +2998,10 @@ function toggleMenu() {
   } else {
     els.overlay.hidden = true;
     ui.paused = false;
+    if (ui.running) {
+      restartAutosave();
+      if (settings.musicOn) music.start();
+    }
   }
 }
 
@@ -2762,7 +3042,25 @@ function loadSave() {
   }
 }
 
-function startNewGame(difficulty = 'normal', restore = null) {
+/**
+ * Neue Partie mit Einstieg: erst der Vorspann (wenn eingeschaltet), dann das
+ * Spielfeld — und beim ersten Mal mit einem kurzen Kameraflug statt eines
+ * Sprungs.
+ */
+async function beginNewGame(difficulty = 'normal', restore = null) {
+  ui.pendingDifficulty = difficulty;
+  // introSeen bleibt für „nicht mehr zeigen“ erhalten; der Schalter introOn
+  // entscheidet, ob der Vorspann überhaupt läuft.
+  const showIntro = !restore && settings.introOn && introEl;
+  if (showIntro) {
+    els.overlay.hidden = true;
+    ui.paused = true;
+    await intro.play(0);
+  }
+  startNewGame(difficulty, restore, { fly: !restore && !!settings.cameraFlyIn });
+}
+
+function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
   ui.ended = false;
   if (ui.saveTimer) clearInterval(ui.saveTimer);
   ui.lastDifficulty = difficulty;
@@ -2802,6 +3100,17 @@ function startNewGame(difficulty = 'normal', restore = null) {
   const tc = game.townCenter(0);
   centerOn(tc ? tc.x : 10, tc ? tc.y : 10, true);
   resize();
+  if (opts.fly) {
+    // Kameraflug: weit weg anfangen und zum Dorfzentrum gleiten.
+    ui.camera.zoom = 0.62;
+    ui.camera.x = (tc ? tc.x : 10) + 6;
+    ui.camera.y = (tc ? tc.y : 10) + 5;
+    ui.flyTo = { x: tc ? tc.x : 10, y: tc ? tc.y : 10, zoom: 1, t: 0, dur: 1.6 };
+  } else {
+    ui.flyTo = null;
+  }
+  if (settings.musicOn) music.start();
+  sfx.begin();
 
   if (restore) {
     game.units = [];
@@ -2846,15 +3155,78 @@ function startNewGame(difficulty = 'normal', restore = null) {
     const tc2 = game.townCenter(0);
     if (tc2) centerOn(tc2.x, tc2.y, true);
   }
-  toast('Sammle Rohstoffe und baue deine Siedlung aus.');
+  toast(settings.tutorialHints
+    ? 'Sammle Rohstoffe und baue deine Siedlung aus. Tipp: Dorfbewohner auf Holz schicken.'
+    : 'Sammle Rohstoffe und baue deine Siedlung aus.');
   updateBuildBar();
-  ui.saveTimer = setInterval(() => { if (ui.game === game && ui.running && !game.gameOver) saveGame(); }, 60000);
+  restartAutosave();
+  setTimeout(showTutorialHint, 2600);
+}
+
+// Kurze Sprechblasen für die ersten Schritte — nur wenn in den Einstellungen
+// eingeschaltet. Sie hängen an der Sache, die sie erklären: unter der Kopfzeile,
+// beim Baumenü und am Tagebuch-Knopf.
+let tutorialShown = 0;
+let tutorialTimer = null;
+
+const TUTORIAL = [
+  {
+    text: 'Dorfbewohner mit Rechtsklick auf Bäume schicken — Holz ist der Anfang.',
+    at: 'center',
+  },
+  {
+    text: 'Mit B das Baumenü öffnen. Ein Haus bringt mehr Platz für neue Leute.',
+    at: 'build',
+  },
+  {
+    text: 'J öffnet das Tagebuch: Chronik, Patchnotes, Fehler, Einstellungen.',
+    at: 'journal',
+  },
+  {
+    text: 'Jeder Tag hat seine eigene Stimmung. Nachts leuchten die Fenster.',
+    at: 'clock',
+  },
+];
+
+function showTutorialHint() {
+  if (!settings.tutorialHints || !ui.running || ui.paused) return;
+  if (tutorialShown >= TUTORIAL.length) return;
+  const step = TUTORIAL[tutorialShown++];
+  tutorialBubble(step.text, step.at);
+  if (tutorialShown < TUTORIAL.length) {
+    tutorialTimer = setTimeout(showTutorialHint, 26000);
+  }
+}
+
+function tutorialBubble(text, at = 'center') {
+  if (!els.tutorial) return;
+  els.tutorial.innerHTML = `<span>${escapeHtml(text)}</span><button type="button" aria-label="Hinweis schließen">×</button>`;
+  els.tutorial.dataset.at = at;
+  els.tutorial.hidden = false;
+  els.tutorial.classList.remove('in');
+  void els.tutorial.offsetWidth;
+  els.tutorial.classList.add('in');
+  els.tutorial.querySelector('button').addEventListener('click', () => {
+    els.tutorial.hidden = true;
+    if (tutorialTimer) clearTimeout(tutorialTimer);
+  });
+  if (ui.tutorialHide) clearTimeout(ui.tutorialHide);
+  ui.tutorialHide = setTimeout(() => { els.tutorial.hidden = true; }, 14000);
+}
+
+function stopTutorial() {
+  if (tutorialTimer) clearTimeout(tutorialTimer);
+  if (ui.tutorialHide) clearTimeout(ui.tutorialHide);
+  tutorialShown = TUTORIAL.length;
+  if (els.tutorial) els.tutorial.hidden = true;
 }
 
 function endGame() {
   if (ui.ended) return;
   ui.ended = true;
   ui.running = false;
+  music.stop(2.4);
+  stopTutorial();
   if (ui.saveTimer) clearInterval(ui.saveTimer);
   try { localStorage.removeItem(SAVE_KEY); } catch {}
   setTimeout(() => showMenu(ui.game.winner === 0 ? 'victory' : 'defeat'), 800);
@@ -2903,18 +3275,27 @@ minimap.addEventListener('pointerup', endMinimapDrag);
 minimap.addEventListener('pointercancel', endMinimapDrag);
 minimap.addEventListener('contextmenu', e => e.preventDefault());
 
-const settings = loadSettings();
-ui.soundOn = !!settings.soundOn;
-sfx.setEnabled(ui.soundOn);
-ui.lastDifficulty = settings.difficulty || 'normal';
 resize();
 try { installIcons(); } catch (err) { console.warn('Icons konnten nicht erzeugt werden', err); }
+applySettings();
+// Beim ersten Start die Standardwerte gleich festschreiben, damit ein
+// späterer Blick in den Speicher etwas findet.
+saveSettings();
 showMenu('start');
 requestAnimationFrame(frame);
+// Musik darf erst nach einer Nutzeraktion starten — der Browser blockt sonst.
+const startMusicOnGesture = () => {
+  if (settings.musicOn && ui.running && !ui.paused) music.start();
+  window.removeEventListener('pointerdown', startMusicOnGesture);
+  window.removeEventListener('keydown', startMusicOnGesture);
+};
+window.addEventListener('pointerdown', startMusicOnGesture, { once: false });
+window.addEventListener('keydown', startMusicOnGesture, { once: false });
 
 // Kleiner Haken für Tests und Fehlersuche: nichts davon verändert das Spiel selbst.
 window.__steinUndStahl = {
-  ui, startNewGame, showMenu, selectAt, renderInfoPanel, updateBuildBar, toast, saveGame, loadSave,
+  ui, startNewGame, beginNewGame, showMenu, selectAt, renderInfoPanel, updateBuildBar, toast, saveGame, loadSave,
+  get settings() { return settings; }, applySetting, intro, music, paintMenuKeyArt, drawCritters, updateHud,
   hasSave, handleRightClick, placeFromGhost, render, resize,
   openJournal, closeJournal, selectInRadius, updateSheetMetrics, ownsPoint,
 };

@@ -24,6 +24,16 @@ Spiel im 0815-Games-Atlas, gebaut mit Canvas 2D und ohne Bibliotheken.
 - **Gegner-KI:** wirtschaftet, baut, rüstet auf, steigt in Zeitalter auf, greift in Wellen an
   und rückt am Ende zum Auslöschen vor. Drei Schwierigkeiten mit eigener Wirtschaftsrate,
   Armeegröße und Angriffszeitpunkt.
+- **Einstieg:** Startbildschirm mit gemaltem Titelbild, Fassungsnummer und Ladeleiste; beim
+  Start einer neuen Partie läuft ein **Vorspann** aus vier gemalten Zwischenbildern
+  (Ankunft im Tal, erster Baum, Rauch am Horizont, erstes Banner). Er lässt sich jederzeit
+  überspringen und dauerhaft abschalten; danach fliegt die Kamera ins Dorf.
+- **Einstellungen:** eigene Seite — Lautstärke für Geräusche und Musik, Grafikstufe,
+  Tageslicht, Wolkenschatten, Kleintiere, Schwierigkeit, Speicherintervall, Sparmodus-Deckel,
+  Vorspann und Kameraflug, Doppeltipp-Zeit, Wisch-Empfindlichkeit. Alles sofort wirksam
+  und im Browser gespeichert; ein Knopf setzt alles zurück.
+- **Musik:** ruhiger, synthetischer Klangteppich (WebAudio) mit Tonleitern für Morgen,
+  Mittag, Abend und Nacht — er wechselt mit der Tageszeit. Keine Audiodateien.
 - **Oberfläche:** Rohstoffleiste, Bevölkerungslimit, Zeitalter, Uhr, Auswahl per Klick oder
   Rahmen, Befehle per Rechtsklick, Baumenü mit Hotkey, Gebäudefenster (Ausbildung, Forschung,
   Zeitalter, Sammelpunkt), Minimap mit Sichtfenster, Tastaturkürzel, Touch-Steuerung,
@@ -86,7 +96,7 @@ Wer keine Gebäude mehr hat, verliert.
 | Lange drücken, dann ziehen | Auswahlrahmen aufziehen wie unter Windows |
 | Zwei Finger | Zoomen um den Punkt zwischen den Fingern |
 | Ziehen auf der Minimap | Karte springt mit, wie ein Kartenausschnitt |
-| Tagebuch-Knopf in der Kopfzeile | Chronik, Patchnotes, Fehlerbericht, Sparmodus |
+| Tagebuch-Knopf in der Kopfzeile | Chronik, Patchnotes, Fehlerbericht, Einstellungen, Sparmodus |
 
 Die Minimap sitzt jetzt **oben rechts**, das Auswahlfenster ist auf schmalen
 Bildschirmen ein **Blatt am unteren Rand**. Damit bleibt die Mitte der Karte frei
@@ -103,10 +113,44 @@ was man während einer Partie nachlesen will:
 | **Patchnotes** | Was sich in welcher Fassung geändert hat. Die aktuelle Fassung steht auch im Startmenü. |
 | **Fehler** | Sammelt Laufzeitfehler (`window.onerror`, unbehandelte Zusagen) mit Datei und Zeile, zählt Wiederholungen und erlaubt eigene Berichte. Einträge lassen sich als erledigt markieren. |
 | **Sparmodus** | Läuft der Reiter im Hintergrund oder schläft das Gerät, wird die Zeit gemessen und beim Zurückkommen in wenigen großen Schritten nachgerechnet — gedeckelt auf zehn Minuten Spielzeit, damit eine Siedlung nicht über Nacht verfällt. Speichert beim Verlassen des Tabs. |
+| **Einstellungen** | Dieselben Schalter wie im Startbildschirm — auch mitten in der Partie. Ein Knopf setzt alles auf Standard, ein anderer zeigt den Vorspann noch einmal. |
 | **Über** | Fassung, Bildrate, Steuerung, Speicherstand, Knopf zum sofortigen Speichern. |
 
 Alles davon ist lokal: Chronik und Fehler liegen im `localStorage`, es gibt
 keinen Server und keine Übertragung.
+
+## Vorspann, Einstellungen, Musik
+
+Beim Start einer neuen Partie erzählen vier Zwischenbilder die Vorgeschichte. Sie
+werden nicht geladen, sondern beim Anzeigen gezeichnet (`src/intro.js`): Himmel mit
+Sonnenstand je Bild, Hügel, Wald, Fluss, Karren mit Ochsen, Baumstumpf mit Axt,
+Lagerfeuer und schließlich Dorfplatz mit Banner. Das Häkchen **„Vorspann nicht mehr
+zeigen“** schaltet ihn dauerhaft ab; im Tagebuch lässt er sich erneut starten.
+
+Der **Startbildschirm** zeigt ein gemaltes Titelbild (`paintKeyArt`), die Fassungsnummer
+und eine kurze Ladeleiste. Von dort geht es in Weiterspielen, Neue Partie, Fortsetzen,
+Einstellungen, Steuerung und Tagebuch. Sieg und Niederlage bekommen dasselbe Bild in
+anderer Stimmung — mit Siegerfahnen bzw. einer rauchenden Ruine.
+
+Die **Einstellungen** liegen in `src/settings.js` (Standardwerte, Gruppen, Prüfung) und
+`src/settingsui.js` (Oberfläche). Ein einziger Speicherort: `stein-stahl.settings.v2`;
+die alte Fassung `v1` wird beim ersten Laden übernommen. Jede Änderung geht sofort an
+die Stelle, an der sie wirkt:
+
+| Schalter | Wirkung |
+| --- | --- |
+| Geräusche, Lautstärke | `sfx.setEnabled`, `sfx.setVolume` — alle Töne werden damit leiser |
+| Musik, Lautstärke | `music.start/stop/setVolume`, Tonlage folgt der Tageszeit |
+| Effekte (Voll/Sparsam/Minimal) | Partikel, Wolkenschatten und Licht sparen Rechenzeit |
+| Tageslicht, Wolkenschatten, Kleintiere | Schmetterlinge und Vögel verschwinden, wenn man sie nicht will |
+| Autosave, Sparmodus-Deckel | Speicherintervall und nachgerechnete Zeit |
+| Doppeltipp, Wisch-Empfindlichkeit, Tippen hebt Auswahl auf | Eingabe am Handy |
+| Vorspann, Kameraflug | Einstieg beim Partiebeginn |
+
+Die **Musik** (`src/music.js`) ist ein Klangteppich aus zwei weichen Dreiecksflächen und
+gelegentlichen Glockentönen über eine pentatonische Tonleiter. Jede Tageszeit hat ihre
+eigene Tonhöhe; ein Tiefpass nimmt der Sache die Schärfe. Auch hier gilt: keine
+Audiodateien, alles wird erzeugt.
 
 ## Struktur
 
@@ -122,7 +166,12 @@ src/sprites.js      prozedurale Grafik für Gelände, Rohstoffe, Einheiten, Geb�
 src/glyphs.js       gemalte Symbole für Kopfzeile und Tagebuch (Sonne, Mond, Schild, Notizen …)
 src/journal.js      Chronik, Patchnotes, Fehlerbericht und Sparmodus
 src/daycycle.js     Tageszeit (Morgen, Mittag, Abend, Nacht) für Licht und Anzeige
-src/sfx.js          WebAudio-Töne (Klick, Bau, Angriff, Sieg …)
+src/settings.js     Einstellungen: Standardwerte, Gruppen, Laden/Speichern, Prüfung
+src/settingsui.js   Einstellungs-Oberfläche (Schalter, Regler, Auswahl) für Start und Tagebuch
+src/intro.js        gemalte Zwischenbilder des Vorspanns und Titelbilder (Start, Sieg, Niederlage)
+src/introplayer.js  Ablauf des Vorspanns: Blättern, Überspringen, Timer, Tastatur
+src/music.js        synthetischer Klangteppich, Tonlage nach Tageszeit
+src/sfx.js          WebAudio-Töne (Klick, Bau, Angriff, Sieg …) mit Lautstärke
 src/main.js         Renderer, Kamera, Eingabe, Panels, Menü, Speichern
 tests/              Unit-Tests der Simulation und der Karten
 ```
@@ -144,6 +193,11 @@ Die Tests laufen ohne DOM und prüfen unter anderem:
 - Simulation bleibt schnell (10 Minuten Spielzeit deutlich unter einer Sekunde)
 - Oberflächen-Verdrahtung: alle Dateiverweise existieren, HUD-Elemente und Modulimporte
   sind vorhanden, Stylesheet deckt Mobil-Layouts ab
+- Einstellungen: alle Gruppen und Schlüssel vorhanden, Migration von `v1`, jeder Schalter
+  kommt im Renderer oder in der Eingabe an, Zurücksetzen funktioniert
+- Vorspann: vier Bilder, überspringbar, „nicht mehr zeigen“ wird gespeichert, keine Bilddateien
+- Musik: Tonleitern für alle Tageszeiten, Lautstärke getrennt, keine Audiodateien
+- Startbildschirm: Artwork, Fassungsnummer, Ladeleiste und alle Wege ins Spiel
 
 ## Grafik im Detail
 
@@ -170,3 +224,7 @@ skaliert – dadurch gibt es keine Kachelnähte und der Start bleibt schnell.
 - Kein Mehrspieler, kein Cloud-Spielstand. Gespeichert wird lokal im Browser.
 - Grafik ist bewusst reduziert und prozedural; es gibt keine Spritesheets oder Animationen
   mit Einzelbildern.
+- Der Vorspann ist eine Bildfolge mit Text, kein animiertes Video. Die Bilder wechseln
+  alle 5,6 Sekunden; wer es schneller mag, blättert oder überspringt.
+- Musik und Geräusche brauchen eine Nutzergeste, bevor der Browser sie startet — beim
+  ersten Tippen oder Klicken geht es los.
