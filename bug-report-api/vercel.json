@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "public",
+  "regions": ["fra1"],
+  "functions": {
+    "api/bug-report.mjs": {
+      "maxDuration": 30
+    }
+  }
+}

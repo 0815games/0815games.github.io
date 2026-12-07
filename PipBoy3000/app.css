@@ -681,6 +681,9 @@
 .min-h-6 {
     min-height: 1.5rem
 }
+.min-h-\[1\.1rem\] {
+    min-height: 1.1rem
+}
 .min-h-\[1\.5em\] {
     min-height: 1.5em
 }
@@ -2915,11 +2918,6 @@
 }
 .shadow-\[0_0_30px_green\] {
     --tw-shadow: 0 0 30px green;
-    --tw-shadow-colored: 0 0 30px var(--tw-shadow-color);
-    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
-}
-.shadow-\[0_0_30px_red\] {
-    --tw-shadow: 0 0 30px red;
     --tw-shadow-colored: 0 0 30px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }

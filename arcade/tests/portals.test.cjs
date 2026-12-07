@@ -97,7 +97,7 @@ assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}7\.3\.0`/);
 assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=7\.3\.0/);
 assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=7\.3\.0/);
 assert.match(serviceWorker, /caches\.open\(CACHE_NAME\)/);
-assert.match(html, /V14\.0\.73/, 'Pip-Boy-Karte zeigt aktuelle Version');
+assert.match(html, /V14\.0\.74/, 'Pip-Boy-Karte zeigt aktuelle Version');
 assert.match(html, /Stein &amp; Stahl/, 'Stein & Stahl ist im Launcher verlinkt');
 assert.ok(fs.existsSync(path.join(root, 'stein-und-stahl/assets/key-art.jpg')), 'Key-Art für Stein & Stahl vorhanden');
 console.log('Dashboard-Tests bestanden: einziges Accordion-Design, fünf Spiele, Zwei-Tipp-Steuerung und PWA-Shell.');

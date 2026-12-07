@@ -24,9 +24,13 @@ const UI = {
     isToastShowing: false,
 
     // --- NEW LOG SYSTEM (QUEUE BASED) ---
-    log: function(message, colorClass = "text-green-500") {
+    log: function(message, colorClass = "text-green-500", options = null) {
         if (typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('notifications')) return;
-        this.toastQueue.push({ message, colorClass });
+        this.toastQueue.push({
+            message,
+            colorClass,
+            noBugButton: Boolean(options && options.noBugButton)
+        });
         this.processToastQueue();
     },
 
@@ -41,8 +45,9 @@ const UI = {
 
         let borderColor = "border-green-500"; 
         let icon = "ℹ️"; 
+        const isErrorToast = item.colorClass.includes("red");
 
-        if(item.colorClass.includes("red")) { borderColor = "border-red-600"; icon = "⚠️"; }
+        if(isErrorToast) { borderColor = "border-red-600"; icon = "⚠️"; }
         else if(item.colorClass.includes("yellow") || item.colorClass.includes("orange")) { borderColor = "border-yellow-500"; icon = "⚡"; }
         else if(item.colorClass.includes("blue") || item.colorClass.includes("cyan")) { borderColor = "border-blue-500"; icon = "💾"; }
         else if(item.colorClass.includes("gray")) { borderColor = "border-gray-500"; icon = "📝"; }
@@ -56,12 +61,19 @@ const UI = {
             mb-1 backdrop-blur-sm w-fit max-w-[90vw] md:max-w-md self-end rounded-l
         `;
 
+        const bugBtnHtml = (isErrorToast && !item.noBugButton)
+            ? '<button type="button" data-bug-toast-btn="1" class="bug-toast-btn">🐞 MELDEN</button>'
+            : '';
+
         el.innerHTML = `
             <div class="flex items-center gap-3">
                 <span class="text-lg opacity-80 select-none">${icon}</span>
                 <span class="font-mono text-sm md:text-base font-bold ${item.colorClass} tracking-wide drop-shadow-md whitespace-nowrap md:whitespace-normal">${item.message}</span>
             </div>
-            <button class="text-gray-600 hover:text-black font-bold text-xs self-start mt-0.5 px-1 ml-2">✕</button>
+            <div class="flex items-center gap-1.5 self-start shrink-0">
+                ${bugBtnHtml}
+                <button type="button" data-toast-close="1" class="text-gray-600 hover:text-black font-bold text-xs mt-0.5 px-1">✕</button>
+            </div>
         `;
 
         const closeToast = () => {
@@ -75,11 +87,23 @@ const UI = {
             }, 300); 
         };
 
-        el.querySelector('button').onclick = closeToast;
+        const closeBtn = el.querySelector('[data-toast-close="1"]');
+        if (closeBtn) closeBtn.onclick = closeToast;
+        const bugBtn = el.querySelector('[data-bug-toast-btn="1"]');
+        if (bugBtn) {
+            bugBtn.onclick = () => {
+                closeToast();
+                if (typeof this.openQuickBugReport === 'function') {
+                    this.openQuickBugReport('error-toast', item.message);
+                } else if (typeof this.openBugModal === 'function') {
+                    this.openBugModal(item.message);
+                }
+            };
+        }
         container.innerHTML = ''; 
         container.appendChild(el);
 
-        const duration = item.colorClass.includes("red") ? 4000 : 2500;
+        const duration = isErrorToast ? 4000 : 2500;
         setTimeout(() => { if(document.body.contains(el)) closeToast(); }, duration);
     },
 
@@ -308,64 +332,6 @@ const UI = {
         return false;
     },
 
-    openBugModal: function(autoErrorMsg = null) {
-        if(document.getElementById('bug-report-overlay')) return;
-        this.schliesseMenueUndUnterfenster('bug-report-overlay');
-        if (typeof Game !== 'undefined' && Game.state) Game.state.inDialog = true;
-        if (typeof this._trapEigeneOverlays === 'function') this._trapEigeneOverlays();
-        const title = autoErrorMsg ? "SYSTEMFEHLER ERKANNT" : "BUG MELDEN";
-        const subText = autoErrorMsg ? `CODE: "${autoErrorMsg}"` : "Fehler gefunden? Beschreibe ihn kurz:";
-        const overlay = document.createElement('div');
-        overlay.id = 'bug-report-overlay';
-        overlay.className = "unter-header-fenster";
-        overlay.onclick = (e) => { if (e.target === overlay) this.schliesseBugModal(); };
-        overlay.innerHTML = `
-            <div class="bg-[#051105] border-2 border-red-600 p-6 rounded shadow-[0_0_30px_red] max-w-md w-full max-h-full overflow-y-auto relative">
-                <h2 class="text-2xl text-red-500 font-bold mb-2 font-vt323 tracking-widest">${title}</h2>
-                <div class="text-red-300 text-sm font-mono mb-4 border-b border-red-900 pb-2">${subText}</div>
-                <label class="block text-green-500 text-sm mb-1 uppercase tracking-wider">Beschreibung</label>
-                <textarea id="bug-desc" class="w-full bg-black border border-green-700 text-green-400 p-2 font-mono text-sm h-24 focus:border-green-400 outline-none mb-4" placeholder="Was ist passiert?"></textarea>
-                <div class="flex gap-2">
-                    <button id="btn-bug-send" class="action-button flex-1 border-red-500 text-red-400 py-2 font-bold">REPORT SENDEN</button>
-                    <button id="btn-bug-close" class="action-button px-4 border-green-800 text-green-600">ABBRECHEN</button>
-                </div>
-            </div>
-        `;
-        this.spielFensterZiel().appendChild(overlay);
-        const textArea = document.getElementById('bug-desc');
-        if(textArea) {
-            textArea.focus();
-            const stopPropagation = (e) => e.stopPropagation();
-            textArea.addEventListener('keydown', stopPropagation);
-            textArea.addEventListener('keyup', stopPropagation);
-            textArea.addEventListener('keypress', stopPropagation);
-        }
-        document.getElementById('btn-bug-close').onclick = () => this.schliesseBugModal();
-        document.getElementById('btn-bug-send').onclick = () => {
-            const desc = document.getElementById('bug-desc').value;
-            const errorType = autoErrorMsg || "Manuelle Meldung";
-            this.saveBugReport(errorType, desc);
-            this.schliesseBugModal();
-        };
-    },
-
-    saveBugReport: async function(errorMsg, userDesc) {
-        const playerName = (Game.state && Game.state.playerName) ? Game.state.playerName : "Unbekannt/Login";
-        const report = {
-            timestamp: new Date().toISOString(),
-            playerName: playerName,
-            error: errorMsg,
-            description: userDesc || "Keine Beschreibung",
-            gameState: { view: Game.state ? Game.state.view : 'null', sector: Game.state ? `${Game.state.sector.x},${Game.state.sector.y}` : 'null', caps: Game.state ? Game.state.caps : 0, lvl: Game.state ? Game.state.lvl : 0 },
-            userAgent: navigator.userAgent
-        };
-        this.log("Sende Fehlerbericht an Vault-Tec...", "text-yellow-400 blink-red");
-        let sent = false;
-        if (typeof Network !== 'undefined' && Network.sendBugReport) sent = await Network.sendBugReport(report);
-        if (sent) this.log("✅ Bericht erfolgreich übertragen.", "text-green-400 font-bold");
-        else { this.log("❌ Bug report aktuell nicht möglich.", "text-red-500 font-bold"); console.warn("Bug Report Senden fehlgeschlagen."); }
-    },
-
     showMobileControlsHint: function() {
         if(document.getElementById('controls-overlay')) return;
         const overlay = document.createElement('div');
@@ -513,6 +479,7 @@ const UI = {
         }
 
         if(this.initInput) this.initInput();
+        if(typeof this.initBugReportTriggers === 'function') this.initBugReportTriggers();
         setInterval(() => { if(this.update) this.update(); }, 1000);
     },
 

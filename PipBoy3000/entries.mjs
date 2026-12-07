@@ -32,6 +32,7 @@ export const ORDER = [
   'src/social.js',
   'src/coop-session.js',
   'src/ui/ui_core.js',
+  'src/ui/ui_bug_report.js',
   'src/ui/ui_coop_combat.js',
   'src/ui/ui_coop_sector.js',
   'src/ui/ui_item_symbol.js',
