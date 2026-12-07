@@ -154,172 +154,168 @@ const SCATTER = {
   ],
 };
 
+// Das Gelände wird als EINE zusammenhängende Karte vorgerendert (72 × 48 px
+// = 3456 px Kantenlänge). Dadurch gibt es keine Kachelnähte, kein Raster und
+// keine abgeschnittenen Wasserflecken. Der Aufbau läuft in Scheiben über
+// mehrere Frames, damit der erste Frame nicht hängt.
+const CHUNK_TS = 48;
+const TERRAIN_ROWS_PER_FRAME = 6;
+
 function buildTerrainCache() {
   const g = ui.game;
   if (!g) return;
-  const ts = TILE;
   const size = g.size;
-  ui.chunks = [];
-  if (!ui.macro) ui.macro = createMacroCanvas(size, 6);
-  const count = Math.ceil(size / CHUNK);
-  for (let cy = 0; cy < count; cy++) {
-    for (let cx = 0; cx < count; cx++) {
-      const w = Math.min(CHUNK, size - cx * CHUNK);
-      const h = Math.min(CHUNK, size - cy * CHUNK);
-      if (w <= 0 || h <= 0) continue;
-      const canvas = makeCanvas(w * ts, h * ts);
-      paintTerrainChunk(canvas.getContext('2d'), cx * CHUNK, cy * CHUNK, w, h, ts, g);
-      // Großflächige Farbvariation aus der Makro-Textur übernehmen, damit im
-      // Verbund keine Kachelkanten sichtbar werden.
-      if (ui.macro) {
-        const mc = canvas.getContext('2d');
-        mc.save();
-        mc.globalAlpha = 0.5;
-        mc.globalCompositeOperation = 'overlay';
-        mc.drawImage(ui.macro, (cx * CHUNK * ts) / (size * ts) * ui.macro.width,
-          (cy * CHUNK * ts) / (size * ts) * ui.macro.height,
-          (w * ts) / (size * ts) * ui.macro.width, (h * ts) / (size * ts) * ui.macro.height,
-          0, 0, w * ts, h * ts);
-        mc.restore();
-      }
-      ui.chunks.push({ cx: cx * CHUNK, cy: cy * CHUNK, w, h, canvas });
-    }
+  if (!ui.macro || ui.macro.size !== size) {
+    const macro = createMacroCanvas(size, 6);
+    macro.size = size;
+    ui.macro = macro;
   }
+  const px = size * CHUNK_TS;
+  ui.terrain = { canvas: makeCanvas(px, px), nextRow: 0, size };
+  // Erste Scheiben sofort backen, damit der Startbildschirm des Spiels steht.
+  bakeTerrainChunks(g, 12);
   buildMinimapBase();
 }
 
-function paintTerrainChunk(ctx, ox, oy, w, h, ts, g) {
-  const rnd = seeded(42 + ox * 7 + oy * 13);
-  ctx.setTransform(1, 0, 0, 1, -ox * ts, -oy * ts);
+// Backt bis zu `maxRows` Geländezeilen. Gibt true zurück, wenn fertig.
+function bakeTerrainChunks(g, maxRows = TERRAIN_ROWS_PER_FRAME) {
+  const t = ui.terrain;
+  if (!t) return true;
+  if (t.nextRow >= t.size) return true;
+  const ctx2 = t.canvas.getContext('2d');
+  const rows = Math.min(maxRows, t.size - t.nextRow);
+  for (let i = 0; i < rows; i++) {
+    const y = t.nextRow + i;
+    paintTerrainRow(ctx2, 0, y, t.size, CHUNK_TS, g);
+  }
+  t.nextRow += rows;
+  return t.nextRow >= t.size;
+}
 
-  // 1) Grundfläche
-  for (let y = oy; y < oy + h; y++) {
-    for (let x = ox; x < ox + w; x++) {
-      const tile = g.map.tileAt(x, y);
-      if (tile === 1 || tile === 2 || tile === 3) {
-        // Diese Zeichner malen in (0,0)..(ts,ts) – also erst dorthin schieben.
-        ctx.save();
-        ctx.translate(x * ts, y * ts);
-        if (tile === 1) drawDirtTile(ctx, ts, x * 131 + y * 17);
-        else if (tile === 2) drawWaterTile(ctx, ts, x * 17 + y * 31);
-        else drawRockTile(ctx, ts, x * 53 + y * 29);
-        ctx.restore();
-      } else {
-        const v = Math.abs((x * 37 + y * 91) % 4);
-        ctx.drawImage(ui.groundTiles[v], x * ts, y * ts);
+// Zeichnet eine komplette Geländezeile in Weltkoordinaten (y * CHUNK_TS).
+function paintTerrainRow(ctx2, ox, oy, w, ts, g) {
+  ctx2.save();
+  ctx2.translate(0, oy * ts);
+  // 1) Grundfläche der Zeile
+  for (let x = ox; x < ox + w; x++) {
+    const tile = g.map.tileAt(x, oy);
+    ctx2.save();
+    ctx2.translate(x * ts, 0);
+    if (tile === 1) drawDirtTile(ctx2, ts, x * 131 + oy * 17);
+    else if (tile === 2) drawWaterTile(ctx2, ts, x * 17 + oy * 31);
+    else if (tile === 3) drawRockTile(ctx2, ts, x * 53 + oy * 29);
+    else ctx2.drawImage(ui.groundTiles[Math.abs((x * 37 + oy * 91) % 4)], 0, 0);
+    ctx2.restore();
+  }
+  ctx2.restore();
+
+  // 2) Übergänge und Kanten (in Weltkoordinaten, damit sie über
+  //    Kachelgrenzen hinweg weich laufen)
+  ctx2.save();
+  ctx2.translate(0, oy * ts);
+  for (let x = ox; x < ox + w; x++) {
+    const t = g.map.tileAt(x, oy);
+    if (t === 1) bleedEdge(ctx2, g, x, oy, ts, '#8d7048', 0.75);
+    else if (t === 0) bleedEdge(ctx2, g, x, oy, ts, '#6f8c46', 0.55);
+  }
+  for (let x = ox; x < ox + w; x++) {
+    const t = g.map.tileAt(x, oy);
+    if (t === 3) rockShore(ctx2, g, x, oy, ts);
+    else if (t === 0 || t === 1) grassOverRock(ctx2, g, x, oy, ts);
+  }
+  for (let x = ox; x < ox + w; x++) if (g.map.tileAt(x, oy) === 2) shoreEdges(ctx2, g, x, oy, ts);
+  for (let x = ox; x < ox + w; x++) if (g.map.tileAt(x, oy) === 3) rockEdges(ctx2, g, x, oy, ts);
+  ctx2.restore();
+
+  // 3) Streudetails
+  ctx2.save();
+  ctx2.translate(0, oy * ts);
+  for (let x = ox; x < ox + w; x++) {
+    const tile = g.map.tileAt(x, oy);
+    if (tile === 2 || tile === 3) continue;
+    const table = tile === 1 ? SCATTER.dirt : SCATTER.grass;
+    const r = mulberry(((x * 73856093) ^ (oy * 19349663) ^ 0x9e3779b9) >>> 0);
+    const onBuilding = g.buildings.some(b => x >= b.tx && x < b.tx + b.w && oy >= b.ty && oy < b.ty + b.h);
+    if (onBuilding) continue;
+    const roll = r();
+    let acc = 0;
+    for (const entry of table) {
+      acc += entry.p;
+      if (roll < acc) {
+        const v = Math.floor(r() * 97);
+        ctx2.save();
+        ctx2.translate(x * ts + ts * 0.5, oy * ts + ts * 0.72);
+        const sc = 0.75 + r() * 0.5;
+        ctx2.scale(sc, sc);
+        ctx2.translate(-ts * 0.5, -ts * 0.72);
+        drawScenery(ctx2, entry.kind, v, ts, 0.95);
+        ctx2.restore();
+        break;
       }
     }
   }
+  ctx2.restore();
+}
 
-  // 2) Weiche Übergänge an Erdrändern und Felsflächen
-  for (let y = oy; y < oy + h; y++) {
-    for (let x = ox; x < ox + w; x++) {
-      const t = g.map.tileAt(x, y);
-      if (t === 1) bleedEdge(ctx, g, x, y, ts, '#8d7048', 0.75);
-      else if (t === 0) bleedEdge(ctx, g, x, y, ts, '#6f8c46', 0.55);
+// Farbvariation über die ganze Karte (einmalig, in einem Durchgang).
+function applyTerrainMacro() {
+  const t = ui.terrain;
+  const g = ui.game;
+  if (!t || !ui.macro || !g || t.macroDone) return;
+  const c = t.canvas.getContext('2d');
+  c.save();
+  c.globalAlpha = 0.5;
+  c.globalCompositeOperation = 'overlay';
+  c.drawImage(ui.macro, 0, 0, t.canvas.width, t.canvas.height);
+  c.restore();
+  t.macroDone = true;
+}
+
+
+// Fels läuft mit Geröll ins Gras aus.
+function rockShore(c, g, x, y, ts) {
+  const r = mulberry(((x * 2654435761) ^ (y * 40503)) >>> 0);
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (g.map.tileAt(x + dx, y + dy) === 3 || g.map.tileAt(x + dx, y + dy) === 2) continue;
+    for (let i = 0; i < 5; i++) {
+      const along = r() * ts;
+      const depth = ts * (0.05 + r() * 0.22);
+      let px, py;
+      if (dx === 1) { px = (x + 1) * ts - depth * 0.5; py = y * ts + along; }
+      else if (dx === -1) { px = x * ts + depth * 0.5; py = y * ts + along; }
+      else if (dy === 1) { px = x * ts + along; py = (y + 1) * ts - depth * 0.5; }
+      else { px = x * ts + along; py = y * ts + depth * 0.5; }
+      c.fillStyle = 'rgba(150, 144, 132, .8)';
+      c.beginPath();
+      c.ellipse(px, py, depth * 0.7, depth * 0.5, r() * 3, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = 'rgba(196, 190, 176, .4)';
+      c.beginPath();
+      c.ellipse(px - depth * 0.2, py - depth * 0.2, depth * 0.32, depth * 0.24, 0, 0, Math.PI * 2);
+      c.fill();
     }
   }
+}
 
-  // 2b) Felsränder weich in die Wiese überführen
-  for (let y = oy; y < oy + h; y++) {
-    for (let x = ox; x < ox + w; x++) {
-      const t = g.map.tileAt(x, y);
-      const r = mulberry(((x * 2654435761) ^ (y * 40503)) >>> 0);
-      if (t === 3) {
-        // Fels läuft mit unregelmäßigen Brocken ins Gras aus
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          if (g.map.tileAt(x + dx, y + dy) === 3 || g.map.tileAt(x + dx, y + dy) === 2) continue;
-          ctx.save();
-          for (let i = 0; i < 5; i++) {
-            const along = r() * ts;
-            const depth = ts * (0.05 + r() * 0.22);
-            let px, py;
-            if (dx === 1) { px = (x + 1) * ts - depth * 0.5; py = y * ts + along; }
-            else if (dx === -1) { px = x * ts + depth * 0.5; py = y * ts + along; }
-            else if (dy === 1) { px = x * ts + along; py = (y + 1) * ts - depth * 0.5; }
-            else { px = x * ts + along; py = y * ts + depth * 0.5; }
-            ctx.fillStyle = 'rgba(150, 144, 132, .75)';
-            ctx.beginPath();
-            ctx.ellipse(px, py, depth * 0.7, depth * 0.5, r() * 3, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = 'rgba(196, 190, 176, .35)';
-            ctx.beginPath();
-            ctx.ellipse(px - depth * 0.2, py - depth * 0.2, depth * 0.32, depth * 0.24, 0, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-        }
-      } else if (t === 0) {
-        // Gras wächst über den Felsrand
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          if (g.map.tileAt(x + dx, y + dy) !== 3) continue;
-          ctx.save();
-          const grd = dy === 1
-            ? ctx.createLinearGradient(0, (y + 1) * ts - ts * 0.24, 0, (y + 1) * ts)
-            : dy === -1
-              ? ctx.createLinearGradient(0, y * ts, 0, y * ts + ts * 0.24)
-              : dx === 1
-                ? ctx.createLinearGradient((x + 1) * ts - ts * 0.24, 0, (x + 1) * ts, 0)
-                : ctx.createLinearGradient(x * ts, 0, x * ts + ts * 0.24, 0);
-          grd.addColorStop(0, 'rgba(109, 138, 70, .55)');
-          grd.addColorStop(1, 'rgba(109, 138, 70, 0)');
-          ctx.fillStyle = grd;
-          if (dy === 1) ctx.fillRect(x * ts, (y + 1) * ts - ts * 0.24, ts, ts * 0.24);
-          else if (dy === -1) ctx.fillRect(x * ts, y * ts, ts, ts * 0.24);
-          else if (dx === 1) ctx.fillRect((x + 1) * ts - ts * 0.24, y * ts, ts * 0.24, ts);
-          else ctx.fillRect(x * ts, y * ts, ts * 0.24, ts);
-          ctx.restore();
-        }
-      }
-    }
+// Gras wächst über den Felsrand.
+function grassOverRock(c, g, x, y, ts) {
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (g.map.tileAt(x + dx, y + dy) !== 3) continue;
+    const grad = dy === 1
+      ? c.createLinearGradient(0, (y + 1) * ts - ts * 0.26, 0, (y + 1) * ts)
+      : dy === -1
+        ? c.createLinearGradient(0, y * ts, 0, y * ts + ts * 0.26)
+        : dx === 1
+          ? c.createLinearGradient((x + 1) * ts - ts * 0.26, 0, (x + 1) * ts, 0)
+          : c.createLinearGradient(x * ts, 0, x * ts + ts * 0.26, 0);
+    grad.addColorStop(0, 'rgba(109, 138, 70, .6)');
+    grad.addColorStop(1, 'rgba(109, 138, 70, 0)');
+    c.fillStyle = grad;
+    if (dy === 1) c.fillRect(x * ts, (y + 1) * ts - ts * 0.26, ts, ts * 0.26);
+    else if (dy === -1) c.fillRect(x * ts, y * ts, ts, ts * 0.26);
+    else if (dx === 1) c.fillRect((x + 1) * ts - ts * 0.26, y * ts, ts * 0.26, ts);
+    else c.fillRect(x * ts, y * ts, ts * 0.26, ts);
   }
-
-  // 3) Wasserufer: Gischt und dunkler Saum
-  for (let y = oy; y < oy + h; y++) {
-    for (let x = ox; x < ox + w; x++) {
-      if (g.map.tileAt(x, y) !== 2) continue;
-      shoreEdges(ctx, g, x, y, ts);
-    }
-  }
-
-  // 4) Felskanten: dunkler Fuß und heller Grat
-  for (let y = oy; y < oy + h; y++) {
-    for (let x = ox; x < ox + w; x++) {
-      if (g.map.tileAt(x, y) !== 3) continue;
-      rockEdges(ctx, g, x, y, ts, rnd);
-    }
-  }
-
-  // 5) Streudetails (Gras, Blumen, Büsche, Kiesel, Baumstämme)
-  for (let y = oy; y < oy + h; y++) {
-    for (let x = ox; x < ox + w; x++) {
-      const tile = g.map.tileAt(x, y);
-      if (tile === 2 || tile === 3) continue;
-      const table = tile === 1 ? SCATTER.dirt : SCATTER.grass;
-      const r = mulberry(((x * 73856093) ^ (y * 19349663) ^ 0x9e3779b9) >>> 0);
-      // Kein Detail direkt auf Gebäuden – die Baufläche bleibt glatt.
-      const onBuilding = g.buildings.some(b => x >= b.tx && x < b.tx + b.w && y >= b.ty && y < b.ty + b.h);
-      if (onBuilding) continue;
-      const roll = r();
-      let acc = 0;
-      for (const entry of table) {
-        acc += entry.p;
-        if (roll < acc) {
-          const v = Math.floor(r() * 97);
-          ctx.save();
-          ctx.translate(x * ts, y * ts);
-          const s = 0.75 + r() * 0.5;
-          ctx.translate(ts * 0.5, ts * 0.72);
-          ctx.scale(s, s);
-          ctx.translate(-ts * 0.5, -ts * 0.72);
-          drawScenery(ctx, entry.kind, v, ts, 0.95);
-          ctx.restore();
-          break;
-        }
-      }
-    }
-  }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 // Farbe eines Terrains in die Nachbarkachel auslaufen lassen.
@@ -334,16 +330,16 @@ function bleedEdge(c, g, x, y, ts, color, alpha) {
     c.save();
     c.globalAlpha = alpha;
     c.fillStyle = color;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 11; i++) {
       const along = rnd() * ts;
-      const depth = ts * (0.06 + rnd() * 0.16);
+      const depth = ts * (0.05 + rnd() * rnd() * 0.5);
       let px, py;
-      if (dx === 1) { px = (x + 1) * ts - depth * 0.3; py = y * ts + along; }
-      else if (dx === -1) { px = x * ts + depth * 0.3; py = y * ts + along; }
-      else if (dy === 1) { px = x * ts + along; py = (y + 1) * ts - depth * 0.3; }
-      else { px = x * ts + along; py = y * ts + depth * 0.3; }
+      if (dx === 1) { px = (x + 1) * ts - depth * 0.35; py = y * ts + along; }
+      else if (dx === -1) { px = x * ts + depth * 0.35; py = y * ts + along; }
+      else if (dy === 1) { px = x * ts + along; py = (y + 1) * ts - depth * 0.35; }
+      else { px = x * ts + along; py = y * ts + depth * 0.35; }
       c.beginPath();
-      c.ellipse(px, py, depth, depth * (0.6 + rnd() * 0.5), rnd() * 3, 0, Math.PI * 2);
+      c.ellipse(px, py, depth, depth * (0.45 + rnd() * 0.6), rnd() * 3, 0, Math.PI * 2);
       c.fill();
     }
     c.restore();
@@ -433,25 +429,49 @@ function render(now) {
   const viewX1 = camera.x + w / (2 * TILE * z) + 2;
   const viewY1 = camera.y + h / (2 * TILE * z) + 2;
 
-  for (const chunk of ui.chunks || []) {
-    const cx0 = chunk.cx, cy0 = chunk.cy;
-    if (cx0 > viewX1 || cy0 > viewY1 || cx0 + chunk.w < viewX0 || cy0 + chunk.h < viewY0) continue;
-    // 1 Einheit Überlappung: verhindert schwarze Haarlinien zwischen den
-    // vorgerenderten Geländekacheln bei nicht-ganzzahligem Zoom.
-    const bleed = 0.75;
-    ctx.drawImage(chunk.canvas, cx0 * ts - bleed, cy0 * ts - bleed,
-      chunk.w * ts + bleed * 2, chunk.h * ts + bleed * 2);
+
+  // Gelände: eine zusammenhängende, vorgerenderte Karte. Fehlende Zeilen
+  // werden budgetiert nachgebacken.
+  if (ui.terrain) {
+    if (ui.terrain.nextRow < g.size) {
+      const done = bakeTerrainChunks(g);
+      if (done) applyTerrainMacro();
+    }
+    // Nur den sichtbaren Ausschnitt übertragen: das ist um ein Vielfaches
+    // schneller, als die komplette 3456-px-Textur jeden Frame zu skalieren.
+    const k = TILE / CHUNK_TS;
+    const sx = Math.max(0, Math.floor(viewX0 * TILE));
+    const sy = Math.max(0, Math.floor(viewY0 * TILE));
+    const sw = Math.min(g.size * TILE - sx, Math.ceil((viewX1 - viewX0) * TILE) + 4);
+    const sh = Math.min(g.size * TILE - sy, Math.ceil((viewY1 - viewY0) * TILE) + 4);
+    if (sw > 0 && sh > 0) {
+      // Beim Verkleinern mit glätten (weich), beim Vergrößern leicht schärfen,
+      // damit das Gelände nicht matschig wirkt.
+      ctx.imageSmoothingEnabled = true;
+      if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = k > 1 ? 'high' : 'medium';
+      ctx.drawImage(ui.terrain.canvas, sx * k, sy * k, sw * k, sh * k, sx, sy, sw, sh);
+    }
+    if (ui.terrain.nextRow < g.size) {
+      // Noch nicht gebackene Fläche mit Grundfarbe füllen, damit nichts
+      // schwarz aufblitzt.
+      const h = ui.terrain.nextRow * TILE;
+      ctx.fillStyle = '#5f7d3c';
+      ctx.fillRect(0, h, g.size * TILE, (g.size - ui.terrain.nextRow) * TILE);
+    }
   }
+
+  // Wolkenschatten: langsam ziehende, sehr weiche Flecken. Sie geben der
+  // Karte Tiefe und Bewegung, ohne die Lesbarkeit zu stören.
+  drawCloudShadows(now, viewX0, viewY0, viewX1, viewY1, ts);
 
   // Rohstoffvorkommen (nur sichtbare zeichnen)
   for (const node of g.map.resources) {
     if (node.amount <= 0) continue;
-    if (node.x < viewX0 || node.x > viewX1 || node.y < viewY0 || node.y > viewY1) continue;
+    if (node.x < viewX0 - 1 || node.x > viewX1 + 1 || node.y < viewY0 - 1 || node.y > viewY1 + 1) continue;
     const sx = node.x * ts, sy = node.y * ts;
     const half = ts * 0.5;
     ctx.save();
-    ctx.translate(sx, sy - ts * 0.32);
-    ctx.scale(1, 1);
+    ctx.translate(sx, sy - ts * 0.3);
     // Baum-/Buschgröße skaliert mit dem Vorrat
     const ratio = Math.max(0.6, node.amount / node.max);
     const grow = node.kind === 'tree' ? 1.24 : 1.1;
@@ -472,16 +492,11 @@ function render(now) {
     drawables.push({ kind: 'unit', y: u.y, obj: u });
   }
   drawables.sort((a, b) => a.y - b.y);
-
   for (const item of drawables) {
     if (item.kind === 'building') drawBuildingIcon(item.obj);
     else drawUnitIcon(item.obj, item.y);
   }
   drawOrders(g, ts);
-
-  // Wolkenschatten: langsam ziehende, sehr weiche Flecken. Sie geben der
-  // Karte Tiefe und Bewegung, ohne die Lesbarkeit zu stören.
-  drawCloudShadows(now, viewX0, viewY0, viewX1, viewY1, ts);
 
   // Projektile
   for (const p of g.projectiles) {
@@ -2248,7 +2263,7 @@ function startNewGame(difficulty = 'normal', restore = null) {
       }
     }
   };
-  ui.groundTiles = createGroundTiles(TILE);
+  ui.groundTiles = createGroundTiles(CHUNK_TS);
   buildTerrainCache();
   ui.selection = [];
   ui.selectedBuilding = null;

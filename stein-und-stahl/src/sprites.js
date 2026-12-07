@@ -699,21 +699,29 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1) {
   ctx.save();
   ctx.scale(flip, 1); // Blickrichtung spiegelt die Figur
 
-  // Beine
-  const legSwing = moving ? stride * 4.2 : 0;
-  ctx.strokeStyle = isVillager ? '#6b5238' : '#4b5560';
-  ctx.lineWidth = 4.4;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-2.6, -13);
-  ctx.lineTo(-2.6 - legSwing, -1);
-  ctx.moveTo(2.6, -13);
-  ctx.lineTo(2.6 + legSwing, -1);
-  ctx.stroke();
-  // Stiefel
-  ctx.fillStyle = '#3d2e20';
-  ellipse(ctx, -2.6 - legSwing, -0.8, 3.4, 1.8);
-  ellipse(ctx, 2.6 + legSwing, -0.8, 3.4, 1.8);
+  // Beine: zwei konische Hosenbeine, im Stand leicht gespreizt
+  const legSwing = moving ? stride * 3.4 : 0;
+  const pants = isVillager ? '#6b5238' : '#48525d';
+  for (const side of [-1, 1]) {
+    const hipX = side * 2.4;
+    const footX = side * 2.9 + (side > 0 ? legSwing : -legSwing);
+    ctx.strokeStyle = pants;
+    ctx.lineWidth = 3.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(hipX, -12);
+    ctx.quadraticCurveTo(hipX + side * 0.6, -6, footX, -2.4);
+    ctx.stroke();
+    // Stiefel
+    ctx.fillStyle = '#33271a';
+    ctx.beginPath();
+    ctx.ellipse(footX + side * 0.5, -1.2, 3, 1.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 240, 210, .16)';
+    ctx.beginPath();
+    ctx.ellipse(footX + side * 0.5, -1.9, 2.2, 0.9, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Körper (Tunika / Rüstung)
   const torso = ctx.createLinearGradient(-6, -bodyH, 6, -bodyH + 14);
@@ -727,8 +735,21 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1) {
     torso.addColorStop(1, teamDark);
   }
   ctx.fillStyle = torso;
-  roundRect(ctx, -6, -bodyH, 12, 15, 3.4);
+  ctx.beginPath();
+  ctx.moveTo(-4.6, -bodyH - 0.6);
+  ctx.quadraticCurveTo(0, -bodyH - 2, 4.6, -bodyH - 0.6);
+  ctx.quadraticCurveTo(6.6, -bodyH + 5, 6.4, -bodyH + 12.4);
+  ctx.quadraticCurveTo(0, -bodyH + 14.6, -6.4, -bodyH + 12.4);
+  ctx.quadraticCurveTo(-6.6, -bodyH + 5, -4.6, -bodyH - 0.6);
+  ctx.closePath();
   ctx.fill();
+  // Saumkante
+  ctx.strokeStyle = 'rgba(0, 0, 0, .18)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-6.2, -bodyH + 12.6);
+  ctx.quadraticCurveTo(0, -bodyH + 14.8, 6.2, -bodyH + 12.6);
+  ctx.stroke();
   // Gürtel
   ctx.fillStyle = isVillager ? '#5d452c' : '#2f3942';
   ctx.fillRect(-6, -bodyH + 11, 12, 3);
@@ -743,6 +764,18 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1) {
   ctx.lineTo(3.4, -bodyH + 11);
   ctx.closePath();
   ctx.fill();
+  // Stofffalten
+  ctx.strokeStyle = 'rgba(0, 0, 0, .12)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(-3.4, -bodyH + 2);
+  ctx.lineTo(-3.8, -bodyH + 10);
+  ctx.moveTo(-0.6, -bodyH + 2.4);
+  ctx.lineTo(-0.9, -bodyH + 10);
+  ctx.stroke();
+  // Saum
+  ctx.fillStyle = 'rgba(0, 0, 0, .14)';
+  ctx.fillRect(-6, -bodyH + 13.4, 12, 1.6);
 
   // Arme
   const armSwing = moving ? stride * 3 : working ? Math.sin(time * 8) * 3 : swing * 3.5;
@@ -760,20 +793,58 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1) {
   ctx.lineTo(8 + armSwing * 0.4, -bodyH + 9 - armSwing * 0.2);
   ctx.stroke();
 
-  // Kopf
-  ellipse(ctx, 0, -bodyH - 5.5, 4.6, 5);
-  ctx.fillStyle = skin;
+  // Schultern (geben der Figur eine Silhouette statt eines Zylinders)
+  ctx.fillStyle = isVillager ? '#a37d52' : team;
   ctx.beginPath();
-  ctx.ellipse(0, -bodyH - 5.5, 4.6, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -bodyH + 2, 7.2, 3.4, 0, Math.PI, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = skinDark;
+  ctx.fillStyle = 'rgba(0, 0, 0, .2)';
   ctx.beginPath();
-  ctx.ellipse(1.8, -bodyH - 5, 2.6, 4.6, 0, 0, Math.PI * 2);
+  ctx.ellipse(3.2, -bodyH + 1.4, 3.4, 3, 0, Math.PI, Math.PI * 2);
   ctx.fill();
-  // Haar
-  ctx.fillStyle = isVillager ? '#5c3f26' : '#8b7a52';
+
+  // Kopf: Kinn, Wangenlicht, Nase, Augen
+  const headY = -bodyH - 5.5;
+  const headGrad = ctx.createLinearGradient(-4, headY - 5, 4, headY + 5);
+  headGrad.addColorStop(0, shade(skin, 0.18));
+  headGrad.addColorStop(0.55, skin);
+  headGrad.addColorStop(1, skinDark);
+  ctx.fillStyle = headGrad;
   ctx.beginPath();
-  ctx.arc(0, -bodyH - 7, 4.7, Math.PI * 0.95, Math.PI * 2.05);
+  ctx.ellipse(0, headY, 4.7, 5.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Kinn-/Halslinie
+  ctx.fillStyle = 'rgba(90, 60, 40, .28)';
+  ctx.beginPath();
+  ctx.ellipse(0, headY + 4.4, 3, 1.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Nase
+  ctx.fillStyle = shade(skinDark, -0.1);
+  ctx.beginPath();
+  ctx.moveTo(4.2, headY - 0.6);
+  ctx.lineTo(5.6, headY + 0.9);
+  ctx.lineTo(3.9, headY + 1.4);
+  ctx.closePath();
+  ctx.fill();
+  // Augen
+  ctx.fillStyle = '#2f2218';
+  ctx.beginPath();
+  ctx.ellipse(2.2, headY - 0.8, 0.85, 1.05, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(-1.4, headY - 0.8, 0.75, 0.95, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, .6)';
+  ctx.beginPath();
+  ctx.arc(2.4, headY - 1.1, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  // Haar (nur seitlich und oben, Gesicht bleibt frei)
+  ctx.fillStyle = isVillager ? '#5c3f26' : '#7a6b4a';
+  ctx.beginPath();
+  ctx.ellipse(0, headY - 3.1, 4.7, 2.6, 0, Math.PI * 0.98, Math.PI * 2.02);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(-3.6, headY - 0.6, 1.5, 2.6, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Kopfbedeckung
@@ -792,22 +863,45 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1) {
     ctx.strokeStyle = '#8a6b42';
     ctx.lineWidth = 1.4;
   } else {
-    // Helm mit Nasenschutz und Team-Wulst
-    const helm = ctx.createLinearGradient(-5, -bodyH - 12, 5, -bodyH - 5);
-    helm.addColorStop(0, '#d3d9df');
-    helm.addColorStop(0.5, '#9aa3ad');
-    helm.addColorStop(1, '#666d76');
+    // Helm: Kuppel, Krempe über der Stirn, Wangenklappen
+    const helm = ctx.createLinearGradient(-5, -bodyH - 13, 5, -bodyH - 6);
+    helm.addColorStop(0, '#e4e9ee');
+    helm.addColorStop(0.45, '#a9b2bb');
+    helm.addColorStop(1, '#5f666e');
     ctx.fillStyle = helm;
     ctx.beginPath();
-    ctx.arc(0, -bodyH - 6.4, 5.2, Math.PI * 1.02, Math.PI * 1.98);
-    ctx.lineTo(4.6, -bodyH - 4.6);
-    ctx.lineTo(-4.6, -bodyH - 4.6);
+    ctx.moveTo(-5.4, -bodyH - 6.2);
+    ctx.quadraticCurveTo(-5, -bodyH - 13.4, 0, -bodyH - 13.4);
+    ctx.quadraticCurveTo(5, -bodyH - 13.4, 5.4, -bodyH - 6.2);
     ctx.closePath();
     ctx.fill();
+    // Krempe
+    ctx.fillStyle = '#7c848d';
+    ctx.beginPath();
+    ctx.ellipse(0, -bodyH - 6.2, 5.8, 1.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Teamwulst als schmaler Streifen auf der Kuppel
     ctx.fillStyle = team;
-    ctx.fillRect(-5, -bodyH - 7.4, 10, 2);
-    ctx.fillStyle = '#5a6068';
-    ctx.fillRect(-0.9, -bodyH - 5.4, 1.8, 3.4);
+    ctx.beginPath();
+    ctx.moveTo(-4.4, -bodyH - 9.4);
+    ctx.quadraticCurveTo(0, -bodyH - 10.6, 4.4, -bodyH - 9.4);
+    ctx.quadraticCurveTo(0, -bodyH - 8.4, -4.4, -bodyH - 9.4);
+    ctx.closePath();
+    ctx.fill();
+    // Wangenklappen
+    ctx.fillStyle = '#6d757e';
+    ctx.beginPath();
+    ctx.moveTo(-5.2, -bodyH - 6);
+    ctx.lineTo(-4.6, -bodyH - 1.4);
+    ctx.lineTo(-2.2, -bodyH - 2.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(5.2, -bodyH - 6);
+    ctx.lineTo(4.6, -bodyH - 1.4);
+    ctx.lineTo(2.4, -bodyH - 2.6);
+    ctx.closePath();
+    ctx.fill();
   }
 
   // Augen
@@ -848,18 +942,26 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1) {
       ctx.fillRect(9.6 + swing * 3, -bodyH - 2.4 - swing * 4, 3.4, 1);
     }
   } else if (type === 'spearman') {
-    // Speer
+    // Speer: schlanker Schaft mit kleiner, scharfer Spitze
+    const tipX = 21 + swing * 6, tipY = -bodyH - 3 - swing * 3;
     ctx.strokeStyle = '#8a6138';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(4, -bodyH + 10);
-    ctx.lineTo(20 + swing * 7, -bodyH - 4 - swing * 3);
+    ctx.moveTo(3.4, -bodyH + 11);
+    ctx.lineTo(tipX, tipY);
     ctx.stroke();
-    ctx.fillStyle = '#e2e8ee';
+    ctx.fillStyle = '#dfe6ec';
     ctx.beginPath();
-    ctx.moveTo(20 + swing * 7, -bodyH - 4 - swing * 3);
-    ctx.lineTo(27 + swing * 7, -bodyH - 5.5 - swing * 3);
-    ctx.lineTo(21 + swing * 7, -bodyH - 1 - swing * 3);
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX + 5.4, tipY - 1.4);
+    ctx.lineTo(tipX + 0.6, tipY + 2.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, .55)';
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX + 4.4, tipY - 1);
+    ctx.lineTo(tipX + 1.2, tipY + 0.6);
     ctx.closePath();
     ctx.fill();
     // Schild
