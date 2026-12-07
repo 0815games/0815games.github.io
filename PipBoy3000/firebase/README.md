@@ -80,7 +80,7 @@ Regeln anzeigen. Beachte vor dem Test die Identitäts- und Rollback-Hinweise
 in `freunde-beta-rollout.md`. Gemeinsames Erkunden und Kämpfen sind noch nicht
 Teil der Freunde-Beta.
 
-## Koop-Echtzeit-Kanäle & Auto-Deploy (`v14.0.77`)
+## Koop-Echtzeit-Kanäle & Auto-Deploy
 
 `database.rules.json` ergänzt unter `coopDirect/teams/$teamId` dedizierte
 Echtzeit-Knoten:
