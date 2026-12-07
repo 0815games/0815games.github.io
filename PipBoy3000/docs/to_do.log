@@ -3,6 +3,12 @@
 
 ## Erledigt
 
+- [x] MINISPIEL-AUSBAU & WELT-INTEGRATION (`v14.0.71`): Zwei neue Minispiele
+      (`wiring` Schaltkreis-Überbrückung & `safecracker` Tresor-Knacker),
+      Gebäude-Zugangssicherung `DoorSecurity` vor Supermarkt/Bunker/Funkturm/
+      Raider-Lager inkl. Not-Zugang und Daueröffnung, automatischer
+      Haarklammer-Ersatz beim Schlossknacken, Stadt-Minispiele (Saloon-Würfel,
+      Schleusen-Ventil, Relais-Verkabelung) sowie Ödland-Event-Direktaktionen.
 - [x] WELLE 6 (`v14.0.70`): Lategame-Kronkorken-/Munitions-Balancing
       (`data_items`, `data_recipes`, `data_monsters`, `checkShopRestock`,
       `docs/BALANCING.md`), optionaler *„Harter Ödland-Modus“* (+25 % XP,

@@ -415,17 +415,19 @@ Object.assign(UI, {
                     const scrapped = chronSummary ? chronSummary.scrapped : Number((p.statsLog && p.statsLog.scrapped) || 0);
                     const bossesKilled = chronSummary ? chronSummary.bossesKilled : Number((p.statsLog && p.statsLog.bossesKilled) || 0);
                     const dungeonsCleared = chronSummary ? chronSummary.dungeonsCleared : Number((p.statsLog && p.statsLog.dungeonsCleared) || 0);
+                    const doorsUnlocked = Number((p.statsLog && p.statsLog.doorsUnlocked) || 0);
                     const chronicleList = chronSummary ? chronSummary.chronicle : [];
                     blocks.push(`<div id="char-survival-stats" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs space-y-2">
                         <div class="flex justify-between items-center gap-2">
                             <span class="text-green-400 font-bold tracking-widest uppercase">📊 ÖDLAND-CHRONIK &amp; STATISTIK</span>
                             <button type="button" onclick="UI.showHighscoreBoard()" class="px-2 py-0.5 border border-yellow-600/80 text-yellow-300 hover:bg-yellow-950/40 text-[10px] font-mono">🏆 VAULT LEGENDS</button>
                         </div>
-                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] font-mono">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
                             <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">SEKTOREN:</span><span class="text-[#39ff14] font-bold">${exploredCount}/100</span></div>
                             <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">GEGNER:</span><span class="text-[#39ff14] font-bold">${kills}</span></div>
                             <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">BOSSE:</span><span class="text-red-400 font-bold">${bossesKilled}</span></div>
                             <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">DUNGEONS:</span><span class="text-amber-300 font-bold">${dungeonsCleared}</span></div>
+                            <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">TÜREN:</span><span class="text-yellow-300 font-bold">${doorsUnlocked}</span></div>
                             <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">KRITS:</span><span class="text-yellow-300 font-bold">${vatsCrits}</span></div>
                             <div class="flex justify-between border-b border-green-900/50 pb-0.5"><span class="text-green-600">ZERLEGT:</span><span class="text-cyan-300 font-bold">${scrapped}</span></div>
                         </div>

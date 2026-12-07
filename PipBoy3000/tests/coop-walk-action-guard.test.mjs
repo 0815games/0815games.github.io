@@ -29,7 +29,8 @@ test('Markierte Spiel-, Kampf- und Minispielaktionen verweigern direkte Aufrufe'
   for(const name of gameMethods){assert.equal(typeof game[name],'function',name);assert.equal(game[name](),undefined,name);}
   for(const name of combatMethods){assert.equal(typeof w.Combat[name],'function',name);assert.equal(w.Combat[name](),undefined,name);}
   for(const [name,methods] of Object.entries({hacking:['init','checkWord','end'],lockpicking:['init','rotateLock','releaseLock','end'],
-   dice:['init','roll','finish'],defusal:['init','setupRound','update','cutWire','end'],memory:['init','playSequence','input','end']}))
+   dice:['init','roll','finish'],defusal:['init','setupRound','update','cutWire','end'],memory:['init','playSequence','input','end'],
+   wiring:['init','rotate','moveCursor','end'],safecracker:['init','selectDial','stepDigit','setDigit','submit','end']}))
    for(const method of methods)assert.equal(w.MiniGames[name][method](false),undefined,`${name}.${method}`);
   assert.equal(w.UI.startMinigame('dice'),false);w.UI.stopMinigame();
   for(const method of ['vielleichtStarten','start','pausieren','beenden','zeigen','pruefen','weiter'])assert.equal(w.Tutorial[method](),false,method);

@@ -1277,6 +1277,25 @@ window.WastelandEvents = {
                     }
                 },
                 {
+                    label: '🔢 Zahlenschloss direkt knacken (Minispiel)',
+                    run: (s) => {
+                        if (typeof UI !== 'undefined' && typeof UI.startMinigame === 'function') {
+                            UI.startMinigame('safecracker', () => {
+                                s.caps = (s.caps || 0) + 65;
+                                Game.safeGiveItem('stimpack', 1);
+                                Game.safeGiveItem('lockpick', 1);
+                                Game.gainExp(40);
+                                if (UI.log) UI.log('🔓 Vault-Tresor geknackt: +65 KK, +1× Stimpack & +1× Haarklammer!', 'text-[#39ff14] font-bold');
+                                if (typeof Game.saveGame === 'function') Game.saveGame();
+                            }, () => {
+                                if (UI.log) UI.log('🔒 Das Zahlenschloss hat blockiert!', 'text-yellow-400');
+                            }, Math.max(1, Math.floor((s.lvl || 1) / 4) + 1));
+                            return { handled: true };
+                        }
+                        return { title: 'KEIN WERKZEUG', text: 'Die Walzen klemmen ohne Interface.', tone: 'neutral' };
+                    }
+                },
+                {
                     label: 'Weiterziehen',
                     run: () => ({ title: 'WEITERGEZOGEN', text: 'Du sparst deine Kräfte und gehst weiter.', tone: 'neutral' })
                 }
@@ -1301,6 +1320,26 @@ window.WastelandEvents = {
                         }
                         s.hp = Math.max(1, (s.hp || 20) - 10);
                         return { title: 'KURZSCHLUSS!', text: 'Ein Lichtbogen trifft deine Handschuhe (-10 TP). Immerhin hast du etwas Schrott.', tone: 'warn' };
+                    }
+                },
+                {
+                    label: '⚡ Platine im Schaltplan überbrücken (Minispiel)',
+                    run: (s) => {
+                        if (typeof UI !== 'undefined' && typeof UI.startMinigame === 'function') {
+                            UI.startMinigame('wiring', () => {
+                                Game.safeGiveItem('circuit', 2);
+                                Game.safeGiveItem('ammo_cell', 12);
+                                s.caps = (s.caps || 0) + 40;
+                                Game.gainExp(45);
+                                if (UI.log) UI.log('⚡ Roboter-Platine überbrückt: +2× Schaltkreis, +12× Energiezellen & +40 KK!', 'text-[#39ff14] font-bold');
+                                if (typeof Game.saveGame === 'function') Game.saveGame();
+                            }, () => {
+                                s.hp = Math.max(1, (s.hp || 20) - 8);
+                                if (UI.log) UI.log('⚡ Kurzschluss am Roboter (-8 TP)!', 'text-red-400');
+                            }, Math.max(1, Math.floor((s.lvl || 1) / 4) + 1));
+                            return { handled: true };
+                        }
+                        return { title: 'KEIN ZUGRIFF', text: 'Die Platine bleibt verschlossen.', tone: 'neutral' };
                     }
                 },
                 {
@@ -1420,6 +1459,25 @@ window.WastelandEvents = {
                         }
                         s.hp = Math.max(1, (s.hp || 20) - 12);
                         return { title: 'KLICK – BUMM!', text: 'Der Draht schnellt zurück! Eine Splitterladung verletzt dich (-12 TP).', tone: 'warn' };
+                    }
+                },
+                {
+                    label: '✂️ Draht per Timing-Test durchtrennen (Minispiel)',
+                    run: (s) => {
+                        if (typeof UI !== 'undefined' && typeof UI.startMinigame === 'function') {
+                            UI.startMinigame('defusal', () => {
+                                Game.safeGiveItem('ammo_308', 12);
+                                Game.safeGiveItem('frag_grenade', 1);
+                                Game.gainExp(45);
+                                if (UI.log) UI.log('✂️ Falle sauber entschärft! +12× .308-Munition & +1× Splittergranate!', 'text-[#39ff14] font-bold');
+                                if (typeof Game.saveGame === 'function') Game.saveGame();
+                            }, () => {
+                                s.hp = Math.max(1, (s.hp || 20) - 15);
+                                if (UI.log) UI.log('💥 Falle detoniert (-15 TP)!', 'text-red-500 font-bold');
+                            });
+                            return { handled: true };
+                        }
+                        return { title: 'FEHLGESCHLAGEN', text: 'Keine Zange zur Hand.', tone: 'neutral' };
                     }
                 },
                 {

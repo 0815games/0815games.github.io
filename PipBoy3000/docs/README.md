@@ -1,4 +1,4 @@
-# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.70)
+# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.71)
 **Herausgeber:** Vault-Tec Publikationen (Post-War Edition) · **Status:** Genehmigt für Vault-101-Bewohner
 
 Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 2.0, Waffen-Modding, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
@@ -56,9 +56,9 @@ An der Werkbank in **Rusty Springs**, **Oase Neu-Arroyo** und **Stahl-Zitadelle*
 
 ## 🏙️ 6. Die 3 Ödland-Städte, Stadtruf, Geisterstadt (`G`) & Begleiter
 Die Positionen aller Orte werden pro Welt neu gewürfelt (über Quest-Kompass und `ORTE` auffindbar):
-- **Rusty Springs (`C`):** Moiras Handelsposten, Doc's Klinik, Werkbank (inkl. Modden & Veredeln), **Karawanen-Fundbörse** (Materialkiste 1×/Stufe), **Stadtplatz**, **Schwarzes Brett** und **Begleiter-Treff** *(Hinweis: Das Würfelspiel erscheint direkt nach dem Sieg über legendäre Monster).*
-- **Oase Neu-Arroyo (`O`):** Strahlungsfreie Hydroponik-Zuflucht mit **Botanik-Basar**, **Oasen-Heilquelle** (+35 TP & −35 RAD), **Hydroponik-Ernte**, Kräuter-Klinik, Werkbank, Stadtplatz, Schwarzem Brett & Begleiter-Treff.
-- **Stahl-Zitadelle (`Z`):** Schwer befestigte Bastion mit Waffenkammer, **Stählernem Ring** (Best-of-3-Kampfarena), **Taktik-Simulator**, Zitadellen-Medbay, **Panzer-Werkbank**, Stadtplatz, Schwarzem Brett & **Apex-Weltboss-Koordinaten** (ab Lvl 8).
+- **Rusty Springs (`C`):** Moiras Handelsposten, Doc's Klinik, Werkbank (inkl. Modden & Veredeln), **Karawanen-Fundbörse** (Materialkiste 1×/Stufe), **Saloon-Würfeltisch** (`20 KK` Einsatz um Kronkorken & Nuka Cola), **Stadtplatz**, **Schwarzes Brett** und **Begleiter-Treff** *(sowie das Würfelspiel nach Siegen über legendäre Monster)*.
+- **Oase Neu-Arroyo (`O`):** Strahlungsfreie Hydroponik-Zuflucht mit **Botanik-Basar**, **Oasen-Heilquelle** (+35 TP & −35 RAD), **Hydroponik-Ernte**, **Schleusen-Ventil** (Druck-Timing-Minispiel für RadAway & Ruf), Kräuter-Klinik, Werkbank, Stadtplatz, Schwarzem Brett & Begleiter-Treff.
+- **Stahl-Zitadelle (`Z`):** Schwer befestigte Bastion mit Waffenkammer, **Stählernem Ring** (Best-of-3-Kampfarena), **Taktik-Simulator**, **Relais-Verkabelung** (Schaltkreis-Minispiel für KK, Schaltkreise & Ruf), Zitadellen-Medbay, **Panzer-Werkbank**, Stadtplatz, Schwarzem Brett & **Apex-Weltboss-Koordinaten** (ab Lvl 8).
 - **Stadtruf & Karawanen-Tor:** Aufträge, Spenden und Kopfgelder steigern deinen Ruf je Stadt (`FREMDER` → `BEKANNTER` → `VERBÜNDETER` → `EHRENBÜRGER`) mit Preisnachlässen, kostenloser Karawanen-Schnellreise und einer einmaligen **Ehrenbürger-Unikat-Truhe**.
 - **Geisterstadt (`G`, Lvl 6–10):** Verstrahlte Sperrzone mit Mutanten-Patrouillen, hackbarem Relais-Terminal, Versorgungsdepot, Bosskampf gegen **„Der Leuchtende Aufseher“** und eigener 5-teiliger Questkette.
 - **Ödland-Begleiter, Kampfhaltungen & Meisterquests:** Rekrutiere **Rex** (Fährtenleser & Kampfhund), **ED-E** (Sensor-Drohne) und **Boone** (Scharfschütze) für extra Inventar-Slots, RAD-Wolken-Warnungen, Kampf-Folgeangriffe, Loyalitäts-Perks und eigene **Meisterquests** (Beute-Instinkt, Energie-Feld, Veteran-Auge). Über den Begleiter-Treff und direkt im Kampf schaltest du zwischen **`⚔️ OFFENSIV`**, **`🛡️ DEFENSIV`** und **`🎯 SPÄHER`** um.
@@ -70,7 +70,7 @@ Die Positionen aller Orte werden pro Welt neu gewürfelt (über Quest-Kompass un
 ## 🏚️ 7. Dungeons (S/H/A/R/K) & Ebene-3-Endbosse
 Im Ödland warten **5 Dungeon-Typen** mit je **3 Ebenen**:
 - `S` **Supermarkt** (Regalgänge) · `H` **Verstrahlte Höhle** · `A` **Militärbunker** · `R` **Raider-Lager** · `K` **Funkturm-Labyrinth**
-- **Minispiele an Truhen:** Schlösser knacken (`lockpicking`), Bomben entschärfen (`defusal`), Terminals hacken (`hacking`, skaliert mit **INT**) und Sicherheits-Memory (`memory`).
+- **Gebäude-Zugangssicherung (`DoorSecurity`) & 7 Minispiele:** Vor dem ersten Betreten sichern verriegelte Rolltore (`S` → `lockpicking`, mit **Haarklammern** als automatischem Ersatz-Dietrich), Terminal-Schleusen (`A` → `hacking`), Hochspannungstüren (`K` → **Schaltkreis-Überbrückung** `wiring`) und Stolperdraht-Tore (`R` → `defusal`) den Eingang (inkl. Not-Zugang gegen Feststecken). Einmal geknackte Türen bleiben im Sektor dauerhaft offen. An Truhen, Tresoren und Ruinen warten zusätzlich **Tresor-Knacker (`safecracker`)** und **Sicherheits-Memory (`memory`)**.
 - **Benannte Endbosse & Gefahrenstufe II/III (bis Ebene 5):** Vor dem Öffnen der End-Tresor-Truhe (`X`) stellt sich dir der jeweilige Endboss (z. B. *Plünderer-Boss „Klingenzahn“*, *Königin der Tiefe*, *Bunker-Wachbot MK-IX*, *Kriegsherr „Eisenfaust“* oder *Alpha-Todeskralle des Turms*). Ein Sieg schaltet die Truhe frei und droppt garantiert einen **Waffen-Mod** und ein **Legendäres Modul**. Nach Abschluss der Endgame-Quest stehen bei **Militärbunker (`A`)** und **Funkturm (`K`)** zusätzlich **Gefahrenstufe II (Ebene 4, +35 %)** und **Stufe III (Ebene 5, +70 %)** mit späten Mod-Drops (*Schalldämpfer*, *Kryo-Spule*, *Keramikplatte*, *Exo-Tragegestell*) bereit.
 
 ---

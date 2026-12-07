@@ -10,7 +10,7 @@ Object.assign(UI, {
             text = "Finde das korrekte Passwort.<br>Match = Anzahl korrekter Buchstaben an der richtigen Position.<br><span class='text-yellow-400'>Bei 0 Versuchen sperrt sich das Terminal.</span>";
         } else if (type === 'lockpicking') {
             title = "SCHLOSS KNACKEN";
-            text = "Bewege Maus/Touch oder drücke A / D (Pfeile), um den Dietrich zu platzieren.<br>Drücke LEERTASTE oder 'DREHEN', um das Schloss zu testen.<br><span class='text-yellow-400'>Dietrich bricht ab, wenn die Haltbarkeit auf 0% fällt!</span>";
+            text = "Bewege Maus/Touch oder drücke A / D (Pfeile), um den Dietrich zu platzieren.<br>Drücke LEERTASTE oder 'DREHEN', um das Schloss zu testen.<br><span class='text-yellow-400'>Haarklammern im Rucksack dienen bei Bruch automatisch als Ersatz!</span>";
         } else if (type === 'dice') {
             title = "LEGENDÄRE BEUTE-CHANCE";
             text = "Ein legendäres Monster hat das Würfelspiel freigeschaltet!<br>Würfle eine hohe Augenzahl für starken Loot.<br>Dein Glück (LUC) Attribut gibt einen Bonus auf das Ergebnis.";
@@ -20,6 +20,12 @@ Object.assign(UI, {
         } else if (type === 'memory') {
             title = "SECURITY OVERRIDE";
             text = "Merk dir die Sequenz! Die Felder leuchten auf. Wiederhole die Reihenfolge danach per Klick oder Ziffern 1–9.<br><span class='text-red-500'>ACHTUNG: Falsche Eingabe löst Abwehrmechanismus aus (Schaden)!</span>";
+        } else if (type === 'wiring') {
+            title = "SCHALTKREIS-ÜBERBRÜCKUNG";
+            text = "Drehe die Leiterbahnen per Klick/Tap (oder Pfeile + LEERTASTE), damit Strom von <span class='text-[#39ff14]'>⚡ IN</span> links oben nach <span class='text-yellow-300'>🔓 OUT</span> rechts unten fließt.<br><span class='text-cyan-300'>INT erhöht das Zug-Budget!</span>";
+        } else if (type === 'safecracker') {
+            title = "TRESOR-KNACKER";
+            text = "Finde den geheimen Zahlencode mit + / - oder Zifferntasten 0–9.<br><span class='text-[#39ff14]'>█ Grün</span> = richtige Stelle • <span class='text-yellow-300'>▓ Gelb</span> = Ziffer im Code an anderer Stelle.<br><span class='text-cyan-300'>PER ≥ 6 liefert Richtungshinweise (▲/▼) &amp; Bonusversuch!</span>";
         }
 
         return { title, text };
@@ -139,6 +145,8 @@ Object.assign(UI, {
        if (MiniGames.active === 'lockpicking') UI.renderLockpicking();
        if (MiniGames.active === 'defusal') UI.renderDefusal();
        if (MiniGames.active === 'memory') UI.renderMemory();
+       if (MiniGames.active === 'wiring') UI.renderWiring();
+       if (MiniGames.active === 'safecracker') UI.renderSafecracker();
     },
 
     // --- HACKING ---
@@ -208,7 +216,7 @@ Object.assign(UI, {
                         <div class="screwdriver"></div>
                     </div>
 
-                    <div class="w-48 mt-4 font-mono text-xs">
+                    <div class="w-56 mt-4 font-mono text-xs">
                         <div class="flex justify-between text-green-300 mb-1">
                             <span>DIETRICH</span>
                             <span id="lockpick-health-text">${lp.health}%</span>
@@ -216,6 +224,11 @@ Object.assign(UI, {
                         <div class="w-full h-2 border border-green-700 bg-black overflow-hidden">
                             <div id="lockpick-health-bar" class="h-full bg-[#39ff14] transition-all" style="width:${lp.health}%"></div>
                         </div>
+                        <div class="flex justify-between text-[11px] text-cyan-300/90 mt-1.5">
+                            <span>🔧 Haarklammern (Ersatz):</span>
+                            <span id="lockpick-spare-count" class="font-bold">${typeof lp.getSpareCount === 'function' ? lp.getSpareCount() : 0}</span>
+                        </div>
+                        <div id="lockpick-spare-notice" class="text-[10px] text-yellow-300 h-4 text-center mt-0.5"></div>
                     </div>
 
                     <div class="mt-4 text-center text-xs sm:text-sm text-green-300 font-mono">
@@ -280,11 +293,15 @@ Object.assign(UI, {
         const lock = document.getElementById('lock-rotator');
         const hpBar = document.getElementById('lockpick-health-bar');
         const hpText = document.getElementById('lockpick-health-text');
+        const spareCount = document.getElementById('lockpick-spare-count');
+        const spareNotice = document.getElementById('lockpick-spare-notice');
 
         if(pin) pin.style.transform = `rotate(${lp.currentAngle}deg)`;
         if(lock) lock.style.transform = `rotate(${lp.lockAngle}deg)`;
         if(hpBar) hpBar.style.width = `${Math.max(0, lp.health)}%`;
         if(hpText) hpText.textContent = `${Math.max(0, lp.health)}%`;
+        if(spareCount && typeof lp.getSpareCount === 'function') spareCount.textContent = String(lp.getSpareCount());
+        if(spareNotice) spareNotice.textContent = lp.lastSpareNotice || '';
     },
 
     // --- DICE ---
@@ -454,6 +471,182 @@ Object.assign(UI, {
                     light.style.opacity = '0';
                     light.classList.remove('shadow-[0_0_15px_#0f0]');
                 }
+            }
+        }
+    },
+
+    // --- WIRING UI ---
+    renderWiring: function() {
+        const game = MiniGames.wiring;
+        if (!game || !this.els || !this.els.view) return;
+
+        if (!document.getElementById('wiring-game-root')) {
+            this.els.view.innerHTML = `
+                <div id="wiring-game-root" class="w-full h-full flex flex-col items-center justify-center bg-black p-3 select-none relative font-mono text-green-500 overflow-y-auto">
+                    <div class="border-2 border-green-500 bg-[#001100] p-4 sm:p-5 w-full max-w-md shadow-[0_0_25px_rgba(57,255,20,0.35)] flex flex-col gap-3">
+                        <div class="flex justify-between items-center border-b border-green-800 pb-2 gap-2">
+                            <div>
+                                <div class="text-[10px] text-cyan-400 tracking-widest">ROBCO SCHALTKASTEN</div>
+                                <h2 class="text-lg sm:text-xl font-bold tracking-wider text-[#39ff14]">SCHALTKREIS-ÜBERBRÜCKUNG</h2>
+                            </div>
+                            <button type="button" class="border border-green-500 px-2 py-0.5 text-xs hover:bg-green-900" onclick="UI.showMiniGameHelp('wiring')">?</button>
+                        </div>
+                        <div class="flex justify-between items-center text-xs bg-black/70 border border-green-900 px-2.5 py-1.5">
+                            <span id="wiring-status" class="text-yellow-300 font-bold">STROM UNTERBROCHEN</span>
+                            <span id="wiring-moves" class="text-cyan-300 font-bold">ZÜGE: ${game.movesLeft}</span>
+                        </div>
+                        <div class="flex items-center justify-center gap-2">
+                            <div class="flex flex-col justify-between self-stretch py-2 text-[10px] font-bold text-[#39ff14]">
+                                <span>⚡ IN</span>
+                                <span></span>
+                            </div>
+                            <div id="wiring-grid" class="grid gap-1.5 bg-black border border-green-800 p-2"></div>
+                            <div class="flex flex-col justify-between self-stretch py-2 text-[10px] font-bold text-yellow-300">
+                                <span></span>
+                                <span id="wiring-out-badge">🔓 OUT</span>
+                            </div>
+                        </div>
+                        <div class="text-[11px] text-green-400/80 text-center">
+                            Tippen / Klicken dreht Leitung um 90° · Pfeile + LEERTASTE
+                        </div>
+                        <button type="button" onclick="MiniGames.wiring.end(null)" class="w-full border border-red-500 text-red-400 py-1.5 text-xs hover:bg-red-950">
+                            ABBRECHEN (ESC)
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        const statusEl = document.getElementById('wiring-status');
+        const movesEl = document.getElementById('wiring-moves');
+        const outBadge = document.getElementById('wiring-out-badge');
+        const gridEl = document.getElementById('wiring-grid');
+
+        if (statusEl) {
+            statusEl.textContent = game.solved ? '⚡ STROMKREIS GESCHLOSSEN!' : 'STROM UNTERBROCHEN';
+            statusEl.className = game.solved ? 'text-[#39ff14] font-bold animate-pulse' : 'text-yellow-300 font-bold';
+        }
+        if (movesEl) {
+            movesEl.textContent = `ZÜGE: ${game.movesLeft}`;
+            movesEl.className = game.movesLeft <= 4 ? 'text-red-400 font-bold animate-pulse' : 'text-cyan-300 font-bold';
+        }
+        if (outBadge) {
+            outBadge.className = game.solved ? 'text-[#39ff14] font-bold animate-pulse' : 'text-yellow-300 font-bold';
+        }
+        if (gridEl) {
+            gridEl.style.gridTemplateColumns = `repeat(${game.size}, minmax(0, 1fr))`;
+            const cellSize = game.size === 3 ? 'w-16 h-16 sm:w-20 sm:h-20' : 'w-14 h-14 sm:w-16 sm:h-16';
+            gridEl.innerHTML = game.grid.map((row, r) => row.map((tile, c) => {
+                const ports = game.getPorts(tile);
+                const stroke = tile.powered ? '#39ff14' : '#166534';
+                const glow = tile.powered ? 'filter:drop-shadow(0 0 4px #39ff14);' : '';
+                const isCursor = game.cursorR === r && game.cursorC === c;
+                const borderCls = isCursor ? 'border-yellow-400 ring-1 ring-yellow-400/70' : (tile.powered ? 'border-green-500' : 'border-green-900');
+                const segs = [
+                    ports[0] ? `<line x1="50" y1="50" x2="50" y2="0" stroke="${stroke}" stroke-width="14" stroke-linecap="round"/>` : '',
+                    ports[1] ? `<line x1="50" y1="50" x2="100" y2="50" stroke="${stroke}" stroke-width="14" stroke-linecap="round"/>` : '',
+                    ports[2] ? `<line x1="50" y1="50" x2="50" y2="100" stroke="${stroke}" stroke-width="14" stroke-linecap="round"/>` : '',
+                    ports[3] ? `<line x1="50" y1="50" x2="0" y2="50" stroke="${stroke}" stroke-width="14" stroke-linecap="round"/>` : ''
+                ].join('');
+                return `
+                    <button type="button" data-wire-r="${r}" data-wire-c="${c}"
+                        onclick="MiniGames.wiring.rotate(${r}, ${c})"
+                        class="${cellSize} border-2 ${borderCls} bg-[#020d03] hover:border-green-400 active:scale-95 transition-all flex items-center justify-center p-1 cursor-pointer"
+                        aria-label="Feld ${r + 1},${c + 1} drehen">
+                        <svg viewBox="0 0 100 100" class="w-full h-full" style="${glow}">
+                            <circle cx="50" cy="50" r="10" fill="${stroke}"/>
+                            ${segs}
+                        </svg>
+                    </button>
+                `;
+            }).join('')).join('');
+        }
+    },
+
+    // --- SAFECRACKER UI ---
+    renderSafecracker: function() {
+        const game = MiniGames.safecracker;
+        if (!game || !this.els || !this.els.view) return;
+
+        if (!document.getElementById('safecracker-game-root')) {
+            this.els.view.innerHTML = `
+                <div id="safecracker-game-root" class="w-full h-full flex flex-col items-center justify-center bg-black p-3 select-none relative font-mono text-green-500 overflow-y-auto">
+                    <div class="border-2 border-green-500 bg-[#001100] p-4 sm:p-5 w-full max-w-md shadow-[0_0_25px_rgba(57,255,20,0.35)] flex flex-col gap-3">
+                        <div class="flex justify-between items-center border-b border-green-800 pb-2 gap-2">
+                            <div>
+                                <div class="text-[10px] text-yellow-400 tracking-widest">VAULT-TEC KOMBINATIONSSCHLOSS</div>
+                                <h2 class="text-lg sm:text-xl font-bold tracking-wider text-[#39ff14]">TRESOR-KNACKER</h2>
+                            </div>
+                            <button type="button" class="border border-green-500 px-2 py-0.5 text-xs hover:bg-green-900" onclick="UI.showMiniGameHelp('safecracker')">?</button>
+                        </div>
+                        <div class="flex justify-between items-center text-xs bg-black/70 border border-green-900 px-2.5 py-1.5">
+                            <span class="text-green-300">CODE: ${game.digits} STELLEN</span>
+                            <span id="safe-attempts" class="text-yellow-300 font-bold">VERSUCHE: ${game.attempts}</span>
+                        </div>
+                        <div id="safe-dials" class="flex justify-center gap-3 py-2"></div>
+                        <button type="button" id="safe-submit-btn" onclick="MiniGames.safecracker.submit()"
+                            class="action-button w-full py-2.5 font-bold tracking-wider text-base">
+                            🔓 KOMBINATION TESTEN (ENTER)
+                        </button>
+                        <div id="safe-history" class="border border-green-900 bg-black/80 p-2 min-h-[84px] max-h-36 overflow-y-auto text-xs space-y-1"></div>
+                        <div class="text-[11px] text-green-400/80 text-center">
+                            +/- oder Ziffern 0–9 · Pfeile wählen Walze
+                        </div>
+                        <button type="button" onclick="MiniGames.safecracker.end(null)" class="w-full border border-red-500 text-red-400 py-1.5 text-xs hover:bg-red-950">
+                            ABBRECHEN (ESC)
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        const attemptsEl = document.getElementById('safe-attempts');
+        if (attemptsEl) {
+            attemptsEl.textContent = `VERSUCHE: ${game.attempts}`;
+            attemptsEl.className = game.attempts <= 2 ? 'text-red-400 font-bold animate-pulse' : 'text-yellow-300 font-bold';
+        }
+
+        const dialsEl = document.getElementById('safe-dials');
+        if (dialsEl) {
+            dialsEl.innerHTML = game.guess.map((val, idx) => {
+                const active = game.cursor === idx;
+                const borderCls = active ? 'border-yellow-400 shadow-[0_0_12px_rgba(250,204,21,0.35)]' : 'border-green-700';
+                return `
+                    <div class="flex flex-col items-center gap-1">
+                        <button type="button" onclick="MiniGames.safecracker.stepDigit(${idx}, 1)"
+                            class="w-12 h-8 border border-green-700 bg-green-950/40 hover:bg-green-900 text-[#39ff14] font-bold text-lg leading-none" aria-label="Walze ${idx + 1} hoch">+</button>
+                        <button type="button" onclick="MiniGames.safecracker.selectDial(${idx})"
+                            class="w-12 h-14 border-2 ${borderCls} bg-black text-3xl font-bold font-vt323 text-[#39ff14] flex items-center justify-center">${val}</button>
+                        <button type="button" onclick="MiniGames.safecracker.stepDigit(${idx}, -1)"
+                            class="w-12 h-8 border border-green-700 bg-green-950/40 hover:bg-green-900 text-[#39ff14] font-bold text-lg leading-none" aria-label="Walze ${idx + 1} runter">-</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        const histEl = document.getElementById('safe-history');
+        if (histEl) {
+            if (!game.history || game.history.length === 0) {
+                histEl.innerHTML = '<div class="text-green-600 text-center py-2">Noch kein Code getestet.</div>';
+            } else {
+                histEl.innerHTML = game.history.map(entry => {
+                    const cells = entry.guess.map((d, i) => {
+                        const m = entry.marks[i];
+                        const cls = m === 'exact'
+                            ? 'bg-green-900/70 border-[#39ff14] text-[#39ff14]'
+                            : (m === 'misplaced' ? 'bg-yellow-900/50 border-yellow-400 text-yellow-300' : 'bg-black border-green-950 text-gray-500');
+                        return `<span class="inline-block w-6 text-center border ${cls} font-bold">${d}</span>`;
+                    }).join(' ');
+                    const hintHtml = entry.hint ? `<span class="text-cyan-300 text-[10px]">${entry.hint}</span>` : '';
+                    return `<div class="flex items-center justify-between gap-2 border-b border-green-950/70 pb-1">
+                        <div class="flex items-center gap-1">${cells}</div>
+                        <div class="flex items-center gap-2 text-[11px]">
+                            <span class="text-[#39ff14]">█${entry.exact}</span>
+                            <span class="text-yellow-300">▓${entry.misplaced}</span>
+                            ${hintHtml}
+                        </div>
+                    </div>`;
+                }).join('');
             }
         }
     },

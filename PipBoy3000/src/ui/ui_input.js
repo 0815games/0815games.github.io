@@ -228,8 +228,8 @@ Object.assign(UI, {
                     this.toggleMenu();
                 }
             }
-            if (Game.state && !['map', 'combat', 'city', 'hacking', 'lockpicking', 'defusal', 'memory'].includes(Game.state.view) && 
-                !Game.state.view.includes('shop') && !Game.state.view.includes('crafting') && 
+            if (Game.state && !['map', 'combat', 'city', 'hacking', 'lockpicking', 'defusal', 'memory', 'wiring', 'safecracker'].includes(Game.state.view) &&
+                !Game.state.view.includes('shop') && !Game.state.view.includes('crafting') &&
                 !Game.state.view.includes('clinic') && !Game.state.view.includes('vault')) {
                  const inUnterfenster = e.target && e.target.closest && e.target.closest(
                      '#game-header, #main-nav, .unter-header-fenster, #ui-dialog-overlay, #manual-overlay, #patch-notes-overlay, #nav-eingabe, #bug-report-overlay, #player-list-overlay'
@@ -241,7 +241,7 @@ Object.assign(UI, {
         
         if(this.els.log && this.els.log.parentElement) {
             this.els.log.parentElement.addEventListener('click', () => {
-                if (Game.state && !['map', 'combat', 'hacking', 'lockpicking', 'defusal', 'memory'].includes(Game.state.view)) {
+                if (Game.state && !['map', 'combat', 'hacking', 'lockpicking', 'defusal', 'memory', 'wiring', 'safecracker'].includes(Game.state.view)) {
                      if (Game.state.view === 'city') { Game.leaveCity(); return; }
                      this.switchView('map');
                 }
@@ -361,6 +361,27 @@ Object.assign(UI, {
         if (Game.state.view === 'memory') {
             if (/^[1-9]$/.test(e.key)) MiniGames.memory.input(Number(e.key) - 1);
             else if (e.key === 'Escape') MiniGames.memory.end(null);
+            return;
+        }
+
+        if (Game.state.view === 'wiring') {
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') MiniGames.wiring.moveCursor(-1, 0);
+            else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') MiniGames.wiring.moveCursor(1, 0);
+            else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') MiniGames.wiring.moveCursor(0, -1);
+            else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') MiniGames.wiring.moveCursor(0, 1);
+            else if (e.key === ' ' || e.key === 'Enter') MiniGames.wiring.rotateSelected();
+            else if (e.key === 'Escape') MiniGames.wiring.end(null);
+            return;
+        }
+
+        if (Game.state.view === 'safecracker') {
+            if (/^[0-9]$/.test(e.key)) MiniGames.safecracker.setDigit(MiniGames.safecracker.cursor, Number(e.key));
+            else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') MiniGames.safecracker.selectDial(MiniGames.safecracker.cursor - 1);
+            else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') MiniGames.safecracker.selectDial(MiniGames.safecracker.cursor + 1);
+            else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') MiniGames.safecracker.stepDigit(MiniGames.safecracker.cursor, 1);
+            else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') MiniGames.safecracker.stepDigit(MiniGames.safecracker.cursor, -1);
+            else if (e.key === ' ' || e.key === 'Enter') MiniGames.safecracker.submit();
+            else if (e.key === 'Escape') MiniGames.safecracker.end(null);
             return;
         }
 

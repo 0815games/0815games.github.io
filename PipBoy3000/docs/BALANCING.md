@@ -3,7 +3,7 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 14.0.70
+Stand: Version 14.0.71
 
 ## 1. Waffen
 
@@ -127,13 +127,13 @@ Alle 14 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:724`<br>`src/ui/ui_view_town.js:1368` | 2 | 11 |
-| PER | `src/data/data_minigames.js:195`<br>`src/data/data_minigames.js:345`<br>`src/game/game_combat.js:652`<br>`src/game/game_combat.js:887` | 4 | 6 |
+| STR | `src/game/game_combat.js:724`<br>`src/ui/ui_view_town.js:1463` | 2 | 11 |
+| PER | `src/data/data_minigames.js:211`<br>`src/data/data_minigames.js:381`<br>`src/data/data_minigames.js:835`<br>`src/game/game_combat.js:652`<br>`src/game/game_combat.js:887` | 5 | 6 |
 | END | `src/game/game_core.js:177` | 1 | 45 |
 | CHA | `src/game/game_world_logic.js:770` | 1 | 0 |
-| INT | `src/data/data_minigames.js:87`<br>`src/data/data_minigames.js:447` | 2 | 4 |
-| AGI | `src/data/data_minigames.js:344`<br>`src/game/game_combat.js:991`<br>`src/ui/ui_view_town.js:1369` | 3 | -2 |
-| LUC | `src/data/data_minigames.js:297`<br>`src/game/game_combat.js:1245`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:303` | 4 | 0 |
+| INT | `src/data/data_minigames.js:95`<br>`src/data/data_minigames.js:483`<br>`src/data/data_minigames.js:657` | 3 | 4 |
+| AGI | `src/data/data_minigames.js:380`<br>`src/game/game_combat.js:991`<br>`src/ui/ui_view_town.js:1464` | 3 | -2 |
+| LUC | `src/data/data_minigames.js:330`<br>`src/data/data_minigames.js:836`<br>`src/game/game_combat.js:1245`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:320` | 5 | 0 |
 
 ## 5. Verbrauchsgüter
 
@@ -186,8 +186,8 @@ Roh essen heilt weniger und verstrahlt mehr — das ist die Entscheidung zwische
 | hacking | `src/game/game_map.js` |
 | lockpicking | `src/game/game_map.js` |
 | memory | `src/game/game_map.js` |
-| defusal | `src/game/game_map.js` |
-| dice | `src/game/game_combat.js` |
+| defusal | `src/game/game_world_logic.js`<br>`src/ui/ui_view_town.js`<br>`src/game/game_map.js` |
+| dice | `src/game/game_combat.js`<br>`src/ui/ui_view_town.js` |
 
 ## 7. Monster gegen Waffen
 

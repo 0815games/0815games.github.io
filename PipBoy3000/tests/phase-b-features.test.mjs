@@ -1563,11 +1563,118 @@ test('21. Welle 6: Harter Ödland-Modus (+25% XP, +35% RAD, -25% Heilung, Abzeic
   UI.leaveDialog();
 });
 
+test('22. Minispiele & Integration (v14.0.71): Wiring, Safecracker, Haarklammer-Ersatz, DoorSecurity & Events', async () => {
+  const { window, Game } = setupGame();
+  const { MiniGames, DoorSecurity, WastelandEvents, UI } = window;
+  Game.init(null, null, 0, 'TUEFTLER');
+  Game.state.tutorialsSeen = {
+    hacking: true, lockpicking: true, defusal: true, memory: true,
+    dice: true, wiring: true, safecracker: true
+  };
+  Game.saveGame = () => {};
+  UI.log = () => {};
+  UI.switchView = async () => {};
 
+  // 1. MiniGames.wiring: Start ungelöst, Drehen auf solvedRot schließt Stromkreis
+  let wireWon = false;
+  MiniGames.active = 'wiring';
+  MiniGames.wiring.init(() => { wireWon = true; }, () => {}, 2);
+  assert.equal(MiniGames.wiring.size, 3);
+  assert.equal(MiniGames.wiring.solved, false, 'Schaltkreis startet nicht bereits gelöst');
+  for (let r = 0; r < MiniGames.wiring.size; r++) {
+    for (let c = 0; c < MiniGames.wiring.size; c++) {
+      const tile = MiniGames.wiring.grid[r][c];
+      if (tile.isPath) tile.rot = tile.solvedRot;
+    }
+  }
+  assert.equal(MiniGames.wiring.computePower(), true, 'Pfad auf solvedRot schließt den Stromkreis per BFS');
+  MiniGames.wiring.end(true);
+  await new Promise(r => setTimeout(r, 520));
+  assert.equal(wireWon, true, 'Wiring-Erfolg löst onSuccess-Callback aus');
 
+  // 2. MiniGames.safecracker: PER-Hinweis, exact/misplaced-Auswertung und Knacken
+  let safeWon = false;
+  Game.state.stats.PER = 7;
+  MiniGames.active = 'safecracker';
+  MiniGames.safecracker.init(() => { safeWon = true; }, () => {}, 6);
+  assert.equal(MiniGames.safecracker.digits, 4, 'Schwierigkeit >= 6 nutzt 4 Walzen');
+  assert.equal(MiniGames.safecracker.maxAttempts, 6, 'PER >= 6 gibt Bonusversuch');
+  MiniGames.safecracker.secret = [4, 7, 2, 9];
+  MiniGames.safecracker.setDigit(0, 1);
+  MiniGames.safecracker.setDigit(1, 7);
+  MiniGames.safecracker.setDigit(2, 9);
+  MiniGames.safecracker.setDigit(3, 0);
+  MiniGames.safecracker.submit();
+  const lastHist = MiniGames.safecracker.history[0];
+  assert.equal(lastHist.exact, 1, '1 exakter Treffer (7)');
+  assert.equal(lastHist.misplaced, 1, '1 verschobener Treffer (9)');
+  assert.match(lastHist.hint, /Walze 1: ▲ höher/, 'PER >= 6 liefert Richtungshinweis');
+  MiniGames.safecracker.guess = [4, 7, 2, 9];
+  MiniGames.safecracker.submit();
+  await new Promise(r => setTimeout(r, 1100));
+  assert.equal(safeWon, true, 'Exakter Code knackt den Tresor');
 
+  // 3. MiniGames.lockpicking: Haarklammer im Inventar rettet vor sofortigem Bruch
+  Game.state.inventory = [{ id: 'lockpick', count: 1 }];
+  let pickFailed = false;
+  MiniGames.active = 'lockpicking';
+  MiniGames.lockpicking.init(() => {}, () => { pickFailed = true; }, 5);
+  MiniGames.lockpicking.sweetSpot = 80;
+  MiniGames.lockpicking.currentAngle = -80;
+  MiniGames.lockpicking.health = 5;
+  MiniGames.lockpicking.rotateLock();
+  assert.equal(pickFailed, false, 'Ersatz-Haarklammer verhindert sofortigen Abbruch');
+  assert.equal(MiniGames.lockpicking.health, 100, 'Haltbarkeit wieder auf 100% nach Ersatz');
+  assert.equal(MiniGames.lockpicking.getSpareCount(), 0, '1 Haarklammer wurde verbraucht');
+  MiniGames._cleanup();
 
+  // 4. DoorSecurity: Supermarkt, Militärbunker, Funkturm, Raider-Lager & Höhle
+  assert.equal(DoorSecurity.isUnlocked(Game.state, 'cave'), true, 'Höhle ist ohne Schloss betretbar');
+  assert.equal(DoorSecurity.isUnlocked(Game.state, 'market'), false, 'Supermarkt-Rolltor zunächst verschlossen');
+  assert.equal(DoorSecurity.getConfig('market').minigame, 'lockpicking');
+  assert.equal(DoorSecurity.getConfig('military').minigame, 'hacking');
+  assert.equal(DoorSecurity.getConfig('tower').minigame, 'wiring');
+  assert.equal(DoorSecurity.getConfig('raider').minigame, 'defusal');
 
+  const capsBefore = Game.state.caps || 0;
+  DoorSecurity.markUnlocked(Game.state, 'market', true);
+  assert.equal(DoorSecurity.isUnlocked(Game.state, 'market'), true, 'Supermarkt bleibt nach Knacken offen');
+  assert.equal(Game.state.statsLog.doorsUnlocked, 1, 'Geknackte Türen werden gezählt');
+  assert.ok(Game.state.caps > capsBefore, 'Sauberes Knacken gewährt Kassenrest-Bonus');
 
+  // Not-Zugang bei ungenügendem Attribut kostet HP und öffnet Tür
+  Game.state.stats.AGI = 3;
+  Game.state.hp = 50;
+  const bypassRes = DoorSecurity.bypass(Game.state, 'raider');
+  assert.equal(bypassRes.waived, false);
+  assert.equal(bypassRes.dmg, 14);
+  assert.equal(Game.state.hp, 36);
+  assert.equal(DoorSecurity.isUnlocked(Game.state, 'raider'), true);
 
+  // showDungeonWarning zeigt Sicherheitspanel bei verschlossenem Funkturm
+  let launchedType = null;
+  const origStart = UI.startMinigame;
+  UI.startMinigame = (t, onWin) => { launchedType = t; onWin(); return true; };
+  let enteredDungeon = false;
+  UI.showDungeonWarning(() => { enteredDungeon = true; }, 'tower');
+  const secPanel = window.document.getElementById('door-security-panel');
+  const crackBtn = window.document.getElementById('btn-door-crack');
+  assert.ok(secPanel && secPanel.textContent.includes('HOCHSPANNUNGS-WARTUNGSTÜR'));
+  assert.ok(crackBtn, 'Knacken-Button im Dungeon-Dialog sichtbar');
+  crackBtn.click();
+  assert.equal(launchedType, 'wiring', 'Funkturm-Tür startet wiring-Minispiel');
+  assert.equal(enteredDungeon, true, 'Nach Tür-Überbrückung wird Dungeon betreten');
+  assert.equal(DoorSecurity.isUnlocked(Game.state, 'tower'), true);
 
+  // 5. WastelandEvents-Direktaktionen starten Minispiele
+  const evTypes = [];
+  UI.startMinigame = (t) => { evTypes.push(t); return true; };
+  const rSafe = WastelandEvents.resolve('vault_safe', 2);
+  const rBot = WastelandEvents.resolve('broken_bot', 1);
+  const rNest = WastelandEvents.resolve('sniper_nest', 1);
+  assert.equal(rSafe.handled, true);
+  assert.equal(rBot.handled, true);
+  assert.equal(rNest.handled, true);
+  assert.deepEqual(evTypes, ['safecracker', 'wiring', 'defusal']);
+  UI.startMinigame = origStart;
+});

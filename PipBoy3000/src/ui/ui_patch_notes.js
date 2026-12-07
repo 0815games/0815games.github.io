@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.71',
+    datum: '2026-12-07',
+    title: 'Minispiel-Ausbau & Welt-Integration (Türen knacken, Schaltkreise & Tresore)',
+    punkte: [
+      'Zwei neue CRT-Minispiele in `data_minigames.js` & `ui_render_minigames.js`: **Schaltkreis-Überbrückung (`wiring`)** (drehbare Leiterbahnen mit Live-Stromfluss von `⚡ IN` nach `🔓 OUT`, `INT`-Zugbonus) und **Tresor-Knacker (`safecracker`)** (3-/4-stelliges Zahlenschloss mit `█`/`▓`-Feedback und `PER ≥ 6` Richtungshinweisen), jeweils per Maus, Touch und Tastatur bedienbar.',
+      'Gebäude- & Dungeon-Zugangssicherung (`DoorSecurity` in `game_map.js` & `UI.showDungeonWarning`): **Super-Duper-Mart (`S`)** startet Schlossknacken am Rolltor, **Militärbunker (`A`)** verlangt Terminal-Hacking an der Schleuse, **Funkturm (`K`)** nutzt die neue Schaltkreis-Überbrückung und **Raider-Lager (`R`)** hat eine entschärfbare Eingangsfalle. Einmal geöffnete Türen bleiben im Sektor gespeichert (`statsLog.doorsUnlocked`), und ein Not-Zugang verhindert jederzeit ein Feststecken.',
+      'Haarklammern (`lockpick`) werden im Schlossknacken-Minispiel jetzt automatisch als Ersatz-Dietriche aus dem Rucksack verbraucht; zusätzlich integrieren **Saloon-Würfeltisch** (Rusty Springs), **Schleusen-Ventil** (Oase Neu-Arroyo), **Relais-Verkabelung** (Stahl-Zitadelle), Spezial-Truhen in Ruinen/Dungeons sowie Direktoptionen in Ödland-Begegnungen (`WastelandEvents`) alle Minispiele direkt ins Spielgeschehen.'
+    ]
+  },
+  {
     version: '14.0.70',
     datum: '2026-12-06',
     title: 'Welle 6: Ökonomie-Balancing, Harter Ödland-Modus & Portal-Sync',

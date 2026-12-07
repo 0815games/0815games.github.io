@@ -254,6 +254,8 @@ Object.assign(UI, {
         if(name === 'lockpicking') { this.renderLockpicking(true); Game.state.view = name; return; }
         if(name === 'defusal') { this.renderDefusal(); Game.state.view = name; return; }
         if(name === 'memory') { this.renderMemory(); Game.state.view = name; return; }
+        if(name === 'wiring') { this.renderWiring(); Game.state.view = name; return; }
+        if(name === 'safecracker') { this.renderSafecracker(); Game.state.view = name; return; }
         if(name === 'ghost_city') {
             if (typeof this.renderGhostCity === 'function') this.renderGhostCity();
             Game.state.view = 'ghost_city';
