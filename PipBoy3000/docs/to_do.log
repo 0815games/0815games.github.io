@@ -1,8 +1,12 @@
 # Pip-Boy 3003 — Aufgaben- & Statusliste
-# Stand: 24.11.2026 (aktualisiert zu v14.0.72)
+# Stand: 24.11.2026 (aktualisiert zu v14.0.73)
 
 ## Erledigt
 
+- [x] TERMINAL-BOOT (`v14.0.73`): Boot-Animation im RobCo-Computer-Terminal-Stil
+      modernisiert (`ROBCO-OS // TTY01`, Radar-Core, segmentierte Fortschrittsanzeige,
+      Shell-Konsole mit blinkendem Cursor, Skip-Funktion & angeglichene
+      `UI.showLoadingSequence()`).
 - [x] TUTORIAL-AUSBAU & MINISPIEL-TRAINER (`v14.0.72`): 9-Schritte-Tutorial
       (`ui_tutorial.js`) inkl. Starter-Paket (`pipe_pistol`, `switchblade`,
       `boots_worn`, `lockpick`), Schritt `BASISAUSRÜSTUNG` (`5/9`) sowie

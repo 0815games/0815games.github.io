@@ -26,7 +26,7 @@
          externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
          Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter. -->
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
-    <meta name="pipboy-build" content="14.0.72">
+    <meta name="pipboy-build" content="14.0.73">
     
     <script>document.write('<link rel="stylesheet" href="style.css?v=' + Date.now() + '">');</script>
     
@@ -219,21 +219,67 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     <div id="login-screen" class="hex-bg">
         <div class="login-box crt-effect-container">
             <div id="boot-sequence">
-                
-                <div class="relative w-32 h-32 mb-6 mx-auto flex items-center justify-center">
-                    <div class="absolute inset-0 border-2 border-green-900 rounded-full"></div>
-                    <div class="absolute inset-0 w-full h-full rounded-full border-[6px] border-transparent border-t-[#39ff14] border-b-[#39ff14] opacity-60 animate-spin"></div>
-                    <div class="absolute inset-4 rounded-full border-2 border-dashed border-yellow-500/50 animate-spin-reverse"></div>
-                    <div class="relative w-16 h-16 rounded-full bg-[#001100] border border-[#39ff14] reactor-glow flex items-center justify-center overflow-hidden z-10">
-                        <div class="w-8 h-8 bg-[#39ff14] rounded-full animate-pulse shadow-[0_0_20px_#39ff14]"></div>
-                        <div class="absolute left-0 w-full h-[2px] bg-[#ccffcc] shadow-[0_0_5px_white] animate-scan-vertical"></div>
-                    </div>
-                    <div class="absolute -left-4 top-1/2 w-4 h-[1px] bg-green-700"></div>
-                    <div class="absolute -right-4 top-1/2 w-4 h-[1px] bg-green-700"></div>
+                <div class="boot-term-header">
+                    <span class="boot-term-ident"><span class="boot-led" aria-hidden="true"></span>ROBCO-OS // TTY01</span>
+                    <span class="boot-term-meta"><span>CRT-3003</span><span>·</span><span id="boot-phase-label">POST</span></span>
                 </div>
-                
-                <div class="text-xl font-bold text-yellow-400 mb-2 animate-pulse tracking-widest text-center">SYSTEM BOOT</div>
-                <div id="boot-log" class="w-full text-left pl-4 border-l-2 border-green-800 mt-2 h-32 overflow-hidden flex flex-col justify-end bg-black/40 p-2 font-mono text-xs md:text-sm transition-all duration-300"></div>
+
+                <div class="boot-reactor-stage">
+                    <div class="boot-tele-side boot-tele-left" aria-hidden="true">
+                        <div>PWR: 99%</div>
+                        <div>BUS: 64K</div>
+                        <div>RAD: 0.0</div>
+                    </div>
+
+                    <div class="boot-reactor-bracket">
+                        <div class="boot-crosshair-x" aria-hidden="true"></div>
+                        <div class="boot-crosshair-y" aria-hidden="true"></div>
+                        <div class="boot-radar-sweep" aria-hidden="true"></div>
+                        <div class="relative w-28 h-28 flex items-center justify-center">
+                            <div class="absolute inset-0 border border-green-900 rounded-full"></div>
+                            <div class="absolute inset-0 w-full h-full rounded-full border-[5px] border-transparent border-t-[#39ff14] border-b-[#39ff14] opacity-70 animate-spin"></div>
+                            <div class="absolute inset-3.5 rounded-full border-2 border-dashed border-yellow-400/55 animate-spin-reverse"></div>
+                            <div class="relative w-14 h-14 rounded-full bg-[#001100] border border-[#39ff14] reactor-glow flex items-center justify-center overflow-hidden z-10">
+                                <div class="w-6 h-6 bg-[#39ff14] rounded-full animate-pulse shadow-[0_0_20px_#39ff14]"></div>
+                                <div class="absolute left-0 w-full h-[2px] bg-[#ccffcc] shadow-[0_0_5px_white] animate-scan-vertical"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="boot-tele-side boot-tele-right" aria-hidden="true">
+                        <div>CRT: 60HZ</div>
+                        <div>TTY: OK</div>
+                        <div>SEC: 101</div>
+                    </div>
+                </div>
+
+                <div class="boot-progress-wrap">
+                    <div class="boot-progress-head">
+                        <span class="font-bold text-yellow-400">&gt;_ SYSTEM BOOT</span>
+                        <span id="boot-progress-pct" class="text-green-400 font-bold">0%</span>
+                    </div>
+                    <div class="boot-progress-track" aria-hidden="true">
+                        <div id="boot-progress-fill"></div>
+                        <div class="boot-progress-segments"></div>
+                    </div>
+                </div>
+
+                <div class="boot-terminal-box">
+                    <div class="boot-terminal-promptbar">
+                        <span>root@pipboy-3003:~# ./boot_os --crt</span>
+                        <span>[TERM]</span>
+                    </div>
+                    <div id="boot-log" class="custom-scroll"></div>
+                    <div class="boot-cursor-row" aria-hidden="true">
+                        <span>pipboy@vault101:~$</span>
+                        <span class="boot-cursor"></span>
+                    </div>
+                </div>
+
+                <div class="boot-footer-bar">
+                    <span>VAULT-TEC DIAGNOSTIC SHELL</span>
+                    <button id="btn-boot-skip" type="button">ÜBERSPRINGEN [ENTER]</button>
+                </div>
             </div>
 
             <div id="login-content" class="hidden w-full flex-col items-center">
@@ -525,33 +571,38 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
 
     function addBootLine(text, color = "boot-line") {
         const log = document.getElementById('boot-log');
+        if (!log) return;
         const div = document.createElement('div');
         div.className = color;
         div.textContent = "> " + String(text).replace('@@VER@@', window.bekannteVersion || 'DETECTING...');
         log.appendChild(div);
+        log.scrollTop = log.scrollHeight;
+    }
+
+    function setBootTelemetry(pct, phase) {
+        const fill = document.getElementById('boot-progress-fill');
+        const pctEl = document.getElementById('boot-progress-pct');
+        const phaseEl = document.getElementById('boot-phase-label');
+        if (fill) fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+        if (pctEl) pctEl.textContent = `${Math.round(pct)}%`;
+        if (phaseEl && phase) phaseEl.textContent = phase;
     }
 
     async function runBootSequence(ver) {
-        const log = document.getElementById('boot-log');
         const bootSeq = document.getElementById('boot-sequence');
         const loginContent = document.getElementById('login-content');
-        
+        const skipBtn = document.getElementById('btn-boot-skip');
+
         const initialLines = [
-            "ROBCO INDUSTRIES UNIFIED OPERATING SYSTEM",
-            "COPYRIGHT 2075-2077 ROBCO INDUSTRIES",
-            "SERVER: ONLINE",
+            { text: "[BIOS] ROBCO INDUSTRIES UNIFIED OS v3.03", pct: 18, phase: "POST" },
+            { text: "[MEM]  64KB EXTENDED BUFFER .......... OK", pct: 34, phase: "MEMORY" },
+            { text: "[DEV]  CRT PHOSPHOR MATRIX 60Hz ...... OK", pct: 50, phase: "DISPLAY" },
             // @@VER@@ wird beim Zeichnen ersetzt, damit die Nummer auch dann
             // erscheint, wenn sie erst waehrend der Sequenz eintrifft.
-            `LOADING SYSTEM VERSION @@VER@@`,
-            "MEMORY: 64KB OK"
+            { text: "LOADING SYSTEM VERSION @@VER@@", pct: 68, phase: "KERNEL" },
+            { text: "[NET]  UPLINK SOCKET ................. ONLINE", pct: 82, phase: "UPLINK" },
+            { text: "[UI]   INITIALIZING PIP-BOY 3003 INTERFACE...", pct: 92, phase: "SHELL" }
         ];
-
-        for (let line of initialLines) {
-            addBootLine(line);
-            await new Promise(r => setTimeout(r, 200)); // Schnellerer Boot
-        }
-
-        addBootLine("INITIALIZING PIP-BOY 3003 INTERFACE...");
 
         // Auf das gebuendelte app.js warten. Das Skript steht am Ende der
         // Seite, laeuft also nach diesem Block - ohne die Warteschleife
@@ -564,46 +615,86 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
         // Jetzt wird das Flag VOR dem fetch gesetzt und zusaetzlich nach
         // 15 Sekunden hart abgeschlossen. Der Boot darf nie haengen.
         let bootBeendet = false;
+        let checkReady = null;
+        let fallbackTimer = null;
 
-        function finishBoot() {
-            if (bootBeendet) return;
-            bootBeendet = true;
-
-            const log = document.getElementById('boot-log');
-            if (log) log.innerHTML = '';
-
-            setTimeout(() => {
-                addBootLine("SYSTEM READY.", "text-green-400 font-bold animate-pulse text-lg");
-
-                setTimeout(() => {
-                    if (bootSeq) bootSeq.style.display = 'none';
-                    if (loginContent) {
-                        loginContent.classList.remove('hidden');
-                        loginContent.classList.add('flex');
-                    }
-
-                    if (typeof UI !== 'undefined') {
-                        UI.isSystemReady = true;
-                    }
-                }, 1000);
-            }, 300);
+        function zeigeLoginMaske() {
+            if (bootSeq) bootSeq.style.display = 'none';
+            if (loginContent) {
+                loginContent.classList.remove('hidden');
+                loginContent.classList.add('flex');
+            }
+            if (typeof UI !== 'undefined') {
+                UI.isSystemReady = true;
+            }
         }
 
-        const checkReady = setInterval(() => {
+        function finishBoot(sofort = false) {
+            if (bootBeendet) return;
+            bootBeendet = true;
+            if (checkReady) clearInterval(checkReady);
+            if (fallbackTimer) clearTimeout(fallbackTimer);
+            document.removeEventListener('keydown', onBootKey);
+
+            setBootTelemetry(100, "READY");
+            if (bootSeq) bootSeq.classList.add('is-ready');
+
+            const pauseVorReady = sofort ? 20 : 180;
+            const pauseVorLogin = sofort ? 120 : 650;
+
+            setTimeout(() => {
+                addBootLine("[OK]   KERNEL HANDSHAKE COMPLETE", "boot-line text-green-300");
+                addBootLine("SYSTEM READY.", "boot-line boot-line-ready");
+                setTimeout(zeigeLoginMaske, pauseVorLogin);
+            }, pauseVorReady);
+        }
+
+        if (skipBtn) {
+            skipBtn.addEventListener('click', () => finishBoot(true), { once: true });
+        }
+        const onBootKey = (ev) => {
+            if (bootBeendet) {
+                document.removeEventListener('keydown', onBootKey);
+                return;
+            }
+            if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+                ev.preventDefault();
+                document.removeEventListener('keydown', onBootKey);
+                finishBoot(true);
+            }
+        };
+        document.addEventListener('keydown', onBootKey);
+
+        setBootTelemetry(8, "POST");
+        for (const entry of initialLines) {
+            if (bootBeendet) return;
+            addBootLine(entry.text);
+            setBootTelemetry(entry.pct, entry.phase);
+            await new Promise(r => setTimeout(r, 150));
+        }
+
+        if (bootBeendet) return;
+
+        if (scriptsLoaded) {
+            finishBoot(false);
+            return;
+        }
+
+        checkReady = setInterval(() => {
             if (scriptsLoaded) {
                 clearInterval(checkReady);
-                finishBoot();
+                finishBoot(false);
             }
-        }, 500);
+        }, 150);
 
         // Notausstieg: falls app.js gar nicht ankommt (Abbruch, Proxy,
         // Firewall), wird der Login trotzdem gezeigt. Die Fehlermeldung
         // erscheint dann beim Anmeldeversuch, nicht als eingefrorener Bildschirm.
-        setTimeout(() => {
+        fallbackTimer = setTimeout(() => {
             if (!bootBeendet) {
                 clearInterval(checkReady);
                 console.warn("app.js nicht bereit - Boot wird hart abgeschlossen.");
-                finishBoot();
+                finishBoot(false);
             }
         }, 15000);
     }

@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.73',
+    datum: '2026-11-24',
+    title: 'Computer-Terminal-Boot & modernisierte Lade-Sequenz',
+    punkte: [
+      'Modernisierte Boot-Animation im Computer-Terminal-Stil (`shell/index.html`, `shell/style.css`): Der geliebte rotierende Pip-Boy-Reaktorkern bleibt erhalten und sitzt jetzt in einem **CRT-Diagnose-Terminal** (`ROBCO-OS // TTY01`) mit Fadenkreuz-Zielrahmen, Radar-Sweep, Seiten-Telemetrie und segmentiertem Fortschrittsbalken (`0 %`–`100 %`, Phasenanzeige `POST` → `READY`).',
+      'Echte **CRT-Konsole (`#boot-log`)** mit Shell-Prompt (`root@pipboy-3003:~# ./boot_os --crt`), blinkendem Block-Cursor, flüssigerem Boot-Takt sowie optionalem Überspringen per **`ÜBERSPRINGEN [ENTER]`** / Leertaste (inkl. voller `prefers-reduced-motion`-Unterstützung und unverändertem Notausstieg).',
+      'Passendes **Terminal-Upgrade für den Spielstart (`UI.showLoadingSequence` in `src/ui/ui_core.js`)**: *PLEASE STAND BY* nutzt jetzt denselben RobCo-Terminal-Rahmen mit Mini-Scanner-Kern, segmentierter Fortschrittsanzeige und Live-Protokollzeilen.'
+    ]
+  },
+  {
     version: '14.0.72',
     datum: '2026-11-24',
     title: 'Tutorial-Ausbau: Basisausrüstung & geführter Minispiel-Trainer',
