@@ -351,14 +351,16 @@ Object.assign(UI, {
         const mySec = (Game.state && Game.state.sector) ? `[${Game.state.sector.x},${Game.state.sector.y}]` : "[?,?]";
         const myEntry = document.createElement('div');
         myEntry.className = "text-green-400 font-bold border-b border-green-900 py-1";
-        myEntry.textContent = `> ${myName} ${mySec}`;
+        myEntry.textContent = `> ${myName} ${mySec} · Pip-Boy 3003`;
         this.els.playerListContent.appendChild(myEntry);
         for(let pid in Network.otherPlayers) {
             const p = Network.otherPlayers[pid];
             const div = document.createElement('div');
             div.className = "text-green-200 text-sm py-1";
             const pSec = p.sector ? `[${p.sector.x},${p.sector.y}]` : "[?,?]";
-            div.textContent = `${p.name} ${pSec}`;
+            const pGame = p.game || 'Pip-Boy 3003';
+            const pAct = p.activity ? ` · ${p.activity}` : '';
+            div.textContent = `${p.name} ${pSec} · ${pGame}${pAct}`;
             this.els.playerListContent.appendChild(div);
         }
     },

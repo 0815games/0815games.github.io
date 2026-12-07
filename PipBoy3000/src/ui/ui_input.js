@@ -222,7 +222,7 @@ Object.assign(UI, {
             //   #afk-popup      - "ICH BIN DA" ebenfalls
             //   #tutorial-feld  - die Sprechblase (kommt mit dem Tutorial)
             if (e.target && e.target.closest &&
-                e.target.closest('#update-banner, #afk-popup, #tutorial-feld, #tutorial-zeiger, #vault-anim-layer, #game-toast-container, #crash-overlay')) return;
+                e.target.closest('#update-banner, #afk-popup, #tutorial-feld, #tutorial-zeiger, #vault-anim-layer, #game-toast-container, #crash-overlay, #social-popup, #coop-hud')) return;
             if(this.els.navMenu && !this.els.navMenu.classList.contains('hidden')) {
                 if (!this.els.navMenu.contains(e.target) && e.target !== this.els.btnMenu) {
                     this.toggleMenu();
@@ -436,6 +436,11 @@ Object.assign(UI, {
                 // selbst und duerfen nicht als Fokus-Sprung abgefangen werden.
                 return;
             }
+        }
+
+        const focusTag = (e.target && typeof e.target.tagName === 'string') ? e.target.tagName.toLowerCase() : '';
+        if (['input', 'textarea', 'select'].includes(focusTag) || e.target?.isContentEditable) {
+            return;
         }
 
         if (Game.state.inDialog) {

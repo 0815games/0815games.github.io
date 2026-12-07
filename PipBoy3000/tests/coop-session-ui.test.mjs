@@ -736,6 +736,43 @@ test('Regression: joinAsGuest scheitert nicht bei synchronem sendHeartbeat und #
             guest.window.CoopSession.getState().phase === 'active',
             'Trupp-Beitritt muss auch bei synchronem sendHeartbeat funktionieren'
         );
+
+        // Side-Drawer einklappen/ausklappen und Trupp-Chat zwischen Host & Gast testen
+        const hostHud = host.window.document.getElementById('coop-hud');
+        const guestHud = guest.window.document.getElementById('coop-hud');
+        assert.equal(hostHud.classList.contains('coop-hud-collapsed'), true, 'Aktiver Trupp startet eingeklappt als schmale Seitenleiste');
+        host.window.document.getElementById('coop-drawer-tab').click();
+        assert.equal(hostHud.classList.contains('coop-hud-collapsed'), false, 'Klick auf Griffleiste klappt Seitenleiste aus');
+
+        const chatInput = host.window.document.getElementById('coop-chat-input');
+        chatInput.value = 'Hallo Partner!';
+        host.window.document.getElementById('coop-chat-send').click();
+        await waitFor(() =>
+            (guest.window.CoopSession.getState().chat || []).some(m => m.text === 'Hallo Partner!'),
+            'Gast muss Trupp-Chat-Nachricht empfangen'
+        );
+        assert.ok(guest.window.CoopSession.getState().unreadChat >= 1, 'Eingeklappter Gast erhält Ungelesen-Zähler');
+        assert.ok(guestHud.querySelector('#coop-chat-toast'), 'Eingeklappter Gast sieht Chat-Hinweis');
+        guest.window.document.getElementById('coop-drawer-tab').click();
+        assert.equal(guest.window.CoopSession.getState().unreadChat, 0, 'Ausklappen setzt Ungelesen-Zähler zurück');
+
+        // Sauberes Verlassen und erneuter zweiter Beitritt ohne Journal-Altlasten
+        await host.window.CoopSession.leave();
+        await waitFor(() =>
+            host.window.CoopSession.getState().phase === 'idle' &&
+            guest.window.CoopSession.getState().phase === 'idle',
+            'Beide müssen nach Leave sauber in idle landen'
+        );
+        assert.equal(guest.window.CoopReloadBarrier.isBlocked(), false, 'Boot-Sperre muss nach sauberem Verlassen aufgehoben sein');
+
+        await host.window.CoopSession.startAsHost('alice', 'Alice');
+        const found2 = await guest.window.CoopSession.findMyTeam();
+        await guest.window.CoopSession.joinAsGuest(found2);
+        await waitFor(() =>
+            host.window.CoopSession.getState().phase === 'active' &&
+            guest.window.CoopSession.getState().phase === 'active',
+            'Zweiter Trupp-Beitritt nacheinander muss fehlerfrei gelingen'
+        );
     } finally {
         await host.window.CoopSession?.leave?.().catch(() => {});
         await guest.window.CoopSession?.leave?.().catch(() => {});

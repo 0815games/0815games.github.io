@@ -390,7 +390,9 @@ window.Social = {
             const lvl = Number.isInteger(p.lvl) && p.lvl > 0 ? p.lvl : null;
             const sector = p.sector && Number.isInteger(p.sector.x) && Number.isInteger(p.sector.y)
                 ? {x:p.sector.x, y:p.sector.y} : null;
-            result.push({uid:other, sender:pair.sender, status:pair.status, name:typeof p.name === 'string' ? p.name : 'Unbekannter Charakter', online, lvl, sector});
+            const game = typeof p.game === 'string' && p.game.trim() ? p.game.trim().slice(0, 60) : (online ? 'Pip-Boy 3003' : null);
+            const activity = typeof p.activity === 'string' && p.activity.trim() ? p.activity.trim().slice(0, 60) : null;
+            result.push({uid:other, sender:pair.sender, status:pair.status, name:typeof p.name === 'string' ? p.name : 'Unbekannter Charakter', online, lvl, sector, game, activity});
         }
         return result;
     }

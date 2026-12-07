@@ -682,11 +682,18 @@ const Network = window.Network = {
             );
         }
         if (this.db && typeof this.db.ref === 'function' && typeof Game !== 'undefined' && Game.state && !Game.state.isGameOver && Game.state.player && Game.state.sector) {
+            let activity = 'Ödland';
+            if (Game.state.view === 'combat') activity = 'Im Kampf';
+            else if (Game.state.dungeonLevel) activity = `Dungeon E${Game.state.dungeonLevel}`;
+            else if (window.CoopSession && typeof window.CoopSession.isActive === 'function' && window.CoopSession.isActive()) activity = 'Koop-Trupp';
+            else if (Game.state.view === 'city') activity = 'In der Stadt';
+            else if (Game.state.view === 'friends') activity = 'Freunde-Menü';
             ops.push(
                 Promise.resolve(
                     this.db.ref('players/' + this.myId).set({
                         _session: id, lastSeen: now, name: Game.state.playerName || this.myDisplayName,
-                        x: Game.state.player.x, y: Game.state.player.y, sector: Game.state.sector, lvl: Game.state.lvl
+                        x: Game.state.player.x, y: Game.state.player.y, sector: Game.state.sector, lvl: Game.state.lvl,
+                        game: 'Pip-Boy 3003', activity
                     })
                 ).catch(e => console.error('Presence:', e))
             );

@@ -20687,6 +20687,12 @@
         );
       }
       if (this.db && typeof this.db.ref === "function" && typeof Game !== "undefined" && Game.state && !Game.state.isGameOver && Game.state.player && Game.state.sector) {
+        let activity = "Ödland";
+        if (Game.state.view === "combat") activity = "Im Kampf";
+        else if (Game.state.dungeonLevel) activity = `Dungeon E${Game.state.dungeonLevel}`;
+        else if (window.CoopSession && typeof window.CoopSession.isActive === "function" && window.CoopSession.isActive()) activity = "Koop-Trupp";
+        else if (Game.state.view === "city") activity = "In der Stadt";
+        else if (Game.state.view === "friends") activity = "Freunde-Menü";
         ops.push(
           Promise.resolve(
             this.db.ref("players/" + this.myId).set({
@@ -20696,7 +20702,9 @@
               x: Game.state.player.x,
               y: Game.state.player.y,
               sector: Game.state.sector,
-              lvl: Game.state.lvl
+              lvl: Game.state.lvl,
+              game: "Pip-Boy 3003",
+              activity
             })
           ).catch((e) => console.error("Presence:", e))
         );
@@ -21152,7 +21160,9 @@
         const online = typeof p.lastSeen === "number" && Date.now() - p.lastSeen < 12e4 && Date.now() >= p.lastSeen - 3e4;
         const lvl = Number.isInteger(p.lvl) && p.lvl > 0 ? p.lvl : null;
         const sector = p.sector && Number.isInteger(p.sector.x) && Number.isInteger(p.sector.y) ? { x: p.sector.x, y: p.sector.y } : null;
-        result.push({ uid: other, sender: pair.sender, status: pair.status, name: typeof p.name === "string" ? p.name : "Unbekannter Charakter", online, lvl, sector });
+        const game = typeof p.game === "string" && p.game.trim() ? p.game.trim().slice(0, 60) : online ? "Pip-Boy 3003" : null;
+        const activity = typeof p.activity === "string" && p.activity.trim() ? p.activity.trim().slice(0, 60) : null;
+        result.push({ uid: other, sender: pair.sender, status: pair.status, name: typeof p.name === "string" ? p.name : "Unbekannter Charakter", online, lvl, sector, game, activity });
       }
       return result;
     }
@@ -21543,16 +21553,83 @@
       const g = getGame();
       if (!g?.state || g.state.isGameOver) return;
       const profile = buildPlayerCombatProfile(uid, g.state, activeItems());
-      await write(`coopDirect/teams/${teamId}/profiles/${uid}`, {
-        ...profile,
-        lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1,
-        session
+      await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, (cur) => {
+        const existingChat = Array.isArray(cur?.chat) ? cur.chat : void 0;
+        return {
+          ...profile,
+          lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1,
+          session,
+          ...existingChat ? { chat: existingChat } : {}
+        };
       });
     }
     async function readMeta(teamId) {
       if (!HEX_ID.test(teamId)) throw new Error("Trupp-ID ungültig.");
       const meta = await read(`coopDirect/teams/${teamId}/meta`);
       return isObj(meta) ? meta : null;
+    }
+    async function requireTeamMember(teamId) {
+      const { uid, session } = currentCreds();
+      const meta = await readMeta(teamId);
+      const t = now();
+      if (!meta || !["waiting", "active"].includes(meta.state) || meta.host !== uid && meta.guest !== uid || !Number.isSafeInteger(meta.until) || meta.until <= t) {
+        throw new Error("Trupp nicht aktiv.");
+      }
+      assertSameSession(uid, session);
+      return { uid, session, meta, partnerUid: meta.host === uid ? meta.guest : meta.host };
+    }
+    async function sendChat({ teamId, text }) {
+      const clean = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
+      if (!clean) throw new Error("Nachricht leer.");
+      const { uid, session, meta } = await requireTeamMember(teamId);
+      const g = getGame();
+      const myName = String(
+        g?.state?.playerName || (meta.host === uid ? meta.hostName : meta.guestName) || "Spieler"
+      ).slice(0, 40);
+      const msg = {
+        id: randomHex2().slice(0, 12),
+        uid,
+        name: myName,
+        text: clean,
+        at: now()
+      };
+      await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, (cur) => {
+        const base = isObj(cur) ? copy3(cur) : g?.state && !g.state.isGameOver ? { ...buildPlayerCombatProfile(uid, g.state, activeItems()), lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1 } : { uid };
+        const prev = Array.isArray(base.chat) ? base.chat.filter((m) => isObj(m) && typeof m.text === "string") : [];
+        const nextChat = [...prev, msg].slice(-20);
+        return {
+          ...base,
+          uid,
+          session,
+          chat: nextChat
+        };
+      });
+      return msg;
+    }
+    async function readChat(teamId) {
+      const { uid, partnerUid } = await requireTeamMember(teamId);
+      const [mine, theirs] = await Promise.all([
+        read(`coopDirect/teams/${teamId}/profiles/${uid}/chat`).catch(() => null),
+        isKey(partnerUid) ? read(`coopDirect/teams/${teamId}/profiles/${partnerUid}/chat`).catch(() => null) : Promise.resolve(null)
+      ]);
+      const byId = /* @__PURE__ */ new Map();
+      for (const list of [mine, theirs]) {
+        if (!Array.isArray(list)) continue;
+        for (const m of list) {
+          if (!isObj(m) || typeof m.text !== "string" || !m.text.trim()) continue;
+          const id7 = typeof m.id === "string" && m.id ? m.id : `${m.uid || ""}:${m.at || 0}:${m.text}`;
+          if (!byId.has(id7)) {
+            byId.set(id7, {
+              id: id7,
+              uid: typeof m.uid === "string" ? m.uid : "",
+              name: typeof m.name === "string" && m.name.trim() ? m.name.trim().slice(0, 40) : "Partner",
+              text: m.text.slice(0, 160),
+              at: Number.isFinite(m.at) ? m.at : 0
+            });
+          }
+        }
+      }
+      return [...byId.values()].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id)).slice(-40);
     }
     async function requireActiveMember(teamId) {
       const { uid, session } = currentCreds();
@@ -22489,6 +22566,7 @@
     }
     return Object.freeze({
       findMyTeam,
+      readMeta,
       send,
       lookup: () => Promise.resolve({ status: "unknown" }),
       resolve: () => Promise.resolve({ status: "cancelled" }),
@@ -22513,6 +22591,8 @@
       settleLabCombat: (input) => settleCombatCore(input, ["won"]),
       settleLabCombatOutcome: (input) => settleCombatCore(input, ["won", "fled"]),
       syncCombatProfile,
+      sendChat,
+      readChat,
       createDirectSectorClients,
       readDungeon,
       startDungeon,
@@ -25510,6 +25590,40 @@
       }
     });
   }
+  function formatChatTime(ts) {
+    if (!Number.isFinite(ts) || ts <= 0) return "";
+    try {
+      const d = new Date(ts);
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    } catch {
+      return "";
+    }
+  }
+  function renderCoopChatMessages(container, messages, myUid) {
+    if (!container) return;
+    container.replaceChildren();
+    const list = Array.isArray(messages) ? messages : [];
+    if (!list.length) {
+      const empty = document.createElement("p");
+      empty.className = "text-green-700 text-[11px]";
+      empty.textContent = "Noch keine Funk-Nachrichten.";
+      container.appendChild(empty);
+      return;
+    }
+    for (const msg of list) {
+      const line = document.createElement("div");
+      line.className = msg.uid === myUid ? "text-green-200 leading-tight break-words" : "text-yellow-200 leading-tight break-words";
+      const timeStr = formatChatTime(msg.at);
+      const sender = document.createElement("strong");
+      sender.className = msg.uid === myUid ? "text-[#39ff14]" : "text-yellow-400";
+      sender.textContent = `${timeStr ? `[${timeStr}] ` : ""}${msg.uid === myUid ? "DU" : msg.name || "PARTNER"}: `;
+      const body = document.createElement("span");
+      body.textContent = msg.text;
+      line.append(sender, body);
+      container.appendChild(line);
+    }
+    container.scrollTop = container.scrollHeight;
+  }
   function renderCoopHud(sessionState, actions) {
     let hud = document.getElementById("coop-hud");
     if (!sessionState || !["waiting-guest", "joining", "active", "combat", "error", "recovering"].includes(sessionState.phase)) {
@@ -25519,8 +25633,8 @@
     const mainContent = document.getElementById("main-content");
     const mainPanel = document.getElementById("main-panel");
     const inMainContent = Boolean(mainContent);
-    const inlineClass = "coop-hud-inline shrink-0 w-full z-[900] bg-[#021202] border-b-2 border-[#39ff14] px-2.5 py-2 font-mono text-xs text-green-300 shadow-[0_4px_14px_rgba(0,0,0,0.85)] flex flex-col gap-1.5 max-h-[38dvh] overflow-y-auto overflow-x-hidden box-border";
-    const fixedClass = "fixed top-14 left-2 right-2 md:left-auto md:right-4 md:max-w-md z-[3500] bg-black/95 border-2 border-green-500 p-2 font-mono text-xs text-green-300 shadow-lg flex flex-col gap-2 max-h-[70dvh] overflow-y-auto";
+    const inlineClass = "coop-hud-inline font-mono text-xs text-green-300";
+    const fixedClass = "fixed top-14 right-0 z-[3500] flex flex-row items-start justify-end pointer-events-none font-mono text-xs text-green-300 max-w-[calc(100%-0.35rem)]";
     if (!hud) {
       hud = document.createElement("section");
       hud.id = "coop-hud";
@@ -25538,48 +25652,114 @@
       hud.style.top = "";
       mainContent.insertBefore(hud, mainPanel || mainContent.firstChild);
     }
+    if (hud.dataset.userToggled !== "1") {
+      hud.dataset.drawerOpen = sessionState.phase === "active" ? "0" : "1";
+    }
+    const isOpen = hud.dataset.drawerOpen !== "0";
+    hud.classList.toggle("coop-hud-collapsed", !isOpen);
+    const curSec = window.Game?.state?.sector;
+    const ownPos = window.Game?.state?.player;
+    const pos = sessionState.partnerPos;
+    const syncHealth = sessionState.syncHealth || "online";
+    const syncIcon = syncHealth === "offline" ? "🔴" : syncHealth === "reconnecting" ? "🟡" : "🟢";
+    const secLabel = curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) ? `S[${curSec.x},${curSec.y}] ` : "";
+    const dist = pos && Number.isInteger(pos.x) && Number.isInteger(pos.y) && ownPos && Number.isInteger(ownPos.x) && Number.isInteger(ownPos.y) ? ` · ${Math.abs(pos.x - ownPos.x) + Math.abs(pos.y - ownPos.y)}F` : "";
+    const minLeft = Number.isFinite(sessionState.until) ? ` · ⏳${Math.max(1, Math.ceil((sessionState.until - Date.now()) / 6e4))}m` : "";
+    const statusLineText = (pos && Number.isInteger(pos.x) && Number.isInteger(pos.y) ? `${secLabel}PARTNER [${pos.x},${pos.y}]${dist}` : sessionState.phase === "combat" ? `${secLabel}IM KAMPF` : `${secLabel}VERBUNDEN`) + minLeft;
+    const chatInputFocused = document.activeElement && document.activeElement.id === "coop-chat-input" && hud.contains(document.activeElement);
+    if (chatInputFocused && hud.querySelector("#coop-drawer-panel")) {
+      const msgBox = hud.querySelector("#coop-chat-messages");
+      renderCoopChatMessages(msgBox, sessionState.chat, window.Network?.myId);
+      const statusEl = hud.querySelector("#coop-status-line");
+      if (statusEl) statusEl.textContent = statusLineText;
+      const syncEl = hud.querySelector("#coop-sync-pill");
+      if (syncEl) syncEl.textContent = syncHealth === "offline" ? "🔴 OFFLINE" : syncHealth === "reconnecting" ? "🟡 RECONNECT" : "🟢 SYNC";
+      return;
+    }
     hud.replaceChildren();
+    const handleCol = document.createElement("div");
+    handleCol.className = "coop-drawer-handle-col";
+    const tabBtn = document.createElement("button");
+    tabBtn.type = "button";
+    tabBtn.id = "coop-drawer-tab";
+    tabBtn.className = "coop-drawer-tab";
+    tabBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    tabBtn.setAttribute("aria-label", isOpen ? "Trupp-Leiste einklappen" : "Trupp-Leiste ausklappen");
+    const arrowSpan = document.createElement("span");
+    arrowSpan.className = "font-bold text-sm leading-none";
+    arrowSpan.textContent = isOpen ? "›" : "‹";
+    const labelSpan = document.createElement("span");
+    labelSpan.className = "font-bold text-[11px] leading-none";
+    labelSpan.textContent = sessionState.phase === "waiting-guest" ? `WARTET ${syncIcon}` : `TRUPP ${syncIcon}`;
+    tabBtn.append(arrowSpan, labelSpan);
+    if (!isOpen && sessionState.unreadChat > 0) {
+      const badge = document.createElement("span");
+      badge.className = "text-yellow-300 font-bold text-[10px] animate-pulse";
+      badge.textContent = `💬${sessionState.unreadChat}`;
+      tabBtn.appendChild(badge);
+    }
+    tabBtn.onclick = () => {
+      const nextOpen = hud.dataset.drawerOpen === "0";
+      hud.dataset.userToggled = "1";
+      hud.dataset.drawerOpen = nextOpen ? "1" : "0";
+      if (nextOpen && typeof actions.clearUnread === "function") actions.clearUnread();
+      renderCoopHud(sessionState, actions);
+    };
+    handleCol.appendChild(tabBtn);
+    if (!isOpen && sessionState.chatToast) {
+      const toast = document.createElement("button");
+      toast.type = "button";
+      toast.id = "coop-chat-toast";
+      toast.className = "coop-chat-toast";
+      toast.textContent = `💬 ${sessionState.chatToast.name}: ${sessionState.chatToast.text}`;
+      toast.onclick = () => {
+        hud.dataset.userToggled = "1";
+        hud.dataset.drawerOpen = "1";
+        if (typeof actions.clearUnread === "function") actions.clearUnread();
+        renderCoopHud(sessionState, actions);
+        hud.querySelector("#coop-chat-input")?.focus();
+      };
+      handleCol.appendChild(toast);
+    }
+    const panel = document.createElement("div");
+    panel.id = "coop-drawer-panel";
+    panel.className = "coop-drawer-panel";
     const header = document.createElement("div");
-    header.className = "flex items-center justify-between gap-2 flex-wrap min-w-0";
+    header.className = "flex items-center justify-between gap-1.5 flex-wrap min-w-0 border-b border-green-900 pb-1";
     const title = document.createElement("strong");
-    title.className = "text-yellow-400 min-w-0 break-words";
+    title.className = "text-yellow-400 min-w-0 break-words text-sm";
     const roleLabel = sessionState.role === "host" ? "GASTGEBER" : "GAST";
     const partnerLabel = sessionState.partnerName || "Partner";
-    title.textContent = sessionState.phase === "waiting-guest" ? `TRUPP WARTET AUF ${partnerLabel.toUpperCase()} …` : sessionState.phase === "joining" ? `VERBINDE MIT ${partnerLabel.toUpperCase()} …` : sessionState.phase === "recovering" ? "HEIMATSPEICHER WIRD WIEDERHERGESTELLT …" : `KOOP (${roleLabel}) · ${partnerLabel}`;
+    title.textContent = sessionState.phase === "waiting-guest" ? `TRUPP WARTET: ${partnerLabel.toUpperCase()}` : sessionState.phase === "joining" ? `VERBINDE: ${partnerLabel.toUpperCase()} …` : sessionState.phase === "recovering" ? "HEIMAT WIEDERHERSTELLEN …" : `KOOP (${roleLabel}) · ${partnerLabel}`;
     header.appendChild(title);
     const statusWrap = document.createElement("div");
     statusWrap.className = "flex items-center gap-1.5 flex-wrap";
     const syncPill = document.createElement("span");
-    const syncHealth = sessionState.syncHealth || "online";
+    syncPill.id = "coop-sync-pill";
     syncPill.dataset.coopSync = syncHealth;
     if (syncHealth === "offline") {
-      syncPill.className = "px-1.5 py-0.5 border border-red-600 text-red-300 bg-red-950/60 text-[10px] font-bold";
+      syncPill.className = "px-1 py-0.5 border border-red-600 text-red-300 bg-red-950/60 text-[10px] font-bold";
       syncPill.textContent = "🔴 OFFLINE";
     } else if (syncHealth === "reconnecting") {
-      syncPill.className = "px-1.5 py-0.5 border border-yellow-500 text-yellow-300 bg-yellow-950/60 text-[10px] font-bold animate-pulse";
-      syncPill.textContent = "🟡 RECONNECT …";
+      syncPill.className = "px-1 py-0.5 border border-yellow-500 text-yellow-300 bg-yellow-950/60 text-[10px] font-bold animate-pulse";
+      syncPill.textContent = "🟡 RECONNECT";
     } else {
-      syncPill.className = "px-1.5 py-0.5 border border-green-700 text-[#39ff14] bg-green-950/40 text-[10px]";
+      syncPill.className = "px-1 py-0.5 border border-green-700 text-[#39ff14] bg-green-950/40 text-[10px]";
       syncPill.textContent = "🟢 SYNC";
     }
     statusWrap.appendChild(syncPill);
     const statusBadge = document.createElement("span");
-    statusBadge.className = "text-green-400";
-    const pos = sessionState.partnerPos;
-    const curSec = window.Game?.state?.sector;
-    const ownPos = window.Game?.state?.player;
-    const secLabel = curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) ? `S[${curSec.x},${curSec.y}] ` : "";
-    const dist = pos && Number.isInteger(pos.x) && Number.isInteger(pos.y) && ownPos && Number.isInteger(ownPos.x) && Number.isInteger(ownPos.y) ? ` · ${Math.abs(pos.x - ownPos.x) + Math.abs(pos.y - ownPos.y)}F` : "";
-    const minLeft = Number.isFinite(sessionState.until) ? ` · ⏳${Math.max(1, Math.ceil((sessionState.until - Date.now()) / 6e4))}m` : "";
-    statusBadge.textContent = (pos && Number.isInteger(pos.x) && Number.isInteger(pos.y) ? `${secLabel}PARTNER [${pos.x},${pos.y}]${dist}` : sessionState.phase === "combat" ? `${secLabel}IM KAMPF` : `${secLabel}VERBUNDEN`) + minLeft;
+    statusBadge.id = "coop-status-line";
+    statusBadge.className = "text-green-400 text-[11px]";
+    statusBadge.textContent = statusLineText;
     statusWrap.appendChild(statusBadge);
     header.appendChild(statusWrap);
-    hud.appendChild(header);
+    panel.appendChild(header);
     if (sessionState.pendingSector) {
       const secNotice = document.createElement("p");
       secNotice.className = "text-cyan-300";
       secNotice.textContent = `⏳ SEKTORWECHSEL NACH [${sessionState.pendingSector.toX},${sessionState.pendingSector.toY}] ANGEFRAGT …`;
-      hud.appendChild(secNotice);
+      panel.appendChild(secNotice);
     }
     if (sessionState.dungeon && sessionState.dungeon.status === "active") {
       const dNames = { market: "Supermarkt", cave: "Höhle", military: "Militärbunker", raider: "Raider-Lager", tower: "Funkturm" };
@@ -25607,27 +25787,27 @@
       }
       dBox.appendChild(dLine);
       dBox.appendChild(dSteps);
-      hud.appendChild(dBox);
+      panel.appendChild(dBox);
     } else if (sessionState.dungeon && sessionState.dungeon.status === "cleared") {
       const dDone = document.createElement("p");
       dDone.className = "text-[#39ff14] font-bold border border-green-700 bg-green-950/40 px-2 py-1";
       dDone.textContent = "🏆 KOOP-DUNGEON ABGESCHLOSSEN — TRESOR-BEUTE VERBUCHT!";
-      hud.appendChild(dDone);
+      panel.appendChild(dDone);
     }
     if (sessionState.trade && sessionState.trade.status === "open") {
       const tLine = document.createElement("p");
       tLine.className = "text-cyan-300";
       tLine.textContent = '🤝 SPIELER-HANDEL OFFEN — KLICKE "HANDEL" ZUM PRÜFEN';
-      hud.appendChild(tLine);
+      panel.appendChild(tLine);
     }
     if (sessionState.lastError) {
       const err = document.createElement("p");
       err.className = "text-red-400";
       err.textContent = sessionState.lastError;
-      hud.appendChild(err);
+      panel.appendChild(err);
     }
     const row = document.createElement("div");
-    row.className = "flex flex-wrap gap-2 items-center";
+    row.className = "flex flex-wrap gap-1.5 items-center";
     if (sessionState.phase === "active") {
       if (window.Game?.state?.view === "map" && typeof actions.move === "function") {
         const dpad = document.createElement("div");
@@ -25640,7 +25820,7 @@
         ]) {
           const stepBtn = document.createElement("button");
           stepBtn.type = "button";
-          stepBtn.className = "action-button text-xs px-2 py-1";
+          stepBtn.className = "coop-btn-compact";
           stepBtn.textContent = label;
           stepBtn.setAttribute("aria-label", titleText);
           stepBtn.onclick = () => actions.move(dx, dy);
@@ -25651,14 +25831,14 @@
       if (sessionState.role === "host") {
         const fightBtn = document.createElement("button");
         fightBtn.type = "button";
-        fightBtn.className = "action-button text-xs border-yellow-500 text-yellow-300";
+        fightBtn.className = "coop-btn-compact border-yellow-500 text-yellow-300";
         fightBtn.textContent = sessionState.dungeon && sessionState.dungeon.status === "active" ? `EBENE ${sessionState.dungeon.level} KAMPF` : "GEMEINSAMER KAMPF";
         fightBtn.onclick = () => actions.startCombat();
         row.appendChild(fightBtn);
         if (!sessionState.dungeon || sessionState.dungeon.status !== "active") {
           const dunToggle = document.createElement("button");
           dunToggle.type = "button";
-          dunToggle.className = "action-button text-xs border-yellow-600 text-yellow-200";
+          dunToggle.className = "coop-btn-compact border-yellow-600 text-yellow-200";
           dunToggle.textContent = hud.dataset.dungeonOpen === "1" ? "DUNGEON ▾" : "DUNGEON ▸";
           dunToggle.onclick = () => {
             hud.dataset.dungeonOpen = hud.dataset.dungeonOpen === "1" ? "0" : "1";
@@ -25669,7 +25849,7 @@
         if (curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) && typeof actions.proposeSector === "function") {
           const secToggle = document.createElement("button");
           secToggle.type = "button";
-          secToggle.className = "action-button text-xs border-cyan-500 text-cyan-300";
+          secToggle.className = "coop-btn-compact border-cyan-500 text-cyan-300";
           secToggle.textContent = hud.dataset.sectorOpen === "1" ? "SEKTOR ▾" : "SEKTOR ▸";
           secToggle.onclick = () => {
             hud.dataset.sectorOpen = hud.dataset.sectorOpen === "1" ? "0" : "1";
@@ -25681,7 +25861,7 @@
       if (typeof actions.openTrade === "function") {
         const tradeBtn = document.createElement("button");
         tradeBtn.type = "button";
-        tradeBtn.className = "action-button text-xs border-cyan-400 text-cyan-300";
+        tradeBtn.className = "coop-btn-compact border-cyan-400 text-cyan-300";
         tradeBtn.textContent = "HANDEL";
         tradeBtn.onclick = () => actions.openTrade();
         row.appendChild(tradeBtn);
@@ -25689,7 +25869,7 @@
       if (window.Game?.state?.view !== "map") {
         const mapBtn = document.createElement("button");
         mapBtn.type = "button";
-        mapBtn.className = "action-button text-xs";
+        mapBtn.className = "coop-btn-compact";
         mapBtn.textContent = "KARTE";
         mapBtn.onclick = () => window.UI?.switchView?.("map");
         row.appendChild(mapBtn);
@@ -25698,18 +25878,18 @@
     if (sessionState.phase === "error" && sessionState.role === "guest") {
       const recBtn = document.createElement("button");
       recBtn.type = "button";
-      recBtn.className = "action-button text-xs border-yellow-400 text-yellow-300";
+      recBtn.className = "coop-btn-compact border-yellow-400 text-yellow-300";
       recBtn.textContent = "HEIMAT WIEDERHERSTELLEN";
       recBtn.onclick = () => actions.recover();
       row.appendChild(recBtn);
     }
     const leaveBtn = document.createElement("button");
     leaveBtn.type = "button";
-    leaveBtn.className = "action-button text-xs border-red-500 text-red-400";
+    leaveBtn.className = "coop-btn-compact border-red-500 text-red-400";
     leaveBtn.textContent = sessionState.phase === "waiting-guest" ? "TRUPP ABBRECHEN" : "TRUPP VERLASSEN";
     leaveBtn.onclick = () => actions.leave();
     row.appendChild(leaveBtn);
-    hud.appendChild(row);
+    panel.appendChild(row);
     if (sessionState.phase === "active" && sessionState.role === "host" && hud.dataset.sectorOpen === "1" && curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) && typeof actions.proposeSector === "function") {
       const maxW = Number.isInteger(window.Game?.WORLD_W) ? window.Game.WORLD_W : 10;
       const maxH = Number.isInteger(window.Game?.WORLD_H) ? window.Game.WORLD_H : 10;
@@ -25721,7 +25901,7 @@
         if (nx < 0 || nx >= maxW || ny < 0 || ny >= maxH) continue;
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "action-button text-xs px-2 py-0.5 border-cyan-600 text-cyan-300";
+        btn.className = "coop-btn-compact border-cyan-600 text-cyan-300";
         btn.textContent = `${dir} [${nx},${ny}]`;
         btn.disabled = Boolean(sessionState.pendingSector);
         btn.onclick = () => {
@@ -25730,7 +25910,7 @@
         };
         secBar.appendChild(btn);
       }
-      hud.appendChild(secBar);
+      panel.appendChild(secBar);
     }
     if (sessionState.phase === "active" && sessionState.role === "host" && hud.dataset.dungeonOpen === "1" && (!sessionState.dungeon || sessionState.dungeon.status !== "active") && typeof actions.startDungeon === "function") {
       const dunBar = document.createElement("div");
@@ -25744,7 +25924,7 @@
       ]) {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "action-button text-xs px-2 py-0.5 border-yellow-600 text-yellow-300";
+        btn.className = "coop-btn-compact border-yellow-600 text-yellow-300";
         btn.textContent = label;
         btn.onclick = () => {
           hud.dataset.dungeonOpen = "0";
@@ -25752,8 +25932,54 @@
         };
         dunBar.appendChild(btn);
       }
-      hud.appendChild(dunBar);
+      panel.appendChild(dunBar);
     }
+    if (["waiting-guest", "active"].includes(sessionState.phase) && typeof actions.sendChat === "function") {
+      const chatBox = document.createElement("div");
+      chatBox.id = "coop-chat-box";
+      chatBox.className = "border-t border-green-900 pt-1.5 flex flex-col gap-1";
+      const chatTitle = document.createElement("span");
+      chatTitle.className = "text-[10px] text-green-500 uppercase tracking-wider font-bold";
+      chatTitle.textContent = "📻 TRUPP-FUNK (CHAT)";
+      chatBox.appendChild(chatTitle);
+      const chatMessages = document.createElement("div");
+      chatMessages.id = "coop-chat-messages";
+      chatMessages.className = "max-h-28 overflow-y-auto border border-green-900 bg-black/75 p-1.5 flex flex-col gap-0.5 text-[11px]";
+      renderCoopChatMessages(chatMessages, sessionState.chat, window.Network?.myId);
+      chatBox.appendChild(chatMessages);
+      const chatForm = document.createElement("form");
+      chatForm.className = "flex gap-1 items-center";
+      const chatInput = document.createElement("input");
+      chatInput.id = "coop-chat-input";
+      chatInput.type = "text";
+      chatInput.maxLength = 160;
+      chatInput.autocomplete = "off";
+      chatInput.placeholder = "Nachricht an Partner…";
+      chatInput.className = "flex-1 min-w-0 bg-black border border-green-700 text-green-300 px-1.5 py-0.5 text-xs";
+      chatInput.addEventListener("keydown", (e) => {
+        e.stopPropagation();
+      });
+      const chatSend = document.createElement("button");
+      chatSend.id = "coop-chat-send";
+      chatSend.type = "submit";
+      chatSend.className = "coop-btn-compact";
+      chatSend.textContent = "SENDEN";
+      chatForm.onsubmit = (e) => {
+        e.preventDefault();
+        const val = chatInput.value.trim();
+        if (!val) return;
+        chatInput.value = "";
+        chatSend.disabled = true;
+        Promise.resolve(actions.sendChat(val)).catch(() => {
+        }).finally(() => {
+          chatSend.disabled = false;
+        });
+      };
+      chatForm.append(chatInput, chatSend);
+      chatBox.appendChild(chatForm);
+      panel.appendChild(chatBox);
+    }
+    hud.append(handleCol, panel);
   }
   (() => {
     const clock = createServerClockOffset();
@@ -25769,11 +25995,17 @@
       pendingSector: null,
       dungeon: null,
       trade: null,
+      chat: [],
+      unreadChat: 0,
+      chatToast: null,
       syncHealth: "online",
       lastError: null
     };
     const appliedTradeIds = /* @__PURE__ */ new Set();
     const claimedDungeonIds = /* @__PURE__ */ new Set();
+    const seenChatIds = /* @__PURE__ */ new Set();
+    let chatToastTimer = null;
+    let chatRealtimeStop = null;
     let pollFailCount = 0;
     let activeRuntime = null;
     let waitTimer = null;
@@ -25803,6 +26035,18 @@
           state.lastError = err?.message || "Handel konnte nicht geöffnet werden.";
           notifyUi();
         }),
+        sendChat: (text) => api.sendChat(text).catch((err) => {
+          state.lastError = err?.message || "Nachricht konnte nicht gesendet werden.";
+          notifyUi();
+        }),
+        clearUnread: () => {
+          state.unreadChat = 0;
+          state.chatToast = null;
+          if (chatToastTimer) {
+            clearTimeout(chatToastTimer);
+            chatToastTimer = null;
+          }
+        },
         leave: () => api.leave().catch((err) => {
           state.lastError = err?.message || "Verlassen fehlgeschlagen.";
           notifyUi();
@@ -25856,6 +26100,116 @@
       if (movePulseTimer) {
         clearTimeout(movePulseTimer);
         movePulseTimer = null;
+      }
+      if (chatToastTimer) {
+        clearTimeout(chatToastTimer);
+        chatToastTimer = null;
+      }
+      if (chatRealtimeStop) {
+        try {
+          chatRealtimeStop();
+        } catch {
+        }
+        chatRealtimeStop = null;
+      }
+    };
+    const clearCompletedGuestJournalIfSafe = async () => {
+      if (window.CoopSaveGuard?.isLocked()) return;
+      let canRemoveFence = true;
+      try {
+        if (window.indexedDB && typeof window.indexedDB.open === "function") {
+          const store = createGuestSlotJournalStore(window.indexedDB);
+          const root = await store.read().catch(() => null);
+          if (root?.marker) {
+            if (!root.pending && ["released", "aborted"].includes(root.marker.phase)) {
+              await store.update((r) => ({ ...r, marker: null, pending: null }));
+            } else {
+              canRemoveFence = false;
+            }
+          }
+        }
+      } catch {
+      }
+      if (canRemoveFence) {
+        try {
+          window.localStorage?.removeItem?.(BOOT_FENCE_KEY);
+        } catch {
+        }
+      }
+    };
+    const refreshChat = async (http, teamId) => {
+      if (!http || typeof http.readChat !== "function" || !teamId || !["waiting-guest", "active", "combat"].includes(state.phase)) return;
+      try {
+        const messages = await http.readChat(teamId);
+        const myUid = window.Network?.myId;
+        const hud = document.getElementById("coop-hud");
+        const isDrawerOpen = !hud || hud.dataset.drawerOpen !== "0";
+        let newPartnerMsg = null;
+        let addedCount = 0;
+        for (const m of messages) {
+          if (!seenChatIds.has(m.id)) {
+            seenChatIds.add(m.id);
+            if (m.uid && m.uid !== myUid) {
+              addedCount++;
+              newPartnerMsg = m;
+            }
+          }
+        }
+        const changed = !sameJson(messages, state.chat);
+        if (changed) state.chat = messages;
+        if (!isDrawerOpen && addedCount > 0 && newPartnerMsg) {
+          state.unreadChat = (state.unreadChat || 0) + addedCount;
+          state.chatToast = { name: newPartnerMsg.name || state.partnerName || "Partner", text: newPartnerMsg.text };
+          if (chatToastTimer) clearTimeout(chatToastTimer);
+          chatToastTimer = setTimeout(() => {
+            chatToastTimer = null;
+            if (state.chatToast) {
+              state.chatToast = null;
+              notifyUi();
+            }
+          }, 5e3);
+        }
+        if (changed || !isDrawerOpen && addedCount > 0) notifyUi();
+      } catch {
+      }
+    };
+    const startChatRealtimeListener = (http, teamId) => {
+      if (chatRealtimeStop) {
+        try {
+          chatRealtimeStop();
+        } catch {
+        }
+        chatRealtimeStop = null;
+      }
+      const db = window.Network?.db;
+      if (!db || typeof db.ref !== "function" || !teamId) return;
+      try {
+        const ref2 = db.ref(`coopDirect/teams/${teamId}/profiles`);
+        if (!ref2 || typeof ref2.on !== "function") return;
+        let initial = true;
+        let debounce = null;
+        const fn = ref2.on("value", () => {
+          if (initial) {
+            initial = false;
+            return;
+          }
+          if (debounce) clearTimeout(debounce);
+          debounce = setTimeout(() => {
+            debounce = null;
+            refreshChat(http, teamId);
+          }, 80);
+        });
+        chatRealtimeStop = () => {
+          if (debounce) {
+            clearTimeout(debounce);
+            debounce = null;
+          }
+          try {
+            if (typeof ref2.off === "function") ref2.off("value", fn);
+          } catch {
+          }
+        };
+      } catch {
       }
     };
     const releaseAllGuards = ({ force = false } = {}) => {
@@ -26123,7 +26477,7 @@
       const loadInitialOrFreshSector = async (limit2, group) => {
         if (initialSectorLoaded) return sectorClient.load(limit2, group);
         let lastErr = null;
-        for (let attempt = 0; attempt < 30; attempt++) {
+        for (let attempt = 0; attempt < 36; attempt++) {
           if (!isCurrent()) break;
           try {
             const loaded = await sectorClient.load(limit2, group);
@@ -26131,7 +26485,13 @@
             return loaded;
           } catch (err) {
             lastErr = err;
-            if (attempt < 29 && /Sektorstand|verfügbar|fehlt|404/i.test(err?.message || "")) {
+            if (attempt > 0 && attempt % 4 === 0 && typeof http.readMeta === "function") {
+              const meta = await http.readMeta(teamId).catch(() => null);
+              if (meta && meta.state !== "active") {
+                throw new Error("Gastgeber hat den Trupp bereits beendet.");
+              }
+            }
+            if (attempt < 35 && /Sektorstand|verfügbar|fehlt|404/i.test(err?.message || "")) {
               await new Promise((r) => setTimeout(r, 400));
               continue;
             }
@@ -26272,6 +26632,8 @@
         redraw();
         notifyUi();
         startBackgroundLoops({ role, teamId, isCurrent, http, travelClient, runSectorHandoff });
+        startChatRealtimeListener(http, teamId);
+        refreshChat(http, teamId);
       } catch (err) {
         state.lastError = err?.message || "Truppstart fehlgeschlagen.";
         state.phase = "error";
@@ -26284,7 +26646,7 @@
           releaseAllGuards();
           await http.send({ operationId: randomHex(), action: "leave", input: { id: teamId } }).catch(() => {
           });
-          state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, lastError: err?.message || "Truppstart fehlgeschlagen." };
+          state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: err?.message || "Truppstart fehlgeschlagen." };
           activeRuntime = null;
         }
         notifyUi();
@@ -26374,6 +26736,7 @@
               notifyUi();
             }
           }
+          await refreshChat(http, teamId);
           let battle = null;
           try {
             battle = await http.readLabCombat(teamId);
@@ -26775,9 +27138,15 @@
             until: created.until || Date.now() + 9e4,
             partnerPos: null,
             pendingSector: null,
+            chat: [],
+            unreadChat: 0,
+            chatToast: null,
             lastError: null
           };
+          seenChatIds.clear();
           notifyUi();
+          startChatRealtimeListener(http, created.id);
+          let waitTick = 0;
           waitTimer = setInterval(async () => {
             if (state.phase !== "waiting-guest") {
               clearInterval(waitTimer);
@@ -26785,12 +27154,21 @@
               return;
             }
             try {
+              waitTick++;
+              if (waitTick % 2 === 1) await refreshChat(http, created.id);
               const res = await http.findMyTeam();
               const team = res?.team;
               if (!team || team.id !== created.id) {
                 clearInterval(waitTimer);
                 waitTimer = null;
-                state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, lastError: null };
+                if (chatRealtimeStop) {
+                  try {
+                    chatRealtimeStop();
+                  } catch {
+                  }
+                  chatRealtimeStop = null;
+                }
+                state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: null };
                 notifyUi();
                 return;
               }
@@ -26812,6 +27190,7 @@
         if (!team || !HEX_ID2.test(team.id || "") || team.state !== "active") throw new Error("Trupp nicht aktiv.");
         busy = true;
         try {
+          seenChatIds.clear();
           await clock.sync();
           await launchActiveWalk({ role: "host", team });
           return team;
@@ -26823,11 +27202,21 @@
         if (busy || state.phase !== "idle") throw new Error("Es läuft bereits ein Truppvorgang.");
         if (!team || !HEX_ID2.test(team.id || "")) throw new Error("Trupp-Einladung ungültig.");
         busy = true;
+        let joinedTeamOnServer = false;
         try {
           const net = assertLoggedIn();
           const game = window.Game;
           if (!game?.state || game.state.isGameOver || game.state.dungeonLevel || !Number.isInteger(game.state.saveSlot)) {
             throw new Error("Aktueller Spielstand kann keinem Trupp beitreten.");
+          }
+          if (window.indexedDB && typeof window.indexedDB.open === "function") {
+            const preStore = createGuestSlotJournalStore(window.indexedDB);
+            const preJournal = await preStore.read().catch(() => null);
+            if (preJournal?.marker && (["entering", "active"].includes(preJournal.marker.phase) || preJournal.pending)) {
+              await api.recoverIfNeeded().catch(() => {
+              });
+            }
+            await clearCompletedGuestJournalIfSafe();
           }
           if (typeof net.flushSavesForSlot === "function") {
             await Promise.resolve(net.flushSavesForSlot(game.state.saveSlot)).catch(() => {
@@ -26878,10 +27267,18 @@
             action: "join",
             input: { id: team.id, slot: game.state.saveSlot, name: game.state.playerName }
           });
+          joinedTeamOnServer = true;
+          seenChatIds.clear();
           const refreshed = (await http.findMyTeam())?.team || { ...team, state: "active" };
           await launchActiveWalk({ role: "guest", team: refreshed });
           return refreshed;
         } catch (err) {
+          if (joinedTeamOnServer) {
+            busy = false;
+            await api.leave({ teamId: team.id }).catch(() => {
+            });
+            busy = true;
+          }
           const msg = err?.message || "Truppbeitritt fehlgeschlagen.";
           window.UI?.log?.(msg, "text-red-400");
           const showAlert = window.PipDialog?.alert || window.PipDialog?.info;
@@ -26893,6 +27290,17 @@
         } finally {
           busy = false;
         }
+      },
+      async sendChat(text) {
+        if (!state.teamId || !["waiting-guest", "active", "combat"].includes(state.phase)) {
+          throw new Error("Trupp-Chat nur im Trupp verfügbar.");
+        }
+        const http = activeRuntime?.http || createHttp({ commitAsRelease: true });
+        const msg = await http.sendChat({ teamId: state.teamId, text });
+        seenChatIds.add(msg.id);
+        state.chat = [...Array.isArray(state.chat) ? state.chat : [], msg].slice(-40);
+        notifyUi();
+        return msg;
       },
       async startCombat() {
         if (state.phase !== "active" || state.role !== "host") return;
@@ -27014,8 +27422,10 @@
             releaseAllGuards({ force: canForce });
           }
           activeRuntime = null;
+          seenChatIds.clear();
           document.querySelectorAll('[data-coop-combat-overlay="1"], #coop-trade-overlay').forEach((el) => el.remove());
           normalizeStateAfterLeave();
+          await clearCompletedGuestJournalIfSafe();
           state = {
             phase: "idle",
             role: null,
@@ -27027,6 +27437,9 @@
             pendingSector: null,
             dungeon: null,
             trade: null,
+            chat: [],
+            unreadChat: 0,
+            chatToast: null,
             lastError: null
           };
           busy = false;
@@ -27068,11 +27481,7 @@
               await rec.journal.beginRelease();
               await rec.journal.retry();
             }
-            try {
-              window.localStorage.removeItem(BOOT_FENCE_KEY);
-            } catch {
-            }
-            state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, lastError: null };
+            state = { phase: "idle", role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: null };
             window.UI?.log?.("Heimatspeicher nach Unterbrechung sicher wiederhergestellt.", "text-green-400");
           } finally {
             if (inputToken && window.CoopInputGuard?.isLocked()) {
@@ -27087,6 +27496,7 @@
               } catch {
               }
             }
+            await clearCompletedGuestJournalIfSafe();
             notifyUi();
             if (typeof window.Game?.renderStaticMap === "function") window.Game.renderStaticMap();
             if (typeof window.Game?.draw === "function") window.Game.draw();
@@ -39311,7 +39721,7 @@
       }
       document.addEventListener("click", (e) => {
         if (!e.target || !document.contains(e.target)) return;
-        if (e.target && e.target.closest && e.target.closest("#update-banner, #afk-popup, #tutorial-feld, #tutorial-zeiger, #vault-anim-layer, #game-toast-container, #crash-overlay")) return;
+        if (e.target && e.target.closest && e.target.closest("#update-banner, #afk-popup, #tutorial-feld, #tutorial-zeiger, #vault-anim-layer, #game-toast-container, #crash-overlay, #social-popup, #coop-hud")) return;
         if (this.els.navMenu && !this.els.navMenu.classList.contains("hidden")) {
           if (!this.els.navMenu.contains(e.target) && e.target !== this.els.btnMenu) {
             this.toggleMenu();
@@ -39501,6 +39911,10 @@
           }
           return;
         }
+      }
+      const focusTag = e.target && typeof e.target.tagName === "string" ? e.target.tagName.toLowerCase() : "";
+      if (["input", "textarea", "select"].includes(focusTag) || e.target?.isContentEditable) {
+        return;
       }
       if (Game.state.inDialog) {
         if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d"].includes(e.key)) {
@@ -43795,7 +44209,8 @@
       const open = document.getElementById("social-popup-open");
       const accept = document.getElementById("social-popup-accept");
       const reject = document.getElementById("social-popup-reject");
-      let currentSignature = "", currentAction = null;
+      const coopJoin = document.getElementById("social-popup-coop-join");
+      let currentSignature = "", currentAction = null, currentCoopInvite = null, lastCoopInviteId = "";
       if (close) close.onclick = () => {
         dismissed = currentSignature;
         if (popup) popup.hidden = true;
@@ -43803,7 +44218,7 @@
       if (open) open.onclick = () => {
         dismissed = currentSignature;
         if (popup) popup.hidden = true;
-        if (valid2() && Game.state.view === "map" && !Game.state.inDialog) this.switchView("friends");
+        if (valid2() && Game.state.view !== "friends" && !Game.state.inDialog) this.switchView("friends");
       };
       const valid2 = () => {
         if (stopped || !Game.state || Game.state.isGameOver) return false;
@@ -43815,7 +44230,7 @@
         }
       };
       const decide = async (status) => {
-        if (actionBusy || !currentAction || !valid2() || !popup || popup.hidden || Game.state.view !== "map" || Game.state.inDialog) return;
+        if (actionBusy || !currentAction || !valid2() || !popup || popup.hidden || Game.state.inDialog || ["combat", "dead"].includes(Game.state.view)) return;
         const action = currentAction;
         let success = false;
         actionBusy = true;
@@ -43843,6 +44258,26 @@
       };
       if (accept) accept.onclick = () => decide("accepted");
       if (reject) reject.onclick = () => decide("declined");
+      if (coopJoin) coopJoin.onclick = async () => {
+        if (actionBusy || !currentCoopInvite || !valid2() || !window.CoopSession || typeof window.CoopSession.joinAsGuest !== "function") return;
+        const team = currentCoopInvite;
+        actionBusy = true;
+        coopJoin.disabled = true;
+        if (popupError) popupError.hidden = true;
+        try {
+          await window.CoopSession.joinAsGuest(team);
+          if (valid2() && popup) popup.hidden = true;
+        } catch (err) {
+          if (valid2() && popupError) {
+            popupError.textContent = err && err.message || "Truppbeitritt fehlgeschlagen.";
+            popupError.hidden = false;
+          }
+        } finally {
+          actionBusy = false;
+          coopJoin.disabled = false;
+        }
+        if (valid2()) await check();
+      };
       const check = async () => {
         if (!valid2()) {
           if (!stopped) this.stopSocialNotice();
@@ -43860,24 +44295,38 @@
           }
           const friends = await Social.liste();
           if (!valid2() || actionBusy) return;
-          const requests = friends.filter((f) => f.status === "pending" && f.sender !== ctx.uid);
           const coopInvite = window.CoopSession && typeof window.CoopSession.findMyTeam === "function" && !window.CoopSession.isActive() ? await window.CoopSession.findMyTeam().catch(() => null) : null;
           if (!valid2() || actionBusy) return;
+          const requests = friends.filter((f) => f.status === "pending" && f.sender !== ctx.uid);
           const hasCoopInvite = !!(coopInvite && coopInvite.state === "waiting" && coopInvite.guest === ctx.uid);
           const count = hasCoopInvite ? 1 : 0;
           this.socialNoticeAnzeige(count, requests.length);
           const nextSignature = JSON.stringify([requests.map((f) => f.uid).sort(), hasCoopInvite ? coopInvite.id : ""]);
           if (popupError && nextSignature !== currentSignature) popupError.hidden = true;
           currentSignature = nextSignature;
+          currentCoopInvite = hasCoopInvite ? coopInvite : null;
           currentAction = requests.length === 1 && !hasCoopInvite ? { kind: "friend", uid: requests[0].uid } : null;
           if (accept) accept.hidden = !currentAction;
           if (reject) reject.hidden = !currentAction;
+          if (coopJoin) coopJoin.hidden = !(hasCoopInvite && !requests.length);
+          if (hasCoopInvite && coopInvite.id !== lastCoopInviteId) {
+            lastCoopInviteId = coopInvite.id;
+            if (Game.state.view === "friends" && typeof this.refreshFriendsNow === "function") {
+              this.refreshFriendsNow();
+            }
+          } else if (!hasCoopInvite && lastCoopInviteId) {
+            lastCoopInviteId = "";
+            if (Game.state.view === "friends" && typeof this.refreshFriendsNow === "function") {
+              this.refreshFriendsNow();
+            }
+          }
           if (!requests.length && !count) {
             dismissed = "";
             if (popup) popup.hidden = true;
           } else if (popup && popupText) {
             const popupsErlaubt = !window.PipSettings || window.PipSettings.get("socialPopups");
-            const safe = popupsErlaubt && Game.state.view === "map" && !Game.state.inDialog;
+            const viewAllowed = !["combat", "dead"].includes(Game.state.view) && (hasCoopInvite || Game.state.view !== "friends");
+            const safe = popupsErlaubt && viewAllowed && !Game.state.inDialog;
             popup.hidden = !safe || dismissed === currentSignature;
             const parts2 = [];
             if (requests.length) parts2.push(`${requests.length} Freundschaftsanfrage${requests.length === 1 ? "" : "n"}`);
@@ -43894,21 +44343,63 @@
           pending = false;
         }
       };
+      const listeners = [];
+      let realtimeDebounce = null;
+      const scheduleRealtimeCheck = () => {
+        if (stopped) return;
+        if (realtimeDebounce) clearTimeout(realtimeDebounce);
+        realtimeDebounce = setTimeout(() => {
+          realtimeDebounce = null;
+          if (!stopped && valid2()) check();
+        }, 60);
+      };
+      if (Network.db && typeof Network.db.ref === "function") {
+        for (const path of [`coopDirect/invites/${ctx.uid}`, `experimentalFriendIndex/${ctx.uid}`]) {
+          try {
+            const ref2 = Network.db.ref(path);
+            if (ref2 && typeof ref2.on === "function") {
+              let initial = true;
+              const fn = ref2.on("value", () => {
+                if (initial) {
+                  initial = false;
+                  return;
+                }
+                scheduleRealtimeCheck();
+              });
+              listeners.push({ ref: ref2, fn });
+            }
+          } catch (_) {
+          }
+        }
+      }
       const timer = setInterval(check, 1e4);
       this._socialNoticeStop = () => {
         stopped = true;
         clearInterval(timer);
+        if (realtimeDebounce) {
+          clearTimeout(realtimeDebounce);
+          realtimeDebounce = null;
+        }
+        for (const { ref: ref2, fn } of listeners) {
+          try {
+            if (typeof ref2.off === "function") ref2.off("value", fn);
+          } catch (_) {
+          }
+        }
       };
       check();
     },
     stopFriendsRefresh: function() {
       if (this._friendsRefreshStop) this._friendsRefreshStop();
       this._friendsRefreshStop = null;
+      this.refreshFriendsNow = null;
     },
     renderFriends: function() {
       const message = document.getElementById("friends-message");
       const list = document.getElementById("friends-list");
       const registrationError = document.getElementById("friends-registration-error");
+      const summaryEl = document.getElementById("friends-online-summary");
+      const refreshBtn = document.getElementById("friends-manual-refresh");
       const form = document.getElementById("friends-search");
       const name5 = document.getElementById("friends-name");
       if (!message || !list || !form || !name5) return;
@@ -43921,10 +44412,15 @@
         message.textContent = text;
         message.className = fehler ? "text-sm text-red-400" : "text-sm text-green-300";
       };
+      const setBusyControls = (disabled) => {
+        const submitBtn = form.querySelector("button");
+        if (submitBtn) submitBtn.disabled = disabled;
+        if (refreshBtn) refreshBtn.disabled = disabled;
+      };
       const running = async (fn, erfolg) => {
         if (busy) return;
         busy = true;
-        form.querySelector("button").disabled = true;
+        setBusyControls(true);
         try {
           melden("VERBINDUNG LÄUFT …");
           await fn();
@@ -43934,7 +44430,7 @@
           melden(code === "PERMISSION_DENIED" || code === "permission-denied" ? "Zugriff verweigert. Sitzung geändert, Aktion veraltet oder Regeln nicht aktiv." : e && e.message || "Verbindung fehlgeschlagen.", true);
         } finally {
           busy = false;
-          form.querySelector("button").disabled = false;
+          setBusyControls(false);
         }
       };
       const anzeigen = async (automatic = false) => {
@@ -43943,7 +44439,16 @@
         const myCoopTeam = window.CoopSession && typeof window.CoopSession.findMyTeam === "function" ? await window.CoopSession.findMyTeam().catch(() => null) : null;
         const coopSessionState = window.CoopSession && typeof window.CoopSession.getState === "function" ? window.CoopSession.getState() : null;
         if (!sichtbar2() || callRevision !== revision || automatic && busy) return;
-        const signature = JSON.stringify([eintraege, myCoopTeam, coopSessionState?.phase || "idle"]);
+        const isPeer = (e) => Boolean(myCoopTeam && (myCoopTeam.host === e.uid || myCoopTeam.guest === e.uid));
+        const visibleEntries = eintraege.filter((e) => e.status === "pending" || e.online || isPeer(e));
+        const onlineAccepted = eintraege.filter((e) => e.status === "accepted" && e.online).length;
+        const offlineHidden = eintraege.filter((e) => e.status === "accepted" && !e.online && !isPeer(e)).length;
+        if (summaryEl) {
+          const parts2 = [`${onlineAccepted} ONLINE`];
+          if (offlineHidden > 0) parts2.push(`${offlineHidden} OFFLINE AUSGEBLENDET`);
+          summaryEl.textContent = parts2.join(" · ");
+        }
+        const signature = JSON.stringify([visibleEntries, offlineHidden, myCoopTeam, coopSessionState?.phase || "idle"]);
         if (automatic && signature === lastSignature) {
           if (autoFehler) {
             autoFehler = false;
@@ -43963,7 +44468,16 @@
           melden("Noch keine Freunde oder offenen Anfragen.");
           return;
         }
-        for (const eintrag of eintraege) {
+        if (!visibleEntries.length) {
+          const emptyNote = document.createElement("p");
+          emptyNote.className = "text-xs text-yellow-400 border border-green-900 bg-green-950/20 p-3";
+          emptyNote.textContent = offlineHidden > 0 ? `Kein Freund gerade online (${offlineHidden} Offline-Freund${offlineHidden === 1 ? "" : "e"} ausgeblendet).` : "Keine sichtbaren Einträge.";
+          list.appendChild(emptyNote);
+          if (focused) name5.focus();
+          if (!automatic) melden("Stand aktualisiert.");
+          return;
+        }
+        for (const eintrag of visibleEntries) {
           const row = document.createElement("section");
           row.className = "border border-green-800 bg-green-950/30 p-3 flex flex-col gap-2";
           row.dataset.friendUid = eintrag.uid;
@@ -43977,8 +44491,17 @@
           titel.textContent = [eintrag.name, ...details].join(" · ");
           const status = document.createElement("span");
           status.className = "block text-xs text-yellow-400 mt-0.5";
-          status.textContent = eintrag.status === "accepted" ? eintrag.online ? "ONLINE · aktueller Charakter" : "OFFLINE · zuletzt gespielter Charakter" : eintrag.sender === Network.myId ? "ANFRAGE GESENDET" : "FREUNDSCHAFTSANFRAGE";
+          status.textContent = eintrag.status === "accepted" ? eintrag.online ? "ONLINE · aktueller Charakter" : "OFFLINE · aktiver Trupp" : eintrag.sender === Network.myId ? "ANFRAGE GESENDET" : "FREUNDSCHAFTSANFRAGE";
           beschreibung.append(titel, status);
+          if (eintrag.status === "accepted") {
+            const gameInfo = document.createElement("span");
+            gameInfo.className = "block text-xs text-cyan-300 mt-0.5";
+            const gameName = eintrag.game || (eintrag.online ? "Pip-Boy 3003" : null);
+            if (gameName) {
+              gameInfo.textContent = `SPIEL: ${gameName}${eintrag.activity ? ` · ${eintrag.activity}` : ""}`;
+              beschreibung.appendChild(gameInfo);
+            }
+          }
           const actionsRow = document.createElement("div");
           actionsRow.className = "flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-green-900/50";
           const primaryActions = document.createElement("div");
@@ -44127,6 +44650,53 @@
           await anzeigen();
         }, "Anfrage gesendet.");
       };
+      if (refreshBtn) {
+        refreshBtn.onclick = () => {
+          if (!sichtbar2()) return;
+          running(async () => {
+            if (typeof Network !== "undefined" && typeof Network.sendHeartbeat === "function") {
+              await Promise.resolve(Network.sendHeartbeat()).catch(() => {
+              });
+            }
+            nextRegistrationAttempt = 0;
+            await checkRegistration();
+            await anzeigen(false);
+          }, "Freundesliste aktualisiert.");
+        };
+      }
+      this.refreshFriendsNow = () => {
+        if (!sichtbar2() || busy || polling) return;
+        polling = true;
+        anzeigen(true).catch(() => {
+        }).finally(() => {
+          polling = false;
+        });
+      };
+      const listeners = [];
+      let realtimeDebounce = null;
+      if (typeof Network !== "undefined" && Network.myId && Network.db && typeof Network.db.ref === "function") {
+        for (const path of [`coopDirect/invites/${Network.myId}`, `experimentalFriendIndex/${Network.myId}`]) {
+          try {
+            const ref2 = Network.db.ref(path);
+            if (ref2 && typeof ref2.on === "function") {
+              let initial = true;
+              const fn = ref2.on("value", () => {
+                if (initial) {
+                  initial = false;
+                  return;
+                }
+                if (realtimeDebounce) clearTimeout(realtimeDebounce);
+                realtimeDebounce = setTimeout(() => {
+                  realtimeDebounce = null;
+                  if (this.refreshFriendsNow) this.refreshFriendsNow();
+                }, 60);
+              });
+              listeners.push({ ref: ref2, fn });
+            }
+          } catch (_) {
+          }
+        }
+      }
       running(anzeigen);
       const timer = setInterval(async () => {
         if (!sichtbar2()) {
@@ -44151,6 +44721,16 @@
         disposed = true;
         ++revision;
         clearInterval(timer);
+        if (realtimeDebounce) {
+          clearTimeout(realtimeDebounce);
+          realtimeDebounce = null;
+        }
+        for (const { ref: ref2, fn } of listeners) {
+          try {
+            if (typeof ref2.off === "function") ref2.off("value", fn);
+          } catch (_) {
+          }
+        }
       };
     }
   });
@@ -44484,14 +45064,16 @@
       const mySec = Game.state && Game.state.sector ? `[${Game.state.sector.x},${Game.state.sector.y}]` : "[?,?]";
       const myEntry = document.createElement("div");
       myEntry.className = "text-green-400 font-bold border-b border-green-900 py-1";
-      myEntry.textContent = `> ${myName} ${mySec}`;
+      myEntry.textContent = `> ${myName} ${mySec} · Pip-Boy 3003`;
       this.els.playerListContent.appendChild(myEntry);
       for (let pid in Network.otherPlayers) {
         const p = Network.otherPlayers[pid];
         const div = document.createElement("div");
         div.className = "text-green-200 text-sm py-1";
         const pSec = p.sector ? `[${p.sector.x},${p.sector.y}]` : "[?,?]";
-        div.textContent = `${p.name} ${pSec}`;
+        const pGame = p.game || "Pip-Boy 3003";
+        const pAct = p.activity ? ` · ${p.activity}` : "";
+        div.textContent = `${p.name} ${pSec} · ${pGame}${pAct}`;
         this.els.playerListContent.appendChild(div);
       }
     },
@@ -48458,6 +49040,16 @@
     "Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.75",
+      datum: "2026-11-24",
+      title: "Koop-Seitenleiste mit Trupp-Chat, Sofort-Einladung & Online-Freundesliste",
+      punkte: [
+        "Koop-Seitenleiste & Trupp-Funk (`coop-session.js`, `firebase-coop-client.mjs`, `shell/style.css`): Die riesige obere Trupp-Leiste wurde durch eine kompakte, rechts ein- und ausfahrbare Seitenleiste (`#coop-drawer-tab`) ersetzt — inklusive Live-**Trupp-Chat** (`#coop-chat-input`) zwischen Gastgeber und Gast schon beim Warten sowie während des Spiels.",
+        "Sofort-Popup & Gast-Stabilität (`ui_friends.js`, `coop-session.js`): Trupp-Einladungen lösen über Firebase-Echtzeit-Listener sofort eine Meldung inkl. direktem **`TRUPP BEITRETEN`**-Knopf auf allen Ansichten außerhalb des Kampfes (auch im `FREUNDE`-Tab) aus; verbliebene Gast-Slot-Marker werden beim sauberen Verlassen und vor einem neuen Beitritt bereinigt, sodass ein zweiter Koop-Beitritt zuverlässig gelingt.",
+        "Freunde-Tab (`templates/friends.html`, `ui_friends.js`, `network.js`, `social.js`): Neuer manueller **`↻ AKTUALISIEREN`**-Button, Anzeige welches Spiel und welche Aktivität Freunde gerade spielen (`SPIEL: Pip-Boy 3003`), und Offline-Freunde werden automatisch ausgeblendet (nur Online-Freunde und offene Anfragen sind sichtbar)."
+      ]
+    },
     {
       version: "14.0.74",
       datum: "2026-11-24",

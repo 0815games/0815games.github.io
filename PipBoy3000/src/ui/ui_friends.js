@@ -34,19 +34,20 @@ Object.assign(UI, {
         const open = document.getElementById('social-popup-open');
         const accept = document.getElementById('social-popup-accept');
         const reject = document.getElementById('social-popup-reject');
-        let currentSignature = '', currentAction = null;
+        const coopJoin = document.getElementById('social-popup-coop-join');
+        let currentSignature = '', currentAction = null, currentCoopInvite = null, lastCoopInviteId = '';
         if (close) close.onclick = () => { dismissed = currentSignature; if (popup) popup.hidden = true; };
         if (open) open.onclick = () => {
             dismissed = currentSignature;
             if (popup) popup.hidden = true;
-            if (valid() && Game.state.view === 'map' && !Game.state.inDialog) this.switchView('friends');
+            if (valid() && Game.state.view !== 'friends' && !Game.state.inDialog) this.switchView('friends');
         };
         const valid = () => {
             if (stopped || !Game.state || Game.state.isGameOver) return false;
             try { Social.nochAktiv(ctx); return true; } catch (_) { return false; }
         };
         const decide = async status => {
-            if (actionBusy || !currentAction || !valid() || !popup || popup.hidden || Game.state.view !== 'map' || Game.state.inDialog) return;
+            if (actionBusy || !currentAction || !valid() || !popup || popup.hidden || Game.state.inDialog || ['combat', 'dead'].includes(Game.state.view)) return;
             const action = currentAction;
             let success = false;
             actionBusy = true;
@@ -71,6 +72,26 @@ Object.assign(UI, {
         };
         if (accept) accept.onclick = () => decide('accepted');
         if (reject) reject.onclick = () => decide('declined');
+        if (coopJoin) coopJoin.onclick = async () => {
+            if (actionBusy || !currentCoopInvite || !valid() || !window.CoopSession || typeof window.CoopSession.joinAsGuest !== 'function') return;
+            const team = currentCoopInvite;
+            actionBusy = true;
+            coopJoin.disabled = true;
+            if (popupError) popupError.hidden = true;
+            try {
+                await window.CoopSession.joinAsGuest(team);
+                if (valid() && popup) popup.hidden = true;
+            } catch (err) {
+                if (valid() && popupError) {
+                    popupError.textContent = (err && err.message) || 'Truppbeitritt fehlgeschlagen.';
+                    popupError.hidden = false;
+                }
+            } finally {
+                actionBusy = false;
+                coopJoin.disabled = false;
+            }
+            if (valid()) await check();
+        };
         const check = async () => {
             if (!valid()) { if (!stopped) this.stopSocialNotice(); return; }
             if (pending || actionBusy) return;
@@ -81,24 +102,38 @@ Object.assign(UI, {
                 if (connected !== true) { this.socialNoticeAnzeige(0); if (popup) popup.hidden = true; return; }
                 const friends = await Social.liste();
                 if (!valid() || actionBusy) return;
-                const requests = friends.filter(f => f.status === 'pending' && f.sender !== ctx.uid);
                 const coopInvite = window.CoopSession && typeof window.CoopSession.findMyTeam === 'function' && !window.CoopSession.isActive()
                     ? await window.CoopSession.findMyTeam().catch(() => null) : null;
                 if (!valid() || actionBusy) return;
+                const requests = friends.filter(f => f.status === 'pending' && f.sender !== ctx.uid);
                 const hasCoopInvite = !!(coopInvite && coopInvite.state === 'waiting' && coopInvite.guest === ctx.uid);
                 const count = hasCoopInvite ? 1 : 0;
                 this.socialNoticeAnzeige(count, requests.length);
                 const nextSignature = JSON.stringify([requests.map(f => f.uid).sort(), hasCoopInvite ? coopInvite.id : '']);
                 if (popupError && nextSignature !== currentSignature) popupError.hidden = true;
                 currentSignature = nextSignature;
+                currentCoopInvite = hasCoopInvite ? coopInvite : null;
                 currentAction = requests.length === 1 && !hasCoopInvite
                     ? {kind:'friend', uid:requests[0].uid} : null;
                 if (accept) accept.hidden = !currentAction;
                 if (reject) reject.hidden = !currentAction;
+                if (coopJoin) coopJoin.hidden = !(hasCoopInvite && !requests.length);
+                if (hasCoopInvite && coopInvite.id !== lastCoopInviteId) {
+                    lastCoopInviteId = coopInvite.id;
+                    if (Game.state.view === 'friends' && typeof this.refreshFriendsNow === 'function') {
+                        this.refreshFriendsNow();
+                    }
+                } else if (!hasCoopInvite && lastCoopInviteId) {
+                    lastCoopInviteId = '';
+                    if (Game.state.view === 'friends' && typeof this.refreshFriendsNow === 'function') {
+                        this.refreshFriendsNow();
+                    }
+                }
                 if (!requests.length && !count) { dismissed = ''; if (popup) popup.hidden = true; }
                 else if (popup && popupText) {
                     const popupsErlaubt = !window.PipSettings || window.PipSettings.get('socialPopups');
-                    const safe = popupsErlaubt && Game.state.view === 'map' && !Game.state.inDialog;
+                    const viewAllowed = !['combat', 'dead'].includes(Game.state.view) && (hasCoopInvite || Game.state.view !== 'friends');
+                    const safe = popupsErlaubt && viewAllowed && !Game.state.inDialog;
                     popup.hidden = !safe || dismissed === currentSignature;
                     const parts = [];
                     if (requests.length) parts.push(`${requests.length} Freundschaftsanfrage${requests.length === 1 ? '' : 'n'}`);
@@ -109,18 +144,53 @@ Object.assign(UI, {
             } catch (_) { if (valid()) { this.socialNoticeAnzeige(0); if (popup) popup.hidden = true; } }
             finally { pending = false; }
         };
+        const listeners = [];
+        let realtimeDebounce = null;
+        const scheduleRealtimeCheck = () => {
+            if (stopped) return;
+            if (realtimeDebounce) clearTimeout(realtimeDebounce);
+            realtimeDebounce = setTimeout(() => {
+                realtimeDebounce = null;
+                if (!stopped && valid()) check();
+            }, 60);
+        };
+        if (Network.db && typeof Network.db.ref === 'function') {
+            for (const path of [`coopDirect/invites/${ctx.uid}`, `experimentalFriendIndex/${ctx.uid}`]) {
+                try {
+                    const ref = Network.db.ref(path);
+                    if (ref && typeof ref.on === 'function') {
+                        let initial = true;
+                        const fn = ref.on('value', () => {
+                            if (initial) { initial = false; return; }
+                            scheduleRealtimeCheck();
+                        });
+                        listeners.push({ref, fn});
+                    }
+                } catch (_) { /* fallback polling handles updates */ }
+            }
+        }
         const timer = setInterval(check, 10000);
-        this._socialNoticeStop = () => { stopped = true; clearInterval(timer); };
+        this._socialNoticeStop = () => {
+            stopped = true;
+            clearInterval(timer);
+            if (realtimeDebounce) { clearTimeout(realtimeDebounce); realtimeDebounce = null; }
+            for (const {ref, fn} of listeners) {
+                try { if (typeof ref.off === 'function') ref.off('value', fn); } catch (_) { /* ignore */ }
+            }
+        };
         check();
     },
     stopFriendsRefresh: function() {
         if (this._friendsRefreshStop) this._friendsRefreshStop();
         this._friendsRefreshStop = null;
+        this.refreshFriendsNow = null;
     },
     renderFriends: function() {
         const message = document.getElementById('friends-message');
         const list = document.getElementById('friends-list');
         const registrationError = document.getElementById('friends-registration-error');
+        const summaryEl = document.getElementById('friends-online-summary');
+        const refreshBtn = document.getElementById('friends-manual-refresh');
         const form = document.getElementById('friends-search');
         const name = document.getElementById('friends-name');
         if (!message || !list || !form || !name) return;
@@ -134,17 +204,22 @@ Object.assign(UI, {
             message.textContent = text;
             message.className = fehler ? 'text-sm text-red-400' : 'text-sm text-green-300';
         };
+        const setBusyControls = disabled => {
+            const submitBtn = form.querySelector('button');
+            if (submitBtn) submitBtn.disabled = disabled;
+            if (refreshBtn) refreshBtn.disabled = disabled;
+        };
         const running = async (fn, erfolg) => {
             if (busy) return;
             busy = true;
-            form.querySelector('button').disabled = true;
+            setBusyControls(true);
             try { melden('VERBINDUNG LÄUFT …'); await fn(); if(erfolg) melden(erfolg); }
             catch (e) {
                 const code = e && e.code;
                 melden(code === 'PERMISSION_DENIED' || code === 'permission-denied'
                     ? 'Zugriff verweigert. Sitzung geändert, Aktion veraltet oder Regeln nicht aktiv.'
                     : (e && e.message) || 'Verbindung fehlgeschlagen.', true);
-            } finally { busy = false; form.querySelector('button').disabled = false; }
+            } finally { busy = false; setBusyControls(false); }
         };
         const anzeigen = async (automatic = false) => {
             const callRevision = ++revision;
@@ -154,7 +229,16 @@ Object.assign(UI, {
             const coopSessionState = window.CoopSession && typeof window.CoopSession.getState === 'function'
                 ? window.CoopSession.getState() : null;
             if (!sichtbar() || callRevision !== revision || (automatic && busy)) return;
-            const signature = JSON.stringify([eintraege, myCoopTeam, coopSessionState?.phase || 'idle']);
+            const isPeer = e => Boolean(myCoopTeam && (myCoopTeam.host === e.uid || myCoopTeam.guest === e.uid));
+            const visibleEntries = eintraege.filter(e => e.status === 'pending' || e.online || isPeer(e));
+            const onlineAccepted = eintraege.filter(e => e.status === 'accepted' && e.online).length;
+            const offlineHidden = eintraege.filter(e => e.status === 'accepted' && !e.online && !isPeer(e)).length;
+            if (summaryEl) {
+                const parts = [`${onlineAccepted} ONLINE`];
+                if (offlineHidden > 0) parts.push(`${offlineHidden} OFFLINE AUSGEBLENDET`);
+                summaryEl.textContent = parts.join(' · ');
+            }
+            const signature = JSON.stringify([visibleEntries, offlineHidden, myCoopTeam, coopSessionState?.phase || 'idle']);
             if (automatic && signature === lastSignature) {
                 if (autoFehler) { autoFehler = false; melden('Verbindung wiederhergestellt.'); }
                 return;
@@ -166,8 +250,23 @@ Object.assign(UI, {
             const focusedUid = focusedRow && focusedRow.dataset.friendUid;
             const focusedText = focused && focused.textContent;
             list.replaceChildren();
-            if (!eintraege.length) { if (focused) name.focus(); melden('Noch keine Freunde oder offenen Anfragen.'); return; }
-            for (const eintrag of eintraege) {
+            if (!eintraege.length) {
+                if (focused) name.focus();
+                melden('Noch keine Freunde oder offenen Anfragen.');
+                return;
+            }
+            if (!visibleEntries.length) {
+                const emptyNote = document.createElement('p');
+                emptyNote.className = 'text-xs text-yellow-400 border border-green-900 bg-green-950/20 p-3';
+                emptyNote.textContent = offlineHidden > 0
+                    ? `Kein Freund gerade online (${offlineHidden} Offline-Freund${offlineHidden === 1 ? '' : 'e'} ausgeblendet).`
+                    : 'Keine sichtbaren Einträge.';
+                list.appendChild(emptyNote);
+                if (focused) name.focus();
+                if (!automatic) melden('Stand aktualisiert.');
+                return;
+            }
+            for (const eintrag of visibleEntries) {
                 const row = document.createElement('section');
                 row.className = 'border border-green-800 bg-green-950/30 p-3 flex flex-col gap-2';
                 row.dataset.friendUid = eintrag.uid;
@@ -178,9 +277,18 @@ Object.assign(UI, {
                 if (eintrag.sector && Number.isInteger(eintrag.sector.x) && Number.isInteger(eintrag.sector.y)) details.push(`SEKTOR [${eintrag.sector.x}, ${eintrag.sector.y}]`);
                 titel.textContent = [eintrag.name, ...details].join(' · ');
                 const status = document.createElement('span'); status.className = 'block text-xs text-yellow-400 mt-0.5';
-                status.textContent = eintrag.status === 'accepted' ? (eintrag.online ? 'ONLINE · aktueller Charakter' : 'OFFLINE · zuletzt gespielter Charakter') :
+                status.textContent = eintrag.status === 'accepted' ? (eintrag.online ? 'ONLINE · aktueller Charakter' : 'OFFLINE · aktiver Trupp') :
                     (eintrag.sender === Network.myId ? 'ANFRAGE GESENDET' : 'FREUNDSCHAFTSANFRAGE');
                 beschreibung.append(titel, status);
+                if (eintrag.status === 'accepted') {
+                    const gameInfo = document.createElement('span');
+                    gameInfo.className = 'block text-xs text-cyan-300 mt-0.5';
+                    const gameName = eintrag.game || (eintrag.online ? 'Pip-Boy 3003' : null);
+                    if (gameName) {
+                        gameInfo.textContent = `SPIEL: ${gameName}${eintrag.activity ? ` · ${eintrag.activity}` : ''}`;
+                        beschreibung.appendChild(gameInfo);
+                    }
+                }
                 const actionsRow = document.createElement('div');
                 actionsRow.className = 'flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-green-900/50';
                 const primaryActions = document.createElement('div');
@@ -303,6 +411,45 @@ Object.assign(UI, {
             const wert = name.value.trim();
             running(async () => { await Social.sende(wert); name.value = ''; await anzeigen(); }, 'Anfrage gesendet.');
         };
+        if (refreshBtn) {
+            refreshBtn.onclick = () => {
+                if (!sichtbar()) return;
+                running(async () => {
+                    if (typeof Network !== 'undefined' && typeof Network.sendHeartbeat === 'function') {
+                        await Promise.resolve(Network.sendHeartbeat()).catch(() => {});
+                    }
+                    nextRegistrationAttempt = 0;
+                    await checkRegistration();
+                    await anzeigen(false);
+                }, 'Freundesliste aktualisiert.');
+            };
+        }
+        this.refreshFriendsNow = () => {
+            if (!sichtbar() || busy || polling) return;
+            polling = true;
+            anzeigen(true).catch(() => {}).finally(() => { polling = false; });
+        };
+        const listeners = [];
+        let realtimeDebounce = null;
+        if (typeof Network !== 'undefined' && Network.myId && Network.db && typeof Network.db.ref === 'function') {
+            for (const path of [`coopDirect/invites/${Network.myId}`, `experimentalFriendIndex/${Network.myId}`]) {
+                try {
+                    const ref = Network.db.ref(path);
+                    if (ref && typeof ref.on === 'function') {
+                        let initial = true;
+                        const fn = ref.on('value', () => {
+                            if (initial) { initial = false; return; }
+                            if (realtimeDebounce) clearTimeout(realtimeDebounce);
+                            realtimeDebounce = setTimeout(() => {
+                                realtimeDebounce = null;
+                                if (this.refreshFriendsNow) this.refreshFriendsNow();
+                            }, 60);
+                        });
+                        listeners.push({ref, fn});
+                    }
+                } catch (_) { /* polling fallback active */ }
+            }
+        }
         running(anzeigen);
         // Nur solange die Ansicht sichtbar ist, nie parallele Polls starten.
         // Manuelle Aktionen haben Vorrang vor verzögerten automatischen Antworten.
@@ -315,6 +462,14 @@ Object.assign(UI, {
             catch (_) { if (sichtbar() && !busy) { autoFehler = true; melden('Aktualisierung fehlgeschlagen. Bitte Verbindung prüfen; erneuter Versuch läuft automatisch.', true); } }
             finally { polling = false; }
         }, 10000);
-        this._friendsRefreshStop = () => { disposed = true; ++revision; clearInterval(timer); };
+        this._friendsRefreshStop = () => {
+            disposed = true;
+            ++revision;
+            clearInterval(timer);
+            if (realtimeDebounce) { clearTimeout(realtimeDebounce); realtimeDebounce = null; }
+            for (const {ref, fn} of listeners) {
+                try { if (typeof ref.off === 'function') ref.off('value', fn); } catch (_) { /* ignore */ }
+            }
+        };
     }
 });

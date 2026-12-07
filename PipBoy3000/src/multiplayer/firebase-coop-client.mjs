@@ -229,10 +229,14 @@ export function createFirebaseCoopClient({
         const g = getGame();
         if (!g?.state || g.state.isGameOver) return;
         const profile = buildPlayerCombatProfile(uid, g.state, activeItems());
-        await write(`coopDirect/teams/${teamId}/profiles/${uid}`, {
-            ...profile,
-            lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1,
-            session,
+        await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, cur => {
+            const existingChat = Array.isArray(cur?.chat) ? cur.chat : undefined;
+            return {
+                ...profile,
+                lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1,
+                session,
+                ...(existingChat ? {chat: existingChat} : {}),
+            };
         });
     }
 
@@ -240,6 +244,80 @@ export function createFirebaseCoopClient({
         if (!HEX_ID.test(teamId)) throw new Error('Trupp-ID ungültig.');
         const meta = await read(`coopDirect/teams/${teamId}/meta`);
         return isObj(meta) ? meta : null;
+    }
+
+    async function requireTeamMember(teamId) {
+        const {uid, session} = currentCreds();
+        const meta = await readMeta(teamId);
+        const t = now();
+        if (!meta || !['waiting', 'active'].includes(meta.state) || (meta.host !== uid && meta.guest !== uid) || !Number.isSafeInteger(meta.until) || meta.until <= t) {
+            throw new Error('Trupp nicht aktiv.');
+        }
+        assertSameSession(uid, session);
+        return {uid, session, meta, partnerUid: meta.host === uid ? meta.guest : meta.host};
+    }
+
+    async function sendChat({teamId, text}) {
+        const clean = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 160);
+        if (!clean) throw new Error('Nachricht leer.');
+        const {uid, session, meta} = await requireTeamMember(teamId);
+        const g = getGame();
+        const myName = String(
+            g?.state?.playerName ||
+            (meta.host === uid ? meta.hostName : meta.guestName) ||
+            'Spieler'
+        ).slice(0, 40);
+        const msg = {
+            id: randomHex().slice(0, 12),
+            uid,
+            name: myName,
+            text: clean,
+            at: now(),
+        };
+        await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, cur => {
+            const base = isObj(cur) ? copy(cur) : (
+                g?.state && !g.state.isGameOver
+                    ? {...buildPlayerCombatProfile(uid, g.state, activeItems()), lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1}
+                    : {uid}
+            );
+            const prev = Array.isArray(base.chat) ? base.chat.filter(m => isObj(m) && typeof m.text === 'string') : [];
+            const nextChat = [...prev, msg].slice(-20);
+            return {
+                ...base,
+                uid,
+                session,
+                chat: nextChat,
+            };
+        });
+        return msg;
+    }
+
+    async function readChat(teamId) {
+        const {uid, partnerUid} = await requireTeamMember(teamId);
+        const [mine, theirs] = await Promise.all([
+            read(`coopDirect/teams/${teamId}/profiles/${uid}/chat`).catch(() => null),
+            isKey(partnerUid) ? read(`coopDirect/teams/${teamId}/profiles/${partnerUid}/chat`).catch(() => null) : Promise.resolve(null),
+        ]);
+        const byId = new Map();
+        for (const list of [mine, theirs]) {
+            if (!Array.isArray(list)) continue;
+            for (const m of list) {
+                if (!isObj(m) || typeof m.text !== 'string' || !m.text.trim()) continue;
+                const id = typeof m.id === 'string' && m.id ? m.id : `${m.uid || ''}:${m.at || 0}:${m.text}`;
+                if (!byId.has(id)) {
+                    byId.set(id, {
+                        id,
+                        uid: typeof m.uid === 'string' ? m.uid : '',
+                        name: typeof m.name === 'string' && m.name.trim() ? m.name.trim().slice(0, 40) : 'Partner',
+                        text: m.text.slice(0, 160),
+                        at: Number.isFinite(m.at) ? m.at : 0,
+                    });
+                }
+            }
+        }
+        return [...byId.values()]
+            .sort((a, b) => (a.at - b.at) || a.id.localeCompare(b.id))
+            .slice(-40);
     }
 
     async function requireActiveMember(teamId) {
@@ -1237,6 +1315,7 @@ export function createFirebaseCoopClient({
 
     return Object.freeze({
         findMyTeam,
+        readMeta,
         send,
         lookup: () => Promise.resolve({status: 'unknown'}),
         resolve: () => Promise.resolve({status: 'cancelled'}),
@@ -1261,6 +1340,8 @@ export function createFirebaseCoopClient({
         settleLabCombat: input => settleCombatCore(input, ['won']),
         settleLabCombatOutcome: input => settleCombatCore(input, ['won', 'fled']),
         syncCombatProfile,
+        sendChat,
+        readChat,
         createDirectSectorClients,
         readDungeon,
         startDungeon,
