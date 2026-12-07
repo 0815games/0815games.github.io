@@ -540,16 +540,27 @@ body.fenster-offen #game-screen * {
 
 /* Wer Bewegung abbestellt, bekommt das Feld ohne Animation - aber sichtbar. */
 @media (prefers-reduced-motion: reduce) {
-    .popup-mitte, .popup-feld, .popup-feld::after { animation: none; }
+    .popup-mitte, .popup-feld, .popup-feld::after,
+    .boot-radar-sweep, .boot-cursor, .boot-led, .animate-spin-reverse, .animate-scan-vertical {
+        animation: none !important;
+    }
+    .boot-line { opacity: 1 !important; animation: none !important; }
 }
 
 /* Spezieller Fix für Boot-Sequenz, damit sie nicht oben klebt */
 #boot-sequence {
     flex-grow: 1;
+    width: 100%;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    align-items: center;
+    justify-content: space-between;
+    align-items: stretch;
+    gap: 0.75rem;
+    text-align: left;
+}
+#boot-sequence.is-ready .boot-terminal-box {
+    border-color: #39ff14;
+    box-shadow: 0 0 18px rgba(57, 255, 20, 0.28), inset 0 0 12px rgba(57, 255, 20, 0.1);
 }
 
 #login-screen, #spawn-screen, #reset-overlay, #changelog-overlay, #char-select-screen, #delete-confirm-overlay {
@@ -657,8 +668,260 @@ button, .action-button, .header-btn, .shop-item-row { position: relative; z-inde
 #login-form { width: 100%; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
 input.login-input { background: #000; border: 2px solid var(--pip-green); color: var(--pip-green); font-family: inherit; font-size: 20px; padding: 10px; text-align: center; outline: none; width: 100%; }
 
-.boot-line { margin-bottom: 2px; white-space: nowrap; overflow: hidden; opacity: 0; animation: type-line 0.1s forwards; text-align: left; width: 100%; padding-left: 20px; font-size: 0.9rem; }
+/* --- MODERNIZED ROBCO COMPUTER TERMINAL BOOT --- */
+.boot-term-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.3rem 0.55rem;
+    border: 1px solid #166534;
+    background: rgba(3, 24, 3, 0.85);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    color: #86efac;
+    text-transform: uppercase;
+}
+.boot-term-ident {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 700;
+    color: #39ff14;
+}
+.boot-led {
+    width: 0.48rem;
+    height: 0.48rem;
+    border-radius: 9999px;
+    background: #39ff14;
+    box-shadow: 0 0 8px #39ff14;
+    animation: boot-led-pulse 1.2s ease-in-out infinite;
+}
+@keyframes boot-led-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+}
+.boot-term-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: #4ade80;
+    opacity: 0.85;
+}
+.boot-reactor-stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.55rem 0;
+    border: 1px dashed rgba(57, 255, 20, 0.24);
+    background: radial-gradient(circle at center, rgba(57, 255, 20, 0.08) 0%, rgba(0, 12, 0, 0.5) 70%);
+}
+.boot-reactor-bracket {
+    position: relative;
+    width: 7.75rem;
+    height: 7.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.boot-reactor-bracket::before,
+.boot-reactor-bracket::after {
+    content: "";
+    position: absolute;
+    inset: -0.35rem;
+    pointer-events: none;
+    border: 1px solid rgba(57, 255, 20, 0.32);
+    clip-path: polygon(
+        0 0, 16px 0, 16px 2px, 2px 2px, 2px 16px, 0 16px,
+        0 calc(100% - 16px), 2px calc(100% - 16px), 2px calc(100% - 2px), 16px calc(100% - 2px), 16px 100%, 0 100%,
+        calc(100% - 16px) 100%, calc(100% - 16px) calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) calc(100% - 16px), 100% calc(100% - 16px), 100% 100%,
+        100% 16px, calc(100% - 2px) 16px, calc(100% - 2px) 2px, calc(100% - 16px) 2px, calc(100% - 16px) 0, 100% 0
+    );
+}
+.boot-crosshair-x {
+    position: absolute;
+    left: -0.75rem;
+    right: -0.75rem;
+    top: 50%;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(57, 255, 20, 0.55), transparent 22%, transparent 78%, rgba(57, 255, 20, 0.55));
+    pointer-events: none;
+}
+.boot-crosshair-y {
+    position: absolute;
+    top: -0.55rem;
+    bottom: -0.55rem;
+    left: 50%;
+    width: 1px;
+    background: linear-gradient(180deg, rgba(57, 255, 20, 0.55), transparent 22%, transparent 78%, rgba(57, 255, 20, 0.55));
+    pointer-events: none;
+}
+.boot-radar-sweep {
+    position: absolute;
+    inset: 0.35rem;
+    border-radius: 9999px;
+    background: conic-gradient(from 0deg, rgba(57, 255, 20, 0.28) 0deg, rgba(57, 255, 20, 0.04) 55deg, transparent 90deg);
+    animation: boot-sweep 2.4s linear infinite;
+    pointer-events: none;
+}
+@keyframes boot-sweep {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+.boot-tele-side {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.65rem;
+    line-height: 1.35;
+    letter-spacing: 0.06em;
+    color: rgba(134, 239, 172, 0.72);
+    text-transform: uppercase;
+}
+.boot-tele-left { left: 0.55rem; text-align: left; }
+.boot-tele-right { right: 0.55rem; text-align: right; }
+@media (max-width: 400px) {
+    .boot-tele-side { display: none; }
+}
+.boot-progress-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+.boot-progress-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+.boot-progress-track {
+    position: relative;
+    height: 0.85rem;
+    border: 1px solid #22c55e;
+    background: #010b01;
+    padding: 2px;
+    overflow: hidden;
+    box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.9);
+}
+#boot-progress-fill {
+    height: 100%;
+    width: 8%;
+    background: linear-gradient(90deg, #16a34a, #39ff14);
+    box-shadow: 0 0 10px rgba(57, 255, 20, 0.65);
+    transition: width 180ms ease-out;
+}
+.boot-progress-segments {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(90deg, transparent 0, transparent 9px, rgba(0, 12, 0, 0.7) 9px, rgba(0, 12, 0, 0.7) 12px);
+}
+.boot-terminal-box {
+    border: 1px solid #166534;
+    background: #010801;
+    box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.88);
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.boot-terminal-promptbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.22rem 0.5rem;
+    border-bottom: 1px solid rgba(22, 101, 52, 0.7);
+    background: rgba(5, 32, 5, 0.7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.68rem;
+    color: #4ade80;
+}
+#boot-log {
+    height: 8.75rem;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 0.45rem 0.55rem 0.25rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.76rem;
+    line-height: 1.38;
+    color: #bbf7d0;
+}
+.boot-line {
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+    animation: type-line 0.1s forwards;
+    text-align: left;
+    width: 100%;
+    padding-left: 0;
+    font-size: 0.76rem;
+}
+.boot-line-ready {
+    color: #39ff14;
+    font-weight: 700;
+    font-size: 0.92rem;
+    text-shadow: 0 0 8px rgba(57, 255, 20, 0.7);
+}
 @keyframes type-line { to { opacity: 1; } }
+.boot-cursor-row {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.15rem 0.55rem 0.35rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
+    color: #22c55e;
+}
+.boot-cursor {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.88em;
+    background: #39ff14;
+    box-shadow: 0 0 6px rgba(57, 255, 20, 0.8);
+    animation: boot-cursor-blink 0.85s steps(1, end) infinite;
+}
+@keyframes boot-cursor-blink {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+}
+.boot-footer-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.68rem;
+    color: rgba(134, 239, 172, 0.65);
+}
+#btn-boot-skip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    color: #86efac;
+    border: 1px solid rgba(34, 197, 94, 0.45);
+    padding: 0.18rem 0.5rem;
+    min-height: 0;
+    background: rgba(0, 24, 0, 0.6);
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+#btn-boot-skip:hover {
+    background: #39ff14;
+    color: #000;
+    border-color: #39ff14;
+}
 
 /* CITY & TRADING FIX */
 .city-grid { 

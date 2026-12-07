@@ -93,19 +93,39 @@ const UI = {
     showLoadingSequence: function() {
         return new Promise(resolve => {
             const overlay = document.createElement('div');
-            overlay.className = "fixed inset-0 z-[9999] bg-black flex flex-col items-center justify-center font-vt323 text-green-500 cursor-wait select-none";
+            overlay.className = "fixed inset-0 z-[9999] bg-black flex flex-col items-center justify-center font-vt323 text-green-500 cursor-wait select-none p-4";
             overlay.innerHTML = `
-                <div class="w-72 max-w-[90%] relative">
-                    <div class="absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] bg-[length:100%_4px,3px_100%] z-20 opacity-20"></div>
-                    <div class="text-center text-3xl mb-6 font-bold text-green-400 tracking-widest animate-pulse">PLEASE STAND BY</div>
-                    <div class="h-6 border-2 border-green-700 p-1 rounded relative bg-[#001100] shadow-[0_0_15px_#003300]">
-                        <div id="load-bar-fill" class="h-full bg-green-500 w-0 shadow-[0_0_10px_#0f0] transition-all duration-300 ease-out"></div>
+                <div class="w-80 max-w-[94%] relative border-2 border-[#39ff14] bg-[#010901] p-4 shadow-[0_0_28px_rgba(57,255,20,0.25),inset_0_0_16px_rgba(57,255,20,0.08)]">
+                    <div class="absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.22)_50%),linear-gradient(90deg,rgba(255,0,0,0.05),rgba(0,255,0,0.015),rgba(0,0,255,0.05))] bg-[length:100%_4px,3px_100%] z-20 opacity-25"></div>
+                    <div class="boot-term-header mb-3">
+                        <span class="boot-term-ident"><span class="boot-led" aria-hidden="true"></span>ROBCO-OS // UPLINK</span>
+                        <span class="boot-term-meta">CRT-3003</span>
                     </div>
-                    <div class="flex justify-between items-end mt-2 px-1">
-                        <div id="load-text" class="text-xs text-green-600 font-mono animate-pulse">INITIALIZING...</div>
-                        <div id="load-percent" class="text-xl font-bold text-green-400">0%</div>
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="relative w-12 h-12 shrink-0 flex items-center justify-center">
+                            <div class="absolute inset-0 rounded-full border-2 border-transparent border-t-[#39ff14] border-b-[#39ff14] animate-spin opacity-75"></div>
+                            <div class="absolute inset-1.5 rounded-full border border-dashed border-yellow-400/60 animate-spin-reverse"></div>
+                            <div class="w-5 h-5 rounded-full bg-[#39ff14] animate-pulse shadow-[0_0_12px_#39ff14]"></div>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xl font-bold text-yellow-400 tracking-widest leading-none">PLEASE STAND BY</div>
+                            <div id="load-text" class="text-xs text-green-400 font-mono mt-1 truncate">INITIALIZING...</div>
+                        </div>
+                        <div id="load-percent" class="text-2xl font-bold text-green-400 font-mono">0%</div>
                     </div>
-                    <div class="mt-8 flex justify-center opacity-50"><span class="animate-spin text-4xl">⚙️</span></div>
+                    <div class="boot-progress-track mb-3">
+                        <div id="load-bar-fill" class="h-full bg-green-500 w-0 shadow-[0_0_10px_#39ff14] transition-all duration-200 ease-out"></div>
+                        <div class="boot-progress-segments"></div>
+                    </div>
+                    <div class="boot-terminal-box">
+                        <div class="boot-terminal-promptbar">
+                            <span>root@pipboy-3003:~# ./sync_wasteland</span>
+                            <span>[LIVE]</span>
+                        </div>
+                        <div id="load-term-log" class="px-2 py-1.5 font-mono text-[11px] leading-tight text-green-300 h-20 overflow-hidden flex flex-col justify-end">
+                            <div>&gt; MOUNTING PIP-BOY BUS...</div>
+                        </div>
+                    </div>
                 </div>
             `;
             document.body.appendChild(overlay);
@@ -123,6 +143,7 @@ const UI = {
             const bar = overlay.querySelector('#load-bar-fill');
             const txt = overlay.querySelector('#load-text');
             const pct = overlay.querySelector('#load-percent');
+            const termLog = overlay.querySelector('#load-term-log');
 
             const interval = setInterval(() => {
                 if(step >= steps.length) {
@@ -140,6 +161,12 @@ const UI = {
                 bar.style.width = s.p + "%";
                 txt.textContent = s.t;
                 pct.textContent = s.p + "%";
+                if (termLog) {
+                    const line = document.createElement('div');
+                    if (s.p === 100) line.className = 'text-[#39ff14] font-bold';
+                    line.textContent = `> ${s.t}`;
+                    termLog.appendChild(line);
+                }
                 step++;
             }, 250); 
         });

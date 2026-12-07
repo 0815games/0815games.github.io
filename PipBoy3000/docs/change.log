@@ -82,6 +82,11 @@
 - [SEKTOR] Experimentelle atomare Übertragung eines Gastgebersektors an den bestätigten Trupp; keine private Inventarübertragung und noch keine freigegebene Weltsynchronisation.
 - [GASTWELT] Separaten Laufzeit-Kartenspeicher beim vorbereiteten Weltwechsel austauschen und bei Rückkehr wiederherstellen; durch Spielkern-Tests mit Speichersperren geprüft. Noch kein aktivierter Beitritt oder synchronisierte Welt.
 
+## v14.0.73 (Computer-Terminal-Boot & modernisierte Lade-Sequenz, 2026-11-24)
+- **RobCo Computer-Terminal-Boot (`shell/index.html`, `shell/style.css`)**: Der rotierende Reaktor-Kern wurde um ein Terminal-Gehäuse (`ROBCO-OS // TTY01`) mit HUD-Ecken, Fadenkreuz, Radar-Sweep, Telemetrie, segmentiertem Fortschrittsbalken (`#boot-progress-fill`, `#boot-progress-pct`, `#boot-phase-label`), Shell-Promptbar, blinkendem Block-Cursor (`.boot-cursor`) sowie `#btn-boot-skip` (`Enter` / `Space` / Klick) modernisiert.
+- **Lade-Sequenz im Spiel (`src/ui/ui_core.js`)**: `UI.showLoadingSequence()` übernimmt das einheitliche Terminal-Design mit Mini-Reaktor-Scanner, segmentierter Fortschrittsanzeige und Live-Konsole (`#load-term-log`).
+- **Verifikation (`tests/page-boot.test.mjs`)**: Neuer Check für die Terminal-Boot-Elemente (`#boot-progress-pct`, `#boot-phase-label`, `.boot-terminal-box`, `.boot-cursor`, `#btn-boot-skip`).
+
 ## v14.0.72 (Tutorial-Ausbau: Basisausrüstung & Minispiel-Trainer, 2026-11-24)
 - **Starter-Paket & Basisausrüstung (`src/game/game_core.js`, `src/ui/ui_tutorial.js`)**: Neue Spielstände erhalten in `Game.init()` zusätzlich `pipe_pistol`, `switchblade`, `boots_worn` sowie `lockpick` (2× normal / 1× Hardcore) ins Inventar. Das interaktive Tutorial umfasst nun **9 Schritte** inkl. Schritt `5/9 (BASISAUSRÜSTUNG)`, der das Anlegen der ersten Waffe/Rüstung prüft.
 - **Risikofreier Minispiel-Trainer (`src/data/data_minigames.js`, `src/ui/ui_render_minigames.js`, `src/ui/ui_input.js`)**: Neuer Simulator `#minigame-trainer-modal` (`UI.openMinigameTrainer` / `UI.startMinigamePractice`) für alle **7 Minispiele** im `practiceMode` ohne Kronkorken-, Munitions-, Haarklammer- oder TP-Nebenwirkungen; `MiniGames.dice.abort()` und `Escape`-Abbruch sowie `_complete`-Delay-Kappung (`<= 250 ms` im Training) sorgen für zügiges, unterbrechungsfreies Üben.
