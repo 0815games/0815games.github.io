@@ -1,9 +1,9 @@
-# 0815 Games — Spielwelten-Atlas 6.1.0
+# 0815 Games — Spielwelten-Atlas 7.3.0
 
-Die Startseite bietet fünf eigenständige Art-Directions für dieselben vier direkt erreichbaren Spielwelten. Nicht nur Farben, sondern Komposition, Typografie, Oberflächen, Bewegungen und Interaktionsfeedback unterscheiden sich: Kartenatlas, Neon-Arcade-Automat, redaktionelle Expeditionsakten, phosphorgrünes Terminal und Cinema-Posterwand. Die Auswahl oben rechts wird im Browser gespeichert.
+Die Startseite bietet fünf eigenständige Art-Directions für dieselben fünf direkt erreichbaren Spielwelten. Nicht nur Farben, sondern Komposition, Typografie, Oberflächen, Bewegungen und Interaktionsfeedback unterscheiden sich: Kartenatlas, Neon-Arcade-Automat, redaktionelle Expeditionsakten, phosphorgrünes Terminal und Cinema-Posterwand. Die Auswahl oben rechts wird im Browser gespeichert.
 
 - **Atlas:** kartografisches Netzwerk mit Routen, Kompass und vier Inseln.
-- **Atlas:** kartografisches Netzwerk mit Routen, Kompass und vier Inseln – vier Spiele gleichzeitig sichtbar.
+- **Atlas:** kartografisches Netzwerk mit Routen, Kompass und fünf Inseln – fünf Spiele gleichzeitig sichtbar.
 - **Arcade:** ein riesiges Cabinet auf einmal. Wischen, Pfeile oder links/rechts wechseln den Automaten; ein eigener Insert-Animationseffekt fährt die nächste Welt herein.
 - **Dossier:** jeweils eine überdimensionierte Papierakte; die Reiter unten wechseln Akten, das Öffnen bekommt einen eigenen Papier-Slide.
 - **Terminal:** eine einzelne phosphorgrüne Kommandoausgabe; die Tasten 1–4 wählen, Enter oder RUN startet den markierten Auftrag.

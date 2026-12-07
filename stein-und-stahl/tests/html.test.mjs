@@ -1,0 +1,59 @@
+// Verdrahtungstest: Prüft index.html und style.css auf fehlende Dateien und
+// wichtige Elemente. Verhindert den Totalausfall "HTML lädt ein Modul, das nicht existiert".
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, access } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const html = await readFile(resolve(root, 'index.html'), 'utf8');
+const css = await readFile(resolve(root, 'style.css'), 'utf8');
+const mainSrc = await readFile(resolve(root, 'src/main.js'), 'utf8');
+
+const exists = path => access(path).then(() => true, () => false);
+
+test('alle lokalen Verweise in index.html existieren', async () => {
+  const refs = [...html.matchAll(/(?:src|href)\s*=\s*["']([^"']+)["']/g)]
+    .map(m => m[1])
+    .filter(ref => !/^(?:https?:)?\/\//.test(ref) && !ref.startsWith('#') && !ref.startsWith('data:'));
+  assert.ok(refs.length >= 3, 'index.html verweist auf zu wenige Dateien');
+  for (const ref of refs) {
+    const target = resolve(root, ref.split('?')[0].split('#')[0]);
+    assert.ok(await exists(target), `index.html verweist auf fehlende Datei: ${ref}`);
+  }
+});
+
+test('index.html nimmt das Spielmodul und alle HUD-Elemente mit', () => {
+  assert.match(html, /<script type="module" src="src\/main\.js"><\/script>/);
+  for (const id of ['game', 'res-wood', 'res-food', 'res-gold', 'res-stone', 'pop-text', 'age-text',
+    'build-bar', 'info-panel', 'minimap', 'overlay', 'btn-menu', 'btn-idle', 'hint', 'alerts']) {
+    assert.match(html, new RegExp(`id="${id}"`), `HUD-Element fehlt: ${id}`);
+  }
+  assert.match(html, /<style|rel="stylesheet" href="style\.css"/);
+  assert.match(html, /viewport-fit=cover/);
+  assert.match(html, /lang="de"/);
+});
+
+test('Modulimporte in main.js zeigen auf vorhandene Dateien', async () => {
+  const imports = [...mainSrc.matchAll(/from\s+'(\.[^']+)'/g)].map(m => m[1]);
+  assert.ok(imports.includes('./engine.js'));
+  for (const imp of imports) {
+    assert.ok(await exists(resolve(root, 'src', imp)), `Import fehlt: ${imp}`);
+  }
+});
+
+test('stylesheet deckt mobile Layouts und reduzierte Bewegung ab', () => {
+  assert.match(css, /@media \(max-width: 760px\)/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
+  assert.match(css, /env\(safe-area-inset-bottom\)/);
+  assert.match(css, /\.build-bar/);
+  assert.match(css, /\.info-panel/);
+});
+
+test('Spiel verweist auf die Spielebibliothek und speichert lokal', () => {
+  assert.match(mainSrc, /\.\.\/index\.html/, 'Link zur Bibliothek fehlt');
+  assert.match(mainSrc, /localStorage\.setItem\(SAVE_KEY/, 'Spielstand wird nicht gespeichert');
+  assert.match(mainSrc, /addEventListener\('pointerdown'/);
+  assert.match(mainSrc, /requestAnimationFrame\(frame\)/);
+});
