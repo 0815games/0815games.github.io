@@ -670,16 +670,28 @@ const Network = window.Network = {
     },
 
     sendHeartbeat: function() {
-        if (!this.active || !this.myId || !this.sessionId || !this.auth.currentUser) return;
+        if (!this.active || !this.myId || !this.sessionId || !this.auth?.currentUser) return Promise.resolve();
         const id = this.sessionId;
         const now = this.serverNow();
-        this.sessionRef.transaction(current => current && current.id === id ? {...current, lastSeen: now} : undefined, undefined, false).catch(e => console.error('Session heartbeat:', e));
-        if (typeof Game !== 'undefined' && Game.state && !Game.state.isGameOver && Game.state.player && Game.state.sector) {
-            this.db.ref('players/' + this.myId).set({
-                _session: id, lastSeen: now, name: Game.state.playerName || this.myDisplayName,
-                x: Game.state.player.x, y: Game.state.player.y, sector: Game.state.sector, lvl: Game.state.lvl
-            }).catch(e => console.error('Presence:', e));
+        const ops = [];
+        if (this.sessionRef && typeof this.sessionRef.transaction === 'function') {
+            ops.push(
+                Promise.resolve(
+                    this.sessionRef.transaction(current => current && current.id === id ? {...current, lastSeen: now} : undefined, undefined, false)
+                ).catch(e => console.error('Session heartbeat:', e))
+            );
         }
+        if (this.db && typeof this.db.ref === 'function' && typeof Game !== 'undefined' && Game.state && !Game.state.isGameOver && Game.state.player && Game.state.sector) {
+            ops.push(
+                Promise.resolve(
+                    this.db.ref('players/' + this.myId).set({
+                        _session: id, lastSeen: now, name: Game.state.playerName || this.myDisplayName,
+                        x: Game.state.player.x, y: Game.state.player.y, sector: Game.state.sector, lvl: Game.state.lvl
+                    })
+                ).catch(e => console.error('Presence:', e))
+            );
+        }
+        return Promise.all(ops).then(() => undefined);
     },
 
     sendBugReport: async function(reportData) {

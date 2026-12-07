@@ -7,6 +7,7 @@ if (!window.vatsObserverInit) {
     setTimeout(() => {
         if(typeof document !== 'undefined' && document && document.body) {
             const observer = new MutationObserver(() => {
+                if (typeof document === 'undefined' || !document) return;
                 const nameEl = document.getElementById('enemy-name');
                 if (nameEl && !nameEl.dataset.vatsApplied) {
                     if (typeof UI.applyVatsStyle === 'function') UI.applyVatsStyle();

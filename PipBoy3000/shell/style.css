@@ -90,6 +90,16 @@
 .social-popup strong { color: #ffe34d; }
 .social-popup p { margin: .5rem 0; }
 .social-popup-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.coop-hud-inline {
+    position: relative;
+    flex-shrink: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: hidden;
+    overflow-y: auto;
+    max-height: 38dvh;
+}
 .hud-xp { flex-shrink: 0; }
 @media (max-width: 540px) {
     .hud-leiste {

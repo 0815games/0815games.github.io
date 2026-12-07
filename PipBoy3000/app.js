@@ -20675,21 +20675,33 @@
       this.myId = null;
     },
     sendHeartbeat: function() {
-      if (!this.active || !this.myId || !this.sessionId || !this.auth.currentUser) return;
+      if (!this.active || !this.myId || !this.sessionId || !this.auth?.currentUser) return Promise.resolve();
       const id7 = this.sessionId;
       const now = this.serverNow();
-      this.sessionRef.transaction((current) => current && current.id === id7 ? { ...current, lastSeen: now } : void 0, void 0, false).catch((e) => console.error("Session heartbeat:", e));
-      if (typeof Game !== "undefined" && Game.state && !Game.state.isGameOver && Game.state.player && Game.state.sector) {
-        this.db.ref("players/" + this.myId).set({
-          _session: id7,
-          lastSeen: now,
-          name: Game.state.playerName || this.myDisplayName,
-          x: Game.state.player.x,
-          y: Game.state.player.y,
-          sector: Game.state.sector,
-          lvl: Game.state.lvl
-        }).catch((e) => console.error("Presence:", e));
+      const ops = [];
+      if (this.sessionRef && typeof this.sessionRef.transaction === "function") {
+        ops.push(
+          Promise.resolve(
+            this.sessionRef.transaction((current) => current && current.id === id7 ? { ...current, lastSeen: now } : void 0, void 0, false)
+          ).catch((e) => console.error("Session heartbeat:", e))
+        );
       }
+      if (this.db && typeof this.db.ref === "function" && typeof Game !== "undefined" && Game.state && !Game.state.isGameOver && Game.state.player && Game.state.sector) {
+        ops.push(
+          Promise.resolve(
+            this.db.ref("players/" + this.myId).set({
+              _session: id7,
+              lastSeen: now,
+              name: Game.state.playerName || this.myDisplayName,
+              x: Game.state.player.x,
+              y: Game.state.player.y,
+              sector: Game.state.sector,
+              lvl: Game.state.lvl
+            })
+          ).catch((e) => console.error("Presence:", e))
+        );
+      }
+      return Promise.all(ops).then(() => void 0);
     },
     sendBugReport: async function(reportData) {
       if (!this.db) return false;
@@ -25504,19 +25516,33 @@
       if (hud) hud.remove();
       return;
     }
+    const mainContent = document.getElementById("main-content");
+    const mainPanel = document.getElementById("main-panel");
+    const inMainContent = Boolean(mainContent);
+    const inlineClass = "coop-hud-inline shrink-0 w-full z-[900] bg-[#021202] border-b-2 border-[#39ff14] px-2.5 py-2 font-mono text-xs text-green-300 shadow-[0_4px_14px_rgba(0,0,0,0.85)] flex flex-col gap-1.5 max-h-[38dvh] overflow-y-auto overflow-x-hidden box-border";
+    const fixedClass = "fixed top-14 left-2 right-2 md:left-auto md:right-4 md:max-w-md z-[3500] bg-black/95 border-2 border-green-500 p-2 font-mono text-xs text-green-300 shadow-lg flex flex-col gap-2 max-h-[70dvh] overflow-y-auto";
     if (!hud) {
       hud = document.createElement("section");
       hud.id = "coop-hud";
       hud.dataset.coopInteractive = "1";
-      hud.className = "fixed top-14 left-2 right-2 md:left-auto md:right-4 md:max-w-md z-[3500] bg-black/95 border-2 border-green-500 p-2 font-mono text-xs text-green-300 shadow-lg flex flex-col gap-2 max-h-[70dvh] overflow-y-auto";
-      hud.style.top = "max(3.5rem, calc(env(safe-area-inset-top, 0px) + 3.25rem))";
-      document.body.appendChild(hud);
+      if (inMainContent) {
+        hud.className = inlineClass;
+        mainContent.insertBefore(hud, mainPanel || mainContent.firstChild);
+      } else {
+        hud.className = fixedClass;
+        hud.style.top = "max(3.5rem, calc(env(safe-area-inset-top, 0px) + 3.25rem))";
+        document.body.appendChild(hud);
+      }
+    } else if (inMainContent && hud.parentElement !== mainContent) {
+      hud.className = inlineClass;
+      hud.style.top = "";
+      mainContent.insertBefore(hud, mainPanel || mainContent.firstChild);
     }
     hud.replaceChildren();
     const header = document.createElement("div");
-    header.className = "flex items-center justify-between gap-2 flex-wrap";
+    header.className = "flex items-center justify-between gap-2 flex-wrap min-w-0";
     const title = document.createElement("strong");
-    title.className = "text-yellow-400";
+    title.className = "text-yellow-400 min-w-0 break-words";
     const roleLabel = sessionState.role === "host" ? "GASTGEBER" : "GAST";
     const partnerLabel = sessionState.partnerName || "Partner";
     title.textContent = sessionState.phase === "waiting-guest" ? `TRUPP WARTET AUF ${partnerLabel.toUpperCase()} …` : sessionState.phase === "joining" ? `VERBINDE MIT ${partnerLabel.toUpperCase()} …` : sessionState.phase === "recovering" ? "HEIMATSPEICHER WIRD WIEDERHERGESTELLT …" : `KOOP (${roleLabel}) · ${partnerLabel}`;
@@ -25901,7 +25927,7 @@
       }
       if (typeof window.UI?.stopJoystick === "function") window.UI.stopJoystick();
       if (typeof window.Network?.sendHeartbeat === "function") {
-        window.Network.sendHeartbeat().catch(() => {
+        Promise.resolve(window.Network.sendHeartbeat()).catch(() => {
         });
       }
       await clock.sync();
@@ -26804,7 +26830,7 @@
             throw new Error("Aktueller Spielstand kann keinem Trupp beitreten.");
           }
           if (typeof net.flushSavesForSlot === "function") {
-            await net.flushSavesForSlot(game.state.saveSlot).catch(() => {
+            await Promise.resolve(net.flushSavesForSlot(game.state.saveSlot)).catch(() => {
             });
           }
           if (game.state.view !== "map") {
@@ -26828,7 +26854,7 @@
               throw err;
             }
           }
-          if (typeof net.sendHeartbeat === "function") net.sendHeartbeat().catch(() => {
+          if (typeof net.sendHeartbeat === "function") Promise.resolve(net.sendHeartbeat()).catch(() => {
           });
           await clock.sync();
           if (net.db && typeof net.db.ref === "function") {
@@ -26858,8 +26884,9 @@
         } catch (err) {
           const msg = err?.message || "Truppbeitritt fehlgeschlagen.";
           window.UI?.log?.(msg, "text-red-400");
-          if (window.Game?.state?.view !== "friends" && typeof window.PipDialog?.alert === "function") {
-            window.PipDialog.alert({ titel: "KOOP-BEITRITT FEHLGESCHLAGEN", text: msg }).catch(() => {
+          const showAlert = window.PipDialog?.alert || window.PipDialog?.info;
+          if (window.Game?.state?.view !== "friends" && typeof showAlert === "function") {
+            Promise.resolve(showAlert({ titel: "KOOP-BEITRITT FEHLGESCHLAGEN", text: msg })).catch(() => {
             });
           }
           throw err;
@@ -43880,6 +43907,7 @@
     setTimeout(() => {
       if (typeof document !== "undefined" && document && document.body) {
         const observer = new MutationObserver(() => {
+          if (typeof document === "undefined" || !document) return;
           const nameEl = document.getElementById("enemy-name");
           if (nameEl && !nameEl.dataset.vatsApplied) {
             if (typeof UI.applyVatsStyle === "function") UI.applyVatsStyle();
@@ -47815,6 +47843,15 @@
     "Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.73",
+      datum: "2026-11-24",
+      title: "Koop-Bugfixes: Trupp-Beitritt & Mobile-/Vollbild-HUD-Layout",
+      punkte: [
+        "Koop-Trupp-Beitritt (`network.js`, `coop-session.js`): `Network.sendHeartbeat()` liefert nun immer ein gültiges Promise und `joinAsGuest` / `launchActiveWalk` sichern asynchrone Aufrufe per `Promise.resolve(...)` ab — der Fehler *„Cannot read properties of undefined (reading 'catch')“* beim Trupp-Beitritt ist behoben; Fehlerhinweise außerhalb von `FREUNDE` nutzen zudem `PipDialog.info`.",
+        "Koop-HUD-Positionierung (`coop-session.js`, `shell/style.css`): `#coop-hud` wird nun direkt innerhalb von `#main-content` vor `#main-panel` als eigener Statusstreifen eingebunden statt per `position: fixed` am äußeren Viewport. Dadurch ragt das Fenster im Desktop-Vollbild nicht mehr rechts aus dem Pip-Boy-Gehäuse heraus und überdeckt auf dem Handy weder TP-Leiste noch Text."
+      ]
+    },
     {
       version: "14.0.72",
       datum: "2026-11-24",

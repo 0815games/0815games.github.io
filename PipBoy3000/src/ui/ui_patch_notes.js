@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.73',
+    datum: '2026-11-24',
+    title: 'Koop-Bugfixes: Trupp-Beitritt & Mobile-/Vollbild-HUD-Layout',
+    punkte: [
+      'Koop-Trupp-Beitritt (`network.js`, `coop-session.js`): `Network.sendHeartbeat()` liefert nun immer ein gültiges Promise und `joinAsGuest` / `launchActiveWalk` sichern asynchrone Aufrufe per `Promise.resolve(...)` ab — der Fehler *„Cannot read properties of undefined (reading \'catch\')“* beim Trupp-Beitritt ist behoben; Fehlerhinweise außerhalb von `FREUNDE` nutzen zudem `PipDialog.info`.',
+      'Koop-HUD-Positionierung (`coop-session.js`, `shell/style.css`): `#coop-hud` wird nun direkt innerhalb von `#main-content` vor `#main-panel` als eigener Statusstreifen eingebunden statt per `position: fixed` am äußeren Viewport. Dadurch ragt das Fenster im Desktop-Vollbild nicht mehr rechts aus dem Pip-Boy-Gehäuse heraus und überdeckt auf dem Handy weder TP-Leiste noch Text.'
+    ]
+  },
+  {
     version: '14.0.72',
     datum: '2026-11-24',
     title: 'Tutorial-Ausbau: Basisausrüstung & geführter Minispiel-Trainer',

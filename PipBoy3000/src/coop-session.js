@@ -168,20 +168,35 @@ function renderCoopHud(sessionState, actions) {
         if (hud) hud.remove();
         return;
     }
+    const mainContent = document.getElementById('main-content');
+    const mainPanel = document.getElementById('main-panel');
+    const inMainContent = Boolean(mainContent);
+    const inlineClass = 'coop-hud-inline shrink-0 w-full z-[900] bg-[#021202] border-b-2 border-[#39ff14] px-2.5 py-2 font-mono text-xs text-green-300 shadow-[0_4px_14px_rgba(0,0,0,0.85)] flex flex-col gap-1.5 max-h-[38dvh] overflow-y-auto overflow-x-hidden box-border';
+    const fixedClass = 'fixed top-14 left-2 right-2 md:left-auto md:right-4 md:max-w-md z-[3500] bg-black/95 border-2 border-green-500 p-2 font-mono text-xs text-green-300 shadow-lg flex flex-col gap-2 max-h-[70dvh] overflow-y-auto';
+
     if (!hud) {
         hud = document.createElement('section');
         hud.id = 'coop-hud';
         hud.dataset.coopInteractive = '1';
-        hud.className = 'fixed top-14 left-2 right-2 md:left-auto md:right-4 md:max-w-md z-[3500] bg-black/95 border-2 border-green-500 p-2 font-mono text-xs text-green-300 shadow-lg flex flex-col gap-2 max-h-[70dvh] overflow-y-auto';
-        hud.style.top = 'max(3.5rem, calc(env(safe-area-inset-top, 0px) + 3.25rem))';
-        document.body.appendChild(hud);
+        if (inMainContent) {
+            hud.className = inlineClass;
+            mainContent.insertBefore(hud, mainPanel || mainContent.firstChild);
+        } else {
+            hud.className = fixedClass;
+            hud.style.top = 'max(3.5rem, calc(env(safe-area-inset-top, 0px) + 3.25rem))';
+            document.body.appendChild(hud);
+        }
+    } else if (inMainContent && hud.parentElement !== mainContent) {
+        hud.className = inlineClass;
+        hud.style.top = '';
+        mainContent.insertBefore(hud, mainPanel || mainContent.firstChild);
     }
     hud.replaceChildren();
 
     const header = document.createElement('div');
-    header.className = 'flex items-center justify-between gap-2 flex-wrap';
+    header.className = 'flex items-center justify-between gap-2 flex-wrap min-w-0';
     const title = document.createElement('strong');
-    title.className = 'text-yellow-400';
+    title.className = 'text-yellow-400 min-w-0 break-words';
     const roleLabel = sessionState.role === 'host' ? 'GASTGEBER' : 'GAST';
     const partnerLabel = sessionState.partnerName || 'Partner';
     title.textContent = sessionState.phase === 'waiting-guest'
@@ -584,7 +599,7 @@ function renderCoopHud(sessionState, actions) {
         }
         if (typeof window.UI?.stopJoystick === 'function') window.UI.stopJoystick();
         if (typeof window.Network?.sendHeartbeat === 'function') {
-            window.Network.sendHeartbeat().catch(() => {});
+            Promise.resolve(window.Network.sendHeartbeat()).catch(() => {});
         }
         await clock.sync();
 
@@ -1519,7 +1534,7 @@ function renderCoopHud(sessionState, actions) {
                 }
                 // Laufende Autosaves vor dem Wechsel abschließen, um überlappende Cloud-Saves zu vermeiden.
                 if (typeof net.flushSavesForSlot === 'function') {
-                    await net.flushSavesForSlot(game.state.saveSlot).catch(() => {});
+                    await Promise.resolve(net.flushSavesForSlot(game.state.saveSlot)).catch(() => {});
                 }
                 // Vor dem Cloud-Save in die Kartenansicht wechseln, damit der Digest
                 // von `game.state` in `acquireLabSlot` exakt zu `saves/$uid/$slot` passt.
@@ -1544,7 +1559,7 @@ function renderCoopHud(sessionState, actions) {
                         throw err;
                     }
                 }
-                if (typeof net.sendHeartbeat === 'function') net.sendHeartbeat().catch(() => {});
+                if (typeof net.sendHeartbeat === 'function') Promise.resolve(net.sendHeartbeat()).catch(() => {});
                 await clock.sync();
                 if (net.db && typeof net.db.ref === 'function') {
                     const snap = await net.db.ref(`saves/${net.myId}/${game.state.saveSlot}`).once('value');
@@ -1574,8 +1589,9 @@ function renderCoopHud(sessionState, actions) {
             } catch (err) {
                 const msg = err?.message || 'Truppbeitritt fehlgeschlagen.';
                 window.UI?.log?.(msg, 'text-red-400');
-                if (window.Game?.state?.view !== 'friends' && typeof window.PipDialog?.alert === 'function') {
-                    window.PipDialog.alert({titel: 'KOOP-BEITRITT FEHLGESCHLAGEN', text: msg}).catch(() => {});
+                const showAlert = window.PipDialog?.alert || window.PipDialog?.info;
+                if (window.Game?.state?.view !== 'friends' && typeof showAlert === 'function') {
+                    Promise.resolve(showAlert({titel: 'KOOP-BEITRITT FEHLGESCHLAGEN', text: msg})).catch(() => {});
                 }
                 throw err;
             } finally {
