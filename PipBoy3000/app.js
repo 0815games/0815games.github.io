@@ -27125,9 +27125,13 @@
     toastQueue: [],
     isToastShowing: false,
     // --- NEW LOG SYSTEM (QUEUE BASED) ---
-    log: function(message, colorClass = "text-green-500") {
+    log: function(message, colorClass = "text-green-500", options = null) {
       if (typeof window !== "undefined" && window.PipSettings && !window.PipSettings.get("notifications")) return;
-      this.toastQueue.push({ message, colorClass });
+      this.toastQueue.push({
+        message,
+        colorClass,
+        noBugButton: Boolean(options && options.noBugButton)
+      });
       this.processToastQueue();
     },
     processToastQueue: function() {
@@ -27138,7 +27142,8 @@
       const item = this.toastQueue.shift();
       let borderColor = "border-green-500";
       let icon = "ℹ️";
-      if (item.colorClass.includes("red")) {
+      const isErrorToast = item.colorClass.includes("red");
+      if (isErrorToast) {
         borderColor = "border-red-600";
         icon = "⚠️";
       } else if (item.colorClass.includes("yellow") || item.colorClass.includes("orange")) {
@@ -27158,12 +27163,16 @@
             flex items-start justify-between gap-4 transition-all duration-300 ease-out 
             mb-1 backdrop-blur-sm w-fit max-w-[90vw] md:max-w-md self-end rounded-l
         `;
+      const bugBtnHtml = isErrorToast && !item.noBugButton ? '<button type="button" data-bug-toast-btn="1" class="bug-toast-btn">🐞 MELDEN</button>' : "";
       el.innerHTML = `
             <div class="flex items-center gap-3">
                 <span class="text-lg opacity-80 select-none">${icon}</span>
                 <span class="font-mono text-sm md:text-base font-bold ${item.colorClass} tracking-wide drop-shadow-md whitespace-nowrap md:whitespace-normal">${item.message}</span>
             </div>
-            <button class="text-gray-600 hover:text-black font-bold text-xs self-start mt-0.5 px-1 ml-2">✕</button>
+            <div class="flex items-center gap-1.5 self-start shrink-0">
+                ${bugBtnHtml}
+                <button type="button" data-toast-close="1" class="text-gray-600 hover:text-black font-bold text-xs mt-0.5 px-1">✕</button>
+            </div>
         `;
       const closeToast = () => {
         if (el.classList.contains("closing")) return;
@@ -27175,10 +27184,22 @@
           setTimeout(() => this.processToastQueue(), 150);
         }, 300);
       };
-      el.querySelector("button").onclick = closeToast;
+      const closeBtn = el.querySelector('[data-toast-close="1"]');
+      if (closeBtn) closeBtn.onclick = closeToast;
+      const bugBtn = el.querySelector('[data-bug-toast-btn="1"]');
+      if (bugBtn) {
+        bugBtn.onclick = () => {
+          closeToast();
+          if (typeof this.openQuickBugReport === "function") {
+            this.openQuickBugReport("error-toast", item.message);
+          } else if (typeof this.openBugModal === "function") {
+            this.openBugModal(item.message);
+          }
+        };
+      }
       container.innerHTML = "";
       container.appendChild(el);
-      const duration = item.colorClass.includes("red") ? 4e3 : 2500;
+      const duration = isErrorToast ? 4e3 : 2500;
       setTimeout(() => {
         if (document.body.contains(el)) closeToast();
       }, duration);
@@ -27404,67 +27425,6 @@
       }
       return false;
     },
-    openBugModal: function(autoErrorMsg = null) {
-      if (document.getElementById("bug-report-overlay")) return;
-      this.schliesseMenueUndUnterfenster("bug-report-overlay");
-      if (typeof Game !== "undefined" && Game.state) Game.state.inDialog = true;
-      if (typeof this._trapEigeneOverlays === "function") this._trapEigeneOverlays();
-      const title = autoErrorMsg ? "SYSTEMFEHLER ERKANNT" : "BUG MELDEN";
-      const subText = autoErrorMsg ? `CODE: "${autoErrorMsg}"` : "Fehler gefunden? Beschreibe ihn kurz:";
-      const overlay = document.createElement("div");
-      overlay.id = "bug-report-overlay";
-      overlay.className = "unter-header-fenster";
-      overlay.onclick = (e) => {
-        if (e.target === overlay) this.schliesseBugModal();
-      };
-      overlay.innerHTML = `
-            <div class="bg-[#051105] border-2 border-red-600 p-6 rounded shadow-[0_0_30px_red] max-w-md w-full max-h-full overflow-y-auto relative">
-                <h2 class="text-2xl text-red-500 font-bold mb-2 font-vt323 tracking-widest">${title}</h2>
-                <div class="text-red-300 text-sm font-mono mb-4 border-b border-red-900 pb-2">${subText}</div>
-                <label class="block text-green-500 text-sm mb-1 uppercase tracking-wider">Beschreibung</label>
-                <textarea id="bug-desc" class="w-full bg-black border border-green-700 text-green-400 p-2 font-mono text-sm h-24 focus:border-green-400 outline-none mb-4" placeholder="Was ist passiert?"></textarea>
-                <div class="flex gap-2">
-                    <button id="btn-bug-send" class="action-button flex-1 border-red-500 text-red-400 py-2 font-bold">REPORT SENDEN</button>
-                    <button id="btn-bug-close" class="action-button px-4 border-green-800 text-green-600">ABBRECHEN</button>
-                </div>
-            </div>
-        `;
-      this.spielFensterZiel().appendChild(overlay);
-      const textArea = document.getElementById("bug-desc");
-      if (textArea) {
-        textArea.focus();
-        const stopPropagation = (e) => e.stopPropagation();
-        textArea.addEventListener("keydown", stopPropagation);
-        textArea.addEventListener("keyup", stopPropagation);
-        textArea.addEventListener("keypress", stopPropagation);
-      }
-      document.getElementById("btn-bug-close").onclick = () => this.schliesseBugModal();
-      document.getElementById("btn-bug-send").onclick = () => {
-        const desc = document.getElementById("bug-desc").value;
-        const errorType = autoErrorMsg || "Manuelle Meldung";
-        this.saveBugReport(errorType, desc);
-        this.schliesseBugModal();
-      };
-    },
-    saveBugReport: async function(errorMsg, userDesc) {
-      const playerName = Game.state && Game.state.playerName ? Game.state.playerName : "Unbekannt/Login";
-      const report = {
-        timestamp: (/* @__PURE__ */ new Date()).toISOString(),
-        playerName,
-        error: errorMsg,
-        description: userDesc || "Keine Beschreibung",
-        gameState: { view: Game.state ? Game.state.view : "null", sector: Game.state ? `${Game.state.sector.x},${Game.state.sector.y}` : "null", caps: Game.state ? Game.state.caps : 0, lvl: Game.state ? Game.state.lvl : 0 },
-        userAgent: navigator.userAgent
-      };
-      this.log("Sende Fehlerbericht an Vault-Tec...", "text-yellow-400 blink-red");
-      let sent = false;
-      if (typeof Network !== "undefined" && Network.sendBugReport) sent = await Network.sendBugReport(report);
-      if (sent) this.log("✅ Bericht erfolgreich übertragen.", "text-green-400 font-bold");
-      else {
-        this.log("❌ Bug report aktuell nicht möglich.", "text-red-500 font-bold");
-        console.warn("Bug Report Senden fehlgeschlagen.");
-      }
-    },
     showMobileControlsHint: function() {
       if (document.getElementById("controls-overlay")) return;
       const overlay = document.createElement("div");
@@ -27606,6 +27566,7 @@
         }, true);
       }
       if (this.initInput) this.initInput();
+      if (typeof this.initBugReportTriggers === "function") this.initBugReportTriggers();
       setInterval(() => {
         if (this.update) this.update();
       }, 1e3);
@@ -27900,6 +27861,660 @@
   };
   window.UI = UI2;
   console.log("UI Core Loaded.");
+
+  // src/ui/ui_bug_report.js
+  (function() {
+    const DEFAULT_ENDPOINT = "https://0815games-bug-api.vercel.app/api/bug-report";
+    const HOLD_DURATION_MS = 1e3;
+    const HOLD_VISUAL_DELAY_MS = 140;
+    const HOLD_MOVE_TOLERANCE_PX = 16;
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[ch]);
+    }
+    function sanitizeBugText(value, maxLength = 400) {
+      if (value === null || value === void 0) return "";
+      let text = String(value).replace(/\r\n?/g, "\n");
+      text = text.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email-redacted]");
+      text = text.replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [redacted]");
+      text = text.replace(/\b(?:ntn|secret)_[A-Za-z0-9_-]{8,}/gi, "[token-redacted]");
+      text = text.replace(/(password|passwort|passwd|token|secret)\s*([:=])\s*["']?[^\s"',}]{2,}/gi, "$1$2[redacted]");
+      text = text.trim();
+      if (text.length > maxLength) text = `${text.slice(0, Math.max(0, maxLength - 1))}…`;
+      return text;
+    }
+    function getVersionStamp() {
+      if (typeof document !== "undefined") {
+        const meta = document.querySelector('meta[name="pipboy-build"]');
+        const metaVal = meta && meta.getAttribute("content") ? meta.getAttribute("content").trim() : "";
+        if (metaVal && metaVal !== "BUILD") return metaVal;
+        const verEl = document.getElementById("version-display");
+        if (verEl && verEl.textContent && verEl.textContent.trim() !== "..." && verEl.textContent.trim() !== "UNBEKANNT") {
+          return verEl.textContent.trim();
+        }
+      }
+      return typeof window !== "undefined" && window.bekannteVersion ? String(window.bekannteVersion) : "unbekannt";
+    }
+    function getEndpointUrl() {
+      if (typeof window !== "undefined" && typeof window.PIPBOY_BUG_REPORT_URL === "string" && window.PIPBOY_BUG_REPORT_URL.trim()) {
+        return window.PIPBOY_BUG_REPORT_URL.trim();
+      }
+      return DEFAULT_ENDPOINT;
+    }
+    function detectCurrentView() {
+      if (typeof Game !== "undefined" && Game && Game.state && Game.state.view) {
+        return String(Game.state.view);
+      }
+      if (typeof document !== "undefined") {
+        const crash = document.getElementById("crash-overlay");
+        if (crash && crash.style.display === "flex") return "crash";
+        const charSel = document.getElementById("char-select-screen");
+        if (charSel && charSel.style.display && charSel.style.display !== "none") return "char-select";
+        const login = document.getElementById("login-screen");
+        if (login && !login.classList.contains("hidden") && login.style.display !== "none") return "login";
+      }
+      return "unknown";
+    }
+    function collectSameOriginCss() {
+      if (typeof document === "undefined" || !document.styleSheets) return "";
+      const chunks = [];
+      for (const sheet of Array.from(document.styleSheets)) {
+        try {
+          if (sheet.href) {
+            const origin = typeof location !== "undefined" ? location.origin : "";
+            if (origin && !sheet.href.startsWith(origin) && !sheet.href.startsWith("data:")) continue;
+          }
+          const rules = sheet.cssRules;
+          if (!rules) continue;
+          for (const rule of Array.from(rules)) {
+            const cssText = rule.cssText || "";
+            if (!cssText || /@import/i.test(cssText) || /url\(\s*['"]?https?:/i.test(cssText)) continue;
+            chunks.push(cssText);
+          }
+        } catch (_) {
+        }
+      }
+      return chunks.join("\n");
+    }
+    function prepareDomClone(target, excludeSelector) {
+      const clone2 = target.cloneNode(true);
+      const removeSelectors = ["#hud-xp-hold-fill"];
+      if (excludeSelector) removeSelectors.push(excludeSelector);
+      for (const sel of removeSelectors) {
+        try {
+          clone2.querySelectorAll(sel).forEach((el) => el.remove());
+        } catch (_) {
+        }
+      }
+      clone2.querySelectorAll(".hud-xp-holding").forEach((el) => el.classList.remove("hud-xp-holding"));
+      const srcInputs = target.querySelectorAll("input, textarea, select");
+      const dstInputs = clone2.querySelectorAll("input, textarea, select");
+      for (let i = 0; i < srcInputs.length && i < dstInputs.length; i++) {
+        const src = srcInputs[i];
+        const dst = dstInputs[i];
+        const id7 = (src.id || "").toLowerCase();
+        const type = (src.type || "").toLowerCase();
+        const isSensitive = type === "password" || type === "email" || id7.includes("email") || id7.includes("pass");
+        if (isSensitive) {
+          dst.setAttribute("value", "••••••");
+          dst.value = "••••••";
+        } else if (dst.tagName === "TEXTAREA") {
+          dst.textContent = sanitizeBugText(src.value || "", 400);
+        } else if (dst.tagName === "INPUT") {
+          if (type === "checkbox" || type === "radio") {
+            if (src.checked) dst.setAttribute("checked", "checked");
+            else dst.removeAttribute("checked");
+          } else {
+            dst.setAttribute("value", sanitizeBugText(src.value || "", 120));
+          }
+        }
+      }
+      const srcCanvases = target.querySelectorAll("canvas");
+      const dstCanvases = clone2.querySelectorAll("canvas");
+      for (let i = 0; i < srcCanvases.length && i < dstCanvases.length; i++) {
+        const srcCanvas = srcCanvases[i];
+        const dstCanvas = dstCanvases[i];
+        try {
+          const canvasUrl = srcCanvas.toDataURL("image/png");
+          if (canvasUrl && canvasUrl.startsWith("data:image/")) {
+            const img = document.createElement("img");
+            img.src = canvasUrl;
+            img.className = dstCanvas.className;
+            img.setAttribute("style", dstCanvas.getAttribute("style") || "display:block;width:100%;height:100%;object-fit:cover;");
+            dstCanvas.replaceWith(img);
+          }
+        } catch (_) {
+        }
+      }
+      return clone2;
+    }
+    async function rasterizeForeignObject(target, rect, excludeSelector) {
+      if (typeof XMLSerializer === "undefined" || typeof Image === "undefined") return null;
+      if (typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent || "")) return null;
+      const width = Math.max(320, Math.round(rect.width || (typeof window !== "undefined" ? window.innerWidth : 440)));
+      const height = Math.max(240, Math.round(rect.height || (typeof window !== "undefined" ? window.innerHeight : 760)));
+      const scale = Math.min(1, 960 / width);
+      const outW = Math.max(240, Math.round(width * scale));
+      const outH = Math.max(180, Math.round(height * scale));
+      const clone2 = prepareDomClone(target, excludeSelector);
+      clone2.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+      clone2.style.width = `${width}px`;
+      clone2.style.height = `${height}px`;
+      clone2.style.margin = "0";
+      clone2.style.position = "relative";
+      const cssText = collectSameOriginCss();
+      const wrapper = document.createElement("div");
+      wrapper.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+      wrapper.setAttribute("style", `width:${width}px;height:${height}px;background:#020a02;color:#39ff14;font-family:monospace;overflow:hidden;position:relative;`);
+      if (cssText) {
+        const styleEl = document.createElement("style");
+        styleEl.textContent = cssText;
+        wrapper.appendChild(styleEl);
+      }
+      wrapper.appendChild(clone2);
+      const serialized = new XMLSerializer().serializeToString(wrapper);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject width="100%" height="100%">${serialized}</foreignObject></svg>`;
+      const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      const img = await new Promise((resolve) => {
+        let done = false;
+        const finish = (val) => {
+          if (done) return;
+          done = true;
+          resolve(val);
+        };
+        const timer = setTimeout(() => finish(null), 420);
+        const probe = new Image();
+        probe.onload = () => {
+          clearTimeout(timer);
+          finish(probe);
+        };
+        probe.onerror = () => {
+          clearTimeout(timer);
+          finish(null);
+        };
+        probe.src = svgUrl;
+      });
+      if (!img) return null;
+      const canvas = document.createElement("canvas");
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx || typeof ctx.drawImage !== "function") return null;
+      ctx.fillStyle = "#020a02";
+      ctx.fillRect(0, 0, outW, outH);
+      ctx.drawImage(img, 0, 0, outW, outH);
+      let dataUrl = canvas.toDataURL("image/png");
+      if (!dataUrl || !dataUrl.startsWith("data:image/png;base64,") || dataUrl.length < 180) return null;
+      if (dataUrl.length > 11e5) {
+        const jpgUrl = canvas.toDataURL("image/jpeg", 0.85);
+        if (jpgUrl && jpgUrl.startsWith("data:image/jpeg;base64,")) dataUrl = jpgUrl;
+      }
+      return {
+        dataUrl,
+        width: outW,
+        height: outH,
+        mode: "dom",
+        capturedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+    }
+    function captureHybridFallback(target, rect, excludeSelector) {
+      if (typeof document === "undefined") return null;
+      const canvas = document.createElement("canvas");
+      const width = Math.max(420, Math.min(720, Math.round(rect.width || 480)));
+      const height = Math.max(360, Math.min(900, Math.round(rect.height || 640)));
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx || typeof ctx.fillRect !== "function" || typeof canvas.toDataURL !== "function") return null;
+      ctx.fillStyle = "#020a02";
+      ctx.fillRect(0, 0, width, height);
+      ctx.strokeStyle = "#39ff14";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(4, 4, width - 8, height - 8);
+      ctx.fillStyle = "#041404";
+      ctx.fillRect(6, 6, width - 12, 42);
+      ctx.fillStyle = "#39ff14";
+      ctx.font = "bold 16px VT323, monospace";
+      const ver = getVersionStamp();
+      const view = detectCurrentView();
+      const sector = typeof Game !== "undefined" && Game?.state?.sector ? `${Game.state.sector.x},${Game.state.sector.y}` : "-";
+      const player = typeof Game !== "undefined" && Game?.state?.playerName ? sanitizeBugText(Game.state.playerName, 24) : "Gast/Login";
+      if (typeof ctx.fillText === "function") {
+        ctx.fillText(`PIP-BOY 3003 v${ver} | VIEW: ${view} | SEKTOR: ${sector}`, 14, 24);
+        ctx.fillStyle = "#fde047";
+        ctx.font = "14px VT323, monospace";
+        const hp = typeof Game !== "undefined" && Game?.state ? `${Math.round(Game.state.hp)}/${Math.round(Game.state.maxHp)}` : "-";
+        ctx.fillText(`SPIELER: ${player} | TP: ${hp}`, 14, 42);
+      }
+      let drawY = 58;
+      const liveCanvas = target.querySelector("#game-canvas, canvas");
+      if (liveCanvas && liveCanvas.width > 0 && liveCanvas.height > 0 && typeof ctx.drawImage === "function") {
+        try {
+          const maxH = Math.min(260, height - 180);
+          ctx.drawImage(liveCanvas, 12, drawY, width - 24, maxH);
+          ctx.strokeStyle = "#166534";
+          ctx.strokeRect(12, drawY, width - 24, maxH);
+          drawY += maxH + 12;
+        } catch (_) {
+        }
+      }
+      const coopHud = target.querySelector("#coop-hud");
+      if (coopHud && !coopHud.hidden && coopHud.textContent.trim()) {
+        const snippet = sanitizeBugText(coopHud.textContent.replace(/\s+/g, " "), 110);
+        ctx.fillStyle = "#071b07";
+        ctx.fillRect(12, drawY, width - 24, 34);
+        ctx.strokeStyle = "#eab308";
+        ctx.strokeRect(12, drawY, width - 24, 34);
+        if (typeof ctx.fillText === "function") {
+          ctx.fillStyle = "#fde047";
+          ctx.fillText(`KOOP: ${snippet}`, 18, drawY + 22);
+        }
+        drawY += 42;
+      }
+      const viewContainer = target.querySelector("#view-container");
+      if (viewContainer && (!excludeSelector || !viewContainer.matches(excludeSelector))) {
+        const lines = sanitizeBugText(viewContainer.textContent || "", 400).split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 10);
+        if (lines.length && typeof ctx.fillText === "function") {
+          ctx.fillStyle = "#86efac";
+          ctx.font = "13px VT323, monospace";
+          for (const line of lines) {
+            if (drawY > height - 20) break;
+            ctx.fillText(line.slice(0, 74), 14, drawY);
+            drawY += 17;
+          }
+        }
+      }
+      try {
+        const dataUrl = canvas.toDataURL("image/png");
+        if (!dataUrl || !dataUrl.startsWith("data:image/")) return null;
+        return {
+          dataUrl,
+          width,
+          height,
+          mode: "canvas-fallback",
+          capturedAt: (/* @__PURE__ */ new Date()).toISOString()
+        };
+      } catch (_) {
+        return null;
+      }
+    }
+    const triggerLabelMap = {
+      "xp-hold": "1s EXP-Leiste",
+      "hotkey": "Strg+Shift+B",
+      "error-toast": "Fehler-Toast",
+      "crash": "Crash-Overlay",
+      "manual": "System-Menü"
+    };
+    Object.assign(UI, {
+      bugReportEndpoint: DEFAULT_ENDPOINT,
+      sanitizeBugText,
+      collectBugDiagnostics: function(trigger = "manual", autoErrorMsg = null) {
+        const state = typeof Game !== "undefined" && Game && Game.state ? Game.state : null;
+        const rawLogs = typeof window !== "undefined" && Array.isArray(window.logBuffer) ? window.logBuffer.slice(-35) : [];
+        return {
+          game: "Pip-Boy 3003",
+          version: getVersionStamp(),
+          trigger: String(trigger || "manual"),
+          view: detectCurrentView(),
+          sector: state && state.sector ? `${state.sector.x},${state.sector.y}` : null,
+          playerName: state && state.playerName ? sanitizeBugText(state.playerName, 40) : "Gast/Login",
+          lvl: state ? Number(state.lvl || 0) : 0,
+          caps: state ? Number(state.caps || 0) : 0,
+          error: autoErrorMsg ? sanitizeBugText(autoErrorMsg, 260) : null,
+          lastAction: typeof window !== "undefined" && window.letzteAktion ? sanitizeBugText(window.letzteAktion, 180) : null,
+          screen: typeof window !== "undefined" ? `${window.innerWidth}x${window.innerHeight}` : "unknown",
+          devicePixelRatio: typeof window !== "undefined" && window.devicePixelRatio ? Number(window.devicePixelRatio) : 1,
+          online: typeof navigator !== "undefined" && typeof navigator.onLine === "boolean" ? navigator.onLine : true,
+          userAgent: typeof navigator !== "undefined" && navigator.userAgent ? sanitizeBugText(navigator.userAgent, 220) : "",
+          logs: rawLogs.map((line) => sanitizeBugText(line, 240)).filter(Boolean)
+        };
+      },
+      captureBugScreenshot: async function(options = {}) {
+        if (typeof document === "undefined") return null;
+        const excludeSelector = options.excludeSelector || "#bug-report-overlay";
+        const target = document.getElementById("pipboy-case") || document.getElementById("game-screen") || document.body;
+        if (!target) return null;
+        const rect = typeof target.getBoundingClientRect === "function" ? target.getBoundingClientRect() : { width: 480, height: 720 };
+        try {
+          const domShot = await rasterizeForeignObject(target, rect, excludeSelector);
+          if (domShot) return domShot;
+        } catch (_) {
+        }
+        return captureHybridFallback(target, rect, excludeSelector);
+      },
+      initBugReportTriggers: function() {
+        if (this._bugTriggersInit || typeof document === "undefined") return;
+        this._bugTriggersInit = true;
+        const xpBar = document.querySelector("#game-header .hud-xp");
+        if (xpBar) {
+          const fillEl = document.getElementById("hud-xp-hold-fill");
+          let holdState = null;
+          const cancelHold = () => {
+            if (!holdState) return;
+            clearTimeout(holdState.visualTimer);
+            clearTimeout(holdState.fireTimer);
+            holdState = null;
+            xpBar.classList.remove("hud-xp-holding");
+            if (fillEl) {
+              fillEl.style.transition = "none";
+              fillEl.style.width = "0%";
+            }
+          };
+          const startHold = (clientX, clientY, viaPointer) => {
+            if (holdState || document.getElementById("bug-report-overlay")) return;
+            const state = {
+              startX: Number(clientX || 0),
+              startY: Number(clientY || 0),
+              viaPointer: Boolean(viaPointer),
+              visualTimer: null,
+              fireTimer: null
+            };
+            holdState = state;
+            state.visualTimer = setTimeout(() => {
+              if (holdState !== state) return;
+              xpBar.classList.add("hud-xp-holding");
+              if (fillEl) {
+                fillEl.style.transition = "none";
+                fillEl.style.width = "0%";
+                void fillEl.offsetWidth;
+                fillEl.style.transition = `width ${HOLD_DURATION_MS - HOLD_VISUAL_DELAY_MS}ms linear`;
+                fillEl.style.width = "100%";
+              }
+            }, HOLD_VISUAL_DELAY_MS);
+            state.fireTimer = setTimeout(() => {
+              if (holdState !== state) return;
+              cancelHold();
+              if (typeof this.openQuickBugReport === "function") {
+                this.openQuickBugReport("xp-hold");
+              }
+            }, HOLD_DURATION_MS);
+          };
+          const hasPointer = typeof window !== "undefined" && typeof window.PointerEvent !== "undefined";
+          if (hasPointer) {
+            xpBar.addEventListener("pointerdown", (e) => {
+              if (e.pointerType === "mouse" && e.button !== 0) return;
+              startHold(e.clientX, e.clientY, true);
+            });
+            xpBar.addEventListener("pointermove", (e) => {
+              if (!holdState) return;
+              const dx = Math.abs((e.clientX || 0) - holdState.startX);
+              const dy = Math.abs((e.clientY || 0) - holdState.startY);
+              if (dx > HOLD_MOVE_TOLERANCE_PX || dy > HOLD_MOVE_TOLERANCE_PX) cancelHold();
+            });
+            xpBar.addEventListener("pointerup", cancelHold);
+            xpBar.addEventListener("pointercancel", cancelHold);
+            xpBar.addEventListener("pointerleave", cancelHold);
+          }
+          xpBar.addEventListener("mousedown", (e) => {
+            if (e.button !== 0 || holdState) return;
+            startHold(e.clientX, e.clientY, false);
+          });
+          xpBar.addEventListener("mouseup", () => {
+            if (holdState && !holdState.viaPointer) cancelHold();
+          });
+          xpBar.addEventListener("mouseleave", () => {
+            if (holdState && !holdState.viaPointer) cancelHold();
+          });
+          xpBar.addEventListener("touchstart", (e) => {
+            if (holdState) return;
+            const t = e.touches && e.touches[0];
+            startHold(t ? t.clientX : 0, t ? t.clientY : 0, false);
+          }, { passive: true });
+          xpBar.addEventListener("touchmove", (e) => {
+            if (!holdState || holdState.viaPointer) return;
+            const t = e.touches && e.touches[0];
+            if (!t) return;
+            if (Math.abs(t.clientX - holdState.startX) > HOLD_MOVE_TOLERANCE_PX || Math.abs(t.clientY - holdState.startY) > HOLD_MOVE_TOLERANCE_PX) {
+              cancelHold();
+            }
+          }, { passive: true });
+          xpBar.addEventListener("touchend", () => {
+            if (holdState && !holdState.viaPointer) cancelHold();
+          });
+          xpBar.addEventListener("touchcancel", () => {
+            if (holdState && !holdState.viaPointer) cancelHold();
+          });
+          xpBar.addEventListener("contextmenu", (e) => {
+            if (holdState) e.preventDefault();
+          });
+        }
+        if (typeof window !== "undefined" && !this._bugHotkeyBound) {
+          this._bugHotkeyBound = true;
+          window.addEventListener("keydown", (e) => {
+            const isB = e.code === "KeyB" || typeof e.key === "string" && e.key.toLowerCase() === "b";
+            if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && isB) {
+              if (document.getElementById("bug-report-overlay")) return;
+              e.preventDefault();
+              e.stopPropagation();
+              if (typeof this.openQuickBugReport === "function") {
+                this.openQuickBugReport("hotkey");
+              }
+            }
+          }, true);
+        }
+      },
+      openQuickBugReport: async function(trigger = "xp-hold", autoErrorMsg = null) {
+        if (typeof document === "undefined") return;
+        if (document.getElementById("bug-report-overlay") || this._openingBugReport) return;
+        this._openingBugReport = true;
+        try {
+          if (typeof window !== "undefined" && window.PipAudio) {
+            try {
+              window.PipAudio.play("open");
+            } catch (_) {
+            }
+          }
+          const screenshot = await this.captureBugScreenshot({ excludeSelector: "#bug-report-overlay" });
+          this.openBugModal(autoErrorMsg, { trigger, preCapturedScreenshot: screenshot });
+        } finally {
+          this._openingBugReport = false;
+        }
+      },
+      openBugModal: function(autoErrorMsg = null, options = {}) {
+        if (typeof document === "undefined") return;
+        if (document.getElementById("bug-report-overlay")) return;
+        const trigger = options.trigger || (autoErrorMsg ? "error-toast" : "manual");
+        this.schliesseMenueUndUnterfenster("bug-report-overlay");
+        if (typeof Game !== "undefined" && Game.state) Game.state.inDialog = true;
+        if (typeof this._trapEigeneOverlays === "function") this._trapEigeneOverlays();
+        const crashOverlay = document.getElementById("crash-overlay");
+        const crashVisible = Boolean(crashOverlay && crashOverlay.style.display === "flex");
+        const mountTarget = crashVisible ? document.getElementById("pipboy-case") || document.body : this.spielFensterZiel();
+        const diagnostics = this.collectBugDiagnostics(trigger, autoErrorMsg);
+        const title = autoErrorMsg ? "SYSTEMFEHLER ERKANNT" : "QUICK BUG REPORT";
+        const triggerLabel = triggerLabelMap[trigger] || trigger;
+        const subText = autoErrorMsg ? `CODE: "${escapeHtml(sanitizeBugText(autoErrorMsg, 180))}"` : `Auslöser: ${escapeHtml(triggerLabel)} · v${escapeHtml(diagnostics.version)} · Ansicht: ${escapeHtml(diagnostics.view)}`;
+        const overlay = document.createElement("div");
+        overlay.id = "bug-report-overlay";
+        overlay.className = "unter-header-fenster";
+        if (crashVisible) overlay.style.zIndex = "10000";
+        overlay.onclick = (e) => {
+          if (e.target === overlay) this.schliesseBugModal();
+        };
+        overlay.innerHTML = `
+                <div class="bug-modal-card rounded">
+                    <h2 class="text-2xl text-red-500 font-bold mb-1 font-vt323 tracking-widest">${title}</h2>
+                    <div class="text-red-300 text-xs font-mono mb-3 border-b border-red-900 pb-2">${subText}</div>
+                    <label for="bug-desc" class="block text-green-500 text-xs mb-1 uppercase tracking-wider">Was stimmt nicht? (1 Satz reicht)</label>
+                    <textarea id="bug-desc" class="w-full bg-black border border-green-700 text-green-400 p-2 font-mono text-sm h-20 focus:border-green-400 outline-none mb-2" placeholder="Kurz beschreiben, was gerade passiert ist..."></textarea>
+                    <div id="bug-screenshot-preview" class="bug-preview-box">
+                        <div class="flex justify-between items-center text-xs text-green-500 font-mono mb-1">
+                            <span>LIVE-SCREENSHOT</span>
+                            <span id="bug-screenshot-state" class="text-yellow-400">Wird erstellt…</span>
+                        </div>
+                        <img id="bug-screenshot-img" class="bug-preview-img hidden" alt="Live-Screenshot-Vorschau">
+                        <label class="flex items-center gap-2 text-xs text-green-400 font-mono mt-1.5 cursor-pointer">
+                            <input type="checkbox" id="bug-include-screenshot" checked>
+                            <span>Screenshot + Diagnose (v${escapeHtml(diagnostics.version)}, ${escapeHtml(diagnostics.view)}, Logzeilen) anhängen</span>
+                        </label>
+                    </div>
+                    <label id="bug-consent-label" class="bug-consent-label">
+                        <input type="checkbox" id="bug-consent-check">
+                        <span>Upload ans 0815-Bug-Board (Notion) bestätigen — Screenshot &amp; Technik-Logs werden gesendet (ohne E-Mail/Passwort).</span>
+                    </label>
+                    <div id="bug-submit-status" class="text-xs font-mono text-yellow-400 min-h-[1.1rem] mb-2"></div>
+                    <div class="flex gap-2">
+                        <button id="btn-bug-send" type="button" class="action-button flex-1 border-red-500 text-red-400 py-2 font-bold">AN BUG-BOARD SENDEN</button>
+                        <button id="btn-bug-close" type="button" class="action-button px-4 border-green-800 text-green-600">ABBRECHEN</button>
+                    </div>
+                </div>
+            `;
+        mountTarget.appendChild(overlay);
+        let capturedShot = options.preCapturedScreenshot || null;
+        const applyScreenshotPreview = (shot) => {
+          capturedShot = shot;
+          const imgEl = document.getElementById("bug-screenshot-img");
+          const stateEl = document.getElementById("bug-screenshot-state");
+          const includeEl = document.getElementById("bug-include-screenshot");
+          if (!imgEl || !stateEl) return;
+          if (shot && shot.dataUrl) {
+            imgEl.src = shot.dataUrl;
+            imgEl.classList.remove("hidden");
+            stateEl.textContent = `${shot.width}x${shot.height} bereit`;
+            stateEl.className = "text-green-400";
+          } else {
+            imgEl.classList.add("hidden");
+            stateEl.textContent = "Kein Bild (nur Text/Logs)";
+            stateEl.className = "text-yellow-400";
+            if (includeEl) includeEl.checked = false;
+          }
+        };
+        if ("preCapturedScreenshot" in options) {
+          applyScreenshotPreview(options.preCapturedScreenshot);
+        } else {
+          this.captureBugScreenshot({ excludeSelector: "#bug-report-overlay" }).then((shot) => applyScreenshotPreview(shot)).catch(() => applyScreenshotPreview(null));
+        }
+        const textArea = document.getElementById("bug-desc");
+        if (textArea) {
+          if (autoErrorMsg && trigger === "error-toast") {
+            textArea.value = sanitizeBugText(autoErrorMsg, 200);
+          }
+          textArea.focus();
+          const stopPropagation = (e) => e.stopPropagation();
+          textArea.addEventListener("keydown", stopPropagation);
+          textArea.addEventListener("keyup", stopPropagation);
+          textArea.addEventListener("keypress", stopPropagation);
+        }
+        const closeBtn = document.getElementById("btn-bug-close");
+        if (closeBtn) closeBtn.onclick = () => this.schliesseBugModal();
+        const sendBtn = document.getElementById("btn-bug-send");
+        const consentEl = document.getElementById("bug-consent-check");
+        const statusEl = document.getElementById("bug-submit-status");
+        if (sendBtn) {
+          sendBtn.onclick = async () => {
+            if (consentEl && !consentEl.checked) {
+              if (statusEl) {
+                statusEl.textContent = "Bitte zuerst das Upload-Einverständnis anhaken.";
+                statusEl.className = "text-xs font-mono text-red-400 min-h-[1.1rem] mb-2";
+              }
+              consentEl.focus();
+              return;
+            }
+            sendBtn.disabled = true;
+            sendBtn.textContent = "SENDE…";
+            if (statusEl) {
+              statusEl.textContent = "Übertrage Meldung ans Bug-Board…";
+              statusEl.className = "text-xs font-mono text-yellow-400 min-h-[1.1rem] mb-2";
+            }
+            const desc = textArea ? textArea.value : "";
+            const includeShot = Boolean(document.getElementById("bug-include-screenshot")?.checked);
+            const errorType = autoErrorMsg || "Manuelle Meldung";
+            await this.saveBugReport(errorType, desc, {
+              trigger,
+              consent: true,
+              diagnostics,
+              screenshotDataUrl: includeShot && capturedShot ? capturedShot.dataUrl : null
+            });
+            this.schliesseBugModal();
+          };
+        }
+      },
+      saveBugReport: async function(errorMsg, userDesc, options = {}) {
+        const diagnostics = options.diagnostics || this.collectBugDiagnostics(options.trigger || "manual", errorMsg);
+        const cleanDesc = sanitizeBugText(userDesc || "", 1500) || "Keine Beschreibung";
+        const cleanError = sanitizeBugText(errorMsg || "Manuelle Meldung", 260);
+        const consent = options.consent !== false;
+        const screenshotDataUrl = options.screenshotDataUrl || null;
+        const legacyReport = {
+          timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+          playerName: diagnostics.playerName || "Unbekannt/Login",
+          error: cleanError,
+          description: cleanDesc,
+          trigger: diagnostics.trigger,
+          hasScreenshot: Boolean(screenshotDataUrl),
+          gameState: {
+            view: diagnostics.view || "null",
+            sector: diagnostics.sector || "null",
+            caps: diagnostics.caps || 0,
+            lvl: diagnostics.lvl || 0
+          },
+          userAgent: diagnostics.userAgent
+        };
+        this.log("Sende Fehlerbericht ans Bug-Board...", "text-yellow-400 blink-red");
+        let notionOk = false;
+        let notionUnconfigured = false;
+        const endpoint = getEndpointUrl();
+        if (consent && endpoint && typeof fetch === "function") {
+          const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const timeoutId = controller ? setTimeout(() => controller.abort(), 15e3) : null;
+          try {
+            const res = await fetch(endpoint, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                consent: true,
+                trigger: diagnostics.trigger,
+                description: cleanDesc,
+                error: cleanError === "Manuelle Meldung" ? "" : cleanError,
+                screenshotDataUrl,
+                diagnostics
+              }),
+              signal: controller ? controller.signal : void 0
+            });
+            if (res && res.ok) {
+              notionOk = true;
+            } else if (res && res.status === 503) {
+              notionUnconfigured = true;
+            }
+          } catch (err) {
+            console.warn("Notion-Bug-Upload fehlgeschlagen:", err && err.message);
+          } finally {
+            if (timeoutId) clearTimeout(timeoutId);
+          }
+        }
+        let firebaseOk = false;
+        if (typeof Network !== "undefined" && Network.sendBugReport) {
+          try {
+            firebaseOk = Boolean(await Network.sendBugReport(legacyReport));
+          } catch (_) {
+            firebaseOk = false;
+          }
+        }
+        if (notionOk) {
+          this.log(
+            screenshotDataUrl ? "✅ Bug + Screenshot ans Notion-Board gemeldet." : "✅ Bug ans Notion-Board gemeldet.",
+            "text-green-400 font-bold"
+          );
+          return true;
+        }
+        if (firebaseOk) {
+          this.log(
+            notionUnconfigured ? "⚠️ In Firebase gespeichert (Notion-Server braucht noch NOTION_TOKEN)." : "⚠️ Im Spiel-Archiv gespeichert (Notion-Upload gerade offline).",
+            "text-yellow-400 font-bold"
+          );
+          return true;
+        }
+        this.log("❌ Bug report aktuell nicht möglich.", "text-red-500 font-bold", { noBugButton: true });
+        console.warn("Bug Report Senden fehlgeschlagen.");
+        return false;
+      }
+    });
+  })();
 
   // src/ui/ui_coop_combat.js
   (() => {
@@ -38696,7 +39311,7 @@
       }
       document.addEventListener("click", (e) => {
         if (!e.target || !document.contains(e.target)) return;
-        if (e.target && e.target.closest && e.target.closest("#update-banner, #afk-popup, #tutorial-feld, #tutorial-zeiger, #vault-anim-layer")) return;
+        if (e.target && e.target.closest && e.target.closest("#update-banner, #afk-popup, #tutorial-feld, #tutorial-zeiger, #vault-anim-layer, #game-toast-container, #crash-overlay")) return;
         if (this.els.navMenu && !this.els.navMenu.classList.contains("hidden")) {
           if (!this.els.navMenu.contains(e.target) && e.target !== this.els.btnMenu) {
             this.toggleMenu();
@@ -47843,6 +48458,15 @@
     "Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.74",
+      datum: "2026-11-24",
+      title: "Ingame Quick-Bug-Report mit Live-Screenshot & Notion-Sync",
+      punkte: [
+        "Sofort-Auslöser (`ui_bug_report.js`, `shell/index.html`): **EXP-Leiste oben 1 Sekunde gedrückt halten** (Handy & Desktop) oder **`Strg+Shift+B`** (PC) sowie ein Direkt-Button (`🐞 MELDEN`) in roten Fehler-Toasts und am Absturz-Bildschirm öffnen sofort das Bug-Fenster.",
+        "Live-Screenshot & Bestätigung (`ui_bug_report.js`): Friert den aktuellen Spielbildschirm ein, **bevor** das Eingabefenster erscheint, zeigt eine Vorschau und sendet erst nach ausdrücklicher Checkbox-Bestätigung an das 0815-Bug-Board (Notion `Bugs — Schnell-Liste`, ohne E-Mail-/Passwortdaten)."
+      ]
+    },
     {
       version: "14.0.73",
       datum: "2026-11-24",

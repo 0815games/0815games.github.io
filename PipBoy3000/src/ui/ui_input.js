@@ -222,7 +222,7 @@ Object.assign(UI, {
             //   #afk-popup      - "ICH BIN DA" ebenfalls
             //   #tutorial-feld  - die Sprechblase (kommt mit dem Tutorial)
             if (e.target && e.target.closest &&
-                e.target.closest('#update-banner, #afk-popup, #tutorial-feld, #tutorial-zeiger, #vault-anim-layer')) return;
+                e.target.closest('#update-banner, #afk-popup, #tutorial-feld, #tutorial-zeiger, #vault-anim-layer, #game-toast-container, #crash-overlay')) return;
             if(this.els.navMenu && !this.els.navMenu.classList.contains('hidden')) {
                 if (!this.els.navMenu.contains(e.target) && e.target !== this.els.btnMenu) {
                     this.toggleMenu();

@@ -1,0 +1,12 @@
+{
+  "name": "0815games-bug-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}
