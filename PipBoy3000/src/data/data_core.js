@@ -93,7 +93,11 @@ window.GameData.perks = [
     { id: 'swift_learner', name: 'Heller Kopf', desc: '+5% Erfahrungspunkte (XP) pro Stufe.', icon: '🧠', max: 5 },
     { id: 'mysterious_stranger', name: 'Mysteriöser Fremder', desc: '+2% Krit-Chance im V.A.T.S. pro Stufe.', icon: '🕵️', max: 5 },
     { id: 'gunslinger', name: 'Revolverheld', desc: '+10% Schaden mit Schusswaffen pro Stufe.', icon: '🔫', max: 5 },
-    { id: 'slugger', name: 'Schläger', desc: '+10% Schaden im Nahkampf pro Stufe.', icon: '🏏', max: 5 }
+    { id: 'slugger', name: 'Schläger', desc: '+10% Schaden im Nahkampf pro Stufe.', icon: '🏏', max: 5 },
+    { id: 'master_crafter', name: 'Meister-Tüftler', desc: '+1 Bonus-Ausbeute beim Munitions-, Chem- & Koch-Craften sowie +1 Schrott (und ab Stufe 2 +1 Schraube) beim Zerlegen pro Stufe.', icon: '🔧', max: 3 },
+    { id: 'demolition_expert', name: 'Sprengmeister', desc: '+25% Granatenschaden (Splitter, EMP, Blend) pro Stufe im V.A.T.S.', icon: '💣', max: 3 },
+    { id: 'night_stalker', name: 'Nachtpirscher', desc: '+10% V.A.T.S.-Schaden & +4% Krit-Chance bei Nacht (20:00–06:00) pro Stufe.', icon: '🌙', max: 3 },
+    { id: 'caravan_favorite', name: 'Karawanen-Liebling', desc: '-5% Einkaufspreise & +10% Verkaufspreise bei Händlern pro Stufe.', icon: '🐪', max: 3 }
 ];
 
 // --- QUESTS ---

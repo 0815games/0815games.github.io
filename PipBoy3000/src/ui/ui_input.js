@@ -92,8 +92,9 @@ Object.assign(UI, {
                     }
 
                     // 4. Alles OK -> Spiel starten
+                    const hardcoreMode = Boolean(this.els.chkHardcoreMode && this.els.chkHardcoreMode.checked);
                     this.els.newCharOverlay.classList.add('hidden');
-                    this.startGame(null, this.selectedSlot, name);
+                    this.startGame(null, this.selectedSlot, name, { hardcoreMode });
                     
                     // Cleanup
                     btn.textContent = originalText;

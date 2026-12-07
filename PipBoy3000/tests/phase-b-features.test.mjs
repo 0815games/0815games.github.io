@@ -830,14 +830,14 @@ test('14. Benannte Unikate (Named Uniques): Drops, Bilder, V.A.T.S.-Boni, Stats 
   Combat.bodyParts = [{ key: 'torso', name: 'TORSO', hitMod: 2.0, dmgMod: 1.0, armor: 0 }];
   Combat.turn = 'player';
   Combat.ended = false;
-  const origRandom = Math.random;
+  const origRandom = window.Math.random;
   const origEnemyTurn = Combat.enemyTurn;
-  Math.random = () => 0.01; // garantierter Treffer, kein Krit-Problem
+  window.Math.random = () => 0.01; // garantierter Treffer, kein Krit-Problem
   Combat.enemyTurn = () => {};
   try {
     Combat.playerAttack(0);
   } finally {
-    Math.random = origRandom;
+    window.Math.random = origRandom;
     Combat.enemyTurn = origEnemyTurn;
   }
   assert.ok(Game.state.hp > 60, 'Stahlbrecher heilt Spieler beim Treffer (effectHeal)');
@@ -985,6 +985,586 @@ test('16. Werkbank-Modding-Tutorial, aktualisierte Städte-Wiki & Apex-Bestiariu
   assert.match(wikiContent.textContent, /Supermutanten-Behemoth/);
   assert.match(wikiContent.textContent, /Wachbot-Koloss OMEGA/);
 });
+
+test('17. Welle 1 (v14.0.66): Loadouts, Legendär-Recycling, Begleiter-Haltungen, Tages-Herausforderung, neue Sets & Statistiken', () => {
+  const { window, Game, UI } = setupGame({
+    lvl: 6,
+    caps: 100,
+    kills: 12,
+    explored: { '4,4': true, '4,5': true },
+    statsLog: { vatsCrits: 4, scrapped: 2 },
+    equip: {
+      weapon: { id: 'laser_rifle', name: 'Lasergewehr', type: 'weapon', count: 1, mods: { optic: 'mod_scope' } },
+      body: { id: 'combat_armor', name: 'Kampfrüstung', type: 'body', count: 1, def: 12 },
+      head: { id: 'helmet_combat', name: 'Kampfhelm', type: 'head', count: 1, def: 5 }
+    },
+    inventory: [
+      { id: 'pipe_pistol', name: 'Rohrpistole', count: 1 },
+      { id: 'hazmat_suit', name: 'Strahlenschutzanzug', count: 1 },
+      { id: 'gas_mask', name: 'Gasmaske', count: 1 },
+      {
+        id: 'hunting_rifle',
+        name: 'Brutale Jagdgewehr ★',
+        isLegendary: true,
+        mods: { optic: 'mod_scope' },
+        count: 1
+      }
+    ],
+    companions: { unlocked: ['rex'], active: 'rex', xp: { rex: 25 }, stance: 'offensive' }
+  });
+
+  // 1. Ausrüstungs-Loadouts speichern & wechseln
+  assert.equal(window.EquipLoadouts.save(1), true);
+  const pipeIdx = Game.state.inventory.findIndex(i => i.id === 'pipe_pistol');
+  Game.useItem(pipeIdx);
+  const hazIdx = Game.state.inventory.findIndex(i => i.id === 'hazmat_suit');
+  Game.useItem(hazIdx);
+  const maskIdx = Game.state.inventory.findIndex(i => i.id === 'gas_mask');
+  Game.useItem(maskIdx);
+  assert.equal(Game.state.equip.weapon.id, 'pipe_pistol');
+  assert.equal(Game.state.equip.body.id, 'hazmat_suit');
+  assert.equal(window.EquipLoadouts.save(2), true);
+
+  // Neues Rüstungs-Set „Strahlenläufer-Set“ aktiv
+  const hazSet = window.ArmorSets.getActiveSets(Game.state).find(s => s.id === 'hazmat');
+  assert.ok(hazSet, 'Strahlenläufer-Set (hazmat_suit + gas_mask) muss aktiv sein');
+  assert.equal(window.ArmorSets.getTotalBonus('RAD_RESIST', Game.state), 25);
+
+  // Zurück zu Loadout 1 wechseln
+  assert.equal(window.EquipLoadouts.apply(1), true);
+  assert.equal(Game.state.equip.weapon.id, 'laser_rifle');
+  assert.equal(Game.state.equip.body.id, 'combat_armor');
+
+  // 2. Legendär-Recycling + Mod-Rettung an der Werkbank
+  Game.state.view = 'crafting';
+  const legIdx = Game.state.inventory.findIndex(i => i.isLegendary && i.id === 'hunting_rifle');
+  assert.ok(legIdx >= 0);
+  Game.scrapItem(legIdx);
+  assert.ok(Game.state.inventory.some(i => i.id === 'legendary_part'), 'Legendäres Zerlegen liefert legendary_part');
+  assert.ok(Game.state.inventory.some(i => i.id === 'mod_scope'), 'Legendäres Zerlegen rettet verbaute Mods');
+  assert.equal(Game.state.statsLog.scrapped, 3);
+
+  // 3. Begleiter-Kampfhaltungen & Kampf-UI
+  window.CompanionSystem.setStance('scout');
+  assert.equal(window.CompanionSystem.getHitBonus(Game.state), 2 + 6);
+  assert.equal(window.CompanionSystem.getCritBonus(Game.state), 4);
+  window.CompanionSystem.setStance('defensive');
+  assert.equal(window.CompanionSystem.getDefenseReduction(Game.state), 0.18);
+
+  UI.renderCompanions();
+  assert.match(window.document.getElementById('companion-active-banner').textContent, /KAMPFHALTUNG/);
+
+  window.document.getElementById('view-container').innerHTML = readFileSync(join(ROOT, 'templates', 'combat.html'), 'utf8');
+  window.Combat.start({ id: 'raider', name: 'Raider', hp: 30, maxHp: 30, dmg: 6, xp: 10, loot: 5 });
+  UI.renderCombat();
+  assert.ok(window.document.getElementById('combat-companion-stance')?.textContent.includes('DEFENSIV'), 'Kampf-HUD zeigt Haltungs-Umschalter');
+  window.Combat.ended = true;
+
+  // 4. Tages-Herausforderung am Schwarzen Brett
+  const dc = window.BountyBoard.getDailyChallenge(Game.state);
+  assert.ok(dc && dc.max > 0);
+  window.BountyBoard.onDailyProgress(dc.kind, dc.max);
+  assert.equal(window.BountyBoard.countClaimable(Game.state), 1);
+  const capsBefore = Game.state.caps;
+  const partsBefore = Game.state.inventory.filter(i => i.id === 'legendary_part').reduce((s, i) => s + i.count, 0);
+  assert.equal(window.BountyBoard.claimDailyChallenge(), true);
+  assert.equal(Game.state.caps, capsBefore + dc.reward.caps);
+  const partsAfter = Game.state.inventory.filter(i => i.id === 'legendary_part').reduce((s, i) => s + i.count, 0);
+  assert.equal(partsAfter, partsBefore + 1);
+  UI.renderBountyBoard();
+  assert.ok(window.document.getElementById('daily-challenge-card'), 'Tages-Herausforderung wird am Schwarzen Brett gerendert');
+
+  // 5. Status-Ansicht zeigt Loadouts & Überlebens-Statistiken
+  UI.renderCharacterVisuals(window.document.getElementById('view-container'));
+  assert.ok(window.document.getElementById('char-loadouts'), 'Loadout-Leiste in renderCharacterVisuals sichtbar');
+  const statsEl = window.document.getElementById('char-survival-stats');
+  assert.ok(statsEl, 'Überlebens-Statistik in renderCharacterVisuals sichtbar');
+  assert.match(statsEl.textContent, /2\/100/);
+  assert.match(statsEl.textContent, /KRITS:\s*4/);
+});
+
+test('18. Welle 2 + 3: Mobile-Viewport/Safe-Area, Sektor-Events auf Weltkarte & kombinierte Lagerfeuer-Küche', () => {
+  // 1. Mobile Viewport & Safe-Area-Meta/CSS
+  const shellHtml = readFileSync(join(ROOT, 'shell', 'index.html'), 'utf8');
+  assert.match(shellHtml, /viewport-fit=cover/, 'viewport-fit=cover für Notch-Mobilgeräte gesetzt');
+  const styleCss = readFileSync(join(ROOT, 'shell', 'style.css'), 'utf8');
+  assert.match(styleCss, /env\(safe-area-inset-top/, 'Safe-Area-Insets im CSS verankert');
+  assert.match(styleCss, /touch-action:\s*manipulation/, 'touch-action: manipulation auf Buttons gesetzt');
+
+  // 2. Dynamische Sektor-Events + Weltkarten-POIs + Auflösung
+  const { window, Game, UI } = setupGame({
+    lvl: 5,
+    hp: 60,
+    maxHp: 120,
+    rads: 30,
+    caps: 100,
+    sector: { x: 4, y: 4 },
+    stats: { STR: 7, PER: 7, END: 7, INT: 7, AGI: 6, LUC: 7 },
+    inventory: [
+      { id: 'meat_mole', count: 2 },
+      { id: 'meat_lurk', count: 1 },
+      { id: 'tin_can', count: 1 },
+      { id: 'meat_fly', count: 2 },
+      { id: 'acid', count: 1 },
+      { id: 'cloth', count: 1 },
+      { id: 'nuka_cola', count: 1 },
+      { id: 'meat_scorp', count: 1 }
+    ]
+  });
+
+  const activeEvs = window.SectorEvents.ensureActive(Game.state, 2);
+  assert.equal(activeEvs.length, 2, 'Maximal 2 Sektor-Events aktiv');
+  const pois = UI.collectWorldPois();
+  assert.ok(pois.filter(p => p.isSectorEvent).length >= 2, 'Sektor-Events erscheinen als POIs für Weltkarte & ORTE-Fenster');
+
+  // Eintritt in Event-Sektor löst Event aus und entfernt Marker
+  const firstEv = activeEvs[0];
+  Game.state.sector = { x: firstEv.x, y: firstEv.y };
+  let openedTitle = '';
+  UI.showWastelandEvent = (ev) => { openedTitle = ev.title; };
+  const triggered = window.SectorEvents.checkEntry(Game.state);
+  assert.ok(triggered, 'Betreten eines Event-Sektors triggert das Event');
+  assert.equal(openedTitle, triggered.title);
+  assert.equal(window.SectorEvents.getActive(Game.state).length, 1, 'Ausgelöstes Event wird aus aktiven Markern entfernt');
+
+  // Event-Entscheidungen über WastelandEvents.resolve auflösbar
+  const resEmp = window.WastelandEvents.resolve('sector_emp', 0);
+  assert.equal(resEmp.tone, 'success');
+  assert.ok(Game.state.inventory.some(i => i.id === 'emp_grenade'), 'EMP-Anomalie vergibt EMP-Granate');
+
+  // 3. Erweiterte Lagerfeuer-Küche (3 kombinierte Rezepte + Kochliste-UI)
+  const campCooking = window.document.createElement('div');
+  campCooking.id = 'camp-cooking-view';
+  const cookingList = window.document.createElement('div');
+  cookingList.id = 'cooking-list';
+  campCooking.appendChild(cookingList);
+  window.document.body.appendChild(campCooking);
+
+  UI.renderCampCooking(true);
+  assert.match(cookingList.textContent, /Ödland-Eintopf/);
+  assert.match(cookingList.textContent, /Oasen-Kräutertee/);
+  assert.match(cookingList.textContent, /Nuka-Boost/);
+  assert.match(cookingList.textContent, /KOCHEN/);
+
+  Game.craftItem('cook_wasteland_stew');
+  Game.craftItem('cook_rad_antidote_broth');
+  Game.craftItem('cook_nuka_boost');
+  assert.ok(Game.state.inventory.some(i => i.id === 'wasteland_stew'));
+  assert.ok(Game.state.inventory.some(i => i.id === 'rad_antidote_broth'));
+  assert.ok(Game.state.inventory.some(i => i.id === 'nuka_boost'));
+
+  // Oasen-Kräutertee entfernt RADs und heilt HP
+  const radsBefore = Game.state.rads;
+  const brothIdx = Game.state.inventory.findIndex(i => i.id === 'rad_antidote_broth');
+  Game.useItem(brothIdx);
+  assert.equal(Game.state.rads, radsBefore - 25, 'Oasen-Kräutertee senkt Strahlung um 25 RAD');
+
+  // Nuka-Boost heilt HP und setzt AP/STR-Buff
+  const hpBefore = Game.state.hp;
+  const boostIdx = Game.state.inventory.findIndex(i => i.id === 'nuka_boost');
+  Game.useItem(boostIdx);
+  assert.ok(Game.state.hp > hpBefore, 'Nuka-Boost heilt HP');
+  assert.ok(Game.state.buffs.some(b => b.id === 'nuka_boost'), 'Nuka-Boost aktiviert Buff');
+});
+
+test('19. Welle 4: Späte Mods (Schalldämpfer/Kryo/Keramik/Exo), 4 neue Perks & Dungeon-Gefahrenstufe II/III (Ebene 4-5)', () => {
+  const { window, Game, Combat, UI } = setupGame({
+    lvl: 10,
+    hp: 160,
+    maxHp: 160,
+    caps: 1000,
+    rads: 0,
+    stats: { STR: 5, PER: 6, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 },
+    perks: {
+      master_crafter: 2,
+      demolition_expert: 2,
+      night_stalker: 2,
+      caravan_favorite: 2
+    },
+    completedQuests: ['q_wasteland_legend'],
+    equip: {
+      weapon: { id: 'hunting_rifle', count: 1 },
+      body: { id: 'combat_armor', count: 1 },
+      back: { id: 'backpack_military', count: 1 }
+    },
+    inventory: [
+      { id: 'mod_suppressor', count: 1 },
+      { id: 'mod_cryo_coil', count: 1 },
+      { id: 'armor_mod_ceramic', count: 1 },
+      { id: 'armor_mod_exo_pack', count: 1 },
+      { id: 'laser_rifle', count: 1 },
+      { id: 'ammo_308', count: 10 },
+      { id: 'frag_grenade', count: 2 },
+      { id: 'junk_metal', count: 10 },
+      { id: 'gunpowder', count: 10 },
+      { id: 'screws', count: 10 },
+      { id: 'leather', count: 10 }
+    ]
+  });
+  const { WeaponMods, ArmorMods, VatsSystem, GameData, CaravanTrader } = window;
+  Game.renderStaticMap = () => {};
+
+  // 1. Alle 4 neuen Mods in Items, Rezepten & Icon-Manifest
+  for (const id of ['mod_suppressor', 'mod_cryo_coil', 'armor_mod_ceramic', 'armor_mod_exo_pack']) {
+    assert.ok(Game.items[id], `${id} in Game.items`);
+    assert.ok(GameData.itemBilder.includes(id), `${id} in itemBilder`);
+    assert.ok(Game.recipes.some(r => r.out === id), `${id} hat Crafting-Rezept`);
+  }
+
+  // Kompatibilität & Boni prüfen
+  const supIdx = Game.state.inventory.findIndex(i => i.id === 'mod_suppressor');
+  assert.equal(WeaponMods.installMod('equip', 0, supIdx), true, 'Schalldämpfer auf ballistisches Gewehr');
+  Game.state.worldMinutes = 23 * 60; // Nachtzeit (23:00) -> +20% Nacht-Krit durch Schalldämpfer
+  const pModNight = VatsSystem.getPartModifiers(Game.state.equip.weapon, { key: 'head', dmgMod: 2.0, armor: 0 }, { id: 'raider' });
+  assert.ok(pModNight.critBonus >= 35, 'Schalldämpfer gibt Präzisions- & Nacht-Krit-Bonus');
+
+  const laserInvIdx = Game.state.inventory.findIndex(i => i.id === 'laser_rifle');
+  const cryoIdx = Game.state.inventory.findIndex(i => i.id === 'mod_cryo_coil');
+  assert.equal(WeaponMods.installMod('inv', laserInvIdx, cryoIdx), true, 'Kryo-Spule auf Energiewaffe');
+
+  const cerIdx = Game.state.inventory.findIndex(i => i.id === 'armor_mod_ceramic');
+  const defBeforeCer = Game.equipDef();
+  const radResBefore = Game.equipBonus('RAD_RESIST');
+  assert.equal(ArmorMods.installMod('equip', 'body', cerIdx), true, 'Keramikplatte auf Rüstung');
+  assert.equal(Game.equipDef(), defBeforeCer + 6, 'Keramikplatte gibt +6 DEF');
+  assert.equal(Game.equipBonus('RAD_RESIST'), radResBefore + 15, 'Keramikplatte gibt +15 RAD_RESIST');
+
+  const exoIdx = Game.state.inventory.findIndex(i => i.id === 'armor_mod_exo_pack');
+  assert.equal(ArmorMods.isCompatible(Game.state.equip.body, Game.items.armor_mod_exo_pack), false, 'Exo-Tragegestell passt nicht auf Brustrüstung');
+  const slotsBeforeExo = Game.getMaxSlots();
+  assert.equal(ArmorMods.installMod('equip', 'back', exoIdx), true, 'Exo-Tragegestell auf Rucksack');
+  assert.equal(Game.getMaxSlots(), slotsBeforeExo + 8, 'Exo-Tragegestell gibt +8 Inventar-Slots');
+
+  // 2. Alle 14 Perks vorhanden & aktiv
+  assert.equal(GameData.perks.length, 14);
+  // Meister-Tüftler: +2 Bonus bei Munition/Granaten-Crafting & +2 Schrott (+1 Schraube) beim Zerlegen
+  const fragBefore = Game.state.inventory.filter(i => i.id === 'frag_grenade').reduce((s, i) => s + i.count, 0);
+  Game.craftItem('craft_frag_grenade');
+  const fragAfter = Game.state.inventory.filter(i => i.id === 'frag_grenade').reduce((s, i) => s + i.count, 0);
+  assert.equal(fragAfter - fragBefore, 4, 'Meister-Tüftler Stufe 2 liefert 2+2=4 Splittergranaten');
+
+  Game.state.view = 'crafting';
+  const junkBefore = Game.state.inventory.find(i => i.id === 'junk_metal').count;
+  const laserScrapIdx = Game.state.inventory.findIndex(i => i.id === 'laser_rifle');
+  Game.scrapItem(laserScrapIdx);
+  const junkAfter = Game.state.inventory.find(i => i.id === 'junk_metal').count;
+  assert.ok(junkAfter > junkBefore + 2, 'Meister-Tüftler erhöht Schrott-Ausbeute beim Zerlegen');
+
+  // Sprengmeister: +50% Granatenschaden auf Stufe 2
+  const origSetTimeout = window.setTimeout;
+  window.setTimeout = () => 1;
+  try {
+    Combat.enemy = { name: 'Raider', hp: 200, maxHp: 200, dmg: 10 };
+    Combat.turn = 'player';
+    Combat.ended = false;
+    Combat.useCombatItem('frag_grenade');
+    const dmgWithDemo = 200 - Combat.enemy.hp;
+    // Basis 35 + floor(6*1.5)=9 = 44; mit Stufe 2 (+50%) = 66
+    assert.equal(dmgWithDemo, 66, 'Sprengmeister Stufe 2 erhöht Splittergranaten-Schaden um 50%');
+
+    // Nachtpirscher bei Nacht vs. Tag (deterministischer Zufall ohne Krit)
+    Combat.bodyParts = [{ key: 'torso', name: 'TORSO', hitMod: 2.0, dmgMod: 1.0, armor: 0 }];
+    const origRand = window.Math.random;
+    const origEnemyTurn = Combat.enemyTurn;
+    window.Math.random = () => 0.50;
+    Combat.enemyTurn = () => {};
+    let dmgNight = 0;
+    let dmgDay = 0;
+    try {
+      Game.state.worldMinutes = 23 * 60;
+      Combat.enemy = { name: 'Raider', hp: 300, maxHp: 300, dmg: 10 };
+      Combat.turn = 'player';
+      Combat.ended = false;
+      Combat.playerAttack(0);
+      dmgNight = 300 - Combat.enemy.hp;
+
+      Game.state.worldMinutes = 12 * 60;
+      Combat.enemy = { name: 'Raider', hp: 300, maxHp: 300, dmg: 10 };
+      Combat.turn = 'player';
+      Combat.ended = false;
+      Combat.playerAttack(0);
+      dmgDay = 300 - Combat.enemy.hp;
+    } finally {
+      window.Math.random = origRand;
+      Combat.enemyTurn = origEnemyTurn;
+    }
+    assert.ok(dmgDay > 0, 'Schuss trifft am Tag');
+    assert.ok(dmgNight > dmgDay, `Nachtpirscher erhöht Nachtschaden (${dmgNight}) > Tagschaden (${dmgDay})`);
+  } finally {
+    window.setTimeout = origSetTimeout;
+  }
+
+  // Karawanen-Liebling: Kaufpreis sinkt, Verkaufspreis steigt
+  Game.state.shop = { stock: { stimpack: 5 }, merchantCaps: 1000, ammoStock: 50 };
+  const capsBeforeBuy = Game.state.caps;
+  Game.buyItem('stimpack', 1);
+  const spentWithPerk = capsBeforeBuy - Game.state.caps;
+  Game.state.perks.caravan_favorite = 0;
+  const capsBeforeBuyNoPerk = Game.state.caps;
+  Game.buyItem('stimpack', 1);
+  const spentNoPerk = capsBeforeBuyNoPerk - Game.state.caps;
+  assert.ok(spentWithPerk < spentNoPerk, 'Karawanen-Liebling senkt Kaufpreis');
+
+  Game.state.perks.caravan_favorite = 2;
+  const offerWithPerk = CaravanTrader.getOffer(Game.state.sector);
+  Game.state.perks.caravan_favorite = 0;
+  const offerNoPerk = CaravanTrader.getOffer(Game.state.sector);
+  if (offerWithPerk.length && offerNoPerk.length) {
+    assert.ok(offerWithPerk[0].price <= offerNoPerk[0].price, 'Karawanen-Liebling reduziert Karawanen-Angebote');
+  }
+
+  // 3. Endgame-Dungeon Gefahrenstufe II / III (bis Ebene 5) für Militärbunker & Funkturm
+  assert.equal(window.DungeonTiers.isUnlocked(Game.state), true);
+  UI.showDungeonWarning(() => {}, 'military');
+  const tierSel = window.document.getElementById('dungeon-tier-selector');
+  assert.ok(tierSel, 'Gefahrenstufen-Auswahl im Militärbunker-Overlay');
+  const tier3Btn = tierSel.querySelector('button[data-tier="3"]');
+  assert.ok(tier3Btn && !tier3Btn.disabled, 'Stufe III nach q_wasteland_legend freigeschaltet');
+  UI.leaveDialog();
+
+  Game.state.view = 'map';
+  Game.enterDungeon('military', 1, 3);
+  assert.equal(Game.state.dungeonTier, 3);
+  assert.equal(Game.state.dungeonMaxLevel, 5);
+  assert.match(Game.state.zone, /\[STUFE III\] \(Ebene 1\/5\)/);
+  // Ebene 1 hat Abstieg 'v'
+  let hasStairsL1 = false;
+  for (let y = 0; y < Game.MAP_H; y++) for (let x = 0; x < Game.MAP_W; x++) if (Game.state.currentMap[y][x] === 'v') hasStairsL1 = true;
+  assert.equal(hasStairsL1, true, 'Ebene 1 hat Abstieg auf Stufe III');
+
+  // Ebene 5 hat Boss-Truhe 'X' und keine Treppe 'v'
+  Game.enterDungeon('military', 5);
+  let hasChestL5 = false;
+  let hasStairsL5 = false;
+  for (let y = 0; y < Game.MAP_H; y++) {
+    for (let x = 0; x < Game.MAP_W; x++) {
+      if (Game.state.currentMap[y][x] === 'X') hasChestL5 = true;
+      if (Game.state.currentMap[y][x] === 'v') hasStairsL5 = true;
+    }
+  }
+  assert.equal(hasChestL5, true, 'Ebene 5 hat Boss-Truhe X');
+  assert.equal(hasStairsL5, false, 'Ebene 5 hat keinen weiteren Abstieg');
+
+  // Boss-Start skaliert Stufe III & droppt späten Mod
+  window.DungeonBosses.start();
+  assert.match(Combat.enemy.name, /\[STUFE III\]/);
+  assert.ok(Combat.enemy.drops.some(d => d.id === 'mod_cryo_coil'), 'Stufe-III-Militärbunker-Boss droppt Kryo-Spule');
+
+  // Sperre vor Endgame-Quest verifizieren
+  Game.state.completedQuests = [];
+  assert.equal(window.DungeonTiers.isUnlocked(Game.state), false);
+  Game.enterDungeon('tower', 1, 3);
+  assert.equal(Game.state.dungeonTier, 1, 'Ohne Endgame-Quest fällt Gefahrenstufe auf Stufe I zurück');
+  assert.equal(Game.state.dungeonMaxLevel, 3);
+});
+
+test('20. Welle 5: Ruhmeshalle (Vault Legends), Ödland-Chronik, 12 Abzeichen, Hardcore-Siegel & Todesursache', async () => {
+  const { window, Game, Combat, UI } = setupGame({
+    playerName: 'VaultHero',
+    lvl: 10,
+    hp: 160,
+    maxHp: 160,
+    caps: 1000,
+    kills: 26,
+    bounties: { active: [], completed: 5 },
+    companions: { unlocked: ['rex', 'ede'], active: 'rex', xp: { rex: 5, ede: 5 }, mastery: [] },
+    camp: { level: 2 },
+    explored: Object.fromEntries(Array.from({ length: 26 }, (_, i) => [`${i % 10},${Math.floor(i / 10)}`, {}])),
+    bestiary: { raider: { kills: 2 }, ghoul: { kills: 2 }, moleRat: { kills: 2 }, radRoach: { kills: 2 }, wildDog: { kills: 2 }, sentryBot: { kills: 1 } },
+    equip: {
+      weapon: { id: 'laser_rifle', count: 1, mods: { optic: 'mod_scope' }, isLegendary: true, props: { legendaryAffix: 'brutal' } },
+      body: { id: 'combat_armor', count: 1 }
+    },
+    statsLog: { vatsCrits: 12, scrapped: 8, bossesKilled: 2, apexKilled: 0, dungeonsCleared: 2, forgedCount: 1, chronicle: [] }
+  });
+  const { WastelandChronicle, Network } = window;
+  Game.renderStaticMap = () => {};
+
+  // 1. 12 Abzeichen & Hardcore-Siegel
+  assert.ok(WastelandChronicle, 'WastelandChronicle global registriert');
+  assert.equal(WastelandChronicle.getBadges(Game.state).length, 12, '12 Langzeit-Abzeichen');
+  assert.equal(WastelandChronicle.getHardcoreSeal(Game.state).id, 'VETERAN', 'VETERAN-Siegel vor Boss-Schwellenwert');
+
+  // Boss-Sieg in Combat.win erhöht bossesKilled, apexKilled & schreibt Chronik
+  Combat.enemy = { id: 'deathclaw', name: 'Ödland-Behemoth', isBoss: true, isApexBoss: true, apexId: 'apex_behemoth', hp: 0, maxHp: 500, loot: 100, xp: 300, drops: [] };
+  Combat.ended = false;
+  Combat.win();
+  assert.equal(Game.state.statsLog.bossesKilled, 3);
+  assert.equal(Game.state.statsLog.apexKilled, 1);
+  assert.ok(Game.state.statsLog.chronicle.some(e => e.text.includes('Apex-Weltboss besiegt')));
+  assert.equal(WastelandChronicle.getHardcoreSeal(Game.state).id, 'LEGEND', 'LEGEND-Siegel nach 3 Bossen / Apex-Sieg');
+
+  // Final-Truhe im Dungeon erhöht dungeonsCleared
+  Game.state.dungeonLevel = 3;
+  Game.state.dungeonMaxLevel = 3;
+  Game.state.dungeonType = 'military';
+  Game.state.currentMap = Array.from({ length: Game.MAP_H }, () => Array(Game.MAP_W).fill('.'));
+  const origSetTimeout = window.setTimeout;
+  window.setTimeout = () => 1;
+  try {
+    Game.forceOpenChest(2, 2);
+  } finally {
+    window.setTimeout = origSetTimeout;
+  }
+  assert.equal(Game.state.statsLog.dungeonsCleared, 3);
+  const badgesNow = WastelandChronicle.getBadges(Game.state);
+  assert.equal(badgesNow.filter(b => b.ok).length, 12, 'Alle 12 Abzeichen freigeschaltet');
+
+  // 2. Status-Tab rendert 12 Abzeichen, Hardcore-Siegel, Chronik & 6 Statistiken
+  Game.state.view = 'char';
+  UI.renderCharacterVisuals(window.document.getElementById('view-container'));
+  const sealEl = window.document.getElementById('char-hardcore-seal');
+  const milEl = window.document.getElementById('char-milestones');
+  const chronEl = window.document.getElementById('char-chronicle');
+  assert.ok(sealEl && sealEl.textContent.includes('LEGENDE'), 'Hardcore-Siegel im Status-Tab');
+  assert.ok(milEl && milEl.textContent.includes('(12/12)'), '12/12 Abzeichen im Status-Tab');
+  assert.ok(chronEl && chronEl.textContent.includes('Dungeon gecleared'), 'Chronik-Meilenstein sichtbar');
+
+  // 3. Network.updateHighscore & registerDeath schreiben erweiterte Legenden-Felder
+  const written = {};
+  Network.active = true;
+  Network.myId = 'uid-test';
+  Network.auth = { currentUser: { uid: 'uid-test' } };
+  Network.db = {
+    ref: (path) => ({
+      update: async (v) => { written[path] = { op: 'update', v }; },
+      set: async (v) => { written[path] = { op: 'set', v }; },
+      remove: async () => { written[path] = { op: 'remove' }; }
+    })
+  };
+  Network.updateHighscore(Game.state);
+  const aliveEntry = written['leaderboard/VaultHero']?.v;
+  assert.ok(aliveEntry, 'Lebender Leaderboard-Eintrag geschrieben');
+  assert.equal(aliveEntry.bossesKilled, 3);
+  assert.equal(aliveEntry.dungeonsCleared, 3);
+  assert.equal(aliveEntry.badgesCount, 12);
+  assert.match(aliveEntry.seal, /LEGENDE/);
+
+  // Tödliche Verstrahlung setzt Todesursache & befüllt #game-over-chronicle
+  window.document.body.insertAdjacentHTML('beforeend', '<div id="game-over-screen" class="hidden"><div class="login-box"><button id="btn-restart"></button></div></div>');
+  Game.state.hp = 10;
+  Game.state.maxHp = 100;
+  Game.state.rads = 0;
+  Game.state.perks = {};
+  Game.state.equip = {};
+  Game.state.buffs = [];
+  Game.deleteSave = () => {};
+  Game.addRadiation(120);
+  assert.equal(Game.state.isGameOver, true);
+  assert.equal(Game.state.deathCause, 'Tödliche Verstrahlung (RAD)');
+  const goChron = window.document.getElementById('game-over-chronicle');
+  assert.ok(goChron && goChron.textContent.includes('Tödliche Verstrahlung (RAD)'), 'Game-Over zeigt Todesursache');
+  const ripKey = Object.keys(written).find(k => k.startsWith('leaderboard/VaultHero_RIP_'));
+  assert.ok(ripKey, 'Todeseintrag mit _RIP_ geschrieben');
+  assert.equal(written[ripKey].v.deathCause, 'Tödliche Verstrahlung (RAD)');
+  assert.equal(written[ripKey].v.bossesKilled, 3);
+
+  // 4. Erweiterte Vault Legends UI (Filter, Boss-Sortierung, Todesursache, XSS-sicher)
+  Network.getHighscores = async () => [
+    { name: 'AliveLegend', lvl: 12, kills: 40, bossesKilled: 5, dungeonsCleared: 4, badgesCount: 11, badgesTotal: 12, seal: '🏆 LEGENDE', xp: 15000, status: 'alive' },
+    { name: '<script>Bad', lvl: 6, kills: 18, bossesKilled: 1, dungeonsCleared: 1, badgesCount: 4, badgesTotal: 12, seal: '🛡️ VETERAN', deathCause: 'Erschlagen von Alpha-Todeskralle', xp: 6400, status: 'dead' }
+  ];
+  await UI.showHighscoreBoard();
+  const sumEl = window.document.getElementById('vault-legends-summary');
+  const listEl = window.document.getElementById('highscore-list');
+  assert.ok(sumEl && sumEl.textContent.includes('BOSSE'), 'Ruhmeshallen-Zusammenfassung sichtbar');
+  assert.ok(listEl && listEl.textContent.includes('Erschlagen von Alpha-Todeskralle'), 'Todesursache in Ruhmeshalle sichtbar');
+  assert.equal(listEl.querySelector('script'), null, 'Keine rohen Script-Tags in Ruhmeshalle');
+
+  // Filter auf Gefallene
+  const deadFilterBtn = window.document.querySelector('button[data-legend-filter="dead"]');
+  deadFilterBtn.click();
+  assert.equal(listEl.textContent.includes('AliveLegend'), false, 'Lebende beim Gefallenen-Filter ausgeblendet');
+  assert.equal(listEl.textContent.includes('Erschlagen von Alpha-Todeskralle'), true, 'Gefallene beim Gefallenen-Filter sichtbar');
+  UI.leaveDialog();
+});
+
+test('21. Welle 6: Harter Ödland-Modus (+25% XP, +35% RAD, -25% Heilung, Abzeichen) & Lategame-Ökonomie', async () => {
+  const { window, Game } = setupGame();
+  const { WastelandChronicle, UI, Network } = window;
+  Game.loadSector = () => {};
+  Game.renderStaticMap = () => {};
+  UI.switchView = async () => {};
+
+  // 1. Lategame-Ökonomie-Werte prüfen
+  assert.equal(Game.items.ammo_cell.cost, 4, 'Energiezellen auf 4 KK ausbalanciert');
+  assert.equal(Game.items.ammo_shell.cost, 3, 'Schrotpatronen auf 3 KK ausbalanciert');
+  assert.equal(Game.items.plasma_rifle.ammoCost, 2, 'Plasmagewehr nutzt 2 Energiezellen/Schuss');
+  assert.equal(Game.monsters.deathclaw.loot, 85, 'Todeskralle droppt 85 max KK');
+  assert.equal(Game.monsters.sentryBot.loot, 65, 'Wachbot droppt 65 max KK');
+
+  // Händlerbudget skaliert mit Spieler-Level
+  Game.state.lvl = 12;
+  Game.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 0 };
+  Game.checkShopRestock();
+  assert.ok(Game.state.shop.merchantCaps >= 1950, `Händlerbudget im Endgame skaliert (${Game.state.shop.merchantCaps})`);
+
+  // 2. Charakterstart im Harten Ödland-Modus
+  Game.init(null, null, 0, 'IRONMAN', { hardcoreMode: true });
+  assert.equal(Game.state.hardcoreMode, true, 'hardcoreMode im Spielstand aktiv');
+  assert.equal(Game.state.caps, 25, 'Startkapital im Harten Modus reduziert (25 KK)');
+  assert.equal(Game.state.ammo, 6, 'Startmunition im Harten Modus reduziert (6 Schuss)');
+  assert.ok(Game.state.statsLog.chronicle.some(e => e.text.includes('Harten Ödland-Modus')), 'Start in Chronik vermerkt');
+
+  // +25 % XP
+  const xpBefore = Game.state.xp;
+  Game.gainExp(40);
+  assert.equal(Game.state.xp - xpBefore, 50, '+25 % XP-Bonus im Harten Modus (40 -> 50)');
+
+  // +35 % Strahlung
+  Game.state.perks = {};
+  Game.state.equip = {};
+  Game.state.buffs = [];
+  Game.state.radRest = 0;
+  assert.equal(Game.strahlungsDosis(20), 27, '+35 % Strahlung im Harten Modus (20 -> 27 RAD)');
+
+  // -25 % Heilung durch Stimpacks
+  Game.state.hp = 40;
+  Game.state.rads = 0;
+  Game.state.maxHp = 110;
+  Game.state.inventory = [{ id: 'stimpack', count: 2 }];
+  Game.useItem('stimpack');
+  assert.equal(Game.state.hp, 70, 'Stimpack heilt im Harten Modus 30 statt 40 HP (-25 %)');
+
+  // Klinik kostet 40 KK statt 25 KK
+  Game.state.caps = 30;
+  Game.heal();
+  assert.equal(Game.state.caps, 30, 'Klinik verweigert Heilung unter 40 KK im Harten Modus');
+  Game.state.caps = 45;
+  Game.heal();
+  assert.equal(Game.state.caps, 5, 'Klinik zieht 40 KK im Harten Modus ab');
+
+  // Eigenes Hardcore-Abzeichen im Status-Tab & Vault Legends
+  const hcBadge = WastelandChronicle.getHardcoreBadge(Game.state);
+  assert.equal(hcBadge.active, true);
+  assert.match(hcBadge.label, /HARTER ÖDLAND-MODUS/);
+  Game.state.view = 'char';
+  UI.renderCharacterVisuals(window.document.getElementById('view-container'));
+  const badgeEl = window.document.getElementById('char-hardcore-mode-badge');
+  assert.ok(badgeEl && badgeEl.textContent.includes('HARTER ÖDLAND-MODUS'), 'Hardcore-Modus-Abzeichen im Status-Tab sichtbar');
+
+  const written = {};
+  Network.active = true;
+  Network.myId = 'uid-hc';
+  Network.auth = { currentUser: { uid: 'uid-hc' } };
+  Network.db = {
+    ref: (path) => ({
+      update: async (v) => { written[path] = v; },
+      set: async (v) => { written[path] = v; }
+    })
+  };
+  Network.updateHighscore(Game.state);
+  assert.equal(written['leaderboard/IRONMAN'].hardcoreMode, true, 'hardcoreMode im Leaderboard gespeichert');
+
+  Network.getHighscores = async () => [written['leaderboard/IRONMAN']];
+  await UI.showHighscoreBoard();
+  const listEl = window.document.getElementById('highscore-list');
+  assert.ok(listEl && listEl.textContent.includes('HARTER MODUS'), 'Ruhmeshalle kennzeichnet Harten Modus');
+  UI.leaveDialog();
+});
+
+
+
 
 
 

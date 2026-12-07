@@ -10,8 +10,8 @@ window.GameData.recipes = [
     { id: 'craft_ammo_10mm', type: 'ammo', out: 'ammo_10mm', count: 10, req: { 'junk_metal': 2, 'gunpowder': 1 }, lvl: 2 },
     { id: 'craft_ammo_308', type: 'ammo', out: 'ammo_308', count: 10, req: { 'junk_metal': 3, 'gunpowder': 2 }, lvl: 3 },
     { id: 'craft_ammo_shell', type: 'ammo', out: 'ammo_shell', count: 10, req: { 'junk_metal': 3, 'gunpowder': 1, 'cloth': 1 }, lvl: 3 },
-    { id: 'craft_ammo_micro', type: 'ammo', out: 'ammo_micro', count: 20, req: { 'junk_metal': 2, 'screws': 2 }, lvl: 4 },
-    { id: 'craft_ammo_cell', type: 'ammo', out: 'ammo_cell', count: 10, req: { 'circuit': 1, 'nuclear_mat': 1 }, lvl: 5 },
+    { id: 'craft_ammo_micro', type: 'ammo', out: 'ammo_micro', count: 25, req: { 'junk_metal': 2, 'screws': 2 }, lvl: 4 },
+    { id: 'craft_ammo_cell', type: 'ammo', out: 'ammo_cell', count: 12, req: { 'circuit': 1, 'nuclear_mat': 1 }, lvl: 5 },
     { id: 'craft_stimpack_simple', type: 'med', out: 'stimpack', count: 1, req: { 'meat_roach': 2, 'junk_metal': 1 }, lvl: 1 },
     { id: 'craft_stimpack', type: 'med', out: 'stimpack', count: 1, req: { 'meat_fly': 1, 'junk_metal': 1, 'adhesive': 1 }, lvl: 2 },
     { id: 'craft_radaway', type: 'med', out: 'radaway', count: 1, req: { 'acid': 1, 'plastic': 2, 'cloth': 2 }, lvl: 2 },
@@ -69,12 +69,16 @@ window.GameData.recipes = [
     { id: 'craft_mod_ext_mag', type: 'weapon_mod', out: 'mod_ext_mag', count: 1, req: { 'springs': 3, 'gears': 3, 'junk_metal': 4 }, lvl: 4 },
     { id: 'craft_mod_receiver_hardened', type: 'weapon_mod', out: 'mod_receiver_hardened', count: 1, req: { 'titanium': 1, 'gears': 4, 'screws': 5, 'oil': 2 }, lvl: 5 },
     { id: 'craft_mod_overcharge_coil', type: 'weapon_mod', out: 'mod_overcharge_coil', count: 1, req: { 'circuit': 3, 'nuclear_mat': 2, 'springs': 2 }, lvl: 6 },
+    { id: 'craft_mod_suppressor', type: 'weapon_mod', out: 'mod_suppressor', count: 1, req: { 'titanium': 1, 'adhesive': 3, 'springs': 3, 'cloth': 2 }, lvl: 5 },
+    { id: 'craft_mod_cryo_coil', type: 'weapon_mod', out: 'mod_cryo_coil', count: 1, req: { 'circuit': 3, 'nuclear_mat': 2, 'titanium': 1, 'adhesive': 2 }, lvl: 6 },
 
     // --- RÜSTUNGS-MODS & TAKTIK-GRANATEN ---
     { id: 'craft_armor_mod_lead', type: 'armor_mod', out: 'armor_mod_lead', count: 1, req: { 'junk_metal': 4, 'adhesive': 1 }, lvl: 1 },
     { id: 'craft_armor_mod_pockets', type: 'armor_mod', out: 'armor_mod_pockets', count: 1, req: { 'leather': 3, 'cloth': 4, 'duct_tape': 2 }, lvl: 1 },
     { id: 'craft_armor_mod_titanium', type: 'armor_mod', out: 'armor_mod_titanium', count: 1, req: { 'titanium': 1, 'screws': 4, 'adhesive': 2 }, lvl: 3 },
     { id: 'craft_armor_mod_servo', type: 'armor_mod', out: 'armor_mod_servo', count: 1, req: { 'circuit': 2, 'springs': 3, 'gears': 3 }, lvl: 4 },
+    { id: 'craft_armor_mod_ceramic', type: 'armor_mod', out: 'armor_mod_ceramic', count: 1, req: { 'titanium': 2, 'adhesive': 3, 'plastic': 4 }, lvl: 5 },
+    { id: 'craft_armor_mod_exo_pack', type: 'armor_mod', out: 'armor_mod_exo_pack', count: 1, req: { 'titanium': 1, 'springs': 4, 'gears': 3, 'duct_tape': 2 }, lvl: 5 },
     { id: 'craft_frag_grenade', type: 'ammo', out: 'frag_grenade', count: 2, req: { 'junk_metal': 2, 'gunpowder': 2, 'screws': 1 }, lvl: 1 },
     { id: 'craft_flash_grenade', type: 'ammo', out: 'flash_grenade', count: 2, req: { 'junk_metal': 2, 'oil': 1, 'adhesive': 1 }, lvl: 1 },
     { id: 'craft_emp_grenade', type: 'ammo', out: 'emp_grenade', count: 2, req: { 'circuit': 2, 'springs': 1, 'nuclear_mat': 1 }, lvl: 3 },
@@ -86,7 +90,10 @@ window.GameData.recipes = [
     { id: 'cook_lurk', type: 'cooking', out: 'cooked_lurk', count: 1, req: { 'meat_lurk': 1 }, lvl: 2 },
     { id: 'cook_scorp', type: 'cooking', out: 'cooked_scorp', count: 1, req: { 'meat_scorp': 1 }, lvl: 3 },
     { id: 'cook_dog', type: 'cooking', out: 'cooked_dog', count: 1, req: { 'meat_dog': 1 }, lvl: 2 },
-    { id: 'cook_yao', type: 'cooking', out: 'cooked_yao', count: 1, req: { 'meat_yao': 1 }, lvl: 4 }
+    { id: 'cook_yao', type: 'cooking', out: 'cooked_yao', count: 1, req: { 'meat_yao': 1 }, lvl: 4 },
+    { id: 'cook_wasteland_stew', type: 'cooking', out: 'wasteland_stew', count: 1, req: { 'meat_mole': 1, 'meat_lurk': 1, 'tin_can': 1 }, lvl: 2 },
+    { id: 'cook_rad_antidote_broth', type: 'cooking', out: 'rad_antidote_broth', count: 1, req: { 'meat_fly': 2, 'acid': 1, 'cloth': 1 }, lvl: 2 },
+    { id: 'cook_nuka_boost', type: 'cooking', out: 'nuka_boost', count: 1, req: { 'nuka_cola': 1, 'meat_scorp': 1 }, lvl: 3 }
 ];
 
 if(typeof Game !== 'undefined') Game.recipes = window.GameData.recipes;

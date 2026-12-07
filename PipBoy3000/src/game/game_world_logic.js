@@ -207,12 +207,14 @@ window.CaravanTrader = {
         const stock = Game.state ? this.ensureStock(sector) : { items: this._buildInventory(sector, 0) };
         const rawList = (stock && Array.isArray(stock.items)) ? stock.items : [];
         const factor = typeof Game.charismaFaktor === 'function' ? Game.charismaFaktor('kaufen') : 1;
+        const caravanLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('caravan_favorite') : 0;
+        const buyFactor = factor * Math.max(0.85, 1 - caravanLvl * 0.05);
         return rawList.map(entry => {
             const def = Game.items[entry.id];
             if (!def) return null;
             const mult = Number.isFinite(entry.priceMult) ? entry.priceMult : 1;
             const basePrice = (def.cost || 10) * entry.qty * mult;
-            const price = Math.max(1, Math.round(basePrice * factor));
+            const price = Math.max(1, Math.round(basePrice * buyFactor));
             return { ...entry, def, price };
         }).filter(Boolean);
     },
@@ -255,13 +257,15 @@ window.CaravanTrader = {
         if (window.CoopWalkActionGuard?.isBlocked()) return { count: 0, caps: 0 };
         if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return { count: 0, caps: 0 };
         const cha = typeof Game.charismaFaktor === 'function' ? Game.charismaFaktor('verkaufen') : 1;
+        const caravanSellLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('caravan_favorite') : 0;
+        const sellFactor = cha * (1 + caravanSellLvl * 0.10);
         let totalCount = 0;
         let totalCaps = 0;
         const keep = [];
         for (const item of Game.state.inventory) {
             const def = Game.items && Game.items[item.id];
             if (def && def.type === 'junk') {
-                const unitPrice = Math.max(1, Math.floor((def.cost || 2) * 0.40 * cha));
+                const unitPrice = Math.max(1, Math.floor((def.cost || 2) * 0.40 * sellFactor));
                 totalCaps += unitPrice * (item.count || 1);
                 totalCount += (item.count || 1);
             } else {
@@ -683,7 +687,8 @@ Object.assign(Game, {
         reduction += schutz / 100;
         reduction = Math.min(0.90, reduction);
 
-        const rest = amount * (1 - reduction);
+        const scaledAmount = this.state.hardcoreMode ? amount * 1.35 : amount;
+        const rest = scaledAmount * (1 - reduction);
         const ganz = Math.floor(rest);
 
         // Den angebrochenen Rest aufheben, damit viele kleine Dosen zusammen
@@ -715,14 +720,17 @@ Object.assign(Game, {
         
         if(this.state.hp <= 0 && finalAmount > 0) {
             this.state.hp = 0; this.state.isGameOver = true;
-            if(UI && UI.showGameOver) UI.showGameOver();
+            this.state.deathCause = 'Tödliche Verstrahlung (RAD)';
+            if (window.WastelandChronicle) window.WastelandChronicle.record(this.state, '☢️', this.state.deathCause);
+            if(UI && UI.showGameOver) UI.showGameOver(this.state.deathCause);
         }
         UI.update();
     },
 
     heal: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
-        if(this.state.caps >= 25) { 
-            this.state.caps -= 25; 
+        const clinicCost = (this.state && this.state.hardcoreMode) ? 40 : 25;
+        if(this.state.caps >= clinicCost) { 
+            this.state.caps -= clinicCost; 
             this.state.rads = 0; 
             this.state.hp = this.state.maxHp; 
             UI.log("BEHANDLUNG ERFOLGREICH.", "text-green-400 font-bold");
@@ -732,7 +740,7 @@ Object.assign(Game, {
                     if(typeof UI.renderCity === 'function') UI.renderCity();
                 }
             }, 1500); 
-        } else { UI.log("Zu wenig Kronkorken.", "text-red-500"); }
+        } else { UI.log(`Zu wenig Kronkorken (${clinicCost} KK nötig).`, "text-red-500"); }
     },
 
     buyAmmo: function(qty) { if (window.CoopWalkActionGuard?.isBlocked()) return; this.buyItem('ammo', qty); },
@@ -790,15 +798,18 @@ Object.assign(Game, {
             stock = (this.state.shop.stock && this.state.shop.stock[id] !== undefined) ? this.state.shop.stock[id] : 0;
         }
 
-        // Charisma + Rusty-Springs-Kopfgeld-Ruf + Stadt-Ruf wirken auf den Endpreis.
+        // Charisma + Rusty-Springs-Kopfgeld-Ruf + Stadt-Ruf + Karawanen-Liebling wirken auf den Endpreis.
         const bountiesDone = Number((this.state.bounties && this.state.bounties.completed) || 0);
         const repFactor = bountiesDone >= 15 ? 0.85 : (bountiesDone >= 5 ? 0.90 : 1);
         const cityRepFactor = (window.CityReputation && typeof window.CityReputation.getShopFactor === 'function')
             ? window.CityReputation.getShopFactor(this.state, this.state.currentCityId)
             : 1;
-        const combinedRep = Math.max(0.70, Math.min(repFactor, cityRepFactor));
+        const caravanLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('caravan_favorite') : 0;
+        const caravanBuyFactor = Math.max(0.85, 1 - (caravanLvl * 0.05));
+        const hardcorePriceFactor = (this.state && this.state.hardcoreMode) ? 1.10 : 1;
+        const combinedRep = Math.max(0.65, Math.min(repFactor, cityRepFactor) * caravanBuyFactor);
         if (pricePerUnit > 0) {
-            pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor('kaufen') * combinedRep));
+            pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor('kaufen') * combinedRep * hardcorePriceFactor));
         }
 
         if (stock < itemsPerUnit) { if(typeof UI !== 'undefined') UI.error("Händler hat das nicht mehr."); return; }
@@ -856,8 +867,10 @@ Object.assign(Game, {
         if (!item) return;
 
         let valMult = (entry.props && entry.props.valMult ? entry.props.valMult : 1) + (entry.props && entry.props.modValBonus ? entry.props.modValBonus : 0);
-        // Grundwert 25 % des Katalogpreises, CHA hebt ihn an.
-        let unitPrice = Math.floor((item.cost * 0.25) * valMult * this.charismaFaktor('verkaufen'));
+        const caravanSellLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('caravan_favorite') : 0;
+        const caravanSellMult = 1 + (caravanSellLvl * 0.10);
+        // Grundwert 25 % des Katalogpreises, CHA & Karawanen-Liebling heben ihn an.
+        let unitPrice = Math.floor((item.cost * 0.25) * valMult * this.charismaFaktor('verkaufen') * caravanSellMult);
         if (unitPrice < 1) unitPrice = 1;
 
         let amount = 1;
@@ -1024,7 +1037,10 @@ window.BountyBoard = {
 
     countClaimable: function(state) {
         const board = this.getBoard(state);
-        return board.filter(c => this.isReady(c, state)).length;
+        let n = board.filter(c => this.isReady(c, state)).length;
+        const dc = (typeof this.getDailyChallenge === 'function') ? this.getDailyChallenge(state) : null;
+        if (dc && !dc.claimed && (dc.progress || 0) >= dc.max) n += 1;
+        return n;
     },
 
     accept: function(bountyId) {
@@ -1143,6 +1159,78 @@ window.BountyBoard = {
         b.seq = (Number(b.seq) || 1) + 1;
         b.board = this._buildContracts(s.lvl || 1, b.seq);
         if (typeof UI !== 'undefined' && UI.log) UI.log(cost > 0 ? `Neue Kopfgeld-Aushänge angefordert (-${cost} KK).` : 'Frische Kopfgeld-Aushänge ausgehängt!', 'text-cyan-300');
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    DAILY_POOL: [
+        { kind: 'kills', title: 'TAGES-HERAUSFORDERUNG: Ödland-Säuberung', desc: 'Besiege 5 beliebige Gegner im Ödland oder in Dungeons.', max: 5, caps: 140, xp: 120, itemId: 'legendary_part', itemQty: 1 },
+        { kind: 'vats_headshot', title: 'TAGES-HERAUSFORDERUNG: Präzisionsschütze', desc: 'Erziele 2 finale V.A.T.S.-Kopftreffer (Kopf-Eliminierungen).', max: 2, caps: 160, xp: 140, itemId: 'legendary_part', itemQty: 1 },
+        { kind: 'boss_kill', title: 'TAGES-HERAUSFORDERUNG: Wächter-Jäger', desc: 'Besiege 1 Dungeon-, Geisterstadt- oder Apex-Boss.', max: 1, caps: 220, xp: 190, itemId: 'legendary_part', itemQty: 1 }
+    ],
+
+    _todayKey: function() {
+        return new Date().toISOString().slice(0, 10);
+    },
+
+    getDailyChallenge: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return null;
+        const today = this._todayKey();
+        if (!s.dailyChallenge || s.dailyChallenge.date !== today) {
+            let hash = 0;
+            for (let i = 0; i < today.length; i++) hash = (hash * 31 + today.charCodeAt(i)) >>> 0;
+            const tpl = this.DAILY_POOL[hash % this.DAILY_POOL.length];
+            s.dailyChallenge = {
+                date: today,
+                kind: tpl.kind,
+                title: tpl.title,
+                desc: tpl.desc,
+                max: tpl.max,
+                progress: 0,
+                claimed: false,
+                reward: { caps: tpl.caps, xp: tpl.xp, itemId: tpl.itemId, itemQty: tpl.itemQty }
+            };
+        }
+        return s.dailyChallenge;
+    },
+
+    onDailyProgress: function(kind, amount = 1) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const s = typeof Game !== 'undefined' ? Game.state : null;
+        const dc = this.getDailyChallenge(s);
+        if (!dc || dc.claimed || dc.kind !== kind) return false;
+        const prev = dc.progress || 0;
+        if (prev >= dc.max) return false;
+        dc.progress = Math.min(dc.max, prev + Math.max(1, Number(amount) || 1));
+        if (dc.progress >= dc.max && typeof UI !== 'undefined' && UI.log) {
+            UI.log(`⭐ ${dc.title} abgeschlossen — Belohnung am Schwarzen Brett abholen!`, 'text-yellow-300 font-bold');
+        }
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    claimDailyChallenge: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const s = typeof Game !== 'undefined' ? Game.state : null;
+        const dc = this.getDailyChallenge(s);
+        if (!s || !dc || dc.claimed || (dc.progress || 0) < dc.max) return false;
+        const r = dc.reward || {};
+        if (r.caps) s.caps = (s.caps || 0) + r.caps;
+        if (r.xp && typeof Game.gainExp === 'function') Game.gainExp(r.xp);
+        if (r.itemId && r.itemQty) {
+            if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem(r.itemId, r.itemQty);
+            else if (typeof Game.addToInventory === 'function') Game.addToInventory(r.itemId, r.itemQty);
+        }
+        dc.claimed = true;
+        if (window.CityReputation && typeof window.CityReputation.add === 'function') {
+            window.CityReputation.add(s, s.currentCityId || 'rusty_springs', 20, 'Tages-Herausforderung');
+        }
+        if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('quest');
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`⭐ Tages-Herausforderung eingelöst! +${r.caps || 0} KK, +${r.xp || 0} XP, +1× Legendäres Modul & +20 Stadtruf`, 'text-yellow-300 font-bold');
+            if (UI.update) UI.update();
+        }
         if (typeof Game.saveGame === 'function') Game.saveGame();
         return true;
     }
@@ -1470,7 +1558,10 @@ window.WastelandEvents = {
     resolve: function(eventId, choiceIndex) {
         if (window.CoopWalkActionGuard?.isBlocked()) return null;
         const s = typeof Game !== 'undefined' ? Game.state : null;
-        const ev = this.EVENTS.find(e => e.id === eventId);
+        const ev = this.EVENTS.find(e => e.id === eventId)
+            || (typeof window !== 'undefined' && window.SectorEvents && Array.isArray(window.SectorEvents.TYPES)
+                ? window.SectorEvents.TYPES.find(e => e.id === eventId)
+                : null);
         if (!s || !ev || !ev.choices || !ev.choices[choiceIndex]) return null;
         const choice = ev.choices[choiceIndex];
         let passed = true;
@@ -1793,6 +1884,251 @@ window.WastelandApex = {
             Combat.log(`👑 APEX-MONARCH ERLEGT: ${enemy.name}! +1× Legendäres Modul & +1× ${bonusName}!`, 'text-yellow-300 font-bold');
         }
         return true;
+    }
+};
+
+window.SectorEvents = {
+    MAX_ACTIVE: 2,
+    DURATION_TICKS: 120,
+    COOLDOWN_TICKS: 35,
+    TYPES: [
+        {
+            id: 'sector_vertibird',
+            icon: '🚁',
+            name: 'Abgestürzter Vertibird',
+            farbe: '#38bdf8',
+            desc: 'Welt-Event · Rauchendes Vorkriegs-Wrack mit Energiezellen & Bauteilen',
+            title: 'ABGESTÜRZTER VERTIBIRD',
+            subtitle: 'WELT-EVENT · RAUCHENDES WRACK',
+            text: 'Ein verrosteter Enklave-Vertibird qualmt zwischen Kratern und Stahlträgern. Das Heckfach flackert noch unter Restspannung.',
+            choices: [
+                {
+                    label: 'Frachtraum mit Scanner knacken',
+                    stat: 'INT', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            s.caps = (s.caps || 0) + 55;
+                            Game.safeGiveItem('ammo_cell', 12);
+                            Game.safeGiveItem('circuit', 2);
+                            Game.gainExp(60);
+                            return { title: 'FRACHTRAUM GEBORGEN', text: 'Du legst das Relais sauber lahm: +55 KK, 12x Energiezellen, 2x Schaltkreis & +60 XP!', tone: 'success' };
+                        }
+                        s.hp = Math.max(1, (s.hp || 20) - 10);
+                        Game.safeGiveItem('junk_metal', 3);
+                        return { title: 'LICHTBOGEN!', text: 'Ein Kondensator entlädt sich (-10 TP), aber du rettest 3x Schrottmetall.', tone: 'warn' };
+                    }
+                },
+                {
+                    label: 'Pilotenkabine rasch durchsuchen',
+                    stat: 'PER', min: 5,
+                    run: (s, ok) => {
+                        if (ok) {
+                            s.caps = (s.caps || 0) + 35;
+                            Game.safeGiveItem('stimpack', 1);
+                            Game.safeGiveItem('radx', 1);
+                            Game.gainExp(45);
+                            return { title: 'NOTFALLKIT GEFUNDEN', text: 'Du bergst +35 KK, 1x Stimpack, 1x Rad-X und +45 XP!', tone: 'success' };
+                        }
+                        Game.safeGiveItem('stimpack', 1);
+                        Game.gainExp(20);
+                        return { title: 'KLEINER FUND', text: 'Die Konsole ist zerstört, aber ein Stimpack bleibt übrig (+20 XP).', tone: 'neutral' };
+                    }
+                },
+                {
+                    label: 'Wrack meiden',
+                    run: () => ({ title: 'WEITERGEZOGEN', text: 'Du lässt das rauchende Wrack hinter dir.', tone: 'neutral' })
+                }
+            ]
+        },
+        {
+            id: 'sector_caravan',
+            icon: '🐪',
+            name: 'Karawanen-Hilferuf',
+            farbe: '#facc15',
+            desc: 'Welt-Event · Festgefahrener Händler sucht Eskorte & Hilfe',
+            title: 'KARAWANEN-HILFERUF',
+            subtitle: 'WELT-EVENT · BLOCKIERTE HANDELSROUTE',
+            text: 'Ein schwer beladener Brahmin-Karren steckt mit gebrochener Achse fest. Der Händler winkt dir erleichtert entgegen.',
+            choices: [
+                {
+                    label: 'Achse richten & Geleitschutz geben',
+                    stat: 'STR', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            s.caps = (s.caps || 0) + 75;
+                            if (window.CityReputation) window.CityReputation.add(s, 'rusty_springs', 15, 'Karawanen-Hilfe');
+                            Game.safeGiveItem('wasteland_stew', 1);
+                            Game.gainExp(55);
+                            return { title: 'KARAWANE GERETTET', text: 'Der Händler zahlt +75 KK, +15 Ruf in Rusty Springs und spendiert 1x Ödland-Eintopf (+55 XP)!', tone: 'success' };
+                        }
+                        s.caps = (s.caps || 0) + 25;
+                        Game.gainExp(25);
+                        return { title: 'PROVISORISCH GERICHTET', text: 'Es dauert etwas, aber der Wagen rollt wieder: +25 KK & +25 XP.', tone: 'neutral' };
+                    }
+                },
+                {
+                    label: 'Verletzten Kutscher verarzten',
+                    stat: 'INT', min: 5,
+                    run: (s, ok) => {
+                        if (ok) {
+                            s.caps = (s.caps || 0) + 50;
+                            if (window.CityReputation) window.CityReputation.add(s, 'new_arroyo', 15, 'Karawanen-Arzt');
+                            Game.safeGiveItem('rad_antidote_broth', 1);
+                            Game.gainExp(50);
+                            return { title: 'WUNDE VERSORGT', text: 'Dankbare Oasen-Händler! +50 KK, +15 Ruf in Neu-Arroyo, 1x Oasen-Kräutertee & +50 XP!', tone: 'success' };
+                        }
+                        s.caps = (s.caps || 0) + 20;
+                        Game.gainExp(20);
+                        return { title: 'KURZE HILFE', text: 'Der Kutscher dankt für das Wasser (+20 KK, +20 XP).', tone: 'neutral' };
+                    }
+                },
+                {
+                    label: 'Weiterziehen',
+                    run: () => ({ title: 'WEITERGEZOGEN', text: 'Du wünschst dem Händler eine sichere Weiterfahrt.', tone: 'neutral' })
+                }
+            ]
+        },
+        {
+            id: 'sector_emp',
+            icon: '⚡',
+            name: 'EMP-Anomalie',
+            farbe: '#c084fc',
+            desc: 'Welt-Event · Knisternde Vorkriegs-Relais mit Elektronik-Beute',
+            title: 'EMP-ANOMALIE',
+            subtitle: 'WELT-EVENT · ELEKTROMAGNETISCHES FELD',
+            text: 'Bläuliche Funken tanzen über einem alten Sendemast. Im Zentrum schimmern unversehrte Vorkriegs-Kondensatoren.',
+            choices: [
+                {
+                    label: 'Kondensatoren sicher entladen',
+                    stat: 'LUC', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            Game.safeGiveItem('circuit', 3);
+                            Game.safeGiveItem('nuclear_mat', 2);
+                            Game.safeGiveItem('emp_grenade', 1);
+                            Game.gainExp(65);
+                            return { title: 'RELAIS GEBORGEN', text: 'Perfektes Timing! 3x Schaltkreis, 2x Nuklear-Material, 1x EMP-Granate & +65 XP!', tone: 'success' };
+                        }
+                        s.hp = Math.max(1, (s.hp || 20) - 12);
+                        Game.safeGiveItem('circuit', 1);
+                        Game.gainExp(20);
+                        return { title: 'ÜBERSPANNUNG!', text: 'Ein Blitz streift dich (-12 TP), immerhin 1x Schaltkreis gerettet.', tone: 'warn' };
+                    }
+                },
+                {
+                    label: 'Schutzanzug testen & Kern bergen',
+                    stat: 'END', min: 6,
+                    run: (s, ok) => {
+                        if (ok) {
+                            Game.safeGiveItem('circuit', 2);
+                            Game.safeGiveItem('ammo_cell', 10);
+                            Game.safeGiveItem('nuka_boost', 1);
+                            Game.gainExp(55);
+                            return { title: 'STABILER ZUGRIFF', text: 'Du trotzt dem Feld: 2x Schaltkreis, 10x Energiezellen, 1x Nuka-Boost & +55 XP!', tone: 'success' };
+                        }
+                        if (typeof Game.addRadiation === 'function') Game.addRadiation(8);
+                        Game.safeGiveItem('circuit', 1);
+                        Game.gainExp(25);
+                        return { title: 'STRAHLUNGSSTOSS', text: '+8 RAD aufgenommen, aber 1x Schaltkreis geborgen (+25 XP).', tone: 'warn' };
+                    }
+                },
+                {
+                    label: 'Feld umgehen',
+                    run: () => ({ title: 'SICHERER ABSTAND', text: 'Du umgehst das knisternde Feld weiträumig.', tone: 'neutral' })
+                }
+            ]
+        }
+    ],
+
+    getActive: function(state) {
+        if (!state) return [];
+        if (!Array.isArray(state.sectorEvents)) state.sectorEvents = [];
+        const tick = state._sectorEventTick || 0;
+        state.sectorEvents = state.sectorEvents.filter(ev =>
+            ev && !ev.resolved && Number.isFinite(Number(ev.x)) && Number.isFinite(Number(ev.y)) &&
+            (!Number.isFinite(ev.expiresAtTick) || tick < ev.expiresAtTick)
+        );
+        return state.sectorEvents;
+    },
+
+    spawnOne: function(state, { announce = true } = {}) {
+        if (!state) return null;
+        const active = this.getActive(state);
+        if (active.length >= this.MAX_ACTIVE) return null;
+        const w = (typeof Game !== 'undefined' && Game.WORLD_W) ? Game.WORLD_W : 10;
+        const h = (typeof Game !== 'undefined' && Game.WORLD_H) ? Game.WORLD_H : 10;
+        const curX = state.sector ? Number(state.sector.x) : 5;
+        const curY = state.sector ? Number(state.sector.y) : 5;
+        const usedKeys = new Set(active.map(e => `${e.x},${e.y}`));
+        usedKeys.add(`${curX},${curY}`);
+
+        let tx = null, ty = null;
+        for (let tries = 0; tries < 25; tries++) {
+            const cx = Math.floor(Math.random() * w);
+            const cy = Math.floor(Math.random() * h);
+            if (!usedKeys.has(`${cx},${cy}`)) { tx = cx; ty = cy; break; }
+        }
+        if (tx === null) return null;
+
+        const usedTypes = new Set(active.map(e => e.type));
+        const pool = this.TYPES.filter(t => !usedTypes.has(t.id));
+        const def = (pool.length > 0 ? pool : this.TYPES)[Math.floor(Math.random() * (pool.length > 0 ? pool.length : this.TYPES.length))];
+        const tick = state._sectorEventTick || 0;
+        const entry = {
+            id: def.id,
+            type: def.id,
+            x: tx,
+            y: ty,
+            createdTick: tick,
+            expiresAtTick: tick + this.DURATION_TICKS,
+            resolved: false
+        };
+        active.push(entry);
+        if (announce && typeof UI !== 'undefined' && UI.log) {
+            UI.log(`📻 [THREE-VOLT]: „${def.icon} ${def.name} in Sektor [${tx}, ${ty}] gemeldet!“`, 'text-cyan-300 font-bold');
+        }
+        return entry;
+    },
+
+    ensureActive: function(state, targetCount = 1) {
+        if (!state) return [];
+        const cap = Math.min(this.MAX_ACTIVE, Math.max(0, targetCount));
+        while (this.getActive(state).length < cap) {
+            if (!this.spawnOne(state, { announce: false })) break;
+        }
+        return this.getActive(state);
+    },
+
+    tick: function(state) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return null;
+        if (!state || state.isGameOver || (state.dungeonLevel || 0) > 0) return null;
+        state._sectorEventTick = (state._sectorEventTick || 0) + 1;
+        const active = this.getActive(state);
+        if ((state._sectorEventCooldown || 0) > 0) state._sectorEventCooldown--;
+        if (active.length < this.MAX_ACTIVE && (state._sectorEventCooldown || 0) <= 0) {
+            const spawned = this.spawnOne(state, { announce: true });
+            state._sectorEventCooldown = this.COOLDOWN_TICKS;
+            return spawned;
+        }
+        return null;
+    },
+
+    checkEntry: function(state) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return null;
+        if (!state || state.inDialog || state.isGameOver || (state.dungeonLevel || 0) > 0 || !state.sector) return null;
+        const active = this.getActive(state);
+        const idx = active.findIndex(e => Number(e.x) === Number(state.sector.x) && Number(e.y) === Number(state.sector.y));
+        if (idx === -1) return null;
+        const ev = active[idx];
+        active.splice(idx, 1);
+        const def = this.TYPES.find(t => t.id === ev.type) || this.TYPES[0];
+        if (typeof UI !== 'undefined' && typeof UI.showWastelandEvent === 'function') {
+            UI.showWastelandEvent(def);
+        } else if (typeof UI !== 'undefined' && UI.log) {
+            UI.log(`${def.icon} Sektor-Event entdeckt: ${def.name}`, 'text-yellow-300 font-bold');
+        }
+        if (typeof Game !== 'undefined' && typeof Game.saveGame === 'function') Game.saveGame();
+        return def;
     }
 };
 

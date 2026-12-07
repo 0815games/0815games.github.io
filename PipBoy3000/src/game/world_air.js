@@ -185,6 +185,12 @@ Object.assign(Game, {
 // B3: Ödland-Begleiter (CompanionSystem)
 // ============================================================================
 window.CompanionSystem = {
+    STANCES: {
+        offensive: { id: 'offensive', label: 'OFFENSIV', icon: '⚔️', dmgMult: 1.4, hitBonus: 0, critBonus: 0, dmgReduction: 0, desc: '+40% Begleiter-Schaden' },
+        defensive: { id: 'defensive', label: 'DEFENSIV', icon: '🛡️', dmgMult: 0.75, hitBonus: 0, critBonus: 0, dmgReduction: 0.12, desc: 'Fängt 12–18% Feindschaden ab' },
+        scout:     { id: 'scout',     label: 'SPÄHER',   icon: '🎯', dmgMult: 0.9, hitBonus: 6, critBonus: 4, dmgReduction: 0, desc: '+6% V.A.T.S.-Treffer & +4% Krit' }
+    },
+
     get ROSTER() {
         return (window.GameData && window.GameData.companions) ? window.GameData.companions : {};
     },
@@ -193,12 +199,47 @@ window.CompanionSystem = {
         const s = state || (typeof Game !== 'undefined' ? Game.state : null);
         if (!s) return null;
         if (!s.companions || typeof s.companions !== 'object') {
-            s.companions = { unlocked: [], active: null, xp: {} };
+            s.companions = { unlocked: [], active: null, xp: {}, stance: 'offensive' };
         }
         if (!Array.isArray(s.companions.unlocked)) s.companions.unlocked = [];
         if (!s.companions.xp || typeof s.companions.xp !== 'object') s.companions.xp = {};
         if (!Array.isArray(s.companions.mastery)) s.companions.mastery = [];
+        if (!s.companions.stance || !this.STANCES[s.companions.stance]) s.companions.stance = 'offensive';
         return s.companions;
+    },
+
+    getStance: function(state) {
+        const c = this.ensureState(state);
+        return (c && this.STANCES[c.stance]) ? c.stance : 'offensive';
+    },
+
+    getStanceDef: function(state) {
+        return this.STANCES[this.getStance(state)] || this.STANCES.offensive;
+    },
+
+    setStance: function(stanceId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const def = this.STANCES[stanceId];
+        const c = this.ensureState();
+        if (!def || !c) return false;
+        c.stance = stanceId;
+        if (typeof Game !== 'undefined' && typeof Game.recalcStats === 'function') Game.recalcStats();
+        if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('click');
+        const active = this.getActive();
+        if (typeof UI !== 'undefined' && UI.log && active) {
+            UI.log(`${def.icon} ${active.name.split(' ')[0]} wechselt auf Haltung „${def.label}“ (${def.desc}).`, 'text-cyan-300 font-bold');
+        }
+        if (typeof Game !== 'undefined' && typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    getDefenseReduction: function(state) {
+        const active = this.getActive(state);
+        if (!active) return 0;
+        const stance = this.getStanceDef(state);
+        if (!stance.dmgReduction) return 0;
+        const loy = this.getLoyaltyInfo(active.id, state);
+        return loy.level >= 3 ? 0.18 : stance.dmgReduction;
     },
 
     hasMastery: function(compId, state) {
@@ -342,13 +383,15 @@ window.CompanionSystem = {
         const active = this.getActive(state);
         if (!active) return 0;
         const loy = this.getLoyaltyInfo(active.id, state);
-        return (active.hitBonus || 0) + (loy.bonusHit || 0);
+        const stance = this.getStanceDef(state);
+        return (active.hitBonus || 0) + (loy.bonusHit || 0) + (stance.hitBonus || 0);
     },
 
     getCritBonus: function(state) {
         const active = this.getActive(state);
         const base = active ? (active.critBonus || 0) : 0;
-        return base + this.getMasteryBonus('crit_bonus', state);
+        const stance = active ? (this.getStanceDef(state).critBonus || 0) : 0;
+        return base + stance + this.getMasteryBonus('crit_bonus', state);
     },
 
     checkRadWarning: function(state) {
@@ -395,7 +438,9 @@ window.CompanionSystem = {
 
         const cState = this.ensureState(state);
         const loy = this.getLoyaltyInfo(active.id, state);
+        const stance = this.getStanceDef(state);
         let dmg = active.minDmg + Math.floor(Math.random() * (active.maxDmg - active.minDmg + 1)) + (loy.bonusDmg || 0);
+        dmg = Math.floor(dmg * (stance.dmgMult || 1));
         let isCrit = false;
         if (active.critFollowChance && Math.random() < active.critFollowChance) {
             dmg = Math.floor(dmg * 1.75);

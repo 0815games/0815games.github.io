@@ -562,7 +562,7 @@ const WorldGen = window.WorldGen = {
         }
     },
     generateCityLayout: function(w, h) { return this._genBox(w,h,'='); },
-    generateDungeonLayout: function(w, h, type = 'cave', level = 1, seed = null) {
+    generateDungeonLayout: function(w, h, type = 'cave', level = 1, seed = null, maxLevel = 3) {
         const wallChar = (type === 'cave') ? '^' : '#';
         let s = Math.abs(Math.floor(seed !== null ? seed : ((this._seed || 1) + level * 7919))) % 2147483647;
         if (s <= 0) s = 12345;
@@ -774,12 +774,13 @@ const WorldGen = window.WorldGen = {
             reachable = bfsReachable();
         }
 
-        // Ziel setzen: Ebene 1 & 2 = Abstieg ('v'), Ebene 3 = Boss-Truhe ('X')
-        const goalTile = (level >= 3) ? 'X' : 'v';
+        // Ziel setzen: Ebenen unter maxLevel = Abstieg ('v'), Endebene = Boss-Truhe ('X')
+        const effectiveMax = Math.max(3, Number(maxLevel) || 3);
+        const goalTile = (level >= effectiveMax) ? 'X' : 'v';
         map[goal.y][goal.x] = goalTile;
 
-        // Optionale Neben-Truhen nur auf Ebene 1 & 2 (damit auf Ebene 3 genau die Boss-Truhe 'X' liegt)
-        if (level < 3) {
+        // Optionale Neben-Truhen nur vor der Endebene (damit auf Endebene genau die Boss-Truhe 'X' liegt)
+        if (level < effectiveMax) {
             let chestsPlaced = 0;
             for (const c of sideChestCandidates) {
                 if (chestsPlaced >= 3) break;

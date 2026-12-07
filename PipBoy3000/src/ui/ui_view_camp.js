@@ -354,15 +354,24 @@ Object.assign(UI, {
                 reqHtml += `<span class="${color} text-xs mr-2 block">• ${ingredientName}: ${countHave}/${countNeeded}</span>`;
             }
 
+            const hasImg = typeof window !== 'undefined' && Array.isArray(window.GameData?.itemBilder) && window.GameData.itemBilder.includes(recipe.out);
+            const iconHtml = hasImg
+                ? `<img src="img/items/${recipe.out}.png" alt="" class="w-10 h-10 object-contain shrink-0 border border-green-900/70 bg-black p-0.5">`
+                : '';
+            const actionLabel = ['wasteland_stew', 'rad_antidote_broth', 'nuka_boost'].includes(recipe.out) ? 'KOCHEN' : 'BRATEN';
+
             div.innerHTML = `
-                <div class="flex flex-col min-w-0">
-                    <span class="font-bold text-yellow-400 text-lg truncate">${outItem.name}</span>
-                    <span class="text-xs text-green-500/80 italic">${outItem.desc || ''}</span>
-                    <div class="mt-1 bg-black/70 border border-green-900/60 p-1.5">${reqHtml}</div>
+                <div class="flex items-start gap-2.5 min-w-0">
+                    ${iconHtml}
+                    <div class="flex flex-col min-w-0">
+                        <span class="font-bold text-yellow-400 text-lg truncate">${outItem.name}</span>
+                        <span class="text-xs text-green-500/80 italic">${outItem.desc || ''}</span>
+                        <div class="mt-1 bg-black/70 border border-green-900/60 p-1.5">${reqHtml}</div>
+                    </div>
                 </div>
                 <button type="button" class="action-button px-4 py-2 font-bold shrink-0"
                     onclick="event.stopPropagation(); Game.craftItem('${recipe.id}'); setTimeout(() => UI.renderCampCooking(false), 50)" ${canCraft ? '' : 'disabled'}>
-                    BRATEN
+                    ${actionLabel}
                 </button>
             `;
             list.appendChild(div);

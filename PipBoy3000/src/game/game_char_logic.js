@@ -77,7 +77,9 @@ Object.assign(Game, {
         let pool = []; 
         let lvl = this.state.lvl; 
         const dLvl = this.state.dungeonLevel || 0;
-        let difficultyMult = 1 + (dLvl * 0.2);
+        const dTier = dLvl > 0 ? (this.state.dungeonTier || 1) : 1;
+        const tierMult = dTier >= 3 ? 1.7 : (dTier === 2 ? 1.35 : 1);
+        let difficultyMult = (1 + (dLvl * 0.2)) * tierMult;
         let biome = this.worldData[`${this.state.sector.x},${this.state.sector.y}`]?.biome || 'wasteland'; 
         let zone = this.state.zone; 
         
@@ -288,24 +290,36 @@ window.DungeonBosses = {
             name: 'Wächter', hp: 60, dmg: 10, xp: [30, 50], loot: 40, drops: []
         };
         const lvl = Game.state.lvl || 1;
-        const hpScale = 1 + Math.max(0, lvl - 1) * 0.08;
-        const dmgScale = 1 + Math.max(0, lvl - 1) * 0.05;
+        const dTier = Game.state.dungeonTier || 1;
+        const tierMult = dTier >= 3 ? 1.7 : (dTier === 2 ? 1.35 : 1);
+        const hpScale = (1 + Math.max(0, lvl - 1) * 0.08) * tierMult;
+        const dmgScale = (1 + Math.max(0, lvl - 1) * 0.05) * (dTier >= 3 ? 1.45 : (dTier === 2 ? 1.25 : 1));
+        const extraTierDrops = [];
+        if (dTier >= 2) {
+            const tierMod = dType === 'military'
+                ? (dTier >= 3 ? 'mod_cryo_coil' : 'armor_mod_ceramic')
+                : (dType === 'tower' ? (dTier >= 3 ? 'mod_suppressor' : 'armor_mod_exo_pack') : cfg.dropMod);
+            if (tierMod && Game.items && Game.items[tierMod]) extraTierDrops.push({ id: tierMod, c: 1.0 });
+            if (dTier >= 3) extraTierDrops.push({ id: 'legendary_part', c: 1.0 });
+        }
+        const tierBadge = dTier >= 3 ? ' [STUFE III]' : (dTier === 2 ? ' [STUFE II]' : '');
         const enemy = {
             ...template,
             id: cfg.baseId,
-            name: cfg.name,
+            name: `${cfg.name}${tierBadge}`,
             isBoss: true,
             bossDungeonType: dType,
             hp: Math.max(40, Math.floor(template.hp * cfg.hpMult * hpScale)),
             dmg: Math.max(6, Math.floor(template.dmg * cfg.dmgMult * dmgScale)),
-            loot: Math.floor((template.loot || 25) * cfg.lootMult),
+            loot: Math.floor((template.loot || 25) * cfg.lootMult * tierMult),
             xp: Array.isArray(template.xp)
-                ? [Math.floor(template.xp[0] * cfg.xpMult), Math.floor(template.xp[1] * cfg.xpMult)]
-                : Math.floor((template.xp || 50) * cfg.xpMult),
+                ? [Math.floor(template.xp[0] * cfg.xpMult * tierMult), Math.floor(template.xp[1] * cfg.xpMult * tierMult)]
+                : Math.floor((template.xp || 50) * cfg.xpMult * tierMult),
             drops: [
                 ...(Array.isArray(template.drops) ? template.drops : []),
                 { id: cfg.dropMod, c: 1.0 },
-                { id: 'legendary_part', c: 1.0 }
+                { id: 'legendary_part', c: 1.0 },
+                ...extraTierDrops
             ]
         };
         enemy.maxHp = enemy.hp;

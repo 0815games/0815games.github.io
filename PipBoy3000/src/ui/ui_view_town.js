@@ -16,6 +16,7 @@ Object.assign(UI, {
         view.innerHTML = '';
 
         const cid = Game.state.currentCityId || 'rusty_springs';
+        const clinicCost = Game.state.hardcoreMode ? 40 : 25;
         const clinicMeta = cid === 'new_arroyo'
             ? { title: 'KRÄUTER-KLINIK', sub: 'OASE NEU-ARROYO · DR. ZIMMERMANN & FELDMEDIZIN' }
             : (cid === 'steel_citadel'
@@ -50,8 +51,8 @@ Object.assign(UI, {
                     "Ich kann Sie wieder zusammenflicken. Entfernt Strahlung und heilt alle Verletzungen. Kostet aber ein bisschen was für die... Materialien."
                 </div>
 
-                <button type="button" onclick="Game.heal()" class="action-button w-full max-w-md py-3 text-xl border-2 border-[#39ff14] text-[#39ff14] font-bold" ${Game.state.caps < 25 ? 'disabled' : ''}>
-                    KOMPLETTBEHANDLUNG (25 KK)
+                <button type="button" onclick="Game.heal()" class="action-button w-full max-w-md py-3 text-xl border-2 border-[#39ff14] text-[#39ff14] font-bold" ${Game.state.caps < clinicCost ? 'disabled' : ''}>
+                    KOMPLETTBEHANDLUNG (${clinicCost} KK${Game.state.hardcoreMode ? ' · HARTER MODUS' : ''})
                 </button>
             </div>
 
@@ -536,10 +537,19 @@ Object.assign(UI, {
                 listContent.innerHTML = '<div class="text-center text-green-700 mt-10 p-4 border border-green-900 bg-[#020a02]">Kein zerlegbarer Schrott im Inventar.</div>';
             } else {
                 scrappables.forEach(entry => {
+                    const isLeg = Boolean(entry.item.isLegendary || (entry.item.props && entry.item.props.legendaryAffix));
+                    const hasMods = Boolean(entry.item.mods && Object.values(entry.item.mods).some(Boolean));
+                    const bonusBadges = [
+                        isLeg ? '<span class="text-[10px] font-mono px-1.5 py-0.5 border border-yellow-500 text-yellow-300 bg-yellow-950/30">★ +1× LEGENDÄRES MODUL</span>' : '',
+                        hasMods ? '<span class="text-[10px] font-mono px-1.5 py-0.5 border border-cyan-600 text-cyan-300 bg-cyan-950/30">🔧 RETTET VERBAUTE MODS</span>' : ''
+                    ].filter(Boolean).join(' ');
                     const div = document.createElement('div');
-                    div.className = "flex justify-between items-center p-3 border border-green-700 bg-[#020d02] gap-3";
+                    div.className = `flex justify-between items-center p-3 border ${isLeg ? 'border-yellow-500 bg-yellow-950/15' : 'border-green-700 bg-[#020d02]'} gap-3`;
                     div.innerHTML = `
-                        ${UI.itemReihe(entry.item, entry.def, 'text-yellow-400', 'mittel')}
+                        <div class="min-w-0 flex-1">
+                            ${UI.itemReihe(entry.item, entry.def, isLeg ? 'text-yellow-300' : 'text-yellow-400', 'mittel')}
+                            ${bonusBadges ? `<div class="flex flex-wrap gap-1 mt-1">${bonusBadges}</div>` : ''}
+                        </div>
                         <button type="button" class="action-button px-3 py-1 text-sm font-bold border-yellow-500 text-yellow-400 shrink-0" onclick="Game.scrapItem(${entry.idx})">ZERLEGEN</button>
                     `;
                     listContent.appendChild(div);
@@ -1404,10 +1414,21 @@ Object.assign(UI, {
                     <div class="text-xs text-green-500 tracking-widest uppercase mt-1">TREUE GEFÄHRTEN FÜR KAMPF, SPÄHUNG &amp; TRAGELAST</div>
                 </div>
             </div>
-            <div id="companion-active-banner" class="border border-green-700 bg-[#020e02] p-2.5 mb-2.5 text-xs flex flex-wrap justify-between items-center gap-2 shrink-0">
+            <div id="companion-active-banner" class="border border-green-700 bg-[#020e02] p-2.5 mb-2.5 text-xs flex flex-col gap-2 shrink-0">
                 ${activeComp
-                    ? `<div><span class="text-green-500 uppercase">AKTIVER GEFÄHRTE:</span> <span class="text-cyan-300 font-bold">${activeComp.icon} ${activeComp.name}</span> <span class="text-yellow-300 font-mono">(${activeLoy.title} • Stufe ${activeLoy.level})</span></div>
-                       <div class="text-[#39ff14] font-mono">+${window.CompanionSystem.getSlotBonus(Game.state)} Slots • +${window.CompanionSystem.getHitBonus(Game.state)}% V.A.T.S.${activeComp.critBonus ? ` • +${activeComp.critBonus}% Krit` : ''}</div>`
+                    ? `<div class="flex flex-wrap justify-between items-center gap-2">
+                           <div><span class="text-green-500 uppercase">AKTIVER GEFÄHRTE:</span> <span class="text-cyan-300 font-bold">${activeComp.icon} ${activeComp.name}</span> <span class="text-yellow-300 font-mono">(${activeLoy.title} • Stufe ${activeLoy.level})</span></div>
+                           <div class="text-[#39ff14] font-mono">+${window.CompanionSystem.getSlotBonus(Game.state)} Slots • +${window.CompanionSystem.getHitBonus(Game.state)}% V.A.T.S.${window.CompanionSystem.getCritBonus(Game.state) ? ` • +${window.CompanionSystem.getCritBonus(Game.state)}% Krit` : ''}</div>
+                       </div>
+                       <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-green-900/60">
+                           <span class="text-green-400 uppercase font-mono">KAMPFHALTUNG:</span>
+                           <div class="flex flex-wrap gap-1.5">
+                               ${Object.values(window.CompanionSystem.STANCES).map(st => {
+                                   const on = window.CompanionSystem.getStance(Game.state) === st.id;
+                                   return `<button type="button" onclick="window.CompanionSystem.setStance('${st.id}'); UI.renderCompanions();" title="${st.desc}" class="action-button text-[11px] px-2 py-0.5 ${on ? 'border-cyan-400 bg-cyan-950/50 text-cyan-300 font-bold' : 'border-green-800 text-green-400'}">${st.icon} ${st.label} (${st.desc})</button>`;
+                               }).join('')}
+                           </div>
+                       </div>`
                     : `<div class="text-yellow-300">Kein Begleiter aktiv — rekrutiere einen Gefährten oder aktiviere einen freigeschalteten Begleiter.</div>`
                 }
             </div>
@@ -1574,6 +1595,35 @@ Object.assign(UI, {
         const list = document.createElement('div');
         list.id = 'bounty-board-list';
         list.className = "flex-1 overflow-y-auto overflow-x-hidden custom-scroll space-y-2.5 pr-1 min-h-0";
+
+        if (typeof window.BountyBoard.getDailyChallenge === 'function') {
+            const dc = window.BountyBoard.getDailyChallenge(Game.state);
+            if (dc) {
+                const dcProg = Math.min(dc.max, Number(dc.progress) || 0);
+                const dcReady = !dc.claimed && dcProg >= dc.max;
+                const dcPct = Math.min(100, Math.floor((dcProg / Math.max(1, dc.max)) * 100));
+                const dcCard = document.createElement('div');
+                dcCard.id = 'daily-challenge-card';
+                dcCard.className = `border-2 p-3 flex flex-col gap-1.5 ${dc.claimed ? 'border-green-900/50 bg-[#010601] opacity-60' : (dcReady ? 'border-yellow-400 bg-yellow-950/25' : 'border-cyan-500 bg-cyan-950/15')}`;
+                dcCard.innerHTML = `
+                    <div class="flex justify-between items-start gap-2">
+                        <div>
+                            <div class="font-bold text-lg font-vt323 ${dc.claimed ? 'text-green-600 line-through' : 'text-yellow-300'}">⭐ ${dc.title}</div>
+                            <div class="text-xs text-green-300/90">${dc.desc}</div>
+                        </div>
+                        <span class="text-[10px] font-mono px-2 py-0.5 border ${dc.claimed ? 'border-green-800 text-green-500' : (dcReady ? 'border-yellow-400 text-yellow-300' : 'border-cyan-500 text-cyan-300')}">${dc.claimed ? 'EINGELÖST' : `${dcProg}/${dc.max}`}</span>
+                    </div>
+                    <div class="w-full bg-black border border-green-900 h-2 overflow-hidden">
+                        <div class="${dcReady ? 'bg-yellow-400' : 'bg-cyan-400'} h-full transition-all" style="width:${dcPct}%"></div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-mono">
+                        <span class="text-yellow-300">BONUS (${dc.date}): ${dc.reward.caps} KK · ${dc.reward.xp} XP · 1× Legendäres Modul · +20 Ruf</span>
+                        ${dcReady ? `<button type="button" onclick="window.BountyBoard.claimDailyChallenge(); UI.renderBountyBoard();" class="action-button text-xs px-3 py-1 font-bold border-yellow-400 text-yellow-300">EINLÖSEN ★</button>` : ''}
+                    </div>
+                `;
+                list.appendChild(dcCard);
+            }
+        }
 
         board.forEach(c => {
             const prog = window.BountyBoard.getProgress(c, Game.state);
@@ -1747,6 +1797,8 @@ Object.assign(UI, {
             : 1;
         const cityPct = Math.round((1 - cityFactor) * 100);
         const repDiscPct = Math.max(bountyPct, cityPct);
+        const caravanPerkLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('caravan_favorite') : 0;
+        const caravanPerkPct = caravanPerkLvl * 5;
         const shopTitle = Game.state.currentCityId === 'new_arroyo'
             ? 'BOTANIK-BASAR'
             : (Game.state.currentCityId === 'steel_citadel' ? 'ZITADELLEN-WAFFENKAMMER' : 'HANDELSPOSTEN');
@@ -1759,7 +1811,7 @@ Object.assign(UI, {
                     <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block" style="mix-blend-mode: screen;">
                     <div class="min-w-0">
                         <h2 class="pip-title leading-none">${shopTitle}</h2>
-                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ''}</div>
+                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ''}${caravanPerkPct > 0 ? ` · <span class="text-amber-300">KARAWANEN-PERK -${caravanPerkPct}%/+${caravanPerkLvl * 10}%</span>` : ''}${Game.state.hardcoreMode ? ' · <span class="text-amber-400">💀 HARTER MODUS +10%</span>' : ''}</div>
                     </div>
                 </div>
                 <div class="flex gap-2 shrink-0">
@@ -1964,7 +2016,9 @@ Object.assign(UI, {
             if (item.id === 'fists' || item.id === 'camp_kit') return;
 
             let valMult = (item.props && item.props.valMult ? item.props.valMult : 1) + (item.props && item.props.modValBonus ? item.props.modValBonus : 0);
-            let sellPrice = Math.floor((def.cost * 0.25) * valMult);
+            const chaSell = typeof Game.charismaFaktor === 'function' ? Game.charismaFaktor('verkaufen') : 1;
+            const caravanSellLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('caravan_favorite') : 0;
+            let sellPrice = Math.floor((def.cost * 0.25) * valMult * chaSell * (1 + caravanSellLvl * 0.10));
             if(sellPrice < 1) sellPrice = 1;
             const canSell = Game.state.shop.merchantCaps >= sellPrice;
             const name = (item.props && item.props.name) ? item.props.name : def.name;

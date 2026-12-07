@@ -325,6 +325,16 @@ window.VatsSystem = {
             if (isRobot) vsRobotMult = 1.30;
             if (key === 'sensor' || key === 'core') critBonus += 15;
         }
+        if (mods.has('mod_suppressor')) {
+            if (isPrecision) critBonus += 15;
+            const isNight = (typeof Game !== 'undefined' && Game.state && window.WorldWeather && typeof window.WorldWeather.isNight === 'function')
+                ? window.WorldWeather.isNight(Game.state) : false;
+            if (isNight) critBonus += 20;
+        }
+        if (mods.has('mod_cryo_coil')) {
+            armorPierce += 0.20;
+            critBonus += 10;
+        }
         if (mods.has('mod_serrated_blade') && armor <= 0.15) {
             bleedOnHit = true;
         }
@@ -731,14 +741,26 @@ window.Combat = {
             const mastery = window.BestiaryMastery ? window.BestiaryMastery.getBonus(this.enemy, Game.state) : null;
             if (mastery && mastery.dmgMult > 1) dmg *= mastery.dmgMult;
 
+            const isNightCombat = (window.WorldWeather && typeof window.WorldWeather.isNight === 'function' && window.WorldWeather.isNight(Game.state))
+                || Boolean(this.enemy && this.enemy.isNocturnal);
+            const nightStalkerLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('night_stalker') : 0;
+            if (nightStalkerLvl > 0 && isNightCombat) {
+                dmg *= (1 + nightStalkerLvl * 0.10);
+            }
+
             let isCrit = false;
             const stealthCrit = (this.enemy && this.enemy._vatsDebuffs && this.enemy._vatsDebuffs.stealthCrit) ? 25 : 0;
-            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0) + (pMod.critBonus || 0) + (mastery ? mastery.critBonus : 0) + stealthCrit; 
+            const nightCrit = (nightStalkerLvl > 0 && isNightCombat) ? (nightStalkerLvl * 4) : 0;
+            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0) + (pMod.critBonus || 0) + (mastery ? mastery.critBonus : 0) + stealthCrit + nightCrit; 
             if (stealthCrit && this.enemy && this.enemy._vatsDebuffs) this.enemy._vatsDebuffs.stealthCrit = false; 
             
             if(Math.random() * 100 <= critChance) {
                 dmg *= 2;
                 isCrit = true;
+                if (Game.state) {
+                    if (!Game.state.statsLog) Game.state.statsLog = {};
+                    Game.state.statsLog.vatsCrits = (Number(Game.state.statsLog.vatsCrits) || 0) + 1;
+                }
                 this.log(">> KRITISCHER TREFFER! <<", "text-yellow-400 font-bold animate-pulse");
                 if(typeof UI.showCombatEffect === 'function') UI.showCombatEffect("CRITICAL!", "DOPPELTER SCHADEN", "yellow", 1500);
                 
@@ -773,6 +795,14 @@ window.Combat = {
 
             if (!this.enemy._vatsDebuffs) {
                 this.enemy._vatsDebuffs = { hitPenalty: 0, dmgMult: 1, bleedDmg: 0, bleedTurns: 0, crippledParts: [] };
+            }
+            const activeWpnMods = window.VatsSystem ? window.VatsSystem.getActiveModIds(wpn) : [];
+            if (activeWpnMods.includes('mod_cryo_coil') && this.enemy.hp > 0) {
+                this.enemy._vatsDebuffs.hitPenalty = Math.min(45, (this.enemy._vatsDebuffs.hitPenalty || 0) + 15);
+                if (Math.random() < 0.25) {
+                    this.enemy._vatsDebuffs.stunnedTurns = Math.max(this.enemy._vatsDebuffs.stunnedTurns || 0, 1);
+                    this.log('❄️ KRYO-SCHOCK! Gegner eingefroren & betäubt!', 'text-cyan-300 font-bold');
+                }
             }
             const debuffs = this.enemy._vatsDebuffs;
             if (part.effect && !debuffs.crippledParts.includes(part.key)) {
@@ -812,6 +842,9 @@ window.Combat = {
             }
 
             if(this.enemy.hp <= 0) {
+                if (part && part.key === 'head' && window.BountyBoard && typeof window.BountyBoard.onDailyProgress === 'function') {
+                    window.BountyBoard.onDailyProgress('vats_headshot', 1);
+                }
                 this.win();
                 return;
             }
@@ -852,7 +885,9 @@ window.Combat = {
         if (itemDef.type === 'grenade') {
             if (!Game.removeFromInventory(itemId, 1)) return false;
             const perBonus = Math.floor((typeof Game.getStat === 'function' ? Game.getStat('PER') : 5) * 1.5);
+            const demoLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('demolition_expert') : 0;
             let dmg = (itemDef.dmg || 25) + perBonus;
+            if (demoLvl > 0) dmg = Math.floor(dmg * (1 + demoLvl * 0.25));
             const eId = window.VatsSystem ? window.VatsSystem.resolveEnemyId(this.enemy) : null;
             const isRobot = eId === 'protectron' || eId === 'sentryBot' || this.enemy.bossDungeonType === 'military';
 
@@ -966,6 +1001,15 @@ window.Combat = {
             const armor = (typeof Game.equipDef === 'function') ? Game.equipDef() : 0;
             
             let dmgTaken = Math.max(1, dmg - Math.floor(armor / 2));
+            if (window.CompanionSystem && typeof window.CompanionSystem.getDefenseReduction === 'function') {
+                const red = window.CompanionSystem.getDefenseReduction(Game.state);
+                if (red > 0) {
+                    const blocked = Math.max(1, Math.floor(dmgTaken * red));
+                    dmgTaken = Math.max(1, dmgTaken - blocked);
+                    const comp = window.CompanionSystem.getActive(Game.state);
+                    if (comp) this.log(`🛡️ ${comp.name.split(' ')[0]} deckt dich (-${blocked} Schaden)!`, 'text-cyan-300 text-xs');
+                }
+            }
             Game.state.hp -= dmgTaken;
             this.log(`${this.enemy.name} trifft dich: -${dmgTaken} HP`, 'text-red-500 font-bold');
             this.triggerFeedback('damage', dmgTaken);
@@ -975,7 +1019,11 @@ window.Combat = {
                 Game.state.isGameOver = true;
                 
                 console.log("☠️ PERMADEATH: Player died. Initiating deletion...");
-                
+                Game.state.deathCause = `Erschlagen von ${(this.enemy && this.enemy.name) || 'Ödland-Gegner'}`;
+                if (window.WastelandChronicle) {
+                    window.WastelandChronicle.record(Game.state, '💀', Game.state.deathCause);
+                }
+
                 const slotToDelete = Game.state.saveSlot;
                 
                 if(typeof Network !== 'undefined' && Network.active) {
@@ -1054,6 +1102,7 @@ window.Combat = {
                 let maxLoot = Number(this.enemy.loot);
                 if (!isNaN(maxLoot) && maxLoot > 0) {
                     let caps = Math.floor(Math.random() * maxLoot) + 1;
+                    if (Game.state && Game.state.hardcoreMode) caps = Math.max(1, Math.floor(caps * 0.8));
                     if(Game.state) Game.state.caps = (Game.state.caps || 0) + caps;
                     this.log(`Gefunden: ${caps} Kronkorken`, 'text-yellow-200');
                 }
@@ -1136,8 +1185,18 @@ window.Combat = {
             if (window.BountyBoard && typeof window.BountyBoard.onKill === 'function') {
                 window.BountyBoard.onKill(mobId, this.enemy);
             }
+            if (window.BountyBoard && typeof window.BountyBoard.onDailyProgress === 'function') {
+                window.BountyBoard.onDailyProgress('kills', 1);
+                if (this.enemy && this.enemy.isBoss) window.BountyBoard.onDailyProgress('boss_kill', 1);
+            }
             if (this.enemy && this.enemy.isBoss && Game.state) {
+                if (!Game.state.statsLog) Game.state.statsLog = {};
+                Game.state.statsLog.bossesKilled = (Number(Game.state.statsLog.bossesKilled) || 0) + 1;
                 if (this.enemy.isApexBoss) {
+                    Game.state.statsLog.apexKilled = (Number(Game.state.statsLog.apexKilled) || 0) + 1;
+                    if (window.WastelandChronicle) {
+                        window.WastelandChronicle.record(Game.state, '👑', `Apex-Weltboss besiegt: ${enemyName}`);
+                    }
                     if (typeof Game.updateQuestProgress === 'function') {
                         Game.updateQuestProgress('apex_kill', this.enemy.apexId || 'any', 1);
                     }
@@ -1145,6 +1204,9 @@ window.Combat = {
                         window.WastelandApex.onBossDefeated(this.enemy);
                     }
                 } else if (this.enemy.isGhostBoss) {
+                    if (window.WastelandChronicle) {
+                        window.WastelandChronicle.record(Game.state, '☢️', `Geisterstadt-Boss besiegt: ${enemyName}`);
+                    }
                     Game.state._ghostBossLvl = Game.state.lvl;
                     if (typeof Game.safeGiveItem === 'function') {
                         Game.safeGiveItem('nuclear_mat', 2);
@@ -1161,7 +1223,10 @@ window.Combat = {
                     }
                 } else {
                     Game.state.dungeonBossDefeated = true;
-                    this.log('☠️ BOSS BESIEGT! Die Tresor-Truhe (X) auf Ebene 3 ist jetzt frei!', 'text-yellow-300 font-bold');
+                    if (window.WastelandChronicle) {
+                        window.WastelandChronicle.record(Game.state, '☠️', `Endboss besiegt: ${enemyName}`);
+                    }
+                    this.log('☠️ BOSS BESIEGT! Die End-Tresor-Truhe (X) ist jetzt frei!', 'text-yellow-300 font-bold');
                     if (typeof Game.updateQuestProgress === 'function') {
                         Game.updateQuestProgress('dungeon_boss', 'any', 1);
                         if (this.enemy.bossDungeonType) {

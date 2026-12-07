@@ -1,4 +1,4 @@
-# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.65)
+# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.70)
 **Herausgeber:** Vault-Tec Publikationen (Post-War Edition) · **Status:** Genehmigt für Vault-101-Bewohner
 
 Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 2.0, Waffen-Modding, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
@@ -8,7 +8,8 @@ Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zei
 ## 💀 1. Die Goldene Regel (Permadeath & Spielstände)
 **DAS ÖDLAND VERZEIHT NICHTS.** Pip-Boy 3003 arbeitet im Permadeath-Modus:
 - Fallen deine **TP (Trefferpunkte)** auf 0, stirbt dein Charakter unwiderruflich.
-- Dein Online-Slot wird gelöscht, dein Inventar geht verloren und dein Name wandert in die **Vault Legends (Hall of Legends)**.
+- Dein Online-Slot wird gelöscht, dein Inventar geht verloren und dein Name wandert in die **Vault Legends (Hall of Legends)** samt Todesursache, Hardcore-Siegel, erlegten Bossen und Abzeichen.
+- **Optionaler „Harter Ödland-Modus“:** Bei der Charakter-Erstellung zuschaltbar (**+25 % XP**, aber **+35 % Strahlung**, **-25 % Heilung**, straffere Beute/Preise und eigenes **Hardcore-Abzeichen**).
 - **Überlebenstipp:** Bei knappen TP lieber **FLIEHEN** (`FLUCHT` oder `ESC`), Stimpacks nutzen oder in Vault 101 ausruhen.
 - **Online & Offline:** Mit Konto stehen dir **5 Cloud-Slots** zur Verfügung; bei fehlender Netzverbindung startet der lokale **Offline-Modus** (`SURVIVOR`). Ein aktiver **AFK-Schutz** schützt dich vor unbeabsichtigtem Timeout.
 
@@ -39,14 +40,14 @@ An der Werkbank in **Rusty Springs**, **Oase Neu-Arroyo** und **Stahl-Zitadelle*
 - **V.A.T.S.-Mod-Fähigkeiten & Taktik-Granaten:** Mods verleihen echte taktische Effekte wie **AP-Durchschlag**, **EMP-Überladung** (+30 % Roboter-DMG), **Blutung**, **Doppelschuss** oder **Krüppel-Schlag**. Taktik-Granaten (Splitter-, EMP- und Blendgranate) lassen sich direkt im V.A.T.S. werfen.
 - **Mod-Set-Synergie:** Ab **2 Waffen-Mods** greift **`ABGESTIMMT (2/3)`** (+5 % DMG, +5 % Treffer), ab **3 Mods** **`MEISTERWERK (3/3)`** (+10 % DMG, +5 % Treffer).
 - **Benannte Unikate (`★`):** Besondere Funde wie *Grüner Zorn ★*, *Späher-Helm MK-II ★* (Geisterstadt) sowie die Ehrenbürger-Unikate *Staubläufer-Karabiner ★*, *Mantel des Oasen-Hüters ★* und *Stahlbrecher ★* besitzen einzigartige Effekte und lassen sich ebenfalls modden.
-- **Legendäre Veredelung (`★ VEREDELN`):** Im Tab `MODDEN` kannst du für **1× Legendäres Modul (`legendary_part`) + 200 KK** jede Waffe und jedes Rüstungsteil dauerhaft veredeln (oder neu rollen) – z. B. *Brutal* (+25 % DMG), *Vampir* (+6 TP/Treffer), *Panzerbrechend* (+25 % AP), *Bastion* (+3 DEF) oder *Raumwunder* (+2 Slots). Verbaute Mods bleiben dabei erhalten!
-- **Ausbau & Zerlegung:** Verbaute Mods lassen sich verlustfrei **`AUSBAUEN`** und wiederverwenden; überzählige Mods können im Tab `MODDEN` zu `Schrauben`, `Federn` und `Schaltkreisen` **`ZERLEGT`** werden.
+- **Legendäre Veredelung (`★ VEREDELN`) & Legendär-Recycling:** Im Tab `MODDEN` kannst du für **1× Legendäres Modul (`legendary_part`) + 200 KK** jede Waffe und jedes Rüstungsteil dauerhaft veredeln (oder neu rollen) – z. B. *Brutal* (+25 % DMG), *Vampir* (+6 TP/Treffer), *Panzerbrechend* (+25 % AP), *Bastion* (+3 DEF) oder *Raumwunder* (+2 Slots). Verbaute Mods bleiben erhalten! Überzählige legendäre Items lassen sich unter `ZERLEGEN` zu einem garantierten **Legendären Modul** recyceln; verbaute Mods werden dabei automatisch gerettet.
+- **Ausbau, Loadouts & Rüstungs-Sets:** Verbaute Mods lassen sich verlustfrei **`AUSBAUEN`** und wiederverwenden; überzählige Mods können im Tab `MODDEN` zu `Schrauben`, `Federn` und `Schaltkreisen` **`ZERLEGT`** werden. Im Status-Tab speicherst und wechselst du per Klick **2 Ausrüstungs-Loadouts** (`⚔️ KAMPF` & `☢️ ÖDLAND`) über **7 Rüstungs-Sets** (*Raider*, *Leder*, *Metall*, *Kampf*, *Synth*, *Strahlenläufer* & *Ödland-Streuner*).
 
 ---
 
 ## ⛺ 5. C.A.M.P., Lagerfeuer, Wasser & RAD-Wolken
 - **Wiederverwendbarer Zelt-Bausatz:** Jeder Überlebende startet mit einem Zelt-Bausatz (`camp_kit`). Im freien Ödland schlägst du das Lager per Klick auf das Zelt-Symbol auf (verboten in Siedlungen, Dungeons und POI-Sektoren). Beim Abbau reisen Lagerstufe und Truheninhalt mit.
-- **Kochen & Proviant:** Rohes Fleisch heilt nur wenig und verstrahlt stark. Brate es am Lagerfeuer, um sauberere und deutlich stärkere Mahlzeiten zu erhalten.
+- **Kochen & Proviant:** Rohes Fleisch heilt nur wenig und verstrahlt stark. Brate es am Lagerfeuer, um sauberere und deutlich stärkere Mahlzeiten zu erhalten — oder koche kombinierte Rezepte wie **Ödland-Eintopf** (+70 HP), **Oasen-Kräutertee** (+25 HP & −25 RAD) und **Nuka-Boost** (+40 HP, +15 AP & +1 STR).
 - **Lagertruhe & Schlafen:** Die Truhe wächst mit der Lagerstufe (`Ausbau`). Vor dem Schlafen zeigt eine Vorschau Heilung und Strahlungsrisiko an.
 - **Brunnen (`b`) & Pfützen (`p`):** Freiwilliges Trinken am Kartenrand heilt bis zu 20 TP, verursacht aber Strahlung (Brunnen 5 RAD, Pfütze 10 RAD vor Strahlenschutz).
 - **Wandernde RAD-Wolken:** Je nach Biom ziehen radioaktive Wolken langsam über die Karte. Stehst du darin, steigt deine Strahlung — eine **Gasmaske** senkt die Dosis deutlich.
@@ -60,8 +61,8 @@ Die Positionen aller Orte werden pro Welt neu gewürfelt (über Quest-Kompass un
 - **Stahl-Zitadelle (`Z`):** Schwer befestigte Bastion mit Waffenkammer, **Stählernem Ring** (Best-of-3-Kampfarena), **Taktik-Simulator**, Zitadellen-Medbay, **Panzer-Werkbank**, Stadtplatz, Schwarzem Brett & **Apex-Weltboss-Koordinaten** (ab Lvl 8).
 - **Stadtruf & Karawanen-Tor:** Aufträge, Spenden und Kopfgelder steigern deinen Ruf je Stadt (`FREMDER` → `BEKANNTER` → `VERBÜNDETER` → `EHRENBÜRGER`) mit Preisnachlässen, kostenloser Karawanen-Schnellreise und einer einmaligen **Ehrenbürger-Unikat-Truhe**.
 - **Geisterstadt (`G`, Lvl 6–10):** Verstrahlte Sperrzone mit Mutanten-Patrouillen, hackbarem Relais-Terminal, Versorgungsdepot, Bosskampf gegen **„Der Leuchtende Aufseher“** und eigener 5-teiliger Questkette.
-- **Ödland-Begleiter & Meisterquests:** Rekrutiere **Rex** (Fährtenleser & Kampfhund), **ED-E** (Sensor-Drohne) und **Boone** (Scharfschütze) für extra Inventar-Slots, RAD-Wolken-Warnungen, Kampf-Folgeangriffe, Loyalitäts-Perks und eigene **Meisterquests** (Beute-Instinkt, Energie-Feld, Veteran-Auge).
-- **Apex-Weltbosse (Lvl 8+):** Ab Level 8 lassen sich am **Schwarzen Brett** drei legendäre Apex-Monarchen (*Matriarchin der Todeskrallen*, *Supermutanten-Behemoth*, *Wachbot-Koloss OMEGA*) aufspüren, die garantierte **Legendäre Module** droppen.
+- **Ödland-Begleiter, Kampfhaltungen & Meisterquests:** Rekrutiere **Rex** (Fährtenleser & Kampfhund), **ED-E** (Sensor-Drohne) und **Boone** (Scharfschütze) für extra Inventar-Slots, RAD-Wolken-Warnungen, Kampf-Folgeangriffe, Loyalitäts-Perks und eigene **Meisterquests** (Beute-Instinkt, Energie-Feld, Veteran-Auge). Über den Begleiter-Treff und direkt im Kampf schaltest du zwischen **`⚔️ OFFENSIV`**, **`🛡️ DEFENSIV`** und **`🎯 SPÄHER`** um.
+- **Schwarzes Brett, Tages-Herausforderung & Apex-Weltbosse (Lvl 8+):** Neben den 3 Standard-Kopfgeldern hängt täglich eine **⭐ Tages-Herausforderung** mit Bonus-KK, XP, +20 Ruf und `1× Legendäres Modul`. Ab Level 8 lassen sich außerdem drei legendäre Apex-Monarchen (*Matriarchin der Todeskrallen*, *Supermutanten-Behemoth*, *Wachbot-Koloss OMEGA*) aufspüren, die garantierte **Legendäre Module** droppen.
 - **Fahrender Karawanen-Händler (`N`):** Triffst du Händler entlang von Straßen im Ödland, bieten sie seltene **Waffen-Mods**, **+40 % Schrottankauf**, **Feldjustierung (45 KK)**, **Truhen-Kurier (25 KK)** und **Späher-Karten (40 KK)**.
 
 ---
@@ -70,18 +71,19 @@ Die Positionen aller Orte werden pro Welt neu gewürfelt (über Quest-Kompass un
 Im Ödland warten **5 Dungeon-Typen** mit je **3 Ebenen**:
 - `S` **Supermarkt** (Regalgänge) · `H` **Verstrahlte Höhle** · `A` **Militärbunker** · `R` **Raider-Lager** · `K` **Funkturm-Labyrinth**
 - **Minispiele an Truhen:** Schlösser knacken (`lockpicking`), Bomben entschärfen (`defusal`), Terminals hacken (`hacking`, skaliert mit **INT**) und Sicherheits-Memory (`memory`).
-- **Benannte Endbosse auf Ebene 3:** Vor dem Öffnen der Ebene-3-Tresor-Truhe (`X`) stellt sich dir der jeweilige Endboss (z. B. *Plünderer-Boss „Klingenzahn“*, *Königin der Tiefe*, *Bunker-Wachbot MK-IX*, *Kriegsherr „Eisenfaust“* oder *Alpha-Todeskralle des Turms*). Ein Sieg schaltet die Truhe frei und droppt garantiert einen **Waffen-Mod** und ein **Legendäres Modul**.
+- **Benannte Endbosse & Gefahrenstufe II/III (bis Ebene 5):** Vor dem Öffnen der End-Tresor-Truhe (`X`) stellt sich dir der jeweilige Endboss (z. B. *Plünderer-Boss „Klingenzahn“*, *Königin der Tiefe*, *Bunker-Wachbot MK-IX*, *Kriegsherr „Eisenfaust“* oder *Alpha-Todeskralle des Turms*). Ein Sieg schaltet die Truhe frei und droppt garantiert einen **Waffen-Mod** und ein **Legendäres Modul**. Nach Abschluss der Endgame-Quest stehen bei **Militärbunker (`A`)** und **Funkturm (`K`)** zusätzlich **Gefahrenstufe II (Ebene 4, +35 %)** und **Stufe III (Ebene 5, +70 %)** mit späten Mod-Drops (*Schalldämpfer*, *Kryo-Spule*, *Keramikplatte*, *Exo-Tragegestell*) bereit.
 
 ---
 
 ## 🌍 8. Weltkarte, Biome & Quests
 - Die Welt umfasst **10×10 Sektoren** mit Flüssen, Straßen, Ruinen und **7 Biomen**: Ödland, Verstrahlter Wald, Todes-Sümpfe, Die Glühende See (Wüste), Felsengebirge, Zerfallene Stadt und Überwucherter Dschungel.
+- **Dynamische Sektor-Events (`SectorEvents`):** Bis zu 2 zeitlich begrenzte Welt-Ereignisse (*Abgestürzter Vertibird*, *Karawanen-Hilferuf*, *EMP-Anomalie*) erscheinen auf der `10×10`-Weltkarte, werden über *Three-Volt* angekündigt, pulsieren auf der Karte und lassen sich im Fenster `ORTE` als Kompass-Ziel setzen.
 - **Haupt- & Nebenquests:** Über **40 Quests** (44 Aufträge) führen dich von den ersten Schritten (`Erste Jagd`, `Überleben 101`, `Überlebenstraining: Feuer & Zelt`) über das Waffen-Modding (`Meisterbüchsenmacher`, `Präzisionsoptik`, `Voll ausgestattetes Arsenal`, `Meisterschmied des Ödlands`), alle 3 Städte (`Die grüne Oase`, `Bastion aus Stahl`), Begleiter-Meisterquests und Dungeon-Endbosse (`Wächter der Tiefe`) bis zur Geisterstadt und den Apex-Weltbossen (`Ödland-Legende`).
 
 ---
 
 ## 👥 9. S.P.E.C.I.A.L., Perks & Koop-Modus
-- **S.P.E.C.I.A.L. & Perks:** Attribute lassen sich bis **20** steigern (ab 10 gilt Soft-Cap mit 2 Punkten pro Stufe). **10 Perks** verstärken Heilung, Traglast, Schaden, Krit-Chance, XP, Schrottfunde und Strahlungsschutz.
+- **S.P.E.C.I.A.L. & Perks:** Attribute lassen sich bis **20** steigern (ab 10 gilt Soft-Cap mit 2 Punkten pro Stufe). **14 Perks** verstärken Heilung, Traglast, Schaden, Krit-Chance, XP, Schrottfunde, Strahlungsschutz, Crafting-Ausbeute (*Meister-Tüftler*), Granaten (*Sprengmeister*), Nachtkampf (*Nachtpirscher*) und Handel (*Karawanen-Liebling*).
 - **Freunde & Zweiertrupp (Koop):** Über das Freunde-Menü lassen sich Mitspieler per Name suchen, Freundschaften schließen und ein **Zweiertrupp** bilden. Gastgeber und Gast erkunden denselben Sektor gemeinsam, können **gemeinsame Sektorwechsel** abstimmen und im **gemeinsamen V.A.T.S.-Kampf** abwechselnd angreifen, heilen oder fliehen — mit synchronisierten XP/Kronkorken und geschütztem Gast-Heimatspeicher.
 
 ---

@@ -32,6 +32,59 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.70',
+    datum: '2026-12-06',
+    title: 'Welle 6: Ökonomie-Balancing, Harter Ödland-Modus & Portal-Sync',
+    punkte: [
+      'Optionaler *„Harter Ödland-Modus“* bei der Charaktererstellung (`#new-char-hardcore`, `UI.startGame`, `Game.init`): Belohnt mit **+25 % XP**, fordert aber **+35 % Strahlung**, **-25 % Heilung** durch Nahrung/Chems, **40 KK** Klinik-Kosten, **+10 %** Einkaufspreise, strafferes Startkapital (`25 KK`, `6` Munition), `-20 %` Kronkorken-Beute sowie ein eigenes Abzeichen (`#char-hardcore-mode-badge` in Status, Slot-Auswahl, *Vault Legends* & Game-Over).',
+      'Lategame-Kronkorken- & Munitions-Balancing (`data_items.js`, `data_recipes.js`, `data_monsters.js`, `game_core.js`, `docs/BALANCING.md`): Energiezellen (`4 KK`) und Schrotpatronen (`3 KK`) günstiger, Plasma-/Minigun-Schusskosten gesenkt, Munitions-Crafting für Mikro-/Energiezellen aufgewertet (`25×`/`12×`), Endgame-Beute bei Supermutant, Zentaur, Söldner, Wachbot (`65 KK`) und Todeskralle (`85 KK`) erhöht sowie Händlerbudget & -bestand im Lategame mit dem Spieler-Level skaliert.',
+      'Arcade-Portal-Abgleich (`index.html`, `arcade/games.json`, `manifest.webmanifest`, `sw.js`, `arcade/tests/portals.test.cjs`): Einheitlicher Titel *Pip-Boy 3003*, aktualisierte Beschreibung samt Versions-Badge (`V14.0.70`) und frischer PWA-Portal-Cache (`7.2.0`).'
+    ]
+  },
+  {
+    version: '14.0.69',
+    datum: '2026-12-06',
+    title: 'Welle 5: Ruhmeshalle (Vault Legends) & Ödland-Chronik',
+    punkte: [
+      'Erweiterte *Vault Legends* (`UI.showHighscoreBoard` & `src/network.js`): Zusammenfassung oben (Legenden, Gefallene, Max-Level, erlegte Bosse), Filter-Tabs (`ALLE`, `🟢 LEBEND`, `💀 GEFALLEN`), neue Sortierspalte `BOSSE` sowie Anzeige von Hardcore-Siegel, Abzeichen (`X/12`), Dungeons und Todesursache bei gefallenen Charakteren.',
+      'Ödland-Chronik & Hardcore-Siegel (`WastelandChronicle` im Status-Tab & Game-Over): Ausgebaut von 6 auf **12 Langzeit-Abzeichen** (*Kammerjäger* bis *Ödland-Legende*), gestuftes Hardcore-Siegel (`☢️ ÖDLAND` / `🛡️ VETERAN` / `🏆 LEGENDE`), erweiterte 6-Werte-Statistik (inkl. Bosse & Dungeons) und Live-Meilenstein-Chronik (`#char-chronicle`).',
+      'Saubere Todesursachen-Erfassung (`Combat.enemyTurn`, `Game.addRadiation`, Truhenfalle & `UI.showGameOver`): Jeder Permadeath protokolliert Ursache, Stufe, Bosse, Abzeichen und Siegel im Game-Over-Fenster und in der Ruhmeshalle.'
+    ]
+  },
+  {
+    version: '14.0.68',
+    datum: '2026-12-06',
+    title: 'Welle 4: Späte Mod-Upgrades, 4 neue Perks & Endgame-Dungeons (Ebene 4–5)',
+    punkte: [
+      'Vier späte Werkbank- & Karawanen-Mods inkl. `128×128`-CRT-Icons: *Schalldämpfer* (+15 % Präzisions-Krit & +20 % Nacht-Krit), *Kryo-Spule* (25 % Kälte-Schock/Betäubung im V.A.T.S.), *Keramikplatte* (+6 DEF, +15 RAD-Schutz) und *Exo-Tragegestell* (+8 Inventar-Slots, +1 STR für Rucksäcke).',
+      'Vier neue Perks (jetzt 14 Perks gesamt, geprüft durch `tools/balance.mjs` & `balance.test.mjs`): *Meister-Tüftler* (Bonus-Ausbeute beim Craften & Zerlegen), *Sprengmeister* (+25 % Granatenschaden/Stufe), *Nachtpirscher* (+10 % V.A.T.S.-Schaden & +4 % Krit bei Nacht/Stufe) und *Karawanen-Liebling* (-5 % Kauf- / +10 % Verkaufspreise/Stufe).',
+      'Optionale Gefahrenstufe II & III (Ebene 4–5) für *Militärbunker* (`A`) und *Funkturm* (`K`) nach Abschluss der Endgame-Quest (*Der Schrecken des Ödlands* / *Apex-Jäger*): wählbar im Betreten-Dialog mit stärkeren Gegnern/Bossen, doppelten Legendär-Modulen und garantierten späten Mod-Drops.'
+    ]
+  },
+  {
+    version: '14.0.67',
+    datum: '2026-12-06',
+    title: 'Welle 2 + 3: Mobile-Safe-Area, Koop-Sync-Anzeige, Dynamische Sektor-Events & Lagerfeuer-Küche',
+    punkte: [
+      'Mobile- & Touch-Feinschliff (`viewport-fit=cover`, `env(safe-area-inset-*)`, `touch-action: manipulation`): Randlose Darstellung auf Notch-Displays, sichere Abstände für Gehäuse & Koop-HUD sowie scrollbare Overlays (`90dvh`) für kleine Bildschirme.',
+      'Klareres Koop-HUD & Handels-Overlay (`src/coop-session.js`): Live-Verbindungsstatus (`🟢 SYNC` / `🟡 RECONNECT …` / `🔴 OFFLINE`), 3-Ebenen-Dungeon-Fortschrittsleiste (`E1 → E2 → E3 BOSS`) sowie Status-Banner & Angebotssperre nach Bestätigung im Spieler-Handel.',
+      'Dynamische Sektor-Events (`SectorEvents`): Auf der Weltkarte erscheinen bis zu 2 zeitlich begrenzte Ereignisse (*Abgestürzter Vertibird*, *Karawanen-Hilferuf*, *EMP-Anomalie*) mit *Three-Volt*-Funkspruch, Puls-Ring auf der Karte, Eintrag im `ORTE`-Fenster (`ALS ZIEL`) und S.P.E.C.I.A.L.-Begegnung beim Betreten.',
+      'Erweiterte Lagerfeuer-Küche: Drei neue kombinierte Rezepte mit eigenen `128×128`-CRT-Icons (*Ödland-Eintopf* +70 HP, *Oasen-Kräutertee* +25 HP / −25 RAD und *Nuka-Boost* +40 HP / +15 AP / +1 STR).'
+    ]
+  },
+  {
+    version: '14.0.66',
+    datum: '2026-12-06',
+    title: 'Welle 1: Ausrüstungs-Loadouts, Legendär-Recycling, Begleiter-Kampfhaltungen & Tages-Herausforderung',
+    punkte: [
+      'Ausrüstungs-Loadouts (`EquipLoadouts` im Status-Tab): Zwei eigene Ausrüstungs-Profile (`⚔️ KAMPF` & `☢️ ÖDLAND`) speichern alle 7 Slots (Waffe, Kopf, Körper, Arme, Beine, Füße, Rucksack) und wechseln per Klick zwischen Kampf- und Strahlungs-/Späh-Ausrüstung.',
+      'Legendär-Recycling & Mod-Rettung (`Game.scrapItem` & Tab `ZERLEGEN`): Wer überflüssige legendäre Waffen oder Rüstungen an der Werkbank zerlegt, erhält garantiert `1× Legendäres Modul` zurück; verbaute Waffen- und Rüstungs-Mods werden beim Zerlegen automatisch gerettet und durch eine Vorab-Platzprüfung geschützt.',
+      'Begleiter-Kampfhaltungen (`CompanionSystem.STANCES`): Im Begleiter-Treff und direkt im V.A.T.S.-Kampf lassen sich `⚔️ OFFENSIV` (+40 % Begleiter-Schaden), `🛡️ DEFENSIV` (fängt 12–18 % Feindschaden ab) und `🎯 SPÄHER` (+6 % V.A.T.S.-Treffer & +4 % Krit) umschalten.',
+      'Tages-Herausforderung am Schwarzen Brett (`BountyBoard.getDailyChallenge`): Neben den 3 Standard-Kopfgeldern wartet täglich eine Bonus-Aufgabe (Gegnerjagd, V.A.T.S.-Kopftreffer oder Boss-Jagd) mit Kronkorken, XP, +20 Stadtruf und `1× Legendäres Modul`.',
+      'Zwei neue Rüstungs-Sets (*Strahlenläufer-Set* & *Ödland-Streuner-Set*, damit 7 Sets insgesamt), kompakte Ödland-Statistik (`#char-survival-stats`) im Status-Tab, Werkbank-Audio (`PipAudio.play(\'craft\')`) und `docs/UPDATE-PLAN.md` angelegt.'
+    ]
+  },
+  {
     version: '14.0.65',
     datum: '2026-12-06',
     title: 'Werkbank-Modding-Tutorial, Bestandsaufnahme & Abgleich von Handbüchern, Städten, Wiki & Tutorial',

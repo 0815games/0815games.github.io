@@ -74,7 +74,7 @@
 })();
 
 </script>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Pip-Boy 3003</title>
     
     <!-- Versionierte Icon-URLs vermeiden alte Browser-Caches. -->
@@ -97,10 +97,10 @@
          externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
          Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter. -->
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
-    <meta name="pipboy-build" content="14.0.65">
+    <meta name="pipboy-build" content="14.0.70">
     
-    <link rel="stylesheet" href="app.css?v=14.0.65">
-    <link rel="stylesheet" href="style.css?v=14.0.65">
+    <link rel="stylesheet" href="app.css?v=14.0.70">
+    <link rel="stylesheet" href="style.css?v=14.0.70">
     
     <style>
         @keyframes spin-reverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
@@ -371,6 +371,13 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
             <h2 class="pip-title border-b-2 border-green-700 pb-2 mb-4 w-full">NEUE IDENTITÄT</h2>
             <p class="text-green-300 mb-4">Wie soll dein neuer Charakter heißen?</p>
             <input type="text" id="new-char-name" class="login-input mb-4 text-yellow-400 border-green-500" placeholder="NAME" maxlength="15">
+            <label id="hardcore-mode-toggle" class="w-full mb-4 p-3 border border-amber-700/80 bg-[#140900]/70 hover:border-amber-400 cursor-pointer flex items-start gap-3 text-left select-none">
+                <input type="checkbox" id="new-char-hardcore" class="mt-1 accent-amber-400 w-4 h-4 shrink-0">
+                <div>
+                    <div class="text-amber-300 font-bold text-sm tracking-wider">💀 HARTER ÖDLAND-MODUS (OPTIONAL)</div>
+                    <div class="text-[11px] text-amber-200/80 font-mono leading-snug">+25 % XP · +35 % Strahlung · -25 % Heilung · knappere Beute &amp; eigenes Abzeichen</div>
+                </div>
+            </label>
             <div class="flex gap-2 w-full">
                 <button id="btn-create-char" class="action-button flex-1 border-[#39ff14] text-[#39ff14] font-bold">ERSTELLEN</button>
                 <button onclick="document.getElementById('new-char-overlay').classList.add('hidden')" class="action-button flex-1 border-green-800 text-green-500">ABBRUCH</button>
@@ -746,6 +753,6 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     };
 </script>
 
-    <script src="app.js?v=14.0.65"></script>
+    <script src="app.js?v=14.0.70"></script>
 </body>
 </html>

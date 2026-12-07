@@ -97,4 +97,5 @@ assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}7\.2\.0`/);
 assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=7\.2\.0/);
 assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=7\.2\.0/);
 assert.match(serviceWorker, /caches\.open\(CACHE_NAME\)/);
+assert.match(html, /V14\.0\.70/, 'Pip-Boy-Karte zeigt aktuelle Version');
 console.log('Dashboard-Tests bestanden: einziges Accordion-Design, vier Spiele, Zwei-Tipp-Steuerung und PWA-Shell.');

@@ -86,7 +86,11 @@
     { id: "swift_learner", name: "Heller Kopf", desc: "+5% Erfahrungspunkte (XP) pro Stufe.", icon: "🧠", max: 5 },
     { id: "mysterious_stranger", name: "Mysteriöser Fremder", desc: "+2% Krit-Chance im V.A.T.S. pro Stufe.", icon: "🕵️", max: 5 },
     { id: "gunslinger", name: "Revolverheld", desc: "+10% Schaden mit Schusswaffen pro Stufe.", icon: "🔫", max: 5 },
-    { id: "slugger", name: "Schläger", desc: "+10% Schaden im Nahkampf pro Stufe.", icon: "🏏", max: 5 }
+    { id: "slugger", name: "Schläger", desc: "+10% Schaden im Nahkampf pro Stufe.", icon: "🏏", max: 5 },
+    { id: "master_crafter", name: "Meister-Tüftler", desc: "+1 Bonus-Ausbeute beim Munitions-, Chem- & Koch-Craften sowie +1 Schrott (und ab Stufe 2 +1 Schraube) beim Zerlegen pro Stufe.", icon: "🔧", max: 3 },
+    { id: "demolition_expert", name: "Sprengmeister", desc: "+25% Granatenschaden (Splitter, EMP, Blend) pro Stufe im V.A.T.S.", icon: "💣", max: 3 },
+    { id: "night_stalker", name: "Nachtpirscher", desc: "+10% V.A.T.S.-Schaden & +4% Krit-Chance bei Nacht (20:00–06:00) pro Stufe.", icon: "🌙", max: 3 },
+    { id: "caravan_favorite", name: "Karawanen-Liebling", desc: "-5% Einkaufspreise & +10% Verkaufspreise bei Händlern pro Stufe.", icon: "🐪", max: 3 }
   ];
   window.GameData.questDefs = [
     // HAUPT-MISSIONEN: AKT 1 (Überleben & Aufbruch)
@@ -786,6 +790,9 @@
     // sonst gibt es keine Wahl zwischen den beiden.
     cooked_dog: { name: "Hunde-Steak", type: "consumable", effect: "heal_rad", val: 28, rad: 3, cost: 22, desc: "+28 HP, +3 RAD" },
     cooked_yao: { name: "Yao Guai Steak", type: "consumable", effect: "heal_rad", val: 50, rad: 6, cost: 55, desc: "+50 HP, +6 RAD" },
+    wasteland_stew: { name: "Ödland-Eintopf", type: "consumable", effect: "heal_rad", val: 70, rad: 3, cost: 65, desc: "Herzhafter Eintopf vom Lagerfeuer. +70 HP, +3 RAD" },
+    rad_antidote_broth: { name: "Oasen-Kräutertee", type: "consumable", effect: "heal_rad", val: 25, rad: -25, cost: 55, desc: "Reinigt Körper & Blut. +25 HP, -25 RAD" },
+    nuka_boost: { name: "Nuka-Boost", type: "consumable", effect: "buff", val: 40, bonus: { AP: 15, STR: 1 }, duration: 45, cost: 75, desc: "Feuriger Nuka-Sud. +40 HP, +15 AP & +1 STR (45s)" },
     stealth_boy: { name: "Stealth Boy", type: "consumable", effect: "buff", bonus: { AGI: 10 }, duration: 60, cost: 200, desc: "Macht kurzzeitig unsichtbar." },
     // --- CONSUMABLES (CHEMIS & MEDS) ---
     stimpack: { name: "Stimpack", type: "consumable", effect: "heal", val: 40, cost: 50, desc: "Sofortige Heilung (+40 HP)." },
@@ -837,9 +844,9 @@
     ammo: { name: "Schrott-Munition (.38)", type: "ammo", cost: 1, desc: "Selbstgegossen. Passt in Rohrwaffen.", weight: 0.05 },
     ammo_10mm: { name: "10mm-Munition", type: "ammo", cost: 2, desc: "Standard-Kaliber.", weight: 0.05 },
     ammo_308: { name: ".308-Munition", type: "ammo", cost: 3, desc: "Gewehrpatronen.", weight: 0.08 },
-    ammo_shell: { name: "Schrotpatronen", type: "ammo", cost: 4, desc: "Für Flinten.", weight: 0.1 },
+    ammo_shell: { name: "Schrotpatronen", type: "ammo", cost: 3, desc: "Für Flinten.", weight: 0.1 },
     ammo_micro: { name: "Mikro-Zellen", type: "ammo", cost: 2, desc: "Minigun-Futter.", weight: 0.04 },
-    ammo_cell: { name: "Energiezellen", type: "ammo", cost: 5, desc: "Laser und Plasma.", weight: 0.1 },
+    ammo_cell: { name: "Energiezellen", type: "ammo", cost: 4, desc: "Laser und Plasma.", weight: 0.1 },
     // Pipe Weapons (Schrott)
     pipe_pistol: { name: "Rohrpistole", type: "weapon", slot: "weapon", baseDmg: 5, cost: 15, desc: "Selbstgebaut.", usesAmmo: true, ammoType: "ammo", ammoCost: 1 },
     pipe_rifle: { name: "Rohrgewehr", type: "weapon", slot: "weapon", baseDmg: 7, cost: 30, desc: "Längerer Lauf.", usesAmmo: true, ammoType: "ammo", ammoCost: 1 },
@@ -854,12 +861,12 @@
     shotgun: { name: "Doppelflinte", type: "weapon", slot: "weapon", baseDmg: 30, cost: 350, desc: "Zwei Läufe.", usesAmmo: true, ammoType: "ammo_shell", ammoCost: 2 },
     combat_shotgun: { name: "Kampfflinte", type: "weapon", slot: "weapon", baseDmg: 38, cost: 600, desc: "Magazin-geladen.", usesAmmo: true, ammoType: "ammo_shell", ammoCost: 2 },
     assault_rifle: { name: "Sturmgewehr", type: "weapon", slot: "weapon", baseDmg: 45, cost: 1150, desc: "Militärstandard.", usesAmmo: true, ammoType: "ammo_308", ammoCost: 2 },
-    minigun: { name: "Minigun", type: "weapon", slot: "weapon", baseDmg: 48, cost: 1700, desc: "Extremes Schnellfeuer (Mehrfach-Treffer).", usesAmmo: true, ammoType: "ammo_micro", ammoCost: 5 },
+    minigun: { name: "Minigun", type: "weapon", slot: "weapon", baseDmg: 48, cost: 1700, desc: "Extremes Schnellfeuer (Mehrfach-Treffer).", usesAmmo: true, ammoType: "ammo_micro", ammoCost: 4 },
     // Energy
     laser_pistol: { name: "Laserpistole", type: "weapon", slot: "weapon", baseDmg: 22, cost: 240, desc: "Vorsicht, heiß.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 2 },
     laser_rifle: { name: "Lasergewehr", type: "weapon", slot: "weapon", baseDmg: 48, cost: 1250, desc: "Lange Reichweite.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 2 },
-    plasma_pistol: { name: "Plasmapistole", type: "weapon", slot: "weapon", baseDmg: 40, cost: 880, desc: "Grüner Schleim.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 3 },
-    plasma_rifle: { name: "Plasmagewehr", type: "weapon", slot: "weapon", baseDmg: 45, cost: 900, desc: "Schmilzt Rüstung.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 3 },
+    plasma_pistol: { name: "Plasmapistole", type: "weapon", slot: "weapon", baseDmg: 40, cost: 880, desc: "Grüner Schleim.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 2 },
+    plasma_rifle: { name: "Plasmagewehr", type: "weapon", slot: "weapon", baseDmg: 45, cost: 900, desc: "Schmilzt Rüstung.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 2 },
     alien_blaster: { name: "Alien Blaster", type: "weapon", slot: "weapon", baseDmg: 80, cost: 3e3, desc: "Extraterrestrisch.", usesAmmo: false },
     // ======================================
     // === RÜSTUNGEN (Nach Sets sortiert) ===
@@ -953,6 +960,26 @@
       vatsAbility: "EMP-ÜBERLADUNG (+30% Roboter-DMG, 35% AP, +15% Sensor-Krit)",
       desc: "Hochleistungsspule für Energiewaffen (+40% DMG, +15% Krit, EMP-Überladung)."
     },
+    mod_suppressor: {
+      name: "Mod: Schalldämpfer",
+      type: "weapon_mod",
+      cost: 340,
+      modSlot: "barrel",
+      modCategory: "ballistic",
+      modBonus: { dmgMult: 0.2, critBonus: 12, hitBonus: 8, valMult: 0.45 },
+      vatsAbility: "LAUTLOS (+15% Präzisions-Krit, +20% Nacht-Krit)",
+      desc: "Präzisions-Schalldämpfer für ballistische Waffen (+20% DMG, +8% Treffer, +12% Krit, tödlich bei Nacht)."
+    },
+    mod_cryo_coil: {
+      name: "Mod: Kryo-Spule",
+      type: "weapon_mod",
+      cost: 380,
+      modSlot: "coil",
+      modCategory: "energy",
+      modBonus: { dmgMult: 0.35, hitBonus: 10, critBonus: 10, valMult: 0.55 },
+      vatsAbility: "KÄLTE-SCHOCK (25% Betäubungs-Chance & -15% Gegner-Treffer)",
+      desc: "Kryo-Emitter für Energiewaffen (+35% DMG, +10% Treffer, +10% Krit, friert Gegner ein)."
+    },
     mod_serrated_blade: {
       name: "Mod: Gezahnte Klinge",
       type: "weapon_mod",
@@ -1009,6 +1036,24 @@
       modCategory: "armor",
       modBonus: { def: 2, STR: 1, AGI: 1, valMult: 0.45 },
       desc: "Hydraulische Stützstreben (+2 DEF, +1 STR, +1 AGI)."
+    },
+    armor_mod_ceramic: {
+      name: "Mod: Keramikplatte",
+      type: "armor_mod",
+      cost: 320,
+      modSlot: "plating",
+      modCategory: "armor",
+      modBonus: { def: 6, RAD_RESIST: 15, valMult: 0.5 },
+      desc: "Verbund-Keramikpanzerung für Rüstung (+6 DEF, +15 RAD-Schutz)."
+    },
+    armor_mod_exo_pack: {
+      name: "Mod: Exo-Tragegestell",
+      type: "armor_mod",
+      cost: 300,
+      modSlot: "utility",
+      modCategory: "back",
+      modBonus: { slots: 8, STR: 1, valMult: 0.45 },
+      desc: "Leichtbau-Rucksackgestell (+8 Inventar-Slots, +1 STR nur für Rucksäcke)."
     },
     // --- TAKTIK-GRANATEN (V.A.T.S.-Kampf) ---
     frag_grenade: {
@@ -1234,7 +1279,7 @@
       hp: 200,
       dmg: 30,
       xp: [150, 250],
-      loot: 30,
+      loot: 38,
       minLvl: 5,
       drops: [{ id: "pipe_rifle", c: 0.4 }, { id: "ammo", c: 0.8 }, { id: "gunpowder", c: 0.5 }, { id: "caps", c: 1 }]
     },
@@ -1243,7 +1288,7 @@
       hp: 500,
       dmg: 80,
       xp: [500, 800],
-      loot: 50,
+      loot: 85,
       minLvl: 10,
       drops: [{ id: "deathclaw_hand", c: 1 }, { id: "leather", c: 1 }, { id: "titanium", c: 0.5 }]
     },
@@ -1297,7 +1342,7 @@
       hp: 175,
       dmg: 32,
       xp: [170, 250],
-      loot: 15,
+      loot: 25,
       minLvl: 7,
       drops: [{ id: "nuclear_mat", c: 0.45 }, { id: "acid", c: 0.5 }, { id: "radaway", c: 0.25 }]
     },
@@ -1306,18 +1351,18 @@
       hp: 165,
       dmg: 34,
       xp: [180, 260],
-      loot: 35,
+      loot: 50,
       minLvl: 7,
-      drops: [{ id: "ammo_308", c: 0.65 }, { id: "ammo_10mm", c: 0.55 }, { id: "springs", c: 0.45 }, { id: "gunpowder", c: 0.45 }, { id: "clipboard", c: 0.3 }]
+      drops: [{ id: "ammo_308", c: 0.7 }, { id: "ammo_10mm", c: 0.6 }, { id: "springs", c: 0.45 }, { id: "gunpowder", c: 0.45 }, { id: "clipboard", c: 0.3 }]
     },
     sentryBot: {
       name: "Wachbot",
       hp: 340,
       dmg: 52,
       xp: [360, 520],
-      loot: 45,
+      loot: 65,
       minLvl: 9,
-      drops: [{ id: "fusion_core", c: 0.45 }, { id: "circuit", c: 0.8 }, { id: "titanium", c: 0.55 }, { id: "ammo_micro", c: 0.6 }]
+      drops: [{ id: "fusion_core", c: 0.45 }, { id: "circuit", c: 0.8 }, { id: "titanium", c: 0.55 }, { id: "ammo_micro", c: 0.65 }, { id: "ammo_cell", c: 0.5 }]
     }
   });
   if (typeof Game !== "undefined") Game.monsters = window.GameData.monsters;
@@ -1852,7 +1897,7 @@
     generateCityLayout: function(w, h) {
       return this._genBox(w, h, "=");
     },
-    generateDungeonLayout: function(w, h, type = "cave", level = 1, seed = null) {
+    generateDungeonLayout: function(w, h, type = "cave", level = 1, seed = null, maxLevel = 3) {
       const wallChar = type === "cave" ? "^" : "#";
       let s = Math.abs(Math.floor(seed !== null ? seed : (this._seed || 1) + level * 7919)) % 2147483647;
       if (s <= 0) s = 12345;
@@ -2058,9 +2103,10 @@
         carveCorridor(startX, startY, goal.x, goal.y, 1);
         reachable = bfsReachable();
       }
-      const goalTile = level >= 3 ? "X" : "v";
+      const effectiveMax = Math.max(3, Number(maxLevel) || 3);
+      const goalTile = level >= effectiveMax ? "X" : "v";
       map2[goal.y][goal.x] = goalTile;
-      if (level < 3) {
+      if (level < effectiveMax) {
         let chestsPlaced = 0;
         for (const c of sideChestCandidates) {
           if (chestsPlaced >= 3) break;
@@ -2569,6 +2615,13 @@
       }
       if (typeof Game.recalcStats === "function") Game.recalcStats();
       if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("legendary_forge", "any", 1);
+      if (Game.state) {
+        if (!Game.state.statsLog) Game.state.statsLog = {};
+        Game.state.statsLog.forgedCount = (Number(Game.state.statsLog.forgedCount) || 0) + 1;
+        if (window.WastelandChronicle) {
+          window.WastelandChronicle.record(Game.state, "★", `Waffe veredelt: ${weapon.props.name || weapon.name}`);
+        }
+      }
       if (typeof UI !== "undefined") {
         if (UI.log) UI.log(`🌟 LEGENDÄRE VEREDELUNG: ${weapon.props.name || weapon.name} (${affix.label}: ${affix.desc})!`, "text-yellow-300 font-bold");
         if (UI.update) UI.update();
@@ -2629,6 +2682,13 @@
       }
       if (typeof Game.recalcStats === "function") Game.recalcStats();
       if (typeof Game.updateQuestProgress === "function") Game.updateQuestProgress("legendary_forge", "any", 1);
+      if (Game.state) {
+        if (!Game.state.statsLog) Game.state.statsLog = {};
+        Game.state.statsLog.forgedCount = (Number(Game.state.statsLog.forgedCount) || 0) + 1;
+        if (window.WastelandChronicle) {
+          window.WastelandChronicle.record(Game.state, "★", `Rüstung veredelt: ${armor.props.name || armor.name}`);
+        }
+      }
       if (typeof UI !== "undefined") {
         if (UI.log) UI.log(`🌟 LEGENDÄRE VEREDELUNG: ${armor.props.name || armor.name} (${affix.label}: ${affix.desc})!`, "text-yellow-300 font-bold");
         if (UI.update) UI.update();
@@ -2681,6 +2741,23 @@
         pieces: ["synth_armor", "synth_helmet"],
         tiers: [
           { count: 2, label: "2/2", bonus: { DEF: 5, INT: 2, PER: 2, RAD_RESIST: 15 }, desc: "+5 DEF, +2 INT, +2 PER, +15 RAD-Schutz" }
+        ]
+      },
+      {
+        id: "hazmat",
+        name: "Strahlenläufer-Set",
+        pieces: ["hazmat_suit", "gas_mask"],
+        tiers: [
+          { count: 2, label: "2/2", bonus: { DEF: 3, PER: 1, RAD_RESIST: 25 }, desc: "+3 DEF, +1 PER, +25 RAD-Schutz" }
+        ]
+      },
+      {
+        id: "drifter",
+        name: "Ödland-Streuner-Set",
+        pieces: ["cap_baseball", "jeans", "boots_worn"],
+        tiers: [
+          { count: 2, label: "2/3", bonus: { DEF: 2, AGI: 1 }, desc: "+2 DEF, +1 AGI" },
+          { count: 3, label: "3/3", bonus: { DEF: 4, AGI: 2, LUC: 1 }, desc: "+4 DEF, +2 AGI, +1 LUC" }
         ]
       }
     ],
@@ -2901,17 +2978,33 @@
       if (!def) return;
       let name5 = item.props && item.props.name ? item.props.name : item.name || def.name;
       let value = def.cost || 5;
-      if (item.isLegendary) value *= 2;
+      const isLegendaryItem = Boolean(item.isLegendary || item.props && item.props.legendaryAffix);
+      if (isLegendaryItem) value *= 2;
       let scrapAmount = Math.max(1, Math.floor(value / 10));
       const perkLvl = this.getPerkLevel("scrapper");
+      const masterCraftLvl = this.getPerkLevel("master_crafter");
       if (perkLvl > 0) scrapAmount += perkLvl;
+      if (masterCraftLvl > 0) scrapAmount += masterCraftLvl;
       const outputs = [{ id: "junk_metal", count: scrapAmount }];
+      if (isLegendaryItem && this.items && this.items.legendary_part) {
+        outputs.push({ id: "legendary_part", count: 1 });
+      }
+      if (item.mods && typeof item.mods === "object") {
+        for (const modId of Object.values(item.mods)) {
+          if (modId && this.items && this.items[modId]) {
+            outputs.push({ id: modId, count: 1 });
+          }
+        }
+      }
       const screwChance = 0.3 + perkLvl * 0.15;
       const isComplex = def.type === "weapon" || def.type === "junk" || def.type === "tool";
       if (isComplex && Math.random() < screwChance) {
         let screws = Math.max(1, Math.floor(value / 50));
         if (perkLvl >= 2 && Math.random() < 0.4) screws *= 2;
         outputs.push({ id: "screws", count: screws });
+      }
+      if (isComplex && masterCraftLvl >= 2 && !outputs.some((o) => o.id === "screws")) {
+        outputs.push({ id: "screws", count: 1 });
       }
       const plasticChance = 0.2 + perkLvl * 0.15;
       if (value >= 100 && Math.random() < plasticChance) {
@@ -2943,8 +3036,15 @@
       else this.state.inventory.splice(invIndex, 1);
       for (const output of outputs) this.addToInventory(output.id, output.count);
       let msg = `Zerlegt: ${name5} -> ${scrapAmount}x Schrott`;
-      for (const output of outputs.slice(1)) msg += `, ${output.count}x ${this.items[output.id].name}`;
-      UI.log(msg, "text-orange-400 font-bold");
+      for (const output of outputs.slice(1)) {
+        const oName = this.items[output.id] && this.items[output.id].name || output.id;
+        msg += `, ${output.count}x ${oName}`;
+      }
+      if (this.state.statsLog) {
+        this.state.statsLog.scrapped = (Number(this.state.statsLog.scrapped) || 0) + 1;
+      }
+      if (window.PipAudio && typeof window.PipAudio.play === "function") window.PipAudio.play("craft");
+      UI.log(msg, isLegendaryItem ? "text-yellow-300 font-bold" : "text-orange-400 font-bold");
       this.updateWeight();
       UI.update();
       if (typeof UI.renderCrafting === "function") UI.renderCrafting("scrap");
@@ -2978,18 +3078,22 @@
         }
       }
       const outputId = recipe.out === "AMMO" ? "ammo" : recipe.out;
+      const masterCraftLvl = typeof this.getPerkLevel === "function" ? this.getPerkLevel("master_crafter") : 0;
+      const bonusCount = masterCraftLvl > 0 && ["ammo", "med", "cooking"].includes(recipe.type) ? masterCraftLvl : 0;
+      const outCount = (recipe.count || 1) + bonusCount;
       const limit = this.getStackLimit(outputId);
       const frei = danach.filter((i) => i.id === outputId && this.istEinfacherStapel(i)).reduce((n, i) => n + Math.max(0, limit - i.count), 0);
       const slots = Math.max(0, this.getMaxSlots() - danach.length);
-      if (recipe.count > frei + slots * limit || outputId === "camp_kit" && danach.some((i) => i.id === "camp_kit")) {
+      if (outCount > frei + slots * limit || outputId === "camp_kit" && danach.some((i) => i.id === "camp_kit")) {
         UI.log("Nicht genug Platz für das hergestellte Item.", "text-red-500");
         return;
       }
       for (const [reqId, needed] of Object.entries(recipe.req)) this.removeFromInventory(reqId, needed);
-      this.addToInventory(outputId, recipe.count);
-      UI.log(`Hergestellt: ${recipe.count}x ${recipe.out === "AMMO" ? "Munition" : this.items[recipe.out].name}`, "text-green-400 font-bold");
+      this.addToInventory(outputId, outCount);
+      const bonusText = bonusCount > 0 ? ` (+${bonusCount} Meister-Tüftler)` : "";
+      UI.log(`Hergestellt: ${outCount}x ${recipe.out === "AMMO" ? "Munition" : this.items[recipe.out].name}${bonusText}`, "text-green-400 font-bold");
       if (typeof Game.updateQuestProgress === "function" && recipe.out !== "AMMO") {
-        Game.updateQuestProgress("collect", recipe.out, recipe.count);
+        Game.updateQuestProgress("collect", recipe.out, outCount);
       }
       if (typeof Game.updateQuestProgress === "function" && recipe.type === "cooking") {
         Game.updateQuestProgress("cook", "any", 1);
@@ -3087,7 +3191,8 @@
         return;
       }
       if (itemDef.raw) {
-        const healAmt = itemDef.raw.heal || 0;
+        let healAmt = itemDef.raw.heal || 0;
+        if (this.state && this.state.hardcoreMode && healAmt > 0) healAmt = Math.max(1, Math.floor(healAmt * 0.75));
         const radAmt = itemDef.raw.rad || 0;
         const effectiveMax = this.state.maxHp - (this.state.rads || 0);
         if (this.state.hp >= effectiveMax && radAmt > 0) {
@@ -3106,7 +3211,9 @@
       }
       if (invItem.id === "nuka_cola") {
         const effectiveMax = this.state.maxHp - (this.state.rads || 0);
-        this.state.hp = Math.min(this.state.hp + itemDef.val, effectiveMax);
+        let colaHeal = itemDef.val || 15;
+        if (this.state && this.state.hardcoreMode) colaHeal = Math.max(1, Math.floor(colaHeal * 0.75));
+        this.state.hp = Math.min(this.state.hp + colaHeal, effectiveMax);
         this.state.caps += 1;
         this.addRadiation(5);
         UI.log("Nuka Cola: Erfrischend... und strahlend.", "text-blue-400");
@@ -3141,6 +3248,9 @@
             const bonus = 1 + medicLvl * 0.2;
             healAmt = Math.floor(healAmt * bonus);
           }
+          if (this.state && this.state.hardcoreMode && healAmt > 0) {
+            healAmt = Math.max(1, Math.floor(healAmt * 0.75));
+          }
           const effectiveMax = this.state.maxHp - (this.state.rads || 0);
           if (itemDef.effect === "heal" && this.state.hp >= effectiveMax) {
             UI.log("Gesundheit voll.", "text-gray-500");
@@ -3164,6 +3274,7 @@
             }
             if (itemDef.effect === "buff") {
               this.applyBuff(itemDef);
+              if (totalHeal > 0) UI.log(`Verwendet: ${countToUse}x ${itemDef.name} (+${totalHeal} HP)`, "text-blue-400");
             } else {
               UI.log(`Verwendet: ${countToUse}x ${itemDef.name} (+${totalHeal} HP)`, "text-blue-400");
             }
@@ -3345,6 +3456,259 @@
     }
   });
   Game.addItem = Game.addToInventory;
+  window.EquipLoadouts = {
+    SLOTS: ["back", "weapon", "body", "head", "arms", "legs", "feet"],
+    DEFAULT_NAMES: { 1: "⚔️ KAMPF", 2: "☢️ ÖDLAND" },
+    ensureState: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return null;
+      if (!s.loadouts || typeof s.loadouts !== "object") {
+        s.loadouts = {
+          1: { name: this.DEFAULT_NAMES[1], slots: null },
+          2: { name: this.DEFAULT_NAMES[2], slots: null }
+        };
+      }
+      for (const k of [1, 2]) {
+        if (!s.loadouts[k] || typeof s.loadouts[k] !== "object") {
+          s.loadouts[k] = { name: this.DEFAULT_NAMES[k], slots: null };
+        }
+        if (!s.loadouts[k].name) s.loadouts[k].name = this.DEFAULT_NAMES[k];
+      }
+      return s.loadouts;
+    },
+    _sig: function(item) {
+      if (!item || !item.id) return null;
+      return {
+        id: item.id,
+        uid: item.uid || null,
+        name: item.props && item.props.name || item.name || null,
+        isLegendary: Boolean(item.isLegendary || item.props && item.props.legendaryAffix),
+        modsKey: item.mods ? JSON.stringify(item.mods) : null
+      };
+    },
+    _matches: function(item, sig, strict = true) {
+      if (!item || !sig) return false;
+      if (item.id !== sig.id) return false;
+      if (!strict) return true;
+      if (sig.uid && item.uid && item.uid !== sig.uid) return false;
+      if (sig.isLegendary !== Boolean(item.isLegendary || item.props && item.props.legendaryAffix)) return false;
+      const mKey = item.mods ? JSON.stringify(item.mods) : null;
+      if (sig.modsKey && mKey !== sig.modsKey) return false;
+      return true;
+    },
+    save: function(slotNum) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const s = Game.state;
+      const loadouts = this.ensureState(s);
+      if (!s || !loadouts || !loadouts[slotNum] || !s.equip) return false;
+      const snap = {};
+      for (const slot of this.SLOTS) {
+        snap[slot] = this._sig(s.equip[slot]);
+      }
+      loadouts[slotNum].slots = snap;
+      if (window.PipAudio && typeof window.PipAudio.play === "function") window.PipAudio.play("open");
+      if (typeof UI !== "undefined" && UI.log) {
+        UI.log(`⚡ Loadout ${slotNum} (${loadouts[slotNum].name}) gespeichert.`, "text-cyan-300 font-bold");
+      }
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    },
+    apply: function(slotNum) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const s = Game.state;
+      const loadouts = this.ensureState(s);
+      const entry = loadouts && loadouts[slotNum];
+      if (!s || !entry || !entry.slots || !s.equip) {
+        if (typeof UI !== "undefined" && UI.log) UI.log(`Loadout ${slotNum} ist noch leer — zuerst speichern.`, "text-yellow-400");
+        return false;
+      }
+      let changed = 0;
+      const missing = [];
+      for (const slot of this.SLOTS) {
+        const sig = entry.slots[slot];
+        const cur = s.equip[slot];
+        if (!sig) {
+          if (cur && cur.id && cur.id !== "fists" && cur.id !== "vault_suit" && typeof Game.unequipItem === "function") {
+            if (Game.getUsedSlots() < Game.getMaxSlots()) {
+              Game.unequipItem(slot);
+              changed++;
+            }
+          }
+          continue;
+        }
+        if (this._matches(cur, sig, true)) continue;
+        if ((sig.id === "fists" || sig.id === "vault_suit") && Game.items && Game.items[sig.id]) {
+          if (cur && cur.id !== "fists" && cur.id !== "vault_suit" && typeof Game.unequipItem === "function") {
+            Game.unequipItem(slot);
+          }
+          if (!s.equip[slot] || s.equip[slot].id !== sig.id) {
+            s.equip[slot] = { ...Game.items[sig.id], id: sig.id };
+            changed++;
+          }
+          continue;
+        }
+        const inv = Array.isArray(s.inventory) ? s.inventory : [];
+        let idx = inv.findIndex((it) => this._matches(it, sig, true));
+        if (idx === -1) idx = inv.findIndex((it) => this._matches(it, sig, false));
+        if (idx !== -1 && typeof Game.useItem === "function") {
+          Game.useItem(idx);
+          changed++;
+        } else {
+          const label = sig.name || Game.items && Game.items[sig.id]?.name || sig.id;
+          missing.push(label);
+        }
+      }
+      if (typeof Game.recalcStats === "function") Game.recalcStats();
+      if (typeof Game.updateWeight === "function") Game.updateWeight();
+      if (window.PipAudio && typeof window.PipAudio.play === "function") window.PipAudio.play("open");
+      if (typeof UI !== "undefined") {
+        if (UI.log) {
+          const missText = missing.length ? ` (fehlt im Rucksack: ${missing.join(", ")})` : "";
+          UI.log(`⚡ Loadout ${slotNum} (${entry.name}) geladen${changed ? ` — ${changed} Slot(s) gewechselt` : ""}${missText}.`, missing.length ? "text-yellow-300" : "text-[#39ff14] font-bold");
+        }
+        if (UI.update) UI.update();
+        if (s.view === "char" && UI.renderCharacterTab) UI.renderCharacterTab("stats");
+        if (s.view === "inventory" && UI.renderInventory) UI.renderInventory();
+      }
+      if (typeof Game.saveGame === "function") Game.saveGame();
+      return true;
+    },
+    getSummary: function(slotNum, state) {
+      const loadouts = this.ensureState(state);
+      const entry = loadouts && loadouts[slotNum];
+      if (!entry || !entry.slots) return "Leer";
+      const w = entry.slots.weapon;
+      const b = entry.slots.body;
+      const wName = w ? w.name || typeof Game !== "undefined" && Game.items?.[w.id]?.name || w.id : "Fäuste";
+      const bName = b ? b.name || typeof Game !== "undefined" && Game.items?.[b.id]?.name || b.id : "Keine Rüstung";
+      return `${wName} · ${bName}`;
+    }
+  };
+  window.WastelandChronicle = {
+    MAX_ENTRIES: 24,
+    ensureStatsLog: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return null;
+      if (!s.statsLog || typeof s.statsLog !== "object") s.statsLog = {};
+      if (!Array.isArray(s.statsLog.chronicle)) s.statsLog.chronicle = [];
+      return s.statsLog;
+    },
+    record: function(state, icon, text) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      const log2 = this.ensureStatsLog(s);
+      if (!log2 || !text) return null;
+      const cleanText = String(text).trim().slice(0, 96);
+      if (!cleanText) return null;
+      const entry = {
+        ts: Date.now(),
+        lvl: Number(s.lvl || 1),
+        icon: String(icon || "📜"),
+        text: cleanText
+      };
+      const latest = log2.chronicle[0];
+      if (latest && latest.text === entry.text && latest.lvl === entry.lvl) return latest;
+      log2.chronicle.unshift(entry);
+      if (log2.chronicle.length > this.MAX_ENTRIES) {
+        log2.chronicle.length = this.MAX_ENTRIES;
+      }
+      return entry;
+    },
+    getBadges: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return [];
+      const eq = s.equip || {};
+      const stats = s.statsLog || {};
+      const kills = Number(s.kills || 0);
+      const bountiesDone = Number(s.bounties && s.bounties.completed || 0);
+      const compCount = window.CompanionSystem && typeof window.CompanionSystem.getUnlocked === "function" ? window.CompanionSystem.getUnlocked(s).length : s.companions && Array.isArray(s.companions.unlocked) ? s.companions.unlocked.length : 0;
+      const modded = !!(eq.weapon && eq.weapon.mods && Object.values(eq.weapon.mods).some(Boolean));
+      const campLvl = s.camp && s.camp.level || 0;
+      const bestiaryKeys = s.bestiary ? Object.keys(s.bestiary).filter((k) => (s.bestiary[k]?.kills || 0) > 0).length : 0;
+      const bossesKilled = Number(stats.bossesKilled || 0);
+      const apexKilled = Number(stats.apexKilled || 0) + (s.apexDefeated && Array.isArray(s.apexDefeated) ? s.apexDefeated.length : 0);
+      const forged = Number(stats.forgedCount || 0) > 0 || Boolean(eq.weapon && (eq.weapon.isLegendary || eq.weapon.props && eq.weapon.props.legendaryAffix)) || Boolean(eq.body && (eq.body.isLegendary || eq.body.props && eq.body.props.legendaryAffix));
+      const dungeonsCleared = Number(stats.dungeonsCleared || 0);
+      const exploredCount = s.explored ? Object.keys(s.explored).length : 0;
+      const completed = Array.isArray(s.completedQuests) ? s.completedQuests : [];
+      const legendDone = Number(s.lvl || 1) >= 10 && kills >= 25 || completed.includes("q_wasteland_legend");
+      return [
+        { id: "slayer", ok: kills >= 15, label: "KAMMERJÄGER", hint: "15+ Gegner besiegt" },
+        { id: "bounty", ok: bountiesDone >= 5, label: "KOPFGELDJÄGER", hint: "5+ Kopfgelder" },
+        { id: "pack", ok: compCount >= 2, label: "RUDELFÜHRER", hint: "2+ Begleiter" },
+        { id: "tinker", ok: modded, label: "TÜFTLER", hint: "Modifizierte Waffe" },
+        { id: "pioneer", ok: campLvl >= 2, label: "PIONIER", hint: "Lager Stufe 2+" },
+        { id: "scholar", ok: bestiaryKeys >= 6, label: "FORSCHER", hint: "6+ Monsterarten" },
+        { id: "boss_hunter", ok: bossesKilled >= 3, label: "BOSSJÄGER", hint: "3+ Bosse besiegt" },
+        { id: "apex_slayer", ok: apexKilled >= 1, label: "APEX-BEZWINGER", hint: "1+ Apex-Weltboss" },
+        { id: "master_smith", ok: forged, label: "MEISTERSCHMIED", hint: "Legendäre Veredelung ★" },
+        { id: "vault_cracker", ok: dungeonsCleared >= 3, label: "TRESOR-KNACKER", hint: "3+ Dungeons gecleared" },
+        { id: "globetrotter", ok: exploredCount >= 25, label: "WELTUMSEGLER", hint: "25+ Sektoren erkundet" },
+        { id: "wasteland_legend", ok: legendDone, label: "ÖDLAND-LEGENDE", hint: "Lvl 10+ & 25 Kills / Endgame" }
+      ];
+    },
+    getHardcoreSeal: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      if (!s) return { id: "SURVIVOR", label: "☢️ ÖDLAND", cls: "border-green-700 text-[#39ff14]" };
+      const lvl = Number(s.lvl || 1);
+      const kills = Number(s.kills || 0);
+      const stats = s.statsLog || {};
+      const bosses = Number(stats.bossesKilled || 0);
+      const apex = Number(stats.apexKilled || 0);
+      const done = Array.isArray(s.completedQuests) ? s.completedQuests : [];
+      if (lvl >= 10 && (bosses >= 3 || apex >= 1 || done.includes("q_wasteland_legend"))) {
+        return { id: "LEGEND", label: "🏆 LEGENDE", cls: "border-yellow-400 text-yellow-300 bg-yellow-950/40" };
+      }
+      if (lvl >= 5 && kills >= 15) {
+        return { id: "VETERAN", label: "🛡️ VETERAN", cls: "border-cyan-400 text-cyan-300 bg-cyan-950/30" };
+      }
+      return { id: "SURVIVOR", label: "☢️ ÖDLAND", cls: "border-green-700 text-[#39ff14] bg-green-950/25" };
+    },
+    getHardcoreBadge: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      const active = Boolean(s && s.hardcoreMode);
+      const lvl = Number(s && s.lvl || 1);
+      if (!active) {
+        return {
+          id: "standard",
+          active: false,
+          label: "STANDARD-ÖDLAND",
+          cls: "border-green-900/60 text-green-600 bg-green-950/15",
+          hint: "Reguläre Ödland-Bedingungen"
+        };
+      }
+      return {
+        id: "hardcore_wasteland",
+        active: true,
+        label: lvl >= 10 ? "💀 ÖDLAND-EISENMANN" : "💀 HARTER ÖDLAND-MODUS",
+        cls: "border-amber-400 text-amber-300 bg-amber-950/45",
+        hint: "+25 % XP · +35 % RAD · -25 % Heilung · knappere Beute"
+      };
+    },
+    getSummary: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      const log2 = s && s.statsLog ? s.statsLog : {};
+      const badges = this.getBadges(s);
+      const seal = this.getHardcoreSeal(s);
+      const hardcoreBadge = this.getHardcoreBadge(s);
+      return {
+        badges,
+        badgesUnlocked: badges.filter((b) => b.ok).length,
+        badgesTotal: badges.length,
+        seal,
+        hardcoreMode: Boolean(s && s.hardcoreMode),
+        hardcoreBadge,
+        kills: Number(s && s.kills || 0),
+        bossesKilled: Number(log2.bossesKilled || 0),
+        apexKilled: Number(log2.apexKilled || 0),
+        dungeonsCleared: Number(log2.dungeonsCleared || 0),
+        exploredCount: s && s.explored ? Object.keys(s.explored).length : 0,
+        vatsCrits: Number(log2.vatsCrits || 0),
+        scrapped: Number(log2.scrapped || 0),
+        chronicle: Array.isArray(log2.chronicle) ? log2.chronicle : [],
+        deathCause: s && s.deathCause ? String(s.deathCause) : ""
+      };
+    }
+  };
 
   // node_modules/@firebase/util/dist/index.esm2017.js
   var CONSTANTS = {
@@ -20946,11 +21310,18 @@
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (!this.active || !this.myId || !gameState || !this.auth.currentUser) return;
       const safeName = (gameState.playerName || "Unknown").replace(/[.#$\[\]]/g, "_");
+      const chron = typeof window !== "undefined" && window.WastelandChronicle ? window.WastelandChronicle.getSummary(gameState) : null;
       const entry = {
         name: gameState.playerName || "Unknown",
         lvl: gameState.lvl,
         kills: gameState.kills || 0,
         xp: gameState.xp + gameState.lvl * 1e3,
+        bossesKilled: chron ? chron.bossesKilled : Number(gameState.statsLog && gameState.statsLog.bossesKilled || 0),
+        dungeonsCleared: chron ? chron.dungeonsCleared : Number(gameState.statsLog && gameState.statsLog.dungeonsCleared || 0),
+        badgesCount: chron ? chron.badgesUnlocked : 0,
+        badgesTotal: chron ? chron.badgesTotal : 12,
+        seal: chron ? chron.seal.label : "☢️ ÖDLAND",
+        hardcoreMode: Boolean(gameState.hardcoreMode),
         status: "alive",
         owner: this.myId,
         timestamp: Date.now()
@@ -20962,15 +21333,25 @@
     registerDeath: function(gameState) {
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
       if (!this.active || !gameState || !this.auth.currentUser) return;
+      if (gameState._deathRegistered) return;
+      gameState._deathRegistered = true;
       const safeName = (gameState.playerName || "Unknown").replace(/[.#$\[\]]/g, "_");
       const ts = Date.now();
       const deadSafeName = safeName + "_RIP_" + ts;
+      const chron = typeof window !== "undefined" && window.WastelandChronicle ? window.WastelandChronicle.getSummary(gameState) : null;
       const entry = {
         name: gameState.playerName || "Unknown",
         // Der Anzeigename bleibt sauber!
         lvl: gameState.lvl,
         kills: gameState.kills || 0,
         xp: gameState.xp + gameState.lvl * 1e3,
+        bossesKilled: chron ? chron.bossesKilled : Number(gameState.statsLog && gameState.statsLog.bossesKilled || 0),
+        dungeonsCleared: chron ? chron.dungeonsCleared : Number(gameState.statsLog && gameState.statsLog.dungeonsCleared || 0),
+        badgesCount: chron ? chron.badgesUnlocked : 0,
+        badgesTotal: chron ? chron.badgesTotal : 12,
+        seal: chron ? chron.seal.label : "☢️ ÖDLAND",
+        hardcoreMode: Boolean(gameState.hardcoreMode),
+        deathCause: String(gameState.deathCause || "Ödland-Tod").slice(0, 80),
         status: "dead",
         owner: this.myId,
         deathTime: ts

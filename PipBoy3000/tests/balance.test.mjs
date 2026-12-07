@@ -51,7 +51,7 @@ test('der Balancing-Bericht läuft und enthält alle Kategorien', () => {
 
   assert.equal(daten.weapons.length, 37, 'nicht alle Waffen erfasst');
   assert.ok(daten.armor.zeilen.length >= 30, 'nicht alle Rüstungsteile erfasst');
-  assert.equal(daten.perks.length, 10);
+  assert.equal(daten.perks.length, 14);
   assert.ok(daten.monster.length >= 9);
 });
 
