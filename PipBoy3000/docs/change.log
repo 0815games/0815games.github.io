@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v14.0.73 (Koop-Bugfixes: Trupp-Beitritt & Mobile-/Vollbild-HUD-Layout, 2026-11-24)
+- **Koop-Trupp-Beitritt (`src/network.js`, `src/coop-session.js`)**: `Network.sendHeartbeat()` gibt nun immer ein `Promise` zurück (statt `undefined`), und `joinAsGuest` / `launchActiveWalk` kapseln `sendHeartbeat()` / `flushSavesForSlot()` mit `Promise.resolve(...)`, wodurch `Cannot read properties of undefined (reading 'catch')` beim Beitritt entfällt; Fehlermeldungen außerhalb von `FREUNDE` fallen sauber auf `PipDialog.info` zurück.
+- **Koop-HUD-Einbindung (`src/coop-session.js`, `shell/style.css`)**: `#coop-hud` sitzt innerhalb von `#main-content` direkt vor `#main-panel` (`.coop-hud-inline`, max. `38dvh`) statt als `position: fixed`-Overlay auf `document.body` — kein Herausragen am Desktop-Rand und keine Überdeckung von Header/TP-Leiste oder Ansichtstexten auf dem Handy.
+- **Regressionstest (`tests/coop-session-ui.test.mjs`)**: Prüft synchronen `sendHeartbeat()`-Rückgabewert beim Gastbeitritt sowie die `#main-content`-Platzierung von `#coop-hud`.
+
 ## Unveröffentlicht – gemeinsamer Weltbeitritt
 - [KAMPF-LABOR] Gemeinsamen Kampf mit abwechselnden Zügen, gleicher EP und gleichen Kronkorken sowie individuellen Itemwürfen begonnen; noch nicht im Spiel oder mit Speichervergabe verbunden.
 - [REST-SLOT-LABOR] Authentifiziertes Slotbackend verbindet HTTP, Slotjournal und Recovery mit dem Unicode-fähigen Emulator-REST-CAS; kein Produktionsdienst.

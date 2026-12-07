@@ -561,3 +561,185 @@ test('CoopSession: Beitritt aus Freunde-Menü, Partner-Anzeige, Sektorwechsel, H
         guest.dom.window.close();
     }
 });
+
+test('Regression: joinAsGuest scheitert nicht bei synchronem sendHeartbeat und #coop-hud bleibt in #main-content', async () => {
+    const now = Date.now();
+    const [a, b] = ['alice', 'bob'].sort();
+    const hostSave = {
+        playerName: 'Bob',
+        saveSlot: 0,
+        worldSeed: 202,
+        hp: 100, maxHp: 100, caps: 50, xp: 0, lvl: 2,
+        sector: {x: 4, y: 5},
+        player: {x: 25, y: 25},
+        view: 'friends',
+        stats: {STR: 6, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5},
+        inventory: [{id: 'stimpack', count: 1}],
+        equip: {weapon: {id: 'pistol_10mm', dmg: 8, ammoType: 'ammo'}, body: {id: 'vault_suit', armor: 2}, head: null},
+        quests: ['q1'],
+    };
+    const guestSave = {
+        playerName: 'Alice',
+        saveSlot: 0,
+        worldSeed: 101,
+        hp: 85, maxHp: 90, caps: 20, xp: 0, lvl: 1,
+        sector: {x: 0, y: 0},
+        player: {x: 10, y: 10},
+        view: 'friends',
+        stats: {STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5},
+        inventory: [{id: 'stimpack', count: 1}],
+        equip: {weapon: {id: 'pistol_10mm', dmg: 8, ammoType: 'ammo'}, body: {id: 'vault_suit', armor: 2}, head: null},
+        quests: ['q1'],
+    };
+    const root = {
+        sessions: {bob: {id: 'bobS'}, alice: {id: 'aliceS'}},
+        players: {
+            bob: {_session: 'bobS', lastSeen: now, name: 'Bob', sector: {x: 4, y: 5}},
+            alice: {_session: 'aliceS', lastSeen: now, name: 'Alice', sector: {x: 1, y: 2}},
+        },
+        experimentalFriendPairs: {[a]: {[b]: {status: 'accepted', sender: 'bob'}}},
+        saves: {bob: {'0': clone(hostSave)}, alice: {'0': clone(guestSave)}},
+    };
+    const {db} = createScopedRtdbMock(root, () => now);
+
+    const makeClient = (uid, sessionId, initialSave) => {
+        const loaded = loadBundle(bundle);
+        const w = loaded.window;
+        w.document.body.innerHTML = '<div id="pipboy-case"><div id="game-screen"><header id="game-header"></header><div id="main-content"><div id="main-panel"></div></div></div></div>';
+        const realUint8 = Uint8Array;
+        const origArrayBuffer = w.ArrayBuffer;
+        const origUint8 = w.Uint8Array;
+        Object.defineProperty(w, 'crypto', {
+            configurable: true,
+            value: {
+                getRandomValues: arr => webcrypto.getRandomValues(arr),
+                subtle: {
+                    async digest(algo, data) {
+                        const buf = await webcrypto.subtle.digest(algo, data);
+                        const out = new origArrayBuffer(buf.byteLength);
+                        new origUint8(out).set(new realUint8(buf));
+                        return out;
+                    },
+                },
+            },
+        });
+        w.TextEncoder = TextEncoder;
+        w.TextDecoder = TextDecoder;
+        const rawIdb = new IDBFactory();
+        w.indexedDB = {
+            open(name, ver) {
+                const realReq = rawIdb.open(name, ver);
+                const wrapStore = store => ({
+                    get(k) {
+                        const gr = store.get(k);
+                        const out = {result: undefined};
+                        gr.onsuccess = () => { out.result = gr.result === undefined ? undefined : w.JSON.parse(JSON.stringify(gr.result)); out.onsuccess?.({target: out}); };
+                        gr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                    put(v, k) {
+                        const pr = k === undefined ? store.put(JSON.parse(JSON.stringify(v))) : store.put(JSON.parse(JSON.stringify(v)), k);
+                        const out = {};
+                        pr.onsuccess = e => out.onsuccess?.(e);
+                        pr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                    delete(k) {
+                        const dr = store.delete(k);
+                        const out = {};
+                        dr.onsuccess = e => out.onsuccess?.(e);
+                        dr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                });
+                const wrapDb = idb => ({
+                    objectStoreNames: idb.objectStoreNames,
+                    createObjectStore: (...args) => idb.createObjectStore(...args),
+                    transaction(s, mode) {
+                        const tx = idb.transaction(s, mode);
+                        const outTx = {
+                            objectStore: n => wrapStore(tx.objectStore(n)),
+                            set oncomplete(fn) { tx.oncomplete = fn; },
+                            set onerror(fn) { tx.onerror = fn; },
+                            set onabort(fn) { tx.onabort = fn; },
+                            get error() { return tx.error; },
+                        };
+                        return outTx;
+                    },
+                    close: () => idb.close(),
+                });
+                const proxy = {set onupgradeneeded(fn) { realReq.onupgradeneeded = e => fn({target: {result: wrapDb(e.target.result)}}); }};
+                Object.defineProperty(proxy, 'onsuccess', {set(fn) { realReq.onsuccess = e => fn({target: {result: wrapDb(e.target.result)}}); }});
+                Object.defineProperty(proxy, 'onerror', {set(fn) { realReq.onerror = fn; }});
+                Object.defineProperty(proxy, 'result', {get() { return wrapDb(realReq.result); }});
+                return proxy;
+            },
+        };
+        const m = map();
+        w.Game.MAP_W = 50; w.Game.MAP_H = 50; w.Game.WORLD_W = 10; w.Game.WORLD_H = 10;
+        w.Game.state = clone(initialSave);
+        w.Game.state.currentMap = clone(m);
+        w.Game.saveGame = () => {
+            const prune = v => {
+                if (v === null || v === undefined) return undefined;
+                if (Array.isArray(v)) {
+                    const out = v.map(prune).filter(x => x !== undefined);
+                    return out.length ? out : undefined;
+                }
+                if (typeof v === 'object') {
+                    const out = {};
+                    for (const [k, val] of Object.entries(v)) { const p = prune(val); if (p !== undefined) out[k] = p; }
+                    return Object.keys(out).length ? out : undefined;
+                }
+                return v;
+            };
+            root.saves[uid]['0'] = prune(JSON.parse(JSON.stringify(w.Game.state)));
+        };
+        w.Game.worldData = {[`${initialSave.sector.x},${initialSave.sector.y}`]: {layout: clone(m), biome: 'wasteland'}};
+        w.Game.renderStaticMap = () => {};
+        w.Game.draw = () => {};
+        w.UI.update = () => {};
+        w.UI.switchView = async v => { w.Game.state.view = v; };
+        w.UI.stopJoystick = () => {};
+        w.UI.log = () => {};
+        w.WorldGen.setSeed = seed => { w.Game.state.worldSeed = seed; };
+        w.WorldGen.getSectorBiome = () => 'wasteland';
+
+        w.Network.active = true;
+        w.Network.myId = uid;
+        w.Network.sessionId = sessionId;
+        w.Network.auth = {currentUser: {uid, getIdToken: async () => `${uid}-t`}};
+        w.Network.flushSavesForSlot = async () => {};
+        w.Network.db = db;
+        return loaded;
+    };
+
+    const host = makeClient('bob', 'bobS', hostSave);
+    const guest = makeClient('alice', 'aliceS', guestSave);
+    assert.equal(typeof guest.window.Network.sendHeartbeat()?.then, 'function');
+    guest.window.Network.sendHeartbeat = () => undefined;
+
+    try {
+        await host.window.CoopSession.startAsHost('alice', 'Alice');
+        const hud = host.window.document.getElementById('coop-hud');
+        const mainContent = host.window.document.getElementById('main-content');
+        const mainPanel = host.window.document.getElementById('main-panel');
+        assert.ok(hud, '#coop-hud muss gerendert sein');
+        assert.equal(hud.parentElement, mainContent, '#coop-hud muss innerhalb von #main-content liegen');
+        assert.equal(hud.nextElementSibling, mainPanel, '#coop-hud muss vor #main-panel sitzen');
+        assert.equal(hud.classList.contains('coop-hud-inline'), true);
+
+        const found = await guest.window.CoopSession.findMyTeam();
+        await guest.window.CoopSession.joinAsGuest(found);
+        await waitFor(() =>
+            host.window.CoopSession.getState().phase === 'active' &&
+            guest.window.CoopSession.getState().phase === 'active',
+            'Trupp-Beitritt muss auch bei synchronem sendHeartbeat funktionieren'
+        );
+    } finally {
+        await host.window.CoopSession?.leave?.().catch(() => {});
+        await guest.window.CoopSession?.leave?.().catch(() => {});
+        host.dom.window.close();
+        guest.dom.window.close();
+    }
+});

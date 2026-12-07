@@ -360,6 +360,9 @@
 .z-\[9000\] {
     z-index: 9000
 }
+.z-\[900\] {
+    z-index: 900
+}
 .z-\[90\] {
     z-index: 90
 }
@@ -527,6 +530,9 @@
 .mt-auto {
     margin-top: auto
 }
+.box-border {
+    box-sizing: border-box
+}
 .block {
     display: block
 }
@@ -644,6 +650,9 @@
 }
 .max-h-\[260px\] {
     max-height: 260px
+}
+.max-h-\[38dvh\] {
+    max-height: 38dvh
 }
 .max-h-\[50vh\] {
     max-height: 50vh
@@ -2937,6 +2946,11 @@
 .shadow-\[0_0_8px_rgba\(250\2c 204\2c 21\2c 0\.7\)\] {
     --tw-shadow: 0 0 8px rgba(250,204,21,0.7);
     --tw-shadow-colored: 0 0 8px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.shadow-\[0_4px_14px_rgba\(0\2c 0\2c 0\2c 0\.85\)\] {
+    --tw-shadow: 0 4px 14px rgba(0,0,0,0.85);
+    --tw-shadow-colored: 0 4px 14px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
 .shadow-\[0_5px_15px_\#000\] {
