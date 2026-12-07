@@ -9,12 +9,15 @@ import {
   DIFFICULTIES, START_POP_CAP, canAfford, costText, formatClock,
 } from './config.js';
 import {
-  makeCanvas, createGroundTiles, drawDirtTile, drawWaterTile, drawResource,
-  drawUnit, drawBuilding, drawBlueprint, ellipse,
+  makeCanvas, createGroundTiles, createMacroCanvas, drawDirtTile, drawWaterTile, drawRockTile,
+  drawResource, drawScenery, drawUnit, drawBuilding, drawBlueprint, ellipse,
+  softShadow, mulberry,
 } from './sprites.js';
 import { sfx } from './sfx.js';
 
 const TILE = 64;
+// Farbe, mit der Gebäude/Einheiten in den UI-Icons eingefärbt werden.
+const ICON_TEAM = { main: '#5aa9e6', dark: '#2b6ea8', light: '#bfe2ff' };
 const SAVE_KEY = 'stein-stahl.save.v1';
 const SETTINGS_KEY = 'stein-stahl.settings.v1';
 
@@ -128,13 +131,28 @@ function resize() {
   canvas.width = Math.floor(canvas.clientWidth * dpr);
   canvas.height = Math.floor(canvas.clientHeight * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
   clampCamera();
   if (ui.game) buildTerrainCache();
 }
 window.addEventListener('resize', resize);
 
 // Statisches Gelände in ein Offscreen-Canvas backen, damit jeder Frame schnell bleibt.
+// Pro Kachel wird zusätzlich ein kleiner "Streubeutel" (Gras, Büsche, Blumen,
+// Kiesel, Baumstümpfe) deterministisch ausgewürfelt, damit die Karte lebendig
+// wirkt, ohne dass zur Laufzeit tausende Objekte sortiert werden müssen.
 const CHUNK = 16; // Kacheln pro Cache-Kachel (16×16 = 1024 px)
+
+const SCATTER = {
+  grass: [
+    { kind: 'tuft', p: 0.3 }, { kind: 'flowers', p: 0.1 },
+    { kind: 'bush', p: 0.05 }, { kind: 'pebbles', p: 0.04 },
+  ],
+  dirt: [
+    { kind: 'pebbles', p: 0.24 }, { kind: 'tuft', p: 0.08 }, { kind: 'log', p: 0.02 },
+  ],
+};
 
 function buildTerrainCache() {
   const g = ui.game;
@@ -142,6 +160,7 @@ function buildTerrainCache() {
   const ts = TILE;
   const size = g.size;
   ui.chunks = [];
+  if (!ui.macro) ui.macro = createMacroCanvas(size, 6);
   const count = Math.ceil(size / CHUNK);
   for (let cy = 0; cy < count; cy++) {
     for (let cx = 0; cx < count; cx++) {
@@ -150,94 +169,235 @@ function buildTerrainCache() {
       if (w <= 0 || h <= 0) continue;
       const canvas = makeCanvas(w * ts, h * ts);
       paintTerrainChunk(canvas.getContext('2d'), cx * CHUNK, cy * CHUNK, w, h, ts, g);
+      // Großflächige Farbvariation aus der Makro-Textur übernehmen, damit im
+      // Verbund keine Kachelkanten sichtbar werden.
+      if (ui.macro) {
+        const mc = canvas.getContext('2d');
+        mc.save();
+        mc.globalAlpha = 0.5;
+        mc.globalCompositeOperation = 'overlay';
+        mc.drawImage(ui.macro, (cx * CHUNK * ts) / (size * ts) * ui.macro.width,
+          (cy * CHUNK * ts) / (size * ts) * ui.macro.height,
+          (w * ts) / (size * ts) * ui.macro.width, (h * ts) / (size * ts) * ui.macro.height,
+          0, 0, w * ts, h * ts);
+        mc.restore();
+      }
       ui.chunks.push({ cx: cx * CHUNK, cy: cy * CHUNK, w, h, canvas });
     }
   }
+  buildMinimapBase();
 }
 
 function paintTerrainChunk(ctx, ox, oy, w, h, ts, g) {
   const rnd = seeded(42 + ox * 7 + oy * 13);
   ctx.setTransform(1, 0, 0, 1, -ox * ts, -oy * ts);
-  // Basiskacheln
+
+  // 1) Grundfläche
   for (let y = oy; y < oy + h; y++) {
     for (let x = ox; x < ox + w; x++) {
       const tile = g.map.tileAt(x, y);
-      if (tile === 1) {
-        drawDirtTile(ctx, ts, x * 131 + y * 17);
-      } else if (tile === 2) {
-        drawWaterTile(ctx, ts, x * 17 + y * 31);
+      if (tile === 1 || tile === 2 || tile === 3) {
+        // Diese Zeichner malen in (0,0)..(ts,ts) – also erst dorthin schieben.
+        ctx.save();
+        ctx.translate(x * ts, y * ts);
+        if (tile === 1) drawDirtTile(ctx, ts, x * 131 + y * 17);
+        else if (tile === 2) drawWaterTile(ctx, ts, x * 17 + y * 31);
+        else drawRockTile(ctx, ts, x * 53 + y * 29);
+        ctx.restore();
       } else {
         const v = Math.abs((x * 37 + y * 91) % 4);
         ctx.drawImage(ui.groundTiles[v], x * ts, y * ts);
       }
     }
   }
-  // Weiche Übergänge: Erde über Gras leicht ausfransen
+
+  // 2) Weiche Übergänge an Erdrändern und Felsflächen
   for (let y = oy; y < oy + h; y++) {
     for (let x = ox; x < ox + w; x++) {
-      if (g.map.tileAt(x, y) !== 1) continue;
-      checkNeighbors(ctx, g, x, y, ts);
+      const t = g.map.tileAt(x, y);
+      if (t === 1) bleedEdge(ctx, g, x, y, ts, '#8d7048', 0.75);
+      else if (t === 0) bleedEdge(ctx, g, x, y, ts, '#6f8c46', 0.55);
     }
   }
-  // Wasserufer
+
+  // 2b) Felsränder weich in die Wiese überführen
   for (let y = oy; y < oy + h; y++) {
     for (let x = ox; x < ox + w; x++) {
-      if (g.map.tileAt(x, y) !== 2) continue;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        if (g.map.tileAt(x + dx, y + dy) === 2) continue;
-        ctx.strokeStyle = 'rgba(190,225,235,.28)';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        const x0 = x * ts, y0 = y * ts;
-        if (dx === 1) { ctx.moveTo(x0 + ts, y0 + 4); ctx.lineTo(x0 + ts, y0 + ts - 4); }
-        else if (dx === -1) { ctx.moveTo(x0, y0 + 4); ctx.lineTo(x0, y0 + ts - 4); }
-        else if (dy === 1) { ctx.moveTo(x0 + 4, y0 + ts); ctx.lineTo(x0 + ts - 4, y0 + ts); }
-        else { ctx.moveTo(x0 + 4, y0); ctx.lineTo(x0 + ts - 4, y0); }
-        ctx.stroke();
+      const t = g.map.tileAt(x, y);
+      const r = mulberry(((x * 2654435761) ^ (y * 40503)) >>> 0);
+      if (t === 3) {
+        // Fels läuft mit unregelmäßigen Brocken ins Gras aus
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          if (g.map.tileAt(x + dx, y + dy) === 3 || g.map.tileAt(x + dx, y + dy) === 2) continue;
+          ctx.save();
+          for (let i = 0; i < 5; i++) {
+            const along = r() * ts;
+            const depth = ts * (0.05 + r() * 0.22);
+            let px, py;
+            if (dx === 1) { px = (x + 1) * ts - depth * 0.5; py = y * ts + along; }
+            else if (dx === -1) { px = x * ts + depth * 0.5; py = y * ts + along; }
+            else if (dy === 1) { px = x * ts + along; py = (y + 1) * ts - depth * 0.5; }
+            else { px = x * ts + along; py = y * ts + depth * 0.5; }
+            ctx.fillStyle = 'rgba(150, 144, 132, .75)';
+            ctx.beginPath();
+            ctx.ellipse(px, py, depth * 0.7, depth * 0.5, r() * 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(196, 190, 176, .35)';
+            ctx.beginPath();
+            ctx.ellipse(px - depth * 0.2, py - depth * 0.2, depth * 0.32, depth * 0.24, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      } else if (t === 0) {
+        // Gras wächst über den Felsrand
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          if (g.map.tileAt(x + dx, y + dy) !== 3) continue;
+          ctx.save();
+          const grd = dy === 1
+            ? ctx.createLinearGradient(0, (y + 1) * ts - ts * 0.24, 0, (y + 1) * ts)
+            : dy === -1
+              ? ctx.createLinearGradient(0, y * ts, 0, y * ts + ts * 0.24)
+              : dx === 1
+                ? ctx.createLinearGradient((x + 1) * ts - ts * 0.24, 0, (x + 1) * ts, 0)
+                : ctx.createLinearGradient(x * ts, 0, x * ts + ts * 0.24, 0);
+          grd.addColorStop(0, 'rgba(109, 138, 70, .55)');
+          grd.addColorStop(1, 'rgba(109, 138, 70, 0)');
+          ctx.fillStyle = grd;
+          if (dy === 1) ctx.fillRect(x * ts, (y + 1) * ts - ts * 0.24, ts, ts * 0.24);
+          else if (dy === -1) ctx.fillRect(x * ts, y * ts, ts, ts * 0.24);
+          else if (dx === 1) ctx.fillRect((x + 1) * ts - ts * 0.24, y * ts, ts * 0.24, ts);
+          else ctx.fillRect(x * ts, y * ts, ts * 0.24, ts);
+          ctx.restore();
+        }
       }
     }
   }
-  // Felsvorkommen als zähe Brocken
+
+  // 3) Wasserufer: Gischt und dunkler Saum
+  for (let y = oy; y < oy + h; y++) {
+    for (let x = ox; x < ox + w; x++) {
+      if (g.map.tileAt(x, y) !== 2) continue;
+      shoreEdges(ctx, g, x, y, ts);
+    }
+  }
+
+  // 4) Felskanten: dunkler Fuß und heller Grat
   for (let y = oy; y < oy + h; y++) {
     for (let x = ox; x < ox + w; x++) {
       if (g.map.tileAt(x, y) !== 3) continue;
-      const x0 = x * ts, y0 = y * ts;
-      ctx.fillStyle = '#6e6a63';
-      ctx.beginPath();
-      ctx.moveTo(x0 + ts * 0.1, y0 + ts * 0.9);
-      ctx.lineTo(x0 + ts * 0.2, y0 + ts * (0.25 + rnd() * 0.2));
-      ctx.lineTo(x0 + ts * (0.55 + rnd() * 0.2), y0 + ts * 0.12);
-      ctx.lineTo(x0 + ts * 0.9, y0 + ts * 0.6);
-      ctx.lineTo(x0 + ts * 0.8, y0 + ts * 0.95);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#918c84';
-      ctx.beginPath();
-      ctx.moveTo(x0 + ts * 0.22, y0 + ts * 0.3);
-      ctx.lineTo(x0 + ts * 0.58, y0 + ts * 0.16);
-      ctx.lineTo(x0 + ts * 0.6, y0 + ts * 0.5);
-      ctx.closePath();
-      ctx.fill();
+      rockEdges(ctx, g, x, y, ts, rnd);
+    }
+  }
+
+  // 5) Streudetails (Gras, Blumen, Büsche, Kiesel, Baumstämme)
+  for (let y = oy; y < oy + h; y++) {
+    for (let x = ox; x < ox + w; x++) {
+      const tile = g.map.tileAt(x, y);
+      if (tile === 2 || tile === 3) continue;
+      const table = tile === 1 ? SCATTER.dirt : SCATTER.grass;
+      const r = mulberry(((x * 73856093) ^ (y * 19349663) ^ 0x9e3779b9) >>> 0);
+      // Kein Detail direkt auf Gebäuden – die Baufläche bleibt glatt.
+      const onBuilding = g.buildings.some(b => x >= b.tx && x < b.tx + b.w && y >= b.ty && y < b.ty + b.h);
+      if (onBuilding) continue;
+      const roll = r();
+      let acc = 0;
+      for (const entry of table) {
+        acc += entry.p;
+        if (roll < acc) {
+          const v = Math.floor(r() * 97);
+          ctx.save();
+          ctx.translate(x * ts, y * ts);
+          const s = 0.75 + r() * 0.5;
+          ctx.translate(ts * 0.5, ts * 0.72);
+          ctx.scale(s, s);
+          ctx.translate(-ts * 0.5, -ts * 0.72);
+          drawScenery(ctx, entry.kind, v, ts, 0.95);
+          ctx.restore();
+          break;
+        }
+      }
     }
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-function checkNeighbors(c, g, x, y, ts) {
+// Farbe eines Terrains in die Nachbarkachel auslaufen lassen.
+function bleedEdge(c, g, x, y, ts, color, alpha) {
   const rnd = seeded(x * 7919 + y * 104729);
+  const self = g.map.tileAt(x, y);
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    if (g.map.tileAt(x + dx, y + dy) === 1) continue;
+    const n = g.map.tileAt(x + dx, y + dy);
+    if (n === self) continue;
+    // Erde fräst in Gras, Gras kann nur in Erde laufen.
+    if (self === 0 && n !== 1) continue;
     c.save();
-    c.globalAlpha = 0.5;
-    c.fillStyle = '#8d7346';
-    for (let i = 0; i < 3; i++) {
-      const px = (x + (dx > 0 ? 1 : 0) + (dx === 0 ? rnd() : 0)) * ts + (dy ? rnd() * ts : 0);
-      const py = (y + (dy > 0 ? 1 : 0) + (dy === 0 ? rnd() : 0)) * ts + (dx ? rnd() * ts : 0);
+    c.globalAlpha = alpha;
+    c.fillStyle = color;
+    for (let i = 0; i < 4; i++) {
+      const along = rnd() * ts;
+      const depth = ts * (0.06 + rnd() * 0.16);
+      let px, py;
+      if (dx === 1) { px = (x + 1) * ts - depth * 0.3; py = y * ts + along; }
+      else if (dx === -1) { px = x * ts + depth * 0.3; py = y * ts + along; }
+      else if (dy === 1) { px = x * ts + along; py = (y + 1) * ts - depth * 0.3; }
+      else { px = x * ts + along; py = y * ts + depth * 0.3; }
       c.beginPath();
-      c.arc(px + (dx < 0 ? 0 : dx > 0 ? 0 : 0), py, ts * (0.08 + rnd() * 0.14), 0, Math.PI * 2);
+      c.ellipse(px, py, depth, depth * (0.6 + rnd() * 0.5), rnd() * 3, 0, Math.PI * 2);
       c.fill();
     }
     c.restore();
+  }
+}
+
+function shoreEdges(c, g, x, y, ts, rnd) {
+  const x0 = x * ts, y0 = y * ts;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (g.map.tileAt(x + dx, y + dy) === 2) continue;
+    c.save();
+    // dunkler Saum im Wasser
+    const grad = dx === 1
+      ? c.createLinearGradient(x0 + ts, y0, x0 + ts * 0.72, y0)
+      : dx === -1
+        ? c.createLinearGradient(x0, y0, x0 + ts * 0.28, y0)
+        : dy === 1
+          ? c.createLinearGradient(x0, y0 + ts, x0, y0 + ts * 0.72)
+          : c.createLinearGradient(x0, y0, x0, y0 + ts * 0.28);
+    grad.addColorStop(0, 'rgba(18, 46, 60, .5)');
+    grad.addColorStop(1, 'rgba(18, 46, 60, 0)');
+    c.fillStyle = grad;
+    if (dx === 1) c.fillRect(x0 + ts * 0.66, y0, ts * 0.34, ts);
+    else if (dx === -1) c.fillRect(x0, y0, ts * 0.34, ts);
+    else if (dy === 1) c.fillRect(x0, y0 + ts * 0.66, ts, ts * 0.34);
+    else c.fillRect(x0, y0, ts, ts * 0.34);
+    // Gischt
+    c.strokeStyle = 'rgba(214, 240, 246, .38)';
+    c.lineWidth = Math.max(1.4, ts * 0.03);
+    c.lineCap = 'round';
+    c.beginPath();
+    const wob = () => (rnd ? (rnd() - 0.5) * 10 : 0);
+    if (dx === 1) { c.moveTo(x0 + ts - 3, y0 + 6 + wob()); c.lineTo(x0 + ts - 3, y0 + ts - 6 + wob()); }
+    else if (dx === -1) { c.moveTo(x0 + 3, y0 + 6 + wob()); c.lineTo(x0 + 3, y0 + ts - 6 + wob()); }
+    else if (dy === 1) { c.moveTo(x0 + 6 + wob(), y0 + ts - 3); c.lineTo(x0 + ts - 6 + wob(), y0 + ts - 3); }
+    else { c.moveTo(x0 + 6 + wob(), y0 + 3); c.lineTo(x0 + ts - 6 + wob(), y0 + 3); }
+    c.stroke();
+    c.restore();
+  }
+}
+
+function rockEdges(c, g, x, y, ts, rnd) {
+  const x0 = x * ts, y0 = y * ts;
+  // Fußschatten an der Süd- und Ostkante
+  for (const [dx, dy] of [[0, 1], [1, 0]]) {
+    if (g.map.tileAt(x + dx, y + dy) === 3) continue;
+    const grad = dy === 1
+      ? c.createLinearGradient(x0, y0 + ts * 0.72, x0, y0 + ts)
+      : c.createLinearGradient(x0 + ts * 0.72, y0, x0 + ts, y0);
+    grad.addColorStop(0, 'rgba(24, 26, 20, 0)');
+    grad.addColorStop(1, 'rgba(24, 26, 20, .34)');
+    c.fillStyle = grad;
+    if (dy === 1) c.fillRect(x0, y0 + ts * 0.7, ts, ts * 0.3);
+    else c.fillRect(x0 + ts * 0.7, y0, ts * 0.3, ts);
   }
 }
 
@@ -276,23 +436,11 @@ function render(now) {
   for (const chunk of ui.chunks || []) {
     const cx0 = chunk.cx, cy0 = chunk.cy;
     if (cx0 > viewX1 || cy0 > viewY1 || cx0 + chunk.w < viewX0 || cy0 + chunk.h < viewY0) continue;
-    ctx.drawImage(chunk.canvas, cx0 * ts, cy0 * ts);
-  }
-
-  // Gitterlinien dezent
-  if (z >= 0.85) {
-    ctx.strokeStyle = 'rgba(0,0,0,.055)';
-    ctx.lineWidth = 1 / z;
-    ctx.beginPath();
-    for (let x = Math.floor(viewX0); x <= viewX1; x++) {
-      ctx.moveTo(x * TILE, viewY0 * TILE);
-      ctx.lineTo(x * TILE, viewY1 * TILE);
-    }
-    for (let y = Math.floor(viewY0); y <= viewY1; y++) {
-      ctx.moveTo(viewX0 * TILE, y * TILE);
-      ctx.lineTo(viewX1 * TILE, y * TILE);
-    }
-    ctx.stroke();
+    // 1 Einheit Überlappung: verhindert schwarze Haarlinien zwischen den
+    // vorgerenderten Geländekacheln bei nicht-ganzzahligem Zoom.
+    const bleed = 0.75;
+    ctx.drawImage(chunk.canvas, cx0 * ts - bleed, cy0 * ts - bleed,
+      chunk.w * ts + bleed * 2, chunk.h * ts + bleed * 2);
   }
 
   // Rohstoffvorkommen (nur sichtbare zeichnen)
@@ -305,8 +453,9 @@ function render(now) {
     ctx.translate(sx, sy - ts * 0.32);
     ctx.scale(1, 1);
     // Baum-/Buschgröße skaliert mit dem Vorrat
-    const ratio = Math.max(0.55, node.amount / node.max);
-    if (node.kind === 'tree') ctx.scale(ratio * 0.95, ratio * 0.95);
+    const ratio = Math.max(0.6, node.amount / node.max);
+    const grow = node.kind === 'tree' ? 1.24 : 1.1;
+    ctx.scale(ratio * grow, ratio * grow);
     ctx.translate(-half, -half);
     drawResourceNode(ctx, node, ts);
     ctx.restore();
@@ -326,8 +475,13 @@ function render(now) {
 
   for (const item of drawables) {
     if (item.kind === 'building') drawBuildingIcon(item.obj);
-    else drawUnitIcon(item.obj);
+    else drawUnitIcon(item.obj, item.y);
   }
+  drawOrders(g, ts);
+
+  // Wolkenschatten: langsam ziehende, sehr weiche Flecken. Sie geben der
+  // Karte Tiefe und Bewegung, ohne die Lesbarkeit zu stören.
+  drawCloudShadows(now, viewX0, viewY0, viewX1, viewY1, ts);
 
   // Projektile
   for (const p of g.projectiles) {
@@ -498,18 +652,42 @@ function render(now) {
   drawMinimap();
 }
 
+function drawCloudShadows(now, x0, y0, x1, y1, ts) {
+  const t = now / 1000;
+  const blobs = [
+    { x: 0.18, y: 0.22, r: 9, speed: 0.04, seed: 1 },
+    { x: 0.62, y: 0.48, r: 12, speed: 0.03, seed: 2 },
+    { x: 0.35, y: 0.78, r: 8, speed: 0.05, seed: 3 },
+  ];
+  ctx.save();
+  for (const b of blobs) {
+    const size = ts * b.r;
+    const span = (x1 - x0) + size * 2;
+    const cx = x0 + ((b.x * span + t * b.speed * ts * 10) % span) - size;
+    const cy = y0 + b.y * ((y1 - y0) + size * 2) - size;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, size);
+    g.addColorStop(0, 'rgba(12, 22, 12, .085)');
+    g.addColorStop(0.6, 'rgba(12, 22, 12, .05)');
+    g.addColorStop(1, 'rgba(12, 22, 12, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, size, size * 0.62, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawResourceNode(c, node, ts) {
   // Aufruf mit bereits gesetzter Skalierung/Position; drawResource erwartet 0..ts
   drawResource(c, node.kind, node.variant, ts);
 }
 
-// Wie viel des Baufelds die Grafik einnimmt (Rest ist Wiese für Schatten und Überstand).
-const BUILDING_SCALE = 0.74;
-
-// Nennbreite der Gebäudegrafik (in Sprite-Einheiten), damit sie das Baufeld füllt.
+// Größe der Gebäudegrafik relativ zum Baufeld.
+const BUILDING_SCALE = 0.96;
+// Nennbreite der Gebäudegrafik in Sprite-Einheiten (Basis 64 = 1 Kachel).
 const ART_WIDTH = {
-  townCenter: 58, house: 38, farm: 44, lumberCamp: 42, miningCamp: 42,
-  barracks: 50, stable: 48, blacksmith: 36, tower: 22, siegeWorkshop: 44, wonder: 54,
+  townCenter: 108, house: 74, farm: 88, lumberCamp: 64, miningCamp: 64,
+  barracks: 92, stable: 92, blacksmith: 68, tower: 40, siegeWorkshop: 92, wonder: 148,
 };
 
 function drawBuildingIcon(b) {
@@ -517,148 +695,686 @@ function drawBuildingIcon(b) {
   const def = BUILDINGS[b.type];
   const color = ui.game.players[b.player].color;
   const time = performance.now() / 1000;
+  const k = ts / 64;
+  const scale = ((def.w * ts) * BUILDING_SCALE) / (ART_WIDTH[b.type] || 64);
   ctx.save();
-  ctx.translate(b.tx * ts, (b.ty + b.h) * ts);
-  const scale = Math.min(2.9, ((def.w * ts) * BUILDING_SCALE) / (ART_WIDTH[b.type] || 50)) * (ts / 64);
+  // Bezugspunkt: linke Ecke der Südwand des Baufelds (Basislinie).
+  ctx.translate(b.tx * ts, (b.ty + b.h) * ts - ts * 0.06);
   ctx.scale(scale, scale);
-  // Bodenschatten
-  ctx.save();
-  ctx.fillStyle = 'rgba(14,20,10,.26)';
-  ctx.beginPath();
-  ctx.ellipse((def.w * ts) / 2, -ts * 0.12, (def.w * ts) * 0.42, (def.h * ts) * 0.22, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  if (!b.built) ctx.globalAlpha = 0.72;
-  ctx.translate((def.w * 64) / (2 * (scale / (ts / 64))), 0);
+  if (!b.built) ctx.globalAlpha = 0.62;
+  // Bodenschatten, der die Gebäudekubatur nachzeichnet
+  softShadow(ctx, (ART_WIDTH[b.type] || 64) * 0.5, -6, (ART_WIDTH[b.type] || 64) * 0.62, 16, 0.36);
+  ctx.translate((ART_WIDTH[b.type] || 64) * 0.5, 0);
   drawBuilding(ctx, b.type, color, time);
   ctx.restore();
 
   // Gerüst bei Bau
   if (!b.built) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(200,180,140,.65)';
-    ctx.lineWidth = 2;
     const x0 = b.tx * ts, y0 = b.ty * ts, w = b.w * ts, h = b.h * ts;
+    ctx.strokeStyle = 'rgba(210, 186, 138, .7)';
+    ctx.lineWidth = 2.4 * k;
+    ctx.lineCap = 'round';
     ctx.beginPath();
     for (let i = 0; i <= 2; i++) {
-      ctx.moveTo(x0 + (w * i) / 2, y0 + h * 0.5);
-      ctx.lineTo(x0 + (w * i) / 2, y0 + h);
+      ctx.moveTo(x0 + (w * i) / 2, y0 + h * 0.15);
+      ctx.lineTo(x0 + (w * i) / 2, y0 + h * 0.92);
     }
+    ctx.moveTo(x0 + 6, y0 + h * 0.4);
+    ctx.lineTo(x0 + w - 6, y0 + h * 0.4);
+    ctx.moveTo(x0 + 6, y0 + h * 0.72);
+    ctx.lineTo(x0 + w - 6, y0 + h * 0.72);
     ctx.stroke();
     // Fortschrittsbalken
-    const px = x0 + w / 2, py = y0 - 10;
-    ctx.fillStyle = 'rgba(0,0,0,.6)';
-    ctx.fillRect(px - w * 0.4, py, w * 0.8, 6);
+    const px = x0 + w / 2, py = y0 - 12 * k;
+    ctx.fillStyle = 'rgba(8, 12, 8, .62)';
+    roundRectPx(ctx, px - w * 0.4, py, w * 0.8, 7 * k, 3.5 * k);
+    ctx.fill();
     ctx.fillStyle = '#f0c14a';
-    ctx.fillRect(px - w * 0.4, py, w * 0.8 * b.progress, 6);
+    roundRectPx(ctx, px - w * 0.4, py, Math.max(2, w * 0.8 * b.progress), 7 * k, 3.5 * k);
+    ctx.fill();
     ctx.restore();
   } else {
+    ctx.save();
+    const x0 = b.tx * ts, y0 = b.ty * ts, w = b.w * ts;
     // Lebensbalken bei Schaden
     if (b.hp < b.maxHp * 0.99) {
-      const x0 = b.tx * ts, y0 = b.ty * ts, w = b.w * ts;
       const ratio = b.hp / b.maxHp;
-      ctx.fillStyle = 'rgba(0,0,0,.55)';
-      ctx.fillRect(x0 + w * 0.1, y0 - 8, w * 0.8, 5);
+      ctx.fillStyle = 'rgba(8, 12, 8, .62)';
+      roundRectPx(ctx, x0 + w * 0.14, y0 - 9 * k, w * 0.72, 5 * k, 2.5 * k);
+      ctx.fill();
       ctx.fillStyle = ratio > 0.5 ? '#8ce06a' : ratio > 0.25 ? '#f0c14a' : '#e6604f';
-      ctx.fillRect(x0 + w * 0.1, y0 - 8, w * 0.8 * ratio, 5);
+      roundRectPx(ctx, x0 + w * 0.14, y0 - 9 * k, Math.max(2, w * 0.72 * ratio), 5 * k, 2.5 * k);
+      ctx.fill();
     }
     // Trainingswarteschlange
     if (b.queue.length) {
-      const x0 = b.tx * ts, y0 = b.ty * ts, w = b.w * ts;
       const ratio = b.queue[0].progress / b.queue[0].time;
-      ctx.fillStyle = 'rgba(0,0,0,.55)';
-      ctx.fillRect(x0 + w * 0.1, y0 - 15, w * 0.8, 4);
+      ctx.fillStyle = 'rgba(8, 12, 8, .62)';
+      roundRectPx(ctx, x0 + w * 0.14, y0 - 17 * k, w * 0.72, 4 * k, 2 * k);
+      ctx.fill();
       ctx.fillStyle = '#7fd1f0';
-      ctx.fillRect(x0 + w * 0.1, y0 - 15, w * 0.8 * ratio, 4);
+      roundRectPx(ctx, x0 + w * 0.14, y0 - 17 * k, Math.max(2, w * 0.72 * ratio), 4 * k, 2 * k);
+      ctx.fill();
     }
     if (b.research) {
-      const x0 = b.tx * ts, y0 = b.ty * ts, w = b.w * ts;
       const ratio = b.research.progress / b.research.time;
-      ctx.fillStyle = 'rgba(0,0,0,.55)';
-      ctx.fillRect(x0 + w * 0.1, y0 - 22, w * 0.8, 4);
+      ctx.fillStyle = 'rgba(8, 12, 8, .62)';
+      roundRectPx(ctx, x0 + w * 0.14, y0 - 24 * k, w * 0.72, 4 * k, 2 * k);
+      ctx.fill();
       ctx.fillStyle = '#c79ef0';
-      ctx.fillRect(x0 + w * 0.1, y0 - 22, w * 0.8 * ratio, 4);
+      roundRectPx(ctx, x0 + w * 0.14, y0 - 24 * k, Math.max(2, w * 0.72 * ratio), 4 * k, 2 * k);
+      ctx.fill();
     }
+    ctx.restore();
   }
 }
 
-function drawUnitIcon(u) {
+function roundRectPx(c, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + rr, y);
+  c.arcTo(x + w, y, x + w, y + h, rr);
+  c.arcTo(x + w, y + h, x, y + h, rr);
+  c.arcTo(x, y + h, x, y, rr);
+  c.arcTo(x, y, x + w, y, rr);
+  c.closePath();
+}
+
+function drawUnitIcon(u, depth) {
   const def = UNITS[u.type];
   const color = ui.game.players[u.player].color;
   const time = performance.now() / 1000 + u.anim;
+  const k = TILE / 64;
+  const scale = k * 1.72;
   ctx.save();
   ctx.translate(u.x * TILE, u.y * TILE);
-  const scale = (TILE / 64) * 1.55;
   ctx.scale(scale, scale);
   const unitDef = { ...def, color: u.type === 'villager' ? '#8a6f4e' : color.main };
   drawUnit(ctx, u, unitDef, time);
   ctx.restore();
-  // HP bei Schaden
+  const bobBase = (u.type === 'ram' ? 40 : u.type === 'horseman' ? 58 : 44) * k;
   if (u.hp < u.maxHp) {
     const ratio = u.hp / u.maxHp;
-    ctx.fillStyle = 'rgba(0,0,0,.5)';
-    ctx.fillRect(u.x * TILE - 15, u.y * TILE - 62, 30, 4);
+    ctx.fillStyle = 'rgba(8, 12, 8, .6)';
+    roundRectPx(ctx, u.x * TILE - 16 * k, u.y * TILE - bobBase, 32 * k, 5 * k, 2.5 * k);
+    ctx.fill();
     ctx.fillStyle = ratio > 0.5 ? '#8ce06a' : ratio > 0.25 ? '#f0c14a' : '#e6604f';
-    ctx.fillRect(u.x * TILE - 15, u.y * TILE - 62, 30 * ratio, 4);
+    roundRectPx(ctx, u.x * TILE - 16 * k, u.y * TILE - bobBase, Math.max(2, 32 * k * ratio), 5 * k, 2.5 * k);
+    ctx.fill();
   }
-  // Arbeitssymbol
+  // Arbeits-/Kampfsymbol
   if (u.order && u.order.type === 'build') {
-    ctx.fillStyle = 'rgba(255,235,170,.9)';
-    ctx.font = '14px sans-serif';
-    ctx.fillText('⚒', u.x * TILE - 6, u.y * TILE - 48);
+    ctx.font = `${14 * k}px sans-serif`;
+    ctx.fillStyle = 'rgba(255, 235, 170, .95)';
+    ctx.fillText('⚒', u.x * TILE - 6 * k, u.y * TILE - 50 * k);
+  } else if (u.state === 'attacking') {
+    ctx.font = `${13 * k}px sans-serif`;
+    ctx.fillStyle = 'rgba(255, 186, 150, .95)';
+    ctx.fillText('⚔', u.x * TILE - 5 * k, u.y * TILE - 50 * k);
   }
 }
 
+// Wegweiser: dünne Linien zu Zielen der ausgewählten Einheiten.
+function drawOrders(g, ts) {
+  if (ui.selection.length > 4) return;
+  const z = ui.camera.zoom;
+  ctx.save();
+  ctx.lineWidth = 1.6 / Math.max(0.6, z);
+  ctx.setLineDash([6 / Math.max(0.6, z), 7 / Math.max(0.6, z)]);
+  for (const u of ui.selection) {
+    if (!g.units.includes(u) || !u.order) continue;
+    const o = u.order;
+    let tx = null, ty = null;
+    if (o.type === 'gather' || o.type === 'move' || o.type === 'attackMove') { tx = o.x; ty = o.y; }
+    if (tx == null) continue;
+    ctx.strokeStyle = u.player === 0 ? 'rgba(198, 255, 158, .55)' : 'rgba(255, 180, 160, .55)';
+    ctx.beginPath();
+    ctx.moveTo(u.x * ts, u.y * ts - 4);
+    ctx.lineTo(tx * ts, ty * ts);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(220, 255, 200, .8)';
+    ctx.beginPath();
+    ctx.ellipse(tx * ts, ty * ts, 7, 3.6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([6 / Math.max(0.6, z), 7 / Math.max(0.6, z)]);
+  }
+  ctx.restore();
+}
+
+// ------------------------------------------------------------------ Startszene
+// Unter dem Startmenü liegt eine gezeichnete Kulisse: Siedlung am Fluss,
+// Hügel, Wald, Sonnenaufgang. Sie wird einmalig gerendert und leicht
+// parallax verschoben, wenn die Maus wandert.
+function renderMenuScene() {
+  const canvas = document.getElementById('menu-scene');
+  if (!canvas) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(320, canvas.clientWidth || window.innerWidth || 1024);
+  const h = Math.max(240, canvas.clientHeight || window.innerHeight || 720);
+  canvas.width = Math.floor(w * dpr);
+  canvas.height = Math.floor(h * dpr);
+  const c = canvas.getContext('2d');
+  if (!c) return;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const horizon = h * 0.52;
+
+  // Himmel
+  const sky = c.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#1c2a3a');
+  sky.addColorStop(0.42, '#3c4a52');
+  sky.addColorStop(0.72, '#8a7a63');
+  sky.addColorStop(1, '#c9a173');
+  c.fillStyle = sky;
+  c.fillRect(0, 0, w, horizon + 2);
+
+  // Sonne mit Halo
+  const sunX = w * 0.72, sunY = horizon * 0.66, sunR = Math.min(w, h) * 0.06;
+  const halo = c.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 7);
+  halo.addColorStop(0, 'rgba(255, 226, 160, .8)');
+  halo.addColorStop(0.3, 'rgba(255, 196, 120, .22)');
+  halo.addColorStop(1, 'rgba(255, 180, 100, 0)');
+  c.fillStyle = halo;
+  c.fillRect(0, 0, w, horizon);
+  c.fillStyle = 'rgba(255, 246, 214, .92)';
+  c.beginPath();
+  c.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+  c.fill();
+
+  // Wolkenbänder
+  for (let i = 0; i < 7; i++) {
+    const y = horizon * (0.14 + i * 0.1);
+    const x = ((i * 197) % w) - w * 0.1;
+    const cw = w * (0.3 + (i % 3) * 0.18);
+    const g = c.createLinearGradient(0, y, 0, y + h * 0.05);
+    g.addColorStop(0, `rgba(20, 26, 32, ${0.05 + i * 0.012})`);
+    g.addColorStop(0.5, `rgba(232, 208, 178, ${0.06 + (i % 2) * 0.03})`);
+    g.addColorStop(1, 'rgba(232, 208, 178, 0)');
+    c.fillStyle = g;
+    c.beginPath();
+    c.ellipse(x + cw / 2, y, cw, h * (0.02 + (i % 3) * 0.012), 0, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  // Ferne Hügelkette (drei Schichten, nach hinten heller)
+  const hills = [
+    { y: horizon - h * 0.12, amp: h * 0.05, color: '#4a5546', step: 0.9 },
+    { y: horizon - h * 0.06, amp: h * 0.06, color: '#3c4a38', step: 1.3 },
+    { y: horizon + h * 0.01, amp: h * 0.05, color: '#2c3a2a', step: 1.8 },
+  ];
+  for (const hill of hills) {
+    c.fillStyle = hill.color;
+    c.beginPath();
+    c.moveTo(-20, h);
+    for (let x = -20; x <= w + 20; x += 12) {
+      const y = hill.y + Math.sin(x / w * Math.PI * 3.2 * hill.step + hill.step * 4) * hill.amp
+        + Math.sin(x / w * Math.PI * 7.1 * hill.step) * hill.amp * 0.28;
+      c.lineTo(x, y);
+    }
+    c.lineTo(w + 20, h);
+    c.closePath();
+    c.fill();
+  }
+
+  // Vordergrund: Wiesenplateau
+  const field = c.createLinearGradient(0, horizon, 0, h);
+  field.addColorStop(0, '#4c6436');
+  field.addColorStop(0.45, '#3d5330');
+  field.addColorStop(1, '#27331f');
+  c.fillStyle = field;
+  c.beginPath();
+  c.moveTo(0, h);
+  c.lineTo(0, horizon + h * 0.06);
+  for (let x = 0; x <= w; x += 16) {
+    const y = horizon + h * 0.06 + Math.sin(x / w * Math.PI * 2.4 + 1.1) * h * 0.02;
+    c.lineTo(x, y);
+  }
+  c.lineTo(w, h);
+  c.closePath();
+  c.fill();
+
+  // Fluss, der sich von rechts nach hinten windet
+  c.save();
+  const river = c.createLinearGradient(w * 0.3, horizon, w, h);
+  river.addColorStop(0, 'rgba(120, 170, 190, .55)');
+  river.addColorStop(0.5, 'rgba(70, 120, 145, .65)');
+  river.addColorStop(1, 'rgba(40, 80, 100, .7)');
+  c.fillStyle = river;
+  c.beginPath();
+  c.moveTo(w, horizon + h * 0.1);
+  c.bezierCurveTo(w * 0.72, horizon + h * 0.05, w * 0.66, h * 0.8, w * 0.34, h);
+  c.lineTo(w * 0.52, h);
+  c.bezierCurveTo(w * 0.8, h * 0.82, w * 0.84, horizon + h * 0.1, w, horizon + h * 0.16);
+  c.closePath();
+  c.fill();
+  // Sonnenglitzern auf dem Wasser
+  for (let i = 0; i < 26; i++) {
+    const t = i / 26;
+    const x = w * (0.94 - t * 0.55) + Math.sin(t * 9) * w * 0.02;
+    const y = horizon + h * (0.13 + t * 0.8);
+    c.fillStyle = `rgba(255, 226, 170, ${0.5 * (1 - t)})`;
+    c.fillRect(x, y, w * 0.04 * (1 - t * 0.6), 1.4);
+  }
+  c.restore();
+
+  // Wald im Mittelgrund: Baumgruppen mit Nebel
+  const rnd = mulberry(9182);
+  const treeCount = Math.round(w / 26);
+  for (let i = 0; i < treeCount; i++) {
+    const x = rnd() * w;
+    const depth = rnd();
+    const y = horizon + h * (0.02 + depth * 0.3);
+    const s = (0.5 + depth * 1.5) * Math.min(w, h) * 0.03;
+    const alpha = 0.35 + depth * 0.55;
+    c.save();
+    c.globalAlpha = alpha;
+    c.translate(x, y);
+    c.fillStyle = '#1d2a1c';
+    c.fillRect(-s * 0.05, 0, s * 0.1, -s * 0.9);
+    for (let k = 0; k < 3; k++) {
+      const ty = -s * (0.7 + k * 0.42);
+      const tw = s * (1.15 - k * 0.24);
+      c.fillStyle = k === 0 ? '#22301f' : k === 1 ? '#27361f' : '#2c3d22';
+      c.beginPath();
+      c.moveTo(0, ty - s * 0.85);
+      c.lineTo(tw * 0.5, ty);
+      c.lineTo(-tw * 0.5, ty);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+  }
+
+  // Siedlung: kleine Häuser mit warmem Licht
+  const houses = [
+    { x: w * 0.16, y: horizon + h * 0.13, s: Math.min(w, h) * 0.075 },
+    { x: w * 0.27, y: horizon + h * 0.17, s: Math.min(w, h) * 0.055 },
+    { x: w * 0.5, y: horizon + h * 0.21, s: Math.min(w, h) * 0.045 },
+  ];
+  for (const house of houses) {
+    c.save();
+    c.translate(house.x, house.y);
+    c.scale(house.s / 40, house.s / 40);
+    // Rauch
+    for (let i = 0; i < 4; i++) {
+      c.fillStyle = `rgba(200, 198, 190, ${0.16 - i * 0.03})`;
+      c.beginPath();
+      c.arc(14 + i * 5, -34 - i * 11, 4 + i * 2.4, 0, Math.PI * 2);
+      c.fill();
+    }
+    // Mauer
+    c.fillStyle = '#8b8070';
+    c.fillRect(-18, -16, 36, 16);
+    c.fillStyle = 'rgba(255, 236, 190, .12)';
+    c.fillRect(-18, -16, 12, 16);
+    // Dach
+    c.fillStyle = '#5d4a34';
+    c.beginPath();
+    c.moveTo(-22, -16);
+    c.lineTo(0, -34);
+    c.lineTo(22, -16);
+    c.closePath();
+    c.fill();
+    // Fenster
+    c.fillStyle = 'rgba(255, 206, 130, .95)';
+    c.fillRect(-9, -11, 6, 6);
+    c.fillRect(4, -11, 6, 6);
+    c.restore();
+  }
+
+  // Dunstschleier über allem
+  const haze = c.createLinearGradient(0, horizon - h * 0.12, 0, h * 0.9);
+  haze.addColorStop(0, 'rgba(240, 220, 190, .18)');
+  haze.addColorStop(0.35, 'rgba(180, 190, 180, .05)');
+  haze.addColorStop(1, 'rgba(10, 14, 10, .32)');
+  c.fillStyle = haze;
+  c.fillRect(0, 0, w, h);
+}
+
+// ------------------------------------------------------------------ Icons
+// Die Oberfläche benutzt keine Emojis mehr: für jedes Gebäude und jede Einheit
+// wird einmalig ein kleines Sprite gerendert und als CSS-Hintergrund gesetzt.
+
+// Canvas -> DataURL, unabhängig davon, ob der Canvas-Stub toDataURL kennt.
+function canvasDataUrl(canvas) {
+  if (typeof canvas.toDataURL === 'function') return canvas.toDataURL('image/png');
+  if (typeof canvas.toBuffer === 'function') return `data:image/png;base64,${canvas.toBuffer('image/png').toString('base64')}`;
+  return null;
+}
+
+function buildIcon(type) {
+  if (typeof document === 'undefined') return makeCanvas(1, 1);
+  const isUnit = !!UNITS[type];
+  const w = isUnit ? 40 : 96;
+  const canvas = makeCanvas(w, w);
+  const c = canvas.getContext('2d');
+  if (isUnit) {
+    const def = { ...UNITS[type], color: type === 'villager' ? '#8a6f4e' : ICON_TEAM.main };
+    c.save();
+    c.translate(w / 2, w * 0.82);
+    c.scale(w / 44, w / 44);
+    drawUnit(c, { type, state: 'idle', facing: 1, anim: 0, carrying: 0 }, def, 0.4);
+    c.restore();
+  } else {
+    const def = BUILDINGS[type];
+    const artW = ART_WIDTH[type] || 64;
+    const scale = Math.min((w * 0.86) / artW, (w * 0.9) / 100);
+    c.save();
+    c.translate(w / 2, w * 0.94);
+    c.scale(scale, scale);
+    drawBuilding(c, type, ICON_TEAM, 0.6);
+    c.restore();
+  }
+  return canvas;
+}
+
+function installIcons() {
+  const root = document.documentElement;
+  const set = (name, canvas) => {
+    try {
+      const url = canvasDataUrl(canvas);
+      if (url) root.style.setProperty(`--icon-${name}`, `url("${url}")`);
+    } catch (err) { console.error('ICONFAIL set', name, err.message); }
+  };
+  for (const type of Object.keys(UNITS)) {
+    try { set(type, buildIcon(type)); } catch (err) { console.error('ICONFAIL unit', type, err.message); }
+  }
+  for (const type of Object.keys(BUILDINGS)) {
+    try { set(type, buildIcon(type)); } catch (err) { console.error('ICONFAIL building', type, err.message); }
+  }
+  // Ressourcen-Icons für die Kopfzeile (Holz, Nahrung, Gold, Stein)
+  for (const key of RESOURCES) set(`res-${key}`, buildResIcon(key));
+  // Aktionssymbole für Knöpfe (Angriff, Stopp, Bauen, Stufenaufstieg …)
+  for (const key of Object.keys(ACTION_GLYPHS)) set(`act-${key}`, buildGlyph(key));
+  // Technologie-Icon: Schriftrolle, gezeichnet statt Emoji
+  const scroll = makeCanvas(40, 40);
+  const sc = scroll.getContext('2d');
+  sc.fillStyle = '#e6d7ae';
+  sc.beginPath();
+  sc.roundRect ? sc.roundRect(9, 7, 22, 26, 3) : sc.rect(9, 7, 22, 26);
+  sc.fill();
+  sc.fillStyle = '#b9a273';
+  sc.fillRect(9, 7, 22, 3);
+  sc.fillRect(9, 30, 22, 3);
+  sc.fillStyle = '#8a7450';
+  for (let i = 0; i < 4; i++) sc.fillRect(13, 14 + i * 4, 14 - (i % 2) * 5, 1.6);
+  set('tech', scroll);
+}
+
+// Kleine, gemalte Symbole statt Emojis (Tinte auf Steinplatte).
+const ACTION_GLYPHS = { attack: 0, stop: 0, build: 0, age: 0, idle: 0, rally: 0, repair: 0, 'sound-on': 0, 'sound-off': 0 };
+
+function buildResIcon(kind) {
+  const w = 32;
+  const canvas = makeCanvas(w, w);
+  const c = canvas.getContext('2d');
+  c.save();
+  c.translate(w / 2, w / 2);
+  c.scale(0.52, 0.52);
+  if (kind === 'wood') {
+    c.save();
+    c.rotate(-0.4);
+    const g = c.createLinearGradient(0, -14, 0, 14);
+    g.addColorStop(0, '#b1854f');
+    g.addColorStop(1, '#6d4a26');
+    c.fillStyle = g;
+    c.beginPath();
+    c.roundRect ? c.roundRect(-26, -13, 52, 26, 12) : c.rect(-26, -13, 52, 26);
+    c.fill();
+    c.fillStyle = '#d8b989';
+    c.beginPath();
+    c.ellipse(26, 0, 5, 13, 0, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = 'rgba(110, 78, 40, .7)';
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.ellipse(26, 0, 2.6, 7, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
+  } else if (kind === 'food') {
+    // Weizenähre
+    c.strokeStyle = '#8a9c3e';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(0, 26);
+    c.lineTo(0, -14);
+    c.stroke();
+    for (let i = 0; i < 5; i++) {
+      const y = -18 + i * 8;
+      for (const dir of [-1, 1]) {
+        c.fillStyle = i % 2 ? '#e0c659' : '#eecd66';
+        c.beginPath();
+        c.ellipse(dir * 7, y, 6, 4, dir * 0.6, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    c.fillStyle = '#f2dd80';
+    c.beginPath();
+    c.ellipse(0, -22, 4, 7, 0, 0, Math.PI * 2);
+    c.fill();
+  } else if (kind === 'gold') {
+    for (const [x, y, r] of [[-8, 6, 9], [8, 8, 8], [0, -6, 10]]) {
+      const g = c.createRadialGradient(x - r * 0.3, y - r * 0.4, 0, x, y, r);
+      g.addColorStop(0, '#fff6c2');
+      g.addColorStop(0.5, '#f2c94c');
+      g.addColorStop(1, '#b8860f');
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else {
+    const g = c.createLinearGradient(-14, -16, 14, 16);
+    g.addColorStop(0, '#c9c4ba');
+    g.addColorStop(0.5, '#9a958c');
+    g.addColorStop(1, '#66625b');
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(-18, 14);
+    c.lineTo(-10, -10);
+    c.lineTo(6, -16);
+    c.lineTo(18, 2);
+    c.lineTo(8, 16);
+    c.closePath();
+    c.fill();
+    c.fillStyle = 'rgba(255, 255, 255, .38)';
+    c.beginPath();
+    c.moveTo(-10, -10);
+    c.lineTo(6, -16);
+    c.lineTo(2, -2);
+    c.closePath();
+    c.fill();
+  }
+  c.restore();
+  return canvas;
+}
+
+// Symbole für Knöpfe: dünne, helle Linien auf dunklem Grund.
+function buildGlyph(kind) {
+  const w = 34;
+  const canvas = makeCanvas(w, w);
+  const c = canvas.getContext('2d');
+  c.translate(w / 2, w / 2);
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.strokeStyle = '#efe7d2';
+  c.fillStyle = '#efe7d2';
+  c.lineWidth = 2.4;
+  if (kind === 'attack') {
+    // Gekreuzte Klingen
+    for (const dir of [-1, 1]) {
+      c.save();
+      c.rotate(dir * 0.62);
+      c.beginPath();
+      c.moveTo(0, 11);
+      c.lineTo(0, -9);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(-3, 8);
+      c.lineTo(3, 8);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(0, -9);
+      c.lineTo(-2.6, -5);
+      c.lineTo(2.6, -5);
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+  } else if (kind === 'stop') {
+    c.lineWidth = 3;
+    c.beginPath();
+    c.arc(0, 0, 9, 0, Math.PI * 2);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-4.6, -4.6);
+    c.lineTo(4.6, 4.6);
+    c.stroke();
+  } else if (kind === 'build') {
+    // Hammer
+    c.save();
+    c.rotate(-0.5);
+    c.lineWidth = 2.6;
+    c.beginPath();
+    c.moveTo(0, 11);
+    c.lineTo(0, -4);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-7, -4);
+    c.lineTo(7, -4);
+    c.lineTo(6, -10);
+    c.lineTo(-6, -10);
+    c.closePath();
+    c.fill();
+    c.restore();
+  } else if (kind === 'age') {
+    // Aufsteigender Pfeil über Stufen
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.moveTo(-8, 9);
+    c.lineTo(-8, 3);
+    c.moveTo(0, 9);
+    c.lineTo(0, -1);
+    c.moveTo(8, 9);
+    c.lineTo(8, -7);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(5, -11);
+    c.lineTo(8, -15);
+    c.lineTo(11, -11);
+    c.closePath();
+    c.fill();
+  } else if (kind === 'idle') {
+    c.lineWidth = 2.2;
+    c.beginPath();
+    c.arc(0, -2, 6, 0, Math.PI * 2);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-7, 10);
+    c.quadraticCurveTo(0, 2, 7, 10);
+    c.stroke();
+  } else if (kind === 'sound-on') {
+    c.lineWidth = 2.2;
+    c.beginPath();
+    c.moveTo(-8, -3); c.lineTo(-4, -3); c.lineTo(1, -8); c.lineTo(1, 8); c.lineTo(-4, 3); c.lineTo(-8, 3);
+    c.closePath();
+    c.fill();
+    for (let i = 1; i <= 2; i++) {
+      c.beginPath();
+      c.arc(2, 0, 3 + i * 3.4, -0.9, 0.9);
+      c.stroke();
+    }
+  } else if (kind === 'sound-off') {
+    c.lineWidth = 2.2;
+    c.beginPath();
+    c.moveTo(-8, -3); c.lineTo(-4, -3); c.lineTo(1, -8); c.lineTo(1, 8); c.lineTo(-4, 3); c.lineTo(-8, 3);
+    c.closePath();
+    c.fill();
+    c.beginPath();
+    c.moveTo(6, -5); c.lineTo(13, 5);
+    c.moveTo(13, -5); c.lineTo(6, 5);
+    c.stroke();
+  } else if (kind === 'rally' || kind === 'repair') {
+    c.lineWidth = 2.2;
+    c.beginPath();
+    c.moveTo(-7, 10);
+    c.lineTo(-7, -10);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-7, -10);
+    c.lineTo(8, -6);
+    c.lineTo(-7, -1);
+    c.closePath();
+    c.fill();
+  }
+  return canvas;
+}
+
 // ------------------------------------------------------------------ Minimap
+
+function buildMinimapBase() {
+  const g = ui.game;
+  if (!g) return;
+  const size = 256;
+  const cell = size / g.size;
+  const base = makeCanvas(size, size);
+  const b = base.getContext('2d');
+  for (let y = 0; y < g.size; y++) {
+    for (let x = 0; x < g.size; x++) {
+      const t = g.map.tileAt(x, y);
+      b.fillStyle = t === 2 ? '#2d5f79' : t === 3 ? '#77736b' : t === 1 ? '#8d7048' : '#6d8a46';
+      b.fillRect(x * cell, y * cell, cell + 0.6, cell + 0.6);
+    }
+  }
+  // Wald und Rohstoffe als Textur
+  for (const r of g.map.resources) {
+    if (r.amount <= 0) continue;
+    const col = NODE_TYPES[r.kind].resource;
+    b.fillStyle = col === 'wood' ? '#2f5427' : col === 'food' ? '#c0455c' : col === 'gold' ? '#e8bd3f' : '#a5a09a';
+    b.beginPath();
+    b.arc((r.x + 0.5) * cell, (r.y + 0.5) * cell, Math.max(0.8, cell * 0.75), 0, Math.PI * 2);
+    b.fill();
+  }
+  ui.minimapBase = base;
+  ui.minimapDirty = false;
+}
 
 function drawMinimap() {
   const g = ui.game;
   if (!g) return;
   const size = 220;
   const cell = size / g.size;
-  if (ui.minimapDirty || !ui.minimapBase) {
-    const base = makeCanvas(size, size);
-    const b = base.getContext('2d');
-    for (let y = 0; y < g.size; y++) {
-      for (let x = 0; x < g.size; x++) {
-        const t = g.map.tileAt(x, y);
-        b.fillStyle = t === 2 ? '#28536b' : t === 3 ? '#6e6a63' : t === 1 ? '#8d7346' : '#68873f';
-        b.fillRect(x * cell, y * cell, cell + 0.5, cell + 0.5);
-      }
-    }
-    for (const r of g.map.resources) {
-      if (r.amount <= 0) continue;
-      const col = NODE_TYPES[r.kind].resource;
-      b.fillStyle = col === 'wood' ? '#2f5427' : col === 'food' ? '#c0455c' : col === 'gold' ? '#e8bd3f' : '#a5a09a';
-      b.fillRect(r.x * cell - 0.5, r.y * cell - 0.5, Math.max(1, cell), Math.max(1, cell));
-    }
-    ui.minimapBase = base;
-    ui.minimapDirty = false;
-  }
+  if (ui.minimapDirty || !ui.minimapBase) buildMinimapBase();
   mctx.clearRect(0, 0, size, size);
-  mctx.drawImage(ui.minimapBase, 0, 0);
+  mctx.drawImage(ui.minimapBase, 0, 0, size, size);
   // Gebäude
   for (const bd of g.buildings) {
     mctx.fillStyle = g.players[bd.player].color.main;
     mctx.fillRect(bd.tx * cell, bd.ty * cell, bd.w * cell, bd.h * cell);
+    mctx.strokeStyle = 'rgba(0, 0, 0, .45)';
+    mctx.lineWidth = 1;
+    mctx.strokeRect(bd.tx * cell, bd.ty * cell, bd.w * cell, bd.h * cell);
   }
   // Einheiten
   for (const u of g.units) {
     mctx.fillStyle = u.player === 0 ? '#dff6ff' : '#ffd0c8';
-    mctx.fillRect(u.x * cell - 1, u.y * cell - 1, 2.4, 2.4);
+    mctx.fillRect(u.x * cell - 1.1, u.y * cell - 1.1, 2.4, 2.4);
   }
   // Sichtfenster
   const { camera } = ui;
   const z = camera.zoom;
   const halfW = screenW() / (2 * TILE * z);
   const halfH = screenH() / (2 * TILE * z);
-  mctx.strokeStyle = 'rgba(255,255,255,.75)';
+  mctx.strokeStyle = 'rgba(255, 255, 255, .85)';
   mctx.lineWidth = 1.5;
   mctx.strokeRect((camera.x - halfW) * cell, (camera.y - halfH) * cell, halfW * 2 * cell, halfH * 2 * cell);
+  mctx.fillStyle = 'rgba(255, 255, 255, .06)';
+  mctx.fillRect((camera.x - halfW) * cell, (camera.y - halfH) * cell, halfW * 2 * cell, halfH * 2 * cell);
   // Auswahl
   mctx.fillStyle = '#c8ff9e';
   for (const u of ui.selection) {
-    if (u.kind === 'unit') mctx.fillRect(u.x * cell - 2, u.y * cell - 2, 4, 4);
+    if (u.kind === 'unit') mctx.fillRect(u.x * cell - 2.4, u.y * cell - 2.4, 4.8, 4.8);
   }
 }
 
@@ -1020,7 +1736,7 @@ function updateBuildBar() {
       const affordable = canAfford(player.res, def.cost);
       const known = def.age <= player.age;
       return `<button type="button" class="build-btn${affordable ? '' : ' poor'}" data-build="${t}" title="${def.name} — ${costText(def.cost) || 'kostenlos'}\n${def.desc}">
-        <span class="bi bi-${t}" aria-hidden="true"></span>
+        <i class="ico-art" style="background-image:var(--icon-${t})" aria-hidden="true"></i>
         <span class="bn">${def.name}</span>
         <span class="bc">${shortCost(def.cost)}</span>
       </button>`;
@@ -1118,7 +1834,7 @@ function renderInfoPanel() {
   const hpMax = sel.reduce((s, u) => s + u.maxHp, 0);
   panel.innerHTML = `
     <div class="panel-head">
-      <span class="up-icon up-${first.type}" aria-hidden="true"></span>
+      <i class="ico-art" style="background-image:var(--icon-${first.type})" aria-hidden="true"></i>
       <div><b>${summary}</b><small>${def.desc}</small></div>
       <button type="button" class="close" aria-label="Schließen" data-close>×</button>
     </div>
@@ -1131,11 +1847,11 @@ function renderInfoPanel() {
     </div>
     <div class="quick-actions">
       ${first.type === 'villager' ? `
-        <button type="button" data-act="build">⚒ Bauen</button>
-        <button type="button" data-act="stop">■ Stopp</button>
+        <button type="button" data-act="build"><i class="ico-act" style="background-image:var(--icon-act-build)"></i>Bauen</button>
+        <button type="button" data-act="stop"><i class="ico-act" style="background-image:var(--icon-act-stop)"></i>Stopp</button>
       ` : `
-        <button type="button" data-act="attackmove">⚔ Angreifen (A)</button>
-        <button type="button" data-act="stop">■ Stopp</button>
+        <button type="button" data-act="attackmove"><i class="ico-act" style="background-image:var(--icon-act-attack)"></i>Angreifen (A)</button>
+        <button type="button" data-act="stop"><i class="ico-act" style="background-image:var(--icon-act-stop)"></i>Stopp</button>
       `}
     </div>`;
   panel.querySelector('[data-close]').onclick = clearSelection;
@@ -1160,7 +1876,7 @@ function renderBuildingPanel(b) {
   if (b.player !== 0) {
     // Feindliche Gebäude nur anzeigen, nicht bedienen.
     panel.innerHTML = `<div class="panel-head">
-        <span class="up-icon bi-${b.type}" aria-hidden="true"></span>
+        <i class="ico-art" style="background-image:var(--icon-${b.type})" aria-hidden="true"></i>
         <div><b>${def.name} (Feind)</b><small>${def.desc}</small></div>
         <button type="button" class="close" aria-label="Schließen" data-close>×</button>
       </div>
@@ -1178,7 +1894,7 @@ function renderBuildingPanel(b) {
   }
   const parts = [];
   parts.push(`<div class="panel-head">
-      <span class="up-icon bi-${b.type}" aria-hidden="true"></span>
+      <i class="ico-art" style="background-image:var(--icon-${b.type})" aria-hidden="true"></i>
       <div><b>${def.name}${b.built ? '' : ' (im Bau)'}</b><small>${def.desc}</small></div>
       <button type="button" class="close" aria-label="Schließen" data-close>×</button>
     </div>`);
@@ -1194,7 +1910,7 @@ function renderBuildingPanel(b) {
         const err = g.canTrain(0, b, t);
         const locked = u.age > player.age;
         return `<button type="button" class="train-btn${err ? ' poor' : ''}" data-train="${t}" title="${u.desc}\n${costText(u.cost)}"${locked ? ' disabled' : ''}>
-          <span class="up-icon up-${t}" aria-hidden="true"></span>
+          <i class="ico-art" style="background-image:var(--icon-${t})" aria-hidden="true"></i>
           <span class="tn">${u.name}</span>
           <span class="tc">${shortCost(u.cost)}</span>
           ${locked ? `<span class="lock">${AGES[u.age - 1].short}</span>` : ''}
@@ -1203,7 +1919,7 @@ function renderBuildingPanel(b) {
       parts.push(`<div class="sub-title">Ausbilden</div><div class="train-grid">${rows}</div>`);
       if (b.queue.length) {
         parts.push(`<div class="queue">${b.queue.map((q, i) => `<button type="button" class="q-item" data-cancel-queue="${i}" title="Abbrechen">
-          <span class="up-icon up-${q.type}"></span><i class="qp"><b style="width:${(q.progress / q.time) * 100}%"></b></i></button>`).join('')}</div>`);
+          <i class="ico-art" style="background-image:var(--icon-${q.type})"></i><i class="qp"><b style="width:${(q.progress / q.time) * 100}%"></b></i></button>`).join('')}</div>`);
       }
     }
     if (b.researches?.length) {
@@ -1213,7 +1929,7 @@ function renderBuildingPanel(b) {
         const running = b.research && b.research.id === t;
         const locked = tech.age > player.age;
         return `<button type="button" class="train-btn${canAfford(player.res, tech.cost) && !done && !locked ? '' : ' poor'}" data-research="${t}"${done || locked ? ' disabled' : ''} title="${tech.desc}">
-          <span class="up-icon up-tech" aria-hidden="true"></span>
+          <i class="ico-art" style="background-image:var(--icon-tech)" aria-hidden="true"></i>
           <span class="tn">${tech.name}</span>
           <span class="tc">${done ? 'erledigt' : running ? Math.round((b.research.progress / b.research.time) * 100) + '%' : shortCost(tech.cost)}</span>
         </button>`;
@@ -1376,6 +2092,7 @@ function toast(text, kind = 'info') {
 function showMenu(mode = 'start') {
   els.overlay.hidden = false;
   ui.running = false;
+  renderMenuScene();
   const settings = loadSettings();
   const diffKey = settings.difficulty || 'normal';
   if (mode === 'start') {
@@ -1394,7 +2111,7 @@ function showMenu(mode = 'start') {
         ${Object.values(DIFFICULTIES).map(d => `<button type="button" class="${d.id === diffKey ? 'on' : ''}" data-diff="${d.id}" role="radio" aria-checked="${d.id === diffKey}"><b>${d.name}</b><small>${d.desc}</small></button>`).join('')}
       </div>
       <p class="menu-foot">Tipp: Erst Dorfbewohner auf Holz und Beeren schicken, dann Häuser bauen.</p>
-      <button type="button" class="sound-toggle" data-sound aria-pressed="${ui.soundOn}">${ui.soundOn ? '🔊 Ton an' : '🔇 Ton aus'}</button>
+      <button type="button" class="sound-toggle" data-sound aria-pressed="${ui.soundOn}"><i class="ico-act" style="background-image:var(--icon-act-${ui.soundOn ? 'sound-on' : 'sound-off'})"></i>${ui.soundOn ? 'Ton an' : 'Ton aus'}</button>
       <p class="menu-foot"><a href="../index.html">← Zurück zur Spielebibliothek</a></p>`;
   } else if (mode === 'help') {
     els.menuCard.innerHTML = `
@@ -1626,8 +2343,9 @@ ui.soundOn = !!settings.soundOn;
 sfx.setEnabled(ui.soundOn);
 ui.lastDifficulty = settings.difficulty || 'normal';
 resize();
+try { installIcons(); } catch (err) { console.warn('Icons konnten nicht erzeugt werden', err); }
 showMenu('start');
 requestAnimationFrame(frame);
 
 // Kleiner Haken für Tests und Fehlersuche: nichts davon verändert das Spiel selbst.
-window.__steinUndStahl = { ui, startNewGame, showMenu, selectAt, renderInfoPanel, updateBuildBar, toast, saveGame, loadSave, hasSave, handleRightClick, placeFromGhost };
+window.__steinUndStahl = { ui, startNewGame, showMenu, selectAt, renderInfoPanel, updateBuildBar, toast, saveGame, loadSave, hasSave, handleRightClick, placeFromGhost, render, resize };
