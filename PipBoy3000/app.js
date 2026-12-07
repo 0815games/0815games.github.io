@@ -844,9 +844,9 @@
     ammo: { name: "Schrott-Munition (.38)", type: "ammo", cost: 1, desc: "Selbstgegossen. Passt in Rohrwaffen.", weight: 0.05 },
     ammo_10mm: { name: "10mm-Munition", type: "ammo", cost: 2, desc: "Standard-Kaliber.", weight: 0.05 },
     ammo_308: { name: ".308-Munition", type: "ammo", cost: 3, desc: "Gewehrpatronen.", weight: 0.08 },
-    ammo_shell: { name: "Schrotpatronen", type: "ammo", cost: 4, desc: "Für Flinten.", weight: 0.1 },
+    ammo_shell: { name: "Schrotpatronen", type: "ammo", cost: 3, desc: "Für Flinten.", weight: 0.1 },
     ammo_micro: { name: "Mikro-Zellen", type: "ammo", cost: 2, desc: "Minigun-Futter.", weight: 0.04 },
-    ammo_cell: { name: "Energiezellen", type: "ammo", cost: 5, desc: "Laser und Plasma.", weight: 0.1 },
+    ammo_cell: { name: "Energiezellen", type: "ammo", cost: 4, desc: "Laser und Plasma.", weight: 0.1 },
     // Pipe Weapons (Schrott)
     pipe_pistol: { name: "Rohrpistole", type: "weapon", slot: "weapon", baseDmg: 5, cost: 15, desc: "Selbstgebaut.", usesAmmo: true, ammoType: "ammo", ammoCost: 1 },
     pipe_rifle: { name: "Rohrgewehr", type: "weapon", slot: "weapon", baseDmg: 7, cost: 30, desc: "Längerer Lauf.", usesAmmo: true, ammoType: "ammo", ammoCost: 1 },
@@ -861,12 +861,12 @@
     shotgun: { name: "Doppelflinte", type: "weapon", slot: "weapon", baseDmg: 30, cost: 350, desc: "Zwei Läufe.", usesAmmo: true, ammoType: "ammo_shell", ammoCost: 2 },
     combat_shotgun: { name: "Kampfflinte", type: "weapon", slot: "weapon", baseDmg: 38, cost: 600, desc: "Magazin-geladen.", usesAmmo: true, ammoType: "ammo_shell", ammoCost: 2 },
     assault_rifle: { name: "Sturmgewehr", type: "weapon", slot: "weapon", baseDmg: 45, cost: 1150, desc: "Militärstandard.", usesAmmo: true, ammoType: "ammo_308", ammoCost: 2 },
-    minigun: { name: "Minigun", type: "weapon", slot: "weapon", baseDmg: 48, cost: 1700, desc: "Extremes Schnellfeuer (Mehrfach-Treffer).", usesAmmo: true, ammoType: "ammo_micro", ammoCost: 5 },
+    minigun: { name: "Minigun", type: "weapon", slot: "weapon", baseDmg: 48, cost: 1700, desc: "Extremes Schnellfeuer (Mehrfach-Treffer).", usesAmmo: true, ammoType: "ammo_micro", ammoCost: 4 },
     // Energy
     laser_pistol: { name: "Laserpistole", type: "weapon", slot: "weapon", baseDmg: 22, cost: 240, desc: "Vorsicht, heiß.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 2 },
     laser_rifle: { name: "Lasergewehr", type: "weapon", slot: "weapon", baseDmg: 48, cost: 1250, desc: "Lange Reichweite.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 2 },
-    plasma_pistol: { name: "Plasmapistole", type: "weapon", slot: "weapon", baseDmg: 40, cost: 880, desc: "Grüner Schleim.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 3 },
-    plasma_rifle: { name: "Plasmagewehr", type: "weapon", slot: "weapon", baseDmg: 45, cost: 900, desc: "Schmilzt Rüstung.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 3 },
+    plasma_pistol: { name: "Plasmapistole", type: "weapon", slot: "weapon", baseDmg: 40, cost: 880, desc: "Grüner Schleim.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 2 },
+    plasma_rifle: { name: "Plasmagewehr", type: "weapon", slot: "weapon", baseDmg: 45, cost: 900, desc: "Schmilzt Rüstung.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 2 },
     alien_blaster: { name: "Alien Blaster", type: "weapon", slot: "weapon", baseDmg: 80, cost: 3e3, desc: "Extraterrestrisch.", usesAmmo: false },
     // ======================================
     // === RÜSTUNGEN (Nach Sets sortiert) ===
@@ -1321,8 +1321,8 @@
     { id: "craft_ammo_10mm", type: "ammo", out: "ammo_10mm", count: 10, req: { "junk_metal": 2, "gunpowder": 1 }, lvl: 2 },
     { id: "craft_ammo_308", type: "ammo", out: "ammo_308", count: 10, req: { "junk_metal": 3, "gunpowder": 2 }, lvl: 3 },
     { id: "craft_ammo_shell", type: "ammo", out: "ammo_shell", count: 10, req: { "junk_metal": 3, "gunpowder": 1, "cloth": 1 }, lvl: 3 },
-    { id: "craft_ammo_micro", type: "ammo", out: "ammo_micro", count: 20, req: { "junk_metal": 2, "screws": 2 }, lvl: 4 },
-    { id: "craft_ammo_cell", type: "ammo", out: "ammo_cell", count: 10, req: { "circuit": 1, "nuclear_mat": 1 }, lvl: 5 },
+    { id: "craft_ammo_micro", type: "ammo", out: "ammo_micro", count: 25, req: { "junk_metal": 2, "screws": 2 }, lvl: 4 },
+    { id: "craft_ammo_cell", type: "ammo", out: "ammo_cell", count: 12, req: { "circuit": 1, "nuclear_mat": 1 }, lvl: 5 },
     { id: "craft_stimpack_simple", type: "med", out: "stimpack", count: 1, req: { "meat_roach": 2, "junk_metal": 1 }, lvl: 1 },
     { id: "craft_stimpack", type: "med", out: "stimpack", count: 1, req: { "meat_fly": 1, "junk_metal": 1, "adhesive": 1 }, lvl: 2 },
     { id: "craft_radaway", type: "med", out: "radaway", count: 1, req: { "acid": 1, "plastic": 2, "cloth": 2 }, lvl: 2 },
@@ -1537,7 +1537,7 @@
       hp: 200,
       dmg: 30,
       xp: [150, 250],
-      loot: 30,
+      loot: 38,
       minLvl: 5,
       drops: [{ id: "pipe_rifle", c: 0.4 }, { id: "ammo", c: 0.8 }, { id: "gunpowder", c: 0.5 }, { id: "caps", c: 1 }]
     },
@@ -1546,7 +1546,7 @@
       hp: 500,
       dmg: 80,
       xp: [500, 800],
-      loot: 50,
+      loot: 85,
       minLvl: 10,
       drops: [{ id: "deathclaw_hand", c: 1 }, { id: "leather", c: 1 }, { id: "titanium", c: 0.5 }]
     },
@@ -1600,7 +1600,7 @@
       hp: 175,
       dmg: 32,
       xp: [170, 250],
-      loot: 15,
+      loot: 25,
       minLvl: 7,
       drops: [{ id: "nuclear_mat", c: 0.45 }, { id: "acid", c: 0.5 }, { id: "radaway", c: 0.25 }]
     },
@@ -1609,18 +1609,18 @@
       hp: 165,
       dmg: 34,
       xp: [180, 260],
-      loot: 35,
+      loot: 50,
       minLvl: 7,
-      drops: [{ id: "ammo_308", c: 0.65 }, { id: "ammo_10mm", c: 0.55 }, { id: "springs", c: 0.45 }, { id: "gunpowder", c: 0.45 }, { id: "clipboard", c: 0.3 }]
+      drops: [{ id: "ammo_308", c: 0.7 }, { id: "ammo_10mm", c: 0.6 }, { id: "springs", c: 0.45 }, { id: "gunpowder", c: 0.45 }, { id: "clipboard", c: 0.3 }]
     },
     sentryBot: {
       name: "Wachbot",
       hp: 340,
       dmg: 52,
       xp: [360, 520],
-      loot: 45,
+      loot: 65,
       minLvl: 9,
-      drops: [{ id: "fusion_core", c: 0.45 }, { id: "circuit", c: 0.8 }, { id: "titanium", c: 0.55 }, { id: "ammo_micro", c: 0.6 }]
+      drops: [{ id: "fusion_core", c: 0.45 }, { id: "circuit", c: 0.8 }, { id: "titanium", c: 0.55 }, { id: "ammo_micro", c: 0.65 }, { id: "ammo_cell", c: 0.5 }]
     }
   });
   if (typeof Game !== "undefined") Game.monsters = window.GameData.monsters;
@@ -19964,6 +19964,7 @@
         badgesCount: chron ? chron.badgesUnlocked : 0,
         badgesTotal: chron ? chron.badgesTotal : 12,
         seal: chron ? chron.seal.label : "☢️ ÖDLAND",
+        hardcoreMode: Boolean(gameState.hardcoreMode),
         status: "alive",
         owner: this.myId,
         timestamp: Date.now()
@@ -19992,6 +19993,7 @@
         badgesCount: chron ? chron.badgesUnlocked : 0,
         badgesTotal: chron ? chron.badgesTotal : 12,
         seal: chron ? chron.seal.label : "☢️ ÖDLAND",
+        hardcoreMode: Boolean(gameState.hardcoreMode),
         deathCause: String(gameState.deathCause || "Ödland-Tod").slice(0, 80),
         status: "dead",
         owner: this.myId,
@@ -27077,6 +27079,7 @@
         charSlotsList: document.getElementById("char-slots-list"),
         newCharOverlay: document.getElementById("new-char-overlay"),
         inputNewCharName: document.getElementById("new-char-name"),
+        chkHardcoreMode: document.getElementById("new-char-hardcore"),
         btnCreateCharConfirm: document.getElementById("btn-create-char"),
         btnCharDeleteAction: document.getElementById("btn-char-delete-action"),
         btnCharBack: document.getElementById("btn-char-back"),
@@ -27129,7 +27132,7 @@
     isMobile: function() {
       return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || navigator.maxTouchPoints && navigator.maxTouchPoints > 0;
     },
-    startGame: async function(saveData, slotIndex, newName = null) {
+    startGame: async function(saveData, slotIndex, newName = null, options = null) {
       const guard = window.CoopSaveGuard, guardGeneration = guard && guard.generation();
       if (guard && guard.isLocked() || window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) {
         if (this.els.loginStatus) this.els.loginStatus.textContent = "GAST-WIEDERHERSTELLUNG ERFORDERLICH – SPIELSTART GESPERRT";
@@ -27155,7 +27158,7 @@
         }
       }
       const isNewGame = !saveData;
-      Game.init(saveData, null, slotIndex, newName);
+      Game.init(saveData, null, slotIndex, newName, options);
       if (!isNewGame && window.Social && typeof window.Social.automatischRegistrieren === "function") {
         window.Social.automatischRegistrieren().catch(() => {
         });
@@ -27383,6 +27386,7 @@
       } else {
         this.els.newCharOverlay.classList.remove("hidden");
         this.els.inputNewCharName.value = "";
+        if (this.els.chkHardcoreMode) this.els.chkHardcoreMode.checked = false;
         this.els.inputNewCharName.focus();
       }
     },
@@ -28210,14 +28214,13 @@
     gainExp: function(amount) {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
       const perkLvl = this.getPerkLevel("swift_learner");
-      let finalAmount = amount;
-      if (perkLvl > 0) {
-        const multi = 1 + perkLvl * 0.05;
-        finalAmount = Math.floor(amount * multi);
-      }
+      const hardcoreMult = this.state && this.state.hardcoreMode ? 1.25 : 1;
+      const multi = 1 + perkLvl * 0.05;
+      const finalAmount = Math.floor(amount * multi * hardcoreMult);
       this.state.xp += finalAmount;
-      if (perkLvl > 0 && finalAmount > amount) {
-        UI.log(`+${finalAmount} XP (Bonus!)`, "text-yellow-400");
+      if (finalAmount > amount) {
+        const hcTag = this.state && this.state.hardcoreMode ? " · Harter Modus" : "";
+        UI.log(`+${finalAmount} XP (Bonus!${hcTag})`, "text-yellow-400");
       } else {
         UI.log(`+${finalAmount} XP`, "text-yellow-400");
       }
@@ -28408,18 +28411,20 @@
       const now = Date.now();
       if (!this.state.shop) this.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1e3 };
       if (now >= this.state.shop.nextRestock) {
+        const lvl = Math.max(1, Number(this.state && this.state.lvl || 1));
+        const tierBonus = Math.min(8, Math.floor((lvl - 1) / 2));
         const stock2 = {};
         stock2["stimpack"] = 2 + Math.floor(Math.random() * 4);
         stock2["radaway"] = 1 + Math.floor(Math.random() * 3);
         stock2["nuka_cola"] = 3 + Math.floor(Math.random() * 5);
-        this.state.shop.ammoStock = 30 + Math.floor(Math.random() * 9) * 10;
+        this.state.shop.ammoStock = 40 + Math.floor(Math.random() * 8) * 10;
         this.state.shop.ammoStockByType = {
-          ammo: 30 + Math.floor(Math.random() * 9) * 10,
-          ammo_10mm: 20 + Math.floor(Math.random() * 8) * 10,
-          ammo_308: 10 + Math.floor(Math.random() * 5) * 10,
-          ammo_shell: 10 + Math.floor(Math.random() * 4) * 10,
-          ammo_micro: 20 + Math.floor(Math.random() * 8) * 10,
-          ammo_cell: 10 + Math.floor(Math.random() * 3) * 10
+          ammo: 40 + Math.floor(Math.random() * 8) * 10,
+          ammo_10mm: 30 + Math.floor(Math.random() * 7) * 10,
+          ammo_308: 20 + tierBonus * 10 + Math.floor(Math.random() * 5) * 10,
+          ammo_shell: 20 + tierBonus * 10 + Math.floor(Math.random() * 4) * 10,
+          ammo_micro: 30 + tierBonus * 10 + Math.floor(Math.random() * 8) * 10,
+          ammo_cell: 20 + tierBonus * 10 + Math.floor(Math.random() * 4) * 10
         };
         stock2["camp_kit"] = 1;
         for (const id7 of ["junk_metal", "cloth", "duct_tape", "screws", "gears", "adhesive", "springs", "circuit", "nuclear_mat"]) stock2[id7] = 10;
@@ -28435,7 +28440,7 @@
         stock2["flash_grenade"] = 2 + Math.floor(Math.random() * 2);
         stock2["emp_grenade"] = 1 + Math.floor(Math.random() * 2);
         stock2["stealth_boy"] = 1;
-        this.state.shop.merchantCaps = 500 + Math.floor(Math.random() * 1e3);
+        this.state.shop.merchantCaps = 700 + tierBonus * 250 + Math.floor(Math.random() * (800 + tierBonus * 200));
         this.state.shop.stock = stock2;
         this.state.shop.nextRestock = now + 36e5;
         if (typeof UI !== "undefined") UI.log("Händler hat neue Ware.", "text-green-500");
@@ -28610,7 +28615,7 @@
       state.zeltStarthilfeErhalten = true;
       return !vorhanden;
     },
-    init: function(saveData, spawnTarget = null, slotIndex = 0, newName = null) {
+    init: function(saveData, spawnTarget = null, slotIndex = 0, newName = null, options = null) {
       if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
       if (window.CoopWalkActionGuard?.isBlocked()) return;
       if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
@@ -28641,6 +28646,7 @@
         const defaultPOIs = [{ type: "V", x: 4, y: 4 }, { type: "C", x: 3, y: 3 }];
         if (saveData) {
           this.state = saveData;
+          if (typeof this.state.hardcoreMode !== "boolean") this.state.hardcoreMode = false;
           if (this.ordneInventarStapel()) this.isDirty = true;
           if (!this.state.worldSeed) {
             this.state.worldSeed = Date.now();
@@ -28682,10 +28688,12 @@
           if (typeof WorldGen !== "undefined" && WorldGen.getStartSector) startSector = WorldGen.getStartSector();
           const startWeapon = this.items["fists"] ? { ...this.items["fists"] } : { id: "fists", name: "Fäuste", baseDmg: 2, type: "weapon" };
           const startBody = this.items["vault_suit"] ? { ...this.items["vault_suit"] } : { id: "vault_suit", name: "Vault-Anzug", def: 1, type: "body" };
+          const hardcoreMode = Boolean(options && options.hardcoreMode);
           this.state = {
             saveSlot: slotIndex,
             worldSeed: seed,
             playerName: newName || "SURVIVOR",
+            hardcoreMode,
             sector: startSector,
             startSector,
             worldPOIs: defaultPOIs,
@@ -28697,7 +28705,7 @@
             maxHp: 100,
             xp: 0,
             lvl: 1,
-            caps: 50,
+            caps: hardcoreMode ? 25 : 50,
             ammo: 0,
             statPoints: 0,
             perkPoints: 0,
@@ -28721,12 +28729,15 @@
           };
           this.state.inventory.push({ id: "camp_kit", count: 1, isNew: true });
           this.state.inventory.push({ id: "stimpack", count: 1, isNew: true });
-          this.state.inventory.push({ id: "ammo", count: 10, isNew: true });
+          this.state.inventory.push({ id: "ammo", count: hardcoreMode ? 6 : 10, isNew: true });
+          if (hardcoreMode && window.WastelandChronicle) {
+            window.WastelandChronicle.record(this.state, "💀", "Gestartet im Harten Ödland-Modus (+25% XP)");
+          }
           this.syncAmmo();
           this.recalcStats();
           this.state.hp = this.state.maxHp;
           this.checkNewQuests();
-          if (typeof UI !== "undefined") UI.log(">> Neuer Charakter erstellt.", "text-green-400");
+          if (typeof UI !== "undefined") UI.log(hardcoreMode ? ">> Neuer Charakter erstellt (💀 HARTER ÖDLAND-MODUS)." : ">> Neuer Charakter erstellt.", hardcoreMode ? "text-amber-300 font-bold" : "text-green-400");
           this.saveGame(true);
         }
         if (isNewGame) {
@@ -29621,7 +29632,8 @@
     },
     generateScaledLoot: function(playerLevel) {
       const loot = [];
-      const capsAmount = Math.floor(Math.random() * 20 * playerLevel) + 15;
+      let capsAmount = Math.floor(Math.random() * 20 * playerLevel) + 15;
+      if (this.state && this.state.hardcoreMode) capsAmount = Math.max(5, Math.floor(capsAmount * 0.8));
       loot.push({ id: "caps", count: capsAmount });
       if (Math.random() > 0.2) {
         const ammoAmount = Math.floor(Math.random() * 5 * playerLevel) + 5;
@@ -33576,7 +33588,8 @@
         return;
       }
       if (itemDef.raw) {
-        const healAmt = itemDef.raw.heal || 0;
+        let healAmt = itemDef.raw.heal || 0;
+        if (this.state && this.state.hardcoreMode && healAmt > 0) healAmt = Math.max(1, Math.floor(healAmt * 0.75));
         const radAmt = itemDef.raw.rad || 0;
         const effectiveMax = this.state.maxHp - (this.state.rads || 0);
         if (this.state.hp >= effectiveMax && radAmt > 0) {
@@ -33595,7 +33608,9 @@
       }
       if (invItem.id === "nuka_cola") {
         const effectiveMax = this.state.maxHp - (this.state.rads || 0);
-        this.state.hp = Math.min(this.state.hp + itemDef.val, effectiveMax);
+        let colaHeal = itemDef.val || 15;
+        if (this.state && this.state.hardcoreMode) colaHeal = Math.max(1, Math.floor(colaHeal * 0.75));
+        this.state.hp = Math.min(this.state.hp + colaHeal, effectiveMax);
         this.state.caps += 1;
         this.addRadiation(5);
         UI.log("Nuka Cola: Erfrischend... und strahlend.", "text-blue-400");
@@ -33629,6 +33644,9 @@
           if (medicLvl > 0 && healAmt > 0) {
             const bonus = 1 + medicLvl * 0.2;
             healAmt = Math.floor(healAmt * bonus);
+          }
+          if (this.state && this.state.hardcoreMode && healAmt > 0) {
+            healAmt = Math.max(1, Math.floor(healAmt * 0.75));
           }
           const effectiveMax = this.state.maxHp - (this.state.rads || 0);
           if (itemDef.effect === "heal" && this.state.hp >= effectiveMax) {
@@ -34042,16 +34060,40 @@
       }
       return { id: "SURVIVOR", label: "☢️ ÖDLAND", cls: "border-green-700 text-[#39ff14] bg-green-950/25" };
     },
+    getHardcoreBadge: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      const active = Boolean(s && s.hardcoreMode);
+      const lvl = Number(s && s.lvl || 1);
+      if (!active) {
+        return {
+          id: "standard",
+          active: false,
+          label: "STANDARD-ÖDLAND",
+          cls: "border-green-900/60 text-green-600 bg-green-950/15",
+          hint: "Reguläre Ödland-Bedingungen"
+        };
+      }
+      return {
+        id: "hardcore_wasteland",
+        active: true,
+        label: lvl >= 10 ? "💀 ÖDLAND-EISENMANN" : "💀 HARTER ÖDLAND-MODUS",
+        cls: "border-amber-400 text-amber-300 bg-amber-950/45",
+        hint: "+25 % XP · +35 % RAD · -25 % Heilung · knappere Beute"
+      };
+    },
     getSummary: function(state) {
       const s = state || (typeof Game !== "undefined" ? Game.state : null);
       const log2 = s && s.statsLog ? s.statsLog : {};
       const badges = this.getBadges(s);
       const seal = this.getHardcoreSeal(s);
+      const hardcoreBadge = this.getHardcoreBadge(s);
       return {
         badges,
         badgesUnlocked: badges.filter((b) => b.ok).length,
         badgesTotal: badges.length,
         seal,
+        hardcoreMode: Boolean(s && s.hardcoreMode),
+        hardcoreBadge,
         kills: Number(s && s.kills || 0),
         bossesKilled: Number(log2.bossesKilled || 0),
         apexKilled: Number(log2.apexKilled || 0),
@@ -34726,7 +34768,8 @@
       reduction += resistenz / 100;
       reduction += schutz / 100;
       reduction = Math.min(0.9, reduction);
-      const rest = amount * (1 - reduction);
+      const scaledAmount = this.state.hardcoreMode ? amount * 1.35 : amount;
+      const rest = scaledAmount * (1 - reduction);
       const ganz = Math.floor(rest);
       let radRest = (this.state.radRest || 0) + (rest - ganz);
       const extra = Math.floor(radRest);
@@ -34760,8 +34803,9 @@
     },
     heal: function() {
       if (window.CoopWalkActionGuard?.isBlocked()) return;
-      if (this.state.caps >= 25) {
-        this.state.caps -= 25;
+      const clinicCost = this.state && this.state.hardcoreMode ? 40 : 25;
+      if (this.state.caps >= clinicCost) {
+        this.state.caps -= clinicCost;
         this.state.rads = 0;
         this.state.hp = this.state.maxHp;
         UI.log("BEHANDLUNG ERFOLGREICH.", "text-green-400 font-bold");
@@ -34772,7 +34816,7 @@
           }
         }, 1500);
       } else {
-        UI.log("Zu wenig Kronkorken.", "text-red-500");
+        UI.log(`Zu wenig Kronkorken (${clinicCost} KK nötig).`, "text-red-500");
       }
     },
     buyAmmo: function(qty) {
@@ -34831,9 +34875,10 @@
       const cityRepFactor = window.CityReputation && typeof window.CityReputation.getShopFactor === "function" ? window.CityReputation.getShopFactor(this.state, this.state.currentCityId) : 1;
       const caravanLvl = typeof this.getPerkLevel === "function" ? this.getPerkLevel("caravan_favorite") : 0;
       const caravanBuyFactor = Math.max(0.85, 1 - caravanLvl * 0.05);
+      const hardcorePriceFactor = this.state && this.state.hardcoreMode ? 1.1 : 1;
       const combinedRep = Math.max(0.65, Math.min(repFactor, cityRepFactor) * caravanBuyFactor);
       if (pricePerUnit > 0) {
-        pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor("kaufen") * combinedRep));
+        pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor("kaufen") * combinedRep * hardcorePriceFactor));
       }
       if (stock < itemsPerUnit) {
         if (typeof UI !== "undefined") UI.error("Händler hat das nicht mehr.");
@@ -37416,6 +37461,7 @@
           let maxLoot = Number(this.enemy.loot);
           if (!isNaN(maxLoot) && maxLoot > 0) {
             let caps = Math.floor(Math.random() * maxLoot) + 1;
+            if (Game.state && Game.state.hardcoreMode) caps = Math.max(1, Math.floor(caps * 0.8));
             if (Game.state) Game.state.caps = (Game.state.caps || 0) + caps;
             this.log(`Gefunden: ${caps} Kronkorken`, "text-yellow-200");
           }
@@ -37848,8 +37894,9 @@
               btn.classList.remove("opacity-50", "cursor-not-allowed");
               return;
             }
+            const hardcoreMode = Boolean(this.els.chkHardcoreMode && this.els.chkHardcoreMode.checked);
             this.els.newCharOverlay.classList.add("hidden");
-            this.startGame(null, this.selectedSlot, name5);
+            this.startGame(null, this.selectedSlot, name5, { hardcoreMode });
             btn.textContent = originalText;
             btn.disabled = false;
             btn.classList.remove("opacity-50", "cursor-not-allowed");
@@ -39221,6 +39268,7 @@
       if (!view) return;
       view.innerHTML = "";
       const cid = Game.state.currentCityId || "rusty_springs";
+      const clinicCost = Game.state.hardcoreMode ? 40 : 25;
       const clinicMeta = cid === "new_arroyo" ? { title: "KRÄUTER-KLINIK", sub: "OASE NEU-ARROYO · DR. ZIMMERMANN & FELDMEDIZIN" } : cid === "steel_citadel" ? { title: "ZITADELLEN-MEDBAY", sub: "STAHL-ZITADELLE · TRAUMA- & STRAHLUNGSSTATION" } : { title: "DR. ZIMMERMANN", sub: "RUSTY SPRINGS · MEDIZINISCHES ZENTRUM" };
       const wrapper = document.createElement("div");
       wrapper.className = "pip-window relative";
@@ -39249,8 +39297,8 @@
                     "Ich kann Sie wieder zusammenflicken. Entfernt Strahlung und heilt alle Verletzungen. Kostet aber ein bisschen was für die... Materialien."
                 </div>
 
-                <button type="button" onclick="Game.heal()" class="action-button w-full max-w-md py-3 text-xl border-2 border-[#39ff14] text-[#39ff14] font-bold" ${Game.state.caps < 25 ? "disabled" : ""}>
-                    KOMPLETTBEHANDLUNG (25 KK)
+                <button type="button" onclick="Game.heal()" class="action-button w-full max-w-md py-3 text-xl border-2 border-[#39ff14] text-[#39ff14] font-bold" ${Game.state.caps < clinicCost ? "disabled" : ""}>
+                    KOMPLETTBEHANDLUNG (${clinicCost} KK${Game.state.hardcoreMode ? " · HARTER MODUS" : ""})
                 </button>
             </div>
 
@@ -40931,7 +40979,7 @@
                     <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block" style="mix-blend-mode: screen;">
                     <div class="min-w-0">
                         <h2 class="pip-title leading-none">${shopTitle}</h2>
-                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ""}${caravanPerkPct > 0 ? ` · <span class="text-amber-300">KARAWANEN-PERK -${caravanPerkPct}%/+${caravanPerkLvl * 10}%</span>` : ""}</div>
+                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ""}${caravanPerkPct > 0 ? ` · <span class="text-amber-300">KARAWANEN-PERK -${caravanPerkPct}%/+${caravanPerkLvl * 10}%</span>` : ""}${Game.state.hardcoreMode ? ' · <span class="text-amber-400">💀 HARTER MODUS +10%</span>' : ""}</div>
                     </div>
                 </div>
                 <div class="flex gap-2 shrink-0">
@@ -43351,10 +43399,14 @@
         const badges = chronSummary ? chronSummary.badges : [];
         const badgesUnlocked = chronSummary ? chronSummary.badgesUnlocked : badges.filter((b) => b.ok).length;
         const seal = chronSummary ? chronSummary.seal : { label: "☢️ ÖDLAND", cls: "border-green-700 text-[#39ff14]" };
+        const modeBadge = chronSummary && chronSummary.hardcoreBadge ? chronSummary.hardcoreBadge : null;
         blocks.push(`<div id="char-milestones" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs">
                         <div class="flex flex-wrap justify-between items-center gap-2 mb-1.5">
                             <span class="text-yellow-400 font-bold tracking-widest uppercase">★ ÖDLAND-ABZEICHEN (${badgesUnlocked}/${badges.length})</span>
-                            <span id="char-hardcore-seal" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${seal.cls}">${seal.label}</span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                ${modeBadge && modeBadge.active ? `<span id="char-hardcore-mode-badge" title="${modeBadge.hint}" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${modeBadge.cls}">${modeBadge.label}</span>` : ""}
+                                <span id="char-hardcore-seal" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${seal.cls}">${seal.label}</span>
+                            </div>
                         </div>
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                             ${badges.map((b) => `<div title="${b.hint}" class="px-2 py-1 border ${b.ok ? "border-[#39ff14] text-[#39ff14] bg-green-950/40 font-bold" : "border-green-900/40 text-green-800 opacity-55"} truncate text-[11px]">${b.ok ? "✔" : "○"} ${b.label}</div>`).join("")}
@@ -43597,7 +43649,7 @@
             slot.innerHTML = `
                         <div class="flex justify-between items-center w-full gap-2">
                             <div class="flex flex-col z-10 min-w-0">
-                                <span class="text-xl text-red-400 font-bold truncate">☠️ ${save.playerName}</span>
+                                <span class="text-xl text-red-400 font-bold truncate">☠️ ${save.playerName}${save.hardcoreMode ? ' <span class="text-xs text-amber-300 font-mono">[💀 HART]</span>' : ""}</span>
                                 <span class="text-xs text-red-300/80 font-mono">VERSTORBEN (Level ${save.lvl})</span>
                             </div>
                             <button type="button" onclick="event.stopPropagation(); UI.deleteSaveSlot(${i})" class="action-button border-red-500 text-red-400 font-bold px-3 text-sm shrink-0" style="min-height: 2.2rem;">
@@ -43609,8 +43661,8 @@
             slot.className += " cursor-pointer hover:border-[#39ff14] flex justify-between items-center group gap-2";
             slot.innerHTML = `
                         <div class="flex flex-col z-10 min-w-0">
-                            <span class="text-xl text-yellow-400 font-bold truncate">👤 ${save.playerName}</span>
-                            <span class="text-xs text-green-400 font-mono">Level ${save.lvl}</span>
+                            <span class="text-xl text-yellow-400 font-bold truncate">👤 ${save.playerName}${save.hardcoreMode ? ' <span class="text-xs text-amber-300 font-mono">[💀 HART]</span>' : ""}</span>
+                            <span class="text-xs text-green-400 font-mono">Level ${save.lvl}${save.hardcoreMode ? " · +25% XP" : ""}</span>
                         </div>
                         <button type="button" class="action-button px-3 text-sm font-bold shrink-0" style="min-height: 2.2rem;">START ▶</button>
                     `;
@@ -45026,6 +45078,7 @@
             topLine.append(rankSpan, nameSpan, lvlSpan, killsSpan, bossesSpan, xpSpan);
             row.appendChild(topLine);
             const metaBits = [];
+            if (entry.hardcoreMode) metaBits.push("💀 HARTER MODUS");
             if (entry.seal) metaBits.push(String(entry.seal));
             if (Number.isFinite(entry.badgesCount)) metaBits.push(`Abzeichen ${entry.badgesCount}/${entry.badgesTotal || 12}`);
             if (Number(entry.dungeonsCleared) > 0) metaBits.push(`Dungeons ${entry.dungeonsCleared}`);
@@ -45567,13 +45620,15 @@
       overlay.innerHTML = "";
       if (Game.state) Game.state.inDialog = true;
       overlay.onclick = null;
+      const isHardcore = Boolean(typeof Game !== "undefined" && Game.state && Game.state.hardcoreMode);
       const box = document.createElement("div");
       box.className = "pip-modal-box border-red-500 text-center pointer-events-auto mx-4";
       box.style.boxShadow = "0 0 32px rgba(239, 68, 68, 0.35)";
       box.innerHTML = `
             <div class="text-5xl text-red-500 mb-3 font-bold">☠️</div>
-            <h1 class="text-3xl font-bold text-red-500 mb-4 tracking-widest border-b-2 border-red-700 pb-2">PERMADEATH AKTIV</h1>
-            <p class="text-red-300 font-mono text-base mb-6 leading-relaxed">WARNUNG, BEWOHNER!<br>Das Ödland kennt keine Gnade.<br>Wenn deine HP auf 0 fallen, wird dieser Charakter<br><span class="font-bold text-[#39ff14] bg-red-950 px-1">DAUERHAFT GELÖSCHT</span>.</p>
+            <h1 class="text-3xl font-bold text-red-500 mb-4 tracking-widest border-b-2 border-red-700 pb-2">${isHardcore ? "HARTER ÖDLAND-MODUS · PERMADEATH" : "PERMADEATH AKTIV"}</h1>
+            <p class="text-red-300 font-mono text-base mb-4 leading-relaxed">WARNUNG, BEWOHNER!<br>Das Ödland kennt keine Gnade.<br>Wenn deine HP auf 0 fallen, wird dieser Charakter<br><span class="font-bold text-[#39ff14] bg-red-950 px-1">DAUERHAFT GELÖSCHT</span>.</p>
+            ${isHardcore ? '<p class="text-amber-300 font-mono text-xs mb-5 border border-amber-700/80 bg-amber-950/30 p-2">💀 HARTER MODUS AKTIV: +25 % XP, +35 % Strahlung, -25 % Heilung, knappere Beute &amp; teurere Klinik/Händler.</p>' : ""}
             <button type="button" class="action-button w-full border-red-500 text-red-400 font-bold py-3 text-xl" onclick="UI.leaveDialog()">ICH HABE VERSTANDEN</button>
         `;
       overlay.appendChild(box);
@@ -45603,7 +45658,8 @@
           cLine.textContent = `💀 TODESURSACHE: ${finalCause}`;
           const sLine = document.createElement("div");
           sLine.className = "text-yellow-300";
-          sLine.textContent = chron ? `Stufe ${Game.state.lvl || 1} · ${chron.kills} Kills · ${chron.bossesKilled} Bosse · ${chron.badgesUnlocked}/${chron.badgesTotal} Abzeichen · ${chron.seal.label}` : `Stufe ${Game.state.lvl || 1} · ${Game.state.kills || 0} Kills`;
+          const hcTag = Game.state.hardcoreMode ? " · 💀 HARTER MODUS" : "";
+          sLine.textContent = chron ? `Stufe ${Game.state.lvl || 1} · ${chron.kills} Kills · ${chron.bossesKilled} Bosse · ${chron.badgesUnlocked}/${chron.badgesTotal} Abzeichen · ${chron.seal.label}${hcTag}` : `Stufe ${Game.state.lvl || 1} · ${Game.state.kills || 0} Kills${hcTag}`;
           chronBox.append(cLine, sLine);
         }
       }
@@ -46508,6 +46564,16 @@
     "Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.70",
+      datum: "2026-12-06",
+      title: "Welle 6: Ökonomie-Balancing, Harter Ödland-Modus & Portal-Sync",
+      punkte: [
+        "Optionaler *„Harter Ödland-Modus“* bei der Charaktererstellung (`#new-char-hardcore`, `UI.startGame`, `Game.init`): Belohnt mit **+25 % XP**, fordert aber **+35 % Strahlung**, **-25 % Heilung** durch Nahrung/Chems, **40 KK** Klinik-Kosten, **+10 %** Einkaufspreise, strafferes Startkapital (`25 KK`, `6` Munition), `-20 %` Kronkorken-Beute sowie ein eigenes Abzeichen (`#char-hardcore-mode-badge` in Status, Slot-Auswahl, *Vault Legends* & Game-Over).",
+        "Lategame-Kronkorken- & Munitions-Balancing (`data_items.js`, `data_recipes.js`, `data_monsters.js`, `game_core.js`, `docs/BALANCING.md`): Energiezellen (`4 KK`) und Schrotpatronen (`3 KK`) günstiger, Plasma-/Minigun-Schusskosten gesenkt, Munitions-Crafting für Mikro-/Energiezellen aufgewertet (`25×`/`12×`), Endgame-Beute bei Supermutant, Zentaur, Söldner, Wachbot (`65 KK`) und Todeskralle (`85 KK`) erhöht sowie Händlerbudget & -bestand im Lategame mit dem Spieler-Level skaliert.",
+        "Arcade-Portal-Abgleich (`index.html`, `arcade/games.json`, `manifest.webmanifest`, `sw.js`, `arcade/tests/portals.test.cjs`): Einheitlicher Titel *Pip-Boy 3003*, aktualisierte Beschreibung samt Versions-Badge (`V14.0.70`) und frischer PWA-Portal-Cache (`7.2.0`)."
+      ]
+    },
     {
       version: "14.0.69",
       datum: "2026-12-06",

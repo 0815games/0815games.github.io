@@ -14,11 +14,11 @@ assert.equal(games.length, 4, 'es gibt genau vier Spiele');
 assert.deepEqual(games.map(game => game.id), ['pipboy', 'tiny-tycoon-towns', 'ironpath', 'schattengruft']);
 assert.equal((html.match(/class="world-node world-/g) || []).length, 4, 'alle vier Spiele sind als Karten vorhanden');
 assert.ok(!/<iframe\b/i.test(html), 'Spiele werden direkt geöffnet und nicht eingebettet');
-assert.match(html, /data-dashboard-version="7\.1\.0"/);
+assert.match(html, /data-dashboard-version="7\.2\.0"/);
 assert.match(html, /<title>0815 Games — Game Library<\/title>/);
-assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=7\.1\.0"/);
-assert.match(html, /arcade\/dashboard\.css\?v=7\.1\.0/);
-assert.match(html, /arcade\/dashboard\.js\?v=7\.1\.0/);
+assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=7\.2\.0"/);
+assert.match(html, /arcade\/dashboard\.css\?v=7\.2\.0/);
+assert.match(html, /arcade\/dashboard\.js\?v=7\.2\.0/);
 assert.match(html, /data-atlas-theme="accordion"/);
 assert.ok(!html.includes('world-action'), 'no visible per-card Play buttons; artwork is the launch surface');
 assert.ok(!html.includes('launcher-launch'), 'no duplicate global Play button remains');
@@ -109,8 +109,9 @@ assert.equal(appleIcon.readUInt32BE(20), 180);
 for (const iconPath of ['arcade/icons/apple-touch-icon.png', 'arcade/icons/favicon.ico', 'arcade/icons/favicon-16.png', 'arcade/icons/favicon-32.png', 'arcade/safari-pinned-tab.svg']) {
   assert.ok(fs.existsSync(path.join(root, iconPath)), `Browser-Icon vorhanden: ${iconPath}`);
 }
-assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}7\.1\.0`/);
-assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=7\.1\.0/);
-assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=7\.1\.0/);
+assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}7\.2\.0`/);
+assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=7\.2\.0/);
+assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=7\.2\.0/);
 assert.match(serviceWorker, /caches\.open\(CACHE_NAME\)/);
+assert.match(html, /<span>V14\.0\.70<\/span>/, 'Pip-Boy-Karte zeigt aktuelle Version');
 console.log('Dashboard-Tests bestanden: vier Blueprint-Layouts, vier Spiele, Touch-Steuerung und PWA-Shell.');

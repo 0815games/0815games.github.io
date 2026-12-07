@@ -784,7 +784,8 @@ Object.assign(Game, {
     generateScaledLoot: function(playerLevel) {
         const loot = [];
         
-        const capsAmount = Math.floor(Math.random() * 20 * playerLevel) + 15;
+        let capsAmount = Math.floor(Math.random() * 20 * playerLevel) + 15;
+        if (this.state && this.state.hardcoreMode) capsAmount = Math.max(5, Math.floor(capsAmount * 0.8));
         loot.push({ id: 'caps', count: capsAmount });
         
         if(Math.random() > 0.2) {

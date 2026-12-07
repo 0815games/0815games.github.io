@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.70',
+    datum: '2026-12-06',
+    title: 'Welle 6: Ökonomie-Balancing, Harter Ödland-Modus & Portal-Sync',
+    punkte: [
+      'Optionaler *„Harter Ödland-Modus“* bei der Charaktererstellung (`#new-char-hardcore`, `UI.startGame`, `Game.init`): Belohnt mit **+25 % XP**, fordert aber **+35 % Strahlung**, **-25 % Heilung** durch Nahrung/Chems, **40 KK** Klinik-Kosten, **+10 %** Einkaufspreise, strafferes Startkapital (`25 KK`, `6` Munition), `-20 %` Kronkorken-Beute sowie ein eigenes Abzeichen (`#char-hardcore-mode-badge` in Status, Slot-Auswahl, *Vault Legends* & Game-Over).',
+      'Lategame-Kronkorken- & Munitions-Balancing (`data_items.js`, `data_recipes.js`, `data_monsters.js`, `game_core.js`, `docs/BALANCING.md`): Energiezellen (`4 KK`) und Schrotpatronen (`3 KK`) günstiger, Plasma-/Minigun-Schusskosten gesenkt, Munitions-Crafting für Mikro-/Energiezellen aufgewertet (`25×`/`12×`), Endgame-Beute bei Supermutant, Zentaur, Söldner, Wachbot (`65 KK`) und Todeskralle (`85 KK`) erhöht sowie Händlerbudget & -bestand im Lategame mit dem Spieler-Level skaliert.',
+      'Arcade-Portal-Abgleich (`index.html`, `arcade/games.json`, `manifest.webmanifest`, `sw.js`, `arcade/tests/portals.test.cjs`): Einheitlicher Titel *Pip-Boy 3003*, aktualisierte Beschreibung samt Versions-Badge (`V14.0.70`) und frischer PWA-Portal-Cache (`7.2.0`).'
+    ]
+  },
+  {
     version: '14.0.69',
     datum: '2026-12-06',
     title: 'Welle 5: Ruhmeshalle (Vault Legends) & Ödland-Chronik',

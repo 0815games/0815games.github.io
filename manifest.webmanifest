@@ -2,7 +2,7 @@
   "id": "./",
   "name": "0815 Games",
   "short_name": "0815 Games",
-  "description": "Deine Spielzentrale mit Pipboy3003, Tiny Tycoon Towns, IronPath und Schattengruft.",
+  "description": "Deine Spielzentrale mit Pip-Boy 3003, Tiny Tycoon Towns, IronPath und Schattengruft.",
   "lang": "de-DE",
   "dir": "ltr",
   "start_url": "./",
@@ -35,8 +35,8 @@
   ],
   "shortcuts": [
     {
-      "name": "Pipboy3003 starten",
-      "short_name": "Pipboy3003",
+      "name": "Pip-Boy 3003 starten",
+      "short_name": "Pip-Boy 3003",
       "url": "PipBoy3000/index.html",
       "icons": [{"src": "arcade/icons/icon-192.png", "sizes": "192x192", "type": "image/png"}]
     },

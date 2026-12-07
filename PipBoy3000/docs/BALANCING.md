@@ -3,30 +3,30 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 14.0.69
+Stand: Version 14.0.70
 
 ## 1. Waffen
 
 | Waffe | Katalog | Kampf | Munition | Verbrauch | Mun./Schuss | Preis | Preis/DMG |
 |---|---:|---:|---|---:|---:|---:|---:|
 | Alien Blaster | 80 | 80 | — | 1 | 0.00 KK | 3000 | 37.50 |
-| Grüner Zorn ★ | 56 | 56 | Energiezellen | 2 | 10.00 KK | 2100 | 37.50 |
+| Grüner Zorn ★ | 56 | 56 | Energiezellen | 2 | 8.00 KK | 2100 | 37.50 |
 | Todeskralle | 50 | 50 | — | 1 | 0.00 KK | 1000 | 20.00 |
-| Minigun | 48 | 48 | Mikro-Zellen | 5 | 10.00 KK | 1700 | 35.42 |
-| Lasergewehr | 48 | 48 | Energiezellen | 2 | 10.00 KK | 1250 | 26.04 |
+| Minigun | 48 | 48 | Mikro-Zellen | 4 | 8.00 KK | 1700 | 35.42 |
+| Lasergewehr | 48 | 48 | Energiezellen | 2 | 8.00 KK | 1250 | 26.04 |
 | Superhammer | 45 | 45 | — | 1 | 0.00 KK | 700 | 15.56 |
 | Scharfschützengewehr | 45 | 45 | .308-Munition | 1 | 3.00 KK | 1150 | 25.56 |
 | Sturmgewehr | 45 | 45 | .308-Munition | 2 | 6.00 KK | 1150 | 25.56 |
-| Plasmagewehr | 45 | 45 | Energiezellen | 3 | 15.00 KK | 900 | 20.00 |
+| Plasmagewehr | 45 | 45 | Energiezellen | 2 | 8.00 KK | 900 | 20.00 |
 | Stahlbrecher ★ | 42 | 42 | — | 1 | 0.00 KK | 1150 | 27.38 |
-| Plasmapistole | 40 | 40 | Energiezellen | 3 | 15.00 KK | 880 | 22.00 |
-| Kampfflinte | 38 | 38 | Schrotpatronen | 2 | 8.00 KK | 600 | 15.79 |
+| Plasmapistole | 40 | 40 | Energiezellen | 2 | 8.00 KK | 880 | 22.00 |
+| Kampfflinte | 38 | 38 | Schrotpatronen | 2 | 6.00 KK | 600 | 15.79 |
 | Staubläufer-Karabiner ★ | 36 | 36 | .308-Munition | 1 | 3.00 KK | 550 | 15.28 |
 | Powerfaust | 30 | 30 | — | 1 | 0.00 KK | 450 | 15.00 |
-| Doppelflinte | 30 | 30 | Schrotpatronen | 2 | 8.00 KK | 350 | 11.67 |
+| Doppelflinte | 30 | 30 | Schrotpatronen | 2 | 6.00 KK | 350 | 11.67 |
 | Vorschlaghammer | 25 | 25 | — | 1 | 0.00 KK | 180 | 7.20 |
 | .44 Revolver | 25 | 25 | .308-Munition | 1 | 3.00 KK | 250 | 10.00 |
-| Laserpistole | 22 | 22 | Energiezellen | 2 | 10.00 KK | 240 | 10.91 |
+| Laserpistole | 22 | 22 | Energiezellen | 2 | 8.00 KK | 240 | 10.91 |
 | Jagdgewehr | 20 | 20 | .308-Munition | 1 | 3.00 KK | 230 | 11.50 |
 | Ripper | 18 | 18 | — | 1 | 0.00 KK | 420 | 23.33 |
 | Nagelschläger | 16 | 16 | — | 1 | 0.00 KK | 150 | 9.38 |
@@ -127,13 +127,13 @@ Alle 14 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:724`<br>`src/ui/ui_view_town.js:1367` | 2 | 11 |
+| STR | `src/game/game_combat.js:724`<br>`src/ui/ui_view_town.js:1368` | 2 | 11 |
 | PER | `src/data/data_minigames.js:195`<br>`src/data/data_minigames.js:345`<br>`src/game/game_combat.js:652`<br>`src/game/game_combat.js:887` | 4 | 6 |
 | END | `src/game/game_core.js:177` | 1 | 45 |
-| CHA | `src/game/game_world_logic.js:768` | 1 | 0 |
+| CHA | `src/game/game_world_logic.js:770` | 1 | 0 |
 | INT | `src/data/data_minigames.js:87`<br>`src/data/data_minigames.js:447` | 2 | 4 |
-| AGI | `src/data/data_minigames.js:344`<br>`src/game/game_combat.js:991`<br>`src/ui/ui_view_town.js:1368` | 3 | -2 |
-| LUC | `src/data/data_minigames.js:297`<br>`src/game/game_combat.js:1244`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:303` | 4 | 0 |
+| AGI | `src/data/data_minigames.js:344`<br>`src/game/game_combat.js:991`<br>`src/ui/ui_view_town.js:1369` | 3 | -2 |
+| LUC | `src/data/data_minigames.js:297`<br>`src/game/game_combat.js:1245`<br>`src/game/game_core.js:183`<br>`src/ui/ui_render_minigames.js:303` | 4 | 0 |
 
 ## 5. Verbrauchsgüter
 
@@ -236,9 +236,11 @@ kommt mit rund 16 RAD durch - etwa ein halbes RadAway.
 ## 9. Wirtschaft
 
 - Waffenpreise: 0 bis 3000 KK (Median 230)
-- Startkapital: 50 KK
-- Höchste Beute pro Kampf: 50 KK
-- Kämpfe bis zur teuersten Waffe (nur Beute, ohne Verkäufe): **60**
+- Startkapital: 50 KK (Harter Ödland-Modus: 25 KK)
+- Höchste Beute pro Kampf: 85 KK
+- Durchschnittliche Munitionskosten pro Schuss (Fernkampf): 4.79 KK
+- Kämpfe bis zur teuersten Waffe (nur Beute, ohne Verkäufe): **36**
+- Händlerbudget skaliert mit Spieler-Level (700–1500 KK auf Stufe 1 bis zu ~5100 KK im Endgame)
 
 ## 10. Fazit
 

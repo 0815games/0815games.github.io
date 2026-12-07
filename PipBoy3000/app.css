@@ -1246,6 +1246,9 @@
 .border-amber-700\/70 {
     border-color: rgb(180 83 9 / 0.7)
 }
+.border-amber-700\/80 {
+    border-color: rgb(180 83 9 / 0.8)
+}
 .border-amber-900\/50 {
     border-color: rgb(120 53 15 / 0.5)
 }
@@ -1661,6 +1664,9 @@
     --tw-bg-opacity: 1;
     background-color: rgb(20 3 3 / var(--tw-bg-opacity, 1))
 }
+.bg-\[\#140900\]\/70 {
+    background-color: rgb(20 9 0 / 0.7)
+}
 .bg-\[\#1a0000\] {
     --tw-bg-opacity: 1;
     background-color: rgb(26 0 0 / var(--tw-bg-opacity, 1))
@@ -1700,6 +1706,12 @@
 }
 .bg-amber-950\/20 {
     background-color: rgb(69 26 3 / 0.2)
+}
+.bg-amber-950\/30 {
+    background-color: rgb(69 26 3 / 0.3)
+}
+.bg-amber-950\/45 {
+    background-color: rgb(69 26 3 / 0.45)
 }
 .bg-black {
     --tw-bg-opacity: 1;
@@ -1805,6 +1817,9 @@
 .bg-green-950 {
     --tw-bg-opacity: 1;
     background-color: rgb(5 46 22 / var(--tw-bg-opacity, 1))
+}
+.bg-green-950\/15 {
+    background-color: rgb(5 46 22 / 0.15)
 }
 .bg-green-950\/20 {
     background-color: rgb(5 46 22 / 0.2)
@@ -2304,9 +2319,16 @@
     --tw-text-opacity: 1;
     color: rgb(253 230 138 / var(--tw-text-opacity, 1))
 }
+.text-amber-200\/80 {
+    color: rgb(253 230 138 / 0.8)
+}
 .text-amber-300 {
     --tw-text-opacity: 1;
     color: rgb(252 211 77 / var(--tw-text-opacity, 1))
+}
+.text-amber-400 {
+    --tw-text-opacity: 1;
+    color: rgb(251 191 36 / var(--tw-text-opacity, 1))
 }
 .text-amber-400\/80 {
     color: rgb(251 191 36 / 0.8)
@@ -2569,6 +2591,9 @@
 }
 .accent-\[\#39ff14\] {
     accent-color: #39ff14
+}
+.accent-amber-400 {
+    accent-color: #fbbf24
 }
 .opacity-0 {
     opacity: 0

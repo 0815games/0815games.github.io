@@ -1479,6 +1479,91 @@ test('20. Welle 5: Ruhmeshalle (Vault Legends), Ödland-Chronik, 12 Abzeichen, H
   UI.leaveDialog();
 });
 
+test('21. Welle 6: Harter Ödland-Modus (+25% XP, +35% RAD, -25% Heilung, Abzeichen) & Lategame-Ökonomie', async () => {
+  const { window, Game } = setupGame();
+  const { WastelandChronicle, UI, Network } = window;
+  Game.loadSector = () => {};
+  Game.renderStaticMap = () => {};
+  UI.switchView = async () => {};
+
+  // 1. Lategame-Ökonomie-Werte prüfen
+  assert.equal(Game.items.ammo_cell.cost, 4, 'Energiezellen auf 4 KK ausbalanciert');
+  assert.equal(Game.items.ammo_shell.cost, 3, 'Schrotpatronen auf 3 KK ausbalanciert');
+  assert.equal(Game.items.plasma_rifle.ammoCost, 2, 'Plasmagewehr nutzt 2 Energiezellen/Schuss');
+  assert.equal(Game.monsters.deathclaw.loot, 85, 'Todeskralle droppt 85 max KK');
+  assert.equal(Game.monsters.sentryBot.loot, 65, 'Wachbot droppt 65 max KK');
+
+  // Händlerbudget skaliert mit Spieler-Level
+  Game.state.lvl = 12;
+  Game.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 0 };
+  Game.checkShopRestock();
+  assert.ok(Game.state.shop.merchantCaps >= 1950, `Händlerbudget im Endgame skaliert (${Game.state.shop.merchantCaps})`);
+
+  // 2. Charakterstart im Harten Ödland-Modus
+  Game.init(null, null, 0, 'IRONMAN', { hardcoreMode: true });
+  assert.equal(Game.state.hardcoreMode, true, 'hardcoreMode im Spielstand aktiv');
+  assert.equal(Game.state.caps, 25, 'Startkapital im Harten Modus reduziert (25 KK)');
+  assert.equal(Game.state.ammo, 6, 'Startmunition im Harten Modus reduziert (6 Schuss)');
+  assert.ok(Game.state.statsLog.chronicle.some(e => e.text.includes('Harten Ödland-Modus')), 'Start in Chronik vermerkt');
+
+  // +25 % XP
+  const xpBefore = Game.state.xp;
+  Game.gainExp(40);
+  assert.equal(Game.state.xp - xpBefore, 50, '+25 % XP-Bonus im Harten Modus (40 -> 50)');
+
+  // +35 % Strahlung
+  Game.state.perks = {};
+  Game.state.equip = {};
+  Game.state.buffs = [];
+  Game.state.radRest = 0;
+  assert.equal(Game.strahlungsDosis(20), 27, '+35 % Strahlung im Harten Modus (20 -> 27 RAD)');
+
+  // -25 % Heilung durch Stimpacks
+  Game.state.hp = 40;
+  Game.state.rads = 0;
+  Game.state.maxHp = 110;
+  Game.state.inventory = [{ id: 'stimpack', count: 2 }];
+  Game.useItem('stimpack');
+  assert.equal(Game.state.hp, 70, 'Stimpack heilt im Harten Modus 30 statt 40 HP (-25 %)');
+
+  // Klinik kostet 40 KK statt 25 KK
+  Game.state.caps = 30;
+  Game.heal();
+  assert.equal(Game.state.caps, 30, 'Klinik verweigert Heilung unter 40 KK im Harten Modus');
+  Game.state.caps = 45;
+  Game.heal();
+  assert.equal(Game.state.caps, 5, 'Klinik zieht 40 KK im Harten Modus ab');
+
+  // Eigenes Hardcore-Abzeichen im Status-Tab & Vault Legends
+  const hcBadge = WastelandChronicle.getHardcoreBadge(Game.state);
+  assert.equal(hcBadge.active, true);
+  assert.match(hcBadge.label, /HARTER ÖDLAND-MODUS/);
+  Game.state.view = 'char';
+  UI.renderCharacterVisuals(window.document.getElementById('view-container'));
+  const badgeEl = window.document.getElementById('char-hardcore-mode-badge');
+  assert.ok(badgeEl && badgeEl.textContent.includes('HARTER ÖDLAND-MODUS'), 'Hardcore-Modus-Abzeichen im Status-Tab sichtbar');
+
+  const written = {};
+  Network.active = true;
+  Network.myId = 'uid-hc';
+  Network.auth = { currentUser: { uid: 'uid-hc' } };
+  Network.db = {
+    ref: (path) => ({
+      update: async (v) => { written[path] = v; },
+      set: async (v) => { written[path] = v; }
+    })
+  };
+  Network.updateHighscore(Game.state);
+  assert.equal(written['leaderboard/IRONMAN'].hardcoreMode, true, 'hardcoreMode im Leaderboard gespeichert');
+
+  Network.getHighscores = async () => [written['leaderboard/IRONMAN']];
+  await UI.showHighscoreBoard();
+  const listEl = window.document.getElementById('highscore-list');
+  assert.ok(listEl && listEl.textContent.includes('HARTER MODUS'), 'Ruhmeshalle kennzeichnet Harten Modus');
+  UI.leaveDialog();
+});
+
+
 
 
 

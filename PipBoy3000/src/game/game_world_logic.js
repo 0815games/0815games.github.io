@@ -687,7 +687,8 @@ Object.assign(Game, {
         reduction += schutz / 100;
         reduction = Math.min(0.90, reduction);
 
-        const rest = amount * (1 - reduction);
+        const scaledAmount = this.state.hardcoreMode ? amount * 1.35 : amount;
+        const rest = scaledAmount * (1 - reduction);
         const ganz = Math.floor(rest);
 
         // Den angebrochenen Rest aufheben, damit viele kleine Dosen zusammen
@@ -727,8 +728,9 @@ Object.assign(Game, {
     },
 
     heal: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
-        if(this.state.caps >= 25) { 
-            this.state.caps -= 25; 
+        const clinicCost = (this.state && this.state.hardcoreMode) ? 40 : 25;
+        if(this.state.caps >= clinicCost) { 
+            this.state.caps -= clinicCost; 
             this.state.rads = 0; 
             this.state.hp = this.state.maxHp; 
             UI.log("BEHANDLUNG ERFOLGREICH.", "text-green-400 font-bold");
@@ -738,7 +740,7 @@ Object.assign(Game, {
                     if(typeof UI.renderCity === 'function') UI.renderCity();
                 }
             }, 1500); 
-        } else { UI.log("Zu wenig Kronkorken.", "text-red-500"); }
+        } else { UI.log(`Zu wenig Kronkorken (${clinicCost} KK nötig).`, "text-red-500"); }
     },
 
     buyAmmo: function(qty) { if (window.CoopWalkActionGuard?.isBlocked()) return; this.buyItem('ammo', qty); },
@@ -804,9 +806,10 @@ Object.assign(Game, {
             : 1;
         const caravanLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('caravan_favorite') : 0;
         const caravanBuyFactor = Math.max(0.85, 1 - (caravanLvl * 0.05));
+        const hardcorePriceFactor = (this.state && this.state.hardcoreMode) ? 1.10 : 1;
         const combinedRep = Math.max(0.65, Math.min(repFactor, cityRepFactor) * caravanBuyFactor);
         if (pricePerUnit > 0) {
-            pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor('kaufen') * combinedRep));
+            pricePerUnit = Math.max(1, Math.round(pricePerUnit * this.charismaFaktor('kaufen') * combinedRep * hardcorePriceFactor));
         }
 
         if (stock < itemsPerUnit) { if(typeof UI !== 'undefined') UI.error("Händler hat das nicht mehr."); return; }

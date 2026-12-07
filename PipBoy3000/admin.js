@@ -844,9 +844,9 @@
     ammo: { name: "Schrott-Munition (.38)", type: "ammo", cost: 1, desc: "Selbstgegossen. Passt in Rohrwaffen.", weight: 0.05 },
     ammo_10mm: { name: "10mm-Munition", type: "ammo", cost: 2, desc: "Standard-Kaliber.", weight: 0.05 },
     ammo_308: { name: ".308-Munition", type: "ammo", cost: 3, desc: "Gewehrpatronen.", weight: 0.08 },
-    ammo_shell: { name: "Schrotpatronen", type: "ammo", cost: 4, desc: "Für Flinten.", weight: 0.1 },
+    ammo_shell: { name: "Schrotpatronen", type: "ammo", cost: 3, desc: "Für Flinten.", weight: 0.1 },
     ammo_micro: { name: "Mikro-Zellen", type: "ammo", cost: 2, desc: "Minigun-Futter.", weight: 0.04 },
-    ammo_cell: { name: "Energiezellen", type: "ammo", cost: 5, desc: "Laser und Plasma.", weight: 0.1 },
+    ammo_cell: { name: "Energiezellen", type: "ammo", cost: 4, desc: "Laser und Plasma.", weight: 0.1 },
     // Pipe Weapons (Schrott)
     pipe_pistol: { name: "Rohrpistole", type: "weapon", slot: "weapon", baseDmg: 5, cost: 15, desc: "Selbstgebaut.", usesAmmo: true, ammoType: "ammo", ammoCost: 1 },
     pipe_rifle: { name: "Rohrgewehr", type: "weapon", slot: "weapon", baseDmg: 7, cost: 30, desc: "Längerer Lauf.", usesAmmo: true, ammoType: "ammo", ammoCost: 1 },
@@ -861,12 +861,12 @@
     shotgun: { name: "Doppelflinte", type: "weapon", slot: "weapon", baseDmg: 30, cost: 350, desc: "Zwei Läufe.", usesAmmo: true, ammoType: "ammo_shell", ammoCost: 2 },
     combat_shotgun: { name: "Kampfflinte", type: "weapon", slot: "weapon", baseDmg: 38, cost: 600, desc: "Magazin-geladen.", usesAmmo: true, ammoType: "ammo_shell", ammoCost: 2 },
     assault_rifle: { name: "Sturmgewehr", type: "weapon", slot: "weapon", baseDmg: 45, cost: 1150, desc: "Militärstandard.", usesAmmo: true, ammoType: "ammo_308", ammoCost: 2 },
-    minigun: { name: "Minigun", type: "weapon", slot: "weapon", baseDmg: 48, cost: 1700, desc: "Extremes Schnellfeuer (Mehrfach-Treffer).", usesAmmo: true, ammoType: "ammo_micro", ammoCost: 5 },
+    minigun: { name: "Minigun", type: "weapon", slot: "weapon", baseDmg: 48, cost: 1700, desc: "Extremes Schnellfeuer (Mehrfach-Treffer).", usesAmmo: true, ammoType: "ammo_micro", ammoCost: 4 },
     // Energy
     laser_pistol: { name: "Laserpistole", type: "weapon", slot: "weapon", baseDmg: 22, cost: 240, desc: "Vorsicht, heiß.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 2 },
     laser_rifle: { name: "Lasergewehr", type: "weapon", slot: "weapon", baseDmg: 48, cost: 1250, desc: "Lange Reichweite.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 2 },
-    plasma_pistol: { name: "Plasmapistole", type: "weapon", slot: "weapon", baseDmg: 40, cost: 880, desc: "Grüner Schleim.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 3 },
-    plasma_rifle: { name: "Plasmagewehr", type: "weapon", slot: "weapon", baseDmg: 45, cost: 900, desc: "Schmilzt Rüstung.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 3 },
+    plasma_pistol: { name: "Plasmapistole", type: "weapon", slot: "weapon", baseDmg: 40, cost: 880, desc: "Grüner Schleim.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 2 },
+    plasma_rifle: { name: "Plasmagewehr", type: "weapon", slot: "weapon", baseDmg: 45, cost: 900, desc: "Schmilzt Rüstung.", usesAmmo: true, ammoType: "ammo_cell", ammoCost: 2 },
     alien_blaster: { name: "Alien Blaster", type: "weapon", slot: "weapon", baseDmg: 80, cost: 3e3, desc: "Extraterrestrisch.", usesAmmo: false },
     // ======================================
     // === RÜSTUNGEN (Nach Sets sortiert) ===
@@ -1279,7 +1279,7 @@
       hp: 200,
       dmg: 30,
       xp: [150, 250],
-      loot: 30,
+      loot: 38,
       minLvl: 5,
       drops: [{ id: "pipe_rifle", c: 0.4 }, { id: "ammo", c: 0.8 }, { id: "gunpowder", c: 0.5 }, { id: "caps", c: 1 }]
     },
@@ -1288,7 +1288,7 @@
       hp: 500,
       dmg: 80,
       xp: [500, 800],
-      loot: 50,
+      loot: 85,
       minLvl: 10,
       drops: [{ id: "deathclaw_hand", c: 1 }, { id: "leather", c: 1 }, { id: "titanium", c: 0.5 }]
     },
@@ -1342,7 +1342,7 @@
       hp: 175,
       dmg: 32,
       xp: [170, 250],
-      loot: 15,
+      loot: 25,
       minLvl: 7,
       drops: [{ id: "nuclear_mat", c: 0.45 }, { id: "acid", c: 0.5 }, { id: "radaway", c: 0.25 }]
     },
@@ -1351,18 +1351,18 @@
       hp: 165,
       dmg: 34,
       xp: [180, 260],
-      loot: 35,
+      loot: 50,
       minLvl: 7,
-      drops: [{ id: "ammo_308", c: 0.65 }, { id: "ammo_10mm", c: 0.55 }, { id: "springs", c: 0.45 }, { id: "gunpowder", c: 0.45 }, { id: "clipboard", c: 0.3 }]
+      drops: [{ id: "ammo_308", c: 0.7 }, { id: "ammo_10mm", c: 0.6 }, { id: "springs", c: 0.45 }, { id: "gunpowder", c: 0.45 }, { id: "clipboard", c: 0.3 }]
     },
     sentryBot: {
       name: "Wachbot",
       hp: 340,
       dmg: 52,
       xp: [360, 520],
-      loot: 45,
+      loot: 65,
       minLvl: 9,
-      drops: [{ id: "fusion_core", c: 0.45 }, { id: "circuit", c: 0.8 }, { id: "titanium", c: 0.55 }, { id: "ammo_micro", c: 0.6 }]
+      drops: [{ id: "fusion_core", c: 0.45 }, { id: "circuit", c: 0.8 }, { id: "titanium", c: 0.55 }, { id: "ammo_micro", c: 0.65 }, { id: "ammo_cell", c: 0.5 }]
     }
   });
   if (typeof Game !== "undefined") Game.monsters = window.GameData.monsters;
@@ -3191,7 +3191,8 @@
         return;
       }
       if (itemDef.raw) {
-        const healAmt = itemDef.raw.heal || 0;
+        let healAmt = itemDef.raw.heal || 0;
+        if (this.state && this.state.hardcoreMode && healAmt > 0) healAmt = Math.max(1, Math.floor(healAmt * 0.75));
         const radAmt = itemDef.raw.rad || 0;
         const effectiveMax = this.state.maxHp - (this.state.rads || 0);
         if (this.state.hp >= effectiveMax && radAmt > 0) {
@@ -3210,7 +3211,9 @@
       }
       if (invItem.id === "nuka_cola") {
         const effectiveMax = this.state.maxHp - (this.state.rads || 0);
-        this.state.hp = Math.min(this.state.hp + itemDef.val, effectiveMax);
+        let colaHeal = itemDef.val || 15;
+        if (this.state && this.state.hardcoreMode) colaHeal = Math.max(1, Math.floor(colaHeal * 0.75));
+        this.state.hp = Math.min(this.state.hp + colaHeal, effectiveMax);
         this.state.caps += 1;
         this.addRadiation(5);
         UI.log("Nuka Cola: Erfrischend... und strahlend.", "text-blue-400");
@@ -3244,6 +3247,9 @@
           if (medicLvl > 0 && healAmt > 0) {
             const bonus = 1 + medicLvl * 0.2;
             healAmt = Math.floor(healAmt * bonus);
+          }
+          if (this.state && this.state.hardcoreMode && healAmt > 0) {
+            healAmt = Math.max(1, Math.floor(healAmt * 0.75));
           }
           const effectiveMax = this.state.maxHp - (this.state.rads || 0);
           if (itemDef.effect === "heal" && this.state.hp >= effectiveMax) {
@@ -3657,16 +3663,40 @@
       }
       return { id: "SURVIVOR", label: "☢️ ÖDLAND", cls: "border-green-700 text-[#39ff14] bg-green-950/25" };
     },
+    getHardcoreBadge: function(state) {
+      const s = state || (typeof Game !== "undefined" ? Game.state : null);
+      const active = Boolean(s && s.hardcoreMode);
+      const lvl = Number(s && s.lvl || 1);
+      if (!active) {
+        return {
+          id: "standard",
+          active: false,
+          label: "STANDARD-ÖDLAND",
+          cls: "border-green-900/60 text-green-600 bg-green-950/15",
+          hint: "Reguläre Ödland-Bedingungen"
+        };
+      }
+      return {
+        id: "hardcore_wasteland",
+        active: true,
+        label: lvl >= 10 ? "💀 ÖDLAND-EISENMANN" : "💀 HARTER ÖDLAND-MODUS",
+        cls: "border-amber-400 text-amber-300 bg-amber-950/45",
+        hint: "+25 % XP · +35 % RAD · -25 % Heilung · knappere Beute"
+      };
+    },
     getSummary: function(state) {
       const s = state || (typeof Game !== "undefined" ? Game.state : null);
       const log2 = s && s.statsLog ? s.statsLog : {};
       const badges = this.getBadges(s);
       const seal = this.getHardcoreSeal(s);
+      const hardcoreBadge = this.getHardcoreBadge(s);
       return {
         badges,
         badgesUnlocked: badges.filter((b) => b.ok).length,
         badgesTotal: badges.length,
         seal,
+        hardcoreMode: Boolean(s && s.hardcoreMode),
+        hardcoreBadge,
         kills: Number(s && s.kills || 0),
         bossesKilled: Number(log2.bossesKilled || 0),
         apexKilled: Number(log2.apexKilled || 0),
@@ -21291,6 +21321,7 @@
         badgesCount: chron ? chron.badgesUnlocked : 0,
         badgesTotal: chron ? chron.badgesTotal : 12,
         seal: chron ? chron.seal.label : "☢️ ÖDLAND",
+        hardcoreMode: Boolean(gameState.hardcoreMode),
         status: "alive",
         owner: this.myId,
         timestamp: Date.now()
@@ -21319,6 +21350,7 @@
         badgesCount: chron ? chron.badgesUnlocked : 0,
         badgesTotal: chron ? chron.badgesTotal : 12,
         seal: chron ? chron.seal.label : "☢️ ÖDLAND",
+        hardcoreMode: Boolean(gameState.hardcoreMode),
         deathCause: String(gameState.deathCause || "Ödland-Tod").slice(0, 80),
         status: "dead",
         owner: this.myId,

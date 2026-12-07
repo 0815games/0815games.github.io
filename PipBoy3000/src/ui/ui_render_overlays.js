@@ -654,6 +654,7 @@ Object.assign(UI, {
                     row.appendChild(topLine);
 
                     const metaBits = [];
+                    if (entry.hardcoreMode) metaBits.push('💀 HARTER MODUS');
                     if (entry.seal) metaBits.push(String(entry.seal));
                     if (Number.isFinite(entry.badgesCount)) metaBits.push(`Abzeichen ${entry.badgesCount}/${entry.badgesTotal || 12}`);
                     if (Number(entry.dungeonsCleared) > 0) metaBits.push(`Dungeons ${entry.dungeonsCleared}`);
@@ -1237,13 +1238,15 @@ Object.assign(UI, {
         
         overlay.onclick = null; 
 
+        const isHardcore = Boolean(typeof Game !== 'undefined' && Game.state && Game.state.hardcoreMode);
         const box = document.createElement('div');
         box.className = "pip-modal-box border-red-500 text-center pointer-events-auto mx-4";
         box.style.boxShadow = "0 0 32px rgba(239, 68, 68, 0.35)";
         box.innerHTML = `
             <div class="text-5xl text-red-500 mb-3 font-bold">☠️</div>
-            <h1 class="text-3xl font-bold text-red-500 mb-4 tracking-widest border-b-2 border-red-700 pb-2">PERMADEATH AKTIV</h1>
-            <p class="text-red-300 font-mono text-base mb-6 leading-relaxed">WARNUNG, BEWOHNER!<br>Das Ödland kennt keine Gnade.<br>Wenn deine HP auf 0 fallen, wird dieser Charakter<br><span class="font-bold text-[#39ff14] bg-red-950 px-1">DAUERHAFT GELÖSCHT</span>.</p>
+            <h1 class="text-3xl font-bold text-red-500 mb-4 tracking-widest border-b-2 border-red-700 pb-2">${isHardcore ? 'HARTER ÖDLAND-MODUS · PERMADEATH' : 'PERMADEATH AKTIV'}</h1>
+            <p class="text-red-300 font-mono text-base mb-4 leading-relaxed">WARNUNG, BEWOHNER!<br>Das Ödland kennt keine Gnade.<br>Wenn deine HP auf 0 fallen, wird dieser Charakter<br><span class="font-bold text-[#39ff14] bg-red-950 px-1">DAUERHAFT GELÖSCHT</span>.</p>
+            ${isHardcore ? '<p class="text-amber-300 font-mono text-xs mb-5 border border-amber-700/80 bg-amber-950/30 p-2">💀 HARTER MODUS AKTIV: +25 % XP, +35 % Strahlung, -25 % Heilung, knappere Beute &amp; teurere Klinik/Händler.</p>' : ''}
             <button type="button" class="action-button w-full border-red-500 text-red-400 font-bold py-3 text-xl" onclick="UI.leaveDialog()">ICH HABE VERSTANDEN</button>
         `;
         overlay.appendChild(box);
@@ -1276,9 +1279,10 @@ Object.assign(UI, {
                 cLine.textContent = `💀 TODESURSACHE: ${finalCause}`;
                 const sLine = document.createElement('div');
                 sLine.className = 'text-yellow-300';
+                const hcTag = Game.state.hardcoreMode ? ' · 💀 HARTER MODUS' : '';
                 sLine.textContent = chron
-                    ? `Stufe ${Game.state.lvl || 1} · ${chron.kills} Kills · ${chron.bossesKilled} Bosse · ${chron.badgesUnlocked}/${chron.badgesTotal} Abzeichen · ${chron.seal.label}`
-                    : `Stufe ${Game.state.lvl || 1} · ${Game.state.kills || 0} Kills`;
+                    ? `Stufe ${Game.state.lvl || 1} · ${chron.kills} Kills · ${chron.bossesKilled} Bosse · ${chron.badgesUnlocked}/${chron.badgesTotal} Abzeichen · ${chron.seal.label}${hcTag}`
+                    : `Stufe ${Game.state.lvl || 1} · ${Game.state.kills || 0} Kills${hcTag}`;
                 chronBox.append(cLine, sLine);
             }
         }

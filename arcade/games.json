@@ -1,10 +1,11 @@
 [
   {
     "id": "pipboy",
-    "title": "Pipboy3003",
+    "title": "Pip-Boy 3003",
+    "version": "14.0.70",
     "path": "PipBoy3000/index.html",
     "category": "Ödland-RPG",
-    "description": "Ein grünes Signal im Ödland. Zeit, deine eigene Geschichte zu schreiben.",
+    "description": "Ein grünes Signal im Ödland: 3 Städte, V.A.T.S., Modding, Koop und Harter Modus.",
     "image": "PipBoy3000/assets/vault-eingang.jpg",
     "accent": "#b1e6a2"
   },

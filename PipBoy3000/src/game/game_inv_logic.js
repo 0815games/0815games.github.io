@@ -1119,7 +1119,8 @@ Object.assign(Game, {
         // zwischen "jetzt essen" und "erst am Lagerfeuer braten"
         // (docs/BALANCE_BEFUNDE.md, Nachtrag ROHE NAHRUNG).
         if(itemDef.raw) {
-            const healAmt = itemDef.raw.heal || 0;
+            let healAmt = itemDef.raw.heal || 0;
+            if (this.state && this.state.hardcoreMode && healAmt > 0) healAmt = Math.max(1, Math.floor(healAmt * 0.75));
             const radAmt = itemDef.raw.rad || 0;
             const effectiveMax = this.state.maxHp - (this.state.rads || 0);
 
@@ -1141,7 +1142,9 @@ Object.assign(Game, {
 
         if(invItem.id === 'nuka_cola') {
             const effectiveMax = this.state.maxHp - (this.state.rads || 0);
-            this.state.hp = Math.min(this.state.hp + itemDef.val, effectiveMax);
+            let colaHeal = itemDef.val || 15;
+            if (this.state && this.state.hardcoreMode) colaHeal = Math.max(1, Math.floor(colaHeal * 0.75));
+            this.state.hp = Math.min(this.state.hp + colaHeal, effectiveMax);
             this.state.caps += 1;
             this.addRadiation(5);
             UI.log("Nuka Cola: Erfrischend... und strahlend.", "text-blue-400");
@@ -1177,6 +1180,9 @@ Object.assign(Game, {
                 if(medicLvl > 0 && healAmt > 0) {
                     const bonus = 1 + (medicLvl * 0.2); 
                     healAmt = Math.floor(healAmt * bonus);
+                }
+                if (this.state && this.state.hardcoreMode && healAmt > 0) {
+                    healAmt = Math.max(1, Math.floor(healAmt * 0.75));
                 }
 
                 const effectiveMax = this.state.maxHp - (this.state.rads || 0);
@@ -1672,16 +1678,41 @@ window.WastelandChronicle = {
         return { id: 'SURVIVOR', label: '☢️ ÖDLAND', cls: 'border-green-700 text-[#39ff14] bg-green-950/25' };
     },
 
+    getHardcoreBadge: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const active = Boolean(s && s.hardcoreMode);
+        const lvl = Number((s && s.lvl) || 1);
+        if (!active) {
+            return {
+                id: 'standard',
+                active: false,
+                label: 'STANDARD-ÖDLAND',
+                cls: 'border-green-900/60 text-green-600 bg-green-950/15',
+                hint: 'Reguläre Ödland-Bedingungen'
+            };
+        }
+        return {
+            id: 'hardcore_wasteland',
+            active: true,
+            label: lvl >= 10 ? '💀 ÖDLAND-EISENMANN' : '💀 HARTER ÖDLAND-MODUS',
+            cls: 'border-amber-400 text-amber-300 bg-amber-950/45',
+            hint: '+25 % XP · +35 % RAD · -25 % Heilung · knappere Beute'
+        };
+    },
+
     getSummary: function(state) {
         const s = state || (typeof Game !== 'undefined' ? Game.state : null);
         const log = (s && s.statsLog) ? s.statsLog : {};
         const badges = this.getBadges(s);
         const seal = this.getHardcoreSeal(s);
+        const hardcoreBadge = this.getHardcoreBadge(s);
         return {
             badges,
             badgesUnlocked: badges.filter(b => b.ok).length,
             badgesTotal: badges.length,
             seal,
+            hardcoreMode: Boolean(s && s.hardcoreMode),
+            hardcoreBadge,
             kills: Number((s && s.kills) || 0),
             bossesKilled: Number(log.bossesKilled || 0),
             apexKilled: Number(log.apexKilled || 0),

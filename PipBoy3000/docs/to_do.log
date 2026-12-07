@@ -1,8 +1,13 @@
 # Pip-Boy 3003 — Aufgaben- & Statusliste
-# Stand: 06.12.2026 (aktualisiert zu v14.0.69)
+# Stand: 06.12.2026 (aktualisiert zu v14.0.70)
 
 ## Erledigt
 
+- [x] WELLE 6 (`v14.0.70`): Lategame-Kronkorken-/Munitions-Balancing
+      (`data_items`, `data_recipes`, `data_monsters`, `checkShopRestock`,
+      `docs/BALANCING.md`), optionaler *„Harter Ödland-Modus“* (+25 % XP,
+      +35 % Strahlung, -25 % Heilung, straffere Beute/Preise, eigenes
+      Abzeichen) sowie Arcade-Portal-Abgleich (`/index.html`, `/arcade/`, `7.2.0`).
 - [x] WELLE 5 (`v14.0.69`): Erweiterte *Vault Legends* (Bosse, Filter,
       Hardcore-Siegel, Todesursache), `WastelandChronicle` mit 12 Abzeichen
       und Live-Meilenstein-Chronik im Status-Tab & Game-Over.

@@ -331,14 +331,13 @@ window.Game = {
     
     gainExp: function(amount) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         const perkLvl = this.getPerkLevel('swift_learner');
-        let finalAmount = amount;
-        if (perkLvl > 0) {
-            const multi = 1 + (perkLvl * 0.05); 
-            finalAmount = Math.floor(amount * multi);
-        }
+        const hardcoreMult = (this.state && this.state.hardcoreMode) ? 1.25 : 1;
+        const multi = 1 + (perkLvl * 0.05);
+        const finalAmount = Math.floor(amount * multi * hardcoreMult);
         this.state.xp += finalAmount;
-        if(perkLvl > 0 && finalAmount > amount) {
-            UI.log(`+${finalAmount} XP (Bonus!)`, "text-yellow-400");
+        if(finalAmount > amount) {
+            const hcTag = (this.state && this.state.hardcoreMode) ? ' · Harter Modus' : '';
+            UI.log(`+${finalAmount} XP (Bonus!${hcTag})`, "text-yellow-400");
         } else {
             UI.log(`+${finalAmount} XP`, "text-yellow-400");
         }
@@ -521,17 +520,18 @@ window.Game = {
     checkShopRestock: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         const now = Date.now(); if(!this.state.shop) this.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1000 };
         if(now >= this.state.shop.nextRestock) {
+            const lvl = Math.max(1, Number((this.state && this.state.lvl) || 1));
+            const tierBonus = Math.min(8, Math.floor((lvl - 1) / 2));
             const stock = {}; stock['stimpack'] = 2+Math.floor(Math.random()*4); stock['radaway']=1+Math.floor(Math.random()*3); stock['nuka_cola']=3+Math.floor(Math.random()*5);
-            // Munitionslager je Sorte. Die Menge haengt am Preis: teure Energie-
-            // zellen liegen seltener im Regal als Schrott-Munition.
-            this.state.shop.ammoStock = 30 + (Math.floor(Math.random() * 9) * 10);
+            // Munitionslager je Sorte. Im Lategame steigt das Angebot behutsam mit.
+            this.state.shop.ammoStock = 40 + (Math.floor(Math.random() * 8) * 10);
             this.state.shop.ammoStockByType = {
-                ammo: 30 + (Math.floor(Math.random() * 9) * 10),
-                ammo_10mm: 20 + (Math.floor(Math.random() * 8) * 10),
-                ammo_308: 10 + (Math.floor(Math.random() * 5) * 10),
-                ammo_shell: 10 + (Math.floor(Math.random() * 4) * 10),
-                ammo_micro: 20 + (Math.floor(Math.random() * 8) * 10),
-                ammo_cell: 10 + (Math.floor(Math.random() * 3) * 10)
+                ammo: 40 + (Math.floor(Math.random() * 8) * 10),
+                ammo_10mm: 30 + (Math.floor(Math.random() * 7) * 10),
+                ammo_308: 20 + (tierBonus * 10) + (Math.floor(Math.random() * 5) * 10),
+                ammo_shell: 20 + (tierBonus * 10) + (Math.floor(Math.random() * 4) * 10),
+                ammo_micro: 30 + (tierBonus * 10) + (Math.floor(Math.random() * 8) * 10),
+                ammo_cell: 20 + (tierBonus * 10) + (Math.floor(Math.random() * 4) * 10)
             };
             stock['camp_kit'] = 1;
             // Ausbau- und Werkbankmaterial: verlaessliche Alternative zu Zufallsbeute.
@@ -545,7 +545,7 @@ window.Game = {
             stock['flash_grenade'] = 2 + Math.floor(Math.random() * 2);
             stock['emp_grenade'] = 1 + Math.floor(Math.random() * 2);
             stock['stealth_boy'] = 1;
-            this.state.shop.merchantCaps = 500 + Math.floor(Math.random() * 1000);
+            this.state.shop.merchantCaps = (700 + tierBonus * 250) + Math.floor(Math.random() * (800 + tierBonus * 200));
             this.state.shop.stock = stock; this.state.shop.nextRestock = now + 3600000;
             if(typeof UI !== 'undefined') UI.log("Händler hat neue Ware.", "text-green-500");
         }
@@ -722,7 +722,7 @@ window.Game = {
         return !vorhanden;
     },
 
-    init: function(saveData, spawnTarget=null, slotIndex=0, newName=null) { if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return; if (window.CoopWalkActionGuard?.isBlocked()) return; if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
+    init: function(saveData, spawnTarget=null, slotIndex=0, newName=null, options=null) { if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return; if (window.CoopWalkActionGuard?.isBlocked()) return; if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
         this.worldData = {}; this.initCache();
         if (!this._lifecycleListenersBound) {
             this._lifecycleListenersBound = true;
@@ -749,6 +749,7 @@ window.Game = {
 
             if (saveData) {
                 this.state = saveData;
+                if (typeof this.state.hardcoreMode !== 'boolean') this.state.hardcoreMode = false;
                 // Bestehende einfache Materialstapel ohne Verlust zusammenführen.
                 if (this.ordneInventarStapel()) this.isDirty = true;
                 // FIX: Seed Sicherheit für alte Spielstände
@@ -791,13 +792,15 @@ window.Game = {
                 const startWeapon = this.items['fists'] ? { ...this.items['fists'] } : { id: 'fists', name: 'Fäuste', baseDmg: 2, type: 'weapon' };
                 const startBody = this.items['vault_suit'] ? { ...this.items['vault_suit'] } : { id: 'vault_suit', name: 'Vault-Anzug', def: 1, type: 'body' };
 
+                const hardcoreMode = Boolean(options && options.hardcoreMode);
                 this.state = {
                     saveSlot: slotIndex, worldSeed: seed, playerName: newName || "SURVIVOR",
+                    hardcoreMode: hardcoreMode,
                     sector: startSector, startSector: startSector, worldPOIs: defaultPOIs,
                     player: {x: 25, y: 25, rot: 0},
                     stats: { STR: 5, PER: 5, END: 5, INT: 5, AGI: 5, LUC: 5 }, 
                     equip: { weapon: startWeapon, body: startBody }, 
-                    inventory: [], hp: 100, maxHp: 100, xp: 0, lvl: 1, caps: 50, ammo: 0, statPoints: 0, perkPoints: 0, perks: {}, 
+                    inventory: [], hp: 100, maxHp: 100, xp: 0, lvl: 1, caps: hardcoreMode ? 25 : 50, ammo: 0, statPoints: 0, perkPoints: 0, perks: {}, 
                     camp: null, zeltStarthilfeErhalten: true, rads: 0, kills: 0, view: 'map', zone: 'Ödland', inDialog: false, isGameOver: false,
                     explored: {}, visitedSectors: [`${startSector.x},${startSector.y}`],
                     activeQuests: [], completedQuests: [], knownRecipes: ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo'],
@@ -805,10 +808,13 @@ window.Game = {
                 };
                 this.state.inventory.push({id: 'camp_kit', count: 1, isNew: true});
                 this.state.inventory.push({id: 'stimpack', count: 1, isNew: true});
-                this.state.inventory.push({id: 'ammo', count: 10, isNew: true});
+                this.state.inventory.push({id: 'ammo', count: hardcoreMode ? 6 : 10, isNew: true});
+                if (hardcoreMode && window.WastelandChronicle) {
+                    window.WastelandChronicle.record(this.state, '💀', 'Gestartet im Harten Ödland-Modus (+25% XP)');
+                }
                 this.syncAmmo(); this.recalcStats(); this.state.hp = this.state.maxHp;
                 this.checkNewQuests(); 
-                if(typeof UI !== 'undefined') UI.log(">> Neuer Charakter erstellt.", "text-green-400");
+                if(typeof UI !== 'undefined') UI.log(hardcoreMode ? ">> Neuer Charakter erstellt (💀 HARTER ÖDLAND-MODUS)." : ">> Neuer Charakter erstellt.", hardcoreMode ? "text-amber-300 font-bold" : "text-green-400");
                 this.saveGame(true); 
             }
 

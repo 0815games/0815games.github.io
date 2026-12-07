@@ -311,11 +311,17 @@ function analyseEconomy(window, weapons) {
   const quote = (p) => preise[Math.floor(preise.length * p)];
   const monster = Object.values(Game.monsters);
   const maxLoot = Math.max(...monster.map(m => Number(m.loot) || 0));
+  const fernkampf = weapons.filter(w => !w.nahkampf);
+  const avgMunKosten = fernkampf.length
+    ? fernkampf.reduce((s, w) => s + w.munitionKosten, 0) / fernkampf.length
+    : 0;
 
   return {
     waffenPreise: {min: preise[0], median: quote(0.5), max: preise[preise.length - 1]},
     startKapital: 50,
+    startKapitalHardcore: 25,
     maxBeuteProKampf: maxLoot,
+    avgMunKostenFernkampf: Math.round(avgMunKosten * 100) / 100,
     // Wie viele Kämpfe bis zur teuersten Waffe, wenn alles Beute ist
     kaempfeBisTopWaffe: maxLoot > 0 ? Math.ceil(preise[preise.length - 1] / maxLoot) : null
   };
@@ -536,11 +542,13 @@ export function buildReport() {
   l.push('## 9. Wirtschaft');
   l.push('');
   l.push(`- Waffenpreise: ${economy.waffenPreise.min} bis ${economy.waffenPreise.max} KK (Median ${economy.waffenPreise.median})`);
-  l.push(`- Startkapital: ${economy.startKapital} KK`);
+  l.push(`- Startkapital: ${economy.startKapital} KK (Harter Ödland-Modus: ${economy.startKapitalHardcore} KK)`);
   l.push(`- Höchste Beute pro Kampf: ${economy.maxBeuteProKampf} KK`);
+  l.push(`- Durchschnittliche Munitionskosten pro Schuss (Fernkampf): ${eur(economy.avgMunKostenFernkampf)} KK`);
   if (economy.kaempfeBisTopWaffe !== null) {
     l.push(`- Kämpfe bis zur teuersten Waffe (nur Beute, ohne Verkäufe): **${economy.kaempfeBisTopWaffe}**`);
   }
+  l.push('- Händlerbudget skaliert mit Spieler-Level (700–1500 KK auf Stufe 1 bis zu ~5100 KK im Endgame)');
   l.push('');
 
   // --- Fazit ---

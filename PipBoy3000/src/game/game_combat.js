@@ -1102,6 +1102,7 @@ window.Combat = {
                 let maxLoot = Number(this.enemy.loot);
                 if (!isNaN(maxLoot) && maxLoot > 0) {
                     let caps = Math.floor(Math.random() * maxLoot) + 1;
+                    if (Game.state && Game.state.hardcoreMode) caps = Math.max(1, Math.floor(caps * 0.8));
                     if(Game.state) Game.state.caps = (Game.state.caps || 0) + caps;
                     this.log(`Gefunden: ${caps} Kronkorken`, 'text-yellow-200');
                 }

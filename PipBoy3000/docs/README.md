@@ -1,4 +1,4 @@
-# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.69)
+# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.70)
 **Herausgeber:** Vault-Tec Publikationen (Post-War Edition) · **Status:** Genehmigt für Vault-101-Bewohner
 
 Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 2.0, Waffen-Modding, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
@@ -8,7 +8,8 @@ Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zei
 ## 💀 1. Die Goldene Regel (Permadeath & Spielstände)
 **DAS ÖDLAND VERZEIHT NICHTS.** Pip-Boy 3003 arbeitet im Permadeath-Modus:
 - Fallen deine **TP (Trefferpunkte)** auf 0, stirbt dein Charakter unwiderruflich.
-- Dein Online-Slot wird gelöscht, dein Inventar geht verloren und dein Name wandert in die **Vault Legends (Hall of Legends)**.
+- Dein Online-Slot wird gelöscht, dein Inventar geht verloren und dein Name wandert in die **Vault Legends (Hall of Legends)** samt Todesursache, Hardcore-Siegel, erlegten Bossen und Abzeichen.
+- **Optionaler „Harter Ödland-Modus“:** Bei der Charakter-Erstellung zuschaltbar (**+25 % XP**, aber **+35 % Strahlung**, **-25 % Heilung**, straffere Beute/Preise und eigenes **Hardcore-Abzeichen**).
 - **Überlebenstipp:** Bei knappen TP lieber **FLIEHEN** (`FLUCHT` oder `ESC`), Stimpacks nutzen oder in Vault 101 ausruhen.
 - **Online & Offline:** Mit Konto stehen dir **5 Cloud-Slots** zur Verfügung; bei fehlender Netzverbindung startet der lokale **Offline-Modus** (`SURVIVOR`). Ein aktiver **AFK-Schutz** schützt dich vor unbeabsichtigtem Timeout.
 

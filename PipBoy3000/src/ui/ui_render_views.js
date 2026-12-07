@@ -397,10 +397,14 @@ Object.assign(UI, {
                     const badges = chronSummary ? chronSummary.badges : [];
                     const badgesUnlocked = chronSummary ? chronSummary.badgesUnlocked : badges.filter(b => b.ok).length;
                     const seal = chronSummary ? chronSummary.seal : { label: '☢️ ÖDLAND', cls: 'border-green-700 text-[#39ff14]' };
+                    const modeBadge = chronSummary && chronSummary.hardcoreBadge ? chronSummary.hardcoreBadge : null;
                     blocks.push(`<div id="char-milestones" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs">
                         <div class="flex flex-wrap justify-between items-center gap-2 mb-1.5">
                             <span class="text-yellow-400 font-bold tracking-widest uppercase">★ ÖDLAND-ABZEICHEN (${badgesUnlocked}/${badges.length})</span>
-                            <span id="char-hardcore-seal" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${seal.cls}">${seal.label}</span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                ${modeBadge && modeBadge.active ? `<span id="char-hardcore-mode-badge" title="${modeBadge.hint}" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${modeBadge.cls}">${modeBadge.label}</span>` : ''}
+                                <span id="char-hardcore-seal" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${seal.cls}">${seal.label}</span>
+                            </div>
                         </div>
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                             ${badges.map(b => `<div title="${b.hint}" class="px-2 py-1 border ${b.ok ? 'border-[#39ff14] text-[#39ff14] bg-green-950/40 font-bold' : 'border-green-900/40 text-green-800 opacity-55'} truncate text-[11px]">${b.ok ? '✔' : '○'} ${b.label}</div>`).join('')}
@@ -625,7 +629,7 @@ Object.assign(UI, {
                     slot.innerHTML = `
                         <div class="flex justify-between items-center w-full gap-2">
                             <div class="flex flex-col z-10 min-w-0">
-                                <span class="text-xl text-red-400 font-bold truncate">☠️ ${save.playerName}</span>
+                                <span class="text-xl text-red-400 font-bold truncate">☠️ ${save.playerName}${save.hardcoreMode ? ' <span class="text-xs text-amber-300 font-mono">[💀 HART]</span>' : ''}</span>
                                 <span class="text-xs text-red-300/80 font-mono">VERSTORBEN (Level ${save.lvl})</span>
                             </div>
                             <button type="button" onclick="event.stopPropagation(); UI.deleteSaveSlot(${i})" class="action-button border-red-500 text-red-400 font-bold px-3 text-sm shrink-0" style="min-height: 2.2rem;">
@@ -637,8 +641,8 @@ Object.assign(UI, {
                     slot.className += " cursor-pointer hover:border-[#39ff14] flex justify-between items-center group gap-2";
                     slot.innerHTML = `
                         <div class="flex flex-col z-10 min-w-0">
-                            <span class="text-xl text-yellow-400 font-bold truncate">👤 ${save.playerName}</span>
-                            <span class="text-xs text-green-400 font-mono">Level ${save.lvl}</span>
+                            <span class="text-xl text-yellow-400 font-bold truncate">👤 ${save.playerName}${save.hardcoreMode ? ' <span class="text-xs text-amber-300 font-mono">[💀 HART]</span>' : ''}</span>
+                            <span class="text-xs text-green-400 font-mono">Level ${save.lvl}${save.hardcoreMode ? ' · +25% XP' : ''}</span>
                         </div>
                         <button type="button" class="action-button px-3 text-sm font-bold shrink-0" style="min-height: 2.2rem;">START ▶</button>
                     `;

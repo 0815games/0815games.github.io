@@ -465,6 +465,7 @@ const UI = {
             charSlotsList: document.getElementById('char-slots-list'),
             newCharOverlay: document.getElementById('new-char-overlay'),
             inputNewCharName: document.getElementById('new-char-name'),
+            chkHardcoreMode: document.getElementById('new-char-hardcore'),
             btnCreateCharConfirm: document.getElementById('btn-create-char'),
             btnCharDeleteAction: document.getElementById('btn-char-delete-action'),
             btnCharBack: document.getElementById('btn-char-back'),
@@ -519,7 +520,7 @@ const UI = {
         return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || (navigator.maxTouchPoints && navigator.maxTouchPoints > 0);
     },
 
-    startGame: async function(saveData, slotIndex, newName=null) {
+    startGame: async function(saveData, slotIndex, newName=null, options=null) {
         // Ein asynchron begonnener Start darf keinen geschützten Gastzustand
         // ersetzen – auch nicht, wenn die Sperre während der Animation kurz
         // gesetzt und anschließend wieder aufgehoben wurde.
@@ -556,7 +557,7 @@ const UI = {
         }
         
         const isNewGame = !saveData;
-        Game.init(saveData, null, slotIndex, newName);
+        Game.init(saveData, null, slotIndex, newName, options);
         // Bestehende Online-Charaktere anmelden; neue Charaktere werden nach
         // ihrer ersten bestätigten Cloud-Speicherung erneut berücksichtigt.
         if (!isNewGame && window.Social && typeof window.Social.automatischRegistrieren === 'function') {
@@ -785,6 +786,7 @@ const UI = {
         else {
             this.els.newCharOverlay.classList.remove('hidden');
             this.els.inputNewCharName.value = "";
+            if (this.els.chkHardcoreMode) this.els.chkHardcoreMode.checked = false;
             this.els.inputNewCharName.focus();
         }
     },

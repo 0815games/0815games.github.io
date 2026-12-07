@@ -396,6 +396,7 @@ const Network = window.Network = {
             badgesCount: chron ? chron.badgesUnlocked : 0,
             badgesTotal: chron ? chron.badgesTotal : 12,
             seal: chron ? chron.seal.label : '☢️ ÖDLAND',
+            hardcoreMode: Boolean(gameState.hardcoreMode),
             status: 'alive',
             owner: this.myId,
             timestamp: Date.now()
@@ -429,6 +430,7 @@ const Network = window.Network = {
             badgesCount: chron ? chron.badgesUnlocked : 0,
             badgesTotal: chron ? chron.badgesTotal : 12,
             seal: chron ? chron.seal.label : '☢️ ÖDLAND',
+            hardcoreMode: Boolean(gameState.hardcoreMode),
             deathCause: String(gameState.deathCause || 'Ödland-Tod').slice(0, 80),
             status: 'dead', 
             owner: this.myId,
