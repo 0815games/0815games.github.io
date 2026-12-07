@@ -21570,27 +21570,60 @@
         };
       });
     }
+    const isDeniedError = (err) => /permission_denied|PERMISSION_DENIED/i.test(`${err?.code || ""} ${err?.message || ""}`);
+    const normalizeChestKey = (chestKey) => {
+      const mColon = /^(\d{1,2}),(\d{1,2}):(\d{1,2}),(\d{1,2})$/.exec(String(chestKey || ""));
+      if (mColon) return { legacy: `${mColon[1]},${mColon[2]}:${mColon[3]},${mColon[4]}`, rtdb: `${mColon[1]}_${mColon[2]}_${mColon[3]}_${mColon[4]}` };
+      const mUnder = /^(\d{1,2})_(\d{1,2})_(\d{1,2})_(\d{1,2})$/.exec(String(chestKey || ""));
+      if (mUnder) return { legacy: `${mUnder[1]},${mUnder[2]}:${mUnder[3]},${mUnder[4]}`, rtdb: `${mUnder[1]}_${mUnder[2]}_${mUnder[3]}_${mUnder[4]}` };
+      return null;
+    };
+    const normalizePing = (rawPing) => {
+      if (!isObj(rawPing) || !Number.isInteger(rawPing.x) || !Number.isInteger(rawPing.y)) return null;
+      return {
+        id: typeof rawPing.id === "string" ? rawPing.id : "",
+        x: rawPing.x,
+        y: rawPing.y,
+        sx: Number.isInteger(rawPing.sx) ? rawPing.sx : 0,
+        sy: Number.isInteger(rawPing.sy) ? rawPing.sy : 0,
+        label: typeof rawPing.label === "string" ? rawPing.label.slice(0, 32) : "PING",
+        at: Number.isFinite(rawPing.at) ? rawPing.at : 0
+      };
+    };
     async function readPartnerProfile(teamId) {
       const { partnerUid } = await requireTeamMember(teamId);
       if (!isKey(partnerUid)) return null;
-      const raw = await read(`coopDirect/teams/${teamId}/profiles/${partnerUid}`).catch(() => null);
-      if (!isObj(raw)) return null;
+      const [raw, directPing, directChests] = await Promise.all([
+        read(`coopDirect/teams/${teamId}/profiles/${partnerUid}`).catch(() => null),
+        read(`coopDirect/teams/${teamId}/pings/${partnerUid}`).catch(() => null),
+        read(`coopDirect/teams/${teamId}/chests`).catch(() => null)
+      ]);
+      if (!isObj(raw) && !isObj(directPing) && !isObj(directChests)) return null;
+      const profileObj = isObj(raw) ? raw : {};
+      const pDirect = normalizePing(directPing);
+      const pLegacy = normalizePing(profileObj.ping);
+      const bestPing = pDirect && (!pLegacy || pDirect.at >= pLegacy.at) ? pDirect : pLegacy;
+      const chestSet = /* @__PURE__ */ new Set();
+      if (Array.isArray(profileObj.openedChests)) {
+        for (const k of profileObj.openedChests) {
+          const norm = normalizeChestKey(k);
+          if (norm) chestSet.add(norm.legacy);
+        }
+      }
+      if (isObj(directChests)) {
+        for (const k of Object.keys(directChests)) {
+          const norm = normalizeChestKey(k);
+          if (norm) chestSet.add(norm.legacy);
+        }
+      }
       return {
         uid: partnerUid,
-        hp: Number.isFinite(raw.hp) ? raw.hp : null,
-        maxHp: Number.isFinite(raw.maxHp) ? raw.maxHp : null,
-        lvl: Number.isInteger(raw.lvl) ? raw.lvl : null,
-        weaponName: typeof raw.weaponName === "string" ? raw.weaponName.slice(0, 40) : null,
-        ping: isObj(raw.ping) && Number.isInteger(raw.ping.x) && Number.isInteger(raw.ping.y) ? {
-          id: typeof raw.ping.id === "string" ? raw.ping.id : "",
-          x: raw.ping.x,
-          y: raw.ping.y,
-          sx: Number.isInteger(raw.ping.sx) ? raw.ping.sx : 0,
-          sy: Number.isInteger(raw.ping.sy) ? raw.ping.sy : 0,
-          label: typeof raw.ping.label === "string" ? raw.ping.label.slice(0, 32) : "PING",
-          at: Number.isFinite(raw.ping.at) ? raw.ping.at : 0
-        } : null,
-        openedChests: Array.isArray(raw.openedChests) ? raw.openedChests.filter((k) => typeof k === "string" && /^\d+,\d+:\d+,\d+$/.test(k)).slice(-40) : []
+        hp: Number.isFinite(profileObj.hp) ? profileObj.hp : null,
+        maxHp: Number.isFinite(profileObj.maxHp) ? profileObj.maxHp : null,
+        lvl: Number.isInteger(profileObj.lvl) ? profileObj.lvl : null,
+        weaponName: typeof profileObj.weaponName === "string" ? profileObj.weaponName.slice(0, 40) : null,
+        ping: bestPing,
+        openedChests: [...chestSet].slice(-60)
       };
     }
     async function publishPing(teamId, { x, y, sx, sy, label = "HIERHIN" } = {}) {
@@ -21601,13 +21634,21 @@
       const g = getGame();
       const ping = {
         id: randomHex2().slice(0, 12),
+        uid,
         x,
         y,
         sx,
         sy,
         label: String(label || "HIERHIN").slice(0, 32),
-        at: now()
+        at: now(),
+        session
       };
+      try {
+        await write(`coopDirect/teams/${teamId}/pings/${uid}`, ping);
+        return ping;
+      } catch (err) {
+        if (!isDeniedError(err)) throw err;
+      }
       await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, (cur) => {
         const base = isObj(cur) ? copy3(cur) : g?.state && !g.state.isGameOver ? { ...buildPlayerCombatProfile(uid, g.state, activeItems()), lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1 } : { uid };
         return { ...base, uid, session, ping };
@@ -21615,15 +21656,54 @@
       return ping;
     }
     async function recordOpenedChest(teamId, chestKey) {
-      if (typeof chestKey !== "string" || !/^\d+,\d+:\d+,\d+$/.test(chestKey)) return;
+      const norm = normalizeChestKey(chestKey);
+      if (!norm) return;
       const { uid, session } = await requireTeamMember(teamId);
       const g = getGame();
       await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, (cur) => {
         const base = isObj(cur) ? copy3(cur) : g?.state && !g.state.isGameOver ? { ...buildPlayerCombatProfile(uid, g.state, activeItems()), lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1 } : { uid };
         const prev = Array.isArray(base.openedChests) ? base.openedChests.filter((k) => typeof k === "string") : [];
-        if (prev.includes(chestKey)) return { ...base, uid, session };
-        return { ...base, uid, session, openedChests: [...prev, chestKey].slice(-40) };
+        if (prev.includes(norm.legacy)) return { ...base, uid, session };
+        return { ...base, uid, session, openedChests: [...prev, norm.legacy].slice(-40) };
       });
+    }
+    async function claimCoopChest(teamId, chestKey) {
+      const norm = normalizeChestKey(chestKey);
+      if (!norm) throw new Error("Ungültiger Truhenschlüssel.");
+      const { uid, session } = await requireTeamMember(teamId);
+      const path = `coopDirect/teams/${teamId}/chests/${norm.rtdb}`;
+      const existing = await read(path).catch(() => null);
+      if (isObj(existing)) return { claimed: false, alreadyOpened: true, key: norm.legacy };
+      try {
+        await write(path, { openedBy: uid, at: now(), session });
+        return { claimed: true, alreadyOpened: false, key: norm.legacy };
+      } catch (err) {
+        if (!isDeniedError(err)) throw err;
+        const checkAfter = await read(path).catch(() => null);
+        if (isObj(checkAfter)) return { claimed: false, alreadyOpened: true, key: norm.legacy };
+        await recordOpenedChest(teamId, norm.legacy);
+        return { claimed: true, alreadyOpened: false, key: norm.legacy, fallback: true };
+      }
+    }
+    async function publishTeamEvent(teamId, { kind = "info", text } = {}) {
+      const clean = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+      if (!clean) return null;
+      const { uid, session } = await requireTeamMember(teamId);
+      const id7 = randomHex2().slice(0, 12);
+      const ev = { id: id7, by: uid, kind: String(kind || "info").slice(0, 24), text: clean, at: now(), session };
+      try {
+        await write(`coopDirect/teams/${teamId}/events/${id7}`, ev);
+        return ev;
+      } catch (err) {
+        if (isDeniedError(err)) return null;
+        throw err;
+      }
+    }
+    async function readTeamEvents(teamId) {
+      await requireTeamMember(teamId);
+      const raw = await read(`coopDirect/teams/${teamId}/events`).catch(() => null);
+      if (!isObj(raw)) return [];
+      return Object.values(raw).filter((e) => isObj(e) && typeof e.id === "string" && typeof e.text === "string").sort((a, b) => Number(a.at) - Number(b.at) || a.id.localeCompare(b.id)).slice(-30);
     }
     async function readMeta(teamId) {
       if (!HEX_ID.test(teamId)) throw new Error("Trupp-ID ungültig.");
@@ -21641,24 +21721,32 @@
       return { uid, session, meta, partnerUid: meta.host === uid ? meta.guest : meta.host };
     }
     async function sendChat({ teamId, text }) {
-      const clean = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
+      const clean = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
       if (!clean) throw new Error("Nachricht leer.");
       const { uid, session, meta } = await requireTeamMember(teamId);
       const g = getGame();
       const myName = String(
         g?.state?.playerName || (meta.host === uid ? meta.hostName : meta.guestName) || "Spieler"
       ).slice(0, 40);
+      const id7 = randomHex2().slice(0, 12);
       const msg = {
-        id: randomHex2().slice(0, 12),
+        id: id7,
         uid,
         name: myName,
         text: clean,
-        at: now()
+        at: now(),
+        session
       };
+      try {
+        await write(`coopDirect/teams/${teamId}/chat/${id7}`, msg);
+        return msg;
+      } catch (err) {
+        if (!isDeniedError(err)) throw err;
+      }
       await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, (cur) => {
         const base = isObj(cur) ? copy3(cur) : g?.state && !g.state.isGameOver ? { ...buildPlayerCombatProfile(uid, g.state, activeItems()), lvl: Number.isInteger(g.state.lvl) ? g.state.lvl : 1 } : { uid };
         const prev = Array.isArray(base.chat) ? base.chat.filter((m) => isObj(m) && typeof m.text === "string") : [];
-        const nextChat = [...prev, msg].slice(-20);
+        const nextChat = [...prev, { id: id7, uid, name: myName, text: clean, at: msg.at }].slice(-20);
         return {
           ...base,
           uid,
@@ -21670,12 +21758,18 @@
     }
     async function readChat(teamId) {
       const { uid, partnerUid } = await requireTeamMember(teamId);
-      const [mine, theirs] = await Promise.all([
+      const [directChat, mine, theirs] = await Promise.all([
+        read(`coopDirect/teams/${teamId}/chat`).catch(() => null),
         read(`coopDirect/teams/${teamId}/profiles/${uid}/chat`).catch(() => null),
         isKey(partnerUid) ? read(`coopDirect/teams/${teamId}/profiles/${partnerUid}/chat`).catch(() => null) : Promise.resolve(null)
       ]);
       const byId = /* @__PURE__ */ new Map();
-      for (const list of [mine, theirs]) {
+      const lists = [
+        isObj(directChat) ? Object.values(directChat) : null,
+        Array.isArray(mine) ? mine : null,
+        Array.isArray(theirs) ? theirs : null
+      ];
+      for (const list of lists) {
         if (!Array.isArray(list)) continue;
         for (const m of list) {
           if (!isObj(m) || typeof m.text !== "string" || !m.text.trim()) continue;
@@ -22656,6 +22750,9 @@
       readPartnerProfile,
       publishPing,
       recordOpenedChest,
+      claimCoopChest,
+      publishTeamEvent,
+      readTeamEvents,
       sendChat,
       readChat,
       createDirectSectorClients,
@@ -26122,6 +26219,7 @@
     const claimedDungeonIds = /* @__PURE__ */ new Set();
     const seenChatIds = /* @__PURE__ */ new Set();
     const seenPingIds = /* @__PURE__ */ new Set();
+    const seenEventIds = /* @__PURE__ */ new Set();
     const openedChestKeys = /* @__PURE__ */ new Set();
     let chestOpening = false;
     let chatToastTimer = null;
@@ -26314,6 +26412,17 @@
         if (Array.isArray(profile.openedChests) && profile.openedChests.length) {
           syncPartnerOpenedChests(profile.openedChests);
         }
+        if (typeof http.readTeamEvents === "function") {
+          const events = await http.readTeamEvents(teamId).catch(() => []);
+          const myUid = window.Network?.myId;
+          for (const ev of events) {
+            if (!ev?.id || seenEventIds.has(ev.id)) continue;
+            seenEventIds.add(ev.id);
+            if (ev.by && ev.by !== myUid) {
+              window.UI?.log?.(ev.text, "text-cyan-300");
+            }
+          }
+        }
         if (uiChanged) notifyUi();
       } catch {
       }
@@ -26332,6 +26441,21 @@
       }
       chestOpening = true;
       try {
+        const http = activeRuntime.http;
+        if (typeof http.claimCoopChest === "function") {
+          const claim = await http.claimCoopChest(state.teamId, chestKey).catch(() => ({ claimed: true }));
+          if (claim && claim.claimed === false) {
+            openedChestKeys.add(chestKey);
+            s.currentMap[ny][nx] = ".";
+            if (typeof game.renderStaticMap === "function") game.renderStaticMap();
+            if (typeof game.draw === "function") game.draw();
+            window.UI?.log?.("📦 Diese Truhe wurde bereits vom Partner geplündert.", "text-yellow-400");
+            return false;
+          }
+        } else if (typeof http.recordOpenedChest === "function") {
+          await http.recordOpenedChest(state.teamId, chestKey).catch(() => {
+          });
+        }
         openedChestKeys.add(chestKey);
         s.currentMap[ny][nx] = ".";
         const sk = `${s.sector.x},${s.sector.y}`;
@@ -26362,11 +26486,14 @@
           game.updateQuestProgress("minigame", "chest", 1);
           game.updateQuestProgress("minigame_with_companion", "chest", 1);
         }
-        window.UI?.log?.(`📦 KOOP-TRUHE GEPLÜNDERT: ${gained.join(", ") || "Beute erhalten"}!`, "text-yellow-300 font-bold");
+        const lootSummary = gained.join(", ") || "Beute erhalten";
+        window.UI?.log?.(`📦 KOOP-TRUHE GEPLÜNDERT: ${lootSummary}!`, "text-yellow-300 font-bold");
         if (typeof window.UI?.update === "function") window.UI.update();
-        const http = activeRuntime.http;
-        if (typeof http.recordOpenedChest === "function") {
-          await http.recordOpenedChest(state.teamId, chestKey).catch(() => {
+        if (typeof http.publishTeamEvent === "function") {
+          await http.publishTeamEvent(state.teamId, {
+            kind: "chest",
+            text: `📦 ${s.playerName || "Partner"} hat eine Truhe [${nx},${ny}] geplündert (${lootSummary}).`
+          }).catch(() => {
           });
         }
         if (typeof http.syncCombatProfile === "function") {
@@ -26446,30 +26573,62 @@
       const db = window.Network?.db;
       if (!db || typeof db.ref !== "function" || !teamId) return;
       try {
-        const ref2 = db.ref(`coopDirect/teams/${teamId}/profiles`);
-        if (!ref2 || typeof ref2.on !== "function") return;
-        let initial = true;
-        let debounce = null;
-        const fn = ref2.on("value", () => {
-          if (initial) {
-            initial = false;
-            return;
-          }
-          if (debounce) clearTimeout(debounce);
-          debounce = setTimeout(() => {
-            debounce = null;
-            refreshChat(http, teamId);
-          }, 80);
-        });
-        chatRealtimeStop = () => {
-          if (debounce) {
-            clearTimeout(debounce);
-            debounce = null;
-          }
+        const unsubs = [];
+        let debounceChat = null;
+        let debounceProfile = null;
+        const attach = (path, onChange) => {
           try {
-            if (typeof ref2.off === "function") ref2.off("value", fn);
+            const ref2 = db.ref(path);
+            if (!ref2 || typeof ref2.on !== "function") return;
+            let initial = true;
+            const fn = ref2.on("value", () => {
+              if (initial) {
+                initial = false;
+                return;
+              }
+              onChange();
+            });
+            unsubs.push(() => {
+              try {
+                if (typeof ref2.off === "function") ref2.off("value", fn);
+              } catch {
+              }
+            });
           } catch {
           }
+        };
+        const triggerChat = () => {
+          if (debounceChat) clearTimeout(debounceChat);
+          debounceChat = setTimeout(() => {
+            debounceChat = null;
+            refreshChat(http, teamId);
+          }, 60);
+        };
+        const triggerProfile = () => {
+          if (debounceProfile) clearTimeout(debounceProfile);
+          debounceProfile = setTimeout(() => {
+            debounceProfile = null;
+            refreshPartnerProfile(http, teamId);
+          }, 60);
+        };
+        attach(`coopDirect/teams/${teamId}/chat`, triggerChat);
+        attach(`coopDirect/teams/${teamId}/profiles`, () => {
+          triggerChat();
+          triggerProfile();
+        });
+        attach(`coopDirect/teams/${teamId}/pings`, triggerProfile);
+        attach(`coopDirect/teams/${teamId}/chests`, triggerProfile);
+        attach(`coopDirect/teams/${teamId}/events`, triggerProfile);
+        chatRealtimeStop = () => {
+          if (debounceChat) {
+            clearTimeout(debounceChat);
+            debounceChat = null;
+          }
+          if (debounceProfile) {
+            clearTimeout(debounceProfile);
+            debounceProfile = null;
+          }
+          for (const u of unsubs) u();
         };
       } catch {
       }
@@ -27774,6 +27933,7 @@
           activeRuntime = null;
           seenChatIds.clear();
           seenPingIds.clear();
+          seenEventIds.clear();
           openedChestKeys.clear();
           document.querySelectorAll('[data-coop-combat-overlay="1"], #coop-trade-overlay').forEach((el) => el.remove());
           normalizeStateAfterLeave();
@@ -49604,6 +49764,15 @@
     "Geräteabnahme: die Ansichten wurden im Browser mit Test-Doubles und als gerenderte Bilder geprüft, nicht auf einem echten Telefon."
   ];
   window.GameData.RELEASED_PATCHES = [
+    {
+      version: "14.0.77",
+      datum: "2026-11-24",
+      title: "Firebase-Regeln für Echtzeit-MP, atomare Truhen & Trupp-Ereignisse",
+      punkte: [
+        "Firebase-RTDB-Regeln (`firebase/database.rules.json`, `firebase/rules-test/coop-direct-rules.test.mjs`): Dedizierte Echtzeit-Kanäle für Trupp-Chat (`chat/$msgId`), atomare Truhen (`chests/$chestKey` mit First-Writer-Wins), Taktik-Pings (`pings/$uid`), geteilte Trupp-Ereignisse (`events/$eventId`) und `.indexOn`-Abfrageindizes.",
+        "Dual-Path-Client (`firebase-coop-client.mjs`, `coop-session.js`): Nutzt die neuen RTDB-Pfade mit automatischem Fallback auf die bisherigen Profilpfade, solange die Regeln noch nicht in der Firebase-Konsole veröffentlicht wurden."
+      ]
+    },
     {
       version: "14.0.76",
       datum: "2026-11-24",

@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.77',
+    datum: '2026-11-24',
+    title: 'Firebase-Regeln für Echtzeit-MP, atomare Truhen & Trupp-Ereignisse',
+    punkte: [
+      'Firebase-RTDB-Regeln (`firebase/database.rules.json`, `firebase/rules-test/coop-direct-rules.test.mjs`): Dedizierte Echtzeit-Kanäle für Trupp-Chat (`chat/$msgId`), atomare Truhen (`chests/$chestKey` mit First-Writer-Wins), Taktik-Pings (`pings/$uid`), geteilte Trupp-Ereignisse (`events/$eventId`) und `.indexOn`-Abfrageindizes.',
+      'Dual-Path-Client (`firebase-coop-client.mjs`, `coop-session.js`): Nutzt die neuen RTDB-Pfade mit automatischem Fallback auf die bisherigen Profilpfade, solange die Regeln noch nicht in der Firebase-Konsole veröffentlicht wurden.'
+    ]
+  },
+  {
     version: '14.0.76',
     datum: '2026-11-24',
     title: 'Char-Select-Wiederherstellung, Partner-Vitalwerte, Taktik-Ping & Koop-Truhen',

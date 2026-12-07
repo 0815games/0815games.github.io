@@ -26,7 +26,8 @@
     },
     "leaderboard": {
       ".read": true,
-      ".write": "auth != null"
+      ".write": "auth != null",
+      ".indexOn": ["xp", "lvl", "caps", "kills"]
     },
     "bug_reports": {
       ".read": "auth != null && auth.uid === 'y7leFkzBmqN05Dj5M2f49fP3v0a2'",
@@ -36,6 +37,7 @@
     },
     "players": {
       ".read": true,
+      ".indexOn": ["lastSeen"],
       "$uid": {
         ".write": "auth != null && auth.uid === $uid && newData.exists() && newData.child('_session').isString() && newData.child('_session').val() === root.child('sessions').child($uid).child('id').val()"
       }
@@ -311,6 +313,7 @@
       "invites": {
         "$guestUid": {
           ".read": "auth != null && auth.uid === $guestUid",
+          ".indexOn": ["until"],
           "$teamId": {
             ".read": "auth != null && (auth.uid === $guestUid || (data.exists() && data.child('host').val() === auth.uid))",
             ".write": "auth != null && $teamId.matches(/^[a-f0-9]{32}$/) && ((auth.uid === $guestUid && (!newData.exists() || (newData.child('id').val() === $teamId && newData.child('guest').val() === $guestUid && newData.child('session').val() === root.child('sessions').child($guestUid).child('id').val()))) || (!newData.exists() && data.exists() && data.child('host').val() === auth.uid) || (newData.exists() && newData.child('host').val() === auth.uid && newData.child('guest').val() === $guestUid && newData.child('id').val() === $teamId && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val() && ((auth.uid < $guestUid && root.child('experimentalFriendPairs').child(auth.uid).child($guestUid).child('status').val() === 'accepted') || ($guestUid < auth.uid && root.child('experimentalFriendPairs').child($guestUid).child(auth.uid).child('status').val() === 'accepted'))))"
@@ -374,6 +377,36 @@
           "trade": {
             ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
             ".write": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid) && root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active' && newData.exists() && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()"
+          },
+          "chat": {
+            ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+            ".indexOn": ["at"],
+            "$msgId": {
+              ".write": "auth != null && $msgId.matches(/^[A-Za-z0-9_-]{8,40}$/) && !data.exists() && newData.exists() && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid) && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'waiting' || root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active') && newData.child('uid').val() === auth.uid && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()",
+              ".validate": "newData.hasChildren(['id', 'uid', 'name', 'text', 'at', 'session']) && newData.child('id').isString() && newData.child('id').val() === $msgId && newData.child('uid').isString() && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 40 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 200 && newData.child('at').isNumber() && newData.child('session').isString()"
+            }
+          },
+          "chests": {
+            ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+            "$chestKey": {
+              ".write": "auth != null && $chestKey.matches(/^[0-9]{1,2}_[0-9]{1,2}_[0-9]{1,2}_[0-9]{1,2}$/) && !data.exists() && newData.exists() && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid) && root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active' && newData.child('openedBy').val() === auth.uid && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()",
+              ".validate": "newData.hasChildren(['openedBy', 'at', 'session']) && newData.child('openedBy').isString() && newData.child('at').isNumber() && newData.child('session').isString()"
+            }
+          },
+          "pings": {
+            ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid) && root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active' && newData.exists() && newData.child('uid').val() === $uid && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()",
+              ".validate": "newData.hasChildren(['id', 'uid', 'x', 'y', 'sx', 'sy', 'at', 'session']) && newData.child('id').isString() && newData.child('x').isNumber() && newData.child('x').val() >= 0 && newData.child('x').val() < 50 && newData.child('y').isNumber() && newData.child('y').val() >= 0 && newData.child('y').val() < 50 && newData.child('sx').isNumber() && newData.child('sx').val() >= 0 && newData.child('sx').val() < 10 && newData.child('sy').isNumber() && newData.child('sy').val() >= 0 && newData.child('sy').val() < 10 && newData.child('at').isNumber() && newData.child('session').isString()"
+            }
+          },
+          "events": {
+            ".read": "auth != null && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid)",
+            ".indexOn": ["at"],
+            "$eventId": {
+              ".write": "auth != null && $eventId.matches(/^[A-Za-z0-9_-]{8,40}$/) && !data.exists() && newData.exists() && (root.child('coopDirect').child('teams').child($teamId).child('meta').child('host').val() === auth.uid || root.child('coopDirect').child('teams').child($teamId).child('meta').child('guest').val() === auth.uid) && root.child('coopDirect').child('teams').child($teamId).child('meta').child('state').val() === 'active' && newData.child('by').val() === auth.uid && newData.child('session').val() === root.child('sessions').child(auth.uid).child('id').val()",
+              ".validate": "newData.hasChildren(['id', 'by', 'kind', 'text', 'at', 'session']) && newData.child('id').isString() && newData.child('id').val() === $eventId && newData.child('by').isString() && newData.child('kind').isString() && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 200 && newData.child('at').isNumber() && newData.child('session').isString()"
+            }
           }
         }
       }

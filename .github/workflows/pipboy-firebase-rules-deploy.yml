@@ -1,0 +1,43 @@
+name: Pip-Boy Firebase rules deploy
+on:
+  push:
+    branches: [main]
+    paths: ['PipBoy3000/firebase/database.rules.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-rules:
+    runs-on: ubuntu-latest
+    if: ${{ github.repository == '0815games/0815games.github.io' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prüfe Service-Account-Secret
+        id: auth-check
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PIPBOY_RPG }}
+        run: |
+          if [ -n "$FIREBASE_SA" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "ℹ️ Secret FIREBASE_SERVICE_ACCOUNT_PIPBOY_RPG nicht gesetzt — Live-Rollout bleibt manuell über Firebase Console."
+          fi
+      - name: Firebase RTDB-Regeln deployen
+        if: steps.auth-check.outputs.configured == 'true'
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PIPBOY_RPG }}
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firebase-sa.json
+        run: |
+          printf '%s' "$FIREBASE_SA" > /tmp/firebase-sa.json
+          cat > /tmp/firebase.json <<'EOF'
+          {
+            "database": {
+              "rules": "PipBoy3000/firebase/database.rules.json"
+            }
+          }
+          EOF
+          npx --yes firebase-tools@13.35.1 deploy --only database --project pipboy-rpg --config /tmp/firebase.json --non-interactive
+          rm -f /tmp/firebase-sa.json

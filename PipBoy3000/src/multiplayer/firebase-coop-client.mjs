@@ -249,31 +249,65 @@ export function createFirebaseCoopClient({
         });
     }
 
+    const isDeniedError = err => /permission_denied|PERMISSION_DENIED/i.test(`${err?.code || ''} ${err?.message || ''}`);
+
+    const normalizeChestKey = chestKey => {
+        const mColon = /^(\d{1,2}),(\d{1,2}):(\d{1,2}),(\d{1,2})$/.exec(String(chestKey || ''));
+        if (mColon) return {legacy: `${mColon[1]},${mColon[2]}:${mColon[3]},${mColon[4]}`, rtdb: `${mColon[1]}_${mColon[2]}_${mColon[3]}_${mColon[4]}`};
+        const mUnder = /^(\d{1,2})_(\d{1,2})_(\d{1,2})_(\d{1,2})$/.exec(String(chestKey || ''));
+        if (mUnder) return {legacy: `${mUnder[1]},${mUnder[2]}:${mUnder[3]},${mUnder[4]}`, rtdb: `${mUnder[1]}_${mUnder[2]}_${mUnder[3]}_${mUnder[4]}`};
+        return null;
+    };
+
+    const normalizePing = rawPing => {
+        if (!isObj(rawPing) || !Number.isInteger(rawPing.x) || !Number.isInteger(rawPing.y)) return null;
+        return {
+            id: typeof rawPing.id === 'string' ? rawPing.id : '',
+            x: rawPing.x,
+            y: rawPing.y,
+            sx: Number.isInteger(rawPing.sx) ? rawPing.sx : 0,
+            sy: Number.isInteger(rawPing.sy) ? rawPing.sy : 0,
+            label: typeof rawPing.label === 'string' ? rawPing.label.slice(0, 32) : 'PING',
+            at: Number.isFinite(rawPing.at) ? rawPing.at : 0,
+        };
+    };
+
     async function readPartnerProfile(teamId) {
         const {partnerUid} = await requireTeamMember(teamId);
         if (!isKey(partnerUid)) return null;
-        const raw = await read(`coopDirect/teams/${teamId}/profiles/${partnerUid}`).catch(() => null);
-        if (!isObj(raw)) return null;
+        const [raw, directPing, directChests] = await Promise.all([
+            read(`coopDirect/teams/${teamId}/profiles/${partnerUid}`).catch(() => null),
+            read(`coopDirect/teams/${teamId}/pings/${partnerUid}`).catch(() => null),
+            read(`coopDirect/teams/${teamId}/chests`).catch(() => null),
+        ]);
+        if (!isObj(raw) && !isObj(directPing) && !isObj(directChests)) return null;
+        const profileObj = isObj(raw) ? raw : {};
+        const pDirect = normalizePing(directPing);
+        const pLegacy = normalizePing(profileObj.ping);
+        const bestPing = (pDirect && (!pLegacy || pDirect.at >= pLegacy.at)) ? pDirect : pLegacy;
+
+        const chestSet = new Set();
+        if (Array.isArray(profileObj.openedChests)) {
+            for (const k of profileObj.openedChests) {
+                const norm = normalizeChestKey(k);
+                if (norm) chestSet.add(norm.legacy);
+            }
+        }
+        if (isObj(directChests)) {
+            for (const k of Object.keys(directChests)) {
+                const norm = normalizeChestKey(k);
+                if (norm) chestSet.add(norm.legacy);
+            }
+        }
+
         return {
             uid: partnerUid,
-            hp: Number.isFinite(raw.hp) ? raw.hp : null,
-            maxHp: Number.isFinite(raw.maxHp) ? raw.maxHp : null,
-            lvl: Number.isInteger(raw.lvl) ? raw.lvl : null,
-            weaponName: typeof raw.weaponName === 'string' ? raw.weaponName.slice(0, 40) : null,
-            ping: isObj(raw.ping) && Number.isInteger(raw.ping.x) && Number.isInteger(raw.ping.y)
-                ? {
-                    id: typeof raw.ping.id === 'string' ? raw.ping.id : '',
-                    x: raw.ping.x,
-                    y: raw.ping.y,
-                    sx: Number.isInteger(raw.ping.sx) ? raw.ping.sx : 0,
-                    sy: Number.isInteger(raw.ping.sy) ? raw.ping.sy : 0,
-                    label: typeof raw.ping.label === 'string' ? raw.ping.label.slice(0, 32) : 'PING',
-                    at: Number.isFinite(raw.ping.at) ? raw.ping.at : 0,
-                }
-                : null,
-            openedChests: Array.isArray(raw.openedChests)
-                ? raw.openedChests.filter(k => typeof k === 'string' && /^\d+,\d+:\d+,\d+$/.test(k)).slice(-40)
-                : [],
+            hp: Number.isFinite(profileObj.hp) ? profileObj.hp : null,
+            maxHp: Number.isFinite(profileObj.maxHp) ? profileObj.maxHp : null,
+            lvl: Number.isInteger(profileObj.lvl) ? profileObj.lvl : null,
+            weaponName: typeof profileObj.weaponName === 'string' ? profileObj.weaponName.slice(0, 40) : null,
+            ping: bestPing,
+            openedChests: [...chestSet].slice(-60),
         };
     }
 
@@ -285,13 +319,21 @@ export function createFirebaseCoopClient({
         const g = getGame();
         const ping = {
             id: randomHex().slice(0, 12),
+            uid,
             x,
             y,
             sx,
             sy,
             label: String(label || 'HIERHIN').slice(0, 32),
             at: now(),
+            session,
         };
+        try {
+            await write(`coopDirect/teams/${teamId}/pings/${uid}`, ping);
+            return ping;
+        } catch (err) {
+            if (!isDeniedError(err)) throw err;
+        }
         await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, cur => {
             const base = isObj(cur) ? copy(cur) : (
                 g?.state && !g.state.isGameOver
@@ -304,7 +346,8 @@ export function createFirebaseCoopClient({
     }
 
     async function recordOpenedChest(teamId, chestKey) {
-        if (typeof chestKey !== 'string' || !/^\d+,\d+:\d+,\d+$/.test(chestKey)) return;
+        const norm = normalizeChestKey(chestKey);
+        if (!norm) return;
         const {uid, session} = await requireTeamMember(teamId);
         const g = getGame();
         await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, cur => {
@@ -314,9 +357,53 @@ export function createFirebaseCoopClient({
                     : {uid}
             );
             const prev = Array.isArray(base.openedChests) ? base.openedChests.filter(k => typeof k === 'string') : [];
-            if (prev.includes(chestKey)) return {...base, uid, session};
-            return {...base, uid, session, openedChests: [...prev, chestKey].slice(-40)};
+            if (prev.includes(norm.legacy)) return {...base, uid, session};
+            return {...base, uid, session, openedChests: [...prev, norm.legacy].slice(-40)};
         });
+    }
+
+    async function claimCoopChest(teamId, chestKey) {
+        const norm = normalizeChestKey(chestKey);
+        if (!norm) throw new Error('Ungültiger Truhenschlüssel.');
+        const {uid, session} = await requireTeamMember(teamId);
+        const path = `coopDirect/teams/${teamId}/chests/${norm.rtdb}`;
+        const existing = await read(path).catch(() => null);
+        if (isObj(existing)) return {claimed: false, alreadyOpened: true, key: norm.legacy};
+        try {
+            await write(path, {openedBy: uid, at: now(), session});
+            return {claimed: true, alreadyOpened: false, key: norm.legacy};
+        } catch (err) {
+            if (!isDeniedError(err)) throw err;
+            const checkAfter = await read(path).catch(() => null);
+            if (isObj(checkAfter)) return {claimed: false, alreadyOpened: true, key: norm.legacy};
+            await recordOpenedChest(teamId, norm.legacy);
+            return {claimed: true, alreadyOpened: false, key: norm.legacy, fallback: true};
+        }
+    }
+
+    async function publishTeamEvent(teamId, {kind = 'info', text} = {}) {
+        const clean = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+        if (!clean) return null;
+        const {uid, session} = await requireTeamMember(teamId);
+        const id = randomHex().slice(0, 12);
+        const ev = {id, by: uid, kind: String(kind || 'info').slice(0, 24), text: clean, at: now(), session};
+        try {
+            await write(`coopDirect/teams/${teamId}/events/${id}`, ev);
+            return ev;
+        } catch (err) {
+            if (isDeniedError(err)) return null;
+            throw err;
+        }
+    }
+
+    async function readTeamEvents(teamId) {
+        await requireTeamMember(teamId);
+        const raw = await read(`coopDirect/teams/${teamId}/events`).catch(() => null);
+        if (!isObj(raw)) return [];
+        return Object.values(raw)
+            .filter(e => isObj(e) && typeof e.id === 'string' && typeof e.text === 'string')
+            .sort((a, b) => (Number(a.at) - Number(b.at)) || a.id.localeCompare(b.id))
+            .slice(-30);
     }
 
     async function readMeta(teamId) {
@@ -337,7 +424,7 @@ export function createFirebaseCoopClient({
     }
 
     async function sendChat({teamId, text}) {
-        const clean = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 160);
+        const clean = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
         if (!clean) throw new Error('Nachricht leer.');
         const {uid, session, meta} = await requireTeamMember(teamId);
         const g = getGame();
@@ -346,13 +433,21 @@ export function createFirebaseCoopClient({
             (meta.host === uid ? meta.hostName : meta.guestName) ||
             'Spieler'
         ).slice(0, 40);
+        const id = randomHex().slice(0, 12);
         const msg = {
-            id: randomHex().slice(0, 12),
+            id,
             uid,
             name: myName,
             text: clean,
             at: now(),
+            session,
         };
+        try {
+            await write(`coopDirect/teams/${teamId}/chat/${id}`, msg);
+            return msg;
+        } catch (err) {
+            if (!isDeniedError(err)) throw err;
+        }
         await transact(`coopDirect/teams/${teamId}/profiles/${uid}`, cur => {
             const base = isObj(cur) ? copy(cur) : (
                 g?.state && !g.state.isGameOver
@@ -360,7 +455,7 @@ export function createFirebaseCoopClient({
                     : {uid}
             );
             const prev = Array.isArray(base.chat) ? base.chat.filter(m => isObj(m) && typeof m.text === 'string') : [];
-            const nextChat = [...prev, msg].slice(-20);
+            const nextChat = [...prev, {id, uid, name: myName, text: clean, at: msg.at}].slice(-20);
             return {
                 ...base,
                 uid,
@@ -373,12 +468,18 @@ export function createFirebaseCoopClient({
 
     async function readChat(teamId) {
         const {uid, partnerUid} = await requireTeamMember(teamId);
-        const [mine, theirs] = await Promise.all([
+        const [directChat, mine, theirs] = await Promise.all([
+            read(`coopDirect/teams/${teamId}/chat`).catch(() => null),
             read(`coopDirect/teams/${teamId}/profiles/${uid}/chat`).catch(() => null),
             isKey(partnerUid) ? read(`coopDirect/teams/${teamId}/profiles/${partnerUid}/chat`).catch(() => null) : Promise.resolve(null),
         ]);
         const byId = new Map();
-        for (const list of [mine, theirs]) {
+        const lists = [
+            isObj(directChat) ? Object.values(directChat) : null,
+            Array.isArray(mine) ? mine : null,
+            Array.isArray(theirs) ? theirs : null,
+        ];
+        for (const list of lists) {
             if (!Array.isArray(list)) continue;
             for (const m of list) {
                 if (!isObj(m) || typeof m.text !== 'string' || !m.text.trim()) continue;
@@ -1422,6 +1523,9 @@ export function createFirebaseCoopClient({
         readPartnerProfile,
         publishPing,
         recordOpenedChest,
+        claimCoopChest,
+        publishTeamEvent,
+        readTeamEvents,
         sendChat,
         readChat,
         createDirectSectorClients,

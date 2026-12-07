@@ -79,3 +79,19 @@ Freundesansicht. Die Website kann Anfragen erst nach Veröffentlichung dieser
 Regeln anzeigen. Beachte vor dem Test die Identitäts- und Rollback-Hinweise
 in `freunde-beta-rollout.md`. Gemeinsames Erkunden und Kämpfen sind noch nicht
 Teil der Freunde-Beta.
+
+## Koop-Echtzeit-Kanäle & Auto-Deploy (`v14.0.77`)
+
+`database.rules.json` ergänzt unter `coopDirect/teams/$teamId` dedizierte
+Echtzeit-Knoten:
+- `chat/$msgId`: append-only Trupp-Nachrichten (max. 200 Zeichen, `.indexOn: ["at"]`)
+- `chests/$chestKey`: atomares First-Writer-Wins (`!data.exists()`) gegen Doppel-Loot
+- `pings/$uid`: Taktik-Kartenpings je Truppmitglied
+- `events/$eventId`: append-only Trupp-Ereignisprotokoll (`.indexOn: ["at"]`)
+- `.indexOn`-Indizes auf `leaderboard/caps`, `players/lastSeen` und `coopDirect/invites/$guestUid/until`
+
+Der Client (`firebase-coop-client.mjs`) fällt bei `PERMISSION_DENIED` automatisch auf
+`profiles/$uid` zurück, sodass die App auch vor der Live-Veröffentlichung stabil bleibt.
+Für einen automatischen Rollout bei `push` auf `main` kann in GitHub das Repository-Secret
+`FIREBASE_SERVICE_ACCOUNT_PIPBOY_RPG` hinterlegt werden (`.github/workflows/pipboy-firebase-rules-deploy.yml`).
+

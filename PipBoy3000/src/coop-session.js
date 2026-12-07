@@ -681,6 +681,7 @@ function renderCoopHud(sessionState, actions) {
     const claimedDungeonIds = new Set();
     const seenChatIds = new Set();
     const seenPingIds = new Set();
+    const seenEventIds = new Set();
     const openedChestKeys = new Set();
     let chestOpening = false;
     let chatToastTimer = null;
@@ -855,6 +856,17 @@ function renderCoopHud(sessionState, actions) {
             if (Array.isArray(profile.openedChests) && profile.openedChests.length) {
                 syncPartnerOpenedChests(profile.openedChests);
             }
+            if (typeof http.readTeamEvents === 'function') {
+                const events = await http.readTeamEvents(teamId).catch(() => []);
+                const myUid = window.Network?.myId;
+                for (const ev of events) {
+                    if (!ev?.id || seenEventIds.has(ev.id)) continue;
+                    seenEventIds.add(ev.id);
+                    if (ev.by && ev.by !== myUid) {
+                        window.UI?.log?.(ev.text, 'text-cyan-300');
+                    }
+                }
+            }
             if (uiChanged) notifyUi();
         } catch { /* ignore transient profile read error */ }
     };
@@ -873,6 +885,21 @@ function renderCoopHud(sessionState, actions) {
         }
         chestOpening = true;
         try {
+            const http = activeRuntime.http;
+            if (typeof http.claimCoopChest === 'function') {
+                const claim = await http.claimCoopChest(state.teamId, chestKey).catch(() => ({claimed: true}));
+                if (claim && claim.claimed === false) {
+                    openedChestKeys.add(chestKey);
+                    s.currentMap[ny][nx] = '.';
+                    if (typeof game.renderStaticMap === 'function') game.renderStaticMap();
+                    if (typeof game.draw === 'function') game.draw();
+                    window.UI?.log?.('📦 Diese Truhe wurde bereits vom Partner geplündert.', 'text-yellow-400');
+                    return false;
+                }
+            } else if (typeof http.recordOpenedChest === 'function') {
+                await http.recordOpenedChest(state.teamId, chestKey).catch(() => {});
+            }
+
             openedChestKeys.add(chestKey);
             s.currentMap[ny][nx] = '.';
             const sk = `${s.sector.x},${s.sector.y}`;
@@ -906,12 +933,15 @@ function renderCoopHud(sessionState, actions) {
                 game.updateQuestProgress('minigame', 'chest', 1);
                 game.updateQuestProgress('minigame_with_companion', 'chest', 1);
             }
-            window.UI?.log?.(`📦 KOOP-TRUHE GEPLÜNDERT: ${gained.join(', ') || 'Beute erhalten'}!`, 'text-yellow-300 font-bold');
+            const lootSummary = gained.join(', ') || 'Beute erhalten';
+            window.UI?.log?.(`📦 KOOP-TRUHE GEPLÜNDERT: ${lootSummary}!`, 'text-yellow-300 font-bold');
             if (typeof window.UI?.update === 'function') window.UI.update();
 
-            const http = activeRuntime.http;
-            if (typeof http.recordOpenedChest === 'function') {
-                await http.recordOpenedChest(state.teamId, chestKey).catch(() => {});
+            if (typeof http.publishTeamEvent === 'function') {
+                await http.publishTeamEvent(state.teamId, {
+                    kind: 'chest',
+                    text: `📦 ${s.playerName || 'Partner'} hat eine Truhe [${nx},${ny}] geplündert (${lootSummary}).`,
+                }).catch(() => {});
             }
             if (typeof http.syncCombatProfile === 'function') {
                 await http.syncCombatProfile(state.teamId).catch(() => {});
@@ -982,21 +1012,40 @@ function renderCoopHud(sessionState, actions) {
         const db = window.Network?.db;
         if (!db || typeof db.ref !== 'function' || !teamId) return;
         try {
-            const ref = db.ref(`coopDirect/teams/${teamId}/profiles`);
-            if (!ref || typeof ref.on !== 'function') return;
-            let initial = true;
-            let debounce = null;
-            const fn = ref.on('value', () => {
-                if (initial) { initial = false; return; }
-                if (debounce) clearTimeout(debounce);
-                debounce = setTimeout(() => {
-                    debounce = null;
-                    refreshChat(http, teamId);
-                }, 80);
-            });
+            const unsubs = [];
+            let debounceChat = null;
+            let debounceProfile = null;
+            const attach = (path, onChange) => {
+                try {
+                    const ref = db.ref(path);
+                    if (!ref || typeof ref.on !== 'function') return;
+                    let initial = true;
+                    const fn = ref.on('value', () => {
+                        if (initial) { initial = false; return; }
+                        onChange();
+                    });
+                    unsubs.push(() => {
+                        try { if (typeof ref.off === 'function') ref.off('value', fn); } catch { /* ignore */ }
+                    });
+                } catch { /* ignore listener attachment errors */ }
+            };
+            const triggerChat = () => {
+                if (debounceChat) clearTimeout(debounceChat);
+                debounceChat = setTimeout(() => { debounceChat = null; refreshChat(http, teamId); }, 60);
+            };
+            const triggerProfile = () => {
+                if (debounceProfile) clearTimeout(debounceProfile);
+                debounceProfile = setTimeout(() => { debounceProfile = null; refreshPartnerProfile(http, teamId); }, 60);
+            };
+            attach(`coopDirect/teams/${teamId}/chat`, triggerChat);
+            attach(`coopDirect/teams/${teamId}/profiles`, () => { triggerChat(); triggerProfile(); });
+            attach(`coopDirect/teams/${teamId}/pings`, triggerProfile);
+            attach(`coopDirect/teams/${teamId}/chests`, triggerProfile);
+            attach(`coopDirect/teams/${teamId}/events`, triggerProfile);
             chatRealtimeStop = () => {
-                if (debounce) { clearTimeout(debounce); debounce = null; }
-                try { if (typeof ref.off === 'function') ref.off('value', fn); } catch { /* ignore */ }
+                if (debounceChat) { clearTimeout(debounceChat); debounceChat = null; }
+                if (debounceProfile) { clearTimeout(debounceProfile); debounceProfile = null; }
+                for (const u of unsubs) u();
             };
         } catch { /* fallback polling handles chat */ }
     };
@@ -2301,6 +2350,7 @@ function renderCoopHud(sessionState, actions) {
                 activeRuntime = null;
                 seenChatIds.clear();
                 seenPingIds.clear();
+                seenEventIds.clear();
                 openedChestKeys.clear();
                 document.querySelectorAll('[data-coop-combat-overlay="1"], #coop-trade-overlay').forEach(el => el.remove());
                 normalizeStateAfterLeave();
