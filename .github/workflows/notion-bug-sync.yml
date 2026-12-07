@@ -1,0 +1,76 @@
+name: Notion Bug Screenshot Sync
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: notion-bug-sync
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Prüfen ob Notion-Token gesetzt ist
+        id: check
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN || secrets.notion }}
+        run: |
+          if [ -z "$NOTION_TOKEN" ]; then
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
+            echo "Weder NOTION_TOKEN noch notion Secret ist hinterlegt — Sync übersprungen."
+          else
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Repo auschecken (main)
+        if: steps.check.outputs.has_token == 'true'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Node.js einrichten
+        if: steps.check.outputs.has_token == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Notion-Screenshots herunterladen
+        if: steps.check.outputs.has_token == 'true'
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN || secrets.notion }}
+        run: node tools/sync-notion-bugs.mjs /tmp/bug-assets
+
+      - name: Screenshots in Branch bug-assets spiegeln
+        if: steps.check.outputs.has_token == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin bug-assets >/dev/null 2>&1; then
+            git fetch origin bug-assets --depth=1
+            git checkout -B bug-assets FETCH_HEAD
+          else
+            git checkout --orphan bug-assets
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+          rm -rf screenshots index.json
+          cp -r /tmp/bug-assets/screenshots ./screenshots
+          cp /tmp/bug-assets/index.json ./index.json
+
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Keine neuen oder geänderten Bug-Screenshots."
+            exit 0
+          fi
+
+          git commit -m "Sync Notion bug screenshots"
+          git push origin bug-assets
