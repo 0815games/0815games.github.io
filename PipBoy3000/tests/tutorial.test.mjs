@@ -62,9 +62,10 @@ test('das Tutorial startet beim ersten Schritt und nennt seine Laenge', () => {
   w.eval('Tutorial.start();');
   assert.ok(feld(), 'Das Tutorial-Feld fehlt');
   assert.equal(feld().hidden, false, 'Das Feld ist versteckt');
-  assert.equal(schritt(), '1/7');
+  assert.equal(schritt(), '1/9');
   assert.match(titel(), /VAULT-TEC/);
   assert.equal(w.eval('Game.state.tutorial'), 'laeuft');
+  w.close();
 });
 
 test('ein Schritt mit Handlung gibt nicht sofort frei', () => {
@@ -76,6 +77,7 @@ test('ein Schritt mit Handlung gibt nicht sofort frei', () => {
   assert.equal(warten().hidden, false, 'Der Hinweis "WARTE AUF DICH" fehlt');
   w.eval('Game.state.player.x = 26; Tutorial.pruefen();');
   assert.equal(knopf().hidden, false, 'Nach der Bewegung fehlt der Weiter-Knopf');
+  w.close();
 });
 
 test('ohne Bewegung bleibt der Schritt stehen, auch nach mehreren Pruefungen', () => {
@@ -84,9 +86,10 @@ test('ohne Bewegung bleibt der Schritt stehen, auch nach mehreren Pruefungen', (
   knopf().click();
   for (let i = 0; i < 5; i++) w.eval('Tutorial.pruefen();');
   assert.equal(knopf().hidden, true);
+  w.close();
 });
 
-test('ein Klick pro Tutorialknopf oeffnet Menue, Inventar und Aufgaben und geht jeweils weiter', async () => {
+test('ein Klick pro Tutorialknopf oeffnet Menue, Inventar, Basisausruestung, Aufgaben und Minispiel-Training', async () => {
   const {w, document, knopf, titel, schritt} = mitTutorial();
   const warten = () => new Promise(resolve => setTimeout(resolve, 20));
   w.Tutorial.start();
@@ -94,21 +97,30 @@ test('ein Klick pro Tutorialknopf oeffnet Menue, Inventar und Aufgaben und geht 
   w.Game.state.player.x = 26;
   w.Tutorial.pruefen();
   knopf().click();
-  assert.equal(schritt(), '3/7');
+  assert.equal(schritt(), '3/9');
   knopf().click();
   await warten();
-  assert.equal(schritt(), '4/7');
+  assert.equal(schritt(), '4/9');
   assert.equal(document.getElementById('main-nav').classList.contains('hidden'), false);
   assert.match(titel(), /DEIN ZEUG/);
   knopf().click();
   await warten();
   assert.equal(w.Game.state.view, 'inventory');
-  assert.equal(schritt(), '5/7');
+  assert.equal(schritt(), '5/9');
+  assert.match(titel(), /BASISAUSRÜSTUNG/);
+  knopf().click();
+  assert.equal(schritt(), '6/9');
   assert.match(document.querySelector('[data-tut-text]').textContent, /ESC/);
   knopf().click();
   await warten();
   assert.equal(w.Game.state.view, 'quests');
-  assert.equal(schritt(), '6/7');
+  assert.equal(schritt(), '7/9');
+  assert.match(titel(), /MINISPIEL-TRAINING/);
+  assert.ok(document.getElementById('btn-tut-minigame-trainer'), 'Minispiel-Simulator-Knopf fehlt');
+  w.Game.state.minigameTrained = { lockpicking: true };
+  w.Tutorial.pruefen();
+  knopf().click();
+  assert.equal(schritt(), '8/9');
   assert.match(document.querySelector('[data-tut-text]').textContent, /beweg/);
   w.close();
 });
@@ -122,7 +134,7 @@ test('Steuerungstexte nennen WASD, Pfeile, Touch-Joystick und zufaellige Gegner'
   assert.match(bewegung, /Pfeiltasten/);
   assert.match(bewegung, /halten.*Richtung ziehen/);
   assert.doesNotMatch(bewegung, /Tippe auf ein Feld/);
-  w.Tutorial.zeigen(5);
+  w.Tutorial.zeigen(7);
   const kampf = document.querySelector('[data-tut-text]').textContent;
   assert.match(kampf, /zufällig.*bewegst/);
   assert.match(kampf, /FEUER/);
@@ -136,12 +148,12 @@ test('fehlgeschlagener Ansichtswechsel bleibt beim Schritt und kann erneut versu
   w.UI.switchView = () => Promise.resolve(); // echter switchView faengt Ladefehler ab
   knopf().click();
   await new Promise(resolve => setTimeout(resolve, 20));
-  assert.equal(schritt(), '4/7');
+  assert.equal(schritt(), '4/9');
   assert.equal(knopf().hidden, false);
   w.UI.switchView = name => { w.Game.state.view = name; return Promise.resolve(); };
   knopf().click();
   await new Promise(resolve => setTimeout(resolve, 20));
-  assert.equal(schritt(), '5/7');
+  assert.equal(schritt(), '5/9');
   w.close();
 });
 
@@ -183,7 +195,9 @@ test('das Tutorial laeuft bis zum Ende durch und merkt sich das', async () => {
         if (/KARTE/.test(t)) Game.state.player.x = 30;
         else if (/MENÜ/.test(t)) UI.toggleMenu();
         else if (/ZEUG/.test(t)) UI.switchView('inventory');
+        else if (/BASISAUSRÜSTUNG/.test(t)) Game.state.equip = { weapon: { id: 'pipe_pistol' } };
         else if (/AUFGABEN/.test(t)) UI.switchView('quests');
+        else if (/MINISPIEL/.test(t)) Game.state.minigameTrained = { lockpicking: true };
         else if (/GEFAHR/.test(t)) Game.state.view = 'combat';
         Tutorial.pruefen();`);
     } else {
@@ -204,6 +218,7 @@ test('Schliessen pausiert die Mission und merkt sich den Fortschritt', () => {
   assert.equal(feld().hidden, true);
   assert.equal(w.eval('Game.state.tutorial'), 'pausiert');
   assert.ok(w.eval('gespeichert') > 0, 'Der neue Stand wurde nicht gespeichert');
+  w.close();
 });
 
 test('mitten im Tutorial abgebrochen: es geht dort weiter, nicht bei Schritt 1', () => {
@@ -213,12 +228,36 @@ test('mitten im Tutorial abgebrochen: es geht dort weiter, nicht bei Schritt 1',
   feld().hidden = true;                  // Abbruch (z.B. Neuladen)
   w.eval('Tutorial.vielleichtStarten();');
   assert.equal(feld().hidden, false, 'Es kommt nicht zurueck');
-  assert.equal(schritt(), '2/7', 'Es faengt wieder bei Schritt 1 an');
+  assert.equal(schritt(), '2/9', 'Es faengt wieder bei Schritt 1 an');
+  w.close();
+});
+
+test('Basisausruestung und Minispiel-Training warten jeweils auf echte Ausfuehrung', () => {
+  const {w, knopf, warten, titel} = mitTutorial();
+  w.Game.items = { pipe_pistol: { type: 'weapon' }, boots_worn: { type: 'feet' } };
+  w.Game.state.inventory = [{ id: 'pipe_pistol', count: 1 }, { id: 'boots_worn', count: 1 }];
+  w.Game.state.equip = { weapon: { id: 'fists' }, body: { id: 'vault_suit' } };
+  w.Tutorial.start();
+  w.Tutorial.zeigen(4);
+  assert.match(titel(), /BASISAUSRÜSTUNG/);
+  assert.equal(knopf().hidden, true, 'Basisausruestung darf vor dem Anlegen nicht freischalten');
+  assert.equal(warten().hidden, false);
+  w.Game.state.equip.weapon = { id: 'pipe_pistol' };
+  w.Tutorial.pruefen();
+  assert.equal(knopf().hidden, false);
+
+  w.Tutorial.zeigen(6);
+  assert.match(titel(), /MINISPIEL-TRAINING/);
+  assert.equal(knopf().hidden, true, 'Minispiel-Schritt darf vor dem Ueben nicht freischalten');
+  w.Game.state.minigameTrained = { wiring: true };
+  w.Tutorial.pruefen();
+  assert.equal(knopf().hidden, false);
+  w.close();
 });
 
 test('Kampf bleibt eine offene Aufgabe bis ein Kampf erlebt wurde', () => {
   const {w, feld, knopf, titel} = mitTutorial();
-  w.eval('Tutorial.start(); Tutorial.zeigen(5);');
+  w.eval('Tutorial.start(); Tutorial.zeigen(7);');
   assert.match(titel(), /GEFAHR/);
   assert.equal(knopf().hidden, true);
   assert.equal(w.Tutorial.weiter(), false);
@@ -234,26 +273,26 @@ test('Kampf bleibt eine offene Aufgabe bis ein Kampf erlebt wurde', () => {
 test('Tutorial erscheint als Mission und pausiert, setzt nach Neustart und Charakterwechsel am gespeicherten Schritt fort', () => {
   const a = mitTutorial();
   a.w.UI.renderQuests();
-  assert.match(a.document.getElementById('tutorial-mission').textContent, /0 \/ 7/);
+  assert.match(a.document.getElementById('tutorial-mission').textContent, /0 \/ 9/);
   a.document.querySelector('[data-tutorial-fortsetzen]').click();
   a.knopf().click();
   assert.equal(a.w.Game.state.tutorialSchritt, 1);
   a.feld().querySelector('[data-tut-ueberspringen]').click();
   assert.equal(a.w.Game.state.tutorial, 'pausiert');
-  assert.match(a.document.getElementById('tutorial-mission').textContent, /1 \/ 7/);
+  assert.match(a.document.getElementById('tutorial-mission').textContent, /1 \/ 9/);
   const save = JSON.parse(JSON.stringify(a.w.Game.state));
   a.w.close();
   const b = mitTutorial();
   b.w.Game.state = save;
   b.w.UI.renderQuests();
-  assert.match(b.document.getElementById('tutorial-mission').textContent, /1 \/ 7/);
+  assert.match(b.document.getElementById('tutorial-mission').textContent, /1 \/ 9/);
   b.document.querySelector('[data-tutorial-fortsetzen]').click();
-  assert.equal(b.schritt(), '2/7');
+  assert.equal(b.schritt(), '2/9');
   // Ein anderer Spielstand darf nicht den Index dieses Charakters erben.
   b.w.Tutorial.ausblenden();
   b.w.Game.state = {view:'map', player:{x:2,y:2}, activeQuests:[], completedQuests:[]};
   b.w.UI.starteTutorial();
-  assert.equal(b.schritt(), '1/7');
+  assert.equal(b.schritt(), '1/9');
   b.w.close();
 });
 
@@ -269,7 +308,7 @@ test('Tutorial-Missionsknopf funktioniert auch neben Hauptmissionen', () => {
 test('Abschluss der letzten Aufgabe beendet die Mission dauerhaft', () => {
   const {w, document} = mitTutorial();
   w.Tutorial.start();
-  w.Tutorial.zeigen(6);
+  w.Tutorial.zeigen(8);
   w.Tutorial.weiter();
   assert.equal(w.Game.state.tutorial, 'fertig');
   w.UI.renderQuests();
@@ -288,6 +327,7 @@ test('steht der Spieler schon in der Ziel-Ansicht, schliesst sich das Menue trot
   knopf().click();
   assert.equal(document.getElementById('main-nav').classList.contains('hidden'), true,
     'Das Menue steht noch ueber der Ansicht');
+  w.close();
 });
 
 test('die Sprechblase steht ueber der Karte und laesst Klicks durch', () => {

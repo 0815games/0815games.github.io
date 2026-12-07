@@ -2,6 +2,8 @@
 
 window.MiniGames = {
     active: null,
+    practiceMode: false,
+    _practiceExit: null,
 
     _cleanup: function() {
         if (this.defusal && this.defusal.gameLoop) {
@@ -60,7 +62,12 @@ window.MiniGames = {
 
     _complete: function({ success = null, onSuccess = null, onFail = null, delay = 0 } = {}) {
         const rueckruf = success === true ? onSuccess : (success === false ? onFail : null);
+        const wasPractice = Boolean(this.practiceMode);
+        const practiceExit = this._practiceExit;
+        const practiceType = this.active;
         const finishNow = () => {
+            this.practiceMode = false;
+            this._practiceExit = null;
             this._cleanup();
             if (typeof UI !== 'undefined' && typeof UI.stopMinigame === 'function') {
                 UI.stopMinigame();
@@ -71,10 +78,14 @@ window.MiniGames = {
             if (typeof rueckruf === 'function') {
                 rueckruf();
             }
+            if (wasPractice && typeof practiceExit === 'function') {
+                practiceExit({ type: practiceType, success });
+            }
         };
 
-        if (delay > 0 && success !== null) {
-            return setTimeout(finishNow, delay);
+        const effectiveDelay = (wasPractice && delay > 250) ? 250 : delay;
+        if (effectiveDelay > 0 && success !== null) {
+            return setTimeout(finishNow, effectiveDelay);
         }
         finishNow();
         return null;
@@ -159,10 +170,10 @@ window.MiniGames = {
             this.onFail = null;
 
             if (success === true) {
-                if (typeof Game !== 'undefined' && typeof Game.updateQuestProgress === 'function') {
+                if (!MiniGames.practiceMode && typeof Game !== 'undefined' && typeof Game.updateQuestProgress === 'function') {
                     Game.updateQuestProgress('hack', 'terminal', 1);
                 }
-                if (typeof UI !== 'undefined' && UI.log) UI.log("Terminal gehackt!", "text-green-400");
+                if (typeof UI !== 'undefined' && UI.log) UI.log(MiniGames.practiceMode ? "[TRAINING] Terminal erfolgreich gehackt!" : "Terminal gehackt!", "text-green-400");
                 this._endTimer = MiniGames._complete({ success: true, onSuccess, onFail, delay: 700 });
             } else if (success === false) {
                 if (typeof UI !== 'undefined' && UI.log) UI.log("Zugriff verweigert.", "text-red-500");
@@ -245,7 +256,15 @@ window.MiniGames = {
                 if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('click');
                 if (this.health <= 0) {
                     const spares = this.getSpareCount();
-                    if (spares > 0 && typeof Game !== 'undefined' && typeof Game.removeFromInventory === 'function' && Game.removeFromInventory('lockpick', 1)) {
+                    if (spares > 0 && MiniGames.practiceMode) {
+                        this.health = 100;
+                        this.lockAngle = 0;
+                        this.sparesUsed++;
+                        this.lastSpareNotice = '[TRAINING] Ersatz-Haarklammer simuliert (kein Verbrauch).';
+                        if (typeof UI !== 'undefined' && UI.log) {
+                            UI.log('🔧 [TRAINING] Haarklammer verbogen — im Ernstfall würde 1 Ersatz verbraucht.', 'text-yellow-300');
+                        }
+                    } else if (spares > 0 && typeof Game !== 'undefined' && typeof Game.removeFromInventory === 'function' && Game.removeFromInventory('lockpick', 1)) {
                         this.health = 100;
                         this.lockAngle = 0;
                         this.sparesUsed++;
@@ -333,7 +352,8 @@ window.MiniGames = {
 
             this.render(total);
 
-            if (!this.customResolver) {
+            const isPractice = Boolean(MiniGames.practiceMode);
+            if (!this.customResolver && !isPractice) {
                 if (typeof Game !== 'undefined' && typeof Game.gambleLegendaryLoot === 'function') {
                     Game.gambleLegendaryLoot(total);
                 } else if (typeof Game !== 'undefined' && Game.state) {
@@ -341,16 +361,38 @@ window.MiniGames = {
                     Game.state.caps += total * 10;
                     if (typeof Game.saveGame === 'function') Game.saveGame();
                 }
+            } else if (isPractice && typeof UI !== 'undefined' && UI.log) {
+                UI.log(`[TRAINING] Würfel-Ergebnis: ${total} (${sum} + ${bonus} LUC) — ohne Einsatz.`, "text-yellow-300");
             }
 
             const done = this.onComplete;
+            const practiceExit = MiniGames._practiceExit;
             this.onComplete = null;
             this.customResolver = false;
             this._doneTimer = setTimeout(() => {
                 this._doneTimer = null;
+                if (isPractice) {
+                    MiniGames.practiceMode = false;
+                    MiniGames._practiceExit = null;
+                }
                 if (typeof UI !== 'undefined' && typeof UI.stopMinigame === 'function') UI.stopMinigame();
                 if (typeof done === 'function') done(total, sum, bonus);
-            }, 2500);
+                if (isPractice && typeof practiceExit === 'function') practiceExit({ type: 'dice', success: true, total });
+            }, isPractice ? 1600 : 2500);
+        },
+
+        abort: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+            const wasPractice = Boolean(MiniGames.practiceMode);
+            const practiceExit = MiniGames._practiceExit;
+            if (this._rollInterval) { clearInterval(this._rollInterval); this._rollInterval = null; }
+            if (this._doneTimer) { clearTimeout(this._doneTimer); this._doneTimer = null; }
+            this.rolling = false;
+            this.onComplete = null;
+            this.customResolver = false;
+            MiniGames.practiceMode = false;
+            MiniGames._practiceExit = null;
+            if (typeof UI !== 'undefined' && typeof UI.stopMinigame === 'function') UI.stopMinigame();
+            if (wasPractice && typeof practiceExit === 'function') practiceExit({ type: 'dice', success: null });
         },
 
         render: function(finalResult = null) {
@@ -439,12 +481,15 @@ window.MiniGames = {
             }
 
             const resultSuccess = success === true;
+            const isPractice = Boolean(MiniGames.practiceMode);
             if (resultSuccess) {
-                if (typeof UI !== 'undefined' && UI.log) UI.log("Bombe entschärft!", "text-green-400 font-bold");
-                if (typeof Game !== 'undefined' && typeof Game.gainExp === 'function') Game.gainExp(50);
+                if (typeof UI !== 'undefined' && UI.log) UI.log(isPractice ? "[TRAINING] Bombe erfolgreich entschärft!" : "Bombe entschärft!", "text-green-400 font-bold");
+                if (!isPractice && typeof Game !== 'undefined' && typeof Game.gainExp === 'function') Game.gainExp(50);
             } else {
-                if (typeof UI !== 'undefined' && UI.log) UI.log("BOOM! Explosion!", "text-red-500 font-bold blink-red");
-                if (typeof Game !== 'undefined') {
+                if (typeof UI !== 'undefined' && UI.log) {
+                    UI.log(isPractice ? "[TRAINING] Fehlschnitt! Im Ernstfall kostet dies TP & +15 RAD." : "BOOM! Explosion!", "text-red-500 font-bold blink-red");
+                }
+                if (!isPractice && typeof Game !== 'undefined') {
                     if (typeof Game.addRadiation === 'function') Game.addRadiation(15);
                     else if (Game.state) Game.state.rads = (Game.state.rads || 0) + 15;
 
@@ -556,12 +601,13 @@ window.MiniGames = {
             this.onSuccess = null;
 
             if (success === true) {
-                if (typeof UI !== 'undefined' && UI.log) UI.log("Sicherheitssperre deaktiviert!", "text-green-400 font-bold");
+                if (typeof UI !== 'undefined' && UI.log) UI.log(MiniGames.practiceMode ? "[TRAINING] Sicherheitssperre deaktiviert!" : "Sicherheitssperre deaktiviert!", "text-green-400 font-bold");
                 MiniGames._complete({ success: true, onSuccess });
             } else if (success === false) {
-                if (typeof UI !== 'undefined' && UI.log) UI.log("FEHLER! Alarm ausgelöst!", "text-red-500 font-bold");
+                const isPractice = Boolean(MiniGames.practiceMode);
+                if (typeof UI !== 'undefined' && UI.log) UI.log(isPractice ? "[TRAINING] Falsche Sequenz — im Ernstfall -10 TP!" : "FEHLER! Alarm ausgelöst!", "text-red-500 font-bold");
                 if (typeof UI !== 'undefined' && typeof UI.shakeView === 'function') UI.shakeView();
-                if (typeof Game !== 'undefined' && Game.state && Game.state.hp) {
+                if (!isPractice && typeof Game !== 'undefined' && Game.state && Game.state.hp) {
                     Game.state.hp = Math.max(1, Game.state.hp - 10);
                     if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();
                 }
@@ -798,14 +844,16 @@ window.MiniGames = {
             this.onFail = null;
 
             if (success === true) {
-                if (typeof Game !== 'undefined' && typeof Game.updateQuestProgress === 'function') {
+                const isPractice = Boolean(MiniGames.practiceMode);
+                if (!isPractice && typeof Game !== 'undefined' && typeof Game.updateQuestProgress === 'function') {
                     Game.updateQuestProgress('hack', 'terminal', 1);
                 }
-                if (typeof UI !== 'undefined' && UI.log) UI.log("⚡ Schaltkreis überbrückt! Strom fließt.", "text-green-400 font-bold");
+                if (typeof UI !== 'undefined' && UI.log) UI.log(isPractice ? "⚡ [TRAINING] Schaltkreis überbrückt!" : "⚡ Schaltkreis überbrückt! Strom fließt.", "text-green-400 font-bold");
                 this._endTimer = MiniGames._complete({ success: true, onSuccess, onFail, delay: 450 });
             } else if (success === false) {
-                if (typeof UI !== 'undefined' && UI.log) UI.log("⚡ Kurzschluss im Schaltkasten! (-8 TP)", "text-red-500 font-bold");
-                if (!onFail && typeof Game !== 'undefined' && Game.state && Game.state.hp) {
+                const isPractice = Boolean(MiniGames.practiceMode);
+                if (typeof UI !== 'undefined' && UI.log) UI.log(isPractice ? "⚡ [TRAINING] Kurzschluss im Training — im Ernstfall -8 TP." : "⚡ Kurzschluss im Schaltkasten! (-8 TP)", "text-red-500 font-bold");
+                if (!isPractice && !onFail && typeof Game !== 'undefined' && Game.state && Game.state.hp) {
                     Game.state.hp = Math.max(1, Game.state.hp - 8);
                     if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();
                 }

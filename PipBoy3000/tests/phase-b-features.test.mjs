@@ -1678,3 +1678,89 @@ test('22. Minispiele & Integration (v14.0.71): Wiring, Safecracker, Haarklammer-
   assert.deepEqual(evTypes, ['safecracker', 'wiring', 'defusal']);
   UI.startMinigame = origStart;
 });
+
+test('23. Basisausrüstung zum Spielstart, Minispiel-Trainer & risikofreier Trainingsmodus', async () => {
+  const { window, Game } = setupGame();
+  const { UI, MiniGames, Tutorial } = window;
+  Game.saveGame = () => {};
+  UI.log = () => {};
+  UI.switchView = async (v) => { if (Game.state) Game.state.view = v; };
+  UI.els = UI.els || {};
+  UI.els.view = window.document.getElementById('view-container');
+
+  // 1. Neuer Charakter erhält Vault-Tec Basisausrüstung im Rucksack (Start ausgerüstet: Fäuste + Vault-Anzug)
+  Game.init(null, null, 0, 'REKRUT');
+  Game.saveGame = () => {};
+  assert.equal(Game.state.equip.weapon.id, 'fists');
+  assert.equal(Game.state.equip.body.id, 'vault_suit');
+  const invIds = Game.state.inventory.map(i => i.id);
+  for (const expectedId of ['camp_kit', 'stimpack', 'ammo', 'pipe_pistol', 'switchblade', 'boots_worn', 'lockpick']) {
+    assert.ok(invIds.includes(expectedId), `Basisausrüstung ${expectedId} fehlt im Startinventar`);
+  }
+
+  // 2. Trainer-Modal listet alle 7 Minispiele und Status
+  Game.state.tutorialsSeen = {
+    hacking: true, lockpicking: true, defusal: true, memory: true,
+    wiring: true, safecracker: true, dice: true
+  };
+  UI.openMinigameTrainer({ fromTutorial: true });
+  const modal = window.document.getElementById('minigame-trainer-modal');
+  assert.ok(modal, 'Minispiel-Trainer-Modal geöffnet');
+  assert.equal(modal.querySelectorAll('[data-train-game]').length, 7, 'Alle 7 Minispiele im Trainer verfügbar');
+  UI.leaveDialog();
+
+  // 3. Training lockpicking: verbraucht keine Haarklammern aus dem Rucksack
+  const startPicks = Game.state.inventory.find(i => i.id === 'lockpick').count;
+  UI.startMinigamePractice('lockpicking');
+  await new Promise(r => setTimeout(r, 70));
+  assert.equal(MiniGames.active, 'lockpicking');
+  assert.equal(MiniGames.practiceMode, true);
+  MiniGames.lockpicking.sweetSpot = 80;
+  MiniGames.lockpicking.currentAngle = -80;
+  MiniGames.lockpicking.health = 5;
+  MiniGames.lockpicking.rotateLock();
+  assert.equal(Game.state.inventory.find(i => i.id === 'lockpick').count, startPicks, 'Haarklammer darf im Training nicht verbraucht werden');
+  MiniGames.lockpicking.end(null);
+  assert.equal(MiniGames.practiceMode, false, 'practiceMode nach Abbruch zurückgesetzt');
+  assert.equal(Game.state.minigameTrained.lockpicking, true, 'lockpicking als geübt markiert');
+
+  // 4. Training defusal: kein Schaden/RAD bei Fehler und kein XP-Exploit bei Erfolg
+  const hpBefore = Game.state.hp;
+  const xpBefore = Game.state.xp;
+  UI.startMinigamePractice('defusal');
+  await new Promise(r => setTimeout(r, 70));
+  MiniGames.defusal.end(false);
+  await new Promise(r => setTimeout(r, 300));
+  assert.equal(Game.state.hp, hpBefore, 'Kein TP-Verlust bei Fehlversuch im Training');
+  assert.equal(Game.state.rads, 0, 'Keine Strahlung bei Fehlversuch im Training');
+
+  UI.startMinigamePractice('defusal');
+  await new Promise(r => setTimeout(r, 70));
+  MiniGames.defusal.end(true);
+  await new Promise(r => setTimeout(r, 300));
+  assert.equal(Game.state.xp, xpBefore, 'Kein XP-Exploit im Trainingsmodus');
+  assert.equal(Game.state.minigameTrained.defusal, true);
+
+  // 5. Training dice: kein Loot-/Caps-Exploit & sauberer Abbruch via abort()
+  const capsBefore = Game.state.caps;
+  UI.startMinigamePractice('dice');
+  await new Promise(r => setTimeout(r, 70));
+  assert.equal(MiniGames.active, 'dice');
+  MiniGames.dice.abort();
+  assert.equal(Game.state.caps, capsBefore);
+  assert.equal(MiniGames.practiceMode, false);
+  assert.equal(Game.state.minigameTrained.dice, true);
+
+  // 6. Tutorial prüft Basisausrüstung und Minispiel-Training korrekt
+  Tutorial.start();
+  Tutorial.zeigen(4);
+  const tutBtn = window.document.querySelector('#tutorial-feld [data-tut-weiter]');
+  assert.equal(tutBtn.hidden, true, 'Basisausrüstung vor Anlegen noch gesperrt');
+  const pipeIdx = Game.state.inventory.findIndex(i => i.id === 'pipe_pistol');
+  Game.useItem(pipeIdx);
+  Tutorial.pruefen();
+  assert.equal(tutBtn.hidden, false, 'Nach Anlegen der Rohrpistole freigeschaltet');
+  Tutorial.zeigen(6);
+  assert.equal(tutBtn.hidden, false, 'Minispiel-Schritt nach abgeschlossenem Training freigeschaltet');
+  Tutorial.pausieren();
+});

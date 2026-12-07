@@ -766,6 +766,7 @@ window.Game = {
                 if(!this.state.knownRecipes) this.state.knownRecipes = [];
                 ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo'].forEach(r=>{if(!this.state.knownRecipes.includes(r))this.state.knownRecipes.push(r)});
                 if(!this.state.perks) this.state.perks = {}; 
+                if(!this.state.minigameTrained) this.state.minigameTrained = {};
                 if(!this.state.shop) this.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1000 };
                 if(!this.state.equip) this.state.equip = { weapon: null, body: null };
                 const heilungen = this.heileInventarUndLager();
@@ -804,11 +805,15 @@ window.Game = {
                     camp: null, zeltStarthilfeErhalten: true, rads: 0, kills: 0, view: 'map', zone: 'Ödland', inDialog: false, isGameOver: false,
                     explored: {}, visitedSectors: [`${startSector.x},${startSector.y}`],
                     activeQuests: [], completedQuests: [], knownRecipes: ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo'],
-                    hiddenItems: {}, shop: { nextRestock: 0, stock: {}, merchantCaps: 1000 }, startTime: Date.now()
+                    hiddenItems: {}, shop: { nextRestock: 0, stock: {}, merchantCaps: 1000 }, minigameTrained: {}, startTime: Date.now()
                 };
                 this.state.inventory.push({id: 'camp_kit', count: 1, isNew: true});
                 this.state.inventory.push({id: 'stimpack', count: 1, isNew: true});
                 this.state.inventory.push({id: 'ammo', count: hardcoreMode ? 6 : 10, isNew: true});
+                this.state.inventory.push({id: 'pipe_pistol', count: 1, isNew: true});
+                this.state.inventory.push({id: 'switchblade', count: 1, isNew: true});
+                this.state.inventory.push({id: 'boots_worn', count: 1, isNew: true});
+                this.state.inventory.push({id: 'lockpick', count: hardcoreMode ? 1 : 2, isNew: true});
                 if (hardcoreMode && window.WastelandChronicle) {
                     window.WastelandChronicle.record(this.state, '💀', 'Gestartet im Harten Ödland-Modus (+25% XP)');
                 }

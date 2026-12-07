@@ -1628,6 +1628,8 @@
   // src/data/data_minigames.js
   window.MiniGames = {
     active: null,
+    practiceMode: false,
+    _practiceExit: null,
     _cleanup: function() {
       if (this.defusal && this.defusal.gameLoop) {
         clearInterval(this.defusal.gameLoop);
@@ -1682,7 +1684,12 @@
     },
     _complete: function({ success = null, onSuccess = null, onFail = null, delay = 0 } = {}) {
       const rueckruf = success === true ? onSuccess : success === false ? onFail : null;
+      const wasPractice = Boolean(this.practiceMode);
+      const practiceExit = this._practiceExit;
+      const practiceType = this.active;
       const finishNow = () => {
+        this.practiceMode = false;
+        this._practiceExit = null;
         this._cleanup();
         if (typeof UI !== "undefined" && typeof UI.stopMinigame === "function") {
           UI.stopMinigame();
@@ -1693,9 +1700,13 @@
         if (typeof rueckruf === "function") {
           rueckruf();
         }
+        if (wasPractice && typeof practiceExit === "function") {
+          practiceExit({ type: practiceType, success });
+        }
       };
-      if (delay > 0 && success !== null) {
-        return setTimeout(finishNow, delay);
+      const effectiveDelay = wasPractice && delay > 250 ? 250 : delay;
+      if (effectiveDelay > 0 && success !== null) {
+        return setTimeout(finishNow, effectiveDelay);
       }
       finishNow();
       return null;
@@ -1770,10 +1781,10 @@
         this.onSuccess = null;
         this.onFail = null;
         if (success === true) {
-          if (typeof Game !== "undefined" && typeof Game.updateQuestProgress === "function") {
+          if (!MiniGames.practiceMode && typeof Game !== "undefined" && typeof Game.updateQuestProgress === "function") {
             Game.updateQuestProgress("hack", "terminal", 1);
           }
-          if (typeof UI !== "undefined" && UI.log) UI.log("Terminal gehackt!", "text-green-400");
+          if (typeof UI !== "undefined" && UI.log) UI.log(MiniGames.practiceMode ? "[TRAINING] Terminal erfolgreich gehackt!" : "Terminal gehackt!", "text-green-400");
           this._endTimer = MiniGames._complete({ success: true, onSuccess, onFail, delay: 700 });
         } else if (success === false) {
           if (typeof UI !== "undefined" && UI.log) UI.log("Zugriff verweigert.", "text-red-500");
@@ -1857,7 +1868,15 @@
           if (typeof window !== "undefined" && window.PipAudio) window.PipAudio.play("click");
           if (this.health <= 0) {
             const spares = this.getSpareCount();
-            if (spares > 0 && typeof Game !== "undefined" && typeof Game.removeFromInventory === "function" && Game.removeFromInventory("lockpick", 1)) {
+            if (spares > 0 && MiniGames.practiceMode) {
+              this.health = 100;
+              this.lockAngle = 0;
+              this.sparesUsed++;
+              this.lastSpareNotice = "[TRAINING] Ersatz-Haarklammer simuliert (kein Verbrauch).";
+              if (typeof UI !== "undefined" && UI.log) {
+                UI.log("🔧 [TRAINING] Haarklammer verbogen — im Ernstfall würde 1 Ersatz verbraucht.", "text-yellow-300");
+              }
+            } else if (spares > 0 && typeof Game !== "undefined" && typeof Game.removeFromInventory === "function" && Game.removeFromInventory("lockpick", 1)) {
               this.health = 100;
               this.lockAngle = 0;
               this.sparesUsed++;
@@ -1951,7 +1970,8 @@
         const bonus = Math.floor(luck / 2);
         const total = sum + bonus;
         this.render(total);
-        if (!this.customResolver) {
+        const isPractice = Boolean(MiniGames.practiceMode);
+        if (!this.customResolver && !isPractice) {
           if (typeof Game !== "undefined" && typeof Game.gambleLegendaryLoot === "function") {
             Game.gambleLegendaryLoot(total);
           } else if (typeof Game !== "undefined" && Game.state) {
@@ -1959,15 +1979,43 @@
             Game.state.caps += total * 10;
             if (typeof Game.saveGame === "function") Game.saveGame();
           }
+        } else if (isPractice && typeof UI !== "undefined" && UI.log) {
+          UI.log(`[TRAINING] Würfel-Ergebnis: ${total} (${sum} + ${bonus} LUC) — ohne Einsatz.`, "text-yellow-300");
         }
         const done = this.onComplete;
+        const practiceExit = MiniGames._practiceExit;
         this.onComplete = null;
         this.customResolver = false;
         this._doneTimer = setTimeout(() => {
           this._doneTimer = null;
+          if (isPractice) {
+            MiniGames.practiceMode = false;
+            MiniGames._practiceExit = null;
+          }
           if (typeof UI !== "undefined" && typeof UI.stopMinigame === "function") UI.stopMinigame();
           if (typeof done === "function") done(total, sum, bonus);
-        }, 2500);
+          if (isPractice && typeof practiceExit === "function") practiceExit({ type: "dice", success: true, total });
+        }, isPractice ? 1600 : 2500);
+      },
+      abort: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        const wasPractice = Boolean(MiniGames.practiceMode);
+        const practiceExit = MiniGames._practiceExit;
+        if (this._rollInterval) {
+          clearInterval(this._rollInterval);
+          this._rollInterval = null;
+        }
+        if (this._doneTimer) {
+          clearTimeout(this._doneTimer);
+          this._doneTimer = null;
+        }
+        this.rolling = false;
+        this.onComplete = null;
+        this.customResolver = false;
+        MiniGames.practiceMode = false;
+        MiniGames._practiceExit = null;
+        if (typeof UI !== "undefined" && typeof UI.stopMinigame === "function") UI.stopMinigame();
+        if (wasPractice && typeof practiceExit === "function") practiceExit({ type: "dice", success: null });
       },
       render: function(finalResult = null) {
         if (typeof UI !== "undefined" && typeof UI.renderDice === "function") UI.renderDice(this, finalResult);
@@ -2065,12 +2113,15 @@
           return;
         }
         const resultSuccess = success === true;
+        const isPractice = Boolean(MiniGames.practiceMode);
         if (resultSuccess) {
-          if (typeof UI !== "undefined" && UI.log) UI.log("Bombe entschärft!", "text-green-400 font-bold");
-          if (typeof Game !== "undefined" && typeof Game.gainExp === "function") Game.gainExp(50);
+          if (typeof UI !== "undefined" && UI.log) UI.log(isPractice ? "[TRAINING] Bombe erfolgreich entschärft!" : "Bombe entschärft!", "text-green-400 font-bold");
+          if (!isPractice && typeof Game !== "undefined" && typeof Game.gainExp === "function") Game.gainExp(50);
         } else {
-          if (typeof UI !== "undefined" && UI.log) UI.log("BOOM! Explosion!", "text-red-500 font-bold blink-red");
-          if (typeof Game !== "undefined") {
+          if (typeof UI !== "undefined" && UI.log) {
+            UI.log(isPractice ? "[TRAINING] Fehlschnitt! Im Ernstfall kostet dies TP & +15 RAD." : "BOOM! Explosion!", "text-red-500 font-bold blink-red");
+          }
+          if (!isPractice && typeof Game !== "undefined") {
             if (typeof Game.addRadiation === "function") Game.addRadiation(15);
             else if (Game.state) Game.state.rads = (Game.state.rads || 0) + 15;
             if (!onFail && Game.state) {
@@ -2176,12 +2227,13 @@
         const onSuccess = this.onSuccess;
         this.onSuccess = null;
         if (success === true) {
-          if (typeof UI !== "undefined" && UI.log) UI.log("Sicherheitssperre deaktiviert!", "text-green-400 font-bold");
+          if (typeof UI !== "undefined" && UI.log) UI.log(MiniGames.practiceMode ? "[TRAINING] Sicherheitssperre deaktiviert!" : "Sicherheitssperre deaktiviert!", "text-green-400 font-bold");
           MiniGames._complete({ success: true, onSuccess });
         } else if (success === false) {
-          if (typeof UI !== "undefined" && UI.log) UI.log("FEHLER! Alarm ausgelöst!", "text-red-500 font-bold");
+          const isPractice = Boolean(MiniGames.practiceMode);
+          if (typeof UI !== "undefined" && UI.log) UI.log(isPractice ? "[TRAINING] Falsche Sequenz — im Ernstfall -10 TP!" : "FEHLER! Alarm ausgelöst!", "text-red-500 font-bold");
           if (typeof UI !== "undefined" && typeof UI.shakeView === "function") UI.shakeView();
-          if (typeof Game !== "undefined" && Game.state && Game.state.hp) {
+          if (!isPractice && typeof Game !== "undefined" && Game.state && Game.state.hp) {
             Game.state.hp = Math.max(1, Game.state.hp - 10);
             if (typeof UI !== "undefined" && typeof UI.update === "function") UI.update();
           }
@@ -2410,14 +2462,16 @@
         this.onSuccess = null;
         this.onFail = null;
         if (success === true) {
-          if (typeof Game !== "undefined" && typeof Game.updateQuestProgress === "function") {
+          const isPractice = Boolean(MiniGames.practiceMode);
+          if (!isPractice && typeof Game !== "undefined" && typeof Game.updateQuestProgress === "function") {
             Game.updateQuestProgress("hack", "terminal", 1);
           }
-          if (typeof UI !== "undefined" && UI.log) UI.log("⚡ Schaltkreis überbrückt! Strom fließt.", "text-green-400 font-bold");
+          if (typeof UI !== "undefined" && UI.log) UI.log(isPractice ? "⚡ [TRAINING] Schaltkreis überbrückt!" : "⚡ Schaltkreis überbrückt! Strom fließt.", "text-green-400 font-bold");
           this._endTimer = MiniGames._complete({ success: true, onSuccess, onFail, delay: 450 });
         } else if (success === false) {
-          if (typeof UI !== "undefined" && UI.log) UI.log("⚡ Kurzschluss im Schaltkasten! (-8 TP)", "text-red-500 font-bold");
-          if (!onFail && typeof Game !== "undefined" && Game.state && Game.state.hp) {
+          const isPractice = Boolean(MiniGames.practiceMode);
+          if (typeof UI !== "undefined" && UI.log) UI.log(isPractice ? "⚡ [TRAINING] Kurzschluss im Training — im Ernstfall -8 TP." : "⚡ Kurzschluss im Schaltkasten! (-8 TP)", "text-red-500 font-bold");
+          if (!isPractice && !onFail && typeof Game !== "undefined" && Game.state && Game.state.hp) {
             Game.state.hp = Math.max(1, Game.state.hp - 8);
             if (typeof UI !== "undefined" && typeof UI.update === "function") UI.update();
           }
@@ -29064,6 +29118,7 @@
             if (!this.state.knownRecipes.includes(r)) this.state.knownRecipes.push(r);
           });
           if (!this.state.perks) this.state.perks = {};
+          if (!this.state.minigameTrained) this.state.minigameTrained = {};
           if (!this.state.shop) this.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1e3 };
           if (!this.state.equip) this.state.equip = { weapon: null, body: null };
           const heilungen = this.heileInventarUndLager();
@@ -29125,11 +29180,16 @@
             knownRecipes: ["craft_ammo", "craft_ammo_10mm", "craft_ammo_308", "craft_ammo_shell", "craft_ammo_micro", "craft_ammo_cell", "craft_stimpack_simple", "rcp_camp", "craft_bp_frame", "craft_bp_leather", "craft_bp_metal", "craft_bp_military", "craft_bp_cargo"],
             hiddenItems: {},
             shop: { nextRestock: 0, stock: {}, merchantCaps: 1e3 },
+            minigameTrained: {},
             startTime: Date.now()
           };
           this.state.inventory.push({ id: "camp_kit", count: 1, isNew: true });
           this.state.inventory.push({ id: "stimpack", count: 1, isNew: true });
           this.state.inventory.push({ id: "ammo", count: hardcoreMode ? 6 : 10, isNew: true });
+          this.state.inventory.push({ id: "pipe_pistol", count: 1, isNew: true });
+          this.state.inventory.push({ id: "switchblade", count: 1, isNew: true });
+          this.state.inventory.push({ id: "boots_worn", count: 1, isNew: true });
+          this.state.inventory.push({ id: "lockpick", count: hardcoreMode ? 1 : 2, isNew: true });
           if (hardcoreMode && window.WastelandChronicle) {
             window.WastelandChronicle.record(this.state, "💀", "Gestartet im Harten Ödland-Modus (+25% XP)");
           }
@@ -38709,6 +38769,16 @@
         if (this.els.gameOver && !this.els.gameOver.classList.contains("hidden") && (e.key === "Enter" || e.key === " ")) location.reload();
         return;
       }
+      if (typeof MiniGames !== "undefined" && MiniGames.active === "dice" && !MiniGames.dice.rolling) {
+        if (e.key === " " || e.key === "Enter") {
+          MiniGames.dice.roll();
+          return;
+        }
+        if (e.key === "Escape" && (MiniGames.practiceMode || MiniGames.dice.customResolver) && typeof MiniGames.dice.abort === "function") {
+          MiniGames.dice.abort();
+          return;
+        }
+      }
       if (Game.state.view === "lockpicking") {
         if (["ArrowLeft", "a", "A"].includes(e.key)) MiniGames.lockpicking.rotatePin(-5);
         else if (["ArrowRight", "d", "D"].includes(e.key)) MiniGames.lockpicking.rotatePin(5);
@@ -42018,10 +42088,16 @@
       content.dataset.wikiCategory = category;
       if (category === "manual") {
         content.innerHTML = `<section class="wiki-handbuch">
-                <div class="wiki-tutorial-box"><div><strong>TUTORIAL</strong><p>Grundlagen lernen oder an deinem gespeicherten Fortschritt weitermachen.</p></div>
-                <button type="button" id="wiki-tutorial-start" class="action-button">TUTORIAL STARTEN / FORTSETZEN</button></div>
+                <div class="wiki-tutorial-box"><div><strong>TUTORIAL &amp; TRAINING</strong><p>Grundlagen lernen, an deinem gespeicherten Fortschritt weitermachen oder Minispiele risikofrei üben.</p></div>
+                <div class="flex flex-wrap gap-2 shrink-0">
+                    <button type="button" id="wiki-tutorial-start" class="action-button">TUTORIAL STARTEN / FORTSETZEN</button>
+                    <button type="button" id="wiki-minigame-trainer" class="action-button border-cyan-500 text-cyan-300">🎮 MINISPIEL-TRAINING</button>
+                </div></div>
                 <div id="wiki-handbuch-text" role="status">Lade Handbuch...</div></section>`;
         content.querySelector("#wiki-tutorial-start").onclick = () => UI.starteTutorialAusWiki();
+        content.querySelector("#wiki-minigame-trainer").onclick = () => {
+          if (typeof UI.openMinigameTrainer === "function") UI.openMinigameTrainer();
+        };
         const ziel = content.querySelector("#wiki-handbuch-text");
         UI.ladeHandbuch().then((html2) => {
           if (document.getElementById("wiki-handbuch-text") === ziel && content.dataset.wikiCategory === "manual") {
@@ -42513,7 +42589,10 @@
         if (tut.fertig) {
           karte.innerHTML = `<div class="flex flex-wrap justify-between items-center gap-2">
                         <div class="text-green-400 font-bold">✔ TUTORIAL – ABGESCHLOSSEN</div>
-                        <button type="button" class="action-button text-xs px-2.5 py-1" data-tutorial-wiederholen>WIEDERHOLEN</button>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" class="action-button text-xs px-2.5 py-1 border-cyan-500 text-cyan-300" data-tutorial-minispiele>🎮 MINISPIEL-TRAINING</button>
+                            <button type="button" class="action-button text-xs px-2.5 py-1" data-tutorial-wiederholen>WIEDERHOLEN</button>
+                        </div>
                     </div>`;
           karte.querySelector("[data-tutorial-wiederholen]").addEventListener("click", () => {
             if (typeof Game !== "undefined" && Game.state) {
@@ -42522,18 +42601,25 @@
             }
             UI.starteTutorial();
           });
+          karte.querySelector("[data-tutorial-minispiele]").addEventListener("click", () => {
+            if (typeof UI.openMinigameTrainer === "function") UI.openMinigameTrainer();
+          });
         } else {
           karte.innerHTML = `<div class="text-yellow-400 font-bold">◉ TUTORIAL – ERSTE SCHRITTE</div>
-                    <div class="text-green-100 text-sm mt-2">Lerne die Grundlagen von Karte, Pip-Boy, V.A.T.S., Zelt-Lager, Werkbank-Modding und Städten. Du kannst jederzeit pausieren und hier weitermachen.</div>
+                    <div class="text-green-100 text-sm mt-2">Lerne Karte, Basisausrüstung, Minispiele, V.A.T.S., Zelt-Lager, Werkbank-Modding und Städte. Du kannst jederzeit pausieren und hier weitermachen.</div>
                     <div class="w-full bg-gray-800 border border-gray-600 h-2.5 mt-2 rounded-sm overflow-hidden">
                         <div class="bg-[#39ff14] h-full transition-all duration-300" style="width: ${tutPct}%"></div>
                     </div>
                     <div class="text-yellow-200 text-sm mt-1.5 font-mono">Fortschritt: ${tut.erledigt} / ${tut.gesamt} · ${tut.titel}</div>
                     <div class="flex flex-wrap gap-2 mt-3">
                         <button type="button" class="action-button" data-tutorial-fortsetzen>TUTORIAL FORTSETZEN</button>
+                        <button type="button" class="action-button text-xs border-cyan-500 text-cyan-300" data-tutorial-minispiele>🎮 MINISPIEL-TRAINING</button>
                         <button type="button" class="action-button text-xs border-green-700 text-green-400" data-tutorial-abschliessen>ALS ERLEDIGT MARKIEREN</button>
                     </div>`;
           karte.querySelector("[data-tutorial-fortsetzen]").addEventListener("click", () => UI.starteTutorial());
+          karte.querySelector("[data-tutorial-minispiele]").addEventListener("click", () => {
+            if (typeof UI.openMinigameTrainer === "function") UI.openMinigameTrainer();
+          });
           karte.querySelector("[data-tutorial-abschliessen]").addEventListener("click", () => {
             if (typeof Tutorial !== "undefined" && Tutorial.beenden) Tutorial.beenden();
           });
@@ -44984,6 +45070,16 @@
       if (MiniGames.active === "memory") UI.renderMemory();
       if (MiniGames.active === "wiring") UI.renderWiring();
       if (MiniGames.active === "safecracker") UI.renderSafecracker();
+      if (MiniGames.practiceMode && this.els && this.els.view && !document.getElementById("minigame-practice-banner")) {
+        const root = this.els.view.firstElementChild;
+        if (root) {
+          const banner = document.createElement("div");
+          banner.id = "minigame-practice-banner";
+          banner.className = "w-full text-center text-[11px] font-mono font-bold tracking-widest bg-cyan-950/80 border border-cyan-500 text-cyan-200 px-2 py-1 mb-2 shrink-0";
+          banner.textContent = "🎓 TRAININGS-SIMULATOR · KEIN SCHADEN & KEIN ITEM-VERBRAUCH";
+          root.insertBefore(banner, root.firstChild);
+        }
+      }
     },
     // --- HACKING ---
     renderHacking: function() {
@@ -45144,9 +45240,12 @@
       if (finalResult !== null) {
         resultHtml = `<div class="mt-4 text-3xl font-bold text-green-400 animate-pulse border-2 border-green-500 bg-black/80 p-2">ERGEBNIS: ${finalResult}</div>`;
       }
+      const isPractice = Boolean(MiniGames.practiceMode);
+      const canAbort = Boolean(!game.rolling && finalResult === null && (isPractice || game.customResolver));
       container.innerHTML = `
             <div class="fixed inset-0 z-[2000] bg-black/90 flex flex-col items-center justify-center p-6">
                 <div class="border-4 border-yellow-500 p-8 bg-[#1a1100] shadow-[0_0_50px_#ffd700] text-center w-full max-w-md relative">
+                    ${isPractice ? '<div class="text-[11px] font-mono font-bold tracking-widest bg-cyan-950/90 border border-cyan-500 text-cyan-200 px-2 py-1 mb-3">🎓 TRAININGS-SIMULATOR · OHNE EINSATZ</div>' : ""}
                     <h2 class="text-4xl font-bold text-yellow-400 mb-6 font-vt323 tracking-widest animate-pulse">WASTELAND GAMBLE</h2>
                     <div class="flex justify-center gap-4 mb-8">
                         <div class="w-20 h-20 bg-black border-2 border-yellow-600 flex items-center justify-center text-5xl text-yellow-500 font-bold shadow-inner">
@@ -45163,7 +45262,8 @@
                         Glück (LUC): <span class="text-[#39ff14] font-bold">${luck}</span>
                         <span class="text-gray-400">|</span> Bonus: <span class="text-[#39ff14] font-bold">+${bonus}</span>
                     </div>
-                    ${!game.rolling && finalResult === null ? `<button type="button" onclick="MiniGames.dice.roll()" class="w-full py-4 text-2xl font-bold bg-yellow-600 text-black hover:bg-yellow-400 transition-all border-2 border-yellow-400 uppercase tracking-widest shadow-lg cursor-pointer">🎲 WÜRFELN</button>` : `<div class="text-yellow-500 text-xl font-bold h-16 flex items-center justify-center">${finalResult !== null ? "Loot wird berechnet..." : "ROLLING..."}</div>`}
+                    ${!game.rolling && finalResult === null ? `<button type="button" onclick="MiniGames.dice.roll()" class="w-full py-4 text-2xl font-bold bg-yellow-600 text-black hover:bg-yellow-400 transition-all border-2 border-yellow-400 uppercase tracking-widest shadow-lg cursor-pointer">🎲 WÜRFELN</button>` : `<div class="text-yellow-500 text-xl font-bold h-16 flex items-center justify-center">${finalResult !== null ? isPractice ? "Training abgeschlossen!" : "Loot wird berechnet..." : "ROLLING..."}</div>`}
+                    ${canAbort ? `<button type="button" onclick="MiniGames.dice.abort()" class="mt-3 w-full py-1.5 text-xs border border-red-500 text-red-400 hover:bg-red-950 font-mono cursor-pointer">ABBRECHEN (ESC)</button>` : ""}
                     ${resultHtml}
                 </div>
             </div>
@@ -45449,6 +45549,141 @@
       } else if (typeof window !== "undefined" && window.PipDialog) {
         window.PipDialog.info({ titel: info.title, text: info.text.replace(/<[^>]*>?/gm, "") });
       }
+    },
+    MINIGAME_TRAINING_CATALOG: [
+      { id: "lockpicking", icon: "🔓", name: "Schlossknacken", where: "Supermarkt-Rolltor (S) & Truhen" },
+      { id: "hacking", icon: "💻", name: "Terminal-Hacking", where: "Militärbunker (A), Terminals & Geisterstadt" },
+      { id: "wiring", icon: "⚡", name: "Schaltkreis-Überbrückung", where: "Funkturm (K), Relais & Stahl-Zitadelle" },
+      { id: "safecracker", icon: "🔢", name: "Tresor-Knacker", where: "Tresor-Truhen & Vault-Safes" },
+      { id: "defusal", icon: "💣", name: "Bombe entschärfen", where: "Raider-Lager (R), Bomben-Truhen & Ventile" },
+      { id: "memory", icon: "🧠", name: "Security Override", where: "Sicherheits-Truhen & Speziallager" },
+      { id: "dice", icon: "🎲", name: "Würfelspiel", where: "Rusty Springs Saloon & Legendäre Beute" }
+    ],
+    startMinigamePractice: function(type, opts = {}) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      if (!this.hasMinigame(type)) return false;
+      if (this.els && this.els.dialog) {
+        this.els.dialog.style.display = "none";
+        this.els.dialog.innerHTML = "";
+      }
+      if (typeof Game !== "undefined" && Game.state) {
+        Game.state.inDialog = false;
+        if (!Game.state.minigameTrained) Game.state.minigameTrained = {};
+      }
+      const tutorialWarOffen = Boolean(typeof window !== "undefined" && window.Tutorial && window.Tutorial.offen);
+      if (tutorialWarOffen && typeof window.Tutorial.ausblenden === "function") {
+        window.Tutorial.ausblenden();
+      }
+      const reopenTrainer = Boolean(opts && opts.reopenTrainer);
+      const fromTutorial = Boolean(opts && opts.fromTutorial);
+      const onDone = opts && typeof opts.onDone === "function" ? opts.onDone : null;
+      MiniGames.practiceMode = true;
+      MiniGames._practiceExit = (res) => {
+        if (typeof Game !== "undefined" && Game.state) {
+          if (!Game.state.minigameTrained) Game.state.minigameTrained = {};
+          Game.state.minigameTrained[type] = true;
+          if (typeof Game.saveGame === "function") Game.saveGame();
+        }
+        const info = UI.getMinigameInfo(type);
+        if (typeof UI.log === "function") {
+          UI.log(`🎓 Training '${info.title}' beendet (${res && res.success === true ? "geschafft" : "geübt"}).`, "text-cyan-300");
+        }
+        if ((tutorialWarOffen || fromTutorial) && typeof window !== "undefined" && window.Tutorial) {
+          if (Game?.state?.tutorial === "laeuft") {
+            window.Tutorial.vielleichtStarten();
+            if (typeof window.Tutorial.pruefen === "function") window.Tutorial.pruefen();
+          }
+        } else if (reopenTrainer) {
+          setTimeout(() => UI.openMinigameTrainer(opts), 30);
+        }
+        if (onDone) onDone(res);
+      };
+      const started = type === "dice" ? this.startMinigame("dice", null, { customResolver: true }) : this.startMinigame(type, () => {
+      }, () => {
+      }, 1);
+      if (!started) {
+        MiniGames.practiceMode = false;
+        MiniGames._practiceExit = null;
+        return false;
+      }
+      return true;
+    },
+    openMinigameTrainer: function(opts = {}) {
+      if (window.CoopWalkActionGuard?.isBlocked()) return false;
+      const overlay = typeof this.restoreOverlay === "function" ? this.restoreOverlay() : this.els?.dialog;
+      if (!overlay) return false;
+      overlay.style.display = "flex";
+      overlay.innerHTML = "";
+      if (typeof this._trapEscKey === "function") this._trapEscKey();
+      if (typeof Game !== "undefined" && Game.state) {
+        Game.state.inDialog = true;
+        if (!Game.state.minigameTrained) Game.state.minigameTrained = {};
+      }
+      const trained = typeof Game !== "undefined" && Game.state && Game.state.minigameTrained || {};
+      const catalog = this.MINIGAME_TRAINING_CATALOG || [];
+      const trainedCount = catalog.filter((m) => Boolean(trained[m.id])).length;
+      const fromTutorial = Boolean(opts && opts.fromTutorial);
+      const box = document.createElement("div");
+      box.id = "minigame-trainer-modal";
+      box.className = "bg-black border-2 border-green-500 p-4 sm:p-5 shadow-[0_0_25px_rgba(57,255,20,0.4)] max-w-lg w-full max-h-[85vh] overflow-y-auto pointer-events-auto font-mono";
+      box.onclick = (e) => e.stopPropagation();
+      const rowsHtml = catalog.map((m) => {
+        const done = Boolean(trained[m.id]);
+        return `
+                <div class="flex items-center justify-between gap-2 border ${done ? "border-green-500 bg-green-950/30" : "border-green-900 bg-black/80"} p-2.5">
+                    <div class="min-w-0 text-left">
+                        <div class="flex items-center gap-2 text-sm font-bold ${done ? "text-[#39ff14]" : "text-green-200"}">
+                            <span>${m.icon}</span>
+                            <span class="truncate">${m.name}</span>
+                            ${done ? '<span class="text-[10px] px-1.5 py-0.5 bg-green-900/70 border border-green-500 text-[#39ff14] shrink-0">✔ GEÜBT</span>' : ""}
+                        </div>
+                        <div class="text-[11px] text-green-400/80 truncate mt-0.5">${m.where}</div>
+                    </div>
+                    <button type="button" data-train-game="${m.id}" class="action-button text-xs px-3 py-1.5 shrink-0 font-bold">
+                        ÜBEN
+                    </button>
+                </div>`;
+      }).join("");
+      box.innerHTML = `
+            <div class="flex items-center justify-between border-b border-green-700 pb-2 mb-3 gap-2">
+                <div>
+                    <div class="text-[10px] text-cyan-400 tracking-widest">VAULT-TEC SIMULATOR</div>
+                    <h3 class="text-xl font-bold text-[#39ff14] tracking-wider">🎮 MINISPIEL-TRAINING</h3>
+                </div>
+                <span class="text-xs px-2 py-0.5 border border-cyan-700 text-cyan-300 font-bold">${trainedCount}/${catalog.length} GEÜBT</span>
+            </div>
+            <p class="text-xs text-green-200 mb-3 leading-relaxed text-left">
+                Trainiere alle 7 Minispiele risikofrei — kein Verlust von Haarklammern, TP oder Kronkorken. Im Ödland findest du sie an verschlossenen Türen (<span class="text-yellow-300">S/A/K/R</span>), Truhen und in Städten.
+            </p>
+            <div class="flex flex-col gap-2 mb-4">
+                ${rowsHtml}
+            </div>
+            <button type="button" id="btn-close-minigame-trainer" class="action-button w-full py-2 font-bold border-green-700 text-green-300">
+                SCHLIESSEN (ESC)
+            </button>
+        `;
+      overlay.appendChild(box);
+      box.querySelectorAll("[data-train-game]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id7 = btn.getAttribute("data-train-game");
+          this.startMinigamePractice(id7, {
+            fromTutorial,
+            reopenTrainer: !fromTutorial
+          });
+        });
+      });
+      const closeBtn = box.querySelector("#btn-close-minigame-trainer");
+      if (closeBtn) {
+        closeBtn.addEventListener("click", () => {
+          if (typeof this.leaveDialog === "function") this.leaveDialog();
+          else {
+            overlay.style.display = "none";
+            overlay.innerHTML = "";
+            if (Game?.state) Game.state.inDialog = false;
+          }
+        });
+      }
+      return true;
     }
   });
 
@@ -47581,6 +47816,16 @@
   ];
   window.GameData.RELEASED_PATCHES = [
     {
+      version: "14.0.72",
+      datum: "2026-11-24",
+      title: "Tutorial-Ausbau: Basisausrüstung & geführter Minispiel-Trainer",
+      punkte: [
+        "Starter-Paket & Basisausrüstung zum Spielstart (`game_core.js`, `ui_tutorial.js`): Neue Charaktere starten zusätzlich mit **Improvisierter Pistole (`.38`)**, **Klappmesser**, **Abgetragenen Stiefeln** und **Haarklammern** (`lockpick`) im Rucksack. Der neue Tutorial-Schritt **5/9 (`BASISAUSRÜSTUNG`)** führt direkt ins Inventar und zeigt, wie Waffe und Rüstung ausgerüstet werden.",
+        "Geführter **Minispiel-Trainer (`#minigame-trainer-modal`, `ui_render_minigames.js`, `data_minigames.js`)**: Alle **7 Ödland-Minispiele** (*Schlossknacken*, *Terminal-Hacking*, *Bombenentschärfung*, *Schaltkreis-Überbrückung*, *Tresor-Knacker*, *Sicherheits-Memory* und *Glückswürfel*) lassen sich jetzt risikofrei, ohne Item-Verbrauch, Schaden oder Speichern von Gewinnen/Verlusten üben und sauber per **`ESC` / `ABBRECHEN`** verlassen (`dice.abort`, `effectiveDelay`-Kappung).",
+        "9-Schritte-Tutorial & Handbuch-Integration (`ui_tutorial.js`, `ui_view_journal.js`): Schritt **7/9 (`MINISPIEL-TRAINING`)** öffnet direkt den Trainings-Simulator; zusätzlich sind der Simulator und die Übungs-Knöpfe jederzeit im **`HANDBUCH`-Tab** (`#wiki-minigame-trainer`) sowie auf der **Tutorial-Missionskarte** (`[data-tutorial-minispiele]`) erreichbar."
+      ]
+    },
+    {
       version: "14.0.71",
       datum: "2026-12-07",
       title: "Minispiel-Ausbau & Welt-Integration (Türen knacken, Schaltkreise & Tresore)",
@@ -48763,6 +49008,27 @@
       pruefung: () => typeof Game !== "undefined" && Game.state && Game.state.view === "inventory"
     },
     {
+      id: "ausruestung",
+      titel: "BASISAUSRÜSTUNG",
+      text: "In deinem Rucksack wartet deine Vault-Tec Start-Ausrüstung (mit ▲ markiert): Tippe auf Rohrpistole oder Springmesser sowie Alte Stiefel und wähle BENUTZEN / AUSRÜSTEN. Haarklammern bleiben als Dietrich-Ersatz im Rucksack.",
+      ziel: "#inventory-list",
+      weiter: "AUSRÜSTUNG BEREIT",
+      pruefung: () => {
+        if (typeof Game === "undefined" || !Game.state) return false;
+        const eq3 = Game.state.equip || {};
+        const hatWaffe = Boolean(eq3.weapon && eq3.weapon.id && eq3.weapon.id !== "fists");
+        const hatRuestung = Boolean(eq3.feet || eq3.head || eq3.legs || eq3.arms || eq3.body && eq3.body.id && eq3.body.id !== "vault_suit");
+        if (hatWaffe || hatRuestung) return true;
+        const inv = Array.isArray(Game.state.inventory) ? Game.state.inventory : [];
+        const items = Game.items || {};
+        const ausruestbar = inv.some((e) => {
+          const def = e && items[e.id];
+          return def && ["weapon", "head", "body", "arms", "legs", "feet"].includes(def.type) && e.count > 0;
+        });
+        return !ausruestbar;
+      }
+    },
+    {
       id: "aufgaben",
       titel: "AUFGABEN",
       text: "Hier stehen deine Einstiegs-, Story-, Begleiter- und Nebenmissionen samt Tutorial-Fortschritt. Mit 📌 fixierst du ein Ziel für Kompass & HUD. Zurück am Desktop mit ESC, mobil mit SCHLIESSEN.",
@@ -48772,6 +49038,14 @@
       oeffnetArg: "quests",
       menueZu: true,
       pruefung: () => typeof Game !== "undefined" && Game.state && Game.state.view === "quests"
+    },
+    {
+      id: "minispiele",
+      titel: "MINISPIEL-TRAINING",
+      text: "Türen zu Supermärkten (S), Bunkern (A), Funktürmen (K) & Raider-Lagern (R) sowie Tresore sind gesichert. Teste im risikofreien Simulator mindestens 1 Minispiel (später jederzeit unter WIKI → HANDBUCH)!",
+      ziel: null,
+      weiter: "TRAINING OK — WEITER",
+      pruefung: () => Boolean(typeof Game !== "undefined" && Game.state && Game.state.minigameTrained && Object.keys(Game.state.minigameTrained).length > 0)
     },
     {
       id: "kampf",
@@ -48786,7 +49060,7 @@
     {
       id: "fertig",
       titel: "RAUS INS ÖDLAND",
-      text: "Dein Zelt-Bausatz schützt dich im Ödland (auch bei RAD-Stürmen!). Besuche Rusty Springs, Oase Neu-Arroyo & die Stahl-Zitadelle für Werkbank (inkl. Modding-Tutorial & Legendäre Veredelung), Kopfgelder & Begleiter — und handle unterwegs mit Karawanen (N). Viel Erfolg!",
+      text: "Dein Zelt-Bausatz schützt dich im Ödland (auch bei RAD-Stürmen!). Besuche Rusty Springs, Oase Neu-Arroyo & die Stahl-Zitadelle für Werkbank (inkl. Modding-Tutorial & Legendäre Veredelung), Kopfgelder, Stadt-Minispiele & Begleiter — handle mit Karawanen (N) und trainiere Minispiele jederzeit im Wiki. Viel Erfolg!",
       ziel: null,
       weiter: "FERTIG",
       pruefung: null
@@ -48879,6 +49153,7 @@
       </div>
       <div class="tut-balken"><div class="tut-balken-innen" data-tut-balken></div></div>
       <div class="tut-text" data-tut-text></div>
+      <div class="tut-extra" data-tut-extra hidden></div>
       <div class="tut-fuss">
         <span class="tut-warten" data-tut-warten hidden>WARTE AUF DICH...</span>
         <button type="button" class="action-button tut-weiter" data-tut-weiter></button>
@@ -48907,6 +49182,21 @@
       feld.querySelector("[data-tut-schritt]").textContent = `${index + 1}/${SCHRITTE.length}`;
       feld.querySelector("[data-tut-titel]").textContent = schritt.titel;
       feld.querySelector("[data-tut-text]").textContent = schritt.text;
+      const extra = feld.querySelector("[data-tut-extra]");
+      if (extra) {
+        if (schritt.id === "minispiele") {
+          extra.hidden = false;
+          extra.innerHTML = `<button type="button" id="btn-tut-minigame-trainer" class="action-button w-full text-sm py-1.5 mt-2 border-cyan-500 text-cyan-300 font-bold">🎮 MINISPIEL-SIMULATOR ÖFFNEN</button>`;
+          extra.querySelector("#btn-tut-minigame-trainer").onclick = () => {
+            if (typeof UI !== "undefined" && typeof UI.openMinigameTrainer === "function") {
+              UI.openMinigameTrainer({ fromTutorial: true });
+            }
+          };
+        } else {
+          extra.hidden = true;
+          extra.innerHTML = "";
+        }
+      }
       const balken = feld.querySelector("[data-tut-balken]");
       if (balken) balken.style.width = `${Math.round((index + 1) / SCHRITTE.length * 100)}%`;
       const weiter = feld.querySelector("[data-tut-weiter]");

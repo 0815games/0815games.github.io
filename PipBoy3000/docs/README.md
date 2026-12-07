@@ -1,4 +1,4 @@
-# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.71)
+# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.72)
 **Herausgeber:** Vault-Tec Publikationen (Post-War Edition) · **Status:** Genehmigt für Vault-101-Bewohner
 
 Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 2.0, Waffen-Modding, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
@@ -16,7 +16,8 @@ Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zei
 ---
 
 ## 👣 2. Erste Schritte, Steuerung & Navigation
-- **Startpunkt Vault 101:** Sicherer Sektor. Hier kannst du jederzeit kostenlos und strahlungsfrei schlafen, um TP komplett aufzufüllen.
+- **Startpunkt Vault 101 & Basisausrüstung:** Sicherer Sektor. Hier kannst du jederzeit kostenlos und strahlungsfrei schlafen, um TP komplett aufzufüllen. Zum Start erhältst du neben Vault-Anzug, Lagerfeuer-Set, Stimpack und Munition eine **Improvisierte Pistole (`.38`)**, ein **Klappmesser**, **Abgetragene Stiefel** sowie **Haarklammern**.
+- **Interaktives 9-Schritte-Tutorial & Minispiel-Trainer:** Nach der Permadeath-Warnung führt dich das Vault-Tec-Tutorial durch Bewegung, Menü, Inventar, **Basisausrüstung (`5/9`)**, Aufgaben, den risikofreien **Minispiel-Trainer (`7/9`)** für alle 7 CRT-Minispiele und den ersten Kampf (jederzeit pausierbar oder über `QUESTS` & `HANDBUCH` fortsetzbar).
 - **Steuerung:** Bewege dich per **WASD / Pfeiltasten**, über den **Touch-Joystick** auf Mobilgeräten oder über die D-Pad-Tasten im Koop-HUD.
 - **Weltkarte & `ORTE`-Fenster:** Entdeckte Städte, Vaults, Geisterstadt und Dungeons (`S`, `H`, `A`, `R`, `K`) erscheinen direkt auf der Weltkarte. Über **`ORTE`** öffnest du das Ortsfenster mit Entfernung, Kompass-Peilung, **`ZEIGEN`** und **`ALS ZIEL`**.
 - **Kompass & Wegpunkt:** Aktive Quests und gesetzte Ziele werden im HUD-Kompass mit Richtungspfeil und Distanz angezeigt.

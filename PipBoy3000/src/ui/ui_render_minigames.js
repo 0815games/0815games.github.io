@@ -147,6 +147,17 @@ Object.assign(UI, {
        if (MiniGames.active === 'memory') UI.renderMemory();
        if (MiniGames.active === 'wiring') UI.renderWiring();
        if (MiniGames.active === 'safecracker') UI.renderSafecracker();
+
+       if (MiniGames.practiceMode && this.els && this.els.view && !document.getElementById('minigame-practice-banner')) {
+           const root = this.els.view.firstElementChild;
+           if (root) {
+               const banner = document.createElement('div');
+               banner.id = 'minigame-practice-banner';
+               banner.className = 'w-full text-center text-[11px] font-mono font-bold tracking-widest bg-cyan-950/80 border border-cyan-500 text-cyan-200 px-2 py-1 mb-2 shrink-0';
+               banner.textContent = '🎓 TRAININGS-SIMULATOR · KEIN SCHADEN & KEIN ITEM-VERBRAUCH';
+               root.insertBefore(banner, root.firstChild);
+           }
+       }
     },
 
     // --- HACKING ---
@@ -325,9 +336,13 @@ Object.assign(UI, {
             resultHtml = `<div class="mt-4 text-3xl font-bold text-green-400 animate-pulse border-2 border-green-500 bg-black/80 p-2">ERGEBNIS: ${finalResult}</div>`;
         }
 
+        const isPractice = Boolean(MiniGames.practiceMode);
+        const canAbort = Boolean(!game.rolling && finalResult === null && (isPractice || game.customResolver));
+
         container.innerHTML = `
             <div class="fixed inset-0 z-[2000] bg-black/90 flex flex-col items-center justify-center p-6">
                 <div class="border-4 border-yellow-500 p-8 bg-[#1a1100] shadow-[0_0_50px_#ffd700] text-center w-full max-w-md relative">
+                    ${isPractice ? '<div class="text-[11px] font-mono font-bold tracking-widest bg-cyan-950/90 border border-cyan-500 text-cyan-200 px-2 py-1 mb-3">🎓 TRAININGS-SIMULATOR · OHNE EINSATZ</div>' : ''}
                     <h2 class="text-4xl font-bold text-yellow-400 mb-6 font-vt323 tracking-widest animate-pulse">WASTELAND GAMBLE</h2>
                     <div class="flex justify-center gap-4 mb-8">
                         <div class="w-20 h-20 bg-black border-2 border-yellow-600 flex items-center justify-center text-5xl text-yellow-500 font-bold shadow-inner">
@@ -346,8 +361,9 @@ Object.assign(UI, {
                     </div>
                     ${!game.rolling && finalResult === null ?
                         `<button type="button" onclick="MiniGames.dice.roll()" class="w-full py-4 text-2xl font-bold bg-yellow-600 text-black hover:bg-yellow-400 transition-all border-2 border-yellow-400 uppercase tracking-widest shadow-lg cursor-pointer">🎲 WÜRFELN</button>` :
-                        `<div class="text-yellow-500 text-xl font-bold h-16 flex items-center justify-center">${finalResult !== null ? 'Loot wird berechnet...' : 'ROLLING...'}</div>`
+                        `<div class="text-yellow-500 text-xl font-bold h-16 flex items-center justify-center">${finalResult !== null ? (isPractice ? 'Training abgeschlossen!' : 'Loot wird berechnet...') : 'ROLLING...'}</div>`
                     }
+                    ${canAbort ? `<button type="button" onclick="MiniGames.dice.abort()" class="mt-3 w-full py-1.5 text-xs border border-red-500 text-red-400 hover:bg-red-950 font-mono cursor-pointer">ABBRECHEN (ESC)</button>` : ''}
                     ${resultHtml}
                 </div>
             </div>
@@ -659,5 +675,157 @@ Object.assign(UI, {
         } else if (typeof window !== 'undefined' && window.PipDialog) {
             window.PipDialog.info({titel: info.title, text: info.text.replace(/<[^>]*>?/gm, '')});
         }
+    },
+
+    MINIGAME_TRAINING_CATALOG: [
+        { id: 'lockpicking', icon: '🔓', name: 'Schlossknacken', where: 'Supermarkt-Rolltor (S) & Truhen' },
+        { id: 'hacking', icon: '💻', name: 'Terminal-Hacking', where: 'Militärbunker (A), Terminals & Geisterstadt' },
+        { id: 'wiring', icon: '⚡', name: 'Schaltkreis-Überbrückung', where: 'Funkturm (K), Relais & Stahl-Zitadelle' },
+        { id: 'safecracker', icon: '🔢', name: 'Tresor-Knacker', where: 'Tresor-Truhen & Vault-Safes' },
+        { id: 'defusal', icon: '💣', name: 'Bombe entschärfen', where: 'Raider-Lager (R), Bomben-Truhen & Ventile' },
+        { id: 'memory', icon: '🧠', name: 'Security Override', where: 'Sicherheits-Truhen & Speziallager' },
+        { id: 'dice', icon: '🎲', name: 'Würfelspiel', where: 'Rusty Springs Saloon & Legendäre Beute' }
+    ],
+
+    startMinigamePractice: function(type, opts = {}) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!this.hasMinigame(type)) return false;
+
+        if (this.els && this.els.dialog) {
+            this.els.dialog.style.display = 'none';
+            this.els.dialog.innerHTML = '';
+        }
+        if (typeof Game !== 'undefined' && Game.state) {
+            Game.state.inDialog = false;
+            if (!Game.state.minigameTrained) Game.state.minigameTrained = {};
+        }
+
+        const tutorialWarOffen = Boolean(typeof window !== 'undefined' && window.Tutorial && window.Tutorial.offen);
+        if (tutorialWarOffen && typeof window.Tutorial.ausblenden === 'function') {
+            window.Tutorial.ausblenden();
+        }
+
+        const reopenTrainer = Boolean(opts && opts.reopenTrainer);
+        const fromTutorial = Boolean(opts && opts.fromTutorial);
+        const onDone = (opts && typeof opts.onDone === 'function') ? opts.onDone : null;
+
+        MiniGames.practiceMode = true;
+        MiniGames._practiceExit = (res) => {
+            if (typeof Game !== 'undefined' && Game.state) {
+                if (!Game.state.minigameTrained) Game.state.minigameTrained = {};
+                Game.state.minigameTrained[type] = true;
+                if (typeof Game.saveGame === 'function') Game.saveGame();
+            }
+            const info = UI.getMinigameInfo(type);
+            if (typeof UI.log === 'function') {
+                UI.log(`🎓 Training '${info.title}' beendet (${res && res.success === true ? 'geschafft' : 'geübt'}).`, 'text-cyan-300');
+            }
+            if ((tutorialWarOffen || fromTutorial) && typeof window !== 'undefined' && window.Tutorial) {
+                if (Game?.state?.tutorial === 'laeuft') {
+                    window.Tutorial.vielleichtStarten();
+                    if (typeof window.Tutorial.pruefen === 'function') window.Tutorial.pruefen();
+                }
+            } else if (reopenTrainer) {
+                setTimeout(() => UI.openMinigameTrainer(opts), 30);
+            }
+            if (onDone) onDone(res);
+        };
+
+        const started = type === 'dice'
+            ? this.startMinigame('dice', null, { customResolver: true })
+            : this.startMinigame(type, () => {}, () => {}, 1);
+
+        if (!started) {
+            MiniGames.practiceMode = false;
+            MiniGames._practiceExit = null;
+            return false;
+        }
+        return true;
+    },
+
+    openMinigameTrainer: function(opts = {}) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const overlay = typeof this.restoreOverlay === 'function' ? this.restoreOverlay() : this.els?.dialog;
+        if (!overlay) return false;
+
+        overlay.style.display = 'flex';
+        overlay.innerHTML = '';
+        if (typeof this._trapEscKey === 'function') this._trapEscKey();
+        if (typeof Game !== 'undefined' && Game.state) {
+            Game.state.inDialog = true;
+            if (!Game.state.minigameTrained) Game.state.minigameTrained = {};
+        }
+
+        const trained = (typeof Game !== 'undefined' && Game.state && Game.state.minigameTrained) || {};
+        const catalog = this.MINIGAME_TRAINING_CATALOG || [];
+        const trainedCount = catalog.filter(m => Boolean(trained[m.id])).length;
+        const fromTutorial = Boolean(opts && opts.fromTutorial);
+
+        const box = document.createElement('div');
+        box.id = 'minigame-trainer-modal';
+        box.className = 'bg-black border-2 border-green-500 p-4 sm:p-5 shadow-[0_0_25px_rgba(57,255,20,0.4)] max-w-lg w-full max-h-[85vh] overflow-y-auto pointer-events-auto font-mono';
+        box.onclick = (e) => e.stopPropagation();
+
+        const rowsHtml = catalog.map(m => {
+            const done = Boolean(trained[m.id]);
+            return `
+                <div class="flex items-center justify-between gap-2 border ${done ? 'border-green-500 bg-green-950/30' : 'border-green-900 bg-black/80'} p-2.5">
+                    <div class="min-w-0 text-left">
+                        <div class="flex items-center gap-2 text-sm font-bold ${done ? 'text-[#39ff14]' : 'text-green-200'}">
+                            <span>${m.icon}</span>
+                            <span class="truncate">${m.name}</span>
+                            ${done ? '<span class="text-[10px] px-1.5 py-0.5 bg-green-900/70 border border-green-500 text-[#39ff14] shrink-0">✔ GEÜBT</span>' : ''}
+                        </div>
+                        <div class="text-[11px] text-green-400/80 truncate mt-0.5">${m.where}</div>
+                    </div>
+                    <button type="button" data-train-game="${m.id}" class="action-button text-xs px-3 py-1.5 shrink-0 font-bold">
+                        ÜBEN
+                    </button>
+                </div>`;
+        }).join('');
+
+        box.innerHTML = `
+            <div class="flex items-center justify-between border-b border-green-700 pb-2 mb-3 gap-2">
+                <div>
+                    <div class="text-[10px] text-cyan-400 tracking-widest">VAULT-TEC SIMULATOR</div>
+                    <h3 class="text-xl font-bold text-[#39ff14] tracking-wider">🎮 MINISPIEL-TRAINING</h3>
+                </div>
+                <span class="text-xs px-2 py-0.5 border border-cyan-700 text-cyan-300 font-bold">${trainedCount}/${catalog.length} GEÜBT</span>
+            </div>
+            <p class="text-xs text-green-200 mb-3 leading-relaxed text-left">
+                Trainiere alle 7 Minispiele risikofrei — kein Verlust von Haarklammern, TP oder Kronkorken. Im Ödland findest du sie an verschlossenen Türen (<span class="text-yellow-300">S/A/K/R</span>), Truhen und in Städten.
+            </p>
+            <div class="flex flex-col gap-2 mb-4">
+                ${rowsHtml}
+            </div>
+            <button type="button" id="btn-close-minigame-trainer" class="action-button w-full py-2 font-bold border-green-700 text-green-300">
+                SCHLIESSEN (ESC)
+            </button>
+        `;
+
+        overlay.appendChild(box);
+
+        box.querySelectorAll('[data-train-game]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-train-game');
+                this.startMinigamePractice(id, {
+                    fromTutorial,
+                    reopenTrainer: !fromTutorial
+                });
+            });
+        });
+
+        const closeBtn = box.querySelector('#btn-close-minigame-trainer');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => {
+                if (typeof this.leaveDialog === 'function') this.leaveDialog();
+                else {
+                    overlay.style.display = 'none';
+                    overlay.innerHTML = '';
+                    if (Game?.state) Game.state.inDialog = false;
+                }
+            });
+        }
+        return true;
     }
 });

@@ -339,6 +339,14 @@ Object.assign(UI, {
             return;
         }
         
+        if (typeof MiniGames !== 'undefined' && MiniGames.active === 'dice' && !MiniGames.dice.rolling) {
+            if (e.key === ' ' || e.key === 'Enter') { MiniGames.dice.roll(); return; }
+            if (e.key === 'Escape' && (MiniGames.practiceMode || MiniGames.dice.customResolver) && typeof MiniGames.dice.abort === 'function') {
+                MiniGames.dice.abort();
+                return;
+            }
+        }
+
         if (Game.state.view === 'lockpicking') {
             if (['ArrowLeft', 'a', 'A'].includes(e.key)) MiniGames.lockpicking.rotatePin(-5);
             else if (['ArrowRight', 'd', 'D'].includes(e.key)) MiniGames.lockpicking.rotatePin(5);

@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.72',
+    datum: '2026-11-24',
+    title: 'Tutorial-Ausbau: Basisausrüstung & geführter Minispiel-Trainer',
+    punkte: [
+      'Starter-Paket & Basisausrüstung zum Spielstart (`game_core.js`, `ui_tutorial.js`): Neue Charaktere starten zusätzlich mit **Improvisierter Pistole (`.38`)**, **Klappmesser**, **Abgetragenen Stiefeln** und **Haarklammern** (`lockpick`) im Rucksack. Der neue Tutorial-Schritt **5/9 (`BASISAUSRÜSTUNG`)** führt direkt ins Inventar und zeigt, wie Waffe und Rüstung ausgerüstet werden.',
+      'Geführter **Minispiel-Trainer (`#minigame-trainer-modal`, `ui_render_minigames.js`, `data_minigames.js`)**: Alle **7 Ödland-Minispiele** (*Schlossknacken*, *Terminal-Hacking*, *Bombenentschärfung*, *Schaltkreis-Überbrückung*, *Tresor-Knacker*, *Sicherheits-Memory* und *Glückswürfel*) lassen sich jetzt risikofrei, ohne Item-Verbrauch, Schaden oder Speichern von Gewinnen/Verlusten üben und sauber per **`ESC` / `ABBRECHEN`** verlassen (`dice.abort`, `effectiveDelay`-Kappung).',
+      '9-Schritte-Tutorial & Handbuch-Integration (`ui_tutorial.js`, `ui_view_journal.js`): Schritt **7/9 (`MINISPIEL-TRAINING`)** öffnet direkt den Trainings-Simulator; zusätzlich sind der Simulator und die Übungs-Knöpfe jederzeit im **`HANDBUCH`-Tab** (`#wiki-minigame-trainer`) sowie auf der **Tutorial-Missionskarte** (`[data-tutorial-minispiele]`) erreichbar.'
+    ]
+  },
+  {
     version: '14.0.71',
     datum: '2026-12-07',
     title: 'Minispiel-Ausbau & Welt-Integration (Türen knacken, Schaltkreise & Tresore)',
