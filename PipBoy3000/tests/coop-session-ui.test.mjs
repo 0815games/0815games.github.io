@@ -1142,6 +1142,7 @@ test('joinAsGuest bleibt bei offenem Tutorial und konkurrierendem Save-Versuch i
         w.Network.db = arraySafeDb;
         w.Network.updateHighscore = () => {};
         w.Network.sendHeartbeat = () => Promise.resolve();
+        if (w.Social) w.Social.automatischRegistrieren = async () => {};
         w.Game.MAP_W = 50;
         w.Game.MAP_H = 50;
         w.Game.WORLD_W = 10;
@@ -1182,6 +1183,8 @@ test('joinAsGuest bleibt bei offenem Tutorial und konkurrierendem Save-Versuch i
 
         await bw.CoopSession.leave().catch(() => {});
         await aw.CoopSession.leave().catch(() => {});
+        await bw.Network.flushSavesForSlot(0).catch(() => {});
+        await aw.Network.flushSavesForSlot(0).catch(() => {});
     } finally {
         aliceLoad.dom.window.close();
         bobLoad.dom.window.close();
