@@ -2481,8 +2481,8 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       });
       // Turm: links an der Wand, höher als das Dach
       ctx.save();
-      ctx.translate(-spanX * 0.86, -spanY * 0.1);
-      isoTower(ctx, spanX * 0.26, spanY * 1.85, '#a9a191', '#b8513c');
+      ctx.translate(-spanX * 0.62, -spanY * 0.22);
+      isoTower(ctx, spanX * 0.24, spanY * 1.9, '#a9a191', '#b8513c');
       ctx.restore();
       // Schild über der Tür
       ctx.save();
