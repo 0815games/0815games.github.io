@@ -95,6 +95,35 @@ for (const s of SIZES) {
   await new Promise(r => setTimeout(r, 250));
   if (shotDir) await page.screenshot({ path: join(shotDir, `${s.name}-game.png`) });
 
+  // Dieselbe Messung für geöffnete Fenster: Tagebuch und Neuerungs-Karte sind
+  // eigene Dialoge und können unabhängig vom HUD überlaufen.
+  const panes = [];
+  for (const [pname, open] of [
+    ['tagebuch', () => window.__steinUndStahl?.openJournal?.(document.getElementById('btn-journal'))],
+    ['neuigkeiten', () => document.getElementById('news-btn')?.click()],
+  ]) {
+    await page.evaluate(open);
+    await new Promise(r => setTimeout(r, 500));
+    const pr = await page.evaluate(() => {
+      const sel = ['#journal', '.journal-head', '.journal-body', '#journal-close', '.whatsnew', '.wn-card', '.wn-list', '.wn-actions'];
+      const res = [];
+      for (const q of sel) {
+        const el = document.querySelector(q);
+        if (!el) continue;
+        const b = el.getBoundingClientRect();
+        if (b.width < 3 || b.height < 3) continue;
+        if (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1) {
+          res.push(`${q} ragt heraus [${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}×${Math.round(b.height)}]`);
+        }
+      }
+      return res;
+    });
+    if (shotDir) await page.screenshot({ path: join(shotDir, `${s.name}-${pname}.png`) });
+    for (const m of pr) panes.push(`${pname}: ${m}`);
+    await page.keyboard.press('Escape');
+    await new Promise(r => setTimeout(r, 250));
+  }
+
   const r = await page.evaluate(() => {
     const vw = innerWidth, vh = innerHeight;
     const out = [];
@@ -141,7 +170,7 @@ for (const s of SIZES) {
   });
 
   const label = `${s.name} ${s.w}×${s.h}`;
-  const problems = [...r.out];
+  const problems = [...r.out, ...panes];
   if (r.sw > r.vw + 1 || r.sh > r.vh + 1) problems.push(`Seite scrollt (${r.sw}×${r.sh})`);
   if (errors.length) problems.push(`${errors.length} Konsolenfehler: ${errors[0]}`);
   if (problems.length) {
