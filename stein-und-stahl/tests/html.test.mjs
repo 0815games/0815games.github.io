@@ -309,7 +309,9 @@ test('HUD zeigt Zuwachs, müßige Dorfbewohner und rüttelt bei Einschlägen', (
   }
   assert.match(mainSrc, /function flashResource/);
   assert.match(mainSrc, /function impact/);
-  assert.match(mainSrc, /function drawVignette/);
+  // Die Originale hatten keine Vignette: ein dunkler Rand ist ein moderner
+  // Bildeffekt und darf nicht zurückkommen.
+  assert.equal(/function drawVignette/.test(mainSrc), false, 'Vignette ist zurück');
   assert.match(css, /\.delta\.up/, 'Stylesheet für Rohstoff-Zuwachs fehlt');
   assert.match(css, /\.idle-count/, 'Stylesheet für den Idle-Zähler fehlt');
   assert.match(sfxSrc, /anvil\(\)/, 'Hammerschlag-Klang fehlt');

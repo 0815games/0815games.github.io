@@ -118,7 +118,6 @@ const ui = {
   shake: 0,
   flash: 0,
   flashColor: null,
-  vignette: null,
 };
 
 // Alle Einstellungen liegen in src/settings.js; hier steht nur der aktuelle
@@ -1364,8 +1363,8 @@ function render(now) {
   }
   ctx.restore();
 
-  // Vignette und Einschlag-Blitz über der Welt, unter den Bedienelementen.
-  if (settings.effects === 'full') drawVignette(w, h);
+  // Einschlag-Blitz über der Welt, unter den Bedienelementen. Eine Vignette
+  // gibt es nicht mehr: die Originale hatten keine dunklen Ecken.
   if (ui.flash > 0.01) {
     // Kein flächiger Weißschleier: der Blitz sitzt als warmer Schein am Rand
     // und lässt die Mitte lesbar.
@@ -1385,30 +1384,7 @@ function render(now) {
   drawMinimap();
 }
 
-/**
- * Dunkle Ränder: ziehen den Blick zur Mitte. Die alten Spiele hatten keine
- * Vignette — der weiche, in die Ecken laufende Schatten ist ein moderner
- * Bildeffekt. Geblieben ist ein schmaler, deutlich abgesetzter Saum aus
- * wenigen Stufen, wie ein gemalter Rahmen.
- */
-function drawVignette(w, h) {
-  // Drei feste Randstreifen in voller Deckkraft statt eines zwischengespeicherten
-  // Vollbild-Canvas: das Kopieren eines 4K-Canvas je Bild kostete spürbar
-  // Bildrate, ohne dass man den Unterschied sieht.
-  const band = Math.max(6, Math.round(Math.min(w, h) * 0.035));
-  ctx.save();
-  ctx.fillStyle = 'rgba(6, 9, 5, .30)';
-  ctx.fillRect(0, 0, w, band);
-  ctx.fillRect(0, h - band, w, band);
-  ctx.fillRect(0, 0, band, h);
-  ctx.fillRect(w - band, 0, band, h);
-  ctx.fillStyle = 'rgba(6, 9, 5, .18)';
-  ctx.fillRect(band, band, w - band * 2, Math.round(band * 0.7));
-  ctx.fillRect(band, h - band * 1.7, w - band * 2, Math.round(band * 0.7));
-  ctx.fillRect(band, band, Math.round(band * 0.7), h - band * 2);
-  ctx.fillRect(w - band * 1.7, band, Math.round(band * 0.7), h - band * 2);
-  ctx.restore();
-}
+
 
 /** Kurz rütteln und aufblitzen — bei Angriffen und Verlusten. */
 function impact(strength = 0.6, color = '#ffd28a') {

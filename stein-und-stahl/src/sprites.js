@@ -2136,10 +2136,16 @@ function isoHouse(c, opt) {
     c.clip();
     const brickH = Math.max(5, wallH * 0.17);
     c.fillStyle = shade(tone, -0.42);
-    c.fillRect(from.x - wallH, from.y - brickH, wallH * 4, brickH + 2);
+    c.beginPath();
+    c.moveTo(from.x, from.y);
+    c.lineTo(to.x, to.y);
+    c.lineTo(to.x, to.y - brickH);
+    c.lineTo(from.x, from.y - brickH);
+    c.closePath();
+    c.fill();
     // Zwei Steinreihen mit kurzen senkrechten Fugen, aber ohne durchgezogene
     // Linien über die ganze Wandbreite.
-    c.fillStyle = shade(tone, -0.26);
+    c.fillStyle = shade(tone, -0.14);
     for (let row = 0; row < 2; row++) {
       const ry = from.y - brickH + (brickH / 2) * row;
       const off = row ? 0.5 : 0;
