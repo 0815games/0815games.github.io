@@ -9,7 +9,7 @@
 
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { mkdirSync } from 'node:fs';
 import { extname, join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +57,7 @@ const SIZES = [
 
 const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 let failures = 0;
+const report = [];
 
 for (const s of SIZES) {
   const page = await browser.newPage();
@@ -127,7 +128,13 @@ for (const s of SIZES) {
   if (problems.length) {
     failures++;
     console.log(`✗ ${label}`);
-    for (const p of problems.slice(0, 8)) console.log(`    ${p}`);
+    for (const p of problems.slice(0, 8)) {
+      console.log(`    ${p}`);
+      report.push(`- **${label}**: ${p}`);
+      // In GitHub Actions wird daraus eine Annotation — die ist auch dann
+      // lesbar, wenn die Rohlogs nicht abrufbar sind.
+      if (process.env.GITHUB_ACTIONS) console.log(`::error title=${label}::${p}`);
+    }
   } else {
     console.log(`✓ ${label}  (${Math.round(r.fps || 0)} fps)`);
   }
@@ -136,6 +143,9 @@ for (const s of SIZES) {
 
 await browser.close();
 server.close();
+if (process.env.GITHUB_STEP_SUMMARY && report.length) {
+  await writeFile(process.env.GITHUB_STEP_SUMMARY, `## Layout-Befunde\n\n${report.join('\n')}\n`);
+}
 if (failures) {
   console.log(`\n${failures} von ${SIZES.length} Größen haben Probleme.`);
   process.exit(1);
