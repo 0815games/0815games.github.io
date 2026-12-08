@@ -2546,6 +2546,7 @@ canvas.addEventListener('pointerdown', e => {
     // Rechts: kurz klicken gibt den Befehl, ziehen schiebt die Karte. Das ist
     // die gewohnte Steuerung aus Age of Empires.
     e.preventDefault();
+    if (ui.flyTo) ui.flyTo = null;   // eigener Griff schlägt den Einflug
     panning = { x: e.clientX, y: e.clientY, camX: ui.camera.x, camY: ui.camera.y,
       right: true, moved: false, startX: e.clientX, startY: e.clientY };
     return;
@@ -2568,6 +2569,7 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   if (e.shiftKey && e.pointerType === 'mouse') {
+    if (ui.flyTo) ui.flyTo = null;
     panning = { x: e.clientX, y: e.clientY, camX: ui.camera.x, camY: ui.camera.y };
     return;
   }
@@ -2579,6 +2581,7 @@ canvas.addEventListener('pointerdown', e => {
     const isDouble = tapState && now - tapState.time < (settings.doubleTapMs || 320)
       && Math.hypot(e.clientX - tapState.x, e.clientY - tapState.y) < 34;
     tapState = { time: now, x: e.clientX, y: e.clientY, double: isDouble };
+    if (ui.flyTo) ui.flyTo = null;
     panning = { x: e.clientX, y: e.clientY, camX: ui.camera.x, camY: ui.camera.y,
       touch: true, moved: false, startX: e.clientX, startY: e.clientY, double: isDouble };
     // Lange drücken und dann ziehen: Auswahlrahmen (wie auf dem Desktop).

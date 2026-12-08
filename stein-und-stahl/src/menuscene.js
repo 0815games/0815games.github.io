@@ -335,22 +335,51 @@ export function paintMenuBackdrop(c, w, h, t = 0) {
   // offene Werkhöhle unten
   c.fillStyle = '#1d1712';
   c.fillRect(hx + hw * 0.08, hy + hh * 0.62, hw * 0.52, hh * 0.36);
-  // Rüstungen und Helme im Halbdunkel
+  // Rüstungen auf Ständern: Helm, Brustplatte, Schultern — im Halbdunkel der
+  // offenen Werkstatt.
   c.save();
-  c.globalAlpha = 0.9;
-  for (let i = 0; i < 5; i++) {
-    const px = hx + hw * (0.14 + i * 0.1);
-    const py = hy + hh * 0.96;
-    c.fillStyle = '#5b5f63';
+  for (let i = 0; i < 4; i++) {
+    const px = hx + hw * (0.15 + i * 0.115);
+    const py = hy + hh * 0.97;
+    const sc = hh * 0.0085;
+    // Ständer
+    c.fillStyle = '#2a2018';
+    c.fillRect(px - sc * 0.08, py - sc * 3.2, sc * 0.16, sc * 3.2);
+    // Brustplatte
+    const plate = c.createLinearGradient(px - sc, 0, px + sc, 0);
+    plate.addColorStop(0, '#8f979d');
+    plate.addColorStop(0.45, '#c3cbd1');
+    plate.addColorStop(1, '#5f676d');
+    c.fillStyle = plate;
     c.beginPath();
-    c.ellipse(px, py - hh * 0.1, hw * 0.028, hh * 0.09, 0, 0, Math.PI * 2);
+    c.moveTo(px - sc * 0.85, py - sc * 3.1);
+    c.lineTo(px + sc * 0.85, py - sc * 3.1);
+    c.lineTo(px + sc * 0.7, py - sc * 1.5);
+    c.quadraticCurveTo(px, py - sc * 1.05, px - sc * 0.7, py - sc * 1.5);
+    c.closePath();
     c.fill();
-    c.fillStyle = '#7a7f84';
+    // Schulterplatten
+    for (const sx of [-1, 1]) {
+      c.fillStyle = '#aab2b8';
+      c.beginPath();
+      c.ellipse(px + sx * sc * 0.95, py - sc * 2.95, sc * 0.42, sc * 0.3, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+    // Helm
+    c.fillStyle = '#b6bec4';
     c.beginPath();
-    c.arc(px, py - hh * 0.21, hw * 0.024, 0, Math.PI * 2);
+    c.arc(px, py - sc * 3.55, sc * 0.5, Math.PI, Math.PI * 2);
     c.fill();
-    c.fillStyle = 'rgba(255, 232, 190, .12)';
-    c.fillRect(px - hw * 0.012, py - hh * 0.18, hw * 0.008, hh * 0.07);
+    c.fillRect(px - sc * 0.5, py - sc * 3.58, sc * 1, sc * 0.34);
+    c.fillStyle = '#2a3034';
+    c.fillRect(px - sc * 0.32, py - sc * 3.5, sc * 0.64, sc * 0.12);
+    // Glanzkante links
+    c.strokeStyle = 'rgba(255, 246, 220, .28)';
+    c.lineWidth = Math.max(1, sc * 0.07);
+    c.beginPath();
+    c.moveTo(px - sc * 0.6, py - sc * 2.95);
+    c.lineTo(px - sc * 0.45, py - sc * 1.5);
+    c.stroke();
   }
   c.restore();
   // Waffenständer: Speere und Schwerter an der Wand
