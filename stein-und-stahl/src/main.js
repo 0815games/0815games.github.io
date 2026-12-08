@@ -404,81 +404,27 @@ function paintBlock(c, bx, by, ts, g) {
   const bw = TERRAIN_BLOCK_W, bh = TERRAIN_BLOCK_H;
   const tx0 = bx * BLOCK_TS, ty0 = by * BLOCK_TS;
   c.clearRect(0, 0, c.canvas.width, c.canvas.height);
-  // Ursprung des Blocks: linke Ecke der obersten Kachel, plus der Überstand,
-  // den die Rauten der Nachbarkacheln brauchen.
-  c.save();
-  c.translate(TILE * 0.5, 0);
-  const ox = tx0 - ty0;
-  // Jede Kachel ist eine Raute. Gezeichnet wird zeilenweise von hinten nach
-  // vorn, damit die Übergänge der weiter vorn liegenden Kachel darüber liegen.
+  // Blocklokale Iso-Koordinaten: Kachel (tx0,ty0) ist die obere Ecke der
+  // Blockraute, Kachel (tx0+15,ty0+15) die untere. Alles dazwischen liegt
+  // innerhalb von bw × bh; die halbe Kachel Rand an jeder Seite fängt die
+  // Streudetails ab, die über ihre Kachel hinausragen.
+  const ox = TILE * 0.5, oy = TILE * 0.25;
+  const pxOf = (tx, ty) => ((tx - tx0) - (ty - ty0)) * ISO_HW + bw * 0.5 + ox;
+  const pyOf = (tx, ty) => ((tx - tx0) + (ty - ty0)) * ISO_HH + oy;
+
   for (let ty = ty0; ty < ty0 + BLOCK_TS; ty++) {
     for (let tx = tx0; tx < tx0 + BLOCK_TS; tx++) {
       const tile = g.map.tileAt(tx, ty);
-      if (tile < 0) continue;
-      const cx = (tx - ty - ox) * ISO_HW;
-      const cy = (tx + ty - (tx0 + ty0 - BLOCK_TS * 0)) * ISO_HH;
-      // Rautenmitte im Block-Canvas: x läuft von 0..bw, y von 0..bh.
-      const px = (tx - ty) * ISO_HW + bw * 0.5;
-      const py = (tx + ty) * ISO_HH - (tx0 + ty0) * ISO_HH;
-      drawIsoTile(c, px, py, tile, tx, ty, g, ts);
+      if (tile === undefined) continue;
+      drawIsoTile(c, pxOf(tx, ty), pyOf(tx, ty), tile, tx, ty, g, ts);
     }
   }
-  // Streudetails: kleine Büsche, Gräser, Blumen — auf der Raute verteilt.
   for (let ty = ty0; ty < ty0 + BLOCK_TS; ty++) {
     for (let tx = tx0; tx < tx0 + BLOCK_TS; tx++) {
       const tile = g.map.tileAt(tx, ty);
       if (tile === 2 || tile === 3) continue;
       if (g.buildings.some(b => tx >= b.tx && tx < b.tx + b.w && ty >= b.ty && ty < b.ty + b.h)) continue;
-      const px = (tx - ty) * ISO_HW + bw * 0.5;
-      const py = (tx + ty) * ISO_HH - (tx0 + ty0) * ISO_HH;
-      drawIsoScatter(c, px, py, tile, tx, ty, ts);
-    }
-  }
-  c.restore();
-}
-
-/**
- * Eine Geländekachel als Raute. Grundfläche über die Texturmuster, dann
- * weiche Übergänge zu den Nachbarn: Wasser bekommt einen dunklen Saum und
- * Gischt, Erde und Fels fransen zum Gras aus.
- */
-function drawIsoTile(c, px, py, tile, tx, ty, g, ts) {
-  const pattern = tile === 2 ? ui.patterns.water : tile === 3 ? ui.patterns.rock
-    : tile === 1 ? ui.patterns.dirt : ui.patterns.grass;
-  c.save();
-  isoPath(c, px, py);
-  c.fillStyle = pattern;
-  c.fill();
-  // Muster liegt in Bildschirmkoordinaten; ohne Versatz wiederholen sich die
-  // vier Varianten sichtbar im Raster. Deshalb je Kachel ein eigener Ursprung.
-  c.restore();
-
-  // Übergänge: nur dort, wo der Nachbar anders ist.
-  const nb = [
-    [g.map.tileAt(tx + 1, ty), 1, 0], [g.map.tileAt(tx - 1, ty), -1, 0],
-    [g.map.tileAt(tx, ty + 1), 0, 1], [g.map.tileAt(tx, ty - 1), 0, -1],
-  ];
-  if (tile === 2) {
-    for (const [n, dx, dy] of nb) {
-      if (n === 2) continue;
-      isoEdgeShade(c, px, py, dx, dy, 'rgba(18, 46, 60, .55)', 0.42);
-      isoShoreFoam(c, px, py, dx, dy, tx, ty);
-    }
-  } else if (tile === 3) {
-    for (const [n, dx, dy] of nb) {
-      if (n === 3) continue;
-      isoEdgeShade(c, px, py, dx, dy, 'rgba(24, 26, 20, .34)', 0.3);
-    }
-  } else if (tile === 1) {
-    for (const [n, dx, dy] of nb) {
-      if (n === 1 || n === 2) continue;
-      isoEdgeShade(c, px, py, dx, dy, 'rgba(141, 112, 72, .55)', 0.42);
-    }
-  } else {
-    for (const [n, dx, dy] of nb) {
-      if (n === 1) isoEdgeShade(c, px, py, dx, dy, 'rgba(109, 138, 70, .5)', 0.4);
-      else if (n === 2) isoEdgeShade(c, px, py, dx, dy, 'rgba(96, 128, 74, .55)', 0.45);
-      else if (n === 3) isoEdgeShade(c, px, py, dx, dy, 'rgba(132, 150, 96, .45)', 0.4);
+      drawIsoScatter(c, pxOf(tx, ty), pyOf(tx, ty), tile, tx, ty, ts);
     }
   }
 }
@@ -627,7 +573,9 @@ function applyTerrainMacro() {
     const c = cv.getContext('2d');
     c.save();
     c.globalAlpha = 0.5;
-    c.globalCompositeOperation = 'overlay';
+    // Nur die gemalten Rauten einfärben — 'overlay' würde die transparenten
+    // Ecken des Blocks mitfüllen und als große farbige Flächen zeigen.
+    c.globalCompositeOperation = 'source-atop';
     // Die Farbvariation liegt als Rechteck über der ganzen Karte; je Block wird
     // der passende Ausschnitt darübergelegt.
     const mx = ((bx * t.bw) / (g.size * TILE * 2)) * ui.macro.width;
@@ -975,9 +923,10 @@ function render(now) {
         const cv = t.blocks.get(`${bx}:${by}`);
         if (!cv) continue;
         const tx0 = bx * BLOCK_TS, ty0 = by * BLOCK_TS;
-        // Blockpixel (0,0) entspricht diesem Iso-Punkt, siehe paintBlock.
+        // Blockpixel (0,0) liegt bei diesem Iso-Punkt (siehe paintBlock:
+        // obere Blockecke minus halbe Kachel Rand).
         const u0 = (tx0 - ty0) * ISO_HW - TILE * 0.5;
-        const v0 = (tx0 + ty0) * ISO_HH;
+        const v0 = (tx0 + ty0) * ISO_HH - TILE * 0.25;
         ctx.drawImage(cv, sx(u0), sy(v0), cv.width * z, cv.height * z);
       }
     }
