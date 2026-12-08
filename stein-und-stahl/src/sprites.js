@@ -2059,6 +2059,9 @@ function isoHouse(c, opt) {
     plinth = null, windows = 2, door = true, roofH = null, overhang = 4,
   } = opt;
   const rh = roofH == null ? h * 0.55 : roofH;
+  // Wandhöhe nie unter die halbe Gebäudebreite: sonst liegen breite Bauten wie
+  // ein flaches Brett in der Landschaft.
+  const wallH = Math.max(h, bx * 0.52);
   const N = { x: 0, y: -by }, E = { x: bx, y: 0 }, S = { x: 0, y: by }, W = { x: -bx, y: 0 };
   const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
   const up = (p, d) => ({ x: p.x, y: p.y - d });
@@ -2080,8 +2083,8 @@ function isoHouse(c, opt) {
     c.beginPath();
     c.moveTo(from.x, from.y);
     c.lineTo(to.x, to.y);
-    c.lineTo(to.x, to.y - h);
-    c.lineTo(from.x, from.y - h);
+    c.lineTo(to.x, to.y - wallH);
+    c.lineTo(from.x, from.y - wallH);
     c.closePath();
     const g = c.createLinearGradient(from.x, from.y - h, to.x, to.y);
     g.addColorStop(0, shade(tone, 0.14));
@@ -2103,7 +2106,7 @@ function isoHouse(c, opt) {
     for (const [a, b] of [[S, W], [S, E]]) {
       const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
       c.beginPath();
-      c.moveTo(x, y - h);
+      c.moveTo(x, y - wallH);
       c.lineTo(x, y);
       c.stroke();
     }
@@ -2114,7 +2117,7 @@ function isoHouse(c, opt) {
   const windowOn = (a, b, t, wf) => {
     const dx = (b.x - a.x) * wf * 0.5, dy = (b.y - a.y) * wf * 0.5;
     const cx = a.x + (b.x - a.x) * t, cy = a.y + (b.y - a.y) * t;
-    const yTop = -h * 0.78, yBot = -h * 0.34;
+    const yTop = -wallH * 0.78, yBot = -wallH * 0.34;
     c.beginPath();
     c.moveTo(cx - dx, cy - dy + yTop);
     c.lineTo(cx + dx, cy + dy + yTop);
@@ -2139,8 +2142,8 @@ function isoHouse(c, opt) {
     const dx = (b.x - a.x) * 0.085, dy = (b.y - a.y) * 0.085;
     const cx = a.x + (b.x - a.x) * t, cy = a.y + (b.y - a.y) * t;
     c.beginPath();
-    c.moveTo(cx - dx, cy - dy - h * 0.62);
-    c.lineTo(cx + dx, cy + dy - h * 0.62);
+    c.moveTo(cx - dx, cy - dy - wallH * 0.62);
+    c.lineTo(cx + dx, cy + dy - wallH * 0.62);
     c.lineTo(cx + dx, cy + dy);
     c.lineTo(cx - dx, cy - dy);
     c.closePath();
@@ -2211,7 +2214,7 @@ function isoHouse(c, opt) {
     c.beginPath(); c.moveTo(p1.x, p1.y); c.lineTo(p2.x, p2.y); c.stroke();
   }
   c.restore();
-  return { top: RA.y, bx, by, h, rh };
+  return { top: RA.y, bx, by, h: wallH, rh };
 }
 
 /**
@@ -2229,24 +2232,24 @@ function isoHouse(c, opt) {
 
 /** Rechteckiger Körper: zwei Wände + Deckfläche (für Plattformen, Kisten). */
 function isoBox(c, bx, by, h, top, left, right) {
-  const S = { x: 0, y: by }, E = { x: bx, y: 0 }, W = { x: -bx, y: 0 };
+  const S = { x: 0, y: by }, E = { x: bx, y: 0 }, W = { x: -bx, y: 0 }, wallH = h;
   // linke und rechte Wand
   for (const [a, b, tone] of [[S, W, left], [S, E, right]]) {
     c.beginPath();
     c.moveTo(a.x, a.y);
     c.lineTo(b.x, b.y);
-    c.lineTo(b.x, b.y - h);
-    c.lineTo(a.x, a.y - h);
+    c.lineTo(b.x, b.y - wallH);
+    c.lineTo(a.x, a.y - wallH);
     c.closePath();
     c.fillStyle = tone;
     c.fill();
   }
   // Deckfläche als Raute
   c.beginPath();
-  c.moveTo(S.x, S.y - h);
-  c.lineTo(E.x, E.y - h);
-  c.lineTo(0, -by - h);
-  c.lineTo(W.x, W.y - h);
+  c.moveTo(S.x, S.y - wallH);
+  c.lineTo(E.x, E.y - wallH);
+  c.lineTo(0, -by - wallH);
+  c.lineTo(W.x, W.y - wallH);
   c.closePath();
   c.fillStyle = top;
   c.fill();
@@ -2470,7 +2473,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       // Haupthaus mit hohem Walmdach, davor Steinplattform, links ein Turm.
       isoHouse(ctx, {
         bx: spanX * 0.92, by: spanY * 0.92, h: spanY * 1.35, wall: '#cbb997',
-        plinth: '#a9a191', roof: { top: '#d8a761', low: '#8a5a28' },
+        plinth: '#a9a191', roof: { top: '#e0b06a', low: '#a96c2e' },
         windows: 3, roofH: spanY * 0.95,
       });
       // Turm: links an der Wand, höher als das Dach
@@ -2507,7 +2510,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'house': {
       isoHouse(ctx, {
         bx: spanX, by: spanY, h: spanY * 0.9, wall: '#cbae7d', plinth: '#91897c',
-        roof: { top: '#c98a55', low: '#7a4a22' }, windows: 2, roofH: spanY * 0.72,
+        roof: { top: '#d2965e', low: '#8c5426' }, windows: 2, roofH: spanY * 0.72,
       });
       // Schornstein auf dem Dach
       ctx.save();
@@ -2547,7 +2550,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       ctx.translate(spanX * 0.15, spanY * 0.1);
       isoHouse(ctx, {
         bx: spanX * 0.34, by: spanY * 0.34, h: spanY * 0.42, wall: '#b99a62',
-        roof: { top: '#c8b05a', low: '#7a6828' }, windows: 1, door: true, roofH: spanY * 0.3,
+        roof: { top: '#d8c268', low: '#8f7a2e' }, windows: 1, door: true, roofH: spanY * 0.3,
       });
       ctx.restore();
       break;
@@ -2556,7 +2559,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       // Offener Unterstand mit Holzstapel
       isoHouse(ctx, {
         bx: spanX * 0.8, by: spanY * 0.8, h: spanY * 0.55, wall: '#a98354',
-        roof: { top: '#8f7a4a', low: '#57401f' }, windows: 0, door: false, roofH: spanY * 0.45,
+        roof: { top: '#a68d56', low: '#6b4f26' }, windows: 0, door: false, roofH: spanY * 0.45,
       });
       isoProps(ctx, 'logs', spanX, spanY, null);
       // Axt im Holzklotz
@@ -2580,7 +2583,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'miningCamp': {
       isoHouse(ctx, {
         bx: spanX * 0.8, by: spanY * 0.8, h: spanY * 0.5, wall: '#a0917e',
-        roof: { top: '#8d8a86', low: '#55524c' }, windows: 0, door: false, roofH: spanY * 0.4,
+        roof: { top: '#a3a099', low: '#68655e' }, windows: 0, door: false, roofH: spanY * 0.4,
       });
       isoProps(ctx, 'stones', spanX, spanY, null);
       // Grubenwagen
@@ -2601,7 +2604,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'barracks': {
       isoHouse(ctx, {
         bx: spanX * 1.05, by: spanY * 1.0, h: spanY * 1.0, wall: '#b9a480',
-        plinth: '#8c8273', roof: { top: '#a49c8a', low: '#57534a' }, windows: 2, roofH: spanY * 0.6,
+        plinth: '#8c8273', roof: { top: '#bdb4a0', low: '#6e6858' }, windows: 2, roofH: spanY * 0.6,
       });
       // Waffenständer davor: Speere und ein Schild
       ctx.save();
@@ -2635,9 +2638,30 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       // Langgestallter Bau plus Pferdekoppel
       isoHouse(ctx, {
         bx: spanX * 1.15, by: spanY * 0.78, h: spanY * 0.85, wall: '#a8834e',
-        roof: { top: '#8d7a52', low: '#4f4023' }, windows: 1, door: true, roofH: spanY * 0.5,
+        roof: { top: '#a8905d', low: '#6d5729' }, windows: 1, door: true, roofH: spanY * 0.5,
       });
       isoProps(ctx, 'horses', spanX, spanY, null);
+      // Koppelzaun: Pfosten in Rautenrichtung
+      ctx.save();
+      ctx.strokeStyle = '#8a6a3e';
+      ctx.lineWidth = 1.3;
+      for (let i = 0; i < 6; i++) {
+        const x = -spanX * 0.25 + i * spanX * 0.3;
+        const y = spanY * 0.72 - Math.min(i, 5) * spanY * 0.06;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y - 8);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(-spanX * 0.25, spanY * 0.72 - 6);
+      ctx.lineTo(spanX * 1.25, spanY * 0.72 - 6 - spanY * 0.3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-spanX * 0.25, spanY * 0.72 - 2);
+      ctx.lineTo(spanX * 1.25, spanY * 0.72 - 2 - spanY * 0.3);
+      ctx.stroke();
+      ctx.restore();
       // Heuballen
       ctx.save();
       ctx.fillStyle = '#c9ac55';
@@ -2654,7 +2678,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       // Steinhaus mit Esse, Schornstein und glühender Glut
       isoHouse(ctx, {
         bx: spanX * 0.9, by: spanY * 0.9, h: spanY * 0.8, wall: '#9c8874',
-        plinth: '#77695a', roof: { top: '#8d7a68', low: '#453a30' }, windows: 1, roofH: spanY * 0.5,
+        plinth: '#77695a', roof: { top: '#a6907a', low: '#5e4f40' }, windows: 1, roofH: spanY * 0.5,
       });
       // Kamin
       ctx.save();
@@ -2690,7 +2714,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'siegeWorkshop': {
       isoHouse(ctx, {
         bx: spanX * 1.1, by: spanY * 1.0, h: spanY * 0.95, wall: '#a49478',
-        plinth: '#837a68', roof: { top: '#8f8a7c', low: '#4c483f' }, windows: 1, door: true, roofH: spanY * 0.55,
+        plinth: '#837a68', roof: { top: '#a8a292', low: '#645f53' }, windows: 1, door: true, roofH: spanY * 0.55,
       });
       // halbfertiger Rammbock davor
       ctx.save();
@@ -2720,7 +2744,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       ctx.translate(0, -22);
       isoHouse(ctx, {
         bx: spanX * 0.66, by: spanY * 0.66, h: spanY * 1.5, wall: '#e0d3ae',
-        roof: { top: '#e6c67e', low: '#a37b2e' }, windows: 3, door: true, roofH: spanY * 0.7,
+        roof: { top: '#f0d189', low: '#b98f38' }, windows: 3, door: true, roofH: spanY * 0.7,
       });
       ctx.restore();
       // goldene Kugel
@@ -2739,7 +2763,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     default: {
       isoHouse(ctx, {
         bx: spanX, by: spanY, h: spanY * 0.95, wall: '#bda57f',
-        roof: { top: '#b08a5c', low: '#67472a' }, windows: 1, roofH: spanY * 0.65,
+        roof: { top: '#c29a68', low: '#7a5732' }, windows: 1, roofH: spanY * 0.65,
       });
     }
   }
