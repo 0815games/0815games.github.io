@@ -1028,22 +1028,26 @@ Object.assign(Game, {
                 const txt = `📌 MISSION: ${title.toUpperCase()} ${prog}`;
                 
                 ctx.font = "bold 16px VT323, monospace";
-                const tw = ctx.measureText(txt).width;
-                
-                const bx = 15; 
-                const by = 104; 
-                
-                ctx.fillStyle = "rgba(0, 0, 0, 0.88)";
-                ctx.fillRect(bx, by, tw + 24, 28);
-                
+                const maxBoxW = Math.max(120, viewW - 24);
+                let label = txt;
+                while (ctx.measureText(label).width + 24 > maxBoxW && label.length > 14) {
+                    label = label.slice(0, -4) + '...';
+                }
+                const tw = ctx.measureText(label).width;
+                const bx = 12;
+                const by = Math.max(12, viewH - 38);
+
+                ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
+                ctx.fillRect(bx, by, tw + 20, 26);
+
                 ctx.strokeStyle = "#facc15";
-                ctx.lineWidth = 2;
-                ctx.strokeRect(bx, by, tw + 24, 28);
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(bx, by, tw + 20, 26);
 
                 ctx.fillStyle = "#facc15";
                 ctx.textAlign = "left";
                 ctx.textBaseline = "middle";
-                ctx.fillText(txt, bx + 12, by + 14); 
+                ctx.fillText(label, bx + 10, by + 13); 
             }
         }
     },

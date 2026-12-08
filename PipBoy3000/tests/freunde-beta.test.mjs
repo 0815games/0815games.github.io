@@ -778,3 +778,105 @@ test('UI.toast existiert standardmäßig; neue Freundschaftsanfrage triggert Toa
   dom.window.close();
 });
 
+test('Freundschaftsanfrage und Koop-Einladung sind in Popup, Header-Badge und Freundesliste visuell klar getrennt', async () => {
+  const {w,dom,write}=setup();
+  w.document.body.innerHTML=`
+    <button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button>
+    <button id="btn-friends">FREUNDE <span id="friend-notice-menu" hidden></span></button>
+    <aside id="social-popup" class="social-popup" hidden>
+      <strong id="social-popup-title">VAULT-TEC // FUNK</strong>
+      <p id="social-popup-text"></p>
+      <p id="social-popup-error" hidden></p>
+      <div class="social-popup-actions">
+        <button id="social-popup-close">SPÄTER</button>
+        <button id="social-popup-reject" hidden>ABLEHNEN</button>
+        <button id="social-popup-accept" hidden>ANNEHMEN</button>
+        <button id="social-popup-coop-reject" hidden>KOOP ABLEHNEN</button>
+        <button id="social-popup-coop-join" hidden>KOOP BEITRETEN</button>
+        <button id="social-popup-open">FREUNDE ÖFFNEN</button>
+      </div>
+    </aside>
+    <form id="friends-search"><input id="friends-name"><button type="submit">SENDEN</button></form>
+    <p id="friends-message"></p><p id="friends-registration-error" hidden></p>
+    <span id="friends-online-summary"></span><button id="friends-manual-refresh">AKTUALISIEREN</button>
+    <div id="friends-list"></div>`;
+  write('.info/connected',true); write('.info/serverTimeOffset',0);
+  write('players/bob',{name:'BEA',lastSeen:Date.now()});
+  write('players/carol',{name:'CORA',lastSeen:Date.now()});
+  write('experimentalFriendIndex/alice/bob',true);
+  write('experimentalFriendPairs/alice/bob',{status:'pending',sender:'bob'});
+  w.CoopSession={findMyTeam:async()=>null,isActive:()=>false,leave:async()=>{}};
+
+  w.UI.startSocialNotice();
+  await new Promise(r=>setTimeout(r,30));
+  const popup=w.document.getElementById('social-popup');
+  const title=w.document.getElementById('social-popup-title');
+  const badge=w.document.getElementById('friend-notice');
+  const toggle=w.document.getElementById('btn-menu-toggle');
+  assert.equal(popup.classList.contains('social-popup--friend'),true);
+  assert.equal(popup.classList.contains('social-popup--coop'),false);
+  assert.match(title.textContent,/FREUNDSCHAFTSANFRAGE/);
+  assert.equal(badge.classList.contains('is-coop'),false);
+  assert.equal(badge.textContent,'!');
+  assert.equal(toggle.classList.contains('social-alert-glow-coop'),false);
+  assert.equal(w.document.getElementById('social-popup-coop-reject').hidden,true);
+
+  w.UI.stopSocialNotice();
+
+  // Jetzt nur Koop-Einladung von CORA
+  write('experimentalFriendPairs/alice/bob',{status:'accepted',sender:'bob'});
+  write('experimentalFriendIndex/alice/carol',true);
+  write('experimentalFriendPairs/alice/carol',{status:'accepted',sender:'carol'});
+  let leftTeamId=null;
+  const team={id:'0123456789abcdef0123456789abcdef',host:'carol',guest:'alice',hostName:'CORA',state:'waiting'};
+  w.CoopSession={findMyTeam:async()=>team,isActive:()=>false,leave:async id=>{leftTeamId=id;},joinAsGuest:async()=>{}};
+
+  w.UI.startSocialNotice();
+  await new Promise(r=>setTimeout(r,30));
+  assert.equal(popup.classList.contains('social-popup--coop'),true);
+  assert.equal(popup.classList.contains('social-popup--friend'),false);
+  assert.match(title.textContent,/KOOP-EINLADUNG/);
+  assert.equal(badge.classList.contains('is-coop'),true);
+  assert.equal(badge.textContent,'K');
+  assert.equal(toggle.classList.contains('social-alert-glow-coop'),true);
+  assert.equal(w.document.getElementById('social-popup-coop-join').hidden,false);
+  assert.equal(w.document.getElementById('social-popup-coop-reject').hidden,false);
+
+  // Auch in der Freunde-Ansicht sind Koop-Einladung & Freundschaftsanfrage visuell differenziert
+  write('experimentalFriendPairs/alice/bob',{status:'pending',sender:'bob'});
+  w.Game.state.view='friends';
+  w.UI.renderFriends();
+  await new Promise(r=>setTimeout(r,30));
+  const rows=[...w.document.getElementById('friends-list').children];
+  const bobRow=rows.find(r=>r.dataset.friendUid==='bob');
+  const carolRow=rows.find(r=>r.dataset.friendUid==='carol');
+  assert.ok(bobRow && carolRow);
+  assert.match(bobRow.className,/border-yellow-500/);
+  assert.match(carolRow.className,/border-cyan-400/);
+  assert.match(carolRow.textContent,/KOOP-EINLADUNG/);
+  assert.match(carolRow.textContent,/KOOP ABLEHNEN/);
+
+  w.document.getElementById('social-popup-coop-reject').click();
+  await new Promise(r=>setTimeout(r,20));
+  assert.equal(leftTeamId,team.id);
+
+  w.UI.stopFriendsRefresh();
+  w.UI.stopSocialNotice();
+  dom.window.close();
+});
+
+test('Social.sucheDetail überspringt PERMISSION_DENIED auf verwaisten Namensvarianten und findet aktiven Namen', async () => {
+  const {w,dom,write}=setup();
+  write('experimentalSocialNames/HUGO',{uid:'hugo_uid',slot:'0',session:'S_HUGO'});
+  const origRef=w.Network.db.ref.bind(w.Network.db);
+  w.Network.db.ref=path=>{
+    if (path==='experimentalSocialNames/hugo/uid') {
+      return {once:async()=>{const err=new Error('Permission denied'); err.code='PERMISSION_DENIED'; throw err;}};
+    }
+    return origRef(path);
+  };
+  const found=await w.Social.sucheDetail('hugo');
+  assert.equal(found.uid,'hugo_uid');
+  dom.window.close();
+});
+

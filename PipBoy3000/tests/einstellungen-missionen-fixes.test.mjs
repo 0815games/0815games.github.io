@@ -145,9 +145,13 @@ test('Zelt-Button und fixierte Mission sind im HUD getrennt und überlappen nich
     assert.ok(campBtn && missionEl);
     assert.equal(campBtn.parentElement, missionEl.parentElement, 'Beide HUD-Elemente müssen im selben Flex-Stack liegen');
     assert.ok(campBtn.parentElement.className.includes('flex-col'), 'Stack muss vertikal anordnen statt zu überlappen');
+    assert.ok(campBtn.parentElement.className.includes('inset-3') && campBtn.parentElement.className.includes('justify-between'), 'Stack trennt Lager-Button oben und Missions-Tracker unten');
+    assert.ok(missionEl.classList.contains('mt-auto'), 'Missions-Tracker bleibt auch ohne Lager-Button unten links');
     assert.equal(campBtn.classList.contains('hidden'), false);
     assert.equal(missionEl.classList.contains('hidden'), false);
     assert.match(missionEl.textContent, /📌 MISSION: RUCKSACK BAUEN \[0\/1\]/);
+    const css = readFileSync(join(ROOT, 'shell', 'style.css'), 'utf8');
+    assert.match(css, /@media\s*\(max-width:\s*639px\)\s*\{[^}]*#hud-mission-tracker/s, 'Mobiles CSS für kompakten Missions-Tracker fehlt');
   } finally {
     close();
   }
@@ -716,7 +720,7 @@ test('V.A.T.S. 2.0: 4-5 Monster-Anatomien, individuelle Chancen/Panzerung, Waffe
   }
 });
 
-test('Dungeon-Endbosse auf Ebene 3, Mod-Tiefe (Synergie/Zerlegen), 5 neue Quests, Koop-Profil-Schaden & V.A.T.S.-Balance', () => {
+test('Dungeon-Endbosse auf Ebene 3, Mod-Tiefe (Synergie/Zerlegen), 5 neue Quests, Koop-Profil-Schaden & V.A.T.S.-Balance', async () => {
   const { window, close } = bootGame();
   try {
     const game = window.Game;
@@ -806,6 +810,7 @@ test('Dungeon-Endbosse auf Ebene 3, Mod-Tiefe (Synergie/Zerlegen), 5 neue Quests
     combat.win();
     assert.equal(game.state.dungeonBossDefeated, true, 'Boss-Sieg gibt Ebene-3-Truhe frei');
     assert.ok(game.state.completedQuests.includes('q_boss_hunter'), 'Boss-Sieg schließt q_boss_hunter ab');
+    await Promise.resolve();
   } finally {
     close();
   }

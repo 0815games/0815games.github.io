@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v14.0.83 (Getrennte Freundschafts- & Koop-Anfragen, freies Mobil-HUD & resiliente Namenssuche, 2026-11-24)
+- **Freundschaftsanfrage vs. Koop-Einladung (`shell/index.html`, `shell/style.css`, `src/ui/ui_friends.js`)**: `#social-popup` trennt Freundschaftsanfragen (gelb/bernsteinfarben, `👥 FREUNDSCHAFTSANFRAGE`) und Koop-Einladungen (cyan, `📡 KOOP-EINLADUNG`, inkl. `KOOP ABLEHNEN`) visuell und funktional; Header-Badge (`!` vs. `K`), `.social-alert-glow-coop` und `renderFriends()` spiegeln die Unterscheidung ebenfalls wider.
+- **Mobiles Missions-HUD (`src/ui/ui_render_core.js`, `shell/style.css`, `src/game/game_render.js`)**: `#hud-mission-tracker` wandert per `inset-3` + `mt-auto` nach unten links und wird auf schmalen Bildschirmen (`max-width: 639px`) kompakt einzeilig dargestellt, damit `#val-sector-display`, `#nav-pfeil`, `#btn-camp-overlay` und Radar frei bleiben; der Canvas-Fallback rückt ebenfalls an den unteren linken Rand.
+- **Namenssuche & `.info/*`-Listener (`src/social.js`, `src/firebase-sdk.js`)**: `Social.sucheDetail()` ignoriert `PERMISSION_DENIED` auf verwaisten Schreibvarianten in `experimentalSocialNames`/`experimentalSocialNameBindings`, `Social.liste()` sichert `players/*`-Reads gegen einzelne Fehler ab, und `readInfoOnce()` bereinigt synchrone `onValue`-Subscriptions ohne Listener-Leak.
+
 ## v14.0.82 (Zuverlässige Social-Toasts & Popups, case-tolerante Namenssuche & stabiler Cloud-Save-Abgleich, 2026-11-24)
 - **Realtime-`.info/*`-Wrapper, `UI.toast` & Social-Benachrichtigungen (`src/firebase-sdk.js`, `src/ui/ui_core.js`, `src/ui/ui_friends.js`)**: `.info/connected` und `.info/serverTimeOffset` werden im modularen Firebase-SDK-Wrapper per `onValue` statt `get()` aufgelöst; `UI.toast` leitet sauber in die Toast-Queue (`UI.log`), und `startSocialNotice` meldet neue Freundschaftsanfragen sowie Koop-Einladungen inklusive Toast, Popup, `.social-alert-glow` und Listenaktualisierung auch in der Freunde-Ansicht.
 - **Case-tolerante Namenssuche (`src/social.js`)**: `Social.sucheDetail()` löst bei noch nicht aktivem Folded-Index (`phase !== 'ready'`) kanonische Schreibweisen (`name`, `UPPER`, `lower`, `Title`) über `experimentalSocialNames` auf und lehnt mehrdeutige Treffer weiterhin sicher ab.

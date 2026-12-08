@@ -180,6 +180,9 @@
 .inset-2 {
     inset: 0.5rem
 }
+.inset-3 {
+    inset: 0.75rem
+}
 .inset-4 {
     inset: 1rem
 }
@@ -281,9 +284,6 @@
 }
 .top-24 {
     top: 6rem
-}
-.top-3 {
-    top: 0.75rem
 }
 .top-4 {
     top: 1rem
@@ -824,9 +824,6 @@
 }
 .max-w-\[calc\(100\%-0\.35rem\)\] {
     max-width: calc(100% - 0.35rem)
-}
-.max-w-\[calc\(100vw-1\.5rem\)\] {
-    max-width: calc(100vw - 1.5rem)
 }
 .max-w-full {
     max-width: 100%
@@ -1793,6 +1790,9 @@
 }
 .bg-cyan-950\/20 {
     background-color: rgb(8 51 68 / 0.2)
+}
+.bg-cyan-950\/25 {
+    background-color: rgb(8 51 68 / 0.25)
 }
 .bg-cyan-950\/30 {
     background-color: rgb(8 51 68 / 0.3)

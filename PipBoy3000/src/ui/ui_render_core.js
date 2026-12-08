@@ -228,12 +228,12 @@ Object.assign(UI, {
                             <span data-nav-text class="text-[11px] font-bold text-[#39ff14] tracking-wider leading-none whitespace-nowrap"></span>
                         </button>
                     </div>
-                    <div class="absolute top-3 left-3 flex flex-col items-start gap-2 z-20 pointer-events-none max-w-[calc(100vw-1.5rem)]">
+                    <div class="absolute inset-3 flex flex-col justify-between items-start gap-2 z-20 pointer-events-none">
                         <button id="btn-camp-overlay" type="button" class="hidden pointer-events-auto bg-black/90 border-2 border-green-500 text-green-500 px-2.5 py-1.5 hover:bg-green-900 transition-all shadow-[0_0_15px_rgba(57,255,20,0.4)] cursor-pointer flex flex-col items-center">
                             <span class="text-xl leading-none">⛺</span>
                             <span class="text-xs font-bold leading-tight">BAUEN</span>
                         </button>
-                        <button id="hud-mission-tracker" type="button" class="hidden" onclick="UI.toggleView('quests')" title="Missionen öffnen"></button>
+                        <button id="hud-mission-tracker" type="button" class="hidden mt-auto" onclick="UI.toggleView('quests')" title="Missionen öffnen"></button>
                     </div>
                 </div>`;
             Game.state.view = name;
