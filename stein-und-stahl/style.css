@@ -1,3 +1,12 @@
+/* Schrift der Originale: gotisch, kräftig, mit Ecken. Die Datei liegt lokal,
+   damit nichts nachgeladen werden muss. */
+@font-face {
+  font-family: 'Grenze Gotisch';
+  src: url('fonts/grenze-gotisch.ttf') format('truetype-variations'),
+       url('fonts/grenze-gotisch.ttf') format('truetype');
+  font-weight: 300 900;
+  font-display: swap;
+}
 /* Stein & Stahl — Oberfläche */
 :root {
   --panel: linear-gradient(180deg, rgba(31, 35, 26, .95), rgba(19, 22, 16, .96));
@@ -10,7 +19,10 @@
   --red: #e6604f;
   --blue: #7fd1f0;
   --shadow: 0 14px 34px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .35);
-  font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+  /* Gotische Schrift wie in den Originalen (Grenze Gotisch, OFL — siehe
+     fonts/OFL-GrenzeGotisch.txt). Vorher stand hier eine serifenlose
+     Systemschrift; genau das ließ die Oberfläche „modern" aussehen. */
+  font-family: 'Grenze Gotisch', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
 }
 
 * { box-sizing: border-box; }
@@ -1903,3 +1915,12 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   /* Nichts glätten, was gemalt ist: sonst verwischt die Palette wieder. */
   #game { image-rendering: auto; }
 }
+
+/* Die gotische Schrift läuft schmaler und wirkt bei gleicher Größe kleiner:
+   Zahlen und Knöpfe etwas größer setzen, damit die Lesbarkeit bleibt. */
+.res-item b, .stat b, .hint, #phase-stat { font-size: 1.08em; letter-spacing: .02em; }
+.stat, .res-item { font-weight: 600; }
+.build-bar button, .menu-actions button, .idle-btn, .icon-btn {
+  font-weight: 700; letter-spacing: .04em; text-transform: none;
+}
+.journal h2, .journal h3, .whatsnew h2, .menu-card h2 { letter-spacing: .03em; }

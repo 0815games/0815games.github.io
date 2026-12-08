@@ -119,13 +119,29 @@ function drawGroundTile(ts, variant) {
   ctx.fillStyle = '#75963f';
   ctx.fillRect(0, 0, ts, ts);
 
-  // Feine Sprenkel (nahtlos, weil zufällig verteilt)
-  for (let i = 0; i < 26; i++) {
-    const x = r() * ts, y = r() * ts, rad = ts * (0.02 + r() * 0.05);
-    ctx.fillStyle = r() > 0.5 ? 'rgba(132, 158, 84, .18)' : 'rgba(88, 112, 54, .16)';
+  // Grasnarbe: kurze, harte Striche in drei Tönen statt weicher Sprenkel.
+  // Die Originale kannten keine weichen Flächen — der Boden war ein dichtes
+  // Muster aus kleinen Strichen und Punkten.
+  const tufts = 220 + variant * 24;
+  for (let i = 0; i < tufts; i++) {
+    const x = r() * ts, y = r() * ts;
+    const tone = r();
+    ctx.fillStyle = tone > 0.66 ? '#8fae4f' : tone > 0.33 ? '#69883a' : '#54702c';
+    const len = ts * (0.012 + r() * 0.014);
+    const lean = (r() - 0.5) * ts * 0.01;
     ctx.beginPath();
-    ctx.arc(x, y, rad, 0, Math.PI * 2);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + lean, y - len);
+    ctx.lineTo(x + ts * 0.008 + lean, y - len);
+    ctx.lineTo(x + ts * 0.008, y);
+    ctx.closePath();
     ctx.fill();
+  }
+  // Vereinzelte helle Sandkörner und dunkle Erdflecken als Pixelpünktchen.
+  for (let i = 0; i < 40; i++) {
+    const x = Math.floor(r() * ts), y = Math.floor(r() * ts);
+    ctx.fillStyle = r() > 0.6 ? '#b9c47a' : '#41571f';
+    ctx.fillRect(x, y, Math.max(1, ts * 0.012), Math.max(1, ts * 0.012));
   }
 
   // Gras in kleinen Büscheln; an den Rändern umgebrochen zeichnen.
@@ -178,15 +194,22 @@ export function createMacroCanvas(size, cell = 4) {
   const ctx = canvas.getContext('2d');
   const r = mulberry(4242);
   ctx.clearRect(0, 0, px, px);
+  // Harte, unregelmäßige Flecken in wenigen Stufen — keine Verläufe. Das sind
+  // die „Flecken", die alte Karten statt eines glatten Farbverlaufs hatten.
   for (let i = 0; i < Math.max(60, size * 3); i++) {
-    const x = r() * px, y = r() * px, rad = px * (0.05 + r() * 0.1);
-    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    const x = r() * px, y = r() * px, rad = px * (0.04 + r() * 0.07);
     const warm = r() > 0.45;
-    g.addColorStop(0, warm ? 'rgba(168, 190, 104, .5)' : 'rgba(74, 100, 46, .5)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
+    ctx.fillStyle = warm ? 'rgba(176, 196, 108, .30)' : 'rgba(72, 98, 44, .26)';
     ctx.beginPath();
-    ctx.arc(x, y, rad, 0, Math.PI * 2);
+    // unregelmäßiges Vieleck statt Kreis
+    const sides = 6 + Math.floor(r() * 4);
+    for (let k = 0; k < sides; k++) {
+      const a = (k / sides) * Math.PI * 2;
+      const rr = rad * (0.6 + r() * 0.7);
+      const x2 = x + Math.cos(a) * rr, y2 = y + Math.sin(a) * rr;
+      if (k === 0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2);
+    }
+    ctx.closePath();
     ctx.fill();
   }
   return canvas;
@@ -2082,18 +2105,56 @@ function isoHouse(c, opt) {
   }
 
   // --- Wände: die beiden vorderen Flächen
-  const wallFace = (from, to, tone, alpha) => {
+  const wallFace = (from, to, tone) => {
     c.beginPath();
     c.moveTo(from.x, from.y);
     c.lineTo(to.x, to.y);
     c.lineTo(to.x, to.y - wallH);
     c.lineTo(from.x, from.y - wallH);
     c.closePath();
-    const g = c.createLinearGradient(from.x, from.y - h, to.x, to.y);
-    g.addColorStop(0, shade(tone, 0.14));
-    g.addColorStop(1, shade(tone, -0.06));
-    c.fillStyle = g;
+    // Kein Farbverlauf: die Originale kannten nur wenige Tonstufen. Die Wand
+    // bekommt eine Grundfarbe, eine dunklere Sockelzone und helle Fugen — das
+    // ergibt die „viel Information pro Bildpunkt", die den alten Look trägt.
+    c.fillStyle = tone;
     c.fill();
+    // Sockelzone
+    c.save();
+    c.clip();
+    c.fillStyle = shade(tone, -0.16);
+    c.fillRect(Math.min(from.x, to.x) - wallH, Math.max(from.y, to.y) - wallH * 0.26, wallH * 3, wallH * 0.3);
+    // Mauerwerk: versetzte Steine, harte Kanten.
+    const len = Math.hypot(to.x - from.x, to.y - from.y);
+    const rows = Math.max(3, Math.round(wallH / 7));
+    const rh = wallH / rows;
+    c.strokeStyle = shade(tone, -0.28);
+    c.lineWidth = Math.max(0.6, wallH * 0.022);
+    const sx = from.x, sy = from.y;
+    const ux = (to.x - from.x) / len, uy = (to.y - from.y) / len;
+    for (let r2 = 1; r2 < rows; r2++) {
+      const yy = -rh * r2;
+      c.beginPath();
+      c.moveTo(sx, sy + yy);
+      c.lineTo(to.x, to.y + yy);
+      c.stroke();
+      // senkrechte Fugen, von Reihe zu Reihe versetzt
+      const off = (r2 % 2) * 0.5;
+      for (let k = 0; k < 6; k++) {
+        const t = (k + off) / 6;
+        const px2 = sx + ux * len * t, py2 = sy + uy * len * t + yy;
+        c.beginPath();
+        c.moveTo(px2, py2);
+        c.lineTo(px2, py2 - rh);
+        c.stroke();
+      }
+    }
+    // Oberkante hell (Licht von links oben)
+    c.strokeStyle = shade(tone, 0.22);
+    c.lineWidth = Math.max(1, wallH * 0.03);
+    c.beginPath();
+    c.moveTo(from.x, from.y - wallH + 1);
+    c.lineTo(to.x, to.y - wallH + 1);
+    c.stroke();
+    c.restore();
     return { from, to };
   };
   wallFace(S, W, wall);
@@ -2127,7 +2188,7 @@ function isoHouse(c, opt) {
     c.lineTo(cx + dx, cy + dy + yBot);
     c.lineTo(cx - dx, cy - dy + yBot);
     c.closePath();
-    c.fillStyle = 'rgba(255, 226, 152, .9)';
+    c.fillStyle = '#e8b45a';
     c.fill();
     c.strokeStyle = 'rgba(74, 48, 24, .5)';
     c.lineWidth = 0.9;
@@ -2166,29 +2227,38 @@ function isoHouse(c, opt) {
   const RA = { x: -bx / 4, y: -by / 4 - h - rh };
   const RB = { x: bx / 4, y: by / 4 - h - rh };
 
-  const fillPoly = (pts, c0, c1) => {
+  const fillPoly = (pts) => {
     c.beginPath();
     c.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
     c.closePath();
-    const g = c.createLinearGradient(c0.x, c0.y, c1.x, c1.y);
-    g.addColorStop(0, roof.top);
-    g.addColorStop(1, roof.low);
-    c.fillStyle = g;
+    // Zwei harte Tonstufen statt Verlauf: erst die dunklere Fläche, dann die
+    // hellere Hälfte als eigener Streifen. So sehen es die alten Sprites.
+    c.fillStyle = roof.low;
     c.fill();
+    c.save();
+    c.clip();
+    const minX = Math.min(...pts.map(p => p.x)), maxX = Math.max(...pts.map(p => p.x));
+    const minY = Math.min(...pts.map(p => p.y)), maxY = Math.max(...pts.map(p => p.y));
+    c.fillStyle = roof.top;
+    c.beginPath();
+    c.moveTo(minX - 2, minY - 2);
+    c.lineTo(maxX + 2, minY - 2);
+    c.lineTo(maxX + 2, minY + (maxY - minY) * 0.52);
+    c.lineTo(minX - 2, minY + (maxY - minY) * 0.74);
+    c.closePath();
+    c.fill();
+    c.restore();
   };
   // große Fläche (Südwest-Traufe → First), hell — Licht von links oben
-  fillPoly([St, Wt, RA, RB], RB, St);
+  fillPoly([St, Wt, RA, RB]);
   // Walmfläche am Südost-Eck: dieselbe Farbfamilie, eine Stufe dunkler
-  const tri = c.createLinearGradient(RB.x, RB.y, St.x, St.y);
-  tri.addColorStop(0, shade(roof.top, -0.1));
-  tri.addColorStop(1, shade(roof.low, -0.05));
   c.beginPath();
   c.moveTo(St.x, St.y);
   c.lineTo(Et.x, Et.y);
   c.lineTo(RB.x, RB.y);
   c.closePath();
-  c.fillStyle = tri;
+  c.fillStyle = shade(roof.low, -0.08);
   c.fill();
   // Die beiden hinteren Flächen liegen außer Sicht.
 
@@ -2207,9 +2277,9 @@ function isoHouse(c, opt) {
   c.stroke();
   // Schindelreihen parallel zur Traufe
   c.save();
-  c.globalAlpha = 0.14;
+  c.globalAlpha = 0.3;
   c.strokeStyle = '#3a2412';
-  c.lineWidth = 0.8;
+  c.lineWidth = 1;
   for (let i = 1; i <= 4; i++) {
     const t = i / 5;
     const p1 = { x: St.x + (Wt.x - St.x) * t, y: St.y + (Wt.y - St.y) * t };
@@ -2475,14 +2545,14 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'townCenter': {
       // Haupthaus mit hohem Walmdach, davor Steinplattform, links ein Turm.
       isoHouse(ctx, {
-        bx: spanX * 0.92, by: spanY * 0.92, h: spanY * 1.35, wall: '#cbb997',
-        plinth: '#a9a191', roof: { top: '#e0b06a', low: '#a96c2e' },
+        bx: spanX * 0.92, by: spanY * 0.92, h: spanY * 1.35, wall: '#c2a878',
+        plinth: '#8e8676', roof: { top: '#c98a45', low: '#7d4a1f' },
         windows: 3, roofH: spanY * 0.95,
       });
       // Turm: links an der Wand, höher als das Dach
       ctx.save();
       ctx.translate(-spanX * 0.62, -spanY * 0.22);
-      isoTower(ctx, spanX * 0.24, spanY * 1.9, '#a9a191', '#b8513c');
+      isoTower(ctx, spanX * 0.24, spanY * 1.9, '#9d948c', '#9e4430');
       ctx.restore();
       // Schild über der Tür
       ctx.save();
@@ -2512,8 +2582,8 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     }
     case 'house': {
       isoHouse(ctx, {
-        bx: spanX, by: spanY, h: spanY * 0.9, wall: '#cbae7d', plinth: '#91897c',
-        roof: { top: '#d2965e', low: '#8c5426' }, windows: 2, roofH: spanY * 0.72,
+        bx: spanX, by: spanY, h: spanY * 0.9, wall: '#bf9f6c', plinth: '#8b8377',
+        roof: { top: '#bd7c40', low: '#77451c' }, windows: 2, roofH: spanY * 0.72,
       });
       // Schornstein auf dem Dach
       ctx.save();
