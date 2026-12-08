@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.85',
+    datum: '2026-11-24',
+    title: 'Vollständige Siedlungs- & Geisterstadt-Artworks & gebalancte Karawanenrouten',
+    punkte: [
+      'Restlose Artworks & weiche Ränder (`assets/town-relay.jpg`, `assets/town-rusty.jpg`, `assets/town-oasis.jpg`, `assets/town-citadel.jpg`, `assets/ghost-*.jpg`, `src/ui/ui_view_town.js`, `src/ui/ui_view_journal.js`): `RELAIS-VERKABELUNG` erhält sein eigenes `town-relay.jpg`-Artwork; alle drei Siedlungen (`Rusty Springs`, `Oase Neu-Arroyo`, `Stahl-Zitadelle`) sowie alle fünf Karten der Geisterstadt (`Nebel-Patrouille`, `Reaktor-Herz`, `Stimmen-Terminal`, `Schließfächer`, `Rad-Notversorgung`) besitzen nun eigene Wasteland-Artworks mit `.artwork-soft`, und auch das Bestiarium (`ui_view_journal.js`) nutzt `.artwork-soft`.',
+      'Karawanenrouten-Freischaltung & Preisbalance (`src/game/game_map.js`, `src/ui/ui_view_town.js`): `ROUTE ERKUNDEN (40 KK)` wurde entfernt — Karawanenrouten zwischen Städten schalten sich nicht mehr gegen Kronkorken selbst frei, sondern ausschließlich durch einen echten Besuch bzw. das Entdecken der Zielstadt im Ödland (`isCaravanRouteUnlocked`). Die Schnellreise kostet nun je nach Sektor-Distanz spürbare 120–250 KK (mit Bekannter-Ruf -20 % und Karawanen-Perk bis -15 % günstiger; ab Ruf `VERBÜNDETER` weiterhin gratis).'
+    ]
+  },
+  {
     version: '14.0.84',
     datum: '2026-11-24',
     title: 'Stadt-Artworks & weiche Bildränder, freie EXP-Leiste, Karawane & klares Koop-Social-UI',

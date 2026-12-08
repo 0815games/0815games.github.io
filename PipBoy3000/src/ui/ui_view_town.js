@@ -663,13 +663,19 @@ Object.assign(UI, {
         const header = document.createElement('div');
         header.className = "pip-header text-left city-header-art";
         
+        const cityImg = cid === 'steel_citadel'
+            ? 'assets/town-citadel.jpg'
+            : (cid === 'new_arroyo' ? 'assets/town-oasis.jpg' : 'assets/town-rusty.jpg');
         header.innerHTML = `
             <div class="flex justify-between items-start gap-3">
-                <div class="min-w-0">
-                    <div class="text-[10px] font-mono text-cyan-300 tracking-widest uppercase">${data.badge}</div>
-                    <h1 class="pip-title leading-none">${data.name}</h1>
-                    <div class="text-green-500 text-sm italic mt-1 font-mono">"${flair}"</div>
-                    <div class="text-[11px] font-mono text-green-300/80 mt-0.5">${timeMood}${weatherMood}</div>
+                <div class="flex items-center gap-3 min-w-0">
+                    <img src="${cityImg}" alt="${data.name}" class="w-16 h-16 object-cover rounded shrink-0 artwork-soft">
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-mono text-cyan-300 tracking-widest uppercase">${data.badge}</div>
+                        <h1 class="pip-title leading-none">${data.name}</h1>
+                        <div class="text-green-500 text-sm italic mt-1 font-mono">"${flair}"</div>
+                        <div class="text-[11px] font-mono text-green-300/80 mt-0.5">${timeMood}${weatherMood}</div>
+                    </div>
                 </div>
                 <div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0">
                     <span class="text-[10px] text-green-500 font-bold tracking-widest">VERMÖGEN</span>
@@ -693,7 +699,7 @@ Object.assign(UI, {
                     <div><span class="text-yellow-300 font-bold">★ STADT-SPEZIALITÄT:</span> ${data.specialty}</div>
                     <div>
                         <span class="text-cyan-300 font-bold">★ DEIN RUF (${repPts} PKT · ${repRank.label}):</span>
-                        Handelsrabatt <span class="text-[#39ff14] font-bold">-${shopDiscountPct}%</span> · Stadt-Dienste <span class="text-[#39ff14] font-bold">-${svcDiscountPct}%</span> · Karawanen-Schnellreise: <span class="${repRank.freeTravel ? 'text-[#39ff14] font-bold' : 'text-yellow-300'}">${repRank.freeTravel ? 'GRATIS (0 KK)' : '25 KK (gratis ab Verbündeter)'}</span>.
+                        Handelsrabatt <span class="text-[#39ff14] font-bold">-${shopDiscountPct}%</span> · Stadt-Dienste <span class="text-[#39ff14] font-bold">-${svcDiscountPct}%</span> · Karawanen-Schnellreise: <span class="${repRank.freeTravel ? 'text-[#39ff14] font-bold' : 'text-yellow-300'}">${repRank.freeTravel ? 'GRATIS (0 KK)' : 'ab 120 KK je Distanz (gratis ab Verbündeter)'}</span>.
                         ${nextThreshold ? `<div class="text-green-400/80 mt-0.5">Nächste Stufe bei ${nextThreshold.need} Pkt (noch ${nextThreshold.need - repPts}): ${nextThreshold.label}. Ruf steigt durch Erstbesuch (+10), Kopfgeld-Aufträge (+15) & Stadt-Aktionen.</div>` : '<div class="text-yellow-300 mt-0.5">Maximaler Ruf in dieser Stadt erreicht!</div>'}
                     </div>
                     <div>
@@ -870,7 +876,7 @@ Object.assign(UI, {
             }));
             const relayDone = Game.state._citadelRelayLvl === Game.state.lvl;
             grid.appendChild(createCard({
-                type: 'relay', img: "assets/dungeon-tower.jpg", label: "RELAIS-VERKABELUNG",
+                type: 'relay', img: "assets/town-relay.jpg", label: "RELAIS-VERKABELUNG",
                 sub: relayDone ? "Verteiler für diese Stufe überbrückt" : "Schaltkreis-Puzzle: +45 KK, +35 XP, +10 Ruf & +1× Schaltkreis",
                 onClick: () => {
                     if (Game.state._citadelRelayLvl === Game.state.lvl) {
@@ -936,7 +942,7 @@ Object.assign(UI, {
         }
 
         grid.appendChild(createCard({
-            type: 'caravan_gate', img: "assets/town-caravan.jpg", label: "KARAWANEN-TOR", sub: "Schnellreise & Routen zwischen Siedlungen (25 KK · Verbündete gratis)",
+            type: 'caravan_gate', img: "assets/town-caravan.jpg", label: "KARAWANEN-TOR", sub: "Schnellreise zwischen besuchten Siedlungen (ab 120 KK · Verbündete gratis)",
             onClick: () => { if (UI.renderCaravanTravel) UI.renderCaravanTravel(cid); }
         }));
 
@@ -1019,8 +1025,11 @@ Object.assign(UI, {
             card.className = `pip-card cursor-pointer relative overflow-hidden group p-4 flex items-center gap-4 text-left min-h-[104px] border-purple-700/70 hover:border-purple-400 ${conf.full ? 'md:col-span-2' : ''}`;
             card.onclick = conf.onClick;
             card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); conf.onClick(); } };
+            const iconHtml = conf.img
+                ? `<img src="${conf.img}" alt="" class="w-14 h-14 object-contain flex-shrink-0 z-10 relative artwork-soft">`
+                : `<div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>`;
             card.innerHTML = `
-                <div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>
+                ${iconHtml}
                 <div class="flex flex-col z-10 relative min-w-0 pr-6">
                     <span class="text-2xl font-bold text-purple-300 group-hover:text-[#39ff14] tracking-wider font-vt323 uppercase transition-colors">${conf.label}</span>
                     <span class="text-xs text-green-400/85 font-mono uppercase tracking-widest mt-1">${conf.sub}</span>
@@ -1031,31 +1040,31 @@ Object.assign(UI, {
         };
 
         grid.appendChild(makeGhostCard({
-            full: true, icon: "☢️", label: "NEBEL-PATROUILLE JAGEN",
+            full: true, img: "assets/ghost-patrol.jpg", label: "NEBEL-PATROUILLE JAGEN",
             sub: "Mutanten & Leuchtende Ghule im Ruinennebel stellen (+Nukleares Material & XP)",
             onClick: () => { if (Game.startGhostCityPatrol) Game.startGhostCityPatrol(); }
         }));
 
         grid.appendChild(makeGhostCard({
-            icon: "👹", label: "LEUCHTENDES REAKTOR-HERZ",
+            img: "assets/ghost-reactor.jpg", label: "LEUCHTENDES REAKTOR-HERZ",
             sub: bossDone ? "Aufseher für diese Stufe besiegt" : "Bosskampf: Der Leuchtende Aufseher (+180 KK, Fusionskern & +350 XP)",
             onClick: () => { if (Game.startGhostCityBoss) Game.startGhostCityBoss(); }
         }));
 
         grid.appendChild(makeGhostCard({
-            icon: "💻", label: "STIMMEN-TERMINAL HACKEN",
+            img: "assets/ghost-terminal.jpg", label: "STIMMEN-TERMINAL HACKEN",
             sub: termDone ? "Relais für diese Stufe entschlüsselt" : "Hacking-Minispiel: +95 KK, +120 XP, Schaltkreise & Stealth Boy",
             onClick: () => { if (Game.runGhostCityTerminal) Game.runGhostCityTerminal(); }
         }));
 
         grid.appendChild(makeGhostCard({
-            icon: "🔓", label: "VERGESSENE SCHLIESSFÄCHER",
+            img: "assets/ghost-lockers.jpg", label: "VERGESSENE SCHLIESSFÄCHER",
             sub: lockDone ? "Schließfächer für diese Stufe geplündert" : "Schlossknacken: +60 KK, RadAway, Nukleares Material & Munition",
             onClick: () => { if (Game.lootGhostCityLocker) Game.lootGhostCityLocker(); }
         }));
 
         grid.appendChild(makeGhostCard({
-            icon: "🧪", label: "RAD-NOTVERSORGUNG",
+            img: "assets/ghost-meds.jpg", label: "RAD-NOTVERSORGUNG",
             sub: "Schnell-Menü öffnen (RadAway / Stimpacks im Inventar nutzen)",
             onClick: () => { if (UI.switchView) UI.switchView('inventory'); }
         }));
@@ -1277,23 +1286,12 @@ Object.assign(UI, {
         Game.state.view = 'caravan_travel';
 
         const locs = (typeof WorldGen !== 'undefined' && WorldGen.locations) ? WorldGen.locations : {};
-        if (!Game.state.discoveredPOIs || typeof Game.state.discoveredPOIs !== 'object') Game.state.discoveredPOIs = {};
-        if (!Array.isArray(Game.state.visitedSectors)) Game.state.visitedSectors = [];
-        const discovered = Game.state.discoveredPOIs;
-        const isDiscovered = (poiChar, loc) => {
-            if (!loc) return false;
-            const sk = `${loc.x},${loc.y}`;
-            if (Array.isArray(discovered[sk]) && discovered[sk].includes(poiChar)) return true;
-            if (Game.state.visitedSectors.includes(sk)) return true;
-            return false;
-        };
 
         const cities = [
-            { id: 'rusty_springs', poi: 'C', loc: locs.city, icon: '🏙️', name: 'Rusty Springs', desc: 'Zentraler Handelsposten & Werkstätten' },
-            { id: 'new_arroyo', poi: 'O', loc: locs.oasis, icon: '🌴', name: 'Oase Neu-Arroyo', desc: 'Hydroponik-Kuppeln & reine Heilquelle' },
-            { id: 'steel_citadel', poi: 'Z', loc: locs.citadel, icon: '🏰', name: 'Stahl-Zitadelle', desc: 'Schwere Bastion, Waffenkammer & Simulator' }
+            { id: 'rusty_springs', poi: 'C', loc: locs.city, img: 'assets/town-rusty.jpg', name: 'Rusty Springs', desc: 'Zentraler Handelsposten & Werkstätten' },
+            { id: 'new_arroyo', poi: 'O', loc: locs.oasis, img: 'assets/town-oasis.jpg', name: 'Oase Neu-Arroyo', desc: 'Hydroponik-Kuppeln & reine Heilquelle' },
+            { id: 'steel_citadel', poi: 'Z', loc: locs.citadel, img: 'assets/town-citadel.jpg', name: 'Stahl-Zitadelle', desc: 'Schwere Bastion, Waffenkammer & Simulator' }
         ];
-        const scoutCost = 40;
 
         view.innerHTML = '';
         const wrapper = document.createElement('div');
@@ -1304,7 +1302,7 @@ Object.assign(UI, {
                     <img src="assets/town-caravan.jpg" alt="" class="w-12 h-12 object-contain shrink-0 artwork-soft">
                     <div class="min-w-0 text-left">
                         <h2 class="pip-title leading-none">KARAWANEN-TOR</h2>
-                        <div class="text-xs text-yellow-300 font-mono uppercase tracking-widest mt-1">Schnellreise (25 KK · Verbündete gratis) &amp; Routen-Späher (40 KK)</div>
+                        <div class="text-xs text-yellow-300 font-mono uppercase tracking-widest mt-1">Schnellreise nur zu besuchten Siedlungen · Preis nach Distanz (Verbündete gratis)</div>
                     </div>
                 </div>
                 <div class="pip-subpanel px-2.5 py-1 flex flex-col items-end shrink-0">
@@ -1319,50 +1317,41 @@ Object.assign(UI, {
 
         cities.forEach(c => {
             const here = c.id === cid;
-            const known = here || isDiscovered(c.poi, c.loc);
+            const known = here || (typeof Game.isCaravanRouteUnlocked === 'function' ? Game.isCaravanRouteUnlocked(c.id) : false);
             const free = window.CityReputation && typeof window.CityReputation.isFreeTravel === 'function'
                 ? window.CityReputation.isFreeTravel(Game.state, c.id) : false;
-            const cost = free ? 0 : 25;
+            const cost = here ? 0 : (typeof Game.getCaravanTravelCost === 'function' ? Game.getCaravanTravelCost(c.id, cid) : (free ? 0 : 150));
             const canAffordTravel = (Game.state.caps || 0) >= cost;
-            const canAffordScout = (Game.state.caps || 0) >= scoutCost;
             const card = document.createElement('div');
-            card.className = `border-2 p-3 flex items-center justify-between gap-3 ${here ? 'border-cyan-400 bg-cyan-950/20' : (known ? 'border-green-600 bg-[#020d02]' : 'border-yellow-700/70 bg-[#080902]')}`;
+            card.className = `border-2 p-3 flex items-center justify-between gap-3 ${here ? 'border-cyan-400 bg-cyan-950/20' : (known ? 'border-green-600 bg-[#020d02]' : 'border-yellow-700/70 bg-[#080902] opacity-85')}`;
             const btnLabel = here
                 ? 'HIER'
                 : (known
-                    ? (free ? 'REISEN (GRATIS ★)' : (canAffordTravel ? 'REISEN (25 KK)' : 'ZU WENIG KK (25 KK)'))
-                    : (c.loc ? (canAffordScout ? `ROUTE ERKUNDEN (${scoutCost} KK)` : `UNBEKANNT (${scoutCost} KK)`) : 'NICHT VERFÜGBAR'));
-            const btnDisabled = here || (known ? !canAffordTravel : (!c.loc || !canAffordScout));
+                    ? (free ? 'REISEN (GRATIS ★)' : (canAffordTravel ? `REISEN (${cost} KK)` : `ZU WENIG KK (${cost} KK)`))
+                    : 'NOCH NICHT BESUCHT');
+            const btnDisabled = here || !known || !canAffordTravel;
+            const statusLine = here
+                ? `Sektor [${c.loc ? `${c.loc.x}, ${c.loc.y}` : '—'}] · Dein aktueller Standort`
+                : (known
+                    ? `Sektor [${c.loc ? `${c.loc.x}, ${c.loc.y}` : '—'}] · Route freigeschaltet (${free ? 'Verbündeten-Bonus: Gratis' : `Passage ${cost} KK · gratis ab Ruf Verbündeter`})`
+                    : `Sektor [${c.loc ? `${c.loc.x}, ${c.loc.y}` : '—'}] · Route gesperrt — besuche die Stadt zuerst persönlich im Ödland!`);
             card.innerHTML = `
                 <div class="flex items-center gap-3 min-w-0">
-                    <span class="text-3xl shrink-0">${c.icon}</span>
+                    <img src="${c.img}" alt="${c.name}" class="w-12 h-12 object-cover rounded shrink-0 artwork-soft ${known ? '' : 'grayscale opacity-65'}">
                     <div class="min-w-0">
                         <div class="font-bold text-xl font-vt323 text-yellow-300 leading-none">${c.name}</div>
                         <div class="text-xs text-green-400/85 mt-1">${c.desc}</div>
-                        <div class="text-[11px] font-mono ${known ? 'text-cyan-300' : 'text-yellow-400/90'} mt-0.5">${c.loc ? (known ? `Sektor [${c.loc.x}, ${c.loc.y}] · Route bekannt` : `Sektor [${c.loc.x}, ${c.loc.y}] · Noch nicht entdeckt (Späher-Route kaufbar)`) : ''}</div>
+                        <div class="text-[11px] font-mono ${known ? 'text-cyan-300' : 'text-yellow-400/90'} mt-0.5">${statusLine}</div>
                     </div>
                 </div>
-                <button type="button" class="action-button text-xs px-3 py-2 font-bold shrink-0 ${!here && !known && canAffordScout ? 'border-yellow-400 text-yellow-300' : ''}" ${btnDisabled ? 'disabled' : ''}>
+                <button type="button" class="action-button text-xs px-3 py-2 font-bold shrink-0" ${btnDisabled ? 'disabled' : ''}>
                     ${btnLabel}
                 </button>
             `;
             const btn = card.querySelector('button');
             if (btn && !btnDisabled) {
                 btn.onclick = () => {
-                    if (known) {
-                        if (typeof Game.travelBetweenCities === 'function') Game.travelBetweenCities(c.id);
-                    } else if (c.loc) {
-                        if ((Game.state.caps || 0) < scoutCost) return;
-                        Game.state.caps -= scoutCost;
-                        const sk = `${c.loc.x},${c.loc.y}`;
-                        if (!Array.isArray(Game.state.discoveredPOIs[sk])) Game.state.discoveredPOIs[sk] = [];
-                        if (!Game.state.discoveredPOIs[sk].includes(c.poi)) Game.state.discoveredPOIs[sk].push(c.poi);
-                        if (!Game.state.visitedSectors.includes(sk)) Game.state.visitedSectors.push(sk);
-                        if (typeof Game.saveGame === 'function') Game.saveGame();
-                        if (typeof UI.log === 'function') UI.log(`🐪 Karawanen-Späher hat die Route nach ${c.name} [${c.loc.x},${c.loc.y}] freigeschaltet!`, 'text-yellow-300 font-bold');
-                        if (typeof UI.update === 'function') UI.update();
-                        UI.renderCaravanTravel(cid);
-                    }
+                    if (typeof Game.travelBetweenCities === 'function') Game.travelBetweenCities(c.id);
                 };
             }
             list.appendChild(card);
