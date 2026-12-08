@@ -61,8 +61,14 @@ jobs:
               window.addEventListener('pointerdown', (e) => { window.__ev.target = e.target.id || e.target.className || e.target.tagName; }, true);
             });
             const elementAtCenter = await p.evaluate(() => {
-              const el = document.elementFromPoint(window.innerWidth/2, window.innerHeight/2);
-              return el ? (el.id || el.className || el.tagName) : 'nichts';
+              let el = document.elementFromPoint(window.innerWidth/2, window.innerHeight/2);
+              const kette = [];
+              while (el && kette.length < 8) {
+                const r = el.getBoundingClientRect();
+                kette.push(`${el.tagName}.${el.className || '-'}#${el.id || '-'} [${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}x${Math.round(r.height)}] "${(el.textContent || '').trim().slice(0, 40)}"`);
+                el = el.parentElement;
+              }
+              return kette;
             });
             // Rechtsklick-Ziehen: Karte soll dem Zeiger folgen
             const vorZug = await p.evaluate(() => ({ x: window.__steinUndStahl.ui.camera.x, y: window.__steinUndStahl.ui.camera.y }));
