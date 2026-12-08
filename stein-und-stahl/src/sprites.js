@@ -2587,6 +2587,15 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       ctx.strokeStyle = 'rgba(48, 32, 14, .55)';
       ctx.lineWidth = 1.4;
       ctx.stroke();
+      // Dachdicke an der Vorderkante: sonst wirkt die Fläche wie ein Brett.
+      ctx.beginPath();
+      ctx.moveTo(-spanX * 0.34, roofY);
+      ctx.lineTo(spanX * 0.32, roofY + spanY * 0.3);
+      ctx.lineTo(spanX * 0.32, roofY + spanY * 0.3 + 4);
+      ctx.lineTo(-spanX * 0.34, roofY + 4);
+      ctx.closePath();
+      ctx.fillStyle = '#6b5128';
+      ctx.fill();
       ctx.globalAlpha = 0.22;
       ctx.strokeStyle = '#3a2412';
       for (let i = 1; i < 4; i++) {
@@ -2597,7 +2606,22 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
         ctx.stroke();
       }
       ctx.restore();
-      isoProps(ctx, 'logs', spanX, spanY, null);
+      // Holzstapel sichtbar vor dem Unterstand
+      ctx.save();
+      for (let row = 0; row < 3; row++) {
+        for (let i = 0; i < 4 - row; i++) {
+          const x = -spanX * 0.86 + i * 7.5 + row * 3.8;
+          const y = spanY * 0.62 - row * 6;
+          ctx.beginPath();
+          ctx.ellipse(x, y, 4.4, 3, 0, 0, Math.PI * 2);
+          ctx.fillStyle = (i + row) % 2 ? '#96693a' : '#82582e';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(52, 34, 16, .5)';
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
       // Baumstumpf mit Axt
       ctx.save();
       ctx.fillStyle = '#8a6234';
@@ -2778,9 +2802,18 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       // Kamin
       ctx.save();
       ctx.fillStyle = '#8d8478';
-      ctx.fillRect(spanX * 0.3, -spanY * 1.5, 7, 22);
+      ctx.fillRect(spanX * 0.34, -spanY * 2.0, 8, 30);
       ctx.fillStyle = '#6f675c';
-      ctx.fillRect(spanX * 0.3 - 1.4, -spanY * 1.5 - 2.6, 9.8, 3);
+      ctx.fillRect(spanX * 0.34 - 1.6, -spanY * 2.0 - 3, 11.2, 3.4);
+      // Rauch
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = '#d8d2c4';
+      for (let i = 0; i < 3; i++) {
+        const t = (time * 0.3 + i / 3) % 1;
+        ctx.beginPath();
+        ctx.ellipse(spanX * 0.38 + t * 7, -spanY * 2.0 - 4 - t * 26, 4 + t * 6, 3 + t * 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       // Glut am Boden (Amboss-Platz)
       const glow = ctx.createRadialGradient(-spanX * 0.62, spanY * 0.55, 0, -spanX * 0.62, spanY * 0.55, 20);
       glow.addColorStop(0, 'rgba(255, 150, 60, .6)');
