@@ -7,8 +7,8 @@ const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 const KEY_SEEN = 'stein-stahl.seen.v1';
 
-export const APP_VERSION = '1.9.0';
-export const APP_VERSION_NAME = 'Schrägansicht';
+export const APP_VERSION = '1.10.0';
+export const APP_VERSION_NAME = 'Eigene Bauformen';
 
 // -------------------------------------------------- Was ist neu?
 // Merkt sich, welche Fassung der Spieler zuletzt gesehen hat. Solange das
@@ -75,8 +75,17 @@ export function clearLog() {
 
 export const CHANGELOG = [
   {
-    version: '1.9.0',
-    name: 'Schrägansicht',
+    version: '1.10.0',
+    name: 'Eigene Bauformen',
+    date: '2026-12-09',
+    entries: [
+      ['neu', 'Jede Gebäudeart hat jetzt ihre eigene Gestalt statt einer gemeinsamen Hausform. Am Umriss ist zu erkennen, was der Bau tut: das Dorfzentrum trägt einen hohen Steinturm mit roter Haube, der Turm steht frei als Rundturm mit Zinnen, die Schmiede hat einen rauchenden Essen-Schornstein und glühende Glut am Amboss, der Stall eine Koppel mit Zaun, Pferden und Heuballen.'],
+      ['neu', 'Holzfällerlager und Mine sind keine Häuser mehr: das Lager ist ein offener Unterstand auf Pfosten mit Schrägdach und Holzstapel, die Mine ein Felshügel mit gemauertem Stollen und Lore auf Schienen. Der Acker ist ein bestelltes Feld mit Furchen und kleinem Schuppen.'],
+      ['neu', 'Kaserne mit Waffenständer und Schild, Belagerungswerkstatt mit halbfertigem Rammbock, Weltwunder als Stufenbau mit Goldkugel — jede Form erzählt ihre Aufgabe.'],
+      ['besser', 'Figuren und Bäume stehen jetzt in der Perspektive: sie sind schmaler und eine Spur gedrungener, weil die Kamera schräg von oben blickt. Vorher standen sie frontal in der Schrägansicht.'],
+      ['besser', 'Gebäude sind höher: Wände und Dächer wurden gestreckt, breite Bauten wirken nicht mehr wie flache Bretter. Der Bodenschatten liegt exakt in der Grundrissraute statt als Oval darunter.'],
+      ['fix', 'Der Acker zeichnete auf den falschen Zeichenkontext und warf beim Laden einen Fehler; die Knopf- und Menüsymbole aller Gebäude bauen jetzt fehlerfrei.'],
+    ],
     date: '2026-12-08',
     entries: [
       ['neu', 'Die Karte ist jetzt wirklich isometrisch: jede Kachel ist eine 2:1-Raute, 128 × 64 Bildpunkte, die Kamera blickt schräg von oben — wie in Age of Empires. Vorher war es eine flache Draufsicht mit quadratischen Kacheln; das war der größte offene Punkt seit Runde 6.'],

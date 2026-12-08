@@ -515,3 +515,41 @@ test('Gebäude haben zwei Wände und ein Dach', async () => {
   assert.match(spritesSrc, /wallFace\(S, E/, 'rechte Wand fehlt');
   assert.match(spritesSrc, /const RA = /, 'Dachfirst fehlt');
 });
+
+test('Jeder Gebäudetyp hat eine eigene Silhouette', async () => {
+  const spritesSrc = await readFile(resolve(root, 'src/sprites.js'), 'utf8');
+  const start = spritesSrc.indexOf('export function drawBuildingIso');
+  const body = spritesSrc.slice(start);
+  // Alle Typen aus der Konfiguration müssen einen eigenen Fall haben.
+  const configSrc = await readFile(resolve(root, 'src/config.js'), 'utf8');
+  const block = configSrc.slice(configSrc.indexOf('export const BUILDINGS'), configSrc.indexOf('export const NODE_TYPES'));
+  // Nur echte Gebäude: sie tragen ein Feldmaß w × h. Forschungen (handcart,
+  // forging …) stehen im selben Block und haben keins.
+  const types = [...block.matchAll(/^\s{2}(\w+): \{([\s\S]*?)^\s{2}\},/gm)]
+    .filter((m) => /\bw: \d+, h: \d+/.test(m[2]))
+    .map((m) => m[1]);
+  assert.ok(block.length > 100, 'BUILDINGS-Block nicht gefunden');
+  assert.ok(types.length >= 8, `zu wenige Gebäudetypen gefunden: ${types.join(', ')}`);
+  for (const type of types) {
+    assert.ok(body.includes(`case '${type}': {`), `eigene Form für ${type} fehlt`);
+  }
+  // Die Besonderheiten, an denen man die Typen erkennt.
+  assert.match(body, /isoTower\(/, 'Turm fehlt');
+  assert.match(body, /isoProps\(ctx, 'horses'/, 'Pferde am Stall fehlen');
+  assert.match(body, /isoProps\(ctx, 'logs'|Holzstapel sichtbar/, 'Holzlager ohne Holz');
+  assert.match(body, /aditX/, 'Mine ohne Stollen');
+  assert.match(body, /'crop'|Furchen/, 'Acker ohne Furchen');
+});
+
+test('Figuren und Bäume stehen in der Perspektive', async () => {
+  const spritesSrc = await readFile(resolve(root, 'src/sprites.js'), 'utf8');
+  const mainSrc = await readFile(resolve(root, 'src/main.js'), 'utf8');
+  assert.match(spritesSrc, /export function drawUnit\(ctx, unit, def, time, tsSec = 1, persp = null\)/,
+    'drawUnit nimmt keine Perspektive an');
+  assert.match(spritesSrc, /if \(persp\) \{\s*ctx\.save\(\);\s*ctx\.scale\(/,
+    'Perspektive wird nicht angewendet');
+  // Die Szene muss den Faktor auch übergeben, sonst wirkt er nirgends.
+  assert.match(mainSrc, /const persp = \{ sx: [\d.]+, sy: [\d.]+ \}/, 'Perspektivfaktor fehlt in der Szene');
+  assert.match(mainSrc, /drawUnit\(c, figure, unitDef, animTime, 1, persp\)/, 'Szene übergibt die Perspektive nicht');
+  assert.match(mainSrc, /scale\(step \* grow \* [\d.]+, step \* grow \* [\d.]+\)/, 'Bäume bleiben ungestaucht');
+});
