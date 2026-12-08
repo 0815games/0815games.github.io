@@ -5,7 +5,7 @@ Spiel im 0815-Games-Atlas, gebaut mit Canvas 2D und ohne Bibliotheken.
 
 ![Schlüsselbild](assets/key-art.jpg)
 
-![Vorschau 1.5: Tragegut, Vorkommen, Minimap, Karte mit Tastenhilfe](assets/preview-1.5.png)
+![Vorschau 1.6: Trefferzahlen, Lebensbalken, Feind-Anzeige und Trupp-Leiste](assets/preview-1.6.png)
 
 ## Was drin ist
 
@@ -88,7 +88,7 @@ Im Atlas ist es direkt über [`index.html`](index.html) verlinkt.
 | `B` | Baumenü (nur mit Dorfbewohnern) |
 | `.` | Nächster müßiger Dorfbewohner |
 | `A` + Klick | Angriff auf Position (im Truppenfenster) |
-| `Alt` + `1…9` | Gruppe speichern, `Alt`+Zahl erneut abrufen |
+| `Alt` + `1…9` | Trupp abrufen, `Alt`+`Shift`+Zahl merkt sich die aktuelle Auswahl |
 | `Leertaste` | Pause |
 | `+` / `-` | Spieltempo |
 | `Esc` | Abbrechen / Auswahl aufheben / Menü |
@@ -237,6 +237,8 @@ Die Tests laufen ohne DOM und prüfen unter anderem:
 - Icon: gemaltes SVG mit Amboss, Hammer und Glutschein, keine externen Bilder
 - Musik: Tonleitern für alle Tageszeiten, Lautstärke getrennt, keine Audiodateien
 - Startbildschirm: Artwork, Fassungsnummer, Ladeleiste und alle Wege ins Spiel
+- Kampf-Feedback: Trefferzahlen als Effekt, Lebensbalken über dem Kopf, Feind-Anzeige mit Richtung
+- Trupps: speichern, abrufen, Leiste im HUD, Überleben im `localStorage`, aufgefächerte Bewegung
 
 ## Grafik im Detail
 

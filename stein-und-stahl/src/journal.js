@@ -6,8 +6,8 @@ const KEY_LOG = 'stein-stahl.log.v1';
 const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 
-export const APP_VERSION = '1.5.0';
-export const APP_VERSION_NAME = 'Blick ins Tal';
+export const APP_VERSION = '1.6.0';
+export const APP_VERSION_NAME = 'Kampfgetümmel';
 
 // ---------------------------------------------------------------- Chronik
 
@@ -38,6 +38,18 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.6.0',
+    name: 'Kampfgetümmel',
+    date: '2026-12-07',
+    entries: [
+      ['neu', 'Treffer werden angesagt: über jeder getroffenen Figur steigt eine Zahl auf, rot für eigene Verluste, gelb für feindliche.'],
+      ['neu', 'Anzeige „Feind in Sicht“ im Kopf: zeigt Anzahl und Richtung der Gegner in der Nähe eigener Sachen. Ein Tipp darauf springt zur Stelle.'],
+      ['neu', 'Trupps: mit Alt+Zahl merken, mit Alt+Shift+Zahl speichern. Unten links erscheint eine Leiste — Trupps überleben einen Neustart.'],
+      ['neu', 'Trupps laufen aufgefächert zu einem Befehl hin, statt sich auf einer Kachel zu stapeln.'],
+      ['besser', 'Lebensbalken sitzt jetzt über dem Kopf der Figur statt mitten im Körper — auch bei Rammbock und Reiter.'],
+    ],
+  },
   {
     version: '1.5.0',
     name: 'Blick ins Tal',

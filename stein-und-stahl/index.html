@@ -25,6 +25,9 @@
       <div class="stat" id="pop-stat" title="Bevölkerung"><i class="ico-act" style="background-image:var(--icon-act-pop)" aria-hidden="true"></i><b id="pop-text">0/0</b></div>
       <div class="stat age" id="age-stat"><i class="ico-act" style="background-image:var(--icon-act-age)" aria-hidden="true"></i><b id="age-text">Stämme</b></div>
       <div class="stat" id="phase-stat" title="Tageszeit"><i class="ico-act" style="background-image:var(--icon-act-sun)" aria-hidden="true"></i><b id="phase-text">Tag</b></div>
+      <button type="button" class="stat enemy" id="enemy-stat" title="Feind in Sicht — anklicken, um dorthin zu springen" hidden>
+        <i class="ico-act" style="background-image:var(--icon-act-attack)" aria-hidden="true"></i><b id="enemy-text">0</b><span class="compass" id="enemy-dir" aria-hidden="true"></span>
+      </button>
       <div class="stat clock" id="clock">00:00</div>
       <button type="button" class="icon-btn" id="btn-journal" aria-label="Tagebuch" title="Tagebuch: Chronik, Patchnotes, Fehler"><i class="ico-act" style="background-image:var(--icon-act-notes)" aria-hidden="true"></i></button>
       <button type="button" class="icon-btn" id="btn-menu" aria-label="Menü" title="Menü (Esc)"><i class="ico-act" style="background-image:var(--icon-act-menu)" aria-hidden="true"></i></button>
@@ -59,6 +62,8 @@
     <aside id="build-bar" class="panel build-bar" hidden aria-label="Bauen"></aside>
     <section id="info-panel" class="panel info-panel" hidden aria-label="Auswahl"></section>
     <section id="hint" class="hint" hidden></section>
+
+    <div id="squads" class="squads" aria-label="Trupps"></div>
 
     <div class="minimap-wrap" id="minimap-wrap">
       <canvas id="minimap" width="220" height="220" aria-label="Minimap"></canvas>
