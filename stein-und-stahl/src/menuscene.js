@@ -438,6 +438,54 @@ export function paintMenuBackdrop(c, w, h, t = 0) {
   banner(c, w * 0.02, h * 0.1, w * 0.62, h * 0.16, ['#b3402f', '#e8d7ae', '#3f6b4e', '#c9a13a']);
   banner(c, w * 0.3, h * 0.03, w * 0.68, h * 0.12, ['#3f6b4e', '#e8d7ae', '#b3402f']);
 
+  // ---- rechter Rand: Wehrgang mit Waffen und Schilden
+  const rw = w * 0.055;
+  const wood = c.createLinearGradient(w - rw, 0, w, 0);
+  wood.addColorStop(0, '#2a2018');
+  wood.addColorStop(0.5, '#4a3722');
+  wood.addColorStop(1, '#241a12');
+  c.fillStyle = wood;
+  c.fillRect(w - rw, 0, rw, h);
+  // Schilde übereinander
+  for (let i = 0; i < 4; i++) {
+    const sy = h * (0.18 + i * 0.2);
+    const sx = w - rw * 0.5;
+    const sr = rw * 0.42;
+    const sg = c.createLinearGradient(sx - sr, sy - sr, sx + sr, sy + sr);
+    sg.addColorStop(0, i % 2 ? '#9aa3a8' : '#b3402f');
+    sg.addColorStop(1, i % 2 ? '#5c666b' : '#6d2318');
+    c.fillStyle = sg;
+    c.beginPath();
+    c.moveTo(sx - sr, sy - sr);
+    c.lineTo(sx + sr, sy - sr);
+    c.lineTo(sx + sr, sy + sr * 0.3);
+    c.quadraticCurveTo(sx, sy + sr * 1.5, sx - sr, sy + sr * 0.3);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = 'rgba(28, 20, 12, .6)';
+    c.lineWidth = 2;
+    c.stroke();
+    c.fillStyle = 'rgba(240, 216, 160, .55)';
+    c.fillRect(sx - sr * 0.12, sy - sr * 0.5, sr * 0.24, sr);
+  }
+  // Speere an der Wand
+  c.strokeStyle = '#8a6a3e';
+  c.lineWidth = Math.max(2, w * 0.0035);
+  for (let i = 0; i < 5; i++) {
+    const px = w - rw * (0.2 + i * 0.16);
+    c.beginPath();
+    c.moveTo(px, h * 0.02);
+    c.lineTo(px, h * 0.62);
+    c.stroke();
+    c.fillStyle = '#b8c0c6';
+    c.beginPath();
+    c.moveTo(px - 5, h * 0.04);
+    c.lineTo(px + 5, h * 0.04);
+    c.lineTo(px, h * 0.005);
+    c.closePath();
+    c.fill();
+  }
+
   // ---- Licht und Vignette
   const warm = c.createRadialGradient(w * 0.74, h * 0.62, 0, w * 0.74, h * 0.62, w * 0.5);
   warm.addColorStop(0, 'rgba(255, 206, 132, .22)');

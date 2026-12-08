@@ -4048,19 +4048,25 @@ function paintMenuLogo(animate = false) {
   if (!cv) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = Math.max(280, cv.clientWidth || 620);
-  const h = Math.max(90, cv.clientHeight || Math.round(w * 0.34));
+  // Der Puffer ist absichtlich höher als die Anzeigefläche: die Anzeige
+  // beschneidet nichts, die Schrift darf unten etwas Luft haben, ohne
+  // abgeschnitten zu werden.
+  const h = Math.max(90, Math.round(w * 0.36));
+  const shown = cv.clientHeight || h;
   cv.width = Math.floor(w * dpr);
   cv.height = Math.floor(h * dpr);
   const c = cv.getContext('2d');
   if (!c) return;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // In einem breiten Feld steht das Siegel neben der Wortmarke, in einem
-  // hohen darüber — so bleibt die Schrift immer groß genug.
-  const layout = w / h > 2.15 ? 'row' : 'stack';
+  // Das Wappen zeichnet paintMenuEmblem selbst — hier nur die Wortmarke, damit
+  // sie nicht doppelt (und halb zerschnitten) im Bild steht.
   const draw = (t) => {
     c.clearRect(0, 0, w, h);
-    try { drawLogo(c, { x: 0, y: 0, width: w, height: h, t, layout }); } catch (err) { console.warn('Logo', err); }
+    try {
+      drawLogo(c, { x: 0, y: sh * 0.02, width: w, height: sh * 0.96, t, layout: 'row', emblem: false });
+    } catch (err) { console.warn('Logo', err); }
   };
+  const sh = Math.max(90, shown);
   if (menuLogoAnim) { cancelAnimationFrame(menuLogoAnim); menuLogoAnim = 0; }
   if (!animate && menuLogoStarted) { draw(Infinity); return; }
   menuLogoStarted = true;
@@ -4075,8 +4081,6 @@ function paintMenuLogo(animate = false) {
     else { menuLogoAnim = 0; draw(Infinity); }
   };
   menuLogoAnim = requestAnimationFrame(step);
-  // Sicherheitsnetz: läuft keine Bildwiederholung an (reduzierte Bewegung,
-  // Hintergrund-Tab), steht das Logo trotzdem fertig da.
   setTimeout(() => { if (!frames && cv.isConnected) draw(Infinity); }, 220);
 }
 

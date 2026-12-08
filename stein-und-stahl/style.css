@@ -1574,7 +1574,15 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   min-height: 54px;
   display: block;
 }
-.menu-start .kicker { grid-area: kick; margin: 2px 0 0; }
+.menu-start .kicker {
+  grid-area: kick;
+  margin: 2px 0 0;
+  hyphens: none;
+  /* Der Fassungsname kann lang sein: lieber umbrechen als mitten im Wort trennen. */
+  overflow-wrap: normal;
+  word-break: keep-all;
+  line-height: 1.5;
+}
 .menu-start .tagline {
   grid-area: tag;
   margin: 6px 0 0;
