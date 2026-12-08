@@ -1536,9 +1536,10 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   display: grid;
   grid-template-columns: minmax(250px, 0.9fr) minmax(240px, 1.15fr) minmax(180px, 0.62fr);
   grid-template-areas:
-    "hall logo shield"
-    "hall tag  shield"
-    "hall load shield"
+    "hall logo   shield"
+    "hall kick   shield"
+    "hall tag    shield"
+    "hall load   shield"
     "hall corner shield";
   align-items: start;
   gap: 10px 22px;
@@ -1559,11 +1560,19 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   margin: 0;
   padding-top: 6px;
 }
-.menu-start .menu-logo canvas { width: 100%; height: clamp(64px, 8vw, 118px); display: block; }
-.menu-start .kicker { grid-area: tag; margin: 0; }
+.menu-start .menu-logo canvas {
+  width: 100%;
+  /* Feste Proportion statt fester Höhe: sonst wird die Wortmarke in einem
+     breiten, flachen Feld über den Rand gezeichnet und abgeschnitten. */
+  aspect-ratio: 3.5 / 1;
+  height: auto;
+  min-height: 54px;
+  display: block;
+}
+.menu-start .kicker { grid-area: kick; margin: 2px 0 0; }
 .menu-start .tagline {
   grid-area: tag;
-  margin: 20px 0 0;
+  margin: 6px 0 0;
   max-width: none;
   color: #d8cfb6;
   font-size: 13.5px;
@@ -1693,6 +1702,7 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
     grid-template-columns: 1fr;
     grid-template-areas:
       "logo"
+      "kick"
       "tag"
       "hall"
       "shield"
@@ -1701,7 +1711,8 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
     padding: 16px;
     gap: 10px;
   }
-  .menu-card.menu-start .tagline { margin-top: 2px; }
+  .menu-card.menu-start .tagline { margin-top: 4px; }
+  .menu-start .menu-logo canvas { aspect-ratio: 3.2 / 1; }
   .menu-hall { display: grid; grid-template-columns: 1fr 1fr; }
   .menu-hall .hall { grid-template-columns: 32px 1fr; padding: 9px 11px; }
   .menu-hall .hall b { font-size: 13px; }

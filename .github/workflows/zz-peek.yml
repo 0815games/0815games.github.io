@@ -51,6 +51,19 @@ jobs:
             await p.evaluate(() => { document.getElementById('intro')?.setAttribute('hidden',''); localStorage.setItem('stein-stahl.settings.v2', JSON.stringify({ introOn:false, introSeen:true })); });
             await p.evaluate(() => window.__steinUndStahl?.startNewGame('normal'));
             await new Promise(r=>setTimeout(r, 1400));
+            // Rechtsklick-Ziehen: Karte soll dem Zeiger folgen
+            const vorZug = await p.evaluate(() => ({ x: window.__steinUndStahl.ui.camera.x, y: window.__steinUndStahl.ui.camera.y }));
+            await p.mouse.move(w/2, h/2);
+            await p.mouse.down({ button: 'right' });
+            for (let i = 1; i <= 10; i++) await p.mouse.move(w/2 + i*20, h/2 + i*8);
+            await p.mouse.up({ button: 'right' });
+            const nachZug = await p.evaluate(() => ({ x: window.__steinUndStahl.ui.camera.x, y: window.__steinUndStahl.ui.camera.y }));
+            const greif = await p.evaluate(() => {
+              const S = window.__steinUndStahl;
+              // Weltpunkt unter der Maus vor/nach: muss derselbe bleiben.
+              return { vorher: S.ui.camera.x, y: S.ui.camera.y };
+            });
+            out.push(name + ' rechtszug ' + JSON.stringify({ vorZug, nachZug, jetzt: greif }));
             await p.screenshot({ path: `shots/spielstart-${name}.png` });
             const before = await p.evaluate(() => ({ x: window.__steinUndStahl.ui.camera.x, y: window.__steinUndStahl.ui.camera.y, z: window.__steinUndStahl.ui.camera.zoom }));
             // Linksziehen: Karte greifen und 200 px nach rechts/unten ziehen
