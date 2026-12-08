@@ -2649,50 +2649,56 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       break;
     }
     case 'miningCamp': {
-      // Felshügel mit Holzrahmen-Stollen, davor Lore und Erzhaufen.
+      // Felsenhügel mit Stollen, Lore und Erzhaufen. Der Hügel steigt in drei
+      // Stufen an; Seitenflächen laufen in Rautenrichtung.
+      const peak = -spanY * 1.9;
+      const stepY = [0, -spanY * 0.55, -spanY * 1.05];
+      const shrink = [1, 0.72, 0.44];
       ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(-spanX * 0.95, spanY * 0.5);
-      ctx.quadraticCurveTo(-spanX * 0.8, -spanY * 0.95, 0, -spanY * 1.15);
-      ctx.quadraticCurveTo(spanX * 0.8, -spanY * 0.95, spanX * 0.95, spanY * 0.5);
-      ctx.quadraticCurveTo(0, spanY * 0.95, -spanX * 0.95, spanY * 0.5);
-      ctx.closePath();
-      const rockG = ctx.createLinearGradient(-spanX, -spanY * 1.2, spanX * 0.6, spanY * 0.6);
-      rockG.addColorStop(0, '#a9a49a');
-      rockG.addColorStop(0.55, '#8b867c');
-      rockG.addColorStop(1, '#625d55');
-      ctx.fillStyle = rockG;
-      ctx.fill();
-      ctx.globalAlpha = 0.3;
-      ctx.strokeStyle = '#4c4841';
-      ctx.lineWidth = 1;
-      for (let i = -3; i <= 3; i++) {
+      for (let i = 0; i < 3; i++) {
+        const k = shrink[i];
+        const top = stepY[i];
         ctx.beginPath();
-        ctx.moveTo(i * spanX * 0.22, -spanY * 0.9 + Math.abs(i) * spanY * 0.18);
-        ctx.lineTo(i * spanX * 0.26, spanY * 0.55 - Math.abs(i) * spanY * 0.1);
-        ctx.stroke();
+        ctx.moveTo(-spanX * 0.95 * k, top + spanY * 0.5 * k);
+        ctx.lineTo(0, top - spanY * 0.5 * k);
+        ctx.lineTo(spanX * 0.95 * k, top + spanY * 0.5 * k);
+        ctx.lineTo(0, top + spanY * 1.2 * k);
+        ctx.closePath();
+        const g = ctx.createLinearGradient(-spanX * k, top - spanY * k, spanX * k, top + spanY * k);
+        g.addColorStop(0, i === 2 ? '#9a948a' : '#a49e93');
+        g.addColorStop(1, i === 2 ? '#5c5850' : '#6b6659');
+        ctx.fillStyle = g;
+        ctx.fill();
       }
-      ctx.globalAlpha = 1;
-      // Stollenmundloch mit Holzrahmen
-      const aditX = spanX * 0.08, aditY = spanY * 0.32;
-      ctx.fillStyle = '#241d16';
+      // Kuppe als dunkler Fels
       ctx.beginPath();
-      ctx.moveTo(aditX - 15, aditY);
-      ctx.lineTo(aditX - 15, aditY - 17);
-      ctx.quadraticCurveTo(aditX, aditY - 30, aditX + 15, aditY - 17);
-      ctx.lineTo(aditX + 15, aditY);
+      ctx.moveTo(-spanX * 0.42, peak + spanY * 0.34);
+      ctx.lineTo(0, peak - spanY * 0.12);
+      ctx.lineTo(spanX * 0.42, peak + spanY * 0.34);
+      ctx.lineTo(0, peak + spanY * 0.7);
+      ctx.closePath();
+      ctx.fillStyle = '#7d786d';
+      ctx.fill();
+      // Stollenmundloch mit Holzrahmen in der unteren Stufe
+      const aditX = spanX * 0.04, aditY = spanY * 0.42;
+      ctx.fillStyle = '#1d1711';
+      ctx.beginPath();
+      ctx.moveTo(aditX - 17, aditY);
+      ctx.lineTo(aditX - 17, aditY - 19);
+      ctx.quadraticCurveTo(aditX, aditY - 35, aditX + 17, aditY - 19);
+      ctx.lineTo(aditX + 17, aditY);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#7d5c34';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#8a6338';
+      ctx.lineWidth = 3.4;
       ctx.beginPath();
-      ctx.moveTo(aditX - 16, aditY);
-      ctx.lineTo(aditX - 16, aditY - 18);
-      ctx.lineTo(aditX + 16, aditY - 18);
-      ctx.lineTo(aditX + 16, aditY);
+      ctx.moveTo(aditX - 18, aditY);
+      ctx.lineTo(aditX - 18, aditY - 20);
+      ctx.lineTo(aditX + 18, aditY - 20);
+      ctx.lineTo(aditX + 18, aditY);
       ctx.stroke();
-      ctx.fillStyle = '#8d6437';
-      ctx.fillRect(aditX - 19, aditY - 22, 38, 4.4);
+      ctx.fillStyle = '#9a6d3b';
+      ctx.fillRect(aditX - 22, aditY - 25, 44, 5);
       ctx.restore();
       isoProps(ctx, 'stones', spanX, spanY, null);
       // Lore auf Schienen
@@ -2828,9 +2834,9 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       break;
     }
     case 'tower': {
-      isoTower(ctx, spanX * 0.52, spanY * 2.4, '#a9a294', null);
+      isoTower(ctx, spanX * 0.5, spanY * 3.0, '#aba294', null);
       ctx.save();
-      ctx.translate(0, -spanY * 2.4 - 6);
+      ctx.translate(0, -spanY * 3.0 - 9);
       ctx.fillStyle = c.main;
       ctx.beginPath();
       ctx.moveTo(0, 0); ctx.lineTo(9, 3); ctx.lineTo(0, 6);
