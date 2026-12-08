@@ -1314,8 +1314,6 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   transition: opacity .22s ease;
 }
 .whatsnew.on { opacity: 1; }
-.whatsnew-card,
-.whatsnew > div { }
 .whatsnew .wn-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .whatsnew .wn-badge {
   padding: 3px 10px;
@@ -1328,8 +1326,13 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   text-transform: uppercase;
 }
 .whatsnew .wn-head small { color: var(--muted); font-size: 12px; }
-.whatsnew > div {
+.whatsnew .wn-card {
+  flex: 0 1 auto;
+  min-width: 0;
   width: min(520px, 94vw);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   max-height: min(78vh, 620px);
   overflow: auto;
   padding: 20px 22px 18px;
@@ -1340,13 +1343,22 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   transform: translateY(10px) scale(.98);
   transition: transform .22s ease;
 }
-.whatsnew.on > div { transform: none; }
+.whatsnew.on .wn-card { transform: none; }
 .whatsnew .wn-title {
   margin: 2px 0 12px;
   font: 400 21px/1.25 var(--serif, Georgia, serif);
   color: #f3e7c4;
 }
-.whatsnew .wn-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+.whatsnew .wn-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 9px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
 .whatsnew .wn-list li {
   display: grid;
   grid-template-columns: 62px 1fr;
@@ -1372,14 +1384,32 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
 .whatsnew .wn-list li.t-fix i { background: #e6604f22; color: #f0958a; }
 .whatsnew .wn-more { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
 .whatsnew .wn-actions {
-  position: sticky;
-  bottom: -18px;
   display: flex;
+  flex: none;
   gap: 8px;
   justify-content: flex-end;
   margin-top: 14px;
-  padding: 12px 0 2px;
-  background: linear-gradient(180deg, rgba(20, 24, 15, 0), #14180f 42%);
+  padding-top: 12px;
+  border-top: 1px solid #ffffff12;
+}
+
+@media (max-width: 560px) {
+  .whatsnew .wn-card {
+    width: 100%;
+    max-height: 86vh;
+    padding: 16px 15px 12px;
+    border-radius: 14px;
+  }
+  .whatsnew .wn-title { font-size: 18px; margin-bottom: 10px; }
+  .whatsnew .wn-list { gap: 8px; }
+  .whatsnew .wn-list li {
+    grid-template-columns: 46px 1fr;
+    gap: 8px;
+    font-size: 12.5px;
+    line-height: 1.38;
+  }
+  .whatsnew .wn-list li i { font-size: 8.5px; }
+  .whatsnew .wn-actions { position: static; padding-top: 10px; }
 }
 
 /* Knopf im HUD: zeigt an, wenn eine Fassung ungelesen ist. */

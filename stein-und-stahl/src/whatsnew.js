@@ -28,6 +28,7 @@ export function showWhatsNew({ entries = null, version = APP_VERSION, name = APP
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', `Neu in Fassung ${version}`);
   el.innerHTML = `
+    <div class="wn-card" role="document">
     <div class="wn-head">
       <span class="wn-badge">Fassung ${escapeHtml(version)}</span>
       <small>${escapeHtml(name)}</small>
@@ -41,6 +42,7 @@ export function showWhatsNew({ entries = null, version = APP_VERSION, name = APP
     <div class="wn-actions">
       ${releaseNotes ? '<button type="button" class="ghost" data-wn-all>Alle Patchnotes</button>' : ''}
       <button type="button" class="primary" data-wn-ok>Alles klar</button>
+    </div>
     </div>`;
   document.body.append(el);
   card = el;

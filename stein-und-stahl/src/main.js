@@ -2672,10 +2672,13 @@ function updateNewsBadge() {
   if (!els.newsBtn) return;
   const fresh = hasUnseenVersion();
   els.newsBtn.classList.toggle('fresh', fresh);
-  const count = unseenCount();
+  // Beim allerersten Besuch ist „alles neu“ — dann steht dort eine 1, nicht
+  // die Zahl aller Fassungen seit Anbeginn. Gezählt wird, was seit dem
+  // letzten Besuch dazukam.
+  const count = seenVersion() ? Math.max(1, unseenCount()) : 1;
   if (els.newsBadge) {
     els.newsBadge.hidden = !fresh;
-    els.newsBadge.textContent = String(Math.max(1, count));
+    els.newsBadge.textContent = String(count);
   }
   els.newsBtn.title = fresh
     ? `Neu: Fassung ${APP_VERSION} „${APP_VERSION_NAME}“ — klicken (N)`

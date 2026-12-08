@@ -438,3 +438,20 @@ test('Patchnotes nennen die laufende Fassung und den Abstand', () => {
   assert.match(mainSrc, /Seit deinem letzten Besuch/, 'Abstand zur letzten Fassung fehlt');
   assert.match(mainSrc, /KIND_LABEL/, 'Änderungsarten werden nicht benannt');
 });
+
+test('Fassungskarte hat eine echte Kartenfläche (Layout-Absicherung)', async () => {
+  const newsSrc = await readFile(resolve(root, 'src/whatsnew.js'), 'utf8');
+  // Der Fehler von 1.8.0: kein .wn-card, und CSS stilisierte `.whatsnew > div`,
+  // was die Knopfleiste traf statt die Karte. Auf dem Handy lag alles lose
+  // übereinander.
+  assert.match(newsSrc, /class="wn-card"/, 'Karte hat keine eigene Fläche');
+  assert.match(css, /\.whatsnew \.wn-card \{/, 'Stylesheet für die Kartenfläche fehlt');
+  assert.ok(!/\.whatsnew > div/.test(css), 'Kindselektor trifft die Knopfleiste statt die Karte');
+  // Jede Hülle, die im Markup geöffnet wird, muss auch geschlossen werden.
+  const cardPart = newsSrc.slice(newsSrc.indexOf('<div class="wn-card"'));
+  const opens = (cardPart.match(/<div /g) || []).length;
+  const closes = (cardPart.match(/<\/div>/g) || []).length;
+  assert.equal(opens, closes, 'div-Hüllen der Karte sind nicht ausbalanciert');
+  // Handy: eigene, kompaktere Regeln.
+  assert.match(css, /@media \(max-width: 560px\)[\s\S]*\.whatsnew \.wn-card/, 'Kein Handy-Layout für die Karte');
+});
