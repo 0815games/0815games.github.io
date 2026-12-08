@@ -6,6 +6,7 @@ import {webcrypto} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {IDBFactory} from 'fake-indexeddb';
 import {loadBundle} from './helpers/load-bundle.mjs';
+import {createFirebaseCoopClient} from '../src/multiplayer/firebase-coop-client.mjs';
 
 const bundle = fileURLToPath(new URL('../app.js', import.meta.url));
 const clone = x => JSON.parse(JSON.stringify(x));
@@ -881,6 +882,312 @@ test('Char-Select-Wiederherstellung löst verbliebene Gast-Sperren automatisch o
         assert.equal(banner.classList.contains('hidden'), true, 'Banner muss nach manuellem Entsperren verschwinden');
     } finally {
         loaded.dom.window.close();
+    }
+});
+
+test('Firebase-Coop-Client verhindert permission_denied bei positionSeq-Cache-Miss und idempotentem leave/join', async () => {
+    let nowMs = 1_700_000_000_000;
+    const teamId = 'a'.repeat(32);
+    const root = {
+        sessions: {alice: {id: 'S_ALICE'}, bob: {id: 'S_BOB'}},
+        coopDirect: {
+            teams: {
+                [teamId]: {
+                    meta: {
+                        id: teamId,
+                        host: 'alice',
+                        guest: 'bob',
+                        state: 'active',
+                        until: nowMs + 60_000,
+                        session: 'S_ALICE',
+                    },
+                    positionSeq: 2,
+                },
+            },
+        },
+    };
+    const permissionErrors = [];
+    let forceFirstTransactionNull = true;
+    const normalizePath = p => p.split('/').filter(Boolean);
+    const getAt = parts => {
+        let cur = root;
+        for (const p of parts) {
+            if (!cur || typeof cur !== 'object') return null;
+            cur = cur[p];
+        }
+        return cur === undefined ? null : clone(cur);
+    };
+    const setAt = (parts, val) => {
+        let cur = root;
+        for (let i = 0; i < parts.length - 1; i++) {
+            if (!cur[parts[i]] || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+            cur = cur[parts[i]];
+        }
+        const last = parts[parts.length - 1];
+        if (val === null || val === undefined) delete cur[last];
+        else cur[last] = clone(val);
+    };
+    const bobNetwork = {
+        active: true,
+        myId: 'bob',
+        sessionId: 'S_BOB',
+        auth: {currentUser: {uid: 'bob'}},
+        db: {
+            ref(path) {
+                const parts = normalizePath(path);
+                return {
+                    on(_ev, cb) {
+                        queueMicrotask(() => cb?.({exists: () => getAt(parts) !== null, val: () => getAt(parts)}));
+                        return cb;
+                    },
+                    off() {},
+                    async once() {
+                        const v = getAt(parts);
+                        return {exists: () => v !== null, val: () => v};
+                    },
+                    async set(val) {
+                        setAt(parts, val);
+                    },
+                    async transaction(updater) {
+                        const real = getAt(parts);
+                        // Simuliere optimistischen null-Cache-Miss des Firebase-Web-SDKs beim 1. Callback
+                        const input = (parts.at(-1) === 'positionSeq' && forceFirstTransactionNull)
+                            ? (forceFirstTransactionNull = false, null)
+                            : clone(real);
+                        const next = updater(input);
+                        if (next === undefined) return {committed: false, snapshot: {val: () => real}};
+                        // Strenge Nachbildung der RTDB-Regeln:
+                        if (parts.at(-1) === 'positionSeq') {
+                            const expected = real === null ? 1 : real + 1;
+                            if (root.coopDirect.teams[teamId].meta.state !== 'active' || next !== expected) {
+                                const err = new Error('permission_denied');
+                                err.code = 'PERMISSION_DENIED';
+                                permissionErrors.push(err);
+                                throw err;
+                            }
+                        }
+                        if (parts.at(-1) === 'meta') {
+                            const prev = real;
+                            if ((prev.state === 'left' || prev.state === 'ended') || next.session !== 'S_BOB') {
+                                const err = new Error('permission_denied');
+                                err.code = 'PERMISSION_DENIED';
+                                permissionErrors.push(err);
+                                throw err;
+                            }
+                        }
+                        setAt(parts, next);
+                        return {committed: true, snapshot: {val: () => getAt(parts)}};
+                    },
+                };
+            },
+        },
+    };
+
+    const client = createFirebaseCoopClient({
+        network: bobNetwork,
+        identity: {check() {}},
+        now: () => nowMs,
+        crypto: webcrypto,
+    });
+
+    const seq = await client.reservePosition(teamId);
+    assert.equal(seq, 3, 'Trotz erstem null-Cache-Miss muss positionSeq sauber 3 statt 1 reservieren');
+    assert.equal(permissionErrors.length, 0, 'Kein permission_denied bei positionSeq durch Cache-Miss');
+
+    // Team wurde inzwischen durch Partner auf 'left' (mit fremder Session) gesetzt -> leave darf KEIN permission_denied werfen
+    root.coopDirect.teams[teamId].meta = {
+        ...root.coopDirect.teams[teamId].meta,
+        state: 'left',
+        leftBy: 'alice',
+        session: 'S_ALICE',
+    };
+    const leaveRes = await client.send({operationId: 'b'.repeat(32), action: 'leave', input: {id: teamId}});
+    assert.equal(leaveRes.state, 'left');
+    assert.equal(permissionErrors.length, 0, 'Idempotentes leave darf bei bereits geschlossenem Team kein permission_denied auslösen');
+});
+
+test('joinAsGuest bleibt bei offenem Tutorial und konkurrierendem Save-Versuch in friends konsistent mit Cloud-Save', async () => {
+    let nowMs = 1_700_000_000_000;
+    const [a, b] = ['alice', 'bob'].sort();
+    const aliceSave = makePlayerSave({name: 'Alice', seed: 101, sector: {x: 1, y: 2}, x: 10, y: 12});
+    const bobSave = makePlayerSave({name: 'Bob', seed: 202, sector: {x: 1, y: 2}, x: 20, y: 22});
+    const root = {
+        sessions: {alice: {id: 'aliceS'}, bob: {id: 'bobS'}},
+        players: {
+            alice: {_session: 'aliceS', lastSeen: nowMs, name: 'Alice', sector: {x: 1, y: 2}},
+            bob: {_session: 'bobS', lastSeen: nowMs, name: 'Bob', sector: {x: 1, y: 2}},
+        },
+        experimentalFriendPairs: {[a]: {[b]: {status: 'accepted', sender: 'alice'}}},
+        saves: {alice: {'0': clone(aliceSave)}, bob: {'0': clone(bobSave)}},
+    };
+    const rtdb = createScopedRtdbMock(root, () => nowMs);
+    // Echtes Firebase RTDB liefert dichte 0..N-Arrays als Arrays zurück (im Mock oben wird
+    // für Test 1–3 `w.Game.saveGame` überschrieben; hier testen wir den echten `Game.saveGame`-Pfad).
+    const baseDb = rtdb.db;
+    const arraySafeDb = {
+        ref(path) {
+            const inner = baseDb.ref(path);
+            if (!path.startsWith('saves/')) return inner;
+            const parts = path.split('/').filter(Boolean);
+            const stripKeepingDenseArrays = val => {
+                if (val === null || val === undefined) return undefined;
+                if (Array.isArray(val)) {
+                    const arr = val.map(stripKeepingDenseArrays).filter(x => x !== undefined);
+                    return arr.length ? arr : undefined;
+                }
+                if (typeof val === 'object') {
+                    const out = {};
+                    for (const [k, v] of Object.entries(val)) {
+                        const c = stripKeepingDenseArrays(v);
+                        if (c !== undefined) out[k] = c;
+                    }
+                    return Object.keys(out).length ? out : undefined;
+                }
+                return val;
+            };
+            return {
+                ...inner,
+                async set(val) {
+                    const next = stripKeepingDenseArrays(val);
+                    let cur = root;
+                    for (let i = 0; i < parts.length - 1; i++) {
+                        if (!cur[parts[i]] || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+                        cur = cur[parts[i]];
+                    }
+                    const last = parts[parts.length - 1];
+                    if (next === undefined) delete cur[last];
+                    else cur[last] = clone(next);
+                },
+            };
+        },
+    };
+    const aliceLoad = loadBundle(bundle);
+    const bobLoad = loadBundle(bundle);
+    const aw = aliceLoad.window;
+    const bw = bobLoad.window;
+
+    const patchEnv = (w, uid, name, save) => {
+        const realUint8 = Uint8Array;
+        const origArrayBuffer = w.ArrayBuffer;
+        const origUint8 = w.Uint8Array;
+        Object.defineProperty(w, 'crypto', {
+            configurable: true,
+            value: {
+                getRandomValues: arr => webcrypto.getRandomValues(arr),
+                subtle: {
+                    async digest(algo, data) {
+                        const buf = await webcrypto.subtle.digest(algo, data);
+                        const out = new origArrayBuffer(buf.byteLength);
+                        new origUint8(out).set(new realUint8(buf));
+                        return out;
+                    },
+                },
+            },
+        });
+        w.TextEncoder = TextEncoder;
+        w.TextDecoder = TextDecoder;
+        const rawIdb = new IDBFactory();
+        w.indexedDB = {
+            open(idbName, ver) {
+                const realReq = rawIdb.open(idbName, ver);
+                const wrapStore = store => ({
+                    get(k) {
+                        const gr = store.get(k);
+                        const out = {result: undefined};
+                        gr.onsuccess = () => {
+                            out.result = gr.result === undefined ? undefined : w.JSON.parse(JSON.stringify(gr.result));
+                            out.onsuccess?.({target: out});
+                        };
+                        gr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                    put(v, k) {
+                        const pr = k === undefined ? store.put(JSON.parse(JSON.stringify(v))) : store.put(JSON.parse(JSON.stringify(v)), k);
+                        const out = {};
+                        pr.onsuccess = e => out.onsuccess?.(e);
+                        pr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                    delete(k) {
+                        const dr = store.delete(k);
+                        const out = {};
+                        dr.onsuccess = e => out.onsuccess?.(e);
+                        dr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                });
+                const wrapDb = d => ({
+                    objectStoreNames: d.objectStoreNames,
+                    createObjectStore: (...args) => d.createObjectStore(...args),
+                    transaction(names, mode) {
+                        const tx = d.transaction(names, mode);
+                        const wrapTx = {objectStore: n => wrapStore(tx.objectStore(n)), set oncomplete(fn) { tx.oncomplete = fn; }, set onerror(fn) { tx.onerror = fn; }, set onabort(fn) { tx.onabort = fn; }};
+                        return wrapTx;
+                    },
+                    close: () => d.close(),
+                });
+                const proxy = {set onupgradeneeded(fn) { realReq.onupgradeneeded = e => fn({target: {result: wrapDb(e.target.result)}}); }};
+                Object.defineProperty(proxy, 'onsuccess', {set(fn) { realReq.onsuccess = e => fn({target: {result: wrapDb(e.target.result)}}); }});
+                Object.defineProperty(proxy, 'onerror', {set(fn) { realReq.onerror = fn; }});
+                Object.defineProperty(proxy, 'result', {get() { return wrapDb(realReq.result); }});
+                return proxy;
+            },
+        };
+        w.document.body.innerHTML = `<div id="main-content"><div id="view-container"><canvas id="game-canvas" width="200" height="200"></canvas></div></div>`;
+        w.Network.active = true;
+        w.Network.myId = uid;
+        w.Network.myDisplayName = name;
+        w.Network.sessionId = `${uid}S`;
+        w.Network.auth = {currentUser: {uid, email: `${uid}@example.test`}};
+        w.Network.db = arraySafeDb;
+        w.Network.updateHighscore = () => {};
+        w.Network.sendHeartbeat = () => Promise.resolve();
+        if (w.Social) w.Social.automatischRegistrieren = async () => {};
+        w.Game.MAP_W = 50;
+        w.Game.MAP_H = 50;
+        w.Game.WORLD_W = 10;
+        w.Game.WORLD_H = 10;
+        w.Game.state = w.JSON.parse(JSON.stringify(save));
+        w.Game.worldData = w.JSON.parse(JSON.stringify({'1,2': {layout: map(), biome: 'wasteland'}}));
+        w.Game.state.currentMap = w.Game.worldData['1,2'].layout;
+        w.Game.renderStaticMap = () => {};
+        w.Game.draw = () => {};
+        w.UI.update = () => {};
+        w.UI.log = () => {};
+        w.UI.stopJoystick = () => {};
+    };
+
+    try {
+        patchEnv(aw, 'alice', 'Alice', aliceSave);
+        patchEnv(bw, 'bob', 'Bob', bobSave);
+        bw.Game.state.view = 'friends';
+        bw.Game.state.inDialog = false;
+        bw.Tutorial = {offen: true, aktionLaeuft: false, ausblenden() { this.offen = false; }};
+        bw.UI.switchView = async v => {
+            bw.Game.state.view = v;
+            bw.Game.saveGame();
+        };
+
+        await aw.CoopSession.startAsHost('bob', 'Bob');
+        const invite = await bw.CoopSession.findMyTeam();
+        assert.ok(invite);
+
+        const intruder = setInterval(() => { bw.Game.saveGame(true); }, 10);
+        try {
+            await bw.CoopSession.joinAsGuest(invite);
+        } finally {
+            clearInterval(intruder);
+        }
+        await waitFor(() => aw.CoopSession.getState().phase === 'active' && bw.CoopSession.getState().phase === 'active');
+        assert.equal(bw.Tutorial.offen, false, 'Offenes Tutorial muss beim Koop-Beitritt ausgeblendet werden');
+
+        await bw.CoopSession.leave().catch(() => {});
+        await aw.CoopSession.leave().catch(() => {});
+        await bw.Network.flushSavesForSlot(0).catch(() => {});
+        await aw.Network.flushSavesForSlot(0).catch(() => {});
+    } finally {
+        aliceLoad.dom.window.close();
+        bobLoad.dom.window.close();
     }
 });
 

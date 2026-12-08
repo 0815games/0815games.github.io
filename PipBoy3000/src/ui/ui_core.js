@@ -244,7 +244,20 @@ const UI = {
 
     schliesseBugModal: function() {
         const bug = document.getElementById('bug-report-overlay');
-        if (bug) bug.remove();
+        if (bug) {
+            if (Array.isArray(bug._pausierteDialogLayer)) {
+                for (const item of bug._pausierteDialogLayer) {
+                    if (!item || !item.el) continue;
+                    item.el.style.pointerEvents = item.pointerEvents;
+                    if (item.ariaHidden === null) item.el.removeAttribute('aria-hidden');
+                    else item.el.setAttribute('aria-hidden', item.ariaHidden);
+                }
+            }
+            if (typeof bug._removeEscapeFallback === 'function') {
+                try { bug._removeEscapeFallback(); } catch (_) {}
+            }
+            bug.remove();
+        }
         if (typeof Game !== 'undefined' && Game.state) Game.state.inDialog = false;
     },
 

@@ -45,6 +45,7 @@
             zeigeNaechsten();
         }
         function taste(event) {
+            if (document.getElementById('bug-report-overlay')) return;
             if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); fertig(false); }
             else if (event.key === 'Tab') {
                 event.preventDefault(); event.stopImmediatePropagation();

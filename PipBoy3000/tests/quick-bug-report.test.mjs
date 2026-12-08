@@ -212,3 +212,61 @@ test('Upload verlangt explizite Checkbox-Bestätigung, schwärzt Geheimnisse und
     dom.window.close();
   }
 });
+
+test('Bug-Report-Modal über geöffnetem PipDialog bleibt überlagert, bestätigbar und per Escape schließbar', async () => {
+  const {dom, window, document} = createHarness();
+  try {
+    const pipDialogScript = readFileSync(join(ROOT, 'shell/pip-dialog.js'), 'utf8');
+    window.eval(pipDialogScript);
+
+    let dialogResolved = false;
+    const dialogPromise = window.PipDialog.info({
+      titel: 'KOOP-BEITRITT FEHLGESCHLAGEN',
+      text: 'Heimatstand weicht vom Cloud-Save ab.',
+    }).then(() => { dialogResolved = true; });
+    await pause(20);
+
+    const dialogLayer = document.querySelector('.pip-system-dialog-layer');
+    assert.ok(dialogLayer, 'PipDialog muss offen sein');
+
+    // Shift+Strg+B über offenem PipDialog drücken
+    window.dispatchEvent(new window.KeyboardEvent('keydown', {
+      key: 'B',
+      code: 'KeyB',
+      ctrlKey: true,
+      shiftKey: true,
+      bubbles: true,
+    }));
+    await pause(50);
+
+    const bugOverlay = document.getElementById('bug-report-overlay');
+    assert.ok(bugOverlay, 'Bug-Modal muss auch bei offenem PipDialog öffnen');
+    assert.equal(bugOverlay.parentElement, document.body, 'Bei offenem PipDialog muss Bug-Modal am document.body hängen');
+    assert.equal(bugOverlay.style.position, 'fixed');
+    assert.ok(Number(bugOverlay.style.zIndex) > 2147483640, 'Bug-Modal muss über .pip-system-dialog-layer liegen');
+    assert.equal(dialogLayer.style.pointerEvents, 'none', 'Hintergrund-PipDialog darf während Bug-Modal keine Klicks abfangen');
+    assert.equal(dialogLayer.getAttribute('aria-hidden'), 'true');
+    assert.equal(dialogResolved, false, 'PipDialog darf sich beim Öffnen nicht schließen');
+
+    // Tab darf nicht von PipDialog abgefangen werden
+    const tabEvent = new window.KeyboardEvent('keydown', {key: 'Tab', bubbles: true, cancelable: true});
+    document.dispatchEvent(tabEvent);
+    assert.equal(tabEvent.defaultPrevented, false, 'PipDialog darf Tab bei offenem Bug-Modal nicht abfangen');
+
+    // Escape aus dem Textarea schließt NUR das Bug-Modal, nicht den PipDialog darunter
+    const desc = document.getElementById('bug-desc');
+    desc.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+    await pause(20);
+    assert.equal(document.getElementById('bug-report-overlay'), null, 'Escape im Textarea muss Bug-Modal schließen');
+    assert.equal(dialogResolved, false, 'PipDialog darunter bleibt nach Schließen des Bug-Modals offen');
+    assert.equal(dialogLayer.style.pointerEvents, '', 'PipDialog muss nach Schließen wieder bedienbar sein');
+    assert.equal(dialogLayer.getAttribute('aria-hidden'), null);
+
+    // Jetzt normal im PipDialog bestätigen
+    dialogLayer.querySelector('button').click();
+    await dialogPromise;
+    assert.equal(dialogResolved, true);
+  } finally {
+    dom.window.close();
+  }
+});

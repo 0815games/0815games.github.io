@@ -173,10 +173,21 @@ export function createFirebaseCoopClient({
             return {committed: true, val: next};
         }
         let listener = null;
+        let observedVal = null;
+        let hasObserved = false;
         try {
             if (typeof ref.on === 'function' && typeof ref.off === 'function') {
                 await new Promise((resolve, reject) => {
-                    listener = ref.on('value', () => resolve(), reject);
+                    let settled = false;
+                    listener = ref.on('value', snap => {
+                        observedVal = snap && typeof snap.exists === 'function'
+                            ? (snap.exists() ? snap.val() : null)
+                            : (snap && typeof snap.val === 'function' ? snap.val() : null);
+                        hasObserved = true;
+                        if (!settled) { settled = true; resolve(); }
+                    }, err => {
+                        if (!settled) { settled = true; reject(err); }
+                    });
                 });
             }
             for (let attempt = 0; attempt < 3; attempt++) {
@@ -187,7 +198,7 @@ export function createFirebaseCoopClient({
                     const val = current === undefined ? null : current;
                     if (val === null) sawNull = true;
                     try {
-                        return updater(val);
+                        return updater(val, {hasObserved, observedVal});
                     } catch (err) {
                         cause = err;
                         return undefined;
@@ -197,6 +208,8 @@ export function createFirebaseCoopClient({
                     if (sawNull && attempt < 2) {
                         const serverVal = await read(path).catch(() => null);
                         if (serverVal !== null && serverVal !== undefined) {
+                            observedVal = serverVal;
+                            hasObserved = true;
                             await new Promise(r => setTimeout(r, 40 * (attempt + 1)));
                             continue;
                         }
@@ -629,7 +642,7 @@ export function createFirebaseCoopClient({
                 if (!cur) throw new Error('Trupp nicht gefunden.');
                 if (cur.guest !== uid) throw new Error('Nicht als Gast eingeladen.');
                 if (cur.state !== 'waiting') {
-                    if (cur.state === 'active') return cur;
+                    if (cur.state === 'active' && cur.session === session) return undefined;
                     throw new Error('Trupp nicht mehr offen.');
                 }
                 if (!Number.isSafeInteger(cur.until) || cur.until <= t) throw new Error('Truppeinladung abgelaufen.');
@@ -642,7 +655,10 @@ export function createFirebaseCoopClient({
                 };
             });
             assertSameSession(uid, session);
-            const meta = res.val;
+            const meta = res.committed ? res.val : await read(`coopDirect/teams/${teamId}/meta`);
+            if (!meta || meta.state !== 'active' || meta.guest !== uid) {
+                throw new Error('Truppbeitritt nicht bestätigt.');
+            }
             await write(`coopDirect/accounts/${uid}/myTeam`, {id: teamId, role: 'guest', until: meta.until, session});
             await write(`coopDirect/invites/${uid}/${teamId}`, null).catch(() => {});
             await syncCombatProfile(teamId).catch(() => {});
@@ -654,11 +670,15 @@ export function createFirebaseCoopClient({
             const teamId = cmd.input?.id;
             if (!HEX_ID.test(teamId || '')) throw new Error('Trupp-ID ungültig.');
             let res = null;
+            let alreadyClosedState = null;
             try {
                 res = await transact(`coopDirect/teams/${teamId}/meta`, cur => {
                     if (!cur) return undefined;
                     if (cur.host !== uid && cur.guest !== uid) throw new Error('Kein Truppmitglied.');
-                    if (cur.state === 'left' || cur.state === 'ended') return cur;
+                    if (cur.state === 'left' || cur.state === 'ended') {
+                        alreadyClosedState = cur.state;
+                        return undefined;
+                    }
                     return {...cur, state: 'left', leftBy: uid, leftAt: t, session};
                 });
             } finally {
@@ -670,7 +690,7 @@ export function createFirebaseCoopClient({
                     await write(`coopDirect/invites/${uid}/${teamId}`, null).catch(() => {});
                 }
             }
-            const out = {id: teamId, state: 'left'};
+            const out = {id: teamId, state: alreadyClosedState || res?.val?.state || 'left'};
             opResults.set(opKey, out);
             return copy(out);
         }
@@ -687,13 +707,29 @@ export function createFirebaseCoopClient({
     // Positions & Sector
     // -------------------------------------------------------------------------
     async function reservePosition(teamId) {
-        await requireActiveMember(teamId);
+        let knownSeq = null;
         let lastErr = null;
-        for (let attempt = 0; attempt < 3; attempt++) {
+        for (let attempt = 0; attempt < 4; attempt++) {
+            await requireActiveMember(teamId);
+            if (knownSeq === null) {
+                const existing = await read(`coopDirect/teams/${teamId}/positionSeq`).catch(() => null);
+                if (Number.isSafeInteger(existing) && existing >= 1) knownSeq = existing;
+            }
             try {
-                const res = await transact(`coopDirect/teams/${teamId}/positionSeq`, cur => {
-                    const n = Number.isSafeInteger(cur) && cur >= 0 ? cur : 0;
-                    return n + 1;
+                const res = await transact(`coopDirect/teams/${teamId}/positionSeq`, (cur, ctx) => {
+                    if (cur === null) {
+                        const observed = ctx?.hasObserved ? ctx.observedVal : null;
+                        if ((Number.isSafeInteger(observed) && observed >= 1) ||
+                            (Number.isSafeInteger(knownSeq) && knownSeq >= 1)) {
+                            throw new Error('POSITION_SEQ_CACHE_MISS');
+                        }
+                        return 1;
+                    }
+                    if (!Number.isSafeInteger(cur) || cur < 0) {
+                        throw new Error('Positionsfolge ungültig.');
+                    }
+                    knownSeq = cur;
+                    return cur + 1;
                 });
                 if (res.committed && Number.isSafeInteger(res.val) && res.val >= 1) {
                     return res.val;
@@ -701,8 +737,11 @@ export function createFirebaseCoopClient({
                 lastErr = new Error('Positionsfolge nicht bestätigt.');
             } catch (err) {
                 lastErr = err;
+                const latest = await read(`coopDirect/teams/${teamId}/positionSeq`).catch(() => null);
+                if (Number.isSafeInteger(latest) && latest >= 1) knownSeq = latest;
+                await requireActiveMember(teamId);
             }
-            if (attempt < 2) {
+            if (attempt < 3) {
                 await new Promise(r => setTimeout(r, 40 + attempt * 50));
             }
         }
