@@ -339,9 +339,9 @@ export function paintMenuBackdrop(c, w, h, t = 0) {
   // offenen Werkstatt.
   c.save();
   for (let i = 0; i < 4; i++) {
-    const px = hx + hw * (0.15 + i * 0.115);
+    const px = hx + hw * (0.16 + i * 0.13);
     const py = hy + hh * 0.97;
-    const sc = hh * 0.0085;
+    const sc = hh * 0.016;
     // Ständer
     c.fillStyle = '#2a2018';
     c.fillRect(px - sc * 0.08, py - sc * 3.2, sc * 0.16, sc * 3.2);

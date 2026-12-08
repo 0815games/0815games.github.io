@@ -1576,13 +1576,12 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
 }
 .menu-start .kicker {
   grid-area: kick;
-  margin: 2px 0 0;
+  margin: -4px 0 0;
   hyphens: none;
-  /* Der Fassungsname kann lang sein: lieber umbrechen als mitten im Wort trennen. */
-  overflow-wrap: normal;
-  word-break: keep-all;
   line-height: 1.5;
 }
+/* Fassungsname in einer Zeile, Rest klein dahinter. */
+.menu-start .kicker .kick-name { color: #f3e3b6; letter-spacing: .16em; }
 .menu-start .tagline {
   grid-area: tag;
   margin: 6px 0 0;
@@ -1697,6 +1696,15 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
 }
 .menu-shield .diff-row { grid-template-columns: 1fr; margin: 0; gap: 7px; }
 .menu-shield .diff-row button { text-align: left; }
+.shield-tip {
+  margin: 10px 0 0;
+  padding-top: 9px;
+  border-top: 1px solid rgba(226, 206, 160, .18);
+  color: #c8bda2;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.shield-tip b { color: var(--gold); display: block; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; margin-bottom: 3px; }
 
 /* Ladebalken und Fußzeile */
 .menu-start .menu-load { grid-area: load; margin-top: 12px; }

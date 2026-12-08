@@ -3950,7 +3950,7 @@ function showMenu(mode = 'start') {
     els.menuCard.innerHTML = `
       <canvas class="menu-emblem" id="menu-emblem" aria-hidden="true"></canvas>
       <div class="menu-logo"><canvas id="menu-logo" aria-label="Stein &amp; Stahl"></canvas></div>
-      <p class="kicker">${APP_VERSION_NAME} · ECHTZEIT-STRATEGIE</p>
+      <p class="kicker"><span class="kick-name">${APP_VERSION_NAME}</span> · Echtzeit-Strategie</p>
       <p class="tagline">Baue deine Siedlung, sammle Rohstoffe, bilde ein Heer und schlage den Feind, bevor er dich findet.</p>
 
       <nav class="menu-hall" aria-label="Hauptmenü">
@@ -3964,13 +3964,14 @@ function showMenu(mode = 'start') {
 
       <div class="menu-load" aria-hidden="true"><b>Lade Siedlung</b><i data-load-bar></i></div>
 
-      <section class="menu-shield" aria-label="Schwierigkeit">
+      <section class="menu-shield" aria-label="Schwierigkeit und Tipp">
         <div class="shield-plate">
           <p class="shield-title">Schwierigkeit</p>
           <div class="diff-row" role="radiogroup" aria-label="Schwierigkeit">
             ${Object.values(DIFFICULTIES).map(d => `<button type="button" class="${d.id === diffKey ? 'on' : ''}" data-diff="${d.id}" role="radio" aria-checked="${d.id === diffKey}"><b>${d.name}</b><small>${d.desc}</small></button>`).join('')}
           </div>
         </div>
+        <p class="shield-tip"><b>Tipp</b> Erst Dorfbewohner auf Holz und Beeren schicken, dann Häuser bauen.</p>
       </section>
 
       <div class="menu-corner">
