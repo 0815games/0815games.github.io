@@ -1,0 +1,143 @@
+// Layout-Prüfung im ECHTEN Browser.
+//
+// Die Sandbox des Agenten hat keinen Browser, deshalb läuft dieser Test in
+// GitHub Actions (ubuntu-latest, dort ist Chromium vorhanden). Er lädt das
+// Spiel in sechs Bildschirmgrößen, startet eine Partie, macht Bildschirmfotos
+// und misst, ob Elemente aus dem Bild ragen oder sich überdecken.
+//
+// Aufruf:  node stein-und-stahl/tools/layout-check.mjs [--shots verzeichnis]
+
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { mkdirSync } from 'node:fs';
+import { extname, join, resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, '..', '..');
+const shotDir = process.argv.includes('--shots')
+  ? process.argv[process.argv.indexOf('--shots') + 1]
+  : null;
+if (shotDir) mkdirSync(shotDir, { recursive: true });
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
+
+// Winziger Dateiserver: kein Zusatzpaket nötig.
+const server = createServer(async (req, res) => {
+  try {
+    const url = decodeURIComponent(req.url.split('?')[0]);
+    const file = join(root, url === '/' ? '/index.html' : url);
+    const body = await readFile(file);
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
+    res.end(body);
+  } catch {
+    res.writeHead(404).end('nicht da');
+  }
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}`;
+
+let puppeteer;
+try {
+  puppeteer = (await import('puppeteer')).default;
+} catch {
+  console.error('puppeteer fehlt — npm i -D puppeteer');
+  process.exit(2);
+}
+
+const SIZES = [
+  { name: 'handy-klein', w: 360, h: 640, mobile: true },
+  { name: 'handy', w: 390, h: 844, mobile: true },
+  { name: 'handy-quer', w: 844, h: 390, mobile: true },
+  { name: 'tablet', w: 768, h: 1024, mobile: true },
+  { name: 'laptop', w: 1280, h: 800, mobile: false },
+  { name: 'desktop', w: 1920, h: 1080, mobile: false },
+];
+
+const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+let failures = 0;
+
+for (const s of SIZES) {
+  const page = await browser.newPage();
+  await page.setViewport({ width: s.w, height: s.h, isMobile: s.mobile, hasTouch: s.mobile, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+
+  await page.goto(`${base}/stein-und-stahl/index.html`, { waitUntil: 'domcontentloaded' });
+  await new Promise(r => setTimeout(r, 1400));
+  if (shotDir) await page.screenshot({ path: join(shotDir, `${s.name}-menu.png`) });
+
+  await page.evaluate(() => {
+    localStorage.clear();
+    document.getElementById('intro')?.remove();
+    window.__steinUndStahl?.startNewGame('normal');
+  });
+  await new Promise(r => setTimeout(r, 1600));
+  await page.evaluate(() => document.querySelector('[data-wn-ok]')?.click());
+  await new Promise(r => setTimeout(r, 400));
+  if (shotDir) await page.screenshot({ path: join(shotDir, `${s.name}-game.png`) });
+
+  const r = await page.evaluate(() => {
+    const vw = innerWidth, vh = innerHeight;
+    const out = [];
+    const visible = el => {
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return false;
+      if (el.closest('[hidden]')) return false;
+      const b = el.getBoundingClientRect();
+      return b.width > 2 && b.height > 2;
+    };
+    // 1) Ragt etwas aus dem Bild?
+    for (const el of document.querySelectorAll('#app *')) {
+      if (!visible(el)) continue;
+      const b = el.getBoundingClientRect();
+      if (b.right > vw + 1 || b.bottom > vh + 1 || b.left < -1 || b.top < -1) {
+        out.push(`ragt heraus: ${el.tagName.toLowerCase()}${el.id ? '#' + el.id : '.' + String(el.className).split(' ')[0]}`);
+      }
+    }
+    // 2) Überdecken sich Bedienelemente, die man antippen muss?
+    const sel = ['#res-bar', '#btn-journal', '#btn-menu', '#minimap-wrap', '#news-btn', '#squads', '#info-panel', '#build-bar', '#idle-count'];
+    const boxes = [];
+    for (const q of sel) {
+      const el = document.querySelector(q);
+      if (!el || !visible(el)) continue;
+      const b = el.getBoundingClientRect();
+      boxes.push({ q, b });
+    }
+    const overlap = (a, c) => Math.max(0, Math.min(a.right, c.right) - Math.max(a.left, c.left))
+      * Math.max(0, Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top));
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const area = overlap(boxes[i].b, boxes[j].b);
+        const smaller = Math.min(boxes[i].b.width * boxes[i].b.height, boxes[j].b.width * boxes[j].b.height);
+        if (smaller > 0 && area / smaller > 0.22) {
+          out.push(`überdeckt: ${boxes[i].q} und ${boxes[j].q} (${Math.round(area / smaller * 100)}%)`);
+        }
+      }
+    }
+    return { out: [...new Set(out)], sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, vw, vh, fps: window.__steinUndStahl?.ui?.fps };
+  });
+
+  const label = `${s.name} ${s.w}×${s.h}`;
+  const problems = [...r.out];
+  if (r.sw > r.vw + 1 || r.sh > r.vh + 1) problems.push(`Seite scrollt (${r.sw}×${r.sh})`);
+  if (errors.length) problems.push(`${errors.length} Konsolenfehler: ${errors[0]}`);
+  if (problems.length) {
+    failures++;
+    console.log(`✗ ${label}`);
+    for (const p of problems.slice(0, 8)) console.log(`    ${p}`);
+  } else {
+    console.log(`✓ ${label}  (${Math.round(r.fps || 0)} fps)`);
+  }
+  await page.close();
+}
+
+await browser.close();
+server.close();
+if (failures) {
+  console.log(`\n${failures} von ${SIZES.length} Größen haben Probleme.`);
+  process.exit(1);
+}
+console.log(`\nAlle ${SIZES.length} Größen in Ordnung.`);

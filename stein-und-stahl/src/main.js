@@ -2656,7 +2656,11 @@ function renderSquads() {
     .filter(i => (groups[i] || []).some(id => g.units.some(u => u.id === id)))
     .sort((a, b) => a - b);
   box.hidden = keys.length === 0;
-  if (!keys.length) { box.textContent = ''; return; }
+  if (!keys.length) {
+    box.textContent = '';
+    document.getElementById('app')?.style.setProperty('--squad-h', '0px');
+    return;
+  }
   const selIds = new Set(ui.selection.map(u => u.id));
   const html = keys.map(i => {
     const alive = g.units.filter(u => (groups[i] || []).includes(u.id));
@@ -2665,6 +2669,9 @@ function renderSquads() {
       + `<span>${i + 1}</span><b>${alive.length}</b></button>`;
   }).join('');
   if (box.innerHTML !== html) box.innerHTML = html;
+  // Höhe melden, damit der Knopf „Neu“ darüber rutscht statt darauf.
+  const h = box.getBoundingClientRect?.().height || 0;
+  document.getElementById('app')?.style.setProperty('--squad-h', `${Math.round(h) || 0}px`);
 }
 
 // Neu-Knopf: öffnet die Neuerungen, das Abzeichen zeigt ungelesene Fassungen.
