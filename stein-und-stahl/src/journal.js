@@ -7,8 +7,8 @@ const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 const KEY_SEEN = 'stein-stahl.seen.v1';
 
-export const APP_VERSION = '1.8.2';
-export const APP_VERSION_NAME = 'Auf beiden Ansichten';
+export const APP_VERSION = '1.9.0';
+export const APP_VERSION_NAME = 'Schrägansicht';
 
 // -------------------------------------------------- Was ist neu?
 // Merkt sich, welche Fassung der Spieler zuletzt gesehen hat. Solange das
@@ -74,6 +74,18 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.9.0',
+    name: 'Schrägansicht',
+    date: '2026-12-08',
+    entries: [
+      ['neu', 'Die Karte ist jetzt wirklich isometrisch: jede Kachel ist eine 2:1-Raute, 128 × 64 Bildpunkte, die Kamera blickt schräg von oben — wie in Age of Empires. Vorher war es eine flache Draufsicht mit quadratischen Kacheln; das war der größte offene Punkt seit Runde 6.'],
+      ['neu', 'Gebäude stehen als Körper in der Welt: zwei sichtbare Wandseiten mit Fenstern und Tür, darüber ein Walmdach mit First, Traufe und Schindelreihen. Sie werden weiterhin als fertiges Bild zwischengespeichert, kosten also kein Bildbudget.'],
+      ['besser', 'Gelände liegt in Rautenblöcken von 8×8 Kacheln statt in quadratischen Blöcken; Kanten zwischen Wasser, Erde, Fels und Wiese folgen jetzt den Rautenkanten.'],
+      ['fix', 'Die Umrechnung Bildschirm → Kachel war nicht die Umkehrung der Projektion. Dadurch saß die Kamera falsch, das eigene Dorf hing am Bildrand und Klicks trafen daneben. Beide Richtungen sind jetzt geprüft: Hin- und Rückweg ergeben wieder dieselbe Kachel.'],
+      ['besser', 'Die Kamera darf ein Stück über die Kartenkante blicken, damit ein Dorf in der Ecke mittig im Bild steht statt am Rand zu kleben.'],
+    ],
+  },
   {
     version: '1.8.2',
     name: 'Auf beiden Ansichten',

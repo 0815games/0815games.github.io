@@ -2105,7 +2105,7 @@ function isoHouse(c, opt) {
   const windowOn = (a, b, t, wf) => {
     const dx = (b.x - a.x) * wf * 0.5, dy = (b.y - a.y) * wf * 0.5;
     const cx = a.x + (b.x - a.x) * t, cy = a.y + (b.y - a.y) * t;
-    const yTop = -h * 0.74, yBot = -h * 0.40;
+    const yTop = -h * 0.78, yBot = -h * 0.34;
     c.beginPath();
     c.moveTo(cx - dx, cy - dy + yTop);
     c.lineTo(cx + dx, cy + dy + yTop);
@@ -2120,8 +2120,8 @@ function isoHouse(c, opt) {
   };
   const slots = windows <= 1 ? [0.62] : windows === 2 ? [0.42, 0.74] : [0.32, 0.56, 0.8];
   for (const t of slots) {
-    windowOn(S, W, t, 0.19);
-    windowOn(S, E, t, 0.19);
+    windowOn(S, W, t, 0.26);
+    windowOn(S, E, t, 0.26);
   }
 
   // --- Tür in der rechten Wand, nahe der Vorderecke
@@ -2162,13 +2162,19 @@ function isoHouse(c, opt) {
     c.fillStyle = g;
     c.fill();
   };
-  // große Fläche (Südwest-Traufe → First)
+  // große Fläche (Südwest-Traufe → First), hell — Licht von links oben
   fillPoly([St, Wt, RA, RB], RB, St);
-  // Walmfläche am Südost-Eck, dunkler (Licht von links oben)
-  c.save();
-  c.globalAlpha = 0.88;
-  fillPoly([St, Et, RB], RB, St);
-  c.restore();
+  // Walmfläche am Südost-Eck: dieselbe Farbfamilie, eine Stufe dunkler
+  const tri = c.createLinearGradient(RB.x, RB.y, St.x, St.y);
+  tri.addColorStop(0, shade(roof.top, -0.1));
+  tri.addColorStop(1, shade(roof.low, -0.05));
+  c.beginPath();
+  c.moveTo(St.x, St.y);
+  c.lineTo(Et.x, Et.y);
+  c.lineTo(RB.x, RB.y);
+  c.closePath();
+  c.fillStyle = tri;
+  c.fill();
   // Die beiden hinteren Flächen liegen außer Sicht.
 
   // Traufkanten abdunkeln
