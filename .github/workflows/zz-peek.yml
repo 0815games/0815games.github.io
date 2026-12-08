@@ -62,8 +62,12 @@ jobs:
           await b.close(); srv.close();
           JS
           node diag.mjs 2>&1 | tee shots-diag.txt
-      - run: node stein-und-stahl/tools/layout-check.mjs --shots shots 2>&1 | tail -30 > shots/log.txt || true
+      - name: Layout-Lauf mit Log
+        run: |
+          mkdir -p shots
+          node stein-und-stahl/tools/layout-check.mjs --shots shots > layout.log 2>&1 || true
+          tail -40 layout.log
       - name: Hochladen
         run: |
           git config user.name "Foto-Bot"; git config user.email "bot@example.invalid"
-          git checkout -b foto-tmp; git add -f shots shots-diag.txt; git commit -m "Fotos"; git push -f origin foto-tmp
+          git checkout -b foto-tmp; git add -f shots shots-diag.txt layout.log; git commit -m "Fotos"; git push -f origin foto-tmp
