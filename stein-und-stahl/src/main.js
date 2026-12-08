@@ -1014,7 +1014,8 @@ function render(now) {
         c.save();
         c.translate(s2 / 2, s2 / 2 + s2 * 0.12);
         const grow = node.kind === 'tree' ? 1.24 : 1.1;
-        c.scale(step * grow, step * grow);
+        // In der 2:1-Ansicht stehen Bäume schmaler und gedrungener da.
+        c.scale(step * grow * 0.82, step * grow * 0.94);
         c.translate(-ts / 2, -ts / 2);
         // Umriss wie bei den Einheiten: der Baum wird versetzt nachgezeichnet
         // und auf Silhouette eingefärbt, dann kommt die Farbfassung darüber.
@@ -1617,11 +1618,14 @@ function drawUnitIcon(u, depth) {
         state: moving ? 'moving' : attacking ? 'attacking' : working ? 'working' : 'idle',
       };
       const animTime = phase === 0 ? 0 : phase / 3 * 0.26;
+      // 2:1-Perspektive: die Figur ist schmaler und eine Spur gedrungener,
+      // weil die Kamera schräg von oben schaut.
+      const persp = { sx: 0.8, sy: 0.9 };
       c.save();
       c.setTransform(kk, 0, 0, kk, w / 2, w * 0.86);
       if (u.carrying > 0.05) drawCarried({ ...u, facing }, 1);
       // Zeit fest vorgeben: die Variante soll immer gleich aussehen.
-      drawUnit(c, figure, unitDef, animTime);
+      drawUnit(c, figure, unitDef, animTime, 1, persp);
       c.restore();
       // Dunkler Umriss: die Figur wird vierfach versetzt nachgezeichnet und
       // jeweils auf ihre Silhouette eingefärbt (source-atop). Das trennt
@@ -1630,7 +1634,7 @@ function drawUnitIcon(u, depth) {
         const a = (i / 4) * Math.PI * 2 + 0.4;
         c.save();
         c.setTransform(kk, 0, 0, kk, w / 2 + Math.cos(a) * 1.7, w * 0.86 + Math.sin(a) * 1.7);
-        drawUnit(c, figure, unitDef, animTime);
+        drawUnit(c, figure, unitDef, animTime, 1, persp);
         c.globalCompositeOperation = 'source-atop';
         c.fillStyle = 'rgba(24, 18, 12, .9)';
         c.fillRect(-w, -w, w * 3, w * 3);
@@ -1640,7 +1644,7 @@ function drawUnitIcon(u, depth) {
       c.save();
       c.setTransform(kk, 0, 0, kk, w / 2, w * 0.86);
       if (u.carrying > 0.05) drawCarried({ ...u, facing }, 1);
-      drawUnit(c, figure, unitDef, animTime);
+      drawUnit(c, figure, unitDef, animTime, 1, persp);
       c.restore();
     });
   const up = worldToScreen(u.x, u.y);
@@ -4113,6 +4117,7 @@ function primeSprites(g) {
       c.drawImage(cachedSprite(`nodebase:${node.kind}:${node.variant % 6}`, TILE * 1.2, TILE * 1.2,
         (c2, w2) => {
           c2.translate(w2 * 0.1, w2 * 0.1);
+          c2.scale(0.82, 0.94);
           drawResourceNode(c2, node, TILE);
         }), 0, 0);
       c.restore();
