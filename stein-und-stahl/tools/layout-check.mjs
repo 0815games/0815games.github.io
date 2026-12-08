@@ -38,6 +38,18 @@ const server = createServer(async (req, res) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
 
+
+// Fehler sichtbar machen: ohne Annotation ist ein Absturz in der CI nur ein
+// nacktes „Exit code 1“ — die Rohlogs sind je nach Umgebung nicht abrufbar.
+function note(msg) {
+  console.log(`✗ ${msg}`);
+  if (process.env.GITHUB_ACTIONS) console.log(`::error title=Abbruch::${msg}`);
+}
+process.on('unhandledRejection', err => {
+  note(`unerwarteter Fehler: ${err && err.stack ? err.stack.split('\n').slice(0, 3).join(' | ') : err}`);
+  process.exit(1);
+});
+
 let puppeteer;
 try {
   puppeteer = (await import('puppeteer')).default;
@@ -102,7 +114,12 @@ for (const s of SIZES) {
     ['tagebuch', () => window.__steinUndStahl?.openJournal?.(document.getElementById('btn-journal'))],
     ['neuigkeiten', () => document.getElementById('news-btn')?.click()],
   ]) {
-    await page.evaluate(open);
+    try {
+      await page.evaluate(open);
+    } catch (e) {
+      panes.push(`${pname}: ließ sich nicht öffnen (${e.message})`);
+      continue;
+    }
     await new Promise(r => setTimeout(r, 500));
     const pr = await page.evaluate(() => {
       const sel = ['#journal', '.journal-head', '.journal-body', '#journal-close', '.whatsnew', '.wn-card', '.wn-list', '.wn-actions'];
