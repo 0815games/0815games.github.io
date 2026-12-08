@@ -85,8 +85,7 @@ window.Game = {
 
     saveGame: function(force = false) {
         if (window.CoopSession && typeof window.CoopSession._isJoinSaveBlocked === 'function' &&
-            window.CoopSession._isJoinSaveBlocked(Boolean(force)) &&
-            !(window.CoopSaveGuard && window.CoopSaveGuard.isLocked())) {
+            window.CoopSession._isJoinSaveBlocked(Boolean(force))) {
             return;
         }
         this.isDirty = true;
@@ -98,8 +97,7 @@ window.Game = {
 
     performSave: function() {
         if (window.CoopSession && typeof window.CoopSession._isJoinSaveBlocked === 'function' &&
-            window.CoopSession._isJoinSaveBlocked(true) &&
-            !(window.CoopSaveGuard && window.CoopSaveGuard.isLocked())) {
+            window.CoopSession._isJoinSaveBlocked(true)) {
             return;
         }
         if(this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
