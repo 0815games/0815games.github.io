@@ -539,9 +539,10 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   margin: 4px 0 8px;
   font-size: clamp(32px, 6vw, 52px);
   font-weight: 800;
-  letter-spacing: -.02em;
-  color: #fff3d4;
-  text-shadow: 0 3px 0 #40331a, 0 10px 30px #000c;
+  letter-spacing: .02em;
+  color: #f3d489;
+  /* Dunkle Kontur statt weichem Schein: gemalte Schrift der Originale. */
+  text-shadow: 2px 2px 0 #241708, -1px -1px 0 #241708, 1px -1px 0 #241708, -1px 1px 0 #241708;
 }
 .kicker { margin: 0; color: var(--gold); font-size: 10px; letter-spacing: .3em; text-transform: uppercase; }
 .tagline { margin: 0 auto 18px; max-width: 460px; color: #d8cfb6; font-size: 14px; line-height: 1.6; }
@@ -723,7 +724,7 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   pointer-events: none;
 }
 .overlay {
-  background: radial-gradient(ellipse at 50% 40%, rgba(12, 16, 12, .1), rgba(8, 10, 8, .82));
+  background: radial-gradient(ellipse at 50% 45%, rgba(12, 16, 12, .02), rgba(8, 10, 8, .55));
   backdrop-filter: none;
 }
 .menu-card {
@@ -737,7 +738,8 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   box-shadow: 0 40px 90px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 244, 214, .12);
 }
 .menu-card h1 {
-  background: linear-gradient(180deg, #fff7e0, #e6c98a 62%, #b9975a);
+  background: none;
+  color: #f3d489;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

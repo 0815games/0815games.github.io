@@ -509,13 +509,21 @@ function drawIsoTile(c, px, py, tile, tx, ty, g, ts) {
     : tile === 1 ? ui.patterns.dirt : ui.patterns.grass;
   c.save();
   isoPath(c, px, py);
+  // Jede Kachel bekommt einen eigenen Ausschnitt der Textur. Ohne diesen
+  // Versatz wiederholt sich das Muster alle 256 Bildpunkte und bildet
+  // diagonale Bänder — der stärkste „moderne" Fehler auf der Karte.
+  const ho = ((tx * 7919) ^ (ty * 104729)) >>> 0;
+  c.translate((ho % 97) * 2.1, ((ho >> 7) % 89) * 2.3);
   c.fillStyle = pattern;
   c.fill();
+  c.restore();
   // Fleckiges Muster wie in den Originalen: benachbarte Kacheln unterscheiden
-  // sich leicht in der Helligkeit, sodass der Boden gegliedert wirkt statt
-  // wie eine einzige grüne Fläche.
+  // sich in der Helligkeit, sodass der Boden gegliedert wirkt statt wie eine
+  // einzige grüne Fläche.
+  c.save();
+  isoPath(c, px, py);
   const tone = patchTone(tx, ty);
-  c.fillStyle = tone > 0 ? `rgba(255, 246, 196, ${tone * 2.1})` : `rgba(24, 40, 16, ${-tone * 2.1})`;
+  c.fillStyle = tone > 0 ? `rgba(226, 240, 152, ${tone * 3.4})` : `rgba(26, 44, 14, ${-tone * 3.4})`;
   c.fill();
   c.restore();
 

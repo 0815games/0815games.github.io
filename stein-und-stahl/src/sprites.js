@@ -122,11 +122,11 @@ function drawGroundTile(ts, variant) {
   // Grasnarbe: kurze, harte Striche in drei Tönen statt weicher Sprenkel.
   // Die Originale kannten keine weichen Flächen — der Boden war ein dichtes
   // Muster aus kleinen Strichen und Punkten.
-  const tufts = 220 + variant * 24;
+  const tufts = 200 + variant * 26;
   for (let i = 0; i < tufts; i++) {
     const x = r() * ts, y = r() * ts;
     const tone = r();
-    ctx.fillStyle = tone > 0.66 ? '#8fae4f' : tone > 0.33 ? '#69883a' : '#54702c';
+    ctx.fillStyle = tone > 0.72 ? '#a6c25a' : tone > 0.4 ? '#7c9c40' : tone > 0.16 ? '#5d7c31' : '#46621f';
     const len = ts * (0.012 + r() * 0.014);
     const lean = (r() - 0.5) * ts * 0.01;
     ctx.beginPath();
@@ -197,9 +197,9 @@ export function createMacroCanvas(size, cell = 4) {
   // Harte, unregelmäßige Flecken in wenigen Stufen — keine Verläufe. Das sind
   // die „Flecken", die alte Karten statt eines glatten Farbverlaufs hatten.
   for (let i = 0; i < Math.max(60, size * 3); i++) {
-    const x = r() * px, y = r() * px, rad = px * (0.04 + r() * 0.07);
+    const x = r() * px, y = r() * px, rad = px * (0.06 + r() * 0.11);
     const warm = r() > 0.45;
-    ctx.fillStyle = warm ? 'rgba(176, 196, 108, .30)' : 'rgba(72, 98, 44, .26)';
+    ctx.fillStyle = warm ? 'rgba(186, 202, 108, .42)' : 'rgba(60, 88, 36, .38)';
     ctx.beginPath();
     // unregelmäßiges Vieleck statt Kreis
     const sides = 6 + Math.floor(r() * 4);
