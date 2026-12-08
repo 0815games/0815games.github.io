@@ -1478,13 +1478,15 @@ function drawBuildingIcon(b) {
   const spanX = ((def.w + def.h) / 2) * ISO_HW * 0.78;
   const spanY = ((def.w + def.h) / 2) * ISO_HH * 0.78;
   // Höhe aus dem Spiel: höhere Gebäude brauchen mehr Platz nach oben.
-  const tall = { townCenter: 46, wonder: 78, tower: 66, house: 24, farm: 18,
-    barracks: 30, stable: 30, blacksmith: 22, lumberCamp: 16, miningCamp: 16, siegeWorkshop: 30 };
-  const bodyH = (tall[b.type] || 24) * 1.6;
-  const sw = Math.ceil(spanX * 2 + 40), sh = Math.ceil(spanY * 1.4 + bodyH + 90);
+  // Wand + Dach: das höchste Verhältnis ist der Turm mit 2,6 × Feldtiefe.
+  const ratio = { townCenter: 2.5, wonder: 3.4, tower: 3.3, house: 1.8, farm: 1.5,
+    barracks: 1.9, stable: 1.9, blacksmith: 1.2, lumberCamp: 1.3, miningCamp: 1.3, siegeWorkshop: 1.9 };
+  const bodyH = spanY * (ratio[b.type] || 1.8);
+  // Der Turm steht seitlich versetzt neben dem Hauptbau: etwas Rand links dazu.
+  const sw = Math.ceil(spanX * 2.9 + 30), sh = Math.ceil(spanY * 1.2 + bodyH + 60);
   const key = `biso:${b.type}:${b.player}`;
   const spr = cachedSprite(key, sw, sh, (c) => {
-    c.translate(sw / 2, sh - 24);
+    c.translate(sw / 2 + spanX * 0.35, sh - 26);
     drawBuildingIso(c, b.type, color, 0, { spanX, spanY });
     // Licht von links oben: linke Flächen kühl, rechte warm abgedunkelt.
     c.globalCompositeOperation = 'source-atop';

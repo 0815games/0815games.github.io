@@ -2213,15 +2213,15 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
   switch (type) {
     case 'townCenter': {
       isoHouse(ctx, {
-        bx: spanX, by: spanY, h: 46, wall: '#c9b795', plinth: '#a49c8e',
-        roof: { top: '#d8a761', low: '#8c5c2a' }, windows: 3, roofH: 40,
+        bx: spanX, by: spanY, h: spanY * 1.5, wall: '#c9b795', plinth: '#a49c8e',
+        roof: { top: '#d8a761', low: '#8c5c2a' }, windows: 3, roofH: spanY * 0.95,
       });
       // Seitenturm mit Spitzdach, links an der Wand
       ctx.save();
-      ctx.translate(-spanX * 0.78, -spanY * 0.45);
+      ctx.translate(-spanX * 0.66, -spanY * 0.18);
       isoHouse(ctx, {
-        bx: 16, by: 13, h: 64, wall: '#b3a68d', plinth: '#968e80',
-        roof: { top: '#c25a43', low: '#6d2c22' }, windows: 1, door: false, roofH: 22,
+        bx: spanX * 0.3, by: spanY * 0.3, h: spanY * 2.1, wall: '#b3a68d', plinth: '#968e80',
+        roof: { top: '#c25a43', low: '#6d2c22' }, windows: 1, door: false, roofH: spanY * 0.6,
       });
       // Fahne auf dem Turm
       ctx.fillStyle = c.main;
@@ -2248,15 +2248,15 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     }
     case 'house': {
       isoHouse(ctx, {
-        bx: spanX, by: spanY, h: 24, wall: '#c8aa79', plinth: '#8f8a80',
-        roof: { top: '#c98a55', low: '#7d4a24' }, windows: 2, roofH: 22,
+        bx: spanX, by: spanY, h: spanY * 0.95, wall: '#c8aa79', plinth: '#8f8a80',
+        roof: { top: '#c98a55', low: '#7d4a24' }, windows: 2, roofH: spanY * 0.75,
       });
       break;
     }
     case 'farm': {
       isoHouse(ctx, {
-        bx: spanX * 0.8, by: spanY * 0.8, h: 18, wall: '#b9985f', plinth: '#7f7449',
-        roof: { top: '#c8b05a', low: '#7d6a2a' }, windows: 1, roofH: 16,
+        bx: spanX * 0.8, by: spanY * 0.8, h: spanY * 0.8, wall: '#b9985f', plinth: '#7f7449',
+        roof: { top: '#c8b05a', low: '#7d6a2a' }, windows: 1, roofH: spanY * 0.6,
       });
       // Feldstreifen davor
       ctx.save();
@@ -2276,9 +2276,9 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'lumberCamp':
     case 'miningCamp': {
       isoHouse(ctx, {
-        bx: spanX * 0.92, by: spanY * 0.92, h: 16, wall: '#a98354', plinth: '#7d6a52',
+        bx: spanX * 0.92, by: spanY * 0.92, h: spanY * 0.7, wall: '#a98354', plinth: '#7d6a52',
         roof: { top: type === 'lumberCamp' ? '#8f7a4a' : '#8d8a86', low: '#5d4a2c' },
-        windows: 1, roofH: 14,
+        windows: 1, roofH: spanY * 0.55,
       });
       // Holzstapel bzw. Steinhaufen daneben
       ctx.save();
@@ -2295,8 +2295,8 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'stable':
     case 'siegeWorkshop': {
       isoHouse(ctx, {
-        bx: spanX, by: spanY, h: 30, wall: '#b9a480', plinth: '#8c8273',
-        roof: { top: '#a8a08f', low: '#5f5a4d' }, windows: 2, roofH: 20,
+        bx: spanX, by: spanY, h: spanY * 1.1, wall: '#b9a480', plinth: '#8c8273',
+        roof: { top: '#a8a08f', low: '#5f5a4d' }, windows: 2, roofH: spanY * 0.7,
       });
       // Wimpel am First
       ctx.fillStyle = c.main;
@@ -2310,8 +2310,8 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     }
     case 'blacksmith': {
       isoHouse(ctx, {
-        bx: spanX * 0.9, by: spanY * 0.9, h: 22, wall: '#a89078', plinth: '#7a6a58',
-        roof: { top: '#8d7a68', low: '#4e4034' }, windows: 1, roofH: 16,
+        bx: spanX * 0.9, by: spanY * 0.9, h: spanY * 0.65, wall: '#a89078', plinth: '#7a6a58',
+        roof: { top: '#8d7a68', low: '#4e4034' }, windows: 1, roofH: spanY * 0.45,
       });
       // glühende Esse
       ctx.save();
@@ -2325,15 +2325,15 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     }
     case 'tower': {
       isoHouse(ctx, {
-        bx: spanX * 0.72, by: spanY * 0.72, h: 66, wall: '#a9a294', plinth: '#8a8378',
-        roof: { top: '#b3533f', low: '#5f2a20' }, windows: 1, door: false, roofH: 22,
+        bx: spanX * 0.72, by: spanY * 0.72, h: spanY * 2.6, wall: '#a9a294', plinth: '#8a8378',
+        roof: { top: '#b3533f', low: '#5f2a20' }, windows: 1, door: false, roofH: spanY * 0.62,
       });
       break;
     }
     case 'wonder': {
       isoHouse(ctx, {
-        bx: spanX, by: spanY, h: 74, wall: '#d3c49f', plinth: '#a59c86',
-        roof: { top: '#e0c078', low: '#8a6a2c' }, windows: 4, roofH: 46,
+        bx: spanX, by: spanY, h: spanY * 2.2, wall: '#d3c49f', plinth: '#a59c86',
+        roof: { top: '#e0c078', low: '#8a6a2c' }, windows: 4, roofH: spanY * 1.1,
       });
       ctx.save();
       ctx.fillStyle = 'rgba(255, 236, 178, .85)';
@@ -2344,7 +2344,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       break;
     }
     default: {
-      isoHouse(ctx, { bx: spanX, by: spanY, h: 22, wall: '#bda57f', roof: { top: '#b08a5c', low: '#6b4a2a' }, windows: 1, roofH: 18 });
+      isoHouse(ctx, { bx: spanX, by: spanY, h: spanY * 1.0, wall: '#bda57f', roof: { top: '#b08a5c', low: '#6b4a2a' }, windows: 1, roofH: spanY * 0.65 });
     }
   }
   // Bodenschatten: dunkle Raute unter dem Bau
