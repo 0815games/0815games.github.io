@@ -2134,12 +2134,12 @@ function isoHouse(c, opt) {
     // langen Fugenstriche lasen sich wie ein Strichecode.
     c.save();
     c.clip();
-    const brickH = Math.max(4, wallH * 0.11);
-    c.fillStyle = shade(tone, -0.34);
+    const brickH = Math.max(5, wallH * 0.17);
+    c.fillStyle = shade(tone, -0.42);
     c.fillRect(from.x - wallH, from.y - brickH, wallH * 4, brickH + 2);
     // Zwei Steinreihen mit kurzen senkrechten Fugen, aber ohne durchgezogene
     // Linien über die ganze Wandbreite.
-    c.fillStyle = shade(tone, -0.16);
+    c.fillStyle = shade(tone, -0.26);
     for (let row = 0; row < 2; row++) {
       const ry = from.y - brickH + (brickH / 2) * row;
       const off = row ? 0.5 : 0;
@@ -2203,10 +2203,17 @@ function isoHouse(c, opt) {
     c.lineTo(cx + dx, cy + dy + yBot);
     c.lineTo(cx - dx, cy - dy + yBot);
     c.closePath();
-    c.fillStyle = '#c8853a';
+    c.fillStyle = '#2b1a0c';
     c.fill();
+    // Warmes Licht nur in der unteren Hälfte: die Fenster leuchteten vorher
+    // wie Läden, nicht wie Öffnungen.
+    c.save();
+    c.clip();
+    c.fillStyle = '#b3702a';
+    c.fillRect(cx - dx * 2, cy + dy * 2 + yBot - (yBot - yTop) * 0.42, Math.abs(dx) * 4 + 2, (yBot - yTop) * 0.5);
+    c.restore();
     c.strokeStyle = '#2f1d0c';
-    c.lineWidth = Math.max(1, wallH * 0.028);
+    c.lineWidth = Math.max(1, wallH * 0.03);
     c.stroke();
   };
   const slots = windows <= 1 ? [0.62] : windows === 2 ? [0.42, 0.74] : [0.32, 0.56, 0.8];
@@ -2579,7 +2586,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       // Turm: links an der Wand, höher als das Dach
       ctx.save();
       ctx.translate(-spanX * 0.62, -spanY * 0.22);
-      isoTower(ctx, spanX * 0.24, spanY * 1.9, '#a89a78', '#9e4430');
+      isoTower(ctx, spanX * 0.24, spanY * 1.9, '#b39a6e', '#9e4430');
       ctx.restore();
       // Schild über der Tür
       ctx.save();
