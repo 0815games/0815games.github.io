@@ -328,3 +328,26 @@ test('Icon ist ein gemaltes Siegel mit Amboss und Hammer', () => {
   assert.match(iconSvg, /url\(#glow\)/, 'Glutschein fehlt');
   assert.ok(!/<image|href="[^#]/.test(iconSvg), 'Icon lädt externe Bilder');
 });
+
+test('Karte und HUD zeigen mehr Zustand: Vorkommen, Tragegut, Tastenhilfe', () => {
+  assert.match(mainSrc, /function nearestNode/, 'Vorkommen unterm Zeiger wird nicht gesucht');
+  assert.match(mainSrc, /function drawNodeBadge/, 'Restmenge wird nicht angezeigt');
+  assert.match(mainSrc, /function drawCarried/, 'Dorfbewohner zeigen kein Tragegut');
+  assert.match(mainSrc, /carryType/, 'Tragegut nutzt den Rohstofftyp nicht');
+  assert.match(html, /id="keys-sheet"/, 'Tastenhilfe fehlt im HTML');
+  assert.match(mainSrc, /function toggleKeysSheet/, 'Tastenhilfe lässt sich nicht öffnen');
+  assert.match(mainSrc, /focus-mode/, 'Fokus-Modus fehlt');
+  assert.match(css, /\.keys-sheet/, 'Stylesheet für die Tastenhilfe fehlt');
+  assert.match(css, /\.keys-grid/, 'Tastenhilfe hat kein Raster');
+  assert.match(css, /body\.focus-mode/, 'Fokus-Modus hat kein Stylesheet');
+  // Minimap unterscheidet Dorfbewohner und Kämpfer.
+  assert.match(mainSrc, /u\.type === 'villager'/, 'Minimap unterscheidet keine Einheitentypen');
+  // Gelände wird in Kachelauflösung übertragen, nicht verzerrt.
+  assert.match(mainSrc, /CHUNK_TS \/ TILE/, 'Gelände wird mit falschem Maßstab übertragen');
+  assert.match(mainSrc, /const CHUNK_TS = /, 'Texturauflösung ist nicht festgelegt');
+});
+
+test('Befehle werden auf der Karte bestätigt', () => {
+  assert.match(mainSrc, /type: 'order'/, 'Befehlsring fehlt');
+  assert.match(mainSrc, /effects\.push\(\{ type: 'order'/, 'Befehlsring wird nicht ausgelöst');
+});
