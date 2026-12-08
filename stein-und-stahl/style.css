@@ -228,7 +228,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .alerts {
   position: absolute;
   z-index: 7;
-  top: 62px;
+  top: calc(var(--hud-top, 8px) + var(--topbar-h, 38px) + 12px);
   left: 50%;
   display: flex;
   width: min(520px, 86vw);
@@ -469,8 +469,8 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
 .minimap-wrap {
   position: absolute;
   z-index: 5;
-  right: max(12px, env(safe-area-inset-right));
-  top: calc(max(8px, env(safe-area-inset-top)) + 46px);
+  right: var(--hud-side);
+  top: calc(var(--hud-top) + var(--topbar-h) + 8px);
   padding: 5px;
   border: 1px solid var(--panel-edge);
   border-radius: 12px;
@@ -599,7 +599,9 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
 #app {
   --hud-bottom: calc(max(10px, env(safe-area-inset-bottom)) + 6px);
   --hud-side: max(12px, env(safe-area-inset-right));
-  /* Höhe der Trupp-Leiste; das Skript setzt sie, wenn Trupps sichtbar sind. */
+  --hud-top: max(8px, env(safe-area-inset-top));
+  /* Höhe der Kopfzeile und der Trupp-Leiste; das Skript misst beide. */
+  --topbar-h: 38px;
   --squad-h: 0px;
 }
 
@@ -610,13 +612,16 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
      den Rohstoffen und Knöpfen. */
   #phase-stat { padding: 5px 7px; }
   #phase-stat b { display: none; }
-  .icon-btn { width: 32px; height: 32px; }
+  .icon-btn { width: 36px; height: 36px; }
   .res { padding: 3px 4px; }
   .res-item { padding: 2px 5px; font-size: 12px; gap: 4px; }
   .res-item .ico { width: 12px; height: 12px; }
   .stat { padding: 5px 7px; font-size: 11px; }
   .stat.clock { display: none; }
-  .icon-btn { width: 34px; height: 34px; }
+  /* Altersanzeige und Tagezeit teilen sich den Platz: erst ohne Text. */
+  #age-stat b { display: none; }
+  .res { min-width: 0; flex: 0 1 auto; overflow: hidden; }
+  #pop-stat, #age-stat, #phase-stat, #enemy-stat { flex: 0 0 auto; }
   .build-bar {
     width: calc(100vw - 16px);
     left: 8px;
@@ -643,6 +648,12 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   .menu-card { padding: 20px 16px 18px; }
   .diff-row { grid-template-columns: 1fr; }
   .train-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .topbar { flex-wrap: wrap; row-gap: 5px; }
+  #res-bar { flex: 1 0 100%; justify-content: space-between; }
+  #btn-journal { margin-left: auto; }
+  #btn-menu { margin-left: 0; }
 }
 @media (max-height: 560px) and (orientation: landscape) {
   .build-bar { width: calc(100vw - 230px); left: 10px; transform: none; }

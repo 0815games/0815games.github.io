@@ -78,6 +78,21 @@ for (const s of SIZES) {
   await new Promise(r => setTimeout(r, 1600));
   await page.evaluate(() => document.querySelector('[data-wn-ok]')?.click());
   await new Promise(r => setTimeout(r, 400));
+  // Feindanzeige und Trupp-Leiste sind im Normalspiel versteckt — genau die
+  // Elemente, die am Handy über den Rand rutschen. Deshalb einmal einblenden.
+  await page.evaluate(() => {
+    const e = document.getElementById('enemy-stat');
+    if (e) e.hidden = false;
+    document.getElementById('enemy-text').textContent = '12';
+    const s = document.getElementById('squads');
+    if (s) {
+      s.hidden = false;
+      s.innerHTML = [1, 2, 3].map(i => `<button type="button" class="squad-btn"><span>${i}</span><b>${9 + i}</b></button>`).join('');
+    }
+    window.__steinUndStahl?.updateTopbarMetrics?.();
+    window.__steinUndStahl?.ui && document.getElementById('app')?.style.setProperty('--squad-h', `${Math.round(document.getElementById('squads').getBoundingClientRect().height)}px`);
+  });
+  await new Promise(r => setTimeout(r, 250));
   if (shotDir) await page.screenshot({ path: join(shotDir, `${s.name}-game.png`) });
 
   const r = await page.evaluate(() => {
