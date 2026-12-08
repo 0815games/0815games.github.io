@@ -55,8 +55,13 @@ jobs:
           await new Promise(r=>setTimeout(r,900));
           await p.screenshot({ path: 'shots/alle-gebaeude.png' });
           // Bauleiste: sitzen die Symbole mittig?
-          const bar = await p.$('.build-bar');
-          if (bar) await bar.screenshot({ path: 'shots/bauleiste.png' });
+          const barBox = await p.evaluate(() => {
+            const el = document.querySelector('.build-bar');
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.x, y: r.y, w: r.width, h: r.height };
+          });
+          if (barBox && barBox.w > 5) await p.screenshot({ path: 'shots/bauleiste.png', clip: { x: barBox.x, y: barBox.y, width: barBox.w, height: barBox.h } });
           await p.evaluate(()=>{ window.__steinUndStahl.ui.running = true; });
           await new Promise(r=>setTimeout(r,300));
           console.log('Gebaeude:', await p.evaluate(()=>window.__steinUndStahl.ui.game.buildings.map(b=>b.type).join(',')));
