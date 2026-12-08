@@ -1759,3 +1759,22 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   .menu-hall { grid-template-columns: 1fr; }
   .menu-hall .hall small { display: block; font-size: 10px; }
 }
+
+/* Auf niedrigen Fenstern (und am Handy) hat nicht alles Platz: erst der
+   Werbetext, dann die Tipptafel, zuletzt die Untertitel der Knöpfe weichen.
+   Das Menü soll ohne Scrollen vollständig sichtbar sein. */
+@media (max-height: 900px) {
+  .menu-start .tagline,
+  .menu-start .shield-tip { display: none; }
+}
+@media (max-height: 720px) {
+  .menu-hall .hall small { display: none; }
+  .menu-hall .hall { padding-top: 8px; padding-bottom: 8px; }
+  .menu-start .menu-logo canvas { aspect-ratio: 3.9 / 1; }
+  .menu-start .kicker { font-size: 9px; }
+}
+/* Die Wortmarke gehört zum Menü: die ältere Regel für kleine Fenster blendet
+   das Logo aus — hier gilt das nicht. */
+@media (max-width: 860px) {
+  .menu-card.menu-start .menu-logo { display: block; }
+}
