@@ -657,8 +657,12 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   #res-bar { flex: 1 0 100%; justify-content: space-between; }
   #btn-journal { margin-left: auto; }
 }
-@media (max-width: 480px) {
+@media (max-width: 420px) {
   .topbar { row-gap: 4px; }
+  /* Startmenü: eine Spalte statt zwei — die Knöpfe waren am kleinen Handy
+     breiter als das Kartenblatt und ragten rechts heraus. */
+  .menu-actions { flex-direction: column; }
+  .menu-actions button { min-width: 0; width: 100%; }
 }
 @media (max-height: 560px) and (orientation: landscape) {
   .build-bar { width: calc(100vw - 230px); left: 10px; transform: none; }

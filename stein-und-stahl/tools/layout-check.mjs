@@ -156,7 +156,8 @@ for (const s of SIZES) {
       if (!visible(el)) continue;
       const b = el.getBoundingClientRect();
       if (b.right > vw + 1 || b.bottom > vh + 1 || b.left < -1 || b.top < -1) {
-        out.push(`ragt heraus: ${el.tagName.toLowerCase()}${el.id ? '#' + el.id : '.' + String(el.className).split(' ')[0]}`);
+        out.push(`ragt heraus: ${el.tagName.toLowerCase()}${el.id ? '#' + el.id : '.' + String(el.className).split(' ')[0]}`
+          + ` [${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}×${Math.round(b.height)}] bei ${vw}×${vh}`);
       }
     }
     // 2) Überdecken sich Bedienelemente, die man antippen muss?
@@ -193,13 +194,13 @@ for (const s of SIZES) {
   if (problems.length) {
     failures++;
     console.log(`✗ ${label}`);
-    for (const p of problems.slice(0, 8)) {
+    for (const [n, p] of problems.slice(0, 8).entries()) {
       console.log(`    ${p}`);
       report.push(`- **${label}**: ${p}`);
-      if (i === 0) report.push(`  - Maße: ${r.rects.join(' · ')}`);
+      if (n === 0) report.push(`  - Maße: ${r.rects.join(' · ')}`);
       // In GitHub Actions wird daraus eine Annotation — die ist auch dann
       // lesbar, wenn die Rohlogs nicht abrufbar sind.
-      if (process.env.GITHUB_ACTIONS) console.log(`::error title=${label}::${p}${i === 0 ? ' || ' + r.rects.join(' · ') : ''}`);
+      if (process.env.GITHUB_ACTIONS) console.log(`::error title=${label}::${p}${n === 0 ? ' || ' + r.rects.join(' · ') : ''}`);
     }
   } else {
     console.log(`✓ ${label}  (${Math.round(r.fps || 0)} fps)`);
