@@ -99,7 +99,7 @@ Object.assign(UI, {
             <div class="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-green-400"></div>
             
             ${monsterImg
-                ? `<img id="enemy-img" src="${monsterImg}" alt="${Combat.enemy.name}" class="w-full h-full object-contain p-4 z-0 select-none transition-transform duration-100" style="mix-blend-mode: screen;">`
+                ? `<img id="enemy-img" src="${monsterImg}" alt="${Combat.enemy.name}" class="w-full h-full object-contain p-4 z-0 select-none transition-transform duration-100 artwork-soft">`
                 : `<div id="enemy-img" class="text-[10rem] filter drop-shadow-[0_0_30px_rgba(0,0,0,0.8)] transition-transform duration-100 z-0 select-none">${Combat.enemy.symbol || "💀"}</div>`}
         `;
 

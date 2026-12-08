@@ -196,6 +196,11 @@ Object.assign(UI, {
         const walkCurrent=()=>!window.CoopWalkActionGuard?.isBlocked() && window.CoopWalkActionGuard?.generation()===walkGeneration;
         const socialPopup = document.getElementById('social-popup');
         if (socialPopup) socialPopup.hidden = true;
+        if (name !== 'combat' && typeof Combat !== 'undefined' && Combat && Combat.enemy &&
+            (Combat.ended || Combat.enemy._defeated || !Game?.state?.enemy)) {
+            Combat.enemy = null;
+            Combat.ended = false;
+        }
         if (typeof this.stopFriendsRefresh === 'function') this.stopFriendsRefresh();
         this.stopJoystick();
         this.focusIndex = -1;

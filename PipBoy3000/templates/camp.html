@@ -16,25 +16,25 @@
         <div id="camp-main-actions" class="grid grid-cols-2 gap-3 w-full content-start">
 
             <button type="button" class="pip-card flex flex-col items-center justify-center p-4 min-h-[120px] text-center" onclick="UI.schlafBestaetigen()">
-                <img src="assets/camp-sleep.jpg" alt="" class="w-12 h-12 object-contain mb-1" style="mix-blend-mode: screen;">
+                <img src="assets/camp-sleep.jpg" alt="" class="w-12 h-12 object-contain mb-1 artwork-soft">
                 <span class="font-bold text-lg text-yellow-400 tracking-wider">SCHLAFEN</span>
                 <span id="camp-sleep-hint" class="text-xs text-green-400/80 mt-1">Heilung und Strahlung prüfen</span>
             </button>
 
             <button type="button" class="pip-card flex flex-col items-center justify-center p-4 min-h-[120px] text-center" onclick="UI.renderCampCooking()">
-                <img src="assets/camp-cook.jpg" alt="" class="w-12 h-12 object-contain mb-1" style="mix-blend-mode: screen;">
+                <img src="assets/camp-cook.jpg" alt="" class="w-12 h-12 object-contain mb-1 artwork-soft">
                 <span class="font-bold text-lg text-yellow-400 tracking-wider">KOCHEN</span>
                 <span class="text-xs text-green-400/80 mt-1">Essen zubereiten</span>
             </button>
 
             <button type="button" class="pip-card flex flex-col items-center justify-center p-4 min-h-[120px] text-center" onclick="UI.renderCampStorage()">
-                <img src="assets/lagertruhe.png" alt="" class="w-12 h-12 object-contain mb-1" style="mix-blend-mode: screen;">
+                <img src="assets/lagertruhe.png" alt="" class="w-12 h-12 object-contain mb-1 artwork-soft">
                 <span class="font-bold text-lg text-yellow-400 tracking-wider">TRUHE</span>
                 <span class="text-xs text-green-400/80 mt-1" id="camp-storage-hint">Lagerplatz</span>
             </button>
 
             <button type="button" class="pip-card-danger flex flex-col items-center justify-center p-4 min-h-[120px] text-center" onclick="Game.packCamp()">
-                <img src="assets/camp-pack.jpg" alt="" class="w-12 h-12 object-contain mb-1" style="mix-blend-mode: screen;">
+                <img src="assets/camp-pack.jpg" alt="" class="w-12 h-12 object-contain mb-1 artwork-soft">
                 <span class="font-bold text-lg text-red-400 tracking-wider">ABBAUEN</span>
                 <span class="text-xs text-red-300/75 mt-1">Zelt einpacken</span>
             </button>
@@ -46,7 +46,7 @@
 
     <div id="camp-storage-view" class="hidden absolute inset-0 bg-black z-50 flex flex-col p-4">
         <div class="pip-header flex items-center justify-center gap-2">
-            <img src="assets/lagertruhe.png" alt="" class="w-9 h-9 object-contain" style="mix-blend-mode: screen;">
+            <img src="assets/lagertruhe.png" alt="" class="w-9 h-9 object-contain artwork-soft">
             <h2 class="pip-title">LAGERTRUHE</h2>
         </div>
         <div id="camp-storage-head" class="pip-subpanel text-xs text-center mb-3 shrink-0"></div>

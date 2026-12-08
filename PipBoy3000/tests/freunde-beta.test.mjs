@@ -478,7 +478,7 @@ test('Koop-Einladung erscheint als nicht-blockierendes Popup ohne automatischen 
   const before=JSON.stringify(w.Game.state);
   w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
   assert.equal(w.document.getElementById('social-popup').hidden,false);
-  assert.match(w.document.getElementById('social-popup-text').textContent,/Koop-Einladung von BEA.*siehe FREUNDE/);
+  assert.match(w.document.getElementById('social-popup-text').textContent,/Koop-Einladung von BEA/);
   assert.equal(JSON.stringify(w.Game.state),before);
   team=null; await tick();
   assert.equal(w.document.getElementById('social-popup').hidden,true);
@@ -486,9 +486,11 @@ test('Koop-Einladung erscheint als nicht-blockierendes Popup ohne automatischen 
 });
 
 const popupMarkup = `<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>
-  <aside id="social-popup" hidden><p id="social-popup-text"></p><p id="social-popup-error" hidden></p>
+  <aside id="social-popup" hidden><strong id="social-popup-title"></strong><p id="social-popup-text"></p><p id="social-popup-error" hidden></p>
   <button id="social-popup-close">SPÄTER</button><button id="social-popup-reject" hidden>ABLEHNEN</button>
-  <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-open">FREUNDE</button></aside>`;
+  <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-reject" hidden>KOOP ABLEHNEN</button>
+  <button id="social-popup-coop-join" hidden>KOOP BEITRETEN</button><button id="social-popup-bug" hidden>🐞 BUG SENDEN</button>
+  <button id="social-popup-open" hidden>FREUNDE</button></aside>`;
 
 test('Freundschaftsanfrage direkt im Popup annehmen', async () => {
   const {w,dom,write,read}=setup(); w.document.body.innerHTML=popupMarkup;
@@ -504,7 +506,7 @@ test('Freundschaftsanfrage direkt im Popup annehmen', async () => {
   w.UI.stopSocialNotice(); dom.window.close();
 });
 
-test('Koop-Einladung im Popup blendet direkte Annahme aus und verweist auf FREUNDE', async () => {
+test('Koop-Einladung im Popup blendet Freundschafts-Buttons aus und zeigt nur Koop-Buttons', async () => {
   const {w,dom,write}=setup(); w.document.body.innerHTML=popupMarkup;
   w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
   write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'accepted',sender:'alice'});
@@ -512,6 +514,9 @@ test('Koop-Einladung im Popup blendet direkte Annahme aus und verweist auf FREUN
   w.setInterval=()=>1; w.clearInterval=()=>{}; w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
   assert.equal(w.document.getElementById('social-popup-accept').hidden,true);
   assert.equal(w.document.getElementById('social-popup-reject').hidden,true);
+  assert.equal(w.document.getElementById('social-popup-open').hidden,true);
+  assert.equal(w.document.getElementById('social-popup-coop-join').hidden,false);
+  assert.equal(w.document.getElementById('social-popup-coop-reject').hidden,false);
   assert.match(w.document.getElementById('social-popup-text').textContent,/Koop-Einladung von BEA/);
   w.UI.stopSocialNotice(); dom.window.close();
 });
@@ -527,16 +532,35 @@ test('Mehrere Anfragen müssen im Freundemenü einzeln beantwortet werden', asyn
   w.UI.stopSocialNotice(); dom.window.close();
 });
 
-test('Freundschaftsanfrage + Koop-Einladung zusammen erfordern Auswahl im Freundemenü', async () => {
+test('Freundschaftsanfrage + Koop-Einladung bleiben im Popup strikt getrennt (erst Koop, nach Schließen Freundschaft)', async () => {
   const {w,dom,write}=setup(); w.document.body.innerHTML=popupMarkup;
   w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
+  write('players/bob',{name:'BEA',lastSeen:Date.now()});
   write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'pending',sender:'bob'});
   w.CoopSession={findMyTeam:async()=>({id:'0123456789abcdef0123456789abcdef',host:'carol',guest:'alice',hostName:'CORA',state:'waiting'}),isActive:()=>false};
-  w.setInterval=()=>1; w.clearInterval=()=>{}; const before=JSON.stringify(w.Game.state);
+  let tick; w.setInterval=f=>{tick=f;return 1;}; w.clearInterval=()=>{}; const before=JSON.stringify(w.Game.state);
   w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
+  const popup=w.document.getElementById('social-popup');
+  assert.equal(popup.classList.contains('social-popup--coop'),true);
+  assert.equal(popup.classList.contains('social-popup--friend'),false);
   assert.equal(w.document.getElementById('social-popup-accept').hidden,true);
-  assert.match(w.document.getElementById('social-popup-text').textContent,/Freundschaftsanfrage.*Koop-Einladung von CORA/);
+  assert.equal(w.document.getElementById('social-popup-reject').hidden,true);
+  assert.equal(w.document.getElementById('social-popup-open').hidden,true);
+  assert.equal(w.document.getElementById('social-popup-coop-join').hidden,false);
+  assert.equal(w.document.getElementById('social-popup-coop-reject').hidden,false);
+  assert.match(w.document.getElementById('social-popup-text').textContent,/Koop-Einladung von CORA/);
   assert.equal(JSON.stringify(w.Game.state),before);
+
+  w.document.getElementById('social-popup-close').click();
+  await tick();
+  assert.equal(popup.hidden,false);
+  assert.equal(popup.classList.contains('social-popup--friend'),true);
+  assert.equal(popup.classList.contains('social-popup--coop'),false);
+  assert.equal(w.document.getElementById('social-popup-coop-join').hidden,true);
+  assert.equal(w.document.getElementById('social-popup-coop-reject').hidden,true);
+  assert.equal(w.document.getElementById('social-popup-accept').hidden,false);
+  assert.equal(w.document.getElementById('social-popup-reject').hidden,false);
+  assert.match(w.document.getElementById('social-popup-text').textContent,/Freundschaftsanfrage.*BEA/);
   w.UI.stopSocialNotice(); dom.window.close();
 });
 
@@ -768,7 +792,7 @@ test('UI.toast existiert standardmäßig; neue Freundschaftsanfrage triggert Toa
   await new Promise(r => setTimeout(r, 120));
 
   assert.equal(w.document.getElementById('social-popup').hidden, false);
-  assert.match(w.document.getElementById('social-popup-text').textContent, /1 Freundschaftsanfrage.*BEA/);
+  assert.match(w.document.getElementById('social-popup-text').textContent, /Freundschaftsanfrage.*BEA/);
   assert.equal(w.document.getElementById('btn-menu-toggle').classList.contains('social-alert-glow'), true);
   assert.equal(w.document.getElementById('btn-friends').classList.contains('social-alert-glow'), true);
   assert.ok(refreshCount >= 1);
@@ -861,6 +885,29 @@ test('Freundschaftsanfrage und Koop-Einladung sind in Popup, Header-Badge und Fr
   assert.equal(leftTeamId,team.id);
 
   w.UI.stopFriendsRefresh();
+  w.UI.stopSocialNotice();
+  dom.window.close();
+});
+
+test('Koop-Fehler im Social-Popup blendet #social-popup-bug ein und öffnet Bug-Report', async () => {
+  const {w,dom,write}=setup();
+  w.document.body.innerHTML=popupMarkup;
+  w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
+  write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'accepted',sender:'alice'});
+  const team={id:'0123456789abcdef0123456789abcdef',host:'bob',guest:'alice',hostName:'BEA',state:'waiting'};
+  w.CoopSession={findMyTeam:async()=>team,isActive:()=>false,joinAsGuest:async()=>{throw new Error('Heimatstand-Fehler');}};
+  let bugArgs=null;
+  w.UI.openQuickBugReport=(kind,msg)=>{bugArgs={kind,msg};};
+  w.setInterval=()=>1; w.clearInterval=()=>{};
+  w.UI.startSocialNotice();
+  await new Promise(r=>setTimeout(r,20));
+  assert.equal(w.document.getElementById('social-popup-bug').hidden,true);
+  w.document.getElementById('social-popup-coop-join').click();
+  await new Promise(r=>setTimeout(r,20));
+  assert.equal(w.document.getElementById('social-popup-error').hidden,false);
+  assert.equal(w.document.getElementById('social-popup-bug').hidden,false);
+  w.document.getElementById('social-popup-bug').click();
+  assert.deepEqual(bugArgs,{kind:'coop-error',msg:'Heimatstand-Fehler'});
   w.UI.stopSocialNotice();
   dom.window.close();
 });

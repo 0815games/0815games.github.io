@@ -26,7 +26,7 @@
          externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
          Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter. -->
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
-    <meta name="pipboy-build" content="14.0.83">
+    <meta name="pipboy-build" content="14.0.84">
     
     <script>document.write('<link rel="stylesheet" href="style.css?v=' + Date.now() + '">');</script>
     
@@ -386,7 +386,7 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     </div>
 
     <div id="game-screen" class="hidden opacity-0 transition-opacity duration-1000 bg-[#000]">
-        <header id="game-header" class="flex flex-col w-full z-30 shrink-0 relative bg-[#001100] border-b-2 border-[#39ff14]">
+        <header id="game-header" class="flex flex-col w-full z-[4500] shrink-0 relative bg-[#001100] border-b-2 border-[#39ff14]">
             <div class="hud-xp w-full h-[16px] bg-[#040b04] border-b border-yellow-500/70 relative overflow-hidden" title="1 Sekunde gedrückt halten: Quick-Bug-Report (PC: Strg+Shift+B)">
                  <div id="bar-exp-top" class="absolute top-0 left-0 h-full bg-gradient-to-r from-yellow-600 via-amber-400 to-yellow-300 transition-all duration-300" style="width: 0%"></div>
                  <div id="hud-xp-hold-fill" class="hud-xp-hold-fill" aria-hidden="true"></div>
@@ -422,7 +422,8 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
                     <button type="button" id="social-popup-accept" class="action-button" hidden>ANNEHMEN</button>
                     <button type="button" id="social-popup-coop-reject" class="action-button text-xs border-red-500 text-red-400" hidden>KOOP ABLEHNEN</button>
                     <button type="button" id="social-popup-coop-join" class="action-button text-xs border-cyan-400 text-cyan-300" hidden>KOOP BEITRETEN</button>
-                    <button type="button" id="social-popup-open" class="action-button">FREUNDE ÖFFNEN</button>
+                    <button type="button" id="social-popup-bug" class="action-button text-xs border-red-500 text-red-400" hidden>🐞 BUG SENDEN</button>
+                    <button type="button" id="social-popup-open" class="action-button" hidden>FREUNDE ÖFFNEN</button>
                 </div>
             </aside>
             <div id="main-nav" class="hidden absolute top-0 right-0 z-[1000] flex-col bg-black border-2 border-[#39ff14] p-2 gap-2 shadow-[0_5px_15px_#000] w-56 max-h-full overflow-y-auto custom-scroll">
@@ -432,7 +433,7 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
                     <button id="btn-char" class="action-button w-full text-left">CHARAKTER</button>
                     <button id="btn-map" class="action-button w-full text-left">WELTKARTE</button>
                     <button id="btn-quests" class="action-button w-full text-left">AUFGABEN</button>
-                    <button id="btn-friends" class="action-button w-full text-left">FREUNDE <span class="text-xs text-yellow-400">BETA</span> <span id="friend-notice-menu" hidden class="text-xs text-yellow-400">EINLADUNG!</span></button>
+                    <button id="btn-friends" class="action-button w-full text-left flex items-center justify-between gap-2"><span>FREUNDE</span><span id="friend-notice-menu" hidden class="text-[11px] leading-tight text-yellow-400 font-bold shrink-0">EINLADUNG!</span></button>
                     <button id="btn-wiki" class="action-button w-full text-left">WIKI &amp; HANDBUCH</button>
                     <button id="btn-menu-save" class="action-button w-full text-left border-yellow-400 text-yellow-400">SPEICHERN</button>
                     <button id="btn-menu-system" type="button" class="action-button w-full text-left" aria-controls="menu-system" aria-expanded="false">SYSTEM ›</button>
@@ -520,7 +521,7 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
         </div>
     </div>
 
-    <div id="game-toast-container" class="absolute top-24 right-4 z-[3000] flex flex-col gap-2 pointer-events-none w-auto items-end max-w-full md:max-w-[400px]"></div>
+    <div id="game-toast-container" class="absolute top-20 left-3 z-[4400] flex flex-col gap-2 pointer-events-none w-auto items-start max-w-[calc(100%-1.5rem)] md:max-w-[400px]"></div>
 
 </div>
 

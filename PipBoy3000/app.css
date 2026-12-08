@@ -345,11 +345,14 @@
 .z-\[4200\] {
     z-index: 4200
 }
+.z-\[4400\] {
+    z-index: 4400
+}
+.z-\[4500\] {
+    z-index: 4500
+}
 .z-\[4900\] {
     z-index: 4900
-}
-.z-\[5000\] {
-    z-index: 5000
 }
 .z-\[6000\] {
     z-index: 6000
@@ -362,6 +365,9 @@
 }
 .z-\[90\] {
     z-index: 90
+}
+.z-\[950\] {
+    z-index: 950
 }
 .z-\[9999\] {
     z-index: 9999
@@ -825,6 +831,9 @@
 .max-w-\[calc\(100\%-0\.35rem\)\] {
     max-width: calc(100% - 0.35rem)
 }
+.max-w-\[calc\(100\%-1\.5rem\)\] {
+    max-width: calc(100% - 1.5rem)
+}
 .max-w-full {
     max-width: 100%
 }
@@ -878,10 +887,6 @@
 }
 .translate-x-10 {
     --tw-translate-x: 2.5rem;
-    transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))
-}
-.translate-x-full {
-    --tw-translate-x: 100%;
     transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))
 }
 .translate-y-0\.5 {
@@ -1129,9 +1134,6 @@
 .self-start {
     align-self: flex-start
 }
-.self-end {
-    align-self: flex-end
-}
 .self-stretch {
     align-self: stretch
 }
@@ -1176,9 +1178,9 @@
 .rounded-sm {
     border-radius: 0.125rem
 }
-.rounded-l {
-    border-top-left-radius: 0.25rem;
-    border-bottom-left-radius: 0.25rem
+.rounded-r {
+    border-top-right-radius: 0.25rem;
+    border-bottom-right-radius: 0.25rem
 }
 .border {
     border-width: 1px
@@ -1662,6 +1664,10 @@
 .bg-\[\#061006\] {
     --tw-bg-opacity: 1;
     background-color: rgb(6 16 6 / var(--tw-bg-opacity, 1))
+}
+.bg-\[\#080902\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(8 9 2 / var(--tw-bg-opacity, 1))
 }
 .bg-\[\#090202\] {
     --tw-bg-opacity: 1;
@@ -2664,9 +2670,6 @@
 .opacity-60 {
     opacity: 0.6
 }
-.opacity-65 {
-    opacity: 0.65
-}
 .opacity-70 {
     opacity: 0.7
 }
@@ -3500,6 +3503,9 @@
     .sm\:p-5 {
         padding: 1.25rem
     }
+    .sm\:p-8 {
+        padding: 2rem
+    }
     .sm\:pl-3 {
         padding-left: 0.75rem
     }
@@ -3575,9 +3581,6 @@
     }
     .md\:gap-4 {
         gap: 1rem
-    }
-    .md\:whitespace-normal {
-        white-space: normal
     }
     .md\:p-10 {
         padding: 2.5rem

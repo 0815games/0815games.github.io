@@ -85,7 +85,7 @@
 #friend-notice[hidden], #friend-notice-menu[hidden] { display: none; }
 .social-popup {
     position: absolute; z-index: 980; top: .5rem; right: .5rem;
-    width: min(22rem, calc(100% - 1rem)); padding: .75rem;
+    width: min(21rem, calc(100% - 1rem)); padding: .75rem;
     color: #b8ff9e; background: #001400; border: 2px solid #39ff14;
     box-shadow: 0 0 14px #39ff1470; font: 1rem 'VT323', monospace;
 }
@@ -99,15 +99,11 @@
     box-shadow: 0 0 18px rgba(34, 211, 238, 0.55);
 }
 .social-popup.social-popup--coop strong { color: #67e8f9; }
-.social-popup.social-popup--mixed {
-    color: #d9f99d; background: #061404; border-color: #39ff14;
-    box-shadow: 0 0 16px rgba(57, 255, 20, 0.5);
-}
-.social-popup.social-popup--mixed strong { color: #b8ff9e; }
 .social-popup[hidden] { display: none; }
 .social-popup strong { color: #ffe34d; }
 .social-popup p { margin: .5rem 0; }
 .social-popup-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.social-popup-actions .action-button[hidden] { display: none; }
 .coop-hud-inline {
     position: absolute;
     top: .35rem;
@@ -758,7 +754,20 @@ button, .action-button, .header-btn, .shop-item-row { position: relative; z-inde
    Text und Rand bleiben gesetzt, damit eine gesetzte Rahmenfarbe (z.B.
    border-red-500 am WEGWERFEN-Button) erhalten bleibt und nicht beim
    Darueberfahren auf Gruen umspringt. */
+.action-button[hidden],
 .popup-knoepfe .action-button[hidden] { display: none; }
+/* Header bleibt ueber allen Ingame-Overlays/Masken, damit .hud-xp (1s Bug-Report) nie verdeckt wird */
+#game-header { position: relative; z-index: 4500 !important; }
+.artwork-soft {
+    mix-blend-mode: screen;
+    -webkit-mask-image: radial-gradient(ellipse 74% 74% at 50% 50%, #000 58%, rgba(0, 0, 0, 0.6) 78%, transparent 100%);
+    mask-image: radial-gradient(ellipse 74% 74% at 50% 50%, #000 58%, rgba(0, 0, 0, 0.6) 78%, transparent 100%);
+}
+.artwork-soft-banner {
+    mix-blend-mode: screen;
+    -webkit-mask-image: radial-gradient(ellipse 84% 82% at 50% 50%, #000 62%, rgba(0, 0, 0, 0.5) 86%, transparent 100%);
+    mask-image: radial-gradient(ellipse 84% 82% at 50% 50%, #000 62%, rgba(0, 0, 0, 0.5) 86%, transparent 100%);
+}
 .action-button:hover { background-color: var(--pip-green); color: #000; border-color: var(--pip-green); }
 .action-button:active { transform: scale(0.95); }
 .action-button:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(100%); }
@@ -820,11 +829,17 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
 .city-card .label { font-size: 1.2rem; font-weight: bold; color: #39ff14; text-transform: uppercase; margin-bottom: 5px; }
 
 /* TOASTS */
-/* Sicherstellen, dass der Toast-Container unter dem Menü liegt */
-#game-toast-container { z-index: 50000 !important; }
+/* Links unterhalb des Headers platzieren, damit #social-popup / #main-nav / #coop-hud oben rechts nie ueberdeckt werden */
+#game-toast-container {
+    z-index: 4400 !important;
+    top: max(4.9rem, calc(env(safe-area-inset-top, 0px) + 4.6rem)) !important;
+    left: 0.75rem !important;
+    right: auto !important;
+    align-items: flex-start !important;
+}
 
-@keyframes slideInRight { from { opacity: 0; transform: translateX(100%); } to { opacity: 1; transform: translateX(0); } }
-.animate-slide-in { animation: slideInRight 0.3s ease-out forwards; }
+@keyframes slideInLeft { from { opacity: 0; transform: translateX(-100%); } to { opacity: 1; transform: translateX(0); } }
+.animate-slide-in { animation: slideInLeft 0.3s ease-out forwards; }
 #game-toast-container::-webkit-scrollbar { display: none; }
 
 /* Custom Scroll Class */

@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.84',
+    datum: '2026-11-24',
+    title: 'Stadt-Artworks & weiche Bildränder, freie EXP-Leiste, Karawane & klares Koop-Social-UI',
+    punkte: [
+      'Stadt-Artworks, weiche Übergänge & Karawanen-Tor (`assets/town-*.jpg`, `assets/dungeon-tower.jpg`, `shell/style.css`, `src/ui/ui_view_town.js`): Alle neuen Gebäude- und Stationskarten in den Siedlungen erhalten stimmige Wasteland-Artworks; statt harter schwarzer Rechteckränder sorgt nun `.artwork-soft` / `.artwork-soft-banner` (radialer Verlauf + `mask-image`) in Stadt, Lager, Monstern, Dungeons, Händler und Geisterstadt für nahtlose Übergänge. Am Karawanen-Tor lassen sich gesperrte Routen jetzt direkt per `ROUTE ERKUNDEN (40 KK)` freischalten.',
+      'Saloon-Würfelspiel & saubere Overlay-Höhe (`src/ui/ui_view_town.js`, `src/ui/ui_render_minigames.js`, `src/ui/ui_coop_combat.js`, `src/coop-session.js`, `shell/style.css`): `saloon_dice` wurde aus den Stadtaktionen entfernt (Würfel-Minispiel bleibt für besondere Loot-Truhen). Alle Overlays (Minispiele, Koop-Kampf, Koop-Handel) nutzen `.unter-header-fenster` unterhalb von `#game-header` (`z-index: 4500`), sodass die EXP-Leiste oben immer sichtbar bleibt; `#game-toast-container` erscheint oben links unter dem Header statt über dem Social-Popup.',
+      'Social-Popup, Freunde-Menü & Koop-Rückmeldungen (`shell/index.html`, `src/ui/ui_friends.js`, `src/coop-session.js`, `src/ui/ui_render_core.js`, `src/ui/ui_bug_report.js`): `#social-popup` trennt Koop-Einladung und Freundschaftsanfrage strikt inklusive korrekter Button-Sichtbarkeit (`.action-button[hidden]`) und zeigt Toasts bei jeder Annahme/Ablehnung. `#btn-friends` bleibt im Menü kompakt; Koop bietet einen direkten `🐞 BUG SENDEN`-Button (`coop-error`), Host-Toasts bei Gast-Ablehnung/-Verlassen (`meta.leftBy`) und bereinigt verwaiste `Combat.enemy`-Reste beim Verlassen des Kampfes gegen falsche `IM KAMPF`-Blockaden.'
+    ]
+  },
+  {
     version: '14.0.83',
     datum: '2026-11-24',
     title: 'Getrennte Freundschafts- & Koop-Anfragen, freies Mobil-HUD & resiliente Namenssuche',

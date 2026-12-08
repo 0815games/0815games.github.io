@@ -318,15 +318,17 @@ Object.assign(UI, {
     // --- DICE ---
     renderDice: function(game, finalResult = null) {
         let container = document.getElementById('dice-overlay');
+        const mountParent = document.getElementById('main-content') || document.getElementById('view-container') || document.body;
 
         if(!container) {
             container = document.createElement('div');
             container.id = 'dice-overlay';
-            container.className = 'hidden fixed inset-0 z-[2000] pointer-events-auto';
-            document.body.appendChild(container);
+            mountParent.appendChild(container);
+        } else if (mountParent && container.parentElement !== mountParent) {
+            mountParent.appendChild(container);
         }
 
-        container.classList.remove('hidden');
+        container.className = 'unter-header-fenster z-[950] pointer-events-auto bg-black/90';
 
         const luck = (typeof Game !== 'undefined' && Game.getStat) ? (Game.getStat('LUC') || 1) : 1;
         const bonus = Math.floor(luck / 2);
@@ -340,10 +342,10 @@ Object.assign(UI, {
         const canAbort = Boolean(!game.rolling && finalResult === null && (isPractice || game.customResolver));
 
         container.innerHTML = `
-            <div class="fixed inset-0 z-[2000] bg-black/90 flex flex-col items-center justify-center p-6">
-                <div class="border-4 border-yellow-500 p-8 bg-[#1a1100] shadow-[0_0_50px_#ffd700] text-center w-full max-w-md relative">
+            <div class="w-full h-full flex flex-col items-center justify-center p-4 overflow-y-auto">
+                <div class="border-4 border-yellow-500 p-6 sm:p-8 bg-[#1a1100] shadow-[0_0_50px_#ffd700] text-center w-full max-w-md relative">
                     ${isPractice ? '<div class="text-[11px] font-mono font-bold tracking-widest bg-cyan-950/90 border border-cyan-500 text-cyan-200 px-2 py-1 mb-3">🎓 TRAININGS-SIMULATOR · OHNE EINSATZ</div>' : ''}
-                    <h2 class="text-4xl font-bold text-yellow-400 mb-6 font-vt323 tracking-widest animate-pulse">WASTELAND GAMBLE</h2>
+                    <h2 class="text-4xl font-bold text-yellow-400 mb-6 font-vt323 tracking-widest animate-pulse">LEGENDÄRE BEUTE-CHANCE</h2>
                     <div class="flex justify-center gap-4 mb-8">
                         <div class="w-20 h-20 bg-black border-2 border-yellow-600 flex items-center justify-center text-5xl text-yellow-500 font-bold shadow-inner">
                             ${game.d1}
