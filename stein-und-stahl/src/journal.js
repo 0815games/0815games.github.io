@@ -6,8 +6,8 @@ const KEY_LOG = 'stein-stahl.log.v1';
 const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 
-export const APP_VERSION = '1.3.0';
-export const APP_VERSION_NAME = 'Vorspann & Schalter';
+export const APP_VERSION = '1.4.0';
+export const APP_VERSION_NAME = 'Schmiede & Siegel';
 
 // ---------------------------------------------------------------- Chronik
 
@@ -38,6 +38,21 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.4.0',
+    name: 'Schmiede & Siegel',
+    date: '2026-12-07',
+    entries: [
+      ['neu', 'Eigenes Logo: Wortmarke aus gemalten Steinlettern, Amboss-Siegel mit Hammerschlag, Funken und Glutschein — ganz ohne Schriftdatei.'],
+      ['neu', 'Der Vorspann beginnt jetzt mit dem Logo-Clip: Amboss erscheint, Hammer holt aus, Schlag mit Funken und Rütteln, dann fallen die Buchstaben ein. Dazu ein Hammerschlag zu hören.'],
+      ['neu', 'Neues App-Symbol und Favicon: Amboss mit Hammer vor Glutschein.'],
+      ['neu', 'Rohstoffe im Kopf zeigen kurz, was dazukommt oder ausgegeben wird; die Anzeige blinkt beim Zuwachs.'],
+      ['neu', 'Zähler am Ø-Knopf: wie viele Dorfbewohner gerade nichts tun.'],
+      ['neu', 'Einschläge sind zu spüren: bei Angriffen und Verlusten rüttelt das Bild kurz, die Ränder liegen in weichem Schatten.'],
+      ['besser', 'Tageszeit wechselt mit einem kurzen Aufleuchten statt hartem Umspringen.'],
+      ['besser', 'Vorspann hat Fortschrittsbalken, Bildpunkte zum Anspringen und Tastatursteuerung (Esc, ←/→, Leertaste).'],
+    ],
+  },
   {
     version: '1.3.0',
     name: 'Vorspann & Schalter',

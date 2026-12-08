@@ -5,6 +5,15 @@
 
 import { makeCanvas, mulberry, softShadow } from './sprites.js';
 
+// Animationszeit in Sekunden. Wird vor jedem Bild gesetzt; die Maler lesen sie
+// für flackerndes Feuer, ziehenden Rauch, wehendes Gras und Fahnen.
+let animT = 0;
+
+/** Zufälliger, aber stabiler Wert je Objekt (für Flackern und Flattern). */
+function jitter(seed, t, speed = 1) {
+  return Math.sin(t * speed + seed * 1.7) * 0.5 + Math.sin(t * speed * 2.3 + seed * 0.6) * 0.3;
+}
+
 export const INTRO_SCENES = [
   {
     id: 'arrival',
@@ -97,11 +106,12 @@ function ground(c, w, h, horizon, dark = '#2f4429') {
     const y = horizon + t * t * (h - horizon);
     const x = r() * w;
     const s = 1 + t * 6;
+    const wind = Math.sin(animT * 1.6 + x * 0.02 + y * 0.01) * s * 0.5;
     c.strokeStyle = `rgba(150, 186, 108, ${0.08 + t * 0.2})`;
     c.lineWidth = Math.max(0.6, s * 0.25);
     c.beginPath();
     c.moveTo(x, y);
-    c.quadraticCurveTo(x + s * 0.4, y - s * 1.4, x + s * (r() - 0.5) * 1.2, y - s * 2.2);
+    c.quadraticCurveTo(x + s * 0.4, y - s * 1.4, x + s * (r() - 0.5) * 1.2 + wind, y - s * 2.2);
     c.stroke();
   }
 }
@@ -289,24 +299,38 @@ function campScene(c, w, h, horizon) {
   }
   // Feuerstelle mit Glut
   softShadow(c, fx, fy, s * 0.3, s * 0.09, 0.45);
-  const glow = c.createRadialGradient(fx, fy - s * 0.16, 0, fx, fy - s * 0.16, s * 0.9);
-  glow.addColorStop(0, 'rgba(255, 196, 110, .75)');
+  const pulse = 0.82 + jitter(9, animT, 3.4) * 0.18;
+  const glow = c.createRadialGradient(fx, fy - s * 0.16, 0, fx, fy - s * 0.16, s * 0.95 * pulse);
+  glow.addColorStop(0, `rgba(255, 196, 110, ${(0.72 * pulse).toFixed(3)})`);
   glow.addColorStop(0.4, 'rgba(240, 140, 60, .28)');
   glow.addColorStop(1, 'rgba(220, 110, 50, 0)');
   c.fillStyle = glow;
   c.beginPath();
   c.arc(fx, fy - s * 0.16, s * 0.9, 0, Math.PI * 2);
   c.fill();
-  for (let i = 0; i < 6; i++) {
-    const a = -0.5 + i * 0.2;
+  const flick = 0.85 + jitter(3, animT, 7) * 0.22;
+  for (let i = 0; i < 7; i++) {
+    const a = -0.5 + i * 0.18;
+    const sway = Math.sin(animT * 3.1 + i * 1.3) * s * 0.03;
     c.fillStyle = i % 2 ? '#f3a24a' : '#ffcf7a';
     c.beginPath();
-    c.moveTo(fx - s * 0.1 + i * s * 0.035, fy);
-    c.quadraticCurveTo(fx + Math.sin(a) * s * 0.06, fy - s * 0.24, fx - s * 0.06 + i * s * 0.03, fy - s * 0.4 - (i % 3) * s * 0.06);
+    c.moveTo(fx - s * 0.1 + i * s * 0.032, fy);
+    c.quadraticCurveTo(fx + Math.sin(a) * s * 0.06 + sway, fy - s * 0.24,
+      fx - s * 0.06 + i * s * 0.03 + sway, fy - (s * 0.4 + (i % 3) * s * 0.07) * flick);
     c.quadraticCurveTo(fx + s * 0.02, fy - s * 0.2, fx + s * 0.06 + i * s * 0.02, fy);
     c.closePath();
     c.fill();
   }
+  // Glutfunken
+  for (let i = 0; i < 8; i++) {
+    const ph = (animT * 0.5 + i * 0.13) % 1;
+    c.globalAlpha = (1 - ph) * 0.8;
+    c.fillStyle = i % 2 ? '#ffd27a' : '#ff9b45';
+    c.beginPath();
+    c.arc(fx + Math.sin(i * 3.1 + animT * 2) * s * 0.12, fy - s * 0.35 - ph * s * 0.7, (1 - ph) * s * 0.018 + 1, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.globalAlpha = 1;
   // Scheite
   c.strokeStyle = '#3b2a1b';
   c.lineWidth = Math.max(2, s * 0.04);
@@ -375,10 +399,12 @@ function squareScene(c, w, h, horizon) {
   c.moveTo(w * 0.74, gy);
   c.lineTo(w * 0.74, gy - s * 1.4);
   c.stroke();
+  const wave = Math.sin(animT * 2.4) * s * 0.035;
   c.fillStyle = '#b5452f';
   c.beginPath();
   c.moveTo(w * 0.74, gy - s * 1.4);
-  c.quadraticCurveTo(w * 0.86, gy - s * 1.34, w * 0.74, gy - s * 1.2);
+  c.quadraticCurveTo(w * 0.80, gy - s * 1.36 + wave, w * 0.86 + wave * 2, gy - s * 1.27);
+  c.quadraticCurveTo(w * 0.80, gy - s * 1.24 + wave, w * 0.74, gy - s * 1.2);
   c.closePath();
   c.fill();
   // Brunnen davor
@@ -407,11 +433,19 @@ function squareScene(c, w, h, horizon) {
 }
 
 /** Zeichnet eine Szene in ein Canvas (Größe in CSS-Pixeln). */
-export function paintIntroScene(canvas, index, w, h) {
+export function paintIntroScene(canvas, index, w, h, time = 0, zoom = 1) {
   const scene = INTRO_SCENES[index] || INTRO_SCENES[0];
   const c = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : canvas;
   if (!c) return;
+  animT = (Number(time) || 0) / 1000;
   c.clearRect(0, 0, w, h);
+  // Langsamer Kameraschwenk (Ken Burns): das Bild atmet, ohne zu wackeln.
+  if (zoom && zoom !== 1) {
+    c.save();
+    c.translate(w / 2, h * 0.52);
+    c.scale(zoom, zoom);
+    c.translate(-w / 2, -h * 0.52);
+  }
   const mood = INTRO_SCENES.findIndex(s => s.id === scene.id);
   const horizon = skyAndHills(c, w, h, mood);
   // Baumreihe im Mittelgrund
@@ -482,9 +516,10 @@ export function paintIntroScene(canvas, index, w, h) {
     for (let i = 0; i < 3; i++) {
       const sx = w * (0.2 + i * 0.28);
       for (let k = 0; k < 7; k++) {
+        const drift = Math.sin(animT * 0.6 + k * 0.9 + i) * (4 + k * 2.2);
         c.fillStyle = `rgba(196, 190, 184, ${0.14 - k * 0.017})`;
         c.beginPath();
-        c.arc(sx + Math.sin(k * 0.9 + i) * 10 + k * 5, horizon - h * 0.04 - k * h * 0.035, 7 + k * 4, 0, Math.PI * 2);
+        c.arc(sx + drift + k * 5, horizon - h * 0.04 - k * h * 0.035, 7 + k * 4, 0, Math.PI * 2);
         c.fill();
       }
     }
@@ -503,6 +538,7 @@ export function paintIntroScene(canvas, index, w, h) {
   for (let i = 0; i < 420; i++) {
     c.fillRect(grain() * w, grain() * h, 1, 1);
   }
+  if (zoom && zoom !== 1) c.restore();
 }
 
 /** Weiche Wolkenbänder, die dem Himmel Tiefe geben. */

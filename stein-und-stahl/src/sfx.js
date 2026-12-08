@@ -34,7 +34,7 @@ function tone(freq, duration, type = 'sine', gain = 0.04, slideTo = null, delay 
   osc.stop(start + duration + 0.02);
 }
 
-function noise(duration, gain = 0.03) {
+function noise(duration, gain = 0.03, lowpass = 0) {
   const audio = ensure();
   if (!audio) return;
   gain *= sfxVolume;
@@ -45,7 +45,14 @@ function noise(duration, gain = 0.03) {
   const amp = audio.createGain();
   amp.gain.value = gain;
   src.buffer = buffer;
-  src.connect(amp).connect(audio.destination);
+  if (lowpass) {
+    const filter = audio.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = lowpass;
+    src.connect(filter).connect(amp).connect(audio.destination);
+  } else {
+    src.connect(amp).connect(audio.destination);
+  }
   src.start();
 }
 
@@ -73,6 +80,16 @@ export const sfx = {
   age() { [392, 494, 587, 784].forEach((f, i) => tone(f, 0.22, 'sine', 0.04, null, i * 0.09)); },
   attack() { tone(180, 0.35, 'sawtooth', 0.045, 120); noise(0.25, 0.02); },
   error() { tone(220, 0.12, 'square', 0.025, 165); },
+  /** Hammerschlag auf dem Amboss: kurzer Knall, tiefer Körper, langer Nachhall. */
+  anvil() {
+    noise(0.14, 0.05, 5200);
+    tone(96, 0.30, 'sine', 0.055, 62);
+    tone(1488, 1.5, 'sine', 0.020, 1460);
+    tone(2230, 1.1, 'sine', 0.012, 2190);
+    tone(3310, 0.7, 'sine', 0.007);
+  },
+  /** Weiches Papierrascheln beim Blättern im Vorspann. */
+  page() { noise(0.22, 0.012, 1400); },
   victory() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, 'triangle', 0.05, null, i * 0.14)); },
   defeat() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.4, 'sine', 0.05, null, i * 0.16)); },
 };
