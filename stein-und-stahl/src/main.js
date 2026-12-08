@@ -4184,7 +4184,7 @@ window.__steinUndStahl = {
   ui, startNewGame, beginNewGame, showMenu, selectAt, renderInfoPanel, updateBuildBar, toast, saveGame, loadSave,
   get settings() { return settings; }, applySetting, intro, music, paintMenuKeyArt, drawCritters, updateHud,
   hasSave, handleRightClick, placeFromGhost, render, resize,
-  openJournal, closeJournal, selectInRadius, updateSheetMetrics, updateTopbarMetrics, ownsPoint, toggleKeysSheet,
+  openJournal, closeJournal, selectInRadius, updateSheetMetrics, updateTopbarMetrics, updateBuildBar, ownsPoint, toggleKeysSheet,
   setGroup, selectGroup, renderSquads, loadSquads, saveSquads,
   spriteStats, perfStats: () => ({ terrainBlocks: ui.terrain ? ui.terrain.painted.size : 0, sprites: spriteStats() }),
 };

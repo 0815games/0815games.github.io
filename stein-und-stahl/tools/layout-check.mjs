@@ -96,6 +96,12 @@ for (const s of SIZES) {
     const e = document.getElementById('enemy-stat');
     if (e) e.hidden = false;
     document.getElementById('enemy-text').textContent = '12';
+    // Ein Dorfbewohner auswählen, damit die Bauleiste wirklich erscheint —
+    // sonst prüft die Messung eine blinde Stelle.
+    const g = window.__steinUndStahl?.ui?.game;
+    const v = g?.units?.find(u => u.type === 'villager' && !u.dead);
+    if (v) window.__steinUndStahl.ui.selection = [v];
+    window.__steinUndStahl?.updateBuildBar?.();
     const s = document.getElementById('squads');
     if (s) {
       s.hidden = false;
