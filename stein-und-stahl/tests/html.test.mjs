@@ -345,7 +345,7 @@ test('Karte und HUD zeigen mehr Zustand: Vorkommen, Tragegut, Tastenhilfe', () =
   assert.match(mainSrc, /u\.type === 'villager'/, 'Minimap unterscheidet keine Einheitentypen');
   // Gelände wird in Kachelauflösung übertragen, nicht verzerrt.
   assert.match(mainSrc, /terrain = \{ blocks/, 'Gelände liegt nicht in Blöcken vor');
-  assert.match(mainSrc, /const TERRAIN_TILE_PX = /, 'Blockgröße ist nicht festgelegt');
+  assert.match(mainSrc, /const TERRAIN_BLOCK_W = /, 'Blockgröße ist nicht festgelegt');
 });
 
 test('Befehle werden auf der Karte bestätigt', () => {
@@ -401,20 +401,24 @@ test('Bilder werden zwischengespeichert statt jedes Mal neu gezeichnet', async (
   assert.match(cacheSrc, /sprites\.get\(key\)/, 'Zwischenspeicher fragt nicht nach vorhandenen Bildern');
   assert.match(mainSrc, /cachedSprite\(`unit:/, 'Figuren werden nicht zwischengespeichert');
   assert.match(mainSrc, /cachedSprite\(`node:/, 'Bäume und Vorkommen werden nicht zwischengespeichert');
-  assert.match(mainSrc, /cachedSprite\(`bld:/, 'Gebäude werden nicht zwischengespeichert');
+  assert.match(mainSrc, /cachedSprite\(key, sw, sh/, 'Gebäude werden nicht zwischengespeichert');
 });
 
 test('Gelände liegt in Blöcken und entsteht im Leerlauf', () => {
   assert.match(mainSrc, /terrain = \{ blocks/, 'Gelände liegt nicht in Blöcken vor');
   assert.match(mainSrc, /function paintBlock/, 'Blöcke werden nicht gemalt');
   assert.match(mainSrc, /requestIdleCallback/, 'Gelände entsteht nicht im Leerlauf');
-  assert.match(mainSrc, /ui\.patterns\.grass/, 'Grundfläche wird nicht als Muster gefüllt');
+  // In der Raute bekommt jede Kachel ihr Muster zugewiesen (Gras, Erde,
+  // Wasser, Fels) — vorher war es eine rechteckige Musterfläche.
+  assert.match(mainSrc, /ui\.patterns\.(grass|dirt|water|rock)/, 'Grundfläche wird nicht als Muster gefüllt');
+  assert.match(mainSrc, /function isoPath/, 'Kacheln sind keine Rauten');
+  assert.match(mainSrc, /ISO_HW/, 'Isometrische Projektion fehlt');
 });
 
 test('Figuren und Gebäude haben Umriss und Licht', () => {
   assert.match(mainSrc, /source-atop/, 'Silhouetten-Einfärbung fehlt');
   assert.match(mainSrc, /rgba\(24, 18, 12, \.9\)/, 'Einheiten ohne dunklen Umriss');
-  assert.match(mainSrc, /cachedSprite\(`bld:/, 'Gebäude werden nicht als Sprite gerastert');
+  assert.match(mainSrc, /cachedSprite\(key, sw, sh/, 'Gebäude werden nicht als Sprite gerastert');
 });
 
 test('Neuerungen sind sichtbar, nicht nur im Tagebuch versteckt', async () => {
@@ -481,4 +485,33 @@ test('HUD-Maße werden gemessen statt geraten', async () => {
   assert.match(css, /calc\(var\(--hud-bottom\) \+ var\(--squad-h/, '„Neu“-Knopf weicht der Trupp-Leiste nicht aus');
   // Startkarte darf nie höher als das Fenster werden.
   assert.match(css, /\.menu-card \{[^}]*max-height: calc\(100vh - 36px\)/, 'Startkarte kann über den Bildschirm hinauswachsen');
+});
+
+test('Karte ist isometrisch und die Projektion ist umkehrbar', () => {
+  // 2:1-Raute: halbe Breite ist die Kachel, halbe Höhe genau die Hälfte.
+  assert.match(mainSrc, /const ISO_HW = TILE;/, 'Rautenbreite ist nicht auf 2:1 gesetzt');
+  assert.match(mainSrc, /const ISO_HH = TILE \/ 2;/, 'Rautenhöhe ist nicht die Hälfte der Breite');
+  // Hinweg
+  assert.match(mainSrc, /\(dx - dy\) \* ISO_HW \* z/, 'Projektion rechnet nicht isometrisch');
+  // Rückweg: dx = u/(2HW) + v/(2HH), dy = v/(2HH) − u/(2HW) — ohne diese
+  // Form war der Rückweg die Identität und Klicks trafen daneben.
+  assert.match(mainSrc, /u \/ \(2 \* ISO_HW\) \+ v \/ \(2 \* ISO_HH\)/, 'Rückrechnung x fehlt oder ist falsch');
+  assert.match(mainSrc, /v \/ \(2 \* ISO_HH\) - u \/ \(2 \* ISO_HW\)/, 'Rückrechnung y fehlt oder ist falsch');
+  // Kacheln sind Rauten, nicht Rechtecke.
+  assert.match(mainSrc, /function isoPath/, 'Kachelpfad ist keine Raute');
+  assert.match(mainSrc, /function drawIsoTile/, 'Geländekacheln werden nicht als Rauten gemalt');
+  // Gebäude als Körper mit Dach.
+  const spritesSrc = globalThis.__spritesSrc || '';
+  assert.match(mainSrc, /drawBuildingIso/, 'Gebäude werden nicht isometrisch gezeichnet');
+});
+
+test('Gebäude haben zwei Wände und ein Dach', async () => {
+  const spritesSrc = await readFile(resolve(root, 'src/sprites.js'), 'utf8');
+  assert.match(spritesSrc, /export function drawBuildingIso/, 'Isometrische Gebäudezeichnung fehlt');
+  assert.match(spritesSrc, /function isoHouse/, 'Hauskörper fehlt');
+  assert.match(spritesSrc, /const N = \{ x: 0, y: -by \}/, 'Grundrissraute ist nicht definiert');
+  // Wandflächen Süd→West und Süd→Ost sowie ein First über der Grundfläche.
+  assert.match(spritesSrc, /wallFace\(S, W/, 'linke Wand fehlt');
+  assert.match(spritesSrc, /wallFace\(S, E/, 'rechte Wand fehlt');
+  assert.match(spritesSrc, /const RA = /, 'Dachfirst fehlt');
 });

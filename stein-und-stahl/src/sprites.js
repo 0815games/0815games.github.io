@@ -2018,3 +2018,348 @@ export function drawBlueprint(ctx, type, color, valid) {
 }
 
 export { mulberry, mix };
+
+// ---------------------------------------------------------------- Isometrie
+// Gebäude in echter 2:1-Ansicht: zwei sichtbare Wandseiten und eine
+// Dachfläche, die als Raute nach hinten läuft. Alle Maße in Sprite-Einheiten;
+// die Umrechnung von Kacheln auf Bildpunkte macht der Aufrufer.
+//
+// Achsen: isoX nach rechts-unten (Südost), isoY nach links-unten (Südwest),
+// beide je halbe Rautenbreite. Höhe zeigt nach oben (negatives y).
+
+const FACING = {
+  // Wandflächen: links (Süd→West) etwas dunkler, rechts (Süd→Ost) heller —
+  // das Licht kommt von links oben.
+  left: (hex) => shade(hex, -0.1),
+  right: (hex) => shade(hex, 0.04),
+};
+
+/**
+ * Ein Haus in isometrischer 2:1-Ansicht.
+ *
+ * Grundriss ist eine Raute: Nord (0,-by), Ost (bx,0), Süd (0,by), West (-bx,0).
+ * Die Kamera blickt von Süd, sieht also die beiden vorderen Wandflächen
+ * Süd→West (links) und Süd→Ost (rechts). Darüber liegt ein Walmdach: zwei
+ * trapezförmige Flächen parallel zum First, zwei dreieckige an den Enden.
+ * Senkrechte Kanten stehen im Bild senkrecht, Wandkanten laufen mit 1/2
+ * Steigung — genau die 2:1-Raute.
+ */
+function isoHouse(c, opt) {
+  const {
+    bx, by, h, wall = '#c2a273', roof = { top: '#d7a55f', low: '#8e5f2c' },
+    plinth = null, windows = 2, door = true, roofH = null, overhang = 4,
+  } = opt;
+  const rh = roofH == null ? h * 0.55 : roofH;
+  const N = { x: 0, y: -by }, E = { x: bx, y: 0 }, S = { x: 0, y: by }, W = { x: -bx, y: 0 };
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const up = (p, d) => ({ x: p.x, y: p.y - d });
+
+  // Sockel: flache Raute, etwas größer als das Haus
+  if (plinth) {
+    c.beginPath();
+    c.moveTo(0, N.y - 3);
+    c.lineTo(E.x + 3, E.y);
+    c.lineTo(0, S.y + 3);
+    c.lineTo(W.x - 3, W.y);
+    c.closePath();
+    c.fillStyle = plinth;
+    c.fill();
+  }
+
+  // --- Wände: die beiden vorderen Flächen
+  const wallFace = (from, to, tone, alpha) => {
+    c.beginPath();
+    c.moveTo(from.x, from.y);
+    c.lineTo(to.x, to.y);
+    c.lineTo(to.x, to.y - h);
+    c.lineTo(from.x, from.y - h);
+    c.closePath();
+    const g = c.createLinearGradient(from.x, from.y - h, to.x, to.y);
+    g.addColorStop(0, shade(tone, 0.14));
+    g.addColorStop(1, shade(tone, -0.06));
+    c.fillStyle = g;
+    c.fill();
+    return { from, to };
+  };
+  wallFace(S, W, wall);
+  wallFace(S, E, wall);
+
+  // Mauerfugen
+  c.save();
+  c.globalAlpha = 0.14;
+  c.strokeStyle = '#40301e';
+  c.lineWidth = 0.7;
+  for (let i = 1; i < 4; i++) {
+    const t = i / 4;
+    for (const [a, b] of [[S, W], [S, E]]) {
+      const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+      c.beginPath();
+      c.moveTo(x, y - h);
+      c.lineTo(x, y);
+      c.stroke();
+    }
+  }
+  c.restore();
+
+  // --- Fenster: Parallelogramme auf der Wandfläche, der Neigung folgend
+  const windowOn = (a, b, t, wf) => {
+    const dx = (b.x - a.x) * wf * 0.5, dy = (b.y - a.y) * wf * 0.5;
+    const cx = a.x + (b.x - a.x) * t, cy = a.y + (b.y - a.y) * t;
+    const yTop = -h * 0.78, yBot = -h * 0.34;
+    c.beginPath();
+    c.moveTo(cx - dx, cy - dy + yTop);
+    c.lineTo(cx + dx, cy + dy + yTop);
+    c.lineTo(cx + dx, cy + dy + yBot);
+    c.lineTo(cx - dx, cy - dy + yBot);
+    c.closePath();
+    c.fillStyle = 'rgba(255, 226, 152, .9)';
+    c.fill();
+    c.strokeStyle = 'rgba(74, 48, 24, .5)';
+    c.lineWidth = 0.9;
+    c.stroke();
+  };
+  const slots = windows <= 1 ? [0.62] : windows === 2 ? [0.42, 0.74] : [0.32, 0.56, 0.8];
+  for (const t of slots) {
+    windowOn(S, W, t, 0.26);
+    windowOn(S, E, t, 0.26);
+  }
+
+  // --- Tür in der rechten Wand, nahe der Vorderecke
+  if (door) {
+    const a = S, b = E, t = 0.2;
+    const dx = (b.x - a.x) * 0.085, dy = (b.y - a.y) * 0.085;
+    const cx = a.x + (b.x - a.x) * t, cy = a.y + (b.y - a.y) * t;
+    c.beginPath();
+    c.moveTo(cx - dx, cy - dy - h * 0.62);
+    c.lineTo(cx + dx, cy + dy - h * 0.62);
+    c.lineTo(cx + dx, cy + dy);
+    c.lineTo(cx - dx, cy - dy);
+    c.closePath();
+    c.fillStyle = 'rgba(58, 38, 20, .92)';
+    c.fill();
+  }
+
+  // --- Dach: Walmdach über der Raute.
+  // Hergeleitet aus der 2:1-Projektion: First parallel zur Nordost-Kante,
+  // Länge = halbe Diagonale, Höhe rh. Sichtbar sind die große Fläche über der
+  // Südwest-Traufe (Viereck) und die Walmfläche am Südost-Eck (Dreieck).
+  const ob = overhang;
+  const Nt = { x: N.x, y: N.y - ob - h };
+  const Et = { x: E.x + ob * 1.7, y: E.y - h };
+  const St = { x: S.x, y: S.y + ob - h };
+  const Wt = { x: W.x - ob * 1.7, y: W.y - h };
+  const RA = { x: -bx / 4, y: -by / 4 - h - rh };
+  const RB = { x: bx / 4, y: by / 4 - h - rh };
+
+  const fillPoly = (pts, c0, c1) => {
+    c.beginPath();
+    c.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+    c.closePath();
+    const g = c.createLinearGradient(c0.x, c0.y, c1.x, c1.y);
+    g.addColorStop(0, roof.top);
+    g.addColorStop(1, roof.low);
+    c.fillStyle = g;
+    c.fill();
+  };
+  // große Fläche (Südwest-Traufe → First), hell — Licht von links oben
+  fillPoly([St, Wt, RA, RB], RB, St);
+  // Walmfläche am Südost-Eck: dieselbe Farbfamilie, eine Stufe dunkler
+  const tri = c.createLinearGradient(RB.x, RB.y, St.x, St.y);
+  tri.addColorStop(0, shade(roof.top, -0.1));
+  tri.addColorStop(1, shade(roof.low, -0.05));
+  c.beginPath();
+  c.moveTo(St.x, St.y);
+  c.lineTo(Et.x, Et.y);
+  c.lineTo(RB.x, RB.y);
+  c.closePath();
+  c.fillStyle = tri;
+  c.fill();
+  // Die beiden hinteren Flächen liegen außer Sicht.
+
+  // Traufkanten abdunkeln
+  c.strokeStyle = 'rgba(40, 24, 10, .38)';
+  c.lineWidth = 1.7;
+  c.beginPath();
+  c.moveTo(St.x, St.y); c.lineTo(Wt.x, Wt.y);
+  c.moveTo(St.x, St.y); c.lineTo(Et.x, Et.y);
+  c.stroke();
+  // Firstkante
+  c.strokeStyle = 'rgba(255, 240, 200, .42)';
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.moveTo(RA.x, RA.y); c.lineTo(RB.x, RB.y);
+  c.stroke();
+  // Schindelreihen parallel zur Traufe
+  c.save();
+  c.globalAlpha = 0.14;
+  c.strokeStyle = '#3a2412';
+  c.lineWidth = 0.8;
+  for (let i = 1; i <= 4; i++) {
+    const t = i / 5;
+    const p1 = { x: St.x + (Wt.x - St.x) * t, y: St.y + (Wt.y - St.y) * t };
+    const p2 = { x: RB.x + (RA.x - RB.x) * t, y: RB.y + (RA.y - RB.y) * t };
+    c.beginPath(); c.moveTo(p1.x, p1.y); c.lineTo(p2.x, p2.y); c.stroke();
+  }
+  c.restore();
+  return { top: RA.y, bx, by, h, rh };
+}
+
+/**
+ * Gebäude in isometrischer Ansicht. Ersetzt die frontale Zeichnung: jedes
+ * Gebäude steht auf einem Kachelfeld, hat zwei sichtbare Wandseiten und ein
+ * Dach, das den Platz nach hinten ausfüllt.
+ * opts.spanX / opts.spanY = halbe Feldbreite/-tiefe in Bildpunkten.
+ */
+export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
+  const c = playerColor || { main: '#5aa9e6', dark: '#2b6ea8', light: '#bfe2ff' };
+  const spanX = Math.max(26, (opts.spanX || 44) * 0.86);
+  const spanY = Math.max(18, (opts.spanY || 34) * 0.86);
+  ctx.save();
+  switch (type) {
+    case 'townCenter': {
+      isoHouse(ctx, {
+        bx: spanX, by: spanY, h: spanY * 1.5, wall: '#c9b795', plinth: '#a49c8e',
+        roof: { top: '#d8a761', low: '#8c5c2a' }, windows: 3, roofH: spanY * 0.95,
+      });
+      // Seitenturm mit Spitzdach, links an der Wand
+      ctx.save();
+      ctx.translate(-spanX * 0.66, -spanY * 0.18);
+      isoHouse(ctx, {
+        bx: spanX * 0.3, by: spanY * 0.3, h: spanY * 2.1, wall: '#b3a68d', plinth: '#968e80',
+        roof: { top: '#c25a43', low: '#6d2c22' }, windows: 1, door: false, roofH: spanY * 0.6,
+      });
+      // Fahne auf dem Turm
+      ctx.fillStyle = c.main;
+      ctx.fillRect(-1, -108, 2, 18);
+      ctx.beginPath();
+      ctx.moveTo(1, -108);
+      ctx.lineTo(17, -103);
+      ctx.lineTo(1, -98);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      // Rauch
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = '#e8e2d4';
+      for (let i = 0; i < 3; i++) {
+        const t = ((time * 0.24 + i / 3) % 1);
+        ctx.beginPath();
+        ctx.ellipse(spanX * 0.25 + t * 10, -76 - t * 34, 5 + t * 8, 4 + t * 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      break;
+    }
+    case 'house': {
+      isoHouse(ctx, {
+        bx: spanX, by: spanY, h: spanY * 0.95, wall: '#c8aa79', plinth: '#8f8a80',
+        roof: { top: '#c98a55', low: '#7d4a24' }, windows: 2, roofH: spanY * 0.75,
+      });
+      break;
+    }
+    case 'farm': {
+      isoHouse(ctx, {
+        bx: spanX * 0.8, by: spanY * 0.8, h: spanY * 0.8, wall: '#b9985f', plinth: '#7f7449',
+        roof: { top: '#c8b05a', low: '#7d6a2a' }, windows: 1, roofH: spanY * 0.6,
+      });
+      // Feldstreifen davor
+      ctx.save();
+      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = '#d8c266';
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 4; i++) {
+        const t = 0.2 + i * 0.2;
+        ctx.beginPath();
+        ctx.moveTo(-spanX * 0.9, spanY * t);
+        ctx.lineTo(spanX * 0.9, spanY * (t + 0.35));
+        ctx.stroke();
+      }
+      ctx.restore();
+      break;
+    }
+    case 'lumberCamp':
+    case 'miningCamp': {
+      isoHouse(ctx, {
+        bx: spanX * 0.92, by: spanY * 0.92, h: spanY * 0.7, wall: '#a98354', plinth: '#7d6a52',
+        roof: { top: type === 'lumberCamp' ? '#8f7a4a' : '#8d8a86', low: '#5d4a2c' },
+        windows: 1, roofH: spanY * 0.55,
+      });
+      // Holzstapel bzw. Steinhaufen daneben
+      ctx.save();
+      ctx.fillStyle = type === 'lumberCamp' ? '#8a6234' : '#9a958c';
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.ellipse(-spanX * 0.55 + i * 7, spanY * 0.55, 6, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      break;
+    }
+    case 'barracks':
+    case 'stable':
+    case 'siegeWorkshop': {
+      isoHouse(ctx, {
+        bx: spanX, by: spanY, h: spanY * 1.1, wall: '#b9a480', plinth: '#8c8273',
+        roof: { top: '#a8a08f', low: '#5f5a4d' }, windows: 2, roofH: spanY * 0.7,
+      });
+      // Wimpel am First
+      ctx.fillStyle = c.main;
+      ctx.beginPath();
+      ctx.moveTo(spanX * 0.3, -62);
+      ctx.lineTo(spanX * 0.3 + 14, -58);
+      ctx.lineTo(spanX * 0.3, -54);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    case 'blacksmith': {
+      isoHouse(ctx, {
+        bx: spanX * 0.9, by: spanY * 0.9, h: spanY * 0.65, wall: '#a89078', plinth: '#7a6a58',
+        roof: { top: '#8d7a68', low: '#4e4034' }, windows: 1, roofH: spanY * 0.45,
+      });
+      // glühende Esse
+      ctx.save();
+      const glow = ctx.createRadialGradient(spanX * 0.4, spanY * 0.3, 0, spanX * 0.4, spanY * 0.3, 26);
+      glow.addColorStop(0, 'rgba(255, 150, 60, .55)');
+      glow.addColorStop(1, 'rgba(255, 120, 40, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(-spanX, -20, spanX * 2, spanY * 2 + 20);
+      ctx.restore();
+      break;
+    }
+    case 'tower': {
+      isoHouse(ctx, {
+        bx: spanX * 0.72, by: spanY * 0.72, h: spanY * 2.6, wall: '#a9a294', plinth: '#8a8378',
+        roof: { top: '#b3533f', low: '#5f2a20' }, windows: 1, door: false, roofH: spanY * 0.62,
+      });
+      break;
+    }
+    case 'wonder': {
+      isoHouse(ctx, {
+        bx: spanX, by: spanY, h: spanY * 2.2, wall: '#d3c49f', plinth: '#a59c86',
+        roof: { top: '#e0c078', low: '#8a6a2c' }, windows: 4, roofH: spanY * 1.1,
+      });
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 236, 178, .85)';
+      ctx.beginPath();
+      ctx.ellipse(0, -150, 7, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      break;
+    }
+    default: {
+      isoHouse(ctx, { bx: spanX, by: spanY, h: spanY * 1.0, wall: '#bda57f', roof: { top: '#b08a5c', low: '#6b4a2a' }, windows: 1, roofH: spanY * 0.65 });
+    }
+  }
+  // Bodenschatten: dunkle Raute unter dem Bau
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = 'rgba(18, 22, 12, .26)';
+  ctx.beginPath();
+  ctx.ellipse(0, spanY * 0.35, spanX * 1.02, spanY * 0.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
