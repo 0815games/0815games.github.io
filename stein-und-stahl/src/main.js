@@ -22,6 +22,7 @@ import { loadSettings, saveSettings as persistSettings, resetSettings } from './
 import { settingsHtml, bindSettings, syncSettings } from './settingsui.js';
 import { music } from './music.js';
 import { paintKeyArt } from './intro.js';
+import { paintMenuBackdrop } from './menuscene.js';
 import { drawLogo, paintLogo, LOGO_DURATION } from './logo.js';
 import { createIntro } from './introplayer.js';
 import {
@@ -1817,6 +1818,24 @@ function drawOrders(g, ts) {
 // Hügel, Wald, Sonnenaufgang. Sie wird einmalig gerendert und leicht
 // parallax verschoben, wenn die Maus wandert.
 function renderMenuScene() {
+  const canvas = document.getElementById('menu-scene');
+  if (!canvas) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(320, canvas.clientWidth || window.innerWidth || 1024);
+  const h = Math.max(240, canvas.clientHeight || window.innerHeight || 720);
+  canvas.width = Math.floor(w * dpr);
+  canvas.height = Math.floor(h * dpr);
+  const c = canvas.getContext('2d');
+  if (!c) return;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Die gemalte Gasse trägt das Menü: Marktstände links, Fachwerk mit offener
+  // Werkstatt rechts, Wimpelkette darüber — wie eine Titelszene im Vorbild.
+  try { paintMenuBackdrop(c, w, h); } catch (err) { console.warn('Menükulisse', err); }
+}
+
+/** Alte Startszene (Siedlung am Fluss) — bleibt für Ruhestands-Bildschirme. */
+// eslint-disable-next-line no-unused-vars
+function renderMenuSceneLegacy() {
   const canvas = document.getElementById('menu-scene');
   if (!canvas) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -3919,31 +3938,43 @@ function showMenu(mode = 'start') {
   const neverBox = introEl?.querySelector('[data-intro-never]');
   if (neverBox) neverBox.checked = !settings.introOn;
   if (mode === 'start') {
+    els.menuCard.classList.add('menu-start');
     els.menuCard.innerHTML = `
-      <div class="menu-art-wide"><canvas id="menu-keyart" aria-hidden="true"></canvas><span class="menu-badge">Fassung ${APP_VERSION}</span></div>
+      <canvas class="menu-emblem" id="menu-emblem" aria-hidden="true"></canvas>
       <div class="menu-logo"><canvas id="menu-logo" aria-label="Stein &amp; Stahl"></canvas></div>
       <p class="kicker">${APP_VERSION_NAME} · ECHTZEIT-STRATEGIE</p>
       <p class="tagline">Baue deine Siedlung, sammle Rohstoffe, bilde ein Heer und schlage den Feind, bevor er dich findet.</p>
+
+      <nav class="menu-hall" aria-label="Hauptmenü">
+        ${running ? `<button type="button" class="hall primary" data-resume><i class="hall-ico" aria-hidden="true"></i><span><b>Weiterspielen</b><small>${formatClock(ui.game.time)} gespielt</small></span></button>` : ''}
+        <button type="button" class="hall${running ? '' : ' primary'}" data-new data-hall="spiel"><i class="hall-ico" aria-hidden="true"></i><span><b>Neue Partie</b><small>Ein Tal, ein Dorf, ein Feind</small></span></button>
+        <button type="button" class="hall" data-continue ${hasSave() ? '' : 'disabled'}><i class="hall-ico" aria-hidden="true"></i><span><b>Fortsetzen</b><small>${hasSave() ? 'Gespeicherten Stand laden' : 'Kein Spielstand vorhanden'}</small></span></button>
+        <button type="button" class="hall" data-settings><i class="hall-ico" aria-hidden="true"></i><span><b>Einstellungen</b><small>Ton, Grafik, Bedienung</small></span></button>
+        <button type="button" class="hall" data-help><i class="hall-ico" aria-hidden="true"></i><span><b>Steuerung</b><small>Tasten und Gesten</small></span></button>
+        <button type="button" class="hall" data-journal-menu><i class="hall-ico" aria-hidden="true"></i><span><b>Tagebuch</b><small>Chronik und Patchnotes</small></span></button>
+      </nav>
+
       <div class="menu-load" aria-hidden="true"><b>Lade Siedlung</b><i data-load-bar></i></div>
-      <div class="menu-actions">
-        ${running ? '<button type="button" class="primary" data-resume>Weiterspielen</button>' : ''}
-        <button type="button" class="${running ? '' : 'primary'}" data-new>Neue Partie</button>
-        <button type="button" data-continue ${hasSave() ? '' : 'disabled'}>Fortsetzen</button>
-        <button type="button" data-settings>Einstellungen</button>
-        <button type="button" data-help>Steuerung</button>
-        <button type="button" data-journal-menu>Tagebuch</button>
-      </div>
-      <div class="diff-row" role="radiogroup" aria-label="Schwierigkeit">
-        ${Object.values(DIFFICULTIES).map(d => `<button type="button" class="${d.id === diffKey ? 'on' : ''}" data-diff="${d.id}" role="radio" aria-checked="${d.id === diffKey}"><b>${d.name}</b><small>${d.desc}</small></button>`).join('')}
-      </div>
-      <p class="menu-foot">Tipp: Erst Dorfbewohner auf Holz und Beeren schicken, dann Häuser bauen.</p>
-      <p class="menu-foot">Fassung ${APP_VERSION} · ${APP_VERSION_NAME} · <a href="#" data-whatsnew>Was ist neu?</a> · <a href="#" data-journal>alle Patchnotes</a></p>
-      <button type="button" class="sound-toggle" data-sound aria-pressed="${ui.soundOn}"><i class="ico-act" style="background-image:var(--icon-act-${ui.soundOn ? 'sound-on' : 'sound-off'})"></i>${ui.soundOn ? 'Ton an' : 'Ton aus'}</button>
-      <p class="menu-foot"><a href="../index.html">← Zurück zur Spielebibliothek</a></p>`;
-    paintMenuKeyArt();
+
+      <section class="menu-shield" aria-label="Schwierigkeit">
+        <div class="shield-plate">
+          <p class="shield-title">Schwierigkeit</p>
+          <div class="diff-row" role="radiogroup" aria-label="Schwierigkeit">
+            ${Object.values(DIFFICULTIES).map(d => `<button type="button" class="${d.id === diffKey ? 'on' : ''}" data-diff="${d.id}" role="radio" aria-checked="${d.id === diffKey}"><b>${d.name}</b><small>${d.desc}</small></button>`).join('')}
+          </div>
+        </div>
+      </section>
+
+      <div class="menu-corner">
+        <button type="button" class="sound-toggle" data-sound aria-pressed="${ui.soundOn}"><i class="ico-act" style="background-image:var(--icon-act-${ui.soundOn ? 'sound-on' : 'sound-off'})"></i>${ui.soundOn ? 'Ton an' : 'Ton aus'}</button>
+        <p class="menu-foot"><span class="menu-version">Fassung ${APP_VERSION}</span> · <a href="#" data-whatsnew>Was ist neu?</a> · <a href="#" data-journal>Patchnotes</a></p>
+        <p class="menu-foot"><a href="../index.html">← Spielebibliothek</a></p>
+      </div>`;
+    paintMenuEmblem();
     paintMenuLogo(true);
     fillMenuLoad();
   }
+  if (mode !== 'start') els.menuCard.classList.remove('menu-start');
   if (mode === 'settings') {
     els.menuCard.innerHTML = `
       <p class="kicker">EINSTELLUNGEN</p>
@@ -4039,6 +4070,95 @@ function paintMenuLogo(animate = false) {
   // Sicherheitsnetz: läuft keine Bildwiederholung an (reduzierte Bewegung,
   // Hintergrund-Tab), steht das Logo trotzdem fertig da.
   setTimeout(() => { if (!frames && cv.isConnected) draw(Infinity); }, 220);
+}
+
+/**
+ * Wappen neben der Wortmarke: ein Schild mit Amboss und gekreuztem Hammer —
+ * das Zeichen des Spiels, größer und in Metalloptik.
+ */
+function paintMenuEmblem() {
+  const cv = document.getElementById('menu-emblem');
+  if (!cv) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(64, cv.clientWidth || 120);
+  const h = Math.max(80, cv.clientHeight || 150);
+  cv.width = Math.floor(w * dpr);
+  cv.height = Math.floor(h * dpr);
+  const c = cv.getContext('2d');
+  if (!c) return;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, w, h);
+  const cx = w / 2;
+  // Schildform
+  const shield = () => {
+    c.beginPath();
+    c.moveTo(cx - w * 0.42, h * 0.1);
+    c.lineTo(cx + w * 0.42, h * 0.1);
+    c.lineTo(cx + w * 0.42, h * 0.52);
+    c.quadraticCurveTo(cx + w * 0.4, h * 0.84, cx, h * 0.97);
+    c.quadraticCurveTo(cx - w * 0.4, h * 0.84, cx - w * 0.42, h * 0.52);
+    c.closePath();
+  };
+  // Metall
+  const metal = c.createLinearGradient(cx - w * 0.4, 0, cx + w * 0.4, h);
+  metal.addColorStop(0, '#e9eef2');
+  metal.addColorStop(0.35, '#b8c2c9');
+  metal.addColorStop(0.6, '#8e9aa2');
+  metal.addColorStop(1, '#5d686f');
+  shield();
+  c.fillStyle = metal;
+  c.fill();
+  c.strokeStyle = '#3b444a';
+  c.lineWidth = Math.max(2, w * 0.03);
+  c.stroke();
+  // Zierband
+  shield();
+  c.save();
+  c.clip();
+  c.fillStyle = 'rgba(240, 193, 74, .9)';
+  c.fillRect(0, h * 0.12, w, h * 0.035);
+  c.fillStyle = 'rgba(40, 50, 56, .18)';
+  c.fillRect(0, h * 0.55, w, h * 0.02);
+  c.restore();
+  // Hammer und Amboss
+  c.save();
+  c.translate(cx, h * 0.52);
+  // Amboss
+  c.fillStyle = '#2f383d';
+  c.beginPath();
+  c.moveTo(-w * 0.2, h * 0.06);
+  c.lineTo(w * 0.2, h * 0.06);
+  c.lineTo(w * 0.14, h * 0.02);
+  c.lineTo(w * 0.1, h * 0.02);
+  c.lineTo(w * 0.12, -h * 0.06);
+  c.lineTo(-w * 0.12, -h * 0.06);
+  c.lineTo(-w * 0.1, h * 0.02);
+  c.lineTo(-w * 0.14, h * 0.02);
+  c.closePath();
+  c.fill();
+  c.fillStyle = '#465157';
+  c.fillRect(-w * 0.16, -h * 0.05, w * 0.32, h * 0.018);
+  // Hammer, schräg darüber
+  c.rotate(-0.5);
+  c.fillStyle = '#6b4a2a';
+  c.fillRect(-w * 0.02, -h * 0.34, w * 0.055, h * 0.34);
+  c.fillStyle = '#3a4247';
+  c.beginPath();
+  c.roundRect(-w * 0.12, -h * 0.4, w * 0.26, h * 0.09, w * 0.02);
+  c.fill();
+  c.fillStyle = 'rgba(255, 255, 255, .28)';
+  c.fillRect(-w * 0.1, -h * 0.39, w * 0.2, h * 0.015);
+  c.restore();
+  // Glanzkante
+  c.save();
+  shield();
+  c.clip();
+  const shine = c.createLinearGradient(0, 0, w * 0.7, h * 0.8);
+  shine.addColorStop(0, 'rgba(255, 255, 255, .34)');
+  shine.addColorStop(0.4, 'rgba(255, 255, 255, 0)');
+  c.fillStyle = shine;
+  c.fillRect(0, 0, w, h);
+  c.restore();
 }
 
 /** Titelfläche im Startbildschirm malen — groß, gemalt, ohne Bilddatei. */
@@ -4522,7 +4642,7 @@ window.__steinUndStahl = {
   get settings() { return settings; }, applySetting, intro, music, paintMenuKeyArt, drawCritters, updateHud,
   hasSave, handleRightClick, placeFromGhost, render, resize,
   openJournal, closeJournal, selectInRadius, updateSheetMetrics, updateTopbarMetrics, updateBuildBar, ownsPoint, toggleKeysSheet,
-  centerOn, worldToScreen, screenToWorld,
+  centerOn, worldToScreen, screenToWorld, clampCamera, cameraLimits, panBy, selectInRect,
   setGroup, selectGroup, renderSquads, loadSquads, saveSquads,
   spriteStats, perfStats: () => ({ terrainBlocks: ui.terrain ? ui.terrain.painted.size : 0, sprites: spriteStats() }),
 };

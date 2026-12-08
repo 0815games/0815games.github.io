@@ -1524,3 +1524,195 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
 .news-btn.fresh { border-color: #e7c479aa; color: #f3e7c4; }
 .news-btn.fresh b { animation: newsPulse 1.8s ease-in-out infinite; }
 @keyframes newsPulse { 50% { box-shadow: 0 0 0 4px #e7c47933; } }
+
+/* ============================================================ Hauptmenü */
+/* Vorbild ist die Titelszene klassischer Aufbauspiele: links eine senkrechte
+   Leiste mit ausgeschlagenen Holztafeln, rechts ein großes Wappen, dazwischen
+   die Wortmarke. Die Kulisse (Marktplatz) liegt darunter als Canvas. */
+
+.menu-card.menu-start {
+  width: min(1080px, 100%);
+  max-height: calc(100vh - 28px);
+  display: grid;
+  grid-template-columns: minmax(250px, 0.9fr) minmax(240px, 1.15fr) minmax(180px, 0.62fr);
+  grid-template-areas:
+    "hall logo shield"
+    "hall tag  shield"
+    "hall load shield"
+    "hall corner shield";
+  align-items: start;
+  gap: 10px 22px;
+  padding: 20px 24px;
+  border-radius: 22px;
+  border: 1px solid rgba(226, 204, 150, .3);
+  background:
+    radial-gradient(ellipse at 76% 22%, rgba(240, 193, 74, .12), transparent 58%),
+    linear-gradient(160deg, rgba(24, 28, 21, .94), rgba(12, 15, 11, .97));
+  box-shadow: 0 40px 90px rgba(0, 0, 0, .68), inset 0 1px 0 rgba(255, 244, 214, .1);
+  text-align: left;
+}
+
+/* Wortmarke in der Mitte */
+.menu-start .menu-logo {
+  grid-area: logo;
+  align-self: end;
+  margin: 0;
+  padding-top: 6px;
+}
+.menu-start .menu-logo canvas { width: 100%; height: clamp(64px, 8vw, 118px); display: block; }
+.menu-start .kicker { grid-area: tag; margin: 0; }
+.menu-start .tagline {
+  grid-area: tag;
+  margin: 20px 0 0;
+  max-width: none;
+  color: #d8cfb6;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+/* Senkrechte Menüleiste: die Knöpfe sehen aus wie ausgeschlagene Holztafeln. */
+.menu-hall {
+  grid-area: hall;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 6px 0 0;
+}
+.menu-hall .hall {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 16px 11px 12px;
+  text-align: left;
+  border: 1px solid rgba(214, 196, 140, .28);
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(74, 58, 36, .95), rgba(46, 35, 21, .96)),
+    repeating-linear-gradient(90deg, rgba(255, 236, 196, .05) 0 2px, transparent 2px 9px);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, .18), 0 6px 14px rgba(0, 0, 0, .42);
+  color: #f1e4c4;
+  transition: transform .12s ease, border-color .15s ease, filter .15s ease;
+}
+.menu-hall .hall b {
+  display: block;
+  font-size: 15px;
+  letter-spacing: .03em;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .55);
+}
+.menu-hall .hall small {
+  display: block;
+  margin-top: 2px;
+  color: #c9bb9a;
+  font-size: 10.5px;
+  letter-spacing: .02em;
+}
+.menu-hall .hall:hover:not([disabled]) {
+  transform: translateX(3px);
+  border-color: rgba(240, 193, 74, .75);
+  filter: brightness(1.09);
+}
+.menu-hall .hall:focus-visible { outline: 2px solid #f0c14a; outline-offset: 2px; }
+.menu-hall .hall[disabled] { opacity: .45; cursor: not-allowed; }
+.menu-hall .hall.primary {
+  border-color: rgba(240, 193, 74, .8);
+  background:
+    linear-gradient(180deg, rgba(126, 92, 34, .96), rgba(84, 60, 20, .97)),
+    repeating-linear-gradient(90deg, rgba(255, 240, 196, .06) 0 2px, transparent 2px 9px);
+}
+.menu-hall .hall.primary b { color: #ffe9b4; }
+.menu-hall .hall-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(240, 220, 170, .35);
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 244, 214, .5), rgba(180, 152, 96, .18) 55%, rgba(0, 0, 0, .3)),
+    linear-gradient(160deg, #6c5a3a, #33281a);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, .3), 0 2px 5px rgba(0, 0, 0, .5);
+}
+.menu-hall .hall:nth-child(2) .hall-ico { background-image: radial-gradient(circle at 50% 42%, #f3dda0 0 30%, transparent 32%), linear-gradient(160deg, #6c5a3a, #33281a); }
+.menu-hall .hall:nth-child(3) .hall-ico { background-image: linear-gradient(125deg, transparent 44%, #e8d6a6 45% 55%, transparent 56%), linear-gradient(160deg, #6c5a3a, #33281a); }
+.menu-hall .hall:nth-child(4) .hall-ico { background-image: radial-gradient(circle at 50% 50%, #e6cf9a 0 20%, transparent 22%), conic-gradient(from 0deg, #d9c58f 0 12%, transparent 12% 25%, #d9c58f 25% 37%, transparent 37% 50%, #d9c58f 50% 62%, transparent 62% 75%, #d9c58f 75% 87%, transparent 87%); }
+.menu-hall .hall:nth-child(5) .hall-ico { background-image: linear-gradient(180deg, #ecdcaf 0 28%, transparent 30%), linear-gradient(90deg, transparent 44%, #ecdcaf 45% 55%, transparent 56%); }
+
+/* Wappen rechts */
+.menu-shield {
+  grid-area: shield;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding-top: 4px;
+}
+.menu-emblem {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: clamp(52px, 6vw, 78px);
+  height: clamp(64px, 7.6vw, 98px);
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .6));
+  pointer-events: none;
+}
+.shield-plate {
+  width: 100%;
+  padding: 12px 11px 13px;
+  border-radius: 14px;
+  border: 1px solid rgba(226, 204, 150, .32);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(240, 193, 74, .14), transparent 70%),
+    linear-gradient(180deg, rgba(44, 39, 27, .96), rgba(24, 21, 15, .97));
+  box-shadow: inset 0 1px 0 rgba(255, 244, 214, .14), 0 12px 26px rgba(0, 0, 0, .5);
+}
+.shield-title {
+  margin: 0 0 8px;
+  color: var(--gold);
+  font-size: 10px;
+  letter-spacing: .26em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.menu-shield .diff-row { grid-template-columns: 1fr; margin: 0; gap: 7px; }
+.menu-shield .diff-row button { text-align: left; }
+
+/* Ladebalken und Fußzeile */
+.menu-start .menu-load { grid-area: load; margin-top: 12px; }
+.menu-corner {
+  grid-area: corner;
+  align-self: end;
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.menu-start .menu-foot { margin: 0; text-align: left; }
+.menu-start .sound-toggle { justify-self: start; }
+
+@media (max-width: 860px) {
+  .menu-card.menu-start {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "logo"
+      "tag"
+      "hall"
+      "shield"
+      "load"
+      "corner";
+    padding: 16px;
+    gap: 10px;
+  }
+  .menu-card.menu-start .tagline { margin-top: 2px; }
+  .menu-hall { display: grid; grid-template-columns: 1fr 1fr; }
+  .menu-hall .hall { grid-template-columns: 32px 1fr; padding: 9px 11px; }
+  .menu-hall .hall b { font-size: 13px; }
+  .menu-hall .hall small { display: none; }
+  .menu-hall .hall-ico { width: 26px; height: 26px; }
+  .menu-emblem { width: 44px; height: 54px; top: 10px; right: 10px; }
+  .menu-shield .diff-row { grid-template-columns: repeat(3, 1fr); }
+  .menu-shield .diff-row button { text-align: center; }
+  .menu-shield .diff-row small { display: none; }
+}
+@media (max-width: 460px) {
+  .menu-hall { grid-template-columns: 1fr; }
+  .menu-hall .hall small { display: block; font-size: 10px; }
+}
