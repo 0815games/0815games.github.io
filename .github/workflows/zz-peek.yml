@@ -44,7 +44,16 @@ jobs:
                 buildings: g.buildings.length, units: g.units.length,
                 tc: tc ? [tc.tx, tc.ty, tc.w, tc.h] : null,
                 unit0: g.units[0] ? [g.units[0].x, g.units[0].y] : null,
-                proj: (()=>{ const a = window.__steinUndStahl; return null; })() };
+                proj: (()=>{
+                  const S = window.__steinUndStahl;
+                  const out = {};
+                  for (const [name, pt] of [['tc', [tc.tx+1.5, tc.ty+1.5]], ['u0', [g.units[0].x, g.units[0].y]], ['origin',[0,0]]]) {
+                    const s2 = S.worldToScreen(pt[0], pt[1]);
+                    const back = S.screenToWorld(s2.x, s2.y);
+                    out[name] = [Math.round(s2.x), Math.round(s2.y), +back.x.toFixed(2), +back.y.toFixed(2)];
+                  }
+                  return out;
+                })() };
             });
             console.log(JSON.stringify(d));
             if (errs.length) console.log('FEHLER', errs.slice(0,3));
