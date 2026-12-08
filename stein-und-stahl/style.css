@@ -691,6 +691,11 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
 }
 .menu-card {
   position: relative;
+  /* Nie höher als das Fenster: sonst ragen Fußzeile und Schwierigkeitswahl
+     am Laptop und am Handy unten heraus. */
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-color: rgba(226, 204, 150, .34);
   box-shadow: 0 40px 90px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 244, 214, .12);
 }
@@ -752,6 +757,16 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   border-bottom: 1px solid #ffffff12;
   overflow-x: auto;
   scrollbar-width: none;
+  position: relative;
+}
+/* Der Knopf sitzt fest am rechten Rand. Vorher scrollte er mit der
+   Reiterleiste weg und war am Tablet halb aus dem Bild. */
+.journal-tabs .journal-close {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: #1d2118;
+  box-shadow: -10px 0 12px #1d2118;
 }
 .journal-tabs::-webkit-scrollbar { display: none; }
 .jt {
