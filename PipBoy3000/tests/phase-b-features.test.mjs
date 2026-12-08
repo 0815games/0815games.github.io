@@ -554,22 +554,34 @@ test('Neue Städte (Oase Neu-Arroyo & Stahl-Zitadelle), Stadtplatz, Karawanen-Sc
   assert.deepEqual(Navigation.zielAusQuest('q_visit_citadel'), citLoc);
 
   // Städte rendern & Bewohner-Dialog / Schnellreise prüfen
-  Game.state.caps = 100;
+  Game.state.caps = 500;
   Game.state.discoveredPOIs = {
-    [`${WorldGen.locations.city.x},${WorldGen.locations.city.y}`]: ['C'],
-    [`${oasisLoc.x},${oasisLoc.y}`]: ['O'],
-    [`${citLoc.x},${citLoc.y}`]: ['Z']
+    [`${WorldGen.locations.city.x},${WorldGen.locations.city.y}`]: ['C']
   };
   UI.renderCity('new_arroyo');
   assert.ok(window.document.getElementById('view-container').textContent.includes('OASE NEU-ARROYO'));
   assert.ok(window.document.getElementById('view-container').textContent.includes('OASEN-HEILQUELLE'));
 
+  // Unbesuchte Städte lassen sich über die Karawane weder direkt bereisen noch selbst per KK freischalten
+  assert.equal(Game.travelBetweenCities('steel_citadel'), false);
+  UI.renderCaravanTravel('new_arroyo');
+  const caravanText = window.document.getElementById('view-container').textContent;
+  assert.ok(!caravanText.includes('ROUTE ERKUNDEN'), 'Routen dürfen nicht selbst freischaltbar sein');
+  assert.ok(caravanText.includes('NOCH NICHT BESUCHT'));
+
+  // Erst nach echtem Besuch/Entdecken der Zielstadt ist die Karawanen-Route offen und kostet spürbar (ab 120 KK nach Distanz)
+  Game.state.discoveredPOIs[`${oasisLoc.x},${oasisLoc.y}`] = ['O'];
+  Game.state.discoveredPOIs[`${citLoc.x},${citLoc.y}`] = ['Z'];
+  const expectedCost = Game.getCaravanTravelCost('steel_citadel');
+  assert.ok(expectedCost >= 120, `Karawanen-Preis muss zur Spielbalance passen (>= 120 KK, war ${expectedCost})`);
+
   UI.renderTownSquare('steel_citadel');
   assert.ok(window.document.getElementById('view-container').textContent.includes('Paladin Vance'));
 
+  const capsBeforeTravel = Game.state.caps;
   assert.equal(Game.travelBetweenCities('steel_citadel'), true);
   assert.equal(Game.state.currentCityId, 'steel_citadel');
-  assert.equal(Game.state.caps, 75);
+  assert.equal(Game.state.caps, capsBeforeTravel - expectedCost);
 
   // Wanderer-Begegnung
   if (!window.document.getElementById('dialog-overlay')) {
@@ -578,10 +590,11 @@ test('Neue Städte (Oase Neu-Arroyo & Stahl-Zitadelle), Stadtplatz, Karawanen-Sc
     window.document.body.appendChild(dlg);
   }
   Game.state.view = 'map';
+  const capsBeforeWanderer = Game.state.caps;
   Game.talkToWanderer(24, 24);
   assert.ok(window.document.getElementById('w-btn-rumor'));
   window.document.getElementById('w-btn-gift').click();
-  assert.equal(Game.state.caps, 87);
+  assert.equal(Game.state.caps, capsBeforeWanderer + 12);
   window.document.getElementById('w-btn-close').click();
   assert.equal(Game.state.inDialog, false);
 });
@@ -603,6 +616,7 @@ test('Städte-Ruf, Saloon/Ernte/Arena & Ödland-Radio-Funkfeuer funktionieren zu
   assert.equal(CityReputation.isFreeTravel(Game.state, 'new_arroyo'), true);
 
   Game.state.currentCityId = 'rusty_springs';
+  Game.state.visitedCities = { rusty_springs: true, new_arroyo: true };
   Game.state.caps = 100;
   assert.equal(Game.travelBetweenCities('new_arroyo'), true);
   assert.equal(Game.state.caps, 100, 'Verbündete reisen kostenlos nach Neu-Arroyo');

@@ -256,7 +256,7 @@ Object.assign(UI, {
                         <article data-monster-card="true" data-tier="${tier}" data-search="${searchIndex.replace(/"/g, '&quot;')}" class="border ${cardBorder} bg-black/85 p-3 mb-2.5 flex flex-col gap-2 transition-colors">
                             <div class="flex gap-3 items-start">
                                 <div class="relative w-24 h-20 sm:w-28 sm:h-24 border border-green-700 bg-black shrink-0 overflow-hidden flex items-center justify-center">
-                                    <img src="assets/monsters/${id}.jpg" alt="${m.name}" loading="lazy" class="w-full h-full object-cover opacity-90" style="mix-blend-mode: screen;" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
+                                    <img src="assets/monsters/${id}.jpg" alt="${m.name}" loading="lazy" class="w-full h-full object-cover opacity-90 artwork-soft" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
                                     <span class="hidden text-3xl">👾</span>
                                     <span class="absolute top-0.5 left-0.5 w-2 h-2 border-t border-l border-[#39ff14]/80 pointer-events-none"></span>
                                     <span class="absolute bottom-0.5 right-0.5 w-2 h-2 border-b border-r border-[#39ff14]/80 pointer-events-none"></span>
@@ -313,7 +313,7 @@ Object.assign(UI, {
                             <article data-monster-card="true" data-boss-card="true" data-tier="boss" data-search="${bossSearch.replace(/"/g, '&quot;')}" class="border border-red-600 bg-red-950/15 p-3 mb-2.5 flex flex-col gap-2">
                                 <div class="flex gap-3 items-start">
                                     <div class="relative w-24 h-20 sm:w-28 sm:h-24 border border-red-500 bg-black shrink-0 overflow-hidden flex items-center justify-center">
-                                        <img src="assets/monsters/${cfg.baseId}.jpg" alt="${cfg.name}" loading="lazy" class="w-full h-full object-cover opacity-95" style="mix-blend-mode: screen;" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
+                                        <img src="assets/monsters/${cfg.baseId}.jpg" alt="${cfg.name}" loading="lazy" class="w-full h-full object-cover opacity-95 artwork-soft" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
                                         <span class="hidden text-3xl">☠️</span>
                                         <span class="absolute top-0.5 right-0.5 bg-red-800 text-yellow-200 text-[9px] font-mono px-1 border border-red-500">BOSS</span>
                                     </div>
@@ -355,7 +355,7 @@ Object.assign(UI, {
                             <article data-apex-card="true" data-tier="apex" data-search="${apexSearch.replace(/"/g, '&quot;')}" class="border border-amber-500 bg-amber-950/15 p-3 mb-2.5 flex flex-col gap-2">
                                 <div class="flex gap-3 items-start">
                                     <div class="relative w-24 h-20 sm:w-28 sm:h-24 border border-amber-500 bg-black shrink-0 overflow-hidden flex items-center justify-center">
-                                        <img src="assets/monsters/${ab.baseMonsterId}.jpg" alt="${ab.name}" loading="lazy" class="w-full h-full object-cover opacity-95" style="mix-blend-mode: screen;" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
+                                        <img src="assets/monsters/${ab.baseMonsterId}.jpg" alt="${ab.name}" loading="lazy" class="w-full h-full object-cover opacity-95 artwork-soft" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
                                         <span class="hidden text-3xl">👑</span>
                                         <span class="absolute top-0.5 right-0.5 bg-amber-800 text-yellow-200 text-[9px] font-mono px-1 border border-amber-400">APEX</span>
                                     </div>

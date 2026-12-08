@@ -609,6 +609,21 @@ Object.assign(Game, {
         const cid = cityId || 'rusty_springs';
         this.state.currentCityId = cid;
         this.state.savedPosition = { x: this.state.player.x, y: this.state.player.y };
+        if (!this.state.visitedCities || typeof this.state.visitedCities !== 'object') this.state.visitedCities = {};
+        this.state.visitedCities[cid] = true;
+        const locMap = {
+            rusty_springs: { key: 'city', poi: 'C' },
+            new_arroyo: { key: 'oasis', poi: 'O' },
+            steel_citadel: { key: 'citadel', poi: 'Z' }
+        };
+        const cfg = locMap[cid];
+        const loc = cfg && typeof WorldGen !== 'undefined' && WorldGen.locations ? WorldGen.locations[cfg.key] : null;
+        if (cfg && loc) {
+            if (!this.state.discoveredPOIs || typeof this.state.discoveredPOIs !== 'object') this.state.discoveredPOIs = {};
+            const sk = `${loc.x},${loc.y}`;
+            if (!Array.isArray(this.state.discoveredPOIs[sk])) this.state.discoveredPOIs[sk] = [];
+            if (!this.state.discoveredPOIs[sk].includes(cfg.poi)) this.state.discoveredPOIs[sk].push(cfg.poi);
+        }
         const visitTarget = cid === 'rusty_springs' ? 'city' : cid;
         if(typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', visitTarget, 1);
         if (!this.state._firstCityRep || typeof this.state._firstCityRep !== 'object') this.state._firstCityRep = {};
@@ -751,6 +766,54 @@ Object.assign(Game, {
         this.saveGame();
     },
 
+    isCaravanRouteUnlocked: function(targetCityId) {
+        if (!this.state || !targetCityId) return false;
+        if ((this.state.currentCityId || 'rusty_springs') === targetCityId) return true;
+        if (this.state.visitedCities && this.state.visitedCities[targetCityId]) return true;
+        if (this.state._firstCityRep && this.state._firstCityRep[targetCityId]) return true;
+        const locMap = {
+            rusty_springs: { key: 'city', poi: 'C' },
+            new_arroyo: { key: 'oasis', poi: 'O' },
+            steel_citadel: { key: 'citadel', poi: 'Z' }
+        };
+        const cfg = locMap[targetCityId];
+        const loc = cfg && typeof WorldGen !== 'undefined' && WorldGen.locations ? WorldGen.locations[cfg.key] : null;
+        if (cfg && loc && this.state.discoveredPOIs && typeof this.state.discoveredPOIs === 'object') {
+            const pois = this.state.discoveredPOIs[`${loc.x},${loc.y}`];
+            if (Array.isArray(pois) && pois.includes(cfg.poi)) return true;
+        }
+        return false;
+    },
+
+    getCaravanTravelCost: function(targetCityId, fromCityId = null) {
+        if (!this.state || !targetCityId) return 150;
+        const free = window.CityReputation && typeof window.CityReputation.isFreeTravel === 'function'
+            ? window.CityReputation.isFreeTravel(this.state, targetCityId)
+            : false;
+        if (free) return 0;
+        const locMap = {
+            rusty_springs: 'city',
+            new_arroyo: 'oasis',
+            steel_citadel: 'citadel'
+        };
+        const locs = typeof WorldGen !== 'undefined' && WorldGen.locations ? WorldGen.locations : {};
+        const fromId = fromCityId || this.state.currentCityId || 'rusty_springs';
+        const fromLoc = locs[locMap[fromId]] || this.state.sector;
+        const toLoc = locs[locMap[targetCityId]];
+        const dist = (fromLoc && toLoc && Number.isFinite(fromLoc.x) && Number.isFinite(toLoc.x))
+            ? Math.max(1, Math.abs(fromLoc.x - toLoc.x) + Math.abs(fromLoc.y - toLoc.y))
+            : 5;
+        let cost = Math.max(120, Math.round((80 + dist * 15) / 10) * 10);
+        const repFactor = window.CityReputation && typeof window.CityReputation.getServiceDiscount === 'function'
+            ? window.CityReputation.getServiceDiscount(this.state, targetCityId)
+            : 1.0;
+        const caravanLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('caravan_favorite') : 0;
+        const perkFactor = Math.max(0.85, 1 - caravanLvl * 0.05);
+        const hcFactor = this.state.hardcoreMode ? 1.2 : 1.0;
+        cost = Math.round((cost * repFactor * perkFactor * hcFactor) / 5) * 5;
+        return Math.max(100, cost);
+    },
+
     travelBetweenCities: function(targetCityId) { if (window.CoopWalkActionGuard?.isBlocked()) return false;
         if (!this.state || !targetCityId || targetCityId === (this.state.currentCityId || 'rusty_springs')) return false;
         const locMap = {
@@ -761,12 +824,15 @@ Object.assign(Game, {
         const cfg = locMap[targetCityId];
         const loc = cfg && typeof WorldGen !== 'undefined' && WorldGen.locations ? WorldGen.locations[cfg.key] : null;
         if (!cfg || !loc) return false;
-        const free = window.CityReputation && typeof window.CityReputation.isFreeTravel === 'function'
-            ? window.CityReputation.isFreeTravel(this.state, targetCityId)
-            : false;
-        const cost = free ? 0 : 25;
+        if (!this.isCaravanRouteUnlocked(targetCityId)) {
+            if (typeof UI !== 'undefined' && UI.log) {
+                UI.log(`Route nach ${cfg.name} ist noch gesperrt – besuche die Stadt zuerst persönlich im Ödland!`, 'text-yellow-300 font-bold');
+            }
+            return false;
+        }
+        const cost = this.getCaravanTravelCost(targetCityId);
         if (cost > 0 && (this.state.caps || 0) < cost) {
-            if (typeof UI !== 'undefined' && UI.log) UI.log(`Karawanen-Passage kostet ${cost} KK!`, 'text-red-400');
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`Karawanen-Passage nach ${cfg.name} kostet ${cost} KK!`, 'text-red-400');
             return false;
         }
         this.state.caps -= cost;
@@ -778,12 +844,14 @@ Object.assign(Game, {
         if (typeof this.reveal === 'function') this.reveal(25, 22);
         this.state.currentCityId = targetCityId;
         this.state.savedPosition = { x: 25, y: 22 };
+        if (!this.state.visitedCities || typeof this.state.visitedCities !== 'object') this.state.visitedCities = {};
+        this.state.visitedCities[targetCityId] = true;
         const visitTarget = targetCityId === 'rusty_springs' ? 'city' : targetCityId;
         if (typeof this.updateQuestProgress === 'function') this.updateQuestProgress('visit', visitTarget, 1);
         this.state.view = 'city';
         if (typeof Game.saveGame === 'function') Game.saveGame();
         if (typeof UI !== 'undefined') {
-            if (UI.log) UI.log(`Karawanen-Reise nach ${cfg.name} abgeschlossen (-${cost} KK).`, 'text-yellow-300 font-bold');
+            if (UI.log) UI.log(`Karawanen-Reise nach ${cfg.name} abgeschlossen (${cost > 0 ? `-${cost} KK` : 'GRATIS ★'}).`, 'text-yellow-300 font-bold');
             if (UI.renderCity) UI.renderCity(targetCityId);
             if (UI.update) UI.update();
         }
