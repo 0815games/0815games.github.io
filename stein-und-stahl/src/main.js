@@ -480,11 +480,14 @@ function drawIsoTile(c, px, py, tile, tx, ty, g, ts) {
 
 /** Rautenpfad um einen Mittelpunkt (2:1). */
 function isoPath(c, px, py) {
+  // Etwas größer als die Raute (halber Bildpunkt je Seite): sonst bleiben
+  // beim Aneinanderlegen der Kacheln helle Haarlinien sichtbar.
+  const ew = 0.5, eh = 0.5;
   c.beginPath();
-  c.moveTo(px, py - ISO_HH);
-  c.lineTo(px + ISO_HW, py);
-  c.lineTo(px, py + ISO_HH);
-  c.lineTo(px - ISO_HW, py);
+  c.moveTo(px, py - ISO_HH - eh);
+  c.lineTo(px + ISO_HW + ew, py);
+  c.lineTo(px, py + ISO_HH + eh);
+  c.lineTo(px - ISO_HW - ew, py);
   c.closePath();
 }
 
@@ -4192,14 +4195,15 @@ function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
   ui.running = true;
   ui.paused = false;
   const tc = game.townCenter(0);
-  centerOn(tc ? tc.x : 10, tc ? tc.y : 10, true);
+  const tcX = tc ? tc.tx + tc.w / 2 : 10, tcY = tc ? tc.ty + tc.h / 2 : 10;
+  centerOn(tcX, tcY, true);
   resize();
   if (opts.fly) {
     // Kameraflug: weit weg anfangen und zum Dorfzentrum gleiten.
     ui.camera.zoom = 0.62;
-    ui.camera.x = (tc ? tc.x : 10) + 6;
-    ui.camera.y = (tc ? tc.y : 10) + 5;
-    ui.flyTo = { x: tc ? tc.x : 10, y: tc ? tc.y : 10, zoom: 1, t: 0, dur: 1.6 };
+    ui.camera.x = tcX + 6;
+    ui.camera.y = tcY + 5;
+    ui.flyTo = { x: tcX, y: tcY, zoom: 1, t: 0, dur: 1.6 };
   } else {
     ui.flyTo = null;
   }
@@ -4247,7 +4251,7 @@ function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
       if (node) game.issueGather([u.id], node.id);
     }
     const tc2 = game.townCenter(0);
-    if (tc2) centerOn(tc2.x, tc2.y, true);
+    if (tc2) centerOn(tc2.tx + tc2.w / 2, tc2.ty + tc2.h / 2, true);
   }
   toast(settings.tutorialHints
     ? 'Sammle Rohstoffe und baue deine Siedlung aus. Tipp: Dorfbewohner auf Holz schicken.'
