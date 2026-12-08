@@ -40,7 +40,21 @@ jobs:
       - name: Tests
         run: npm run test:steinundstahl
       - name: Layout in sechs Größen
-        run: node stein-und-stahl/tools/layout-check.mjs --shots layout-shots
+        run: |
+          set -o pipefail
+          node stein-und-stahl/tools/layout-check.mjs --shots layout-shots 2>&1 | tee layout.log
+      - name: Befund als Kommentar (nur PR, nur bei Fehler)
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo '### Layout-Prüfung: Befund'
+            echo '```'
+            tail -c 6000 layout.log 2>/dev/null || echo 'keine Ausgabe'
+            echo '```'
+          } > befund.md
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file befund.md
       - name: Bildschirmfotos sichern
         if: always()
         uses: actions/upload-artifact@v4
