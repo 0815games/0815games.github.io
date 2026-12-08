@@ -2139,64 +2139,64 @@ function isoHouse(c, opt) {
     c.fill();
   }
 
-  // --- Dach: Walmdach über der Raute
+  // --- Dach: Walmdach über der Raute.
+  // Hergeleitet aus der 2:1-Projektion: First parallel zur Nordost-Kante,
+  // Länge = halbe Diagonale, Höhe rh. Sichtbar sind die große Fläche über der
+  // Südwest-Traufe (Viereck) und die Walmfläche am Südost-Eck (Dreieck).
   const ob = overhang;
-  const Nu = up({ x: N.x, y: N.y - ob }, h), Eu = up({ x: E.x + ob * 1.6, y: E.y }, h);
-  const Su = up({ x: S.x, y: S.y + ob }, h), Wu = up({ x: W.x - ob * 1.6, y: W.y }, h);
-  // First: parallel zur Nordost- und Südwestkante, leicht eingezogen
-  const center = { x: 0, y: 0 };
-  const mNW = mid(Nu, Wu), mSE = mid(Su, Eu);
-  const inset = 0.34;
-  const R1 = up({ x: mNW.x + (center.x - mNW.x) * inset, y: mNW.y + (center.y - mNW.y) * inset }, rh);
-  const R2 = up({ x: mSE.x + (center.x - mSE.x) * inset, y: mSE.y + (center.y - mSE.y) * inset }, rh);
+  const Nt = { x: N.x, y: N.y - ob - h };
+  const Et = { x: E.x + ob * 1.7, y: E.y - h };
+  const St = { x: S.x, y: S.y + ob - h };
+  const Wt = { x: W.x - ob * 1.7, y: W.y - h };
+  const RA = { x: -bx / 4, y: -by / 4 - h - rh };
+  const RB = { x: bx / 4, y: by / 4 - h - rh };
 
-  const face = (pts, g0, g1) => {
+  const fillPoly = (pts, c0, c1) => {
     c.beginPath();
     c.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
     c.closePath();
-    const g = c.createLinearGradient(g0.x, g0.y, g1.x, g1.y);
+    const g = c.createLinearGradient(c0.x, c0.y, c1.x, c1.y);
     g.addColorStop(0, roof.top);
     g.addColorStop(1, roof.low);
     c.fillStyle = g;
     c.fill();
   };
-  // Fläche über der Südost-Traufe (zeigt zur Kamera rechts) — hell
-  face([Su, Eu, R2, R1], R2, Su);
-  // Fläche über der Südwest-Traufe (zeigt zur Kamera links) — etwas dunkler
+  // große Fläche (Südwest-Traufe → First)
+  fillPoly([St, Wt, RA, RB], RB, St);
+  // Walmfläche am Südost-Eck, dunkler (Licht von links oben)
   c.save();
-  c.globalAlpha = 0.9;
-  face([Su, Wu, R1], R1, Su);
+  c.globalAlpha = 0.88;
+  fillPoly([St, Et, RB], RB, St);
   c.restore();
-  // Die hinteren beiden Flächen liegen außer Sicht und werden nicht gezeichnet.
+  // Die beiden hinteren Flächen liegen außer Sicht.
 
-  // Traufe abdunkeln (Kante, an der das Dach über die Wand ragt)
-  c.strokeStyle = 'rgba(40, 24, 10, .4)';
-  c.lineWidth = 1.8;
+  // Traufkanten abdunkeln
+  c.strokeStyle = 'rgba(40, 24, 10, .38)';
+  c.lineWidth = 1.7;
   c.beginPath();
-  c.moveTo(Su.x, Su.y); c.lineTo(Eu.x, Eu.y);
-  c.moveTo(Su.x, Su.y); c.lineTo(Wu.x, Wu.y);
+  c.moveTo(St.x, St.y); c.lineTo(Wt.x, Wt.y);
+  c.moveTo(St.x, St.y); c.lineTo(Et.x, Et.y);
   c.stroke();
   // Firstkante
-  c.strokeStyle = 'rgba(255, 240, 200, .45)';
+  c.strokeStyle = 'rgba(255, 240, 200, .42)';
   c.lineWidth = 1.2;
   c.beginPath();
-  c.moveTo(R1.x, R1.y);
-  c.lineTo(R2.x, R2.y);
+  c.moveTo(RA.x, RA.y); c.lineTo(RB.x, RB.y);
   c.stroke();
-  // Schindelreihen auf der großen Fläche
+  // Schindelreihen parallel zur Traufe
   c.save();
-  c.globalAlpha = 0.15;
+  c.globalAlpha = 0.14;
   c.strokeStyle = '#3a2412';
   c.lineWidth = 0.8;
   for (let i = 1; i <= 4; i++) {
     const t = i / 5;
-    const p1 = { x: Su.x + (Eu.x - Su.x) * t, y: Su.y + (Eu.y - Su.y) * t };
-    const p2 = { x: R1.x + (R2.x - R1.x) * t, y: R1.y + (R2.y - R1.y) * t };
+    const p1 = { x: St.x + (Wt.x - St.x) * t, y: St.y + (Wt.y - St.y) * t };
+    const p2 = { x: RB.x + (RA.x - RB.x) * t, y: RB.y + (RA.y - RB.y) * t };
     c.beginPath(); c.moveTo(p1.x, p1.y); c.lineTo(p2.x, p2.y); c.stroke();
   }
   c.restore();
-  return { top: Math.min(R1.y, R2.y), bx, by, h, rh };
+  return { top: RA.y, bx, by, h, rh };
 }
 
 /**
