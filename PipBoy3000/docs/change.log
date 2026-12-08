@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v14.0.82 (Zuverlässige Social-Toasts & Popups, case-tolerante Namenssuche & stabiler Cloud-Save-Abgleich, 2026-11-24)
+- **Realtime-`.info/*`-Wrapper, `UI.toast` & Social-Benachrichtigungen (`src/firebase-sdk.js`, `src/ui/ui_core.js`, `src/ui/ui_friends.js`)**: `.info/connected` und `.info/serverTimeOffset` werden im modularen Firebase-SDK-Wrapper per `onValue` statt `get()` aufgelöst; `UI.toast` leitet sauber in die Toast-Queue (`UI.log`), und `startSocialNotice` meldet neue Freundschaftsanfragen sowie Koop-Einladungen inklusive Toast, Popup, `.social-alert-glow` und Listenaktualisierung auch in der Freunde-Ansicht.
+- **Case-tolerante Namenssuche (`src/social.js`)**: `Social.sucheDetail()` löst bei noch nicht aktivem Folded-Index (`phase !== 'ready'`) kanonische Schreibweisen (`name`, `UPPER`, `lower`, `Title`) über `experimentalSocialNames` auf und lehnt mehrdeutige Treffer weiterhin sicher ab.
+- **Koop-Cloud-Save-Synchronisation (`src/coop-session.js`)**: `joinAsGuest` speichert eventuelle Normalisierungen aus `applyCloudSave` vor `verifyMatch()` erneut nach Firebase RTDB, räumt verwaiste `pending`-Reste im Journal auf und protokolliert etwaige abweichende Top-Level-Felder im Log.
+
 ## v14.0.81 (Saubere Koop-Fehlerbehandlung, sichere Systemdialoge & kompaktes Freunde-Menü, 2026-11-24)
 - **Koop-Beitritt & Pre-Swap-Rollback (`src/coop-session.js`, `src/coop-input-guard.js`, `src/multiplayer/guest-transition-guards.mjs`, `src/network.js`)**: `joinAsGuest` stoppt `drawLoop` und wendet `WorldWeather.ensureState`/`Navigation.stand()` vor dem Cloud-Save-Abgleich bzw. in `applyCloudSave` an; verwaiste `entering`/`acquire`-Reste ohne aktiven Server-Lock werden bereinigt und vor dem Weltwechsel fehlgeschlagene Beitritte rollen Journal, Bootmarker, `CoopSaveGuard` und `CoopInputGuard` sauber zurück (ohne schwarzen Lockscreen). Systemdialoge (`.pip-system-dialog-layer`) und `#bug-report-overlay` bleiben bei gesperrtem `CoopInputGuard` klick- und tastaturbedienbar.
 - **Trupp-Erstellung & Host-Start (`src/multiplayer/firebase-coop-client.mjs`, `src/coop-session.js`)**: `send({action: 'create'})` rollt `myTeam` und `meta` zurück, wenn das Invite-Schreiben scheitert; `leave` prüft vor dem Invite-Löschen auf ein vorhandenes Invite des Hosts; `startAsHost` fängt Fehler in `launchActiveWalk` sichtbar ab.

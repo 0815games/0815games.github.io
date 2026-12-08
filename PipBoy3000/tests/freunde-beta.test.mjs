@@ -584,10 +584,22 @@ test('Normalisierter Suchindex funktioniert erst nach geprüfter Freigabe', asyn
   const {w,dom,write,read,asBob,asAlice}=setup();
   write('experimentalSocialCasePhase','building'); asBob(); await w.Social.aktiviereName();
   assert.equal(read('experimentalFoldedNames/BEA/bob/0'),'BEA');
-  asAlice(); await assert.rejects(w.Social.suche('bea'),/Kein registrierter/);
+  // Kanonische Schreibweisen (klein/GROSS/Titel) finden BEA auch schon vor ready;
+  // beliebige Mischschreibweisen eines gemischt benannten Charakters erst ab ready.
+  write('saves/carol/0',{playerName:'CoRa'});
+  Object.assign(w.Network,{myId:'carol',sessionId:'C'}); w.Network.auth.currentUser.uid='carol';
+  w.Game.state={playerName:'CoRa',saveSlot:0,view:'friends',isGameOver:false};
+  await w.Social.aktiviereName();
+  assert.equal(read('experimentalFoldedNames/CORA/carol/0'),'CoRa');
+  asAlice();
+  assert.equal(await w.Social.suche('bea'),'bob');
+  assert.equal(await w.Social.suche('Bea'),'bob');
+  assert.equal(await w.Social.suche('bEa'),'bob');
+  await assert.rejects(w.Social.suche('cora'),/Kein registrierter/);
   write('experimentalSocialCasePhase','ready');
   assert.equal(await w.Social.suche('bea'),'bob');
   assert.equal(await w.Social.suche('bEa'),'bob');
+  assert.equal(await w.Social.suche('cora'),'carol');
   await w.Social.sende('bEa'); assert.equal(read('experimentalFriendPairs/alice/bob/status'),'pending');
   dom.window.close();
 });
@@ -604,13 +616,21 @@ test('Normalisierte Suche stoppt bei Kollisionen und veralteten Ansprüchen', as
   dom.window.close();
 });
 
-test('Bei noch nicht veröffentlichten Regeln bleibt die alte Suche verfügbar', async () => {
+test('Bei noch nicht veröffentlichten Regeln bleibt die alte Suche verfügbar und case-tolerant', async () => {
   const {w,dom,write,asBob,asAlice}=setup(); const ref=w.Network.db.ref;
   w.Network.db.ref = path => path==='experimentalSocialCasePhase'
     ? {once:async()=>{const e=new Error('denied'); e.code='PERMISSION_DENIED'; throw e;}} : ref(path);
   asBob(); await w.Social.aktiviereName(); asAlice();
   assert.equal(await w.Social.suche('BEA'),'bob');
-  await assert.rejects(w.Social.suche('bea'),/Kein registrierter/);
+  assert.equal(await w.Social.suche('bea'),'bob');
+  assert.equal(await w.Social.suche('Bea'),'bob');
+  write('saves/carol/0',{playerName:'bea'});
+  write('experimentalSocialNames/bea',{uid:'carol',slot:'0',session:'C'});
+  await assert.rejects(w.Social.suche('bea'),/mehrdeutig/);
+  write('experimentalSocialNames/bea',null);
+  write('saves/carol/0',{playerName:'CoRa'});
+  write('experimentalSocialNames/CoRa',{uid:'carol',slot:'0',session:'C'});
+  await assert.rejects(w.Social.suche('cora'),/Kein registrierter/);
   dom.window.close();
 });
 
@@ -698,3 +718,63 @@ test('Koop-Einladung wird auch bei Fehler in Social.liste() erkannt, reagiert au
   w.UI.stopSocialNotice();
   dom.window.close();
 });
+
+test('UI.toast existiert standardmäßig; neue Freundschaftsanfrage triggert Toast, Popup, Leuchten und Live-Erkennung via on(.info/connected)', async () => {
+  const {w,dom,write}=setup();
+  assert.equal(typeof w.UI.toast, 'function');
+  w.document.body.innerHTML=`<div id="game-toast-container"></div>
+    <button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button>
+    <button id="btn-friends">FREUNDE <span id="friend-notice-menu" hidden></span></button>
+    <aside id="social-popup" hidden><p id="social-popup-text"></p><p id="social-popup-error" hidden></p>
+    <button id="social-popup-close">SPÄTER</button><button id="social-popup-reject" hidden>ABLEHNEN</button>
+    <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-join" hidden>KOOP BEITRETEN</button>
+    <button id="social-popup-open">FREUNDE ÖFFNEN</button></aside>`;
+  w.Game.state.view='friends';
+  write('.info/serverTimeOffset',0);
+  write('players/bob',{name:'BEA',lastSeen:Date.now()});
+  write('experimentalFriendIndex/alice/bob',true);
+  write('experimentalFriendPairs/alice/bob',{status:'pending',sender:'bob'});
+
+  // Simuliere Firebase-v10-Verhalten: once('.info/connected') liefert null, aber on('.info/connected') emittet true
+  const listeners = new Map();
+  const origRef = w.Network.db.ref.bind(w.Network.db);
+  w.Network.db.ref = path => {
+    const base = origRef(path);
+    return {
+      ...base,
+      once: async () => path === '.info/connected' ? {val: () => null} : base.once(),
+      on: (_ev, fn) => {
+        const list = listeners.get(path) || [];
+        list.push(fn);
+        listeners.set(path, list);
+        if (path === '.info/connected') fn({val: () => false});
+        return fn;
+      },
+      off: (_ev, fn) => {
+        const list = listeners.get(path) || [];
+        listeners.set(path, list.filter(x => x !== fn));
+      }
+    };
+  };
+
+  let refreshCount = 0;
+  w.UI.refreshFriendsNow = () => { refreshCount++; };
+  w.setInterval = () => 1; w.clearInterval = () => {};
+  w.UI.startSocialNotice();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(w.document.getElementById('social-popup').hidden, true);
+
+  for (const fn of (listeners.get('.info/connected') || [])) fn({val: () => true});
+  await new Promise(r => setTimeout(r, 120));
+
+  assert.equal(w.document.getElementById('social-popup').hidden, false);
+  assert.match(w.document.getElementById('social-popup-text').textContent, /1 Freundschaftsanfrage.*BEA/);
+  assert.equal(w.document.getElementById('btn-menu-toggle').classList.contains('social-alert-glow'), true);
+  assert.equal(w.document.getElementById('btn-friends').classList.contains('social-alert-glow'), true);
+  assert.ok(refreshCount >= 1);
+  assert.match(w.document.getElementById('game-toast-container').textContent, /Neue Freundschaftsanfrage von BEA/);
+
+  w.UI.stopSocialNotice();
+  dom.window.close();
+});
+

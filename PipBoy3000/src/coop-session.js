@@ -2345,6 +2345,8 @@ function renderCoopHud(sessionState, actions) {
                         if (!clearedEntering) {
                             await api.recoverIfNeeded().catch(() => {});
                         }
+                    } else if (preJournal?.pending && !preJournal?.marker && !window.CoopSaveGuard?.isLocked()) {
+                        await preStore.update(r => ({...r, pending: null})).catch(() => {});
                     }
                     await clearCompletedGuestJournalIfSafe();
                 }
@@ -2421,51 +2423,86 @@ function renderCoopHud(sessionState, actions) {
                         const snap = await net.db.ref(`saves/${net.myId}/${game.state.saveSlot}`).once('value');
                         return snap && typeof snap.val === 'function' ? snap.val() : null;
                     };
-                    const applyCloudSave = cloudSave => {
-                        game.state = JSON.parse(JSON.stringify(cloudSave));
-                        game.state.view = 'map';
-                        game.state.inDialog = false;
-                        if (game.state.enemy) delete game.state.enemy;
+                    const normalizeHomeState = target => {
+                        target.view = 'map';
+                        target.inDialog = false;
+                        if (target.enemy) delete target.enemy;
                         if (window.WorldWeather && typeof window.WorldWeather.ensureState === 'function') {
-                            window.WorldWeather.ensureState(game.state);
+                            window.WorldWeather.ensureState(target);
                         }
                         if (window.Navigation && typeof window.Navigation.stand === 'function') {
                             window.Navigation.stand();
                         }
+                    };
+                    const applyCloudSave = cloudSave => {
+                        const beforeJson = JSON.stringify(cloudSave);
+                        game.state = JSON.parse(beforeJson);
+                        normalizeHomeState(game.state);
                         game.isDirty = false;
+                        return JSON.stringify(game.state) !== beforeJson;
+                    };
+                    const sameHomeCharacter = candidate => Boolean(
+                        candidate &&
+                        candidate.playerName === game.state.playerName &&
+                        Number(candidate.worldSeed) === Number(game.state.worldSeed)
+                    );
+                    const describeDiffKeys = (localObj, remoteObj) => {
+                        if (!localObj || !remoteObj) return ['missing-snapshot'];
+                        const keys = new Set([...Object.keys(localObj), ...Object.keys(remoteObj)]);
+                        const changed = [];
+                        for (const k of keys) {
+                            if (JSON.stringify(localObj[k]) !== JSON.stringify(remoteObj[k])) changed.push(k);
+                        }
+                        return changed.slice(0, 8);
                     };
                     let cloudSave = await readCloudSave();
-                    if (cloudSave && cloudSave.playerName === game.state.playerName && Number(cloudSave.worldSeed) === Number(game.state.worldSeed)) {
-                        if (cloudSave.view !== 'map' || cloudSave.inDialog || cloudSave.enemy) {
-                            applyCloudSave(cloudSave);
+                    if (sameHomeCharacter(cloudSave)) {
+                        const changed = applyCloudSave(cloudSave);
+                        if (changed) {
                             await saveAndFlush();
-                            cloudSave = await readCloudSave();
-                        }
-                        if (cloudSave && cloudSave.playerName === game.state.playerName && Number(cloudSave.worldSeed) === Number(game.state.worldSeed)) {
-                            applyCloudSave(cloudSave);
+                            const resavedCloud = await readCloudSave();
+                            if (sameHomeCharacter(resavedCloud)) {
+                                applyCloudSave(resavedCloud);
+                            }
                         }
                     }
                     sanitizeWorldDataForCoop(game);
                     // Preflight-Abgleich VOR `join`, damit ein abweichender Save-Stand nie
                     // den Gastgeber unnötig in einen fehlschlagenden Beitritt zieht.
                     const verifyMatch = async () => {
-                        const localDigest = await fingerprintSlotSnapshotWeb(JSON.parse(JSON.stringify(captureHome(game.state))));
+                        const localObj = JSON.parse(JSON.stringify(captureHome(game.state)));
+                        const localDigest = await fingerprintSlotSnapshotWeb(localObj);
                         const latestRemote = await readCloudSave();
-                        const remoteDigest = latestRemote
-                            ? await fingerprintSlotSnapshotWeb(JSON.parse(JSON.stringify(latestRemote)))
+                        const remoteObj = latestRemote ? JSON.parse(JSON.stringify(latestRemote)) : null;
+                        const remoteDigest = remoteObj
+                            ? await fingerprintSlotSnapshotWeb(remoteObj)
                             : null;
-                        return {matched: Boolean(remoteDigest && remoteDigest === localDigest), latestRemote};
+                        return {
+                            matched: Boolean(remoteDigest && remoteDigest === localDigest),
+                            latestRemote,
+                            diffKeys: remoteDigest && remoteDigest !== localDigest ? describeDiffKeys(localObj, remoteObj) : [],
+                        };
                     };
-                    const firstCheck = await verifyMatch().catch(() => ({matched: false, latestRemote: null}));
+                    const firstCheck = await verifyMatch().catch(() => ({matched: false, latestRemote: null, diffKeys: []}));
                     if (!firstCheck.matched) {
                         await saveAndFlush();
                         const refreshedCloud = await readCloudSave();
-                        if (refreshedCloud && refreshedCloud.playerName === game.state.playerName && Number(refreshedCloud.worldSeed) === Number(game.state.worldSeed)) {
-                            applyCloudSave(refreshedCloud);
+                        if (sameHomeCharacter(refreshedCloud)) {
+                            const changed = applyCloudSave(refreshedCloud);
+                            if (changed) {
+                                await saveAndFlush();
+                                const settledCloud = await readCloudSave();
+                                if (sameHomeCharacter(settledCloud)) {
+                                    applyCloudSave(settledCloud);
+                                }
+                            }
                             sanitizeWorldDataForCoop(game);
                         }
                         const secondCheck = await verifyMatch();
                         if (!secondCheck.matched) {
+                            if (secondCheck.diffKeys?.length) {
+                                console.warn('[CoopSession] Cloud-Save-Abweichung Felder:', secondCheck.diffKeys.join(', '));
+                            }
                             throw new Error('Heimatstand weicht vom Cloud-Save ab.');
                         }
                     }

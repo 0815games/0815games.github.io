@@ -146,9 +146,27 @@ window.Social = {
         this.nochAktiv(ctx);
         let uid, proof = null;
         if (phase !== 'ready') {
-            // Bis zum vollständigen Backfill keine unvollständige Suche als
-            // fallunabhängig ausgeben: bestehende exakte Suche bleibt nutzbar.
-            uid = (await Network.db.ref(`experimentalSocialNames/${name}/uid`).once('value')).val();
+            // Solange der Folded-Index noch nicht global auf 'ready' steht,
+            // kanonische Schreibweisen (exakt, GROSS, klein, Titel) prüfen und
+            // bei mehreren verschiedenen Treffer-UIDs abbrechen.
+            const nfc = name.normalize('NFC');
+            const upper = nfc.toUpperCase().normalize('NFC');
+            const lower = nfc.toLowerCase().normalize('NFC');
+            const title = lower.charAt(0).toUpperCase() + lower.slice(1);
+            const titleWords = lower.replace(/(^|[\s_-])(\S)/g, (_, sep, ch) => sep + ch.toUpperCase());
+            const variants = [];
+            for (const candidate of [name, upper, lower, title, titleWords]) {
+                if (variants.includes(candidate)) continue;
+                try { this.namePruefen(candidate); variants.push(candidate); } catch (_) {}
+            }
+            const foundUids = new Set();
+            for (const variant of variants) {
+                const val = (await Network.db.ref(`experimentalSocialNames/${variant}/uid`).once('value')).val();
+                this.nochAktiv(ctx);
+                if (typeof val === 'string' && val) foundUids.add(val);
+            }
+            if (foundUids.size > 1) throw new Error('Name ist mehrdeutig; bitte Identität klären.');
+            uid = foundUids.size === 1 ? [...foundUids][0] : null;
         } else {
             const key = normalizeCharacterName(name);
             const raw = (await Network.db.ref(`experimentalFoldedNames/${key}`).once('value')).val();

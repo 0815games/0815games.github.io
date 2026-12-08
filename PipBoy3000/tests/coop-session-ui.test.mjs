@@ -1407,3 +1407,223 @@ test('joinAsGuest bereinigt Pre-Swap-Fehler ohne schwarzen Lockscreen und create
     }
 });
 
+test('joinAsGuest synchronisiert normalisierte Home-Felder (WorldWeather/Navigation) ohne Cloud-Save-Mismatch', async () => {
+    const dbState = {
+        sessions: {alice: {id: 'sess-alice', lastSeen: Date.now()}, bob: {id: 'sess-bob', lastSeen: Date.now()}},
+        players: {alice: {name: 'Alice', _session: 'sess-alice', lastSeen: Date.now()}, bob: {name: 'Bob', _session: 'sess-bob', lastSeen: Date.now()}},
+        saves: {},
+        experimentalFriendPairs: {alice: {bob: {sender: 'alice', status: 'accepted', session: 'sess-alice'}}},
+        coopDirect: {accounts: {}, teams: {}, invites: {}},
+    };
+    const attachRuntime = win => {
+        const realUint8 = Uint8Array;
+        const origArrayBuffer = win.ArrayBuffer;
+        const origUint8 = win.Uint8Array;
+        Object.defineProperty(win, 'crypto', {
+            configurable: true,
+            value: {
+                getRandomValues: arr => webcrypto.getRandomValues(arr),
+                subtle: {
+                    async digest(algo, data) {
+                        const buf = await webcrypto.subtle.digest(algo, data);
+                        const out = new origArrayBuffer(buf.byteLength);
+                        new origUint8(out).set(new realUint8(buf));
+                        return out;
+                    },
+                },
+            },
+        });
+        win.TextEncoder = TextEncoder;
+        win.TextDecoder = TextDecoder;
+        const rawIdb = new IDBFactory();
+        win.indexedDB = {
+            open(idbName, ver) {
+                const realReq = rawIdb.open(idbName, ver);
+                const wrapStore = store => ({
+                    get(k) {
+                        const gr = store.get(k);
+                        const out = {result: undefined};
+                        gr.onsuccess = () => {
+                            out.result = gr.result === undefined ? undefined : win.JSON.parse(JSON.stringify(gr.result));
+                            out.onsuccess?.({target: out});
+                        };
+                        gr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                    put(v, k) {
+                        const pr = k === undefined ? store.put(JSON.parse(JSON.stringify(v))) : store.put(JSON.parse(JSON.stringify(v)), k);
+                        const out = {};
+                        pr.onsuccess = e => out.onsuccess?.(e);
+                        pr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                    delete(k) {
+                        const dr = store.delete(k);
+                        const out = {};
+                        dr.onsuccess = e => out.onsuccess?.(e);
+                        dr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                });
+                const wrapDb = d => ({
+                    objectStoreNames: d.objectStoreNames,
+                    createObjectStore: (...args) => d.createObjectStore(...args),
+                    transaction(names, mode) {
+                        const tx = d.transaction(names, mode);
+                        return {objectStore: n => wrapStore(tx.objectStore(n)), set oncomplete(fn) { tx.oncomplete = fn; }, set onerror(fn) { tx.onerror = fn; }, set onabort(fn) { tx.onabort = fn; }};
+                    },
+                    close: () => d.close(),
+                });
+                const proxy = {set onupgradeneeded(fn) { realReq.onupgradeneeded = e => fn({target: {result: wrapDb(e.target.result)}}); }};
+                Object.defineProperty(proxy, 'onsuccess', {set(fn) { realReq.onsuccess = e => fn({target: {result: wrapDb(e.target.result)}}); }});
+                Object.defineProperty(proxy, 'onerror', {set(fn) { realReq.onerror = fn; }});
+                Object.defineProperty(proxy, 'result', {get() { return wrapDb(realReq.result); }});
+                return proxy;
+            },
+        };
+        win.PipDialog = {alert: async () => true, info: async () => true};
+        win.document.body.innerHTML = `<div id="main-content"><div id="view-container"><canvas id="game-canvas" width="200" height="200"></canvas></div></div>`;
+    };
+
+    const aliceLoad = loadBundle(bundle);
+    const aw = aliceLoad.window;
+    attachRuntime(aw);
+    try {
+        // Alice besitzt im RAM String-Koordinaten in nav, leere Arrays/Objekte und veraltetes view;
+        // saveAndFlush + applyCloudSave normalisieren das sauber bevor verifyMatch und acquireLabSlot laufen.
+        aw.Game.MAP_W = 50; aw.Game.MAP_H = 50; aw.Game.WORLD_W = 10; aw.Game.WORLD_H = 10;
+        aw.Game.state = aw.JSON.parse(JSON.stringify({
+            saveSlot: 0,
+            playerName: 'Alice',
+            worldSeed: 12345,
+            view: 'friends',
+            inDialog: false,
+            hp: 100,
+            maxHp: 100,
+            lvl: 4,
+            xp: 0,
+            caps: 40,
+            ammo: 10,
+            sector: {x: 6, y: 7},
+            player: {x: 10, y: 10},
+            nav: {x: '6', y: '7'},
+            currentMap: map(),
+            inventory: [],
+            equip: {},
+            stats: {str: 5, per: 5, end: 5, cha: 5, int: 5, agi: 5, lck: 5},
+            activeQuests: [],
+            completedQuests: [],
+            isGameOver: false,
+        }));
+        aw.Game.worldData = aw.JSON.parse(JSON.stringify({'6,7': {biome: 'wasteland', layout: map()}}));
+        aw.Game.draw = () => {};
+        aw.Game.renderStaticMap = () => {};
+        aw.UI.update = () => {};
+        aw.UI.log = () => {};
+        aw.UI.stopJoystick = () => {};
+        aw.UI.switchView = async v => { aw.Game.state.view = v; };
+        aw.Network.active = true;
+        aw.Network.myId = 'alice';
+        aw.Network.myDisplayName = 'Alice';
+        aw.Network.sessionId = 'sess-alice';
+        aw.Network.auth = {currentUser: {uid: 'alice', email: 'alice@example.test', getIdToken: async () => 't'}};
+        aw.Network.sendHeartbeat = async () => {};
+        aw.Network.updateHighscore = () => {};
+        const {db: rawDb} = createScopedRtdbMock(dbState, () => Date.now());
+        const stripLikeRealRtdb = val => {
+            if (val === null || val === undefined) return undefined;
+            if (Array.isArray(val)) {
+                const next = val.map(stripLikeRealRtdb).filter(v => v !== undefined);
+                return next.length ? next : undefined;
+            }
+            if (typeof val === 'object') {
+                const out = {};
+                for (const [k, v] of Object.entries(val)) {
+                    const next = stripLikeRealRtdb(v);
+                    if (next !== undefined) out[k] = next;
+                }
+                return Object.keys(out).length ? out : undefined;
+            }
+            return val;
+        };
+        const rtdbAwareDb = {
+            ref(path) {
+                const r = rawDb.ref(path);
+                if (!String(path).startsWith('saves/')) return r;
+                return {
+                    ...r,
+                    async set(val) {
+                        const parts = String(path).split('/').filter(Boolean);
+                        let cur = dbState;
+                        for (let i = 0; i < parts.length - 1; i++) {
+                            if (!cur[parts[i]] || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+                            cur = cur[parts[i]];
+                        }
+                        const cleaned = stripLikeRealRtdb(JSON.parse(JSON.stringify(val)));
+                        if (cleaned === undefined) delete cur[parts[parts.length - 1]];
+                        else cur[parts[parts.length - 1]] = cleaned;
+                    },
+                };
+            },
+        };
+        aw.Network.db = rtdbAwareDb;
+        dbState.saves.alice = {'0': stripLikeRealRtdb({...JSON.parse(JSON.stringify(aw.Game.state)), _session: 'sess-alice', _lastSeen: Date.now()})};
+
+        const bobLoad = loadBundle(bundle);
+        const bw = bobLoad.window;
+        attachRuntime(bw);
+        try {
+            bw.Game.MAP_W = 50; bw.Game.MAP_H = 50; bw.Game.WORLD_W = 10; bw.Game.WORLD_H = 10;
+            bw.Game.state = bw.JSON.parse(JSON.stringify({
+                saveSlot: 0,
+                playerName: 'Bob',
+                worldSeed: 99999,
+                view: 'map',
+                inDialog: false,
+                hp: 120,
+                maxHp: 120,
+                lvl: 6,
+                xp: 0,
+                caps: 80,
+                ammo: 20,
+                sector: {x: 1, y: 4},
+                player: {x: 20, y: 20},
+                currentMap: map(),
+                isGameOver: false,
+            }));
+            bw.Game.worldData = bw.JSON.parse(JSON.stringify({'1,4': {biome: 'city', layout: map()}}));
+            bw.Game.draw = () => {};
+            bw.Game.renderStaticMap = () => {};
+            bw.UI.update = () => {};
+            bw.UI.log = () => {};
+            bw.UI.stopJoystick = () => {};
+            bw.Network.active = true;
+            bw.Network.myId = 'bob';
+            bw.Network.myDisplayName = 'Bob';
+            bw.Network.sessionId = 'sess-bob';
+            bw.Network.auth = {currentUser: {uid: 'bob', email: 'bob@example.test', getIdToken: async () => 't'}};
+            bw.Network.flushSavesForSlot = async () => {};
+            bw.Network.sendHeartbeat = async () => {};
+            bw.Network.updateHighscore = () => {};
+            bw.Network.db = createScopedRtdbMock(dbState, () => Date.now()).db;
+            dbState.saves.bob = {'0': {...JSON.parse(JSON.stringify(bw.Game.state)), _session: 'sess-bob', _lastSeen: Date.now()}};
+
+            await bw.CoopSession.startAsHost('alice', 'Alice');
+            const invite = await aw.CoopSession.findMyTeam();
+            assert.ok(invite);
+
+            const joined = await aw.CoopSession.joinAsGuest(invite);
+            assert.equal(joined.state, 'active');
+            assert.equal(aw.CoopSession.getState().phase, 'active');
+            assert.equal(aw.Game.state.nav.x, 6);
+            await aw.CoopSession.leave().catch(() => {});
+            await bw.CoopSession.leave().catch(() => {});
+        } finally {
+            bobLoad.dom.window.close();
+        }
+    } finally {
+        aliceLoad.dom.window.close();
+    }
+});
+
+

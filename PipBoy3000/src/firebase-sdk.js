@@ -38,6 +38,58 @@ function wrapUser(user) {
 
 function makeDbWrapper(modDb) {
     const activeListeners = new Map();
+    const infoValues = new Map();
+
+    for (const infoPath of ['.info/connected', '.info/serverTimeOffset']) {
+        try {
+            onValue(ref(modDb, infoPath), snap => {
+                infoValues.set(infoPath, snap && typeof snap.val === 'function' ? snap.val() : null);
+            });
+        } catch (_) { /* ignore in mock/unsupported environments */ }
+    }
+
+    function readInfoOnce(baseRef, normPath) {
+        if (normPath === '.info/connected' && infoValues.get(normPath) === true) {
+            return Promise.resolve({ val: () => true, exists: () => true });
+        }
+        return new Promise((resolve, reject) => {
+            let settled = false;
+            let lastSnap = null;
+            let unsub = () => {};
+            let timer = null;
+            const finish = snap => {
+                if (settled) return;
+                settled = true;
+                if (timer) clearTimeout(timer);
+                try { unsub(); } catch (_) {}
+                resolve(snap);
+            };
+            timer = setTimeout(() => {
+                if (lastSnap) return finish(lastSnap);
+                const cached = infoValues.has(normPath) ? infoValues.get(normPath) : null;
+                finish({ val: () => cached, exists: () => cached !== null && cached !== undefined });
+            }, normPath === '.info/connected' ? 600 : 1200);
+            try {
+                unsub = onValue(baseRef, snap => {
+                    lastSnap = snap;
+                    const val = snap && typeof snap.val === 'function' ? snap.val() : null;
+                    infoValues.set(normPath, val);
+                    if (normPath !== '.info/connected' || val === true) {
+                        finish(snap);
+                    }
+                }, err => {
+                    if (settled) return;
+                    settled = true;
+                    if (timer) clearTimeout(timer);
+                    try { unsub(); } catch (_) {}
+                    reject(err);
+                });
+            } catch (err) {
+                if (timer) clearTimeout(timer);
+                reject(err);
+            }
+        });
+    }
 
     function trackListener(pathKey, cb, unsub) {
         let list = activeListeners.get(pathKey);
@@ -80,6 +132,10 @@ function makeDbWrapper(modDb) {
             once(eventType = 'value') {
                 if (eventType !== 'value') {
                     return Promise.reject(new Error(`Unsupported event type: ${eventType}`));
+                }
+                const normPath = String(pathKey || '').replace(/^\/+/, '');
+                if (normPath === '.info' || normPath.startsWith('.info/')) {
+                    return readInfoOnce(baseRef, normPath);
                 }
                 return get(target());
             },
