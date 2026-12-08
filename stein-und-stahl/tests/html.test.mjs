@@ -408,7 +408,11 @@ test('Gelände liegt in Blöcken und entsteht im Leerlauf', () => {
   assert.match(mainSrc, /terrain = \{ blocks/, 'Gelände liegt nicht in Blöcken vor');
   assert.match(mainSrc, /function paintBlock/, 'Blöcke werden nicht gemalt');
   assert.match(mainSrc, /requestIdleCallback/, 'Gelände entsteht nicht im Leerlauf');
-  assert.match(mainSrc, /ui\.patterns\.grass/, 'Grundfläche wird nicht als Muster gefüllt');
+  // In der Raute bekommt jede Kachel ihr Muster zugewiesen (Gras, Erde,
+  // Wasser, Fels) — vorher war es eine rechteckige Musterfläche.
+  assert.match(mainSrc, /ui\.patterns\.(grass|dirt|water|rock)/, 'Grundfläche wird nicht als Muster gefüllt');
+  assert.match(mainSrc, /function isoPath/, 'Kacheln sind keine Rauten');
+  assert.match(mainSrc, /ISO_HW/, 'Isometrische Projektion fehlt');
 });
 
 test('Figuren und Gebäude haben Umriss und Licht', () => {

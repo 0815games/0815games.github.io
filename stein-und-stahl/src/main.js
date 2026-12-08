@@ -429,6 +429,49 @@ function paintBlock(c, bx, by, ts, g) {
   }
 }
 
+/**
+ * Eine Geländekachel als Raute: Grundfläche aus dem Texturmuster, dann weiche
+ * Übergänge zu den Nachbarn. Wasser bekommt dunklen Saum und Gischt, Erde und
+ * Fels fransen zum Gras aus.
+ */
+function drawIsoTile(c, px, py, tile, tx, ty, g, ts) {
+  const pattern = tile === 2 ? ui.patterns.water : tile === 3 ? ui.patterns.rock
+    : tile === 1 ? ui.patterns.dirt : ui.patterns.grass;
+  c.save();
+  isoPath(c, px, py);
+  c.fillStyle = pattern;
+  c.fill();
+  c.restore();
+
+  const nb = [
+    [g.map.tileAt(tx + 1, ty), 1, 0], [g.map.tileAt(tx - 1, ty), -1, 0],
+    [g.map.tileAt(tx, ty + 1), 0, 1], [g.map.tileAt(tx, ty - 1), 0, -1],
+  ];
+  if (tile === 2) {
+    for (const [n, dx, dy] of nb) {
+      if (n === 2) continue;
+      isoEdgeShade(c, px, py, dx, dy, 'rgba(18, 46, 60, .55)', 0.45);
+      isoShoreFoam(c, px, py, dx, dy, tx, ty);
+    }
+  } else if (tile === 3) {
+    for (const [n, dx, dy] of nb) {
+      if (n === 3) continue;
+      isoEdgeShade(c, px, py, dx, dy, 'rgba(24, 26, 20, .34)', 0.32);
+    }
+  } else if (tile === 1) {
+    for (const [n, dx, dy] of nb) {
+      if (n === 1 || n === 2) continue;
+      isoEdgeShade(c, px, py, dx, dy, 'rgba(141, 112, 72, .6)', 0.45);
+    }
+  } else {
+    for (const [n, dx, dy] of nb) {
+      if (n === 1) isoEdgeShade(c, px, py, dx, dy, 'rgba(112, 140, 74, .55)', 0.42);
+      else if (n === 2) isoEdgeShade(c, px, py, dx, dy, 'rgba(96, 128, 74, .55)', 0.45);
+      else if (n === 3) isoEdgeShade(c, px, py, dx, dy, 'rgba(132, 150, 96, .45)', 0.4);
+    }
+  }
+}
+
 /** Rautenpfad um einen Mittelpunkt (2:1). */
 function isoPath(c, px, py) {
   c.beginPath();
