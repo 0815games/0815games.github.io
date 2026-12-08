@@ -2649,56 +2649,52 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       break;
     }
     case 'miningCamp': {
-      // Felsenhügel mit Stollen, Lore und Erzhaufen. Der Hügel steigt in drei
-      // Stufen an; Seitenflächen laufen in Rautenrichtung.
-      const peak = -spanY * 1.9;
-      const stepY = [0, -spanY * 0.55, -spanY * 1.05];
-      const shrink = [1, 0.72, 0.44];
+      // Felsenhügel mit gemauertem Stollen und Lore davor.
       ctx.save();
-      for (let i = 0; i < 3; i++) {
-        const k = shrink[i];
-        const top = stepY[i];
+      // Hügel: gewölbte Kuppe, unten breit aufliegend
+      ctx.beginPath();
+      ctx.moveTo(-spanX * 0.92, spanY * 0.62);
+      ctx.bezierCurveTo(-spanX * 0.95, -spanY * 0.35, -spanX * 0.45, -spanY * 1.5, 0, -spanY * 1.55);
+      ctx.bezierCurveTo(spanX * 0.45, -spanY * 1.5, spanX * 0.95, -spanY * 0.35, spanX * 0.92, spanY * 0.62);
+      ctx.quadraticCurveTo(0, spanY * 1.05, -spanX * 0.92, spanY * 0.62);
+      ctx.closePath();
+      const rockG = ctx.createLinearGradient(-spanX * 0.7, -spanY * 1.5, spanX * 0.5, spanY * 0.6);
+      rockG.addColorStop(0, '#9d978b');
+      rockG.addColorStop(0.45, '#807a6f');
+      rockG.addColorStop(1, '#544f47');
+      ctx.fillStyle = rockG;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(38, 34, 28, .45)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      // Gesteinsadern
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.strokeStyle = '#332f28';
+      ctx.lineWidth = 1.6;
+      for (let i = -2; i <= 2; i++) {
         ctx.beginPath();
-        ctx.moveTo(-spanX * 0.95 * k, top + spanY * 0.5 * k);
-        ctx.lineTo(0, top - spanY * 0.5 * k);
-        ctx.lineTo(spanX * 0.95 * k, top + spanY * 0.5 * k);
-        ctx.lineTo(0, top + spanY * 1.2 * k);
-        ctx.closePath();
-        const g = ctx.createLinearGradient(-spanX * k, top - spanY * k, spanX * k, top + spanY * k);
-        g.addColorStop(0, i === 2 ? '#9a948a' : '#a49e93');
-        g.addColorStop(1, i === 2 ? '#5c5850' : '#6b6659');
-        ctx.fillStyle = g;
-        ctx.fill();
+        ctx.moveTo(i * spanX * 0.2, -spanY * 1.15 + Math.abs(i) * spanY * 0.24);
+        ctx.quadraticCurveTo(i * spanX * 0.26 + 6, -spanY * 0.4, i * spanX * 0.3, spanY * 0.5);
+        ctx.stroke();
       }
-      // Kuppe als dunkler Fels
-      ctx.beginPath();
-      ctx.moveTo(-spanX * 0.42, peak + spanY * 0.34);
-      ctx.lineTo(0, peak - spanY * 0.12);
-      ctx.lineTo(spanX * 0.42, peak + spanY * 0.34);
-      ctx.lineTo(0, peak + spanY * 0.7);
-      ctx.closePath();
-      ctx.fillStyle = '#7d786d';
-      ctx.fill();
-      // Stollenmundloch mit Holzrahmen in der unteren Stufe
-      const aditX = spanX * 0.04, aditY = spanY * 0.42;
-      ctx.fillStyle = '#1d1711';
-      ctx.beginPath();
-      ctx.moveTo(aditX - 17, aditY);
-      ctx.lineTo(aditX - 17, aditY - 19);
-      ctx.quadraticCurveTo(aditX, aditY - 35, aditX + 17, aditY - 19);
-      ctx.lineTo(aditX + 17, aditY);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#8a6338';
-      ctx.lineWidth = 3.4;
+      ctx.restore();
+      // gemauerter Stollen mit Holzrahmen
+      const aditX = -spanX * 0.04, aditY = spanY * 0.5;
+      ctx.fillStyle = '#171310';
       ctx.beginPath();
       ctx.moveTo(aditX - 18, aditY);
       ctx.lineTo(aditX - 18, aditY - 20);
-      ctx.lineTo(aditX + 18, aditY - 20);
+      ctx.quadraticCurveTo(aditX, aditY - 36, aditX + 18, aditY - 20);
       ctx.lineTo(aditX + 18, aditY);
-      ctx.stroke();
-      ctx.fillStyle = '#9a6d3b';
-      ctx.fillRect(aditX - 22, aditY - 25, 44, 5);
+      ctx.closePath();
+      ctx.fill();
+      // Stützbalken
+      ctx.fillStyle = '#8a6338';
+      ctx.fillRect(aditX - 22, aditY - 26, 44, 5.5);
+      ctx.fillStyle = '#75522e';
+      ctx.fillRect(aditX - 22, aditY - 21, 5, 21);
+      ctx.fillRect(aditX + 17, aditY - 21, 5, 21);
       ctx.restore();
       isoProps(ctx, 'stones', spanX, spanY, null);
       // Lore auf Schienen
@@ -2706,21 +2702,21 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       ctx.strokeStyle = '#5b544a';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(-spanX * 1.05, spanY * 0.78);
-      ctx.lineTo(-spanX * 0.1, spanY * 0.28);
+      ctx.moveTo(-spanX * 1.08, spanY * 0.82);
+      ctx.lineTo(-spanX * 0.12, spanY * 0.3);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(-spanX * 1.05, spanY * 0.88);
-      ctx.lineTo(-spanX * 0.1, spanY * 0.38);
+      ctx.moveTo(-spanX * 1.08, spanY * 0.92);
+      ctx.lineTo(-spanX * 0.12, spanY * 0.4);
       ctx.stroke();
       ctx.fillStyle = '#6d6459';
-      ctx.fillRect(-spanX * 0.72, spanY * 0.44, 17, 8);
+      ctx.fillRect(-spanX * 0.74, spanY * 0.46, 17, 8);
       ctx.fillStyle = '#8f8b81';
-      ctx.fillRect(-spanX * 0.72, spanY * 0.44 - 1, 17, 2.4);
+      ctx.fillRect(-spanX * 0.74, spanY * 0.46 - 1, 17, 2.4);
       ctx.fillStyle = '#4b463f';
       for (const dx of [3, 12]) {
         ctx.beginPath();
-        ctx.arc(-spanX * 0.72 + dx, spanY * 0.44 + 8.4, 2.4, 0, Math.PI * 2);
+        ctx.arc(-spanX * 0.74 + dx, spanY * 0.46 + 8.4, 2.4, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
