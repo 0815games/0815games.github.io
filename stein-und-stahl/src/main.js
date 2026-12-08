@@ -35,8 +35,10 @@ const TILE = 64;
 // Echte 2:1-Perspektive wie in Age of Empires: eine Kachel ist eine Raute, die
 // doppelt so breit wie hoch ist. Halbe Breite und halbe Höhe der Raute legen
 // die Projektion fest; alles andere (Kamera, Klick, Auswahl) rechnet damit.
-const ISO_HW = TILE / 2;   // halbe Rautenbreite in Weltbildpunkten
-const ISO_HH = TILE / 4;   // halbe Rautenhöhe — genau die Hälfte: 2:1
+// Eine Kachel ist 128 × 64 Bildpunkte groß (2:1). Das entspricht der
+// Blickdichte von Age of Empires: rund 30 Kacheln über die Bildschirmbreite.
+const ISO_HW = TILE;       // halbe Rautenbreite
+const ISO_HH = TILE / 2;   // halbe Rautenhöhe — genau die Hälfte: 2:1
 // Farbe, mit der Gebäude/Einheiten in den UI-Icons eingefärbt werden.
 const ICON_TEAM = { main: '#5aa9e6', dark: '#2b6ea8', light: '#bfe2ff' };
 const SAVE_KEY = 'stein-stahl.save.v1';
@@ -279,15 +281,19 @@ const CHUNK_TS = 64;
 // Kacheln je Geländeblock. In der Raute deckt ein Block 16×16 Kacheln ab:
 // 1024 Bildpunkte breit und 512 hoch — groß genug für wenige Zeichenaufrufe,
 // klein genug, dass ein Block in einem Frame gebacken ist.
-const BLOCK_TS = 16;
+const BLOCK_TS = 8;
 // Geländebacken: das ist der teuerste Einzelposten beim Start. Weil jede
 // Zeile etliche tausend Zeichenbefehle braucht, wird sie in kleinen Portionen
 // abgearbeitet — im Leerlauf mehr, während des Spiels weniger.
 // Geländekacheln in Pixeln (4 Kacheln Kantenlänge = 256 px). Klein genug für
 // schnelle Übertragung, groß genug für wenige Aufrufe pro Bild.
 // Blockmaße in Bildpunkten: Breite 16 Kacheln à 64, Höhe durch die 2:1-Raute halbiert.
-const TERRAIN_BLOCK_W = BLOCK_TS * TILE;
-const TERRAIN_BLOCK_H = TERRAIN_BLOCK_W / 2;
+// Eine Blockraute über BLOCK_TS × BLOCK_TS Kacheln ist 2·n·ISO_HW breit und
+// 2·n·ISO_HH hoch — bei n = 8 also 1024 × 512 Bildpunkte.
+const TERRAIN_BLOCK_W = 2 * BLOCK_TS * ISO_HW;
+const TERRAIN_BLOCK_H = 2 * BLOCK_TS * ISO_HH;
+// Rand um den Block, damit Streudetails über die Kante hinausragen dürfen.
+const BLOCK_PAD = TILE * 0.5;
 
 /** Vier fertige Raster je Kachelart — Erde, Wasser, Fels. */
 function createTileVariants(ts) {
@@ -388,7 +394,7 @@ function buildTerrainCache() {
   const count = Math.ceil(size / BLOCK_TS);
   const blocks = new Map();
   for (let by = 0; by < count; by++) {
-    for (let bx = 0; bx < count; bx++) blocks.set(`${bx}:${by}`, makeCanvas(bw + TILE, bh + TILE * 0.5));
+    for (let bx = 0; bx < count; bx++) blocks.set(`${bx}:${by}`, makeCanvas(bw + BLOCK_PAD * 2, bh + BLOCK_PAD * 2));
   }
   ui.terrain = { blocks, count, bw, bh, size, cursor: 0, macroDone: false, painted: new Set() };
   bakeNextBlocks(g, 2);
@@ -404,12 +410,12 @@ function paintBlock(c, bx, by, ts, g) {
   const bw = TERRAIN_BLOCK_W, bh = TERRAIN_BLOCK_H;
   const tx0 = bx * BLOCK_TS, ty0 = by * BLOCK_TS;
   c.clearRect(0, 0, c.canvas.width, c.canvas.height);
-  // Blocklokale Iso-Koordinaten: Kachel (tx0,ty0) ist die obere Ecke der
-  // Blockraute, Kachel (tx0+15,ty0+15) die untere. Alles dazwischen liegt
-  // innerhalb von bw × bh; die halbe Kachel Rand an jeder Seite fängt die
-  // Streudetails ab, die über ihre Kachel hinausragen.
-  const ox = TILE * 0.5, oy = TILE * 0.25;
-  const pxOf = (tx, ty) => ((tx - tx0) - (ty - ty0)) * ISO_HW + bw * 0.5 + ox;
+  // Blocklokale Iso-Koordinaten: Kachel (tx0,ty0) sitzt an der oberen Ecke
+  // der Blockraute, Kachel (tx0+n-1,ty0+n-1) an der unteren. BLOCK_PAD Rand
+  // an jeder Seite fängt die Streudetails ab, die über ihre Kachel ragen.
+  const ox = BLOCK_TS * ISO_HW + BLOCK_PAD;
+  const oy = BLOCK_PAD;
+  const pxOf = (tx, ty) => ((tx - tx0) - (ty - ty0)) * ISO_HW + ox;
   const pyOf = (tx, ty) => ((tx - tx0) + (ty - ty0)) * ISO_HH + oy;
 
   for (let ty = ty0; ty < ty0 + BLOCK_TS; ty++) {
@@ -615,7 +621,7 @@ function applyTerrainMacro() {
     const [bx, by] = key.split(':').map(Number);
     const c = cv.getContext('2d');
     c.save();
-    c.globalAlpha = 0.5;
+    c.globalAlpha = 0.45;
     // Nur die gemalten Rauten einfärben — 'overlay' würde die transparenten
     // Ecken des Blocks mitfüllen und als große farbige Flächen zeigen.
     c.globalCompositeOperation = 'source-atop';
@@ -625,7 +631,7 @@ function applyTerrainMacro() {
     const my = ((by * t.bh) / (g.size * TILE)) * ui.macro.height;
     const mw = (t.bw / (g.size * TILE * 2)) * ui.macro.width;
     const mh = (t.bh / (g.size * TILE)) * ui.macro.height;
-    c.drawImage(ui.macro, mx, my, mw, mh, 0, 0, t.bw + TILE, t.bh + TILE * 0.5);
+    c.drawImage(ui.macro, mx, my, mw, mh, 0, 0, t.bw + BLOCK_PAD * 2, t.bh + BLOCK_PAD * 2);
     c.restore();
   }
   t.macroDone = true;
@@ -968,8 +974,8 @@ function render(now) {
         const tx0 = bx * BLOCK_TS, ty0 = by * BLOCK_TS;
         // Blockpixel (0,0) liegt bei diesem Iso-Punkt (siehe paintBlock:
         // obere Blockecke minus halbe Kachel Rand).
-        const u0 = (tx0 - ty0) * ISO_HW - TILE * 0.5;
-        const v0 = (tx0 + ty0) * ISO_HH - TILE * 0.25;
+        const u0 = (tx0 - ty0) * ISO_HW - BLOCK_TS * ISO_HW - BLOCK_PAD;
+        const v0 = (tx0 + ty0) * ISO_HH - BLOCK_PAD;
         ctx.drawImage(cv, sx(u0), sy(v0), cv.width * z, cv.height * z);
       }
     }
