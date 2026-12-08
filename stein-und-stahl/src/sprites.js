@@ -2135,11 +2135,11 @@ function isoHouse(c, opt) {
     c.save();
     c.clip();
     const brickH = Math.max(4, wallH * 0.11);
-    c.fillStyle = shade(tone, -0.22);
+    c.fillStyle = shade(tone, -0.34);
     c.fillRect(from.x - wallH, from.y - brickH, wallH * 4, brickH + 2);
     // Zwei Steinreihen mit kurzen senkrechten Fugen, aber ohne durchgezogene
     // Linien über die ganze Wandbreite.
-    c.fillStyle = shade(tone, -0.1);
+    c.fillStyle = shade(tone, -0.16);
     for (let row = 0; row < 2; row++) {
       const ry = from.y - brickH + (brickH / 2) * row;
       const off = row ? 0.5 : 0;
@@ -2196,7 +2196,7 @@ function isoHouse(c, opt) {
   const windowOn = (a, b, t, wf) => {
     const dx = (b.x - a.x) * wf * 0.5, dy = (b.y - a.y) * wf * 0.5;
     const cx = a.x + (b.x - a.x) * t, cy = a.y + (b.y - a.y) * t;
-    const yTop = -wallH * 0.78, yBot = -wallH * 0.34;
+    const yTop = -wallH * 0.68, yBot = -wallH * 0.42;
     c.beginPath();
     c.moveTo(cx - dx, cy - dy + yTop);
     c.lineTo(cx + dx, cy + dy + yTop);
@@ -2211,8 +2211,8 @@ function isoHouse(c, opt) {
   };
   const slots = windows <= 1 ? [0.62] : windows === 2 ? [0.42, 0.74] : [0.32, 0.56, 0.8];
   for (const t of slots) {
-    windowOn(S, W, t, 0.26);
-    windowOn(S, E, t, 0.26);
+    windowOn(S, W, t, 0.17);
+    windowOn(S, E, t, 0.17);
   }
 
   // --- Tür in der rechten Wand, nahe der Vorderecke

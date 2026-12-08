@@ -1593,11 +1593,31 @@ function drawBuildingIcon(b) {
   const sw = Math.ceil(spanX * 2.6 + 24), sh = Math.ceil(spanY * 1.2 + bodyH + 60);
   const key = `biso:${b.type}:${b.player}`;
   const spr = cachedSprite(key, sw, sh, (c) => {
-    c.translate(sw / 2 + spanX * 0.35, sh - 26);
-    drawBuildingIso(c, b.type, color, 0, { spanX, spanY });
+    // Erst auf eine eigene Fläche malen: nur so lässt sich eine gleichmäßige
+    // dunkle Umrisslinie um den ganzen Bau legen — wie bei den Einheiten und
+    // wie in den Originalen. Ohne Umriss verschwimmt ein Gebäude mit dem
+    // Boden und wirkt wie eine Illustration statt wie ein Sprite.
+    const inner = makeCanvas(sw, sh);
+    const ic = inner.getContext('2d');
+    ic.translate(sw / 2 + spanX * 0.35, sh - 26);
+    drawBuildingIso(ic, b.type, color, 0, { spanX, spanY });
     // Kein weicher Farbverlauf mehr darüber: der war einer der Gründe, warum
     // die Bauten „modern" wirkten. Stattdessen die feste Palette der Originale.
-    retroize(c, sw, sh, { sharpen: 0.45 });
+    retroize(ic, sw, sh, { sharpen: 0.45 });
+    // Dunkle Fassung der Silhouette als Umrissring.
+    const dark = makeCanvas(sw, sh);
+    const dc = dark.getContext('2d');
+    dc.drawImage(inner, 0, 0);
+    dc.globalCompositeOperation = 'source-atop';
+    dc.fillStyle = 'rgba(28, 20, 12, .95)';
+    dc.fillRect(0, 0, sw, sh);
+    const ring = Math.max(1.4, spanX * 0.035);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      c.drawImage(dark, Math.cos(a) * ring, Math.sin(a) * ring);
+    }
+    c.drawImage(dark, -ring * 0.35, ring * 0.6);
+    c.drawImage(inner, 0, 0);
   });
   const p = worldToScreen(b.tx + b.w / 2, b.ty + b.h / 2);
   ctx.save();

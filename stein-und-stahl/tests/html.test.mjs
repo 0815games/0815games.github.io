@@ -437,7 +437,10 @@ test('Look der Originale: feste Palette statt Verläufe', async () => {
   assert.match(retroSrc, /export function retroPass/, 'Palettenfilter fehlt');
   // Palettenfilter muss auf Figuren, Bauten und Gelände liegen.
   assert.match(mainSrc, /retroPass\(c, w, w, \{ sharpen: 0 \}\)/, 'Figuren ohne Palettenfilter');
-  assert.match(mainSrc, /retroize\(c, sw, sh/, 'Gebäude ohne Palettenfilter');
+  assert.match(mainSrc, /retroize\(ic, sw, sh/, 'Gebäude ohne Palettenfilter');
+  // Gebäude brauchen wie die Einheiten eine dunkle Umrisslinie, sonst
+  // verschwimmen sie mit dem Boden.
+  assert.match(mainSrc, /const dark = makeCanvas\(sw, sh\)/, 'Gebäude ohne dunklen Umriss');
   assert.match(mainSrc, /retroPass\(c, w \* dpr, h \* dpr/, 'Menükulisse ohne Palettenfilter');
   // Kein weicher Lichtverlauf über den Gebäuden mehr.
   assert.equal(/const shadeG = c\.createLinearGradient/.test(mainSrc), false,
