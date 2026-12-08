@@ -14,7 +14,8 @@ jobs:
         with: { node-version: '22' }
       - run: npm install --no-save --no-audit --no-fund puppeteer@24
       - run: npx puppeteer browsers install chrome
-      - run: node stein-und-stahl/tools/layout-check.mjs --shots shots 2>&1 | tail -40 || true
+      - run: node stein-und-stahl/tools/layout-check.mjs --shots shots 2>&1 | tail -40 > shots/log.txt || true
+      - run: cat shots/log.txt || true
       - name: Hochladen
         run: |
           git config user.name "Foto-Bot"
