@@ -412,7 +412,11 @@ test('Gelände liegt in Blöcken und entsteht im Leerlauf', () => {
   assert.match(mainSrc, /requestIdleCallback/, 'Gelände entsteht nicht im Leerlauf');
   // In der Raute bekommt jede Kachel ihr Muster zugewiesen (Gras, Erde,
   // Wasser, Fels) — vorher war es eine rechteckige Musterfläche.
-  assert.match(mainSrc, /ui\.patterns\.(grass|dirt|water|rock)/, 'Grundfläche wird nicht als Muster gefüllt');
+  // Vier Varianten je Kachelart: ein einziges Muster wiederholte sich alle
+  // 256 Bildpunkte und zeichnete diagonale Bänder auf die Karte.
+  assert.match(mainSrc, /function tilePattern/, 'Kachelvariante wird nicht gewählt');
+  assert.match(mainSrc, /grass: many\(groundTiles\)/, 'Gras hat keine vier Varianten');
+  assert.match(mainSrc, /dirt: many\(tiles\.dirt\)/, 'Erde hat keine vier Varianten');
   assert.match(mainSrc, /function isoPath/, 'Kacheln sind keine Rauten');
   assert.match(mainSrc, /ISO_HW/, 'Isometrische Projektion fehlt');
 });

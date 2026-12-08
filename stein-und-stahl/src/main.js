@@ -23,7 +23,7 @@ import { settingsHtml, bindSettings, syncSettings } from './settingsui.js';
 import { music } from './music.js';
 import { paintKeyArt } from './intro.js';
 import { paintMenuBackdrop } from './menuscene.js';
-import { retroize, retroPass, patchTone } from './retro.js';
+import { retroize, retroPass } from './retro.js';
 import { drawLogo, paintLogo, LOGO_DURATION } from './logo.js';
 import { createIntro } from './introplayer.js';
 import {
@@ -378,24 +378,34 @@ function createTileVariants(ts) {
   };
 }
 
-/** Aus vier Varianten ein 4×4-Kachel-Muster bauen (wiederholbar, ohne Naht). */
-function makeTilePattern(ts, variants) {
-  const cv = makeCanvas(ts * 4, ts * 4);
-  const c = cv.getContext('2d');
-  for (let y = 0; y < 4; y++) {
-    for (let x = 0; x < 4; x++) c.drawImage(variants[(x + y * 3) % 4], x * ts, y * ts);
-  }
-  return c.createPattern(cv, 'repeat');
+/**
+ * Muster für das Gelände. Jede Kachelart hat vier Varianten, und jede Variante
+ * ist ein eigenes, in sich nahtloses Muster. Die Kachel wählt ihre Variante
+ * über einen Streuwert — dadurch entstehen weder diagonale Bänder (die ein
+ * einziges, alle 256 Bildpunkte wiederholtes Muster erzeugt) noch sichtbare
+ * Kachelquadrate (die eine Helligkeitsänderung je Kachel erzeugt).
+ */
+function createTerrainPatterns(ts, tiles, groundTiles) {
+  const many = (list) => list.map((cv) => {
+    const tile = makeCanvas(ts, ts);
+    tile.getContext('2d').drawImage(cv, 0, 0);
+    return tile.getContext('2d').createPattern(tile, 'repeat');
+  });
+  return {
+    grass: many(groundTiles),
+    dirt: many(tiles.dirt),
+    water: many(tiles.water),
+    rock: many(tiles.rock),
+  };
 }
 
-/** Muster für das Gelände (einmal je Partie erzeugt). */
-function createTerrainPatterns(ts, tiles, groundTiles) {
-  return {
-    grass: makeTilePattern(ts, groundTiles),
-    dirt: makeTilePattern(ts, tiles.dirt),
-    water: makeTilePattern(ts, tiles.water),
-    rock: makeTilePattern(ts, tiles.rock),
-  };
+/** Variante einer Kachelart nach Position (stabil, ohne sichtbares Muster). */
+function tilePattern(kind, tx, ty) {
+  const set = ui.patterns && ui.patterns[kind];
+  if (!set) return null;
+  if (!Array.isArray(set)) return set;
+  const h = ((tx * 73856093) ^ (ty * 19349663)) >>> 0;
+  return set[h % set.length];
 }
 
 // Kanten laufen über die Kachelgrenze hinaus; so viel Rand braucht jedes Sprite.
@@ -505,25 +515,11 @@ function paintBlock(c, bx, by, ts, g) {
  * Fels fransen zum Gras aus.
  */
 function drawIsoTile(c, px, py, tile, tx, ty, g, ts) {
-  const pattern = tile === 2 ? ui.patterns.water : tile === 3 ? ui.patterns.rock
-    : tile === 1 ? ui.patterns.dirt : ui.patterns.grass;
+  const kind = tile === 2 ? 'water' : tile === 3 ? 'rock' : tile === 1 ? 'dirt' : 'grass';
+  const pattern = tilePattern(kind, tx, ty);
   c.save();
   isoPath(c, px, py);
-  // Jede Kachel bekommt einen eigenen Ausschnitt der Textur. Ohne diesen
-  // Versatz wiederholt sich das Muster alle 256 Bildpunkte und bildet
-  // diagonale Bänder — der stärkste „moderne" Fehler auf der Karte.
-  const ho = ((tx * 7919) ^ (ty * 104729)) >>> 0;
-  c.translate((ho % 97) * 2.1, ((ho >> 7) % 89) * 2.3);
   c.fillStyle = pattern;
-  c.fill();
-  c.restore();
-  // Fleckiges Muster wie in den Originalen: benachbarte Kacheln unterscheiden
-  // sich in der Helligkeit, sodass der Boden gegliedert wirkt statt wie eine
-  // einzige grüne Fläche.
-  c.save();
-  isoPath(c, px, py);
-  const tone = patchTone(tx, ty);
-  c.fillStyle = tone > 0 ? `rgba(226, 240, 152, ${tone * 3.4})` : `rgba(26, 44, 14, ${-tone * 3.4})`;
   c.fill();
   c.restore();
 

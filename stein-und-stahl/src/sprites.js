@@ -116,7 +116,10 @@ function drawGroundTile(ts, variant) {
   // Flache Grundfarbe: die großflächige Variation kommt aus einer einzigen
   // weichen "Makro"-Textur über die ganze Karte (siehe renderer), damit im
   // Verbund keine Kachelkanten sichtbar werden.
-  ctx.fillStyle = '#75963f';
+  // Jede der vier Varianten hat einen eigenen Grundton. Die Unterschiede sind
+  // klein, aber sie nehmen dem Boden das schachbrettartige Einerlei.
+  const baseTone = ['#75963f', '#6f8f3b', '#7b9c45', '#718f3d'][variant % 4];
+  ctx.fillStyle = baseTone;
   ctx.fillRect(0, 0, ts, ts);
 
   // Grasnarbe: kurze, harte Striche in drei Tönen statt weicher Sprenkel.
