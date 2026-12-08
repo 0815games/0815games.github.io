@@ -1,0 +1,66 @@
+name: Foto-Blick
+on:
+  push:
+    branches: [arena/73b04655-0815games-github-io]
+permissions:
+  contents: write
+jobs:
+  peek:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm install --no-save --no-audit --no-fund puppeteer@24
+      - run: npx puppeteer browsers install chrome
+      - name: Fotos von allen Gebaeuden
+        run: |
+          cat > shots.mjs <<'JS'
+          import { createServer } from 'node:http';
+          import { readFile } from 'node:fs/promises';
+          import { join, extname } from 'node:path';
+          import puppeteer from 'puppeteer';
+          const T = { '.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.json':'application/json' };
+          const srv = createServer(async (req,res)=>{ try { const u=decodeURIComponent(req.url.split('?')[0]); const f=join(process.cwd(), u==='/'?'/index.html':u); res.writeHead(200,{'content-type':T[extname(f)]||'application/octet-stream'}); res.end(await readFile(f)); } catch { res.writeHead(404).end(); } });
+          await new Promise(r=>srv.listen(0,'127.0.0.1',r));
+          const base = `http://127.0.0.1:${srv.address().port}`;
+          const b = await puppeteer.launch({ args:['--no-sandbox'] });
+          const p = await b.newPage();
+          await p.setViewport({ width: 1400, height: 900 });
+          const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{ if(m.type()==='error') errs.push(m.text()); });
+          await p.goto(`${base}/stein-und-stahl/index.html`, { waitUntil:'domcontentloaded' });
+          await new Promise(r=>setTimeout(r,1200));
+          await p.evaluate(()=>{ localStorage.clear(); document.getElementById('intro')?.remove(); window.__steinUndStahl?.startNewGame('normal'); });
+          await new Promise(r=>setTimeout(r,1600));
+          await p.evaluate(()=>document.querySelector('[data-wn-ok]')?.click());
+          await new Promise(r=>setTimeout(r,400));
+          // Alle Gebaeudetypen vor die Kamera setzen, damit jedes zu sehen ist.
+          await p.evaluate(()=>{
+            const S = window.__steinUndStahl, g = S.ui.game;
+            const types = ['house','farm','lumberCamp','miningCamp','barracks','stable','blacksmith','tower','siegeWorkshop','wonder'];
+            const gen = window.__buildings || null;
+            const tc = g.townCenter(0);
+            types.forEach((t,i)=>{
+              const x = tc.tx - 6 + (i % 5) * 5, y = tc.ty + 5 + Math.floor(i / 5) * 5;
+              try { g.placeBuilding && g.placeBuilding(0, t, x, y, true); } catch(e) {}
+            });
+            S.centerOn(tc.tx + 2, tc.ty + 6, true);
+            S.resize();
+          });
+          await new Promise(r=>setTimeout(r,900));
+          await p.screenshot({ path: 'shots/alle-gebaeude.png' });
+          console.log('Gebaeude:', await p.evaluate(()=>window.__steinUndStahl.ui.game.buildings.map(b=>b.type).join(',')));
+          if (errs.length) console.log('FEHLER', errs.slice(0,4));
+          await b.close(); srv.close();
+          JS
+          mkdir -p shots
+          node shots.mjs 2>&1 | tee shots-diag.txt || true
+      - name: Layout-Lauf
+        run: |
+          node stein-und-stahl/tools/layout-check.mjs --shots shots > layout.log 2>&1 || true
+          tail -12 layout.log
+      - name: Hochladen
+        run: |
+          git config user.name "Foto-Bot"; git config user.email "bot@example.invalid"
+          git checkout -b foto-tmp; git add -f shots shots-diag.txt layout.log; git commit -m "Fotos"; git push -f origin foto-tmp
