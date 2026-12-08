@@ -51,6 +51,10 @@ jobs:
             await p.evaluate(() => { document.getElementById('intro')?.setAttribute('hidden',''); localStorage.setItem('stein-stahl.settings.v2', JSON.stringify({ introOn:false, introSeen:true })); });
             await p.evaluate(() => window.__steinUndStahl?.startNewGame('normal'));
             await new Promise(r=>setTimeout(r, 1400));
+            // „Was ist neu?" liegt als Fenster über dem Spiel und schließt sich
+            // erst per Klick — sonst landet jede Maus in der Bildmitte darin.
+            await p.evaluate(() => { document.querySelectorAll('[data-wn-ok], .whatsnew [data-close]').forEach(b => b.click()); document.querySelector('.whatsnew')?.remove(); });
+            await new Promise(r=>setTimeout(r, 250));
             // Ereignisse mitzählen: kommt der rechte Zug überhaupt am Canvas an?
             await p.evaluate(() => {
               window.__ev = { down: 0, move: 0, up: 0, target: '', el: '' };

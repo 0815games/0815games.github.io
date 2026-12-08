@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { readFile, access } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+const readFileSyncSafe = (file) => readFileSync(file, 'utf8');
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const html = await readFile(resolve(root, 'index.html'), 'utf8');
@@ -552,4 +554,66 @@ test('Figuren und Bäume stehen in der Perspektive', async () => {
   assert.match(mainSrc, /const persp = \{ sx: [\d.]+, sy: [\d.]+ \}/, 'Perspektivfaktor fehlt in der Szene');
   assert.match(mainSrc, /drawUnit\(c, figure, unitDef, animTime, 1, persp\)/, 'Szene übergibt die Perspektive nicht');
   assert.match(mainSrc, /scale\(step \* grow \* [\d.]+, step \* grow \* [\d.]+\)/, 'Bäume bleiben ungestaucht');
+});
+
+test('Kamera: ein Weg für Ziehen, Tasten und Zoom', () => {
+  // Eine Umrechnung für alle: Bildschirmversatz → Welt. Draw und Tasten nutzen
+  // dieselbe Funktion, sonst laufen die Richtungen auseinander.
+  assert.match(mainSrc, /function panBy\(dxScreen, dyScreen, zoom = ui\.camera\.zoom\)/,
+    'zentrale Ziehfunktion fehlt');
+  assert.match(mainSrc, /ui\.camera\.x = panning\.camX;[\s\S]{0,200}panBy\(dx, dy\)/,
+    'Ziehen nutzt nicht die zentrale Umrechnung');
+  assert.match(mainSrc, /panBy\(\(-kx \/ len\) \* speed, \(-ky \/ len\) \* speed\)/,
+    'Tasten laufen nicht in Bildschirmrichtung');
+  // Grenzen aus den Bildecken, nicht aus halben Kantenlängen.
+  assert.match(mainSrc, /function cameraLimits\(zoom = ui\.camera\.zoom\)/,
+    'Kamera-Grenzen fehlen');
+  assert.match(mainSrc, /const minX = b\.x0 - ui\.camera\.x/, 'Grenzen werden nicht über die Bildecken gerechnet');
+  assert.ok(!/const halfX = \(b\.x1 - b\.x0\) \/ 2/.test(mainSrc), 'alte halbe Kantenlänge steckt noch in der Klemme');
+  // Rechtsziehen schiebt die Karte, kurzer Rechtsklick gibt den Befehl.
+  assert.match(mainSrc, /right: true, moved: false/, 'Rechtsziehen ist nicht verdrahtet');
+  assert.match(mainSrc, /if \(!dragged\) handleRightClick/, 'Rechtsklick-Befehl fehlt beim Loslassen');
+});
+
+test('Auswahlrahmen liegt auf dem Bildschirm, nicht in der Welt', () => {
+  // Ein in Weltkoordinaten aufgespannter Rahmen wird in der Raute gedreht und
+  // passt nicht mehr zum gezogenen Rechteck.
+  assert.match(mainSrc, /ui\.dragRect = \{ x0: ui\.dragStart\.x, y0: ui\.dragStart\.y, x1: e\.clientX, y1: e\.clientY \}/,
+    'Rahmen wird nicht in Bildschirmkoordinaten geführt');
+  assert.match(mainSrc, /function selectInRect\(rect, additive\)/, 'Auswahl nimmt kein Bildschirmrechteck');
+  const body = mainSrc.slice(mainSrc.indexOf('function selectInRect'), mainSrc.indexOf('function clearSelection'));
+  assert.match(body, /worldToScreen\(u\.x/, 'Treffer werden nicht über die Bildposition geprüft');
+  assert.ok(!/worldToScreen\(r\.x0/.test(mainSrc), 'Rahmen wird noch über Weltkoordinaten gezeichnet');
+});
+
+test('Hinweisbanner schluckt keine Klicks', async () => {
+  const cssSrc = await readFile(resolve(root, 'style.css'), 'utf8');
+  assert.match(cssSrc, /\.hint, \.hint \* \{ pointer-events: none; \}/,
+    'Hinweisbanner fängt weiterhin Maus und Finger ab');
+});
+
+test('Hauptmenü: Leiste, Wappen und Kulisse', () => {
+  const cssSrc = css;
+  assert.match(mainSrc, /class="menu-hall"/, 'Menüleiste fehlt');
+  assert.match(mainSrc, /class="menu-emblem"/, 'Wappen fehlt');
+  assert.match(mainSrc, /function paintMenuEmblem\(/, 'Wappen wird nicht gemalt');
+  assert.match(mainSrc, /paintMenuBackdrop/, 'gemalte Kulisse wird nicht genutzt');
+  const scene = readFileSync(resolve(root, 'src/menuscene.js'), 'utf8');
+  assert.match(scene, /export function paintMenuBackdrop/, 'Kulissen-Modul fehlt');
+  // Kein Bild als Kulisse: alles gezeichnet.
+  assert.ok(!/\.(png|jpe?g|webp)/.test(scene), 'Kulisse lädt eine Bilddatei');
+  for (const part of ['menu-hall', 'menu-emblem', 'menu-shield', 'shield-plate']) {
+    assert.match(cssSrc, new RegExp(`\\.${part}`), `Stylesheet für ${part} fehlt`);
+  }
+  // Die Grundkarte darf weiterhin nicht über den Bildschirm hinauswachsen.
+  assert.match(cssSrc, /max-height: calc\(100vh - 28px\)/, 'Startkarte kann über den Bildschirm hinauswachsen');
+});
+
+test('Neue Partie schließt das Menü und startet die Uhr', () => {
+  const start = mainSrc.lastIndexOf('function startNewGame(');
+  const body = mainSrc.slice(start, start + 900);
+  assert.match(body, /els\.overlay\.hidden = true/, 'Menü bleibt nach Partiestart offen');
+  assert.match(body, /ui\.paused = false/, 'Partie bleibt nach dem Start auf Pause');
+  assert.match(mainSrc, /const tc = game\.townCenter\(0\);/, 'eigenes Dorfzentrum wird nicht gesucht');
+  assert.match(mainSrc, /centerOn\(tcX, tcY, true\)/, 'Kamera steht nicht beim eigenen Dorf');
 });

@@ -7,8 +7,8 @@ const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 const KEY_SEEN = 'stein-stahl.seen.v1';
 
-export const APP_VERSION = '1.10.0';
-export const APP_VERSION_NAME = 'Eigene Bauformen';
+export const APP_VERSION = '1.11.0';
+export const APP_VERSION_NAME = 'Titelszene und Kameraführung';
 
 // -------------------------------------------------- Was ist neu?
 // Merkt sich, welche Fassung der Spieler zuletzt gesehen hat. Solange das
@@ -75,8 +75,19 @@ export function clearLog() {
 
 export const CHANGELOG = [
   {
-    version: '1.10.0',
-    name: 'Eigene Bauformen',
+    version: '1.11.0',
+    name: 'Titelszene und Kameraführung',
+    date: '2026-12-10',
+    entries: [
+      ['neu', 'Ein richtiges Hauptmenü: links eine senkrechte Leiste mit ausgeschlagenen Holztafeln (Neue Partie, Fortsetzen, Einstellungen, Steuerung, Tagebuch), rechts eine Tafel mit der Schwierigkeit, dazwischen Wortmarke und Wappen — wie die Titelszene klassischer Aufbauspiele. Bisher war es eine einzelne Karte in der Bildschirmmitte.'],
+      ['neu', 'Hinter dem Menü liegt eine gemalte Gasse: Fachwerkhaus mit offener Werkstatt und Rüstungen rechts, Marktstände mit Markisen, Kisten und Fässern links, Wimpelkette darüber, Kopfsteinpflaster. Alles gezeichnet, keine Bilddatei.'],
+      ['fix', 'Kameraführung neu: ein einziger Weg rechnet Bildschirmbewegung in Kartenbewegung um. Ziehen, Tasten und Zoomen laufen darüber, die Karte klebt jetzt unter Maus und Finger. Vorher rechnete das Ziehen jede Bewegung einzeln neu und lief gegen den Zeiger.'],
+      ['fix', 'Die Kartengrenze war falsch gerechnet (halbe Kantenlänge statt der wirklichen Bildecken). Dadurch ließ sich die Kamera in die leeren Ecken neben dem Feld schieben — das war der schiefe Eindruck. Jetzt füllt die Karte das Bild, höchstens ein kleiner Saum ragt hinaus.'],
+      ['neu', 'Rechte Maustaste: kurz klicken gibt den Befehl, ziehen schiebt die Karte — wie gewohnt. Die Pfeiltasten laufen in Bildschirmrichtung, nicht mehr schräg über die Karte.'],
+      ['fix', 'Der Auswahlrahmen war in Weltkoordinaten aufgespannt und erschien deshalb gedreht und schief. Er liegt jetzt auf dem Bildschirm, genau wie gezogen; getroffen wird, was sichtbar im Rahmen steht.'],
+      ['fix', 'Der Hinweis oben in der Bildmitte fing Maus und Finger ab: Ziehen und Klicken liefen dort ins Leere. Der Hinweis ist jetzt reine Anzeige.'],
+      ['fix', 'Nach „Neue Partie“ blieb das Startmenü offen und die Partie stand auf Pause (Uhr 00:00). Beides ist behoben, und die Kamera steht beim Start auf dem eigenen Dorf statt in der leeren Kartenmitte.'],
+    ],
     date: '2026-12-09',
     entries: [
       ['neu', 'Jede Gebäudeart hat jetzt ihre eigene Gestalt statt einer gemeinsamen Hausform. Am Umriss ist zu erkennen, was der Bau tut: das Dorfzentrum trägt einen hohen Steinturm mit roter Haube, der Turm steht frei als Rundturm mit Zinnen, die Schmiede hat einen rauchenden Essen-Schornstein und glühende Glut am Amboss, der Stall eine Koppel mit Zaun, Pferden und Heuballen.'],
