@@ -1,5 +1,7 @@
 name: Layout Screenshots ansehen
 on:
+  push:
+    branches: [arena/dae86efd-0815games-github-io]
   workflow_dispatch:
 permissions:
   contents: write
