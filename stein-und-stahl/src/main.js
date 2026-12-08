@@ -39,6 +39,8 @@ const TILE = 64;
 // Blickdichte von Age of Empires: rund 30 Kacheln über die Bildschirmbreite.
 const ISO_HW = TILE;       // halbe Rautenbreite
 const ISO_HH = TILE / 2;   // halbe Rautenhöhe — genau die Hälfte: 2:1
+// Wie weit die Kamera über die Kartenkante hinaus darf (in Kacheln).
+const VIEW_SLACK = 9;
 // Farbe, mit der Gebäude/Einheiten in den UI-Icons eingefärbt werden.
 const ICON_TEAM = { main: '#5aa9e6', dark: '#2b6ea8', light: '#bfe2ff' };
 const SAVE_KEY = 'stein-stahl.save.v1';
@@ -196,15 +198,19 @@ function worldToScreen(x, y) {
     y: (dx + dy) * ISO_HH * z + screenH() / 2,
   };
 }
-/** Umkehrung: Bildschirmpunkt → Weltkoordinate. */
+/**
+ * Umkehrung: Bildschirmpunkt → Weltkoordinate.
+ * Aus u = (dx−dy)·HW und v = (dx+dy)·HH folgt dx = u/(2HW) + v/(2HH) und
+ * dy = v/(2HH) − u/(2HW).
+ */
 function screenToWorld(px, py) {
   const { camera } = ui;
   const z = camera.zoom;
-  const u = (px - screenW() / 2) / (ISO_HW * z);
-  const v = (py - screenH() / 2) / (ISO_HH * z);
+  const u = (px - screenW() / 2) / z;
+  const v = (py - screenH() / 2) / z;
   return {
-    x: (u + v) / 2 + camera.x,
-    y: (v - u) / 2 + camera.y,
+    x: u / (2 * ISO_HW) + v / (2 * ISO_HH) + camera.x,
+    y: v / (2 * ISO_HH) - u / (2 * ISO_HW) + camera.y,
   };
 }
 function screenToTile(px, py) {
@@ -235,8 +241,12 @@ function clampCamera() {
   const b = viewBounds(screenW(), screenH());
   const halfX = (b.x1 - b.x0) / 2, halfY = (b.y1 - b.y0) / 2;
   const mid = g.size / 2;
-  camera.x = halfX >= g.size / 2 ? mid : Math.max(halfX, Math.min(g.size - halfX, camera.x));
-  camera.y = halfY >= g.size / 2 ? mid : Math.max(halfY, Math.min(g.size - halfY, camera.y));
+  // Etwas Luft über die Kartenkante: sonst klemmt die Kamera am Rand und das
+  // eigene Dorf sitzt direkt an der Bildkante, weil es nahe der Ecke liegt.
+  // Der Rand wird als dunkler Waldsaum gezeichnet, das fällt nicht auf.
+  const slack = VIEW_SLACK;
+  camera.x = halfX >= g.size / 2 + slack ? mid : Math.max(halfX - slack, Math.min(g.size - halfX + slack, camera.x));
+  camera.y = halfY >= g.size / 2 + slack ? mid : Math.max(halfY - slack, Math.min(g.size - halfY + slack, camera.y));
 }
 
 function centerOn(x, y, instant = false) {
@@ -941,10 +951,8 @@ function render(now) {
 
   // Außerhalb der Karte liegt kein Land: dort steht ein dunkler Waldsaum,
   // damit der Rand nicht als schwarzes Loch wirkt, wenn man ans Ende scrollt.
-  if (viewX0 < 0 || viewY0 < 0 || viewX1 > g.size || viewY1 > g.size) {
-    ctx.fillStyle = '#1b2417';
-    ctx.fillRect(0, 0, w, h);
-  }
+  ctx.fillStyle = '#1b2417';
+  ctx.fillRect(0, 0, w, h);
 
   // Gelände: fertige Blöcke, in Bildschirmpunkten platziert.
   if (ui.terrain) {
