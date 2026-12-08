@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.83',
+    datum: '2026-11-24',
+    title: 'Getrennte Freundschafts- & Koop-Anfragen, freies Mobil-HUD & resiliente Namenssuche',
+    punkte: [
+      'Freundschaftsanfrage vs. Koop-Einladung (`shell/index.html`, `shell/style.css`, `src/ui/ui_friends.js`): `#social-popup` unterscheidet nun klar per Farbe, Rahmen, Titel und Aktionen zwischen Freundschaftsanfragen (Bernstein/Gelb, `👥 FREUNDSCHAFTSANFRAGE`, `ANNEHMEN`/`ABLEHNEN`) und Koop-Einladungen (Cyan, `📡 KOOP-EINLADUNG`, `KOOP BEITRETEN`/`KOOP ABLEHNEN`); ebenso setzen `#friend-notice` (`!` gelb vs. `K` cyan), `.social-alert-glow-coop` sowie die Freundesliste (`renderFriends`) eindeutige visuelle Zeichen.',
+      'Missions-Tracker auf dem Handy (`src/ui/ui_render_core.js`, `shell/style.css`, `src/game/game_render.js`): `#hud-mission-tracker` sitzt nun im `inset-3`-Stack ganz unten links (`mt-auto`) und schrumpft unter `640px` zu einem kompakten einzeiligen Taktik-Streifen, sodass oben die Sektoranzeige, der Navigationspfeil, die Lager-Schaltfläche und das Radar vollständig frei bleiben; auch der Canvas-Fallback liegt unten links.',
+      'Freunde-Fehler & `.info/*`-Listener (`src/social.js`, `src/firebase-sdk.js`): `Social.sucheDetail()` überspringt `PERMISSION_DENIED` auf verwaisten/umbenannten Namensvarianten in `experimentalSocialNames` bzw. `experimentalSocialNameBindings`, `Social.liste()` fängt vereinzelte `players/*`-Lesefehler ab, und `readInfoOnce()` verhindert Listener-Leaks bei synchronem `onValue`-Treffer.'
+    ]
+  },
+  {
     version: '14.0.82',
     datum: '2026-11-24',
     title: 'Zuverlässige Social-Toasts & Popups, case-tolerante Namenssuche & stabiler Cloud-Save-Abgleich',

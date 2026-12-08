@@ -10,15 +10,26 @@ Object.assign(UI, {
         if (anfragen) parts.push(`${anfragen} Freundschaftsanfrage${anfragen === 1 ? '' : 'n'}`);
         if (anzahl) parts.push(`${anzahl} Koop-Einladung${anzahl === 1 ? '' : 'en'}`);
         const active = parts.length > 0;
-        if (badge) badge.hidden = !active;
-        if (menu) { menu.hidden = !active; menu.textContent = parts.join(' · ').toUpperCase(); }
+        const onlyCoop = anzahl > 0 && anfragen === 0;
+        if (badge) {
+            badge.hidden = !active;
+            badge.classList.toggle('is-coop', onlyCoop);
+            badge.textContent = onlyCoop ? 'K' : '!';
+        }
+        if (menu) {
+            menu.hidden = !active;
+            menu.textContent = parts.join(' · ').toUpperCase();
+            menu.className = onlyCoop ? 'text-xs text-cyan-300 font-bold' : 'text-xs text-yellow-400 font-bold';
+        }
         if (toggle) {
             const label = active ? `Menü öffnen – ${parts.join(' · ')}` : 'Menü öffnen';
             toggle.setAttribute('aria-label', label); toggle.title = label;
             toggle.classList.toggle('social-alert-glow', active);
+            toggle.classList.toggle('social-alert-glow-coop', onlyCoop);
         }
         if (friendsBtn) {
             friendsBtn.classList.toggle('social-alert-glow', active);
+            friendsBtn.classList.toggle('social-alert-glow-coop', onlyCoop);
         }
     },
     stopSocialNotice: function() {
@@ -35,12 +46,14 @@ Object.assign(UI, {
         try { ctx = Social.zugang(); } catch (_) { return; }
         let stopped = false, pending = false, actionBusy = false, dismissed = '';
         const popup = document.getElementById('social-popup');
+        const popupTitle = document.getElementById('social-popup-title');
         const popupText = document.getElementById('social-popup-text');
         const popupError = document.getElementById('social-popup-error');
         const close = document.getElementById('social-popup-close');
         const open = document.getElementById('social-popup-open');
         const accept = document.getElementById('social-popup-accept');
         const reject = document.getElementById('social-popup-reject');
+        const coopReject = document.getElementById('social-popup-coop-reject');
         const coopJoin = document.getElementById('social-popup-coop-join');
         let currentSignature = '', currentAction = null, currentCoopInvite = null, lastCoopInviteId = '';
         let liveConnected = null;
@@ -89,6 +102,7 @@ Object.assign(UI, {
             const team = currentCoopInvite;
             actionBusy = true;
             coopJoin.disabled = true;
+            if (coopReject) coopReject.disabled = true;
             if (popupError) popupError.hidden = true;
             try {
                 await window.CoopSession.joinAsGuest(team);
@@ -101,6 +115,29 @@ Object.assign(UI, {
             } finally {
                 actionBusy = false;
                 coopJoin.disabled = false;
+                if (coopReject) coopReject.disabled = false;
+            }
+            if (valid()) await check();
+        };
+        if (coopReject) coopReject.onclick = async () => {
+            if (actionBusy || !currentCoopInvite || !valid() || !window.CoopSession || typeof window.CoopSession.leave !== 'function') return;
+            const team = currentCoopInvite;
+            actionBusy = true;
+            coopReject.disabled = true;
+            if (coopJoin) coopJoin.disabled = true;
+            if (popupError) popupError.hidden = true;
+            try {
+                await window.CoopSession.leave(team.id);
+                if (valid() && popup) popup.hidden = true;
+            } catch (err) {
+                if (valid() && popupError) {
+                    popupError.textContent = (err && err.message) || 'Koop-Einladung konnte nicht abgelehnt werden.';
+                    popupError.hidden = false;
+                }
+            } finally {
+                actionBusy = false;
+                coopReject.disabled = false;
+                if (coopJoin) coopJoin.disabled = false;
             }
             if (valid()) await check();
         };
@@ -133,6 +170,7 @@ Object.assign(UI, {
                     ? {kind:'friend', uid:requests[0].uid} : null;
                 if (accept) accept.hidden = !currentAction;
                 if (reject) reject.hidden = !currentAction;
+                if (coopReject) coopReject.hidden = !(hasCoopInvite && !requests.length);
                 if (coopJoin) coopJoin.hidden = !(hasCoopInvite && !requests.length);
                 const newRequests = requests.filter(r => !knownRequestUids.has(r.uid));
                 const removedRequests = [...knownRequestUids].some(uid => !requests.some(r => r.uid === uid));
@@ -168,12 +206,28 @@ Object.assign(UI, {
                         this.refreshFriendsNow();
                     }
                 }
-                if (!requests.length && !count) { dismissed = ''; if (popup) popup.hidden = true; }
-                else if (popup && popupText) {
+                if (!requests.length && !count) {
+                    dismissed = '';
+                    if (popup) {
+                        popup.hidden = true;
+                        popup.classList.remove('social-popup--friend', 'social-popup--coop', 'social-popup--mixed');
+                    }
+                } else if (popup && popupText) {
                     const popupsErlaubt = !window.PipSettings || window.PipSettings.get('socialPopups');
                     const viewAllowed = !['combat', 'dead'].includes(Game.state.view);
                     const safe = popupsErlaubt && viewAllowed && !Game.state.inDialog;
                     popup.hidden = !safe || dismissed === currentSignature;
+                    popup.classList.remove('social-popup--friend', 'social-popup--coop', 'social-popup--mixed');
+                    if (hasCoopInvite && requests.length) {
+                        popup.classList.add('social-popup--mixed');
+                        if (popupTitle) popupTitle.textContent = '👥 FREUNDSCHAFT & 📡 KOOP';
+                    } else if (hasCoopInvite) {
+                        popup.classList.add('social-popup--coop');
+                        if (popupTitle) popupTitle.textContent = '📡 KOOP-EINLADUNG';
+                    } else {
+                        popup.classList.add('social-popup--friend');
+                        if (popupTitle) popupTitle.textContent = requests.length === 1 ? '👥 FREUNDSCHAFTSANFRAGE' : '👥 FREUNDSCHAFTSANFRAGEN';
+                    }
                     const parts = [];
                     if (requests.length) parts.push(`${requests.length} Freundschaftsanfrage${requests.length === 1 ? '' : 'n'}`);
                     if (hasCoopInvite) parts.push(`Koop-Einladung von ${coopInvite.hostName || 'Freund'} (siehe FREUNDE)`);
@@ -322,7 +376,13 @@ Object.assign(UI, {
             }
             for (const eintrag of visibleEntries) {
                 const row = document.createElement('section');
-                row.className = 'border border-green-800 bg-green-950/30 p-3 flex flex-col gap-2';
+                const isIncomingFriendReq = eintrag.status === 'pending' && eintrag.sender !== Network.myId;
+                const isIncomingCoopInvite = Boolean(eintrag.status === 'accepted' && window.CoopSession && myCoopTeam && (myCoopTeam.host === eintrag.uid || myCoopTeam.guest === eintrag.uid) && myCoopTeam.state === 'waiting' && myCoopTeam.guest === Network.myId);
+                row.className = isIncomingCoopInvite
+                    ? 'border border-cyan-400 bg-cyan-950/25 p-3 flex flex-col gap-2'
+                    : (isIncomingFriendReq
+                        ? 'border border-yellow-500/80 bg-yellow-950/20 p-3 flex flex-col gap-2'
+                        : 'border border-green-800 bg-green-950/30 p-3 flex flex-col gap-2');
                 row.dataset.friendUid = eintrag.uid;
                 const beschreibung = document.createElement('div'); beschreibung.className = 'w-full';
                 const titel = document.createElement('strong'); titel.className = 'block text-green-300';
@@ -330,9 +390,10 @@ Object.assign(UI, {
                 if (Number.isInteger(eintrag.lvl) && eintrag.lvl > 0) details.push(`LEVEL ${eintrag.lvl}`);
                 if (eintrag.sector && Number.isInteger(eintrag.sector.x) && Number.isInteger(eintrag.sector.y)) details.push(`SEKTOR [${eintrag.sector.x}, ${eintrag.sector.y}]`);
                 titel.textContent = [eintrag.name, ...details].join(' · ');
-                const status = document.createElement('span'); status.className = 'block text-xs text-yellow-400 mt-0.5';
+                const status = document.createElement('span');
+                status.className = isIncomingFriendReq ? 'block text-xs text-yellow-300 font-bold mt-0.5' : 'block text-xs text-yellow-400 mt-0.5';
                 status.textContent = eintrag.status === 'accepted' ? (eintrag.online ? 'ONLINE · aktueller Charakter' : 'OFFLINE · aktives Koop-Team') :
-                    (eintrag.sender === Network.myId ? 'ANFRAGE GESENDET' : 'FREUNDSCHAFTSANFRAGE');
+                    (eintrag.sender === Network.myId ? 'FREUNDSCHAFTSANFRAGE GESENDET' : '👥 FREUNDSCHAFTSANFRAGE');
                 beschreibung.append(titel, status);
                 if (eintrag.status === 'accepted') {
                     const gameInfo = document.createElement('span');
@@ -381,15 +442,21 @@ Object.assign(UI, {
                             primaryActions.appendChild(cancelBtn);
                         } else if (isCoopPeer && myCoopTeam.state === 'waiting' && myCoopTeam.guest === Network.myId) {
                             const invInfo = document.createElement('span');
-                            invInfo.className = 'block text-xs text-green-300 font-bold mt-1';
-                            invInfo.textContent = `${eintrag.name} lädt dich ins Koop-Team ein!`;
+                            invInfo.className = 'block text-xs text-cyan-300 font-bold mt-1';
+                            invInfo.textContent = `📡 KOOP-EINLADUNG: ${eintrag.name} lädt dich ins Koop-Team ein!`;
                             beschreibung.appendChild(invInfo);
                             const joinBtn = document.createElement('button');
                             joinBtn.type = 'button';
-                            joinBtn.className = 'action-button text-xs border-green-400 text-green-300';
+                            joinBtn.className = 'action-button text-xs border-cyan-400 text-cyan-300';
                             joinBtn.textContent = 'KOOP BEITRETEN';
                             joinBtn.onclick = () => running(async () => { await window.CoopSession.joinAsGuest(myCoopTeam); }, 'Koop beigetreten.');
                             primaryActions.appendChild(joinBtn);
+                            const rejectCoopBtn = document.createElement('button');
+                            rejectCoopBtn.type = 'button';
+                            rejectCoopBtn.className = 'action-button text-xs border-red-500 text-red-400';
+                            rejectCoopBtn.textContent = 'KOOP ABLEHNEN';
+                            rejectCoopBtn.onclick = () => running(async () => { await window.CoopSession.leave(myCoopTeam.id); await anzeigen(); }, 'Koop-Einladung abgelehnt.');
+                            primaryActions.appendChild(rejectCoopBtn);
                         } else if (isCoopPeer && myCoopTeam.state === 'active') {
                             const actInfo = document.createElement('span');
                             actInfo.className = 'block text-xs text-cyan-300 font-bold mt-1';

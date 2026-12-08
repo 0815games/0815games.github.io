@@ -55,13 +55,20 @@ function makeDbWrapper(modDb) {
         return new Promise((resolve, reject) => {
             let settled = false;
             let lastSnap = null;
-            let unsub = () => {};
+            let unsub = null;
             let timer = null;
+            const cleanupUnsub = () => {
+                if (typeof unsub === 'function') {
+                    const fn = unsub;
+                    unsub = null;
+                    try { fn(); } catch (_) {}
+                }
+            };
             const finish = snap => {
                 if (settled) return;
                 settled = true;
                 if (timer) clearTimeout(timer);
-                try { unsub(); } catch (_) {}
+                cleanupUnsub();
                 resolve(snap);
             };
             timer = setTimeout(() => {
@@ -70,7 +77,7 @@ function makeDbWrapper(modDb) {
                 finish({ val: () => cached, exists: () => cached !== null && cached !== undefined });
             }, normPath === '.info/connected' ? 600 : 1200);
             try {
-                unsub = onValue(baseRef, snap => {
+                const sub = onValue(baseRef, snap => {
                     lastSnap = snap;
                     const val = snap && typeof snap.val === 'function' ? snap.val() : null;
                     infoValues.set(normPath, val);
@@ -81,9 +88,16 @@ function makeDbWrapper(modDb) {
                     if (settled) return;
                     settled = true;
                     if (timer) clearTimeout(timer);
-                    try { unsub(); } catch (_) {}
+                    cleanupUnsub();
                     reject(err);
                 });
+                if (settled) {
+                    if (typeof sub === 'function') {
+                        try { sub(); } catch (_) {}
+                    }
+                } else {
+                    unsub = sub;
+                }
             } catch (err) {
                 if (timer) clearTimeout(timer);
                 reject(err);

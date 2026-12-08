@@ -161,7 +161,15 @@ window.Social = {
             }
             const foundUids = new Set();
             for (const variant of variants) {
-                const val = (await Network.db.ref(`experimentalSocialNames/${variant}/uid`).once('value')).val();
+                let val = null;
+                try {
+                    val = (await Network.db.ref(`experimentalSocialNames/${variant}/uid`).once('value')).val();
+                } catch (err) {
+                    this.nochAktiv(ctx);
+                    const code = err && (err.code || err.message || '');
+                    if (/permission[_ -]?denied/i.test(String(code))) continue;
+                    throw err;
+                }
                 this.nochAktiv(ctx);
                 if (typeof val === 'string' && val) foundUids.add(val);
             }
@@ -182,9 +190,16 @@ window.Social = {
                 }
             }
             uid = await resolveNameClaims(name, claims, async claim => {
-                const actual = (await Network.db.ref(`experimentalSocialNameBindings/${claim.uid}/${claim.slot}`).once('value')).val();
-                this.nochAktiv(ctx);
-                return actual === claim.name;
+                try {
+                    const actual = (await Network.db.ref(`experimentalSocialNameBindings/${claim.uid}/${claim.slot}`).once('value')).val();
+                    this.nochAktiv(ctx);
+                    return actual === claim.name;
+                } catch (err) {
+                    this.nochAktiv(ctx);
+                    const code = err && (err.code || err.message || '');
+                    if (/permission[_ -]?denied/i.test(String(code))) return false;
+                    throw err;
+                }
             });
             const selected = claims.find(claim => claim.uid === uid);
             if (selected) proof = {lookupKey:key, lookupSlot:String(selected.slot), lookupName:selected.name};
@@ -402,7 +417,12 @@ window.Social = {
             if (pair.status === 'pending' && pair.sender === ctx.uid) {
                 try { await this.hinweis(other, ctx.uid); } catch (_) { /* beim nächsten Aktualisieren erneut */ }
             }
-            const p = (await Network.db.ref(`players/${other}`).once('value')).val() || {};
+            let p = {};
+            try {
+                p = (await Network.db.ref(`players/${other}`).once('value')).val() || {};
+            } catch (_) {
+                p = {};
+            }
             this.nochAktiv(ctx);
             const online = typeof p.lastSeen === 'number' && Date.now() - p.lastSeen < 120000 && Date.now() >= p.lastSeen - 30000;
             const lvl = Number.isInteger(p.lvl) && p.lvl > 0 ? p.lvl : null;

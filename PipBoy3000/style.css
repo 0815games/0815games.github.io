@@ -79,6 +79,9 @@
     border: 1px solid #021602; border-radius: 50%; background: #ffe34d; color: #041004;
     font: bold 0.8rem monospace; box-shadow: 0 0 8px #ffe34d;
 }
+#friend-notice.is-coop {
+    background: #22d3ee; color: #041218; box-shadow: 0 0 9px #22d3ee;
+}
 #friend-notice[hidden], #friend-notice-menu[hidden] { display: none; }
 .social-popup {
     position: absolute; z-index: 980; top: .5rem; right: .5rem;
@@ -86,6 +89,21 @@
     color: #b8ff9e; background: #001400; border: 2px solid #39ff14;
     box-shadow: 0 0 14px #39ff1470; font: 1rem 'VT323', monospace;
 }
+.social-popup.social-popup--friend {
+    color: #fef08a; background: #141000; border-color: #facc15;
+    box-shadow: 0 0 16px rgba(250, 204, 21, 0.45);
+}
+.social-popup.social-popup--friend strong { color: #fde047; }
+.social-popup.social-popup--coop {
+    color: #cffafe; background: #001319; border-color: #22d3ee;
+    box-shadow: 0 0 18px rgba(34, 211, 238, 0.55);
+}
+.social-popup.social-popup--coop strong { color: #67e8f9; }
+.social-popup.social-popup--mixed {
+    color: #d9f99d; background: #061404; border-color: #39ff14;
+    box-shadow: 0 0 16px rgba(57, 255, 20, 0.5);
+}
+.social-popup.social-popup--mixed strong { color: #b8ff9e; }
 .social-popup[hidden] { display: none; }
 .social-popup strong { color: #ffe34d; }
 .social-popup p { margin: .5rem 0; }
@@ -760,7 +778,16 @@ button, .action-button, .header-btn, .shop-item-row { position: relative; z-inde
     box-shadow: 0 0 16px rgba(255, 215, 0, 0.85) !important;
     font-weight: bold !important;
 }
+.social-alert-glow-coop, #game-header #btn-menu-toggle.social-alert-glow-coop, #main-nav #btn-friends.social-alert-glow-coop {
+    animation: pulse-cyan-intense 1.4s infinite !important;
+    border: 2px solid #22d3ee !important;
+    color: #67e8f9 !important;
+    background-color: rgba(34, 211, 238, 0.14) !important;
+    box-shadow: 0 0 16px rgba(34, 211, 238, 0.85) !important;
+    font-weight: bold !important;
+}
 @keyframes pulse-yellow-intense { 0% { box-shadow: 0 0 5px #ffd700; border-color: #b8860b; color: #ffffcc; } 50% { box-shadow: 0 0 25px #ffd700; border-color: #ffd700; color: white; background-color: rgba(255, 215, 0, 0.2); } 100% { box-shadow: 0 0 5px #ffd700; border-color: #b8860b; color: #ffffcc; } }
+@keyframes pulse-cyan-intense { 0% { box-shadow: 0 0 5px #22d3ee; border-color: #0891b2; color: #cffafe; } 50% { box-shadow: 0 0 25px #22d3ee; border-color: #22d3ee; color: white; background-color: rgba(34, 211, 238, 0.22); } 100% { box-shadow: 0 0 5px #22d3ee; border-color: #0891b2; color: #cffafe; } }
 
 /* --- CHAR SLOTS --- */
 .char-slot { border: 1px solid var(--pip-dim); background: rgba(0,20,0,0.5); padding: 10px; margin-bottom: 5px; cursor: pointer; transition: all 0.2s; display: flex; justify-content: space-between; align-items: center; }
@@ -1163,9 +1190,10 @@ body.reduced-fx * {
     transition-duration: 0.001ms !important;
 }
 
-/* --- HUD Missions-Tracker (klar getrennt vom Zelt-Button) --- */
+/* --- HUD Missions-Tracker (unten links, klar getrennt vom Zelt-Button & Sektor-Header) --- */
 #hud-mission-tracker {
-    background: rgba(2, 10, 2, 0.92);
+    margin-top: auto;
+    background: rgba(2, 10, 2, 0.88);
     border: 2px solid #facc15;
     box-shadow: 0 0 12px rgba(250, 204, 21, 0.35), inset 0 0 10px rgba(0, 0, 0, 0.8);
     color: #fde047;
@@ -1183,6 +1211,20 @@ body.reduced-fx * {
 #hud-mission-tracker:hover {
     border-color: #39ff14;
     color: #39ff14;
+}
+@media (max-width: 639px) {
+    #hud-mission-tracker {
+        font-size: 0.85rem;
+        line-height: 1.15;
+        letter-spacing: 0.04em;
+        padding: 0.2rem 0.5rem;
+        border-width: 1px;
+        max-width: min(17rem, calc(100vw - 1.5rem));
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        background: rgba(2, 10, 2, 0.82);
+    }
 }
 
 /* --- Rusty Springs: illustrierter Einzug wie Vault 101 --- */
