@@ -464,6 +464,11 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   box-shadow: var(--shadow);
 }
 .hint span { color: var(--muted); }
+/* Der Hinweis ist reine Anzeige: er darf keine Klicks schlucken. Vorher fing er
+   in der Bildmitte Maus und Finger ab, sodass Ziehen und Klicken dort ins Leere
+   liefen — gemessen an einem 1920×1080-Fenster. */
+.hint, .hint * { pointer-events: none; }
+.hint [data-hint-close] { pointer-events: auto; }
 
 /* Minimap */
 .minimap-wrap {
