@@ -2028,43 +2028,46 @@ export { mulberry, mix };
 // beide je halbe Rautenbreite. Höhe zeigt nach oben (negatives y).
 
 const FACING = {
-  // Wandflächen: links die Nordwest-Fassade, rechts die Nordost-Fassade.
-  left: (hex) => shade(hex, -0.16),
-  right: (hex) => shade(hex, -0.34),
+  // Wandflächen: links (Süd→West) etwas dunkler, rechts (Süd→Ost) heller —
+  // das Licht kommt von links oben.
+  left: (hex) => shade(hex, -0.1),
+  right: (hex) => shade(hex, 0.04),
 };
 
 /**
  * Ein Haus in isometrischer 2:1-Ansicht.
  *
- * Grundriss ist eine Raute mit den Ecken Nord (0,-by), Ost (bx,0),
- * Süd (0,by) und West (-bx,0). Von der Kamera (Blick von Süd) sieht man die
- * beiden vorderen Wandquadrate — Süd→West links, Süd→Ost rechts — und ein
- * Satteldach, dessen First parallel zur Nordost-Kante läuft. Senkrechte
- * Kanten stehen im Bild senkrecht; an den Wänden entlang laufen Geraden mit
- * Steigung 1/2 (daher die 2:1-Raute).
+ * Grundriss ist eine Raute: Nord (0,-by), Ost (bx,0), Süd (0,by), West (-bx,0).
+ * Die Kamera blickt von Süd, sieht also die beiden vorderen Wandflächen
+ * Süd→West (links) und Süd→Ost (rechts). Darüber liegt ein Walmdach: zwei
+ * trapezförmige Flächen parallel zum First, zwei dreieckige an den Enden.
+ * Senkrechte Kanten stehen im Bild senkrecht, Wandkanten laufen mit 1/2
+ * Steigung — genau die 2:1-Raute.
  */
 function isoHouse(c, opt) {
   const {
     bx, by, h, wall = '#c2a273', roof = { top: '#d7a55f', low: '#8e5f2c' },
-    plinth = null, windows = 2, door = true, roofH = null,
+    plinth = null, windows = 2, door = true, roofH = null, overhang = 4,
   } = opt;
-  const rh = roofH == null ? h * 0.62 : roofH;
+  const rh = roofH == null ? h * 0.55 : roofH;
   const N = { x: 0, y: -by }, E = { x: bx, y: 0 }, S = { x: 0, y: by }, W = { x: -bx, y: 0 };
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const up = (p, d) => ({ x: p.x, y: p.y - d });
 
   // Sockel: flache Raute, etwas größer als das Haus
   if (plinth) {
     c.beginPath();
-    c.moveTo(0, N.y - 4);
-    c.lineTo(E.x + 4, E.y);
-    c.lineTo(0, S.y + 4);
-    c.lineTo(W.x - 4, W.y);
+    c.moveTo(0, N.y - 3);
+    c.lineTo(E.x + 3, E.y);
+    c.lineTo(0, S.y + 3);
+    c.lineTo(W.x - 3, W.y);
     c.closePath();
     c.fillStyle = plinth;
     c.fill();
   }
 
-  // Linke Wand (Süd→West) und rechte Wand (Süd→Ost)
-  const wallFace = (from, to, tone) => {
+  // --- Wände: die beiden vorderen Flächen
+  const wallFace = (from, to, tone, alpha) => {
     c.beginPath();
     c.moveTo(from.x, from.y);
     c.lineTo(to.x, to.y);
@@ -2072,140 +2075,128 @@ function isoHouse(c, opt) {
     c.lineTo(from.x, from.y - h);
     c.closePath();
     const g = c.createLinearGradient(from.x, from.y - h, to.x, to.y);
-    g.addColorStop(0, shade(tone, 0.1));
-    g.addColorStop(1, shade(tone, -0.12));
+    g.addColorStop(0, shade(tone, 0.14));
+    g.addColorStop(1, shade(tone, -0.06));
     c.fillStyle = g;
     c.fill();
+    return { from, to };
   };
-  wallFace(S, W, FACING.left(wall));
-  wallFace(S, E, FACING.right(wall));
+  wallFace(S, W, wall);
+  wallFace(S, E, wall);
 
-  // Mauerfugen auf beiden Flächen
+  // Mauerfugen
   c.save();
-  c.globalAlpha = 0.16;
+  c.globalAlpha = 0.14;
   c.strokeStyle = '#40301e';
   c.lineWidth = 0.7;
   for (let i = 1; i < 4; i++) {
     const t = i / 4;
-    const lx = S.x + (W.x - S.x) * t, ly = S.y + (W.y - S.y) * t - h;
-    c.beginPath();
-    c.moveTo(lx, ly);
-    c.lineTo(lx, ly + h);
-    const rx = S.x + (E.x - S.x) * t, ry = S.y + (E.y - S.y) * t - h;
-    c.moveTo(rx, ry);
-    c.lineTo(rx, ry + h);
-    c.stroke();
+    for (const [a, b] of [[S, W], [S, E]]) {
+      const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+      c.beginPath();
+      c.moveTo(x, y - h);
+      c.lineTo(x, y);
+      c.stroke();
+    }
   }
   c.restore();
 
-  // Fenster: Rechtecke, die der Wandneigung folgen (Steigung ±1/2)
-  const windowOn = (side, t, wf = 0.28) => {
-    const from = S, to = side === 'left' ? W : E;
-    const x = from.x + (to.x - from.x) * t;
-    const y = from.y + (to.y - from.y) * t;
-    const ww = bx * wf, wh = h * 0.34;
-    c.save();
-    c.translate(x, y - h * 0.62);
-    c.transform(1, side === 'left' ? -0.5 : 0.5, 0, 1, 0, 0);
-    c.fillStyle = 'rgba(255, 226, 152, .92)';
-    c.fillRect(-ww / 2, -wh / 2, ww, wh);
-    c.fillStyle = 'rgba(74, 48, 24, .55)';
-    c.fillRect(-ww / 2 - 0.8, -wh / 2 - 1, ww + 1.6, 1.6);
-    c.fillRect(-ww / 2 - 0.8, wh / 2 - 0.6, ww + 1.6, 1.6);
-    c.restore();
-  };
-  for (let i = 0; i < windows; i++) {
-    const t = 0.3 + (i + 0.4) * (0.5 / Math.max(1, windows));
-    windowOn('left', t);
-    windowOn('right', t);
-  }
-
-  // Tür in der rechten Wand, nahe der Vorderecke
-  if (door) {
-    c.save();
-    const t = 0.22;
-    c.translate(S.x + (E.x - S.x) * t, S.y + (E.y - S.y) * t);
-    c.transform(1, 0.5, 0, 1, 0, 0);
-    const dw = bx * 0.22, dh = h * 0.56;
-    c.fillStyle = 'rgba(58, 38, 20, .92)';
-    c.fillRect(-dw / 2, -dh, dw, dh);
-    c.fillStyle = 'rgba(255, 226, 160, .14)';
-    c.fillRect(-dw / 2, -dh, dw, dh * 0.1);
-    c.restore();
-  }
-
-  // Satteldach: Traufen an Südost- und Südwest-Kante, First parallel NO
-  const up = (p) => ({ x: p.x, y: p.y - h });
-  const Nu = up(N), Eu = up(E), Su = up(S), Wu = up(W);
-  // Firstpunkte: Mitte der Nordwest-Kante und Mitte der Südost-Kante, angehoben
-  const ridgeNW = { x: (Nu.x + Wu.x) / 2, y: (Nu.y + Wu.y) / 2 - rh };
-  const ridgeSE = { x: (Su.x + Eu.x) / 2, y: (Su.y + Eu.y) / 2 - rh };
-
-  // Dachfläche links: Traufe Südwest (Su→Wu) mit First
-  const faceRoof = (a, b, top1, top2, toneA, toneB) => {
+  // --- Fenster: Parallelogramme auf der Wandfläche, der Neigung folgend
+  const windowOn = (a, b, t, wf) => {
+    const dx = (b.x - a.x) * wf * 0.5, dy = (b.y - a.y) * wf * 0.5;
+    const cx = a.x + (b.x - a.x) * t, cy = a.y + (b.y - a.y) * t;
+    const yTop = -h * 0.74, yBot = -h * 0.40;
     c.beginPath();
-    c.moveTo(a.x, a.y);
-    c.lineTo(b.x, b.y);
-    c.lineTo(top2.x, top2.y);
-    c.lineTo(top1.x, top1.y);
+    c.moveTo(cx - dx, cy - dy + yTop);
+    c.lineTo(cx + dx, cy + dy + yTop);
+    c.lineTo(cx + dx, cy + dy + yBot);
+    c.lineTo(cx - dx, cy - dy + yBot);
     c.closePath();
-    const g = c.createLinearGradient(top1.x, top1.y, a.x, a.y + 6);
-    g.addColorStop(0, toneA);
-    g.addColorStop(1, toneB);
+    c.fillStyle = 'rgba(255, 226, 152, .9)';
+    c.fill();
+    c.strokeStyle = 'rgba(74, 48, 24, .5)';
+    c.lineWidth = 0.9;
+    c.stroke();
+  };
+  const slots = windows <= 1 ? [0.62] : windows === 2 ? [0.42, 0.74] : [0.32, 0.56, 0.8];
+  for (const t of slots) {
+    windowOn(S, W, t, 0.19);
+    windowOn(S, E, t, 0.19);
+  }
+
+  // --- Tür in der rechten Wand, nahe der Vorderecke
+  if (door) {
+    const a = S, b = E, t = 0.2;
+    const dx = (b.x - a.x) * 0.085, dy = (b.y - a.y) * 0.085;
+    const cx = a.x + (b.x - a.x) * t, cy = a.y + (b.y - a.y) * t;
+    c.beginPath();
+    c.moveTo(cx - dx, cy - dy - h * 0.62);
+    c.lineTo(cx + dx, cy + dy - h * 0.62);
+    c.lineTo(cx + dx, cy + dy);
+    c.lineTo(cx - dx, cy - dy);
+    c.closePath();
+    c.fillStyle = 'rgba(58, 38, 20, .92)';
+    c.fill();
+  }
+
+  // --- Dach: Walmdach über der Raute
+  const ob = overhang;
+  const Nu = up({ x: N.x, y: N.y - ob }, h), Eu = up({ x: E.x + ob * 1.6, y: E.y }, h);
+  const Su = up({ x: S.x, y: S.y + ob }, h), Wu = up({ x: W.x - ob * 1.6, y: W.y }, h);
+  // First: parallel zur Nordost- und Südwestkante, leicht eingezogen
+  const center = { x: 0, y: 0 };
+  const mNW = mid(Nu, Wu), mSE = mid(Su, Eu);
+  const inset = 0.34;
+  const R1 = up({ x: mNW.x + (center.x - mNW.x) * inset, y: mNW.y + (center.y - mNW.y) * inset }, rh);
+  const R2 = up({ x: mSE.x + (center.x - mSE.x) * inset, y: mSE.y + (center.y - mSE.y) * inset }, rh);
+
+  const face = (pts, g0, g1) => {
+    c.beginPath();
+    c.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+    c.closePath();
+    const g = c.createLinearGradient(g0.x, g0.y, g1.x, g1.y);
+    g.addColorStop(0, roof.top);
+    g.addColorStop(1, roof.low);
     c.fillStyle = g;
     c.fill();
   };
-  // linke Fläche (Südwest-Traufe)
-  faceRoof(Su, Wu, ridgeSE, ridgeNW, shade(roof.top, 0.06), roof.low);
-  // rechte Fläche (Südost-Traufe), dunkler: Licht von links oben
-  faceRoof(Su, Eu, ridgeSE, ridgeNW, shade(roof.top, -0.16), shade(roof.low, -0.2));
-
-  // Giebeldreiecke an Nordwest- und Südost-Seite (Wand bis First)
-  const gable = (p1, p2, tip, tone) => {
-    c.beginPath();
-    c.moveTo(p1.x, p1.y);
-    c.lineTo(p2.x, p2.y);
-    c.lineTo(tip.x, tip.y);
-    c.closePath();
-    c.fillStyle = tone;
-    c.fill();
-  };
-  gable(Wu, Nu, ridgeNW, shade(wall, -0.1));
-  gable(Su, Eu, ridgeSE, shade(wall, -0.08));
-
-  // Firstkante
-  c.strokeStyle = 'rgba(255, 238, 196, .45)';
-  c.lineWidth = 1.3;
-  c.beginPath();
-  c.moveTo(ridgeNW.x, ridgeNW.y);
-  c.lineTo(ridgeSE.x, ridgeSE.y);
-  c.stroke();
-  // Traufkanten etwas abdunkeln
-  c.strokeStyle = 'rgba(48, 30, 14, .35)';
-  c.lineWidth = 1.6;
-  c.beginPath();
-  c.moveTo(Su.x, Su.y); c.lineTo(Wu.x, Wu.y);
-  c.moveTo(Su.x, Su.y); c.lineTo(Eu.x, Eu.y);
-  c.stroke();
-
-  // Schindelreihen auf beiden Dachflächen
+  // Fläche über der Südost-Traufe (zeigt zur Kamera rechts) — hell
+  face([Su, Eu, R2, R1], R2, Su);
+  // Fläche über der Südwest-Traufe (zeigt zur Kamera links) — etwas dunkler
   c.save();
-  c.globalAlpha = 0.18;
+  c.globalAlpha = 0.9;
+  face([Su, Wu, R1], R1, Su);
+  c.restore();
+  // Die hinteren beiden Flächen liegen außer Sicht und werden nicht gezeichnet.
+
+  // Traufe abdunkeln (Kante, an der das Dach über die Wand ragt)
+  c.strokeStyle = 'rgba(40, 24, 10, .4)';
+  c.lineWidth = 1.8;
+  c.beginPath();
+  c.moveTo(Su.x, Su.y); c.lineTo(Eu.x, Eu.y);
+  c.moveTo(Su.x, Su.y); c.lineTo(Wu.x, Wu.y);
+  c.stroke();
+  // Firstkante
+  c.strokeStyle = 'rgba(255, 240, 200, .45)';
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.moveTo(R1.x, R1.y);
+  c.lineTo(R2.x, R2.y);
+  c.stroke();
+  // Schindelreihen auf der großen Fläche
+  c.save();
+  c.globalAlpha = 0.15;
   c.strokeStyle = '#3a2412';
   c.lineWidth = 0.8;
   for (let i = 1; i <= 4; i++) {
     const t = i / 5;
-    const aMix = { x: Su.x + (Wu.x - Su.x) * 1, y: Su.y + (Wu.y - Su.y) * 1 };
-    // Linien parallel zur Traufe zwischen Traufe und First
-    const p1 = { x: Su.x + (ridgeSE.x - Su.x) * t, y: Su.y + (ridgeSE.y - Su.y) * t };
-    const p2 = { x: Wu.x + (ridgeNW.x - Wu.x) * t, y: Wu.y + (ridgeNW.y - Wu.y) * t };
+    const p1 = { x: Su.x + (Eu.x - Su.x) * t, y: Su.y + (Eu.y - Su.y) * t };
+    const p2 = { x: R1.x + (R2.x - R1.x) * t, y: R1.y + (R2.y - R1.y) * t };
     c.beginPath(); c.moveTo(p1.x, p1.y); c.lineTo(p2.x, p2.y); c.stroke();
-    const p3 = { x: Su.x + (ridgeSE.x - Su.x) * t, y: Su.y + (ridgeSE.y - Su.y) * t };
-    const p4 = { x: Eu.x + (ridgeNW.x - Eu.x) * t, y: Eu.y + (ridgeNW.y - Eu.y) * t };
-    c.beginPath(); c.moveTo(p3.x, p3.y); c.lineTo(p4.x, p4.y); c.stroke();
   }
   c.restore();
-  return { top: ridgeNW.y, bx, by, h, rh };
+  return { top: Math.min(R1.y, R2.y), bx, by, h, rh };
 }
 
 /**
