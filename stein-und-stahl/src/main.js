@@ -23,6 +23,7 @@ import { settingsHtml, bindSettings, syncSettings } from './settingsui.js';
 import { music } from './music.js';
 import { paintKeyArt } from './intro.js';
 import { paintMenuBackdrop } from './menuscene.js';
+import { retroize, retroPass, patchTone } from './retro.js';
 import { drawLogo, paintLogo, LOGO_DURATION } from './logo.js';
 import { createIntro } from './introplayer.js';
 import {
@@ -509,6 +510,12 @@ function drawIsoTile(c, px, py, tile, tx, ty, g, ts) {
   c.save();
   isoPath(c, px, py);
   c.fillStyle = pattern;
+  c.fill();
+  // Fleckiges Muster wie in den Originalen: benachbarte Kacheln unterscheiden
+  // sich leicht in der Helligkeit, sodass der Boden gegliedert wirkt statt
+  // wie eine einzige grüne Fläche.
+  const tone = patchTone(tx, ty);
+  c.fillStyle = tone > 0 ? `rgba(255, 246, 196, ${tone * 2.1})` : `rgba(24, 40, 16, ${-tone * 2.1})`;
   c.fill();
   c.restore();
 
@@ -1562,14 +1569,9 @@ function drawBuildingIcon(b) {
   const spr = cachedSprite(key, sw, sh, (c) => {
     c.translate(sw / 2 + spanX * 0.35, sh - 26);
     drawBuildingIso(c, b.type, color, 0, { spanX, spanY });
-    // Licht von links oben: linke Flächen kühl, rechte warm abgedunkelt.
-    c.globalCompositeOperation = 'source-atop';
-    const shadeG = c.createLinearGradient(-sw / 2, -sh, sw / 2, 0);
-    shadeG.addColorStop(0, 'rgba(120, 136, 164, .3)');
-    shadeG.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
-    shadeG.addColorStop(1, 'rgba(255, 214, 140, .16)');
-    c.fillStyle = shadeG;
-    c.fillRect(-sw / 2, -sh, sw, sh);
+    // Kein weicher Farbverlauf mehr darüber: der war einer der Gründe, warum
+    // die Bauten „modern" wirkten. Stattdessen die feste Palette der Originale.
+    retroize(c, sw, sh, { sharpen: 0.45 });
   });
   const p = worldToScreen(b.tx + b.w / 2, b.ty + b.h / 2);
   ctx.save();
@@ -1711,6 +1713,8 @@ function drawUnitIcon(u, depth) {
       if (u.carrying > 0.05) drawCarried({ ...u, facing }, 1);
       drawUnit(c, figure, unitDef, animTime, 1, persp);
       c.restore();
+      // Alte Palette: harte Kanten, kräftige Farben, sichtbare Körnung.
+      retroPass(c, w, w, { sharpen: 0 });
     });
   const up = worldToScreen(u.x, u.y);
   const uz = ui.camera.zoom;

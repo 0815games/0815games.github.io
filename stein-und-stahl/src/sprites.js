@@ -116,7 +116,7 @@ function drawGroundTile(ts, variant) {
   // Flache Grundfarbe: die großflächige Variation kommt aus einer einzigen
   // weichen "Makro"-Textur über die ganze Karte (siehe renderer), damit im
   // Verbund keine Kachelkanten sichtbar werden.
-  ctx.fillStyle = '#6f8c46';
+  ctx.fillStyle = '#75963f';
   ctx.fillRect(0, 0, ts, ts);
 
   // Feine Sprenkel (nahtlos, weil zufällig verteilt)
