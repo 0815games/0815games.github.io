@@ -653,8 +653,12 @@ test('Hauptmenü: Leiste, Wappen und Kulisse', () => {
   for (const part of ['menu-hall', 'menu-emblem', 'menu-shield', 'shield-plate']) {
     assert.match(cssSrc, new RegExp(`\\.${part}`), `Stylesheet für ${part} fehlt`);
   }
-  // Die Grundkarte darf weiterhin nicht über den Bildschirm hinauswachsen.
-  assert.match(cssSrc, /max-height: calc\(100vh - 28px\)/, 'Startkarte kann über den Bildschirm hinauswachsen');
+  // Die Startkarte darf nicht über den Bildschirm hinauswachsen. Der Rand ist
+  // 20 px statt 28 px, damit auf 360×640 auch die Fußzeile im Bild bleibt.
+  assert.match(cssSrc, /max-height: calc\(100vh - 20px\)/, 'Startkarte kann über den Bildschirm hinauswachsen');
+  // Für sehr niedrige Fenster gibt es eigene Regeln — sonst rutscht die
+  // Fußzeile unter den Rand.
+  assert.match(cssSrc, /@media \(max-height: 700px\)/, 'Keine Regeln für niedrige Fenster');
 });
 
 test('Neue Partie schließt das Menü und startet die Uhr', () => {

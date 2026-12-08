@@ -1550,7 +1550,10 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
 
 .menu-card.menu-start {
   width: min(1080px, 100%);
-  max-height: calc(100vh - 28px);
+  /* Auf flachen Fenstern bleibt die Karte im Bild: sie darf nicht höher
+     werden als das Fenster abzüglich Rand. Sonst stehen Fußzeile und
+     Fassungszeile auf 360×640 unter dem Rand (aus Runde 13 offen). */
+  max-height: calc(100vh - 20px);
   display: grid;
   grid-template-columns: minmax(250px, 0.9fr) minmax(240px, 1.15fr) minmax(180px, 0.62fr);
   grid-template-areas:
@@ -1926,3 +1929,25 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   font-weight: 700; letter-spacing: .04em; text-transform: none;
 }
 .journal h2, .journal h3, .whatsnew h2, .menu-card h2 { letter-spacing: .03em; }
+
+
+/* Sehr niedrige Fenster (360×640 im Hochformat): die mittlere Spalte gibt
+   Platz ab, damit die Fußzeile im Bild bleibt statt unter den Rand zu
+   rutschen. */
+@media (max-height: 700px) {
+  .menu-card.menu-start { padding: 10px 14px; gap: 6px 14px; }
+  .menu-start .menu-logo canvas { aspect-ratio: 4.2 / 1; min-height: 40px; }
+  .menu-start .tagline { display: none; }
+  .menu-start .menu-foot { font-size: 10.5px; }
+  .menu-hall { gap: 6px; }
+  .menu-hall .hall { padding: 6px 8px; }
+  .menu-hall .hall b { font-size: 13px; }
+  .menu-hall .hall small { display: none; }
+  .shield-tip { display: none; }
+  .diff-row button small { display: none; }
+}
+@media (max-height: 620px) {
+  .menu-card.menu-start { padding: 8px 12px; gap: 4px 12px; }
+  .menu-start .kicker { font-size: 9px; }
+  .menu-start .menu-foot { font-size: 10px; }
+}
