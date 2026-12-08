@@ -657,6 +657,24 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   #res-bar { flex: 1 0 100%; justify-content: space-between; }
   #btn-journal { margin-left: auto; }
 }
+/* Startmenü, das nicht in ein Fenster passt: Logo, Zeile und Schwierigkeit
+   schrumpfen, damit die Karte ohne Scrollen ganz sichtbar bleibt. */
+@media (max-height: 820px) {
+  .menu-card { padding-top: 18px; padding-bottom: 16px; }
+  .menu-logo { margin: -2px 0 6px; }
+  .menu-logo canvas { height: clamp(64px, 11vw, 96px); }
+  .tagline { margin-bottom: 12px; font-size: 13px; }
+  .menu-actions { margin-bottom: 10px; }
+  .diff-row { margin-bottom: 10px; gap: 6px; }
+  .menu-foot + .menu-foot { margin-top: 4px; }
+}
+@media (max-height: 640px) {
+  .menu-card { padding-top: 12px; padding-bottom: 12px; }
+  .menu-logo, .kicker, .tagline { display: none; }
+  .menu-load { margin-bottom: 10px; }
+  .menu-actions button { padding: 9px 14px; }
+  .menu-foot { font-size: 11px; }
+}
 @media (max-width: 420px) {
   .topbar { row-gap: 4px; }
   /* Startmenü: eine Spalte statt zwei — die Knöpfe waren am kleinen Handy

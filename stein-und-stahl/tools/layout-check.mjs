@@ -156,7 +156,9 @@ for (const s of SIZES) {
       if (!visible(el)) continue;
       const b = el.getBoundingClientRect();
       if (b.right > vw + 1 || b.bottom > vh + 1 || b.left < -1 || b.top < -1) {
-        out.push(`ragt heraus: ${el.tagName.toLowerCase()}${el.id ? '#' + el.id : '.' + String(el.className).split(' ')[0]}`
+        const nth = [...(el.parentElement?.children || [])].indexOf(el);
+        const name = `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : el.className ? '.' + String(el.className).split(' ')[0] : ''}`;
+        out.push(`ragt heraus: ${name}(#${nth} in ${el.parentElement?.className || el.parentElement?.tagName})`
           + ` [${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}×${Math.round(b.height)}] bei ${vw}×${vh}`);
       }
     }
