@@ -31,6 +31,12 @@ import {
 } from './journal.js';
 
 const TILE = 64;
+// ---------------------------------------------------------------- Isometrie
+// Echte 2:1-Perspektive wie in Age of Empires: eine Kachel ist eine Raute, die
+// doppelt so breit wie hoch ist. Halbe Breite und halbe Höhe der Raute legen
+// die Projektion fest; alles andere (Kamera, Klick, Auswahl) rechnet damit.
+const ISO_HW = TILE / 2;   // halbe Rautenbreite in Weltbildpunkten
+const ISO_HH = TILE / 4;   // halbe Rautenhöhe — genau die Hälfte: 2:1
 // Farbe, mit der Gebäude/Einheiten in den UI-Icons eingefärbt werden.
 const ICON_TEAM = { main: '#5aa9e6', dark: '#2b6ea8', light: '#bfe2ff' };
 const SAVE_KEY = 'stein-stahl.save.v1';
@@ -178,18 +184,25 @@ function restartAutosave() {
 const screenW = () => canvas.clientWidth;
 const screenH = () => canvas.clientHeight;
 
+/** Weltkoordinate (Kacheln) → Bildschirmpunkt. Die Raute steckt hier drin. */
 function worldToScreen(x, y) {
   const { camera } = ui;
+  const z = camera.zoom;
+  const dx = x - camera.x, dy = y - camera.y;
   return {
-    x: (x - camera.x) * TILE * camera.zoom + screenW() / 2,
-    y: (y - camera.y) * TILE * camera.zoom + screenH() / 2,
+    x: (dx - dy) * ISO_HW * z + screenW() / 2,
+    y: (dx + dy) * ISO_HH * z + screenH() / 2,
   };
 }
+/** Umkehrung: Bildschirmpunkt → Weltkoordinate. */
 function screenToWorld(px, py) {
   const { camera } = ui;
+  const z = camera.zoom;
+  const u = (px - screenW() / 2) / (ISO_HW * z);
+  const v = (py - screenH() / 2) / (ISO_HH * z);
   return {
-    x: (px - screenW() / 2) / (TILE * camera.zoom) + camera.x,
-    y: (py - screenH() / 2) / (TILE * camera.zoom) + camera.y,
+    x: (u + v) / 2 + camera.x,
+    y: (v - u) / 2 + camera.y,
   };
 }
 function screenToTile(px, py) {
@@ -197,14 +210,31 @@ function screenToTile(px, py) {
   return { x: Math.floor(w.x), y: Math.floor(w.y) };
 }
 
+/** Umschließendes Rechteck des sichtbaren Bereichs in Weltkoordinaten. */
+function viewBounds(w, h) {
+  const pts = [[0, 0], [w, 0], [0, h], [w, h]].map(([px, py]) => screenToWorld(px, py));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of pts) {
+    if (p.x < x0) x0 = p.x;
+    if (p.y < y0) y0 = p.y;
+    if (p.x > x1) x1 = p.x;
+    if (p.y > y1) y1 = p.y;
+  }
+  return { x0, y0, x1, y1 };
+}
+
 function clampCamera() {
   const g = ui.game;
   if (!g) return;
   const { camera } = ui;
-  const halfW = screenW() / (2 * TILE * camera.zoom);
-  const halfH = screenH() / (2 * TILE * camera.zoom);
-  camera.x = Math.max(Math.min(halfW, g.size / 2), Math.min(g.size - halfW, camera.x));
-  camera.y = Math.max(Math.min(halfH, g.size / 2), Math.min(g.size - halfH, camera.y));
+  // In der Raute deckt der Bildschirm in Weltkoordinaten ein Rechteck ab, das
+  // breiter ist als hoch. Beide Achsen werden einzeln geklemmt — sonst rutscht
+  // man in die leere Ecke neben der Karte.
+  const b = viewBounds(screenW(), screenH());
+  const halfX = (b.x1 - b.x0) / 2, halfY = (b.y1 - b.y0) / 2;
+  const mid = g.size / 2;
+  camera.x = halfX >= g.size / 2 ? mid : Math.max(halfX, Math.min(g.size - halfX, camera.x));
+  camera.y = halfY >= g.size / 2 ? mid : Math.max(halfY, Math.min(g.size - halfY, camera.y));
 }
 
 function centerOn(x, y, instant = false) {
@@ -245,13 +275,19 @@ const SCATTER = {
 // Das Gelände wird in Blöcken von 4×4 Kacheln vorgerendert. Auflösung je
 // Kachel: volle Kachelgröße heißt scharf, auf kleinen Bildschirmen reicht die
 // halbe Auflösung (spart Speicher und Backzeit).
-const CHUNK_TS = (typeof window !== 'undefined' && window.innerWidth && window.innerWidth < 820) ? 40 : 64;
+const CHUNK_TS = 64;
+// Kacheln je Geländeblock. In der Raute deckt ein Block 16×16 Kacheln ab:
+// 1024 Bildpunkte breit und 512 hoch — groß genug für wenige Zeichenaufrufe,
+// klein genug, dass ein Block in einem Frame gebacken ist.
+const BLOCK_TS = 16;
 // Geländebacken: das ist der teuerste Einzelposten beim Start. Weil jede
 // Zeile etliche tausend Zeichenbefehle braucht, wird sie in kleinen Portionen
 // abgearbeitet — im Leerlauf mehr, während des Spiels weniger.
 // Geländekacheln in Pixeln (4 Kacheln Kantenlänge = 256 px). Klein genug für
 // schnelle Übertragung, groß genug für wenige Aufrufe pro Bild.
-const TERRAIN_TILE_PX = 4 * 64;
+// Blockmaße in Bildpunkten: Breite 16 Kacheln à 64, Höhe durch die 2:1-Raute halbiert.
+const TERRAIN_BLOCK_W = BLOCK_TS * TILE;
+const TERRAIN_BLOCK_H = TERRAIN_BLOCK_W / 2;
 
 /** Vier fertige Raster je Kachelart — Erde, Wasser, Fels. */
 function createTileVariants(ts) {
@@ -344,17 +380,18 @@ function buildTerrainCache() {
     macro.size = size;
     ui.macro = macro;
   }
-  // Ein Canvas je 4×4-Kachelblock statt einer Riesentextur. Kleine Canvas
-  // sind bei jedem Zeichnen deutlich schneller zu übertragen — und bleiben
-  // unter den Grafikspeicher-Grenzen der Browser.
-  const px = TERRAIN_TILE_PX;
-  const count = Math.ceil((size * TILE) / px);
+  // Ein Canvas je 16×16-Kachelblock. In der Raute ist ein Block doppelt so
+  // breit wie hoch; die eine Kachel Überstand an jeder Seite fängt die
+  // Streudetails ab, die über ihre Kachel hinausragen.
+  const bw = TERRAIN_BLOCK_W;
+  const bh = TERRAIN_BLOCK_H;
+  const count = Math.ceil(size / BLOCK_TS);
   const blocks = new Map();
   for (let by = 0; by < count; by++) {
-    for (let bx = 0; bx < count; bx++) blocks.set(`${bx}:${by}`, makeCanvas(px, px));
+    for (let bx = 0; bx < count; bx++) blocks.set(`${bx}:${by}`, makeCanvas(bw + TILE, bh + TILE * 0.5));
   }
-  ui.terrain = { blocks, count, px, size, cursor: 0, macroDone: false, painted: new Set() };
-  bakeNextBlocks(g, 4);
+  ui.terrain = { blocks, count, bw, bh, size, cursor: 0, macroDone: false, painted: new Set() };
+  bakeNextBlocks(g, 2);
   buildMinimapBase();
 }
 
@@ -364,48 +401,176 @@ function buildTerrainCache() {
  * fertige Kantensprites, Streudetails mit örtlichem Ursprung.
  */
 function paintBlock(c, bx, by, ts, g) {
-  const pxPerTile = c.canvas.width / 4;   // Bildpunkte je Kachel im Block
-  const size = c.canvas.width;
-  const tx0 = bx * 4, ty0 = by * 4;
-  c.clearRect(0, 0, size, size);
-  // 1) Grundfläche: Musterfläche für Gras, dann je Zeile die Stücke aus
-  //    Erde, Wasser und Fels. Die Muster wiederholen sich (vier Varianten),
-  //    deshalb braucht es keinen Ursprungsversatz.
-  c.fillStyle = ui.patterns.grass;
-  c.fillRect(0, 0, size, size);
-  for (let y = ty0; y < ty0 + 4; y++) {
-    let runStart = -1, runTile = 0;
-    for (let x = tx0; x <= tx0 + 4; x++) {
-      const tile = x < tx0 + 4 ? g.map.tileAt(x, y) : 0;
-      if (tile !== runTile) {
-        if (runStart >= 0 && runTile !== 0) {
-          c.fillStyle = runTile === 1 ? ui.patterns.dirt : runTile === 2 ? ui.patterns.water : ui.patterns.rock;
-          c.fillRect((runStart - tx0) * pxPerTile, (y - ty0) * pxPerTile,
-            (x - runStart) * pxPerTile, pxPerTile);
-        }
-        runStart = x; runTile = tile;
-      }
+  const bw = TERRAIN_BLOCK_W, bh = TERRAIN_BLOCK_H;
+  const tx0 = bx * BLOCK_TS, ty0 = by * BLOCK_TS;
+  c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+  // Ursprung des Blocks: linke Ecke der obersten Kachel, plus der Überstand,
+  // den die Rauten der Nachbarkacheln brauchen.
+  c.save();
+  c.translate(TILE * 0.5, 0);
+  const ox = tx0 - ty0;
+  // Jede Kachel ist eine Raute. Gezeichnet wird zeilenweise von hinten nach
+  // vorn, damit die Übergänge der weiter vorn liegenden Kachel darüber liegen.
+  for (let ty = ty0; ty < ty0 + BLOCK_TS; ty++) {
+    for (let tx = tx0; tx < tx0 + BLOCK_TS; tx++) {
+      const tile = g.map.tileAt(tx, ty);
+      if (tile < 0) continue;
+      const cx = (tx - ty - ox) * ISO_HW;
+      const cy = (tx + ty - (tx0 + ty0 - BLOCK_TS * 0)) * ISO_HH;
+      // Rautenmitte im Block-Canvas: x läuft von 0..bw, y von 0..bh.
+      const px = (tx - ty) * ISO_HW + bw * 0.5;
+      const py = (tx + ty) * ISO_HH - (tx0 + ty0) * ISO_HH;
+      drawIsoTile(c, px, py, tile, tx, ty, g, ts);
     }
   }
-  // 2) Kanten: fertige Sprites, in Blockpixeln platziert.
-  const scale = pxPerTile / CHUNK_TS;
-  for (let y = ty0; y < ty0 + 4; y++) {
-    for (let x = tx0; x < tx0 + 4; x++) {
-      const code = edgeCode(g, x, y);
-      if (code === 0) continue;
-      const spr = edgeSprite(g.map.tileAt(x, y), code, CHUNK_TS);
-      const w = spr.width * scale, h = spr.height * scale;
-      c.drawImage(spr, (x - tx0) * pxPerTile - EDGE_PAD * pxPerTile, (y - ty0) * pxPerTile, w, h);
-    }
-  }
-  // 3) Streudetails: mit örtlichem Ursprung und voller Kachelgröße.
-  for (let y = ty0; y < ty0 + 4; y++) {
-    for (let x = tx0; x < tx0 + 4; x++) {
-      const tile = g.map.tileAt(x, y);
+  // Streudetails: kleine Büsche, Gräser, Blumen — auf der Raute verteilt.
+  for (let ty = ty0; ty < ty0 + BLOCK_TS; ty++) {
+    for (let tx = tx0; tx < tx0 + BLOCK_TS; tx++) {
+      const tile = g.map.tileAt(tx, ty);
       if (tile === 2 || tile === 3) continue;
-      drawScatterAt(c, x - tx0, y - ty0, tile, pxPerTile, (X, Y) =>
-        g.map.tileAt(X + tx0, Y + ty0), (X, Y) =>
-        g.buildings.some(b => X + tx0 >= b.tx && X + tx0 < b.tx + b.w && Y + ty0 >= b.ty && Y + ty0 < b.ty + b.h));
+      if (g.buildings.some(b => tx >= b.tx && tx < b.tx + b.w && ty >= b.ty && ty < b.ty + b.h)) continue;
+      const px = (tx - ty) * ISO_HW + bw * 0.5;
+      const py = (tx + ty) * ISO_HH - (tx0 + ty0) * ISO_HH;
+      drawIsoScatter(c, px, py, tile, tx, ty, ts);
+    }
+  }
+  c.restore();
+}
+
+/**
+ * Eine Geländekachel als Raute. Grundfläche über die Texturmuster, dann
+ * weiche Übergänge zu den Nachbarn: Wasser bekommt einen dunklen Saum und
+ * Gischt, Erde und Fels fransen zum Gras aus.
+ */
+function drawIsoTile(c, px, py, tile, tx, ty, g, ts) {
+  const pattern = tile === 2 ? ui.patterns.water : tile === 3 ? ui.patterns.rock
+    : tile === 1 ? ui.patterns.dirt : ui.patterns.grass;
+  c.save();
+  isoPath(c, px, py);
+  c.fillStyle = pattern;
+  c.fill();
+  // Muster liegt in Bildschirmkoordinaten; ohne Versatz wiederholen sich die
+  // vier Varianten sichtbar im Raster. Deshalb je Kachel ein eigener Ursprung.
+  c.restore();
+
+  // Übergänge: nur dort, wo der Nachbar anders ist.
+  const nb = [
+    [g.map.tileAt(tx + 1, ty), 1, 0], [g.map.tileAt(tx - 1, ty), -1, 0],
+    [g.map.tileAt(tx, ty + 1), 0, 1], [g.map.tileAt(tx, ty - 1), 0, -1],
+  ];
+  if (tile === 2) {
+    for (const [n, dx, dy] of nb) {
+      if (n === 2) continue;
+      isoEdgeShade(c, px, py, dx, dy, 'rgba(18, 46, 60, .55)', 0.42);
+      isoShoreFoam(c, px, py, dx, dy, tx, ty);
+    }
+  } else if (tile === 3) {
+    for (const [n, dx, dy] of nb) {
+      if (n === 3) continue;
+      isoEdgeShade(c, px, py, dx, dy, 'rgba(24, 26, 20, .34)', 0.3);
+    }
+  } else if (tile === 1) {
+    for (const [n, dx, dy] of nb) {
+      if (n === 1 || n === 2) continue;
+      isoEdgeShade(c, px, py, dx, dy, 'rgba(141, 112, 72, .55)', 0.42);
+    }
+  } else {
+    for (const [n, dx, dy] of nb) {
+      if (n === 1) isoEdgeShade(c, px, py, dx, dy, 'rgba(109, 138, 70, .5)', 0.4);
+      else if (n === 2) isoEdgeShade(c, px, py, dx, dy, 'rgba(96, 128, 74, .55)', 0.45);
+      else if (n === 3) isoEdgeShade(c, px, py, dx, dy, 'rgba(132, 150, 96, .45)', 0.4);
+    }
+  }
+}
+
+/** Rautenpfad um einen Mittelpunkt (2:1). */
+function isoPath(c, px, py) {
+  c.beginPath();
+  c.moveTo(px, py - ISO_HH);
+  c.lineTo(px + ISO_HW, py);
+  c.lineTo(px, py + ISO_HH);
+  c.lineTo(px - ISO_HW, py);
+  c.closePath();
+}
+
+/**
+ * Weicher Saum an einer Rautenkante. dx/dy geben die Richtung des Nachbarn an
+ * (+1 rechts = Südost, -1 links = Nordwest, +1 unten = Südwest, -1 oben = Nordost).
+ */
+function isoEdgeShade(c, px, py, dx, dy, color, alpha) {
+  c.save();
+  c.globalAlpha = alpha;
+  c.fillStyle = color;
+  c.beginPath();
+  if (dx === 1) {
+    c.moveTo(px, py - ISO_HH); c.lineTo(px + ISO_HW, py); c.lineTo(px, py + ISO_HH);
+    c.lineTo(px + ISO_HW * 0.62, py + ISO_HH * 0.38); c.lineTo(px + ISO_HW * 0.62, py - ISO_HH * 0.38);
+  } else if (dx === -1) {
+    c.moveTo(px, py - ISO_HH); c.lineTo(px - ISO_HW, py); c.lineTo(px, py + ISO_HH);
+    c.lineTo(px - ISO_HW * 0.62, py + ISO_HH * 0.38); c.lineTo(px - ISO_HW * 0.62, py - ISO_HH * 0.38);
+  } else if (dy === 1) {
+    c.moveTo(px - ISO_HW, py); c.lineTo(px, py + ISO_HH); c.lineTo(px + ISO_HW, py);
+    c.lineTo(px + ISO_HW * 0.62, py + ISO_HH * 0.38); c.lineTo(px - ISO_HW * 0.62, py + ISO_HH * 0.38);
+  } else {
+    c.moveTo(px - ISO_HW, py); c.lineTo(px, py - ISO_HH); c.lineTo(px + ISO_HW, py);
+    c.lineTo(px + ISO_HW * 0.62, py - ISO_HH * 0.38); c.lineTo(px - ISO_HW * 0.62, py - ISO_HH * 0.38);
+  }
+  c.closePath();
+  c.fill();
+  c.restore();
+}
+
+/** Gischt an der Wasserkante: kleine Bögen entlang der Rautenkante. */
+function isoShoreFoam(c, px, py, dx, dy, tx, ty) {
+  const r = mulberry((tx * 92837111) ^ (ty * 689287499));
+  c.save();
+  c.strokeStyle = 'rgba(214, 240, 246, .42)';
+  c.lineWidth = Math.max(1.2, TILE * 0.028);
+  c.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    const t = 0.16 + i * 0.22 + r() * 0.06;
+    let ax, ay, bx2, by2;
+    if (dx === 1) { ax = px + ISO_HW * (1 - t * 2) * 0.5 + ISO_HW * 0.5; ay = py; bx2 = ax; by2 = ay; }
+    if (dx === 1) {
+      ax = px + ISO_HW * (1 - 2 * t); ay = py - ISO_HH * (1 - Math.abs(1 - 2 * t));
+      bx2 = ax + ISO_HW * 0.1; by2 = ay + ISO_HH * 0.06;
+    } else if (dx === -1) {
+      ax = px - ISO_HW * (1 - 2 * t); ay = py - ISO_HH * (1 - Math.abs(1 - 2 * t));
+      bx2 = ax - ISO_HW * 0.1; by2 = ay + ISO_HH * 0.06;
+    } else if (dy === 1) {
+      ax = px - ISO_HW * (1 - 2 * t); ay = py + ISO_HH * (1 - Math.abs(1 - 2 * t));
+      bx2 = ax + ISO_HW * 0.1; by2 = ay + ISO_HH * 0.02;
+    } else {
+      ax = px + ISO_HW * (1 - 2 * t); ay = py - ISO_HH * (1 - Math.abs(1 - 2 * t));
+      bx2 = ax - ISO_HW * 0.1; by2 = ay - ISO_HH * 0.02;
+    }
+    c.beginPath();
+    c.moveTo(ax, ay);
+    c.lineTo(bx2, by2);
+    c.stroke();
+  }
+  c.restore();
+}
+
+/** Streudetails auf einer Raute: nur innerhalb der vier Kanten. */
+function drawIsoScatter(c, px, py, tile, tx, ty, ts) {
+  const table = tile === 1 ? SCATTER.dirt : SCATTER.grass;
+  const r = mulberry(((tx * 73856093) ^ (ty * 19349663) ^ (tile * 2654435761)) >>> 0);
+  const roll = r();
+  let acc = 0;
+  for (const entry of table) {
+    acc += entry.p;
+    if (roll < acc) {
+      // Punkt in der Raute: u,v in [0,1] bilden die Fläche ab.
+      const u = r(), v = r();
+      const sx = px + (u - v) * ISO_HW * 0.72;
+      const sy = py + (u + v - 1) * ISO_HH * 0.72;
+      c.save();
+      c.translate(sx - ts * 0.3, sy - ts * 0.18);
+      c.scale(0.6, 0.6);
+      drawScenery(c, entry.kind, Math.floor(r() * 97), ts, 1);
+      c.restore();
+      break;
     }
   }
 }
@@ -463,11 +628,13 @@ function applyTerrainMacro() {
     c.save();
     c.globalAlpha = 0.5;
     c.globalCompositeOperation = 'overlay';
-    const mx = (bx * t.px) / (g.size * TILE) * ui.macro.width;
-    const my = (by * t.px) / (g.size * TILE) * ui.macro.height;
-    const mw = (t.px / (g.size * TILE)) * ui.macro.width;
-    const mh = (t.px / (g.size * TILE)) * ui.macro.height;
-    c.drawImage(ui.macro, mx, my, mw, mh, 0, 0, t.px, t.px);
+    // Die Farbvariation liegt als Rechteck über der ganzen Karte; je Block wird
+    // der passende Ausschnitt darübergelegt.
+    const mx = ((bx * t.bw) / (g.size * TILE * 2)) * ui.macro.width;
+    const my = ((by * t.bh) / (g.size * TILE)) * ui.macro.height;
+    const mw = (t.bw / (g.size * TILE * 2)) * ui.macro.width;
+    const mh = (t.bh / (g.size * TILE)) * ui.macro.height;
+    c.drawImage(ui.macro, mx, my, mw, mh, 0, 0, t.bw + TILE, t.bh + TILE * 0.5);
     c.restore();
   }
   t.macroDone = true;
@@ -638,10 +805,11 @@ function drawNodeBadge(node, ts, now) {
   const def = NODE_TYPES[node.kind];
   const ratio = Math.max(0, Math.min(1, node.amount / node.max));
   const k = Math.max(0.7, Math.min(1.5, ui.camera.zoom));
-  const x = node.x * ts;
+  const np = worldToScreen(node.x, node.y);
+  const x = np.x;
   // Bäume ragen weit über ihre Kachel hinaus: die Anzeige sitzt über der Krone.
   const lift = node.kind === 'tree' ? 1.14 : node.kind === 'berry' ? 0.74 : 0.66;
-  const top = (node.y - 0.3) * ts - ts * lift;
+  const top = np.y - ts * lift * ui.camera.zoom;
   const w = 46 * k, h = 5.5 * k;
   const label = `${Math.ceil(node.amount)}`;
   ctx.save();
@@ -756,58 +924,61 @@ function render(now) {
     shX = Math.sin(now * 0.062) * 9 * k;
     shY = Math.cos(now * 0.079) * 6 * k;
   }
-  ctx.save();
-  ctx.translate(w / 2 + shX, h / 2 + shY);
-  ctx.scale(z, z);
-  ctx.translate(-camera.x * TILE, -camera.y * TILE);
+  // Die Welt wird in Bildschirmpunkten gezeichnet: Gelände als fertige Blöcke,
+  // alles Stehende (Bäume, Figuren, Gebäude) aufrecht an seiner Iso-Position.
+  // Ein perspektivischer Canvas-Transform würde die Figuren mitscheren.
+  const toIsoX = (wx, wy) => (wx - wy) * ISO_HW;
+  const toIsoY = (wx, wy) => (wx + wy) * ISO_HH;
+  const camIX = (camera.x - camera.y) * ISO_HW;
+  const camIY = (camera.x + camera.y) * ISO_HH;
+  const sx = (u) => (u - camIX) * z + w / 2 + shX;
+  const sy = (v) => (v - camIY) * z + h / 2 + shY;
 
-  // Sichtbarer Bereich
-  const viewX0 = camera.x - w / (2 * TILE * z) - 2;
-  const viewY0 = camera.y - h / (2 * TILE * z) - 2;
-  const viewX1 = camera.x + w / (2 * TILE * z) + 2;
-  const viewY1 = camera.y + h / (2 * TILE * z) + 2;
-
+  // Sichtbarer Bereich in Kachelkoordinaten (die Raute deckt ein Rechteck ab)
+  const vb = viewBounds(w, h);
+  const viewX0 = vb.x0 - 2, viewY0 = vb.y0 - 2;
+  const viewX1 = vb.x1 + 2, viewY1 = vb.y1 + 2;
 
   // Außerhalb der Karte liegt kein Land: dort steht ein dunkler Waldsaum,
   // damit der Rand nicht als schwarzes Loch wirkt, wenn man ans Ende scrollt.
-  const mapPx = g.size * TILE;
-  const pad = TILE * 12;
-  if (viewX0 * TILE < 0 || viewY0 * TILE < 0 || viewX1 * TILE > mapPx || viewY1 * TILE > mapPx) {
+  if (viewX0 < 0 || viewY0 < 0 || viewX1 > g.size || viewY1 > g.size) {
     ctx.fillStyle = '#1b2417';
-    ctx.fillRect(viewX0 * TILE - pad, viewY0 * TILE - pad, (viewX1 - viewX0) * TILE + pad * 2, (viewY1 - viewY0) * TILE + pad * 2);
+    ctx.fillRect(0, 0, w, h);
   }
 
-  // Gelände: eine zusammenhängende, vorgerenderte Karte. Fehlende Zeilen
-  // werden budgetiert nachgebacken.
+  // Gelände: fertige Blöcke, in Bildschirmpunkten platziert.
   if (ui.terrain) {
     const t = ui.terrain;
-    const tilePx = t.px;
-    const firstX = Math.max(0, Math.floor((viewX0 * TILE) / tilePx));
-    const firstY = Math.max(0, Math.floor((viewY0 * TILE) / tilePx));
-    const lastX = Math.max(0, Math.floor((viewX1 * TILE) / tilePx));
-    const lastY = Math.max(0, Math.floor((viewY1 * TILE) / tilePx));
-    // Sichtbare Blöcke nachbacken, falls sie noch fehlen — aber höchstens
-    // einen pro Bild. Der Rest kommt im Leerlauf.
+    const bw = t.bw, bh = t.bh;
+    // Sichtbare Blöcke bestimmen (Blockdeckung in Iso-Bildpunkten).
+    const firstX = Math.max(0, Math.floor((vb.x0) / BLOCK_TS));
+    const lastX = Math.min(t.count - 1, Math.ceil((vb.x1) / BLOCK_TS));
+    const firstY = Math.max(0, Math.floor((vb.y0) / BLOCK_TS));
+    const lastY = Math.min(t.count - 1, Math.ceil((vb.y1) / BLOCK_TS));
     let bakedOne = false;
     for (let by = firstY; by <= lastY; by++) {
       for (let bx = firstX; bx <= lastX; bx++) {
         const idx = by * t.count + bx;
-        if (t.painted.has(idx) || bakedOne) continue;
-        const cv = t.blocks.get(`${bx}:${by}`);
-        if (!cv) continue;
-        paintBlock(cv.getContext('2d'), bx, by, CHUNK_TS, g);
-        t.painted.add(idx);
-        bakedOne = true;
+        if (!t.painted.has(idx) && !bakedOne) {
+          const cv = t.blocks.get(`${bx}:${by}`);
+          if (cv) {
+            paintBlock(cv.getContext('2d'), bx, by, CHUNK_TS, g);
+            t.painted.add(idx);
+            bakedOne = true;
+          }
+        }
       }
     }
-    // Das Gelände liegt in Blöcken statt in einer Riesentextur: ein 1:1
-    // kopierter 1280×800-Ausschnitt aus einem 4608²-Bild kostete allein rund
-    // 50 ms pro Bild. Aus 256er-Blöcken sind es nur die sichtbaren.
     for (let by = firstY; by <= lastY; by++) {
       for (let bx = firstX; bx <= lastX; bx++) {
+        if (!t.painted.has(by * t.count + bx)) continue;
         const cv = t.blocks.get(`${bx}:${by}`);
-        if (!cv || !t.painted.has(by * t.count + bx)) continue;
-        ctx.drawImage(cv, bx * tilePx, by * tilePx);
+        if (!cv) continue;
+        const tx0 = bx * BLOCK_TS, ty0 = by * BLOCK_TS;
+        // Blockpixel (0,0) entspricht diesem Iso-Punkt, siehe paintBlock.
+        const u0 = (tx0 - ty0) * ISO_HW - TILE * 0.5;
+        const v0 = (tx0 + ty0) * ISO_HH;
+        ctx.drawImage(cv, sx(u0), sy(v0), cv.width * z, cv.height * z);
       }
     }
   }
@@ -857,7 +1028,9 @@ function render(now) {
         c.drawImage(base, 0, 0);
         c.restore();
       });
-    ctx.drawImage(spr, node.x * ts - nodeSpan / 2, node.y * ts - ts * 0.3 - nodeSpan / 2 - ts * 0.12);
+    const nsx = sx(toIsoX(node.x, node.y)) - (nodeSpan / 2) * z;
+    const nsy = sy(toIsoY(node.x, node.y)) - (nodeSpan * 0.9) * z;
+    ctx.drawImage(spr, nsx, nsy, nodeSpan * z, nodeSpan * z);
   }
 
   // Vorkommen-Anzeige: unter dem Zeiger steht klein, wie viel in einem
@@ -887,8 +1060,10 @@ function render(now) {
 
   // Projektile
   for (const p of g.projectiles) {
+    const pp = worldToScreen(p.x, p.y);
     ctx.save();
-    ctx.translate(p.x * ts, p.y * ts);
+    ctx.translate(pp.x, pp.y);
+    ctx.scale(z, z);
     ctx.rotate(p.angle || 0);
     ctx.strokeStyle = '#e8d9a8';
     ctx.lineWidth = 2;
@@ -913,8 +1088,10 @@ function render(now) {
     if (effectStep > 1 && ei % effectStep) continue;
     const e = g.effects[ei];
     const t = 1 - e.t / e.life;
+    const ep = worldToScreen(e.x, e.y);
     ctx.save();
-    ctx.translate(e.x * ts, e.y * ts);
+    ctx.translate(ep.x, ep.y);
+    ctx.scale(z, z);
     if (e.type === 'hit') {
       ctx.globalAlpha = 1 - t;
       ctx.strokeStyle = '#ffd9a0';
@@ -986,8 +1163,10 @@ function render(now) {
     const tx = Math.round(ui.hoverTile.x - (def.w - 1) / 2);
     const ty = Math.round(ui.hoverTile.y - (def.h - 1) / 2);
     const valid = g.buildingTileFree(tx, ty, def.w, def.h) && g.canReachBlueprint(0, tx, ty, def);
+    const bp = worldToScreen(tx + def.w / 2, ty + def.h / 2);
     ctx.save();
-    ctx.translate((tx + def.w / 2) * ts, (ty + def.h / 2) * ts);
+    ctx.translate(bp.x, bp.y);
+    ctx.scale(z * (def.w + def.h) / 2 / 1.4, z * (def.w + def.h) / 2 / 1.4);
     drawBlueprint(ctx, ui.placing.type, g.players[0].color, valid);
     ctx.restore();
   }
@@ -995,11 +1174,14 @@ function render(now) {
   // Auswahl-Rahmen
   if (ui.dragRect) {
     const r = ui.dragRect;
+    const c0 = worldToScreen(r.x0, r.y0), c1 = worldToScreen(r.x1, r.y0);
+    const c2 = worldToScreen(r.x1, r.y1), c3 = worldToScreen(r.x0, r.y1);
     ctx.strokeStyle = 'rgba(180,235,150,.9)';
     ctx.fillStyle = 'rgba(180,235,150,.12)';
-    ctx.lineWidth = 2 / z;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.rect(r.x0 * ts, r.y0 * ts, (r.x1 - r.x0) * ts, (r.y1 - r.y0) * ts);
+    ctx.moveTo(c0.x, c0.y); ctx.lineTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y); ctx.lineTo(c3.x, c3.y);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
   }
@@ -1008,12 +1190,14 @@ function render(now) {
   for (const b of g.buildings) {
     if (!b.rally) continue;
     if (b.x < viewX0 - 4 || b.x > viewX1 + 4 || b.y < viewY0 - 4 || b.y > viewY1 + 4) continue;
-    const x = b.rally.x * ts, y = b.rally.y * ts;
+    const rp = worldToScreen(b.rally.x, b.rally.y);
+    const bpz = worldToScreen(b.x, b.y);
+    const x = rp.x, y = rp.y;
     ctx.strokeStyle = 'rgba(255,255,255,.6)';
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 6]);
     ctx.beginPath();
-    ctx.moveTo(b.x * ts, b.y * ts);
+    ctx.moveTo(bpz.x, bpz.y);
     ctx.lineTo(x, y);
     ctx.stroke();
     ctx.setLineDash([]);
@@ -1030,8 +1214,10 @@ function render(now) {
   // Befehlspings (Rechtsklick-Rückmeldung) in Weltkoordinaten
   for (const p of pings) {
     const t = 1 - p.t / p.life;
+    const pg = worldToScreen(p.x, p.y);
     ctx.save();
-    ctx.translate(p.x * ts, p.y * ts);
+    ctx.translate(pg.x, pg.y);
+    ctx.scale(z, z);
     ctx.strokeStyle = p.color;
     ctx.globalAlpha = 1 - t;
     ctx.lineWidth = 2.5 / z;
@@ -1055,7 +1241,7 @@ function render(now) {
     if (unit.kind !== 'unit') continue;
     const p = worldToScreen(unit.x, unit.y);
     if (p.x < -60 || p.y < -60 || p.x > w + 60 || p.y > h + 60) continue;
-    const r = Math.max(12, 0.34 * TILE * z);
+    const r = Math.max(9, 0.26 * TILE * z);
     ctx.strokeStyle = '#c8ff9e';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -1073,17 +1259,21 @@ function render(now) {
   const sb = ui.selectedBuilding;
   if (sb && g.buildings.includes(sb)) {
     const p = worldToScreen(sb.tx + sb.w / 2, sb.ty + sb.h / 2);
+    // Feld als Raute nachzeichnen: so sieht man, welche Kacheln gemeint sind.
+    const c0 = worldToScreen(sb.tx, sb.ty), c1 = worldToScreen(sb.tx + sb.w, sb.ty);
+    const c2 = worldToScreen(sb.tx + sb.w, sb.ty + sb.h), c3 = worldToScreen(sb.tx, sb.ty + sb.h);
     ctx.strokeStyle = '#c8ff9e';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(p.x, p.y + sb.h * TILE * z * 0.28, (sb.w * TILE * z) / 2 + 6, (sb.h * TILE * z) * 0.34, 0, 0, Math.PI * 2);
+    ctx.moveTo(c0.x, c0.y); ctx.lineTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y); ctx.lineTo(c3.x, c3.y);
+    ctx.closePath();
     ctx.stroke();
     if (!sb.built) {
       const ratio = sb.progress;
       ctx.fillStyle = 'rgba(0,0,0,.6)';
-      ctx.fillRect(p.x - 40, p.y - sb.h * TILE * z * 0.55, 80, 8);
+      ctx.fillRect(p.x - 40, p.y - Math.max(30, 70 * z), 80, 8);
       ctx.fillStyle = '#f0c14a';
-      ctx.fillRect(p.x - 40, p.y - sb.h * TILE * z * 0.55, 80 * ratio, 8);
+      ctx.fillRect(p.x - 40, p.y - Math.max(30, 70 * z), 80 * ratio, 8);
     }
   }
   ctx.restore();
@@ -1284,11 +1474,17 @@ function drawBuildingIcon(b) {
   const time = performance.now() / 1000;
   const k = ts / 64;
   const w0 = ART_WIDTH[b.type] || 64;
-  const scale = ((def.w * ts) * BUILDING_SCALE) / w0;
+  // In der Raute wird ein Baufeld nach hinten schmaler. Die Gebäudegrafik
+  // bleibt aufrecht (sonst kippen Dächer und Fenster), aber ihre Breite
+  // richtet sich nach der sichtbaren Feldbreite an der Vorderkante, und der
+  // Standpunkt ist die vordere Ecke des Feldes.
+  const isoW = (def.w + def.h) * ISO_HW;
+  const scale = (isoW * BUILDING_SCALE * 0.92) / w0;
+  const bc = worldToScreen(b.tx + b.w / 2, b.ty + b.h / 2);
+  const zb = ui.camera.zoom;
   ctx.save();
-  // Bezugspunkt: linke Ecke der Südwand des Baufelds (Basislinie).
-  ctx.translate(b.tx * ts, (b.ty + b.h) * ts - ts * 0.06);
-  ctx.scale(scale, scale);
+  ctx.translate(bc.x, bc.y);
+  ctx.scale(scale * zb, scale * zb);
   if (!b.built) ctx.globalAlpha = 0.62;
   // Bodenschatten, der die Gebäudekubatur nachzeichnet
   softShadow(ctx, w0 * 0.5, -6, w0 * 0.62, 16, 0.36);
@@ -1319,10 +1515,14 @@ function drawBuildingIcon(b) {
   ctx.drawImage(spr, -sw / 2, -sh + 6);
   ctx.restore();
 
+  // Gerüst und Balken sitzen am Baufeld in Iso-Bildschirmpunkten
+  const bcx = worldToScreen(b.tx + b.w / 2, b.ty + b.h / 2);
+  const zz = ui.camera.zoom;
+  const w = b.w * TILE * zz, h = b.h * TILE * zz;
+  const x0 = bcx.x - w / 2, y0 = bcx.y - h / 2;
   // Gerüst bei Bau
   if (!b.built) {
     ctx.save();
-    const x0 = b.tx * ts, y0 = b.ty * ts, w = b.w * ts, h = b.h * ts;
     ctx.strokeStyle = 'rgba(210, 186, 138, .7)';
     ctx.lineWidth = 2.4 * k;
     ctx.lineCap = 'round';
@@ -1337,7 +1537,7 @@ function drawBuildingIcon(b) {
     ctx.lineTo(x0 + w - 6, y0 + h * 0.72);
     ctx.stroke();
     // Fortschrittsbalken
-    const px = x0 + w / 2, py = y0 - 12 * k;
+    const px = x0 + w / 2, py = bcx.y - Math.max(26, 66 * zz);
     ctx.fillStyle = 'rgba(8, 12, 8, .62)';
     roundRectPx(ctx, px - w * 0.4, py, w * 0.8, 7 * k, 3.5 * k);
     ctx.fill();
@@ -1347,7 +1547,6 @@ function drawBuildingIcon(b) {
     ctx.restore();
   } else {
     ctx.save();
-    const x0 = b.tx * ts, y0 = b.ty * ts, w = b.w * ts;
     // Lebensbalken bei Schaden
     if (b.hp < b.maxHp * 0.99) {
       const ratio = b.hp / b.maxHp;
@@ -1446,22 +1645,24 @@ function drawUnitIcon(u, depth) {
       drawUnit(c, figure, unitDef, animTime);
       c.restore();
     });
-  ctx.drawImage(spr, u.x * TILE - span / 2, u.y * TILE - span * 0.86, span, span);
+  const up = worldToScreen(u.x, u.y);
+  const uz = ui.camera.zoom;
+  ctx.drawImage(spr, up.x - (span / 2) * uz, up.y - span * 0.86 * uz, span * uz, span * uz);
   // Lebensbalken über dem Kopf: die Figur ist rund 77 Einheiten hoch, der
   // Balken sitzt darüber, damit er nichts verdeckt.
-  const barY = (u.type === 'ram' ? 62 : u.type === 'horseman' ? 96 : 84) * k;
+  const barY = (u.type === 'ram' ? 62 : u.type === 'horseman' ? 96 : 84) * k * uz;
   if (u.hp < u.maxHp) {
     const ratio = Math.max(0, u.hp / u.maxHp);
-    const bw = 34 * k, bh = 5.5 * k;
+    const bw = 34 * k * uz, bh = 5.5 * k * uz;
     ctx.fillStyle = 'rgba(8, 12, 8, .62)';
-    roundRectPx(ctx, u.x * TILE - bw / 2 - 1, u.y * TILE - barY - 1, bw + 2, bh + 2, 3 * k);
+    roundRectPx(ctx, up.x - bw / 2 - 1, up.y - barY - 1, bw + 2, bh + 2, 3 * k * uz);
     ctx.fill();
     ctx.fillStyle = ratio > 0.5 ? '#8ce06a' : ratio > 0.25 ? '#f0c14a' : '#e6604f';
-    roundRectPx(ctx, u.x * TILE - bw / 2, u.y * TILE - barY, Math.max(2, bw * ratio), bh, 2.5 * k);
+    roundRectPx(ctx, up.x - bw / 2, up.y - barY, Math.max(2, bw * ratio), bh, 2.5 * k * uz);
     ctx.fill();
     // Glanzkante oben
     ctx.fillStyle = 'rgba(255, 255, 255, .3)';
-    roundRectPx(ctx, u.x * TILE - bw / 2, u.y * TILE - barY, Math.max(2, bw * ratio), bh * 0.45, 2.5 * k);
+    roundRectPx(ctx, up.x - bw / 2, up.y - barY, Math.max(2, bw * ratio), bh * 0.45, 2.5 * k * uz);
     ctx.fill();
   }
 }
@@ -1533,15 +1734,17 @@ function drawOrders(g, ts) {
     let tx = null, ty = null;
     if (o.type === 'gather' || o.type === 'move' || o.type === 'attackMove') { tx = o.x; ty = o.y; }
     if (tx == null) continue;
+    const from = worldToScreen(u.x, u.y);
+    const to = worldToScreen(tx, ty);
     ctx.strokeStyle = u.player === 0 ? 'rgba(198, 255, 158, .55)' : 'rgba(255, 180, 160, .55)';
     ctx.beginPath();
-    ctx.moveTo(u.x * ts, u.y * ts - 4);
-    ctx.lineTo(tx * ts, ty * ts);
+    ctx.moveTo(from.x, from.y - 4);
+    ctx.lineTo(to.x, to.y);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.strokeStyle = 'rgba(220, 255, 200, .8)';
     ctx.beginPath();
-    ctx.ellipse(tx * ts, ty * ts, 7, 3.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(to.x, to.y, 7 * z, 3.6 * z, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([6 / Math.max(0.6, z), 7 / Math.max(0.6, z)]);
   }
@@ -2138,8 +2341,9 @@ function drawMinimap() {
   // Sichtfenster
   const { camera } = ui;
   const z = camera.zoom;
-  const halfW = screenW() / (2 * TILE * z);
-  const halfH = screenH() / (2 * TILE * z);
+  const vb = viewBounds(screenW(), screenH());
+  const halfW = (vb.x1 - vb.x0) / 2;
+  const halfH = (vb.y1 - vb.y0) / 2;
   mctx.strokeStyle = 'rgba(255, 255, 255, .85)';
   mctx.lineWidth = 1.5;
   mctx.strokeRect((camera.x - halfW) * cell, (camera.y - halfH) * cell, halfW * 2 * cell, halfH * 2 * cell);
@@ -2289,10 +2493,14 @@ canvas.addEventListener('pointermove', e => {
   ui.hoverTile = t;
   if (panning) {
     const sens = panning.touch ? (settings.panSensitivity || 1) : 1;
-    const dx = (e.clientX - panning.x) * sens / (TILE * ui.camera.zoom);
-    const dy = (e.clientY - panning.y) * sens / (TILE * ui.camera.zoom);
-    ui.camera.x = panning.camX - dx;
-    ui.camera.y = panning.camY - dy;
+    // Bildschirmbewegung zurück in Weltkoordinaten: in der Raute ändert eine
+    // Bewegung nach rechts beide Achsen, eine nach unten ebenfalls.
+    const sxm = (e.clientX - panning.x) * sens;
+    const sym = (e.clientY - panning.y) * sens;
+    const wx = (sxm / (ISO_HW * ui.camera.zoom) + sym / (ISO_HH * ui.camera.zoom)) / 2;
+    const wy = (sym / (ISO_HH * ui.camera.zoom) - sxm / (ISO_HW * ui.camera.zoom)) / 2;
+    ui.camera.x = panning.camX - wx;
+    ui.camera.y = panning.camY - wy;
     if (panning.touch && Math.hypot(e.clientX - panning.startX, e.clientY - panning.startY) > 9) {
       panning.moved = true;
       if (ui.longPressTimer) { clearTimeout(ui.longPressTimer); ui.longPressTimer = null; }
@@ -2379,8 +2587,10 @@ canvas.addEventListener('touchmove', e => {
     ui.camera.zoom = zoom;
     // Der Punkt zwischen den Fingern bleibt stehen, die Karte zoomt darum herum.
     const cx = (a.clientX + b.clientX) / 2, cy = (a.clientY + b.clientY) / 2;
-    ui.camera.x = pinch.anchor.x - (cx - screenW() / 2) / (TILE * zoom);
-    ui.camera.y = pinch.anchor.y - (cy - screenH() / 2) / (TILE * zoom);
+    const u = (cx - screenW() / 2) / (ISO_HW * zoom);
+    const v = (cy - screenH() / 2) / (ISO_HH * zoom);
+    ui.camera.x = pinch.anchor.x - (u + v) / 2;
+    ui.camera.y = pinch.anchor.y - (v - u) / 2;
     clampCamera();
     e.preventDefault();
   }

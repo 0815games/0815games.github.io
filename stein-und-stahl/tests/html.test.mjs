@@ -345,7 +345,7 @@ test('Karte und HUD zeigen mehr Zustand: Vorkommen, Tragegut, Tastenhilfe', () =
   assert.match(mainSrc, /u\.type === 'villager'/, 'Minimap unterscheidet keine Einheitentypen');
   // Gelände wird in Kachelauflösung übertragen, nicht verzerrt.
   assert.match(mainSrc, /terrain = \{ blocks/, 'Gelände liegt nicht in Blöcken vor');
-  assert.match(mainSrc, /const TERRAIN_TILE_PX = /, 'Blockgröße ist nicht festgelegt');
+  assert.match(mainSrc, /const TERRAIN_BLOCK_W = /, 'Blockgröße ist nicht festgelegt');
 });
 
 test('Befehle werden auf der Karte bestätigt', () => {
