@@ -151,9 +151,20 @@ for (const s of SIZES) {
       const b = el.getBoundingClientRect();
       return b.width > 2 && b.height > 2;
     };
+    // Inhalte in einem scrollenden Kasten (Startkarte, Tagebuch, Seite) dürfen
+    // über den Rand hinausreichen — man kommt ja heran. Gemeldet wird dann der
+    // Kasten selbst, wenn er nicht auf den Bildschirm passt.
+    const scroller = el => {
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        if (/(auto|scroll)/.test(cs.overflowY) || /(auto|scroll)/.test(cs.overflowX)) return p;
+      }
+      return null;
+    };
     // 1) Ragt etwas aus dem Bild?
     for (const el of document.querySelectorAll('#app *')) {
       if (!visible(el)) continue;
+      if (scroller(el)) continue;
       const b = el.getBoundingClientRect();
       if (b.right > vw + 1 || b.bottom > vh + 1 || b.left < -1 || b.top < -1) {
         const nth = [...(el.parentElement?.children || [])].indexOf(el);
