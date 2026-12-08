@@ -427,6 +427,45 @@ test('Figuren und Gebäude haben Umriss und Licht', () => {
   assert.match(mainSrc, /cachedSprite\(key, sw, sh/, 'Gebäude werden nicht als Sprite gerastert');
 });
 
+test('Look der Originale: feste Palette statt Verläufe', async () => {
+  const retroSrc = await readFile(resolve(root, 'src/retro.js'), 'utf8');
+  // Palette, Dithering, Sättigung — die drei Hebel, mit denen der alte
+  // 256-Farben-Eindruck entsteht.
+  assert.match(retroSrc, /PALETTE_STEPS/, 'Keine Palettenstufen festgelegt');
+  assert.match(retroSrc, /BAYER4/, 'Kein geordnetes Dithering');
+  assert.match(retroSrc, /SATURATION/, 'Keine Sättigungsanhebung');
+  assert.match(retroSrc, /export function retroPass/, 'Palettenfilter fehlt');
+  // Palettenfilter muss auf Figuren, Bauten und Gelände liegen.
+  assert.match(mainSrc, /retroPass\(c, w, w, \{ sharpen: 0 \}\)/, 'Figuren ohne Palettenfilter');
+  assert.match(mainSrc, /retroize\(c, sw, sh/, 'Gebäude ohne Palettenfilter');
+  assert.match(mainSrc, /retroPass\(c, w \* dpr, h \* dpr/, 'Menükulisse ohne Palettenfilter');
+  // Kein weicher Lichtverlauf über den Gebäuden mehr.
+  assert.equal(/const shadeG = c\.createLinearGradient/.test(mainSrc), false,
+    'Gebäude bekommen wieder einen weichen Verlauf');
+});
+
+test('Gelände ohne diagonale Bänder', () => {
+  // Ein einziges, alle 256 Bildpunkte wiederholtes Muster zieht diagonale
+  // Bänder über die Karte; eine Helligkeitsänderung je Kachel erzeugt ein
+  // Schachbrett. Beides ist auf den Fotos aufgetreten — beides darf nicht
+  // zurückkommen.
+  assert.match(mainSrc, /function tilePattern/, 'Es gibt keine Kachelvarianten');
+  assert.match(mainSrc, /tilePattern\(kind, tx, ty\)/, 'Kachelvariante wird nicht je Kachel gewählt');
+  assert.equal(/c\.translate\(\(ho % 97\)/.test(mainSrc), false, 'Kacheltextur wird verschoben');
+  assert.equal(/patchTone/.test(mainSrc), false, 'Helligkeitsstufen je Kachel sind zurück');
+});
+
+test('Oberfläche in Holz und Pergament, gotische Schrift', async () => {
+  // Die Oberfläche war aus Glas, mit weichen Schatten und serifenloser
+  // Systemschrift. Beides ist der Grund für den „modernen" Eindruck.
+  assert.match(css, /font-family: 'Grenze Gotisch'/, 'Keine gotische Schrift eingebunden');
+  assert.match(css, /@font-face/, 'Schriftdatei wird nicht geladen');
+  assert.match(css, /--wood-edge/, 'Keine Holzfarben definiert');
+  assert.equal(/backdrop-filter: blur\((8|10)px\)/.test(css), false,
+    'Glas-Effekt ist zurück');
+  assert.match(css, /sprites\.js|fonts\/grenze-gotisch\.ttf/, 'Schriftdatei fehlt im Stylesheet');
+});
+
 test('Neuerungen sind sichtbar, nicht nur im Tagebuch versteckt', async () => {
   const newsSrc = await readFile(resolve(root, 'src/whatsnew.js'), 'utf8');
   const journalSrc = await readFile(resolve(root, 'src/journal.js'), 'utf8');

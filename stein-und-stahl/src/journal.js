@@ -7,8 +7,8 @@ const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 const KEY_SEEN = 'stein-stahl.seen.v1';
 
-export const APP_VERSION = '1.11.0';
-export const APP_VERSION_NAME = 'Titelszene und Kameraführung';
+export const APP_VERSION = '1.12.0';
+export const APP_VERSION_NAME = 'Look der Originale';
 
 // -------------------------------------------------- Was ist neu?
 // Merkt sich, welche Fassung der Spieler zuletzt gesehen hat. Solange das
@@ -74,6 +74,21 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.12.0',
+    name: 'Look der Originale',
+    date: '2026-12-11',
+    entries: [
+      ['neu', 'Grafik auf die Anmutung der Originale umgestellt: feste kleine Farbpalette mit sichtbarer Körnung statt weicher Farbverläufe, kräftigere und hellere Farben, harte Kanten. Vorher malte das Spiel in 32 Bit mit Glanzkanten und Schatten, die es um 1999 noch nicht gab — genau das wirkte „modern“.'], 
+      ['neu', 'Gotische Schrift in der ganzen Oberfläche (Grenze Gotisch, freie Lizenz). Die serifenlose Systemschrift war einer der größten Unterschiede zu den alten Titeln.'],
+      ['neu', 'Oberfläche aus Holz, Messing und Pergament statt Glas: harte Rahmen, Maserung als Streifen, Knöpfe mit Messingkante, Fenster auf Pergament. Weichgezeichnete Flächen hinter Tafeln und Knöpfen sind entfernt.'],
+      ['besser', 'Gebäude: Mauerwerk mit versetzten Steinen und Fugen, Dachschindeln als harte Reihen, zwei Tonstufen statt Verlauf; Fenster in sattem Gelb statt fast weiß, Wände in gedeckten Erd- und Steintönen statt Zitronengelb.'],
+      ['besser', 'Boden: Grasnarbe aus kurzen harten Strichen und Pixelpunkten statt weicher Sprenkel; vier nahtlose Varianten je Kachelart, damit der Boden nicht mehr in diagonalen Bändern oder Kachelquadraten verläuft.'],
+      ['besser', 'Wolkenschatten sind keine weichen Lichtkegel mehr, sondern abgegrenzte Flächen mit einer Stufe; die Sonne im Menü ist eine Scheibe mit Ringen statt eines Glutkegels, der Himmel in Streifen statt im Verlauf.'],
+      ['neu', 'Die Menükulisse bekommt denselben Palettenfilter wie die Karte, die Wortmarke eine harte dunkle Kontur statt eines Metallic-Verlaufs.'],
+      ['besser', 'Neuer Testschutz: Die Prüfungen achten darauf, dass Figuren, Bauten und Menü den Palettenfilter behalten, dass keine weichen Gebäudeverläufe zurückkehren und dass der Boden in Varianten gekachelt wird.'],
+    ],
+  },
   {
     version: '1.11.0',
     name: 'Titelszene und Kameraführung',
