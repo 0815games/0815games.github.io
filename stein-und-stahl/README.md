@@ -5,7 +5,7 @@ Spiel im 0815-Games-Atlas, gebaut mit Canvas 2D und ohne Bibliotheken.
 
 ![Schlüsselbild](assets/key-art.jpg)
 
-![Vorschau 1.6: Trefferzahlen, Lebensbalken, Feind-Anzeige und Trupp-Leiste](assets/preview-1.6.png)
+![Vorschau 1.7: Umrissene Figuren, Gebäude mit Licht und Schatten, flüssiges Bild](assets/preview-1.7.png)
 
 ## Was drin ist
 
@@ -239,6 +239,29 @@ Die Tests laufen ohne DOM und prüfen unter anderem:
 - Startbildschirm: Artwork, Fassungsnummer, Ladeleiste und alle Wege ins Spiel
 - Kampf-Feedback: Trefferzahlen als Effekt, Lebensbalken über dem Kopf, Feind-Anzeige mit Richtung
 - Trupps: speichern, abrufen, Leiste im HUD, Überleben im `localStorage`, aufgefächerte Bewegung
+- Flüssigkeit: Zwischenspeicher für Sprites und Geländeblöcke, keine Riesentextur mehr
+
+## Zeichenleistung
+
+Der Renderer zeichnet nichts doppelt, was sich nicht ändert:
+
+- **Sprites**: Bäume, Büsche, Steine, Figuren und Gebäude werden einmal in ein
+  Offscreen-Canvas gerastert (`src/spritecache.js`) und danach nur kopiert.
+  Vorher entstanden pro Bild mehrere tausend Zeichenbefehle neu.
+- **Geländeblöcke**: Die Karte liegt in Blöcken von 4×4 Kacheln statt in einer
+  Riesentextur. Ein 1280×800-Ausschnitt aus einem 4608²-Bild kostete allein
+  rund 50 ms pro Bild.
+- **Leerlaufbacken**: Fehlende Blöcke entstehen in `requestIdleCallback`, ein
+  Bild bleibt dabei unter 4 ms.
+
+Gemessen mit 69 Einheiten und über 300 Vorkommen, jeweils im eingeschwungenen Zustand:
+
+| Zoom | vorher | jetzt |
+| --- | --- | --- |
+| 1,3 (normal) | 42 ms | 2,0 ms |
+| 1,0 | 20 ms | 1,2 ms |
+| 0,75 (Übersicht) | 20 ms | 1,2 ms |
+| 2,4 (nah) | 16 ms | 0,9 ms |
 
 ## Grafik im Detail
 

@@ -14,6 +14,7 @@ import {
   softShadow, mulberry, shade,
 } from './sprites.js';
 import { sfx } from './sfx.js';
+import { cachedSprite, spriteStats } from './spritecache.js';
 import { buildPanelGlyph, buildPhaseGlyph } from './glyphs.js';
 import { dayPhaseLabel, dayTime } from './daycycle.js';
 import { loadSettings, saveSettings as persistSettings, resetSettings } from './settings.js';
@@ -230,23 +231,106 @@ const CHUNK = 16; // Kacheln pro Cache-Kachel (16×16 = 1024 px)
 
 const SCATTER = {
   grass: [
-    { kind: 'tuft', p: 0.3 }, { kind: 'flowers', p: 0.1 },
-    { kind: 'bush', p: 0.05 }, { kind: 'pebbles', p: 0.04 },
+    { kind: 'tuft', p: 0.46 }, { kind: 'flowers', p: 0.18 },
+    { kind: 'bush', p: 0.07 }, { kind: 'pebbles', p: 0.06 },
   ],
   dirt: [
-    { kind: 'pebbles', p: 0.24 }, { kind: 'tuft', p: 0.08 }, { kind: 'log', p: 0.02 },
+    { kind: 'pebbles', p: 0.3 }, { kind: 'tuft', p: 0.12 }, { kind: 'log', p: 0.03 },
   ],
 };
 
-// Das Gelände wird als EINE zusammenhängende Karte vorgerendert (72 × 48 px
-// = 3456 px Kantenlänge). Dadurch gibt es keine Kachelnähte, kein Raster und
-// keine abgeschnittenen Wasserflecken. Der Aufbau läuft in Scheiben über
-// mehrere Frames, damit der erste Frame nicht hängt.
-// Auflösung der Geländetextur je Kachel. Volle Kachelgröße heißt: die Textur
-// wird 1:1 übertragen und bleibt scharf. Auf kleinen Bildschirmen reicht die
-// halbe Auflösung, dort spart es Speicher und Backzeit.
+// Das Gelände wird in Blöcken von 4×4 Kacheln vorgerendert. Auflösung je
+// Kachel: volle Kachelgröße heißt scharf, auf kleinen Bildschirmen reicht die
+// halbe Auflösung (spart Speicher und Backzeit).
 const CHUNK_TS = (typeof window !== 'undefined' && window.innerWidth && window.innerWidth < 820) ? 40 : 64;
-const TERRAIN_ROWS_PER_FRAME = 6;
+// Geländebacken: das ist der teuerste Einzelposten beim Start. Weil jede
+// Zeile etliche tausend Zeichenbefehle braucht, wird sie in kleinen Portionen
+// abgearbeitet — im Leerlauf mehr, während des Spiels weniger.
+// Geländekacheln in Pixeln (4 Kacheln Kantenlänge = 256 px). Klein genug für
+// schnelle Übertragung, groß genug für wenige Aufrufe pro Bild.
+const TERRAIN_TILE_PX = 4 * 64;
+
+/** Vier fertige Raster je Kachelart — Erde, Wasser, Fels. */
+function createTileVariants(ts) {
+  const make = (paint) => {
+    const out = [];
+    for (let v = 0; v < 4; v++) {
+      const cv = makeCanvas(ts, ts);
+      const c = cv.getContext('2d');
+      paint(c, v);
+      out.push(cv);
+    }
+    return out;
+  };
+  return {
+    dirt: make((c, v) => drawDirtTile(c, ts, 1013 + v * 977)),
+    water: make((c, v) => drawWaterTile(c, ts, 2029 + v * 613)),
+    rock: make((c, v) => drawRockTile(c, ts, 3041 + v * 431)),
+  };
+}
+
+/** Aus vier Varianten ein 4×4-Kachel-Muster bauen (wiederholbar, ohne Naht). */
+function makeTilePattern(ts, variants) {
+  const cv = makeCanvas(ts * 4, ts * 4);
+  const c = cv.getContext('2d');
+  for (let y = 0; y < 4; y++) {
+    for (let x = 0; x < 4; x++) c.drawImage(variants[(x + y * 3) % 4], x * ts, y * ts);
+  }
+  return c.createPattern(cv, 'repeat');
+}
+
+/** Muster für das Gelände (einmal je Partie erzeugt). */
+function createTerrainPatterns(ts, tiles, groundTiles) {
+  return {
+    grass: makeTilePattern(ts, groundTiles),
+    dirt: makeTilePattern(ts, tiles.dirt),
+    water: makeTilePattern(ts, tiles.water),
+    rock: makeTilePattern(ts, tiles.rock),
+  };
+}
+
+// Kanten laufen über die Kachelgrenze hinaus; so viel Rand braucht jedes Sprite.
+const EDGE_PAD = 0.04;
+// Bitmaske für die vier Nachbarn: 1 = rechts, 2 = links, 4 = unten, 8 = oben.
+function edgeCode(g, x, y) {
+  const t = g.map.tileAt(x, y);
+  const nb = [g.map.tileAt(x + 1, y), g.map.tileAt(x - 1, y), g.map.tileAt(x, y + 1), g.map.tileAt(x, y - 1)];
+  let code = 0;
+  for (let i = 0; i < 4; i++) {
+    const n = nb[i];
+    if (n === t) continue;
+    if (t === 2 && n !== 2) code |= 1 << i;                    // Wassersaum
+    else if (t === 3 && n !== 3) code |= 1 << i;               // Felsrand
+    else if ((t === 0 || t === 1) && (n === 3 || n === 0 || n === 1)) code |= 1 << i;
+  }
+  return code;
+}
+
+/** Fertiges Kantenbild für Kachelart + Nachbarschaft (wird nur einmal gemalt). */
+function edgeSprite(tile, code, ts) {
+  const w = ts + EDGE_PAD * ts * 2;
+  return cachedSprite(`edge:${tile}:${code}:${ts}`, w, ts, (c) => {
+    c.translate(EDGE_PAD * ts, 0);
+    const neighbour = (dx, dy) => {
+      if (dx === 0 && dy === 0) return tile;
+      const bit = dx === 1 ? 1 : dx === -1 ? 2 : dy === 1 ? 4 : 8;
+      if (!(code & bit)) return tile;
+      if (tile === 2) return 0;
+      if (tile === 3) return 0;
+      return 3;
+    };
+    const fakeG = { map: { tileAt: neighbour } };
+    if (tile === 0 || tile === 1) {
+      bleedEdge(c, fakeG, 0, 0, ts, tile === 1 ? '#8d7048' : '#6f8c46', tile === 1 ? 0.75 : 0.55);
+      grassOverRock(c, fakeG, 0, 0, ts);
+    } else if (tile === 2) {
+      shoreEdges(c, fakeG, 0, 0, ts, seeded(code * 31 + ts));
+    } else if (tile === 3) {
+      rockShore(c, fakeG, 0, 0, ts);
+      rockEdges(c, fakeG, 0, 0, ts);
+    }
+  });
+}
 
 function buildTerrainCache() {
   const g = ui.game;
@@ -257,109 +341,154 @@ function buildTerrainCache() {
     macro.size = size;
     ui.macro = macro;
   }
-  const px = size * CHUNK_TS;
-  ui.terrain = { canvas: makeCanvas(px, px), nextRow: 0, size };
-  // Erste Scheiben sofort backen, damit der Startbildschirm des Spiels steht.
-  bakeTerrainChunks(g, 12);
+  // Ein Canvas je 4×4-Kachelblock statt einer Riesentextur. Kleine Canvas
+  // sind bei jedem Zeichnen deutlich schneller zu übertragen — und bleiben
+  // unter den Grafikspeicher-Grenzen der Browser.
+  const px = TERRAIN_TILE_PX;
+  const count = Math.ceil((size * TILE) / px);
+  const blocks = new Map();
+  for (let by = 0; by < count; by++) {
+    for (let bx = 0; bx < count; bx++) blocks.set(`${bx}:${by}`, makeCanvas(px, px));
+  }
+  ui.terrain = { blocks, count, px, size, cursor: 0, macroDone: false, painted: new Set() };
+  bakeNextBlocks(g, 4);
   buildMinimapBase();
 }
 
-// Backt bis zu `maxRows` Geländezeilen. Gibt true zurück, wenn fertig.
-function bakeTerrainChunks(g, maxRows = TERRAIN_ROWS_PER_FRAME) {
-  const t = ui.terrain;
-  if (!t) return true;
-  if (t.nextRow >= t.size) return true;
-  const ctx2 = t.canvas.getContext('2d');
-  const rows = Math.min(maxRows, t.size - t.nextRow);
-  for (let i = 0; i < rows; i++) {
-    const y = t.nextRow + i;
-    paintTerrainRow(ctx2, 0, y, t.size, CHUNK_TS, g);
-  }
-  t.nextRow += rows;
-  return t.nextRow >= t.size;
-}
-
-// Zeichnet eine komplette Geländezeile in Weltkoordinaten (y * CHUNK_TS).
-function paintTerrainRow(ctx2, ox, oy, w, ts, g) {
-  ctx2.save();
-  ctx2.translate(0, oy * ts);
-  // 1) Grundfläche der Zeile
-  for (let x = ox; x < ox + w; x++) {
-    const tile = g.map.tileAt(x, oy);
-    ctx2.save();
-    ctx2.translate(x * ts, 0);
-    if (tile === 1) drawDirtTile(ctx2, ts, x * 131 + oy * 17);
-    else if (tile === 2) drawWaterTile(ctx2, ts, x * 17 + oy * 31);
-    else if (tile === 3) drawRockTile(ctx2, ts, x * 53 + oy * 29);
-    else ctx2.drawImage(ui.groundTiles[Math.abs((x * 37 + oy * 91) % 4)], 0, 0);
-    ctx2.restore();
-  }
-  ctx2.restore();
-
-  // 2) Übergänge und Kanten (in Weltkoordinaten, damit sie über
-  //    Kachelgrenzen hinweg weich laufen)
-  ctx2.save();
-  ctx2.translate(0, oy * ts);
-  for (let x = ox; x < ox + w; x++) {
-    const t = g.map.tileAt(x, oy);
-    if (t === 1) bleedEdge(ctx2, g, x, oy, ts, '#8d7048', 0.75);
-    else if (t === 0) bleedEdge(ctx2, g, x, oy, ts, '#6f8c46', 0.55);
-  }
-  for (let x = ox; x < ox + w; x++) {
-    const t = g.map.tileAt(x, oy);
-    if (t === 3) rockShore(ctx2, g, x, oy, ts);
-    else if (t === 0 || t === 1) grassOverRock(ctx2, g, x, oy, ts);
-  }
-  for (let x = ox; x < ox + w; x++) if (g.map.tileAt(x, oy) === 2) shoreEdges(ctx2, g, x, oy, ts);
-  for (let x = ox; x < ox + w; x++) if (g.map.tileAt(x, oy) === 3) rockEdges(ctx2, g, x, oy, ts);
-  ctx2.restore();
-
-  // 3) Streudetails
-  ctx2.save();
-  ctx2.translate(0, oy * ts);
-  for (let x = ox; x < ox + w; x++) {
-    const tile = g.map.tileAt(x, oy);
-    if (tile === 2 || tile === 3) continue;
-    const table = tile === 1 ? SCATTER.dirt : SCATTER.grass;
-    const r = mulberry(((x * 73856093) ^ (oy * 19349663) ^ 0x9e3779b9) >>> 0);
-    const onBuilding = g.buildings.some(b => x >= b.tx && x < b.tx + b.w && oy >= b.ty && oy < b.ty + b.h);
-    if (onBuilding) continue;
-    const roll = r();
-    let acc = 0;
-    for (const entry of table) {
-      acc += entry.p;
-      if (roll < acc) {
-        const v = Math.floor(r() * 97);
-        ctx2.save();
-        ctx2.translate(x * ts + ts * 0.5, oy * ts + ts * 0.72);
-        const sc = 0.75 + r() * 0.5;
-        ctx2.scale(sc, sc);
-        ctx2.translate(-ts * 0.5, -ts * 0.72);
-        drawScenery(ctx2, entry.kind, v, ts, 0.95);
-        ctx2.restore();
-        break;
+/**
+ * Ein Block deckt 4×4 Kacheln ab (256×256 Bildpunkte bei 64 px je Kachel).
+ * Alles wird direkt in Blockpixeln gerechnet: Muster für die Grundfläche,
+ * fertige Kantensprites, Streudetails mit örtlichem Ursprung.
+ */
+function paintBlock(c, bx, by, ts, g) {
+  const pxPerTile = c.canvas.width / 4;   // Bildpunkte je Kachel im Block
+  const size = c.canvas.width;
+  const tx0 = bx * 4, ty0 = by * 4;
+  c.clearRect(0, 0, size, size);
+  // 1) Grundfläche: Musterfläche für Gras, dann je Zeile die Stücke aus
+  //    Erde, Wasser und Fels. Die Muster wiederholen sich (vier Varianten),
+  //    deshalb braucht es keinen Ursprungsversatz.
+  c.fillStyle = ui.patterns.grass;
+  c.fillRect(0, 0, size, size);
+  for (let y = ty0; y < ty0 + 4; y++) {
+    let runStart = -1, runTile = 0;
+    for (let x = tx0; x <= tx0 + 4; x++) {
+      const tile = x < tx0 + 4 ? g.map.tileAt(x, y) : 0;
+      if (tile !== runTile) {
+        if (runStart >= 0 && runTile !== 0) {
+          c.fillStyle = runTile === 1 ? ui.patterns.dirt : runTile === 2 ? ui.patterns.water : ui.patterns.rock;
+          c.fillRect((runStart - tx0) * pxPerTile, (y - ty0) * pxPerTile,
+            (x - runStart) * pxPerTile, pxPerTile);
+        }
+        runStart = x; runTile = tile;
       }
     }
   }
-  ctx2.restore();
+  // 2) Kanten: fertige Sprites, in Blockpixeln platziert.
+  const scale = pxPerTile / CHUNK_TS;
+  for (let y = ty0; y < ty0 + 4; y++) {
+    for (let x = tx0; x < tx0 + 4; x++) {
+      const code = edgeCode(g, x, y);
+      if (code === 0) continue;
+      const spr = edgeSprite(g.map.tileAt(x, y), code, CHUNK_TS);
+      const w = spr.width * scale, h = spr.height * scale;
+      c.drawImage(spr, (x - tx0) * pxPerTile - EDGE_PAD * pxPerTile, (y - ty0) * pxPerTile, w, h);
+    }
+  }
+  // 3) Streudetails: mit örtlichem Ursprung und voller Kachelgröße.
+  for (let y = ty0; y < ty0 + 4; y++) {
+    for (let x = tx0; x < tx0 + 4; x++) {
+      const tile = g.map.tileAt(x, y);
+      if (tile === 2 || tile === 3) continue;
+      drawScatterAt(c, x - tx0, y - ty0, tile, pxPerTile, (X, Y) =>
+        g.map.tileAt(X + tx0, Y + ty0), (X, Y) =>
+        g.buildings.some(b => X + tx0 >= b.tx && X + tx0 < b.tx + b.w && Y + ty0 >= b.ty && Y + ty0 < b.ty + b.h));
+    }
+  }
 }
 
-// Farbvariation über die ganze Karte (einmalig, in einem Durchgang).
+/** Streudetails einer Kachel — Koordinaten relativ zum Block. */
+function drawScatterAt(c, lx, ly, tile, ts, tileAt, blocked) {
+  const table = tile === 1 ? SCATTER.dirt : SCATTER.grass;
+  const r = mulberry(((lx * 73856093) ^ (ly * 19349663) ^ (tile * 2654435761)) >>> 0);
+  if (blocked(lx, ly)) return;
+  const roll = r();
+  let acc = 0;
+  for (const entry of table) {
+    acc += entry.p;
+    if (roll < acc) {
+      c.save();
+      c.translate(lx * ts, ly * ts);
+      drawScenery(c, entry.kind, Math.floor(r() * 97), ts, 1);
+      c.restore();
+      break;
+    }
+  }
+}
+
+/** Backt die nächsten `n` Blöcke (Zeitbudget wird nicht überschritten). */
+function bakeNextBlocks(g, n = 1, budgetMs = 0) {
+  const t = ui.terrain;
+  if (!t) return true;
+  const total = t.count * t.count;
+  const deadline = budgetMs ? performance.now() + budgetMs : Infinity;
+  let done = 0;
+  while (t.cursor < total) {
+    if (done >= n || performance.now() > deadline) break;
+    const bx = t.cursor % t.count, by = Math.floor(t.cursor / t.count);
+    const cv = t.blocks.get(`${bx}:${by}`);
+    if (cv) {
+      const c = cv.getContext('2d');
+      c.clearRect(0, 0, cv.width, cv.height);
+      paintBlock(c, bx, by, CHUNK_TS, g);
+      t.painted.add(t.cursor);
+    }
+    t.cursor++;
+    done++;
+  }
+  return t.cursor >= total;
+}
+
+/** Farbvariation über die ganze Karte, sobald alle Blöcke stehen. */
 function applyTerrainMacro() {
   const t = ui.terrain;
   const g = ui.game;
   if (!t || !ui.macro || !g || t.macroDone) return;
-  const c = t.canvas.getContext('2d');
-  c.save();
-  c.globalAlpha = 0.5;
-  c.globalCompositeOperation = 'overlay';
-  c.drawImage(ui.macro, 0, 0, t.canvas.width, t.canvas.height);
-  c.restore();
+  for (const [key, cv] of t.blocks) {
+    const [bx, by] = key.split(':').map(Number);
+    const c = cv.getContext('2d');
+    c.save();
+    c.globalAlpha = 0.5;
+    c.globalCompositeOperation = 'overlay';
+    const mx = (bx * t.px) / (g.size * TILE) * ui.macro.width;
+    const my = (by * t.px) / (g.size * TILE) * ui.macro.height;
+    const mw = (t.px / (g.size * TILE)) * ui.macro.width;
+    const mh = (t.px / (g.size * TILE)) * ui.macro.height;
+    c.drawImage(ui.macro, mx, my, mw, mh, 0, 0, t.px, t.px);
+    c.restore();
+  }
   t.macroDone = true;
 }
 
+/** Backt Gelände in der Leerlaufzeit, damit die ersten Bilder flüssig bleiben. */
+function scheduleIdleBake() {
+  const idle = typeof window !== 'undefined' ? (window.requestIdleCallback || null) : null;
+  const run = () => {
+    const t = ui.terrain;
+    if (!t || t.cursor >= t.count * t.count) {
+      if (t) applyTerrainMacro();
+      return;
+    }
+    const finished = bakeNextBlocks(ui.game, 64, 8);
+    if (finished) applyTerrainMacro();
+    else if (idle) idle(run, { timeout: 240 });
+    else setTimeout(run, 24);
+  };
+  if (idle) idle(run, { timeout: 240 });
+  else setTimeout(run, 24);
+}
 
-// Fels läuft mit Geröll ins Gras aus.
+// Felsrand: Kiesel, die in die Nachbarkachel rieseln.
 function rockShore(c, g, x, y, ts) {
   const r = mulberry(((x * 2654435761) ^ (y * 40503)) >>> 0);
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -648,42 +777,34 @@ function render(now) {
   // Gelände: eine zusammenhängende, vorgerenderte Karte. Fehlende Zeilen
   // werden budgetiert nachgebacken.
   if (ui.terrain) {
-    // Nur so viel nachbacken, wie in diesem Bild zu sehen ist — aber sofort
-    // bis zum unteren Rand, damit beim Start keine leere Fläche aufblitzt.
-    if (ui.terrain.nextRow < g.size) {
-      const need = Math.min(g.size, Math.ceil(viewY1) + 2);
-      // Erst das Sichtfeld in einem Rutsch füllen, danach den Rest in
-      // Häppchen — so bleibt der Start schnell und trotzdem lückenlos.
-      const gap = need - ui.terrain.nextRow;
-      const budget = gap > 0 ? Math.min(gap, 96) : TERRAIN_ROWS_PER_FRAME;
-      const done = bakeTerrainChunks(g, Math.max(1, budget));
-      if (done) applyTerrainMacro();
+    const t = ui.terrain;
+    const tilePx = t.px;
+    const firstX = Math.max(0, Math.floor((viewX0 * TILE) / tilePx));
+    const firstY = Math.max(0, Math.floor((viewY0 * TILE) / tilePx));
+    const lastX = Math.max(0, Math.floor((viewX1 * TILE) / tilePx));
+    const lastY = Math.max(0, Math.floor((viewY1 * TILE) / tilePx));
+    // Sichtbare Blöcke nachbacken, falls sie noch fehlen — aber höchstens
+    // einen pro Bild. Der Rest kommt im Leerlauf.
+    let bakedOne = false;
+    for (let by = firstY; by <= lastY; by++) {
+      for (let bx = firstX; bx <= lastX; bx++) {
+        const idx = by * t.count + bx;
+        if (t.painted.has(idx) || bakedOne) continue;
+        const cv = t.blocks.get(`${bx}:${by}`);
+        if (!cv) continue;
+        paintBlock(cv.getContext('2d'), bx, by, CHUNK_TS, g);
+        t.painted.add(idx);
+        bakedOne = true;
+      }
     }
-    // Nur den sichtbaren Ausschnitt übertragen: das ist um ein Vielfaches
-    // schneller, als die komplette 3456-px-Textur jeden Frame zu skalieren.
-    // Die Textur hat CHUNK_TS Pixel je Kachel, die Welt TILE — also wird der
-    // Ausschnitt in Texturkoordinaten umgerechnet (nicht umgekehrt).
-    const tex = CHUNK_TS / TILE;
-    const sx = Math.max(0, Math.floor(viewX0 * TILE));
-    const sy = Math.max(0, Math.floor(viewY0 * TILE));
-    const sw = Math.min(g.size * TILE - sx, Math.ceil((viewX1 - viewX0) * TILE) + 4);
-    const sh = Math.min(g.size * TILE - sy, Math.ceil((viewY1 - viewY0) * TILE) + 4);
-    if (sw > 0 && sh > 0) {
-      // Beim Verkleinern mit glätten (weich), beim Vergrößern leicht schärfen,
-      // damit das Gelände nicht matschig wirkt.
-      ctx.imageSmoothingEnabled = true;
-      if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = TILE * z > CHUNK_TS ? 'medium' : 'high';
-      ctx.drawImage(ui.terrain.canvas, sx * tex, sy * tex, sw * tex, sh * tex, sx, sy, sw, sh);
-    }
-    if (ui.terrain.nextRow < g.size) {
-      // Noch nicht gebackene Fläche mit Wiesengrün füllen, damit nichts
-      // schwarz aufblitzt. Nur der sichtbare Teil, damit die Füllung nicht
-      // über die Übertragung hinauswächst.
-      const bakedTo = ui.terrain.nextRow * TILE;   // eine Texturzeile = eine Kachel
-      const startY = Math.max(sy, bakedTo);
-      if (startY < sy + sh) {
-        ctx.fillStyle = '#6b8a45';
-        ctx.fillRect(0, startY, g.size * TILE, (sy + sh) - startY);
+    // Das Gelände liegt in Blöcken statt in einer Riesentextur: ein 1:1
+    // kopierter 1280×800-Ausschnitt aus einem 4608²-Bild kostete allein rund
+    // 50 ms pro Bild. Aus 256er-Blöcken sind es nur die sichtbaren.
+    for (let by = firstY; by <= lastY; by++) {
+      for (let bx = firstX; bx <= lastX; bx++) {
+        const cv = t.blocks.get(`${bx}:${by}`);
+        if (!cv || !t.painted.has(by * t.count + bx)) continue;
+        ctx.drawImage(cv, bx * tilePx, by * tilePx);
       }
     }
   }
@@ -694,21 +815,46 @@ function render(now) {
     drawCloudShadows(now, viewX0, viewY0, viewX1, viewY1, ts);
   }
 
-  // Rohstoffvorkommen (nur sichtbare zeichnen)
+  // Rohstoffvorkommen: jede Variante wird einmal gerastert und dann nur noch
+  // kopiert. Vorher wurde jeder Baum pro Bild komplett neu gezeichnet.
+  const nodeSpan = ts * 2.1;
   for (const node of g.map.resources) {
     if (node.amount <= 0) continue;
     if (node.x < viewX0 - 1 || node.x > viewX1 + 1 || node.y < viewY0 - 1 || node.y > viewY1 + 1) continue;
-    const sx = node.x * ts, sy = node.y * ts;
-    const half = ts * 0.5;
-    ctx.save();
-    ctx.translate(sx, sy - ts * 0.3);
-    // Baum-/Buschgröße skaliert mit dem Vorrat
+    // Baum-/Buschgröße skaliert mit dem Vorrat — in Stufen, damit der Cache
+    // nicht für jeden angeknabberten Baum eine neue Rasterung braucht.
     const ratio = Math.max(0.6, node.amount / node.max);
-    const grow = node.kind === 'tree' ? 1.24 : 1.1;
-    ctx.scale(ratio * grow, ratio * grow);
-    ctx.translate(-half, -half);
-    drawResourceNode(ctx, node, ts);
-    ctx.restore();
+    const step = Math.round(ratio * 8) / 8;
+    const spr = cachedSprite(`node:${node.kind}:${node.variant % 6}:${step}`, nodeSpan, nodeSpan,
+      (c, w) => {
+        const s2 = w;
+        c.save();
+        c.translate(s2 / 2, s2 / 2 + s2 * 0.12);
+        const grow = node.kind === 'tree' ? 1.24 : 1.1;
+        c.scale(step * grow, step * grow);
+        c.translate(-ts / 2, -ts / 2);
+        // Umriss wie bei den Einheiten: der Baum wird versetzt nachgezeichnet
+        // und auf Silhouette eingefärbt, dann kommt die Farbfassung darüber.
+        const base = cachedSprite(`nodebase:${node.kind}:${node.variant % 6}`, ts * 1.25, ts * 1.25,
+          (c2, w2) => {
+            c2.translate(w2 * 0.125, w2 * 0.125);
+            drawResourceNode(c2, node, ts);
+          });
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2 + 0.5;
+          const off = ts * 0.028;
+          c.save();
+          c.translate(Math.cos(a) * off, Math.sin(a) * off);
+          c.drawImage(base, 0, 0);
+          c.globalCompositeOperation = 'source-atop';
+          c.fillStyle = 'rgba(20, 26, 14, .85)';
+          c.fillRect(-ts, -ts, ts * 4, ts * 4);
+          c.restore();
+        }
+        c.drawImage(base, 0, 0);
+        c.restore();
+      });
+    ctx.drawImage(spr, node.x * ts - nodeSpan / 2, node.y * ts - ts * 0.3 - nodeSpan / 2 - ts * 0.12);
   }
 
   // Vorkommen-Anzeige: unter dem Zeiger steht klein, wie viel in einem
@@ -1134,16 +1280,40 @@ function drawBuildingIcon(b) {
   const color = ui.game.players[b.player].color;
   const time = performance.now() / 1000;
   const k = ts / 64;
-  const scale = ((def.w * ts) * BUILDING_SCALE) / (ART_WIDTH[b.type] || 64);
+  const w0 = ART_WIDTH[b.type] || 64;
+  const scale = ((def.w * ts) * BUILDING_SCALE) / w0;
   ctx.save();
   // Bezugspunkt: linke Ecke der Südwand des Baufelds (Basislinie).
   ctx.translate(b.tx * ts, (b.ty + b.h) * ts - ts * 0.06);
   ctx.scale(scale, scale);
   if (!b.built) ctx.globalAlpha = 0.62;
   // Bodenschatten, der die Gebäudekubatur nachzeichnet
-  softShadow(ctx, (ART_WIDTH[b.type] || 64) * 0.5, -6, (ART_WIDTH[b.type] || 64) * 0.62, 16, 0.36);
-  ctx.translate((ART_WIDTH[b.type] || 64) * 0.5, 0);
-  drawBuilding(ctx, b.type, color, time);
+  softShadow(ctx, w0 * 0.5, -6, w0 * 0.62, 16, 0.36);
+  ctx.translate(w0 * 0.5, 0);
+  // Das Gebäude wird zuerst auf ein eigenes Sprite gemalt, damit Licht und
+  // Schatten NUR auf seiner Silhouette landen (source-atop auf der Leinwand
+  // würde auch die Wiese einfärben).
+  const pad = 26;
+  const sw = Math.ceil(w0 + pad * 2), sh = Math.ceil(96);
+  const spr = cachedSprite(`bld:${b.type}:${b.player}:${b.built ? 1 : 0}`, sw, sh, (c) => {
+    c.translate(sw / 2, sh - 6);
+    drawBuilding(c, b.type, color, 0);
+    c.globalCompositeOperation = 'source-atop';
+    const shadeG = c.createLinearGradient(-w0 * 0.55, -72, w0 * 0.55, 4);
+    shadeG.addColorStop(0, 'rgba(118, 134, 162, .45)');
+    shadeG.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
+    shadeG.addColorStop(1, 'rgba(255, 224, 146, .28)');
+    c.fillStyle = shadeG;
+    c.fillRect(-sw / 2, -sh, sw, sh);
+    c.globalCompositeOperation = 'destination-over';
+    // Harte Kante unten: dunkler Saum, der das Gebäude in den Boden setzt.
+    const base = c.createLinearGradient(0, -14, 0, 0);
+    base.addColorStop(0, 'rgba(38, 30, 20, 0)');
+    base.addColorStop(1, 'rgba(38, 30, 20, .28)');
+    c.fillStyle = base;
+    c.fillRect(-w0 * 0.42, -14, w0 * 0.84, 14);
+  });
+  ctx.drawImage(spr, -sw / 2, -sh + 6);
   ctx.restore();
 
   // Gerüst bei Bau
@@ -1224,17 +1394,56 @@ function drawUnitIcon(u, depth) {
   const color = ui.game.players[u.player].color;
   const time = performance.now() / 1000 + u.anim;
   const k = TILE / 64;
-  const scale = k * 1.72;
-  ctx.save();
-  ctx.translate(u.x * TILE, u.y * TILE);
-  ctx.scale(scale, scale);
+  // Figuren sind der zweitgrößte Posten nach dem Gelände. Statt jede Einheit
+  // in jedem Bild neu aufzubauen, wird eine Handvoll Varianten gerastert:
+  // Typ, Spieler, Blickrichtung, Gangphase (8 Stufen) und Tragegut.
+  const facing = u.facing === -1 || (typeof u.facing === 'number' && u.facing < -1.6) ? -1 : 1;
+  const moving = u.state === 'moving';
+  const working = u.state === 'working';
+  const attacking = u.state === 'attacking';
+  const phase = moving ? Math.round((Math.abs(Math.sin(time * 11)) * 1.6) * 3) : 0;
+  const swing = attacking ? Math.round(Math.max(0, Math.sin(time * 13)) * 2) : working ? Math.round(Math.sin(time * 6) * 2) : 0;
+  const carryKey = u.carrying > 0.05 ? (u.carryType || 'wood') : '-';
   const unitDef = { ...def, color: u.type === 'villager' ? '#8a6f4e' : color.main };
-  // Tragegut zuerst: der Körper deckt die Innenseite ab, so liegt das Bündel
-  // sichtbar auf dem Rücken statt vor dem Gesicht.
-  const carried = u.carrying > 0.05;
-  if (carried) drawCarried(u, 1);
-  drawUnit(ctx, u, unitDef, time);
-  ctx.restore();
+  // Nur so groß wie nötig: die Figur ist rund 100 Einheiten hoch und 30 breit.
+  // Ein quadratisches Sprite in doppelter Kachelgröße kostete ein Vielfaches
+  // an Bildpunkten, obwohl die meiste Fläche leer blieb.
+  const span = TILE * 1.75;
+  const spr = cachedSprite(`unit:${u.type}:${u.player}:${facing}:${moving ? 1 : 0}:${attacking ? 1 : working ? 2 : 0}:${phase}:${swing}:${carryKey}`, span, span,
+    (c, w) => {
+      const kk = w / 64;               // Sprite-Einheiten → Bildpunkt
+      const figure = {
+        ...u, facing, carryType: u.carryType, carrying: u.carrying,
+        state: moving ? 'moving' : attacking ? 'attacking' : working ? 'working' : 'idle',
+      };
+      const animTime = phase === 0 ? 0 : phase / 3 * 0.26;
+      c.save();
+      c.setTransform(kk, 0, 0, kk, w / 2, w * 0.86);
+      if (u.carrying > 0.05) drawCarried({ ...u, facing }, 1);
+      // Zeit fest vorgeben: die Variante soll immer gleich aussehen.
+      drawUnit(c, figure, unitDef, animTime);
+      c.restore();
+      // Dunkler Umriss: die Figur wird vierfach versetzt nachgezeichnet und
+      // jeweils auf ihre Silhouette eingefärbt (source-atop). Das trennt
+      // Einheiten vom Boden — ohne Umriss verschwimmen sie auf der Wiese.
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.4;
+        c.save();
+        c.setTransform(kk, 0, 0, kk, w / 2 + Math.cos(a) * 1.7, w * 0.86 + Math.sin(a) * 1.7);
+        drawUnit(c, figure, unitDef, animTime);
+        c.globalCompositeOperation = 'source-atop';
+        c.fillStyle = 'rgba(24, 18, 12, .9)';
+        c.fillRect(-w, -w, w * 3, w * 3);
+        c.restore();
+      }
+      // Figur noch einmal sauber darüber: jetzt liegt der Umriss nur außen.
+      c.save();
+      c.setTransform(kk, 0, 0, kk, w / 2, w * 0.86);
+      if (u.carrying > 0.05) drawCarried({ ...u, facing }, 1);
+      drawUnit(c, figure, unitDef, animTime);
+      c.restore();
+    });
+  ctx.drawImage(spr, u.x * TILE - span / 2, u.y * TILE - span * 0.86, span, span);
   // Lebensbalken über dem Kopf: die Figur ist rund 77 Einheiten hoch, der
   // Balken sitzt darüber, damit er nichts verdeckt.
   const barY = (u.type === 'ram' ? 62 : u.type === 'horseman' ? 96 : 84) * k;
@@ -1247,16 +1456,10 @@ function drawUnitIcon(u, depth) {
     ctx.fillStyle = ratio > 0.5 ? '#8ce06a' : ratio > 0.25 ? '#f0c14a' : '#e6604f';
     roundRectPx(ctx, u.x * TILE - bw / 2, u.y * TILE - barY, Math.max(2, bw * ratio), bh, 2.5 * k);
     ctx.fill();
-    // Feine Glanzkante, damit der Balken nicht flach wirkt.
-    ctx.fillStyle = 'rgba(255, 255, 255, .22)';
+    // Glanzkante oben
+    ctx.fillStyle = 'rgba(255, 255, 255, .3)';
     roundRectPx(ctx, u.x * TILE - bw / 2, u.y * TILE - barY, Math.max(2, bw * ratio), bh * 0.45, 2.5 * k);
     ctx.fill();
-  }
-  // Arbeits-/Kampfsymbol
-  if (u.order && u.order.type === 'build') {
-    drawStatusGlyph(u.x * TILE, u.y * TILE - 108 * k, 'build', k);
-  } else if (u.state === 'attacking') {
-    drawStatusGlyph(u.x * TILE, u.y * TILE - 108 * k, 'attack', k);
   }
 }
 
@@ -3605,6 +3808,37 @@ async function beginNewGame(difficulty = 'normal', restore = null) {
   startNewGame(difficulty, restore, { fly: !restore && !!settings.cameraFlyIn });
 }
 
+/** Rastert die häufigsten Figuren- und Baumvarianten vorab. */
+function primeSprites(g) {
+  if (!g) return;
+  const seen = new Set();
+  for (const u of g.units) {
+    const key = `${u.type}:${u.player}:${u.facing === -1 || u.facing < -1.6 ? -1 : 1}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    drawUnitIcon(u, u.y);
+  }
+  for (const node of g.map.resources.slice(0, 24)) {
+    if (node.amount <= 0) continue;
+    const step = Math.round(Math.max(0.6, node.amount / node.max) * 8) / 8;
+    const span = TILE * 2.1;
+    cachedSprite(`node:${node.kind}:${node.variant % 6}:${step}`, span, span, (c, w) => {
+      const s2 = w;
+      c.save();
+      c.translate(s2 / 2, s2 / 2 + s2 * 0.12);
+      const grow = node.kind === 'tree' ? 1.24 : 1.1;
+      c.scale(step * grow, step * grow);
+      c.translate(-TILE / 2, -TILE / 2);
+      c.drawImage(cachedSprite(`nodebase:${node.kind}:${node.variant % 6}`, TILE * 1.2, TILE * 1.2,
+        (c2, w2) => {
+          c2.translate(w2 * 0.1, w2 * 0.1);
+          drawResourceNode(c2, node, TILE);
+        }), 0, 0);
+      c.restore();
+    });
+  }
+}
+
 function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
   ui.ended = false;
   if (ui.saveTimer) clearInterval(ui.saveTimer);
@@ -3636,7 +3870,13 @@ function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
     }
   };
   ui.groundTiles = createGroundTiles(CHUNK_TS);
+  ui.tileVariants = createTileVariants(CHUNK_TS);
+  ui.patterns = createTerrainPatterns(CHUNK_TS, ui.tileVariants, ui.groundTiles);
+  // Figuren und Vorkommen einmal vorrastern: der erste Bildaufbau nach dem
+  // Start soll nicht ruckeln, weil 40 Varianten gleichzeitig entstehen.
+  primeSprites(game);
   buildTerrainCache();
+  scheduleIdleBake();
   ui.selection = [];
   ui.selectedBuilding = null;
   ui.placing = null;
@@ -3848,4 +4088,5 @@ window.__steinUndStahl = {
   hasSave, handleRightClick, placeFromGhost, render, resize,
   openJournal, closeJournal, selectInRadius, updateSheetMetrics, ownsPoint, toggleKeysSheet,
   setGroup, selectGroup, renderSquads, loadSquads, saveSquads,
+  spriteStats, perfStats: () => ({ terrainBlocks: ui.terrain ? ui.terrain.painted.size : 0, sprites: spriteStats() }),
 };
