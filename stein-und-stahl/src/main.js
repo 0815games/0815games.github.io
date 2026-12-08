@@ -3948,7 +3948,6 @@ function showMenu(mode = 'start') {
   if (mode === 'start') {
     els.menuCard.classList.add('menu-start');
     els.menuCard.innerHTML = `
-      <canvas class="menu-emblem" id="menu-emblem" aria-hidden="true"></canvas>
       <div class="menu-logo"><canvas id="menu-logo" aria-label="Stein &amp; Stahl"></canvas></div>
       <p class="kicker"><span class="kick-name">${APP_VERSION_NAME}</span> · Echtzeit-Strategie</p>
       <p class="tagline">Baue deine Siedlung, sammle Rohstoffe, bilde ein Heer und schlage den Feind, bevor er dich findet.</p>
@@ -3965,6 +3964,7 @@ function showMenu(mode = 'start') {
       <div class="menu-load" aria-hidden="true"><b>Lade Siedlung</b><i data-load-bar></i></div>
 
       <section class="menu-shield" aria-label="Schwierigkeit und Tipp">
+        <canvas class="menu-emblem" id="menu-emblem" aria-hidden="true"></canvas>
         <div class="shield-plate">
           <p class="shield-title">Schwierigkeit</p>
           <div class="diff-row" role="radiogroup" aria-label="Schwierigkeit">
@@ -4064,7 +4064,7 @@ function paintMenuLogo(animate = false) {
   const draw = (t) => {
     c.clearRect(0, 0, w, h);
     try {
-      drawLogo(c, { x: 0, y: sh * 0.02, width: w, height: sh * 0.96, t, layout: 'row', emblem: false });
+      drawLogo(c, { x: w * 0.04, y: sh * 0.02, width: w * 0.92, height: sh * 0.96, t, layout: 'row', emblem: false });
     } catch (err) { console.warn('Logo', err); }
   };
   const sh = Math.max(90, shown);
