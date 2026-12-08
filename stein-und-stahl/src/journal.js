@@ -7,8 +7,8 @@ const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 const KEY_SEEN = 'stein-stahl.seen.v1';
 
-export const APP_VERSION = '1.8.1';
-export const APP_VERSION_NAME = 'Klartext';
+export const APP_VERSION = '1.8.2';
+export const APP_VERSION_NAME = 'Auf beiden Ansichten';
 
 // -------------------------------------------------- Was ist neu?
 // Merkt sich, welche Fassung der Spieler zuletzt gesehen hat. Solange das
@@ -74,6 +74,18 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.8.2',
+    name: 'Auf beiden Ansichten',
+    date: '2026-12-07',
+    entries: [
+      ['fix', 'Oben und unten lagen Bedienelemente aufeinander: Trupp-Leiste und „Neu“-Knopf standen beide unten rechts, die Minimap schob sich über Menü und Tagebuch, am Tablet ragten die Knöpfe aus dem Bild. Maßgeblich sind jetzt gemessene Maße statt geratener Pixel — die Kopfzeile meldet ihre Höhe, die Trupp-Leiste die ihre.'],
+      ['besser', 'Am Handy und am Tablet bricht die Kopfzeile um, statt Knöpfe aus dem Bild zu schieben; die Rohstoffe stehen dann in einer eigenen Reihe. „Neu“ zeigt dort nur noch das Symbol.'],
+      ['fix', 'Das Startmenü war höher als der Bildschirm — am Laptop und am Handy ragten Schwierigkeitswahl und Fußzeile unten heraus. Es schrumpft jetzt bei niedrigen Fenstern und ist in Querlage scrollbar statt abgeschnitten.'],
+      ['fix', 'Der Schließen-Knopf im Tagebuch scrollte mit der Reiterleiste weg und war am Tablet halb aus dem Bild. Er sitzt jetzt fest am rechten Rand.'],
+      ['neu', 'Eine Layout-Prüfung im echten Browser misst sechs Bildschirmgrößen (360×640 bis 1920×1080) in Menü, Partie, Tagebuch und Neuerungen: ragt etwas aus dem Bild, überdecken sich Bedienelemente, scrollt die Seite, gibt es Konsolenfehler. Sie läuft bei jeder Änderung in der CI.'],
+    ],
+  },
   {
     version: '1.8.1',
     name: 'Klartext',

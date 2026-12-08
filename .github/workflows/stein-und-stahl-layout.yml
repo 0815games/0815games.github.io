@@ -1,0 +1,66 @@
+name: Stein & Stahl Layout
+
+# Prüft das Spiel in sechs Bildschirmgrößen im echten Browser: ragt etwas aus
+# dem Bild, überdecken sich Bedienelemente, gibt es Konsolenfehler? Läuft nur
+# in der CI, weil der Agenten-Sandbox kein Chromium zur Verfügung steht.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'stein-und-stahl/**'
+      - 'package.json'
+      - '.github/workflows/stein-und-stahl-layout.yml'
+  pull_request:
+    paths:
+      - 'stein-und-stahl/**'
+      - 'package.json'
+      - '.github/workflows/stein-und-stahl-layout.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: stein-und-stahl-layout-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Puppeteer installieren (nur für diese Prüfung)
+        run: npm install --no-save --no-audit --no-fund puppeteer@24
+      - name: Chromium für Puppeteer
+        run: npx puppeteer browsers install chrome
+      - name: Tests
+        run: npm run test:steinundstahl
+      - name: Layout in sechs Größen
+        run: |
+          set -o pipefail
+          node stein-und-stahl/tools/layout-check.mjs --shots layout-shots 2>&1 | tee layout.log
+      - name: Befund als Kommentar (nur PR, nur bei Fehler)
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo '### Layout-Prüfung: Befund'
+            echo '```'
+            tail -c 6000 layout.log 2>/dev/null || echo 'keine Ausgabe'
+            echo '```'
+          } > befund.md
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file befund.md
+      - name: Bildschirmfotos sichern
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-shots
+          path: layout-shots
+          if-no-files-found: ignore

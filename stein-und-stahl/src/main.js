@@ -2656,7 +2656,11 @@ function renderSquads() {
     .filter(i => (groups[i] || []).some(id => g.units.some(u => u.id === id)))
     .sort((a, b) => a - b);
   box.hidden = keys.length === 0;
-  if (!keys.length) { box.textContent = ''; return; }
+  if (!keys.length) {
+    box.textContent = '';
+    document.getElementById('app')?.style.setProperty('--squad-h', '0px');
+    return;
+  }
   const selIds = new Set(ui.selection.map(u => u.id));
   const html = keys.map(i => {
     const alive = g.units.filter(u => (groups[i] || []).includes(u.id));
@@ -2665,6 +2669,9 @@ function renderSquads() {
       + `<span>${i + 1}</span><b>${alive.length}</b></button>`;
   }).join('');
   if (box.innerHTML !== html) box.innerHTML = html;
+  // Höhe melden, damit der Knopf „Neu“ darüber rutscht statt darauf.
+  const h = box.getBoundingClientRect?.().height || 0;
+  document.getElementById('app')?.style.setProperty('--squad-h', `${Math.round(h) || 0}px`);
 }
 
 // Neu-Knopf: öffnet die Neuerungen, das Abzeichen zeigt ungelesene Fassungen.
@@ -2845,7 +2852,18 @@ function updateSheetMetrics() {
   if (open) app.style.setProperty('--sheet-h', `${Math.round(els.info.offsetHeight || 0)}px`);
   else app.style.setProperty('--sheet-h', '0px');
 }
-window.addEventListener('resize', () => updateSheetMetrics());
+
+// Meldet die Höhe der Kopfzeile an das Layout. Minimap und Meldungen richten
+// sich danach, statt einen festen Pixelwert zu raten: am Handy wird die Leiste
+// höher, sobald Knöpfe größer werden oder eine Zahl zweistellig wird.
+function updateTopbarMetrics() {
+  const app = document.getElementById('app');
+  const bar = document.querySelector('.topbar');
+  if (!app || !bar) return;
+  const h = Math.ceil(bar.getBoundingClientRect().height || 0);
+  if (h > 0) app.style.setProperty('--topbar-h', `${h}px`);
+}
+window.addEventListener('resize', () => { updateSheetMetrics(); updateTopbarMetrics(); });
 
 function renderInfoPanel() {
   const g = ui.game;
@@ -4144,6 +4162,7 @@ minimap.addEventListener('pointercancel', endMinimapDrag);
 minimap.addEventListener('contextmenu', e => e.preventDefault());
 
 resize();
+updateTopbarMetrics();
 try { installIcons(); } catch (err) { console.warn('Icons konnten nicht erzeugt werden', err); }
 applySettings();
 // Beim ersten Start die Standardwerte gleich festschreiben, damit ein
@@ -4165,7 +4184,7 @@ window.__steinUndStahl = {
   ui, startNewGame, beginNewGame, showMenu, selectAt, renderInfoPanel, updateBuildBar, toast, saveGame, loadSave,
   get settings() { return settings; }, applySetting, intro, music, paintMenuKeyArt, drawCritters, updateHud,
   hasSave, handleRightClick, placeFromGhost, render, resize,
-  openJournal, closeJournal, selectInRadius, updateSheetMetrics, ownsPoint, toggleKeysSheet,
+  openJournal, closeJournal, selectInRadius, updateSheetMetrics, updateTopbarMetrics, updateBuildBar, ownsPoint, toggleKeysSheet,
   setGroup, selectGroup, renderSquads, loadSquads, saveSquads,
   spriteStats, perfStats: () => ({ terrainBlocks: ui.terrain ? ui.terrain.painted.size : 0, sprites: spriteStats() }),
 };

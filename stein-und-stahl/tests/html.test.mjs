@@ -455,3 +455,30 @@ test('Fassungskarte hat eine echte Kartenfläche (Layout-Absicherung)', async ()
   // Handy: eigene, kompaktere Regeln.
   assert.match(css, /@media \(max-width: 560px\)[\s\S]*\.whatsnew \.wn-card/, 'Kein Handy-Layout für die Karte');
 });
+
+test('Layout-Prüfung deckt Handy und Desktop ab und läuft in der CI', async () => {
+  const tool = await readFile(resolve(root, 'tools/layout-check.mjs'), 'utf8');
+  // Ohne echten Browser ist jede Layout-Aussage geraten — genau daran ist
+  // 1.8.1 gescheitert. Die Prüfung muss deshalb alle Bildschirmklassen laden.
+  for (const size of ['360', '390', '844', '768', '1280', '1920']) {
+    assert.ok(tool.includes(`w: ${size}`), `Bildschirmbreite ${size} wird nicht geprüft`);
+  }
+  assert.match(tool, /--shots/, 'Bildschirmfotos sind nicht abrufbar');
+  assert.match(tool, /updateBuildBar/, 'Bauleiste wird nicht in die Messung geholt');
+  // und der Workflow muss sie ausführen.
+  const flow = await readFile(resolve(root, '..', '.github/workflows/stein-und-stahl-layout.yml'), 'utf8');
+  assert.match(flow, /layout-check\.mjs/, 'Workflow ruft die Layout-Prüfung nicht auf');
+  assert.match(flow, /puppeteer browsers install/, 'Workflow installiert keinen Browser');
+});
+
+test('HUD-Maße werden gemessen statt geraten', async () => {
+  // Trupp-Leiste und Kopfzeile melden ihre Höhe; Minimap, Meldungen und der
+  // „Neu“-Knopf rechnen damit. Feste Pixelwerte hatten sich überdeckt.
+  assert.match(mainSrc, /--squad-h/, 'Trupp-Leiste meldet ihre Höhe nicht');
+  assert.match(mainSrc, /--topbar-h/, 'Kopfzeile meldet ihre Höhe nicht');
+  assert.match(css, /--hud-bottom/, 'Gemeinsame HUD-Maße fehlen');
+  assert.match(css, /top: calc\(var\(--hud-top\) \+ var\(--topbar-h\)/, 'Minimap richtet sich nicht nach der Kopfzeile');
+  assert.match(css, /calc\(var\(--hud-bottom\) \+ var\(--squad-h/, '„Neu“-Knopf weicht der Trupp-Leiste nicht aus');
+  // Startkarte darf nie höher als das Fenster werden.
+  assert.match(css, /\.menu-card \{[^}]*max-height: calc\(100vh - 36px\)/, 'Startkarte kann über den Bildschirm hinauswachsen');
+});

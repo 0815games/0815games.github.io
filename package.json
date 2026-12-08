@@ -16,6 +16,7 @@
     "test:steinundstahl": "node --test stein-und-stahl/tests/*.test.mjs",
     "test:dashboard": "node arcade/tests/portals.test.cjs",
     "test:schattengruft": "node --test schattengruft/tests/*.mjs",
-    "check:schattengruft": "node --test schattengruft/tests/html-assets.mjs"
+    "check:schattengruft": "node --test schattengruft/tests/html-assets.mjs",
+    "test:steinundstahl:layout": "node stein-und-stahl/tools/layout-check.mjs"
   }
 }

@@ -260,6 +260,26 @@ Die Tests laufen ohne DOM und prüfen unter anderem:
 - Trupps: speichern, abrufen, Leiste im HUD, Überleben im `localStorage`, aufgefächerte Bewegung
 - Flüssigkeit: Zwischenspeicher für Sprites und Geländeblöcke, keine Riesentextur mehr
 
+### Layout in echten Browsern
+
+Die Tests oben laufen ohne Browser — sie können deshalb nicht sagen, ob ein
+Knopf aus dem Bild ragt oder zwei Bedienelemente aufeinander liegen. Genau das
+prüft `tools/layout-check.mjs` in Chromium:
+
+```bash
+npm install --no-save puppeteer
+node stein-und-stahl/tools/layout-check.mjs --shots layout-shots
+```
+
+Sechs Größen von 360×640 bis 1920×1080, jeweils Menü und laufende Partie. Gemessen
+wird, ob ein sichtbares Element aus dem Bild ragt, ob sich Bedienelemente um mehr
+als ein Fünftel überdecken, ob die Seite scrollt und ob die Konsole Fehler meldet.
+`--shots` legt Bildschirmfotos ab.
+
+In GitHub Actions läuft dieselbe Prüfung bei jeder Änderung
+(`.github/workflows/stein-und-stahl-layout.yml`) und legt die Fotos als
+Artefakt ab — die Entwicklungsumgebung des Agenten hat keinen Browser.
+
 ## Zeichenleistung
 
 Der Renderer zeichnet nichts doppelt, was sich nicht ändert:
