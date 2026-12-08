@@ -219,8 +219,14 @@ function screenToTile(px, py) {
 }
 
 /** Umschließendes Rechteck des sichtbaren Bereichs in Weltkoordinaten. */
-function viewBounds(w, h) {
-  const pts = [[0, 0], [w, 0], [0, h], [w, h]].map(([px, py]) => screenToWorld(px, py));
+function viewBounds(w, h, zoom = ui.camera.zoom) {
+  const { camera } = ui;
+  const z = zoom || camera.zoom;
+  const toWorld = (px, py) => {
+    const u = (px - w / 2) / z, v = (py - h / 2) / z;
+    return { x: u / (2 * ISO_HW) + v / (2 * ISO_HH) + camera.x, y: v / (2 * ISO_HH) - u / (2 * ISO_HW) + camera.y };
+  };
+  const pts = [[0, 0], [w, 0], [0, h], [w, h]].map(([px, py]) => toWorld(px, py));
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of pts) {
     if (p.x < x0) x0 = p.x;
@@ -231,22 +237,63 @@ function viewBounds(w, h) {
   return { x0, y0, x1, y1 };
 }
 
+/**
+ * Kamera-Grenzen als echte Raute.
+ *
+ * Vorher wurden beide Achsen unabhängig geklemmt: die sichtbaren Weltkoordinaten
+ * decken in der 2:1-Ansicht ein Rechteck ab, dessen Ecken weit über die Karte
+ * hinausragen. Dadurch ließ sich die Kamera in die leeren Ecken neben dem Feld
+ * schieben (schwarze Flächen) — das war der „schiefe" Eindruck beim Ziehen.
+ *
+ * Jetzt wird der Kartenmittelpunkt um den halben sichtbaren Bereich geschrumpft
+ * und die Kamera darauf begrenzt: die Karte bleibt zu jeder Zeit unter dem
+ * größten Teil des Bildes, die Kamera kann höchstens um VIEW_SLACK über den Rand.
+ */
+function cameraLimits(zoom = ui.camera.zoom) {
+  const g = ui.game;
+  if (!g) return { x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity };
+  // Sichtbarer Bereich in Kacheln bei dieser Zoomstufe.
+  const b = viewBounds(screenW(), screenH(), zoom);
+  const halfX = (b.x1 - b.x0) / 2, halfY = (b.y1 - b.y0) / 2;
+  const mid = g.size / 2;
+  const slack = VIEW_SLACK;
+  // Der Bereich, den die Kamera-Mitte abdecken darf. Wird er negativ (Karte
+  // kleiner als der Bildschirm), bleibt die Karte in der Mitte stehen.
+  const spanX = mid - halfX;
+  const spanY = mid - halfY;
+  return {
+    x0: Math.min(mid, -spanX + slack), x1: Math.max(mid, spanX - slack),
+    y0: Math.min(mid, -spanY + slack), y1: Math.max(mid, spanY - slack),
+  };
+}
+
 function clampCamera() {
   const g = ui.game;
   if (!g) return;
   const { camera } = ui;
-  // In der Raute deckt der Bildschirm in Weltkoordinaten ein Rechteck ab, das
-  // breiter ist als hoch. Beide Achsen werden einzeln geklemmt — sonst rutscht
-  // man in die leere Ecke neben der Karte.
-  const b = viewBounds(screenW(), screenH());
-  const halfX = (b.x1 - b.x0) / 2, halfY = (b.y1 - b.y0) / 2;
-  const mid = g.size / 2;
-  // Etwas Luft über die Kartenkante: sonst klemmt die Kamera am Rand und das
-  // eigene Dorf sitzt direkt an der Bildkante, weil es nahe der Ecke liegt.
-  // Der Rand wird als dunkler Waldsaum gezeichnet, das fällt nicht auf.
-  const slack = VIEW_SLACK;
-  camera.x = halfX >= g.size / 2 + slack ? mid : Math.max(halfX - slack, Math.min(g.size - halfX + slack, camera.x));
-  camera.y = halfY >= g.size / 2 + slack ? mid : Math.max(halfY - slack, Math.min(g.size - halfY + slack, camera.y));
+  const lim = cameraLimits();
+  camera.x = Math.max(lim.x0, Math.min(lim.x1, camera.x));
+  camera.y = Math.max(lim.y0, Math.min(lim.y1, camera.y));
+  // Harte Sicherung: die Kartenmitte muss im Bild bleiben, egal was rechnet.
+  camera.x = Math.max(-VIEW_SLACK, Math.min(g.size + VIEW_SLACK, camera.x));
+  camera.y = Math.max(-VIEW_SLACK, Math.min(g.size + VIEW_SLACK, camera.y));
+}
+
+/**
+ * Karte mit einem Zeiger greifen. Weltkoordinaten direkt aus der Projektion:
+ * dx = (u/ISO_HW + v/ISO_HH) / 2, dy = (v/ISO_HH − u/ISO_HW) / 2. Genau die
+ * Umkehrung von worldToScreen, ohne Zwischenschritt über die Kachel.
+ */
+function panBy(dxScreen, dyScreen, zoom = ui.camera.zoom) {
+  const u = dxScreen / zoom, v = dyScreen / zoom;
+  const wantX = ui.camera.x - (u / ISO_HW + v / ISO_HH) / 2;
+  const wantY = ui.camera.y - (v / ISO_HH - u / ISO_HW) / 2;
+  ui.camera.x = wantX;
+  ui.camera.y = wantY;
+  clampCamera();
+  // Wurde die Bewegung geklemmt? Dann muss der Griff nachrutschen, sonst
+  // klebt die Karte am Rand, bis man die Maus weit zurückzieht.
+  return Math.abs(ui.camera.x - wantX) > 0.001 || Math.abs(ui.camera.y - wantY) > 0.001;
 }
 
 function centerOn(x, y, instant = false) {
@@ -1181,19 +1228,31 @@ function render(now) {
     ctx.restore();
   }
 
-  // Auswahl-Rahmen
+  // Auswahl-Rahmen: ein Rechteck auf dem Bildschirm, genau wie gezogen.
   if (ui.dragRect) {
     const r = ui.dragRect;
-    const c0 = worldToScreen(r.x0, r.y0), c1 = worldToScreen(r.x1, r.y0);
-    const c2 = worldToScreen(r.x1, r.y1), c3 = worldToScreen(r.x0, r.y1);
-    ctx.strokeStyle = 'rgba(180,235,150,.9)';
-    ctx.fillStyle = 'rgba(180,235,150,.12)';
+    const x = Math.min(r.x0, r.x1), y = Math.min(r.y0, r.y1);
+    const w = Math.abs(r.x1 - r.x0), h = Math.abs(r.y1 - r.y0);
+    ctx.save();
+    ctx.fillStyle = 'rgba(190, 240, 160, .14)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(196, 245, 168, .92)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+    ctx.setLineDash([]);
+    // Ecken betonen
+    ctx.strokeStyle = 'rgba(232, 255, 210, .95)';
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(c0.x, c0.y); ctx.lineTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y); ctx.lineTo(c3.x, c3.y);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    const k = Math.min(14, w * 0.3, h * 0.3);
+    for (const [cx, cy, sx, sy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * k, cy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy + sy * k);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // Sammelpunkt-Fahne
@@ -2402,11 +2461,26 @@ function selectAt(wx, wy, additive = false) {
   return false;
 }
 
-function selectInRect(x0, y0, x1, y1, additive) {
+/**
+ * Rahmenauswahl. Der Rahmen ist ein Rechteck in Bildschirmkoordinaten (so, wie
+ * man ihn aufzieht). Getroffen wird, was auf dem Bildschirm darin liegt — die
+ * frühere Fassung verglich Weltkoordinaten und zog dadurch ein schiefes,
+ * gedrehtes Feld auf, das nicht dem gezogenen Rechteck entsprach.
+ */
+function selectInRect(rect, additive) {
   const g = ui.game;
-  const minX = Math.min(x0, x1), maxX = Math.max(x0, x1);
-  const minY = Math.min(y0, y1), maxY = Math.max(y0, y1);
-  const found = g.units.filter(u => u.player === 0 && u.x >= minX && u.x <= maxX && u.y >= minY && u.y <= maxY);
+  if (!g || !rect) return;
+  const x0 = Math.min(rect.x0, rect.x1), x1 = Math.max(rect.x0, rect.x1);
+  const y0 = Math.min(rect.y0, rect.y1), y1 = Math.max(rect.y0, rect.y1);
+  const z = ui.camera.zoom;
+  const footY = 0.5;   // Fußpunkt der Figur in Kacheln über dem Kachelmittelpunkt
+  const found = g.units.filter((u) => {
+    if (u.player !== 0) return false;
+    const p = worldToScreen(u.x, u.y - footY * 0.5);
+    // Etwas Spielraum um die Figur, damit der Rand nicht „durchfällt".
+    const pad = 10 * z;
+    return p.x >= x0 - pad && p.x <= x1 + pad && p.y >= y0 - pad && p.y <= y1 + pad;
+  });
   const soldiers = found.filter(u => u.type !== 'villager');
   const picked = soldiers.length ? soldiers : found;
   if (picked.length) {
@@ -2414,6 +2488,7 @@ function selectInRect(x0, y0, x1, y1, additive) {
     ui.selectedBuilding = null;
     renderInfoPanel();
     updateBuildBar();
+    sfx.select?.();
   }
 }
 
@@ -2444,8 +2519,11 @@ let tapState = null;
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture?.(e.pointerId);
   if (e.pointerType === 'mouse' && e.button === 2) {
+    // Rechts: kurz klicken gibt den Befehl, ziehen schiebt die Karte. Das ist
+    // die gewohnte Steuerung aus Age of Empires.
     e.preventDefault();
-    handleRightClick(e.clientX, e.clientY);
+    panning = { x: e.clientX, y: e.clientY, camX: ui.camera.x, camY: ui.camera.y,
+      right: true, moved: false, startX: e.clientX, startY: e.clientY };
     return;
   }
   if (e.pointerType === 'mouse' && e.button === 1) {
@@ -2498,34 +2576,50 @@ canvas.addEventListener('pointerdown', e => {
   ui.dragStart = { x: e.clientX, y: e.clientY };
 });
 
+/**
+ * Klemme zieht den Anker mit: stößt die Kamera an den Kartenrand, wird der
+ * Startpunkt der Bewegung nachgezogen. Sonst müsste man erst „zurücklaufen",
+ * bevor sich die Karte wieder bewegt — das fühlte sich zäh an.
+ */
+function reanchorPan() {
+  if (!panning) return;
+  panning.x += panning.lastDX || 0;
+  panning.y += panning.lastDY || 0;
+  panning.lastDX = 0;
+  panning.lastDY = 0;
+  panning.camX = ui.camera.x;
+  panning.camY = ui.camera.y;
+}
+
 canvas.addEventListener('pointermove', e => {
   pointer.x = e.clientX; pointer.y = e.clientY;
   const t = screenToTile(e.clientX, e.clientY);
   ui.hoverTile = t;
   if (panning) {
     const sens = panning.touch ? (settings.panSensitivity || 1) : 1;
-    // Bildschirmbewegung zurück in Weltkoordinaten: in der Raute ändert eine
-    // Bewegung nach rechts beide Achsen, eine nach unten ebenfalls.
-    const sxm = (e.clientX - panning.x) * sens;
-    const sym = (e.clientY - panning.y) * sens;
-    const wx = (sxm / (ISO_HW * ui.camera.zoom) + sym / (ISO_HH * ui.camera.zoom)) / 2;
-    const wy = (sym / (ISO_HH * ui.camera.zoom) - sxm / (ISO_HW * ui.camera.zoom)) / 2;
-    ui.camera.x = panning.camX - wx;
-    ui.camera.y = panning.camY - wy;
-    if (panning.touch && Math.hypot(e.clientX - panning.startX, e.clientY - panning.startY) > 9) {
+    // Immer vom Startpunkt aus rechnen: so kann sich kein Fehler aufsummieren
+    // und die Karte bleibt exakt unter dem Finger bzw. der Maus.
+    const dx = (e.clientX - panning.x) * sens;
+    const dy = (e.clientY - panning.y) * sens;
+    // Karte folgt dem Zeiger: Inhalt wandert mit, nicht dagegen.
+
+    ui.camera.x = panning.camX;
+    ui.camera.y = panning.camY;
+    const clamped = panBy(dx, dy);
+    panning.lastDX = dx;
+    panning.lastDY = dy;
+    if (clamped) reanchorPan();
+    if (Math.hypot(e.clientX - panning.startX, e.clientY - panning.startY) > 9) {
       panning.moved = true;
-      if (ui.longPressTimer) { clearTimeout(ui.longPressTimer); ui.longPressTimer = null; }
+      if (panning.touch && ui.longPressTimer) { clearTimeout(ui.longPressTimer); ui.longPressTimer = null; }
     }
-    clampCamera();
     return;
   }
   if (pointer.down && ui.dragStart && !ui.placing) {
     const dx = e.clientX - ui.dragStart.x;
     const dy = e.clientY - ui.dragStart.y;
-    if (Math.hypot(dx, dy) > 8) {
-      const a = screenToWorld(ui.dragStart.x, ui.dragStart.y);
-      const b = screenToWorld(e.clientX, e.clientY);
-      ui.dragRect = { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
+    if (Math.hypot(dx, dy) > 6) {
+      ui.dragRect = { x0: ui.dragStart.x, y0: ui.dragStart.y, x1: e.clientX, y1: e.clientY };
     }
   }
 });
@@ -2535,6 +2629,12 @@ canvas.addEventListener('pointerup', e => {
   if (panning) {
     const wasPan = panning;
     panning = null;
+    if (wasPan.right) {
+      const dragged = wasPan.moved
+        || Math.hypot(e.clientX - wasPan.startX, e.clientY - wasPan.startY) > 8;
+      if (!dragged) handleRightClick(e.clientX, e.clientY);
+      return;
+    }
     if (wasPan.touch && !wasPan.moved) {
       handleTapSelect(e.clientX, e.clientY, wasPan.double);
     }
@@ -2550,7 +2650,7 @@ canvas.addEventListener('pointerup', e => {
     const additive = e.shiftKey || e.ctrlKey || e.metaKey;
     if (!selectAt(world.x, world.y, additive) && !additive) clearSelection();
   } else if (moved) {
-    selectInRect(moved.x0, moved.y0, moved.x1, moved.y1, e.shiftKey);
+    selectInRect(moved, e.shiftKey);
   }
   ui.dragStart = null;
   ui.touchFrame = false;
@@ -2563,9 +2663,12 @@ canvas.addEventListener('pointercancel', () => {
 
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
+  // Um den Mauszeiger zoomen: der Punkt unter dem Zeiger bleibt stehen.
   const before = screenToWorld(e.clientX, e.clientY);
   const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-  ui.camera.zoom = Math.max(0.45, Math.min(1.9, ui.camera.zoom * factor));
+  const z = Math.max(0.45, Math.min(1.9, ui.camera.zoom * factor));
+  if (Math.abs(z - ui.camera.zoom) < 1e-4) return;
+  ui.camera.zoom = z;
   const after = screenToWorld(e.clientX, e.clientY);
   ui.camera.x += before.x - after.x;
   ui.camera.y += before.y - after.y;
@@ -2602,6 +2705,8 @@ canvas.addEventListener('touchmove', e => {
     const v = (cy - screenH() / 2) / (ISO_HH * zoom);
     ui.camera.x = pinch.anchor.x - (u + v) / 2;
     ui.camera.y = pinch.anchor.y - (v - u) / 2;
+    // Erst rechnen, dann begrenzen: der Anker unter den Fingern bleibt so
+    // stehen, solange die Karte nicht am Rand anschlägt.
     clampCamera();
     e.preventDefault();
   }
@@ -3399,12 +3504,21 @@ function frame(now) {
   const g = ui.game;
   if (!g) return;
 
-  // Kamera per Tastatur/Touch
-  const panSpeed = 14 / ui.camera.zoom;
-  if (keys.has('arrowleft') || keys.has('a')) ui.camera.x -= panSpeed * dt;
-  if (keys.has('arrowright') || keys.has('d')) ui.camera.x += panSpeed * dt;
-  if (keys.has('arrowup') || keys.has('w')) ui.camera.y -= panSpeed * dt;
-  if (keys.has('arrowdown') || keys.has('s')) ui.camera.y += panSpeed * dt;
+  // Kamera per Tastatur: die Pfeile laufen in Bildschirmrichtung. In der
+  // Schrägansicht heißt „nach rechts" eine Bewegung, bei der sich beide
+  // Weltachsen ändern — vorher lief „rechts" schräg über den Bildschirm.
+  let kx = 0, ky = 0;
+  if (keys.has('arrowleft') || keys.has('a')) kx -= 1;
+  if (keys.has('arrowright') || keys.has('d')) kx += 1;
+  if (keys.has('arrowup') || keys.has('w')) ky -= 1;
+  if (keys.has('arrowdown') || keys.has('s')) ky += 1;
+  if (kx || ky) {
+    const len = Math.hypot(kx, ky) || 1;
+    const speed = 700 * dt;           // Bildpunkte je Bild, in Bildschirmrichtung
+    // Pfeil nach rechts soll die Sicht nach rechts schieben (Inhalt läuft
+    // links heraus) — deshalb umgekehrt zum Ziehen der Karte.
+    panBy((-kx / len) * speed, (-ky / len) * speed);
+  }
 
   // Kameraflug zum Partiebeginn (Einstellung „Kamera fliegt zum Dorf“).
   if (ui.flyTo) {
