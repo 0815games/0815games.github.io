@@ -6,8 +6,8 @@ const KEY_LOG = 'stein-stahl.log.v1';
 const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 
-export const APP_VERSION = '1.4.0';
-export const APP_VERSION_NAME = 'Schmiede & Siegel';
+export const APP_VERSION = '1.5.0';
+export const APP_VERSION_NAME = 'Blick ins Tal';
 
 // ---------------------------------------------------------------- Chronik
 
@@ -38,6 +38,22 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.5.0',
+    name: 'Blick ins Tal',
+    date: '2026-12-07',
+    entries: [
+      ['neu', 'Tastenhilfe auf F1 oder ?: alle Kürzel auf einen Blick, Esc schließt sie wieder.'],
+      ['neu', 'Taste Tab blendet alle Bedienelemente aus — nur die Karte, für ruhige Bilder.'],
+      ['neu', 'Dorfbewohner tragen sichtbar, was sie gerade sammeln: Holzbündel, Korb, Goldklumpen oder Steine auf dem Rücken.'],
+      ['neu', 'Unter dem Zeiger zeigt ein kleines Schild, wie viel in einem angeknabberten Baum, Busch oder Steinbruch noch steckt.'],
+      ['neu', 'Jeder Befehl bestätigt sich mit einem Ring am Boden — rechtsklicken fühlt sich jetzt unmittelbar an.'],
+      ['neu', 'Minimap unterscheidet Dorfbewohner (Punkt) und Kämpfer (Spitze); feindliche Truppen pulsieren.'],
+      ['besser', 'Gelände wird in voller Kachelauflösung gebacken: die Karte ist scharf statt leicht weichgezeichnet.'],
+      ['besser', 'Beim Partiebeginn ist die ganze sichtbare Karte sofort da — kein leerer Streifen am unteren Rand mehr.'],
+      ['besser', 'Der Geländeausschnitt wird exakt übertragen; vorher saß die Textur 1,33× zu klein und leicht versetzt.'],
+    ],
+  },
   {
     version: '1.4.0',
     name: 'Schmiede & Siegel',

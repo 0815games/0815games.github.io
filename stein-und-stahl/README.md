@@ -5,7 +5,7 @@ Spiel im 0815-Games-Atlas, gebaut mit Canvas 2D und ohne Bibliotheken.
 
 ![Schlüsselbild](assets/key-art.jpg)
 
-![Vorschau 1.4: Logo, Clip-Zeitachse, App-Symbol, Vorspann-Bilder, Spielwelt](assets/preview-1.4.png)
+![Vorschau 1.5: Tragegut, Vorkommen, Minimap, Karte mit Tastenhilfe](assets/preview-1.5.png)
 
 ## Was drin ist
 
@@ -41,6 +41,10 @@ Spiel im 0815-Games-Atlas, gebaut mit Canvas 2D und ohne Bibliotheken.
   und im Browser gespeichert; ein Knopf setzt alles zurück.
 - **Musik:** ruhiger, synthetischer Klangteppich (WebAudio) mit Tonleitern für Morgen,
   Mittag, Abend und Nacht — er wechselt mit der Tageszeit. Keine Audiodateien.
+- **Lesbarkeit auf der Karte:** Dorfbewohner tragen sichtbar Holz, Beeren, Gold oder Steine;
+  unter dem Zeiger steht die Restmenge eines Vorkommens; jeder Befehl bestätigt sich mit
+  einem Ring am Boden. **F1/?** öffnet die Tastenhilfe, **Tab** blendet alles außer der
+  Karte aus.
 - **Oberfläche:** Rohstoffleiste, Bevölkerungslimit, Zeitalter, Uhr, Auswahl per Klick oder
   Rahmen, Befehle per Rechtsklick, Baumenü mit Hotkey, Gebäudefenster (Ausbildung, Forschung,
   Zeitalter, Sammelpunkt), Minimap mit Sichtfenster, Tastaturkürzel, Touch-Steuerung,
@@ -228,6 +232,8 @@ Die Tests laufen ohne DOM und prüfen unter anderem:
 - Vorspann: vier Bilder, überspringbar, „nicht mehr zeigen“ wird gespeichert, keine Bilddateien
 - Logo: Buchstaben aus Flächen statt Schriftart, Siegel mit Amboss und Hammer, Zeitachse
 - Oberflächen-Politur: Rohstoff-Zuwachs, Idle-Zähler, Rütteln und Vignette
+- Karte: Tragegut, Vorkommens-Restmenge, Befehlsringe, Tastenhilfe, Fokus-Modus
+- Gelände: Texturausschnitt exakt übertragen, volle Kachelauflösung
 - Icon: gemaltes SVG mit Amboss, Hammer und Glutschein, keine externen Bilder
 - Musik: Tonleitern für alle Tageszeiten, Lautstärke getrennt, keine Audiodateien
 - Startbildschirm: Artwork, Fassungsnummer, Ladeleiste und alle Wege ins Spiel
@@ -242,13 +248,17 @@ Bausteine gegliedert, die auch einzeln nützlich sind:
 | `createGroundTiles`, `createMacroCanvas` | nahtlose Wiesentextur plus großflächige Farbvariation |
 | `drawDirtTile`, `drawWaterTile`, `drawRockTile` | Erd-, Wasser- und Felsflächen |
 | `drawResource`, `drawScenery` | Bäume, Beeren, Gold, Stein sowie Gras, Blumen, Büsche, Kiesel, Baumstämme |
+| `drawCarried` (in `main.js`) | Tragegut auf dem Rücken: Holzbündel, Korb, Goldklumpen, Steine |
+| `nearestNode`, `drawNodeBadge` | Restmenge eines Vorkommens unter dem Zeiger |
 | `drawUnit` | Dorfbewohner, Speer, Bogen, Reiter, Rammbock mit Animationen |
 | `drawBuilding` | 11 Gebäude mit Sockel, Dach, Fenstern, Rauch und Fahne |
 | `drawBlueprint` | Bauvorschau mit laufendem Markierungsrahmen |
 
-Das Gelände wird **einmal** als durchgehende Karte in `ui.terrain` gebacken (72 × 48 px
-je Kachel, in Zeilen über mehrere Frames verteilt) und danach nur noch als Ausschnitt
-skaliert – dadurch gibt es keine Kachelnähte und der Start bleibt schnell.
+Das Gelände wird **einmal** als durchgehende Karte in `ui.terrain` gebacken (volle
+Kachelauflösung, auf schmalen Bildschirmen 40 px je Kachel, in Zeilen über mehrere Frames
+verteilt) und danach 1:1 als Ausschnitt übertragen – dadurch gibt es keine Kachelnähte,
+nichts wird weichgezeichnet und der Start bleibt schnell. Beim Partiebeginn wird das
+sichtbare Feld in einem Rutsch gebacken, damit unten kein leerer Streifen steht.
 
 ## Bekannte Grenzen
 

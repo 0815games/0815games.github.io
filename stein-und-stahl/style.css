@@ -224,6 +224,68 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .toast.out { opacity: 0; transition: opacity .5s; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
 
+/* --------------------------------------------------- Tastenhilfe */
+.keys-sheet {
+  position: absolute;
+  z-index: 24;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: min(340px, calc(100vw - 24px));
+  padding: 12px 14px 10px;
+  border: 1px solid #d6c48c4d;
+  border-radius: 13px;
+  background: rgba(16, 20, 14, .95);
+  box-shadow: 0 18px 44px #000a;
+  animation: keysIn .2s ease-out;
+}
+.keys-sheet[hidden] { display: none; }
+@keyframes keysIn { from { opacity: 0; transform: translateY(8px); } }
+.keys-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: var(--gold);
+  font-size: 10px;
+  letter-spacing: .26em;
+  text-transform: uppercase;
+}
+.keys-close {
+  width: 26px;
+  height: 26px;
+  border: 1px solid #ffffff26;
+  border-radius: 7px;
+  background: transparent;
+  color: #d9d2bd;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.keys-close:hover { border-color: var(--gold); color: #fff3d4; }
+.keys-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 12px;
+}
+.keys-grid dt {
+  color: #f2e6c6;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.keys-grid dt::after { content: ''; }
+.keys-grid dd { margin: 0; color: #a9a48f; }
+.keys-foot { margin: 9px 0 0; color: #7f8a76; font-size: 11px; line-height: 1.5; }
+
+/* Fokus: nur die Karte */
+body.focus-mode .topbar,
+body.focus-mode .build-bar,
+body.focus-mode .info-panel,
+body.focus-mode .minimap-wrap,
+body.focus-mode .alerts,
+body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+
 /* --------------------------------------------------- Panels */
 .panel {
   position: absolute;

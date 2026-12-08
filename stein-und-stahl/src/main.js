@@ -66,6 +66,7 @@ const els = {
     stone: document.getElementById('d-stone'),
   },
   idleCount: document.getElementById('idle-count'),
+  keysSheet: document.getElementById('keys-sheet'),
 };
 
 const ui = {
@@ -237,7 +238,10 @@ const SCATTER = {
 // = 3456 px Kantenlänge). Dadurch gibt es keine Kachelnähte, kein Raster und
 // keine abgeschnittenen Wasserflecken. Der Aufbau läuft in Scheiben über
 // mehrere Frames, damit der erste Frame nicht hängt.
-const CHUNK_TS = 48;
+// Auflösung der Geländetextur je Kachel. Volle Kachelgröße heißt: die Textur
+// wird 1:1 übertragen und bleibt scharf. Auf kleinen Bildschirmen reicht die
+// halbe Auflösung, dort spart es Speicher und Backzeit.
+const CHUNK_TS = (typeof window !== 'undefined' && window.innerWidth && window.innerWidth < 820) ? 40 : 64;
 const TERRAIN_ROWS_PER_FRAME = 6;
 
 function buildTerrainCache() {
@@ -476,6 +480,118 @@ function rockEdges(c, g, x, y, ts, rnd) {
   }
 }
 
+
+/**
+ * Nächstes Rohstoffvorkommen unter dem Zeiger. Der Radius ist großzügig,
+ * weil Bäume und Steine über ihre Kachel hinausragen.
+ */
+function nearestNode(g, tx, ty) {
+  if (!g || !g.map || !g.map.resources) return null;
+  let best = null, bestD = 1.5 * 1.5;
+  for (const r of g.map.resources) {
+    if (r.amount <= 0 || r.amount >= r.max) continue;      // nur angeknabberte zeigen
+    const dx = r.x - tx, dy = r.y - ty;
+    const d = dx * dx + dy * dy;
+    if (d < bestD) { bestD = d; best = r; }
+  }
+  return best;
+}
+
+/** Kleine Anzeige am Vorkommen: Restmenge als Balken mit Zahl. */
+function drawNodeBadge(node, ts, now) {
+  const def = NODE_TYPES[node.kind];
+  const ratio = Math.max(0, Math.min(1, node.amount / node.max));
+  const k = Math.max(0.7, Math.min(1.5, ui.camera.zoom));
+  const x = node.x * ts;
+  // Bäume ragen weit über ihre Kachel hinaus: die Anzeige sitzt über der Krone.
+  const lift = node.kind === 'tree' ? 1.14 : node.kind === 'berry' ? 0.74 : 0.66;
+  const top = (node.y - 0.3) * ts - ts * lift;
+  const w = 46 * k, h = 5.5 * k;
+  const label = `${Math.ceil(node.amount)}`;
+  ctx.save();
+  ctx.globalAlpha = 0.92;
+  // Schattenplatte
+  ctx.fillStyle = 'rgba(10, 14, 9, .62)';
+  roundRectPx(ctx, x - w / 2 - 2 * k, top - 2 * k, w + 4 * k, h + 4 * k, 3 * k);
+  ctx.fill();
+  // Restbalken
+  const col = def.resource === 'wood' ? '#8fc46a' : def.resource === 'food' ? '#e0838f'
+    : def.resource === 'gold' ? '#f0c14a' : '#c8ccd2';
+  ctx.fillStyle = col;
+  roundRectPx(ctx, x - w / 2, top, Math.max(1.5 * k, w * ratio), h, 2.5 * k);
+  ctx.fill();
+  // Zahl darunter
+  ctx.font = `${Math.round(9.5 * k)}px ui-sans-serif, system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(244, 238, 220, .92)';
+  ctx.fillText(label, x, top + h + 11 * k);
+  ctx.restore();
+}
+
+/** Was ein Dorfbewohner trägt: kleines Bündel am Rücken, farbig nach Rohstoff. */
+function drawCarried(u, k) {
+  const kind = u.carryType;
+  if (!kind) return;
+  const scale = Math.min(1, 0.35 + u.carrying / 12);
+  const s = 6.4 * k * scale;
+  const palette = {
+    wood: ['#a97c46', '#7d5730'],
+    food: ['#c4566a', '#8e3846'],
+    gold: ['#f0c14a', '#b4871f'],
+    stone: ['#b9bcc0', '#7f8489'],
+  }[kind] || ['#b9a07a', '#8a7452'];
+  ctx.save();
+  // über der Schulter, entgegen der Blickrichtung
+  const flip = (u.facing === -1) ? -1 : 1;
+  ctx.translate(-11 * flip * k, -26 * k);
+  ctx.rotate(-0.14 * flip);
+  const g = ctx.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2);
+  g.addColorStop(0, palette[0]);
+  g.addColorStop(1, palette[1]);
+  ctx.fillStyle = g;
+  ctx.strokeStyle = 'rgba(18, 14, 8, .55)';
+  ctx.lineWidth = 1.2 * k;
+  if (kind === 'wood') {
+    // Holzbündel: zwei Stämme
+    for (const dy of [-1.6 * k, 1.6 * k]) {
+      roundRectPx(ctx, -s * 0.55, -s * 0.22 + dy, s * 1.1, s * 0.34, s * 0.16);
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (kind === 'stone') {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, s * 0.5, s * 0.42, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (kind === 'gold') {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, s * 0.46, s * 0.38, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 250, 220, .55)';
+    ctx.beginPath();
+    ctx.ellipse(-s * 0.12, -s * 0.14, s * 0.16, s * 0.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Korb mit Beeren
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.46, -s * 0.1);
+    ctx.lineTo(s * 0.46, -s * 0.1);
+    ctx.lineTo(s * 0.32, s * 0.4);
+    ctx.lineTo(-s * 0.32, s * 0.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = palette[1];
+    for (const dx of [-0.2, 0.05, 0.25]) {
+      ctx.beginPath();
+      ctx.arc(dx * s, -s * 0.16, s * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function seeded(seed) {
   let a = seed >>> 0;
   return () => {
@@ -516,16 +632,34 @@ function render(now) {
   const viewY1 = camera.y + h / (2 * TILE * z) + 2;
 
 
+  // Außerhalb der Karte liegt kein Land: dort steht ein dunkler Waldsaum,
+  // damit der Rand nicht als schwarzes Loch wirkt, wenn man ans Ende scrollt.
+  const mapPx = g.size * TILE;
+  const pad = TILE * 12;
+  if (viewX0 * TILE < 0 || viewY0 * TILE < 0 || viewX1 * TILE > mapPx || viewY1 * TILE > mapPx) {
+    ctx.fillStyle = '#1b2417';
+    ctx.fillRect(viewX0 * TILE - pad, viewY0 * TILE - pad, (viewX1 - viewX0) * TILE + pad * 2, (viewY1 - viewY0) * TILE + pad * 2);
+  }
+
   // Gelände: eine zusammenhängende, vorgerenderte Karte. Fehlende Zeilen
   // werden budgetiert nachgebacken.
   if (ui.terrain) {
+    // Nur so viel nachbacken, wie in diesem Bild zu sehen ist — aber sofort
+    // bis zum unteren Rand, damit beim Start keine leere Fläche aufblitzt.
     if (ui.terrain.nextRow < g.size) {
-      const done = bakeTerrainChunks(g);
+      const need = Math.min(g.size, Math.ceil(viewY1) + 2);
+      // Erst das Sichtfeld in einem Rutsch füllen, danach den Rest in
+      // Häppchen — so bleibt der Start schnell und trotzdem lückenlos.
+      const gap = need - ui.terrain.nextRow;
+      const budget = gap > 0 ? Math.min(gap, 96) : TERRAIN_ROWS_PER_FRAME;
+      const done = bakeTerrainChunks(g, Math.max(1, budget));
       if (done) applyTerrainMacro();
     }
     // Nur den sichtbaren Ausschnitt übertragen: das ist um ein Vielfaches
     // schneller, als die komplette 3456-px-Textur jeden Frame zu skalieren.
-    const k = TILE / CHUNK_TS;
+    // Die Textur hat CHUNK_TS Pixel je Kachel, die Welt TILE — also wird der
+    // Ausschnitt in Texturkoordinaten umgerechnet (nicht umgekehrt).
+    const tex = CHUNK_TS / TILE;
     const sx = Math.max(0, Math.floor(viewX0 * TILE));
     const sy = Math.max(0, Math.floor(viewY0 * TILE));
     const sw = Math.min(g.size * TILE - sx, Math.ceil((viewX1 - viewX0) * TILE) + 4);
@@ -534,15 +668,19 @@ function render(now) {
       // Beim Verkleinern mit glätten (weich), beim Vergrößern leicht schärfen,
       // damit das Gelände nicht matschig wirkt.
       ctx.imageSmoothingEnabled = true;
-      if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = k > 1 ? 'high' : 'medium';
-      ctx.drawImage(ui.terrain.canvas, sx * k, sy * k, sw * k, sh * k, sx, sy, sw, sh);
+      if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = TILE * z > CHUNK_TS ? 'medium' : 'high';
+      ctx.drawImage(ui.terrain.canvas, sx * tex, sy * tex, sw * tex, sh * tex, sx, sy, sw, sh);
     }
     if (ui.terrain.nextRow < g.size) {
-      // Noch nicht gebackene Fläche mit Grundfarbe füllen, damit nichts
-      // schwarz aufblitzt.
-      const h = ui.terrain.nextRow * TILE;
-      ctx.fillStyle = '#5f7d3c';
-      ctx.fillRect(0, h, g.size * TILE, (g.size - ui.terrain.nextRow) * TILE);
+      // Noch nicht gebackene Fläche mit Wiesengrün füllen, damit nichts
+      // schwarz aufblitzt. Nur der sichtbare Teil, damit die Füllung nicht
+      // über die Übertragung hinauswächst.
+      const bakedTo = ui.terrain.nextRow * TILE;   // eine Texturzeile = eine Kachel
+      const startY = Math.max(sy, bakedTo);
+      if (startY < sy + sh) {
+        ctx.fillStyle = '#6b8a45';
+        ctx.fillRect(0, startY, g.size * TILE, (sy + sh) - startY);
+      }
     }
   }
 
@@ -567,6 +705,14 @@ function render(now) {
     ctx.translate(-half, -half);
     drawResourceNode(ctx, node, ts);
     ctx.restore();
+  }
+
+  // Vorkommen-Anzeige: unter dem Zeiger steht klein, wie viel in einem
+  // angeknabberten Baum, Busch oder Steinbruch noch steckt — über dem Motiv,
+  // damit die Grafik nichts verdeckt.
+  if (ui.hoverTile && !ui.placing) {
+    const near = nearestNode(g, ui.hoverTile.x, ui.hoverTile.y);
+    if (near) drawNodeBadge(near, ts, now);
   }
 
   // Bauplätze / Gebäude / Einheiten einsammeln und nach y sortieren
@@ -650,6 +796,14 @@ function render(now) {
       ctx.globalAlpha = 1 - t;
       ctx.fillStyle = '#9ee37a';
       ellipse(ctx, 0, -8 - t * 10, 4, 4);
+    } else if (e.type === 'order') {
+      // Befehl bestätigt: ein flacher Ring, der nach außen läuft.
+      ctx.globalAlpha = (1 - t) * 0.85;
+      ctx.strokeStyle = e.color || '#c8ff9e';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 6 + t * 22, (6 + t * 22) * 0.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -1052,6 +1206,10 @@ function drawUnitIcon(u, depth) {
   ctx.translate(u.x * TILE, u.y * TILE);
   ctx.scale(scale, scale);
   const unitDef = { ...def, color: u.type === 'villager' ? '#8a6f4e' : color.main };
+  // Tragegut zuerst: der Körper deckt die Innenseite ab, so liegt das Bündel
+  // sichtbar auf dem Rücken statt vor dem Gesicht.
+  const carried = u.carrying > 0.05;
+  if (carried) drawCarried(u, 1);
   drawUnit(ctx, u, unitDef, time);
   ctx.restore();
   const bobBase = (u.type === 'ram' ? 40 : u.type === 'horseman' ? 58 : 44) * k;
@@ -1695,10 +1853,32 @@ function drawMinimap() {
     mctx.lineWidth = 1;
     mctx.strokeRect(bd.tx * cell, bd.ty * cell, bd.w * cell, bd.h * cell);
   }
-  // Einheiten
+  // Einheiten: Dorfbewohner als Punkt, Kämpfer als kleine Spitze, damit man
+  // auf einen Blick sieht, wo die Armee steht.
   for (const u of g.units) {
-    mctx.fillStyle = u.player === 0 ? '#dff6ff' : '#ffd0c8';
-    mctx.fillRect(u.x * cell - 1.1, u.y * cell - 1.1, 2.4, 2.4);
+    const px = u.x * cell, py = u.y * cell;
+    if (u.type === 'villager') {
+      mctx.fillStyle = u.player === 0 ? 'rgba(223, 246, 255, .9)' : 'rgba(255, 208, 200, .9)';
+      mctx.fillRect(px - 1, py - 1, 2.2, 2.2);
+    } else {
+      mctx.fillStyle = u.player === 0 ? '#9fe3ff' : '#ff9c8c';
+      mctx.beginPath();
+      mctx.moveTo(px, py - 2.6);
+      mctx.lineTo(px + 2.1, py + 1.8);
+      mctx.lineTo(px - 2.1, py + 1.8);
+      mctx.closePath();
+      mctx.fill();
+    }
+  }
+  // Feindberührung: pulsierender Ring um feindliche Truppen in eigener Nähe.
+  const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 320);
+  for (const u of g.units) {
+    if (u.player === 0) continue;
+    mctx.strokeStyle = `rgba(255, 120, 100, ${0.25 + pulse * 0.4})`;
+    mctx.lineWidth = 1;
+    mctx.beginPath();
+    mctx.arc(u.x * cell, u.y * cell, 4 + pulse * 2, 0, Math.PI * 2);
+    mctx.stroke();
   }
   // Sichtfenster
   const { camera } = ui;
@@ -2052,6 +2232,11 @@ function handleRightClick(px, py) {
 const pings = [];
 function ping(x, y, color) {
   pings.push({ x, y, color, t: 0.6, life: 0.6 });
+  // Dazu ein kleiner Ring am Boden, damit der Befehl auch bei voller Karte
+  // sofort sichtbar wird.
+  if (settings.effects !== 'minimal') {
+    ui.game?.effects.push({ type: 'order', x, y, t: 0.5, life: 0.5, color });
+  }
 }
 
 // Tastatur
@@ -2082,6 +2267,7 @@ window.addEventListener('keydown', e => {
   const g = ui.game;
   if (!g) return;
   if (e.key === 'Escape') {
+    if (els.keysSheet && !els.keysSheet.hidden) { toggleKeysSheet(false); e.preventDefault(); return; }
     if (!els.journal.hidden) { closeJournal(); e.preventDefault(); return; }
     if (!els.overlay.hidden) { els.overlay.hidden = true; ui.paused = false; e.preventDefault(); return; }
     if (ui.placing) { ui.placing = null; els.hint.hidden = true; updateBuildBar(); }
@@ -2098,6 +2284,17 @@ window.addEventListener('keydown', e => {
   if (e.key === '+' || e.key === ']') { ui.speed = Math.min(3, ui.speed + 0.5); toast(`Tempo ${ui.speed}×`); }
   if (e.key === '-' || e.key === '[') { ui.speed = Math.max(0.5, ui.speed - 0.5); toast(`Tempo ${ui.speed}×`); }
   if (e.key === '.') focusIdleVillager();
+  if (e.key === '?' || e.key === 'F1') {
+    e.preventDefault();
+    toggleKeysSheet();
+    return;
+  }
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    document.body.classList.toggle('focus-mode');
+    toast(document.body.classList.contains('focus-mode') ? 'Nur Karte — Tab zeigt wieder alles.' : 'Bedienelemente wieder sichtbar.');
+    return;
+  }
   if (e.key.toLowerCase() === 'j') { if (els.journal.hidden) openJournal(); else closeJournal(); }
   if (e.key === 'h') {
     const tc = g.townCenter(0) || g.buildings.find(b => b.player === 0);
@@ -2128,6 +2325,20 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 window.addEventListener('blur', () => keys.clear());
+
+/** Tastenhilfe ein- und ausblenden (F1 oder ?). */
+function toggleKeysSheet(force = null) {
+  if (!els.keysSheet) return;
+  const show = force === null ? els.keysSheet.hidden : force;
+  els.keysSheet.hidden = !show;
+  if (show) {
+    els.keysSheet.querySelector('.keys-grid')?.animate?.(
+      [{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 160, easing: 'ease-out' },
+    );
+  }
+}
+document.getElementById('keys-close')?.addEventListener('click', () => toggleKeysSheet(false));
 
 function focusIdleVillager() {
   const g = ui.game;
@@ -3468,5 +3679,5 @@ window.__steinUndStahl = {
   ui, startNewGame, beginNewGame, showMenu, selectAt, renderInfoPanel, updateBuildBar, toast, saveGame, loadSave,
   get settings() { return settings; }, applySetting, intro, music, paintMenuKeyArt, drawCritters, updateHud,
   hasSave, handleRightClick, placeFromGhost, render, resize,
-  openJournal, closeJournal, selectInRadius, updateSheetMetrics, ownsPoint,
+  openJournal, closeJournal, selectInRadius, updateSheetMetrics, ownsPoint, toggleKeysSheet,
 };
