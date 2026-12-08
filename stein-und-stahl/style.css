@@ -1668,11 +1668,12 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   padding-top: 4px;
 }
 .menu-emblem {
-  position: absolute;
-  top: 14px;
-  right: 16px;
-  width: clamp(52px, 6vw, 78px);
-  height: clamp(64px, 7.6vw, 98px);
+  /* Wappen über der Schwierigkeitstafel, nicht darübergelegt: vorher verdeckte
+     es die Überschrift „Schwierigkeit". */
+  justify-self: center;
+  width: clamp(52px, 6vw, 74px);
+  height: clamp(64px, 7.4vw, 92px);
+  margin: 0 auto -2px;
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .6));
   pointer-events: none;
 }
@@ -1739,7 +1740,7 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   .menu-hall .hall b { font-size: 13px; }
   .menu-hall .hall small { display: none; }
   .menu-hall .hall-ico { width: 26px; height: 26px; }
-  .menu-emblem { width: 44px; height: 54px; top: 10px; right: 10px; }
+  .menu-emblem { width: 46px; height: 56px; margin-bottom: -6px; }
   .menu-shield .diff-row { grid-template-columns: repeat(3, 1fr); }
   .menu-shield .diff-row button { text-align: center; }
   .menu-shield .diff-row small { display: none; }
