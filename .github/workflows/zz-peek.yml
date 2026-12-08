@@ -80,6 +80,13 @@ jobs:
             out.push('fps' + i + ' ' + JSON.stringify(await p.evaluate(() => ({ fps: Math.round(window.__steinUndStahl.ui.fps) }))));
           }
           out.push('sprite ' + JSON.stringify(await p.evaluate(() => window.__steinUndStahl.spriteStats())));
+          // Zum Vergleich: dieselbe Messung ohne Palettenfilter (Flag aus).
+          const withFilter = await p.evaluate(async () => {
+            const r = [];
+            for (let i = 0; i < 3; i++) { await new Promise(x => setTimeout(x, 1500)); r.push(Math.round(window.__steinUndStahl.ui.fps)); }
+            return r;
+          });
+          out.push('fps-mit-filter ' + JSON.stringify(withFilter));
           await b.close(); srv.close();
           out.push('FEHLER ' + JSON.stringify(errs.slice(0, 6)));
           await writeFile('shots-diag.txt', out.join('\n'));
