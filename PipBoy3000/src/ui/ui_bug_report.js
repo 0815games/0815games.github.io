@@ -522,9 +522,13 @@
 
             const crashOverlay = document.getElementById('crash-overlay');
             const crashVisible = Boolean(crashOverlay && crashOverlay.style.display === 'flex');
-            const mountTarget = crashVisible
-                ? (document.getElementById('pipboy-case') || document.body)
-                : this.spielFensterZiel();
+            const systemDialogs = [...document.querySelectorAll('.pip-system-dialog-layer')];
+            const systemDialogVisible = systemDialogs.length > 0;
+            const mountTarget = systemDialogVisible
+                ? document.body
+                : (crashVisible
+                    ? (document.getElementById('pipboy-case') || document.body)
+                    : this.spielFensterZiel());
 
             const diagnostics = this.collectBugDiagnostics(trigger, autoErrorMsg);
             const title = autoErrorMsg ? 'SYSTEMFEHLER ERKANNT' : 'QUICK BUG REPORT';
@@ -536,7 +540,23 @@
             const overlay = document.createElement('div');
             overlay.id = 'bug-report-overlay';
             overlay.className = 'unter-header-fenster';
-            if (crashVisible) overlay.style.zIndex = '10000';
+            if (systemDialogVisible) {
+                overlay.style.position = 'fixed';
+                overlay.style.inset = '0';
+                overlay.style.zIndex = '2147483645';
+                overlay._pausierteDialogLayer = systemDialogs.map(el => {
+                    const saved = {
+                        el,
+                        pointerEvents: el.style.pointerEvents || '',
+                        ariaHidden: el.getAttribute('aria-hidden')
+                    };
+                    el.style.pointerEvents = 'none';
+                    el.setAttribute('aria-hidden', 'true');
+                    return saved;
+                });
+            } else if (crashVisible) {
+                overlay.style.zIndex = '10000';
+            }
             overlay.onclick = e => { if (e.target === overlay) this.schliesseBugModal(); };
 
             overlay.innerHTML = `
@@ -604,10 +624,21 @@
                     textArea.value = sanitizeBugText(autoErrorMsg, 200);
                 }
                 textArea.focus();
-                const stopPropagation = e => e.stopPropagation();
+                const stopPropagation = e => { if (e.key !== 'Escape') e.stopPropagation(); };
                 textArea.addEventListener('keydown', stopPropagation);
                 textArea.addEventListener('keyup', stopPropagation);
                 textArea.addEventListener('keypress', stopPropagation);
+            }
+            if (typeof this._trapEigeneOverlays !== 'function') {
+                const onEsc = e => {
+                    if (e.key === 'Escape' && document.getElementById('bug-report-overlay')) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        this.schliesseBugModal();
+                    }
+                };
+                document.addEventListener('keydown', onEsc);
+                overlay._removeEscapeFallback = () => document.removeEventListener('keydown', onEsc);
             }
 
             const closeBtn = document.getElementById('btn-bug-close');

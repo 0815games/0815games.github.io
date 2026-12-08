@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v14.0.80 (Stabiler Koop-Beitritt & bedienbarer Bug-Report über Systemdialogen, 2026-11-24)
+- **Koop-Beitritt & Heimatstand-Sync (`src/coop-session.js`, `src/game/game_core.js`)**: Pre-Join-Sperre für Benutzereingaben und konkurrierende Hintergrund-Saves während `joinAsGuest`, automatisches Ausblenden eines offenen Tutorial-Popups vor `CoopWalkActionGuard.acquire` sowie ein Preflight-Digest-Abgleich vor `join`, damit `acquireLabSlot` weder an Save-Races scheitert noch den Gastgeber in einen Abbruch zieht.
+- **Firebase-Koop-Transaktionen (`src/multiplayer/firebase-coop-client.mjs`)**: `transact()` reicht beobachtete Snapshot-Stände weiter; `reservePosition` sendet bei bekanntem Serverstand keinen optimistischen `1`-Write auf `positionSeq` und bricht bei inaktivem Team sofort ab; `join` und `leave` beenden idempotente `active`/`left`/`ended`-Zustände mit `return undefined` ohne `permission_denied`.
+- **Bug-Report-Modal über Systemdialogen (`src/ui/ui_bug_report.js`, `src/ui/ui_core.js`, `shell/pip-dialog.js`)**: `#bug-report-overlay` legt sich bei offenem `.pip-system-dialog-layer` über den Dialog (`document.body`, `position: fixed`, `z-index: 2147483645`), pausiert darunterliegende Klick-/Tastatur-Traps (`Tab`/`Escape`) und lässt sich auch direkt aus `#bug-desc` per `Escape` schließen.
+
 ## v14.0.79 (Weltkarte-Levelanzeige, zuverlässiger Koop-Beitritt & Social-Benachrichtigungen, 2026-11-24)
 - **Weltkarte-Levelanzeige (`src/ui/ui_view_world.js`)**: Sektor-Gefahrenstufen (`shortLabel` / `LVL`) werden ab Zoom `>= 0.9` ausschließlich für bereits erreichte oder erkundete Sektoren gezeichnet (`Game.state.sector`, `visitedSectors`, `explored`).
 - **Koop-Session & Firebase-Transaktionen (`src/multiplayer/firebase-coop-client.mjs`, `src/coop-session.js`)**: `transact()` wiederholt bei optimistischem `null`-Cache bis zu 3× sofern der Serverknoten existiert; `startAsHost` nutzt einen Echtzeit-`meta`-Listener und `waitRealtimeStop`, `launchActiveWalk` wartet mit 50×400 ms Retries und bereinigt Gegner, `joinAsGuest` stoppt `saveTimer`, verhindert Beitritt im Kampf, bereinigt `enemy`/`worldData` und verifiziert das Cloud-Save doppelt.

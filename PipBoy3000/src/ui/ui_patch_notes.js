@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.80',
+    datum: '2026-11-24',
+    title: 'Stabiler Koop-Beitritt & bedienbarer Bug-Report über Systemdialogen',
+    punkte: [
+      'Koop-Beitritt (`coop-session.js`, `game_core.js`): Während der Beitrittsvorbereitung (`joinAsGuest`) werden Spiel-Eingaben, offene Tutorial-Popups und konkurrierende Hintergrund-Autosaves eingefroren; ein Preflight-Abgleich prüft den Cloud-Save-Digest bereits vor dem Server-Join, sodass kein „Heimatstand weicht vom Cloud-Save ab“-Abbruch mehr auftritt und der Gastgeber nicht mehr in ein „KOOP-BEITRITT FEHLGESCHLAGEN“ gezogen wird.',
+      'Firebase-Koop-Transaktionen (`firebase-coop-client.mjs`): `reservePosition` vermeidet optimistische `null`-Schreibversuche (`1`) bei bereits bestehender `positionSeq` und bricht bei verlassenem Team sofort ab; idempotentes `join`/`leave` schreibt nicht mehr gegen geschützte `meta`-Knoten und verhindert `permission_denied`-Meldungen.',
+      'Quick-Bug-Report (`ui_bug_report.js`, `ui_core.js`, `pip-dialog.js`): Bei geöffneten Systemdialogen (`.pip-system-dialog-layer`) wird `#bug-report-overlay` darüber im Vollbild (`z-index: 2147483645`) eingehängt, der Hintergrunddialog vorübergehend für Klicks/Fokus gesperrt und `Tab`/`Escape` (inklusive aus dem Eingabefeld) für das Bug-Modal freigehalten.'
+    ]
+  },
+  {
     version: '14.0.79',
     datum: '2026-11-24',
     title: 'Weltkarte-Levelanzeige, zuverlässiger Koop-Beitritt & Social-Benachrichtigungen',

@@ -17,6 +17,8 @@ import {createTeamSectorGameAdapter, prepareTeamTargetSector} from './multiplaye
 import {createTeamSectorHandoff} from './multiplayer/team-sector-handoff.mjs';
 import {createSharedCombatGameRuntime} from './multiplayer/shared-combat-game-runtime.mjs';
 import {createCombatLootPolicy} from './multiplayer/shared-combat-loot.mjs';
+import {fingerprintSlotSnapshotWeb} from './multiplayer/slot-snapshot-fingerprint.mjs';
+import {captureHome} from './multiplayer/guest-save.mjs';
 
 const HEX_ID = /^[a-f0-9]{32}$/;
 const BOOT_FENCE_KEY = 'pipboy.coop.guest-recovery.v1';
@@ -1074,6 +1076,26 @@ function renderCoopHud(sessionState, actions) {
         } catch { /* fallback polling handles chat */ }
     };
 
+    let joinPrepActive = false;
+    let joinPrepAllowSave = false;
+    let releasePreJoinInputBlock = () => {};
+    const activatePreJoinInputBlock = () => {
+        releasePreJoinInputBlock();
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+        const events = ['keydown', 'keyup', 'keypress', 'click', 'dblclick', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'submit'];
+        const handler = event => {
+            if (!joinPrepActive || window.CoopInputGuard?.isLocked?.()) return;
+            if (typeof document !== 'undefined' && (document.getElementById('bug-report-overlay') || document.querySelector('.pip-system-dialog-layer'))) return;
+            if (event.cancelable) event.preventDefault();
+            event.stopImmediatePropagation();
+        };
+        for (const type of events) window.addEventListener(type, handler, {capture: true, passive: false});
+        releasePreJoinInputBlock = () => {
+            for (const type of events) window.removeEventListener(type, handler, {capture: true, passive: false});
+            releasePreJoinInputBlock = () => {};
+        };
+    };
+
     const releaseAllGuards = ({force = false} = {}) => {
         if (activeRuntime?.hostSaveToken && window.CoopSaveGuard?.isLocked()) {
             try { window.CoopSaveGuard.unlock(activeRuntime.hostSaveToken); } catch { /* ignore */ }
@@ -1159,6 +1181,14 @@ function renderCoopHud(sessionState, actions) {
             } else {
                 game.state.view = 'map';
             }
+            if (role === 'guest') {
+                game.state.view = 'map';
+                game.state.inDialog = false;
+                if (game.state.enemy) delete game.state.enemy;
+            }
+        }
+        if (window.Tutorial?.offen && typeof window.Tutorial.ausblenden === 'function') {
+            window.Tutorial.ausblenden();
         }
         if (role === 'host') {
             if (game.state.enemy) delete game.state.enemy;
@@ -2025,6 +2055,9 @@ function renderCoopHud(sessionState, actions) {
     };
 
     const api = {
+        _isJoinSaveBlocked(force = false) {
+            return joinPrepActive && !(force && joinPrepAllowSave);
+        },
         getState() {
             return {...state};
         },
@@ -2254,6 +2287,9 @@ function renderCoopHud(sessionState, actions) {
                     }
                     await clearCompletedGuestJournalIfSafe();
                 }
+                if (window.Tutorial?.offen && typeof window.Tutorial.ausblenden === 'function') {
+                    window.Tutorial.ausblenden();
+                }
                 if (game.saveTimer) {
                     clearTimeout(game.saveTimer);
                     game.saveTimer = null;
@@ -2271,12 +2307,29 @@ function renderCoopHud(sessionState, actions) {
                         game.state.view = 'map';
                     }
                 }
+                if (window.Tutorial?.offen && typeof window.Tutorial.ausblenden === 'function') {
+                    window.Tutorial.ausblenden();
+                }
+                if (game.saveTimer) {
+                    clearTimeout(game.saveTimer);
+                    game.saveTimer = null;
+                }
+                // Ab hier alle Spiel-Eingaben und Hintergrund-Autosaves einfrieren, damit
+                // zwischen Cloud-Save-Abgleich und `acquireLabSlot` keine Abweichung entsteht.
+                joinPrepActive = true;
+                joinPrepAllowSave = false;
+                activatePreJoinInputBlock();
                 game.state.view = 'map';
                 game.state.inDialog = false;
                 if (game.state.enemy) delete game.state.enemy;
                 const saveAndFlush = async () => {
-                    if (typeof game.saveGame === 'function') game.saveGame(true);
-                    if (typeof net.flushSavesForSlot === 'function') await net.flushSavesForSlot(game.state.saveSlot);
+                    joinPrepAllowSave = true;
+                    try {
+                        if (typeof game.saveGame === 'function') game.saveGame(true);
+                        if (typeof net.flushSavesForSlot === 'function') await net.flushSavesForSlot(game.state.saveSlot);
+                    } finally {
+                        joinPrepAllowSave = false;
+                    }
                 };
                 try {
                     await saveAndFlush();
@@ -2294,25 +2347,51 @@ function renderCoopHud(sessionState, actions) {
                         const snap = await net.db.ref(`saves/${net.myId}/${game.state.saveSlot}`).once('value');
                         return snap && typeof snap.val === 'function' ? snap.val() : null;
                     };
+                    const applyCloudSave = cloudSave => {
+                        game.state = JSON.parse(JSON.stringify(cloudSave));
+                        game.state.view = 'map';
+                        game.state.inDialog = false;
+                        if (game.state.enemy) delete game.state.enemy;
+                        game.isDirty = false;
+                    };
                     let cloudSave = await readCloudSave();
                     if (cloudSave && cloudSave.playerName === game.state.playerName && Number(cloudSave.worldSeed) === Number(game.state.worldSeed)) {
                         if (cloudSave.view !== 'map' || cloudSave.inDialog || cloudSave.enemy) {
-                            game.state = JSON.parse(JSON.stringify(cloudSave));
-                            game.state.view = 'map';
-                            game.state.inDialog = false;
-                            delete game.state.enemy;
+                            applyCloudSave(cloudSave);
                             await saveAndFlush();
                             cloudSave = await readCloudSave();
                         }
                         if (cloudSave && cloudSave.playerName === game.state.playerName && Number(cloudSave.worldSeed) === Number(game.state.worldSeed)) {
-                            game.state = JSON.parse(JSON.stringify(cloudSave));
-                            game.state.view = 'map';
-                            game.state.inDialog = false;
-                            if (game.state.enemy) delete game.state.enemy;
+                            applyCloudSave(cloudSave);
                         }
                     }
+                    sanitizeWorldDataForCoop(game);
+                    // Preflight-Abgleich VOR `join`, damit ein abweichender Save-Stand nie
+                    // den Gastgeber unnötig in einen fehlschlagenden Beitritt zieht.
+                    const verifyMatch = async () => {
+                        const localDigest = await fingerprintSlotSnapshotWeb(JSON.parse(JSON.stringify(captureHome(game.state))));
+                        const latestRemote = await readCloudSave();
+                        const remoteDigest = latestRemote
+                            ? await fingerprintSlotSnapshotWeb(JSON.parse(JSON.stringify(latestRemote)))
+                            : null;
+                        return {matched: Boolean(remoteDigest && remoteDigest === localDigest), latestRemote};
+                    };
+                    const firstCheck = await verifyMatch().catch(() => ({matched: false, latestRemote: null}));
+                    if (!firstCheck.matched) {
+                        await saveAndFlush();
+                        const refreshedCloud = await readCloudSave();
+                        if (refreshedCloud && refreshedCloud.playerName === game.state.playerName && Number(refreshedCloud.worldSeed) === Number(game.state.worldSeed)) {
+                            applyCloudSave(refreshedCloud);
+                            sanitizeWorldDataForCoop(game);
+                        }
+                        const secondCheck = await verifyMatch();
+                        if (!secondCheck.matched) {
+                            throw new Error('Heimatstand weicht vom Cloud-Save ab.');
+                        }
+                    }
+                } else {
+                    sanitizeWorldDataForCoop(game);
                 }
-                sanitizeWorldDataForCoop(game);
 
                 const http = createHttp({commitAsRelease: true});
                 await http.send({
@@ -2339,6 +2418,9 @@ function renderCoopHud(sessionState, actions) {
                 }
                 throw err;
             } finally {
+                joinPrepActive = false;
+                joinPrepAllowSave = false;
+                releasePreJoinInputBlock();
                 busy = false;
             }
         },

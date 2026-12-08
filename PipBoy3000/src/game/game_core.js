@@ -84,6 +84,11 @@ window.Game = {
     },
 
     saveGame: function(force = false) {
+        if (window.CoopSession && typeof window.CoopSession._isJoinSaveBlocked === 'function' &&
+            window.CoopSession._isJoinSaveBlocked(Boolean(force)) &&
+            !(window.CoopSaveGuard && window.CoopSaveGuard.isLocked())) {
+            return;
+        }
         this.isDirty = true;
         this.saveGeneration = (this.saveGeneration || 0) + 1;
         if (force) return this.performSave();
@@ -92,6 +97,11 @@ window.Game = {
     },
 
     performSave: function() {
+        if (window.CoopSession && typeof window.CoopSession._isJoinSaveBlocked === 'function' &&
+            window.CoopSession._isJoinSaveBlocked(true) &&
+            !(window.CoopSaveGuard && window.CoopSaveGuard.isLocked())) {
+            return;
+        }
         if(this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
         if(!this.isDirty || !this.state) return;
         // Nach Reload verhindert der lokale Gastmarker einen normalen Save.
