@@ -76,7 +76,7 @@ test('Niederlage zeigt Kampflauf-Ereignis und Trupp-verlassen-Knopf',async()=>{
  let left=false;const f=fixture({state:snapshot({status:'down',lastEvent:{type:'enemy',target:'alice',damage:12},players:[{uid:'alice',hp:0,maxHp:25},{uid:'bob',hp:10,maxHp:30}]})});
  f.w.CoopSession={leave:async()=>{left=true;}};
  f.open();const text=f.w.document.body.textContent;
- assert.match(text,/TRUPP BESIEGT/);assert.match(text,/Rad-Kakerlake trifft Du für 12 TP/);
- const btn=f.button('TRUPP VERLASSEN');assert.ok(btn);btn.click();await tick();
+ assert.match(text,/KOOP-TEAM BESIEGT/);assert.match(text,/Rad-Kakerlake trifft Du für 12 TP/);
+ const btn=f.button('KOOP VERLASSEN');assert.ok(btn);btn.click();await tick();
  assert.equal(left,true);f.dom.window.close();
 });

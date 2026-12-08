@@ -247,6 +247,7 @@ Object.assign(UI, {
             this.toggleControls(true);
             this.updateButtonStates(name);
             this.update();
+            if (typeof this.refreshSocialNoticeNow === 'function') this.refreshSocialNoticeNow();
             return;
         }
 
@@ -302,6 +303,9 @@ Object.assign(UI, {
             
             this.updateButtonStates(name);
             this.update();
+            if (name !== 'combat' && name !== 'dead' && typeof this.refreshSocialNoticeNow === 'function') {
+                this.refreshSocialNoticeNow();
+            }
             
             setTimeout(() => this.refreshFocusables(), 100);
 

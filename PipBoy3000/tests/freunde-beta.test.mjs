@@ -138,7 +138,7 @@ test('Freundemenü bietet Koop-Trupp ohne alte Beta-Testknöpfe und ermöglicht 
   w.CoopSession={findMyTeam:async()=>null,isActive:()=>false,getState:()=>({phase:'idle'})};
   w.UI.renderFriends(); await new Promise(resolve=>setTimeout(resolve,0));
   const list=w.document.getElementById('friends-list');
-  assert.ok([...list.querySelectorAll('button')].some(b=>b.textContent==='TRUPP STARTEN'));
+  assert.ok([...list.querySelectorAll('button')].some(b=>b.textContent==='KOOP STARTEN'));
   assert.equal([...list.querySelectorAll('button')].some(b=>/TEST-EINLADUNG|TRUPPTEST|KARTE ANSEHEN/.test(b.textContent)),false);
   assert.equal(w.document.getElementById('friends-preview'),null);
   assert.equal(w.document.getElementById('friends-team-active'),null);
@@ -146,8 +146,8 @@ test('Freundemenü bietet Koop-Trupp ohne alte Beta-Testknöpfe und ermöglicht 
   let joined;
   w.CoopSession={findMyTeam:async()=>({id:'0123456789abcdef0123456789abcdef',host:'bob',guest:'alice',state:'waiting'}),isActive:()=>false,getState:()=>({phase:'idle'}),joinAsGuest:async t=>{joined=t.id;}};
   w.UI.renderFriends(); await new Promise(resolve=>setTimeout(resolve,0));
-  assert.match(list.textContent,/lädt dich in seinen Koop-Trupp ein/);
-  [...list.querySelectorAll('button')].find(b=>b.textContent==='TRUPP BEITRETEN').click();
+  assert.match(list.textContent,/lädt dich ins Koop-Team ein/);
+  [...list.querySelectorAll('button')].find(b=>b.textContent==='KOOP BEITRETEN').click();
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(joined,'0123456789abcdef0123456789abcdef');
   dom.window.close();
@@ -164,14 +164,14 @@ test('Freundesansicht aktualisiert Koop-Einladungen automatisch und beendet den 
   w.CoopSession={findMyTeam:async()=>team,isActive:()=>false,getState:()=>({phase:'idle'})};
   w.UI.renderFriends(); await new Promise(resolve=>setTimeout(resolve,0));
   const list=w.document.getElementById('friends-list');
-  const button=[...list.querySelectorAll('button')].find(b=>b.textContent==='TRUPP STARTEN');
+  const button=[...list.querySelectorAll('button')].find(b=>b.textContent==='KOOP STARTEN');
   assert.ok(button); button.focus(); await tick();
   assert.equal(w.document.activeElement,button,'unveränderte Ansicht darf Fokus nicht verlieren');
   team={id:'0123456789abcdef0123456789abcdef',host:'bob',guest:'alice',state:'waiting'};
-  await tick(); assert.match(list.textContent,/lädt dich in seinen Koop-Trupp ein/);
+  await tick(); assert.match(list.textContent,/lädt dich ins Koop-Team ein/);
   assert.equal(w.document.activeElement,w.document.getElementById('friends-name'));
   team=null;
-  await tick(); assert.ok([...list.querySelectorAll('button')].some(b=>b.textContent==='TRUPP STARTEN'));
+  await tick(); assert.ok([...list.querySelectorAll('button')].some(b=>b.textContent==='KOOP STARTEN'));
   w.UI.stopFriendsRefresh(); assert.equal(stopped,true);
   dom.window.close();
 });
@@ -296,13 +296,13 @@ test('Freundemenü startet und beendet echten Koop-Trupp ohne alte Testreservier
   };
   w.UI.renderFriends(); await new Promise(r=>setTimeout(r,0));
   const list=w.document.getElementById('friends-list');
-  [...list.querySelectorAll('button')].find(b=>b.textContent==='TRUPP STARTEN').click();
+  [...list.querySelectorAll('button')].find(b=>b.textContent==='KOOP STARTEN').click();
   await new Promise(r=>setTimeout(r,0));
-  assert.match(list.textContent,/KOOP-TRUPP: Warte auf BEA/);
-  [...list.querySelectorAll('button')].find(b=>b.textContent==='TRUPP ABBRECHEN').click();
+  assert.match(list.textContent,/KOOP-EINLADUNG: Warte auf BEA/);
+  [...list.querySelectorAll('button')].find(b=>b.textContent==='KOOP ABBRECHEN').click();
   await new Promise(r=>setTimeout(r,0));
   assert.equal(left,true);
-  assert.ok([...list.querySelectorAll('button')].some(b=>b.textContent==='TRUPP STARTEN'));
+  assert.ok([...list.querySelectorAll('button')].some(b=>b.textContent==='KOOP STARTEN'));
   dom.window.close();
 });
 
@@ -478,7 +478,7 @@ test('Koop-Einladung erscheint als nicht-blockierendes Popup ohne automatischen 
   const before=JSON.stringify(w.Game.state);
   w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
   assert.equal(w.document.getElementById('social-popup').hidden,false);
-  assert.match(w.document.getElementById('social-popup-text').textContent,/Koop-Trupp von BEA.*siehe FREUNDE/);
+  assert.match(w.document.getElementById('social-popup-text').textContent,/Koop-Einladung von BEA.*siehe FREUNDE/);
   assert.equal(JSON.stringify(w.Game.state),before);
   team=null; await tick();
   assert.equal(w.document.getElementById('social-popup').hidden,true);
@@ -512,7 +512,7 @@ test('Koop-Einladung im Popup blendet direkte Annahme aus und verweist auf FREUN
   w.setInterval=()=>1; w.clearInterval=()=>{}; w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
   assert.equal(w.document.getElementById('social-popup-accept').hidden,true);
   assert.equal(w.document.getElementById('social-popup-reject').hidden,true);
-  assert.match(w.document.getElementById('social-popup-text').textContent,/Koop-Trupp von BEA/);
+  assert.match(w.document.getElementById('social-popup-text').textContent,/Koop-Einladung von BEA/);
   w.UI.stopSocialNotice(); dom.window.close();
 });
 
@@ -535,7 +535,7 @@ test('Freundschaftsanfrage + Koop-Einladung zusammen erfordern Auswahl im Freund
   w.setInterval=()=>1; w.clearInterval=()=>{}; const before=JSON.stringify(w.Game.state);
   w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
   assert.equal(w.document.getElementById('social-popup-accept').hidden,true);
-  assert.match(w.document.getElementById('social-popup-text').textContent,/Freundschaftsanfrage.*Koop-Trupp von CORA/);
+  assert.match(w.document.getElementById('social-popup-text').textContent,/Freundschaftsanfrage.*Koop-Einladung von CORA/);
   assert.equal(JSON.stringify(w.Game.state),before);
   w.UI.stopSocialNotice(); dom.window.close();
 });
@@ -648,12 +648,12 @@ test('Freunde-Tab: Manueller Refresh, Spielanzeige und Ausblenden von Offline-Fr
   dom.window.close();
 });
 
-test('Trupp-Einladung zeigt Popup auch im Freunde-Tab und bietet Direktbeitritt', async () => {
+test('Koop-Einladung zeigt Popup auch im Freunde-Tab, lässt Menü- & Freunde-Button leuchten und bietet Direktbeitritt', async () => {
   const {w,dom,write}=setup();
-  w.document.body.innerHTML=`<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>
+  w.document.body.innerHTML=`<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><button id="btn-friends">FREUNDE <span id="friend-notice-menu" hidden></span></button>
     <aside id="social-popup" hidden><p id="social-popup-text"></p><p id="social-popup-error" hidden></p>
     <button id="social-popup-close">SPÄTER</button><button id="social-popup-reject" hidden>ABLEHNEN</button>
-    <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-join" hidden>TRUPP BEITRETEN</button>
+    <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-join" hidden>KOOP BEITRETEN</button>
     <button id="social-popup-open">FREUNDE ÖFFNEN</button></aside>`;
   w.Game.state.view='friends'; write('.info/connected',true); write('.info/serverTimeOffset',0);
   w.Social.liste=async()=>[];
@@ -662,11 +662,15 @@ test('Trupp-Einladung zeigt Popup auch im Freunde-Tab und bietet Direktbeitritt'
   w.CoopSession={findMyTeam:async()=>team,isActive:()=>false,joinAsGuest:async t=>{joinedId=t.id;}};
   w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,20));
   assert.equal(w.document.getElementById('social-popup').hidden,false);
+  assert.equal(w.document.getElementById('btn-menu-toggle').classList.contains('social-alert-glow'),true);
+  assert.equal(w.document.getElementById('btn-friends').classList.contains('social-alert-glow'),true);
   assert.equal(w.document.getElementById('social-popup-accept').hidden,true);
   assert.equal(w.document.getElementById('social-popup-coop-join').hidden,false);
   w.document.getElementById('social-popup-coop-join').click();
   await new Promise(r=>setTimeout(r,20));
   assert.equal(joinedId,team.id);
   w.UI.stopSocialNotice();
+  assert.equal(w.document.getElementById('btn-menu-toggle').classList.contains('social-alert-glow'),false);
+  assert.equal(w.document.getElementById('btn-friends').classList.contains('social-alert-glow'),false);
   dom.window.close();
 });

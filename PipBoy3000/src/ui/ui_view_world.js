@@ -559,8 +559,23 @@ Object.assign(UI, {
         for(let y=startGridY; y<=endGridY; y++) { const pos = oy + y * gridSize; ctx.moveTo(0, pos); ctx.lineTo(rect.width, pos); }
         ctx.stroke();
 
-        // 3b. Sektor-Gefahrenstufen im sichtbaren Kartenbereich einblenden
+        // 3b. Sektor-Gefahrenstufen nur für bereits erreichte/erkundete Sektoren einblenden
         if (typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function' && s >= 0.9) {
+            const reached = new Set();
+            if (Game.state.sector && Number.isInteger(Game.state.sector.x) && Number.isInteger(Game.state.sector.y)) {
+                reached.add(`${Game.state.sector.x},${Game.state.sector.y}`);
+            }
+            if (Array.isArray(Game.state.visitedSectors)) {
+                for (const sk of Game.state.visitedSectors) {
+                    if (typeof sk === 'string') reached.add(sk);
+                }
+            }
+            if (Game.state.explored && typeof Game.state.explored === 'object') {
+                for (const ek of Object.keys(Game.state.explored)) {
+                    if (ek.startsWith('s:')) reached.add(ek.slice(2));
+                    else if (ek.includes('_')) reached.add(ek.split('_')[0]);
+                }
+            }
             const secW = (Game.MAP_W || 45) * s;
             const secH = (Game.MAP_H || 45) * s;
             const minSX = Math.max(0, Math.floor(-ox / secW));
@@ -573,6 +588,7 @@ Object.assign(UI, {
             ctx.textBaseline = 'top';
             for (let sy = minSY; sy <= maxSY; sy++) {
                 for (let sx = minSX; sx <= maxSX; sx++) {
+                    if (!reached.has(`${sx},${sy}`)) continue;
                     const d = WorldGen.getSectorDanger(sx, sy);
                     const cellX = ox + sx * secW + 3;
                     const cellY = oy + sy * secH + 2;

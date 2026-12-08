@@ -478,7 +478,7 @@ test('Weltwechsel und Gast-Speicherschutz blockieren Updates auch bei sauberem S
   assert.deepEqual([...window.__updateApi.updateBlockers()],['trupp']);
   const ui=window.__updateApi.createUpdateUI({document,window,fetcher:umg.fetcher});
   await ui.pruefen(); assert.deepEqual([...ui.zustand.blocker],['trupp']);
-  assert.match(document.getElementById('update-banner-text').textContent,/Trupp-Sitzung/);
+  assert.match(document.getElementById('update-banner-text').textContent,/Koop-Sitzung/);
   saveLocked=false;inputLocked=true; assert.deepEqual([...window.__updateApi.updateBlockers()],['trupp']);
   window.Game.state=null; assert.deepEqual([...window.__updateApi.updateBlockers()],['trupp']);
   inputLocked=false;assert.deepEqual([...window.__updateApi.updateBlockers()],[]); umg.dom.window.close();

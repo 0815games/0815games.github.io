@@ -90,7 +90,7 @@ const GRUND = {
   dialog: 'Dialog offen',
   speichert: 'Spielstand wird gespeichert',
   kampf: 'Kampf laeuft',
-  trupp: 'Trupp-Sitzung wird gesichert'
+  trupp: 'Koop-Sitzung wird gesichert'
 };
 
 // Ab hier nur noch Darstellung. `document` und `window` sind Parameter, damit
