@@ -81,7 +81,7 @@
 }
 #friend-notice[hidden], #friend-notice-menu[hidden] { display: none; }
 .social-popup {
-    position: absolute; z-index: 920; top: .5rem; right: .5rem;
+    position: absolute; z-index: 980; top: .5rem; right: .5rem;
     width: min(22rem, calc(100% - 1rem)); padding: .75rem;
     color: #b8ff9e; background: #001400; border: 2px solid #39ff14;
     box-shadow: 0 0 14px #39ff1470; font: 1rem 'VT323', monospace;

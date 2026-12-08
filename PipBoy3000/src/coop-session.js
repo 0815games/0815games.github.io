@@ -806,6 +806,34 @@ function renderCoopHud(sessionState, actions) {
         }
     };
 
+    const hasActiveServerSlotLock = async (slot, lockId = null) => {
+        const net = window.Network;
+        if (!net?.db || typeof net.db.ref !== 'function' || !net.myId || !Number.isInteger(slot)) return true;
+        try {
+            const snap = await net.db.ref(`coopDirect/accounts/${net.myId}/slots/${slot}`).once('value');
+            const node = snap && typeof snap.val === 'function' ? snap.val() : null;
+            if (!node) return false;
+            if (node.state !== 'active') return false;
+            return !lockId || node.lockId === lockId;
+        } catch {
+            return true;
+        }
+    };
+
+    const clearUnacquiredEnteringJournal = async () => {
+        if (window.CoopSaveGuard?.isLocked()) return false;
+        if (!window.indexedDB || typeof window.indexedDB.open !== 'function') return false;
+        const store = createGuestSlotJournalStore(window.indexedDB);
+        const root = await store.read().catch(() => null);
+        const marker = root?.marker;
+        const pending = root?.pending;
+        if (!marker || marker.phase !== 'entering' || !pending || pending.kind !== 'acquire') return false;
+        if (await hasActiveServerSlotLock(marker.slot, marker.lockId)) return false;
+        await store.update(r => ({...r, marker: null, pending: null})).catch(() => {});
+        try { window.localStorage?.removeItem?.(BOOT_FENCE_KEY); } catch { /* ignore */ }
+        return true;
+    };
+
     const syncPartnerOpenedChests = openedList => {
         const game = window.Game;
         if (!Array.isArray(openedList) || !openedList.length || !game?.state?.sector || !Array.isArray(game.state.currentMap)) return;
@@ -1587,13 +1615,35 @@ function renderCoopHud(sessionState, actions) {
                 state = {phase: 'idle', role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, partnerProfile: null, partnerPing: null, myPing: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: err?.message || 'Koop-Start fehlgeschlagen.'};
                 activeRuntime = null;
             } else {
-                try {
-                    if (walkRuntime.getPhase() === 'failed') await walkRuntime.recover();
-                    else if (walkRuntime.getPhase() === 'active') await walkRuntime.stop();
-                } catch {
+                let rolledBackPreSwap = false;
+                const preSwapGuardsPhase = guestRuntime?.guards?.getPhase?.();
+                if ((guestRuntime?.transition?.entryRollback === 'home' || preSwapGuardsPhase === 'entering') &&
+                    window.indexedDB && typeof window.indexedDB.open === 'function') {
                     try {
-                        if (guestRuntime?.transition?.phase === 'failed') await guestRuntime.transition.recover();
-                    } catch { /* ignore */ }
+                        const store = createGuestSlotJournalStore(window.indexedDB);
+                        const root = await store.read().catch(() => null);
+                        const marker = root?.marker;
+                        const pending = root?.pending;
+                        if (marker && marker.phase === 'entering' && pending && pending.kind === 'acquire' &&
+                            !(await hasActiveServerSlotLock(marker.slot, marker.lockId))) {
+                            await store.update(r => ({...r, marker: null, pending: null})).catch(() => {});
+                            try { window.localStorage?.removeItem?.(BOOT_FENCE_KEY); } catch { /* ignore */ }
+                            if (typeof guestRuntime.guards?.abortPreEntry === 'function') {
+                                guestRuntime.guards.abortPreEntry();
+                                rolledBackPreSwap = true;
+                            }
+                        }
+                    } catch { /* fallback to conservative recovery below */ }
+                }
+                if (!rolledBackPreSwap) {
+                    try {
+                        if (walkRuntime.getPhase() === 'failed') await walkRuntime.recover();
+                        else if (walkRuntime.getPhase() === 'active') await walkRuntime.stop();
+                    } catch {
+                        try {
+                            if (guestRuntime?.transition?.phase === 'failed') await guestRuntime.transition.recover();
+                        } catch { /* ignore */ }
+                    }
                 }
                 const canForce = !window.CoopSaveGuard?.isLocked();
                 releaseAllGuards({force: canForce});
@@ -2225,7 +2275,15 @@ function renderCoopHud(sessionState, actions) {
                         }
                         if (team.state === 'active') {
                             stopWait();
-                            await launchActiveWalk({role: 'host', team});
+                            try {
+                                await launchActiveWalk({role: 'host', team});
+                            } catch (launchErr) {
+                                if (chatRealtimeStop) { try { chatRealtimeStop(); } catch { /* ignore */ } chatRealtimeStop = null; }
+                                state = {phase: 'idle', role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, partnerProfile: null, partnerPing: null, myPing: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: launchErr?.message || 'Koop-Start fehlgeschlagen.'};
+                                notifyUi();
+                                window.UI?.log?.(state.lastError, 'text-red-400');
+                            }
+                            return;
                         }
                     } catch { /* retry next poll */ }
                     finally { checkingWait = false; }
@@ -2283,7 +2341,10 @@ function renderCoopHud(sessionState, actions) {
                     const preStore = createGuestSlotJournalStore(window.indexedDB);
                     const preJournal = await preStore.read().catch(() => null);
                     if (preJournal?.marker && (['entering', 'active'].includes(preJournal.marker.phase) || preJournal.pending)) {
-                        await api.recoverIfNeeded().catch(() => {});
+                        const clearedEntering = await clearUnacquiredEnteringJournal().catch(() => false);
+                        if (!clearedEntering) {
+                            await api.recoverIfNeeded().catch(() => {});
+                        }
                     }
                     await clearCompletedGuestJournalIfSafe();
                 }
@@ -2314,15 +2375,28 @@ function renderCoopHud(sessionState, actions) {
                     clearTimeout(game.saveTimer);
                     game.saveTimer = null;
                 }
-                // Ab hier alle Spiel-Eingaben und Hintergrund-Autosaves einfrieren, damit
-                // zwischen Cloud-Save-Abgleich und `acquireLabSlot` keine Abweichung entsteht.
+                // Ab hier alle Spiel-Eingaben, `drawLoop` und Hintergrund-Autosaves einfrieren,
+                // damit zwischen Cloud-Save-Abgleich und `acquireLabSlot` keine Abweichung entsteht.
                 joinPrepActive = true;
                 joinPrepAllowSave = false;
                 activatePreJoinInputBlock();
+                if (game.loopId && typeof cancelAnimationFrame === 'function') {
+                    cancelAnimationFrame(game.loopId);
+                    game.loopId = null;
+                }
                 game.state.view = 'map';
                 game.state.inDialog = false;
                 if (game.state.enemy) delete game.state.enemy;
+                if (window.WorldWeather && typeof window.WorldWeather.ensureState === 'function') {
+                    window.WorldWeather.ensureState(game.state);
+                }
+                if (window.Navigation && typeof window.Navigation.stand === 'function') {
+                    window.Navigation.stand();
+                }
                 const saveAndFlush = async () => {
+                    if (window.CoopReloadBarrier?.isBlocked?.() && !window.CoopSaveGuard?.isLocked?.()) {
+                        throw new Error('Gast-Wiederherstellung erforderlich – bitte Spielstand neu laden.');
+                    }
                     joinPrepAllowSave = true;
                     try {
                         if (typeof game.saveGame === 'function') game.saveGame(true);
@@ -2352,6 +2426,12 @@ function renderCoopHud(sessionState, actions) {
                         game.state.view = 'map';
                         game.state.inDialog = false;
                         if (game.state.enemy) delete game.state.enemy;
+                        if (window.WorldWeather && typeof window.WorldWeather.ensureState === 'function') {
+                            window.WorldWeather.ensureState(game.state);
+                        }
+                        if (window.Navigation && typeof window.Navigation.stand === 'function') {
+                            window.Navigation.stand();
+                        }
                         game.isDirty = false;
                     };
                     let cloudSave = await readCloudSave();

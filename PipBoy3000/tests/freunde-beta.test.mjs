@@ -674,3 +674,27 @@ test('Koop-Einladung zeigt Popup auch im Freunde-Tab, lässt Menü- & Freunde-Bu
   assert.equal(w.document.getElementById('btn-friends').classList.contains('social-alert-glow'),false);
   dom.window.close();
 });
+
+test('Koop-Einladung wird auch bei Fehler in Social.liste() erkannt, reagiert auf ersten nicht-leeren Snapshot und zeigt Toast', async () => {
+  const {w,dom,write}=setup();
+  w.document.body.innerHTML=`<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><button id="btn-friends">FREUNDE <span id="friend-notice-menu" hidden></span></button>
+    <aside id="social-popup" hidden><p id="social-popup-text"></p><p id="social-popup-error" hidden></p>
+    <button id="social-popup-close">SPÄTER</button><button id="social-popup-reject" hidden>ABLEHNEN</button>
+    <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-join" hidden>KOOP BEITRETEN</button>
+    <button id="social-popup-open">FREUNDE ÖFFNEN</button></aside>`;
+  w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
+  const team={id:'fedcba9876543210fedcba9876543210',host:'bob',guest:'alice',hostName:'BEA',state:'waiting'};
+  write(`coopDirect/invites/alice/${team.id}`,{id:team.id,host:'bob',hostName:'BEA',guest:'alice',state:'waiting'});
+  w.Social.liste=async()=>{throw new Error('Freunde vorübergehend nicht erreichbar');};
+  const toasts=[];
+  w.UI.toast=(msg,cls)=>toasts.push({msg,cls});
+  w.CoopSession={findMyTeam:async()=>team,isActive:()=>false};
+  w.UI.startSocialNotice();
+  await new Promise(r=>setTimeout(r,100));
+  assert.equal(w.document.getElementById('social-popup').hidden,false);
+  assert.match(w.document.getElementById('social-popup-text').textContent,/Koop-Einladung von BEA/);
+  assert.equal(toasts.length,1);
+  assert.match(toasts[0].msg,/Koop-Einladung von BEA/);
+  w.UI.stopSocialNotice();
+  dom.window.close();
+});

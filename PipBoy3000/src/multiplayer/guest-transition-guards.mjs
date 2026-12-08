@@ -63,6 +63,16 @@ export function createGuestTransitionGuards(inputGuard, saveGuard) {
                 inputGuard.unlock(input);
                 input=null; phase=mode==='guest'?'guest':'closed';
             } catch (error) { phase='failed'; throw error; }
+        },
+        abortPreEntry() {
+            if (phase !== 'entering' || !input || !save || typeof saveGuard.abortPreSwap !== 'function') {
+                throw new Error('Pre-Entry-Abbruch nicht verfügbar.');
+            }
+            saveGuard.abortPreSwap(save);
+            save = null;
+            inputGuard.unlock(input);
+            input = null;
+            phase = 'closed';
         }
     };
 }

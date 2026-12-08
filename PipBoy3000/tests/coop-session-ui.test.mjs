@@ -1191,3 +1191,219 @@ test('joinAsGuest bleibt bei offenem Tutorial und konkurrierendem Save-Versuch i
     }
 });
 
+test('joinAsGuest bereinigt Pre-Swap-Fehler ohne schwarzen Lockscreen und create() rollt Invite-Fehler sauber zurück', async () => {
+    const dbState = {
+        sessions: {
+            alice: {id: 'aliceS', lastSeen: Date.now()},
+            bob: {id: 'bobS', lastSeen: Date.now()},
+        },
+        saves: {alice: {}, bob: {}},
+        experimentalFriendPairs: {alice: {bob: {status: 'accepted'}}},
+        coopDirect: {teams: {}, invites: {}, accounts: {}},
+    };
+    const {db} = createScopedRtdbMock(dbState, () => Date.now());
+    const denyDb = {
+        ref(path) {
+            const inner = db.ref(path);
+            return {
+                ...inner,
+                once: (...a) => inner.once(...a),
+                on: (...a) => inner.on(...a),
+                off: (...a) => inner.off(...a),
+                transaction: (...a) => inner.transaction(...a),
+                async set(val) {
+                    if (String(path).startsWith('coopDirect/invites/bob/')) {
+                        const err = new Error('PERMISSION_DENIED: Permission denied');
+                        err.code = 'PERMISSION_DENIED';
+                        throw err;
+                    }
+                    return inner.set(val);
+                },
+            };
+        },
+    };
+
+    const aliceLoad = loadBundle(bundle);
+    const aw = aliceLoad.window;
+    try {
+        const realUint8 = Uint8Array;
+        const origArrayBuffer = aw.ArrayBuffer;
+        const origUint8 = aw.Uint8Array;
+        Object.defineProperty(aw, 'crypto', {
+            configurable: true,
+            value: {
+                getRandomValues: arr => webcrypto.getRandomValues(arr),
+                subtle: {
+                    async digest(algo, data) {
+                        const buf = await webcrypto.subtle.digest(algo, data);
+                        const out = new origArrayBuffer(buf.byteLength);
+                        new origUint8(out).set(new realUint8(buf));
+                        return out;
+                    },
+                },
+            },
+        });
+        aw.TextEncoder = TextEncoder;
+        aw.TextDecoder = TextDecoder;
+        const rawIdb = new IDBFactory();
+        aw.indexedDB = {
+            open(idbName, ver) {
+                const realReq = rawIdb.open(idbName, ver);
+                const wrapStore = store => ({
+                    get(k) {
+                        const gr = store.get(k);
+                        const out = {result: undefined};
+                        gr.onsuccess = () => {
+                            out.result = gr.result === undefined ? undefined : aw.JSON.parse(JSON.stringify(gr.result));
+                            out.onsuccess?.({target: out});
+                        };
+                        gr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                    put(v, k) {
+                        const pr = k === undefined ? store.put(JSON.parse(JSON.stringify(v))) : store.put(JSON.parse(JSON.stringify(v)), k);
+                        const out = {};
+                        pr.onsuccess = e => out.onsuccess?.(e);
+                        pr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                    delete(k) {
+                        const dr = store.delete(k);
+                        const out = {};
+                        dr.onsuccess = e => out.onsuccess?.(e);
+                        dr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                });
+                const wrapDb = d => ({
+                    objectStoreNames: d.objectStoreNames,
+                    createObjectStore: (...args) => d.createObjectStore(...args),
+                    transaction(names, mode) {
+                        const tx = d.transaction(names, mode);
+                        return {objectStore: n => wrapStore(tx.objectStore(n)), set oncomplete(fn) { tx.oncomplete = fn; }, set onerror(fn) { tx.onerror = fn; }, set onabort(fn) { tx.onabort = fn; }};
+                    },
+                    close: () => d.close(),
+                });
+                const proxy = {set onupgradeneeded(fn) { realReq.onupgradeneeded = e => fn({target: {result: wrapDb(e.target.result)}}); }};
+                Object.defineProperty(proxy, 'onsuccess', {set(fn) { realReq.onsuccess = e => fn({target: {result: wrapDb(e.target.result)}}); }});
+                Object.defineProperty(proxy, 'onerror', {set(fn) { realReq.onerror = fn; }});
+                Object.defineProperty(proxy, 'result', {get() { return wrapDb(realReq.result); }});
+                return proxy;
+            },
+        };
+        aw.PipDialog = {alert: async () => true, info: async () => true};
+        aw.document.body.innerHTML = `<div id="main-content"><div id="view-container"><canvas id="game-canvas" width="200" height="200"></canvas></div></div>`;
+        const aliceSave = {
+            saveSlot: 0,
+            playerName: 'Alice',
+            worldSeed: 111,
+            view: 'map',
+            inDialog: false,
+            sector: {x: 1, y: 2},
+            player: {x: 3, y: 4},
+            lvl: 2,
+            xp: 10,
+            hp: 100,
+            maxHp: 100,
+            caps: 15,
+            inventory: [],
+            explored: {'1,2': 1},
+            quests: [],
+            stats: {str: 5, per: 5, end: 5, cha: 5, int: 5, agi: 5, lck: 5},
+            isGameOver: false,
+        };
+        dbState.saves.alice['0'] = JSON.parse(JSON.stringify(aliceSave));
+        aw.Game.MAP_W = 50; aw.Game.MAP_H = 50; aw.Game.WORLD_W = 10; aw.Game.WORLD_H = 10;
+        aw.Game.state = aw.JSON.parse(JSON.stringify(aliceSave));
+        aw.Game.worldData = aw.JSON.parse(JSON.stringify({'1,2': {layout: map(), biome: 'wasteland'}}));
+        aw.Game.state.currentMap = aw.Game.worldData['1,2'].layout;
+        aw.Game.renderStaticMap = () => {};
+        aw.Game.draw = () => {
+            if (aw.WorldWeather?.ensureState) aw.WorldWeather.ensureState(aw.Game.state);
+        };
+        aw.UI.update = () => {};
+        aw.UI.log = () => {};
+        aw.UI.stopJoystick = () => {};
+        aw.Network.active = true;
+        aw.Network.myId = 'alice';
+        aw.Network.myDisplayName = 'Alice';
+        aw.Network.sessionId = 'aliceS';
+        aw.Network.auth = {currentUser: {uid: 'alice', email: 'alice@example.test', getIdToken: async () => 't'}};
+        aw.Network.flushSavesForSlot = async () => {};
+        aw.Network.sendHeartbeat = async () => {};
+        aw.Network.updateHighscore = () => {};
+        aw.Network.db = denyDb;
+
+        // 1) Create-Fehler auf invites rollt myTeam & meta zurück statt hängendem Trupp
+        await assert.rejects(aw.CoopSession.startAsHost('bob', 'Bob'), /Koop-Einladung konnte nicht zugestellt werden/);
+        assert.equal(dbState.coopDirect.accounts.alice?.myTeam || null, null);
+        const createdMeta = Object.values(dbState.coopDirect.teams || {})[0]?.meta;
+        assert.equal(createdMeta?.state, 'ended');
+
+        // 2) Simulierter Pre-Swap-Fehler in acquireLabSlot -> kein schwarzer Lockscreen, keine hängende Save-/Reload-Sperre
+        const bobLoad = loadBundle(bundle);
+        const bw = bobLoad.window;
+        try {
+            Object.defineProperty(bw, 'crypto', {configurable: true, value: aw.crypto});
+            bw.TextEncoder = TextEncoder;
+            bw.TextDecoder = TextDecoder;
+            bw.indexedDB = aw.indexedDB;
+            bw.PipDialog = {alert: async () => true, info: async () => true};
+            bw.document.body.innerHTML = `<div id="main-content"><div id="view-container"><canvas id="game-canvas" width="200" height="200"></canvas></div></div>`;
+            const bobSave = {...aliceSave, playerName: 'Bob', worldSeed: 222};
+            dbState.saves.bob['0'] = JSON.parse(JSON.stringify(bobSave));
+            bw.Game.MAP_W = 50; bw.Game.MAP_H = 50; bw.Game.WORLD_W = 10; bw.Game.WORLD_H = 10;
+            bw.Game.state = bw.JSON.parse(JSON.stringify(bobSave));
+            bw.Game.worldData = bw.JSON.parse(JSON.stringify({'1,2': {layout: map(), biome: 'wasteland'}}));
+            bw.Game.state.currentMap = bw.Game.worldData['1,2'].layout;
+            bw.Game.renderStaticMap = () => {};
+            bw.Game.draw = () => {};
+            bw.UI.update = () => {};
+            bw.UI.log = () => {};
+            bw.UI.stopJoystick = () => {};
+            bw.Network.active = true;
+            bw.Network.myId = 'bob';
+            bw.Network.myDisplayName = 'Bob';
+            bw.Network.sessionId = 'bobS';
+            bw.Network.auth = {currentUser: {uid: 'bob', email: 'bob@example.test', getIdToken: async () => 't'}};
+            bw.Network.flushSavesForSlot = async () => {};
+            bw.Network.sendHeartbeat = async () => {};
+            bw.Network.updateHighscore = () => {};
+            bw.Network.db = createScopedRtdbMock(dbState, () => Date.now()).db;
+            dbState.experimentalFriendPairs.alice.bob.status = 'accepted';
+
+            await bw.CoopSession.startAsHost('alice', 'Alice');
+            const origRef = db.ref.bind(db);
+            aw.Network.db = {
+                ref(path) {
+                    const r = origRef(path);
+                    if (String(path) === 'coopDirect/accounts/alice/slots/0') {
+                        return {
+                            ...r,
+                            set: async () => { throw new Error('Heimatstand weicht vom Cloud-Save ab.'); },
+                        };
+                    }
+                    return r;
+                },
+            };
+            const invite = await aw.CoopSession.findMyTeam();
+            assert.ok(invite);
+
+            await assert.rejects(
+                aw.CoopSession.joinAsGuest(invite),
+                /Heimatstand weicht vom Cloud-Save ab/
+            );
+            assert.equal(aw.CoopInputGuard.isLocked(), false, `CoopInputGuard gesperrt: save=${aw.CoopSaveGuard.isLocked()}, barrier=${aw.CoopReloadBarrier.isBlocked()}, lastErr=${aw.CoopSession.getState().lastError}, slot=${JSON.stringify(dbState.coopDirect.accounts.alice?.slots)}`);
+            assert.equal(aw.CoopSaveGuard.isLocked(), false, 'CoopSaveGuard darf nach Pre-Swap-Fehler nicht gesperrt bleiben');
+            assert.equal(aw.CoopReloadBarrier.isBlocked(), false, 'CoopReloadBarrier darf nach Pre-Swap-Fehler nicht blockiert bleiben');
+            assert.equal(aw.document.querySelector('.coop-transition-lock'), null);
+            assert.doesNotThrow(() => aw.Game.saveGame(true), 'Normales Speichern muss nach abgebrochenem Beitritt weiter funktionieren');
+            await bw.CoopSession.leave().catch(() => {});
+        } finally {
+            bobLoad.dom.window.close();
+        }
+    } finally {
+        aliceLoad.dom.window.close();
+    }
+});
+
