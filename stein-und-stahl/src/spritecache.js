@@ -21,7 +21,10 @@ export function cachedSprite(key, w, h, paint) {
   cv.width = Math.max(1, Math.ceil(w));
   cv.height = Math.max(1, Math.ceil(h));
   const c = cv.getContext('2d');
+  const t0 = performance.now();
   if (c) paint(c, cv.width, cv.height);
+  paintMs += performance.now() - t0;
+  paintCount++;
   spriteBytes += cv.width * cv.height * 4;
   if (spriteBytes > MAX_SPRITE_BYTES) {
     sprites.clear();
@@ -31,8 +34,18 @@ export function cachedSprite(key, w, h, paint) {
   return cv;
 }
 
+// Messung der Rasterzeit: wie viel Zeit kostet das einmalige Malen
+// einschließlich Palettenfilter? Nur so lässt sich belegen, ob ein
+// Bildraten-Einbruch vom Filter kommt oder vom Zeichnen je Bild.
+let paintMs = 0, paintCount = 0;
+
 export function spriteStats() {
-  return { count: sprites.size, megabytes: Math.round(spriteBytes / 1048576) };
+  return {
+    count: sprites.size,
+    megabytes: Math.round(spriteBytes / 1048576),
+    paintMs: Math.round(paintMs * 10) / 10,
+    paintCount,
+  };
 }
 
 export function clearSpriteCache() {

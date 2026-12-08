@@ -23,6 +23,7 @@ import { settingsHtml, bindSettings, syncSettings } from './settingsui.js';
 import { music } from './music.js';
 import { paintKeyArt } from './intro.js';
 import { paintMenuBackdrop } from './menuscene.js';
+import { retroize, retroPass } from './retro.js';
 import { drawLogo, paintLogo, LOGO_DURATION } from './logo.js';
 import { createIntro } from './introplayer.js';
 import {
@@ -43,7 +44,7 @@ const ISO_HH = TILE / 2;   // halbe Rautenhöhe — genau die Hälfte: 2:1
 // Wie weit die Kamera über die Kartenkante hinaus darf (in Kacheln).
 const VIEW_SLACK = 9;
 // Farbe, mit der Gebäude/Einheiten in den UI-Icons eingefärbt werden.
-const ICON_TEAM = { main: '#5aa9e6', dark: '#2b6ea8', light: '#bfe2ff' };
+const ICON_TEAM = { main: '#3c74a8', dark: '#204a6e', light: '#7fa8cc' };
 const SAVE_KEY = 'stein-stahl.save.v1';
 
 const canvas = document.getElementById('game');
@@ -117,7 +118,6 @@ const ui = {
   shake: 0,
   flash: 0,
   flashColor: null,
-  vignette: null,
 };
 
 // Alle Einstellungen liegen in src/settings.js; hier steht nur der aktuelle
@@ -259,9 +259,11 @@ function cameraLimits(zoom = ui.camera.zoom) {
   const b = viewBounds(screenW(), screenH(), zoom);
   const minX = b.x0 - ui.camera.x, maxX = b.x1 - ui.camera.x;
   const minY = b.y0 - ui.camera.y, maxY = b.y1 - ui.camera.y;
-  const slack = VIEW_SLACK;
-  // Erlaubter Bereich für die Kameramitte: die Karte soll das Bild füllen,
-  // höchstens VIEW_SLACK Kacheln dürfen über den Rand hinausragen.
+  // Die Karte muss das Bild füllen. Vorher waren hier 9 Kacheln Spielraum —
+  // auf großen Bildschirmen ragte der graue Rand damit sichtbar in die Ecken,
+  // und die Kamera durfte in leeres Land neben der Karte fahren.
+  const slack = 0;
+  // Erlaubter Bereich für die Kameramitte: die Karte soll das Bild füllen.
   const x0 = -minX - slack;   // linke Bildkante liegt höchstens `slack` links der Karte
   const x1 = g.size - maxX + slack;
   const y0 = -minY - slack;
@@ -280,9 +282,11 @@ function clampCamera() {
   const lim = cameraLimits();
   camera.x = Math.max(lim.x0, Math.min(lim.x1, camera.x));
   camera.y = Math.max(lim.y0, Math.min(lim.y1, camera.y));
-  // Harte Sicherung: die Kartenmitte muss im Bild bleiben, egal was rechnet.
-  camera.x = Math.max(-VIEW_SLACK, Math.min(g.size + VIEW_SLACK, camera.x));
-  camera.y = Math.max(-VIEW_SLACK, Math.min(g.size + VIEW_SLACK, camera.y));
+  // Harte Sicherung: die Kameramitte bleibt innerhalb der Karte, egal was
+  // rechnet. Ohne sie konnte ein einzelner Rechenfehler die Ansicht in den
+  // leeren Saum schieben.
+  camera.x = Math.max(0, Math.min(g.size, camera.x));
+  camera.y = Math.max(0, Math.min(g.size, camera.y));
 }
 
 /**
@@ -377,24 +381,34 @@ function createTileVariants(ts) {
   };
 }
 
-/** Aus vier Varianten ein 4×4-Kachel-Muster bauen (wiederholbar, ohne Naht). */
-function makeTilePattern(ts, variants) {
-  const cv = makeCanvas(ts * 4, ts * 4);
-  const c = cv.getContext('2d');
-  for (let y = 0; y < 4; y++) {
-    for (let x = 0; x < 4; x++) c.drawImage(variants[(x + y * 3) % 4], x * ts, y * ts);
-  }
-  return c.createPattern(cv, 'repeat');
+/**
+ * Muster für das Gelände. Jede Kachelart hat vier Varianten, und jede Variante
+ * ist ein eigenes, in sich nahtloses Muster. Die Kachel wählt ihre Variante
+ * über einen Streuwert — dadurch entstehen weder diagonale Bänder (die ein
+ * einziges, alle 256 Bildpunkte wiederholtes Muster erzeugt) noch sichtbare
+ * Kachelquadrate (die eine Helligkeitsänderung je Kachel erzeugt).
+ */
+function createTerrainPatterns(ts, tiles, groundTiles) {
+  const many = (list) => list.map((cv) => {
+    const tile = makeCanvas(ts, ts);
+    tile.getContext('2d').drawImage(cv, 0, 0);
+    return tile.getContext('2d').createPattern(tile, 'repeat');
+  });
+  return {
+    grass: many(groundTiles),
+    dirt: many(tiles.dirt),
+    water: many(tiles.water),
+    rock: many(tiles.rock),
+  };
 }
 
-/** Muster für das Gelände (einmal je Partie erzeugt). */
-function createTerrainPatterns(ts, tiles, groundTiles) {
-  return {
-    grass: makeTilePattern(ts, groundTiles),
-    dirt: makeTilePattern(ts, tiles.dirt),
-    water: makeTilePattern(ts, tiles.water),
-    rock: makeTilePattern(ts, tiles.rock),
-  };
+/** Variante einer Kachelart nach Position (stabil, ohne sichtbares Muster). */
+function tilePattern(kind, tx, ty) {
+  const set = ui.patterns && ui.patterns[kind];
+  if (!set) return null;
+  if (!Array.isArray(set)) return set;
+  const h = ((tx * 73856093) ^ (ty * 19349663)) >>> 0;
+  return set[h % set.length];
 }
 
 // Kanten laufen über die Kachelgrenze hinaus; so viel Rand braucht jedes Sprite.
@@ -504,8 +518,8 @@ function paintBlock(c, bx, by, ts, g) {
  * Fels fransen zum Gras aus.
  */
 function drawIsoTile(c, px, py, tile, tx, ty, g, ts) {
-  const pattern = tile === 2 ? ui.patterns.water : tile === 3 ? ui.patterns.rock
-    : tile === 1 ? ui.patterns.dirt : ui.patterns.grass;
+  const kind = tile === 2 ? 'water' : tile === 3 ? 'rock' : tile === 1 ? 'dirt' : 'grass';
+  const pattern = tilePattern(kind, tx, ty);
   c.save();
   isoPath(c, px, py);
   c.fillStyle = pattern;
@@ -687,7 +701,7 @@ function applyTerrainMacro() {
     const [bx, by] = key.split(':').map(Number);
     const c = cv.getContext('2d');
     c.save();
-    c.globalAlpha = 0.45;
+    c.globalAlpha = 0.3;
     // Nur die gemalten Rauten einfärben — 'overlay' würde die transparenten
     // Ecken des Blocks mitfüllen und als große farbige Flächen zeigen.
     c.globalCompositeOperation = 'source-atop';
@@ -1353,8 +1367,8 @@ function render(now) {
   }
   ctx.restore();
 
-  // Vignette und Einschlag-Blitz über der Welt, unter den Bedienelementen.
-  if (settings.effects === 'full') drawVignette(w, h);
+  // Einschlag-Blitz über der Welt, unter den Bedienelementen. Eine Vignette
+  // gibt es nicht mehr: die Originale hatten keine dunklen Ecken.
   if (ui.flash > 0.01) {
     // Kein flächiger Weißschleier: der Blitz sitzt als warmer Schein am Rand
     // und lässt die Mitte lesbar.
@@ -1374,22 +1388,7 @@ function render(now) {
   drawMinimap();
 }
 
-/** Weiche dunkle Ränder: zieht den Blick zur Mitte, ohne das Bild zu schwer zu machen. */
-function drawVignette(w, h) {
-  if (!ui.vignette || ui.vignetteW !== w || ui.vignetteH !== h) {
-    const v = ctx.createRadialGradient(w / 2, h * 0.46, Math.min(w, h) * 0.30, w / 2, h * 0.5, Math.max(w, h) * 0.76);
-    v.addColorStop(0, 'rgba(0,0,0,0)');
-    v.addColorStop(0.62, 'rgba(6,9,5,.16)');
-    v.addColorStop(1, 'rgba(4,6,3,.5)');
-    ui.vignette = v;
-    ui.vignetteW = w;
-    ui.vignetteH = h;
-  }
-  ctx.save();
-  ctx.fillStyle = ui.vignette;
-  ctx.fillRect(0, 0, w, h);
-  ctx.restore();
-}
+
 
 /** Kurz rütteln und aufblitzen — bei Angriffen und Verlusten. */
 function impact(strength = 0.6, color = '#ffd28a') {
@@ -1404,13 +1403,13 @@ function impact(strength = 0.6, color = '#ffd28a') {
 // Sehr weiche Farbflächen: morgens kühl, mittags klar, abends warm, nachts
 // tiefblau. Kein Bild, nur Verläufe.
 const LIGHT_KEYS = [
-  { at: 0.0, sky: '#8fa6c8', a: 0.44, warm: 0.0 },
-  { at: 0.14, sky: '#b9c3cf', a: 0.30, warm: 0.10 },
-  { at: 0.30, sky: '#fff1cf', a: 0.16, warm: 0.16 },
-  { at: 0.50, sky: '#fffdf2', a: 0.09, warm: 0.05 },
-  { at: 0.72, sky: '#ffb877', a: 0.24, warm: 0.28 },
-  { at: 0.86, sky: '#c98f86', a: 0.34, warm: 0.18 },
-  { at: 1.0, sky: '#8fa6c8', a: 0.44, warm: 0.0 },
+  { at: 0.0, sky: '#7e98be', a: 0.30, warm: 0.0 },
+  { at: 0.14, sky: '#a9b7c6', a: 0.20, warm: 0.08 },
+  { at: 0.30, sky: '#fff1cf', a: 0.10, warm: 0.12 },
+  { at: 0.50, sky: '#fffdf2', a: 0.05, warm: 0.03 },
+  { at: 0.72, sky: '#ffb877', a: 0.16, warm: 0.22 },
+  { at: 0.86, sky: '#bf8a80', a: 0.24, warm: 0.14 },
+  { at: 1.0, sky: '#7e98be', a: 0.30, warm: 0.0 },
 ];
 
 const hexRgb = (hex) => {
@@ -1517,13 +1516,27 @@ function drawCloudShadows(now, x0, y0, x1, y1, ts) {
     const span = (x1 - x0) + size * 2;
     const cx = x0 + ((b.x * span + t * b.speed * ts * 10) % span) - size;
     const cy = y0 + b.y * ((y1 - y0) + size * 2) - size;
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, size);
-    g.addColorStop(0, 'rgba(12, 22, 12, .085)');
-    g.addColorStop(0.6, 'rgba(12, 22, 12, .05)');
-    g.addColorStop(1, 'rgba(12, 22, 12, 0)');
-    ctx.fillStyle = g;
+    // Wolkenschatten als abgegrenzte, leicht ausgefranste Fläche mit einer
+    // Stufe — kein weicher Lichtkegel. Weiche Schatten waren einer der
+    // deutlichsten Unterschiede zu den Originalen.
+    const pts = [];
+    const edge = 14;
+    for (let i = 0; i < edge; i++) {
+      const a = (i / edge) * Math.PI * 2;
+      const jitter = 0.82 + ((Math.sin(i * 7.3 + b.seed) + 1) / 2) * 0.3;
+      pts.push([cx + Math.cos(a) * size * jitter, cy + Math.sin(a) * size * 0.62 * jitter]);
+    }
+    ctx.fillStyle = 'rgba(18, 30, 16, .07)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy, size, size * 0.62, 0.4, 0, Math.PI * 2);
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (const [x2, y2] of pts.slice(1)) ctx.lineTo(x2, y2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(18, 30, 16, .05)';
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0] + size * 0.12, pts[0][1] - size * 0.05);
+    for (const [x2, y2] of pts.slice(1)) ctx.lineTo(x2 + size * 0.12, y2 - size * 0.05);
+    ctx.closePath();
     ctx.fill();
   }
   ctx.restore();
@@ -1560,16 +1573,31 @@ function drawBuildingIcon(b) {
   const sw = Math.ceil(spanX * 2.6 + 24), sh = Math.ceil(spanY * 1.2 + bodyH + 60);
   const key = `biso:${b.type}:${b.player}`;
   const spr = cachedSprite(key, sw, sh, (c) => {
-    c.translate(sw / 2 + spanX * 0.35, sh - 26);
-    drawBuildingIso(c, b.type, color, 0, { spanX, spanY });
-    // Licht von links oben: linke Flächen kühl, rechte warm abgedunkelt.
-    c.globalCompositeOperation = 'source-atop';
-    const shadeG = c.createLinearGradient(-sw / 2, -sh, sw / 2, 0);
-    shadeG.addColorStop(0, 'rgba(120, 136, 164, .3)');
-    shadeG.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
-    shadeG.addColorStop(1, 'rgba(255, 214, 140, .16)');
-    c.fillStyle = shadeG;
-    c.fillRect(-sw / 2, -sh, sw, sh);
+    // Erst auf eine eigene Fläche malen: nur so lässt sich eine gleichmäßige
+    // dunkle Umrisslinie um den ganzen Bau legen — wie bei den Einheiten und
+    // wie in den Originalen. Ohne Umriss verschwimmt ein Gebäude mit dem
+    // Boden und wirkt wie eine Illustration statt wie ein Sprite.
+    const inner = makeCanvas(sw, sh);
+    const ic = inner.getContext('2d');
+    ic.translate(sw / 2 + spanX * 0.35, sh - 26);
+    drawBuildingIso(ic, b.type, color, 0, { spanX, spanY });
+    // Kein weicher Farbverlauf mehr darüber: der war einer der Gründe, warum
+    // die Bauten „modern" wirkten. Stattdessen die feste Palette der Originale.
+    retroize(ic, sw, sh, { sharpen: 0.45 });
+    // Dunkle Fassung der Silhouette als Umrissring.
+    const dark = makeCanvas(sw, sh);
+    const dc = dark.getContext('2d');
+    dc.drawImage(inner, 0, 0);
+    dc.globalCompositeOperation = 'source-atop';
+    dc.fillStyle = 'rgba(28, 20, 12, .95)';
+    dc.fillRect(0, 0, sw, sh);
+    const ring = Math.max(1.4, spanX * 0.035);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      c.drawImage(dark, Math.cos(a) * ring, Math.sin(a) * ring);
+    }
+    c.drawImage(dark, -ring * 0.35, ring * 0.6);
+    c.drawImage(inner, 0, 0);
   });
   const p = worldToScreen(b.tx + b.w / 2, b.ty + b.h / 2);
   ctx.save();
@@ -1711,6 +1739,10 @@ function drawUnitIcon(u, depth) {
       if (u.carrying > 0.05) drawCarried({ ...u, facing }, 1);
       drawUnit(c, figure, unitDef, animTime, 1, persp);
       c.restore();
+      // Alte Palette: harte Kanten, kräftige Farben, sichtbare Körnung.
+      // Das geschieht einmal je Sprite, nicht je Bild — sonst kostet es auf
+      // großen Bildschirmen spürbar Bildrate.
+      retroPass(c, w, w, { sharpen: 0 });
     });
   const up = worldToScreen(u.x, u.y);
   const uz = ui.camera.zoom;
@@ -1835,7 +1867,13 @@ function renderMenuScene() {
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   // Die gemalte Gasse trägt das Menü: Marktstände links, Fachwerk mit offener
   // Werkstatt rechts, Wimpelkette darüber — wie eine Titelszene im Vorbild.
-  try { paintMenuBackdrop(c, w, h); } catch (err) { console.warn('Menükulisse', err); }
+  try {
+    paintMenuBackdrop(c, w, h);
+    // Die Gasse auf die alte Palette bringen: harte Kanten, gesättigte Farben,
+    // sichtbare Körnung. Ohne diesen Schritt blieb das Menü weich und „modern",
+    // obwohl die Tafel darüber schon aus Holz war.
+    retroPass(c, w * dpr, h * dpr, { sharpen: 0.35, steps: 7, dither: 0.7 });
+  } catch (err) { console.warn('Menükulisse', err); }
 }
 
 /** Alte Startszene (Siedlung am Fluss) — bleibt für Ruhestands-Bildschirme. */
@@ -3572,7 +3610,12 @@ function frame(now) {
     pings[i].t -= dt;
     if (pings[i].t <= 0) pings.splice(i, 1);
   }
+  // Zeichenzeit messen: so lässt sich trennen, ob eine niedrige Bildrate vom
+  // Zeichnen je Bild kommt oder von der Umgebung (kalter Cache, CI-Rechner).
+  const tRender0 = performance.now();
   render(now);
+  ui.renderMs = ui.renderMs == null ? (performance.now() - tRender0)
+    : ui.renderMs * 0.9 + (performance.now() - tRender0) * 0.1;
   updateHud();
   if (now - lastPanelRefresh > 260) {
     lastPanelRefresh = now;

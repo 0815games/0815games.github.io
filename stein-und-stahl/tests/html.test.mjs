@@ -309,7 +309,9 @@ test('HUD zeigt Zuwachs, müßige Dorfbewohner und rüttelt bei Einschlägen', (
   }
   assert.match(mainSrc, /function flashResource/);
   assert.match(mainSrc, /function impact/);
-  assert.match(mainSrc, /function drawVignette/);
+  // Die Originale hatten keine Vignette: ein dunkler Rand ist ein moderner
+  // Bildeffekt und darf nicht zurückkommen.
+  assert.equal(/function drawVignette/.test(mainSrc), false, 'Vignette ist zurück');
   assert.match(css, /\.delta\.up/, 'Stylesheet für Rohstoff-Zuwachs fehlt');
   assert.match(css, /\.idle-count/, 'Stylesheet für den Idle-Zähler fehlt');
   assert.match(sfxSrc, /anvil\(\)/, 'Hammerschlag-Klang fehlt');
@@ -412,7 +414,11 @@ test('Gelände liegt in Blöcken und entsteht im Leerlauf', () => {
   assert.match(mainSrc, /requestIdleCallback/, 'Gelände entsteht nicht im Leerlauf');
   // In der Raute bekommt jede Kachel ihr Muster zugewiesen (Gras, Erde,
   // Wasser, Fels) — vorher war es eine rechteckige Musterfläche.
-  assert.match(mainSrc, /ui\.patterns\.(grass|dirt|water|rock)/, 'Grundfläche wird nicht als Muster gefüllt');
+  // Vier Varianten je Kachelart: ein einziges Muster wiederholte sich alle
+  // 256 Bildpunkte und zeichnete diagonale Bänder auf die Karte.
+  assert.match(mainSrc, /function tilePattern/, 'Kachelvariante wird nicht gewählt');
+  assert.match(mainSrc, /grass: many\(groundTiles\)/, 'Gras hat keine vier Varianten');
+  assert.match(mainSrc, /dirt: many\(tiles\.dirt\)/, 'Erde hat keine vier Varianten');
   assert.match(mainSrc, /function isoPath/, 'Kacheln sind keine Rauten');
   assert.match(mainSrc, /ISO_HW/, 'Isometrische Projektion fehlt');
 });
@@ -421,6 +427,57 @@ test('Figuren und Gebäude haben Umriss und Licht', () => {
   assert.match(mainSrc, /source-atop/, 'Silhouetten-Einfärbung fehlt');
   assert.match(mainSrc, /rgba\(24, 18, 12, \.9\)/, 'Einheiten ohne dunklen Umriss');
   assert.match(mainSrc, /cachedSprite\(key, sw, sh/, 'Gebäude werden nicht als Sprite gerastert');
+});
+
+test('Look der Originale: feste Palette statt Verläufe', async () => {
+  const retroSrc = await readFile(resolve(root, 'src/retro.js'), 'utf8');
+  // Palette, Dithering, Sättigung — die drei Hebel, mit denen der alte
+  // 256-Farben-Eindruck entsteht.
+  assert.match(retroSrc, /PALETTE_STEPS/, 'Keine Palettenstufen festgelegt');
+  assert.match(retroSrc, /BAYER4/, 'Kein geordnetes Dithering');
+  assert.match(retroSrc, /SATURATION/, 'Keine Sättigungsanhebung');
+  assert.match(retroSrc, /export function retroPass/, 'Palettenfilter fehlt');
+  // Palettenfilter muss auf Figuren, Bauten und Gelände liegen.
+  assert.match(mainSrc, /retroPass\(c, w, w, \{ sharpen: 0 \}\)/, 'Figuren ohne Palettenfilter');
+  assert.match(mainSrc, /retroize\(ic, sw, sh/, 'Gebäude ohne Palettenfilter');
+  // Gebäude brauchen wie die Einheiten eine dunkle Umrisslinie, sonst
+  // verschwimmen sie mit dem Boden.
+  assert.match(mainSrc, /const dark = makeCanvas\(sw, sh\)/, 'Gebäude ohne dunklen Umriss');
+  assert.match(mainSrc, /retroPass\(c, w \* dpr, h \* dpr/, 'Menükulisse ohne Palettenfilter');
+  // Kein weicher Lichtverlauf über den Gebäuden mehr.
+  assert.equal(/const shadeG = c\.createLinearGradient/.test(mainSrc), false,
+    'Gebäude bekommen wieder einen weichen Verlauf');
+});
+
+test('Kamera lässt die Karte das Bild füllen', () => {
+  const start = mainSrc.indexOf('function cameraLimits(');
+  const body = mainSrc.slice(start, start + 1200);
+  // 9 Kacheln Spielraum ließen den grauen Rand in die Bildecken ragen.
+  assert.match(body, /const slack = 0;/, 'Kamera hat wieder Spielraum über den Kartenrand');
+  assert.equal(/VIEW_SLACK, Math\.min\(g\.size \+ VIEW_SLACK/.test(mainSrc), false,
+    'Harte Sicherung erlaubt wieder das Verlassen der Karte');
+});
+
+test('Gelände ohne diagonale Bänder', () => {
+  // Ein einziges, alle 256 Bildpunkte wiederholtes Muster zieht diagonale
+  // Bänder über die Karte; eine Helligkeitsänderung je Kachel erzeugt ein
+  // Schachbrett. Beides ist auf den Fotos aufgetreten — beides darf nicht
+  // zurückkommen.
+  assert.match(mainSrc, /function tilePattern/, 'Es gibt keine Kachelvarianten');
+  assert.match(mainSrc, /tilePattern\(kind, tx, ty\)/, 'Kachelvariante wird nicht je Kachel gewählt');
+  assert.equal(/c\.translate\(\(ho % 97\)/.test(mainSrc), false, 'Kacheltextur wird verschoben');
+  assert.equal(/patchTone/.test(mainSrc), false, 'Helligkeitsstufen je Kachel sind zurück');
+});
+
+test('Oberfläche in Holz und Pergament, gotische Schrift', async () => {
+  // Die Oberfläche war aus Glas, mit weichen Schatten und serifenloser
+  // Systemschrift. Beides ist der Grund für den „modernen" Eindruck.
+  assert.match(css, /font-family: 'Grenze Gotisch'/, 'Keine gotische Schrift eingebunden');
+  assert.match(css, /@font-face/, 'Schriftdatei wird nicht geladen');
+  assert.match(css, /--wood-edge/, 'Keine Holzfarben definiert');
+  assert.equal(/backdrop-filter: blur\((8|10)px\)/.test(css), false,
+    'Glas-Effekt ist zurück');
+  assert.match(css, /sprites\.js|fonts\/grenze-gotisch\.ttf/, 'Schriftdatei fehlt im Stylesheet');
 });
 
 test('Neuerungen sind sichtbar, nicht nur im Tagebuch versteckt', async () => {
@@ -605,8 +662,12 @@ test('Hauptmenü: Leiste, Wappen und Kulisse', () => {
   for (const part of ['menu-hall', 'menu-emblem', 'menu-shield', 'shield-plate']) {
     assert.match(cssSrc, new RegExp(`\\.${part}`), `Stylesheet für ${part} fehlt`);
   }
-  // Die Grundkarte darf weiterhin nicht über den Bildschirm hinauswachsen.
-  assert.match(cssSrc, /max-height: calc\(100vh - 28px\)/, 'Startkarte kann über den Bildschirm hinauswachsen');
+  // Die Startkarte darf nicht über den Bildschirm hinauswachsen. Der Rand ist
+  // 20 px statt 28 px, damit auf 360×640 auch die Fußzeile im Bild bleibt.
+  assert.match(cssSrc, /max-height: calc\(100vh - 20px\)/, 'Startkarte kann über den Bildschirm hinauswachsen');
+  // Für sehr niedrige Fenster gibt es eigene Regeln — sonst rutscht die
+  // Fußzeile unter den Rand.
+  assert.match(cssSrc, /@media \(max-height: 700px\)/, 'Keine Regeln für niedrige Fenster');
 });
 
 test('Neue Partie schließt das Menü und startet die Uhr', () => {

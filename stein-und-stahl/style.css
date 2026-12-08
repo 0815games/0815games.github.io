@@ -1,3 +1,12 @@
+/* Schrift der Originale: gotisch, kräftig, mit Ecken. Die Datei liegt lokal,
+   damit nichts nachgeladen werden muss. */
+@font-face {
+  font-family: 'Grenze Gotisch';
+  src: url('fonts/grenze-gotisch.ttf') format('truetype-variations'),
+       url('fonts/grenze-gotisch.ttf') format('truetype');
+  font-weight: 300 900;
+  font-display: swap;
+}
 /* Stein & Stahl — Oberfläche */
 :root {
   --panel: linear-gradient(180deg, rgba(31, 35, 26, .95), rgba(19, 22, 16, .96));
@@ -10,7 +19,10 @@
   --red: #e6604f;
   --blue: #7fd1f0;
   --shadow: 0 14px 34px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .35);
-  font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+  /* Gotische Schrift wie in den Originalen (Grenze Gotisch, OFL — siehe
+     fonts/OFL-GrenzeGotisch.txt). Vorher stand hier eine serifenlose
+     Systemschrift; genau das ließ die Oberfläche „modern" aussehen. */
+  font-family: 'Grenze Gotisch', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
 }
 
 * { box-sizing: border-box; }
@@ -60,7 +72,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border-radius: 10px;
   background: var(--panel);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(8px);
+  /* Kein Glas-Effekt: die Originale hatten harte, undurchsichtige Tafeln. */
 }
 .res-item {
   display: flex;
@@ -320,8 +332,7 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   border: 1px solid var(--panel-edge);
   border-radius: 14px;
   background: var(--panel);
-  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 245, 214, .09);
-  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 222, 160, .22);
 }
 .panel-head { display: flex; align-items: flex-start; gap: 10px; }
 .panel-head .ico-art { width: 44px; height: 44px; }
@@ -507,7 +518,7 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   place-items: center;
   padding: 18px;
   background: radial-gradient(ellipse at 50% 30%, rgba(24, 30, 20, .82), rgba(8, 10, 8, .96));
-  backdrop-filter: blur(3px);
+  /* Kein Weichzeichnen hinter dem Menü. */
   overflow: auto;
 }
 .overlay[hidden] { display: none; }
@@ -528,9 +539,10 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   margin: 4px 0 8px;
   font-size: clamp(32px, 6vw, 52px);
   font-weight: 800;
-  letter-spacing: -.02em;
-  color: #fff3d4;
-  text-shadow: 0 3px 0 #40331a, 0 10px 30px #000c;
+  letter-spacing: .02em;
+  color: #f3d489;
+  /* Dunkle Kontur statt weichem Schein: gemalte Schrift der Originale. */
+  text-shadow: 2px 2px 0 #241708, -1px -1px 0 #241708, 1px -1px 0 #241708, -1px 1px 0 #241708;
 }
 .kicker { margin: 0; color: var(--gold); font-size: 10px; letter-spacing: .3em; text-transform: uppercase; }
 .tagline { margin: 0 auto 18px; max-width: 460px; color: #d8cfb6; font-size: 14px; line-height: 1.6; }
@@ -712,7 +724,7 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   pointer-events: none;
 }
 .overlay {
-  background: radial-gradient(ellipse at 50% 40%, rgba(12, 16, 12, .1), rgba(8, 10, 8, .82));
+  background: radial-gradient(ellipse at 50% 45%, rgba(12, 16, 12, .02), rgba(8, 10, 8, .55));
   backdrop-filter: none;
 }
 .menu-card {
@@ -726,7 +738,8 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   box-shadow: 0 40px 90px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 244, 214, .12);
 }
 .menu-card h1 {
-  background: linear-gradient(180deg, #fff7e0, #e6c98a 62%, #b9975a);
+  background: none;
+  color: #f3d489;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1537,7 +1550,10 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
 
 .menu-card.menu-start {
   width: min(1080px, 100%);
-  max-height: calc(100vh - 28px);
+  /* Auf flachen Fenstern bleibt die Karte im Bild: sie darf nicht höher
+     werden als das Fenster abzüglich Rand. Sonst stehen Fußzeile und
+     Fassungszeile auf 360×640 unter dem Rand (aus Runde 13 offen). */
+  max-height: calc(100vh - 20px);
   display: grid;
   grid-template-columns: minmax(250px, 0.9fr) minmax(240px, 1.15fr) minmax(180px, 0.62fr);
   grid-template-areas:
@@ -1777,4 +1793,161 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
    das Logo aus — hier gilt das nicht. */
 @media (max-width: 860px) {
   .menu-card.menu-start .menu-logo { display: block; }
+}
+
+/* ===================================================== Look der Originale */
+/* Warum diese Sektion: Die Oberfläche war „modern" — Glas, weiche Schatten,
+   runde Ecken, entsättigte Farben. Die Originale (1997–1999) hatten stattdessen
+   Holz- und Steintafeln mit harten Kanten, Messingkanten und einer festen
+   kleinen Farbpalette. Das wird hier nachgezogen — nicht als Verzierung,
+   sondern weil genau diese Unterschiede den „modernen" Eindruck machen. */
+:root {
+  --wood-dark: #3a2614;
+  --wood: #5b3d20;
+  --wood-light: #7a5530;
+  --wood-edge: #2a1a0d;
+  --brass: #c9a04a;
+  --brass-light: #f0d38a;
+  --stone: #6d6658;
+  --stone-edge: #3a352c;
+  --paper: #e6d5ac;
+  --ink-dark: #2b1d10;
+  /* Harte, kantige Schatten statt weicher Streuung. */
+  --shadow: 0 3px 0 #1a1108, 0 6px 0 #0d0804;
+}
+
+/* Tafeln aus Holz: Maserung als Streifen, Messingleiste oben, harte Kante. */
+.panel, .topbar .stat, .res, .minimap-wrap, .build-bar, .info-panel {
+  border: 2px solid var(--wood-edge) !important;
+  border-radius: 4px !important;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 226, 170, .05) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, var(--wood-light), var(--wood) 42%, var(--wood-dark)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 170, .28),
+    inset 0 -2px 0 rgba(0, 0, 0, .45),
+    0 3px 0 #150d05,
+    0 5px 10px rgba(0, 0, 0, .45) !important;
+  color: #f6e6c2;
+}
+/* Kopfzeile: Beschriftungen in Messing, Zahlen in Papierfarbe. */
+.res-item b, .stat b { color: #fdf0ce; text-shadow: 0 1px 0 #1c1208; }
+.res-item i, .stat i { filter: saturate(1.35) contrast(1.12); }
+
+/* Knöpfe: ausgeschlagenes Holz mit Messingrahmen, kein Verlauf nach innen. */
+#btn-menu, #btn-journal, .icon-btn, .idle-btn, .keys-close, .journal-close,
+.menu-actions button, .settings-foot button, .journal button {
+  border: 2px solid var(--wood-edge) !important;
+  border-radius: 4px !important;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 230, 180, .06) 0 2px, transparent 2px 6px),
+    linear-gradient(180deg, #86603a, #5e3f22 55%, #412a15) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 186, .35), 0 2px 0 #1a1108 !important;
+  color: #fbeecd !important;
+  text-shadow: 0 1px 0 #1a1108;
+  transition: none !important;
+}
+#btn-menu:hover, #btn-journal:hover, .icon-btn:hover, .idle-btn:hover,
+.menu-actions button:hover:not([disabled]) {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 236, 190, .09) 0 2px, transparent 2px 6px),
+    linear-gradient(180deg, #a3743f, #74512c 55%, #52371c) !important;
+  border-color: var(--brass) !important;
+  transform: none !important;
+}
+.menu-actions .primary, .settings-foot .primary, .menu-hall .hall.primary {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 240, 200, .1) 0 2px, transparent 2px 6px),
+    linear-gradient(180deg, #d8b25c, #b8873a 52%, #8a5f22) !important;
+  border-color: var(--wood-edge) !important;
+  color: #241708 !important;
+  text-shadow: 0 1px 0 rgba(255, 240, 200, .45) !important;
+}
+
+/* Fenster (Tagebuch, Einstellungen, Neuigkeiten): Pergament auf Holz. */
+.journal, .whatsnew .wn-card {
+  border: 3px solid var(--wood-edge) !important;
+  border-radius: 6px !important;
+  background:
+    repeating-linear-gradient(90deg, rgba(120, 80, 40, .05) 0 3px, transparent 3px 9px),
+    linear-gradient(180deg, #e8d7ae, #d8c295 60%, #c4ab7c) !important;
+  box-shadow: inset 0 0 0 2px rgba(120, 84, 40, .35), 0 6px 0 #150d05, 0 14px 26px rgba(0, 0, 0, .5) !important;
+  color: #2b1d10 !important;
+}
+.journal * , .whatsnew .wn-card * { color: #2b1d10; }
+.journal .jt.on, .journal .jt:hover { background: rgba(120, 84, 40, .18) !important; }
+.journal .jt { border-radius: 3px !important; }
+.journal-tabs { border-bottom: 2px solid rgba(80, 54, 24, .4); }
+
+/* Menü: Bauwerk statt Glas. */
+.overlay { background: radial-gradient(ellipse at 50% 42%, rgba(10, 12, 9, .35), rgba(6, 8, 6, .9)) !important; }
+.menu-card {
+  border: 3px solid #1c1208 !important;
+  border-radius: 6px !important;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 226, 170, .045) 0 2px, transparent 2px 8px),
+    linear-gradient(180deg, #4a3320, #33220f 62%, #241708) !important;
+  box-shadow: inset 0 0 0 2px rgba(201, 160, 74, .35), 0 6px 0 #120b04, 0 18px 30px rgba(0, 0, 0, .55) !important;
+  color: #f7e8c6;
+}
+.menu-card.menu-start { border-color: #1c1208 !important; }
+.menu-hall .hall {
+  border: 2px solid #20140a !important;
+  border-radius: 3px !important;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 230, 180, .07) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, #6b4a28, #503419 60%, #38230f) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 186, .3), 0 2px 0 #150d05 !important;
+}
+.menu-hall .hall:hover:not([disabled]) { transform: none !important; filter: brightness(1.12); border-color: var(--brass) !important; }
+.menu-hall .hall-ico { border-radius: 2px !important; border: 2px solid #20140a !important; }
+.shield-plate, .diff-row button {
+  border: 2px solid #20140a !important;
+  border-radius: 3px !important;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 230, 180, .06) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, #5d4126, #422c15 60%, #2e1d0c) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 186, .26), 0 2px 0 #150d05 !important;
+}
+.diff-row button.on { background: linear-gradient(180deg, #8d6a33, #63481f 60%, #452f13) !important; border-color: var(--brass) !important; }
+.shield-tip { color: #e2d2ae !important; }
+
+/* Ränder: keine Unschärfe, keine runden Ecken. */
+.minimap-wrap { padding: 4px; }
+#minimap { border: 2px solid #20140a; border-radius: 1px; image-rendering: pixelated; }
+#game { image-rendering: auto; }
+@media (min-resolution: 1.5dppx) {
+  /* Nichts glätten, was gemalt ist: sonst verwischt die Palette wieder. */
+  #game { image-rendering: auto; }
+}
+
+/* Die gotische Schrift läuft schmaler und wirkt bei gleicher Größe kleiner:
+   Zahlen und Knöpfe etwas größer setzen, damit die Lesbarkeit bleibt. */
+.res-item b, .stat b, .hint, #phase-stat { font-size: 1.08em; letter-spacing: .02em; }
+.stat, .res-item { font-weight: 600; }
+.build-bar button, .menu-actions button, .idle-btn, .icon-btn {
+  font-weight: 700; letter-spacing: .04em; text-transform: none;
+}
+.journal h2, .journal h3, .whatsnew h2, .menu-card h2 { letter-spacing: .03em; }
+
+
+/* Sehr niedrige Fenster (360×640 im Hochformat): die mittlere Spalte gibt
+   Platz ab, damit die Fußzeile im Bild bleibt statt unter den Rand zu
+   rutschen. */
+@media (max-height: 700px) {
+  .menu-card.menu-start { padding: 10px 14px; gap: 6px 14px; }
+  .menu-start .menu-logo canvas { aspect-ratio: 4.2 / 1; min-height: 40px; }
+  .menu-start .tagline { display: none; }
+  .menu-start .menu-foot { font-size: 10.5px; }
+  .menu-hall { gap: 6px; }
+  .menu-hall .hall { padding: 6px 8px; }
+  .menu-hall .hall b { font-size: 13px; }
+  .menu-hall .hall small { display: none; }
+  .shield-tip { display: none; }
+  .diff-row button small { display: none; }
+}
+@media (max-height: 620px) {
+  .menu-card.menu-start { padding: 8px 12px; gap: 4px 12px; }
+  .menu-start .kicker { font-size: 9px; }
+  .menu-start .menu-foot { font-size: 10px; }
 }

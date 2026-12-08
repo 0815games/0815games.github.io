@@ -244,24 +244,45 @@ export function paintMenuBackdrop(c, w, h, t = 0) {
   const r = mulberry(20261);
 
   // ---- Himmel und Ferne
-  const sky = c.createLinearGradient(0, 0, 0, horizon + h * 0.08);
-  sky.addColorStop(0, '#22303c');
-  sky.addColorStop(0.4, '#5b6a68');
-  sky.addColorStop(0.72, '#a89272');
-  sky.addColorStop(1, '#d8b183');
-  c.fillStyle = sky;
-  c.fillRect(0, 0, w, horizon + h * 0.12);
-  // Sonnenlicht von hinten links
-  const sun = c.createRadialGradient(w * 0.62, horizon * 0.5, 0, w * 0.62, horizon * 0.5, w * 0.45);
-  sun.addColorStop(0, 'rgba(255, 226, 170, .55)');
-  sun.addColorStop(0.45, 'rgba(255, 200, 130, .16)');
-  sun.addColorStop(1, 'rgba(255, 190, 110, 0)');
-  c.fillStyle = sun;
-  c.fillRect(0, 0, w, horizon + h * 0.1);
+  // Himmel als getreppte Streifen statt weichem Verlauf: die alten Titelbilder
+  // waren gemalt und hatten sichtbare Farbstufen, keine fotorealistische
+  // Unschärfe. Kräftiger, wärmer und heller als vorher — der Grauschleier war
+  // einer der Gründe, warum die Szene „modern" und flau wirkte.
+  const skyBands = ['#2a4a63', '#3d6076', '#5f7d84', '#8a9581', '#b39a72', '#d9ac74', '#edc287'];
+  const skyH = horizon + h * 0.12;
+  for (let i = 0; i < skyBands.length; i++) {
+    c.fillStyle = skyBands[i];
+    const y0 = Math.round((i / skyBands.length) * skyH);
+    const y1 = Math.round(((i + 1) / skyBands.length) * skyH);
+    c.fillRect(0, y0, w, y1 - y0);
+  }
+  // Sonne als harte Scheibe mit zwei Ringen — kein Glow.
+  const sunX = w * 0.66, sunY = horizon * 0.72, sunR = Math.min(w, h) * 0.035;
+  c.fillStyle = 'rgba(255, 226, 160, .22)';
+  c.beginPath(); c.arc(sunX, sunY, sunR * 2.3, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#ffe6ae';
+  c.beginPath(); c.arc(sunX, sunY, sunR, 0, Math.PI * 2); c.fill();
+  // Wolkenbänder, unten flach abgeschnitten.
+  c.save();
+  c.globalAlpha = 0.5;
+  for (let i = 0; i < 7; i++) {
+    const cy = horizon * (0.1 + i * 0.11) + Math.sin(i * 2.1) * h * 0.012;
+    const cw = w * (0.18 + r() * 0.3);
+    const cx = r() * w - cw * 0.3;
+    c.fillStyle = i % 2 ? '#e8cfa8' : '#c8b6a0';
+    c.beginPath();
+    c.moveTo(cx, cy + h * 0.022);
+    c.lineTo(cx + cw * 0.2, cy);
+    c.lineTo(cx + cw * 0.55, cy - h * 0.006);
+    c.lineTo(cx + cw, cy + h * 0.016);
+    c.closePath();
+    c.fill();
+  }
+  c.restore();
 
   // Dächer und Türme im Dunst
   c.save();
-  c.globalAlpha = 0.55;
+  c.globalAlpha = 0.7;
   for (let i = 0; i < 14; i++) {
     const x = (i / 14) * w + r() * 30 - 15;
     const bw = w * (0.05 + r() * 0.07);
@@ -290,14 +311,14 @@ export function paintMenuBackdrop(c, w, h, t = 0) {
   c.restore();
   // Dunstschleier
   const mist = c.createLinearGradient(0, horizon - h * 0.16, 0, horizon + h * 0.1);
-  mist.addColorStop(0, 'rgba(238, 226, 200, .1)');
-  mist.addColorStop(0.6, 'rgba(238, 226, 200, .34)');
-  mist.addColorStop(1, 'rgba(238, 226, 200, .1)');
+  mist.addColorStop(0, 'rgba(246, 226, 190, .04)');
+  mist.addColorStop(0.6, 'rgba(246, 226, 190, .14)');
+  mist.addColorStop(1, 'rgba(246, 226, 190, .04)');
   c.fillStyle = mist;
   c.fillRect(0, horizon - h * 0.16, w, h * 0.3);
 
   // ---- Pflaster
-  c.fillStyle = '#4a453c';
+  c.fillStyle = '#584f41';
   c.fillRect(0, horizon, w, h - horizon);
   cobbles(c, w, h, horizon + h * 0.02);
 

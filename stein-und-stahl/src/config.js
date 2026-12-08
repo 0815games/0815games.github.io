@@ -168,9 +168,12 @@ export const DIFFICULTIES = {
   },
 };
 
+// Spielerfarben wie in den Originalen: kräftig, aber gedämpft und warm
+// abgestimmt. Das grelle Himmelblau von vorher stach aus der Landschaft heraus
+// wie ein Werbeschild.
 export const PLAYER_COLORS = [
-  { id: 0, name: 'Blau', main: '#5aa9e6', dark: '#2b6ea8', light: '#bfe2ff' },
-  { id: 1, name: 'Rot', main: '#e6604f', dark: '#a33327', light: '#ffc3ba' },
+  { id: 0, name: 'Blau', main: '#3c74a8', dark: '#204a6e', light: '#7fa8cc' },
+  { id: 1, name: 'Rot', main: '#b8462f', dark: '#7c2a1b', light: '#d98a6e' },
 ];
 
 export function unitCost(type) { return { ...UNITS[type].cost }; }
