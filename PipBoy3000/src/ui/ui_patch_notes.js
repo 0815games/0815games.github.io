@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.82',
+    datum: '2026-11-24',
+    title: 'Zuverlässige Social-Toasts & Popups, case-tolerante Namenssuche & stabiler Cloud-Save-Abgleich',
+    punkte: [
+      'Realtime-Verbindungsstatus & Toasts (`firebase-sdk.js`, `ui_core.js`, `ui_friends.js`): `Network.db.ref(".info/*").once("value")` liest `.info/connected` und `.info/serverTimeOffset` über `onValue` statt des fehlerhaften `get()`-Pfads im modularen Firebase-SDK, sodass `startSocialNotice` und die Namensregistrierung wieder zuverlässig als online erkannt werden. Zudem ist `UI.toast` nun direkt auf `UI` definiert; neue Freundschaftsanfragen und Koop-Einladungen zeigen auch in der Freunde-Ansicht Toast, Popup, `.social-alert-glow` und aktualisieren die Liste sofort.',
+      'Case-tolerante Namenssuche (`social.js`): Solange `experimentalSocialCasePhase` noch nicht auf `ready` steht, prüft `Social.sucheDetail()` kanonische Schreibweisen (exakt, GROSS, klein, Titel) gegen `experimentalSocialNames`, sodass Namen unabhängig von Groß- und Kleinschreibung gefunden werden und bei echten Mehrdeutigkeiten weiterhin sicher abbrechen.',
+      'Koop-Beitritt & Cloud-Save-Abgleich (`coop-session.js`): `applyCloudSave` normalisiert den Heimatstand (`view`, `inDialog`, `enemy`, `WorldWeather.ensureState`, `Navigation.stand`) konsistent vor dem Digest-Abgleich und speichert veränderte Normalisierungen erneut in die Cloud zurück, damit der Beitritt nicht an Abweichungen zwischen lokalem RAM und RTDB-Snapshot scheitert.'
+    ]
+  },
+  {
     version: '14.0.81',
     datum: '2026-11-24',
     title: 'Saubere Koop-Fehlerbehandlung, sichere Systemdialoge & kompaktes Freunde-Menü',

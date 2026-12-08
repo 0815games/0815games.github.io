@@ -43,11 +43,16 @@ Object.assign(UI, {
         const reject = document.getElementById('social-popup-reject');
         const coopJoin = document.getElementById('social-popup-coop-join');
         let currentSignature = '', currentAction = null, currentCoopInvite = null, lastCoopInviteId = '';
+        let liveConnected = null;
+        let knownRequestUids = new Set();
         if (close) close.onclick = () => { dismissed = currentSignature; if (popup) popup.hidden = true; };
         if (open) open.onclick = () => {
             dismissed = currentSignature;
             if (popup) popup.hidden = true;
-            if (valid() && Game.state.view !== 'friends' && !Game.state.inDialog) this.switchView('friends');
+            if (valid() && !Game.state.inDialog) {
+                if (Game.state.view !== 'friends') this.switchView('friends');
+                else if (typeof this.refreshFriendsNow === 'function') this.refreshFriendsNow();
+            }
         };
         const valid = () => {
             if (stopped || !Game.state || Game.state.isGameOver) return false;
@@ -104,7 +109,11 @@ Object.assign(UI, {
             if (pending || actionBusy) return;
             pending = true;
             try {
-                const connected = (await Network.db.ref('.info/connected').once('value')).val();
+                const connected = liveConnected === true
+                    ? true
+                    : (liveConnected === false
+                        ? false
+                        : (await Network.db.ref('.info/connected').once('value')).val());
                 if (!valid()) return;
                 if (connected !== true) { this.socialNoticeAnzeige(0); if (popup) popup.hidden = true; return; }
                 const friends = await Social.liste().catch(() => []);
@@ -125,18 +134,32 @@ Object.assign(UI, {
                 if (accept) accept.hidden = !currentAction;
                 if (reject) reject.hidden = !currentAction;
                 if (coopJoin) coopJoin.hidden = !(hasCoopInvite && !requests.length);
+                const newRequests = requests.filter(r => !knownRequestUids.has(r.uid));
+                const removedRequests = [...knownRequestUids].some(uid => !requests.some(r => r.uid === uid));
+                knownRequestUids = new Set(requests.map(r => r.uid));
+                const notifyToast = (msg, cls) => {
+                    if (typeof this.toast === 'function') this.toast(msg, cls);
+                    else if (typeof this.log === 'function') this.log(msg, cls);
+                };
+                if (newRequests.length > 0 || removedRequests) {
+                    if (Game.state.view === 'friends' && typeof this.refreshFriendsNow === 'function') {
+                        this.refreshFriendsNow();
+                    }
+                    if (newRequests.length > 0 && (!window.PipSettings || window.PipSettings.get('socialPopups')) && !['combat', 'dead'].includes(Game.state.view)) {
+                        const msg = newRequests.length === 1
+                            ? `👥 Neue Freundschaftsanfrage von ${newRequests[0].name || 'Spieler'}!`
+                            : `👥 ${newRequests.length} neue Freundschaftsanfragen erhalten!`;
+                        notifyToast(msg, 'text-yellow-400 font-bold');
+                        if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('open');
+                    }
+                }
                 if (hasCoopInvite && coopInvite.id !== lastCoopInviteId) {
                     lastCoopInviteId = coopInvite.id;
                     if (Game.state.view === 'friends' && typeof this.refreshFriendsNow === 'function') {
                         this.refreshFriendsNow();
                     }
                     if ((!window.PipSettings || window.PipSettings.get('socialPopups')) && !['combat', 'dead'].includes(Game.state.view)) {
-                        if (typeof this.log === 'function') {
-                            this.log(`📡 Koop-Einladung von ${coopInvite.hostName || 'Freund'} erhalten! (siehe FREUNDE)`, 'text-cyan-300 font-bold');
-                        }
-                        if (typeof this.toast === 'function') {
-                            this.toast(`📡 Koop-Einladung von ${coopInvite.hostName || 'Freund'}!`, 'text-cyan-300');
-                        }
+                        notifyToast(`📡 Koop-Einladung von ${coopInvite.hostName || 'Freund'} erhalten! (siehe FREUNDE)`, 'text-cyan-300 font-bold');
                         if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('open');
                     }
                 } else if (!hasCoopInvite && lastCoopInviteId) {
@@ -148,7 +171,7 @@ Object.assign(UI, {
                 if (!requests.length && !count) { dismissed = ''; if (popup) popup.hidden = true; }
                 else if (popup && popupText) {
                     const popupsErlaubt = !window.PipSettings || window.PipSettings.get('socialPopups');
-                    const viewAllowed = !['combat', 'dead'].includes(Game.state.view) && (hasCoopInvite || Game.state.view !== 'friends');
+                    const viewAllowed = !['combat', 'dead'].includes(Game.state.view);
                     const safe = popupsErlaubt && viewAllowed && !Game.state.inDialog;
                     popup.hidden = !safe || dismissed === currentSignature;
                     const parts = [];
@@ -181,12 +204,17 @@ Object.assign(UI, {
                         let initial = true;
                         const fn = ref.on('value', snap => {
                             const val = snap && typeof snap.val === 'function' ? snap.val() : null;
+                            if (path === '.info/connected') {
+                                liveConnected = val === true ? true : (val === false ? false : null);
+                            }
                             if (initial) {
                                 initial = false;
-                                if (path === '.info/connected') return;
-                                if (!val || (typeof val === 'object' && !Object.keys(val).length)) return;
+                                if (path === '.info/connected') {
+                                    if (val !== true) return;
+                                } else if (!val || (typeof val === 'object' && !Object.keys(val).length)) {
+                                    return;
+                                }
                             }
-                            if (path === '.info/connected' && val !== true) return;
                             scheduleRealtimeCheck();
                         });
                         listeners.push({ref, fn});

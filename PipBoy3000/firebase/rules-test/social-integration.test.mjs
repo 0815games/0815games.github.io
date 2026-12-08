@@ -144,7 +144,7 @@ test('Normalisierte Suche mit echten Clients erkennt Offline-Namen und Konflikte
     await env.clearDatabase();
     // Phase nur im Emulator per Admin-Hilfe setzen; keine Produktionsänderung.
     await env.withSecurityRulesDisabled(ctx=>setPhase(ctx.database(),'building'));
-    a=await client('case-search-a','ADA','A'); b=await client('case-search-b','Bea','B');
+    a=await client('case-search-a','ADA','A'); b=await client('case-search-b','BeA','B');
     await limit(b.social.aktiviereName());
     await assert.rejects(limit(a.social.suche('bea')),/Kein registrierter/);
     await env.withSecurityRulesDisabled(ctx=>setPhase(ctx.database(),'ready'));

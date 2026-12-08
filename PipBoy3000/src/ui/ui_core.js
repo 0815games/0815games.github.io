@@ -34,6 +34,10 @@ const UI = {
         this.processToastQueue();
     },
 
+    toast: function(message, colorClass = "text-green-500", options = null) {
+        return this.log(message, colorClass, options);
+    },
+
     processToastQueue: function() {
         if (this.isToastShowing || this.toastQueue.length === 0) return;
 
