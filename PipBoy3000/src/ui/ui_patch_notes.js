@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.81',
+    datum: '2026-11-24',
+    title: 'Saubere Koop-Fehlerbehandlung, sichere Systemdialoge & kompaktes Freunde-Menü',
+    punkte: [
+      'Koop-Übergang & Eingabesperre (`coop-session.js`, `coop-input-guard.js`, `guest-transition-guards.mjs`, `network.js`): Während `joinAsGuest` werden `WorldWeather.ensureState`, `Navigation.stand()` und `drawLoop` vor dem Cloud-Save-Digest stabilisiert, damit der Spielstand im RAM nach `applyCloudSave` nicht mehr mutiert; schlägt ein Gast-Beitritt noch vor der Installation der Host-Welt (ohne aktiven Server-Lock) fehl, werden Journal, Boot-Fence, `CoopSaveGuard` und `CoopInputGuard` sauber zurückgerollt, und Systemdialoge (`.pip-system-dialog-layer`) sowie `#bug-report-overlay` bleiben auch bei aktivem `CoopInputGuard` bedienbar.',
+      'Firebase-Koop-Client & Host-Start (`firebase-coop-client.mjs`, `coop-session.js`): Scheitert das Schreiben von `myTeam` oder `invites` beim Trupp-Erstellen, werden `myTeam` und `meta` wieder zurückgerollt statt verwaist stehen zu bleiben; `leave` prüft vor dem Löschen der Einladung deren Existenz, um `permission_denied`-Meldungen zu vermeiden, und `startAsHost` fängt Startfehler nach `stopWait()` sichtbar ab.',
+      'Freunde-Ansicht & Koop-Einladungs-Popup (`ui_friends.js`, `templates/friends.html`, `shell/style.css`): `startSocialNotice` schützt die Koop-Einladungsprüfung gegen Fehler in `Social.liste()`, verarbeitet nicht-leere erste Realtime-Snapshots direkt, meldet neue Einladungen zusätzlich per Toast und platziert `#social-popup` über den Unteransichten (`z-index: 980`). Im Freunde-Menü erscheinen `#friends-online-summary` und `#friends-list` direkt oben unter dem kompakten Header noch vor dem Suchformular.'
+    ]
+  },
+  {
     version: '14.0.80',
     datum: '2026-11-24',
     title: 'Stabiler Koop-Beitritt & bedienbarer Bug-Report über Systemdialogen',

@@ -107,7 +107,7 @@ Object.assign(UI, {
                 const connected = (await Network.db.ref('.info/connected').once('value')).val();
                 if (!valid()) return;
                 if (connected !== true) { this.socialNoticeAnzeige(0); if (popup) popup.hidden = true; return; }
-                const friends = await Social.liste();
+                const friends = await Social.liste().catch(() => []);
                 if (!valid() || actionBusy) return;
                 const coopInvite = window.CoopSession && typeof window.CoopSession.findMyTeam === 'function' && !window.CoopSession.isActive()
                     ? await window.CoopSession.findMyTeam().catch(() => null) : null;
@@ -129,9 +129,13 @@ Object.assign(UI, {
                     lastCoopInviteId = coopInvite.id;
                     if (Game.state.view === 'friends' && typeof this.refreshFriendsNow === 'function') {
                         this.refreshFriendsNow();
-                    } else if ((!window.PipSettings || window.PipSettings.get('socialPopups')) && !['combat', 'dead'].includes(Game.state.view)) {
+                    }
+                    if ((!window.PipSettings || window.PipSettings.get('socialPopups')) && !['combat', 'dead'].includes(Game.state.view)) {
                         if (typeof this.log === 'function') {
                             this.log(`📡 Koop-Einladung von ${coopInvite.hostName || 'Freund'} erhalten! (siehe FREUNDE)`, 'text-cyan-300 font-bold');
+                        }
+                        if (typeof this.toast === 'function') {
+                            this.toast(`📡 Koop-Einladung von ${coopInvite.hostName || 'Freund'}!`, 'text-cyan-300');
                         }
                         if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('open');
                     }
@@ -176,8 +180,13 @@ Object.assign(UI, {
                     if (ref && typeof ref.on === 'function') {
                         let initial = true;
                         const fn = ref.on('value', snap => {
-                            if (initial) { initial = false; return; }
-                            if (path === '.info/connected' && snap?.val?.() !== true) return;
+                            const val = snap && typeof snap.val === 'function' ? snap.val() : null;
+                            if (initial) {
+                                initial = false;
+                                if (path === '.info/connected') return;
+                                if (!val || (typeof val === 'object' && !Object.keys(val).length)) return;
+                            }
+                            if (path === '.info/connected' && val !== true) return;
                             scheduleRealtimeCheck();
                         });
                         listeners.push({ref, fn});
@@ -454,8 +463,12 @@ Object.assign(UI, {
                     const ref = Network.db.ref(path);
                     if (ref && typeof ref.on === 'function') {
                         let initial = true;
-                        const fn = ref.on('value', () => {
-                            if (initial) { initial = false; return; }
+                        const fn = ref.on('value', snap => {
+                            const val = snap && typeof snap.val === 'function' ? snap.val() : null;
+                            if (initial) {
+                                initial = false;
+                                if (!val || (typeof val === 'object' && !Object.keys(val).length)) return;
+                            }
                             if (realtimeDebounce) clearTimeout(realtimeDebounce);
                             realtimeDebounce = setTimeout(() => {
                                 realtimeDebounce = null;

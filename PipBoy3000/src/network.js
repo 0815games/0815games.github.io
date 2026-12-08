@@ -94,6 +94,16 @@ window.CoopSaveGuard = (() => {
         unlock: proof => {
             if (token === null || proof !== token || binding) throw new Error('Ungültige Speicherschutz-Freigabe.');
             token = null;
+        },
+        // Nur für nachweislich vor dem Weltwechsel (ohne aktiven Server-Lock und
+        // ohne Bootmarker) abgebrochene Koop-Beitrittsversuche.
+        abortPreSwap: proof => {
+            if (token === null || proof !== token) throw new Error('Ungültige Speicherschutz-Freigabe.');
+            if (window.CoopReloadBarrier && typeof window.CoopReloadBarrier.isBlocked === 'function' && window.CoopReloadBarrier.isBlocked()) {
+                throw new Error('Wiederherstellungsmarker noch aktiv.');
+            }
+            binding = null;
+            token = null;
         }
     });
 })();

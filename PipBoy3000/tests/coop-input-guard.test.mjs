@@ -42,3 +42,26 @@ test('Kampf, Dialog, Dungeon und defekte Touch-Sperre verhindern den Beginn',()=
  assert.throws(()=>guard.lock(),/Touchsteuerung/); assert.equal(guard.isLocked(),false);
  assert.equal(w.document.querySelector('.coop-transition-lock'),null); dom.window.close();
 });
+test('Systemdialoge und Bug-Report-Overlay bleiben bei gesperrtem CoopInputGuard bedienbar',()=>{
+ const {dom,w,guard,button}=setup();
+ const modal=w.document.createElement('div'); modal.className='pip-system-dialog-layer';
+ const okBtn=w.document.createElement('button'); modal.appendChild(okBtn); w.document.body.appendChild(modal);
+ const bugOverlay=w.document.createElement('div'); bugOverlay.id='bug-report-overlay';
+ const bugBtn=w.document.createElement('button'); bugOverlay.appendChild(bugBtn); w.document.body.appendChild(bugOverlay);
+ let gameClicks=0,modalClicks=0,bugClicks=0,modalKeys=0;
+ button.addEventListener('click',()=>gameClicks++);
+ okBtn.addEventListener('click',()=>modalClicks++);
+ bugBtn.addEventListener('click',()=>bugClicks++);
+ w.addEventListener('keydown',()=>modalKeys++);
+ const token=guard.lock();
+ button.click();
+ okBtn.click();
+ bugBtn.click();
+ okBtn.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+ assert.equal(gameClicks,0);
+ assert.equal(modalClicks,1);
+ assert.equal(bugClicks,1);
+ assert.equal(modalKeys,1);
+ guard.unlock(token);
+ dom.window.close();
+});

@@ -6,8 +6,20 @@ window.CoopInputGuard = (() => {
     let token=null, overlay=null, previousFocus=null;
     const blocked=['keydown','keyup','keypress','click','dblclick','pointerdown','pointerup','pointermove',
         'mousedown','mouseup','touchstart','touchmove','touchend','touchcancel','submit','contextmenu'];
+    const isSystemModalEvent = event => {
+        if (typeof document === 'undefined') return false;
+        const target = event?.target;
+        if (target && typeof target.closest === 'function' && target.closest('.pip-system-dialog-layer, #bug-report-overlay')) {
+            return true;
+        }
+        if (typeof event?.type === 'string' && event.type.startsWith('key') && document.querySelector('.pip-system-dialog-layer, #bug-report-overlay')) {
+            return true;
+        }
+        return false;
+    };
     const intercept = event => {
         if (!token) return;
+        if (isSystemModalEvent(event)) return;
         if (event.cancelable) event.preventDefault();
         event.stopImmediatePropagation();
     };

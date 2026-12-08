@@ -613,19 +613,32 @@ export function createFirebaseCoopClient({
                 return meta;
             });
             assertSameSession(uid, session);
-            await Promise.all([
-                write(`coopDirect/accounts/${uid}/myTeam`, {id: teamId, role: 'host', until, session}),
-                write(`coopDirect/invites/${guest}/${teamId}`, {
-                    id: teamId,
-                    host: uid,
-                    hostName: meta.hostName,
-                    guest,
-                    state: 'waiting',
-                    createdAt: t,
-                    until,
-                    session,
-                }),
-            ]);
+            try {
+                await Promise.all([
+                    write(`coopDirect/accounts/${uid}/myTeam`, {id: teamId, role: 'host', until, session}),
+                    write(`coopDirect/invites/${guest}/${teamId}`, {
+                        id: teamId,
+                        host: uid,
+                        hostName: meta.hostName,
+                        guest,
+                        state: 'waiting',
+                        createdAt: t,
+                        until,
+                        session,
+                    }),
+                ]);
+            } catch (err) {
+                await write(`coopDirect/accounts/${uid}/myTeam`, null).catch(() => {});
+                await transact(`coopDirect/teams/${teamId}/meta`, cur => (
+                    cur && cur.host === uid && cur.state === 'waiting'
+                        ? {...cur, state: 'ended', leftBy: uid, leftAt: now(), session}
+                        : undefined
+                )).catch(() => {});
+                if (isDeniedError(err)) {
+                    throw new Error('Koop-Einladung konnte nicht zugestellt werden (Sitzung prüfen und erneut versuchen).');
+                }
+                throw err;
+            }
             await syncCombatProfile(teamId).catch(() => {});
             opResults.set(opKey, meta);
             return copy(meta);
@@ -684,10 +697,10 @@ export function createFirebaseCoopClient({
             } finally {
                 await write(`coopDirect/accounts/${uid}/myTeam`, null).catch(() => {});
                 const guestUid = res?.val?.guest;
-                if (isKey(guestUid)) {
-                    await write(`coopDirect/invites/${guestUid}/${teamId}`, null).catch(() => {});
-                } else {
-                    await write(`coopDirect/invites/${uid}/${teamId}`, null).catch(() => {});
+                const targetUid = isKey(guestUid) ? guestUid : uid;
+                const existingInvite = await read(`coopDirect/invites/${targetUid}/${teamId}`).catch(() => null);
+                if (isObj(existingInvite) && (targetUid === uid || existingInvite.host === uid)) {
+                    await write(`coopDirect/invites/${targetUid}/${teamId}`, null).catch(() => {});
                 }
             }
             const out = {id: teamId, state: alreadyClosedState || res?.val?.state || 'left'};
