@@ -51,6 +51,19 @@ jobs:
             await p.evaluate(() => { document.getElementById('intro')?.setAttribute('hidden',''); localStorage.setItem('stein-stahl.settings.v2', JSON.stringify({ introOn:false, introSeen:true })); });
             await p.evaluate(() => window.__steinUndStahl?.startNewGame('normal'));
             await new Promise(r=>setTimeout(r, 1400));
+            // Ereignisse mitzählen: kommt der rechte Zug überhaupt am Canvas an?
+            await p.evaluate(() => {
+              window.__ev = { down: 0, move: 0, up: 0, target: '', el: '' };
+              const c = document.getElementById('game');
+              c.addEventListener('pointerdown', (e) => { window.__ev.down++; window.__ev.button = e.button; }, true);
+              c.addEventListener('pointermove', () => { window.__ev.move++; }, true);
+              c.addEventListener('pointerup', () => { window.__ev.up++; }, true);
+              window.addEventListener('pointerdown', (e) => { window.__ev.target = e.target.id || e.target.className || e.target.tagName; }, true);
+            });
+            const elementAtCenter = await p.evaluate(() => {
+              const el = document.elementFromPoint(window.innerWidth/2, window.innerHeight/2);
+              return el ? (el.id || el.className || el.tagName) : 'nichts';
+            });
             // Rechtsklick-Ziehen: Karte soll dem Zeiger folgen
             const vorZug = await p.evaluate(() => ({ x: window.__steinUndStahl.ui.camera.x, y: window.__steinUndStahl.ui.camera.y }));
             await p.mouse.move(w/2, h/2);
@@ -63,7 +76,8 @@ jobs:
               // Weltpunkt unter der Maus vor/nach: muss derselbe bleiben.
               return { vorher: S.ui.camera.x, y: S.ui.camera.y };
             });
-            out.push(name + ' rechtszug ' + JSON.stringify({ vorZug, nachZug, jetzt: greif }));
+            const ereignisse = await p.evaluate(() => window.__ev);
+            out.push(name + ' rechtszug ' + JSON.stringify({ vorZug, nachZug, jetzt: greif, elementAtCenter, ereignisse }));
             await p.screenshot({ path: `shots/spielstart-${name}.png` });
             const before = await p.evaluate(() => ({ x: window.__steinUndStahl.ui.camera.x, y: window.__steinUndStahl.ui.camera.y, z: window.__steinUndStahl.ui.camera.zoom }));
             // Linksziehen: Karte greifen und 200 px nach rechts/unten ziehen
