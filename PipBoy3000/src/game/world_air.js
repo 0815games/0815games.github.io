@@ -439,8 +439,10 @@ window.CompanionSystem = {
         const cState = this.ensureState(state);
         const loy = this.getLoyaltyInfo(active.id, state);
         const stance = this.getStanceDef(state);
+        const cha = (typeof Game !== 'undefined' && typeof Game.getStat === 'function') ? Game.getStat('CHA') : 5;
+        const chaMult = 1 + Math.max(0, cha - 5) * 0.04;
         let dmg = active.minDmg + Math.floor(Math.random() * (active.maxDmg - active.minDmg + 1)) + (loy.bonusDmg || 0);
-        dmg = Math.floor(dmg * (stance.dmgMult || 1));
+        dmg = Math.floor(dmg * (stance.dmgMult || 1) * chaMult);
         let isCrit = false;
         if (active.critFollowChance && Math.random() < active.critFollowChance) {
             dmg = Math.floor(dmg * 1.75);

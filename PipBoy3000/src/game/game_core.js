@@ -35,13 +35,6 @@ window.Game = {
     saveTimer: null, 
     isDirty: false,
 
-    initCache: function() { 
-        this.cacheCanvas = document.createElement('canvas'); 
-        this.cacheCanvas.width = this.MAP_W * this.TILE; 
-        this.cacheCanvas.height = this.MAP_H * this.TILE; 
-        this.cacheCtx = this.cacheCanvas.getContext('2d'); 
-    }, 
-    
     initCanvas: function() { 
         const cvs = document.getElementById('game-canvas'); 
         if(!cvs) return; 

@@ -1077,7 +1077,7 @@ export function createFirebaseCoopClient({
 
     async function actLabCombat(operationId, input) {
         if (!HEX_ID.test(operationId || '') || !isObj(input) || !HEX_ID.test(input.teamId || '') || !HEX_ID.test(input.battleId || '') ||
-            !Number.isSafeInteger(input.revision) || !['attack', 'heal', 'flee'].includes(input.action)) {
+            !Number.isSafeInteger(input.revision) || !['attack', 'heal', 'flee', 'cover', 'aid'].includes(input.action)) {
             throw new Error('Kampfzug ungültig.');
         }
         const {uid, session} = await requireActiveMember(input.teamId);

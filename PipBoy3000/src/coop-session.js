@@ -777,6 +777,8 @@ function renderCoopHud(sessionState, actions) {
         if (movePulseTimer) { clearTimeout(movePulseTimer); movePulseTimer = null; }
         if (chatToastTimer) { clearTimeout(chatToastTimer); chatToastTimer = null; }
         if (chatRealtimeStop) { try { chatRealtimeStop(); } catch { /* ignore */ } chatRealtimeStop = null; }
+        backgroundSyncFn = null;
+        guestTravelSyncFn = null;
     };
 
     const clearCompletedGuestJournalIfSafe = async () => {
@@ -844,6 +846,7 @@ function renderCoopHud(sessionState, actions) {
                     seenPingIds.add(profile.ping.id);
                     state.partnerPing = profile.ping;
                     window.UI?.log?.(`📍 ${state.partnerName || 'Partner'} pingt Sektor [${profile.ping.sx},${profile.ping.sy}] · [${profile.ping.x},${profile.ping.y}]!`, 'text-cyan-300 font-bold');
+                    if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('ping');
                     if (typeof window.Game?.draw === 'function') window.Game.draw();
                     uiChanged = true;
                 }
@@ -1007,6 +1010,9 @@ function renderCoopHud(sessionState, actions) {
         } catch { /* ignore transient chat read error */ }
     };
 
+    let backgroundSyncFn = null;
+    let guestTravelSyncFn = null;
+
     const startChatRealtimeListener = (http, teamId) => {
         if (chatRealtimeStop) { try { chatRealtimeStop(); } catch { /* ignore */ } chatRealtimeStop = null; }
         const db = window.Network?.db;
@@ -1015,6 +1021,8 @@ function renderCoopHud(sessionState, actions) {
             const unsubs = [];
             let debounceChat = null;
             let debounceProfile = null;
+            let debounceState = null;
+            let debounceTravel = null;
             const attach = (path, onChange) => {
                 try {
                     const ref = db.ref(path);
@@ -1037,14 +1045,28 @@ function renderCoopHud(sessionState, actions) {
                 if (debounceProfile) clearTimeout(debounceProfile);
                 debounceProfile = setTimeout(() => { debounceProfile = null; refreshPartnerProfile(http, teamId); }, 60);
             };
+            const triggerStateSync = () => {
+                if (debounceState) clearTimeout(debounceState);
+                debounceState = setTimeout(() => { debounceState = null; backgroundSyncFn?.(); }, 50);
+            };
+            const triggerTravelSync = () => {
+                if (debounceTravel) clearTimeout(debounceTravel);
+                debounceTravel = setTimeout(() => { debounceTravel = null; guestTravelSyncFn?.(); }, 50);
+            };
             attach(`coopDirect/teams/${teamId}/chat`, triggerChat);
             attach(`coopDirect/teams/${teamId}/profiles`, () => { triggerChat(); triggerProfile(); });
             attach(`coopDirect/teams/${teamId}/pings`, triggerProfile);
             attach(`coopDirect/teams/${teamId}/chests`, triggerProfile);
             attach(`coopDirect/teams/${teamId}/events`, triggerProfile);
+            attach(`coopDirect/teams/${teamId}/dungeon`, triggerStateSync);
+            attach(`coopDirect/teams/${teamId}/trade`, triggerStateSync);
+            attach(`coopDirect/teams/${teamId}/combat`, triggerStateSync);
+            attach(`coopDirect/teams/${teamId}/travel`, triggerTravelSync);
             chatRealtimeStop = () => {
                 if (debounceChat) { clearTimeout(debounceChat); debounceChat = null; }
                 if (debounceProfile) { clearTimeout(debounceProfile); debounceProfile = null; }
+                if (debounceState) { clearTimeout(debounceState); debounceState = null; }
+                if (debounceTravel) { clearTimeout(debounceTravel); debounceTravel = null; }
                 for (const u of unsubs) u();
             };
         } catch { /* fallback polling handles chat */ }
@@ -1525,46 +1547,51 @@ function renderCoopHud(sessionState, actions) {
     function startBackgroundLoops({role, teamId, isCurrent, http, travelClient, runSectorHandoff}) {
         clearTimers();
         const game = window.Game;
+        const hasRtdbRealtime = typeof window.Network?.db?.ref === 'function';
 
         let consentOpen = false;
-        if (role === 'guest') {
-            sectorPollTimer = setInterval(async () => {
-                if (state.phase !== 'active' || consentOpen) return;
+        const runGuestTravelCheck = async () => {
+            if (state.phase !== 'active' || consentOpen) return;
+            try {
+                const proposal = await travelClient.read();
+                if (!proposal || proposal.status !== 'pending') return;
+                if (typeof window.CoopSectorTravelUI?.open !== 'function') return;
+                consentOpen = true;
+                const travelUi = window.CoopSectorTravelUI.open({
+                    travel: travelClient,
+                    getState: () => game.state,
+                    isCurrent: () => state.phase === 'active' && isCurrent(),
+                    uid: window.Network.myId,
+                    pollIntervalMs: 1000,
+                });
+                activeRuntime?.setSectorTravelUi?.(travelUi);
                 try {
-                    const proposal = await travelClient.read();
-                    if (!proposal || proposal.status !== 'pending') return;
-                    if (typeof window.CoopSectorTravelUI?.open !== 'function') return;
-                    consentOpen = true;
-                    const travelUi = window.CoopSectorTravelUI.open({
-                        travel: travelClient,
-                        getState: () => game.state,
-                        isCurrent: () => state.phase === 'active' && isCurrent(),
-                        uid: window.Network.myId,
-                        pollIntervalMs: 1000,
-                    });
-                    activeRuntime?.setSectorTravelUi?.(travelUi);
-                    try {
-                        for (let i = 0; i < 30 && state.phase === 'active'; i++) {
-                            const latest = await travelClient.read().catch(() => null);
-                            if (!latest || latest.id !== proposal.id || latest.status !== 'pending') {
-                                if (latest?.id === proposal.id && latest.status === 'accepted') {
-                                    await runSectorHandoff();
-                                }
-                                break;
+                    for (let i = 0; i < 30 && state.phase === 'active'; i++) {
+                        const latest = await travelClient.read().catch(() => null);
+                        if (!latest || latest.id !== proposal.id || latest.status !== 'pending') {
+                            if (latest?.id === proposal.id && latest.status === 'accepted') {
+                                await runSectorHandoff();
                             }
-                            await new Promise(r => setTimeout(r, 1000));
+                            break;
                         }
-                    } finally {
-                        activeRuntime?.setSectorTravelUi?.(null);
-                        try { travelUi.close(); } catch { /* ignore */ }
+                        await new Promise(r => setTimeout(r, 1000));
                     }
-                } catch { /* ignore transient poll failure */ }
-                finally { consentOpen = false; }
-            }, 2000);
+                } finally {
+                    activeRuntime?.setSectorTravelUi?.(null);
+                    try { travelUi.close(); } catch { /* ignore */ }
+                }
+            } catch { /* ignore transient poll failure */ }
+            finally { consentOpen = false; }
+        };
+        if (role === 'guest') {
+            guestTravelSyncFn = runGuestTravelCheck;
+            sectorPollTimer = setInterval(runGuestTravelCheck, hasRtdbRealtime ? 4000 : 2000);
+        } else {
+            guestTravelSyncFn = null;
         }
 
         let checkingCombat = false;
-        combatPollTimer = setInterval(async () => {
+        const runBackgroundSync = async () => {
             if (!['active', 'combat'].includes(state.phase) || checkingCombat) return;
             checkingCombat = true;
             try {
@@ -1651,7 +1678,9 @@ function renderCoopHud(sessionState, actions) {
                 }
             }
             finally { checkingCombat = false; }
-        }, 1000);
+        };
+        backgroundSyncFn = runBackgroundSync;
+        combatPollTimer = setInterval(runBackgroundSync, hasRtdbRealtime ? 3000 : 1000);
     }
 
     async function openSharedCombat({existing = false} = {}) {
@@ -1797,6 +1826,7 @@ function renderCoopHud(sessionState, actions) {
         const existingOverlay = document.getElementById('coop-trade-overlay');
         if (existingOverlay) existingOverlay.remove();
         window.UI?.log?.('🤝 Spieler-Handel erfolgreich abgeschlossen!', 'text-cyan-300 font-bold');
+        if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('trade');
         if (typeof window.UI?.update === 'function') window.UI.update();
     }
 
@@ -2008,6 +2038,7 @@ function renderCoopHud(sessionState, actions) {
             });
             state.myPing = ping;
             window.UI?.log?.(`📍 Taktik-Ping an [${ping.x},${ping.y}] gesendet!`, 'text-cyan-300');
+            if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('ping');
             if (typeof window.Game?.draw === 'function') window.Game.draw();
             notifyUi();
             return ping;

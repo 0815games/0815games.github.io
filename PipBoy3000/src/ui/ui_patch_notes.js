@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.78',
+    datum: '2026-11-24',
+    title: 'Performance, Koop-Echtzeit & Taktik, S.P.E.C.I.A.L.-Tiefe & Audio/Haptik',
+    punkte: [
+      'Performance & Offline-Cache (`build.mjs`, `shell/sw.js`, `entries.mjs`): Minifizierte Produktiv-Bundles (-41 % JS), vollständiges SW-Precaching aller 12 Templates und Entfernung alter Doppeldefinitionen.',
+      'Koop-Echtzeit & Taktik (`coop-session.js`, `shared-combat-engine.mjs`, `ui_coop_combat.js`, `ui_friends.js`): Echtzeit-RTDB-Listener für Dungeon, Handel, Reise und Kampf sowie die neuen Team-Kampfaktionen `DECKUNG` (-25 % Feind-Treffer, -35 % Schaden) und `PARTNER HEILEN`.',
+      'S.P.E.C.I.A.L.-Tiefe & Audio/Haptik (`world_air.js`, `game_world_logic.js`, `game_inv_logic.js`, `ui_settings.js`, `game_combat.js`): `CHA` erhöht Begleiter-Folgeschaden, `END` mindert Strahlung, `getMaxSlots()` nutzt `getStat(\'STR\')`, dazu waffenspezifische Kampfsounds (`Laser`, `Plasma`, `Schuss`, `Nahkampf`) und abschaltbare Vibration.'
+    ]
+  },
+  {
     version: '14.0.77',
     datum: '2026-11-24',
     title: 'Firebase-Regeln für Echtzeit-MP, atomare Truhen & Trupp-Ereignisse',

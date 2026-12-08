@@ -708,7 +708,18 @@ window.Combat = {
         }
 
         const roll = Math.random() * 100;
-        
+
+        if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+            const soundKind = !stats.ammoType || wpn.id === 'rifle_butt'
+                ? 'shot_melee'
+                : (wId.includes('plasma') || wId === 'alien_blaster' || wId === 'unique_reaktor_plasma')
+                    ? 'shot_plasma'
+                    : (wId.includes('laser') || stats.ammoType === 'ammo_cell' || stats.ammoType === 'ammo_micro')
+                        ? 'shot_laser'
+                        : 'shot_gun';
+            window.PipAudio.play(soundKind);
+        }
+
         const screen = document.getElementById('game-screen');
         if(screen) {
             screen.classList.add('shake-anim'); 

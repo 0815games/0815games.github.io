@@ -676,6 +676,8 @@ Object.assign(Game, {
 
         const perkLvl = this.getPerkLevel('rad_resistant');
         let reduction = perkLvl * 0.10;
+        const end = (typeof this.getStat === 'function') ? this.getStat('END') : 5;
+        if (end > 5) reduction += Math.min(0.20, (end - 5) * 0.03);
 
         // Bewusst ueber equipBonus() und nicht ueber getStat(): getStat setzt
         // fuer jeden unbekannten Schluessel eine Basis von 5 an, ein Spieler

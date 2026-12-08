@@ -28,7 +28,7 @@ function commandInput(req,input,kind){
  if(!id(req?.operationId)||!obj(input)||!id(input.teamId)||!['start','action'].includes(kind))throw Error('Kampfbefehl ungültig.');
  if(kind==='start'&&(!fields(input,'teamId,encounterId')||!id(input.encounterId)))throw Error('Kampfstart ungültig.');
  if(kind==='action'&&(!fields(input,input.action==='attack'?'teamId,battleId,revision,action,part':'teamId,battleId,revision,action')||
-  !id(input.battleId)||!Number.isSafeInteger(input.revision)||input.revision<0||!['attack','heal','flee'].includes(input.action)||
+  !id(input.battleId)||!Number.isSafeInteger(input.revision)||input.revision<0||!['attack','heal','flee','cover','aid'].includes(input.action)||
   (input.action==='attack'&&(!Number.isInteger(input.part)||input.part<0||input.part>2))))throw Error('Kampfaktion ungültig.');
  const actionInput=copy(input);return {op:req.operationId,actionInput,fingerprint:JSON.stringify([kind,actionInput])};
 }

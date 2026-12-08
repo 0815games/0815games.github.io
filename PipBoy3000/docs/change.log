@@ -20,6 +20,12 @@
 
 # CHANGELOG
 
+## v14.0.78 (Performance, Koop-Echtzeit & Taktik, S.P.E.C.I.A.L. & Audio/Haptik, 2026-11-24)
+- **Bundle, Offline-Cache & Code-Hygiene (`build.mjs`, `shell/sw.js`, `entries.mjs`)**: esbuild-Minifizierung für `app.js` (-41 %) und `admin.js` (-52 %), vollständiger Offline-Precache aller 12 Templates und Docs in `shell/sw.js` sowie Entfernung von 5 toten Legacy-Methoden (`KNOWN_OVERRIDES` auf `['UI.renderCombat']` reduziert).
+- **Koop-Echtzeit & Team-Kampftaktik (`src/coop-session.js`, `src/multiplayer/shared-combat-*.mjs`, `src/ui/ui_coop_combat.js`, `src/ui/ui_friends.js`)**: Event-gestützte RTDB-Listener (`onValue` für `dungeon`, `trade`, `travel`, `combat`) reduzieren Hintergrund-Polling auf `3000ms`/`4000ms`; neue Koop-Kampfaktionen **DECKUNG** (`cover`: -25 % Feind-Trefferchance, -35 % Schaden) und **PARTNER HEILEN** (`aid`: eigenes Stimpack heilt Partner); hör- und sichtbarer Hinweis bei neuen Koop-Einladungen.
+- **S.P.E.C.I.A.L.-Tiefe (`src/game/world_air.js`, `src/game/game_world_logic.js`, `src/game/game_inv_logic.js`)**: `CHA` (> 5) stärkt Begleiter-Folgeschaden (+4 % je Punkt), `END` (> 5) verleiht natürliche Strahlungsresistenz (+3 % je Punkt, max. +20 %, gedeckelt bei 90 %) und `getMaxSlots()` berücksichtigt nun Ausrüstungs-/Buff-Boni über `getStat('STR')`.
+- **Waffen-Audio & Haptik (`src/ui/ui_settings.js`, `src/game/game_combat.js`)**: Unterschiedliche Web-Audio-Waffensounds (`shot_laser`, `shot_plasma`, `shot_gun`, `shot_melee`), eigene Koop-Signale (`ping`, `trade`) sowie abschaltbares `navigator.vibrate()`-Haptik-Feedback in den Einstellungen.
+
 ## v14.0.77 (Firebase-RTDB-Regeln für Echtzeit-MP, atomare Truhen & Auto-Deploy-Workflow, 2026-11-24)
 - **Firebase-Regelwerk ausgebaut (`firebase/database.rules.json`, `firebase/rules-test/coop-direct-rules.test.mjs`)**: Dedizierte, konfliktfreie Echtzeit-Knoten unter `coopDirect/teams/$teamId` für `chat/$msgId` (append-only, max. 200 Zeichen), atomares First-Writer-Wins `chests/$chestKey` (`!data.exists()` verhindert Doppel-Loot), `pings/$uid`, geteilte `events/$eventId` sowie `.indexOn` für `players/lastSeen`, `leaderboard` und `coopDirect/invites`.
 - **Dual-Path-Client (`src/multiplayer/firebase-coop-client.mjs`, `src/coop-session.js`)**: Nutzt die neuen RTDB-Kanäle inklusive geteiltem Trupp-Eventlog und atomarer Truhenbeanspruchung (`claimCoopChest`) mit automatischem `PERMISSION_DENIED`-Fallback auf bestehende Pfade bis zur Live-Veröffentlichung der Regeln.

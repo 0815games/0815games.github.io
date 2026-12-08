@@ -12,7 +12,7 @@ const fields=(x,n)=>obj(x)&&Object.keys(x).sort().join(',')===n.split(',').sort(
 function identityValid(a){return fields(a,'account,session,sessionTag')&&key(a.account)&&key(a.session)&&hash(a.sessionTag);}
 function validInput(kind,x){return kind==='start'?fields(x,'teamId,encounterId')&&id(x.teamId)&&id(x.encounterId):
  kind==='act'&&fields(x,x.action==='attack'?'teamId,battleId,revision,action,part':'teamId,battleId,revision,action')&&id(x.teamId)&&id(x.battleId)&&
- Number.isSafeInteger(x.revision)&&x.revision>=0&&['attack','heal','flee'].includes(x.action)&&
+ Number.isSafeInteger(x.revision)&&x.revision>=0&&['attack','heal','flee','cover','aid'].includes(x.action)&&
  (x.action!=='attack'||Number.isInteger(x.part)&&x.part>=0&&x.part<=2);}
 function validPending(p){return fields(p,'key,identity,operationId,kind,input')&&p.key===KEY&&identityValid(p.identity)&&id(p.operationId)&&validInput(p.kind,p.input);}
 function confirmed(result,pending){return fields(result,'battleId,revision,status')&&id(result.battleId)&&Number.isSafeInteger(result.revision)&&

@@ -109,6 +109,8 @@
                     if(ev.type==='hit')return `${actor(ev.uid)} trifft für ${ev.damage} TP${ev.crit?' (KRIT!)':''}.`;
                     if(ev.type==='miss')return `${actor(ev.uid)} verfehlt das Ziel.`;
                     if(ev.type==='heal')return `${actor(ev.uid)} heilt +${ev.healed} TP.`;
+                    if(ev.type==='aid')return `${actor(ev.uid)} heilt Partner für +${ev.healed} TP.`;
+                    if(ev.type==='cover')return `${actor(ev.uid)} gibt Deckungsfeuer (-25% Feind-Treffer, -35% DMG).`;
                     if(ev.type==='flee')return `${actor(ev.uid)} leitet Rückzug ein.`;
                     if(ev.type==='flee-failed')return `${actor(ev.uid)}: Fluchtversuch gescheitert!`;
                     if(ev.type==='enemy'){
@@ -132,8 +134,13 @@
                 const disabled=!valid()||busy||refreshing||uncertain||!connected||!own;
                 const noAmmo=player.ranged===true&&integer(player.ammo,0,1000000)&&integer(player.ammoCost,1,1000)&&player.ammo<player.ammoCost;
                 const noHeal=integer(player.stimpacks,0,100000)&&player.stimpacks===0||player.hp>=player.maxHp;
+                const partner=state.players.find(p=>p.uid!==options.uid);
+                const noAid=!partner||(integer(player.stimpacks,0,100000)&&player.stimpacks===0)||partner.hp>=partner.maxHp;
                 ['KOPF','KÖRPER','BEINE'].forEach((label,i)=>button(controls,label,()=>perform('attack',i),disabled||noAmmo));
-                button(controls,'HEILEN',()=>perform('heal'),disabled||noHeal);button(controls,'FLUCHT',()=>perform('flee'),disabled);
+                button(controls,'HEILEN',()=>perform('heal'),disabled||noHeal);
+                button(controls,'PARTNER HEILEN',()=>perform('aid'),disabled||noAid);
+                button(controls,'DECKUNG',()=>perform('cover'),disabled);
+                button(controls,'FLUCHT',()=>perform('flee'),disabled);
                 if(uncertain){button(controls,'VORGANG ERNEUT PRÜFEN',()=>perform(undefined,undefined,true),!valid()||busy||refreshing);
                     if(typeof options.onResolve==='function')button(controls,'VORGANG SICHER KLÄREN',resolve,!valid()||busy||refreshing);}
                 if(state.status==='down'&&window.CoopSession&&typeof window.CoopSession.leave==='function'){

@@ -155,6 +155,7 @@ async function bundle(entry, name) {
   const result = await build({
     entryPoints: [join(ROOT, entry)],
     bundle: true,
+    minify: true,
     format: 'iife',
     target: ['es2020'],
     charset: 'utf8',
