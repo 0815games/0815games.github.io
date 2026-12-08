@@ -74,7 +74,11 @@ jobs:
             return { farben: set.size, punkte: n, saettigung: +(satSum / n).toFixed(3) };
           });
           out.push('farbe ' + JSON.stringify(stat));
-          out.push('fps ' + JSON.stringify(await p.evaluate(() => ({ fps: Math.round(window.__steinUndStahl.ui.fps) }))));
+          // Zwei Messungen: ein einzelner Wert ist Rauschen (kalter Cache).
+          for (let i = 0; i < 2; i++) {
+            await new Promise(r=>setTimeout(r, 2500));
+            out.push('fps' + i + ' ' + JSON.stringify(await p.evaluate(() => ({ fps: Math.round(window.__steinUndStahl.ui.fps) }))));
+          }
           out.push('sprite ' + JSON.stringify(await p.evaluate(() => window.__steinUndStahl.spriteStats())));
           await b.close(); srv.close();
           out.push('FEHLER ' + JSON.stringify(errs.slice(0, 6)));

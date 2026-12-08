@@ -1732,6 +1732,8 @@ function drawUnitIcon(u, depth) {
       drawUnit(c, figure, unitDef, animTime, 1, persp);
       c.restore();
       // Alte Palette: harte Kanten, kräftige Farben, sichtbare Körnung.
+      // Das geschieht einmal je Sprite, nicht je Bild — sonst kostet es auf
+      // großen Bildschirmen spürbar Bildrate.
       retroPass(c, w, w, { sharpen: 0 });
     });
   const up = worldToScreen(u.x, u.y);

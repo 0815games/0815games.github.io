@@ -403,11 +403,8 @@ function drawTree(ctx, s, variant) {
       const y = -s * (0.38 + i * 0.24);
       const w = s * (0.72 - i * 0.14);
       const h = s * 0.34;
-      const g = ctx.createLinearGradient(-w / 2, y - h, w / 2, y);
-      g.addColorStop(0, '#4d7f3c');
-      g.addColorStop(0.45, '#34632c');
-      g.addColorStop(1, '#204a22');
-      ctx.fillStyle = g;
+      // Zwei harte Stufen je Nadelring statt eines Verlaufs.
+      ctx.fillStyle = '#1e4420';
       ctx.beginPath();
       ctx.moveTo(0, y - h);
       ctx.bezierCurveTo(w * 0.2, y - h * 0.4, w * 0.44, y - h * 0.1, w * 0.5, y + s * 0.02);
@@ -415,6 +412,17 @@ function drawTree(ctx, s, variant) {
       ctx.bezierCurveTo(-w * 0.42, y - h * 0.12, -w * 0.2, y - h * 0.42, 0, y - h);
       ctx.closePath();
       ctx.fill();
+      // Lichtseite des Rings: harte Hälfte, leicht versetzt.
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = '#3d6f30';
+      ctx.beginPath();
+      ctx.moveTo(0, y - h);
+      ctx.bezierCurveTo(-w * 0.2, y - h * 0.42, -w * 0.42, y - h * 0.12, -w * 0.5, y + s * 0.02);
+      ctx.lineTo(-w * 0.1, y + s * 0.02);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
       // Nadelstriche
       ctx.strokeStyle = 'rgba(148, 190, 106, .35)';
       ctx.lineWidth = Math.max(0.6, s * 0.008);
@@ -444,34 +452,38 @@ function drawTree(ctx, s, variant) {
     ctx.moveTo(0, -s * 0.34);
     ctx.lineTo(s * 0.12, -s * 0.56);
     ctx.stroke();
+    // Krone aus harten Ballen: gleiche Grundfarbe, Lichtseite eine Stufe
+    // heller, Schattenseite eine Stufe dunkler, darüber eine dunkle Kontur.
+    // Weiche Kugelverläufe ließen die Bäume „modern" und wattig aussehen.
     const blobs = [
-      [0, -0.72, 0.3, '#3d6b34'], [-0.19, -0.62, 0.22, '#356030'],
-      [0.19, -0.62, 0.22, '#33602e'], [-0.1, -0.85, 0.2, '#4d7f3c'],
-      [0.13, -0.83, 0.18, '#487a38'], [0, -0.62, 0.24, '#41763a'],
+      [0, -0.72, 0.3, '#3a6b2c'], [-0.19, -0.62, 0.22, '#33602a'],
+      [0.19, -0.62, 0.22, '#315d29'], [-0.1, -0.85, 0.2, '#4a8034'],
+      [0.13, -0.83, 0.18, '#457a32'], [0, -0.62, 0.24, '#3f7430'],
     ];
     for (const [bx, by, br, col] of blobs) {
-      const g = ctx.createRadialGradient(bx * s - s * 0.05, by * s - s * 0.06, 0, bx * s, by * s, br * s);
-      g.addColorStop(0, shade(col, 0.22));
-      g.addColorStop(0.65, col);
-      g.addColorStop(1, shade(col, -0.3));
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(bx * s, by * s, br * s, 0, Math.PI * 2);
-      ctx.fill();
+      const x = bx * s, y = by * s, rr = br * s;
+      ctx.fillStyle = shade(col, -0.42);
+      ctx.beginPath(); ctx.arc(x, y, rr + Math.max(1, s * 0.012), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
+      // Lichtseite: harte Sichel oben links, kein Verlauf.
+      ctx.save();
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.clip();
+      ctx.fillStyle = shade(col, 0.2);
+      ctx.beginPath(); ctx.arc(x - rr * 0.3, y - rr * 0.34, rr * 0.74, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     }
-    // Blattsprenkel
-    for (let i = 0; i < 10; i++) {
-      const a = i * 2.4, rad = s * (0.1 + (i % 4) * 0.05);
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(168, 208, 118, .5)' : 'rgba(36, 66, 32, .45)';
-      ellipse(ctx, Math.cos(a) * rad - s * 0.03, -s * 0.72 + Math.sin(a) * rad * 0.7, s * 0.016, s * 0.011);
+    // Blätter als einzelne Pixel: helle Punkte und dunkle Schattenlöcher.
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.4, rad = s * (0.08 + (i % 5) * 0.045);
+      const px2 = Math.cos(a) * rad - s * 0.03, py2 = -s * 0.72 + Math.sin(a) * rad * 0.7;
+      ctx.fillStyle = i % 3 === 0 ? '#7fae46' : '#2a5222';
+      const sz = Math.max(1, s * 0.016);
+      ctx.fillRect(px2, py2, sz, sz);
     }
   } else {
     // Birke: heller Stamm, luftige Krone
-    const trunk = ctx.createLinearGradient(-s * 0.04, 0, s * 0.04, 0);
-    trunk.addColorStop(0, '#e2ddcd');
-    trunk.addColorStop(0.6, '#cfc9b6');
-    trunk.addColorStop(1, '#a8a292');
-    ctx.fillStyle = trunk;
+    ctx.fillStyle = '#d8d2c0';
     ctx.fillRect(-s * 0.035, -s * 0.6, s * 0.07, s * 0.6);
     ctx.fillStyle = 'rgba(60, 54, 44, .6)';
     for (let i = 0; i < 4; i++) {
@@ -479,14 +491,10 @@ function drawTree(ctx, s, variant) {
     }
     for (let i = 0; i < 5; i++) {
       const bx = Math.cos(i * 2.3) * s * 0.16, by = -s * (0.68 + Math.sin(i * 1.9) * 0.12);
-      const g = ctx.createRadialGradient(bx - s * 0.04, by - s * 0.04, 0, bx, by, s * 0.22);
-      g.addColorStop(0, '#9fc46b');
-      g.addColorStop(0.6, '#7dab55');
-      g.addColorStop(1, '#4f7d3c');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(bx, by, s * 0.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = '#4a7736';
+      ctx.beginPath(); ctx.arc(bx, by, s * 0.21, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#82b358';
+      ctx.beginPath(); ctx.arc(bx - s * 0.03, by - s * 0.03, s * 0.15, 0, Math.PI * 2); ctx.fill();
     }
   }
   ctx.restore();
@@ -2548,8 +2556,8 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'townCenter': {
       // Haupthaus mit hohem Walmdach, davor Steinplattform, links ein Turm.
       isoHouse(ctx, {
-        bx: spanX * 0.92, by: spanY * 0.92, h: spanY * 1.35, wall: '#c2a878',
-        plinth: '#8e8676', roof: { top: '#c98a45', low: '#7d4a1f' },
+        bx: spanX * 0.92, by: spanY * 0.92, h: spanY * 1.35, wall: '#9d8a62',
+        plinth: '#8e8676', roof: { top: '#bd8341', low: '#6f4119' },
         windows: 3, roofH: spanY * 0.95,
       });
       // Turm: links an der Wand, höher als das Dach
@@ -2585,8 +2593,8 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     }
     case 'house': {
       isoHouse(ctx, {
-        bx: spanX, by: spanY, h: spanY * 0.9, wall: '#bf9f6c', plinth: '#8b8377',
-        roof: { top: '#bd7c40', low: '#77451c' }, windows: 2, roofH: spanY * 0.72,
+        bx: spanX, by: spanY, h: spanY * 0.9, wall: '#9c8355', plinth: '#807a6c',
+        roof: { top: '#b0743a', low: '#6a3d17' }, windows: 2, roofH: spanY * 0.72,
       });
       // Schornstein auf dem Dach
       ctx.save();
@@ -2625,7 +2633,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       ctx.save();
       ctx.translate(spanX * 0.12, spanY * 0.05);
       isoHouse(ctx, {
-        bx: spanX * 0.46, by: spanY * 0.46, h: spanY * 0.8, wall: '#c2a468',
+        bx: spanX * 0.46, by: spanY * 0.46, h: spanY * 0.8, wall: '#9c8250',
         roof: { top: '#e0cb74', low: '#96802f' }, windows: 1, door: true, roofH: spanY * 0.62,
       });
       ctx.restore();
