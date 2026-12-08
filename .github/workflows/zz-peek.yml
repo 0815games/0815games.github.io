@@ -51,6 +51,7 @@ jobs:
             await p.evaluate(() => { document.getElementById('intro')?.setAttribute('hidden',''); localStorage.setItem('stein-stahl.settings.v2', JSON.stringify({ introOn:false, introSeen:true })); });
             await p.evaluate(() => window.__steinUndStahl?.startNewGame('normal'));
             await new Promise(r=>setTimeout(r, 1400));
+            await p.screenshot({ path: `shots/spielstart-${name}.png` });
             const before = await p.evaluate(() => ({ x: window.__steinUndStahl.ui.camera.x, y: window.__steinUndStahl.ui.camera.y, z: window.__steinUndStahl.ui.camera.zoom }));
             // Linksziehen: Karte greifen und 200 px nach rechts/unten ziehen
             await p.mouse.move(w/2, h/2);
@@ -91,7 +92,12 @@ jobs:
             await p.mouse.up();
             await new Promise(r=>setTimeout(r, 300));
             await p.screenshot({ path: `shots/spiel-${name}.png` });
-            out.push(name + ' auswahl ' + await p.evaluate(() => window.__steinUndStahl.ui.selection.length));
+            out.push(name + ' auswahl ' + await p.evaluate(() => {
+              const S = window.__steinUndStahl;
+              return JSON.stringify({ n: S.ui.selection.length, pause: S.ui.paused, rennen: S.ui.running,
+                overlay: document.getElementById('overlay').hidden,
+                uhr: document.getElementById('clock').textContent });
+            }));
             await p.close();
           }
           await b.close(); srv.close();

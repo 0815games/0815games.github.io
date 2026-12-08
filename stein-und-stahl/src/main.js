@@ -253,18 +253,23 @@ function viewBounds(w, h, zoom = ui.camera.zoom) {
 function cameraLimits(zoom = ui.camera.zoom) {
   const g = ui.game;
   if (!g) return { x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity };
-  // Sichtbarer Bereich in Kacheln bei dieser Zoomstufe.
+  // Sichtbarer Bereich in Kacheln. viewBounds liefert bereits das Rechteck, das
+  // die vier Bildschirmecken aufspannen — daraus den halben Bereich zu machen
+  // war der Fehler: die Kamera durfte dadurch weit über den Kartenrand.
   const b = viewBounds(screenW(), screenH(), zoom);
-  const halfX = (b.x1 - b.x0) / 2, halfY = (b.y1 - b.y0) / 2;
-  const mid = g.size / 2;
+  const minX = b.x0 - ui.camera.x, maxX = b.x1 - ui.camera.x;
+  const minY = b.y0 - ui.camera.y, maxY = b.y1 - ui.camera.y;
   const slack = VIEW_SLACK;
-  // Der Bereich, den die Kamera-Mitte abdecken darf. Wird er negativ (Karte
-  // kleiner als der Bildschirm), bleibt die Karte in der Mitte stehen.
-  const spanX = mid - halfX;
-  const spanY = mid - halfY;
+  // Erlaubter Bereich für die Kameramitte: die Karte soll das Bild füllen,
+  // höchstens VIEW_SLACK Kacheln dürfen über den Rand hinausragen.
+  const x0 = -minX - slack;   // linke Bildkante liegt höchstens `slack` links der Karte
+  const x1 = g.size - maxX + slack;
+  const y0 = -minY - slack;
+  const y1 = g.size - maxY + slack;
+  const mid = g.size / 2;
   return {
-    x0: Math.min(mid, -spanX + slack), x1: Math.max(mid, spanX - slack),
-    y0: Math.min(mid, -spanY + slack), y1: Math.max(mid, spanY - slack),
+    x0: Math.min(x0, mid), x1: Math.max(x1, mid),
+    y0: Math.min(y0, mid), y1: Math.max(y1, mid),
   };
 }
 
@@ -4320,6 +4325,20 @@ function loadSave() {
  * Spielfeld — und beim ersten Mal mit einem kurzen Kameraflug statt eines
  * Sprungs.
  */
+/**
+ * Blick auf das eigene Dorf richten. Die Karte ist größer als der Bildschirm;
+ * ohne das landete man beim Start in der Kartenmitte, wo nichts steht.
+ */
+function focusHomeVillage(instant = true) {
+  const g = ui.game;
+  if (!g) return;
+  const tc = g.townCenter?.(0) || g.buildings.find(b => b.player === 0);
+  if (!tc) return;
+  const x = tc.tx + (tc.w || 3) / 2;
+  const y = tc.ty + (tc.h || 3) / 2;
+  centerOn(x, y, instant);
+}
+
 async function beginNewGame(difficulty = 'normal', restore = null) {
   ui.pendingDifficulty = difficulty;
   // introSeen bleibt für „nicht mehr zeigen“ erhalten; der Schalter introOn
@@ -4389,6 +4408,12 @@ function announceRelease() {
 
 function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
   ui.ended = false;
+  // Echter Fehler bis 1.10: Nach „Neue Partie" blieb das Startmenü offen und
+  // die Partie stand auf Pause (Clock 00:00). Das Menü wird hier geschlossen,
+  // die Uhr läuft wieder — unabhängig davon, welcher Weg den Start auslöst.
+  els.overlay.hidden = true;
+  ui.paused = false;
+  ui.running = true;
   // Wichtig für die Erkennung „läuft gerade eine Partie?“: das Startmenü
   // setzt menuMode, der Spielstart muss ihn wieder abräumen.
   ui.menuMode = null;
@@ -4642,7 +4667,7 @@ window.__steinUndStahl = {
   get settings() { return settings; }, applySetting, intro, music, paintMenuKeyArt, drawCritters, updateHud,
   hasSave, handleRightClick, placeFromGhost, render, resize,
   openJournal, closeJournal, selectInRadius, updateSheetMetrics, updateTopbarMetrics, updateBuildBar, ownsPoint, toggleKeysSheet,
-  centerOn, worldToScreen, screenToWorld, clampCamera, cameraLimits, panBy, selectInRect,
+  centerOn, worldToScreen, screenToWorld, clampCamera, cameraLimits, panBy, selectInRect, focusHomeVillage,
   setGroup, selectGroup, renderSquads, loadSquads, saveSquads,
   spriteStats, perfStats: () => ({ terrainBlocks: ui.terrain ? ui.terrain.painted.size : 0, sprites: spriteStats() }),
 };
