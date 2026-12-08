@@ -3606,7 +3606,12 @@ function frame(now) {
     pings[i].t -= dt;
     if (pings[i].t <= 0) pings.splice(i, 1);
   }
+  // Zeichenzeit messen: so lässt sich trennen, ob eine niedrige Bildrate vom
+  // Zeichnen je Bild kommt oder von der Umgebung (kalter Cache, CI-Rechner).
+  const tRender0 = performance.now();
   render(now);
+  ui.renderMs = ui.renderMs == null ? (performance.now() - tRender0)
+    : ui.renderMs * 0.9 + (performance.now() - tRender0) * 0.1;
   updateHud();
   if (now - lastPanelRefresh > 260) {
     lastPanelRefresh = now;

@@ -87,6 +87,10 @@ jobs:
             return r;
           });
           out.push('fps-mit-filter ' + JSON.stringify(withFilter));
+          out.push('renderzeit ' + JSON.stringify(await p.evaluate(() => ({
+            ms: Math.round((window.__steinUndStahl.ui.renderMs || 0) * 10) / 10,
+            fps: Math.round(window.__steinUndStahl.ui.fps),
+          }))));
           await b.close(); srv.close();
           out.push('FEHLER ' + JSON.stringify(errs.slice(0, 6)));
           await writeFile('shots-diag.txt', out.join('\n'));
