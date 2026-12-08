@@ -1488,11 +1488,11 @@ function drawBuildingIcon(b) {
   const spanY = ((def.w + def.h) / 2) * ISO_HH * 0.78;
   // Höhe aus dem Spiel: höhere Gebäude brauchen mehr Platz nach oben.
   // Wand + Dach: das höchste Verhältnis ist der Turm mit 2,6 × Feldtiefe.
-  const ratio = { townCenter: 2.5, wonder: 3.4, tower: 3.3, house: 1.8, farm: 1.5,
-    barracks: 1.9, stable: 1.9, blacksmith: 1.2, lumberCamp: 1.3, miningCamp: 1.3, siegeWorkshop: 1.9 };
-  const bodyH = spanY * (ratio[b.type] || 1.8);
+  const ratio = { townCenter: 2.9, wonder: 3.6, tower: 3.1, house: 2.3, farm: 1.9,
+    barracks: 2.3, stable: 2.0, blacksmith: 2.1, lumberCamp: 2.0, miningCamp: 1.9, siegeWorkshop: 2.2 };
+  const bodyH = spanY * (ratio[b.type] || 2.2);
   // Der Turm steht seitlich versetzt neben dem Hauptbau: etwas Rand links dazu.
-  const sw = Math.ceil(spanX * 2.9 + 30), sh = Math.ceil(spanY * 1.2 + bodyH + 60);
+  const sw = Math.ceil(spanX * 2.6 + 24), sh = Math.ceil(spanY * 1.2 + bodyH + 60);
   const key = `biso:${b.type}:${b.player}`;
   const spr = cachedSprite(key, sw, sh, (c) => {
     c.translate(sw / 2 + spanX * 0.35, sh - 26);
@@ -1972,7 +1972,7 @@ function buildIcon(type) {
     // Leiste und Karte unterschiedlich aus.
     const spanX = ((def.w + def.h) / 2) * 12;
     const spanY = spanX / 2;
-    const scale = Math.min((w * 0.9) / (spanX * 2.6), (w * 0.92) / (spanY * 2 + 96));
+    const scale = Math.min((w * 0.92) / (spanX * 2.3), (w * 0.94) / (spanY * 2.4 + 96));
     c.save();
     c.translate(w / 2, w * 0.9);
     c.scale(scale, scale);

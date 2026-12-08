@@ -2058,10 +2058,13 @@ function isoHouse(c, opt) {
     bx, by, h, wall = '#c2a273', roof = { top: '#d7a55f', low: '#8e5f2c' },
     plinth = null, windows = 2, door = true, roofH = null, overhang = 4,
   } = opt;
-  const rh = roofH == null ? h * 0.55 : roofH;
+  // Ein 2×2-Haus ist in der Raute fast 200 Bildpunkte breit. Mit den alten
+  // Höhen wirkte es wie ein flaches Brett; Höhen werden deshalb gestreckt.
+  const HS = 1.32;
+  const rh = (roofH == null ? h * 0.55 : roofH) * HS;
   // Wandhöhe nie unter die halbe Gebäudebreite: sonst liegen breite Bauten wie
   // ein flaches Brett in der Landschaft.
-  const wallH = Math.max(h, bx * 0.52);
+  const wallH = Math.max(h * HS, bx * 0.6);
   const N = { x: 0, y: -by }, E = { x: bx, y: 0 }, S = { x: 0, y: by }, W = { x: -bx, y: 0 };
   const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
   const up = (p, d) => ({ x: p.x, y: p.y - d });
@@ -2525,10 +2528,10 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       // Feld in Rautenform mit Furchen und einem kleinen Schuppen
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(0, -spanY * 1.1);
-      ctx.lineTo(spanX * 1.1, 0);
-      ctx.lineTo(0, spanY * 1.1);
-      ctx.lineTo(-spanX * 1.1, 0);
+      ctx.moveTo(0, -spanY);
+      ctx.lineTo(spanX, 0);
+      ctx.lineTo(0, spanY);
+      ctx.lineTo(-spanX, 0);
       ctx.closePath();
       ctx.fillStyle = '#8f7a44';
       ctx.fill();
@@ -2547,10 +2550,10 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       }
       ctx.restore();
       ctx.save();
-      ctx.translate(spanX * 0.15, spanY * 0.1);
+      ctx.translate(spanX * 0.12, spanY * 0.05);
       isoHouse(ctx, {
-        bx: spanX * 0.34, by: spanY * 0.34, h: spanY * 0.42, wall: '#b99a62',
-        roof: { top: '#d8c268', low: '#8f7a2e' }, windows: 1, door: true, roofH: spanY * 0.3,
+        bx: spanX * 0.46, by: spanY * 0.46, h: spanY * 0.8, wall: '#c2a468',
+        roof: { top: '#e0cb74', low: '#96802f' }, windows: 1, door: true, roofH: spanY * 0.62,
       });
       ctx.restore();
       break;
@@ -2558,8 +2561,8 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'lumberCamp': {
       // Offener Unterstand mit Holzstapel
       isoHouse(ctx, {
-        bx: spanX * 0.8, by: spanY * 0.8, h: spanY * 0.55, wall: '#a98354',
-        roof: { top: '#a68d56', low: '#6b4f26' }, windows: 0, door: false, roofH: spanY * 0.45,
+        bx: spanX * 0.8, by: spanY * 0.8, h: spanY * 0.78, wall: '#a98354',
+        roof: { top: '#b59a5f', low: '#77592b' }, windows: 0, door: false, roofH: spanY * 0.6,
       });
       isoProps(ctx, 'logs', spanX, spanY, null);
       // Axt im Holzklotz
@@ -2582,8 +2585,8 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     }
     case 'miningCamp': {
       isoHouse(ctx, {
-        bx: spanX * 0.8, by: spanY * 0.8, h: spanY * 0.5, wall: '#a0917e',
-        roof: { top: '#a3a099', low: '#68655e' }, windows: 0, door: false, roofH: spanY * 0.4,
+        bx: spanX * 0.8, by: spanY * 0.8, h: spanY * 0.72, wall: '#a0917e',
+        roof: { top: '#b3b0a8', low: '#75726a' }, windows: 0, door: false, roofH: spanY * 0.56,
       });
       isoProps(ctx, 'stones', spanX, spanY, null);
       // Grubenwagen
