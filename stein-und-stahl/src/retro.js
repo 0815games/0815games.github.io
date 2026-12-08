@@ -53,6 +53,9 @@ export function retroPass(c, w, h, opt = {}) {
     x = Math.max(0, Math.min(255, x));
     lut[v] = x;
   }
+  // Schnellweg: Kanäle, die schon auf einer Palettenstufe liegen, bleiben
+  // unverändert; nur der Rest wird gerechnet. Bei Sprites ist das die Hälfte
+  // der Bildpunkte (leerer Rand, große Flächen in einer Grundfarbe).
   for (let y = 0; y < height; y++) {
     const brow = (y & 3) * 4;
     for (let x = 0; x < width; x++) {
