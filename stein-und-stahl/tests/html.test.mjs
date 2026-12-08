@@ -449,6 +449,15 @@ test('Look der Originale: feste Palette statt Verläufe', async () => {
     'Gebäude bekommen wieder einen weichen Verlauf');
 });
 
+test('Kamera lässt die Karte das Bild füllen', () => {
+  const start = mainSrc.indexOf('function cameraLimits(');
+  const body = mainSrc.slice(start, start + 1200);
+  // 9 Kacheln Spielraum ließen den grauen Rand in die Bildecken ragen.
+  assert.match(body, /const slack = 0;/, 'Kamera hat wieder Spielraum über den Kartenrand');
+  assert.equal(/VIEW_SLACK, Math\.min\(g\.size \+ VIEW_SLACK/.test(mainSrc), false,
+    'Harte Sicherung erlaubt wieder das Verlassen der Karte');
+});
+
 test('Gelände ohne diagonale Bänder', () => {
   // Ein einziges, alle 256 Bildpunkte wiederholtes Muster zieht diagonale
   // Bänder über die Karte; eine Helligkeitsänderung je Kachel erzeugt ein

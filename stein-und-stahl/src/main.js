@@ -259,9 +259,11 @@ function cameraLimits(zoom = ui.camera.zoom) {
   const b = viewBounds(screenW(), screenH(), zoom);
   const minX = b.x0 - ui.camera.x, maxX = b.x1 - ui.camera.x;
   const minY = b.y0 - ui.camera.y, maxY = b.y1 - ui.camera.y;
-  const slack = VIEW_SLACK;
-  // Erlaubter Bereich für die Kameramitte: die Karte soll das Bild füllen,
-  // höchstens VIEW_SLACK Kacheln dürfen über den Rand hinausragen.
+  // Die Karte muss das Bild füllen. Vorher waren hier 9 Kacheln Spielraum —
+  // auf großen Bildschirmen ragte der graue Rand damit sichtbar in die Ecken,
+  // und die Kamera durfte in leeres Land neben der Karte fahren.
+  const slack = 0;
+  // Erlaubter Bereich für die Kameramitte: die Karte soll das Bild füllen.
   const x0 = -minX - slack;   // linke Bildkante liegt höchstens `slack` links der Karte
   const x1 = g.size - maxX + slack;
   const y0 = -minY - slack;
@@ -280,9 +282,11 @@ function clampCamera() {
   const lim = cameraLimits();
   camera.x = Math.max(lim.x0, Math.min(lim.x1, camera.x));
   camera.y = Math.max(lim.y0, Math.min(lim.y1, camera.y));
-  // Harte Sicherung: die Kartenmitte muss im Bild bleiben, egal was rechnet.
-  camera.x = Math.max(-VIEW_SLACK, Math.min(g.size + VIEW_SLACK, camera.x));
-  camera.y = Math.max(-VIEW_SLACK, Math.min(g.size + VIEW_SLACK, camera.y));
+  // Harte Sicherung: die Kameramitte bleibt innerhalb der Karte, egal was
+  // rechnet. Ohne sie konnte ein einzelner Rechenfehler die Ansicht in den
+  // leeren Saum schieben.
+  camera.x = Math.max(0, Math.min(g.size, camera.x));
+  camera.y = Math.max(0, Math.min(g.size, camera.y));
 }
 
 /**
