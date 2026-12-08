@@ -2129,44 +2129,46 @@ function isoHouse(c, opt) {
     c.fillStyle = tone;
     c.fill();
     // Nur der Sockel ist gemauert — wie an den alten Häusern: unten Steine,
-    // darüber verputzte Fläche mit Fachwerk. Mauerwerk über die ganze Wand
-    // sah aus wie ein moderner Sichtbeton-Bau.
+    // darüber verputzte Fläche mit zwei Riegeln und einer Strebe. Mauerwerk
+    // über die ganze Wand sah aus wie ein moderner Sichtbeton-Bau, und die
+    // langen Fugenstriche lasen sich wie ein Strichecode.
     c.save();
     c.clip();
-    const len = Math.hypot(to.x - from.x, to.y - from.y);
-    const brickH = Math.max(4, wallH * 0.09);
-    c.fillStyle = shade(tone, -0.2);
+    const brickH = Math.max(4, wallH * 0.11);
+    c.fillStyle = shade(tone, -0.22);
     c.fillRect(from.x - wallH, from.y - brickH, wallH * 4, brickH + 2);
-    c.fillStyle = shade(tone, -0.06);
-    c.fillRect(from.x - wallH, from.y - brickH, wallH * 4, brickH * 0.55);
-    c.strokeStyle = shade(tone, -0.4);
-    c.lineWidth = Math.max(0.6, wallH * 0.016);
-    for (let k = 0; k < 9; k++) {
-      const t2 = k / 9;
-      const px2 = from.x + (to.x - from.x) * t2, py2 = from.y + (to.y - from.y) * t2;
-      c.beginPath();
-      c.moveTo(px2, py2);
-      c.lineTo(px2, py2 - brickH);
-      c.stroke();
-      // Zweite Steinreihe, versetzt: nur eine kurze Fuge über dem Sockel.
-      const px3 = px2 + (to.x - from.x) / 18, py3 = py2 + (to.y - from.y) / 18;
-      c.beginPath();
-      c.moveTo(px3, py3 - brickH * 0.5);
-      c.lineTo(px3, py3);
-      c.stroke();
+    // Zwei Steinreihen mit kurzen senkrechten Fugen, aber ohne durchgezogene
+    // Linien über die ganze Wandbreite.
+    c.fillStyle = shade(tone, -0.1);
+    for (let row = 0; row < 2; row++) {
+      const ry = from.y - brickH + (brickH / 2) * row;
+      const off = row ? 0.5 : 0;
+      for (let k = 0; k < 7; k++) {
+        const t0 = (k + off + 0.08) / 7, t1 = (k + off + 0.92) / 7;
+        if (t1 > 1) break;
+        const ax = from.x + (to.x - from.x) * t0, ay = from.y + (to.y - from.y) * t0;
+        const bx2 = from.x + (to.x - from.x) * t1, by2 = from.y + (to.y - from.y) * t1;
+        c.beginPath();
+        c.moveTo(ax, ay - brickH * 0.04);
+        c.lineTo(bx2, by2 - brickH * 0.04);
+        c.lineTo(bx2, by2 - brickH * 0.44);
+        c.lineTo(ax, ay - brickH * 0.44);
+        c.closePath();
+        c.fill();
+      }
     }
-    // Fachwerk: zwei Riegel und eine Strebe, dunkel auf dem Putz.
-    c.strokeStyle = 'rgba(62, 42, 22, .8)';
-    c.lineWidth = Math.max(1.1, wallH * 0.045);
-    for (const frac of [0.42, 0.72]) {
+    // Fachwerk: zwei Riegel und eine Strebe, dunkelbraun auf dem Putz.
+    c.strokeStyle = 'rgba(58, 38, 20, .85)';
+    c.lineWidth = Math.max(1.2, wallH * 0.05);
+    for (const frac of [0.45, 0.78]) {
       c.beginPath();
       c.moveTo(from.x, from.y - wallH * frac);
       c.lineTo(to.x, to.y - wallH * frac);
       c.stroke();
     }
     c.beginPath();
-    c.moveTo(from.x + (to.x - from.x) * 0.12, from.y + (to.y - from.y) * 0.12 - wallH * 0.42);
-    c.lineTo(from.x + (to.x - from.x) * 0.42, from.y + (to.y - from.y) * 0.42 - wallH * 0.72);
+    c.moveTo(from.x + (to.x - from.x) * 0.14, from.y + (to.y - from.y) * 0.14 - wallH * 0.45);
+    c.lineTo(from.x + (to.x - from.x) * 0.44, from.y + (to.y - from.y) * 0.44 - wallH * 0.78);
     c.stroke();
     // Oberkante hell (Licht von links oben)
     c.strokeStyle = shade(tone, 0.24);
@@ -2181,22 +2183,14 @@ function isoHouse(c, opt) {
   wallFace(S, W, wall);
   wallFace(S, E, wall);
 
-  // Mauerfugen
-  c.save();
-  c.globalAlpha = 0.14;
-  c.strokeStyle = '#40301e';
-  c.lineWidth = 0.7;
-  for (let i = 1; i < 4; i++) {
-    const t = i / 4;
-    for (const [a, b] of [[S, W], [S, E]]) {
-      const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
-      c.beginPath();
-      c.moveTo(x, y - wallH);
-      c.lineTo(x, y);
-      c.stroke();
-    }
-  }
-  c.restore();
+  // Ecke zwischen den beiden Wandflächen betonen: dunkle senkrechte Kante.
+  // Ohne sie laufen beide Flächen ineinander und der Bau wirkt flach.
+  c.strokeStyle = 'rgba(38, 26, 14, .55)';
+  c.lineWidth = Math.max(1.2, wallH * 0.035);
+  c.beginPath();
+  c.moveTo(S.x, S.y);
+  c.lineTo(S.x, S.y - wallH);
+  c.stroke();
 
   // --- Fenster: Parallelogramme auf der Wandfläche, der Neigung folgend
   const windowOn = (a, b, t, wf) => {
@@ -2209,10 +2203,10 @@ function isoHouse(c, opt) {
     c.lineTo(cx + dx, cy + dy + yBot);
     c.lineTo(cx - dx, cy - dy + yBot);
     c.closePath();
-    c.fillStyle = '#e8b45a';
+    c.fillStyle = '#c8853a';
     c.fill();
-    c.strokeStyle = 'rgba(74, 48, 24, .5)';
-    c.lineWidth = 0.9;
+    c.strokeStyle = '#2f1d0c';
+    c.lineWidth = Math.max(1, wallH * 0.028);
     c.stroke();
   };
   const slots = windows <= 1 ? [0.62] : windows === 2 ? [0.42, 0.74] : [0.32, 0.56, 0.8];

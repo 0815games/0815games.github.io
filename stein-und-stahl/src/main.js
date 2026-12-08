@@ -1392,24 +1392,21 @@ function render(now) {
  * wenigen Stufen, wie ein gemalter Rahmen.
  */
 function drawVignette(w, h) {
-  const band = Math.round(Math.min(w, h) * 0.05);
-  if (!ui.vignette || ui.vignetteW !== w || ui.vignetteH !== h) {
-    const v = makeCanvas(w, h);
-    const c = v.getContext('2d');
-    c.fillStyle = 'rgba(6, 9, 5, .30)';
-    c.fillRect(0, 0, w, band);
-    c.fillRect(0, h - band, w, band);
-    c.fillRect(0, 0, band, h);
-    c.fillRect(w - band, 0, band, h);
-    c.fillStyle = 'rgba(6, 9, 5, .22)';
-    c.fillRect(band, band, w - band * 2, Math.round(band * 0.6));
-    c.fillRect(band, h - band * 2, w - band * 2, Math.round(band * 0.6));
-    ui.vignette = v;
-    ui.vignetteW = w;
-    ui.vignetteH = h;
-  }
+  // Drei feste Randstreifen in voller Deckkraft statt eines zwischengespeicherten
+  // Vollbild-Canvas: das Kopieren eines 4K-Canvas je Bild kostete spürbar
+  // Bildrate, ohne dass man den Unterschied sieht.
+  const band = Math.max(6, Math.round(Math.min(w, h) * 0.035));
   ctx.save();
-  ctx.drawImage(ui.vignette, 0, 0);
+  ctx.fillStyle = 'rgba(6, 9, 5, .30)';
+  ctx.fillRect(0, 0, w, band);
+  ctx.fillRect(0, h - band, w, band);
+  ctx.fillRect(0, 0, band, h);
+  ctx.fillRect(w - band, 0, band, h);
+  ctx.fillStyle = 'rgba(6, 9, 5, .18)';
+  ctx.fillRect(band, band, w - band * 2, Math.round(band * 0.7));
+  ctx.fillRect(band, h - band * 1.7, w - band * 2, Math.round(band * 0.7));
+  ctx.fillRect(band, band, Math.round(band * 0.7), h - band * 2);
+  ctx.fillRect(w - band * 1.7, band, Math.round(band * 0.7), h - band * 2);
   ctx.restore();
 }
 
