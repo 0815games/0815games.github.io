@@ -72,8 +72,12 @@ jobs:
           node shots.mjs 2>&1 | tee shots-diag.txt || true
       - name: Layout-Lauf
         run: |
+          # Zwei Läufe: der erste Wert schwankt je nach Rechnerlast, erst der
+          # Vergleich zeigt, ob es ein echter Einbruch ist.
           node stein-und-stahl/tools/layout-check.mjs --shots shots > layout.log 2>&1 || true
-          tail -12 layout.log
+          node stein-und-stahl/tools/layout-check.mjs > layout2.log 2>&1 || true
+          echo "--- Lauf 1"; grep -E "✓|✗" layout.log
+          echo "--- Lauf 2"; grep -E "✓|✗" layout2.log
       - name: Hochladen
         run: |
           git config user.name "Foto-Bot"; git config user.email "bot@example.invalid"
