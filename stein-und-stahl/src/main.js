@@ -1475,9 +1475,13 @@ function drawBuildingIcon(b) {
   const z = ui.camera.zoom;
   // Das Gebäude füllt sein Baufeld in der Raute: Breite und Tiefe ergeben sich
   // aus den Feldmaßen, nicht aus einer festen Grafikbreite.
-  const spanX = ((def.w + def.h) / 2) * ISO_HW * 0.72;
-  const spanY = ((def.w + def.h) / 2) * ISO_HH * 0.72;
-  const sw = Math.ceil(spanX * 3.2), sh = Math.ceil(spanY * 3 + 190);
+  const spanX = ((def.w + def.h) / 2) * ISO_HW * 0.78;
+  const spanY = ((def.w + def.h) / 2) * ISO_HH * 0.78;
+  // Höhe aus dem Spiel: höhere Gebäude brauchen mehr Platz nach oben.
+  const tall = { townCenter: 46, wonder: 78, tower: 66, house: 24, farm: 18,
+    barracks: 30, stable: 30, blacksmith: 22, lumberCamp: 16, miningCamp: 16, siegeWorkshop: 30 };
+  const bodyH = (tall[b.type] || 24) * 1.6;
+  const sw = Math.ceil(spanX * 2 + 40), sh = Math.ceil(spanY * 1.4 + bodyH + 90);
   const key = `biso:${b.type}:${b.player}`;
   const spr = cachedSprite(key, sw, sh, (c) => {
     c.translate(sw / 2, sh - 24);
