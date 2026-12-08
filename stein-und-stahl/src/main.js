@@ -3949,7 +3949,7 @@ function showMenu(mode = 'start') {
     els.menuCard.classList.add('menu-start');
     els.menuCard.innerHTML = `
       <div class="menu-logo"><canvas id="menu-logo" aria-label="Stein &amp; Stahl"></canvas></div>
-      <p class="kicker"><span class="kick-name">${APP_VERSION_NAME}</span> · Echtzeit-Strategie</p>
+      <p class="kicker"><span class="kick-name">${APP_VERSION_NAME}</span><span class="kick-kind">· Echtzeit-Strategie</span></p>
       <p class="tagline">Baue deine Siedlung, sammle Rohstoffe, bilde ein Heer und schlage den Feind, bevor er dich findet.</p>
 
       <nav class="menu-hall" aria-label="Hauptmenü">

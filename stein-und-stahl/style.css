@@ -1582,6 +1582,10 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
 }
 /* Fassungsname in einer Zeile, Rest klein dahinter. */
 .menu-start .kicker .kick-name { color: #f3e3b6; letter-spacing: .16em; }
+.menu-start .kicker .kick-kind { display: block; margin-top: 1px; }
+@media (min-width: 861px) {
+  .menu-start .kicker .kick-kind { display: inline; margin-left: .45em; }
+}
 .menu-start .tagline {
   grid-area: tag;
   margin: 6px 0 0;
@@ -1716,6 +1720,9 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   gap: 6px;
   margin-top: 12px;
 }
+/* Kein Leerraum unter der Leiste: die Karte endet bündig. */
+.menu-hall { align-self: start; }
+.menu-start .menu-load { align-self: end; }
 .menu-start .menu-foot { margin: 0; text-align: left; }
 .menu-start .sound-toggle { justify-self: start; }
 
@@ -1733,7 +1740,10 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
     padding: 16px;
     gap: 10px;
   }
-  .menu-card.menu-start .tagline { margin-top: 4px; }
+  .menu-card.menu-start .tagline { margin-top: 4px; font-size: 12.5px; }
+  .menu-card.menu-start { gap: 8px; }
+  .menu-hall { gap: 7px; }
+  .shield-tip { font-size: 10.5px; }
   .menu-start .menu-logo canvas { aspect-ratio: 3.2 / 1; }
   .menu-hall { display: grid; grid-template-columns: 1fr 1fr; }
   .menu-hall .hall { grid-template-columns: 32px 1fr; padding: 9px 11px; }
