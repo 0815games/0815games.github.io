@@ -129,13 +129,15 @@ function drawGroundTile(ts, variant) {
   }
 
   // Gras in kleinen Büscheln; an den Rändern umgebrochen zeichnen.
-  const clumps = 9 + variant;
+  const clumps = 16 + variant * 2;
   for (let i = 0; i < clumps; i++) {
     const cx = r() * ts, cy = r() * ts;
     const light = r() > 0.55;
+    // Kräftigere, wärmere Töne: der Boden soll nach Wiese aussehen, nicht
+    // nach flächigem Grün.
     const color = light
-      ? `rgba(${124 + r() * 22 | 0}, ${158 + r() * 22 | 0}, ${72 + r() * 18 | 0}, .45)`
-      : `rgba(${58 + r() * 14 | 0}, ${88 + r() * 16 | 0}, ${38 + r() * 12 | 0}, .34)`;
+      ? `rgba(${140 + r() * 26 | 0}, ${172 + r() * 22 | 0}, ${78 + r() * 20 | 0}, .55)`
+      : `rgba(${52 + r() * 16 | 0}, ${82 + r() * 16 | 0}, ${34 + r() * 12 | 0}, .45)`;
     for (const ox of [0, -ts, ts]) {
       for (const oy of [0, -ts, ts]) {
         const x = cx + ox, y = cy + oy;

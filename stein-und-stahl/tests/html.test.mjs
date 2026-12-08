@@ -64,7 +64,8 @@ test('Grafikschicht stellt Icons und Startszene ohne Emojis bereit', () => {
   assert.match(css, /\.menu-scene/, 'Stylesheet für die Startszene fehlt');
   assert.match(mainSrc, /installIcons\(\)/, 'Icons werden nicht installiert');
   assert.match(mainSrc, /--icon-/, 'Icons werden nicht als CSS-Variablen gesetzt');
-  assert.match(mainSrc, /bakeTerrainChunks/, 'Gelände wird nicht vorgerendert');
+  assert.match(mainSrc, /bakeNextBlocks/, 'Gelände wird nicht vorgerendert');
+  assert.match(mainSrc, /function paintBlock/, 'Geländeblöcke werden nicht gemalt');
   // Keine Emoji-Icons mehr in der generierten Oberfläche
   const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   const visible = mainSrc.replace(/^\s*\/\/.*$/gm, '');
@@ -343,8 +344,8 @@ test('Karte und HUD zeigen mehr Zustand: Vorkommen, Tragegut, Tastenhilfe', () =
   // Minimap unterscheidet Dorfbewohner und Kämpfer.
   assert.match(mainSrc, /u\.type === 'villager'/, 'Minimap unterscheidet keine Einheitentypen');
   // Gelände wird in Kachelauflösung übertragen, nicht verzerrt.
-  assert.match(mainSrc, /CHUNK_TS \/ TILE/, 'Gelände wird mit falschem Maßstab übertragen');
-  assert.match(mainSrc, /const CHUNK_TS = /, 'Texturauflösung ist nicht festgelegt');
+  assert.match(mainSrc, /terrain = \{ blocks/, 'Gelände liegt nicht in Blöcken vor');
+  assert.match(mainSrc, /const TERRAIN_TILE_PX = /, 'Blockgröße ist nicht festgelegt');
 });
 
 test('Befehle werden auf der Karte bestätigt', () => {
@@ -392,4 +393,26 @@ test('Gruppenbewegung fächert auf, statt zu stapeln', async () => {
   assert.match(engineSrc, /2\.399963/, 'Goldwinkel-Auffächerung fehlt');
   const move = engineSrc.match(/issueMove\(unitIds, x, y, opts = \{\}\)/);
   assert.ok(move, 'issueMove-Signatur hat keine Formationsoption');
+});
+
+test('Bilder werden zwischengespeichert statt jedes Mal neu gezeichnet', async () => {
+  const cacheSrc = await readFile(resolve(root, 'src/spritecache.js'), 'utf8');
+  assert.match(cacheSrc, /export function cachedSprite/, 'Sprite-Zwischenspeicher fehlt');
+  assert.match(cacheSrc, /sprites\.get\(key\)/, 'Zwischenspeicher fragt nicht nach vorhandenen Bildern');
+  assert.match(mainSrc, /cachedSprite\(`unit:/, 'Figuren werden nicht zwischengespeichert');
+  assert.match(mainSrc, /cachedSprite\(`node:/, 'Bäume und Vorkommen werden nicht zwischengespeichert');
+  assert.match(mainSrc, /cachedSprite\(`bld:/, 'Gebäude werden nicht zwischengespeichert');
+});
+
+test('Gelände liegt in Blöcken und entsteht im Leerlauf', () => {
+  assert.match(mainSrc, /terrain = \{ blocks/, 'Gelände liegt nicht in Blöcken vor');
+  assert.match(mainSrc, /function paintBlock/, 'Blöcke werden nicht gemalt');
+  assert.match(mainSrc, /requestIdleCallback/, 'Gelände entsteht nicht im Leerlauf');
+  assert.match(mainSrc, /ui\.patterns\.grass/, 'Grundfläche wird nicht als Muster gefüllt');
+});
+
+test('Figuren und Gebäude haben Umriss und Licht', () => {
+  assert.match(mainSrc, /source-atop/, 'Silhouetten-Einfärbung fehlt');
+  assert.match(mainSrc, /rgba\(24, 18, 12, \.9\)/, 'Einheiten ohne dunklen Umriss');
+  assert.match(mainSrc, /cachedSprite\(`bld:/, 'Gebäude werden nicht als Sprite gerastert');
 });

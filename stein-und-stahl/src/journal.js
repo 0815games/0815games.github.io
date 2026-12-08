@@ -6,8 +6,8 @@ const KEY_LOG = 'stein-stahl.log.v1';
 const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 
-export const APP_VERSION = '1.6.0';
-export const APP_VERSION_NAME = 'Kampfgetümmel';
+export const APP_VERSION = '1.7.0';
+export const APP_VERSION_NAME = 'Flotte Bilder';
 
 // ---------------------------------------------------------------- Chronik
 
@@ -38,6 +38,20 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.7.0',
+    name: 'Flotte Bilder',
+    date: '2026-12-07',
+    entries: [
+      ['besser', 'Deutlich flüssiger: statt 17–42 ms pro Bild braucht ein Bild jetzt 1–3 ms. Gemessen mit 69 Einheiten und über 300 Bäumen bei jedem Zoom.'],
+      ['besser', 'Bäume, Büsche und Figuren werden einmal gezeichnet und dann nur noch kopiert, statt in jedem Bild neu aufgebaut.'],
+      ['besser', 'Das Gelände liegt in Blöcken statt in einer Riesentextur — das allein kostete vorher 50 ms pro Bild.'],
+      ['besser', 'Der Start ruckelt nicht mehr: das Gelände wird im Leerlauf nachgebacken, ein Bild bleibt dabei unter 4 ms.'],
+      ['neu', 'Figuren und Bäume haben einen dunklen Umriss — sie stehen sichtbar vor der Wiese statt mit ihr zu verschwimmen.'],
+      ['neu', 'Gebäude bekommen Licht und Schatten: Nordwestseite kühl, Südostseite warm, dazu ein dunkler Saum am Boden.'],
+      ['besser', 'Wiese ist grüner und dichter bewachsen: mehr Grasbüschel, Kraftstellen und Blumen.'],
+    ],
+  },
   {
     version: '1.6.0',
     name: 'Kampfgetümmel',
