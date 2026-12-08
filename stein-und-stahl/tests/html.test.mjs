@@ -416,3 +416,25 @@ test('Figuren und Gebäude haben Umriss und Licht', () => {
   assert.match(mainSrc, /rgba\(24, 18, 12, \.9\)/, 'Einheiten ohne dunklen Umriss');
   assert.match(mainSrc, /cachedSprite\(`bld:/, 'Gebäude werden nicht als Sprite gerastert');
 });
+
+test('Neuerungen sind sichtbar, nicht nur im Tagebuch versteckt', async () => {
+  const newsSrc = await readFile(resolve(root, 'src/whatsnew.js'), 'utf8');
+  const journalSrc = await readFile(resolve(root, 'src/journal.js'), 'utf8');
+  assert.match(html, /id="news-btn"/, 'Kein Neuigkeiten-Knopf im HUD');
+  assert.match(html, /id="news-badge"/, 'Kein Abzeichen für ungelesene Fassungen');
+  assert.match(css, /\.whatsnew/, 'Stylesheet für die Karte fehlt');
+  assert.match(css, /\.news-btn/, 'Stylesheet für den Knopf fehlt');
+  assert.match(newsSrc, /export function showWhatsNew/, 'Karte lässt sich nicht öffnen');
+  assert.match(newsSrc, /markVersionSeen/, 'Karte merkt sich nicht, dass sie gelesen wurde');
+  assert.match(journalSrc, /export function hasUnseenVersion/, 'Ungelesene Fassung wird nicht erkannt');
+  assert.match(journalSrc, /stein-stahl\.seen\.v1/, 'Gelesen-Status wird nicht gespeichert');
+  assert.match(mainSrc, /announceRelease/, 'Neuerungen werden beim Start nicht angekündigt');
+  assert.match(mainSrc, /showWhatsNew\(\)/, 'Fassungskarte wird nie angezeigt');
+  assert.match(mainSrc, /data-whatsnew/, 'Im Startmenü fehlt der Weg zu den Neuerungen');
+});
+
+test('Patchnotes nennen die laufende Fassung und den Abstand', () => {
+  assert.match(mainSrc, /patch-tag/, 'Laufende Fassung wird nicht markiert');
+  assert.match(mainSrc, /Seit deinem letzten Besuch/, 'Abstand zur letzten Fassung fehlt');
+  assert.match(mainSrc, /KIND_LABEL/, 'Änderungsarten werden nicht benannt');
+});

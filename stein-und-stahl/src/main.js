@@ -15,6 +15,7 @@ import {
 } from './sprites.js';
 import { sfx } from './sfx.js';
 import { cachedSprite, spriteStats } from './spritecache.js';
+import { showWhatsNew, hideWhatsNew, isWhatsNewOpen } from './whatsnew.js';
 import { buildPanelGlyph, buildPhaseGlyph } from './glyphs.js';
 import { dayPhaseLabel, dayTime } from './daycycle.js';
 import { loadSettings, saveSettings as persistSettings, resetSettings } from './settings.js';
@@ -24,7 +25,7 @@ import { paintKeyArt } from './intro.js';
 import { drawLogo, paintLogo, LOGO_DURATION } from './logo.js';
 import { createIntro } from './introplayer.js';
 import {
-  APP_VERSION, APP_VERSION_NAME, CHANGELOG,
+  APP_VERSION, APP_VERSION_NAME, CHANGELOG, hasUnseenVersion, unseenCount, markVersionSeen, currentRelease, seenVersion,
   addLog, readLog, clearLog, readBugs, reportBug, closeBug, clearBugs,
   installBugCatcher, loadAfk, saveAfk, awaySeconds,
 } from './journal.js';
@@ -72,6 +73,8 @@ const els = {
   enemyText: document.getElementById('enemy-text'),
   enemyDir: document.getElementById('enemy-dir'),
   squads: document.getElementById('squads'),
+  newsBtn: document.getElementById('news-btn'),
+  newsBadge: document.getElementById('news-badge'),
 };
 
 const ui = {
@@ -2548,6 +2551,7 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (e.key.toLowerCase() === 'j') { if (els.journal.hidden) openJournal(); else closeJournal(); }
+  if (e.key.toLowerCase() === 'n') { e.preventDefault(); openWhatsNew(); }
   if (e.key === 'h') {
     const tc = g.townCenter(0) || g.buildings.find(b => b.player === 0);
     if (tc) centerOn(tc.x, tc.y);
@@ -2662,6 +2666,34 @@ function renderSquads() {
   }).join('');
   if (box.innerHTML !== html) box.innerHTML = html;
 }
+
+// Neu-Knopf: öffnet die Neuerungen, das Abzeichen zeigt ungelesene Fassungen.
+function updateNewsBadge() {
+  if (!els.newsBtn) return;
+  const fresh = hasUnseenVersion();
+  els.newsBtn.classList.toggle('fresh', fresh);
+  const count = unseenCount();
+  if (els.newsBadge) {
+    els.newsBadge.hidden = !fresh;
+    els.newsBadge.textContent = String(Math.max(1, count));
+  }
+  els.newsBtn.title = fresh
+    ? `Neu: Fassung ${APP_VERSION} „${APP_VERSION_NAME}“ — klicken (N)`
+    : `Patchnotes ansehen (N) — Fassung ${APP_VERSION}`;
+}
+
+function openWhatsNew() {
+  showWhatsNew();
+  updateNewsBadge();
+}
+
+els.newsBtn?.addEventListener('click', () => openWhatsNew());
+
+// Aus der Karte heraus: alle Patchnotes öffnen.
+window.addEventListener('stein:open-journal', e => {
+  openJournal(e.detail?.tab || 'patch');
+  updateNewsBadge();
+});
 
 els.squads?.addEventListener('click', e => {
   const btn = e.target.closest('[data-squad]');
@@ -3286,20 +3318,32 @@ function journalLogHtml() {
     + (g ? `<p style="margin-top:12px"><small>Aktuelle Partie: ${formatClock(g.time)} · ${AGES[g.human.age - 1].name} · Schwierigkeit ${(DIFFICULTIES[g.difficultyId] || {}).name || g.difficultyId}</small></p>` : '');
 }
 
+// Beschriftung der Änderungsarten in den Patchnotes.
+const KIND_LABEL = { neu: 'Neu', besser: 'Besser', fix: 'Behoben', weg: 'Entfernt' };
+
 // Patchnotes: was sich in welcher Fassung geändert hat.
 function journalPatchHtml() {
-  const list = CHANGELOG.map(v => {
+  const seen = seenVersion();
+  const list = CHANGELOG.map((v, idx) => {
+    const current = v.version === APP_VERSION;
+    const fresh = seen ? CHANGELOG.slice(0, idx).some(x => x.version === seen) : true;
     const items = v.entries.map(([kind, text]) =>
-      `<li class="t-${kind}"><i>${kind}</i><span>${escapeHtml(text)}</span></li>`).join('');
-    return `<section class="patch">
-      <div class="patch-head"><b>Fassung ${v.version}</b><span>${escapeHtml(v.name)}</span><small>${v.date}</small></div>
+      `<li class="t-${kind}"><i>${escapeHtml(KIND_LABEL[kind] || kind)}</i><span>${escapeHtml(text)}</span></li>`).join('');
+    return `<section class="patch${current ? ' current' : ''}${fresh && !current ? '' : ''}">
+      <div class="patch-head">
+        <b>Fassung ${v.version}</b>
+        <span>${escapeHtml(v.name)}</span>
+        <small>${v.date}</small>
+        ${current ? '<em class="patch-tag">läuft gerade</em>' : ''}
+      </div>
       <ul>${items}</ul>
     </section>`;
   }).join('');
+  const missing = unseenCount();
   return `<h3>Patchnotes</h3>
-    <p>Du spielst <b>Fassung ${APP_VERSION} · ${APP_VERSION_NAME}</b>. Alles Weitere folgt hier.</p>
-    ${list}
-    <p><small>Die Fassungsnummer findest du auch im Startmenü.</small></p>`;
+    <p>Du spielst <b>Fassung ${APP_VERSION} · ${APP_VERSION_NAME}</b>.
+    ${missing > 0 ? `Seit deinem letzten Besuch ${missing === 1 ? 'ist eine Fassung' : `sind ${missing} Fassungen`} dazugekommen.` : 'Du bist auf dem neuesten Stand.'}</p>
+    ${list}`;
 }
 
 // Fehlerbericht: gesammelte Laufzeitfehler und eigene Meldungen.
@@ -3537,7 +3581,7 @@ function showMenu(mode = 'start') {
         ${Object.values(DIFFICULTIES).map(d => `<button type="button" class="${d.id === diffKey ? 'on' : ''}" data-diff="${d.id}" role="radio" aria-checked="${d.id === diffKey}"><b>${d.name}</b><small>${d.desc}</small></button>`).join('')}
       </div>
       <p class="menu-foot">Tipp: Erst Dorfbewohner auf Holz und Beeren schicken, dann Häuser bauen.</p>
-      <p class="menu-foot">Fassung ${APP_VERSION} · ${APP_VERSION_NAME} · <a href="#" data-journal>Patchnotes ansehen</a></p>
+      <p class="menu-foot">Fassung ${APP_VERSION} · ${APP_VERSION_NAME} · <a href="#" data-whatsnew>Was ist neu?</a> · <a href="#" data-journal>alle Patchnotes</a></p>
       <button type="button" class="sound-toggle" data-sound aria-pressed="${ui.soundOn}"><i class="ico-act" style="background-image:var(--icon-act-${ui.soundOn ? 'sound-on' : 'sound-off'})"></i>${ui.soundOn ? 'Ton an' : 'Ton aus'}</button>
       <p class="menu-foot"><a href="../index.html">← Zurück zur Spielebibliothek</a></p>`;
     paintMenuKeyArt();
@@ -3731,6 +3775,11 @@ function bindMenuEvents() {
     saveSettings();
   });
   card.querySelector('[data-back]')?.addEventListener('click', () => showMenu('start'));
+  card.querySelector('[data-whatsnew]')?.addEventListener('click', ev => {
+    ev.preventDefault();
+    showWhatsNew();
+    updateNewsBadge();
+  });
   card.querySelector('[data-journal]')?.addEventListener('click', ev => {
     ev.preventDefault();
     els.overlay.hidden = true;
@@ -3839,8 +3888,33 @@ function primeSprites(g) {
   }
 }
 
+/**
+ * Zeigt die Neuerungen der aktuellen Fassung genau einmal: beim ersten
+ * Spielfeld-Aufbau nach einem Update. Zusätzlich landet ein Hinweis in der
+ * Chronik, damit man später nachlesen kann, was sich geändert hat.
+ */
+function announceRelease() {
+  updateNewsBadge();
+  if (!hasUnseenVersion()) return;
+  const rel = currentRelease();
+  markVersionSeen(APP_VERSION);
+  updateNewsBadge();
+  if (rel) {
+    addLog('info', `Fassung ${APP_VERSION} „${APP_VERSION_NAME}“ eingespielt: ${rel.entries.length} Änderungen.`);
+  }
+  // Kurz warten, damit die Karte nicht über dem ersten Bild klebt.
+  setTimeout(() => {
+    if (!ui.game || ui.menuMode) return;
+    showWhatsNew();
+    updateNewsBadge();
+  }, 900);
+}
+
 function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
   ui.ended = false;
+  // Wichtig für die Erkennung „läuft gerade eine Partie?“: das Startmenü
+  // setzt menuMode, der Spielstart muss ihn wieder abräumen.
+  ui.menuMode = null;
   if (ui.saveTimer) clearInterval(ui.saveTimer);
   ui.lastDifficulty = difficulty;
   saveSettings();
@@ -3882,6 +3956,8 @@ function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
   ui.placing = null;
   ui.minimapDirty = true;
   els.overlay.hidden = true;
+  // Nach einem Update einmal die Änderungen zeigen — sonst geht sie unter.
+  announceRelease();
   els.info.hidden = true;
   els.buildBar.hidden = true;
   ui.running = true;

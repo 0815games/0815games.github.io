@@ -46,12 +46,13 @@
         <dt>B</dt><dd>Baumenü</dd>
         <dt>Q</dt><dd>Armeemenü</dd>
         <dt>.</dt><dd>nächster müßiger Dorfbewohner</dd>
-        <dt>Alt + 1…9</dt><dd>Gruppe rufen, mit Shift belegen</dd>
+        <dt>Alt + 1…9</dt><dd>Trupp rufen, mit Shift belegen</dd>
         <dt>Leertaste</dt><dd>Pause</dd>
         <dt>+ / −</dt><dd>Spieltempo</dd>
         <dt>F</dt><dd>Zoom umschalten</dd>
         <dt>Tab</dt><dd>nur die Karte (ohne Bedienelemente)</dd>
         <dt>J</dt><dd>Tagebuch</dd>
+        <dt>N</dt><dd>Was ist neu?</dd>
         <dt>Esc</dt><dd>Auswahl aufheben, Menü</dd>
       </dl>
       <p class="keys-foot">Am Handy: Tippen wählt, Ziehen bewegt, zwei Finger zoomen, lange drücken für den Rahmen.</p>
@@ -64,6 +65,11 @@
     <section id="hint" class="hint" hidden></section>
 
     <div id="squads" class="squads" aria-label="Trupps"></div>
+
+    <button type="button" class="news-btn" id="news-btn" title="Was ist neu? (N)">
+      <i class="ico-act" style="background-image:var(--icon-act-notes)" aria-hidden="true"></i>
+      <span>Neu</span><b id="news-badge" hidden>0</b>
+    </button>
 
     <div class="minimap-wrap" id="minimap-wrap">
       <canvas id="minimap" width="220" height="220" aria-label="Minimap"></canvas>

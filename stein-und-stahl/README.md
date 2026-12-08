@@ -93,6 +93,7 @@ Im Atlas ist es direkt über [`index.html`](index.html) verlinkt.
 | `+` / `-` | Spieltempo |
 | `Esc` | Abbrechen / Auswahl aufheben / Menü |
 | `J` | Tagebuch (Chronik, Patchnotes, Fehler, Sparmodus) |
+| `N` | Was ist neu? — Neuerungen der laufenden Fassung |
 
 Ziel: alle Gebäude des Gegners zerstören – oder das Weltwunder fertigstellen.
 Wer keine Gebäude mehr hat, verliert.
@@ -113,6 +114,24 @@ Die Minimap sitzt jetzt **oben rechts**, das Auswahlfenster ist auf schmalen
 Bildschirmen ein **Blatt am unteren Rand**. Damit bleibt die Mitte der Karte frei
 und man sieht seine Dorfbewohner, auch wenn ein Fenster offen ist.
 
+## Ist die neue Fassung da?
+
+Nach jedem Update erscheint beim Spielstart **einmal** die Karte „Neu in dieser
+Fassung“ mit den wichtigsten Änderungen. Wegklicken heißt: gesehen.
+
+Danach bleibt der Knopf **Neu** unten rechts (Taste `N`) — er öffnet die
+Neuerungen jederzeit, auch mitten in der Partie. Solange eine Fassung
+ungelesen ist, pulsiert dort ein Abzeichen mit der Zahl neuer Fassungen.
+Jede eingespielte Fassung schreibt zusätzlich eine Zeile in die Chronik.
+
+Der Gelesen-Status liegt in `localStorage` (`stein-stahl.seen.v1`); beim
+Vergleich mit `APP_VERSION` in `src/journal.js` entscheidet sich, ob die Karte
+kommt. Wer beim Entwickeln alle Fassungen sehen will:
+
+```js
+localStorage.removeItem('stein-stahl.seen.v1');
+```
+
 ## Tagebuch, Patchnotes, Fehler und Sparmodus
 
 Ein eigenes Fenster (`J` oder der Notizblock in der Kopfzeile) bündelt alles,
@@ -121,7 +140,7 @@ was man während einer Partie nachlesen will:
 | Reiter | Inhalt |
 | --- | --- |
 | **Chronik** | Jedes Spielereignis (Bau, Forschung, Zeitalter, Angriff, Verlust) mit Spielzeit. Bleibt im Browser gespeichert, auch über einen Neustart hinweg. |
-| **Patchnotes** | Was sich in welcher Fassung geändert hat. Die aktuelle Fassung steht auch im Startmenü. |
+| **Patchnotes** | Was sich in welcher Fassung geändert hat. Die laufende Fassung ist markiert, und die Seite sagt, wie viele Fassungen seit dem letzten Besuch dazugekommen sind. |
 | **Fehler** | Sammelt Laufzeitfehler (`window.onerror`, unbehandelte Zusagen) mit Datei und Zeile, zählt Wiederholungen und erlaubt eigene Berichte. Einträge lassen sich als erledigt markieren. |
 | **Sparmodus** | Läuft der Reiter im Hintergrund oder schläft das Gerät, wird die Zeit gemessen und beim Zurückkommen in wenigen großen Schritten nachgerechnet — gedeckelt auf zehn Minuten Spielzeit, damit eine Siedlung nicht über Nacht verfällt. Speichert beim Verlassen des Tabs. |
 | **Einstellungen** | Dieselben Schalter wie im Startbildschirm — auch mitten in der Partie. Ein Knopf setzt alles auf Standard, ein anderer zeigt den Vorspann noch einmal. |

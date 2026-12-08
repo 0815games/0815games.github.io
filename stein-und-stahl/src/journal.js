@@ -5,9 +5,45 @@
 const KEY_LOG = 'stein-stahl.log.v1';
 const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
+const KEY_SEEN = 'stein-stahl.seen.v1';
 
-export const APP_VERSION = '1.7.0';
-export const APP_VERSION_NAME = 'Flotte Bilder';
+export const APP_VERSION = '1.8.0';
+export const APP_VERSION_NAME = 'Klartext';
+
+// -------------------------------------------------- Was ist neu?
+// Merkt sich, welche Fassung der Spieler zuletzt gesehen hat. Solange das
+// nicht die aktuelle ist, zeigt das Spiel beim Start die Neuerungen — sonst
+// ginge jede Änderung still unter.
+
+/** Zuletzt bestätigte Fassung (null = noch nie gesehen). */
+export function seenVersion() {
+  try { return localStorage.getItem(KEY_SEEN); } catch { return null; }
+}
+
+export function markVersionSeen(version = APP_VERSION) {
+  try { localStorage.setItem(KEY_SEEN, version); } catch { /* egal */ }
+}
+
+/** Gibt es eine Fassung, die der Spieler noch nicht gesehen hat? */
+export function hasUnseenVersion() {
+  const seen = seenVersion();
+  if (!seen) return true;
+  return seen !== APP_VERSION;
+}
+
+/** Der Changelog-Eintrag zur aktuellen Fassung. */
+export function currentRelease() {
+  return CHANGELOG.find(v => v.version === APP_VERSION) || CHANGELOG[0] || null;
+}
+
+/** Wie viele Fassungen zwischen gesehener und aktueller liegen. */
+export function unseenCount() {
+  const seen = seenVersion();
+  if (!seen) return CHANGELOG.length;
+  const idx = CHANGELOG.findIndex(v => v.version === seen);
+  if (idx < 0) return CHANGELOG.length;
+  return idx;   // alles vor der gesehenen ist neu
+}
 
 // ---------------------------------------------------------------- Chronik
 
@@ -38,6 +74,19 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.8.0',
+    name: 'Klartext',
+    date: '2026-12-07',
+    entries: [
+      ['neu', 'Nach jedem Update erscheint beim Spielstart einmal die Karte „Neu in dieser Fassung“ — mit den wichtigsten Änderungen und einem Knopf zu den vollständigen Patchnotes.'],
+      ['neu', 'Neuer Knopf „Neu“ unten rechts im Spiel und im Startmenü: öffnet die Neuerungen jederzeit, auch mitten in der Partie. Tastenkürzel: N.'],
+      ['neu', 'Am Knopf hängt ein Abzeichen mit der Zahl ungelesener Fassungen, solange du eine Änderung noch nicht weggeklickt hast.'],
+      ['neu', 'Die Patchnotes-Seite markiert die laufende Fassung und sagt dir, wie viele Fassungen seit deinem letzten Besuch dazugekommen sind.'],
+      ['besser', 'Jede eingespielte Fassung landet zusätzlich in der Chronik — auch Wochen später nachlesbar, wann was kam.'],
+      ['fix', 'Das Spiel hat sich nach dem Start weiter für „im Menü“ gehalten; das konnte Hinweise verschlucken.'],
+    ],
+  },
   {
     version: '1.7.0',
     name: 'Flotte Bilder',
