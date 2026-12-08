@@ -1970,9 +1970,15 @@ function buildIcon(type) {
     const def = BUILDINGS[type];
     // Auch die Knopfsymbole zeigen das Gebäude in Rautenansicht — sonst sähen
     // Leiste und Karte unterschiedlich aus.
-    const spanX = ((def.w + def.h) / 2) * 12;
+    // Die Knopfhöhe richtet sich nach der echten Bauhöhe: sonst stünde der
+    // Turm als Zwerg neben dem Dorfzentrum.
+    const tallest = { wonder: 3.5, townCenter: 3.1, tower: 2.9, house: 2.15, farm: 1.9,
+      barracks: 2.25, stable: 2.0, blacksmith: 2.15, lumberCamp: 2.35, miningCamp: 1.85, siegeWorkshop: 2.2 };
+    const spanX = ((def.w + def.h) / 2) * 13;
     const spanY = spanX / 2;
-    const scale = Math.min((w * 0.92) / (spanX * 2.3), (w * 0.94) / (spanY * 2.4 + 96));
+    const wid = spanX * 2.2;
+    const hei = spanY * (tallest[type] || 2.2) + spanY * 0.9;
+    const scale = Math.min((w * 0.94) / wid, (w * 0.96) / hei);
     c.save();
     c.translate(w / 2, w * 0.9);
     c.scale(scale, scale);

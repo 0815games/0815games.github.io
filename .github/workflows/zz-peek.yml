@@ -54,6 +54,11 @@ jobs:
           });
           await new Promise(r=>setTimeout(r,900));
           await p.screenshot({ path: 'shots/alle-gebaeude.png' });
+          // Bauleiste: sitzen die Symbole mittig?
+          const bar = await p.$('.build-bar');
+          if (bar) await bar.screenshot({ path: 'shots/bauleiste.png' });
+          await p.evaluate(()=>{ window.__steinUndStahl.ui.running = true; });
+          await new Promise(r=>setTimeout(r,300));
           console.log('Gebaeude:', await p.evaluate(()=>window.__steinUndStahl.ui.game.buildings.map(b=>b.type).join(',')));
           if (errs.length) console.log('FEHLER', errs.slice(0,4));
           await b.close(); srv.close();
