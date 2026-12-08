@@ -37,7 +37,8 @@
                 !window.CoopWalkActionGuard?.isBlocked()||typeof window.CoopWalkActionGuard.generation!=='function'||options.isCurrent()!==true||!document.body)
                 throw Error('Gemeinsame Kampfansicht nicht bereit.');
             let state=snapshot(options.state,options.uid,options.teamId),busy=false,uncertain=false,connected=true,refreshing=false,error='',closed=false;
-            const overlay=document.createElement('section');overlay.className='fixed inset-0 z-[5000] overflow-y-auto bg-black text-green-400 p-4';
+            const mountTarget=document.getElementById('main-content')||document.body;
+            const overlay=document.createElement('section');overlay.className=mountTarget.id==='main-content'?'unter-header-fenster z-[4200] overflow-y-auto bg-black text-green-400 p-4':'fixed inset-0 z-[4200] overflow-y-auto bg-black text-green-400 p-4';
             overlay.dataset.coopInteractive='1';
             overlay.dataset.coopCombatOverlay='1';
             overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Gemeinsamer Kampf');
@@ -75,8 +76,7 @@
                     const img=document.createElement('img');
                     img.src=enemyImgSrc;
                     img.alt=state.enemy.name;
-                    img.className='w-full h-full object-contain';
-                    img.style.mixBlendMode='screen';
+                    img.className='w-full h-full object-contain artwork-soft';
                     imgWrap.appendChild(img);
                     box.appendChild(imgWrap);
                 }
@@ -154,7 +154,7 @@
                 setRefreshing(value){if(!valid()||typeof value!=='boolean'||busy)throw Error('Kampfansicht nicht bereit.');refreshing=value;render();},
                 close(){if(busy||refreshing||uncertain||!valid()||options.canClose()!==true)throw Error('Kampfabschluss nicht bestätigt.');closed=true;overlay.remove();active=null;if(typeof options.onClosed==='function')options.onClosed();}
             });
-            document.body.appendChild(overlay);render();return handle;
+            mountTarget.appendChild(overlay);render();return handle;
         }
     });
 })();

@@ -432,10 +432,22 @@ function renderCoopHud(sessionState, actions) {
     }
 
     if (sessionState.lastError) {
+        const errWrap = document.createElement('div');
+        errWrap.className = 'flex items-center justify-between gap-2 border border-red-800/80 bg-red-950/30 px-2 py-1';
         const err = document.createElement('p');
-        err.className = 'text-red-400';
+        err.className = 'text-red-400 text-[11px] break-words';
         err.textContent = sessionState.lastError;
-        panel.appendChild(err);
+        const bugBtn = document.createElement('button');
+        bugBtn.type = 'button';
+        bugBtn.className = 'coop-btn-compact border-red-500 text-red-300 shrink-0';
+        bugBtn.textContent = '🐞 BUG SENDEN';
+        bugBtn.onclick = () => {
+            if (typeof window.UI?.openQuickBugReport === 'function') {
+                window.UI.openQuickBugReport('coop-error', sessionState.lastError);
+            }
+        };
+        errWrap.append(err, bugBtn);
+        panel.appendChild(errWrap);
     }
 
     const row = document.createElement('div');
@@ -1107,6 +1119,17 @@ function renderCoopHud(sessionState, actions) {
     let joinPrepActive = false;
     let joinPrepAllowSave = false;
     let releasePreJoinInputBlock = () => {};
+    const isPlayerActuallyInCombat = game => {
+        if (!game?.state) return false;
+        if (game.state.view === 'combat') return true;
+        const c = typeof window.Combat !== 'undefined' ? window.Combat : null;
+        if (c && c.enemy && !c.ended && !c.enemy._defeated && game.state.enemy) return true;
+        if (c && c.enemy && (c.ended || c.enemy._defeated || game.state.view !== 'combat')) {
+            c.enemy = null;
+            c.ended = false;
+        }
+        return false;
+    };
     const activatePreJoinInputBlock = () => {
         releasePreJoinInputBlock();
         if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
@@ -1196,7 +1219,7 @@ function renderCoopHud(sessionState, actions) {
         const game = window.Game;
         if (!game?.state || game.state.isGameOver) throw new Error('Kein aktiver Charakter.');
         if (game.state.dungeonLevel) throw new Error('Im Dungeon nicht möglich – bitte zuerst den Dungeon verlassen.');
-        if (game.state.view === 'combat' || (typeof window.Combat !== 'undefined' && window.Combat?.enemy)) {
+        if (isPlayerActuallyInCombat(game)) {
             throw new Error('Im Kampf nicht möglich – bitte zuerst den Kampf beenden.');
         }
         if (role === 'host') {
@@ -1954,12 +1977,17 @@ function renderCoopHud(sessionState, actions) {
             return;
         }
         let overlay = existing;
+        const mountTarget = document.getElementById('main-content') || document.body;
         if (!overlay) {
             overlay = document.createElement('section');
             overlay.id = 'coop-trade-overlay';
             overlay.dataset.coopInteractive = '1';
-            overlay.className = 'fixed inset-0 z-[4200] bg-black/85 flex items-center justify-center p-4';
-            document.body.appendChild(overlay);
+            overlay.className = mountTarget.id === 'main-content'
+                ? 'unter-header-fenster z-[4200] bg-black/85 flex items-center justify-center p-4'
+                : 'fixed inset-0 z-[4200] bg-black/85 flex items-center justify-center p-4';
+            mountTarget.appendChild(overlay);
+        } else if (overlay.parentElement !== mountTarget) {
+            mountTarget.appendChild(overlay);
         }
         const myOffer = tr.offers?.[myUid] || {caps: 0, item: null, confirmed: false};
         const pOffer = tr.offers?.[state.partnerUid] || {caps: 0, item: null, confirmed: false};
@@ -2243,12 +2271,27 @@ function renderCoopHud(sessionState, actions) {
                 seenChatIds.clear();
                 notifyUi();
                 startChatRealtimeListener(http, created.id);
+                window.UI?.toast?.(`📡 Koop-Einladung an ${state.partnerName} gesendet (90s) …`, 'text-cyan-300 font-bold');
 
                 let waitTick = 0;
                 let checkingWait = false;
+                let observedTeamMeta = null;
                 const stopWait = () => {
                     if (waitTimer) { clearInterval(waitTimer); waitTimer = null; }
                     if (waitRealtimeStop) { try { waitRealtimeStop(); } catch { /* ignore */ } waitRealtimeStop = null; }
+                };
+                const readClosedMeta = async () => {
+                    if (observedTeamMeta && typeof observedTeamMeta === 'object') return observedTeamMeta;
+                    if (typeof http.readMeta === 'function') {
+                        const m = await http.readMeta(created.id).catch(() => null);
+                        if (m) return m;
+                    }
+                    if (net.db && typeof net.db.ref === 'function') {
+                        const snap = await net.db.ref(`coopDirect/teams/${created.id}/meta`).once('value').catch(() => null);
+                        const val = snap && typeof snap.val === 'function' ? snap.val() : null;
+                        if (val) return val;
+                    }
+                    return null;
                 };
                 const checkWaitStatus = async () => {
                     if (state.phase !== 'waiting-guest' || state.teamId !== created.id) {
@@ -2268,13 +2311,25 @@ function renderCoopHud(sessionState, actions) {
                         }
                         if (!team || team.id !== created.id) {
                             stopWait();
+                            const targetName = state.partnerName || 'Freund';
+                            const closedMeta = await readClosedMeta();
                             if (chatRealtimeStop) { try { chatRealtimeStop(); } catch { /* ignore */ } chatRealtimeStop = null; }
                             state = {phase: 'idle', role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: null};
                             notifyUi();
+                            if (closedMeta?.state === 'left' && closedMeta?.leftBy === guestUid) {
+                                window.UI?.toast?.(`❌ ${targetName} hat deine Koop-Einladung abgelehnt.`, 'text-yellow-400 font-bold');
+                            } else if (closedMeta?.state === 'left' && closedMeta?.leftBy === net.myId) {
+                                window.UI?.toast?.(`↩️ Koop-Einladung an ${targetName} zurückgezogen.`, 'text-yellow-300');
+                            } else {
+                                window.UI?.toast?.(`⌛ Koop-Einladung an ${targetName} abgelaufen.`, 'text-yellow-400');
+                            }
+                            if (typeof window.UI?.refreshFriendsNow === 'function') window.UI.refreshFriendsNow();
                             return;
                         }
                         if (team.state === 'active') {
                             stopWait();
+                            const targetName = state.partnerName || 'Freund';
+                            window.UI?.toast?.(`🤝 ${targetName} hat angenommen – Koop startet!`, 'text-[#39ff14] font-bold');
                             try {
                                 await launchActiveWalk({role: 'host', team});
                             } catch (launchErr) {
@@ -2293,7 +2348,9 @@ function renderCoopHud(sessionState, actions) {
                         const metaRef = net.db.ref(`coopDirect/teams/${created.id}/meta`);
                         if (metaRef && typeof metaRef.on === 'function') {
                             let initialMeta = true;
-                            const onMeta = metaRef.on('value', () => {
+                            const onMeta = metaRef.on('value', snap => {
+                                const val = snap && typeof snap.val === 'function' ? snap.val() : null;
+                                if (val) observedTeamMeta = val;
                                 if (initialMeta) { initialMeta = false; return; }
                                 Promise.resolve(checkWaitStatus()).catch(() => {});
                             });
@@ -2333,7 +2390,7 @@ function renderCoopHud(sessionState, actions) {
                 if (!game?.state || game.state.isGameOver || game.state.dungeonLevel || !Number.isInteger(game.state.saveSlot)) {
                     throw new Error('Aktueller Spielstand kann keinem Koop-Team beitreten.');
                 }
-                if (game.state.view === 'combat' || (typeof window.Combat !== 'undefined' && window.Combat?.enemy)) {
+                if (isPlayerActuallyInCombat(game)) {
                     throw new Error('Im Kampf nicht möglich – bitte zuerst den Kampf beenden.');
                 }
                 // Verbliebenen Journal-/Bootmarker aus früheren Sitzungen vor Beitritt sauber klären.
@@ -2529,9 +2586,22 @@ function renderCoopHud(sessionState, actions) {
                 }
                 const msg = err?.message || 'Koop-Beitritt fehlgeschlagen.';
                 window.UI?.log?.(msg, 'text-red-400');
-                const showAlert = window.PipDialog?.alert || window.PipDialog?.info;
-                if (window.Game?.state?.view !== 'friends' && typeof showAlert === 'function') {
-                    Promise.resolve(showAlert({titel: 'KOOP-BEITRITT FEHLGESCHLAGEN', text: msg})).catch(() => {});
+                if (window.Game?.state?.view !== 'friends') {
+                    if (typeof window.PipDialog?.confirm === 'function') {
+                        Promise.resolve(window.PipDialog.confirm({
+                            titel: 'KOOP-BEITRITT FEHLGESCHLAGEN',
+                            text: msg,
+                            bestaetigen: '🐞 BUG SENDEN',
+                            abbrechen: 'SCHLIESSEN'
+                        })).then(sendBug => {
+                            if (sendBug && typeof window.UI?.openQuickBugReport === 'function') {
+                                window.UI.openQuickBugReport('coop-error', msg);
+                            }
+                        }).catch(() => {});
+                    } else if (typeof (window.PipDialog?.alert || window.PipDialog?.info) === 'function') {
+                        const showAlert = window.PipDialog?.alert || window.PipDialog?.info;
+                        Promise.resolve(showAlert({titel: 'KOOP-BEITRITT FEHLGESCHLAGEN', text: msg})).catch(() => {});
+                    }
                 }
                 throw err;
             } finally {

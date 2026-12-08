@@ -910,7 +910,8 @@ test('alle Fenster und Menüs teilen sich denselben Pip-Boy-Stil, Button-Reset u
   assert.doesNotMatch(indexHtml, /#050510|border-blue-400|bg-\[#111\]/);
   const campHtml = readFileSync(join(ROOT, 'templates/camp.html'), 'utf8');
   assert.doesNotMatch(campHtml, /bg-gray-900|border-blue-500|border-orange-500|border-cyan-500/);
-  assert.match(campHtml, /mix-blend-mode:\s*screen/);
+  assert.match(campHtml, /artwork-soft/);
+  assert.match(styleCss, /\.artwork-soft/);
 
   const {window, document, schliesse} = await starteEchteOberflaeche({imSpiel: true});
   try {

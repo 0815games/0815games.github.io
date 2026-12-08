@@ -838,8 +838,8 @@ Object.assign(UI, {
         box.onclick = (e) => e.stopPropagation();
 
         box.innerHTML = `
-            <div class="w-full aspect-[16/9] border border-red-800/80 overflow-hidden mb-3 bg-black">
-                <img src="${info.img}" alt="${info.title}" class="w-full h-full object-cover">
+            <div class="w-full aspect-[16/9] overflow-hidden mb-3 bg-black">
+                <img src="${info.img}" alt="${info.title}" class="w-full h-full object-cover artwork-soft-banner">
             </div>
             <h2 class="text-2xl font-bold text-red-500 mb-1 tracking-widest">⚠️ ${info.title} ⚠️</h2>
             <p class="text-green-300/90 text-sm mb-3 leading-snug">${info.desc}</p>
@@ -999,8 +999,8 @@ Object.assign(UI, {
 
     showGhostTownBanner: function() {
         const html = `
-            <div class="w-full aspect-[16/9] border border-green-700 overflow-hidden mb-3 bg-black">
-                <img src="assets/ghost-town.jpg" alt="Geisterstadt" class="w-full h-full object-cover">
+            <div class="w-full aspect-[16/9] overflow-hidden mb-3 bg-black">
+                <img src="assets/ghost-town.jpg" alt="Geisterstadt" class="w-full h-full object-cover artwork-soft-banner">
             </div>
             <p class="text-green-300 leading-relaxed">Ein eisiger Nebel legt sich über verfallene Straßenzüge. In der Ferne flackert ein schwaches Funksignal auf dem Relais-Turm.</p>
         `;
@@ -1083,8 +1083,8 @@ Object.assign(UI, {
                 </div>
             </div>
             ${introHtml}
-            <div class="w-full aspect-[16/9] border border-green-700 overflow-hidden mb-3 bg-black shrink-0">
-                <img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover">
+            <div class="w-full aspect-[16/9] overflow-hidden mb-3 bg-black shrink-0">
+                <img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover artwork-soft-banner">
             </div>
             <div class="grid grid-cols-2 gap-2 mb-3 shrink-0">
                 <button type="button" id="caravan-btn-junk" class="action-button text-xs py-2 font-bold border-yellow-600 text-yellow-300">SCHROTT (+40%)</button>

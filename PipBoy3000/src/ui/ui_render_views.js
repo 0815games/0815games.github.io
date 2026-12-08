@@ -884,7 +884,7 @@ Object.assign(UI, {
                     <div class="absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
                     <div class="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
                     <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
-                    <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150" style="mix-blend-mode: screen;" onerror="this.closest('.vats-monster-frame')?.remove()">
+                    <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150 artwork-soft" onerror="this.closest('.vats-monster-frame')?.remove()">
                     <div id="vats-reticle-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
                 `;
                 headerWrap.parentElement.insertBefore(frame, insertAnchor.nextSibling);

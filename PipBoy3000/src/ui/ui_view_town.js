@@ -33,7 +33,7 @@ Object.assign(UI, {
             </div>
             
             <div class="flex-1 flex flex-col items-center justify-center gap-5 text-center overflow-y-auto custom-scroll min-h-0">
-                <img src="assets/town-clinic.jpg" alt="Klinik" class="w-24 h-24 object-contain" style="mix-blend-mode: screen;">
+                <img src="assets/town-clinic.jpg" alt="Klinik" class="w-24 h-24 object-contain artwork-soft">
                 
                 <div class="pip-subpanel p-4 w-full max-w-md border-2 border-green-700">
                     <div class="text-yellow-400 mb-2 font-bold border-b border-green-800 pb-1 tracking-widest text-sm">PATIENTEN STATUS</div>
@@ -86,7 +86,7 @@ Object.assign(UI, {
         header.className = "pip-header flex items-center justify-between gap-3";
         header.innerHTML = `
             <div class="flex items-center gap-3 min-w-0">
-                <img src="${tab === 'mod' ? 'assets/town-modbench.jpg' : 'assets/town-workbench.jpg'}" alt="" class="w-11 h-11 object-contain shrink-0" style="mix-blend-mode: screen;">
+                <img src="${tab === 'mod' ? 'assets/town-modbench.jpg' : 'assets/town-workbench.jpg'}" alt="" class="w-11 h-11 object-contain shrink-0 artwork-soft">
                 <div class="min-w-0">
                     <h2 class="pip-title truncate">${tab === 'mod' ? 'WAFFEN-WERKBANK' : 'WERKBANK'}</h2>
                     <div class="text-xs text-green-500 tracking-widest uppercase truncate">${headerSub}</div>
@@ -730,7 +730,7 @@ Object.assign(UI, {
 
             const iconSize = conf.type === 'trader' ? 'w-16 h-16' : 'w-14 h-14';
             const iconHtml = conf.img
-                ? `<img src="${conf.img}" alt="" class="${iconSize} object-contain flex-shrink-0 z-10 relative" style="mix-blend-mode: screen;">`
+                ? `<img src="${conf.img}" alt="" class="${iconSize} object-contain flex-shrink-0 z-10 relative artwork-soft">`
                 : `<div class="icon flex-shrink-0 text-4xl z-10 relative">${conf.icon}</div>`;
 
             card.innerHTML = `
@@ -752,7 +752,7 @@ Object.assign(UI, {
         if (cid === 'rusty_springs') {
             const crateDone = Game.state._rustyCrateLvl === Game.state.lvl;
             grid.appendChild(createCard({
-                type: 'salvage_exchange', icon: "📦", label: "KARAWANEN-FUNDBÖRSE", sub: crateDone ? "Fracht für diese Stufe gesichert" : "Überraschungskiste: Material & +8 Ruf (30 KK)",
+                type: 'salvage_exchange', img: "assets/town-crate.jpg", label: "KARAWANEN-FUNDBÖRSE", sub: crateDone ? "Fracht für diese Stufe gesichert" : "Überraschungskiste: Material & +8 Ruf (30 KK)",
                 onClick: () => {
                     if (Game.state._rustyCrateLvl === Game.state.lvl) {
                         if (UI.log) UI.log('Die nächste Karawanen-Fracht trifft erst ab der nächsten Stufe ein.', 'text-yellow-300');
@@ -777,54 +777,10 @@ Object.assign(UI, {
                     if (typeof UI.update === 'function') UI.update();
                 }
             }));
-            const diceRoundsLeft = Game.state._rustyDiceLvl === Game.state.lvl ? (Game.state._rustyDiceLeft ?? 0) : 3;
-            grid.appendChild(createCard({
-                type: 'saloon_dice', icon: "🎲", label: "SALOON-WÜRFELTISCH",
-                sub: diceRoundsLeft > 0 ? `Einsatz 20 KK · Ab 13: 45–75 KK + Nuka Cola (${diceRoundsLeft}/3 diese Stufe)` : "Tisch für diese Stufe geschlossen",
-                onClick: () => {
-                    if (Game.state._rustyDiceLvl !== Game.state.lvl) {
-                        Game.state._rustyDiceLvl = Game.state.lvl;
-                        Game.state._rustyDiceLeft = 3;
-                    }
-                    if ((Game.state._rustyDiceLeft || 0) <= 0) {
-                        if (UI.log) UI.log('Der Saloon-Wirt macht Pause – nächste Runde ab der nächsten Stufe!', 'text-yellow-300');
-                        return;
-                    }
-                    if ((Game.state.caps || 0) < 20) {
-                        if (UI.log) UI.log('Für eine Würfelrunde brauchst du 20 KK Einsatz.', 'text-red-400');
-                        return;
-                    }
-                    Game.state.caps -= 20;
-                    Game.state._rustyDiceLeft--;
-                    if (typeof Game.saveGame === 'function') Game.saveGame();
-                    if (typeof UI.update === 'function') UI.update();
-                    if (typeof UI.startMinigame === 'function') {
-                        UI.startMinigame('dice', (total) => {
-                            const score = Number(total) || 0;
-                            if (score >= 16) {
-                                Game.state.caps = (Game.state.caps || 0) + 75;
-                                if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem('nuka_cola', 1);
-                                if (typeof Game.gainExp === 'function') Game.gainExp(25);
-                                if (window.CityReputation) window.CityReputation.add(Game.state, 'rusty_springs', 8, 'Saloon-Jackpot');
-                                if (UI.log) UI.log(`🎲 SALOON-JACKPOT (${score})! +75 KK, +1× Nuka Cola & +8 Ruf!`, 'text-yellow-300 font-bold');
-                            } else if (score >= 13) {
-                                Game.state.caps = (Game.state.caps || 0) + 45;
-                                if (typeof Game.gainExp === 'function') Game.gainExp(15);
-                                if (UI.log) UI.log(`🎲 Gewonnen (${score})! +45 KK & +15 XP!`, 'text-[#39ff14] font-bold');
-                            } else {
-                                if (typeof Game.gainExp === 'function') Game.gainExp(10);
-                                if (UI.log) UI.log(`🎲 Knapp daneben (${score} < 13). Der Saloon kassiert 20 KK (+10 XP).`, 'text-yellow-400');
-                            }
-                            if (typeof Game.saveGame === 'function') Game.saveGame();
-                            if (typeof UI.switchView === 'function') UI.switchView('city').then(() => { if (UI.renderCity) UI.renderCity('rusty_springs'); });
-                        }, { customResolver: true });
-                    }
-                }
-            }));
         } else if (cid === 'new_arroyo') {
             const springCost = Math.max(1, Math.round(10 * svcFactor));
             grid.appendChild(createCard({
-                type: 'spring', icon: "💧", label: "OASEN-HEILQUELLE", sub: `Gereinigtes Wasser: +35 TP & -35 RAD (${springCost} KK)`,
+                type: 'spring', img: "assets/town-spring.jpg", label: "OASEN-HEILQUELLE", sub: `Gereinigtes Wasser: +35 TP & -35 RAD (${springCost} KK)`,
                 onClick: () => {
                     if ((Game.state.caps || 0) < springCost) {
                         if (UI.log) UI.log(`Die Pflege der Oasen-Filter kostet ${springCost} KK.`, 'text-red-400');
@@ -841,7 +797,7 @@ Object.assign(UI, {
             }));
             const harvested = Game.state._arroyoHarvestLvl === Game.state.lvl;
             grid.appendChild(createCard({
-                type: 'harvest', icon: "🌱", label: "HYDROPONIK-ERNTE", sub: harvested ? "Ernte für diese Stufe erledigt" : "Botanikern helfen: +1 Stimpack/RadAway, +25 XP & +12 Ruf",
+                type: 'harvest', img: "assets/town-harvest.jpg", label: "HYDROPONIK-ERNTE", sub: harvested ? "Ernte für diese Stufe erledigt" : "Botanikern helfen: +1 Stimpack/RadAway, +25 XP & +12 Ruf",
                 onClick: () => {
                     if (Game.state._arroyoHarvestLvl === Game.state.lvl) {
                         if (UI.log) UI.log('Die Beete wachsen nach – ab nächster Stufe gibt es neue Arbeit.', 'text-yellow-300');
@@ -860,7 +816,7 @@ Object.assign(UI, {
             }));
             const valveDone = Game.state._arroyoValveLvl === Game.state.lvl;
             grid.appendChild(createCard({
-                type: 'valve', icon: "💧", label: "SCHLEUSEN-VENTIL",
+                type: 'valve', img: "assets/town-valve.jpg", label: "SCHLEUSEN-VENTIL",
                 sub: valveDone ? "Filterdruck für diese Stufe kalibriert" : "Druck-Timing (Defusal): +30 XP, +12 Ruf & +1× RadAway",
                 onClick: () => {
                     if (Game.state._arroyoValveLvl === Game.state.lvl) {
@@ -887,7 +843,7 @@ Object.assign(UI, {
             const simCost = Math.max(1, Math.round(20 * svcFactor));
             const lvlTrained = Game.state._citadelTrainedLvl === Game.state.lvl;
             grid.appendChild(createCard({
-                type: 'sim', icon: "🎯", label: "TAKTIK-SIMULATOR", sub: lvlTrained ? "Übung für diese Stufe absolviert" : `Gefechtstraining: +45 XP (${simCost} KK)`,
+                type: 'sim', img: "assets/town-simulator.jpg", label: "TAKTIK-SIMULATOR", sub: lvlTrained ? "Übung für diese Stufe absolviert" : `Gefechtstraining: +45 XP (${simCost} KK)`,
                 onClick: () => {
                     if (Game.state._citadelTrainedLvl === Game.state.lvl) {
                         if (UI.log) UI.log('Der Simulator bietet erst auf der nächsten Stufe neue Daten.', 'text-yellow-300');
@@ -909,12 +865,12 @@ Object.assign(UI, {
             }));
             const arenaDone = Game.state._citadelArenaLvl === Game.state.lvl;
             grid.appendChild(createCard({
-                type: 'arena', icon: "⚔️", label: "STÄHLERNER RING", sub: arenaDone ? "Sparring für diese Stufe absolviert" : "Übungsturnier: +65 KK, +45 XP & +15 Ruf",
+                type: 'arena', img: "assets/town-arena.jpg", label: "STÄHLERNER RING", sub: arenaDone ? "Sparring für diese Stufe absolviert" : "Übungsturnier: +65 KK, +45 XP & +15 Ruf",
                 onClick: () => { if (UI.renderCitadelArena) UI.renderCitadelArena(); }
             }));
             const relayDone = Game.state._citadelRelayLvl === Game.state.lvl;
             grid.appendChild(createCard({
-                type: 'relay', icon: "⚡", label: "RELAIS-VERKABELUNG",
+                type: 'relay', img: "assets/dungeon-tower.jpg", label: "RELAIS-VERKABELUNG",
                 sub: relayDone ? "Verteiler für diese Stufe überbrückt" : "Schaltkreis-Puzzle: +45 KK, +35 XP, +10 Ruf & +1× Schaltkreis",
                 onClick: () => {
                     if (Game.state._citadelRelayLvl === Game.state.lvl) {
@@ -951,7 +907,7 @@ Object.assign(UI, {
         }));
 
         grid.appendChild(createCard({
-            type: 'square', icon: "💬", label: "STADTPLATZ & BEWOHNER", sub: "Mit Siedlern reden • Gerüchte & Tipps",
+            type: 'square', img: "assets/town-square.jpg", label: "STADTPLATZ & BEWOHNER", sub: "Mit Siedlern reden • Gerüchte & Tipps",
             onClick: () => { if(UI.renderTownSquare) UI.renderTownSquare(cid); }
         }));
 
@@ -962,7 +918,7 @@ Object.assign(UI, {
                 ? `★ ${readyCount} BELOHNUNG${readyCount > 1 ? 'EN' : ''} ABHOLBEREIT!`
                 : (activeCount > 0 ? `${activeCount} aktive Aufträge · 3 Aushänge` : '3 wechselnde Kopfgeld-Aufträge');
             grid.appendChild(createCard({
-                type: 'bounty', icon: "📌", label: "SCHWARZES BRETT", sub: subText,
+                type: 'bounty', img: "assets/town-bounty.jpg", label: "SCHWARZES BRETT", sub: subText,
                 onClick: () => { if(UI.renderBountyBoard) UI.renderBountyBoard(); }
             }));
         }
@@ -974,13 +930,13 @@ Object.assign(UI, {
                 ? `${activeComp.icon} Aktiv: ${activeComp.name}`
                 : (unlockedCount > 0 ? `${unlockedCount} Gefährte(n) bereit` : 'Ödland-Begleiter rekrutieren');
             grid.appendChild(createCard({
-                type: 'companion', icon: "🐕", label: "BEGLEITER-TREFF", sub: compSub,
+                type: 'companion', img: "assets/town-companion.jpg", label: "BEGLEITER-TREFF", sub: compSub,
                 onClick: () => { if (UI.renderCompanions) UI.renderCompanions(); }
             }));
         }
 
         grid.appendChild(createCard({
-            type: 'caravan_gate', icon: "🐪", label: "KARAWANEN-TOR", sub: "Schnellreise zwischen entdeckten Städten (25 KK · Verbündete gratis)",
+            type: 'caravan_gate', img: "assets/town-caravan.jpg", label: "KARAWANEN-TOR", sub: "Schnellreise & Routen zwischen Siedlungen (25 KK · Verbündete gratis)",
             onClick: () => { if (UI.renderCaravanTravel) UI.renderCaravanTravel(cid); }
         }));
 
@@ -1026,7 +982,7 @@ Object.assign(UI, {
         header.innerHTML = `
             <div class="flex justify-between items-start gap-3">
                 <div class="flex items-center gap-3 min-w-0">
-                    <img src="assets/ghost-town.jpg" alt="Geisterstadt" class="w-16 h-16 object-cover border border-purple-500/70 rounded shrink-0" style="mix-blend-mode: screen;">
+                    <img src="assets/ghost-town.jpg" alt="Geisterstadt" class="w-16 h-16 object-cover rounded shrink-0 artwork-soft">
                     <div class="min-w-0">
                         <div class="text-[10px] font-mono text-purple-300 tracking-widest uppercase">VERSTRAHLTE SPERRZONE // LVL 6–10</div>
                         <h1 class="pip-title text-purple-300 leading-none">GEISTERSTADT</h1>
@@ -1321,12 +1277,14 @@ Object.assign(UI, {
         Game.state.view = 'caravan_travel';
 
         const locs = (typeof WorldGen !== 'undefined' && WorldGen.locations) ? WorldGen.locations : {};
-        const discovered = Game.state.discoveredPOIs || {};
+        if (!Game.state.discoveredPOIs || typeof Game.state.discoveredPOIs !== 'object') Game.state.discoveredPOIs = {};
+        if (!Array.isArray(Game.state.visitedSectors)) Game.state.visitedSectors = [];
+        const discovered = Game.state.discoveredPOIs;
         const isDiscovered = (poiChar, loc) => {
             if (!loc) return false;
             const sk = `${loc.x},${loc.y}`;
             if (Array.isArray(discovered[sk]) && discovered[sk].includes(poiChar)) return true;
-            if (Array.isArray(Game.state.visitedSectors) && Game.state.visitedSectors.includes(sk)) return true;
+            if (Game.state.visitedSectors.includes(sk)) return true;
             return false;
         };
 
@@ -1335,14 +1293,24 @@ Object.assign(UI, {
             { id: 'new_arroyo', poi: 'O', loc: locs.oasis, icon: '🌴', name: 'Oase Neu-Arroyo', desc: 'Hydroponik-Kuppeln & reine Heilquelle' },
             { id: 'steel_citadel', poi: 'Z', loc: locs.citadel, icon: '🏰', name: 'Stahl-Zitadelle', desc: 'Schwere Bastion, Waffenkammer & Simulator' }
         ];
+        const scoutCost = 40;
 
         view.innerHTML = '';
         const wrapper = document.createElement('div');
         wrapper.className = "pip-window relative";
         wrapper.innerHTML = `
-            <div class="pip-header">
-                <h2 class="pip-title">KARAWANEN-TOR</h2>
-                <div class="text-xs text-yellow-300 font-mono uppercase tracking-widest">Direkte Schnellreise zwischen entdeckten Siedlungen · 25 KK (ab Verbündeter gratis)</div>
+            <div class="pip-header flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <img src="assets/town-caravan.jpg" alt="" class="w-12 h-12 object-contain shrink-0 artwork-soft">
+                    <div class="min-w-0 text-left">
+                        <h2 class="pip-title leading-none">KARAWANEN-TOR</h2>
+                        <div class="text-xs text-yellow-300 font-mono uppercase tracking-widest mt-1">Schnellreise (25 KK · Verbündete gratis) &amp; Routen-Späher (40 KK)</div>
+                    </div>
+                </div>
+                <div class="pip-subpanel px-2.5 py-1 flex flex-col items-end shrink-0">
+                    <span class="text-[10px] text-green-500">KRONKORKEN</span>
+                    <span class="text-xl font-bold text-yellow-400 font-vt323 leading-none">${Game.state.caps || 0} KK</span>
+                </div>
             </div>
         `;
 
@@ -1355,26 +1323,46 @@ Object.assign(UI, {
             const free = window.CityReputation && typeof window.CityReputation.isFreeTravel === 'function'
                 ? window.CityReputation.isFreeTravel(Game.state, c.id) : false;
             const cost = free ? 0 : 25;
-            const canAfford = (Game.state.caps || 0) >= cost;
+            const canAffordTravel = (Game.state.caps || 0) >= cost;
+            const canAffordScout = (Game.state.caps || 0) >= scoutCost;
             const card = document.createElement('div');
-            card.className = `border-2 p-3 flex items-center justify-between gap-3 ${here ? 'border-cyan-400 bg-cyan-950/20' : (known ? 'border-green-600 bg-[#020d02]' : 'border-green-900/50 bg-[#010601] opacity-65')}`;
+            card.className = `border-2 p-3 flex items-center justify-between gap-3 ${here ? 'border-cyan-400 bg-cyan-950/20' : (known ? 'border-green-600 bg-[#020d02]' : 'border-yellow-700/70 bg-[#080902]')}`;
+            const btnLabel = here
+                ? 'HIER'
+                : (known
+                    ? (free ? 'REISEN (GRATIS ★)' : (canAffordTravel ? 'REISEN (25 KK)' : 'ZU WENIG KK (25 KK)'))
+                    : (c.loc ? (canAffordScout ? `ROUTE ERKUNDEN (${scoutCost} KK)` : `UNBEKANNT (${scoutCost} KK)`) : 'NICHT VERFÜGBAR'));
+            const btnDisabled = here || (known ? !canAffordTravel : (!c.loc || !canAffordScout));
             card.innerHTML = `
                 <div class="flex items-center gap-3 min-w-0">
                     <span class="text-3xl shrink-0">${c.icon}</span>
                     <div class="min-w-0">
                         <div class="font-bold text-xl font-vt323 text-yellow-300 leading-none">${c.name}</div>
                         <div class="text-xs text-green-400/85 mt-1">${c.desc}</div>
-                        <div class="text-[11px] font-mono text-cyan-300 mt-0.5">${c.loc ? `Sektor [${c.loc.x}, ${c.loc.y}]` : ''}</div>
+                        <div class="text-[11px] font-mono ${known ? 'text-cyan-300' : 'text-yellow-400/90'} mt-0.5">${c.loc ? (known ? `Sektor [${c.loc.x}, ${c.loc.y}] · Route bekannt` : `Sektor [${c.loc.x}, ${c.loc.y}] · Noch nicht entdeckt (Späher-Route kaufbar)`) : ''}</div>
                     </div>
                 </div>
-                <button type="button" class="action-button text-xs px-3 py-2 font-bold shrink-0" ${here || !known || !canAfford ? 'disabled' : ''}>
-                    ${here ? 'HIER' : (known ? (free ? 'REISEN (GRATIS ★)' : 'REISEN (25 KK)') : 'UNBEKANNT')}
+                <button type="button" class="action-button text-xs px-3 py-2 font-bold shrink-0 ${!here && !known && canAffordScout ? 'border-yellow-400 text-yellow-300' : ''}" ${btnDisabled ? 'disabled' : ''}>
+                    ${btnLabel}
                 </button>
             `;
             const btn = card.querySelector('button');
-            if (btn && !here && known && canAfford) {
+            if (btn && !btnDisabled) {
                 btn.onclick = () => {
-                    if (typeof Game.travelBetweenCities === 'function') Game.travelBetweenCities(c.id);
+                    if (known) {
+                        if (typeof Game.travelBetweenCities === 'function') Game.travelBetweenCities(c.id);
+                    } else if (c.loc) {
+                        if ((Game.state.caps || 0) < scoutCost) return;
+                        Game.state.caps -= scoutCost;
+                        const sk = `${c.loc.x},${c.loc.y}`;
+                        if (!Array.isArray(Game.state.discoveredPOIs[sk])) Game.state.discoveredPOIs[sk] = [];
+                        if (!Game.state.discoveredPOIs[sk].includes(c.poi)) Game.state.discoveredPOIs[sk].push(c.poi);
+                        if (!Game.state.visitedSectors.includes(sk)) Game.state.visitedSectors.push(sk);
+                        if (typeof Game.saveGame === 'function') Game.saveGame();
+                        if (typeof UI.log === 'function') UI.log(`🐪 Karawanen-Späher hat die Route nach ${c.name} [${c.loc.x},${c.loc.y}] freigeschaltet!`, 'text-yellow-300 font-bold');
+                        if (typeof UI.update === 'function') UI.update();
+                        UI.renderCaravanTravel(cid);
+                    }
                 };
             }
             list.appendChild(card);
@@ -1903,7 +1891,7 @@ Object.assign(UI, {
         header.innerHTML = `
             <div class="flex justify-between items-end gap-2">
                 <div class="flex items-center gap-3 min-w-0">
-                    <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block" style="mix-blend-mode: screen;">
+                    <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block artwork-soft">
                     <div class="min-w-0">
                         <h2 class="pip-title leading-none">${shopTitle}</h2>
                         <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ''}${caravanPerkPct > 0 ? ` · <span class="text-amber-300">KARAWANEN-PERK -${caravanPerkPct}%/+${caravanPerkLvl * 10}%</span>` : ''}${Game.state.hardcoreMode ? ' · <span class="text-amber-400">💀 HARTER MODUS +10%</span>' : ''}</div>

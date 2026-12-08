@@ -325,6 +325,7 @@
         'xp-hold': '1s EXP-Leiste',
         'hotkey': 'Strg+Shift+B',
         'error-toast': 'Fehler-Toast',
+        'coop-error': 'Koop-Fehler / Ablehnung',
         'crash': 'Crash-Overlay',
         'manual': 'System-Menü'
     };
@@ -339,6 +340,9 @@
             const rawLogs = (typeof window !== 'undefined' && Array.isArray(window.logBuffer))
                 ? window.logBuffer.slice(-35)
                 : [];
+            const coopInfo = (typeof window !== 'undefined' && window.CoopSession && typeof window.CoopSession.getState === 'function')
+                ? window.CoopSession.getState()
+                : null;
             return {
                 game: 'Pip-Boy 3003',
                 version: getVersionStamp(),
@@ -349,6 +353,13 @@
                 lvl: state ? Number(state.lvl || 0) : 0,
                 caps: state ? Number(state.caps || 0) : 0,
                 error: autoErrorMsg ? sanitizeBugText(autoErrorMsg, 260) : null,
+                coop: coopInfo && coopInfo.phase !== 'idle' ? {
+                    phase: coopInfo.phase,
+                    role: coopInfo.role || null,
+                    teamId: coopInfo.teamId || null,
+                    partnerName: coopInfo.partnerName ? sanitizeBugText(coopInfo.partnerName, 40) : null,
+                    lastError: coopInfo.lastError ? sanitizeBugText(coopInfo.lastError, 180) : null
+                } : null,
                 lastAction: (typeof window !== 'undefined' && window.letzteAktion)
                     ? sanitizeBugText(window.letzteAktion, 180)
                     : null,
