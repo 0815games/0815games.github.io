@@ -19,6 +19,8 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
+  issues: write
 
 concurrency:
   group: stein-und-stahl-layout-${{ github.ref }}
