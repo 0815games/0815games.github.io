@@ -1,0 +1,25 @@
+name: Foto-Blick
+on:
+  push:
+    branches: [arena/e88e8acd-0815games-github-io]
+permissions:
+  contents: write
+jobs:
+  peek:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm install --no-save --no-audit --no-fund puppeteer@24
+      - run: npx puppeteer browsers install chrome
+      - run: node stein-und-stahl/tools/layout-check.mjs --shots shots 2>&1 | tail -40 || true
+      - name: Hochladen
+        run: |
+          git config user.name "Foto-Bot"
+          git config user.email "bot@example.invalid"
+          git checkout -b foto-tmp
+          git add -f shots
+          git commit -m "Fotos"
+          git push -f origin foto-tmp
