@@ -751,6 +751,8 @@ test('Regression: joinAsGuest scheitert nicht bei synchronem sendHeartbeat und #
             (guest.window.CoopSession.getState().chat || []).some(m => m.text === 'Hallo Partner!'),
             'Gast muss Trupp-Chat-Nachricht empfangen'
         );
+        const firstTeamId = host.window.CoopSession.getState().teamId;
+        assert.ok(Object.keys(root.coopDirect?.teams?.[firstTeamId]?.chat || {}).length >= 1, 'Chat muss im dedizierten RTDB-Kanal landen');
         assert.ok(guest.window.CoopSession.getState().unreadChat >= 1, 'Eingeklappter Gast erhält Ungelesen-Zähler');
         assert.ok(guestHud.querySelector('#coop-chat-toast'), 'Eingeklappter Gast sieht Chat-Hinweis');
         guest.window.document.getElementById('coop-drawer-tab').click();
@@ -795,6 +797,10 @@ test('Regression: joinAsGuest scheitert nicht bei synchronem sendHeartbeat und #
             'Geöffnete Koop-Truhe X muss für beide zu . werden'
         );
         assert.ok(host.window.Game.state.caps >= capsBefore, 'Koop-Truhe darf Kronkorken-Bestand nicht verringern');
+        const activeTeamId = host.window.CoopSession.getState().teamId;
+        assert.ok(root.coopDirect?.teams?.[activeTeamId]?.pings?.bob, 'Ping muss im dedizierten RTDB-Kanal landen');
+        assert.ok(root.coopDirect?.teams?.[activeTeamId]?.chests?.['4_5_26_25'], 'Truhe muss atomar unter chests/$key verbucht sein');
+        assert.ok(Object.keys(root.coopDirect?.teams?.[activeTeamId]?.events || {}).length >= 1, 'Trupp-Ereignis muss unter events/$eventId landen');
     } finally {
         await host.window.CoopSession?.leave?.().catch(() => {});
         await guest.window.CoopSession?.leave?.().catch(() => {});

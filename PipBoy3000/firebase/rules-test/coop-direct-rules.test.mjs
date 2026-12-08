@@ -235,6 +235,44 @@ test('Direkter Firebase-RTDB-Coop (SDK v8) + database.rules.json im Emulator', {
         const settled = await guestClient.settleLabCombatOutcome({teamId: created.id, battleId: encounterId}).catch(() => 'active');
         assert.equal(settled, 'active');
 
+        // 4.5 Echtzeit-Chat, Taktik-Ping, atomare Truhen (First-Writer-Wins) & Team-Events im RTDB-Emulator.
+        const chatMsg = await hostClient.sendChat({teamId: created.id, text: 'Treffpunkt am Bunker!'});
+        assert.equal(chatMsg.uid, hostId);
+        const guestChatList = await guestClient.readChat(created.id);
+        assert.ok(guestChatList.some(m => m.id === chatMsg.id && m.text === 'Treffpunkt am Bunker!'));
+        // Überschreiben oder Fremdzugriff im Chat wird abgewiesen
+        await assertFails(guestApp.db.ref(`coopDirect/teams/${created.id}/chat/${chatMsg.id}`).set({
+            id: chatMsg.id, uid: guestId, name: 'Bob', text: 'Manipuliert', at: Date.now(), session: sessionGuest,
+        }));
+        await assertFails(eveApp.db.ref(`coopDirect/teams/${created.id}/chat/evemsg123456`).set({
+            id: 'evemsg123456', uid: eveId, name: 'Eve', text: 'Hi', at: Date.now(), session: sessionEve,
+        }));
+
+        const ping = await hostClient.publishPing(created.id, {x: 12, y: 14, sx: 2, sy: 1, label: 'HIERHIN'});
+        assert.equal(ping.x, 12);
+        const partnerProfile = await guestClient.readPartnerProfile(created.id);
+        assert.equal(partnerProfile?.ping?.x, 12);
+        await assertFails(guestApp.db.ref(`coopDirect/teams/${created.id}/pings/${hostId}`).set({
+            id: 'fakeping1234', uid: hostId, x: 1, y: 1, sx: 0, sy: 0, at: Date.now(), session: sessionGuest,
+        }));
+
+        const firstChest = await hostClient.claimCoopChest(created.id, '2,1:15,16');
+        assert.equal(firstChest.claimed, true);
+        const secondChest = await guestClient.claimCoopChest(created.id, '2,1:15,16');
+        assert.equal(secondChest.claimed, false);
+        assert.equal(secondChest.alreadyOpened, true);
+        await assertFails(guestApp.db.ref(`coopDirect/teams/${created.id}/chests/2_1_15_16`).set({
+            openedBy: guestId, at: Date.now(), session: sessionGuest,
+        }));
+        await assertFails(eveApp.db.ref(`coopDirect/teams/${created.id}/chests/2_1_15_17`).set({
+            openedBy: eveId, at: Date.now(), session: sessionEve,
+        }));
+
+        const ev = await hostClient.publishTeamEvent(created.id, {kind: 'chest', text: 'Truhe geöffnet!'});
+        assert.ok(ev?.id);
+        const events = await guestClient.readTeamEvents(created.id);
+        assert.ok(events.some(e => e.id === ev.id));
+
         // 5. Gast-Shadow-Slot sperren, fortschreiben & direkt in `saves/$guestId/0` committen.
         const homeSnap = (await adminDb.ref(`saves/${guestId}/0`).once('value')).val();
         const homeDigest = fingerprintSlotSnapshot(homeSnap);
