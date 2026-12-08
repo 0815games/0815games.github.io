@@ -316,16 +316,6 @@ Object.assign(UI, {
         if(this.els.btnQuests) this.els.btnQuests.classList.toggle('active', activeName === 'quests');
     },
 
-    // Diese Fassung wird von ui_render_overlays.restoreOverlay überschrieben.
-    // Sie bleibt als dünner Aufruf erhalten, damit beide Wege dasselbe Ergebnis
-    // liefern (vorher legte nur diese Version den Joystick an - siehe ANALYSE.md B2).
-    restoreOverlay: function() {
-        if (typeof this.ensureJoystick === 'function') return this.ensureJoystick();
-        if (typeof UI.restoreOverlay === 'function' && UI.restoreOverlay !== this.restoreOverlay) {
-            return UI.restoreOverlay();
-        }
-    },
-    
     toggleControls: function(show) { if (!show && this.els.dialog) this.els.dialog.innerHTML = ''; },
 
     showMobileControlsHint: function() {

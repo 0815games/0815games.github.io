@@ -11,7 +11,21 @@ const APP_SHELL = [
     './manifest.webmanifest',
     './icon-192.png',
     './icon-512.png',
-    './Version'
+    './Version',
+    './templates/camp.html',
+    './templates/char.html',
+    './templates/city.html',
+    './templates/clinic.html',
+    './templates/combat.html',
+    './templates/crafting.html',
+    './templates/friends.html',
+    './templates/inventory.html',
+    './templates/quests.html',
+    './templates/shop.html',
+    './templates/wiki.html',
+    './templates/worldmap.html',
+    './docs/README.md',
+    './docs/change.log'
 ];
 
 self.addEventListener('install', (event) => {

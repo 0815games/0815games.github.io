@@ -9,6 +9,7 @@
         socialPopups: true,
         sound: true,
         soundVolume: 0.5,
+        haptics: true,
         particles: true,
         crtEffects: true,
         animations: true,
@@ -18,7 +19,7 @@
     function sanitize(raw) {
         const out = { ...DEFAULTS };
         if (!raw || typeof raw !== 'object') return out;
-        for (const key of ['notifications', 'questBanners', 'socialPopups', 'sound', 'particles', 'crtEffects', 'animations', 'dayNightLighting']) {
+        for (const key of ['notifications', 'questBanners', 'socialPopups', 'sound', 'haptics', 'particles', 'crtEffects', 'animations', 'dayNightLighting']) {
             if (typeof raw[key] === 'boolean') out[key] = raw[key];
         }
         if (typeof raw.soundVolume === 'number' && Number.isFinite(raw.soundVolume)) {
@@ -118,6 +119,11 @@
                 osc.stop(start + duration + 0.02);
             } catch (e) { /* AudioContext-Fehler im Hintergrund abfangen */ }
         },
+        vibrate: function(pattern) {
+            if (!window.PipSettings || !window.PipSettings.get('haptics')) return;
+            if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+            try { navigator.vibrate(pattern); } catch (_) { /* ignore */ }
+        },
         play: function(kind) {
             switch (kind) {
                 case 'click':
@@ -126,18 +132,46 @@
                 case 'open':
                     this._tone(520, 0.06, 'triangle', 0.06, 0, 780);
                     break;
+                case 'shot_laser':
+                    this._tone(1320, 0.09, 'sawtooth', 0.075, 0, 320);
+                    this._tone(960, 0.07, 'sine', 0.04, 0.02, 240);
+                    break;
+                case 'shot_plasma':
+                    this._tone(420, 0.12, 'sawtooth', 0.08, 0, 180);
+                    this._tone(840, 0.09, 'triangle', 0.06, 0.03, 520);
+                    break;
+                case 'shot_gun':
+                    this._tone(180, 0.08, 'sawtooth', 0.09, 0, 58);
+                    this._tone(110, 0.11, 'square', 0.06, 0.01, 45);
+                    break;
+                case 'shot_melee':
+                    this._tone(310, 0.07, 'triangle', 0.065, 0, 110);
+                    break;
                 case 'hit':
                     this._tone(210, 0.09, 'sawtooth', 0.09, 0, 95);
+                    this.vibrate(18);
                     break;
                 case 'crit':
                     this._tone(340, 0.08, 'sawtooth', 0.10, 0, 680);
                     this._tone(740, 0.14, 'square', 0.09, 0.07, 440);
+                    this.vibrate([22, 28, 42]);
                     break;
                 case 'miss':
                     this._tone(280, 0.10, 'sine', 0.05, 0, 140);
                     break;
                 case 'damage':
                     this._tone(140, 0.14, 'sawtooth', 0.10, 0, 65);
+                    this.vibrate(38);
+                    break;
+                case 'ping':
+                    this._tone(980, 0.07, 'sine', 0.06, 0, 1240);
+                    this._tone(1240, 0.11, 'sine', 0.04, 0.07, 980);
+                    this.vibrate(14);
+                    break;
+                case 'trade':
+                    this._tone(587, 0.08, 'triangle', 0.07, 0);
+                    this._tone(880, 0.12, 'triangle', 0.07, 0.07);
+                    break;
                     break;
                 case 'quest':
                     this._tone(523, 0.11, 'triangle', 0.08, 0);
@@ -149,6 +183,7 @@
                     this._tone(554, 0.10, 'square', 0.07, 0.09);
                     this._tone(659, 0.10, 'square', 0.07, 0.18);
                     this._tone(880, 0.24, 'square', 0.08, 0.27);
+                    this.vibrate([20, 35, 20, 35]);
                     break;
                 case 'gate':
                     this._tone(95, 0.45, 'sawtooth', 0.08, 0, 58);
@@ -266,6 +301,7 @@ Object.assign(UI, {
                         <div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">Töne & Audio</div>
                         <div class="space-y-2">
                             ${row('sound', 'PIP-BOY TÖNE', 'Synthetische Klick-, Kampf- und Signal-Töne.', s.sound)}
+                            ${row('haptics', 'VIBRATION / HAPTIK', 'Kurzes Vibrieren bei Treffern, Krits & Pings (Mobil).', s.haptics)}
                             <div class="pip-card flex flex-col gap-2 p-3">
                                 <div class="flex justify-between items-center text-sm">
                                     <span class="text-green-300 font-bold">LAUTSTÄRKE</span>

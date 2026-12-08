@@ -41,13 +41,18 @@ export function advanceSharedCombat(state,{uid,revision,action,part},rng,lootPol
  if(!obj(state)||state.version!==1||state.status!=='active'||!Array.isArray(state.players)||state.players.length!==2||!int(state.turn,0,1)||
   !int(state.revision,0,Number.MAX_SAFE_INTEGER-1)||!int(state.round,1,1000000)||!obj(state.enemy)||!key(uid)||typeof rng!=='function'||
   revision!==state.revision||state.players[state.turn]?.uid!==uid)throw Error('Kampfzug nicht aktuell.');
- if(!['attack','heal','flee'].includes(action)||action==='attack'&&!int(part,0,2)||action!=='attack'&&part!==undefined)throw Error('Kampfaktion ungültig.');
- const next=copy(state),player=next.players[next.turn];let event;
+ if(!['attack','heal','flee','cover','aid'].includes(action)||action==='attack'&&!int(part,0,2)||action!=='attack'&&part!==undefined)throw Error('Kampfaktion ungültig.');
+ const next=copy(state),player=next.players[next.turn],partner=next.players[next.turn===0?1:0];let event;
  if(action==='flee'){
   if(random(rng)<0.5){next.status='fled';event={type:'fled',uid};}else event={type:'flee-failed',uid};
  }else if(action==='heal'){
   if(player.stimpacks<1||player.hp>=player.maxHp)throw Error('Heilung nicht möglich.');
   player.stimpacks--;const healed=Math.min(player.heal,player.maxHp-player.hp);player.hp+=healed;event={type:'heal',uid,healed};
+ }else if(action==='aid'){
+  if(player.stimpacks<1||partner.hp>=partner.maxHp)throw Error('Partner-Heilung nicht möglich.');
+  player.stimpacks--;const healed=Math.min(player.heal,partner.maxHp-partner.hp);partner.hp+=healed;event={type:'aid',uid,target:partner.uid,healed};
+ }else if(action==='cover'){
+  next.coverGuard=true;event={type:'cover',uid};
  }else{
   if(player.ranged&&player.ammo<player.ammoCost)throw Error('Munition fehlt.');
   if(player.ranged)player.ammo-=player.ammoCost;
@@ -63,8 +68,14 @@ export function advanceSharedCombat(state,{uid,revision,action,part},rng,lootPol
  if(next.status==='active'){
   if(next.turn===0)next.turn=1;
   else{
-   const targetIndex=Math.floor(random(rng)*2),target=next.players[targetIndex],chance=85-target.agi*3;
-   let damage=0;if(random(rng)*100<=chance){damage=Math.max(1,next.enemy.dmg-Math.floor(target.armor/2));target.hp=Math.max(0,target.hp-damage);}
+   const targetIndex=Math.floor(random(rng)*2),target=next.players[targetIndex];
+   const coverActive=next.coverGuard===true;if(coverActive)delete next.coverGuard;
+   const chance=coverActive?Math.max(5,85-target.agi*3-25):(85-target.agi*3);
+   let damage=0;if(random(rng)*100<=chance){
+    damage=Math.max(1,next.enemy.dmg-Math.floor(target.armor/2));
+    if(coverActive)damage=Math.max(1,Math.floor(damage*0.65));
+    target.hp=Math.max(0,target.hp-damage);
+   }
    next.lastEvent={type:'enemy',after:event,target:target.uid,damage};
    if(target.hp===0)next.status='down';else{next.turn=0;next.round++;}
   }

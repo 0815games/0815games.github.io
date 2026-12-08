@@ -122,6 +122,11 @@ Object.assign(UI, {
                     lastCoopInviteId = coopInvite.id;
                     if (Game.state.view === 'friends' && typeof this.refreshFriendsNow === 'function') {
                         this.refreshFriendsNow();
+                    } else if ((!window.PipSettings || window.PipSettings.get('socialPopups')) && !['combat', 'dead'].includes(Game.state.view)) {
+                        if (typeof this.log === 'function') {
+                            this.log(`📡 Koop-Einladung von ${coopInvite.hostName || 'Freund'} erhalten! (siehe FREUNDE)`, 'text-cyan-300 font-bold');
+                        }
+                        if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('open');
                     }
                 } else if (!hasCoopInvite && lastCoopInviteId) {
                     lastCoopInviteId = '';

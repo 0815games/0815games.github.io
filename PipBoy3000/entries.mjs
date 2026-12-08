@@ -78,22 +78,9 @@ export const ORDER = [
 // die spätere Datei gewinnt. Wer hier etwas einträgt, muss begründen, warum die
 // ältere Fassung entbehrlich ist. Ziel ist eine leere Liste.
 export const KNOWN_OVERRIDES = [
-  // game_render.js ersetzt die gleichnamige Funktion aus game_core.js.
-  'Game.initCache',
   // ui_render_views.js ersetzt die V.A.T.S.-Ansicht aus ui_combat.js.
   // ui_combat.js bleibt geladen, weil es Combat.render aufruft.
   'UI.renderCombat',
-  // ui_render_core.js ersetzt update() aus ui_core.js (AFK-Prüfung + HUD).
-  'UI.update',
-  // ui_render_core.js ersetzt den Hinweis aus ui_core.js.
-  'UI.showMobileControlsHint',
-  // ui_render_overlays.js ersetzt showGameOver aus ui_core.js.
-  'UI.showGameOver',
-  // ui_render_overlays.js ersetzt restoreOverlay aus ui_render_core.js.
-  // ACHTUNG: die Fassung in ui_render_core.js legt #joystick-base an, die
-  // Gewinner-Fassung nicht. Deshalb funktioniert der Touch-Joystick nicht.
-  // Siehe docs/ANALYSE.md, Punkt B2.
-  'UI.restoreOverlay',
 ];
 
 // Zweiter Einstiegspunkt: die Verwaltungsseite admin.html. Sie teilt sich

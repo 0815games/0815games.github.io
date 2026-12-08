@@ -332,47 +332,12 @@ const UI = {
         return false;
     },
 
-    showMobileControlsHint: function() {
-        if(document.getElementById('controls-overlay')) return;
-        const overlay = document.createElement('div');
-        overlay.id = 'controls-overlay';
-        overlay.className = "fixed inset-0 z-[9000] bg-black/95 flex flex-col items-center justify-center p-6 text-center";
-        overlay.innerHTML = `
-            <div class="border-2 border-green-500 p-6 max-w-sm w-full shadow-[0_0_20px_#1aff1a] bg-[#001100]">
-                <div class="text-4xl mb-4">📱</div>
-                <h2 class="text-2xl text-green-400 font-bold mb-4 font-vt323 tracking-widest border-b border-green-800 pb-2">STEUERUNG</h2>
-                <div class="text-green-300 font-mono text-sm space-y-4 text-left mb-6">
-                    <div class="flex items-start gap-3"><span class="text-xl">👆</span><div><strong class="text-green-100">TIPPEN:</strong><br>Bewegen / Interagieren / Angreifen</div></div>
-                    <div class="flex items-start gap-3"><span class="text-xl">📄</span><div><strong class="text-green-100">MENÜ:</strong><br>Burger-Icon (☰) oben rechts für Inventar & Charakter.</div></div>
-                </div>
-                <div class="border-t border-green-800 pt-4 mt-4">
-                    <h3 class="text-red-500 font-bold mb-2 animate-pulse">⚠️ WARNUNG: PERMADEATH</h3>
-                    <p class="text-red-400 text-xs font-mono leading-relaxed">In diesem Modus ist der Tod endgültig.<br>Stirbt dein Charakter, wird der Spielstand <span class="underline">automatisch gelöscht</span>.</p>
-                </div>
-                <button id="btn-close-controls" class="mt-6 w-full border-2 border-green-500 text-green-500 py-3 font-bold hover:bg-green-900 transition-colors uppercase tracking-widest">VERSTANDEN</button>
-            </div>
-        `;
-        document.body.appendChild(overlay);
-        document.getElementById('btn-close-controls').onclick = () => overlay.remove();
-    },
-    
     setConnectionState: function(status) {
         const v = this.els.version;
         if(!v) return;
         if(status === 'online') { v.className = "text-[#39ff14] font-bold tracking-widest"; v.style.textShadow = "0 0 5px #39ff14"; } 
         else if (status === 'offline') { v.className = "text-red-500 font-bold tracking-widest"; v.style.textShadow = "0 0 5px red"; } 
         else { v.className = "text-yellow-400 font-bold tracking-widest animate-pulse"; }
-    },
-
-    update: function() {
-        // Der AFK-Schutz steht in src/ui/ui_afk.js und wird aus der update() in
-        // ui_render_core.js gerufen - dort, wo auch der Spielstand geprueft
-        // wird. Hier stand frueher eine zweite, eigene Pruefung, die nach
-        // fuenf Minuten still ausloggte. Zwei Uhren fuer dieselbe Sache laufen
-        // auseinander; diese Fassung wird ohnehin ueberschrieben.
-        // Hier stand früher ein renderChar()-Aufruf. Die Funktion ist entfernt
-        // (BEFUNDE.md, 3); diese update()-Fassung wird ohnehin von
-        // ui_render_core.js überschrieben.
     },
 
     init: function() {
@@ -779,14 +744,7 @@ const UI = {
         this.deleteMode = false;
         this.els.deleteOverlay.style.display = 'none';
         this.els.charSelectScreen.focus();
-    },
-
-    showGameOver: function() {
-        if (this.els.gameOver) { this.els.gameOver.classList.remove('hidden'); }
-        Game.selectedSlot = -1; 
-        Game.state = null; 
-        console.log("GameOver: State vernichtet, Slot entkoppelt.");
-    },
+    }
 };
 
 window.UI = UI;

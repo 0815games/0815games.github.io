@@ -2220,9 +2220,6 @@
 .pt-3 {
     padding-top: 0.75rem
 }
-.pt-4 {
-    padding-top: 1rem
-}
 .text-left {
     text-align: left
 }
@@ -2843,11 +2840,6 @@
 }
 .shadow-\[0_0_20px_\#0f0\] {
     --tw-shadow: 0 0 20px #0f0;
-    --tw-shadow-colored: 0 0 20px var(--tw-shadow-color);
-    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
-}
-.shadow-\[0_0_20px_\#1aff1a\] {
-    --tw-shadow: 0 0 20px #1aff1a;
     --tw-shadow-colored: 0 0 20px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
