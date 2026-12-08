@@ -44,7 +44,7 @@ const ISO_HH = TILE / 2;   // halbe Rautenhöhe — genau die Hälfte: 2:1
 // Wie weit die Kamera über die Kartenkante hinaus darf (in Kacheln).
 const VIEW_SLACK = 9;
 // Farbe, mit der Gebäude/Einheiten in den UI-Icons eingefärbt werden.
-const ICON_TEAM = { main: '#5aa9e6', dark: '#2b6ea8', light: '#bfe2ff' };
+const ICON_TEAM = { main: '#3c74a8', dark: '#204a6e', light: '#7fa8cc' };
 const SAVE_KEY = 'stein-stahl.save.v1';
 
 const canvas = document.getElementById('game');
@@ -697,7 +697,7 @@ function applyTerrainMacro() {
     const [bx, by] = key.split(':').map(Number);
     const c = cv.getContext('2d');
     c.save();
-    c.globalAlpha = 0.45;
+    c.globalAlpha = 0.3;
     // Nur die gemalten Rauten einfärben — 'overlay' würde die transparenten
     // Ecken des Blocks mitfüllen und als große farbige Flächen zeigen.
     c.globalCompositeOperation = 'source-atop';

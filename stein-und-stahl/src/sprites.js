@@ -200,9 +200,9 @@ export function createMacroCanvas(size, cell = 4) {
   // Harte, unregelmäßige Flecken in wenigen Stufen — keine Verläufe. Das sind
   // die „Flecken", die alte Karten statt eines glatten Farbverlaufs hatten.
   for (let i = 0; i < Math.max(60, size * 3); i++) {
-    const x = r() * px, y = r() * px, rad = px * (0.06 + r() * 0.11);
+    const x = r() * px, y = r() * px, rad = px * (0.035 + r() * 0.055);
     const warm = r() > 0.45;
-    ctx.fillStyle = warm ? 'rgba(186, 202, 108, .42)' : 'rgba(60, 88, 36, .38)';
+    ctx.fillStyle = warm ? 'rgba(184, 202, 110, .30)' : 'rgba(62, 90, 38, .30)';
     ctx.beginPath();
     // unregelmäßiges Vieleck statt Kreis
     const sides = 6 + Math.floor(r() * 4);
