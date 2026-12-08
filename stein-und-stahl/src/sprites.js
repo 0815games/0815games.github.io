@@ -2542,7 +2542,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
         ctx.lineTo(i * spanX * 0.24 + spanX * 0.55, spanY * 0.55 + (i < 0 ? spanY * 0.4 : 0));
         ctx.stroke();
       }
-      c.restore();
+      ctx.restore();
       ctx.save();
       ctx.translate(spanX * 0.15, spanY * 0.1);
       isoHouse(ctx, {
