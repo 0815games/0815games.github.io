@@ -2128,38 +2128,48 @@ function isoHouse(c, opt) {
     // ergibt die „viel Information pro Bildpunkt", die den alten Look trägt.
     c.fillStyle = tone;
     c.fill();
-    // Sockelzone
+    // Nur der Sockel ist gemauert — wie an den alten Häusern: unten Steine,
+    // darüber verputzte Fläche mit Fachwerk. Mauerwerk über die ganze Wand
+    // sah aus wie ein moderner Sichtbeton-Bau.
     c.save();
     c.clip();
-    c.fillStyle = shade(tone, -0.16);
-    c.fillRect(Math.min(from.x, to.x) - wallH, Math.max(from.y, to.y) - wallH * 0.26, wallH * 3, wallH * 0.3);
-    // Mauerwerk: versetzte Steine, harte Kanten.
     const len = Math.hypot(to.x - from.x, to.y - from.y);
-    const rows = Math.max(3, Math.round(wallH / 7));
-    const rh = wallH / rows;
-    c.strokeStyle = shade(tone, -0.28);
-    c.lineWidth = Math.max(0.6, wallH * 0.022);
-    const sx = from.x, sy = from.y;
-    const ux = (to.x - from.x) / len, uy = (to.y - from.y) / len;
-    for (let r2 = 1; r2 < rows; r2++) {
-      const yy = -rh * r2;
+    const brickH = Math.max(4, wallH * 0.09);
+    c.fillStyle = shade(tone, -0.2);
+    c.fillRect(from.x - wallH, from.y - brickH, wallH * 4, brickH + 2);
+    c.fillStyle = shade(tone, -0.06);
+    c.fillRect(from.x - wallH, from.y - brickH, wallH * 4, brickH * 0.55);
+    c.strokeStyle = shade(tone, -0.4);
+    c.lineWidth = Math.max(0.6, wallH * 0.016);
+    for (let k = 0; k < 9; k++) {
+      const t2 = k / 9;
+      const px2 = from.x + (to.x - from.x) * t2, py2 = from.y + (to.y - from.y) * t2;
       c.beginPath();
-      c.moveTo(sx, sy + yy);
-      c.lineTo(to.x, to.y + yy);
+      c.moveTo(px2, py2);
+      c.lineTo(px2, py2 - brickH);
       c.stroke();
-      // senkrechte Fugen, von Reihe zu Reihe versetzt
-      const off = (r2 % 2) * 0.5;
-      for (let k = 0; k < 6; k++) {
-        const t = (k + off) / 6;
-        const px2 = sx + ux * len * t, py2 = sy + uy * len * t + yy;
-        c.beginPath();
-        c.moveTo(px2, py2);
-        c.lineTo(px2, py2 - rh);
-        c.stroke();
-      }
+      // Zweite Steinreihe, versetzt: nur eine kurze Fuge über dem Sockel.
+      const px3 = px2 + (to.x - from.x) / 18, py3 = py2 + (to.y - from.y) / 18;
+      c.beginPath();
+      c.moveTo(px3, py3 - brickH * 0.5);
+      c.lineTo(px3, py3);
+      c.stroke();
     }
+    // Fachwerk: zwei Riegel und eine Strebe, dunkel auf dem Putz.
+    c.strokeStyle = 'rgba(62, 42, 22, .8)';
+    c.lineWidth = Math.max(1.1, wallH * 0.045);
+    for (const frac of [0.42, 0.72]) {
+      c.beginPath();
+      c.moveTo(from.x, from.y - wallH * frac);
+      c.lineTo(to.x, to.y - wallH * frac);
+      c.stroke();
+    }
+    c.beginPath();
+    c.moveTo(from.x + (to.x - from.x) * 0.12, from.y + (to.y - from.y) * 0.12 - wallH * 0.42);
+    c.lineTo(from.x + (to.x - from.x) * 0.42, from.y + (to.y - from.y) * 0.42 - wallH * 0.72);
+    c.stroke();
     // Oberkante hell (Licht von links oben)
-    c.strokeStyle = shade(tone, 0.22);
+    c.strokeStyle = shade(tone, 0.24);
     c.lineWidth = Math.max(1, wallH * 0.03);
     c.beginPath();
     c.moveTo(from.x, from.y - wallH + 1);
@@ -2287,15 +2297,26 @@ function isoHouse(c, opt) {
   c.moveTo(RA.x, RA.y); c.lineTo(RB.x, RB.y);
   c.stroke();
   // Schindelreihen parallel zur Traufe
+  // Schindelreihen: kurze, versetzte Striche statt durchgehender Linien.
+  // Durchgezogene Linien über die ganze Dachfläche wirkten wie ein modernes
+  // Blechdach; die alten Sprites hatten gestaffelte Schindeln.
   c.save();
-  c.globalAlpha = 0.3;
-  c.strokeStyle = '#3a2412';
+  c.globalAlpha = 0.34;
+  c.strokeStyle = '#2e1c0c';
   c.lineWidth = 1;
-  for (let i = 1; i <= 4; i++) {
-    const t = i / 5;
+  const rows = 6;
+  for (let i = 1; i <= rows; i++) {
+    const t = i / (rows + 1);
     const p1 = { x: St.x + (Wt.x - St.x) * t, y: St.y + (Wt.y - St.y) * t };
     const p2 = { x: RB.x + (RA.x - RB.x) * t, y: RB.y + (RA.y - RB.y) * t };
-    c.beginPath(); c.moveTo(p1.x, p1.y); c.lineTo(p2.x, p2.y); c.stroke();
+    for (let k = 0; k < 7; k++) {
+      const a0 = (k + 0.06) / 7, a1 = (k + (i % 2 ? 0.5 : 0.86)) / 7;
+      if (a1 <= a0) continue;
+      c.beginPath();
+      c.moveTo(p1.x + (p2.x - p1.x) * a0, p1.y + (p2.y - p1.y) * a0);
+      c.lineTo(p1.x + (p2.x - p1.x) * a1, p1.y + (p2.y - p1.y) * a1);
+      c.stroke();
+    }
   }
   c.restore();
   return { top: RA.y, bx, by, h: wallH, rh };
@@ -2395,13 +2416,14 @@ function isoTower(c, r, h, stone, roofColor) {
   c.ellipse(0, 0, r, r * topEllipse, 0, 0, Math.PI * 2);
   c.fillStyle = 'rgba(20, 24, 14, .3)';
   c.fill();
-  // Schaftfläche
-  const g = c.createLinearGradient(-r, 0, r, 0);
-  g.addColorStop(0, shade(stone, 0.16));
-  g.addColorStop(0.55, stone);
-  g.addColorStop(1, shade(stone, -0.26));
-  c.fillStyle = g;
+  // Schaftfläche: drei harte Bahnen statt eines Rundum-Verlaufs. Der Verlauf
+  // ließ den Turm wie eine moderne 3D-Röhre aussehen.
+  c.fillStyle = stone;
   c.fillRect(-r, -h, r * 2, h);
+  c.fillStyle = shade(stone, 0.14);
+  c.fillRect(-r, -h, r * 0.62, h);
+  c.fillStyle = shade(stone, -0.2);
+  c.fillRect(r * 0.52, -h, r * 0.48, h);
   // untere Wölbung
   c.beginPath();
   c.ellipse(0, 0, r, r * topEllipse, 0, 0, Math.PI);
@@ -2415,9 +2437,9 @@ function isoTower(c, r, h, stone, roofColor) {
   c.restore();
   // Mauerfugen
   c.save();
-  c.globalAlpha = 0.18;
+  c.globalAlpha = 0.3;
   c.strokeStyle = '#2e2a22';
-  c.lineWidth = 0.8;
+  c.lineWidth = 0.9;
   for (let i = 1; i < 5; i++) {
     const y = -h + (h * i) / 5;
     c.beginPath();
@@ -2563,7 +2585,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       // Turm: links an der Wand, höher als das Dach
       ctx.save();
       ctx.translate(-spanX * 0.62, -spanY * 0.22);
-      isoTower(ctx, spanX * 0.24, spanY * 1.9, '#9d948c', '#9e4430');
+      isoTower(ctx, spanX * 0.24, spanY * 1.9, '#a89a78', '#9e4430');
       ctx.restore();
       // Schild über der Tür
       ctx.save();

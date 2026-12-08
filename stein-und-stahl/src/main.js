@@ -1385,20 +1385,31 @@ function render(now) {
   drawMinimap();
 }
 
-/** Weiche dunkle Ränder: zieht den Blick zur Mitte, ohne das Bild zu schwer zu machen. */
+/**
+ * Dunkle Ränder: ziehen den Blick zur Mitte. Die alten Spiele hatten keine
+ * Vignette — der weiche, in die Ecken laufende Schatten ist ein moderner
+ * Bildeffekt. Geblieben ist ein schmaler, deutlich abgesetzter Saum aus
+ * wenigen Stufen, wie ein gemalter Rahmen.
+ */
 function drawVignette(w, h) {
+  const band = Math.round(Math.min(w, h) * 0.05);
   if (!ui.vignette || ui.vignetteW !== w || ui.vignetteH !== h) {
-    const v = ctx.createRadialGradient(w / 2, h * 0.46, Math.min(w, h) * 0.30, w / 2, h * 0.5, Math.max(w, h) * 0.76);
-    v.addColorStop(0, 'rgba(0,0,0,0)');
-    v.addColorStop(0.62, 'rgba(6,9,5,.16)');
-    v.addColorStop(1, 'rgba(4,6,3,.5)');
+    const v = makeCanvas(w, h);
+    const c = v.getContext('2d');
+    c.fillStyle = 'rgba(6, 9, 5, .30)';
+    c.fillRect(0, 0, w, band);
+    c.fillRect(0, h - band, w, band);
+    c.fillRect(0, 0, band, h);
+    c.fillRect(w - band, 0, band, h);
+    c.fillStyle = 'rgba(6, 9, 5, .22)';
+    c.fillRect(band, band, w - band * 2, Math.round(band * 0.6));
+    c.fillRect(band, h - band * 2, w - band * 2, Math.round(band * 0.6));
     ui.vignette = v;
     ui.vignetteW = w;
     ui.vignetteH = h;
   }
   ctx.save();
-  ctx.fillStyle = ui.vignette;
-  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(ui.vignette, 0, 0);
   ctx.restore();
 }
 
@@ -1415,13 +1426,13 @@ function impact(strength = 0.6, color = '#ffd28a') {
 // Sehr weiche Farbflächen: morgens kühl, mittags klar, abends warm, nachts
 // tiefblau. Kein Bild, nur Verläufe.
 const LIGHT_KEYS = [
-  { at: 0.0, sky: '#8fa6c8', a: 0.44, warm: 0.0 },
-  { at: 0.14, sky: '#b9c3cf', a: 0.30, warm: 0.10 },
-  { at: 0.30, sky: '#fff1cf', a: 0.16, warm: 0.16 },
-  { at: 0.50, sky: '#fffdf2', a: 0.09, warm: 0.05 },
-  { at: 0.72, sky: '#ffb877', a: 0.24, warm: 0.28 },
-  { at: 0.86, sky: '#c98f86', a: 0.34, warm: 0.18 },
-  { at: 1.0, sky: '#8fa6c8', a: 0.44, warm: 0.0 },
+  { at: 0.0, sky: '#7e98be', a: 0.30, warm: 0.0 },
+  { at: 0.14, sky: '#a9b7c6', a: 0.20, warm: 0.08 },
+  { at: 0.30, sky: '#fff1cf', a: 0.10, warm: 0.12 },
+  { at: 0.50, sky: '#fffdf2', a: 0.05, warm: 0.03 },
+  { at: 0.72, sky: '#ffb877', a: 0.16, warm: 0.22 },
+  { at: 0.86, sky: '#bf8a80', a: 0.24, warm: 0.14 },
+  { at: 1.0, sky: '#7e98be', a: 0.30, warm: 0.0 },
 ];
 
 const hexRgb = (hex) => {
