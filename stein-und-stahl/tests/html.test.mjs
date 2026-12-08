@@ -351,3 +351,45 @@ test('Befehle werden auf der Karte bestätigt', () => {
   assert.match(mainSrc, /type: 'order'/, 'Befehlsring fehlt');
   assert.match(mainSrc, /effects\.push\(\{ type: 'order'/, 'Befehlsring wird nicht ausgelöst');
 });
+
+test('Treffer werden als Zahl über der Figur gemeldet', async () => {
+  const engineSrc = await readFile(resolve(root, 'src/engine.js'), 'utf8');
+  assert.match(engineSrc, /type: 'damage'/, 'Schaden erzeugt keinen Effekt');
+  assert.match(engineSrc, /amount: dealt/, 'Effekt trägt die Schadenshöhe nicht');
+  assert.match(mainSrc, /e\.type === 'damage'/, 'Renderer kennt den Schadenseffekt nicht');
+  assert.match(mainSrc, /roundRectPx/, 'Trefferzahl hat keine lesbare Plakette');
+});
+
+test('Lebensbalken sitzt über dem Kopf, nicht im Körper', () => {
+  assert.match(mainSrc, /const barY = \(u\.type === 'ram' \? 62 : u\.type === 'horseman' \? 96 : 84\) \* k/,
+    'Balkenhöhe ist nicht an die Figurgröße angepasst');
+  assert.match(mainSrc, /bw = 34 \* k/, 'Balkenbreite fehlt');
+});
+
+test('HUD zeigt Feinde in Sicht mit Richtung und Sprungziel', () => {
+  assert.match(html, /id="enemy-stat"/, 'Feind-Anzeige fehlt im HTML');
+  assert.match(html, /id="enemy-text"/, 'Anzahl fehlt');
+  assert.match(html, /id="enemy-dir"/, 'Richtungspfeil fehlt');
+  assert.match(css, /\.stat\.enemy/, 'Stylesheet für die Feind-Anzeige fehlt');
+  assert.match(css, /@keyframes enemyPulse/, 'Warnpuls fehlt');
+  assert.match(mainSrc, /ui\.enemyThreat = count \?/, 'Bedrohung wird nicht berechnet');
+  assert.match(mainSrc, /closest < 14/, 'Dringlichkeit wird nicht erkannt');
+});
+
+test('Trupps lassen sich merken, abrufen und antippen', () => {
+  assert.match(html, /id="squads"/, 'Trupp-Leiste fehlt im HTML');
+  assert.match(css, /\.squad-btn/, 'Stylesheet für die Trupps fehlt');
+  assert.match(mainSrc, /function setGroup/, 'Trupp lässt sich nicht speichern');
+  assert.match(mainSrc, /function selectGroup/, 'Trupp lässt sich nicht abrufen');
+  assert.match(mainSrc, /function renderSquads/, 'Trupp-Leiste wird nicht gezeichnet');
+  assert.match(mainSrc, /steinundstahl\.squads/, 'Trupps überleben den Neustart nicht');
+  assert.match(mainSrc, /localStorage\.getItem\(SQUAD_KEY\)/, 'Trupps werden nicht geladen');
+});
+
+test('Gruppenbewegung fächert auf, statt zu stapeln', async () => {
+  const engineSrc = await readFile(resolve(root, 'src/engine.js'), 'utf8');
+  assert.match(engineSrc, /formation === false \? 0/, 'Formation lässt sich nicht abschalten');
+  assert.match(engineSrc, /2\.399963/, 'Goldwinkel-Auffächerung fehlt');
+  const move = engineSrc.match(/issueMove\(unitIds, x, y, opts = \{\}\)/);
+  assert.ok(move, 'issueMove-Signatur hat keine Formationsoption');
+});

@@ -184,6 +184,33 @@ button { font: inherit; color: inherit; cursor: pointer; }
   100% { box-shadow: var(--shadow), 0 0 0 0 #ffd98a00; }
 }
 .stat.clock { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+/* Feind in Sicht: rot, klickbar, mit Richtungspfeil zur Kamera. */
+.stat.enemy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-color: #e6604f88;
+  background: linear-gradient(180deg, rgba(70, 26, 20, .92), rgba(40, 16, 12, .92));
+  color: #ffd0c4;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.stat.enemy[hidden] { display: none; }
+.stat.enemy:hover { border-color: #ff8a72; }
+.stat.enemy.urgent { animation: enemyPulse 1.4s ease-in-out infinite; }
+@keyframes enemyPulse {
+  0%, 100% { box-shadow: var(--shadow), 0 0 0 0 rgba(230, 96, 79, 0); }
+  50% { box-shadow: var(--shadow), 0 0 14px 2px rgba(230, 96, 79, .55); }
+}
+.stat.enemy .compass {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 4.5px solid transparent;
+  border-right: 4.5px solid transparent;
+  border-bottom: 7px solid #ffb1a6;
+  transform-origin: 50% 55%;
+}
 .icon-btn {
   display: grid;
   width: 38px;
@@ -1223,3 +1250,41 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   .tutorial::before { display: none; }
   .tutorial[data-at] { top: auto; left: 12px; right: 12px; transform: none; }
 }
+
+/* Trupp-Leiste: gespeicherte Gruppen 1–9, auch per Tippen erreichbar. */
+.squads {
+  position: absolute;
+  z-index: 6;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 6px);
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: min(46vw, 360px);
+}
+.squads[hidden] { display: none; }
+.squad-btn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #c8b47a55;
+  border-radius: 9px;
+  background: rgba(17, 20, 15, .9);
+  color: #e8dcb4;
+  font: 700 13px/1 var(--serif, Georgia, serif);
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: transform .1s ease, border-color .15s ease;
+}
+.squad-btn span { display: block; font-size: 13px; }
+.squad-btn b {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  font: 700 9px/1 var(--sans, system-ui, sans-serif);
+  color: #b6d087;
+}
+.squad-btn:hover { transform: translateY(-2px); border-color: #d6c48c; }
+.squad-btn.dead { opacity: .42; }
+.squad-btn.on { border-color: #e8c86a; box-shadow: 0 0 0 1px #e8c86a88, var(--shadow); }

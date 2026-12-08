@@ -67,6 +67,10 @@ const els = {
   },
   idleCount: document.getElementById('idle-count'),
   keysSheet: document.getElementById('keys-sheet'),
+  enemyStat: document.getElementById('enemy-stat'),
+  enemyText: document.getElementById('enemy-text'),
+  enemyDir: document.getElementById('enemy-dir'),
+  squads: document.getElementById('squads'),
 };
 
 const ui = {
@@ -796,6 +800,25 @@ function render(now) {
       ctx.globalAlpha = 1 - t;
       ctx.fillStyle = '#9ee37a';
       ellipse(ctx, 0, -8 - t * 10, 4, 4);
+    } else if (e.type === 'damage') {
+      // Trefferzahl steigt auf und verblasst. Zahlen sind billiger als Sprites
+      // und sagen mehr: man sieht, wie viel ein Schlag wirklich tut.
+      // Konstante Bildschirmgröße: der Weltmaßstab wird durch z geteilt,
+      // sonst wächst die Zahl beim Hineinzoomen ins Riesige.
+      const size = Math.round(Math.min(26, Math.max(10, 15 / z)));
+      ctx.globalAlpha = Math.min(1, (1 - t) * 1.7);
+      ctx.font = `700 ${size}px ui-sans-serif, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const dy = -96 - t * 24;
+      const text = `−${Math.round(e.amount)}`;
+      // Dunkle Plakette statt Kontur: bleibt auch über hellem Gras lesbar.
+      const tw = ctx.measureText(text).width;
+      ctx.fillStyle = 'rgba(12, 10, 7, .62)';
+      roundRectPx(ctx, -tw / 2 - 3.5, dy - size * 0.58, tw + 7, size * 1.16, size * 0.3);
+      ctx.fill();
+      ctx.fillStyle = e.player === 0 ? '#ffcdbe' : '#ffe9a4';
+      ctx.fillText(text, 0, dy + 0.5);
     } else if (e.type === 'order') {
       // Befehl bestätigt: ein flacher Ring, der nach außen läuft.
       ctx.globalAlpha = (1 - t) * 0.85;
@@ -1212,21 +1235,28 @@ function drawUnitIcon(u, depth) {
   if (carried) drawCarried(u, 1);
   drawUnit(ctx, u, unitDef, time);
   ctx.restore();
-  const bobBase = (u.type === 'ram' ? 40 : u.type === 'horseman' ? 58 : 44) * k;
+  // Lebensbalken über dem Kopf: die Figur ist rund 77 Einheiten hoch, der
+  // Balken sitzt darüber, damit er nichts verdeckt.
+  const barY = (u.type === 'ram' ? 62 : u.type === 'horseman' ? 96 : 84) * k;
   if (u.hp < u.maxHp) {
-    const ratio = u.hp / u.maxHp;
-    ctx.fillStyle = 'rgba(8, 12, 8, .6)';
-    roundRectPx(ctx, u.x * TILE - 16 * k, u.y * TILE - bobBase, 32 * k, 5 * k, 2.5 * k);
+    const ratio = Math.max(0, u.hp / u.maxHp);
+    const bw = 34 * k, bh = 5.5 * k;
+    ctx.fillStyle = 'rgba(8, 12, 8, .62)';
+    roundRectPx(ctx, u.x * TILE - bw / 2 - 1, u.y * TILE - barY - 1, bw + 2, bh + 2, 3 * k);
     ctx.fill();
     ctx.fillStyle = ratio > 0.5 ? '#8ce06a' : ratio > 0.25 ? '#f0c14a' : '#e6604f';
-    roundRectPx(ctx, u.x * TILE - 16 * k, u.y * TILE - bobBase, Math.max(2, 32 * k * ratio), 5 * k, 2.5 * k);
+    roundRectPx(ctx, u.x * TILE - bw / 2, u.y * TILE - barY, Math.max(2, bw * ratio), bh, 2.5 * k);
+    ctx.fill();
+    // Feine Glanzkante, damit der Balken nicht flach wirkt.
+    ctx.fillStyle = 'rgba(255, 255, 255, .22)';
+    roundRectPx(ctx, u.x * TILE - bw / 2, u.y * TILE - barY, Math.max(2, bw * ratio), bh * 0.45, 2.5 * k);
     ctx.fill();
   }
   // Arbeits-/Kampfsymbol
   if (u.order && u.order.type === 'build') {
-    drawStatusGlyph(u.x * TILE, u.y * TILE - 50 * k, 'build', k);
+    drawStatusGlyph(u.x * TILE, u.y * TILE - 108 * k, 'build', k);
   } else if (u.state === 'attacking') {
-    drawStatusGlyph(u.x * TILE, u.y * TILE - 50 * k, 'attack', k);
+    drawStatusGlyph(u.x * TILE, u.y * TILE - 108 * k, 'attack', k);
   }
 }
 
@@ -1235,7 +1265,7 @@ function drawUnitIcon(u, depth) {
 function drawStatusGlyph(cx, cy, kind, k = 1) {
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.scale(0.9 * k, 0.9 * k);
+  ctx.scale(1.05 * k, 1.05 * k);
   ctx.lineCap = 'round';
   ctx.strokeStyle = 'rgba(20, 16, 10, .55)';
   ctx.lineWidth = 4.4;
@@ -1245,12 +1275,31 @@ function drawStatusGlyph(cx, cy, kind, k = 1) {
     ctx.fillStyle = ctx.strokeStyle;
     ctx.beginPath();
     if (kind === 'attack') {
-      ctx.moveTo(-5, 5); ctx.lineTo(5, -5);
-      ctx.moveTo(5, 5); ctx.lineTo(-5, -5);
+      // Ein Schwert senkrecht, Spitze nach oben: auf einen Blick als Waffe zu lesen.
+      const blade = pass === 0 ? 'rgba(20, 16, 10, .55)' : '#ffcf9e';
+      ctx.strokeStyle = blade;
+      ctx.fillStyle = blade;
+      // Klinge
+      ctx.beginPath();
+      ctx.moveTo(0, -10.5);
+      ctx.lineTo(1.5, -0.6);
+      ctx.lineTo(1.5, 1.8);
+      ctx.lineTo(-1.5, 1.8);
+      ctx.lineTo(-1.5, -0.6);
+      ctx.closePath();
+      ctx.fill();
+      // Parierstange
+      ctx.beginPath();
+      ctx.moveTo(-3.2, 1.8);
+      ctx.lineTo(3.2, 1.8);
+      ctx.stroke();
+      // Griff und Knauf
+      ctx.beginPath();
+      ctx.moveTo(0, 1.8);
+      ctx.lineTo(0, 4.6);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(-5, 5); ctx.lineTo(-2, 4.5); ctx.lineTo(-4.5, 2);
-      ctx.closePath();
+      ctx.arc(0, 5.4, 1.1, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.lineWidth = pass === 0 ? 4.4 : 2.4;
@@ -2303,24 +2352,12 @@ window.addEventListener('keydown', e => {
   if (e.key === 'b') togglePanel('build');
   if (e.key === 'q') togglePanel('army');
   if (e.key === 'f') { const z = ui.camera.zoom > 1 ? 0.9 : 1.35; ui.camera.zoom = z; clampCamera(); }
-  // Gruppen: Strg/Alt + Zahl
+  // Trupps: Alt + Zahl merkt sich die Auswahl, Alt+Shift + Zahl speichert sie.
   if (e.altKey && /^[1-9]$/.test(e.key)) {
     e.preventDefault();
     const idx = Number(e.key) - 1;
-    if (e.shiftKey) {
-      ui.groups = ui.groups || {};
-      ui.groups[idx] = ui.selection.map(u => u.id);
-      toast(`Gruppe ${e.key} gespeichert (${ui.selection.length})`);
-    } else {
-      const ids = ui.groups?.[idx] || [];
-      ui.selection = g.units.filter(u => ids.includes(u.id));
-      if (ui.selection.length) {
-        ui.selectedBuilding = null;
-        const c = g.armyCenter(ui.selection);
-        if (c) centerOn(c.x, c.y);
-        renderInfoPanel();
-      }
-    }
+    if (e.shiftKey) setGroup(idx);
+    else selectGroup(idx);
   }
 });
 window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -2339,6 +2376,95 @@ function toggleKeysSheet(force = null) {
   }
 }
 document.getElementById('keys-close')?.addEventListener('click', () => toggleKeysSheet(false));
+
+// Feind-Anzeige: Klick bringt die Kamera zur bedrohten Stelle.
+els.enemyStat?.addEventListener('click', () => {
+  const threat = ui.enemyThreat;
+  if (!threat) return;
+  centerOn(threat.x, threat.y);
+  ping(threat.x, threat.y, '#ff8a72');
+  toast(`${threat.count} feindliche Einheiten im Blick.`);
+});
+
+// ------------------------------------------------------------------ Trupps
+
+const SQUAD_KEY = 'steinundstahl.squads';
+
+/** Trupps aus dem letzten Lauf zurückholen (nur IDs, Tote werden gefiltert). */
+function loadSquads() {
+  try {
+    const raw = localStorage.getItem(SQUAD_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') ui.groups = parsed;
+    }
+  } catch { /* egal */ }
+}
+
+function saveSquads() {
+  try { localStorage.setItem(SQUAD_KEY, JSON.stringify(ui.groups || {})); } catch { /* egal */ }
+}
+
+/** Aktuelle Auswahl als Trupp unter der Nummer idx (0-basiert) merken. */
+function setGroup(idx) {
+  const g = ui.game;
+  if (!g) return;
+  const ids = ui.selection.map(u => u.id);
+  ui.groups = ui.groups || {};
+  if (!ids.length) {
+    delete ui.groups[idx];
+    saveSquads(); renderSquads();
+    toast(`Trupp ${idx + 1} gelöscht.`);
+    return;
+  }
+  ui.groups[idx] = ids;
+  saveSquads(); renderSquads();
+  toast(`Trupp ${idx + 1} gespeichert (${ids.length})`);
+}
+
+/** Trupp auswählen und die Kamera dorthin ziehen. */
+function selectGroup(idx) {
+  const g = ui.game;
+  if (!g) return;
+  const ids = ui.groups?.[idx] || [];
+  ui.selection = g.units.filter(u => ids.includes(u.id));
+  if (!ui.selection.length) {
+    toast(`Trupp ${idx + 1} ist leer.`);
+    return;
+  }
+  ui.selectedBuilding = null;
+  const c = g.armyCenter(ui.selection);
+  if (c) centerOn(c.x, c.y);
+  renderInfoPanel(); renderSquads();
+}
+
+/** Trupp-Leiste unten links: nur Trupps mit lebenden Einheiten. */
+function renderSquads() {
+  const box = els.squads;
+  const g = ui.game;
+  if (!box || !g) return;
+  const groups = ui.groups || {};
+  const keys = Object.keys(groups)
+    .map(Number)
+    .filter(i => (groups[i] || []).some(id => g.units.some(u => u.id === id)))
+    .sort((a, b) => a - b);
+  box.hidden = keys.length === 0;
+  if (!keys.length) { box.textContent = ''; return; }
+  const selIds = new Set(ui.selection.map(u => u.id));
+  const html = keys.map(i => {
+    const alive = g.units.filter(u => (groups[i] || []).includes(u.id));
+    const on = alive.length > 0 && alive.every(u => selIds.has(u.id));
+    return `<button type="button" class="squad-btn${on ? ' on' : ''}" data-squad="${i}" title="Trupp ${i + 1} (Alt+${i + 1})">`
+      + `<span>${i + 1}</span><b>${alive.length}</b></button>`;
+  }).join('');
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
+
+els.squads?.addEventListener('click', e => {
+  const btn = e.target.closest('[data-squad]');
+  if (!btn) return;
+  selectGroup(Number(btn.dataset.squad));
+});
 
 function focusIdleVillager() {
   const g = ui.game;
@@ -2708,6 +2834,45 @@ function updateHud() {
       resShown[key] = value;
     }
   }
+  // Feind in Sicht: Anzahl der Feinde, die gerade in der Nähe eigener Sachen
+  // stehen, plus Richtung von der Kameramitte. Ein Klick springt hin.
+  if (els.enemyStat) {
+    if (!ui.enemyAt || now - ui.enemyAt > 400) {
+      ui.enemyAt = now;
+      let count = 0, sx = 0, sy = 0, closest = Infinity;
+      const targets = g.buildings.filter(b => b.player === 0).concat(g.units.filter(u => u.player === 0));
+      for (const u of g.units) {
+        if (u.player === 0) continue;
+        let near = false;
+        for (const t of targets) {
+          const d = Math.hypot(t.x - u.x, t.y - u.y);
+          if (d < 12 || (u.state === 'attacking' && d < 16)) { near = true; break; }
+        }
+        if (!near) continue;
+        count++;
+        sx += u.x; sy += u.y;
+        closest = Math.min(closest, Math.hypot(u.x - ui.camera.x, u.y - ui.camera.y));
+      }
+      ui.enemyThreat = count ? { count, x: sx / count, y: sy / count, closest } : null;
+    }
+    const threat = ui.enemyThreat;
+    els.enemyStat.hidden = !threat;
+    if (threat) {
+      if (els.enemyText.textContent !== String(threat.count)) els.enemyText.textContent = String(threat.count);
+      els.enemyStat.classList.toggle('urgent', threat.closest < 14);
+      if (els.enemyDir) {
+        const ang = Math.atan2(threat.y - ui.camera.y, threat.x - ui.camera.x);
+        els.enemyDir.style.transform = `rotate(${(ang * 180) / Math.PI + 90}deg)`;
+      }
+      els.enemyStat.title = `Feind in Sicht: ${threat.count} Einheiten — anklicken, um dorthin zu springen`;
+    }
+  }
+
+  if (!ui.squadAt || now - ui.squadAt > 500) {
+    ui.squadAt = now;
+    renderSquads();
+  }
+
   // Idle-Zähler: zeigt an, wie viele Dorfbewohner nichts tun.
   if (els.idleCount) {
     if (!ui.idleAt || now - ui.idleAt > 700) {
@@ -3448,6 +3613,8 @@ function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
   const seed = restore ? restore.seed : Math.floor(Math.random() * 99999);
   const game = new Game({ seed, difficulty });
   ui.game = game;
+  loadSquads();
+  renderSquads();
   game.onEvent = (type, text) => {
     if (type === 'build') sfx.build();
     else if (type === 'tech' || type === 'trained') sfx.complete();
@@ -3680,4 +3847,5 @@ window.__steinUndStahl = {
   get settings() { return settings; }, applySetting, intro, music, paintMenuKeyArt, drawCritters, updateHud,
   hasSave, handleRightClick, placeFromGhost, render, resize,
   openJournal, closeJournal, selectInRadius, updateSheetMetrics, ownsPoint, toggleKeysSheet,
+  setGroup, selectGroup, renderSquads, loadSquads, saveSquads,
 };

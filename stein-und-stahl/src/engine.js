@@ -422,10 +422,14 @@ export class Game {
   }
 
   issueAttackMove(unitIds, x, y) {
-    for (const unit of this.units) {
-      if (!unitIds.includes(unit.id)) continue;
-      this.setOrder(unit, { type: 'attackMove', x, y });
-    }
+    const list = this.units.filter(u => unitIds.includes(u.id));
+    list.forEach((unit, i) => {
+      // Auch hier leicht versetzt, sonst laufen alle auf denselben Punkt.
+      const cols = Math.max(1, Math.ceil(Math.sqrt(list.length)));
+      const tx = clamp(x + ((i % cols) - (cols - 1) / 2) * 0.6, 0.5, this.size - 0.5);
+      const ty = clamp(y + (Math.floor(i / cols) - 0.5) * 0.6, 0.5, this.size - 0.5);
+      this.setOrder(unit, { type: 'attackMove', x: tx, y: ty });
+    });
   }
 
   issueAttack(unitIds, targetId) {
@@ -971,6 +975,8 @@ export class Game {
     else armor = BUILDINGS[target.type].armor || 0;
     const dealt = Math.max(1, damage - armor);
     target.hp -= dealt;
+    // Trefferzahlen: kurz sichtbar, damit man sieht, was ein Schlag bewirkt.
+    this.effects.push({ type: 'damage', x: target.x, y: target.y, t: 0.9, life: 0.9, amount: dealt, player: target.player });
     if (target.hp <= 0) this.killEntity(target);
     return dealt;
   }
