@@ -1528,13 +1528,27 @@ function drawCloudShadows(now, x0, y0, x1, y1, ts) {
     const span = (x1 - x0) + size * 2;
     const cx = x0 + ((b.x * span + t * b.speed * ts * 10) % span) - size;
     const cy = y0 + b.y * ((y1 - y0) + size * 2) - size;
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, size);
-    g.addColorStop(0, 'rgba(12, 22, 12, .085)');
-    g.addColorStop(0.6, 'rgba(12, 22, 12, .05)');
-    g.addColorStop(1, 'rgba(12, 22, 12, 0)');
-    ctx.fillStyle = g;
+    // Wolkenschatten als abgegrenzte, leicht ausgefranste Fläche mit einer
+    // Stufe — kein weicher Lichtkegel. Weiche Schatten waren einer der
+    // deutlichsten Unterschiede zu den Originalen.
+    const pts = [];
+    const edge = 14;
+    for (let i = 0; i < edge; i++) {
+      const a = (i / edge) * Math.PI * 2;
+      const jitter = 0.82 + ((Math.sin(i * 7.3 + b.seed) + 1) / 2) * 0.3;
+      pts.push([cx + Math.cos(a) * size * jitter, cy + Math.sin(a) * size * 0.62 * jitter]);
+    }
+    ctx.fillStyle = 'rgba(18, 30, 16, .07)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy, size, size * 0.62, 0.4, 0, Math.PI * 2);
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (const [x2, y2] of pts.slice(1)) ctx.lineTo(x2, y2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(18, 30, 16, .05)';
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0] + size * 0.12, pts[0][1] - size * 0.05);
+    for (const [x2, y2] of pts.slice(1)) ctx.lineTo(x2 + size * 0.12, y2 - size * 0.05);
+    ctx.closePath();
     ctx.fill();
   }
   ctx.restore();
@@ -1843,7 +1857,13 @@ function renderMenuScene() {
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   // Die gemalte Gasse trägt das Menü: Marktstände links, Fachwerk mit offener
   // Werkstatt rechts, Wimpelkette darüber — wie eine Titelszene im Vorbild.
-  try { paintMenuBackdrop(c, w, h); } catch (err) { console.warn('Menükulisse', err); }
+  try {
+    paintMenuBackdrop(c, w, h);
+    // Die Gasse auf die alte Palette bringen: harte Kanten, gesättigte Farben,
+    // sichtbare Körnung. Ohne diesen Schritt blieb das Menü weich und „modern",
+    // obwohl die Tafel darüber schon aus Holz war.
+    retroPass(c, w * dpr, h * dpr, { sharpen: 0.35, steps: 7, dither: 0.7 });
+  } catch (err) { console.warn('Menükulisse', err); }
 }
 
 /** Alte Startszene (Siedlung am Fluss) — bleibt für Ruhestands-Bildschirme. */

@@ -478,10 +478,18 @@ export function drawWord(ctx, text, x, y, cap, opts = {}) {
     if (opts.edge) pass(opts.edge, capS * 0.1, 0, 0, 1, 'stroke');
     pass(opts.color || '#f3e7c8', 0, 0, 0, 1, 'fill');
   } else {
-    // Schatten, dunkle Kante, Goldfläche
-    pass('rgba(6, 5, 3, .55)', 0, capS * 0.05, capS * 0.075, 0.9, 'fill');
-    pass('rgba(44, 29, 8, .95)', capS * 0.085, 0, 0, 1, 'stroke');
-    pass(goldGradient(ctx, y, y + capS), 0, 0, 0, 1, 'fill');
+    // Harte Kontur und zwei Goldtöne statt eines Verlaufs: gemalte Schrift
+    // wie auf den Titelbildern der Originale, kein polierter Metallic-Effekt.
+    pass('rgba(26, 16, 4, .9)', 0, capS * 0.06, capS * 0.09, 0.95, 'fill');
+    pass('#2a1a06', capS * 0.13, 0, 0, 1, 'stroke');
+    pass('#c79a45', 0, 0, 0, 1, 'fill');
+    // Obere Hälfte eine Stufe heller — harte Kante, 2 px unter der Mitte.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x - capS, y - capS, total + capS * 2, capS * 0.5);
+    ctx.clip();
+    pass('#f2d189', 0, 0, 0, 1, 'fill');
+    ctx.restore();
   }
   return total;
 }

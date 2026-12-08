@@ -129,7 +129,7 @@ function drawGroundTile(ts, variant) {
   for (let i = 0; i < tufts; i++) {
     const x = r() * ts, y = r() * ts;
     const tone = r();
-    ctx.fillStyle = tone > 0.72 ? '#a6c25a' : tone > 0.4 ? '#7c9c40' : tone > 0.16 ? '#5d7c31' : '#46621f';
+    ctx.fillStyle = tone > 0.74 ? '#9dc158' : tone > 0.42 ? '#7aa03e' : tone > 0.18 ? '#557a2a' : '#3c5c1a';
     const len = ts * (0.012 + r() * 0.014);
     const lean = (r() - 0.5) * ts * 0.01;
     ctx.beginPath();
