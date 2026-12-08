@@ -5,6 +5,8 @@ Spiel im 0815-Games-Atlas, gebaut mit Canvas 2D und ohne Bibliotheken.
 
 ![Schlüsselbild](assets/key-art.jpg)
 
+![Vorschau 1.4: Logo, Clip-Zeitachse, App-Symbol, Vorspann-Bilder, Spielwelt](assets/preview-1.4.png)
+
 ## Was drin ist
 
 - **Karte:** 72 × 72 Kacheln, prozedural erzeugt (deterministisch über einen Seed) mit
@@ -24,10 +26,15 @@ Spiel im 0815-Games-Atlas, gebaut mit Canvas 2D und ohne Bibliotheken.
 - **Gegner-KI:** wirtschaftet, baut, rüstet auf, steigt in Zeitalter auf, greift in Wellen an
   und rückt am Ende zum Auslöschen vor. Drei Schwierigkeiten mit eigener Wirtschaftsrate,
   Armeegröße und Angriffszeitpunkt.
-- **Einstieg:** Startbildschirm mit gemaltem Titelbild, Fassungsnummer und Ladeleiste; beim
-  Start einer neuen Partie läuft ein **Vorspann** aus vier gemalten Zwischenbildern
-  (Ankunft im Tal, erster Baum, Rauch am Horizont, erstes Banner). Er lässt sich jederzeit
-  überspringen und dauerhaft abschalten; danach fliegt die Kamera ins Dorf.
+- **Logo:** eigene Wortmarke „STEIN & STAHL" aus gemalten Steinlettern mit Amboss-Siegel,
+  Hammerschlag, Funken, Glutschein und Glanzsweep — gezeichnet in `src/logo.js`, ohne
+  Schriftdatei. Dasselbe Siegel ist das App-Symbol (`assets/icon.svg`).
+- **Einstieg:** Startbildschirm mit gemaltem Titelbild, animierter Wortmarke, Fassungsnummer
+  und Ladeleiste; beim Start einer neuen Partie läuft der **Vorspann**: erst der Logo-Clip
+  (Amboss, Hammerschlag, Buchstaben fallen ein), dann vier gemalte Zwischenbilder
+  (Ankunft im Tal, erster Baum, Rauch am Horizont, erstes Banner) mit Ken-Burns-Zoom.
+  Fortschrittsbalken, Bildpunkte und Tastatur (Esc, ←/→, Leertaste); jederzeit überspringbar
+  und dauerhaft abschaltbar; danach fliegt die Kamera ins Dorf.
 - **Einstellungen:** eigene Seite — Lautstärke für Geräusche und Musik, Grafikstufe,
   Tageslicht, Wolkenschatten, Kleintiere, Schwierigkeit, Speicherintervall, Sparmodus-Deckel,
   Vorspann und Kameraflug, Doppeltipp-Zeit, Wisch-Empfindlichkeit. Alles sofort wirksam
@@ -119,6 +126,28 @@ was man während einer Partie nachlesen will:
 Alles davon ist lokal: Chronik und Fehler liegen im `localStorage`, es gibt
 keinen Server und keine Übertragung.
 
+## Logo und Vorspann
+
+Die Wortmarke wird komplett aus Flächen gebaut (`src/logo.js`): Jeder Buchstabe ist eine
+Liste aus Rechtecken, Vielecken und Ringen, die mit drei Durchgängen gefüllt wird —
+weicher Schatten, dunkle Kante, Goldverlauf. Dazu kommen ein Amboss als „&", ein Hammer,
+der um sein Gelenk schwingt, Funken mit Schweif und ein Blitz im Moment des Schlags.
+`drawLogo` kennt zwei Anordnungen: `stack` (Siegel über der Schrift) und `row` (Siegel
+neben der Schrift) — je nach Feld wird automatisch die passende gewählt.
+
+Die Zeitachse des Clips (`LOGO_DURATION`, 3 s): Amboss erscheint bei 0 ms, der Hammer
+holt bis 720 ms aus, schlägt bei 780 ms zu (Funken, Rütteln, kurzer Blitz), ab 880 ms
+fallen die Buchstaben im 56-ms-Takt ein, ein Glanz läuft darüber, ab 1880 ms steht
+„0815 GAMES" darunter. Der Hammerschlag ist auch zu hören (`sfx.anvil`).
+
+Beim Start einer neuen Partie erzählen danach vier Zwischenbilder die Vorgeschichte. Sie
+werden nicht geladen, sondern beim Anzeigen gezeichnet (`src/intro.js`): Himmel mit
+Sonnenstand je Bild, Hügel, Wald, Fluss, Karren mit Ochsen, Baumstumpf mit Axt,
+Lagerfeuer und schließlich Dorfplatz mit Banner. Alles bewegt sich: Feuer flackert,
+Funken steigen, Rauch zieht, Gras weht, das Banner flattert, die Kamera zoomt langsam
+hinein. Das Häkchen **„Vorspann nicht mehr zeigen"** schaltet ihn dauerhaft ab; im
+Tagebuch lässt er sich erneut starten.
+
 ## Vorspann, Einstellungen, Musik
 
 Beim Start einer neuen Partie erzählen vier Zwischenbilder die Vorgeschichte. Sie
@@ -168,6 +197,7 @@ src/journal.js      Chronik, Patchnotes, Fehlerbericht und Sparmodus
 src/daycycle.js     Tageszeit (Morgen, Mittag, Abend, Nacht) für Licht und Anzeige
 src/settings.js     Einstellungen: Standardwerte, Gruppen, Laden/Speichern, Prüfung
 src/settingsui.js   Einstellungs-Oberfläche (Schalter, Regler, Auswahl) für Start und Tagebuch
+src/logo.js         Wortmarke, Amboss-Siegel, Hammer, Funken — gemalt, inkl. Animation
 src/intro.js        gemalte Zwischenbilder des Vorspanns und Titelbilder (Start, Sieg, Niederlage)
 src/introplayer.js  Ablauf des Vorspanns: Blättern, Überspringen, Timer, Tastatur
 src/music.js        synthetischer Klangteppich, Tonlage nach Tageszeit
@@ -196,6 +226,9 @@ Die Tests laufen ohne DOM und prüfen unter anderem:
 - Einstellungen: alle Gruppen und Schlüssel vorhanden, Migration von `v1`, jeder Schalter
   kommt im Renderer oder in der Eingabe an, Zurücksetzen funktioniert
 - Vorspann: vier Bilder, überspringbar, „nicht mehr zeigen“ wird gespeichert, keine Bilddateien
+- Logo: Buchstaben aus Flächen statt Schriftart, Siegel mit Amboss und Hammer, Zeitachse
+- Oberflächen-Politur: Rohstoff-Zuwachs, Idle-Zähler, Rütteln und Vignette
+- Icon: gemaltes SVG mit Amboss, Hammer und Glutschein, keine externen Bilder
 - Musik: Tonleitern für alle Tageszeiten, Lautstärke getrennt, keine Audiodateien
 - Startbildschirm: Artwork, Fassungsnummer, Ladeleiste und alle Wege ins Spiel
 
@@ -224,7 +257,8 @@ skaliert – dadurch gibt es keine Kachelnähte und der Start bleibt schnell.
 - Kein Mehrspieler, kein Cloud-Spielstand. Gespeichert wird lokal im Browser.
 - Grafik ist bewusst reduziert und prozedural; es gibt keine Spritesheets oder Animationen
   mit Einzelbildern.
-- Der Vorspann ist eine Bildfolge mit Text, kein animiertes Video. Die Bilder wechseln
-  alle 5,6 Sekunden; wer es schneller mag, blättert oder überspringt.
+- Der Vorspann ist gemalt und animiert, aber kein Video: Logo-Clip (3 s) plus vier Bilder
+  zu je 6,2 Sekunden, dazwischen weiche Überblendungen. Wer es schneller mag, blättert
+  mit ←/→ oder überspringt mit Esc.
 - Musik und Geräusche brauchen eine Nutzergeste, bevor der Browser sie startet — beim
   ersten Tippen oder Klicken geht es los.

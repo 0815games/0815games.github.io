@@ -150,6 +150,8 @@ const introSrc = await readFile(resolve(root, 'src/intro.js'), 'utf8');
 const introPlayerSrc = await readFile(resolve(root, 'src/introplayer.js'), 'utf8');
 const musicSrc = await readFile(resolve(root, 'src/music.js'), 'utf8');
 const sfxSrc = await readFile(resolve(root, 'src/sfx.js'), 'utf8');
+const logoSrc = await readFile(resolve(root, 'src/logo.js'), 'utf8');
+const iconSvg = await readFile(resolve(root, 'assets/icon.svg'), 'utf8');
 
 test('Einstellungen haben einen eigenen Speicherort und alle Gruppen', () => {
   assert.match(settingsSrc, /stein-stahl\.settings\.v2/, 'kein eigener Schlüssel für Fassung 2');
@@ -263,4 +265,66 @@ test('Musik ist synthetisch und folgt der Tageszeit', () => {
   assert.match(sfxSrc, /setVolume/, 'Geräusche ohne Lautstärke');
   assert.match(sfxSrc, /gain \*= sfxVolume/, 'Lautstärke wird nicht angewendet');
   assert.ok(!/\.(?:mp3|ogg|wav|m4a)['"]/.test(musicSrc), 'Musik lädt Audiodateien');
+});
+
+test('Logo: gemalte Wortmarke mit Amboss, Hammer und Animation', () => {
+  assert.match(logoSrc, /export function drawLogo/);
+  assert.match(logoSrc, /export function drawWord/);
+  assert.match(logoSrc, /export const LOGO_DURATION/);
+  assert.match(logoSrc, /export function drawEmblem/);
+  assert.match(logoSrc, /export function paintLogo/);
+  for (const fn of ['drawAnvil', 'drawHammer', 'drawSparks', 'hammerAngle']) {
+    assert.match(logoSrc, new RegExp(`function ${fn}\\(`), `Logo-Helfer fehlt: ${fn}`);
+  }
+  // Die Buchstaben sind Flächen, keine Schriftart: keine fillText-Aufrufe für die Wortmarke.
+  assert.ok(!/ctx\.fillText/.test(logoSrc), 'Logo benutzt eine Systemschrift');
+  // Wortmarke und Untertitel kommen aus dem Modul, nicht aus dem HTML.
+  assert.match(mainSrc, /from '\.\/logo\.js'/, 'main.js bindet das Logo nicht ein');
+  assert.match(mainSrc, /paintMenuLogo/, 'Startbildschirm zeigt kein Logo');
+  assert.match(mainSrc, /id="menu-logo"/, 'Startbildschirm hat keine Logo-Leinwand');
+  assert.match(css, /\.menu-logo/, 'Stylesheet für die Logo-Fläche fehlt');
+});
+
+test('Vorspann spielt erst das Logo, dann die Bilder', () => {
+  for (const sel of ['data-intro-logo', 'data-intro-scenes', 'data-intro-progress', 'data-intro-title',
+    'data-intro-text', 'data-intro-hint', 'data-intro-step', 'data-intro-dots']) {
+    assert.match(html, new RegExp(sel), `Vorspann-Element fehlt: ${sel}`);
+  }
+  assert.match(html, /id="intro-logo"/, 'Logo-Leinwand im Vorspann fehlt');
+  assert.match(html, /id="intro-canvas"/, 'Bilder-Leinwand im Vorspann fehlt');
+  assert.match(introPlayerSrc, /drawLogo/, 'Vorspann zeichnet das Logo nicht');
+  assert.match(introPlayerSrc, /paintIntroScene/, 'Vorspann zeichnet die Bilder nicht');
+  assert.match(introPlayerSrc, /LOGO_MS/, 'Vorspann kennt keine Logo-Phase');
+  assert.match(introPlayerSrc, /sfx\.anvil/, 'Hammerschlag ist nicht zu hören');
+  assert.match(css, /\.intro-logo/, 'Stylesheet für das Logo fehlt');
+  assert.match(css, /\.intro-stage/, 'Stylesheet für die Logo-Bühne fehlt');
+});
+
+test('HUD zeigt Zuwachs, müßige Dorfbewohner und rüttelt bei Einschlägen', () => {
+  for (const id of ['d-wood', 'd-food', 'd-gold', 'd-stone', 'idle-count']) {
+    assert.match(html, new RegExp(`id="${id}"`), `HUD-Element fehlt: ${id}`);
+  }
+  assert.match(mainSrc, /function flashResource/);
+  assert.match(mainSrc, /function impact/);
+  assert.match(mainSrc, /function drawVignette/);
+  assert.match(css, /\.delta\.up/, 'Stylesheet für Rohstoff-Zuwachs fehlt');
+  assert.match(css, /\.idle-count/, 'Stylesheet für den Idle-Zähler fehlt');
+  assert.match(sfxSrc, /anvil\(\)/, 'Hammerschlag-Klang fehlt');
+});
+
+test('Startbildschirm zeigt die Wortmarke in beiden Anordnungen', () => {
+  assert.match(logoSrc, /layout === 'row'/);
+  assert.match(logoSrc, /Siegel über der Wortmarke/, 'gestapelte Anordnung fehlt im Logo');
+  assert.match(mainSrc, /layout/, 'main.js wählt keine Anordnung für das Logo');
+  assert.match(css, /clamp\(90px, 15vw, 132px\)/, 'Logo-Fläche hat keine Größe');
+});
+
+test('Icon ist ein gemaltes Siegel mit Amboss und Hammer', () => {
+  assert.match(iconSvg, /<svg/);
+  assert.match(iconSvg, /viewBox="0 0 64 64"/);
+  assert.match(html, /rel="icon" href="assets\/icon\.svg"/);
+  assert.match(iconSvg, /url\(#steel\)/, 'Amboss ohne Stahlverlauf');
+  assert.match(iconSvg, /url\(#wood\)/, 'Hammergriff fehlt');
+  assert.match(iconSvg, /url\(#glow\)/, 'Glutschein fehlt');
+  assert.ok(!/<image|href="[^#]/.test(iconSvg), 'Icon lädt externe Bilder');
 });

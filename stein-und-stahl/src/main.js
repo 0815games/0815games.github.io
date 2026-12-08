@@ -20,6 +20,7 @@ import { loadSettings, saveSettings as persistSettings, resetSettings } from './
 import { settingsHtml, bindSettings, syncSettings } from './settingsui.js';
 import { music } from './music.js';
 import { paintKeyArt } from './intro.js';
+import { drawLogo, paintLogo, LOGO_DURATION } from './logo.js';
 import { createIntro } from './introplayer.js';
 import {
   APP_VERSION, APP_VERSION_NAME, CHANGELOG,
@@ -58,6 +59,13 @@ const els = {
   bugBadge: document.getElementById('bug-badge'),
   phase: document.getElementById('phase-text'),
   tutorial: document.getElementById('tutorial'),
+  delta: {
+    wood: document.getElementById('d-wood'),
+    food: document.getElementById('d-food'),
+    gold: document.getElementById('d-gold'),
+    stone: document.getElementById('d-stone'),
+  },
+  idleCount: document.getElementById('idle-count'),
 };
 
 const ui = {
@@ -86,6 +94,10 @@ const ui = {
   hintTimer: 0,
   lastAlert: 0,
   idleCursor: 0,
+  shake: 0,
+  flash: 0,
+  flashColor: null,
+  vignette: null,
 };
 
 // Alle Einstellungen liegen in src/settings.js; hier steht nur der aktuelle
@@ -485,8 +497,15 @@ function render(now) {
   const z = camera.zoom;
   const ts = TILE;
   ctx.clearRect(0, 0, w, h);
+  // Rütteln bei Einschlägen: nur die Welt wackelt, die Oberfläche steht still.
+  let shX = 0, shY = 0;
+  if (ui.shake > 0.001) {
+    const k = Math.min(1, ui.shake);
+    shX = Math.sin(now * 0.062) * 9 * k;
+    shY = Math.cos(now * 0.079) * 6 * k;
+  }
   ctx.save();
-  ctx.translate(w / 2, h / 2);
+  ctx.translate(w / 2 + shX, h / 2 + shY);
   ctx.scale(z, z);
   ctx.translate(-camera.x * TILE, -camera.y * TILE);
 
@@ -743,7 +762,50 @@ function render(now) {
   }
   ctx.restore();
 
+  // Vignette und Einschlag-Blitz über der Welt, unter den Bedienelementen.
+  if (settings.effects === 'full') drawVignette(w, h);
+  if (ui.flash > 0.01) {
+    // Kein flächiger Weißschleier: der Blitz sitzt als warmer Schein am Rand
+    // und lässt die Mitte lesbar.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = Math.min(0.34, ui.flash * 1.25);
+    const tint = ui.flashColor || '#ffd28a';
+    const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.2, w / 2, h / 2, Math.max(w, h) * 0.72);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(0.82, tint);
+    g.addColorStop(1, tint);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
   drawMinimap();
+}
+
+/** Weiche dunkle Ränder: zieht den Blick zur Mitte, ohne das Bild zu schwer zu machen. */
+function drawVignette(w, h) {
+  if (!ui.vignette || ui.vignetteW !== w || ui.vignetteH !== h) {
+    const v = ctx.createRadialGradient(w / 2, h * 0.46, Math.min(w, h) * 0.30, w / 2, h * 0.5, Math.max(w, h) * 0.76);
+    v.addColorStop(0, 'rgba(0,0,0,0)');
+    v.addColorStop(0.62, 'rgba(6,9,5,.16)');
+    v.addColorStop(1, 'rgba(4,6,3,.5)');
+    ui.vignette = v;
+    ui.vignetteW = w;
+    ui.vignetteH = h;
+  }
+  ctx.save();
+  ctx.fillStyle = ui.vignette;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+/** Kurz rütteln und aufblitzen — bei Angriffen und Verlusten. */
+function impact(strength = 0.6, color = '#ffd28a') {
+  if (settings.effects === 'minimal') return;
+  ui.shake = Math.max(ui.shake || 0, Math.min(1, strength));
+  ui.flash = Math.max(ui.flash || 0, Math.min(0.20, strength * 0.24));
+  ui.flashColor = color;
 }
 
 
@@ -2389,13 +2451,61 @@ function renderBuildingPanel(b) {
   panel.querySelector('[data-goto]')?.addEventListener('click', () => centerOn(b.x, b.y));
 }
 
+/**
+ * Zuwachs je Rohstoff anzeigen: kurz aufblitzen, wenn etwas dazukommt oder
+ * ausgegeben wird. So sieht man, dass die Siedlung wirklich arbeitet.
+ */
+const resShown = {};
+const resPulse = {};
+function flashResource(key, from, to) {
+  const el = els.delta && els.delta[key];
+  if (!el) return;
+  const diff = to - from;
+  const p = resPulse[key] || (resPulse[key] = { at: 0, text: '', kind: '' });
+  if (Math.abs(diff) < 1) {
+    if (performance.now() - p.at > 400 && el.textContent) el.textContent = '';
+    return;
+  }
+  if (performance.now() - p.at < 260) return;    // nicht bei jedem Tick flackern
+  p.at = performance.now();
+  const sign = diff > 0 ? '+' : '−';
+  const text = `${sign}${Math.abs(Math.round(diff))}`;
+  if (el.textContent !== text) el.textContent = text;
+  el.classList.remove('up', 'down');
+  void el.offsetWidth;
+  el.classList.add(diff > 0 ? 'up' : 'down');
+  const row = el.parentElement;
+  row.classList.remove('bump-up', 'bump-down');
+  void row.offsetWidth;
+  row.classList.add(diff > 0 ? 'bump-up' : 'bump-down');
+}
+
 function updateHud() {
   const g = ui.game;
   if (!g) return;
   const res = g.human.res;
+  const now = performance.now();
   for (const key of RESOURCES) {
-    const text = Math.floor(res[key]).toString();
-    if (els.res[key].textContent !== text) els.res[key].textContent = text;
+    const value = Math.floor(res[key]);
+    const text = value.toString();
+    if (els.res[key].textContent !== text) {
+      const prev = resShown[key];
+      if (prev !== undefined && Math.abs(value - prev) >= 1) flashResource(key, prev, value);
+      resShown[key] = value;
+      els.res[key].textContent = text;
+    } else if (resShown[key] === undefined) {
+      resShown[key] = value;
+    }
+  }
+  // Idle-Zähler: zeigt an, wie viele Dorfbewohner nichts tun.
+  if (els.idleCount) {
+    if (!ui.idleAt || now - ui.idleAt > 700) {
+      ui.idleAt = now;
+      ui.idleUnits = g.units.filter(u => u.player === 0 && u.type === 'villager' && !u.order).length;
+    }
+    const n = ui.idleUnits || 0;
+    if (els.idleCount.textContent !== String(n)) els.idleCount.textContent = String(n);
+    els.idleCount.hidden = n === 0;
   }
   if (!els.pop || !els.age || !els.clock) return;
   const pop = g.populationInfo();
@@ -2404,7 +2514,16 @@ function updateHud() {
   els.age.textContent = AGES[g.human.age - 1].short;
   els.clock.textContent = formatClock(g.time);
   const phase = dayPhaseLabel(g.time);
-  if (els.phase && els.phase.textContent !== phase) els.phase.textContent = phase;
+  if (els.phase && els.phase.textContent !== phase) {
+    // Weicher Wechsel: der Name blendet kurz auf, statt hart umzuspringen.
+    els.phase.textContent = phase;
+    const stat = els.phase.parentElement;
+    if (stat) {
+      stat.classList.remove('phase-on');
+      void stat.offsetWidth;
+      stat.classList.add('phase-on');
+    }
+  }
   if (phase !== ui.musicPhase) {
     ui.musicPhase = phase;
     music.setPhase(phase);
@@ -2444,6 +2563,10 @@ function frame(now) {
     ui.camera.zoom = ui.camera.zoom + (fly.zoom - ui.camera.zoom) * Math.min(1, k * 0.18);
     if (fly.t >= 1) { ui.camera.zoom = fly.zoom; ui.flyTo = null; }
   }
+
+  // Rütteln und Blitz klingen schnell ab.
+  if (ui.shake > 0) ui.shake = Math.max(0, ui.shake - dt * 2.4);
+  if (ui.flash > 0) ui.flash = Math.max(0, ui.flash - dt * 3.2);
 
   // Simulation
   if (!ui.paused && ui.running && !g.gameOver) {
@@ -2819,9 +2942,9 @@ function showMenu(mode = 'start') {
   if (mode === 'start') {
     els.menuCard.innerHTML = `
       <div class="menu-art-wide"><canvas id="menu-keyart" aria-hidden="true"></canvas><span class="menu-badge">Fassung ${APP_VERSION}</span></div>
-      <p class="kicker">0815 GAMES · ECHTZEIT-STRATEGIE</p>
-      <h1>Stein &amp; Stahl</h1>
-      <p class="tagline">${APP_VERSION_NAME} — Baue deine Siedlung, sammle Rohstoffe, bilde ein Heer und schlage den Feind, bevor er dich findet.</p>
+      <div class="menu-logo"><canvas id="menu-logo" aria-label="Stein &amp; Stahl"></canvas></div>
+      <p class="kicker">${APP_VERSION_NAME} · ECHTZEIT-STRATEGIE</p>
+      <p class="tagline">Baue deine Siedlung, sammle Rohstoffe, bilde ein Heer und schlage den Feind, bevor er dich findet.</p>
       <div class="menu-load" aria-hidden="true"><b>Lade Siedlung</b><i data-load-bar></i></div>
       <div class="menu-actions">
         ${running ? '<button type="button" class="primary" data-resume>Weiterspielen</button>' : ''}
@@ -2839,6 +2962,7 @@ function showMenu(mode = 'start') {
       <button type="button" class="sound-toggle" data-sound aria-pressed="${ui.soundOn}"><i class="ico-act" style="background-image:var(--icon-act-${ui.soundOn ? 'sound-on' : 'sound-off'})"></i>${ui.soundOn ? 'Ton an' : 'Ton aus'}</button>
       <p class="menu-foot"><a href="../index.html">← Zurück zur Spielebibliothek</a></p>`;
     paintMenuKeyArt();
+    paintMenuLogo(true);
     fillMenuLoad();
   }
   if (mode === 'settings') {
@@ -2875,6 +2999,7 @@ function showMenu(mode = 'start') {
     if (!ui.game) { showMenu('start'); return; }
     els.menuCard.innerHTML = `
       <div class="menu-art-wide"><canvas id="menu-keyart" aria-hidden="true"></canvas><span class="menu-badge">${win ? 'Sieg' : 'Niederlage'}</span></div>
+      <div class="menu-logo small"><canvas id="menu-logo" aria-label="Stein &amp; Stahl"></canvas></div>
       <p class="kicker">${win ? 'SIEG' : 'NIEDERLAGE'}</p>
       <h1>${win ? 'Die Front hält!' : 'Das Dorf ist gefallen'}</h1>
       <p class="tagline">${win ? 'Die feindliche Siedlung ist zerstört. Dein Volk erinnert sich.' : 'Der Feind war zu stark. Ein neuer Versuch?'}</p>
@@ -2889,8 +3014,52 @@ function showMenu(mode = 'start') {
         <button type="button" data-close-overlay>Weiter ansehen</button>
       </div>`;
     paintMenuKeyArt(win ? 'victory' : 'defeat');
+    paintMenuLogo(false);
   }
   bindMenuEvents();
+}
+
+/**
+ * Wortmarke im Startbildschirm. Beim ersten Anzeigen läuft die Animation
+ * einmal durch (Amboss, Schlag, Buchstaben), danach steht sie still.
+ */
+let menuLogoAnim = 0;
+let menuLogoStarted = false;
+function paintMenuLogo(animate = false) {
+  const cv = document.getElementById('menu-logo');
+  if (!cv) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(280, cv.clientWidth || 620);
+  const h = Math.max(90, cv.clientHeight || Math.round(w * 0.34));
+  cv.width = Math.floor(w * dpr);
+  cv.height = Math.floor(h * dpr);
+  const c = cv.getContext('2d');
+  if (!c) return;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // In einem breiten Feld steht das Siegel neben der Wortmarke, in einem
+  // hohen darüber — so bleibt die Schrift immer groß genug.
+  const layout = w / h > 2.15 ? 'row' : 'stack';
+  const draw = (t) => {
+    c.clearRect(0, 0, w, h);
+    try { drawLogo(c, { x: 0, y: 0, width: w, height: h, t, layout }); } catch (err) { console.warn('Logo', err); }
+  };
+  if (menuLogoAnim) { cancelAnimationFrame(menuLogoAnim); menuLogoAnim = 0; }
+  if (!animate && menuLogoStarted) { draw(Infinity); return; }
+  menuLogoStarted = true;
+  let frames = 0;
+  const t0 = performance.now();
+  const step = (now) => {
+    frames++;
+    if (!cv.isConnected) { menuLogoAnim = 0; return; }
+    const t = now - t0;
+    draw(t);
+    if (t < LOGO_DURATION + 260) menuLogoAnim = requestAnimationFrame(step);
+    else { menuLogoAnim = 0; draw(Infinity); }
+  };
+  menuLogoAnim = requestAnimationFrame(step);
+  // Sicherheitsnetz: läuft keine Bildwiederholung an (reduzierte Bewegung,
+  // Hintergrund-Tab), steht das Logo trotzdem fertig da.
+  setTimeout(() => { if (!frames && cv.isConnected) draw(Infinity); }, 220);
 }
 
 /** Titelfläche im Startbildschirm malen — groß, gemalt, ohne Bilddatei. */
@@ -3071,10 +3240,12 @@ function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
   game.onEvent = (type, text) => {
     if (type === 'build') sfx.build();
     else if (type === 'tech' || type === 'trained') sfx.complete();
-    else if (type === 'attack') sfx.attack();
+    else if (type === 'attack') { sfx.attack(); impact(0.75, '#ffb066'); }
     else if (type === 'age') sfx.age();
     else if (type === 'victory') sfx.victory();
-    else if (type === 'defeat') sfx.defeat();
+    else if (type === 'defeat') { sfx.defeat(); impact(0.5, '#e6604f'); }
+    else if (type === 'lost') impact(0.55, '#e6604f');
+    if (type === 'build' || type === 'attack' || type === 'lost') ui.minimapDirty = true;
     if (type === 'attack' || type === 'lost' || type === 'victory' || type === 'defeat') toast(text);
     // Jedes Ereignis landet zusätzlich in der Chronik — dort kann man in Ruhe
     // nachlesen, was passiert ist, statt nur den kurzen Hinweis zu sehen.

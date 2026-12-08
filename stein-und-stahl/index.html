@@ -7,6 +7,8 @@
   <meta name="color-scheme" content="dark">
   <title>Stein &amp; Stahl — Echtzeit-Strategie</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon.svg">
+  <meta name="description" content="Stein & Stahl — ein Echtzeit-Strategiespiel im Browser: Siedlung bauen, Rohstoffe sammeln, Heer bilden.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,10 +17,10 @@
 
     <header class="topbar">
       <div class="res" id="res-bar" aria-label="Rohstoffe">
-        <span class="res-item" data-res="wood"><i class="ico ico-wood" aria-hidden="true"></i><b id="res-wood">0</b></span>
-        <span class="res-item" data-res="food"><i class="ico ico-food" aria-hidden="true"></i><b id="res-food">0</b></span>
-        <span class="res-item" data-res="gold"><i class="ico ico-gold" aria-hidden="true"></i><b id="res-gold">0</b></span>
-        <span class="res-item" data-res="stone"><i class="ico ico-stone" aria-hidden="true"></i><b id="res-stone">0</b></span>
+        <span class="res-item" data-res="wood" title="Holz"><i class="ico ico-wood" aria-hidden="true"></i><b id="res-wood">0</b><s class="delta" id="d-wood" aria-hidden="true"></s></span>
+        <span class="res-item" data-res="food" title="Nahrung"><i class="ico ico-food" aria-hidden="true"></i><b id="res-food">0</b><s class="delta" id="d-food" aria-hidden="true"></s></span>
+        <span class="res-item" data-res="gold" title="Gold"><i class="ico ico-gold" aria-hidden="true"></i><b id="res-gold">0</b><s class="delta" id="d-gold" aria-hidden="true"></s></span>
+        <span class="res-item" data-res="stone" title="Stein"><i class="ico ico-stone" aria-hidden="true"></i><b id="res-stone">0</b><s class="delta" id="d-stone" aria-hidden="true"></s></span>
       </div>
       <div class="stat" id="pop-stat" title="Bevölkerung"><i class="ico-act" style="background-image:var(--icon-act-pop)" aria-hidden="true"></i><b id="pop-text">0/0</b></div>
       <div class="stat age" id="age-stat"><i class="ico-act" style="background-image:var(--icon-act-age)" aria-hidden="true"></i><b id="age-text">Stämme</b></div>
@@ -38,7 +40,7 @@
 
     <div class="minimap-wrap" id="minimap-wrap">
       <canvas id="minimap" width="220" height="220" aria-label="Minimap"></canvas>
-      <button type="button" class="idle-btn" id="btn-idle" title="Zum nächsten müßigen Dorfbewohner (.)">Ø</button>
+      <button type="button" class="idle-btn" id="btn-idle" title="Zum nächsten müßigen Dorfbewohner (.)">Ø<b class="idle-count" id="idle-count" hidden>0</b></button>
     </div>
 
     <div id="journal" class="journal" hidden role="dialog" aria-label="Tagebuch">
@@ -60,7 +62,12 @@
     </div>
 
     <div id="intro" class="intro" hidden role="dialog" aria-label="Vorspann">
-      <div class="intro-frame">
+      <div class="intro-stage" data-intro-logo>
+        <canvas id="intro-logo" class="intro-logo" aria-label="Stein und Stahl"></canvas>
+        <p class="intro-loading">Schmiede wird angeheizt …</p>
+      </div>
+
+      <div class="intro-frame" data-intro-scenes hidden>
         <figure class="intro-art">
           <canvas id="intro-canvas" width="960" height="540" aria-hidden="true"></canvas>
           <figcaption class="intro-caption">
@@ -79,6 +86,9 @@
         </div>
         <label class="intro-never"><input type="checkbox" data-intro-never> Vorspann nicht mehr zeigen</label>
       </div>
+
+      <div class="intro-progress" aria-hidden="true"><i data-intro-progress></i></div>
+      <button type="button" class="intro-skip-logo" data-intro-skip>Überspringen</button>
     </div>
   </main>
   <script type="module" src="src/main.js"></script>
