@@ -663,8 +663,14 @@ const SKIN = ['#e6b483', '#d9a172', '#c98a5e'];
 const SKIN_SHADE = ['#c08f61', '#b07c52', '#9c6b45'];
 
 // Einheiten werden in Kachel-Einheiten gezeichnet, Füße bei y = 0.
-export function drawUnit(ctx, unit, def, time, tsSec = 1) {
+export function drawUnit(ctx, unit, def, time, tsSec = 1, persp = null) {
   const type = unit.type;
+  // Perspektive: in der Iso-Ansicht wird eine Figur schmaler (2:1) und leicht
+  // gestaucht, weil man von schräg oben darauf sieht. Der Fußpunkt bleibt.
+  if (persp) {
+    ctx.save();
+    ctx.scale(persp.sx || 1, persp.sy || 1);
+  }
   const state = unit.state || 'idle';
   const moving = state === 'moving';
   const working = state === 'working';
@@ -687,11 +693,13 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1) {
   if (type === 'ram') {
     drawRam(ctx, time, moving);
     ctx.restore();
+    if (persp) ctx.restore();
     return;
   }
   if (type === 'horseman') {
     drawHorseman(ctx, time, { stride, team, teamDark, teamLight, skin, skinDark, swing, flip, state });
     ctx.restore();
+    if (persp) ctx.restore();
     return;
   }
 
@@ -1007,6 +1015,7 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1) {
   }
   ctx.restore();
   ctx.restore();
+  if (persp) ctx.restore();
 }
 
 function drawHorseman(ctx, time, o) {
@@ -2049,7 +2058,13 @@ function isoHouse(c, opt) {
     bx, by, h, wall = '#c2a273', roof = { top: '#d7a55f', low: '#8e5f2c' },
     plinth = null, windows = 2, door = true, roofH = null, overhang = 4,
   } = opt;
-  const rh = roofH == null ? h * 0.55 : roofH;
+  // Ein 2×2-Haus ist in der Raute fast 200 Bildpunkte breit. Mit den alten
+  // Höhen wirkte es wie ein flaches Brett; Höhen werden deshalb gestreckt.
+  const HS = 1.32;
+  const rh = (roofH == null ? h * 0.55 : roofH) * HS;
+  // Wandhöhe nie unter die halbe Gebäudebreite: sonst liegen breite Bauten wie
+  // ein flaches Brett in der Landschaft.
+  const wallH = Math.max(h * HS, bx * 0.6);
   const N = { x: 0, y: -by }, E = { x: bx, y: 0 }, S = { x: 0, y: by }, W = { x: -bx, y: 0 };
   const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
   const up = (p, d) => ({ x: p.x, y: p.y - d });
@@ -2071,8 +2086,8 @@ function isoHouse(c, opt) {
     c.beginPath();
     c.moveTo(from.x, from.y);
     c.lineTo(to.x, to.y);
-    c.lineTo(to.x, to.y - h);
-    c.lineTo(from.x, from.y - h);
+    c.lineTo(to.x, to.y - wallH);
+    c.lineTo(from.x, from.y - wallH);
     c.closePath();
     const g = c.createLinearGradient(from.x, from.y - h, to.x, to.y);
     g.addColorStop(0, shade(tone, 0.14));
@@ -2094,7 +2109,7 @@ function isoHouse(c, opt) {
     for (const [a, b] of [[S, W], [S, E]]) {
       const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
       c.beginPath();
-      c.moveTo(x, y - h);
+      c.moveTo(x, y - wallH);
       c.lineTo(x, y);
       c.stroke();
     }
@@ -2105,7 +2120,7 @@ function isoHouse(c, opt) {
   const windowOn = (a, b, t, wf) => {
     const dx = (b.x - a.x) * wf * 0.5, dy = (b.y - a.y) * wf * 0.5;
     const cx = a.x + (b.x - a.x) * t, cy = a.y + (b.y - a.y) * t;
-    const yTop = -h * 0.78, yBot = -h * 0.34;
+    const yTop = -wallH * 0.78, yBot = -wallH * 0.34;
     c.beginPath();
     c.moveTo(cx - dx, cy - dy + yTop);
     c.lineTo(cx + dx, cy + dy + yTop);
@@ -2130,8 +2145,8 @@ function isoHouse(c, opt) {
     const dx = (b.x - a.x) * 0.085, dy = (b.y - a.y) * 0.085;
     const cx = a.x + (b.x - a.x) * t, cy = a.y + (b.y - a.y) * t;
     c.beginPath();
-    c.moveTo(cx - dx, cy - dy - h * 0.62);
-    c.lineTo(cx + dx, cy + dy - h * 0.62);
+    c.moveTo(cx - dx, cy - dy - wallH * 0.62);
+    c.lineTo(cx + dx, cy + dy - wallH * 0.62);
     c.lineTo(cx + dx, cy + dy);
     c.lineTo(cx - dx, cy - dy);
     c.closePath();
@@ -2202,7 +2217,7 @@ function isoHouse(c, opt) {
     c.beginPath(); c.moveTo(p1.x, p1.y); c.lineTo(p2.x, p2.y); c.stroke();
   }
   c.restore();
-  return { top: RA.y, bx, by, h, rh };
+  return { top: RA.y, bx, by, h: wallH, rh };
 }
 
 /**
@@ -2211,42 +2226,285 @@ function isoHouse(c, opt) {
  * Dach, das den Platz nach hinten ausfüllt.
  * opts.spanX / opts.spanY = halbe Feldbreite/-tiefe in Bildpunkten.
  */
+
+
+// ------------------------------------------------------- Bausteine (Iso)
+// Alle Bausteine liefern sich in Bildpunkten relativ zur vorderen Ecke des
+// Grundrisses (Südpunkt). Senkrechte Kanten bleiben senkrecht, Kanten entlang
+// der Rauten laufen mit Steigung 1/2.
+
+/** Rechteckiger Körper: zwei Wände + Deckfläche (für Plattformen, Kisten). */
+function isoBox(c, bx, by, h, top, left, right) {
+  const S = { x: 0, y: by }, E = { x: bx, y: 0 }, W = { x: -bx, y: 0 }, wallH = h;
+  // linke und rechte Wand
+  for (const [a, b, tone] of [[S, W, left], [S, E, right]]) {
+    c.beginPath();
+    c.moveTo(a.x, a.y);
+    c.lineTo(b.x, b.y);
+    c.lineTo(b.x, b.y - wallH);
+    c.lineTo(a.x, a.y - wallH);
+    c.closePath();
+    c.fillStyle = tone;
+    c.fill();
+  }
+  // Deckfläche als Raute
+  c.beginPath();
+  c.moveTo(S.x, S.y - wallH);
+  c.lineTo(E.x, E.y - wallH);
+  c.lineTo(0, -by - wallH);
+  c.lineTo(W.x, W.y - wallH);
+  c.closePath();
+  c.fillStyle = top;
+  c.fill();
+}
+
+/** Stroh- oder Schindeldach als Fläche zwischen Traufe und First. */
+function isoRoofFace(c, pts, c0, c1, top, low) {
+  c.beginPath();
+  c.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+  c.closePath();
+  const g = c.createLinearGradient(c0.x, c0.y, c1.x, c1.y);
+  g.addColorStop(0, top);
+  g.addColorStop(1, low);
+  c.fillStyle = g;
+  c.fill();
+}
+
+/** Kegeldach / Spitzdach auf quadratischem Grundriss (Turm, Rundbau). */
+function isoPyramid(c, bx, by, baseY, rh, top, low) {
+  const S = { x: 0, y: by }, E = { x: bx, y: 0 }, N = { x: 0, y: -by }, W = { x: -bx, y: 0 };
+  const tip = { x: 0, y: -baseY - rh };
+  const pts = [
+    [[S, E], shade(top, 0.02)],
+    [[S, W], shade(low, -0.04)],
+  ];
+  for (const [pair, tone] of pts) {
+    const [a, b] = pair;
+    c.beginPath();
+    c.moveTo(a.x, a.y - baseY);
+    c.lineTo(b.x, b.y - baseY);
+    c.lineTo(tip.x, tip.y);
+    c.closePath();
+    const g = c.createLinearGradient(a.x, a.y - baseY, tip.x, tip.y);
+    g.addColorStop(0, tone);
+    g.addColorStop(1, shade(tone, -0.18));
+    c.fillStyle = g;
+    c.fill();
+  }
+  // Schattenkante an der Traufe
+  c.strokeStyle = 'rgba(40, 24, 10, .35)';
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.moveTo(W.x, W.y - baseY);
+  c.lineTo(S.x, S.y - baseY);
+  c.lineTo(E.x, E.y - baseY);
+  c.stroke();
+  return tip.y;
+}
+
+/** Turm: runder Schaft in Rautenansicht, oben Zinnen oder Kegeldach. */
+function isoTower(c, r, h, stone, roofColor) {
+  // Schaft: zwei Halbellipsen ergeben einen runden Turm, der unten in der
+  // Rautenfläche steht.
+  const topEllipse = 0.5;   // Höhenverhältnis der Ellipse (2:1)
+  c.save();
+  // Grundriss-Schatten
+  c.beginPath();
+  c.ellipse(0, 0, r, r * topEllipse, 0, 0, Math.PI * 2);
+  c.fillStyle = 'rgba(20, 24, 14, .3)';
+  c.fill();
+  // Schaftfläche
+  const g = c.createLinearGradient(-r, 0, r, 0);
+  g.addColorStop(0, shade(stone, 0.16));
+  g.addColorStop(0.55, stone);
+  g.addColorStop(1, shade(stone, -0.26));
+  c.fillStyle = g;
+  c.fillRect(-r, -h, r * 2, h);
+  // untere Wölbung
+  c.beginPath();
+  c.ellipse(0, 0, r, r * topEllipse, 0, 0, Math.PI);
+  c.fillStyle = shade(stone, -0.22);
+  c.fill();
+  // obere Deckfläche
+  c.beginPath();
+  c.ellipse(0, -h, r, r * topEllipse, 0, 0, Math.PI * 2);
+  c.fillStyle = shade(stone, 0.06);
+  c.fill();
+  c.restore();
+  // Mauerfugen
+  c.save();
+  c.globalAlpha = 0.18;
+  c.strokeStyle = '#2e2a22';
+  c.lineWidth = 0.8;
+  for (let i = 1; i < 5; i++) {
+    const y = -h + (h * i) / 5;
+    c.beginPath();
+    c.moveTo(-r + 1, y);
+    c.lineTo(r - 1, y);
+    c.stroke();
+  }
+  c.restore();
+  if (roofColor) {
+    // Kegeldach
+    c.beginPath();
+    c.moveTo(-r - 2, -h);
+    c.lineTo(0, -h - r * 1.5);
+    c.lineTo(r + 2, -h);
+    c.closePath();
+    const rg = c.createLinearGradient(-r, -h, r, -h);
+    rg.addColorStop(0, shade(roofColor, 0.18));
+    rg.addColorStop(0.6, roofColor);
+    rg.addColorStop(1, shade(roofColor, -0.3));
+    c.fillStyle = rg;
+    c.fill();
+    // Fahne
+    c.strokeStyle = '#5a4023';
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.moveTo(0, -h - r * 1.5);
+    c.lineTo(0, -h - r * 1.5 - 12);
+    c.stroke();
+    c.fillStyle = '#c8b06a';
+    c.beginPath();
+    c.moveTo(0, -h - r * 1.5 - 12);
+    c.lineTo(11, -h - r * 1.5 - 8);
+    c.lineTo(0, -h - r * 1.5 - 4);
+    c.closePath();
+    c.fill();
+  } else {
+    // Zinnen
+    for (let i = -2; i <= 2; i++) {
+      const x = i * (r * 0.42);
+      const yy = -h - Math.sqrt(Math.max(0, 1 - (i / 2.4) ** 2)) * r * topEllipse;
+      c.fillStyle = shade(stone, 0.1);
+      c.fillRect(x - r * 0.14, yy - 7, r * 0.28, 8);
+    }
+  }
+  return -h - (roofColor ? r * 1.5 : 8);
+}
+
+/** Fenster auf einer Wandfläche; side 'left' (Süd→West) oder 'right' (Süd→Ost). */
+function isoWindow(c, S, corner, t, wallH, size = 0.22, lit = true) {
+  const dx = (corner.x - S.x) * size * 0.5, dy = (corner.y - S.y) * size * 0.5;
+  const cx = S.x + (corner.x - S.x) * t, cy = S.y + (corner.y - S.y) * t;
+  const yTop = -wallH * 0.78, yBot = -wallH * 0.36;
+  c.beginPath();
+  c.moveTo(cx - dx, cy - dy + yTop);
+  c.lineTo(cx + dx, cy + dy + yTop);
+  c.lineTo(cx + dx, cy + dy + yBot);
+  c.lineTo(cx - dx, cy - dy + yBot);
+  c.closePath();
+  c.fillStyle = lit ? 'rgba(255, 224, 148, .9)' : 'rgba(40, 34, 26, .8)';
+  c.fill();
+  c.strokeStyle = 'rgba(70, 46, 22, .55)';
+  c.lineWidth = 0.9;
+  c.stroke();
+}
+
+/** Holzstapel, Steinhaufen, Fässer, Feldfrüchte — Beiwerk für Lager und Höfe. */
+function isoProps(c, kind, bx, by, color) {
+  if (kind === 'logs') {
+    for (let i = 0; i < 3; i++) {
+      const y = by * 0.34 + i * 3.2;
+      c.beginPath();
+      c.ellipse(-bx * 0.5 + i * 5, y, 7, 3.2, 0, 0, Math.PI * 2);
+      c.fillStyle = i % 2 ? '#8a6234' : '#7a5528';
+      c.fill();
+      c.strokeStyle = 'rgba(52, 34, 16, .5)';
+      c.lineWidth = 0.8;
+      c.stroke();
+    }
+  } else if (kind === 'stones') {
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      c.beginPath();
+      c.ellipse(-bx * 0.42 + Math.cos(a) * 7, by * 0.36 + Math.sin(a) * 3.4, 5, 3, 0.3, 0, Math.PI * 2);
+      c.fillStyle = i % 2 ? '#9a958c' : '#847f77';
+      c.fill();
+    }
+  } else if (kind === 'barrels') {
+    for (let i = 0; i < 2; i++) {
+      const x = -bx * 0.55 + i * 9;
+      c.fillStyle = '#8b6438';
+      c.fillRect(x - 3.4, by * 0.3 - 11, 6.8, 11);
+      c.strokeStyle = 'rgba(48, 32, 14, .55)';
+      c.lineWidth = 0.9;
+      c.strokeRect(x - 3.4, by * 0.3 - 11, 6.8, 11);
+      c.beginPath();
+      c.ellipse(x, by * 0.3 - 11, 3.4, 1.6, 0, 0, Math.PI * 2);
+      c.fillStyle = '#a87c46';
+      c.fill();
+    }
+  } else if (kind === 'crop') {
+    // Feldstreifen in Rautenrichtung
+    c.save();
+    c.globalAlpha = 0.85;
+    for (let i = 0; i < 5; i++) {
+      const t = -0.5 + i * 0.25;
+      c.strokeStyle = i % 2 ? '#cdb458' : '#b89a3e';
+      c.lineWidth = 2.6;
+      c.beginPath();
+      c.moveTo(-bx * 0.85 + t * bx * 0.4, by * 0.2 + t * by * 0.5);
+      c.lineTo(bx * 0.85 + t * bx * 0.4, by * 0.2 + t * by * 0.5 - by * 0.5);
+      c.stroke();
+    }
+    c.restore();
+  } else if (kind === 'horses') {
+    // zwei Pferde angedeutet: Körper, Kopf, Beine
+    for (let i = 0; i < 2; i++) {
+      const x = -bx * 0.45 + i * 15, y = by * 0.34 + (i ? 2 : 0);
+      c.fillStyle = i ? '#8a6a4a' : '#c9b18c';
+      c.beginPath();
+      c.ellipse(x, y - 9, 8, 4.4, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillRect(x + 5, y - 12, 3, 6);
+      c.fillStyle = 'rgba(50, 34, 18, .55)';
+      for (const lx of [-5, -1, 3]) c.fillRect(x + lx, y - 6, 1.4, 6);
+    }
+  }
+}
+
 export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
   const c = playerColor || { main: '#5aa9e6', dark: '#2b6ea8', light: '#bfe2ff' };
   const spanX = Math.max(26, (opts.spanX || 44) * 0.86);
   const spanY = Math.max(18, (opts.spanY || 34) * 0.86);
+  const S = { x: 0, y: spanY };
   ctx.save();
   switch (type) {
     case 'townCenter': {
+      // Haupthaus mit hohem Walmdach, davor Steinplattform, links ein Turm.
       isoHouse(ctx, {
-        bx: spanX, by: spanY, h: spanY * 1.5, wall: '#c9b795', plinth: '#a49c8e',
-        roof: { top: '#d8a761', low: '#8c5c2a' }, windows: 3, roofH: spanY * 0.95,
+        bx: spanX * 0.92, by: spanY * 0.92, h: spanY * 1.35, wall: '#cbb997',
+        plinth: '#a9a191', roof: { top: '#e0b06a', low: '#a96c2e' },
+        windows: 3, roofH: spanY * 0.95,
       });
-      // Seitenturm mit Spitzdach, links an der Wand
+      // Turm: links an der Wand, höher als das Dach
       ctx.save();
-      ctx.translate(-spanX * 0.66, -spanY * 0.18);
-      isoHouse(ctx, {
-        bx: spanX * 0.3, by: spanY * 0.3, h: spanY * 2.1, wall: '#b3a68d', plinth: '#968e80',
-        roof: { top: '#c25a43', low: '#6d2c22' }, windows: 1, door: false, roofH: spanY * 0.6,
-      });
-      // Fahne auf dem Turm
+      ctx.translate(-spanX * 0.62, -spanY * 0.22);
+      isoTower(ctx, spanX * 0.24, spanY * 1.9, '#a9a191', '#b8513c');
+      ctx.restore();
+      // Schild über der Tür
+      ctx.save();
+      ctx.translate(spanX * 0.5, -spanY * 0.34);
       ctx.fillStyle = c.main;
-      ctx.fillRect(-1, -108, 2, 18);
       ctx.beginPath();
-      ctx.moveTo(1, -108);
-      ctx.lineTo(17, -103);
-      ctx.lineTo(1, -98);
+      ctx.moveTo(-6, -10); ctx.lineTo(6, -10); ctx.lineTo(6, -2);
+      ctx.lineTo(0, 4); ctx.lineTo(-6, -2);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = 'rgba(30, 22, 12, .5)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
       ctx.restore();
-      // Rauch
+      // Rauch aus dem Dach
       ctx.save();
-      ctx.globalAlpha = 0.22;
-      ctx.fillStyle = '#e8e2d4';
+      ctx.globalAlpha = 0.2;
+      ctx.fillStyle = '#eee8da';
       for (let i = 0; i < 3; i++) {
-        const t = ((time * 0.24 + i / 3) % 1);
+        const t = ((time * 0.22 + i / 3) % 1);
         ctx.beginPath();
-        ctx.ellipse(spanX * 0.25 + t * 10, -76 - t * 34, 5 + t * 8, 4 + t * 6, 0, 0, Math.PI * 2);
+        ctx.ellipse(spanX * 0.2 + t * 9, -spanY * 2.1 - t * 30, 5 + t * 7, 3.5 + t * 5, 0, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -2254,111 +2512,402 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     }
     case 'house': {
       isoHouse(ctx, {
-        bx: spanX, by: spanY, h: spanY * 0.95, wall: '#c8aa79', plinth: '#8f8a80',
-        roof: { top: '#c98a55', low: '#7d4a24' }, windows: 2, roofH: spanY * 0.75,
+        bx: spanX, by: spanY, h: spanY * 0.9, wall: '#cbae7d', plinth: '#91897c',
+        roof: { top: '#d2965e', low: '#8c5426' }, windows: 2, roofH: spanY * 0.72,
       });
-      break;
-    }
-    case 'farm': {
-      isoHouse(ctx, {
-        bx: spanX * 0.8, by: spanY * 0.8, h: spanY * 0.8, wall: '#b9985f', plinth: '#7f7449',
-        roof: { top: '#c8b05a', low: '#7d6a2a' }, windows: 1, roofH: spanY * 0.6,
-      });
-      // Feldstreifen davor
+      // Schornstein auf dem Dach
       ctx.save();
-      ctx.globalAlpha = 0.75;
-      ctx.strokeStyle = '#d8c266';
-      ctx.lineWidth = 1.6;
-      for (let i = 0; i < 4; i++) {
-        const t = 0.2 + i * 0.2;
-        ctx.beginPath();
-        ctx.moveTo(-spanX * 0.9, spanY * t);
-        ctx.lineTo(spanX * 0.9, spanY * (t + 0.35));
-        ctx.stroke();
-      }
+      ctx.fillStyle = '#9a9186';
+      ctx.fillRect(spanX * 0.22, -spanY * 1.55, 5, 9);
+      ctx.fillStyle = '#7e756a';
+      ctx.fillRect(spanX * 0.22 - 1, -spanY * 1.55 - 2, 7, 2.4);
       ctx.restore();
       break;
     }
-    case 'lumberCamp':
-    case 'miningCamp': {
-      isoHouse(ctx, {
-        bx: spanX * 0.92, by: spanY * 0.92, h: spanY * 0.7, wall: '#a98354', plinth: '#7d6a52',
-        roof: { top: type === 'lumberCamp' ? '#8f7a4a' : '#8d8a86', low: '#5d4a2c' },
-        windows: 1, roofH: spanY * 0.55,
-      });
-      // Holzstapel bzw. Steinhaufen daneben
+    case 'farm': {
+      // Feld in Rautenform mit Furchen und einem kleinen Schuppen
       ctx.save();
-      ctx.fillStyle = type === 'lumberCamp' ? '#8a6234' : '#9a958c';
-      for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(0, -spanY);
+      ctx.lineTo(spanX, 0);
+      ctx.lineTo(0, spanY);
+      ctx.lineTo(-spanX, 0);
+      ctx.closePath();
+      ctx.fillStyle = '#8f7a44';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(52, 40, 18, .5)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      // Furchen parallel zur Südwest-Kante
+      ctx.globalAlpha = 0.7;
+      for (let i = -4; i <= 4; i++) {
+        ctx.strokeStyle = i % 2 ? '#c3a94e' : '#a98f3c';
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.ellipse(-spanX * 0.55 + i * 7, spanY * 0.55, 6, 4, 0, 0, Math.PI * 2);
+        ctx.moveTo(i * spanX * 0.24, -spanY * 1.05 + Math.abs(i) * spanY * 0.12);
+        ctx.lineTo(i * spanX * 0.24 + spanX * 0.55, spanY * 0.55 + (i < 0 ? spanY * 0.4 : 0));
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.save();
+      ctx.translate(spanX * 0.12, spanY * 0.05);
+      isoHouse(ctx, {
+        bx: spanX * 0.46, by: spanY * 0.46, h: spanY * 0.8, wall: '#c2a468',
+        roof: { top: '#e0cb74', low: '#96802f' }, windows: 1, door: true, roofH: spanY * 0.62,
+      });
+      ctx.restore();
+      break;
+    }
+    case 'lumberCamp': {
+      // Offener Unterstand: Pfosten, Schrägdach, kein geschlossener Bau.
+      // Am Umriss sofort als Holzfällerlager zu erkennen.
+      const roofY = -spanY * 1.35;
+      const posts = [
+        [-spanX * 0.2, spanY * 0.8], [spanX * 0.2, spanY * 0.8],
+        [spanX * 0.35, spanY * 0.25], [spanX * 0.75, spanY * 0.25],
+      ];
+      ctx.save();
+      ctx.strokeStyle = '#6f5330';
+      ctx.lineWidth = 3;
+      for (const [px, py] of posts) {
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px, roofY + (py > spanY * 0.5 ? 0 : -spanY * 0.22));
+        ctx.stroke();
+      }
+      // Schrägdach, nach hinten ansteigend
+      ctx.beginPath();
+      ctx.moveTo(-spanX * 0.34, roofY);
+      ctx.lineTo(spanX * 0.32, roofY + spanY * 0.3);
+      ctx.lineTo(spanX * 0.86, roofY - spanY * 0.22);
+      ctx.lineTo(spanX * 0.2, roofY - spanY * 0.62);
+      ctx.closePath();
+      ctx.fillStyle = '#9a7a46';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(48, 32, 14, .55)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      // Dachdicke an der Vorderkante: sonst wirkt die Fläche wie ein Brett.
+      ctx.beginPath();
+      ctx.moveTo(-spanX * 0.34, roofY);
+      ctx.lineTo(spanX * 0.32, roofY + spanY * 0.3);
+      ctx.lineTo(spanX * 0.32, roofY + spanY * 0.3 + 4);
+      ctx.lineTo(-spanX * 0.34, roofY + 4);
+      ctx.closePath();
+      ctx.fillStyle = '#6b5128';
+      ctx.fill();
+      ctx.globalAlpha = 0.22;
+      ctx.strokeStyle = '#3a2412';
+      for (let i = 1; i < 4; i++) {
+        const t = i / 4;
+        ctx.beginPath();
+        ctx.moveTo(-spanX * 0.34 + spanX * 0.54 * t, roofY - spanY * 0.62 * t);
+        ctx.lineTo(spanX * 0.32 + spanX * 0.54 * t, roofY + spanY * 0.3 - spanY * 0.52 * t);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // Holzstapel sichtbar vor dem Unterstand
+      ctx.save();
+      for (let row = 0; row < 3; row++) {
+        for (let i = 0; i < 4 - row; i++) {
+          const x = -spanX * 0.86 + i * 7.5 + row * 3.8;
+          const y = spanY * 0.62 - row * 6;
+          ctx.beginPath();
+          ctx.ellipse(x, y, 4.4, 3, 0, 0, Math.PI * 2);
+          ctx.fillStyle = (i + row) % 2 ? '#96693a' : '#82582e';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(52, 34, 16, .5)';
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      // Baumstumpf mit Axt
+      ctx.save();
+      ctx.fillStyle = '#8a6234';
+      ctx.beginPath();
+      ctx.ellipse(spanX * 0.72, spanY * 0.72, 6, 3.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#b98d58';
+      ctx.beginPath();
+      ctx.ellipse(spanX * 0.72, spanY * 0.72 - 4, 6, 3.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#6b4a28';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(spanX * 0.72, spanY * 0.72 - 4);
+      ctx.lineTo(spanX * 0.72 + 10, spanY * 0.72 - 16);
+      ctx.stroke();
+      ctx.fillStyle = '#c2c5ca';
+      ctx.beginPath();
+      ctx.moveTo(spanX * 0.72 + 10, spanY * 0.72 - 16);
+      ctx.lineTo(spanX * 0.72 + 15, spanY * 0.72 - 13);
+      ctx.lineTo(spanX * 0.72 + 10, spanY * 0.72 - 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      break;
+    }
+    case 'miningCamp': {
+      // Felsenhügel mit gemauertem Stollen und Lore davor.
+      ctx.save();
+      // Hügel: gewölbte Kuppe, unten breit aufliegend
+      ctx.beginPath();
+      ctx.moveTo(-spanX * 0.92, spanY * 0.62);
+      ctx.bezierCurveTo(-spanX * 0.95, -spanY * 0.35, -spanX * 0.45, -spanY * 1.5, 0, -spanY * 1.55);
+      ctx.bezierCurveTo(spanX * 0.45, -spanY * 1.5, spanX * 0.95, -spanY * 0.35, spanX * 0.92, spanY * 0.62);
+      ctx.quadraticCurveTo(0, spanY * 1.05, -spanX * 0.92, spanY * 0.62);
+      ctx.closePath();
+      const rockG = ctx.createLinearGradient(-spanX * 0.7, -spanY * 1.5, spanX * 0.5, spanY * 0.6);
+      rockG.addColorStop(0, '#9d978b');
+      rockG.addColorStop(0.45, '#807a6f');
+      rockG.addColorStop(1, '#544f47');
+      ctx.fillStyle = rockG;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(38, 34, 28, .45)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      // Gesteinsadern
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.strokeStyle = '#332f28';
+      ctx.lineWidth = 1.6;
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * spanX * 0.2, -spanY * 1.15 + Math.abs(i) * spanY * 0.24);
+        ctx.quadraticCurveTo(i * spanX * 0.26 + 6, -spanY * 0.4, i * spanX * 0.3, spanY * 0.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // gemauerter Stollen mit Holzrahmen
+      const aditX = -spanX * 0.04, aditY = spanY * 0.5;
+      ctx.fillStyle = '#171310';
+      ctx.beginPath();
+      ctx.moveTo(aditX - 18, aditY);
+      ctx.lineTo(aditX - 18, aditY - 20);
+      ctx.quadraticCurveTo(aditX, aditY - 36, aditX + 18, aditY - 20);
+      ctx.lineTo(aditX + 18, aditY);
+      ctx.closePath();
+      ctx.fill();
+      // Stützbalken
+      ctx.fillStyle = '#8a6338';
+      ctx.fillRect(aditX - 22, aditY - 26, 44, 5.5);
+      ctx.fillStyle = '#75522e';
+      ctx.fillRect(aditX - 22, aditY - 21, 5, 21);
+      ctx.fillRect(aditX + 17, aditY - 21, 5, 21);
+      ctx.restore();
+      isoProps(ctx, 'stones', spanX, spanY, null);
+      // Lore auf Schienen
+      ctx.save();
+      ctx.strokeStyle = '#5b544a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-spanX * 1.08, spanY * 0.82);
+      ctx.lineTo(-spanX * 0.12, spanY * 0.3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-spanX * 1.08, spanY * 0.92);
+      ctx.lineTo(-spanX * 0.12, spanY * 0.4);
+      ctx.stroke();
+      ctx.fillStyle = '#6d6459';
+      ctx.fillRect(-spanX * 0.74, spanY * 0.46, 17, 8);
+      ctx.fillStyle = '#8f8b81';
+      ctx.fillRect(-spanX * 0.74, spanY * 0.46 - 1, 17, 2.4);
+      ctx.fillStyle = '#4b463f';
+      for (const dx of [3, 12]) {
+        ctx.beginPath();
+        ctx.arc(-spanX * 0.74 + dx, spanY * 0.46 + 8.4, 2.4, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
       break;
     }
-    case 'barracks':
-    case 'stable':
-    case 'siegeWorkshop': {
+    case 'barracks': {
       isoHouse(ctx, {
-        bx: spanX, by: spanY, h: spanY * 1.1, wall: '#b9a480', plinth: '#8c8273',
-        roof: { top: '#a8a08f', low: '#5f5a4d' }, windows: 2, roofH: spanY * 0.7,
+        bx: spanX * 1.05, by: spanY * 1.0, h: spanY * 1.0, wall: '#b9a480',
+        plinth: '#8c8273', roof: { top: '#bdb4a0', low: '#6e6858' }, windows: 2, roofH: spanY * 0.6,
       });
-      // Wimpel am First
+      // Waffenständer davor: Speere und ein Schild
+      ctx.save();
+      for (let i = 0; i < 3; i++) {
+        const x = -spanX * 0.55 + i * 5;
+        ctx.strokeStyle = '#7a5a34';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x, spanY * 0.62);
+        ctx.lineTo(x + 2, spanY * 0.62 - 18);
+        ctx.stroke();
+        ctx.fillStyle = '#c9ccd2';
+        ctx.beginPath();
+        ctx.moveTo(x + 2, spanY * 0.62 - 18);
+        ctx.lineTo(x + 3.6, spanY * 0.62 - 14);
+        ctx.lineTo(x + 0.4, spanY * 0.62 - 14);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.fillStyle = c.main;
       ctx.beginPath();
-      ctx.moveTo(spanX * 0.3, -62);
-      ctx.lineTo(spanX * 0.3 + 14, -58);
-      ctx.lineTo(spanX * 0.3, -54);
-      ctx.closePath();
+      ctx.ellipse(spanX * 0.6, spanY * 0.56, 5.4, 6.4, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(30, 22, 12, .5)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+      ctx.restore();
+      break;
+    }
+    case 'stable': {
+      // Langgestallter Bau plus Pferdekoppel
+      isoHouse(ctx, {
+        bx: spanX * 1.15, by: spanY * 0.78, h: spanY * 0.85, wall: '#a8834e',
+        roof: { top: '#a8905d', low: '#6d5729' }, windows: 1, door: true, roofH: spanY * 0.5,
+      });
+      isoProps(ctx, 'horses', spanX, spanY, null);
+      // Koppelzaun: Pfosten in Rautenrichtung
+      ctx.save();
+      ctx.strokeStyle = '#8a6a3e';
+      ctx.lineWidth = 1.3;
+      for (let i = 0; i < 6; i++) {
+        const x = -spanX * 0.25 + i * spanX * 0.3;
+        const y = spanY * 0.72 - Math.min(i, 5) * spanY * 0.06;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y - 8);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(-spanX * 0.25, spanY * 0.72 - 6);
+      ctx.lineTo(spanX * 1.25, spanY * 0.72 - 6 - spanY * 0.3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-spanX * 0.25, spanY * 0.72 - 2);
+      ctx.lineTo(spanX * 1.25, spanY * 0.72 - 2 - spanY * 0.3);
+      ctx.stroke();
+      ctx.restore();
+      // Heuballen
+      ctx.save();
+      ctx.fillStyle = '#c9ac55';
+      ctx.beginPath();
+      ctx.ellipse(spanX * 0.96, spanY * 0.5, 6, 4, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(90, 70, 24, .5)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+      ctx.restore();
       break;
     }
     case 'blacksmith': {
+      // Steinhaus mit Esse, Schornstein und glühender Glut
       isoHouse(ctx, {
-        bx: spanX * 0.9, by: spanY * 0.9, h: spanY * 0.65, wall: '#a89078', plinth: '#7a6a58',
-        roof: { top: '#8d7a68', low: '#4e4034' }, windows: 1, roofH: spanY * 0.45,
+        bx: spanX * 0.9, by: spanY * 0.9, h: spanY * 0.8, wall: '#9c8874',
+        plinth: '#77695a', roof: { top: '#a6907a', low: '#5e4f40' }, windows: 1, roofH: spanY * 0.5,
       });
-      // glühende Esse
+      // Kamin
       ctx.save();
-      const glow = ctx.createRadialGradient(spanX * 0.4, spanY * 0.3, 0, spanX * 0.4, spanY * 0.3, 26);
-      glow.addColorStop(0, 'rgba(255, 150, 60, .55)');
+      ctx.fillStyle = '#8d8478';
+      ctx.fillRect(spanX * 0.34, -spanY * 2.0, 8, 30);
+      ctx.fillStyle = '#6f675c';
+      ctx.fillRect(spanX * 0.34 - 1.6, -spanY * 2.0 - 3, 11.2, 3.4);
+      // Rauch
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = '#d8d2c4';
+      for (let i = 0; i < 3; i++) {
+        const t = (time * 0.3 + i / 3) % 1;
+        ctx.beginPath();
+        ctx.ellipse(spanX * 0.38 + t * 7, -spanY * 2.0 - 4 - t * 26, 4 + t * 6, 3 + t * 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Glut am Boden (Amboss-Platz)
+      const glow = ctx.createRadialGradient(-spanX * 0.62, spanY * 0.55, 0, -spanX * 0.62, spanY * 0.55, 20);
+      glow.addColorStop(0, 'rgba(255, 150, 60, .6)');
       glow.addColorStop(1, 'rgba(255, 120, 40, 0)');
       ctx.fillStyle = glow;
-      ctx.fillRect(-spanX, -20, spanX * 2, spanY * 2 + 20);
+      ctx.fillRect(-spanX * 1.3, spanY * 0.1, spanX * 1.4, spanY * 1.1);
+      // Amboss
+      ctx.fillStyle = '#4a4740';
+      ctx.fillRect(-spanX * 0.68, spanY * 0.5, 8, 3);
+      ctx.fillRect(-spanX * 0.65, spanY * 0.5 - 3.6, 6, 3.6);
       ctx.restore();
       break;
     }
     case 'tower': {
+      isoTower(ctx, spanX * 0.5, spanY * 3.0, '#aba294', null);
+      ctx.save();
+      ctx.translate(0, -spanY * 3.0 - 9);
+      ctx.fillStyle = c.main;
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(9, 3); ctx.lineTo(0, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      break;
+    }
+    case 'siegeWorkshop': {
       isoHouse(ctx, {
-        bx: spanX * 0.72, by: spanY * 0.72, h: spanY * 2.6, wall: '#a9a294', plinth: '#8a8378',
-        roof: { top: '#b3533f', low: '#5f2a20' }, windows: 1, door: false, roofH: spanY * 0.62,
+        bx: spanX * 1.1, by: spanY * 1.0, h: spanY * 0.95, wall: '#a49478',
+        plinth: '#837a68', roof: { top: '#a8a292', low: '#645f53' }, windows: 1, door: true, roofH: spanY * 0.55,
       });
+      // halbfertiger Rammbock davor
+      ctx.save();
+      ctx.fillStyle = '#7a5a34';
+      ctx.fillRect(-spanX * 0.8, spanY * 0.66, 26, 5);
+      ctx.fillStyle = '#5a4023';
+      ctx.fillRect(-spanX * 0.8, spanY * 0.66 + 5, 26, 2.5);
+      ctx.strokeStyle = '#4a3a26';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-spanX * 0.72, spanY * 0.66);
+      ctx.lineTo(-spanX * 0.72, spanY * 0.66 + 13);
+      ctx.moveTo(-spanX * 0.2, spanY * 0.66);
+      ctx.lineTo(-spanX * 0.2, spanY * 0.66 + 13);
+      ctx.stroke();
+      ctx.restore();
       break;
     }
     case 'wonder': {
-      isoHouse(ctx, {
-        bx: spanX, by: spanY, h: spanY * 2.2, wall: '#d3c49f', plinth: '#a59c86',
-        roof: { top: '#e0c078', low: '#8a6a2c' }, windows: 4, roofH: spanY * 1.1,
-      });
+      // Stufenbau mit Kuppel und Goldschmuck
+      isoBox(ctx, spanX * 1.1, spanY * 1.1, 10, '#cfc3a2', '#b9ad8d', '#9c9074');
       ctx.save();
-      ctx.fillStyle = 'rgba(255, 236, 178, .85)';
+      ctx.translate(0, -10);
+      isoBox(ctx, spanX * 0.84, spanY * 0.84, 12, '#d9cead', '#c3b695', '#a4977a');
+      ctx.restore();
+      ctx.save();
+      ctx.translate(0, -22);
+      isoHouse(ctx, {
+        bx: spanX * 0.66, by: spanY * 0.66, h: spanY * 1.5, wall: '#e0d3ae',
+        roof: { top: '#f0d189', low: '#b98f38' }, windows: 3, door: true, roofH: spanY * 0.7,
+      });
+      ctx.restore();
+      // goldene Kugel
+      ctx.save();
+      ctx.fillStyle = '#f0cf78';
       ctx.beginPath();
-      ctx.ellipse(0, -150, 7, 9, 0, 0, Math.PI * 2);
+      ctx.arc(0, -spanY * 2.9, 5.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 248, 214, .8)';
+      ctx.beginPath();
+      ctx.arc(-1.6, -spanY * 2.95, 2, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       break;
     }
     default: {
-      isoHouse(ctx, { bx: spanX, by: spanY, h: spanY * 1.0, wall: '#bda57f', roof: { top: '#b08a5c', low: '#6b4a2a' }, windows: 1, roofH: spanY * 0.65 });
+      isoHouse(ctx, {
+        bx: spanX, by: spanY, h: spanY * 0.95, wall: '#bda57f',
+        roof: { top: '#c29a68', low: '#7a5732' }, windows: 1, roofH: spanY * 0.65,
+      });
     }
   }
-  // Bodenschatten: dunkle Raute unter dem Bau
+  // Bodenschatten unter dem ganzen Bau
   ctx.save();
   ctx.globalCompositeOperation = 'destination-over';
-  ctx.fillStyle = 'rgba(18, 22, 12, .26)';
+  // Schatten genau in der Grundrissraute: ein Oval verrät die Draufsicht.
+  ctx.fillStyle = 'rgba(18, 22, 12, .22)';
   ctx.beginPath();
-  ctx.ellipse(0, spanY * 0.35, spanX * 1.02, spanY * 0.6, 0, 0, Math.PI * 2);
+  ctx.moveTo(-spanX * 1.02, spanY * 0.12);
+  ctx.lineTo(0, -spanY * 0.92);
+  ctx.lineTo(spanX * 1.02, spanY * 0.12);
+  ctx.lineTo(0, spanY * 1.16);
+  ctx.closePath();
   ctx.fill();
   ctx.restore();
   ctx.restore();

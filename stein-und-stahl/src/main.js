@@ -1014,7 +1014,8 @@ function render(now) {
         c.save();
         c.translate(s2 / 2, s2 / 2 + s2 * 0.12);
         const grow = node.kind === 'tree' ? 1.24 : 1.1;
-        c.scale(step * grow, step * grow);
+        // In der 2:1-Ansicht stehen Bäume schmaler und gedrungener da.
+        c.scale(step * grow * 0.82, step * grow * 0.94);
         c.translate(-ts / 2, -ts / 2);
         // Umriss wie bei den Einheiten: der Baum wird versetzt nachgezeichnet
         // und auf Silhouette eingefärbt, dann kommt die Farbfassung darüber.
@@ -1487,11 +1488,11 @@ function drawBuildingIcon(b) {
   const spanY = ((def.w + def.h) / 2) * ISO_HH * 0.78;
   // Höhe aus dem Spiel: höhere Gebäude brauchen mehr Platz nach oben.
   // Wand + Dach: das höchste Verhältnis ist der Turm mit 2,6 × Feldtiefe.
-  const ratio = { townCenter: 2.5, wonder: 3.4, tower: 3.3, house: 1.8, farm: 1.5,
-    barracks: 1.9, stable: 1.9, blacksmith: 1.2, lumberCamp: 1.3, miningCamp: 1.3, siegeWorkshop: 1.9 };
-  const bodyH = spanY * (ratio[b.type] || 1.8);
+  const ratio = { townCenter: 2.9, wonder: 3.6, tower: 3.1, house: 2.3, farm: 1.9,
+    barracks: 2.3, stable: 2.0, blacksmith: 2.1, lumberCamp: 2.0, miningCamp: 1.9, siegeWorkshop: 2.2 };
+  const bodyH = spanY * (ratio[b.type] || 2.2);
   // Der Turm steht seitlich versetzt neben dem Hauptbau: etwas Rand links dazu.
-  const sw = Math.ceil(spanX * 2.9 + 30), sh = Math.ceil(spanY * 1.2 + bodyH + 60);
+  const sw = Math.ceil(spanX * 2.6 + 24), sh = Math.ceil(spanY * 1.2 + bodyH + 60);
   const key = `biso:${b.type}:${b.player}`;
   const spr = cachedSprite(key, sw, sh, (c) => {
     c.translate(sw / 2 + spanX * 0.35, sh - 26);
@@ -1617,11 +1618,14 @@ function drawUnitIcon(u, depth) {
         state: moving ? 'moving' : attacking ? 'attacking' : working ? 'working' : 'idle',
       };
       const animTime = phase === 0 ? 0 : phase / 3 * 0.26;
+      // 2:1-Perspektive: die Figur ist schmaler und eine Spur gedrungener,
+      // weil die Kamera schräg von oben schaut.
+      const persp = { sx: 0.8, sy: 0.9 };
       c.save();
       c.setTransform(kk, 0, 0, kk, w / 2, w * 0.86);
       if (u.carrying > 0.05) drawCarried({ ...u, facing }, 1);
       // Zeit fest vorgeben: die Variante soll immer gleich aussehen.
-      drawUnit(c, figure, unitDef, animTime);
+      drawUnit(c, figure, unitDef, animTime, 1, persp);
       c.restore();
       // Dunkler Umriss: die Figur wird vierfach versetzt nachgezeichnet und
       // jeweils auf ihre Silhouette eingefärbt (source-atop). Das trennt
@@ -1630,7 +1634,7 @@ function drawUnitIcon(u, depth) {
         const a = (i / 4) * Math.PI * 2 + 0.4;
         c.save();
         c.setTransform(kk, 0, 0, kk, w / 2 + Math.cos(a) * 1.7, w * 0.86 + Math.sin(a) * 1.7);
-        drawUnit(c, figure, unitDef, animTime);
+        drawUnit(c, figure, unitDef, animTime, 1, persp);
         c.globalCompositeOperation = 'source-atop';
         c.fillStyle = 'rgba(24, 18, 12, .9)';
         c.fillRect(-w, -w, w * 3, w * 3);
@@ -1640,7 +1644,7 @@ function drawUnitIcon(u, depth) {
       c.save();
       c.setTransform(kk, 0, 0, kk, w / 2, w * 0.86);
       if (u.carrying > 0.05) drawCarried({ ...u, facing }, 1);
-      drawUnit(c, figure, unitDef, animTime);
+      drawUnit(c, figure, unitDef, animTime, 1, persp);
       c.restore();
     });
   const up = worldToScreen(u.x, u.y);
@@ -1966,9 +1970,15 @@ function buildIcon(type) {
     const def = BUILDINGS[type];
     // Auch die Knopfsymbole zeigen das Gebäude in Rautenansicht — sonst sähen
     // Leiste und Karte unterschiedlich aus.
-    const spanX = ((def.w + def.h) / 2) * 12;
+    // Die Knopfhöhe richtet sich nach der echten Bauhöhe: sonst stünde der
+    // Turm als Zwerg neben dem Dorfzentrum.
+    const tallest = { wonder: 3.5, townCenter: 3.1, tower: 2.9, house: 2.15, farm: 1.9,
+      barracks: 2.25, stable: 2.0, blacksmith: 2.15, lumberCamp: 2.35, miningCamp: 1.85, siegeWorkshop: 2.2 };
+    const spanX = ((def.w + def.h) / 2) * 13;
     const spanY = spanX / 2;
-    const scale = Math.min((w * 0.9) / (spanX * 2.6), (w * 0.92) / (spanY * 2 + 96));
+    const wid = spanX * 2.2;
+    const hei = spanY * (tallest[type] || 2.2) + spanY * 0.9;
+    const scale = Math.min((w * 0.94) / wid, (w * 0.96) / hei);
     c.save();
     c.translate(w / 2, w * 0.9);
     c.scale(scale, scale);
@@ -4113,6 +4123,7 @@ function primeSprites(g) {
       c.drawImage(cachedSprite(`nodebase:${node.kind}:${node.variant % 6}`, TILE * 1.2, TILE * 1.2,
         (c2, w2) => {
           c2.translate(w2 * 0.1, w2 * 0.1);
+          c2.scale(0.82, 0.94);
           drawResourceNode(c2, node, TILE);
         }), 0, 0);
       c.restore();
