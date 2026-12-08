@@ -42,8 +42,8 @@ jobs:
             const gen = window.__buildings || null;
             const tc = g.townCenter(0);
             types.forEach((t,i)=>{
-              const x = tc.tx - 6 + (i % 5) * 5, y = tc.ty + 5 + Math.floor(i / 5) * 5;
-              try { g.placeBuilding && g.placeBuilding(0, t, x, y, true); } catch(e) {}
+              const x = tc.tx - 7 + (i % 5) * 6, y = tc.ty + 5 + Math.floor(i / 5) * 6;
+              try { g.placeBuilding(t, 0, x, y, { complete: true }); } catch(e) { console.log('PLACE', t, e.message); }
             });
             S.centerOn(tc.tx + 2, tc.ty + 6, true);
             S.resize();

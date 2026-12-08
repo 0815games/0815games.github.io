@@ -2533,14 +2533,14 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       ctx.lineWidth = 1.2;
       ctx.stroke();
       // Furchen parallel zur Südwest-Kante
-      c.globalAlpha = 0.7;
+      ctx.globalAlpha = 0.7;
       for (let i = -4; i <= 4; i++) {
-        c.strokeStyle = i % 2 ? '#c3a94e' : '#a98f3c';
-        c.lineWidth = 2.4;
-        c.beginPath();
-        c.moveTo(i * spanX * 0.24, -spanY * 1.05 + Math.abs(i) * spanY * 0.12);
-        c.lineTo(i * spanX * 0.24 + spanX * 0.55, spanY * 0.55 - Math.abs(i) * 0 + (i < 0 ? spanY * 0.4 : 0));
-        c.stroke();
+        ctx.strokeStyle = i % 2 ? '#c3a94e' : '#a98f3c';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(i * spanX * 0.24, -spanY * 1.05 + Math.abs(i) * spanY * 0.12);
+        ctx.lineTo(i * spanX * 0.24 + spanX * 0.55, spanY * 0.55 + (i < 0 ? spanY * 0.4 : 0));
+        ctx.stroke();
       }
       c.restore();
       ctx.save();
