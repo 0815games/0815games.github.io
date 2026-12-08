@@ -22,6 +22,7 @@ import { loadSettings, saveSettings as persistSettings, resetSettings } from './
 import { settingsHtml, bindSettings, syncSettings } from './settingsui.js';
 import { music } from './music.js';
 import { paintKeyArt } from './intro.js';
+import { paintMenuBackdrop } from './menuscene.js';
 import { drawLogo, paintLogo, LOGO_DURATION } from './logo.js';
 import { createIntro } from './introplayer.js';
 import {
@@ -219,8 +220,14 @@ function screenToTile(px, py) {
 }
 
 /** Umschließendes Rechteck des sichtbaren Bereichs in Weltkoordinaten. */
-function viewBounds(w, h) {
-  const pts = [[0, 0], [w, 0], [0, h], [w, h]].map(([px, py]) => screenToWorld(px, py));
+function viewBounds(w, h, zoom = ui.camera.zoom) {
+  const { camera } = ui;
+  const z = zoom || camera.zoom;
+  const toWorld = (px, py) => {
+    const u = (px - w / 2) / z, v = (py - h / 2) / z;
+    return { x: u / (2 * ISO_HW) + v / (2 * ISO_HH) + camera.x, y: v / (2 * ISO_HH) - u / (2 * ISO_HW) + camera.y };
+  };
+  const pts = [[0, 0], [w, 0], [0, h], [w, h]].map(([px, py]) => toWorld(px, py));
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of pts) {
     if (p.x < x0) x0 = p.x;
@@ -231,22 +238,68 @@ function viewBounds(w, h) {
   return { x0, y0, x1, y1 };
 }
 
+/**
+ * Kamera-Grenzen als echte Raute.
+ *
+ * Vorher wurden beide Achsen unabhängig geklemmt: die sichtbaren Weltkoordinaten
+ * decken in der 2:1-Ansicht ein Rechteck ab, dessen Ecken weit über die Karte
+ * hinausragen. Dadurch ließ sich die Kamera in die leeren Ecken neben dem Feld
+ * schieben (schwarze Flächen) — das war der „schiefe" Eindruck beim Ziehen.
+ *
+ * Jetzt wird der Kartenmittelpunkt um den halben sichtbaren Bereich geschrumpft
+ * und die Kamera darauf begrenzt: die Karte bleibt zu jeder Zeit unter dem
+ * größten Teil des Bildes, die Kamera kann höchstens um VIEW_SLACK über den Rand.
+ */
+function cameraLimits(zoom = ui.camera.zoom) {
+  const g = ui.game;
+  if (!g) return { x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity };
+  // Sichtbarer Bereich in Kacheln. viewBounds liefert bereits das Rechteck, das
+  // die vier Bildschirmecken aufspannen — daraus den halben Bereich zu machen
+  // war der Fehler: die Kamera durfte dadurch weit über den Kartenrand.
+  const b = viewBounds(screenW(), screenH(), zoom);
+  const minX = b.x0 - ui.camera.x, maxX = b.x1 - ui.camera.x;
+  const minY = b.y0 - ui.camera.y, maxY = b.y1 - ui.camera.y;
+  const slack = VIEW_SLACK;
+  // Erlaubter Bereich für die Kameramitte: die Karte soll das Bild füllen,
+  // höchstens VIEW_SLACK Kacheln dürfen über den Rand hinausragen.
+  const x0 = -minX - slack;   // linke Bildkante liegt höchstens `slack` links der Karte
+  const x1 = g.size - maxX + slack;
+  const y0 = -minY - slack;
+  const y1 = g.size - maxY + slack;
+  const mid = g.size / 2;
+  return {
+    x0: Math.min(x0, mid), x1: Math.max(x1, mid),
+    y0: Math.min(y0, mid), y1: Math.max(y1, mid),
+  };
+}
+
 function clampCamera() {
   const g = ui.game;
   if (!g) return;
   const { camera } = ui;
-  // In der Raute deckt der Bildschirm in Weltkoordinaten ein Rechteck ab, das
-  // breiter ist als hoch. Beide Achsen werden einzeln geklemmt — sonst rutscht
-  // man in die leere Ecke neben der Karte.
-  const b = viewBounds(screenW(), screenH());
-  const halfX = (b.x1 - b.x0) / 2, halfY = (b.y1 - b.y0) / 2;
-  const mid = g.size / 2;
-  // Etwas Luft über die Kartenkante: sonst klemmt die Kamera am Rand und das
-  // eigene Dorf sitzt direkt an der Bildkante, weil es nahe der Ecke liegt.
-  // Der Rand wird als dunkler Waldsaum gezeichnet, das fällt nicht auf.
-  const slack = VIEW_SLACK;
-  camera.x = halfX >= g.size / 2 + slack ? mid : Math.max(halfX - slack, Math.min(g.size - halfX + slack, camera.x));
-  camera.y = halfY >= g.size / 2 + slack ? mid : Math.max(halfY - slack, Math.min(g.size - halfY + slack, camera.y));
+  const lim = cameraLimits();
+  camera.x = Math.max(lim.x0, Math.min(lim.x1, camera.x));
+  camera.y = Math.max(lim.y0, Math.min(lim.y1, camera.y));
+  // Harte Sicherung: die Kartenmitte muss im Bild bleiben, egal was rechnet.
+  camera.x = Math.max(-VIEW_SLACK, Math.min(g.size + VIEW_SLACK, camera.x));
+  camera.y = Math.max(-VIEW_SLACK, Math.min(g.size + VIEW_SLACK, camera.y));
+}
+
+/**
+ * Karte mit einem Zeiger greifen. Weltkoordinaten direkt aus der Projektion:
+ * dx = (u/ISO_HW + v/ISO_HH) / 2, dy = (v/ISO_HH − u/ISO_HW) / 2. Genau die
+ * Umkehrung von worldToScreen, ohne Zwischenschritt über die Kachel.
+ */
+function panBy(dxScreen, dyScreen, zoom = ui.camera.zoom) {
+  const u = dxScreen / zoom, v = dyScreen / zoom;
+  const wantX = ui.camera.x - (u / ISO_HW + v / ISO_HH) / 2;
+  const wantY = ui.camera.y - (v / ISO_HH - u / ISO_HW) / 2;
+  ui.camera.x = wantX;
+  ui.camera.y = wantY;
+  clampCamera();
+  // Wurde die Bewegung geklemmt? Dann muss der Griff nachrutschen, sonst
+  // klebt die Karte am Rand, bis man die Maus weit zurückzieht.
+  return Math.abs(ui.camera.x - wantX) > 0.001 || Math.abs(ui.camera.y - wantY) > 0.001;
 }
 
 function centerOn(x, y, instant = false) {
@@ -1181,19 +1234,31 @@ function render(now) {
     ctx.restore();
   }
 
-  // Auswahl-Rahmen
+  // Auswahl-Rahmen: ein Rechteck auf dem Bildschirm, genau wie gezogen.
   if (ui.dragRect) {
     const r = ui.dragRect;
-    const c0 = worldToScreen(r.x0, r.y0), c1 = worldToScreen(r.x1, r.y0);
-    const c2 = worldToScreen(r.x1, r.y1), c3 = worldToScreen(r.x0, r.y1);
-    ctx.strokeStyle = 'rgba(180,235,150,.9)';
-    ctx.fillStyle = 'rgba(180,235,150,.12)';
+    const x = Math.min(r.x0, r.x1), y = Math.min(r.y0, r.y1);
+    const w = Math.abs(r.x1 - r.x0), h = Math.abs(r.y1 - r.y0);
+    ctx.save();
+    ctx.fillStyle = 'rgba(190, 240, 160, .14)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(196, 245, 168, .92)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+    ctx.setLineDash([]);
+    // Ecken betonen
+    ctx.strokeStyle = 'rgba(232, 255, 210, .95)';
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(c0.x, c0.y); ctx.lineTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y); ctx.lineTo(c3.x, c3.y);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    const k = Math.min(14, w * 0.3, h * 0.3);
+    for (const [cx, cy, sx, sy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * k, cy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy + sy * k);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // Sammelpunkt-Fahne
@@ -1758,6 +1823,24 @@ function drawOrders(g, ts) {
 // Hügel, Wald, Sonnenaufgang. Sie wird einmalig gerendert und leicht
 // parallax verschoben, wenn die Maus wandert.
 function renderMenuScene() {
+  const canvas = document.getElementById('menu-scene');
+  if (!canvas) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(320, canvas.clientWidth || window.innerWidth || 1024);
+  const h = Math.max(240, canvas.clientHeight || window.innerHeight || 720);
+  canvas.width = Math.floor(w * dpr);
+  canvas.height = Math.floor(h * dpr);
+  const c = canvas.getContext('2d');
+  if (!c) return;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Die gemalte Gasse trägt das Menü: Marktstände links, Fachwerk mit offener
+  // Werkstatt rechts, Wimpelkette darüber — wie eine Titelszene im Vorbild.
+  try { paintMenuBackdrop(c, w, h); } catch (err) { console.warn('Menükulisse', err); }
+}
+
+/** Alte Startszene (Siedlung am Fluss) — bleibt für Ruhestands-Bildschirme. */
+// eslint-disable-next-line no-unused-vars
+function renderMenuSceneLegacy() {
   const canvas = document.getElementById('menu-scene');
   if (!canvas) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -2402,11 +2485,26 @@ function selectAt(wx, wy, additive = false) {
   return false;
 }
 
-function selectInRect(x0, y0, x1, y1, additive) {
+/**
+ * Rahmenauswahl. Der Rahmen ist ein Rechteck in Bildschirmkoordinaten (so, wie
+ * man ihn aufzieht). Getroffen wird, was auf dem Bildschirm darin liegt — die
+ * frühere Fassung verglich Weltkoordinaten und zog dadurch ein schiefes,
+ * gedrehtes Feld auf, das nicht dem gezogenen Rechteck entsprach.
+ */
+function selectInRect(rect, additive) {
   const g = ui.game;
-  const minX = Math.min(x0, x1), maxX = Math.max(x0, x1);
-  const minY = Math.min(y0, y1), maxY = Math.max(y0, y1);
-  const found = g.units.filter(u => u.player === 0 && u.x >= minX && u.x <= maxX && u.y >= minY && u.y <= maxY);
+  if (!g || !rect) return;
+  const x0 = Math.min(rect.x0, rect.x1), x1 = Math.max(rect.x0, rect.x1);
+  const y0 = Math.min(rect.y0, rect.y1), y1 = Math.max(rect.y0, rect.y1);
+  const z = ui.camera.zoom;
+  const footY = 0.5;   // Fußpunkt der Figur in Kacheln über dem Kachelmittelpunkt
+  const found = g.units.filter((u) => {
+    if (u.player !== 0) return false;
+    const p = worldToScreen(u.x, u.y - footY * 0.5);
+    // Etwas Spielraum um die Figur, damit der Rand nicht „durchfällt".
+    const pad = 10 * z;
+    return p.x >= x0 - pad && p.x <= x1 + pad && p.y >= y0 - pad && p.y <= y1 + pad;
+  });
   const soldiers = found.filter(u => u.type !== 'villager');
   const picked = soldiers.length ? soldiers : found;
   if (picked.length) {
@@ -2414,6 +2512,7 @@ function selectInRect(x0, y0, x1, y1, additive) {
     ui.selectedBuilding = null;
     renderInfoPanel();
     updateBuildBar();
+    sfx.select?.();
   }
 }
 
@@ -2444,8 +2543,12 @@ let tapState = null;
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture?.(e.pointerId);
   if (e.pointerType === 'mouse' && e.button === 2) {
+    // Rechts: kurz klicken gibt den Befehl, ziehen schiebt die Karte. Das ist
+    // die gewohnte Steuerung aus Age of Empires.
     e.preventDefault();
-    handleRightClick(e.clientX, e.clientY);
+    if (ui.flyTo) ui.flyTo = null;   // eigener Griff schlägt den Einflug
+    panning = { x: e.clientX, y: e.clientY, camX: ui.camera.x, camY: ui.camera.y,
+      right: true, moved: false, startX: e.clientX, startY: e.clientY };
     return;
   }
   if (e.pointerType === 'mouse' && e.button === 1) {
@@ -2466,6 +2569,7 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   if (e.shiftKey && e.pointerType === 'mouse') {
+    if (ui.flyTo) ui.flyTo = null;
     panning = { x: e.clientX, y: e.clientY, camX: ui.camera.x, camY: ui.camera.y };
     return;
   }
@@ -2477,6 +2581,7 @@ canvas.addEventListener('pointerdown', e => {
     const isDouble = tapState && now - tapState.time < (settings.doubleTapMs || 320)
       && Math.hypot(e.clientX - tapState.x, e.clientY - tapState.y) < 34;
     tapState = { time: now, x: e.clientX, y: e.clientY, double: isDouble };
+    if (ui.flyTo) ui.flyTo = null;
     panning = { x: e.clientX, y: e.clientY, camX: ui.camera.x, camY: ui.camera.y,
       touch: true, moved: false, startX: e.clientX, startY: e.clientY, double: isDouble };
     // Lange drücken und dann ziehen: Auswahlrahmen (wie auf dem Desktop).
@@ -2498,34 +2603,50 @@ canvas.addEventListener('pointerdown', e => {
   ui.dragStart = { x: e.clientX, y: e.clientY };
 });
 
+/**
+ * Klemme zieht den Anker mit: stößt die Kamera an den Kartenrand, wird der
+ * Startpunkt der Bewegung nachgezogen. Sonst müsste man erst „zurücklaufen",
+ * bevor sich die Karte wieder bewegt — das fühlte sich zäh an.
+ */
+function reanchorPan() {
+  if (!panning) return;
+  panning.x += panning.lastDX || 0;
+  panning.y += panning.lastDY || 0;
+  panning.lastDX = 0;
+  panning.lastDY = 0;
+  panning.camX = ui.camera.x;
+  panning.camY = ui.camera.y;
+}
+
 canvas.addEventListener('pointermove', e => {
   pointer.x = e.clientX; pointer.y = e.clientY;
   const t = screenToTile(e.clientX, e.clientY);
   ui.hoverTile = t;
   if (panning) {
     const sens = panning.touch ? (settings.panSensitivity || 1) : 1;
-    // Bildschirmbewegung zurück in Weltkoordinaten: in der Raute ändert eine
-    // Bewegung nach rechts beide Achsen, eine nach unten ebenfalls.
-    const sxm = (e.clientX - panning.x) * sens;
-    const sym = (e.clientY - panning.y) * sens;
-    const wx = (sxm / (ISO_HW * ui.camera.zoom) + sym / (ISO_HH * ui.camera.zoom)) / 2;
-    const wy = (sym / (ISO_HH * ui.camera.zoom) - sxm / (ISO_HW * ui.camera.zoom)) / 2;
-    ui.camera.x = panning.camX - wx;
-    ui.camera.y = panning.camY - wy;
-    if (panning.touch && Math.hypot(e.clientX - panning.startX, e.clientY - panning.startY) > 9) {
+    // Immer vom Startpunkt aus rechnen: so kann sich kein Fehler aufsummieren
+    // und die Karte bleibt exakt unter dem Finger bzw. der Maus.
+    const dx = (e.clientX - panning.x) * sens;
+    const dy = (e.clientY - panning.y) * sens;
+    // Karte folgt dem Zeiger: Inhalt wandert mit, nicht dagegen.
+
+    ui.camera.x = panning.camX;
+    ui.camera.y = panning.camY;
+    const clamped = panBy(dx, dy);
+    panning.lastDX = dx;
+    panning.lastDY = dy;
+    if (clamped) reanchorPan();
+    if (Math.hypot(e.clientX - panning.startX, e.clientY - panning.startY) > 9) {
       panning.moved = true;
-      if (ui.longPressTimer) { clearTimeout(ui.longPressTimer); ui.longPressTimer = null; }
+      if (panning.touch && ui.longPressTimer) { clearTimeout(ui.longPressTimer); ui.longPressTimer = null; }
     }
-    clampCamera();
     return;
   }
   if (pointer.down && ui.dragStart && !ui.placing) {
     const dx = e.clientX - ui.dragStart.x;
     const dy = e.clientY - ui.dragStart.y;
-    if (Math.hypot(dx, dy) > 8) {
-      const a = screenToWorld(ui.dragStart.x, ui.dragStart.y);
-      const b = screenToWorld(e.clientX, e.clientY);
-      ui.dragRect = { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
+    if (Math.hypot(dx, dy) > 6) {
+      ui.dragRect = { x0: ui.dragStart.x, y0: ui.dragStart.y, x1: e.clientX, y1: e.clientY };
     }
   }
 });
@@ -2535,6 +2656,12 @@ canvas.addEventListener('pointerup', e => {
   if (panning) {
     const wasPan = panning;
     panning = null;
+    if (wasPan.right) {
+      const dragged = wasPan.moved
+        || Math.hypot(e.clientX - wasPan.startX, e.clientY - wasPan.startY) > 8;
+      if (!dragged) handleRightClick(e.clientX, e.clientY);
+      return;
+    }
     if (wasPan.touch && !wasPan.moved) {
       handleTapSelect(e.clientX, e.clientY, wasPan.double);
     }
@@ -2550,7 +2677,7 @@ canvas.addEventListener('pointerup', e => {
     const additive = e.shiftKey || e.ctrlKey || e.metaKey;
     if (!selectAt(world.x, world.y, additive) && !additive) clearSelection();
   } else if (moved) {
-    selectInRect(moved.x0, moved.y0, moved.x1, moved.y1, e.shiftKey);
+    selectInRect(moved, e.shiftKey);
   }
   ui.dragStart = null;
   ui.touchFrame = false;
@@ -2563,9 +2690,12 @@ canvas.addEventListener('pointercancel', () => {
 
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
+  // Um den Mauszeiger zoomen: der Punkt unter dem Zeiger bleibt stehen.
   const before = screenToWorld(e.clientX, e.clientY);
   const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-  ui.camera.zoom = Math.max(0.45, Math.min(1.9, ui.camera.zoom * factor));
+  const z = Math.max(0.45, Math.min(1.9, ui.camera.zoom * factor));
+  if (Math.abs(z - ui.camera.zoom) < 1e-4) return;
+  ui.camera.zoom = z;
   const after = screenToWorld(e.clientX, e.clientY);
   ui.camera.x += before.x - after.x;
   ui.camera.y += before.y - after.y;
@@ -2602,6 +2732,8 @@ canvas.addEventListener('touchmove', e => {
     const v = (cy - screenH() / 2) / (ISO_HH * zoom);
     ui.camera.x = pinch.anchor.x - (u + v) / 2;
     ui.camera.y = pinch.anchor.y - (v - u) / 2;
+    // Erst rechnen, dann begrenzen: der Anker unter den Fingern bleibt so
+    // stehen, solange die Karte nicht am Rand anschlägt.
     clampCamera();
     e.preventDefault();
   }
@@ -3399,12 +3531,21 @@ function frame(now) {
   const g = ui.game;
   if (!g) return;
 
-  // Kamera per Tastatur/Touch
-  const panSpeed = 14 / ui.camera.zoom;
-  if (keys.has('arrowleft') || keys.has('a')) ui.camera.x -= panSpeed * dt;
-  if (keys.has('arrowright') || keys.has('d')) ui.camera.x += panSpeed * dt;
-  if (keys.has('arrowup') || keys.has('w')) ui.camera.y -= panSpeed * dt;
-  if (keys.has('arrowdown') || keys.has('s')) ui.camera.y += panSpeed * dt;
+  // Kamera per Tastatur: die Pfeile laufen in Bildschirmrichtung. In der
+  // Schrägansicht heißt „nach rechts" eine Bewegung, bei der sich beide
+  // Weltachsen ändern — vorher lief „rechts" schräg über den Bildschirm.
+  let kx = 0, ky = 0;
+  if (keys.has('arrowleft') || keys.has('a')) kx -= 1;
+  if (keys.has('arrowright') || keys.has('d')) kx += 1;
+  if (keys.has('arrowup') || keys.has('w')) ky -= 1;
+  if (keys.has('arrowdown') || keys.has('s')) ky += 1;
+  if (kx || ky) {
+    const len = Math.hypot(kx, ky) || 1;
+    const speed = 700 * dt;           // Bildpunkte je Bild, in Bildschirmrichtung
+    // Pfeil nach rechts soll die Sicht nach rechts schieben (Inhalt läuft
+    // links heraus) — deshalb umgekehrt zum Ziehen der Karte.
+    panBy((-kx / len) * speed, (-ky / len) * speed);
+  }
 
   // Kameraflug zum Partiebeginn (Einstellung „Kamera fliegt zum Dorf“).
   if (ui.flyTo) {
@@ -3805,31 +3946,44 @@ function showMenu(mode = 'start') {
   const neverBox = introEl?.querySelector('[data-intro-never]');
   if (neverBox) neverBox.checked = !settings.introOn;
   if (mode === 'start') {
+    els.menuCard.classList.add('menu-start');
     els.menuCard.innerHTML = `
-      <div class="menu-art-wide"><canvas id="menu-keyart" aria-hidden="true"></canvas><span class="menu-badge">Fassung ${APP_VERSION}</span></div>
       <div class="menu-logo"><canvas id="menu-logo" aria-label="Stein &amp; Stahl"></canvas></div>
-      <p class="kicker">${APP_VERSION_NAME} · ECHTZEIT-STRATEGIE</p>
+      <p class="kicker"><span class="kick-name">${APP_VERSION_NAME}</span><span class="kick-kind">· Echtzeit-Strategie</span></p>
       <p class="tagline">Baue deine Siedlung, sammle Rohstoffe, bilde ein Heer und schlage den Feind, bevor er dich findet.</p>
+
+      <nav class="menu-hall" aria-label="Hauptmenü">
+        ${running ? `<button type="button" class="hall primary" data-resume><i class="hall-ico" aria-hidden="true"></i><span><b>Weiterspielen</b><small>${formatClock(ui.game.time)} gespielt</small></span></button>` : ''}
+        <button type="button" class="hall${running ? '' : ' primary'}" data-new data-hall="spiel"><i class="hall-ico" aria-hidden="true"></i><span><b>Neue Partie</b><small>Ein Tal, ein Dorf, ein Feind</small></span></button>
+        <button type="button" class="hall" data-continue ${hasSave() ? '' : 'disabled'}><i class="hall-ico" aria-hidden="true"></i><span><b>Fortsetzen</b><small>${hasSave() ? 'Gespeicherten Stand laden' : 'Kein Spielstand vorhanden'}</small></span></button>
+        <button type="button" class="hall" data-settings><i class="hall-ico" aria-hidden="true"></i><span><b>Einstellungen</b><small>Ton, Grafik, Bedienung</small></span></button>
+        <button type="button" class="hall" data-help><i class="hall-ico" aria-hidden="true"></i><span><b>Steuerung</b><small>Tasten und Gesten</small></span></button>
+        <button type="button" class="hall" data-journal-menu><i class="hall-ico" aria-hidden="true"></i><span><b>Tagebuch</b><small>Chronik und Patchnotes</small></span></button>
+      </nav>
+
       <div class="menu-load" aria-hidden="true"><b>Lade Siedlung</b><i data-load-bar></i></div>
-      <div class="menu-actions">
-        ${running ? '<button type="button" class="primary" data-resume>Weiterspielen</button>' : ''}
-        <button type="button" class="${running ? '' : 'primary'}" data-new>Neue Partie</button>
-        <button type="button" data-continue ${hasSave() ? '' : 'disabled'}>Fortsetzen</button>
-        <button type="button" data-settings>Einstellungen</button>
-        <button type="button" data-help>Steuerung</button>
-        <button type="button" data-journal-menu>Tagebuch</button>
-      </div>
-      <div class="diff-row" role="radiogroup" aria-label="Schwierigkeit">
-        ${Object.values(DIFFICULTIES).map(d => `<button type="button" class="${d.id === diffKey ? 'on' : ''}" data-diff="${d.id}" role="radio" aria-checked="${d.id === diffKey}"><b>${d.name}</b><small>${d.desc}</small></button>`).join('')}
-      </div>
-      <p class="menu-foot">Tipp: Erst Dorfbewohner auf Holz und Beeren schicken, dann Häuser bauen.</p>
-      <p class="menu-foot">Fassung ${APP_VERSION} · ${APP_VERSION_NAME} · <a href="#" data-whatsnew>Was ist neu?</a> · <a href="#" data-journal>alle Patchnotes</a></p>
-      <button type="button" class="sound-toggle" data-sound aria-pressed="${ui.soundOn}"><i class="ico-act" style="background-image:var(--icon-act-${ui.soundOn ? 'sound-on' : 'sound-off'})"></i>${ui.soundOn ? 'Ton an' : 'Ton aus'}</button>
-      <p class="menu-foot"><a href="../index.html">← Zurück zur Spielebibliothek</a></p>`;
-    paintMenuKeyArt();
+
+      <section class="menu-shield" aria-label="Schwierigkeit und Tipp">
+        <canvas class="menu-emblem" id="menu-emblem" aria-hidden="true"></canvas>
+        <div class="shield-plate">
+          <p class="shield-title">Schwierigkeit</p>
+          <div class="diff-row" role="radiogroup" aria-label="Schwierigkeit">
+            ${Object.values(DIFFICULTIES).map(d => `<button type="button" class="${d.id === diffKey ? 'on' : ''}" data-diff="${d.id}" role="radio" aria-checked="${d.id === diffKey}"><b>${d.name}</b><small>${d.desc}</small></button>`).join('')}
+          </div>
+        </div>
+        <p class="shield-tip"><b>Tipp</b> Erst Dorfbewohner auf Holz und Beeren schicken, dann Häuser bauen.</p>
+      </section>
+
+      <div class="menu-corner">
+        <button type="button" class="sound-toggle" data-sound aria-pressed="${ui.soundOn}"><i class="ico-act" style="background-image:var(--icon-act-${ui.soundOn ? 'sound-on' : 'sound-off'})"></i>${ui.soundOn ? 'Ton an' : 'Ton aus'}</button>
+        <p class="menu-foot"><span class="menu-version">Fassung ${APP_VERSION}</span> · <a href="#" data-whatsnew>Was ist neu?</a> · <a href="#" data-journal>Patchnotes</a></p>
+        <p class="menu-foot"><a href="../index.html">← Spielebibliothek</a></p>
+      </div>`;
+    paintMenuEmblem();
     paintMenuLogo(true);
     fillMenuLoad();
   }
+  if (mode !== 'start') els.menuCard.classList.remove('menu-start');
   if (mode === 'settings') {
     els.menuCard.innerHTML = `
       <p class="kicker">EINSTELLUNGEN</p>
@@ -3895,19 +4049,25 @@ function paintMenuLogo(animate = false) {
   if (!cv) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = Math.max(280, cv.clientWidth || 620);
-  const h = Math.max(90, cv.clientHeight || Math.round(w * 0.34));
+  // Der Puffer ist absichtlich höher als die Anzeigefläche: die Anzeige
+  // beschneidet nichts, die Schrift darf unten etwas Luft haben, ohne
+  // abgeschnitten zu werden.
+  const h = Math.max(90, Math.round(w * 0.36));
+  const shown = cv.clientHeight || h;
   cv.width = Math.floor(w * dpr);
   cv.height = Math.floor(h * dpr);
   const c = cv.getContext('2d');
   if (!c) return;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // In einem breiten Feld steht das Siegel neben der Wortmarke, in einem
-  // hohen darüber — so bleibt die Schrift immer groß genug.
-  const layout = w / h > 2.15 ? 'row' : 'stack';
+  // Das Wappen zeichnet paintMenuEmblem selbst — hier nur die Wortmarke, damit
+  // sie nicht doppelt (und halb zerschnitten) im Bild steht.
   const draw = (t) => {
     c.clearRect(0, 0, w, h);
-    try { drawLogo(c, { x: 0, y: 0, width: w, height: h, t, layout }); } catch (err) { console.warn('Logo', err); }
+    try {
+      drawLogo(c, { x: w * 0.04, y: sh * 0.02, width: w * 0.92, height: sh * 0.96, t, layout: 'row', emblem: false });
+    } catch (err) { console.warn('Logo', err); }
   };
+  const sh = Math.max(90, shown);
   if (menuLogoAnim) { cancelAnimationFrame(menuLogoAnim); menuLogoAnim = 0; }
   if (!animate && menuLogoStarted) { draw(Infinity); return; }
   menuLogoStarted = true;
@@ -3922,9 +4082,96 @@ function paintMenuLogo(animate = false) {
     else { menuLogoAnim = 0; draw(Infinity); }
   };
   menuLogoAnim = requestAnimationFrame(step);
-  // Sicherheitsnetz: läuft keine Bildwiederholung an (reduzierte Bewegung,
-  // Hintergrund-Tab), steht das Logo trotzdem fertig da.
   setTimeout(() => { if (!frames && cv.isConnected) draw(Infinity); }, 220);
+}
+
+/**
+ * Wappen neben der Wortmarke: ein Schild mit Amboss und gekreuztem Hammer —
+ * das Zeichen des Spiels, größer und in Metalloptik.
+ */
+function paintMenuEmblem() {
+  const cv = document.getElementById('menu-emblem');
+  if (!cv) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(64, cv.clientWidth || 120);
+  const h = Math.max(80, cv.clientHeight || 150);
+  cv.width = Math.floor(w * dpr);
+  cv.height = Math.floor(h * dpr);
+  const c = cv.getContext('2d');
+  if (!c) return;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, w, h);
+  const cx = w / 2;
+  // Schildform
+  const shield = () => {
+    c.beginPath();
+    c.moveTo(cx - w * 0.42, h * 0.1);
+    c.lineTo(cx + w * 0.42, h * 0.1);
+    c.lineTo(cx + w * 0.42, h * 0.52);
+    c.quadraticCurveTo(cx + w * 0.4, h * 0.84, cx, h * 0.97);
+    c.quadraticCurveTo(cx - w * 0.4, h * 0.84, cx - w * 0.42, h * 0.52);
+    c.closePath();
+  };
+  // Metall
+  const metal = c.createLinearGradient(cx - w * 0.4, 0, cx + w * 0.4, h);
+  metal.addColorStop(0, '#e9eef2');
+  metal.addColorStop(0.35, '#b8c2c9');
+  metal.addColorStop(0.6, '#8e9aa2');
+  metal.addColorStop(1, '#5d686f');
+  shield();
+  c.fillStyle = metal;
+  c.fill();
+  c.strokeStyle = '#3b444a';
+  c.lineWidth = Math.max(2, w * 0.03);
+  c.stroke();
+  // Zierband
+  shield();
+  c.save();
+  c.clip();
+  c.fillStyle = 'rgba(240, 193, 74, .9)';
+  c.fillRect(0, h * 0.12, w, h * 0.035);
+  c.fillStyle = 'rgba(40, 50, 56, .18)';
+  c.fillRect(0, h * 0.55, w, h * 0.02);
+  c.restore();
+  // Hammer und Amboss
+  c.save();
+  c.translate(cx, h * 0.52);
+  // Amboss
+  c.fillStyle = '#2f383d';
+  c.beginPath();
+  c.moveTo(-w * 0.2, h * 0.06);
+  c.lineTo(w * 0.2, h * 0.06);
+  c.lineTo(w * 0.14, h * 0.02);
+  c.lineTo(w * 0.1, h * 0.02);
+  c.lineTo(w * 0.12, -h * 0.06);
+  c.lineTo(-w * 0.12, -h * 0.06);
+  c.lineTo(-w * 0.1, h * 0.02);
+  c.lineTo(-w * 0.14, h * 0.02);
+  c.closePath();
+  c.fill();
+  c.fillStyle = '#465157';
+  c.fillRect(-w * 0.16, -h * 0.05, w * 0.32, h * 0.018);
+  // Hammer, schräg darüber
+  c.rotate(-0.5);
+  c.fillStyle = '#6b4a2a';
+  c.fillRect(-w * 0.02, -h * 0.34, w * 0.055, h * 0.34);
+  c.fillStyle = '#3a4247';
+  c.beginPath();
+  c.roundRect(-w * 0.12, -h * 0.4, w * 0.26, h * 0.09, w * 0.02);
+  c.fill();
+  c.fillStyle = 'rgba(255, 255, 255, .28)';
+  c.fillRect(-w * 0.1, -h * 0.39, w * 0.2, h * 0.015);
+  c.restore();
+  // Glanzkante
+  c.save();
+  shield();
+  c.clip();
+  const shine = c.createLinearGradient(0, 0, w * 0.7, h * 0.8);
+  shine.addColorStop(0, 'rgba(255, 255, 255, .34)');
+  shine.addColorStop(0.4, 'rgba(255, 255, 255, 0)');
+  c.fillStyle = shine;
+  c.fillRect(0, 0, w, h);
+  c.restore();
 }
 
 /** Titelfläche im Startbildschirm malen — groß, gemalt, ohne Bilddatei. */
@@ -4086,6 +4333,20 @@ function loadSave() {
  * Spielfeld — und beim ersten Mal mit einem kurzen Kameraflug statt eines
  * Sprungs.
  */
+/**
+ * Blick auf das eigene Dorf richten. Die Karte ist größer als der Bildschirm;
+ * ohne das landete man beim Start in der Kartenmitte, wo nichts steht.
+ */
+function focusHomeVillage(instant = true) {
+  const g = ui.game;
+  if (!g) return;
+  const tc = g.townCenter?.(0) || g.buildings.find(b => b.player === 0);
+  if (!tc) return;
+  const x = tc.tx + (tc.w || 3) / 2;
+  const y = tc.ty + (tc.h || 3) / 2;
+  centerOn(x, y, instant);
+}
+
 async function beginNewGame(difficulty = 'normal', restore = null) {
   ui.pendingDifficulty = difficulty;
   // introSeen bleibt für „nicht mehr zeigen“ erhalten; der Schalter introOn
@@ -4155,6 +4416,12 @@ function announceRelease() {
 
 function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
   ui.ended = false;
+  // Echter Fehler bis 1.10: Nach „Neue Partie" blieb das Startmenü offen und
+  // die Partie stand auf Pause (Clock 00:00). Das Menü wird hier geschlossen,
+  // die Uhr läuft wieder — unabhängig davon, welcher Weg den Start auslöst.
+  els.overlay.hidden = true;
+  ui.paused = false;
+  ui.running = true;
   // Wichtig für die Erkennung „läuft gerade eine Partie?“: das Startmenü
   // setzt menuMode, der Spielstart muss ihn wieder abräumen.
   ui.menuMode = null;
@@ -4408,7 +4675,7 @@ window.__steinUndStahl = {
   get settings() { return settings; }, applySetting, intro, music, paintMenuKeyArt, drawCritters, updateHud,
   hasSave, handleRightClick, placeFromGhost, render, resize,
   openJournal, closeJournal, selectInRadius, updateSheetMetrics, updateTopbarMetrics, updateBuildBar, ownsPoint, toggleKeysSheet,
-  centerOn, worldToScreen, screenToWorld,
+  centerOn, worldToScreen, screenToWorld, clampCamera, cameraLimits, panBy, selectInRect, focusHomeVillage,
   setGroup, selectGroup, renderSquads, loadSquads, saveSquads,
   spriteStats, perfStats: () => ({ terrainBlocks: ui.terrain ? ui.terrain.painted.size : 0, sprites: spriteStats() }),
 };
