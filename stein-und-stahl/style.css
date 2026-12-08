@@ -624,9 +624,12 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   #pop-stat, #age-stat, #phase-stat, #enemy-stat { flex: 0 0 auto; }
   .build-bar {
     width: calc(100vw - 16px);
+    max-height: 42vh;
+    overflow-y: auto;
     left: 8px;
     bottom: calc(max(8px, env(safe-area-inset-bottom)) + 6px);
   }
+  .bar-title { margin-bottom: 4px; font-size: 10px; }
   /* Wenn das Auswahlfenster offen ist, rutscht die Bauleiste darüber.
      Die Höhe des Blattes meldet das Skript als --sheet-h. */
   #app.sheet-info .build-bar { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 10px + var(--sheet-h, 0px)); }
