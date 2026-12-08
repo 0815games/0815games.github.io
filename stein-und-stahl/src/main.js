@@ -10,7 +10,7 @@ import {
 } from './config.js';
 import {
   makeCanvas, createGroundTiles, createMacroCanvas, drawDirtTile, drawWaterTile, drawRockTile,
-  drawResource, drawScenery, drawUnit, drawBuilding, drawBlueprint, ellipse,
+  drawResource, drawScenery, drawUnit, drawBuilding, drawBuildingIso, drawBlueprint, ellipse,
   softShadow, mulberry, shade,
 } from './sprites.js';
 import { sfx } from './sfx.js';
@@ -1469,115 +1469,98 @@ const ART_WIDTH = {
 };
 
 function drawBuildingIcon(b) {
-  const ts = TILE;
   const def = BUILDINGS[b.type];
   const color = ui.game.players[b.player].color;
   const time = performance.now() / 1000;
-  const k = ts / 64;
-  const w0 = ART_WIDTH[b.type] || 64;
-  // In der Raute wird ein Baufeld nach hinten schmaler. Die Gebäudegrafik
-  // bleibt aufrecht (sonst kippen Dächer und Fenster), aber ihre Breite
-  // richtet sich nach der sichtbaren Feldbreite an der Vorderkante, und der
-  // Standpunkt ist die vordere Ecke des Feldes.
-  const isoW = (def.w + def.h) * ISO_HW;
-  const scale = (isoW * BUILDING_SCALE * 0.92) / w0;
-  const bc = worldToScreen(b.tx + b.w / 2, b.ty + b.h / 2);
-  const zb = ui.camera.zoom;
-  ctx.save();
-  ctx.translate(bc.x, bc.y);
-  ctx.scale(scale * zb, scale * zb);
-  if (!b.built) ctx.globalAlpha = 0.62;
-  // Bodenschatten, der die Gebäudekubatur nachzeichnet
-  softShadow(ctx, w0 * 0.5, -6, w0 * 0.62, 16, 0.36);
-  ctx.translate(w0 * 0.5, 0);
-  // Das Gebäude wird zuerst auf ein eigenes Sprite gemalt, damit Licht und
-  // Schatten NUR auf seiner Silhouette landen (source-atop auf der Leinwand
-  // würde auch die Wiese einfärben).
-  const pad = 26;
-  const sw = Math.ceil(w0 + pad * 2), sh = Math.ceil(96);
-  const spr = cachedSprite(`bld:${b.type}:${b.player}:${b.built ? 1 : 0}`, sw, sh, (c) => {
-    c.translate(sw / 2, sh - 6);
-    drawBuilding(c, b.type, color, 0);
+  const z = ui.camera.zoom;
+  // Das Gebäude füllt sein Baufeld in der Raute: Breite und Tiefe ergeben sich
+  // aus den Feldmaßen, nicht aus einer festen Grafikbreite.
+  const spanX = ((def.w + def.h) / 2) * ISO_HW * 0.72;
+  const spanY = ((def.w + def.h) / 2) * ISO_HH * 0.72;
+  const sw = Math.ceil(spanX * 3.2), sh = Math.ceil(spanY * 3 + 190);
+  const key = `biso:${b.type}:${b.player}`;
+  const spr = cachedSprite(key, sw, sh, (c) => {
+    c.translate(sw / 2, sh - 24);
+    drawBuildingIso(c, b.type, color, 0, { spanX, spanY });
+    // Licht von links oben: linke Flächen kühl, rechte warm abgedunkelt.
     c.globalCompositeOperation = 'source-atop';
-    const shadeG = c.createLinearGradient(-w0 * 0.55, -72, w0 * 0.55, 4);
-    shadeG.addColorStop(0, 'rgba(118, 134, 162, .45)');
+    const shadeG = c.createLinearGradient(-sw / 2, -sh, sw / 2, 0);
+    shadeG.addColorStop(0, 'rgba(120, 136, 164, .3)');
     shadeG.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
-    shadeG.addColorStop(1, 'rgba(255, 224, 146, .28)');
+    shadeG.addColorStop(1, 'rgba(255, 214, 140, .16)');
     c.fillStyle = shadeG;
     c.fillRect(-sw / 2, -sh, sw, sh);
-    c.globalCompositeOperation = 'destination-over';
-    // Harte Kante unten: dunkler Saum, der das Gebäude in den Boden setzt.
-    const base = c.createLinearGradient(0, -14, 0, 0);
-    base.addColorStop(0, 'rgba(38, 30, 20, 0)');
-    base.addColorStop(1, 'rgba(38, 30, 20, .28)');
-    c.fillStyle = base;
-    c.fillRect(-w0 * 0.42, -14, w0 * 0.84, 14);
   });
-  ctx.drawImage(spr, -sw / 2, -sh + 6);
+  const p = worldToScreen(b.tx + b.w / 2, b.ty + b.h / 2);
+  ctx.save();
+  if (!b.built) ctx.globalAlpha = 0.66;
+  ctx.drawImage(spr, p.x - (sw / 2) * z, p.y - (sh - 24) * z, sw * z, sh * z);
   ctx.restore();
 
-  // Gerüst und Balken sitzen am Baufeld in Iso-Bildschirmpunkten
-  const bcx = worldToScreen(b.tx + b.w / 2, b.ty + b.h / 2);
-  const zz = ui.camera.zoom;
-  const w = b.w * TILE * zz, h = b.h * TILE * zz;
-  const x0 = bcx.x - w / 2, y0 = bcx.y - h / 2;
-  // Gerüst bei Bau
+  // Feld als Raute: Fortschritt, Leben und Ausbildungsstand sitzen darüber
+  const c0 = worldToScreen(b.tx, b.ty), c1 = worldToScreen(b.tx + b.w, b.ty);
+  const c2 = worldToScreen(b.tx + b.w, b.ty + b.h), c3 = worldToScreen(b.tx, b.ty + b.h);
+  const topY = Math.min(c0.y, c1.y);
+  const k = z;
   if (!b.built) {
+    // Gerüst: die vier Feldkanten als Pfosten mit Querbalken
     ctx.save();
-    ctx.strokeStyle = 'rgba(210, 186, 138, .7)';
-    ctx.lineWidth = 2.4 * k;
+    ctx.strokeStyle = 'rgba(210, 186, 138, .8)';
+    ctx.lineWidth = 2 * k;
     ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (let i = 0; i <= 2; i++) {
-      ctx.moveTo(x0 + (w * i) / 2, y0 + h * 0.15);
-      ctx.lineTo(x0 + (w * i) / 2, y0 + h * 0.92);
+    for (const pt of [c0, c1, c2, c3]) {
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y);
+      ctx.lineTo(pt.x, pt.y - 34 * k);
+      ctx.stroke();
     }
-    ctx.moveTo(x0 + 6, y0 + h * 0.4);
-    ctx.lineTo(x0 + w - 6, y0 + h * 0.4);
-    ctx.moveTo(x0 + 6, y0 + h * 0.72);
-    ctx.lineTo(x0 + w - 6, y0 + h * 0.72);
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = [c0, c1, c2, c3][i], bb = [c1, c2, c3, c0][i];
+      ctx.moveTo(a.x, a.y - 26 * k);
+      ctx.lineTo(bb.x, bb.y - 26 * k);
+    }
     ctx.stroke();
+    ctx.restore();
     // Fortschrittsbalken
-    const px = x0 + w / 2, py = bcx.y - Math.max(26, 66 * zz);
+    const bw = Math.min(120, Math.hypot(c2.x - c0.x, c2.y - c0.y) * 0.6);
+    const bx = (c0.x + c2.x) / 2, byy = topY - 52 * k;
     ctx.fillStyle = 'rgba(8, 12, 8, .62)';
-    roundRectPx(ctx, px - w * 0.4, py, w * 0.8, 7 * k, 3.5 * k);
+    roundRectPx(ctx, bx - bw / 2, byy, bw, 7 * k, 3.5 * k);
     ctx.fill();
     ctx.fillStyle = '#f0c14a';
-    roundRectPx(ctx, px - w * 0.4, py, Math.max(2, w * 0.8 * b.progress), 7 * k, 3.5 * k);
+    roundRectPx(ctx, bx - bw / 2, byy, Math.max(2, bw * b.progress), 7 * k, 3.5 * k);
     ctx.fill();
-    ctx.restore();
   } else {
-    ctx.save();
-    // Lebensbalken bei Schaden
+    const bx = (c0.x + c2.x) / 2;
+    const bw = Math.min(110, Math.hypot(c2.x - c0.x, c2.y - c0.y) * 0.55);
     if (b.hp < b.maxHp * 0.99) {
       const ratio = b.hp / b.maxHp;
       ctx.fillStyle = 'rgba(8, 12, 8, .62)';
-      roundRectPx(ctx, x0 + w * 0.14, y0 - 9 * k, w * 0.72, 5 * k, 2.5 * k);
+      roundRectPx(ctx, bx - bw / 2, topY - 8 * k, bw, 5 * k, 2.5 * k);
       ctx.fill();
       ctx.fillStyle = ratio > 0.5 ? '#8ce06a' : ratio > 0.25 ? '#f0c14a' : '#e6604f';
-      roundRectPx(ctx, x0 + w * 0.14, y0 - 9 * k, Math.max(2, w * 0.72 * ratio), 5 * k, 2.5 * k);
+      roundRectPx(ctx, bx - bw / 2, topY - 8 * k, Math.max(2, bw * ratio), 5 * k, 2.5 * k);
       ctx.fill();
     }
-    // Trainingswarteschlange
     if (b.queue.length) {
       const ratio = b.queue[0].progress / b.queue[0].time;
       ctx.fillStyle = 'rgba(8, 12, 8, .62)';
-      roundRectPx(ctx, x0 + w * 0.14, y0 - 17 * k, w * 0.72, 4 * k, 2 * k);
+      roundRectPx(ctx, bx - bw / 2, topY - 16 * k, bw, 4 * k, 2 * k);
       ctx.fill();
       ctx.fillStyle = '#7fd1f0';
-      roundRectPx(ctx, x0 + w * 0.14, y0 - 17 * k, Math.max(2, w * 0.72 * ratio), 4 * k, 2 * k);
+      roundRectPx(ctx, bx - bw / 2, topY - 16 * k, Math.max(2, bw * ratio), 4 * k, 2 * k);
       ctx.fill();
     }
     if (b.research) {
       const ratio = b.research.progress / b.research.time;
       ctx.fillStyle = 'rgba(8, 12, 8, .62)';
-      roundRectPx(ctx, x0 + w * 0.14, y0 - 24 * k, w * 0.72, 4 * k, 2 * k);
+      roundRectPx(ctx, bx - bw / 2, topY - 23 * k, bw, 4 * k, 2 * k);
       ctx.fill();
       ctx.fillStyle = '#c79ef0';
-      roundRectPx(ctx, x0 + w * 0.14, y0 - 24 * k, Math.max(2, w * 0.72 * ratio), 4 * k, 2 * k);
+      roundRectPx(ctx, bx - bw / 2, topY - 23 * k, Math.max(2, bw * ratio), 4 * k, 2 * k);
       ctx.fill();
     }
-    ctx.restore();
   }
 }
 
@@ -1967,12 +1950,15 @@ function buildIcon(type) {
     c.restore();
   } else {
     const def = BUILDINGS[type];
-    const artW = ART_WIDTH[type] || 64;
-    const scale = Math.min((w * 0.86) / artW, (w * 0.9) / 100);
+    // Auch die Knopfsymbole zeigen das Gebäude in Rautenansicht — sonst sähen
+    // Leiste und Karte unterschiedlich aus.
+    const spanX = ((def.w + def.h) / 2) * 12;
+    const spanY = spanX / 2;
+    const scale = Math.min((w * 0.9) / (spanX * 2.6), (w * 0.92) / (spanY * 2 + 96));
     c.save();
-    c.translate(w / 2, w * 0.94);
+    c.translate(w / 2, w * 0.9);
     c.scale(scale, scale);
-    drawBuilding(c, type, ICON_TEAM, 0.6);
+    drawBuildingIso(c, type, ICON_TEAM, 0.6, { spanX, spanY });
     c.restore();
   }
   return canvas;

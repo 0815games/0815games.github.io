@@ -2018,3 +2018,312 @@ export function drawBlueprint(ctx, type, color, valid) {
 }
 
 export { mulberry, mix };
+
+// ---------------------------------------------------------------- Isometrie
+// Gebäude in echter 2:1-Ansicht: zwei sichtbare Wandseiten und eine
+// Dachfläche, die als Raute nach hinten läuft. Alle Maße in Sprite-Einheiten;
+// die Umrechnung von Kacheln auf Bildpunkte macht der Aufrufer.
+//
+// Achsen: isoX nach rechts-unten (Südost), isoY nach links-unten (Südwest),
+// beide je halbe Rautenbreite. Höhe zeigt nach oben (negatives y).
+
+const FACING = {
+  // Wandflächen: links die Nordwest-Fassade, rechts die Nordost-Fassade.
+  left: (hex) => shade(hex, -0.16),
+  right: (hex) => shade(hex, -0.34),
+};
+
+/** Eine isometrische Wandfläche als Parallelogramm. */
+function isoWall(c, x, y, ax, ay, h, fill) {
+  c.beginPath();
+  c.moveTo(x, y);
+  c.lineTo(x + ax, y + ay);
+  c.lineTo(x + ax, y + ay - h);
+  c.lineTo(x, y - h);
+  c.closePath();
+  c.fillStyle = fill;
+  c.fill();
+  return c.createLinearGradient(x, y - h, x, y);
+}
+
+/**
+ * Ein Haus auf einer n×n-Kachelfläche, isometrisch.
+ * bx/by: halbe Feldbreite bzw. -tiefe in Bildpunkten, h: Wandhöhe.
+ */
+function isoHouse(c, opt) {
+  const {
+    bx, by, h, wall = '#c2a273', roof = { top: '#d7a55f', low: '#8e5f2c' },
+    plinth = null, windows = 2, door = true, roofH = null, ridge = 0.35,
+  } = opt;
+  const rh = roofH == null ? h * 0.62 : roofH;
+  // Sockel: flache Raute unter dem Haus
+  if (plinth) {
+    c.beginPath();
+    c.moveTo(0, -by);
+    c.lineTo(bx, 0);
+    c.lineTo(0, by);
+    c.lineTo(-bx, 0);
+    c.closePath();
+    c.fillStyle = plinth;
+    c.fill();
+  }
+  // zwei Wandseiten, Vorderecke bei (0, by)
+  const ex = 0, ey = by;           // vordere Ecke unten
+  // linke Wand: von vorderer Ecke nach links-hinten
+  isoWall(c, ex, ey, -bx, -by * 0.5, h, FACING.left(wall));
+  // rechte Wand: von vorderer Ecke nach rechts-hinten
+  isoWall(c, ex, ey, bx, -by * 0.5, h, FACING.right(wall));
+  // Fugen/Mauerwerk
+  c.save();
+  c.globalAlpha = 0.22;
+  c.strokeStyle = '#4a3624';
+  c.lineWidth = 0.8;
+  for (let i = 1; i < 4; i++) {
+    const t = i / 4;
+    c.beginPath();
+    c.moveTo(ex - bx * t, ey - by * 0.5 * t);
+    c.lineTo(ex - bx * t, ey - by * 0.5 * t - h);
+    c.moveTo(ex + bx * t, ey - by * 0.5 * t);
+    c.lineTo(ex + bx * t, ey - by * 0.5 * t - h);
+    c.stroke();
+  }
+  c.restore();
+  // Tür in der linken Wand, nahe der Vorderecke
+  if (door) {
+    const dx = -bx * 0.42, dy = -by * 0.5 * 0.42;
+    c.save();
+    c.translate(dx, dy - 1);
+    c.transform(1, 0.5, 0, 1, 0, 0);   // Wandneigung nach hinten
+    c.fillStyle = 'rgba(52, 36, 20, .9)';
+    c.fillRect(-bx * 0.12, -h * 0.46, bx * 0.24, h * 0.46);
+    c.fillStyle = 'rgba(255, 226, 160, .16)';
+    c.fillRect(-bx * 0.12, -h * 0.46, bx * 0.24, h * 0.06);
+    c.restore();
+  }
+  // Fenster mit warmem Licht auf beiden Seiten
+  for (let side = 0; side < 2; side++) {
+    for (let i = 0; i < windows; i++) {
+      const t = 0.28 + (i + 0.5) * (0.62 / windows);
+      const wx = (side === 0 ? -1 : 1) * bx * t;
+      const wy = -by * 0.5 * t;
+      c.save();
+      c.translate(wx, wy - 1);
+      c.transform(1, 0.5 * (side === 0 ? -1 : 1) * 0.5, 0, 1, 0, 0);
+      c.fillStyle = 'rgba(255, 228, 158, .92)';
+      c.fillRect(-bx * 0.075, -h * 0.78, bx * 0.15, h * 0.2);
+      c.fillStyle = 'rgba(96, 62, 30, .55)';
+      c.fillRect(-bx * 0.085, -h * 0.8, bx * 0.17, h * 0.02);
+      c.restore();
+    }
+  }
+  // Dach: zwei sichtbare Flächen, die zur Firstlinie laufen
+  const topY = -h;
+  const f0 = { x: -bx * ridge, y: topY - rh - by * ridge * 0.5 };
+  const f1 = { x: bx * ridge, y: topY - rh + by * ridge * 0.5 };
+  // linke Dachfläche: vordere Ecke → linker Rand → First
+  c.beginPath();
+  c.moveTo(0, topY + by);
+  c.lineTo(-bx, topY);
+  c.lineTo(f0.x, f0.y);
+  c.lineTo(f1.x, f1.y);
+  c.closePath();
+  const gl = c.createLinearGradient(-bx, topY - rh, 0, topY + by);
+  gl.addColorStop(0, shade(roof.top, 0.08));
+  gl.addColorStop(1, roof.low);
+  c.fillStyle = gl;
+  c.fill();
+  // rechte Dachfläche: dunkler (Licht von links oben)
+  c.beginPath();
+  c.moveTo(0, topY + by);
+  c.lineTo(bx, topY);
+  c.lineTo(f1.x, f1.y);
+  c.lineTo(f0.x, f0.y);
+  c.closePath();
+  const gr = c.createLinearGradient(bx, topY - rh, 0, topY + by);
+  gr.addColorStop(0, shade(roof.top, -0.18));
+  gr.addColorStop(1, shade(roof.low, -0.2));
+  c.fillStyle = gr;
+  c.fill();
+  // Firstkante
+  c.strokeStyle = 'rgba(255, 236, 190, .5)';
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.moveTo(f0.x, f0.y);
+  c.lineTo(f1.x, f1.y);
+  c.stroke();
+  // Schindelreihen auf beiden Flächen
+  c.save();
+  c.globalAlpha = 0.16;
+  c.strokeStyle = '#3a2412';
+  c.lineWidth = 0.8;
+  for (let i = 1; i < 5; i++) {
+    const t = i / 5;
+    c.beginPath();
+    c.moveTo(0 + (0 - 0) * t, topY + by - (by + rh) * t * 0.55);
+    c.lineTo(-bx + (f0.x + bx) * t, topY - (rh * 0.55) * t + (by * 0.0) * t);
+    c.moveTo(0, topY + by - (by + rh) * t * 0.55);
+    c.lineTo(bx + (f1.x - bx) * t, topY - (rh * 0.55) * t);
+    c.stroke();
+  }
+  c.restore();
+  return { top: f0.y - 2, bx, by, h, rh };
+}
+
+/**
+ * Gebäude in isometrischer Ansicht. Ersetzt die frontale Zeichnung: jedes
+ * Gebäude steht auf einem Kachelfeld, hat zwei sichtbare Wandseiten und ein
+ * Dach, das den Platz nach hinten ausfüllt.
+ * opts.spanX / opts.spanY = halbe Feldbreite/-tiefe in Bildpunkten.
+ */
+export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
+  const c = playerColor || { main: '#5aa9e6', dark: '#2b6ea8', light: '#bfe2ff' };
+  const spanX = Math.max(26, (opts.spanX || 44) * 0.86);
+  const spanY = Math.max(18, (opts.spanY || 34) * 0.86);
+  ctx.save();
+  switch (type) {
+    case 'townCenter': {
+      isoHouse(ctx, {
+        bx: spanX, by: spanY, h: 46, wall: '#c9b795', plinth: '#a49c8e',
+        roof: { top: '#d8a761', low: '#8c5c2a' }, windows: 3, roofH: 40,
+      });
+      // Seitenturm mit Spitzdach, links an der Wand
+      ctx.save();
+      ctx.translate(-spanX * 0.78, -spanY * 0.45);
+      isoHouse(ctx, {
+        bx: 16, by: 13, h: 64, wall: '#b3a68d', plinth: '#968e80',
+        roof: { top: '#c25a43', low: '#6d2c22' }, windows: 1, door: false, roofH: 22,
+      });
+      // Fahne auf dem Turm
+      ctx.fillStyle = c.main;
+      ctx.fillRect(-1, -108, 2, 18);
+      ctx.beginPath();
+      ctx.moveTo(1, -108);
+      ctx.lineTo(17, -103);
+      ctx.lineTo(1, -98);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      // Rauch
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = '#e8e2d4';
+      for (let i = 0; i < 3; i++) {
+        const t = ((time * 0.24 + i / 3) % 1);
+        ctx.beginPath();
+        ctx.ellipse(spanX * 0.25 + t * 10, -76 - t * 34, 5 + t * 8, 4 + t * 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      break;
+    }
+    case 'house': {
+      isoHouse(ctx, {
+        bx: spanX, by: spanY, h: 24, wall: '#c8aa79', plinth: '#8f8a80',
+        roof: { top: '#c98a55', low: '#7d4a24' }, windows: 2, roofH: 22,
+      });
+      break;
+    }
+    case 'farm': {
+      isoHouse(ctx, {
+        bx: spanX * 0.8, by: spanY * 0.8, h: 18, wall: '#b9985f', plinth: '#7f7449',
+        roof: { top: '#c8b05a', low: '#7d6a2a' }, windows: 1, roofH: 16,
+      });
+      // Feldstreifen davor
+      ctx.save();
+      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = '#d8c266';
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 4; i++) {
+        const t = 0.2 + i * 0.2;
+        ctx.beginPath();
+        ctx.moveTo(-spanX * 0.9, spanY * t);
+        ctx.lineTo(spanX * 0.9, spanY * (t + 0.35));
+        ctx.stroke();
+      }
+      ctx.restore();
+      break;
+    }
+    case 'lumberCamp':
+    case 'miningCamp': {
+      isoHouse(ctx, {
+        bx: spanX * 0.92, by: spanY * 0.92, h: 16, wall: '#a98354', plinth: '#7d6a52',
+        roof: { top: type === 'lumberCamp' ? '#8f7a4a' : '#8d8a86', low: '#5d4a2c' },
+        windows: 1, roofH: 14,
+      });
+      // Holzstapel bzw. Steinhaufen daneben
+      ctx.save();
+      ctx.fillStyle = type === 'lumberCamp' ? '#8a6234' : '#9a958c';
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.ellipse(-spanX * 0.55 + i * 7, spanY * 0.55, 6, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      break;
+    }
+    case 'barracks':
+    case 'stable':
+    case 'siegeWorkshop': {
+      isoHouse(ctx, {
+        bx: spanX, by: spanY, h: 30, wall: '#b9a480', plinth: '#8c8273',
+        roof: { top: '#a8a08f', low: '#5f5a4d' }, windows: 2, roofH: 20,
+      });
+      // Wimpel am First
+      ctx.fillStyle = c.main;
+      ctx.beginPath();
+      ctx.moveTo(spanX * 0.3, -62);
+      ctx.lineTo(spanX * 0.3 + 14, -58);
+      ctx.lineTo(spanX * 0.3, -54);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    case 'blacksmith': {
+      isoHouse(ctx, {
+        bx: spanX * 0.9, by: spanY * 0.9, h: 22, wall: '#a89078', plinth: '#7a6a58',
+        roof: { top: '#8d7a68', low: '#4e4034' }, windows: 1, roofH: 16,
+      });
+      // glühende Esse
+      ctx.save();
+      const glow = ctx.createRadialGradient(spanX * 0.4, spanY * 0.3, 0, spanX * 0.4, spanY * 0.3, 26);
+      glow.addColorStop(0, 'rgba(255, 150, 60, .55)');
+      glow.addColorStop(1, 'rgba(255, 120, 40, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(-spanX, -20, spanX * 2, spanY * 2 + 20);
+      ctx.restore();
+      break;
+    }
+    case 'tower': {
+      isoHouse(ctx, {
+        bx: spanX * 0.72, by: spanY * 0.72, h: 66, wall: '#a9a294', plinth: '#8a8378',
+        roof: { top: '#b3533f', low: '#5f2a20' }, windows: 1, door: false, roofH: 22,
+      });
+      break;
+    }
+    case 'wonder': {
+      isoHouse(ctx, {
+        bx: spanX, by: spanY, h: 74, wall: '#d3c49f', plinth: '#a59c86',
+        roof: { top: '#e0c078', low: '#8a6a2c' }, windows: 4, roofH: 46,
+      });
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 236, 178, .85)';
+      ctx.beginPath();
+      ctx.ellipse(0, -150, 7, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      break;
+    }
+    default: {
+      isoHouse(ctx, { bx: spanX, by: spanY, h: 22, wall: '#bda57f', roof: { top: '#b08a5c', low: '#6b4a2a' }, windows: 1, roofH: 18 });
+    }
+  }
+  // Bodenschatten: dunkle Raute unter dem Bau
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = 'rgba(18, 22, 12, .26)';
+  ctx.beginPath();
+  ctx.ellipse(0, spanY * 0.35, spanX * 1.02, spanY * 0.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}

@@ -401,7 +401,7 @@ test('Bilder werden zwischengespeichert statt jedes Mal neu gezeichnet', async (
   assert.match(cacheSrc, /sprites\.get\(key\)/, 'Zwischenspeicher fragt nicht nach vorhandenen Bildern');
   assert.match(mainSrc, /cachedSprite\(`unit:/, 'Figuren werden nicht zwischengespeichert');
   assert.match(mainSrc, /cachedSprite\(`node:/, 'Bäume und Vorkommen werden nicht zwischengespeichert');
-  assert.match(mainSrc, /cachedSprite\(`bld:/, 'Gebäude werden nicht zwischengespeichert');
+  assert.match(mainSrc, /cachedSprite\(key, sw, sh/, 'Gebäude werden nicht zwischengespeichert');
 });
 
 test('Gelände liegt in Blöcken und entsteht im Leerlauf', () => {
@@ -418,7 +418,7 @@ test('Gelände liegt in Blöcken und entsteht im Leerlauf', () => {
 test('Figuren und Gebäude haben Umriss und Licht', () => {
   assert.match(mainSrc, /source-atop/, 'Silhouetten-Einfärbung fehlt');
   assert.match(mainSrc, /rgba\(24, 18, 12, \.9\)/, 'Einheiten ohne dunklen Umriss');
-  assert.match(mainSrc, /cachedSprite\(`bld:/, 'Gebäude werden nicht als Sprite gerastert');
+  assert.match(mainSrc, /cachedSprite\(key, sw, sh/, 'Gebäude werden nicht als Sprite gerastert');
 });
 
 test('Neuerungen sind sichtbar, nicht nur im Tagebuch versteckt', async () => {
