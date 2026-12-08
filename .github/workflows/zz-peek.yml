@@ -44,6 +44,12 @@ jobs:
                 buildings: g.buildings.length, units: g.units.length,
                 tc: tc ? [tc.tx, tc.ty, tc.w, tc.h] : null,
                 unit0: g.units[0] ? [g.units[0].x, g.units[0].y] : null,
+                bld: g.buildings.map(b=>{
+                  const S = window.__steinUndStahl;
+                  const p = S.worldToScreen(b.tx+b.w/2, b.ty+b.h/2);
+                  const q = S.worldToScreen(b.tx, b.ty), r = S.worldToScreen(b.tx+b.w, b.ty+b.h);
+                  return { t:b.type, f:[b.tx,b.ty,b.w,b.h], screen:[Math.round(p.x),Math.round(p.y)], nw:[Math.round(q.x),Math.round(q.y)], se:[Math.round(r.x),Math.round(r.y)] };
+                }),
                 proj: (()=>{
                   const S = window.__steinUndStahl;
                   const out = {};
