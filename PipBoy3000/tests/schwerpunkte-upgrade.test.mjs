@@ -184,3 +184,131 @@ test('Schwerpunkt 4: Haptik-Einstellung und PipAudio.vibrate / Waffensound-Profi
         close();
     }
 });
+
+test('Worldmap zeigt Sektor-Level-Anzeige nur für bereits erreichte/erkundete Sektoren', () => {
+    const {window, game, ui, close} = bootTestGame();
+    try {
+        window.WorldGen.setSeed(246810);
+        game.state.sector = {x: 8, y: 3};
+        game.state.visitedSectors = ['8,3', '7,3'];
+        game.state.explored = {'s:4,4': ''};
+
+        const drawnTexts = [];
+        const dummyCtx = {
+            scale() {},
+            fillRect() {},
+            fillText(txt, x, y) { drawnTexts.push({txt, x, y}); },
+            beginPath() {},
+            moveTo() {},
+            lineTo() {},
+            stroke() {},
+            drawImage() {},
+            arc() {},
+            fill() {},
+            save() {},
+            restore() {},
+            set font(_) {},
+            set textAlign(_) {},
+            set textBaseline(_) {},
+            set fillStyle(_) {},
+            set strokeStyle(_) {},
+            set lineWidth(_) {},
+            set imageSmoothingEnabled(_) {},
+        };
+
+        const wrap = window.document.createElement('div');
+        wrap.getBoundingClientRect = () => ({width: 800, height: 600});
+        const cvs = window.document.createElement('canvas');
+        cvs.id = 'world-map-canvas';
+        cvs.width = 800;
+        cvs.height = 600;
+        cvs.dataset.init = 'true';
+        cvs.getContext = () => dummyCtx;
+        wrap.appendChild(cvs);
+        window.document.body.appendChild(wrap);
+
+        ui.mapState.scale = 1.2;
+        ui.mapState.offsetX = 0;
+        ui.mapState.offsetY = 0;
+        ui.mapState.centeredOnce = true;
+        ui.mapState.worldBuffer = {width: 500, height: 500, getContext: () => dummyCtx};
+        ui.mapState.lastExploredSig = `${window.ExploredCodec.rev}:1:0`;
+
+        ui.renderWorldMap();
+        const lvlLabels = drawnTexts.filter(entry => /^LVL /.test(entry.txt));
+        assert.equal(lvlLabels.length, 3, `Es dürfen nur die 3 erreichten Sektoren ein LVL-Label zeigen, erhalten: ${lvlLabels.length}`);
+    } finally {
+        close();
+    }
+});
+
+test('firebase-coop-client transact wiederholt bei optimistischem null-Cache wenn Serverknoten existiert', async () => {
+    const {createFirebaseCoopClient} = await import('../src/multiplayer/firebase-coop-client.mjs');
+    const {webcrypto} = await import('node:crypto');
+    const teamId = '0123456789abcdef0123456789abcdef';
+    const now = Date.now();
+    const store = {
+        sessions: {guest1: {id: 'sessG'}},
+        coopDirect: {
+            teams: {
+                [teamId]: {
+                    meta: {id: teamId, host: 'host1', hostName: 'Host', guest: 'guest1', guestName: '', state: 'waiting', until: now + 60000, session: 'sessH'}
+                }
+            }
+        }
+    };
+    const getAt = p => p.split('/').filter(Boolean).reduce((a, k) => (a && a[k] !== undefined ? a[k] : null), store);
+    const setAt = (p, v) => {
+        const parts = p.split('/').filter(Boolean);
+        const last = parts.pop();
+        let cur = store;
+        for (const k of parts) cur = cur[k] ||= {};
+        if (v === null || v === undefined) delete cur[last];
+        else cur[last] = JSON.parse(JSON.stringify(v));
+    };
+    let metaTxCalls = 0;
+    const network = {
+        active: true,
+        myId: 'guest1',
+        sessionId: 'sessG',
+        auth: {currentUser: {uid: 'guest1'}},
+        db: {
+            ref(path) {
+                return {
+                    on(_ev, cb) { queueMicrotask(() => cb?.({exists: () => getAt(path) !== null, val: () => getAt(path)})); return cb; },
+                    off() {},
+                    async once() {
+                        const v = getAt(path);
+                        return {exists: () => v !== null, val: () => (v === null ? null : JSON.parse(JSON.stringify(v)))};
+                    },
+                    async set(v) { setAt(path, v); },
+                    async transaction(updater) {
+                        const isMeta = path.endsWith('/meta');
+                        if (isMeta) metaTxCalls++;
+                        // Erster meta-Aufruf simuliert kalten SDK-Cache (null), zweiter Aufruf liefert echten Serverstand
+                        const cur = (isMeta && metaTxCalls === 1) ? null : JSON.parse(JSON.stringify(getAt(path)));
+                        const next = updater(cur);
+                        if (next === undefined) return {committed: false, snapshot: {val: () => cur}};
+                        setAt(path, next);
+                        return {committed: true, snapshot: {val: () => JSON.parse(JSON.stringify(next))}};
+                    }
+                };
+            }
+        }
+    };
+    const client = createFirebaseCoopClient({
+        network,
+        identity: {check() {}},
+        getGame: () => ({state: {saveSlot: 0, playerName: 'Guest', isGameOver: false, view: 'map'}}),
+        now: () => now,
+        crypto: webcrypto,
+    });
+    const meta = await client.send({
+        operationId: 'fedcba9876543210fedcba9876543210',
+        action: 'join',
+        input: {id: teamId, slot: 0, name: 'Guest'},
+    });
+    assert.equal(meta.state, 'active');
+    assert.equal(metaTxCalls, 2);
+});
+

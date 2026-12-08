@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.79',
+    datum: '2026-11-24',
+    title: 'Weltkarte-Levelanzeige, zuverlässiger Koop-Beitritt & Social-Benachrichtigungen',
+    punkte: [
+      'Weltkarte (`ui_view_world.js`): Sektor-Level-Badges (`LVL …`) werden nun erst für bereits erreichte bzw. erkundete Sektoren (`sector`, `visitedSectors`, `explored`) angezeigt statt für die gesamte unentdeckte Karte.',
+      'Koop-Beitritt & Firebase-Transaktionen (`firebase-coop-client.mjs`, `coop-session.js`): `transact()` wiederholt optimistische `null`-Abbrüche bis zu 3× bei vorhandenem Serverknoten; Gastgeber wartet mit Echtzeit-`meta`-Listener und sauberer Sektor-Synchronisation (`50×400 ms`), Gast stoppt `saveTimer`, prüft laufende Kämpfe, bereinigt `enemy`/`worldData` und verifiziert das Cloud-Save doppelt.',
+      'Social-Popup, Button-Glow & Begriffe (`ui_friends.js`, `ui_render_core.js`, `shell/style.css`, `templates/friends.html`): Neue `.info/connected`-Überwachung, `.social-alert-glow` auf Menü- und Freunde-Button bei offenen Freundesanfragen oder Koop-Einladungen, Popup-Refresh nach Ansichtswechseln und Umbenennung von „Trupp“ auf „Koop“ / „Koop-Team“ / „Koop-Sitzung“ in der Oberfläche.'
+    ]
+  },
+  {
     version: '14.0.78',
     datum: '2026-11-24',
     title: 'Performance, Koop-Echtzeit & Taktik, S.P.E.C.I.A.L.-Tiefe & Audio/Haptik',

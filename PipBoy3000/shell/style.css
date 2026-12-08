@@ -752,6 +752,14 @@ button, .action-button, .header-btn, .shop-item-row { position: relative; z-inde
 @keyframes pulse-red-intense { 0% { box-shadow: 0 0 5px red; border-color: #800000; color: #ffcccc; } 50% { box-shadow: 0 0 25px red; border-color: red; color: white; background-color: rgba(255, 0, 0, 0.2); } 100% { box-shadow: 0 0 5px red; border-color: #800000; color: #ffcccc; } }
 
 .alert-glow-yellow, .lvl-ready-glow { animation: pulse-yellow-intense 1.5s infinite !important; border: 2px solid #ffd700 !important; font-weight: bold !important; }
+.social-alert-glow, #game-header #btn-menu-toggle.social-alert-glow, #main-nav #btn-friends.social-alert-glow {
+    animation: pulse-yellow-intense 1.4s infinite !important;
+    border: 2px solid #ffd700 !important;
+    color: #ffe34d !important;
+    background-color: rgba(255, 215, 0, 0.14) !important;
+    box-shadow: 0 0 16px rgba(255, 215, 0, 0.85) !important;
+    font-weight: bold !important;
+}
 @keyframes pulse-yellow-intense { 0% { box-shadow: 0 0 5px #ffd700; border-color: #b8860b; color: #ffffcc; } 50% { box-shadow: 0 0 25px #ffd700; border-color: #ffd700; color: white; background-color: rgba(255, 215, 0, 0.2); } 100% { box-shadow: 0 0 5px #ffd700; border-color: #b8860b; color: #ffffcc; } }
 
 /* --- CHAR SLOTS --- */

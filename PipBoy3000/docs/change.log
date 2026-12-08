@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v14.0.79 (Weltkarte-Levelanzeige, zuverlässiger Koop-Beitritt & Social-Benachrichtigungen, 2026-11-24)
+- **Weltkarte-Levelanzeige (`src/ui/ui_view_world.js`)**: Sektor-Gefahrenstufen (`shortLabel` / `LVL`) werden ab Zoom `>= 0.9` ausschließlich für bereits erreichte oder erkundete Sektoren gezeichnet (`Game.state.sector`, `visitedSectors`, `explored`).
+- **Koop-Session & Firebase-Transaktionen (`src/multiplayer/firebase-coop-client.mjs`, `src/coop-session.js`)**: `transact()` wiederholt bei optimistischem `null`-Cache bis zu 3× sofern der Serverknoten existiert; `startAsHost` nutzt einen Echtzeit-`meta`-Listener und `waitRealtimeStop`, `launchActiveWalk` wartet mit 50×400 ms Retries und bereinigt Gegner, `joinAsGuest` stoppt `saveTimer`, verhindert Beitritt im Kampf, bereinigt `enemy`/`worldData` und verifiziert das Cloud-Save doppelt.
+- **Social-Benachrichtigungen, Glow & UI-Begriffe (`src/ui/ui_friends.js`, `src/ui/ui_render_core.js`, `shell/style.css`, `shell/index.html`, `templates/friends.html`, `src/ui/{ui_coop_combat.js,ui_update.js}`)**: `.info/connected`-Listener und `refreshSocialNoticeNow()` nach Ansichtswechseln, `.social-alert-glow` auf `#btn-menu-toggle` und `#btn-friends` sowie Umstellung der Spieleroberfläche von „Trupp“ auf „Koop“ / „Koop-Team“ / „Koop-Sitzung“.
+
 ## v14.0.78 (Performance, Koop-Echtzeit & Taktik, S.P.E.C.I.A.L. & Audio/Haptik, 2026-11-24)
 - **Bundle, Offline-Cache & Code-Hygiene (`build.mjs`, `shell/sw.js`, `entries.mjs`)**: esbuild-Minifizierung für `app.js` (-41 %) und `admin.js` (-52 %), vollständiger Offline-Precache aller 12 Templates und Docs in `shell/sw.js` sowie Entfernung von 5 toten Legacy-Methoden (`KNOWN_OVERRIDES` auf `['UI.renderCombat']` reduziert).
 - **Koop-Echtzeit & Team-Kampftaktik (`src/coop-session.js`, `src/multiplayer/shared-combat-*.mjs`, `src/ui/ui_coop_combat.js`, `src/ui/ui_friends.js`)**: Event-gestützte RTDB-Listener (`onValue` für `dungeon`, `trade`, `travel`, `combat`) reduzieren Hintergrund-Polling auf `3000ms`/`4000ms`; neue Koop-Kampfaktionen **DECKUNG** (`cover`: -25 % Feind-Trefferchance, -35 % Schaden) und **PARTNER HEILEN** (`aid`: eigenes Stimpack heilt Partner); hör- und sichtbarer Hinweis bei neuen Koop-Einladungen.

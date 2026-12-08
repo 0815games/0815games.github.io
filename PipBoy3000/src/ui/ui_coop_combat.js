@@ -122,7 +122,7 @@
                 const eventLine=formatLastEvent(state.lastEvent);
                 if(eventLine)box.appendChild(node('p',eventLine,'text-xs text-cyan-300 font-mono mt-2 border-l-2 border-cyan-700 pl-2'));
                 box.appendChild(node('p',state.status==='active'?(own?'DEIN ZUG':'PARTNER AM ZUG'):
-                    state.status==='won'?'GEGNER BESIEGT':state.status==='fled'?'KAMPF VERLASSEN':'TRUPP BESIEGT – KAMPF UNTERBROCHEN','mt-4 text-yellow-400 font-bold'));
+                    state.status==='won'?'GEGNER BESIEGT':state.status==='fled'?'KAMPF VERLASSEN':'KOOP-TEAM BESIEGT – KAMPF UNTERBROCHEN','mt-4 text-yellow-400 font-bold'));
                 if(state.status==='won'&&object(state.reward)&&integer(state.reward.xp,0,1000000)&&integer(state.reward.caps,0,1000000)){
                     box.appendChild(node('p',`EP: ${state.reward.xp} · KRONKORKEN: ${state.reward.caps}`,'mt-2'));
                     const items=state.reward.items?.[options.uid];if(Array.isArray(items))box.appendChild(node('p',`DEINE BEUTE: ${items.map(item=>typeof item==='string'?item:item?.props?.name||item?.id||'UNBEKANNT').join(', ')||'KEINE'}`,'mt-1'));
@@ -144,7 +144,7 @@
                 if(uncertain){button(controls,'VORGANG ERNEUT PRÜFEN',()=>perform(undefined,undefined,true),!valid()||busy||refreshing);
                     if(typeof options.onResolve==='function')button(controls,'VORGANG SICHER KLÄREN',resolve,!valid()||busy||refreshing);}
                 if(state.status==='down'&&window.CoopSession&&typeof window.CoopSession.leave==='function'){
-                    button(controls,'TRUPP VERLASSEN',()=>{window.CoopSession.leave({reason:'Trupp nach Kampfniederlage verlassen.'}).catch(()=>{});},busy||refreshing);
+                    button(controls,'KOOP VERLASSEN',()=>{window.CoopSession.leave({reason:'Koop nach Kampfniederlage verlassen.'}).catch(()=>{});},busy||refreshing);
                 }
                 button(controls,'SCHLIESSEN',()=>{if(!busy&&!refreshing&&!uncertain&&valid()&&options.canClose()===true)handle.close();},busy||refreshing||uncertain||!valid());
             }
