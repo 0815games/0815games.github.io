@@ -133,7 +133,11 @@ for (const s of SIZES) {
         }
       }
     }
-    return { out: [...new Set(out)], sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, vw, vh, fps: window.__steinUndStahl?.ui?.fps };
+    // Maße mitliefern: ohne Zahlen ist die Meldung nicht nachvollziehbar.
+    const rects = boxes.map(({ q, b }) => `${q} [${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}×${Math.round(b.height)}]`);
+    rects.push(`topbar-h=${getComputedStyle(document.getElementById('app')).getPropertyValue('--topbar-h').trim()}`);
+    rects.push(`topbar echt=${Math.round(document.querySelector('.topbar').getBoundingClientRect().height)}`);
+    return { out: [...new Set(out)], rects, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, vw, vh, fps: window.__steinUndStahl?.ui?.fps };
   });
 
   const label = `${s.name} ${s.w}×${s.h}`;
@@ -146,9 +150,10 @@ for (const s of SIZES) {
     for (const p of problems.slice(0, 8)) {
       console.log(`    ${p}`);
       report.push(`- **${label}**: ${p}`);
+      if (i === 0) report.push(`  - Maße: ${r.rects.join(' · ')}`);
       // In GitHub Actions wird daraus eine Annotation — die ist auch dann
       // lesbar, wenn die Rohlogs nicht abrufbar sind.
-      if (process.env.GITHUB_ACTIONS) console.log(`::error title=${label}::${p}`);
+      if (process.env.GITHUB_ACTIONS) console.log(`::error title=${label}::${p}${i === 0 ? ' || ' + r.rects.join(' · ') : ''}`);
     }
   } else {
     console.log(`✓ ${label}  (${Math.round(r.fps || 0)} fps)`);

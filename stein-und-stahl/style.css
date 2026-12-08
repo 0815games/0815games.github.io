@@ -644,22 +644,27 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   }
   .info-panel .panel-head { padding-right: 34px; }
   #minimap { width: 104px; height: 104px; }
-  .minimap-wrap { right: 8px; top: calc(max(8px, env(safe-area-inset-top)) + 48px); }
+  .minimap-wrap { right: 8px; top: calc(var(--hud-top) + var(--topbar-h) + 8px); }
   .menu-card { padding: 20px 16px 18px; }
   .diff-row { grid-template-columns: 1fr; }
   .train-grid { grid-template-columns: 1fr; }
 }
-@media (max-width: 480px) {
+/* Schmale Tablets und große Handys: die Kopfzeile ist für eine Reihe zu breit
+   (Rohstoffe, drei Anzeigen, zwei Knöpfe). Sie bricht deshalb um, statt
+   Knöpfe aus dem Bild zu schieben. Minimap und Meldungen messen mit. */
+@media (max-width: 980px) {
   .topbar { flex-wrap: wrap; row-gap: 5px; }
   #res-bar { flex: 1 0 100%; justify-content: space-between; }
   #btn-journal { margin-left: auto; }
-  #btn-menu { margin-left: 0; }
+}
+@media (max-width: 480px) {
+  .topbar { row-gap: 4px; }
 }
 @media (max-height: 560px) and (orientation: landscape) {
   .build-bar { width: calc(100vw - 230px); left: 10px; transform: none; }
   .build-grid { grid-template-columns: repeat(6, 1fr); }
   .info-panel { bottom: 10px; right: 190px; width: 300px; max-height: 72vh; }
-  .minimap-wrap { right: 10px; top: 52px; }
+  .minimap-wrap { right: 10px; top: calc(var(--hud-top) + var(--topbar-h) + 6px); }
   #minimap { width: 118px; height: 118px; }
   .menu-card { max-height: 92vh; overflow: auto; }
 }
