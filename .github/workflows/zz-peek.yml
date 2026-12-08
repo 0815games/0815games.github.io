@@ -81,4 +81,4 @@ jobs:
       - name: Hochladen
         run: |
           git config user.name "Foto-Bot"; git config user.email "bot@example.invalid"
-          git checkout -b foto-tmp; git add -f shots shots-diag.txt layout.log; git commit -m "Fotos"; git push -f origin foto-tmp
+          git checkout -b foto-tmp; git add -f shots shots-diag.txt layout.log layout2.log; git commit -m "Fotos"; git push -f origin foto-tmp
