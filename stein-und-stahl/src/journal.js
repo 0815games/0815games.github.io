@@ -7,7 +7,7 @@ const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 const KEY_SEEN = 'stein-stahl.seen.v1';
 
-export const APP_VERSION = '1.8.0';
+export const APP_VERSION = '1.8.1';
 export const APP_VERSION_NAME = 'Klartext';
 
 // -------------------------------------------------- Was ist neu?
@@ -74,6 +74,16 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.8.1',
+    name: 'Klartext',
+    date: '2026-12-07',
+    entries: [
+      ['fix', 'Die Karte „Neu in dieser Fassung“ hatte keine eigene Fläche: Titel, Liste und Knöpfe lagen lose über dem Spiel, am Handy über den ganzen Bildschirm verteilt. Sie ist jetzt eine richtige Karte mit festem Rahmen, scrollbarer Liste und Knopfleiste am unteren Rand.'],
+      ['besser', 'Am Handy ist die Karte kompakter: kleinere Schrift, engere Abstände, volle Breite statt über den Rand hinaus.'],
+      ['fix', 'Das Abzeichen am „Neu“-Knopf zeigte beim allerersten Besuch die Zahl aller Fassungen (9). Jetzt steht dort 1 — gemeint ist „eine ungelesene Fassung“, nicht die Zahl seit Anbeginn.'],
+    ],
+  },
   {
     version: '1.8.0',
     name: 'Klartext',
