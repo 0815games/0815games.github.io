@@ -1784,9 +1784,22 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   grid-area: shield;
   display: grid;
   justify-items: center;
+  align-content: start;
   gap: 12px;
   padding-top: 4px;
+  /* Die rechte Spalte füllt die Höhe der Karte: sonst blieb unter der
+     Kartentafel eine große leere Fläche, während die Mitte hochgezogen war. */
+  grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  height: 100%;
 }
+.menu-shield .shield-plate {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.menu-shield .shield-plate .diff-row { flex: 1; grid-auto-rows: 1fr; }
+.menu-shield .shield-plate .diff-row button { display: flex; flex-direction: column; justify-content: center; }
 .menu-emblem {
   /* Das Wappen steht jetzt in der Mitte über dem Bild (siehe .menu-hero);
      seine Größe regelt dort die Regel .menu-hero .menu-emblem. */
