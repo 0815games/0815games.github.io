@@ -4479,7 +4479,7 @@ function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
   ui.lastDifficulty = difficulty;
   saveSettings();
   const seed = restore ? restore.seed : Math.floor(Math.random() * 99999);
-  const mapType = restore ? (restore.mapType || 'tal') : (ui.lastMapType || settings.mapType || 'tal');
+  const mapType = restore ? (restore.mapType || 'tal') : (opts.mapType || ui.lastMapType || settings.mapType || 'tal');
   const game = new Game({ seed, difficulty, mapType });
   ui.lastMapType = mapType;
   ui.game = game;
