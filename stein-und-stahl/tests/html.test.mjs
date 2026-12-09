@@ -830,7 +830,7 @@ test('Bäume sind eine Krone, keine Blasenwolke', () => {
   // gefüllt und die Lichtseite folgt dem Rand.
   assert.match(spriteSrc, /function crownMass\(/, 'Kronenmasse fehlt');
   const crown = spriteSrc.slice(spriteSrc.indexOf('function crownMass('), spriteSrc.indexOf('function drawTree('));
-  assert.match(crown, /path\(-s \* 0\.085, -s \* 0\.1\)/, 'Lichtseite folgt dem Laubrand nicht');
+  assert.match(crown, /path\(-s \* 0\.05, -s \* 0\.06\)/, 'Lichtseite folgt dem Laubrand nicht');
   // Laub- und Birkenkrone müssen die gemeinsame Masse nutzen, nicht eigene Kreise.
   const laub = spriteSrc.slice(spriteSrc.indexOf("} else if (type === 1) {"), spriteSrc.indexOf('  ctx.restore();\n}\n', spriteSrc.indexOf("} else if (type === 1) {")));
   assert.match(laub, /crownMass\(ctx, s, \[/, 'Laubbaum ohne Kronenmasse');

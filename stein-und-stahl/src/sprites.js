@@ -410,8 +410,8 @@ function crownMass(ctx, s, blobs, mid, dark) {
   // Lichtseite als Sichel: dieselbe Krone, nur nach oben links versetzt —
   // dadurch folgt die helle Kante genau dem Laubrand. Frei gesetzte Flecken
   // oder Kappen lasen sich als weiße Blobs mitten im Baum.
-  path(-s * 0.085, -s * 0.1);
-  ctx.fillStyle = shade(mid, 0.26);
+  path(-s * 0.05, -s * 0.06);
+  ctx.fillStyle = shade(mid, 0.16);
   ctx.fill();
   // Schattenseite unten rechts
   path(s * 0.07, s * 0.085);
@@ -437,12 +437,14 @@ function drawTree(ctx, s, variant) {
 
   if (type === 0) {
     // Nadelbaum: drei gestapelte Nadelringe
+    // Der Stamm war ein langer heller Pfahl unter dem Baum; jetzt nur noch
+    // ein Stück, das der unterste Nadelring fast verdeckt.
     ctx.fillStyle = '#4a3423';
-    ctx.fillRect(-s * 0.035, -s * 0.5, s * 0.07, s * 0.5);
+    ctx.fillRect(-s * 0.035, -s * 0.3, s * 0.07, s * 0.3);
     ctx.fillStyle = 'rgba(30, 22, 14, .3)';
-    ctx.fillRect(0, -s * 0.5, s * 0.035, s * 0.5);
+    ctx.fillRect(0, -s * 0.3, s * 0.035, s * 0.3);
     for (let i = 0; i < 4; i++) {
-      const y = -s * (0.38 + i * 0.24);
+      const y = -s * (0.26 + i * 0.22);
       const w = s * (0.72 - i * 0.14);
       const h = s * 0.34;
       // Zwei harte Stufen je Nadelring statt eines Verlaufs.
@@ -484,40 +486,42 @@ function drawTree(ctx, s, variant) {
     ctx.fillStyle = '#5b4128';
     ctx.beginPath();
     ctx.moveTo(-s * 0.055, 0);
-    ctx.lineTo(-s * 0.03, -s * 0.46);
-    ctx.lineTo(s * 0.03, -s * 0.46);
+    ctx.lineTo(-s * 0.03, -s * 0.34);
+    ctx.lineTo(s * 0.03, -s * 0.34);
     ctx.lineTo(s * 0.065, 0);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = 'rgba(30, 20, 10, .35)';
-    ctx.fillRect(0, -s * 0.46, s * 0.03, s * 0.46);
+    ctx.fillRect(0, -s * 0.34, s * 0.03, s * 0.34);
     ctx.strokeStyle = '#4c3520';
     ctx.lineWidth = Math.max(1, s * 0.013);
     ctx.beginPath();
-    ctx.moveTo(0, -s * 0.3);
-    ctx.lineTo(-s * 0.14, -s * 0.52);
-    ctx.moveTo(0, -s * 0.34);
-    ctx.lineTo(s * 0.14, -s * 0.56);
+    ctx.moveTo(0, -s * 0.24);
+    ctx.lineTo(-s * 0.13, -s * 0.42);
+    ctx.moveTo(0, -s * 0.28);
+    ctx.lineTo(s * 0.13, -s * 0.44);
     ctx.stroke();
     crownMass(ctx, s, [
-      [0, -0.78, 0.29], [-0.19, -0.64, 0.2], [0.19, -0.64, 0.2],
-      [-0.09, -1.0, 0.19], [0.11, -0.98, 0.17], [0, -0.68, 0.24],
-      [-0.28, -0.78, 0.14], [0.27, -0.79, 0.13],
+      [0, -0.7, 0.3], [-0.2, -0.55, 0.21], [0.2, -0.55, 0.21],
+      [-0.09, -0.93, 0.19], [0.11, -0.91, 0.17], [0, -0.6, 0.25],
+      [-0.29, -0.7, 0.15], [0.28, -0.71, 0.14],
     ], '#457f31', '#26481f');
   } else {
     // Birke: heller, aber nicht weißer Stamm mit dunklen Rindenringen.
-    ctx.fillStyle = '#8d8577';
-    ctx.fillRect(-s * 0.04, -s * 0.66, s * 0.08, s * 0.66);
-    ctx.fillStyle = 'rgba(255, 248, 230, .3)';
-    ctx.fillRect(-s * 0.04, -s * 0.66, s * 0.028, s * 0.66);
+    // Rinde: hellgrau, aber ohne den kreideweißen Streifen — der machte aus
+    // jeder Birke auf der Karte einen weißen Pfosten.
+    ctx.fillStyle = '#7c7667';
+    ctx.fillRect(-s * 0.04, -s * 0.5, s * 0.08, s * 0.5);
+    ctx.fillStyle = 'rgba(240, 236, 226, .22)';
+    ctx.fillRect(-s * 0.04, -s * 0.5, s * 0.026, s * 0.5);
     ctx.fillStyle = '#3f3a33';
-    for (let i = 0; i < 5; i++) {
-      ctx.fillRect(-s * 0.04, -s * (0.1 + i * 0.12), s * (0.05 + (i % 2) * 0.03), s * 0.016);
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect(-s * 0.04, -s * (0.08 + i * 0.11), s * (0.05 + (i % 2) * 0.03), s * 0.015);
     }
     // Krone wie beim Laubbaum: eine Masse, nur heller im Ton.
     crownMass(ctx, s, [
-      [0, -0.8, 0.23], [-0.16, -0.68, 0.16], [0.16, -0.68, 0.16],
-      [-0.08, -0.98, 0.16], [0.09, -0.96, 0.14], [0, -0.7, 0.19],
+      [0, -0.72, 0.24], [-0.17, -0.58, 0.17], [0.17, -0.58, 0.17],
+      [-0.08, -0.92, 0.16], [0.09, -0.9, 0.14], [0, -0.62, 0.2],
     ], '#639743', '#2f5127');
   }
   ctx.restore();
