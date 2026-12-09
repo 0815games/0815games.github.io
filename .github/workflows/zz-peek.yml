@@ -115,7 +115,7 @@ jobs:
           JS
           node shots.mjs > lauf.log 2>&1 || true
           tail -25 lauf.log
-          echo "::warning title=Fotolauf::$((tail -c 900 lauf.log | tr '\n' '|' | tr -d '%'))"
+          echo "::warning title=Fotolauf::$(tail -c 900 lauf.log | tr '\n' '|' | tr -d '%')"
       - name: Layout-Lauf
         run: |
           node stein-und-stahl/tools/layout-check.mjs --shots shots > layout.log 2>&1 || true
