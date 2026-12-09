@@ -482,19 +482,26 @@ function drawTree(ctx, s, variant) {
       ctx.fillRect(px2, py2, sz, sz);
     }
   } else {
-    // Birke: heller Stamm, luftige Krone
-    ctx.fillStyle = '#d8d2c0';
-    ctx.fillRect(-s * 0.035, -s * 0.6, s * 0.07, s * 0.6);
-    ctx.fillStyle = 'rgba(60, 54, 44, .6)';
-    for (let i = 0; i < 4; i++) {
-      ctx.fillRect(-s * 0.035, -s * (0.14 + i * 0.13), s * (0.04 + (i % 2) * 0.02), s * 0.012);
-    }
+    // Birke: heller, aber nicht weißer Stamm mit dunklen Rindenringen.
+    // Vorher war der Stamm cremeweiß (#d8d2c0) — auf der Karte sah man nur
+    // einen weißen Pfosten unter der Krone.
+    ctx.fillStyle = '#8d8577';
+    ctx.fillRect(-s * 0.04, -s * 0.62, s * 0.08, s * 0.62);
+    ctx.fillStyle = 'rgba(255, 248, 230, .35)';
+    ctx.fillRect(-s * 0.04, -s * 0.62, s * 0.03, s * 0.62);
+    ctx.fillStyle = '#3f3a33';
     for (let i = 0; i < 5; i++) {
-      const bx = Math.cos(i * 2.3) * s * 0.16, by = -s * (0.68 + Math.sin(i * 1.9) * 0.12);
-      ctx.fillStyle = '#4a7736';
-      ctx.beginPath(); ctx.arc(bx, by, s * 0.21, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#82b358';
-      ctx.beginPath(); ctx.arc(bx - s * 0.03, by - s * 0.03, s * 0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-s * 0.04, -s * (0.1 + i * 0.11), s * (0.05 + (i % 2) * 0.03), s * 0.016);
+    }
+    // Krone: harte Ballen wie beim Laubbaum, damit beide zusammenpassen.
+    for (let i = 0; i < 5; i++) {
+      const bx = Math.cos(i * 2.3) * s * 0.17, by = -s * (0.7 + Math.sin(i * 1.9) * 0.13);
+      ctx.fillStyle = '#2f5226';
+      ctx.beginPath(); ctx.arc(bx, by, s * 0.215, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#5c8c3c';
+      ctx.beginPath(); ctx.arc(bx, by, s * 0.19, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#7fae4c';
+      ctx.beginPath(); ctx.arc(bx - s * 0.04, by - s * 0.04, s * 0.11, 0, Math.PI * 2); ctx.fill();
     }
   }
   ctx.restore();
@@ -768,25 +775,32 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1, persp = null) {
   }
 
   // Körper (Tunika / Rüstung)
-  const torso = ctx.createLinearGradient(-6, -bodyH, 6, -bodyH + 14);
-  if (isVillager) {
-    torso.addColorStop(0, '#b08a5c');
-    torso.addColorStop(0.5, '#96714a');
-    torso.addColorStop(1, '#6f5335');
-  } else {
-    torso.addColorStop(0, teamLight);
-    torso.addColorStop(0.45, team);
-    torso.addColorStop(1, teamDark);
-  }
-  ctx.fillStyle = torso;
-  ctx.beginPath();
-  ctx.moveTo(-4.6, -bodyH - 0.6);
-  ctx.quadraticCurveTo(0, -bodyH - 2, 4.6, -bodyH - 0.6);
-  ctx.quadraticCurveTo(6.6, -bodyH + 5, 6.4, -bodyH + 12.4);
-  ctx.quadraticCurveTo(0, -bodyH + 14.6, -6.4, -bodyH + 12.4);
-  ctx.quadraticCurveTo(-6.6, -bodyH + 5, -4.6, -bodyH - 0.6);
-  ctx.closePath();
+  // Tunika in drei harten Tonstufen statt eines Verlaufs — die Originale
+  // kannten keine weichen Übergänge, und die Figuren wirkten dadurch „modern".
+  const torsoPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-4.6, -bodyH - 0.6);
+    ctx.quadraticCurveTo(0, -bodyH - 2, 4.6, -bodyH - 0.6);
+    ctx.quadraticCurveTo(6.6, -bodyH + 5, 6.4, -bodyH + 12.4);
+    ctx.quadraticCurveTo(0, -bodyH + 14.6, -6.4, -bodyH + 12.4);
+    ctx.quadraticCurveTo(-6.6, -bodyH + 5, -4.6, -bodyH - 0.6);
+    ctx.closePath();
+  };
+  const tunikaHell = isVillager ? '#b08a5c' : teamLight;
+  const tunikaMittel = isVillager ? '#96714a' : team;
+  const tunikaDunkel = isVillager ? '#6f5335' : teamDark;
+  torsoPath();
+  ctx.fillStyle = tunikaMittel;
   ctx.fill();
+  ctx.save();
+  torsoPath();
+  ctx.clip();
+  // Lichtseite links oben, Schattenseite rechts unten: harte Kanten.
+  ctx.fillStyle = tunikaHell;
+  ctx.fillRect(-7, -bodyH - 3, 7.4, 18);
+  ctx.fillStyle = tunikaDunkel;
+  ctx.fillRect(3.2, -bodyH - 3, 4.6, 18);
+  ctx.restore();
   // Saumkante
   ctx.strokeStyle = 'rgba(0, 0, 0, .18)';
   ctx.lineWidth = 1;
@@ -849,18 +863,24 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1, persp = null) {
 
   // Kopf: Kinn, Wangenlicht, Nase, Augen
   const headY = -bodyH - 5.5;
-  const headGrad = ctx.createLinearGradient(-4, headY - 5, 4, headY + 5);
-  headGrad.addColorStop(0, shade(skin, 0.18));
-  headGrad.addColorStop(0.55, skin);
-  headGrad.addColorStop(1, skinDark);
-  ctx.fillStyle = headGrad;
+  // Kopf: Grundton, Lichtseite als harte Sichel, Schattenseite als Streifen.
+  ctx.fillStyle = skin;
   ctx.beginPath();
   ctx.ellipse(0, headY, 4.7, 5.1, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Kinn-/Halslinie
-  ctx.fillStyle = 'rgba(90, 60, 40, .28)';
+  ctx.save();
   ctx.beginPath();
-  ctx.ellipse(0, headY + 4.4, 3, 1.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, headY, 4.7, 5.1, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = shade(skin, 0.16);
+  ctx.fillRect(-5, headY - 5.5, 5.6, 11);
+  ctx.fillStyle = skinDark;
+  ctx.fillRect(2.6, headY - 5.5, 2.4, 11);
+  ctx.restore();
+  // Kinnschatten: kurzer Bogen unten am Kopf, nicht quer über dem Gesicht.
+  ctx.fillStyle = 'rgba(96, 62, 40, .35)';
+  ctx.beginPath();
+  ctx.ellipse(0, headY + 4.2, 2.6, 1.1, 0, Math.PI * 0.1, Math.PI * 0.9);
   ctx.fill();
   // Nase
   ctx.fillStyle = shade(skinDark, -0.1);
@@ -882,14 +902,32 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1, persp = null) {
   ctx.beginPath();
   ctx.arc(2.4, headY - 1.1, 0.3, 0, Math.PI * 2);
   ctx.fill();
-  // Haar (nur seitlich und oben, Gesicht bleibt frei)
+  // Haar: eine Kappe auf dem Schädel, deren Unterkante über den Augen liegt.
+  // Der alte Bogen lief mitten durchs Gesicht und las sich wie eine Augenbinde.
   ctx.fillStyle = isVillager ? '#5c3f26' : '#7a6b4a';
   ctx.beginPath();
-  ctx.ellipse(0, headY - 3.1, 4.7, 2.6, 0, Math.PI * 0.98, Math.PI * 2.02);
+  ctx.ellipse(0, headY - 1.6, 4.9, 4.2, 0, Math.PI, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(-4.9, headY - 1.6, 9.8, 0.8);
+  // Seitenlocke links (Blickrichtung rechts)
+  ctx.beginPath();
+  ctx.ellipse(-3.8, headY - 0.2, 1.3, 2.2, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.beginPath();
   ctx.ellipse(-3.6, headY - 0.6, 1.5, 2.6, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  // Dunkler Umriss um Kopf und Rumpf: ohne ihn verschwimmt die Figur mit dem
+  // Gras. Die Original-Sprites hatten alle eine harte dunkle Kante.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(28, 20, 10, .55)';
+  ctx.lineWidth = 1.6;
+  torsoPath();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(0, headY, 4.5, 4.7, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 
   // Kopfbedeckung
   if (isVillager) {
@@ -2087,10 +2125,58 @@ const FACING = {
  * Senkrechte Kanten stehen im Bild senkrecht, Wandkanten laufen mit 1/2
  * Steigung — genau die 2:1-Raute.
  */
+/** Hof vor dem Haus: Holzstoß, Heu oder Zaun. Kleine, harte Formen. */
+function drawYard(c, kind, bx, by, wallH) {
+  c.save();
+  if (kind === 'wood') {
+    for (let row = 0; row < 2; row++) {
+      for (let i = 0; i < 3 - row; i++) {
+        const x = -bx * 0.95 + i * 9 + row * 4.5;
+        const y = by * 0.92 - row * 6;
+        c.fillStyle = i % 2 ? '#96693a' : '#7f562d';
+        c.beginPath(); c.ellipse(x, y, 4.6, 3, 0, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = 'rgba(50, 32, 14, .55)'; c.lineWidth = 0.8; c.stroke();
+        c.fillStyle = '#c79a63';
+        c.beginPath(); c.ellipse(x, y - 0.6, 1.8, 1.1, 0, 0, Math.PI * 2); c.fill();
+      }
+    }
+  } else if (kind === 'hay') {
+    for (const [hx, hy, r] of [[-0.6, 0.86, 5.5], [0.05, 0.98, 4.2]]) {
+      c.fillStyle = '#c9a94e';
+      c.beginPath(); c.ellipse(bx * hx, by * hy, r, r * 0.62, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(96, 74, 24, .6)'; c.lineWidth = 0.9; c.stroke();
+    }
+  } else if (kind === 'fence') {
+    const x0 = -bx * 1.1, y0 = by * 0.96, x1 = bx * 0.5, y1 = by * 1.3;
+    c.strokeStyle = '#7d5c34';
+    c.lineWidth = Math.max(1.4, wallH * 0.035);
+    for (let i = 0; i <= 4; i++) {
+      const t = i / 4;
+      const px = x0 + (x1 - x0) * t, py = y0 + (y1 - y0) * t;
+      c.beginPath(); c.moveTo(px, py); c.lineTo(px, py - wallH * 0.4); c.stroke();
+    }
+    for (const f of [0.3, 0.66]) {
+      c.beginPath();
+      c.moveTo(x0, y0 - wallH * 0.4 * f);
+      c.lineTo(x1, y1 - wallH * 0.4 * f);
+      c.stroke();
+    }
+  }
+  c.restore();
+}
+
 function isoHouse(c, opt) {
   const {
     bx, by, h, wall = '#c2a273', roof = { top: '#d7a55f', low: '#8e5f2c' },
     plinth = null, windows = 2, door = true, roofH = null, overhang = 4,
+    // Dachform: 'hip' = Walmdach (Wohnhaus), 'gable' = Satteldach mit
+    // sichtbarem Giebel (Scheune, Kaserne, Werkstatt). Vorher hatten fast alle
+    // Gebäude dasselbe Walmdach und unterschieden sich nur in der Dachfarbe.
+    shape = 'hip',
+    // Mauerwerk statt Fachwerk — für Kaserne, Schmiede, Werkstatt.
+    stone = false,
+    // Hof davor: 'wood' (Holzstoß), 'hay' (Heu), 'fence' (Zaun).
+    yard = null,
   } = opt;
   // Ein 2×2-Haus ist in der Raute fast 200 Bildpunkte breit. Mit den alten
   // Höhen wirkte es wie ein flaches Brett; Höhen werden deshalb gestreckt.
@@ -2163,19 +2249,43 @@ function isoHouse(c, opt) {
         c.fill();
       }
     }
-    // Fachwerk: zwei Riegel und eine Strebe, dunkelbraun auf dem Putz.
-    c.strokeStyle = 'rgba(58, 38, 20, .85)';
-    c.lineWidth = Math.max(1.2, wallH * 0.05);
-    for (const frac of [0.45, 0.78]) {
+    if (stone) {
+      // Regelmäßiges Steinmauerwerk über die ganze Wand.
+      c.fillStyle = shade(tone, -0.12);
+      const rows = 4;
+      const rh2 = (wallH - brickH) / rows;
+      for (let row = 0; row < rows; row++) {
+        const off = row % 2 ? 0.5 : 0;
+        for (let k = 0; k < 6; k++) {
+          const t0 = (k + off + 0.06) / 6, t1 = (k + off + 0.94) / 6;
+          if (t1 > 1) break;
+          const ax = from.x + (to.x - from.x) * t0, ay = from.y + (to.y - from.y) * t0;
+          const bx2 = from.x + (to.x - from.x) * t1, by2 = from.y + (to.y - from.y) * t1;
+          const y0 = wallH * 0.06 + row * rh2;
+          c.beginPath();
+          c.moveTo(ax, ay - y0);
+          c.lineTo(bx2, by2 - y0);
+          c.lineTo(bx2, by2 - y0 - rh2 * 0.82);
+          c.lineTo(ax, ay - y0 - rh2 * 0.82);
+          c.closePath();
+          c.fill();
+        }
+      }
+    } else {
+      // Fachwerk: zwei Riegel und eine Strebe, dunkelbraun auf dem Putz.
+      c.strokeStyle = 'rgba(58, 38, 20, .85)';
+      c.lineWidth = Math.max(1.2, wallH * 0.05);
+      for (const frac of [0.45, 0.78]) {
+        c.beginPath();
+        c.moveTo(from.x, from.y - wallH * frac);
+        c.lineTo(to.x, to.y - wallH * frac);
+        c.stroke();
+      }
       c.beginPath();
-      c.moveTo(from.x, from.y - wallH * frac);
-      c.lineTo(to.x, to.y - wallH * frac);
-      c.stroke();
-    }
-    c.beginPath();
-    c.moveTo(from.x + (to.x - from.x) * 0.14, from.y + (to.y - from.y) * 0.14 - wallH * 0.45);
-    c.lineTo(from.x + (to.x - from.x) * 0.44, from.y + (to.y - from.y) * 0.44 - wallH * 0.78);
-    c.stroke();
+      c.moveTo(from.x + (to.x - from.x) * 0.14, from.y + (to.y - from.y) * 0.14 - wallH * 0.45);
+      c.lineTo(from.x + (to.x - from.x) * 0.44, from.y + (to.y - from.y) * 0.44 - wallH * 0.78);
+      c.stroke();    }
+
     // Oberkante hell (Licht von links oben)
     c.strokeStyle = shade(tone, 0.24);
     c.lineWidth = Math.max(1, wallH * 0.03);
@@ -2278,6 +2388,87 @@ function isoHouse(c, opt) {
     c.fill();
     c.restore();
   };
+  if (shape === 'gable') {
+    // Satteldach. Der First läuft von der Nordwest- zur Südostecke (über die
+    // Mitten der beiden Kanten), die Flächen fallen nach Südwest und Nordost
+    // ab. Vorn steht damit die dreieckige Giebelwand über der Südost-Wand —
+    // ein ganz anderer Umriss als das Walmdach des Wohnhauses.
+    const rh2 = rh * 0.62;
+    const hh = wallH;
+    const R_SE = { x: bx * 0.5, y: by * 0.5 - hh - rh2 };   // vorderes Firstende
+    const R_NW = { x: -bx * 0.5, y: -by * 0.5 - hh - rh2 }; // hinteres
+    const o = ob * 1.1;
+    const S_e = { x: S.x + o * 0.5, y: S.y + o - hh };
+    const E_e = { x: E.x + o, y: E.y - hh };
+    const W_e = { x: W.x - o, y: W.y - hh };
+    // 1) Südwest-Dachfläche (die große, helle)
+    c.beginPath();
+    c.moveTo(W_e.x, W_e.y);
+    c.lineTo(S_e.x, S_e.y);
+    c.lineTo(R_SE.x, R_SE.y);
+    c.lineTo(R_NW.x, R_NW.y);
+    c.closePath();
+    c.fillStyle = roof.top;
+    c.fill();
+    // Schindelreihen parallel zur Traufe
+    c.save();
+    c.clip();
+    c.strokeStyle = 'rgba(44, 26, 12, .26)';
+    c.lineWidth = 1;
+    for (let i = 1; i < 5; i++) {
+      const t = i / 5;
+      c.beginPath();
+      c.moveTo(W_e.x + (S_e.x - W_e.x) * t, W_e.y + (S_e.y - W_e.y) * t);
+      c.lineTo(R_NW.x + (R_SE.x - R_NW.x) * t, R_NW.y + (R_SE.y - R_NW.y) * t);
+      c.stroke();
+    }
+    c.restore();
+    // 2) Nordost-Dachfläche: liegt hinten, nur ein Streifen wird sichtbar
+    c.beginPath();
+    c.moveTo(R_NW.x, R_NW.y);
+    c.lineTo(R_SE.x, R_SE.y);
+    c.lineTo(E_e.x, E_e.y);
+    c.lineTo(N.x + o * 0.5, N.y - o - hh);
+    c.closePath();
+    c.fillStyle = roof.low;
+    c.fill();
+    // 3) Giebelwand vorn: Dreieck mit Fachwerk
+    c.beginPath();
+    c.moveTo(S.x, S.y - hh);
+    c.lineTo(E.x, E.y - hh);
+    c.lineTo(R_SE.x, R_SE.y);
+    c.closePath();
+    c.fillStyle = shade(wall, 0.08);
+    c.fill();
+    c.save();
+    c.clip();
+    c.strokeStyle = 'rgba(58, 38, 20, .8)';
+    c.lineWidth = Math.max(1.2, hh * 0.05);
+    // Waagerechter Riegel auf halber Höhe und ein senkrechter Ständer
+    c.beginPath();
+    c.moveTo(S.x, S.y - hh - rh2 * 0.5);
+    c.lineTo(E.x, E.y - hh - rh2 * 0.5);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(bx * 0.5, by * 0.5 - hh);
+    c.lineTo(bx * 0.5, by * 0.5 - hh - rh2);
+    c.stroke();
+    c.restore();
+    // 4) Firstbalken und Traufkante
+    c.strokeStyle = 'rgba(38, 22, 10, .6)';
+    c.lineWidth = Math.max(1.3, hh * 0.055);
+    c.beginPath();
+    c.moveTo(R_NW.x, R_NW.y);
+    c.lineTo(R_SE.x, R_SE.y);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(W_e.x, W_e.y);
+    c.lineTo(S_e.x, S_e.y);
+    c.stroke();
+    if (yard) drawYard(c, yard, bx, by, hh);
+    return { top: R_SE.y, bx, by, h: hh, rh: rh2 };
+  }
+
   // große Fläche (Südwest-Traufe → First), hell — Licht von links oben
   fillPoly([St, Wt, RA, RB]);
   // Walmfläche am Südost-Eck: dieselbe Farbfamilie, eine Stufe dunkler
@@ -2326,6 +2517,7 @@ function isoHouse(c, opt) {
     }
   }
   c.restore();
+  if (yard) drawYard(c, yard, bx, by, wallH);
   return { top: RA.y, bx, by, h: wallH, rh };
 }
 
@@ -2623,7 +2815,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'house': {
       isoHouse(ctx, {
         bx: spanX, by: spanY, h: spanY * 0.9, wall: '#9c8355', plinth: '#807a6c',
-        roof: { top: '#b0743a', low: '#6a3d17' }, windows: 2, roofH: spanY * 0.72,
+        roof: { top: '#b0743a', low: '#6a3d17' }, windows: 2, roofH: spanY * 0.72, yard: 'wood',
       });
       // Schornstein auf dem Dach
       ctx.save();
@@ -2635,36 +2827,44 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       break;
     }
     case 'farm': {
-      // Feld in Rautenform mit Furchen und einem kleinen Schuppen
+      // Bestelltes Feld in Rautenform: Furchen, Getreidebüschel, Steine am
+      // Rand. Vorher stand ein winziges Wohnhaus auf der Ackerfläche.
+      const fx = spanX * 1.3, fy = spanY * 1.3;
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(0, -spanY);
-      ctx.lineTo(spanX, 0);
-      ctx.lineTo(0, spanY);
-      ctx.lineTo(-spanX, 0);
+      ctx.moveTo(0, -fy); ctx.lineTo(fx, 0); ctx.lineTo(0, fy); ctx.lineTo(-fx, 0);
       ctx.closePath();
-      ctx.fillStyle = '#8f7a44';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(52, 40, 18, .5)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      // Furchen parallel zur Südwest-Kante
-      ctx.globalAlpha = 0.7;
-      for (let i = -4; i <= 4; i++) {
-        ctx.strokeStyle = i % 2 ? '#c3a94e' : '#a98f3c';
-        ctx.lineWidth = 2.4;
+      ctx.fillStyle = '#6b4b28'; ctx.fill();
+      ctx.strokeStyle = 'rgba(40, 26, 12, .55)'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.save();
+      ctx.clip();
+      for (let i2 = -6; i2 <= 6; i2++) {
+        ctx.strokeStyle = i2 % 2 ? 'rgba(132, 96, 50, .6)' : 'rgba(58, 38, 18, .55)';
+        ctx.lineWidth = Math.max(1.6, spanY * 0.05);
         ctx.beginPath();
-        ctx.moveTo(i * spanX * 0.24, -spanY * 1.05 + Math.abs(i) * spanY * 0.12);
-        ctx.lineTo(i * spanX * 0.24 + spanX * 0.55, spanY * 0.55 + (i < 0 ? spanY * 0.4 : 0));
+        ctx.moveTo(i2 * fx / 6, -fy + Math.abs(i2) * fy / 6);
+        ctx.lineTo(i2 * fx / 6, fy - Math.abs(i2) * fy / 6);
+        ctx.stroke();
+      }
+      for (let i2 = 0; i2 < 30; i2++) {
+        const a = i2 * 2.399;
+        const rx = Math.cos(a) * fx * (0.2 + (i2 % 5) * 0.14);
+        const ry = Math.sin(a) * fy * (0.2 + (i2 % 5) * 0.14);
+        ctx.strokeStyle = i2 % 3 ? '#c9a63f' : '#e2c76c';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 1.6, ry - 5 - (i2 % 3));
         ctx.stroke();
       }
       ctx.restore();
-      ctx.save();
-      ctx.translate(spanX * 0.12, spanY * 0.05);
-      isoHouse(ctx, {
-        bx: spanX * 0.46, by: spanY * 0.46, h: spanY * 0.8, wall: '#9c8250',
-        roof: { top: '#e0cb74', low: '#96802f' }, windows: 1, door: true, roofH: spanY * 0.62,
-      });
+      ctx.strokeStyle = '#8a8478';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(0, -fy); ctx.lineTo(fx, 0); ctx.lineTo(0, fy); ctx.lineTo(-fx, 0); ctx.closePath();
+      ctx.stroke();
+      ctx.setLineDash([]);
       ctx.restore();
       break;
     }
@@ -2834,8 +3034,9 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     }
     case 'barracks': {
       isoHouse(ctx, {
-        bx: spanX * 1.05, by: spanY * 1.0, h: spanY * 1.0, wall: '#b9a480',
-        plinth: '#8c8273', roof: { top: '#bdb4a0', low: '#6e6858' }, windows: 2, roofH: spanY * 0.6,
+        bx: spanX * 1.08, by: spanY * 1.02, h: spanY * 1.05, wall: '#a89a80',
+        plinth: '#7d7568', roof: { top: '#7f8791', low: '#4c545c' }, windows: 2,
+        roofH: spanY * 0.72, shape: 'gable', stone: true, yard: 'fence',
       });
       // Waffenständer davor: Speere und ein Schild
       ctx.save();
@@ -2868,8 +3069,9 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'stable': {
       // Langgestallter Bau plus Pferdekoppel
       isoHouse(ctx, {
-        bx: spanX * 1.15, by: spanY * 0.78, h: spanY * 0.85, wall: '#a8834e',
-        roof: { top: '#a8905d', low: '#6d5729' }, windows: 1, door: true, roofH: spanY * 0.5,
+        bx: spanX * 1.2, by: spanY * 0.76, h: spanY * 0.9, wall: '#a8834e',
+        roof: { top: '#9a8a4e', low: '#5d4a22' }, windows: 1, door: true,
+        roofH: spanY * 0.62, shape: 'gable', yard: 'hay',
       });
       isoProps(ctx, 'horses', spanX, spanY, null);
       // Koppelzaun: Pfosten in Rautenrichtung
@@ -2908,8 +3110,9 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'blacksmith': {
       // Steinhaus mit Esse, Schornstein und glühender Glut
       isoHouse(ctx, {
-        bx: spanX * 0.9, by: spanY * 0.9, h: spanY * 0.8, wall: '#9c8874',
-        plinth: '#77695a', roof: { top: '#a6907a', low: '#5e4f40' }, windows: 1, roofH: spanY * 0.5,
+        bx: spanX * 0.92, by: spanY * 0.92, h: spanY * 0.85, wall: '#9c8874',
+        plinth: '#77695a', roof: { top: '#8a7563', low: '#4e4033' }, windows: 1,
+        roofH: spanY * 0.55, shape: 'gable', stone: true, yard: 'wood',
       });
       // Kamin
       ctx.save();
@@ -2953,8 +3156,9 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     }
     case 'siegeWorkshop': {
       isoHouse(ctx, {
-        bx: spanX * 1.1, by: spanY * 1.0, h: spanY * 0.95, wall: '#a49478',
-        plinth: '#837a68', roof: { top: '#a8a292', low: '#645f53' }, windows: 1, door: true, roofH: spanY * 0.55,
+        bx: spanX * 1.12, by: spanY * 1.0, h: spanY * 0.98, wall: '#a49478',
+        plinth: '#837a68', roof: { top: '#94a08a', low: '#4f5a4a' }, windows: 1, door: true,
+        roofH: spanY * 0.62, shape: 'gable', stone: true, yard: 'wood',
       });
       // halbfertiger Rammbock davor
       ctx.save();
