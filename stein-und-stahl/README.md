@@ -8,7 +8,7 @@ behalten den alten Namen, damit nichts verloren geht.
 
 ![Schlüsselbild](assets/key-art.jpg)
 
-![Vorschau 1.7: Umrissene Figuren, Gebäude mit Licht und Schatten, flüssiges Bild](assets/preview-1.7.png)
+![Vorschau 1.14: eigene Gebäudeformen, kurze Baumstämme, Figuren mit Umriss](assets/preview-1.14.png)
 
 ## Was drin ist
 
