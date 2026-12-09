@@ -4270,7 +4270,10 @@ function paintMenuEmblem() {
     emblemState = 'ok';
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, w, h);
-    c.drawImage(img, 0, 0, w, h);
+    // Quadratisch einpassen: die CSS-Maske rundet die Ecken aus, ein
+    // verzerrtes Bild bleibt aber verzerrt.
+    const side = Math.max(w, h);
+    c.drawImage(img, (w - side) / 2, (h - side) / 2, side, side);
   };
   img.onerror = () => { emblemState = 'fail'; drawFallback(); };
   // Kleine Fassung: die 3,4 MB große Originaldatei wäre auf dem Handy

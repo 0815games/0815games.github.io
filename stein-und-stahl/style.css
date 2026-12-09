@@ -1620,6 +1620,9 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
     "hall tip    shield"
     "hall load   shield"
     "hall corner shield";
+  /* Die mittlere Spalte füllt die Höhe: das Bild wächst mit, statt dass
+     unten eine leere Fläche bleibt. */
+  grid-template-rows: auto minmax(170px, 1fr) auto auto auto auto;
   align-items: start;
   gap: 10px 22px;
   padding: 20px 24px;
@@ -1651,7 +1654,7 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   position: relative;
   margin: 0;
   align-self: stretch;
-  min-height: 190px;
+  min-height: 170px;
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid rgba(214, 196, 140, .22);
@@ -1669,10 +1672,13 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(46%, 190px);
+  width: min(58%, 230px);
   height: auto;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 1 / 1;
   transform: translate(-50%, -50%);
+  /* Die Datei hat fast schwarze Ecken; ohne Maske stand ein Kasten im Bild. */
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 54%, transparent 74%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 54%, transparent 74%);
   filter: drop-shadow(0 8px 16px #000a);
 }
 .menu-start .menu-logo canvas {
@@ -1857,7 +1863,7 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   .menu-hall .hall b { font-size: 13px; }
   .menu-hall .hall small { display: none; }
   .menu-hall .hall-ico { width: 26px; height: 26px; }
-  .menu-hero { min-height: 96px; }
+  .menu-hero { min-height: 120px; }
   .menu-hero .menu-emblem { width: min(34%, 120px); }
   .menu-shield .diff-row { grid-template-columns: repeat(3, 1fr); }
   .menu-shield .diff-row button { text-align: center; }
