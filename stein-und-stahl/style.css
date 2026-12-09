@@ -976,7 +976,7 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   overflow: hidden;
   background: #0f1612;
 }
-.menu-art-wide canvas { display: block; width: 100%; height: 100%; }
+.menu-art-wide canvas, .menu-art-wide .keyart { display: block; width: 100%; height: 100%; object-fit: cover; }
 .menu-art-wide .menu-badge {
   position: absolute;
   right: 14px;
@@ -1093,7 +1093,18 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   background: #0a0d09;
   box-shadow: inset 0 0 0 1px #ffffff12;
 }
-.intro-art canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.intro-art canvas, .intro-art .intro-pic { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+/* Ken Burns: langsame Fahrt über das gemalte Bild. Läuft im Compositor,
+   deshalb kein Ruckeln — anders als das frühere Neuzeichnen je Takt. */
+.intro-art .intro-pic { object-fit: cover; transform-origin: 55% 45%; }
+.intro-art .intro-pic.kb { animation: kenburns 9s ease-out both; }
+@keyframes kenburns {
+  from { transform: scale(1.02) translate3d(0, 0, 0); }
+  to   { transform: scale(1.10) translate3d(-1.2%, -0.8%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-art .intro-pic.kb { animation: none; }
+}
 .intro-caption {
   position: absolute;
   left: 0;

@@ -6,7 +6,7 @@ import {
 } from './engine.js';
 import {
   UNITS, BUILDINGS, TECHS, NODE_TYPES, AGES, AGE_UP, RESOURCES,
-  DIFFICULTIES, START_POP_CAP, canAfford, costText, formatClock,
+  DIFFICULTIES, MAP_TYPES, START_POP_CAP, canAfford, costText, formatClock,
 } from './config.js';
 import {
   makeCanvas, createGroundTiles, createMacroCanvas, drawDirtTile, drawWaterTile, drawRockTile,
@@ -21,7 +21,6 @@ import { dayPhaseLabel, dayTime } from './daycycle.js';
 import { loadSettings, saveSettings as persistSettings, resetSettings } from './settings.js';
 import { settingsHtml, bindSettings, syncSettings } from './settingsui.js';
 import { music } from './music.js';
-import { paintKeyArt } from './intro.js';
 import { paintMenuBackdrop } from './menuscene.js';
 import { retroize, retroPass } from './retro.js';
 import { drawLogo, paintLogo, LOGO_DURATION } from './logo.js';
@@ -345,6 +344,16 @@ const SCATTER = {
 // Kachel: volle Kachelgröße heißt scharf, auf kleinen Bildschirmen reicht die
 // halbe Auflösung (spart Speicher und Backzeit).
 const CHUNK_TS = 64;
+// Auf großen Karten liegen bis zu 18×18 Blöcke im Speicher. Bei 64 px je
+// Kachel sind das über 300 MB nur für den Boden — auf dem Handy zu viel.
+// Deshalb wird die Blockauflösung mit der Kartengröße kleiner; auf normalen
+// Bildschirmen sieht man davon nichts, weil die Kachel ohnehin kleiner
+// gezeichnet wird als sie gemalt ist.
+function chunkResolution(size) {
+  if (size >= 140) return 32;
+  if (size >= 110) return 44;
+  return 64;
+}
 // Kacheln je Geländeblock. In der Raute deckt ein Block 16×16 Kacheln ab:
 // 1024 Bildpunkte breit und 512 hoch — groß genug für wenige Zeichenaufrufe,
 // klein genug, dass ein Block in einem Frame gebacken ist.
@@ -473,6 +482,7 @@ function buildTerrainCache() {
   for (let by = 0; by < count; by++) {
     for (let bx = 0; bx < count; bx++) blocks.set(`${bx}:${by}`, makeCanvas(bw + BLOCK_PAD * 2, bh + BLOCK_PAD * 2));
   }
+  ui.chunkTs = chunkResolution(size);
   ui.terrain = { blocks, count, bw, bh, size, cursor: 0, macroDone: false, painted: new Set() };
   bakeNextBlocks(g, 2);
   buildMinimapBase();
@@ -660,10 +670,17 @@ function drawScatterAt(c, lx, ly, tile, ts, tileAt, blocked) {
   for (const entry of table) {
     acc += entry.p;
     if (roll < acc) {
-      c.save();
-      c.translate(lx * ts, ly * ts);
-      drawScenery(c, entry.kind, Math.floor(r() * 97), ts, 1);
-      c.restore();
+      // Streudetails werden einmal je Art und Variante gerastert und danach
+      // nur kopiert. Vorher zeichnete jede Kachel ihre Büsche neu — auf einer
+      // 144er-Karte sind das mehrere zehntausend Aufrufe beim Backen.
+      const variant = Math.floor(r() * 8);
+      const spr = cachedSprite(`scatter:${entry.kind}:${variant}:${Math.round(ts)}`, ts * 0.8, ts * 0.8, (c2, w2) => {
+        c2.save();
+        c2.translate(w2 * 0.1, w2 * 0.78);
+        drawScenery(c2, entry.kind, variant * 13 + 1, ts, 1);
+        c2.restore();
+      });
+      c.drawImage(spr, lx * ts - ts * 0.1, ly * ts - ts * 0.78 + ts * 0.32);
       break;
     }
   }
@@ -683,7 +700,7 @@ function bakeNextBlocks(g, n = 1, budgetMs = 0) {
     if (cv) {
       const c = cv.getContext('2d');
       c.clearRect(0, 0, cv.width, cv.height);
-      paintBlock(c, bx, by, CHUNK_TS, g);
+      paintBlock(c, bx, by, ui.chunkTs || CHUNK_TS, g);
       t.painted.add(t.cursor);
     }
     t.cursor++;
@@ -1037,7 +1054,7 @@ function render(now) {
         if (!t.painted.has(idx) && !bakedOne) {
           const cv = t.blocks.get(`${bx}:${by}`);
           if (cv) {
-            paintBlock(cv.getContext('2d'), bx, by, CHUNK_TS, g);
+            paintBlock(cv.getContext('2d'), bx, by, ui.chunkTs || CHUNK_TS, g);
             t.painted.add(idx);
             bakedOne = true;
           }
@@ -1854,6 +1871,14 @@ function drawOrders(g, ts) {
 // Unter dem Startmenü liegt eine gezeichnete Kulisse: Siedlung am Fluss,
 // Hügel, Wald, Sonnenaufgang. Sie wird einmalig gerendert und leicht
 // parallax verschoben, wenn die Maus wandert.
+/**
+ * Kulisse hinter dem Menü: das gemalte Tal (assets/art/menu.jpg).
+ *
+ * Vorher stand hier eine im Code gezeichnete Gasse. Die war ordentlich, aber
+ * flach — gemaltes Artwork trägt ein Titelbild. Der Canvas bleibt als
+ * Rückfall, falls das Bild fehlt.
+ */
+let menuArtState = 'idle';
 function renderMenuScene() {
   const canvas = document.getElementById('menu-scene');
   if (!canvas) return;
@@ -1865,15 +1890,22 @@ function renderMenuScene() {
   const c = canvas.getContext('2d');
   if (!c) return;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // Die gemalte Gasse trägt das Menü: Marktstände links, Fachwerk mit offener
-  // Werkstatt rechts, Wimpelkette darüber — wie eine Titelszene im Vorbild.
-  try {
-    paintMenuBackdrop(c, w, h);
-    // Die Gasse auf die alte Palette bringen: harte Kanten, gesättigte Farben,
-    // sichtbare Körnung. Ohne diesen Schritt blieb das Menü weich und „modern",
-    // obwohl die Tafel darüber schon aus Holz war.
-    retroPass(c, w * dpr, h * dpr, { sharpen: 0.35, steps: 7, dither: 0.7 });
-  } catch (err) { console.warn('Menükulisse', err); }
+  const fallback = () => {
+    try { paintMenuBackdrop(c, w, h); } catch (err) { console.warn('Menükulisse', err); }
+  };
+  if (menuArtState === 'fail') { fallback(); return; }
+  if (menuArtState === 'ok') return;
+  const img = new Image();
+  img.onload = () => {
+    menuArtState = 'ok';
+    // Bild flächendeckend einsetzen und mittig beschneiden.
+    const scale = Math.max(w / img.width, h / img.height);
+    const dw = img.width * scale, dh = img.height * scale;
+    c.clearRect(0, 0, w, h);
+    c.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  };
+  img.onerror = () => { menuArtState = 'fail'; fallback(); };
+  img.src = new URL('assets/art/menu.jpg', document.baseURI).href;
 }
 
 /** Alte Startszene (Siedlung am Fluss) — bleibt für Ruhestands-Bildschirme. */
@@ -3985,6 +4017,7 @@ function showMenu(mode = 'start') {
   }
   if (settings.difficulty) ui.lastDifficulty = settings.difficulty;
   const diffKey = settings.difficulty || 'normal';
+  const mapKey = settings.mapType || ui.lastMapType || 'tal';
   const running = ui.game && !ui.game.gameOver;
   const neverBox = introEl?.querySelector('[data-intro-never]');
   if (neverBox) neverBox.checked = !settings.introOn;
@@ -4012,6 +4045,12 @@ function showMenu(mode = 'start') {
           <p class="shield-title">Schwierigkeit</p>
           <div class="diff-row" role="radiogroup" aria-label="Schwierigkeit">
             ${Object.values(DIFFICULTIES).map(d => `<button type="button" class="${d.id === diffKey ? 'on' : ''}" data-diff="${d.id}" role="radio" aria-checked="${d.id === diffKey}"><b>${d.name}</b><small>${d.desc}</small></button>`).join('')}
+          </div>
+        </div>
+        <div class="shield-plate map-plate">
+          <p class="shield-title">Karte</p>
+          <div class="diff-row map-row" role="radiogroup" aria-label="Karte">
+            ${Object.values(MAP_TYPES).map(m => `<button type="button" class="${m.id === mapKey ? 'on' : ''}" data-map="${m.id}" role="radio" aria-checked="${m.id === mapKey}"><b>${m.name}</b><small>${m.size}×${m.size} · ${m.players} Völker</small></button>`).join('')}
           </div>
         </div>
         <p class="shield-tip"><b>Tipp</b> Erst Dorfbewohner auf Holz und Beeren schicken, dann Häuser bauen.</p>
@@ -4060,7 +4099,7 @@ function showMenu(mode = 'start') {
     // Ohne Partie gibt es nichts zu feiern — dann zurück zum Startbildschirm.
     if (!ui.game) { showMenu('start'); return; }
     els.menuCard.innerHTML = `
-      <div class="menu-art-wide"><canvas id="menu-keyart" aria-hidden="true"></canvas><span class="menu-badge">${win ? 'Sieg' : 'Niederlage'}</span></div>
+      <div class="menu-art-wide"><img id="menu-keyart" class="keyart" alt="" aria-hidden="true"><span class="menu-badge">${win ? 'Sieg' : 'Niederlage'}</span></div>
       <div class="menu-logo small"><canvas id="menu-logo" aria-label="Stein &amp; Stahl"></canvas></div>
       <p class="kicker">${win ? 'SIEG' : 'NIEDERLAGE'}</p>
       <h1>${win ? 'Die Front hält!' : 'Das Dorf ist gefallen'}</h1>
@@ -4132,104 +4171,64 @@ function paintMenuLogo(animate = false) {
  * Wappen neben der Wortmarke: ein Schild mit Amboss und gekreuztem Hammer —
  * das Zeichen des Spiels, größer und in Metalloptik.
  */
+/**
+ * Wappen im Menü: das gemalte Schild aus assets/art/emblem.png.
+ *
+ * Vorher zeichnete diese Stelle ein Canvas-Schild mit Hammer und Amboss —
+ * sauber, aber ohne Leben. Jetzt steht dort das gemalte Wappen; der Canvas
+ * bleibt als Rückfall, falls das Bild nicht lädt (Offline, alter Stand).
+ */
+let emblemState = 'idle';   // 'idle' | 'ok' | 'fail'
 function paintMenuEmblem() {
   const cv = document.getElementById('menu-emblem');
   if (!cv) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = Math.max(64, cv.clientWidth || 120);
   const h = Math.max(80, cv.clientHeight || 150);
-  cv.width = Math.floor(w * dpr);
-  cv.height = Math.floor(h * dpr);
+  if (!cv.width || Math.abs(cv.width - w * dpr) > 1) {
+    cv.width = Math.floor(w * dpr);
+    cv.height = Math.floor(h * dpr);
+  }
   const c = cv.getContext('2d');
   if (!c) return;
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.clearRect(0, 0, w, h);
-  const cx = w / 2;
-  // Schildform
-  const shield = () => {
+  const drawFallback = () => {
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = '#3a2614';
     c.beginPath();
-    c.moveTo(cx - w * 0.42, h * 0.1);
-    c.lineTo(cx + w * 0.42, h * 0.1);
-    c.lineTo(cx + w * 0.42, h * 0.52);
-    c.quadraticCurveTo(cx + w * 0.4, h * 0.84, cx, h * 0.97);
-    c.quadraticCurveTo(cx - w * 0.4, h * 0.84, cx - w * 0.42, h * 0.52);
-    c.closePath();
+    c.moveTo(w * 0.5, h * 0.04);
+    c.bezierCurveTo(w * 0.9, h * 0.1, w * 0.96, h * 0.5, w * 0.5, h * 0.98);
+    c.bezierCurveTo(w * 0.04, h * 0.5, w * 0.1, h * 0.1, w * 0.5, h * 0.04);
+    c.fill();
+    c.strokeStyle = '#c9a04a';
+    c.lineWidth = Math.max(2, w * 0.04);
+    c.stroke();
+    c.fillStyle = '#f0d38a';
+    c.fillRect(w * 0.42, h * 0.3, w * 0.16, h * 0.34);
+    c.fillRect(w * 0.3, h * 0.58, w * 0.4, h * 0.1);
   };
-  // Metall
-  const metal = c.createLinearGradient(cx - w * 0.4, 0, cx + w * 0.4, h);
-  metal.addColorStop(0, '#e9eef2');
-  metal.addColorStop(0.35, '#b8c2c9');
-  metal.addColorStop(0.6, '#8e9aa2');
-  metal.addColorStop(1, '#5d686f');
-  shield();
-  c.fillStyle = metal;
-  c.fill();
-  c.strokeStyle = '#3b444a';
-  c.lineWidth = Math.max(2, w * 0.03);
-  c.stroke();
-  // Zierband
-  shield();
-  c.save();
-  c.clip();
-  c.fillStyle = 'rgba(240, 193, 74, .9)';
-  c.fillRect(0, h * 0.12, w, h * 0.035);
-  c.fillStyle = 'rgba(40, 50, 56, .18)';
-  c.fillRect(0, h * 0.55, w, h * 0.02);
-  c.restore();
-  // Hammer und Amboss
-  c.save();
-  c.translate(cx, h * 0.52);
-  // Amboss
-  c.fillStyle = '#2f383d';
-  c.beginPath();
-  c.moveTo(-w * 0.2, h * 0.06);
-  c.lineTo(w * 0.2, h * 0.06);
-  c.lineTo(w * 0.14, h * 0.02);
-  c.lineTo(w * 0.1, h * 0.02);
-  c.lineTo(w * 0.12, -h * 0.06);
-  c.lineTo(-w * 0.12, -h * 0.06);
-  c.lineTo(-w * 0.1, h * 0.02);
-  c.lineTo(-w * 0.14, h * 0.02);
-  c.closePath();
-  c.fill();
-  c.fillStyle = '#465157';
-  c.fillRect(-w * 0.16, -h * 0.05, w * 0.32, h * 0.018);
-  // Hammer, schräg darüber
-  c.rotate(-0.5);
-  c.fillStyle = '#6b4a2a';
-  c.fillRect(-w * 0.02, -h * 0.34, w * 0.055, h * 0.34);
-  c.fillStyle = '#3a4247';
-  c.beginPath();
-  c.roundRect(-w * 0.12, -h * 0.4, w * 0.26, h * 0.09, w * 0.02);
-  c.fill();
-  c.fillStyle = 'rgba(255, 255, 255, .28)';
-  c.fillRect(-w * 0.1, -h * 0.39, w * 0.2, h * 0.015);
-  c.restore();
-  // Glanzkante
-  c.save();
-  shield();
-  c.clip();
-  const shine = c.createLinearGradient(0, 0, w * 0.7, h * 0.8);
-  shine.addColorStop(0, 'rgba(255, 255, 255, .34)');
-  shine.addColorStop(0.4, 'rgba(255, 255, 255, 0)');
-  c.fillStyle = shine;
-  c.fillRect(0, 0, w, h);
-  c.restore();
+  if (emblemState === 'fail') { drawFallback(); return; }
+  if (emblemState === 'ok') return;
+  const img = new Image();
+  img.onload = () => {
+    emblemState = 'ok';
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    c.drawImage(img, 0, 0, w, h);
+  };
+  img.onerror = () => { emblemState = 'fail'; drawFallback(); };
+  img.src = new URL('assets/art/emblem.png', document.baseURI).href;
 }
 
-/** Titelfläche im Startbildschirm malen — groß, gemalt, ohne Bilddatei. */
-function paintMenuKeyArt(variant = 'title') {
-  const cv = document.getElementById('menu-keyart');
-  if (!cv) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const w = Math.max(320, cv.clientWidth || 720);
-  const h = Math.max(140, cv.clientHeight || Math.round(w * 0.44));
-  cv.width = Math.floor(w * dpr);
-  cv.height = Math.floor(h * dpr);
-  const c = cv.getContext('2d');
-  if (!c) return;
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  try { paintKeyArt(c, w, h, variant); } catch (err) { console.warn('Titelbild', err); }
+/**
+ * Bild im Ergebnis-Fenster (Sieg oder Niederlage). Gemaltes Artwork statt
+ * Canvas: die Titelfläche ist der erste Eindruck nach der Partie.
+ */
+function paintMenuKeyArt(variant = 'victory') {
+  const img = document.getElementById('menu-keyart');
+  if (!img) return;
+  const file = variant === 'defeat' ? 'assets/art/intro-3-smoke.jpg' : 'assets/art/intro-4-banner.jpg';
+  img.src = new URL(file, document.baseURI).href;
 }
 
 // Kleine Ladeanzeige: das Gelände der nächsten Partie wird vorbereitet.
@@ -4279,6 +4278,14 @@ function bindMenuEvents() {
       b.setAttribute('aria-checked', b === btn ? 'true' : 'false');
     });
     saveSettings({ difficulty: btn.dataset.diff });
+  }));
+  card.querySelectorAll('[data-map]').forEach(btn => btn.addEventListener('click', () => {
+    ui.lastMapType = btn.dataset.map;
+    card.querySelectorAll('[data-map]').forEach(b => {
+      b.classList.toggle('on', b === btn);
+      b.setAttribute('aria-checked', b === btn ? 'true' : 'false');
+    });
+    saveSettings({ mapType: btn.dataset.map });
   }));
   card.querySelector('[data-new]')?.addEventListener('click', () => {
     if (ui.game && !ui.game.gameOver && !confirm('Laufende Partie verwerfen und neu starten?')) return;
@@ -4343,7 +4350,7 @@ function saveGame() {
   if (!g || g.gameOver) return;
   try {
     const data = {
-      v: 1, time: g.time, seed: g.seed, difficulty: g.difficultyId,
+      v: 1, time: g.time, seed: g.seed, difficulty: g.difficultyId, mapType: g.mapType,
       res: g.human.res, age: g.human.age, techs: [...g.human.techs], popCap: g.human.popCap,
       units: g.units.map(u => ({ id: u.id, type: u.type, player: u.player, x: u.x, y: u.y, hp: u.hp })),
       buildings: g.buildings.map(b => ({ id: b.id, type: b.type, player: b.player, tx: b.tx, ty: b.ty, hp: b.hp, built: b.built, progress: b.progress, queue: b.queue })),
@@ -4472,7 +4479,9 @@ function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
   ui.lastDifficulty = difficulty;
   saveSettings();
   const seed = restore ? restore.seed : Math.floor(Math.random() * 99999);
-  const game = new Game({ seed, difficulty });
+  const mapType = restore ? (restore.mapType || 'tal') : (ui.lastMapType || settings.mapType || 'tal');
+  const game = new Game({ seed, difficulty, mapType });
+  ui.lastMapType = mapType;
   ui.game = game;
   loadSquads();
   renderSquads();
@@ -4496,9 +4505,10 @@ function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
       }
     }
   };
-  ui.groundTiles = createGroundTiles(CHUNK_TS);
-  ui.tileVariants = createTileVariants(CHUNK_TS);
-  ui.patterns = createTerrainPatterns(CHUNK_TS, ui.tileVariants, ui.groundTiles);
+  const chunkTs = chunkResolution(game.size);
+  ui.groundTiles = createGroundTiles(chunkTs);
+  ui.tileVariants = createTileVariants(chunkTs);
+  ui.patterns = createTerrainPatterns(chunkTs, ui.tileVariants, ui.groundTiles);
   // Figuren und Vorkommen einmal vorrastern: der erste Bildaufbau nach dem
   // Start soll nicht ruckeln, weil 40 Varianten gleichzeitig entstehen.
   primeSprites(game);

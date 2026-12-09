@@ -220,8 +220,10 @@ test('Vorspann: gemalte Bilder, überspringbar, merkt sich das Überspringen', (
   assert.match(html, /data-intro-skip/, 'Überspringen-Knopf fehlt');
   assert.match(html, /data-intro-never/, '„Nicht mehr zeigen“ fehlt');
   assert.match(introSrc, /export const INTRO_SCENES/);
-  assert.match(introSrc, /export function paintIntroScene/);
-  assert.match(introSrc, /export function paintKeyArt/);
+  // Artwork als echte Bilddateien: kein Canvas-Gemälde mehr, das bei jedem
+  // Takt neu gezeichnet werden musste.
+  assert.match(introSrc, /export function preloadIntroArt/);
+  assert.match(introSrc, /assets\/art\/intro-1-arrival\.jpg/, 'Vorspann-Bild fehlt');
   for (const id of ['arrival', 'felling', 'smoke', 'banner']) {
     assert.match(introSrc, new RegExp(`id: '${id}'`), `Vorspann-Bild fehlt: ${id}`);
   }
@@ -229,14 +231,14 @@ test('Vorspann: gemalte Bilder, überspringbar, merkt sich das Überspringen', (
   assert.match(introPlayerSrc, /Escape/, 'Vorspann lässt sich nicht mit Esc beenden');
   assert.match(mainSrc, /beginNewGame/, 'Neue Partie geht nicht über den Vorspann');
   assert.match(mainSrc, /settings\.introOn/, 'Vorspann-Schalter wird nicht gelesen');
-  // Kein Video, keine Bilddatei.
-  assert.ok(!/\.(?:png|jpe?g|webp|mp4|webm)['"]/.test(introSrc + introPlayerSrc), 'Vorspann lädt Bilddateien');
+  // Kein Video — nur gemalte Standbilder.
+  assert.ok(!/\.(?:mp4|webm)['"]/.test(introSrc + introPlayerSrc), 'Vorspann lädt ein Video');
 });
 
 test('Startbildschirm: Artwork, Fassung, Ladebalken und alle Wege ins Spiel', () => {
   assert.match(mainSrc, /menu-art-wide/, 'Artwork-Fläche fehlt');
-  assert.match(mainSrc, /paintKeyArt/, 'Artwork wird nicht gemalt');
-  assert.match(mainSrc, /menu-keyart/, 'Canvas für das Artwork fehlt');
+  assert.match(mainSrc, /menu-keyart/, 'Bildfläche für das Artwork fehlt');
+  assert.match(mainSrc, /assets\/art\//, 'Artwork-Datei wird nicht geladen');
   assert.match(mainSrc, /menu-load/, 'Ladebalken fehlt');
   assert.match(css, /\.menu-art-wide/, 'Stylesheet für das Artwork fehlt');
   assert.match(css, /\.menu-load/, 'Stylesheet für den Ladebalken fehlt');
@@ -294,11 +296,16 @@ test('Vorspann spielt erst das Logo, dann die Bilder', () => {
     assert.match(html, new RegExp(sel), `Vorspann-Element fehlt: ${sel}`);
   }
   assert.match(html, /id="intro-logo"/, 'Logo-Leinwand im Vorspann fehlt');
-  assert.match(html, /id="intro-canvas"/, 'Bilder-Leinwand im Vorspann fehlt');
+  assert.match(html, /id="intro-art"/, 'Bildfläche im Vorspann fehlt');
   assert.match(introPlayerSrc, /drawLogo/, 'Vorspann zeichnet das Logo nicht');
-  assert.match(introPlayerSrc, /paintIntroScene/, 'Vorspann zeichnet die Bilder nicht');
+  assert.match(introPlayerSrc, /showScene/, 'Vorspann zeigt keine Bilder');
+  // Ken Burns läuft als CSS-Animation, nicht als Neuzeichnen je Takt.
+  assert.match(css, /@keyframes kenburns/, 'Keine Bildfahrt im Stylesheet');
+  assert.match(css, /\.intro-pic\.kb/, 'Bildfahrt wird nicht angewendet');
   assert.match(introPlayerSrc, /LOGO_MS/, 'Vorspann kennt keine Logo-Phase');
-  assert.match(introPlayerSrc, /sfx\.anvil/, 'Hammerschlag ist nicht zu hören');
+  assert.match(introPlayerSrc, /preloadIntroArt/, 'Bilder werden nicht vorgeladen');
+  // Kein Zeichentakt mehr: der alte Abspieler malte 14-mal je Sekunde neu.
+  assert.equal(/PAINT_MS/.test(introPlayerSrc), false, 'Vorspann zeichnet wieder im Takt');
   assert.match(css, /\.intro-logo/, 'Stylesheet für das Logo fehlt');
   assert.match(css, /\.intro-stage/, 'Stylesheet für die Logo-Bühne fehlt');
 });
@@ -443,7 +450,9 @@ test('Look der Originale: feste Palette statt Verläufe', async () => {
   // Gebäude brauchen wie die Einheiten eine dunkle Umrisslinie, sonst
   // verschwimmen sie mit dem Boden.
   assert.match(mainSrc, /const dark = makeCanvas\(sw, sh\)/, 'Gebäude ohne dunklen Umriss');
-  assert.match(mainSrc, /retroPass\(c, w \* dpr, h \* dpr/, 'Menükulisse ohne Palettenfilter');
+  // Die Menükulisse ist jetzt gemaltes Artwork — kein Palettenfilter nötig;
+  // die Rückfall-Zeichnung bleibt aber erhalten.
+  assert.match(mainSrc, /paintMenuBackdrop\(c, w, h\)/, 'Rückfall-Kulisse fehlt');
   // Kein weicher Lichtverlauf über den Gebäuden mehr.
   assert.equal(/const shadeG = c\.createLinearGradient/.test(mainSrc), false,
     'Gebäude bekommen wieder einen weichen Verlauf');

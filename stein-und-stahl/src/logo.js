@@ -14,6 +14,11 @@
 const T = 0.175;
 const STROKE = 0.215; // Linienstärke für Buchstaben aus Linienzügen
 
+// Wortmarke des Spiels. An einer Stelle festgelegt, damit Titelbild,
+// Startmenü und Vorspann nie auseinanderlaufen.
+export const GAME_TITLE = 'STURM ÜBER DEM TAL';
+export const GAME_SUBTITLE = '0815 GAMES';
+
 const GLYPHS = {
   // Balken: [x, y, breite, höhe] in Einheiten der Versalhöhe
   S: { w: 0.62, rects: [[0.09, 0.00, 0.50, T], [0.09, 0.4125, 0.50, T], [0.09, 0.825, 0.50, T],
@@ -40,6 +45,16 @@ const GLYPHS = {
   5: { w: 0.60, rects: [[0.08, 0.00, 0.46, T], [0.08, 0.00, T, 0.50], [0.08, 0.40, 0.44, T],
     [0.42, 0.50, T, 0.50], [0.08, 0.80, 0.46, T]] },
   8: { w: 0.62, rings: [[0.31, 0.26, 0.34, 0.26, 0.15, 0.09], [0.31, 0.75, 0.37, 0.25, 0.17, 0.08]] },
+  // Für den neuen Titel „Sturm über dem Tal" fehlten diese Zeichen: U, R, B
+  // und das Ü. Ohne sie hätte die Wortmarke Lücken bekommen.
+  U: { w: 0.68, rects: [[0.00, 0.00, T, 0.83], [0.50, 0.00, T, 0.83], [0.00, 0.80, 0.68, T]] },
+  R: { w: 0.66, rects: [[0.08, 0.00, T, 1], [0.08, 0.00, 0.44, T], [0.08, 0.40, 0.42, T],
+    [0.44, 0.00, T, 0.56]],
+    polys: [[[0.34, 0.52], [0.50, 0.52], [0.66, 1.00], [0.46, 1.00]]] },
+  B: { w: 0.64, rects: [[0.08, 0.00, T, 1], [0.08, 0.00, 0.42, T], [0.08, 0.40, 0.40, T],
+    [0.08, 0.80, 0.42, T], [0.42, 0.00, T, 0.46], [0.40, 0.44, T, 0.52]] },
+  Ü: { w: 0.68, rects: [[0.00, 0.10, T, 0.73], [0.50, 0.10, T, 0.73], [0.00, 0.80, 0.68, T],
+    [0.13, -0.10, 0.12, 0.09], [0.43, -0.10, 0.12, 0.09]] },
 };
 
 /**
@@ -581,7 +596,7 @@ export function drawLogo(ctx, opts = {}) {
     const textX = emblem ? ew + gap : 0;
     const rest = width - textX;
     const tracking = 0.18;
-    const natAt = (cap) => measureWord('STEIN & STAHL', cap, tracking);
+    const natAt = (cap) => measureWord(GAME_TITLE, cap, tracking);
     // Die Wortmarke füllt die Restbreite; darunter bleibt Platz für den Untertitel.
     const unitNat = natAt(1);
     let cap = Math.min(height * 0.40, rest / unitNat * 0.97);
@@ -591,17 +606,18 @@ export function drawLogo(ctx, opts = {}) {
     const textW = natAt(cap);
     const tx = textX + (rest - textW) / 2;
     if (emblem) seal(0, top - height * 0.02, ew, len, 0.58);
-    drawWordAnimated(ctx, 'STEIN & STAHL', tx, top, cap, textW, time, done, 820);
+    drawWordAnimated(ctx, GAME_TITLE, tx, top, cap, textW, time, done, 820);
     if (subtitle) {
-      drawSubAnimated(ctx, '0815 GAMES', tx + textW / 2, top + cap * 1.14, cap * 0.26, time, done, 1850, true);
+      drawSubAnimated(ctx, GAME_SUBTITLE, tx + textW / 2, top + cap * 1.14, cap * 0.26, time, done, 1850, true);
     }
   } else {
     // Siegel über der Wortmarke, alles mittig in der Fläche.
     const textW = width * 0.94;
-    const natAt = (cap) => measureWord('STEIN & STAHL', cap, 0.18);
+    const natAt = (cap) => measureWord(GAME_TITLE, cap, 0.18);
     const ew = Math.min(width * 0.30, height * 0.34 * 1.39);
     const eh = ew * 0.72;
-    let cap = Math.min(height * 0.245, textW / (natAt(1)));
+    // Der lange Titel bekommt kleinere Lettern, damit er in die Fläche passt.
+    let cap = Math.min(height * 0.205, textW / natAt(1));
     const subCap = cap * 0.26;
     const gap = height * 0.045;
     const blockH = (emblem ? eh + gap : 0) + cap + (subtitle ? subCap * 2.6 : 0);
@@ -609,9 +625,9 @@ export function drawLogo(ctx, opts = {}) {
     const len = eh * 0.86;
     if (emblem) seal((width - ew) / 2, top, ew, len, 0.6);
     const textY = top + (emblem ? eh + gap : 0);
-    drawWordAnimated(ctx, 'STEIN & STAHL', (width - textW) / 2, textY, cap, textW, time, done, 880);
+    drawWordAnimated(ctx, GAME_TITLE, (width - textW) / 2, textY, cap, textW, time, done, 880);
     if (subtitle) {
-      drawSubAnimated(ctx, '0815 GAMES', width / 2, textY + cap * 1.20, subCap, time, done, 1880, true);
+      drawSubAnimated(ctx, GAME_SUBTITLE, width / 2, textY + cap * 1.20, subCap, time, done, 1880, true);
     }
   }
   ctx.restore();
