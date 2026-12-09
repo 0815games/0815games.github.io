@@ -7,15 +7,17 @@
 // Snapshots liefern; der Vergleich selbst ersetzt keine Serverregeln.
 export function createTeamWorldRuntime({role,teamId,host,until,readTeam,serverNow,publishSector,loadSector,transition,
     makePositions,showPositions,clearPositions,setIntervalFn=setInterval,clearIntervalFn=clearInterval,intervalMs=3000,
-    setTimeoutFn=setTimeout,clearTimeoutFn=clearTimeout,pulseTimeoutMs=12000}) {
+    setTimeoutFn=setTimeout,clearTimeoutFn=clearTimeout,pulseTimeoutMs=12000,transientErrorLimit=1}) {
     if (!['host','guest'].includes(role) || typeof teamId!=='string' || !/^[a-f0-9]{32}$/.test(teamId) || typeof host!=='string' || !host || !Number.isSafeInteger(until) ||
         [readTeam,serverNow,makePositions,showPositions,clearPositions,setIntervalFn,clearIntervalFn,setTimeoutFn,clearTimeoutFn].some(fn=>typeof fn!=='function') ||
         (role==='host' && typeof publishSector!=='function') ||
         (role==='guest' && (typeof loadSector!=='function' || !transition || ['enter','leave','checkpointFailed'].some(k=>typeof transition[k]!=='function') || typeof transition.session?.failPending!=='function')) ||
         !Number.isInteger(intervalMs) || intervalMs<1000 || intervalMs>10000 ||
-        !Number.isInteger(pulseTimeoutMs) || pulseTimeoutMs<1000 || pulseTimeoutMs>60000)
+        !Number.isInteger(pulseTimeoutMs) || pulseTimeoutMs<1000 || pulseTimeoutMs>60000 ||
+        !Number.isInteger(transientErrorLimit) || transientErrorLimit<1 || transientErrorLimit>10)
         throw new Error('Trupp-Weltablauf unvollständig.');
-    let phase='new', timer=null, positions=null, inFlight=null, activePulse=null, generation=0, failure=null;
+    let phase='new', timer=null, positions=null, inFlight=null, activePulse=null, generation=0, failure=null, consecutiveErrors=0;
+    const isFatalTeamError=error=>/Trupp nicht mehr aktiv|Sektor gehört zu einer anderen|Sektorstand vor Eintritt abgelaufen/i.test(error?.message || '');
     const teamCheck=async()=>{
         const team=await readTeam();
         const now=await serverNow();
@@ -52,8 +54,16 @@ export function createTeamWorldRuntime({role,teamId,host,until,readTeam,serverNo
         operation.then(()=>{if(inFlight===operation)inFlight=null;},()=>{if(inFlight===operation)inFlight=null;});
         let timeout;
         const deadline=new Promise((_,reject)=>{timeout=setTimeoutFn(()=>reject(new Error('Truppverbindung antwortet nicht.')),pulseTimeoutMs);});
-        const task=Promise.race([operation,deadline]).then(()=>run===generation, error=>{if(run===generation) fail(error);throw error;})
-            .finally(()=>clearTimeoutFn(timeout));
+        const task=Promise.race([operation,deadline]).then(()=>{
+            if (run===generation) consecutiveErrors=0;
+            return run===generation;
+        }, error=>{
+            if (run===generation) {
+                consecutiveErrors++;
+                if (isFatalTeamError(error) || consecutiveErrors>=transientErrorLimit) fail(error);
+            }
+            throw error;
+        }).finally(()=>clearTimeoutFn(timeout));
         activePulse=task;
         task.then(()=>{if(activePulse===task)activePulse=null;},()=>{if(activePulse===task)activePulse=null;});
         return task;

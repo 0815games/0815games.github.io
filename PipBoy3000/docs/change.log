@@ -20,6 +20,12 @@
 
 # CHANGELOG
 
+## v14.0.90 (Koop-Performance, Bug-Report im Koop, Popup-Kontraste & Koop-HUD, 2026-11-24)
+- **Koop-Framerate & Netzlast (`src/coop-session.js`, `src/multiplayer/firebase-coop-client.mjs`, `src/multiplayer/team-world-runtime.mjs`)**: Positions-Updates rufen nur noch `game.draw()` statt `game.renderStaticMap()` (2500 Tiles) + `UI.update()` auf; `createServerClockOffset()` cacht `.info/serverTimeOffset` für 60 s; `reservePosition`/`publishPosition`/`readPosition` nutzen einen 1,5s-Meta-Cache; `scheduleMovePulse` drosselt auf 500 ms ohne paralleles Stapeln; `transientErrorLimit: 3` verhindert sofortiges Einfrieren in `GAST-SPEICHERUNG UNTERBROCHEN` bei einzelnen Netzwerk-Aussetzern.
+- **EXP-Leiste & Bug-Report im Koop (`src/coop-session.js`, `src/ui/ui_bug_report.js`, `shell/style.css`)**: `createCoopInputController` lässt `#game-header .hud-xp`, `#bug-report-overlay`, `.pip-system-dialog-layer` und `Ctrl+Shift+B` durch; `openBugModal` mountet über aktiven `.coop-transition-lock`-Sperren (`z-index: 2147483645` auf `document.body`).
+- **Popup- & Mouseover-Lesbarkeit (`shell/style.css`)**: `.action-button:hover` / `:focus-visible`, `.coop-btn-compact:hover`, `#social-popup-coop-join` / `-reject` / `-bug` und `.coop-lock-bug-btn` setzen `background-image: none` mit eindeutigem Vollton-Hintergrund und schwarzer bzw. kontraststarker Schrift.
+- **Koop-HUD aufgeräumt (`src/coop-session.js`, `shell/style.css`)**: Entfernt die vier überflüssigen D-Pad-Buttons (`◄ ▲ ▼ ►`) aus `#coop-hud` und setzt `.coop-hud-inline` auf `top: 2.9rem` unterhalb der Zeit-/Wetterleiste.
+
 ## v14.0.89 (Koop-Beitritts-Rollback, Popup-Countdown & 3-Minuten-Einladungsfrist, 2026-11-24)
 - **Firebase-Auth-Referenz beim Weltwechsel (`src/multiplayer/team-swap-identity.mjs`)**: Prüft `network.auth?.currentUser?.uid === uid` statt Objekt-Identität, sodass Token-Refreshes während des Koop-Eintritts keinen Fehlalarm `Identität bei Weltwechsel geändert.` auslösen.
 - **Sauberer Gast-Eintritts-Rollback (`src/coop-session.js`, `src/multiplayer/guest-transition-guards.mjs`, `src/coop-input-guard.js`, `shell/style.css`)**: Gibt bei fehlgeschlagenem `joinAsGuest` vor Gameplay-Start den frischen Server-Slot-Lock, `BOOT_FENCE_KEY`, `CoopSaveGuard` und `CoopInputGuard` sauber frei (kein hängendes Overlay `VERBINDUNG ZUM TRUPP WIRD VORBEREITET …` und kein falsches `GAST-WIEDERHERSTELLUNG ERFORDERLICH` mehr); Notfall-Sperren bieten zudem einen klickbaren `🐞 BUG MELDEN`-Button.

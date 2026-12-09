@@ -37,14 +37,19 @@ function createServerClockOffset() {
     let offsetMs = 0;
     let lastNow = 0;
     let synced = false;
+    let lastSyncedAt = 0;
     const monotonic = () => {
         const next = Date.now() + offsetMs;
         if (next > lastNow) lastNow = next;
         return lastNow;
     };
     return {
-        async sync() {
+        async sync(force = false) {
             if (!window.Network?.db) return monotonic();
+            const ts = Date.now();
+            if (!force && synced && ts - lastSyncedAt < 60000) {
+                return monotonic();
+            }
             try {
                 const snap = await window.Network.db.ref('.info/serverTimeOffset').once('value');
                 const val = snap.val();
@@ -54,6 +59,7 @@ function createServerClockOffset() {
                     }
                     offsetMs = val;
                     synced = true;
+                    lastSyncedAt = Date.now();
                 }
             } catch { /* keep last known offset */ }
             return monotonic();
@@ -86,7 +92,7 @@ function createCoopInputController({window, run, stopExistingInput, canRelease, 
 
     const isAllowedTarget = target => {
         if (!target || typeof target.closest !== 'function') return false;
-        if (target.closest('[data-coop-interactive], .coop-sector-lab, #coop-hud, #coop-combat-overlay, #pip-system-dialog')) {
+        if (target.closest('[data-coop-interactive], .coop-sector-lab, #coop-hud, #coop-combat-overlay, #pip-system-dialog, .pip-system-dialog-layer, #bug-report-overlay, #game-header .hud-xp, .coop-lock-bug-btn')) {
             return true;
         }
         return false;
@@ -112,8 +118,12 @@ function createCoopInputController({window, run, stopExistingInput, canRelease, 
         if (phase !== 'active') return;
         const target = e.target;
         if (isAllowedTarget(target)) return;
+        if (typeof document !== 'undefined' && document.getElementById('bug-report-overlay')) return;
 
         if (e.type === 'keydown') {
+            if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && ((e.code === 'KeyB') || (typeof e.key === 'string' && e.key.toLowerCase() === 'b'))) {
+                return;
+            }
             if (target && typeof target.closest === 'function' && target.closest('input, textarea, select')) return;
             if (!e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
                 const k = typeof e.key === 'string' && e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -454,25 +464,6 @@ function renderCoopHud(sessionState, actions) {
     row.className = 'flex flex-wrap gap-1.5 items-center';
 
     if (sessionState.phase === 'active') {
-        if (window.Game?.state?.view === 'map' && typeof actions.move === 'function') {
-            const dpad = document.createElement('div');
-            dpad.className = 'flex items-center gap-1';
-            for (const [label, dx, dy, titleText] of [
-                ['◄', -1, 0, 'Links'],
-                ['▲', 0, -1, 'Hoch'],
-                ['▼', 0, 1, 'Runter'],
-                ['►', 1, 0, 'Rechts'],
-            ]) {
-                const stepBtn = document.createElement('button');
-                stepBtn.type = 'button';
-                stepBtn.className = 'coop-btn-compact';
-                stepBtn.textContent = label;
-                stepBtn.setAttribute('aria-label', titleText);
-                stepBtn.onclick = () => actions.move(dx, dy);
-                dpad.appendChild(stepBtn);
-            }
-            row.appendChild(dpad);
-        }
         if (sessionState.role === 'host') {
             const fightBtn = document.createElement('button');
             fightBtn.type = 'button';
@@ -1298,14 +1289,14 @@ function renderCoopHud(sessionState, actions) {
         // `CoopSaveGuard` gesperrt.
         const isProtected = () => window.CoopSaveGuard.isLocked() && window.CoopWalkActionGuard.isBlocked();
 
-        // Sektor-Publish nur bei Änderung oder spätestens alle 8 s wiederholen (SECTOR_TTL_MS = 25 s),
+        // Sektor-Publish nur bei Änderung oder spätestens alle 15 s wiederholen (SECTOR_TTL_MS = 25 s),
         // damit schnelle Schrittfolgen nicht jedes Mal 2500 Zellen erneut hochladen.
         let lastPublishedSig = null;
         let lastPublishedAt = 0;
         const cachedPublishSector = async input => {
             const sig = `${input.teamId}|${input.seed}|${input.sectorX},${input.sectorY}|${input.biome}|${input.map}`;
             const nowMs = Date.now();
-            if (sig === lastPublishedSig && nowMs - lastPublishedAt < 8000) {
+            if (sig === lastPublishedSig && nowMs - lastPublishedAt < 15000) {
                 return {teamId: input.teamId, sequence: input.sequence};
             }
             const res = await http.publishSector(input);
@@ -1340,6 +1331,9 @@ function renderCoopHud(sessionState, actions) {
             if (typeof game.renderStaticMap === 'function') game.renderStaticMap();
             if (typeof game.draw === 'function') game.draw();
             if (typeof window.UI?.update === 'function') window.UI.update();
+        };
+        const redrawPositionsOnly = () => {
+            if (typeof game.draw === 'function') game.draw();
         };
 
         const loadTargetWithRetry = async () => {
@@ -1515,33 +1509,59 @@ function renderCoopHud(sessionState, actions) {
             },
             showPositions: p => {
                 state.partnerPos = p?.getVisible?.() || null;
-                redraw();
+                redrawPositionsOnly();
             },
             clearPositions: () => {
                 state.partnerPos = null;
-                redraw();
+                redrawPositionsOnly();
             },
-            intervalMs: 2500,
-            pulseTimeoutMs: 20000,
+            intervalMs: 3000,
+            pulseTimeoutMs: 30000,
+            transientErrorLimit: 3,
         });
 
         let lastPulseAt = 0;
+        let pulseInFlight = false;
+        let movePulsePending = false;
+        const runMovePulse = () => {
+            if (state.phase !== 'active' || activeRuntime?.worldRuntime !== worldRuntime) return;
+            if (pulseInFlight) {
+                movePulsePending = true;
+                return;
+            }
+            lastPulseAt = Date.now();
+            pulseInFlight = true;
+            worldRuntime.pulse().catch(() => {}).finally(() => {
+                pulseInFlight = false;
+                if (movePulsePending && state.phase === 'active' && activeRuntime?.worldRuntime === worldRuntime) {
+                    movePulsePending = false;
+                    if (!movePulseTimer) {
+                        movePulseTimer = setTimeout(() => {
+                            movePulseTimer = null;
+                            runMovePulse();
+                        }, 300);
+                    }
+                } else {
+                    movePulsePending = false;
+                }
+            });
+        };
         const scheduleMovePulse = () => {
             const nowMs = Date.now();
-            if (nowMs - lastPulseAt >= 350) {
-                lastPulseAt = nowMs;
+            if (pulseInFlight) {
+                movePulsePending = true;
+                return;
+            }
+            if (nowMs - lastPulseAt >= 500) {
                 if (movePulseTimer) { clearTimeout(movePulseTimer); movePulseTimer = null; }
-                worldRuntime.pulse().catch(() => {});
+                runMovePulse();
                 return;
             }
             if (!movePulseTimer) {
                 movePulseTimer = setTimeout(() => {
                     movePulseTimer = null;
-                    if (state.phase === 'active' && activeRuntime?.worldRuntime === worldRuntime) {
-                        lastPulseAt = Date.now();
-                        worldRuntime.pulse().catch(() => {});
-                    }
-                }, Math.max(50, 350 - (nowMs - lastPulseAt)));
+                    runMovePulse();
+                }, Math.max(80, 500 - (nowMs - lastPulseAt)));
             }
         };
 
@@ -1856,7 +1876,7 @@ function renderCoopHud(sessionState, actions) {
             finally { checkingCombat = false; }
         };
         backgroundSyncFn = runBackgroundSync;
-        combatPollTimer = setInterval(runBackgroundSync, hasRtdbRealtime ? 3000 : 1000);
+        combatPollTimer = setInterval(runBackgroundSync, hasRtdbRealtime ? 3500 : 1200);
     }
 
     async function openSharedCombat({existing = false} = {}) {

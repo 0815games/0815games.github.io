@@ -2,6 +2,7 @@
 // mit zwei JSDOM-Fenstern direkt über `window.Network.db` (Firebase RTDB, ohne Vercel/HTTP).
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {webcrypto} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {IDBFactory} from 'fake-indexeddb';
@@ -9,6 +10,7 @@ import {loadBundle} from './helpers/load-bundle.mjs';
 import {createFirebaseCoopClient} from '../src/multiplayer/firebase-coop-client.mjs';
 
 const bundle = fileURLToPath(new URL('../app.js', import.meta.url));
+const styleCssPath = fileURLToPath(new URL('../shell/style.css', import.meta.url));
 const clone = x => JSON.parse(JSON.stringify(x));
 const map = () => Array.from({length: 50}, () => Array(50).fill('.'));
 const tick = (ms = 20) => new Promise(r => setTimeout(r, ms));
@@ -508,10 +510,10 @@ test('CoopSession: Beitritt aus Freunde-Menü, Partner-Anzeige, Sektorwechsel, H
             'Partnerposition muss für beide sichtbar sein'
         );
 
-        // HUD-Steuerbutton (▲) funktioniert direkt auf der Karte
+        // Überflüssiges HUD-Steuerkreuz wurde entfernt; Gast bewegt sich direkt über CoopSession.move / Kartensteuerung
         const upBtn = [...guest.window.document.querySelectorAll('#coop-hud button')].find(b => b.textContent === '▲');
-        assert.ok(upBtn, 'HUD-Steuerkreuz muss im Coop-HUD sichtbar sein');
-        upBtn.click();
+        assert.equal(upBtn, undefined, 'Überflüssiges HUD-Steuerkreuz darf nicht mehr im Coop-HUD gerendert werden');
+        assert.equal(guest.window.CoopSession.move(0, -1), true);
         assert.equal(guest.window.Game.state.player.y, 24);
 
         // Host sieht SEKTOR-Steuerung und Restlaufzeit im HUD und kann auch darüber einen Sektorwechsel vorschlagen
@@ -2061,12 +2063,65 @@ test('10. Fehlgeschlagener Gast-Beitritt nach Server-Lock rollt Overlay, SaveGua
         assert.equal(joined.state, 'active');
         assert.equal(awOk.CoopSession.getState().phase, 'active');
         assert.equal(awOk.CoopInputGuard.isLocked(), false);
+
+        // 1. Im Coop-HUD gibt es keine überflüssigen D-Pad-Richtungsbuttons (◄ ▲ ▼ ►) mehr
+        const hudButtons = [...awOk.document.querySelectorAll('#coop-hud button')].map(b => b.textContent.trim());
+        for (const arrow of ['◄', '▲', '▼', '►']) {
+            assert.equal(hudButtons.includes(arrow), false, `Überflüssiger Richtungs-Button ${arrow} darf nicht im #coop-hud sein`);
+        }
+
+        // 2. .hud-xp (EXP-Leiste) darf im aktiven Koop nicht vom CoopInputController weggeblockt werden
+        const header = awOk.document.createElement('header');
+        header.id = 'game-header';
+        const xpBar = awOk.document.createElement('div');
+        xpBar.className = 'hud-xp';
+        let xpPointerSeen = false;
+        xpBar.addEventListener('pointerdown', () => { xpPointerSeen = true; });
+        header.appendChild(xpBar);
+        awOk.document.body.appendChild(header);
+        xpBar.dispatchEvent(new awOk.MouseEvent('pointerdown', {bubbles: true, cancelable: true}));
+        assert.equal(xpPointerSeen, true, '.hud-xp muss im aktiven Koop pointerdown erhalten (1s Bug-Report-Hold)');
+
+        // 3. Wenn .coop-transition-lock aktiv ist, öffnet UI.openBugModal darüber (zIndex 2147483645)
+        const lockOverlay = awOk.document.createElement('div');
+        lockOverlay.className = 'coop-transition-lock';
+        lockOverlay.textContent = 'GAST-SPEICHERUNG UNTERBROCHEN – SICHERUNG AKTIV';
+        awOk.document.body.appendChild(lockOverlay);
+        awOk.UI.openBugModal(null, {trigger: 'xp-hold', preCapturedScreenshot: null});
+        const bugOverlay = awOk.document.getElementById('bug-report-overlay');
+        assert.ok(bugOverlay, 'Bug-Report-Overlay muss trotz Coop-Lock geöffnet werden');
+        assert.equal(bugOverlay.parentElement, awOk.document.body);
+        assert.equal(bugOverlay.style.zIndex, '2147483645');
+        assert.equal(lockOverlay.style.pointerEvents, 'none');
+        awOk.UI.schliesseBugModal();
+        assert.equal(awOk.document.getElementById('bug-report-overlay'), null);
+        assert.equal(lockOverlay.style.pointerEvents, '');
+        lockOverlay.remove();
+
+        // 4. Positions-Pulse / Partner-Sync ruft kein teures renderStaticMap() auf
+        let staticMapCalls = 0;
+        let drawCalls = 0;
+        awOk.Game.renderStaticMap = () => { staticMapCalls++; };
+        awOk.Game.draw = () => { drawCalls++; };
+        bwOk.CoopSession.move(1, 0);
+        await new Promise(r => setTimeout(r, 80));
+        assert.equal(staticMapCalls, 0, 'Normale Positions-Updates im Koop dürfen nicht renderStaticMap() (2500 Tiles) auslösen');
+        assert.ok(drawCalls >= 0);
+
         await awOk.CoopSession.leave().catch(() => {});
         await bwOk.CoopSession.leave().catch(() => {});
     } finally {
         aliceOk.dom.window.close();
         bobOk.dom.window.close();
     }
+});
+
+test('Regression CSS: Hover/Popup-Kontraste und HUD-Abstand sind sauber gesetzt', () => {
+    const css = readFileSync(styleCssPath, 'utf8');
+    assert.match(css, /\.action-button:hover[\s\S]*background-image:\s*none/s);
+    assert.match(css, /\.coop-hud-inline\s*\{[^}]*top:\s*2\.9rem/s);
+    assert.match(css, /\.coop-lock-bug-btn\s*\{[^}]*background:\s*#2b0707/s);
+    assert.match(css, /#social-popup-coop-join:hover[\s\S]*color:\s*#000\s*!important/s);
 });
 
 

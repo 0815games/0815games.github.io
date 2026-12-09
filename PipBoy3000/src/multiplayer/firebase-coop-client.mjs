@@ -530,11 +530,27 @@ export function createFirebaseCoopClient({
             .slice(-40);
     }
 
-    async function requireActiveMember(teamId) {
-        const {uid, session} = currentCreds();
+    const metaCache = new Map();
+    const lastSeqByTeam = new Map();
+
+    async function readMetaCached(teamId, maxAgeMs = 1500) {
+        const entry = metaCache.get(teamId);
+        const ts = Date.now();
+        if (entry && ts - entry.at < maxAgeMs) {
+            return copy(entry.meta);
+        }
         const meta = await readMeta(teamId);
+        if (meta) metaCache.set(teamId, {meta: copy(meta), at: ts});
+        else metaCache.delete(teamId);
+        return meta;
+    }
+
+    async function requireActiveMember(teamId, {cached = false} = {}) {
+        const {uid, session} = currentCreds();
+        const meta = cached ? await readMetaCached(teamId) : await readMeta(teamId);
         const t = now();
         if (!meta || meta.state !== 'active' || (meta.host !== uid && meta.guest !== uid) || !Number.isSafeInteger(meta.until) || meta.until <= t) {
+            metaCache.delete(teamId);
             throw new Error('Trupp nicht aktiv.');
         }
         assertSameSession(uid, session);
@@ -738,10 +754,10 @@ export function createFirebaseCoopClient({
     // Positions & Sector
     // -------------------------------------------------------------------------
     async function reservePosition(teamId) {
-        let knownSeq = null;
+        let knownSeq = lastSeqByTeam.get(teamId) ?? null;
         let lastErr = null;
         for (let attempt = 0; attempt < 4; attempt++) {
-            await requireActiveMember(teamId);
+            await requireActiveMember(teamId, {cached: attempt === 0});
             if (knownSeq === null) {
                 const existing = await read(`coopDirect/teams/${teamId}/positionSeq`).catch(() => null);
                 if (Number.isSafeInteger(existing) && existing >= 1) knownSeq = existing;
@@ -763,13 +779,17 @@ export function createFirebaseCoopClient({
                     return cur + 1;
                 });
                 if (res.committed && Number.isSafeInteger(res.val) && res.val >= 1) {
+                    lastSeqByTeam.set(teamId, res.val);
                     return res.val;
                 }
                 lastErr = new Error('Positionsfolge nicht bestätigt.');
             } catch (err) {
                 lastErr = err;
                 const latest = await read(`coopDirect/teams/${teamId}/positionSeq`).catch(() => null);
-                if (Number.isSafeInteger(latest) && latest >= 1) knownSeq = latest;
+                if (Number.isSafeInteger(latest) && latest >= 1) {
+                    knownSeq = latest;
+                    lastSeqByTeam.set(teamId, latest);
+                }
                 await requireActiveMember(teamId);
             }
             if (attempt < 3) {
@@ -784,7 +804,7 @@ export function createFirebaseCoopClient({
             !coord(input.x, 50) || !coord(input.y, 50) || !coord(input.sectorX, 10) || !coord(input.sectorY, 10)) {
             throw new Error('Positionsdaten ungültig.');
         }
-        const {uid, session} = await requireActiveMember(input.teamId);
+        const {uid, session} = await requireActiveMember(input.teamId, {cached: true});
         const t = now();
         await write(`coopDirect/teams/${input.teamId}/positions/${uid}`, {
             teamId: input.teamId,
@@ -801,7 +821,7 @@ export function createFirebaseCoopClient({
     }
 
     async function readPosition(teamId) {
-        const {partnerUid} = await requireActiveMember(teamId);
+        const {partnerUid} = await requireActiveMember(teamId, {cached: true});
         const pos = await read(`coopDirect/teams/${teamId}/positions/${partnerUid}`);
         if (!isObj(pos) || pos.teamId !== teamId || !Number.isSafeInteger(pos.sequence) || pos.sequence < 1 ||
             !coord(pos.x, 50) || !coord(pos.y, 50) || !coord(pos.sectorX, 10) || !coord(pos.sectorY, 10)) {

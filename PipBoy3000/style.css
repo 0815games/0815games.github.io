@@ -114,12 +114,26 @@
 .social-popup.social-popup--coop strong { color: #67e8f9; }
 .social-popup[hidden] { display: none; }
 .social-popup strong { color: #ffe34d; }
-.social-popup p { margin: .5rem 0; }
+.social-popup p { margin: .5rem 0; color: inherit; }
+#social-popup-countdown { color: #bbf7d0; }
+.social-popup.social-popup--coop #social-popup-countdown { color: #a5f3fc; }
+.social-popup.social-popup--friend #social-popup-countdown { color: #fde68a; }
+#social-popup-error { color: #fca5a5; font-weight: bold; }
 .social-popup-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .social-popup-actions .action-button[hidden] { display: none; }
+.social-popup-actions .action-button { background: #041d07; background-image: none; color: #b8ff9e; border-color: #39ff14; }
+.social-popup-actions #social-popup-coop-join { background: #042b36; background-image: none; border-color: #22d3ee; color: #cffafe; }
+.social-popup-actions #social-popup-coop-join:hover,
+.social-popup-actions #social-popup-coop-join:focus-visible { background: #22d3ee; background-image: none; border-color: #67e8f9; color: #000 !important; }
+.social-popup-actions #social-popup-coop-reject,
+.social-popup-actions #social-popup-bug { background: #2b0707; background-image: none; border-color: #ef4444; color: #fecaca; }
+.social-popup-actions #social-popup-coop-reject:hover,
+.social-popup-actions #social-popup-coop-reject:focus-visible,
+.social-popup-actions #social-popup-bug:hover,
+.social-popup-actions #social-popup-bug:focus-visible { background: #ef4444; background-image: none; border-color: #fca5a5; color: #000 !important; }
 .coop-hud-inline {
     position: absolute;
-    top: .35rem;
+    top: 2.9rem;
     right: 0;
     bottom: .35rem;
     z-index: 900;
@@ -201,9 +215,11 @@
     cursor: pointer;
     box-sizing: border-box;
 }
-.coop-btn-compact:hover:not(:disabled) {
+.coop-btn-compact:hover:not(:disabled),
+.coop-btn-compact:focus-visible:not(:disabled) {
     background: #39ff14;
-    color: #021202;
+    background-image: none;
+    color: #021202 !important;
 }
 .coop-btn-compact:disabled {
     opacity: .5;
@@ -936,7 +952,17 @@ button, .action-button, .header-btn, .shop-item-row { position: relative; z-inde
     -webkit-mask-image: radial-gradient(ellipse 84% 82% at 50% 50%, #000 62%, rgba(0, 0, 0, 0.5) 86%, transparent 100%);
     mask-image: radial-gradient(ellipse 84% 82% at 50% 50%, #000 62%, rgba(0, 0, 0, 0.5) 86%, transparent 100%);
 }
-.action-button:hover { background-color: var(--pip-green); color: #000; border-color: var(--pip-green); }
+.action-button:hover,
+.action-button:focus-visible,
+body[data-pip-theme="amber"] .action-button:hover,
+body[data-pip-theme="amber"] .action-button:focus-visible,
+body[data-pip-theme="cyan"] .action-button:hover,
+body[data-pip-theme="cyan"] .action-button:focus-visible {
+    background: var(--pip-green);
+    background-image: none;
+    color: #000 !important;
+    border-color: var(--pip-green);
+}
 .action-button:active { transform: scale(0.95); }
 .action-button:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(100%); }
 
@@ -1425,10 +1451,22 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
     outline: none;
 }
 .coop-lock-bug-btn {
+    background: #2b0707;
+    background-image: none;
     border-color: #ef4444;
-    color: #fca5a5;
+    color: #fecaca;
     font-size: 0.95rem;
     padding: 0.5rem 1rem;
+}
+.coop-lock-bug-btn:hover,
+.coop-lock-bug-btn:focus-visible {
+    background: #ef4444;
+    background-image: none;
+    border-color: #fca5a5;
+    color: #000 !important;
+}
+#bug-report-overlay {
+    z-index: 2147483645;
 }
 
 .coop-sector-lab {
