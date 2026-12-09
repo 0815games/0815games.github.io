@@ -1573,10 +1573,15 @@ function drawCritters(now, x0, y0, x1, y1, ts) {
 
 function drawCloudShadows(now, x0, y0, x1, y1, ts) {
   const t = now / 1000;
+  // Vier kleinere Wolken statt drei riesiger. Eine einzelne Wolke mit 9–12
+  // Kacheln Radius deckte ein Drittel des Bildes ab; ihre gerade Kante las sich
+  // wie eine schiefe Fläche über der ganzen Karte — genau der Eindruck, der
+  // das Bild „schief" wirken ließ.
   const blobs = [
-    { x: 0.18, y: 0.22, r: 9, speed: 0.04, seed: 1 },
-    { x: 0.62, y: 0.48, r: 12, speed: 0.03, seed: 2 },
-    { x: 0.35, y: 0.78, r: 8, speed: 0.05, seed: 3 },
+    { x: 0.18, y: 0.24, r: 4.4, speed: 0.04, seed: 1 },
+    { x: 0.58, y: 0.42, r: 5.2, speed: 0.03, seed: 2 },
+    { x: 0.34, y: 0.72, r: 3.8, speed: 0.05, seed: 3 },
+    { x: 0.78, y: 0.14, r: 4.0, speed: 0.035, seed: 4 },
   ];
   ctx.save();
   for (const b of blobs) {
@@ -1584,26 +1589,25 @@ function drawCloudShadows(now, x0, y0, x1, y1, ts) {
     const span = (x1 - x0) + size * 2;
     const cx = x0 + ((b.x * span + t * b.speed * ts * 10) % span) - size;
     const cy = y0 + b.y * ((y1 - y0) + size * 2) - size;
-    // Wolkenschatten als abgegrenzte, leicht ausgefranste Fläche mit einer
-    // Stufe — kein weicher Lichtkegel. Weiche Schatten waren einer der
-    // deutlichsten Unterschiede zu den Originalen.
+    // Wolkenumriss aus vielen kleinen Bögen: dadurch franst die Kante aus und
+    // steht nicht mehr als gerade Linie im Gras. Der Schatten bleibt eine
+    // Fläche in einer Tonstufe (kein weicher Verlauf) — nur eben nicht mehr
+    // ein Vieleck mit zwölf Ecken.
+    const edge = 22;
     const pts = [];
-    const edge = 14;
     for (let i = 0; i < edge; i++) {
       const a = (i / edge) * Math.PI * 2;
-      const jitter = 0.82 + ((Math.sin(i * 7.3 + b.seed) + 1) / 2) * 0.3;
-      pts.push([cx + Math.cos(a) * size * jitter, cy + Math.sin(a) * size * 0.62 * jitter]);
+      const lump = 0.86 + Math.sin(i * 2.7 + b.seed) * 0.06 + Math.sin(i * 5.1 + b.seed * 3) * 0.04;
+      pts.push([Math.cos(a) * size * lump, Math.sin(a) * size * 0.55 * lump]);
     }
-    ctx.fillStyle = 'rgba(18, 30, 16, .07)';
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (const [x2, y2] of pts.slice(1)) ctx.lineTo(x2, y2);
-    ctx.closePath();
-    ctx.fill();
     ctx.fillStyle = 'rgba(18, 30, 16, .05)';
     ctx.beginPath();
-    ctx.moveTo(pts[0][0] + size * 0.12, pts[0][1] - size * 0.05);
-    for (const [x2, y2] of pts.slice(1)) ctx.lineTo(x2 + size * 0.12, y2 - size * 0.05);
+    pts.forEach(([px, py], i) => {
+      const q = pts[(i + 1) % pts.length];
+      const mx = (px + q[0]) / 2, my = (py + q[1]) / 2;
+      if (i === 0) ctx.moveTo(mx, my);
+      else ctx.quadraticCurveTo(px, py, mx, my);
+    });
     ctx.closePath();
     ctx.fill();
   }

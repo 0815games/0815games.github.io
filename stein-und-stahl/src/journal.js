@@ -7,8 +7,8 @@ const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 const KEY_SEEN = 'stein-stahl.seen.v1';
 
-export const APP_VERSION = '1.15.0';
-export const APP_VERSION_NAME = 'Der Boden';
+export const APP_VERSION = '1.16.0';
+export const APP_VERSION_NAME = 'Flacherer Blick';
 
 // -------------------------------------------------- Was ist neu?
 // Merkt sich, welche Fassung der Spieler zuletzt gesehen hat. Solange das
@@ -74,6 +74,17 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.16.0',
+    name: 'Flacherer Blick',
+    date: '2026-12-15',
+    entries: [
+      ['besser', 'Die Karte war genau 2:1 gestaucht, also ein sehr steiler Blick von oben. Beim Spielen wirkte das Feld dadurch wie eine schräge Fläche, auf der die Figuren verrutschen. Die Raute ist jetzt flacher (etwa 1:0,42 wie in den Originalen), und alles rechnet weiter mit derselben Projektion — Ziehen, Tasten, Klicks und Zoom bleiben unverändert.'],
+      ['besser', 'Figuren und Bäume waren für den steilen Blick zusätzlich gestaucht; auf der flacheren Karte stehen sie jetzt aufrechter und wirken nicht mehr wie Zwerge.'],
+      ['fix', 'Die Wolkenschatten waren bis zu zwölf Kacheln groß. Ihre gerade Kante lief als heller/dunkler Keil über ein Drittel des Bildes und machte den schiefen Eindruck schlimmer. Jetzt vier kleinere Wolken mit ausgefranstem Rand.'],
+      ['neu', 'Zwei Tests sichern das: die Rautenstauchung muss im spielbaren Bereich liegen, und keine Wolke darf größer als sechs Kacheln sein.'],
+    ],
+  },
   {
     version: '1.15.0',
     name: 'Der Boden',

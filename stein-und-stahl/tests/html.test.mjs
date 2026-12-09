@@ -901,3 +901,14 @@ test('Makro-Textur ist neutral und wird schwach aufgetragen', () => {
   assert.equal(/rgba\(190, 208, 116, \.34\)/.test(spriteSrc), false, 'alte grüne Makro-Flecken sind zurück');
   assert.match(mainSrc, /globalAlpha = 0\.16;/, 'Makro wird zu stark aufgetragen');
 });
+
+test('Wolkenschatten sind klein und ausgefranst, keine schiefe Fläche', () => {
+  // Eine Wolke mit 9–12 Kacheln Radius deckte ein Drittel des Bildes ab; ihre
+  // gerade Kante las sich wie eine schiefe Fläche über der Karte.
+  const body = mainSrc.slice(mainSrc.indexOf('function drawCloudShadows('),
+    mainSrc.indexOf('function drawResourceNode('));
+  const radii = [...body.matchAll(/r: ([\d.]+)/g)].map((m) => Number(m[1]));
+  assert.ok(radii.length >= 3, 'Wolkenliste fehlt');
+  assert.ok(Math.max(...radii) <= 6, `Wolke mit Radius ${Math.max(...radii)} Kacheln ist zu groß`);
+  assert.match(body, /quadraticCurveTo\(px, py, mx, my\)/, 'Wolkenrand ist nicht ausgefranst');
+});
