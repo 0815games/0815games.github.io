@@ -1,16 +1,16 @@
   Dorf ganz im Bild: 192/360 px breit, Zoom 0.5
 ✓ handy-klein 360×640  (55 fps)
   Dorf ganz im Bild: 205/390 px breit, Zoom 0.53
-✓ handy 390×844  (44 fps)
+✓ handy 390×844  (53 fps)
   Dorf ganz im Bild: 231/440 px breit, Zoom 0.6
-✓ handy-gross 440×956  (47 fps)
+✓ handy-gross 440×956  (37 fps)
   Dorf ganz im Bild: 384/844 px breit, Zoom 1
 ✓ handy-quer 844×390  (60 fps)
   Dorf ganz im Bild: 384/768 px breit, Zoom 1
 ✓ tablet 768×1024  (60 fps)
   Dorf ganz im Bild: 384/1280 px breit, Zoom 1
-✓ laptop 1280×800  (38 fps)
+✓ laptop 1280×800  (32 fps)
   Dorf ganz im Bild: 384/1920 px breit, Zoom 1
-✓ desktop 1920×1080  (20 fps)
+✓ desktop 1920×1080  (21 fps)
 
 Alle 7 Größen in Ordnung.
