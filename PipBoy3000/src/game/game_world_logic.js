@@ -376,11 +376,29 @@ window.CaravanTrader = {
                     if (!Game.state.discoveredPOIs[sk]) Game.state.discoveredPOIs[sk] = [];
                     if (!Game.state.discoveredPOIs[sk].includes(t)) Game.state.discoveredPOIs[sk].push(t);
                     found.push(`${typeNames[t]} [${tx},${ty}]`);
+                    if (typeof Game.addNotebookNote === 'function') {
+                        Game.addNotebookNote({
+                            id: `scout_${t}_${tx}_${ty}`,
+                            title: `Späher-Hinweis: ${typeNames[t]}`,
+                            text: `Karawanen-Späher haben bei Sektor [${tx}, ${ty}] den Standort „${typeNames[t]}“ verzeichnet.`,
+                            sectorX: tx, sectorY: ty, source: 'Karawanen-Späher', category: 'ort'
+                        });
+                    }
                 }
             }
         }
         const city = typeof WorldGen !== 'undefined' && WorldGen.locations?.city;
-        if (city) found.push(`Rusty Springs [${city.x},${city.y}]`);
+        if (city) {
+            found.push(`Rusty Springs [${city.x},${city.y}]`);
+            if (typeof Game.addNotebookNote === 'function') {
+                Game.addNotebookNote({
+                    id: `scout_city_${city.x}_${city.y}`,
+                    title: 'Späher-Hinweis: Rusty Springs',
+                    text: `Die Karawane steuert regelmäßig Rusty Springs in Sektor [${city.x}, ${city.y}] an.`,
+                    sectorX: city.x, sectorY: city.y, source: 'Karawanen-Späher', category: 'ort'
+                });
+            }
+        }
         if (typeof Game.updateQuestProgress === 'function') Game.updateQuestProgress('caravan', 'any', 1);
         const msg = found.length > 0 ? `Späher-Karte: ${found.join(' • ')}` : 'Keine Dungeons im Umkreis von 2 Sektoren gemeldet.';
         if (typeof UI !== 'undefined') {
@@ -445,6 +463,20 @@ Object.assign(Game, {
             storage: this.state.savedCampStorage || []
         };
         this.state.savedCampStorage = null;
+        if (Array.isArray(this.state.currentMap)) {
+            let removedWater = false;
+            for (let ty = 0; ty < this.state.currentMap.length; ty++) {
+                const row = this.state.currentMap[ty];
+                if (!Array.isArray(row)) continue;
+                for (let tx = 0; tx < row.length; tx++) {
+                    if (row[tx] === 'b' || row[tx] === 'p') {
+                        row[tx] = '.';
+                        removedWater = true;
+                    }
+                }
+            }
+            if (removedWater && typeof this.renderStaticMap === 'function') this.renderStaticMap();
+        }
         
         UI.log(`Lager aufgeschlagen! (Stufe ${startLevel})`, "text-green-400 font-bold");
         if (typeof this.updateQuestProgress === 'function') this.updateQuestProgress('camp', 'deploy', 1);

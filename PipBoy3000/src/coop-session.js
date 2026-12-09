@@ -106,6 +106,8 @@ function createCoopInputController({window, run, stopExistingInput, canRelease, 
 
     const step = direction => {
         if (!direction || run.getPhase() !== 'active') return;
+        if (typeof document !== 'undefined' && document.getElementById('bug-report-overlay')) return;
+        if (typeof window !== 'undefined' && typeof window.UI?.istBlockierendesOverlayOffen === 'function' && window.UI.istBlockierendesOverlayOffen()) return;
         const now = clock();
         if (Number.isFinite(now) && lastStep !== null && now - lastStep < minStepMs) return;
         if (Number.isFinite(now)) lastStep = now;
@@ -394,10 +396,20 @@ function renderCoopHud(sessionState, actions) {
     }
 
     if (sessionState.pendingSector) {
+        const secWrap = document.createElement('div');
+        secWrap.className = 'flex items-center justify-between gap-2 text-cyan-300';
         const secNotice = document.createElement('p');
-        secNotice.className = 'text-cyan-300';
         secNotice.textContent = `⏳ SEKTORWECHSEL NACH [${sessionState.pendingSector.toX},${sessionState.pendingSector.toY}] ANGEFRAGT …`;
-        panel.appendChild(secNotice);
+        secWrap.appendChild(secNotice);
+        if (typeof actions.cancelSector === 'function') {
+            const cancelSecBtn = document.createElement('button');
+            cancelSecBtn.type = 'button';
+            cancelSecBtn.className = 'coop-btn-compact border-red-500 text-red-300 shrink-0';
+            cancelSecBtn.textContent = 'ABBRECHEN';
+            cancelSecBtn.onclick = () => actions.cancelSector();
+            secWrap.appendChild(cancelSecBtn);
+        }
+        panel.appendChild(secWrap);
     }
 
     if (sessionState.dungeon && sessionState.dungeon.status === 'active') {
@@ -485,18 +497,17 @@ function renderCoopHud(sessionState, actions) {
                 };
                 row.appendChild(dunToggle);
             }
-
-            if (curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) && typeof actions.proposeSector === 'function') {
-                const secToggle = document.createElement('button');
-                secToggle.type = 'button';
-                secToggle.className = 'coop-btn-compact border-cyan-500 text-cyan-300';
-                secToggle.textContent = hud.dataset.sectorOpen === '1' ? 'SEKTOR ▾' : 'SEKTOR ▸';
-                secToggle.onclick = () => {
-                    hud.dataset.sectorOpen = hud.dataset.sectorOpen === '1' ? '0' : '1';
-                    renderCoopHud(sessionState, actions);
-                };
-                row.appendChild(secToggle);
-            }
+        }
+        if (curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) && typeof actions.proposeSector === 'function') {
+            const secToggle = document.createElement('button');
+            secToggle.type = 'button';
+            secToggle.className = 'coop-btn-compact border-cyan-500 text-cyan-300';
+            secToggle.textContent = hud.dataset.sectorOpen === '1' ? 'SEKTOR ▾' : 'SEKTOR ▸';
+            secToggle.onclick = () => {
+                hud.dataset.sectorOpen = hud.dataset.sectorOpen === '1' ? '0' : '1';
+                renderCoopHud(sessionState, actions);
+            };
+            row.appendChild(secToggle);
         }
         if (typeof actions.openTrade === 'function') {
             const tradeBtn = document.createElement('button');
@@ -542,7 +553,7 @@ function renderCoopHud(sessionState, actions) {
 
     panel.appendChild(row);
 
-    if (sessionState.phase === 'active' && sessionState.role === 'host' && hud.dataset.sectorOpen === '1' &&
+    if (sessionState.phase === 'active' && hud.dataset.sectorOpen === '1' &&
         curSec && Number.isInteger(curSec.x) && Number.isInteger(curSec.y) && typeof actions.proposeSector === 'function') {
         const maxW = Number.isInteger(window.Game?.WORLD_W) ? window.Game.WORLD_W : 10;
         const maxH = Number.isInteger(window.Game?.WORLD_H) ? window.Game.WORLD_H : 10;
@@ -710,6 +721,9 @@ function renderCoopHud(sessionState, actions) {
                 const sec = window.Game?.state?.sector;
                 if (!sec || !activeRuntime?.proposeBoundary) return;
                 activeRuntime.proposeBoundary({dx, dy, sectorX: sec.x, sectorY: sec.y});
+            },
+            cancelSector: () => {
+                if (activeRuntime?.cancelBoundary) activeRuntime.cancelBoundary();
             },
             startCombat: () => api.startCombat().catch(err => {
                 state.lastError = err?.message || 'Kampfstart fehlgeschlagen.';
@@ -1354,9 +1368,29 @@ function renderCoopHud(sessionState, actions) {
             throw lastErr || new Error('Zielkarte des Gastgebers nicht verfügbar.');
         };
 
+        let handoffInProgress = false;
+        let pendingProposalRef = null;
+        let cancelRequested = false;
+
+        const hydrateVisitedSectorForHost = prop => {
+            if (role !== 'host' || !game?.state || !game?.worldData || !prop) return;
+            const key = `${prop.toX},${prop.toY}`;
+            if (Object.hasOwn(game.worldData, key)) return;
+            if (!Array.isArray(game.state.visitedSectors) || !game.state.visitedSectors.includes(key)) return;
+            if (!window.WorldGen || typeof window.WorldGen.createIsolated !== 'function') return;
+            const gen = window.WorldGen.createIsolated();
+            if (!gen || typeof gen.setSeed !== 'function' || typeof gen.getSectorBiome !== 'function' || typeof gen.createSector !== 'function') return;
+            gen.setSeed(game.state.worldSeed);
+            const biome = gen.getSectorBiome(prop.toX, prop.toY);
+            const map = gen.createSector(game.MAP_W, game.MAP_H, prop.toX, prop.toY);
+            if (typeof gen.placeWaterSources === 'function') gen.placeWaterSources(map, prop.toX, prop.toY);
+            game.worldData[key] = {layout: map, biome};
+        };
+
         const runSectorHandoff = async () => {
-            if (sectorChangeBusy || state.phase !== 'active') return;
+            if (handoffInProgress || state.phase !== 'active') return;
             sectorChangeBusy = true;
+            handoffInProgress = true;
             try {
                 const adapter = createTeamSectorGameAdapter({game, isProtected, isCurrent, redraw});
                 const handoff = createTeamSectorHandoff({
@@ -1365,6 +1399,7 @@ function renderCoopHud(sessionState, actions) {
                     isProtected,
                     isCurrent,
                     prepareTarget: async prop => {
+                        if (role === 'host') hydrateVisitedSectorForHost(prop);
                         const prepared = role === 'host'
                             ? await (async () => {
                                 const p = prepareTeamTargetSector({
@@ -1408,17 +1443,49 @@ function renderCoopHud(sessionState, actions) {
                     if (!isCurrent() || state.phase !== 'active') break;
                     await new Promise(r => setTimeout(r, 250));
                 }
+                if (walkRuntime?.getPhase?.() === 'active' && typeof walkRuntime.rebindWalker === 'function') {
+                    walkRuntime.rebindWalker();
+                }
+                if (typeof game.renderStaticMap === 'function') game.renderStaticMap();
+                if (typeof game.draw === 'function') game.draw();
+                if (typeof window.UI?.update === 'function') window.UI.update();
                 window.UI?.log?.(`Koop-Team wechselte in Sektor [${game.state.sector.x},${game.state.sector.y}].`, 'text-blue-400');
             } catch (err) {
-                state.lastError = err?.message || 'Sektorwechsel abgebrochen.';
+                const msg = err?.message || 'Sektorwechsel abgebrochen.';
+                state.lastError = msg;
+                window.UI?.log?.(msg, 'text-red-400');
             } finally {
+                handoffInProgress = false;
                 sectorChangeBusy = false;
+                state.pendingSector = null;
+                pendingProposalRef = null;
                 notifyUi();
             }
         };
 
+        const cancelBoundary = () => {
+            const prop = pendingProposalRef;
+            cancelRequested = true;
+            if (!prop || prop.status !== 'pending') {
+                sectorChangeBusy = false;
+                state.pendingSector = null;
+                pendingProposalRef = null;
+                notifyUi();
+                return;
+            }
+            Promise.resolve().then(async () => {
+                await travelClient.respond(prop, 'cancelled').catch(() => {});
+                window.UI?.log?.('Sektorwechsel-Anfrage abgebrochen.', 'text-yellow-400');
+            }).finally(() => {
+                sectorChangeBusy = false;
+                state.pendingSector = null;
+                pendingProposalRef = null;
+                notifyUi();
+            });
+        };
+
         const proposeBoundary = ({dx, dy, sectorX, sectorY}) => {
-            if (role !== 'host' || sectorChangeBusy || state.phase !== 'active') return;
+            if (sectorChangeBusy || handoffInProgress || state.phase !== 'active') return;
             const toX = sectorX + dx;
             const toY = sectorY + dy;
             if (toX < 0 || toX >= game.WORLD_W || toY < 0 || toY >= game.WORLD_H) {
@@ -1426,17 +1493,32 @@ function renderCoopHud(sessionState, actions) {
                 return;
             }
             sectorChangeBusy = true;
+            cancelRequested = false;
             state.pendingSector = {toX, toY};
             notifyUi();
             Promise.resolve().then(async () => {
-                const proposal = await travelClient.request(toX, toY);
-                window.UI?.log?.('Sektorwechsel vorgeschlagen – warte auf Zustimmung des Partners …', 'text-yellow-400');
-                for (let i = 0; i < 50; i++) {
-                    if (state.phase !== 'active') break;
+                let proposal = null;
+                try {
+                    proposal = await travelClient.request(toX, toY);
+                } catch (reqErr) {
+                    if (/bereits offen/i.test(reqErr?.message || '')) {
+                        const existing = await travelClient.read().catch(() => null);
+                        if (existing?.status === 'pending' && existing.initiator !== window.Network?.myId) {
+                            window.UI?.log?.('Partner hat bereits einen Sektorwechsel vorgeschlagen – bitte im Fenster bestätigen.', 'text-cyan-300');
+                            guestTravelSyncFn?.();
+                            return;
+                        }
+                    }
+                    throw reqErr;
+                }
+                pendingProposalRef = proposal;
+                window.UI?.log?.(`Sektorwechsel nach [${toX},${toY}] vorgeschlagen – warte auf Zustimmung des Partners …`, 'text-yellow-400');
+                for (let i = 0; i < 65; i++) {
+                    if (state.phase !== 'active' || cancelRequested) break;
                     const latest = await travelClient.read();
                     if (latest?.id === proposal.id && latest.status === 'accepted') {
-                        sectorChangeBusy = false;
                         state.pendingSector = null;
+                        pendingProposalRef = null;
                         notifyUi();
                         await runSectorHandoff();
                         return;
@@ -1445,14 +1527,20 @@ function renderCoopHud(sessionState, actions) {
                         window.UI?.log?.('Partner hat den Sektorwechsel abgelehnt – ihr bleibt hier.', 'text-yellow-400');
                         break;
                     }
-                    await new Promise(r => setTimeout(r, 400));
+                    if (!latest || latest.id !== proposal.id || ['cancelled', 'expired'].includes(latest.status)) {
+                        break;
+                    }
+                    await new Promise(r => setTimeout(r, 450));
                 }
             }).catch(err => {
                 window.UI?.log?.(err?.message || 'Sektorwechsel fehlgeschlagen.', 'text-red-400');
             }).finally(() => {
-                sectorChangeBusy = false;
-                state.pendingSector = null;
-                notifyUi();
+                if (!handoffInProgress) {
+                    sectorChangeBusy = false;
+                    state.pendingSector = null;
+                    pendingProposalRef = null;
+                    notifyUi();
+                }
             });
         };
 
@@ -1614,6 +1702,8 @@ function renderCoopHud(sessionState, actions) {
             walkInput,
             actionProof,
             proposeBoundary,
+            cancelBoundary,
+            isHandoffInProgress: () => handoffInProgress,
             setSectorTravelUi: ui => { sectorTravelUi = ui; },
             getSectorTravelUi: () => sectorTravelUi,
             walking: true,
@@ -1746,11 +1836,12 @@ function renderCoopHud(sessionState, actions) {
         const hasRtdbRealtime = typeof window.Network?.db?.ref === 'function';
 
         let consentOpen = false;
-        const runGuestTravelCheck = async () => {
+        const runTravelCheck = async () => {
             if (state.phase !== 'active' || consentOpen) return;
             try {
                 const proposal = await travelClient.read();
                 if (!proposal || proposal.status !== 'pending') return;
+                if (proposal.initiator === window.Network?.myId) return;
                 if (typeof window.CoopSectorTravelUI?.open !== 'function') return;
                 consentOpen = true;
                 const travelUi = window.CoopSectorTravelUI.open({
@@ -1762,7 +1853,7 @@ function renderCoopHud(sessionState, actions) {
                 });
                 activeRuntime?.setSectorTravelUi?.(travelUi);
                 try {
-                    for (let i = 0; i < 30 && state.phase === 'active'; i++) {
+                    for (let i = 0; i < 32 && state.phase === 'active'; i++) {
                         const latest = await travelClient.read().catch(() => null);
                         if (!latest || latest.id !== proposal.id || latest.status !== 'pending') {
                             if (latest?.id === proposal.id && latest.status === 'accepted') {
@@ -1779,12 +1870,8 @@ function renderCoopHud(sessionState, actions) {
             } catch { /* ignore transient poll failure */ }
             finally { consentOpen = false; }
         };
-        if (role === 'guest') {
-            guestTravelSyncFn = runGuestTravelCheck;
-            sectorPollTimer = setInterval(runGuestTravelCheck, hasRtdbRealtime ? 4000 : 2000);
-        } else {
-            guestTravelSyncFn = null;
-        }
+        guestTravelSyncFn = runTravelCheck;
+        sectorPollTimer = setInterval(runTravelCheck, hasRtdbRealtime ? 2500 : 1500);
 
         let checkingCombat = false;
         const runBackgroundSync = async () => {
@@ -2249,6 +2336,9 @@ function renderCoopHud(sessionState, actions) {
         },
         move(dx, dy) {
             if (!api.isWalking() || !activeRuntime?.walkRuntime) return false;
+            if (activeRuntime?.isHandoffInProgress?.()) return false;
+            if (typeof document !== 'undefined' && document.getElementById('bug-report-overlay')) return false;
+            if (typeof window.UI?.istBlockierendesOverlayOffen === 'function' && window.UI.istBlockierendesOverlayOffen()) return false;
             try {
                 const moved = activeRuntime.walkRuntime.move(dx, dy);
                 if (moved) return true;

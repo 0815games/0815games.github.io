@@ -3,6 +3,7 @@
     "_neueRadWolke",
     "addAmmoStock",
     "addItem",
+    "addNotebookNote",
     "addRadiation",
     "addToInventory",
     "ammoStockOf",

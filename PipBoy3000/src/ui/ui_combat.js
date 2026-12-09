@@ -89,7 +89,7 @@ Object.assign(UI, {
 
         // 3. TARGETING SCOPE
         const scopeBox = document.createElement('div');
-        scopeBox.className = "relative w-full max-w-md aspect-square border-2 border-green-500/30 rounded-lg flex items-center justify-center bg-green-900/5 shadow-[inset_0_0_50px_rgba(0,255,0,0.1)]";
+        scopeBox.className = "relative w-full max-w-md aspect-square flex items-center justify-center bg-transparent";
         
         const monsterImg = (typeof UI.monsterArtworkPath === 'function') ? UI.monsterArtworkPath(Combat.enemy) : null;
         scopeBox.innerHTML = `

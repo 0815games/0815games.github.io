@@ -436,17 +436,23 @@ Object.assign(Game, {
             }
             return;
         }
-        
-        const encounterChance = (this.state.dungeonLevel || 0) > 0 ? 0.012 : 0.03;
-        if(Math.random() < encounterChance && !['=', '+', 'V', 'C', 'O', 'Z', 'E', 'v', 'X', 'B', 'N', 'W'].includes(t) && typeof this.startCombat === 'function') { this.startCombat(); return; }
-        if (!(this.state.dungeonLevel > 0) && !['=', '+', 'V', 'C', 'O', 'Z', 'E', 'v', 'X', 'B', 'N', 'W'].includes(t) && window.WastelandEvents) {
-            if ((this.state._eventCooldown || 0) > 0) {
-                this.state._eventCooldown--;
-            } else if (Math.random() < 0.025) {
+        if (t === '!') {
+            this.state.currentMap[ny][nx] = '.';
+            if (!this.state.triggeredEvents) this.state.triggeredEvents = {};
+            const evKey = `${this.state.sector.x},${this.state.sector.y}:${nx},${ny}`;
+            this.state.triggeredEvents[evKey] = true;
+            this.state.player.x = nx;
+            this.state.player.y = ny;
+            this.reveal(nx, ny);
+            if (typeof this.renderStaticMap === 'function') this.renderStaticMap();
+            if (window.WastelandEvents && typeof window.WastelandEvents.triggerRandom === 'function') {
                 window.WastelandEvents.triggerRandom();
                 return;
             }
         }
+        
+        const encounterChance = (this.state.dungeonLevel || 0) > 0 ? 0.012 : 0.03;
+        if(Math.random() < encounterChance && !['=', '+', 'V', 'C', 'O', 'Z', 'E', 'v', 'X', 'B', 'N', 'W', '!'].includes(t) && typeof this.startCombat === 'function') { this.startCombat(); return; }
         if(typeof UI !== 'undefined' && UI.update) UI.update();
     },
 
@@ -526,6 +532,26 @@ Object.assign(Game, {
             this.worldData[key]={layout:map, biome:biome};
         }
         this.state.currentMap = this.worldData[key].layout;
+        if (this.state.triggeredEvents && Array.isArray(this.state.currentMap)) {
+            for (let ty = 0; ty < this.state.currentMap.length; ty++) {
+                const row = this.state.currentMap[ty];
+                if (!Array.isArray(row)) continue;
+                for (let tx = 0; tx < row.length; tx++) {
+                    if (row[tx] === '!' && this.state.triggeredEvents[`${sx},${sy}:${tx},${ty}`]) {
+                        row[tx] = '.';
+                    }
+                }
+            }
+        }
+        if (this.state.camp && this.state.camp.sector && Number(this.state.camp.sector.x) === sx && Number(this.state.camp.sector.y) === sy && Array.isArray(this.state.currentMap)) {
+            for (let ty = 0; ty < this.state.currentMap.length; ty++) {
+                const row = this.state.currentMap[ty];
+                if (!Array.isArray(row)) continue;
+                for (let tx = 0; tx < row.length; tx++) {
+                    if (row[tx] === 'b' || row[tx] === 'p') row[tx] = '.';
+                }
+            }
+        }
         if(typeof WorldGen !== 'undefined' && WorldGen.placeWaterSources) WorldGen.placeWaterSources(this.state.currentMap, sx, sy);
         if(!this.state.visitedSectors.includes(key)) this.state.visitedSectors.push(key);
         

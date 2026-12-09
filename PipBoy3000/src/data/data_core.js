@@ -108,12 +108,12 @@ window.GameData.questDefs = [
         type: "kill", target: "radRoach", amount: 3, minLvl: 1, reward: { xp: 50, caps: 25 } 
     },
     { 
-        id: "q_backpack", title: "Der Packesel", desc: "Sammle Material (5× Schrottmetall, 2× Schrauben) und baue ein Rucksack-Gestell an der Werkbank in Rusty Springs.", 
-        type: "collect", target: "backpack_frame", navTarget: "city", amount: 1, preReq: "q_start", minLvl: 1, reward: { xp: 100, items: [{id:'leather', c:4}] }
+        id: "q_explore", title: "Licht am Horizont", desc: "Dein Pip-Boy empfängt ein Handelssignal aus 'Rusty Springs'. Folge der Peilung und betritt die Stadt für Waffen, Handel & Werkbank.", 
+        type: "visit", target: "city", navTarget: "city", amount: 1, preReq: "q_start", minLvl: 1, reward: { xp: 150, caps: 50, items: [{id:'stimpack', c:2}] } 
     },
     { 
-        id: "q_explore", title: "Licht am Horizont", desc: "Gerüchten zufolge gibt es eine befestigte Siedlung namens 'Rusty Springs'. Folge dem Kompass und betritt die Stadt.", 
-        type: "visit", target: "city", navTarget: "city", amount: 1, preReq: "q_backpack", minLvl: 1, reward: { xp: 150, caps: 50, items: [{id:'stimpack', c:2}] } 
+        id: "q_backpack", title: "Der Packesel", desc: "Sammle Material (5× Schrottmetall, 2× Schrauben) und baue ein Rucksack-Gestell an der Werkbank in Rusty Springs.", 
+        type: "collect", target: "backpack_frame", navTarget: "city", amount: 1, preReq: "q_explore", minLvl: 1, reward: { xp: 100, items: [{id:'leather', c:4}] }
     },
     {
         id: "q_visit_arroyo", title: "Die grüne Oase", desc: "Karawanen berichten von 'Oase Neu-Arroyo' – einer blühenden Hydroponik-Siedlung im Ödland. Entdecke und betritt die Oase.",

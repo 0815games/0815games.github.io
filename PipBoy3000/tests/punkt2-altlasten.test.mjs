@@ -139,7 +139,7 @@ test('Weltkarten-POI-Fenster listet entdeckte Orte, setzt Navigationsziel und sc
         sector: {x: 4, y: 4},
         player: {x: 20, y: 20},
         camp: {sector: {x: 6, y: 7}, x: 12, y: 14},
-        discoveredPOIs: { '8,5': ['K'], '2,6': ['S'] },
+        discoveredPOIs: { '3,3': ['C'], '8,5': ['K'], '2,6': ['S'] },
         explored: {}, nav: null
       },
       saveGame: function() {}

@@ -248,6 +248,7 @@ const UI = {
 
     schliesseBugModal: function() {
         const bug = document.getElementById('bug-report-overlay');
+        const keepCoopInDialog = Boolean(bug && bug.dataset && bug.dataset.coopBugNoInDialog === '1');
         if (bug) {
             if (Array.isArray(bug._pausierteDialogLayer)) {
                 for (const item of bug._pausierteDialogLayer) {
@@ -262,7 +263,7 @@ const UI = {
             }
             bug.remove();
         }
-        if (typeof Game !== 'undefined' && Game.state) Game.state.inDialog = false;
+        if (!keepCoopInDialog && typeof Game !== 'undefined' && Game.state) Game.state.inDialog = false;
     },
 
     // Schliesst offene Burger-Unterfenster, damit beim Wechsel ueber den

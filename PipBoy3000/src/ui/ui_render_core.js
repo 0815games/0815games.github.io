@@ -86,7 +86,21 @@ Object.assign(UI, {
         // XP
         const nextXp = Game.expToNextLevel(Game.state.lvl);
         const expPct = Math.min(100, Math.floor((Game.state.xp / nextXp) * 100));
-        if(this.els.xpTxt) this.els.xpTxt.textContent = expPct;
+        const showDetailedXp = Boolean(this._xpDetailActive && (!this._xpDetailUntil || Date.now() < this._xpDetailUntil));
+        if (this.els.xpTxt) {
+            const labelSpan = this.els.xpTxt.parentElement;
+            const suffixNode = labelSpan && [...labelSpan.childNodes].find(n => n.nodeType === 3);
+            if (showDetailedXp && labelSpan) {
+                const curXp = Math.max(0, Math.floor(Game.state.xp || 0));
+                const needXp = Math.max(0, nextXp - curXp);
+                this.els.xpTxt.textContent = `${curXp}/${nextXp} XP (${expPct}% · noch ${needXp} bis LVL ${Game.state.lvl + 1})`;
+                if (suffixNode) suffixNode.textContent = '';
+            } else {
+                if (this._xpDetailActive) this._xpDetailActive = false;
+                this.els.xpTxt.textContent = expPct;
+                if (suffixNode) suffixNode.textContent = '% XP';
+            }
+        }
         if(this.els.expBarTop) this.els.expBarTop.style.width = `${expPct}%`;
         
         if(this.els.caps) this.els.caps.textContent = `${Game.state.caps}`;

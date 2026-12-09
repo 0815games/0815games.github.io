@@ -300,35 +300,76 @@ Object.assign(UI, {
         };
         const liste = [];
         const gesehen = new Set();
-        const addPoi = (x, y, type) => {
+        const addPoi = (x, y, type, extra = null) => {
             const sx = Number(x), sy = Number(y);
             if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
             const schluessel = `${type}@${sx},${sy}`;
             if (gesehen.has(schluessel)) return;
             gesehen.add(schluessel);
             const info = meta[type] || { icon: '❓', name: 'Unbekannter Ort', desc: 'Entdeckter Wegpunkt', farbe: '#ffffff' };
-            liste.push({ x: sx, y: sy, type, icon: info.icon, name: info.name, desc: info.desc, farbe: info.farbe });
+            liste.push(Object.assign({ x: sx, y: sy, type, icon: info.icon, name: info.name, desc: info.desc, farbe: info.farbe }, extra || {}));
         };
 
-        if (typeof WorldGen !== 'undefined' && WorldGen.locations) {
-            if (WorldGen.locations.vault) addPoi(WorldGen.locations.vault.x, WorldGen.locations.vault.y, 'V');
-            if (WorldGen.locations.city) addPoi(WorldGen.locations.city.x, WorldGen.locations.city.y, 'C');
-            if (WorldGen.locations.oasis) addPoi(WorldGen.locations.oasis.x, WorldGen.locations.oasis.y, 'O');
-            if (WorldGen.locations.citadel) addPoi(WorldGen.locations.citadel.x, WorldGen.locations.citadel.y, 'Z');
-            if (WorldGen.locations.ghostTown) addPoi(WorldGen.locations.ghostTown.x, WorldGen.locations.ghostTown.y, 'G');
+        // Stufe 1: Am Spielstart ist ausschließlich Vault 101 sichtbar.
+        if (typeof WorldGen !== 'undefined' && WorldGen.locations && WorldGen.locations.vault) {
+            addPoi(WorldGen.locations.vault.x, WorldGen.locations.vault.y, 'V');
         } else if (Game.state && Array.isArray(Game.state.worldPOIs)) {
-            Game.state.worldPOIs.forEach(p => { if (p) addPoi(p.x, p.y, p.type); });
+            Game.state.worldPOIs.forEach(p => { if (p && p.type === 'V') addPoi(p.x, p.y, 'V'); });
         }
 
         if (Game.state && Game.state.camp && Game.state.camp.sector) {
             addPoi(Game.state.camp.sector.x, Game.state.camp.sector.y, 'CAMP');
         }
 
+        // Stufe 3: Exakte Punkte erst, sobald der POI im Sektor entdeckt wurde.
+        const discoveredBySector = new Set();
         if (Game.state && Game.state.discoveredPOIs && typeof Game.state.discoveredPOIs === 'object') {
             Object.entries(Game.state.discoveredPOIs).forEach(([sk, types]) => {
-                if (!Array.isArray(types)) return;
+                if (!Array.isArray(types) || types.length === 0) return;
                 const [sx, sy] = sk.split(',').map(Number);
-                types.forEach(t => addPoi(sx, sy, t));
+                types.forEach(t => {
+                    addPoi(sx, sy, t);
+                    discoveredBySector.add(`${sx},${sy}`);
+                });
+            });
+        }
+
+        // Stufe 2: Beim Erreichen eines Sektors nur anzeigen, DASS ein noch
+        // unentdeckter POI in diesem Sektor liegt (ohne Position/Typ zu verraten).
+        if (Game.state) {
+            const reached = new Set();
+            if (Game.state.sector) reached.add(`${Number(Game.state.sector.x)},${Number(Game.state.sector.y)}`);
+            if (Array.isArray(Game.state.visitedSectors)) {
+                Game.state.visitedSectors.forEach(sk => { if (typeof sk === 'string') reached.add(sk); });
+            }
+            const wgSeed = (typeof WorldGen !== 'undefined' && Number.isFinite(Number(WorldGen._seed))) ? Number(WorldGen._seed) : null;
+            const locs = (typeof WorldGen !== 'undefined' && WorldGen.locations) ? WorldGen.locations : null;
+            reached.forEach(sk => {
+                if (discoveredBySector.has(sk)) return;
+                const [sx, sy] = sk.split(',').map(Number);
+                if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
+                let hasHiddenPoi = false;
+                if (locs) {
+                    if ((locs.city && locs.city.x === sx && locs.city.y === sy) ||
+                        (locs.oasis && locs.oasis.x === sx && locs.oasis.y === sy) ||
+                        (locs.citadel && locs.citadel.x === sx && locs.citadel.y === sy) ||
+                        (locs.ghostTown && locs.ghostTown.x === sx && locs.ghostTown.y === sy)) {
+                        hasHiddenPoi = true;
+                    }
+                    if (!hasHiddenPoi && !(locs.vault && locs.vault.x === sx && locs.vault.y === sy) && wgSeed !== null) {
+                        const sectorRNG = Math.abs((sx * 17 + sy * 23 + wgSeed) % 100);
+                        if (sectorRNG < 18) hasHiddenPoi = true;
+                    }
+                }
+                if (hasHiddenPoi) {
+                    addPoi(sx, sy, 'SIGNAL', {
+                        icon: '❓',
+                        name: `Signal [${sx},${sy}]`,
+                        desc: 'In diesem Sektor liegt ein unentdeckter Ort. Suche ihn auf der Sektorkarte!',
+                        farbe: '#eab308',
+                        isSectorHint: true
+                    });
+                }
             });
         }
 
@@ -632,9 +673,37 @@ Object.assign(UI, {
         const activePOIs = this.collectWorldPois().filter(p => p.type !== 'CAMP');
 
         activePOIs.forEach(poi => {
-            // Wichtig: +25 positioniert das Icon in die Mitte des 50x50 Sektors
             const mapW = Game.MAP_W || 50;
             const mapH = Game.MAP_H || 50;
+            if (poi.isSectorHint) {
+                const secX = poi.x * mapW * s + ox;
+                const secY = poi.y * mapH * s + oy;
+                const secW = mapW * s;
+                const secH = mapH * s;
+                if (secX + secW > -40 && secX < rect.width + 40 && secY + secH > -40 && secY < rect.height + 40) {
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(234, 179, 8, 0.72)';
+                    ctx.lineWidth = 1.6;
+                    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([4, 4]);
+                    if (typeof ctx.strokeRect === 'function') ctx.strokeRect(secX + 2, secY + 2, Math.max(8, secW - 4), Math.max(8, secH - 4));
+                    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+                    const bx = secX + secW - 12;
+                    const by = secY + 12;
+                    ctx.fillStyle = 'rgba(15, 12, 2, 0.9)';
+                    ctx.beginPath();
+                    ctx.arc(bx, by, 9, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.font = 'bold 12px VT323, monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = '#fde047';
+                    ctx.fillText('?', bx, by + 0.5);
+                    ctx.restore();
+                }
+                return;
+            }
+            // Wichtig: +25 positioniert das Icon in die Mitte des 50x50 Sektors
             const px = (poi.x * mapW + (mapW/2)) * s + ox; 
             const py = (poi.y * mapH + (mapH/2)) * s + oy;
             

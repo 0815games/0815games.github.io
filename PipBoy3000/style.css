@@ -659,11 +659,20 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
         transform: translateY(-1px);
     }
 }
+#dialog-overlay {
+    overflow-x: hidden;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+}
 .pip-modal-box {
     width: 100%;
     max-width: 32rem;
     max-height: 100%;
     overflow-y: auto;
+    overflow-x: hidden;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
     background:
         repeating-linear-gradient(0deg, rgba(57, 255, 20, 0.025) 0 1px, transparent 1px 4px),
         linear-gradient(180deg, #041204 0%, #010801 100%);
@@ -944,13 +953,15 @@ button, .action-button, .header-btn, .shop-item-row { position: relative; z-inde
 #game-header { position: relative; z-index: 4500 !important; }
 .artwork-soft {
     mix-blend-mode: screen;
-    -webkit-mask-image: radial-gradient(ellipse 74% 74% at 50% 50%, #000 58%, rgba(0, 0, 0, 0.6) 78%, transparent 100%);
-    mask-image: radial-gradient(ellipse 74% 74% at 50% 50%, #000 58%, rgba(0, 0, 0, 0.6) 78%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 66% 66% at 50% 50%, #000 44%, rgba(0, 0, 0, 0.45) 70%, transparent 94%);
+    mask-image: radial-gradient(ellipse 66% 66% at 50% 50%, #000 44%, rgba(0, 0, 0, 0.45) 70%, transparent 94%);
+    filter: contrast(1.16) brightness(0.95);
 }
 .artwork-soft-banner {
     mix-blend-mode: screen;
-    -webkit-mask-image: radial-gradient(ellipse 84% 82% at 50% 50%, #000 62%, rgba(0, 0, 0, 0.5) 86%, transparent 100%);
-    mask-image: radial-gradient(ellipse 84% 82% at 50% 50%, #000 62%, rgba(0, 0, 0, 0.5) 86%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 78% at 50% 50%, #000 54%, rgba(0, 0, 0, 0.45) 80%, transparent 98%);
+    mask-image: radial-gradient(ellipse 80% 78% at 50% 50%, #000 54%, rgba(0, 0, 0, 0.45) 80%, transparent 98%);
+    filter: contrast(1.12) brightness(0.96);
 }
 .action-button:hover,
 .action-button:focus-visible,

@@ -321,8 +321,35 @@ const WorldGen = window.WorldGen = {
         this.placeCaravanTrader(map, sx, sy, gates);
         // Lebendige Ödland-Wanderer & Siedler ('W')
         this.placeWastelandWanderer(map, sx, sy, gates);
+        // Sichtbare Ödland-Ereignisse ('!') statt blinder Zufalls-Popups beim Laufen
+        this.placeWastelandEvents(map, sx, sy);
 
         return map;
+    },
+
+    placeWastelandEvents: function(map, sx, sy) {
+        if (!Array.isArray(map) || map.length < 30 || !map[0] || map[0].length < 30) return null;
+        if (sx === this.locations.vault.x && sy === this.locations.vault.y) return null;
+        if (sx === this.locations.city.x && sy === this.locations.city.y) return null;
+        if (sx === this.locations.ghostTown.x && sy === this.locations.ghostTown.y) return null;
+        if (this.locations.oasis && sx === this.locations.oasis.x && sy === this.locations.oasis.y) return null;
+        if (this.locations.citadel && sx === this.locations.citadel.x && sy === this.locations.citadel.y) return null;
+
+        const seed = Math.abs((sx + 19) * 31337 ^ (sy + 41) * 65521 ^ (this._seed || 12345));
+        if ((seed % 100) >= 42) return null;
+
+        const walkable = ['.', '"', '_', ';', ','];
+        const candidates = [];
+        for (let y = 8; y <= 41; y++) {
+            for (let x = 8; x <= 41; x++) {
+                if (Math.abs(x - 25) + Math.abs(y - 25) < 5) continue;
+                if (walkable.includes(map[y] && map[y][x])) candidates.push([x, y]);
+            }
+        }
+        if (candidates.length === 0) return null;
+        const pick = candidates[seed % candidates.length];
+        map[pick[1]][pick[0]] = '!';
+        return { x: pick[0], y: pick[1] };
     },
 
     placeCaravanTrader: function(map, sx, sy, gates) {
@@ -410,13 +437,23 @@ const WorldGen = window.WorldGen = {
 
     // Deterministisch und ohne bestehende Orte/Wege zu ueberschreiben. Auch
     // bereits erzeugte Sektoren koennen so beim Laden nachgeruestet werden.
+    // Keine Wasserstellen in Stadt-, Vault-, Geisterstadt-, Dungeon- oder Zelt-Sektoren.
     placeWaterSources: function(map, sx, sy) {
         if(!Array.isArray(map) || map.length < 12 || !map[0] || map[0].length < 12) return;
         if(map.some(row => row && row.some(tile => tile === 'b' || tile === 'p'))) return;
+        if (this.locations) {
+            const locs = [this.locations.vault, this.locations.city, this.locations.ghostTown, this.locations.oasis, this.locations.citadel];
+            if (locs.some(l => l && Number(l.x) === Number(sx) && Number(l.y) === Number(sy))) return;
+        }
+        if (typeof Game !== 'undefined' && Game.state && Game.state.camp && Game.state.camp.sector &&
+            Number(Game.state.camp.sector.x) === Number(sx) && Number(Game.state.camp.sector.y) === Number(sy)) {
+            return;
+        }
+        if (map.some(row => row && row.some(tile => ['C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K'].includes(tile)))) return;
         const h = map.length, w = map[0].length;
         const seed = (this._seed || 1) + sx * 7919 + sy * 104729;
         const zufall = n => this.noise(seed * .001 + n * 31.73, sx * 19.37 + sy * 47.19 + n);
-        if(zufall(1) >= 0.60) return;
+        if(zufall(1) >= 0.22) return;
         const type = zufall(2) < 0.5 ? 'b' : 'p';
         // Erreichbar vom Startbereich: nicht in eine abgeschlossene Ruine.
         const frei = t => ['.', ',', '_', ';', '"', '=', '+'].includes(t);

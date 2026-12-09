@@ -432,7 +432,7 @@ test('Begleitersystem-Erweiterung: Hundefleisch-Rekrutierung, Bestiarium-Überna
 test('Tutorial & Tutorial-Missionen: Fortschrittsbalken, Überspringen/Wiederholen, Rucksack-Vorbestand & Belohnungsanzeige', () => {
   const { window, Game, UI } = setupGame({
     lvl: 3,
-    completedQuests: ['q_start'],
+    completedQuests: ['q_start', 'q_explore'],
     equip: {
       weapon: { id: 'fists', name: 'Fäuste', type: 'weapon', baseDmg: 2 },
       body: { id: 'vault_suit', name: 'Vault-Anzug', type: 'body', def: 1 },
@@ -546,6 +546,18 @@ test('Neue Städte (Oase Neu-Arroyo & Stahl-Zitadelle), Stadtplatz, Karawanen-Sc
   assert.equal(citMap[21][25], 'Z');
   assert.equal(WorldGen.getSectorBiome(citLoc.x, citLoc.y), 'city');
 
+  // Am Start ist nur Vault 101 auf der Weltkarte; nach Erreichen des Sektors erscheint ein Sektor-Signal;
+  // erst nach echtem Entdecken erscheinen Name & Typ exakt.
+  const startPois = UI.collectWorldPois();
+  assert.ok(!startPois.some(p => p.type === 'O' || p.type === 'Z'), 'Unentdeckte Städte noch verborgen');
+  Game.state.visitedSectors = [`${oasisLoc.x},${oasisLoc.y}`];
+  const hintPois = UI.collectWorldPois();
+  assert.ok(hintPois.some(p => p.isSectorHint && p.x === oasisLoc.x && p.y === oasisLoc.y), 'Besuchter Sektor zeigt nur allgemeines Signal');
+
+  Game.state.discoveredPOIs = {
+    [`${oasisLoc.x},${oasisLoc.y}`]: ['O'],
+    [`${citLoc.x},${citLoc.y}`]: ['Z']
+  };
   const pois = UI.collectWorldPois();
   assert.ok(pois.some(p => p.type === 'O' && p.name.includes('Neu-Arroyo')));
   assert.ok(pois.some(p => p.type === 'Z' && p.name.includes('Stahl-Zitadelle')));

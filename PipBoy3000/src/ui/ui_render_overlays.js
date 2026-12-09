@@ -1816,6 +1816,8 @@ Object.assign(UI, {
         const wKey = `${Game.state.sector?.x || 0},${Game.state.sector?.y || 0}:${tx},${ty}`;
         if (!Game.state._talkedWanderers) Game.state._talkedWanderers = {};
         const alreadyGifted = !!Game.state._talkedWanderers[wKey];
+        const alreadyRumor = !!Game.state._talkedWanderers[wKey + '_rumor'];
+        const alreadyTraded = !!Game.state._talkedWanderers[wKey + '_trade'];
 
         Game.state.inDialog = true;
         overlay.style.display = 'flex';
@@ -1830,7 +1832,7 @@ Object.assign(UI, {
             if (typeof UI.update === 'function') UI.update();
         };
 
-        const tipTarget = () => {
+        const pickRumorTarget = () => {
             const locs = (typeof WorldGen !== 'undefined' && WorldGen.locations) ? WorldGen.locations : {};
             const candidates = [
                 locs.oasis ? { name: 'Oase Neu-Arroyo', x: locs.oasis.x, y: locs.oasis.y } : null,
@@ -1839,7 +1841,7 @@ Object.assign(UI, {
                 locs.ghostTown ? { name: 'Geisterstadt', x: locs.ghostTown.x, y: locs.ghostTown.y } : null
             ].filter(Boolean);
             const pick = candidates[seed % Math.max(1, candidates.length)];
-            return pick ? `${pick.name} liegt in Sektor [${pick.x}, ${pick.y}].` : 'Im Zentrum des Ödlands kreuzen sich alle Karawanenrouten.';
+            return pick || null;
         };
 
         box.innerHTML = `
@@ -1853,9 +1855,9 @@ Object.assign(UI, {
             <p class="text-sm italic text-green-200/90 leading-relaxed">${npc.quote}</p>
             <div id="wanderer-feedback" class="hidden text-xs font-mono p-2 border border-green-700 bg-black/60 text-[#39ff14]"></div>
             <div class="flex flex-col gap-2">
-                <button type="button" id="w-btn-rumor" class="action-button text-sm py-2 border-cyan-500 text-cyan-300 text-left px-3">🗺️ NACH ORTEN & GERÜCHTEN FRAGEN (+10 XP)</button>
-                <button type="button" id="w-btn-trade" class="action-button text-sm py-2 border-yellow-500 text-yellow-300 text-left px-3">💊 VORRAT TAUSCHEN: 1× STIMPACK (35 KK)</button>
-                <button type="button" id="w-btn-gift" class="action-button text-sm py-2 border-green-500 text-[#39ff14] text-left px-3" ${alreadyGifted ? 'disabled' : ''}>🎁 ${alreadyGifted ? 'BEREITS GRUSS GETAUSCHT' : 'FREUNDLICH GRÜSSEN & WEITERZIEHEN (+12 KK)'}</button>
+                <button type="button" id="w-btn-rumor" class="action-button text-sm py-2 border-cyan-500 text-cyan-300 text-left px-3 ${alreadyRumor ? 'opacity-50' : ''}" ${alreadyRumor ? 'disabled' : ''}>🗺️ ${alreadyRumor ? '✓ BEREITS GEFRAGT (+10 XP)' : 'NACH ORTEN & GERÜCHTEN FRAGEN (+10 XP)'}</button>
+                <button type="button" id="w-btn-trade" class="action-button text-sm py-2 border-yellow-500 text-yellow-300 text-left px-3 ${alreadyTraded ? 'opacity-50' : ''}" ${alreadyTraded ? 'disabled' : ''}>💊 ${alreadyTraded ? '✓ VORRAT BEREITS GETAUSCHT' : 'VORRAT TAUSCHEN: 1× STIMPACK (35 KK)'}</button>
+                <button type="button" id="w-btn-gift" class="action-button text-sm py-2 border-green-500 text-[#39ff14] text-left px-3 ${alreadyGifted ? 'opacity-50' : ''}" ${alreadyGifted ? 'disabled' : ''}>🎁 ${alreadyGifted ? 'BEREITS GRUSS GETAUSCHT' : 'FREUNDLICH GRÜSSEN & WEITERZIEHEN (+12 KK)'}</button>
                 <button type="button" id="w-btn-close" class="action-button text-sm py-2 border-green-800 text-green-400">VERABSCHIEDEN</button>
             </div>
         `;
@@ -1870,24 +1872,46 @@ Object.assign(UI, {
             fb.textContent = msg;
         };
 
-        box.querySelector('#w-btn-rumor').onclick = () => {
+        box.querySelector('#w-btn-rumor').onclick = (ev) => {
+            if (Game.state._talkedWanderers[wKey + '_rumor']) return;
+            Game.state._talkedWanderers[wKey + '_rumor'] = true;
             if (!Game.state._talkedWanderers[wKey + '_xp']) {
                 Game.state._talkedWanderers[wKey + '_xp'] = true;
                 if (typeof Game.gainExp === 'function') Game.gainExp(10);
             }
-            const msg = tipTarget();
-            showFb(`💡 ${msg}`);
-            if (typeof UI.log === 'function') UI.log(`${npc.name}: ${msg}`, 'text-cyan-300');
+            const pick = pickRumorTarget();
+            const msg = pick ? `${pick.name} liegt in Sektor [${pick.x}, ${pick.y}].` : 'Im Zentrum des Ödlands kreuzen sich alle Karawanenrouten.';
+            if (typeof Game.addNotebookNote === 'function') {
+                Game.addNotebookNote({
+                    id: `wanderer_${wKey}`,
+                    title: pick ? `Gerücht: ${pick.name}` : `Gerücht von ${npc.name}`,
+                    text: msg,
+                    sectorX: pick ? pick.x : null,
+                    sectorY: pick ? pick.y : null,
+                    source: npc.name,
+                    category: 'geruecht'
+                });
+            }
+            ev.currentTarget.disabled = true;
+            ev.currentTarget.classList.add('opacity-50');
+            ev.currentTarget.textContent = '🗺️ ✓ BEREITS GEFRAGT (+10 XP)';
+            showFb(`💡 ${msg} (📓 Im Notizbuch unter Aufgaben gespeichert)`);
+            if (typeof UI.log === 'function') UI.log(`${npc.name}: ${msg} (Notizbuch)`, 'text-cyan-300');
             if (typeof Game.saveGame === 'function') Game.saveGame();
         };
 
-        box.querySelector('#w-btn-trade').onclick = () => {
+        box.querySelector('#w-btn-trade').onclick = (ev) => {
+            if (Game.state._talkedWanderers[wKey + '_trade']) return;
             if ((Game.state.caps || 0) < 35) {
                 showFb('Nicht genug Kronkorken (35 KK benötigt).');
                 return;
             }
+            Game.state._talkedWanderers[wKey + '_trade'] = true;
             Game.state.caps -= 35;
             if (typeof Game.safeGiveItem === 'function') Game.safeGiveItem('stimpack', 1);
+            ev.currentTarget.disabled = true;
+            ev.currentTarget.classList.add('opacity-50');
+            ev.currentTarget.textContent = '💊 ✓ VORRAT BEREITS GETAUSCHT';
             showFb('✓ 1× Stimpack gegen 35 KK getauscht!');
             if (typeof UI.log === 'function') UI.log(`Tausch mit ${npc.name}: +1 Stimpack (-35 KK).`, 'text-yellow-300');
             if (typeof Game.saveGame === 'function') Game.saveGame();
