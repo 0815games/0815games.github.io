@@ -856,3 +856,40 @@ test('Holzfällerlager: das Dach liegt auf den Pfosten', () => {
   assert.match(camp, /const hOf = \(pt\)/, 'Dachhöhe hängt nicht an den Ecken');
   assert.match(camp, /post\(N\); post\(W\); post\(E\);/, 'Pfosten stehen nicht auf den Ecken');
 });
+
+test('Boden kachelt nicht: ein Grundton, Flecken nur über die Makro-Textur', () => {
+  const ground = spriteSrc.slice(spriteSrc.indexOf('function drawGroundTile('),
+    spriteSrc.indexOf('export function createMacroCanvas('));
+  // Jede Kachelvariante hatte einen eigenen Grundton. Da die Kacheln ihre
+  // Variante auswürfeln, lag über der Karte ein Schachbrett aus Quadraten.
+  const tones = ground.match(/const baseTone = \[[^\]]*\]/);
+  assert.equal(tones, null, 'Kacheln haben wieder eigene Grundtöne');
+  assert.match(ground, /ctx\.fillStyle = '#74953e';/, 'kein gemeinsamer Grundton');
+  // Alles, was über den Rand ragt, muss umgebrochen gezeichnet werden, sonst
+  // bleibt die Kachelkante als Gitter sichtbar.
+  assert.match(ground, /const wrapped = \(draw\)/, 'Kachel zeichnet nicht umgebrochen');
+  // Kein Verlauf im Boden.
+  assert.equal(/createLinearGradient|createRadialGradient/.test(ground), false,
+    'Boden mit weichem Verlauf');
+});
+
+test('Erde und Fels ohne durchlaufende Linien und Verläufe', () => {
+  const dirt = spriteSrc.slice(spriteSrc.indexOf('export function drawDirtTile('),
+    spriteSrc.indexOf('export function drawWaterTile('));
+  assert.equal(/createLinearGradient/.test(dirt), false, 'Erde mit Verlauf');
+  // Die alten Rillen liefen von Rand zu Rand und zogen sich als Bänder durch
+  // die ganze Karte.
+  assert.equal(/moveTo\(-ts \* 0\.05/.test(dirt), false, 'Erdrille läuft über die ganze Kachel');
+  const rock = spriteSrc.slice(spriteSrc.indexOf('export function drawRockTile('),
+    spriteSrc.indexOf('export function drawResource('));
+  assert.equal(/createLinearGradient/.test(rock), false, 'Fels mit Verlauf');
+  assert.match(rock, /Gesteinsplatten/, 'Fels ohne Platten');
+});
+
+test('Makro-Textur ist neutral und wird schwach aufgetragen', () => {
+  // Die Flecken lagen über Gras UND Erde; rein grüne Töne zogen braune Wege
+  // ins Grünliche. Und mit 0,3 Deckkraft las die Schicht über Wasser wie Nebel.
+  assert.match(spriteSrc, /rgba\(255, 255, 255, \.13\)/, 'Makro ohne neutrale Flecken');
+  assert.equal(/rgba\(190, 208, 116, \.34\)/.test(spriteSrc), false, 'alte grüne Makro-Flecken sind zurück');
+  assert.match(mainSrc, /globalAlpha = 0\.16;/, 'Makro wird zu stark aufgetragen');
+});

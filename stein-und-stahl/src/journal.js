@@ -7,8 +7,8 @@ const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 const KEY_SEEN = 'stein-stahl.seen.v1';
 
-export const APP_VERSION = '1.14.0';
-export const APP_VERSION_NAME = 'Häuser und Leute';
+export const APP_VERSION = '1.15.0';
+export const APP_VERSION_NAME = 'Der Boden';
 
 // -------------------------------------------------- Was ist neu?
 // Merkt sich, welche Fassung der Spieler zuletzt gesehen hat. Solange das
@@ -74,6 +74,20 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.15.0',
+    name: 'Der Boden',
+    date: '2026-12-14',
+    entries: [
+      ['fix', 'Der Boden lag in großen Quadraten: jede der vier Kachelvarianten hatte einen eigenen Grundton, und weil die Kacheln sich abwechseln, war über der ganzen Karte ein Schachbrett aus hellen und dunklen Feldern zu sehen. Alle Varianten haben jetzt denselben Ton.'],
+      ['besser', 'Gras hat Struktur: echte Halme in Büscheln, helle und dunkle, dazu einzelne Striche und Sandkörner. Vorher war es ein feiner Sprenkelteppich, der aus der Spielhöhe wie glatter Rasen aussah.'],
+      ['fix', 'Alles, was über den Kachelrand ragt, wird jetzt auch umgebrochen gezeichnet. Vorher häuften sich Halme und Steine am Rand, und die Kachelkanten blieben als Gitter sichtbar.'],
+      ['fix', 'Erde und Fels hatten Linien, die von Rand zu Rand liefen — auf der Karte zogen sich daraus lange Bänder. Jetzt sind es kurze Rillen und Risse; Fels besteht aus kantigen Platten und Geröll statt aus Farbtupfern im Verlauf.'],
+      ['fix', 'Wasser war ein Tarnmuster aus kantigen Flecken in mehreren Blautönen. Jetzt ein ruhiger Grundton, zwei kaum abgesetzte Bahnen, kurze Wellenstriche.'],
+      ['fix', 'Die großflächige Farbflecken-Schicht über der Karte lag auch über Wegen und Seen und zog braune Erde ins Grünliche sowie Wolken über das Wasser. Sie ist jetzt fast neutral und wird nur noch halb so kräftig aufgetragen.'],
+      ['neu', 'Drei neue Tests sichern das: gemeinsamer Grundton ohne Verlauf, kurze statt durchlaufende Linien in Erde und Fels, neutrale Makro-Flecken.'],
+    ],
+  },
   {
     version: '1.14.0',
     name: 'Häuser und Leute',

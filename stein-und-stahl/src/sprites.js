@@ -113,77 +113,98 @@ function drawGroundTile(ts, variant) {
   const canvas = makeCanvas(ts, ts);
   const ctx = canvas.getContext('2d');
   const r = mulberry(9001 + variant * 613);
-  // Flache Grundfarbe: die großflächige Variation kommt aus einer einzigen
-  // weichen "Makro"-Textur über die ganze Karte (siehe renderer), damit im
-  // Verbund keine Kachelkanten sichtbar werden.
-  // Jede der vier Varianten hat einen eigenen Grundton. Die Unterschiede sind
-  // klein, aber sie nehmen dem Boden das schachbrettartige Einerlei.
-  const baseTone = ['#75963f', '#6f8f3b', '#7b9c45', '#718f3d'][variant % 4];
-  ctx.fillStyle = baseTone;
+  // EIN Grundton für alle vier Varianten. Vorher hatte jede Variante einen
+  // eigenen Ton; da die Kacheln ihre Variante auswürfeln, lag über der Karte
+  // ein Schachbrett aus hellen und dunklen Quadraten.
+  ctx.fillStyle = '#74953e';
   ctx.fillRect(0, 0, ts, ts);
 
-  // Grasnarbe: kurze, harte Striche in drei Tönen statt weicher Sprenkel.
-  // Die Originale kannten keine weichen Flächen — der Boden war ein dichtes
-  // Muster aus kleinen Strichen und Punkten.
-  const tufts = 200 + variant * 26;
+  // Alles, was über den Kachelrand ragt, an allen neun Positionen zeichnen.
+  // Nur so ist die Kachel wirklich nahtlos: sonst häufen sich die Halme am
+  // Rand und die Kachelkanten bleiben als Gitter sichtbar.
+  const wrapped = (draw) => {
+    for (const ox of [-ts, 0, ts]) {
+      for (const oy of [-ts, 0, ts]) {
+        ctx.save();
+        ctx.translate(ox, oy);
+        draw();
+        ctx.restore();
+      }
+    }
+  };
+
+  // Keine Flecken in der Kachel: jede Fläche, die größer als ein paar Pixel
+  // ist, wiederholt sich alle 64 Bildpunkte und wird als Muster gelesen. Die
+  // großflächige Variation macht ausschließlich die Makro-Textur, die es je
+  // Karte nur einmal gibt.
+
+  // Weniger Einzelstriche, dafür echte Büschel: die alten Striche waren so
+  // kurz, dass die Fläche aus der Spielhöhe wie ein glatter Rasen wirkte.
+  const tufts = 150 + variant * 14;
   for (let i = 0; i < tufts; i++) {
     const x = r() * ts, y = r() * ts;
     const tone = r();
-    ctx.fillStyle = tone > 0.74 ? '#9dc158' : tone > 0.42 ? '#7aa03e' : tone > 0.18 ? '#557a2a' : '#3c5c1a';
-    const len = ts * (0.012 + r() * 0.014);
-    const lean = (r() - 0.5) * ts * 0.01;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + lean, y - len);
-    ctx.lineTo(x + ts * 0.008 + lean, y - len);
-    ctx.lineTo(x + ts * 0.008, y);
-    ctx.closePath();
-    ctx.fill();
+    const col = tone > 0.74 ? '#9dc158' : tone > 0.42 ? '#7aa03e' : tone > 0.18 ? '#557a2a' : '#3c5c1a';
+    const len = ts * (0.012 + r() * 0.016);
+    const lean = (r() - 0.5) * ts * 0.012;
+    const w = ts * 0.009;
+    ctx.fillStyle = col;
+    wrapped(() => {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + lean, y - len);
+      ctx.lineTo(x + w + lean, y - len);
+      ctx.lineTo(x + w, y);
+      ctx.closePath();
+      ctx.fill();
+    });
   }
-  // Vereinzelte helle Sandkörner und dunkle Erdflecken als Pixelpünktchen.
-  for (let i = 0; i < 40; i++) {
-    const x = Math.floor(r() * ts), y = Math.floor(r() * ts);
+  // Vereinzelte helle Sandkörner und dunkle Erdpünktchen.
+  for (let i = 0; i < 34; i++) {
+    const x = Math.floor(r() * ts), y = Math.floor(r() * ts), sz = Math.max(1, ts * 0.012);
     ctx.fillStyle = r() > 0.6 ? '#b9c47a' : '#41571f';
-    ctx.fillRect(x, y, Math.max(1, ts * 0.012), Math.max(1, ts * 0.012));
+    wrapped(() => ctx.fillRect(x, y, sz, sz));
   }
 
-  // Gras in kleinen Büscheln; an den Rändern umgebrochen zeichnen.
-  const clumps = 16 + variant * 2;
+  // Grasbüschel: zwei bis vier dünne Halme, hell auf dunkel. Ein breiter
+  // Fächer mit Schattenfächer las sich aus der Spielhöhe als dunkler Klecks
+  // („Vogelfuß"), deshalb wieder schmal — aber länger als die alten Striche.
+  const clumps = 7 + variant;
   for (let i = 0; i < clumps; i++) {
     const cx = r() * ts, cy = r() * ts;
-    const light = r() > 0.55;
-    // Kräftigere, wärmere Töne: der Boden soll nach Wiese aussehen, nicht
-    // nach flächigem Grün.
-    const color = light
-      ? `rgba(${140 + r() * 26 | 0}, ${172 + r() * 22 | 0}, ${78 + r() * 20 | 0}, .55)`
-      : `rgba(${52 + r() * 16 | 0}, ${82 + r() * 16 | 0}, ${34 + r() * 12 | 0}, .45)`;
-    for (const ox of [0, -ts, ts]) {
-      for (const oy of [0, -ts, ts]) {
-        const x = cx + ox, y = cy + oy;
-        if (x < -ts * 0.2 || x > ts * 1.2 || y < -ts * 0.2 || y > ts * 1.2) continue;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = Math.max(1, ts * 0.009);
-        ctx.lineCap = 'round';
-        for (let b = 0; b < 3; b++) {
-          const bx = x + (b - 1) * ts * 0.022;
-          const h = ts * (0.022 + r() * 0.026);
-          const lean = (b - 1) * ts * 0.012 + (r() - 0.5) * ts * 0.012;
-          ctx.beginPath();
-          ctx.moveTo(bx, y);
-          ctx.quadraticCurveTo(bx + lean * 0.4, y - h * 0.6, bx + lean, y - h);
-          ctx.stroke();
-        }
-      }
+    const halms = [];
+    const n = 2 + Math.floor(r() * 3);
+    for (let b = 0; b < n; b++) {
+      const t = n === 1 ? 0 : b / (n - 1) - 0.5;
+      halms.push([
+        t * ts * 0.05,
+        ts * (0.045 + r() * 0.035),
+        t * ts * 0.05 + (r() - 0.5) * ts * 0.012,
+      ]);
     }
+    const light = r() > 0.45;
+    wrapped(() => {
+      ctx.strokeStyle = light ? '#a8c46b' : '#5c7d2c';
+      ctx.lineWidth = Math.max(1, ts * 0.009);
+      ctx.lineCap = 'round';
+      for (const [bx, h, lean] of halms) {
+        ctx.beginPath();
+        ctx.moveTo(cx + bx, cy);
+        ctx.quadraticCurveTo(cx + bx + lean * 0.4, cy - h * 0.6, cx + bx + lean, cy - h);
+        ctx.stroke();
+      }
+    });
   }
 
   // Feiner Kies/Blütenstaub
   for (let i = 0; i < 5; i++) {
-    const x = r() * ts, y = r() * ts;
+    const x = r() * ts, y = r() * ts, rad = ts * 0.006;
     ctx.fillStyle = 'rgba(246, 240, 200, .35)';
-    ctx.beginPath();
-    ctx.arc(x, y, ts * 0.006, 0, Math.PI * 2);
-    ctx.fill();
+    wrapped(() => {
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    });
   }
   return canvas;
 }
@@ -197,23 +218,35 @@ export function createMacroCanvas(size, cell = 4) {
   const ctx = canvas.getContext('2d');
   const r = mulberry(4242);
   ctx.clearRect(0, 0, px, px);
-  // Harte, unregelmäßige Flecken in wenigen Stufen — keine Verläufe. Das sind
-  // die „Flecken", die alte Karten statt eines glatten Farbverlaufs hatten.
-  for (let i = 0; i < Math.max(60, size * 3); i++) {
-    const x = r() * px, y = r() * px, rad = px * (0.035 + r() * 0.055);
-    const warm = r() > 0.45;
-    ctx.fillStyle = warm ? 'rgba(184, 202, 110, .30)' : 'rgba(62, 90, 38, .30)';
-    ctx.beginPath();
-    // unregelmäßiges Vieleck statt Kreis
-    const sides = 6 + Math.floor(r() * 4);
+  // Großflächige Flecken: die einzige Stelle, an der sich der Boden über die
+  // ganze Karte unterscheidet. Vier harte Tonstufen, unregelmäßige Ränder,
+  // kein Verlauf — alte Karten waren gemalt, nicht weichgezeichnet.
+  // Überwiegend Helligkeit, nur ein Hauch Grün: die Textur liegt über Gras
+  // UND Erde, und rein grüne Flecken zogen braune Wege ins Grünliche.
+  const tones = ['rgba(255, 255, 255, .13)', 'rgba(0, 0, 0, .12)',
+    'rgba(214, 230, 130, .12)', 'rgba(44, 66, 22, .10)'];
+  for (let i = 0; i < Math.max(140, size * 7); i++) {
+    const x = r() * px, y = r() * px;
+    const rad = px * (0.025 + r() * 0.07);
+    const fill = tones[Math.floor(r() * tones.length)];
+    const sides = 7 + Math.floor(r() * 6);
+    const pts = [];
     for (let k = 0; k < sides; k++) {
       const a = (k / sides) * Math.PI * 2;
-      const rr = rad * (0.6 + r() * 0.7);
-      const x2 = x + Math.cos(a) * rr, y2 = y + Math.sin(a) * rr;
-      if (k === 0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2);
+      const rr = rad * (0.45 + r() * 0.85);
+      pts.push([Math.cos(a) * rr, Math.sin(a) * rr]);
     }
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    pts.forEach(([ux, uy], k) => (k ? ctx.lineTo(x + ux, y + uy) : ctx.moveTo(x + ux, y + uy)));
     ctx.closePath();
     ctx.fill();
+    // Saum: einzelne Pixel lösen sich vom Fleck, damit kein glatter Rand steht.
+    for (let k = 0; k < rad; k++) {
+      const a = r() * Math.PI * 2;
+      const rr = rad * (0.8 + r() * 0.45);
+      ctx.fillRect(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 1.6, 1.6);
+    }
   }
   return canvas;
 }
@@ -225,56 +258,129 @@ export function drawDirtTile(ctx, ts, seed = 5) {
   ctx.fillStyle = '#8d7048';
   ctx.fillRect(0, 0, ts, ts);
 
-  // Erdsprenkel / feuchte Flecken
+  // Alles, was über den Rand ragt, an allen neun Positionen zeichnen — sonst
+  // wiederholt sich das Muster alle 64 Bildpunkte und wird als Gitter gelesen.
+  const wrapped = (draw) => {
+    for (const ox of [-ts, 0, ts]) {
+      for (const oy of [-ts, 0, ts]) {
+        ctx.save();
+        ctx.translate(ox, oy);
+        draw();
+        ctx.restore();
+      }
+    }
+  };
+
+  // Erdschollen: kantige Stücke in zwei Tonstufen, hart abgesetzt. Weiche
+  // Kreise sahen aus wie Flecken auf einem Foto, nicht wie gemalte Erde.
   for (let i = 0; i < 26; i++) {
-    const x = r() * ts, y = r() * ts, rad = ts * (0.02 + r() * 0.06);
-    ctx.fillStyle = r() > 0.5 ? 'rgba(168, 138, 94, .22)' : 'rgba(104, 82, 50, .2)';
-    ctx.beginPath();
-    ctx.arc(x, y, rad, 0, Math.PI * 2);
-    ctx.fill();
+    const x = r() * ts, y = r() * ts;
+    const w = ts * (0.02 + r() * 0.05), h = ts * (0.014 + r() * 0.03);
+    const a = r() * Math.PI;
+    const light = r() > 0.5;
+    const col = light ? 'rgba(176, 146, 100, .55)' : 'rgba(104, 82, 50, .5)';
+    wrapped(() => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(x - w, y);
+      ctx.lineTo(x, y - h);
+      ctx.lineTo(x + w, y - h * 0.2);
+      ctx.lineTo(x + w * 0.3, y + h);
+      ctx.closePath();
+      ctx.fill();
+      // Schattenkante unten
+      ctx.strokeStyle = 'rgba(84, 62, 34, .45)';
+      ctx.lineWidth = Math.max(1, ts * 0.01);
+      ctx.beginPath();
+      ctx.moveTo(x - w, y);
+      ctx.lineTo(x + w * 0.3, y + h);
+      ctx.stroke();
+    });
+    void a;
   }
-  // Rillen / Spuren
-  for (let i = 0; i < 3; i++) {
-    ctx.strokeStyle = `rgba(100, 78, 48, ${0.16 + r() * 0.12})`;
-    ctx.lineWidth = Math.max(1, ts * (0.008 + r() * 0.01));
-    ctx.lineCap = 'round';
-    const y = r() * ts;
-    ctx.beginPath();
-    ctx.moveTo(-ts * 0.05, y);
-    ctx.bezierCurveTo(ts * 0.35, y - ts * 0.05, ts * 0.65, y + ts * 0.05, ts * 1.05, y);
-    ctx.stroke();
+
+  // Rillen: kurze Furchen, NICHT über die ganze Kachel. Die alten Linien liefen
+  // von Rand zu Rand und zogen sich als Bänder durch die ganze Karte.
+  for (let i = 0; i < 4; i++) {
+    const x = r() * ts, y = r() * ts;
+    const len = ts * (0.18 + r() * 0.26);
+    const bend = (r() - 0.5) * ts * 0.05;
+    const dark = r() > 0.45;
+    wrapped(() => {
+      ctx.strokeStyle = dark ? 'rgba(88, 66, 38, .4)' : 'rgba(186, 158, 112, .35)';
+      ctx.lineWidth = Math.max(1, ts * (0.008 + r() * 0.008));
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + len * 0.5, y + bend, x + len, y + bend * 0.4);
+      ctx.stroke();
+    });
   }
-  // Kiesel
-  for (let i = 0; i < 7; i++) {
-    const x = r() * ts, y = r() * ts, sc = ts * (0.01 + r() * 0.012);
-    ctx.fillStyle = 'rgba(74, 60, 40, .3)';
-    ellipse(ctx, x, y + sc * 0.5, sc, sc * 0.6);
-    ctx.fillStyle = 'rgba(206, 196, 176, .5)';
-    ellipse(ctx, x, y, sc, sc * 0.66);
+
+  // Kiesel: harter Kern, dunkler Rand, heller Glanzpunkt.
+  for (let i = 0; i < 9; i++) {
+    const x = r() * ts, y = r() * ts, sc = ts * (0.012 + r() * 0.014);
+    wrapped(() => {
+      ctx.fillStyle = 'rgba(74, 58, 36, .4)';
+      ellipse(ctx, x, y + sc * 0.45, sc * 1.1, sc * 0.6);
+      ctx.fillStyle = '#b4a68f';
+      ellipse(ctx, x, y, sc, sc * 0.7);
+      ctx.fillStyle = 'rgba(226, 216, 196, .8)';
+      ellipse(ctx, x - sc * 0.25, y - sc * 0.25, sc * 0.5, sc * 0.32);
+    });
   }
 }
 
 export function drawWaterTile(ctx, ts, seed = 9) {
   const r = mulberry(seed);
-  ctx.fillStyle = '#2d5f79';
+  // Ruhige Fläche: ein Grundton, zwei kaum abgesetzte Bahnen, darauf kurze
+  // Wellenstriche. Kantige Flecken in mehreren Tönen sahen aus wie Tarnstoff
+  // und wiederholten sich alle 64 Bildpunkte als Muster.
+  ctx.fillStyle = '#2f6279';
   ctx.fillRect(0, 0, ts, ts);
-  // Tiefere Stellen
-  for (let i = 0; i < 8; i++) {
-    const x = r() * ts, y = r() * ts, rad = ts * (0.08 + r() * 0.2);
-    ctx.fillStyle = r() > 0.5 ? 'rgba(64, 118, 142, .22)' : 'rgba(34, 76, 96, .22)';
-    ctx.beginPath();
-    ctx.arc(x, y, rad, 0, Math.PI * 2);
-    ctx.fill();
+  ctx.fillStyle = '#2a5a70';
+  ctx.fillRect(0, ts * 0.58, ts, ts * 0.42);
+  ctx.fillStyle = '#346a82';
+  ctx.fillRect(0, 0, ts, ts * 0.12);
+
+  const wrapped = (draw) => {
+    for (const ox of [-ts, 0, ts]) {
+      for (const oy of [-ts, 0, ts]) {
+        ctx.save();
+        ctx.translate(ox, oy);
+        draw();
+        ctx.restore();
+      }
+    }
+  };
+
+  // Wellenstriche: kurze Bögen mit hellem Kern, versetzt gestreut.
+  for (let i = 0; i < 9; i++) {
+    const x = r() * ts, y = r() * ts;
+    const len = ts * (0.1 + r() * 0.14);
+    const lift = ts * 0.01;
+    const bright = r() > 0.42;
+    wrapped(() => {
+      ctx.strokeStyle = bright ? 'rgba(198, 232, 242, .5)' : 'rgba(140, 190, 210, .34)';
+      ctx.lineWidth = Math.max(1, ts * 0.012);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + len * 0.5, y - lift, x + len, y);
+      ctx.stroke();
+    });
   }
-  // Wellenlinien
+  // Ein paar dunkle Kräuselungen darunter, damit die Fläche Tiefe bekommt.
   for (let i = 0; i < 4; i++) {
-    const y = r() * ts;
-    ctx.strokeStyle = `rgba(196, 232, 244, ${0.08 + r() * 0.1})`;
-    ctx.lineWidth = Math.max(1, ts * 0.012);
-    ctx.beginPath();
-    ctx.moveTo(-ts * 0.05, y);
-    ctx.bezierCurveTo(ts * 0.3, y - ts * 0.04, ts * 0.7, y + ts * 0.04, ts * 1.05, y);
-    ctx.stroke();
+    const x = r() * ts, y = r() * ts, len = ts * (0.08 + r() * 0.1);
+    wrapped(() => {
+      ctx.strokeStyle = 'rgba(28, 70, 88, .45)';
+      ctx.lineWidth = Math.max(1, ts * 0.012);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + len, y - ts * 0.008);
+      ctx.stroke();
+    });
   }
 }
 
@@ -283,96 +389,113 @@ export function drawWaterTile(ctx, ts, seed = 9) {
 // Raster aus Einzelblöcken.
 export function drawRockTile(ctx, ts, seed = 3) {
   const r = mulberry(seed);
-  // Grundfläche: steiniger Lehmboden
-  const base = ctx.createLinearGradient(0, 0, ts, ts);
-  base.addColorStop(0, '#837c6f');
-  base.addColorStop(0.5, '#77716a');
-  base.addColorStop(1, '#6b655d');
-  ctx.fillStyle = base;
+  // Flacher Grundton. Vorher lag ein Diagonalverlauf über der Kachel: auf
+  // einer Felsader sah man dadurch jede Kachel als eigenes Quadrat.
+  ctx.fillStyle = '#7b756a';
   ctx.fillRect(0, 0, ts, ts);
-
-  // Geröllsprenkel
-  for (let i = 0; i < 22; i++) {
-    const x = r() * ts, y = r() * ts, rad = ts * (0.02 + r() * 0.05);
-    ctx.fillStyle = r() > 0.5 ? 'rgba(190, 186, 176, .35)' : 'rgba(64, 60, 54, .3)';
-    ctx.beginPath();
-    ctx.arc(x, y, rad, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Platten / gebrochenes Gestein
-  const plates = 2 + Math.floor(r() * 3);
-  for (let i = 0; i < plates; i++) {
-    const cx = ts * (0.2 + r() * 0.6);
-    const cy = ts * (0.3 + r() * 0.5);
-    const w = ts * (0.24 + r() * 0.26);
-    const h = w * (0.5 + r() * 0.35);
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate((r() - 0.5) * 0.9);
-    const g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
-    g.addColorStop(0, '#a9a396');
-    g.addColorStop(0.55, '#8e887f');
-    g.addColorStop(1, '#67625a');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(-w / 2, h * 0.1);
-    ctx.lineTo(-w * 0.28, -h / 2);
-    ctx.lineTo(w * 0.22, -h * 0.42);
-    ctx.lineTo(w / 2, h * 0.08);
-    ctx.lineTo(w * 0.16, h / 2);
-    ctx.lineTo(-w * 0.3, h * 0.44);
-    ctx.closePath();
-    ctx.fill();
-    // Kante
-    ctx.strokeStyle = 'rgba(52, 48, 42, .35)';
-    ctx.lineWidth = Math.max(0.8, ts * 0.012);
-    ctx.stroke();
-    // Lichtkante oben links
-    ctx.strokeStyle = 'rgba(236, 232, 218, .4)';
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.28, -h / 2);
-    ctx.lineTo(w * 0.22, -h * 0.42);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Risse
-  for (let i = 0; i < 2; i++) {
-    ctx.strokeStyle = 'rgba(58, 54, 48, .3)';
-    ctx.lineWidth = Math.max(0.8, ts * 0.01);
-    ctx.beginPath();
-    const x0 = r() * ts, y0 = r() * ts;
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x0 + (r() - 0.5) * ts * 0.3, y0 + ts * 0.2);
-    ctx.lineTo(x0 + (r() - 0.5) * ts * 0.4, y0 + ts * 0.4);
-    ctx.stroke();
-  }
-
-  // Gras, das zwischen den Platten durchwächst
-  for (let i = 0; i < 5; i++) {
-    ctx.strokeStyle = `rgba(${96 + r() * 22 | 0}, ${132 + r() * 20 | 0}, ${64 + r() * 14 | 0}, .55)`;
-    ctx.lineWidth = Math.max(1, ts * 0.012);
-    ctx.lineCap = 'round';
-    const gx = r() * ts, gy = r() * ts;
-    for (let b = 0; b < 3; b++) {
-      ctx.beginPath();
-      ctx.moveTo(gx + b * 3, gy);
-      ctx.lineTo(gx + b * 3 + (r() - 0.5) * 4, gy - ts * (0.03 + r() * 0.03));
-      ctx.stroke();
+  const wrapped = (draw) => {
+    for (const ox of [-ts, 0, ts]) {
+      for (const oy of [-ts, 0, ts]) {
+        ctx.save();
+        ctx.translate(ox, oy);
+        draw();
+        ctx.restore();
+      }
     }
+  };
+
+  // Geröll: kantige Splitter, hart beschattet (Licht oben links, Schatten
+  // unten rechts) statt weicher Farbtupfer.
+  for (let i = 0; i < 20; i++) {
+    const x = r() * ts, y = r() * ts;
+    const w = ts * (0.02 + r() * 0.05), h = w * (0.5 + r() * 0.6);
+    const tilt = (r() - 0.5) * 0.8;
+    wrapped(() => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+      ctx.fillStyle = '#5f594f';
+      ctx.beginPath();
+      ctx.moveTo(-w, h * 0.3);
+      ctx.lineTo(-w * 0.5, -h * 0.6);
+      ctx.lineTo(w * 0.5, -h * 0.5);
+      ctx.lineTo(w, h * 0.35);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = r() > 0.5 ? '#9d968a' : '#8a8479';
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.85, h * 0.15);
+      ctx.lineTo(-w * 0.45, -h * 0.45);
+      ctx.lineTo(w * 0.4, -h * 0.35);
+      ctx.lineTo(w * 0.75, h * 0.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
   }
 
-  // Moos in Ritzen
+  // Gesteinsplatten: flache Vielecke, an denen man den Fels als Fels liest.
+  // Kein Verlauf — zwei harte Flächen je Platte.
+  const plates = 3;
+  for (let i = 0; i < plates; i++) {
+    const cx = r() * ts, cy = r() * ts;
+    const w = ts * (0.2 + r() * 0.22), h = w * (0.45 + r() * 0.3);
+    const rot = (r() - 0.5) * 0.9;
+    wrapped(() => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.fillStyle = '#6b6559';
+      ctx.beginPath();
+      ctx.moveTo(-w / 2, h * 0.12);
+      ctx.lineTo(-w * 0.26, -h / 2);
+      ctx.lineTo(w * 0.24, -h * 0.42);
+      ctx.lineTo(w / 2, h * 0.1);
+      ctx.lineTo(w * 0.14, h / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#918a7d';
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.44, h * 0.06);
+      ctx.lineTo(-w * 0.22, -h * 0.36);
+      ctx.lineTo(w * 0.2, -h * 0.3);
+      ctx.lineTo(w * 0.4, h * 0.05);
+      ctx.lineTo(w * 0.1, h * 0.34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  // Risse: kurze Knicke, nicht über die ganze Kachel.
+  for (let i = 0; i < 3; i++) {
+    const x = r() * ts, y = r() * ts;
+    const l1 = ts * (0.06 + r() * 0.1), l2 = ts * (0.05 + r() * 0.08);
+    const sx = (r() - 0.5), sy = 0.5 + r() * 0.4;
+    wrapped(() => {
+      ctx.strokeStyle = 'rgba(54, 50, 44, .45)';
+      ctx.lineWidth = Math.max(1, ts * 0.009);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + sx * l1, y + sy * l1);
+      ctx.lineTo(x + sx * l1 - sy * l2 * 0.6, y + sy * l1 + sx * l2 * 0.6);
+      ctx.stroke();
+    });
+  }
+
+  // Moos in den Ritzen: harte kleine Flecken, zwei Töne.
   for (let i = 0; i < 6; i++) {
-    ctx.fillStyle = `rgba(${96 + r() * 20 | 0}, ${126 + r() * 20 | 0}, ${60 + r() * 16 | 0}, .4)`;
-    ctx.beginPath();
-    ctx.arc(r() * ts, r() * ts, ts * (0.015 + r() * 0.025), 0, Math.PI * 2);
-    ctx.fill();
+    const x = r() * ts, y = r() * ts, rad = ts * (0.012 + r() * 0.02);
+    wrapped(() => {
+      ctx.fillStyle = i % 2 ? '#5e7a35' : '#4b6629';
+      ctx.beginPath();
+      ctx.ellipse(x, y, rad * 1.4, rad, r() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
   }
 }
 
-// ---------------------------------------------------------------- Rohstoffe
 
 export function drawResource(ctx, kind, variant, ts, alpha = 1) {
   const s = ts;

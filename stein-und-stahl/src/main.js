@@ -750,7 +750,9 @@ function applyTerrainMacro() {
     const [bx, by] = key.split(':').map(Number);
     const c = cv.getContext('2d');
     c.save();
-    c.globalAlpha = 0.3;
+    // Schwach halten: über Wasser las eine starke Makro-Schicht wie Nebel-
+    // wolken auf dem See.
+    c.globalAlpha = 0.16;
     // Nur die gemalten Rauten einfärben — 'overlay' würde die transparenten
     // Ecken des Blocks mitfüllen und als große farbige Flächen zeigen.
     c.globalCompositeOperation = 'source-atop';
