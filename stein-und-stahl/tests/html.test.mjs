@@ -823,3 +823,36 @@ test('Birken haben keinen weißen Stamm mehr', () => {
   const birch = spriteSrc.slice(start, start + 900);
   assert.match(birch, /Rindenringe|#3f3a33/, 'Birke ohne dunkle Rinde');
 });
+
+test('Bäume sind eine Krone, keine Blasenwolke', () => {
+  // Jeder Ballen hatte drei eigene Kreise mit Lichtsichel — am Ende sah der
+  // Baum aus wie ein Stapel Kugeln. Jetzt wird die Krone in einer Bahn
+  // gefüllt und die Lichtseite folgt dem Rand.
+  assert.match(spriteSrc, /function crownMass\(/, 'Kronenmasse fehlt');
+  const crown = spriteSrc.slice(spriteSrc.indexOf('function crownMass('), spriteSrc.indexOf('function drawTree('));
+  assert.match(crown, /path\(-s \* 0\.085, -s \* 0\.1\)/, 'Lichtseite folgt dem Laubrand nicht');
+  // Laub- und Birkenkrone müssen die gemeinsame Masse nutzen, nicht eigene Kreise.
+  const laub = spriteSrc.slice(spriteSrc.indexOf("} else if (type === 1) {"), spriteSrc.indexOf('  ctx.restore();\n}\n', spriteSrc.indexOf("} else if (type === 1) {")));
+  assert.match(laub, /crownMass\(ctx, s, \[/, 'Laubbaum ohne Kronenmasse');
+  assert.equal(/createRadialGradient/.test(laub), false, 'Laubbaum mit weichem Verlauf');
+});
+
+test('Bergwerk ist ein Felshang mit Stollen, kein Pilz', () => {
+  const iso = spriteSrc.slice(spriteSrc.indexOf('export function drawBuildingIso'));
+  const start = iso.indexOf("case 'miningCamp': {");
+  const mine = iso.slice(start, iso.indexOf('break;', start));
+  assert.match(mine, /Stollen/, 'Mine ohne Stollen');
+  assert.equal(/createLinearGradient/.test(mine), false, 'Mine mit weichem Verlauf');
+  // Der Fels hat zwei sichtbare Wände und ein Plateau, keine Kuppe auf Schacht.
+  assert.match(mine, /Südost-Wand/, 'Felswand fehlt');
+  assert.match(mine, /Deckfläche/, 'Felsplateau fehlt');
+});
+
+test('Holzfällerlager: das Dach liegt auf den Pfosten', () => {
+  const iso = spriteSrc.slice(spriteSrc.indexOf('export function drawBuildingIso'));
+  const start = iso.indexOf("case 'lumberCamp': {");
+  const camp = iso.slice(start, iso.indexOf('break;', start));
+  // Ein flaches Brett in der Luft war der alte Zustand: Dachhöhe pro Ecke.
+  assert.match(camp, /const hOf = \(pt\)/, 'Dachhöhe hängt nicht an den Ecken');
+  assert.match(camp, /post\(N\); post\(W\); post\(E\);/, 'Pfosten stehen nicht auf den Ecken');
+});

@@ -19,6 +19,13 @@ jobs:
       - run: npx puppeteer browsers install chrome
       - name: Blatt zeichnen
         run: node stein-und-stahl/tools/sprite-sheet.mjs bilder
+      - name: Spielaufnahmen
+        run: |
+          node stein-und-stahl/tools/layout-check.mjs --shots /tmp/spiel || true
+          mkdir -p bilder/spiel
+          cp /tmp/spiel/laptop-game.png /tmp/spiel/laptop-menu.png bilder/spiel/ 2>/dev/null || true
+          cp /tmp/spiel/handy-game.png bilder/spiel/ 2>/dev/null || true
+          rm -rf /tmp/spiel
       - name: Ablegen
         run: |
           git add -f bilder
