@@ -1623,7 +1623,7 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   /* Die mittlere Spalte füllt die Höhe: das Bild wächst mit, statt dass
      unten eine leere Fläche bleibt. */
   grid-template-rows: auto minmax(170px, 1fr) auto auto auto auto;
-  align-items: start;
+  align-items: stretch;
   gap: 10px 22px;
   padding: 20px 24px;
   border-radius: 22px;
@@ -1787,19 +1787,14 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   align-content: start;
   gap: 12px;
   padding-top: 4px;
-  /* Die rechte Spalte füllt die Höhe der Karte: sonst blieb unter der
-     Kartentafel eine große leere Fläche, während die Mitte hochgezogen war. */
-  grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
-  height: 100%;
-}
-.menu-shield .shield-plate {
+  /* Die rechte Spalte nimmt die Höhe der Karte ein. Ein starres Raster hat
+     die Kartentafel über den Rand gedrückt; jetzt wächst nur der Abstand
+     zwischen den Tafeln, die Knöpfe behalten ihre Größe. */
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: 100%;
+  height: 100%;
 }
-.menu-shield .shield-plate .diff-row { flex: 1; grid-auto-rows: 1fr; }
-.menu-shield .shield-plate .diff-row button { display: flex; flex-direction: column; justify-content: center; }
+.menu-shield .map-plate { flex: 1; }
 .menu-emblem {
   /* Das Wappen steht jetzt in der Mitte über dem Bild (siehe .menu-hero);
      seine Größe regelt dort die Regel .menu-hero .menu-emblem. */
