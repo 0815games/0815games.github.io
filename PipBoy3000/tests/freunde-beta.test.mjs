@@ -418,18 +418,27 @@ test('Bestätigter Save versucht die Anmeldung nach einem noch laufenden fehlges
   dom.window.close();
 });
 
-test('Freundschaftsanfragen melden sich im Spiel, Popup bleibt nach Schließen zurückhaltend', async () => {
+test('Freundschaftsanfragen melden sich im Spiel, Popup schließt per Countdown und Badge bleibt aktiv', async () => {
   const {w,dom,write}=setup();
   w.document.body.innerHTML=`<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>
-    <aside id="social-popup" hidden><p id="social-popup-text"></p><button id="social-popup-close">SPÄTER</button><button id="social-popup-open">FREUNDE</button></aside>`;
+    <aside id="social-popup" hidden><p id="social-popup-text"></p><div id="social-popup-countdown" hidden></div><button id="social-popup-open">FREUNDE</button></aside>`;
   w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
   write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'pending',sender:'bob'});
-  let tick; w.setInterval=f=>{tick=f;return 1;}; w.clearInterval=()=>{};
+  let tick, countdownTick;
+  const origSetTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (f, ms, ...args) => { if (ms === 1000) { countdownTick = f; return 999; } return origSetTimeout(f, ms, ...args); };
+  w.clearTimeout = () => {};
+  w.setInterval = f => { tick = f; return 1; };
+  w.clearInterval = () => {};
   w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
   const popup=w.document.getElementById('social-popup'), badge=w.document.getElementById('friend-notice');
+  const countdownEl=w.document.getElementById('social-popup-countdown');
   assert.equal(badge.hidden,false); assert.equal(popup.hidden,false);
+  assert.equal(countdownEl.hidden,false);
+  assert.match(countdownEl.textContent,/Schließt in 12s/);
   assert.match(w.document.getElementById('social-popup-text').textContent,/Freundschaftsanfrage/);
-  w.document.getElementById('social-popup-close').click(); await tick(); assert.equal(popup.hidden,true); assert.equal(badge.hidden,false);
+  for (let i=0; i<12; i++) countdownTick();
+  await tick(); assert.equal(popup.hidden,true); assert.equal(badge.hidden,false);
   write('experimentalFriendIndex/alice/carol',true); write('experimentalFriendPairs/alice/carol',{status:'pending',sender:'carol'});
   await tick(); assert.equal(popup.hidden,false); assert.match(w.document.getElementById('social-popup-text').textContent,/2 Freundschaftsanfragen/);
   w.Game.state.view='combat'; await tick(); assert.equal(popup.hidden,true);
@@ -468,13 +477,13 @@ test('Freundeansicht registriert automatisch, meldet Fehler und versucht später
 test('Koop-Einladung erscheint als nicht-blockierendes Popup ohne automatischen Beitritt', async () => {
   const {w,dom,write}=setup();
   w.document.body.innerHTML=`<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>
-    <aside id="social-popup" hidden><p id="social-popup-text"></p><button id="social-popup-close">SPÄTER</button><button id="social-popup-open">FREUNDE</button></aside>`;
+    <aside id="social-popup" hidden><p id="social-popup-text"></p><div id="social-popup-countdown" hidden></div><button id="social-popup-open">FREUNDE</button></aside>`;
   w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
   write('experimentalFriendIndex/alice/bob',true);
   write('experimentalFriendPairs/alice/bob',{status:'accepted',sender:'alice'});
   let team={id:'0123456789abcdef0123456789abcdef',host:'bob',guest:'alice',hostName:'BEA',state:'waiting'};
   w.CoopSession={findMyTeam:async()=>team,isActive:()=>false};
-  let tick; w.setInterval=f=>{tick=f;return 1;}; w.clearInterval=()=>{};
+  let tick; w.setInterval=(f,ms)=>{if(ms!==1000) tick=f;return 1;}; w.clearInterval=()=>{};
   const before=JSON.stringify(w.Game.state);
   w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
   assert.equal(w.document.getElementById('social-popup').hidden,false);
@@ -487,7 +496,8 @@ test('Koop-Einladung erscheint als nicht-blockierendes Popup ohne automatischen 
 
 const popupMarkup = `<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>
   <aside id="social-popup" hidden><strong id="social-popup-title"></strong><p id="social-popup-text"></p><p id="social-popup-error" hidden></p>
-  <button id="social-popup-close">SPÄTER</button><button id="social-popup-reject" hidden>ABLEHNEN</button>
+  <div id="social-popup-countdown" hidden></div>
+  <button id="social-popup-reject" hidden>ABLEHNEN</button>
   <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-reject" hidden>ABLEHNEN</button>
   <button id="social-popup-coop-join" hidden>BEITRETEN</button><button id="social-popup-bug" hidden>🐞 BUG SENDEN</button>
   <button id="social-popup-open" hidden>FREUNDE</button></aside>`;
@@ -532,13 +542,19 @@ test('Mehrere Anfragen müssen im Freundemenü einzeln beantwortet werden', asyn
   w.UI.stopSocialNotice(); dom.window.close();
 });
 
-test('Freundschaftsanfrage + Koop-Einladung bleiben im Popup strikt getrennt (erst Koop, nach Schließen Freundschaft)', async () => {
+test('Freundschaftsanfrage + Koop-Einladung bleiben im Popup strikt getrennt (erst Koop, nach Countdown Freundschaft)', async () => {
   const {w,dom,write}=setup(); w.document.body.innerHTML=popupMarkup;
   w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
   write('players/bob',{name:'BEA',lastSeen:Date.now()});
   write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'pending',sender:'bob'});
   w.CoopSession={findMyTeam:async()=>({id:'0123456789abcdef0123456789abcdef',host:'carol',guest:'alice',hostName:'CORA',state:'waiting'}),isActive:()=>false};
-  let tick; w.setInterval=f=>{tick=f;return 1;}; w.clearInterval=()=>{}; const before=JSON.stringify(w.Game.state);
+  let tick, countdownTick;
+  const origSetTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (f, ms, ...args) => { if (ms === 1000) { countdownTick = f; return 999; } return origSetTimeout(f, ms, ...args); };
+  w.clearTimeout = () => {};
+  w.setInterval = f => { tick = f; return 1; };
+  w.clearInterval = () => {};
+  const before=JSON.stringify(w.Game.state);
   w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
   const popup=w.document.getElementById('social-popup');
   assert.equal(popup.classList.contains('social-popup--coop'),true);
@@ -551,7 +567,7 @@ test('Freundschaftsanfrage + Koop-Einladung bleiben im Popup strikt getrennt (er
   assert.match(w.document.getElementById('social-popup-text').textContent,/Koop-Einladung von CORA/);
   assert.equal(JSON.stringify(w.Game.state),before);
 
-  w.document.getElementById('social-popup-close').click();
+  for (let i=0; i<12; i++) countdownTick();
   await tick();
   assert.equal(popup.hidden,false);
   assert.equal(popup.classList.contains('social-popup--friend'),true);
@@ -811,8 +827,8 @@ test('Freundschaftsanfrage und Koop-Einladung sind in Popup, Header-Badge und Fr
       <strong id="social-popup-title">VAULT-TEC // FUNK</strong>
       <p id="social-popup-text"></p>
       <p id="social-popup-error" hidden></p>
+      <div id="social-popup-countdown" hidden></div>
       <div class="social-popup-actions">
-        <button id="social-popup-close">SPÄTER</button>
         <button id="social-popup-reject" hidden>ABLEHNEN</button>
         <button id="social-popup-accept" hidden>ANNEHMEN</button>
         <button id="social-popup-coop-reject" hidden>ABLEHNEN</button>
@@ -925,5 +941,36 @@ test('Social.sucheDetail überspringt PERMISSION_DENIED auf verwaisten Namensvar
   const found=await w.Social.sucheDetail('hugo');
   assert.equal(found.uid,'hugo_uid');
   dom.window.close();
+});
+
+test('Social-Popup hat keinen SPÄTER-Button mehr und meldet 3-Minuten-Ablauf für Gast', async () => {
+  const html = readFileSync(root+'shell/index.html','utf8');
+  assert.equal(html.includes('social-popup-close'), false);
+  assert.equal(html.includes('social-popup-countdown'), true);
+  const {w,dom,write}=setup(); w.document.body.innerHTML=popupMarkup;
+  w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
+  write('experimentalFriendIndex/alice/bob',true); write('experimentalFriendPairs/alice/bob',{status:'accepted',sender:'alice'});
+  const nowBase = 1_700_000_000_000;
+  let now = nowBase;
+  w.Date.now = () => now;
+  const toasts = [];
+  w.UI.toast = (msg) => { toasts.push(msg); };
+  let team = {id:'0123456789abcdef0123456789abcdef',host:'bob',guest:'alice',hostName:'BEA',state:'waiting',inviteUntil: nowBase + 180000};
+  w.CoopSession={findMyTeam:async()=>team,isActive:()=>false};
+  let tick, countdownTick;
+  const origSetTimeout = w.setTimeout.bind(w);
+  w.setTimeout = (f, ms, ...args) => { if (ms === 1000) { countdownTick = f; return 999; } return origSetTimeout(f, ms, ...args); };
+  w.clearTimeout = () => {};
+  w.setInterval = f => { tick = f; return 1; };
+  w.clearInterval = () => {};
+  w.UI.startSocialNotice(); await new Promise(r=>setTimeout(r,0));
+  assert.equal(w.document.getElementById('social-popup').hidden,false);
+  now = nowBase + 180001;
+  team = null;
+  countdownTick();
+  await tick();
+  assert.equal(w.document.getElementById('social-popup').hidden,true);
+  assert.equal(toasts.some(m => /nach 3 Minuten ohne Antwort beendet/i.test(m) && m.includes('BEA')), true);
+  w.UI.stopSocialNotice(); dom.window.close();
 });
 

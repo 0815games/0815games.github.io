@@ -21,8 +21,10 @@ const stable = x => Array.isArray(x)
         : JSON.stringify(x);
 
 const TEAM_LEASE_MS = 60 * 60 * 1000;
+const INVITE_TTL_MS = 3 * 60 * 1000;
 const POS_TTL_MS = 10000;
 const SECTOR_TTL_MS = 25000;
+const inviteDeadline = item => (Number.isSafeInteger(item?.inviteUntil) ? item.inviteUntil : item?.until);
 
 function countItem(inventory, itemId) {
     if (!Array.isArray(inventory)) return 0;
@@ -443,7 +445,8 @@ export function createFirebaseCoopClient({
         const {uid, session} = currentCreds();
         const meta = await readMeta(teamId);
         const t = now();
-        if (!meta || !['waiting', 'active'].includes(meta.state) || (meta.host !== uid && meta.guest !== uid) || !Number.isSafeInteger(meta.until) || meta.until <= t) {
+        const deadline = meta?.state === 'waiting' ? inviteDeadline(meta) : meta?.until;
+        if (!meta || !['waiting', 'active'].includes(meta.state) || (meta.host !== uid && meta.guest !== uid) || !Number.isSafeInteger(deadline) || deadline <= t) {
             throw new Error('Trupp nicht aktiv.');
         }
         assertSameSession(uid, session);
@@ -544,7 +547,8 @@ export function createFirebaseCoopClient({
         const myRef = await read(`coopDirect/accounts/${uid}/myTeam`);
         if (isObj(myRef) && HEX_ID.test(myRef.id)) {
             const meta = await readMeta(myRef.id).catch(() => null);
-            if (meta && ['waiting', 'active'].includes(meta.state) && (meta.host === uid || meta.guest === uid) && Number.isSafeInteger(meta.until) && meta.until > t) {
+            const deadline = meta?.state === 'waiting' ? inviteDeadline(meta) : meta?.until;
+            if (meta && ['waiting', 'active'].includes(meta.state) && (meta.host === uid || meta.guest === uid) && Number.isSafeInteger(deadline) && deadline > t) {
                 return {team: copy(meta)};
             }
             await write(`coopDirect/accounts/${uid}/myTeam`, null).catch(() => {});
@@ -555,12 +559,14 @@ export function createFirebaseCoopClient({
                 .filter(v => isObj(v) && HEX_ID.test(v.id))
                 .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
             for (const inv of entries) {
-                if (!Number.isSafeInteger(inv.until) || inv.until <= t) {
+                const invDeadline = inviteDeadline(inv);
+                if (!Number.isSafeInteger(invDeadline) || invDeadline <= t) {
                     await write(`coopDirect/invites/${uid}/${inv.id}`, null).catch(() => {});
                     continue;
                 }
                 const meta = await readMeta(inv.id).catch(() => null);
-                if (meta && meta.state === 'waiting' && meta.guest === uid && Number.isSafeInteger(meta.until) && meta.until > t) {
+                const metaDeadline = inviteDeadline(meta);
+                if (meta && meta.state === 'waiting' && meta.guest === uid && Number.isSafeInteger(metaDeadline) && metaDeadline > t) {
                     return {team: copy(meta)};
                 }
                 await write(`coopDirect/invites/${uid}/${inv.id}`, null).catch(() => {});
@@ -597,6 +603,7 @@ export function createFirebaseCoopClient({
             }
             const teamId = randomHex();
             const until = t + TEAM_LEASE_MS;
+            const inviteUntil = t + INVITE_TTL_MS;
             const meta = {
                 id: teamId,
                 host: uid,
@@ -605,6 +612,7 @@ export function createFirebaseCoopClient({
                 guestName: '',
                 state: 'waiting',
                 createdAt: t,
+                inviteUntil,
                 until,
                 session,
             };
@@ -615,7 +623,7 @@ export function createFirebaseCoopClient({
             assertSameSession(uid, session);
             try {
                 await Promise.all([
-                    write(`coopDirect/accounts/${uid}/myTeam`, {id: teamId, role: 'host', until, session}),
+                    write(`coopDirect/accounts/${uid}/myTeam`, {id: teamId, role: 'host', inviteUntil, until, session}),
                     write(`coopDirect/invites/${guest}/${teamId}`, {
                         id: teamId,
                         host: uid,
@@ -623,6 +631,7 @@ export function createFirebaseCoopClient({
                         guest,
                         state: 'waiting',
                         createdAt: t,
+                        inviteUntil,
                         until,
                         session,
                     }),
@@ -658,7 +667,8 @@ export function createFirebaseCoopClient({
                     if (cur.state === 'active' && cur.session === session) return undefined;
                     throw new Error('Trupp nicht mehr offen.');
                 }
-                if (!Number.isSafeInteger(cur.until) || cur.until <= t) throw new Error('Truppeinladung abgelaufen.');
+                const deadline = inviteDeadline(cur);
+                if (!Number.isSafeInteger(deadline) || deadline <= t) throw new Error('Truppeinladung abgelaufen.');
                 return {
                     ...cur,
                     state: 'active',
@@ -681,6 +691,7 @@ export function createFirebaseCoopClient({
 
         if (cmd.action === 'leave') {
             const teamId = cmd.input?.id;
+            const leaveReason = cmd.input?.reason === 'expired' ? 'expired' : null;
             if (!HEX_ID.test(teamId || '')) throw new Error('Trupp-ID ungültig.');
             let res = null;
             let alreadyClosedState = null;
@@ -692,7 +703,14 @@ export function createFirebaseCoopClient({
                         alreadyClosedState = cur.state;
                         return undefined;
                     }
-                    return {...cur, state: 'left', leftBy: uid, leftAt: t, session};
+                    return {
+                        ...cur,
+                        state: 'left',
+                        leftBy: uid,
+                        leftAt: t,
+                        ...(leaveReason ? {leftReason: leaveReason} : {}),
+                        session,
+                    };
                 });
             } finally {
                 await write(`coopDirect/accounts/${uid}/myTeam`, null).catch(() => {});

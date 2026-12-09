@@ -53,11 +53,12 @@ Object.assign(UI, {
         let ctx;
         try { ctx = Social.zugang(); } catch (_) { return; }
         let stopped = false, pending = false, actionBusy = false, dismissed = '';
+        const POPUP_AUTO_HIDE_SEC = 12;
         const popup = document.getElementById('social-popup');
         const popupTitle = document.getElementById('social-popup-title');
         const popupText = document.getElementById('social-popup-text');
         const popupError = document.getElementById('social-popup-error');
-        const close = document.getElementById('social-popup-close');
+        const popupCountdownEl = document.getElementById('social-popup-countdown');
         const open = document.getElementById('social-popup-open');
         const accept = document.getElementById('social-popup-accept');
         const reject = document.getElementById('social-popup-reject');
@@ -68,11 +69,70 @@ Object.assign(UI, {
         let dismissedFriendSig = '', dismissedCoopSig = '';
         let liveConnected = null;
         let knownRequestUids = new Set();
-        if (close) close.onclick = () => {
+        let popupCountdown = 0;
+        let trackedCoopInvite = null;
+        let countdownTimeout = null;
+        const handledCoopInviteIds = new Set();
+        const notifiedExpiredInviteIds = new Set();
+        const renderCountdownLabel = () => {
+            if (!popupCountdownEl) return;
+            const hasErr = !!(popupError && !popupError.hidden);
+            if (!popup || popup.hidden || actionBusy || hasErr || popupCountdown <= 0) {
+                popupCountdownEl.hidden = true;
+                return;
+            }
+            popupCountdownEl.textContent = `Schließt in ${popupCountdown}s (weiter unter Freunde)`;
+            popupCountdownEl.hidden = false;
+        };
+        const dismissPopupNow = () => {
             if (currentCoopInvite) dismissedCoopSig = `coop:${currentCoopInvite.id}`;
             else if (currentSignature) dismissedFriendSig = currentSignature;
             dismissed = currentSignature;
+            popupCountdown = 0;
             if (popup) popup.hidden = true;
+            renderCountdownLabel();
+        };
+        const notifyCoopExpired = (inviteId, hostName) => {
+            if (!inviteId || notifiedExpiredInviteIds.has(inviteId) || handledCoopInviteIds.has(inviteId)) return;
+            notifiedExpiredInviteIds.add(inviteId);
+            const msg = `⌛ Koop-Einladung von ${hostName || 'Freund'} nach 3 Minuten ohne Antwort beendet.`;
+            notifyToast(msg, 'text-yellow-400 font-bold');
+            if (typeof this.log === 'function') this.log(msg, 'text-yellow-400');
+            if (currentCoopInvite?.id === inviteId && popup) {
+                popup.hidden = true;
+                popupCountdown = 0;
+                renderCountdownLabel();
+            }
+            if (Game.state.view === 'friends' && typeof this.refreshFriendsNow === 'function') {
+                this.refreshFriendsNow();
+            }
+        };
+        const scheduleCountdownTick = () => {
+            if (countdownTimeout) { clearTimeout(countdownTimeout); countdownTimeout = null; }
+            if (stopped) return;
+            const needsPopupTick = !!(popup && !popup.hidden && !actionBusy && (!popupError || popupError.hidden) && popupCountdown > 0);
+            const needsExpireTick = !!(trackedCoopInvite && trackedCoopInvite.inviteUntil && !handledCoopInviteIds.has(trackedCoopInvite.id) && !notifiedExpiredInviteIds.has(trackedCoopInvite.id));
+            if (!needsPopupTick && !needsExpireTick) return;
+            countdownTimeout = setTimeout(() => {
+                countdownTimeout = null;
+                if (stopped || !valid()) return;
+                if (trackedCoopInvite && trackedCoopInvite.inviteUntil && Date.now() >= trackedCoopInvite.inviteUntil &&
+                    !handledCoopInviteIds.has(trackedCoopInvite.id) && !notifiedExpiredInviteIds.has(trackedCoopInvite.id)) {
+                    const expired = trackedCoopInvite;
+                    trackedCoopInvite = null;
+                    notifyCoopExpired(expired.id, expired.hostName);
+                    scheduleRealtimeCheck();
+                }
+                if (popup && !popup.hidden && !actionBusy && (!popupError || popupError.hidden) && popupCountdown > 0) {
+                    popupCountdown -= 1;
+                    if (popupCountdown <= 0) {
+                        dismissPopupNow();
+                    } else {
+                        renderCountdownLabel();
+                    }
+                }
+                scheduleCountdownTick();
+            }, 1000);
         };
         if (open) open.onclick = () => {
             dismissed = currentSignature;
@@ -138,6 +198,7 @@ Object.assign(UI, {
             if (popupBug) popupBug.hidden = true;
             try {
                 await window.CoopSession.joinAsGuest(team);
+                handledCoopInviteIds.add(team.id);
                 notifyToast(`🤝 Koop mit ${team.hostName || 'Freund'} gestartet!`, 'text-[#39ff14] font-bold');
                 if (valid() && popup) popup.hidden = true;
             } catch (err) {
@@ -147,6 +208,7 @@ Object.assign(UI, {
                     popupError.hidden = false;
                 }
                 if (valid() && popupBug) popupBug.hidden = false;
+                renderCountdownLabel();
             } finally {
                 actionBusy = false;
                 coopJoin.disabled = false;
@@ -164,6 +226,7 @@ Object.assign(UI, {
             if (popupBug) popupBug.hidden = true;
             try {
                 await window.CoopSession.leave(team.id);
+                handledCoopInviteIds.add(team.id);
                 notifyToast(`❌ Koop-Einladung von ${team.hostName || 'Freund'} abgelehnt.`, 'text-yellow-400');
                 if (valid() && popup) popup.hidden = true;
             } catch (err) {
@@ -173,6 +236,7 @@ Object.assign(UI, {
                     popupError.hidden = false;
                 }
                 if (valid() && popupBug) popupBug.hidden = false;
+                renderCountdownLabel();
             } finally {
                 actionBusy = false;
                 coopReject.disabled = false;
@@ -198,7 +262,33 @@ Object.assign(UI, {
                     ? await window.CoopSession.findMyTeam().catch(() => null) : null;
                 if (!valid() || actionBusy) return;
                 const requests = friends.filter(f => f.status === 'pending' && f.sender !== ctx.uid);
-                const hasCoopInvite = !!(coopInvite && coopInvite.state === 'waiting' && coopInvite.guest === ctx.uid);
+                const nowMs = Date.now();
+                const inviteEnd = coopInvite && (Number.isSafeInteger(coopInvite.inviteUntil) ? coopInvite.inviteUntil : coopInvite.until);
+                const coopInviteExpired = !!(coopInvite && coopInvite.state === 'waiting' && Number.isSafeInteger(inviteEnd) && inviteEnd <= nowMs);
+                if (coopInviteExpired && coopInvite.guest === ctx.uid) {
+                    notifyCoopExpired(coopInvite.id, coopInvite.hostName);
+                }
+                const hasCoopInvite = !!(coopInvite && coopInvite.state === 'waiting' && coopInvite.guest === ctx.uid && !coopInviteExpired);
+                if (hasCoopInvite) {
+                    trackedCoopInvite = {
+                        id: coopInvite.id,
+                        hostName: coopInvite.hostName || 'Freund',
+                        inviteUntil: Number.isSafeInteger(coopInvite.inviteUntil) ? coopInvite.inviteUntil : (Number.isSafeInteger(coopInvite.until) ? coopInvite.until : null)
+                    };
+                } else if (trackedCoopInvite && !actionBusy && !handledCoopInviteIds.has(trackedCoopInvite.id) && !notifiedExpiredInviteIds.has(trackedCoopInvite.id)) {
+                    const prev = trackedCoopInvite;
+                    trackedCoopInvite = null;
+                    if (prev.inviteUntil && nowMs >= prev.inviteUntil - 2000) {
+                        notifyCoopExpired(prev.id, prev.hostName);
+                    } else if (Network.db && typeof Network.db.ref === 'function') {
+                        Network.db.ref(`coopDirect/teams/${prev.id}/meta`).once('value').then(snap => {
+                            const meta = snap && typeof snap.val === 'function' ? snap.val() : null;
+                            if (valid() && meta && meta.state === 'left' && meta.leftReason === 'expired') {
+                                notifyCoopExpired(prev.id, prev.hostName);
+                            }
+                        }).catch(() => {});
+                    }
+                }
                 const count = hasCoopInvite ? 1 : 0;
                 this.socialNoticeAnzeige(count, requests.length);
                 const friendSig = 'friend:' + JSON.stringify(requests.map(f => f.uid).sort());
@@ -213,6 +303,7 @@ Object.assign(UI, {
                 if (nextSignature !== currentSignature) {
                     if (popupError) popupError.hidden = true;
                     if (popupBug) popupBug.hidden = true;
+                    popupCountdown = nextSignature ? POPUP_AUTO_HIDE_SEC : 0;
                 }
                 currentSignature = nextSignature;
                 currentCoopInvite = activeMode === 'coop' ? coopInvite : null;
@@ -255,15 +346,21 @@ Object.assign(UI, {
                 }
                 if (activeMode === 'none') {
                     dismissed = '';
+                    popupCountdown = 0;
                     if (popup) {
                         popup.hidden = true;
                         popup.classList.remove('social-popup--friend', 'social-popup--coop', 'social-popup--mixed');
                     }
+                    renderCountdownLabel();
                 } else if (popup && popupText) {
                     const popupsErlaubt = !window.PipSettings || window.PipSettings.get('socialPopups');
                     const viewAllowed = !['combat', 'dead'].includes(Game.state.view);
                     const safe = popupsErlaubt && viewAllowed && !Game.state.inDialog;
+                    const wasHidden = popup.hidden;
                     popup.hidden = !safe || dismissed === currentSignature;
+                    if (!popup.hidden && (wasHidden || popupCountdown <= 0) && dismissed !== currentSignature && (!popupError || popupError.hidden)) {
+                        popupCountdown = POPUP_AUTO_HIDE_SEC;
+                    }
                     popup.classList.remove('social-popup--friend', 'social-popup--coop', 'social-popup--mixed');
                     if (activeMode === 'coop') {
                         popup.classList.add('social-popup--coop');
@@ -277,7 +374,9 @@ Object.assign(UI, {
                             ? `Freundschaftsanfrage: ${friend && friend.name ? friend.name : 'Spieler'} möchte mit dir befreundet sein.`
                             : `${requests.length} Freundschaftsanfragen warten auf deine Antwort.`;
                     }
+                    renderCountdownLabel();
                 }
+                scheduleCountdownTick();
             } catch (_) { if (valid()) { this.socialNoticeAnzeige(0); if (popup) popup.hidden = true; } }
             finally { pending = false; }
         };
@@ -325,6 +424,7 @@ Object.assign(UI, {
             stopped = true;
             this.refreshSocialNoticeNow = null;
             clearInterval(timer);
+            if (countdownTimeout) { clearTimeout(countdownTimeout); countdownTimeout = null; }
             if (realtimeDebounce) { clearTimeout(realtimeDebounce); realtimeDebounce = null; }
             for (const {ref, fn} of listeners) {
                 try { if (typeof ref.off === 'function') ref.off('value', fn); } catch (_) { /* ignore */ }
@@ -528,7 +628,10 @@ Object.assign(UI, {
                         if (isCoopPeer && myCoopTeam.state === 'waiting' && myCoopTeam.host === Network.myId) {
                             const waitInfo = document.createElement('span');
                             waitInfo.className = 'block text-xs text-yellow-300 mt-1';
-                            waitInfo.textContent = `KOOP-EINLADUNG: Warte auf ${eintrag.name} …`;
+                            const deadline = Number.isSafeInteger(myCoopTeam.inviteUntil) ? myCoopTeam.inviteUntil : myCoopTeam.until;
+                            const secLeft = Number.isSafeInteger(deadline) ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : null;
+                            const timeTxt = secLeft !== null ? ` (noch ${Math.floor(secLeft / 60)}:${String(secLeft % 60).padStart(2, '0')})` : '';
+                            waitInfo.textContent = `KOOP-EINLADUNG: Warte auf ${eintrag.name}${timeTxt} …`;
                             beschreibung.appendChild(waitInfo);
                             const cancelBtn = document.createElement('button');
                             cancelBtn.type = 'button';
@@ -539,7 +642,10 @@ Object.assign(UI, {
                         } else if (isCoopPeer && myCoopTeam.state === 'waiting' && myCoopTeam.guest === Network.myId) {
                             const invInfo = document.createElement('span');
                             invInfo.className = 'block text-xs text-cyan-300 font-bold mt-1';
-                            invInfo.textContent = `📡 KOOP-EINLADUNG: ${eintrag.name} lädt dich ins Koop-Team ein!`;
+                            const deadline = Number.isSafeInteger(myCoopTeam.inviteUntil) ? myCoopTeam.inviteUntil : myCoopTeam.until;
+                            const secLeft = Number.isSafeInteger(deadline) ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : null;
+                            const timeTxt = secLeft !== null ? ` (noch ${Math.floor(secLeft / 60)}:${String(secLeft % 60).padStart(2, '0')})` : '';
+                            invInfo.textContent = `📡 KOOP-EINLADUNG: ${eintrag.name} lädt dich ins Koop-Team ein!${timeTxt}`;
                             beschreibung.appendChild(invInfo);
                             const joinBtn = document.createElement('button');
                             joinBtn.type = 'button';

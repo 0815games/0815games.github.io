@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v14.0.89 (Koop-Beitritts-Rollback, Popup-Countdown & 3-Minuten-Einladungsfrist, 2026-11-24)
+- **Firebase-Auth-Referenz beim Weltwechsel (`src/multiplayer/team-swap-identity.mjs`)**: Prüft `network.auth?.currentUser?.uid === uid` statt Objekt-Identität, sodass Token-Refreshes während des Koop-Eintritts keinen Fehlalarm `Identität bei Weltwechsel geändert.` auslösen.
+- **Sauberer Gast-Eintritts-Rollback (`src/coop-session.js`, `src/multiplayer/guest-transition-guards.mjs`, `src/coop-input-guard.js`, `shell/style.css`)**: Gibt bei fehlgeschlagenem `joinAsGuest` vor Gameplay-Start den frischen Server-Slot-Lock, `BOOT_FENCE_KEY`, `CoopSaveGuard` und `CoopInputGuard` sauber frei (kein hängendes Overlay `VERBINDUNG ZUM TRUPP WIRD VORBEREITET …` und kein falsches `GAST-WIEDERHERSTELLUNG ERFORDERLICH` mehr); Notfall-Sperren bieten zudem einen klickbaren `🐞 BUG MELDEN`-Button.
+- **Popup-Countdown & 3-Minuten-Koop-Frist (`shell/index.html`, `src/ui/ui_friends.js`, `src/coop-session.js`, `src/multiplayer/firebase-coop-client.mjs`)**: `SPÄTER`-Button im `#social-popup` durch automatischen 12s-Countdown ersetzt; Koop-Einladungen laufen nach 3 Minuten (`inviteUntil`) beidseitig mit klarer Abschlussmeldung ab.
+
 ## v14.0.88 (Einheitliches Menü-Layout, Vollbild-Weltkarte & Koop-Beitrittsfix, 2026-11-24)
 - **Einheitliches, platzsparendes Menü-Layout (`shell/style.css`, `templates/{inventory,quests,friends,wiki,camp}.html`, `src/ui/ui_view_inv.js`, `src/ui/ui_view_journal.js`, `src/ui/ui_render_views.js`, `src/ui/ui_view_town.js`)**: Gemeinsamer Scroll-Fluss über `.pip-window`, verschlankter einzeiliger `.pip-header` mit `ZURÜCK` rechts ohne festgenagelten unteren Footer-Balken, einzeilige Wiki-Tabs und schlankes Rucksack-Subpanel.
 - **Vollbild-Weltkarte & Einladungs-Buttons (`templates/worldmap.html`, `shell/index.html`, `src/ui/ui_friends.js`)**: Die Weltkarte füllt den gesamten Bildschirm mit schwebender Kopfzeile und kompaktem GPS-Modul; doppeltes `KOOP` auf den Einladungs-Knöpfen wurde zu `BEITRETEN` und `ABLEHNEN` gekürzt.

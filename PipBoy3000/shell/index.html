@@ -26,7 +26,7 @@
          externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
          Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter. -->
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
-    <meta name="pipboy-build" content="14.0.88">
+    <meta name="pipboy-build" content="14.0.89">
     
     <script>document.write('<link rel="stylesheet" href="style.css?v=' + Date.now() + '">');</script>
     
@@ -426,8 +426,8 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
                 <strong id="social-popup-title">VAULT-TEC // FUNK</strong>
                 <p id="social-popup-text"></p>
                 <p id="social-popup-error" role="status" hidden></p>
+                <div id="social-popup-countdown" class="text-xs text-green-300/80 mb-1" hidden></div>
                 <div class="social-popup-actions">
-                    <button type="button" id="social-popup-close" class="action-button">SPÄTER</button>
                     <button type="button" id="social-popup-reject" class="action-button" hidden>ABLEHNEN</button>
                     <button type="button" id="social-popup-accept" class="action-button" hidden>ANNEHMEN</button>
                     <button type="button" id="social-popup-coop-reject" class="action-button text-xs border-red-500 text-red-400" hidden>ABLEHNEN</button>

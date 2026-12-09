@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.89',
+    datum: '2026-11-24',
+    title: 'Koop-Beitritts-Rollback, Firebase-Identitätsprüfung, Popup-Countdown & 3-Minuten-Einladungsfrist',
+    punkte: [
+      'Koop-Weltwechsel-Identität (`src/multiplayer/team-swap-identity.mjs`): Statt auf Objektreferenz-Gleichheit von `network.auth.currentUser` (die sich bei Firebase-Token-Erneuerung ändern kann) wird nun sauber die `uid` gegen den gebundenen Account geprüft; unerwartete Feldabweichungen melden jetzt exakt das betroffene Feld.',
+      'Sauberer Eintritts-Rollback & entsperrter Bug-Report (`src/coop-session.js`, `src/multiplayer/guest-transition-guards.mjs`, `src/coop-input-guard.js`, `shell/style.css`): Schlägt `joinAsGuest` noch während des Eintritts (auch nach erworbenem Server-Slot-Lock) fehl, stellt der Client die Heimatwelt wieder her, gibt den frischen Server-Lock sowie den Boot-Marker geordnet frei, entfernt `.coop-transition-lock` (`VERBINDUNG ZUM TRUPP WIRD VORBEREITET …`) und verhindert falsches `GAST-WIEDERHERSTELLUNG ERFORDERLICH`; als Notfall-Sicherung bietet ein aktives Lock-Overlay zusätzlich einen direkten `🐞 BUG MELDEN`-Knopf.',
+      'Social-Popup ohne „SPÄTER“ & echtes 3-Minuten-Einladungslimit (`shell/index.html`, `src/ui/ui_friends.js`, `src/coop-session.js`, `src/multiplayer/firebase-coop-client.mjs`): Das Freunde-/Koop-Popup blendet sich nach einem 12-Sekunden-Countdown automatisch aus (Badge und Freunde-Menü bleiben zum späteren Bestätigen erhalten; bei Fehlern pausiert der Countdown); Koop-Einladungen laufen jetzt server- und clientseitig nach exakt 3 Minuten (180 s) ab und schließen den Vorgang mit einer klaren Abschlussmeldung für Gastgeber und Gast.'
+    ]
+  },
+  {
     version: '14.0.88',
     datum: '2026-11-24',
     title: 'Einheitliches, platzsparendes Pip-Boy-Menülayout, Vollbild-Weltkarte & Koop-Beitrittsfix',
