@@ -93,7 +93,7 @@
                 const noAmmo=player.ranged===true&&integer(player.ammo,0,1000000)&&integer(player.ammoCost,1,1000)&&player.ammo<player.ammoCost;
                 const disabled=!valid()||busy||refreshing||uncertain||!connected||!own;
                 const enemyImgSrc=monsterImgFor(state.enemy);
-                const imgWrap=node('div','','vats-monster-frame relative mx-auto mb-3 w-full max-w-[300px] aspect-[16/9] border border-green-600/80 bg-black/80 overflow-hidden flex items-center justify-center rounded shadow-[0_0_18px_rgba(57,255,20,0.2)]');
+                const imgWrap=node('div','','vats-monster-frame relative mx-auto mb-2 w-full max-w-[260px] aspect-[16/9] border border-green-600/80 bg-black/80 overflow-hidden flex items-center justify-center rounded shadow-[0_0_18px_rgba(57,255,20,0.2)]');
                 imgWrap.innerHTML=`<svg viewBox="0 0 160 90" aria-hidden="true" class="absolute inset-0 w-full h-full pointer-events-none z-10 opacity-35"><circle cx="80" cy="45" r="34" fill="none" stroke="#39ff14" stroke-width="0.8" stroke-dasharray="4 3"/><line x1="12" y1="45" x2="148" y2="45" stroke="#39ff14" stroke-width="0.5" stroke-opacity="0.6"/><line x1="80" y1="6" x2="80" y2="84" stroke="#39ff14" stroke-width="0.5" stroke-opacity="0.6"/></svg><div class="vats-scope-scan z-20" aria-hidden="true"></div>`;
                 if(enemyImgSrc){
                     const img=document.createElement('img');
@@ -198,11 +198,24 @@
                 }
                 button(controls,'SCHLIESSEN',()=>{if(!busy&&!refreshing&&!uncertain&&valid()&&options.canClose()===true)handle.close();},busy||refreshing||uncertain||!valid());
             }
+            const onKeyDown=e=>{
+                if(!valid())return;
+                if(e.target&&typeof e.target.closest==='function'&&e.target.closest('input, textarea, select'))return;
+                if(e.key==='1'||e.key==='2'||e.key==='3'){
+                    const part=Number(e.key)-1;
+                    const p=state.players.find(pl=>pl.uid===options.uid);
+                    const noAmmoNow=p?.ranged===true&&integer(p.ammo,0,1000000)&&integer(p.ammoCost,1,1000)&&p.ammo<p.ammoCost;
+                    if(!noAmmoNow){e.preventDefault();perform('attack',part);}
+                }
+            };
+            if(typeof window!=='undefined'&&typeof window.addEventListener==='function'){
+                window.addEventListener('keydown',onKeyDown);
+            }
             const handle=Object.freeze({
                 update(next){if(!valid()||busy||uncertain)throw Error('Kampfansicht nicht bereit.');accept(next,state.revision);render();},
                 setConnection(value){if(!valid()||typeof value!=='boolean')throw Error('Kampfansicht nicht bereit.');connected=value;render();},
                 setRefreshing(value){if(!valid()||typeof value!=='boolean'||busy)throw Error('Kampfansicht nicht bereit.');refreshing=value;render();},
-                close(){if(busy||refreshing||uncertain||!valid()||options.canClose()!==true)throw Error('Kampfabschluss nicht bestätigt.');closed=true;overlay.remove();active=null;if(typeof options.onClosed==='function')options.onClosed();}
+                close(){if(busy||refreshing||uncertain||!valid()||options.canClose()!==true)throw Error('Kampfabschluss nicht bestätigt.');closed=true;if(typeof window!=='undefined'&&typeof window.removeEventListener==='function'){window.removeEventListener('keydown',onKeyDown);}overlay.remove();active=null;if(typeof options.onClosed==='function')options.onClosed();}
             });
             mountTarget.appendChild(overlay);render();return handle;
         }

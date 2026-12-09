@@ -465,6 +465,9 @@ window.Combat = {
 
     start: function(enemyInput) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         this.repairState(); // Repariert den Spieler VOR dem Kampf
+        if (this._enemyTurnTimer) { clearTimeout(this._enemyTurnTimer); this._enemyTurnTimer = null; }
+        this._enemyTurnStartedAt = 0;
+        if (typeof UI !== 'undefined') UI._isAttacking = false;
 
         let enemyData = enemyInput;
         
@@ -712,7 +715,8 @@ window.Combat = {
                      } else {
                          this.log("Manuell wechseln!", "text-yellow-400");
                      }
-                 }, 800);
+                     if (typeof this.render === 'function') this.render();
+                 }, 350);
                  return; 
              }
         }
@@ -883,8 +887,10 @@ window.Combat = {
         }
 
         this.turn = 'enemy';
-        this.render(); 
-        setTimeout(() => this.enemyTurn(), 1000);
+        this._enemyTurnStartedAt = Date.now();
+        this.render();
+        if (this._enemyTurnTimer) clearTimeout(this._enemyTurnTimer);
+        this._enemyTurnTimer = setTimeout(() => { this._enemyTurnTimer = null; this.enemyTurn(); }, 1000);
     },
 
     useCombatItem: function(itemId) { if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -979,8 +985,10 @@ window.Combat = {
 
         if (typeof UI !== 'undefined' && typeof UI.update === 'function') UI.update();
         this.turn = 'enemy';
+        this._enemyTurnStartedAt = Date.now();
         this.render();
-        setTimeout(() => this.enemyTurn(), 800);
+        if (this._enemyTurnTimer) clearTimeout(this._enemyTurnTimer);
+        this._enemyTurnTimer = setTimeout(() => { this._enemyTurnTimer = null; this.enemyTurn(); }, 800);
         return true;
     },
 
@@ -988,96 +996,104 @@ window.Combat = {
         // Ein bereits geplanter Gegnerzug darf während einer künftigen
         // Übergangssperre keinen Permadeath und keine Löschung auslösen.
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
-        if(!this.enemy || this.enemy.hp <= 0) return;
+        if(!this.enemy || this.enemy.hp <= 0 || this.ended) return;
 
-        const debuffs = this.enemy._vatsDebuffs || {};
-        if (debuffs.bleedTurns > 0 && debuffs.bleedDmg > 0) {
-            this.enemy.hp -= debuffs.bleedDmg;
-            debuffs.bleedTurns -= 1;
-            this.log(`🩸 Blutung: ${this.enemy.name} verliert ${debuffs.bleedDmg} TP`, 'text-red-400 text-xs');
-            if (this.enemy.hp <= 0) {
-                this.win();
+        try {
+            const debuffs = this.enemy._vatsDebuffs || {};
+            if (debuffs.bleedTurns > 0 && debuffs.bleedDmg > 0) {
+                this.enemy.hp -= debuffs.bleedDmg;
+                debuffs.bleedTurns -= 1;
+                this.log(`🩸 Blutung: ${this.enemy.name} verliert ${debuffs.bleedDmg} TP`, 'text-red-400 text-xs');
+                if (this.enemy.hp <= 0) {
+                    this.win();
+                    return;
+                }
+            }
+            if ((debuffs.stunnedTurns || 0) > 0) {
+                debuffs.stunnedTurns -= 1;
+                this.log(`⚡ ${this.enemy.name} ist betäubt und setzt diese Runde aus!`, 'text-cyan-300 font-bold');
                 return;
             }
-        }
-        if ((debuffs.stunnedTurns || 0) > 0) {
-            debuffs.stunnedTurns -= 1;
-            this.log(`⚡ ${this.enemy.name} ist betäubt und setzt diese Runde aus!`, 'text-cyan-300 font-bold');
-            this.turn = 'player';
-            if (typeof UI !== 'undefined' && UI.update) UI.update();
-            this.render();
-            return;
-        }
-        
-        const agi = Game.getStat('AGI');
-        const enemyHitChance = Math.max(15, 85 - (agi * 3) - (debuffs.hitPenalty || 0)); 
-        
-        const roll = Math.random() * 100;
-
-        if(roll <= enemyHitChance) {
-            let dmg = Math.max(1, Math.round(this.enemy.dmg * (debuffs.dmgMult || 1)));
-            // Rüstungsschutz aus allen fünf Slots. Vorher las dieser Block
-            // `equip[slot].def` - ein Feld, das kein Rüstungsteil besaß.
-            // Rüstung schützte damit gar nicht (docs/BALANCE_BEFUNDE.md, B1).
-            const armor = (typeof Game.equipDef === 'function') ? Game.equipDef() : 0;
             
-            let dmgTaken = Math.max(1, dmg - Math.floor(armor / 2));
-            if (window.CompanionSystem && typeof window.CompanionSystem.getDefenseReduction === 'function') {
-                const red = window.CompanionSystem.getDefenseReduction(Game.state);
-                if (red > 0) {
-                    const blocked = Math.max(1, Math.floor(dmgTaken * red));
-                    dmgTaken = Math.max(1, dmgTaken - blocked);
-                    const comp = window.CompanionSystem.getActive(Game.state);
-                    if (comp) this.log(`🛡️ ${comp.name.split(' ')[0]} deckt dich (-${blocked} Schaden)!`, 'text-cyan-300 text-xs');
-                }
-            }
-            Game.state.hp -= dmgTaken;
-            this.log(`${this.enemy.name} trifft dich: -${dmgTaken} HP`, 'text-red-500 font-bold');
-            this.triggerFeedback('damage', dmgTaken);
+            const agi = Game.getStat('AGI');
+            const enemyHitChance = Math.max(15, 85 - (agi * 3) - (debuffs.hitPenalty || 0)); 
+            
+            const roll = Math.random() * 100;
 
-            if(Game.state.hp <= 0) {
-                Game.state.hp = 0;
-                Game.state.isGameOver = true;
+            if(roll <= enemyHitChance) {
+                let dmg = Math.max(1, Math.round(this.enemy.dmg * (debuffs.dmgMult || 1)));
+                // Rüstungsschutz aus allen fünf Slots. Vorher las dieser Block
+                // `equip[slot].def` - ein Feld, das kein Rüstungsteil besaß.
+                // Rüstung schützte damit gar nicht (docs/BALANCE_BEFUNDE.md, B1).
+                const armor = (typeof Game.equipDef === 'function') ? Game.equipDef() : 0;
                 
-                console.log("☠️ PERMADEATH: Player died. Initiating deletion...");
-                Game.state.deathCause = `Erschlagen von ${(this.enemy && this.enemy.name) || 'Ödland-Gegner'}`;
-                if (window.WastelandChronicle) {
-                    window.WastelandChronicle.record(Game.state, '💀', Game.state.deathCause);
+                let dmgTaken = Math.max(1, dmg - Math.floor(armor / 2));
+                if (window.CompanionSystem && typeof window.CompanionSystem.getDefenseReduction === 'function') {
+                    const red = window.CompanionSystem.getDefenseReduction(Game.state);
+                    if (red > 0) {
+                        const blocked = Math.max(1, Math.floor(dmgTaken * red));
+                        dmgTaken = Math.max(1, dmgTaken - blocked);
+                        const comp = window.CompanionSystem.getActive(Game.state);
+                        if (comp) this.log(`🛡️ ${comp.name.split(' ')[0]} deckt dich (-${blocked} Schaden)!`, 'text-cyan-300 text-xs');
+                    }
                 }
+                Game.state.hp -= dmgTaken;
+                this.log(`${this.enemy.name} trifft dich: -${dmgTaken} HP`, 'text-red-500 font-bold');
+                this.triggerFeedback('damage', dmgTaken);
 
-                const slotToDelete = Game.state.saveSlot;
-                
-                if(typeof Network !== 'undefined' && Network.active) {
-                    Network.registerDeath(Game.state);
+                if(Game.state.hp <= 0) {
+                    Game.state.hp = 0;
+                    Game.state.isGameOver = true;
+                    
+                    console.log("☠️ PERMADEATH: Player died. Initiating deletion...");
+                    Game.state.deathCause = `Erschlagen von ${(this.enemy && this.enemy.name) || 'Ödland-Gegner'}`;
+                    if (window.WastelandChronicle) {
+                        window.WastelandChronicle.record(Game.state, '💀', Game.state.deathCause);
+                    }
+
+                    const slotToDelete = Game.state.saveSlot;
+                    
+                    if(typeof Network !== 'undefined' && Network.active) {
+                        Network.registerDeath(Game.state);
+                    }
+                    
+                    if (typeof Network !== 'undefined' && slotToDelete !== undefined && slotToDelete !== null && slotToDelete !== -1) {
+                        Network.deleteSlot(slotToDelete)
+                            .then(() => console.log(`✅ Slot ${slotToDelete} permanent entfernt.`))
+                            .catch(err => console.error("❌ Firebase Delete Error:", err));
+                    }
+                    
+                    if(typeof UI !== 'undefined' && UI.showGameOver) {
+                        UI.showGameOver();
+                    }
+                    
+                    Game.state.saveSlot = -1;
+                    const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
+                    setTimeout(() => {
+                        if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
+                        if (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration)) return;
+                        Game.state = null;
+                        localStorage.removeItem('pipboy_save');
+                    }, 1000);
+                    return;
                 }
-                
-                if (typeof Network !== 'undefined' && slotToDelete !== undefined && slotToDelete !== null && slotToDelete !== -1) {
-                    Network.deleteSlot(slotToDelete)
-                        .then(() => console.log(`✅ Slot ${slotToDelete} permanent entfernt.`))
-                        .catch(err => console.error("❌ Firebase Delete Error:", err));
-                }
-                
-                if(typeof UI !== 'undefined' && UI.showGameOver) {
-                    UI.showGameOver();
-                }
-                
-                Game.state.saveSlot = -1;
-                const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
-                setTimeout(() => {
-                    if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
-                    if (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration)) return;
-                    Game.state = null;
-                    localStorage.removeItem('pipboy_save');
-                }, 1000);
-                return;
+            } else {
+                this.log(`${this.enemy.name} verfehlt dich!`, 'text-blue-300');
+                this.triggerFeedback('dodge');
             }
-        } else {
-            this.log(`${this.enemy.name} verfehlt dich!`, 'text-blue-300');
-            this.triggerFeedback('dodge');
+        } catch (err) {
+            console.error('Combat.enemyTurn error:', err);
+        } finally {
+            this._enemyTurnStartedAt = 0;
+            if (!this.ended && this.enemy && this.enemy.hp > 0 && (!Game.state || !Game.state.isGameOver)) {
+                this.turn = 'player';
+                if (typeof UI !== 'undefined') {
+                    UI._isAttacking = false;
+                    if (typeof UI.update === 'function') UI.update();
+                }
+                if (typeof this.render === 'function') this.render();
+            }
         }
-        this.turn = 'player';
-        UI.update(); 
-        this.render();
     },
 
     // Einmal pro Begegnung würfeln; ein künftiger Koop-Kampf kann denselben
@@ -1297,12 +1313,15 @@ window.Combat = {
     },
 
     flee: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        const staleEnemyTurn = this.turn === 'enemy' && this._enemyTurnStartedAt > 0 && (Date.now() - this._enemyTurnStartedAt > 4000);
+        if (staleEnemyTurn) this.turn = 'player';
         if (this.ended || !this.enemy || this.turn !== 'player') return;
         this.repairState(); // Auch bei der Flucht aufräumen
         const guaranteed = Boolean(this.enemy._vatsDebuffs && this.enemy._vatsDebuffs.guaranteedFlee);
         if(guaranteed || Math.random() < 0.5) {
             this.ended = true;
             this.turn = 'ended';
+            if (this._enemyTurnTimer) { clearTimeout(this._enemyTurnTimer); this._enemyTurnTimer = null; }
             this.log("Flucht gelungen!", 'text-green-400');
             this.triggerFeedback('dodge'); 
             setTimeout(() => {
@@ -1314,7 +1333,10 @@ window.Combat = {
         } else {
             this.log("Flucht fehlgeschlagen!", 'text-red-500');
             this.turn = 'enemy';
-            setTimeout(() => this.enemyTurn(), 800);
+            this._enemyTurnStartedAt = Date.now();
+            this.render();
+            if (this._enemyTurnTimer) clearTimeout(this._enemyTurnTimer);
+            this._enemyTurnTimer = setTimeout(() => { this._enemyTurnTimer = null; this.enemyTurn(); }, 800);
         }
     }
 };

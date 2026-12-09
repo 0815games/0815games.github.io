@@ -165,7 +165,7 @@ export function createFirebaseCoopClient({
         if (op && typeof op.then === 'function') await op;
     }
 
-    async function transact(path, updater) {
+    async function transact(path, updater, {skipObserve = false, initialObserved = null, hasInitialObserved = false} = {}) {
         const ref = network.db.ref(path);
         if (typeof ref.transaction !== 'function') {
             const cur = await read(path);
@@ -175,10 +175,10 @@ export function createFirebaseCoopClient({
             return {committed: true, val: next};
         }
         let listener = null;
-        let observedVal = null;
-        let hasObserved = false;
+        let observedVal = initialObserved;
+        let hasObserved = hasInitialObserved;
         try {
-            if (typeof ref.on === 'function' && typeof ref.off === 'function') {
+            if (!skipObserve && typeof ref.on === 'function' && typeof ref.off === 'function') {
                 await new Promise((resolve, reject) => {
                     let settled = false;
                     listener = ref.on('value', snap => {
@@ -532,6 +532,35 @@ export function createFirebaseCoopClient({
 
     const metaCache = new Map();
     const lastSeqByTeam = new Map();
+    const seqKeepAlive = new Map();
+
+    function ensureSeqListener(teamId) {
+        if (seqKeepAlive.has(teamId)) return;
+        const ref = network?.db?.ref?.(`coopDirect/teams/${teamId}/positionSeq`);
+        if (!ref || typeof ref.on !== 'function') return;
+        try {
+            const fn = ref.on('value', snap => {
+                const v = snap && typeof snap.exists === 'function'
+                    ? (snap.exists() ? snap.val() : null)
+                    : (snap && typeof snap.val === 'function' ? snap.val() : null);
+                if (Number.isSafeInteger(v) && v >= 1) {
+                    const prev = lastSeqByTeam.get(teamId) || 0;
+                    if (v > prev) lastSeqByTeam.set(teamId, v);
+                }
+            }, () => {});
+            seqKeepAlive.set(teamId, () => {
+                try { if (typeof ref.off === 'function') ref.off('value', fn); } catch { /* ignore */ }
+            });
+        } catch { /* ignore */ }
+    }
+
+    function stopSeqListener(teamId) {
+        const stop = seqKeepAlive.get(teamId);
+        if (stop) {
+            seqKeepAlive.delete(teamId);
+            stop();
+        }
+    }
 
     async function readMetaCached(teamId, maxAgeMs = 1500) {
         const entry = metaCache.get(teamId);
@@ -551,6 +580,7 @@ export function createFirebaseCoopClient({
         const t = now();
         if (!meta || meta.state !== 'active' || (meta.host !== uid && meta.guest !== uid) || !Number.isSafeInteger(meta.until) || meta.until <= t) {
             metaCache.delete(teamId);
+            stopSeqListener(teamId);
             throw new Error('Trupp nicht aktiv.');
         }
         assertSameSession(uid, session);
@@ -729,6 +759,8 @@ export function createFirebaseCoopClient({
                     };
                 });
             } finally {
+                stopSeqListener(teamId);
+                metaCache.delete(teamId);
                 await write(`coopDirect/accounts/${uid}/myTeam`, null).catch(() => {});
                 const guestUid = res?.val?.guest;
                 const targetUid = isKey(guestUid) ? guestUid : uid;
@@ -746,7 +778,7 @@ export function createFirebaseCoopClient({
     }
 
     async function readActive(teamId) {
-        const {meta} = await requireActiveMember(teamId);
+        const {meta} = await requireActiveMember(teamId, {cached: true});
         return {...copy(meta), status: meta.state};
     }
 
@@ -754,6 +786,7 @@ export function createFirebaseCoopClient({
     // Positions & Sector
     // -------------------------------------------------------------------------
     async function reservePosition(teamId) {
+        ensureSeqListener(teamId);
         let knownSeq = lastSeqByTeam.get(teamId) ?? null;
         let lastErr = null;
         for (let attempt = 0; attempt < 4; attempt++) {
@@ -777,6 +810,10 @@ export function createFirebaseCoopClient({
                     }
                     knownSeq = cur;
                     return cur + 1;
+                }, {
+                    skipObserve: knownSeq !== null,
+                    hasInitialObserved: knownSeq !== null,
+                    initialObserved: knownSeq,
                 });
                 if (res.committed && Number.isSafeInteger(res.val) && res.val >= 1) {
                     lastSeqByTeam.set(teamId, res.val);
