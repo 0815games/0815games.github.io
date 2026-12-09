@@ -12,6 +12,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const html = await readFile(resolve(root, 'index.html'), 'utf8');
 const css = await readFile(resolve(root, 'style.css'), 'utf8');
 const mainSrc = await readFile(resolve(root, 'src/main.js'), 'utf8');
+const spriteSrc = await readFile(resolve(root, 'src/sprites.js'), 'utf8');
 
 const exists = path => access(path).then(() => true, () => false);
 
@@ -614,6 +615,7 @@ test('Jeder Gebäudetyp hat eine eigene Silhouette', async () => {
 test('Figuren und Bäume stehen in der Perspektive', async () => {
   const spritesSrc = await readFile(resolve(root, 'src/sprites.js'), 'utf8');
   const mainSrc = await readFile(resolve(root, 'src/main.js'), 'utf8');
+const spriteSrc = await readFile(resolve(root, 'src/sprites.js'), 'utf8');
   assert.match(spritesSrc, /export function drawUnit\(ctx, unit, def, time, tsSec = 1, persp = null\)/,
     'drawUnit nimmt keine Perspektive an');
   assert.match(spritesSrc, /if \(persp\) \{\s*ctx\.save\(\);\s*ctx\.scale\(/,
@@ -769,4 +771,55 @@ test('Wortmarke hat für jedes Zeichen eine Form', async () => {
     if (ch === ' ') continue;
     assert.ok(logo.hasGlyph(ch), `Für „${ch}“ gibt es keine Form`);
   }
+});
+
+test('Gebäude haben eigene Formen, nicht alle dasselbe Walmdach', () => {
+  // Auf dem Sprite-Blatt waren Kaserne, Stall, Schmiede und Werkstatt nur an
+  // der Dachfarbe zu unterscheiden — überall dasselbe Fachwerkhaus.
+  assert.match(spriteSrc, /shape = 'hip'/, 'Dachform ist nicht wählbar');
+  assert.match(spriteSrc, /if \(shape === 'gable'\)/, 'Satteldach fehlt');
+  assert.match(spriteSrc, /stone = false/, 'Mauerwerk ist nicht wählbar');
+  assert.match(spriteSrc, /if \(stone\) \{/, 'Steinmauerwerk fehlt');
+  // Die Gebäude, die anders aussehen müssen als ein Wohnhaus:
+  // Nur im Iso-Renderer suchen: drawBuilding (frontal) ist Altbestand und
+  // enthält dieselben Gebäudenamen weiter oben in der Datei.
+  const iso = spriteSrc.slice(spriteSrc.indexOf('export function drawBuildingIso'));
+  for (const t of ['barracks', 'blacksmith', 'siegeWorkshop', 'stable']) {
+    const start = iso.indexOf(`case '${t}': {`);
+    assert.ok(start > 0, `${t} fehlt im Iso-Renderer`);
+    const block = iso.slice(start, iso.indexOf('break;', start));
+    assert.match(block, /shape: 'gable'/, `${t} hat kein Satteldach`);
+  }
+  for (const t of ['barracks', 'blacksmith', 'siegeWorkshop']) {
+    const start = iso.indexOf(`case '${t}': {`);
+    const block = iso.slice(start, iso.indexOf('break;', start));
+    assert.match(block, /stone: true/, `${t} ist kein Steinbau`);
+  }
+  // Der Acker ist ein Feld, kein Haus mit Feldfläche.
+  const farmStart = spriteSrc.indexOf("case 'farm': {", spriteSrc.indexOf('export function drawBuildingIso'));
+  const farm = spriteSrc.slice(farmStart, spriteSrc.indexOf('break;', farmStart));
+  assert.equal(/isoHouse\(/.test(farm), false, 'Acker zeichnet wieder ein Haus');
+  assert.match(farm, /Furchen|Getreidebüschel/, 'Acker hat kein Feld');
+});
+
+test('Figuren: Gesicht frei, harte Farbstufen, dunkler Umriss', () => {
+  // Der Haar-Bogen lief quer durchs Gesicht (sah wie eine Augenbinde aus),
+  // die Tunika hatte einen weichen Verlauf und die Figur keinen Umriss.
+  const start = spriteSrc.indexOf('export function drawUnit');
+  const unit = spriteSrc.slice(start, spriteSrc.indexOf('function drawHorseman', start));
+  assert.equal(/const torso = ctx\.createLinearGradient/.test(unit), false,
+    'Tunika hat wieder einen Verlauf');
+  assert.match(unit, /tunikaHell|tunikaMittel/, 'Tunika ohne harte Tonstufen');
+  assert.match(unit, /Dunkler Umriss um Kopf und Rumpf/, 'Figuren ohne Umriss');
+  // Der Haaransatz muss über den Augen liegen (headY - 1.6), nicht darauf.
+  assert.match(unit, /ctx\.ellipse\(0, headY - 1\.6, 4\.9, 4\.2, 0, Math\.PI, Math\.PI \* 2\)/,
+    'Haar liegt wieder quer im Gesicht');
+});
+
+test('Birken haben keinen weißen Stamm mehr', () => {
+  // Auf der Karte standen weiße Pfosten mit Krone: der Birkenstamm war cremeweiß.
+  assert.equal(/'#d8d2c0'/.test(spriteSrc), false, 'weißer Birkenstamm ist zurück');
+  const start = spriteSrc.indexOf('// Birke:');
+  const birch = spriteSrc.slice(start, start + 900);
+  assert.match(birch, /Rindenringe|#3f3a33/, 'Birke ohne dunkle Rinde');
 });

@@ -7,8 +7,8 @@ const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 const KEY_SEEN = 'stein-stahl.seen.v1';
 
-export const APP_VERSION = '1.13.0';
-export const APP_VERSION_NAME = 'Sturm über dem Tal';
+export const APP_VERSION = '1.14.0';
+export const APP_VERSION_NAME = 'Häuser und Leute';
 
 // -------------------------------------------------- Was ist neu?
 // Merkt sich, welche Fassung der Spieler zuletzt gesehen hat. Solange das
@@ -74,6 +74,18 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.14.0',
+    name: 'Häuser und Leute',
+    date: '2026-12-13',
+    entries: [
+      ['besser', 'Gebäude sind jetzt an ihrer Form zu erkennen, nicht an der Dachfarbe. Kaserne, Schmiede und Belagerungswerkstatt sind Steinbauten mit Satteldach und sichtbarem Giebel; der Stall ist eine langgestreckte Scheune mit Heu davor; das Wohnhaus behält sein Walmdach und bekommt einen Holzstoß in den Hof.'],
+      ['besser', 'Der Acker ist ein bestelltes Feld: Furchen, Getreidebüschel und ein Feldrand aus Steinen. Vorher stand dort ein winziges Wohnhaus auf einer Ackerfläche.'],
+      ['fix', 'Figuren: Der Haaransatz lief als dunkler Bogen quer durchs Gesicht und sah wie eine Augenbinde aus. Kopf und Tunika haben jetzt harte Farbstufen statt weicher Verläufe und eine dunkle Umrisslinie — ohne die verschwanden die Leute auf dem Gras.'],
+      ['fix', 'Birken hatten einen cremeweißen Stamm, der auf der Karte wie ein weißer Pfosten ohne Baum aussah. Jetzt ist die Rinde hellgrau mit dunklen Ringen, die Krone aus denselben harten Ballen wie beim Laubbaum.'],
+      ['neu', 'Damit die Formen nicht wieder zusammenrutschen, prüfen drei neue Tests: dass Kaserne, Schmiede, Werkstatt und Stall ein Satteldach haben, dass der Acker kein Haus zeichnet und dass der Haaransatz über den Augen liegt.'],
+    ],
+  },
   {
     version: '1.13.0',
     name: 'Sturm über dem Tal',
