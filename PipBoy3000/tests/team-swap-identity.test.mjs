@@ -43,3 +43,15 @@ test('Gleichzeitiger zweiter Wechsel und Bindungsprüfungen werden verweigert',a
  await assert.rejects(f.identity.install(()=>{}),/nicht verfügbar/);assert.throws(()=>f.identity.check(),/nicht verfügbar/);
  f.set({...f.get()});done();await promise;f.identity.check();
 });
+test('Erneuerte Firebase-User-Instanz mit derselben UID bricht den Weltwechsel nicht ab',async()=>{
+ const f=await setup(),old=f.get();
+ await f.identity.install(()=>{
+  f.network.auth.currentUser={uid:'alice',getIdToken:async()=> 'alice-refreshed'};
+  f.set({...old,worldSeed:42});
+ });
+ f.identity.check();
+ await assert.rejects(f.identity.install(()=>{
+  f.network.auth.currentUser={uid:'mallory',getIdToken:async()=> 'mallory'};
+  f.set({...f.get(),worldSeed:43});
+ }),/Identität bei Weltwechsel geändert \(.*authUid/);
+});

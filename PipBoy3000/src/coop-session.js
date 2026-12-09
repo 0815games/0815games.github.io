@@ -1640,20 +1640,58 @@ function renderCoopHud(sessionState, actions) {
             } else {
                 let rolledBackPreSwap = false;
                 const preSwapGuardsPhase = guestRuntime?.guards?.getPhase?.();
-                if ((guestRuntime?.transition?.entryRollback === 'home' || preSwapGuardsPhase === 'entering') &&
+                const entryNotYetReleased = guestRuntime?.transition?.phase !== 'active' &&
+                    !guestRuntime?.transition?.releasePending &&
+                    guestRuntime?.getStage?.() !== 'released';
+                if (entryNotYetReleased &&
+                    (guestRuntime?.transition?.entryRollback === 'home' || ['entering', 'failed'].includes(preSwapGuardsPhase)) &&
                     window.indexedDB && typeof window.indexedDB.open === 'function') {
                     try {
                         const store = createGuestSlotJournalStore(window.indexedDB);
-                        const root = await store.read().catch(() => null);
-                        const marker = root?.marker;
-                        const pending = root?.pending;
-                        if (marker && marker.phase === 'entering' && pending && pending.kind === 'acquire' &&
+                        let root = await store.read().catch(() => null);
+                        let marker = root?.marker;
+                        let pending = root?.pending;
+                        if (guestRuntime.swap && typeof guestRuntime.swap.getPhase === 'function' && guestRuntime.swap.getPhase() !== 'home') {
+                            let homeSnapshot = guestRuntime.transition?.home ? JSON.parse(JSON.stringify(guestRuntime.transition.home)) : null;
+                            if (!homeSnapshot && marker && marker.phase === 'active' && typeof http.readLabSlot === 'function') {
+                                const slotRead = await http.readLabSlot({slot: marker.slot, lockId: marker.lockId, expectedDigest: marker.digest}).catch(() => null);
+                                if (slotRead?.save) homeSnapshot = JSON.parse(JSON.stringify(slotRead.save));
+                            }
+                            if (homeSnapshot) {
+                                await guestRuntime.swap.installHome(homeSnapshot);
+                            }
+                        }
+                        const swapBackHome = !guestRuntime.swap || typeof guestRuntime.swap.getPhase !== 'function' || guestRuntime.swap.getPhase() === 'home';
+                        if (swapBackHome && marker && marker.phase === 'entering' && pending && pending.kind === 'acquire' &&
                             !(await hasActiveServerSlotLock(marker.slot, marker.lockId))) {
                             await store.update(r => ({...r, marker: null, pending: null})).catch(() => {});
                             try { window.localStorage?.removeItem?.(BOOT_FENCE_KEY); } catch { /* ignore */ }
                             if (typeof guestRuntime.guards?.abortPreEntry === 'function') {
                                 guestRuntime.guards.abortPreEntry();
                                 rolledBackPreSwap = true;
+                            }
+                        } else if (swapBackHome && marker && marker.phase === 'active' &&
+                            typeof guestRuntime.journal?.beginRelease === 'function' &&
+                            typeof guestRuntime.journal?.retry === 'function') {
+                            const currentDigest = window.crypto?.subtle?.digest
+                                ? await fingerprintSlotSnapshotWeb(JSON.parse(JSON.stringify(captureHome(game.state))), window.crypto).catch(() => null)
+                                : marker.digest;
+                            if (currentDigest === marker.digest) {
+                                if (!pending) {
+                                    await guestRuntime.journal.beginRelease();
+                                }
+                                await guestRuntime.journal.retry();
+                                root = await store.read().catch(() => null);
+                                marker = root?.marker;
+                                pending = root?.pending;
+                                if (marker?.phase === 'released' && !pending) {
+                                    await store.update(r => ({...r, marker: null, pending: null})).catch(() => {});
+                                    try { window.localStorage?.removeItem?.(BOOT_FENCE_KEY); } catch { /* ignore */ }
+                                    if (typeof guestRuntime.guards?.abortPreEntry === 'function') {
+                                        guestRuntime.guards.abortPreEntry();
+                                        rolledBackPreSwap = true;
+                                    }
+                                }
                             }
                         }
                     } catch { /* fallback to conservative recovery below */ }
@@ -2254,13 +2292,15 @@ function renderCoopHud(sessionState, actions) {
                         name: game.state.playerName,
                     }
                 });
+                const inviteUntil = created.inviteUntil || (clock.now() + 180000);
                 state = {
                     phase: 'waiting-guest',
                     role: 'host',
                     teamId: created.id,
                     partnerUid: guestUid,
                     partnerName: guestName || 'Freund',
-                    until: created.until || (Date.now() + 90000),
+                    until: created.until || (clock.now() + 3600000),
+                    inviteUntil,
                     partnerPos: null,
                     pendingSector: null,
                     chat: [],
@@ -2271,7 +2311,7 @@ function renderCoopHud(sessionState, actions) {
                 seenChatIds.clear();
                 notifyUi();
                 startChatRealtimeListener(http, created.id);
-                window.UI?.toast?.(`📡 Koop-Einladung an ${state.partnerName} gesendet (90s) …`, 'text-cyan-300 font-bold');
+                window.UI?.toast?.(`📡 Koop-Einladung an ${state.partnerName} gesendet (3 Min.) …`, 'text-cyan-300 font-bold');
 
                 let waitTick = 0;
                 let checkingWait = false;
@@ -2302,6 +2342,19 @@ function renderCoopHud(sessionState, actions) {
                     checkingWait = true;
                     try {
                         waitTick++;
+                        if (clock.now() >= inviteUntil) {
+                            stopWait();
+                            const targetName = state.partnerName || 'Freund';
+                            await http.send({operationId: randomHex(), action: 'leave', input: {id: created.id, reason: 'expired'}}).catch(() => {});
+                            if (chatRealtimeStop) { try { chatRealtimeStop(); } catch { /* ignore */ } chatRealtimeStop = null; }
+                            state = {phase: 'idle', role: null, teamId: null, partnerUid: null, partnerName: null, until: null, inviteUntil: null, partnerPos: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: null};
+                            notifyUi();
+                            const expiredMsg = `⌛ Koop-Einladung an ${targetName} nach 3 Minuten ohne Antwort beendet.`;
+                            window.UI?.toast?.(expiredMsg, 'text-yellow-400 font-bold');
+                            window.UI?.log?.(expiredMsg, 'text-yellow-400');
+                            if (typeof window.UI?.refreshFriendsNow === 'function') window.UI.refreshFriendsNow();
+                            return;
+                        }
                         if (waitTick % 2 === 1) await refreshChat(http, created.id);
                         const res = await http.findMyTeam();
                         const team = res?.team;
@@ -2314,14 +2367,20 @@ function renderCoopHud(sessionState, actions) {
                             const targetName = state.partnerName || 'Freund';
                             const closedMeta = await readClosedMeta();
                             if (chatRealtimeStop) { try { chatRealtimeStop(); } catch { /* ignore */ } chatRealtimeStop = null; }
-                            state = {phase: 'idle', role: null, teamId: null, partnerUid: null, partnerName: null, until: null, partnerPos: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: null};
+                            state = {phase: 'idle', role: null, teamId: null, partnerUid: null, partnerName: null, until: null, inviteUntil: null, partnerPos: null, pendingSector: null, chat: [], unreadChat: 0, chatToast: null, lastError: null};
                             notifyUi();
                             if (closedMeta?.state === 'left' && closedMeta?.leftBy === guestUid) {
                                 window.UI?.toast?.(`❌ ${targetName} hat deine Koop-Einladung abgelehnt.`, 'text-yellow-400 font-bold');
+                            } else if (closedMeta?.state === 'left' && closedMeta?.leftReason === 'expired') {
+                                const expiredMsg = `⌛ Koop-Einladung an ${targetName} nach 3 Minuten ohne Antwort beendet.`;
+                                window.UI?.toast?.(expiredMsg, 'text-yellow-400 font-bold');
+                                window.UI?.log?.(expiredMsg, 'text-yellow-400');
                             } else if (closedMeta?.state === 'left' && closedMeta?.leftBy === net.myId) {
                                 window.UI?.toast?.(`↩️ Koop-Einladung an ${targetName} zurückgezogen.`, 'text-yellow-300');
                             } else {
-                                window.UI?.toast?.(`⌛ Koop-Einladung an ${targetName} abgelaufen.`, 'text-yellow-400');
+                                const expiredMsg = `⌛ Koop-Einladung an ${targetName} nach 3 Minuten ohne Antwort beendet.`;
+                                window.UI?.toast?.(expiredMsg, 'text-yellow-400');
+                                window.UI?.log?.(expiredMsg, 'text-yellow-400');
                             }
                             if (typeof window.UI?.refreshFriendsNow === 'function') window.UI.refreshFriendsNow();
                             return;
@@ -2605,6 +2664,9 @@ function renderCoopHud(sessionState, actions) {
                 joinPrepAllowSave = false;
                 releasePreJoinInputBlock();
                 busy = false;
+                if (window.Game?.state?.view === 'map' && !window.Game.loopId && typeof window.Game.loop === 'function' && !window.CoopInputGuard?.isLocked?.()) {
+                    window.Game.loop();
+                }
             }
         },
         async sendChat(text) {

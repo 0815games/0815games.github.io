@@ -16,18 +16,34 @@ export async function createTeamSwapIdentity({network,getState,isLocked,crypto})
         async install(install,...args){
             if(typeof install!=='function')throw new Error('Weltinstallation fehlt.');
             check();if(isLocked()!==true)throw new Error('Weltwechsel ohne Sperre verweigert.');
-            const old=getState(),uid=network.myId,session=network.sessionId,user=network.auth?.currentUser;
+            const old=getState(),uid=network.myId,session=network.sessionId;
             const slot=old?.saveSlot,name=old?.playerName;
             busy=true;generation++;
             try {
                 await install(...args);
                 const next=getState();
-                if(isLocked()!==true || !next || next===old || next.saveSlot!==slot || next.playerName!==name || next.isGameOver ||
-                    network.myId!==uid || network.sessionId!==session || network.auth?.currentUser!==user)
-                    throw new Error('Identität bei Weltwechsel geändert.');
+                const reasons=[];
+                if(isLocked()!==true) reasons.push('lock');
+                if(!next) reasons.push('stateMissing');
+                if(next===old) reasons.push('sameState');
+                if(next?.saveSlot!==slot) reasons.push('saveSlot');
+                if(next?.playerName!==name) reasons.push('playerName');
+                if(next?.isGameOver) reasons.push('gameOver');
+                if(network.myId!==uid) reasons.push('myId');
+                if(network.sessionId!==session) reasons.push('sessionId');
+                if(network.auth?.currentUser?.uid!==uid) reasons.push('authUid');
+                if(reasons.length) throw new Error(`Identität bei Weltwechsel geändert (${reasons.join(', ')}).`);
                 const bound=await createTeamNetworkIdentity(network,getState,crypto);
-                if(isLocked()!==true || getState()!==next || network.myId!==uid || network.sessionId!==session || network.auth?.currentUser!==user ||
-                    next.saveSlot!==slot || next.playerName!==name || next.isGameOver) throw new Error('Identität bei Weltwechsel geändert.');
+                const postReasons=[];
+                if(isLocked()!==true) postReasons.push('lock');
+                if(getState()!==next) postReasons.push('stateReplaced');
+                if(network.myId!==uid) postReasons.push('myId');
+                if(network.sessionId!==session) postReasons.push('sessionId');
+                if(network.auth?.currentUser?.uid!==uid) postReasons.push('authUid');
+                if(next.saveSlot!==slot) postReasons.push('saveSlot');
+                if(next.playerName!==name) postReasons.push('playerName');
+                if(next.isGameOver) postReasons.push('gameOver');
+                if(postReasons.length) throw new Error(`Identität bei Weltwechsel geändert (${postReasons.join(', ')}).`);
                 bound.check();identity=bound;
             } catch(error) {invalid=true;throw error;} finally {busy=false;}
         }

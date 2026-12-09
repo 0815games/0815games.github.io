@@ -1871,4 +1871,202 @@ test('joinAsGuest bleibt bei isDirty=false, RTDB-Stripping und Render-Lesezugrif
     }
 });
 
+test('10. Fehlgeschlagener Gast-Beitritt nach Server-Lock rollt Overlay, SaveGuard & Boot-Fence sauber zurück und auth-Refresh stört nicht', async () => {
+    const nowMs = Date.now();
+    const dbState = {
+        sessions: {alice: {id: 'sess-alice', lastSeen: nowMs}, bob: {id: 'sess-bob', lastSeen: nowMs}},
+        players: {alice: {name: 'Alice', _session: 'sess-alice', lastSeen: nowMs}, bob: {name: 'Bob', _session: 'sess-bob', lastSeen: nowMs}},
+        saves: {},
+        experimentalFriendPairs: {alice: {bob: {sender: 'alice', status: 'accepted', session: 'sess-alice'}}},
+        coopDirect: {accounts: {}, teams: {}, invites: {}},
+    };
+    const attachRuntime = (win, {hostAbortsBeforeSector = false, refreshUser = false} = {}) => {
+        const realUint8 = Uint8Array;
+        const origArrayBuffer = win.ArrayBuffer;
+        const origUint8 = win.Uint8Array;
+        Object.defineProperty(win, 'crypto', {
+            configurable: true,
+            value: {
+                getRandomValues: arr => webcrypto.getRandomValues(arr),
+                subtle: {
+                    async digest(algo, data) {
+                        const buf = await webcrypto.subtle.digest(algo, data);
+                        const out = new origArrayBuffer(buf.byteLength);
+                        new origUint8(out).set(new realUint8(buf));
+                        return out;
+                    },
+                },
+            },
+        });
+        win.TextEncoder = TextEncoder;
+        win.TextDecoder = TextDecoder;
+        const rawIdb = new IDBFactory();
+        win.indexedDB = {
+            open(idbName, ver) {
+                const realReq = rawIdb.open(idbName, ver);
+                const wrapStore = store => ({
+                    get(k) {
+                        const gr = store.get(k);
+                        const out = {result: undefined};
+                        gr.onsuccess = () => { out.result = gr.result === undefined ? undefined : win.JSON.parse(JSON.stringify(gr.result)); out.onsuccess?.({target: out}); };
+                        gr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                    put(v, k) {
+                        const pr = k === undefined ? store.put(JSON.parse(JSON.stringify(v))) : store.put(JSON.parse(JSON.stringify(v)), k);
+                        const out = {};
+                        pr.onsuccess = e => out.onsuccess?.(e);
+                        pr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                    delete(k) {
+                        const dr = store.delete(k);
+                        const out = {};
+                        dr.onsuccess = e => out.onsuccess?.(e);
+                        dr.onerror = e => out.onerror?.(e);
+                        return out;
+                    },
+                });
+                const wrapDb = d => ({
+                    objectStoreNames: d.objectStoreNames,
+                    createObjectStore: (...args) => d.createObjectStore(...args),
+                    transaction(names, mode) {
+                        const tx = d.transaction(names, mode);
+                        return {objectStore: n => wrapStore(tx.objectStore(n)), set oncomplete(fn) { tx.oncomplete = fn; }, set onerror(fn) { tx.onerror = fn; }, set onabort(fn) { tx.onabort = fn; }};
+                    },
+                    close: () => d.close(),
+                });
+                const proxy = {set onupgradeneeded(fn) { realReq.onupgradeneeded = e => fn({target: {result: wrapDb(e.target.result)}}); }};
+                Object.defineProperty(proxy, 'onsuccess', {set(fn) { realReq.onsuccess = e => fn({target: {result: wrapDb(e.target.result)}}); }});
+                Object.defineProperty(proxy, 'onerror', {set(fn) { realReq.onerror = e => fn(e); }});
+                Object.defineProperty(proxy, 'result', {get() { return wrapDb(realReq.result); }});
+                return proxy;
+            },
+        };
+        win.PipDialog = {confirm: async () => false, alert: async () => true, info: async () => true};
+        win.document.body.innerHTML = `<div id="main-content"><div id="view-container"><canvas id="game-canvas" width="200" height="200"></canvas></div></div>`;
+        win.Game.MAP_W = 50; win.Game.MAP_H = 50; win.Game.WORLD_W = 10; win.Game.WORLD_H = 10;
+        win.Game.draw = () => {};
+        win.Game.renderStaticMap = () => {};
+        win.UI.update = () => {};
+        win.UI.log = () => {};
+        win.UI.stopJoystick = () => {};
+        win.UI.switchView = async v => { win.Game.state.view = v; };
+        win.WorldGen = {setSeed: () => {}, getSectorBiome: () => 'wasteland'};
+        const {db} = createScopedRtdbMock(dbState, () => nowMs);
+        win.Network.db = {
+            ref(path) {
+                const base = db.ref(path);
+                if (hostAbortsBeforeSector && path.startsWith('coopDirect/teams/') && path.endsWith('/sector')) {
+                    return {
+                        ...base,
+                        once: async () => {
+                            if (refreshUser) {
+                                win.Network.auth.currentUser = {uid: 'alice', email: 'alice@example.test', getIdToken: async () => 't2'};
+                            }
+                            throw new Error('Simulierter Sektor-Abbruch nach Slot-Lock');
+                        }
+                    };
+                }
+                if (refreshUser && path.startsWith('coopDirect/teams/') && path.endsWith('/sector')) {
+                    const origOnce = base.once.bind(base);
+                    return {
+                        ...base,
+                        once: async (...args) => {
+                            win.Network.auth.currentUser = {uid: 'alice', email: 'alice@example.test', getIdToken: async () => 't2'};
+                            return origOnce(...args);
+                        }
+                    };
+                }
+                return base;
+            }
+        };
+    };
+
+    const setupAliceState = aw => {
+        aw.Game.state = aw.JSON.parse(JSON.stringify({
+            saveSlot: 0, playerName: 'Alice', worldSeed: 12345, view: 'friends', inDialog: false,
+            hp: 100, maxHp: 100, lvl: 4, xp: 0, caps: 40, ammo: 10,
+            sector: {x: 6, y: 7}, player: {x: 10, y: 10}, currentMap: map(), isGameOver: false,
+        }));
+        aw.Game.worldData = aw.JSON.parse(JSON.stringify({'6,7': {biome: 'wasteland', layout: map()}}));
+        aw.Game.isDirty = false;
+        aw.Game.saveGame = () => {
+            dbState.saves.alice = dbState.saves.alice || {};
+            dbState.saves.alice['0'] = JSON.parse(JSON.stringify(aw.Game.state));
+        };
+        aw.Network.active = true; aw.Network.myId = 'alice'; aw.Network.myDisplayName = 'Alice'; aw.Network.sessionId = 'sess-alice';
+        aw.Network.auth = {currentUser: {uid: 'alice', email: 'alice@example.test', getIdToken: async () => 't'}};
+        aw.Network.flushSavesForSlot = async () => {};
+        aw.Network.sendHeartbeat = async () => {};
+        aw.Network.updateHighscore = () => {};
+    };
+    const setupBobState = bw => {
+        bw.Game.state = bw.JSON.parse(JSON.stringify({
+            saveSlot: 0, playerName: 'Bob', worldSeed: 99999, view: 'map', inDialog: false,
+            hp: 120, maxHp: 120, lvl: 6, xp: 0, caps: 80, ammo: 20,
+            sector: {x: 1, y: 4}, player: {x: 20, y: 20}, currentMap: map(), isGameOver: false,
+        }));
+        bw.Game.worldData = bw.JSON.parse(JSON.stringify({'1,4': {biome: 'city', layout: map()}}));
+        bw.Network.active = true; bw.Network.myId = 'bob'; bw.Network.myDisplayName = 'Bob'; bw.Network.sessionId = 'sess-bob';
+        bw.Network.auth = {currentUser: {uid: 'bob', email: 'bob@example.test', getIdToken: async () => 't'}};
+        bw.Network.flushSavesForSlot = async () => {};
+        bw.Network.sendHeartbeat = async () => {};
+        bw.Network.updateHighscore = () => {};
+        dbState.saves.bob = {'0': {...JSON.parse(JSON.stringify(bw.Game.state)), _session: 'sess-bob', _lastSeen: nowMs}};
+    };
+
+    // Teil A: Fehler nach acquireLabSlot -> Overlay, SaveGuard & Boot-Fence müssen sauber freigegeben werden!
+    const aliceFail = loadBundle(bundle);
+    const awFail = aliceFail.window;
+    attachRuntime(awFail, {hostAbortsBeforeSector: true});
+    setupAliceState(awFail);
+    const bobLoad = loadBundle(bundle);
+    const bw = bobLoad.window;
+    attachRuntime(bw);
+    setupBobState(bw);
+    try {
+        await bw.CoopSession.startAsHost('alice', 'Alice');
+        const invite = await awFail.CoopSession.findMyTeam();
+        assert.ok(invite);
+        assert.ok(invite.inviteUntil > nowMs);
+
+        await assert.rejects(awFail.CoopSession.joinAsGuest(invite), /Sektor-Abbruch|Sektorstand|abgebrochen/i);
+        assert.equal(awFail.CoopInputGuard.isLocked(), false);
+        assert.equal(awFail.document.querySelector('.coop-transition-lock'), null);
+        assert.equal(awFail.CoopSaveGuard.isLocked(), false);
+        assert.equal(awFail.CoopReloadBarrier.isBlocked(), false);
+        assert.equal(awFail.Game.state.worldSeed, 12345);
+        assert.equal(awFail.localStorage.getItem('pipboy.coop.guest-recovery.v1'), null);
+        assert.equal(dbState.coopDirect?.accounts?.alice?.slots?.['0']?.lockId || null, null);
+        await bw.CoopSession.leave().catch(() => {});
+    } finally {
+        aliceFail.dom.window.close();
+        bobLoad.dom.window.close();
+    }
+
+    // Teil B: auth.currentUser Referenz-Erneuerung bei gleicher UID darf den Beitritt nicht abbrechen!
+    const aliceOk = loadBundle(bundle);
+    const awOk = aliceOk.window;
+    attachRuntime(awOk, {hostAbortsBeforeSector: false, refreshUser: true});
+    setupAliceState(awOk);
+    const bobOk = loadBundle(bundle);
+    const bwOk = bobOk.window;
+    attachRuntime(bwOk);
+    setupBobState(bwOk);
+    try {
+        await bwOk.CoopSession.startAsHost('alice', 'Alice');
+        const invite2 = await awOk.CoopSession.findMyTeam();
+        const joined = await awOk.CoopSession.joinAsGuest(invite2);
+        assert.equal(joined.state, 'active');
+        assert.equal(awOk.CoopSession.getState().phase, 'active');
+        assert.equal(awOk.CoopInputGuard.isLocked(), false);
+        await awOk.CoopSession.leave().catch(() => {});
+        await bwOk.CoopSession.leave().catch(() => {});
+    } finally {
+        aliceOk.dom.window.close();
+        bobOk.dom.window.close();
+    }
+});
+
 
