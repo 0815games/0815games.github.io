@@ -718,6 +718,29 @@ test('Titelbild zeigt das gemalte Wappen statt eines Canvas-Ambosses', async () 
   assert.equal(/assets\/art\/emblem\.png/.test(html), false, 'großes Wappen hängt noch im HTML');
 });
 
+test('Wortmarke ist lesbar: D hat ein Loch, M ein Tal', async () => {
+  // Auf den Fotos stand „STURM ÜBER AEM TAL": das D war ein Ring, das M ein Λ.
+  // Deshalb werden die Formen jetzt gerastert und ihre Innenflächen geprüft.
+  const { rasterize } = await import('../tools/glyph-preview.mjs');
+  const cap = 90, pad = 18;
+  const r = rasterize('DM', cap);
+  const W = (g) => g.w * cap;
+  const glyph = await import('../src/logo.js');
+  const dW = glyph.GLYPH_TABLE.D.w * cap;
+  const gap = cap * 0.18;
+  const midY = pad + cap * 0.5;
+  // D: Mitte des Buchstabens muss offen sein (Gegenlicht), linke Wand gefüllt.
+  assert.equal(r.at(pad + dW * 0.5, midY), false, 'D ist innen gefüllt — kein Loch');
+  assert.equal(r.at(pad + dW * 0.5, pad + cap * 0.05), true, 'D hat keine obere Wand');
+  assert.equal(r.at(pad + dW * 0.5, pad + cap * 0.95), true, 'D hat keine untere Wand');
+  // M: zwischen den Stämmen liegt unten eine Lücke, oben ein Berg.
+  const mx = pad + dW + gap;
+  const mw = W(glyph.GLYPH_TABLE.M);
+  // Beim Block-M öffnet sich oben das V und läuft unten in der Mitte zu.
+  assert.equal(r.at(mx + mw * 0.5, pad + cap * 0.12), false, 'M ist oben zu — sieht wie ein Π aus');
+  assert.equal(r.at(mx + mw * 0.5, pad + cap * 0.93), true, 'M läuft unten nicht zu — sieht wie ein Λ aus');
+});
+
 test('Wortmarke hat für jedes Zeichen eine Form', async () => {
   // Das D fehlte in der Glyphentabelle — im Menü stand „STURM ÜBER EM TAL“.
   const logo = await import('../src/logo.js');

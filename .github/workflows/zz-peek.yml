@@ -118,6 +118,10 @@ jobs:
           node shots.mjs > lauf.log 2>&1 || true
           tail -25 lauf.log
           echo "::warning title=Fotolauf::$(tail -c 900 lauf.log | tr '\n' '|' | tr -d '%')"
+      - name: Glyphenblatt
+        run: |
+          node stein-und-stahl/tools/glyph-preview.mjs shots/glyphen.png
+          convert shots/glyphen.png -resize 60% shots/glyphen.png 2>/dev/null || true
       - name: Layout-Lauf
         run: |
           node stein-und-stahl/tools/layout-check.mjs --shots shots > layout.log 2>&1 || true

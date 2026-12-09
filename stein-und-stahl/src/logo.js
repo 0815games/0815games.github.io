@@ -36,9 +36,13 @@ const GLYPHS = {
   L: { w: 0.56, rects: [[0.08, 0.00, T, 1], [0.08, 0.80, 0.48, T]] },
   G: { w: 0.70, rects: [[0.12, 0.00, 0.46, T], [0.12, 0.80, 0.46, T], [0.10, 0.00, T, 1],
     [0.48, 0.38, 0.22, T], [0.44, 0.38, T, 0.62]] },
-  M: { w: 0.78, rects: [[0.00, 0.00, T, 1], [0.58, 0.00, T, 1]],
-    polys: [[[0.18, 0.00], [0.40, 0.00], [0.58, 0.66], [0.38, 0.66]],
-      [[0.38, 0.00], [0.58, 0.00], [0.40, 0.66], [0.20, 0.66]]] },
+  // Zwei Stämme, dazwischen ein geknickter Mittelstrich. Zwei breite
+  // Parallelogramme ergaben vorher ein Λ — das M war nicht lesbar.
+  M: { w: 0.74, rects: [[0.00, 0.00, T, 1], [0.545, 0.00, T, 1]],
+    // Die beiden Schrägen treffen sich unten in der Mitte — wie beim
+    // Block-M der Originale. Oben bleibt zwischen ihnen das offene V.
+    polys: [[[0.10, 0.00], [0.30, 0.00], [0.46, 1.00], [0.28, 1.00]],
+      [[0.44, 0.00], [0.64, 0.00], [0.46, 1.00], [0.28, 1.00]]] },
   0: { w: 0.62, rings: [[0.31, 0.50, 0.40, 0.50, 0.20, 0.30]] },
   1: { w: 0.52, rects: [[0.16, 0.00, T, 1], [0.00, 0.80, 0.52, T]],
     polys: [[[0.00, 0.34], [0.16, 0.34], [0.16, 0.02], [0.00, 0.24]]] },
@@ -56,10 +60,10 @@ const GLYPHS = {
   // Das D fehlte noch — im Menü stand deshalb „STURM ÜBER EM TAL".
   // Balken oben, unten und links — dazu ein Bogen. Ohne den Bogen war das D
   // von einem A nicht zu unterscheiden („STURM ÜBER AEM TAL" auf dem Foto).
-  D: { w: 0.68, rects: [[0.08, 0.00, T, 1], [0.08, 0.00, 0.44, T], [0.08, 0.80, 0.44, T]],
-    paths: [[['m', 0.44, 0.00], ['q', 0.665, 0.05, 0.665, 0.50],
-      ['q', 0.665, 0.95, 0.44, 1.00], ['l', 0.44, 0.80],
-      ['q', 0.505, 0.78, 0.505, 0.50], ['q', 0.505, 0.22, 0.44, 0.20], ['z']]] },
+  // Blockbuchstabe wie das B, nur ohne Mittelstrich — mit einem gestrichenen
+  // Bogen wurde daraus ein flacher Ring.
+  D: { w: 0.68, rects: [[0.08, 0.00, T, 1], [0.08, 0.00, 0.44, T], [0.08, 0.80, 0.44, T],
+    [0.49, 0.00, T, 1]] },
   // Die Umlautpunkte saßen bei -0.10 bis -0.01 — genau über der Oberkante und
   // damit außerhalb der Fläche, die Titelbild und Wortmarke einplanen. Jetzt
   // liegen sie innerhalb: U rückt auf 0.14…0.90, die Punkte auf 0.00…0.09.
@@ -103,6 +107,9 @@ function glyphPath(ctx, g, ch, ox, oy, sx, sy) {
     }
   }
 }
+
+/** Alle Zeichenformen — für das Prüfblatt tools/glyph-preview.mjs. */
+export const GLYPH_TABLE = GLYPHS;
 
 /** Ist für dieses Zeichen eine eigene Form hinterlegt? */
 export function hasGlyph(ch) {
