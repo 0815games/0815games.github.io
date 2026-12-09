@@ -443,11 +443,14 @@ Object.assign(UI, {
 
         let container = document.getElementById('hud-quest-overlay');
         if(!container) {
-             const view = document.getElementById('game-screen'); 
+             const main = document.getElementById('main-content');
+             const view = main || document.getElementById('game-screen');
              if(!view) return;
              container = document.createElement('div');
              container.id = 'hud-quest-overlay';
-             container.className = "fixed top-24 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none z-[100] w-full max-w-sm";
+             container.className = main
+                 ? "absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none z-[1200] w-[calc(100%-1.5rem)] max-w-sm"
+                 : "fixed top-32 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none z-[4600] w-[calc(100%-1.5rem)] max-w-sm";
              view.appendChild(container);
         }
 
@@ -1033,22 +1036,30 @@ Object.assign(UI, {
         const traderName = info.name;
         const offers = window.CaravanTrader.getOffer(Game.state.sector);
         const eq = Game.state.equip && Game.state.equip.weapon;
-        const canTune = !!(eq && eq.id && eq.id !== 'fists' && !(eq.props && eq.props.caravanTuned) && Game.state.caps >= 45);
+        const alreadyTuned = !!(eq && eq.props && eq.props.caravanTuned);
+        const canTune = !!(eq && eq.id && eq.id !== 'fists' && !alreadyTuned && Game.state.caps >= 45);
         const hasCamp = !!Game.state.camp;
+        const junkPreview = typeof window.CaravanTrader.previewJunkSale === 'function'
+            ? window.CaravanTrader.previewJunkSale()
+            : { count: 0, caps: 0 };
+        const hasJunk = junkPreview.count > 0;
+        const scoutCost = typeof window.CaravanTrader.getScoutIntelCost === 'function'
+            ? window.CaravanTrader.getScoutIntelCost()
+            : 120;
 
         const box = document.createElement('div');
-        box.className = "pip-modal-box max-w-lg w-full max-h-[90dvh] overflow-y-auto flex flex-col p-4 mx-3 pointer-events-auto text-left";
+        box.className = "pip-modal-box max-w-xl w-full max-h-[90dvh] flex flex-col p-4 mx-3 pointer-events-auto text-left overflow-hidden";
         box.onclick = (e) => e.stopPropagation();
 
         const introHtml = showIntro ? `
-            <div id="caravan-first-meet-info" class="border border-yellow-500/80 bg-[#0d1202] p-2.5 mb-3 text-xs text-green-300 space-y-1 shrink-0">
+            <div id="caravan-first-meet-info" class="border border-yellow-500/80 bg-[#0d1202] p-2.5 text-xs text-green-300 space-y-1">
                 <div class="flex justify-between items-center gap-2">
                     <span class="font-bold text-yellow-300 tracking-wide">ℹ️ ERSTE KARAWANEN-BEGEGNUNG</span>
                     <button type="button" id="caravan-intro-dismiss" class="text-[11px] px-2 py-0.5 border border-yellow-500/70 text-yellow-300">VERSTANDEN ✓</button>
                 </div>
-                <p class="leading-snug text-green-300">• <strong>Wechselndes Sortiment:</strong> Jeder Sektor &amp; jede Karawane bringt eigene Mods, Granaten, Munition, Medizin und Bauteile mit (Rotation alle 12 Spielstunden).</p>
-                <p class="leading-snug text-green-300">• <strong>Begrenzter Vorrat:</strong> Was du kaufst, ist sofort ausverkauft und verschwindet aus dem Angebot!</p>
-                <p class="leading-snug text-green-300">• <strong>Karawanen-Dienste:</strong> +40 % beim Schrottverkauf, einmalige Waffen-Justierung, Material-Kurier ins Lager und Späher-Infos.</p>
+                <p class="leading-snug text-green-300">• <strong>Wechselndes Sortiment:</strong> Diese reisende Karawane zieht zwischen den Städten umher und tauscht alle 12 Spielstunden ihr begrenztes Angebot.</p>
+                <p class="leading-snug text-green-300">• <strong>Begrenzter Vorrat:</strong> Was du kaufst, ist sofort ausverkauft. Ist alles leer, zieht die Karawane weiter.</p>
+                <p class="leading-snug text-green-300">• <strong>Karawanen-Dienste:</strong> +40 % Bonus auf Schrottverkauf, einmalige Waffen-Justierung, Material-Kurier ins Zelt und Späher-Infos.</p>
             </div>
         ` : '';
 
@@ -1066,12 +1077,12 @@ Object.assign(UI, {
             </div>`;
         }).join('') : `
             <div id="caravan-sold-out" class="border border-green-800 bg-[#020e02] p-3 text-center text-xs text-yellow-300">
-                Alles ausverkauft! Diese Karawane hat keine Waren mehr übrig — in anderen Sektoren oder nach einiger Reisezeit warten neue Händler.
+                Alles ausverkauft! Diese Karawane hat keine Waren mehr übrig und zieht beim Verabschieden weiter.
             </div>
         `;
 
         box.innerHTML = `
-            <div class="flex justify-between items-center border-b border-green-800 pb-2 mb-3">
+            <div class="flex justify-between items-center border-b border-green-800 pb-2 mb-3 shrink-0">
                 <div class="min-w-0 pr-2">
                     <div class="text-xs text-yellow-400 tracking-widest uppercase">FAHRENDER HÄNDLER</div>
                     <h2 class="text-2xl font-bold text-[#39ff14] font-vt323 leading-none truncate">${traderName.toUpperCase()}</h2>
@@ -1082,18 +1093,34 @@ Object.assign(UI, {
                     <div class="text-xl font-bold text-yellow-400 font-vt323">${Game.state.caps} KK</div>
                 </div>
             </div>
-            ${introHtml}
-            <div class="w-full aspect-[16/9] overflow-hidden mb-3 bg-black shrink-0">
-                <img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover artwork-soft-banner">
+            <div id="caravan-scroll-body" class="flex-1 min-h-0 overflow-y-auto custom-scroll pr-1 space-y-3">
+                ${introHtml}
+                <div class="w-full h-24 sm:h-28 overflow-hidden bg-black border border-green-900/70">
+                    <img src="assets/caravan-trader.jpg" alt="Karawanen-Händler" class="w-full h-full object-cover artwork-soft-banner">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button type="button" id="caravan-btn-junk" class="action-button text-left px-2.5 py-2 border-yellow-600 text-yellow-300 ${hasJunk ? '' : 'opacity-45'}" ${hasJunk ? '' : 'disabled'}>
+                        <div class="text-xs font-bold">${hasJunk ? `SCHROTT VERKAUFEN (+${junkPreview.caps} KK)` : 'KEIN SCHROTT IM RUCKSACK'}</div>
+                        <div class="text-[10px] text-green-300/85 font-normal leading-tight mt-0.5">${hasJunk ? `${junkPreview.count}× Schrott für +40% Ankaufspreis (statt 25% im Laden) abgeben` : 'Karawanen zahlen +40% Bonuspreis beim Schrott-Ankauf'}</div>
+                    </button>
+                    <button type="button" id="caravan-btn-tune" class="action-button text-left px-2.5 py-2 ${canTune ? '' : 'opacity-45'}" ${canTune ? '' : 'disabled'}>
+                        <div class="text-xs font-bold">${alreadyTuned ? 'WAFFE BEREITS JUSTIERT ✓' : 'WAFFE JUSTIEREN (45 KK)'}</div>
+                        <div class="text-[10px] text-green-300/85 font-normal leading-tight mt-0.5">Ausgerüstete Waffe dauerhaft +15% DMG &amp; +10% Treffer</div>
+                    </button>
+                    <button type="button" id="caravan-btn-courier" class="action-button text-left px-2.5 py-2 ${hasCamp && Game.state.caps >= 25 ? '' : 'opacity-45'}" ${hasCamp && Game.state.caps >= 25 ? '' : 'disabled'}>
+                        <div class="text-xs font-bold">KURIER ZUR TRUHE (25 KK)</div>
+                        <div class="text-[10px] text-green-300/85 font-normal leading-tight mt-0.5">${hasCamp ? 'Schickt alle Bauteile &amp; Schrott direkt ins Zelt-Lager' : 'Benötigt ein aufgebautes Zelt-Lager'}</div>
+                    </button>
+                    <button type="button" id="caravan-btn-scout" class="action-button text-left px-2.5 py-2 ${Game.state.caps >= scoutCost ? '' : 'opacity-45'}" ${Game.state.caps >= scoutCost ? '' : 'disabled'}>
+                        <div class="text-xs font-bold">SPÄHER-KARTE (${scoutCost} KK)</div>
+                        <div class="text-[10px] text-green-300/85 font-normal leading-tight mt-0.5">Deckt bis zu 2 nahe, noch unbekannte Orte auf der Weltkarte auf</div>
+                    </button>
+                </div>
+                <div>
+                    <div class="text-xs text-yellow-400 font-bold tracking-widest uppercase mb-1.5">KARAWANEN-SORTIMENT</div>
+                    <div id="caravan-offers" class="space-y-1.5">${offersHtml}</div>
+                </div>
             </div>
-            <div class="grid grid-cols-2 gap-2 mb-3 shrink-0">
-                <button type="button" id="caravan-btn-junk" class="action-button text-xs py-2 font-bold border-yellow-600 text-yellow-300">SCHROTT (+40%)</button>
-                <button type="button" id="caravan-btn-tune" class="action-button text-xs py-2 font-bold ${canTune ? '' : 'opacity-45'}" ${canTune ? '' : 'disabled'}>WAFFE JUSTIEREN (45 KK)</button>
-                <button type="button" id="caravan-btn-courier" class="action-button text-xs py-2 font-bold ${hasCamp && Game.state.caps >= 25 ? '' : 'opacity-45'}" ${hasCamp && Game.state.caps >= 25 ? '' : 'disabled'}>KURIER ZUR TRUHE (25 KK)</button>
-                <button type="button" id="caravan-btn-scout" class="action-button text-xs py-2 font-bold ${Game.state.caps >= 40 ? '' : 'opacity-45'}" ${Game.state.caps >= 40 ? '' : 'disabled'}>SPÄHER-KARTE (40 KK)</button>
-            </div>
-            <div class="text-xs text-yellow-400 font-bold tracking-widest uppercase mb-1">KARAWANEN-SORTIMENT</div>
-            <div class="flex-1 overflow-y-auto custom-scroll space-y-1.5 pr-1 min-h-0">${offersHtml}</div>
             <button type="button" id="caravan-btn-close" class="action-button w-full mt-3 shrink-0">WEITERZIEHEN</button>
         `;
         overlay.appendChild(box);
@@ -1124,9 +1151,15 @@ Object.assign(UI, {
         document.getElementById('caravan-btn-scout').onclick = () => {
             const res = window.CaravanTrader.buyScoutIntel();
             this.openCaravanTrader(nx, ny, { showIntro });
-            if (res && typeof UI.log === 'function') UI.log(`Späher: ${res.length} Orte gemeldet.`, 'text-[#39ff14]');
+            if (res && res.length > 0 && typeof UI.log === 'function') UI.log(`Späher: ${res.length} neue(r) Ort(e) verzeichnet.`, 'text-[#39ff14]');
         };
-        document.getElementById('caravan-btn-close').onclick = () => { UI.leaveDialog(); };
+        document.getElementById('caravan-btn-close').onclick = () => {
+            const leftOffers = window.CaravanTrader.getOffer(Game.state.sector);
+            UI.leaveDialog();
+            if (leftOffers.length === 0 && window.NpcDeparture && typeof window.NpcDeparture.start === 'function') {
+                window.NpcDeparture.start(nx, ny, 'N');
+            }
+        };
     },
 
     showWastelandEvent: function(ev) {
@@ -1805,16 +1838,43 @@ Object.assign(UI, {
         const overlay = this.els && this.els.dialog ? this.els.dialog : document.getElementById('dialog-overlay');
         if (!overlay) return;
 
-        const personas = [
-            { name: 'Siedlerin Nora', role: 'BOTANIK-BOTIN', quote: '„Schön, ein freundliches Gesicht draußen im Staub zu sehen! Die Straßen zwischen den Städten sind heute besonders belebt.“' },
-            { name: 'Ödland-Sammler Ben', role: 'SCHROTT-SUCHER', quote: '„Habe gerade einen alten Konvoi geplündert – brauche Platz im Rucksack, bevor es dunkel wird.“' },
-            { name: 'Späherin Kai', role: 'KARAWANEN-SCOUT', quote: '„Halte die Augen offen nach den leuchtenden Kuppeln von Neu-Arroyo oder den Türmen der Stahl-Zitadelle!“' },
-            { name: 'Veteran Gus', role: 'REISENDER', quote: '„Früher gab es hier nur Krater. Heute rollen wieder Karawanen zwischen drei Siedlungen!“' }
-        ];
+        const biome = Game.state.currentBiome || (typeof WorldGen !== 'undefined' && WorldGen.getSectorBiome ? WorldGen.getSectorBiome(Game.state.sector?.x || 0, Game.state.sector?.y || 0) : 'wasteland');
+        const biomePersonas = {
+            desert: [
+                { name: 'Wüsten-Prospektor Cole', role: 'GLÜHENDE SEE · SUCHTRUPP', icon: '🏜️', quote: '„Der Sand hier schluckt ganze Konvois. Wer überleben will, hält Vorrat und Wasser zusammen.“' },
+                { name: 'Dünen-Sammlerin Asha', role: 'GLÜHENDE SEE · PLÜNDERIN', icon: '🦂', quote: '„Unter den Dünen liegen noch Vorkriegs-Schaltungen – wenn dich die Skorpione vorher nicht erwischen.“' }
+            ],
+            forest: [
+                { name: 'Botanik-Botin Nora', role: 'WALDLÄUFERIN · NEU-ARROYO', icon: '🌲', quote: '„Zwischen diesen alten Kiefern wachsen noch reine Heilkräuter. Schön, ein freundliches Gesicht zu sehen!“' },
+                { name: 'Späher-Jäger Lian', role: 'WALD-KUNDSCHAFTER', icon: '🏹', quote: '„Auf den Waldwegen ist heute nur eine fahrende Karawane unterwegs — halt die Augen nach ihren Laternen offen.“' }
+            ],
+            jungle: [
+                { name: 'Dschungel-Fährtenleser Taro', role: 'DSCHUNGEL-SCOUT', icon: '🌿', quote: '„Die Ranken wuchern jede Ruine zu. Ohne Machete oder Kompass verliert man hier schnell die Orientierung.“' },
+                { name: 'Kräuterkundige Mara', role: 'ARROYO-SAMMLERIN', icon: '🍃', quote: '„Feuchte Hitze, aber die besten Heilmittel weit und breit. Brauchst du ein Stimpack?“' }
+            ],
+            swamp: [
+                { name: 'Sumpf-Fährfrau Mara', role: 'TODES-SÜMPFE · LOTSE', icon: '🌫️', quote: '„Tritt nicht neben die Stege. Im trüben Wasser lauern Mirelurks — und manches Wrack aus alter Zeit.“' },
+                { name: 'Moor-Sammler Pike', role: 'SUMPF-SCHROTTSUCHER', icon: '🐊', quote: '„Habe gerade einen versunkenen Konvoi geplündert – brauche Platz im Rucksack, bevor der Nebel dichter wird.“' }
+            ],
+            mountain: [
+                { name: 'Berg-Veteran Gus', role: 'FELSENGEBIRGE · WÄCHTER', icon: '⛰️', quote: '„Von den Graten aus sieht man meilenweit über die drei Siedlungen. Kalt hier oben, aber klarer Blick.“' },
+                { name: 'Erz-Sucherin Kira', role: 'HOCHLAND-MINERIN', icon: '⛏️', quote: '„In den alten Bunkern steckt mehr Technik, als wir tragen können. Lass uns handeln, bevor ich weiterziehe.“' }
+            ],
+            city: [
+                { name: 'Zitadellen-Kundschafter Rourke', role: 'STADTPATROUILLE', icon: '🏙️', quote: '„In den Straßenschluchten der Stadt trifft man noch echte Karawanen – die letzte ist Richtung Tor weitergezogen.“' },
+                { name: 'Relikt-Sammlerin Vex', role: 'RUINEN-SAMMLERIN', icon: '🔦', quote: '„Hinter jeder eingestürzten Ladenfront wartet noch ein Safe oder Terminal – oder ein Raider.“' }
+            ],
+            wasteland: [
+                { name: 'Ödland-Sammler Ben', role: 'SCHROTT-SUCHER', icon: '🧭', quote: '„Habe gerade einen alten Konvoi geplündert – brauche Platz im Rucksack, bevor es dunkel wird.“' },
+                { name: 'Späherin Kai', role: 'KARAWANEN-SCOUT', icon: '🥾', quote: '„Halte die Augen offen nach den Kuppeln von Neu-Arroyo, den Türmen der Stahl-Zitadelle und der einen großen Karawane!“' }
+            ]
+        };
+        const personas = biomePersonas[biome] || biomePersonas.wasteland;
         const seed = Math.abs((tx || 1) * 31 + (ty || 1) * 17 + ((Game.state.sector?.x || 0) * 7));
         const npc = personas[seed % personas.length];
         const wKey = `${Game.state.sector?.x || 0},${Game.state.sector?.y || 0}:${tx},${ty}`;
         if (!Game.state._talkedWanderers) Game.state._talkedWanderers = {};
+        const isExhausted = () => !!(Game.state._talkedWanderers[wKey] && Game.state._talkedWanderers[wKey + '_rumor'] && Game.state._talkedWanderers[wKey + '_trade']);
         const alreadyGifted = !!Game.state._talkedWanderers[wKey];
         const alreadyRumor = !!Game.state._talkedWanderers[wKey + '_rumor'];
         const alreadyTraded = !!Game.state._talkedWanderers[wKey + '_trade'];
@@ -1829,6 +1889,9 @@ Object.assign(UI, {
             overlay.style.display = 'none';
             overlay.innerHTML = '';
             if (Game.state) Game.state.inDialog = false;
+            if (isExhausted() && window.NpcDeparture && typeof window.NpcDeparture.start === 'function') {
+                window.NpcDeparture.start(tx, ty, 'W', { name: npc.name });
+            }
             if (typeof UI.update === 'function') UI.update();
         };
 
@@ -1850,7 +1913,7 @@ Object.assign(UI, {
                     <div class="text-[10px] font-mono text-cyan-400 tracking-widest uppercase">${npc.role}</div>
                     <h3 class="text-2xl font-vt323 text-yellow-300 tracking-wider leading-none">${npc.name}</h3>
                 </div>
-                <span class="text-2xl">🧭</span>
+                <span class="text-2xl">${npc.icon || '🧭'}</span>
             </div>
             <p class="text-sm italic text-green-200/90 leading-relaxed">${npc.quote}</p>
             <div id="wanderer-feedback" class="hidden text-xs font-mono p-2 border border-green-700 bg-black/60 text-[#39ff14]"></div>
@@ -1870,6 +1933,12 @@ Object.assign(UI, {
             if (!fb) return;
             fb.classList.remove('hidden');
             fb.textContent = msg;
+        };
+        const checkAllUsedNotice = () => {
+            if (isExhausted()) {
+                const closeBtn = box.querySelector('#w-btn-close');
+                if (closeBtn) closeBtn.textContent = 'VERABSCHIEDEN (ZIEHT WEITER →)';
+            }
         };
 
         box.querySelector('#w-btn-rumor').onclick = (ev) => {
@@ -1896,6 +1965,7 @@ Object.assign(UI, {
             ev.currentTarget.classList.add('opacity-50');
             ev.currentTarget.textContent = '🗺️ ✓ BEREITS GEFRAGT (+10 XP)';
             showFb(`💡 ${msg} (📓 Im Notizbuch unter Aufgaben gespeichert)`);
+            checkAllUsedNotice();
             if (typeof UI.log === 'function') UI.log(`${npc.name}: ${msg} (Notizbuch)`, 'text-cyan-300');
             if (typeof Game.saveGame === 'function') Game.saveGame();
         };
@@ -1913,6 +1983,7 @@ Object.assign(UI, {
             ev.currentTarget.classList.add('opacity-50');
             ev.currentTarget.textContent = '💊 ✓ VORRAT BEREITS GETAUSCHT';
             showFb('✓ 1× Stimpack gegen 35 KK getauscht!');
+            checkAllUsedNotice();
             if (typeof UI.log === 'function') UI.log(`Tausch mit ${npc.name}: +1 Stimpack (-35 KK).`, 'text-yellow-300');
             if (typeof Game.saveGame === 'function') Game.saveGame();
         };
@@ -1923,10 +1994,12 @@ Object.assign(UI, {
             Game.state.caps = (Game.state.caps || 0) + 12;
             ev.currentTarget.disabled = true;
             showFb('✓ „Hier, nimm 12 KK für den Weg!“');
+            checkAllUsedNotice();
             if (typeof UI.log === 'function') UI.log(`${npc.name} schenkt dir +12 KK für die Reise.`, 'text-[#39ff14]');
             if (typeof Game.saveGame === 'function') Game.saveGame();
         };
 
+        checkAllUsedNotice();
         box.querySelector('#w-btn-close').onclick = close;
     },
 

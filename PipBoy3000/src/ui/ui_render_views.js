@@ -965,7 +965,7 @@ Object.assign(UI, {
         const fxBg = document.createElement('div');
         fxBg.className = "vats-fx-layer absolute inset-0 pointer-events-none flex flex-col justify-end overflow-hidden z-[0]";
         fxBg.innerHTML = `
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" preserveAspectRatio="none" class="w-full h-full opacity-40">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMax slice" class="w-full h-full opacity-40">
                 <rect width="1000" height="500" fill="url(#skylineGlow)" />
                 <path d="M0,500 L0,300 L50,300 L50,150 L80,150 L80,220 L150,220 L150,100 L200,100 L200,180 L250,180 L250,50 L300,50 L300,190 L380,190 L380,260 L450,260 L450,80 L520,80 L520,230 L600,230 L600,120 L680,120 L680,270 L750,270 L750,160 L850,160 L850,310 L950,310 L950,200 L1000,200 L1000,500 Z" fill="#041204" stroke="#39ff14" stroke-width="2"/>
                 <rect x="160" y="150" width="12" height="20" fill="#39ff14" class="animate-pulse" />
@@ -993,19 +993,24 @@ Object.assign(UI, {
         const monsterImgPath = this.monsterArtworkPath(enemy);
         root.querySelectorAll('.vats-monster-frame, #vats-weapon-mods-bar, #vats-debuffs-bar').forEach(e => e.remove());
         const scannerSlot = root.querySelector('.vats-scanner-slot');
+        const infoSlot = root.querySelector('.vats-info-slot');
         const headerWrap = nameEl.parentElement;
-        if (scannerSlot || (headerWrap && headerWrap.parentElement)) {
+        if (scannerSlot || infoSlot || (headerWrap && headerWrap.parentElement)) {
             let insertAnchor = headerWrap;
-            const appendSlot = el => {
+            const appendScanner = el => {
                 if (scannerSlot) scannerSlot.appendChild(el);
                 else {
                     headerWrap.parentElement.insertBefore(el, insertAnchor.nextSibling);
                     insertAnchor = el;
                 }
             };
+            const appendInfo = el => {
+                if (infoSlot) infoSlot.appendChild(el);
+                else appendScanner(el);
+            };
             if (monsterImgPath) {
                 const frame = document.createElement('div');
-                frame.className = `vats-monster-frame relative mx-auto mb-1 w-full max-w-[140px] sm:max-w-[165px] md:max-w-[195px] aspect-square bg-transparent overflow-hidden z-[10] flex items-center justify-center shrink-0`;
+                frame.className = `vats-monster-frame relative mx-auto mb-1 w-full max-w-[155px] sm:max-w-[180px] md:max-w-[235px] aspect-square bg-transparent overflow-hidden z-[10] flex items-center justify-center shrink-0`;
                 frame.innerHTML = `
                     <svg viewBox="0 0 160 160" aria-hidden="true" class="absolute inset-0 w-full h-full pointer-events-none z-10 opacity-30">
                         <circle cx="80" cy="80" r="62" fill="none" stroke="#39ff14" stroke-width="0.8" stroke-dasharray="4 3"/>
@@ -1021,18 +1026,18 @@ Object.assign(UI, {
                     <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150 artwork-soft relative z-10" onerror="this.closest('.vats-monster-frame')?.remove()">
                     <div id="vats-reticle-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
                 `;
-                appendSlot(frame);
+                appendScanner(frame);
             }
 
             const modsBar = document.createElement('div');
             modsBar.id = 'vats-weapon-mods-bar';
-            modsBar.className = 'w-full max-w-md mx-auto mb-1 px-1 flex flex-wrap items-center justify-center gap-1 z-[10] relative';
-            appendSlot(modsBar);
+            modsBar.className = 'w-full px-1 flex flex-wrap items-center justify-center md:justify-start gap-1 z-[10] relative';
+            appendInfo(modsBar);
 
             const debuffsBar = document.createElement('div');
             debuffsBar.id = 'vats-debuffs-bar';
-            debuffsBar.className = 'w-full max-w-md mx-auto mb-1 px-1 flex flex-wrap items-center justify-center gap-1 z-[10] relative';
-            appendSlot(debuffsBar);
+            debuffsBar.className = 'w-full px-1 flex flex-wrap items-center justify-center md:justify-start gap-1 z-[10] relative empty:hidden';
+            appendInfo(debuffsBar);
         }
 
         // 6. HP BAR MIT INTEGRIERTEN ZAHLEN
@@ -1192,7 +1197,7 @@ Object.assign(UI, {
                     n.classList.toggle('bg-yellow-950/80', on);
                 });
             };
-            btn.className = `relative w-full max-w-md mx-auto bg-[#001000]/70 border-2 border-green-900/60 px-3 py-1.5 group transition-all z-[10] shadow-[0_0_10px_rgba(0,0,0,0.5)] backdrop-blur-[2px] shrink-0 ${turnLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-[#002000]/85'}`;
+            btn.className = `relative w-full max-w-lg md:max-w-none mx-auto bg-[#001000]/70 border-2 border-green-900/60 px-3 py-1.5 group transition-all z-[10] shadow-[0_0_10px_rgba(0,0,0,0.5)] backdrop-blur-[2px] shrink-0 ${turnLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-[#002000]/85'}`;
 
             btn.innerHTML = `
                 <div class="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all -translate-x-0.5 -translate-y-0.5"></div>

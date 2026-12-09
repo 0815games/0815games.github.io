@@ -253,6 +253,23 @@ window.CaravanTrader = {
         Game.saveGame();
         return true;
     },
+    previewJunkSale: function() {
+        if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return { count: 0, caps: 0 };
+        const cha = typeof Game.charismaFaktor === 'function' ? Game.charismaFaktor('verkaufen') : 1;
+        const caravanSellLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('caravan_favorite') : 0;
+        const sellFactor = cha * (1 + caravanSellLvl * 0.10);
+        let totalCount = 0;
+        let totalCaps = 0;
+        for (const item of Game.state.inventory) {
+            const def = Game.items && Game.items[item.id];
+            if (def && def.type === 'junk') {
+                const unitPrice = Math.max(1, Math.floor((def.cost || 2) * 0.40 * sellFactor));
+                totalCaps += unitPrice * (item.count || 1);
+                totalCount += (item.count || 1);
+            }
+        }
+        return { count: totalCount, caps: totalCaps };
+    },
     sellAllJunk: function() {
         if (window.CoopWalkActionGuard?.isBlocked()) return { count: 0, caps: 0 };
         if (!Game || !Game.state || !Array.isArray(Game.state.inventory)) return { count: 0, caps: 0 };
@@ -280,7 +297,7 @@ window.CaravanTrader = {
         Game.state.caps += totalCaps;
         if (typeof Game.updateQuestProgress === 'function') Game.updateQuestProgress('caravan', 'any', 1);
         if (typeof UI !== 'undefined') {
-            if (UI.log) UI.log(`Karawanen-Schrottankauf (+40% Bonus): ${totalCount} Teile für +${totalCaps} KK verkauft!`, 'text-yellow-400 font-bold');
+            if (UI.log) UI.log(`Karawanen-Schrottankauf (+40% Bonuspreis): ${totalCount}× Schrott für +${totalCaps} KK verkauft!`, 'text-yellow-400 font-bold');
             if (UI.update) UI.update();
         }
         Game.saveGame();
@@ -350,57 +367,78 @@ window.CaravanTrader = {
         Game.saveGame();
         return moved;
     },
+    getScoutIntelCost: function() {
+        const lvl = (typeof Game !== 'undefined' && typeof Game.getPerkLevel === 'function')
+            ? Game.getPerkLevel('caravan_favorite')
+            : 0;
+        return Math.max(90, Math.round((120 * (1 - lvl * 0.08)) / 5) * 5);
+    },
     buyScoutIntel: function() {
         if (window.CoopWalkActionGuard?.isBlocked()) return null;
         if (!Game || !Game.state) return null;
-        const fee = 40;
+        const fee = this.getScoutIntelCost();
         if (Game.state.caps < fee) {
-            if (typeof UI !== 'undefined' && UI.log) UI.log(`Späher-Bericht kostet ${fee} KK.`, 'text-red-500');
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`Späher-Karte kostet ${fee} KK.`, 'text-red-500');
             return null;
         }
-        Game.state.caps -= fee;
         if (!Game.state.discoveredPOIs) Game.state.discoveredPOIs = {};
         const sx = Game.state.sector?.x || 0;
         const sy = Game.state.sector?.y || 0;
-        const found = [];
         const wgSeed = (typeof WorldGen !== 'undefined' && WorldGen._seed) ? WorldGen._seed : 12345;
         const typeNames = { S: 'Supermarkt', H: 'Höhle', A: 'Militärbunker', R: 'Raider-Lager', K: 'Funkturm' };
-        for (let dy = -2; dy <= 2; dy++) {
-            for (let dx = -2; dx <= 2; dx++) {
+        const candidates = [];
+        for (let dy = -4; dy <= 4; dy++) {
+            for (let dx = -4; dx <= 4; dx++) {
                 const tx = sx + dx, ty = sy + dy;
                 if (tx < 0 || ty < 0 || tx >= 10 || ty >= 10) continue;
-                const rng = (tx * 17 + ty * 23 + wgSeed) % 100;
+                const rng = Math.abs((tx * 17 + ty * 23 + wgSeed) % 100);
                 if (rng < 18) {
                     const t = rng < 4 ? 'H' : (rng < 8 ? 'S' : (rng < 11 ? 'A' : (rng < 15 ? 'R' : 'K')));
                     const sk = `${tx},${ty}`;
-                    if (!Game.state.discoveredPOIs[sk]) Game.state.discoveredPOIs[sk] = [];
-                    if (!Game.state.discoveredPOIs[sk].includes(t)) Game.state.discoveredPOIs[sk].push(t);
-                    found.push(`${typeNames[t]} [${tx},${ty}]`);
-                    if (typeof Game.addNotebookNote === 'function') {
-                        Game.addNotebookNote({
-                            id: `scout_${t}_${tx}_${ty}`,
-                            title: `Späher-Hinweis: ${typeNames[t]}`,
-                            text: `Karawanen-Späher haben bei Sektor [${tx}, ${ty}] den Standort „${typeNames[t]}“ verzeichnet.`,
-                            sectorX: tx, sectorY: ty, source: 'Karawanen-Späher', category: 'ort'
-                        });
+                    const known = Array.isArray(Game.state.discoveredPOIs[sk]) && Game.state.discoveredPOIs[sk].includes(t);
+                    if (!known) {
+                        candidates.push({ tx, ty, t, label: typeNames[t], dist: Math.abs(dx) + Math.abs(dy) });
                     }
                 }
             }
         }
+        candidates.sort((a, b) => a.dist - b.dist);
+
         const city = typeof WorldGen !== 'undefined' && WorldGen.locations?.city;
         if (city) {
-            found.push(`Rusty Springs [${city.x},${city.y}]`);
+            const cityKnown = Array.isArray(Game.state.discoveredPOIs[`${city.x},${city.y}`]) && Game.state.discoveredPOIs[`${city.x},${city.y}`].includes('C');
+            if (!cityKnown) {
+                candidates.push({ tx: city.x, ty: city.y, t: 'C', label: 'Rusty Springs', dist: Math.abs(city.x - sx) + Math.abs(city.y - sy) + 0.5 });
+            }
+        }
+
+        if (candidates.length === 0) {
+            if (typeof UI !== 'undefined' && UI.log) {
+                UI.log('Späher-Karte: Alle nahen Orte im Umkreis sind dir bereits bekannt (keine KK berechnet).', 'text-yellow-300');
+            }
+            return [];
+        }
+
+        Game.state.caps -= fee;
+        const picks = candidates.slice(0, 2);
+        const found = [];
+        for (const p of picks) {
+            const sk = `${p.tx},${p.ty}`;
+            if (!Game.state.discoveredPOIs[sk]) Game.state.discoveredPOIs[sk] = [];
+            if (!Game.state.discoveredPOIs[sk].includes(p.t)) Game.state.discoveredPOIs[sk].push(p.t);
+            found.push(`${p.label} [${p.tx},${p.ty}]`);
             if (typeof Game.addNotebookNote === 'function') {
                 Game.addNotebookNote({
-                    id: `scout_city_${city.x}_${city.y}`,
-                    title: 'Späher-Hinweis: Rusty Springs',
-                    text: `Die Karawane steuert regelmäßig Rusty Springs in Sektor [${city.x}, ${city.y}] an.`,
-                    sectorX: city.x, sectorY: city.y, source: 'Karawanen-Späher', category: 'ort'
+                    id: `scout_${p.t}_${p.tx}_${p.ty}`,
+                    title: `Späher-Hinweis: ${p.label}`,
+                    text: `Karawanen-Späher haben bei Sektor [${p.tx}, ${p.ty}] den Standort „${p.label}“ verzeichnet.`,
+                    sectorX: p.tx, sectorY: p.ty, source: 'Karawanen-Späher', category: 'ort'
                 });
             }
         }
+
         if (typeof Game.updateQuestProgress === 'function') Game.updateQuestProgress('caravan', 'any', 1);
-        const msg = found.length > 0 ? `Späher-Karte: ${found.join(' • ')}` : 'Keine Dungeons im Umkreis von 2 Sektoren gemeldet.';
+        const msg = `Späher-Karte (-${fee} KK): ${found.join(' • ')}`;
         if (typeof UI !== 'undefined') {
             if (UI.log) UI.log(msg, 'text-yellow-300 font-bold');
             if (UI.update) UI.update();

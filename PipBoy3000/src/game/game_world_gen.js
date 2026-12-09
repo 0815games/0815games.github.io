@@ -126,6 +126,23 @@ const WorldGen = window.WorldGen = {
         let r4 = gx + Math.sin(gx * 0.02) * 40; if (Math.abs(gy - r4) < riverWidth) return true;
         return false;
     },
+    getBiomeAtGlobal: function(gx, gy) {
+        const seed = this._seed || 12345;
+        const moisture = this.smoothNoise(gx * 0.003, gy * 0.003, seed + 200);
+        const heat = this.smoothNoise(gx * 0.003 + 100, gy * 0.003 + 100, 888);
+        // 'city' und 'jungle' werden hier bewusst erzeugt: game_char_logic.js
+        // baut eigene Gegner-Pools dafür, die sonst nie erreichbar wären
+        // (docs/ANALYSE.md, B6).
+        const urban = this.smoothNoise(gx * 0.004 + 300, gy * 0.004 + 300, seed + 300);
+        if (urban > 0.78 && heat < 0.7) return 'city';
+        if (moisture > 0.6 && heat < 0.5) return 'forest';
+        if (moisture > 0.65 && heat > 0.62) return 'jungle';
+        if (moisture > 0.65 && heat > 0.5) return 'swamp';
+        if (heat > 0.7 && moisture < 0.4) return 'desert';
+        if (this.smoothNoise(gx * 0.005, gy * 0.005, seed + 100) > 0.75) return 'mountain';
+        return 'wasteland';
+    },
+
     getSectorBiome: function(sx, sy) {
         if (this.locations) {
             if ((this.locations.city && sx === this.locations.city.x && sy === this.locations.city.y)
@@ -134,20 +151,48 @@ const WorldGen = window.WorldGen = {
                 return 'city';
             }
         }
-        const gx = sx * 50 + 25; const gy = sy * 50 + 25;
-        const moisture = this.smoothNoise(gx * 0.003, gy * 0.003, this._seed + 200);
-        const heat = this.smoothNoise(gx * 0.003 + 100, gy * 0.003 + 100, 888);
-        // 'city' und 'jungle' werden hier bewusst erzeugt: game_char_logic.js
-        // baut eigene Gegner-Pools dafür, die sonst nie erreichbar wären
-        // (docs/ANALYSE.md, B6).
-        const urban = this.smoothNoise(gx * 0.004 + 300, gy * 0.004 + 300, this._seed + 300);
-        if(urban > 0.78 && heat < 0.7) return 'city';
-        if(moisture > 0.6 && heat < 0.5) return 'forest';
-        if(moisture > 0.65 && heat > 0.62) return 'jungle';
-        if(moisture > 0.65 && heat > 0.5) return 'swamp';
-        if(heat > 0.7 && moisture < 0.4) return 'desert';
-        if(this.smoothNoise(gx * 0.005, gy * 0.005, this._seed + 100) > 0.75) return 'mountain';
-        return 'wasteland';
+        return this.getBiomeAtGlobal(sx * 50 + 25, sy * 50 + 25);
+    },
+
+    getCaravanRoute: function() {
+        const seen = new Set();
+        const route = [];
+        const addStop = (x, y) => {
+            if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+            if (x < 0 || y < 0 || x >= 10 || y >= 10) return;
+            if (this.locations) {
+                const blocked = [this.locations.vault, this.locations.city, this.locations.ghostTown, this.locations.oasis, this.locations.citadel];
+                if (blocked.some(l => l && l.x === x && l.y === y)) return;
+            }
+            const k = `${x},${y}`;
+            if (seen.has(k)) return;
+            seen.add(k);
+            route.push({ x, y });
+        };
+
+        if (this.sectorRoads && typeof this.sectorRoads === 'object') {
+            const roadKeys = Object.keys(this.sectorRoads).filter(k => Array.isArray(this.sectorRoads[k]) && this.sectorRoads[k].length > 0).sort();
+            for (const k of roadKeys) {
+                const [rx, ry] = k.split(',').map(Number);
+                addStop(rx, ry);
+            }
+        }
+        if (route.length === 0) {
+            const c = this.locations?.city || { x: 7, y: 7 };
+            addStop(Math.max(0, c.x - 1), c.y);
+            addStop(Math.min(9, c.x + 1), c.y);
+            addStop(c.x, Math.max(0, c.y - 1));
+            addStop(c.x, Math.min(9, c.y + 1));
+        }
+        return route;
+    },
+
+    getActiveCaravanSector: function(worldMinutes = 0) {
+        const route = this.getCaravanRoute();
+        if (!route.length) return null;
+        const mins = Math.max(0, Math.floor(Number(worldMinutes) || 0));
+        const slot = Math.floor(mins / 180);
+        return route[slot % route.length];
     },
 
     getSectorDanger: function(sx, sy) {
@@ -189,35 +234,64 @@ const WorldGen = window.WorldGen = {
     createSector: function(width, height, sx, sy) {
         let map = Array(height).fill().map(() => Array(width).fill('.'));
         const worldSeed = this._seed;
+        try {
+        const centerBiome = this.getSectorBiome(sx, sy);
+        const nbW = sx > 0 ? this.getSectorBiome(sx - 1, sy) : centerBiome;
+        const nbE = sx < 9 ? this.getSectorBiome(sx + 1, sy) : centerBiome;
+        const nbN = sy > 0 ? this.getSectorBiome(sx, sy - 1) : centerBiome;
+        const nbS = sy < 9 ? this.getSectorBiome(sx, sy + 1) : centerBiome;
+
+        const biomeGround = (b, r1, r2) => {
+            if (b === 'desert') return { ground: r1 > 0.9 ? ',' : '_', treeThresh: 0.02 };
+            if (b === 'forest') return { ground: '"', treeThresh: 0.42 };
+            if (b === 'jungle') return { ground: r1 > 0.72 ? ';' : '"', treeThresh: 0.50 };
+            if (b === 'swamp') return { ground: r1 > 0.85 ? '"' : ';', treeThresh: 0.28 };
+            if (b === 'mountain') return { ground: r2 > 0.45 ? ',' : '.', treeThresh: 0.08 };
+            if (b === 'city') return { ground: r2 > 0.55 ? ',' : '.', treeThresh: 0.05 };
+            return { ground: r1 > 0.91 ? ',' : '.', treeThresh: 0.12 };
+        };
 
         for(let y = 0; y < height; y++) {
             for(let x = 0; x < width; x++) {
                 let gx = (sx * width) + x;
                 let gy = (sy * height) + y;
-                let moisture = this.smoothNoise(gx * 0.003, gy * 0.003, worldSeed + 200); 
-                let heat = this.smoothNoise(gx * 0.003 + 500, gy * 0.003 + 500, worldSeed + 500);
-                let elevation = this.smoothNoise(gx * 0.006, gy * 0.006, worldSeed + 100); 
+                let elevation = this.smoothNoise(gx * 0.006, gy * 0.006, worldSeed + 100);
                 let isRiver = this.isGlobalRiver(gx, gy);
 
-                let ground = '.'; 
-                let treeThresh = 0.15; 
-                
-                if(heat > 0.7 && moisture < 0.4) { ground = '_'; treeThresh = 0.02; } 
-                else if(moisture > 0.65 && heat > 0.5) { ground = ';'; treeThresh = 0.35; } 
-                else if(moisture > 0.6 && heat < 0.5) { ground = '"'; treeThresh = 0.55; } 
-                
-                if (ground === '.' || ground === '_') {
-                    if (this.rand() > 0.92) ground = ','; 
+                // Organischer Übergang zu Nachbar-Biomen am Sektorrand (14 Tiles Übergangszone)
+                let tileBiome = centerBiome;
+                const edgeNoise = (this.smoothNoise(gx * 0.16, gy * 0.16, worldSeed + 711) - 0.5) * 6;
+                const mixHash = this.noise(gx * 0.73 + 19, gy * 0.73 + 31);
+                const blendBand = 14;
+                if (nbW !== centerBiome && x + edgeNoise < blendBand) {
+                    const w = Math.max(0, Math.min(1, (blendBand - (x + edgeNoise)) / blendBand));
+                    if (mixHash < w * 0.65) tileBiome = nbW;
+                } else if (nbE !== centerBiome && (width - 1 - x) - edgeNoise < blendBand) {
+                    const w = Math.max(0, Math.min(1, (blendBand - ((width - 1 - x) - edgeNoise)) / blendBand));
+                    if (mixHash < w * 0.65) tileBiome = nbE;
+                }
+                if (nbN !== centerBiome && y + edgeNoise < blendBand) {
+                    const w = Math.max(0, Math.min(1, (blendBand - (y + edgeNoise)) / blendBand));
+                    if ((1 - mixHash) < w * 0.65) tileBiome = nbN;
+                } else if (nbS !== centerBiome && (height - 1 - y) - edgeNoise < blendBand) {
+                    const w = Math.max(0, Math.min(1, (blendBand - ((height - 1 - y) - edgeNoise)) / blendBand));
+                    if ((1 - mixHash) < w * 0.65) tileBiome = nbS;
                 }
 
+                const r1 = this.noise(gx * 0.91 + 7, gy * 0.53 + 13);
+                const r2 = this.rand();
+                const cfg = biomeGround(tileBiome, r1, r2);
+                let ground = cfg.ground;
+                let treeThresh = cfg.treeThresh;
+
                 let detail = this.smoothNoise(gx * 0.15, gy * 0.15, worldSeed + 300);
-                map[y][x] = ground; 
+                map[y][x] = ground;
 
                 if (isRiver) map[y][x] = '~';
-                else if (elevation > 0.94) map[y][x] = 'Y'; 
-                else if (elevation > 0.85) map[y][x] = '^'; 
-                else if (detail < treeThresh) map[y][x] = 't'; 
-                
+                else if (elevation > 0.94 || (tileBiome === 'mountain' && elevation > 0.88)) map[y][x] = 'Y';
+                else if (elevation > 0.85 || (tileBiome === 'mountain' && elevation > 0.76)) map[y][x] = '^';
+                else if (detail < treeThresh) map[y][x] = 't';
+
                 if(x < 2 || x > width - 3 || y < 2 || y > height - 3) {
                     if(['^', 'Y', 't', '#'].includes(map[y][x])) map[y][x] = ground;
                 }
@@ -288,7 +362,7 @@ const WorldGen = window.WorldGen = {
             this.placeGhostTown(map, width, height);
         }
 
-        let sectorRNG = (sx * 17 + sy * 23 + this._seed) % 100;
+        let sectorRNG = Math.abs((sx * 17 + sy * 23 + worldSeed) % 100);
         if(!['V', 'C', 'G', 'O', 'Z'].includes(map[21][25]) && sectorRNG < 18) { 
             let type = 'S';
             if(sectorRNG < 4) type = 'H';
@@ -325,6 +399,9 @@ const WorldGen = window.WorldGen = {
         this.placeWastelandEvents(map, sx, sy);
 
         return map;
+        } finally {
+            this._seed = worldSeed;
+        }
     },
 
     placeWastelandEvents: function(map, sx, sy) {
@@ -400,9 +477,10 @@ const WorldGen = window.WorldGen = {
         );
         const seed = Math.abs((sx + 31) * 48271 ^ (sy + 17) * 97531 ^ (this._seed || 12345));
         const hasRoad = Array.isArray(gates) && gates.length > 0;
-        if (!isSettlement && !hasRoad && (seed % 10) >= 5) return [];
+        if (!isSettlement && !hasRoad && (seed % 10) >= 3) return [];
+        if (!isSettlement && hasRoad && (seed % 10) >= 5) return [];
 
-        const targetCount = isSettlement ? 2 : 1;
+        const targetCount = 1;
         const walkable = ['.', '"', '_', ';', ',', '='];
         const placed = [];
         for (let n = 0; n < targetCount; n++) {

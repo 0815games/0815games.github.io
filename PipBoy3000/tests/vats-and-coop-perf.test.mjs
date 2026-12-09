@@ -44,8 +44,9 @@ function bootGame() {
 test('V.A.T.S.-Template nutzt 2-Spalten-Desktop-Layout, Status-Banner und sichtbares Combat-Log', () => {
   const combatHtml = readFileSync(join(ROOT, 'templates/combat.html'), 'utf8');
   assert.match(combatHtml, /data-vats-root="1"/);
-  assert.match(combatHtml, /md:grid-cols-\[minmax\(190px,240px\)_1fr\]/);
+  assert.match(combatHtml, /md:grid-cols-\[minmax\(220px,270px\)_1fr\]/);
   assert.match(combatHtml, /class="vats-scanner-slot/);
+  assert.match(combatHtml, /class="vats-info-slot/);
   assert.match(combatHtml, /id="vats-turn-status"/);
   assert.match(combatHtml, /id="combat-log"/);
   assert.ok(!combatHtml.includes('<script>'), 'Kein totes Inline-Script im Template');

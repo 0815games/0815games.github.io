@@ -552,6 +552,41 @@ Object.assign(Game, {
                 }
             }
         }
+        // Einzelne reisende Welt-Karawane & Wanderer-Respawn-Cooldowns synchronisieren
+        if (Array.isArray(this.state.currentMap)) {
+            const nowMins = Number(this.state.worldMinutes) || 0;
+            const cooldowns = this.state._npcRespawnCooldowns || {};
+            const activeCaravan = (typeof WorldGen !== 'undefined' && typeof WorldGen.getActiveCaravanSector === 'function')
+                ? WorldGen.getActiveCaravanSector(nowMins)
+                : null;
+            const caravanCoolingDown = nowMins < (Number(cooldowns.caravan) || 0);
+            const caravanAllowedHere = !!(activeCaravan && activeCaravan.x === sx && activeCaravan.y === sy && !caravanCoolingDown);
+            const wandererCoolingDown = nowMins < (Number(cooldowns[`wanderer_${sx}_${sy}`]) || 0);
+            let hasCaravanOnMap = false;
+            let hasWandererOnMap = false;
+            for (let ty = 0; ty < this.state.currentMap.length; ty++) {
+                const row = this.state.currentMap[ty];
+                if (!Array.isArray(row)) continue;
+                for (let tx = 0; tx < row.length; tx++) {
+                    if (row[tx] === 'N') {
+                        if (!caravanAllowedHere || hasCaravanOnMap) row[tx] = '.';
+                        else hasCaravanOnMap = true;
+                    } else if (row[tx] === 'W') {
+                        if (wandererCoolingDown) row[tx] = '.';
+                        else hasWandererOnMap = true;
+                    }
+                }
+            }
+            if (caravanAllowedHere && !hasCaravanOnMap && typeof WorldGen !== 'undefined' && typeof WorldGen.placeCaravanTrader === 'function') {
+                const gates = (WorldGen.sectorRoads && WorldGen.sectorRoads[key]) ? WorldGen.sectorRoads[key] : ['N'];
+                WorldGen.placeCaravanTrader(this.state.currentMap, sx, sy, gates);
+            }
+            if (!wandererCoolingDown && !hasWandererOnMap && Number(cooldowns[`wanderer_${sx}_${sy}`]) > 0 && typeof WorldGen !== 'undefined' && typeof WorldGen.placeWastelandWanderer === 'function') {
+                if (this.state._npcRespawnCooldowns) delete this.state._npcRespawnCooldowns[`wanderer_${sx}_${sy}`];
+                const gates = (WorldGen.sectorRoads && WorldGen.sectorRoads[key]) ? WorldGen.sectorRoads[key] : [];
+                WorldGen.placeWastelandWanderer(this.state.currentMap, sx, sy, gates);
+            }
+        }
         if(typeof WorldGen !== 'undefined' && WorldGen.placeWaterSources) WorldGen.placeWaterSources(this.state.currentMap, sx, sy);
         if(!this.state.visitedSectors.includes(key)) this.state.visitedSectors.push(key);
         
@@ -564,6 +599,7 @@ Object.assign(Game, {
 
         let zn = "Ödland";
         const bd = this.worldData[key].biome;
+        this.state.currentBiome = bd || 'wasteland';
         if(bd === 'forest') zn = "Verstrahlter Wald";
         if(bd === 'swamp') zn = "Todes-Sümpfe";
         if(bd === 'desert') zn = "Die Glühende See";
@@ -783,6 +819,14 @@ Object.assign(Game, {
 
     talkToWanderer: function(tx, ty) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (!this.state) return;
+        const wKey = `${this.state.sector?.x || 0},${this.state.sector?.y || 0}:${tx},${ty}`;
+        const talked = this.state._talkedWanderers || {};
+        if (talked[wKey] && talked[wKey + '_rumor'] && talked[wKey + '_trade']) {
+            if (window.NpcDeparture && typeof window.NpcDeparture.start === 'function') {
+                window.NpcDeparture.start(tx, ty, 'W', { reason: 'exhausted' });
+            }
+            return;
+        }
         if (typeof UI !== 'undefined' && typeof UI.showWandererEncounter === 'function') {
             UI.showWandererEncounter(tx, ty);
             return;
@@ -887,6 +931,9 @@ Object.assign(Game, {
     tickLivingWorld: function() {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (!this.state || (this.state.dungeonLevel || 0) > 0 || this.state.inDialog || !Array.isArray(this.state.currentMap)) return;
+        if (window.NpcDeparture && typeof window.NpcDeparture.stepAll === 'function') {
+            window.NpcDeparture.stepAll();
+        }
         this.state._livingTick = (this.state._livingTick || 0) + 1;
         if (this.state._livingTick % 3 !== 0) return;
 
@@ -896,12 +943,18 @@ Object.assign(Game, {
         const px = this.state.player.x, py = this.state.player.y;
         const walkable = ['.', ',', '_', ';', '"', '='];
         const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        const departingSet = new Set(
+            Array.isArray(this.state._departingNPCs)
+                ? this.state._departingNPCs.map(d => `${d.x},${d.y}`)
+                : []
+        );
         const moved = [];
 
         for (let y = 2; y < h - 2; y++) {
             for (let x = 2; x < w - 2; x++) {
                 const ch = map[y][x];
                 if (ch !== 'W' && ch !== 'N' && ch !== 'M') continue;
+                if (departingSet.has(`${x},${y}`)) continue;
                 const dist = Math.abs(x - px) + Math.abs(y - py);
                 if (dist <= 2) continue;
                 if (ch === 'M' && (dist > 14 || Math.random() > 0.45)) continue;
@@ -1106,6 +1159,161 @@ window.DungeonTiers = {
         const s = state || (typeof Game !== 'undefined' ? Game.state : null);
         const done = (s && Array.isArray(s.completedQuests)) ? s.completedQuests : [];
         return done.includes('q_wasteland_legend') || done.includes('q_apex_predator');
+    }
+};
+
+window.NpcDeparture = {
+    _timer: null,
+
+    getCooldownMinutes: function(tileChar) {
+        if (tileChar === 'N') {
+            return 360 + Math.floor(Math.random() * 480); // 6–14 Spielstunden
+        }
+        return 240 + Math.floor(Math.random() * 480); // 4–12 Spielstunden (variierend)
+    },
+
+    start: function(tx, ty, tileChar = 'W', opts = {}) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (typeof Game === 'undefined' || !Game.state || !Array.isArray(Game.state.currentMap)) return false;
+        if ((Game.state.dungeonLevel || 0) > 0) return false;
+        const map = Game.state.currentMap;
+        const h = map.length, w = map[0] ? map[0].length : 0;
+        const sx = Number(Game.state.sector?.x || 0);
+        const sy = Number(Game.state.sector?.y || 0);
+        const sectorKey = `${sx},${sy}`;
+        const x = Math.max(0, Math.min(w - 1, Number(tx) || 0));
+        const y = Math.max(0, Math.min(h - 1, Number(ty) || 0));
+
+        if (!Game.state._npcRespawnCooldowns || typeof Game.state._npcRespawnCooldowns !== 'object') {
+            Game.state._npcRespawnCooldowns = {};
+        }
+        const nowMins = Number(Game.state.worldMinutes) || 0;
+        const cdMins = Number(opts.cooldownMinutes) > 0 ? Number(opts.cooldownMinutes) : this.getCooldownMinutes(tileChar);
+        const cdKey = tileChar === 'N' ? 'caravan' : `wanderer_${sx}_${sy}`;
+        Game.state._npcRespawnCooldowns[cdKey] = nowMins + cdMins;
+
+        if (!Array.isArray(Game.state._departingNPCs)) Game.state._departingNPCs = [];
+        const existing = Game.state._departingNPCs.find(d => d.sectorKey === sectorKey && d.x === x && d.y === y && d.ch === tileChar);
+        if (!existing) {
+            const px = Game.state.player ? Game.state.player.x : Math.floor(w / 2);
+            const py = Game.state.player ? Game.state.player.y : Math.floor(h / 2);
+            // Wähle Ausweg weg vom Spieler zum nächstgelegenen Kartenrand
+            const dists = [
+                { dir: [-1, 0], d: x + (px > x ? 0 : 8) },
+                { dir: [1, 0], d: (w - 1 - x) + (px < x ? 0 : 8) },
+                { dir: [0, -1], d: y + (py > y ? 0 : 8) },
+                { dir: [0, 1], d: (h - 1 - y) + (py < y ? 0 : 8) }
+            ].sort((a, b) => a.d - b.d);
+
+            Game.state._departingNPCs.push({
+                sectorKey,
+                x,
+                y,
+                ch: tileChar,
+                under: '.',
+                exitDir: dists[0].dir,
+                steps: 0
+            });
+            if (map[y] && map[y][x] !== tileChar) {
+                map[y][x] = tileChar;
+            }
+        }
+
+        if (typeof UI !== 'undefined' && UI.log) {
+            const label = tileChar === 'N' ? 'Die Karawane packt zusammen und' : (opts.name || 'Der Reisende');
+            UI.log(`${label} verabschiedet sich und zieht weiter.`, 'text-cyan-300');
+        }
+        this._ensureTimer();
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    _ensureTimer: function() {
+        if (this._timer) return;
+        this._timer = setInterval(() => {
+            if (typeof Game === 'undefined' || !Game.state || !Array.isArray(Game.state._departingNPCs) || Game.state._departingNPCs.length === 0) {
+                clearInterval(this._timer);
+                this._timer = null;
+                return;
+            }
+            if (Game.state.view !== 'map' || Game.state.inDialog || (Game.state.dungeonLevel || 0) > 0) return;
+            this.stepAll();
+        }, 160);
+        if (this._timer && typeof this._timer.unref === 'function') {
+            this._timer.unref();
+        }
+    },
+
+    stepAll: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return 0;
+        if (typeof Game === 'undefined' || !Game.state || !Array.isArray(Game.state._departingNPCs)) return 0;
+        if ((Game.state.dungeonLevel || 0) > 0 || !Array.isArray(Game.state.currentMap)) return 0;
+        const map = Game.state.currentMap;
+        const h = map.length, w = map[0] ? map[0].length : 0;
+        if (!h || !w) return 0;
+        const curKey = `${Game.state.sector?.x || 0},${Game.state.sector?.y || 0}`;
+        const px = Game.state.player ? Game.state.player.x : -1;
+        const py = Game.state.player ? Game.state.player.y : -1;
+        const walkable = ['.', ',', '_', ';', '"', '='];
+        const remaining = [];
+        let changed = false;
+        let finishedAny = false;
+
+        for (const npc of Game.state._departingNPCs) {
+            if (!npc || npc.sectorKey !== curKey) {
+                // Spieler hat Sektor verlassen -> NPC gilt als verschwunden
+                continue;
+            }
+            const cx = npc.x, cy = npc.y;
+            const atEdge = cx <= 1 || cx >= w - 2 || cy <= 1 || cy >= h - 2 || npc.steps >= 36 ||
+                Math.hypot(cx - px, cy - py) >= 12;
+            if (atEdge) {
+                if (map[cy] && map[cy][cx] === npc.ch) {
+                    map[cy][cx] = npc.under || '.';
+                    changed = true;
+                }
+                finishedAny = true;
+                continue;
+            }
+            const [ex, ey] = npc.exitDir || [1, 0];
+            const candidates = [
+                [cx + ex, cy + ey],
+                [cx + (ex || 1), cy],
+                [cx - (ex || 1), cy],
+                [cx, cy + (ey || 1)],
+                [cx, cy - (ey || 1)]
+            ];
+            let moved = false;
+            for (const [nx, ny] of candidates) {
+                if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+                if (nx === px && ny === py) continue;
+                const targetTile = map[ny] && map[ny][nx];
+                if (!walkable.includes(targetTile)) continue;
+                if (map[cy] && map[cy][cx] === npc.ch) map[cy][cx] = npc.under || '.';
+                npc.under = targetTile;
+                npc.x = nx;
+                npc.y = ny;
+                npc.steps = (npc.steps || 0) + 1;
+                map[ny][nx] = npc.ch;
+                moved = true;
+                changed = true;
+                break;
+            }
+            if (!moved) {
+                // Sackgasse -> verschwindet nach kurzer Wartezeit
+                npc.steps = (npc.steps || 0) + 8;
+            }
+            remaining.push(npc);
+        }
+
+        Game.state._departingNPCs = remaining;
+        if (changed && typeof Game.renderStaticMap === 'function') Game.renderStaticMap();
+        if (finishedAny && typeof Game.saveGame === 'function') Game.saveGame();
+        if (remaining.length === 0 && this._timer) {
+            clearInterval(this._timer);
+            this._timer = null;
+        }
+        return remaining.length;
     }
 };
 
