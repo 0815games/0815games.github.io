@@ -18,6 +18,7 @@ jobs:
       - run: npx puppeteer browsers install chrome
       - name: Fotos und Messungen
         run: |
+          mkdir -p shots
           cat > shots.mjs <<'JS'
           import { createServer } from 'node:http';
           import { readFile, writeFile } from 'node:fs/promises';
@@ -112,8 +113,9 @@ jobs:
           await writeFile('shots-diag.txt', out.join('\n'));
           console.log(out.join('\n'));
           JS
-          mkdir -p shots
-          node shots.mjs 2>&1 | tail -20
+          node shots.mjs > lauf.log 2>&1 || true
+          tail -25 lauf.log
+          echo "::warning title=Fotolauf::$((tail -c 900 lauf.log | tr '\n' '|' | tr -d '%'))"
       - name: Layout-Lauf
         run: |
           node stein-und-stahl/tools/layout-check.mjs --shots shots > layout.log 2>&1 || true
@@ -125,7 +127,8 @@ jobs:
             echo "--- remote"; git remote -v
             echo "--- branch"; git branch --show-current
             echo "--- ignore"; git check-ignore -v shots/menu.png || echo "nicht ignoriert"
-            echo "--- add"; git add -f shots shots-diag.txt shots-diag.txt layout.log upload.log && echo ADD_OK
+            echo "--- add"; git add -f shots layout.log upload.log lauf.log && echo ADD_OK
+            if [ -f shots-diag.txt ]; then git add -f shots-diag.txt && echo DIAG_OK; else echo DIAG_FEHLT; fi
             echo "--- commit"
             git -c user.name="Foto-Bot" -c user.email="bot@example.invalid" commit -m "[fotos] Aufnahmen und Messungen" && echo COMMIT_OK
             echo "--- push"
@@ -144,4 +147,5 @@ jobs:
             shots-diag.txt
             layout.log
             upload.log
+            lauf.log
           retention-days: 3
