@@ -132,6 +132,8 @@ jobs:
             git push origin "HEAD:${{ github.ref_name }}" && echo PUSH_OK
           } > upload.log 2>&1 || true
           tail -40 upload.log
+          Meldung="$(tail -c 1200 upload.log | tr '\n' '|' | tr -d '%')"
+          echo "::warning title=Upload-Protokoll::$Meldung"
       - name: Diagnose als Artefakt
         if: always()
         uses: actions/upload-artifact@v4
