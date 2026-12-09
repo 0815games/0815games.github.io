@@ -1,10 +1,9 @@
 <!-- [v0.4.2] -->
 <div class="pip-window">
-    <div class="pip-header">
+    <div class="pip-header flex items-center justify-between gap-2">
         <h1 class="pip-title">AKTIVE AUFGABEN</h1>
+        <button type="button" class="action-button pip-back-btn" onclick="UI.switchView('map')">ZURÜCK</button>
     </div>
 
-    <div id="quest-list" class="flex-1 w-full space-y-3 overflow-y-auto custom-scroll pr-1 min-h-0"></div>
-
-    <button type="button" class="action-button w-full mt-3 shrink-0" onclick="UI.switchView('map')">ZURÜCK</button>
+    <div id="quest-list" class="w-full space-y-3 pb-4"></div>
 </div>

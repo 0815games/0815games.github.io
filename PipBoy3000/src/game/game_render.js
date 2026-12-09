@@ -547,6 +547,13 @@ Object.assign(Game, {
         ctx.save();
         ctx.translate(px, py);
 
+        // Gepflasterte Betonplattform & Warnschraffur
+        ctx.fillStyle = "rgba(30, 41, 59, 0.72)";
+        ctx.fillRect(-ts * 1.35, -ts * 1.1, ts * 2.7, ts * 2.2);
+        ctx.strokeStyle = "rgba(234, 179, 8, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.rect(-ts * 1.35, -ts * 1.1, ts * 2.7, ts * 2.2); ctx.stroke();
+
         ctx.fillStyle = "#111";
         ctx.beginPath();
         ctx.arc(0, 0, ts * 0.95, 0, Math.PI*2);
@@ -596,8 +603,20 @@ Object.assign(Game, {
     drawMarket: function(ctx, x, y, time) {
         const ts = this.TILE; const px = x * ts + ts/2; const py = y * ts + ts/2;
         ctx.save(); ctx.translate(px, py);
+        // Vorplatz mit verblichenen Parkplatz-Linien
+        ctx.fillStyle = "#1a1f1b"; ctx.fillRect(-ts*1.25, -ts*1.05, ts*2.5, ts*2.1);
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.25)"; ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-ts*0.9, ts*0.7); ctx.lineTo(-ts*0.9, ts*1.0);
+        ctx.moveTo(-ts*0.45, ts*0.7); ctx.lineTo(-ts*0.45, ts*1.0);
+        ctx.moveTo(ts*0.45, ts*0.7); ctx.lineTo(ts*0.45, ts*1.0);
+        ctx.moveTo(ts*0.9, ts*0.7); ctx.lineTo(ts*0.9, ts*1.0);
+        ctx.stroke();
+
         ctx.fillStyle = "#3b3b3b"; ctx.fillRect(-ts*0.9, -ts*0.8, ts*1.8, ts*1.4);
         ctx.fillStyle = "#222"; ctx.fillRect(-ts*0.9, -ts*0.8, ts*1.8, ts*0.2); 
+        // Dachluefter
+        ctx.fillStyle = "#52525b"; ctx.fillRect(-ts*0.7, -ts*0.15, ts*0.3, ts*0.25); ctx.fillRect(ts*0.4, -ts*0.15, ts*0.3, ts*0.25);
         ctx.fillStyle = "#0a0a0a"; 
         ctx.fillRect(-ts*0.7, -ts*0.2, ts*0.5, ts*0.6);
         ctx.fillRect(ts*0.2, -ts*0.2, ts*0.5, ts*0.6);
@@ -1014,22 +1033,45 @@ Object.assign(Game, {
             ctx.fillStyle = ambientGrad;
             ctx.fillRect(0, 0, viewW, viewH);
 
-            // Natürlicher, weicher Taschenlampen-Kegel
+            // Natürlicher, weicher Taschenlampen-Kegel (innerer Fokus + breites Streulicht)
             ctx.translate(screenPx, screenPy);
             const pRot = this.state.player.rot || 0;
             ctx.rotate(pRot); 
             
-            const beamGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, 300);
-            beamGrad.addColorStop(0, `rgba(255, 255, 200, ${darkness * 0.6})`);
+            const wideGrad = ctx.createRadialGradient(0, 0, 12, 0, 0, 220);
+            wideGrad.addColorStop(0, `rgba(210, 255, 200, ${darkness * 0.25})`);
+            wideGrad.addColorStop(1, 'rgba(210, 255, 200, 0)');
+            ctx.fillStyle = wideGrad;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, 220, -Math.PI/2 - Math.PI/3, -Math.PI/2 + Math.PI/3);
+            ctx.fill();
+
+            const beamGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, 310);
+            beamGrad.addColorStop(0, `rgba(255, 255, 200, ${darkness * 0.62})`);
             beamGrad.addColorStop(1, 'rgba(255, 255, 200, 0)');
             
             ctx.fillStyle = beamGrad;
             ctx.beginPath();
             ctx.moveTo(0, 0);
-            ctx.arc(0, 0, 300, -Math.PI/2 - Math.PI/5, -Math.PI/2 + Math.PI/5);
+            ctx.arc(0, 0, 310, -Math.PI/2 - Math.PI/5.2, -Math.PI/2 + Math.PI/5.2);
             ctx.fill();
             
             ctx.restore();
+
+            // Warmes Scheinlicht an Lager/Staedten/Karawanen bei Nacht
+            if (this.state.camp && this.state.camp.sector && this.state.camp.sector.x === this.state.sector.x && this.state.camp.sector.y === this.state.sector.y) {
+                const lcx = (this.state.camp.x * this.TILE + this.TILE / 2) - this.camera.x;
+                const lcy = (this.state.camp.y * this.TILE + this.TILE / 2) - this.camera.y;
+                if (lcx > -120 && lcx < viewW + 120 && lcy > -120 && lcy < viewH + 120) {
+                    const fRad = 90 + Math.sin(time / 140) * 6;
+                    const fg = ctx.createRadialGradient(lcx, lcy, 4, lcx, lcy, fRad);
+                    fg.addColorStop(0, `rgba(251, 146, 60, ${darkness * 0.45})`);
+                    fg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+                    ctx.fillStyle = fg;
+                    ctx.beginPath(); ctx.arc(lcx, lcy, fRad, 0, Math.PI * 2); ctx.fill();
+                }
+            }
         }
 
         // Aktive Zielfuehrung direkt am Spieler auf der Sektorkarte zeigen:
@@ -1345,15 +1387,27 @@ Object.assign(Game, {
         ctx.restore();
     },
     drawWanderer: function(ctx,x,y,time) {
-        const ts=this.TILE; const px=x*ts+ts/2; const py=y*ts+ts/2;
-        const b=Math.abs(Math.sin((time||0)/300))*3;
-        ctx.save(); ctx.translate(px,py-b);
-        ctx.fillStyle="#4fc3f7";
-        ctx.beginPath(); ctx.arc(0,-6,5,Math.PI,0); ctx.lineTo(6,10); ctx.lineTo(-6,10); ctx.fill();
-        ctx.fillStyle="#8d6e63"; ctx.fillRect(-4,0,8,6);
-        const pip = 0.55 + Math.sin((time||0)/250)*0.4;
-        ctx.fillStyle=`rgba(57, 255, 20, ${pip})`;
-        ctx.beginPath(); ctx.arc(0, -14, 2.5, 0, Math.PI*2); ctx.fill();
+        const ts = this.TILE; const px = x * ts + ts / 2; const py = y * ts + ts / 2;
+        const b = Math.abs(Math.sin((time || 0) / 300)) * 2.5;
+        ctx.save(); ctx.translate(px, py - b);
+        // Bodenschatten
+        ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+        ctx.beginPath(); ctx.ellipse(0, 9, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+        // Wanderstab
+        ctx.strokeStyle = "#92400e"; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(6, -6); ctx.lineTo(8, 9); ctx.stroke();
+        // Rucksack & Mantel
+        ctx.fillStyle = "#57534e"; ctx.fillRect(-6, -3, 12, 10);
+        ctx.fillStyle = "#0ea5e9"; ctx.fillRect(-4, -2, 8, 8);
+        // Oedland-Hut (Krempe + Krone)
+        ctx.fillStyle = "#78350f";
+        ctx.beginPath(); ctx.ellipse(0, -6, 7.5, 3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#92400e";
+        ctx.beginPath(); ctx.arc(0, -8, 4, Math.PI, 0); ctx.fill();
+        // Leuchtendes Pip-Signal
+        const pip = 0.55 + Math.sin((time || 0) / 250) * 0.4;
+        ctx.fillStyle = `rgba(57, 255, 20, ${pip})`;
+        ctx.beginPath(); ctx.arc(0, -14, 2.5, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
     },
     drawCompanionOnMap: function(ctx, time) {
@@ -1368,25 +1422,44 @@ Object.assign(Game, {
 
         ctx.save();
         ctx.translate(ox, oy + bob);
+        ctx.rotate(rot - Math.PI / 2);
         if (comp.id === 'ede') {
-            ctx.fillStyle = '#06b6d4';
+            // ED-E Eyebot-Kapsel mit Antennen & Sensor-Auge
+            ctx.fillStyle = 'rgba(6, 182, 212, 0.22)';
+            ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#155e75';
             ctx.strokeStyle = '#a5f3fc';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(-6, -3); ctx.lineTo(-9, -6); ctx.moveTo(6, -3); ctx.lineTo(9, -6); ctx.stroke();
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath(); ctx.arc(3.2, 0, 1.8, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.moveTo(-2, -4); ctx.lineTo(-7, -7); ctx.moveTo(-2, 4); ctx.lineTo(-7, 7); ctx.stroke();
         } else if (comp.id === 'boone') {
-            ctx.fillStyle = '#22c55e';
-            ctx.strokeStyle = '#fde047';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        } else {
-            ctx.fillStyle = '#eab308';
-            ctx.strokeStyle = '#fef08a';
+            // Boone Scharfschütze mit Barett & Gewehrlauf
+            ctx.fillStyle = '#365314';
+            ctx.strokeStyle = '#a3e635';
             ctx.lineWidth = 1.2;
-            ctx.beginPath();
-            ctx.moveTo(5, 0); ctx.lineTo(-4, 4); ctx.lineTo(-2, 0); ctx.lineTo(-4, -4);
-            ctx.closePath();
-            ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(0, 0, 4.5, 6.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = '#d1d5db'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(1, 2); ctx.lineTo(10, 2); ctx.stroke();
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath(); ctx.arc(1, 0, 3.2, 0, Math.PI * 2); ctx.fill();
+        } else {
+            // Hundefleisch (Top-Down Hund mit Halsband, spitzen Ohren & Schwanz)
+            const wag = Math.sin((time || 0) / 110) * 2.5;
+            ctx.strokeStyle = '#a16207'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(-9, wag); ctx.stroke();
+            ctx.fillStyle = '#ca8a04';
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.ellipse(-1, 0, 5, 3.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(2, -2.5, 1.6, 5);
+            ctx.fillStyle = '#eab308';
+            ctx.beginPath(); ctx.arc(5, 0, 2.8, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#854d0e';
+            ctx.fillRect(3.5, -4, 2, 2); ctx.fillRect(3.5, 2, 2, 2);
         }
         ctx.restore();
     },

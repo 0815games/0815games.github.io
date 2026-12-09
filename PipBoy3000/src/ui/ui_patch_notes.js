@@ -32,6 +32,26 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.88',
+    datum: '2026-11-24',
+    title: 'Einheitliches, platzsparendes Pip-Boy-Menülayout, Vollbild-Weltkarte & Koop-Beitrittsfix',
+    punkte: [
+      'Einheitliches Menü-Layout & mehr Platz (`shell/style.css`, `templates/{inventory,quests,friends,wiki,camp}.html`, `src/ui/ui_view_inv.js`, `src/ui/ui_view_journal.js`, `src/ui/ui_render_views.js`, `src/ui/ui_view_town.js`): Alle Menüs nutzen nun einen gemeinsamen Scroll-Container (`.pip-window`) mit kompakter, linksbündiger Kopfzeile und `ZURÜCK`-Button oben rechts statt festgenagelter Fußbalken und doppelter Scroll-Boxen; das Rucksack-Subpanel wurde einzeilig verschlankt und die Wiki-Reiterleiste bleibt konsequent einzeilig scrollbar.',
+      'Vollbild-Weltkarte & Einladungs-Buttons (`templates/worldmap.html`, `shell/index.html`, `src/ui/ui_friends.js`): Die Weltkarte nutzt den vollen Bildschirm ohne unnötigen Innenrand mit schwebender Kopfzeile und kompaktem GPS-Modul; doppeltes „KOOP“ auf den Einladungs-Buttons wurde zu klarem `BEITRETEN` und `ABLEHNEN` gekürzt.',
+      'Koop-Beitritt ohne Cloud-Save-Abweichung (`src/coop-session.js`, `src/game/world_air.js`): Vor dem Cloud-Abgleich erzwingt `saveAndFlush()` nun das Speichern auch bei unmarkiertem `isDirty` und übernimmt den RTDB-Snapshot vollständig vor dem Fingerprint-Check; Lesezugriffe beim Karten-Rendern (`CompanionSystem.getActive`, `WorldWeather.getStatus`) verändern den Spielstand nicht mehr still.'
+    ]
+  },
+  {
+    version: '14.0.87',
+    datum: '2026-12-09',
+    title: 'Authentisches Pip-Boy-Finish: Hardware-Bezel, Farbschemata, Vektor-Icons, V.A.T.S.-Visier & 2D-Silhouetten',
+    punkte: [
+      'Hardware-Bezel, Boot-Screen, Game-Over & Farbschemata (`shell/style.css`, `shell/index.html`, `src/ui/ui_settings.js`): Untere Geräte-Leiste mit Power-/RAD-LEDs, RobCo-Typenplakette und Rändelrad, subtiler Röhrenglas-Schimmer über dem Bildschirm, RobCo-BIOS-Kopf im Bootscreen und EKG-Flatline bei Game Over. In den Einstellungen lässt sich die Phosphor-Röhrenfarbe zwischen Vault-Grün, Mojave-Amber und Vault-Cyan umschalten und ein optionaler CRT-Artwork-Filter aktivieren.',
+      'Phosphor-Vektor-Icons & Minispiele (`src/ui/ui_item_symbol.js`, `src/ui/ui_view_town.js`, `src/ui/ui_render_minigames.js`): Scharfe Inline-SVG-Icons (`UI.pipIcon`) für Item-Fallbacks und Shop-Kategorien statt System-Emojis; überarbeitetes RobCo-HEX-Memory-Dump-Layout beim Terminal-Hacking sowie metallischer Schließzylinder mit genutetem Haarnadel-Dietrich beim Schlossknacken.',
+      'V.A.T.S.-Kampf-Visier & 2D-Sektorkarte (`src/ui/ui_render_views.js`, `src/game/game_combat.js`, `src/ui/ui_coop_combat.js`, `src/game/game_render.js`): Laufende grüne Zielscan-Linie und Treffer-Mündungsblitz im V.A.T.S.-Visier (inkl. Koop-Kampf mit segmentierter HP-Leiste); eigene Top-Down-Silhouetten für Begleiter (Hundefleisch, ED-E, Boone) und Ödland-Wanderer, gepflasterte Vorplätze für Vault/Supermarkt sowie weicheres Streulicht und warmes Lagerfeuer-Scheinlicht bei Nacht.'
+    ]
+  },
+  {
     version: '14.0.86',
     datum: '2026-11-24',
     title: 'Großes Grafik- & CRT-Update: Pip-Boy-Chassis, Weltkarten-Plaketten, Archetypen & Vault-101-Tür',

@@ -2452,12 +2452,13 @@ function renderCoopHud(sessionState, actions) {
                 if (window.Navigation && typeof window.Navigation.stand === 'function') {
                     window.Navigation.stand();
                 }
-                const saveAndFlush = async () => {
+                const saveAndFlush = async (forceDirty = true) => {
                     if (window.CoopReloadBarrier?.isBlocked?.() && !window.CoopSaveGuard?.isLocked?.()) {
                         throw new Error('Gast-Wiederherstellung erforderlich – bitte Spielstand neu laden.');
                     }
                     joinPrepAllowSave = true;
                     try {
+                        if (forceDirty) game.isDirty = true;
                         if (typeof game.saveGame === 'function') game.saveGame(true);
                         if (typeof net.flushSavesForSlot === 'function') await net.flushSavesForSlot(game.state.saveSlot);
                     } finally {
@@ -2465,10 +2466,10 @@ function renderCoopHud(sessionState, actions) {
                     }
                 };
                 try {
-                    await saveAndFlush();
+                    await saveAndFlush(true);
                 } catch (err) {
                     if (/Überlappende Cloud-Saves/i.test(err?.message || '')) {
-                        await saveAndFlush();
+                        await saveAndFlush(true);
                     } else {
                         throw err;
                     }
@@ -2512,17 +2513,22 @@ function renderCoopHud(sessionState, actions) {
                         }
                         return changed.slice(0, 8);
                     };
-                    let cloudSave = await readCloudSave();
-                    if (sameHomeCharacter(cloudSave)) {
+                    const syncFromCloud = async () => {
+                        const cloudSave = await readCloudSave();
+                        if (!sameHomeCharacter(cloudSave)) return null;
                         const changed = applyCloudSave(cloudSave);
                         if (changed) {
-                            await saveAndFlush();
+                            await saveAndFlush(true);
                             const resavedCloud = await readCloudSave();
                             if (sameHomeCharacter(resavedCloud)) {
                                 applyCloudSave(resavedCloud);
+                                return resavedCloud;
                             }
+                            return null;
                         }
-                    }
+                        return cloudSave;
+                    };
+                    await syncFromCloud();
                     sanitizeWorldDataForCoop(game);
                     // Preflight-Abgleich VOR `join`, damit ein abweichender Save-Stand nie
                     // den Gastgeber unnötig in einen fehlschlagenden Beitritt zieht.
@@ -2542,19 +2548,9 @@ function renderCoopHud(sessionState, actions) {
                     };
                     const firstCheck = await verifyMatch().catch(() => ({matched: false, latestRemote: null, diffKeys: []}));
                     if (!firstCheck.matched) {
-                        await saveAndFlush();
-                        const refreshedCloud = await readCloudSave();
-                        if (sameHomeCharacter(refreshedCloud)) {
-                            const changed = applyCloudSave(refreshedCloud);
-                            if (changed) {
-                                await saveAndFlush();
-                                const settledCloud = await readCloudSave();
-                                if (sameHomeCharacter(settledCloud)) {
-                                    applyCloudSave(settledCloud);
-                                }
-                            }
-                            sanitizeWorldDataForCoop(game);
-                        }
+                        await saveAndFlush(true);
+                        await syncFromCloud();
+                        sanitizeWorldDataForCoop(game);
                         const secondCheck = await verifyMatch();
                         if (!secondCheck.matched) {
                             if (secondCheck.diffKeys?.length) {

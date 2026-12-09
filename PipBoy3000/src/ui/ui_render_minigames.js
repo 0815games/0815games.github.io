@@ -167,21 +167,25 @@ Object.assign(UI, {
 
         if(!document.getElementById('hacking-game-root')) {
             this.els.view.innerHTML = `
-                <div id="hacking-game-root" class="w-full h-full flex flex-col p-3 font-mono text-green-500 bg-black overflow-hidden relative">
-                    <div class="flex justify-between items-center border-b border-green-500 mb-2 pb-1">
-                        <span class="font-bold tracking-wider">ROBCO TERM-LINK</span>
+                <div id="hacking-game-root" class="w-full h-full flex flex-col p-3 font-mono text-green-500 bg-[#020702] overflow-hidden relative">
+                    <div class="flex justify-between items-center border-b-2 border-green-700 mb-2 pb-1">
+                        <div>
+                            <div class="text-[10px] text-green-600 tracking-[0.2em]">ROBCO INDUSTRIES (TM) TERMLINK</div>
+                            <span class="font-bold tracking-wider text-yellow-400">PASSWORT-TERMINAL</span>
+                        </div>
                         <div class="flex items-center gap-2">
                             <button type="button" class="border border-green-500 px-2 text-xs hover:bg-green-900" onclick="UI.showMiniGameHelp('hacking')">?</button>
                             <span id="hack-attempts" class="animate-pulse text-yellow-400 text-xs sm:text-sm">VERSUCHE: ${'█ '.repeat(h.attempts)}</span>
                         </div>
                     </div>
                     <div class="flex-grow flex flex-col sm:flex-row gap-4 overflow-hidden relative min-h-0">
-                        <div id="hack-words" class="flex flex-col flex-wrap content-start gap-x-6 gap-y-1 text-sm overflow-y-auto flex-1"></div>
+                        <div id="hack-words" class="grid grid-cols-1 sm:grid-cols-2 content-start gap-x-4 gap-y-1 text-sm overflow-y-auto flex-1 pr-1"></div>
                         <div class="sm:w-2/5 border-t sm:border-t-0 sm:border-l border-green-900 pt-2 sm:pt-0 sm:pl-3 text-xs overflow-y-auto flex flex-col-reverse min-h-[90px]" id="hack-log">
                             ${h.logs.map(l => `<div>${l}</div>`).join('')}
                         </div>
                     </div>
-                    <div class="flex justify-end pt-2 border-t border-green-900/60 mt-2">
+                    <div class="flex justify-between items-center pt-2 border-t border-green-900/60 mt-2">
+                        <span class="text-[11px] text-green-600">&gt; <span class="animate-pulse">_</span></span>
                         <button type="button" class="border border-red-500 text-red-400 px-3 py-1 text-xs hover:bg-red-950" onclick="MiniGames.hacking.end(null)">ABBRECHEN (ESC)</button>
                     </div>
                 </div>
@@ -195,12 +199,16 @@ Object.assign(UI, {
 
         const wordContainer = document.getElementById('hack-words');
         if(wordContainer && wordContainer.innerHTML === '') {
-            h.words.forEach(word => {
-                const hex = `0x${Math.floor(Math.random()*65535).toString(16).toUpperCase().padStart(4, '0')}`;
+            const junk = '!@#$%^&*()_+-=[]{};:,./?';
+            const mkNoise = (n) => Array.from({length: n}, () => junk[Math.floor(Math.random() * junk.length)]).join('');
+            h.words.forEach((word, idx) => {
+                const hex = `0x${(0xF900 + idx * 12).toString(16).toUpperCase().padStart(4, '0')}`;
+                const pre = mkNoise(2 + (idx % 3));
+                const post = mkNoise(2 + ((idx + 1) % 3));
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = "hack-row text-left";
-                btn.innerHTML = `<span class="hack-hex">${hex}</span> ${word}`;
+                btn.className = "hack-row text-left flex items-center gap-1";
+                btn.innerHTML = `<span class="hack-hex">${hex}</span><span class="opacity-45">${pre}</span><span class="font-bold tracking-wider">${word}</span><span class="opacity-45">${post}</span>`;
                 btn.onclick = () => MiniGames.hacking.checkWord(word);
                 wordContainer.appendChild(btn);
             });

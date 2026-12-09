@@ -27,12 +27,15 @@ Object.assign(UI, {
         wrapper.className = "pip-window relative";
 
         wrapper.innerHTML = `
-            <div class="pip-header">
-                <h2 class="pip-title">${clinicMeta.title}</h2>
-                <div class="text-xs text-green-500 tracking-widest uppercase">${clinicMeta.sub}</div>
+            <div class="pip-header flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <h2 class="pip-title truncate">${clinicMeta.title}</h2>
+                    <div class="text-[11px] text-green-500 tracking-widest uppercase truncate">${clinicMeta.sub}</div>
+                </div>
+                <button type="button" class="action-button pip-back-btn" onclick="UI.renderCity()">ZURÜCK</button>
             </div>
             
-            <div class="flex-1 flex flex-col items-center justify-center gap-5 text-center overflow-y-auto custom-scroll min-h-0">
+            <div class="flex flex-col items-center justify-center gap-4 text-center pb-4 my-auto">
                 <img src="assets/town-clinic.jpg" alt="Klinik" class="w-24 h-24 object-contain artwork-soft">
                 
                 <div class="pip-subpanel p-4 w-full max-w-md border-2 border-green-700">
@@ -55,8 +58,6 @@ Object.assign(UI, {
                     KOMPLETTBEHANDLUNG (${clinicCost} KK${Game.state.hardcoreMode ? ' · HARTER MODUS' : ''})
                 </button>
             </div>
-
-            <button type="button" class="action-button w-full mt-3 shrink-0" onclick="UI.renderCity()">ZURÜCK</button>
         `;
         view.appendChild(wrapper);
     },
@@ -83,18 +84,21 @@ Object.assign(UI, {
             : (tab === 'scrap' ? 'Alte Ausrüstung & Schrott wiederverwerten' : 'Ausrüstung, Mods & Munition fertigen');
 
         const header = document.createElement('div');
-        header.className = "pip-header flex items-center justify-between gap-3";
+        header.className = "pip-header flex items-center justify-between gap-2";
         header.innerHTML = `
-            <div class="flex items-center gap-3 min-w-0">
-                <img src="${tab === 'mod' ? 'assets/town-modbench.jpg' : 'assets/town-workbench.jpg'}" alt="" class="w-11 h-11 object-contain shrink-0 artwork-soft">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <img src="${tab === 'mod' ? 'assets/town-modbench.jpg' : 'assets/town-workbench.jpg'}" alt="" class="w-9 h-9 object-contain shrink-0 artwork-soft">
                 <div class="min-w-0">
                     <h2 class="pip-title truncate">${tab === 'mod' ? 'WAFFEN-WERKBANK' : 'WERKBANK'}</h2>
-                    <div class="text-xs text-green-500 tracking-widest uppercase truncate">${headerSub}</div>
+                    <div class="text-[11px] text-green-500 tracking-widest uppercase truncate">${headerSub}</div>
                 </div>
             </div>
-            <button type="button" id="workbench-tutorial-toggle" class="action-button text-xs px-2.5 py-1.5 font-bold shrink-0 ${showTutorial ? 'border-yellow-400 text-yellow-300 bg-yellow-950/30' : 'border-cyan-700 text-cyan-300'}">
-                ${showTutorial ? '✕ ANLEITUNG' : '❓ TUTORIAL'}
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="workbench-tutorial-toggle" class="action-button pip-header-btn text-xs font-bold ${showTutorial ? 'border-yellow-400 text-yellow-300 bg-yellow-950/30' : 'border-cyan-700 text-cyan-300'}">
+                    ${showTutorial ? '✕ ANLEITUNG' : '❓ TUTORIAL'}
+                </button>
+                <button type="button" class="action-button pip-back-btn" onclick="UI.renderCity()">ZURÜCK</button>
+            </div>
         `;
         wrapper.appendChild(header);
         header.querySelector('#workbench-tutorial-toggle').onclick = () => {
@@ -110,11 +114,11 @@ Object.assign(UI, {
             : "bg-[#001100] text-green-600 border-b border-green-900 hover:text-green-300";
 
         const tabsDiv = document.createElement('div');
-        tabsDiv.className = "flex w-full border-b-2 border-green-800 bg-black shrink-0 mb-3";
+        tabsDiv.className = "flex w-full border-b-2 border-green-800 bg-black shrink-0 mb-2";
         tabsDiv.innerHTML = `
-            <button type="button" data-craft-tab="create" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass('create')}">HERSTELLEN</button>
-            <button type="button" data-craft-tab="mod" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass('mod')}">MODDEN</button>
-            <button type="button" data-craft-tab="scrap" class="flex-1 py-2.5 uppercase font-vt323 text-xl md:text-2xl tracking-widest ${getTabClass('scrap')}">ZERLEGEN</button>
+            <button type="button" data-craft-tab="create" class="flex-1 py-1.5 uppercase font-vt323 text-xl tracking-widest ${getTabClass('create')}">HERSTELLEN</button>
+            <button type="button" data-craft-tab="mod" class="flex-1 py-1.5 uppercase font-vt323 text-xl tracking-widest ${getTabClass('mod')}">MODDEN</button>
+            <button type="button" data-craft-tab="scrap" class="flex-1 py-1.5 uppercase font-vt323 text-xl tracking-widest ${getTabClass('scrap')}">ZERLEGEN</button>
         `;
         tabsDiv.querySelectorAll('[data-craft-tab]').forEach(btn => {
             btn.onclick = () => {
@@ -126,15 +130,8 @@ Object.assign(UI, {
 
         const listContent = document.createElement('div');
         listContent.id = "crafting-list";
-        listContent.className = "flex-1 overflow-y-auto overflow-x-hidden custom-scroll space-y-2 pr-1 min-h-0";
+        listContent.className = "w-full space-y-2 pb-4";
         wrapper.appendChild(listContent);
-
-        const footerBtn = document.createElement('button');
-        footerBtn.type = "button";
-        footerBtn.className = "action-button w-full mt-3 shrink-0";
-        footerBtn.textContent = "ZURÜCK";
-        footerBtn.onclick = () => UI.renderCity();
-        wrapper.appendChild(footerBtn);
 
         view.appendChild(wrapper);
 
@@ -667,19 +664,22 @@ Object.assign(UI, {
             ? 'assets/town-citadel.jpg'
             : (cid === 'new_arroyo' ? 'assets/town-oasis.jpg' : 'assets/town-rusty.jpg');
         header.innerHTML = `
-            <div class="flex justify-between items-start gap-3">
-                <div class="flex items-center gap-3 min-w-0">
-                    <img src="${cityImg}" alt="${data.name}" class="w-16 h-16 object-cover rounded shrink-0 artwork-soft">
+            <div class="flex justify-between items-start gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <img src="${cityImg}" alt="${data.name}" class="w-12 h-12 object-cover rounded shrink-0 artwork-soft">
                     <div class="min-w-0">
                         <div class="text-[10px] font-mono text-cyan-300 tracking-widest uppercase">${data.badge}</div>
                         <h1 class="pip-title leading-none">${data.name}</h1>
-                        <div class="text-green-500 text-sm italic mt-1 font-mono">"${flair}"</div>
+                        <div class="text-green-500 text-xs italic mt-0.5 font-mono truncate">"${flair}"</div>
                         <div class="text-[11px] font-mono text-green-300/80 mt-0.5">${timeMood}${weatherMood}</div>
                     </div>
                 </div>
-                <div class="pip-subpanel px-3 py-1.5 flex flex-col items-end shrink-0">
-                    <span class="text-[10px] text-green-500 font-bold tracking-widest">VERMÖGEN</span>
-                    <span class="text-2xl text-yellow-400 font-bold font-vt323 tracking-wider leading-none">${Game.state.caps} KK</span>
+                <div class="flex items-start gap-2 shrink-0">
+                    <div class="pip-subpanel px-2.5 py-1 flex flex-col items-end">
+                        <span class="text-[10px] text-green-500 font-bold tracking-widest">VERMÖGEN</span>
+                        <span class="text-xl text-yellow-400 font-bold font-vt323 tracking-wider leading-none">${Game.state.caps} KK</span>
+                    </div>
+                    <button type="button" class="action-button pip-back-btn" onclick="Game.leaveCity()">ZURÜCK</button>
                 </div>
             </div>
 
@@ -714,7 +714,7 @@ Object.assign(UI, {
         wrapper.appendChild(header);
 
         const grid = document.createElement('div');
-        grid.className = "flex-1 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-2 gap-3 content-start pr-1 min-h-0";
+        grid.className = "grid grid-cols-1 md:grid-cols-2 gap-3 content-start pb-4";
 
         const createCard = (conf) => {
             const card = document.createElement('div');
@@ -947,13 +947,6 @@ Object.assign(UI, {
         }));
 
         wrapper.appendChild(grid);
-
-        const footerBtn = document.createElement('button');
-        footerBtn.type = "button";
-        footerBtn.className = "action-button w-full mt-3 shrink-0";
-        footerBtn.textContent = "ZURÜCK";
-        footerBtn.onclick = () => Game.leaveCity();
-        wrapper.appendChild(footerBtn);
 
         view.appendChild(wrapper);
     },
@@ -1878,23 +1871,24 @@ Object.assign(UI, {
         const header = document.createElement('div');
         header.className = "pip-header text-left";
         header.innerHTML = `
-            <div class="flex justify-between items-end gap-2">
-                <div class="flex items-center gap-3 min-w-0">
-                    <img src="assets/town-trader.jpg" alt="" class="w-12 h-12 object-contain shrink-0 hidden sm:block artwork-soft">
+            <div class="flex justify-between items-start gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <img src="assets/town-trader.jpg" alt="" class="w-10 h-10 object-contain shrink-0 hidden sm:block artwork-soft">
                     <div class="min-w-0">
                         <h2 class="pip-title leading-none">${shopTitle}</h2>
-                        <div class="text-xs text-green-500 font-mono mt-1">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ''}${caravanPerkPct > 0 ? ` · <span class="text-amber-300">KARAWANEN-PERK -${caravanPerkPct}%/+${caravanPerkLvl * 10}%</span>` : ''}${Game.state.hardcoreMode ? ' · <span class="text-amber-400">💀 HARTER MODUS +10%</span>' : ''}</div>
+                        <div class="text-xs text-green-500 font-mono mt-0.5">HÄNDLER: <span class="font-bold text-yellow-400">${Game.state.shop.merchantCaps} KK</span>${repDiscPct > 0 ? ` · <span class="text-cyan-300">RUF-RABATT -${repDiscPct}%</span>` : ''}${caravanPerkPct > 0 ? ` · <span class="text-amber-300">KARAWANEN-PERK -${caravanPerkPct}%/+${caravanPerkLvl * 10}%</span>` : ''}${Game.state.hardcoreMode ? ' · <span class="text-amber-400">💀 HARTER MODUS +10%</span>' : ''}</div>
                     </div>
                 </div>
-                <div class="flex gap-2 shrink-0">
-                    <div class="pip-subpanel px-2.5 py-1 flex flex-col items-end">
+                <div class="flex items-start gap-1.5 shrink-0">
+                    <div class="pip-subpanel px-2 py-0.5 flex flex-col items-end">
                          <span class="text-[10px] text-green-500 uppercase tracking-widest">GEWICHT</span>
-                         <span class="text-xl ${invColor} font-bold font-vt323 leading-none">${usedSlots} / ${maxSlots}</span>
+                         <span class="text-lg ${invColor} font-bold font-vt323 leading-none">${usedSlots} / ${maxSlots}</span>
                     </div>
-                    <div class="pip-subpanel px-2.5 py-1 flex flex-col items-end">
+                    <div class="pip-subpanel px-2 py-0.5 flex flex-col items-end">
                         <span class="text-[10px] text-green-500 uppercase tracking-widest">VERMÖGEN</span>
-                        <span class="text-xl text-yellow-400 font-bold font-vt323 leading-none">${Game.state.caps} KK</span>
+                        <span class="text-lg text-yellow-400 font-bold font-vt323 leading-none">${Game.state.caps} KK</span>
                     </div>
+                    <button type="button" class="action-button pip-back-btn" onclick="UI.renderCity()">ZURÜCK</button>
                 </div>
             </div>
         `;
@@ -1902,7 +1896,7 @@ Object.assign(UI, {
 
         // CONTROLS
         const controlsDiv = document.createElement('div');
-        controlsDiv.className = "pip-subpanel mb-3 shrink-0";
+        controlsDiv.className = "pip-subpanel mb-2 shrink-0";
         
         const getBtnClass = (val) => {
             if (UI.shopQty === val) return "bg-[#39ff14] text-black border-[#39ff14] font-bold"; 
@@ -1941,15 +1935,8 @@ Object.assign(UI, {
         // ITEM LIST CONTAINER
         const listContent = document.createElement('div');
         listContent.id = "shop-list";
-        listContent.className = "flex-1 overflow-y-auto overflow-x-hidden custom-scroll space-y-2 pr-1 min-h-0";
+        listContent.className = "w-full space-y-2 pb-4";
         wrapper.appendChild(listContent);
-
-        const footerBtn = document.createElement('button');
-        footerBtn.type = "button";
-        footerBtn.className = "action-button w-full mt-3 shrink-0";
-        footerBtn.textContent = "ZURÜCK";
-        footerBtn.onclick = () => UI.renderCity();
-        wrapper.appendChild(footerBtn);
 
         view.appendChild(wrapper);
 
@@ -2038,11 +2025,11 @@ Object.assign(UI, {
         }
 
         const categories = {
-            'consumable': { title: `${UI.itemTypEmoji('consumable')} MEDIZIN`, items: [] },
-            'weapon': { title: `${UI.itemTypEmoji('weapon')} WAFFEN`, items: [] },
-            'weapon_mod': { title: `${UI.itemTypEmoji('weapon_mod')} WAFFEN-MODS`, items: [] },
-            'body': { title: `${UI.itemTypEmoji('body')} RÜSTUNG`, items: [] },
-            'misc': { title: `${UI.itemTypEmoji('junk')} SONSTIGES`, items: [] }
+            'consumable': { icon: 'consumable', label: 'MEDIZIN', items: [] },
+            'weapon': { icon: 'weapon', label: 'WAFFEN', items: [] },
+            'weapon_mod': { icon: 'weapon_mod', label: 'WAFFEN-MODS', items: [] },
+            'body': { icon: 'body', label: 'RÜSTUNG', items: [] },
+            'misc': { icon: 'junk', label: 'SONSTIGES', items: [] }
         };
 
         Object.keys(stock).forEach(key => {
@@ -2059,8 +2046,8 @@ Object.assign(UI, {
             const cat = categories[catKey];
             if(cat.items.length > 0) {
                 const header = document.createElement('h3');
-                header.className = "text-yellow-400 font-bold border-b border-green-800 mt-4 mb-2 pl-1 text-xs uppercase tracking-widest font-mono";
-                header.textContent = cat.title;
+                header.className = "text-yellow-400 font-bold border-b border-green-800 mt-4 mb-2 pl-1 text-xs uppercase tracking-widest font-mono flex items-center gap-1.5";
+                header.innerHTML = `${typeof UI.pipIcon === 'function' ? UI.pipIcon(cat.icon, 'w-4 h-4') : ''}<span>${cat.label}</span>`;
                 container.appendChild(header);
 
                 cat.items.forEach(data => {

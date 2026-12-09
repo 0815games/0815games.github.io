@@ -201,11 +201,11 @@
 .bottom-1 {
     bottom: 0.25rem
 }
+.bottom-2\.5 {
+    bottom: 0.625rem
+}
 .bottom-20 {
     bottom: 5rem
-}
-.bottom-24 {
-    bottom: 6rem
 }
 .bottom-3 {
     bottom: 0.75rem
@@ -446,8 +446,9 @@
     margin-top: 1rem;
     margin-bottom: 1rem
 }
-.mb-0 {
-    margin-bottom: 0px
+.my-auto {
+    margin-top: auto;
+    margin-bottom: auto
 }
 .mb-0\.5 {
     margin-bottom: 0.125rem
@@ -579,9 +580,6 @@
 .h-10 {
     height: 2.5rem
 }
-.h-11 {
-    height: 2.75rem
-}
 .h-12 {
     height: 3rem
 }
@@ -614,6 +612,9 @@
 }
 .h-4 {
     height: 1rem
+}
+.h-5 {
+    height: 1.25rem
 }
 .h-56 {
     height: 14rem
@@ -723,9 +724,6 @@
 .w-10 {
     width: 2.5rem
 }
-.w-11 {
-    width: 2.75rem
-}
 .w-12 {
     width: 3rem
 }
@@ -761,6 +759,9 @@
 }
 .w-48 {
     width: 12rem
+}
+.w-5 {
+    width: 1.25rem
 }
 .w-56 {
     width: 14rem
@@ -827,6 +828,9 @@
 }
 .max-w-\[260px\] {
     max-width: 260px
+}
+.max-w-\[280px\] {
+    max-width: 280px
 }
 .max-w-\[90\%\] {
     max-width: 90%
@@ -1028,6 +1032,9 @@
 .flex-wrap {
     flex-wrap: wrap
 }
+.flex-nowrap {
+    flex-wrap: nowrap
+}
 .content-start {
     align-content: flex-start
 }
@@ -1076,9 +1083,6 @@
 .gap-4 {
     gap: 1rem
 }
-.gap-5 {
-    gap: 1.25rem
-}
 .gap-8 {
     gap: 2rem
 }
@@ -1087,9 +1091,6 @@
 }
 .gap-x-4 {
     column-gap: 1rem
-}
-.gap-x-6 {
-    column-gap: 1.5rem
 }
 .gap-y-0\.5 {
     row-gap: 0.125rem
@@ -1635,12 +1636,13 @@
     --tw-bg-opacity: 1;
     background-color: rgb(1 20 1 / var(--tw-bg-opacity, 1))
 }
+.bg-\[\#020702\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(2 7 2 / var(--tw-bg-opacity, 1))
+}
 .bg-\[\#020a02\] {
     --tw-bg-opacity: 1;
     background-color: rgb(2 10 2 / var(--tw-bg-opacity, 1))
-}
-.bg-\[\#020a02\]\/95 {
-    background-color: rgb(2 10 2 / 0.95)
 }
 .bg-\[\#020b02\] {
     --tw-bg-opacity: 1;
@@ -2155,10 +2157,6 @@
     padding-left: 1rem;
     padding-right: 1rem
 }
-.px-5 {
-    padding-left: 1.25rem;
-    padding-right: 1.25rem
-}
 .px-6 {
     padding-left: 1.5rem;
     padding-right: 1.5rem
@@ -2219,6 +2217,9 @@
 .pl-1 {
     padding-left: 0.25rem
 }
+.pl-1\.5 {
+    padding-left: 0.375rem
+}
 .pl-2 {
     padding-left: 0.5rem
 }
@@ -2242,9 +2243,6 @@
 }
 .pr-6 {
     padding-right: 1.5rem
-}
-.pt-0\.5 {
-    padding-top: 0.125rem
 }
 .pt-1 {
     padding-top: 0.25rem
@@ -2351,6 +2349,9 @@
 }
 .leading-tight {
     line-height: 1.25
+}
+.tracking-\[0\.24em\] {
+    letter-spacing: 0.24em
 }
 .tracking-\[0\.25em\] {
     letter-spacing: 0.25em
@@ -2597,6 +2598,9 @@
 }
 .text-red-400\/75 {
     color: rgb(248 113 113 / 0.75)
+}
+.text-red-400\/80 {
+    color: rgb(248 113 113 / 0.8)
 }
 .text-red-400\/85 {
     color: rgb(248 113 113 / 0.85)
@@ -2885,6 +2889,11 @@
 .shadow-\[0_0_15px_rgba\(57\2c 255\2c 20\2c 0\.4\)\] {
     --tw-shadow: 0 0 15px rgba(57,255,20,0.4);
     --tw-shadow-colored: 0 0 15px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.shadow-\[0_0_16px_rgba\(0\2c 0\2c 0\2c 0\.85\)\] {
+    --tw-shadow: 0 0 16px rgba(0,0,0,0.85);
+    --tw-shadow-colored: 0 0 16px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
 .shadow-\[0_0_18px_rgba\(57\2c 255\2c 20\2c 0\.18\)\] {

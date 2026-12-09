@@ -1,12 +1,15 @@
 <div class="pip-window gap-2">
-    <div class="pip-header mb-0 py-1 flex flex-wrap items-center justify-between gap-2">
-        <div>
-            <h1 class="pip-title text-xl leading-tight">☢ FREUNDE</h1>
-            <span id="friends-online-summary" class="block text-xs text-green-400"></span>
+    <div class="pip-header flex items-center justify-between gap-2">
+        <div class="flex items-baseline gap-2 min-w-0 flex-wrap">
+            <h1 class="pip-title leading-tight">☢ FREUNDE</h1>
+            <span id="friends-online-summary" class="text-xs text-green-400"></span>
         </div>
-        <button id="friends-manual-refresh" type="button" class="action-button text-xs py-1 px-2">↻ AKTUALISIEREN</button>
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button id="friends-manual-refresh" type="button" class="action-button pip-header-btn text-xs">↻ AKTUALISIEREN</button>
+            <button type="button" class="action-button pip-back-btn" onclick="UI.switchView('map')">ZURÜCK</button>
+        </div>
     </div>
-    <div class="flex-1 overflow-y-auto custom-scroll flex flex-col gap-2 pr-1 min-h-0">
+    <div class="flex flex-col gap-2 pb-4">
         <p id="friends-registration-error" hidden role="status" class="text-xs text-yellow-400 border border-yellow-700 p-1.5"></p>
         <p id="friends-message" role="status" aria-live="polite" class="text-xs text-green-300"></p>
         <div id="friends-list" class="flex flex-col gap-1.5"></div>
@@ -18,5 +21,4 @@
         </form>
         <p class="text-xs text-green-500 leading-snug">Gespeicherte Charaktere sind für die Namenssuche registriert; Freundschaften gelten für den gesamten Account. Nur Online-Freunde und offene Anfragen werden eingeblendet.</p>
     </div>
-    <button type="button" class="action-button w-full mt-auto shrink-0" onclick="UI.switchView('map')">ZURÜCK</button>
 </div>

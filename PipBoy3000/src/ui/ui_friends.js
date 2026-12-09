@@ -544,13 +544,13 @@ Object.assign(UI, {
                             const joinBtn = document.createElement('button');
                             joinBtn.type = 'button';
                             joinBtn.className = 'action-button text-xs border-cyan-400 text-cyan-300';
-                            joinBtn.textContent = 'KOOP BEITRETEN';
+                            joinBtn.textContent = 'BEITRETEN';
                             joinBtn.onclick = () => running(async () => { await window.CoopSession.joinAsGuest(myCoopTeam); }, `🤝 Koop mit ${eintrag.name} gestartet!`, { coopError: true });
                             primaryActions.appendChild(joinBtn);
                             const rejectCoopBtn = document.createElement('button');
                             rejectCoopBtn.type = 'button';
                             rejectCoopBtn.className = 'action-button text-xs border-red-500 text-red-400';
-                            rejectCoopBtn.textContent = 'KOOP ABLEHNEN';
+                            rejectCoopBtn.textContent = 'ABLEHNEN';
                             rejectCoopBtn.onclick = () => running(async () => { await window.CoopSession.leave(myCoopTeam.id); await anzeigen(); }, `❌ Koop-Einladung von ${eintrag.name} abgelehnt.`, { coopError: true, toastClass: 'text-yellow-400' });
                             primaryActions.appendChild(rejectCoopBtn);
                         } else if (isCoopPeer && myCoopTeam.state === 'active') {
@@ -562,7 +562,7 @@ Object.assign(UI, {
                                 const joinBtn = document.createElement('button');
                                 joinBtn.type = 'button';
                                 joinBtn.className = 'action-button text-xs border-green-400 text-green-300';
-                                joinBtn.textContent = 'KOOP BEITRETEN';
+                                joinBtn.textContent = 'BEITRETEN';
                                 joinBtn.onclick = () => running(async () => { await window.CoopSession.joinAsGuest(myCoopTeam); }, `🤝 Koop mit ${eintrag.name} fortgesetzt!`, { coopError: true });
                                 primaryActions.appendChild(joinBtn);
                             } else if (!window.CoopSession.isActive() && myCoopTeam.host === Network.myId && typeof window.CoopSession.resumeAsHost === 'function') {

@@ -147,7 +147,7 @@ test('Freundemenü bietet Koop-Trupp ohne alte Beta-Testknöpfe und ermöglicht 
   w.CoopSession={findMyTeam:async()=>({id:'0123456789abcdef0123456789abcdef',host:'bob',guest:'alice',state:'waiting'}),isActive:()=>false,getState:()=>({phase:'idle'}),joinAsGuest:async t=>{joined=t.id;}};
   w.UI.renderFriends(); await new Promise(resolve=>setTimeout(resolve,0));
   assert.match(list.textContent,/lädt dich ins Koop-Team ein/);
-  [...list.querySelectorAll('button')].find(b=>b.textContent==='KOOP BEITRETEN').click();
+  [...list.querySelectorAll('button')].find(b=>b.textContent==='BEITRETEN').click();
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(joined,'0123456789abcdef0123456789abcdef');
   dom.window.close();
@@ -488,8 +488,8 @@ test('Koop-Einladung erscheint als nicht-blockierendes Popup ohne automatischen 
 const popupMarkup = `<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><span id="friend-notice-menu" hidden></span>
   <aside id="social-popup" hidden><strong id="social-popup-title"></strong><p id="social-popup-text"></p><p id="social-popup-error" hidden></p>
   <button id="social-popup-close">SPÄTER</button><button id="social-popup-reject" hidden>ABLEHNEN</button>
-  <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-reject" hidden>KOOP ABLEHNEN</button>
-  <button id="social-popup-coop-join" hidden>KOOP BEITRETEN</button><button id="social-popup-bug" hidden>🐞 BUG SENDEN</button>
+  <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-reject" hidden>ABLEHNEN</button>
+  <button id="social-popup-coop-join" hidden>BEITRETEN</button><button id="social-popup-bug" hidden>🐞 BUG SENDEN</button>
   <button id="social-popup-open" hidden>FREUNDE</button></aside>`;
 
 test('Freundschaftsanfrage direkt im Popup annehmen', async () => {
@@ -697,7 +697,7 @@ test('Koop-Einladung zeigt Popup auch im Freunde-Tab, lässt Menü- & Freunde-Bu
   w.document.body.innerHTML=`<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><button id="btn-friends">FREUNDE <span id="friend-notice-menu" hidden></span></button>
     <aside id="social-popup" hidden><p id="social-popup-text"></p><p id="social-popup-error" hidden></p>
     <button id="social-popup-close">SPÄTER</button><button id="social-popup-reject" hidden>ABLEHNEN</button>
-    <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-join" hidden>KOOP BEITRETEN</button>
+    <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-join" hidden>BEITRETEN</button>
     <button id="social-popup-open">FREUNDE ÖFFNEN</button></aside>`;
   w.Game.state.view='friends'; write('.info/connected',true); write('.info/serverTimeOffset',0);
   w.Social.liste=async()=>[];
@@ -724,7 +724,7 @@ test('Koop-Einladung wird auch bei Fehler in Social.liste() erkannt, reagiert au
   w.document.body.innerHTML=`<button id="btn-menu-toggle"><span id="friend-notice" hidden>!</span></button><button id="btn-friends">FREUNDE <span id="friend-notice-menu" hidden></span></button>
     <aside id="social-popup" hidden><p id="social-popup-text"></p><p id="social-popup-error" hidden></p>
     <button id="social-popup-close">SPÄTER</button><button id="social-popup-reject" hidden>ABLEHNEN</button>
-    <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-join" hidden>KOOP BEITRETEN</button>
+    <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-join" hidden>BEITRETEN</button>
     <button id="social-popup-open">FREUNDE ÖFFNEN</button></aside>`;
   w.Game.state.view='map'; write('.info/connected',true); write('.info/serverTimeOffset',0);
   const team={id:'fedcba9876543210fedcba9876543210',host:'bob',guest:'alice',hostName:'BEA',state:'waiting'};
@@ -751,7 +751,7 @@ test('UI.toast existiert standardmäßig; neue Freundschaftsanfrage triggert Toa
     <button id="btn-friends">FREUNDE <span id="friend-notice-menu" hidden></span></button>
     <aside id="social-popup" hidden><p id="social-popup-text"></p><p id="social-popup-error" hidden></p>
     <button id="social-popup-close">SPÄTER</button><button id="social-popup-reject" hidden>ABLEHNEN</button>
-    <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-join" hidden>KOOP BEITRETEN</button>
+    <button id="social-popup-accept" hidden>ANNEHMEN</button><button id="social-popup-coop-join" hidden>BEITRETEN</button>
     <button id="social-popup-open">FREUNDE ÖFFNEN</button></aside>`;
   w.Game.state.view='friends';
   write('.info/serverTimeOffset',0);
@@ -815,8 +815,8 @@ test('Freundschaftsanfrage und Koop-Einladung sind in Popup, Header-Badge und Fr
         <button id="social-popup-close">SPÄTER</button>
         <button id="social-popup-reject" hidden>ABLEHNEN</button>
         <button id="social-popup-accept" hidden>ANNEHMEN</button>
-        <button id="social-popup-coop-reject" hidden>KOOP ABLEHNEN</button>
-        <button id="social-popup-coop-join" hidden>KOOP BEITRETEN</button>
+        <button id="social-popup-coop-reject" hidden>ABLEHNEN</button>
+        <button id="social-popup-coop-join" hidden>BEITRETEN</button>
         <button id="social-popup-open">FREUNDE ÖFFNEN</button>
       </div>
     </aside>
@@ -878,7 +878,7 @@ test('Freundschaftsanfrage und Koop-Einladung sind in Popup, Header-Badge und Fr
   assert.match(bobRow.className,/border-yellow-500/);
   assert.match(carolRow.className,/border-cyan-400/);
   assert.match(carolRow.textContent,/KOOP-EINLADUNG/);
-  assert.match(carolRow.textContent,/KOOP ABLEHNEN/);
+  assert.match(carolRow.textContent,/ABLEHNEN/);
 
   w.document.getElementById('social-popup-coop-reject').click();
   await new Promise(r=>setTimeout(r,20));
