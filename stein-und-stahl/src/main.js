@@ -762,7 +762,19 @@ function applyTerrainMacro() {
     const my = ((by * t.bh) / (g.size * TILE)) * ui.macro.height;
     const mw = (t.bw / (g.size * TILE * 2)) * ui.macro.width;
     const mh = (t.bh / (g.size * TILE)) * ui.macro.height;
-    c.drawImage(ui.macro, mx, my, mw, mh, 0, 0, t.bw + BLOCK_PAD * 2, t.bh + BLOCK_PAD * 2);
+    // Der Block ist um BLOCK_PAD größer als sein Ausschnitt. Vorher wurde der
+    // Ausschnitt auf die gepolsterte Fläche gestreckt: damit war jeder Block
+    // ein paar Prozent anders skaliert, und an den Blockgrenzen standen
+    // sichtbare Keile und Kanten in der Landschaft. Jetzt gilt überall
+    // derselbe Maßstab, der Rand wird aus dem Makro mitgelesen.
+    const sx = mw / t.bw, sy = mh / t.bh;
+    c.drawImage(
+      ui.macro,
+      mx - BLOCK_PAD * sx, my - BLOCK_PAD * sy,
+      mw + BLOCK_PAD * 2 * sx, mh + BLOCK_PAD * 2 * sy,
+      -BLOCK_PAD, -BLOCK_PAD,
+      t.bw + BLOCK_PAD * 2, t.bh + BLOCK_PAD * 2,
+    );
     c.restore();
   }
   t.macroDone = true;
