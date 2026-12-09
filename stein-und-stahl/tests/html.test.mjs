@@ -559,9 +559,17 @@ test('HUD-Maße werden gemessen statt geraten', async () => {
 });
 
 test('Karte ist isometrisch und die Projektion ist umkehrbar', () => {
-  // 2:1-Raute: halbe Breite ist die Kachel, halbe Höhe genau die Hälfte.
-  assert.match(mainSrc, /const ISO_HW = TILE;/, 'Rautenbreite ist nicht auf 2:1 gesetzt');
-  assert.match(mainSrc, /const ISO_HH = TILE \/ 2;/, 'Rautenhöhe ist nicht die Hälfte der Breite');
+  // Rautenbreite ist die Kachel, die Höhe ein fester Bruchteil davon.
+  // Vorher war es genau die Hälfte (2:1) — dieser Blick kippte so steil nach
+  // unten, dass sich die Karte beim Spielen wie eine schräge Fläche anfühlte.
+  assert.match(mainSrc, /const ISO_HW = TILE;/, 'Rautenbreite ist nicht gesetzt');
+  assert.match(mainSrc, /const ISO_FORESHORTEN = 0\.\d+;/, 'Stauchung der Raute fehlt');
+  assert.match(mainSrc, /const ISO_HH = TILE \* ISO_FORESHORTEN;/,
+    'Rautenhöhe folgt nicht der Stauchung');
+  // Flacher als 2:1, aber deutlich isometrisch: zwischen 0,35 und 0,48.
+  const m = mainSrc.match(/const ISO_FORESHORTEN = (0\.\d+);/);
+  const f = m ? Number(m[1]) : 0.5;
+  assert.ok(f >= 0.35 && f <= 0.48, `Stauchung ${f} liegt außerhalb des spielbaren Bereichs`);
   // Hinweg
   assert.match(mainSrc, /\(dx - dy\) \* ISO_HW \* z/, 'Projektion rechnet nicht isometrisch');
   // Rückweg: dx = u/(2HW) + v/(2HH), dy = v/(2HH) − u/(2HW) — ohne diese

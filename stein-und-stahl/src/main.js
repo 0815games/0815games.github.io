@@ -33,13 +33,17 @@ import {
 
 const TILE = 64;
 // ---------------------------------------------------------------- Isometrie
-// Echte 2:1-Perspektive wie in Age of Empires: eine Kachel ist eine Raute, die
-// doppelt so breit wie hoch ist. Halbe Breite und halbe Höhe der Raute legen
+// Perspektive: eine Kachel ist eine Raute. Halbe Breite und halbe Höhe legen
 // die Projektion fest; alles andere (Kamera, Klick, Auswahl) rechnet damit.
-// Eine Kachel ist 128 × 64 Bildpunkte groß (2:1). Das entspricht der
-// Blickdichte von Age of Empires: rund 30 Kacheln über die Bildschirmbreite.
-const ISO_HW = TILE;       // halbe Rautenbreite
-const ISO_HH = TILE / 2;   // halbe Rautenhöhe — genau die Hälfte: 2:1
+//
+// Die Raute war genau 2:1 (halbe Höhe = halbe Breite). Bei 2:1 kippt der Blick
+// aber sehr steil nach unten — die Karte liest sich wie eine schräge Fläche,
+// und beim Ziehen wandert der Boden schneller als die Figuren. Age of Empires
+// ist flacher (etwa 1:0,41). Deshalb hier ein eigener Faktor statt der festen
+// Hälfte: flacher Blick, ruhigeres Bild, gleiche Bedienung.
+const ISO_HW = TILE;                       // halbe Rautenbreite
+const ISO_FORESHORTEN = 0.42;              // Höhe/Breite der Raute (vorher 0,5)
+const ISO_HH = TILE * ISO_FORESHORTEN;     // halbe Rautenhöhe
 // Wie weit die Kamera über die Kartenkante hinaus darf (in Kacheln).
 const VIEW_SLACK = 9;
 // Farbe, mit der Gebäude/Einheiten in den UI-Icons eingefärbt werden.
@@ -1144,8 +1148,9 @@ function render(now) {
         c.save();
         c.translate(s2 / 2, s2 / 2 + s2 * 0.12);
         const grow = node.kind === 'tree' ? 1.24 : 1.1;
-        // In der 2:1-Ansicht stehen Bäume schmaler und gedrungener da.
-        c.scale(step * grow * 0.82, step * grow * 0.94);
+        // Bäume stehen schmaler und eine Spur gedrungener da; seit die Karte
+        // flacher liegt, weniger stark als vorher.
+        c.scale(step * grow * 0.9, step * grow * 0.98);
         c.translate(-ts / 2, -ts / 2);
         // Umriss wie bei den Einheiten: der Baum wird versetzt nachgezeichnet
         // und auf Silhouette eingefärbt, dann kommt die Farbfassung darüber.
@@ -1774,9 +1779,11 @@ function drawUnitIcon(u, depth) {
         state: moving ? 'moving' : attacking ? 'attacking' : working ? 'working' : 'idle',
       };
       const animTime = phase === 0 ? 0 : phase / 3 * 0.26;
-      // 2:1-Perspektive: die Figur ist schmaler und eine Spur gedrungener,
-      // weil die Kamera schräg von oben schaut.
-      const persp = { sx: 0.8, sy: 0.9 };
+      // Perspektive: die Figur ist schmaler und eine Spur gedrungener, weil
+      // die Kamera schräg von oben schaut. Nach dem Abflachen der Karte
+      // (ISO_FORESHORTEN) fällt die Stauchung milder aus — sonst wirken die
+      // Leute wie gestauchte Zwerge auf einer flachen Wiese.
+      const persp = { sx: 0.84, sy: 0.95 };
       c.save();
       c.setTransform(kk, 0, 0, kk, w / 2, w * 0.86);
       if (u.carrying > 0.05) drawCarried({ ...u, facing }, 1);
