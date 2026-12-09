@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.87',
+    datum: '2026-12-09',
+    title: 'Authentisches Pip-Boy-Finish: Hardware-Bezel, Farbschemata, Vektor-Icons, V.A.T.S.-Visier & 2D-Silhouetten',
+    punkte: [
+      'Hardware-Bezel, Boot-Screen, Game-Over & Farbschemata (`shell/style.css`, `shell/index.html`, `src/ui/ui_settings.js`): Untere Geräte-Leiste mit Power-/RAD-LEDs, RobCo-Typenplakette und Rändelrad, subtiler Röhrenglas-Schimmer über dem Bildschirm, RobCo-BIOS-Kopf im Bootscreen und EKG-Flatline bei Game Over. In den Einstellungen lässt sich die Phosphor-Röhrenfarbe zwischen Vault-Grün, Mojave-Amber und Vault-Cyan umschalten und ein optionaler CRT-Artwork-Filter aktivieren.',
+      'Phosphor-Vektor-Icons & Minispiele (`src/ui/ui_item_symbol.js`, `src/ui/ui_view_town.js`, `src/ui/ui_render_minigames.js`): Scharfe Inline-SVG-Icons (`UI.pipIcon`) für Item-Fallbacks und Shop-Kategorien statt System-Emojis; überarbeitetes RobCo-HEX-Memory-Dump-Layout beim Terminal-Hacking sowie metallischer Schließzylinder mit genutetem Haarnadel-Dietrich beim Schlossknacken.',
+      'V.A.T.S.-Kampf-Visier & 2D-Sektorkarte (`src/ui/ui_render_views.js`, `src/game/game_combat.js`, `src/ui/ui_coop_combat.js`, `src/game/game_render.js`): Laufende grüne Zielscan-Linie und Treffer-Mündungsblitz im V.A.T.S.-Visier (inkl. Koop-Kampf mit segmentierter HP-Leiste); eigene Top-Down-Silhouetten für Begleiter (Hundefleisch, ED-E, Boone) und Ödland-Wanderer, gepflasterte Vorplätze für Vault/Supermarkt sowie weicheres Streulicht und warmes Lagerfeuer-Scheinlicht bei Nacht.'
+    ]
+  },
+  {
     version: '14.0.86',
     datum: '2026-11-24',
     title: 'Großes Grafik- & CRT-Update: Pip-Boy-Chassis, Weltkarten-Plaketten, Archetypen & Vault-101-Tür',

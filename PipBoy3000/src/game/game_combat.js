@@ -592,6 +592,16 @@ window.Combat = {
             el.className += " text-blue-400 text-2xl animate-fade-out";
         }
 
+        if(type === 'hit' || type === 'crit') {
+            const scopeFrame = document.querySelector('.vats-monster-frame');
+            if (scopeFrame && !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations'))) {
+                const shotFlash = document.createElement('div');
+                shotFlash.className = 'vats-shot-flash z-30';
+                scopeFrame.appendChild(shotFlash);
+                setTimeout(() => shotFlash.remove(), 300);
+            }
+        }
+
         layer.appendChild(el);
         setTimeout(() => { el.remove(); }, 1000);
     },

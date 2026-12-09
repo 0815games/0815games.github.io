@@ -963,6 +963,7 @@ Object.assign(UI, {
                     <div class="absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
                     <div class="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
                     <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
+                    <div class="vats-scope-scan z-20" aria-hidden="true"></div>
                     <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150 artwork-soft relative z-10" onerror="this.closest('.vats-monster-frame')?.remove()">
                     <div id="vats-reticle-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
                 `;
@@ -1127,6 +1128,14 @@ Object.assign(UI, {
             btn.onclick = (e) => {
                 e.preventDefault();
                 UI.triggerVatsAttack(index, chance);
+            };
+            btn.onmouseenter = () => {
+                document.querySelectorAll('#vats-reticle-overlay [data-vats-node]').forEach(n => {
+                    const on = Number(n.getAttribute('data-vats-node')) === index;
+                    n.classList.toggle('border-yellow-400', on);
+                    n.classList.toggle('text-yellow-300', on);
+                    n.classList.toggle('bg-yellow-950/80', on);
+                });
             };
             btn.className = `relative w-full max-w-md mx-auto bg-[#001000]/70 border-2 border-green-900/60 px-3 py-2 cursor-pointer group hover:bg-[#002000]/85 transition-all z-[10] shadow-[0_0_10px_rgba(0,0,0,0.5)] backdrop-blur-[2px] shrink-0`;
 

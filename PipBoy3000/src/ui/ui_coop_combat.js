@@ -68,24 +68,28 @@
             }
             function render(){
                 overlay.replaceChildren();
-                const box=node('div','','max-w-2xl mx-auto border-2 border-green-500 p-4 bg-black');overlay.appendChild(box);
-                box.appendChild(node('h2','GEMEINSAMER KAMPF','text-3xl font-bold mb-3'));
+                const box=node('div','','pip-modal-box max-w-2xl mx-auto');overlay.appendChild(box);
+                const hdr=node('div','','pip-header mb-3');
+                hdr.appendChild(node('h2','GEMEINSAMER KAMPF','pip-title'));
+                box.appendChild(hdr);
                 const enemyImgSrc=monsterImgFor(state.enemy);
                 if(enemyImgSrc){
-                    const imgWrap=node('div','','mb-3 w-full max-w-[260px] aspect-[16/9] border border-green-700 bg-black overflow-hidden');
+                    const imgWrap=node('div','','vats-monster-frame relative mx-auto mb-3 w-full max-w-[280px] aspect-[16/9] border border-green-600/80 bg-black/80 overflow-hidden flex items-center justify-center rounded shadow-[0_0_18px_rgba(57,255,20,0.2)]');
+                    imgWrap.innerHTML=`<svg viewBox="0 0 160 90" aria-hidden="true" class="absolute inset-0 w-full h-full pointer-events-none z-10 opacity-35"><circle cx="80" cy="45" r="34" fill="none" stroke="#39ff14" stroke-width="0.8" stroke-dasharray="4 3"/><line x1="12" y1="45" x2="148" y2="45" stroke="#39ff14" stroke-width="0.5" stroke-opacity="0.6"/><line x1="80" y1="6" x2="80" y2="84" stroke="#39ff14" stroke-width="0.5" stroke-opacity="0.6"/></svg><div class="vats-scope-scan z-20" aria-hidden="true"></div>`;
                     const img=document.createElement('img');
                     img.src=enemyImgSrc;
                     img.alt=state.enemy.name;
-                    img.className='w-full h-full object-contain artwork-soft';
+                    img.className='w-full h-full object-contain artwork-soft relative z-10';
                     imgWrap.appendChild(img);
                     box.appendChild(imgWrap);
                 }
-                box.appendChild(node('p',`${state.enemy.name} · ${state.enemy.hp}/${state.enemy.maxHp} TP`,'text-xl mb-1'));
+                box.appendChild(node('p',`${state.enemy.name} · ${state.enemy.hp}/${state.enemy.maxHp} TP`,'text-xl font-bold text-red-400 mb-1'));
                 const enemyPct=Math.max(0,Math.min(100,Math.round((state.enemy.hp/state.enemy.maxHp)*100)));
-                const hpBarWrap=node('div','','w-full h-2 bg-green-950 border border-green-800 mb-3');
-                const hpBarFill=node('div','','h-full bg-green-500');
+                const hpBarWrap=node('div','','w-full h-3 bg-green-950 border border-green-700 mb-3 relative overflow-hidden');
+                const hpBarFill=node('div','','h-full bg-green-500 transition-all duration-300');
                 hpBarFill.style.width=`${enemyPct}%`;
                 hpBarWrap.appendChild(hpBarFill);
+                hpBarWrap.appendChild(node('div','','vats-hp-segments'));
                 box.appendChild(hpBarWrap);
                 state.players.forEach((p,i)=>box.appendChild(node('p',`${p.uid===options.uid?'DU':i===0?'GASTGEBER':'GAST'} · ${p.hp}/${p.maxHp} TP`,'text-lg')));
                 const own=state.status==='active'&&state.players[state.turn].uid===options.uid;

@@ -12,6 +12,8 @@
         haptics: true,
         particles: true,
         crtEffects: true,
+        crtArtworkTint: false,
+        pipTheme: 'green',
         animations: true,
         dayNightLighting: true
     };
@@ -19,8 +21,11 @@
     function sanitize(raw) {
         const out = { ...DEFAULTS };
         if (!raw || typeof raw !== 'object') return out;
-        for (const key of ['notifications', 'questBanners', 'socialPopups', 'sound', 'haptics', 'particles', 'crtEffects', 'animations', 'dayNightLighting']) {
+        for (const key of ['notifications', 'questBanners', 'socialPopups', 'sound', 'haptics', 'particles', 'crtEffects', 'crtArtworkTint', 'animations', 'dayNightLighting']) {
             if (typeof raw[key] === 'boolean') out[key] = raw[key];
+        }
+        if (['green', 'amber', 'cyan'].includes(raw.pipTheme)) {
+            out.pipTheme = raw.pipTheme;
         }
         if (typeof raw.soundVolume === 'number' && Number.isFinite(raw.soundVolume)) {
             out.soundVolume = Math.max(0, Math.min(1, raw.soundVolume));
@@ -68,6 +73,12 @@
             if (typeof document === 'undefined' || !document.body) return;
             document.body.classList.toggle('no-crt', !current.crtEffects);
             document.body.classList.toggle('reduced-fx', !current.animations);
+            document.body.classList.toggle('crt-artwork-tint', !!current.crtArtworkTint);
+            if (current.pipTheme && current.pipTheme !== 'green') {
+                document.body.dataset.pipTheme = current.pipTheme;
+            } else {
+                delete document.body.dataset.pipTheme;
+            }
             const socialPopup = document.getElementById('social-popup');
             if (socialPopup && !current.socialPopups) {
                 socialPopup.hidden = true;
@@ -317,8 +328,18 @@ Object.assign(UI, {
                     <div>
                         <div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">Grafik & Effekte</div>
                         <div class="space-y-2">
+                            <div class="pip-card flex flex-col gap-2 p-3">
+                                <div class="text-green-300 font-bold text-base tracking-wide">PHOSPHOR-FARBSCHEMA</div>
+                                <div class="text-green-600 font-mono text-xs">Wähle die klassische Röhrenfarbe deines Pip-Boy.</div>
+                                <div class="grid grid-cols-3 gap-2">
+                                    <button type="button" data-setting-theme="green" class="action-button text-xs py-1 ${s.pipTheme === 'green' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">VAULT-GRÜN</button>
+                                    <button type="button" data-setting-theme="amber" class="action-button text-xs py-1 ${s.pipTheme === 'amber' ? 'border-yellow-400 text-yellow-300 bg-yellow-950/50 font-bold' : 'border-yellow-800 text-yellow-500'}">MOJAVE-AMBER</button>
+                                    <button type="button" data-setting-theme="cyan" class="action-button text-xs py-1 ${s.pipTheme === 'cyan' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/50 font-bold' : 'border-cyan-800 text-cyan-500'}">VAULT-CYAN</button>
+                                </div>
+                            </div>
                             ${row('particles', 'PARTIKEL & WETTER', 'Asche, Regen, Rad-Stürme und Treffer-Funken.', s.particles)}
                             ${row('crtEffects', 'CRT-BILDSCHIRM-EFFEKT', 'Scanlines und leichtes Röhrenmonitor-Flimmern.', s.crtEffects)}
+                            ${row('crtArtworkTint', 'CRT-ARTWORK-FILTER', 'Tönt alle Bilder klassisch in der Phosphor-Farbe ein.', s.crtArtworkTint)}
                             ${row('animations', 'ANIMATIONEN & ÜBERGÄNGE', 'Vault-/Stadt-Sequenzen und Bildschirm-Rütteln.', s.animations)}
                             ${row('dayNightLighting', 'TAG-/NACHT-LICHT & LAMPE', 'Dynamische Dunkelheit und Taschenlampenkegel.', s.dayNightLighting)}
                         </div>
@@ -336,6 +357,15 @@ Object.assign(UI, {
                     const next = !window.PipSettings.get(key);
                     window.PipSettings.set(key, next);
                     if (window.PipAudio && next) window.PipAudio.play('click');
+                    renderBody();
+                };
+            });
+
+            box.querySelectorAll('[data-setting-theme]').forEach(btn => {
+                btn.onclick = () => {
+                    const theme = btn.getAttribute('data-setting-theme');
+                    window.PipSettings.set('pipTheme', theme);
+                    if (window.PipAudio) window.PipAudio.play('click');
                     renderBody();
                 };
             });

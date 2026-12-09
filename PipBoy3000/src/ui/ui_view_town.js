@@ -2038,11 +2038,11 @@ Object.assign(UI, {
         }
 
         const categories = {
-            'consumable': { title: `${UI.itemTypEmoji('consumable')} MEDIZIN`, items: [] },
-            'weapon': { title: `${UI.itemTypEmoji('weapon')} WAFFEN`, items: [] },
-            'weapon_mod': { title: `${UI.itemTypEmoji('weapon_mod')} WAFFEN-MODS`, items: [] },
-            'body': { title: `${UI.itemTypEmoji('body')} RÜSTUNG`, items: [] },
-            'misc': { title: `${UI.itemTypEmoji('junk')} SONSTIGES`, items: [] }
+            'consumable': { icon: 'consumable', label: 'MEDIZIN', items: [] },
+            'weapon': { icon: 'weapon', label: 'WAFFEN', items: [] },
+            'weapon_mod': { icon: 'weapon_mod', label: 'WAFFEN-MODS', items: [] },
+            'body': { icon: 'body', label: 'RÜSTUNG', items: [] },
+            'misc': { icon: 'junk', label: 'SONSTIGES', items: [] }
         };
 
         Object.keys(stock).forEach(key => {
@@ -2059,8 +2059,8 @@ Object.assign(UI, {
             const cat = categories[catKey];
             if(cat.items.length > 0) {
                 const header = document.createElement('h3');
-                header.className = "text-yellow-400 font-bold border-b border-green-800 mt-4 mb-2 pl-1 text-xs uppercase tracking-widest font-mono";
-                header.textContent = cat.title;
+                header.className = "text-yellow-400 font-bold border-b border-green-800 mt-4 mb-2 pl-1 text-xs uppercase tracking-widest font-mono flex items-center gap-1.5";
+                header.innerHTML = `${typeof UI.pipIcon === 'function' ? UI.pipIcon(cat.icon, 'w-4 h-4') : ''}<span>${cat.label}</span>`;
                 container.appendChild(header);
 
                 cat.items.forEach(data => {

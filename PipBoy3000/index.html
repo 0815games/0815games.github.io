@@ -98,10 +98,10 @@
          externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
          Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter. -->
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
-    <meta name="pipboy-build" content="14.0.86">
+    <meta name="pipboy-build" content="14.0.87">
     
-    <link rel="stylesheet" href="app.css?v=14.0.86">
-    <link rel="stylesheet" href="style.css?v=14.0.86">
+    <link rel="stylesheet" href="app.css?v=14.0.87">
+    <link rel="stylesheet" href="style.css?v=14.0.87">
     
     <style>
         @keyframes spin-reverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
@@ -293,7 +293,7 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     <div id="login-screen" class="hex-bg">
         <div class="login-box crt-effect-container">
             <div id="boot-sequence">
-                
+                <div class="text-[10px] tracking-[0.26em] text-green-500/80 uppercase mb-3 border-b border-green-900/70 pb-1 w-full">ROBCO BIOS v2.77 // VAULT-TEC TERMINAL</div>
                 <div class="relative w-32 h-32 mb-6 mx-auto flex items-center justify-center">
                     <div class="absolute inset-0 border-2 border-green-900 rounded-full"></div>
                     <div class="absolute inset-0 w-full h-full rounded-full border-[6px] border-transparent border-t-[#39ff14] border-b-[#39ff14] opacity-60 animate-spin"></div>
@@ -432,6 +432,11 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     </div>
     <div id="game-over-screen" class="absolute inset-0 z-50 bg-black/95 flex flex-col justify-center items-center hidden p-4">
         <div class="login-box crt-effect-container border-red-500" style="box-shadow: 0 0 32px rgba(239, 68, 68, 0.4);">
+            <div class="text-[10px] tracking-[0.24em] text-red-400/80 uppercase mb-2 w-full">BIOMETRIE: KEIN PULS // SIGNAL VERLOREN</div>
+            <svg viewBox="0 0 240 44" class="flatline-ecg" aria-hidden="true">
+                <polyline points="0,24 38,24 44,10 50,35 55,18 60,24 95,24 100,15 105,30 110,24 240,24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linejoin="round"/>
+                <circle cx="234" cy="24" r="3" fill="#fca5a5"/>
+            </svg>
             <h1 class="text-5xl text-red-500 font-bold border-b-2 border-red-600 pb-3 mb-4 blink-red tracking-widest uppercase w-full">CRITICAL FAILURE</h1>
             <div class="text-red-300 text-lg font-mono mb-8 uppercase tracking-wider">Systemfehler: Du bist gestorben. Dein Charakter wurde gelöscht.</div>
             <button id="btn-restart" onclick="UI.logout('PERMADEATH: CHARAKTER GELÖSCHT')" class="action-button w-full border-red-500 text-red-400 py-3 text-xl font-bold">ZURÜCK ZUM LOGIN</button>
@@ -463,6 +468,7 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     </div>
 
     <div id="game-screen" class="hidden opacity-0 transition-opacity duration-1000 bg-[#000]">
+        <div class="crt-glass-sheen" aria-hidden="true"></div>
         <header id="game-header" class="flex flex-col w-full z-[4500] shrink-0 relative bg-[#001100] border-b-2 border-[#39ff14]">
             <div class="hud-xp w-full h-[16px] bg-[#040b04] border-b border-yellow-500/70 relative overflow-hidden" title="1 Sekunde gedrückt halten: Quick-Bug-Report (PC: Strg+Shift+B)">
                  <div id="bar-exp-top" class="absolute top-0 left-0 h-full bg-gradient-to-r from-yellow-600 via-amber-400 to-yellow-300 transition-all duration-300" style="width: 0%"></div>
@@ -600,6 +606,14 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
 
     <div id="game-toast-container" class="absolute top-20 left-3 z-[4400] flex flex-col gap-2 pointer-events-none w-auto items-start max-w-[calc(100%-1.5rem)] md:max-w-[400px]"></div>
 
+    <div class="pip-hardware-bar" aria-hidden="true">
+        <span class="pip-hw-leds">
+            <span class="pip-led pip-led--pwr"></span><span>PWR</span>
+            <span class="pip-led pip-led--rad"></span><span>RAD</span>
+        </span>
+        <span class="pip-hw-plate">ROBCO IND. // PIP-BOY 3000 MK IV</span>
+        <span class="pip-hw-dial"><span>TUNER</span><span class="pip-dial-knob"></span></span>
+    </div>
 </div>
 
 <script>
@@ -770,6 +784,6 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     };
 </script>
 
-    <script src="app.js?v=14.0.86"></script>
+    <script src="app.js?v=14.0.87"></script>
 </body>
 </html>
