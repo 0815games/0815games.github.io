@@ -1,17 +1,16 @@
 <!-- [v0.4.2] -->
 <div class="pip-window">
-    <div class="pip-header">
+    <div class="pip-header flex items-center justify-between gap-2">
         <h1 class="pip-title">RUCKSACK</h1>
+        <button type="button" class="action-button pip-back-btn" onclick="UI.switchView('map')">ZURÜCK</button>
     </div>
 
-    <div class="pip-subpanel w-full flex justify-between items-center mb-3 text-sm shrink-0">
-        <span>ITEMS: <span id="inv-count" class="text-[#39ff14]">0</span></span>
+    <div class="pip-subpanel w-full flex flex-wrap justify-between items-center gap-2 mb-2 text-xs">
+        <span class="flex items-center gap-1.5">ITEMS: <span id="inv-count" class="text-[#39ff14]">0</span></span>
         <span>CAPS: <span id="inv-caps" class="text-yellow-400 font-bold">0</span></span>
     </div>
 
-    <div id="inventory-list" class="flex-1 w-full grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 overflow-y-auto custom-scroll p-1 pb-4 min-h-0 content-start">
+    <div id="inventory-list" class="w-full grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 pb-4 content-start">
         <!-- Gefüllt von JS -->
     </div>
-
-    <button type="button" class="action-button w-full mt-3 shrink-0" onclick="UI.switchView('map')">ZURÜCK</button>
 </div>

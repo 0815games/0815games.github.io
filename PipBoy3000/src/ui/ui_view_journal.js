@@ -47,7 +47,7 @@ Object.assign(UI, {
             if(btnContainer && !document.getElementById(id)) {
                 const btn = document.createElement('button');
                 btn.id = id;
-                btn.className = "border border-green-500 px-3 py-1 text-sm font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500";
+                btn.className = "border border-green-500 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500 shrink-0";
                 btn.textContent = label;
                 btn.onclick = () => UI.renderWiki(catName);
                 btnContainer.appendChild(btn);

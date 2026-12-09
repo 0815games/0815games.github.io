@@ -208,8 +208,13 @@ window.CompanionSystem = {
         return s.companions;
     },
 
+    _readState: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        return (s && s.companions && typeof s.companions === 'object') ? s.companions : null;
+    },
+
     getStance: function(state) {
-        const c = this.ensureState(state);
+        const c = this._readState(state);
         return (c && this.STANCES[c.stance]) ? c.stance : 'offensive';
     },
 
@@ -243,7 +248,7 @@ window.CompanionSystem = {
     },
 
     hasMastery: function(compId, state) {
-        const c = this.ensureState(state);
+        const c = this._readState(state);
         return Boolean(c && Array.isArray(c.mastery) && c.mastery.includes(compId));
     },
 
@@ -278,7 +283,7 @@ window.CompanionSystem = {
     },
 
     getLoyaltyInfo: function(compId, state) {
-        const c = this.ensureState(state);
+        const c = this._readState(state);
         const assists = (c && c.xp && Number.isFinite(c.xp[compId])) ? c.xp[compId] : 0;
         if (assists >= 25) return { level: 3, title: 'Treuer Kamerad', assists, nextAt: null, bonusDmg: 4, bonusSlots: 2, bonusHit: 2 };
         if (assists >= 10) return { level: 2, title: 'Gefährte', assists, nextAt: 25, bonusDmg: 2, bonusSlots: 1, bonusHit: 0 };
@@ -325,14 +330,14 @@ window.CompanionSystem = {
     },
 
     getActive: function(state) {
-        const c = this.ensureState(state);
+        const c = this._readState(state);
         if (!c || !c.active) return null;
         return this.ROSTER[c.active] || null;
     },
 
     getUnlocked: function(state) {
-        const c = this.ensureState(state);
-        if (!c) return [];
+        const c = this._readState(state);
+        if (!c || !Array.isArray(c.unlocked)) return [];
         return c.unlocked.map(id => this.ROSTER[id]).filter(Boolean);
     },
 
@@ -500,8 +505,8 @@ window.WorldWeather = {
 
     getClock: function(state) {
         const s = state || (typeof Game !== 'undefined' ? Game.state : null);
-        this.ensureState(s);
-        const mins = ((Math.floor(s ? s.worldMinutes : 480) % 1440) + 1440) % 1440;
+        const raw = (s && Number.isFinite(s.worldMinutes)) ? s.worldMinutes : 480;
+        const mins = ((Math.floor(raw) % 1440) + 1440) % 1440;
         const hh = String(Math.floor(mins / 60)).padStart(2, '0');
         const mm = String(mins % 60).padStart(2, '0');
         return { minutes: mins, formatted: `${hh}:${mm}`, phase: mins / 1440 };
@@ -513,16 +518,17 @@ window.WorldWeather = {
     },
 
     getStatus: function(state) {
-        const w = this.ensureState(state);
-        const clock = this.getClock(state);
-        const night = this.isNight(state);
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const w = (s && s.weather && typeof s.weather === 'object') ? s.weather : null;
+        const clock = this.getClock(s);
+        const night = this.isNight(s);
         const meta = (w && this.KINDS[w.kind]) || this.KINDS.clear;
         return {
             kind: meta.id,
             label: meta.label,
             icon: meta.icon,
             color: meta.color,
-            turnsLeft: w ? w.turnsLeft : 0,
+            turnsLeft: (w && Number.isFinite(w.turnsLeft)) ? w.turnsLeft : 0,
             isNight: night,
             timeText: clock.formatted,
             phase: clock.phase

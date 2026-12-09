@@ -34,12 +34,12 @@ Object.assign(UI, {
             // waere der angelegte Rucksack die einzige Stelle im Inventar
             // ohne Bild.
             countDisplay.innerHTML = `
-                <div class="flex flex-col items-end leading-tight">
-                    <span class="text-sm">${usedSlots} / ${maxSlots}</span>
+                <span class="inline-flex items-center gap-1.5 flex-wrap">
+                    <span class="text-xs font-bold">${usedSlots} / ${maxSlots}</span>
                     ${backpackName
-                        ? `<span class="flex items-center gap-1 text-[10px] text-[#39ff14] font-bold tracking-wider border-t border-green-900 mt-0.5 pt-0.5">${UI.itemSymbol(backpackId, 'back', 'klein')} ${backpackName}</span>`
-                        : '<span class="text-[9px] text-gray-600 border-t border-gray-800 mt-0.5 pt-0.5">KEIN RUCKSACK</span>'}
-                </div>
+                        ? `<span class="inline-flex items-center gap-1 text-[11px] text-[#39ff14] font-bold tracking-wider border-l border-green-900 pl-1.5">${UI.itemSymbol(backpackId, 'back', 'klein')} ${backpackName}</span>`
+                        : '<span class="text-[10px] text-gray-500 border-l border-gray-800 pl-1.5">KEIN RUCKSACK</span>'}
+                </span>
             `;
             
             // Pulsieren bei Überladung

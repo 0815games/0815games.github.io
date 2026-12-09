@@ -1,20 +1,19 @@
 <!-- [v0.6.2] -->
 <div class="pip-window">
-    <div class="pip-header">
+    <div class="pip-header flex items-center justify-between gap-2">
         <h1 class="pip-title">SURVIVAL GUIDE</h1>
+        <button type="button" class="action-button pip-back-btn" onclick="UI.switchView('map')">ZURÜCK</button>
     </div>
 
-    <div class="flex gap-2 mb-3 flex-wrap pb-2 shrink-0 border-b border-green-800 justify-center w-full">
-        <button type="button" id="wiki-btn-manual" class="border border-green-500 px-3 py-1 text-sm font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500" onclick="UI.renderWiki('manual')">HANDBUCH</button>
-        <button type="button" id="wiki-btn-monsters" class="border border-green-500 px-3 py-1 text-sm font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors bg-green-500 text-black" onclick="UI.renderWiki('monsters')">BESTIARIUM</button>
-        <button type="button" id="wiki-btn-items" class="border border-green-500 px-3 py-1 text-sm font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500" onclick="UI.renderWiki('items')">ITEMS</button>
-        <button type="button" id="wiki-btn-crafting" class="border border-green-500 px-3 py-1 text-sm font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500" onclick="UI.renderWiki('crafting')">BAUPLÄNE</button>
-        <button type="button" id="wiki-btn-locs" class="border border-green-500 px-3 py-1 text-sm font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500" onclick="UI.renderWiki('locs')">ORTE</button>
+    <div class="flex gap-1.5 mb-2 flex-nowrap pb-1.5 border-b border-green-800 overflow-x-auto custom-scroll w-full shrink-0">
+        <button type="button" id="wiki-btn-manual" class="border border-green-500 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500 shrink-0" onclick="UI.renderWiki('manual')">HANDBUCH</button>
+        <button type="button" id="wiki-btn-monsters" class="border border-green-500 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors bg-green-500 text-black shrink-0" onclick="UI.renderWiki('monsters')">BESTIARIUM</button>
+        <button type="button" id="wiki-btn-items" class="border border-green-500 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500 shrink-0" onclick="UI.renderWiki('items')">ITEMS</button>
+        <button type="button" id="wiki-btn-crafting" class="border border-green-500 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500 shrink-0" onclick="UI.renderWiki('crafting')">BAUPLÄNE</button>
+        <button type="button" id="wiki-btn-locs" class="border border-green-500 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500 shrink-0" onclick="UI.renderWiki('locs')">ORTE</button>
     </div>
 
-    <div id="wiki-content" class="w-full flex-1 overflow-y-auto custom-scroll pr-1 space-y-2 min-h-0">
+    <div id="wiki-content" class="w-full space-y-2 pb-4">
         <div class="text-center animate-pulse mt-10">Lade Datenbank...</div>
     </div>
-
-    <button type="button" class="action-button w-full mt-3 shrink-0" onclick="UI.switchView('map')">ZURÜCK</button>
 </div>

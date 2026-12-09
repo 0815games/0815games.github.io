@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.88',
+    datum: '2026-11-24',
+    title: 'Einheitliches, platzsparendes Pip-Boy-Menülayout, Vollbild-Weltkarte & Koop-Beitrittsfix',
+    punkte: [
+      'Einheitliches Menü-Layout & mehr Platz (`shell/style.css`, `templates/{inventory,quests,friends,wiki,camp}.html`, `src/ui/ui_view_inv.js`, `src/ui/ui_view_journal.js`, `src/ui/ui_render_views.js`, `src/ui/ui_view_town.js`): Alle Menüs nutzen nun einen gemeinsamen Scroll-Container (`.pip-window`) mit kompakter, linksbündiger Kopfzeile und `ZURÜCK`-Button oben rechts statt festgenagelter Fußbalken und doppelter Scroll-Boxen; das Rucksack-Subpanel wurde einzeilig verschlankt und die Wiki-Reiterleiste bleibt konsequent einzeilig scrollbar.',
+      'Vollbild-Weltkarte & Einladungs-Buttons (`templates/worldmap.html`, `shell/index.html`, `src/ui/ui_friends.js`): Die Weltkarte nutzt den vollen Bildschirm ohne unnötigen Innenrand mit schwebender Kopfzeile und kompaktem GPS-Modul; doppeltes „KOOP“ auf den Einladungs-Buttons wurde zu klarem `BEITRETEN` und `ABLEHNEN` gekürzt.',
+      'Koop-Beitritt ohne Cloud-Save-Abweichung (`src/coop-session.js`, `src/game/world_air.js`): Vor dem Cloud-Abgleich erzwingt `saveAndFlush()` nun das Speichern auch bei unmarkiertem `isDirty` und übernimmt den RTDB-Snapshot vollständig vor dem Fingerprint-Check; Lesezugriffe beim Karten-Rendern (`CompanionSystem.getActive`, `WorldWeather.getStatus`) verändern den Spielstand nicht mehr still.'
+    ]
+  },
+  {
     version: '14.0.87',
     datum: '2026-12-09',
     title: 'Authentisches Pip-Boy-Finish: Hardware-Bezel, Farbschemata, Vektor-Icons, V.A.T.S.-Visier & 2D-Silhouetten',
