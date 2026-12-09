@@ -67,6 +67,7 @@ export const ORDER = [
   // Tutorial: die ersten Schritte. Nach ui_afk.js, weil es Spielstand und
   // switchView() liest.
   'src/ui/ui_tutorial.js',
+  'src/ui/ui_coop_tutorial.js',
   // Navigation (Marker, Bestaetigung, Richtungspfeil). Vor ui_view_world.js
   // nicht moeglich - das ist eine spaetere Datei und ruft Navigation beim
   // Klick und beim Zeichnen. Deshalb hier, und ui_view_world.js findet es

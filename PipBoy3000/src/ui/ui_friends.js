@@ -443,9 +443,32 @@ Object.assign(UI, {
         const registrationError = document.getElementById('friends-registration-error');
         const summaryEl = document.getElementById('friends-online-summary');
         const refreshBtn = document.getElementById('friends-manual-refresh');
+        const coopTutBtn = document.getElementById('friends-coop-tutorial');
+        const coopBanner = document.getElementById('friends-coop-banner');
+        const coopBannerStart = document.getElementById('friends-coop-banner-start');
+        const coopBannerHide = document.getElementById('friends-coop-banner-hide');
         const form = document.getElementById('friends-search');
         const name = document.getElementById('friends-name');
         if (!message || !list || !form || !name) return;
+        if (coopTutBtn && !coopTutBtn.onclick) {
+            coopTutBtn.onclick = () => { if (typeof this.openCoopTutorial === 'function') this.openCoopTutorial(); };
+        }
+        if (coopBanner) {
+            const seen = Boolean(window.CoopTutorial && typeof window.CoopTutorial.hasSeen === 'function' && window.CoopTutorial.hasSeen());
+            coopBanner.hidden = seen;
+            if (coopBannerStart) {
+                coopBannerStart.onclick = () => {
+                    coopBanner.hidden = true;
+                    if (typeof this.openCoopTutorial === 'function') this.openCoopTutorial();
+                };
+            }
+            if (coopBannerHide) {
+                coopBannerHide.onclick = () => {
+                    coopBanner.hidden = true;
+                    if (window.CoopTutorial && typeof window.CoopTutorial.markSeen === 'function') window.CoopTutorial.markSeen();
+                };
+            }
+        }
         this.stopFriendsRefresh();
         const ctxState = Game.state;
         let disposed = false, busy = false, polling = false, revision = 0, lastSignature = null, autoFehler = false;
