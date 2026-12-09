@@ -533,9 +533,9 @@
 
             const crashOverlay = document.getElementById('crash-overlay');
             const crashVisible = Boolean(crashOverlay && crashOverlay.style.display === 'flex');
-            const systemDialogs = [...document.querySelectorAll('.pip-system-dialog-layer')];
-            const systemDialogVisible = systemDialogs.length > 0;
-            const mountTarget = systemDialogVisible
+            const blockingLayers = [...document.querySelectorAll('.pip-system-dialog-layer, .coop-transition-lock')];
+            const blockingLayerVisible = blockingLayers.length > 0;
+            const mountTarget = blockingLayerVisible
                 ? document.body
                 : (crashVisible
                     ? (document.getElementById('pipboy-case') || document.body)
@@ -551,11 +551,11 @@
             const overlay = document.createElement('div');
             overlay.id = 'bug-report-overlay';
             overlay.className = 'unter-header-fenster';
-            if (systemDialogVisible) {
+            if (blockingLayerVisible) {
                 overlay.style.position = 'fixed';
                 overlay.style.inset = '0';
                 overlay.style.zIndex = '2147483645';
-                overlay._pausierteDialogLayer = systemDialogs.map(el => {
+                overlay._pausierteDialogLayer = blockingLayers.map(el => {
                     const saved = {
                         el,
                         pointerEvents: el.style.pointerEvents || '',

@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.90',
+    datum: '2026-11-24',
+    title: 'Koop-Performance, Bug-Report im Koop, Popup-Kontraste & schlankeres Koop-HUD',
+    punkte: [
+      'Koop-Flüssigkeit deutlich verbessert: Positions-Synchronisation zeichnet jetzt nur noch den leichten Overlay-Frame (`game.draw()`) statt bei jedem Schritt 2.500 Karten-Tiles neu zu rendern; zudem wurden Serverzeit-Offset (60s-Cache), Team-Meta-Prüfungen und Sektor-Publish spürbar entlastet und einzelne Funk-Aussetzer mit 3er-Toleranz abgefedert.',
+      'EXP-Leiste (1s gedrückt halten) und Bug-Report-Overlay funktionieren jetzt auch im laufenden Koop sowie über aktiven Koop-Sperrmeldungen (`z-index: 2147483645`).',
+      'Button- und Popup-Schriften beim Mouseover bzw. Fokus (insbesondere „BEITRETEN“ im Funk-Popup und „BUG MELDEN“ auf Sperrschirmen) nutzen jetzt klaren Vollton-Hintergrund statt dunkler Verläufe über schwarzer Schrift.',
+      'Überflüssige Richtungsfelder (`◄ ▲ ▼ ►`) aus dem Koop-Drawer entfernt und die Koop-Lasche unterhalb der Zeit-/Wetteranzeige positioniert, damit oben rechts nichts überlappt.'
+    ]
+  },
+  {
     version: '14.0.89',
     datum: '2026-11-24',
     title: 'Koop-Beitritts-Rollback, Firebase-Identitätsprüfung, Popup-Countdown & 3-Minuten-Einladungsfrist',

@@ -124,3 +124,36 @@ test('Verspäteter Poll-Fehler nach Timeout schaltet Recovery nicht erneut um',a
     const recovering=runtime.recover();reject(Error('verspätet'));await recovering;
     assert.equal(runtime.getPhase(),'closed');assert.equal(runtime.getFailure(),null);
 });
+
+test('transientErrorLimit toleriert einzelne Netz-Aussetzer im laufenden Pulse und bricht bei aktivem Ende sofort ab',async()=>{
+    let failCount=0;
+    const {runtime,calls,setRefresh,setTeam}=setup('guest',{transientErrorLimit:3});
+    await runtime.start();
+    setRefresh(async()=>{ if (failCount<2) { failCount++; throw new Error('kurzer Funkverlust'); } });
+    await assert.rejects(runtime.pulse(),/kurzer Funkverlust/);
+    assert.equal(runtime.getPhase(),'active');
+    assert.ok(!calls.includes('quarantine'));
+    await assert.rejects(runtime.pulse(),/kurzer Funkverlust/);
+    assert.equal(runtime.getPhase(),'active');
+    // Erfolg setzt Zähler zurück
+    assert.equal(await runtime.pulse(),true);
+    // Zwei weitere Fehler überleben weiterhin, erst der dritte in Folge sperrt
+    failCount=0;
+    setRefresh(async()=>{ throw new Error('dauerhaft offline'); });
+    await assert.rejects(runtime.pulse(),/dauerhaft offline/);
+    assert.equal(runtime.getPhase(),'active');
+    await assert.rejects(runtime.pulse(),/dauerhaft offline/);
+    assert.equal(runtime.getPhase(),'active');
+    await assert.rejects(runtime.pulse(),/dauerhaft offline/);
+    assert.equal(runtime.getPhase(),'failed');
+    assert.ok(calls.includes('quarantine'));
+    await runtime.recover();
+
+    // Echtes Team-Ende bricht trotz transientErrorLimit:3 sofort ab
+    const ended=setup('guest',{transientErrorLimit:3});
+    await ended.runtime.start();
+    ended.setTeam({id:teamId,status:'ended',host:'h',until:123});
+    await assert.rejects(ended.runtime.pulse(),/nicht mehr aktiv/);
+    assert.equal(ended.runtime.getPhase(),'failed');
+    await ended.runtime.recover();
+});
