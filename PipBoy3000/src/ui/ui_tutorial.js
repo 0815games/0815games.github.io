@@ -31,15 +31,15 @@ const SCHRITTE = [
   {
     id: 'willkommen',
     titel: 'VAULT-TEC ORIENTIERUNG',
-    text: 'Willkommen im Ödland. Ich zeige dir die wichtigsten Griffe für Karte, Pip-Boy, Aufgaben und Kampf — das dauert zwei Minuten.',
+    text: 'Willkommen im Ödland! Hier gilt Permadeath: Fallen deine TP auf 0, ist der Charakter verloren und landet in den Vault Legends (im Harten Ödland-Modus gibt es +25 % XP, aber +35 % Strahlung & -25 % Heilung). In Vault 101 schläfst du jederzeit kostenlos und strahlungsfrei.',
     ziel: null,
     weiter: 'LOS GEHT\'S',
     pruefung: null
   },
   {
     id: 'karte',
-    titel: 'DIE KARTE',
-    text: 'Bewege dich am Desktop mit WASD oder den Pfeiltasten. Auf dem Handy: Finger auf den Spielbereich legen, halten und in die gewünschte Richtung ziehen. Oben siehst du Sektor, Uhrzeit und Wetter.',
+    titel: 'KARTE, STEUERUNG & HUD',
+    text: 'Bewege dich am Desktop mit WASD oder den Pfeiltasten. Auf dem Handy: Finger auf den Spielbereich legen, halten und in die gewünschte Richtung ziehen (oder D-Pad). Oben siehst du Sektor, Uhrzeit & Wetter; unten in der Quickbar Sektorgefahr (☠ LVL), Schnellheilung (+STIM / RAD-AW) & Pip-Boy-Radio. Tippen auf die EXP-Leiste zeigt Rest-XP; 1 Sekunde gedrückt halten (PC: Strg+Shift+B) öffnet den Bug-Report mit Screenshot.',
     ziel: '#game-canvas',
     weiter: 'VERSTANDEN',
     // Wirklich bewegt: die Position hat sich seit dem Start geaendert.
@@ -52,8 +52,8 @@ const SCHRITTE = [
   },
   {
     id: 'menue',
-    titel: 'DAS MENÜ',
-    text: 'Oben rechts liegt das Menü (drei Striche). Dahinter findest du Inventar, Charakter & Set-Boni, Aufgaben sowie das Handbuch/Bestiarium.',
+    titel: 'DAS PIP-BOY-MENÜ',
+    text: 'Oben rechts liegt das Menü (☰). Dahinter findest du Inventar, Charakter, Weltkarte, Aufgaben & Notizbuch, Freunde & Koop, Wiki & Handbuch sowie unter SYSTEM Einstellungen, Vault Legends, Patch-Notizen und Bug melden.',
     ziel: '#btn-menu-toggle',
     weiter: 'MENÜ ÖFFNEN',
     oeffnet: 'toggleMenu',
@@ -61,8 +61,8 @@ const SCHRITTE = [
   },
   {
     id: 'inventar',
-    titel: 'DEIN ZEUG',
-    text: 'Im Inventar liegen Waffen, Rüstungen, Mods, Stimpacks und Munition. In der Welt findest du Brunnen und Pfützen: Bewege dich dagegen und bestätige TRINKEN (heilt, verursacht aber bei jedem Schluck RAD). Mit ESC schließt du Ansichten.',
+    titel: 'DEIN ZEUG & WASSERSTELLEN',
+    text: 'Im Inventar liegen Waffen, Rüstungen, Mods, Stimpacks, Chems, Baupläne, Munition (6 Typen) & Schrott — im Detaildialog siehst du direkte Item-Vergleiche. Im Ödland findest du selten Brunnen und Pfützen: Bewege dich dagegen und bestätige TRINKEN (heilt bis 20 TP, verursacht aber bei jedem Schluck RAD!). Mit ESC schließt du Ansichten.',
     ziel: '#btn-inv',
     weiter: 'INVENTAR ÖFFNEN',
     // 'inventory', nicht 'inv': das Template heisst templates/inventory.html.
@@ -73,8 +73,8 @@ const SCHRITTE = [
   },
   {
     id: 'ausruestung',
-    titel: 'BASISAUSRÜSTUNG',
-    text: 'In deinem Rucksack wartet deine Vault-Tec Start-Ausrüstung (mit ▲ markiert): Tippe auf Rohrpistole oder Springmesser sowie Alte Stiefel und wähle BENUTZEN / AUSRÜSTEN. Haarklammern bleiben als Dietrich-Ersatz im Rucksack.',
+    titel: 'BASISAUSRÜSTUNG & SETS',
+    text: 'In deinem Rucksack wartet deine Vault-Tec Start-Ausrüstung (mit ▲ markiert): Tippe auf Rohrpistole oder Klappmesser sowie Abgetragene Stiefel und wähle BENUTZEN / AUSRÜSTEN. Haarklammern bleiben als automatischer Dietrich-Ersatz im Rucksack. 7 Ausrüstungs-Slots können zudem Rüstungs-Set-Boni auslösen!',
     ziel: '#inventory-list',
     weiter: 'AUSRÜSTUNG BEREIT',
     pruefung: () => {
@@ -94,8 +94,8 @@ const SCHRITTE = [
   },
   {
     id: 'aufgaben',
-    titel: 'AUFGABEN',
-    text: 'Hier stehen deine Einstiegs-, Story-, Begleiter- und Nebenmissionen samt Tutorial-Fortschritt. Mit 📌 fixierst du ein Ziel für Kompass & HUD. Zurück am Desktop mit ESC, mobil mit SCHLIESSEN.',
+    titel: 'AUFGABEN, WANDERER & NOTIZBUCH',
+    text: 'Unter 📋 AUFGABEN stehen deine über 40 Einstiegs-, Story-, Modding- & Begleiter-Missionen (mit 📌 für Kompass & HUD fixieren). Direkt daneben liegt dein 📓 NOTIZBUCH: Dort landen eigene Notizen sowie einmalige Orts-Hinweise von Ödland-Wanderern, Siedlern & Spähern — samt 🎯 ANPEILEN-Knopf. Zurück am Desktop mit ESC, mobil mit ZURÜCK.',
     ziel: '#btn-quests',
     weiter: 'AUFGABEN ÖFFNEN',
     oeffnet: 'switchView',
@@ -105,16 +105,46 @@ const SCHRITTE = [
   },
   {
     id: 'minispiele',
-    titel: 'MINISPIEL-TRAINING',
-    text: 'Türen zu Supermärkten (S), Bunkern (A), Funktürmen (K) & Raider-Lagern (R) sowie Tresore sind gesichert. Teste im risikofreien Simulator mindestens 1 Minispiel (später jederzeit unter WIKI → HANDBUCH)!',
+    titel: 'TÜREN, TRESORE & MINISPIELE',
+    text: '7 CRT-Minispiele sichern Gebäude & Beute: Supermärkte (S → Schlossknacken mit Haarklammern), Militärbunker (A → Hacking), Funktürme (K → Schaltkreise), Raider-Lager (R → Entschärfung) sowie Tresor-Knacker, Sicherheits-Memory & Glückswürfel. Geknackte Türen bleiben offen. Teste im risikofreien Simulator mindestens 1 Minispiel!',
     ziel: null,
     weiter: 'TRAINING OK — WEITER',
     pruefung: () => Boolean(typeof Game !== 'undefined' && Game.state && Game.state.minigameTrained && Object.keys(Game.state.minigameTrained).length > 0)
   },
   {
+    id: 'charakter',
+    titel: 'CHARAKTER, S.P.E.C.I.A.L. & LOADOUTS',
+    text: 'Im Charakter-Fenster verwaltest du unter STATUS deine 7 Slots, 2 speicherbare Ausrüstungs-Loadouts (⚔️ KAMPF & ☢️ ÖDLAND), Begleiter, 12 Ödland-Abzeichen & Chronik. Unter S.P.E.C.I.A.L. (bis 20, ab 10 Soft-Cap mit 2 Punkten) & PERKS (14 Spezialtalente) verbesserst du deinen Überlebenden.',
+    ziel: '#btn-char',
+    weiter: 'CHARAKTER ÖFFNEN',
+    oeffnet: 'switchView',
+    oeffnetArg: 'char',
+    menueZu: true,
+    pruefung: () => (typeof Game !== 'undefined' && Game.state && Game.state.view === 'char')
+  },
+  {
+    id: 'weltkarte',
+    titel: 'WELTKARTE, ORTE & SEKTOR-EVENTS',
+    text: 'Die Welt besteht aus 10×10 Sektoren & 7 Biomen mit 3-Stufen-Aufdeckung: Start nur Vault 101 → Sektor erreicht (❓ Signal & Sektor-Level) → Ort gefunden (Name & Symbol). Mit Kartenklick oder ZIEL setzt du deinen Kompass-Wegpunkt; unter ORTE peilst du bekannte Orte sowie zeitlich begrenzte Sektor-Events (Vertibird, Karawanen-Hilferuf, EMP-Anomalie) an.',
+    ziel: '#btn-map',
+    weiter: 'WELTKARTE ÖFFNEN',
+    oeffnet: 'switchView',
+    oeffnetArg: 'worldmap',
+    menueZu: true,
+    pruefung: () => (typeof Game !== 'undefined' && Game.state && Game.state.view === 'worldmap')
+  },
+  {
+    id: 'lager',
+    titel: 'ZELT-LAGER, EREIGNISSE & RAD-WOLKEN',
+    text: 'Im freien Ödland schlägst du über das Zelt-Symbol deinen wiederverwendbaren Zelt-Bausatz (C.A.M.P.) auf: Brate Fleisch, koche Rezepte (Ödland-Eintopf, Nuka-Boost), schlafe mit RAD-Vorschau und nutze die Lagertruhe — Ausbaustufe (bis Lvl 10) und Truheninhalt reisen beim Abbau mit! Achte unterwegs auf sichtbare [!]-Ereignisfelder sowie wandernde RAD-Wolken (Gasmaske schützt!).',
+    ziel: null,
+    weiter: 'VERSTANDEN',
+    pruefung: null
+  },
+  {
     id: 'kampf',
-    titel: 'GEFAHR',
-    text: 'Gegner erscheinen zufällig, wenn du dich im Ödland bewegst (nachts gefährlicher, aber +25 % Beute). Im V.A.T.S.-Kampf wählst du ein Körperteil, nutzt ggf. Granaten/Stimpacks und drückst FEUER.',
+    titel: 'KAMPF & V.A.T.S. 2.0',
+    text: 'Gegner erscheinen zufällig, wenn du dich im Ödland bewegst (nachts gefährlicher, aber +25 % Beute), oder als rotes M in Dungeons. Im V.A.T.S.-Kampf wählst du Körperteile (Beine/Flügel = Treffermalus, Arme = weniger DMG, Sensoren = blenden), nutzt Granaten/Stimpacks/Chems, wählst deine Begleiter-Haltung und drückst FEUER. Bei leerem Magazin greift automatisch der Nahkampf; viele Kills stärken deine Bestiarium-Meisterschaft, Legendäre Gegner (★) bieten 3× Beute & Glückswürfel!',
     ziel: '#game-canvas',
     weiter: 'ALLES KLAR',
     // Die Mission bleibt offen, bis ein Kampf erlebt wurde. Pausieren ist
@@ -123,9 +153,25 @@ const SCHRITTE = [
       (Game.state.kills > 0 || Game.state.view === 'combat'))
   },
   {
+    id: 'staedte_modding',
+    titel: '3 STÄDTE, WERKBANK & ENDGAME',
+    text: 'Besuche Rusty Springs (C), Oase Neu-Arroyo (O) & Stahl-Zitadelle (Z) für Läden, Kliniken, Schwarzes Brett (inkl. ⭐ Tages-Herausforderung), Begleiter (Rex, ED-E, Boone) & Stadtruf (Rabatte + Gratis-Karawanen-Schnellreise ab Verbündeter). An der Werkbank nutzt du HERSTELLEN, MODDEN (3 Waffen-/2 Rüstungs-Slots, Synergien 2/3 & 3/3, Legendäre Veredelung ★ & eigenes Modding-Tutorial) sowie ZERLEGEN. Fahrende Karawanen (N) bieten seltene Mods; 5 Dungeons (3 Ebenen + Endbosse, Endgame bis Ebene 5), Geisterstadt (G) & Apex-Weltbosse (Lvl 8+) warten!',
+    ziel: null,
+    weiter: 'WEITER',
+    pruefung: null
+  },
+  {
+    id: 'wiki_system_koop',
+    titel: 'WIKI, EINSTELLUNGEN & KOOP',
+    text: 'Im WIKI & HANDBUCH findest du V.A.T.S.-Anatomien, Items, Baupläne & Quests. Unter SYSTEM → EINSTELLUNGEN stellst du Phosphor-Farbe (Grün/Amber/Cyan), CRT-Scanlines, Audio & Haptik ein. Und über FREUNDE kannst du mit einem Partner im Zweiertrupp (Koop) spielen — schau dir dazu direkt das interaktive Koop-Tutorial an!',
+    ziel: null,
+    weiter: 'WEITER',
+    pruefung: null
+  },
+  {
     id: 'fertig',
     titel: 'RAUS INS ÖDLAND',
-    text: 'Dein Zelt-Bausatz schützt dich im Ödland (auch bei RAD-Stürmen!). Besuche Rusty Springs, Oase Neu-Arroyo & die Stahl-Zitadelle für Werkbank (inkl. Modding-Tutorial & Legendäre Veredelung), Kopfgelder, Stadt-Minispiele & Begleiter — handle mit Karawanen (N) und trainiere Minispiele jederzeit im Wiki. Viel Erfolg!',
+    text: 'Alle Grundlagen sitzen! Du kannst dieses Tutorial, das Minispiel-Training und das interaktive Koop-Tutorial jederzeit über AUFGABEN oder WIKI → HANDBUCH wieder aufrufen. Viel Erfolg im Ödland, Überlebender!',
     ziel: null,
     weiter: 'FERTIG',
     pruefung: null
@@ -218,7 +264,7 @@ const TUTORIAL = {
     el.setAttribute('aria-live', 'polite');
     el.innerHTML = `
       <div class="tut-kopf">
-        <span class="tut-schritt" data-tut-schritt>1/7</span>
+        <span class="tut-schritt" data-tut-schritt>1/${SCHRITTE.length}</span>
         <span class="tut-titel" data-tut-titel></span>
         <button type="button" class="tut-zu" data-tut-ueberspringen title="Tutorial pausieren" aria-label="Tutorial pausieren">✕</button>
       </div>
@@ -263,6 +309,14 @@ const TUTORIAL = {
         extra.querySelector('#btn-tut-minigame-trainer').onclick = () => {
           if (typeof UI !== 'undefined' && typeof UI.openMinigameTrainer === 'function') {
             UI.openMinigameTrainer({ fromTutorial: true });
+          }
+        };
+      } else if (schritt.id === 'wiki_system_koop') {
+        extra.hidden = false;
+        extra.innerHTML = `<button type="button" id="btn-tut-open-coop-tutorial" class="action-button w-full text-sm py-1.5 mt-2 border-cyan-500 text-cyan-300 font-bold">🤝 KOOP-TUTORIAL ÖFFNEN</button>`;
+        extra.querySelector('#btn-tut-open-coop-tutorial').onclick = () => {
+          if (typeof UI !== 'undefined' && typeof UI.openCoopTutorial === 'function') {
+            UI.openCoopTutorial();
           }
         };
       } else {

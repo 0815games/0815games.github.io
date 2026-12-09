@@ -1,7 +1,7 @@
-# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.72)
+# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v14.0.91)
 **Herausgeber:** Vault-Tec Publikationen (Post-War Edition) · **Status:** Genehmigt für Vault-101-Bewohner
 
-Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 2.0, Waffen-Modding, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
+Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 2.0, Waffen-Modding, Notizbuch & Weltkarte, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
 
 ---
 
@@ -15,12 +15,12 @@ Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zei
 
 ---
 
-## 👣 2. Erste Schritte, Steuerung & Navigation
+## 👣 2. Erste Schritte, Steuerung, HUD & Navigation
 - **Startpunkt Vault 101 & Basisausrüstung:** Sicherer Sektor. Hier kannst du jederzeit kostenlos und strahlungsfrei schlafen, um TP komplett aufzufüllen. Zum Start erhältst du neben Vault-Anzug, Lagerfeuer-Set, Stimpack und Munition eine **Improvisierte Pistole (`.38`)**, ein **Klappmesser**, **Abgetragene Stiefel** sowie **Haarklammern**.
-- **Interaktives 9-Schritte-Tutorial & Minispiel-Trainer:** Nach der Permadeath-Warnung führt dich das Vault-Tec-Tutorial durch Bewegung, Menü, Inventar, **Basisausrüstung (`5/9`)**, Aufgaben, den risikofreien **Minispiel-Trainer (`7/9`)** für alle 7 CRT-Minispiele und den ersten Kampf (jederzeit pausierbar oder über `QUESTS` & `HANDBUCH` fortsetzbar).
-- **Steuerung:** Bewege dich per **WASD / Pfeiltasten**, über den **Touch-Joystick** auf Mobilgeräten oder über die D-Pad-Tasten im Koop-HUD.
-- **Weltkarte & `ORTE`-Fenster:** Entdeckte Städte, Vaults, Geisterstadt und Dungeons (`S`, `H`, `A`, `R`, `K`) erscheinen direkt auf der Weltkarte. Über **`ORTE`** öffnest du das Ortsfenster mit Entfernung, Kompass-Peilung, **`ZEIGEN`** und **`ALS ZIEL`**.
-- **Kompass & Wegpunkt:** Aktive Quests und gesetzte Ziele werden im HUD-Kompass mit Richtungspfeil und Distanz angezeigt.
+- **Interaktives 14-Schritte-Tutorial & Minispiel-Trainer:** Nach der Permadeath-Warnung führt dich das Vault-Tec-Tutorial durch Steuerung, Quickbar & EXP-Leiste, Menü, Inventar & Wasserstellen, **Basisausrüstung (`5/14`)**, Aufgaben & Notizbuch, den risikofreien **Minispiel-Trainer (`7/14`)** für alle 7 CRT-Minispiele, Charakter & Loadouts, Weltkarte, Zelt-Lager & RAD-Wolken, V.A.T.S. 2.0, alle 3 Städte & Werkbank-Modding sowie Wiki, Einstellungen & Koop (jederzeit pausierbar oder über `AUFGABEN` & `HANDBUCH` fortsetzbar).
+- **Steuerung & Quickbar:** Bewege dich per **WASD / Pfeiltasten**, über den **Touch-Joystick** (halten und in Richtung ziehen) oder D-Pad. Unten in der **Quickbar** siehst du die **Sektorgefahr (`☠ LVL`)**, Schnellbuttons für **`+STIM`**, **`RAD-AW`** und das **Pip-Boy-Radio (`♪ RADIO`)**. Ein kurzes Tippen auf die gelbe **EXP-Leiste** oben zeigt aktuelle und fehlende XP; **1 Sekunde gedrückt halten** (PC: `Strg+Shift+B`) öffnet sofort den Bug-Report.
+- **Weltkarte (3-Stufen-Aufdeckung) & `ORTE`-Fenster:** Zu Beginn ist nur Vault 101 bekannt. Erreichst du einen Sektor, erscheint dort ein Signal **`❓`** samt Sektor-Level; erst wenn du den Ort bzw. Dungeon (`S`, `H`, `A`, `R`, `K`) im Sektor betrittst, wird er namentlich aufgedeckt. Über **`ORTE`** öffnest du das Ortsfenster mit Entfernung, Kompass-Peilung, **`ZEIGEN`** und **`ALS ZIEL`**.
+- **Notizbuch (`📓 NOTIZBUCH`), Wanderer & Kompass:** Direkt neben `📋 AUFGABEN` liegt dein Notizbuch für eigene Notizen und einmalige Orts-Hinweise von **Ödland-Wanderern**, Siedlern oder Karawanen-Spähern — mit **`🎯 ANPEILEN`** legst du jeden Hinweis sofort auf den HUD-Kompass. Aktive Quests fixierst du mit `📌`.
 
 ---
 
@@ -78,18 +78,21 @@ Im Ödland warten **5 Dungeon-Typen** mit je **3 Ebenen**:
 
 ## 🌍 8. Weltkarte, Biome & Quests
 - Die Welt umfasst **10×10 Sektoren** mit Flüssen, Straßen, Ruinen und **7 Biomen**: Ödland, Verstrahlter Wald, Todes-Sümpfe, Die Glühende See (Wüste), Felsengebirge, Zerfallene Stadt und Überwucherter Dschungel.
-- **Dynamische Sektor-Events (`SectorEvents`):** Bis zu 2 zeitlich begrenzte Welt-Ereignisse (*Abgestürzter Vertibird*, *Karawanen-Hilferuf*, *EMP-Anomalie*) erscheinen auf der `10×10`-Weltkarte, werden über *Three-Volt* angekündigt, pulsieren auf der Karte und lassen sich im Fenster `ORTE` als Kompass-Ziel setzen.
-- **Haupt- & Nebenquests:** Über **40 Quests** (44 Aufträge) führen dich von den ersten Schritten (`Erste Jagd`, `Überleben 101`, `Überlebenstraining: Feuer & Zelt`) über das Waffen-Modding (`Meisterbüchsenmacher`, `Präzisionsoptik`, `Voll ausgestattetes Arsenal`, `Meisterschmied des Ödlands`), alle 3 Städte (`Die grüne Oase`, `Bastion aus Stahl`), Begleiter-Meisterquests und Dungeon-Endbosse (`Wächter der Tiefe`) bis zur Geisterstadt und den Apex-Weltbossen (`Ödland-Legende`).
+- **Dynamische Sektor-Events (`SectorEvents`) & Ödland-Ereignisse (`[!]`):** Auf der `10×10`-Weltkarte erscheinen bis zu 2 zeitlich begrenzte Welt-Ereignisse (*Abgestürzter Vertibird*, *Karawanen-Hilferuf*, *EMP-Anomalie*) mit *Three-Volt*-Funkspruch, Puls-Ring und Eintrag in `ORTE`; auf einzelnen Sektorkarten stehen zudem sichtbare **`[!]`-Ereignisfelder** bereit, die du gezielt betreten kannst.
+- **Haupt- & Nebenquests:** Über **40 Quests** (44 Aufträge) führen dich von den ersten Schritten (`Überleben 101` → `Rusty Springs` → `Der Packesel`, `Erste Jagd`, `Überlebenstraining: Feuer & Zelt`) über das Waffen-Modding (`Meisterbüchsenmacher`, `Präzisionsoptik`, `Voll ausgestattetes Arsenal`, `Meisterschmied des Ödlands`), alle 3 Städte (`Die grüne Oase`, `Bastion aus Stahl`), Begleiter-Meisterquests und Dungeon-Endbosse (`Wächter der Tiefe`) bis zur Geisterstadt und den Apex-Weltbossen (`Ödland-Legende`).
 
 ---
 
-## 👥 9. S.P.E.C.I.A.L., Perks & Koop-Modus
+## 👥 9. S.P.E.C.I.A.L., Perks & Koop-Modus (Zweiertrupp)
 - **S.P.E.C.I.A.L. & Perks:** Attribute lassen sich bis **20** steigern (ab 10 gilt Soft-Cap mit 2 Punkten pro Stufe). **14 Perks** verstärken Heilung, Traglast, Schaden, Krit-Chance, XP, Schrottfunde, Strahlungsschutz, Crafting-Ausbeute (*Meister-Tüftler*), Granaten (*Sprengmeister*), Nachtkampf (*Nachtpirscher*) und Handel (*Karawanen-Liebling*).
-- **Freunde & Zweiertrupp (Koop):** Über das Freunde-Menü lassen sich Mitspieler per Name suchen, Freundschaften schließen und ein **Zweiertrupp** bilden. Gastgeber und Gast erkunden denselben Sektor gemeinsam, können **gemeinsame Sektorwechsel** abstimmen und im **gemeinsamen V.A.T.S.-Kampf** abwechselnd angreifen, heilen oder fliehen — mit synchronisierten XP/Kronkorken und geschütztem Gast-Heimatspeicher.
+- **Freunde & Koop-Tutorial (`🤝 KOOP-TUTORIAL`):** Über `FREUNDE` suchst du Mitspieler per exaktem Charakternamen und startest per **`KOOP STARTEN`** eine 3-Minuten-Einladung (cyanfarbenes Funk-Popup beim Gast). Das eigene **interaktive Koop-Tutorial** (erreichbar unter `FREUNDE`, `WIKI → HANDBUCH`, `AUFGABEN` und direkt im Koop-Drawer über `❓ HILFE`) erklärt alle Rollen & Abläufe im Detail:
+  - **Gastgeber (`👑`) vs. Gast (`🧳`):** Der Gastgeber teilt Welt, Sektor, Truhen, Gegner und Dungeons; der Gast bringt seinen eigenen Helden samt Inventar mit, während sein Heimat-Speicherstand sicher in der Cloud geschützt bleibt.
+  - **Koop-Seitenleiste (`‹ KOOP 🟢`), Funk & Ping:** Zeigt Sync-Ampel (`🟢`/`🟡`/`🔴`), Partner-TP, Level, Waffe und Distanz, bietet den **📻 KOOP-FUNK** (Chat + Quick-Chips) und sendet per **`📍 PING`** ein 20s-Signal auf die Karte.
+  - **Truhen, Handel, Sektorwechsel & Kampf:** Truhen (`X`) werden atomar synchronisiert; über **`HANDEL`** tauscht ihr Items & Kronkorken nach beidseitiger Bestätigung; am Sektorrand oder per **`SEKTOR ▸`** schlägt jeder einen **gemeinsamen Sektorwechsel** vor; im **gemeinsamen V.A.T.S.-Kampf** wählt ihr abwechselnd **`KOPF`**, **`KÖRPER`**, **`BEINE`**, **`HEILEN`**, **`PARTNER HEILEN`**, **`DECKUNG`** oder **`FLUCHT`** und meistert zusammen **3-Ebenen-Koop-Dungeons**. Bei Verbindungsabbruch entsperrt das Banner **`⚠ GAST-WIEDERHERSTELLUNG`** in der Charakterwahl den Heimatstand.
 
 ---
 
 ## ⚙️ 10. System, Einstellungen & Fehlerbericht
-- **Einstellungen:** Benachrichtigungen, Partikeleffekte, CRT-Scanlines und Einzugs-Animationen lassen sich im System-Menü einzeln schalten.
-- **Bug melden:** Erfasst Fehlerberichte inklusive Sektor, Level und Build-Infos.
+- **Einstellungen:** Phosphor-Farbschema (**Vault-Grün**, **Mojave-Amber**, **Vault-Cyan**), CRT-Scanlines, CRT-Artwork-Tönung, Benachrichtigungen, Audio/Radio, Vibration/Haptik, Tag/Nacht-Licht, Partikel & Animationen lassen sich im System-Menü einzeln schalten.
+- **Quick-Bug-Report:** **EXP-Leiste oben 1 Sekunde gedrückt halten**, **`Strg+Shift+B`** am PC drücken oder im System-Menü bzw. in Fehlermeldungen `🐞 BUG SENDEN` wählen — erfasst Fehlerberichte inklusive Live-Screenshot, Sektor, Level und Build-Infos (funktioniert auch im Koop und über Sperrschirmen).
 - **Patch-Notizen:** Zeigen alle veröffentlichten Versionen direkt im Pip-Boy inklusive laufendem Build-Stempel.

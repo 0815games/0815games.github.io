@@ -79,15 +79,19 @@ Object.assign(UI, {
         content.dataset.wikiCategory = category;
         if(category === 'manual') {
             content.innerHTML = `<section class="wiki-handbuch">
-                <div class="wiki-tutorial-box"><div><strong>TUTORIAL &amp; TRAINING</strong><p>Grundlagen lernen, an deinem gespeicherten Fortschritt weitermachen oder Minispiele risikofrei üben.</p></div>
+                <div class="wiki-tutorial-box"><div><strong>TUTORIAL &amp; TRAINING</strong><p>Alle Spielmechaniken lernen, am gespeicherten Fortschritt weitermachen, Minispiele üben oder das Koop-Zusammenspiel ansehen.</p></div>
                 <div class="flex flex-wrap gap-2 shrink-0">
                     <button type="button" id="wiki-tutorial-start" class="action-button">TUTORIAL STARTEN / FORTSETZEN</button>
                     <button type="button" id="wiki-minigame-trainer" class="action-button border-cyan-500 text-cyan-300">🎮 MINISPIEL-TRAINING</button>
+                    <button type="button" id="wiki-coop-tutorial" class="action-button border-cyan-400 text-cyan-200">🤝 KOOP-TUTORIAL</button>
                 </div></div>
                 <div id="wiki-handbuch-text" role="status">Lade Handbuch...</div></section>`;
             content.querySelector('#wiki-tutorial-start').onclick = () => UI.starteTutorialAusWiki();
             content.querySelector('#wiki-minigame-trainer').onclick = () => {
                 if (typeof UI.openMinigameTrainer === 'function') UI.openMinigameTrainer();
+            };
+            content.querySelector('#wiki-coop-tutorial').onclick = () => {
+                if (typeof UI.openCoopTutorial === 'function') UI.openCoopTutorial();
             };
             const ziel = content.querySelector('#wiki-handbuch-text');
             UI.ladeHandbuch().then(html => {
@@ -737,6 +741,7 @@ Object.assign(UI, {
                         <div class="text-green-400 font-bold">✔ TUTORIAL – ABGESCHLOSSEN</div>
                         <div class="flex flex-wrap gap-2">
                             <button type="button" class="action-button text-xs px-2.5 py-1 border-cyan-500 text-cyan-300" data-tutorial-minispiele>🎮 MINISPIEL-TRAINING</button>
+                            <button type="button" class="action-button text-xs px-2.5 py-1 border-cyan-400 text-cyan-200" data-tutorial-coop>🤝 KOOP-TUTORIAL</button>
                             <button type="button" class="action-button text-xs px-2.5 py-1" data-tutorial-wiederholen>WIEDERHOLEN</button>
                         </div>
                     </div>`;
@@ -750,9 +755,12 @@ Object.assign(UI, {
                 karte.querySelector('[data-tutorial-minispiele]').addEventListener('click', () => {
                     if (typeof UI.openMinigameTrainer === 'function') UI.openMinigameTrainer();
                 });
+                karte.querySelector('[data-tutorial-coop]').addEventListener('click', () => {
+                    if (typeof UI.openCoopTutorial === 'function') UI.openCoopTutorial();
+                });
             } else {
-                karte.innerHTML = `<div class="text-yellow-400 font-bold">◉ TUTORIAL – ERSTE SCHRITTE</div>
-                    <div class="text-green-100 text-sm mt-2">Lerne Karte, Basisausrüstung, Minispiele, V.A.T.S., Zelt-Lager, Werkbank-Modding und Städte. Du kannst jederzeit pausieren und hier weitermachen.</div>
+                karte.innerHTML = `<div class="text-yellow-400 font-bold">◉ TUTORIAL – KOMPLETT-EINWEISUNG</div>
+                    <div class="text-green-100 text-sm mt-2">Lerne Steuerung, Quickbar, Inventar &amp; Basisausrüstung, Aufgaben &amp; Notizbuch, alle 7 Minispiele, Charakter &amp; Loadouts, Weltkarte, Zelt-Lager, V.A.T.S. 2.0, alle 3 Städte, Werkbank-Modding, Dungeons, Einstellungen &amp; Koop.</div>
                     <div class="w-full bg-gray-800 border border-gray-600 h-2.5 mt-2 rounded-sm overflow-hidden">
                         <div class="bg-[#39ff14] h-full transition-all duration-300" style="width: ${tutPct}%"></div>
                     </div>
@@ -760,11 +768,15 @@ Object.assign(UI, {
                     <div class="flex flex-wrap gap-2 mt-3">
                         <button type="button" class="action-button" data-tutorial-fortsetzen>TUTORIAL FORTSETZEN</button>
                         <button type="button" class="action-button text-xs border-cyan-500 text-cyan-300" data-tutorial-minispiele>🎮 MINISPIEL-TRAINING</button>
+                        <button type="button" class="action-button text-xs border-cyan-400 text-cyan-200" data-tutorial-coop>🤝 KOOP-TUTORIAL</button>
                         <button type="button" class="action-button text-xs border-green-700 text-green-400" data-tutorial-abschliessen>ALS ERLEDIGT MARKIEREN</button>
                     </div>`;
                 karte.querySelector('[data-tutorial-fortsetzen]').addEventListener('click', () => UI.starteTutorial());
                 karte.querySelector('[data-tutorial-minispiele]').addEventListener('click', () => {
                     if (typeof UI.openMinigameTrainer === 'function') UI.openMinigameTrainer();
+                });
+                karte.querySelector('[data-tutorial-coop]').addEventListener('click', () => {
+                    if (typeof UI.openCoopTutorial === 'function') UI.openCoopTutorial();
                 });
                 karte.querySelector('[data-tutorial-abschliessen]').addEventListener('click', () => {
                     if (typeof Tutorial !== 'undefined' && Tutorial.beenden) Tutorial.beenden();

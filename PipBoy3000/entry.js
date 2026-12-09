@@ -50,4 +50,5 @@ import './src/ui/ui_patch_notes.js';
 import './src/ui/ui_update.js';
 import './src/ui/ui_afk.js';
 import './src/ui/ui_tutorial.js';
+import './src/ui/ui_coop_tutorial.js';
 import './src/ui/ui_navigation.js';

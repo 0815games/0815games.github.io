@@ -92,7 +92,7 @@ function createCoopInputController({window, run, stopExistingInput, canRelease, 
 
     const isAllowedTarget = target => {
         if (!target || typeof target.closest !== 'function') return false;
-        if (target.closest('[data-coop-interactive], .coop-sector-lab, #coop-hud, #coop-combat-overlay, #pip-system-dialog, .pip-system-dialog-layer, #bug-report-overlay, #game-header .hud-xp, .coop-lock-bug-btn')) {
+        if (target.closest('[data-coop-interactive], .coop-sector-lab, #coop-hud, #coop-combat-overlay, #coop-tutorial-overlay, #pip-system-dialog, .pip-system-dialog-layer, #bug-report-overlay, #game-header .hud-xp, .coop-lock-bug-btn')) {
             return true;
         }
         return false;
@@ -107,6 +107,7 @@ function createCoopInputController({window, run, stopExistingInput, canRelease, 
     const step = direction => {
         if (!direction || run.getPhase() !== 'active') return;
         if (typeof document !== 'undefined' && document.getElementById('bug-report-overlay')) return;
+        if (typeof window !== 'undefined' && window.CoopTutorial?.isOpen?.()) return;
         if (typeof window !== 'undefined' && typeof window.UI?.istBlockierendesOverlayOffen === 'function' && window.UI.istBlockierendesOverlayOffen()) return;
         const now = clock();
         if (Number.isFinite(now) && lastStep !== null && now - lastStep < minStepMs) return;
@@ -542,6 +543,18 @@ function renderCoopHud(sessionState, actions) {
         recBtn.textContent = 'HEIMAT WIEDERHERSTELLEN';
         recBtn.onclick = () => actions.recover();
         row.appendChild(recBtn);
+    }
+
+    if (['waiting-guest', 'active'].includes(sessionState.phase) && typeof window.UI?.openCoopTutorial === 'function') {
+        const helpBtn = document.createElement('button');
+        helpBtn.id = 'coop-drawer-help';
+        helpBtn.type = 'button';
+        helpBtn.dataset.coopInteractive = '1';
+        helpBtn.className = 'coop-btn-compact border-cyan-500 text-cyan-300';
+        helpBtn.textContent = '❓ HILFE';
+        helpBtn.title = 'Koop-Tutorial öffnen';
+        helpBtn.onclick = () => window.UI.openCoopTutorial();
+        row.appendChild(helpBtn);
     }
 
     const leaveBtn = document.createElement('button');

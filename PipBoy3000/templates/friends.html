@@ -4,9 +4,20 @@
             <h1 class="pip-title leading-tight">☢ FREUNDE</h1>
             <span id="friends-online-summary" class="text-xs text-green-400"></span>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+            <button id="friends-coop-tutorial" type="button" class="action-button pip-header-btn text-xs border-cyan-500 text-cyan-300" onclick="if(typeof UI!=='undefined'&&UI.openCoopTutorial)UI.openCoopTutorial()">❓ KOOP-TUTORIAL</button>
             <button id="friends-manual-refresh" type="button" class="action-button pip-header-btn text-xs">↻ AKTUALISIEREN</button>
             <button type="button" class="action-button pip-back-btn" onclick="UI.switchView('map')">ZURÜCK</button>
+        </div>
+    </div>
+    <div id="friends-coop-banner" hidden class="border border-cyan-500/80 bg-cyan-950/25 p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="min-w-0 flex-1">
+            <div class="font-bold text-cyan-300 tracking-wider">📡 NEU IM KOOP-MODUS?</div>
+            <div class="text-green-200/90 leading-snug">Erfahre im interaktiven Koop-Tutorial, wie Einladung, Gast-Speicherschutz, Funk, Sektorwechsel, Handel, Truhen &amp; gemeinsamer V.A.T.S.-Kampf zusammenspielen.</div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button id="friends-coop-banner-start" type="button" class="action-button text-xs border-cyan-400 text-cyan-300 font-bold py-1 px-2.5">KOOP-TUTORIAL STARTEN</button>
+            <button id="friends-coop-banner-hide" type="button" class="action-button text-xs border-green-800 text-green-400 py-1 px-2" title="Hinweis ausblenden">✕</button>
         </div>
     </div>
     <div class="flex flex-col gap-2 pb-4">

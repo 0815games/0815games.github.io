@@ -291,6 +291,9 @@ const UI = {
             const pl = document.getElementById('player-list-overlay');
             if (pl) { pl.classList.add('hidden'); pl.style.display = 'none'; }
         }
+        if (ausnahmeId !== 'coop-tutorial-overlay' && typeof this.closeCoopTutorial === 'function') {
+            this.closeCoopTutorial();
+        }
         if (ausnahmeId !== 'worldmap-poi-overlay') {
             if (typeof this.closeWorldPoiWindow === 'function') this.closeWorldPoiWindow();
             else {
