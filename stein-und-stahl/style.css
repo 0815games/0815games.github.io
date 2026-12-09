@@ -2099,4 +2099,6 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   .menu-hall .hall small { display: none; }
   .menu-start .menu-load { margin-top: 4px; }
   .menu-shield { gap: 8px; }
+  /* Vier Kartentypen: 2×2 statt drei plus eine einsame Zeile. */
+  .menu-shield .map-row { grid-template-columns: 1fr 1fr; }
 }
