@@ -7,8 +7,8 @@ const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 const KEY_SEEN = 'stein-stahl.seen.v1';
 
-export const APP_VERSION = '1.12.0';
-export const APP_VERSION_NAME = 'Look der Originale';
+export const APP_VERSION = '1.13.0';
+export const APP_VERSION_NAME = 'Sturm über dem Tal';
 
 // -------------------------------------------------- Was ist neu?
 // Merkt sich, welche Fassung der Spieler zuletzt gesehen hat. Solange das
@@ -74,6 +74,21 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.13.0',
+    name: 'Sturm über dem Tal',
+    date: '2026-12-12',
+    entries: [
+      ['neu', 'Das Spiel heißt jetzt <b>Sturm über dem Tal</b>. Neuer Name, neue Wortmarke: gemeißelte Blocklettern, zweizeilig gesetzt, gold auf dunklem Grund — im Vorspann, im Menü und auf dem Titelbild dieselbe Schrift.'],
+      ['neu', 'Gemaltes Artwork statt gezeichneter Flächen: Marktplatz-Kulisse hinter dem Menü, ein Wappen aus Holz und Messing, vier Vorspannbilder (Ankunft, erster Baum, Rauch am Horizont, Siegesbanner) und ein Bild für Sieg und Niederlage. Der Vorspann ist ein Bildwechsler mit langsamer Fahrt (Ken Burns) — kein Zeichentakt mehr, der auf schwachen Geräten hängen blieb.'],
+      ['neu', 'Vier Kartentypen mit eigener Form und Größe: <b>Das Tal</b> (112×112, zwei Völker), <b>Flussdelta</b> (128×128, drei), <b>Inselkette</b> (128×128, drei), <b>Hochland</b> (144×144, vier). Die Wahl steht im Menü unter „Karte" und wird gespeichert.'],
+      ['fix', 'Hochformat: Auf dem Handy war das eigene Dorfzentrum angeschnitten — der Startzoom war fest 1, das Bild aber nur vier Kacheln breit. Jetzt richtet sich der Zoom nach der Bildbreite (das Dorf füllt höchstens 70 %), und „H" springt mit demselben Blick zum Dorf. Ein Test misst im echten Browser nach, ob das Gebäude ganz im Bild liegt.'],
+      ['fix', 'Das D fehlte in der Wortmarke („STURM ÜBER EM TAL"), das M sah wie ein Λ aus. Beide Zeichen sind neu gezeichnet; ein Rastertest prüft jetzt, dass das D ein Loch und das M ein offenes Tal hat.'],
+      ['fix', 'Menü: Die Wortmarke wurde gestaucht, weil die Zeichenfläche höher war als das Feld; das Wappen stand als kleiner schwarzer Kasten in der Ecke, die Mitte blieb leer und auf dem Handy lief die Karte unten heraus. Alles neu gesetzt: Titel zweizeilig, großes Wappen über einem Bild aus dem Vorspann, rechte Spalte über die volle Höhe.'],
+      ['besser', 'Lesbarkeit geprüft: 14 Farbpaare der Oberfläche (Tagebuch, Knöpfe, HUD, Vorspann, gedämpfte Töne) erreichen mindestens 4,5:1 Kontrast; ein Test hält das fest.'],
+      ['besser', 'Große Karten laufen flüssiger: Die Geländekacheln werden je nach Kartengröße kleiner vorgerendert (32 statt 64 Punkte bei 144×144), statt über 300 MB Speicher zu belegen. Streudetails kommen aus dem Bildspeicher.'],
+    ],
+  },
   {
     version: '1.12.0',
     name: 'Look der Originale',

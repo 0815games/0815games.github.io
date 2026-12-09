@@ -1,7 +1,10 @@
-# Stein & Stahl
+# Sturm über dem Tal
 
 Echtzeit-Strategie im Browser – Aufbau, Wirtschaft, Zeitalter, Armee. Ein eigenständiges
 Spiel im 0815-Games-Atlas, gebaut mit Canvas 2D und ohne Bibliotheken.
+
+Das Spiel hieß bis Fassung 1.12 „Stein & Stahl"; der Ordner und die Speicherstände
+behalten den alten Namen, damit nichts verloren geht.
 
 ![Schlüsselbild](assets/key-art.jpg)
 
@@ -9,7 +12,7 @@ Spiel im 0815-Games-Atlas, gebaut mit Canvas 2D und ohne Bibliotheken.
 
 ## Was drin ist
 
-- **Karte:** 72 × 72 Kacheln, prozedural erzeugt (deterministisch über einen Seed) mit
+- **Karte:** vier Kartentypen (112×112 bis 144×144 Kacheln), prozedural erzeugt (deterministisch über einen Seed) mit
   gespiegelten Startpositionen, Wäldern, Beeren, Gold- und Steinvorkommen, Seen und Fels.
   Beide Basen sind verbunden und haben alle vier Rohstoffe in Reichweite.
 - **Wirtschaft:** Dorfbewohner sammeln Holz, Nahrung, Gold und Stein, tragen zum
