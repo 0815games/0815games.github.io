@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.93',
+    datum: '2026-11-24',
+    title: 'HUD-Banner, Karawanen-UX & -Balancing, lebendige NPCs, Biom-Übergänge & Laptop-V.A.T.S.',
+    punkte: [
+      'Mission-Banner sichtbar (`src/ui/ui_render_overlays.js`): `#hud-quest-overlay` hängt nun direkt in `#main-content` (bzw. Fallback `z-[4600]`), sodass abgeschlossene Missionen nicht mehr hinter `#game-header` und der TP-Leiste verschwinden.',
+      'Karawanen-Fenster & Dienste (`src/ui/ui_render_overlays.js`, `src/game/game_world_logic.js`): Gemeinsamer scrollbarer Mittelbereich (`#caravan-scroll-body`) und kompaktes Artwork lassen dem Sortiment reichlich Platz; „Schrott +40%“ zeigt vorab die exakten KK und Erklärung (`previewJunkSale`), die Späher-Karte kostet faire 120 KK und deckt maximal 2 nahe unentdeckte Orte auf.',
+      'Lebendige NPCs & Biome (`src/game/game_world_gen.js`, `src/game/game_map.js`, `src/game/game_render.js`, `src/ui/ui_render_overlays.js`): Erschöpfte Wanderer und ausverkaufte Karawanen verabschieden sich, laufen sichtbar zum Sektorrand und verschwinden für einen wechselnden Cooldown (`NpcDeparture`); es reist nur noch 1 Welt-Karawane zwischen den Städten (`getActiveCaravanSector`), Wanderer nutzen biomspezifische Rollen, `loadSector` setzt `currentBiome`, und alle 7 Biome zeichnen deutlich unterschiedliche Boden-/Baumfarben mit weichem Übergang am Sektorrand.',
+      'V.A.T.S. auf Laptop-Bildschirmen (`templates/combat.html`, `src/ui/ui_render_views.js`): Ausgewogenes Desktop-Grid (`minmax(220px,270px)_1fr`), eigene `.vats-info-slot`-Leiste über den Zielen für Waffen-Mods/Debuffs, auf `max-w-4xl` begrenzter Kopf und unverzerrte Skyline (`preserveAspectRatio="xMidYMax slice"`).'
+    ]
+  },
+  {
     version: '14.0.92',
     datum: '2026-11-24',
     title: 'V.A.T.S.-Layout & -Robustheit sowie flüssigere Koop-Performance',

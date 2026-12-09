@@ -1,5 +1,61 @@
 // [2026-02-22 00:15:00] game_render.js - Flashlight & Day Cycle Overhaul
 
+const BIOME_FLOOR_RGB = {
+    wasteland: [34, 29, 24],
+    desert: [88, 69, 36],
+    forest: [24, 56, 24],
+    jungle: [15, 62, 36],
+    swamp: [31, 46, 25],
+    mountain: [47, 50, 56],
+    city: [39, 41, 46]
+};
+
+function mixBiomeRgb(a, b, w) {
+    const t = Math.max(0, Math.min(1, w));
+    const r = Math.round(a[0] + (b[0] - a[0]) * t);
+    const g = Math.round(a[1] + (b[1] - a[1]) * t);
+    const bl = Math.round(a[2] + (b[2] - a[2]) * t);
+    return `rgb(${r},${g},${bl})`;
+}
+
+function getBiomeBlendAtTile(game, x, y, biomeCtx) {
+    if (!biomeCtx || !biomeCtx.center) return { rgb: BIOME_FLOOR_RGB.wasteland, dominant: 'wasteland' };
+    const center = biomeCtx.center;
+    const baseRgb = BIOME_FLOOR_RGB[center] || BIOME_FLOOR_RGB.wasteland;
+    const w = game.MAP_W || 50;
+    const h = game.MAP_H || 50;
+    const jitter = (game.pseudoRand(x * 0.7 + 3, y * 0.7 + 9) - 0.5) * 3.5;
+    const band = 14;
+    let rAcc = baseRgb[0], gAcc = baseRgb[1], bAcc = baseRgb[2];
+    let dominant = center;
+    let maxWeight = 0;
+
+    const applyEdge = (nbBiome, distToEdge) => {
+        if (!nbBiome || nbBiome === center) return;
+        const d = distToEdge + jitter;
+        if (d >= band) return;
+        const weight = Math.max(0, Math.min(0.58, ((band - d) / band) * 0.58));
+        const nbRgb = BIOME_FLOOR_RGB[nbBiome] || baseRgb;
+        rAcc += (nbRgb[0] - rAcc) * weight;
+        gAcc += (nbRgb[1] - gAcc) * weight;
+        bAcc += (nbRgb[2] - bAcc) * weight;
+        if (weight > maxWeight) {
+            maxWeight = weight;
+            if (weight > 0.34) dominant = nbBiome;
+        }
+    };
+
+    applyEdge(biomeCtx.west, x);
+    applyEdge(biomeCtx.east, w - 1 - x);
+    applyEdge(biomeCtx.north, y);
+    applyEdge(biomeCtx.south, h - 1 - y);
+
+    return {
+        rgb: [Math.round(rAcc), Math.round(gAcc), Math.round(bAcc)],
+        dominant
+    };
+}
+
 Object.assign(Game, {
     particles: [],
     weatherParticles: [], 
@@ -61,10 +117,26 @@ Object.assign(Game, {
         
         if(!map) return;
 
+        const dLvl = this.state?.dungeonLevel || 0;
+        let biomeCtx = null;
+        if (dLvl <= 0 && this.state?.sector) {
+            const sx = Number(this.state.sector.x || 0);
+            const sy = Number(this.state.sector.y || 0);
+            const wg = typeof WorldGen !== 'undefined' ? WorldGen : null;
+            const center = this.state.currentBiome || (wg && wg.getSectorBiome ? wg.getSectorBiome(sx, sy) : 'wasteland');
+            biomeCtx = {
+                center,
+                west: (wg && wg.getSectorBiome && sx > 0) ? wg.getSectorBiome(sx - 1, sy) : center,
+                east: (wg && wg.getSectorBiome && sx < 9) ? wg.getSectorBiome(sx + 1, sy) : center,
+                north: (wg && wg.getSectorBiome && sy > 0) ? wg.getSectorBiome(sx, sy - 1) : center,
+                south: (wg && wg.getSectorBiome && sy < 9) ? wg.getSectorBiome(sx, sy + 1) : center
+            };
+        }
+
         for(let y=0; y<this.MAP_H; y++) {
             for(let x=0; x<this.MAP_W; x++) {
                 const t = map[y][x];
-                this.drawFloorDetail(ctx, x, y, t);
+                this.drawFloorDetail(ctx, x, y, t, biomeCtx);
 
                 if(t === '#') this.drawConnectedWall(ctx, x, y, map);
                 else if(t === '^') this.drawMountain(ctx, x, y); 
@@ -80,15 +152,18 @@ Object.assign(Game, {
         }
     },
 
-    drawFloorDetail: function(ctx, x, y, type) {
+    drawFloorDetail: function(ctx, x, y, type, biomeCtx) {
         const ts = this.TILE;
         const px = x * ts; const py = y * ts;
         const rand = this.pseudoRand(x, y);
         const rand2 = this.pseudoRand(x * 3 + 7, y * 5 + 11);
 
-        let color = "#171815";
         const dLvl = this.state?.dungeonLevel || 0;
         const dt = dLvl > 0 ? this.state.dungeonType : null;
+        if (type === '~') return;
+
+        let color = "#171815";
+        let dominantBiome = this.state?.currentBiome || 'wasteland';
 
         if (dt) {
             if (dt === 'market') color = ((x + y) % 2 === 0) ? "#232a24" : "#1a201b";
@@ -96,14 +171,19 @@ Object.assign(Game, {
             else if (dt === 'tower') color = "#101a18";
             else if (dt === 'raider') color = "#241813";
             else if (dt === 'cave') color = "#1b1714";
+        } else {
+            const blend = biomeCtx ? getBiomeBlendAtTile(this, x, y, biomeCtx) : { rgb: BIOME_FLOOR_RGB[dominantBiome] || BIOME_FLOOR_RGB.wasteland, dominant: dominantBiome };
+            dominantBiome = blend.dominant;
+            let base = blend.rgb;
+            if (type === '"') base = [Math.round(base[0] * 0.8 + 20 * 0.2), Math.round(base[1] * 0.8 + 54 * 0.2), Math.round(base[2] * 0.8 + 22 * 0.2)];
+            else if (type === '_') base = [Math.round(base[0] * 0.65 + 88 * 0.35), Math.round(base[1] * 0.65 + 69 * 0.35), Math.round(base[2] * 0.65 + 36 * 0.35)];
+            else if (type === ';') base = [Math.round(base[0] * 0.7 + 30 * 0.3), Math.round(base[1] * 0.7 + 44 * 0.3), Math.round(base[2] * 0.7 + 24 * 0.3)];
+            else if (type === ',') base = [Math.round(base[0] * 0.75 + 48 * 0.25), Math.round(base[1] * 0.75 + 48 * 0.25), Math.round(base[2] * 0.75 + 52 * 0.25)];
+            else if (type === 't') base = [Math.max(12, base[0] - 6), Math.min(90, base[1] + 6), Math.max(10, base[2] - 4)];
+            else if (type === '^' || type === 'Y') base = [34, 36, 39];
+            const jitterTone = rand > 0.5 ? 4 : -3;
+            color = `rgb(${Math.max(8, Math.min(240, base[0] + jitterTone))},${Math.max(8, Math.min(240, base[1] + jitterTone))},${Math.max(8, Math.min(240, base[2] + jitterTone))})`;
         }
-        if (type === '"') color = rand > 0.5 ? "#183017" : "#1c361a";
-        if (type === '_') color = rand > 0.5 ? "#3c3524" : "#352e1f";
-        if (type === ';') color = "#211c17";
-        if (type === ',') color = "#25201b";
-        if (type === 't') color = "#162d16";
-        if (type === '^' || type === 'Y') color = "#202020";
-        if (type === '~') return;
 
         ctx.fillStyle = color;
         ctx.fillRect(px, py, ts, ts);
@@ -131,45 +211,65 @@ Object.assign(Game, {
             return;
         }
 
-        // Organische Terrain-Texturen
-        if (type === '"') {
-            ctx.fillStyle = "#2d5228";
+        // Organische, biomspezifische Terrain-Texturen
+        if (type === '"' || dominantBiome === 'forest' || dominantBiome === 'jungle') {
+            ctx.fillStyle = dominantBiome === 'jungle' ? "#1e6b43" : "#2f6b29";
             ctx.fillRect(px + rand * (ts - 6), py + rand2 * (ts - 6), 3, 2);
             if (rand2 > 0.55) {
-                ctx.fillStyle = "#112210";
+                ctx.fillStyle = dominantBiome === 'jungle' ? "#0c331e" : "#153613";
                 ctx.fillRect(px + (1 - rand) * (ts - 5), py + rand * (ts - 5), 4, 2);
             }
-        } else if (type === '_') {
-            if (rand > 0.45) {
-                ctx.strokeStyle = "rgba(120, 102, 68, 0.35)";
+        } else if (type === '_' || dominantBiome === 'desert') {
+            if (rand > 0.35) {
+                ctx.strokeStyle = "rgba(176, 140, 82, 0.38)";
                 ctx.lineWidth = 1;
                 ctx.beginPath();
                 ctx.moveTo(px + 2, py + ts * (0.3 + rand * 0.4));
                 ctx.quadraticCurveTo(px + ts * 0.5, py + ts * (0.2 + rand2 * 0.3), px + ts - 2, py + ts * (0.35 + rand * 0.4));
                 ctx.stroke();
             }
-            if (rand2 > 0.78) {
-                ctx.fillStyle = "#5c523e";
+            if (rand2 > 0.72) {
+                ctx.fillStyle = "#8a7249";
                 ctx.fillRect(px + rand * (ts - 4), py + rand2 * (ts - 4), 2, 2);
             }
-        } else if (type === ',') {
-            ctx.fillStyle = "#5a534c";
-            ctx.beginPath();
-            ctx.ellipse(px + ts * (0.25 + rand * 0.3), py + ts * (0.35 + rand2 * 0.25), 4, 3, rand, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = "#7a7269";
+        } else if (type === ',' || dominantBiome === 'mountain') {
+            ctx.fillStyle = "#62666e";
+            if (typeof ctx.ellipse === 'function') {
+                ctx.beginPath();
+                ctx.ellipse(px + ts * (0.25 + rand * 0.3), py + ts * (0.35 + rand2 * 0.25), 4, 3, rand, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.fillRect(px + ts * (0.25 + rand * 0.3) - 3, py + ts * (0.35 + rand2 * 0.25) - 2, 6, 4);
+            }
+            ctx.fillStyle = "#838891";
             ctx.fillRect(px + ts * (0.25 + rand * 0.3) - 1, py + ts * (0.35 + rand2 * 0.25) - 1, 2, 1);
             if (rand2 > 0.45) {
-                ctx.fillStyle = "#48423c";
+                ctx.fillStyle = "#484c52";
                 ctx.beginPath();
                 ctx.arc(px + ts * 0.72, py + ts * 0.68, 2.5, 0, Math.PI * 2);
                 ctx.fill();
             }
-        } else if (type === ';') {
-            ctx.fillStyle = "#362d25";
+        } else if (type === ';' || dominantBiome === 'swamp') {
+            ctx.fillStyle = "#2d4c2c";
             ctx.fillRect(px + rand * (ts - 6), py + rand2 * (ts - 6), 5, 3);
-            ctx.fillStyle = "#14100d";
-            ctx.fillRect(px + rand2 * (ts - 5), py + rand * (ts - 5), 3, 2);
+            if (rand > 0.62) {
+                ctx.fillStyle = "rgba(46, 98, 72, 0.55)";
+                if (typeof ctx.ellipse === 'function') {
+                    ctx.beginPath();
+                    ctx.ellipse(px + ts * (0.3 + rand2 * 0.4), py + ts * (0.4 + rand * 0.3), 4.5, 2.5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillRect(px + ts * (0.3 + rand2 * 0.4) - 4, py + ts * (0.4 + rand * 0.3) - 2, 8, 4);
+                }
+            }
+        } else if (dominantBiome === 'city' && rand > 0.45) {
+            ctx.strokeStyle = "rgba(18, 20, 24, 0.65)";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(px + 1, py + 1, ts - 2, ts - 2);
+            if (rand2 > 0.75) {
+                ctx.fillStyle = "#52565e";
+                ctx.fillRect(px + rand * (ts - 5), py + rand2 * (ts - 5), 3, 2);
+            }
         } else if (type === '.' && rand > 0.52) {
             ctx.strokeStyle = "rgba(0,0,0,0.4)";
             ctx.lineWidth = 1;
@@ -178,7 +278,7 @@ Object.assign(Game, {
             ctx.lineTo(px + rand * (ts - 8) + 5, py + rand2 * (ts - 6) + 3);
             ctx.stroke();
             if (rand > 0.8) {
-                ctx.fillStyle = "#34322e";
+                ctx.fillStyle = "#3c3732";
                 ctx.fillRect(px + rand2 * (ts - 4), py + rand * (ts - 4), 2, 2);
             }
         }
@@ -295,13 +395,45 @@ Object.assign(Game, {
         const rand = this.pseudoRand(x, y);
         const sway = Math.sin(time / 1000 + x) * 2;
         const biome = this.state?.currentBiome || 'wasteland';
-        const isLush = biome === 'forest' || biome === 'jungle' || (this.state?.zone && this.state.zone.includes('Arroyo'));
+        const isOasis = !!(this.state?.zone && this.state.zone.includes('Arroyo'));
+
+        if (biome === 'desert') {
+            // Wüsten-Kaktus / Dornengestrüpp
+            ctx.fillStyle = "rgba(0,0,0,0.35)";
+            ctx.beginPath(); ctx.ellipse(px + ts / 2, py + ts - 4, ts / 3.5, ts / 7, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = rand > 0.5 ? "#3f6b2e" : "#4d7c36";
+            ctx.fillRect(px + ts * 0.44, py + ts * 0.25, ts * 0.14, ts * 0.65);
+            ctx.fillRect(px + ts * 0.24, py + ts * 0.42, ts * 0.2, ts * 0.11);
+            ctx.fillRect(px + ts * 0.24, py + ts * 0.30, ts * 0.10, ts * 0.18);
+            ctx.fillRect(px + ts * 0.58, py + ts * 0.50, ts * 0.18, ts * 0.10);
+            ctx.fillRect(px + ts * 0.66, py + ts * 0.36, ts * 0.10, ts * 0.20);
+            return;
+        }
+
         ctx.fillStyle = "rgba(0,0,0,0.42)"; ctx.beginPath(); ctx.ellipse(px + ts / 2, py + ts - 4, ts / 2.8, ts / 6, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#4e342e"; ctx.fillRect(px + ts / 2 - 2.5, py + ts * 0.48, 5, ts * 0.5);
+        ctx.fillStyle = biome === 'swamp' ? "#2f2a22" : "#4e342e"; ctx.fillRect(px + ts / 2 - 2.5, py + ts * 0.48, 5, ts * 0.5);
         ctx.fillStyle = "#3e2723"; ctx.fillRect(px + ts / 2 - 1, py + ts * 0.52, 2, ts * 0.44);
-        const outer = isLush ? (rand > 0.5 ? "#1b5e20" : "#2e7d32") : (rand > 0.5 ? "#335c2c" : "#44542d");
-        const mid = isLush ? (rand > 0.5 ? "#388e3c" : "#43a047") : (rand > 0.5 ? "#4b753f" : "#5b6d3c");
-        const hi = isLush ? "#66bb6a" : "#778f52";
+
+        let outer = rand > 0.5 ? "#3a492a" : "#48442c";
+        let mid = rand > 0.5 ? "#54633a" : "#5e5738";
+        let hi = "#778552";
+        if (biome === 'forest' || isOasis) {
+            outer = rand > 0.5 ? "#1b5e20" : "#2e7d32";
+            mid = rand > 0.5 ? "#388e3c" : "#43a047";
+            hi = "#66bb6a";
+        } else if (biome === 'jungle') {
+            outer = rand > 0.5 ? "#064e3b" : "#065f46";
+            mid = rand > 0.5 ? "#059669" : "#10b981";
+            hi = "#34d399";
+        } else if (biome === 'swamp') {
+            outer = rand > 0.5 ? "#2d4026" : "#3a4f2c";
+            mid = rand > 0.5 ? "#4a6335" : "#55723d";
+            hi = "#78924d";
+        } else if (biome === 'mountain' || biome === 'city') {
+            outer = rand > 0.5 ? "#3b4238" : "#46493d";
+            mid = rand > 0.5 ? "#525849" : "#5b5e4d";
+            hi = "#717762";
+        }
         ctx.fillStyle = outer;
         ctx.beginPath(); ctx.arc(px + ts / 2 + sway, py + ts * 0.5, ts / 2.5, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = mid;
@@ -328,7 +460,13 @@ Object.assign(Game, {
         const rand = this.pseudoRand(x, y);
         if(rand < 0.6) return;
         const sway = Math.sin(time / 500 + x * y) * 3;
-        ctx.strokeStyle = (rand > 0.8) ? "#7cb342" : "#558b2f"; ctx.lineWidth = 1;
+        const biome = this.state?.currentBiome || 'wasteland';
+        if (biome === 'desert') ctx.strokeStyle = (rand > 0.8) ? "#c2a35d" : "#9c7e42";
+        else if (biome === 'jungle') ctx.strokeStyle = (rand > 0.8) ? "#34d399" : "#10b981";
+        else if (biome === 'swamp') ctx.strokeStyle = (rand > 0.8) ? "#84a955" : "#5e7a3b";
+        else if (biome === 'mountain' || biome === 'city') ctx.strokeStyle = (rand > 0.8) ? "#889182" : "#676f61";
+        else ctx.strokeStyle = (rand > 0.8) ? "#7cb342" : "#558b2f";
+        ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(px+10, py+ts); ctx.lineTo(px+10+sway, py+ts-8); ctx.stroke();
     },
 
@@ -1408,6 +1546,17 @@ Object.assign(Game, {
     drawWanderer: function(ctx,x,y,time) {
         const ts = this.TILE; const px = x * ts + ts / 2; const py = y * ts + ts / 2;
         const b = Math.abs(Math.sin((time || 0) / 300)) * 2.5;
+        const biome = this.state?.currentBiome || 'wasteland';
+        const coatMap = {
+            desert: '#d97706',
+            forest: '#16a34a',
+            jungle: '#10b981',
+            swamp: '#65a30d',
+            mountain: '#64748b',
+            city: '#0ea5e9',
+            wasteland: '#0284c7'
+        };
+        const coat = coatMap[biome] || '#0ea5e9';
         ctx.save(); ctx.translate(px, py - b);
         // Bodenschatten
         ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
@@ -1415,9 +1564,9 @@ Object.assign(Game, {
         // Wanderstab
         ctx.strokeStyle = "#92400e"; ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.moveTo(6, -6); ctx.lineTo(8, 9); ctx.stroke();
-        // Rucksack & Mantel
+        // Rucksack & Mantel (biomspezifisch)
         ctx.fillStyle = "#57534e"; ctx.fillRect(-6, -3, 12, 10);
-        ctx.fillStyle = "#0ea5e9"; ctx.fillRect(-4, -2, 8, 8);
+        ctx.fillStyle = coat; ctx.fillRect(-4, -2, 8, 8);
         // Oedland-Hut (Krempe + Krone)
         ctx.fillStyle = "#78350f";
         ctx.beginPath(); ctx.ellipse(0, -6, 7.5, 3, 0, 0, Math.PI * 2); ctx.fill();
