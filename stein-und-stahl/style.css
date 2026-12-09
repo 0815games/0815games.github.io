@@ -1067,14 +1067,29 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   opacity: 1;
   transition: opacity .45s ease, transform .55s ease;
 }
+/* Hinter dem Titelbild liegt dasselbe gemalte Tal wie hinter dem Menü, stark
+   abgedunkelt. Das füllt die leere Fläche, ohne mit der Wortmarke zu ringen. */
+.intro-title-art {
+  position: absolute;
+  inset: 0;
+  background: url("assets/art/menu.jpg") center / cover no-repeat;
+  opacity: .5;
+  filter: brightness(.55) saturate(.85);
+}
+.intro-stage > *:not(.intro-title-art) { position: relative; z-index: 1; }
 .intro-stage.out { opacity: 0; transform: scale(1.04); }
 .intro-stage[hidden] { display: none; }
 /* Das gemalte Wappen trägt das Titelbild; es erscheint mit einem kurzen
    Aufziehen, damit der Vorspann nicht kalt beginnt. */
 .intro-emblem {
-  width: clamp(120px, 24vh, 260px);
+  width: clamp(130px, 27vh, 300px);
   height: auto;
   display: block;
+  /* Das Wappen ist ein Rechteck mit fast schwarzen Ecken; auf dem braunen
+     Grund stand es dadurch als Kasten im Bild. Die Maske blendet die Ränder
+     weich aus, das Schild selbst bleibt vollständig. */
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 52%, transparent 76%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 52%, transparent 76%);
   filter: drop-shadow(0 10px 22px #000a);
   animation: emblem-in .9s cubic-bezier(.2, .8, .2, 1) both;
 }

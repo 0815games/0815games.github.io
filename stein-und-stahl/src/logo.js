@@ -623,7 +623,10 @@ export function drawLogo(ctx, opts = {}) {
     if (emblem) seal(0, top - height * 0.02, ew, len, 0.58);
     drawWordAnimated(ctx, GAME_TITLE, tx, top, cap, textW, time, done, 820);
     if (subtitle) {
-      drawSubAnimated(ctx, GAME_SUBTITLE, tx + textW / 2, top + cap * 1.14, cap * 0.26, time, done, 1850, true);
+      // Unter der Grundlinie: textY + cap ist die Grundlinie, darunter braucht
+      // der Untertitel Abstand. Vorher saß er bei cap * 1.14 direkt in der
+      // Wortmarke („0815 GAMES" über den Buchstaben).
+      drawSubAnimated(ctx, GAME_SUBTITLE, tx + textW / 2, top + cap + cap * 0.30, cap * 0.24, time, done, 1850, true);
     }
   } else {
     // Siegel über der Wortmarke, alles mittig in der Fläche.
@@ -635,14 +638,19 @@ export function drawLogo(ctx, opts = {}) {
     let cap = Math.min(height * 0.205, textW / natAt(1));
     const subCap = cap * 0.26;
     const gap = height * 0.045;
-    const blockH = (emblem ? eh + gap : 0) + cap + (subtitle ? subCap * 2.6 : 0);
+    const blockH = (emblem ? eh + gap : 0) + cap + (subtitle ? subCap * 2.9 : 0);
     const top = Math.max(0, (height - blockH) / 2);
     const len = eh * 0.86;
     if (emblem) seal((width - ew) / 2, top, ew, len, 0.6);
     const textY = top + (emblem ? eh + gap : 0);
-    drawWordAnimated(ctx, GAME_TITLE, (width - textW) / 2, textY, cap, textW, time, done, 880);
+    // `textW` war als Zeichenbreite an drawWord gegeben — drawWord streckt
+    // daraufhin die Lettern, und zwar über die geplante Versalhöhe hinaus
+    // (auf dem Foto lag der Untertitel deshalb mitten in der Wortmarke). Jetzt
+    // wird die Wortmarke mit der Höhe gezeichnet, die auch eingeplant ist.
+    const titleW = natAt(cap);
+    drawWordAnimated(ctx, GAME_TITLE, (width - titleW) / 2, textY, cap, titleW, time, done, 880);
     if (subtitle) {
-      drawSubAnimated(ctx, GAME_SUBTITLE, width / 2, textY + cap * 1.20, subCap, time, done, 1880, true);
+      drawSubAnimated(ctx, GAME_SUBTITLE, width / 2, textY + cap + subCap * 1.5, subCap, time, done, 1880, true);
     }
   }
   ctx.restore();
