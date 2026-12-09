@@ -28,7 +28,7 @@ jobs:
           const srv = createServer(async (req,res)=>{ try { const u=decodeURIComponent(req.url.split('?')[0]); const f=join(process.cwd(), u==='/'?'/index.html':u); res.writeHead(200,{'content-type':T[extname(f)]||'application/octet-stream'}); res.end(await readFile(f)); } catch { res.writeHead(404).end(); } });
           await new Promise(r=>srv.listen(0,'127.0.0.1',r));
           const base = `http://127.0.0.1:${srv.address().port}`;
-          const b = await puppeteer.launch({ args:['--no-sandbox'] });
+          const b = await puppeteer.launch({ args:['--no-sandbox'], protocolTimeout: 300000 });
           const out = []; const errs = [];
           const p = await b.newPage();
           await p.setViewport({ width: 1600, height: 900 });
@@ -40,13 +40,15 @@ jobs:
           await p.screenshot({ path: 'shots/menu.png' });
 
           // Vorspann ansehen (Titelbild + erstes Bild)
-          await p.evaluate(() => window.__steinUndStahl.intro.play(0));
+          // Kein Promise zurückgeben: `play` löst erst am Ende des Vorspanns auf,
+          // puppeteer wartet sonst bis zum Zeitlimit und der Lauf stirbt.
+          await p.evaluate(() => { window.__steinUndStahl.intro.play(0); });
           await new Promise(r=>setTimeout(r, 1500));
           await p.screenshot({ path: 'shots/intro-logo.png' });
-          await p.evaluate(() => window.__steinUndStahl.intro.next());
+          await p.evaluate(() => { window.__steinUndStahl.intro.next(); });
           await new Promise(r=>setTimeout(r, 900));
           await p.screenshot({ path: 'shots/intro-1.png' });
-          await p.evaluate(() => window.__steinUndStahl.intro.skip());
+          await p.evaluate(() => { window.__steinUndStahl.intro.skip(); });
 
           // Partie auf jeder Kartenart: Grundriss und Kennzahlen
           const maps = ['tal','delta','insel','gebirge'];

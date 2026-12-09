@@ -305,6 +305,38 @@ function panBy(dxScreen, dyScreen, zoom = ui.camera.zoom) {
   return Math.abs(ui.camera.x - wantX) > 0.001 || Math.abs(ui.camera.y - wantY) > 0.001;
 }
 
+/**
+ * Startzoom: so weit heraus, dass das eigene Dorf ganz ins Bild passt.
+ *
+ * Auf dem Handy im Hochformat ist das Bild nur 390 Punkte breit, bei Zoom 1
+ * deckt die Raute dort keine vier Kacheln ab — das 4×4 große Dorfzentrum ragte
+ * deshalb über den Bildrand (gemeldet als „Haus abgeschnitten"). Der Zoom wird
+ * darum aus der Bildbreite gerechnet: das Dorf soll höchstens 70 % davon
+ * füllen, mehr als 1:1 wird aber nicht hineingezoomt.
+ */
+const START_VILLAGE = 4;   // Kantenlänge des Dorfzentrums in Kacheln
+function startupZoom(w = screenW()) {
+  const villageW = START_VILLAGE * 2 * ISO_HW;   // Rautenbreite bei Zoom 1
+  return Math.max(0.5, Math.min(1, (w * 0.7) / villageW));
+}
+
+/**
+ * Blick auf das eigene Dorf setzen: passender Zoom, und der Mittelpunkt wird um
+ * den Streifen angehoben, den Kopfzeile und Bauleiste am Handy verdecken.
+ */
+function frameStartVillage(tx, ty) {
+  const zoom = startupZoom();
+  ui.camera.zoom = zoom;
+  const topH = document.querySelector('.topbar')?.getBoundingClientRect().height || 0;
+  // Im Hochformat deckt die Bauleiste unten rund ein Drittel ab. Solange sie
+  // nicht offen ist, bleibt der Streifen trotzdem frei — sonst springt die
+  // Karte, sobald man das erste Gebäude auswählt.
+  const barH = screenW() <= 760 && screenH() > screenW() ? screenH() * 0.30 : 0;
+  const lift = Math.max(0, (barH - topH) / 2);
+  const d = lift / (2 * ISO_HH * zoom);
+  centerOn(tx + d, ty + d, true);
+}
+
 function centerOn(x, y, instant = false) {
   ui.camera.x = x;
   ui.camera.y = y;
@@ -4394,7 +4426,10 @@ function focusHomeVillage(instant = true) {
   if (!tc) return;
   const x = tc.tx + (tc.w || 3) / 2;
   const y = tc.ty + (tc.h || 3) / 2;
-  centerOn(x, y, instant);
+  // Mit demselben Blick wie beim Start: sonst landet man auf dem Handy wieder
+  // mitten im Dach des Dorfzentrums.
+  frameStartVillage(x, y);
+  if (!instant) clampCamera();
 }
 
 async function beginNewGame(difficulty = 'normal', restore = null) {
@@ -4527,14 +4562,16 @@ function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
   ui.paused = false;
   const tc = game.townCenter(0);
   const tcX = tc ? tc.tx + tc.w / 2 : 10, tcY = tc ? tc.ty + tc.h / 2 : 10;
-  centerOn(tcX, tcY, true);
+  // Auf kleinen Bildschirmen erst den passenden Zoom setzen, dann blicken.
+  frameStartVillage(tcX, tcY);
   resize();
   if (opts.fly) {
     // Kameraflug: weit weg anfangen und zum Dorfzentrum gleiten.
-    ui.camera.zoom = 0.62;
+    const ziel = startupZoom();
+    ui.camera.zoom = ziel * 0.62;
     ui.camera.x = tcX + 6;
     ui.camera.y = tcY + 5;
-    ui.flyTo = { x: tcX, y: tcY, zoom: 1, t: 0, dur: 1.6 };
+    ui.flyTo = { x: ui.camera.x, y: ui.camera.y, zoom: ziel, t: 0, dur: 1.6 };
   } else {
     ui.flyTo = null;
   }

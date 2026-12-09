@@ -685,5 +685,34 @@ test('Neue Partie schließt das Menü und startet die Uhr', () => {
   assert.match(body, /els\.overlay\.hidden = true/, 'Menü bleibt nach Partiestart offen');
   assert.match(body, /ui\.paused = false/, 'Partie bleibt nach dem Start auf Pause');
   assert.match(mainSrc, /const tc = game\.townCenter\(0\);/, 'eigenes Dorfzentrum wird nicht gesucht');
-  assert.match(mainSrc, /centerOn\(tcX, tcY, true\)/, 'Kamera steht nicht beim eigenen Dorf');
+  assert.match(mainSrc, /frameStartVillage\(tcX, tcY\)/, 'Kamera steht nicht beim eigenen Dorf');
+});
+
+test('Startblick zeigt das ganze Dorfzentrum (Hochformat-Fehler)', () => {
+  // Auf 390 × 844 Punkten ragte das Dorfzentrum über den Bildrand: bei Zoom 1
+  // deckt die Raute nur gut drei Kacheln Breite ab. Der Startzoom muss deshalb
+  // aus der Bildbreite kommen, nicht fest 1 sein.
+  const start = mainSrc.indexOf('function startupZoom(');
+  assert.ok(start > 0, 'Startzoom wird nicht berechnet');
+  const body = mainSrc.slice(start, start + 600);
+  assert.match(body, /START_VILLAGE \* 2 \* ISO_HW/, 'Startzoom kennt die Dorfbreite nicht');
+  assert.match(body, /w \* 0\.7/, 'Dorf darf wieder die ganze Breite füllen und wird abgeschnitten');
+  assert.match(body, /Math\.max\(0\.5, Math\.min\(1,/, 'Startzoom ist nach oben oder unten offen');
+  // Der Blick setzt denselben Zoom wie der Start — „H zum Dorf“ springt sonst
+  // wieder in die Nahansicht.
+  const home = mainSrc.slice(mainSrc.indexOf('function focusHomeVillage('));
+  assert.match(home.slice(0, 600), /frameStartVillage\(x, y\)/, 'Dorfsprung nutzt nicht den Startblick');
+});
+
+test('Wortmarke hat für jedes Zeichen eine Form', async () => {
+  // Das D fehlte in der Glyphentabelle — im Menü stand „STURM ÜBER EM TAL“.
+  const logo = await import('../src/logo.js');
+  for (const ch of logo.GAME_TITLE) {
+    if (ch === ' ') continue;
+    assert.ok(logo.hasGlyph(ch), `Für „${ch}“ gibt es keine Form`);
+  }
+  for (const ch of logo.GAME_SUBTITLE) {
+    if (ch === ' ') continue;
+    assert.ok(logo.hasGlyph(ch), `Für „${ch}“ gibt es keine Form`);
+  }
 });
