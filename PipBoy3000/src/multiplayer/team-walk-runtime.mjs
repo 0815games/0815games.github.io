@@ -42,6 +42,14 @@ export function createTeamWalkRuntime({runtime,makeWalker}) {
             try {return await runtime.pulse();}
             catch(error) {phase='failed';try {shutWalker();} catch {} throw error;}
         },
+        rebindWalker(){
+            if (!stillActive()) throw new Error('Laufablauf nicht aktiv.');
+            shutWalker();
+            walker=makeWalker();
+            if (!walker || ['start','move','stop'].some(k=>typeof walker[k]!=='function')) {walker=null;throw new Error('Laufcontroller fehlt.');}
+            walker.start();
+            return true;
+        },
         async stop(){
             if (!['active','failed'].includes(phase)) throw new Error('Laufablauf nicht aktiv.');
             phase='stopping';

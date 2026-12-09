@@ -328,6 +328,30 @@ window.Game = {
         if (typeof this.buffBonus === 'function') v += this.buffBonus(key);
         return v;
     },
+    addNotebookNote: function(note) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return null;
+        if (!this.state || !note || typeof note.text !== 'string') return null;
+        if (!Array.isArray(this.state.notebook)) this.state.notebook = [];
+        const sx = Number.isInteger(Number(note.sectorX)) ? Number(note.sectorX) : null;
+        const sy = Number.isInteger(Number(note.sectorY)) ? Number(note.sectorY) : null;
+        const keyId = note.id || `${note.title || 'note'}@${sx},${sy}:${note.text.slice(0, 40)}`;
+        const existing = this.state.notebook.find(n => n && n.id === keyId);
+        if (existing) return existing;
+        const entry = {
+            id: keyId,
+            title: String(note.title || 'Ödland-Hinweis'),
+            text: String(note.text),
+            sectorX: sx,
+            sectorY: sy,
+            source: String(note.source || 'Unbekannt'),
+            category: String(note.category || 'hinweis'),
+            at: Date.now()
+        };
+        this.state.notebook.unshift(entry);
+        if (this.state.notebook.length > 60) this.state.notebook.length = 60;
+        return entry;
+    },
+
     expToNextLevel: function(l) { return Math.floor(100 * Math.pow(l, 1.5)); },
     
     gainExp: function(amount) { if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -510,8 +534,30 @@ window.Game = {
                     if (neu) { Navigation.setzen(neu.x, neu.y); Navigation.aktualisiere(); }
                 }
             }
+            if (q.id === 'q_start' && typeof WorldGen !== 'undefined' && WorldGen.locations?.city && typeof this.addNotebookNote === 'function') {
+                const c = WorldGen.locations.city;
+                this.addNotebookNote({
+                    id: 'signal_rusty_springs',
+                    title: 'Funkpeilung: Rusty Springs',
+                    text: `Ein verstärktes Handelssignal führt nach Rusty Springs in Sektor [${c.x}, ${c.y}]. Dort findest du Waffenhändler, Klinik und Werkbank.`,
+                    sectorX: c.x,
+                    sectorY: c.y,
+                    source: 'Pip-Boy Notfunk',
+                    category: 'ort'
+                });
+            }
             this.saveGame(true);
             this.checkNewQuests();
+            if (q.id === 'q_start' && !this.state.trackedQuestId) {
+                const explore = this.state.activeQuests.find(aq => aq && aq.id === 'q_explore');
+                if (explore) {
+                    this.state.trackedQuestId = 'q_explore';
+                    if (typeof Navigation !== 'undefined' && Navigation.zielAusQuest) {
+                        const qz = Navigation.zielAusQuest('q_explore');
+                        if (qz) { Navigation.setzen(qz.x, qz.y); Navigation.aktualisiere(); }
+                    }
+                }
+            }
             if(typeof UI !== 'undefined' && UI.updateQuestTracker) UI.updateQuestTracker();
         } finally {
             this._completingQuestIds.delete(q.id);
@@ -804,7 +850,7 @@ window.Game = {
                     equip: { weapon: startWeapon, body: startBody }, 
                     inventory: [], hp: 100, maxHp: 100, xp: 0, lvl: 1, caps: hardcoreMode ? 25 : 50, ammo: 0, statPoints: 0, perkPoints: 0, perks: {}, 
                     camp: null, zeltStarthilfeErhalten: true, rads: 0, kills: 0, view: 'map', zone: 'Ödland', inDialog: false, isGameOver: false,
-                    explored: {}, visitedSectors: [`${startSector.x},${startSector.y}`],
+                    explored: {}, visitedSectors: [`${startSector.x},${startSector.y}`], discoveredPOIs: {}, notebook: [], triggeredEvents: {},
                     activeQuests: [], completedQuests: [], knownRecipes: ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo'],
                     hiddenItems: {}, shop: { nextRestock: 0, stock: {}, merchantCaps: 1000 }, minigameTrained: {}, startTime: Date.now()
                 };

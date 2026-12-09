@@ -893,7 +893,7 @@ Object.assign(Game, {
             if(tile.t === 'R') this.drawRaider(ctx, tile.x, tile.y, time);
             if(tile.t === 'K') this.drawTower(ctx, tile.x, tile.y, time);
             if(tile.t === 'N') this.drawCaravan(ctx, tile.x, tile.y, time);
-            if(['X', '?', 'v', 'E', 'B'].includes(tile.t)) this.drawTile(ctx, tile.x, tile.y, tile.t);
+            if(['X', '?', '!', 'v', 'E', 'B'].includes(tile.t)) this.drawTile(ctx, tile.x, tile.y, tile.t);
         });
 
         visibleTiles.forEach(tile => {
@@ -1647,6 +1647,15 @@ Object.assign(Game, {
                 ctx.strokeStyle='rgba(232, 121, 249, 0.85)'; ctx.lineWidth=1.5;
                 ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI*2); ctx.fill(); ctx.stroke();
                 dI('?','#f0abfc',17);
+                ctx.restore();
+                break;
+            case '!':
+                ctx.save();
+                ctx.fillStyle='rgba(120, 53, 15, 0.55)';
+                ctx.strokeStyle='rgba(250, 204, 21, 0.95)'; ctx.lineWidth=1.8;
+                ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px+5, py+5, ts-10, ts-10, 4) : ctx.rect(px+5, py+5, ts-10, ts-10);
+                ctx.fill(); ctx.stroke();
+                dI('!','#fde047',18);
                 ctx.restore();
                 break;
         }

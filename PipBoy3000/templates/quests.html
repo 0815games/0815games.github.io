@@ -1,9 +1,16 @@
 <!-- [v0.4.2] -->
 <div class="pip-window">
     <div class="pip-header flex items-center justify-between gap-2">
-        <h1 class="pip-title">AKTIVE AUFGABEN</h1>
+        <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="quests-view-title" class="pip-title">AKTIVE AUFGABEN</h1>
+            <div class="flex items-center gap-1 ml-1">
+                <button type="button" id="quests-tab-btn" class="action-button px-2.5 py-1 text-xs font-bold border-[#39ff14] text-[#39ff14]" onclick="UI.renderQuests('quests')">📋 AUFGABEN</button>
+                <button type="button" id="notebook-tab-btn" class="action-button px-2.5 py-1 text-xs font-bold border-green-800 text-green-400" onclick="UI.renderQuests('notebook')">📓 NOTIZBUCH</button>
+            </div>
+        </div>
         <button type="button" class="action-button pip-back-btn" onclick="UI.switchView('map')">ZURÜCK</button>
     </div>
 
     <div id="quest-list" class="w-full space-y-3 pb-4"></div>
 </div>
+

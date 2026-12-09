@@ -1240,11 +1240,34 @@ Object.assign(UI, {
                             <div class="text-[10px] font-mono text-cyan-400 tracking-widest">${npc.role}</div>
                         </div>
                     </div>
+                    <button type="button" data-town-note="${npc.id}" class="action-button text-[11px] px-2 py-0.5 border-cyan-600 text-cyan-300" style="min-height: 1.5rem; margin: 0;">📓 NOTIEREN</button>
                 </div>
                 <div class="text-sm italic text-green-200/90">${npc.line}</div>
                 <div class="text-xs font-mono text-green-400 bg-black/50 border border-green-900 px-2 py-1">💡 ${npc.tip}</div>
                 ${npc.gift ? `<div class="flex justify-end"><button type="button" data-gift="${npc.id}" class="action-button text-xs px-3 py-1 font-bold ${claimed ? 'opacity-50' : 'border-yellow-400 text-yellow-300'}" ${claimed ? 'disabled' : ''}>${claimed ? '✓ BEREITS ERHALTEN' : `🎁 ANNEHMEN: ${npc.gift.label}`}</button></div>` : ''}
             `;
+            const noteBtn = card.querySelector(`[data-town-note="${npc.id}"]`);
+            if (noteBtn) {
+                noteBtn.onclick = () => {
+                    const m = String(npc.tip || '').match(/\[(\d+)\s*,\s*(\d+)\]/);
+                    if (typeof Game.addNotebookNote === 'function') {
+                        Game.addNotebookNote({
+                            id: `town_${cid}_${npc.id}`,
+                            title: `Hinweis von ${npc.name}`,
+                            text: npc.tip,
+                            sectorX: m ? Number(m[1]) : null,
+                            sectorY: m ? Number(m[2]) : null,
+                            source: `${npc.name} (Stadtplatz)`,
+                            category: 'geruecht'
+                        });
+                        if (typeof Game.saveGame === 'function') Game.saveGame();
+                    }
+                    noteBtn.disabled = true;
+                    noteBtn.classList.add('opacity-50');
+                    noteBtn.textContent = '✓ NOTIERT';
+                    if (UI.log) UI.log(`Notizbuch-Eintrag von ${npc.name} gespeichert.`, 'text-cyan-300');
+                };
+            }
             const giftBtn = card.querySelector(`[data-gift="${npc.id}"]`);
             if (giftBtn && npc.gift) {
                 giftBtn.onclick = () => {

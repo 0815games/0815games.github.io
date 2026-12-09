@@ -399,9 +399,30 @@
             if (xpBar) {
                 const fillEl = document.getElementById('hud-xp-hold-fill');
                 let holdState = null;
+                let xpDetailTimer = null;
 
-                const cancelHold = () => {
+                const toggleXpDetail = () => {
+                    if (typeof Game === 'undefined' || !Game.state) return;
+                    if (xpDetailTimer) { clearTimeout(xpDetailTimer); xpDetailTimer = null; }
+                    if (this._xpDetailActive) {
+                        this._xpDetailActive = false;
+                        this._xpDetailUntil = 0;
+                    } else {
+                        this._xpDetailActive = true;
+                        this._xpDetailUntil = Date.now() + 4500;
+                        xpDetailTimer = setTimeout(() => {
+                            xpDetailTimer = null;
+                            this._xpDetailActive = false;
+                            this._xpDetailUntil = 0;
+                            if (typeof this.update === 'function') this.update();
+                        }, 4600);
+                    }
+                    if (typeof this.update === 'function') this.update();
+                };
+
+                const cancelHold = (treatAsTap = false) => {
                     if (!holdState) return;
+                    const wasQuickTap = treatAsTap && (Date.now() - holdState.startedAt < HOLD_VISUAL_DELAY_MS);
                     clearTimeout(holdState.visualTimer);
                     clearTimeout(holdState.fireTimer);
                     holdState = null;
@@ -410,6 +431,9 @@
                         fillEl.style.transition = 'none';
                         fillEl.style.width = '0%';
                     }
+                    if (wasQuickTap && !document.getElementById('bug-report-overlay')) {
+                        toggleXpDetail();
+                    }
                 };
 
                 const startHold = (clientX, clientY, viaPointer) => {
@@ -417,6 +441,7 @@
                     const state = {
                         startX: Number(clientX || 0),
                         startY: Number(clientY || 0),
+                        startedAt: Date.now(),
                         viaPointer: Boolean(viaPointer),
                         visualTimer: null,
                         fireTimer: null
@@ -437,7 +462,7 @@
 
                     state.fireTimer = setTimeout(() => {
                         if (holdState !== state) return;
-                        cancelHold();
+                        cancelHold(false);
                         if (typeof this.openQuickBugReport === 'function') {
                             this.openQuickBugReport('xp-hold');
                         }
@@ -454,11 +479,11 @@
                         if (!holdState) return;
                         const dx = Math.abs((e.clientX || 0) - holdState.startX);
                         const dy = Math.abs((e.clientY || 0) - holdState.startY);
-                        if (dx > HOLD_MOVE_TOLERANCE_PX || dy > HOLD_MOVE_TOLERANCE_PX) cancelHold();
+                        if (dx > HOLD_MOVE_TOLERANCE_PX || dy > HOLD_MOVE_TOLERANCE_PX) cancelHold(false);
                     });
-                    xpBar.addEventListener('pointerup', cancelHold);
-                    xpBar.addEventListener('pointercancel', cancelHold);
-                    xpBar.addEventListener('pointerleave', cancelHold);
+                    xpBar.addEventListener('pointerup', () => cancelHold(true));
+                    xpBar.addEventListener('pointercancel', () => cancelHold(false));
+                    xpBar.addEventListener('pointerleave', () => cancelHold(false));
                 }
 
                 // Fallback fuer Umgebungen ohne PointerEvent oder Touch-Emulation
@@ -466,8 +491,8 @@
                     if (e.button !== 0 || holdState) return;
                     startHold(e.clientX, e.clientY, false);
                 });
-                xpBar.addEventListener('mouseup', () => { if (holdState && !holdState.viaPointer) cancelHold(); });
-                xpBar.addEventListener('mouseleave', () => { if (holdState && !holdState.viaPointer) cancelHold(); });
+                xpBar.addEventListener('mouseup', () => { if (holdState && !holdState.viaPointer) cancelHold(true); });
+                xpBar.addEventListener('mouseleave', () => { if (holdState && !holdState.viaPointer) cancelHold(false); });
                 xpBar.addEventListener('touchstart', e => {
                     if (holdState) return;
                     const t = e.touches && e.touches[0];
@@ -479,11 +504,11 @@
                     if (!t) return;
                     if (Math.abs(t.clientX - holdState.startX) > HOLD_MOVE_TOLERANCE_PX ||
                         Math.abs(t.clientY - holdState.startY) > HOLD_MOVE_TOLERANCE_PX) {
-                        cancelHold();
+                        cancelHold(false);
                     }
                 }, {passive: true});
-                xpBar.addEventListener('touchend', () => { if (holdState && !holdState.viaPointer) cancelHold(); });
-                xpBar.addEventListener('touchcancel', () => { if (holdState && !holdState.viaPointer) cancelHold(); });
+                xpBar.addEventListener('touchend', () => { if (holdState && !holdState.viaPointer) cancelHold(true); });
+                xpBar.addEventListener('touchcancel', () => { if (holdState && !holdState.viaPointer) cancelHold(false); });
 
                 xpBar.addEventListener('contextmenu', e => {
                     if (holdState) e.preventDefault();
@@ -528,7 +553,11 @@
 
             const trigger = options.trigger || (autoErrorMsg ? 'error-toast' : 'manual');
             this.schliesseMenueUndUnterfenster('bug-report-overlay');
-            if (typeof Game !== 'undefined' && Game.state) Game.state.inDialog = true;
+            const coopPhase = (typeof window !== 'undefined' && window.CoopSession && typeof window.CoopSession.getState === 'function')
+                ? window.CoopSession.getState()?.phase
+                : null;
+            const keepCoopMapActive = coopPhase === 'active' || coopPhase === 'combat';
+            if (!keepCoopMapActive && typeof Game !== 'undefined' && Game.state) Game.state.inDialog = true;
             if (typeof this._trapEigeneOverlays === 'function') this._trapEigeneOverlays();
 
             const crashOverlay = document.getElementById('crash-overlay');
@@ -551,6 +580,7 @@
             const overlay = document.createElement('div');
             overlay.id = 'bug-report-overlay';
             overlay.className = 'unter-header-fenster';
+            if (keepCoopMapActive) overlay.dataset.coopBugNoInDialog = '1';
             if (blockingLayerVisible) {
                 overlay.style.position = 'fixed';
                 overlay.style.inset = '0';

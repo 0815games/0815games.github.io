@@ -68,7 +68,7 @@ window.UI.itemSymbol = function(id, type, groesse) {
     if(!pfad) return svgFallback;
 
     // onerror ersetzt kaputtes <img> sauber durch Phosphor-Vektor-SVG (oder Text-Emoji-Knoten falls SVG blockiert)
-    return `<img src="${pfad}" alt="" class="${klasse} object-contain inline-block align-middle"
+    return `<img src="${pfad}" alt="" class="${klasse} object-contain inline-block align-middle artwork-soft"
                  onerror="if(window.UI&&UI.pipIcon){const s=document.createElement('span');s.className='${klasse} inline-flex items-center justify-center text-[#39ff14]';s.innerHTML=UI.pipIcon(${JSON.stringify(type || '')},'w-full h-full');this.replaceWith(s);}else{this.replaceWith(document.createTextNode(${JSON.stringify(emoji)}));}">`;
 };
 

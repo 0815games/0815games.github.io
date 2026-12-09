@@ -32,6 +32,19 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.91',
+    datum: '2026-11-24',
+    title: 'Koop-Stabilität & V.A.T.S., Notizbuch, Weltkarte, Ödland-Ereignisse & Artwork-Schliff',
+    punkte: [
+      'Koop-Bugreport & Sektorrand behoben: Der Bug-Report setzt im Koop kein `inDialog` mehr und blockiert das Spielfeld sauber ohne `GAST-SPEICHERUNG UNTERBROCHEN` oder `api.leave()`. Sowohl Host als auch Gast können am Sektorrand den Kartenwechsel vorschlagen; nach Rückkehr/Alt-Save und Installation im neuen Sektor wird `walkRuntime.rebindWalker()` erneuert und ein fehlender besuchter Host-Sektor nachhydriert.',
+      'Koop-Kampf mit V.A.T.S.-Trefferchancen & Schadensvorschau je Körperteil (`KOPF`, `KÖRPER`, `BEINE`) sowie klarem Banner („PARTNER AM ZUG – du bist danach an der Reihe“).',
+      'Weltkarte mit 3-Stufen-Aufdeckung (Start: nur Vault 101 → Sektor erreicht: allgemeines Signal `❓` → POI im Sektor gefunden: exakter Ort & Name) sowie überarbeiteter Start-Questkette (`Überleben 101` → Funkpeilung `Rusty Springs` → `Der Packesel`).',
+      'Notizbuch als eigener Reiter direkt neben den Aufgaben (`📋 AUFGABEN` | `📓 NOTIZBUCH`): Ödland-Wanderer-Fragen & -Tausch sind einmalig (danach ausgegraut), und erhaltene Orts-Hinweise von Wanderern, Karawanen-Spähern oder Stadtbewohnern lassen sich dort samt Sektor-Anpeilung nachschlagen.',
+      'Ödland-Ereignisse erscheinen als sichtbare `[!]`-Felder auf der Sektorkarte statt blinder Zufalls-Popups beim Laufen; Brunnen und Pfützen spawnen deutlich seltener und niemals in Stadt-, Vault-, Geisterstadt-, Dungeon- oder Zelt-Sektoren.',
+      'EXP-Leiste zeigt per kurzem Tippen aktuelle und noch fehlende XP bis zum nächsten Level (1s gedrückt halten öffnet weiter den Bug-Report); Karawanen-Modals verhindern horizontales Wischen auf Mobilgeräten und Kampf-/Item-Artworks blenden nahtlos ohne rechteckige Boxen ins Pip-Boy-Display ein.'
+    ]
+  },
+  {
     version: '14.0.90',
     datum: '2026-11-24',
     title: 'Koop-Performance, Bug-Report im Koop, Popup-Kontraste & schlankeres Koop-HUD',

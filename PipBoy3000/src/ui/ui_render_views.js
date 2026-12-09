@@ -953,18 +953,18 @@ Object.assign(UI, {
             let insertAnchor = headerWrap;
             if (monsterImgPath) {
                 const frame = document.createElement('div');
-                frame.className = `vats-monster-frame relative mx-auto mb-1.5 w-full max-w-[260px] sm:max-w-[300px] aspect-[16/9] border ${enemy.isLegendary ? 'border-yellow-500/80 shadow-[0_0_20px_rgba(234,179,8,0.28)]' : 'border-green-600/70 shadow-[0_0_18px_rgba(57,255,20,0.18)]'} bg-black/75 overflow-hidden z-[10] flex items-center justify-center rounded shrink-0`;
+                frame.className = `vats-monster-frame relative mx-auto mb-1.5 w-full max-w-[200px] sm:max-w-[230px] aspect-square bg-transparent overflow-hidden z-[10] flex items-center justify-center shrink-0`;
                 frame.innerHTML = `
-                    <svg viewBox="0 0 160 90" aria-hidden="true" class="absolute inset-0 w-full h-full pointer-events-none z-10 opacity-35">
-                        <circle cx="80" cy="45" r="34" fill="none" stroke="#39ff14" stroke-width="0.8" stroke-dasharray="4 3"/>
-                        <circle cx="80" cy="45" r="20" fill="none" stroke="#39ff14" stroke-width="0.6"/>
-                        <line x1="12" y1="45" x2="148" y2="45" stroke="#39ff14" stroke-width="0.5" stroke-opacity="0.6"/>
-                        <line x1="80" y1="6" x2="80" y2="84" stroke="#39ff14" stroke-width="0.5" stroke-opacity="0.6"/>
+                    <svg viewBox="0 0 160 160" aria-hidden="true" class="absolute inset-0 w-full h-full pointer-events-none z-10 opacity-30">
+                        <circle cx="80" cy="80" r="62" fill="none" stroke="#39ff14" stroke-width="0.8" stroke-dasharray="4 3"/>
+                        <circle cx="80" cy="80" r="36" fill="none" stroke="#39ff14" stroke-width="0.6"/>
+                        <line x1="12" y1="80" x2="148" y2="80" stroke="#39ff14" stroke-width="0.5" stroke-opacity="0.5"/>
+                        <line x1="80" y1="12" x2="80" y2="148" stroke="#39ff14" stroke-width="0.5" stroke-opacity="0.5"/>
                     </svg>
-                    <div class="absolute top-1 left-1 w-3 h-3 border-t-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
-                    <div class="absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
-                    <div class="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
-                    <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
+                    <div class="absolute top-1 left-1 w-3 h-3 border-t-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20 opacity-75"></div>
+                    <div class="absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20 opacity-75"></div>
+                    <div class="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20 opacity-75"></div>
+                    <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20 opacity-75"></div>
                     <div class="vats-scope-scan z-20" aria-hidden="true"></div>
                     <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150 artwork-soft relative z-10" onerror="this.closest('.vats-monster-frame')?.remove()">
                     <div id="vats-reticle-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
