@@ -704,6 +704,20 @@ test('Startblick zeigt das ganze Dorfzentrum (Hochformat-Fehler)', () => {
   assert.match(home.slice(0, 600), /frameStartVillage\(x, y\)/, 'Dorfsprung nutzt nicht den Startblick');
 });
 
+test('Titelbild zeigt das gemalte Wappen statt eines Canvas-Ambosses', async () => {
+  // Der flache Canvas-Amboss neben der Wortmarke war der schwächste Teil des
+  // Vorspanns. Jetzt steht dort das gemalte Schild; logo.js zeichnet nur noch
+  // die Wortmarke (emblem: false), damit sie nicht doppelt erscheint.
+  assert.match(html, /id="intro-emblem"[^>]+emblem-512\.png/, 'gemaltes Wappen fehlt im Vorspann');
+  const introSrc = await readFile(resolve(root, 'src/introplayer.js'), 'utf8');
+  assert.match(introSrc, /emblem: false/, 'Wortmarke zeichnet das Zeichen doppelt');
+  // Das Wappen im Menü nutzt dieselbe kleine Fassung — 3,4 MB sind für ein
+  // 120-px-Bild zu viel Last auf dem Handy.
+  assert.match(mainSrc, /assets\/art\/emblem-512\.png/, 'Menü lädt noch das große Wappen');
+  assert.equal(/assets\/art\/emblem\.png/.test(mainSrc), false, 'großes Wappen hängt noch im Code');
+  assert.equal(/assets\/art\/emblem\.png/.test(html), false, 'großes Wappen hängt noch im HTML');
+});
+
 test('Wortmarke hat für jedes Zeichen eine Form', async () => {
   // Das D fehlte in der Glyphentabelle — im Menü stand „STURM ÜBER EM TAL“.
   const logo = await import('../src/logo.js');

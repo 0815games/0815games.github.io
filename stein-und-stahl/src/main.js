@@ -4204,7 +4204,7 @@ function paintMenuLogo(animate = false) {
  * das Zeichen des Spiels, größer und in Metalloptik.
  */
 /**
- * Wappen im Menü: das gemalte Schild aus assets/art/emblem.png.
+ * Wappen im Menü: das gemalte Schild aus assets/art/emblem-512.png.
  *
  * Vorher zeichnete diese Stelle ein Canvas-Schild mit Hammer und Amboss —
  * sauber, aber ohne Leben. Jetzt steht dort das gemalte Wappen; der Canvas
@@ -4249,7 +4249,9 @@ function paintMenuEmblem() {
     c.drawImage(img, 0, 0, w, h);
   };
   img.onerror = () => { emblemState = 'fail'; drawFallback(); };
-  img.src = new URL('assets/art/emblem.png', document.baseURI).href;
+  // Kleine Fassung: die 3,4 MB große Originaldatei wäre auf dem Handy
+  // unnötiger Ballast für ein 120 px großes Bild.
+  img.src = new URL('assets/art/emblem-512.png', document.baseURI).href;
 }
 
 /**

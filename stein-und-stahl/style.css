@@ -251,6 +251,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   pointer-events: none;
 }
 .toast {
+  position: relative;
   padding: 8px 16px;
   border: 1px solid #d6c48c66;
   border-radius: 999px;
@@ -261,6 +262,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
   animation: toast-in .22s ease-out both;
 }
 .toast.out { opacity: 0; transition: opacity .5s; }
+/* Auf dem Handy im Hochformat liegt unten die Bauleiste. Letzte Meldungen
+   werden deshalb nach oben zwischen Kopfzeile und Minimap geschoben — als
+   schmales Band, nicht als Sprechblase quer über dem Menü. */
+@media (max-width: 760px) and (orientation: portrait) {
+  .alerts { width: calc(100vw - 16px); gap: 4px; }
+  .toast {
+    max-width: 68vw;
+    align-self: flex-start;
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-size: 12px;
+    text-align: left;
+  }
+}
 @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
 
 /* --------------------------------------------------- Tastenhilfe */
@@ -1044,16 +1059,32 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
 .intro-stage {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.6vh, 20px);
   opacity: 1;
   transition: opacity .45s ease, transform .55s ease;
 }
 .intro-stage.out { opacity: 0; transform: scale(1.04); }
 .intro-stage[hidden] { display: none; }
+/* Das gemalte Wappen trägt das Titelbild; es erscheint mit einem kurzen
+   Aufziehen, damit der Vorspann nicht kalt beginnt. */
+.intro-emblem {
+  width: clamp(120px, 24vh, 260px);
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 10px 22px #000a);
+  animation: emblem-in .9s cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes emblem-in {
+  from { opacity: 0; transform: scale(.9) translateY(10px); }
+}
+@media (prefers-reduced-motion: reduce) { .intro-emblem { animation: none; } }
 .intro-logo {
   width: min(94vw, 980px);
-  height: min(72vh, 620px);
+  height: min(30vh, 260px);
   display: block;
 }
 .intro-loading {

@@ -54,10 +54,17 @@ const GLYPHS = {
   B: { w: 0.64, rects: [[0.08, 0.00, T, 1], [0.08, 0.00, 0.42, T], [0.08, 0.40, 0.40, T],
     [0.08, 0.80, 0.42, T], [0.42, 0.00, T, 0.46], [0.40, 0.44, T, 0.52]] },
   // Das D fehlte noch — im Menü stand deshalb „STURM ÜBER EM TAL".
-  D: { w: 0.66, rects: [[0.08, 0.00, T, 1], [0.08, 0.00, 0.40, T], [0.08, 0.80, 0.40, T],
-    [0.44, 0.07, T, 0.86]] },
-  Ü: { w: 0.68, rects: [[0.00, 0.10, T, 0.73], [0.50, 0.10, T, 0.73], [0.00, 0.80, 0.68, T],
-    [0.13, -0.10, 0.12, 0.09], [0.43, -0.10, 0.12, 0.09]] },
+  // Balken oben, unten und links — dazu ein Bogen. Ohne den Bogen war das D
+  // von einem A nicht zu unterscheiden („STURM ÜBER AEM TAL" auf dem Foto).
+  D: { w: 0.68, rects: [[0.08, 0.00, T, 1], [0.08, 0.00, 0.44, T], [0.08, 0.80, 0.44, T]],
+    paths: [[['m', 0.44, 0.00], ['q', 0.665, 0.05, 0.665, 0.50],
+      ['q', 0.665, 0.95, 0.44, 1.00], ['l', 0.44, 0.80],
+      ['q', 0.505, 0.78, 0.505, 0.50], ['q', 0.505, 0.22, 0.44, 0.20], ['z']]] },
+  // Die Umlautpunkte saßen bei -0.10 bis -0.01 — genau über der Oberkante und
+  // damit außerhalb der Fläche, die Titelbild und Wortmarke einplanen. Jetzt
+  // liegen sie innerhalb: U rückt auf 0.14…0.90, die Punkte auf 0.00…0.09.
+  Ü: { w: 0.68, rects: [[0.00, 0.14, T, 0.76], [0.50, 0.14, T, 0.76], [0.00, 0.80, 0.68, T],
+    [0.10, 0.00, 0.15, 0.09], [0.43, 0.00, 0.15, 0.09]] },
 };
 
 /**

@@ -65,7 +65,8 @@ export function createIntro(root, hooks = {}) {
     const pad = Math.min(w, h) * 0.06;
     const lw = Math.min(w - pad * 2, 860);
     const lh = Math.min(h - pad * 2, lw * 0.52);
-    drawLogo(c, { x: (w - lw) / 2, y: (h - lh) / 2, width: lw, height: lh, layout: 'stack' });
+    // Nur die Wortmarke: das Zeichen darüber ist das gemalte Wappen im Bilde.
+    drawLogo(c, { x: (w - lw) / 2, y: (h - lh) / 2, width: lw, height: lh, layout: 'stack', emblem: false });
     logoDrawn = true;
     if (loadingEl) loadingEl.hidden = true;
   }
