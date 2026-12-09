@@ -545,8 +545,8 @@ Object.assign(UI, {
             );
         }
 
-        // 3. Grid
-        ctx.strokeStyle = "rgba(0, 255, 0, 0.1)";
+        // 3. Grid & Sektor-Rahmen
+        ctx.strokeStyle = "rgba(57, 255, 20, 0.13)";
         ctx.lineWidth = 1;
         const gridSize = 50 * s;
         const startGridX = Math.floor(-ox / gridSize);
@@ -558,6 +558,13 @@ Object.assign(UI, {
         for(let x=startGridX; x<=endGridX; x++) { const pos = ox + x * gridSize; ctx.moveTo(pos, 0); ctx.lineTo(pos, rect.height); }
         for(let y=startGridY; y<=endGridY; y++) { const pos = oy + y * gridSize; ctx.moveTo(0, pos); ctx.lineTo(rect.width, pos); }
         ctx.stroke();
+
+        // Weltgrenzen hervorheben
+        const worldW = (Game.WORLD_W || 10) * (Game.MAP_W || 50) * s;
+        const worldH = (Game.WORLD_H || 10) * (Game.MAP_H || 50) * s;
+        ctx.strokeStyle = "rgba(57, 255, 20, 0.45)";
+        ctx.lineWidth = 2;
+        if (typeof ctx.strokeRect === 'function') ctx.strokeRect(ox, oy, worldW, worldH);
 
         // 3b. Sektor-Gefahrenstufen nur für bereits erreichte/erkundete Sektoren einblenden
         if (typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function' && s >= 0.9) {
@@ -621,7 +628,7 @@ Object.assign(UI, {
             Navigation.zeichnen(ctx, this.mapState, Game.MAP_W || 50);
         }
 
-        // 5. FIX: DYNAMISCHE POIs (Hauptorte + entdeckte Dungeons) zeichnen
+        // 5. FIX: DYNAMISCHE POIs (Hauptorte + entdeckte Dungeons) als Taktik-Plaketten zeichnen
         const activePOIs = this.collectWorldPois().filter(p => p.type !== 'CAMP');
 
         activePOIs.forEach(poi => {
@@ -631,23 +638,47 @@ Object.assign(UI, {
             const px = (poi.x * mapW + (mapW/2)) * s + ox; 
             const py = (poi.y * mapH + (mapH/2)) * s + oy;
             
-            if(px > -50 && px < rect.width+50 && py > -50 && py < rect.height+50) {
+            if(px > -60 && px < rect.width+60 && py > -60 && py < rect.height+60) {
+                const col = poi.farbe || '#39ff14';
+                const badgeR = Math.max(10, Math.min(18, 12 * (s / 3)));
                 if (poi.isSectorEvent) {
-                    const evPulse = 9 + Math.sin(Date.now() / 220) * 3;
-                    ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+                    const evPulse = badgeR + 4 + Math.sin(Date.now() / 220) * 3;
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
                     ctx.beginPath();
-                    ctx.arc(px, py, Math.max(7, evPulse * (s / 3)), 0, Math.PI * 2);
+                    ctx.arc(px, py, evPulse, 0, Math.PI * 2);
                     ctx.fill();
-                    ctx.strokeStyle = poi.farbe || '#38bdf8';
-                    ctx.lineWidth = 1.5;
-                    ctx.stroke();
                 }
-                ctx.font = `bold ${Math.max(12, 16 * (s/3))}px VT323, monospace`; 
+                ctx.save();
+                ctx.fillStyle = 'rgba(2, 14, 4, 0.88)';
+                ctx.strokeStyle = col;
+                ctx.lineWidth = 1.6;
+                ctx.shadowColor = col;
+                ctx.shadowBlur = 6;
+                ctx.beginPath();
+                ctx.arc(px, py, badgeR, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                ctx.font = `bold ${Math.max(11, Math.min(18, 14 * (s/3)))}px VT323, monospace`;
                 ctx.textAlign = "center"; ctx.textBaseline = "middle";
-                const icon = poi.icon || "❓";
-                
-                ctx.shadowColor = 'black'; ctx.shadowBlur = 4; ctx.fillStyle = poi.farbe || "#fff"; 
-                ctx.fillText(icon, px, py); ctx.shadowBlur = 0;
+                ctx.fillStyle = col;
+                ctx.fillText(poi.icon || "?", px, py + 0.5);
+
+                if (s >= 2.2) {
+                    const shortName = String(poi.name || '').toUpperCase();
+                    ctx.font = `bold 11px VT323, monospace`;
+                    const tw = (typeof ctx.measureText === 'function' ? ctx.measureText(shortName).width : shortName.length * 6) + 8;
+                    const ly = py + badgeR + 8;
+                    ctx.fillStyle = 'rgba(2, 12, 4, 0.86)';
+                    ctx.fillRect(px - tw / 2, ly - 6, tw, 12);
+                    ctx.strokeStyle = 'rgba(57, 255, 20, 0.35)';
+                    ctx.lineWidth = 1;
+                    if (typeof ctx.strokeRect === 'function') ctx.strokeRect(px - tw / 2, ly - 6, tw, 12);
+                    ctx.fillStyle = col;
+                    ctx.fillText(shortName, px, ly + 0.5);
+                }
+                ctx.restore();
             }
         });
 
@@ -696,14 +727,36 @@ Object.assign(UI, {
     drawBackgroundGrid: function(ctx, w, h) { },
 
     drawCompass: function(ctx, w, h) {
-        const cx = w - 60; const cy = h - 60; const r = 30;
-        ctx.fillStyle = "rgba(0, 20, 0, 0.8)"; ctx.strokeStyle = "#00ff00"; ctx.lineWidth = 2;
+        const cx = w - 58; const cy = h - 58; const r = 34;
+        ctx.save();
+        ctx.fillStyle = "rgba(2, 16, 4, 0.9)";
+        ctx.strokeStyle = "#39ff14";
+        ctx.lineWidth = 2;
+        ctx.shadowColor = "rgba(57, 255, 20, 0.35)";
+        ctx.shadowBlur = 10;
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#00ff00"; ctx.font = "bold 12px VT323, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("N", cx, cy - r + 10); ctx.fillText("S", cx, cy + r - 10);
-        ctx.fillText("W", cx - r + 10, cy); ctx.fillText("O", cx + r - 10, cy);
-        ctx.strokeStyle = "rgba(0, 255, 0, 0.3)"; ctx.beginPath(); ctx.moveTo(cx, cy - r + 15); ctx.lineTo(cx, cy + r - 15); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(cx - r + 15, cy); ctx.lineTo(cx + r - 15, cy); ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Innerer Skalenring + 45-Grad-Ticks
+        ctx.strokeStyle = "rgba(57, 255, 20, 0.32)";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(cx, cy, r - 6, 0, Math.PI*2); ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a) * (r - 6), cy + Math.sin(a) * (r - 6));
+            ctx.lineTo(cx + Math.cos(a) * (r - 1), cy + Math.sin(a) * (r - 1));
+            ctx.stroke();
+        }
+
+        ctx.fillStyle = "#fde047"; ctx.font = "bold 12px VT323, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("N", cx, cy - r + 11);
+        ctx.fillStyle = "#39ff14";
+        ctx.fillText("S", cx, cy + r - 11);
+        ctx.fillText("W", cx - r + 11, cy); ctx.fillText("O", cx + r - 11, cy);
+        ctx.strokeStyle = "rgba(57, 255, 20, 0.25)";
+        ctx.beginPath(); ctx.moveTo(cx, cy - r + 17); ctx.lineTo(cx, cy + r - 17); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx - r + 17, cy); ctx.lineTo(cx + r - 17, cy); ctx.stroke();
 
         // Ist ein Navigationsziel aktiv, dreht eine Zielnadel im Kompass mit.
         const navInfo = (typeof Navigation !== 'undefined' && Navigation.richtung) ? Navigation.richtung() : null;
@@ -711,11 +764,11 @@ Object.assign(UI, {
             ctx.save();
             ctx.translate(cx, cy);
             ctx.rotate(navInfo.grad * Math.PI / 180);
-            ctx.fillStyle = "#39ff14";
-            ctx.strokeStyle = "#39ff14";
+            ctx.fillStyle = "#fde047";
+            ctx.strokeStyle = "#fde047";
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.moveTo(0, -(r - 13));
+            ctx.moveTo(0, -(r - 14));
             ctx.lineTo(4.5, 3);
             ctx.lineTo(0, 0);
             ctx.lineTo(-4.5, 3);
@@ -723,7 +776,8 @@ Object.assign(UI, {
             ctx.fill();
             ctx.restore();
         }
-        ctx.fillStyle = "#39ff14"; ctx.beginPath(); ctx.arc(cx, cy, 2, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#39ff14"; ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, Math.PI*2); ctx.fill();
+        ctx.restore();
     },
 
     updateLocationText: function() {

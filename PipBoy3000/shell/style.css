@@ -4,10 +4,22 @@
 
 /* 1. Hauptcontainer: Passt sich dem HANDY-SCREEN an (dvh = dynamic viewport height) */
 #pipboy-case {
-    background: linear-gradient(145deg, #1a1a1a, #0d0d0d);
-    padding: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+    background-color: #121611;
+    background-image:
+        radial-gradient(circle at 14px 14px, rgba(160, 180, 145, 0.35) 0 2.2px, #0b0e0a 2.5px 4.5px, transparent 5px),
+        radial-gradient(circle at calc(100% - 14px) 14px, rgba(160, 180, 145, 0.35) 0 2.2px, #0b0e0a 2.5px 4.5px, transparent 5px),
+        radial-gradient(circle at 14px calc(100% - 14px), rgba(160, 180, 145, 0.35) 0 2.2px, #0b0e0a 2.5px 4.5px, transparent 5px),
+        radial-gradient(circle at calc(100% - 14px) calc(100% - 14px), rgba(160, 180, 145, 0.35) 0 2.2px, #0b0e0a 2.5px 4.5px, transparent 5px),
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.012) 0 2px, transparent 2px 6px),
+        linear-gradient(155deg, #252b21 0%, #141912 45%, #0b0e09 100%);
+    padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
     border-radius: 20px;
-    box-shadow: inset 0 0 20px #000, 0 0 0 5px #2a2a2a, 0 0 30px rgba(0,0,0,0.8);
+    border: 2px solid #2e3829;
+    box-shadow:
+        inset 0 1px 0 rgba(190, 220, 175, 0.14),
+        inset 0 0 26px #000,
+        0 0 0 4px #181d16,
+        0 0 36px rgba(0, 0, 0, 0.9);
     width: 100%;
     max-width: 1200px;
     
@@ -24,8 +36,8 @@
 @media (min-width: 768px) {
     #pipboy-case {
         height: 95vh !important;
-        border-radius: 30px;
-        padding: 15px;
+        border-radius: 28px;
+        padding: 18px;
     }
 }
 
@@ -38,9 +50,10 @@
     align-items: center;
     gap: .45rem;
     min-height: 3.4rem;
-    padding: .35rem .5rem;
+    padding: .35rem .55rem;
     width: 100%;
     box-sizing: border-box;
+    background: linear-gradient(180deg, rgba(8, 30, 10, 0.92) 0%, rgba(2, 12, 3, 0.98) 100%);
 }
 .hud-tp-segments {
     position: absolute;
@@ -224,11 +237,15 @@
     #game-header #btn-menu-toggle { width: 2.65rem; height: 2.55rem; }
 }
 
-/* 2. Game Screen: Der innere Monitor */
+/* 2. Game Screen: Der innere Monitor mit CRT-Bezel-Tiefe */
 #game-screen {
     background-color: var(--pip-bg);
-    border: 2px solid var(--pip-dim);
-    border-radius: 10px;
+    border: 2px solid #1b4d1b;
+    border-radius: 12px;
+    box-shadow:
+        inset 0 0 28px rgba(0, 0, 0, 0.92),
+        inset 0 0 8px rgba(57, 255, 20, 0.14),
+        0 0 0 2px #050805;
     flex: 1; /* Füllt den Rest des Case aus */
     display: flex;
     flex-direction: column;
@@ -265,6 +282,15 @@
     background-color: #000;
     -webkit-overflow-scrolling: touch; /* Flüssiges Scrollen auf iOS */
 }
+#view-container::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9;
+    background: radial-gradient(ellipse at center, transparent 64%, rgba(0, 10, 2, 0.45) 100%);
+}
+body.no-crt #view-container::after { display: none; }
 
 /* Die Weltkarte wird mit einem Finger gezogen, mit zwei Fingern gezoomt und per
    Tippen markiert. Ohne touch-action: none wertet der Mobilbrowser das Antippen
@@ -417,13 +443,15 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
     border: 2px solid #39ff14;
     padding: 20px;
     text-align: center;
-    box-shadow: 0 0 28px rgba(57, 255, 20, 0.25), inset 0 0 18px rgba(57, 255, 20, 0.06);
+    box-shadow: 0 0 32px rgba(57, 255, 20, 0.28), inset 0 0 24px rgba(57, 255, 20, 0.08), inset 0 1px 0 rgba(167, 255, 150, 0.2);
     width: min(92%, 32rem);
     min-height: 440px;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    background: #020a02;
+    background:
+        repeating-linear-gradient(0deg, rgba(57, 255, 20, 0.025) 0 1px, transparent 1px 4px),
+        linear-gradient(180deg, #041204 0%, #010801 100%);
     z-index: 20;
     position: relative;
     max-height: 90dvh;
@@ -437,7 +465,9 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
     width: 100%;
     height: 100%;
     padding: 1rem;
-    background: #000;
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(20, 75, 22, 0.14) 0%, transparent 60%),
+        #010401;
     color: var(--pip-green);
     overflow: hidden;
     box-sizing: border-box;
@@ -449,6 +479,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
     padding-bottom: 0.5rem;
     margin-bottom: 0.75rem;
     text-align: center;
+    box-shadow: 0 4px 12px -8px rgba(57, 255, 20, 0.35);
 }
 .pip-title {
     font-size: 1.875rem;
@@ -457,25 +488,32 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
     color: #facc15;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    text-shadow: 0 0 10px rgba(255, 215, 0, 0.35);
+    text-shadow: 0 0 12px rgba(255, 215, 0, 0.42), 0 2px 0 rgba(0, 0, 0, 0.85);
 }
 .pip-subpanel {
-    border: 1px solid #166534;
-    background: #020d02;
+    border: 1px solid #1e7c3e;
+    background:
+        repeating-linear-gradient(0deg, rgba(57, 255, 20, 0.02) 0 1px, transparent 1px 4px),
+        linear-gradient(180deg, #031304 0%, #010902 100%);
     padding: 0.65rem 0.75rem;
     color: #86efac;
+    box-shadow: inset 0 1px 0 rgba(57, 255, 20, 0.14), inset 0 0 14px rgba(0, 0, 0, 0.65);
 }
 .pip-card {
-    border: 2px solid #15803d;
-    background: #020d02;
+    border: 2px solid #166534;
+    background:
+        repeating-linear-gradient(0deg, rgba(57, 255, 20, 0.025) 0 1px, transparent 1px 4px),
+        linear-gradient(180deg, #041505 0%, #020b02 100%);
     color: #86efac;
-    transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+    box-shadow: inset 0 1px 0 rgba(57, 255, 20, 0.16), 0 3px 10px rgba(0, 0, 0, 0.55);
+    transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 @media (hover: hover) {
     .pip-card:not(:disabled):hover {
         border-color: #39ff14;
-        background: #062106;
-        box-shadow: 0 0 12px rgba(57, 255, 20, 0.22);
+        background: linear-gradient(180deg, #08280a 0%, #041405 100%);
+        box-shadow: inset 0 1px 0 rgba(167, 255, 150, 0.25), 0 0 16px rgba(57, 255, 20, 0.28);
+        transform: translateY(-1px);
     }
 }
 .pip-card:disabled {
@@ -484,15 +522,19 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
 }
 .pip-card-danger {
     border: 2px solid #991b1b;
-    background: #120404;
+    background:
+        repeating-linear-gradient(0deg, rgba(239, 68, 68, 0.03) 0 1px, transparent 1px 4px),
+        linear-gradient(180deg, #180505 0%, #0d0202 100%);
     color: #fca5a5;
-    transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+    box-shadow: inset 0 1px 0 rgba(252, 165, 165, 0.14), 0 3px 10px rgba(0, 0, 0, 0.55);
+    transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 @media (hover: hover) {
     .pip-card-danger:not(:disabled):hover {
         border-color: #ef4444;
-        background: #260808;
-        box-shadow: 0 0 12px rgba(239, 68, 68, 0.22);
+        background: linear-gradient(180deg, #2d0909 0%, #170404 100%);
+        box-shadow: inset 0 1px 0 rgba(254, 202, 202, 0.22), 0 0 16px rgba(239, 68, 68, 0.28);
+        transform: translateY(-1px);
     }
 }
 .pip-modal-box {
@@ -500,10 +542,12 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
     max-width: 32rem;
     max-height: 100%;
     overflow-y: auto;
-    background: #020a02;
+    background:
+        repeating-linear-gradient(0deg, rgba(57, 255, 20, 0.025) 0 1px, transparent 1px 4px),
+        linear-gradient(180deg, #041204 0%, #010801 100%);
     border: 2px solid #39ff14;
     padding: 1.25rem;
-    box-shadow: 0 0 28px rgba(57, 255, 20, 0.3), inset 0 0 18px rgba(57, 255, 20, 0.06);
+    box-shadow: 0 0 32px rgba(57, 255, 20, 0.34), inset 0 0 22px rgba(57, 255, 20, 0.08), inset 0 1px 0 rgba(167, 255, 150, 0.22);
 }
 
 /* --- Tutorial -----------------------------------------------------------
@@ -749,7 +793,25 @@ body.fenster-offen #game-screen * {
 button, .action-button, .header-btn, .shop-item-row { position: relative; z-index: 50; pointer-events: auto !important; touch-action: manipulation; }
 
 /* --- ALERTS, GLOWS & BUTTON STYLES --- */
-.action-button { background-color: #041404; color: var(--pip-green); border: 1px solid var(--pip-green); padding: 6px 12px; min-height: 2.75rem; margin: 2px; cursor: pointer; text-transform: uppercase; font-size: 1.25rem; letter-spacing: 0.05em; transition: all 0.1s; font-family: 'VT323', monospace; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 12px rgba(57, 255, 20, 0.07); touch-action: manipulation; }
+.action-button {
+    background: linear-gradient(180deg, #071e08 0%, #031004 100%);
+    color: var(--pip-green);
+    border: 1px solid var(--pip-green);
+    padding: 6px 12px;
+    min-height: 2.75rem;
+    margin: 2px;
+    cursor: pointer;
+    text-transform: uppercase;
+    font-size: 1.25rem;
+    letter-spacing: 0.05em;
+    transition: all 0.14s ease;
+    font-family: 'VT323', monospace;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: inset 0 1px 0 rgba(167, 255, 150, 0.16), inset 0 0 14px rgba(57, 255, 20, 0.08), 0 2px 6px rgba(0, 0, 0, 0.45);
+    touch-action: manipulation;
+}
 /* Hover invertiert (Pip-Boy-Muster: gruener Grund, schwarze Schrift). Wichtig:
    Text und Rand bleiben gesetzt, damit eine gesetzte Rahmenfarbe (z.B.
    border-red-500 am WEGWERFEN-Button) erhalten bleibt und nicht beim
@@ -822,8 +884,16 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
 }
 @media (min-width: 768px) { .city-grid { grid-template-columns: 1fr 1fr; } .city-card.trader { grid-column: span 2; } }
 
-.city-card { border: 2px solid #15803d; background: #020d02; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; padding: 25px 15px; min-height: 120px; }
-@media (hover: hover) { .city-card:hover { border-color: #39ff14; background: #062106; transform: translateY(-2px); } }
+.city-card {
+    border: 2px solid #166534;
+    background:
+        repeating-linear-gradient(0deg, rgba(57, 255, 20, 0.025) 0 1px, transparent 1px 4px),
+        linear-gradient(180deg, #041505 0%, #020b02 100%);
+    box-shadow: inset 0 1px 0 rgba(57, 255, 20, 0.16), 0 4px 12px rgba(0, 0, 0, 0.6);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; transition: all 0.18s; padding: 25px 15px; min-height: 120px;
+}
+@media (hover: hover) { .city-card:hover { border-color: #39ff14; background: linear-gradient(180deg, #08280a 0%, #041405 100%); box-shadow: 0 0 16px rgba(57, 255, 20, 0.25); transform: translateY(-2px); } }
 .city-card .icon { font-size: 3.5rem; margin-bottom: 10px; transition: transform 0.2s; }
 .city-card:hover .icon { transform: scale(1.1); }
 .city-card .label { font-size: 1.2rem; font-weight: bold; color: #39ff14; text-transform: uppercase; margin-bottom: 5px; }
