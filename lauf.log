@@ -1,6 +1,0 @@
-karte tal {"size":112,"voelker":2,"starts":2,"gebaeude":2,"einheiten":14,"res":311,"gelände":{"water":73,"rock":72,"dirt":259,"grass":1040},"fps":42,"renderMs":2.6,"bloecke":"92/196","kachelPx":44}
-karte delta {"size":128,"voelker":3,"starts":3,"gebaeude":3,"einheiten":21,"res":510,"gelände":{"water":0,"rock":0,"dirt":251,"grass":1598},"fps":30,"renderMs":12.1,"bloecke":"148/256","kachelPx":44}
-karte insel {"size":128,"voelker":3,"starts":3,"gebaeude":3,"einheiten":21,"res":507,"gelände":{"water":129,"rock":0,"dirt":196,"grass":1524},"fps":38,"renderMs":2.6,"bloecke":"237/256","kachelPx":44}
-karte gebirge {"size":144,"voelker":4,"starts":4,"gebaeude":4,"einheiten":28,"res":621,"gelände":{"water":0,"rock":274,"dirt":219,"grass":1811},"fps":33,"renderMs":2.4,"bloecke":"238/324","kachelPx":32}
-sim {"ms":545,"voelker":[{"id":0,"geb":1,"einh":7,"alter":1},{"id":1,"geb":10,"einh":31,"alter":1},{"id":2,"geb":11,"einh":18,"alter":1},{"id":3,"geb":12,"einh":17,"alter":1}],"spielzeit":305}
-fehler []
