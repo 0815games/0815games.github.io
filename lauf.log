@@ -1,17 +1,6 @@
-file:///home/runner/work/0815games.github.io/0815games.github.io/node_modules/puppeteer-core/lib/esm/puppeteer/common/CallbackRegistry.js:99
-    #error = new ProtocolError();
-             ^
-
-ProtocolError: Runtime.callFunctionOn timed out. Increase the 'protocolTimeout' setting in launch/connect calls for a higher timeout if needed.
-    at <instance_members_initializer> (file:///home/runner/work/0815games.github.io/0815games.github.io/node_modules/puppeteer-core/lib/esm/puppeteer/common/CallbackRegistry.js:99:14)
-    at new Callback (file:///home/runner/work/0815games.github.io/0815games.github.io/node_modules/puppeteer-core/lib/esm/puppeteer/common/CallbackRegistry.js:103:16)
-    at CallbackRegistry.create (file:///home/runner/work/0815games.github.io/0815games.github.io/node_modules/puppeteer-core/lib/esm/puppeteer/common/CallbackRegistry.js:22:26)
-    at Connection._rawSend (file:///home/runner/work/0815games.github.io/0815games.github.io/node_modules/puppeteer-core/lib/esm/puppeteer/cdp/Connection.js:104:26)
-    at CdpCDPSession.send (file:///home/runner/work/0815games.github.io/0815games.github.io/node_modules/puppeteer-core/lib/esm/puppeteer/cdp/CdpSession.js:71:33)
-    at #evaluate (file:///home/runner/work/0815games.github.io/0815games.github.io/node_modules/puppeteer-core/lib/esm/puppeteer/cdp/ExecutionContext.js:360:50)
-    at ExecutionContext.evaluate (file:///home/runner/work/0815games.github.io/0815games.github.io/node_modules/puppeteer-core/lib/esm/puppeteer/cdp/ExecutionContext.js:274:36)
-    at IsolatedWorld.evaluate (file:///home/runner/work/0815games.github.io/0815games.github.io/node_modules/puppeteer-core/lib/esm/puppeteer/cdp/IsolatedWorld.js:102:30)
-    at CdpFrame.evaluate (file:///home/runner/work/0815games.github.io/0815games.github.io/node_modules/puppeteer-core/lib/esm/puppeteer/api/Frame.js:359:43)
-    at CdpFrame.<anonymous> (file:///home/runner/work/0815games.github.io/0815games.github.io/node_modules/puppeteer-core/lib/esm/puppeteer/util/decorators.js:101:27)
-
-Node.js v22.23.5
+karte tal {"size":112,"voelker":2,"starts":2,"gebaeude":2,"einheiten":14,"res":285,"gelände":{"water":85,"rock":90,"dirt":234,"grass":1035},"fps":27,"renderMs":11.9,"bloecke":"75/196","kachelPx":44}
+karte delta {"size":128,"voelker":3,"starts":3,"gebaeude":3,"einheiten":21,"res":543,"gelände":{"water":0,"rock":0,"dirt":344,"grass":1505},"fps":25,"renderMs":2.6,"bloecke":"139/256","kachelPx":44}
+karte insel {"size":128,"voelker":3,"starts":3,"gebaeude":3,"einheiten":21,"res":510,"gelände":{"water":114,"rock":0,"dirt":240,"grass":1495},"fps":19,"renderMs":3.3,"bloecke":"198/256","kachelPx":44}
+karte gebirge {"size":144,"voelker":4,"starts":4,"gebaeude":4,"einheiten":28,"res":612,"gelände":{"water":0,"rock":335,"dirt":213,"grass":1756},"fps":18,"renderMs":3.3,"bloecke":"246/324","kachelPx":32}
+sim {"ms":754,"voelker":[{"id":0,"geb":1,"einh":7,"alter":1},{"id":1,"geb":12,"einh":27,"alter":2},{"id":2,"geb":11,"einh":18,"alter":1},{"id":3,"geb":11,"einh":19,"alter":1}],"spielzeit":305}
+fehler []

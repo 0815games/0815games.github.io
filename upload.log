@@ -1,6 +1,24 @@
 --- git status
-?? shots.mjs
-?? shots/
+ M lauf.log
+ M layout.log
+ M shots/desktop-game.png
+ M shots/desktop-menu.png
+ M shots/desktop-neuigkeiten.png
+ M shots/desktop-tagebuch.png
+ M shots/handy-game.png
+ M shots/handy-klein-game.png
+ M shots/handy-klein-menu.png
+ M shots/handy-klein-neuigkeiten.png
+ M shots/handy-klein-tagebuch.png
+ M shots/handy-menu.png
+ M shots/handy-neuigkeiten.png
+ M shots/handy-quer-game.png
+ M shots/handy-quer-menu.png
+ M shots/handy-quer-neuigkeiten.png
+ M shots/handy-quer-tagebuch.png
+ M shots/handy-tagebuch.png
+ M shots/laptop-game.png
+ M shots/laptop-menu.png
 --- remote
 origin	https://github.com/0815games/0815games.github.io (fetch)
 origin	https://github.com/0815games/0815games.github.io (push)
