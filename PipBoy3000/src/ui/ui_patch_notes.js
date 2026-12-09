@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.92',
+    datum: '2026-11-24',
+    title: 'V.A.T.S.-Layout & -Robustheit sowie flüssigere Koop-Performance',
+    punkte: [
+      'V.A.T.S.-Kampfansicht (`templates/combat.html`, `src/ui/ui_render_views.js`, `src/game/game_combat.js`): Responsive 2-Spalten-Darstellung verhindert gequetschte Trefferzonen-Buttons bei kompakten Desktop-Fenstern (z. B. `1270×706`), ergänzt `#vats-turn-status` + `#combat-log` und aktualisiert `#combat-per-val` direkt.',
+      'V.A.T.S.-Hänger behoben: `UI.triggerVatsAttack()` gibt `_isAttacking` im `finally`-Block frei und zerstört den Monster-Scanner pro Schuss nicht mehr; `Combat.enemyTurn()` garantiert den Rückwechsel auf `player`; `UI.renderCombat()` synchronisiert fehlende `Combat.enemy`-Referenzen und kehrt bei fehlendem Gegner sicher zur Karte zurück. Zusätzlich `1`/`2`/`3`-Tastenkürzel im Koop-Kampf.',
+      'Koop-Performance & Gast-Flüssigkeit (`src/coop-session.js`, `src/multiplayer/firebase-coop-client.mjs`): Host prüft den Sektor-Cache vor `reservePosition` (keine redundanten `positionSeq`-Transaktionen pro Laufpuls), `readActive` nutzt den Meta-Cache, `runBackgroundSync` lädt parallel mit längerem Echtzeit-Fallback, und `#coop-hud` aktualisiert Vitalwerte, Statuszeile & Chat inkrementell ohne komplettes DOM-Neubauen.',
+      'Canvas- & Radar-Optimierung (`src/game/game_core.js`, `src/game/game_render.js`, `src/network.js`): DPR-Deckel (max. `2` statt `3` auf Mobilgeräten), pausierte Zeichenschleife bei verdecktem Tab (`document.hidden`) und ~30-FPS-Taktung im Koop, sowie gecachte Sektor-Radar- und Scanline-Ebenen statt 2500-Tile-Neuzeichen pro Frame.'
+    ]
+  },
+  {
     version: '14.0.91',
     datum: '2026-11-24',
     title: 'Koop-Stabilität & V.A.T.S., Notizbuch, Weltkarte, Ödland-Ereignisse & Artwork-Schliff',

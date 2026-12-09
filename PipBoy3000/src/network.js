@@ -647,9 +647,14 @@ const Network = window.Network = {
                 const el = document.getElementById('val-players');
                 if (el) el.textContent = `${Object.keys(cleanData).length + 1}`;
                 if (UI.els.spawnScreen && UI.els.spawnScreen.style.display !== 'none') UI.renderSpawnList(cleanData);
-                UI.updatePlayerList();
+                if (UI.els.playerList && UI.els.playerList.style.display !== 'none' && !UI.els.playerList.classList.contains('hidden')) {
+                    UI.updatePlayerList();
+                }
             }
-            if (typeof Game !== 'undefined' && Game.state && Game.draw) Game.draw();
+            if (typeof Game !== 'undefined' && Game.state && Game.draw && !Game.loopId &&
+                !(window.CoopSession && typeof window.CoopSession.isActive === 'function' && window.CoopSession.isActive())) {
+                Game.draw();
+            }
         });
         if (typeof UI !== 'undefined') UI.setConnectionState('online');
         this.sendHeartbeat();

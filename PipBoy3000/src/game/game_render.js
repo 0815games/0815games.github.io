@@ -1123,8 +1123,27 @@ Object.assign(Game, {
             }
         }
 
-        ctx.fillStyle = "rgba(0, 255, 0, 0.02)"; 
-        for(let i=0; i<viewH; i+=4) { ctx.fillRect(0, i, viewW, 1); }
+        if (typeof document !== 'undefined') {
+            if (!this._scanlineCanvas || this._scanlineW !== viewW || this._scanlineH !== viewH) {
+                const sc = document.createElement('canvas');
+                sc.width = Math.max(1, Math.floor(viewW));
+                sc.height = Math.max(1, Math.floor(viewH));
+                const sctx = sc.getContext && sc.getContext('2d');
+                if (sctx) {
+                    sctx.fillStyle = "rgba(0, 255, 0, 0.02)";
+                    for (let i = 0; i < sc.height; i += 4) sctx.fillRect(0, i, sc.width, 1);
+                    this._scanlineCanvas = sc;
+                    this._scanlineW = viewW;
+                    this._scanlineH = viewH;
+                }
+            }
+        }
+        if (this._scanlineCanvas) {
+            ctx.drawImage(this._scanlineCanvas, 0, 0);
+        } else {
+            ctx.fillStyle = "rgba(0, 255, 0, 0.02)";
+            for(let i=0; i<viewH; i+=4) { ctx.fillRect(0, i, viewW, 1); }
+        }
 
         const totalMinutes = Math.floor(timePhase * 24 * 60);
         const hours = Math.floor(totalMinutes / 60).toString().padStart(2, '0');
@@ -1516,31 +1535,84 @@ Object.assign(Game, {
 
         const exp = this.state.explored || {};
         const secPre = this.state.sector ? `${this.state.sector.x},${this.state.sector.y},` : '';
-        for (let y = 0; y < mh; y++) {
-            const row = this.map[y];
-            if (!row) continue;
-            for (let x = 0; x < mw; x++) {
-                const t = row[x];
-                if (!exp[secPre + x + ',' + y] && !exp[x + ',' + y]) continue;
-                if (t === '#' || t === 'H') {
-                    ctx.fillStyle = 'rgba(57, 255, 20, 0.25)';
-                    ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
-                } else {
-                    ctx.fillStyle = 'rgba(57, 255, 20, 0.08)';
-                    ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1, sx), Math.max(1, sy));
+        const expCount = Object.keys(exp).length;
+        const radarSig = `${secPre}|${mw}x${mh}|${expCount}`;
+        const nowMs = time || Date.now();
+        let drewCachedRadar = false;
+        if (typeof document !== 'undefined') {
+            if (!this._radarCanvas || this._radarCanvas.width !== size || this._radarCanvas.height !== size) {
+                this._radarCanvas = document.createElement('canvas');
+                this._radarCanvas.width = size;
+                this._radarCanvas.height = size;
+                this._radarSig = null;
+            }
+            const rctx = this._radarCanvas.getContext && this._radarCanvas.getContext('2d');
+            if (rctx) {
+                if (this._radarSig !== radarSig || this._radarMapRef !== this.map || nowMs - (this._radarBuiltAt || 0) > 600) {
+                    rctx.clearRect(0, 0, size, size);
+                    for (let y = 0; y < mh; y++) {
+                        const row = this.map[y];
+                        if (!row) continue;
+                        for (let x = 0; x < mw; x++) {
+                            const t = row[x];
+                            if (!exp[secPre + x + ',' + y] && !exp[x + ',' + y]) continue;
+                            if (t === '#' || t === 'H') {
+                                rctx.fillStyle = 'rgba(57, 255, 20, 0.25)';
+                                rctx.fillRect(x * sx, y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
+                            } else {
+                                rctx.fillStyle = 'rgba(57, 255, 20, 0.08)';
+                                rctx.fillRect(x * sx, y * sy, Math.max(1, sx), Math.max(1, sy));
+                            }
+                            if (t === 'E' || t === 'O') {
+                                rctx.fillStyle = '#22d3ee';
+                                rctx.fillRect(x * sx - 1, y * sy - 1, 3, 3);
+                            } else if (t === 'C' || t === 'V' || t === 'Z' || t === 'S' || t === 'N') {
+                                rctx.fillStyle = '#eab308';
+                                rctx.fillRect(x * sx - 1, y * sy - 1, 3, 3);
+                            } else if (t === 'W') {
+                                rctx.fillStyle = '#4fc3f7';
+                                rctx.fillRect(x * sx, y * sy, 2.2, 2.2);
+                            } else if (t === 'X' || t === 'B' || t === '?') {
+                                rctx.fillStyle = '#f472b6';
+                                rctx.fillRect(x * sx, y * sy, 2, 2);
+                            }
+                        }
+                    }
+                    this._radarSig = radarSig;
+                    this._radarMapRef = this.map;
+                    this._radarBuiltAt = nowMs;
                 }
-                if (t === 'E' || t === 'O') {
-                    ctx.fillStyle = '#22d3ee';
-                    ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
-                } else if (t === 'C' || t === 'V' || t === 'Z' || t === 'S' || t === 'N') {
-                    ctx.fillStyle = '#eab308';
-                    ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
-                } else if (t === 'W') {
-                    ctx.fillStyle = '#4fc3f7';
-                    ctx.fillRect(rx + x * sx, ry + y * sy, 2.2, 2.2);
-                } else if (t === 'X' || t === 'B' || t === '?') {
-                    ctx.fillStyle = '#f472b6';
-                    ctx.fillRect(rx + x * sx, ry + y * sy, 2, 2);
+                ctx.drawImage(this._radarCanvas, rx, ry);
+                drewCachedRadar = true;
+            }
+        }
+        if (!drewCachedRadar) {
+            for (let y = 0; y < mh; y++) {
+                const row = this.map[y];
+                if (!row) continue;
+                for (let x = 0; x < mw; x++) {
+                    const t = row[x];
+                    if (!exp[secPre + x + ',' + y] && !exp[x + ',' + y]) continue;
+                    if (t === '#' || t === 'H') {
+                        ctx.fillStyle = 'rgba(57, 255, 20, 0.25)';
+                        ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
+                    } else {
+                        ctx.fillStyle = 'rgba(57, 255, 20, 0.08)';
+                        ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1, sx), Math.max(1, sy));
+                    }
+                    if (t === 'E' || t === 'O') {
+                        ctx.fillStyle = '#22d3ee';
+                        ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
+                    } else if (t === 'C' || t === 'V' || t === 'Z' || t === 'S' || t === 'N') {
+                        ctx.fillStyle = '#eab308';
+                        ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
+                    } else if (t === 'W') {
+                        ctx.fillStyle = '#4fc3f7';
+                        ctx.fillRect(rx + x * sx, ry + y * sy, 2.2, 2.2);
+                    } else if (t === 'X' || t === 'B' || t === '?') {
+                        ctx.fillStyle = '#f472b6';
+                        ctx.fillRect(rx + x * sx, ry + y * sy, 2, 2);
+                    }
                 }
             }
         }

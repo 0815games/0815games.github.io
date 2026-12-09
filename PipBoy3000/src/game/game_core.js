@@ -40,7 +40,8 @@ window.Game = {
         if(!cvs) return; 
         const viewContainer = document.getElementById('view-container'); 
         
-        const dpr = window.devicePixelRatio || 1;
+        const rawDpr = window.devicePixelRatio || 1;
+        const dpr = Math.min(rawDpr, 2);
         const rect = viewContainer.getBoundingClientRect();
 
         cvs.width = rect.width * dpr; 
@@ -54,6 +55,7 @@ window.Game = {
         this.ctx.imageSmoothingEnabled = false; 
         
         if(this.loopId) cancelAnimationFrame(this.loopId); 
+        this._lastDrawAt = 0;
         this.drawLoop(); 
     },
 
@@ -78,8 +80,19 @@ window.Game = {
 
     drawLoop: function() { 
         if(this.state && this.state.view === 'map' && !this.state.isGameOver) {
-            this.draw(); 
+            const isHidden = typeof document !== 'undefined' && document.hidden;
+            if (!isHidden) {
+                const now = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+                const inCoop = Boolean(window.CoopSession && typeof window.CoopSession.isActive === 'function' && window.CoopSession.isActive());
+                const minInterval = (inCoop || (typeof window !== 'undefined' && (window.devicePixelRatio || 1) > 1.5)) ? 32 : 16;
+                if (!this._lastDrawAt || now - this._lastDrawAt >= minInterval) {
+                    this._lastDrawAt = now;
+                    this.draw();
+                }
+            }
             this.loopId = requestAnimationFrame(() => this.drawLoop());
+        } else {
+            this.loopId = null;
         }
     },
 

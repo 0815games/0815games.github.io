@@ -6,6 +6,7 @@ if (!window.vatsObserverInit) {
     window.vatsObserverInit = true;
     setTimeout(() => {
         if(typeof document !== 'undefined' && document && document.body) {
+            const target = document.getElementById('view-container') || document.body;
             const observer = new MutationObserver(() => {
                 if (typeof document === 'undefined' || !document) return;
                 const nameEl = document.getElementById('enemy-name');
@@ -13,7 +14,7 @@ if (!window.vatsObserverInit) {
                     if (typeof UI.applyVatsStyle === 'function') UI.applyVatsStyle();
                 }
             });
-            observer.observe(document.body, { childList: true, subtree: true });
+            observer.observe(target, { childList: true, subtree: true });
         }
     }, 100);
 }
@@ -862,16 +863,59 @@ Object.assign(UI, {
     },
 
     renderCombat: function() {
+        if (typeof Combat === 'undefined' || Combat.turn !== 'enemy') {
+            this._isAttacking = false;
+        }
+        if (typeof Game !== 'undefined' && Game.state) {
+            if (!Game.state.enemy && typeof Combat !== 'undefined' && Combat.enemy && !Combat.ended) {
+                Game.state.enemy = Combat.enemy;
+            } else if (Game.state.enemy && typeof Combat !== 'undefined' && !Combat.enemy) {
+                Combat.enemy = Game.state.enemy;
+                Combat.ended = false;
+                if (!Combat.turn || Combat.turn === 'ended') Combat.turn = 'player';
+                if (!Combat.bodyParts || !Combat.bodyParts.length) {
+                    Combat.bodyParts = window.VatsSystem ? window.VatsSystem.getBodyParts(Combat.enemy) : [];
+                }
+            }
+            if (!Game.state.enemy && (typeof Combat === 'undefined' || !Combat.enemy)) {
+                if (Game.state.view === 'combat' && typeof this.switchView === 'function') {
+                    this.switchView('map');
+                }
+                return;
+            }
+        }
         this.applyVatsStyle();
     },
 
     // --- ABSOLUTER FIX: VOLLBILD-SKYLINE, KEIN GITTER, LIVE HP ---
     applyVatsStyle: function() {
-        const enemy = Game.state ? Game.state.enemy : null; 
+        const enemy = (typeof Game !== 'undefined' && Game.state && Game.state.enemy)
+            ? Game.state.enemy
+            : (typeof Combat !== 'undefined' ? Combat.enemy : null);
         if(!enemy) return;
         
         const nameEl = document.getElementById('enemy-name'); 
         if(!nameEl) return;
+
+        const perEl = document.getElementById('combat-per-val');
+        if (perEl && typeof Game !== 'undefined' && typeof Game.getStat === 'function') {
+            perEl.textContent = String(Game.getStat('PER'));
+        }
+        const turnEl = document.getElementById('vats-turn-status');
+        if (turnEl) {
+            const isEnemyTurn = typeof Combat !== 'undefined' && Combat.turn === 'enemy';
+            const isEnded = typeof Combat !== 'undefined' && Combat.ended;
+            if (isEnded) {
+                turnEl.textContent = '✓ KAMPF BEENDET';
+                turnEl.className = 'text-[11px] font-mono font-bold text-yellow-300 tracking-wider mt-0.5';
+            } else if (isEnemyTurn) {
+                turnEl.textContent = '⏳ GEGNER AM ZUG …';
+                turnEl.className = 'text-[11px] font-mono font-bold text-yellow-400 animate-pulse tracking-wider mt-0.5';
+            } else {
+                turnEl.textContent = '🎯 DEIN ZUG — ZIEL WÄHLEN';
+                turnEl.className = 'text-[11px] font-mono font-bold text-[#39ff14] tracking-wider mt-0.5';
+            }
+        }
 
         // VERHINDERT ENDLOS-SCHLEIFE
         if (nameEl.dataset.vatsApplied === "true") {
@@ -900,8 +944,8 @@ Object.assign(UI, {
         nameEl.dataset.vatsApplied = "true";
 
         // 1. FINDE DEN ROOT-CONTAINER (Für den Vollbild-Hintergrund)
-        let root = nameEl.closest('.fixed') || nameEl.closest('.absolute');
-        if (!root) root = nameEl.parentElement.parentElement; 
+        let root = nameEl.closest('[data-vats-root]') || nameEl.closest('.fixed') || nameEl.closest('.absolute');
+        if (!root) root = nameEl.parentElement && nameEl.parentElement.parentElement; 
         if(!root) return;
 
         // 2. TÖTE DAS GLOBALE GITTER
@@ -942,18 +986,26 @@ Object.assign(UI, {
         const bossTag = enemy.isBoss ? '<span class="mr-2 px-1.5 py-0.5 text-xs bg-red-900/80 border border-red-500 text-red-200 rounded">☠️ BOSS</span>' : '';
         const legendTag = enemy.isLegendary ? '<span class="ml-2 text-yellow-400">★</span>' : '';
         const lvlTag = enemy.level ? `<span class="ml-2 px-1.5 py-0.5 text-xs md:text-sm border border-green-600/70 bg-black/70 text-green-300 rounded">LVL ${enemy.level}</span>` : '';
-        nameEl.innerHTML = `${bossTag}<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isBoss ? 'text-red-300' : (enemy.isLegendary ? 'text-yellow-300' : 'text-green-300')} font-mono tracking-widest text-shadow-glow">${enemy.name.toUpperCase()}${legendTag}</span>${lvlTag}`;
-        nameEl.className = "text-xl md:text-3xl font-bold flex items-center justify-center w-full border-b-2 border-green-500 pb-2 pt-2 mb-2 z-[10] relative text-shadow-md";
+        nameEl.innerHTML = `${bossTag}<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isBoss ? 'text-red-300' : (enemy.isLegendary ? 'text-yellow-300' : 'text-green-300')} font-mono tracking-widest text-shadow-glow">${String(enemy.name || 'GEGNER').toUpperCase()}${legendTag}</span>${lvlTag}`;
+        nameEl.className = "text-lg sm:text-xl md:text-2xl font-bold flex items-center justify-center w-full border-b-2 border-green-500 pb-1 pt-1 mb-1 z-[10] relative text-shadow-md";
 
         // 5b. V.A.T.S. GEGNER-SCANNERBILD + WAFFEN-/MOD-LEISTE
         const monsterImgPath = this.monsterArtworkPath(enemy);
         root.querySelectorAll('.vats-monster-frame, #vats-weapon-mods-bar, #vats-debuffs-bar').forEach(e => e.remove());
+        const scannerSlot = root.querySelector('.vats-scanner-slot');
         const headerWrap = nameEl.parentElement;
-        if (headerWrap && headerWrap.parentElement) {
+        if (scannerSlot || (headerWrap && headerWrap.parentElement)) {
             let insertAnchor = headerWrap;
+            const appendSlot = el => {
+                if (scannerSlot) scannerSlot.appendChild(el);
+                else {
+                    headerWrap.parentElement.insertBefore(el, insertAnchor.nextSibling);
+                    insertAnchor = el;
+                }
+            };
             if (monsterImgPath) {
                 const frame = document.createElement('div');
-                frame.className = `vats-monster-frame relative mx-auto mb-1.5 w-full max-w-[200px] sm:max-w-[230px] aspect-square bg-transparent overflow-hidden z-[10] flex items-center justify-center shrink-0`;
+                frame.className = `vats-monster-frame relative mx-auto mb-1 w-full max-w-[140px] sm:max-w-[165px] md:max-w-[195px] aspect-square bg-transparent overflow-hidden z-[10] flex items-center justify-center shrink-0`;
                 frame.innerHTML = `
                     <svg viewBox="0 0 160 160" aria-hidden="true" class="absolute inset-0 w-full h-full pointer-events-none z-10 opacity-30">
                         <circle cx="80" cy="80" r="62" fill="none" stroke="#39ff14" stroke-width="0.8" stroke-dasharray="4 3"/>
@@ -969,19 +1021,18 @@ Object.assign(UI, {
                     <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150 artwork-soft relative z-10" onerror="this.closest('.vats-monster-frame')?.remove()">
                     <div id="vats-reticle-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
                 `;
-                headerWrap.parentElement.insertBefore(frame, insertAnchor.nextSibling);
-                insertAnchor = frame;
+                appendSlot(frame);
             }
 
             const modsBar = document.createElement('div');
             modsBar.id = 'vats-weapon-mods-bar';
-            modsBar.className = 'w-full max-w-md mx-auto mb-1 px-2 flex flex-wrap items-center justify-center gap-1 z-[10] relative';
-            headerWrap.parentElement.insertBefore(modsBar, insertAnchor.nextSibling);
+            modsBar.className = 'w-full max-w-md mx-auto mb-1 px-1 flex flex-wrap items-center justify-center gap-1 z-[10] relative';
+            appendSlot(modsBar);
 
             const debuffsBar = document.createElement('div');
             debuffsBar.id = 'vats-debuffs-bar';
-            debuffsBar.className = 'w-full max-w-md mx-auto mb-1 px-2 flex flex-wrap items-center justify-center gap-1 z-[10] relative';
-            headerWrap.parentElement.insertBefore(debuffsBar, modsBar.nextSibling);
+            debuffsBar.className = 'w-full max-w-md mx-auto mb-1 px-1 flex flex-wrap items-center justify-center gap-1 z-[10] relative';
+            appendSlot(debuffsBar);
         }
 
         // 6. HP BAR MIT INTEGRIERTEN ZAHLEN
@@ -1028,7 +1079,7 @@ Object.assign(UI, {
     updateVatsStatusBars: function(enemy) {
         const modsBar = document.getElementById('vats-weapon-mods-bar');
         if (modsBar && typeof Combat !== 'undefined' && Combat.getSafeWeapon) {
-            const wpn = Combat.getSafeWeapon();
+            const wpn = Combat.getSafeWeapon() || { id: 'fists', name: 'Fäuste', baseDmg: 2 };
             const wName = (wpn.props && wpn.props.name) || wpn.name || wpn.id;
             const badges = (window.VatsSystem && window.VatsSystem.getWeaponBadges(wpn)) || [];
             const synBadge = (wpn.props && wpn.props.modSynergy)
@@ -1103,7 +1154,8 @@ Object.assign(UI, {
         const container = document.getElementById('vats-targets-container') || (document.getElementById('btn-vats-0')?.parentElement);
         if (!container) return;
 
-        const wpn = (typeof Combat.getSafeWeapon === 'function') ? Combat.getSafeWeapon() : { id: 'fists' };
+        const wpn = (typeof Combat.getSafeWeapon === 'function' ? Combat.getSafeWeapon() : null) || { id: 'fists', name: 'Fäuste', baseDmg: 2 };
+        const turnLocked = Boolean(Combat.ended || Combat.turn !== 'player' || !enemy || enemy.hp <= 0);
         container.innerHTML = '';
 
         Combat.bodyParts.forEach((part, index) => {
@@ -1127,6 +1179,7 @@ Object.assign(UI, {
             const btn = document.createElement('button');
             btn.id = `btn-vats-${index}`;
             btn.type = 'button';
+            btn.disabled = turnLocked;
             btn.onclick = (e) => {
                 e.preventDefault();
                 UI.triggerVatsAttack(index, chance);
@@ -1139,7 +1192,7 @@ Object.assign(UI, {
                     n.classList.toggle('bg-yellow-950/80', on);
                 });
             };
-            btn.className = `relative w-full max-w-md mx-auto bg-[#001000]/70 border-2 border-green-900/60 px-3 py-2 cursor-pointer group hover:bg-[#002000]/85 transition-all z-[10] shadow-[0_0_10px_rgba(0,0,0,0.5)] backdrop-blur-[2px] shrink-0`;
+            btn.className = `relative w-full max-w-md mx-auto bg-[#001000]/70 border-2 border-green-900/60 px-3 py-1.5 group transition-all z-[10] shadow-[0_0_10px_rgba(0,0,0,0.5)] backdrop-blur-[2px] shrink-0 ${turnLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-[#002000]/85'}`;
 
             btn.innerHTML = `
                 <div class="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all -translate-x-0.5 -translate-y-0.5"></div>
@@ -1149,7 +1202,7 @@ Object.assign(UI, {
                 <div class="pointer-events-none w-full flex items-center justify-between gap-2 relative z-20">
                     <div class="flex flex-col text-left min-w-0 flex-1">
                         <div class="flex items-center gap-2 min-w-0">
-                            <span class="text-lg md:text-2xl font-bold text-green-400 uppercase tracking-wider group-hover:text-[#39ff14] transition-colors truncate">${part.name}</span>
+                            <span class="text-base sm:text-lg md:text-xl font-bold text-green-400 uppercase tracking-wider group-hover:text-[#39ff14] transition-colors truncate">${part.name}</span>
                             ${isCrippled ? '<span class="text-[10px] border border-yellow-500 text-yellow-300 px-1 shrink-0">GETROFFEN</span>' : ''}
                         </div>
                         <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono text-green-500/90">
@@ -1161,8 +1214,8 @@ Object.assign(UI, {
                             <div class="h-full ${barColor}" style="width: ${chance}%"></div>
                         </div>
                     </div>
-                    <div class="font-mono font-bold ${textColor} text-3xl md:text-4xl drop-shadow-[0_0_8px_currentColor] flex items-start shrink-0">
-                        ${chance}<span class="text-base mt-1 opacity-80">%</span>
+                    <div class="font-mono font-bold ${textColor} text-2xl md:text-3xl drop-shadow-[0_0_8px_currentColor] flex items-start shrink-0">
+                        ${chance}<span class="text-sm mt-1 opacity-80">%</span>
                     </div>
                 </div>
             `;
@@ -1174,16 +1227,17 @@ Object.assign(UI, {
             const coords = [
                 { top: '18%', left: '50%' },
                 { top: '50%', left: '50%' },
-                { top: '76%', left: '36%' },
-                { top: '76%', left: '64%' }
+                { top: '76%', left: '34%' },
+                { top: '76%', left: '66%' },
+                { top: '34%', left: '72%' }
             ];
-            reticleLayer.innerHTML = Combat.bodyParts.slice(0, 4).map((part, idx) => {
+            reticleLayer.innerHTML = Combat.bodyParts.slice(0, 5).map((part, idx) => {
                 const pos = coords[idx] || coords[1];
                 const chance = (typeof Combat.calculateHitChance === 'function') ? Combat.calculateHitChance(idx) : 0;
                 const active = Combat.selectedPart === idx;
-                return `<button type="button" data-vats-node="${idx}" onclick="UI.triggerVatsAttack(${idx}, ${chance})"
+                return `<button type="button" data-vats-node="${idx}" ${turnLocked ? 'disabled' : ''} onclick="UI.triggerVatsAttack(${idx}, ${chance})"
                     style="top:${pos.top};left:${pos.left};transform:translate(-50%,-50%)"
-                    class="pointer-events-auto absolute px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-sm transition-all ${active ? 'border-yellow-400 bg-yellow-950/80 text-yellow-300 shadow-[0_0_8px_rgba(250,204,21,0.7)]' : 'border-green-500/70 bg-black/75 text-[#39ff14] hover:border-yellow-400'}">
+                    class="pointer-events-auto absolute px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-sm transition-all ${turnLocked ? 'opacity-50 cursor-not-allowed' : 'hover:border-yellow-400'} ${active ? 'border-yellow-400 bg-yellow-950/80 text-yellow-300 shadow-[0_0_8px_rgba(250,204,21,0.7)]' : 'border-green-500/70 bg-black/75 text-[#39ff14]'}">
                     ◎ ${chance}%
                 </button>`;
             }).join('');
@@ -1197,62 +1251,63 @@ Object.assign(UI, {
         this._isAttacking = true;
 
         const nameEl = document.getElementById('enemy-name'); 
-        const box = nameEl ? (nameEl.closest('.bg-black') || nameEl.parentElement) : null;
+        const box = nameEl ? (nameEl.closest('[data-vats-root]') || nameEl.closest('.bg-black') || nameEl.parentElement) : null;
         const btn = document.getElementById(`btn-vats-${index}`);
         const enemyImg = document.getElementById('enemy-img');
         const animOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations'));
         
-        const enemyPreHp = Game.state.enemy ? Game.state.enemy.hp : 0;
-        const playerPreHp = Game.state.hp;
+        const enemyPreHp = (typeof Game !== 'undefined' && Game.state && Game.state.enemy) ? Game.state.enemy.hp : (typeof Combat !== 'undefined' && Combat.enemy ? Combat.enemy.hp : 0);
+        const playerPreHp = (typeof Game !== 'undefined' && Game.state) ? Game.state.hp : 0;
 
-        if(btn) btn.style.transform = "scale(1.05)";
+        if(btn) btn.style.transform = "scale(1.03)";
 
-        if (animOn && box) {
+        if (animOn && box && box !== nameEl?.closest('[data-vats-root]')) {
             box.style.transform = "translate(2px, 3px) rotate(0.5deg)";
             setTimeout(() => { if(box) box.style.transform = "translate(-2px, -1px) rotate(-0.5deg)"; }, 50);
             setTimeout(() => { if(box) box.style.transform = "translate(0px, 0px) rotate(0deg)"; }, 200);
         }
 
         setTimeout(() => {
-            // Echte Engine auslösen -> Die Engine rechnet Schaden aus
-            if(typeof Combat !== 'undefined') Combat.playerAttack(index);
+            try {
+                // Echte Engine auslösen -> Die Engine rechnet Schaden aus
+                if(typeof Combat !== 'undefined') Combat.playerAttack(index);
 
-            const enemyPostHp = Game.state.enemy ? Game.state.enemy.hp : 0;
-            const playerPostHp = Game.state.hp;
+                const enemyNow = (typeof Game !== 'undefined' && Game.state && Game.state.enemy) ? Game.state.enemy : (typeof Combat !== 'undefined' ? Combat.enemy : null);
+                const enemyPostHp = enemyNow ? enemyNow.hp : 0;
+                const playerPostHp = (typeof Game !== 'undefined' && Game.state) ? Game.state.hp : playerPreHp;
 
-            const dmgDealt = enemyPreHp - enemyPostHp;
-            const dmgTaken = playerPreHp - playerPostHp;
+                const dmgDealt = enemyPreHp - enemyPostHp;
+                const dmgTaken = playerPreHp - playerPostHp;
 
-            if (dmgTaken > 0) {
-                this.spawnFloatingText(`-${Math.round(dmgTaken)} TP`, '#ef4444', 'bottom-[20%] left-1/2', box); 
-                const dmgFlash = document.createElement('div');
-                dmgFlash.className = "absolute inset-0 z-[4900] bg-red-600/30 pointer-events-none opacity-0 transition-opacity mix-blend-overlay";
-                if(box) box.appendChild(dmgFlash);
-                requestAnimationFrame(() => dmgFlash.style.opacity = "1");
-                setTimeout(() => { dmgFlash.style.opacity = "0"; setTimeout(() => dmgFlash.remove(), 300); }, 100);
-            }
-
-            if (dmgDealt > 0) {
-                const isBig = dmgDealt >= Math.max(18, Math.round(enemyPreHp * 0.35));
-                this.spawnFloatingText(isBig ? `KRIT! -${Math.round(dmgDealt)}` : `-${Math.round(dmgDealt)} TP`, isBig ? '#facc15' : '#39ff14', 'top-[22%] left-1/2', box);
-                if (enemyImg && animOn) {
-                    enemyImg.style.filter = 'brightness(2) drop-shadow(0 0 12px #39ff14)';
-                    enemyImg.style.transform = 'scale(0.95)';
-                    setTimeout(() => {
-                        if (enemyImg) { enemyImg.style.filter = ''; enemyImg.style.transform = ''; }
-                    }, 160);
+                if (dmgTaken > 0) {
+                    this.spawnFloatingText(`-${Math.round(dmgTaken)} TP`, '#ef4444', 'bottom-[20%] left-1/2', box); 
+                    const dmgFlash = document.createElement('div');
+                    dmgFlash.className = "absolute inset-0 z-[4900] bg-red-600/30 pointer-events-none opacity-0 transition-opacity mix-blend-overlay";
+                    if(box) box.appendChild(dmgFlash);
+                    requestAnimationFrame(() => dmgFlash.style.opacity = "1");
+                    setTimeout(() => { dmgFlash.style.opacity = "0"; setTimeout(() => dmgFlash.remove(), 300); }, 100);
                 }
-            } else if (Game.state.enemy && dmgDealt === 0) {
-                this.spawnFloatingText(`VERFEHLT!`, '#9ca3af', 'top-[22%] left-1/2', box); 
+
+                if (dmgDealt > 0) {
+                    const isBig = dmgDealt >= Math.max(18, Math.round(enemyPreHp * 0.35));
+                    this.spawnFloatingText(isBig ? `KRIT! -${Math.round(dmgDealt)}` : `-${Math.round(dmgDealt)} TP`, isBig ? '#facc15' : '#39ff14', 'top-[22%] left-1/2', box);
+                    if (enemyImg && animOn) {
+                        enemyImg.style.filter = 'brightness(2) drop-shadow(0 0 12px #39ff14)';
+                        enemyImg.style.transform = 'scale(0.95)';
+                        setTimeout(() => {
+                            if (enemyImg) { enemyImg.style.filter = ''; enemyImg.style.transform = ''; }
+                        }, 160);
+                    }
+                } else if (enemyNow && dmgDealt === 0) {
+                    this.spawnFloatingText(`VERFEHLT!`, '#9ca3af', 'top-[22%] left-1/2', box); 
+                }
+
+                if(btn) btn.style.transform = "scale(1)";
+                
+                this.applyVatsStyle();
+            } finally {
+                this._isAttacking = false;
             }
-
-            if(btn) btn.style.transform = "scale(1)";
-            
-            // WICHTIG: Erlaubt das Update der HP Leiste im nächsten Tick!
-            if(nameEl) nameEl.dataset.vatsApplied = "false";
-            this.applyVatsStyle(); // Manuell nochmal aufrufen für die neuen HP-Werte
-
-            this._isAttacking = false;
         }, 250);
     },
 
