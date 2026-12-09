@@ -8,7 +8,7 @@ behalten den alten Namen, damit nichts verloren geht.
 
 ![Schlüsselbild](assets/key-art.jpg)
 
-![Vorschau 1.14: eigene Gebäudeformen, kurze Baumstämme, Figuren mit Umriss](assets/preview-1.14.png)
+![Vorschau 1.15: Boden ohne Kachelraster, Gebäude mit eigenen Formen, Figuren mit Umriss](assets/preview-1.15.png)
 
 ## Was drin ist
 
