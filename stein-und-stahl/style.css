@@ -1617,6 +1617,7 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
     "hall logo   shield"
     "hall hero   shield"
     "hall tag    shield"
+    "hall tip    shield"
     "hall load   shield"
     "hall corner shield";
   align-items: start;
@@ -1639,7 +1640,8 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   padding-top: 6px;
   /* Das Feld ist 3,5:1 breit — die Zeichenfläche im Skript rechnet mit
      derselben Höhe, sonst wird die Wortmarke gestaucht. */
-  height: clamp(56px, 6.4vw, 92px);
+  /* Platz für zwei Zeilen: „STURM ÜBER" / „DEM TAL". */
+  height: clamp(74px, 8vw, 112px);
 }
 .menu-start .menu-logo canvas { height: 100%; aspect-ratio: auto; min-height: 0; }
 
@@ -1649,7 +1651,7 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   position: relative;
   margin: 0;
   align-self: stretch;
-  min-height: 150px;
+  min-height: 190px;
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid rgba(214, 196, 140, .22);
@@ -1838,6 +1840,7 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
       "tag"
       "hall"
       "hero"
+      "tip"
       "shield"
       "load"
       "corner";
@@ -2040,3 +2043,19 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   .menu-start .kicker { font-size: 9px; }
   .menu-start .menu-foot { font-size: 10px; }
 }
+
+/* Tipp im Menü: steht in der mittleren Spalte unter der Wortmarke. Vorher
+   hing er in der rechten Spalte, wo auf breiten Fenstern eine leere Fläche
+   blieb, während die Mitte halb leer war. */
+.menu-tip {
+  grid-area: tip;
+  margin: 4px 0 0;
+  max-width: none;
+  color: #c8bda2;
+  font-size: 12px;
+  line-height: 1.5;
+  border-top: 1px solid rgba(226, 206, 160, .18);
+  padding-top: 8px;
+}
+.menu-tip b { color: var(--gold); display: block; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; margin-bottom: 2px; }
+@media (max-height: 900px) { .menu-tip { display: none; } }

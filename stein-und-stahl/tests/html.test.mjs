@@ -327,7 +327,9 @@ test('HUD zeigt Zuwachs, müßige Dorfbewohner und rüttelt bei Einschlägen', (
 test('Startbildschirm zeigt die Wortmarke in beiden Anordnungen', () => {
   assert.match(logoSrc, /layout === 'row'/);
   assert.match(logoSrc, /Siegel über der Wortmarke/, 'gestapelte Anordnung fehlt im Logo');
-  assert.match(mainSrc, /layout/, 'main.js wählt keine Anordnung für das Logo');
+  // Das Startmenü setzt den Titel zweizeilig („STURM ÜBER" / „DEM TAL") —
+  // einzeilig wäre er in dem flachen Feld auf Briefmarkengröße geschrumpft.
+  assert.match(mainSrc, /'STURM ÜBER', 'DEM TAL'/, 'Startmenü setzt den Titel nicht zweizeilig');
   assert.match(css, /clamp\(90px, 15vw, 132px\)/, 'Logo-Fläche hat keine Größe');
 });
 

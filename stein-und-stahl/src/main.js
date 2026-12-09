@@ -23,7 +23,7 @@ import { settingsHtml, bindSettings, syncSettings } from './settingsui.js';
 import { music } from './music.js';
 import { paintMenuBackdrop } from './menuscene.js';
 import { retroize, retroPass } from './retro.js';
-import { drawLogo, paintLogo, LOGO_DURATION } from './logo.js';
+import { drawLogo, drawWord, measureWord, paintLogo, LOGO_DURATION } from './logo.js';
 import { createIntro } from './introplayer.js';
 import {
   APP_VERSION, APP_VERSION_NAME, CHANGELOG, hasUnseenVersion, unseenCount, markVersionSeen, currentRelease, seenVersion,
@@ -4075,6 +4075,8 @@ function showMenu(mode = 'start') {
         <button type="button" class="hall" data-journal-menu><i class="hall-ico" aria-hidden="true"></i><span><b>Tagebuch</b><small>Chronik und Patchnotes</small></span></button>
       </nav>
 
+      <p class="menu-tip"><b>Tipp</b> Erst Dorfbewohner auf Holz und Beeren schicken, dann Häuser bauen.</p>
+
       <div class="menu-load" aria-hidden="true"><b>Lade Siedlung</b><i data-load-bar></i></div>
 
       <section class="menu-shield" aria-label="Schwierigkeit und Tipp">
@@ -4181,12 +4183,27 @@ function paintMenuLogo(animate = false) {
   const c = cv.getContext('2d');
   if (!c) return;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // Das Wappen zeichnet paintMenuEmblem selbst — hier nur die Wortmarke, damit
-  // sie nicht doppelt (und halb zerschnitten) im Bild steht.
+  // Zwei Textzeilen statt drawLogo: der volle Titel würde in einem Feld von
+  // 92 Punkten Höhe auf Briefmarkengröße schrumpfen. Hier bekommt jede Zeile
+  // ihre eigene Versalhöhe — groß, ruhig, mittig wie auf einer Titeltafel.
+  const zeilen = ['STURM ÜBER', 'DEM TAL'];
   const draw = (t) => {
     c.clearRect(0, 0, w, h);
     try {
-      drawLogo(c, { x: w * 0.03, y: 0, width: w * 0.94, height: h, t, layout: 'row', emblem: false });
+      const k = !Number.isFinite(t) || t >= LOGO_DURATION ? 1 : Math.min(1, t / 1100);
+      c.globalAlpha = 0.25 + 0.75 * k;
+      const capGross = Math.min(h * 0.46, w * 0.115);
+      const capKlein = capGross * 0.78;
+      const tracking = 0.16;
+      const breit = Math.max(...zeilen.map(z => measureWord(z, 1, tracking)));
+      // Zeile 1 groß in Gold, Zeile 2 etwas kleiner — liest sich wie ein
+      // Buchtitel und bleibt auch auf dem Handy lesbar.
+      const z1 = zeilen[0], z2 = zeilen[1];
+      const w1 = measureWord(z1, capGross, tracking);
+      drawWord(c, z1, (w - w1) / 2, h * 0.06, capGross, { tracking });
+      const w2 = measureWord(z2, capKlein, tracking);
+      drawWord(c, z2, (w - w2) / 2, h * 0.06 + capGross * 1.34, capKlein, { tracking });
+      c.globalAlpha = 1;
     } catch (err) { console.warn('Logo', err); }
   };
   if (menuLogoAnim) { cancelAnimationFrame(menuLogoAnim); menuLogoAnim = 0; }
