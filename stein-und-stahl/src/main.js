@@ -4192,17 +4192,19 @@ function paintMenuLogo(animate = false) {
     try {
       const k = !Number.isFinite(t) || t >= LOGO_DURATION ? 1 : Math.min(1, t / 1100);
       c.globalAlpha = 0.25 + 0.75 * k;
-      const capGross = Math.min(h * 0.46, w * 0.115);
+      // Beide Zeilen zusammen müssen in die Höhe passen, sonst schneidet das
+      // Canvas die zweite Zeile an (auf dem Handy ragte „DEM TAL" in die
+      // Zeile darunter).
+      const capGross = Math.min(h * 0.40, w * 0.115);
       const capKlein = capGross * 0.78;
       const tracking = 0.16;
-      const breit = Math.max(...zeilen.map(z => measureWord(z, 1, tracking)));
       // Zeile 1 groß in Gold, Zeile 2 etwas kleiner — liest sich wie ein
       // Buchtitel und bleibt auch auf dem Handy lesbar.
       const z1 = zeilen[0], z2 = zeilen[1];
       const w1 = measureWord(z1, capGross, tracking);
-      drawWord(c, z1, (w - w1) / 2, h * 0.06, capGross, { tracking });
+      drawWord(c, z1, (w - w1) / 2, h * 0.04, capGross, { tracking });
       const w2 = measureWord(z2, capKlein, tracking);
-      drawWord(c, z2, (w - w2) / 2, h * 0.06 + capGross * 1.34, capKlein, { tracking });
+      drawWord(c, z2, (w - w2) / 2, h * 0.04 + capGross * 1.30, capKlein, { tracking });
       c.globalAlpha = 1;
     } catch (err) { console.warn('Logo', err); }
   };

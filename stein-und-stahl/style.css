@@ -2073,3 +2073,30 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
 }
 .menu-tip b { color: var(--gold); display: block; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; margin-bottom: 2px; }
 @media (max-height: 900px) { .menu-tip { display: none; } }
+
+/* --------------------------------------------------- Menü auf dem Handy
+   Auf 390 × 844 stand „LOOK DER ORIGINALE" mitten in der zweiten Titelzeile,
+   und die Karte lief unten aus dem Bild. Hier bekommt jede Zeile ihren Platz:
+   erst der Titel, dann eine Zeile Text, dann die Knöpfe, zuletzt Bild und
+   Auswahl. */
+@media (max-width: 780px) {
+  .menu-card.menu-start {
+    grid-template-rows: auto auto auto auto auto auto auto;
+    gap: 8px;
+    padding: 14px;
+  }
+  .menu-start .menu-logo {
+    height: clamp(64px, 17vw, 96px);
+    padding-top: 2px;
+  }
+  .menu-start .menu-logo canvas { aspect-ratio: auto; min-height: 0; height: 100%; }
+  .menu-start .kicker { margin: 2px 0 0; line-height: 1.35; }
+  .menu-start .kicker .kick-kind { display: inline; margin-left: .35em; }
+  .menu-hero { min-height: 84px; }
+  .menu-hero .menu-emblem { width: min(30%, 96px); }
+  .menu-hall { gap: 7px; padding-top: 2px; }
+  .menu-hall .hall { padding: 8px 12px; }
+  .menu-hall .hall small { display: none; }
+  .menu-start .menu-load { margin-top: 4px; }
+  .menu-shield { gap: 8px; }
+}
