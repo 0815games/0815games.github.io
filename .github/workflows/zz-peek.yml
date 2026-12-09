@@ -125,7 +125,7 @@ jobs:
             echo "--- remote"; git remote -v
             echo "--- branch"; git branch --show-current
             echo "--- ignore"; git check-ignore -v shots/menu.png || echo "nicht ignoriert"
-            echo "--- add"; git add -f shots shots-diag.txt layout.log && echo ADD_OK
+            echo "--- add"; git add -f shots shots-diag.txt shots-diag.txt layout.log upload.log && echo ADD_OK
             echo "--- commit"
             git -c user.name="Foto-Bot" -c user.email="bot@example.invalid" commit -m "[fotos] Aufnahmen und Messungen" && echo COMMIT_OK
             echo "--- push"
