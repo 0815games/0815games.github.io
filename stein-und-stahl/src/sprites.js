@@ -113,77 +113,104 @@ function drawGroundTile(ts, variant) {
   const canvas = makeCanvas(ts, ts);
   const ctx = canvas.getContext('2d');
   const r = mulberry(9001 + variant * 613);
-  // Flache Grundfarbe: die großflächige Variation kommt aus einer einzigen
-  // weichen "Makro"-Textur über die ganze Karte (siehe renderer), damit im
-  // Verbund keine Kachelkanten sichtbar werden.
-  // Jede der vier Varianten hat einen eigenen Grundton. Die Unterschiede sind
-  // klein, aber sie nehmen dem Boden das schachbrettartige Einerlei.
-  const baseTone = ['#75963f', '#6f8f3b', '#7b9c45', '#718f3d'][variant % 4];
-  ctx.fillStyle = baseTone;
+  // EIN Grundton für alle vier Varianten. Vorher hatte jede Variante einen
+  // eigenen Ton; da die Kacheln ihre Variante auswürfeln, lag über der Karte
+  // ein Schachbrett aus hellen und dunklen Quadraten.
+  ctx.fillStyle = '#74953e';
   ctx.fillRect(0, 0, ts, ts);
 
-  // Grasnarbe: kurze, harte Striche in drei Tönen statt weicher Sprenkel.
-  // Die Originale kannten keine weichen Flächen — der Boden war ein dichtes
-  // Muster aus kleinen Strichen und Punkten.
-  const tufts = 200 + variant * 26;
+  // Alles, was über den Kachelrand ragt, an allen neun Positionen zeichnen.
+  // Nur so ist die Kachel wirklich nahtlos: sonst häufen sich die Halme am
+  // Rand und die Kachelkanten bleiben als Gitter sichtbar.
+  const wrapped = (draw) => {
+    for (const ox of [-ts, 0, ts]) {
+      for (const oy of [-ts, 0, ts]) {
+        ctx.save();
+        ctx.translate(ox, oy);
+        draw();
+        ctx.restore();
+      }
+    }
+  };
+
+  // Keine Flecken in der Kachel: jede Fläche, die größer als ein paar Pixel
+  // ist, wiederholt sich alle 64 Bildpunkte und wird als Muster gelesen. Die
+  // großflächige Variation macht ausschließlich die Makro-Textur, die es je
+  // Karte nur einmal gibt.
+
+  // Weniger Einzelstriche, dafür echte Büschel: die alten Striche waren so
+  // kurz, dass die Fläche aus der Spielhöhe wie ein glatter Rasen wirkte.
+  const tufts = 150 + variant * 14;
   for (let i = 0; i < tufts; i++) {
     const x = r() * ts, y = r() * ts;
     const tone = r();
-    ctx.fillStyle = tone > 0.74 ? '#9dc158' : tone > 0.42 ? '#7aa03e' : tone > 0.18 ? '#557a2a' : '#3c5c1a';
-    const len = ts * (0.012 + r() * 0.014);
-    const lean = (r() - 0.5) * ts * 0.01;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + lean, y - len);
-    ctx.lineTo(x + ts * 0.008 + lean, y - len);
-    ctx.lineTo(x + ts * 0.008, y);
-    ctx.closePath();
-    ctx.fill();
+    const col = tone > 0.74 ? '#9dc158' : tone > 0.42 ? '#7aa03e' : tone > 0.18 ? '#557a2a' : '#3c5c1a';
+    const len = ts * (0.012 + r() * 0.016);
+    const lean = (r() - 0.5) * ts * 0.012;
+    const w = ts * 0.009;
+    ctx.fillStyle = col;
+    wrapped(() => {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + lean, y - len);
+      ctx.lineTo(x + w + lean, y - len);
+      ctx.lineTo(x + w, y);
+      ctx.closePath();
+      ctx.fill();
+    });
   }
-  // Vereinzelte helle Sandkörner und dunkle Erdflecken als Pixelpünktchen.
-  for (let i = 0; i < 40; i++) {
-    const x = Math.floor(r() * ts), y = Math.floor(r() * ts);
-    ctx.fillStyle = r() > 0.6 ? '#b9c47a' : '#41571f';
-    ctx.fillRect(x, y, Math.max(1, ts * 0.012), Math.max(1, ts * 0.012));
+  // Vereinzelte helle Sandkörner und dunkle Erdpünktchen.
+  for (let i = 0; i < 22; i++) {
+    const x = Math.floor(r() * ts), y = Math.floor(r() * ts), sz = Math.max(1, ts * 0.012);
+    // Fast alles dunkel: helle Pünktchen lasen sich wie Blüten und machten den
+    // Rasen unruhig.
+    ctx.fillStyle = r() > 0.85 ? '#a8b46e' : '#41571f';
+    wrapped(() => ctx.fillRect(x, y, sz, sz));
   }
 
-  // Gras in kleinen Büscheln; an den Rändern umgebrochen zeichnen.
-  const clumps = 16 + variant * 2;
+  // Grasbüschel: zwei bis vier dünne Halme, hell auf dunkel. Ein breiter
+  // Fächer mit Schattenfächer las sich aus der Spielhöhe als dunkler Klecks
+  // („Vogelfuß"), deshalb wieder schmal — aber länger als die alten Striche.
+  const clumps = 5 + variant;
   for (let i = 0; i < clumps; i++) {
     const cx = r() * ts, cy = r() * ts;
-    const light = r() > 0.55;
-    // Kräftigere, wärmere Töne: der Boden soll nach Wiese aussehen, nicht
-    // nach flächigem Grün.
-    const color = light
-      ? `rgba(${140 + r() * 26 | 0}, ${172 + r() * 22 | 0}, ${78 + r() * 20 | 0}, .55)`
-      : `rgba(${52 + r() * 16 | 0}, ${82 + r() * 16 | 0}, ${34 + r() * 12 | 0}, .45)`;
-    for (const ox of [0, -ts, ts]) {
-      for (const oy of [0, -ts, ts]) {
-        const x = cx + ox, y = cy + oy;
-        if (x < -ts * 0.2 || x > ts * 1.2 || y < -ts * 0.2 || y > ts * 1.2) continue;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = Math.max(1, ts * 0.009);
-        ctx.lineCap = 'round';
-        for (let b = 0; b < 3; b++) {
-          const bx = x + (b - 1) * ts * 0.022;
-          const h = ts * (0.022 + r() * 0.026);
-          const lean = (b - 1) * ts * 0.012 + (r() - 0.5) * ts * 0.012;
-          ctx.beginPath();
-          ctx.moveTo(bx, y);
-          ctx.quadraticCurveTo(bx + lean * 0.4, y - h * 0.6, bx + lean, y - h);
-          ctx.stroke();
-        }
-      }
+    const halms = [];
+    const n = 2 + Math.floor(r() * 3);
+    for (let b = 0; b < n; b++) {
+      const t = n === 1 ? 0 : b / (n - 1) - 0.5;
+      halms.push([
+        t * ts * 0.05,
+        ts * (0.045 + r() * 0.035),
+        t * ts * 0.05 + (r() - 0.5) * ts * 0.012,
+      ]);
     }
+    // Nur gut ein Drittel der Büschel ist hell. Vorher war jedes zweite hell,
+    // und aus der Spielhöhe lag dadurch ein gleichmäßiger Tupfenteppich auf
+    // der Wiese.
+    if (r() > 0.62) continue;
+    const light = r() > 0.72;
+    wrapped(() => {
+      ctx.strokeStyle = light ? '#95b45f' : '#5c7d2c';
+      ctx.lineWidth = Math.max(1, ts * 0.009);
+      ctx.lineCap = 'round';
+      for (const [bx, h, lean] of halms) {
+        ctx.beginPath();
+        ctx.moveTo(cx + bx, cy);
+        ctx.quadraticCurveTo(cx + bx + lean * 0.4, cy - h * 0.6, cx + bx + lean, cy - h);
+        ctx.stroke();
+      }
+    });
   }
 
   // Feiner Kies/Blütenstaub
   for (let i = 0; i < 5; i++) {
-    const x = r() * ts, y = r() * ts;
+    const x = r() * ts, y = r() * ts, rad = ts * 0.006;
     ctx.fillStyle = 'rgba(246, 240, 200, .35)';
-    ctx.beginPath();
-    ctx.arc(x, y, ts * 0.006, 0, Math.PI * 2);
-    ctx.fill();
+    wrapped(() => {
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    });
   }
   return canvas;
 }
@@ -197,23 +224,35 @@ export function createMacroCanvas(size, cell = 4) {
   const ctx = canvas.getContext('2d');
   const r = mulberry(4242);
   ctx.clearRect(0, 0, px, px);
-  // Harte, unregelmäßige Flecken in wenigen Stufen — keine Verläufe. Das sind
-  // die „Flecken", die alte Karten statt eines glatten Farbverlaufs hatten.
-  for (let i = 0; i < Math.max(60, size * 3); i++) {
-    const x = r() * px, y = r() * px, rad = px * (0.035 + r() * 0.055);
-    const warm = r() > 0.45;
-    ctx.fillStyle = warm ? 'rgba(184, 202, 110, .30)' : 'rgba(62, 90, 38, .30)';
-    ctx.beginPath();
-    // unregelmäßiges Vieleck statt Kreis
-    const sides = 6 + Math.floor(r() * 4);
+  // Großflächige Flecken: die einzige Stelle, an der sich der Boden über die
+  // ganze Karte unterscheidet. Vier harte Tonstufen, unregelmäßige Ränder,
+  // kein Verlauf — alte Karten waren gemalt, nicht weichgezeichnet.
+  // Überwiegend Helligkeit, nur ein Hauch Grün: die Textur liegt über Gras
+  // UND Erde, und rein grüne Flecken zogen braune Wege ins Grünliche.
+  const tones = ['rgba(255, 255, 255, .13)', 'rgba(0, 0, 0, .12)',
+    'rgba(214, 230, 130, .12)', 'rgba(44, 66, 22, .10)'];
+  for (let i = 0; i < Math.max(140, size * 7); i++) {
+    const x = r() * px, y = r() * px;
+    const rad = px * (0.025 + r() * 0.07);
+    const fill = tones[Math.floor(r() * tones.length)];
+    const sides = 7 + Math.floor(r() * 6);
+    const pts = [];
     for (let k = 0; k < sides; k++) {
       const a = (k / sides) * Math.PI * 2;
-      const rr = rad * (0.6 + r() * 0.7);
-      const x2 = x + Math.cos(a) * rr, y2 = y + Math.sin(a) * rr;
-      if (k === 0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2);
+      const rr = rad * (0.45 + r() * 0.85);
+      pts.push([Math.cos(a) * rr, Math.sin(a) * rr]);
     }
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    pts.forEach(([ux, uy], k) => (k ? ctx.lineTo(x + ux, y + uy) : ctx.moveTo(x + ux, y + uy)));
     ctx.closePath();
     ctx.fill();
+    // Saum: einzelne Pixel lösen sich vom Fleck, damit kein glatter Rand steht.
+    for (let k = 0; k < rad; k++) {
+      const a = r() * Math.PI * 2;
+      const rr = rad * (0.8 + r() * 0.45);
+      ctx.fillRect(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 1.6, 1.6);
+    }
   }
   return canvas;
 }
@@ -225,56 +264,129 @@ export function drawDirtTile(ctx, ts, seed = 5) {
   ctx.fillStyle = '#8d7048';
   ctx.fillRect(0, 0, ts, ts);
 
-  // Erdsprenkel / feuchte Flecken
+  // Alles, was über den Rand ragt, an allen neun Positionen zeichnen — sonst
+  // wiederholt sich das Muster alle 64 Bildpunkte und wird als Gitter gelesen.
+  const wrapped = (draw) => {
+    for (const ox of [-ts, 0, ts]) {
+      for (const oy of [-ts, 0, ts]) {
+        ctx.save();
+        ctx.translate(ox, oy);
+        draw();
+        ctx.restore();
+      }
+    }
+  };
+
+  // Erdschollen: kantige Stücke in zwei Tonstufen, hart abgesetzt. Weiche
+  // Kreise sahen aus wie Flecken auf einem Foto, nicht wie gemalte Erde.
   for (let i = 0; i < 26; i++) {
-    const x = r() * ts, y = r() * ts, rad = ts * (0.02 + r() * 0.06);
-    ctx.fillStyle = r() > 0.5 ? 'rgba(168, 138, 94, .22)' : 'rgba(104, 82, 50, .2)';
-    ctx.beginPath();
-    ctx.arc(x, y, rad, 0, Math.PI * 2);
-    ctx.fill();
+    const x = r() * ts, y = r() * ts;
+    const w = ts * (0.02 + r() * 0.05), h = ts * (0.014 + r() * 0.03);
+    const a = r() * Math.PI;
+    const light = r() > 0.5;
+    const col = light ? 'rgba(176, 146, 100, .55)' : 'rgba(104, 82, 50, .5)';
+    wrapped(() => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(x - w, y);
+      ctx.lineTo(x, y - h);
+      ctx.lineTo(x + w, y - h * 0.2);
+      ctx.lineTo(x + w * 0.3, y + h);
+      ctx.closePath();
+      ctx.fill();
+      // Schattenkante unten
+      ctx.strokeStyle = 'rgba(84, 62, 34, .45)';
+      ctx.lineWidth = Math.max(1, ts * 0.01);
+      ctx.beginPath();
+      ctx.moveTo(x - w, y);
+      ctx.lineTo(x + w * 0.3, y + h);
+      ctx.stroke();
+    });
+    void a;
   }
-  // Rillen / Spuren
-  for (let i = 0; i < 3; i++) {
-    ctx.strokeStyle = `rgba(100, 78, 48, ${0.16 + r() * 0.12})`;
-    ctx.lineWidth = Math.max(1, ts * (0.008 + r() * 0.01));
-    ctx.lineCap = 'round';
-    const y = r() * ts;
-    ctx.beginPath();
-    ctx.moveTo(-ts * 0.05, y);
-    ctx.bezierCurveTo(ts * 0.35, y - ts * 0.05, ts * 0.65, y + ts * 0.05, ts * 1.05, y);
-    ctx.stroke();
+
+  // Rillen: kurze Furchen, NICHT über die ganze Kachel. Die alten Linien liefen
+  // von Rand zu Rand und zogen sich als Bänder durch die ganze Karte.
+  for (let i = 0; i < 4; i++) {
+    const x = r() * ts, y = r() * ts;
+    const len = ts * (0.18 + r() * 0.26);
+    const bend = (r() - 0.5) * ts * 0.05;
+    const dark = r() > 0.45;
+    wrapped(() => {
+      ctx.strokeStyle = dark ? 'rgba(88, 66, 38, .4)' : 'rgba(186, 158, 112, .35)';
+      ctx.lineWidth = Math.max(1, ts * (0.008 + r() * 0.008));
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + len * 0.5, y + bend, x + len, y + bend * 0.4);
+      ctx.stroke();
+    });
   }
-  // Kiesel
-  for (let i = 0; i < 7; i++) {
-    const x = r() * ts, y = r() * ts, sc = ts * (0.01 + r() * 0.012);
-    ctx.fillStyle = 'rgba(74, 60, 40, .3)';
-    ellipse(ctx, x, y + sc * 0.5, sc, sc * 0.6);
-    ctx.fillStyle = 'rgba(206, 196, 176, .5)';
-    ellipse(ctx, x, y, sc, sc * 0.66);
+
+  // Kiesel: harter Kern, dunkler Rand, heller Glanzpunkt.
+  for (let i = 0; i < 9; i++) {
+    const x = r() * ts, y = r() * ts, sc = ts * (0.012 + r() * 0.014);
+    wrapped(() => {
+      ctx.fillStyle = 'rgba(74, 58, 36, .4)';
+      ellipse(ctx, x, y + sc * 0.45, sc * 1.1, sc * 0.6);
+      ctx.fillStyle = '#b4a68f';
+      ellipse(ctx, x, y, sc, sc * 0.7);
+      ctx.fillStyle = 'rgba(226, 216, 196, .8)';
+      ellipse(ctx, x - sc * 0.25, y - sc * 0.25, sc * 0.5, sc * 0.32);
+    });
   }
 }
 
 export function drawWaterTile(ctx, ts, seed = 9) {
   const r = mulberry(seed);
-  ctx.fillStyle = '#2d5f79';
+  // Ruhige Fläche: ein Grundton, zwei kaum abgesetzte Bahnen, darauf kurze
+  // Wellenstriche. Kantige Flecken in mehreren Tönen sahen aus wie Tarnstoff
+  // und wiederholten sich alle 64 Bildpunkte als Muster.
+  ctx.fillStyle = '#2f6279';
   ctx.fillRect(0, 0, ts, ts);
-  // Tiefere Stellen
-  for (let i = 0; i < 8; i++) {
-    const x = r() * ts, y = r() * ts, rad = ts * (0.08 + r() * 0.2);
-    ctx.fillStyle = r() > 0.5 ? 'rgba(64, 118, 142, .22)' : 'rgba(34, 76, 96, .22)';
-    ctx.beginPath();
-    ctx.arc(x, y, rad, 0, Math.PI * 2);
-    ctx.fill();
+  ctx.fillStyle = '#2a5a70';
+  ctx.fillRect(0, ts * 0.58, ts, ts * 0.42);
+  ctx.fillStyle = '#346a82';
+  ctx.fillRect(0, 0, ts, ts * 0.12);
+
+  const wrapped = (draw) => {
+    for (const ox of [-ts, 0, ts]) {
+      for (const oy of [-ts, 0, ts]) {
+        ctx.save();
+        ctx.translate(ox, oy);
+        draw();
+        ctx.restore();
+      }
+    }
+  };
+
+  // Wellenstriche: kurze Bögen mit hellem Kern, versetzt gestreut.
+  for (let i = 0; i < 9; i++) {
+    const x = r() * ts, y = r() * ts;
+    const len = ts * (0.1 + r() * 0.14);
+    const lift = ts * 0.01;
+    const bright = r() > 0.42;
+    wrapped(() => {
+      ctx.strokeStyle = bright ? 'rgba(198, 232, 242, .5)' : 'rgba(140, 190, 210, .34)';
+      ctx.lineWidth = Math.max(1, ts * 0.012);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + len * 0.5, y - lift, x + len, y);
+      ctx.stroke();
+    });
   }
-  // Wellenlinien
+  // Ein paar dunkle Kräuselungen darunter, damit die Fläche Tiefe bekommt.
   for (let i = 0; i < 4; i++) {
-    const y = r() * ts;
-    ctx.strokeStyle = `rgba(196, 232, 244, ${0.08 + r() * 0.1})`;
-    ctx.lineWidth = Math.max(1, ts * 0.012);
-    ctx.beginPath();
-    ctx.moveTo(-ts * 0.05, y);
-    ctx.bezierCurveTo(ts * 0.3, y - ts * 0.04, ts * 0.7, y + ts * 0.04, ts * 1.05, y);
-    ctx.stroke();
+    const x = r() * ts, y = r() * ts, len = ts * (0.08 + r() * 0.1);
+    wrapped(() => {
+      ctx.strokeStyle = 'rgba(28, 70, 88, .45)';
+      ctx.lineWidth = Math.max(1, ts * 0.012);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + len, y - ts * 0.008);
+      ctx.stroke();
+    });
   }
 }
 
@@ -283,96 +395,113 @@ export function drawWaterTile(ctx, ts, seed = 9) {
 // Raster aus Einzelblöcken.
 export function drawRockTile(ctx, ts, seed = 3) {
   const r = mulberry(seed);
-  // Grundfläche: steiniger Lehmboden
-  const base = ctx.createLinearGradient(0, 0, ts, ts);
-  base.addColorStop(0, '#837c6f');
-  base.addColorStop(0.5, '#77716a');
-  base.addColorStop(1, '#6b655d');
-  ctx.fillStyle = base;
+  // Flacher Grundton. Vorher lag ein Diagonalverlauf über der Kachel: auf
+  // einer Felsader sah man dadurch jede Kachel als eigenes Quadrat.
+  ctx.fillStyle = '#7b756a';
   ctx.fillRect(0, 0, ts, ts);
-
-  // Geröllsprenkel
-  for (let i = 0; i < 22; i++) {
-    const x = r() * ts, y = r() * ts, rad = ts * (0.02 + r() * 0.05);
-    ctx.fillStyle = r() > 0.5 ? 'rgba(190, 186, 176, .35)' : 'rgba(64, 60, 54, .3)';
-    ctx.beginPath();
-    ctx.arc(x, y, rad, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Platten / gebrochenes Gestein
-  const plates = 2 + Math.floor(r() * 3);
-  for (let i = 0; i < plates; i++) {
-    const cx = ts * (0.2 + r() * 0.6);
-    const cy = ts * (0.3 + r() * 0.5);
-    const w = ts * (0.24 + r() * 0.26);
-    const h = w * (0.5 + r() * 0.35);
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate((r() - 0.5) * 0.9);
-    const g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
-    g.addColorStop(0, '#a9a396');
-    g.addColorStop(0.55, '#8e887f');
-    g.addColorStop(1, '#67625a');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(-w / 2, h * 0.1);
-    ctx.lineTo(-w * 0.28, -h / 2);
-    ctx.lineTo(w * 0.22, -h * 0.42);
-    ctx.lineTo(w / 2, h * 0.08);
-    ctx.lineTo(w * 0.16, h / 2);
-    ctx.lineTo(-w * 0.3, h * 0.44);
-    ctx.closePath();
-    ctx.fill();
-    // Kante
-    ctx.strokeStyle = 'rgba(52, 48, 42, .35)';
-    ctx.lineWidth = Math.max(0.8, ts * 0.012);
-    ctx.stroke();
-    // Lichtkante oben links
-    ctx.strokeStyle = 'rgba(236, 232, 218, .4)';
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.28, -h / 2);
-    ctx.lineTo(w * 0.22, -h * 0.42);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Risse
-  for (let i = 0; i < 2; i++) {
-    ctx.strokeStyle = 'rgba(58, 54, 48, .3)';
-    ctx.lineWidth = Math.max(0.8, ts * 0.01);
-    ctx.beginPath();
-    const x0 = r() * ts, y0 = r() * ts;
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x0 + (r() - 0.5) * ts * 0.3, y0 + ts * 0.2);
-    ctx.lineTo(x0 + (r() - 0.5) * ts * 0.4, y0 + ts * 0.4);
-    ctx.stroke();
-  }
-
-  // Gras, das zwischen den Platten durchwächst
-  for (let i = 0; i < 5; i++) {
-    ctx.strokeStyle = `rgba(${96 + r() * 22 | 0}, ${132 + r() * 20 | 0}, ${64 + r() * 14 | 0}, .55)`;
-    ctx.lineWidth = Math.max(1, ts * 0.012);
-    ctx.lineCap = 'round';
-    const gx = r() * ts, gy = r() * ts;
-    for (let b = 0; b < 3; b++) {
-      ctx.beginPath();
-      ctx.moveTo(gx + b * 3, gy);
-      ctx.lineTo(gx + b * 3 + (r() - 0.5) * 4, gy - ts * (0.03 + r() * 0.03));
-      ctx.stroke();
+  const wrapped = (draw) => {
+    for (const ox of [-ts, 0, ts]) {
+      for (const oy of [-ts, 0, ts]) {
+        ctx.save();
+        ctx.translate(ox, oy);
+        draw();
+        ctx.restore();
+      }
     }
+  };
+
+  // Geröll: kantige Splitter, hart beschattet (Licht oben links, Schatten
+  // unten rechts) statt weicher Farbtupfer.
+  for (let i = 0; i < 20; i++) {
+    const x = r() * ts, y = r() * ts;
+    const w = ts * (0.02 + r() * 0.05), h = w * (0.5 + r() * 0.6);
+    const tilt = (r() - 0.5) * 0.8;
+    wrapped(() => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+      ctx.fillStyle = '#5f594f';
+      ctx.beginPath();
+      ctx.moveTo(-w, h * 0.3);
+      ctx.lineTo(-w * 0.5, -h * 0.6);
+      ctx.lineTo(w * 0.5, -h * 0.5);
+      ctx.lineTo(w, h * 0.35);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = r() > 0.5 ? '#9d968a' : '#8a8479';
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.85, h * 0.15);
+      ctx.lineTo(-w * 0.45, -h * 0.45);
+      ctx.lineTo(w * 0.4, -h * 0.35);
+      ctx.lineTo(w * 0.75, h * 0.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
   }
 
-  // Moos in Ritzen
+  // Gesteinsplatten: flache Vielecke, an denen man den Fels als Fels liest.
+  // Kein Verlauf — zwei harte Flächen je Platte.
+  const plates = 3;
+  for (let i = 0; i < plates; i++) {
+    const cx = r() * ts, cy = r() * ts;
+    const w = ts * (0.2 + r() * 0.22), h = w * (0.45 + r() * 0.3);
+    const rot = (r() - 0.5) * 0.9;
+    wrapped(() => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.fillStyle = '#6b6559';
+      ctx.beginPath();
+      ctx.moveTo(-w / 2, h * 0.12);
+      ctx.lineTo(-w * 0.26, -h / 2);
+      ctx.lineTo(w * 0.24, -h * 0.42);
+      ctx.lineTo(w / 2, h * 0.1);
+      ctx.lineTo(w * 0.14, h / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#918a7d';
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.44, h * 0.06);
+      ctx.lineTo(-w * 0.22, -h * 0.36);
+      ctx.lineTo(w * 0.2, -h * 0.3);
+      ctx.lineTo(w * 0.4, h * 0.05);
+      ctx.lineTo(w * 0.1, h * 0.34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  // Risse: kurze Knicke, nicht über die ganze Kachel.
+  for (let i = 0; i < 3; i++) {
+    const x = r() * ts, y = r() * ts;
+    const l1 = ts * (0.06 + r() * 0.1), l2 = ts * (0.05 + r() * 0.08);
+    const sx = (r() - 0.5), sy = 0.5 + r() * 0.4;
+    wrapped(() => {
+      ctx.strokeStyle = 'rgba(54, 50, 44, .45)';
+      ctx.lineWidth = Math.max(1, ts * 0.009);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + sx * l1, y + sy * l1);
+      ctx.lineTo(x + sx * l1 - sy * l2 * 0.6, y + sy * l1 + sx * l2 * 0.6);
+      ctx.stroke();
+    });
+  }
+
+  // Moos in den Ritzen: harte kleine Flecken, zwei Töne.
   for (let i = 0; i < 6; i++) {
-    ctx.fillStyle = `rgba(${96 + r() * 20 | 0}, ${126 + r() * 20 | 0}, ${60 + r() * 16 | 0}, .4)`;
-    ctx.beginPath();
-    ctx.arc(r() * ts, r() * ts, ts * (0.015 + r() * 0.025), 0, Math.PI * 2);
-    ctx.fill();
+    const x = r() * ts, y = r() * ts, rad = ts * (0.012 + r() * 0.02);
+    wrapped(() => {
+      ctx.fillStyle = i % 2 ? '#5e7a35' : '#4b6629';
+      ctx.beginPath();
+      ctx.ellipse(x, y, rad * 1.4, rad, r() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
   }
 }
 
-// ---------------------------------------------------------------- Rohstoffe
 
 export function drawResource(ctx, kind, variant, ts, alpha = 1) {
   const s = ts;
@@ -382,6 +511,48 @@ export function drawResource(ctx, kind, variant, ts, alpha = 1) {
   else if (kind === 'berry') drawBerryBush(ctx, s, variant);
   else if (kind === 'gold') drawGoldVein(ctx, s, variant);
   else if (kind === 'stone') drawStonePile(ctx, s, variant);
+  ctx.restore();
+}
+
+// Kronenmasse: alle Ballen in EINER Bahn, damit keine Kugelränder im Laub
+// stehen. Erst dunkle Kontur, dann Mittenton, dann eine harte Lichtbahn links
+// oben, zuletzt Blattpixel und Randkerben — so lesen sich die Bäume als
+// gemalte Masse wie in den Originalen, nicht als Blasen.
+function crownMass(ctx, s, blobs, mid, dark) {
+  const path = (dx, dy) => {
+    ctx.beginPath();
+    for (const [bx, by, br] of blobs) {
+      ctx.moveTo(bx * s + br * s + (dx || 0), by * s + (dy || 0));
+      ctx.arc(bx * s + (dx || 0), by * s + (dy || 0), br * s, 0, Math.PI * 2);
+    }
+  };
+  // Kontur, Mittenton
+  path(0, 0);
+  ctx.fillStyle = dark;
+  ctx.fill();
+  path(0, 0);
+  ctx.fillStyle = mid;
+  ctx.fill();
+  ctx.save();
+  path(0, 0);
+  ctx.clip();
+  // Lichtseite als Sichel: dieselbe Krone, nur nach oben links versetzt —
+  // dadurch folgt die helle Kante genau dem Laubrand. Frei gesetzte Flecken
+  // oder Kappen lasen sich als weiße Blobs mitten im Baum.
+  path(-s * 0.05, -s * 0.06);
+  ctx.fillStyle = shade(mid, 0.16);
+  ctx.fill();
+  // Schattenseite unten rechts
+  path(s * 0.07, s * 0.085);
+  ctx.fillStyle = shade(mid, -0.3);
+  ctx.fill();
+  // Blattpixel nur als feine Textur
+  for (let i = 0; i < 18; i++) {
+    const a = i * 2.399, rad = s * (0.05 + (i % 6) * 0.04);
+    const px2 = Math.cos(a) * rad * 1.5, py2 = -s * 0.72 + Math.sin(a) * rad;
+    ctx.fillStyle = i % 4 === 0 ? shade(mid, 0.3) : shade(mid, -0.3);
+    ctx.fillRect(px2, py2, 1.1, 1.1);
+  }
   ctx.restore();
 }
 
@@ -395,12 +566,14 @@ function drawTree(ctx, s, variant) {
 
   if (type === 0) {
     // Nadelbaum: drei gestapelte Nadelringe
+    // Der Stamm war ein langer heller Pfahl unter dem Baum; jetzt nur noch
+    // ein Stück, das der unterste Nadelring fast verdeckt.
     ctx.fillStyle = '#4a3423';
-    ctx.fillRect(-s * 0.035, -s * 0.5, s * 0.07, s * 0.5);
+    ctx.fillRect(-s * 0.035, -s * 0.3, s * 0.07, s * 0.3);
     ctx.fillStyle = 'rgba(30, 22, 14, .3)';
-    ctx.fillRect(0, -s * 0.5, s * 0.035, s * 0.5);
+    ctx.fillRect(0, -s * 0.3, s * 0.035, s * 0.3);
     for (let i = 0; i < 4; i++) {
-      const y = -s * (0.38 + i * 0.24);
+      const y = -s * (0.26 + i * 0.22);
       const w = s * (0.72 - i * 0.14);
       const h = s * 0.34;
       // Zwei harte Stufen je Nadelring statt eines Verlaufs.
@@ -435,67 +608,50 @@ function drawTree(ctx, s, variant) {
       }
     }
   } else if (type === 1) {
-    // Laubbaum: runde Krone aus mehreren Blattballen
+    // Laubbaum: Stamm, zwei Äste, darüber EINE Kronenmasse. Die Krone ist ein
+    // zusammenhängender Umriss aus verschmolzenen Ballen mit dunkler Kontur,
+    // Mittenton und einer hellen Lichtseite. Einzeln schattierte Kugeln ließen
+    // den Baum wie eine Blasenwolke aussehen.
     ctx.fillStyle = '#5b4128';
     ctx.beginPath();
-    ctx.moveTo(-s * 0.05, 0);
-    ctx.lineTo(-s * 0.03, -s * 0.46);
-    ctx.lineTo(s * 0.03, -s * 0.46);
-    ctx.lineTo(s * 0.06, 0);
+    ctx.moveTo(-s * 0.055, 0);
+    ctx.lineTo(-s * 0.03, -s * 0.34);
+    ctx.lineTo(s * 0.03, -s * 0.34);
+    ctx.lineTo(s * 0.065, 0);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = 'rgba(40, 30, 20, .4)';
-    ctx.lineWidth = Math.max(0.8, s * 0.008);
+    ctx.fillStyle = 'rgba(30, 20, 10, .35)';
+    ctx.fillRect(0, -s * 0.34, s * 0.03, s * 0.34);
+    ctx.strokeStyle = '#4c3520';
+    ctx.lineWidth = Math.max(1, s * 0.013);
     ctx.beginPath();
-    ctx.moveTo(0, -s * 0.3);
-    ctx.lineTo(-s * 0.12, -s * 0.5);
-    ctx.moveTo(0, -s * 0.34);
-    ctx.lineTo(s * 0.12, -s * 0.56);
+    ctx.moveTo(0, -s * 0.24);
+    ctx.lineTo(-s * 0.13, -s * 0.42);
+    ctx.moveTo(0, -s * 0.28);
+    ctx.lineTo(s * 0.13, -s * 0.44);
     ctx.stroke();
-    // Krone aus harten Ballen: gleiche Grundfarbe, Lichtseite eine Stufe
-    // heller, Schattenseite eine Stufe dunkler, darüber eine dunkle Kontur.
-    // Weiche Kugelverläufe ließen die Bäume „modern" und wattig aussehen.
-    const blobs = [
-      [0, -0.72, 0.3, '#3a6b2c'], [-0.19, -0.62, 0.22, '#33602a'],
-      [0.19, -0.62, 0.22, '#315d29'], [-0.1, -0.85, 0.2, '#4a8034'],
-      [0.13, -0.83, 0.18, '#457a32'], [0, -0.62, 0.24, '#3f7430'],
-    ];
-    for (const [bx, by, br, col] of blobs) {
-      const x = bx * s, y = by * s, rr = br * s;
-      ctx.fillStyle = shade(col, -0.42);
-      ctx.beginPath(); ctx.arc(x, y, rr + Math.max(1, s * 0.012), 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = col;
-      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
-      // Lichtseite: harte Sichel oben links, kein Verlauf.
-      ctx.save();
-      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.clip();
-      ctx.fillStyle = shade(col, 0.2);
-      ctx.beginPath(); ctx.arc(x - rr * 0.3, y - rr * 0.34, rr * 0.74, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
-    // Blätter als einzelne Pixel: helle Punkte und dunkle Schattenlöcher.
-    for (let i = 0; i < 26; i++) {
-      const a = i * 2.4, rad = s * (0.08 + (i % 5) * 0.045);
-      const px2 = Math.cos(a) * rad - s * 0.03, py2 = -s * 0.72 + Math.sin(a) * rad * 0.7;
-      ctx.fillStyle = i % 3 === 0 ? '#7fae46' : '#2a5222';
-      const sz = Math.max(1, s * 0.016);
-      ctx.fillRect(px2, py2, sz, sz);
-    }
+    crownMass(ctx, s, [
+      [0, -0.7, 0.3], [-0.2, -0.55, 0.21], [0.2, -0.55, 0.21],
+      [-0.09, -0.93, 0.19], [0.11, -0.91, 0.17], [0, -0.6, 0.25],
+      [-0.29, -0.7, 0.15], [0.28, -0.71, 0.14],
+    ], '#457f31', '#26481f');
   } else {
-    // Birke: heller Stamm, luftige Krone
-    ctx.fillStyle = '#d8d2c0';
-    ctx.fillRect(-s * 0.035, -s * 0.6, s * 0.07, s * 0.6);
-    ctx.fillStyle = 'rgba(60, 54, 44, .6)';
+    // Birke: heller, aber nicht weißer Stamm mit dunklen Rindenringen.
+    // Rinde: hellgrau, aber ohne den kreideweißen Streifen — der machte aus
+    // jeder Birke auf der Karte einen weißen Pfosten.
+    ctx.fillStyle = '#7c7667';
+    ctx.fillRect(-s * 0.04, -s * 0.5, s * 0.08, s * 0.5);
+    ctx.fillStyle = 'rgba(240, 236, 226, .22)';
+    ctx.fillRect(-s * 0.04, -s * 0.5, s * 0.026, s * 0.5);
+    ctx.fillStyle = '#3f3a33';
     for (let i = 0; i < 4; i++) {
-      ctx.fillRect(-s * 0.035, -s * (0.14 + i * 0.13), s * (0.04 + (i % 2) * 0.02), s * 0.012);
+      ctx.fillRect(-s * 0.04, -s * (0.08 + i * 0.11), s * (0.05 + (i % 2) * 0.03), s * 0.015);
     }
-    for (let i = 0; i < 5; i++) {
-      const bx = Math.cos(i * 2.3) * s * 0.16, by = -s * (0.68 + Math.sin(i * 1.9) * 0.12);
-      ctx.fillStyle = '#4a7736';
-      ctx.beginPath(); ctx.arc(bx, by, s * 0.21, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#82b358';
-      ctx.beginPath(); ctx.arc(bx - s * 0.03, by - s * 0.03, s * 0.15, 0, Math.PI * 2); ctx.fill();
-    }
+    // Krone wie beim Laubbaum: eine Masse, nur heller im Ton.
+    crownMass(ctx, s, [
+      [0, -0.72, 0.24], [-0.17, -0.58, 0.17], [0.17, -0.58, 0.17],
+      [-0.08, -0.92, 0.16], [0.09, -0.9, 0.14], [0, -0.62, 0.2],
+    ], '#639743', '#2f5127');
   }
   ctx.restore();
 }
@@ -768,25 +924,32 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1, persp = null) {
   }
 
   // Körper (Tunika / Rüstung)
-  const torso = ctx.createLinearGradient(-6, -bodyH, 6, -bodyH + 14);
-  if (isVillager) {
-    torso.addColorStop(0, '#b08a5c');
-    torso.addColorStop(0.5, '#96714a');
-    torso.addColorStop(1, '#6f5335');
-  } else {
-    torso.addColorStop(0, teamLight);
-    torso.addColorStop(0.45, team);
-    torso.addColorStop(1, teamDark);
-  }
-  ctx.fillStyle = torso;
-  ctx.beginPath();
-  ctx.moveTo(-4.6, -bodyH - 0.6);
-  ctx.quadraticCurveTo(0, -bodyH - 2, 4.6, -bodyH - 0.6);
-  ctx.quadraticCurveTo(6.6, -bodyH + 5, 6.4, -bodyH + 12.4);
-  ctx.quadraticCurveTo(0, -bodyH + 14.6, -6.4, -bodyH + 12.4);
-  ctx.quadraticCurveTo(-6.6, -bodyH + 5, -4.6, -bodyH - 0.6);
-  ctx.closePath();
+  // Tunika in drei harten Tonstufen statt eines Verlaufs — die Originale
+  // kannten keine weichen Übergänge, und die Figuren wirkten dadurch „modern".
+  const torsoPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-4.6, -bodyH - 0.6);
+    ctx.quadraticCurveTo(0, -bodyH - 2, 4.6, -bodyH - 0.6);
+    ctx.quadraticCurveTo(6.6, -bodyH + 5, 6.4, -bodyH + 12.4);
+    ctx.quadraticCurveTo(0, -bodyH + 14.6, -6.4, -bodyH + 12.4);
+    ctx.quadraticCurveTo(-6.6, -bodyH + 5, -4.6, -bodyH - 0.6);
+    ctx.closePath();
+  };
+  const tunikaHell = isVillager ? '#b08a5c' : teamLight;
+  const tunikaMittel = isVillager ? '#96714a' : team;
+  const tunikaDunkel = isVillager ? '#6f5335' : teamDark;
+  torsoPath();
+  ctx.fillStyle = tunikaMittel;
   ctx.fill();
+  ctx.save();
+  torsoPath();
+  ctx.clip();
+  // Lichtseite links oben, Schattenseite rechts unten: harte Kanten.
+  ctx.fillStyle = tunikaHell;
+  ctx.fillRect(-7, -bodyH - 3, 7.4, 18);
+  ctx.fillStyle = tunikaDunkel;
+  ctx.fillRect(3.2, -bodyH - 3, 4.6, 18);
+  ctx.restore();
   // Saumkante
   ctx.strokeStyle = 'rgba(0, 0, 0, .18)';
   ctx.lineWidth = 1;
@@ -849,18 +1012,24 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1, persp = null) {
 
   // Kopf: Kinn, Wangenlicht, Nase, Augen
   const headY = -bodyH - 5.5;
-  const headGrad = ctx.createLinearGradient(-4, headY - 5, 4, headY + 5);
-  headGrad.addColorStop(0, shade(skin, 0.18));
-  headGrad.addColorStop(0.55, skin);
-  headGrad.addColorStop(1, skinDark);
-  ctx.fillStyle = headGrad;
+  // Kopf: Grundton, Lichtseite als harte Sichel, Schattenseite als Streifen.
+  ctx.fillStyle = skin;
   ctx.beginPath();
   ctx.ellipse(0, headY, 4.7, 5.1, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Kinn-/Halslinie
-  ctx.fillStyle = 'rgba(90, 60, 40, .28)';
+  ctx.save();
   ctx.beginPath();
-  ctx.ellipse(0, headY + 4.4, 3, 1.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, headY, 4.7, 5.1, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = shade(skin, 0.16);
+  ctx.fillRect(-5, headY - 5.5, 5.6, 11);
+  ctx.fillStyle = skinDark;
+  ctx.fillRect(2.6, headY - 5.5, 2.4, 11);
+  ctx.restore();
+  // Kinnschatten: kurzer Bogen unten am Kopf, nicht quer über dem Gesicht.
+  ctx.fillStyle = 'rgba(96, 62, 40, .35)';
+  ctx.beginPath();
+  ctx.ellipse(0, headY + 4.2, 2.6, 1.1, 0, Math.PI * 0.1, Math.PI * 0.9);
   ctx.fill();
   // Nase
   ctx.fillStyle = shade(skinDark, -0.1);
@@ -882,14 +1051,32 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1, persp = null) {
   ctx.beginPath();
   ctx.arc(2.4, headY - 1.1, 0.3, 0, Math.PI * 2);
   ctx.fill();
-  // Haar (nur seitlich und oben, Gesicht bleibt frei)
+  // Haar: eine Kappe auf dem Schädel, deren Unterkante über den Augen liegt.
+  // Der alte Bogen lief mitten durchs Gesicht und las sich wie eine Augenbinde.
   ctx.fillStyle = isVillager ? '#5c3f26' : '#7a6b4a';
   ctx.beginPath();
-  ctx.ellipse(0, headY - 3.1, 4.7, 2.6, 0, Math.PI * 0.98, Math.PI * 2.02);
+  ctx.ellipse(0, headY - 1.6, 4.9, 4.2, 0, Math.PI, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(-4.9, headY - 1.6, 9.8, 0.8);
+  // Seitenlocke links (Blickrichtung rechts)
+  ctx.beginPath();
+  ctx.ellipse(-3.8, headY - 0.2, 1.3, 2.2, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.beginPath();
   ctx.ellipse(-3.6, headY - 0.6, 1.5, 2.6, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  // Dunkler Umriss um Kopf und Rumpf: ohne ihn verschwimmt die Figur mit dem
+  // Gras. Die Original-Sprites hatten alle eine harte dunkle Kante.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(28, 20, 10, .55)';
+  ctx.lineWidth = 1.6;
+  torsoPath();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(0, headY, 4.5, 4.7, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 
   // Kopfbedeckung
   if (isVillager) {
@@ -959,14 +1146,28 @@ export function drawUnit(ctx, unit, def, time, tsSec = 1, persp = null) {
       const col = unit.carryType === 'wood' ? '#a97a44'
         : unit.carryType === 'gold' ? '#f2c94c'
           : unit.carryType === 'stone' ? '#a8a49a' : '#cf4f66';
-      ctx.fillStyle = col;
-      roundRect(ctx, -4, -bodyH - 9, 12, 7, 2);
+      // Last liegt als Joch über den Schultern, über dem Kopf. Vorher saß sie
+      // mitten im Gesicht: der Dorfbewohner trug sein Holz wie eine Augenbinde.
+      // Die Last liegt oben auf dem Kopf auf (Kopfoberkante bei -bodyH - 10.6)
+      // und wird mit einer Hand gehalten. Schwebte sie höher, sah sie wie ein
+      // Heiligenschein aus.
+      const carryY = -bodyH - 14.2;
+      ctx.fillStyle = shade(col, -0.35);
+      roundRect(ctx, -9.5, carryY - 1, 19, 8, 2.5);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(40, 30, 18, .5)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      ctx.fillStyle = col;
+      roundRect(ctx, -8.5, carryY, 17, 6, 2);
+      ctx.fill();
       ctx.fillStyle = 'rgba(255, 255, 255, .22)';
-      ctx.fillRect(-3, -bodyH - 8, 9, 1.6);
+      ctx.fillRect(-7, carryY + 1, 13, 1.4);
+      // Griff: der angewinkelte Arm stützt die Last von unten.
+      ctx.strokeStyle = skin;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(5.2, -bodyH + 4);
+      ctx.quadraticCurveTo(7.6, -bodyH - 1, 4.4, -bodyH - 8);
+      ctx.stroke();
     } else {
       // Axt
       ctx.strokeStyle = '#8a6138';
@@ -2087,10 +2288,58 @@ const FACING = {
  * Senkrechte Kanten stehen im Bild senkrecht, Wandkanten laufen mit 1/2
  * Steigung — genau die 2:1-Raute.
  */
+/** Hof vor dem Haus: Holzstoß, Heu oder Zaun. Kleine, harte Formen. */
+function drawYard(c, kind, bx, by, wallH) {
+  c.save();
+  if (kind === 'wood') {
+    for (let row = 0; row < 2; row++) {
+      for (let i = 0; i < 3 - row; i++) {
+        const x = -bx * 0.95 + i * 9 + row * 4.5;
+        const y = by * 0.92 - row * 6;
+        c.fillStyle = i % 2 ? '#96693a' : '#7f562d';
+        c.beginPath(); c.ellipse(x, y, 4.6, 3, 0, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = 'rgba(50, 32, 14, .55)'; c.lineWidth = 0.8; c.stroke();
+        c.fillStyle = '#c79a63';
+        c.beginPath(); c.ellipse(x, y - 0.6, 1.8, 1.1, 0, 0, Math.PI * 2); c.fill();
+      }
+    }
+  } else if (kind === 'hay') {
+    for (const [hx, hy, r] of [[-0.6, 0.86, 5.5], [0.05, 0.98, 4.2]]) {
+      c.fillStyle = '#c9a94e';
+      c.beginPath(); c.ellipse(bx * hx, by * hy, r, r * 0.62, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(96, 74, 24, .6)'; c.lineWidth = 0.9; c.stroke();
+    }
+  } else if (kind === 'fence') {
+    const x0 = -bx * 1.1, y0 = by * 0.96, x1 = bx * 0.5, y1 = by * 1.3;
+    c.strokeStyle = '#7d5c34';
+    c.lineWidth = Math.max(1.4, wallH * 0.035);
+    for (let i = 0; i <= 4; i++) {
+      const t = i / 4;
+      const px = x0 + (x1 - x0) * t, py = y0 + (y1 - y0) * t;
+      c.beginPath(); c.moveTo(px, py); c.lineTo(px, py - wallH * 0.4); c.stroke();
+    }
+    for (const f of [0.3, 0.66]) {
+      c.beginPath();
+      c.moveTo(x0, y0 - wallH * 0.4 * f);
+      c.lineTo(x1, y1 - wallH * 0.4 * f);
+      c.stroke();
+    }
+  }
+  c.restore();
+}
+
 function isoHouse(c, opt) {
   const {
     bx, by, h, wall = '#c2a273', roof = { top: '#d7a55f', low: '#8e5f2c' },
     plinth = null, windows = 2, door = true, roofH = null, overhang = 4,
+    // Dachform: 'hip' = Walmdach (Wohnhaus), 'gable' = Satteldach mit
+    // sichtbarem Giebel (Scheune, Kaserne, Werkstatt). Vorher hatten fast alle
+    // Gebäude dasselbe Walmdach und unterschieden sich nur in der Dachfarbe.
+    shape = 'hip',
+    // Mauerwerk statt Fachwerk — für Kaserne, Schmiede, Werkstatt.
+    stone = false,
+    // Hof davor: 'wood' (Holzstoß), 'hay' (Heu), 'fence' (Zaun).
+    yard = null,
   } = opt;
   // Ein 2×2-Haus ist in der Raute fast 200 Bildpunkte breit. Mit den alten
   // Höhen wirkte es wie ein flaches Brett; Höhen werden deshalb gestreckt.
@@ -2163,19 +2412,43 @@ function isoHouse(c, opt) {
         c.fill();
       }
     }
-    // Fachwerk: zwei Riegel und eine Strebe, dunkelbraun auf dem Putz.
-    c.strokeStyle = 'rgba(58, 38, 20, .85)';
-    c.lineWidth = Math.max(1.2, wallH * 0.05);
-    for (const frac of [0.45, 0.78]) {
+    if (stone) {
+      // Regelmäßiges Steinmauerwerk über die ganze Wand.
+      c.fillStyle = shade(tone, -0.12);
+      const rows = 4;
+      const rh2 = (wallH - brickH) / rows;
+      for (let row = 0; row < rows; row++) {
+        const off = row % 2 ? 0.5 : 0;
+        for (let k = 0; k < 6; k++) {
+          const t0 = (k + off + 0.06) / 6, t1 = (k + off + 0.94) / 6;
+          if (t1 > 1) break;
+          const ax = from.x + (to.x - from.x) * t0, ay = from.y + (to.y - from.y) * t0;
+          const bx2 = from.x + (to.x - from.x) * t1, by2 = from.y + (to.y - from.y) * t1;
+          const y0 = wallH * 0.06 + row * rh2;
+          c.beginPath();
+          c.moveTo(ax, ay - y0);
+          c.lineTo(bx2, by2 - y0);
+          c.lineTo(bx2, by2 - y0 - rh2 * 0.82);
+          c.lineTo(ax, ay - y0 - rh2 * 0.82);
+          c.closePath();
+          c.fill();
+        }
+      }
+    } else {
+      // Fachwerk: zwei Riegel und eine Strebe, dunkelbraun auf dem Putz.
+      c.strokeStyle = 'rgba(58, 38, 20, .85)';
+      c.lineWidth = Math.max(1.2, wallH * 0.05);
+      for (const frac of [0.45, 0.78]) {
+        c.beginPath();
+        c.moveTo(from.x, from.y - wallH * frac);
+        c.lineTo(to.x, to.y - wallH * frac);
+        c.stroke();
+      }
       c.beginPath();
-      c.moveTo(from.x, from.y - wallH * frac);
-      c.lineTo(to.x, to.y - wallH * frac);
-      c.stroke();
-    }
-    c.beginPath();
-    c.moveTo(from.x + (to.x - from.x) * 0.14, from.y + (to.y - from.y) * 0.14 - wallH * 0.45);
-    c.lineTo(from.x + (to.x - from.x) * 0.44, from.y + (to.y - from.y) * 0.44 - wallH * 0.78);
-    c.stroke();
+      c.moveTo(from.x + (to.x - from.x) * 0.14, from.y + (to.y - from.y) * 0.14 - wallH * 0.45);
+      c.lineTo(from.x + (to.x - from.x) * 0.44, from.y + (to.y - from.y) * 0.44 - wallH * 0.78);
+      c.stroke();    }
+
     // Oberkante hell (Licht von links oben)
     c.strokeStyle = shade(tone, 0.24);
     c.lineWidth = Math.max(1, wallH * 0.03);
@@ -2278,6 +2551,87 @@ function isoHouse(c, opt) {
     c.fill();
     c.restore();
   };
+  if (shape === 'gable') {
+    // Satteldach. Der First läuft von der Nordwest- zur Südostecke (über die
+    // Mitten der beiden Kanten), die Flächen fallen nach Südwest und Nordost
+    // ab. Vorn steht damit die dreieckige Giebelwand über der Südost-Wand —
+    // ein ganz anderer Umriss als das Walmdach des Wohnhauses.
+    const rh2 = rh * 0.62;
+    const hh = wallH;
+    const R_SE = { x: bx * 0.5, y: by * 0.5 - hh - rh2 };   // vorderes Firstende
+    const R_NW = { x: -bx * 0.5, y: -by * 0.5 - hh - rh2 }; // hinteres
+    const o = ob * 1.1;
+    const S_e = { x: S.x + o * 0.5, y: S.y + o - hh };
+    const E_e = { x: E.x + o, y: E.y - hh };
+    const W_e = { x: W.x - o, y: W.y - hh };
+    // 1) Südwest-Dachfläche (die große, helle)
+    c.beginPath();
+    c.moveTo(W_e.x, W_e.y);
+    c.lineTo(S_e.x, S_e.y);
+    c.lineTo(R_SE.x, R_SE.y);
+    c.lineTo(R_NW.x, R_NW.y);
+    c.closePath();
+    c.fillStyle = roof.top;
+    c.fill();
+    // Schindelreihen parallel zur Traufe
+    c.save();
+    c.clip();
+    c.strokeStyle = 'rgba(44, 26, 12, .26)';
+    c.lineWidth = 1;
+    for (let i = 1; i < 5; i++) {
+      const t = i / 5;
+      c.beginPath();
+      c.moveTo(W_e.x + (S_e.x - W_e.x) * t, W_e.y + (S_e.y - W_e.y) * t);
+      c.lineTo(R_NW.x + (R_SE.x - R_NW.x) * t, R_NW.y + (R_SE.y - R_NW.y) * t);
+      c.stroke();
+    }
+    c.restore();
+    // 2) Nordost-Dachfläche: liegt hinten, nur ein Streifen wird sichtbar
+    c.beginPath();
+    c.moveTo(R_NW.x, R_NW.y);
+    c.lineTo(R_SE.x, R_SE.y);
+    c.lineTo(E_e.x, E_e.y);
+    c.lineTo(N.x + o * 0.5, N.y - o - hh);
+    c.closePath();
+    c.fillStyle = roof.low;
+    c.fill();
+    // 3) Giebelwand vorn: Dreieck mit Fachwerk
+    c.beginPath();
+    c.moveTo(S.x, S.y - hh);
+    c.lineTo(E.x, E.y - hh);
+    c.lineTo(R_SE.x, R_SE.y);
+    c.closePath();
+    c.fillStyle = shade(wall, 0.08);
+    c.fill();
+    c.save();
+    c.clip();
+    c.strokeStyle = 'rgba(58, 38, 20, .8)';
+    c.lineWidth = Math.max(1.2, hh * 0.05);
+    // Waagerechter Riegel auf halber Höhe und ein senkrechter Ständer
+    c.beginPath();
+    c.moveTo(S.x, S.y - hh - rh2 * 0.5);
+    c.lineTo(E.x, E.y - hh - rh2 * 0.5);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(bx * 0.5, by * 0.5 - hh);
+    c.lineTo(bx * 0.5, by * 0.5 - hh - rh2);
+    c.stroke();
+    c.restore();
+    // 4) Firstbalken und Traufkante
+    c.strokeStyle = 'rgba(38, 22, 10, .6)';
+    c.lineWidth = Math.max(1.3, hh * 0.055);
+    c.beginPath();
+    c.moveTo(R_NW.x, R_NW.y);
+    c.lineTo(R_SE.x, R_SE.y);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(W_e.x, W_e.y);
+    c.lineTo(S_e.x, S_e.y);
+    c.stroke();
+    if (yard) drawYard(c, yard, bx, by, hh);
+    return { top: R_SE.y, bx, by, h: hh, rh: rh2 };
+  }
+
   // große Fläche (Südwest-Traufe → First), hell — Licht von links oben
   fillPoly([St, Wt, RA, RB]);
   // Walmfläche am Südost-Eck: dieselbe Farbfamilie, eine Stufe dunkler
@@ -2326,6 +2680,7 @@ function isoHouse(c, opt) {
     }
   }
   c.restore();
+  if (yard) drawYard(c, yard, bx, by, wallH);
   return { top: RA.y, bx, by, h: wallH, rh };
 }
 
@@ -2623,7 +2978,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'house': {
       isoHouse(ctx, {
         bx: spanX, by: spanY, h: spanY * 0.9, wall: '#9c8355', plinth: '#807a6c',
-        roof: { top: '#b0743a', low: '#6a3d17' }, windows: 2, roofH: spanY * 0.72,
+        roof: { top: '#b0743a', low: '#6a3d17' }, windows: 2, roofH: spanY * 0.72, yard: 'wood',
       });
       // Schornstein auf dem Dach
       ctx.save();
@@ -2635,207 +2990,296 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
       break;
     }
     case 'farm': {
-      // Feld in Rautenform mit Furchen und einem kleinen Schuppen
+      // Bestelltes Feld in Rautenform: Furchen in der Ansicht (schräg, nicht
+      // senkrecht — senkrechte Striche sehen aus wie Latten), Getreide am Rand.
+      const fx = spanX * 1.24, fy = spanY * 1.24;
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(0, -spanY);
-      ctx.lineTo(spanX, 0);
-      ctx.lineTo(0, spanY);
-      ctx.lineTo(-spanX, 0);
+      ctx.moveTo(0, -fy); ctx.lineTo(fx, 0); ctx.lineTo(0, fy); ctx.lineTo(-fx, 0);
       ctx.closePath();
-      ctx.fillStyle = '#8f7a44';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(52, 40, 18, .5)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      // Furchen parallel zur Südwest-Kante
-      ctx.globalAlpha = 0.7;
-      for (let i = -4; i <= 4; i++) {
-        ctx.strokeStyle = i % 2 ? '#c3a94e' : '#a98f3c';
-        ctx.lineWidth = 2.4;
+      ctx.fillStyle = '#6d4d2a'; ctx.fill();
+      ctx.save();
+      ctx.clip();
+      // Ackerfurchen parallel zur NO-Kante, also schräg über die Fläche.
+      for (let i2 = -7; i2 <= 7; i2++) {
+        const px = i2 * fx / 7;
+        ctx.strokeStyle = i2 % 2 ? '#7f5c33' : '#54391c';
+        ctx.lineWidth = Math.max(2.4, spanY * 0.085);
         ctx.beginPath();
-        ctx.moveTo(i * spanX * 0.24, -spanY * 1.05 + Math.abs(i) * spanY * 0.12);
-        ctx.lineTo(i * spanX * 0.24 + spanX * 0.55, spanY * 0.55 + (i < 0 ? spanY * 0.4 : 0));
+        ctx.moveTo(px - fy * 0.5, -fy + Math.abs(px) * 0.5 + fy * 0.5);
+        ctx.lineTo(px + fy * 0.5, -fy + Math.abs(px) * 0.5 + fy * 1.5);
         ctx.stroke();
       }
+      // Getreide: kurze Halme, die aus den Furchen stehen.
+      for (let i2 = 0; i2 < 46; i2++) {
+        const a = i2 * 2.399;
+        const k = 0.25 + (i2 % 6) * 0.11;
+        const rx = Math.cos(a) * fx * k;
+        const ry = Math.sin(a) * fy * k;
+        ctx.fillStyle = i2 % 3 ? '#cbab48' : '#e6cf7c';
+        ctx.fillRect(rx, ry - 3, 1.6, 3.4);
+        ctx.fillStyle = '#f0dca0';
+        ctx.fillRect(rx, ry - 4.4, 1.6, 1.4);
+      }
       ctx.restore();
-      ctx.save();
-      ctx.translate(spanX * 0.12, spanY * 0.05);
-      isoHouse(ctx, {
-        bx: spanX * 0.46, by: spanY * 0.46, h: spanY * 0.8, wall: '#9c8250',
-        roof: { top: '#e0cb74', low: '#96802f' }, windows: 1, door: true, roofH: spanY * 0.62,
-      });
+      // Feldrand: Steine und Erdbrocken, keine gestrichelte Linie.
+      ctx.strokeStyle = 'rgba(46, 30, 14, .6)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -fy); ctx.lineTo(fx, 0); ctx.lineTo(0, fy); ctx.lineTo(-fx, 0); ctx.closePath();
+      ctx.stroke();
+      for (let i2 = 0; i2 < 18; i2++) {
+        const t = (i2 / 18) * 4;
+        const edge = Math.floor(t);
+        const f2 = t - edge;
+        const ex = [0, fx, 0, -fx][edge] * (1 - f2) + [fx, 0, -fx, 0][edge] * f2;
+        const ey = [-fy, 0, fy, 0][edge] * (1 - f2) + [0, fy, 0, -fy][edge] * f2;
+        ctx.fillStyle = i2 % 2 ? '#8d8478' : '#736a5f';
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, spanY * 0.055, spanY * 0.04, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
       break;
     }
     case 'lumberCamp': {
-      // Offener Unterstand: Pfosten, Schrägdach, kein geschlossener Bau.
-      // Am Umriss sofort als Holzfällerlager zu erkennen.
-      const roofY = -spanY * 1.35;
-      const posts = [
-        [-spanX * 0.2, spanY * 0.8], [spanX * 0.2, spanY * 0.8],
-        [spanX * 0.35, spanY * 0.25], [spanX * 0.75, spanY * 0.25],
-      ];
-      ctx.save();
-      ctx.strokeStyle = '#6f5330';
-      ctx.lineWidth = 3;
-      for (const [px, py] of posts) {
+      // Offener Unterstand auf den vier Rautenecken: vorn zwei kurze Pfosten,
+      // hinten zwei lange, dazwischen ein Schrägdach. Vorher stand ein flaches
+      // Brett auf Stelzen.
+      const bx = spanX * 0.55, by = spanY * 0.52;
+      const hLow = spanY * 0.85, hHigh = spanY * 1.85;
+      // Höhe des Dachs an einer Stelle: vorn tief, hinten hoch.
+      // First (hoch) läuft von W nach N, Traufe (tief) von S nach E: ein
+      // Pultdach, das nach hinten ansteigt — keine Raute in der Luft.
+      const S = [0, by], E = [bx, 0], N = [0, -by], W = [-bx, 0];
+      const hOf = (pt) => (pt === S || pt === E ? hLow : hHigh);
+      const lift = (pt) => [pt[0], pt[1] - hOf(pt)];
+      const post = (pt) => {
+        ctx.strokeStyle = '#6b4f2d';
+        ctx.lineWidth = 3.6;
         ctx.beginPath();
-        ctx.moveTo(px, py);
-        ctx.lineTo(px, roofY + (py > spanY * 0.5 ? 0 : -spanY * 0.22));
+        ctx.moveTo(pt[0], pt[1]);
+        ctx.lineTo(pt[0], pt[1] - hOf(pt));
         ctx.stroke();
-      }
-      // Schrägdach, nach hinten ansteigend
-      ctx.beginPath();
-      ctx.moveTo(-spanX * 0.34, roofY);
-      ctx.lineTo(spanX * 0.32, roofY + spanY * 0.3);
-      ctx.lineTo(spanX * 0.86, roofY - spanY * 0.22);
-      ctx.lineTo(spanX * 0.2, roofY - spanY * 0.62);
-      ctx.closePath();
-      ctx.fillStyle = '#9a7a46';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(48, 32, 14, .55)';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      // Dachdicke an der Vorderkante: sonst wirkt die Fläche wie ein Brett.
-      ctx.beginPath();
-      ctx.moveTo(-spanX * 0.34, roofY);
-      ctx.lineTo(spanX * 0.32, roofY + spanY * 0.3);
-      ctx.lineTo(spanX * 0.32, roofY + spanY * 0.3 + 4);
-      ctx.lineTo(-spanX * 0.34, roofY + 4);
-      ctx.closePath();
-      ctx.fillStyle = '#6b5128';
-      ctx.fill();
-      ctx.globalAlpha = 0.22;
-      ctx.strokeStyle = '#3a2412';
-      for (let i = 1; i < 4; i++) {
-        const t = i / 4;
+        // Pfostenfuß: dunkler Fleck, damit er auf dem Boden steht.
+        ctx.fillStyle = 'rgba(40, 26, 12, .35)';
         ctx.beginPath();
-        ctx.moveTo(-spanX * 0.34 + spanX * 0.54 * t, roofY - spanY * 0.62 * t);
-        ctx.lineTo(spanX * 0.32 + spanX * 0.54 * t, roofY + spanY * 0.3 - spanY * 0.52 * t);
+        ctx.ellipse(pt[0], pt[1], 3, 1.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      ctx.save();
+      post(N); post(W); post(E);
+      const SN = lift(S), EN = lift(E), NN = lift(N), WN = lift(W);
+      // Dachfläche
+      ctx.beginPath();
+      ctx.moveTo(SN[0], SN[1]); ctx.lineTo(EN[0], EN[1]);
+      ctx.lineTo(NN[0], NN[1]); ctx.lineTo(WN[0], WN[1]);
+      ctx.closePath();
+      ctx.fillStyle = '#a2814a';
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      // Schattenhälfte (Westen) als harte Bahn, kein Verlauf.
+      ctx.fillStyle = '#81673a';
+      ctx.beginPath();
+      ctx.moveTo(SN[0], SN[1]); ctx.lineTo(WN[0], WN[1]);
+      ctx.lineTo(NN[0], NN[1]); ctx.lineTo(SN[0], SN[1]);
+      ctx.closePath();
+      ctx.fill();
+      // Brettfugen quer zur Neigung
+      ctx.globalAlpha = 0.3;
+      ctx.strokeStyle = '#3a2412';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 6; i++) {
+        const t = i / 6;
+        ctx.beginPath();
+        ctx.moveTo(SN[0] + (WN[0] - SN[0]) * t, SN[1] + (WN[1] - SN[1]) * t);
+        ctx.lineTo(EN[0] + (NN[0] - EN[0]) * t, EN[1] + (NN[1] - EN[1]) * t);
         ctx.stroke();
       }
       ctx.restore();
-      // Holzstapel sichtbar vor dem Unterstand
+      ctx.strokeStyle = 'rgba(44, 30, 14, .7)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(SN[0], SN[1]); ctx.lineTo(EN[0], EN[1]);
+      ctx.lineTo(NN[0], NN[1]); ctx.lineTo(WN[0], WN[1]);
+      ctx.closePath();
+      ctx.stroke();
+      // Vordere Dachkante mit Dicke
+      ctx.beginPath();
+      ctx.moveTo(SN[0], SN[1]); ctx.lineTo(EN[0], EN[1]);
+      ctx.lineTo(EN[0], EN[1] + 4.5); ctx.lineTo(SN[0], SN[1] + 4.5);
+      ctx.closePath();
+      ctx.fillStyle = '#6b5128';
+      ctx.fill();
+      // Vorderpfosten
+      post(S);
+      // Querbalken zwischen den Pfosten
+      ctx.strokeStyle = '#7d5f36';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(SN[0], SN[1] + 8); ctx.lineTo(EN[0], EN[1] + 8);
+      ctx.stroke();
+      ctx.restore();
+
+      // Holzstapel sichtbar vor dem Unterstand: Stirnseiten der Stämme
+      // mit Jahresringen, gestapelt.
+      // gestapelt. Liegt vorn links im Unterstand.
       ctx.save();
+      const logX = -spanX * 0.62, logY = spanY * 0.62;
       for (let row = 0; row < 3; row++) {
         for (let i = 0; i < 4 - row; i++) {
-          const x = -spanX * 0.86 + i * 7.5 + row * 3.8;
-          const y = spanY * 0.62 - row * 6;
+          const x = logX + i * 8.5 + row * 4;
+          const y = logY - row * 7;
           ctx.beginPath();
-          ctx.ellipse(x, y, 4.4, 3, 0, 0, Math.PI * 2);
-          ctx.fillStyle = (i + row) % 2 ? '#96693a' : '#82582e';
+          ctx.ellipse(x, y, 4.6, 3.2, 0, 0, Math.PI * 2);
+          ctx.fillStyle = (i + row) % 2 ? '#a3743f' : '#8a5f31';
           ctx.fill();
-          ctx.strokeStyle = 'rgba(52, 34, 16, .5)';
+          ctx.strokeStyle = 'rgba(48, 30, 14, .65)';
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(x, y, 1.9, 1.3, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(60, 38, 16, .5)';
           ctx.lineWidth = 0.7;
           ctx.stroke();
         }
       }
       ctx.restore();
-      // Baumstumpf mit Axt
+
+      // Baumstumpf mit Axt daneben
       ctx.save();
       ctx.fillStyle = '#8a6234';
       ctx.beginPath();
-      ctx.ellipse(spanX * 0.72, spanY * 0.72, 6, 3.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(spanX * 0.76, spanY * 0.7, 6, 3.6, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#b98d58';
+      ctx.fillStyle = '#c09a63';
       ctx.beginPath();
-      ctx.ellipse(spanX * 0.72, spanY * 0.72 - 4, 6, 3.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(spanX * 0.76, spanY * 0.7 - 4.2, 6, 3.6, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#6b4a28';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = 'rgba(70, 44, 20, .55)';
+      ctx.lineWidth = 0.9;
       ctx.beginPath();
-      ctx.moveTo(spanX * 0.72, spanY * 0.72 - 4);
-      ctx.lineTo(spanX * 0.72 + 10, spanY * 0.72 - 16);
+      ctx.ellipse(spanX * 0.76, spanY * 0.7 - 4.2, 2.4, 1.5, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = '#c2c5ca';
+      ctx.strokeStyle = '#6b4a28';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(spanX * 0.72 + 10, spanY * 0.72 - 16);
-      ctx.lineTo(spanX * 0.72 + 15, spanY * 0.72 - 13);
-      ctx.lineTo(spanX * 0.72 + 10, spanY * 0.72 - 9);
+      ctx.moveTo(spanX * 0.76, spanY * 0.7 - 4.2);
+      ctx.lineTo(spanX * 0.76 + 9, spanY * 0.7 - 17);
+      ctx.stroke();
+      ctx.fillStyle = '#b9bcc1';
+      ctx.beginPath();
+      ctx.moveTo(spanX * 0.76 + 8, spanY * 0.7 - 18);
+      ctx.lineTo(spanX * 0.76 + 15, spanY * 0.7 - 14);
+      ctx.lineTo(spanX * 0.76 + 8, spanY * 0.7 - 10);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
       break;
     }
     case 'miningCamp': {
-      // Felsenhügel mit gemauertem Stollen und Lore davor.
+      // Felsplateau: Deckfläche in der Raute, zwei sichtbare Wände, in die
+      // Südwand ist der Stollen geschlagen. Vorher stand eine graue Kuppe auf
+      // einem Schacht und sah aus wie ein Pilz.
+      const px2 = spanX * 0.94, py2 = spanY * 0.8;
+      const hWall = spanY * 0.62;
+      const S = [0, py2], E = [px2, 0], N = [0, -py2], W = [-px2, 0];
       ctx.save();
-      // Hügel: gewölbte Kuppe, unten breit aufliegend
+      // Südost-Wand (heller) und Südwest-Wand (dunkler)
       ctx.beginPath();
-      ctx.moveTo(-spanX * 0.92, spanY * 0.62);
-      ctx.bezierCurveTo(-spanX * 0.95, -spanY * 0.35, -spanX * 0.45, -spanY * 1.5, 0, -spanY * 1.55);
-      ctx.bezierCurveTo(spanX * 0.45, -spanY * 1.5, spanX * 0.95, -spanY * 0.35, spanX * 0.92, spanY * 0.62);
-      ctx.quadraticCurveTo(0, spanY * 1.05, -spanX * 0.92, spanY * 0.62);
+      ctx.moveTo(S[0], S[1]); ctx.lineTo(E[0], E[1]);
+      ctx.lineTo(E[0], E[1] - hWall); ctx.lineTo(S[0], S[1] - hWall);
       ctx.closePath();
-      const rockG = ctx.createLinearGradient(-spanX * 0.7, -spanY * 1.5, spanX * 0.5, spanY * 0.6);
-      rockG.addColorStop(0, '#9d978b');
-      rockG.addColorStop(0.45, '#807a6f');
-      rockG.addColorStop(1, '#544f47');
-      ctx.fillStyle = rockG;
+      ctx.fillStyle = '#8b8276';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(38, 34, 28, .45)';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      // Gesteinsadern
-      ctx.save();
-      ctx.globalAlpha = 0.22;
-      ctx.strokeStyle = '#332f28';
-      ctx.lineWidth = 1.6;
-      for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(S[0], S[1]); ctx.lineTo(W[0], W[1]);
+      ctx.lineTo(W[0], W[1] - hWall); ctx.lineTo(S[0], S[1] - hWall);
+      ctx.closePath();
+      ctx.fillStyle = '#6f675c';
+      ctx.fill();
+      // Schichtfugen im Fels
+      ctx.strokeStyle = 'rgba(48, 44, 38, .4)';
+      ctx.lineWidth = 1.1;
+      for (let i = 1; i < 4; i++) {
+        const dy = (hWall * i) / 4;
         ctx.beginPath();
-        ctx.moveTo(i * spanX * 0.2, -spanY * 1.15 + Math.abs(i) * spanY * 0.24);
-        ctx.quadraticCurveTo(i * spanX * 0.26 + 6, -spanY * 0.4, i * spanX * 0.3, spanY * 0.5);
+        ctx.moveTo(S[0] + (E[0] - S[0]) * 0.02, S[1] - dy + 2);
+        ctx.lineTo(E[0], E[1] - dy);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(S[0] + (W[0] - S[0]) * 0.02, S[1] - dy + 2);
+        ctx.lineTo(W[0], W[1] - dy);
         ctx.stroke();
       }
-      ctx.restore();
-      // gemauerter Stollen mit Holzrahmen
-      const aditX = -spanX * 0.04, aditY = spanY * 0.5;
-      ctx.fillStyle = '#171310';
+      // Deckfläche: unregelmäßige Felskante statt glatter Raute
       ctx.beginPath();
-      ctx.moveTo(aditX - 18, aditY);
-      ctx.lineTo(aditX - 18, aditY - 20);
-      ctx.quadraticCurveTo(aditX, aditY - 36, aditX + 18, aditY - 20);
-      ctx.lineTo(aditX + 18, aditY);
+      ctx.moveTo(S[0], S[1] - hWall);
+      ctx.lineTo(S[0] + (E[0] - S[0]) * 0.42, S[1] - hWall - spanY * 0.16);
+      ctx.lineTo(E[0], E[1] - hWall + spanY * 0.1);
+      ctx.lineTo(0, N[1] - hWall + spanY * 0.34);
+      ctx.lineTo(W[0], W[1] - hWall + spanY * 0.06);
+      ctx.lineTo(S[0] + (W[0] - S[0]) * 0.5, S[1] - hWall - spanY * 0.1);
       ctx.closePath();
+      ctx.fillStyle = '#a09789';
       ctx.fill();
-      // Stützbalken
-      ctx.fillStyle = '#8a6338';
-      ctx.fillRect(aditX - 22, aditY - 26, 44, 5.5);
-      ctx.fillStyle = '#75522e';
-      ctx.fillRect(aditX - 22, aditY - 21, 5, 21);
-      ctx.fillRect(aditX + 17, aditY - 21, 5, 21);
-      ctx.restore();
-      isoProps(ctx, 'stones', spanX, spanY, null);
-      // Lore auf Schienen
-      ctx.save();
-      ctx.strokeStyle = '#5b544a';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-spanX * 1.08, spanY * 0.82);
-      ctx.lineTo(-spanX * 0.12, spanY * 0.3);
+      ctx.strokeStyle = 'rgba(44, 40, 34, .55)';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-spanX * 1.08, spanY * 0.92);
-      ctx.lineTo(-spanX * 0.12, spanY * 0.4);
-      ctx.stroke();
-      ctx.fillStyle = '#6d6459';
-      ctx.fillRect(-spanX * 0.74, spanY * 0.46, 17, 8);
-      ctx.fillStyle = '#8f8b81';
-      ctx.fillRect(-spanX * 0.74, spanY * 0.46 - 1, 17, 2.4);
-      ctx.fillStyle = '#4b463f';
-      for (const dx of [3, 12]) {
+      // Geröllbrocken auf dem Plateau: kantige Splitter, keine hellen Ovale.
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.9 + 0.4;
+        const rx = Math.cos(a) * spanX * 0.48;
+        const ry = -spanY * 0.3 + Math.sin(a) * spanY * 0.3;
+        const w = spanX * (0.07 + (i % 3) * 0.02), h2 = spanY * 0.06;
+        ctx.fillStyle = i % 2 ? '#9a9285' : '#857d71';
         ctx.beginPath();
-        ctx.arc(-spanX * 0.74 + dx, spanY * 0.46 + 8.4, 2.4, 0, Math.PI * 2);
+        ctx.moveTo(rx - w, ry + h2);
+        ctx.lineTo(rx - w * 0.4, ry - h2);
+        ctx.lineTo(rx + w * 0.7, ry - h2 * 0.7);
+        ctx.lineTo(rx + w, ry + h2 * 0.5);
+        ctx.closePath();
         ctx.fill();
       }
       ctx.restore();
-      break;
+
+      // Stollen in der Südost-Wand: gemauerter Bogen mit Holzrahmen
+      const aditX = spanX * 0.34, aditY = S[1] * 0.55;
+      ctx.save();
+      ctx.fillStyle = '#6d665b';
+      ctx.beginPath();
+      ctx.moveTo(aditX - 19, aditY);
+      ctx.lineTo(aditX - 19, aditY - 15);
+      ctx.quadraticCurveTo(aditX, aditY - 31, aditX + 19, aditY - 15);
+      ctx.lineTo(aditX + 19, aditY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#15110e';
+      ctx.beginPath();
+      ctx.moveTo(aditX - 12, aditY);
+      ctx.lineTo(aditX - 12, aditY - 12);
+      ctx.quadraticCurveTo(aditX, aditY - 25, aditX + 12, aditY - 12);
+      ctx.lineTo(aditX + 12, aditY);
+      ctx.closePath();
+      ctx.fill();
+      // Holzrahmen: Sturz und zwei Stempel, daran erkennt man den Stollen.
+      ctx.fillStyle = '#8a6338';
+      ctx.fillRect(aditX - 16, aditY - 18, 32, 4.5);
+      ctx.fillStyle = '#a07747';
+      ctx.fillRect(aditX - 16, aditY - 18, 32, 1.6);
+      ctx.fillStyle = '#75522e';
+      ctx.fillRect(aditX - 16, aditY - 14, 3.5, 14);
+      ctx.fillRect(aditX + 12.5, aditY - 14, 3.5, 14);
+      ctx.restore();
+      isoProps(ctx, 'stones', spanX, spanY, null);
+break;
     }
     case 'barracks': {
       isoHouse(ctx, {
-        bx: spanX * 1.05, by: spanY * 1.0, h: spanY * 1.0, wall: '#b9a480',
-        plinth: '#8c8273', roof: { top: '#bdb4a0', low: '#6e6858' }, windows: 2, roofH: spanY * 0.6,
+        bx: spanX * 1.08, by: spanY * 1.02, h: spanY * 1.05, wall: '#a89a80',
+        plinth: '#7d7568', roof: { top: '#7f8791', low: '#4c545c' }, windows: 2,
+        roofH: spanY * 0.72, shape: 'gable', stone: true, yard: 'fence',
       });
       // Waffenständer davor: Speere und ein Schild
       ctx.save();
@@ -2868,8 +3312,9 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'stable': {
       // Langgestallter Bau plus Pferdekoppel
       isoHouse(ctx, {
-        bx: spanX * 1.15, by: spanY * 0.78, h: spanY * 0.85, wall: '#a8834e',
-        roof: { top: '#a8905d', low: '#6d5729' }, windows: 1, door: true, roofH: spanY * 0.5,
+        bx: spanX * 1.2, by: spanY * 0.76, h: spanY * 0.9, wall: '#a8834e',
+        roof: { top: '#9a8a4e', low: '#5d4a22' }, windows: 1, door: true,
+        roofH: spanY * 0.62, shape: 'gable', yard: 'hay',
       });
       isoProps(ctx, 'horses', spanX, spanY, null);
       // Koppelzaun: Pfosten in Rautenrichtung
@@ -2908,8 +3353,9 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     case 'blacksmith': {
       // Steinhaus mit Esse, Schornstein und glühender Glut
       isoHouse(ctx, {
-        bx: spanX * 0.9, by: spanY * 0.9, h: spanY * 0.8, wall: '#9c8874',
-        plinth: '#77695a', roof: { top: '#a6907a', low: '#5e4f40' }, windows: 1, roofH: spanY * 0.5,
+        bx: spanX * 0.92, by: spanY * 0.92, h: spanY * 0.85, wall: '#9c8874',
+        plinth: '#77695a', roof: { top: '#8a7563', low: '#4e4033' }, windows: 1,
+        roofH: spanY * 0.55, shape: 'gable', stone: true, yard: 'wood',
       });
       // Kamin
       ctx.save();
@@ -2953,8 +3399,9 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
     }
     case 'siegeWorkshop': {
       isoHouse(ctx, {
-        bx: spanX * 1.1, by: spanY * 1.0, h: spanY * 0.95, wall: '#a49478',
-        plinth: '#837a68', roof: { top: '#a8a292', low: '#645f53' }, windows: 1, door: true, roofH: spanY * 0.55,
+        bx: spanX * 1.12, by: spanY * 1.0, h: spanY * 0.98, wall: '#a49478',
+        plinth: '#837a68', roof: { top: '#94a08a', low: '#4f5a4a' }, windows: 1, door: true,
+        roofH: spanY * 0.62, shape: 'gable', stone: true, yard: 'wood',
       });
       // halbfertiger Rammbock davor
       ctx.save();
@@ -3019,6 +3466,7 @@ export function drawBuildingIso(ctx, type, playerColor, time, opts = {}) {
   ctx.lineTo(0, spanY * 1.16);
   ctx.closePath();
   ctx.fill();
+
   ctx.restore();
   ctx.restore();
 }
