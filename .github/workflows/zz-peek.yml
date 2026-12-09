@@ -6,6 +6,8 @@ permissions:
   contents: write
 jobs:
   peek:
+    # Kein Kreisverkehr: Commits mit [fotos] lösen den Lauf nicht erneut aus.
+    if: ${{ !contains(github.event.head_commit.message, '[fotos]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -128,8 +130,6 @@ jobs:
           retention-days: 3
       - name: Hochladen
         run: |
-          git config user.name "Foto-Bot"; git config user.email "bot@example.invalid"
-          git checkout -b foto-tmp
           git add -f shots shots-diag.txt layout.log
-          git -c user.name="Foto-Bot" -c user.email="bot@example.invalid" commit -m "Fotos"
-          git push -f origin foto-tmp
+          git -c user.name="Foto-Bot" -c user.email="bot@example.invalid" commit -m "[fotos] Aufnahmen und Messungen"
+          git push origin HEAD:${{ github.ref_name }}
