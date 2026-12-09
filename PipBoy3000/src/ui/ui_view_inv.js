@@ -65,13 +65,19 @@ Object.assign(UI, {
 
         const createBtn = (itemDef, entry, isEquipped, label, onClick) => {
             const btn = document.createElement('div');
-            let cssClass = `relative border border-green-500 bg-green-900/30 w-full ${ZELLE_HOEHE} flex flex-col items-center justify-center transition-colors group`;
+            const rarityCol = String(entry?.props?.color || '');
+            const borderCol = rarityCol.includes('yellow') || rarityCol.includes('amber')
+                ? 'border-yellow-500/80 bg-yellow-950/20'
+                : (rarityCol.includes('cyan') || rarityCol.includes('purple')
+                    ? 'border-cyan-500/75 bg-cyan-950/20'
+                    : 'border-green-600/80 bg-[#031404]');
+            let cssClass = `relative border ${borderCol} w-full ${ZELLE_HOEHE} flex flex-col items-center justify-center transition-all group shadow-[inset_0_1px_0_rgba(57,255,20,0.12)]`;
 
             // Kein hover:bg-green-500 mehr: seit die Item-Bilder transparent
             // sind, waeren sie auf gruenem Grund unsichtbar. Stattdessen
             // leuchtet der Rahmen und die Zelle hellt leicht auf - der
             // Pip-Boy-Effekt bleibt, das Motiv auch.
-            if(onClick) cssClass += " cursor-pointer hover:border-[#39ff14] hover:bg-green-900/60 hover:shadow-[0_0_10px_rgba(57,255,20,0.5)]";
+            if(onClick) cssClass += " cursor-pointer hover:border-[#39ff14] hover:bg-green-900/50 hover:shadow-[0_0_12px_rgba(57,255,20,0.45)]";
             else cssClass += " cursor-default opacity-80";
             
             if (entry && entry.isNew && !isEquipped) {

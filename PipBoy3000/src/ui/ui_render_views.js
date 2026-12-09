@@ -292,14 +292,33 @@ Object.assign(UI, {
             const typ = (item.props && item.props.type) || item.type || slotName;
             return UI.itemSymbol(id, typ, 'mittel');
         };
+        const slotLabels = {
+            head: 'KOPF',
+            weapon: 'WAFFE',
+            body: 'RÜSTUNG',
+            arms: 'ARME',
+            legs: 'BEINE',
+            back: 'RUCKSACK',
+            feet: 'STIEFEL'
+        };
         const renderSlot = (slotName, item) => {
             const hasItem = !!item;
             const name = hasItem ? (item.props?.name || item.name) : "LEER";
+            const col = String(item?.props?.color || '');
+            const isLegend = col.includes('yellow') || col.includes('amber');
+            const isRare = col.includes('cyan') || col.includes('purple');
+            const boxStyle = !hasItem
+                ? 'border-green-900/45 bg-black/50 opacity-75'
+                : (isLegend
+                    ? 'border-yellow-500/90 bg-yellow-950/20 shadow-[0_0_12px_rgba(234,179,8,0.22)]'
+                    : (isRare
+                        ? 'border-cyan-500/80 bg-cyan-950/20 shadow-[0_0_12px_rgba(34,211,238,0.18)]'
+                        : 'border-green-500/85 bg-[#041805]/85 shadow-[0_0_10px_rgba(57,255,20,0.15)]'));
             return `
-                <div class="flex flex-col items-center justify-center p-2 border-2 ${hasItem ? 'border-green-500 bg-green-900/20' : 'border-green-900/50'} rounded min-h-[80px] z-10 relative cursor-pointer hover:bg-green-900/40 transition-colors" onclick="UI.openEquipMenu('${slotName}')">
-                    <div class="text-[8px] uppercase opacity-50 mb-1 pointer-events-none">${slotName}</div>
+                <div class="flex flex-col items-center justify-center p-2 border-2 ${boxStyle} rounded min-h-[82px] z-10 relative cursor-pointer hover:border-[#39ff14] hover:bg-green-900/40 transition-all" onclick="UI.openEquipMenu('${slotName}')">
+                    <div class="text-[9px] tracking-widest uppercase ${hasItem ? 'text-green-400/80' : 'text-green-800'} mb-1 pointer-events-none">${slotLabels[slotName] || slotName}</div>
                     <div class="mb-1 pointer-events-none">${slotBild(slotName, item)}</div>
-                    <div class="text-[9px] text-center font-bold truncate w-full pointer-events-none">${name}</div>
+                    <div class="text-[10px] text-center font-bold truncate w-full pointer-events-none ${col || (hasItem ? 'text-[#39ff14]' : 'text-green-800')}">${name}</div>
                 </div>
             `;
         };
@@ -329,7 +348,7 @@ Object.assign(UI, {
                     <div class="col-start-2 row-start-3">${renderSlot('legs', eq.legs)}</div>
                     <div class="col-start-3 row-start-3">${renderSlot('back', eq.back)}</div>
                     <div class="col-start-2 row-start-4">${renderSlot('feet', eq.feet)}</div>
-                    <div class="absolute inset-0 flex items-center justify-center opacity-30 pointer-events-none z-0">
+                    <div class="absolute inset-0 flex items-center justify-center opacity-55 pointer-events-none z-0">
                         <canvas id="char-silhouette-canvas" width="240" height="300"></canvas>
                     </div>
                 </div>
@@ -511,70 +530,123 @@ Object.assign(UI, {
         const cx = canvas.width / 2; const cy = canvas.height / 2;
 
         ctx.save();
-        ctx.strokeStyle = "#39ff14"; ctx.fillStyle = "#39ff14"; ctx.lineWidth = 2.5;
+
+        // CRT-Hologramm-Raster & Konzentrischer Scan-Kreis
+        ctx.strokeStyle = "rgba(57, 255, 20, 0.14)";
+        ctx.lineWidth = 1;
+        for (let y = 16; y < canvas.height; y += 16) {
+            ctx.beginPath(); ctx.moveTo(10, y); ctx.lineTo(canvas.width - 10, y); ctx.stroke();
+        }
+        ctx.strokeStyle = "rgba(57, 255, 20, 0.25)";
+        if (typeof ctx.setLineDash === 'function') ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.arc(cx, cy, 94, 0, Math.PI * 2); ctx.stroke();
+        if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+
+        // EKG-Vitalkurve im unteren Hologrammbereich
+        ctx.strokeStyle = "rgba(57, 255, 20, 0.38)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(14, cy + 106);
+        ctx.lineTo(cx - 46, cy + 106);
+        ctx.lineTo(cx - 36, cy + 94);
+        ctx.lineTo(cx - 28, cy + 114);
+        ctx.lineTo(cx - 18, cy + 84);
+        ctx.lineTo(cx - 8, cy + 116);
+        ctx.lineTo(cx + 2, cy + 106);
+        ctx.lineTo(canvas.width - 14, cy + 106);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#39ff14"; ctx.fillStyle = "#39ff14"; ctx.lineWidth = 2.4;
+        ctx.shadowColor = "rgba(57, 255, 20, 0.45)";
+        ctx.shadowBlur = 8;
 
         // Rucksack hinter dem Körper
         if (eq.back && eq.back.id) {
             ctx.save();
-            ctx.fillStyle = "rgba(57, 255, 20, 0.14)";
-            ctx.fillRect(cx - 34, cy - 30, 14, 52);
-            ctx.strokeRect(cx - 34, cy - 30, 14, 52);
+            ctx.fillStyle = "rgba(57, 255, 20, 0.16)";
+            ctx.beginPath();
+            if (typeof ctx.roundRect === 'function') ctx.roundRect(cx - 38, cy - 34, 16, 56, 4);
+            else ctx.rect(cx - 38, cy - 34, 16, 56);
+            ctx.fill();
+            ctx.stroke();
             ctx.restore();
         }
 
         // Kopf + Helm/Gasmaske
-        ctx.beginPath(); ctx.arc(cx, cy - 60, 28, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "rgba(57, 255, 20, 0.08)";
+        ctx.beginPath(); ctx.arc(cx, cy - 62, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#39ff14";
         if (eq.head && eq.head.id) {
             if (eq.head.id === 'gas_mask') {
-                ctx.beginPath(); ctx.arc(cx - 10, cy - 62, 6, 0, Math.PI * 2); ctx.stroke();
-                ctx.beginPath(); ctx.arc(cx + 10, cy - 62, 6, 0, Math.PI * 2); ctx.stroke();
-                ctx.beginPath(); ctx.arc(cx, cy - 45, 8, 0, Math.PI * 2); ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx - 9, cy - 64, 6, 0, Math.PI * 2); ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx + 9, cy - 64, 6, 0, Math.PI * 2); ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx, cy - 47, 7, 0, Math.PI * 2); ctx.stroke();
             } else {
-                ctx.beginPath(); ctx.arc(cx, cy - 63, 32, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx, cy - 64, 30, Math.PI * 1.04, Math.PI * 1.96); ctx.stroke();
+                ctx.fillStyle = "rgba(250, 204, 21, 0.35)";
+                ctx.fillRect(cx - 14, cy - 67, 28, 7);
             }
         } else {
-            ctx.beginPath(); ctx.arc(cx - 10, cy - 84, 11, Math.PI, 0); ctx.stroke();
-            ctx.beginPath(); ctx.arc(cx - 10, cy - 65, 2, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(cx + 10, cy - 65, 2, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(cx, cy - 58, 13, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+            ctx.beginPath(); ctx.arc(cx - 8, cy - 86, 11, Math.PI, 0); ctx.stroke();
+            ctx.beginPath(); ctx.arc(cx - 9, cy - 65, 2.2, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(cx + 9, cy - 65, 2.2, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(cx, cy - 58, 12, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
         }
 
-        // Torso / Power Armor Schulterplatten
+        // Torso / Power Armor Schulterplatten & Brustlinie
         const isHeavy = eq.body && (eq.body.id === 'power_armor' || eq.body.id === 'combat_armor' || eq.body.id === 'metal_armor');
+        ctx.fillStyle = isHeavy ? "rgba(57, 255, 20, 0.14)" : "rgba(57, 255, 20, 0.08)";
         ctx.beginPath();
-        ctx.moveTo(cx - (isHeavy ? 24 : 18), cy - 30);
-        ctx.lineTo(cx + (isHeavy ? 24 : 18), cy - 30);
+        ctx.moveTo(cx - (isHeavy ? 28 : 20), cy - 32);
+        ctx.lineTo(cx + (isHeavy ? 28 : 20), cy - 32);
         ctx.lineTo(cx + 22, cy + 32);
         ctx.lineTo(cx - 22, cy + 32);
         ctx.closePath();
+        ctx.fill();
         ctx.stroke();
+
+        // Reaktor-/Vault-Bruststreifen
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 26); ctx.lineTo(cx, cy + 26);
+        ctx.moveTo(cx - 14, cy - 8); ctx.lineTo(cx + 14, cy - 8);
+        ctx.stroke();
+
         if (isHeavy) {
-            ctx.strokeRect(cx - 32, cy - 34, 12, 16);
-            ctx.strokeRect(cx + 20, cy - 34, 12, 16);
+            ctx.strokeRect(cx - 37, cy - 36, 13, 18);
+            ctx.strokeRect(cx + 24, cy - 36, 13, 18);
         }
 
-        // Arme + Waffe
-        ctx.beginPath(); ctx.moveTo(cx + 18, cy - 20); ctx.lineTo(cx + 46, cy - 32); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(cx - 18, cy - 20); ctx.lineTo(cx - 38, cy); ctx.stroke();
+        // Arme + Pip-Boy-Gerät + Waffe
+        ctx.beginPath(); ctx.moveTo(cx + 20, cy - 22); ctx.lineTo(cx + 42, cy - 10); ctx.lineTo(cx + 48, cy - 30); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx - 20, cy - 22); ctx.lineTo(cx - 38, cy - 4); ctx.lineTo(cx - 42, cy + 16); ctx.stroke();
+        // Leuchtender Pip-Boy am linken Arm
+        ctx.fillStyle = "#fde047";
+        ctx.fillRect(cx - 43, cy - 2, 9, 6);
+
         if (eq.weapon && eq.weapon.id && eq.weapon.id !== 'fists') {
             ctx.save();
             ctx.strokeStyle = "#facc15";
-            ctx.lineWidth = 2.5;
+            ctx.shadowColor = "#facc15";
+            ctx.lineWidth = 2.6;
             const wId = String(eq.weapon.id);
             if (wId.includes('rifle') || wId.includes('shotgun') || wId.includes('plasma') || wId.includes('laser')) {
-                ctx.beginPath(); ctx.moveTo(cx + 38, cy - 32); ctx.lineTo(cx + 76, cy - 42); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(cx + 36, cy - 28); ctx.lineTo(cx + 78, cy - 42); ctx.stroke();
+                ctx.fillStyle = "#facc15"; ctx.fillRect(cx + 50, cy - 37, 8, 4);
             } else {
-                ctx.beginPath(); ctx.moveTo(cx + 44, cy - 32); ctx.lineTo(cx + 62, cy - 48); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(cx + 44, cy - 30); ctx.lineTo(cx + 64, cy - 48); ctx.stroke();
             }
             ctx.restore();
         }
 
-        // Beine & Stiefel
-        ctx.beginPath(); ctx.moveTo(cx - 12, cy + 32); ctx.lineTo(cx - 18, cy + 88); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(cx + 12, cy + 32); ctx.lineTo(cx + 18, cy + 88); ctx.stroke();
+        // Beine, Kniegelenke & Stiefel
+        ctx.beginPath(); ctx.moveTo(cx - 13, cy + 32); ctx.lineTo(cx - 19, cy + 88); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx + 13, cy + 32); ctx.lineTo(cx + 19, cy + 88); ctx.stroke();
+        ctx.fillStyle = "#39ff14";
+        ctx.beginPath(); ctx.arc(cx - 16, cy + 58, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + 16, cy + 58, 3, 0, Math.PI * 2); ctx.fill();
         if (eq.feet && eq.feet.id) {
-            ctx.fillRect(cx - 26, cy + 84, 14, 6);
-            ctx.fillRect(cx + 12, cy + 84, 14, 6);
+            ctx.fillRect(cx - 28, cy + 84, 15, 7);
+            ctx.fillRect(cx + 13, cy + 84, 15, 7);
         }
 
         // Aktiver Begleiter neben dem Charakter
@@ -584,10 +656,11 @@ Object.assign(UI, {
             ctx.save();
             ctx.strokeStyle = "#22d3ee";
             ctx.fillStyle = "#22d3ee";
+            ctx.shadowColor = "#22d3ee";
             ctx.font = "bold 12px VT323, monospace";
             ctx.textAlign = "center";
-            ctx.beginPath(); ctx.arc(cx - 58, cy + 64, 12, 0, Math.PI * 2); ctx.stroke();
-            ctx.fillText(comp.id.toUpperCase(), cx - 58, cy + 88);
+            ctx.beginPath(); ctx.arc(cx - 64, cy + 60, 12, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillText(comp.id.toUpperCase(), cx - 64, cy + 84);
             ctx.restore();
         }
         ctx.restore();
@@ -880,11 +953,17 @@ Object.assign(UI, {
                 const frame = document.createElement('div');
                 frame.className = `vats-monster-frame relative mx-auto mb-1.5 w-full max-w-[260px] sm:max-w-[300px] aspect-[16/9] border ${enemy.isLegendary ? 'border-yellow-500/80 shadow-[0_0_20px_rgba(234,179,8,0.28)]' : 'border-green-600/70 shadow-[0_0_18px_rgba(57,255,20,0.18)]'} bg-black/75 overflow-hidden z-[10] flex items-center justify-center rounded shrink-0`;
                 frame.innerHTML = `
+                    <svg viewBox="0 0 160 90" aria-hidden="true" class="absolute inset-0 w-full h-full pointer-events-none z-10 opacity-35">
+                        <circle cx="80" cy="45" r="34" fill="none" stroke="#39ff14" stroke-width="0.8" stroke-dasharray="4 3"/>
+                        <circle cx="80" cy="45" r="20" fill="none" stroke="#39ff14" stroke-width="0.6"/>
+                        <line x1="12" y1="45" x2="148" y2="45" stroke="#39ff14" stroke-width="0.5" stroke-opacity="0.6"/>
+                        <line x1="80" y1="6" x2="80" y2="84" stroke="#39ff14" stroke-width="0.5" stroke-opacity="0.6"/>
+                    </svg>
                     <div class="absolute top-1 left-1 w-3 h-3 border-t-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
                     <div class="absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
                     <div class="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
                     <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 ${enemy.isLegendary ? 'border-yellow-400' : 'border-[#39ff14]'} pointer-events-none z-20"></div>
-                    <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150 artwork-soft" onerror="this.closest('.vats-monster-frame')?.remove()">
+                    <img id="enemy-img" src="${monsterImgPath}" alt="${enemy.name}" class="w-full h-full object-contain transition-transform duration-150 artwork-soft relative z-10" onerror="this.closest('.vats-monster-frame')?.remove()">
                     <div id="vats-reticle-overlay" class="absolute inset-0 z-20 pointer-events-none"></div>
                 `;
                 headerWrap.parentElement.insertBefore(frame, insertAnchor.nextSibling);

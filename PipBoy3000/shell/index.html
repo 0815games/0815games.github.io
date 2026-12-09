@@ -26,7 +26,7 @@
          externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
          Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter. -->
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
-    <meta name="pipboy-build" content="14.0.85">
+    <meta name="pipboy-build" content="14.0.86">
     
     <script>document.write('<link rel="stylesheet" href="style.css?v=' + Date.now() + '">');</script>
     
@@ -238,8 +238,12 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
             </div>
 
             <div id="login-content" class="hidden w-full flex-col items-center">
-                <h1 class="text-5xl md:text-6xl font-bold glow-text mb-2">PIP-BOY 3003</h1>
-                <div id="login-title" class="text-xl mb-4 opacity-80 animate-pulse">AUTHENTICATION REQUIRED</div>
+                <div class="text-[10px] tracking-[0.26em] text-green-500/80 uppercase mb-2 border-b border-green-900/70 pb-1 w-full">ROBCO INDUSTRIES UNIFIED OS // VAULT 101</div>
+                <div class="relative w-20 h-20 mb-2 flex items-center justify-center rounded-full border border-green-700/70 bg-[#031304] shadow-[0_0_20px_rgba(57,255,20,0.22)]">
+                    <img src="icon-192.png" alt="Pip-Boy 3003 Emblem" class="w-16 h-16 object-contain artwork-soft">
+                </div>
+                <h1 class="text-5xl md:text-6xl font-bold glow-text mb-1 leading-none">PIP-BOY 3003</h1>
+                <div id="login-title" class="text-lg mb-3 opacity-80 animate-pulse tracking-widest">AUTHENTICATION REQUIRED</div>
                 <form id="login-form" onsubmit="event.preventDefault();" autocomplete="off" class="w-full">
                     <input type="email" id="login-email" class="login-input" placeholder="E-MAIL" autofocus autocomplete="username">
                     <input type="password" id="login-pass" class="login-input mt-2" placeholder="PASSWORT" autocomplete="current-password">

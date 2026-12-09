@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.86',
+    datum: '2026-11-24',
+    title: 'Großes Grafik- & CRT-Update: Pip-Boy-Chassis, Weltkarten-Plaketten, Archetypen & Vault-101-Tür',
+    punkte: [
+      'Hardware-Gehäuse & CRT-Monitor (`shell/style.css`, `shell/index.html`, `assets/vault-tuer.png`, `assets/vault-tuer.jpg`): Das Hauptgehäuse zeigt nun ein gebürstetes Metall-Chassis mit Ecknieten, vertieftem Bildschirmrahmen, leichter Röhrenvignette und schärferer Scanner-Struktur auf Karten, Modals und Buttons. Der Login-Schirm präsentiert das Pip-Boy-Emblem im RobCo-Header, und auf der großen Vault-Tür im Intro prangt jetzt markant die „101“.',
+      '2D-Spielkarte & Gegner-Archetypen (`src/game/game_render.js`): Prozedurale Boden-Texturen (Grasbüschel, Sandwellen, Kiesel, Betonrisse, Bunkerplatten und Fliesen), 3D-Relief-Wände, facettenreiche Berge, mehrstufige Bäume, 2.5D-Kisten, eine echte Vault-Ranger-Spielfigur, vier unterscheidbare Gegner-Silhouetten (Bot, Raider/Mutant, Krabbler, Bestie) sowie ein Taktik-Radar mit laufendem Sonar-Sweep.',
+      'Weltkarte, Charakter, Kampf & Siedlungsansichten (`src/ui/ui_view_world.js`, `src/ui/ui_render_views.js`, `src/ui/ui_view_inv.js`, `templates/*.html`): Taktik-Plaketten für alle POIs, veredelter Kompass, detailliertes CRT-Charakter-Hologramm mit EKG-Kurve und deutschen Slot-Namen, V.A.T.S.-Zielvisier im Kampf, Seltenheitsrahmen im Inventar sowie eigene Artworks für Klinik, Handelsposten, Werkbank und Lagerfeuer.'
+    ]
+  },
+  {
     version: '14.0.85',
     datum: '2026-11-24',
     title: 'Vollständige Siedlungs- & Geisterstadt-Artworks & gebalancte Karawanenrouten',
