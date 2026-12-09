@@ -1,0 +1,11 @@
+--- git status
+?? shots.mjs
+?? shots/
+--- remote
+origin	https://github.com/0815games/0815games.github.io (fetch)
+origin	https://github.com/0815games/0815games.github.io (push)
+--- branch
+arena/e27833e7-0815games-github-io
+--- ignore
+nicht ignoriert
+--- add
