@@ -160,16 +160,18 @@ function drawGroundTile(ts, variant) {
     });
   }
   // Vereinzelte helle Sandkörner und dunkle Erdpünktchen.
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 22; i++) {
     const x = Math.floor(r() * ts), y = Math.floor(r() * ts), sz = Math.max(1, ts * 0.012);
-    ctx.fillStyle = r() > 0.6 ? '#b9c47a' : '#41571f';
+    // Fast alles dunkel: helle Pünktchen lasen sich wie Blüten und machten den
+    // Rasen unruhig.
+    ctx.fillStyle = r() > 0.85 ? '#a8b46e' : '#41571f';
     wrapped(() => ctx.fillRect(x, y, sz, sz));
   }
 
   // Grasbüschel: zwei bis vier dünne Halme, hell auf dunkel. Ein breiter
   // Fächer mit Schattenfächer las sich aus der Spielhöhe als dunkler Klecks
   // („Vogelfuß"), deshalb wieder schmal — aber länger als die alten Striche.
-  const clumps = 7 + variant;
+  const clumps = 5 + variant;
   for (let i = 0; i < clumps; i++) {
     const cx = r() * ts, cy = r() * ts;
     const halms = [];
@@ -182,9 +184,13 @@ function drawGroundTile(ts, variant) {
         t * ts * 0.05 + (r() - 0.5) * ts * 0.012,
       ]);
     }
-    const light = r() > 0.45;
+    // Nur gut ein Drittel der Büschel ist hell. Vorher war jedes zweite hell,
+    // und aus der Spielhöhe lag dadurch ein gleichmäßiger Tupfenteppich auf
+    // der Wiese.
+    if (r() > 0.62) continue;
+    const light = r() > 0.72;
     wrapped(() => {
-      ctx.strokeStyle = light ? '#a8c46b' : '#5c7d2c';
+      ctx.strokeStyle = light ? '#95b45f' : '#5c7d2c';
       ctx.lineWidth = Math.max(1, ts * 0.009);
       ctx.lineCap = 'round';
       for (const [bx, h, lean] of halms) {
