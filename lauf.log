@@ -1,6 +1,6 @@
-karte tal {"size":112,"voelker":2,"starts":2,"gebaeude":2,"einheiten":14,"res":285,"gelände":{"water":85,"rock":90,"dirt":234,"grass":1035},"fps":27,"renderMs":11.9,"bloecke":"75/196","kachelPx":44}
-karte delta {"size":128,"voelker":3,"starts":3,"gebaeude":3,"einheiten":21,"res":543,"gelände":{"water":0,"rock":0,"dirt":344,"grass":1505},"fps":25,"renderMs":2.6,"bloecke":"139/256","kachelPx":44}
-karte insel {"size":128,"voelker":3,"starts":3,"gebaeude":3,"einheiten":21,"res":510,"gelände":{"water":114,"rock":0,"dirt":240,"grass":1495},"fps":19,"renderMs":3.3,"bloecke":"198/256","kachelPx":44}
-karte gebirge {"size":144,"voelker":4,"starts":4,"gebaeude":4,"einheiten":28,"res":612,"gelände":{"water":0,"rock":335,"dirt":213,"grass":1756},"fps":18,"renderMs":3.3,"bloecke":"246/324","kachelPx":32}
-sim {"ms":754,"voelker":[{"id":0,"geb":1,"einh":7,"alter":1},{"id":1,"geb":12,"einh":27,"alter":2},{"id":2,"geb":11,"einh":18,"alter":1},{"id":3,"geb":11,"einh":19,"alter":1}],"spielzeit":305}
+karte tal {"size":112,"voelker":2,"starts":2,"gebaeude":2,"einheiten":14,"res":295,"gelände":{"water":58,"rock":69,"dirt":201,"grass":1116},"fps":40,"renderMs":9.9,"bloecke":"85/196","kachelPx":44}
+karte delta {"size":128,"voelker":3,"starts":3,"gebaeude":3,"einheiten":21,"res":512,"gelände":{"water":0,"rock":0,"dirt":341,"grass":1508},"fps":31,"renderMs":2.9,"bloecke":"156/256","kachelPx":44}
+karte insel {"size":128,"voelker":3,"starts":3,"gebaeude":3,"einheiten":21,"res":520,"gelände":{"water":137,"rock":0,"dirt":257,"grass":1455},"fps":35,"renderMs":2.6,"bloecke":"216/256","kachelPx":44}
+karte gebirge {"size":144,"voelker":4,"starts":4,"gebaeude":4,"einheiten":28,"res":617,"gelände":{"water":0,"rock":267,"dirt":230,"grass":1807},"fps":31,"renderMs":9.6,"bloecke":"319/324","kachelPx":32}
+sim {"ms":454,"voelker":[{"id":0,"geb":1,"einh":7,"alter":1},{"id":1,"geb":8,"einh":26,"alter":1},{"id":2,"geb":10,"einh":16,"alter":1},{"id":3,"geb":10,"einh":19,"alter":1}],"spielzeit":304}
 fehler []
