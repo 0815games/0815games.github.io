@@ -718,6 +718,21 @@ test('Titelbild zeigt das gemalte Wappen statt eines Canvas-Ambosses', async () 
   assert.equal(/assets\/art\/emblem\.png/.test(html), false, 'großes Wappen hängt noch im HTML');
 });
 
+test('Menü: Wortmarke wird nicht gestaucht, Wappen steht in der Mitte', () => {
+  // Auf dem Foto war die Wortmarke plattgedrückt und das Wappen ein kleiner
+  // schwarzer Kasten in der Ecke. Beides lag am Skript bzw. am Rasterfeld.
+  const body = mainSrc.slice(mainSrc.indexOf('function paintMenuLogo('));
+  const head = body.slice(0, 2200);
+  // Zeichenfläche = angezeigte Höhe, sonst drückt der Browser das Bild zusammen.
+  assert.match(head, /const shown = cv\.clientHeight/, 'Anzeigehöhe wird nicht gelesen');
+  assert.match(head, /const h = Math\.round\(shown\)/, 'Zeichenfläche weicht von der Anzeigehöhe ab');
+  assert.equal(/const sh = Math\.max/.test(head), false, 'alte gestauchte Höhe steckt noch drin');
+  // Das Wappen gehört in die Mitte des Menüs, nicht in die Schwierigkeitsleiste.
+  assert.match(mainSrc, /class="menu-hero"/, 'Mitte des Menüs fehlt');
+  assert.match(mainSrc, /class="menu-hero"[\s\S]{0,400}class="menu-emblem"/, 'Wappen steht nicht in der Mitte');
+  assert.match(css, /\.menu-hero \.menu-emblem \{[^}]*position: absolute/, 'Wappen wird nicht über dem Bild platziert');
+});
+
 test('Wortmarke ist lesbar: D hat ein Loch, M ein Tal', async () => {
   // Auf den Fotos stand „STURM ÜBER AEM TAL": das D war ein Ring, das M ein Λ.
   // Deshalb werden die Formen jetzt gerastert und ihre Innenflächen geprüft.

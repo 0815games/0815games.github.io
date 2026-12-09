@@ -4056,7 +4056,13 @@ function showMenu(mode = 'start') {
   if (mode === 'start') {
     els.menuCard.classList.add('menu-start');
     els.menuCard.innerHTML = `
-      <div class="menu-logo"><canvas id="menu-logo" aria-label="Stein &amp; Stahl"></canvas></div>
+      <div class="menu-logo"><canvas id="menu-logo" aria-label="Sturm über dem Tal"></canvas></div>
+      <!-- Mitte: gemaltes Wappen und ein Bild aus dem Vorspann. Vorher stand
+           dort nach der Wortmarke nur leerer Grund. -->
+      <figure class="menu-hero">
+        <img class="hero-art" src="assets/art/intro-2-felling.jpg" alt="" aria-hidden="true" decoding="async">
+        <canvas id="menu-emblem" class="menu-emblem" aria-hidden="true"></canvas>
+      </figure>
       <p class="kicker"><span class="kick-name">${APP_VERSION_NAME}</span><span class="kick-kind">· Echtzeit-Strategie</span></p>
       <p class="tagline">Baue deine Siedlung, sammle Rohstoffe, bilde ein Heer und schlage den Feind, bevor er dich findet.</p>
 
@@ -4072,7 +4078,6 @@ function showMenu(mode = 'start') {
       <div class="menu-load" aria-hidden="true"><b>Lade Siedlung</b><i data-load-bar></i></div>
 
       <section class="menu-shield" aria-label="Schwierigkeit und Tipp">
-        <canvas class="menu-emblem" id="menu-emblem" aria-hidden="true"></canvas>
         <div class="shield-plate">
           <p class="shield-title">Schwierigkeit</p>
           <div class="diff-row" role="radiogroup" aria-label="Schwierigkeit">
@@ -4166,8 +4171,11 @@ function paintMenuLogo(animate = false) {
   // Der Puffer ist absichtlich höher als die Anzeigefläche: die Anzeige
   // beschneidet nichts, die Schrift darf unten etwas Luft haben, ohne
   // abgeschnitten zu werden.
-  const h = Math.max(90, Math.round(w * 0.36));
-  const shown = cv.clientHeight || h;
+  const shown = cv.clientHeight || Math.max(90, Math.round(w * 0.36));
+  // Zeichenfläche MUSS die angezeigte Höhe haben. Vorher war sie 1,26-mal
+  // höher als das Feld; der Browser hat das Bild dadurch zusammengedrückt und
+  // die Wortmarke plattgedrückt („ausgewaschen" auf dem Foto).
+  const h = Math.round(shown);
   cv.width = Math.floor(w * dpr);
   cv.height = Math.floor(h * dpr);
   const c = cv.getContext('2d');
@@ -4178,10 +4186,9 @@ function paintMenuLogo(animate = false) {
   const draw = (t) => {
     c.clearRect(0, 0, w, h);
     try {
-      drawLogo(c, { x: w * 0.04, y: sh * 0.02, width: w * 0.92, height: sh * 0.96, t, layout: 'row', emblem: false });
+      drawLogo(c, { x: w * 0.03, y: 0, width: w * 0.94, height: h, t, layout: 'row', emblem: false });
     } catch (err) { console.warn('Logo', err); }
   };
-  const sh = Math.max(90, shown);
   if (menuLogoAnim) { cancelAnimationFrame(menuLogoAnim); menuLogoAnim = 0; }
   if (!animate && menuLogoStarted) { draw(Infinity); return; }
   menuLogoStarted = true;
