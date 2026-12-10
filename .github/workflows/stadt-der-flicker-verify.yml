@@ -83,13 +83,16 @@ jobs:
           # Gesucht wird nach dem echten PEM-Kopf (nicht nach dem Wort) und nach
           # einem Service-Account-Feld in JSON-Dateien. Die YAML-Dateien sind
           # ausgenommen, weil dieses Muster hier selbst darin steht.
+          # Nur dieser Bereich. Ein Scan über das ganze Repo hat IronPath
+          # gemeldet, das den PEM-Kopf zu Recht als Prüfmuster im Code führt —
+          # ein Tor, das den Bestand anderer Spiele bewertet, ist kein Tor.
           status=0
           if grep -rIl --exclude-dir=node_modules --exclude-dir=.git --exclude='*.yml' \
-               -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' . ; then
+               -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' stadt-der-flicker ; then
             echo "::error::Privater Schlüssel im Repo gefunden"; status=1
           fi
           if grep -rIl --exclude-dir=node_modules --exclude-dir=.git --include='*.json' \
-               -e '"private_key"' -e '"client_email"' . ; then
+               -e '"private_key"' -e '"client_email"' stadt-der-flicker ; then
             echo "::error::Service-Account im Repo gefunden"; status=1
           fi
           # Gegenprobe: die Web-Config MUSS den Key enthalten, sonst ist der
