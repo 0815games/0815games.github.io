@@ -6,7 +6,7 @@
 // zwischengespeichert.
 'use strict';
 
-const VERSION = '0.1.1';
+const VERSION = '0.1.2';
 const PREFIX = 'flicker-';
 const CACHE = `${PREFIX}${VERSION}`;
 

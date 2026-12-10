@@ -7,7 +7,7 @@ import { initializeApp, getApps, getAuth, onAuthStateChanged } from '../network/
 import { getDatabase, ref, get } from '../network/firebase-sdk.mjs';
 import { el, clear } from '../ui/dom.mjs';
 
-const VERSION = '0.1.1';
+const VERSION = '0.1.2';
 const state = { config: null, app: null, auth: null, db: null, user: null, adminUid: null };
 
 const root = document.getElementById('admin-root');

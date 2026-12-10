@@ -56,10 +56,18 @@ test('manifests Pfade sind relativ — sonst bricht GitHub Pages im Unterordner'
   for (const icon of manifest.icons) assert.ok(!icon.src.startsWith('/'), `Icon ${icon.src} ist absolut`);
 });
 
-test('Firebase-Config ist ein Platzhalter, kein Projekt', () => {
+test('Firebase-Config: vollständig, plausibel und ohne Geheimnis', () => {
   const config = JSON.parse(read('firebase/config.json'));
-  assert.match(config.projectId, /^PLATZHALTER/);
-  assert.equal(config.adminUid, 'PLATZHALTER_ADMIN_UID');
+  for (const key of ['apiKey', 'authDomain', 'databaseURL', 'projectId', 'appId', 'messagingSenderId']) {
+    assert.ok(config[key], `${key} fehlt`);
+  }
+  assert.match(config.projectId, /^[a-z0-9-]+$/, 'Projekt-ID ist technisch, nicht der Anzeigename');
+  assert.match(config.databaseURL, /^https:\/\/.*\.firebasedatabase\.app$/, 'databaseURL zeigt auf die Realtime Database');
+  // Was NICHT in einer Web-Config stehen darf: ein Service-Account oder ein
+  // privater Schlüssel. Diese wären echte Geheimnisse.
+  const raw = read('firebase/config.json');
+  assert.ok(!raw.includes('private_key'), 'kein Service-Account in der Web-Config');
+  assert.ok(!raw.includes('-----BEGIN'), 'kein privater Schlüssel');
 });
 
 test('jede View, die die App rendert, existiert als Template', () => {

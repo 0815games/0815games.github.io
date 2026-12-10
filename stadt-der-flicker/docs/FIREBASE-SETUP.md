@@ -58,8 +58,27 @@ Der Build bricht ab, wenn dort ein Key im Quelltext landet, statt in dieser Date
 
 ## 6. Regeln veröffentlichen
 
-**Realtime Database → Regeln** → Inhalt von `firebase/database.rules.json`
+**Console → Realtime Database → Regeln** → Inhalt von `firebase/database.rules.json`
 einfügen → **Veröffentlichen**.
+
+> **Ohne diesen Schritt ist die Datenbank offen.** Eine neu angelegte Database im
+> Modus „gesperrt" bleibt zu, aber sobald du im „Testmodus" angelegt hast, gilt
+> für 30 Tage `auth != null`-frei: jeder, der die URL kennt, kann lesen und
+> schreiben. Die Datei ist fertig, sie muss nur hinein.
+
+**Prüfen, dass es wirklich zu ist** — im Browser (nicht eingeloggt) aufrufen:
+
+```
+https://<deine-db>.<region>.firebasedatabase.app/.json
+```
+
+Erwartet: `{"error":"Permission denied"}`. Kommt stattdessen `null` oder `{}`,
+sind die Regeln nicht aktiv. Dasselbe für `notice.json` und `saves.json`.
+
+**Wenn das Einfügen abgelehnt wird:** die Console verlangt valides JSON. Die
+Datei ist geprüft (`node tools/patch.mjs check`), aber beim Kopieren gehen
+manchmal Zeilenumbrüche in Strings verloren. Dann `node -e "console.log(JSON.stringify(require('./firebase/database.rules.json')))"`
+nehmen — eine Zeile, nichts zu verlieren.
 
 Was die Regeln zusichern:
 

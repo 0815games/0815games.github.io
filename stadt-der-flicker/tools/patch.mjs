@@ -83,26 +83,42 @@ function checkStructure() {
   ok('Struktur vollständig');
 }
 
-function checkSecrets() {
-  const walk = dir => readdirSync(dir).flatMap(name => {
+function walk(dir) {
+  return readdirSync(dir).flatMap(name => {
     const full = join(dir, name);
     return statSync(full).isDirectory() ? walk(full) : [full];
   });
+}
+
+function checkSecrets() {
   for (const file of walk(join(GAME_ROOT, 'src'))) {
     const rel = relative(GAME_ROOT, file);
     const text = readFileSync(file, 'utf8');
     if (/AIza[0-9A-Za-z_-]{30,}/.test(text)) fail('geheimnis', `${rel} enthält einen eingebetteten API-Key`);
     if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(text)) fail('geheimnis', `${rel} enthält einen privaten Schlüssel`);
   }
-  for (const file of ['firebase/config.json']) {
-    const config = JSON.parse(read(file));
-    if (config.apiKey && /AIza/.test(config.apiKey)) {
-      fail('geheimnis', `${file} enthält einen echten Key — bitte mit Platzhaltern committen und die Config im Dashboard nachtragen`);
-    } else if (config._hinweis) {
-      // Dokumentierte Platzhalter sind erlaubt, aber sichtbar.
-    }
+  // Ein Firebase-WEB-Key ist öffentlich und gehört genau hierher: in die
+  // Config-Datei, die der Browser lädt. Geprüft wird deshalb das Gegenteil:
+  // dass er NICHT im Quelltext daneben liegt (dort wäre er eine zweite Wahrheit)
+  // und dass keine echten Geheimnisse (Service-Account, private Keys) im Repo sind.
+  const config = JSON.parse(read('firebase/config.json'));
+  for (const key of ['apiKey', 'authDomain', 'databaseURL', 'projectId', 'appId']) {
+    if (!config[key]) fail('config', `firebase/config.json: ${key} fehlt`);
   }
-  ok('keine Schlüssel im Quelltext');
+  if (config.databaseURL && !config.databaseURL.startsWith('https://')) fail('config', 'databaseURL muss eine https-URL sein');
+  if (!/^[a-z0-9-]+$/.test(config.projectId ?? '')) fail('config', `projectId "${config.projectId}" sieht nicht wie eine Firebase-Projekt-ID aus`);
+  if (config.adminUid && /^AUSSTEHEND/.test(config.adminUid)) {
+    // Kein Fehler, aber eine offene Aufgabe: ohne UID kann niemand verwalten.
+    console.log('  ! adminUid ist noch ein Platzhalter — Verwaltung bleibt zu, bis sie gesetzt ist.');
+  }
+  for (const file of [...walk(join(GAME_ROOT, 'src')).map(path => relative(GAME_ROOT, path)), 'index.html', 'admin.html', 'app.js']) {
+    try {
+      const text = readFileSync(join(GAME_ROOT, file), 'utf8');
+      if (/AIza[0-9A-Za-z_-]{30,}/.test(text)) fail('config', `${file} enthält den Key zusätzlich — er gehört nur in firebase/config.json`);
+    } catch { /* Datei gibt es ggf. nicht */ }
+  }
+  if (!existsSync(join(GAME_ROOT, 'firebase/database.rules.json'))) fail('config', 'firebase/database.rules.json fehlt');
+  ok('Config vollständig, keine echten Geheimnisse im Repo');
 }
 
 function checkRulesList() {
