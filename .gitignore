@@ -16,3 +16,6 @@ IronPath/tests/balance-report-latest.json
 # freigestellten Endprodukte unter den Altdatei-Namen in IronPath/assets
 # abgelegt sind.
 IronPath/preview-sprites/
+
+# Persoenliche Arbeitsnotizen (nicht ausliefern)
+konzepte/

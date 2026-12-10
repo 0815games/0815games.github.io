@@ -1,0 +1,11 @@
+{
+  "_hinweis": "PLATZHALTER. Diese Datei ist die öffentliche Firebase-Web-Config — kein Geheimnis, aber sie muss zu DEINEM Projekt zeigen. Anleitung: docs/FIREBASE-SETUP.md",
+  "apiKey": "PLATZHALTER_API_KEY",
+  "authDomain": "PLATZHALTER.firebaseapp.com",
+  "databaseURL": "https://PLATZHALTER-default-rtdb.europe-west1.firebasedatabase.app",
+  "projectId": "PLATZHALTER",
+  "storageBucket": "PLATZHALTER.firebasestorage.app",
+  "messagingSenderId": "000000000000",
+  "appId": "1:000000000000:web:0000000000000000000000",
+  "adminUid": "PLATZHALTER_ADMIN_UID"
+}

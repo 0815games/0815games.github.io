@@ -1,0 +1,26 @@
+<!-- view:kittbuch — was bleibt, wenn du gehst -->
+<template id="view-kittbuch">
+  <section class="view view-kittbuch">
+    <div class="view-head">
+      <div>
+        <p class="kicker">Kittbuch</p>
+        <h1>Deine Handschrift</h1>
+        <p class="lede">Kein Charakterbogen mit Zahlen. Eine Liste von Dingen, die jetzt halten — und von Dingen, die du liegen gelassen hast.</p>
+      </div>
+      <div class="view-head-tools">
+        <button class="btn" type="button" id="kitt-export">Als Text sichern</button>
+        <button class="btn btn-ghost" type="button" id="kitt-back">Zurück</button>
+      </div>
+    </div>
+
+    <div class="kitt-summary" id="kitt-summary" aria-live="polite"></div>
+
+    <ol class="receipt-list" id="receipt-list" aria-label="Reparaturen in zeitlicher Reihenfolge"></ol>
+
+    <div class="panel kitt-handwriting">
+      <h2>Deine Handschrift</h2>
+      <p class="shared-copy">Aus deinen Reparaturen abgeleitet — nicht eingestellt, nicht gewählt. Wer viel flickt, wird bekannt für Flickwerk. Wer übergibt, wird bekannt für Übergaben.</p>
+      <ul class="handwriting-list" id="handwriting-list"></ul>
+    </div>
+  </section>
+</template>
