@@ -1,0 +1,11 @@
+{
+  "_hinweis": "Öffentliche Firebase-Web-Config. Kein Geheimnis: sie steht im Browser jedes Spielers. Sicherheit kommt aus firebase/database.rules.json, nicht aus dem Verstecken dieser Werte. NICHT hierher gehören: Service-Account-JSONs, private Schlüssel, Tokens.",
+  "apiKey": "AIzaSyBn6ZoxYU-rJDODjjNZ1SZ0QKYMSuCo8c4",
+  "authDomain": "stadt-der-flicker.firebaseapp.com",
+  "databaseURL": "https://stadt-der-flicker-default-rtdb.europe-west1.firebasedatabase.app",
+  "projectId": "stadt-der-flicker",
+  "storageBucket": "stadt-der-flicker.firebasestorage.app",
+  "messagingSenderId": "217534008763",
+  "appId": "1:217534008763:web:f974295ddf9502804e489e",
+  "adminUid": "AUSSTEHEND_BITTE_EINTRAGEN"
+}

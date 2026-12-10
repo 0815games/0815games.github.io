@@ -1,0 +1,58 @@
+{
+  "seasons": {
+    "herbst": {
+      "title": "Herbst",
+      "subtitle": "Es wird kalt, bevor es hält.",
+      "bootLines": [
+        "Kitt anrühren",
+        "Bretter sortieren",
+        "Stadt durchzählen",
+        "Ofen prüfen"
+      ]
+    },
+    "winter": {
+      "title": "Winter",
+      "subtitle": "Was jetzt nicht hält, friert.",
+      "bootLines": [
+        "Frost von den Fenstern kratzen",
+        "Rohre abklopfen",
+        "Kohlen zählen",
+        "Türen dichtmachen"
+      ]
+    },
+    "frühling": {
+      "title": "Frühling",
+      "subtitle": "Das Wasser kommt zurück, ob man will oder nicht.",
+      "bootLines": [
+        "Dachrinnen legen",
+        "Fugen aufziehen",
+        "Abriss sortieren",
+        "Erstes Fenster öffnen"
+      ]
+    },
+    "sommer": {
+      "title": "Sommer",
+      "subtitle": "Reparieren, solange es hell ist.",
+      "bootLines": [
+        "Werkzeug schleifen",
+        "Fundstücke wiegen",
+        "Balken wenden",
+        "Schatten zählen"
+      ]
+    }
+  },
+  "materialMissing": {
+    "holt": "fehlt",
+    "line": "{spot}: {needs} fehlt."
+  },
+  "handed": "Du gibst den Schlüssel weiter. Jemand anderes wird es weitermachen.",
+  "provisional": "Es hält. Nicht lang.",
+  "collapsed": "{spot} ist über Nacht zusammengefallen.",
+  "noTime": "Dafür ist der Tag zu kurz. Es ist {time} übrig.",
+  "weather": {
+    "herbst": "Der Wind zieht durch alle Fugen.",
+    "winter": "Der Schnee liegt bis an die Fensterbretter.",
+    "frühling": "Unter dem Schnee läuft Wasser.",
+    "sommer": "Auf dem Dach ist es so heiß, dass der Teer klebt."
+  }
+}

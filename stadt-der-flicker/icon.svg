@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Stadt der Flicker">
+  <rect width="64" height="64" fill="#181310"/>
+  <rect x="2" y="2" width="60" height="60" fill="none" stroke="#54443b" stroke-width="3"/>
+  <path d="M14 12 L20 20 L16 26 L24 31 L20 38 L27 44 L23 51" fill="none" stroke="#c98a4b" stroke-width="4" stroke-linejoin="miter"/>
+  <circle cx="40" cy="40" r="5" fill="#e3a86a"/>
+  <circle cx="47" cy="24" r="4" fill="#e3a86a"/>
+  <circle cx="35" cy="52" r="4" fill="#e3a86a"/>
+</svg>

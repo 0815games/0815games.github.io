@@ -1,0 +1,68 @@
+{
+  "spots": {
+    "brunnen": {
+      "label": "Brunnenhaus",
+      "area": "mitte",
+      "damage": 3,
+      "needs": ["holz", "kitt"],
+      "who": "Die Nachbarin aus der Gasse",
+      "line": "Wenn das Wasser wieder läuft, bleiben drei Häuser bewohnt.",
+      "winterLine": "Der Brunnen springt, seit der Frost kam.",
+      "warmth": 2,
+      "people": 3
+    },
+    "schule": {
+      "label": "Schulraum im Anbau",
+      "area": "mitte",
+      "damage": 2,
+      "needs": ["holz", "stoff"],
+      "who": "Zwei Kinder, die niemand angemeldet hat",
+      "line": "Ein Fenster fehlt. Im Winter sitzen alle in Mänteln.",
+      "winterLine": "Die Bänke sind verheizt. Es gibt nichts mehr zu unterrichten.",
+      "warmth": 2,
+      "people": 2
+    },
+    "wasserwerk": {
+      "label": "Wasserwerk am Fluss",
+      "area": "fluss",
+      "damage": 4,
+      "needs": ["eisen", "kitt", "holz"],
+      "who": "Der alte Wärter mit dem Schlüsselbund",
+      "line": "Der Druck reicht für die halbe Stadt. Welche Hälfte?",
+      "winterLine": "Die Rohre sind im Frost gerissen. Alle Leute holen am Fluss.",
+      "warmth": 0,
+      "people": 4
+    },
+    "dach": {
+      "label": "Dach über dem Bäckersaal",
+      "area": "markt",
+      "damage": 3,
+      "needs": ["holz", "eisen", "stoff"],
+      "who": "Die Bäckerin, die rohes Mehl verkauft",
+      "line": "Wenn das Dach hält, backt der Ofen wieder für die ganze Straße.",
+      "winterLine": "Der Ofen ist kalt. Das Dach liegt auf dem Ofen.",
+      "warmth": 3,
+      "people": 2
+    },
+    "tor": {
+      "label": "Stadttor, westlicher Flügel",
+      "area": "rand",
+      "damage": 2,
+      "needs": ["eisen", "holz"],
+      "who": "Ein Junge, der dort steht und wartet",
+      "line": "Es schließt nicht mehr. Nachts kommt herein, was hereinkommt.",
+      "winterLine": "Der Flügel ist zugeweht. Man klettert über die Mauer.",
+      "warmth": 0,
+      "people": 1
+    }
+  },
+  "timeCost": {
+    "provisorium": 1,
+    "instandsetzung": 2,
+    "instandbesetzung": 4
+  },
+  "seasonStart": {
+    "herbst": { "days": 6, "title": "Herbst — es wird kalt, bevor es hält" },
+    "winter": { "days": 5, "title": "Winter — was jetzt nicht hält, friert" }
+  }
+}

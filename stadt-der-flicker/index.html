@@ -1,0 +1,317 @@
+<!--
+  Startseite — Quelle. Der Build setzt Version, CSS-Hash, App-Hash und die
+  Template-Fragmente ein. Kein Inline-Skript: die App liegt vollständig in app.js.
+-->
+<!doctype html>
+<html lang="de" data-theme="werkstatt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#1d1611">
+  <meta name="application-name" content="Stadt der Flicker">
+  <meta name="description" content="Reparatur-RPG: Der Krieg ist vorbei, die Stadt ist kaputt, du flickst. Kein Kampf, nur Handwerk, Zeit und Leute.">
+  <title>Stadt der Flicker — Reparatur-RPG</title>
+  <link rel="manifest" href="manifest.webmanifest?v=0.1.4">
+  <link rel="icon" href="icon.svg?v=0.1.4" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=0.1.4">
+  <link rel="stylesheet" href="app.css?v=9dda44ceb1a5">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Direkt zum Spiel</a>
+
+  <div id="boot-sequence" class="boot" aria-live="polite">
+    <div class="boot-plate">
+      <p class="boot-mark">STADT DER FLICKER</p>
+      <p class="boot-line" id="boot-line">Kitt anrühren</p>
+      <div class="boot-track" aria-hidden="true"><i id="boot-progress"></i></div>
+      <p class="boot-version">Version <span id="boot-version">0.1.4</span></p>
+      <p class="boot-escape"><button type="button" class="btn btn-ghost" id="boot-skip">Überspringen</button></p>
+    </div>
+  </div>
+
+  <div id="crash-overlay" class="crash" hidden>
+    <div class="crash-plate">
+      <h1>Die Werkstatt steht.</h1>
+      <p class="crash-copy">Etwas ist kaputtgegangen, das nicht kaputtgehen sollte. Dein Spielstand bleibt, wo er ist.</p>
+      <label class="crash-label" for="crash-detail">Was ist passiert?</label>
+      <textarea id="crash-detail" rows="4" spellcheck="false" readonly></textarea>
+      <div class="crash-actions">
+        <button type="button" class="btn btn-primary" data-crash="report">Bericht senden</button>
+        <button type="button" class="btn" data-crash="copy">Bericht kopieren</button>
+        <button type="button" class="btn btn-ghost" data-crash="reload">Neu laden</button>
+      </div>
+      <p class="crash-note" id="crash-status"></p>
+    </div>
+  </div>
+
+  <header class="topbar" id="topbar">
+    <div class="topbar-mark">
+      <span class="topbar-dot" aria-hidden="true"></span>
+      <span>FLICKER</span>
+    </div>
+    <div class="topbar-stats" id="topbar-stats" aria-live="polite"></div>
+    <div class="topbar-tools">
+      <button type="button" class="icon-btn" id="open-kittbuch" aria-label="Kittbuch öffnen" title="Kittbuch">K</button>
+      <button type="button" class="icon-btn" id="open-settings" aria-label="Einstellungen öffnen" title="Einstellungen">⚙</button>
+      <button type="button" class="icon-btn" id="open-bug" aria-label="Fehler melden" title="Fehler melden">!</button>
+    </div>
+  </header>
+
+  <main id="main-content" class="app" tabindex="-1">
+    <!--Views werden hier eingesetzt-->
+  </main>
+
+  <div id="toast-host" class="toast-host" aria-live="polite"></div>
+
+  <div id="template-store" hidden>
+    <!-- fragment:boot — Statuszeilen der Startsequenz (in index.html gerendert) -->
+<template id="fragment-boot">
+  <p class="boot-note">Ein Provisorium ist kein Fehler. Es ist eine Entscheidung über Zeit.</p>
+</template>
+    <!-- view:login — Anmeldung und Vor-Login-Werkzeuge -->
+<template id="view-login">
+  <section class="view view-login">
+    <div class="panel login-panel">
+      <p class="kicker">Stadt der Flicker</p>
+      <h1>Der Krieg ist vorbei.<br>Jetzt kommt die Arbeit.</h1>
+      <p class="lede">
+        Du kommst zu spät in eine Stadt, die niemanden mehr zum Kämpfen braucht.
+        Fünf Orte, vier Jahreszeiten, eine Handvoll Leute, die bleiben wollen.
+      </p>
+
+      <form class="form" id="login-form" novalidate>
+        <label class="field">
+          <span>E-Mail</span>
+          <input type="email" name="email" autocomplete="username" required placeholder="du@beispiel.de">
+        </label>
+        <label class="field">
+          <span>Passwort</span>
+          <input type="password" name="password" autocomplete="current-password" required minlength="6" placeholder="mindestens 6 Zeichen">
+        </label>
+        <p class="form-error" id="login-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" data-mode="login">Anmelden</button>
+          <button class="btn" type="button" id="login-register">Konto anlegen</button>
+        </div>
+      </form>
+
+      <div class="prelogin-tools">
+        <button class="link-btn" type="button" id="login-local">Ohne Konto spielen</button>
+        <button class="link-btn" type="button" id="login-diagnostics">Diagnose</button>
+        <button class="link-btn" type="button" id="login-bug">Problem melden</button>
+      </div>
+      <p class="net-state" id="login-net" aria-live="polite">Prüfe Verbindung …</p>
+    </div>
+
+    <aside class="panel login-aside">
+      <p class="kicker">Was du hier tust</p>
+      <ul class="plain-list">
+        <li>Flicken statt fechten. Niemand wird besiegt, nur instand gesetzt.</li>
+        <li>Zeit ist die einzige Grenze. Jede Reparatur ist eine Entscheidung darüber, was liegen bleibt.</li>
+        <li>Ein Provisorium ist ehrlich. Es hält nur nicht ewig — und das sieht man.</li>
+        <li>Das Kittbuch schreibt mit. Es ist dein Charakterbogen.</li>
+      </ul>
+    </aside>
+  </section>
+</template>
+    <!-- view:slots — fünf Speicherplätze, gemeinsame Werkstatt, Sync-Anzeige -->
+<template id="view-slots">
+  <section class="view view-slots">
+    <div class="view-head">
+      <div>
+        <p class="kicker">Vor der Werkstatt</p>
+        <h1>Welche Stadt?</h1>
+        <p class="lede">Fünf Plätze. Jeder Platz ist eine eigene Stadt — auf diesem Gerät, und wenn du angemeldet bist, auch in der gemeinsamen Werkstatt.</p>
+      </div>
+      <div class="view-head-tools">
+        <span class="sync-pill" id="slots-sync">Nur auf diesem Gerät</span>
+        <button class="btn btn-ghost" type="button" id="slots-logout" hidden>Abmelden</button>
+      </div>
+    </div>
+
+    <ol class="slot-grid" id="slot-grid" aria-label="Speicherplätze"></ol>
+
+    <div class="panel shared-panel">
+      <div class="shared-head">
+        <h2>Gemeinsame Werkstatt</h2>
+        <p class="shared-state" id="shared-state">Kein Aushang in Sicht.</p>
+      </div>
+      <p class="shared-copy">
+        Angemeldete Spieler:innen hängen an die Orte, die sie geflickt haben, einen Zettel.
+        Geteilt werden nur Ort, Art der Reparatur und ein Name — kein Freitext, keine Uhrzeit.
+        Ein Aushang ist ein Hinweis, kein Chat.
+      </p>
+      <ul class="notice-list" id="notice-list"></ul>
+    </div>
+  </section>
+</template>
+    <!-- view:city — die Stadt, die Orte, die Werkbank -->
+<template id="view-city">
+  <section class="view view-city">
+    <div class="city-head">
+      <div>
+        <p class="kicker" id="city-season">Herbst</p>
+        <h1 id="city-title">Die Stadt um halb sechs</h1>
+        <p class="lede" id="city-lede">Es wird kalt, bevor es hält.</p>
+      </div>
+      <div class="city-numbers" aria-live="polite">
+        <div class="counter"><span id="num-people">6</span><small>Menschen</small></div>
+        <div class="counter"><span id="num-done">0</span><small>hergerichtet</small></div>
+        <div class="counter counter-cold"><span id="num-warmth">0</span><small>Wärme</small></div>
+      </div>
+    </div>
+
+    <div class="city-layout">
+      <div class="map-wrap">
+        <ol class="map" id="map" aria-label="Orte in der Stadt"></ol>
+        <p class="weather" id="city-weather"></p>
+      </div>
+
+      <aside class="bench" id="bench" aria-live="polite">
+        <p class="kicker">Werkbank</p>
+        <h2 id="bench-title">Wähle einen Ort</h2>
+        <p class="bench-copy" id="bench-copy">Fünf Stellen sind kaputt. Du wirst nicht alle retten, und das ist der Punkt.</p>
+        <div class="bench-body" id="bench-body"></div>
+      </aside>
+    </div>
+
+    <div class="day-bar">
+      <div class="day-clock">
+        <span class="day-label">Tag <b id="day-number">1</b></span>
+        <span class="day-time" id="day-time">6 Stunden übrig</span>
+      </div>
+      <div class="day-progress" aria-hidden="true"><i id="day-fill"></i></div>
+      <div class="day-actions">
+        <button class="btn btn-ghost" type="button" id="open-kittbuch-inline">Kittbuch</button>
+        <button class="btn btn-primary" type="button" id="end-day">Tag beenden</button>
+      </div>
+    </div>
+  </section>
+</template>
+    <!-- view:kittbuch — was bleibt, wenn du gehst -->
+<template id="view-kittbuch">
+  <section class="view view-kittbuch">
+    <div class="view-head">
+      <div>
+        <p class="kicker">Kittbuch</p>
+        <h1>Deine Handschrift</h1>
+        <p class="lede">Kein Charakterbogen mit Zahlen. Eine Liste von Dingen, die jetzt halten — und von Dingen, die du liegen gelassen hast.</p>
+      </div>
+      <div class="view-head-tools">
+        <button class="btn" type="button" id="kitt-export">Als Text sichern</button>
+        <button class="btn btn-ghost" type="button" id="kitt-back">Zurück</button>
+      </div>
+    </div>
+
+    <div class="kitt-summary" id="kitt-summary" aria-live="polite"></div>
+
+    <ol class="receipt-list" id="receipt-list" aria-label="Reparaturen in zeitlicher Reihenfolge"></ol>
+
+    <div class="panel kitt-handwriting">
+      <h2>Deine Handschrift</h2>
+      <p class="shared-copy">Aus deinen Reparaturen abgeleitet — nicht eingestellt, nicht gewählt. Wer viel flickt, wird bekannt für Flickwerk. Wer übergibt, wird bekannt für Übergaben.</p>
+      <ul class="handwriting-list" id="handwriting-list"></ul>
+    </div>
+  </section>
+</template>
+    <!-- view:settings — Einstellungen, AFK, Konto -->
+<template id="view-settings">
+  <section class="view view-settings">
+    <div class="view-head">
+      <div>
+        <p class="kicker">Einstellungen</p>
+        <h1>Wie es sich anfühlen soll</h1>
+        <p class="lede">Alles hier lässt sich jederzeit ändern. Nichts davon kostet Zeit im Spiel.</p>
+      </div>
+      <div class="view-head-tools">
+        <button class="btn btn-ghost" type="button" id="settings-back">Zurück</button>
+      </div>
+    </div>
+
+    <div class="settings-grid">
+      <div class="panel">
+        <h2>Bewegung</h2>
+        <fieldset class="radio-set">
+          <legend class="sr-only">Animationen</legend>
+          <label class="radio"><input type="radio" name="motion" value="auto" checked> <span>Wie das System<small>respektiert „Bewegung reduzieren"</small></span></label>
+          <label class="radio"><input type="radio" name="motion" value="full"> <span>Volle Bewegung<small>Kapitelwechsel, Federn, Ebenen</small></span></label>
+          <label class="radio"><input type="radio" name="motion" value="reduced"> <span>Ruhig<small>nur Zustandswechsel, keine Kamerafahrt</small></span></label>
+        </fieldset>
+        <h2>Klang</h2>
+        <label class="switch"><input type="checkbox" id="setting-sound"> <span>Werkstattgeräusche<small>prozedural erzeugt, keine Dateien</small></span></label>
+        <h2>AFK</h2>
+        <label class="switch"><input type="checkbox" id="setting-afk"> <span>Bei Inaktivität pausieren<small>nach 5 Minuten ohne Eingabe</small></span></label>
+        <p class="hint" id="afk-state">Das Spiel läuft.</p>
+      </div>
+
+      <div class="panel">
+        <h2>Konto</h2>
+        <p class="hint" id="settings-account">Nicht angemeldet. Dein Stand bleibt auf diesem Gerät.</p>
+        <div class="form-actions">
+          <button class="btn" type="button" id="settings-login">Anmelden</button>
+          <button class="btn btn-ghost" type="button" id="settings-logout" hidden>Abmelden</button>
+        </div>
+        <h2>Speicherplatz</h2>
+        <p class="hint">Dein Spielstand liegt auf Platz <b id="settings-slot">–</b>. Beim Wechsel wird der aktuelle Stand zuerst gesichert.</p>
+        <div class="form-actions">
+          <button class="btn" type="button" id="settings-slots">Plätze wechseln</button>
+        </div>
+        <h2>Was hier nicht passiert</h2>
+        <ul class="plain-list tight">
+          <li>Kein Freitext an andere Spieler:innen.</li>
+          <li>Keine Uhrzeiten, keine E-Mail-Adressen im Aushang.</li>
+          <li>Kein Fortschritt, der ohne dein Zutun verloren geht.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</template>
+    <!-- view:bug — Fehlerbericht mit Diagnose, direkt ins Bug-Board -->
+<template id="view-bug">
+  <section class="view view-bug">
+    <div class="view-head">
+      <div>
+        <p class="kicker">Fehler melden</p>
+        <h1>Was ist kaputt?</h1>
+        <p class="lede">Ein Bericht ohne Diagnose ist ein Gerücht. Deshalb hängt hier alles dran, was das Spiel zuletzt getan hat — ohne deine E-Mail und ohne deinen Spielstand.</p>
+      </div>
+      <div class="view-head-tools">
+        <button class="btn btn-ghost" type="button" id="bug-back">Zurück</button>
+      </div>
+    </div>
+
+    <form class="form bug-form" id="bug-form" novalidate>
+      <label class="field">
+        <span>Was hast du getan?</span>
+        <textarea name="did" rows="2" maxlength="400" required placeholder="z. B. „Am Brunnen ein Provisorium gesetzt und dann den Tag beendet“"></textarea>
+      </label>
+      <label class="field">
+        <span>Was ist passiert?</span>
+        <textarea name="happened" rows="2" maxlength="400" required placeholder="z. B. „Der Brunnen ist sofort wieder verfallen“"></textarea>
+      </label>
+      <fieldset class="radio-set">
+        <legend>Wie schlimm?</legend>
+        <label class="radio"><input type="radio" name="severity" value="stoerend" checked> <span>Störend<small>spielbar, aber falsch</small></span></label>
+        <label class="radio"><input type="radio" name="severity" value="blockierend"> <span>Blockierend<small>ich komme nicht weiter</small></span></label>
+        <label class="radio"><input type="radio" name="severity" value="datenverlust"> <span>Datenverlust<small>etwas ist weg</small></span></label>
+      </fieldset>
+      <label class="switch"><input type="checkbox" name="attachDiagnostics" checked> <span>Diagnose anhängen<small>letzte Aktionen und Konsolenzeilen</small></span></label>
+      <details class="diag">
+        <summary>Was genau angehängt wird</summary>
+        <pre id="bug-diagnostics" tabindex="0"></pre>
+      </details>
+      <p class="form-error" id="bug-error" role="alert" hidden></p>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Bericht senden</button>
+        <button class="btn" type="button" id="bug-copy">Kopieren</button>
+      </div>
+      <p class="hint" id="bug-status"></p>
+    </form>
+  </section>
+</template>
+  </div>
+
+  <script src="app.js?v=c419a8ebab38" defer></script>
+</body>
+</html>

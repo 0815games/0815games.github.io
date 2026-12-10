@@ -4,6 +4,8 @@ build/
 .DS_Store
 *.log
 !PipBoy3000/docs/*.log
+# changelogs sind Dokumentation, keine Maschinenausgabe
+!stadt-der-flicker/docs/change.log
 .env
 .env.*
 
@@ -16,3 +18,6 @@ IronPath/tests/balance-report-latest.json
 # freigestellten Endprodukte unter den Altdatei-Namen in IronPath/assets
 # abgelegt sind.
 IronPath/preview-sprites/
+
+# Persoenliche Arbeitsnotizen (nicht ausliefern)
+konzepte/

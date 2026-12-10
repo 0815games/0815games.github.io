@@ -1,0 +1,36 @@
+{
+  "materials": {
+    "holz": { "label": "Holz", "tone": "warm", "note": "Bretter, Balken, Fundstücke. Kommt aus Abriss und Nachlass." },
+    "eisen": { "label": "Eisen", "tone": "hart", "note": "Nägel, Bänder, Beschläge. Teuer, aber hält." },
+    "stoff": { "label": "Stoff", "tone": "weich", "note": "Flicken, Dichtung, Bezüge. Flicken ist ein Handwerk, kein Notbehelf." },
+    "kitt": { "label": "Kitt", "tone": "feucht", "note": "Mörtel, Harz, Leim. Verbindet, was nicht zusammengehört." },
+    "scherbe": { "label": "Scherbe", "tone": "kalt", "note": "Glas, Keramik, Rest. Manche Leute zahlen gut dafür." }
+  },
+  "tools": {
+    "hand": { "label": "Hand", "verb": "setzen", "note": "Ein loses Brett hält auch ohne Werkzeug — nur nicht lange." },
+    "hammer": { "label": "Hammer", "verb": "festmachen", "note": "Endgültig. Danach ist es so, wie du es gemacht hast." },
+    "schnur": { "label": "Schnur", "verb": "binden", "note": "Provisorium. Hält einen Tag, manchmal zehn Jahre." },
+    "leim": { "label": "Leim", "verb": "fügen", "note": "Unsichtbar, geduldig, langsam. Braucht Zeit." },
+    "zange": { "label": "Zange", "verb": "richten", "note": "Für verzogenes Metall und verfahrene Streitigkeiten." }
+  },
+  "repairKinds": {
+    "provisorium": {
+      "label": "Provisorium",
+      "durability": "tag",
+      "timeScale": 0.5,
+      "note": "Schnell, billig, ehrlich. Die Stadt sieht deine Schnur."
+    },
+    "instandsetzung": {
+      "label": "Instandsetzung",
+      "durability": "season",
+      "timeScale": 1,
+      "note": "Richtig gemacht. Kostet Zeit, die anderswo fehlt."
+    },
+    "instandbesetzung": {
+      "label": "Instandbesetzung",
+      "durability": "winter",
+      "timeScale": 1.75,
+      "note": "Für die, die bleiben. Braucht jemanden, der es später übernimmt."
+    }
+  }
+}

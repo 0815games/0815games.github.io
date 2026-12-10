@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de" data-theme="werkstatt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Stadt der Flicker — Verwaltung</title>
+  <link rel="icon" href="icon.svg?v=0.1.4" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css?v=9dda44ceb1a5">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-mark"><span class="topbar-dot" aria-hidden="true"></span><span>VERWALTUNG</span></div>
+    <div class="topbar-stats" id="admin-state"></div>
+    <div class="topbar-tools"><a class="icon-btn" href="index.html" aria-label="Zurück zum Spiel">↩</a></div>
+  </header>
+
+  <main id="admin-root" class="app" tabindex="-1">
+    <section class="view">
+      <div class="view-head">
+        <div>
+          <p class="kicker">Verwaltung</p>
+          <h1>Was die Stadt gerade tut</h1>
+          <p class="lede">Nur lesen. Diese Seite ändert keine Spielstände, keine Rules und keine Aushänge.</p>
+        </div>
+        <div class="view-head-tools"><button class="btn btn-ghost" type="button" id="admin-refresh">Neu laden</button></div>
+      </div>
+      <div id="admin-panels" class="settings-grid"></div>
+    </section>
+  </main>
+
+  <div id="toast-host" class="toast-host" aria-live="polite"></div>
+  <script src="admin.js?v=c419a8ebab38" defer></script>
+</body>
+</html>
