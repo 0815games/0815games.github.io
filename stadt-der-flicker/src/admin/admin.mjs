@@ -7,8 +7,11 @@ import { initializeApp, getApps, getAuth, onAuthStateChanged } from '../network/
 import { getDatabase, ref, get } from '../network/firebase-sdk.mjs';
 import { el, clear } from '../ui/dom.mjs';
 
-const VERSION = '0.1.2';
-const state = { config: null, app: null, auth: null, db: null, user: null, adminUid: null };
+const VERSION = '0.1.3';
+// Wer Verwaltung ist, steht an genau einer Stelle: in den Rules, unter
+// meta/adminUid. Die Client-Liste ist nur eine Abschrift und wird beim Start
+// gegen die Datenbank geprüft — stimmen beide nicht überein, gilt die Datenbank.
+const state = { config: null, app: null, auth: null, db: null, user: null, adminUid: null, rolle: null };
 
 const root = document.getElementById('admin-root');
 const panels = document.getElementById('admin-panels');
@@ -39,7 +42,25 @@ async function bootstrap() {
   });
 
   document.getElementById('admin-refresh').addEventListener('click', () => render());
+  state.rolle = await leseRolle();
   await render();
+}
+
+/**
+ * Die Rolle aus der Datenbank lesen, nicht aus der Config raten.
+ * meta/adminUid ist absichtlich für niemanden lesbar, solange es leer ist;
+ * dadurch ist jede Antwort hier eine Aussage über den echten Zustand.
+ */
+async function leseRolle() {
+  try {
+    const snapshot = await get(ref(state.db, 'meta/adminUid'));
+    const uid = snapshot.val();
+    if (!uid) return 'offen';
+    if (uid !== state.user.uid) return 'spieler';
+    return state.adminUid === uid ? 'verwaltung' : 'abweichend';
+  } catch {
+    return 'unklar';
+  }
 }
 
 async function render() {
@@ -55,9 +76,16 @@ async function render() {
   }
 
   const isAdmin = state.adminUid ? state.user.uid === state.adminUid : false;
+  const rollenText = {
+    verwaltung: 'Rolle: Verwaltung',
+    spieler: 'Rolle: Spieler:in (nur Lesen)',
+    offen: 'Rolle: noch nicht vergeben — meta/adminUid ist leer',
+    unklar: 'Rolle: unbekannt — meta/adminUid nicht lesbar',
+    abweichend: 'Rolle: Spieler:in — der Eintrag in firebase/config.json passt nicht zu meta/adminUid',
+  }[state.rolle] ?? '';
   panels.append(panel('Konto', [
     `Angemeldet: ${state.user.email ?? state.user.uid}`,
-    state.adminUid ? (isAdmin ? 'Rolle: Verwaltung' : 'Rolle: Spieler:in (nur Lesen)') : 'Rolle: nicht konfiguriert (adminUid fehlt)',
+    rollenText,
   ]));
 
   if (!isAdmin) {
@@ -68,13 +96,43 @@ async function render() {
     return;
   }
 
-  await Promise.all([noticeStats(), saveStats(), presenceStats()]);
+  await Promise.all([noticeStats(), saveStats(), presenceStats(), bugStats()]);
 }
 
 function panel(title, lines) {
   const node = el('div', { class: 'panel' }, el('h2', { text: title }));
   for (const line of lines) node.append(el('p', { class: 'hint', text: line }));
   return node;
+}
+
+async function bugStats() {
+  const box = panel('Fehlerberichte', []);
+  panels.append(box);
+  try {
+    const snapshot = await get(ref(state.db, 'bugs'));
+    const value = snapshot.val() ?? {};
+    const berichte = Object.values(value);
+    if (!berichte.length) {
+      box.append(el('p', { class: 'hint', text: 'Noch keine Berichte.' }));
+      return;
+    }
+    const nachGrad = berichte.reduce((acc, b) => {
+      const grad = b?.severity ?? 'unbekannt';
+      acc[grad] = (acc[grad] ?? 0) + 1;
+      return acc;
+    }, {});
+    box.append(el('p', { class: 'hint', text: `${berichte.length} Berichte: ${Object.entries(nachGrad).map(([g, n]) => `${g} ${n}`).join(' · ')}` }));
+    // Die letzten fünf im Wortlaut — mehr braucht es nicht, um zu wissen, wo es klemmt.
+    for (const b of berichte.slice(-5).reverse()) {
+      box.append(el('div', { class: 'admin-entry' },
+        el('strong', { text: `${b?.severity ?? '?'} · ${b?.version ?? '?'}` }),
+        el('p', { class: 'hint', text: String(b?.did ?? '').slice(0, 200) }),
+        el('p', { class: 'hint', text: `→ ${String(b?.happened ?? '').slice(0, 200)}` }),
+      ));
+    }
+  } catch (error) {
+    box.append(el('p', { class: 'hint', text: `Nicht lesbar: ${error?.code ?? error}` }));
+  }
 }
 
 async function noticeStats() {

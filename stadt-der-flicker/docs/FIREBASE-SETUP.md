@@ -92,6 +92,40 @@ Links auf den Branch `arena/d05471a2-0815games-github-io` (nach dem Merge auf
 Wenn GitHub die Seite nicht zeigt: der Branch ist noch nicht gemergt, dann muss
 der Pull Request zuerst durch.
 
+## 6b. Verwaltung freischalten (einmalig, ohne Console)
+
+Die Regeln erlauben **einmalig** das Setzen von `meta/adminUid` — und zwar nur auf
+die eigene UID, nur von einem angemeldeten Konto, nur wenn der Knoten leer ist:
+
+```
+".write": "auth != null && !data.exists() && newData.val() === auth.uid"
+```
+
+Das heißt: **wer sich zuerst als Verwaltung einträgt, ist es.** Deshalb ist die
+Reihenfolge wichtig — mach es selbst, bevor du das Spiel weitergibst:
+
+1. Im Spiel ein Konto anlegen (E-Mail + Passwort).
+2. In der Console → Realtime Database → Daten:
+   unter `meta` einen Kind-Knoten `adminUid` anlegen und den Wert
+   `{ "adminUid": "<deine-uid>" }` eintragen. Die UID steht in
+   Authentication → Users.
+3. `firebase/config.json` → `adminUid` auf denselben Wert setzen, `npm run build`.
+4. `admin.html` öffnen: dort muss **„Rolle: Verwaltung"** stehen.
+
+**Warum zwei Stellen?** Die Datenbank ist die Wahrheit — nur sie kann Rechte
+vergeben (die Rules lesen `meta/adminUid`). Die Config ist eine Abschrift für die
+Anzeige. Weichen sie ab, sagt die Verwaltung „der Eintrag in
+`firebase/config.json` passt nicht zu `meta/adminUid`" und zeigt **keine** Daten.
+Ein Test hält fest, dass beide dieselbe Quelle meinen.
+
+**Wenn `meta/adminUid` schon gesetzt ist und du es ändern willst:** das geht nur
+über die Console (Rules-Inhaber oder Console-Zugriff), nicht über das Spiel.
+Das ist Absicht — sonst könnte sich jeder selbst zum Verwalter machen.
+
+**Fehlerberichte** landen in `bugs/<uid>-<zeit>`. Lesen darf sie nur die
+Verwaltung (`admin.html` → Abschnitt „Fehlerberichte"). Ohne Anmeldung wird ein
+Bericht nur lokal gespeichert und das auch so gesagt.
+
 Was die Regeln zusichern:
 
 | Pfad | Wer darf | Was |

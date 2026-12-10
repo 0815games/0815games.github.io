@@ -34,14 +34,17 @@
     "bugs": {
       ".read": "auth != null && root.child('meta/adminUid').val() === auth.uid",
       "$bugId": {
-        ".write": "auth != null",
-        ".validate": "newData.hasChildren(['did','happened','severity']) && newData.child('did').isString() && newData.child('did').val().length <= 400 && newData.child('happened').isString() && newData.child('happened').val().length <= 400 && newData.child('severity').val().matches(/^(stoerend|blockierend|datenverlust)$/)"
+        "owner": {
+          ".validate": "newData.child('uid').val() === auth.uid"
+        },
+        ".write": "auth != null && newData.child('uid').val() === auth.uid",
+        ".validate": "newData.hasChildren(['uid','did','happened','severity','version']) && newData.child('did').isString() && newData.child('did').val().length >= 4 && newData.child('did').val().length <= 400 && newData.child('happened').isString() && newData.child('happened').val().length >= 4 && newData.child('happened').val().length <= 400 && newData.child('severity').val().matches(/^(stoerend|blockierend|datenverlust)$/) && newData.child('version').isString() && newData.child('version').val().length <= 12"
       }
     },
     "meta": {
       "adminUid": {
         ".read": false,
-        ".write": false
+        ".write": "auth != null && !data.exists() && newData.isString() && newData.val() === auth.uid"
       }
     }
   }

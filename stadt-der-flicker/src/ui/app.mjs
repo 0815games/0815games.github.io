@@ -16,7 +16,7 @@ import { noticeFromReceipt, mergeNotices, KINDS } from '../multiplayer/workshop-
 import { renderLogin, renderSlots, renderCity, renderKittbuch, renderSettings, renderBug } from './views.mjs';
 import { Motion, Sound, Afk } from './styles-owned.mjs';
 
-const VERSION = '0.1.2';
+const VERSION = '0.1.3';
 globalThis.__FLICKER_VERSION__ = VERSION;
 
 const motion = new Motion().init();
@@ -343,29 +343,34 @@ const bugCtx = ctx => ({
 });
 
 async function submitReport(report) {
-  const endpoint = document.documentElement.dataset.bugEndpoint;
-  const payload = { ...report, version: VERSION, app: 'stadt-der-flicker', ts: new Date().toISOString() };
+  const payload = { ...report, version: VERSION, app: 'stadt-der-flicker' };
 
-  if (!endpoint) {
-    // Kein Endpoint ist nicht die Schuld des Spielers. Bericht lokal sichern
-    // und klar sagen, dass er gesichert ist.
+  // Zwei Wege, in dieser Reihenfolge: eigenes Bug-Board (falls konfiguriert),
+  // sonst die Datenbank. Ist beides nicht da, wird der Bericht lokal gesichert —
+  // ein verlorener Bericht ist schlimmer als ein nicht abgeschickter.
+  const endpoint = document.documentElement.dataset.bugEndpoint;
+  if (endpoint) {
     try {
-      localStorage.setItem(`flicker-bug-${Date.now()}`, JSON.stringify(payload));
-      return { ok: true, local: true };
-    } catch {
-      return { ok: false, error: 'nicht-konfiguriert' };
-    }
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (response.ok) return { ok: true, wo: 'board' };
+    } catch { /* fällt unten auf die Datenbank zurück */ }
   }
+
+  if (network.online) {
+    const result = await network.postBug(payload);
+    if (result.ok) return { ok: true, wo: 'datenbank' };
+  }
+
   try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!response.ok) return { ok: false, error: `http-${response.status}` };
-    return { ok: true };
+    const key = `flicker-bug-${Date.now()}`;
+    localStorage.setItem(key, JSON.stringify(payload));
+    return { ok: true, local: true, wo: 'lokal' };
   } catch {
-    return { ok: false, error: 'netz' };
+    return { ok: false, error: 'nicht-konfiguriert' };
   }
 }
 

@@ -193,6 +193,17 @@ button, input, textarea, select { font: inherit; color: inherit; }
   box-shadow: var(--schatten);
 }
 
+/* Ein Eintrag in der Verwaltung: Bericht, Zählung, Zeile. Kein Kasten im Kasten —
+   eine Linie links reicht, damit das Auge nicht zwischen zwei Rahmen schwimmt. */
+.admin-entry {
+  border-left: 2px solid var(--akzent);
+  padding-left: 16px;
+  margin-top: 16px;
+  display: grid;
+  gap: 4px;
+}
+.admin-entry .hint { margin: 0; }
+
 .kicker {
   font: 600 10px/1 var(--mono); letter-spacing: .28em; text-transform: uppercase;
   color: var(--akzent); margin-bottom: 8px;

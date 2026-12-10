@@ -511,7 +511,9 @@ export function renderBug(ctx) {
       send.disabled = false;
       send.textContent = 'Bericht senden';
       if (result.ok) {
-        status.textContent = 'Angekommen. Danke — das war hilfreich.';
+        status.textContent = result.wo === 'lokal'
+          ? 'Gesichert auf diesem Gerät. Ohne Anmeldung geht der Bericht nicht ins Netz — kopiere ihn, wenn er weiter soll.'
+          : 'Angekommen. Danke — das war hilfreich.';
         did.value = '';
         happened.value = '';
       } else {

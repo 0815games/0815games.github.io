@@ -164,6 +164,37 @@ export class Network {
     }
   }
 
+  /**
+   * Fehlerbericht ablegen. Bewusst NICHT im eigenen Namen ablegbar: die Rules
+   * verlangen, dass `uid` zur angemeldeten Person passt. Eingeloggt landet der
+   * Bericht in der Datenbank, ohne Login nur lokal — beides wird ehrlich gemeldet.
+   */
+  async postBug(report) {
+    if (!this.online) return { ok: false, error: 'offline' };
+    const did = String(report?.did ?? '').trim();
+    const happened = String(report?.happened ?? '').trim();
+    if (did.length < 4 || happened.length < 4 || did.length > 400 || happened.length > 400) {
+      return { ok: false, error: 'unvollständig' };
+    }
+    const severity = ['stoerend', 'blockierend', 'datenverlust'].includes(report?.severity)
+      ? report.severity : 'stoerend';
+    try {
+      const node = ref(this.db, `bugs/${this.user.uid}-${Date.now()}`);
+      await set(node, {
+        uid: this.user.uid,
+        did,
+        happened,
+        severity,
+        version: String(report?.version ?? '').slice(0, 12),
+        diagnostics: String(report?.diagnostics ?? '').slice(0, 6000),
+        at: serverTimestamp(),
+      });
+      return { ok: true, wo: 'datenbank' };
+    } catch (error) {
+      return { ok: false, error: error?.code ?? 'bug-fehlt' };
+    }
+  }
+
   async presence(active, slot) {
     if (!this.online) return { ok: false, error: 'offline' };
     const node = ref(this.db, `presence/${slot}/${this.user.uid}`);

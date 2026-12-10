@@ -6,15 +6,15 @@
 // zwischengespeichert.
 'use strict';
 
-const VERSION = '0.1.2';
+const VERSION = '0.1.3';
 const PREFIX = 'flicker-';
 const CACHE = `${PREFIX}${VERSION}`;
 
 const SHELL = [
   './',
   './index.html',
-  './app.css?v=41b72d8ad74e',
-  './app.js?v=31500dd32b70',
+  './app.css?v=9dda44ceb1a5',
+  './app.js?v=c419a8ebab38',
   './manifest.webmanifest',
   './icon.svg',
   './Version',
