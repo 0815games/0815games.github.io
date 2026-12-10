@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.94',
+    datum: '2026-11-24',
+    title: 'Optionales V.A.T.S.-Kampf-Log & prunkvolle Level-Up-Ankündigung',
+    punkte: [
+      'V.A.T.S.-Kampf-Log optional & mobile Zielbuttons gesichert (`templates/combat.html`, `src/ui/ui_render_views.js`, `src/ui/ui_settings.js`, `src/game/game_combat.js`): Die Schadens-/Trefferleiste (`#combat-log`) ist standardmäßig ausgeblendet und verdrängt auf kleinen Bildschirmen keine V.A.T.S.-Zielbuttons mehr; sie lässt sich per `📋 LOG`-Button im Kampf oder dauerhaft in den Einstellungen (`V.A.T.S. KAMPF-LOG`) einblenden.',
+      'Prunkvolles Level-Up-Banner (`src/ui/ui_render_overlays.js`, `src/game/game_core.js`, `src/ui/ui_render_core.js`, `shell/style.css`): Stufenaufstiege melden sich jetzt mittig über der Karte mit goldenem Vault-Tec-Banner (`LEVEL UP!`, neue Stufe, S.P.E.C.I.A.L.- & Perk-Punkte, volle TP). Erfolgt der Aufstieg im Kampf, erscheint die Ankündigung automatisch nach dem Wechsel zur Karte.'
+    ]
+  },
+  {
     version: '14.0.93',
     datum: '2026-11-24',
     title: 'HUD-Banner, Karawanen-UX & -Balancing, lebendige NPCs, Biom-Übergänge & Laptop-V.A.T.S.',

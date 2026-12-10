@@ -938,6 +938,7 @@ Object.assign(UI, {
             }
             if (typeof this.updateVatsStatusBars === 'function') this.updateVatsStatusBars(enemy);
             if (typeof this.renderVatsTargets === 'function') this.renderVatsTargets(null, enemy);
+            if (typeof this.syncCombatLogVisibility === 'function') this.syncCombatLogVisibility();
             return; 
         }
         
@@ -1010,7 +1011,7 @@ Object.assign(UI, {
             };
             if (monsterImgPath) {
                 const frame = document.createElement('div');
-                frame.className = `vats-monster-frame relative mx-auto mb-1 w-full max-w-[155px] sm:max-w-[180px] md:max-w-[235px] aspect-square bg-transparent overflow-hidden z-[10] flex items-center justify-center shrink-0`;
+                frame.className = `vats-monster-frame relative mx-auto mb-1 w-full max-w-[120px] sm:max-w-[165px] md:max-w-[235px] aspect-square bg-transparent overflow-hidden z-[10] flex items-center justify-center shrink-0`;
                 frame.innerHTML = `
                     <svg viewBox="0 0 160 160" aria-hidden="true" class="absolute inset-0 w-full h-full pointer-events-none z-10 opacity-30">
                         <circle cx="80" cy="80" r="62" fill="none" stroke="#39ff14" stroke-width="0.8" stroke-dasharray="4 3"/>
@@ -1079,6 +1080,33 @@ Object.assign(UI, {
         // 7. DYNAMISCHE ZIEL-BUTTONS IN V.A.T.S. OPTIK (4-5 Körperteile je Monster)
         this.renderVatsTargets(root, enemy);
         this.updateVatsStatusBars(enemy);
+        this.syncCombatLogVisibility();
+    },
+
+    syncCombatLogVisibility: function() {
+        const logEl = document.getElementById('combat-log');
+        const btn = document.getElementById('btn-combat-log-toggle');
+        const defaultOpen = Boolean(typeof window !== 'undefined' && window.PipSettings && window.PipSettings.get('combatLog'));
+        const isOpen = (typeof this._combatLogOpen === 'boolean') ? this._combatLogOpen : defaultOpen;
+        if (logEl) {
+            logEl.classList.toggle('hidden', !isOpen);
+        }
+        if (btn) {
+            btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            btn.textContent = isOpen ? '📋 LOG: EIN' : '📋 LOG';
+            btn.classList.toggle('border-[#39ff14]', isOpen);
+            btn.classList.toggle('text-[#39ff14]', isOpen);
+            btn.classList.toggle('bg-green-950/70', isOpen);
+            btn.classList.toggle('border-green-700', !isOpen);
+            btn.classList.toggle('text-green-400', !isOpen);
+        }
+    },
+
+    toggleCombatLog: function(force) {
+        const defaultOpen = Boolean(typeof window !== 'undefined' && window.PipSettings && window.PipSettings.get('combatLog'));
+        const current = (typeof this._combatLogOpen === 'boolean') ? this._combatLogOpen : defaultOpen;
+        this._combatLogOpen = (typeof force === 'boolean') ? force : !current;
+        this.syncCombatLogVisibility();
     },
 
     updateVatsStatusBars: function(enemy) {

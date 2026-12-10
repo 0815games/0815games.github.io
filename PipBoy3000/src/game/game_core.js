@@ -381,20 +381,38 @@ window.Game = {
         }
 
         let next = this.expToNextLevel(this.state.lvl);
-        if(this.state.xp >= next) {
+        let levelsGained = 0;
+        let statPointsGained = 0;
+        let perkPointsGained = 0;
+        while(this.state.xp >= next) {
             this.state.lvl++;
             this.state.xp -= next;
-            this.state.statPoints++;
+            this.state.statPoints = (this.state.statPoints || 0) + 1;
+            levelsGained++;
+            statPointsGained++;
             if(this.state.lvl % 3 === 0) {
-                this.state.perkPoints++;
+                this.state.perkPoints = (this.state.perkPoints || 0) + 1;
+                perkPointsGained++;
                 UI.log("🌟 NEUER PERK PUNKT VERFÜGBAR! 🌟", "text-yellow-400 font-bold animate-pulse text-lg");
             }
             this.recalcStats(); 
             this.state.hp = this.state.maxHp; 
-            if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('levelup');
             UI.log(`LEVEL UP! Du bist jetzt Level ${this.state.lvl}`, "text-yellow-400 font-bold animate-pulse");
             if (window.WastelandChronicle && (this.state.lvl === 2 || this.state.lvl % 5 === 0)) {
                 window.WastelandChronicle.record(this.state, '⬆️', `Stufe ${this.state.lvl} erreicht`);
+            }
+            next = this.expToNextLevel(this.state.lvl);
+        }
+        if (levelsGained > 0) {
+            if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('levelup');
+            if (typeof UI !== 'undefined' && typeof UI.showLevelUp === 'function') {
+                UI.showLevelUp({
+                    lvl: this.state.lvl,
+                    levelsGained,
+                    statPointsGained,
+                    perkPointsGained,
+                    maxHp: this.state.maxHp
+                });
             }
             this.checkNewQuests(); 
             this.saveGame(true);

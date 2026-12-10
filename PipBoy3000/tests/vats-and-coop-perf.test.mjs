@@ -41,7 +41,7 @@ function bootGame() {
   return {window, close: () => dom.window.close()};
 }
 
-test('V.A.T.S.-Template nutzt 2-Spalten-Desktop-Layout, Status-Banner und sichtbares Combat-Log', () => {
+test('V.A.T.S.-Template nutzt 2-Spalten-Desktop-Layout, Status-Banner, optionales Combat-Log und Toggle-Button', () => {
   const combatHtml = readFileSync(join(ROOT, 'templates/combat.html'), 'utf8');
   assert.match(combatHtml, /data-vats-root="1"/);
   assert.match(combatHtml, /md:grid-cols-\[minmax\(220px,270px\)_1fr\]/);
@@ -49,6 +49,7 @@ test('V.A.T.S.-Template nutzt 2-Spalten-Desktop-Layout, Status-Banner und sichtb
   assert.match(combatHtml, /class="vats-info-slot/);
   assert.match(combatHtml, /id="vats-turn-status"/);
   assert.match(combatHtml, /id="combat-log"/);
+  assert.match(combatHtml, /id="btn-combat-log-toggle"/);
   assert.ok(!combatHtml.includes('<script>'), 'Kein totes Inline-Script im Template');
 });
 

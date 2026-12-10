@@ -1003,6 +1003,26 @@ body[data-pip-theme="cyan"] .action-button:focus-visible {
 @keyframes pulse-yellow-intense { 0% { box-shadow: 0 0 5px #ffd700; border-color: #b8860b; color: #ffffcc; } 50% { box-shadow: 0 0 25px #ffd700; border-color: #ffd700; color: white; background-color: rgba(255, 215, 0, 0.2); } 100% { box-shadow: 0 0 5px #ffd700; border-color: #b8860b; color: #ffffcc; } }
 @keyframes pulse-cyan-intense { 0% { box-shadow: 0 0 5px #22d3ee; border-color: #0891b2; color: #cffafe; } 50% { box-shadow: 0 0 25px #22d3ee; border-color: #22d3ee; color: white; background-color: rgba(34, 211, 238, 0.22); } 100% { box-shadow: 0 0 5px #22d3ee; border-color: #0891b2; color: #cffafe; } }
 
+@keyframes levelup-fanfare {
+    0% { transform: scale(0.72); opacity: 0; box-shadow: 0 0 0 rgba(250, 204, 21, 0); }
+    55% { transform: scale(1.04); opacity: 1; box-shadow: 0 0 52px rgba(250, 204, 21, 0.72); }
+    100% { transform: scale(1); opacity: 1; box-shadow: 0 0 34px rgba(250, 204, 21, 0.52); }
+}
+@keyframes levelup-shine {
+    0% { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+    25% { opacity: 0.45; }
+    100% { transform: translateX(240%) skewX(-18deg); opacity: 0; }
+}
+.levelup-banner-card {
+    animation: levelup-fanfare 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    box-shadow: 0 0 38px rgba(250, 204, 21, 0.55), inset 0 0 24px rgba(250, 204, 21, 0.16);
+}
+.levelup-shine-sweep {
+    animation: levelup-shine 1.6s ease-out 0.15s 1 forwards;
+}
+body.reduced-fx .levelup-banner-card { animation: none; }
+body.reduced-fx .levelup-shine-sweep { display: none; }
+
 /* --- CHAR SLOTS --- */
 .char-slot { border: 1px solid var(--pip-dim); background: rgba(0,20,0,0.5); padding: 10px; margin-bottom: 5px; cursor: pointer; transition: all 0.2s; display: flex; justify-content: space-between; align-items: center; }
 @media (hover: hover) { .char-slot:hover { border-color: var(--pip-green); background: rgba(0,40,0,0.8); } }
