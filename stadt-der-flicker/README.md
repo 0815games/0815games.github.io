@@ -36,6 +36,15 @@ Drei Regeln tragen das Spiel, und alle drei sind im Code prüfbar:
    Fehlt die Config, startet alles außer der gemeinsamen Werkstatt
    (`tests/network.test.mjs`).
 
+## Dokumentation
+
+| Datei | Inhalt |
+|---|---|
+| `docs/ARCHITEKTUR.md` | Schichten, Lebenslauf einer Änderung, warum was wo liegt |
+| `docs/FIREBASE-SETUP.md` | Projekt, Rules, Verwaltung freischalten, Prüfschritte |
+| `docs/PORTAL.md` | sechste Säule im Dashboard — was eingebaut wurde und was nicht |
+| `docs/change.log` | jede Version mit Ziel, Umsetzung, Prüfung und Grenzen |
+
 ## Befehle
 
 ```bash

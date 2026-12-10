@@ -7,7 +7,7 @@ import { initializeApp, getApps, getAuth, onAuthStateChanged } from '../network/
 import { getDatabase, ref, get } from '../network/firebase-sdk.mjs';
 import { el, clear } from '../ui/dom.mjs';
 
-const VERSION = '0.1.3';
+const VERSION = '0.1.4';
 // Wer Verwaltung ist, steht an genau einer Stelle: in den Rules, unter
 // meta/adminUid. Die Client-Liste ist nur eine Abschrift und wird beim Start
 // gegen die Datenbank geprüft — stimmen beide nicht überein, gilt die Datenbank.

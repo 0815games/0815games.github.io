@@ -16,7 +16,7 @@ import { noticeFromReceipt, mergeNotices, KINDS } from '../multiplayer/workshop-
 import { renderLogin, renderSlots, renderCity, renderKittbuch, renderSettings, renderBug } from './views.mjs';
 import { Motion, Sound, Afk } from './styles-owned.mjs';
 
-const VERSION = '0.1.3';
+const VERSION = '0.1.4';
 globalThis.__FLICKER_VERSION__ = VERSION;
 
 const motion = new Motion().init();

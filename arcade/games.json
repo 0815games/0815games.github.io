@@ -44,5 +44,15 @@
     "description": "Baue deine Siedlung, sammle Rohstoffe, bilde ein Heer — und schlage den Feind.",
     "image": "stein-und-stahl/assets/key-art.jpg",
     "accent": "#e0b45c"
+  },
+  {
+    "id": "stadt-der-flicker",
+    "title": "Stadt der Flicker",
+    "version": "0.1.3",
+    "path": "stadt-der-flicker/index.html",
+    "category": "Reparatur-RPG",
+    "description": "Der Krieg ist vorbei, die Stadt nicht. Flick, was du kannst, bevor der Winter kommt.",
+    "image": "arcade/art/flicker-artwork.jpg",
+    "accent": "#c98a4b"
   }
 ]

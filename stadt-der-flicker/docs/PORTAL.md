@@ -1,8 +1,23 @@
-# Sechstes Portal im Dashboard — was zu tun ist
+# Sechstes Portal im Dashboard
 
-**Status: nicht eingebaut.** Das Spiel läuft unter `/stadt-der-flicker/`, ist aber
-noch nicht auf der Startseite verlinkt. Das ist eine bewusste Entscheidung, keine
-Vergesslichkeit.
+**Status: eingebaut (Dashboard 7.4.0).** Das Spiel ist die sechste Säule auf der
+Startseite, mit eigenem Artwork (`arcade/art/flicker-artwork.jpg`), sechstem
+Manifest-Shortcut und Cache-Version 7.4.0.
+
+Der Rest dieses Dokuments bleibt stehen, weil er erklärt, **warum** das keine
+Kleinigkeit war — und weil eine siebte Welt dieselben Fragen erneut stellt.
+
+## Eingebaut am 2026-12-10
+
+| Was | Wert |
+|---|---|
+| Welt-Kennung | `flicker` (Karte), `stadt-der-flicker` (games.json) |
+| Akzentfarbe | `#c98a4b` — Rost/Gold aus der Werkstatt |
+| Kartentitel | „STADT DER FLICKER", Dachzeile „DER KRIEG IST VORBEI" |
+| Breite des aktiven Feldes | `2.4` statt `2.8` (bei sechs Säulen bleiben sonst 169 px Leiste) |
+| Portal-Test | 6 Spiele, 6 Karten, 6 `data-world=`, 6 Shortcuts, 7.4.0 |
+
+## Ursprüngliche Ausgangslage (zur Erinnerung)
 
 ## Warum es nicht „einfach dazu" geht
 

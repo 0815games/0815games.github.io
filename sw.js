@@ -1,16 +1,16 @@
 'use strict';
 
 const CACHE_PREFIX = '0815-games-dashboard-';
-const CACHE_NAME = `${CACHE_PREFIX}7.3.0`;
+const CACHE_NAME = `${CACHE_PREFIX}7.4.0`;
 const APP_SCOPE = self.registration.scope;
 const APP_ROOT = new URL('./', APP_SCOPE).href;
 const INDEX_URL = new URL('index.html', APP_SCOPE).href;
 const SHELL_FILES = [
   './',
   './index.html',
-  './manifest.webmanifest?v=7.3.0',
-  './arcade/dashboard.css?v=7.3.0',
-  './arcade/dashboard.js?v=7.3.0',
+  './manifest.webmanifest?v=7.4.0',
+  './arcade/dashboard.css?v=7.4.0',
+  './arcade/dashboard.js?v=7.4.0',
   './arcade/favicon.svg?v=4.0.0',
   './arcade/safari-pinned-tab.svg?v=4.0.0',
   './arcade/icons/favicon.ico?v=4.0.0',
@@ -26,7 +26,8 @@ const SHELL_FILES = [
   './IronPath/assets/command-horizon.jpg',
   './IronPath/assets/fonts/black-ops-one.woff2',
   './arcade/art/schattengruft-artwork.jpg',
-  './stein-und-stahl/assets/key-art.jpg'
+  './stein-und-stahl/assets/key-art.jpg',
+  './arcade/art/flicker-artwork.jpg'
 ];
 const SHELL_URLS = new Set(SHELL_FILES.map(path => new URL(path, APP_SCOPE).href));
 
