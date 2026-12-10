@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.95',
+    datum: '2026-11-24',
+    title: 'Weltkarte: Einzel-POI-Navigation & aktive Ziel-Markierung',
+    punkte: [
+      'Gezielte Nachfrage beim POI-Tipp (`src/ui/ui_view_world.js`, `src/ui/ui_navigation.js`, `templates/worldmap.html`): Ein expliziter Klick/Tap auf einen Point of Interest auf der Weltkarte öffnet nicht mehr die gesamte „BEKANNTE ORTE“-Liste, sondern fragt gezielt nur für diesen einen Ort nach (`HIN NAVIGIEREN` / `ABBRUCH`; bei bereits aktivem Ziel auch `AUFHEBEN`). Der `ORTE`-Button im Kopf öffnet weiterhin die Übersicht aller entdeckten Orte.',
+      'Aktives POI-Ziel klar sichtbar (`src/ui/ui_view_world.js`, `templates/worldmap.html`, `src/ui/ui_navigation.js`): Ein gesetztes Navigationsziel (z. B. Vault 101) wird auf der Weltkarte direkt am POI mit pulsierendem Zielring, Fadenkreuz und Label (`🎯 ZIEL: VAULT 101`), im oberen Ziel-Banner (`#worldmap-active-target` mit `ZEIGEN` & `✕`), in der GPS-Ortsleiste sowie in der Ortsliste (`🎯 ZIEL` / `AUFHEBEN`) deutlich hervorgehoben.'
+    ]
+  },
+  {
     version: '14.0.94',
     datum: '2026-11-24',
     title: 'Optionales V.A.T.S.-Kampf-Log & prunkvolle Level-Up-Ankündigung',

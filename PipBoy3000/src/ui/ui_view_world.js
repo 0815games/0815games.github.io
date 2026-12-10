@@ -91,8 +91,12 @@ Object.assign(UI, {
             const px = e.clientX - rect.left;
             const py = e.clientY - rect.top;
             const hitPoi = typeof this.hitTestWorldPoi === 'function' ? this.hitTestWorldPoi(px, py, karte) : null;
-            if (hitPoi && typeof this.openWorldPoiWindow === 'function') {
-                this.openWorldPoiWindow(hitPoi);
+            if (hitPoi) {
+                if (typeof this.promptWorldPoiNavigation === 'function') {
+                    this.promptWorldPoiNavigation(hitPoi);
+                } else if (typeof Navigation !== 'undefined' && Navigation.markerSetzen) {
+                    Navigation.markerSetzen(px, py, karte);
+                }
                 return;
             }
             if (typeof Navigation !== 'undefined' && Navigation.markerSetzen) {
@@ -191,8 +195,12 @@ Object.assign(UI, {
             const px = beruhrung.clientX - rect.left;
             const py = beruhrung.clientY - rect.top;
             const hitPoi = typeof this.hitTestWorldPoi === 'function' ? this.hitTestWorldPoi(px, py, karte) : null;
-            if (hitPoi && typeof this.openWorldPoiWindow === 'function') {
-                this.openWorldPoiWindow(hitPoi);
+            if (hitPoi) {
+                if (typeof this.promptWorldPoiNavigation === 'function') {
+                    this.promptWorldPoiNavigation(hitPoi);
+                } else if (typeof Navigation !== 'undefined' && Navigation.markerSetzen) {
+                    Navigation.markerSetzen(px, py, karte);
+                }
                 return;
             }
             if (typeof Navigation !== 'undefined' && Navigation.markerSetzen) {
@@ -404,11 +412,14 @@ Object.assign(UI, {
         const mapH = Game.MAP_H || 50;
         const pois = this.collectWorldPois();
         let bester = null;
-        let minDist = 18;
+        let minDist = 22;
         for (const poi of pois) {
             let cx = (poi.x * mapW + (mapW / 2)) * s + ox;
             let cy = (poi.y * mapH + (mapH / 2)) * s + oy;
-            if (poi.type === 'CAMP' && Game.state.camp) {
+            if (poi.isSectorHint) {
+                cx = (poi.x + 1) * mapW * s + ox - 12;
+                cy = poi.y * mapH * s + oy + 12;
+            } else if (poi.type === 'CAMP' && Game.state.camp) {
                 const lx = Number.isFinite(Number(Game.state.camp.x)) ? Number(Game.state.camp.x) : (mapW / 2);
                 const ly = Number.isFinite(Number(Game.state.camp.y)) ? Number(Game.state.camp.y) : (mapH / 2);
                 cx = (poi.x * mapW + lx + 0.5) * s + ox;
@@ -423,6 +434,73 @@ Object.assign(UI, {
         return bester;
     },
 
+    resolveWorldPoiAt: function(sektorX, sektorY) {
+        const sx = Number(sektorX);
+        const sy = Number(sektorY);
+        if (!Number.isFinite(sx) || !Number.isFinite(sy)) return null;
+        const pois = this.collectWorldPois();
+        const treffer = pois.filter(p => Number(p.x) === sx && Number(p.y) === sy);
+        if (treffer.length === 0) return null;
+        return treffer.find(p => !p.isSectorHint && !p.isSectorEvent)
+            || treffer.find(p => !p.isSectorHint)
+            || treffer[0];
+    },
+
+    promptWorldPoiNavigation: function(poi) {
+        if (!poi) return;
+        const sx = Number(poi.x);
+        const sy = Number(poi.y);
+        if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
+        if (typeof Navigation !== 'undefined' && typeof Navigation.bestaetigungZeigen === 'function') {
+            Navigation.marker = { x: sx, y: sy, poi };
+            if (this.mapState) this.mapState.needsRender = true;
+            Navigation.bestaetigungZeigen();
+            return;
+        }
+        this.selectWorldPoi(sx, sy, poi.name);
+    },
+
+    clearWorldNavFromPrompt: function() {
+        if (typeof Navigation !== 'undefined') {
+            if (typeof Navigation.loeschen === 'function') Navigation.loeschen();
+            if (typeof Navigation.verwerfen === 'function') Navigation.verwerfen();
+        }
+        if (this.mapState) this.mapState.needsRender = true;
+        if (typeof this.updateActiveWorldTargetBanner === 'function') this.updateActiveWorldTargetBanner();
+        this._lastLocUpdate = 0;
+        if (typeof this.updateLocationText === 'function') this.updateLocationText();
+        if (typeof this.log === 'function') this.log('Navigation aufgehoben', 'text-green-700');
+    },
+
+    focusActiveNavTarget: function() {
+        const ziel = (typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function') ? Navigation.stand() : null;
+        if (!ziel) return;
+        this.focusWorldPoi(ziel.x, ziel.y);
+    },
+
+    updateActiveWorldTargetBanner: function() {
+        const box = document.getElementById('worldmap-active-target');
+        const txtEl = document.getElementById('worldmap-active-target-text');
+        if (!box || !txtEl) return;
+        const ziel = (typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function') ? Navigation.stand() : null;
+        if (!ziel) {
+            box.classList.add('hidden');
+            box.style.display = 'none';
+            txtEl.textContent = '';
+            return;
+        }
+        const poi = this.resolveWorldPoiAt(ziel.x, ziel.y) || (ziel.name ? ziel : null);
+        const poiName = poi && poi.name ? `${poi.icon ? poi.icon + ' ' : ''}${poi.name.toUpperCase()}` : `SEKTOR`;
+        const angekommen = (typeof Navigation.angekommen === 'function') && Navigation.angekommen();
+        const info = (!angekommen && typeof Navigation.richtung === 'function') ? Navigation.richtung() : null;
+        const status = angekommen
+            ? 'ERREICHT'
+            : (info ? `${info.himmel} · ${info.felder} Felder` : '');
+        txtEl.textContent = `🎯 ZIEL: ${poiName} [${ziel.x}, ${ziel.y}]${status ? ' · ' + status : ''}`;
+        box.classList.remove('hidden');
+        box.style.display = 'block';
+    },
+
     openWorldPoiWindow: function(selectedPoi = null) {
         const overlay = document.getElementById('worldmap-poi-overlay');
         const list = document.getElementById('worldmap-poi-list');
@@ -430,6 +508,7 @@ Object.assign(UI, {
         if (typeof this._trapEigeneOverlays === 'function') this._trapEigeneOverlays();
 
         const pois = this.collectWorldPois();
+        const activeNav = (typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function') ? Navigation.stand() : null;
         const spieler = (typeof Navigation !== 'undefined' && typeof Navigation._spieler === 'function')
             ? Navigation._spieler()
             : (Game.state && Game.state.sector ? { x: Game.state.sector.x + 0.5, y: Game.state.sector.y + 0.5 } : { x: 0.5, y: 0.5 });
@@ -440,6 +519,7 @@ Object.assign(UI, {
         } else {
             pois.forEach(poi => {
                 const istGewaehlt = selectedPoi && selectedPoi.x === poi.x && selectedPoi.y === poi.y && selectedPoi.type === poi.type;
+                const istAktivesZiel = Boolean(activeNav && activeNav.x === poi.x && activeNav.y === poi.y);
                 const dx = (poi.x + 0.5 - spieler.x) * (Game.MAP_W || 50);
                 const dy = (poi.y + 0.5 - spieler.y) * (Game.MAP_H || 50);
                 const felder = Math.round(Math.hypot(dx, dy));
@@ -448,15 +528,20 @@ Object.assign(UI, {
                 const amOrt = Game.state && Game.state.sector && Number(Game.state.sector.x) === poi.x && Number(Game.state.sector.y) === poi.y;
 
                 const card = document.createElement('div');
-                card.className = istGewaehlt
-                    ? 'border-2 border-yellow-400 bg-yellow-950/30 p-2.5 flex flex-col gap-1.5'
-                    : 'border border-green-800 bg-[#021202] p-2.5 flex flex-col gap-1.5';
+                card.className = istAktivesZiel
+                    ? 'border-2 border-[#39ff14] bg-green-950/35 shadow-[0_0_12px_rgba(57,255,20,0.22)] p-2.5 flex flex-col gap-1.5'
+                    : (istGewaehlt
+                        ? 'border-2 border-yellow-400 bg-yellow-950/30 p-2.5 flex flex-col gap-1.5'
+                        : 'border border-green-800 bg-[#021202] p-2.5 flex flex-col gap-1.5');
                 card.innerHTML = `
                     <div class="flex items-start justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0">
                             <span class="text-xl shrink-0">${poi.icon}</span>
                             <div class="min-w-0">
-                                <div class="font-bold text-base text-[#39ff14] leading-tight truncate">${poi.name}</div>
+                                <div class="font-bold text-base text-[#39ff14] leading-tight truncate flex items-center gap-1.5">
+                                    <span class="truncate">${poi.name}</span>
+                                    ${istAktivesZiel ? '<span class="text-[10px] px-1.5 py-0.5 border border-[#39ff14] text-[#39ff14] bg-black/70 shrink-0">🎯 ZIEL</span>' : ''}
+                                </div>
                                 <div class="text-xs text-green-500 leading-snug">${poi.desc}</div>
                             </div>
                         </div>
@@ -466,12 +551,21 @@ Object.assign(UI, {
                         <span>${amOrt ? 'HIER IM SEKTOR' : `${richtung} · ${felder} Felder`}</span>
                         <div class="flex gap-1.5 shrink-0">
                             <button type="button" data-poi-action="focus" class="action-button px-2.5 py-1 text-xs border-green-700 text-green-300" style="min-height: 1.75rem; margin: 0;">ZEIGEN</button>
-                            <button type="button" data-poi-action="nav" class="action-button px-2.5 py-1 text-xs border-[#39ff14] text-[#39ff14] font-bold" style="min-height: 1.75rem; margin: 0;">ALS ZIEL</button>
+                            ${istAktivesZiel
+                                ? '<button type="button" data-poi-action="clear" class="action-button px-2.5 py-1 text-xs border-red-600 text-red-400 font-bold" style="min-height: 1.75rem; margin: 0;">AUFHEBEN</button>'
+                                : '<button type="button" data-poi-action="nav" class="action-button px-2.5 py-1 text-xs border-[#39ff14] text-[#39ff14] font-bold" style="min-height: 1.75rem; margin: 0;">ALS ZIEL</button>'
+                            }
                         </div>
                     </div>
                 `;
                 card.querySelector('[data-poi-action="focus"]').onclick = () => this.focusWorldPoi(poi.x, poi.y);
-                card.querySelector('[data-poi-action="nav"]').onclick = () => this.selectWorldPoi(poi.x, poi.y, poi.name);
+                const navBtn = card.querySelector('[data-poi-action="nav"]');
+                if (navBtn) navBtn.onclick = () => this.selectWorldPoi(poi.x, poi.y, poi.name, poi);
+                const clearBtn = card.querySelector('[data-poi-action="clear"]');
+                if (clearBtn) clearBtn.onclick = () => {
+                    if (typeof Navigation !== 'undefined' && typeof Navigation.loeschen === 'function') Navigation.loeschen();
+                    this.openWorldPoiWindow(selectedPoi);
+                };
                 list.appendChild(card);
             });
         }
@@ -490,17 +584,19 @@ Object.assign(UI, {
         }
     },
 
-    selectWorldPoi: function(sektorX, sektorY, name) {
+    selectWorldPoi: function(sektorX, sektorY, name, poiObj = null) {
+        const meta = poiObj || this.resolveWorldPoiAt(sektorX, sektorY) || (name ? { name } : null);
         if (typeof Navigation !== 'undefined' && typeof Navigation.setzen === 'function') {
-            Navigation.setzen(sektorX, sektorY);
+            Navigation.setzen(sektorX, sektorY, meta);
             Navigation.aktualisiere();
         }
         this.closeWorldPoiWindow();
         if (this.mapState) this.mapState.needsRender = true;
+        if (typeof this.updateActiveWorldTargetBanner === 'function') this.updateActiveWorldTargetBanner();
         this._lastLocUpdate = 0;
         this.updateLocationText();
         if (typeof this.log === 'function') {
-            this.log(`Navigation: ${name || 'Wegpunkt'} [${sektorX}, ${sektorY}]`, 'text-[#39ff14]');
+            this.log(`Navigation: ${name || (meta && meta.name) || 'Wegpunkt'} [${sektorX}, ${sektorY}]`, 'text-[#39ff14]');
         }
     },
 
@@ -535,6 +631,7 @@ Object.assign(UI, {
         const cvs = document.getElementById('world-map-canvas');
         if(!cvs) return;
         const ctx = cvs.getContext('2d');
+        if (typeof this.updateActiveWorldTargetBanner === 'function') this.updateActiveWorldTargetBanner();
 
         const dpr = window.devicePixelRatio || 1;
         const rect = cvs.parentElement.getBoundingClientRect();
@@ -671,10 +768,12 @@ Object.assign(UI, {
 
         // 5. FIX: DYNAMISCHE POIs (Hauptorte + entdeckte Dungeons) als Taktik-Plaketten zeichnen
         const activePOIs = this.collectWorldPois().filter(p => p.type !== 'CAMP');
+        const activeNav = (typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function') ? Navigation.stand() : null;
 
         activePOIs.forEach(poi => {
             const mapW = Game.MAP_W || 50;
             const mapH = Game.MAP_H || 50;
+            const istAktivesZiel = Boolean(activeNav && Number(activeNav.x) === Number(poi.x) && Number(activeNav.y) === Number(poi.y));
             if (poi.isSectorHint) {
                 const secX = poi.x * mapW * s + ox;
                 const secY = poi.y * mapH * s + oy;
@@ -682,8 +781,8 @@ Object.assign(UI, {
                 const secH = mapH * s;
                 if (secX + secW > -40 && secX < rect.width + 40 && secY + secH > -40 && secY < rect.height + 40) {
                     ctx.save();
-                    ctx.strokeStyle = 'rgba(234, 179, 8, 0.72)';
-                    ctx.lineWidth = 1.6;
+                    ctx.strokeStyle = istAktivesZiel ? '#39ff14' : 'rgba(234, 179, 8, 0.72)';
+                    ctx.lineWidth = istAktivesZiel ? 2.2 : 1.6;
                     if (typeof ctx.setLineDash === 'function') ctx.setLineDash([4, 4]);
                     if (typeof ctx.strokeRect === 'function') ctx.strokeRect(secX + 2, secY + 2, Math.max(8, secW - 4), Math.max(8, secH - 4));
                     if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
@@ -697,8 +796,8 @@ Object.assign(UI, {
                     ctx.font = 'bold 12px VT323, monospace';
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
-                    ctx.fillStyle = '#fde047';
-                    ctx.fillText('?', bx, by + 0.5);
+                    ctx.fillStyle = istAktivesZiel ? '#39ff14' : '#fde047';
+                    ctx.fillText(istAktivesZiel ? '🎯' : '?', bx, by + 0.5);
                     ctx.restore();
                 }
                 return;
@@ -718,11 +817,32 @@ Object.assign(UI, {
                     ctx.fill();
                 }
                 ctx.save();
+                if (istAktivesZiel) {
+                    const targetPulse = badgeR + 5 + Math.sin(Date.now() / 190) * 2.5;
+                    ctx.fillStyle = 'rgba(57, 255, 20, 0.16)';
+                    ctx.beginPath();
+                    ctx.arc(px, py, targetPulse, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#39ff14';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(px, py, targetPulse, 0, Math.PI * 2);
+                    ctx.stroke();
+                    // Fadenkreuz-Kerben um den Ziel-POI
+                    const tickIn = targetPulse - 2;
+                    const tickOut = targetPulse + 4;
+                    ctx.beginPath();
+                    ctx.moveTo(px - tickOut, py); ctx.lineTo(px - tickIn, py);
+                    ctx.moveTo(px + tickIn, py); ctx.lineTo(px + tickOut, py);
+                    ctx.moveTo(px, py - tickOut); ctx.lineTo(px, py - tickIn);
+                    ctx.moveTo(px, py + tickIn); ctx.lineTo(px, py + tickOut);
+                    ctx.stroke();
+                }
                 ctx.fillStyle = 'rgba(2, 14, 4, 0.88)';
-                ctx.strokeStyle = col;
-                ctx.lineWidth = 1.6;
-                ctx.shadowColor = col;
-                ctx.shadowBlur = 6;
+                ctx.strokeStyle = istAktivesZiel ? '#39ff14' : col;
+                ctx.lineWidth = istAktivesZiel ? 2.2 : 1.6;
+                ctx.shadowColor = istAktivesZiel ? '#39ff14' : col;
+                ctx.shadowBlur = istAktivesZiel ? 10 : 6;
                 ctx.beginPath();
                 ctx.arc(px, py, badgeR, 0, Math.PI * 2);
                 ctx.fill();
@@ -734,17 +854,18 @@ Object.assign(UI, {
                 ctx.fillStyle = col;
                 ctx.fillText(poi.icon || "?", px, py + 0.5);
 
-                if (s >= 2.2) {
-                    const shortName = String(poi.name || '').toUpperCase();
+                if (s >= 2.2 || istAktivesZiel) {
+                    const baseName = String(poi.name || '').toUpperCase();
+                    const shortName = istAktivesZiel ? `🎯 ZIEL: ${baseName}` : baseName;
                     ctx.font = `bold 11px VT323, monospace`;
-                    const tw = (typeof ctx.measureText === 'function' ? ctx.measureText(shortName).width : shortName.length * 6) + 8;
-                    const ly = py + badgeR + 8;
-                    ctx.fillStyle = 'rgba(2, 12, 4, 0.86)';
+                    const tw = (typeof ctx.measureText === 'function' ? ctx.measureText(shortName).width : shortName.length * 6) + 10;
+                    const ly = py + badgeR + (istAktivesZiel ? 11 : 8);
+                    ctx.fillStyle = istAktivesZiel ? 'rgba(4, 24, 6, 0.95)' : 'rgba(2, 12, 4, 0.86)';
                     ctx.fillRect(px - tw / 2, ly - 6, tw, 12);
-                    ctx.strokeStyle = 'rgba(57, 255, 20, 0.35)';
-                    ctx.lineWidth = 1;
+                    ctx.strokeStyle = istAktivesZiel ? '#39ff14' : 'rgba(57, 255, 20, 0.35)';
+                    ctx.lineWidth = istAktivesZiel ? 1.4 : 1;
                     if (typeof ctx.strokeRect === 'function') ctx.strokeRect(px - tw / 2, ly - 6, tw, 12);
-                    ctx.fillStyle = col;
+                    ctx.fillStyle = istAktivesZiel ? '#39ff14' : col;
                     ctx.fillText(shortName, px, ly + 0.5);
                 }
                 ctx.restore();
@@ -759,16 +880,17 @@ Object.assign(UI, {
             const campY = Number.isFinite(Number(Game.state.camp.y)) ? Number(Game.state.camp.y) : (mapH / 2);
             const cx = (Game.state.camp.sector.x * mapW + campX + 0.5) * s + ox;
             const cy = (Game.state.camp.sector.y * mapH + campY + 0.5) * s + oy;
+            const campIstZiel = Boolean(activeNav && Number(activeNav.x) === Number(Game.state.camp.sector.x) && Number(activeNav.y) === Number(Game.state.camp.sector.y));
 
             if (cx > -50 && cx < rect.width + 50 && cy > -50 && cy < rect.height + 50) {
-                const campPulse = 8 + Math.sin(Date.now() / 260) * 2.5;
-                ctx.fillStyle = "rgba(250, 204, 21, 0.22)";
+                const campPulse = (campIstZiel ? 12 : 8) + Math.sin(Date.now() / 260) * 2.5;
+                ctx.fillStyle = campIstZiel ? "rgba(57, 255, 20, 0.24)" : "rgba(250, 204, 21, 0.22)";
                 ctx.beginPath();
                 ctx.arc(cx, cy, Math.max(7, campPulse * (s / 3)), 0, Math.PI * 2);
                 ctx.fill();
 
-                ctx.strokeStyle = "#facc15";
-                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = campIstZiel ? "#39ff14" : "#facc15";
+                ctx.lineWidth = campIstZiel ? 2 : 1.5;
                 ctx.stroke();
 
                 ctx.font = `bold ${Math.max(12, 16 * (s / 3))}px VT323, monospace`;
@@ -778,9 +900,10 @@ Object.assign(UI, {
                 ctx.shadowBlur = 5;
                 ctx.fillStyle = "#fde047";
                 ctx.fillText("⛺", cx, cy);
-                if (s >= 2) {
+                if (s >= 2 || campIstZiel) {
                     ctx.font = `bold ${Math.max(10, 11 * (s / 3))}px VT323, monospace`;
-                    ctx.fillText("LAGER", cx, cy + Math.max(12, 14 * (s / 3)));
+                    ctx.fillStyle = campIstZiel ? "#39ff14" : "#fde047";
+                    ctx.fillText(campIstZiel ? "🎯 ZIEL: LAGER" : "LAGER", cx, cy + Math.max(12, 14 * (s / 3)));
                 }
                 ctx.shadowBlur = 0;
             }
@@ -789,6 +912,7 @@ Object.assign(UI, {
         // 6. Compass & Text
         this.drawCompass(ctx, rect.width, rect.height);
         this.updateLocationText();
+        if (typeof this.updateActiveWorldTargetBanner === 'function') this.updateActiveWorldTargetBanner();
 
         if(Game.state.view === 'worldmap') requestAnimationFrame(() => this.renderWorldMap());
     },
@@ -866,13 +990,17 @@ Object.assign(UI, {
             }
             if (typeof Navigation !== 'undefined' && Navigation.stand && Navigation.stand()) {
                 const ziel = Navigation.stand();
+                const zielPoi = (typeof this.resolveWorldPoiAt === 'function' ? this.resolveWorldPoiAt(ziel.x, ziel.y) : null) || (ziel.name ? ziel : null);
+                const zielLabel = zielPoi && zielPoi.name
+                    ? `${zielPoi.icon ? zielPoi.icon + ' ' : ''}${String(zielPoi.name).toUpperCase()} [${ziel.x}, ${ziel.y}]`
+                    : `[${ziel.x}, ${ziel.y}]`;
                 if (Navigation.angekommen && Navigation.angekommen()) {
-                    txt += ` // ZIEL [${ziel.x}, ${ziel.y}] ERREICHT`;
+                    txt += ` // ZIEL ${zielLabel} ERREICHT`;
                 } else {
                     const info = Navigation.richtung ? Navigation.richtung() : null;
                     txt += info
-                        ? ` // ZIEL [${ziel.x}, ${ziel.y}] (${info.himmel} · ${info.felder} FELDER)`
-                        : ` // ZIEL [${ziel.x}, ${ziel.y}]`;
+                        ? ` // ZIEL ${zielLabel} (${info.himmel} · ${info.felder} FELDER)`
+                        : ` // ZIEL ${zielLabel}`;
                 }
             }
             if (Game.state.camp && Game.state.camp.sector) {
