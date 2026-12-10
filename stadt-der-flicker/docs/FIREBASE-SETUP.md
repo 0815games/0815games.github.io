@@ -75,10 +75,22 @@ https://<deine-db>.<region>.firebasedatabase.app/.json
 Erwartet: `{"error":"Permission denied"}`. Kommt stattdessen `null` oder `{}`,
 sind die Regeln nicht aktiv. Dasselbe für `notice.json` und `saves.json`.
 
-**Wenn das Einfügen abgelehnt wird:** die Console verlangt valides JSON. Die
-Datei ist geprüft (`node tools/patch.mjs check`), aber beim Kopieren gehen
-manchmal Zeilenumbrüche in Strings verloren. Dann `node -e "console.log(JSON.stringify(require('./firebase/database.rules.json')))"`
-nehmen — eine Zeile, nichts zu verlieren.
+**Zwei Fassungen, gleicher Inhalt** (ein Test vergleicht sie):
+
+| Fassung | Wofür |
+|---|---|
+| [`database.rules.json`](database.rules.json) | lesbar, versioniert, zum Nachlesen und Prüfen |
+| [`database.rules.oneline.json`](database.rules.oneline.json) | **zum Einfügen in die Console** — eine Zeile, nichts kann beim Kopieren brechen |
+
+Links auf den Branch `arena/d05471a2-0815games-github-io` (nach dem Merge auf
+`main` zeigen dieselben Pfade auf `main`):
+
+- lesbar: <https://github.com/0815games/0815games.github.io/blob/arena/d05471a2-0815games-github-io/stadt-der-flicker/firebase/database.rules.json>
+- **einfügen:** <https://github.com/0815games/0815games.github.io/blob/arena/d05471a2-0815games-github-io/stadt-der-flicker/firebase/database.rules.oneline.json>
+  → auf der Seite rechts oben **„Copy raw file"**, dann in der Console einfügen.
+
+Wenn GitHub die Seite nicht zeigt: der Branch ist noch nicht gemergt, dann muss
+der Pull Request zuerst durch.
 
 Was die Regeln zusichern:
 

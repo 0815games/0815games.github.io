@@ -83,6 +83,10 @@ function checkStructure() {
   ok('Struktur vollständig');
 }
 
+function rulesFromFile() {
+  return JSON.parse(read('firebase/database.rules.json'));
+}
+
 function walk(dir) {
   return readdirSync(dir).flatMap(name => {
     const full = join(dir, name);
@@ -118,6 +122,12 @@ function checkSecrets() {
     } catch { /* Datei gibt es ggf. nicht */ }
   }
   if (!existsSync(join(GAME_ROOT, 'firebase/database.rules.json'))) fail('config', 'firebase/database.rules.json fehlt');
+  // Der Einzeiler ist die Fassung zum Einfügen in die Firebase-Console. Er muss
+  // inhaltlich identisch sein — sonst veröffentlicht jemand andere Regeln als
+  // die getesteten.
+  const oneline = 'firebase/database.rules.oneline.json';
+  if (!existsSync(join(GAME_ROOT, oneline))) fail('config', `${oneline} fehlt (Fassung zum Einfügen)`);
+  else if (JSON.stringify(JSON.parse(read(oneline))) !== JSON.stringify(rulesFromFile())) fail('config', `${oneline} weicht von database.rules.json ab`);
   ok('Config vollständig, keine echten Geheimnisse im Repo');
 }
 
