@@ -4,6 +4,8 @@ build/
 .DS_Store
 *.log
 !PipBoy3000/docs/*.log
+# changelogs sind Dokumentation, keine Maschinenausgabe
+!stadt-der-flicker/docs/change.log
 .env
 .env.*
 

@@ -1,0 +1,209 @@
+# Stadt der Flicker — Änderungen
+
+Format: `## <version> — <datum>` mit Ziel, Umsetzung, Prüfung und offenen Punkten.
+Nur belegte Änderungen. Keine Behauptung ohne Test.
+
+## 0.1.4 — 2026-12-10
+
+**Ziel:** Live schalten: sechste Säule im Dashboard, CI, Architektur-Dokument.
+
+**Umgesetzt**
+
+- **Portal:** `arcade/games.json` um `stadt-der-flicker` ergänzt; sechste
+  `world-node`-Karte mit Artwork, Akzent `#c98a4b`, eigener Marken-Typografie;
+  sechster Manifest-Shortcut; Dashboard-Version **7.4.0**, Cache-Version im
+  Wurzel-`sw.js` mitgezogen, Artwork in `SHELL_FILES`.
+- **Breite korrigiert:** das aktive Feld stand auf `flex: 2.8`. Bei sechs Säulen
+  bleiben damit 169 px pro Leiste — zu schmal für „STADT DER FLICKER" senkrecht.
+  Auf `2.4` gesetzt: 179 px Leiste, 429 px aktives Feld (bei 1440 px Breite).
+- **`arcade/tests/portals.test.cjs`** von fünf auf sechs gezogen (Anzahl, IDs,
+  Karten, `data-world=`, Shortcuts, Version 7.4.0, neue `flex`-Zusage).
+- **CI:** `.github/workflows/stadt-der-flicker-verify.yml` — Build, Abgleich
+  „ausgeliefert = Quellen", `patch check --suite`, Portal-Test, Schlüssel-Scan.
+- **`docs/ARCHITEKTUR.md`** geschrieben: Schichten, Lebenslauf einer Änderung,
+  die vier prägenden Entscheidungen, Bewegungs- und Abstandsregeln, was jsdom
+  **nicht** beweist.
+- `npm run verify` räumt jetzt auf: `check` → Tests → `build:check` (schreibt
+  nichts). Vorher stand `build:check` am Anfang und bewies damit am wenigsten.
+
+**Nachbesserung (0.1.4, gleicher Tag)**
+
+- **`docs/change.log` war nie im Repo.** Das Stamm-`.gitignore` ignoriert `*.log`;
+  der Changelog wurde damit still verschluckt und fehlte in jedem frischen Klon.
+  In CI ist `patch check` deshalb mit `ENOENT` abgestürzt — was wie ein Testfehler
+  aussah, aber ein vergessener Commit war. Ausnahme in `.gitignore`, Datei mit
+  `git add -f` aufgenommen, Test prüft die Ausnahme.
+- **`patch.mjs read()` fängt fehlende Dateien** ab und meldet sie als Befund,
+  statt den Lauf mit `ENOENT` zu beenden.
+
+**Prüfung**
+
+- Dashboard-Test grün („sechs Spiele"), 72 Spieltests grün, `patch check` grün.
+- Build idempotent: erneutes `node build.mjs` ändert nur `build.json`
+  (Zeitstempel) — deshalb vergleicht die CI diese Datei bewusst nicht.
+- **Nicht geprüft:** Darstellung im echten Browser. Sechs Säulen sind auf
+  1440 px nachgerechnet, auf 390 px bleibt die Leiste 47 px breit; gesehen hat
+  das noch niemand.
+
+**Offen:** `meta/adminUid` (Anleitung §6b), echter Durchlauf mit Anmeldung.
+
+## 0.1.3 — 2026-12-10
+
+**Ziel:** Rules sind live. Der erste echte Betrieb deckt drei Löcher auf, die im
+Trockenlauf unsichtbar waren.
+
+**Umgesetzt**
+
+- **Fehlerberichte waren nie speicherbar.** Das Formular schickte an einen
+  `data-bug-endpoint`, den es nicht gibt — ohne Notion-Proxy landete jeder
+  Bericht still im Nichts. Jetzt: Bug-Board (falls konfiguriert) → Datenbank →
+  lokal, in dieser Reihenfolge, und der Erfolgstext sagt, wo er gelandet ist.
+  `Network.postBug` schreibt `bugs/<uid>-<zeit>` mit `uid` aus der Anmeldung.
+- **Rules für Berichte zu streng und zu locker zugleich:** `uid` war Pflicht in
+  der Beschreibung, aber nicht in der Prüfung; ein Bericht ohne `uid` wäre
+  abgelehnt worden, ein fremder hätte geschrieben werden können. Jetzt:
+  `newData.child('uid').val() === auth.uid`, Mindestlänge 4, Version Pflicht.
+- **Zwei Wahrheiten für „wer ist Verwaltung":** Config sagte `adminUid`, Rules
+  sagten `meta/adminUid` — und der Knoten war für niemanden schreibbar, also
+  hätte es nie eine Verwaltung gegeben. Jetzt einmalig setzbar
+  (`!data.exists() && newData.val() === auth.uid`); die Verwaltung liest die
+  Rolle aus der Datenbank und benennt eine Abweichung, statt sie zu verschweigen.
+- **Verwaltung zeigt Fehlerberichte** (Zählung nach Schweregrad, letzte fünf im
+  Wortlaut). Vorher gab es keinen Weg, sie anzusehen.
+- Bericht ohne Anmeldung sagt jetzt ehrlich „nur auf diesem Gerät gesichert".
+
+**Prüfung**
+
+- 72 Tests grün, davon 5 neue in `bug-rules.test.mjs`: Client und Rules müssen
+  dieselben Pflichtfelder und Schweregrade kennen (dieser Abgleich hätte den
+  Fehler oben sofort gefunden).
+- `patch check` grün; Einzeiler und lesbare Rules werden verglichen.
+- **Nicht geprüft:** echter Schreibvorgang gegen die live Database (Netzsperre).
+
+**Offen:** `meta/adminUid` muss einmalig gesetzt werden — Anleitung in
+`docs/FIREBASE-SETUP.md` §6b. Wer zuerst schreibt, ist Verwaltung.
+
+## 0.1.2 — 2026-12-10
+
+**Ziel:** Echtes Firebase-Projekt anschließen (Betreiber hat Config und
+Datenbank-URL geliefert).
+
+**Umgesetzt**
+
+- `firebase/config.json` mit den echten, **öffentlichen** Web-Werten gefüllt
+  (`projektId: stadt-der-flicker`, Database `europe-west1`). Der Web-Key ist
+  kein Geheimnis — er steht im Browser jedes Spielers, die Sicherheit kommt aus
+  den Rules. `adminUid` bleibt offen, bis das Verwaltungskonto existiert.
+- `tools/patch.mjs check`: Aufruf repariert (`relative` bekam das falsche
+  Argument) und Prüfung umgedreht — statt „Key darf nirgends stehen" jetzt
+  „Key steht genau einmal, in der Config"; dazu Vollständigkeitsprüfung der
+  Config-Felder und Plausibilität von `projectId`/`databaseURL`.
+- `docs/FIREBASE-SETUP.md`: Warntext und Prüfanleitung für die Rules ergänzt
+  (Aufruf der `.json`-URL muss „Permission denied" liefern).
+- Test `html-assets`: prüft Config-Vollständigkeit statt Platzhalter.
+
+**Prüfung**
+
+- 68 Tests grün, `patch check` grün (mit Hinweis auf offene `adminUid`).
+- jsdom-Audit: Start lädt ausschließlich `firebase/config.json`; **vor** der
+  Anmeldung gibt es keinen einzigen Database-Aufruf, und „Ohne Konto spielen"
+  ist erreichbar.
+- **Nicht geprüft (Netzsperre der Arbeitsumgebung):** ob die Rules schon live
+  sind, echter Login, echter Aushang zwischen zwei Konten.
+
+**Offen / wichtig**
+
+- **Rules veröffentlichen.** Solange das nicht passiert ist, ist die Database
+  offen (Testmodus) oder unbrauchbar (gesperrt).
+- `adminUid` setzen, sobald das Verwaltungskonto angelegt ist.
+
+## 0.1.1 — 2026-12-10
+
+**Ziel:** Erster echter Browser-Durchlauf und Behebung der Fehler, die dabei
+aufgefallen sind. Nichts davon war durch Unit-Tests erreichbar.
+
+**Umgesetzt**
+
+- **Build:** Aufräumen der Artefakte passierte NACH dem Bündeln — der Build hat
+  seine eigenen `app.js`/`admin.js` gelöscht. Reihenfolge korrigiert.
+- **Build:** `checkEntryOrder` normalisiert `./` und `../`; JS-Kommentar in
+  `shell/index.html` enthielt ein Platzhalter-Muster und wurde umformuliert.
+- **Namensdialog (`askName`):** rief `finish` auf, bevor es existierte
+  (`ReferenceError: finish is not defined`) — der Knopf tat nichts, der Dialog
+  blieb offen. Neu gebaut in der Reihenfolge Zustand → Knoten.
+- **`structuredClone`:** in `workshop.mjs`/`state.mjs`/`city.mjs` durch
+  `clone()` ersetzt (nutzt `structuredClone`, wenn vorhanden, sonst JSON).
+  Ein Spielstand, der sich nicht kopieren lässt, ist ein Spiel, das nicht speichert.
+- **Doppelte Reparatur:** ein bereits geflicktes Provisorium kann nicht erneut
+  geflickt werden (Materialverschwendung ohne Zustandsänderung).
+- **Aushang-Namen:** strenges Muster (Buchstaben, Zahlen, Leerzeichen, `.'_-`),
+  keine Adressen. Markup wird abgewiesen, nicht bereinigt.
+- **Dialog-API:** `GameDialog.confirm` heißt `GameDialog.ask` — Distanz zu
+  `window.confirm`, damit der Test nicht umsonst meckert und der Name nicht lügt.
+- **CSS:** Datei nach einem fehlgeschlagenen Raster-Skript komplett neu
+  geschrieben, alle Abstände auf dem 4er-Raster (Ausnahmen im Test dokumentiert).
+- **Tests:** `boot-smoke.test.mjs` (jsdom, gebautes Bündel, echter Klickpfad),
+  Raster-Test ehrlich gemacht, nativer `focus-visible`-Prüfrahmen für Textlinks.
+- **Rule-Datei:** gültiges JSON mit `\n`-Escapes (vorher echte Zeilenumbrüche in
+  Strings, also nicht parsebar).
+
+**Prüfung**
+
+- `npm test`: 67 Tests, 67 grün (davon 1 jsdom-Smoke, 4,3 s).
+- `node tools/patch.mjs check --suite`: 6 Bereiche grün.
+- Browser-Durchlauf in jsdom: Boot → Login → 5 Plätze → Name → Stadt → 5 Orte →
+  Provisorium (Zeit 6 → 5, Zustand `provisorisch`) → Tag 2 → Kittbuch mit einem
+  Eintrag → Einstellungen (reduzierte Bewegung gesetzt) → Fehlerbericht mit
+  25 Diagnosezeilen. Keine Laufzeitfehler.
+- **Nicht geprüft:** echtes Gerät, echter Firebase-Login, zwei Konten mit
+  Aushang, Bildschirmleser. Chromium-Download war in dieser Umgebung nicht
+  möglich; der Nachweisgrad ist „Browser mit Test-Doubles".
+
+## 0.1.0 — 2026-12-10
+
+**Ziel:** Erstes lauffähiges Grundgerüst des Reparatur-RPGs nach der Blaupause
+(`0. Rückfragen-Gate` → Entscheidungen: Stadt nach dem Krieg, warme Werkstatt,
+Hybrid-Animation, gemeinsame Werkstatt mit Sync, echte Configs beim Betreiber).
+
+**Umgesetzt**
+
+- `src/game/workshop.mjs` — Reparatur als reiner Zustandsübergang: drei Arten
+  (Provisorium, Instandsetzung, Instandbesetzung), Materialverbrauch, Zeitkosten,
+  Verschleiß, Verfall, Rezepte (Kittbuch), Zusammenfassung.
+- `src/game/city.mjs` — fünf Orte, Spielstandformat v1, Validierung, Migration,
+  Slot-Zusammenfassung.
+- `src/game/state.mjs` — Fassade mit einer Schreibstelle, fünf Slots,
+  Speicherfehler als Rückgabewert statt Ausnahme.
+- `src/network/*` — Firebase im Bündel (kein CDN), Netzgrenze mit klaren Pfaden
+  (`saves/<uid>/slots/…`, `notice/<slot>/…`), Aushang-Säuberung auf feste Listen,
+  Sync mit lokal-zuerst-Reihenfolge.
+- `src/multiplayer/workshop-shared.mjs` — Übergaben, Aushang-Zusammenführung,
+  Gruppentext ohne Zahlen.
+- `src/ui/*` — eigene Dialoge statt `alert/confirm`, Crash-Overlay mit Ringpuffer
+  (50 Zeilen), Boot mit 15-Sekunden-Notausstieg, Views für Login, Plätze, Stadt,
+  Kittbuch, Einstellungen, Fehlerbericht; Bewegung/Klang/AFK als eigene Module.
+- `shell/*`, `templates/*` — warme Werkstatt-Optik, ein Akzentton, vier
+  Bewegungsdauern (120/220/560/820 ms), `prefers-reduced-motion` doppelt
+  abgesichert, Karten-Grundriss mit fünf Orten.
+- `build.mjs` — In-Place-Build ohne `dist/`, esbuild-Bündel, Template-Injektion,
+  Icon-Erzeugung als PNG in reinem Node (kein Fremdpaket), Versionsstempel.
+- `firebase/database.rules.json` — enge Rules, auch für Aushänge und Bug-Berichte.
+- `tools/patch.mjs` — `check` (Version an allen Stellen, Struktur, Secrets,
+  Rules-Listen gegen Client, Doku) und `bump`.
+- Tests: `workshop`, `city`, `state`, `network`, `html-assets`, `entries`,
+  `style-rules`.
+
+**Prüfung**
+
+- `node build.mjs --check` grün (31 bzw. 16 Module, Reihenfolge und Secrets sauber).
+- `node --test tests/*.test.mjs` — siehe Lauf im Repository.
+- Nicht geprüft und ausdrücklich offen: echtes Gerät, echter Firebase-Login,
+  Aushänge zwischen zwei Konten, Bildschirmleser-Durchlauf.
+
+**Offen**
+
+- Firebase- und Notion-Setup beim Betreiber (Platzhalter in `firebase/config.json`).
+- Bug-Endpoint (`data-bug-endpoint`) und Vercel-Funktion für das Bug-Board.
+- „Aufräumen" verfallener Orte (im Code absichtlich gesperrt statt halb gebaut).
+- Sechstes Portal im Dashboard: `arcade/` kennt heute genau fünf Spiele; der
+  Portal-Test und das Accordion-Layout müssen bewusst erweitert werden.

@@ -15,7 +15,17 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 export const GAME_ROOT = dirname(fileURLToPath(import.meta.url)) + '/..';
-const read = file => readFileSync(join(GAME_ROOT, file), 'utf8');
+const read = file => {
+  // Eine fehlende Datei ist ein Befund, kein Absturz. Vorher hat ein reiner
+  // readFileSync hier den ganzen Lauf mit ENOENT beendet — und in CI sah das
+  // aus wie ein Testfehler, nicht wie ein vergessener Commit.
+  try {
+    return readFileSync(join(GAME_ROOT, file), 'utf8');
+  } catch {
+    fail('datei', `${file} fehlt`);
+    return '';
+  }
+};
 const problems = [];
 const notes = [];
 

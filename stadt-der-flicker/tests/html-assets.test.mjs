@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(fileURLToPath(import.meta.url)) + '/..';
-const read = file => readFileSync(join(ROOT, file), 'utf8');
+const read = file => readFileSync(file.startsWith('/') ? file : join(ROOT, file), 'utf8');
 
 test('index.html referenziert nur vorhandene Dateien', () => {
   const html = read('index.html');
@@ -101,4 +101,13 @@ test('reduzierte Bewegung ist doppelt abgesichert (System und Eigenschaft)', () 
   const css = read('app.css');
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /html\[data-motion="reduced"\]/);
+});
+
+test('Dokumentation ist auslieferbar (nicht von .gitignore verschluckt)', () => {
+  // Lektion: docs/change.log fehlte im frischen Klon, weil das Stamm-.gitignore
+  // *.log ignoriert. Geprüft wird die Regel selbst — und zwar mit Pfad ab hier,
+  // nicht relativ zur Testdatei (genau daran ist der erste Anlauf gescheitert).
+  const ignore = readFileSync(join(ROOT, '..', '.gitignore'), 'utf8');
+  assert.match(ignore, /!stadt-der-flicker\/docs\/change\.log/, 'change.log braucht eine Ausnahme in .gitignore');
+  assert.doesNotMatch(ignore, /staedt-der-flicker/, 'kein Tippfehler in der Ausnahme');
 });
