@@ -96,12 +96,19 @@ window.Navigation = {
 
     // Setzt das Ziel. Das ist die einzige Stelle, die Game.state.nav schreibt -
     // damit es keinen zweiten Weg gibt, der die Form anders fuellt.
-    setzen: function(sektorX, sektorY) {
+    setzen: function(sektorX, sektorY, extra = null) {
         if (typeof Game === 'undefined' || !Game.state) return null;
         const x = Number(sektorX);
         const y = Number(sektorY);
         if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
         const ziel = {x, y, gesetzt: Date.now()};
+        const resolvedPoi = (!extra && typeof UI !== 'undefined' && typeof UI.resolveWorldPoiAt === 'function')
+            ? UI.resolveWorldPoiAt(x, y)
+            : null;
+        const meta = extra || resolvedPoi;
+        if (meta && meta.name) ziel.name = String(meta.name);
+        if (meta && meta.icon) ziel.icon = String(meta.icon);
+        if (meta && meta.type) ziel.type = String(meta.type);
         Game.state.nav = ziel;
         if (typeof Game.saveGame === 'function') Game.saveGame();
         return ziel;
@@ -112,6 +119,14 @@ window.Navigation = {
         Game.state.nav = null;
         if (typeof Game.saveGame === 'function') Game.saveGame();
         this.aktualisiere();
+        if (typeof UI !== 'undefined') {
+            if (UI.mapState) UI.mapState.needsRender = true;
+            if (typeof UI.updateActiveWorldTargetBanner === 'function') UI.updateActiveWorldTargetBanner();
+            if (typeof UI.updateLocationText === 'function') {
+                UI._lastLocUpdate = 0;
+                UI.updateLocationText();
+            }
+        }
     },
 
     // Ermittelt fuer eine Quest (falls sie einen festen Ziel-Sektor hat) die
@@ -329,10 +344,17 @@ window.Navigation = {
                 ? 'ZIEL'
                 : `${info.himmel} ${info.sektoren}`;
         }
+        const zielPoi = (info.ziel && info.ziel.name)
+            ? info.ziel
+            : (typeof UI !== 'undefined' && typeof UI.resolveWorldPoiAt === 'function' ? UI.resolveWorldPoiAt(info.ziel.x, info.ziel.y) : null);
+        const zielLabel = zielPoi && zielPoi.name ? `${zielPoi.name} [${info.ziel.x}, ${info.ziel.y}]` : `Sektor [${info.ziel.x}, ${info.ziel.y}]`;
         behaelter.title = fertig
-            ? 'Ziel erreicht'
-            : `Ziel: Sektor [${info.ziel.x}, ${info.ziel.y}] - ${info.himmel}, ${info.felder} Felder`;
+            ? `Ziel erreicht: ${zielLabel}`
+            : `Ziel: ${zielLabel} - ${info.himmel}, ${info.felder} Felder`;
         behaelter.classList.toggle('nav-angekommen', fertig);
+        if (typeof UI !== 'undefined' && typeof UI.updateActiveWorldTargetBanner === 'function') {
+            UI.updateActiveWorldTargetBanner();
+        }
     },
 
     // --- Karte: Marker setzen und bestaetigen -----------------------------
@@ -381,8 +403,35 @@ window.Navigation = {
         const felder = Math.round(Math.sqrt(dx * dx + dy * dy));
         const himmel = himmelsrichtung(grad);
 
+        const poi = this.marker.poi || null;
+        const aktiv = this.stand();
+        const istSchonAktiv = Boolean(aktiv && aktiv.x === this.marker.x && aktiv.y === this.marker.y);
+
+        const titleEl = document.getElementById('nav-bestaetigung-title');
+        const poiEl = document.getElementById('nav-bestaetigung-poi');
         const ziel = document.getElementById('nav-bestaetigung-ziel');
         const weg = document.getElementById('nav-bestaetigung-weg');
+        const clearBtn = document.getElementById('nav-bestaetigung-clear');
+        const cancelBtn = document.getElementById('nav-bestaetigung-cancel');
+
+        if (titleEl) {
+            if (poi) {
+                titleEl.textContent = istSchonAktiv ? 'Aktives Navigationsziel' : 'Ort gewählt · Dorthin navigieren?';
+            } else {
+                titleEl.textContent = istSchonAktiv ? 'Aktives Ziel' : 'Ziel markiert';
+            }
+        }
+        if (poiEl) {
+            if (poi && poi.name) {
+                poiEl.textContent = `${poi.icon ? poi.icon + ' ' : ''}${poi.name}${istSchonAktiv ? ' · 🎯 AKTIV' : ''}`;
+                poiEl.classList.remove('hidden');
+                poiEl.classList.add('flex');
+            } else {
+                poiEl.textContent = '';
+                poiEl.classList.add('hidden');
+                poiEl.classList.remove('flex');
+            }
+        }
         if (ziel) ziel.textContent = `[${this.marker.x}, ${this.marker.y}]`;
         if (weg) weg.textContent = `${himmel} · ${felder} Felder · ${Math.round(grad)}°`;
 
@@ -391,7 +440,25 @@ window.Navigation = {
         const schonDa = typeof Game !== 'undefined' && Game.state && Game.state.sector
             && Number(Game.state.sector.x) === this.marker.x && Number(Game.state.sector.y) === this.marker.y;
         const knopf = document.getElementById('nav-bestaetigung-ok');
-        if (knopf) knopf.textContent = schonDa ? 'TROTZDEM SETZEN' : 'ZIEL SETZEN';
+        if (knopf) {
+            if (poi) {
+                if (istSchonAktiv) {
+                    knopf.classList.add('hidden');
+                } else {
+                    knopf.classList.remove('hidden');
+                    knopf.textContent = schonDa ? 'TROTZDEM NAVIGIEREN' : 'HIN NAVIGIEREN';
+                }
+            } else {
+                knopf.classList.remove('hidden');
+                knopf.textContent = schonDa ? 'TROTZDEM SETZEN' : 'ZIEL SETZEN';
+            }
+        }
+        if (clearBtn) {
+            clearBtn.classList.toggle('hidden', !istSchonAktiv);
+        }
+        if (cancelBtn) {
+            cancelBtn.textContent = istSchonAktiv ? 'SCHLIESSEN' : (poi ? 'ABBRUCH' : 'VERWERFEN');
+        }
 
         feld.classList.remove('hidden');
         feld.style.display = 'flex';
@@ -405,18 +472,20 @@ window.Navigation = {
     // Der Knopf im Bestaetigungsfeld.
     bestaetigen: function() {
         if (!this.marker) return;
-        const {x, y} = this.marker;
-        this.setzen(x, y);
+        const {x, y, poi} = this.marker;
+        this.setzen(x, y, poi || null);
         this.bestaetigungVerstecken();
         this.marker = null;
         this.aktualisiere();
         if (typeof UI !== 'undefined') {
             if (UI.mapState) UI.mapState.needsRender = true;
+            if (typeof UI.updateActiveWorldTargetBanner === 'function') UI.updateActiveWorldTargetBanner();
             if (typeof UI.updateLocationText === 'function') {
                 UI._lastLocUpdate = 0;
                 UI.updateLocationText();
             }
-            if (typeof UI.log === 'function') UI.log(`Navigation: Sektor [${x}, ${y}]`, 'text-[#39ff14]');
+            const label = poi && poi.name ? `${poi.name} [${x}, ${y}]` : `Sektor [${x}, ${y}]`;
+            if (typeof UI.log === 'function') UI.log(`Navigation: ${label}`, 'text-[#39ff14]');
         }
     },
 
@@ -562,7 +631,9 @@ window.UI.oeffneNavigation = function() {
     if (text) {
         if (ziel) {
             const info = Navigation.richtung();
-            text.innerHTML = `AKTUELL: <span class="text-[#39ff14]">[${ziel.x}, ${ziel.y}]</span>`
+            const zielPoi = (ziel.name && ziel) || (typeof UI !== 'undefined' && typeof UI.resolveWorldPoiAt === 'function' ? UI.resolveWorldPoiAt(ziel.x, ziel.y) : null);
+            const poiLabel = zielPoi && zielPoi.name ? `${zielPoi.icon ? zielPoi.icon + ' ' : ''}${zielPoi.name} ` : '';
+            text.innerHTML = `AKTUELL: <span class="text-[#39ff14]">${poiLabel}[${ziel.x}, ${ziel.y}]</span>`
                 + (info ? ` · ${info.himmel} · ${info.felder} Felder` : '');
         } else {
             text.innerHTML = 'KEIN ZIEL GESETZT';
@@ -608,17 +679,21 @@ window.UI.setzeNavigation = function() {
     Navigation.setzen(sx, sy);
     Navigation.aktualisiere();
     if (UI.mapState) UI.mapState.needsRender = true;
+    if (typeof UI.updateActiveWorldTargetBanner === 'function') UI.updateActiveWorldTargetBanner();
     if (typeof UI.updateLocationText === 'function') {
         UI._lastLocUpdate = 0;
         UI.updateLocationText();
     }
-    if (typeof UI.log === 'function') UI.log(`Navigation: Sektor [${sx}, ${sy}]`, 'text-[#39ff14]');
+    const gesetztesZiel = Navigation.stand();
+    const zielLabel = gesetztesZiel && gesetztesZiel.name ? `${gesetztesZiel.name} [${sx}, ${sy}]` : `Sektor [${sx}, ${sy}]`;
+    if (typeof UI.log === 'function') UI.log(`Navigation: ${zielLabel}`, 'text-[#39ff14]');
     UI.schliesseNavigation();
 };
 
 window.UI.loescheNavigation = function() {
     Navigation.loeschen();
     if (UI.mapState) UI.mapState.needsRender = true;
+    if (typeof UI.updateActiveWorldTargetBanner === 'function') UI.updateActiveWorldTargetBanner();
     if (typeof UI.updateLocationText === 'function') {
         UI._lastLocUpdate = 0;
         UI.updateLocationText();

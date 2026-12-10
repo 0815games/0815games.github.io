@@ -170,6 +170,14 @@ Object.assign(UI, {
                     </div>
                 </div>
 
+                <div id="worldmap-active-target" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-auto max-w-[calc(100%-1.5rem)]" style="display: none;">
+                    <div class="bg-[#021202]/95 border border-[#39ff14] px-3 py-1 shadow-[0_0_14px_rgba(57,255,20,0.35)] flex items-center gap-2 text-xs font-mono backdrop-blur-sm">
+                        <span id="worldmap-active-target-text" class="text-[#39ff14] font-bold truncate"></span>
+                        <button id="worldmap-active-target-focus" type="button" onclick="UI.focusActiveNavTarget()" class="px-1.5 py-0.5 border border-green-700 text-green-300 hover:bg-green-950 text-[10px] font-bold shrink-0">ZEIGEN</button>
+                        <button id="worldmap-active-target-clear" type="button" onclick="UI.loescheNavigation()" class="px-1.5 py-0.5 border border-red-700 text-red-400 hover:bg-red-950 text-[10px] font-bold shrink-0" aria-label="Navigationsziel aufheben" title="Ziel aufheben">✕</button>
+                    </div>
+                </div>
+
                 <div class="absolute bottom-6 left-0 w-full flex justify-center pointer-events-none z-20">
                     <div class="bg-black/90 border border-green-600 px-6 py-3 rounded-lg shadow-lg text-center backdrop-blur pointer-events-auto max-w-[90%]">
                         <div class="text-[10px] text-green-700 tracking-widest uppercase mb-1 border-b border-green-900/50 pb-1">PIP-OS V7.1.0 // GPS MODULE</div>
@@ -185,14 +193,16 @@ Object.assign(UI, {
                      Finger gezogen, ein Klick allein waere mehrdeutig. -->
                 <div id="nav-bestaetigung" class="hidden absolute bottom-32 left-0 w-full justify-center z-30 px-3" style="display: none;">
                     <div class="bg-black/95 border-2 border-yellow-500 px-4 py-3 shadow-[0_0_20px_rgba(255,215,0,0.4)] flex flex-col gap-2 w-full max-w-sm">
-                        <div class="text-[10px] tracking-[0.3em] text-yellow-600 uppercase">Ziel markiert</div>
+                        <div id="nav-bestaetigung-title" class="text-[10px] tracking-[0.3em] text-yellow-600 uppercase">Ziel markiert</div>
+                        <div id="nav-bestaetigung-poi" class="hidden text-sm font-bold text-[#39ff14] items-center gap-1.5 leading-tight"></div>
                         <div class="flex items-baseline justify-between gap-3">
                             <span class="text-2xl font-bold text-yellow-400" id="nav-bestaetigung-ziel">[0, 0]</span>
                             <span class="text-sm text-green-600 text-right" id="nav-bestaetigung-weg">N · 0 Felder</span>
                         </div>
                         <div class="flex gap-2 mt-1">
                             <button id="nav-bestaetigung-ok" onclick="Navigation.bestaetigen()" class="action-button flex-1 border-[#39ff14] text-[#39ff14] py-2 font-bold">ZIEL SETZEN</button>
-                            <button onclick="Navigation.verwerfen()" class="action-button px-3 border-green-800 text-green-600 py-2">VERWERFEN</button>
+                            <button id="nav-bestaetigung-clear" type="button" onclick="UI.clearWorldNavFromPrompt()" class="hidden action-button px-3 border-red-600 text-red-400 py-2 font-bold">AUFHEBEN</button>
+                            <button id="nav-bestaetigung-cancel" onclick="Navigation.verwerfen()" class="action-button px-3 border-green-800 text-green-600 py-2">VERWERFEN</button>
                         </div>
                     </div>
                 </div>

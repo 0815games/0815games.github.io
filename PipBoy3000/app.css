@@ -1736,6 +1736,9 @@
     --tw-bg-opacity: 1;
     background-color: rgb(2 18 2 / var(--tw-bg-opacity, 1))
 }
+.bg-\[\#021202\]\/95 {
+    background-color: rgb(2 18 2 / 0.95)
+}
 .bg-\[\#021216\] {
     --tw-bg-opacity: 1;
     background-color: rgb(2 18 22 / var(--tw-bg-opacity, 1))
@@ -2933,6 +2936,16 @@
 .shadow-\[0_0_12px_rgba\(34\2c 211\2c 238\2c 0\.18\)\] {
     --tw-shadow: 0 0 12px rgba(34,211,238,0.18);
     --tw-shadow-colored: 0 0 12px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.shadow-\[0_0_12px_rgba\(57\2c 255\2c 20\2c 0\.22\)\] {
+    --tw-shadow: 0 0 12px rgba(57,255,20,0.22);
+    --tw-shadow-colored: 0 0 12px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.shadow-\[0_0_14px_rgba\(57\2c 255\2c 20\2c 0\.35\)\] {
+    --tw-shadow: 0 0 14px rgba(57,255,20,0.35);
+    --tw-shadow-colored: 0 0 14px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
 .shadow-\[0_0_15px_\#003300\] {
