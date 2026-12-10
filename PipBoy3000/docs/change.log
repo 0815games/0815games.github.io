@@ -20,6 +20,10 @@
 
 # CHANGELOG
 
+## v14.0.94 (Optionales V.A.T.S.-Kampf-Log & prunkvolle Level-Up-Ankündigung, 2026-11-24)
+- **V.A.T.S.-Kampf-Log optional & mobile Ziel-Buttons geschützt (`templates/combat.html`, `src/ui/ui_render_views.js`, `src/ui/ui_settings.js`, `src/game/game_combat.js`)**: `#combat-log` startet standardmäßig ausgeblendet (`hidden`, per `PipSettings` `combatLog: false`), damit die Schadensleiste auf Mobilgeräten keinen Platz raubt und die Trefferzonen-Buttons niemals verdrängt (`shrink-0` auf schmalen Screens); über `#btn-combat-log-toggle` (`📋 LOG`) im Kampf oder in den System-Einstellungen lässt es sich optional zuschalten.
+- **Prunkvolle Level-Up-Ankündigung (`src/ui/ui_render_overlays.js`, `src/game/game_core.js`, `src/ui/ui_render_core.js`, `shell/style.css`)**: `Game.gainExp` unterstützt Mehrfach-Stufenaufstiege per Schleife und ruft `UI.showLevelUp(...)` auf. Das goldene Vault-Tec-Banner (`#hud-levelup-overlay` in `#main-content`) erscheint prominent mittig mit Schriftzug, Stufe, S.P.E.C.I.A.L.-/Perk-Punkten sowie vollen TP; Level-Ups am Kampfende werden über `flushPendingLevelUp()` direkt beim Zurückkehren auf die Karte eingeblendet.
+
 ## v14.0.93 (HUD-Banner, Karawanen-UX & -Balancing, lebendige NPCs, Biom-Übergänge & Laptop-V.A.T.S., 2026-11-24)
 - **Mission-Banner über der Map statt hinter TP-Leiste (`src/ui/ui_render_overlays.js`)**: `#hud-quest-overlay` wird in `#main-content` montiert (bzw. mit `top-32 z-[4600]` im Fallback), statt bei `top-24 z-[100]` unter `#game-header` (`z-[4500]`) zu verschwinden.
 - **Karawanen-Modal, Späher-Karte & Schrott-Vorschau (`src/ui/ui_render_overlays.js`, `src/game/game_world_logic.js`)**: Gemeinsamer scrollbarer Mittelbereich `#caravan-scroll-body` verhindert winzige Angebotslisten; `previewJunkSale()` zeigt vorab Menge, KK-Ertrag und `+40%`-Erklärung (inkl. Deaktivierung bei 0 Schrott); `buyScoutIntel()` kostet nun `120 KK` (über `getScoutIntelCost()`) und deckt höchstens 2 nahe unentdeckte Orte auf.

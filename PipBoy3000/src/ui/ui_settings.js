@@ -7,6 +7,7 @@
         notifications: true,
         questBanners: true,
         socialPopups: true,
+        combatLog: false,
         sound: true,
         soundVolume: 0.5,
         haptics: true,
@@ -21,7 +22,7 @@
     function sanitize(raw) {
         const out = { ...DEFAULTS };
         if (!raw || typeof raw !== 'object') return out;
-        for (const key of ['notifications', 'questBanners', 'socialPopups', 'sound', 'haptics', 'particles', 'crtEffects', 'crtArtworkTint', 'animations', 'dayNightLighting']) {
+        for (const key of ['notifications', 'questBanners', 'socialPopups', 'combatLog', 'sound', 'haptics', 'particles', 'crtEffects', 'crtArtworkTint', 'animations', 'dayNightLighting']) {
             if (typeof raw[key] === 'boolean') out[key] = raw[key];
         }
         if (['green', 'amber', 'cyan'].includes(raw.pipTheme)) {
@@ -86,6 +87,10 @@
             if (!current.particles && typeof Game !== 'undefined') {
                 Game.particles = [];
                 Game.weatherParticles = [];
+            }
+            if (typeof UI !== 'undefined' && typeof UI.syncCombatLogVisibility === 'function') {
+                UI._combatLogOpen = Boolean(current.combatLog);
+                UI.syncCombatLogVisibility();
             }
         }
     };
@@ -342,6 +347,7 @@ Object.assign(UI, {
                             ${row('crtArtworkTint', 'CRT-ARTWORK-FILTER', 'Tönt alle Bilder klassisch in der Phosphor-Farbe ein.', s.crtArtworkTint)}
                             ${row('animations', 'ANIMATIONEN & ÜBERGÄNGE', 'Vault-/Stadt-Sequenzen und Bildschirm-Rütteln.', s.animations)}
                             ${row('dayNightLighting', 'TAG-/NACHT-LICHT & LAMPE', 'Dynamische Dunkelheit und Taschenlampenkegel.', s.dayNightLighting)}
+                            ${row('combatLog', 'V.A.T.S. KAMPF-LOG', 'Zeigt die Schadens- & Trefferleiste im Kampf standardmäßig an.', s.combatLog)}
                         </div>
                     </div>
                 </div>

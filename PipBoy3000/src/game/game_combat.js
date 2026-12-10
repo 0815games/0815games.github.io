@@ -467,7 +467,10 @@ window.Combat = {
         this.repairState(); // Repariert den Spieler VOR dem Kampf
         if (this._enemyTurnTimer) { clearTimeout(this._enemyTurnTimer); this._enemyTurnTimer = null; }
         this._enemyTurnStartedAt = 0;
-        if (typeof UI !== 'undefined') UI._isAttacking = false;
+        if (typeof UI !== 'undefined') {
+            UI._isAttacking = false;
+            UI._combatLogOpen = Boolean(typeof window !== 'undefined' && window.PipSettings && window.PipSettings.get('combatLog'));
+        }
 
         let enemyData = enemyInput;
         

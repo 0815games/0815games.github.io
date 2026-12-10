@@ -267,6 +267,7 @@ Object.assign(UI, {
             this.updateButtonStates(name);
             this.update();
             if (typeof this.refreshSocialNoticeNow === 'function') this.refreshSocialNoticeNow();
+            if (typeof this.flushPendingLevelUp === 'function') this.flushPendingLevelUp();
             return;
         }
 

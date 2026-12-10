@@ -491,6 +491,104 @@ Object.assign(UI, {
         }, 4500);
     },
 
+    showLevelUp: function(info) {
+        const data = (typeof info === 'number')
+            ? { lvl: info, levelsGained: 1, statPointsGained: 1, perkPointsGained: (info % 3 === 0 ? 1 : 0) }
+            : (info || {});
+        const lvl = Number(data.lvl || (typeof Game !== 'undefined' && Game.state ? Game.state.lvl : 2)) || 2;
+        const levelsGained = Math.max(1, Number(data.levelsGained || 1));
+        const statPts = Math.max(1, Number(data.statPointsGained || levelsGained));
+        const perkPts = Math.max(0, Number(data.perkPointsGained || 0));
+        const maxHp = Number(data.maxHp || (typeof Game !== 'undefined' && Game.state ? Game.state.maxHp : 0)) || 0;
+
+        // Während eines noch laufenden Kampf-Übergangs oder Minispiels kurz vormerken,
+        // damit das Banner prunkvoll mittig auf der Karte erscheint.
+        const currentView = (typeof Game !== 'undefined' && Game.state) ? Game.state.view : null;
+        if (currentView === 'combat') {
+            const prev = this._pendingLevelUp;
+            this._pendingLevelUp = prev ? {
+                lvl,
+                levelsGained: prev.levelsGained + levelsGained,
+                statPointsGained: prev.statPointsGained + statPts,
+                perkPointsGained: prev.perkPointsGained + perkPts,
+                maxHp
+            } : { lvl, levelsGained, statPointsGained: statPts, perkPointsGained: perkPts, maxHp };
+            if (this._pendingLevelUpFallback) clearTimeout(this._pendingLevelUpFallback);
+            this._pendingLevelUpFallback = setTimeout(() => {
+                this._pendingLevelUpFallback = null;
+                if (this._pendingLevelUp && typeof this.flushPendingLevelUp === 'function') {
+                    this.flushPendingLevelUp();
+                }
+            }, 2200);
+            return;
+        }
+
+        const main = document.getElementById('main-content');
+        const view = main || document.getElementById('game-screen') || document.body;
+        if (!view) return;
+
+        let container = document.getElementById('hud-levelup-overlay');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'hud-levelup-overlay';
+            container.className = main
+                ? "absolute inset-0 flex items-center justify-center p-4 pointer-events-none z-[1250]"
+                : "fixed inset-0 flex items-center justify-center p-4 pointer-events-none z-[4650]";
+            view.appendChild(container);
+        }
+
+        if (this._levelUpDismissTimer) {
+            clearTimeout(this._levelUpDismissTimer);
+            this._levelUpDismissTimer = null;
+        }
+        container.innerHTML = '';
+
+        const animOn = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations'));
+        const card = document.createElement('div');
+        card.setAttribute('data-levelup-banner', String(lvl));
+        card.className = "levelup-banner-card relative overflow-hidden w-full max-w-sm bg-black/95 border-2 border-yellow-400 p-5 text-center transition-all duration-500";
+        card.innerHTML = `
+            <div class="levelup-shine-sweep pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-yellow-300/25 to-transparent"></div>
+            <div class="absolute top-1 left-1 w-3 h-3 border-t-2 border-l-2 border-yellow-300 pointer-events-none"></div>
+            <div class="absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 border-yellow-300 pointer-events-none"></div>
+            <div class="absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 border-yellow-300 pointer-events-none"></div>
+            <div class="absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 border-yellow-300 pointer-events-none"></div>
+            <div class="text-yellow-500 font-bold tracking-[0.28em] text-[10px] uppercase mb-1 ${animOn ? 'animate-pulse' : ''}">★ VAULT-TEC BEFÖRDERUNG ★</div>
+            <div class="text-3xl sm:text-4xl font-bold text-yellow-300 tracking-[0.18em] uppercase drop-shadow-[0_0_14px_rgba(250,204,21,0.85)]">LEVEL UP!</div>
+            <div class="text-2xl font-bold text-[#39ff14] tracking-widest mt-1 mb-3 drop-shadow-[0_0_10px_rgba(57,255,20,0.7)]">STUFE ${lvl} ERREICHT</div>
+            <div class="flex flex-col gap-1.5 py-2.5 px-3 border-y border-yellow-700/60 bg-yellow-950/20 font-mono text-xs">
+                <div class="text-yellow-300 font-bold">✨ +${statPts} S.P.E.C.I.A.L.-PUNKT${statPts > 1 ? 'E' : ''}</div>
+                ${perkPts > 0 ? `<div class="text-cyan-300 font-bold">🌟 +${perkPts} PERK-PUNKT${perkPts > 1 ? 'E' : ''} FREIGESCHALTET!</div>` : ''}
+                ${maxHp > 0 ? `<div class="text-[#39ff14]">❤️ TP VOLL AUFGEFÜLLT (${Math.round(maxHp)} TP)</div>` : ''}
+            </div>
+            <div class="text-[10px] font-mono text-yellow-400/80 uppercase tracking-wider mt-2.5">Tippe oben auf deinen Namen zum Verteilen</div>
+        `;
+        container.appendChild(card);
+
+        this._levelUpDismissTimer = setTimeout(() => {
+            card.classList.add('opacity-0', 'scale-95', '-translate-y-2');
+            setTimeout(() => {
+                if (card.parentElement) card.remove();
+                if (container && container.childElementCount === 0) container.remove();
+            }, 500);
+        }, 4800);
+    },
+
+    flushPendingLevelUp: function() {
+        if (!this._pendingLevelUp) return;
+        if (this._pendingLevelUpFallback) {
+            clearTimeout(this._pendingLevelUpFallback);
+            this._pendingLevelUpFallback = null;
+        }
+        const pending = this._pendingLevelUp;
+        this._pendingLevelUp = null;
+        if (typeof Game !== 'undefined' && Game.state && Game.state.view === 'combat') {
+            this._pendingLevelUp = pending;
+            return;
+        }
+        this.showLevelUp(pending);
+    },
+
     showMapLegend: function() {
         const overlay = this.restoreOverlay();
         overlay.style.display = 'flex';
