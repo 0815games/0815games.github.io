@@ -80,8 +80,21 @@ jobs:
         run: |
           # Der Firebase-WEB-Key ist öffentlich und muss in firebase/config.json
           # stehen. Was niemals ins Repo gehört: Service-Accounts, private Keys.
-          if grep -rIl --exclude-dir=node_modules --exclude-dir=.git \
-               -e 'BEGIN [A-Z ]*PRIVATE KEY' -e '"private_key"' . ; then
-            echo "::error::Privater Schlüssel oder Service-Account im Repo gefunden"
-            exit 1
+          # Gesucht wird nach dem echten PEM-Kopf (nicht nach dem Wort) und nach
+          # einem Service-Account-Feld in JSON-Dateien. Die YAML-Dateien sind
+          # ausgenommen, weil dieses Muster hier selbst darin steht.
+          status=0
+          if grep -rIl --exclude-dir=node_modules --exclude-dir=.git --exclude='*.yml' \
+               -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' . ; then
+            echo "::error::Privater Schlüssel im Repo gefunden"; status=1
           fi
+          if grep -rIl --exclude-dir=node_modules --exclude-dir=.git --include='*.json' \
+               -e '"private_key"' -e '"client_email"' . ; then
+            echo "::error::Service-Account im Repo gefunden"; status=1
+          fi
+          # Gegenprobe: die Web-Config MUSS den Key enthalten, sonst ist der
+          # Login kaputt und niemand merkt es bis zum ersten Klick.
+          if ! grep -q 'AIza' stadt-der-flicker/firebase/config.json ; then
+            echo "::error::firebase/config.json enthält keinen apiKey"; status=1
+          fi
+          exit $status
