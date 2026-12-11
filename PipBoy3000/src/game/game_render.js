@@ -1795,7 +1795,7 @@ Object.assign(Game, {
     },
 
     drawTile: function(ctx,x,y,type) {
-        const ts=this.TILE; const cx=x*ts+ts/2; const cy=y*ts+ts/2;
+        const ts=this.TILE; const px=x*ts; const py=y*ts; const cx=px+ts/2; const cy=py+ts/2;
         const dI=(c,cl,s=20)=>{ctx.font=`bold ${s}px VT323, monospace`;ctx.fillStyle=cl;ctx.textAlign="center";ctx.textBaseline="middle";ctx.shadowColor=cl;ctx.shadowBlur=5;ctx.fillText(c,cx,cy);ctx.shadowBlur=0;};
         switch(type){
             case 'R':

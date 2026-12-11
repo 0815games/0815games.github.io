@@ -26,7 +26,7 @@
          externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
          Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter. -->
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
-    <meta name="pipboy-build" content="14.0.95">
+    <meta name="pipboy-build" content="14.0.96">
     
     <script>document.write('<link rel="stylesheet" href="style.css?v=' + Date.now() + '">');</script>
     
@@ -177,6 +177,17 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
             `.trim();
 
             if(reportBox) reportBox.value = fullReport;
+            const stackLines = String(details.stack || 'N/A')
+                .split(/\r?\n/)
+                .map(line => line.trim())
+                .filter(Boolean)
+                .slice(0, 6)
+                .join('\n');
+            window._lastCrashSummary = [
+                `${type}: ${details.msg || 'Unbekannter Fehler'}`,
+                `LOCATION: ${details.url || 'Internal'} : ${details.line || '?'}:${details.col || '?'}`,
+                stackLines && stackLines !== 'N/A' ? `STACK:\n${stackLines}` : null
+            ].filter(Boolean).join('\n').slice(0, 1200);
         }
 
         // Wenn die Firebase-Skripte nicht geladen werden konnten (CDN-Ausfall,
@@ -211,7 +222,7 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
             <textarea id="crash-report-text" class="w-full h-56 bg-[#110000] border-2 border-red-600 text-red-300 font-mono text-xs p-2 mb-4 selectable" readonly></textarea>
             <div class="flex gap-2 w-full flex-wrap">
                 <button onclick="copyCrashReport()" class="action-button flex-1 border-red-500 text-red-400 font-bold">BERICHT KOPIEREN</button>
-                <button onclick="if(typeof UI!=='undefined'&&UI.openQuickBugReport)UI.openQuickBugReport('crash', document.getElementById('crash-report-text')?.value?.slice(0, 260) || null)" class="action-button flex-1 border-yellow-500 text-yellow-400 font-bold">BUG-BOARD</button>
+                <button onclick="if(typeof UI!=='undefined'&&UI.openQuickBugReport)UI.openQuickBugReport('crash', window._lastCrashSummary || document.getElementById('crash-report-text')?.value?.slice(0, 1200) || null)" class="action-button flex-1 border-yellow-500 text-yellow-400 font-bold">BUG-BOARD</button>
                 <button onclick="location.reload()" class="action-button flex-1 border-green-700 text-green-400">NEUSTART</button>
             </div>
         </div>

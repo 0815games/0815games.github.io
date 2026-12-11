@@ -352,7 +352,7 @@
                 playerName: state && state.playerName ? sanitizeBugText(state.playerName, 40) : 'Gast/Login',
                 lvl: state ? Number(state.lvl || 0) : 0,
                 caps: state ? Number(state.caps || 0) : 0,
-                error: autoErrorMsg ? sanitizeBugText(autoErrorMsg, 260) : null,
+                error: autoErrorMsg ? sanitizeBugText(autoErrorMsg, 1200) : null,
                 coop: coopInfo && coopInfo.phase !== 'idle' ? {
                     phase: coopInfo.phase,
                     role: coopInfo.role || null,
@@ -721,7 +721,7 @@
         saveBugReport: async function(errorMsg, userDesc, options = {}) {
             const diagnostics = options.diagnostics || this.collectBugDiagnostics(options.trigger || 'manual', errorMsg);
             const cleanDesc = sanitizeBugText(userDesc || '', 1500) || 'Keine Beschreibung';
-            const cleanError = sanitizeBugText(errorMsg || 'Manuelle Meldung', 260);
+            const cleanError = sanitizeBugText(errorMsg || 'Manuelle Meldung', 1200);
             const consent = options.consent !== false;
             const screenshotDataUrl = options.screenshotDataUrl || null;
 
