@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.96',
+    datum: '2026-11-24',
+    title: 'Ödland-Karten-Crash behoben & vollständige Crash-Reports im Bug-Board',
+    punkte: [
+      'Karten-Crash bei sichtbaren Ödland-Ereignissen behoben (`src/game/game_render.js`): In `Game.drawTile` fehlten die lokalen Kachelkoordinaten `px` und `py` für das Ereignis-Symbol `!`, was beim Betreten oder Erkunden von Sektoren mit Ödland-Begegnungen (z. B. Sektor 2,3) sofort einen `ReferenceError` im Karten-Renderer auslöste.',
+      'Vollständige Fehlerdiagnose beim Crash-Melden (`shell/index.html`, `src/ui/ui_bug_report.js`, `bug-report-api/lib/notion-bug-report.mjs`): Der `BUG-BOARD`-Button im Crash-Overlay übergibt jetzt gezielt Fehlertyp, Meldung, Fundstelle (`LOCATION`) und Stack-Trace (bis 1200 Zeichen) statt den Gesamttext nach 260 Zeichen direkt hinter dem Header abzuschneiden; die Bug-API legt mehrzeilige Crash-Stacks zusätzlich als eigenen Code-Block im Notion-Ticket ab.'
+    ]
+  },
+  {
     version: '14.0.95',
     datum: '2026-11-24',
     title: 'Weltkarte: Einzel-POI-Navigation & aktive Ziel-Markierung',

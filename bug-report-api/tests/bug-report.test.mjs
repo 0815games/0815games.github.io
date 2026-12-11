@@ -189,3 +189,50 @@ test('Rate-Limiter drosselt übermäßige Anfragen pro IP', async () => {
   });
   assert.equal(second.status, 429);
 });
+
+test('Mehrzeilige Crash-Diagnose bleibt bis 1200 Zeichen erhalten und wird als Code-Block angehängt', async () => {
+  let capturedPage = null;
+  const fetchImpl = async (url, init) => {
+    if (url.endsWith('/v1/pages')) {
+      capturedPage = JSON.parse(init.body);
+      return new Response(JSON.stringify({id: 'page-crash'}), {status: 200});
+    }
+    return new Response('unexpected', {status: 500});
+  };
+  const crashSummary = [
+    "RUNTIME_ERROR: ReferenceError: Can't find variable: px",
+    'LOCATION: https://0815games.github.io/PipBoy3000/app.js : 4201:12',
+    'STACK:\ndrawTile@https://0815games.github.io/PipBoy3000/app.js:4201:12\ndraw@https://0815games.github.io/PipBoy3000/app.js:3950:9',
+  ].join('\n');
+
+  const res = await handleBugReportRequest({
+    method: 'POST',
+    origin: 'https://0815games.github.io',
+    env: {NOTION_TOKEN: 'secret_test'},
+    fetchImpl,
+    rawBody: JSON.stringify({
+      consent: true,
+      trigger: 'crash',
+      error: crashSummary,
+      diagnostics: {
+        version: '14.0.96',
+        view: 'map',
+        sector: '2,3',
+        playerName: 'HUGO',
+        error: crashSummary,
+        logs: ['[8:02:55 PM] [PHASE] UI.init fertig'],
+      },
+    }),
+  });
+
+  assert.equal(res.status, 201);
+  assert.ok(capturedPage);
+  const callout = capturedPage.children.find(b => b.type === 'callout');
+  assert.ok(callout);
+  assert.match(callout.callout.rich_text[0].text.content, /Fehler: RUNTIME_ERROR: ReferenceError: Can't find variable: px/);
+  const codeBlocks = capturedPage.children.filter(b => b.type === 'code');
+  assert.equal(codeBlocks.length, 2);
+  assert.match(codeBlocks[0].code.rich_text[0].text.content, /LOCATION: https:\/\/0815games\.github\.io\/PipBoy3000\/app\.js : 4201:12/);
+  assert.match(codeBlocks[0].code.rich_text[0].text.content, /drawTile@/);
+});
+

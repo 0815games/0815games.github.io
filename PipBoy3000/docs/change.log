@@ -20,6 +20,10 @@
 
 # CHANGELOG
 
+## v14.0.96 (Ödland-Karten-Crash behoben & vollständige Crash-Reports im Bug-Board, 2026-11-24)
+- **Karten-Crash bei Ödland-Ereignissen (`!`)-Tile behoben (`src/game/game_render.js`)**: `Game.drawTile` deklariert nun `px = x * ts` und `py = y * ts`, sodass sichtbare `!`-Ereignisfelder (u. a. Sektor `2,3`) beim Rendern keinen `ReferenceError` mehr werfen.
+- **Ungekürzte Crash-Diagnose für das Bug-Board (`shell/index.html`, `src/ui/ui_bug_report.js`, `bug-report-api/lib/notion-bug-report.mjs`)**: `showCrashReport` speichert `window._lastCrashSummary` (`TYPE`, `ERROR MESSAGE`, `LOCATION`, `STACK`), `BUG-BOARD` übergibt diese Zusammenfassung statt eines auf 260 Zeichen im Header abgeschnittenen Ausschnitts, Client und Bug-API erlauben bis zu 1200 Zeichen für `error`, und `createNotionBugPage` legt mehrzeilige Crash-Stacks als eigenen Code-Block ab.
+
 ## v14.0.95 (Weltkarte: Einzel-POI-Navigation & aktive Ziel-Markierung, 2026-11-24)
 - **Einzel-POI-Nachfrage beim Tippen auf der Weltkarte (`src/ui/ui_view_world.js`, `src/ui/ui_navigation.js`, `templates/worldmap.html`, `src/ui/ui_render_views.js`)**: `initWorldMapInteraction` ruft bei einem Treffer über `hitTestWorldPoi` nun `promptWorldPoiNavigation(hitPoi)` auf statt `openWorldPoiWindow(hitPoi)`, sodass nur nach dem gewählten Ort gefragt wird (`#nav-bestaetigung` mit `#nav-bestaetigung-poi`, `HIN NAVIGIEREN` / `ABBRUCH` bzw. `AUFHEBEN`). Der `ORTE`-Button öffnet unverändert die Gesamtliste aller bekannten POIs.
 - **Aktives Ziel auf der Weltkarte sichtbar (`src/ui/ui_view_world.js`, `templates/worldmap.html`, `src/ui/ui_navigation.js`)**: Gesetzte Ziele lösen ihren POI-Namen über `resolveWorldPoiAt` auf und werden direkt auf dem Weltkarten-Canvas (pulsierender `#39ff14`-Zielring, Fadenkreuz-Kerben & dauerhaft sichtbares Label `🎯 ZIEL: <ORT>`), im neuen oberen Weltkarten-Banner `#worldmap-active-target` (`ZEIGEN` & `✕`), in `#world-location-text` sowie in `#worldmap-poi-overlay` (`🎯 ZIEL` + `AUFHEBEN`) klar angezeigt.

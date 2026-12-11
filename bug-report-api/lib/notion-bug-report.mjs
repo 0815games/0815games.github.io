@@ -132,7 +132,7 @@ export function normalizeBugPayload(raw) {
   const view = sanitizeText(diag.view || '', 40);
   const sector = sanitizeText(diag.sector || '', 32);
   const playerName = sanitizeText(diag.playerName || '', 48);
-  const error = sanitizeText(raw.error || diag.error || '', 300);
+  const error = sanitizeText(raw.error || diag.error || '', 1200);
   const description = sanitizeText(raw.description || '', 1500);
   const lastAction = sanitizeText(diag.lastAction || '', 200);
   const screen = sanitizeText(diag.screen || '', 40);
@@ -270,6 +270,9 @@ export async function createNotionBugPage({
     };
   }
 
+  const errorFirstLine = d.error ? d.error.split('\n')[0].trim().slice(0, 240) : '';
+  const hasDetailedError = Boolean(d.error && (d.error.includes('\n') || d.error.length > 240));
+
   const metaLines = [
     `Spiel: ${d.game}`,
     d.version ? `Version: ${d.version}` : null,
@@ -280,7 +283,7 @@ export async function createNotionBugPage({
     d.screen ? `Bildschirm: ${d.screen} (DPR ${d.devicePixelRatio})` : null,
     `Online: ${d.online ? 'ja' : 'nein'}`,
     d.lastAction ? `Letzte Aktion: ${d.lastAction}` : null,
-    d.error ? `Fehler: ${d.error}` : null,
+    errorFirstLine ? `Fehler: ${errorFirstLine}` : null,
     d.userAgent ? `Gerät: ${d.userAgent}` : null,
   ].filter(Boolean);
 
@@ -317,6 +320,19 @@ export async function createNotionBugPage({
       rich_text: [{type: 'text', text: {content: metaLines.join('\n').slice(0, 1900)}}],
     },
   });
+
+  if (hasDetailedError) {
+    for (const chunk of chunkString(d.error, 1800).slice(0, 2)) {
+      children.push({
+        object: 'block',
+        type: 'code',
+        code: {
+          language: 'plain text',
+          rich_text: [{type: 'text', text: {content: chunk}}],
+        },
+      });
+    }
+  }
 
   if (d.logs.length > 0) {
     const logText = d.logs.join('\n');
