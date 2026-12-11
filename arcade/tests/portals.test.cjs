@@ -10,15 +10,15 @@ const games = JSON.parse(fs.readFileSync(path.join(root, 'arcade/games.json'), '
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
 const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
-assert.equal(games.length, 6, 'es gibt genau sechs Spiele');
-assert.deepEqual(games.map(game => game.id), ['pipboy', 'tiny-tycoon-towns', 'ironpath', 'schattengruft', 'stein-und-stahl', 'stadt-der-flicker']);
-assert.equal((html.match(/class="world-node world-/g) || []).length, 6, 'alle sechs Spiele sind als Karten vorhanden');
+assert.equal(games.length, 5, 'es gibt genau fünf Spiele');
+assert.deepEqual(games.map(game => game.id), ['pipboy', 'tiny-tycoon-towns', 'ironpath', 'schattengruft', 'stein-und-stahl']);
+assert.equal((html.match(/class="world-node world-/g) || []).length, 5, 'alle fünf Spiele sind als Karten vorhanden');
 assert.ok(!/<iframe\b/i.test(html), 'Spiele werden direkt geöffnet und nicht eingebettet');
-assert.match(html, /data-dashboard-version="7\.4\.0"/);
+assert.match(html, /data-dashboard-version="7\.3\.0"/);
 assert.match(html, /<title>0815 Games — Game Library<\/title>/);
-assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=7\.4\.0"/);
-assert.match(html, /arcade\/dashboard\.css\?v=7\.4\.0/);
-assert.match(html, /arcade\/dashboard\.js\?v=7\.4\.0/);
+assert.match(html, /rel="manifest" href="manifest\.webmanifest\?v=7\.3\.0"/);
+assert.match(html, /arcade\/dashboard\.css\?v=7\.3\.0/);
+assert.match(html, /arcade\/dashboard\.js\?v=7\.3\.0/);
 assert.match(html, /<nav class="atlas-board" id="atlas-board"/);
 assert.equal((html.match(/class="world-node world-[^"]* is-active/g) || []).length, 1, 'exactly one game is expanded by default');
 assert.ok(!/data-atlas-theme|data-atlas-theme-choice|atlas-theme-switch/i.test(html), 'there is no design picker or theme selection');
@@ -26,7 +26,7 @@ assert.ok(!/world-action|launcher-launch|launcher-step|data-world-step|launcher-
 assert.match(html, /zweites Mal auf das Artwork/i, 'welcome help explains the second-tap launch');
 assert.match(html, /arcade\/icons\/icon-192\.png\?v=4\.0\.0/, 'provided 0815 icon is used in launcher branding');
 assert.match(html, /arcade\/favicon\.svg\?v=4\.0\.0/);
-assert.equal((html.match(/data-world=/g) || []).length, 6, 'all games can be selected directly');
+assert.equal((html.match(/data-world=/g) || []).length, 5, 'all games can be selected directly');
 assert.match(html, /id="theme-help"/);
 assert.match(html, /data-open-theme-help/);
 assert.match(html, /data-close-theme-help/);
@@ -34,7 +34,7 @@ assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
 assert.match(html, /rel="apple-touch-icon" sizes="180x180"/);
 
 const worldMap = new Map([
-  ['pipboy', 'pipboy'], ['towns', 'tiny-tycoon-towns'], ['iron', 'ironpath'], ['crypt', 'schattengruft'], ['steel', 'stein-und-stahl'], ['flicker', 'stadt-der-flicker'],
+  ['pipboy', 'pipboy'], ['towns', 'tiny-tycoon-towns'], ['iron', 'ironpath'], ['crypt', 'schattengruft'], ['steel', 'stein-und-stahl'],
 ]);
 for (const [worldId, gameId] of worldMap) {
   const game = games.find(item => item.id === gameId);
@@ -48,7 +48,7 @@ for (const [worldId, gameId] of worldMap) {
 }
 
 assert.match(css, /\.atlas-board\s*\{[^}]*display:\s*flex/s, 'the single launcher is a horizontal accordion');
-assert.match(css, /\.world-node\.is-active\s*\{[^}]*flex:\s*2\.4 1 0/s, 'Accordion unfolds the selected game');
+assert.match(css, /\.world-node\.is-active\s*\{[^}]*flex:\s*2\.8 1 0/s, 'Accordion unfolds the selected game');
 assert.match(css, /writing-mode:\s*vertical-rl/, 'collapsed cards remain readable as vertical spines');
 assert.match(css, /world-node:not\(\.is-active\)/, 'unselected games remain compact');
 assert.doesNotMatch(css, /data-atlas-theme|bento|cinematic|editorial|atlas-theme-switch|launcher-world-picker/i, 'obsolete design systems and controls are removed');
@@ -75,7 +75,7 @@ assert.equal(manifest.scope, './');
 assert.equal(manifest.theme_color, '#09090b');
 assert.equal(manifest.background_color, '#09090b');
 assert.equal(manifest.icons.length, 3);
-assert.equal(manifest.shortcuts.length, 6);
+assert.equal(manifest.shortcuts.length, 5);
 assert.deepEqual(manifest.shortcuts.map(shortcut => shortcut.url), games.map(game => game.path));
 for (const icon of manifest.icons) {
   const file = path.join(root, icon.src);
@@ -93,11 +93,11 @@ assert.equal(appleIcon.readUInt32BE(20), 180);
 for (const iconPath of ['arcade/icons/apple-touch-icon.png', 'arcade/icons/favicon.ico', 'arcade/icons/favicon-16.png', 'arcade/icons/favicon-32.png', 'arcade/safari-pinned-tab.svg']) {
   assert.ok(fs.existsSync(path.join(root, iconPath)), `Browser-Icon vorhanden: ${iconPath}`);
 }
-assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}7\.4\.0`/);
-assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=7\.4\.0/);
-assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=7\.4\.0/);
+assert.match(serviceWorker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}7\.3\.0`/);
+assert.match(serviceWorker, /\.\/arcade\/dashboard\.css\?v=7\.3\.0/);
+assert.match(serviceWorker, /\.\/arcade\/dashboard\.js\?v=7\.3\.0/);
 assert.match(serviceWorker, /caches\.open\(CACHE_NAME\)/);
 assert.match(html, /V14\.0\.74/, 'Pip-Boy-Karte zeigt aktuelle Version');
 assert.match(html, /Stein &amp; Stahl/, 'Stein & Stahl ist im Launcher verlinkt');
 assert.ok(fs.existsSync(path.join(root, 'stein-und-stahl/assets/key-art.jpg')), 'Key-Art für Stein & Stahl vorhanden');
-console.log('Dashboard-Tests bestanden: einziges Accordion-Design, sechs Spiele, Zwei-Tipp-Steuerung und PWA-Shell.');
+console.log('Dashboard-Tests bestanden: einziges Accordion-Design, fünf Spiele, Zwei-Tipp-Steuerung und PWA-Shell.');

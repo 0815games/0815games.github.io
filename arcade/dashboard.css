@@ -114,8 +114,7 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 }
 .world-node:not(.is-active) { filter: brightness(.68); }
 .world-node.is-active {
-  /* Bei sechs Welten statt fuenf: 2.8 laesst die Leisten zu schmal werden. */
-  flex: 2.4 1 0;
+  flex: 2.8 1 0;
   border-color: #ffffff60;
   filter: none;
   box-shadow: inset 0 -140px 100px -20px #000e, 0 16px 45px #0008;
@@ -214,9 +213,6 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 .brand-steel { color: #fdf1d0; font-family: Georgia, 'Times New Roman', serif; text-shadow: 0 2px 2px #2a1c0d, 0 0 22px #e0b45c66, 0 12px 30px #000d; }
 .brand-steel small { color: #eccb8c; letter-spacing: .26em; }
 .brand-steel strong { font-size: clamp(32px, 5.6vw, 68px); letter-spacing: .05em; line-height: .95; }
-.brand-flicker { color: #fbe9cd; font-family: Georgia, 'Times New Roman', serif; text-shadow: 0 2px 2px #241609, 0 0 20px #c98a4b55, 0 10px 28px #000d; }
-.brand-flicker small { color: #dcb078; letter-spacing: .24em; }
-.brand-flicker strong { font-size: clamp(30px, 5vw, 62px); letter-spacing: .01em; line-height: .94; }
 
 /* Collapsed panels become compact, readable poster spines. */
 .world-node:not(.is-active) .world-index,

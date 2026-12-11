@@ -8,17 +8,11 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": [
-    "standalone",
-    "minimal-ui"
-  ],
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#09090b",
   "theme_color": "#09090b",
-  "categories": [
-    "games",
-    "entertainment"
-  ],
+  "categories": ["games", "entertainment"],
   "icons": [
     {
       "src": "arcade/icons/icon-192.png",
@@ -44,67 +38,31 @@
       "name": "Pip-Boy 3003 starten",
       "short_name": "Pip-Boy 3003",
       "url": "PipBoy3000/index.html",
-      "icons": [
-        {
-          "src": "arcade/icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
+      "icons": [{"src": "arcade/icons/icon-192.png", "sizes": "192x192", "type": "image/png"}]
     },
     {
       "name": "Tiny Tycoon Towns starten",
       "short_name": "Tiny Tycoon",
       "url": "tiny-tycoon-towns/index.html",
-      "icons": [
-        {
-          "src": "arcade/icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
+      "icons": [{"src": "arcade/icons/icon-192.png", "sizes": "192x192", "type": "image/png"}]
     },
     {
       "name": "IronPath starten",
       "short_name": "IronPath",
       "url": "IronPath/index.html",
-      "icons": [
-        {
-          "src": "arcade/icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
+      "icons": [{"src": "arcade/icons/icon-192.png", "sizes": "192x192", "type": "image/png"}]
     },
     {
       "name": "Schattengruft starten",
       "short_name": "Schattengruft",
       "url": "schattengruft/index.html",
-      "icons": [
-        {
-          "src": "arcade/icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
+      "icons": [{"src": "arcade/icons/icon-192.png", "sizes": "192x192", "type": "image/png"}]
     },
     {
       "name": "Stein & Stahl starten",
       "short_name": "Stein & Stahl",
       "url": "stein-und-stahl/index.html",
-      "icons": [
-        {
-          "src": "arcade/icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Stadt der Flicker",
-      "short_name": "Flicker",
-      "description": "Repariere die Stadt, bevor der Winter kommt.",
-      "url": "stadt-der-flicker/index.html"
+      "icons": [{"src": "arcade/icons/icon-192.png", "sizes": "192x192", "type": "image/png"}]
     }
   ]
 }
