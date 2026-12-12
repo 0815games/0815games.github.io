@@ -495,8 +495,11 @@ const UI = {
             return false;
         }
 
-        this.els.gameScreen.classList.remove('hidden');
-        this.els.gameScreen.classList.remove('opacity-0');
+        if (this.els.gameScreen) {
+            this.els.gameScreen.style.display = 'flex';
+            this.els.gameScreen.classList.remove('hidden');
+            this.els.gameScreen.classList.remove('opacity-0');
+        }
 
         // Fenster, die auf dem Login-Schirm nach #pipboy-case gehaengt
         // wurden (dort gibt es keinen Header), gehoeren im Spiel zurueck
@@ -568,7 +571,10 @@ const UI = {
         if(Game.state) { if (!skipSave) Game.saveGame(true); Game.state = null; }
         if(typeof Network !== 'undefined') { await Network.disconnect(); }
         
-        this.els.gameScreen.classList.add('hidden');
+        if (this.els.gameScreen) {
+            this.els.gameScreen.classList.add('hidden', 'opacity-0');
+            this.els.gameScreen.style.display = 'none';
+        }
         if(this.els.charSelectScreen) this.els.charSelectScreen.style.display = 'none'; 
         if(this.els.newCharOverlay) this.els.newCharOverlay.classList.add('hidden');
         if(this.els.deleteOverlay) this.els.deleteOverlay.style.display = 'none';
@@ -616,7 +622,10 @@ const UI = {
         } catch(e) {
             console.error("Offline-Start fehlgeschlagen:", e);
             this.isSystemReady = true;
-            if(this.els.gameScreen) this.els.gameScreen.classList.add('hidden');
+            if (this.els.gameScreen) {
+                this.els.gameScreen.classList.add('hidden', 'opacity-0');
+                this.els.gameScreen.style.display = 'none';
+            }
             if(this.els.loginScreen) this.els.loginScreen.style.display = 'flex';
             showCrashReport("OFFLINE_START_FAILED", {
                 msg: (e && e.message) || String(e),

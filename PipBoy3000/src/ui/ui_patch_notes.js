@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.97',
+    datum: '2026-11-24',
+    title: 'Logout-Header-Fix, Querformat-Optimierung, iOS-Live-Screenshot & Zelt-Navigation',
+    punkte: [
+      'Nach Logout kein sichtbarer Spiel-Header mehr (`shell/style.css`, `src/ui/ui_core.js`): `#game-screen.hidden` setzt jetzt `display: none !important` und `UI.logout()` blendet `#game-screen` explizit aus, sodass XP- und TP-Leiste auf dem Login-Schirm nicht mehr stehen bleiben.',
+      'Kompakter Landscape-Modus & Safe-Area (`shell/style.css`, `shell/index.html`, `templates/worldmap.html`, `templates/camp.html`, `src/ui/ui_view_world.js`): `@media (min-width: 768px)` gilt nicht mehr für flache Smartphone-Querformate (`max-height: 540px`), wodurch Notch/Dynamic-Island-Abstände erhalten bleiben. Login, Burger-Menü, Bug-Report-Modal, Lager-Karten und Weltkarte (feste schmale Kopfleiste, kompakter Zoom, nicht überlappende POI-Labels, freier Kompass) passen vollständig auf `956x418/440`.',
+      'Live-Screenshot zeigt die Karte auch auf iOS Safari (`src/ui/ui_bug_report.js`): `#game-canvas`, `#world-map-canvas` und HUD-Canvases werden direkt auf das Export-Canvas komponiert statt als verschachtelte `<img>` in `<foreignObject>` verloren zu gehen.',
+      'Lager-Button als reine Zelt-Navigation & Betreten per Karte (`src/ui/ui_render_core.js`, `src/ui/ui_navigation.js`, `src/game/game_map.js`): Der Button oben links setzt nach Bestätigung eine Schnell-Navigation direkt zum Zelt auf der Karte; das Zelt betritt man direkt durch Laufen auf das Zelt-Symbol der Sektorkarte.'
+    ]
+  },
+  {
     version: '14.0.96',
     datum: '2026-11-24',
     title: 'Ödland-Karten-Crash behoben & vollständige Crash-Reports im Bug-Board',

@@ -109,6 +109,17 @@ window.Navigation = {
         if (meta && meta.name) ziel.name = String(meta.name);
         if (meta && meta.icon) ziel.icon = String(meta.icon);
         if (meta && meta.type) ziel.type = String(meta.type);
+        if (meta && Number.isFinite(Number(meta.tileX))) ziel.tileX = Number(meta.tileX);
+        if (meta && Number.isFinite(Number(meta.tileY))) ziel.tileY = Number(meta.tileY);
+        if (ziel.type === 'CAMP' && Game.state.camp && Game.state.camp.sector &&
+            Number(Game.state.camp.sector.x) === x && Number(Game.state.camp.sector.y) === y) {
+            if (!Number.isFinite(Number(ziel.tileX)) && Number.isFinite(Number(Game.state.camp.x))) {
+                ziel.tileX = Number(Game.state.camp.x);
+            }
+            if (!Number.isFinite(Number(ziel.tileY)) && Number.isFinite(Number(Game.state.camp.y))) {
+                ziel.tileY = Number(Game.state.camp.y);
+            }
+        }
         Game.state.nav = ziel;
         if (typeof Game.saveGame === 'function') Game.saveGame();
         return ziel;
@@ -209,9 +220,10 @@ window.Navigation = {
         const ziel = this.stand();
         const spieler = this._spieler();
         if (!ziel || !spieler) return null;
-        // Zielmitte: der Marker sitzt im Sektor, die Nadel zeigt auf die Mitte.
-        const zx = ziel.x + 0.5;
-        const zy = ziel.y + 0.5;
+        // Zielmitte: bei Lager-Navigation direkt auf das Zelt-Feld zielen, sonst Sektor-Mitte.
+        const hatZeltFeld = ziel.type === 'CAMP' && Number.isFinite(Number(ziel.tileX)) && Number.isFinite(Number(ziel.tileY));
+        const zx = hatZeltFeld ? (ziel.x + (Number(ziel.tileX) + 0.5) / FELDER) : (ziel.x + 0.5);
+        const zy = hatZeltFeld ? (ziel.y + (Number(ziel.tileY) + 0.5) / FELDER) : (ziel.y + 0.5);
         const dx = (zx - spieler.x) * FELDER;
         const dy = (zy - spieler.y) * FELDER;
         const grad = peilung(dx, dy);
@@ -226,11 +238,16 @@ window.Navigation = {
     },
 
     // Ist das Ziel erreicht? Ein Sektor ist 50 Felder breit, also gilt der
-    // gleiche Sektor als angekommen.
+    // gleiche Sektor als angekommen (beim Zelt exakt das Zelt-Feld).
     angekommen: function() {
         const ziel = this.stand();
         if (!ziel || typeof Game === 'undefined' || !Game.state || !Game.state.sector) return false;
-        return Number(Game.state.sector.x) === ziel.x && Number(Game.state.sector.y) === ziel.y;
+        const imSektor = Number(Game.state.sector.x) === ziel.x && Number(Game.state.sector.y) === ziel.y;
+        if (!imSektor) return false;
+        if (ziel.type === 'CAMP' && Number.isFinite(Number(ziel.tileX)) && Number.isFinite(Number(ziel.tileY)) && Game.state.player) {
+            return Number(Game.state.player.x) === Number(ziel.tileX) && Number(Game.state.player.y) === Number(ziel.tileY);
+        }
+        return true;
     },
 
     // Zeichnet die Nadel in das Element `#nav-pfeil`. Das Ziel ist ein
@@ -340,9 +357,15 @@ window.Navigation = {
         // bleibt die Hauptanzeige; das hier ist die Ergaenzung.
         const text = behaelter.querySelector('[data-nav-text]');
         if (text) {
+            const zeltImSektor = Boolean(
+                info.ziel && info.ziel.type === 'CAMP' &&
+                Number.isFinite(Number(info.ziel.tileX)) &&
+                typeof Game !== 'undefined' && Game.state && Game.state.sector &&
+                Number(Game.state.sector.x) === info.ziel.x && Number(Game.state.sector.y) === info.ziel.y
+            );
             text.textContent = fertig
                 ? 'ZIEL'
-                : `${info.himmel} ${info.sektoren}`;
+                : (zeltImSektor ? `${info.himmel} ${info.felder}F` : `${info.himmel} ${info.sektoren}`);
         }
         const zielPoi = (info.ziel && info.ziel.name)
             ? info.ziel
@@ -550,7 +573,10 @@ window.Navigation = {
             const sx = Number(Game.state.sector.x) || 0;
             const sy = Number(Game.state.sector.y) || 0;
             const a = punkt(sx, sy);
-            const b = punkt(ziel.x, ziel.y);
+            const hatZeltFeld = ziel.type === 'CAMP' && Number.isFinite(Number(ziel.tileX)) && Number.isFinite(Number(ziel.tileY));
+            const b = hatZeltFeld
+                ? { x: (ziel.x * felder + Number(ziel.tileX) + 0.5) * s + ox, y: (ziel.y * felder + Number(ziel.tileY) + 0.5) * s + oy }
+                : punkt(ziel.x, ziel.y);
             ctx.save();
             ctx.strokeStyle = 'rgba(57, 255, 20, 0.45)';
             ctx.lineWidth = 1.5;

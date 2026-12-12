@@ -97,7 +97,90 @@
         return chunks.join('\n');
     }
 
-    function prepareDomClone(target, excludeSelector) {
+    function computeCanvasDrawBox(srcCanvas, cRect, targetRect) {
+        const left = (cRect.left || 0) - (targetRect.left || 0);
+        const top = (cRect.top || 0) - (targetRect.top || 0);
+        const boxW = Math.max(1, cRect.width || srcCanvas.width || 1);
+        const boxH = Math.max(1, cRect.height || srcCanvas.height || 1);
+        let fit = 'fill';
+        try {
+            if (typeof getComputedStyle === 'function') {
+                fit = getComputedStyle(srcCanvas).objectFit || 'fill';
+            }
+        } catch (_) {}
+        if (fit === 'contain' && srcCanvas.width > 0 && srcCanvas.height > 0) {
+            const scale = Math.min(boxW / srcCanvas.width, boxH / srcCanvas.height);
+            const dw = srcCanvas.width * scale;
+            const dh = srcCanvas.height * scale;
+            return {
+                dx: left + (boxW - dw) / 2,
+                dy: top + (boxH - dh) / 2,
+                dw,
+                dh
+            };
+        }
+        return { dx: left, dy: top, dw: boxW, dh: boxH };
+    }
+
+    function isElementVisibleForCapture(el) {
+        let cur = el;
+        while (cur && cur.nodeType === 1) {
+            if (cur.hidden) return false;
+            if (cur.classList && cur.classList.contains('hidden')) return false;
+            if (typeof getComputedStyle === 'function') {
+                try {
+                    const st = getComputedStyle(cur);
+                    if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
+                } catch (_) {}
+            }
+            cur = cur.parentElement;
+        }
+        return true;
+    }
+
+    function collectVisibleCanvases(target, targetRect, excludeSelector) {
+        const result = [];
+        const canvases = target.querySelectorAll('canvas');
+        for (const srcCanvas of canvases) {
+            if (excludeSelector && srcCanvas.closest && srcCanvas.closest(excludeSelector)) continue;
+            if (!srcCanvas.width || !srcCanvas.height) continue;
+            if (!isElementVisibleForCapture(srcCanvas)) continue;
+            const cRect = typeof srcCanvas.getBoundingClientRect === 'function'
+                ? srcCanvas.getBoundingClientRect()
+                : { left: targetRect.left || 0, top: targetRect.top || 0, width: srcCanvas.width, height: srcCanvas.height };
+            if (!cRect || cRect.width < 2 || cRect.height < 2) continue;
+
+            const isSceneCanvas = srcCanvas.id === 'game-canvas' || srcCanvas.id === 'world-map-canvas' ||
+                (cRect.width >= (targetRect.width || 320) * 0.4 && cRect.height >= (targetRect.height || 240) * 0.3);
+
+            let clipRect = null;
+            const vc = srcCanvas.closest ? srcCanvas.closest('#view-container') : null;
+            if (vc && typeof vc.getBoundingClientRect === 'function') {
+                const vcRect = vc.getBoundingClientRect();
+                if (vcRect && vcRect.width > 0 && vcRect.height > 0) {
+                    clipRect = {
+                        x: vcRect.left - (targetRect.left || 0),
+                        y: vcRect.top - (targetRect.top || 0),
+                        w: vcRect.width,
+                        h: vcRect.height
+                    };
+                }
+            }
+            const box = computeCanvasDrawBox(srcCanvas, cRect, targetRect);
+            result.push({
+                srcCanvas,
+                isSceneCanvas,
+                clipRect,
+                dx: box.dx,
+                dy: box.dy,
+                dw: box.dw,
+                dh: box.dh
+            });
+        }
+        return result;
+    }
+
+    function prepareDomClone(target, excludeSelector, hasSceneCanvas = false) {
         const clone = target.cloneNode(true);
         const removeSelectors = ['#hud-xp-hold-fill'];
         if (excludeSelector) removeSelectors.push(excludeSelector);
@@ -133,21 +216,40 @@
             }
         }
 
-        const srcCanvases = target.querySelectorAll('canvas');
+        // Auf iOS Safari / WebKit zeichnet <foreignObject> keine verschachtelten <img src="data:...">-Elemente.
+        // Live-<canvas>-Elemente werden deshalb im Klon durch transparente Platzhalter ersetzt und in
+        // rasterizeForeignObject direkt auf das Ziel-Canvas komponiert.
         const dstCanvases = clone.querySelectorAll('canvas');
-        for (let i = 0; i < srcCanvases.length && i < dstCanvases.length; i++) {
-            const srcCanvas = srcCanvases[i];
-            const dstCanvas = dstCanvases[i];
-            try {
-                const canvasUrl = srcCanvas.toDataURL('image/png');
-                if (canvasUrl && canvasUrl.startsWith('data:image/')) {
-                    const img = document.createElement('img');
-                    img.src = canvasUrl;
-                    img.className = dstCanvas.className;
-                    img.setAttribute('style', dstCanvas.getAttribute('style') || 'display:block;width:100%;height:100%;object-fit:cover;');
-                    dstCanvas.replaceWith(img);
-                }
-            } catch (_) {}
+        for (const dstCanvas of dstCanvases) {
+            const placeholder = document.createElement('div');
+            placeholder.className = dstCanvas.className;
+            placeholder.setAttribute('data-canvas-placeholder', '1');
+            placeholder.setAttribute('style', `${dstCanvas.getAttribute('style') || ''};visibility:hidden;background:transparent;`);
+            dstCanvas.replaceWith(placeholder);
+        }
+
+        if (hasSceneCanvas) {
+            const transparentSelectors = [
+                '#game-screen',
+                '#main-content',
+                '#main-panel',
+                '#view-container',
+                '#map-view',
+                '.pip-window--map',
+                '.worldmap-stage',
+                '.crt-glass-sheen'
+            ];
+            if (clone.id === 'pipboy-case') {
+                clone.style.setProperty('background-color', 'transparent', 'important');
+                clone.style.setProperty('background-image', 'none', 'important');
+            }
+            for (const sel of transparentSelectors) {
+                clone.querySelectorAll(sel).forEach(el => {
+                    el.style.setProperty('background', 'transparent', 'important');
+                    el.style.setProperty('background-color', 'transparent', 'important');
+                    el.style.setProperty('background-image', 'none', 'important');
+                });
+            }
         }
 
         return clone;
@@ -162,17 +264,23 @@
         const outW = Math.max(240, Math.round(width * scale));
         const outH = Math.max(180, Math.round(height * scale));
 
-        const clone = prepareDomClone(target, excludeSelector);
+        const visibleCanvases = collectVisibleCanvases(target, rect, excludeSelector);
+        const sceneCanvases = visibleCanvases.filter(c => c.isSceneCanvas);
+        const overlayCanvases = visibleCanvases.filter(c => !c.isSceneCanvas);
+        const hasSceneCanvas = sceneCanvases.length > 0;
+
+        const clone = prepareDomClone(target, excludeSelector, hasSceneCanvas);
         clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-        clone.style.width = `${width}px`;
-        clone.style.height = `${height}px`;
+        clone.style.setProperty('width', `${width}px`, 'important');
+        clone.style.setProperty('height', `${height}px`, 'important');
+        clone.style.setProperty('max-height', `${height}px`, 'important');
         clone.style.margin = '0';
         clone.style.position = 'relative';
 
         const cssText = collectSameOriginCss();
         const wrapper = document.createElement('div');
         wrapper.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-        wrapper.setAttribute('style', `width:${width}px;height:${height}px;background:#020a02;color:#39ff14;font-family:monospace;overflow:hidden;position:relative;`);
+        wrapper.setAttribute('style', `width:${width}px;height:${height}px;background:${hasSceneCanvas ? 'transparent' : '#020a02'};color:#39ff14;font-family:monospace;overflow:hidden;position:relative;`);
         if (cssText) {
             const styleEl = document.createElement('style');
             styleEl.textContent = cssText;
@@ -191,7 +299,7 @@
                 done = true;
                 resolve(val);
             };
-            const timer = setTimeout(() => finish(null), 420);
+            const timer = setTimeout(() => finish(null), 500);
             const probe = new Image();
             probe.onload = () => { clearTimeout(timer); finish(probe); };
             probe.onerror = () => { clearTimeout(timer); finish(null); };
@@ -208,7 +316,37 @@
 
         ctx.fillStyle = '#020a02';
         ctx.fillRect(0, 0, outW, outH);
+
+        // Ebene 1: Spielfeld-/Weltkarten-Canvases direkt zeichnen (funktioniert auch auf iOS Safari)
+        for (const item of sceneCanvases) {
+            try {
+                ctx.save();
+                if (item.clipRect) {
+                    ctx.beginPath();
+                    ctx.rect(
+                        item.clipRect.x * scale,
+                        item.clipRect.y * scale,
+                        item.clipRect.w * scale,
+                        item.clipRect.h * scale
+                    );
+                    ctx.clip();
+                }
+                ctx.drawImage(item.srcCanvas, item.dx * scale, item.dy * scale, item.dw * scale, item.dh * scale);
+                ctx.restore();
+            } catch (_) {
+                try { ctx.restore(); } catch (_) {}
+            }
+        }
+
+        // Ebene 2: DOM-UI (Header, HUD-Badges, Rahmen, Overlays) darüber zeichnen
         ctx.drawImage(img, 0, 0, outW, outH);
+
+        // Ebene 3: Kleine Overlay-Canvases (z.B. Navigations-Pfeil im HUD) direkt zeichnen
+        for (const item of overlayCanvases) {
+            try {
+                ctx.drawImage(item.srcCanvas, item.dx * scale, item.dy * scale, item.dw * scale, item.dh * scale);
+            } catch (_) {}
+        }
 
         let dataUrl = canvas.toDataURL('image/png');
         if (!dataUrl || !dataUrl.startsWith('data:image/png;base64,') || dataUrl.length < 180) return null;
@@ -263,14 +401,19 @@
         }
 
         let drawY = 58;
-        const liveCanvas = target.querySelector('#game-canvas, canvas');
+        const liveCanvas = target.querySelector('#world-map-canvas, #game-canvas, canvas');
         if (liveCanvas && liveCanvas.width > 0 && liveCanvas.height > 0 && typeof ctx.drawImage === 'function') {
             try {
-                const maxH = Math.min(260, height - 180);
-                ctx.drawImage(liveCanvas, 12, drawY, width - 24, maxH);
+                const maxW = width - 24;
+                const maxH = Math.min(280, height - 150);
+                const fitScale = Math.min(maxW / liveCanvas.width, maxH / liveCanvas.height);
+                const dw = Math.max(1, Math.round(liveCanvas.width * fitScale));
+                const dh = Math.max(1, Math.round(liveCanvas.height * fitScale));
+                const dx = Math.round(12 + (maxW - dw) / 2);
+                ctx.drawImage(liveCanvas, dx, drawY, dw, dh);
                 ctx.strokeStyle = '#166534';
-                ctx.strokeRect(12, drawY, width - 24, maxH);
-                drawY += maxH + 12;
+                ctx.strokeRect(dx, drawY, dw, dh);
+                drawY += dh + 12;
             } catch (_) {}
         }
 
@@ -603,28 +746,34 @@
             overlay.innerHTML = `
                 <div class="bug-modal-card rounded">
                     <h2 class="text-2xl text-red-500 font-bold mb-1 font-vt323 tracking-widest">${title}</h2>
-                    <div class="text-red-300 text-xs font-mono mb-3 border-b border-red-900 pb-2">${subText}</div>
-                    <label for="bug-desc" class="block text-green-500 text-xs mb-1 uppercase tracking-wider">Was stimmt nicht? (1 Satz reicht)</label>
-                    <textarea id="bug-desc" class="w-full bg-black border border-green-700 text-green-400 p-2 font-mono text-sm h-20 focus:border-green-400 outline-none mb-2" placeholder="Kurz beschreiben, was gerade passiert ist..."></textarea>
-                    <div id="bug-screenshot-preview" class="bug-preview-box">
-                        <div class="flex justify-between items-center text-xs text-green-500 font-mono mb-1">
-                            <span>LIVE-SCREENSHOT</span>
-                            <span id="bug-screenshot-state" class="text-yellow-400">Wird erstellt…</span>
+                    <div class="text-red-300 text-xs font-mono mb-2 border-b border-red-900 pb-1.5">${subText}</div>
+                    <div class="bug-modal-grid">
+                        <div class="bug-modal-main flex flex-col">
+                            <label for="bug-desc" class="block text-green-500 text-xs mb-1 uppercase tracking-wider">Was stimmt nicht? (1 Satz reicht)</label>
+                            <textarea id="bug-desc" class="w-full bg-black border border-green-700 text-green-400 p-2 font-mono text-sm h-20 focus:border-green-400 outline-none mb-2" placeholder="Kurz beschreiben, was gerade passiert ist..."></textarea>
+                            <label id="bug-consent-label" class="bug-consent-label">
+                                <input type="checkbox" id="bug-consent-check">
+                                <span>Upload ans 0815-Bug-Board (Notion) bestätigen — Screenshot &amp; Technik-Logs werden gesendet (ohne E-Mail/Passwort).</span>
+                            </label>
+                            <div id="bug-submit-status" class="text-xs font-mono text-yellow-400 min-h-[1.1rem] mb-2"></div>
+                            <div class="flex gap-2">
+                                <button id="btn-bug-send" type="button" class="action-button flex-1 border-red-500 text-red-400 py-2 font-bold">AN BUG-BOARD SENDEN</button>
+                                <button id="btn-bug-close" type="button" class="action-button px-4 border-green-800 text-green-600">ABBRECHEN</button>
+                            </div>
                         </div>
-                        <img id="bug-screenshot-img" class="bug-preview-img hidden" alt="Live-Screenshot-Vorschau">
-                        <label class="flex items-center gap-2 text-xs text-green-400 font-mono mt-1.5 cursor-pointer">
-                            <input type="checkbox" id="bug-include-screenshot" checked>
-                            <span>Screenshot + Diagnose (v${escapeHtml(diagnostics.version)}, ${escapeHtml(diagnostics.view)}, Logzeilen) anhängen</span>
-                        </label>
-                    </div>
-                    <label id="bug-consent-label" class="bug-consent-label">
-                        <input type="checkbox" id="bug-consent-check">
-                        <span>Upload ans 0815-Bug-Board (Notion) bestätigen — Screenshot &amp; Technik-Logs werden gesendet (ohne E-Mail/Passwort).</span>
-                    </label>
-                    <div id="bug-submit-status" class="text-xs font-mono text-yellow-400 min-h-[1.1rem] mb-2"></div>
-                    <div class="flex gap-2">
-                        <button id="btn-bug-send" type="button" class="action-button flex-1 border-red-500 text-red-400 py-2 font-bold">AN BUG-BOARD SENDEN</button>
-                        <button id="btn-bug-close" type="button" class="action-button px-4 border-green-800 text-green-600">ABBRECHEN</button>
+                        <div class="bug-modal-side">
+                            <div id="bug-screenshot-preview" class="bug-preview-box">
+                                <div class="flex justify-between items-center text-xs text-green-500 font-mono mb-1">
+                                    <span>LIVE-SCREENSHOT</span>
+                                    <span id="bug-screenshot-state" class="text-yellow-400">Wird erstellt…</span>
+                                </div>
+                                <img id="bug-screenshot-img" class="bug-preview-img hidden" alt="Live-Screenshot-Vorschau">
+                                <label class="flex items-center gap-2 text-xs text-green-400 font-mono mt-1.5 cursor-pointer">
+                                    <input type="checkbox" id="bug-include-screenshot" checked>
+                                    <span>Screenshot + Diagnose (v${escapeHtml(diagnostics.version)}, ${escapeHtml(diagnostics.view)}, Logzeilen) anhängen</span>
+                                </label>
+                            </div>
+                        </div>
                     </div>
                 </div>
             `;

@@ -26,7 +26,7 @@
          externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
          Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter. -->
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
-    <meta name="pipboy-build" content="14.0.96">
+    <meta name="pipboy-build" content="14.0.97">
     
     <script>document.write('<link rel="stylesheet" href="style.css?v=' + Date.now() + '">');</script>
     
@@ -249,34 +249,38 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
             </div>
 
             <div id="login-content" class="hidden w-full flex-col items-center">
-                <div class="text-[10px] tracking-[0.26em] text-green-500/80 uppercase mb-2 border-b border-green-900/70 pb-1 w-full">ROBCO INDUSTRIES UNIFIED OS // VAULT 101</div>
-                <div class="relative w-20 h-20 mb-2 flex items-center justify-center rounded-full border border-green-700/70 bg-[#031304] shadow-[0_0_20px_rgba(57,255,20,0.22)]">
-                    <img src="icon-192.png" alt="Pip-Boy 3003 Emblem" class="w-16 h-16 object-contain artwork-soft">
+                <div class="login-brand-col flex flex-col items-center w-full">
+                    <div class="text-[10px] tracking-[0.26em] text-green-500/80 uppercase mb-2 border-b border-green-900/70 pb-1 w-full">ROBCO INDUSTRIES UNIFIED OS // VAULT 101</div>
+                    <div class="login-emblem relative w-20 h-20 mb-2 flex items-center justify-center rounded-full border border-green-700/70 bg-[#031304] shadow-[0_0_20px_rgba(57,255,20,0.22)]">
+                        <img src="icon-192.png" alt="Pip-Boy 3003 Emblem" class="w-16 h-16 object-contain artwork-soft">
+                    </div>
+                    <h1 class="login-heading text-5xl md:text-6xl font-bold glow-text mb-1 leading-none">PIP-BOY 3003</h1>
+                    <div id="login-title" class="text-lg mb-3 opacity-80 animate-pulse tracking-widest">AUTHENTICATION REQUIRED</div>
                 </div>
-                <h1 class="text-5xl md:text-6xl font-bold glow-text mb-1 leading-none">PIP-BOY 3003</h1>
-                <div id="login-title" class="text-lg mb-3 opacity-80 animate-pulse tracking-widest">AUTHENTICATION REQUIRED</div>
-                <form id="login-form" onsubmit="event.preventDefault();" autocomplete="off" class="w-full">
-                    <input type="email" id="login-email" class="login-input" placeholder="E-MAIL" autofocus autocomplete="username">
-                    <input type="password" id="login-pass" class="login-input mt-2" placeholder="PASSWORT" autocomplete="current-password">
-                </form>
-                <button id="btn-login" class="action-button w-full py-3 font-bold text-xl mb-2 mt-4">LOGIN</button>
-                <button id="btn-toggle-register" class="text-sm text-yellow-400 hover:text-yellow-200 cursor-pointer mb-4 underline bg-transparent border-none">Noch kein Account? Hier registrieren</button>
-                <button id="btn-offline" class="text-sm text-green-400 hover:text-green-200 cursor-pointer mb-4 underline bg-transparent border-none" onclick="merkeAktion('Klick: Ohne Anmeldung spielen'); UI.startOffline()">Ohne Anmeldung spielen</button>
-                <div class="flex gap-2 w-full">
-                    <button id="btn-manual-login" class="action-button flex-1 py-2 font-bold text-lg border-yellow-400 text-yellow-400" onclick="UI.showManualOverlay()">ANLEITUNG</button>
-                    <button id="btn-changelog" class="action-button flex-1 py-2 font-bold text-lg" onclick="UI.showPatchNotes()">PATCH-NOTIZEN</button>
-                </div>
-                
-                <button onclick="window.location.href='admin.html'" class="mt-2 text-[10px] text-gray-600 hover:text-red-500 border border-transparent hover:border-red-900 px-2 py-1 transition-colors uppercase tracking-widest cursor-pointer bg-transparent">
-                    [ ADMIN TERMINAL ACCESS ]
-                </button>
+                <div class="login-form-col flex flex-col items-center w-full">
+                    <form id="login-form" onsubmit="event.preventDefault();" autocomplete="off" class="w-full">
+                        <input type="email" id="login-email" class="login-input" placeholder="E-MAIL" autofocus autocomplete="username">
+                        <input type="password" id="login-pass" class="login-input mt-2" placeholder="PASSWORT" autocomplete="current-password">
+                    </form>
+                    <button id="btn-login" class="action-button w-full py-3 font-bold text-xl mb-2 mt-4">LOGIN</button>
+                    <button id="btn-toggle-register" class="text-sm text-yellow-400 hover:text-yellow-200 cursor-pointer mb-4 underline bg-transparent border-none">Noch kein Account? Hier registrieren</button>
+                    <button id="btn-offline" class="text-sm text-green-400 hover:text-green-200 cursor-pointer mb-4 underline bg-transparent border-none" onclick="merkeAktion('Klick: Ohne Anmeldung spielen'); UI.startOffline()">Ohne Anmeldung spielen</button>
+                    <div class="flex gap-2 w-full">
+                        <button id="btn-manual-login" class="action-button flex-1 py-2 font-bold text-lg border-yellow-400 text-yellow-400" onclick="UI.showManualOverlay()">ANLEITUNG</button>
+                        <button id="btn-changelog" class="action-button flex-1 py-2 font-bold text-lg" onclick="UI.showPatchNotes()">PATCH-NOTIZEN</button>
+                    </div>
+                    
+                    <button onclick="window.location.href='admin.html'" class="mt-2 text-[10px] text-gray-600 hover:text-red-500 border border-transparent hover:border-red-900 px-2 py-1 transition-colors uppercase tracking-widest cursor-pointer bg-transparent">
+                        [ ADMIN TERMINAL ACCESS ]
+                    </button>
 
-                <div id="login-status" class="mt-4 text-yellow-400 min-h-[1.5em] text-sm font-mono break-words"></div>
-                <div id="offline-hinweis" class="hidden mt-2 p-2 border border-yellow-600 bg-yellow-900/20 text-yellow-300 text-xs">
-                    Die Verbindung zu Vault-Tec kam nicht zustande (Firebase-Skripte nicht geladen).
-                    Du kannst trotzdem spielen — der Fortschritt liegt auf diesem Gerät.
+                    <div id="login-status" class="mt-4 text-yellow-400 min-h-[1.5em] text-sm font-mono break-words"></div>
+                    <div id="offline-hinweis" class="hidden mt-2 p-2 border border-yellow-600 bg-yellow-900/20 text-yellow-300 text-xs">
+                        Die Verbindung zu Vault-Tec kam nicht zustande (Firebase-Skripte nicht geladen).
+                        Du kannst trotzdem spielen — der Fortschritt liegt auf diesem Gerät.
+                    </div>
+                    <div class="login-version-row mt-4 text-xs text-[#1aff1a] opacity-50 border-t border-[#1aff1a]/30 pt-2 w-full">VERSION <span id="login-version-display">LOADING...</span></div>
                 </div>
-                <div class="mt-4 text-xs text-[#1aff1a] opacity-50 border-t border-[#1aff1a]/30 pt-2 w-full">VERSION <span id="login-version-display">LOADING...</span></div>
             </div>
         </div>
     </div>

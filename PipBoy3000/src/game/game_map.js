@@ -410,6 +410,16 @@ Object.assign(Game, {
 
         if(typeof Network!=='undefined') Network.sendHeartbeat();
 
+        if (!(this.state.dungeonLevel > 0) && this.state.camp && this.state.camp.sector &&
+            Number(this.state.camp.sector.x) === Number(this.state.sector.x) &&
+            Number(this.state.camp.sector.y) === Number(this.state.sector.y) &&
+            nx === Number(this.state.camp.x) && ny === Number(this.state.camp.y)) {
+            if (typeof UI !== 'undefined' && typeof UI.switchView === 'function') {
+                UI.switchView('camp');
+            }
+            return;
+        }
+
         if(t==='V') { 
             if(typeof UI !== 'undefined' && typeof UI.enterVault === 'function') {
                 UI.enterVault(); 
