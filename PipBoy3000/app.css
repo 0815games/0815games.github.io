@@ -875,6 +875,9 @@
 .max-w-\[calc\(100\%-1\.5rem\)\] {
     max-width: calc(100% - 1.5rem)
 }
+.max-w-\[calc\(100\%-5\.5rem\)\] {
+    max-width: calc(100% - 5.5rem)
+}
 .max-w-full {
     max-width: 100%
 }
@@ -2988,8 +2991,8 @@
     --tw-shadow-colored: 0 0 15px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
-.shadow-\[0_0_15px_rgba\(250\2c 204\2c 21\2c 0\.5\)\] {
-    --tw-shadow: 0 0 15px rgba(250,204,21,0.5);
+.shadow-\[0_0_15px_rgba\(250\2c 204\2c 21\2c 0\.45\)\] {
+    --tw-shadow: 0 0 15px rgba(250,204,21,0.45);
     --tw-shadow-colored: 0 0 15px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
@@ -3015,6 +3018,11 @@
 }
 .shadow-\[0_0_15px_rgba\(57\2c 255\2c 20\2c 0\.4\)\] {
     --tw-shadow: 0 0 15px rgba(57,255,20,0.4);
+    --tw-shadow-colored: 0 0 15px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.shadow-\[0_0_15px_rgba\(57\2c 255\2c 20\2c 0\.45\)\] {
+    --tw-shadow: 0 0 15px rgba(57,255,20,0.45);
     --tw-shadow-colored: 0 0 15px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
@@ -3523,6 +3531,9 @@
 }
 .hover\:bg-yellow-950\/40:hover {
     background-color: rgb(66 32 6 / 0.4)
+}
+.hover\:bg-yellow-950\/60:hover {
+    background-color: rgb(66 32 6 / 0.6)
 }
 .hover\:bg-yellow-950\/70:hover {
     background-color: rgb(66 32 6 / 0.7)

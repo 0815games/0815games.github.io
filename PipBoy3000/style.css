@@ -33,7 +33,7 @@
     overflow: hidden !important; /* Kein Scrollen am Gehäuse selbst */
 }
 
-@media (min-width: 768px) {
+@media (min-width: 768px) and (min-height: 541px) {
     #pipboy-case {
         height: 95vh !important;
         border-radius: 28px;
@@ -269,6 +269,10 @@
     overflow: hidden !important;
     width: 100%;
     min-height: 0; /* WICHTIG: Damit Flex-Kinder scrollen können */
+}
+#game-screen.hidden,
+#game-screen[hidden] {
+    display: none !important;
 }
 
 #main-content {
@@ -1870,5 +1874,295 @@ body[data-pip-theme="cyan"] .border-green-800,
 body[data-pip-theme="cyan"] .border-green-900 { border-color: #0284c7; }
 body[data-pip-theme="cyan"] .glow-text,
 body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 189, 248, 0.8), 0 0 12px rgba(56, 189, 248, 0.4); }
+
+/* --- KOMPAKTER LANDSCAPE-MODUS (z.B. iPhone Querformat ~956x418/440 + Notch/Dynamic Island) --- */
+@media (max-height: 540px) {
+    #pipboy-case {
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        border-radius: 14px;
+        padding: max(4px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    }
+    .pip-hardware-bar {
+        display: none;
+    }
+    #game-header .hud-xp {
+        height: 13px;
+    }
+    .hud-leiste {
+        min-height: 2.35rem;
+        padding: 0.16rem 0.45rem;
+        gap: 0.35rem;
+    }
+    .hud-char {
+        min-height: 1.95rem;
+    }
+    .hud-leben {
+        height: 1.45rem;
+    }
+    #game-header #btn-menu-toggle {
+        width: 2.35rem;
+        height: 2.2rem;
+        font-size: 1.45rem;
+    }
+    #game-toast-container {
+        top: max(3.6rem, calc(env(safe-area-inset-top, 0px) + 3.4rem)) !important;
+    }
+    .login-box {
+        min-height: 0 !important;
+        max-height: calc(100% - 0.4rem) !important;
+        overflow-y: auto !important;
+        justify-content: flex-start !important;
+        padding: 0.65rem 0.9rem !important;
+        width: min(96%, 38rem);
+    }
+    .login-box > #boot-sequence {
+        width: 100%;
+        padding: 0.25rem 0;
+    }
+    #boot-sequence #boot-log {
+        height: 5.5rem;
+    }
+    .unter-header-fenster {
+        padding: 0.3rem;
+    }
+    .pip-window {
+        padding: 0.38rem 0.55rem;
+    }
+    .pip-window--map {
+        padding: 0;
+    }
+    .pip-header {
+        padding-bottom: 0.24rem;
+        margin-bottom: 0.35rem;
+    }
+    .pip-title {
+        font-size: 1.18rem;
+    }
+    .pip-modal-box {
+        padding: 0.7rem 0.85rem;
+        max-height: 100%;
+    }
+    .pip-system-dialog {
+        padding: 0.85rem 1rem;
+        max-height: 92dvh;
+    }
+    .pip-system-dialog h2 {
+        margin: 0.5rem 0 0.4rem;
+        font-size: 1.45rem;
+    }
+    .pip-system-dialog p {
+        margin-bottom: 0.85rem;
+        font-size: 1.05rem;
+    }
+    .pip-system-dialog .pip-dialog-button {
+        min-height: 2.35rem;
+        font-size: 1.05rem;
+    }
+
+    /* Sektorkarte: kompaktere HUD-Ecken lassen mehr vom Spielfeld frei */
+    #map-view .sector-hud-top {
+        top: 0.35rem;
+        gap: 0.35rem;
+    }
+    #map-view .sector-hud-top #val-sector-display {
+        padding: 0.12rem 0.5rem;
+        font-size: 0.78rem;
+    }
+    #map-view .sector-hud-stack {
+        inset: 0.35rem !important;
+        gap: 0.25rem;
+    }
+    #map-view #btn-camp-overlay {
+        padding: 0.22rem 0.45rem;
+    }
+    #map-view #btn-camp-overlay .text-xl {
+        font-size: 1rem;
+    }
+    #map-view #hud-mission-tracker {
+        max-width: 14.5rem;
+        font-size: 0.75rem;
+        padding: 0.22rem 0.45rem;
+    }
+
+    /* Weltkarte im Querformat: Leiste über dem Canvas statt darüber schwebend */
+    .pip-window--map .worldmap-header.pip-header--floating {
+        position: relative;
+        top: auto;
+        left: auto;
+        right: auto;
+        padding: 0.2rem 0.45rem;
+        border: 0;
+        border-bottom: 1px solid rgba(57, 255, 20, 0.55);
+        background: rgba(2, 10, 2, 0.96);
+        box-shadow: none;
+    }
+    .pip-window--map #worldmap-active-target {
+        top: 0.35rem;
+        left: 0.45rem;
+        transform: none;
+        max-width: calc(100% - 5.25rem);
+    }
+    .pip-window--map .worldmap-gps-bar {
+        bottom: 0.3rem;
+        justify-content: flex-start;
+        padding-left: 0.45rem;
+        padding-right: 4.5rem;
+    }
+    .pip-window--map .worldmap-gps-card {
+        max-width: 100%;
+        padding: 0.18rem 0.5rem;
+        text-align: left;
+    }
+    .pip-window--map .worldmap-gps-title {
+        display: none;
+    }
+    .pip-window--map #world-location-text {
+        font-size: 0.78rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .pip-window--map #nav-bestaetigung {
+        bottom: 2.35rem;
+    }
+    .pip-window--map #nav-bestaetigung .pip-modal-box {
+        padding: 0.55rem 0.75rem;
+        gap: 0.25rem;
+    }
+    .pip-window--map #nav-bestaetigung .action-button {
+        min-height: 2.1rem;
+        padding: 0.2rem 0.5rem;
+        font-size: 1rem;
+    }
+}
+
+@media (max-height: 540px) and (min-width: 600px) {
+    .login-box {
+        width: min(96%, 46rem);
+    }
+    #login-content.flex {
+        display: grid !important;
+        grid-template-columns: 0.88fr 1.12fr;
+        column-gap: 1.15rem;
+        align-items: center;
+    }
+    #login-content .login-emblem {
+        width: 3.5rem;
+        height: 3.5rem;
+        margin-bottom: 0.35rem;
+    }
+    #login-content .login-emblem img {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+    #login-content .login-heading {
+        font-size: 2.35rem;
+    }
+    #login-content #login-title {
+        font-size: 0.9rem;
+        margin-bottom: 0.25rem;
+    }
+    #login-content #login-form {
+        gap: 0.35rem;
+        margin-bottom: 0.35rem;
+    }
+    #login-content input.login-input {
+        font-size: 1rem;
+        padding: 0.32rem 0.5rem;
+        margin-top: 0;
+    }
+    #login-content #btn-login {
+        min-height: 2.2rem;
+        padding: 0.25rem 0.6rem;
+        margin: 0.25rem 0;
+        font-size: 1.1rem;
+    }
+    #login-content #btn-toggle-register,
+    #login-content #btn-offline {
+        margin-bottom: 0.2rem;
+        font-size: 0.8rem;
+    }
+    #login-content .action-button {
+        min-height: 2rem;
+        padding: 0.2rem 0.5rem;
+        font-size: 0.95rem;
+    }
+    #login-content #login-status,
+    #login-content .login-version-row {
+        margin-top: 0.25rem;
+        padding-top: 0.25rem;
+    }
+
+    /* Bug-Report-Modal im Landscape als übersichtliches Zweispaltengitter */
+    .bug-modal-card {
+        max-width: 48rem;
+        padding: 0.6rem 0.85rem;
+    }
+    .bug-modal-card h2 {
+        font-size: 1.35rem;
+        line-height: 1.05;
+    }
+    .bug-modal-grid {
+        display: grid;
+        grid-template-columns: 1.15fr 0.85fr;
+        gap: 0.7rem;
+        align-items: start;
+    }
+    .bug-modal-card #bug-desc {
+        height: 3.6rem;
+        margin-bottom: 0.35rem;
+    }
+    .bug-modal-card .bug-consent-label {
+        padding: 0.32rem 0.45rem;
+        margin-bottom: 0.35rem;
+        font-size: 0.8rem;
+    }
+    .bug-modal-card .action-button {
+        min-height: 2.2rem;
+        padding: 0.25rem 0.55rem;
+        font-size: 1.05rem;
+    }
+    .bug-preview-box {
+        margin-bottom: 0;
+        padding: 0.32rem;
+    }
+    .bug-preview-img {
+        max-height: 8.75rem;
+    }
+
+    /* Burger-Menü im Landscape als kompaktes 2-Spalten-Panel */
+    #main-nav {
+        width: min(25rem, 92vw);
+    }
+    #main-nav .menu-seite:not([hidden]) {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.3rem;
+    }
+    #main-nav .menu-kopf {
+        grid-column: 1 / -1;
+    }
+    #main-nav .action-button {
+        min-height: 2.05rem;
+        padding: 0.2rem 0.55rem;
+        font-size: 1rem;
+        margin: 0;
+    }
+
+    /* Lager-Aktionskarten im Landscape nebeneinander statt 2x2 */
+    #camp-main-actions.camp-actions-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.5rem;
+    }
+    #camp-main-actions.camp-actions-grid > button {
+        min-height: 5.5rem;
+        padding: 0.5rem 0.35rem;
+    }
+    #camp-main-actions.camp-actions-grid > button img {
+        width: 2.25rem;
+        height: 2.25rem;
+    }
+}
 
 

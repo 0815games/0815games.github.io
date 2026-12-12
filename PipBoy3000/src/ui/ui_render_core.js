@@ -115,30 +115,42 @@ Object.assign(UI, {
             this.els.ammo.setAttribute('aria-label', ammoType ? `${ammoName}: ${ammoCount}` : 'Keine Munition benötigt');
         }
 
-        // Camp Button
+        // Camp Button: vor dem Bau = BAUEN; danach = reine Schnell-Navigation zum Zelt auf der Karte.
         const campBtn = document.getElementById('btn-camp-overlay');
         if(campBtn) {
             const hasKit = Game.state.inventory && Game.state.inventory.some(i => i.id === 'camp_kit');
-            const campDeployed = !!Game.state.camp;
-            const inCampSector = campDeployed && 
-                                 Game.state.camp.sector.x === Game.state.sector.x && 
-                                 Game.state.camp.sector.y === Game.state.sector.y;
+            const campDeployed = !!(Game.state.camp && Game.state.camp.sector);
+            const activeNav = (typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function')
+                ? Navigation.stand()
+                : (Game.state.nav || null);
+            const campNavActive = Boolean(
+                campDeployed && activeNav &&
+                Number(activeNav.x) === Number(Game.state.camp.sector.x) &&
+                Number(activeNav.y) === Number(Game.state.camp.sector.y) &&
+                activeNav.type === 'CAMP'
+            );
 
             if (campDeployed) {
-                if (inCampSector) {
-                    campBtn.classList.remove('hidden');
-                    campBtn.className = "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_15px_rgba(250,204,21,0.5)] cursor-pointer bg-black/90 animate-pulse border-yellow-400 text-yellow-400";
-                    campBtn.innerHTML = '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">LAGER</span>';
-                    campBtn.onclick = () => UI.switchView('camp');
-                } else {
-                    campBtn.classList.add('hidden');
-                }
+                campBtn.classList.remove('hidden');
+                campBtn.className = campNavActive
+                    ? "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_15px_rgba(57,255,20,0.45)] cursor-pointer bg-black/90 border-[#39ff14] text-[#39ff14] hover:bg-green-950 transition-colors"
+                    : "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_15px_rgba(250,204,21,0.45)] cursor-pointer bg-black/90 border-yellow-400 text-yellow-400 hover:bg-yellow-950/60 transition-colors";
+                campBtn.innerHTML = campNavActive
+                    ? '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">NAVI AKTIV</span>'
+                    : '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">LAGER</span>';
+                campBtn.title = `Schnell-Navigation zum Zelt [${Game.state.camp.sector.x}, ${Game.state.camp.sector.y}] setzen`;
+                campBtn.onclick = () => {
+                    if (typeof UI !== 'undefined' && typeof UI.navigateToCamp === 'function') {
+                        UI.navigateToCamp();
+                    }
+                };
             } else {
                 const campBlocked = window.GameCampRules && window.GameCampRules.blockReason(Game.state);
                 if (hasKit && !campBlocked) {
                     campBtn.classList.remove('hidden');
                     campBtn.className = "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_10px_rgba(57,255,20,0.4)] cursor-pointer bg-black/90 border-green-500 text-green-500 hover:bg-green-900 transition-colors";
                     campBtn.innerHTML = '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">BAUEN</span>';
+                    campBtn.title = 'Lager hier errichten';
                     campBtn.onclick = () => Game.deployCamp();
                 } else {
                     campBtn.classList.add('hidden');
@@ -183,6 +195,64 @@ Object.assign(UI, {
         if (typeof this.updateQuickbar === 'function') {
             this.updateQuickbar();
         }
+    },
+
+    navigateToCamp: async function() {
+        if (typeof Game === 'undefined' || !Game.state || !Game.state.camp || !Game.state.camp.sector) return false;
+        const camp = Game.state.camp;
+        const sx = Number(camp.sector.x);
+        const sy = Number(camp.sector.y);
+        const tx = Number.isFinite(Number(camp.x)) ? Number(camp.x) : 25;
+        const ty = Number.isFinite(Number(camp.y)) ? Number(camp.y) : 25;
+
+        const bereitsAktiv = typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function'
+            && (() => {
+                const s = Navigation.stand();
+                return Boolean(s && Number(s.x) === sx && Number(s.y) === sy && s.type === 'CAMP');
+            })();
+
+        if (bereitsAktiv) {
+            const loeschen = (typeof window !== 'undefined' && window.PipDialog && typeof window.PipDialog.confirm === 'function')
+                ? await window.PipDialog.confirm({
+                    titel: 'LAGER-NAVIGATION',
+                    text: `Navigation zum Zelt in Sektor [${sx}, ${sy}] (Feld ${tx},${ty}) ist aktiv. Ziel aufheben?`,
+                    bestaetigen: 'AUFHEBEN',
+                    abbrechen: 'BEHALTEN'
+                })
+                : true;
+            if (loeschen && typeof Navigation !== 'undefined' && typeof Navigation.loeschen === 'function') {
+                Navigation.loeschen();
+                if (typeof this.update === 'function') this.update();
+                if (typeof this.log === 'function') this.log('Lager-Navigation aufgehoben.', 'text-green-700');
+            }
+            return false;
+        }
+
+        const bestaetigt = (typeof window !== 'undefined' && window.PipDialog && typeof window.PipDialog.confirm === 'function')
+            ? await window.PipDialog.confirm({
+                titel: 'NAVIGATION ZUM ZELT',
+                text: `Schnell-Navigation zum Zelt auf der Karte setzen? Sektor [${sx}, ${sy}] · Feld [${tx}, ${ty}]`,
+                bestaetigen: 'ZIEL SETZEN',
+                abbrechen: 'ABBRECHEN'
+            })
+            : true;
+        if (!bestaetigt) return false;
+
+        if (typeof Navigation !== 'undefined' && typeof Navigation.setzen === 'function') {
+            Navigation.setzen(sx, sy, {
+                icon: '⛺',
+                name: 'Eigenes Lager',
+                type: 'CAMP',
+                tileX: tx,
+                tileY: ty
+            });
+            if (typeof Navigation.aktualisiere === 'function') Navigation.aktualisiere();
+        }
+        if (typeof this.update === 'function') this.update();
+        if (typeof this.log === 'function') {
+            this.log(`🧭 Navigation zum Zelt [${sx}, ${sy}] (Feld ${tx},${ty}) gesetzt!`, 'text-[#39ff14]');
+        }
+        return true;
     },
 
     shakeView: function() {
@@ -240,14 +310,14 @@ Object.assign(UI, {
                          rechts daneben, in derselben Zeile: er gehoert zur
                          Sektor-Anzeige, nicht zur Karte. Versteckt, solange
                          kein Ziel gesetzt ist (Navigation.aktualisiere()). -->
-                    <div class="absolute top-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 z-20">
+                    <div class="sector-hud-top absolute top-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 z-20">
                         <div id="val-sector-display" onclick="UI.switchView('worldmap')" class="bg-black/80 border border-green-500 text-green-500 px-3 py-1 text-sm font-bold tracking-widest whitespace-nowrap shadow-[0_0_10px_#39ff14] cursor-pointer hover:text-yellow-400 hover:border-yellow-500 transition-all active:scale-95 group rounded">🌍 SEKTOR [?,?]</div>
                         <button id="nav-pfeil" onclick="UI.oeffneNavigation()" class="hidden shrink-0 bg-black/85 border border-[#39ff14] rounded px-1.5 py-1 items-center gap-1 shadow-[0_0_10px_rgba(57,255,20,0.5)] cursor-pointer hover:border-yellow-400" title="Navigation" style="display: none;">
                             <canvas width="26" height="26" class="block"></canvas>
                             <span data-nav-text class="text-[11px] font-bold text-[#39ff14] tracking-wider leading-none whitespace-nowrap"></span>
                         </button>
                     </div>
-                    <div class="absolute inset-3 flex flex-col justify-between items-start gap-2 z-20 pointer-events-none">
+                    <div class="sector-hud-stack absolute inset-3 flex flex-col justify-between items-start gap-2 z-20 pointer-events-none">
                         <button id="btn-camp-overlay" type="button" class="hidden pointer-events-auto bg-black/90 border-2 border-green-500 text-green-500 px-2.5 py-1.5 hover:bg-green-900 transition-all shadow-[0_0_15px_rgba(57,255,20,0.4)] cursor-pointer flex flex-col items-center">
                             <span class="text-xl leading-none">⛺</span>
                             <span class="text-xs font-bold leading-tight">BAUEN</span>

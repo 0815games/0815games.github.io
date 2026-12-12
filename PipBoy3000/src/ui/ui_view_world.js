@@ -617,7 +617,8 @@ Object.assign(UI, {
 
     centerMapOnPlayer: function(cvs, rect) {
         if(!Game.state) return;
-        this.mapState.scale = 3; 
+        const compact = Boolean(rect && ((rect.height > 0 && rect.height < 360) || (rect.width > 0 && rect.width < 360)));
+        this.mapState.scale = compact ? 2 : 3;
         const globalX = Game.state.sector.x * Game.MAP_W + Game.state.player.x;
         const globalY = Game.state.sector.y * Game.MAP_H + Game.state.player.y;
         this.mapState.offsetX = (rect.width / 2) - (globalX * this.mapState.scale);
@@ -769,6 +770,33 @@ Object.assign(UI, {
         // 5. FIX: DYNAMISCHE POIs (Hauptorte + entdeckte Dungeons) als Taktik-Plaketten zeichnen
         const activePOIs = this.collectWorldPois().filter(p => p.type !== 'CAMP');
         const activeNav = (typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function') ? Navigation.stand() : null;
+        const drawnLabelBoxes = [];
+        const placeLabelBox = (cx, cy, w, h, altY = null) => {
+            const overlaps = (bx, by) => drawnLabelBoxes.some(b =>
+                bx < b.x + b.w + 3 && bx + w + 3 > b.x && by < b.y + b.h + 2 && by + h + 2 > b.y
+            );
+            const x = cx - w / 2;
+            const y = cy - h / 2;
+            if (!overlaps(x, y)) {
+                drawnLabelBoxes.push({ x, y, w, h });
+                return cy;
+            }
+            if (altY !== null) {
+                const ay = altY - h / 2;
+                if (!overlaps(x, ay)) {
+                    drawnLabelBoxes.push({ x, y: ay, w, h });
+                    return altY;
+                }
+            }
+            return null;
+        };
+
+        // Aktives Navigationsziel zuerst zeichnen, damit sein Label Vorrang hat
+        activePOIs.sort((a, b) => {
+            const aNav = Boolean(activeNav && Number(activeNav.x) === Number(a.x) && Number(activeNav.y) === Number(a.y));
+            const bNav = Boolean(activeNav && Number(activeNav.x) === Number(b.x) && Number(activeNav.y) === Number(b.y));
+            return (bNav ? 1 : 0) - (aNav ? 1 : 0);
+        });
 
         activePOIs.forEach(poi => {
             const mapW = Game.MAP_W || 50;
@@ -854,19 +882,23 @@ Object.assign(UI, {
                 ctx.fillStyle = col;
                 ctx.fillText(poi.icon || "?", px, py + 0.5);
 
-                if (s >= 2.2 || istAktivesZiel) {
+                if (s >= 2.0 || istAktivesZiel) {
                     const baseName = String(poi.name || '').toUpperCase();
                     const shortName = istAktivesZiel ? `🎯 ZIEL: ${baseName}` : baseName;
                     ctx.font = `bold 11px VT323, monospace`;
                     const tw = (typeof ctx.measureText === 'function' ? ctx.measureText(shortName).width : shortName.length * 6) + 10;
-                    const ly = py + badgeR + (istAktivesZiel ? 11 : 8);
-                    ctx.fillStyle = istAktivesZiel ? 'rgba(4, 24, 6, 0.95)' : 'rgba(2, 12, 4, 0.86)';
-                    ctx.fillRect(px - tw / 2, ly - 6, tw, 12);
-                    ctx.strokeStyle = istAktivesZiel ? '#39ff14' : 'rgba(57, 255, 20, 0.35)';
-                    ctx.lineWidth = istAktivesZiel ? 1.4 : 1;
-                    if (typeof ctx.strokeRect === 'function') ctx.strokeRect(px - tw / 2, ly - 6, tw, 12);
-                    ctx.fillStyle = istAktivesZiel ? '#39ff14' : col;
-                    ctx.fillText(shortName, px, ly + 0.5);
+                    const prefLy = py + badgeR + (istAktivesZiel ? 11 : 8);
+                    const altLy = py - badgeR - 9;
+                    const ly = istAktivesZiel ? (placeLabelBox(px, prefLy, tw, 12, altLy) ?? prefLy) : placeLabelBox(px, prefLy, tw, 12, altLy);
+                    if (ly !== null) {
+                        ctx.fillStyle = istAktivesZiel ? 'rgba(4, 24, 6, 0.95)' : 'rgba(2, 12, 4, 0.86)';
+                        ctx.fillRect(px - tw / 2, ly - 6, tw, 12);
+                        ctx.strokeStyle = istAktivesZiel ? '#39ff14' : 'rgba(57, 255, 20, 0.35)';
+                        ctx.lineWidth = istAktivesZiel ? 1.4 : 1;
+                        if (typeof ctx.strokeRect === 'function') ctx.strokeRect(px - tw / 2, ly - 6, tw, 12);
+                        ctx.fillStyle = istAktivesZiel ? '#39ff14' : col;
+                        ctx.fillText(shortName, px, ly + 0.5);
+                    }
                 }
                 ctx.restore();
             }
@@ -900,10 +932,17 @@ Object.assign(UI, {
                 ctx.shadowBlur = 5;
                 ctx.fillStyle = "#fde047";
                 ctx.fillText("⛺", cx, cy);
-                if (s >= 2 || campIstZiel) {
+                if (s >= 1.8 || campIstZiel) {
+                    const campLabel = campIstZiel ? "🎯 ZIEL: LAGER" : "LAGER";
                     ctx.font = `bold ${Math.max(10, 11 * (s / 3))}px VT323, monospace`;
-                    ctx.fillStyle = campIstZiel ? "#39ff14" : "#fde047";
-                    ctx.fillText(campIstZiel ? "🎯 ZIEL: LAGER" : "LAGER", cx, cy + Math.max(12, 14 * (s / 3)));
+                    const cw = (typeof ctx.measureText === 'function' ? ctx.measureText(campLabel).width : campLabel.length * 6) + 8;
+                    const prefCy = cy + Math.max(12, 14 * (s / 3));
+                    const altCy = cy - Math.max(12, 14 * (s / 3));
+                    const ly = campIstZiel ? (placeLabelBox(cx, prefCy, cw, 12, altCy) ?? prefCy) : placeLabelBox(cx, prefCy, cw, 12, altCy);
+                    if (ly !== null) {
+                        ctx.fillStyle = campIstZiel ? "#39ff14" : "#fde047";
+                        ctx.fillText(campLabel, cx, ly);
+                    }
                 }
                 ctx.shadowBlur = 0;
             }
@@ -920,7 +959,10 @@ Object.assign(UI, {
     drawBackgroundGrid: function(ctx, w, h) { },
 
     drawCompass: function(ctx, w, h) {
-        const cx = w - 58; const cy = h - 58; const r = 34;
+        const compact = h < 340 || w < 380;
+        const r = compact ? 23 : 34;
+        const cx = w - (compact ? 32 : 58);
+        const cy = h - (compact ? 32 : 58);
         ctx.save();
         ctx.fillStyle = "rgba(2, 16, 4, 0.9)";
         ctx.strokeStyle = "#39ff14";
@@ -942,14 +984,17 @@ Object.assign(UI, {
             ctx.stroke();
         }
 
-        ctx.fillStyle = "#fde047"; ctx.font = "bold 12px VT323, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("N", cx, cy - r + 11);
+        const labelOff = compact ? 7 : 11;
+        const crossOff = compact ? 12 : 17;
+        const needleLen = compact ? (r - 9) : (r - 14);
+        ctx.fillStyle = "#fde047"; ctx.font = compact ? "bold 10px VT323, monospace" : "bold 12px VT323, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("N", cx, cy - r + labelOff);
         ctx.fillStyle = "#39ff14";
-        ctx.fillText("S", cx, cy + r - 11);
-        ctx.fillText("W", cx - r + 11, cy); ctx.fillText("O", cx + r - 11, cy);
+        ctx.fillText("S", cx, cy + r - labelOff);
+        ctx.fillText("W", cx - r + labelOff, cy); ctx.fillText("O", cx + r - labelOff, cy);
         ctx.strokeStyle = "rgba(57, 255, 20, 0.25)";
-        ctx.beginPath(); ctx.moveTo(cx, cy - r + 17); ctx.lineTo(cx, cy + r - 17); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(cx - r + 17, cy); ctx.lineTo(cx + r - 17, cy); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, cy - r + crossOff); ctx.lineTo(cx, cy + r - crossOff); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx - r + crossOff, cy); ctx.lineTo(cx + r - crossOff, cy); ctx.stroke();
 
         // Ist ein Navigationsziel aktiv, dreht eine Zielnadel im Kompass mit.
         const navInfo = (typeof Navigation !== 'undefined' && Navigation.richtung) ? Navigation.richtung() : null;
@@ -961,10 +1006,10 @@ Object.assign(UI, {
             ctx.strokeStyle = "#fde047";
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.moveTo(0, -(r - 14));
-            ctx.lineTo(4.5, 3);
+            ctx.moveTo(0, -needleLen);
+            ctx.lineTo(compact ? 3.5 : 4.5, 3);
             ctx.lineTo(0, 0);
-            ctx.lineTo(-4.5, 3);
+            ctx.lineTo(compact ? -3.5 : -4.5, 3);
             ctx.closePath();
             ctx.fill();
             ctx.restore();

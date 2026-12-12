@@ -20,6 +20,12 @@
 
 # CHANGELOG
 
+## v14.0.97 (Logout-Header-Fix, Querformat-Optimierung, iOS-Live-Screenshot & Zelt-Navigation, 2026-11-24)
+- **Logout blendet `#game-header` vollständig aus (`shell/style.css`, `src/ui/ui_core.js`)**: `#game-screen.hidden` erzwingt `display: none !important` und `UI.logout()` setzt `display: none`, sodass TP-/XP-Leiste nach dem Abmelden auf dem Login-Schirm nicht mehr sichtbar bleiben.
+- **Mobile Landscape & Safe-Area (`shell/style.css`, `shell/index.html`, `templates/worldmap.html`, `templates/camp.html`, `src/ui/ui_view_world.js`)**: `@media (min-width: 768px) and (min-height: 541px)` bewahrt `env(safe-area-inset-left/right)` auf Smartphones im Querformat; unter `@media (max-height: 540px)` werden Header, Login (2-Spalten-Layout), Bug-Report-Modal (2-Spalten-Layout), Burger-Menü, Lager-Karten und Weltkarte (nicht überlappende Kopfleiste, Zoom-Stufe 2, Label-Kollisionsprüfung & kompakter Kompass) passgenau skaliert.
+- **Bug-Report-Screenshot mit sichtbarer Map auf iOS Safari (`src/ui/ui_bug_report.js`)**: `rasterizeForeignObject` komponiert `#world-map-canvas`, `#game-canvas` und HUD-Canvases direkt auf das Ziel-Canvas statt verschachtelter `<img>` im `<foreignObject>`.
+- **Lager-HUD & Zelt auf der Karte (`src/ui/ui_render_core.js`, `src/ui/ui_navigation.js`, `src/game/game_map.js`)**: `#btn-camp-overlay` dient bei errichtetem Lager als Bestätigungs-Navigationsbutton zum Zelt (inkl. exakter Feld-Peilung im Sektor); das Betreten des Zelt-Felds in `Game.move()` öffnet die `camp`-Ansicht.
+
 ## v14.0.96 (Ödland-Karten-Crash behoben & vollständige Crash-Reports im Bug-Board, 2026-11-24)
 - **Karten-Crash bei Ödland-Ereignissen (`!`)-Tile behoben (`src/game/game_render.js`)**: `Game.drawTile` deklariert nun `px = x * ts` und `py = y * ts`, sodass sichtbare `!`-Ereignisfelder (u. a. Sektor `2,3`) beim Rendern keinen `ReferenceError` mehr werfen.
 - **Ungekürzte Crash-Diagnose für das Bug-Board (`shell/index.html`, `src/ui/ui_bug_report.js`, `bug-report-api/lib/notion-bug-report.mjs`)**: `showCrashReport` speichert `window._lastCrashSummary` (`TYPE`, `ERROR MESSAGE`, `LOCATION`, `STACK`), `BUG-BOARD` übergibt diese Zusammenfassung statt eines auf 260 Zeichen im Header abgeschnittenen Ausschnitts, Client und Bug-API erlauben bis zu 1200 Zeichen für `error`, und `createNotionBugPage` legt mehrzeilige Crash-Stacks als eigenen Code-Block ab.
