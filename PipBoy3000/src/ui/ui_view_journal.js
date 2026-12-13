@@ -501,12 +501,20 @@ Object.assign(UI, {
         else if (category === 'quests') {
             if(Game.questDefs) {
                 Game.questDefs.forEach(q => {
-                    const zielLabel = q.target || (q.reqItems ? Object.entries(q.reqItems).map(([id, n]) => `${n}x ${Game.items?.[id]?.name || id}`).join(', ') : '—');
+                    const zielLabel = q.type === 'multi_trial' && Array.isArray(q.steps)
+                        ? q.steps.map(s => `${s.max}× ${s.label}`).join(' · ')
+                        : (q.target || (q.reqItems ? Object.entries(q.reqItems).map(([id, n]) => `${n}x ${Game.items?.[id]?.name || id}`).join(', ') : '—'));
+                    const uniqueBadge = q.reward?.uniqueItem
+                        ? `<span class="text-[10px] bg-yellow-950 text-yellow-300 border border-yellow-600 px-2 py-0.5 rounded font-bold">★ ${Game.items?.[q.reward.uniqueItem]?.name || q.reward.uniqueItem}</span>`
+                        : '';
                     html += `
-                        <div class="border border-green-800 p-3 mb-2 bg-black/60">
-                            <div class="flex justify-between items-center mb-1">
+                        <div class="border ${q.isSpecialUnique ? 'border-yellow-700' : 'border-green-800'} p-3 mb-2 bg-black/60">
+                            <div class="flex justify-between items-center gap-2 mb-1">
                                 <span class="font-bold text-yellow-400 text-base">${q.title}</span>
-                                <span class="text-[10px] bg-green-900 text-green-100 px-2 py-0.5 rounded">Min-Lvl: ${q.minLvl}</span>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    ${uniqueBadge}
+                                    <span class="text-[10px] bg-green-900 text-green-100 px-2 py-0.5 rounded">Min-Lvl: ${q.minLvl}</span>
+                                </div>
                             </div>
                             <div class="text-sm text-green-100 italic mb-2">${q.desc}</div>
                             <div class="text-xs text-gray-400 font-mono">
@@ -789,10 +797,17 @@ Object.assign(UI, {
 
         const chains = []; 
         const sideQuests = [];
+        const specialUniqueQuests = [];
         const processedIds = new Set();
         const allDefs = Game.questDefs || [];
-        const findNext = (currentId) => allDefs.find(q => q.preReq === currentId);
-        const roots = allDefs.filter(q => !q.preReq);
+        allDefs.forEach(q => {
+            if (q && q.isSpecialUnique) {
+                specialUniqueQuests.push(q);
+                processedIds.add(q.id);
+            }
+        });
+        const findNext = (currentId) => allDefs.find(q => !processedIds.has(q.id) && q.preReq === currentId);
+        const roots = allDefs.filter(q => !processedIds.has(q.id) && !q.preReq);
 
         roots.forEach(root => {
             const chain = [root];
@@ -829,7 +844,7 @@ Object.assign(UI, {
                 ? Navigation.zielAusQuest(def.id)
                 : null;
             if(activeData) {
-                pct = Math.min(100, Math.floor((activeData.progress / activeData.max) * 100));
+                pct = activeData.max > 0 ? Math.min(100, Math.floor((activeData.progress / activeData.max) * 100)) : 0;
                 
                 if(def.type === 'collect_multi') {
                      const details = Object.entries(def.reqItems).map(([id, amt]) => {
@@ -839,14 +854,41 @@ Object.assign(UI, {
                         return `<span class="${done ? 'text-green-400' : 'text-yellow-100'}">${inInv}/${amt} ${iName}</span>`;
                     }).join(', ');
                     detailHtml = `<div class="text-xs mt-2 border-t border-gray-700 pt-1 font-mono text-gray-300">${details}</div>`;
+                } else if (def.type === 'multi_trial' && Array.isArray(activeData.steps)) {
+                    const stepRows = activeData.steps.map(st => {
+                        const done = st.progress >= st.max;
+                        return `<div class="flex justify-between items-center text-xs font-mono py-0.5 ${done ? 'text-green-400' : 'text-yellow-100'}">
+                            <span>${done ? '✔' : '○'} ${st.label}</span>
+                            <span class="font-bold">${st.progress} / ${st.max}</span>
+                        </div>`;
+                    }).join('');
+                    detailHtml = `<div class="mt-2 border-t border-yellow-900/60 pt-1.5 flex flex-col gap-0.5">${stepRows}</div>`;
                 }
             }
 
-            if(isLocked) return `
-                <div class="flex items-center gap-3 p-3 border-l-2 border-gray-600 ml-2 bg-black/40">
-                    <div class="text-gray-400 font-mono text-lg">???</div>
-                    <div class="text-sm text-gray-500 italic">Wird später freigeschaltet</div>
-                </div>`;
+            if(isLocked) {
+                if (def.isSpecialUnique) {
+                    const preDef = def.preReq ? allDefs.find(d => d.id === def.preReq) : null;
+                    const uDef = def.reward?.uniqueItem && Game.items ? Game.items[def.reward.uniqueItem] : null;
+                    return `
+                        <div class="border-l-4 border-yellow-900/70 pl-4 py-2.5 mb-3 ml-1 bg-black/50 opacity-85">
+                            <div class="flex justify-between items-center gap-2">
+                                <div class="font-bold text-yellow-500/80 text-sm flex items-center gap-2">
+                                    <span>🔒</span> ${def.title}
+                                </div>
+                                <span class="text-[10px] bg-yellow-950/70 text-yellow-300 px-2 py-0.5 rounded border border-yellow-800">AB LVL ${def.minLvl}</span>
+                            </div>
+                            <div class="text-xs text-gray-400 mt-1 font-mono">
+                                ${preDef ? `Voraussetzung: „${preDef.title}“ · ` : ''}Unikat-Ziel: <span class="text-yellow-300">${uDef ? uDef.name : 'Unikat ★'}</span>
+                            </div>
+                        </div>`;
+                }
+                return `
+                    <div class="flex items-center gap-3 p-3 border-l-2 border-gray-600 ml-2 bg-black/40">
+                        <div class="text-gray-400 font-mono text-lg">???</div>
+                        <div class="text-sm text-gray-500 italic">Wird später freigeschaltet</div>
+                    </div>`;
+            }
 
             if(isCompact && isDone) return `
                 <div class="flex items-center gap-2 mb-2 ml-1 bg-black/20 p-1">
@@ -854,8 +896,12 @@ Object.assign(UI, {
                     <span class="text-sm text-gray-400 line-through decoration-gray-600">${def.title}</span>
                 </div>`;
 
+            const uniqueRewardHtml = (def.reward?.uniqueItem && Game.items && Game.items[def.reward.uniqueItem])
+                ? `<span class="text-amber-300 font-bold border border-amber-600/70 bg-amber-950/40 px-1.5 py-0.5 rounded">🌟 ${Game.items[def.reward.uniqueItem].name}</span>`
+                : '';
+
             return `
-                <div class="border-l-4 ${isDone ? 'border-green-700 opacity-50' : 'border-yellow-400 bg-black/80'} pl-4 py-3 mb-3 ml-1 relative shadow-lg group">
+                <div class="border-l-4 ${isDone ? 'border-green-700 opacity-50' : (def.isSpecialUnique ? 'border-amber-400 bg-black/85' : 'border-yellow-400 bg-black/80')} pl-4 py-3 mb-3 ml-1 relative shadow-lg group">
                     <div class="flex justify-between items-start">
                         <div class="font-bold ${colorClass} text-base flex items-center gap-2">
                             <span class="${iconColor}">${icon}</span> ${def.title}
@@ -886,6 +932,7 @@ Object.assign(UI, {
                         ${navZiel ? `<div class="mt-2 text-xs font-mono text-cyan-300 flex items-center gap-1">🧭 ZIELSETZUNG: [${navZiel.x}, ${navZiel.y}]${def.navTarget === 'city' ? ' (STADT)' : ''}</div>` : ''}
                         <div class="mt-3 text-xs text-yellow-500 font-bold border-t border-dashed border-gray-700 pt-2 flex flex-wrap items-center gap-2">
                             <span>BELOHNUNG:</span>
+                            ${uniqueRewardHtml}
                             ${def.reward?.caps ? '<span class="text-yellow-300">'+def.reward.caps + ' KK</span>' : ''}
                             ${def.reward?.xp ? '<span class="text-cyan-300">'+def.reward.xp + ' XP</span>' : ''}
                             ${Array.isArray(def.reward?.items) ? def.reward.items.map(it => {
@@ -928,6 +975,18 @@ Object.assign(UI, {
                 chainContainer.innerHTML += lineHtml;
                 list.appendChild(chainContainer);
             });
+        }
+
+        if(specialUniqueQuests.length > 0) {
+            const specContainer = document.createElement('div');
+            specContainer.className = "mb-8";
+            specContainer.innerHTML = `<h3 class="text-amber-300 font-bold text-sm tracking-[0.2em] border-b-2 border-amber-700 mb-4 pb-1 uppercase">Spezial-Aufträge: Unikat-Prüfungen (★)</h3>`;
+            specialUniqueQuests.forEach(q => {
+                const isDone = Game.state.completedQuests.includes(q.id);
+                const isActive = Game.state.activeQuests.find(aq => aq.id === q.id);
+                specContainer.innerHTML += renderQuestCard(q, isDone ? 'done' : (isActive ? 'active' : 'locked'), isDone);
+            });
+            list.appendChild(specContainer);
         }
 
         if(sideQuests.length > 0) {

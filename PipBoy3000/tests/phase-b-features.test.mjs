@@ -1790,3 +1790,201 @@ test('23. Basisausrüstung zum Spielstart, Minispiel-Trainer & risikofreier Trai
   assert.equal(tutBtn.hidden, false, 'Minispiel-Schritt nach abgeschlossenem Training freigeschaltet');
   Tutorial.pausieren();
 });
+
+test('24. Eigene Unikat-Icons & anspruchsvolle Spezial-Quests (multi_trial) für alle 5 Unikate', () => {
+  const { window, Game, UI } = setupGame({
+    lvl: 9,
+    hp: 150,
+    maxHp: 150,
+    caps: 500,
+    perks: { strong_back: 5 },
+    completedQuests: ['q_explore', 'q_visit_arroyo', 'q_visit_citadel', 'q_ghost_beacon', 'q_ghost_overseer']
+  });
+
+  const uniques = [
+    'unique_reaktor_plasma',
+    'unique_rusty_carbine',
+    'unique_arroyo_coat',
+    'unique_citadel_fist',
+    'unique_tundra_helm'
+  ];
+  for (const id of uniques) {
+    assert.equal(Game.items[id].iconId, undefined, `${id} darf keinen iconId-Fallback mehr nutzen`);
+    assert.equal(Game.itemBildPfad(id), `img/items/${id}.png`, `${id} nutzt eigenes dediziertes Icon`);
+  }
+
+  Game.checkNewQuests();
+  const specialIds = [
+    'q_unique_rusty_carbine',
+    'q_unique_arroyo_coat',
+    'q_unique_tundra_helm',
+    'q_unique_citadel_fist',
+    'q_unique_reaktor_plasma'
+  ];
+  for (const qId of specialIds) {
+    const active = Game.state.activeQuests.find(q => q.id === qId);
+    assert.ok(active, `Spezial-Quest ${qId} wurde freigeschaltet`);
+    assert.equal(active.type, 'multi_trial');
+    assert.ok(Array.isArray(active.steps) && active.steps.length >= 4, `${qId} hat mindestens 4 Teilziele`);
+  }
+
+  // Test 1: Sammel-Schritt sinkt wieder, wenn Material aus dem Inventar entfernt wird
+  Game.addToInventory('ballistic_fiber', 2);
+  let carbineQ = Game.state.activeQuests.find(q => q.id === 'q_unique_rusty_carbine');
+  assert.equal(carbineQ.steps.find(s => s.target === 'ballistic_fiber').progress, 2);
+  Game.removeFromInventory('ballistic_fiber', 1);
+  carbineQ = Game.state.activeQuests.find(q => q.id === 'q_unique_rusty_carbine');
+  assert.equal(carbineQ.steps.find(s => s.target === 'ballistic_fiber').progress, 1, 'Sammel-Schritt synchronisiert bei Abgabe nach unten');
+
+  // Test 2: Quest darf nicht abschließen, bevor alle Teilschritte erfüllt sind
+  for (let i = 0; i < 8; i++) Game.updateQuestProgress('kill', 'raider', 1);
+  Game.updateQuestProgress('dungeon_clear', 'raider', 1);
+  Game.addToInventory('gold_circuit', 2);
+  assert.ok(!Game.state.completedQuests.includes('q_unique_rusty_carbine'), 'Fehlendes Ballistik-Faser verhindert vorzeitigen Abschluss');
+
+  // Letztes fehlendes Teilziel nachliefern -> Abschluss + Unikat-Vergabe
+  Game.addToInventory('ballistic_fiber', 1);
+  assert.ok(Game.state.completedQuests.includes('q_unique_rusty_carbine'), 'Prüfung der Staubläufer abgeschlossen');
+  const carbine = Game.state.inventory.find(i => i.id === 'unique_rusty_carbine');
+  assert.ok(carbine, 'Staubläufer-Karabiner ★ über Spezial-Quest erhalten');
+
+  // Test 3: Wenn Unikat bereits im Besitz/ausgerüstet ist, wird es auf Stufe +1 veredelt
+  Game.addToInventory('unique_citadel_fist', 1);
+  Game.useItem(Game.state.inventory.findIndex(i => i.id === 'unique_citadel_fist'));
+  assert.equal(Game.state.equip.weapon?.id, 'unique_citadel_fist');
+  for (let i = 0; i < 6; i++) Game.updateQuestProgress('kill', 'superMutant', 1);
+  Game.updateQuestProgress('dungeon_clear', 'military', 1);
+  Game.addToInventory('titanium', 4);
+  Game.addToInventory('ultracite', 3);
+  assert.ok(Game.state.completedQuests.includes('q_unique_citadel_fist'));
+  assert.equal(window.EquipmentUpgrade.getLevel(Game.state.equip.weapon), 1, 'Bereits besessener Stahlbrecher ★ wird auf +1 veredelt');
+
+  // Journal-Rendering zeigt Spezial-Sektion & Schritt-Checkliste
+  const qList = window.document.createElement('div');
+  qList.id = 'quest-list';
+  window.document.body.appendChild(qList);
+  UI.renderQuests();
+  const qHtml = qList.innerHTML;
+  assert.ok(qHtml.includes('Spezial-Aufträge: Unikat-Prüfungen'), 'Spezial-Sektion im Journal gerendert');
+  assert.ok(qHtml.includes('Herz aus grünem Feuer ★'), 'Endgame-Unikat-Quest sichtbar');
+});
+
+test('25. MP-Verbindungsstärkung: Firebase-Coop-Retry bei Netz-Aussetzer & Network.reconnect()/.info/connected', async () => {
+  // 1. createFirebaseCoopClient wiederholt transiente Netzwerkfehler, bricht bei PERMISSION_DENIED aber sofort ab
+  let readAttempts = 0;
+  let deniedAttempts = 0;
+  const fakeNetwork = {
+    active: true,
+    myId: 'alice',
+    sessionId: 'sess_1',
+    auth: { currentUser: { uid: 'alice' } },
+    db: {
+      ref(path) {
+        return {
+          async once() {
+            if (path.includes('flaky')) {
+              readAttempts++;
+              if (readAttempts < 3) throw new Error('network timeout');
+              return { exists: () => true, val: () => ({ id: 'a'.repeat(32), state: 'active', host: 'alice', guest: 'bob', until: Date.now() + 60000 }) };
+            }
+            if (path.includes('denied')) {
+              deniedAttempts++;
+              const err = new Error('PERMISSION_DENIED');
+              err.code = 'PERMISSION_DENIED';
+              throw err;
+            }
+            return { exists: () => false, val: () => null };
+          },
+          async set() {}
+        };
+      }
+    }
+  };
+  const client = createFirebaseCoopClient({
+    network: fakeNetwork,
+    identity: { check() {} },
+    crypto: webcrypto
+  });
+  const metaFlaky = await client.readMeta('a'.repeat(32).replace(/a/, 'f').replace(/^./, 'a'));
+  // Test read retry via findMyTeam / readMeta on flaky path
+  let teamReadAttempts = 0;
+  const flakyTeamClient = createFirebaseCoopClient({
+    network: {
+      ...fakeNetwork,
+      db: {
+        ref(path) {
+          return {
+            async once() {
+              if (path === `coopDirect/teams/${'a'.repeat(32)}/meta`) {
+                teamReadAttempts++;
+                if (teamReadAttempts < 3) throw new Error('network disconnected');
+                return { exists: () => true, val: () => ({ id: 'a'.repeat(32), state: 'active', host: 'alice', guest: 'bob', until: Date.now() + 60000 }) };
+              }
+              if (path === `coopDirect/teams/${'b'.repeat(32)}/meta`) {
+                deniedAttempts++;
+                const err = new Error('PERMISSION_DENIED');
+                err.code = 'PERMISSION_DENIED';
+                throw err;
+              }
+              return { exists: () => false, val: () => null };
+            }
+          };
+        }
+      }
+    },
+    identity: { check() {} },
+    crypto: webcrypto
+  });
+  const recoveredMeta = await flakyTeamClient.readMeta('a'.repeat(32));
+  assert.equal(teamReadAttempts, 3, 'readMeta wiederholt transiente Netzwerkfehler bis zu 2×');
+  assert.equal(recoveredMeta.state, 'active');
+  await assert.rejects(flakyTeamClient.readMeta('b'.repeat(32)), /PERMISSION_DENIED/);
+  assert.equal(deniedAttempts, 1, 'PERMISSION_DENIED wird niemals unnötig wiederholt');
+  assert.equal(metaFlaky, null);
+
+  // 2. Network.monitorConnection & Network.reconnect() aktualisieren ConnectionState sauber
+  const { window } = setupGame();
+  const { Network, UI } = window;
+  const states = [];
+  UI.setConnectionState = s => states.push(s);
+  let connectedCb = null;
+  let goOnlineCalls = 0;
+  let heartbeatWrites = 0;
+  Network.active = true;
+  Network.myId = 'alice';
+  Network.sessionId = 'sess_1';
+  Network.auth = { currentUser: { uid: 'alice' } };
+  Network.sessionRef = null;
+  Network.db = {
+    goOnline() { goOnlineCalls++; },
+    ref(path) {
+      if (path === '.info/connected') {
+        return {
+          on(_ev, cb) { connectedCb = cb; return cb; },
+          off() { connectedCb = null; }
+        };
+      }
+      return {
+        once: async () => ({ val: () => 0 }),
+        set: async () => { heartbeatWrites++; },
+        off() {}
+      };
+    }
+  };
+  Network.monitorConnection();
+  assert.ok(typeof connectedCb === 'function', '.info/connected Listener aktiv');
+  connectedCb({ val: () => false });
+  assert.equal(Network.connectionOnline, false);
+  assert.equal(states.at(-1), 'reconnecting');
+
+  const rec = await Network.reconnect();
+  assert.equal(rec.ok, true);
+  assert.equal(goOnlineCalls, 1, 'reconnect() triggert db.goOnline()');
+  assert.ok(heartbeatWrites >= 1, 'reconnect() sendet frischen Heartbeat');
+  assert.equal(states.at(-1), 'online');
+
+  await Network.disconnect();
+  assert.equal(connectedCb, null, 'disconnect() räumt .info/connected Listener sauber auf');
+});
+
+

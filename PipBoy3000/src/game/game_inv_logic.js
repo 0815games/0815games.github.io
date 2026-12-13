@@ -1035,6 +1035,7 @@ Object.assign(Game, {
             }
         }
         if(itemId === 'ammo') this.syncAmmo();
+        if(typeof Game !== 'undefined' && typeof Game.syncMultiTrialCollectSteps === 'function') Game.syncMultiTrialCollectSteps();
         this.updateWeight();
         return remaining === 0;
     },
@@ -1053,6 +1054,7 @@ Object.assign(Game, {
 
         this.state.inventory.splice(invIndex, 1);
         if(item.id === 'ammo') this.syncAmmo();
+        if(typeof Game !== 'undefined' && typeof Game.syncMultiTrialCollectSteps === 'function') Game.syncMultiTrialCollectSteps();
         
         UI.log(`${name} weggeworfen.`, "text-red-500 italic");
         this.updateWeight();

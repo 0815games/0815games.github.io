@@ -509,6 +509,18 @@ window.Game = {
                         }
                         newQuest.progress = currentTotal;
                     }
+                    if(def.type === 'multi_trial' && Array.isArray(def.steps)) {
+                        newQuest.steps = def.steps.map(s => {
+                            let p = 0;
+                            if (s.type === 'collect' && s.target && Array.isArray(this.state.inventory)) {
+                                const inInv = this.state.inventory.filter(i => i && i.id === s.target).reduce((sum, i) => sum + (i.count || 0), 0);
+                                p = Math.min(inInv, s.max || 1);
+                            }
+                            return { id: s.id, label: s.label, type: s.type, target: s.target, progress: p, max: s.max || 1 };
+                        });
+                        newQuest.max = newQuest.steps.length;
+                        newQuest.progress = newQuest.steps.filter(s => s.progress >= s.max).length;
+                    }
                     this.state.activeQuests.push(newQuest);
                     UI.log(`QUEST: "${def.title}" erhalten!`, "text-cyan-400 font-bold animate-pulse");
                     if(this.state.activeQuests.length === 1 && !this.state.trackedQuestId) {
@@ -529,6 +541,87 @@ window.Game = {
             const idx = this.state.activeQuests.indexOf(q);
             if (idx !== -1) this.completeQuest(idx);
         }
+    },
+
+    syncMultiTrialCollectSteps: function() { if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (!this.state || !Array.isArray(this.state.activeQuests) || !Array.isArray(this.questDefs)) return false;
+        let changed = false;
+        const inv = Array.isArray(this.state.inventory) ? this.state.inventory : [];
+        for (const q of this.state.activeQuests) {
+            if (!q || q.type !== 'multi_trial') continue;
+            const def = this.questDefs.find(d => d.id === q.id);
+            if (!def || !Array.isArray(def.steps)) continue;
+            if (!Array.isArray(q.steps) || q.steps.length !== def.steps.length) {
+                q.steps = def.steps.map((s, idx) => {
+                    const prev = Array.isArray(q.steps) && q.steps[idx] ? q.steps[idx] : null;
+                    return { id: s.id, label: s.label, type: s.type, target: s.target, progress: prev ? (prev.progress || 0) : 0, max: s.max || 1 };
+                });
+                changed = true;
+            }
+            for (const step of q.steps) {
+                if (step.type === 'collect' && step.target) {
+                    const inInv = inv.filter(i => i && i.id === step.target).reduce((sum, i) => sum + (i.count || 0), 0);
+                    const nextP = Math.min(step.max || 1, inInv);
+                    if (step.progress !== nextP) {
+                        step.progress = nextP;
+                        changed = true;
+                    }
+                }
+            }
+            const totalMax = q.steps.length;
+            const doneCount = q.steps.filter(s => s.progress >= s.max).length;
+            if (q.max !== totalMax || q.progress !== doneCount) {
+                q.max = totalMax;
+                q.progress = doneCount;
+                changed = true;
+            }
+        }
+        return changed;
+    },
+
+    grantUniqueQuestReward: function(itemId) { if (window.CoopWalkActionGuard?.isBlocked()) return null;
+        if (!itemId || !this.state) return null;
+        const inv = Array.isArray(this.state.inventory) ? this.state.inventory : [];
+        const equip = this.state.equip && typeof this.state.equip === 'object' ? Object.values(this.state.equip) : [];
+        const existing = inv.find(i => i && i.id === itemId) || equip.find(i => i && i.id === itemId) || null;
+        const def = this.items && this.items[itemId] ? this.items[itemId] : null;
+        const label = def ? def.name : itemId;
+
+        if (!existing) {
+            if (typeof this.addItem === 'function') this.addItem(itemId, 1);
+            if (typeof UI !== 'undefined' && UI.log) {
+                UI.log(`🌟 SPEZIAL-UNIKAT ERHALTEN: ${label}!`, 'text-yellow-300 font-bold');
+            }
+            return { action: 'granted', itemId, label };
+        }
+
+        if (window.EquipmentUpgrade && typeof window.EquipmentUpgrade.getLevel === 'function') {
+            const curLvl = window.EquipmentUpgrade.getLevel(existing);
+            if (curLvl < window.EquipmentUpgrade.MAX_LEVEL) {
+                existing.upgradeLevel = curLvl + 1;
+                window.EquipmentUpgrade.syncUpgradeProps(existing);
+                // Auch wenn existing in equip liegt und _fromInv referenziert (oder umgekehrt), beide synchron halten
+                const invTwin = inv.find(i => i && i.id === itemId && i !== existing);
+                if (invTwin) {
+                    invTwin.upgradeLevel = existing.upgradeLevel;
+                    window.EquipmentUpgrade.syncUpgradeProps(invTwin);
+                }
+                if (typeof this.updateWeight === 'function') this.updateWeight();
+                if (typeof UI !== 'undefined' && UI.log) {
+                    UI.log(`🌟 UNIKAT VEREDELT: ${label} auf Stufe +${existing.upgradeLevel} aufgewertet!`, 'text-yellow-300 font-bold');
+                }
+                return { action: 'upgraded', itemId, label, level: existing.upgradeLevel };
+            }
+        }
+
+        if (typeof this.addItem === 'function') {
+            this.addItem('legendary_part', 1);
+            this.addItem('ultracite', 2);
+        }
+        if (typeof UI !== 'undefined' && UI.log) {
+            UI.log(`🌟 ${label} bereits auf +5: +1× Legendäres Modul & +2× Ultrazit-Kristall erhalten!`, 'text-amber-300 font-bold');
+        }
+        return { action: 'compensated', itemId, label };
     },
 
     updateQuestProgress: function(type, target, value=1) { if (window.CoopWalkActionGuard?.isBlocked()) return;
@@ -556,6 +649,19 @@ window.Game = {
                     currentTotal += Math.min(countInInv, def.reqItems[itemId]);
                 }
                 q.progress = currentTotal; updated = true;
+            }
+            if(def.type === 'multi_trial' && Array.isArray(def.steps)) {
+                if (!Array.isArray(q.steps) || q.steps.length !== def.steps.length) {
+                    this.syncMultiTrialCollectSteps();
+                }
+                for (const step of q.steps) {
+                    if (step.type === 'collect') continue;
+                    if (step.type === type && (step.target === target || step.target === 'any') && step.progress < step.max) {
+                        step.progress = Math.min(step.max, step.progress + value);
+                        updated = true;
+                    }
+                }
+                if (this.syncMultiTrialCollectSteps()) updated = true;
             }
             if(match) { q.progress += value; updated = true; }
             if(q.max > 0 && q.progress >= q.max) zuBeenden.push(q);
@@ -593,6 +699,9 @@ window.Game = {
                     if(def.reward.xp) this.gainExp(def.reward.xp);
                     if(def.reward.caps) this.state.caps += def.reward.caps;
                     if(def.reward.items) def.reward.items.forEach(item => { if(typeof Game.addItem === 'function') Game.addItem(item.id, item.c || 1); });
+                    if(def.reward.uniqueItem && typeof this.grantUniqueQuestReward === 'function') {
+                        this.grantUniqueQuestReward(def.reward.uniqueItem);
+                    }
                 }
                 if (def.unlockCompanion && window.CompanionSystem && typeof window.CompanionSystem.unlock === 'function') {
                     window.CompanionSystem.unlock(def.unlockCompanion);

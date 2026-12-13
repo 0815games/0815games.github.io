@@ -153,16 +153,65 @@ export function createFirebaseCoopClient({
         if (cur.uid !== uid || cur.session !== session) throw new Error('Sitzung geändert.');
     };
 
-    async function read(path) {
-        const snap = await network.db.ref(path).once('value');
+    const isTransientError = err => {
+        const msg = `${err?.code || ''} ${err?.message || ''}`;
+        if (/permission_denied|PERMISSION_DENIED|Trupp nicht aktiv|Sitzung geändert|Ungültig|abgelaufen|nicht gefunden|bereits/i.test(msg)) {
+            return false;
+        }
+        return /network|timeout|unavailable|disconnected|offline|aborted|ECONNRESET|ETIMEDOUT|Zeitüberschreitung/i.test(msg);
+    };
+
+    const withTimeout = async (promiseOrValue, ms = 10000, msg = 'Firebase-Zeitüberschreitung.') => {
+        let timer = null;
+        try {
+            return await Promise.race([
+                Promise.resolve(promiseOrValue),
+                new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(msg)), ms); }),
+            ]);
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    };
+
+    async function readOnce(path) {
+        const snap = await withTimeout(network.db.ref(path).once('value'), 10000, 'Firebase-Lese-Zeitüberschreitung.');
         if (!snap) return null;
         if (typeof snap.exists === 'function' && !snap.exists()) return null;
         return typeof snap.val === 'function' ? snap.val() : null;
     }
 
+    async function read(path) {
+        let lastErr = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+                return await readOnce(path);
+            } catch (err) {
+                lastErr = err;
+                if (attempt >= 2 || !isTransientError(err)) throw err;
+                await new Promise(r => setTimeout(r, 70 * (attempt + 1)));
+            }
+        }
+        throw lastErr;
+    }
+
     async function write(path, value) {
-        const op = network.db.ref(path).set(value === undefined ? null : value);
-        if (op && typeof op.then === 'function') await op;
+        const {uid, session} = currentCreds();
+        let lastErr = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+                assertSameSession(uid, session);
+                const op = network.db.ref(path).set(value === undefined ? null : value);
+                if (op && typeof op.then === 'function') {
+                    await withTimeout(op, 10000, 'Firebase-Schreib-Zeitüberschreitung.');
+                }
+                return;
+            } catch (err) {
+                lastErr = err;
+                if (attempt >= 1 || !isTransientError(err)) throw err;
+                await new Promise(r => setTimeout(r, 100));
+            }
+        }
+        throw lastErr;
     }
 
     async function transact(path, updater, {skipObserve = false, initialObserved = null, hasInitialObserved = false} = {}) {
@@ -181,31 +230,48 @@ export function createFirebaseCoopClient({
             if (!skipObserve && typeof ref.on === 'function' && typeof ref.off === 'function') {
                 await new Promise((resolve, reject) => {
                     let settled = false;
+                    let obsTimer = null;
+                    const done = fn => {
+                        if (settled) return;
+                        settled = true;
+                        if (obsTimer) clearTimeout(obsTimer);
+                        fn();
+                    };
+                    obsTimer = setTimeout(() => done(resolve), 4000);
                     listener = ref.on('value', snap => {
                         observedVal = snap && typeof snap.exists === 'function'
                             ? (snap.exists() ? snap.val() : null)
                             : (snap && typeof snap.val === 'function' ? snap.val() : null);
                         hasObserved = true;
-                        if (!settled) { settled = true; resolve(); }
+                        done(resolve);
                     }, err => {
-                        if (!settled) { settled = true; reject(err); }
+                        done(() => reject(err));
                     });
                 });
             }
             for (let attempt = 0; attempt < 3; attempt++) {
                 let cause = null;
                 let sawNull = false;
-                const res = await ref.transaction(current => {
-                    cause = null;
-                    const val = current === undefined ? null : current;
-                    if (val === null) sawNull = true;
-                    try {
-                        return updater(val, {hasObserved, observedVal});
-                    } catch (err) {
-                        cause = err;
-                        return undefined;
+                let res;
+                try {
+                    res = await withTimeout(ref.transaction(current => {
+                        cause = null;
+                        const val = current === undefined ? null : current;
+                        if (val === null) sawNull = true;
+                        try {
+                            return updater(val, {hasObserved, observedVal});
+                        } catch (err) {
+                            cause = err;
+                            return undefined;
+                        }
+                    }, undefined, false), 10000, 'Firebase-Transaktions-Zeitüberschreitung.');
+                } catch (err) {
+                    if (attempt < 2 && isTransientError(err)) {
+                        await new Promise(r => setTimeout(r, 90 * (attempt + 1)));
+                        continue;
                     }
-                }, undefined, false);
+                    throw err;
+                }
                 if (!res?.committed && cause) {
                     if (sawNull && attempt < 2) {
                         const serverVal = await read(path).catch(() => null);

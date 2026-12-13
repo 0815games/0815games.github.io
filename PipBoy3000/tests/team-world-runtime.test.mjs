@@ -157,3 +157,26 @@ test('transientErrorLimit toleriert einzelne Netz-Aussetzer im laufenden Pulse u
     assert.equal(ended.runtime.getPhase(),'failed');
     await ended.runtime.recover();
 });
+
+test('onTransientError und onRecovered melden Verbindungsabfall und Wiederherstellung',async()=>{
+    let failOnce = true;
+    const events = [];
+    const {runtime,setRefresh} = setup('guest', {
+        transientErrorLimit: 5,
+        onTransientError: (_err, count, limit) => events.push(['transient', count, limit]),
+        onRecovered: () => events.push(['recovered'])
+    });
+    await runtime.start();
+    setRefresh(async () => {
+        if (failOnce) {
+            failOnce = false;
+            throw new Error('network temporary glitch');
+        }
+    });
+    await assert.rejects(runtime.pulse(), /network temporary glitch/);
+    assert.equal(runtime.getPhase(), 'active');
+    assert.equal(await runtime.pulse(), true);
+    assert.deepEqual(events, [['transient', 1, 5], ['recovered']]);
+    await runtime.stop();
+});
+
