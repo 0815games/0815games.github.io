@@ -30,8 +30,8 @@
 //   node tools/patch.mjs check --suite            # + volle Testsuite
 //   node tools/patch.mjs check --root <pfad>      # anderer Baum (Fixtures, Tests)
 //   node tools/patch.mjs bump                      # naechste Patch-Version (Trockenlauf)
-//   node tools/patch.mjs bump 15.01                 # Zielversion (Trockenlauf)
-//   node tools/patch.mjs bump 15.01 --apply         # schreiben
+//   node tools/patch.mjs bump XX.YY                 # Zielversion (Trockenlauf)
+//   node tools/patch.mjs bump XX.YY --apply         # schreiben
 import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
