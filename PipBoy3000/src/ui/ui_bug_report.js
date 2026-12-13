@@ -15,7 +15,7 @@
     const DEFAULT_ENDPOINT = 'https://0815games-bug-api.vercel.app/api/bug-report';
     const HOLD_DURATION_MS = 1000;
     const HOLD_VISUAL_DELAY_MS = 140;
-    const HOLD_MOVE_TOLERANCE_PX = 16;
+    const HOLD_MOVE_TOLERANCE_PX = 26;
 
     function escapeHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -472,6 +472,7 @@
 
         let drawY = 58;
         const liveCanvas = target.querySelector('#world-map-canvas, #game-canvas, canvas');
+        const enemyImg = !liveCanvas ? target.querySelector('#enemy-img') : null;
         if (liveCanvas && liveCanvas.width > 0 && liveCanvas.height > 0 && typeof ctx.drawImage === 'function') {
             try {
                 const maxW = width - 24;
@@ -484,6 +485,19 @@
                 ctx.strokeStyle = '#166534';
                 ctx.strokeRect(dx, drawY, dw, dh);
                 drawY += dh + 12;
+            } catch (_) {}
+        } else if (enemyImg && enemyImg.complete && enemyImg.naturalWidth > 0 && typeof ctx.drawImage === 'function') {
+            try {
+                const maxW = Math.min(180, width - 24);
+                const maxH = Math.min(180, height - 180);
+                const fitScale = Math.min(maxW / enemyImg.naturalWidth, maxH / enemyImg.naturalHeight);
+                const dw = Math.max(1, Math.round(enemyImg.naturalWidth * fitScale));
+                const dh = Math.max(1, Math.round(enemyImg.naturalHeight * fitScale));
+                const dx = Math.round(12 + (width - 24 - dw) / 2);
+                ctx.drawImage(enemyImg, dx, drawY, dw, dh);
+                ctx.strokeStyle = '#166534';
+                ctx.strokeRect(dx, drawY, dw, dh);
+                drawY += dh + 10;
             } catch (_) {}
         }
 
@@ -635,10 +649,18 @@
 
                 const cancelHold = (treatAsTap = false) => {
                     if (!holdState) return;
-                    const wasQuickTap = treatAsTap && (Date.now() - holdState.startedAt < HOLD_VISUAL_DELAY_MS);
-                    clearTimeout(holdState.visualTimer);
-                    clearTimeout(holdState.fireTimer);
+                    const activeState = holdState;
+                    const wasQuickTap = treatAsTap && (Date.now() - activeState.startedAt < HOLD_VISUAL_DELAY_MS);
+                    clearTimeout(activeState.visualTimer);
+                    clearTimeout(activeState.fireTimer);
                     holdState = null;
+                    if (activeState.pointerId !== undefined && typeof xpBar.releasePointerCapture === 'function') {
+                        try {
+                            if (typeof xpBar.hasPointerCapture !== 'function' || xpBar.hasPointerCapture(activeState.pointerId)) {
+                                xpBar.releasePointerCapture(activeState.pointerId);
+                            }
+                        } catch (_) {}
+                    }
                     xpBar.classList.remove('hud-xp-holding');
                     if (fillEl) {
                         fillEl.style.transition = 'none';
@@ -649,13 +671,14 @@
                     }
                 };
 
-                const startHold = (clientX, clientY, viaPointer) => {
+                const startHold = (clientX, clientY, viaPointer, pointerId) => {
                     if (holdState || document.getElementById('bug-report-overlay')) return;
                     const state = {
                         startX: Number(clientX || 0),
                         startY: Number(clientY || 0),
                         startedAt: Date.now(),
                         viaPointer: Boolean(viaPointer),
+                        pointerId: pointerId !== undefined && pointerId !== null ? pointerId : undefined,
                         visualTimer: null,
                         fireTimer: null
                     };
@@ -686,17 +709,36 @@
                 if (hasPointer) {
                     xpBar.addEventListener('pointerdown', e => {
                         if (e.pointerType === 'mouse' && e.button !== 0) return;
-                        startHold(e.clientX, e.clientY, true);
+                        if (e.pointerId !== undefined && typeof xpBar.setPointerCapture === 'function') {
+                            try { xpBar.setPointerCapture(e.pointerId); } catch (_) {}
+                        }
+                        startHold(e.clientX, e.clientY, true, e.pointerId);
                     });
                     xpBar.addEventListener('pointermove', e => {
                         if (!holdState) return;
+                        if (holdState.pointerId !== undefined && e.pointerId !== undefined && e.pointerId !== holdState.pointerId) return;
                         const dx = Math.abs((e.clientX || 0) - holdState.startX);
                         const dy = Math.abs((e.clientY || 0) - holdState.startY);
                         if (dx > HOLD_MOVE_TOLERANCE_PX || dy > HOLD_MOVE_TOLERANCE_PX) cancelHold(false);
                     });
-                    xpBar.addEventListener('pointerup', () => cancelHold(true));
-                    xpBar.addEventListener('pointercancel', () => cancelHold(false));
-                    xpBar.addEventListener('pointerleave', () => cancelHold(false));
+                    xpBar.addEventListener('pointerup', e => {
+                        if (!holdState) return;
+                        if (holdState.pointerId !== undefined && e.pointerId !== undefined && e.pointerId !== holdState.pointerId) return;
+                        cancelHold(true);
+                    });
+                    xpBar.addEventListener('pointercancel', e => {
+                        if (!holdState) return;
+                        if (holdState.pointerId !== undefined && e.pointerId !== undefined && e.pointerId !== holdState.pointerId) return;
+                        cancelHold(false);
+                    });
+                    xpBar.addEventListener('pointerleave', e => {
+                        if (!holdState) return;
+                        // Bei Touch/Pen und gesetztem Pointer-Capture darf leichtes vertikales Abrutschen
+                        // aus der schmalen Landscape-Leiste den Hold nicht abbrechen; erst Toleranz/Cancel zaehlt.
+                        if (e.pointerType && e.pointerType !== 'mouse') return;
+                        const captured = e.pointerId !== undefined && typeof xpBar.hasPointerCapture === 'function' && xpBar.hasPointerCapture(e.pointerId);
+                        if (!captured) cancelHold(false);
+                    });
                 }
 
                 // Fallback fuer Umgebungen ohne PointerEvent oder Touch-Emulation
@@ -707,11 +749,13 @@
                 xpBar.addEventListener('mouseup', () => { if (holdState && !holdState.viaPointer) cancelHold(true); });
                 xpBar.addEventListener('mouseleave', () => { if (holdState && !holdState.viaPointer) cancelHold(false); });
                 xpBar.addEventListener('touchstart', e => {
+                    if (e.cancelable) e.preventDefault();
                     if (holdState) return;
                     const t = e.touches && e.touches[0];
                     startHold(t ? t.clientX : 0, t ? t.clientY : 0, false);
-                }, {passive: true});
+                }, {passive: false});
                 xpBar.addEventListener('touchmove', e => {
+                    if (holdState && e.cancelable) e.preventDefault();
                     if (!holdState || holdState.viaPointer) return;
                     const t = e.touches && e.touches[0];
                     if (!t) return;
@@ -719,9 +763,10 @@
                         Math.abs(t.clientY - holdState.startY) > HOLD_MOVE_TOLERANCE_PX) {
                         cancelHold(false);
                     }
-                }, {passive: true});
+                }, {passive: false});
                 xpBar.addEventListener('touchend', () => { if (holdState && !holdState.viaPointer) cancelHold(true); });
                 xpBar.addEventListener('touchcancel', () => { if (holdState && !holdState.viaPointer) cancelHold(false); });
+                xpBar.addEventListener('selectstart', e => { e.preventDefault(); });
 
                 xpBar.addEventListener('contextmenu', e => {
                     if (holdState) e.preventDefault();
@@ -753,7 +798,12 @@
                     try { window.PipAudio.play('open'); } catch (_) {}
                 }
                 // Screenshot einfrieren BEVOR das Bug-Fenster geoeffnet wird!
-                const screenshot = await this.captureBugScreenshot({excludeSelector: '#bug-report-overlay'});
+                let screenshot = null;
+                try {
+                    screenshot = await this.captureBugScreenshot({excludeSelector: '#bug-report-overlay'});
+                } catch (_) {
+                    screenshot = null;
+                }
                 this.openBugModal(autoErrorMsg, {trigger, preCapturedScreenshot: screenshot});
             } finally {
                 this._openingBugReport = false;

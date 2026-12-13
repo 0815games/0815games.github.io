@@ -270,3 +270,53 @@ test('Bug-Report-Modal über geöffnetem PipDialog bleibt überlagert, bestätig
     dom.window.close();
   }
 });
+
+test('EXP-Leiste im Landscape-Modus: Touch-Pointerleave bricht 1s-Hold nicht ab und Screenshot-Fehler blockiert Modal nicht', async () => {
+  const css = readFileSync(join(ROOT, 'shell/style.css'), 'utf8');
+  assert.match(css, /\.hud-xp\s*>\s*\*\s*\{\s*pointer-events:\s*none;/, 'EXP-Leisten-Kinder leiten Pointer-Events direkt an .hud-xp weiter');
+  assert.match(css, /@media\s*\(max-height:\s*540px\)[\s\S]*#game-header\s+\.hud-xp\s*\{[^}]*height:\s*20px/, 'Landscape-EXP-Leiste bietet 20px Touch-Zielhöhe');
+
+  const {dom, window, document} = createHarness();
+  try {
+    // PointerEvent-Polyfill für JSDOM
+    window.PointerEvent = class extends window.MouseEvent {
+      constructor(type, init = {}) {
+        super(type, init);
+        this.pointerId = init.pointerId ?? 1;
+        this.pointerType = init.pointerType ?? 'touch';
+      }
+    };
+    document.getElementById('bug-report-overlay')?.remove();
+    window.UI._bugTriggersInit = false;
+    window.UI.initBugReportTriggers();
+
+    const xpBar = document.querySelector('#game-header .hud-xp');
+    let capturedId = null;
+    xpBar.setPointerCapture = id => { capturedId = id; };
+    xpBar.hasPointerCapture = id => capturedId === id;
+    xpBar.releasePointerCapture = id => { if (capturedId === id) capturedId = null; };
+
+    // Auch wenn captureBugScreenshot wirft, muss das Bug-Modal öffnen
+    window.UI.captureBugScreenshot = async () => { throw new Error('WebKit foreignObject failed'); };
+
+    xpBar.dispatchEvent(new window.PointerEvent('pointerdown', {
+      pointerId: 7, pointerType: 'touch', clientX: 60, clientY: 12, bubbles: true,
+    }));
+    assert.equal(capturedId, 7, 'Pointer-Capture wird beim Tippen auf die EXP-Leiste gesetzt');
+
+    // Finger rutscht minimal aus der schmalen Landscape-Leiste -> pointerleave darf Touch-Hold nicht abbrechen
+    xpBar.dispatchEvent(new window.PointerEvent('pointerleave', {
+      pointerId: 7, pointerType: 'touch', clientX: 60, clientY: 22, bubbles: true,
+    }));
+    xpBar.dispatchEvent(new window.PointerEvent('pointermove', {
+      pointerId: 7, pointerType: 'touch', clientX: 62, clientY: 24, bubbles: true,
+    }));
+
+    await pause(1150);
+    const overlay = document.getElementById('bug-report-overlay');
+    assert.ok(overlay, 'Nach 1s Halten trotz Touch-Drift öffnet #bug-report-overlay');
+  } finally {
+    dom.window.close();
+  }
+});
+

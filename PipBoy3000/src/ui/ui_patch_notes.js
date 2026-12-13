@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.04',
+    datum: '2026-11-24',
+    title: 'Landscape-Fix für EXP-Bug-Report & saubere V.A.T.S.-Kampfansicht',
+    punkte: [
+      'EXP-Leiste & Quick-Bug-Report im Querformat (`src/ui/ui_bug_report.js`, `src/ui/ui_core.js`, `shell/style.css`): Die Touch-Zielhöhe von `.hud-xp` im kompakten Landscape-Modus (`max-height: 540px`) wurde auf `20px` bei `8px` oberem Gehäuserand vergrößert, Kinder leiten Pointer-Events direkt an `.hud-xp` weiter, `setPointerCapture`/`pointerleave`-Schutz, `passive: false`-Touch-PreventDefault und `26px` Bewegungstoleranz verhindern vorzeitige Touch-Abbrüche beim 1s-Halten; zudem öffnet das Bug-Modal zuverlässig auch bei einem Screenshot-Fehler (mit Gegnerbild-Fallback in V.A.T.S.) und das Systemmenü „BUG MELDEN“ nutzt denselben Vorab-Screenshot-Pfad.',
+      'V.A.T.S. im Querformat (`templates/combat.html`, `src/ui/ui_render_views.js`, `shell/style.css`): Im Landscape-Modus (`max-height: 540px`) ist der Kampfcontainer scrollfähig (`overflow-y: auto`), Gegnername, TP-Balken und Zugstatus bilden eine kompakte Kopfzeile ohne Überlappung durch `V.A.T.S. ACTIVE`, und ab `560px` Breite erscheinen Scannerbild und 2-spaltiges Körperteil-Raster platzsparend nebeneinander inklusive vollständig sichtbarer Taktik-, Gefährten- und Flucht-Leiste.'
+    ]
+  },
+  {
     version: '15.03',
     datum: '2026-11-24',
     title: '5 Unikat-Artworks, anspruchsvolle Unikat-Spezialquests & gestärkte Multiplayer-Verbindung',

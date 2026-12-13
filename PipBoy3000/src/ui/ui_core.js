@@ -437,7 +437,10 @@ const UI = {
             gameOver: document.getElementById('game-over-screen')
         };
         
-        if (this.els.btnBugReport) this.els.btnBugReport.addEventListener('click', () => { this.openBugModal(); });
+        if (this.els.btnBugReport) this.els.btnBugReport.addEventListener('click', () => {
+            if (typeof this.openQuickBugReport === 'function') this.openQuickBugReport('manual');
+            else this.openBugModal();
+        });
         if(this.els.btnInv) this.els.btnInv.addEventListener('click', () => this.resetInventoryAlert());
         if(this.els.headerCharInfo) this.els.headerCharInfo.addEventListener('click', () => { this.switchView('char'); });
 

@@ -190,3 +190,46 @@ test('Canvas DPR-Cap und Sektor-Radar-Caching sparen Zeichenarbeit', () => {
     close();
   }
 });
+
+test('V.A.T.S.-Landscape-Layout verhindert Overflow-Abschneiden und nutzt kompaktes 2-Spalten-Zielraster', () => {
+  const combatHtml = readFileSync(join(ROOT, 'templates/combat.html'), 'utf8');
+  const styleCss = readFileSync(join(ROOT, 'shell/style.css'), 'utf8');
+  for (const cls of ['vats-header', 'vats-main-grid', 'vats-right-col', 'vats-footer-bar', 'vats-active-badge']) {
+    assert.ok(combatHtml.includes(cls), `combat.html enthält ${cls}`);
+  }
+  assert.match(styleCss, /@media\s*\(max-height:\s*540px\)[\s\S]*\[data-vats-root="1"\][^}]*overflow-y:\s*auto\s*!important/);
+  assert.match(styleCss, /@media\s*\(max-height:\s*540px\)\s*and\s*\(min-width:\s*560px\)[\s\S]*#vats-targets-container[\s\S]*grid-template-columns:\s*repeat\(2,/);
+
+  const {window, close} = bootGame();
+  try {
+    const doc = window.document;
+    const vc = doc.createElement('div');
+    vc.id = 'view-container';
+    doc.body.appendChild(vc);
+    vc.innerHTML = combatHtml;
+    window.Game.state = {
+      view: 'combat',
+      hp: 90,
+      maxHp: 100,
+      stats: {STR: 5, PER: 6, END: 5, AGI: 5, LUC: 5},
+      inventory: [],
+      equip: {weapon: {id: 'fists', name: 'Fäuste', baseDmg: 4}},
+      enemy: {id: 'raider', name: 'Ödland-Plünderer', hp: 80, maxHp: 80, dmg: 12, level: 4},
+    };
+    window.Combat.enemy = window.Game.state.enemy;
+    window.Combat.turn = 'player';
+    window.Combat.ended = false;
+    window.Combat.bodyParts = [
+      {key: 'head', name: 'KOPF', dmgMod: 1.5, hitMod: -15, armor: 0},
+      {key: 'torso', name: 'TORSO', dmgMod: 1.0, hitMod: 10, armor: 0.2},
+      {key: 'arms', name: 'ARME', dmgMod: 0.85, hitMod: 0, armor: 0.1},
+      {key: 'legs', name: 'BEINE', dmgMod: 0.85, hitMod: 0, armor: 0.1},
+    ];
+    window.UI.applyVatsStyle();
+    assert.ok(doc.getElementById('btn-vats-0')?.classList.contains('vats-target-btn'), 'Zielbuttons tragen .vats-target-btn');
+    assert.ok(doc.getElementById('enemy-hp-bar')?.parentElement?.classList.contains('vats-hp-wrap'), 'HP-Balken trägt .vats-hp-wrap');
+  } finally {
+    close();
+  }
+});
+
