@@ -8,6 +8,8 @@ const APP_SHELL = [
     './app.js',
     './app.css',
     './style.css',
+    './fonts/vt323-latin-400-normal.woff2',
+    './fonts/vt323-latin-ext-400-normal.woff2',
     './manifest.webmanifest',
     './icon-192.png',
     './icon-512.png',

@@ -1,33 +1,29 @@
 // [2026-02-22 11:45:00] ui_render_overlays.js - Complete File + Ghost Town Psycho Horror
 
-// GHOST TOWN WACHHUND: Überwacht permanent, ob der Spieler in der Geisterstadt steht
-if (!window.ghostTownObserverInit) {
-    window.ghostTownObserverInit = true;
-    setInterval(() => {
-        if(typeof Game !== 'undefined' && Game.state && Game.state.view === 'map' && !Game.state.inDialog) {
+// Event-getriggerter Geisterstadt-Status (ersetzt permanentes 1-Sekunden-Polling)
+Object.assign(UI, {
+    syncGhostTownState: function() {
+        if (typeof Game !== 'undefined' && Game.state && Game.state.view === 'map' && !Game.state.inDialog) {
             let isGhost = false;
-            
-            // 1. Checken, ob die Zone so heißt
             if (Game.state.zone && (Game.state.zone.toLowerCase().includes('ghost') || Game.state.zone.toLowerCase().includes('geister'))) {
                 isGhost = true;
             }
-            
-            // 2. Checken, ob der Spieler direkt auf dem 'G' Tile steht
-            try {
-                const t = Game.state.currentMap[Game.state.player.y][Game.state.player.x];
-                if (t === 'G') isGhost = true;
-            } catch(e) {}
-
+            if (!isGhost) {
+                try {
+                    const t = Game.state.currentMap[Game.state.player.y][Game.state.player.x];
+                    if (t === 'G') isGhost = true;
+                } catch(e) {}
+            }
             if (isGhost) {
-                if(!UI._ghostTownActive) UI.startGhostTownEffects();
+                if (!this._ghostTownActive) this.startGhostTownEffects();
             } else {
-                if(UI._ghostTownActive) UI.stopGhostTownEffects();
+                if (this._ghostTownActive) this.stopGhostTownEffects();
             }
         } else {
-            if(UI._ghostTownActive) UI.stopGhostTownEffects();
+            if (this._ghostTownActive) this.stopGhostTownEffects();
         }
-    }, 1000);
-}
+    }
+});
 
 Object.assign(UI, {
     

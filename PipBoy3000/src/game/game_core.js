@@ -1,6 +1,13 @@
 // [2026-02-17 12:30:00] game_core.js - Safe Definition Fix
 
 // WICHTIG: Wir definieren Game hier neu, falls es noch nicht existiert.
+// Modul-lokaler Render-Timing-Status (haelt Object.keys(Game) fuer den Coop-Guard unveraendert).
+let _drawPx = null;
+let _drawPy = null;
+let _drawCamX = null;
+let _drawCamY = null;
+let _drawActivityAt = 0;
+
 window.Game = {
     // Globale Konstanten (Auf 50 erhöht für die neuen Flüsse)
     TILE: 30, 
@@ -129,7 +136,33 @@ window.Game = {
             if (!isHidden) {
                 const now = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
                 const inCoop = Boolean(window.CoopSession && typeof window.CoopSession.isActive === 'function' && window.CoopSession.isActive());
-                const minInterval = (inCoop || (typeof window !== 'undefined' && (window.devicePixelRatio || 1) > 1.5)) ? 32 : 16;
+                const px = this.state.player ? this.state.player.x : 0;
+                const py = this.state.player ? this.state.player.y : 0;
+                const camX = this.camera ? Math.round(this.camera.x) : 0;
+                const camY = this.camera ? Math.round(this.camera.y) : 0;
+                const hasDynamic = (Array.isArray(this.particles) && this.particles.length > 0) ||
+                    (Array.isArray(this.state._departingNPCs) && this.state._departingNPCs.length > 0) ||
+                    _drawPx !== px || _drawPy !== py ||
+                    _drawCamX !== camX || _drawCamY !== camY ||
+                    Boolean(this.state.inDialog);
+                if (hasDynamic) {
+                    _drawPx = px;
+                    _drawPy = py;
+                    _drawCamX = camX;
+                    _drawCamY = camY;
+                    _drawActivityAt = now;
+                }
+                const idleMs = now - _drawActivityAt;
+                const particlesEnabled = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
+                const animationsEnabled = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations'));
+                const highDpr = typeof window !== 'undefined' && (window.devicePixelRatio || 1) > 1.5;
+
+                let minInterval = (inCoop || highDpr) ? 32 : 16;
+                if (!hasDynamic && !inCoop && idleMs > 1200) {
+                    if (!particlesEnabled && !animationsEnabled) minInterval = 450;
+                    else if (highDpr) minInterval = 66;
+                    else minInterval = 33;
+                }
                 if (!this._lastDrawAt || now - this._lastDrawAt >= minInterval) {
                     this._lastDrawAt = now;
                     this.draw();
