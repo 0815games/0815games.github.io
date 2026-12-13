@@ -236,3 +236,19 @@ test('Mehrzeilige Crash-Diagnose bleibt bis 1200 Zeichen erhalten und wird als C
   assert.match(codeBlocks[0].code.rich_text[0].text.content, /drawTile@/);
 });
 
+test('Langer Beschreibungstext wird für den Tabellentitel sauber an Wortgrenzen gekürzt und komplett im Seitenkörper gespeichert', () => {
+  const longDesc = 'Das Fenster vom Pip Boy ist fest in einer Größe. Wäre schön das auf Laptops und Desktops dynamisch anzuzeigen und rechts noch ein Dock zu haben.';
+  const norm = normalizeBugPayload({
+    consent: true,
+    trigger: 'manual',
+    description: longDesc,
+    diagnostics: {version: '14.0.97', view: 'map', sector: '2,3', playerName: 'HUGO'},
+  });
+  assert.equal(norm.description, longDesc);
+  assert.ok(norm.title.startsWith('[v14.0.97 · map] '));
+  assert.ok(norm.title.endsWith('…'), 'gekürzter Titel endet mit …');
+  assert.ok(!norm.title.endsWith('anzu…'), 'darf nicht mitten im Wort abschneiden');
+  assert.ok(norm.title.length <= 180);
+});
+
+

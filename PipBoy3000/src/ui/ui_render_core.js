@@ -195,6 +195,9 @@ Object.assign(UI, {
         if (typeof this.updateQuickbar === 'function') {
             this.updateQuickbar();
         }
+        if (this.DesktopDock && typeof this.DesktopDock.render === 'function') {
+            this.DesktopDock.render(false);
+        }
     },
 
     navigateToCamp: async function() {
@@ -393,6 +396,10 @@ Object.assign(UI, {
             
             this.updateButtonStates(name);
             this.update();
+            if (this.DesktopDock && typeof this.DesktopDock.init === 'function') {
+                this.DesktopDock.init();
+                this.DesktopDock.render(true);
+            }
             if (name !== 'combat' && name !== 'dead' && typeof this.refreshSocialNoticeNow === 'function') {
                 this.refreshSocialNoticeNow();
             }

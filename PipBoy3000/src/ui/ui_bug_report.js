@@ -102,16 +102,18 @@
         const top = (cRect.top || 0) - (targetRect.top || 0);
         const boxW = Math.max(1, cRect.width || srcCanvas.width || 1);
         const boxH = Math.max(1, cRect.height || srcCanvas.height || 1);
+        const naturalW = srcCanvas.naturalWidth || srcCanvas.width || 0;
+        const naturalH = srcCanvas.naturalHeight || srcCanvas.height || 0;
         let fit = 'fill';
         try {
             if (typeof getComputedStyle === 'function') {
                 fit = getComputedStyle(srcCanvas).objectFit || 'fill';
             }
         } catch (_) {}
-        if (fit === 'contain' && srcCanvas.width > 0 && srcCanvas.height > 0) {
-            const scale = Math.min(boxW / srcCanvas.width, boxH / srcCanvas.height);
-            const dw = srcCanvas.width * scale;
-            const dh = srcCanvas.height * scale;
+        if ((fit === 'contain' || fit === 'scale-down') && naturalW > 0 && naturalH > 0) {
+            const scale = Math.min(boxW / naturalW, boxH / naturalH);
+            const dw = naturalW * scale;
+            const dh = naturalH * scale;
             return {
                 dx: left + (boxW - dw) / 2,
                 dy: top + (boxH - dh) / 2,
@@ -150,7 +152,7 @@
                 : { left: targetRect.left || 0, top: targetRect.top || 0, width: srcCanvas.width, height: srcCanvas.height };
             if (!cRect || cRect.width < 2 || cRect.height < 2) continue;
 
-            const isSceneCanvas = srcCanvas.id === 'game-canvas' || srcCanvas.id === 'world-map-canvas' ||
+            const isSceneCanvas = srcCanvas.id === 'game-canvas' || srcCanvas.id === 'world-map-canvas' || srcCanvas.id === 'char-silhouette-canvas' ||
                 (cRect.width >= (targetRect.width || 320) * 0.4 && cRect.height >= (targetRect.height || 240) * 0.3);
 
             let clipRect = null;
@@ -170,6 +172,43 @@
             result.push({
                 srcCanvas,
                 isSceneCanvas,
+                clipRect,
+                dx: box.dx,
+                dy: box.dy,
+                dw: box.dw,
+                dh: box.dh
+            });
+        }
+        return result;
+    }
+
+    function collectVisibleImages(target, targetRect, excludeSelector) {
+        const result = [];
+        const imgs = target.querySelectorAll('img');
+        for (const srcImg of imgs) {
+            if (excludeSelector && srcImg.closest && srcImg.closest(excludeSelector)) continue;
+            if (!srcImg.complete || !srcImg.naturalWidth || !srcImg.naturalHeight) continue;
+            if (!isElementVisibleForCapture(srcImg)) continue;
+            const iRect = typeof srcImg.getBoundingClientRect === 'function'
+                ? srcImg.getBoundingClientRect()
+                : null;
+            if (!iRect || iRect.width < 2 || iRect.height < 2) continue;
+            const box = computeCanvasDrawBox(srcImg, iRect, targetRect);
+            let clipRect = null;
+            const vc = srcImg.closest ? srcImg.closest('#view-container') : null;
+            if (vc && typeof vc.getBoundingClientRect === 'function') {
+                const vcRect = vc.getBoundingClientRect();
+                if (vcRect && vcRect.width > 0 && vcRect.height > 0) {
+                    clipRect = {
+                        x: vcRect.left - (targetRect.left || 0),
+                        y: vcRect.top - (targetRect.top || 0),
+                        w: vcRect.width,
+                        h: vcRect.height
+                    };
+                }
+            }
+            result.push({
+                srcImg,
                 clipRect,
                 dx: box.dx,
                 dy: box.dy,
@@ -216,9 +255,8 @@
             }
         }
 
-        // Auf iOS Safari / WebKit zeichnet <foreignObject> keine verschachtelten <img src="data:...">-Elemente.
-        // Live-<canvas>-Elemente werden deshalb im Klon durch transparente Platzhalter ersetzt und in
-        // rasterizeForeignObject direkt auf das Ziel-Canvas komponiert.
+        // Auf iOS & macOS Safari zeichnet <foreignObject> keine externen oder verschachtelten <img>/<canvas>-Elemente zuverlaessig.
+        // Live-<canvas>- und sichtbare <img>-Elemente werden daher als Platzhalter markiert und direkt auf das Ziel-Canvas gezeichnet.
         const dstCanvases = clone.querySelectorAll('canvas');
         for (const dstCanvas of dstCanvases) {
             const placeholder = document.createElement('div');
@@ -228,6 +266,15 @@
             dstCanvas.replaceWith(placeholder);
         }
 
+        const dstImages = clone.querySelectorAll('img');
+        for (const dstImg of dstImages) {
+            const placeholder = document.createElement('div');
+            placeholder.className = dstImg.className;
+            placeholder.setAttribute('data-img-placeholder', '1');
+            placeholder.setAttribute('style', `${dstImg.getAttribute('style') || ''};visibility:hidden;background:transparent;`);
+            dstImg.replaceWith(placeholder);
+        }
+
         if (hasSceneCanvas) {
             const transparentSelectors = [
                 '#game-screen',
@@ -235,6 +282,7 @@
                 '#main-panel',
                 '#view-container',
                 '#map-view',
+                '.pip-window',
                 '.pip-window--map',
                 '.worldmap-stage',
                 '.crt-glass-sheen'
@@ -265,6 +313,7 @@
         const outH = Math.max(180, Math.round(height * scale));
 
         const visibleCanvases = collectVisibleCanvases(target, rect, excludeSelector);
+        const visibleImages = collectVisibleImages(target, rect, excludeSelector);
         const sceneCanvases = visibleCanvases.filter(c => c.isSceneCanvas);
         const overlayCanvases = visibleCanvases.filter(c => !c.isSceneCanvas);
         const hasSceneCanvas = sceneCanvases.length > 0;
@@ -299,7 +348,7 @@
                 done = true;
                 resolve(val);
             };
-            const timer = setTimeout(() => finish(null), 500);
+            const timer = setTimeout(() => finish(null), 2000);
             const probe = new Image();
             probe.onload = () => { clearTimeout(timer); finish(probe); };
             probe.onerror = () => { clearTimeout(timer); finish(null); };
@@ -317,7 +366,7 @@
         ctx.fillStyle = '#020a02';
         ctx.fillRect(0, 0, outW, outH);
 
-        // Ebene 1: Spielfeld-/Weltkarten-Canvases direkt zeichnen (funktioniert auch auf iOS Safari)
+        // Ebene 1: Spielfeld-/Weltkarten-/Hintergrund-Canvases direkt zeichnen
         for (const item of sceneCanvases) {
             try {
                 ctx.save();
@@ -340,6 +389,27 @@
 
         // Ebene 2: DOM-UI (Header, HUD-Badges, Rahmen, Overlays) darüber zeichnen
         ctx.drawImage(img, 0, 0, outW, outH);
+
+        // Ebene 2.5: Sichtbare <img>-Elemente (Icons, Monster, Items) direkt zeichnen
+        for (const item of visibleImages) {
+            try {
+                ctx.save();
+                if (item.clipRect) {
+                    ctx.beginPath();
+                    ctx.rect(
+                        item.clipRect.x * scale,
+                        item.clipRect.y * scale,
+                        item.clipRect.w * scale,
+                        item.clipRect.h * scale
+                    );
+                    ctx.clip();
+                }
+                ctx.drawImage(item.srcImg, item.dx * scale, item.dy * scale, item.dw * scale, item.dh * scale);
+                ctx.restore();
+            } catch (_) {
+                try { ctx.restore(); } catch (_) {}
+            }
+        }
 
         // Ebene 3: Kleine Overlay-Canvases (z.B. Navigations-Pfeil im HUD) direkt zeichnen
         for (const item of overlayCanvases) {
@@ -749,7 +819,7 @@
                     <div class="text-red-300 text-xs font-mono mb-2 border-b border-red-900 pb-1.5">${subText}</div>
                     <div class="bug-modal-grid">
                         <div class="bug-modal-main flex flex-col">
-                            <label for="bug-desc" class="block text-green-500 text-xs mb-1 uppercase tracking-wider">Was stimmt nicht? (1 Satz reicht)</label>
+                            <label for="bug-desc" class="block text-green-500 text-xs mb-1 uppercase tracking-wider">Was stimmt nicht? (1. Zeile = Titel, ganzer Text wird gespeichert)</label>
                             <textarea id="bug-desc" class="w-full bg-black border border-green-700 text-green-400 p-2 font-mono text-sm h-20 focus:border-green-400 outline-none mb-2" placeholder="Kurz beschreiben, was gerade passiert ist..."></textarea>
                             <label id="bug-consent-label" class="bug-consent-label">
                                 <input type="checkbox" id="bug-consent-check">

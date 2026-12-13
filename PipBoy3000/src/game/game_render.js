@@ -982,20 +982,26 @@ Object.assign(Game, {
         
         let targetCamX = (this.state.player.x * this.TILE) - (viewW / 2); 
         let targetCamY = (this.state.player.y * this.TILE) - (viewH / 2); 
-        const maxCamX = (this.MAP_W * this.TILE) - viewW; 
-        const maxCamY = (this.MAP_H * this.TILE) - viewH; 
+        const mapPixelW = this.MAP_W * this.TILE;
+        const mapPixelH = this.MAP_H * this.TILE;
+        const clampedCamX = viewW >= mapPixelW
+            ? -(viewW - mapPixelW) / 2
+            : Math.max(0, Math.min(targetCamX, mapPixelW - viewW));
+        const clampedCamY = viewH >= mapPixelH
+            ? -(viewH - mapPixelH) / 2
+            : Math.max(0, Math.min(targetCamY, mapPixelH - viewH));
         
         const lerp = 0.1;
-        this.camera.x += (Math.max(0, Math.min(targetCamX, maxCamX)) - this.camera.x) * lerp;
-        this.camera.y += (Math.max(0, Math.min(targetCamY, maxCamY)) - this.camera.y) * lerp;
+        this.camera.x += (clampedCamX - this.camera.x) * lerp;
+        this.camera.y += (clampedCamY - this.camera.y) * lerp;
         
         ctx.fillStyle = "#000"; ctx.fillRect(0, 0, viewW, viewH); 
         ctx.save(); ctx.translate(-Math.floor(this.camera.x), -Math.floor(this.camera.y)); 
         
-        const startX = Math.floor(this.camera.x / this.TILE); 
-        const startY = Math.floor(this.camera.y / this.TILE); 
-        const endX = startX + Math.ceil(viewW / this.TILE) + 1; 
-        const endY = startY + Math.ceil(viewH / this.TILE) + 1; 
+        const startX = Math.max(0, Math.floor(this.camera.x / this.TILE)); 
+        const startY = Math.max(0, Math.floor(this.camera.y / this.TILE)); 
+        const endX = Math.min(this.MAP_W, Math.floor((this.camera.x + viewW) / this.TILE) + 2); 
+        const endY = Math.min(this.MAP_H, Math.floor((this.camera.y + viewH) / this.TILE) + 2); 
 
         const visibleTiles = [];
 

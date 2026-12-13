@@ -35,25 +35,63 @@ window.Game = {
     saveTimer: null, 
     isDirty: false,
 
-    initCanvas: function() { 
+    initCanvas: function(keepLoop) { 
         const cvs = document.getElementById('game-canvas'); 
         if(!cvs) return; 
         const viewContainer = document.getElementById('view-container'); 
+        if(!viewContainer) return;
         
         const rawDpr = window.devicePixelRatio || 1;
         const dpr = Math.min(rawDpr, 2);
-        const rect = viewContainer.getBoundingClientRect();
+        const rect = typeof viewContainer.getBoundingClientRect === 'function'
+            ? viewContainer.getBoundingClientRect()
+            : { width: 0, height: 0 };
 
-        cvs.width = rect.width * dpr; 
-        cvs.height = rect.height * dpr; 
+        if (rect && rect.width > 0 && rect.height > 0) {
+            const targetW = Math.round(rect.width * dpr);
+            const targetH = Math.round(rect.height * dpr);
+            if (cvs.width !== targetW) cvs.width = targetW;
+            if (cvs.height !== targetH) cvs.height = targetH;
 
-        cvs.style.width = `${rect.width}px`;
-        cvs.style.height = `${rect.height}px`;
+            cvs.style.width = `${rect.width}px`;
+            cvs.style.height = `${rect.height}px`;
+        }
 
         this.ctx = cvs.getContext('2d'); 
-        this.ctx.scale(dpr, dpr);
-        this.ctx.imageSmoothingEnabled = false; 
+        if (this.ctx) {
+            if (typeof this.ctx.setTransform === 'function') this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            else if (typeof this.ctx.scale === 'function') this.ctx.scale(dpr, dpr);
+            this.ctx.imageSmoothingEnabled = false; 
+        }
+
+        if (!this._canvasResizeBound) {
+            this._canvasResizeBound = true;
+            const scheduleResize = () => {
+                if (!this.state || this.state.view !== 'map') return;
+                if (this._resizeRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this._resizeRaf);
+                const run = () => {
+                    this._resizeRaf = null;
+                    if (this.state && this.state.view === 'map') {
+                        this.initCanvas(true);
+                        if (typeof this.draw === 'function') this.draw();
+                    }
+                };
+                if (typeof requestAnimationFrame === 'function') this._resizeRaf = requestAnimationFrame(run);
+                else setTimeout(run, 16);
+            };
+            if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+                window.addEventListener('resize', scheduleResize);
+            }
+            if (typeof ResizeObserver === 'function' && viewContainer) {
+                this._viewResizeObserver = new ResizeObserver(scheduleResize);
+                this._viewResizeObserver.observe(viewContainer);
+            }
+        }
         
+        if (keepLoop && this.loopId) {
+            this._lastDrawAt = 0;
+            return;
+        }
         if(this.loopId) cancelAnimationFrame(this.loopId); 
         this._lastDrawAt = 0;
         this.drawLoop(); 

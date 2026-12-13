@@ -1,0 +1,356 @@
+// Desktop-Seiten-Dock: ein-/ausblendbare Schnell-Ansicht rechts neben #main-panel
+// auf Desktop-Bildschirmen (>= 1024px), ueber die volle Hoehe unter #game-header.
+
+(function() {
+    const STORAGE_OPEN_KEY = 'pipboy_desktop_dock_open';
+    const STORAGE_TAB_KEY = 'pipboy_desktop_dock_tab';
+
+    const readPref = (key, fallback) => {
+        try {
+            if (typeof localStorage === 'undefined') return fallback;
+            const v = localStorage.getItem(key);
+            return v === null ? fallback : v;
+        } catch (_) {
+            return fallback;
+        }
+    };
+    const writePref = (key, val) => {
+        try {
+            if (typeof localStorage !== 'undefined') localStorage.setItem(key, String(val));
+        } catch (_) {}
+    };
+
+    const escapeHtml = (s) => String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const DesktopDock = {
+        activeTab: ['quests', 'char', 'inv'].includes(readPref(STORAGE_TAB_KEY, 'quests'))
+            ? readPref(STORAGE_TAB_KEY, 'quests')
+            : 'quests',
+        invFilter: 'all',
+        isOpen: readPref(STORAGE_OPEN_KEY, '1') !== '0',
+        _lastRenderAt: 0,
+        _lastSignature: '',
+
+        init: function() {
+            const dock = document.getElementById('desktop-side-dock');
+            if (!dock || dock.dataset.bound === '1') return;
+            dock.dataset.bound = '1';
+
+            const btnToggle = document.getElementById('btn-dock-toggle');
+            if (btnToggle) {
+                btnToggle.addEventListener('click', () => this.toggle());
+            }
+
+            dock.querySelectorAll('[data-dock-tab]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const tab = btn.getAttribute('data-dock-tab');
+                    if (!this.isOpen) this.setOpen(true);
+                    this.setTab(tab);
+                });
+            });
+
+            this.applyState();
+            this.render(true);
+        },
+
+        applyState: function() {
+            const dock = document.getElementById('desktop-side-dock');
+            if (!dock) return;
+            dock.classList.toggle('dock-collapsed', !this.isOpen);
+            dock.setAttribute('aria-expanded', this.isOpen ? 'true' : 'false');
+
+            const toggleBtn = document.getElementById('btn-dock-toggle');
+            if (toggleBtn) {
+                toggleBtn.textContent = this.isOpen ? '»' : '«';
+                toggleBtn.title = this.isOpen ? 'Seitenleiste einklappen' : 'Seitenleiste ausklappen';
+                toggleBtn.setAttribute('aria-label', toggleBtn.title);
+            }
+
+            dock.querySelectorAll('[data-dock-tab]').forEach((btn) => {
+                const isActive = btn.getAttribute('data-dock-tab') === this.activeTab;
+                btn.classList.toggle('dock-tab-active', isActive);
+                btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            });
+        },
+
+        toggle: function(forceOpen) {
+            this.setOpen(typeof forceOpen === 'boolean' ? forceOpen : !this.isOpen);
+        },
+
+        setOpen: function(open) {
+            this.isOpen = Boolean(open);
+            writePref(STORAGE_OPEN_KEY, this.isOpen ? '1' : '0');
+            this.applyState();
+            if (this.isOpen) this.render(true);
+            this._syncMapCanvas();
+        },
+
+        setTab: function(tab) {
+            if (!['quests', 'char', 'inv'].includes(tab)) return;
+            this.activeTab = tab;
+            writePref(STORAGE_TAB_KEY, tab);
+            this.applyState();
+            this.render(true);
+        },
+
+        setInvFilter: function(filter) {
+            this.invFilter = filter || 'all';
+            this.render(true);
+        },
+
+        _syncMapCanvas: function() {
+            if (typeof Game === 'undefined' || !Game.state || Game.state.view !== 'map') return;
+            const refresh = () => {
+                if (typeof Game.initCanvas === 'function') Game.initCanvas(true);
+                if (typeof Game.draw === 'function') Game.draw();
+            };
+            if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(() => requestAnimationFrame(refresh));
+            } else {
+                setTimeout(refresh, 30);
+            }
+        },
+
+        _isVisible: function() {
+            const dock = document.getElementById('desktop-side-dock');
+            if (!dock || !this.isOpen) return false;
+            if (typeof window !== 'undefined' && window.innerWidth && window.innerWidth < 1024) return false;
+            return true;
+        },
+
+        _buildSignature: function(st) {
+            if (!st) return 'no-state';
+            const qSig = (st.quests || []).map(q => `${q.id}:${q.progress}:${q.completed ? 1 : 0}`).join(',');
+            const iSig = (st.inventory || []).map(it => `${it.uid || it.id}:${it.count || 1}`).join(',');
+            const eq = st.equip || {};
+            const eSig = ['head', 'body', 'weapon', 'arms', 'legs', 'feet', 'back']
+                .map(s => `${s}=${eq[s]?.uid || eq[s]?.id || '-'}`).join(';');
+            return [
+                this.activeTab,
+                this.invFilter,
+                st.view,
+                st.hp, st.maxHp, st.rads, st.caps, st.lvl, st.xp,
+                st.statPoints, st.perkPoints,
+                st.trackedQuestId || '',
+                qSig, iSig, eSig
+            ].join('|');
+        },
+
+        render: function(force) {
+            const dock = document.getElementById('desktop-side-dock');
+            if (!dock) return;
+            if (!this._isVisible() && !force) return;
+            if (typeof Game === 'undefined' || !Game.state) return;
+
+            const now = Date.now();
+            if (!force && now - this._lastRenderAt < 250) return;
+
+            const sig = this._buildSignature(Game.state);
+            if (!force && sig === this._lastSignature) return;
+            this._lastSignature = sig;
+            this._lastRenderAt = now;
+
+            const body = document.getElementById('dock-body');
+            if (!body) return;
+
+            if (this.activeTab === 'quests') body.innerHTML = this._renderQuestsHtml();
+            else if (this.activeTab === 'char') body.innerHTML = this._renderCharHtml();
+            else body.innerHTML = this._renderInvHtml();
+        },
+
+        _renderQuestsHtml: function() {
+            const st = Game.state;
+            const quests = Array.isArray(st.quests) ? st.quests : [];
+            const active = quests.filter(q => !q.completed);
+            const doneCount = quests.filter(q => q.completed).length;
+            const trackedId = st.trackedQuestId || (active[0] && active[0].id) || null;
+
+            const cards = active.length ? active.map((q) => {
+                const pct = Math.min(100, Math.round(((q.progress || 0) / Math.max(1, q.reqCount || 1)) * 100));
+                const isTracked = q.id === trackedId;
+                return `
+                    <div class="border ${isTracked ? 'border-[#39ff14] bg-green-950/35' : 'border-green-900/80 bg-black/60'} rounded p-2 flex flex-col gap-1">
+                        <div class="flex items-start justify-between gap-1.5">
+                            <div class="text-xs font-bold ${isTracked ? 'text-[#39ff14]' : 'text-green-300'} leading-snug">${escapeHtml(q.title || q.id)}</div>
+                            <button type="button" onclick="UI.DesktopDock.toggleTrack('${escapeHtml(q.id)}')" class="text-[10px] px-1.5 py-0.5 border rounded shrink-0 ${isTracked ? 'border-yellow-400 text-yellow-300 bg-yellow-950/40' : 'border-green-800 text-green-500 hover:border-green-400'}" title="Im HUD anpinnen">
+                                ${isTracked ? '★ PIN' : '☆ PIN'}
+                            </button>
+                        </div>
+                        <div class="text-[11px] text-green-500/90 leading-snug">${escapeHtml(q.desc || '')}</div>
+                        <div class="flex items-center justify-between text-[10px] font-mono text-yellow-400/90 mt-0.5">
+                            <span>${q.progress || 0} / ${q.reqCount || 1}</span>
+                            <span>${q.rewardCaps || 0} KK · ${q.rewardXp || 0} XP</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-green-950 rounded overflow-hidden">
+                            <div class="h-full bg-[#39ff14]" style="width:${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('') : `<div class="text-xs text-green-700 font-mono border border-green-900/60 bg-black/40 p-3 rounded text-center">Keine aktiven Aufträge. Rede in Städten mit NPCs oder schau am Auftragsbrett vorbei.</div>`;
+
+            return `
+                <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between text-[11px] font-mono text-green-500 border-b border-green-900/80 pb-1.5">
+                        <span>AKTIV: <strong class="text-[#39ff14]">${active.length}</strong> · ERLEDIGT: <strong>${doneCount}</strong></span>
+                        <button type="button" onclick="UI.switchView('quests')" class="text-[10px] border border-green-700 text-green-300 px-2 py-0.5 rounded hover:border-[#39ff14]">ALLE ▶</button>
+                    </div>
+                    ${cards}
+                </div>
+            `;
+        },
+
+        toggleTrack: function(questId) {
+            if (!Game.state) return;
+            Game.state.trackedQuestId = (Game.state.trackedQuestId === questId) ? null : questId;
+            if (typeof Game.saveGame === 'function') Game.saveGame();
+            if (typeof UI.updateQuestTracker === 'function') UI.updateQuestTracker();
+            this.render(true);
+        },
+
+        _renderCharHtml: function() {
+            const st = Game.state;
+            const eq = st.equip || {};
+            const stats = typeof Game.getPlayerStats === 'function' ? Game.getPlayerStats() : { dmg: 0, def: 0, crit: 0, maxWeight: 150 };
+            const slots = [
+                ['head', 'KOPF'], ['weapon', 'WAFFE'], ['body', 'RÜSTUNG'],
+                ['arms', 'ARME'], ['legs', 'BEINE'], ['feet', 'STIEFEL'], ['back', 'RUCKSACK']
+            ];
+            const slotHtml = slots.map(([k, lbl]) => {
+                const it = eq[k];
+                const name = it ? (it.props?.name || it.name) : '— LEER —';
+                return `
+                    <button type="button" onclick="UI.openEquipMenu('${k}')" class="w-full flex items-center justify-between px-2 py-1.5 border ${it ? 'border-green-700/80 bg-green-950/25 text-green-200' : 'border-green-900/50 bg-black/50 text-green-800'} rounded text-left hover:border-[#39ff14] transition-colors">
+                        <span class="text-[10px] font-mono tracking-wider text-green-500">${lbl}</span>
+                        <span class="text-xs font-bold truncate max-w-[175px]">${escapeHtml(name)}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const ptsBanner = ((st.statPoints || 0) > 0 || (st.perkPoints || 0) > 0) ? `
+                <div class="flex gap-1.5">
+                    ${(st.statPoints || 0) > 0 ? `<button type="button" onclick="UI.showSpecialAllocOverlay()" class="flex-1 text-[11px] font-bold border border-yellow-400 bg-yellow-950/50 text-yellow-300 py-1 rounded animate-pulse">+${st.statPoints} S.P.E.C.I.A.L.</button>` : ''}
+                    ${(st.perkPoints || 0) > 0 ? `<button type="button" onclick="UI.showPerkAllocOverlay()" class="flex-1 text-[11px] font-bold border border-cyan-400 bg-cyan-950/50 text-cyan-300 py-1 rounded animate-pulse">+${st.perkPoints} PERK</button>` : ''}
+                </div>
+            ` : '';
+
+            return `
+                <div class="flex flex-col gap-2.5">
+                    <div class="flex items-center justify-between text-[11px] font-mono text-green-500 border-b border-green-900/80 pb-1.5">
+                        <span>${escapeHtml(st.playerName || 'SURVIVOR')} · LVL <strong class="text-yellow-400">${st.lvl}</strong></span>
+                        <button type="button" onclick="UI.switchView('char')" class="text-[10px] border border-green-700 text-green-300 px-2 py-0.5 rounded hover:border-[#39ff14]">VOLLANSICHT ▶</button>
+                    </div>
+                    ${ptsBanner}
+                    <div class="grid grid-cols-3 gap-1.5 text-center font-mono">
+                        <div class="border border-green-900/80 bg-black/60 rounded p-1.5"><div class="text-[9px] text-green-600">SCHADEN</div><div class="text-sm font-bold text-yellow-400">${stats.dmg || 0}</div></div>
+                        <div class="border border-green-900/80 bg-black/60 rounded p-1.5"><div class="text-[9px] text-green-600">RÜSTUNG</div><div class="text-sm font-bold text-[#39ff14]">${stats.def || 0}</div></div>
+                        <div class="border border-green-900/80 bg-black/60 rounded p-1.5"><div class="text-[9px] text-green-600">KRIT</div><div class="text-sm font-bold text-cyan-300">${stats.crit || 0}%</div></div>
+                    </div>
+                    <div class="text-[10px] font-mono tracking-widest text-green-600 uppercase mt-0.5">AUSRÜSTUNG (KLICK ZUM WECHSELN)</div>
+                    <div class="flex flex-col gap-1.5">${slotHtml}</div>
+                </div>
+            `;
+        },
+
+        _renderInvHtml: function() {
+            const st = Game.state;
+            const inv = Array.isArray(st.inventory) ? st.inventory : [];
+            const weight = typeof Game.getCurrentWeight === 'function' ? Game.getCurrentWeight() : 0;
+            const stats = typeof Game.getPlayerStats === 'function' ? Game.getPlayerStats() : { maxWeight: 150 };
+            const maxW = stats.maxWeight || 150;
+
+            const filters = [
+                ['all', 'ALLE'],
+                ['weapon', 'WAFFEN'],
+                ['aid', 'MEDS'],
+                ['armor', 'RÜST.'],
+                ['misc', 'SONST.']
+            ];
+
+            const filterMatch = (it) => {
+                const def = (Game.items && Game.items[it.id]) || {};
+                const t = it.type || def.type || 'misc';
+                if (this.invFilter === 'all') return true;
+                if (this.invFilter === 'weapon') return t === 'weapon';
+                if (this.invFilter === 'aid') return t === 'aid' || t === 'consumable' || t === 'food' || t === 'drink';
+                if (this.invFilter === 'armor') return ['armor', 'head', 'body', 'arms', 'legs', 'feet', 'back'].includes(t);
+                return !['weapon', 'aid', 'consumable', 'food', 'drink', 'armor', 'head', 'body', 'arms', 'legs', 'feet', 'back'].includes(t);
+            };
+
+            const eqUids = new Set(Object.values(st.equip || {}).filter(Boolean).map(e => e.uid || e.id));
+            const filtered = inv.filter(filterMatch).slice(0, 45);
+
+            const rows = filtered.length ? filtered.map((it) => {
+                const def = (Game.items && Game.items[it.id]) || {};
+                const name = it.props?.name || it.name || def.name || it.id;
+                const t = it.type || def.type || 'misc';
+                const cnt = Number(it.count || 1);
+                const isEquipped = eqUids.has(it.uid || it.id);
+                const canUse = ['aid', 'consumable', 'food', 'drink', 'book', 'magazine'].includes(t) || typeof def.use === 'function';
+                const canEquip = ['weapon', 'armor', 'head', 'body', 'arms', 'legs', 'feet', 'back'].includes(t);
+                const actionLabel = isEquipped ? 'ANGELEGT' : (canEquip ? 'ANLEGEN' : (canUse ? 'NUTZEN' : ''));
+                const uidArg = escapeHtml(String(it.uid || it.id || ''));
+
+                return `
+                    <div class="flex items-center justify-between gap-1.5 px-2 py-1.5 border ${isEquipped ? 'border-yellow-500/80 bg-yellow-950/20' : 'border-green-900/70 bg-black/55'} rounded">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-bold ${isEquipped ? 'text-yellow-300' : 'text-green-200'} truncate">${escapeHtml(name)} ${cnt > 1 ? `<span class="text-green-500 font-mono">×${cnt}</span>` : ''}</div>
+                            <div class="text-[10px] font-mono text-green-600 uppercase">${escapeHtml(t)}</div>
+                        </div>
+                        ${actionLabel && !isEquipped ? `
+                            <button type="button" onclick="UI.DesktopDock.actItem('${uidArg}')" class="text-[10px] px-1.5 py-0.5 border border-green-600 text-[#39ff14] hover:bg-[#39ff14] hover:text-black rounded shrink-0 font-bold">
+                                ${actionLabel}
+                            </button>
+                        ` : (isEquipped ? `<span class="text-[9px] text-yellow-400 font-mono shrink-0">AKTIV</span>` : '')}
+                    </div>
+                `;
+            }).join('') : `<div class="text-xs text-green-700 font-mono text-center p-3 border border-green-900/50 rounded">Keine Gegenstände in dieser Kategorie.</div>`;
+
+            return `
+                <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between text-[11px] font-mono text-green-500 border-b border-green-900/80 pb-1.5">
+                        <span>GEWICHT: <strong class="${weight > maxW ? 'text-red-400' : 'text-[#39ff14]'}">${Math.round(weight * 10) / 10}</strong>/${maxW} kg</span>
+                        <button type="button" onclick="UI.switchView('inventory')" class="text-[10px] border border-green-700 text-green-300 px-2 py-0.5 rounded hover:border-[#39ff14]">VOLLANSICHT ▶</button>
+                    </div>
+                    <div class="flex flex-wrap gap-1">
+                        ${filters.map(([k, lbl]) => `
+                            <button type="button" onclick="UI.DesktopDock.setInvFilter('${k}')" class="text-[10px] px-1.5 py-0.5 border rounded ${this.invFilter === k ? 'border-[#39ff14] bg-[#39ff14] text-black font-bold' : 'border-green-900 text-green-500 hover:border-green-500'}">${lbl}</button>
+                        `).join('')}
+                    </div>
+                    <div class="flex flex-col gap-1.5">${rows}</div>
+                </div>
+            `;
+        },
+
+        actItem: function(uidOrId) {
+            if (typeof Game === 'undefined' || !Game.state) return;
+            const idx = (Game.state.inventory || []).findIndex(it => String(it.uid || it.id) === String(uidOrId));
+            if (idx === -1) return;
+            const it = Game.state.inventory[idx];
+            if (typeof Game.useItem === 'function') {
+                Game.useItem(idx, it);
+            }
+            if (typeof UI.update === 'function') UI.update();
+            if (Game.state.view === 'inventory' && typeof UI.renderInventory === 'function') UI.renderInventory();
+            if (Game.state.view === 'char' && typeof UI.renderCharacterVisuals === 'function') {
+                UI.renderCharacterVisuals(document.getElementById('view-container'));
+            }
+            this.render(true);
+        }
+    };
+
+    if (typeof window !== 'undefined') {
+        window.UI = window.UI || {};
+        window.UI.DesktopDock = DesktopDock;
+        if (typeof document !== 'undefined') {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', () => DesktopDock.init());
+            } else {
+                setTimeout(() => DesktopDock.init(), 0);
+            }
+        }
+    }
+})();
