@@ -22,7 +22,7 @@
 // und ein zweiter Cache waere ein zweiter Ort, an dem eine alte Fassung
 // haengenbleiben kann.
 
-const BUILD_MUSTER = /^\d+\.\d+\.\d+$/;
+const BUILD_MUSTER = /^(?:\d+\.\d{2}|\d+\.\d+\.\d+)$/;
 
 // Ruft build.json frisch ab. Jede Anfrage bekommt einen eigenen Parameter -
 // ein Wert aus dem Cache wuerde "veraltet" nie erkennen.

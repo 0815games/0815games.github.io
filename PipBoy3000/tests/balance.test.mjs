@@ -49,8 +49,8 @@ test('der Balancing-Bericht läuft und enthält alle Kategorien', () => {
     assert.ok(text.includes(abschnitt), `Abschnitt fehlt: ${abschnitt}`);
   }
 
-  assert.equal(daten.weapons.length, 37, 'nicht alle Waffen erfasst');
-  assert.ok(daten.armor.zeilen.length >= 30, 'nicht alle Rüstungsteile erfasst');
+  assert.equal(daten.weapons.length, 51, 'nicht alle Waffen erfasst');
+  assert.ok(daten.armor.zeilen.length >= 47, 'nicht alle Rüstungsteile erfasst');
   assert.equal(daten.perks.length, 14);
   assert.ok(daten.monster.length >= 9);
 });

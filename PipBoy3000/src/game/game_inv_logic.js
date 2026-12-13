@@ -1,14 +1,18 @@
 // [2026-01-19 12:30:00] game_inv_logic.js - Legendary Loot & Full Item Support
 
 window.WeaponMods = {
-    MAX_MODS: 3,
+    MAX_MODS: 4,
     SLOT_LABELS: {
         barrel: 'Lauf', optic: 'Visier', mag: 'Magazin',
         receiver: 'Verschluss', coil: 'Spule', edge: 'Klinge', grip: 'Griff'
     },
     getWeaponCategory: function(weaponId) {
         if (!weaponId || weaponId === 'fists') return null;
-        if (['laser_pistol', 'laser_rifle', 'plasma_pistol', 'plasma_rifle', 'alien_blaster', 'unique_reaktor_plasma'].includes(weaponId)) {
+        if ([
+            'laser_pistol', 'laser_rifle', 'plasma_pistol', 'plasma_rifle',
+            'alien_blaster', 'unique_reaktor_plasma',
+            'laser_scatter', 'cryo_pistol', 'plasma_caster', 'gatling_laser', 'gauss_rifle'
+        ].includes(weaponId)) {
             return 'energy';
         }
         const def = (typeof Game !== 'undefined' && Game.items) ? Game.items[weaponId] : null;
@@ -42,11 +46,15 @@ window.WeaponMods = {
             delete weaponItem.props.ammoReduction;
             delete weaponItem.props.modCount;
             delete weaponItem.props.modValBonus;
+            delete weaponItem.props.modSynergy;
             if (weaponItem._preModName !== undefined) {
                 weaponItem.props.name = weaponItem._preModName;
                 if (!weaponItem.props.name) delete weaponItem.props.name;
             }
             if (weaponItem.isLegendary) weaponItem.name = baseName;
+            if (window.EquipmentUpgrade && typeof window.EquipmentUpgrade.syncUpgradeProps === 'function') {
+                window.EquipmentUpgrade.syncUpgradeProps(weaponItem);
+            }
             return;
         }
 
@@ -77,14 +85,21 @@ window.WeaponMods = {
         weaponItem.props.ammoReduction = ammoReduction;
         weaponItem.props.modCount = modIds.length;
         weaponItem.props.modValBonus = valBonus;
-        weaponItem.props.modSynergy = modIds.length >= 3
-            ? 'MEISTERWERK (3/3: +10% DMG, +5% TREFFER)'
-            : (modIds.length === 2 ? 'ABGESTIMMT (2/3: +5% DMG, +5% TREFFER)' : null);
+        weaponItem.props.modSynergy = modIds.length >= 4
+            ? 'MEISTERWERK (4/4: +15% DMG, +5% TREFFER)'
+            : (modIds.length === 3
+                ? 'FEINABGESTIMMT (3/4: +10% DMG, +5% TREFFER)'
+                : (modIds.length === 2 ? 'ABGESTIMMT (2/4: +5% DMG, +5% TREFFER)' : null));
         const cleanBase = weaponItem._preModName || baseName;
-        const tag = modIds.length > 0 ? `[MODx${modIds.length}${isCaravanTuned ? '+' : ''}] ` : '[JUSTIERT] ';
+        const upgLvl = Number(weaponItem.upgradeLevel || weaponItem.props.upgradeLevel || 0);
+        const upgTag = upgLvl > 0 ? `+${upgLvl} ` : '';
+        const tag = modIds.length > 0 ? `[${upgTag}MODx${modIds.length}${isCaravanTuned ? '+' : ''}] ` : (upgLvl > 0 ? `[+${upgLvl}${isCaravanTuned ? '+' : ''}] ` : '[JUSTIERT] ');
         const modName = `${tag}${cleanBase}`;
         weaponItem.props.name = modName;
         if (weaponItem.isLegendary) weaponItem.name = modName;
+        if (window.EquipmentUpgrade && typeof window.EquipmentUpgrade.syncUpgradeProps === 'function') {
+            window.EquipmentUpgrade.syncUpgradeProps(weaponItem);
+        }
     },
     getTargetWeapon: function(targetType, targetIndex) {
         if (!Game || !Game.state) return null;
@@ -195,7 +210,7 @@ window.WeaponMods = {
 };
 
 window.ArmorMods = {
-    MAX_MODS: 2,
+    MAX_MODS: 3,
     ARMOR_SLOTS: ['body', 'head', 'arms', 'legs', 'feet', 'back'],
     SLOT_LABELS: {
         lining: 'Futter', utility: 'Taschen', plating: 'Panzerung', frame: 'Servo'
@@ -241,6 +256,13 @@ window.ArmorMods = {
                 if (!armorItem.props.name) delete armorItem.props.name;
             }
             if (armorItem.isLegendary) armorItem.name = baseName;
+            if (window.EquipmentUpgrade && typeof window.EquipmentUpgrade.syncUpgradeProps === 'function') {
+                window.EquipmentUpgrade.syncUpgradeProps(armorItem);
+            }
+            if (armorItem._fromInv) {
+                armorItem._fromInv.mods = armorItem.mods ? { ...armorItem.mods } : {};
+                armorItem._fromInv.props = JSON.parse(JSON.stringify(armorItem.props));
+            }
             return;
         }
 
@@ -272,9 +294,14 @@ window.ArmorMods = {
         else delete armorItem.props.bonus;
 
         const cleanBase = armorItem._preModName || baseName;
-        const modName = `[AMODx${modIds.length}] ${cleanBase}`;
+        const upgLvl = Number(armorItem.upgradeLevel || armorItem.props.upgradeLevel || 0);
+        const upgTag = upgLvl > 0 ? `+${upgLvl} ` : '';
+        const modName = `[${upgTag}AMODx${modIds.length}] ${cleanBase}`;
         armorItem.props.name = modName;
         if (armorItem.isLegendary) armorItem.name = modName;
+        if (window.EquipmentUpgrade && typeof window.EquipmentUpgrade.syncUpgradeProps === 'function') {
+            window.EquipmentUpgrade.syncUpgradeProps(armorItem);
+        }
         if (armorItem._fromInv) {
             armorItem._fromInv.mods = { ...armorItem.mods };
             armorItem._fromInv.props = JSON.parse(JSON.stringify(armorItem.props));
@@ -567,6 +594,165 @@ window.LegendaryForge = {
     }
 };
 
+window.EquipmentUpgrade = {
+    MAX_LEVEL: 5,
+    UPGRADE_TIERS: [
+        null,
+        { level: 1, caps: 40,  req: { junk_metal: 4, screws: 2 }, label: 'Stufe +1 (Basis-Härtung)' },
+        { level: 2, caps: 80,  req: { aluminum: 3, screws: 3, adhesive: 2 }, label: 'Stufe +2 (Aluminium-Verstärkung)' },
+        { level: 3, caps: 140, req: { titanium: 2, copper: 3, circuit: 2 }, label: 'Stufe +3 (Titan-Kupfer-Kern)' },
+        { level: 4, caps: 220, req: { ballistic_fiber: 2, ceramic: 3, gold_circuit: 1 }, label: 'Stufe +4 (Ballistik-Keramik)' },
+        { level: 5, caps: 340, req: { ultracite: 2, gold_circuit: 2, titanium: 3 }, label: 'Stufe +5 (Ultrazit-Meisterwerk)' }
+    ],
+    getLevel: function(item) {
+        if (!item) return 0;
+        const lvl = Number(item.upgradeLevel || (item.props && item.props.upgradeLevel) || 0);
+        return Number.isFinite(lvl) ? Math.max(0, Math.min(this.MAX_LEVEL, Math.floor(lvl))) : 0;
+    },
+    getCategory: function(item) {
+        if (!item || !item.id || item.id === 'fists') return null;
+        const def = (typeof Game !== 'undefined' && Game.items) ? Game.items[item.id] : null;
+        const t = item.type || (def && def.type) || '';
+        if (t === 'weapon') return 'weapon';
+        if (t === 'back') return 'back';
+        if (['body', 'head', 'arms', 'legs', 'feet'].includes(t)) return 'armor';
+        return null;
+    },
+    getTarget: function(targetType, targetIndexOrSlot) {
+        if (typeof Game === 'undefined' || !Game.state) return null;
+        if (targetType === 'equip') {
+            const slot = String(targetIndexOrSlot || '');
+            const eq = Game.state.equip && Game.state.equip[slot];
+            return (eq && this.getCategory(eq)) ? eq : null;
+        }
+        if (targetType === 'inv') {
+            const it = Game.state.inventory && Game.state.inventory[targetIndexOrSlot];
+            return (it && this.getCategory(it)) ? it : null;
+        }
+        return null;
+    },
+    getCost: function(nextLevel) {
+        const lvl = Math.floor(Number(nextLevel) || 0);
+        if (lvl < 1 || lvl > this.MAX_LEVEL) return null;
+        return this.UPGRADE_TIERS[lvl];
+    },
+    canAfford: function(item, state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s || !item || !this.getCategory(item)) return { ok: false, reason: 'Nicht aufrüstbar' };
+        const cur = this.getLevel(item);
+        if (cur >= this.MAX_LEVEL) return { ok: false, reason: 'Maximalstufe (+5) erreicht' };
+        const tier = this.getCost(cur + 1);
+        if (!tier) return { ok: false, reason: 'Keine Stufe' };
+        if ((s.caps || 0) < tier.caps) return { ok: false, reason: `Zu wenig Kronkorken (${tier.caps} KK)`, tier };
+        const inv = Array.isArray(s.inventory) ? s.inventory : [];
+        for (const [matId, needed] of Object.entries(tier.req)) {
+            const have = inv.reduce((sum, entry) => sum + (entry && entry.id === matId ? (Number(entry.count) || 0) : 0), 0);
+            if (have < needed) {
+                const matName = (typeof Game !== 'undefined' && Game.items && Game.items[matId] && Game.items[matId].name) || matId;
+                return { ok: false, reason: `${matName} fehlt (${have}/${needed})`, tier };
+            }
+        }
+        return { ok: true, tier };
+    },
+    getBonusSummary: function(item, level) {
+        const cat = this.getCategory(item);
+        const lvl = Math.max(0, Math.min(this.MAX_LEVEL, Math.floor(Number(level) || 0)));
+        if (!cat || lvl <= 0) return '';
+        if (cat === 'weapon') return `+${lvl * 12}% DMG · +${lvl * 2}% Treffer · +${lvl}% Krit`;
+        if (cat === 'back') return `+${lvl * 2} Trageplätze · +${lvl * 2} RAD-Schutz`;
+        return `+${lvl * 2} DEF · +${lvl * 3} RAD-Schutz`;
+    },
+    syncUpgradeProps: function(item) {
+        if (!item) return;
+        const cat = this.getCategory(item);
+        const lvl = this.getLevel(item);
+        if (!item.props) item.props = {};
+        if (!cat || lvl <= 0) {
+            delete item.upgradeLevel;
+            delete item.props.upgradeLevel;
+            delete item.props.upgradeDmgMult;
+            delete item.props.upgradeHitBonus;
+            delete item.props.upgradeCritBonus;
+            delete item.props.upgradeDef;
+            delete item.props.upgradeBonus;
+            return;
+        }
+        item.upgradeLevel = lvl;
+        item.props.upgradeLevel = lvl;
+        if (cat === 'weapon') {
+            item.props.upgradeDmgMult = Number((1 + lvl * 0.12).toFixed(2));
+            item.props.upgradeHitBonus = lvl * 2;
+            item.props.upgradeCritBonus = lvl;
+        } else if (cat === 'back') {
+            item.props.upgradeDef = 0;
+            item.props.upgradeBonus = { slots: lvl * 2, RAD_RESIST: lvl * 2 };
+        } else {
+            item.props.upgradeDef = lvl * 2;
+            item.props.upgradeBonus = { RAD_RESIST: lvl * 3 };
+        }
+        const def = (typeof Game !== 'undefined' && Game.items) ? Game.items[item.id] : null;
+        const cleanBase = item._preModName || item._baseName || item.name || (def && def.name) || item.id;
+        const modsCount = item.mods ? Object.values(item.mods).filter(Boolean).length : 0;
+        if (modsCount === 0 && !item.props.caravanTuned) {
+            const nameWithUpg = `[+${lvl}] ${cleanBase}`;
+            item.props.name = nameWithUpg;
+            if (item.isLegendary) item.name = nameWithUpg;
+        }
+        if (item._fromInv) {
+            item._fromInv.upgradeLevel = item.upgradeLevel;
+            item._fromInv.props = JSON.parse(JSON.stringify(item.props));
+            if (item._baseName) item._fromInv._baseName = item._baseName;
+            if (item._preModName !== undefined) item._fromInv._preModName = item._preModName;
+        }
+    },
+    upgrade: function(targetType, targetIndexOrSlot) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (typeof Game === 'undefined' || !Game.state) return false;
+        let item = this.getTarget(targetType, targetIndexOrSlot);
+        if (!item) return false;
+        const check = this.canAfford(item, Game.state);
+        if (!check.ok || !check.tier) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log(check.reason || 'Upgrade nicht möglich.', 'text-red-500');
+            return false;
+        }
+        if (targetType === 'inv' && (item.count || 1) > 1) {
+            if (Game.getUsedSlots() >= Game.getMaxSlots()) {
+                if (typeof UI !== 'undefined' && UI.log) UI.log('Inventar voll — kein Platz für aufgerüsteten Gegenstand!', 'text-red-500');
+                return false;
+            }
+            item.count -= 1;
+            const singleCopy = JSON.parse(JSON.stringify(item));
+            singleCopy.count = 1;
+            Game.state.inventory.push(singleCopy);
+            item = singleCopy;
+        }
+        for (const [matId, needed] of Object.entries(check.tier.req)) {
+            Game.removeFromInventory(matId, needed);
+        }
+        Game.state.caps -= check.tier.caps;
+        const nextLvl = this.getLevel(item) + 1;
+        item.upgradeLevel = nextLvl;
+        const cat = this.getCategory(item);
+        if (cat === 'weapon' && window.WeaponMods && typeof window.WeaponMods.recalcProps === 'function') {
+            window.WeaponMods.recalcProps(item);
+        } else if ((cat === 'armor' || cat === 'back') && window.ArmorMods && typeof window.ArmorMods.recalcProps === 'function') {
+            window.ArmorMods.recalcProps(item);
+        } else {
+            this.syncUpgradeProps(item);
+        }
+        this.syncUpgradeProps(item);
+        if (typeof Game.recalcStats === 'function') Game.recalcStats();
+        if (typeof Game.updateWeight === 'function') Game.updateWeight();
+        if (typeof UI !== 'undefined') {
+            const nm = (item.props && item.props.name) || item.name || item.id;
+            if (UI.log) UI.log(`⬆️ ${nm} auf Stufe +${nextLvl} aufgerüstet (${this.getBonusSummary(item, nextLvl)})!`, 'text-[#39ff14] font-bold');
+            if (UI.update) UI.update();
+        }
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    }
+};
+
 window.ArmorSets = {
     SETS: [
         {
@@ -602,10 +788,28 @@ window.ArmorSets = {
             ]
         },
         {
-            id: 'synth', name: 'Synth-Set',
-            pieces: ['synth_armor', 'synth_helmet'],
+            id: 'ranger', name: 'Ödland-Ranger-Set',
+            pieces: ['ranger_coat', 'ranger_helmet', 'ranger_gloves', 'ranger_boots'],
             tiers: [
-                { count: 2, label: '2/2', bonus: { DEF: 5, INT: 2, PER: 2, RAD_RESIST: 15 }, desc: '+5 DEF, +2 INT, +2 PER, +15 RAD-Schutz' }
+                { count: 2, label: '2/4', bonus: { DEF: 4, PER: 2, AGI: 1 }, desc: '+4 DEF, +2 PER, +1 AGI' },
+                { count: 4, label: '4/4', bonus: { DEF: 9, PER: 3, AGI: 2, CRIT: 8 }, desc: '+9 DEF, +3 PER, +2 AGI, +8% Krit' }
+            ]
+        },
+        {
+            id: 'synth', name: 'Synth-Set',
+            pieces: ['synth_armor', 'synth_helmet', 'synth_arms', 'synth_legs'],
+            tiers: [
+                { count: 2, label: '2/4', bonus: { DEF: 5, INT: 2, PER: 2, RAD_RESIST: 15 }, desc: '+5 DEF, +2 INT, +2 PER, +15 RAD-Schutz' },
+                { count: 4, label: '4/4', bonus: { DEF: 10, INT: 3, PER: 3, RAD_RESIST: 30, CRIT: 6 }, desc: '+10 DEF, +3 INT, +3 PER, +30 RAD-Schutz, +6% Krit' }
+            ]
+        },
+        {
+            id: 't51_power', name: 'T-51b Powerrüstungs-Set',
+            pieces: ['power_armor_t51', 'power_helm_t51', 'power_arms_t51', 'power_legs_t51', 'power_boots_t51'],
+            tiers: [
+                { count: 2, label: '2/5', bonus: { DEF: 8, STR: 2, END: 2, RAD_RESIST: 20 }, desc: '+8 DEF, +2 STR, +2 END, +20 RAD-Schutz' },
+                { count: 4, label: '4/5', bonus: { DEF: 16, STR: 3, END: 3, RAD_RESIST: 45 }, desc: '+16 DEF, +3 STR, +3 END, +45 RAD-Schutz' },
+                { count: 5, label: '5/5', bonus: { DEF: 22, STR: 4, END: 4, RAD_RESIST: 65, CRIT: 8 }, desc: '+22 DEF, +4 STR, +4 END, +65 RAD-Schutz, +8% Krit' }
             ]
         },
         {
@@ -681,6 +885,7 @@ Object.assign(Game, {
                     packBonus += this.items[pack.id].bonus.slots;
                 }
                 if (pack.props && pack.props.bonus && pack.props.bonus.slots) packBonus += pack.props.bonus.slots;
+                if (pack.props && pack.props.upgradeBonus && pack.props.upgradeBonus.slots) packBonus += pack.props.upgradeBonus.slots;
                 if (pack.props && pack.props.legendaryBonus && pack.props.legendaryBonus.slots) packBonus += pack.props.legendaryBonus.slots;
                 base += packBonus;
             }
@@ -688,6 +893,9 @@ Object.assign(Game, {
                 const piece = this.state.equip[slot];
                 if (piece && piece.props && piece.props.bonus && piece.props.bonus.slots) {
                     base += piece.props.bonus.slots;
+                }
+                if (piece && piece.props && piece.props.upgradeBonus && piece.props.upgradeBonus.slots) {
+                    base += piece.props.upgradeBonus.slots;
                 }
                 if (piece && piece.props && piece.props.legendaryBonus && piece.props.legendaryBonus.slots) {
                     base += piece.props.legendaryBonus.slots;

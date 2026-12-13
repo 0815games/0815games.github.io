@@ -187,7 +187,7 @@ Object.assign(UI, {
                     </div>
                     <div class="flex items-start gap-2 border border-green-900/70 bg-black/50 p-2">
                         <span class="${step3Done ? 'text-[#39ff14]' : 'text-yellow-400'} font-bold shrink-0">${step3Done ? '✔' : '○'}</span>
-                        <div><span class="text-yellow-300 font-bold">3. Einbauen &amp; Set-Synergie:</span> Waffen tragen bis zu <span class="text-[#39ff14]">3 Mods</span> (je 1× pro Slot: Lauf, Visier, Magazin, Verschluss/Spule, Klinge, Griff). Ab <span class="text-cyan-300">2 Mods = ABGESTIMMT</span> (+5% DMG, +5% Treffer), ab <span class="text-cyan-300">3 Mods = MEISTERWERK</span> (+10% DMG, +5% Treffer). Rüstung &amp; Rucksäcke tragen <span class="text-cyan-300">2 Mods</span> (z. B. Bleiauskleidung +25 RAD, Tiefe Taschen +4 Slots). <span class="text-yellow-200">Ausbauen ist 100 % verlustfrei!</span></div>
+                        <div><span class="text-yellow-300 font-bold">3. Einbauen, Aufrüsten &amp; Set-Synergie:</span> Waffen tragen bis zu <span class="text-[#39ff14]">4 Mods</span> (je 1× pro Slot: Lauf, Visier, Magazin, Verschluss/Spule, Klinge, Griff). Ab <span class="text-cyan-300">2 Mods = ABGESTIMMT</span>, ab <span class="text-cyan-300">3 Mods = FEINABGESTIMMT</span>, ab <span class="text-cyan-300">4 Mods = MEISTERWERK (+15% DMG, +5% Treffer)</span>. Rüstung &amp; Rucksäcke tragen <span class="text-cyan-300">3 Mods</span>. Zusätzlich kannst du jede Waffe, Rüstung &amp; jeden Rucksack von <span class="text-yellow-300">+0 bis +5</span> aufrüsten! <span class="text-yellow-200">Mod-Ausbau ist 100 % verlustfrei!</span></div>
                     </div>
                     <div class="flex items-start gap-2 border border-yellow-900/70 bg-black/50 p-2">
                         <span class="${step4Done ? 'text-[#39ff14]' : 'text-yellow-400'} font-bold shrink-0">${step4Done ? '✔' : '○'}</span>
@@ -297,9 +297,41 @@ Object.assign(UI, {
                 if (def && armorSlots.includes(def.type)) armors.push({ targetType: 'inv', targetIndex: idx, item, equipped: false, slot: def.type });
             });
 
+            const buildUpgradeBox = (item, targetType, targetArg) => {
+                if (!window.EquipmentUpgrade || !window.EquipmentUpgrade.getCategory(item)) return '';
+                const lvl = window.EquipmentUpgrade.getLevel(item);
+                const maxLvl = window.EquipmentUpgrade.MAX_LEVEL;
+                const curSummary = lvl > 0 ? window.EquipmentUpgrade.getBonusSummary(item, lvl) : 'Basisstufe +0';
+                if (lvl >= maxLvl) {
+                    return `<div class="border border-yellow-600/70 bg-yellow-950/20 px-2 py-1.5 text-xs flex items-center justify-between gap-2">
+                        <span class="text-yellow-300 font-bold">⬆️ UPGRADE +5/${maxLvl} (MAX) · ${curSummary}</span>
+                    </div>`;
+                }
+                const check = window.EquipmentUpgrade.canAfford(item, Game.state);
+                const tier = check.tier || window.EquipmentUpgrade.getCost(lvl + 1);
+                const reqText = tier ? [
+                    `${tier.caps} KK`,
+                    ...Object.entries(tier.req).map(([mId, qty]) => {
+                        const have = (Game.state.inventory || []).reduce((s, e) => s + (e && e.id === mId ? (Number(e.count) || 0) : 0), 0);
+                        const nm = (Game.items && Game.items[mId] && Game.items[mId].name) || mId;
+                        return `<span class="${have >= qty ? 'text-green-300' : 'text-red-400'}">${qty}× ${nm} (${have}/${qty})</span>`;
+                    })
+                ].join(' · ') : '';
+                const nextSummary = window.EquipmentUpgrade.getBonusSummary(item, lvl + 1);
+                return `<div class="border border-cyan-800/70 bg-[#021210] px-2 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-cyan-300 font-bold">⬆️ UPGRADE +${lvl} → +${lvl + 1} <span class="text-[#39ff14] font-normal">(${nextSummary})</span></div>
+                        <div class="text-[10px] font-mono text-green-400/90">${reqText}</div>
+                    </div>
+                    <button type="button" class="action-button px-2.5 py-1 text-xs font-bold border-cyan-400 text-cyan-300 shrink-0" ${check.ok ? '' : 'disabled'}
+                        onclick="window.EquipmentUpgrade.upgrade('${targetType}', ${targetArg}); UI.renderCrafting('mod');">AUFRÜSTEN +${lvl + 1}</button>
+                </div>`;
+            };
+
+            const wMaxMods = (window.WeaponMods && window.WeaponMods.MAX_MODS) || 4;
             const wSecTitle = document.createElement('div');
             wSecTitle.className = 'text-xs text-yellow-400 font-bold tracking-widest uppercase border-b border-green-900 pb-1';
-            wSecTitle.textContent = '🔫 WAFFEN-MODDING (bis 3 Mods)';
+            wSecTitle.textContent = `🔫 WAFFEN-MODDING & UPGRADES (bis ${wMaxMods} Mods · +0..+5)`;
             listContent.appendChild(wSecTitle);
 
             if (weapons.length === 0) {
@@ -313,13 +345,14 @@ Object.assign(UI, {
                     const def = Game.items[w.id] || {};
                     const stats = (typeof Combat !== 'undefined' && Combat.getWeaponStats) ? Combat.getWeaponStats(w) : { dmg: def.baseDmg || 2 };
                     const wName = (w.props && w.props.name) || w.name || def.name || w.id;
+                    const upgLvl = window.EquipmentUpgrade ? window.EquipmentUpgrade.getLevel(w) : 0;
                     const installed = w.mods && typeof w.mods === 'object' ? Object.entries(w.mods).filter(([, v]) => !!v) : [];
 
                     const card = document.createElement('div');
                     card.className = "border-2 border-green-700 bg-[#020d02] p-3 space-y-2";
 
                     const installedHtml = installed.length === 0
-                        ? '<div class="text-xs text-green-700 italic">Noch keine Mods verbaut (0/3 Slots belegt)</div>'
+                        ? `<div class="text-xs text-green-700 italic">Noch keine Mods verbaut (0/${wMaxMods} Slots belegt)</div>`
                         : installed.map(([slot, mId]) => {
                             const mDef = Game.items[mId] || { name: mId };
                             const slotName = (window.WeaponMods && window.WeaponMods.SLOT_LABELS[slot]) || slot;
@@ -342,7 +375,7 @@ Object.assign(UI, {
                             : `Kein Mod im Rucksack passt zu ${wCatLabel} (z. B. Klinge = Nahkampf, Spule = Energie, Verschluss = Ballistik).`}</div>`
                         : compatibleMods.map(m => {
                             const hasInSlot = w.mods && w.mods[m.def.modSlot];
-                            const fullSlots = !hasInSlot && installed.length >= 3;
+                            const fullSlots = !hasInSlot && installed.length >= wMaxMods;
                             const label = hasInSlot ? 'ERSETZEN' : 'EINBAUEN';
                             return `<div class="flex items-center justify-between gap-2 bg-[#011401] border border-green-700/70 px-2 py-1.5 text-xs">
                                 <div class="flex items-center gap-2 min-w-0">
@@ -363,12 +396,13 @@ Object.assign(UI, {
                                 ${UI.itemSymbol(w.id, 'weapon', 'mittel')}
                                 <div class="min-w-0">
                                     <div class="font-bold text-lg text-yellow-400 truncate">${wName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ''}</div>
-                                    <div class="text-xs text-green-400 font-mono">DMG: <span class="text-[#39ff14] font-bold">${stats.dmg}</span> | MODS: ${installed.length}/3 | <span class="text-cyan-300">${wCatLabel}</span></div>
+                                    <div class="text-xs text-green-400 font-mono">DMG: <span class="text-[#39ff14] font-bold">${stats.dmg}</span> | STUFE: <span class="text-cyan-300">+${upgLvl}</span> | MODS: ${installed.length}/${wMaxMods} | <span class="text-cyan-300">${wCatLabel}</span></div>
                                     ${w.props && w.props.modSynergy ? `<div class="text-[10px] text-cyan-300 font-mono">★ SYNERGIE: ${w.props.modSynergy}</div>` : ''}
                                     ${w.props && w.props.legendaryLabel ? `<div class="text-[10px] text-yellow-300 font-mono">🌟 ${w.props.legendaryLabel}: ${w.props.legendaryDesc || ''}</div>` : ''}
                                 </div>
                             </div>
                         </div>
+                        ${buildUpgradeBox(w, entry.targetType, entry.targetIndex)}
                         <div class="space-y-1">${installedHtml}</div>
                         <div class="pt-1 border-t border-green-900/60 space-y-1">${availHtml}</div>
                     `;
@@ -376,9 +410,10 @@ Object.assign(UI, {
                 });
             }
 
+            const aMaxMods = (window.ArmorMods && window.ArmorMods.MAX_MODS) || 3;
             const aSecTitle = document.createElement('div');
             aSecTitle.className = 'text-xs text-cyan-300 font-bold tracking-widest uppercase border-b border-green-900 pt-3 pb-1';
-            aSecTitle.textContent = '🛡️ RÜSTUNGS- & RUCKSACK-MODDING (bis 2 Mods)';
+            aSecTitle.textContent = `🛡️ RÜSTUNGS- & RUCKSACK-MODDING & UPGRADES (bis ${aMaxMods} Mods · +0..+5)`;
             listContent.appendChild(aSecTitle);
 
             if (armors.length === 0) {
@@ -391,15 +426,16 @@ Object.assign(UI, {
                     const a = entry.item;
                     const def = Game.items[a.id] || {};
                     const aName = (a.props && a.props.name) || a.name || def.name || a.id;
+                    const upgLvl = window.EquipmentUpgrade ? window.EquipmentUpgrade.getLevel(a) : 0;
                     const installed = a.mods && typeof a.mods === 'object' ? Object.entries(a.mods).filter(([, v]) => !!v) : [];
-                    const totalDef = (typeof a.def === 'number' ? a.def : (def.def || 0)) + ((a.props && a.props.modDef) || 0) + ((a.props && a.props.legendaryDef) || 0);
+                    const totalDef = (typeof a.def === 'number' ? a.def : (def.def || 0)) + ((a.props && a.props.modDef) || 0) + ((a.props && a.props.upgradeDef) || 0) + ((a.props && a.props.legendaryDef) || 0);
                     const targetArg = entry.targetType === 'equip' ? `'${entry.targetIndex}'` : entry.targetIndex;
 
                     const card = document.createElement('div');
                     card.className = 'border-2 border-cyan-800/80 bg-[#020d02] p-3 space-y-2';
 
                     const installedHtml = installed.length === 0
-                        ? '<div class="text-xs text-green-700 italic">Noch keine Rüstungs-Mods verbaut (0/2)</div>'
+                        ? `<div class="text-xs text-green-700 italic">Noch keine Rüstungs-Mods verbaut (0/${aMaxMods})</div>`
                         : installed.map(([slot, mId]) => {
                             const mDef = Game.items[mId] || { name: mId };
                             const slotName = (window.ArmorMods && window.ArmorMods.SLOT_LABELS[slot]) || slot;
@@ -418,7 +454,7 @@ Object.assign(UI, {
                         ? '<div class="text-xs text-green-800">Keine passenden Rüstungs-Mods im Rucksack (Tab HERSTELLEN).</div>'
                         : compatibleAMods.map(m => {
                             const hasInSlot = a.mods && a.mods[m.def.modSlot];
-                            const fullSlots = !hasInSlot && installed.length >= 2;
+                            const fullSlots = !hasInSlot && installed.length >= aMaxMods;
                             const label = hasInSlot ? 'ERSETZEN' : 'MONTIEREN';
                             return `<div class="flex items-center justify-between gap-2 bg-[#011401] border border-cyan-700/70 px-2 py-1.5 text-xs">
                                 <div class="flex items-center gap-2 min-w-0">
@@ -440,11 +476,12 @@ Object.assign(UI, {
                                 ${UI.itemSymbol(a.id, entry.slot, 'mittel')}
                                 <div class="min-w-0">
                                     <div class="font-bold text-lg text-cyan-300 truncate">${aName} ${entry.equipped ? '<span class="text-xs text-[#39ff14]">[AUSGERÜSTET]</span>' : ''}</div>
-                                    <div class="text-xs text-green-400 font-mono">DEF: <span class="text-[#39ff14] font-bold">${totalDef}</span> | MODS: ${installed.length}/2 | <span class="text-cyan-300">${aCatLabel}</span></div>
+                                    <div class="text-xs text-green-400 font-mono">DEF: <span class="text-[#39ff14] font-bold">${totalDef}</span> | STUFE: <span class="text-cyan-300">+${upgLvl}</span> | MODS: ${installed.length}/${aMaxMods} | <span class="text-cyan-300">${aCatLabel}</span></div>
                                     ${a.props && a.props.legendaryLabel ? `<div class="text-[10px] text-yellow-300 font-mono">🌟 ${a.props.legendaryLabel}: ${a.props.legendaryDesc || ''}</div>` : ''}
                                 </div>
                             </div>
                         </div>
+                        ${buildUpgradeBox(a, entry.targetType, targetArg)}
                         <div class="space-y-1">${installedHtml}</div>
                         <div class="pt-1 border-t border-green-900/60 space-y-1">${availAHtml}</div>
                     `;
@@ -2051,7 +2088,9 @@ Object.assign(UI, {
             'consumable': { icon: 'consumable', label: 'MEDIZIN', items: [] },
             'weapon': { icon: 'weapon', label: 'WAFFEN', items: [] },
             'weapon_mod': { icon: 'weapon_mod', label: 'WAFFEN-MODS', items: [] },
+            'armor_mod': { icon: 'armor_mod', label: 'RÜSTUNGS-MODS', items: [] },
             'body': { icon: 'body', label: 'RÜSTUNG', items: [] },
+            'component': { icon: 'component', label: 'MATERIAL', items: [] },
             'misc': { icon: 'junk', label: 'SONSTIGES', items: [] }
         };
 
@@ -2061,7 +2100,10 @@ Object.assign(UI, {
             
             const item = Game.items[key];
             if(!item) return;
-            const cat = categories[item.type] || categories['misc'];
+            const catKey = ['head', 'body', 'arms', 'legs', 'feet', 'back'].includes(item.type)
+                ? 'body'
+                : (item.type === 'rare' ? 'component' : item.type);
+            const cat = categories[catKey] || categories['misc'];
             cat.items.push({key, ...item});
         });
 

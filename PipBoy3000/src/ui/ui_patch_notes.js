@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.00',
+    datum: '2026-11-24',
+    title: 'Großes Content-, Inventar-, Upgrade- & Modding-Update (4-stelliges Versionsschema)',
+    punkte: [
+      'Inventar-Gruppierung, Filter-Tabs & Sortierung (`templates/inventory.html`, `src/ui/ui_view_inv.js`, `src/ui/ui_desktop_dock.js`): Das Inventar unterteilt Gegenstände jetzt in 10 übersichtliche Sektionen (Waffen, Rüstungsteile nach Slot, Munition, Waffen-Mods, Rüstungs-Mods, Werkstoffe, Heilmittel, Nahrung & Wasser, Bücher/Pläne, Sonstiges) mit 9 Filter-Tabs und 4 Sortiermodi (Kategorie, Name A–Z, Wert, Gewicht) – inklusive Filterleiste im Desktop-Dock.',
+      'Massiver Content-Ausbau (`src/data/data_items.js`, `src/data/data_recipes.js`, `src/data/data_monsters.js`, `src/data/data_item_icons.js`, `img/items/`): 14 neue Waffen (u. a. Vorschlaghammer, Shishkebab, Power-Fist, Thermolanze, Kampfflinte, Maschinenpistole, Scharfschützengewehr, Gaußgewehr, Plasmaschneider, Minigun, Raketenwerfer), 12 neue Rüstungsteile inkl. vollständiger Sets (`ranger`, 4-teilige `synth`- und 5-teilige `t51_power`-Rüstung), `backpack_expedition` (+6 Plätze), 6 neue Upgrade-Materialien (Aluminium, Kupferdraht, Keramikplatte, Ballistik-Faser, Gold-Schaltkreis, Ultrazit-Kristall), 21 neue Rezepte sowie 42 neue Item-Icons (189 Icons gesamt).',
+      'Ausrüstungs-Upgrades `+1..+5` & erweitertes Modding (`src/game/game_inv_logic.js`, `src/game/game_combat.js`, `src/game/game_core.js`, `src/ui/ui_view_town.js`, `src/ui/ui_render_overlays.js`): Neues `EquipmentUpgrade`-System für Waffen, Rüstungen und Rucksäcke direkt an der Werkbank; `WeaponMods.MAX_MODS = 4` (inkl. 5 neuer Waffen-Mods wie Kryo-Zelle, Ultrazit-Empfänger & 4er-Synergiebonus) sowie `ArmorMods.MAX_MODS = 3` (inkl. 4 neuer Rüstungs-Mods).',
+      '4-stelliges Versionsschema (`tools/patch.mjs`, `src/ui/ui_update.js`): Umstellung auf kompaktes Schema `15.00` (nächste Patches `15.01`, `15.02`, …) über alle Build-, Update- und Test-Prüfungen hinweg.',
+    ],
+  },
+  {
     version: '14.0.98',
     datum: '2026-11-24',
     title: 'Desktop-Breitbild & Rechts-Dock, Charakter-Hologramm, Tastatursteuerung & Bug-Report-Livebild',

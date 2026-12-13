@@ -30,8 +30,8 @@
 //   node tools/patch.mjs check --suite            # + volle Testsuite
 //   node tools/patch.mjs check --root <pfad>      # anderer Baum (Fixtures, Tests)
 //   node tools/patch.mjs bump                      # naechste Patch-Version (Trockenlauf)
-//   node tools/patch.mjs bump 14.0.99               # Zielversion (Trockenlauf)
-//   node tools/patch.mjs bump 14.0.99 --apply       # schreiben
+//   node tools/patch.mjs bump 15.01                 # Zielversion (Trockenlauf)
+//   node tools/patch.mjs bump 15.01 --apply         # schreiben
 import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -40,8 +40,9 @@ import {execFileSync} from 'node:child_process';
 export const GAME_ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
-// Der Projektstempel: drei Zahlen, mehr nicht. Siehe Kopf.
-export const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+// Projektstempel: 4-stelliges Schema (XX.YY); Legacy-X.Y.Z wird fuer
+// bestehende Tests/Uebergaenge ebenfalls erkannt.
+export const VERSION_PATTERN = /^(?:\d+\.\d{2}|\d+\.\d+\.\d+)$/;
 
 export const readIfExists = path => (existsSync(path) ? readFileSync(path, 'utf8') : null);
 const one = (source, pattern) => {
@@ -56,10 +57,10 @@ const every = (source, pattern) => [...source.matchAll(pattern)].map(match => ma
 // noch auf der vorigen Version, waehrend `shell/Version` schon weiter war -
 // gefunden hat es niemand, weil es keine Pruefung gab, die beide liest.
 export const STAMP_ANCHORS = Object.freeze([
-  {label: 'shell/Version', file: 'shell/Version', find: source => one(source.trim(), /^(\d+\.\d+\.\d+)$/)},
+  {label: 'shell/Version', file: 'shell/Version', find: source => one(source.trim(), /^(\d+\.\d{2}|\d+\.\d+\.\d+)$/)},
   {label: 'package.json → version', file: 'package.json', find: source => one(source, /"version":\s*"([^"]+)"/)},
   {label: 'build.json → version (erzeugt)', file: 'build.json', find: source => one(source, /"version":\s*"([^"]+)"/)},
-  {label: 'Version (ausgeliefert, erzeugt)', file: 'Version', find: source => one(source.trim(), /^(\d+\.\d+\.\d+)$/)},
+  {label: 'Version (ausgeliefert, erzeugt)', file: 'Version', find: source => one(source.trim(), /^(\d+\.\d{2}|\d+\.\d+\.\d+)$/)},
   {label: 'index.html → app.css?v=', file: 'index.html', find: source => one(source, /app\.css\?v=([0-9.]+)/)},
   {label: 'index.html → app.js?v=', file: 'index.html', find: source => one(source, /app\.js\?v=([0-9.]+)/)},
   {label: 'index.html → style.css?v=', file: 'index.html', find: source => one(source, /href="style\.css\?v=([0-9.]+)"/)},
@@ -72,7 +73,7 @@ export const STAMP_ANCHORS = Object.freeze([
      const block = /window\.GameData\.RELEASED_PATCHES\s*=\s*\[([\s\S]*?)\n\];/.exec(source);
      return block ? one(block[1], /version:\s*'([^']+)'/) : [];
    }},
-  {label: 'docs/change.log → erster Eintrag', file: 'docs/change.log', find: source => one(source, /## v(\d+\.\d+\.\d+)/)},
+  {label: 'docs/change.log → erster Eintrag', file: 'docs/change.log', find: source => one(source, /## v(\d+\.\d{2}|\d+\.\d+\.\d+)/)},
 ]);
 
 // Dateien, in denen nur `?v=`-Importe wandern. Alles andere in ihnen ist
@@ -131,7 +132,7 @@ export function codeFiles(root = GAME_ROOT) {
 
 export function currentVersion(root = GAME_ROOT) {
   const source = readIfExists(join(root, 'shell', 'Version'));
-  const match = source && /^\s*(\d+\.\d+\.\d+)\s*$/.exec(source);
+  const match = source && /^\s*(\d+\.\d{2}|\d+\.\d+\.\d+)\s*$/.exec(source);
   return match ? match[1] : null;
 }
 
@@ -170,7 +171,7 @@ export function versionHistogram(root = GAME_ROOT) {
     if (ERZEUGT.has(relative(root, file).split('\\').join('/'))) continue;
     const source = readIfExists(file);
     if (!source) continue;
-    for (const match of source.matchAll(/\b\d+\.\d+\.\d+\b/g)) {
+    for (const match of source.matchAll(/\b(?:\d+\.\d{2}|\d+\.\d+\.\d+)\b/g)) {
       const entry = counts.get(match[0]) ?? {version: match[0], count: 0, files: new Set()};
       entry.count += 1;
       entry.files.add(relative(root, file));
@@ -191,21 +192,27 @@ const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // zeigt jede Zeile, die kein `?v=`-Import ist, und lehnt unbekannte Formen ab.
 // ---------------------------------------------------------------------------
 
+function versionTuple(version) {
+  const parts = version.split('.').map(Number);
+  if (parts.length === 2) return [parts[0], parts[1], 0];
+  return [parts[0] || 0, parts[1] || 0, parts[2] || 0];
+}
+
 export function planBump({root = GAME_ROOT, from, to} = {}) {
   // `from` erst hier ableiten, nicht als Vorgabewert im Parameter: im
   // Parameter steht `root` zu diesem Zeitpunkt noch nicht zur Verfuegung.
   if (from === undefined) from = currentVersion(root);
   const problems = [];
   if (typeof to !== 'string' || !VERSION_PATTERN.test(to)) {
-    problems.push(`Die Zielversion erfuellt nicht X.Y.Z: ${JSON.stringify(to)}`);
+    problems.push(`Die Zielversion erfuellt nicht XX.YY: ${JSON.stringify(to)}`);
   }
   if (typeof from !== 'string' || !VERSION_PATTERN.test(from)) {
     problems.push(`Keine gueltige Ausgangsversion gefunden (shell/Version): ${JSON.stringify(from)}`);
   }
   if (from && to && from === to) problems.push('Alt und neu sind dieselbe Version - nichts zu tun.');
   if (typeof to === 'string' && VERSION_PATTERN.test(to) && typeof from === 'string' && VERSION_PATTERN.test(from)) {
-    const [a, b, c] = from.split('.').map(Number);
-    const [x, y, z] = to.split('.').map(Number);
+    const [a, b, c] = versionTuple(from);
+    const [x, y, z] = versionTuple(to);
     if (x < a || (x === a && (y < b || (y === b && z < c)))) {
       problems.push(`Die Zielversion ${to} liegt vor ${from} - Rueckwaerts-Bump abgelehnt.`);
     }
@@ -331,10 +338,17 @@ export function formatPlan(plan) {
   return lines.join('\n');
 }
 
-// Naechste Patch-Version: die letzte Zahl plus eins.
+// Naechste Patch-Version: im 4-stelligen Schema (XX.YY -> XX.YY+1, bei 99 -> XX+1.00).
 export function nextVersion(from = currentVersion(GAME_ROOT)) {
   if (!from) return null;
-  const [a, b, c] = from.split('.').map(Number);
+  const parts = from.split('.');
+  if (parts.length === 2) {
+    const major = Number(parts[0]);
+    const minor = Number(parts[1]) + 1;
+    if (minor >= 100) return `${major + 1}.00`;
+    return `${major}.${String(minor).padStart(2, '0')}`;
+  }
+  const [a, b, c] = parts.map(Number);
   return `${a}.${b}.${c + 1}`;
 }
 

@@ -614,7 +614,21 @@ async function starteEchtesSpiel() {
     if (window.UI && typeof window.UI.stoppeAfkSchutz === 'function') {
       window.UI.stoppeAfkSchutz();
     }
-    window.Game.state.view = 'closed';
+    if (window.UI && window.UI._questTrackerTimer) {
+      window.clearTimeout(window.UI._questTrackerTimer);
+      window.UI._questTrackerTimer = null;
+    }
+    if (window.Game) {
+      if (window.Game._resizeRaf && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(window.Game._resizeRaf);
+        window.Game._resizeRaf = null;
+      }
+      if (window.Game._resizeTimer) {
+        window.clearTimeout(window.Game._resizeTimer);
+        window.Game._resizeTimer = null;
+      }
+      window.Game.state.view = 'closed';
+    }
     await new Promise(r => setTimeout(r, 30));
     dom.window.close();
   };

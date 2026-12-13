@@ -76,7 +76,11 @@ Object.assign(UI, {
         }
 
         if(typeof UI.updateQuestTracker === 'function') {
-            setTimeout(() => UI.updateQuestTracker(), 50);
+            if (this._questTrackerTimer) clearTimeout(this._questTrackerTimer);
+            this._questTrackerTimer = setTimeout(() => {
+                this._questTrackerTimer = null;
+                if (typeof UI.updateQuestTracker === 'function') UI.updateQuestTracker();
+            }, 50);
         }
     },
 

@@ -34,6 +34,26 @@ window.VatsSystem = {
         mod_ext_mag: {
             badge: '🔁 DOPPELSCHUSS',
             short: '25% Chance auf Gratis-Nachschuss (+50% DMG)'
+        },
+        mod_bayonet: {
+            badge: '🗡️ BAJONETT',
+            short: '+10% DMG, +6% Gliedmaßen-Krit'
+        },
+        mod_hair_trigger: {
+            badge: '⚡ SCHNELLABZUG',
+            short: '+12% Treffer & +10% Krit'
+        },
+        mod_ultracite_receiver: {
+            badge: '💎 ULTRAZIT-AP',
+            short: '+25% DMG, +45% Rüstungsdurchschlag'
+        },
+        mod_beam_splitter: {
+            badge: '✴️ STRAHLTEILER',
+            short: '+20% DMG, +8% Breite-Treffer'
+        },
+        mod_kinetic_core: {
+            badge: '🔨 KINETIK-KERN',
+            short: '+22% DMG & +35% Krüppel-Wirkung'
         }
     },
 
@@ -212,35 +232,35 @@ window.VatsSystem = {
                 .some(k => wId.includes(k))
         );
         if (wId === 'fists') return { id: wId, archetype: 'fists', label: 'FÄUSTE', isRanged: false, baseArmorPierce: 0 };
-        if (wId === 'hunting_rifle' || wId === 'laser_rifle' || wId === 'unique_rusty_carbine') {
-            return { id: wId, archetype: 'sniper', label: 'PRÄZISION', isRanged: true, baseArmorPierce: wId === 'laser_rifle' ? 0.15 : 0.10 };
+        if (wId === 'hunting_rifle' || wId === 'laser_rifle' || wId === 'unique_rusty_carbine' || wId === 'lever_rifle' || wId === 'gauss_rifle') {
+            return { id: wId, archetype: 'sniper', label: wId === 'gauss_rifle' ? 'GAUSS/AP' : 'PRÄZISION', isRanged: true, baseArmorPierce: wId === 'gauss_rifle' ? 0.50 : (wId === 'laser_rifle' ? 0.15 : 0.10) };
         }
         if (wId === 'unique_reaktor_plasma') {
             return { id: wId, archetype: 'laser', label: 'ENERGIE', isRanged: true, baseArmorPierce: 0.20 };
         }
-        if (wId === 'shotgun' || wId === 'combat_shotgun') {
-            return { id: wId, archetype: 'shotgun', label: 'STREUUNG', isRanged: true, baseArmorPierce: 0.05 };
+        if (wId === 'shotgun' || wId === 'combat_shotgun' || wId === 'riot_shotgun' || wId === 'laser_scatter') {
+            return { id: wId, archetype: 'shotgun', label: 'STREUUNG', isRanged: true, baseArmorPierce: wId === 'laser_scatter' ? 0.15 : 0.08 };
         }
-        if (wId === 'plasma_pistol' || wId === 'plasma_rifle' || wId === 'alien_blaster') {
+        if (wId === 'plasma_pistol' || wId === 'plasma_rifle' || wId === 'plasma_caster' || wId === 'alien_blaster') {
             return { id: wId, archetype: 'plasma', label: 'PLASMA/AP', isRanged: true, baseArmorPierce: 0.45 };
         }
-        if (wId === 'laser_pistol') {
-            return { id: wId, archetype: 'laser', label: 'OPTIK-LASER', isRanged: true, baseArmorPierce: 0.10 };
+        if (wId === 'laser_pistol' || wId === 'cryo_pistol') {
+            return { id: wId, archetype: 'laser', label: wId === 'cryo_pistol' ? 'KRYO-OPTIK' : 'OPTIK-LASER', isRanged: true, baseArmorPierce: 0.12 };
         }
-        if (wId === 'assault_rifle' || wId === 'minigun') {
-            return { id: wId, archetype: 'auto', label: 'SCHNELLFEUER', isRanged: true, baseArmorPierce: wId === 'minigun' ? 0.20 : 0.10 };
+        if (wId === 'assault_rifle' || wId === 'minigun' || wId === 'carbine_10mm' || wId === 'lmg_308' || wId === 'gatling_laser') {
+            return { id: wId, archetype: 'auto', label: 'SCHNELLFEUER', isRanged: true, baseArmorPierce: (wId === 'minigun' || wId === 'lmg_308' || wId === 'gatling_laser') ? 0.22 : 0.10 };
         }
         if (wId === 'pipe_pistol' || wId === 'pistol_10mm' || wId === 'revolver') {
             return { id: wId, archetype: 'pistol', label: 'FLINK-FEUER', isRanged: true, baseArmorPierce: 0.05 };
         }
-        if (wId === 'super_sledge' || wId === 'power_fist') {
+        if (wId === 'super_sledge' || wId === 'power_fist' || wId === 'combat_axe' || wId === 'chainsaw') {
             return { id: wId, archetype: 'heavy_melee', label: 'WUCHT-AP', isRanged: false, baseArmorPierce: 0.60 };
         }
-        if (wId === 'baseball_bat' || wId === 'bat_alum' || wId === 'bat_spiked') {
+        if (wId === 'baseball_bat' || wId === 'bat_alum' || wId === 'bat_spiked' || wId === 'tire_iron') {
             return { id: wId, archetype: 'blunt', label: 'KRÜPPEL-SCHLAG', isRanged: false, baseArmorPierce: 0.35 };
         }
-        if (wId === 'knife' || wId === 'switchblade' || wId === 'machete') {
-            return { id: wId, archetype: 'blade', label: 'KLINGEN-KRIT', isRanged: false, baseArmorPierce: 0.10 };
+        if (wId === 'knife' || wId === 'switchblade' || wId === 'machete' || wId === 'shishkebab' || wId === 'plasma_blade') {
+            return { id: wId, archetype: 'blade', label: 'KLINGEN-KRIT', isRanged: false, baseArmorPierce: wId === 'plasma_blade' ? 0.35 : 0.12 };
         }
         return { id: wId, archetype: isRanged ? 'ranged' : 'melee', label: isRanged ? 'FERNKAMPF' : 'NAHKAMPF', isRanged, baseArmorPierce: 0 };
     },
@@ -344,6 +364,21 @@ window.VatsSystem = {
         }
         if (mods.has('mod_ext_mag')) {
             followUpChance = 0.25;
+        }
+        if (mods.has('mod_bayonet') && isLimb) {
+            critBonus += 6;
+        }
+        if (mods.has('mod_hair_trigger')) {
+            hitBonus += 4;
+        }
+        if (mods.has('mod_ultracite_receiver')) {
+            armorPierce += 0.45;
+        }
+        if (mods.has('mod_beam_splitter') && isBroad) {
+            hitBonus += 8;
+        }
+        if (mods.has('mod_kinetic_core')) {
+            crippleScale += 0.35;
         }
 
         // 3. Begleiter-Meister-Perks
@@ -663,6 +698,8 @@ window.Combat = {
         }
         const modDmgMult = (item.props && item.props.modDmgMult) || 1;
         if (modDmgMult !== 1) dmg = Math.floor(dmg * modDmgMult);
+        const upgradeDmgMult = (item.props && item.props.upgradeDmgMult) || 1;
+        if (upgradeDmgMult !== 1) dmg = Math.floor(dmg * upgradeDmgMult);
         const legDmgMult = (item.props && item.props.legendaryDmgMult) || 1;
         if (legDmgMult !== 1) dmg = Math.floor(dmg * legDmgMult);
 
@@ -686,6 +723,7 @@ window.Combat = {
 
         if (!wCls.isRanged) chance += 20;
         if (wpn.props && wpn.props.hitBonus) chance += wpn.props.hitBonus;
+        if (wpn.props && wpn.props.upgradeHitBonus) chance += wpn.props.upgradeHitBonus;
         if (wpn.props && wpn.props.legendaryHitBonus) chance += wpn.props.legendaryHitBonus;
         if (window.CompanionSystem && typeof window.CompanionSystem.getHitBonus === 'function') {
             chance += window.CompanionSystem.getHitBonus(Game.state);
@@ -790,7 +828,7 @@ window.Combat = {
             let isCrit = false;
             const stealthCrit = (this.enemy && this.enemy._vatsDebuffs && this.enemy._vatsDebuffs.stealthCrit) ? 25 : 0;
             const nightCrit = (nightStalkerLvl > 0 && isNightCombat) ? (nightStalkerLvl * 4) : 0;
-            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0) + (pMod.critBonus || 0) + (mastery ? mastery.critBonus : 0) + stealthCrit + nightCrit; 
+            let critChance = (Game.state.critChance || 5) + ((wpn.props && wpn.props.critBonus) || 0) + ((wpn.props && wpn.props.upgradeCritBonus) || 0) + (pMod.critBonus || 0) + (mastery ? mastery.critBonus : 0) + stealthCrit + nightCrit; 
             if (stealthCrit && this.enemy && this.enemy._vatsDebuffs) this.enemy._vatsDebuffs.stealthCrit = false; 
             
             if(Math.random() * 100 <= critChance) {

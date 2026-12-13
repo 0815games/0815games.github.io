@@ -20,6 +20,12 @@
 
 # CHANGELOG
 
+## v15.00 (Großes Content-, Inventar-, Upgrade- & Modding-Update, 2026-11-24)
+- **Inventar-Gruppierung, Filter & Sortierung (`templates/inventory.html`, `src/ui/ui_view_inv.js`, `src/ui/ui_desktop_dock.js`)**: 10 feingranulare Item-Sektionen, 9 Filter-Tabs (`Alle`, `Waffen`, `Rüstung`, `Munition`, `Mods`, `Material`, `Meds`, `Nahrung`, `Sonstiges`) und 4 Sortiermodi (`Kategorie`, `Name A–Z`, `Wert`, `Gewicht`) inkl. Upgrade-Badges (`+1..+5`) und Desktop-Dock-Filter.
+- **Massiver Content-Ausbau (`src/data/data_items.js`, `src/data/data_recipes.js`, `src/data/data_monsters.js`, `src/data/data_item_icons.js`, `img/items/`)**: 14 neue Waffen, 12 neue Rüstungsteile (3 vollständige Rüstungssets `ranger`, `synth`, `t51_power`), `backpack_expedition`, 6 neue Upgrade-Materialien, 5 neue Waffen-Mods, 4 neue Rüstungs-Mods, 21 neue Baupläne/Rezepte, erweiterte Gegner-Drops und Händler-Bestände sowie 42 neu gerenderte `#39ff14`-Icons (insgesamt 189).
+- **Erweitertes Upgrade- & Modding-System (`src/game/game_inv_logic.js`, `src/game/game_combat.js`, `src/game/game_core.js`, `src/ui/ui_view_town.js`, `src/ui/ui_render_overlays.js`)**: `EquipmentUpgrade` (`+0..+5` für Waffen, Rüstung und Rucksäcke), `WeaponMods.MAX_MODS = 4` mit 4er-Synergie, `ArmorMods.MAX_MODS = 3`, Werkbank-Upgrade-Box und detaillierter Stat-Vergleich in Overlays.
+- **4-stelliges Versionsschema (`tools/patch.mjs`, `src/ui/ui_update.js`)**: Versionssprung auf `15.00` und Umstellung des Patch-Tools sowie der Update-Erkennung auf `XX.YY` (`15.01`, `15.02`, …).
+
 ## v14.0.98 (Desktop-Breitbild & Rechts-Dock, Charakter-Hologramm, Tastatursteuerung & Bug-Report-Livebild, 2026-11-24)
 - **Desktop-Breitbild & ein-/ausblendbares Rechts-Dock (`shell/style.css`, `shell/index.html`, `src/ui/ui_desktop_dock.js`, `src/game/game_core.js`, `src/game/game_render.js`)**: `#pipboy-case` wächst dynamisch bis `min(98vw, 1920px)`, die Sektor-Karte passt sich über `ResizeObserver` sowie Fenster-Resize an und zentriert bei `viewW >= MAP_W * TILE`; ab `1024px` zeigt `#desktop-side-dock` rechts unter dem Header ein ein-/ausblendbares Vollhöhen-Panel für Missionen, Charakter und Inventar.
 - **Charakter-Hologramm verbessert (`src/ui/ui_render_views.js`)**: `#char-silhouette-canvas` steht mittig frei in einem eigenen Biometrie-Scanner-Rahmen zwischen den fokussierbaren Ausrüstungsslots und rendert detailliertere taktische Ausrüstung, Visiere/Gasmaske, Waffen, Pip-Boy und Begleiter.
