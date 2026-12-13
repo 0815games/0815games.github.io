@@ -20,6 +20,9 @@
 
 # CHANGELOG
 
+## v15.02 (Alle 14 verbliebenen Platzhalter-Icons ersetzt, 2026-11-24)
+- **Letzte 14 Geometrie-Platzhalter durch echte `#39ff14`-Artworks ersetzt (`docs/muster/*.png`, `img/items/*.png`, `src/data/data_item_icons.js`)**: `wasteland_stew`, `rad_antidote_broth`, `nuka_boost`, `mod_suppressor` (zuvor Batterie), `mod_cryo_coil`, `armor_mod_ceramic`, `armor_mod_exo_pack`, `armor_mod_lead`, `armor_mod_pockets`, `armor_mod_servo`, `armor_mod_titanium`, `emp_grenade`, `flash_grenade` und `frag_grenade` wurden als feingliedrige Pip-Boy-Linienzeichnungen erstellt und vollständig kompiliert (`189` Rohbilder geprüft, `928 kB` gesamt).
+
 ## v15.01 (Individuelle Pip-Boy-Artworks für alle 42 neuen Items, 2026-11-24)
 - **42 maßgeschneiderte `#39ff14`-Item-Artworks (`docs/muster/*.png`, `img/items/*.png`, `src/data/data_item_icons.js`)**: Die programmatischen Geometrie-Platzhalter aus `v15.00` wurden vollständig durch eigenständige, feingliedrige Pip-Boy-Linienzeichnungen für alle 14 neuen Waffen, 12 Rüstungsteile (`ranger_*`, `synth_*`, `power_*_t51`, `vault_armored_suit`), `backpack_expedition`, 6 Upgrade-Materialien und 9 Mods ersetzt (`182` Rohbilder fehlerfrei geprüft und nach `128×128` PNG mit Transparenz kompiliert).
 
