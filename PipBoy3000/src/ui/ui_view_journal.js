@@ -710,16 +710,18 @@ Object.assign(UI, {
         const titleEl = document.getElementById('quests-view-title');
         if (titleEl) titleEl.textContent = activeTab === 'notebook' ? 'NOTIZBUCH' : 'AKTIVE AUFGABEN';
         if (qBtn) {
+            qBtn.setAttribute('aria-selected', String(activeTab === 'quests'));
             qBtn.className = activeTab === 'quests'
-                ? 'action-button px-2.5 py-1 text-xs font-bold border-[#39ff14] text-[#39ff14]'
-                : 'action-button px-2.5 py-1 text-xs font-bold border-green-800 text-green-400';
+                ? 'action-button px-3 py-1 text-sm font-bold bg-[#39ff14] text-black border-[#39ff14]'
+                : 'action-button px-3 py-1 text-sm font-bold border-green-800 text-green-400';
         }
         if (nBtn) {
             const noteCount = Array.isArray(Game?.state?.notebook) ? Game.state.notebook.length : 0;
             nBtn.textContent = noteCount > 0 ? `📓 NOTIZBUCH (${noteCount})` : '📓 NOTIZBUCH';
+            nBtn.setAttribute('aria-selected', String(activeTab === 'notebook'));
             nBtn.className = activeTab === 'notebook'
-                ? 'action-button px-2.5 py-1 text-xs font-bold border-[#39ff14] text-[#39ff14]'
-                : 'action-button px-2.5 py-1 text-xs font-bold border-green-800 text-green-400';
+                ? 'action-button px-3 py-1 text-sm font-bold bg-[#39ff14] text-black border-[#39ff14]'
+                : 'action-button px-3 py-1 text-sm font-bold border-green-800 text-green-400';
         }
         list.innerHTML = '';
         if (activeTab === 'notebook') {

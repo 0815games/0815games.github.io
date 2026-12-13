@@ -327,9 +327,9 @@ Object.assign(UI, {
         }
 
         if (this.charSelectMode) {
-            if (e.key === 'ArrowUp') this.navigateCharSlot(-1);
-            else if (e.key === 'ArrowDown') this.navigateCharSlot(1);
-            else if (e.key === 'Enter') this.triggerCharSlot();
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') this.navigateCharSlot(-1);
+            else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') this.navigateCharSlot(1);
+            else if (e.key === 'Enter' || e.key === ' ') this.triggerCharSlot();
             else if (['Delete', 'Backspace'].includes(e.key)) this.triggerDeleteSlot();
             return;
         }
@@ -417,6 +417,9 @@ Object.assign(UI, {
                 if(system && !system.hidden) { this.menueSeite(false); document.getElementById('btn-menu-system')?.focus(); }
                 else this.toggleMenu();
             }
+            else if(Game.state.view === 'combat') {
+                if (typeof Combat !== 'undefined' && typeof Combat.flee === 'function') Combat.flee();
+            }
             else if(Game.state.view === 'city') Game.leaveCity();
             else if(['shop', 'clinic', 'crafting'].includes(Game.state.view)) UI.renderCity?.();
             else if(Game.state.view !== 'map') this.switchView('map');
@@ -444,29 +447,46 @@ Object.assign(UI, {
         }
 
         if (Game.state.inDialog) {
-            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].includes(e.key)) {
-                this.navigateFocus(['ArrowRight', 'd', 'ArrowDown', 's'].includes(e.key) ? 1 : -1);
-            } else if (e.key === 'Enter' || e.key === ' ') this.triggerFocus();
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') this.navigateFocus('up');
+            else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') this.navigateFocus('down');
+            else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.navigateFocus('left');
+            else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.navigateFocus('right');
+            else if (e.key === 'Enter' || e.key === ' ') this.triggerFocus();
             return;
         }
 
         if (Game.state.view === 'combat') {
-            if (typeof Combat !== 'undefined') {
-                if (['ArrowUp', 'w'].includes(e.key)) Combat.moveSelection(-1);
-                else if (['ArrowDown', 's'].includes(e.key)) Combat.moveSelection(1);
-                else if ([' ', 'Enter'].includes(e.key)) Combat.confirmSelection();
-            }
+            this.handleCombatKey(e);
             return;
         }
 
         const isMenuOpen = this.els.navMenu && !this.els.navMenu.classList.contains('hidden');
         const hasOverlay = typeof this.istBlockierendesOverlayOffen === 'function' && this.istBlockierendesOverlayOffen();
         if (Game.state.view !== 'map' || isMenuOpen || hasOverlay) {
-            let isGrid = (Game.state.view === 'inventory') && !isMenuOpen && !hasOverlay;
-            if (['ArrowUp', 'w'].includes(e.key)) this.navigateFocus(isGrid ? -4 : -1);
-            else if (['ArrowDown', 's'].includes(e.key)) this.navigateFocus(isGrid ? 4 : 1);
-            else if (['ArrowLeft', 'a'].includes(e.key)) this.navigateFocus(-1);
-            else if (['ArrowRight', 'd'].includes(e.key)) this.navigateFocus(1);
+            if (isMenuOpen && !hasOverlay) {
+                const systemPage = document.getElementById('menu-system');
+                const focused = this.focusableEls[this.focusIndex];
+                if ((e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') && focused && focused.id === 'btn-menu-system') {
+                    this.menueSeite(true);
+                    this.focusIndex = 0;
+                    this.refreshFocusables();
+                    return;
+                }
+                if ((e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') && systemPage && !systemPage.hidden) {
+                    this.menueSeite(false);
+                    this.refreshFocusables();
+                    const sysBtnIdx = this.focusableEls.findIndex(el => el.id === 'btn-menu-system');
+                    if (sysBtnIdx >= 0) {
+                        this.focusIndex = sysBtnIdx;
+                        this.updateFocusVisuals();
+                    }
+                    return;
+                }
+            }
+            if (['ArrowUp', 'w', 'W'].includes(e.key)) this.navigateFocus('up');
+            else if (['ArrowDown', 's', 'S'].includes(e.key)) this.navigateFocus('down');
+            else if (['ArrowLeft', 'a', 'A'].includes(e.key)) this.navigateFocus('left');
+            else if (['ArrowRight', 'd', 'D'].includes(e.key)) this.navigateFocus('right');
             else if (['Enter', ' '].includes(e.key)) this.triggerFocus();
             return;
         }
@@ -630,45 +650,247 @@ Object.assign(UI, {
         this.refreshFocusables();
     },
 
-    refreshFocusables: function() {
-        let container = this.els.view;
-        const navEingabe = typeof document !== 'undefined' ? document.getElementById('nav-eingabe') : null;
-        if (navEingabe && !navEingabe.classList.contains('hidden') && navEingabe.style.display !== 'none') {
-            container = navEingabe;
-        } else if (Game.state && Game.state.inDialog && this.els.dialog && this.els.dialog.style.display !== 'none') {
-            container = this.els.dialog;
-        } else if (this.els.navMenu && !this.els.navMenu.classList.contains('hidden')) {
-            container = this.els.navMenu;
-        } else if (this.els.playerList && this.els.playerList.style.display === 'flex') {
-            container = this.els.playerList;
+    _isVisibleFocusable: function(el) {
+        if (!el || el.disabled) return false;
+        if (el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+        if (el.closest('[hidden], .hidden')) return false;
+        if (el.style && (el.style.display === 'none' || el.style.visibility === 'hidden')) return false;
+        if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+            const st = window.getComputedStyle(el);
+            if (st && (st.display === 'none' || st.visibility === 'hidden')) return false;
         }
+        return true;
+    },
+
+    _getActiveFocusContainer: function() {
+        const doc = typeof document !== 'undefined' ? document : null;
+        if (!doc) return this.els.view;
+
+        const checkOpen = (id) => {
+            const el = doc.getElementById(id);
+            if (!el) return null;
+            if (el.hidden || el.classList.contains('hidden')) return null;
+            if (el.style && el.style.display === 'none') return null;
+            return el;
+        };
+
+        const overlayIds = [
+            'bug-report-overlay',
+            'pip-dialog-overlay',
+            'nav-eingabe',
+            'worldmap-poi-overlay',
+            'manual-overlay',
+            'patch-notes-overlay',
+            'changelog-overlay',
+            'player-list-overlay'
+        ];
+        for (const id of overlayIds) {
+            const ov = checkOpen(id);
+            if (ov) return ov;
+        }
+        if (Game.state && Game.state.inDialog && this.els.dialog && this.els.dialog.style.display !== 'none') {
+            return this.els.dialog;
+        }
+        if (this.els.navMenu && !this.els.navMenu.classList.contains('hidden') && this.els.navMenu.style.display !== 'none') {
+            return this.els.navMenu;
+        }
+        return this.els.view;
+    },
+
+    handleCombatKey: function(e) {
+        if (typeof Combat === 'undefined') return;
+        const k = e.key;
+        const isUp = k === 'ArrowUp' || k === 'w' || k === 'W';
+        const isDown = k === 'ArrowDown' || k === 's' || k === 'S';
+        const isLeft = k === 'ArrowLeft' || k === 'a' || k === 'A';
+        const isRight = k === 'ArrowRight' || k === 'd' || k === 'D';
+        const isConfirm = k === ' ' || k === 'Enter';
+
+        const len = (Combat.bodyParts && Combat.bodyParts.length) ? Combat.bodyParts.length : 3;
+        const doc = typeof document !== 'undefined' ? document : null;
+        const secondaryBtns = doc
+            ? Array.from(doc.querySelectorAll(
+                '#combat-companion-stance button:not([disabled]), #vats-tactical-bar button:not([disabled]), #btn-combat-flee:not([disabled]), #btn-combat-log-toggle:not([disabled])'
+            )).filter((el) => this._isVisibleFocusable(el))
+            : [];
+
+        if (this._combatFocusEl && (!this._isVisibleFocusable(this._combatFocusEl) || !doc?.contains(this._combatFocusEl))) {
+            this._combatFocusEl = null;
+        }
+
+        if (isConfirm) {
+            if (this._combatFocusEl) {
+                this._combatFocusEl.click();
+            } else {
+                Combat.confirmSelection();
+            }
+            return;
+        }
+
+        if (!isUp && !isDown && !isLeft && !isRight) return;
+
+        // Auf einer der unteren Aktions-Leisten (Stance, Taktik, Flucht, Log)
+        if (this._combatFocusEl) {
+            const idx = secondaryBtns.indexOf(this._combatFocusEl);
+            if (isLeft || isRight) {
+                const next = this._pickSpatialCandidate(secondaryBtns, idx, isLeft ? 'left' : 'right');
+                if (next >= 0 && secondaryBtns[next]) {
+                    this._setCombatSecondaryFocus(secondaryBtns[next]);
+                    return;
+                }
+            }
+            if (isUp) {
+                const upIdx = this._pickSpatialCandidate(secondaryBtns, idx, 'up', false);
+                if (upIdx >= 0 && upIdx !== idx && secondaryBtns[upIdx]) {
+                    this._setCombatSecondaryFocus(secondaryBtns[upIdx]);
+                } else {
+                    this._combatFocusEl = null;
+                    Combat.selectPart(Math.max(0, len - 1));
+                }
+                return;
+            }
+            if (isDown) {
+                const downIdx = this._pickSpatialCandidate(secondaryBtns, idx, 'down', false);
+                if (downIdx >= 0 && downIdx !== idx && secondaryBtns[downIdx]) {
+                    this._setCombatSecondaryFocus(secondaryBtns[downIdx]);
+                } else {
+                    this._combatFocusEl = null;
+                    Combat.selectPart(0);
+                }
+                return;
+            }
+            return;
+        }
+
+        // Auf den Körperteil-Zielen (V.A.T.S.)
+        if (isLeft) {
+            Combat.moveSelection(-1);
+        } else if (isRight) {
+            Combat.moveSelection(1);
+        } else if (isUp) {
+            const cur = Number.isInteger(Combat.selectedPart) ? Combat.selectedPart : 0;
+            if (cur <= 0 && secondaryBtns.length > 0) {
+                this._setCombatSecondaryFocus(secondaryBtns[secondaryBtns.length - 1]);
+            } else {
+                Combat.moveSelection(-1);
+            }
+        } else if (isDown) {
+            const cur = Number.isInteger(Combat.selectedPart) ? Combat.selectedPart : 0;
+            if (cur >= len - 1 && secondaryBtns.length > 0) {
+                this._setCombatSecondaryFocus(secondaryBtns[0]);
+            } else {
+                Combat.moveSelection(1);
+            }
+        }
+    },
+
+    _setCombatSecondaryFocus: function(el) {
+        this._combatFocusEl = el || null;
+        if (typeof document !== 'undefined') {
+            document.querySelectorAll('.key-focus').forEach(node => node.classList.remove('key-focus'));
+        }
+        if (el) {
+            el.classList.add('key-focus');
+            if (typeof el.scrollIntoView === 'function') {
+                try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' }); } catch (_) {}
+            }
+        }
+    },
+
+    _pickSpatialCandidate: function(list, currentIdx, dir, allowWrap = true) {
+        if (!Array.isArray(list) || list.length === 0) return -1;
+        if (list.length === 1) return 0;
+        const cur = currentIdx >= 0 && currentIdx < list.length ? list[currentIdx] : null;
+        if (!cur) return (dir === 'up' || dir === 'left') ? list.length - 1 : 0;
+
+        const rects = list.map((el) => {
+            if (typeof el.getBoundingClientRect !== 'function') return { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 };
+            return el.getBoundingClientRect();
+        });
+        const hasLayout = rects.some(r => r.width > 0 && r.height > 0);
+        if (!hasLayout) {
+            const step = (dir === 'up' || dir === 'left') ? -1 : 1;
+            const next = currentIdx + step;
+            if (next < 0) return allowWrap ? list.length - 1 : -1;
+            if (next >= list.length) return allowWrap ? 0 : -1;
+            return next;
+        }
+
+        const cRect = rects[currentIdx];
+        const cx = cRect.left + cRect.width / 2;
+        const cy = cRect.top + cRect.height / 2;
+
+        let bestIdx = -1;
+        let bestScore = Infinity;
+
+        for (let i = 0; i < list.length; i++) {
+            if (i === currentIdx) continue;
+            const r = rects[i];
+            if (r.width === 0 && r.height === 0) continue;
+            const tx = r.left + r.width / 2;
+            const ty = r.top + r.height / 2;
+            const dx = tx - cx;
+            const dy = ty - cy;
+
+            if (dir === 'up' && dy >= -4) continue;
+            if (dir === 'down' && dy <= 4) continue;
+            if (dir === 'left' && dx >= -4) continue;
+            if (dir === 'right' && dx <= 4) continue;
+
+            const primary = (dir === 'up' || dir === 'down') ? Math.abs(dy) : Math.abs(dx);
+            const ortho = (dir === 'up' || dir === 'down') ? Math.abs(dx) : Math.abs(dy);
+            const score = primary + ortho * 2.2;
+            if (score < bestScore) {
+                bestScore = score;
+                bestIdx = i;
+            }
+        }
+
+        if (bestIdx !== -1) return bestIdx;
+        if (!allowWrap) return -1;
+        const fallbackStep = (dir === 'up' || dir === 'left') ? -1 : 1;
+        return (currentIdx + fallbackStep + list.length) % list.length;
+    },
+
+    refreshFocusables: function() {
+        const container = this._getActiveFocusContainer();
         if (!container) return;
 
-        const buttons = Array.from(container.querySelectorAll('button:not([disabled])'));
-        this.focusableEls = buttons.filter(b => b.offsetParent !== null && b.style.display !== 'none');
-        
-        if(this.inputMethod === 'touch') {
+        const selector = 'button:not([disabled]), [role="tab"]:not([disabled]), a[href], input[type="checkbox"]:not([disabled]), [data-key-nav]:not([disabled])';
+        const candidates = Array.from(container.querySelectorAll(selector));
+        this.focusableEls = candidates.filter(el => this._isVisibleFocusable(el));
+
+        if (this.inputMethod === 'touch') {
             this.focusIndex = -1;
         } else {
             if (this.focusIndex >= this.focusableEls.length) this.focusIndex = 0;
             if (this.focusIndex < 0 && this.focusableEls.length > 0) this.focusIndex = 0;
         }
-        
+
         this.updateFocusVisuals();
     },
 
-    navigateFocus: function(delta) {
+    navigateFocus: function(deltaOrDir) {
         if (this.focusableEls.length === 0) this.refreshFocusables();
         if (this.focusableEls.length === 0) return;
 
-        if (this.focusIndex === -1) {
-            this.focusIndex = delta > 0 ? 0 : this.focusableEls.length - 1;
+        if (typeof deltaOrDir === 'string') {
+            if (this.focusIndex === -1) {
+                this.focusIndex = (deltaOrDir === 'up' || deltaOrDir === 'left') ? this.focusableEls.length - 1 : 0;
+            } else {
+                const picked = this._pickSpatialCandidate(this.focusableEls, this.focusIndex, deltaOrDir, true);
+                if (picked !== -1) this.focusIndex = picked;
+            }
         } else {
-            this.focusIndex += delta;
+            const delta = Number(deltaOrDir) || 0;
+            if (this.focusIndex === -1) {
+                this.focusIndex = delta > 0 ? 0 : this.focusableEls.length - 1;
+            } else {
+                this.focusIndex += delta;
+            }
+            if (this.focusIndex < 0) this.focusIndex = this.focusableEls.length - 1;
+            if (this.focusIndex >= this.focusableEls.length) this.focusIndex = 0;
         }
-        
-        if (this.focusIndex < 0) this.focusIndex = this.focusableEls.length - 1;
-        if (this.focusIndex >= this.focusableEls.length) this.focusIndex = 0;
 
         this.updateFocusVisuals();
     },
@@ -678,13 +900,28 @@ Object.assign(UI, {
         if (this.inputMethod === 'key' && this.focusIndex !== -1 && this.focusableEls[this.focusIndex]) {
             const el = this.focusableEls[this.focusIndex];
             el.classList.add('key-focus');
-            el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+            if (typeof el.scrollIntoView === 'function') {
+                try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' }); } catch (_) {}
+            }
         }
     },
 
     triggerFocus: function() {
-        if (this.focusableEls[this.focusIndex]) {
-            this.focusableEls[this.focusIndex].click();
+        const container = this._getActiveFocusContainer();
+        const active = (typeof document !== 'undefined') ? document.activeElement : null;
+        if (this.focusIndex === -1 && active && container && container.contains(active) && this._isVisibleFocusable(active)) {
+            active.click();
+            return;
+        }
+        if (this.focusableEls.length === 0 || this.focusIndex < 0 || this.focusIndex >= this.focusableEls.length) {
+            this.refreshFocusables();
+        }
+        const el = this.focusableEls[this.focusIndex];
+        if (el && this._isVisibleFocusable(el)) {
+            if (typeof el.focus === 'function') {
+                try { el.focus({ preventScroll: true }); } catch (_) {}
+            }
+            el.click();
         }
     }
 });

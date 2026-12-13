@@ -1,11 +1,11 @@
-<!-- [v0.4.2] -->
+<!-- [v0.4.3] -->
 <div class="pip-window">
     <div class="pip-header flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 flex-wrap">
-            <h1 id="quests-view-title" class="pip-title">AKTIVE AUFGABEN</h1>
-            <div class="flex items-center gap-1 ml-1">
-                <button type="button" id="quests-tab-btn" class="action-button px-2.5 py-1 text-xs font-bold border-[#39ff14] text-[#39ff14]" onclick="UI.renderQuests('quests')">📋 AUFGABEN</button>
-                <button type="button" id="notebook-tab-btn" class="action-button px-2.5 py-1 text-xs font-bold border-green-800 text-green-400" onclick="UI.renderQuests('notebook')">📓 NOTIZBUCH</button>
+            <h1 id="quests-view-title" class="sr-only">AKTIVE AUFGABEN</h1>
+            <div class="flex items-center gap-1.5" role="tablist" aria-label="Aufgaben-Navigation">
+                <button type="button" id="quests-tab-btn" role="tab" aria-selected="true" class="action-button px-3 py-1 text-sm font-bold bg-[#39ff14] text-black border-[#39ff14]" onclick="UI.renderQuests('quests')">📋 AUFGABEN</button>
+                <button type="button" id="notebook-tab-btn" role="tab" aria-selected="false" class="action-button px-3 py-1 text-sm font-bold border-green-800 text-green-400" onclick="UI.renderQuests('notebook')">📓 NOTIZBUCH</button>
             </div>
         </div>
         <button type="button" class="action-button pip-back-btn" onclick="UI.switchView('map')">ZURÜCK</button>

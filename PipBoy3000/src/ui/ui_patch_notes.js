@@ -32,6 +32,18 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '14.0.98',
+    datum: '2026-11-24',
+    title: 'Desktop-Breitbild & Rechts-Dock, Charakter-Hologramm, Tastatursteuerung & Bug-Report-Livebild',
+    punkte: [
+      'Desktop-Breitbild & ein-/ausblendbares Rechts-Dock (`shell/style.css`, `shell/index.html`, `src/ui/ui_desktop_dock.js`, `src/game/game_core.js`, `src/game/game_render.js`): `#pipboy-case` passt sich jetzt bis `min(98vw, 1920px)` dynamisch der Desktop-Breite an, die Sektor-Karte skaliert über `ResizeObserver` mit und zentriert sich auf breiten Monitoren; ab `1024px` sitzt rechts über die volle Höhe unterhalb des Headers ein ein-/ausblendbares Seiten-Dock für Missionen, Charakter und Inventar.',
+      'Biometrie-Charakter-Hologramm (`src/ui/ui_render_views.js`): Die Charakter-Ansicht gibt `#char-silhouette-canvas` eine freie zentrale Hologramm-Bühne statt es unter opaken Slot-Karten zu verdecken; `drawVaultBoy` zeichnet Rüstungen, Helm/Gasmaske, Rucksack, Pip-Boy-Armgerät, Waffen und aktive Begleiter deutlich detaillierter.',
+      'Bereinigtes Quests-Menü (`templates/quests.html`, `src/ui/ui_view_journal.js`): Doppelte Überschrift links entfernt; die vorhandenen Buttons `AUFGABEN` und `NOTIZBUCH` nutzen nun Pip-Boy-Grün (`#39ff14`) samt `role="tab"`/`aria-selected`.',
+      'Intuitive Tastatursteuerung (`shell/style.css`, `src/ui/ui_input.js`, `src/game/game_combat.js`): Sichtbare `.key-focus`-Markierung, räumliche 2D-Pfeiltasten-Navigation (`WASD`/Pfeile) inkl. Leertasten-/Enter-Bestätigung für Menüs, Ausrüstungsslots, Overlays und Burger-Untermenüs sowie vollständige V.A.T.S.-Steuerung (Pfeile für Körperteile & Taktik-/Fluchtleiste, Leertaste zum Angreifen, Escape zur Flucht).',
+      'Bug-Report Live-Screenshot & saubere Kurztitel (`src/ui/ui_bug_report.js`, `bug-report-api/lib/notion-bug-report.mjs`): `2000 ms` Render-Budget und Safari-kompatible Bild-/Scene-Canvas-Komposition für verlässliche Live-Screenshots sowie Wortgrenzen-Kürzung (`…`) im Notion-Tabellentitel bei ungekürzter 1500-Zeichen-Beschreibung im Seitenkörper.',
+    ],
+  },
+  {
     version: '14.0.97',
     datum: '2026-11-24',
     title: 'Logout-Header-Fix, Querformat-Optimierung, iOS-Live-Screenshot & Zelt-Navigation',

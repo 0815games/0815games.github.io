@@ -98,10 +98,10 @@
          externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
          Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter. -->
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
-    <meta name="pipboy-build" content="14.0.97">
+    <meta name="pipboy-build" content="14.0.98">
     
-    <link rel="stylesheet" href="app.css?v=14.0.97">
-    <link rel="stylesheet" href="style.css?v=14.0.97">
+    <link rel="stylesheet" href="app.css?v=14.0.98">
+    <link rel="stylesheet" href="style.css?v=14.0.98">
     
     <style>
         @keyframes spin-reverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
@@ -560,6 +560,18 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
                 </div>
             </div>
 
+            <aside id="desktop-side-dock" aria-label="Schnell-Dock" aria-expanded="true">
+                <div class="dock-header">
+                    <div class="dock-tabs" role="tablist" aria-label="Dock-Bereiche">
+                        <button type="button" class="dock-tab dock-tab-active" role="tab" aria-selected="true" data-dock-tab="quests" title="Missionen">MISSIONEN</button>
+                        <button type="button" class="dock-tab" role="tab" aria-selected="false" data-dock-tab="char" title="Charakter">CHAR</button>
+                        <button type="button" class="dock-tab" role="tab" aria-selected="false" data-dock-tab="inv" title="Inventar">INVENTAR</button>
+                    </div>
+                    <button type="button" id="btn-dock-toggle" class="dock-toggle-btn" title="Seitenleiste einklappen" aria-label="Seitenleiste einklappen">»</button>
+                </div>
+                <div id="dock-body" class="dock-body custom-scrollbar"></div>
+            </aside>
+
             <!-- Navigation von Hand: Sektor eintippen. Liegt in #main-content,
                  oeffnet also immer unterhalb von #game-header im Kartenbereich. -->
             <div id="nav-eingabe" class="unter-header-fenster hidden" style="display: none;" onclick="if(event.target===this) UI.schliesseNavigation()">
@@ -799,6 +811,6 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     };
 </script>
 
-    <script src="app.js?v=14.0.97"></script>
+    <script src="app.js?v=14.0.98"></script>
 </body>
 </html>

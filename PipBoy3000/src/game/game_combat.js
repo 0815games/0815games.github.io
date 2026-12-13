@@ -537,12 +537,23 @@ window.Combat = {
         if (this.selectedPart < 0) this.selectedPart = len - 1;
         if (this.selectedPart >= len) this.selectedPart = 0;
 
+        if (typeof UI !== 'undefined') UI._combatFocusEl = null;
+        if (typeof document !== 'undefined') {
+            document.querySelectorAll('.key-focus').forEach(el => el.classList.remove('key-focus'));
+        }
+
         for(let i=0; i<len; i++) {
             const btn = document.getElementById(`btn-vats-${i}`);
             if(btn) {
-                btn.classList.remove('border-yellow-400', 'text-yellow-400', 'bg-yellow-900/40');
+                btn.classList.remove('border-yellow-400', 'text-yellow-400', 'bg-yellow-900/40', 'key-focus');
                 if(i === this.selectedPart) {
                     btn.classList.add('border-yellow-400', 'text-yellow-400', 'bg-yellow-900/40');
+                    if (typeof UI !== 'undefined' && UI.inputMethod === 'key') {
+                        btn.classList.add('key-focus');
+                        if (typeof btn.scrollIntoView === 'function') {
+                            try { btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' }); } catch (_) {}
+                        }
+                    }
                 }
             }
         }

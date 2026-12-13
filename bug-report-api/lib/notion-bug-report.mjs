@@ -117,6 +117,15 @@ export function parseScreenshotDataUrl(dataUrl) {
   };
 }
 
+function truncateAtWord(text, maxLength = 120) {
+  const clean = String(text || '').trim();
+  if (clean.length <= maxLength) return clean;
+  const slice = clean.slice(0, Math.max(1, maxLength - 1));
+  const lastSpace = slice.lastIndexOf(' ');
+  const cut = lastSpace >= Math.floor(maxLength * 0.55) ? slice.slice(0, lastSpace) : slice;
+  return `${cut.replace(/[,\s;:.-]+$/, '').trim()}…`;
+}
+
 export function normalizeBugPayload(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw Object.assign(new Error('Ungültige Anfrage.'), {statusCode: 400});
@@ -150,14 +159,15 @@ export function normalizeBugPayload(raw) {
     throw Object.assign(new Error('Bitte Beschreibung oder Screenshot angeben.'), {statusCode: 400});
   }
 
-  const explicitTitle = sanitizeText(raw.title || '', 120);
+  const explicitTitle = sanitizeText(raw.title || '', 140);
   const summarySource = explicitTitle || description || error || `Screenshot (${trigger})`;
-  const shortSummary = summarySource.split('\n')[0].trim().slice(0, 110);
+  const firstLine = summarySource.split('\n')[0].trim();
+  const shortSummary = truncateAtWord(firstLine, 120);
   const tagParts = [];
   if (version) tagParts.push(`v${version}`);
   if (view) tagParts.push(view);
   const prefix = tagParts.length ? `[${tagParts.join(' · ')}] ` : '';
-  const title = sanitizeText(`${prefix}${shortSummary}`, 160);
+  const title = sanitizeText(`${prefix}${shortSummary}`, 180);
 
   return {
     title,

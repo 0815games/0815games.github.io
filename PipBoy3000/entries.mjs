@@ -57,6 +57,7 @@ export const ORDER = [
   'src/ui/ui_render_views.js',
   'src/ui/ui_render_minigames.js',
   'src/ui/ui_render_overlays.js',
+  'src/ui/ui_desktop_dock.js',
   'src/ui/ui_settings.js',
   // Patch-Notizen und Update-Pruefung. Beide nur Darstellung, aber sie
   // gehoeren ans Ende: ui_update.js liest beim Start Game.state und Combat.

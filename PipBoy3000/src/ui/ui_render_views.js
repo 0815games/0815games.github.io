@@ -321,22 +321,22 @@ Object.assign(UI, {
             const isLegend = col.includes('yellow') || col.includes('amber');
             const isRare = col.includes('cyan') || col.includes('purple');
             const boxStyle = !hasItem
-                ? 'border-green-900/45 bg-black/50 opacity-75'
+                ? 'border-green-900/55 bg-black/65 opacity-80'
                 : (isLegend
-                    ? 'border-yellow-500/90 bg-yellow-950/20 shadow-[0_0_12px_rgba(234,179,8,0.22)]'
+                    ? 'border-yellow-500/90 bg-yellow-950/25 shadow-[0_0_12px_rgba(234,179,8,0.22)]'
                     : (isRare
-                        ? 'border-cyan-500/80 bg-cyan-950/20 shadow-[0_0_12px_rgba(34,211,238,0.18)]'
-                        : 'border-green-500/85 bg-[#041805]/85 shadow-[0_0_10px_rgba(57,255,20,0.15)]'));
+                        ? 'border-cyan-500/80 bg-cyan-950/25 shadow-[0_0_12px_rgba(34,211,238,0.18)]'
+                        : 'border-green-500/85 bg-[#041805]/90 shadow-[0_0_10px_rgba(57,255,20,0.15)]'));
             return `
-                <div class="flex flex-col items-center justify-center p-2 border-2 ${boxStyle} rounded min-h-[82px] z-10 relative cursor-pointer hover:border-[#39ff14] hover:bg-green-900/40 transition-all" onclick="UI.openEquipMenu('${slotName}')">
-                    <div class="text-[9px] tracking-widest uppercase ${hasItem ? 'text-green-400/80' : 'text-green-800'} mb-1 pointer-events-none">${slotLabels[slotName] || slotName}</div>
-                    <div class="mb-1 pointer-events-none">${slotBild(slotName, item)}</div>
+                <button type="button" data-equip-slot="${slotName}" class="w-full flex flex-col items-center justify-center p-1.5 sm:p-2 border-2 ${boxStyle} rounded min-h-[76px] z-10 relative cursor-pointer hover:border-[#39ff14] hover:bg-green-900/40 transition-all" onclick="UI.openEquipMenu('${slotName}')">
+                    <div class="text-[9px] tracking-widest uppercase ${hasItem ? 'text-green-400/85' : 'text-green-800'} mb-0.5 pointer-events-none">${slotLabels[slotName] || slotName}</div>
+                    <div class="mb-0.5 pointer-events-none">${slotBild(slotName, item)}</div>
                     <div class="text-[10px] text-center font-bold truncate w-full pointer-events-none ${col || (hasItem ? 'text-[#39ff14]' : 'text-green-800')}">${name}</div>
-                </div>
+                </button>
             `;
         };
         
-        let actionText = '<span class="ml-2 text-xs uppercase border border-green-700 px-1 rounded text-green-500 opacity-50">Details ▶</span>';
+        let actionText = '<span class="ml-2 text-xs uppercase border border-green-700 px-1 rounded text-green-500 opacity-70">Details ▶</span>';
         let highlightClass = "";
         if ((p.statPoints || 0) > 0 || (p.perkPoints || 0) > 0) {
             actionText = '<span class="ml-2 text-xs uppercase border border-yellow-500 bg-yellow-900/40 px-1 rounded text-yellow-400 font-bold animate-pulse">LEVEL UP! ▶</span>';
@@ -344,25 +344,33 @@ Object.assign(UI, {
         }
 
         container.innerHTML = `
-            <div class="flex flex-col items-center gap-4 max-w-md mx-auto">
-                <div class="text-center w-full border-b-2 border-green-800 pb-2 cursor-pointer hover:bg-green-900/20 transition-all group rounded p-2 relative z-50 bg-[#001100]/60 ${highlightClass}" onclick="UI.handleHeaderClick(event)">
+            <div class="flex flex-col items-center gap-3.5 max-w-3xl mx-auto">
+                <button type="button" class="text-center w-full border-b-2 border-green-800 pb-2 cursor-pointer hover:bg-green-900/20 transition-all group rounded p-2 relative z-20 bg-[#001100]/70 ${highlightClass}" onclick="UI.handleHeaderClick(event)">
                     <div class="text-[10px] tracking-[0.3em] text-green-700 uppercase pointer-events-none">VAULT-TEC // BEWOHNERDATEN</div>
-                    <div class="text-5xl font-bold text-[#39ff14] glow-text group-hover:text-yellow-400 transition-colors pointer-events-none leading-none mt-1">${p.playerName}</div>
-                    <div class="text-sm text-green-600 group-hover:text-green-300 mt-2 pointer-events-none tracking-widest">
+                    <div class="text-4xl sm:text-5xl font-bold text-[#39ff14] glow-text group-hover:text-yellow-400 transition-colors pointer-events-none leading-none mt-1">${p.playerName}</div>
+                    <div class="text-sm text-green-600 group-hover:text-green-300 mt-1.5 pointer-events-none tracking-widest">
                         LVL ${p.lvl} &nbsp;|&nbsp; XP ${p.xp} / ${Game.expToNextLevel(p.lvl)}
                         ${actionText}
                     </div>
-                </div>
-                <div class="grid grid-cols-3 grid-rows-4 gap-2 w-full relative mt-2 z-10">
-                    <div class="col-start-2 row-start-1">${renderSlot('head', eq.head)}</div>
-                    <div class="col-start-1 row-start-2">${renderSlot('weapon', eq.weapon)}</div>
-                    <div class="col-start-2 row-start-2">${renderSlot('body', eq.body)}</div>
-                    <div class="col-start-3 row-start-2">${renderSlot('arms', eq.arms)}</div>
-                    <div class="col-start-2 row-start-3">${renderSlot('legs', eq.legs)}</div>
-                    <div class="col-start-3 row-start-3">${renderSlot('back', eq.back)}</div>
-                    <div class="col-start-2 row-start-4">${renderSlot('feet', eq.feet)}</div>
-                    <div class="absolute inset-0 flex items-center justify-center opacity-55 pointer-events-none z-0">
-                        <canvas id="char-silhouette-canvas" width="240" height="300"></canvas>
+                </button>
+                <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_240px_minmax(0,1fr)] gap-3 w-full items-center z-10">
+                    <div class="grid grid-cols-2 md:grid-cols-1 gap-2 order-2 md:order-1">
+                        ${renderSlot('head', eq.head)}
+                        ${renderSlot('weapon', eq.weapon)}
+                        ${renderSlot('arms', eq.arms)}
+                        ${renderSlot('back', eq.back)}
+                    </div>
+                    <div class="order-1 md:order-2 flex flex-col items-center justify-center relative border border-green-700/70 bg-[#021003]/90 rounded p-2 shadow-[inset_0_0_24px_rgba(57,255,20,0.12)] mx-auto w-full max-w-[260px]">
+                        <div class="w-full flex justify-between items-center text-[9px] font-mono tracking-widest text-green-500/80 mb-1 px-1">
+                            <span>BIOMETRIE</span>
+                            <span>${Math.round((Number(p.hp || 0) / Math.max(1, Number(p.maxHp || 100))) * 100)}% VITAL</span>
+                        </div>
+                        <canvas id="char-silhouette-canvas" width="240" height="290" class="block w-[220px] sm:w-[240px] h-auto"></canvas>
+                    </div>
+                    <div class="grid grid-cols-3 md:grid-cols-1 gap-2 order-3">
+                        ${renderSlot('body', eq.body)}
+                        ${renderSlot('legs', eq.legs)}
+                        ${renderSlot('feet', eq.feet)}
                     </div>
                 </div>
                 <!-- Datenblock: Beschriftung in Versalien und gedeckt, Wert in
@@ -538,142 +546,306 @@ Object.assign(UI, {
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        const eq = (typeof Game !== 'undefined' && Game.state && Game.state.equip) || {};
-        const cx = canvas.width / 2; const cy = canvas.height / 2;
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        const st = (typeof Game !== 'undefined' && Game.state) ? Game.state : {};
+        const eq = st.equip || {};
+        const cx = w / 2;
+        const cy = h / 2 - 4;
+        const hpRatio = Math.max(0, Math.min(1, Number(st.hp ?? 100) / Math.max(1, Number(st.maxHp ?? 100))));
+        const radRatio = Math.max(0, Math.min(1, Number(st.rads || 0) / Math.max(1, Number(st.maxHp ?? 100))));
 
         ctx.save();
+        const safeStrokeRect = (x, y, rw, rh) => {
+            if (typeof ctx.strokeRect === 'function') ctx.strokeRect(x, y, rw, rh);
+            else { ctx.beginPath(); ctx.rect(x, y, rw, rh); ctx.stroke(); }
+        };
 
-        // CRT-Hologramm-Raster & Konzentrischer Scan-Kreis
-        ctx.strokeStyle = "rgba(57, 255, 20, 0.14)";
-        ctx.lineWidth = 1;
-        for (let y = 16; y < canvas.height; y += 16) {
-            ctx.beginPath(); ctx.moveTo(10, y); ctx.lineTo(canvas.width - 10, y); ctx.stroke();
+        // Hologramm-Hintergrund: feine Radar-Linien, Kalibrierungs-Ecken & Scan-Ring
+        const bgGrad = typeof ctx.createRadialGradient === 'function'
+            ? ctx.createRadialGradient(cx, cy, 12, cx, cy, 126)
+            : null;
+        if (bgGrad) {
+            bgGrad.addColorStop(0, 'rgba(57, 255, 20, 0.16)');
+            bgGrad.addColorStop(0.65, 'rgba(10, 48, 12, 0.08)');
+            bgGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
         }
-        ctx.strokeStyle = "rgba(57, 255, 20, 0.25)";
+
+        ctx.strokeStyle = 'rgba(57, 255, 20, 0.12)';
+        ctx.lineWidth = 1;
+        for (let y = 12; y < h; y += 14) {
+            ctx.beginPath(); ctx.moveTo(8, y); ctx.lineTo(w - 8, y); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(57, 255, 20, 0.28)';
         if (typeof ctx.setLineDash === 'function') ctx.setLineDash([4, 4]);
-        ctx.beginPath(); ctx.arc(cx, cy, 94, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy - 6, 94, 0, Math.PI * 2); ctx.stroke();
         if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
 
-        // EKG-Vitalkurve im unteren Hologrammbereich
-        ctx.strokeStyle = "rgba(57, 255, 20, 0.38)";
-        ctx.lineWidth = 1.5;
+        // Boden-Podest (Hologramm-Projektorscheibe)
+        ctx.strokeStyle = 'rgba(57, 255, 20, 0.55)';
+        ctx.fillStyle = 'rgba(57, 255, 20, 0.1)';
         ctx.beginPath();
-        ctx.moveTo(14, cy + 106);
-        ctx.lineTo(cx - 46, cy + 106);
-        ctx.lineTo(cx - 36, cy + 94);
-        ctx.lineTo(cx - 28, cy + 114);
-        ctx.lineTo(cx - 18, cy + 84);
-        ctx.lineTo(cx - 8, cy + 116);
-        ctx.lineTo(cx + 2, cy + 106);
-        ctx.lineTo(canvas.width - 14, cy + 106);
+        if (typeof ctx.ellipse === 'function') {
+            ctx.ellipse(cx, cy + 106, 62, 13, 0, 0, Math.PI * 2);
+        } else {
+            ctx.save();
+            ctx.translate(cx, cy + 106);
+            if (typeof ctx.scale === 'function') ctx.scale(1, 0.22);
+            ctx.arc(0, 0, 62, 0, Math.PI * 2);
+            ctx.restore();
+        }
+        ctx.fill();
         ctx.stroke();
 
-        ctx.strokeStyle = "#39ff14"; ctx.fillStyle = "#39ff14"; ctx.lineWidth = 2.4;
-        ctx.shadowColor = "rgba(57, 255, 20, 0.45)";
+        // EKG-Vitalkurve im unteren Bereich
+        ctx.strokeStyle = hpRatio > 0.35 ? 'rgba(57, 255, 20, 0.55)' : 'rgba(239, 68, 68, 0.75)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(10, cy + 126);
+        ctx.lineTo(cx - 48, cy + 126);
+        ctx.lineTo(cx - 38, cy + 114);
+        ctx.lineTo(cx - 30, cy + 134);
+        ctx.lineTo(cx - 20, cy + 106);
+        ctx.lineTo(cx - 10, cy + 136);
+        ctx.lineTo(cx, cy + 126);
+        ctx.lineTo(w - 10, cy + 126);
+        ctx.stroke();
+
+        const armorGlow = radRatio > 0.25 ? '#eab308' : '#39ff14';
+        ctx.strokeStyle = '#39ff14';
+        ctx.fillStyle = 'rgba(57, 255, 20, 0.16)';
+        ctx.lineWidth = 2.1;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.shadowColor = 'rgba(57, 255, 20, 0.45)';
         ctx.shadowBlur = 8;
 
-        // Rucksack hinter dem Körper
+        const isHeavy = Boolean(eq.body && (eq.body.id === 'power_armor' || eq.body.id === 'combat_armor' || eq.body.id === 'metal_armor'));
+        const hasBody = Boolean(eq.body && eq.body.id);
+
+        // 1. Rucksack / Versorgungs-Pack hinter dem Oberkörper
         if (eq.back && eq.back.id) {
             ctx.save();
-            ctx.fillStyle = "rgba(57, 255, 20, 0.16)";
+            ctx.fillStyle = 'rgba(34, 211, 238, 0.18)';
+            ctx.strokeStyle = '#22d3ee';
             ctx.beginPath();
-            if (typeof ctx.roundRect === 'function') ctx.roundRect(cx - 38, cy - 34, 16, 56, 4);
-            else ctx.rect(cx - 38, cy - 34, 16, 56);
+            if (typeof ctx.roundRect === 'function') ctx.roundRect(cx - 42, cy - 40, 22, 62, 5);
+            else ctx.rect(cx - 42, cy - 40, 22, 62);
             ctx.fill();
+            ctx.stroke();
+            // Antenne / Riemen
+            ctx.beginPath();
+            ctx.moveTo(cx - 34, cy - 40); ctx.lineTo(cx - 34, cy - 64);
             ctx.stroke();
             ctx.restore();
         }
 
-        // Kopf + Helm/Gasmaske
-        ctx.fillStyle = "rgba(57, 255, 20, 0.08)";
-        ctx.beginPath(); ctx.arc(cx, cy - 62, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#39ff14";
-        if (eq.head && eq.head.id) {
-            if (eq.head.id === 'gas_mask') {
-                ctx.beginPath(); ctx.arc(cx - 9, cy - 64, 6, 0, Math.PI * 2); ctx.stroke();
-                ctx.beginPath(); ctx.arc(cx + 9, cy - 64, 6, 0, Math.PI * 2); ctx.stroke();
-                ctx.beginPath(); ctx.arc(cx, cy - 47, 7, 0, Math.PI * 2); ctx.stroke();
-            } else {
-                ctx.beginPath(); ctx.arc(cx, cy - 64, 30, Math.PI * 1.04, Math.PI * 1.96); ctx.stroke();
-                ctx.fillStyle = "rgba(250, 204, 21, 0.35)";
-                ctx.fillRect(cx - 14, cy - 67, 28, 7);
-            }
-        } else {
-            ctx.beginPath(); ctx.arc(cx - 8, cy - 86, 11, Math.PI, 0); ctx.stroke();
-            ctx.beginPath(); ctx.arc(cx - 9, cy - 65, 2.2, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(cx + 9, cy - 65, 2.2, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(cx, cy - 58, 12, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
-        }
+        // 2. Beine & Hüftgurt (anatomische Kontur statt dünne Linien)
+        const drawLeg = (side) => {
+            const sx = side < 0 ? -1 : 1;
+            ctx.fillStyle = hasBody ? 'rgba(57, 255, 20, 0.18)' : 'rgba(57, 255, 20, 0.11)';
+            ctx.beginPath();
+            ctx.moveTo(cx + sx * 4, cy + 28);
+            ctx.lineTo(cx + sx * 21, cy + 28);
+            ctx.lineTo(cx + sx * 25, cy + 62);
+            ctx.lineTo(cx + sx * 22, cy + 92);
+            ctx.lineTo(cx + sx * 9, cy + 92);
+            ctx.lineTo(cx + sx * 6, cy + 56);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            // Kniepanzer
+            ctx.fillStyle = 'rgba(57, 255, 20, 0.35)';
+            ctx.fillRect(cx + sx * 12 - 5, cy + 56, 10, 9);
+        };
+        drawLeg(-1);
+        drawLeg(1);
 
-        // Torso / Power Armor Schulterplatten & Brustlinie
-        const isHeavy = eq.body && (eq.body.id === 'power_armor' || eq.body.id === 'combat_armor' || eq.body.id === 'metal_armor');
-        ctx.fillStyle = isHeavy ? "rgba(57, 255, 20, 0.14)" : "rgba(57, 255, 20, 0.08)";
+        // Stiefel / Schuhe
+        const hasBoots = Boolean(eq.feet && eq.feet.id);
+        ctx.fillStyle = hasBoots ? 'rgba(250, 204, 21, 0.3)' : 'rgba(57, 255, 20, 0.25)';
+        ctx.strokeStyle = hasBoots ? '#facc15' : '#39ff14';
         ctx.beginPath();
-        ctx.moveTo(cx - (isHeavy ? 28 : 20), cy - 32);
-        ctx.lineTo(cx + (isHeavy ? 28 : 20), cy - 32);
-        ctx.lineTo(cx + 22, cy + 32);
-        ctx.lineTo(cx - 22, cy + 32);
+        ctx.moveTo(cx - 24, cy + 92); ctx.lineTo(cx - 8, cy + 92); ctx.lineTo(cx - 8, cy + 103); ctx.lineTo(cx - 31, cy + 103); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx + 8, cy + 92); ctx.lineTo(cx + 24, cy + 92); ctx.lineTo(cx + 31, cy + 103); ctx.lineTo(cx + 8, cy + 103); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#39ff14';
+
+        // 3. Taktischer Torso & Schulterpanzer
+        const shW = isHeavy ? 32 : (hasBody ? 27 : 24);
+        ctx.fillStyle = isHeavy ? 'rgba(57, 255, 20, 0.24)' : 'rgba(57, 255, 20, 0.14)';
+        ctx.beginPath();
+        ctx.moveTo(cx - shW, cy - 36);
+        ctx.lineTo(cx - 12, cy - 42);
+        ctx.lineTo(cx + 12, cy - 42);
+        ctx.lineTo(cx + shW, cy - 36);
+        ctx.lineTo(cx + 22, cy + 28);
+        ctx.lineTo(cx - 22, cy + 28);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        // Reaktor-/Vault-Bruststreifen
+        // Brustpanzer-Details, Vault-Gürtel & Reaktorlinie
         ctx.beginPath();
-        ctx.moveTo(cx, cy - 26); ctx.lineTo(cx, cy + 26);
-        ctx.moveTo(cx - 14, cy - 8); ctx.lineTo(cx + 14, cy - 8);
+        ctx.moveTo(cx - 18, cy - 22); ctx.lineTo(cx + 18, cy - 22);
+        ctx.moveTo(cx, cy - 40); ctx.lineTo(cx, cy + 18);
         ctx.stroke();
+        // Taktischer Gürtel mit Taschen
+        ctx.fillStyle = '#062006';
+        ctx.fillRect(cx - 23, cy + 18, 46, 9);
+        safeStrokeRect(cx - 23, cy + 18, 46, 9);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(cx - 5, cy + 19, 10, 7);
 
         if (isHeavy) {
-            ctx.strokeRect(cx - 37, cy - 36, 13, 18);
-            ctx.strokeRect(cx + 24, cy - 36, 13, 18);
+            ctx.fillStyle = 'rgba(57, 255, 20, 0.25)';
+            ctx.beginPath();
+            ctx.arc(cx - 32, cy - 32, 11, Math.PI * 0.9, Math.PI * 2.1);
+            ctx.fill(); ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx + 32, cy - 32, 11, Math.PI * 0.9, Math.PI * 2.1);
+            ctx.fill(); ctx.stroke();
         }
 
-        // Arme + Pip-Boy-Gerät + Waffe
-        ctx.beginPath(); ctx.moveTo(cx + 20, cy - 22); ctx.lineTo(cx + 42, cy - 10); ctx.lineTo(cx + 48, cy - 30); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(cx - 20, cy - 22); ctx.lineTo(cx - 38, cy - 4); ctx.lineTo(cx - 42, cy + 16); ctx.stroke();
-        // Leuchtender Pip-Boy am linken Arm
-        ctx.fillStyle = "#fde047";
-        ctx.fillRect(cx - 43, cy - 2, 9, 6);
+        // 4. Linker Arm (mit leuchtendem Pip-Boy 3003!) & Rechter Arm (mit Waffe)
+        ctx.fillStyle = eq.arms && eq.arms.id ? 'rgba(57, 255, 20, 0.25)' : 'rgba(57, 255, 20, 0.13)';
+        // Linker Arm (angewinkelt zur Konsole)
+        ctx.beginPath();
+        ctx.moveTo(cx - shW, cy - 32);
+        ctx.lineTo(cx - 46, cy - 8);
+        ctx.lineTo(cx - 36, cy + 16);
+        ctx.lineTo(cx - 24, cy + 10);
+        ctx.lineTo(cx - 34, cy - 8);
+        ctx.lineTo(cx - 22, cy - 22);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
 
+        // Leuchtender Pip-Boy am linken Unterarm
+        ctx.save();
+        ctx.fillStyle = '#031503';
+        ctx.strokeStyle = '#facc15';
+        ctx.fillRect(cx - 48, cy - 4, 15, 11);
+        safeStrokeRect(cx - 48, cy - 4, 15, 11);
+        ctx.fillStyle = '#39ff14';
+        ctx.fillRect(cx - 45, cy - 1, 7, 5);
+        ctx.restore();
+
+        // Rechter Arm (Kampfhaltung)
+        ctx.beginPath();
+        ctx.moveTo(cx + shW, cy - 32);
+        ctx.lineTo(cx + 48, cy - 12);
+        ctx.lineTo(cx + 56, cy - 34);
+        ctx.lineTo(cx + 46, cy - 38);
+        ctx.lineTo(cx + 39, cy - 19);
+        ctx.lineTo(cx + 22, cy - 22);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // 5. Detaillierte Waffe in der rechten Hand
         if (eq.weapon && eq.weapon.id && eq.weapon.id !== 'fists') {
             ctx.save();
-            ctx.strokeStyle = "#facc15";
-            ctx.shadowColor = "#facc15";
-            ctx.lineWidth = 2.6;
+            ctx.strokeStyle = '#facc15';
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.3)';
+            ctx.shadowColor = '#facc15';
+            ctx.lineWidth = 2.2;
             const wId = String(eq.weapon.id);
-            if (wId.includes('rifle') || wId.includes('shotgun') || wId.includes('plasma') || wId.includes('laser')) {
-                ctx.beginPath(); ctx.moveTo(cx + 36, cy - 28); ctx.lineTo(cx + 78, cy - 42); ctx.stroke();
-                ctx.fillStyle = "#facc15"; ctx.fillRect(cx + 50, cy - 37, 8, 4);
+            if (wId.includes('rifle') || wId.includes('shotgun') || wId.includes('plasma') || wId.includes('laser') || wId.includes('minigun') || wId.includes('gauss')) {
+                ctx.fillRect(cx + 42, cy - 42, 34, 8);
+                safeStrokeRect(cx + 42, cy - 42, 34, 8);
+                ctx.beginPath(); ctx.moveTo(cx + 76, cy - 38); ctx.lineTo(cx + 92, cy - 38); ctx.stroke();
+                ctx.fillStyle = '#22d3ee';
+                if (wId.includes('plasma') || wId.includes('laser') || wId.includes('gauss')) {
+                    ctx.fillRect(cx + 56, cy - 40, 10, 4);
+                }
+            } else if (wId.includes('blade') || wId.includes('sword') || wId.includes('bat') || wId.includes('hammer') || wId.includes('knife') || wId.includes('sledge')) {
+                ctx.beginPath();
+                ctx.moveTo(cx + 52, cy - 35);
+                ctx.lineTo(cx + 76, cy - 72);
+                ctx.lineWidth = 4;
+                ctx.stroke();
             } else {
-                ctx.beginPath(); ctx.moveTo(cx + 44, cy - 30); ctx.lineTo(cx + 64, cy - 48); ctx.stroke();
+                // Pistole
+                ctx.fillRect(cx + 49, cy - 44, 20, 7);
+                safeStrokeRect(cx + 49, cy - 44, 20, 7);
+                ctx.fillRect(cx + 49, cy - 37, 6, 8);
             }
             ctx.restore();
         }
 
-        // Beine, Kniegelenke & Stiefel
-        ctx.beginPath(); ctx.moveTo(cx - 13, cy + 32); ctx.lineTo(cx - 19, cy + 88); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(cx + 13, cy + 32); ctx.lineTo(cx + 19, cy + 88); ctx.stroke();
-        ctx.fillStyle = "#39ff14";
-        ctx.beginPath(); ctx.arc(cx - 16, cy + 58, 3, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(cx + 16, cy + 58, 3, 0, Math.PI * 2); ctx.fill();
-        if (eq.feet && eq.feet.id) {
-            ctx.fillRect(cx - 28, cy + 84, 15, 7);
-            ctx.fillRect(cx + 13, cy + 84, 15, 7);
+        // 6. Hals & Kopf + Helm/Gasmaske/Vault-Frisur
+        ctx.fillStyle = 'rgba(57, 255, 20, 0.14)';
+        ctx.fillRect(cx - 7, cy - 48, 14, 8);
+        ctx.beginPath();
+        ctx.arc(cx, cy - 72, 23, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        if (eq.head && eq.head.id) {
+            if (eq.head.id === 'gas_mask') {
+                // Taktische Gasmaske mit 2 Okularen + Filterpatrone
+                ctx.fillStyle = '#041a04';
+                ctx.beginPath(); ctx.arc(cx - 8, cy - 74, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx + 8, cy - 74, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = 'rgba(34, 211, 238, 0.45)';
+                ctx.beginPath(); ctx.arc(cx - 8, cy - 74, 4, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(cx + 8, cy - 74, 4, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#39ff14';
+                ctx.beginPath(); ctx.arc(cx, cy - 58, 7, 0, Math.PI * 2); ctx.stroke();
+            } else {
+                // Kampf- / Power-Helm mit leuchtendem Visier
+                ctx.strokeStyle = armorGlow;
+                ctx.fillStyle = 'rgba(57, 255, 20, 0.22)';
+                ctx.beginPath();
+                ctx.arc(cx, cy - 74, 26, Math.PI * 0.98, Math.PI * 2.02);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = 'rgba(250, 204, 21, 0.55)';
+                ctx.fillRect(cx - 15, cy - 77, 30, 8);
+                safeStrokeRect(cx - 15, cy - 77, 30, 8);
+            }
+        } else {
+            // Klassische Vault-Bewohner-Frisur & Gesicht
+            ctx.fillStyle = 'rgba(57, 255, 20, 0.35)';
+            ctx.beginPath();
+            ctx.moveTo(cx - 21, cy - 78);
+            if (typeof ctx.quadraticCurveTo === 'function') {
+                ctx.quadraticCurveTo(cx - 10, cy - 103, cx + 14, cy - 92);
+                ctx.quadraticCurveTo(cx + 24, cy - 86, cx + 21, cy - 74);
+            } else {
+                ctx.lineTo(cx - 10, cy - 98);
+                ctx.lineTo(cx + 14, cy - 92);
+                ctx.lineTo(cx + 21, cy - 74);
+            }
+            ctx.lineTo(cx + 12, cy - 82);
+            ctx.lineTo(cx - 12, cy - 82);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#39ff14';
+            ctx.beginPath(); ctx.arc(cx - 8, cy - 73, 2.2, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(cx + 8, cy - 73, 2.2, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(cx, cy - 66, 9, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
         }
 
-        // Aktiver Begleiter neben dem Charakter
+        // 7. Aktiver Begleiter als Mini-Hologramm neben dem Bewohner
         const comp = (window.CompanionSystem && typeof window.CompanionSystem.getActive === 'function')
             ? window.CompanionSystem.getActive(Game.state) : null;
         if (comp) {
             ctx.save();
-            ctx.strokeStyle = "#22d3ee";
-            ctx.fillStyle = "#22d3ee";
-            ctx.shadowColor = "#22d3ee";
-            ctx.font = "bold 12px VT323, monospace";
-            ctx.textAlign = "center";
-            ctx.beginPath(); ctx.arc(cx - 64, cy + 60, 12, 0, Math.PI * 2); ctx.stroke();
-            ctx.fillText(comp.id.toUpperCase(), cx - 64, cy + 84);
+            ctx.strokeStyle = '#22d3ee';
+            ctx.fillStyle = 'rgba(34, 211, 238, 0.22)';
+            ctx.shadowColor = '#22d3ee';
+            ctx.font = 'bold 11px VT323, monospace';
+            ctx.textAlign = 'center';
+            ctx.beginPath(); ctx.arc(cx - 72, cy + 70, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#67e8f9';
+            ctx.fillText(comp.icon || '★', cx - 72, cy + 74);
+            ctx.fillText(comp.id.toUpperCase(), cx - 72, cy + 96);
             ctx.restore();
         }
         ctx.restore();

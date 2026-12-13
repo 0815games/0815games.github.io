@@ -1,16 +1,16 @@
 {
-  "version": "14.0.97",
-  "scripts": 48,
+  "version": "14.0.98",
+  "scripts": 49,
   "bytes": {
-    "js": 1587807,
+    "js": 1615327,
     "admin": 441800,
-    "css": 98428,
-    "styleCss": 78415,
-    "html": 50506
+    "css": 99576,
+    "styleCss": 81576,
+    "html": 51513
   },
   "sha256": {
-    "js": "0e865121e2b092fc",
-    "css": "163cd8e561e11b03",
-    "styleCss": "328b7c8275e79473"
+    "js": "d27c5a026f735d8b",
+    "css": "19caf00b899e2541",
+    "styleCss": "48c91f279342cfb4"
   }
 }
