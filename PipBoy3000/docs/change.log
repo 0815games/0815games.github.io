@@ -20,6 +20,10 @@
 
 # CHANGELOG
 
+## v15.04 (Landscape-Fix für EXP-Bug-Report & saubere V.A.T.S.-UI, 2026-11-24)
+- **EXP-Leiste & Quick-Bug-Report im Querformat (`src/ui/ui_bug_report.js`, `src/ui/ui_core.js`, `shell/style.css`)**: Touch-Zielhöhe von `#game-header .hud-xp` in `@media (max-height: 540px)` von `13px` auf `20px` mit `8px` oberem Safe-Padding erhöht, `.hud-xp > *` auf `pointer-events: none` gesetzt, `setPointerCapture` + Touch-`pointerleave`-Schutz + `touchstart {passive:false}` + `26px` Drift-Toleranz ergänzt sowie `captureBugScreenshot` gegen Fehler abgesichert (inkl. `#enemy-img`-Fallback für V.A.T.S.).
+- **V.A.T.S.-UI im Querformat (`templates/combat.html`, `src/ui/ui_render_views.js`, `shell/style.css`)**: `[data-vats-root="1"]` erlaubt im Landscape-Modus sauberes Scrollen statt hartem `md:overflow-hidden`, kompakte einzeilige Gegner-Kopfzeile ohne kollidierendes `V.A.T.S. ACTIVE`-Badge, `138px`-Scannerbild neben 2-spaltigem Zielraster ab `560px` Breite sowie kompakte Haltungs-, Taktik- und Fußleisten.
+
 ## v15.03 (Unikat-Icons, anspruchsvolle Unikat-Spezialquests & stärkere MP-Verbindung, 2026-11-24)
 - **5 eigene `#39ff14`-Artworks für alle benannten Unikate (`docs/muster/unique_*.png`, `img/items/unique_*.png`, `src/data/data_items.js`, `src/data/data_item_icons.js`)**: `unique_reaktor_plasma`, `unique_rusty_carbine`, `unique_arroyo_coat`, `unique_citadel_fist` und `unique_tundra_helm` haben eigene Pip-Boy-Linienzeichnungen ohne `iconId`-Fallback erhalten (`194` Icons, `954 kB`).
 - **5 anspruchsvolle mehrstufige Spezial-Quests (`multi_trial` in `src/data/data_core.js`, `src/game/game_core.js`, `src/game/game_inv_logic.js`, `src/ui/ui_view_journal.js`, `src/ui/ui_render_overlays.js`)**: Eigene Unikat-Prüfungen ab Lvl 6–9 mit je 4–5 gleichzeitigen Kampf-, Dungeon-/Boss- und Endgame-Materialzielen; falls das Unikat bereits über Stadtruf/Geisterstadt erlangt wurde, wird es um `+1` veredelt.

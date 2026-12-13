@@ -1174,7 +1174,7 @@ Object.assign(UI, {
         const legendTag = enemy.isLegendary ? '<span class="ml-2 text-yellow-400">★</span>' : '';
         const lvlTag = enemy.level ? `<span class="ml-2 px-1.5 py-0.5 text-xs md:text-sm border border-green-600/70 bg-black/70 text-green-300 rounded">LVL ${enemy.level}</span>` : '';
         nameEl.innerHTML = `${bossTag}<span class="text-[#39ff14] animate-pulse mr-2">TARGET:</span><span class="${enemy.isBoss ? 'text-red-300' : (enemy.isLegendary ? 'text-yellow-300' : 'text-green-300')} font-mono tracking-widest text-shadow-glow">${String(enemy.name || 'GEGNER').toUpperCase()}${legendTag}</span>${lvlTag}`;
-        nameEl.className = "text-lg sm:text-xl md:text-2xl font-bold flex items-center justify-center w-full border-b-2 border-green-500 pb-1 pt-1 mb-1 z-[10] relative text-shadow-md";
+        nameEl.className = "text-lg sm:text-xl md:text-2xl font-bold flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-center w-full border-b-2 border-green-500 pb-1 pt-1 mb-1 z-[10] relative text-shadow-md";
 
         // 5b. V.A.T.S. GEGNER-SCANNERBILD + WAFFEN-/MOD-LEISTE
         const monsterImgPath = this.monsterArtworkPath(enemy);
@@ -1244,7 +1244,7 @@ Object.assign(UI, {
             
             const parent = hpBar.parentElement;
             if(parent) {
-                parent.className = "w-[90%] mx-auto max-w-sm bg-[#001000]/80 border-2 border-green-600 h-7 relative z-[10] overflow-hidden mb-2 shadow-[0_0_15px_rgba(0,255,0,0.1)]";
+                parent.className = "vats-hp-wrap w-[90%] mx-auto max-w-sm bg-[#001000]/80 border-2 border-green-600 h-7 relative z-[10] overflow-hidden mb-2 shadow-[0_0_15px_rgba(0,255,0,0.1)]";
                 
                 parent.querySelectorAll('.vats-hp-overlay').forEach(e => e.remove());
                 
@@ -1411,20 +1411,20 @@ Object.assign(UI, {
                     n.classList.toggle('bg-yellow-950/80', on);
                 });
             };
-            btn.className = `relative w-full max-w-lg md:max-w-none mx-auto bg-[#001000]/70 border-2 border-green-900/60 px-3 py-1.5 group transition-all z-[10] shadow-[0_0_10px_rgba(0,0,0,0.5)] backdrop-blur-[2px] shrink-0 ${turnLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-[#002000]/85'}`;
+            btn.className = `vats-target-btn relative w-full max-w-lg md:max-w-none mx-auto bg-[#001000]/70 border-2 border-green-900/60 px-3 py-1.5 group transition-all z-[10] shadow-[0_0_10px_rgba(0,0,0,0.5)] backdrop-blur-[2px] shrink-0 ${turnLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-[#002000]/85'}`;
 
             btn.innerHTML = `
-                <div class="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all -translate-x-0.5 -translate-y-0.5"></div>
-                <div class="absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all translate-x-0.5 -translate-y-0.5"></div>
-                <div class="absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all -translate-x-0.5 translate-y-0.5"></div>
-                <div class="absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all translate-x-0.5 translate-y-0.5"></div>
+                <div class="vats-target-corner absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all -translate-x-0.5 -translate-y-0.5"></div>
+                <div class="vats-target-corner absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all translate-x-0.5 -translate-y-0.5"></div>
+                <div class="vats-target-corner absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all -translate-x-0.5 translate-y-0.5"></div>
+                <div class="vats-target-corner absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 ${borderColor} opacity-60 group-hover:opacity-100 transition-all translate-x-0.5 translate-y-0.5"></div>
                 <div class="pointer-events-none w-full flex items-center justify-between gap-2 relative z-20">
                     <div class="flex flex-col text-left min-w-0 flex-1">
                         <div class="flex items-center gap-2 min-w-0">
-                            <span class="text-base sm:text-lg md:text-xl font-bold text-green-400 uppercase tracking-wider group-hover:text-[#39ff14] transition-colors truncate">${part.name}</span>
+                            <span class="vats-part-name text-base sm:text-lg md:text-xl font-bold text-green-400 uppercase tracking-wider group-hover:text-[#39ff14] transition-colors truncate">${part.name}</span>
                             ${isCrippled ? '<span class="text-[10px] border border-yellow-500 text-yellow-300 px-1 shrink-0">GETROFFEN</span>' : ''}
                         </div>
-                        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono text-green-500/90">
+                        <div class="vats-part-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono text-green-500/90">
                             <span class="text-yellow-300 font-bold">${pMod.effectiveDmgMult}x DMG</span>
                             ${armorNote}
                             ${part.tag ? `<span class="opacity-80 truncate">${part.tag}</span>` : ''}
@@ -1433,7 +1433,7 @@ Object.assign(UI, {
                             <div class="h-full ${barColor}" style="width: ${chance}%"></div>
                         </div>
                     </div>
-                    <div class="font-mono font-bold ${textColor} text-2xl md:text-3xl drop-shadow-[0_0_8px_currentColor] flex items-start shrink-0">
+                    <div class="vats-part-chance font-mono font-bold ${textColor} text-2xl md:text-3xl drop-shadow-[0_0_8px_currentColor] flex items-start shrink-0">
                         ${chance}<span class="text-sm mt-1 opacity-80">%</span>
                     </div>
                 </div>
@@ -1456,7 +1456,7 @@ Object.assign(UI, {
                 const active = Combat.selectedPart === idx;
                 return `<button type="button" data-vats-node="${idx}" ${turnLocked ? 'disabled' : ''} onclick="UI.triggerVatsAttack(${idx}, ${chance})"
                     style="top:${pos.top};left:${pos.left};transform:translate(-50%,-50%)"
-                    class="pointer-events-auto absolute px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-sm transition-all ${turnLocked ? 'opacity-50 cursor-not-allowed' : 'hover:border-yellow-400'} ${active ? 'border-yellow-400 bg-yellow-950/80 text-yellow-300 shadow-[0_0_8px_rgba(250,204,21,0.7)]' : 'border-green-500/70 bg-black/75 text-[#39ff14]'}">
+                    class="vats-reticle-node pointer-events-auto absolute px-1.5 py-0.5 text-[10px] font-mono font-bold border rounded-sm transition-all ${turnLocked ? 'opacity-50 cursor-not-allowed' : 'hover:border-yellow-400'} ${active ? 'border-yellow-400 bg-yellow-950/80 text-yellow-300 shadow-[0_0_8px_rgba(250,204,21,0.7)]' : 'border-green-500/70 bg-black/75 text-[#39ff14]'}">
                     ◎ ${chance}%
                 </button>`;
             }).join('');
