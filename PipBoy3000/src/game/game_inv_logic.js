@@ -1167,6 +1167,30 @@ Object.assign(Game, {
         const recipe = this.recipes.find(r => r.id === recipeId);
         if(!recipe) return;
         if(this.state.lvl < recipe.lvl) { UI.log(`Benötigt Level ${recipe.lvl}!`, "text-red-500"); return; }
+
+        const outputId = recipe.out === 'AMMO' ? 'ammo' : recipe.out;
+        const outDef = this.items[outputId];
+        // Rucksack-Ausbau: Ist das Basis-Gestell/-Pack angelegt statt im Rucksack,
+        // direkt auf dem Rücken aufrüsten und Upgrades (+1..+5) sowie Mods übernehmen.
+        let carrySourceBp = null;
+        if (outDef && outDef.type === 'back' && window.BackpackSystem) {
+            const baseBpReqId = Object.keys(recipe.req || {}).find(id => this.items[id] && this.items[id].type === 'back');
+            if (baseBpReqId) {
+                const invMatches = (this.state.inventory || []).filter(i => i && i.id === baseBpReqId);
+                const eqBp = this.state.equip && this.state.equip.back;
+                if (invMatches.length === 0 && eqBp && eqBp.id === baseBpReqId) {
+                    return window.BackpackSystem.evolveEquipped(recipeId);
+                }
+                if (invMatches.length > 0) {
+                    invMatches.sort((a, b) => {
+                        const scoreA = (Number(a.upgradeLevel || 0) * 10) + (a.mods ? Object.values(a.mods).filter(Boolean).length : 0);
+                        const scoreB = (Number(b.upgradeLevel || 0) * 10) + (b.mods ? Object.values(b.mods).filter(Boolean).length : 0);
+                        return scoreB - scoreA;
+                    });
+                    carrySourceBp = JSON.parse(JSON.stringify(invMatches[0]));
+                }
+            }
+        }
         
         // Zuerst virtuell verbrauchen: Zutaten können über mehrere Stapel
         // verteilt sein. Gleichzeitig den Platz für das gesamte Ergebnis prüfen.
@@ -1184,7 +1208,6 @@ Object.assign(Game, {
                 UI.log(`Material fehlt: ${(this.items[reqId] || {}).name || reqId}`, 'text-red-500'); return;
             }
         }
-        const outputId = recipe.out === 'AMMO' ? 'ammo' : recipe.out;
         const masterCraftLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('master_crafter') : 0;
         const bonusCount = (masterCraftLvl > 0 && ['ammo', 'med', 'cooking'].includes(recipe.type)) ? masterCraftLvl : 0;
         const outCount = (recipe.count || 1) + bonusCount;
@@ -1197,10 +1220,18 @@ Object.assign(Game, {
             UI.log('Nicht genug Platz für das hergestellte Item.', 'text-red-500'); return;
         }
         for (const [reqId, needed] of Object.entries(recipe.req)) this.removeFromInventory(reqId, needed);
-        this.addToInventory(outputId, outCount);
+        if (carrySourceBp && outDef && outDef.type === 'back' && window.BackpackSystem && outCount === 1) {
+            const evolved = window.BackpackSystem.buildTargetBackpack(outputId, carrySourceBp);
+            this.addToInventory(evolved, 1);
+        } else {
+            this.addToInventory(outputId, outCount);
+        }
 
         const bonusText = bonusCount > 0 ? ` (+${bonusCount} Meister-Tüftler)` : '';
-        UI.log(`Hergestellt: ${outCount}x ${recipe.out === "AMMO" ? "Munition" : this.items[recipe.out].name}${bonusText}`, "text-green-400 font-bold");
+        const carryText = carrySourceBp && (carrySourceBp.upgradeLevel || (carrySourceBp.mods && Object.values(carrySourceBp.mods).some(Boolean)))
+            ? ' (Upgrades & Mods übernommen!)'
+            : '';
+        UI.log(`Hergestellt: ${outCount}x ${recipe.out === "AMMO" ? "Munition" : this.items[recipe.out].name}${bonusText}${carryText}`, "text-green-400 font-bold");
 
         if(typeof Game.updateQuestProgress === 'function' && recipe.out !== "AMMO") {
             Game.updateQuestProgress('collect', recipe.out, outCount);
@@ -1714,8 +1745,26 @@ window.EquipLoadouts = {
         }
         loadouts[slotNum].slots = snap;
         if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('open');
-        if (typeof UI !== 'undefined' && UI.log) {
-            UI.log(`⚡ Loadout ${slotNum} (${loadouts[slotNum].name}) gespeichert.`, 'text-cyan-300 font-bold');
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`⚡ Loadout ${slotNum} (${loadouts[slotNum].name}) gespeichert.`, 'text-cyan-300 font-bold');
+            if (UI.showToast) UI.showToast(`⚡ ${loadouts[slotNum].name} gespeichert`, 'text-cyan-300');
+            if (s.view === 'char' && UI.renderStats) UI.renderStats('stats');
+            if (UI.DesktopDock && typeof UI.DesktopDock.render === 'function') UI.DesktopDock.render(true);
+        }
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    clear: function(slotNum) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        const s = Game.state;
+        const loadouts = this.ensureState(s);
+        if (!s || !loadouts || !loadouts[slotNum]) return false;
+        loadouts[slotNum].slots = null;
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`Loadout ${slotNum} (${loadouts[slotNum].name}) geleert.`, 'text-green-600');
+            if (s.view === 'char' && UI.renderStats) UI.renderStats('stats');
+            if (UI.DesktopDock && typeof UI.DesktopDock.render === 'function') UI.DesktopDock.render(true);
         }
         if (typeof Game.saveGame === 'function') Game.saveGame();
         return true;
@@ -1727,23 +1776,19 @@ window.EquipLoadouts = {
         const loadouts = this.ensureState(s);
         const entry = loadouts && loadouts[slotNum];
         if (!s || !entry || !entry.slots || !s.equip) {
-            if (typeof UI !== 'undefined' && UI.log) UI.log(`Loadout ${slotNum} ist noch leer — zuerst speichern.`, 'text-yellow-400');
+            if (typeof UI !== 'undefined') {
+                if (UI.log) UI.log(`Loadout ${slotNum} ist noch leer — zuerst speichern.`, 'text-yellow-400');
+                if (UI.showToast) UI.showToast(`Loadout ${slotNum} ist leer`, 'text-yellow-400');
+            }
             return false;
         }
         let changed = 0;
         const missing = [];
+        // Pass 1: Auszurüstende Slots (back zuerst, damit maximale Trageplätze direkt aktiv sind)
         for (const slot of this.SLOTS) {
             const sig = entry.slots[slot];
+            if (!sig) continue;
             const cur = s.equip[slot];
-            if (!sig) {
-                if (cur && cur.id && cur.id !== 'fists' && cur.id !== 'vault_suit' && typeof Game.unequipItem === 'function') {
-                    if (Game.getUsedSlots() < Game.getMaxSlots()) {
-                        Game.unequipItem(slot);
-                        changed++;
-                    }
-                }
-                continue;
-            }
             if (this._matches(cur, sig, true)) continue;
             // Permanente Basisgegenstände (fists / vault_suit) falls aktuell nicht angelegt
             if ((sig.id === 'fists' || sig.id === 'vault_suit') && Game.items && Game.items[sig.id]) {
@@ -1767,17 +1812,32 @@ window.EquipLoadouts = {
                 missing.push(label);
             }
         }
+        // Pass 2: Im Loadout leere Slots ablegen (back zuletzt, damit Inventarplätze nicht vorher schrumpfen)
+        const unequipOrder = [...this.SLOTS].reverse();
+        for (const slot of unequipOrder) {
+            if (entry.slots[slot]) continue;
+            const cur = s.equip[slot];
+            if (cur && cur.id && cur.id !== 'fists' && cur.id !== 'vault_suit' && typeof Game.unequipItem === 'function') {
+                if (Game.getUsedSlots() < Game.getMaxSlots()) {
+                    Game.unequipItem(slot);
+                    changed++;
+                }
+            }
+        }
         if (typeof Game.recalcStats === 'function') Game.recalcStats();
         if (typeof Game.updateWeight === 'function') Game.updateWeight();
         if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('open');
         if (typeof UI !== 'undefined') {
-            if (UI.log) {
-                const missText = missing.length ? ` (fehlt im Rucksack: ${missing.join(', ')})` : '';
-                UI.log(`⚡ Loadout ${slotNum} (${entry.name}) geladen${changed ? ` — ${changed} Slot(s) gewechselt` : ''}${missText}.`, missing.length ? 'text-yellow-300' : 'text-[#39ff14] font-bold');
-            }
+            const missText = missing.length ? ` (fehlt: ${missing.join(', ')})` : '';
+            const statusMsg = changed
+                ? `⚡ ${entry.name} geladen (${changed} Slot(s))${missText}`
+                : (missing.length ? `⚠ ${entry.name}: ${missing.join(', ')} nicht im Rucksack` : `⚡ ${entry.name} bereits aktiv`);
+            if (UI.log) UI.log(statusMsg, missing.length ? 'text-yellow-300' : 'text-[#39ff14] font-bold');
+            if (UI.showToast) UI.showToast(statusMsg, missing.length ? 'text-yellow-300' : 'text-[#39ff14]');
             if (UI.update) UI.update();
-            if (s.view === 'char' && UI.renderCharacterTab) UI.renderCharacterTab('stats');
+            if (s.view === 'char' && UI.renderStats) UI.renderStats('stats');
             if (s.view === 'inventory' && UI.renderInventory) UI.renderInventory();
+            if (UI.DesktopDock && typeof UI.DesktopDock.render === 'function') UI.DesktopDock.render(true);
         }
         if (typeof Game.saveGame === 'function') Game.saveGame();
         return true;
@@ -1789,9 +1849,11 @@ window.EquipLoadouts = {
         if (!entry || !entry.slots) return 'Leer';
         const w = entry.slots.weapon;
         const b = entry.slots.body;
+        const bp = entry.slots.back;
         const wName = w ? (w.name || (typeof Game !== 'undefined' && Game.items?.[w.id]?.name) || w.id) : 'Fäuste';
         const bName = b ? (b.name || (typeof Game !== 'undefined' && Game.items?.[b.id]?.name) || b.id) : 'Keine Rüstung';
-        return `${wName} · ${bName}`;
+        const bpName = bp ? (bp.name || (typeof Game !== 'undefined' && Game.items?.[bp.id]?.name) || bp.id) : '';
+        return bpName ? `${wName} · ${bName} · ${bpName}` : `${wName} · ${bName}`;
     }
 };
 
@@ -1855,18 +1917,18 @@ window.WastelandChronicle = {
         const legendDone = (Number(s.lvl || 1) >= 10 && kills >= 25) || completed.includes('q_wasteland_legend');
 
         return [
-            { id: 'slayer', ok: kills >= 15, label: 'KAMMERJÄGER', hint: '15+ Gegner besiegt' },
-            { id: 'bounty', ok: bountiesDone >= 5, label: 'KOPFGELDJÄGER', hint: '5+ Kopfgelder' },
-            { id: 'pack', ok: compCount >= 2, label: 'RUDELFÜHRER', hint: '2+ Begleiter' },
-            { id: 'tinker', ok: modded, label: 'TÜFTLER', hint: 'Modifizierte Waffe' },
-            { id: 'pioneer', ok: campLvl >= 2, label: 'PIONIER', hint: 'Lager Stufe 2+' },
-            { id: 'scholar', ok: bestiaryKeys >= 6, label: 'FORSCHER', hint: '6+ Monsterarten' },
-            { id: 'boss_hunter', ok: bossesKilled >= 3, label: 'BOSSJÄGER', hint: '3+ Bosse besiegt' },
-            { id: 'apex_slayer', ok: apexKilled >= 1, label: 'APEX-BEZWINGER', hint: '1+ Apex-Weltboss' },
-            { id: 'master_smith', ok: forged, label: 'MEISTERSCHMIED', hint: 'Legendäre Veredelung ★' },
-            { id: 'vault_cracker', ok: dungeonsCleared >= 3, label: 'TRESOR-KNACKER', hint: '3+ Dungeons gecleared' },
-            { id: 'globetrotter', ok: exploredCount >= 25, label: 'WELTUMSEGLER', hint: '25+ Sektoren erkundet' },
-            { id: 'wasteland_legend', ok: legendDone, label: 'ÖDLAND-LEGENDE', hint: 'Lvl 10+ & 25 Kills / Endgame' }
+            { id: 'slayer', ok: kills >= 15, label: 'KAMMERJÄGER', hint: '15+ Gegner besiegt', progressText: `${Math.min(kills, 15)}/15`, howTo: 'Besiege insgesamt 15 Gegner im Ödland oder in Dungeons.' },
+            { id: 'bounty', ok: bountiesDone >= 5, label: 'KOPFGELDJÄGER', hint: '5+ Kopfgelder', progressText: `${Math.min(bountiesDone, 5)}/5`, howTo: 'Nimm am Schwarzen Brett in Städten Kopfgeld-Aufträge an und schließe 5 davon ab.' },
+            { id: 'pack', ok: compCount >= 2, label: 'RUDELFÜHRER', hint: '2+ Begleiter', progressText: `${Math.min(compCount, 2)}/2`, howTo: 'Schalte mindestens 2 Begleiter frei (z. B. Rex, ED-E oder Boone über Quests/Städte).' },
+            { id: 'tinker', ok: modded, label: 'TÜFTLER', hint: 'Modifizierte Waffe', progressText: `${modded ? 1 : 0}/1`, howTo: 'Baue an der Werkbank in einer Stadt mindestens 1 Waffen-Mod an deiner aktiven Waffe ein.' },
+            { id: 'pioneer', ok: campLvl >= 2, label: 'PIONIER', hint: 'Lager Stufe 2+', progressText: `Stufe ${campLvl}/2`, howTo: 'Errichte ein Zelt-Lager im Ödland und baue es auf Stufe 2 oder höher aus.' },
+            { id: 'scholar', ok: bestiaryKeys >= 6, label: 'FORSCHER', hint: '6+ Monsterarten', progressText: `${Math.min(bestiaryKeys, 6)}/6`, howTo: 'Besiege mindestens 6 verschiedene Gegnertypen für dein Bestiarium.' },
+            { id: 'boss_hunter', ok: bossesKilled >= 3, label: 'BOSSJÄGER', hint: '3+ Bosse besiegt', progressText: `${Math.min(bossesKilled, 3)}/3`, howTo: 'Besiege 3 Dungeon-Bosse auf Ebene 3+ (Supermarkt, Höhle, Militärbunker, Raider-Lager, Turm).' },
+            { id: 'apex_slayer', ok: apexKilled >= 1, label: 'APEX-BEZWINGER', hint: '1+ Apex-Weltboss', progressText: `${Math.min(apexKilled, 1)}/1`, howTo: 'Bezwinge mindestens 1 Apex-Weltboss in den äußeren Gefahrensektoren.' },
+            { id: 'master_smith', ok: forged, label: 'MEISTERSCHMIED', hint: 'Legendäre Veredelung ★', progressText: `${forged ? 1 : 0}/1`, howTo: 'Veredle an der Werkbank eine Waffe oder Rüstung mit einem Legendären Modul (★).' },
+            { id: 'vault_cracker', ok: dungeonsCleared >= 3, label: 'TRESOR-KNACKER', hint: '3+ Dungeons gecleared', progressText: `${Math.min(dungeonsCleared, 3)}/3`, howTo: 'Schließe 3 komplette Dungeons bis zum Endboss vollständig ab.' },
+            { id: 'globetrotter', ok: exploredCount >= 25, label: 'WELTUMSEGLER', hint: '25+ Sektoren erkundet', progressText: `${Math.min(exploredCount, 25)}/25`, howTo: 'Bereise und erkunde mindestens 25 verschiedene Sektoren auf der Weltkarte.' },
+            { id: 'wasteland_legend', ok: legendDone, label: 'ÖDLAND-LEGENDE', hint: 'Lvl 10+ & 25 Kills / Endgame', progressText: `Lvl ${Math.min(Number(s.lvl || 1), 10)}/10 · ${Math.min(kills, 25)}/25`, howTo: 'Erreiche Level 10+ und 25 besiegte Gegner oder schließe die Endgame-Quest „Der Schrecken des Ödlands“ ab.' }
         ];
     },
 
@@ -1935,3 +1997,216 @@ window.WastelandChronicle = {
         };
     }
 };
+
+// ============================================================================
+// Einheitliches Rucksack-System: Kapazitäts-Aufschlüsselung, In-Place-Ausbau
+// & verlustfreie Übernahme von +1..+5 Upgrades sowie Rüstungs-Mods
+// ============================================================================
+window.BackpackSystem = {
+    TIERS: [
+        { id: 'backpack_frame',      tier: 0, recipeId: 'craft_bp_frame',      fromId: null,                branch: 'Basis' },
+        { id: 'backpack_leather',    tier: 1, recipeId: 'craft_bp_leather',    fromId: 'backpack_frame',    branch: 'Standard' },
+        { id: 'backpack_metal',      tier: 2, recipeId: 'craft_bp_metal',      fromId: 'backpack_leather',  branch: 'Verstärkt' },
+        { id: 'backpack_military',   tier: 3, recipeId: 'craft_bp_military',   fromId: 'backpack_metal',    branch: 'Taktik' },
+        { id: 'backpack_cargo',      tier: 3, recipeId: 'craft_bp_cargo',      fromId: 'backpack_metal',    branch: 'Lastesel' },
+        { id: 'backpack_expedition', tier: 4, recipeId: 'craft_bp_expedition', fromId: 'backpack_military', branch: 'Endgame' }
+    ],
+
+    transferCustomData: function(fromBp, toBp) {
+        if (!toBp) return toBp;
+        const def = (typeof Game !== 'undefined' && Game.items) ? Game.items[toBp.id] : null;
+        const targetBaseName = (def && def.name) || toBp.name || toBp.id;
+        toBp._baseName = targetBaseName;
+        if (!fromBp) return toBp;
+
+        if (!toBp.props) toBp.props = {};
+        const upgLvl = Number(fromBp.upgradeLevel || (fromBp.props && fromBp.props.upgradeLevel) || 0);
+        if (upgLvl > 0) toBp.upgradeLevel = upgLvl;
+        if (fromBp.mods && typeof fromBp.mods === 'object' && Object.values(fromBp.mods).some(Boolean)) {
+            toBp.mods = { ...fromBp.mods };
+        }
+        if (fromBp.isLegendary || (fromBp.props && fromBp.props.legendaryAffix)) {
+            toBp.isLegendary = true;
+            if (fromBp.uid) toBp.uid = fromBp.uid;
+            if (fromBp.props) {
+                for (const k of ['legendaryAffix', 'legendaryLabel', 'legendaryDesc', 'legendaryDef']) {
+                    if (fromBp.props[k] !== undefined) toBp.props[k] = fromBp.props[k];
+                }
+                if (fromBp.props.legendaryBonus) toBp.props.legendaryBonus = { ...fromBp.props.legendaryBonus };
+            }
+            const starName = targetBaseName.includes('★') ? targetBaseName : `${targetBaseName} ★`;
+            toBp._baseName = starName;
+            toBp.name = starName;
+        }
+        delete toBp._preModName;
+        delete toBp._preModBonus;
+        if (window.ArmorMods && typeof window.ArmorMods.recalcProps === 'function') {
+            window.ArmorMods.recalcProps(toBp);
+        }
+        if (window.EquipmentUpgrade && typeof window.EquipmentUpgrade.syncUpgradeProps === 'function') {
+            window.EquipmentUpgrade.syncUpgradeProps(toBp);
+        }
+        return toBp;
+    },
+
+    buildTargetBackpack: function(targetId, sourceBp) {
+        const def = (typeof Game !== 'undefined' && Game.items) ? Game.items[targetId] : null;
+        if (!def) return null;
+        const obj = { ...def, id: targetId, count: 1, isNew: true };
+        return this.transferCustomData(sourceBp, obj);
+    },
+
+    evolveEquipped: function(recipeId) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
+        if (typeof Game === 'undefined' || !Game.state || !Array.isArray(Game.recipes)) return false;
+        const recipe = Game.recipes.find(r => r.id === recipeId);
+        if (!recipe) return false;
+        if (Number(Game.state.lvl || 1) < Number(recipe.lvl || 1)) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`Benötigt Level ${recipe.lvl}!`, 'text-red-500');
+            return false;
+        }
+        const outDef = Game.items && Game.items[recipe.out];
+        if (!outDef || outDef.type !== 'back') return false;
+
+        const eqBp = Game.state.equip && Game.state.equip.back;
+        const baseBpReqId = Object.keys(recipe.req || {}).find(id => Game.items[id] && Game.items[id].type === 'back');
+        const usesEquippedBase = Boolean(baseBpReqId && eqBp && eqBp.id === baseBpReqId);
+        if (baseBpReqId && !usesEquippedBase) {
+            return Game.craftItem(recipeId);
+        }
+
+        const inv = Array.isArray(Game.state.inventory) ? Game.state.inventory : [];
+        for (const [reqId, needed] of Object.entries(recipe.req || {})) {
+            if (usesEquippedBase && reqId === baseBpReqId) continue;
+            const have = inv.reduce((sum, it) => sum + (it && it.id === reqId ? (Number(it.count) || 0) : 0), 0);
+            if (have < needed) {
+                const matName = (Game.items[reqId] && Game.items[reqId].name) || reqId;
+                if (typeof UI !== 'undefined' && UI.log) UI.log(`Material fehlt: ${matName} (${have}/${needed})`, 'text-red-500');
+                return false;
+            }
+        }
+
+        for (const [reqId, needed] of Object.entries(recipe.req || {})) {
+            if (usesEquippedBase && reqId === baseBpReqId) continue;
+            Game.removeFromInventory(reqId, needed);
+        }
+
+        const evolved = this.buildTargetBackpack(recipe.out, usesEquippedBase ? eqBp : null);
+        if (!evolved) return false;
+
+        // Falls vorher ein anderer Rucksack angelegt war (z. B. beim direkten Bau von Tier 0), ablegen sofern Platz ist
+        if (!usesEquippedBase && eqBp) {
+            const { _fromInv, ...rest } = eqBp;
+            Game.state.inventory.push({ ...rest, count: 1, isNew: true });
+        }
+        Game.state.equip.back = evolved;
+
+        const hadCarryover = Boolean(usesEquippedBase && (evolved.upgradeLevel || (evolved.mods && Object.values(evolved.mods).some(Boolean))));
+        if (typeof Game.updateQuestProgress === 'function') {
+            Game.updateQuestProgress('collect', recipe.out, 1);
+        }
+        if (typeof Game.recalcStats === 'function') Game.recalcStats();
+        if (typeof Game.updateWeight === 'function') Game.updateWeight();
+        if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('craft');
+        if (typeof UI !== 'undefined') {
+            const nm = (evolved.props && evolved.props.name) || evolved.name || outDef.name;
+            const msg = `🎒 Rucksack direkt ausgebaut: ${nm}${hadCarryover ? ' (Upgrades & Mods übernommen!)' : ''}!`;
+            if (UI.log) UI.log(msg, 'text-[#39ff14] font-bold');
+            if (UI.showToast) UI.showToast(msg, 'text-[#39ff14]');
+            if (UI.update) UI.update();
+            if (Game.state.view === 'crafting' && UI.renderCrafting) UI.renderCrafting();
+            if (Game.state.view === 'inventory' && UI.renderInventory) UI.renderInventory();
+            if (Game.state.view === 'char' && UI.renderStats) UI.renderStats(Game.state.charTab || 'stats');
+            if (UI.DesktopDock && typeof UI.DesktopDock.render === 'function') UI.DesktopDock.render(true);
+        }
+        if (typeof Game.saveGame === 'function') Game.saveGame();
+        return true;
+    },
+
+    getCapacityBreakdown: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s) return { used: 0, total: 10, base: 10, str: 0, strongBack: 0, backpackBase: 0, backpackUpg: 0, backpackMods: 0, armorBonus: 0, companion: 0 };
+        const str = Number((s.stats && s.stats.STR) || 1);
+        const strongBack = (typeof Game !== 'undefined' && typeof Game.getPerkLevel === 'function')
+            ? Game.getPerkLevel('strong_back') * 5
+            : Number((s.perks && s.perks.strong_back) || 0) * 5;
+        let backpackBase = 0;
+        let backpackUpg = 0;
+        let backpackMods = 0;
+        const pack = s.equip && s.equip.back;
+        if (pack) {
+            const def = (typeof Game !== 'undefined' && Game.items) ? Game.items[pack.id] : null;
+            backpackBase = Number((pack.bonus && pack.bonus.slots) || (def && def.bonus && def.bonus.slots) || 0);
+            backpackUpg = Number((pack.props && pack.props.upgradeBonus && pack.props.upgradeBonus.slots) || 0);
+            backpackMods = Number((pack.props && pack.props.bonus && pack.props.bonus.slots) || 0)
+                + Number((pack.props && pack.props.legendaryBonus && pack.props.legendaryBonus.slots) || 0);
+        }
+        let armorBonus = 0;
+        if (s.equip) {
+            for (const slot of ['body', 'head', 'arms', 'legs', 'feet']) {
+                const piece = s.equip[slot];
+                if (!piece || !piece.props) continue;
+                armorBonus += Number((piece.props.bonus && piece.props.bonus.slots) || 0);
+                armorBonus += Number((piece.props.upgradeBonus && piece.props.upgradeBonus.slots) || 0);
+                armorBonus += Number((piece.props.legendaryBonus && piece.props.legendaryBonus.slots) || 0);
+            }
+        }
+        const companion = (window.CompanionSystem && typeof window.CompanionSystem.getSlotBonus === 'function')
+            ? window.CompanionSystem.getSlotBonus(s)
+            : 0;
+        const total = 10 + str + strongBack + backpackBase + backpackUpg + backpackMods + armorBonus + companion;
+        const used = Array.isArray(s.inventory) ? s.inventory.length : 0;
+        return { used, total, base: 10, str, strongBack, backpackBase, backpackUpg, backpackMods, armorBonus, companion };
+    },
+
+    getTierStatusList: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        if (!s || typeof Game === 'undefined') return [];
+        const eqBp = s.equip && s.equip.back;
+        const inv = Array.isArray(s.inventory) ? s.inventory : [];
+        const recipes = Array.isArray(Game.recipes) ? Game.recipes : [];
+        const known = Array.isArray(s.knownRecipes) ? s.knownRecipes : [];
+
+        return this.TIERS.map(t => {
+            const def = Game.items && Game.items[t.id];
+            const recipe = recipes.find(r => r.id === t.recipeId) || null;
+            const isEquipped = Boolean(eqBp && eqBp.id === t.id);
+            const inInventory = inv.some(it => it && it.id === t.id);
+            const req = (recipe && recipe.req) ? recipe.req : {};
+            const reqList = Object.entries(req).map(([matId, needed]) => {
+                const matDef = Game.items && Game.items[matId];
+                const isBaseBp = Boolean(matDef && matDef.type === 'back');
+                const invHave = inv.reduce((sum, it) => sum + (it && it.id === matId ? (Number(it.count) || 0) : 0), 0);
+                const eqMatches = Boolean(isBaseBp && eqBp && eqBp.id === matId);
+                return {
+                    id: matId,
+                    name: (matDef && matDef.name) || matId,
+                    needed,
+                    have: eqMatches ? Math.max(invHave, 1) : invHave,
+                    fromEquipped: eqMatches && invHave === 0,
+                    ok: (eqMatches || invHave >= needed)
+                };
+            });
+            const reqLvl = Number((recipe && recipe.lvl) || 1);
+            const hasLvl = Number(s.lvl || 1) >= reqLvl;
+            const isKnown = !recipe || known.includes(recipe.id) || (recipe.lvl <= 5);
+            const matsOk = reqList.every(r => r.ok);
+            const canDirectEvolve = Boolean(recipe && hasLvl && matsOk && !isEquipped && (!t.fromId || (eqBp && eqBp.id === t.fromId) || inv.some(it => it && it.id === t.fromId)));
+            return {
+                ...t,
+                name: (def && def.name) || t.id,
+                desc: (def && def.desc) || '',
+                slots: Number((def && def.bonus && def.bonus.slots) || 0),
+                reqLvl,
+                hasLvl,
+                isKnown,
+                isEquipped,
+                inInventory,
+                reqList,
+                matsOk,
+                canBuild: Boolean(recipe && hasLvl && matsOk && !isEquipped)
+            };
+        });
+    }
+};
+

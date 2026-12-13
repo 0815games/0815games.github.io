@@ -325,7 +325,7 @@ Object.assign(UI, {
                             <span class="text-xl leading-none">⛺</span>
                             <span class="text-xs font-bold leading-tight">BAUEN</span>
                         </button>
-                        <button id="hud-mission-tracker" type="button" class="hidden mt-auto" onclick="UI.toggleView('quests')" title="Missionen öffnen"></button>
+                        <div id="hud-mission-tracker" role="button" tabindex="0" class="hidden mt-auto" onclick="UI.toggleView('quests')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.toggleView('quests');}" title="Missionen öffnen"></div>
                     </div>
                 </div>`;
             Game.state.view = name;

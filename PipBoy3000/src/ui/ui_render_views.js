@@ -160,58 +160,70 @@ Object.assign(UI, {
 
     renderFullscreenWorldMap: function(container) {
         container.innerHTML = `
-            <div class="relative w-full h-full bg-[#050a05] overflow-hidden flex flex-col select-none">
-                <div class="flex-grow relative overflow-hidden w-full h-full">
-                    <canvas id="world-map-canvas" class="absolute inset-0 w-full h-full block cursor-move"></canvas>
-                    <div class="pointer-events-none absolute inset-0 border-2 border-green-900/30 m-2 rounded-lg z-10"></div>
-                </div>
-                
-                <div class="absolute top-4 left-0 w-full flex justify-center items-center pointer-events-none z-20">
-                    <div class="bg-black/80 border-t-2 border-b-2 border-green-500 worldmap-kopf px-8 py-2 flex items-center gap-4 shadow-[0_0_15px_rgba(0,255,0,0.2)] backdrop-blur-sm pointer-events-auto">
-                        <h2 class="text-xl font-bold text-green-400 tracking-[0.2em] uppercase text-shadow-glow">WELTKARTE</h2>
-                        <button id="worldmap-nav-eingabe" type="button" onclick="UI.oeffneNavigation()" class="action-button worldmap-nav-eingabe" title="Sektor-Koordinaten eingeben">ZIEL</button>
-                        <button onclick="if(typeof UI.showMapLegend === 'function') UI.showMapLegend()" class="border border-green-500 text-green-500 hover:bg-green-900 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-all bg-black/80">?</button>
-                    </div>
-                </div>
+            <div class="pip-window pip-window--map relative w-full h-full bg-[#020a02] overflow-hidden flex flex-col select-none">
+                <div class="worldmap-stage relative flex-1 min-h-0 w-full h-full">
+                    <canvas id="world-map-canvas" class="absolute inset-0 w-full h-full block cursor-move bg-[#020a02]"></canvas>
 
-                <div id="worldmap-active-target" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-auto max-w-[calc(100%-1.5rem)]" style="display: none;">
-                    <div class="bg-[#021202]/95 border border-[#39ff14] px-3 py-1 shadow-[0_0_14px_rgba(57,255,20,0.35)] flex items-center gap-2 text-xs font-mono backdrop-blur-sm">
-                        <span id="worldmap-active-target-text" class="text-[#39ff14] font-bold truncate"></span>
-                        <button id="worldmap-active-target-focus" type="button" onclick="UI.focusActiveNavTarget()" class="px-1.5 py-0.5 border border-green-700 text-green-300 hover:bg-green-950 text-[10px] font-bold shrink-0">ZEIGEN</button>
-                        <button id="worldmap-active-target-clear" type="button" onclick="UI.loescheNavigation()" class="px-1.5 py-0.5 border border-red-700 text-red-400 hover:bg-red-950 text-[10px] font-bold shrink-0" aria-label="Navigationsziel aufheben" title="Ziel aufheben">✕</button>
+                    <div class="worldmap-hud-tl absolute top-2 left-2 z-20 flex items-center gap-1.5 pointer-events-none">
+                        <button id="worldmap-nav-eingabe" type="button" onclick="UI.oeffneNavigation()" class="action-button worldmap-hud-btn worldmap-nav-eingabe pointer-events-auto" title="Sektor-Koordinaten eingeben">🎯 ZIEL</button>
+                        <button id="worldmap-poi-btn" type="button" onclick="UI.openWorldPoiWindow()" class="action-button worldmap-hud-btn pointer-events-auto" title="Entdeckte Orte und Wegpunkte">📍 ORTE</button>
+                        <button id="worldmap-center-btn" type="button" onclick="UI.centerWorldMapOnPlayer()" class="action-button worldmap-hud-btn pointer-events-auto" title="Auf Spieler zentrieren" aria-label="Auf Spieler zentrieren">⌖</button>
                     </div>
-                </div>
 
-                <div class="absolute bottom-6 left-0 w-full flex justify-center pointer-events-none z-20">
-                    <div class="bg-black/90 border border-green-600 px-6 py-3 rounded-lg shadow-lg text-center backdrop-blur pointer-events-auto max-w-[90%]">
-                        <div class="text-[10px] text-green-700 tracking-widest uppercase mb-1 border-b border-green-900/50 pb-1">PIP-OS V7.1.0 // GPS MODULE</div>
-                        <div id="world-location-text" class="text-green-400 font-mono font-bold text-lg animate-pulse">
-                            STANDORT WIRD BERECHNET...
+                    <div class="worldmap-hud-tr absolute top-2 right-2 z-20 flex items-center gap-1 pointer-events-none">
+                        <button type="button" onclick="UI.zoomWorldMap(1.25)" class="action-button worldmap-hud-btn pointer-events-auto" title="Hineinzoomen" aria-label="Hineinzoomen">+</button>
+                        <button type="button" onclick="UI.zoomWorldMap(0.8)" class="action-button worldmap-hud-btn pointer-events-auto" title="Herauszoomen" aria-label="Herauszoomen">−</button>
+                        <button type="button" onclick="if(typeof UI.showTutorial === 'function') UI.showTutorial('map')" class="action-button worldmap-hud-btn pointer-events-auto" aria-label="Karten-Hilfe">?</button>
+                        <button type="button" class="action-button worldmap-hud-btn worldmap-hud-close pip-back-btn pointer-events-auto border-red-600/80 text-red-400" onclick="UI.switchView('map')" aria-label="Zurück zur Sektorkarte">ZURÜCK</button>
+                    </div>
+
+                    <div id="worldmap-active-target" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-auto max-w-[calc(100%-1.5rem)]" style="display: none;">
+                        <div class="bg-[#021202]/95 border border-[#39ff14] px-2.5 py-0.5 shadow-[0_0_14px_rgba(57,255,20,0.35)] flex items-center gap-2 text-xs font-mono backdrop-blur-sm">
+                            <span id="worldmap-active-target-text" class="text-[#39ff14] font-bold truncate"></span>
+                            <button id="worldmap-active-target-focus" type="button" onclick="UI.focusActiveNavTarget()" class="px-1.5 py-0.5 border border-green-700 text-green-300 hover:bg-green-950 text-[10px] font-bold shrink-0">ZEIGEN</button>
+                            <button id="worldmap-active-target-clear" type="button" onclick="UI.loescheNavigation()" class="px-1.5 py-0.5 border border-red-700 text-red-400 hover:bg-red-950 text-[10px] font-bold shrink-0" aria-label="Navigationsziel aufheben" title="Ziel aufheben">✕</button>
+                        </div>
+                    </div>
+
+                    <div class="worldmap-gps-bar absolute bottom-2 left-0 w-full flex justify-start pointer-events-none z-20 px-2.5">
+                        <div class="worldmap-gps-card bg-[#020a02]/88 border border-green-600/80 px-3 py-1 shadow-[0_0_16px_rgba(0,0,0,0.85)] text-left pointer-events-auto max-w-[calc(100%-5.5rem)] backdrop-blur-sm">
+                            <div class="worldmap-gps-title text-[10px] text-green-500 tracking-widest uppercase border-b border-green-900 pb-0.5 mb-0.5">PIP-OS V7.1.0 // GPS MODULE</div>
+                            <div id="world-location-text" class="text-[#39ff14] font-mono font-bold text-sm animate-pulse truncate">
+                                STANDORT WIRD BERECHNET...
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="nav-bestaetigung" class="hidden absolute bottom-16 left-0 w-full justify-center z-30 px-3" style="display: none;">
+                        <div class="pip-modal-box max-w-sm flex flex-col gap-2">
+                            <div id="nav-bestaetigung-title" class="text-[10px] tracking-[0.3em] text-yellow-500 uppercase">Ziel markiert</div>
+                            <div id="nav-bestaetigung-poi" class="hidden text-sm font-bold text-[#39ff14] items-center gap-1.5 leading-tight"></div>
+                            <div class="flex items-baseline justify-between gap-3">
+                                <span class="text-2xl font-bold text-yellow-400" id="nav-bestaetigung-ziel">[0, 0]</span>
+                                <span class="text-sm text-green-400 text-right" id="nav-bestaetigung-weg">N · 0 Felder</span>
+                            </div>
+                            <div class="flex gap-2 mt-1">
+                                <button id="nav-bestaetigung-ok" type="button" onclick="Navigation.bestaetigen()" class="action-button flex-1 border-[#39ff14] text-[#39ff14] py-2 font-bold">ZIEL SETZEN</button>
+                                <button id="nav-bestaetigung-clear" type="button" onclick="UI.clearWorldNavFromPrompt()" class="hidden action-button px-3 border-red-600 text-red-400 py-2 font-bold">AUFHEBEN</button>
+                                <button id="nav-bestaetigung-cancel" type="button" onclick="Navigation.verwerfen()" class="action-button px-3 border-green-800 text-green-500 py-2">VERWERFEN</button>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Bestaetigung fuer den Navigations-Marker. Versteckt, bis
-                     ein Klick einen Marker setzt (Navigation.bestaetigungZeigen).
-                     Kein Ziel ohne diesen Knopf: die Karte wird mit einem
-                     Finger gezogen, ein Klick allein waere mehrdeutig. -->
-                <div id="nav-bestaetigung" class="hidden absolute bottom-32 left-0 w-full justify-center z-30 px-3" style="display: none;">
-                    <div class="bg-black/95 border-2 border-yellow-500 px-4 py-3 shadow-[0_0_20px_rgba(255,215,0,0.4)] flex flex-col gap-2 w-full max-w-sm">
-                        <div id="nav-bestaetigung-title" class="text-[10px] tracking-[0.3em] text-yellow-600 uppercase">Ziel markiert</div>
-                        <div id="nav-bestaetigung-poi" class="hidden text-sm font-bold text-[#39ff14] items-center gap-1.5 leading-tight"></div>
-                        <div class="flex items-baseline justify-between gap-3">
-                            <span class="text-2xl font-bold text-yellow-400" id="nav-bestaetigung-ziel">[0, 0]</span>
-                            <span class="text-sm text-green-600 text-right" id="nav-bestaetigung-weg">N · 0 Felder</span>
+                <div id="worldmap-poi-overlay" class="hidden absolute inset-0 bg-black/85 z-40 items-center justify-center p-3" style="display: none;" onclick="if(event.target===this && typeof UI.closeWorldPoiWindow==='function') UI.closeWorldPoiWindow()">
+                    <div class="pip-modal-box max-w-md w-full max-h-full flex flex-col gap-2">
+                        <div class="flex items-center justify-between border-b border-green-800 pb-2">
+                            <div>
+                                <div class="text-[10px] tracking-[0.25em] text-green-600 uppercase">GPS-Wegpunkte</div>
+                                <h3 class="text-xl font-bold text-[#39ff14] tracking-wider leading-none">BEKANNTE ORTE</h3>
+                            </div>
+                            <button id="worldmap-poi-close" type="button" onclick="UI.closeWorldPoiWindow()" class="action-button pip-header-btn border-red-700 text-red-400" aria-label="Ortsfenster schließen">✕</button>
                         </div>
-                        <div class="flex gap-2 mt-1">
-                            <button id="nav-bestaetigung-ok" onclick="Navigation.bestaetigen()" class="action-button flex-1 border-[#39ff14] text-[#39ff14] py-2 font-bold">ZIEL SETZEN</button>
-                            <button id="nav-bestaetigung-clear" type="button" onclick="UI.clearWorldNavFromPrompt()" class="hidden action-button px-3 border-red-600 text-red-400 py-2 font-bold">AUFHEBEN</button>
-                            <button id="nav-bestaetigung-cancel" onclick="Navigation.verwerfen()" class="action-button px-3 border-green-800 text-green-600 py-2">VERWERFEN</button>
-                        </div>
+                        <div id="worldmap-poi-list" class="flex-1 overflow-y-auto custom-scroll flex flex-col gap-2 pr-1 min-h-0"></div>
+                        <button type="button" onclick="UI.closeWorldPoiWindow()" class="action-button w-full border-green-700 text-green-400 py-1.5 text-sm shrink-0">SCHLIESSEN (ESC)</button>
                     </div>
                 </div>
-
-                <button onclick="UI.switchView('map')" class="absolute top-4 right-4 z-30 bg-red-900/20 border border-red-500/50 text-red-500 w-10 h-10 flex items-center justify-center hover:bg-red-900 hover:text-black transition-colors text-xl font-bold shadow-lg">✕</button>
             </div>
         `;
         
@@ -390,20 +402,24 @@ Object.assign(UI, {
                     if (!window.EquipLoadouts) return '';
                     const loadouts = window.EquipLoadouts.ensureState(p);
                     return `<div id="char-loadouts" class="w-full bg-[#001100]/70 border border-green-800 p-2.5 text-xs space-y-1.5 z-10">
-                        <div class="text-cyan-300 font-bold tracking-widest uppercase">⚡ AUSRÜSTUNGS-LOADOUTS</div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-cyan-300 font-bold tracking-widest uppercase">⚡ AUSRÜSTUNGS-LOADOUTS</span>
+                            <span class="text-[10px] text-green-600 font-mono">Aktuelle Ausrüstung speichern &amp; per Tipp wechseln</span>
+                        </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             ${[1, 2].map(num => {
                                 const entry = loadouts[num];
                                 const hasSaved = Boolean(entry && entry.slots);
                                 const summary = window.EquipLoadouts.getSummary(num, p);
-                                return `<div class="border border-green-900 bg-black/50 p-2 flex flex-col gap-1">
-                                    <div class="flex justify-between items-center gap-1">
-                                        <span class="font-bold text-[#39ff14]">${entry.name}</span>
-                                        <span class="text-[10px] text-green-500 font-mono truncate max-w-[140px]" title="${summary}">${summary}</span>
+                                return `<div class="border ${hasSaved ? 'border-cyan-800/80 bg-black/60' : 'border-green-900 bg-black/50'} p-2 flex flex-col gap-1.5">
+                                    <div class="flex justify-between items-center gap-2">
+                                        <span class="font-bold text-[#39ff14] shrink-0">${entry.name}</span>
+                                        <span class="text-[11px] ${hasSaved ? 'text-green-300' : 'text-green-700 italic'} font-mono truncate">${summary}</span>
                                     </div>
                                     <div class="flex gap-1.5">
-                                        <button type="button" onclick="window.EquipLoadouts.save(${num}); if(UI.renderCharacterTab) UI.renderCharacterTab('stats');" class="action-button flex-1 text-[10px] py-0.5 border-green-700 text-green-300">SPEICHERN</button>
-                                        <button type="button" onclick="window.EquipLoadouts.apply(${num});" ${hasSaved ? '' : 'disabled'} class="action-button flex-1 text-[10px] py-0.5 ${hasSaved ? 'border-cyan-500 text-cyan-300 font-bold' : 'border-green-900 text-green-800 opacity-50 cursor-not-allowed'}">LADEN</button>
+                                        <button type="button" onclick="window.EquipLoadouts.save(${num}); if(UI.renderStats) UI.renderStats('stats');" class="action-button flex-1 text-[11px] py-1 border-green-700 text-green-300 font-bold">SPEICHERN</button>
+                                        <button type="button" onclick="window.EquipLoadouts.apply(${num});" ${hasSaved ? '' : 'disabled'} class="action-button flex-1 text-[11px] py-1 ${hasSaved ? 'border-cyan-400 text-cyan-200 font-bold bg-cyan-950/30' : 'border-green-900 text-green-800 opacity-50 cursor-not-allowed'}">LADEN</button>
+                                        ${hasSaved ? `<button type="button" onclick="window.EquipLoadouts.clear(${num});" title="Loadout leeren" aria-label="Loadout ${num} leeren" class="action-button px-2 text-[11px] py-1 border-red-800/80 text-red-400">✕</button>` : ''}
                                     </div>
                                 </div>`;
                             }).join('')}
@@ -444,15 +460,22 @@ Object.assign(UI, {
                     const seal = chronSummary ? chronSummary.seal : { label: '☢️ ÖDLAND', cls: 'border-green-700 text-[#39ff14]' };
                     const modeBadge = chronSummary && chronSummary.hardcoreBadge ? chronSummary.hardcoreBadge : null;
                     blocks.push(`<div id="char-milestones" class="w-full bg-[#001100]/70 border border-green-900 p-2.5 text-xs">
-                        <div class="flex flex-wrap justify-between items-center gap-2 mb-1.5">
+                        <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
                             <span class="text-yellow-400 font-bold tracking-widest uppercase">★ ÖDLAND-ABZEICHEN (${badgesUnlocked}/${badges.length})</span>
                             <div class="flex flex-wrap items-center gap-1.5">
                                 ${modeBadge && modeBadge.active ? `<span id="char-hardcore-mode-badge" title="${modeBadge.hint}" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${modeBadge.cls}">${modeBadge.label}</span>` : ''}
                                 <span id="char-hardcore-seal" class="px-2 py-0.5 border text-[10px] font-mono font-bold ${seal.cls}">${seal.label}</span>
+                                <button id="btn-badges-guide" type="button" onclick="UI.showBadgesGuide()" class="px-2 py-0.5 border border-yellow-600/80 text-yellow-300 hover:bg-yellow-950/40 text-[10px] font-mono font-bold">❓ ERKLÄRUNG</button>
                             </div>
                         </div>
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                            ${badges.map(b => `<div title="${b.hint}" class="px-2 py-1 border ${b.ok ? 'border-[#39ff14] text-[#39ff14] bg-green-950/40 font-bold' : 'border-green-900/40 text-green-800 opacity-55'} truncate text-[11px]">${b.ok ? '✔' : '○'} ${b.label}</div>`).join('')}
+                            ${badges.map(b => `<button type="button" data-badge-id="${b.id}" onclick="UI.showBadgesGuide('${b.id}')" class="text-left px-2 py-1.5 border transition-colors ${b.ok ? 'border-[#39ff14] text-[#39ff14] bg-green-950/40 font-bold' : 'border-green-900/60 text-green-400/80 bg-black/40 hover:border-green-600'}">
+                                <div class="flex items-center justify-between gap-1 text-[11px] leading-tight">
+                                    <span class="truncate">${b.ok ? '✔' : '○'} ${b.label}</span>
+                                    ${b.progressText ? `<span class="text-[10px] font-mono shrink-0 ${b.ok ? 'text-yellow-300' : 'text-green-600'}">${b.progressText}</span>` : ''}
+                                </div>
+                                <div class="text-[10px] font-mono truncate mt-0.5 ${b.ok ? 'text-green-200/90' : 'text-green-600'}">${b.hint}</div>
+                            </button>`).join('')}
                         </div>
                     </div>`);
                     const exploredCount = chronSummary ? chronSummary.exploredCount : (p.explored ? Object.keys(p.explored).length : 0);
@@ -486,6 +509,56 @@ Object.assign(UI, {
                 })()}
             </div>
         `;
+    },
+
+    showBadgesGuide: function(focusBadgeId = null) {
+        if (!Game || !Game.state || !window.WastelandChronicle) return;
+        const summary = window.WastelandChronicle.getSummary(Game.state);
+        const badges = summary.badges || [];
+        const seal = summary.seal || { id: 'SURVIVOR', label: '☢️ ÖDLAND' };
+
+        if (Game.state) Game.state.inDialog = true;
+        const overlay = this.restoreOverlay();
+        overlay.style.display = 'flex';
+        overlay.innerHTML = '';
+        if (typeof this._trapEscKey === 'function') this._trapEscKey();
+
+        const box = document.createElement('div');
+        box.id = 'badges-guide-modal';
+        box.className = 'pip-modal-box max-w-lg w-full max-h-[85vh] flex flex-col gap-2.5 pointer-events-auto mx-2';
+        box.onclick = (e) => e.stopPropagation();
+
+        const badgeRows = badges.map(b => {
+            const focused = focusBadgeId && b.id === focusBadgeId;
+            return `<div class="border p-2 flex flex-col gap-0.5 ${focused ? 'border-yellow-400 bg-yellow-950/30 shadow-[0_0_10px_rgba(250,204,21,0.3)]' : (b.ok ? 'border-[#39ff14]/80 bg-green-950/30' : 'border-green-900/70 bg-black/55')}">
+                <div class="flex items-center justify-between gap-2 text-xs font-bold">
+                    <span class="${b.ok ? 'text-[#39ff14]' : 'text-green-300'}">${b.ok ? '✔' : '○'} ${b.label}</span>
+                    <span class="font-mono text-[11px] ${b.ok ? 'text-yellow-300' : 'text-green-500'}">${b.progressText || (b.ok ? 'ERHALTEN' : 'OFFEN')}</span>
+                </div>
+                <div class="text-[11px] font-mono text-green-200/90 leading-snug">${b.howTo || b.hint}</div>
+            </div>`;
+        }).join('');
+
+        box.innerHTML = `
+            <div class="flex items-center justify-between border-b border-green-800 pb-2">
+                <div>
+                    <div class="text-[10px] tracking-[0.25em] text-yellow-500 uppercase">Chronik &amp; Meilensteine</div>
+                    <h2 class="text-xl font-bold text-[#39ff14] tracking-wider leading-none">★ ÖDLAND-ABZEICHEN (${summary.badgesUnlocked}/${summary.badgesTotal})</h2>
+                </div>
+                <button type="button" onclick="UI.leaveDialog()" class="action-button pip-header-btn border-red-700 text-red-400" aria-label="Abzeichen-Hilfe schließen">✕</button>
+            </div>
+            <div class="border border-cyan-800/80 bg-cyan-950/20 p-2 text-[11px] font-mono space-y-1">
+                <div class="text-cyan-300 font-bold uppercase tracking-wider">RANG-SIEGEL (AKTUELL: ${seal.label})</div>
+                <div class="text-green-300">• <span class="text-[#39ff14] font-bold">☢️ ÖDLAND</span>: Startrang für alle Ödländer.</div>
+                <div class="text-green-300">• <span class="text-cyan-300 font-bold">🛡️ VETERAN</span>: Erreiche Level 5+ und besiege 15+ Gegner.</div>
+                <div class="text-green-300">• <span class="text-yellow-300 font-bold">🏆 LEGENDE</span>: Erreiche Level 10+ mit 3+ Bossen, 1+ Apex-Weltboss oder Endgame-Quest.</div>
+            </div>
+            <div class="flex-1 overflow-y-auto custom-scroll flex flex-col gap-1.5 pr-1 min-h-0">
+                ${badgeRows}
+            </div>
+            <button type="button" onclick="UI.leaveDialog()" class="action-button w-full border-[#39ff14] text-[#39ff14] py-1.5 text-sm font-bold shrink-0">SCHLIESSEN (ESC)</button>
+        `;
+        overlay.appendChild(box);
     },
 
     renderSpecialStats: function(container) {

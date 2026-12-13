@@ -124,7 +124,9 @@
 
         _buildSignature: function(st) {
             if (!st) return 'no-state';
-            const qSig = (st.quests || []).map(q => `${q.id}:${q.progress}:${q.completed ? 1 : 0}`).join(',');
+            const activeArr = Array.isArray(st.activeQuests) && st.activeQuests.length ? st.activeQuests : (Array.isArray(st.quests) ? st.quests : []);
+            const qSig = activeArr.map(q => `${q.id}:${q.progress}:${q.max || q.reqCount || 1}:${q.completed ? 1 : 0}`).join(',');
+            const pSig = Array.isArray(st.pinnedQuestIds) ? st.pinnedQuestIds.join(',') : '';
             const iSig = (st.inventory || []).map(it => `${it.uid || it.id}:${it.count || 1}`).join(',');
             const eq = st.equip || {};
             const eSig = ['head', 'body', 'weapon', 'arms', 'legs', 'feet', 'back']
@@ -136,6 +138,8 @@
                 st.hp, st.maxHp, st.rads, st.caps, st.lvl, st.xp,
                 st.statPoints, st.perkPoints,
                 st.trackedQuestId || '',
+                pSig,
+                (st.completedQuests || []).length,
                 qSig, iSig, eSig
             ].join('|');
         },
@@ -164,26 +168,39 @@
 
         _renderQuestsHtml: function() {
             const st = Game.state;
-            const quests = Array.isArray(st.quests) ? st.quests : [];
-            const active = quests.filter(q => !q.completed);
-            const doneCount = quests.filter(q => q.completed).length;
-            const trackedId = st.trackedQuestId || (active[0] && active[0].id) || null;
+            const hasRealActive = Array.isArray(st.activeQuests) && st.activeQuests.length > 0;
+            const legacyList = Array.isArray(st.quests) ? st.quests : [];
+            const active = hasRealActive ? st.activeQuests : legacyList.filter(q => !q.completed);
+            const doneCount = hasRealActive
+                ? (Array.isArray(st.completedQuests) ? st.completedQuests.length : 0)
+                : Math.max(Array.isArray(st.completedQuests) ? st.completedQuests.length : 0, legacyList.filter(q => q.completed).length);
+            const defs = Array.isArray(Game.questDefs) ? Game.questDefs : [];
+            const trackedId = st.trackedQuestId || null;
+            const pinnedIds = Array.isArray(st.pinnedQuestIds) ? st.pinnedQuestIds : (trackedId ? [trackedId] : []);
 
             const cards = active.length ? active.map((q) => {
-                const pct = Math.min(100, Math.round(((q.progress || 0) / Math.max(1, q.reqCount || 1)) * 100));
+                const def = defs.find(d => d && d.id === q.id) || {};
+                const title = def.title || q.title || q.id;
+                const desc = def.desc || q.desc || '';
+                const max = Math.max(1, Number(q.max || q.reqCount || def.amount || 1));
+                const cur = Number(q.progress || 0);
+                const pct = Math.min(100, Math.round((cur / max) * 100));
                 const isTracked = q.id === trackedId;
+                const isPinned = pinnedIds.includes(q.id);
+                const rCaps = (def.reward && def.reward.caps) || q.rewardCaps || 0;
+                const rXp = (def.reward && def.reward.xp) || q.rewardXp || 0;
                 return `
-                    <div class="border ${isTracked ? 'border-[#39ff14] bg-green-950/35' : 'border-green-900/80 bg-black/60'} rounded p-2 flex flex-col gap-1">
+                    <div class="border ${isTracked ? 'border-[#39ff14] bg-green-950/35' : (isPinned ? 'border-cyan-500/70 bg-cyan-950/20' : 'border-green-900/80 bg-black/60')} rounded p-2 flex flex-col gap-1">
                         <div class="flex items-start justify-between gap-1.5">
-                            <div class="text-xs font-bold ${isTracked ? 'text-[#39ff14]' : 'text-green-300'} leading-snug">${escapeHtml(q.title || q.id)}</div>
-                            <button type="button" onclick="UI.DesktopDock.toggleTrack('${escapeHtml(q.id)}')" class="text-[10px] px-1.5 py-0.5 border rounded shrink-0 ${isTracked ? 'border-yellow-400 text-yellow-300 bg-yellow-950/40' : 'border-green-800 text-green-500 hover:border-green-400'}" title="Im HUD anpinnen">
-                                ${isTracked ? '★ PIN' : '☆ PIN'}
+                            <div class="text-xs font-bold ${isTracked ? 'text-[#39ff14]' : 'text-green-300'} leading-snug">${escapeHtml(title)}</div>
+                            <button type="button" onclick="UI.DesktopDock.toggleTrack('${escapeHtml(q.id)}')" class="text-[10px] px-1.5 py-0.5 border rounded shrink-0 ${isTracked ? 'border-yellow-400 text-yellow-300 bg-yellow-950/40' : (isPinned ? 'border-cyan-400 text-cyan-300 bg-cyan-950/30' : 'border-green-800 text-green-500 hover:border-green-400')}" title="Im HUD anpinnen">
+                                ${isTracked ? '📌 FOKUS' : (isPinned ? '📌 PIN' : '☆ PIN')}
                             </button>
                         </div>
-                        <div class="text-[11px] text-green-500/90 leading-snug">${escapeHtml(q.desc || '')}</div>
+                        ${desc ? `<div class="text-[11px] text-green-500/90 leading-snug">${escapeHtml(desc)}</div>` : ''}
                         <div class="flex items-center justify-between text-[10px] font-mono text-yellow-400/90 mt-0.5">
-                            <span>${q.progress || 0} / ${q.reqCount || 1}</span>
-                            <span>${q.rewardCaps || 0} KK · ${q.rewardXp || 0} XP</span>
+                            <span>${cur} / ${max}</span>
+                            <span>${rCaps} KK · ${rXp} XP</span>
                         </div>
                         <div class="w-full h-1.5 bg-green-950 rounded overflow-hidden">
                             <div class="h-full bg-[#39ff14]" style="width:${pct}%"></div>
@@ -205,9 +222,13 @@
 
         toggleTrack: function(questId) {
             if (!Game.state) return;
-            Game.state.trackedQuestId = (Game.state.trackedQuestId === questId) ? null : questId;
-            if (typeof Game.saveGame === 'function') Game.saveGame();
-            if (typeof UI.updateQuestTracker === 'function') UI.updateQuestTracker();
+            if (typeof Game.trackQuest === 'function') {
+                Game.trackQuest(questId);
+            } else {
+                Game.state.trackedQuestId = (Game.state.trackedQuestId === questId) ? null : questId;
+                if (typeof Game.saveGame === 'function') Game.saveGame();
+                if (typeof UI.updateQuestTracker === 'function') UI.updateQuestTracker();
+            }
             this.render(true);
         },
 

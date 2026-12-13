@@ -1,36 +1,40 @@
 <div class="pip-window pip-window--map select-none">
 
-    <div class="pip-header pip-header--floating worldmap-header flex items-center justify-between gap-2">
-        <button id="worldmap-nav-eingabe" type="button" onclick="UI.oeffneNavigation()" class="action-button pip-header-btn worldmap-nav-eingabe shrink-0" title="Sektor-Koordinaten eingeben">ZIEL</button>
-        <h2 class="pip-title flex-1 text-center truncate">WELTKARTE</h2>
-        <div class="flex items-center gap-1.5 shrink-0">
-            <button id="worldmap-poi-btn" type="button" onclick="UI.openWorldPoiWindow()" class="action-button pip-header-btn" title="Entdeckte Orte und Wegpunkte">ORTE</button>
-            <button type="button" onclick="if(typeof UI.showTutorial === 'function') UI.showTutorial('map')" class="action-button pip-header-btn" aria-label="Karten-Hilfe">?</button>
-            <button type="button" class="action-button pip-back-btn" onclick="UI.switchView('map')">ZURÜCK</button>
-        </div>
-    </div>
-
-    <div class="worldmap-stage relative flex-1 min-h-0 w-full">
+    <div class="worldmap-stage relative flex-1 min-h-0 w-full h-full">
         <canvas id="world-map-canvas" class="absolute inset-0 w-full h-full block cursor-move bg-[#020a02]"></canvas>
 
-        <div id="worldmap-active-target" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-auto max-w-[calc(100%-1.5rem)]" style="display: none;">
-            <div class="bg-[#021202]/95 border border-[#39ff14] px-3 py-1 shadow-[0_0_14px_rgba(57,255,20,0.35)] flex items-center gap-2 text-xs font-mono backdrop-blur-sm">
+        <!-- Kompakte Eck-Steuerung statt Vollbreiten-Leiste: volle Kartenfläche bleibt frei -->
+        <div class="worldmap-hud-tl absolute top-2 left-2 z-20 flex items-center gap-1.5 pointer-events-none">
+            <button id="worldmap-nav-eingabe" type="button" onclick="UI.oeffneNavigation()" class="action-button worldmap-hud-btn worldmap-nav-eingabe pointer-events-auto" title="Sektor-Koordinaten eingeben">🎯 ZIEL</button>
+            <button id="worldmap-poi-btn" type="button" onclick="UI.openWorldPoiWindow()" class="action-button worldmap-hud-btn pointer-events-auto" title="Entdeckte Orte und Wegpunkte">📍 ORTE</button>
+            <button id="worldmap-center-btn" type="button" onclick="UI.centerWorldMapOnPlayer()" class="action-button worldmap-hud-btn pointer-events-auto" title="Auf Spieler zentrieren" aria-label="Auf Spieler zentrieren">⌖</button>
+        </div>
+
+        <div class="worldmap-hud-tr absolute top-2 right-2 z-20 flex items-center gap-1 pointer-events-none">
+            <button id="worldmap-zoom-in" type="button" onclick="UI.zoomWorldMap(1.25)" class="action-button worldmap-hud-btn pointer-events-auto" title="Hineinzoomen" aria-label="Hineinzoomen">+</button>
+            <button id="worldmap-zoom-out" type="button" onclick="UI.zoomWorldMap(0.8)" class="action-button worldmap-hud-btn pointer-events-auto" title="Herauszoomen" aria-label="Herauszoomen">−</button>
+            <button type="button" onclick="if(typeof UI.showTutorial === 'function') UI.showTutorial('map')" class="action-button worldmap-hud-btn pointer-events-auto" aria-label="Karten-Hilfe">?</button>
+            <button id="worldmap-close-btn" type="button" class="action-button worldmap-hud-btn worldmap-hud-close pip-back-btn pointer-events-auto border-red-600/80 text-red-400" onclick="UI.switchView('map')" aria-label="Zurück zur Sektorkarte">ZURÜCK</button>
+        </div>
+
+        <div id="worldmap-active-target" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-auto max-w-[calc(100%-1.5rem)]" style="display: none;">
+            <div class="bg-[#021202]/95 border border-[#39ff14] px-2.5 py-0.5 shadow-[0_0_14px_rgba(57,255,20,0.35)] flex items-center gap-2 text-xs font-mono backdrop-blur-sm">
                 <span id="worldmap-active-target-text" class="text-[#39ff14] font-bold truncate"></span>
                 <button id="worldmap-active-target-focus" type="button" onclick="UI.focusActiveNavTarget()" class="px-1.5 py-0.5 border border-green-700 text-green-300 hover:bg-green-950 text-[10px] font-bold shrink-0">ZEIGEN</button>
                 <button id="worldmap-active-target-clear" type="button" onclick="UI.loescheNavigation()" class="px-1.5 py-0.5 border border-red-700 text-red-400 hover:bg-red-950 text-[10px] font-bold shrink-0" aria-label="Navigationsziel aufheben" title="Ziel aufheben">✕</button>
             </div>
         </div>
 
-        <div class="worldmap-gps-bar absolute bottom-2.5 left-0 w-full flex justify-center pointer-events-none z-20 px-3">
-            <div class="worldmap-gps-card bg-[#020a02]/88 border border-green-600/80 px-4 py-1.5 shadow-[0_0_16px_rgba(0,0,0,0.85)] text-center pointer-events-auto max-w-[calc(100%-5.5rem)] backdrop-blur-sm">
+        <div class="worldmap-gps-bar absolute bottom-2 left-0 w-full flex justify-start pointer-events-none z-20 px-2.5">
+            <div class="worldmap-gps-card bg-[#020a02]/88 border border-green-600/80 px-3 py-1 shadow-[0_0_16px_rgba(0,0,0,0.85)] text-left pointer-events-auto max-w-[calc(100%-5.5rem)] backdrop-blur-sm">
                 <div class="worldmap-gps-title text-[10px] text-green-500 tracking-widest uppercase border-b border-green-900 pb-0.5 mb-0.5">PIP-OS V7.1.0 // GPS MODULE</div>
-                <div id="world-location-text" class="text-[#39ff14] font-mono font-bold text-sm md:text-base animate-pulse">
+                <div id="world-location-text" class="text-[#39ff14] font-mono font-bold text-sm md:text-base animate-pulse truncate">
                     SYSTEM: STANDORT WIRD BERECHNET...
                 </div>
             </div>
         </div>
 
-        <div id="nav-bestaetigung" class="hidden absolute bottom-20 left-0 w-full justify-center z-30 px-3" style="display: none;">
+        <div id="nav-bestaetigung" class="hidden absolute bottom-16 left-0 w-full justify-center z-30 px-3" style="display: none;">
             <div class="pip-modal-box max-w-sm flex flex-col gap-2">
                 <div id="nav-bestaetigung-title" class="text-[10px] tracking-[0.3em] text-yellow-500 uppercase">Ziel markiert</div>
                 <div id="nav-bestaetigung-poi" class="hidden text-sm font-bold text-[#39ff14] items-center gap-1.5 leading-tight"></div>
