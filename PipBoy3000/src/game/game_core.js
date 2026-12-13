@@ -1,6 +1,13 @@
 // [2026-02-17 12:30:00] game_core.js - Safe Definition Fix
 
 // WICHTIG: Wir definieren Game hier neu, falls es noch nicht existiert.
+// Modul-lokaler Render-Timing-Status (haelt Object.keys(Game) fuer den Coop-Guard unveraendert).
+let _drawPx = null;
+let _drawPy = null;
+let _drawCamX = null;
+let _drawCamY = null;
+let _drawActivityAt = 0;
+
 window.Game = {
     // Globale Konstanten (Auf 50 erhöht für die neuen Flüsse)
     TILE: 30, 
@@ -129,7 +136,33 @@ window.Game = {
             if (!isHidden) {
                 const now = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
                 const inCoop = Boolean(window.CoopSession && typeof window.CoopSession.isActive === 'function' && window.CoopSession.isActive());
-                const minInterval = (inCoop || (typeof window !== 'undefined' && (window.devicePixelRatio || 1) > 1.5)) ? 32 : 16;
+                const px = this.state.player ? this.state.player.x : 0;
+                const py = this.state.player ? this.state.player.y : 0;
+                const camX = this.camera ? Math.round(this.camera.x) : 0;
+                const camY = this.camera ? Math.round(this.camera.y) : 0;
+                const hasDynamic = (Array.isArray(this.particles) && this.particles.length > 0) ||
+                    (Array.isArray(this.state._departingNPCs) && this.state._departingNPCs.length > 0) ||
+                    _drawPx !== px || _drawPy !== py ||
+                    _drawCamX !== camX || _drawCamY !== camY ||
+                    Boolean(this.state.inDialog);
+                if (hasDynamic) {
+                    _drawPx = px;
+                    _drawPy = py;
+                    _drawCamX = camX;
+                    _drawCamY = camY;
+                    _drawActivityAt = now;
+                }
+                const idleMs = now - _drawActivityAt;
+                const particlesEnabled = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
+                const animationsEnabled = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations'));
+                const highDpr = typeof window !== 'undefined' && (window.devicePixelRatio || 1) > 1.5;
+
+                let minInterval = (inCoop || highDpr) ? 32 : 16;
+                if (!hasDynamic && !inCoop && idleMs > 1200) {
+                    if (!particlesEnabled && !animationsEnabled) minInterval = 450;
+                    else if (highDpr) minInterval = 66;
+                    else minInterval = 33;
+                }
                 if (!this._lastDrawAt || now - this._lastDrawAt >= minInterval) {
                     this._lastDrawAt = now;
                     this.draw();
@@ -1015,8 +1048,10 @@ window.Game = {
                 if(!this.state.activeQuests) this.state.activeQuests = [];
                 if(!this.state.completedQuests) this.state.completedQuests = [];
                 if(!this.state.quests) this.state.quests = [];
+                if(!this.state.stats) this.state.stats = { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 };
+                if(typeof this.state.stats.CHA !== 'number') this.state.stats.CHA = 5;
                 if(!this.state.knownRecipes) this.state.knownRecipes = [];
-                ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo'].forEach(r=>{if(!this.state.knownRecipes.includes(r))this.state.knownRecipes.push(r)});
+                ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo', 'craft_bp_expedition'].forEach(r=>{if(!this.state.knownRecipes.includes(r))this.state.knownRecipes.push(r)});
                 if(!this.state.perks) this.state.perks = {}; 
                 if(!this.state.minigameTrained) this.state.minigameTrained = {};
                 if(!this.state.shop) this.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1000 };
@@ -1051,12 +1086,12 @@ window.Game = {
                     hardcoreMode: hardcoreMode,
                     sector: startSector, startSector: startSector, worldPOIs: defaultPOIs,
                     player: {x: 25, y: 25, rot: 0},
-                    stats: { STR: 5, PER: 5, END: 5, INT: 5, AGI: 5, LUC: 5 }, 
+                    stats: { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 }, 
                     equip: { weapon: startWeapon, body: startBody }, 
                     inventory: [], hp: 100, maxHp: 100, xp: 0, lvl: 1, caps: hardcoreMode ? 25 : 50, ammo: 0, statPoints: 0, perkPoints: 0, perks: {}, 
                     camp: null, zeltStarthilfeErhalten: true, rads: 0, kills: 0, view: 'map', zone: 'Ödland', inDialog: false, isGameOver: false,
                     explored: {}, visitedSectors: [`${startSector.x},${startSector.y}`], discoveredPOIs: {}, notebook: [], triggeredEvents: {},
-                    activeQuests: [], completedQuests: [], knownRecipes: ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo'],
+                    activeQuests: [], completedQuests: [], knownRecipes: ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo', 'craft_bp_expedition'],
                     hiddenItems: {}, shop: { nextRestock: 0, stock: {}, merchantCaps: 1000 }, minigameTrained: {}, startTime: Date.now()
                 };
                 this.state.inventory.push({id: 'camp_kit', count: 1, isNew: true});

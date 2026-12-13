@@ -18,7 +18,7 @@
 //   node build.mjs           baut
 //   node build.mjs --check   prüft nur, schreibt nichts (für Tests und CI)
 import {build} from 'esbuild';
-import {readFile, readdir, rm, stat, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, readdir, rm, stat, writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {dirname, join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -32,13 +32,18 @@ const CHECK = process.argv.includes('--check');
 const ICON_NAMEN = [
   'icon-192.png', 'icon-512.png', 'icon-512-maskable.png',
   'apple-touch-icon.png', 'favicon.ico', 'icon.svg', 'manifest.webmanifest'];
+const FONT_NAMEN = [
+  'vt323-latin-400-normal.woff2',
+  'vt323-latin-ext-400-normal.woff2'
+];
 const APP_ICONS = ICON_NAMEN.map(n => `shell/${n}`);
+const APP_FONTS = FONT_NAMEN.map(n => `shell/fonts/${n}`);
 
 // Was der Build erzeugt. Genau diese Pfade werden vor dem Schreiben entfernt.
 // templates/ ist Quelle und darf hier nicht stehen - es wird mit ausgeliefert,
 // aber nicht erzeugt.
 const ARTIFACTS = [
-  'style.css','index.html', 'admin.html', 'app.js', 'admin.js', 'app.css', 'build.json', 'Version', 'sw.js',
+  'style.css','index.html', 'admin.html', 'app.js', 'admin.js', 'app.css', 'build.json', 'Version', 'sw.js', 'fonts',
   // Die Kopien im Wurzelverzeichnis, NICHT shell/ - dort liegen die Quellen.
   ...ICON_NAMEN];
 
@@ -99,7 +104,7 @@ async function preflight() {
   // Quelle des App-Icons. Fehlt eine, zeigt der Startbildschirm ein leeres
   // Feld - und das faellt im Browser niemandem als Fehler auf.
   for (const file of [...ORDER, ...ADMIN_ORDER, 'shell/index.html', 'shell/admin.html', 'shell/style.css', 'shell/pip-dialog.js',
-                      'shell/sw.js', 'shell/Version', ...APP_ICONS]) {
+                      'shell/sw.js', 'shell/Version', ...APP_ICONS, ...APP_FONTS]) {
     try {
       await stat(join(ROOT, file));
     } catch {
@@ -212,6 +217,10 @@ export async function run({check = CHECK} = {}) {
     // das, was Pages und Vercel tatsaechlich zeigen.
     for (const name of ICON_NAMEN) {
       await writeFile(join(ROOT, name), await readFile(join(ROOT, 'shell', name)));
+    }
+    await mkdir(join(ROOT, 'fonts'), {recursive: true});
+    for (const name of FONT_NAMEN) {
+      await writeFile(join(ROOT, 'fonts', name), await readFile(join(ROOT, 'shell', 'fonts', name)));
     }
     await writeFile(join(ROOT, 'build.json'), JSON.stringify(manifest, null, 2) + '\n');
     await writeFile(join(ROOT, 'Version'), `${version}\n`);

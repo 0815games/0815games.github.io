@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.06',
+    datum: '2026-11-24',
+    title: 'Performance & Offline-PWA, S.P.E.C.I.A.L.- & Item-Balancing, Mobile-Landscape, Save-Backup & Barrierefreiheit',
+    punkte: [
+      'Offline-Fonts & PWA (`shell/fonts/`, `shell/style.css`, `shell/index.html`, `shell/admin.html`, `shell/sw.js`, `build.mjs`): `VT323` wird jetzt lokal als WOFF2 (`34 KB`, Latin & Latin-Ext) ausgeliefert und im Service Worker vorgeladen – kein externes Google-Fonts-CDN mehr erforderlich.',
+      'Adaptive Loop- & HUD-Drosselung (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/ui/ui_render_overlays.js`): `Game.drawLoop()` drosselt im Stillstand automatisch auf 15–30 FPS (bzw. ~2 FPS bei deaktivierten Effekten), `UI.update()` überspringt unveränderte HUD-Ticks per Signature-Dirty-Checking und die Geisterstadt-Erkennung läuft ereignisgesteuert ohne 1-Sekunden-Intervall.',
+      'Balancing & Daten-Clean-up (`src/data/data_core.js`, `src/data/data_items.js`, `src/data/data_recipes.js`, `src/game/game_core.js`, `src/ui/ui_render_views.js`, `templates/shop.html`): `RAD_RESIST` einheitlich auf `hazmat_suit` (+85), `power_armor` (+100) und `gas_mask` (+20) umgestellt; `CHA` (Charisma) vollständig in `statLabels`, S.P.E.C.I.A.L.-Vergabe und neue Spielstände integriert sowie neue `CHA`/`LUC`-Boni auf Ausrüstung ergänzt; `craft_ammo` auf `ammo` bereinigt, `craft_bp_expedition` freigeschaltet und `switchView(\'shop\')` auf den `KAUFEN`-Tab korrigiert.',
+      'Mobile-Landscape, JSON-Backup, Barrierefreiheit & V.A.T.S.-Audio (`src/ui/ui_settings.js`, `src/ui/ui_render_views.js`, `shell/style.css`, `shell/index.html`): Schriftgrößen-Skalierung (`Normal`, `+12%`, `+24%`), Hoher-Kontrast-Modus, `aria-live`/`progressbar`-Landmarks, `PipSaveBackup` für JSON-Export & -Import in den Einstellungen, V.A.T.S.-Sound-Events (`vats_open`, `vats_lock`) sowie Landscape-Feinschliff für flache Displays.'
+    ]
+  },
+  {
     version: '15.05',
     datum: '2026-11-24',
     title: '6 Bugfixes & UI-Überarbeitungen: Weltkarte ohne Kopfleiste, PIN 2.0, Rucksack-Evolution, Loadouts, Abzeichen & Haarklammer-Stapel',

@@ -2,7 +2,7 @@
 
 Object.assign(UI, {
     
-    update: function() {
+    update: function(force) {
         // --- AFK-SCHUTZ (muss VOR dem Game.state-Check stehen) ---
         // Die Pruefung sitzt hier und nicht in einem eigenen Timer: update()
         // laeuft ohnehin im Takt, und ein Timer, den ein schlafender Tab
@@ -12,9 +12,55 @@ Object.assign(UI, {
         // Fenster mit Countdown, nach weiteren 60 Sekunden der Logout. Das
         // Frueher-war-es-ein-stiller-Abbruch. Siehe src/ui/ui_afk.js.
         if (typeof AFK !== 'undefined' && AFK.pruefen) AFK.pruefen();
+        if (typeof this.syncGhostTownState === 'function') this.syncGhostTownState();
         // -----------------------------------------------------
 
         if (!Game.state) return;
+
+        const now = Date.now();
+        const showDetailedXp = Boolean(this._xpDetailActive && (!this._xpDetailUntil || now < this._xpDetailUntil));
+        const buffActive = Boolean(Game.state.buffEndTime && now < Game.state.buffEndTime);
+        const onlineCount = (typeof Network !== 'undefined' && Network.active)
+            ? Object.keys(Network.otherPlayers || {}).length + 1
+            : 0;
+        const inv = Array.isArray(Game.state.inventory) ? Game.state.inventory : [];
+        let invSum = 0;
+        let hasCampKit = false;
+        for (let i = 0; i < inv.length; i++) {
+            const it = inv[i];
+            if (!it) continue;
+            invSum += (Number(it.count) || 1);
+            if (it.id === 'camp_kit') hasCampKit = true;
+        }
+        const weapon = Game.state.equip && Game.state.equip.weapon;
+        const weaponDef = weapon && Game.items && Game.items[weapon.id];
+        const ammoType = weapon && (weapon.ammoType || (weaponDef && weaponDef.ammoType));
+        const ammoCount = ammoType ? inv.reduce((sum, item) => sum + (item && item.id === ammoType ? (Number(item.count) || 0) : 0), 0) : 0;
+        const navObj = (typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function')
+            ? Navigation.stand()
+            : (Game.state.nav || null);
+        const navSig = navObj ? `${navObj.x},${navObj.y},${navObj.type || ''},${navObj.tileX || ''},${navObj.tileY || ''}` : '';
+        const secSig = Game.state.sector ? `${Game.state.sector.x},${Game.state.sector.y}` : '';
+        const posSig = Game.state.player ? `${Game.state.player.x},${Game.state.player.y}` : '';
+        const campSig = Game.state.camp && Game.state.camp.sector ? `${Game.state.camp.sector.x},${Game.state.camp.sector.y}` : '';
+        const quickSig = Array.isArray(Game.state.quickbar) ? Game.state.quickbar.join(',') : '';
+        const aqSig = (Game.state.activeQuests || []).map(q => q ? `${q.id}:${q.progress || 0}` : '').join(',');
+        const qUnread = (Game.state.quests || []).filter(q => q && !q.read).length;
+        const displayName = Game.state.playerName || (typeof Network !== 'undefined' ? Network.myDisplayName : "SURVIVOR");
+
+        const hudSig = [
+            Game.state.view || '', displayName, Game.state.lvl, Math.round(Game.state.hp),
+            Math.round(Game.state.maxHp), Math.round(Game.state.rads || 0), Math.floor(Game.state.xp || 0),
+            Game.state.caps, ammoType || '', ammoCount, Game.state.statPoints || 0, Game.state.perkPoints || 0,
+            hasCampKit ? 1 : 0, campSig, navSig, secSig, posSig, Game.state.zone || '',
+            Game.state.dungeonLevel || 0, inv.length, invSum, quickSig, aqSig, qUnread,
+            showDetailedXp ? 1 : 0, buffActive ? 1 : 0, onlineCount
+        ].join('|');
+
+        if (force !== true && this._lastHudSig === hudSig) {
+            return;
+        }
+        this._lastHudSig = hudSig;
         
         if(!this.els.ammo) this.els.ammo = document.getElementById('val-ammo');
         if(!this.els.caps) this.els.caps = document.getElementById('val-caps');
@@ -24,7 +70,6 @@ Object.assign(UI, {
         const hasPoints = (Game.state.statPoints > 0) || (Game.state.perkPoints > 0);
         if (typeof this.aktualisiereCharPunkte === 'function') this.aktualisiereCharPunkte();
 
-        const displayName = Game.state.playerName || (typeof Network !== 'undefined' ? Network.myDisplayName : "SURVIVOR");
         if(this.els.name) this.els.name.textContent = displayName;
         
         if(this.els.headerCharInfo) {
@@ -86,7 +131,6 @@ Object.assign(UI, {
         // XP
         const nextXp = Game.expToNextLevel(Game.state.lvl);
         const expPct = Math.min(100, Math.floor((Game.state.xp / nextXp) * 100));
-        const showDetailedXp = Boolean(this._xpDetailActive && (!this._xpDetailUntil || Date.now() < this._xpDetailUntil));
         if (this.els.xpTxt) {
             const labelSpan = this.els.xpTxt.parentElement;
             const suffixNode = labelSpan && [...labelSpan.childNodes].find(n => n.nodeType === 3);
@@ -104,11 +148,7 @@ Object.assign(UI, {
         if(this.els.expBarTop) this.els.expBarTop.style.width = `${expPct}%`;
         
         if(this.els.caps) this.els.caps.textContent = `${Game.state.caps}`;
-        const weapon = Game.state.equip && Game.state.equip.weapon;
-        const weaponDef = weapon && Game.items && Game.items[weapon.id];
-        const ammoType = weapon && (weapon.ammoType || (weaponDef && weaponDef.ammoType));
         const ammoName = ammoType && Game.items && Game.items[ammoType] ? Game.items[ammoType].name : ammoType;
-        const ammoCount = ammoType ? (Game.state.inventory || []).reduce((sum, item) => sum + (item.id === ammoType ? (Number(item.count) || 0) : 0), 0) : 0;
         if(this.els.ammo) {
             this.els.ammo.textContent = ammoType ? String(ammoCount) : '–';
             this.els.ammo.parentElement.title = ammoType ? `Munition: ${ammoName}` : 'Aktuelle Waffe benötigt keine Munition';
@@ -118,16 +158,12 @@ Object.assign(UI, {
         // Camp Button: vor dem Bau = BAUEN; danach = reine Schnell-Navigation zum Zelt auf der Karte.
         const campBtn = document.getElementById('btn-camp-overlay');
         if(campBtn) {
-            const hasKit = Game.state.inventory && Game.state.inventory.some(i => i.id === 'camp_kit');
             const campDeployed = !!(Game.state.camp && Game.state.camp.sector);
-            const activeNav = (typeof Navigation !== 'undefined' && typeof Navigation.stand === 'function')
-                ? Navigation.stand()
-                : (Game.state.nav || null);
             const campNavActive = Boolean(
-                campDeployed && activeNav &&
-                Number(activeNav.x) === Number(Game.state.camp.sector.x) &&
-                Number(activeNav.y) === Number(Game.state.camp.sector.y) &&
-                activeNav.type === 'CAMP'
+                campDeployed && navObj &&
+                Number(navObj.x) === Number(Game.state.camp.sector.x) &&
+                Number(navObj.y) === Number(Game.state.camp.sector.y) &&
+                navObj.type === 'CAMP'
             );
 
             if (campDeployed) {
@@ -146,7 +182,7 @@ Object.assign(UI, {
                 };
             } else {
                 const campBlocked = window.GameCampRules && window.GameCampRules.blockReason(Game.state);
-                if (hasKit && !campBlocked) {
+                if (hasCampKit && !campBlocked) {
                     campBtn.classList.remove('hidden');
                     campBtn.className = "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_10px_rgba(57,255,20,0.4)] cursor-pointer bg-black/90 border-green-500 text-green-500 hover:bg-green-900 transition-colors";
                     campBtn.innerHTML = '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">BAUEN</span>';
@@ -338,7 +374,7 @@ Object.assign(UI, {
             this.restoreOverlay();
             this.toggleControls(true);
             this.updateButtonStates(name);
-            this.update();
+            this.update(true);
             if (typeof this.refreshSocialNoticeNow === 'function') this.refreshSocialNoticeNow();
             if (typeof this.flushPendingLevelUp === 'function') this.flushPendingLevelUp();
             return;
@@ -355,7 +391,7 @@ Object.assign(UI, {
             Game.state.view = 'ghost_city';
             this.toggleControls(false);
             this.updateButtonStates(name);
-            this.update();
+            this.update(true);
             return;
         }
 
@@ -387,7 +423,7 @@ Object.assign(UI, {
             if (name === 'quests') this.renderQuests();
             if (name === 'friends') this.renderFriends();
             if (name === 'crafting') this.renderCrafting();
-            if (name === 'shop') this.renderShop(document.getElementById('shop-list'));
+            if (name === 'shop') this.renderShop('buy');
             if (name === 'clinic') this.renderClinic();
             
             if (name === 'camp') {
@@ -395,7 +431,7 @@ Object.assign(UI, {
             }
             
             this.updateButtonStates(name);
-            this.update();
+            this.update(true);
             if (this.DesktopDock && typeof this.DesktopDock.init === 'function') {
                 this.DesktopDock.init();
                 this.DesktopDock.render(true);

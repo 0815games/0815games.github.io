@@ -221,24 +221,24 @@ Object.assign(window.GameData.items, {
     synth_arms: { name: "Synth-Armschienen", type: "arms", slot: "arms", def: 6, cost: 340, bonus: {INT: 1, PER: 1}, desc: "Leichtes Polymer-Komposit." },
     synth_legs: { name: "Synth-Beinschienen", type: "legs", slot: "legs", def: 6, cost: 360, bonus: {INT: 1, AGI: 1}, desc: "Präzise Gelenkdämpfung." },
 
-    ranger_coat: { name: "Ranger-Staubmantel", type: "body", slot: "body", def: 14, cost: 720, bonus: {PER: 2, AGI: 2, END: 3}, desc: "Verstärkter Wüsten-Ranger-Mantel mit Ballistik-Einlage." },
+    ranger_coat: { name: "Ranger-Staubmantel", type: "body", slot: "body", def: 14, cost: 720, bonus: {PER: 2, AGI: 2, END: 3, CHA: 1}, desc: "Verstärkter Wüsten-Ranger-Mantel mit Ballistik-Einlage." },
     ranger_helmet: { name: "Ranger-Helm", type: "head", slot: "head", def: 6, cost: 360, bonus: {PER: 3, RAD_RESIST: 15}, desc: "Nachtsicht-Visier und Atemfilter." },
     ranger_gloves: { name: "Ranger-Armschienen", type: "arms", slot: "arms", def: 5, cost: 240, bonus: {PER: 1, AGI: 1}, desc: "Gefütterte Scharfschützen-Stulpen." },
     ranger_boots: { name: "Ranger-Stiefel", type: "feet", slot: "feet", def: 4, cost: 210, bonus: {AGI: 2}, desc: "Leise Ödland-Laufstiefel." },
 
     vault_suit: { name: "Vault-Anzug", type: "body", slot: "body", def: 1, cost: 0, bonus: {END: 1, INT: 1}, desc: "Blau und eng." },
     vault_armored_suit: { name: "Gepanzerter Vault-Anzug", type: "body", slot: "body", def: 6, cost: 220, bonus: {END: 2, INT: 2, RAD_RESIST: 10}, desc: "Vault-Anzug mit vernieteten Leder- & Keramikplatten." },
-    power_armor: { name: "Power Rüstung T-45", type: "body", slot: "body", def: 25, cost: 2500, bonus: {END: 12, STR: 4, RAD: 100, AGI: -3}, desc: "Ein Panzer zum Anziehen." },
+    power_armor: { name: "Power Rüstung T-45", type: "body", slot: "body", def: 25, cost: 2500, bonus: {END: 12, STR: 4, RAD_RESIST: 100, AGI: -3}, desc: "Ein Panzer zum Anziehen." },
     power_armor_t51: { name: "Power Rüstung T-51b", type: "body", slot: "body", def: 32, cost: 3400, bonus: {END: 14, STR: 5, RAD_RESIST: 140, AGI: -2}, desc: "Vor-Kriegs-Meisterwerk mit Verbundkeramik." },
     power_helm_t51: { name: "T-51b Power-Helm", type: "head", slot: "head", def: 10, cost: 1200, bonus: {END: 3, PER: 2, RAD_RESIST: 40}, desc: "Druckversiegelter Helm mit HUD-Visier." },
     power_arms_t51: { name: "T-51b Servo-Arme", type: "arms", slot: "arms", def: 8, cost: 900, bonus: {STR: 3, END: 2}, desc: "Hydraulisch verstärkte Armpanzerung." },
     power_legs_t51: { name: "T-51b Servo-Beine", type: "legs", slot: "legs", def: 8, cost: 950, bonus: {END: 3, DEF: 2}, desc: "Stoßdämpfende Beinservos." },
     power_boots_t51: { name: "T-51b Stahlschuhe", type: "feet", slot: "feet", def: 6, cost: 650, bonus: {END: 2, RAD_RESIST: 15}, desc: "Schwere Magnetstiefel der T-51b-Reihe." },
-    hazmat_suit: { name: "Strahlenschutzanzug", type: "body", slot: "body", def: 2, cost: 400, bonus: {RAD: 1000, END: -2}, desc: "Perfekt für das Leuchtende Meer." },
+    hazmat_suit: { name: "Strahlenschutzanzug", type: "body", slot: "body", def: 2, cost: 400, bonus: {RAD_RESIST: 85, END: -2}, desc: "Perfekt für das Leuchtende Meer." },
     
-    cap_baseball: { name: "Baseballkappe", type: "head", slot: "head", def: 1, cost: 20, bonus: {PER: 1}, desc: "Schützt vor Sonne." },
+    cap_baseball: { name: "Baseballkappe", type: "head", slot: "head", def: 1, cost: 20, bonus: {PER: 1, LUC: 1}, desc: "Schützt vor Sonne und bringt Glück." },
     helmet_mining: { name: "Minenhelm", type: "head", slot: "head", def: 2, cost: 50, bonus: {END: 1}, desc: "Mit Lampe." },
-    gas_mask: { name: "Gasmaske", type: "head", slot: "head", def: 2, cost: 120, bonus: {RAD: 20}, desc: "Filtert die Luft." },
+    gas_mask: { name: "Gasmaske", type: "head", slot: "head", def: 2, cost: 120, bonus: {RAD_RESIST: 20}, desc: "Filtert die Luft." },
     
     jeans: { name: "Jeans", type: "legs", slot: "legs", def: 1, cost: 30, bonus: {AGI: 1}, desc: "Bequemer Denim." },
     boots_worn: { name: "Alte Stiefel", type: "feet", slot: "feet", def: 1, cost: 20, bonus: {}, desc: "Besser als barfuß." },
@@ -451,8 +451,8 @@ Object.assign(window.GameData.items, {
     unique_arroyo_coat: {
         name: "Mantel des Oasen-Hüters ★", type: "body", slot: "body",
         def: 11, cost: 980, isUnique: true, isLegendary: true,
-        bonus: { RAD_RESIST: 30, END: 1, PER: 1 },
-        desc: "Unikat aus Oase Neu-Arroyo: +11 DEF, +30 RAD-Resistenz, +1 END & +1 PER."
+        bonus: { RAD_RESIST: 30, END: 1, PER: 1, CHA: 2 },
+        desc: "Unikat aus Oase Neu-Arroyo: +11 DEF, +30 RAD-Resistenz, +1 END, +1 PER & +2 CHA."
     },
     unique_citadel_fist: {
         name: "Stahlbrecher ★", type: "weapon", slot: "weapon",
@@ -464,8 +464,8 @@ Object.assign(window.GameData.items, {
     unique_tundra_helm: {
         name: "Späher-Helm MK-II ★", type: "head", slot: "head",
         def: 7, cost: 760, isUnique: true, isLegendary: true,
-        bonus: { PER: 2, RAD_RESIST: 15 },
-        desc: "Unikat-Taktikhelm aus der Geisterstadt: +7 DEF, +2 PER & +15 RAD-Resistenz."
+        bonus: { PER: 2, RAD_RESIST: 15, LUC: 1 },
+        desc: "Unikat-Taktikhelm aus der Geisterstadt: +7 DEF, +2 PER, +15 RAD-Resistenz & +1 LUC."
     }
 });
 

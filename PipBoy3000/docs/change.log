@@ -20,6 +20,12 @@
 
 # CHANGELOG
 
+## v15.06 (Performance & Offline-PWA, Balancing, Mobile-Landscape, Save-Backup & Barrierefreiheit, 2026-11-24)
+- **Offline-Fonts & PWA (`shell/fonts/`, `shell/style.css`, `shell/index.html`, `shell/admin.html`, `shell/sw.js`, `build.mjs`)**: Lokale `VT323`-WOFF2-Schriftdateien (`34 KB`) über `@font-face` eingebunden und im Service Worker vorab gecacht; externes Google-Fonts-CDN entfernt.
+- **Loop- & HUD-Optimierung (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/ui/ui_render_overlays.js`)**: Adaptive Leerlauf-Drosselung in `Game.drawLoop()`, Signature-Dirty-Checking in `UI.update()` und ereignisgesteuerte Geisterstadt-Erkennung (`UI.syncGhostTownState`) statt permanentem 1s-Timer.
+- **Balancing & Daten-Clean-up (`src/data/data_core.js`, `src/data/data_items.js`, `src/data/data_recipes.js`, `src/game/game_core.js`, `src/ui/ui_render_views.js`, `templates/shop.html`)**: `hazmat_suit` (+85), `power_armor` (+100) und `gas_mask` (+20) auf `RAD_RESIST` vereinheitlicht (mit Legacy-`RAD`-Fallback); `CHA` vollständig in `statLabels`, S.P.E.C.I.A.L.-Screen und Start-Stats ergänzt, `CHA`/`LUC`-Ausrüstungsboni erweitert, `craft_ammo` auf `ammo` bereinigt, `craft_bp_expedition` freigeschaltet und Shop-Start-Tab auf `'buy'` korrigiert.
+- **Mobile-Landscape, JSON-Backup, Barrierefreiheit & V.A.T.S.-Audio (`src/ui/ui_settings.js`, `src/ui/ui_render_views.js`, `shell/style.css`, `shell/index.html`)**: `PipSettings` um Schriftgröße (`Normal`/`+12%`/`+24%`) & `highContrast` erweitert, `PipSaveBackup` für sicheren JSON-Export/-Import ergänzt, `vats_open`/`vats_lock`-Sounds integriert, `aria-live`/`role="progressbar"`-Landmarks gesetzt und `@media (max-height: 430px) and (orientation: landscape)` verfeinert.
+
 ## v15.05 (6 Bugfixes & UI-Überarbeitungen: Weltkarte, PIN 2.0, Rucksack-Evolution, Loadouts, Abzeichen & Haarklammern, 2026-11-24)
 - **Haarklammern stapelbar bis 20 (`src/data/data_items.js`, `src/game/game_core.js`)**: `lockpick` stapelt nun bis zu `20` pro Inventarplatz (`stackLimit: 20`), bestehende lose Klammern werden durch `ordneInventarStapel` beim Laden zusammengeführt.
 - **Ödland-Abzeichen sichtbar erklärt (`src/game/game_inv_logic.js`, `src/ui/ui_render_views.js`)**: Alle 12 Abzeichen zeigen Bedingung & Live-Fortschritt direkt auf der Karte (statt versteckt im `title`-Attribut) sowie ein antippbares Erklär-Modal (`UI.showBadgesGuide`) inkl. der 3 Rang-Siegel.

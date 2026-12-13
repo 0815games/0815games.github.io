@@ -3,7 +3,7 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 15.05
+Stand: Version 15.06
 
 ## 1. Waffen
 
@@ -86,34 +86,34 @@ Der Preis folgt dem Schaden fast linear — es gibt keine Waffe, die ihr Geld ni
 | Leder-Rucksack | back | 100 | slots+6 | 0 | — | — |
 | Verstärkter Rucksack | back | 250 | slots+10 AGI-1 | -1 | — | — |
 | Brahmin-Kiepe | back | 550 | slots+22 AGI-2 | -2 | — | — |
-| Strahlenschutzanzug | body | 400 | RAD+1000 END-2 | 998 | def | 0.40 |
-| Power Rüstung T-45 | body | 2500 | END+12 STR+4 RAD+100 AGI-3 | 113 | def | 22.12 |
 | Power Rüstung T-51b | body | 3400 | END+14 STR+5 RAD_RESIST+140 AGI-2 | 17 | def | 200.00 |
+| Power Rüstung T-45 | body | 2500 | END+12 STR+4 RAD_RESIST+100 AGI-3 | 13 | def | 192.31 |
+| Ranger-Staubmantel | body | 720 | PER+2 AGI+2 END+3 CHA+1 | 8 | def | 90.00 |
 | Kampfrüstung | body | 600 | END+6 STR+1 | 7 | def | 85.71 |
 | Synth-Rüstung | body | 800 | END+5 INT+2 | 7 | def | 114.29 |
-| Ranger-Staubmantel | body | 720 | PER+2 AGI+2 END+3 | 7 | def | 102.86 |
 | Lederrüstung | body | 150 | END+2 AGI+2 | 4 | def | 37.50 |
 | Gepanzerter Vault-Anzug | body | 220 | END+2 INT+2 RAD_RESIST+10 | 4 | def | 55.00 |
+| Mantel des Oasen-Hüters ★ | body | 980 | RAD_RESIST+30 END+1 PER+1 CHA+2 | 4 | def | 245.00 |
 | Metallrüstung | body | 300 | END+5 AGI-2 | 3 | def | 100.00 |
 | Raider-Rüstung | body | 80 | END+1 STR+1 | 2 | def | 40.00 |
 | Vault-Anzug | body | 0 | END+1 INT+1 | 2 | def | 0.00 |
-| Mantel des Oasen-Hüters ★ | body | 980 | RAD_RESIST+30 END+1 PER+1 | 2 | def | 490.00 |
+| Strahlenschutzanzug | body | 400 | RAD_RESIST+85 END-2 | -2 | def | — |
 | Kampfstiefel | feet | 150 | AGI+1 END+1 | 2 | def | 75.00 |
 | Ranger-Stiefel | feet | 210 | AGI+2 | 2 | def | 105.00 |
 | T-51b Stahlschuhe | feet | 650 | END+2 RAD_RESIST+15 | 2 | def | 325.00 |
 | Lederstiefel | feet | 70 | AGI+1 | 1 | def | 70.00 |
 | Alte Stiefel | feet | 20 |  | 0 | def | — |
-| Gasmaske | head | 120 | RAD+20 | 20 | def | 6.00 |
 | T-51b Power-Helm | head | 1200 | END+3 PER+2 RAD_RESIST+40 | 5 | def | 240.00 |
 | Kampfhelm | head | 300 | END+2 PER+1 | 3 | def | 100.00 |
 | Synth-Feldhelm | head | 400 | PER+2 INT+1 | 3 | def | 133.33 |
 | Ranger-Helm | head | 360 | PER+3 RAD_RESIST+15 | 3 | def | 120.00 |
-| Späher-Helm MK-II ★ | head | 760 | PER+2 RAD_RESIST+15 | 2 | def | 380.00 |
+| Späher-Helm MK-II ★ | head | 760 | PER+2 RAD_RESIST+15 LUC+1 | 3 | def | 253.33 |
+| Baseballkappe | head | 20 | PER+1 LUC+1 | 2 | def | 10.00 |
 | Lederkappe | head | 60 | PER+1 | 1 | def | 60.00 |
 | Metallhelm | head | 150 | END+2 PER-1 | 1 | def | 150.00 |
-| Baseballkappe | head | 20 | PER+1 | 1 | def | 20.00 |
 | Minenhelm | head | 50 | END+1 | 1 | def | 50.00 |
 | Sackgassen-Helm | head | 40 | PER-1 END+1 | 0 | def | — |
+| Gasmaske | head | 120 | RAD_RESIST+20 | 0 | def | — |
 | T-51b Servo-Beine | legs | 950 | END+3 DEF+2 | 5 | def | 190.00 |
 | Kampfbeinschützer | legs | 280 | END+2 AGI+1 | 3 | def | 93.33 |
 | Synth-Beinschienen | legs | 360 | INT+1 AGI+1 | 2 | def | 180.00 |
@@ -156,11 +156,11 @@ Alle 14 Perks werden im Code gelesen.
 |---|---|---:|---:|
 | STR | `src/game/game_combat.js:801`<br>`src/ui/ui_view_town.js:1495` | 2 | 19 |
 | PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:716`<br>`src/game/game_combat.js:966`<br>`src/ui/ui_render_views.js:1161` | 6 | 16 |
-| END | `src/game/game_core.js:236`<br>`src/game/game_world_logic.js:749` | 2 | 76 |
-| CHA | `src/game/game_world_logic.js:842`<br>`src/game/world_air.js:447` | 2 | 0 |
+| END | `src/game/game_core.js:269`<br>`src/game/game_world_logic.js:749` | 2 | 76 |
+| CHA | `src/game/game_world_logic.js:842`<br>`src/game/world_air.js:447` | 2 | 3 |
 | INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703` | 3 | 8 |
 | AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1070`<br>`src/ui/ui_view_town.js:1496` | 3 | 2 |
-| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:1334`<br>`src/game/game_core.js:242`<br>`src/ui/ui_render_minigames.js:341` | 5 | 0 |
+| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:1334`<br>`src/game/game_core.js:275`<br>`src/ui/ui_render_minigames.js:341` | 5 | 2 |
 
 ## 5. Verbrauchsgüter
 
