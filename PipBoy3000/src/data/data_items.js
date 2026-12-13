@@ -59,7 +59,7 @@ Object.assign(window.GameData.items, {
 
     // --- CAMP & TOOLS ---
     camp_kit: { name: "Zelt-Bausatz", type: "tool", cost: 150, desc: "Errichtet ein Lager im Ödland.", weight: 5 },
-    lockpick: { name: "Haarklammer", type: "tool", cost: 5, desc: "Zum Knacken von Schlössern." },
+    lockpick: { name: "Haarklammer", type: "tool", stackLimit: 20, cost: 5, desc: "Zum Knacken von Schlössern. Stapelbar bis 20." },
 
     // --- MONSTER DROPS & FOOD ---
     meat_roach: { name: "Kakerlakenfleisch", type: "component", cost: 5, desc: "Ekelhaft, aber roh essbar. Gekocht deutlich bekömmlicher." , raw: { heal: 8, rad: 6 } },

@@ -65,12 +65,15 @@ test('Landscape-Modus & Safe-Area (Dynamic Island / Notch) sind sauber abgesiche
   assert.match(css, /@media\s*\(max-height:\s*540px\)[\s\S]*\.pip-hardware-bar\s*\{\s*display:\s*none;/);
   assert.match(css, /@media\s*\(max-height:\s*540px\)[\s\S]*\.login-box\s*\{[\s\S]*overflow-y:\s*auto/);
   assert.match(css, /@media\s*\(max-height:\s*540px\)\s*and\s*\(min-width:\s*600px\)[\s\S]*\.bug-modal-grid/);
-  assert.match(css, /@media\s*\(max-height:\s*540px\)[\s\S]*\.worldmap-header\.pip-header--floating/);
+  assert.match(css, /@media\s*\(max-height:\s*540px\)[\s\S]*\.worldmap-hud-tl/);
 
   assert.match(indexHtml, /login-brand-col/);
   assert.match(indexHtml, /login-form-col/);
   assert.match(wmHtml, /worldmap-stage/);
+  assert.match(wmHtml, /worldmap-hud-tl/);
+  assert.match(wmHtml, /worldmap-hud-tr/);
   assert.match(wmHtml, /worldmap-gps-bar/);
+  assert.doesNotMatch(wmHtml, /worldmap-header/);
   assert.match(campHtml, /camp-actions-grid/);
 });
 

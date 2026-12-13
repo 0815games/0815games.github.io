@@ -1412,8 +1412,26 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
     50% { box-shadow: inset 0 0 0 2px #ffd700, inset 0 0 20px rgba(234,179,8,.45); }
 }
 .worldmap-nav-eingabe { padding: .1rem .45rem; min-width: 0; min-height: 0; font-size: 1rem; white-space: nowrap; }
+.worldmap-hud-btn {
+    padding: .2rem .55rem;
+    min-width: 2rem;
+    min-height: 1.95rem;
+    font-size: .95rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    background: rgba(2, 12, 2, 0.9);
+    border: 1px solid rgba(57, 255, 20, 0.65);
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(4px);
+    margin: 0;
+}
+.worldmap-hud-close {
+    border-color: rgba(239, 68, 68, 0.75) !important;
+    color: #f87171 !important;
+}
 @media (max-width: 540px) {
     .worldmap-kopf { padding-left: .5rem; padding-right: .5rem; gap: .5rem; }
+    .worldmap-hud-btn { padding: .16rem .42rem; min-width: 1.75rem; min-height: 1.75rem; font-size: .85rem; }
     .char-tab { font-size: clamp(.9rem, 4vw, 1.5rem); letter-spacing: .04em; }
 }
 @media (prefers-reduced-motion: reduce) { .char-tab-punkte { animation: none; } }
@@ -1571,13 +1589,10 @@ body.reduced-fx * {
         font-size: 0.85rem;
         line-height: 1.15;
         letter-spacing: 0.04em;
-        padding: 0.2rem 0.5rem;
+        padding: 0.25rem 0.5rem;
         border-width: 1px;
-        max-width: min(17rem, calc(100vw - 1.5rem));
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        background: rgba(2, 10, 2, 0.82);
+        max-width: min(17.5rem, calc(100vw - 1.5rem));
+        background: rgba(2, 10, 2, 0.86);
     }
 }
 
@@ -1996,21 +2011,22 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
         padding: 0.22rem 0.45rem;
     }
 
-    /* Weltkarte im Querformat: Leiste über dem Canvas statt darüber schwebend */
-    .pip-window--map .worldmap-header.pip-header--floating {
-        position: relative;
-        top: auto;
-        left: auto;
-        right: auto;
-        padding: 0.2rem 0.45rem;
-        border: 0;
-        border-bottom: 1px solid rgba(57, 255, 20, 0.55);
-        background: rgba(2, 10, 2, 0.96);
-        box-shadow: none;
+    /* Weltkarte im Querformat: keine Vollbreiten-Leiste, kompakte Eck-HUDs */
+    .pip-window--map .worldmap-hud-tl,
+    .pip-window--map .worldmap-hud-tr {
+        top: 0.35rem;
+    }
+    .pip-window--map .worldmap-hud-tl { left: 0.4rem; }
+    .pip-window--map .worldmap-hud-tr { right: 0.4rem; }
+    .pip-window--map .worldmap-hud-btn {
+        min-height: 1.65rem;
+        min-width: 1.65rem;
+        padding: 0.12rem 0.4rem;
+        font-size: 0.82rem;
     }
     .pip-window--map #worldmap-active-target {
-        top: 0.35rem;
-        left: 0.45rem;
+        top: 2.3rem;
+        left: 0.4rem;
         transform: none;
         max-width: calc(100% - 5.25rem);
     }

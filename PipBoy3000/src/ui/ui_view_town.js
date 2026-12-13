@@ -244,12 +244,14 @@ Object.assign(UI, {
                 
                 for(let reqId in recipe.req) {
                     const countNeeded = recipe.req[reqId];
-                    const countHave = Game.state.inventory.reduce((n, i) => n + (i.id === reqId ? i.count : 0), 0);
+                    const invHave = Game.state.inventory.reduce((n, i) => n + (i.id === reqId ? i.count : 0), 0);
                     const reqDef = Game.items[reqId];
+                    const fromEquippedBp = Boolean(outItem.type === 'back' && reqDef && reqDef.type === 'back' && invHave < countNeeded && Game.state.equip && Game.state.equip.back && Game.state.equip.back.id === reqId);
+                    const countHave = fromEquippedBp ? countNeeded : invHave;
                     const reqName = reqDef ? reqDef.name : reqId;
                     let color = "text-green-400";
                     if (countHave < countNeeded) { canCraft = false; color = "text-red-400 font-bold"; }
-                    reqHtml += `<div class="${color} text-xs uppercase">• ${reqName}: ${countHave}/${countNeeded}</div>`;
+                    reqHtml += `<div class="${color} text-xs uppercase">• ${reqName}: ${countHave}/${countNeeded}${fromEquippedBp ? ' (ANGELEGT)' : ''}</div>`;
                 }
                 
                 if(Game.state.lvl < recipe.lvl) { canCraft = false; reqHtml += `<div class="text-red-400 text-xs mt-1 font-bold">Benötigt Level ${recipe.lvl}</div>`; }

@@ -96,8 +96,8 @@ Object.assign(UI, {
                 <span class="inline-flex items-center gap-1.5 flex-wrap">
                     <span class="text-xs font-bold">${usedSlots} / ${maxSlots}</span>
                     ${backpackName
-                        ? `<span class="inline-flex items-center gap-1 text-[11px] text-[#39ff14] font-bold tracking-wider border-l border-green-900 pl-1.5">${UI.itemSymbol(backpackId, 'back', 'klein')} ${backpackName}</span>`
-                        : '<span class="text-[10px] text-gray-500 border-l border-gray-800 pl-1.5">KEIN RUCKSACK</span>'}
+                        ? `<button type="button" id="btn-backpack-manager" onclick="UI.openBackpackManager()" class="inline-flex items-center gap-1 text-[11px] text-[#39ff14] font-bold tracking-wider border border-green-700/80 bg-green-950/35 hover:border-[#39ff14] px-1.5 py-0.5 rounded">${UI.itemSymbol(backpackId, 'back', 'klein')} ${backpackName} <span class="text-cyan-300">⚙</span></button>`
+                        : `<button type="button" id="btn-backpack-manager" onclick="UI.openBackpackManager()" class="text-[11px] text-yellow-300 border border-yellow-700/80 bg-yellow-950/30 hover:border-yellow-400 px-1.5 py-0.5 rounded font-bold">🎒 RUCKSACK BAUEN</button>`}
                 </span>
             `;
             countDisplay.className = usedSlots >= maxSlots ? "text-red-500 font-bold animate-pulse" : "text-[#39ff14] font-mono";

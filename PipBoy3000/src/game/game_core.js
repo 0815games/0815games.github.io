@@ -262,7 +262,7 @@ window.Game = {
     },
 
     getUsedSlots: function() { if(!this.state || !this.state.inventory) return 0; return this.state.inventory.length; },
-    getStackLimit: function(itemId) { if(itemId==='caps')return 99999; if(this.items[itemId] && this.items[itemId].type==='ammo')return 100; const i=this.items[itemId]; if(!i)return 1; if(i.type==='component'||i.type==='rare'||i.type==='consumable'||i.type==='junk')return 20; if(i.type==='weapon_mod'||i.type==='armor_mod'||i.type==='grenade')return 10; if(i.type==='ammo')return 100; return 1; },
+    getStackLimit: function(itemId) { if(itemId==='caps')return 99999; const i=this.items[itemId]; if(!i)return 1; if(typeof i.stackLimit==='number'&&i.stackLimit>0)return i.stackLimit; if(i.type==='ammo')return 100; if(i.type==='component'||i.type==='rare'||i.type==='consumable'||i.type==='junk')return 20; if(i.type==='weapon_mod'||i.type==='armor_mod'||i.type==='grenade')return 10; return 1; },
     // Nur eindeutige Standard-Einträge zusammenlegen. Fremde Eigenschaften,
     // UIDs und Mods bleiben unverändert; alte übergroße Stapel werden erhalten.
     istEinfacherStapel: function(item) {
@@ -711,12 +711,25 @@ window.Game = {
                 }
                 if(typeof UI !== 'undefined' && UI.showQuestComplete) UI.showQuestComplete(def);
             }
+            if (Array.isArray(this.state.pinnedQuestIds)) {
+                this.state.pinnedQuestIds = this.state.pinnedQuestIds.filter(id => id !== q.id);
+            }
             if(this.state.trackedQuestId === q.id) {
                 this.state.trackedQuestId = null;
                 if (typeof Navigation !== 'undefined' && Navigation.zielAusQuest && Navigation.stand) {
                     const alt = Navigation.zielAusQuest(q.id);
                     const akt = Navigation.stand();
                     if (alt && akt && akt.x === alt.x && akt.y === alt.y) Navigation.loeschen();
+                }
+            }
+            if(!this.state.trackedQuestId && Array.isArray(this.state.pinnedQuestIds) && this.state.pinnedQuestIds.length > 0) {
+                const nextPinned = this.state.pinnedQuestIds.find(id => this.state.activeQuests.some(aq => aq && aq.id === id));
+                if (nextPinned) {
+                    this.state.trackedQuestId = nextPinned;
+                    if (typeof Navigation !== 'undefined' && Navigation.zielAusQuest && !Navigation.stand()) {
+                        const neu = Navigation.zielAusQuest(nextPinned);
+                        if (neu) { Navigation.setzen(neu.x, neu.y); Navigation.aktualisiere(); }
+                    }
                 }
             }
             if(!this.state.trackedQuestId && this.state.activeQuests.length > 0) {

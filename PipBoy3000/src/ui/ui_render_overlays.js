@@ -140,23 +140,59 @@ Object.assign(UI, {
         }
         const title = def ? def.title : 'Unbekannt';
         let prog = '';
+        let pct = 0;
+        let subLine = '';
         if (def && def.type === 'collect_multi') {
             let td = 0;
-            const tr = def.reqItems ? Object.keys(def.reqItems).length : 1;
-            if (def.reqItems) {
-                Object.entries(def.reqItems).forEach(([id, amt]) => {
-                    const inInv = (Game.state.inventory || []).filter(i => i.id === id).reduce((s, i) => s + i.count, 0);
-                    if (inInv >= amt) td++;
-                });
-            }
+            const entries = def.reqItems ? Object.entries(def.reqItems) : [];
+            const tr = entries.length || 1;
+            const pending = [];
+            entries.forEach(([id, amt]) => {
+                const inInv = (Game.state.inventory || []).filter(i => i.id === id).reduce((s, i) => s + i.count, 0);
+                if (inInv >= amt) td++;
+                else {
+                    const nm = (Game.items && Game.items[id] && Game.items[id].name) || id;
+                    pending.push(`${inInv}/${amt} ${nm}`);
+                }
+            });
             prog = `[${td}/${tr}]`;
+            pct = Math.min(100, Math.round((td / tr) * 100));
+            if (pending.length) subLine = `▸ ${pending[0]}`;
         } else if (def && def.type === 'multi_trial' && qData && Array.isArray(qData.steps)) {
             const td = qData.steps.filter(s => s.progress >= s.max).length;
-            prog = `[${td}/${qData.steps.length}]`;
+            const tot = Math.max(1, qData.steps.length);
+            prog = `[${td}/${tot}]`;
+            pct = Math.min(100, Math.round((td / tot) * 100));
+            const nextStep = qData.steps.find(s => s.progress < s.max);
+            if (nextStep) subLine = `▸ ${nextStep.progress}/${nextStep.max} ${nextStep.label}`;
         } else {
-            prog = `[${qData ? (qData.progress || 0) : 0}/${qData ? (qData.max || 1) : 1}]`;
+            const cur = qData ? (qData.progress || 0) : 0;
+            const max = qData ? (qData.max || 1) : 1;
+            prog = `[${cur}/${max}]`;
+            pct = Math.min(100, Math.round((cur / Math.max(1, max)) * 100));
         }
-        el.textContent = `📌 MISSION: ${title.toUpperCase()} ${prog}`;
+        if (!subLine && typeof Navigation !== 'undefined' && typeof Navigation.zielAusQuest === 'function') {
+            const navZiel = Navigation.zielAusQuest(qId);
+            if (navZiel) subLine = `🧭 Ziel [${navZiel.x}, ${navZiel.y}]`;
+        }
+        const pinnedIds = Array.isArray(Game.state.pinnedQuestIds) ? Game.state.pinnedQuestIds.filter(id => Array.isArray(Game.state.activeQuests) && Game.state.activeQuests.some(aq => aq && aq.id === id)) : [];
+        const hasMulti = pinnedIds.length > 1;
+        const safeTitle = String(title).toUpperCase().replace(/[<>&]/g, '');
+        const safeSub = String(subLine).replace(/[<>&]/g, '');
+
+        el.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+                <span class="truncate font-bold">📌 MISSION: ${safeTitle} ${prog}</span>
+                <span class="inline-flex items-center gap-1 shrink-0">
+                    ${hasMulti ? `<button type="button" data-pin-cycle onclick="event.stopPropagation(); Game.trackQuest('${qId}', 'cycle');" class="px-1 border border-cyan-600/80 text-cyan-300 hover:bg-cyan-950 text-[11px] leading-tight" title="Nächste angepinnte Mission (${pinnedIds.length})">↻${pinnedIds.length}</button>` : ''}
+                    <button type="button" data-pin-unpin onclick="event.stopPropagation(); Game.trackQuest('${qId}');" class="px-1 border border-red-800/80 text-red-400 hover:bg-red-950 text-[11px] leading-tight" title="Pin lösen" aria-label="Mission lösen">✕</button>
+                </span>
+            </div>
+            <div class="w-full h-1 bg-green-950/90 mt-1 overflow-hidden">
+                <div class="h-full bg-yellow-400 transition-all duration-300" style="width:${pct}%"></div>
+            </div>
+            ${safeSub ? `<div class="text-[11px] text-green-300/90 truncate mt-0.5">${safeSub}</div>` : ''}
+        `;
         el.classList.remove('hidden');
     },
 
@@ -382,6 +418,15 @@ Object.assign(UI, {
             btnYes.onclick = () => { Game.useItem(invIndex); setTimeout(() => UI.leaveDialog(), 50); };
             btnContainer.appendChild(btnYes);
         }
+
+        if (item.type === 'back' && typeof UI.openBackpackManager === 'function') {
+            const btnBpSys = document.createElement('button');
+            btnBpSys.type = 'button';
+            btnBpSys.className = "action-button border-cyan-500 text-cyan-300 px-4 py-2 font-bold w-full text-sm";
+            btnBpSys.textContent = "🎒 RUCKSACK-SYSTEM & AUSBAU";
+            btnBpSys.onclick = () => { UI.openBackpackManager(); };
+            btnContainer.appendChild(btnBpSys);
+        }
         
         const row = document.createElement('div');
         row.className = "flex gap-2 w-full";
@@ -445,6 +490,7 @@ Object.assign(UI, {
             <h2 class="text-2xl font-bold text-yellow-400 mb-2 border-b border-yellow-500 pb-2 tracking-wider">${name}</h2>
             ${upgInfo}
             <div class="flex flex-col gap-2 w-full">
+                ${slot === 'back' && typeof UI.openBackpackManager === 'function' ? `<button id="btn-eq-bp-mgr" type="button" class="action-button w-full border-cyan-400 text-cyan-300 py-2.5 font-bold text-base">🎒 RUCKSACK-SYSTEM &amp; AUSBAU</button>` : ''}
                 <button id="btn-unequip" class="action-button w-full border-yellow-500 text-yellow-400 py-3 font-bold text-lg">
                     ABLEGEN (INS INVENTAR)
                 </button>
@@ -455,8 +501,158 @@ Object.assign(UI, {
         `;
         overlay.appendChild(box);
 
+        const bpBtn = document.getElementById('btn-eq-bp-mgr');
+        if (bpBtn) bpBtn.onclick = () => { UI.openBackpackManager(); };
         document.getElementById('btn-unequip').onclick = () => { Game.unequipItem(slot); setTimeout(() => UI.leaveDialog(), 50); };
         document.getElementById('btn-cancel-eq').onclick = () => { UI.leaveDialog(); };
+    },
+
+    openBackpackManager: function() {
+        if (!Game || !Game.state || !window.BackpackSystem) return;
+        if (Game.state) Game.state.inDialog = true;
+
+        const overlay = this.restoreOverlay();
+        overlay.style.display = 'flex';
+        overlay.innerHTML = '';
+        this._trapEscKey();
+
+        const cap = window.BackpackSystem.getCapacityBreakdown(Game.state);
+        const tiers = window.BackpackSystem.getTierStatusList(Game.state);
+        const eqBp = Game.state.equip && Game.state.equip.back;
+        const eqName = eqBp ? ((eqBp.props && eqBp.props.name) || eqBp.name || (Game.items[eqBp.id]?.name) || eqBp.id) : null;
+        const upgLvl = (eqBp && window.EquipmentUpgrade) ? window.EquipmentUpgrade.getLevel(eqBp) : 0;
+        const upgMax = window.EquipmentUpgrade ? window.EquipmentUpgrade.MAX_LEVEL : 5;
+        const upgCheck = (eqBp && window.EquipmentUpgrade) ? window.EquipmentUpgrade.canAfford(eqBp, Game.state) : { ok: false };
+        const eqMods = (eqBp && eqBp.mods) ? Object.values(eqBp.mods).filter(Boolean).map(mId => Game.items[mId]?.name || mId) : [];
+
+        const box = document.createElement('div');
+        box.id = 'backpack-manager-modal';
+        box.className = 'pip-modal-box max-w-xl w-full max-h-[88vh] flex flex-col gap-2.5 pointer-events-auto mx-2';
+        box.onclick = (e) => e.stopPropagation();
+
+        const breakdownChips = [
+            `Basis: +${cap.base}`,
+            `STR: +${cap.str}`,
+            cap.strongBack ? `Starker Rücken: +${cap.strongBack}` : null,
+            cap.backpackBase ? `Rucksack: +${cap.backpackBase}` : null,
+            cap.backpackUpg ? `Upgrade +${upgLvl}: +${cap.backpackUpg}` : null,
+            cap.backpackMods ? `Taschen-Mods: +${cap.backpackMods}` : null,
+            cap.armorBonus ? `Rüstung: +${cap.armorBonus}` : null,
+            cap.companion ? `Begleiter: +${cap.companion}` : null
+        ].filter(Boolean).map(t => `<span class="px-1.5 py-0.5 border border-green-900/80 bg-black/60 text-green-300">${t}</span>`).join('');
+
+        let activeBpHtml = '';
+        if (eqBp) {
+            let upgActionHtml = '';
+            if (upgLvl >= upgMax) {
+                upgActionHtml = `<span class="text-xs font-bold text-yellow-300 border border-yellow-600/70 px-2 py-1">★ MAX +${upgMax}</span>`;
+            } else if (upgCheck && upgCheck.tier) {
+                const reqText = `${upgCheck.tier.caps} KK · ` + Object.entries(upgCheck.tier.req).map(([id, n]) => {
+                    const have = (Game.state.inventory || []).reduce((s, it) => s + (it && it.id === id ? (Number(it.count) || 0) : 0), 0);
+                    const nm = (Game.items[id] && Game.items[id].name) || id;
+                    return `<span class="${have >= n ? 'text-green-300' : 'text-red-400'}">${nm} ${have}/${n}</span>`;
+                }).join(', ');
+                upgActionHtml = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 mt-1.5 pt-1.5 border-t border-green-900/60">
+                        <div class="text-[11px] font-mono text-green-400">Nächstes Upgrade (+${upgLvl + 1}: +2 Slots, +2 RAD): ${reqText}</div>
+                        <button type="button" data-bp-upgrade class="action-button px-3 py-1 text-xs font-bold ${upgCheck.ok ? 'border-yellow-400 text-yellow-300' : 'border-green-900 text-green-700 opacity-60'}" ${upgCheck.ok ? '' : 'disabled'}>⬆️ AUFRÜSTEN +${upgLvl + 1}</button>
+                    </div>
+                `;
+            }
+            activeBpHtml = `
+                <div class="border border-cyan-600/80 bg-cyan-950/20 p-2.5 flex flex-col gap-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            ${UI.itemSymbol(eqBp.id, 'back', 'mittel')}
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-[#39ff14] truncate">${eqName}</div>
+                                <div class="text-[11px] font-mono text-cyan-300">Stufe +${upgLvl}/${upgMax} · Mods: ${eqMods.length ? eqMods.join(', ') : 'Keine (Werkbank → Modden)'}</div>
+                            </div>
+                        </div>
+                    </div>
+                    ${upgActionHtml}
+                </div>
+            `;
+        } else {
+            activeBpHtml = `<div class="border border-yellow-700/70 bg-yellow-950/20 p-2.5 text-xs font-mono text-yellow-300">Kein Rucksack angelegt. Baue unten das Rucksack-Gestell (Tier 0) oder rüste einen Rucksack aus deinem Inventar aus.</div>`;
+        }
+
+        const tierRows = tiers.map(t => {
+            const reqChips = t.reqList.map(r => `<span class="${r.ok ? 'text-green-300' : 'text-red-400'}">${r.name} ${r.have}/${r.needed}${r.fromEquipped ? ' (angelegt)' : ''}</span>`).join(' · ');
+            let actionHtml = '';
+            if (t.isEquipped) {
+                actionHtml = `<span class="text-[11px] font-bold text-[#39ff14] border border-[#39ff14] px-2 py-0.5 shrink-0">✔ ANGELEGT</span>`;
+            } else if (t.inInventory) {
+                actionHtml = `<button type="button" data-bp-equip="${t.id}" class="action-button px-2.5 py-1 text-xs border-cyan-400 text-cyan-300 font-bold shrink-0">AUSRÜSTEN</button>`;
+            } else if (t.canBuild) {
+                actionHtml = `<button type="button" data-bp-evolve="${t.recipeId}" class="action-button px-2.5 py-1 text-xs border-[#39ff14] text-[#39ff14] font-bold shrink-0">${t.fromId ? 'AUSBAUEN' : 'BAUEN'}</button>`;
+            } else {
+                actionHtml = `<span class="text-[10px] font-mono text-green-700 border border-green-900/60 px-2 py-0.5 shrink-0">${t.hasLvl ? 'MATERIAL FEHLT' : `AB LVL ${t.reqLvl}`}</span>`;
+            }
+            return `
+                <div class="border ${t.isEquipped ? 'border-[#39ff14] bg-green-950/30' : (t.canBuild ? 'border-cyan-600/80 bg-black/70' : 'border-green-900/60 bg-black/45 opacity-85')} p-2 flex flex-col gap-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            ${UI.itemSymbol(t.id, 'back', 'klein')}
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-yellow-300 truncate">T${t.tier} (${t.branch}) · ${t.name} <span class="text-[#39ff14]">(+${t.slots} Plätze)</span></div>
+                                <div class="text-[10px] text-green-500 truncate">${t.desc}</div>
+                            </div>
+                        </div>
+                        ${actionHtml}
+                    </div>
+                    <div class="text-[10px] font-mono border-t border-green-900/50 pt-1 text-green-400">
+                        Lvl ${t.reqLvl} · Rezept: ${reqChips}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        box.innerHTML = `
+            <div class="flex items-center justify-between border-b border-green-800 pb-2">
+                <div>
+                    <div class="text-[10px] tracking-[0.25em] text-cyan-400 uppercase">Tragekapazität &amp; Evolution</div>
+                    <h2 class="text-xl font-bold text-[#39ff14] tracking-wider leading-none">🎒 RUCKSACK-SYSTEM (${cap.used}/${cap.total} PLÄTZE)</h2>
+                </div>
+                <button type="button" onclick="UI.leaveDialog()" class="action-button pip-header-btn border-red-700 text-red-400" aria-label="Rucksack-System schließen">✕</button>
+            </div>
+            <div class="flex flex-wrap gap-1 text-[10px] font-mono">${breakdownChips}</div>
+            ${activeBpHtml}
+            <div class="text-[10px] font-mono text-cyan-300/90">💡 Direkter Ausbau übernimmt +1..+5 Upgrades und eingebaute Mods automatisch vom angelegten Rucksack!</div>
+            <div class="flex-1 overflow-y-auto custom-scroll flex flex-col gap-1.5 pr-1 min-h-0">
+                ${tierRows}
+            </div>
+            <button type="button" onclick="UI.leaveDialog()" class="action-button w-full border-green-700 text-green-400 py-1.5 text-sm shrink-0">SCHLIESSEN (ESC)</button>
+        `;
+
+        overlay.appendChild(box);
+
+        const upgBtn = box.querySelector('[data-bp-upgrade]');
+        if (upgBtn) {
+            upgBtn.onclick = () => {
+                if (window.EquipmentUpgrade && window.EquipmentUpgrade.upgrade('equip', 'back')) {
+                    UI.openBackpackManager();
+                }
+            };
+        }
+        box.querySelectorAll('[data-bp-evolve]').forEach(btn => {
+            btn.onclick = () => {
+                const rId = btn.getAttribute('data-bp-evolve');
+                if (window.BackpackSystem.evolveEquipped(rId)) {
+                    UI.openBackpackManager();
+                }
+            };
+        });
+        box.querySelectorAll('[data-bp-equip]').forEach(btn => {
+            btn.onclick = () => {
+                const bpId = btn.getAttribute('data-bp-equip');
+                const idx = (Game.state.inventory || []).findIndex(it => it && it.id === bpId);
+                if (idx !== -1 && typeof Game.useItem === 'function') {
+                    Game.useItem(idx);
+                    UI.openBackpackManager();
+                }
+            };
+        });
     },
 
     showQuestComplete: function(questDef) {

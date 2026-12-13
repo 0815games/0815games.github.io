@@ -32,6 +32,19 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.05',
+    datum: '2026-11-24',
+    title: '6 Bugfixes & UI-Überarbeitungen: Weltkarte ohne Kopfleiste, PIN 2.0, Rucksack-Evolution, Loadouts, Abzeichen & Haarklammer-Stapel',
+    punkte: [
+      'Haarklammern stapelbar bis 20 (`src/data/data_items.js`, `src/game/game_core.js`): `lockpick` trägt jetzt `stackLimit: 20` (während `camp_kit` einzeln bleibt); bestehende lose Haarklammern werden beim Laden automatisch zusammengelegt.',
+      'Ödland-Abzeichen erklärt (`src/game/game_inv_logic.js`, `src/ui/ui_render_views.js`): Alle 12 Abzeichen in `#char-milestones` zeigen ihre Bedingung und den Live-Fortschritt (`x/y`) direkt sichtbar an (statt nur im Hover-Tooltip) und öffnen beim Antippen oder über „❓ ERKLÄRUNG“ ein Erklär-Modal samt Rang-Siegel-Übersicht.',
+      'Ausrüstungs-Loadouts repariert (`src/ui/ui_render_views.js`, `src/game/game_inv_logic.js`): Tote Aufrufe von `UI.renderCharacterTab` durch `UI.renderStats(\'stats\')` ersetzt, `EquipLoadouts.apply` in zwei Durchgängen (inkl. `back`-Slot zuerst und leerer Slots zuletzt) abgesichert, Toast-Rückmeldung ergänzt und Loadout-Leeren (`✕`) hinzugefügt.',
+      'Weltkarte ohne Kopfleiste (`templates/worldmap.html`, `src/ui/ui_render_views.js`, `src/ui/ui_view_world.js`, `shell/style.css`): Die vollbreite `.worldmap-header`-Leiste wurde komplett entfernt; `.worldmap-stage` nutzt die volle Fläche, während `🎯 ZIEL`, `📍 ORTE`, `⌖` (Zentrieren) sowie `+`/`−`/`?`/`✕` als kompakte Eck-HUDs in den oberen Ecken schweben und die GPS-Leiste unten links Platz für den Kompass lässt.',
+      'PIN-System 2.0 (`src/ui/ui_view_journal.js`, `src/ui/ui_render_core.js`, `src/ui/ui_render_overlays.js`, `src/ui/ui_desktop_dock.js`): Multi-Pin für bis zu 3 Missionen (`pinnedQuestIds` + Fokus-Pin), Übersicht `#quests-pin-bar` mit Direkt-Kartenlink, deutliche `☆ ANPINNEN`/`📌 FOKUS-PIN`-Schaltflächen, Fortschrittsbalken + `[↻]`-Wechsel/`[✕]`-Lösen direkt im Karten-HUD (`#hud-mission-tracker`) sowie Korrektur des Quests-Tabs im `DesktopDock`.',
+      'Rucksack- & Upgrade-System (`src/game/game_inv_logic.js`, `src/data/data_core.js`, `src/ui/ui_view_inv.js`, `src/ui/ui_view_town.js`, `src/ui/ui_render_overlays.js`): Einheitliches `BackpackSystem` mit In-Place-Evolution angelegter Rucksäcke ohne vorheriges Ablegen, automatischer Übernahme von `+1..+5`-Upgrades und Rüstungs-Mods beim Ausbau, eigenem Rucksack-Manager-Modal (`UI.openBackpackManager()`) mit Kapazitäts-Aufschlüsselung und Entfernung des veralteten `backpack_frame`-Duplikats.'
+    ]
+  },
+  {
     version: '15.04',
     datum: '2026-11-24',
     title: 'Landscape-Fix für EXP-Bug-Report & saubere V.A.T.S.-Kampfansicht',

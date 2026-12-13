@@ -1,36 +1,82 @@
 // [2026-02-21 21:00:00] ui_view_journal.js - Complete (Wiki + Tracking Fix)
 
-// SICHERHEIT: Zentrale Funktion für das Quest-Tracking
+// SICHERHEIT: Zentrale Funktion für das Quest-Tracking (PIN-System 2.0)
 if (typeof Game !== 'undefined' && !Game.trackQuest) {
-    Game.trackQuest = function(qId) {
+    Game.trackQuest = function(qId, mode = 'toggle') {
         if (window.CoopWalkActionGuard?.isBlocked()) return;
         if (!this.state) return;
         const navDa = typeof Navigation !== 'undefined' && typeof Navigation.zielAusQuest === 'function';
-        const altesQuestZiel = navDa ? Navigation.zielAusQuest(qId) : null;
+        if (!Array.isArray(this.state.pinnedQuestIds)) {
+            this.state.pinnedQuestIds = this.state.trackedQuestId ? [this.state.trackedQuestId] : [];
+        }
+        const activeIds = new Set(Array.isArray(this.state.activeQuests) ? this.state.activeQuests.map(q => q && q.id).filter(Boolean) : []);
+        this.state.pinnedQuestIds = this.state.pinnedQuestIds.filter(id => !activeIds.size || activeIds.has(id));
+        if (this.state.trackedQuestId && !this.state.pinnedQuestIds.includes(this.state.trackedQuestId)) {
+            this.state.pinnedQuestIds.unshift(this.state.trackedQuestId);
+            if (this.state.pinnedQuestIds.length > 3) this.state.pinnedQuestIds.length = 3;
+        }
 
-        if (this.state.trackedQuestId === qId) {
-            this.state.trackedQuestId = null; 
-            if (navDa && altesQuestZiel && Navigation.stand) {
-                const aktuell = Navigation.stand();
-                if (aktuell && aktuell.x === altesQuestZiel.x && aktuell.y === altesQuestZiel.y) {
+        const applyNavForQuest = (targetId, clearOldId = null) => {
+            if (!navDa) return;
+            if (targetId) {
+                const neu = Navigation.zielAusQuest(targetId);
+                if (neu) {
+                    Navigation.setzen(neu.x, neu.y);
+                    Navigation.aktualisiere();
+                    return;
+                }
+            }
+            if (clearOldId && Navigation.stand) {
+                const alt = Navigation.zielAusQuest(clearOldId);
+                const akt = Navigation.stand();
+                if (alt && akt && akt.x === alt.x && akt.y === alt.y) {
                     Navigation.loeschen();
                 }
             }
-            if(typeof UI !== 'undefined' && UI.log) UI.log("Mission nicht mehr verfolgt.", "text-green-700");
-        } else {
-            this.state.trackedQuestId = qId; 
-            if (navDa && altesQuestZiel) {
-                Navigation.setzen(altesQuestZiel.x, altesQuestZiel.y);
-                Navigation.aktualisiere();
+        };
+
+        if (mode === 'cycle') {
+            if (this.state.pinnedQuestIds.length === 0) return;
+            const curIdx = this.state.pinnedQuestIds.indexOf(this.state.trackedQuestId);
+            const nextId = this.state.pinnedQuestIds[(curIdx + 1) % this.state.pinnedQuestIds.length];
+            const prevId = this.state.trackedQuestId;
+            this.state.trackedQuestId = nextId;
+            applyNavForQuest(nextId, prevId);
+            if (typeof UI !== 'undefined' && UI.log) UI.log("Fokus-Pin gewechselt.", "text-cyan-300");
+        } else if (mode === 'focus') {
+            if (!this.state.pinnedQuestIds.includes(qId)) {
+                this.state.pinnedQuestIds.unshift(qId);
+                if (this.state.pinnedQuestIds.length > 3) this.state.pinnedQuestIds.length = 3;
             }
-            if(typeof UI !== 'undefined' && UI.log) UI.log("Mission fixiert!", "text-yellow-400 font-bold");
+            this.state.trackedQuestId = qId;
+            applyNavForQuest(qId);
+            if (typeof UI !== 'undefined' && UI.log) UI.log("Mission im Fokus angepinnt!", "text-yellow-400 font-bold");
+        } else {
+            // Standard 'toggle': Focus-Pin lösen (und ggf. zum nächsten Pin wechseln) oder neu anpinnen
+            if (this.state.trackedQuestId === qId) {
+                this.state.pinnedQuestIds = this.state.pinnedQuestIds.filter(id => id !== qId);
+                const nextPinned = this.state.pinnedQuestIds[0] || null;
+                this.state.trackedQuestId = nextPinned;
+                applyNavForQuest(nextPinned, qId);
+                if (typeof UI !== 'undefined' && UI.log) {
+                    UI.log(nextPinned ? "Pin gelöst — nächster Pin im Fokus." : "Mission nicht mehr verfolgt.", "text-green-700");
+                }
+            } else {
+                if (!this.state.pinnedQuestIds.includes(qId)) {
+                    this.state.pinnedQuestIds.unshift(qId);
+                    if (this.state.pinnedQuestIds.length > 3) this.state.pinnedQuestIds.length = 3;
+                }
+                this.state.trackedQuestId = qId;
+                applyNavForQuest(qId);
+                if (typeof UI !== 'undefined' && UI.log) UI.log("Mission angepinnt!", "text-yellow-400 font-bold");
+            }
         }
-        
-        if(typeof this.saveGame === 'function') this.saveGame();
-        
-        if(typeof UI !== 'undefined') {
-            if (UI.renderQuests) UI.renderQuests(); 
-            if (UI.updateQuestTracker) UI.updateQuestTracker(); 
+
+        if (typeof this.saveGame === 'function') this.saveGame();
+
+        if (typeof UI !== 'undefined') {
+            if (UI.renderQuests && this.state.view === 'quests') UI.renderQuests(UI._questsTab);
+            if (UI.updateQuestTracker) UI.updateQuestTracker();
             if (UI.update) UI.update();
         }
     };
@@ -737,6 +783,54 @@ Object.assign(UI, {
             return;
         }
 
+        // PIN-System 2.0 Übersicht für bis zu 3 angepinnte Missionen
+        const activeQuestsArr = Array.isArray(Game.state.activeQuests) ? Game.state.activeQuests : [];
+        const rawPins = Array.isArray(Game.state.pinnedQuestIds)
+            ? Game.state.pinnedQuestIds
+            : (Game.state.trackedQuestId ? [Game.state.trackedQuestId] : []);
+        const pinnedIds = rawPins.filter(id => activeQuestsArr.some(aq => aq && aq.id === id));
+        if (Game.state.trackedQuestId && !pinnedIds.includes(Game.state.trackedQuestId) && activeQuestsArr.some(aq => aq && aq.id === Game.state.trackedQuestId)) {
+            pinnedIds.unshift(Game.state.trackedQuestId);
+        }
+        if (pinnedIds.length > 0) {
+            const focusId = Game.state.trackedQuestId && pinnedIds.includes(Game.state.trackedQuestId)
+                ? Game.state.trackedQuestId
+                : pinnedIds[0];
+            const focusDef = (Game.questDefs || []).find(d => d.id === focusId);
+            const focusActive = activeQuestsArr.find(q => q && q.id === focusId);
+            const focusPct = focusActive && focusActive.max > 0 ? Math.min(100, Math.round((focusActive.progress / focusActive.max) * 100)) : 0;
+            const focusNav = (typeof Navigation !== 'undefined' && typeof Navigation.zielAusQuest === 'function')
+                ? Navigation.zielAusQuest(focusId)
+                : null;
+            const pinChips = pinnedIds.map(id => {
+                const d = (Game.questDefs || []).find(x => x.id === id);
+                const isFocus = id === focusId;
+                return `<button type="button" onclick="Game.trackQuest('${id}', 'focus')" class="px-2 py-0.5 text-[11px] font-mono border ${isFocus ? 'border-yellow-400 bg-yellow-950/50 text-yellow-300 font-bold' : 'border-green-800 text-green-400 hover:border-green-500'} truncate max-w-[180px]">${isFocus ? '★' : '📌'} ${(d && d.title) || id}</button>`;
+            }).join('');
+
+            const pinBar = document.createElement('section');
+            pinBar.id = 'quests-pin-bar';
+            pinBar.className = 'border border-yellow-500/80 bg-[#051405] p-3 mb-4 shadow-[0_0_12px_rgba(250,204,21,0.18)] flex flex-col gap-2';
+            pinBar.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold tracking-widest text-yellow-400 uppercase">📌 ANGEPINNTE MISSIONEN (${pinnedIds.length}/3)</span>
+                    <div class="flex flex-wrap gap-1.5">${pinChips}</div>
+                </div>
+                ${focusDef ? `
+                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-green-900/70 pt-2">
+                    <div class="min-w-0 flex-1">
+                        <div class="text-sm font-bold text-[#39ff14] truncate">${focusDef.title} (${focusActive ? `${focusActive.progress}/${focusActive.max}` : '0/1'})</div>
+                        <div class="w-full h-1.5 bg-green-950 mt-1 overflow-hidden"><div class="h-full bg-yellow-400" style="width:${focusPct}%"></div></div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        ${focusNav ? `<button type="button" onclick="Game.trackQuest('${focusId}', 'focus'); UI.switchView('worldmap');" class="action-button px-2.5 py-1 text-xs border-cyan-500 text-cyan-300 font-bold">🧭 KARTE [${focusNav.x},${focusNav.y}]</button>` : ''}
+                        <button type="button" onclick="Game.trackQuest('${focusId}')" class="action-button px-2.5 py-1 text-xs border-red-700 text-red-400 font-bold">✕ LÖSEN</button>
+                    </div>
+                </div>` : ''}
+            `;
+            list.appendChild(pinBar);
+        }
+
         // Das Tutorial ist eine besondere Mission: ihr Fortschritt kommt aus
         // dem Tutorial-Spielstand, nicht aus den Kampagnen-Questzaehlern.
         const tut = typeof Tutorial !== 'undefined' && Tutorial.missionsstand
@@ -833,6 +927,7 @@ Object.assign(UI, {
             const isDone = status === 'done';
             const isLocked = status === 'locked';
             const isTracked = Game.state.trackedQuestId === def.id;
+            const isSecondaryPin = !isTracked && Array.isArray(Game.state.pinnedQuestIds) && Game.state.pinnedQuestIds.includes(def.id);
             
             let colorClass = isDone ? "text-gray-400 line-through" : (isLocked ? "text-gray-400" : "text-yellow-400");
             let iconColor = isDone ? "text-green-600" : (isLocked ? "text-red-500" : "text-yellow-400 animate-pulse");
@@ -906,12 +1001,19 @@ Object.assign(UI, {
                         <div class="font-bold ${colorClass} text-base flex items-center gap-2">
                             <span class="${iconColor}">${icon}</span> ${def.title}
                         </div>
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
                             ${activeData ? `
-                                <button class="text-lg hover:scale-125 transition-transform ${isTracked ? 'opacity-100' : 'opacity-20 hover:opacity-100'}" 
-                                        title="${isTracked ? 'Nicht mehr verfolgen' : 'Auf HUD anzeigen'}"
+                                <button type="button" class="px-2 py-0.5 text-[11px] font-mono font-bold border transition-colors ${isTracked ? 'border-yellow-400 bg-yellow-950/60 text-yellow-300 shadow-[0_0_8px_rgba(250,204,21,0.35)]' : (isSecondaryPin ? 'border-cyan-400 bg-cyan-950/40 text-cyan-300' : 'border-green-700 text-green-300 hover:border-[#39ff14] hover:text-[#39ff14] bg-black/70')}" 
+                                        title="${isTracked ? 'Pin lösen' : (isSecondaryPin ? 'Als Fokus-Pin setzen' : 'Auf HUD anpinnen')}"
                                         onclick="event.stopPropagation(); Game.trackQuest('${def.id}');">
-                                    📌
+                                    ${isTracked ? '📌 FOKUS-PIN' : (isSecondaryPin ? '📌 GEPINNT' : '☆ ANPINNEN')}
+                                </button>
+                            ` : ''}
+                            ${activeData && navZiel ? `
+                                <button type="button" class="px-2 py-0.5 text-[11px] font-mono font-bold border border-cyan-600/80 text-cyan-300 hover:bg-cyan-950/40 bg-black/70"
+                                        title="Navigationsziel auf Weltkarte öffnen"
+                                        onclick="event.stopPropagation(); Game.trackQuest('${def.id}', 'focus'); UI.switchView('worldmap');">
+                                    🧭 ZIEL
                                 </button>
                             ` : ''}
                             ${!isLocked && !isDone ? `<span class="text-[10px] bg-green-900 text-green-100 px-2 py-0.5 rounded border border-green-700">LVL ${def.minLvl}</span>` : ''}

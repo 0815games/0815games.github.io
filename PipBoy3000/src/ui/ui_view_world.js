@@ -626,6 +626,29 @@ Object.assign(UI, {
         this.mapState.needsRender = true;
     },
 
+    centerWorldMapOnPlayer: function() {
+        const cvs = document.getElementById('world-map-canvas');
+        if (!cvs) return;
+        const rect = cvs.getBoundingClientRect();
+        this.centerMapOnPlayer(cvs, rect);
+        this.mapState.centeredOnce = true;
+    },
+
+    zoomWorldMap: function(factor) {
+        const cvs = document.getElementById('world-map-canvas');
+        const karte = this.mapState;
+        if (!cvs || !karte) return;
+        const rect = cvs.getBoundingClientRect();
+        const cx = rect.width / 2;
+        const cy = rect.height / 2;
+        let newScale = karte.scale * Number(factor || 1);
+        newScale = Math.max(karte.minScale, Math.min(karte.maxScale, newScale));
+        karte.offsetX = cx - ((cx - karte.offsetX) / karte.scale) * newScale;
+        karte.offsetY = cy - ((cy - karte.offsetY) / karte.scale) * newScale;
+        karte.scale = newScale;
+        karte.needsRender = true;
+    },
+
     renderWorldMap: function() {
         if (!Game || !Game.state) return;
 
