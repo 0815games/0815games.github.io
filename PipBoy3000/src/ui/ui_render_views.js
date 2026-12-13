@@ -1202,6 +1202,9 @@ Object.assign(UI, {
         }
         
         nameEl.dataset.vatsApplied = "true";
+        if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+            window.PipAudio.play('vats_open');
+        }
 
         // 1. FINDE DEN ROOT-CONTAINER (Für den Vollbild-Hintergrund)
         let root = nameEl.closest('[data-vats-root]') || nameEl.closest('.fixed') || nameEl.closest('.absolute');
@@ -1476,14 +1479,24 @@ Object.assign(UI, {
                 e.preventDefault();
                 UI.triggerVatsAttack(index, chance);
             };
-            btn.onmouseenter = () => {
+            const highlightTarget = () => {
                 document.querySelectorAll('#vats-reticle-overlay [data-vats-node]').forEach(n => {
                     const on = Number(n.getAttribute('data-vats-node')) === index;
                     n.classList.toggle('border-yellow-400', on);
                     n.classList.toggle('text-yellow-300', on);
                     n.classList.toggle('bg-yellow-950/80', on);
                 });
+                const nowMs = Date.now();
+                if (this._vatsLockIdx !== index && (!this._vatsLockAt || nowMs - this._vatsLockAt > 85)) {
+                    this._vatsLockIdx = index;
+                    this._vatsLockAt = nowMs;
+                    if (typeof window !== 'undefined' && window.PipAudio && typeof window.PipAudio.play === 'function') {
+                        window.PipAudio.play('vats_lock');
+                    }
+                }
             };
+            btn.onmouseenter = highlightTarget;
+            btn.onfocus = highlightTarget;
             btn.className = `vats-target-btn relative w-full max-w-lg md:max-w-none mx-auto bg-[#001000]/70 border-2 border-green-900/60 px-3 py-1.5 group transition-all z-[10] shadow-[0_0_10px_rgba(0,0,0,0.5)] backdrop-blur-[2px] shrink-0 ${turnLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-[#002000]/85'}`;
 
             btn.innerHTML = `

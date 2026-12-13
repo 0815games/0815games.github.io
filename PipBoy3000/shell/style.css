@@ -2490,3 +2490,53 @@ button.key-focus,
     border-color: #facc15 !important;
 }
 
+/* --- BARRIEREFREIHEIT: SCHRIFTGRÖSSEN-SKALIERUNG & HOHER KONTRAST --- */
+html {
+    font-size: calc(16px * var(--pip-font-scale, 1));
+}
+body.high-contrast .pip-card,
+body.high-contrast .pip-subpanel,
+body.high-contrast .pip-modal-box,
+body.high-contrast .action-button {
+    border-width: 2px;
+    border-color: #7cff61;
+    background-color: #010801;
+    color: #e8ffe2;
+}
+body.high-contrast .text-green-600,
+body.high-contrast .text-green-700,
+body.high-contrast .text-green-500 {
+    color: #9eff87 !important;
+}
+
+/* --- MOBILE-LANDSCAPE FEINSCHLIFF (sehr flache Displays <= 430px Höhe) --- */
+@media (max-height: 540px) and (orientation: landscape) {
+    .pip-modal-box {
+        max-height: calc(100dvh - 0.85rem) !important;
+        min-height: 0;
+    }
+    .pip-window {
+        overscroll-behavior: contain;
+    }
+    #game-toast-container {
+        max-width: min(17rem, 52vw) !important;
+    }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+    .hud-leiste {
+        min-height: 2rem;
+        padding: 0.1rem 0.4rem;
+    }
+    #map-view .sector-hud-top #val-sector-display {
+        font-size: 0.72rem;
+        padding: 0.08rem 0.4rem;
+    }
+    #map-view #hud-mission-tracker {
+        max-width: 12.5rem;
+        font-size: 0.7rem;
+    }
+    .pip-modal-box {
+        padding: 0.5rem 0.75rem;
+    }
+}
+

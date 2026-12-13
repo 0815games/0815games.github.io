@@ -15,6 +15,8 @@
         crtEffects: true,
         crtArtworkTint: false,
         pipTheme: 'green',
+        fontSize: 'normal',
+        highContrast: false,
         animations: true,
         dayNightLighting: true
     };
@@ -22,11 +24,14 @@
     function sanitize(raw) {
         const out = { ...DEFAULTS };
         if (!raw || typeof raw !== 'object') return out;
-        for (const key of ['notifications', 'questBanners', 'socialPopups', 'combatLog', 'sound', 'haptics', 'particles', 'crtEffects', 'crtArtworkTint', 'animations', 'dayNightLighting']) {
+        for (const key of ['notifications', 'questBanners', 'socialPopups', 'combatLog', 'sound', 'haptics', 'particles', 'crtEffects', 'crtArtworkTint', 'highContrast', 'animations', 'dayNightLighting']) {
             if (typeof raw[key] === 'boolean') out[key] = raw[key];
         }
         if (['green', 'amber', 'cyan'].includes(raw.pipTheme)) {
             out.pipTheme = raw.pipTheme;
+        }
+        if (['normal', 'large', 'xlarge'].includes(raw.fontSize)) {
+            out.fontSize = raw.fontSize;
         }
         if (typeof raw.soundVolume === 'number' && Number.isFinite(raw.soundVolume)) {
             out.soundVolume = Math.max(0, Math.min(1, raw.soundVolume));
@@ -75,6 +80,12 @@
             document.body.classList.toggle('no-crt', !current.crtEffects);
             document.body.classList.toggle('reduced-fx', !current.animations);
             document.body.classList.toggle('crt-artwork-tint', !!current.crtArtworkTint);
+            document.body.classList.toggle('high-contrast', !!current.highContrast);
+            const fontScale = current.fontSize === 'xlarge' ? '1.24' : (current.fontSize === 'large' ? '1.12' : '1');
+            if (document.documentElement) {
+                document.documentElement.style.setProperty('--pip-font-scale', fontScale);
+                document.documentElement.dataset.pipFontSize = current.fontSize || 'normal';
+            }
             if (current.pipTheme && current.pipTheme !== 'green') {
                 document.body.dataset.pipTheme = current.pipTheme;
             } else {
@@ -147,6 +158,13 @@
                     break;
                 case 'open':
                     this._tone(520, 0.06, 'triangle', 0.06, 0, 780);
+                    break;
+                case 'vats_open':
+                    this._tone(440, 0.06, 'square', 0.065, 0, 660);
+                    this._tone(880, 0.09, 'triangle', 0.075, 0.05, 1175);
+                    break;
+                case 'vats_lock':
+                    this._tone(1040, 0.025, 'square', 0.038, 0, 1240);
                     break;
                 case 'shot_laser':
                     this._tone(1320, 0.09, 'sawtooth', 0.075, 0, 320);
@@ -264,6 +282,128 @@
             return true;
         }
     };
+
+    function sanitizeParsedValue(val) {
+        if (Array.isArray(val)) return val.map(sanitizeParsedValue);
+        if (val && typeof val === 'object') {
+            const clean = {};
+            for (const key of Object.keys(val)) {
+                if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+                clean[key] = sanitizeParsedValue(val[key]);
+            }
+            return clean;
+        }
+        return val;
+    }
+
+    window.PipSaveBackup = {
+        getCurrentState: function() {
+            if (typeof Game !== 'undefined' && Game.state) return Game.state;
+            try {
+                const raw = localStorage.getItem('pipboy_save');
+                return raw ? JSON.parse(raw) : null;
+            } catch (_) {
+                return null;
+            }
+        },
+        serializeSave: function(state) {
+            const src = state || this.getCurrentState();
+            if (!src || typeof src !== 'object') return null;
+            const copy = sanitizeParsedValue(JSON.parse(JSON.stringify(src)));
+            delete copy.enemy;
+            copy.inDialog = false;
+            return JSON.stringify({
+                format: 'pipboy3000-save',
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                state: copy
+            }, null, 2);
+        },
+        validateImport: function(rawText) {
+            if (typeof rawText !== 'string' || !rawText.trim()) {
+                return { ok: false, error: 'Leere Datei oder kein JSON-Text.' };
+            }
+            let parsed;
+            try {
+                parsed = sanitizeParsedValue(JSON.parse(rawText));
+            } catch (e) {
+                return { ok: false, error: 'Ungültiges JSON-Format.' };
+            }
+            const candidate = (parsed && parsed.format === 'pipboy3000-save' && parsed.state && typeof parsed.state === 'object')
+                ? parsed.state
+                : parsed;
+            if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+                return { ok: false, error: 'Kein gültiger Pip-Boy Spielstand.' };
+            }
+            if (typeof candidate.playerName !== 'string' || !candidate.playerName.trim()) {
+                return { ok: false, error: 'Spielstand enthält keinen gültigen Charakternamen.' };
+            }
+            if (typeof candidate.lvl !== 'number' || !Number.isFinite(candidate.lvl) || candidate.lvl < 1) {
+                return { ok: false, error: 'Spielstand enthält kein gültiges Level.' };
+            }
+            if (!candidate.stats || typeof candidate.stats !== 'object' || !Array.isArray(candidate.inventory) || !candidate.player || typeof candidate.player !== 'object') {
+                return { ok: false, error: 'Unvollständige Spielstand-Struktur (stats/inventory/player).' };
+            }
+            if (candidate.isGameOver === true || (typeof candidate.hp === 'number' && candidate.hp <= 0)) {
+                return { ok: false, error: 'Verstorbene Permadeath-Spielstände können nicht importiert werden.' };
+            }
+            return { ok: true, state: candidate };
+        },
+        exportToFile: function() {
+            const state = this.getCurrentState();
+            const json = this.serializeSave(state);
+            if (!json) {
+                if (typeof UI !== 'undefined' && UI.log) UI.log('Kein aktiver Spielstand zum Exportieren vorhanden.', 'text-yellow-400');
+                return null;
+            }
+            const safeName = String(state.playerName || 'survivor').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 24) || 'survivor';
+            const lvl = Number(state.lvl || 1);
+            const filename = `pipboy-save-${safeName}-lvl${lvl}.json`;
+            try {
+                if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof document !== 'undefined') {
+                    const blob = new Blob([json], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 1000);
+                }
+            } catch (_) { /* Download im Headless/Test-DOM still übergehen */ }
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`💾 Backup exportiert: ${filename}`, 'text-[#39ff14]');
+            if (window.PipAudio) window.PipAudio.play('craft');
+            return json;
+        },
+        importFromText: function(rawText) {
+            if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked && window.CoopSaveGuard.isLocked()) {
+                return { ok: false, error: 'Import während einer aktiven Koop-Gast-Sitzung gesperrt.' };
+            }
+            const check = this.validateImport(rawText);
+            if (!check.ok) {
+                if (typeof UI !== 'undefined' && UI.log) UI.log(`❌ Save-Import fehlgeschlagen: ${check.error}`, 'text-red-400');
+                if (window.PipAudio) window.PipAudio.play('error');
+                return check;
+            }
+            const imported = check.state;
+            const slotIndex = (typeof Game !== 'undefined' && Game.state && typeof Game.state.saveSlot === 'number')
+                ? Game.state.saveSlot
+                : (typeof imported.saveSlot === 'number' ? imported.saveSlot : 0);
+            try { localStorage.setItem('pipboy_save', JSON.stringify(imported)); } catch (_) {}
+            if (typeof Game !== 'undefined' && typeof Game.init === 'function') {
+                Game.init(imported, null, slotIndex, null);
+                if (typeof Game.saveGame === 'function') Game.saveGame(true);
+            }
+            if (typeof UI !== 'undefined') {
+                if (typeof UI.leaveDialog === 'function') UI.leaveDialog();
+                if (typeof UI.switchView === 'function') UI.switchView('map');
+                if (typeof UI.log === 'function') UI.log(`📂 Spielstand geladen: ${imported.playerName} (Level ${imported.lvl})`, 'text-[#39ff14] font-bold');
+            }
+            if (window.PipAudio) window.PipAudio.play('quest');
+            return { ok: true, name: imported.playerName, lvl: imported.lvl };
+        }
+    };
 })();
 
 Object.assign(UI, {
@@ -350,6 +490,32 @@ Object.assign(UI, {
                             ${row('combatLog', 'V.A.T.S. KAMPF-LOG', 'Zeigt die Schadens- & Trefferleiste im Kampf standardmäßig an.', s.combatLog)}
                         </div>
                     </div>
+                    <div>
+                        <div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">Barrierefreiheit &amp; Lesbarkeit</div>
+                        <div class="space-y-2">
+                            <div class="pip-card flex flex-col gap-2 p-3">
+                                <div class="text-green-300 font-bold text-base tracking-wide">SCHRIFTGRÖSSE</div>
+                                <div class="text-green-600 font-mono text-xs">Skaliert Texte und Menüs für bessere Lesbarkeit.</div>
+                                <div class="grid grid-cols-3 gap-2">
+                                    <button type="button" data-setting-fontsize="normal" class="action-button text-xs py-1 ${s.fontSize === 'normal' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">NORMAL</button>
+                                    <button type="button" data-setting-fontsize="large" class="action-button text-xs py-1 ${s.fontSize === 'large' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">GROSS (+12%)</button>
+                                    <button type="button" data-setting-fontsize="xlarge" class="action-button text-xs py-1 ${s.fontSize === 'xlarge' ? 'border-green-400 text-[#39ff14] bg-green-950/60 font-bold' : 'border-green-800 text-green-500'}">EXTRA (+24%)</button>
+                                </div>
+                            </div>
+                            ${row('highContrast', 'HOHER KONTRAST', 'Verstärkt Rahmen, Texthelligkeit und Fokus-Markierungen.', s.highContrast)}
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-yellow-400 font-bold text-xs tracking-[0.2em] mb-2 uppercase">Spielstand &amp; JSON-Backup</div>
+                        <div class="pip-card flex flex-col gap-2 p-3">
+                            <div class="text-green-600 font-mono text-xs">Sichere deinen Spielstand lokal als JSON-Datei oder stelle ein Backup wieder her.</div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" id="btn-save-export" class="action-button text-xs py-1.5 border-cyan-500 text-cyan-300 font-bold">💾 EXPORTIEREN</button>
+                                <button type="button" id="btn-save-import" class="action-button text-xs py-1.5 border-yellow-500 text-yellow-300 font-bold">📂 IMPORTIEREN</button>
+                            </div>
+                            <input id="input-save-import" type="file" accept="application/json,.json" class="hidden" aria-label="Spielstand-JSON importieren">
+                        </div>
+                    </div>
                 </div>
                 <div class="flex gap-2 mt-4 pt-3 border-t border-green-900/60 shrink-0">
                     <button type="button" id="btn-settings-reset" class="action-button flex-1 text-yellow-400 border-yellow-600 text-sm">STANDARD</button>
@@ -375,6 +541,37 @@ Object.assign(UI, {
                     renderBody();
                 };
             });
+
+            box.querySelectorAll('[data-setting-fontsize]').forEach(btn => {
+                btn.onclick = () => {
+                    const sz = btn.getAttribute('data-setting-fontsize');
+                    window.PipSettings.set('fontSize', sz);
+                    if (window.PipAudio) window.PipAudio.play('click');
+                    renderBody();
+                };
+            });
+
+            const exportBtn = box.querySelector('#btn-save-export');
+            if (exportBtn) {
+                exportBtn.onclick = () => {
+                    if (window.PipSaveBackup) window.PipSaveBackup.exportToFile();
+                };
+            }
+
+            const importBtn = box.querySelector('#btn-save-import');
+            const importInput = box.querySelector('#input-save-import');
+            if (importBtn && importInput) {
+                importBtn.onclick = () => importInput.click();
+                importInput.onchange = () => {
+                    const file = importInput.files && importInput.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        if (window.PipSaveBackup) window.PipSaveBackup.importFromText(String(reader.result || ''));
+                    };
+                    reader.readAsText(file);
+                };
+            }
 
             const range = box.querySelector('#settings-vol-range');
             const volLabel = box.querySelector('#settings-vol-label');
