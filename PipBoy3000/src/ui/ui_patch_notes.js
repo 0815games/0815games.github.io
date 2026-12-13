@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.02',
+    datum: '2026-11-24',
+    title: 'Vollständiger Abschluss der Item-Artworks (alle 14 verbliebenen Platzhalter ersetzt)',
+    punkte: [
+      '14 letzte Platzhalter-Icons durch echte `#39ff14`-Pip-Boy-Illustrationen ersetzt (`docs/muster/*.png`, `img/items/*.png`, `src/data/data_item_icons.js`): Neben den 7 zuvor fehlenden Rohbildern (`wasteland_stew`, `rad_antidote_broth`, `nuka_boost`, `mod_suppressor` statt falscher Batterie, `mod_cryo_coil`, `armor_mod_ceramic`, `armor_mod_exo_pack`) erhielten auch die 7 älteren `256×256`-Vektor-Icons (`armor_mod_lead`, `armor_mod_pockets`, `armor_mod_servo`, `armor_mod_titanium`, `emp_grenade`, `flash_grenade`, `frag_grenade`) detaillierte technische Linienzeichnungen.',
+      'Alle 189 Rohbilder und `128×128`-Item-Icons (`928 kB` gesamt) durch `npm run icons` ohne Bildfehler verifiziert und kompiliert.',
+    ],
+  },
+  {
     version: '15.01',
     datum: '2026-11-24',
     title: 'Individuelle Pip-Boy-Artworks für alle 42 neuen Items, Rüstungen, Waffen & Mods',
