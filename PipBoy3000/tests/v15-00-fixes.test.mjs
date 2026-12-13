@@ -284,7 +284,8 @@ test('v15.00 Werkbank-UI, Shop-Kategorien und 4-stelliges Versionsschema', () =>
     assert.match(wbText, /bis 4 Mods/);
     assert.match(wbText, /bis 3 Mods/);
 
-    assert.equal(w.GameData.RELEASED_PATCHES[0].version, '15.00');
+    assert.ok(w.GameData.RELEASED_PATCHES.some(p => p.version === '15.00'));
+    assert.match(w.GameData.RELEASED_PATCHES[0].version, /^\d+\.\d{2}$/);
   } finally {
     closeAppWindow(dom);
   }

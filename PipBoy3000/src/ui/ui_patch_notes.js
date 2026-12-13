@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.01',
+    datum: '2026-11-24',
+    title: 'Individuelle Pip-Boy-Artworks für alle 42 neuen Items, Rüstungen, Waffen & Mods',
+    punkte: [
+      '42 maßgeschneiderte `#39ff14`-Pip-Boy-Illustrationen (`docs/muster/*.png`, `img/items/*.png`, `src/data/data_item_icons.js`): Alle in `v15.00` ergänzten Gegenstände – die 14 neuen Waffen (u. a. `gauss_rifle`, `gatling_laser`, `plasma_caster`, `cryo_pistol`, `laser_scatter`, `lmg_308`, `riot_shotgun`, `lever_rifle`, `carbine_10mm`, `pipe_revolver`, `shishkebab`, `plasma_blade`, `chainsaw`, `combat_axe`, `tire_iron`), alle 12 neuen Rüstungsteile (`ranger_*`, `synth_*`, `power_*_t51`, `vault_armored_suit`), `backpack_expedition`, die 6 Materialien (`aluminum`, `copper`, `ceramic`, `ballistic_fiber`, `gold_circuit`, `ultracite`) sowie alle 9 neuen Waffen- und Rüstungs-Mods – besitzen jetzt eigenständige technische Linienzeichnungen statt geometrischer Platzhalter.',
+      'Vollständige Icon-Prüfung & Kompilierung (`npm run icons`): Alle 182 Rohbilder fehlerfrei (keine weißen Pixel, kein Schleier) auf einheitliche `128×128`-PNGs mit transparentem Hintergrund aufbereitet.',
+    ],
+  },
+  {
     version: '15.00',
     datum: '2026-11-24',
     title: 'Großes Content-, Inventar-, Upgrade- & Modding-Update (4-stelliges Versionsschema)',

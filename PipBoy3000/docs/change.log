@@ -20,6 +20,9 @@
 
 # CHANGELOG
 
+## v15.01 (Individuelle Pip-Boy-Artworks für alle 42 neuen Items, 2026-11-24)
+- **42 maßgeschneiderte `#39ff14`-Item-Artworks (`docs/muster/*.png`, `img/items/*.png`, `src/data/data_item_icons.js`)**: Die programmatischen Geometrie-Platzhalter aus `v15.00` wurden vollständig durch eigenständige, feingliedrige Pip-Boy-Linienzeichnungen für alle 14 neuen Waffen, 12 Rüstungsteile (`ranger_*`, `synth_*`, `power_*_t51`, `vault_armored_suit`), `backpack_expedition`, 6 Upgrade-Materialien und 9 Mods ersetzt (`182` Rohbilder fehlerfrei geprüft und nach `128×128` PNG mit Transparenz kompiliert).
+
 ## v15.00 (Großes Content-, Inventar-, Upgrade- & Modding-Update, 2026-11-24)
 - **Inventar-Gruppierung, Filter & Sortierung (`templates/inventory.html`, `src/ui/ui_view_inv.js`, `src/ui/ui_desktop_dock.js`)**: 10 feingranulare Item-Sektionen, 9 Filter-Tabs (`Alle`, `Waffen`, `Rüstung`, `Munition`, `Mods`, `Material`, `Meds`, `Nahrung`, `Sonstiges`) und 4 Sortiermodi (`Kategorie`, `Name A–Z`, `Wert`, `Gewicht`) inkl. Upgrade-Badges (`+1..+5`) und Desktop-Dock-Filter.
 - **Massiver Content-Ausbau (`src/data/data_items.js`, `src/data/data_recipes.js`, `src/data/data_monsters.js`, `src/data/data_item_icons.js`, `img/items/`)**: 14 neue Waffen, 12 neue Rüstungsteile (3 vollständige Rüstungssets `ranger`, `synth`, `t51_power`), `backpack_expedition`, 6 neue Upgrade-Materialien, 5 neue Waffen-Mods, 4 neue Rüstungs-Mods, 21 neue Baupläne/Rezepte, erweiterte Gegner-Drops und Händler-Bestände sowie 42 neu gerenderte `#39ff14`-Icons (insgesamt 189).

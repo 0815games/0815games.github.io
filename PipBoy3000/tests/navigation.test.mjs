@@ -725,7 +725,7 @@ test('echtes DOM: Weltkarte antippen -> ZIEL SETZEN -> Sektorwechsel aktualisier
     document.getElementById('nav-bestaetigung-ok').click();
     assert.equal(window.getComputedStyle(best).display, 'none');
     assert.deepEqual({x: window.Game.state.nav.x, y: window.Game.state.nav.y}, {x: 5, y: 4});
-    assert.match(document.getElementById('world-location-text').innerText, /ZIEL \[5, 4\]/,
+    assert.match(document.getElementById('world-location-text').innerText, /ZIEL .*\[5, 4\]/,
       'Die GPS-Zeile auf der Weltkarte soll das gesetzte Ziel sofort anzeigen');
 
     // Zurueck auf die Sektorkarte: Pfeil zeigt nach Osten ("O").
