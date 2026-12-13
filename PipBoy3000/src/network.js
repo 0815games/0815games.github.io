@@ -116,6 +116,13 @@ const Network = window.Network = {
     otherPlayers: {},
     active: false,
     heartbeatInterval: null,
+    consecutiveHeartbeatFails: 0,
+    connectionOnline: true,
+    lastConnectedAt: 0,
+    _connectedRef: null,
+    _connectedListener: null,
+    _browserMonitorAttached: false,
+    _reconnecting: false,
     sessionId: null,
     sessionRef: null,
     sessionListener: null,
@@ -182,6 +189,7 @@ const Network = window.Network = {
                         }
                     }
                 });
+                this.monitorConnection();
 
             } catch (e) {
                 console.error("Firebase Init Error:", e);
@@ -247,7 +255,7 @@ const Network = window.Network = {
         try {
             const snap = await Promise.race([
                 this.db.ref('.info/serverTimeOffset').once('value'),
-                new Promise(resolve => { timer = setTimeout(() => resolve(null), 1500); })
+                new Promise(resolve => { timer = setTimeout(() => resolve(null), 3000); })
             ]);
             const val = snap && typeof snap.val === 'function' ? snap.val() : null;
             if (typeof val === 'number' && Number.isFinite(val)) this.serverTimeOffset = val;
@@ -256,6 +264,102 @@ const Network = window.Network = {
             if (timer) clearTimeout(timer);
         }
         return this.serverTimeOffset || 0;
+    },
+
+    monitorConnection: function() {
+        if (typeof window !== 'undefined' && !this._browserMonitorAttached) {
+            this._browserMonitorAttached = true;
+            window.addEventListener('online', () => {
+                if (this.active && this.sessionId) {
+                    this.reconnect().catch(() => {});
+                } else if (typeof UI !== 'undefined' && UI.setConnectionState) {
+                    UI.setConnectionState(this.active ? 'online' : 'offline');
+                }
+            });
+            window.addEventListener('offline', () => {
+                this.connectionOnline = false;
+                if (typeof UI !== 'undefined' && UI.setConnectionState) UI.setConnectionState('offline');
+                try {
+                    window.dispatchEvent(new CustomEvent('pipboy:network-degraded', { detail: { offline: true } }));
+                } catch (_) {}
+            });
+            if (typeof document !== 'undefined') {
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden && this.active && this.sessionId) {
+                        this.reconnect().catch(() => {});
+                    }
+                });
+            }
+        }
+        if (this.db && typeof this.db.ref === 'function' && !this._connectedListener) {
+            try {
+                const ref = this.db.ref('.info/connected');
+                if (ref && typeof ref.on === 'function') {
+                    this._connectedRef = ref;
+                    this._connectedListener = snap => {
+                        const isOnline = Boolean(snap && typeof snap.val === 'function' ? snap.val() : false);
+                        const wasOnline = this.connectionOnline;
+                        this.connectionOnline = isOnline;
+                        if (isOnline) {
+                            this.lastConnectedAt = Date.now();
+                            this.consecutiveHeartbeatFails = 0;
+                            if (typeof UI !== 'undefined' && UI.setConnectionState) {
+                                UI.setConnectionState(this.active ? 'online' : 'offline');
+                            }
+                            if (!wasOnline && this.active && this.sessionId) {
+                                this.refreshServerTimeOffset().catch(() => {});
+                                this.sendHeartbeat().catch(() => {});
+                                if (typeof window !== 'undefined') {
+                                    try { window.dispatchEvent(new CustomEvent('pipboy:network-restored')); } catch (_) {}
+                                }
+                            }
+                        } else if (this.active) {
+                            const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+                            if (typeof UI !== 'undefined' && UI.setConnectionState) {
+                                UI.setConnectionState(offline ? 'offline' : 'reconnecting');
+                            }
+                            if (typeof window !== 'undefined') {
+                                try { window.dispatchEvent(new CustomEvent('pipboy:network-degraded', { detail: { offline } })); } catch (_) {}
+                            }
+                        }
+                    };
+                    ref.on('value', this._connectedListener);
+                }
+            } catch (_) { /* mock DB without .info/connected */ }
+        }
+    },
+
+    reconnect: async function() {
+        if (this._reconnecting) return { ok: false, busy: true, online: this.connectionOnline };
+        this._reconnecting = true;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                this.connectionOnline = false;
+                if (typeof UI !== 'undefined' && UI.setConnectionState) UI.setConnectionState('offline');
+                return { ok: false, online: false };
+            }
+            if (this.db && typeof this.db.goOnline === 'function') {
+                try { this.db.goOnline(); } catch (_) {}
+            }
+            await this.refreshServerTimeOffset();
+            await this.sendHeartbeat();
+            this.connectionOnline = true;
+            this.consecutiveHeartbeatFails = 0;
+            if (typeof UI !== 'undefined' && UI.setConnectionState) {
+                UI.setConnectionState(this.active ? 'online' : 'offline');
+            }
+            if (typeof window !== 'undefined') {
+                try { window.dispatchEvent(new CustomEvent('pipboy:network-restored')); } catch (_) {}
+            }
+            return { ok: true, online: true };
+        } catch (err) {
+            if (typeof UI !== 'undefined' && UI.setConnectionState) {
+                UI.setConnectionState((typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'reconnecting');
+            }
+            return { ok: false, online: false, error: err };
+        } finally {
+            this._reconnecting = false;
+        }
     },
 
     tabSessionKey: function(uid) {
@@ -322,11 +426,17 @@ const Network = window.Network = {
                 throw new Error('Anmeldung abgebrochen. Die bestehende Sitzung bleibt aktiv.');
             }
             const initialId = initial && initial.id || null;
-            const now = this.serverNow();
-            result = await ref.transaction(current => {
-                if ((current && current.id || null) !== initialId) return;
-                return {id, lastSeen: now};
-            }, undefined, false);
+            for (let txAttempt = 0; txAttempt < 2; txAttempt++) {
+                const now = this.serverNow();
+                result = await ref.transaction(current => {
+                    if ((current && current.id || null) !== initialId) return;
+                    return {id, lastSeen: now};
+                }, undefined, false);
+                if (result.committed) break;
+                const latest = (await ref.once('value').catch(() => null))?.val?.() || null;
+                if ((latest && latest.id || null) !== initialId || txAttempt === 1) break;
+                await new Promise(resolve => setTimeout(resolve, 80));
+            }
         } finally {
             ref.off('value', keepCached);
         }
@@ -656,6 +766,7 @@ const Network = window.Network = {
                 Game.draw();
             }
         });
+        this.monitorConnection();
         if (typeof UI !== 'undefined') UI.setConnectionState('online');
         this.sendHeartbeat();
     },
@@ -666,6 +777,11 @@ const Network = window.Network = {
         this.clearTabSessionId(uid, id);
         if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
         this.heartbeatInterval = null;
+        if (this._connectedRef && this._connectedListener && typeof this._connectedRef.off === 'function') {
+            try { this._connectedRef.off('value', this._connectedListener); } catch (_) {}
+        }
+        this._connectedRef = null;
+        this._connectedListener = null;
         const listener = this.sessionListener;
         this.sessionRef = null; this.sessionListener = null;
         if (this.db) this.db.ref('players').off();
@@ -693,7 +809,7 @@ const Network = window.Network = {
             ops.push(
                 Promise.resolve(
                     this.sessionRef.transaction(current => current && current.id === id ? {...current, lastSeen: now} : undefined, undefined, false)
-                ).catch(e => console.error('Session heartbeat:', e))
+                )
             );
         }
         if (this.db && typeof this.db.ref === 'function' && typeof Game !== 'undefined' && Game.state && !Game.state.isGameOver && Game.state.player && Game.state.sector) {
@@ -710,10 +826,32 @@ const Network = window.Network = {
                         x: Game.state.player.x, y: Game.state.player.y, sector: Game.state.sector, lvl: Game.state.lvl,
                         game: 'Pip-Boy 3003', activity
                     })
-                ).catch(e => console.error('Presence:', e))
+                )
             );
         }
-        return Promise.all(ops).then(() => undefined);
+        if (!ops.length) return Promise.resolve();
+        let timer = null;
+        const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Heartbeat timeout')), 8000); });
+        return Promise.race([Promise.all(ops), timeout]).then(() => {
+            this.consecutiveHeartbeatFails = 0;
+            this.connectionOnline = true;
+            if (typeof UI !== 'undefined' && UI.setConnectionState && this.active) UI.setConnectionState('online');
+        }, e => {
+            this.consecutiveHeartbeatFails = (this.consecutiveHeartbeatFails || 0) + 1;
+            if (this.consecutiveHeartbeatFails >= 2) {
+                this.connectionOnline = false;
+                if (typeof UI !== 'undefined' && UI.setConnectionState) {
+                    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+                    UI.setConnectionState(offline ? 'offline' : 'reconnecting');
+                }
+                if (this.db && typeof this.db.goOnline === 'function') {
+                    try { this.db.goOnline(); } catch (_) {}
+                }
+            }
+            console.error('Heartbeat:', e);
+        }).finally(() => {
+            if (timer) clearTimeout(timer);
+        });
     },
 
     sendBugReport: async function(reportData) {

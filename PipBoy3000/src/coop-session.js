@@ -407,6 +407,17 @@ function renderCoopHud(sessionState, actions) {
     }
     statusWrap.appendChild(syncPill);
 
+    if (syncHealth !== 'online' && ['active', 'combat', 'waiting-guest'].includes(sessionState.phase) && typeof actions.reconnect === 'function') {
+        const recBtn = document.createElement('button');
+        recBtn.type = 'button';
+        recBtn.id = 'coop-reconnect-btn';
+        recBtn.dataset.coopInteractive = '1';
+        recBtn.className = 'px-1.5 py-0.5 border border-yellow-400 text-yellow-200 bg-yellow-950/60 hover:bg-yellow-900/60 text-[10px] font-bold';
+        recBtn.textContent = '↻ NEU VERBINDEN';
+        recBtn.onclick = () => actions.reconnect();
+        statusWrap.appendChild(recBtn);
+    }
+
     const statusBadge = document.createElement('span');
     statusBadge.id = 'coop-status-line';
     statusBadge.className = 'text-green-400 text-[11px]';
@@ -770,6 +781,7 @@ function renderCoopHud(sessionState, actions) {
     let combatPollTimer = null;
     let sectorPollTimer = null;
     let movePulseTimer = null;
+    let networkRestoreStop = null;
     let activeCombat = null;
     let recoveryPromise = null;
     let busy = false;
@@ -777,6 +789,7 @@ function renderCoopHud(sessionState, actions) {
     const notifyUi = () => {
         renderCoopHud(state, {
             move: (dx, dy) => api.move(dx, dy),
+            reconnect: () => api.reconnect().catch(() => {}),
             proposeSector: (dx, dy) => {
                 const sec = window.Game?.state?.sector;
                 if (!sec || !activeRuntime?.proposeBoundary) return;
@@ -858,6 +871,7 @@ function renderCoopHud(sessionState, actions) {
         if (movePulseTimer) { clearTimeout(movePulseTimer); movePulseTimer = null; }
         if (chatToastTimer) { clearTimeout(chatToastTimer); chatToastTimer = null; }
         if (chatRealtimeStop) { try { chatRealtimeStop(); } catch { /* ignore */ } chatRealtimeStop = null; }
+        if (networkRestoreStop) { try { networkRestoreStop(); } catch { /* ignore */ } networkRestoreStop = null; }
         backgroundSyncFn = null;
         guestTravelSyncFn = null;
     };
@@ -1687,7 +1701,22 @@ function renderCoopHud(sessionState, actions) {
             },
             intervalMs: 3000,
             pulseTimeoutMs: 30000,
-            transientErrorLimit: 3,
+            transientErrorLimit: 5,
+            onTransientError: () => {
+                const nextHealth = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'reconnecting';
+                if (state.syncHealth !== nextHealth) {
+                    state.syncHealth = nextHealth;
+                    notifyUi();
+                }
+            },
+            onRecovered: () => {
+                pollFailCount = 0;
+                const nextHealth = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'online';
+                if (state.syncHealth !== nextHealth) {
+                    state.syncHealth = nextHealth;
+                    notifyUi();
+                }
+            },
         });
 
         let lastPulseAt = 0;
@@ -1984,13 +2013,22 @@ function renderCoopHud(sessionState, actions) {
                 const shouldFallbackChat = !hasRtdbRealtime || nowMs - lastFallbackChatAt >= 10000;
                 if (shouldFallbackChat) lastFallbackChatAt = nowMs;
 
-                const [dunRes, trRes, battleRes] = await Promise.allSettled([
+                let syncBatchTimer = null;
+                const syncBatch = Promise.allSettled([
                     typeof http.readDungeon === 'function' ? http.readDungeon(teamId) : Promise.resolve(null),
                     typeof http.readTrade === 'function' ? http.readTrade(teamId) : Promise.resolve(null),
                     http.readLabCombat(teamId),
                     refreshPartnerProfile(http, teamId),
                     shouldFallbackChat ? refreshChat(http, teamId) : Promise.resolve(),
                 ]);
+                const [dunRes, trRes, battleRes] = await Promise.race([
+                    syncBatch,
+                    new Promise((_, reject) => {
+                        syncBatchTimer = setTimeout(() => reject(new Error('Koop-Sync-Zeitüberschreitung.')), 12000);
+                    }),
+                ]).finally(() => {
+                    if (syncBatchTimer) clearTimeout(syncBatchTimer);
+                });
 
                 if (dunRes.status === 'fulfilled' && typeof http.readDungeon === 'function') {
                     const dun = dunRes.value;
@@ -2069,6 +2107,38 @@ function renderCoopHud(sessionState, actions) {
         };
         backgroundSyncFn = runBackgroundSync;
         combatPollTimer = setInterval(runBackgroundSync, hasRtdbRealtime ? 3000 : 1200);
+
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            const onRestored = () => {
+                if (!['active', 'combat'].includes(state.phase)) return;
+                pollFailCount = 0;
+                clock.sync(true).catch(() => {});
+                if (state.phase === 'active' && activeRuntime?.worldRuntime?.getPhase?.() === 'active') {
+                    activeRuntime.worldRuntime.pulse().catch(() => {});
+                }
+                refreshChat(http, teamId);
+                refreshPartnerProfile(http, teamId);
+                backgroundSyncFn?.();
+            };
+            const onDegraded = ev => {
+                if (!['active', 'combat'].includes(state.phase)) return;
+                const nextHealth = (ev?.detail?.offline || (typeof navigator !== 'undefined' && navigator.onLine === false)) ? 'offline' : 'reconnecting';
+                if (state.syncHealth !== nextHealth) {
+                    state.syncHealth = nextHealth;
+                    notifyUi();
+                }
+            };
+            window.addEventListener('pipboy:network-restored', onRestored);
+            window.addEventListener('online', onRestored);
+            window.addEventListener('pipboy:network-degraded', onDegraded);
+            window.addEventListener('offline', onDegraded);
+            networkRestoreStop = () => {
+                window.removeEventListener('pipboy:network-restored', onRestored);
+                window.removeEventListener('online', onRestored);
+                window.removeEventListener('pipboy:network-degraded', onDegraded);
+                window.removeEventListener('offline', onDegraded);
+            };
+        }
     }
 
     async function openSharedCombat({existing = false} = {}) {
@@ -2473,6 +2543,31 @@ function renderCoopHud(sessionState, actions) {
                 notifyUi();
                 return false;
             }
+        },
+        async reconnect() {
+            const net = window.Network;
+            if (!net) return {ok: false, online: false};
+            state.syncHealth = 'reconnecting';
+            notifyUi();
+            const res = typeof net.reconnect === 'function' ? await net.reconnect() : {ok: Boolean(net.active), online: Boolean(net.active)};
+            await clock.sync(true).catch(() => {});
+            if (['active', 'combat'].includes(state.phase)) {
+                if (state.phase === 'active' && activeRuntime?.worldRuntime?.getPhase?.() === 'active') {
+                    await activeRuntime.worldRuntime.pulse().catch(() => {});
+                }
+                await Promise.resolve(backgroundSyncFn?.()).catch(() => {});
+            }
+            if (res?.ok) {
+                pollFailCount = 0;
+                state.syncHealth = 'online';
+                state.lastError = null;
+                window.UI?.toast?.('🟢 Koop-Verbindung wiederhergestellt.', 'text-[#39ff14] font-bold');
+            } else {
+                state.syncHealth = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'reconnecting';
+                window.UI?.toast?.('🟡 Verbindung noch instabil – erneuter Versuch läuft …', 'text-yellow-300');
+            }
+            notifyUi();
+            return res;
         },
         async findMyTeam() {
             try {

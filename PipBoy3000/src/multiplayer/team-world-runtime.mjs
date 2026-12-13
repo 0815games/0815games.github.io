@@ -7,7 +7,8 @@
 // Snapshots liefern; der Vergleich selbst ersetzt keine Serverregeln.
 export function createTeamWorldRuntime({role,teamId,host,until,readTeam,serverNow,publishSector,loadSector,transition,
     makePositions,showPositions,clearPositions,setIntervalFn=setInterval,clearIntervalFn=clearInterval,intervalMs=3000,
-    setTimeoutFn=setTimeout,clearTimeoutFn=clearTimeout,pulseTimeoutMs=12000,transientErrorLimit=1}) {
+    setTimeoutFn=setTimeout,clearTimeoutFn=clearTimeout,pulseTimeoutMs=12000,transientErrorLimit=1,
+    onTransientError=null,onRecovered=null}) {
     if (!['host','guest'].includes(role) || typeof teamId!=='string' || !/^[a-f0-9]{32}$/.test(teamId) || typeof host!=='string' || !host || !Number.isSafeInteger(until) ||
         [readTeam,serverNow,makePositions,showPositions,clearPositions,setIntervalFn,clearIntervalFn,setTimeoutFn,clearTimeoutFn].some(fn=>typeof fn!=='function') ||
         (role==='host' && typeof publishSector!=='function') ||
@@ -55,12 +56,21 @@ export function createTeamWorldRuntime({role,teamId,host,until,readTeam,serverNo
         let timeout;
         const deadline=new Promise((_,reject)=>{timeout=setTimeoutFn(()=>reject(new Error('Truppverbindung antwortet nicht.')),pulseTimeoutMs);});
         const task=Promise.race([operation,deadline]).then(()=>{
-            if (run===generation) consecutiveErrors=0;
+            if (run===generation) {
+                const hadErrors = consecutiveErrors > 0;
+                consecutiveErrors=0;
+                if (hadErrors && typeof onRecovered==='function') {
+                    try { onRecovered(); } catch {}
+                }
+            }
             return run===generation;
         }, error=>{
             if (run===generation) {
                 consecutiveErrors++;
                 if (isFatalTeamError(error) || consecutiveErrors>=transientErrorLimit) fail(error);
+                else if (typeof onTransientError==='function') {
+                    try { onTransientError(error, consecutiveErrors, transientErrorLimit); } catch {}
+                }
             }
             throw error;
         }).finally(()=>clearTimeoutFn(timeout));

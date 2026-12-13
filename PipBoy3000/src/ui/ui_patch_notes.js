@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.03',
+    datum: '2026-11-24',
+    title: '5 Unikat-Artworks, anspruchsvolle Unikat-Spezialquests & gestärkte Multiplayer-Verbindung',
+    punkte: [
+      '5 eigene `#39ff14`-Artworks für alle benannten Unikate (`docs/muster/unique_*.png`, `img/items/unique_*.png`, `src/data/data_items.js`, `src/data/data_item_icons.js`): `unique_reaktor_plasma` (Grüner Zorn ★), `unique_rusty_carbine` (Staubläufer-Karabiner ★), `unique_arroyo_coat` (Mantel des Oasen-Hüters ★), `unique_citadel_fist` (Stahlbrecher ★) und `unique_tundra_helm` (Späher-Helm MK-II ★) tragen jetzt eigenständige technische Linienzeichnungen ohne `iconId`-Fallback (`194` Icons gesamt).',
+      '5 anspruchsvolle mehrstufige Spezial-Quests (`multi_trial` in `src/data/data_core.js`, `src/game/game_core.js`, `src/game/game_inv_logic.js`, `src/ui/ui_view_journal.js`, `src/ui/ui_render_overlays.js`): „Prüfung der Staubläufer ★“ (Lvl 6), „Schwur des Oasen-Hüters ★“ (Lvl 7), „Auge im radioaktiven Nebel ★“ (Lvl 7), „Prüfung des Stählernen Rings ★“ (Lvl 8) und „Herz aus grünem Feuer ★“ (Lvl 9) verlangen jeweils 4–5 gleichzeitige Kampf-, Dungeon-Ebene-3-, Boss- und seltene Materialziele; bei bereits vorhandenem Unikat wertet der Quest-Abschluss das Unikat kostenlos um `+1` auf.',
+      'Stärkere Multiplayer- & Firebase-Verbindung (`src/network.js`, `src/multiplayer/firebase-coop-client.mjs`, `src/multiplayer/team-world-runtime.mjs`, `src/coop-session.js`): Echtzeit-Überwachung von `.info/connected`, Browser-`online`/`offline` & Tab-Rückkehr (`visibilitychange`), `Network.reconnect()` inkl. `db.goOnline()`, `10s`-Timeouts mit automatischem Retry auf transiente RTDB-Fehler, Deadlock-Schutz für Hintergrund-Sync (`12s`-Timeout), erhöhtes `transientErrorLimit: 5` sowie „↻ NEU VERBINDEN“-Button direkt im Koop-HUD.',
+    ],
+  },
+  {
     version: '15.02',
     datum: '2026-11-24',
     title: 'Vollständiger Abschluss der Item-Artworks (alle 14 verbliebenen Platzhalter ersetzt)',

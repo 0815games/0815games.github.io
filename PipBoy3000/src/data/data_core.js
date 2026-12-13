@@ -290,6 +290,93 @@ window.GameData.questDefs = [
     {
         id: "q_wasteland_legend", title: "Ödland-Legende", desc: "Besiege 3 legendäre Apex-Monarchen (über das Schwarze Brett oder die Stahl-Zitadelle ab Lvl 8 aufspürbar).",
         type: "apex_kill", target: "any", navTarget: "citadel", preReq: "q_apex_predator", amount: 3, minLvl: 9, reward: { xp: 1800, caps: 1000, items: [{id:'legendary_part', c:2}, {id:'nuka_quantum', c:1}] }
+    },
+    // SPEZIAL-AUFTRÄGE FÜR BENANNTE UNIKATE (ANSPRUCHSVOLLE MEHRSTUFIGE PRÜFUNGEN)
+    {
+        id: "q_unique_rusty_carbine",
+        title: "Prüfung der Staubläufer ★",
+        desc: "Die Waffenschmiede von Rusty Springs verleihen den Staubläufer-Karabiner nur an bewährte Schützen: Schalte 8 Raider aus, räume ein komplettes Raider-Lager (R) bis Ebene 3 und bringe Ballistik-Faser sowie Gold-Schaltkreise.",
+        type: "multi_trial",
+        isSpecialUnique: true,
+        navTarget: "city",
+        preReq: "q_explore",
+        minLvl: 6,
+        steps: [
+            { id: "raider_kills", label: "Raider besiegen", type: "kill", target: "raider", max: 8 },
+            { id: "raider_camp", label: "Raider-Lager (R) Ebene 3 räumen", type: "dungeon_clear", target: "raider", max: 1 },
+            { id: "mat_fiber", label: "Ballistik-Faser im Inventar", type: "collect", target: "ballistic_fiber", max: 2 },
+            { id: "mat_gold", label: "Gold-Schaltkreise im Inventar", type: "collect", target: "gold_circuit", max: 2 }
+        ],
+        reward: { xp: 750, caps: 400, uniqueItem: "unique_rusty_carbine", items: [{ id: "ammo_308", c: 25 }] }
+    },
+    {
+        id: "q_unique_arroyo_coat",
+        title: "Schwur des Oasen-Hüters ★",
+        desc: "Zum Schutz von Oase Neu-Arroyo verlangt der Rat eine eiserne Bewährungsprobe: Bezwinge 5 Cazadore und 5 Rad-Skorpione, säubere eine Verstrahlte Höhle (H) bis Ebene 3 und beschaffe 3× Ultrazit-Kristall.",
+        type: "multi_trial",
+        isSpecialUnique: true,
+        navTarget: "oasis",
+        preReq: "q_visit_arroyo",
+        minLvl: 7,
+        steps: [
+            { id: "cazador_kills", label: "Cazadore besiegen", type: "kill", target: "cazador", max: 5 },
+            { id: "scorp_kills", label: "Rad-Skorpione besiegen", type: "kill", target: "radScorpion", max: 5 },
+            { id: "cave_clear", label: "Verstrahlte Höhle (H) Ebene 3 säubern", type: "dungeon_clear", target: "cave", max: 1 },
+            { id: "mat_ultra", label: "Ultrazit-Kristalle im Inventar", type: "collect", target: "ultracite", max: 3 }
+        ],
+        reward: { xp: 900, caps: 500, uniqueItem: "unique_arroyo_coat", items: [{ id: "radaway", c: 3 }] }
+    },
+    {
+        id: "q_unique_tundra_helm",
+        title: "Auge im radioaktiven Nebel ★",
+        desc: "Entschlüssele die verlorene Späher-Frequenz der Geisterstadt: Besiege 6 Nebel-Ghule und 4 Geister-Zentauren, knacke 3 Sicherheits-Schlösser/Terminals und beschaffe 3× Gold-Schaltkreis.",
+        type: "multi_trial",
+        isSpecialUnique: true,
+        navTarget: "ghostTown",
+        preReq: "q_ghost_beacon",
+        minLvl: 7,
+        steps: [
+            { id: "ghoul_kills", label: "Nebel-Ghule besiegen", type: "kill", target: "ghoul", max: 6 },
+            { id: "centaur_kills", label: "Geister-Zentauren besiegen", type: "kill", target: "centaur", max: 4 },
+            { id: "locks", label: "Truhen/Terminals knacken", type: "minigame", target: "chest", max: 3 },
+            { id: "mat_gold", label: "Gold-Schaltkreise im Inventar", type: "collect", target: "gold_circuit", max: 3 }
+        ],
+        reward: { xp: 950, caps: 550, uniqueItem: "unique_tundra_helm", items: [{ id: "stealth_boy", c: 1 }] }
+    },
+    {
+        id: "q_unique_citadel_fist",
+        title: "Prüfung des Stählernen Rings ★",
+        desc: "Die Meister der Stahl-Zitadelle übergeben den Stahlbrecher nur nach härtestem Einsatz: Erlege 6 Supermutanten, stürme einen Militärbunker (A) bis Ebene 3 und bringe 4× Titanplatte sowie 3× Ultrazit-Kristall.",
+        type: "multi_trial",
+        isSpecialUnique: true,
+        navTarget: "citadel",
+        preReq: "q_visit_citadel",
+        minLvl: 8,
+        steps: [
+            { id: "mutant_kills", label: "Supermutanten besiegen", type: "kill", target: "superMutant", max: 6 },
+            { id: "bunker_clear", label: "Militärbunker (A) Ebene 3 stürmen", type: "dungeon_clear", target: "military", max: 1 },
+            { id: "mat_titan", label: "Titanplatten im Inventar", type: "collect", target: "titanium", max: 4 },
+            { id: "mat_ultra", label: "Ultrazit-Kristalle im Inventar", type: "collect", target: "ultracite", max: 3 }
+        ],
+        reward: { xp: 1200, caps: 650, uniqueItem: "unique_citadel_fist", items: [{ id: "super_stimpack", c: 2 }] }
+    },
+    {
+        id: "q_unique_reaktor_plasma",
+        title: "Herz aus grünem Feuer ★",
+        desc: "Die ultimative Unikat-Prüfung des Ödlands: Erlege 2 Todeskrallen, bezwinge 1 Apex-Weltboss und 2 Dungeon-Endbosse und halte 4× Ultrazit-Kristall sowie 3× Nukleares Material bereit.",
+        type: "multi_trial",
+        isSpecialUnique: true,
+        navTarget: "ghostTown",
+        preReq: "q_ghost_overseer",
+        minLvl: 9,
+        steps: [
+            { id: "dc_kills", label: "Todeskrallen erlegen", type: "kill", target: "deathclaw", max: 2 },
+            { id: "apex_boss", label: "Apex-Weltboss bezwingen", type: "apex_kill", target: "any", max: 1 },
+            { id: "dungeon_bosses", label: "Dungeon-Endbosse besiegen", type: "dungeon_boss", target: "any", max: 2 },
+            { id: "mat_ultra", label: "Ultrazit-Kristalle im Inventar", type: "collect", target: "ultracite", max: 4 },
+            { id: "mat_nuke", label: "Nukleares Material im Inventar", type: "collect", target: "nuclear_mat", max: 3 }
+        ],
+        reward: { xp: 1800, caps: 1000, uniqueItem: "unique_reaktor_plasma", items: [{ id: "ammo_cell", c: 30 }, { id: "legendary_part", c: 1 }] }
     }
 ];
 

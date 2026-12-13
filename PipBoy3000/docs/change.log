@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v15.03 (Unikat-Icons, anspruchsvolle Unikat-Spezialquests & stärkere MP-Verbindung, 2026-11-24)
+- **5 eigene `#39ff14`-Artworks für alle benannten Unikate (`docs/muster/unique_*.png`, `img/items/unique_*.png`, `src/data/data_items.js`, `src/data/data_item_icons.js`)**: `unique_reaktor_plasma`, `unique_rusty_carbine`, `unique_arroyo_coat`, `unique_citadel_fist` und `unique_tundra_helm` haben eigene Pip-Boy-Linienzeichnungen ohne `iconId`-Fallback erhalten (`194` Icons, `954 kB`).
+- **5 anspruchsvolle mehrstufige Spezial-Quests (`multi_trial` in `src/data/data_core.js`, `src/game/game_core.js`, `src/game/game_inv_logic.js`, `src/ui/ui_view_journal.js`, `src/ui/ui_render_overlays.js`)**: Eigene Unikat-Prüfungen ab Lvl 6–9 mit je 4–5 gleichzeitigen Kampf-, Dungeon-/Boss- und Endgame-Materialzielen; falls das Unikat bereits über Stadtruf/Geisterstadt erlangt wurde, wird es um `+1` veredelt.
+- **Gestärkte Multiplayer- & Firebase-Verbindung (`src/network.js`, `src/multiplayer/firebase-coop-client.mjs`, `src/multiplayer/team-world-runtime.mjs`, `src/coop-session.js`)**: `.info/connected`- & Tab-Reconnect-Überwachung, `Network.reconnect()`, `8s`/`10s`/`12s`-Operationstimeouts gegen Hänger, Retry bei transienten RTDB-Fehlern, `transientErrorLimit: 5` mit direkter `SYNC`/`RECONNECT`-Statusrückmeldung und „↻ NEU VERBINDEN“-Schaltfläche im Koop-HUD.
+
 ## v15.02 (Alle 14 verbliebenen Platzhalter-Icons ersetzt, 2026-11-24)
 - **Letzte 14 Geometrie-Platzhalter durch echte `#39ff14`-Artworks ersetzt (`docs/muster/*.png`, `img/items/*.png`, `src/data/data_item_icons.js`)**: `wasteland_stew`, `rad_antidote_broth`, `nuka_boost`, `mod_suppressor` (zuvor Batterie), `mod_cryo_coil`, `armor_mod_ceramic`, `armor_mod_exo_pack`, `armor_mod_lead`, `armor_mod_pockets`, `armor_mod_servo`, `armor_mod_titanium`, `emp_grenade`, `flash_grenade` und `frag_grenade` wurden als feingliedrige Pip-Boy-Linienzeichnungen erstellt und vollständig kompiliert (`189` Rohbilder geprüft, `928 kB` gesamt).
 

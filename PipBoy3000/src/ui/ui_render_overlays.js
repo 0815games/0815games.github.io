@@ -150,6 +150,9 @@ Object.assign(UI, {
                 });
             }
             prog = `[${td}/${tr}]`;
+        } else if (def && def.type === 'multi_trial' && qData && Array.isArray(qData.steps)) {
+            const td = qData.steps.filter(s => s.progress >= s.max).length;
+            prog = `[${td}/${qData.steps.length}]`;
         } else {
             prog = `[${qData ? (qData.progress || 0) : 0}/${qData ? (qData.max || 1) : 1}]`;
         }
@@ -487,8 +490,11 @@ Object.assign(UI, {
         msg.className = "w-full bg-black/95 border-2 border-yellow-400 p-4 shadow-[0_0_30px_rgba(255,215,0,0.6)] mb-4 text-center transform transition-all duration-700 scale-0 opacity-0";
         
         let rewardItems = "";
+        if(questDef.reward?.uniqueItem) {
+            rewardItems += `<div class="text-amber-300 font-bold">🌟 UNIKAT: ${Game.items[questDef.reward.uniqueItem]?.name || questDef.reward.uniqueItem}</div>`;
+        }
         if(questDef.reward?.items) {
-            rewardItems = questDef.reward.items.map(it => `<div>📦 ${it.c || 1}x ${Game.items[it.id]?.name || it.id}</div>`).join("");
+            rewardItems += questDef.reward.items.map(it => `<div>📦 ${it.c || 1}x ${Game.items[it.id]?.name || it.id}</div>`).join("");
         }
 
         msg.innerHTML = `
