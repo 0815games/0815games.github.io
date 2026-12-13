@@ -265,19 +265,38 @@
             const filters = [
                 ['all', 'ALLE'],
                 ['weapon', 'WAFFEN'],
-                ['aid', 'MEDS'],
                 ['armor', 'RÜST.'],
+                ['ammo', 'MUNI'],
+                ['mods', 'MODS'],
+                ['materials', 'MAT.'],
+                ['aid', 'MEDS'],
+                ['food', 'ESSEN'],
                 ['misc', 'SONST.']
             ];
 
             const filterMatch = (it) => {
                 const def = (Game.items && Game.items[it.id]) || {};
+                if (typeof UI !== 'undefined' && typeof UI.getInvCategory === 'function') {
+                    const cat = UI.getInvCategory(def, it.id);
+                    if (this.invFilter === 'all') return true;
+                    if (this.invFilter === 'weapon') return cat === 'weapons';
+                    if (this.invFilter === 'armor') return cat === 'armor' || cat === 'backpacks';
+                    if (this.invFilter === 'ammo') return cat === 'ammo';
+                    if (this.invFilter === 'mods') return cat === 'mods';
+                    if (this.invFilter === 'materials') return cat === 'materials';
+                    if (this.invFilter === 'aid') return cat === 'meds';
+                    if (this.invFilter === 'food') return cat === 'food';
+                    return cat === 'tools' || cat === 'misc';
+                }
                 const t = it.type || def.type || 'misc';
                 if (this.invFilter === 'all') return true;
                 if (this.invFilter === 'weapon') return t === 'weapon';
                 if (this.invFilter === 'aid') return t === 'aid' || t === 'consumable' || t === 'food' || t === 'drink';
                 if (this.invFilter === 'armor') return ['armor', 'head', 'body', 'arms', 'legs', 'feet', 'back'].includes(t);
-                return !['weapon', 'aid', 'consumable', 'food', 'drink', 'armor', 'head', 'body', 'arms', 'legs', 'feet', 'back'].includes(t);
+                if (this.invFilter === 'ammo') return t === 'ammo';
+                if (this.invFilter === 'mods') return t === 'weapon_mod' || t === 'armor_mod';
+                if (this.invFilter === 'materials') return t === 'component' || t === 'rare';
+                return !['weapon', 'aid', 'consumable', 'food', 'drink', 'armor', 'head', 'body', 'arms', 'legs', 'feet', 'back', 'ammo', 'weapon_mod', 'armor_mod', 'component', 'rare'].includes(t);
             };
 
             const eqUids = new Set(Object.values(st.equip || {}).filter(Boolean).map(e => e.uid || e.id));

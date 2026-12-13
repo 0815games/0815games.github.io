@@ -1,4 +1,4 @@
-<!-- [v0.4.2] -->
+<!-- Inventar-Ansicht -->
 <div class="pip-window">
     <div class="pip-header flex items-center justify-between gap-2">
         <h1 class="pip-title">RUCKSACK</h1>
@@ -7,7 +7,20 @@
 
     <div class="pip-subpanel w-full flex flex-wrap justify-between items-center gap-2 mb-2 text-xs">
         <span class="flex items-center gap-1.5">ITEMS: <span id="inv-count" class="text-[#39ff14]">0</span></span>
-        <span>CAPS: <span id="inv-caps" class="text-yellow-400 font-bold">0</span></span>
+        <div class="flex items-center gap-2">
+            <label for="inv-sort-select" class="text-[10px] text-green-500 font-mono uppercase hidden sm:inline">SORT:</label>
+            <select id="inv-sort-select" onchange="UI.setInvSort(this.value)" class="bg-black border border-green-700 text-[#39ff14] text-[11px] font-mono px-1.5 py-0.5 rounded outline-none focus:border-[#39ff14]">
+                <option value="category">KATEGORIE</option>
+                <option value="name">NAME (A–Z)</option>
+                <option value="value">WERT (KK)</option>
+                <option value="weight">GEWICHT</option>
+            </select>
+            <span>CAPS: <span id="inv-caps" class="text-yellow-400 font-bold">0</span></span>
+        </div>
+    </div>
+
+    <div id="inv-filter-bar" class="w-full flex flex-wrap gap-1 mb-2" role="tablist" aria-label="Inventar-Filter">
+        <!-- Gefüllt von JS -->
     </div>
 
     <div id="inventory-list" class="w-full grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 pb-4 content-start">

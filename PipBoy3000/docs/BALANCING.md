@@ -3,15 +3,20 @@
 Erzeugt von `node tools/balance.mjs --write`. Nicht von Hand ändern —
 die Zahlen kommen aus dem gebauten Bündel und dem Quelltext.
 
-Stand: Version 14.0.98
+Stand: Version 15.00
 
 ## 1. Waffen
 
 | Waffe | Katalog | Kampf | Munition | Verbrauch | Mun./Schuss | Preis | Preis/DMG |
 |---|---:|---:|---|---:|---:|---:|---:|
 | Alien Blaster | 80 | 80 | — | 1 | 0.00 KK | 3000 | 37.50 |
+| Gauss-Gewehr | 68 | 68 | Energiezellen | 2 | 8.00 KK | 2650 | 38.97 |
+| Gatling-Laser | 62 | 62 | Energiezellen | 3 | 12.00 KK | 2400 | 38.71 |
+| Plasmakanone | 58 | 58 | Energiezellen | 3 | 12.00 KK | 2200 | 37.93 |
 | Grüner Zorn ★ | 56 | 56 | Energiezellen | 2 | 8.00 KK | 2100 | 37.50 |
+| .308er LMG | 52 | 52 | .308-Munition | 3 | 9.00 KK | 1850 | 35.58 |
 | Todeskralle | 50 | 50 | — | 1 | 0.00 KK | 1000 | 20.00 |
+| Kettensäge | 48 | 48 | — | 1 | 0.00 KK | 860 | 17.92 |
 | Minigun | 48 | 48 | Mikro-Zellen | 4 | 8.00 KK | 1700 | 35.42 |
 | Lasergewehr | 48 | 48 | Energiezellen | 2 | 8.00 KK | 1250 | 26.04 |
 | Superhammer | 45 | 45 | — | 1 | 0.00 KK | 700 | 15.56 |
@@ -19,17 +24,25 @@ Stand: Version 14.0.98
 | Sturmgewehr | 45 | 45 | .308-Munition | 2 | 6.00 KK | 1150 | 25.56 |
 | Plasmagewehr | 45 | 45 | Energiezellen | 2 | 8.00 KK | 900 | 20.00 |
 | Stahlbrecher ★ | 42 | 42 | — | 1 | 0.00 KK | 1150 | 27.38 |
+| Riot-Schrotflinte | 40 | 40 | Schrotpatronen | 3 | 9.00 KK | 760 | 19.00 |
 | Plasmapistole | 40 | 40 | Energiezellen | 2 | 8.00 KK | 880 | 22.00 |
+| Plasmaklinge | 38 | 38 | — | 1 | 0.00 KK | 680 | 17.89 |
 | Kampfflinte | 38 | 38 | Schrotpatronen | 2 | 6.00 KK | 600 | 15.79 |
+| Kryo-Pistole | 36 | 36 | Energiezellen | 2 | 8.00 KK | 540 | 15.00 |
 | Staubläufer-Karabiner ★ | 36 | 36 | .308-Munition | 1 | 3.00 KK | 550 | 15.28 |
+| Shishkebab | 34 | 34 | — | 1 | 0.00 KK | 560 | 16.47 |
+| Laser-Streugewehr | 32 | 32 | Energiezellen | 2 | 8.00 KK | 420 | 13.13 |
 | Powerfaust | 30 | 30 | — | 1 | 0.00 KK | 450 | 15.00 |
 | Doppelflinte | 30 | 30 | Schrotpatronen | 2 | 6.00 KK | 350 | 11.67 |
+| Unterhebel-Gewehr | 28 | 28 | .308-Munition | 1 | 3.00 KK | 320 | 11.43 |
 | Vorschlaghammer | 25 | 25 | — | 1 | 0.00 KK | 180 | 7.20 |
 | .44 Revolver | 25 | 25 | .308-Munition | 1 | 3.00 KK | 250 | 10.00 |
+| Kampf-Axt | 22 | 22 | — | 1 | 0.00 KK | 190 | 8.64 |
 | Laserpistole | 22 | 22 | Energiezellen | 2 | 8.00 KK | 240 | 10.91 |
 | Jagdgewehr | 20 | 20 | .308-Munition | 1 | 3.00 KK | 230 | 11.50 |
 | Ripper | 18 | 18 | — | 1 | 0.00 KK | 420 | 23.33 |
 | Nagelschläger | 16 | 16 | — | 1 | 0.00 KK | 150 | 9.38 |
+| 10mm Karabiner | 16 | 16 | 10mm-Munition | 2 | 4.00 KK | 195 | 12.19 |
 | Alu-Schläger | 13 | 13 | — | 1 | 0.00 KK | 120 | 9.23 |
 | Machete | 12 | 12 | — | 1 | 0.00 KK | 80 | 6.67 |
 | Rohr-Sniper | 12 | 12 | Schrott-Munition (.38) | 2 | 2.00 KK | 60 | 5.00 |
@@ -37,6 +50,7 @@ Stand: Version 14.0.98
 | Baseballschläger | 10 | 10 | — | 1 | 0.00 KK | 60 | 6.00 |
 | Maschinenpistole | 10 | 10 | 10mm-Munition | 3 | 6.00 KK | 55 | 5.50 |
 | Rohrrevolver | 9 | 9 | Schrott-Munition (.38) | 1 | 1.00 KK | 45 | 5.00 |
+| Reifenheber | 8 | 8 | — | 1 | 0.00 KK | 35 | 4.38 |
 | Kampfmesser | 8 | 8 | — | 1 | 0.00 KK | 50 | 6.25 |
 | Schlagstock | 7 | 7 | — | 1 | 0.00 KK | 40 | 5.71 |
 | Rohrgewehr | 7 | 7 | Schrott-Munition (.38) | 1 | 1.00 KK | 30 | 4.29 |
@@ -47,22 +61,26 @@ Stand: Version 14.0.98
 | Nudelholz | 3 | 3 | — | 1 | 0.00 KK | 5 | 1.67 |
 | Fäuste | 2 | 2 | — | 1 | 0.00 KK | 0 | 0.00 |
 
-Katalog- und Kampfwert stimmen bei 37 von 37 Waffen überein.
+Katalog- und Kampfwert stimmen bei 51 von 51 Waffen überein.
 
 Günstigste Leistung: **Nudelholz** (1.67 KK pro Schadenspunkt).
-Teuerste Leistung: **Alien Blaster** (37.50 KK pro Schadenspunkt).
+Teuerste Leistung: **Gauss-Gewehr** (38.97 KK pro Schadenspunkt).
 
-Preis gegen Schaden: Steigung 33.17 KK pro Schadenspunkt, Korrelation r = 0.93.
+Preis gegen Schaden: Steigung 36.45 KK pro Schadenspunkt, Korrelation r = 0.92.
 Der Preis folgt dem Schaden fast linear — es gibt keine Waffe, die ihr Geld nicht wert ist.
 
 ## 2. Rüstung
 
 | Teil | Slot | Preis | Boni | Punkte | Schutz | KK/Punkt |
 |---|---|---:|---|---:|---|---:|
+| T-51b Servo-Arme | arms | 900 | STR+3 END+2 | 5 | def | 180.00 |
 | Metallarme | arms | 120 | STR+1 END+1 | 2 | def | 60.00 |
 | Kampfarmschienen | arms | 250 | STR+2 | 2 | def | 125.00 |
+| Synth-Armschienen | arms | 340 | INT+1 PER+1 | 2 | def | 170.00 |
+| Ranger-Armschienen | arms | 240 | PER+1 AGI+1 | 2 | def | 120.00 |
 | Raider-Armschiene (L) | arms | 30 | STR+1 | 1 | def | 30.00 |
 | Lederarmschienen | arms | 80 | STR+1 | 1 | def | 80.00 |
+| Expeditions-Rucksack | back | 1100 | slots+20 END+2 PER+1 RAD_RESIST+15 | 3 | — | 366.67 |
 | Taktischer Rucksack | back | 600 | slots+14 END+1 | 1 | — | 600.00 |
 | Rucksack-Gestell | back | 20 | slots+2 | 0 | — | — |
 | Leder-Rucksack | back | 100 | slots+6 | 0 | — | — |
@@ -70,32 +88,41 @@ Der Preis folgt dem Schaden fast linear — es gibt keine Waffe, die ihr Geld ni
 | Brahmin-Kiepe | back | 550 | slots+22 AGI-2 | -2 | — | — |
 | Strahlenschutzanzug | body | 400 | RAD+1000 END-2 | 998 | def | 0.40 |
 | Power Rüstung T-45 | body | 2500 | END+12 STR+4 RAD+100 AGI-3 | 113 | def | 22.12 |
+| Power Rüstung T-51b | body | 3400 | END+14 STR+5 RAD_RESIST+140 AGI-2 | 17 | def | 200.00 |
 | Kampfrüstung | body | 600 | END+6 STR+1 | 7 | def | 85.71 |
 | Synth-Rüstung | body | 800 | END+5 INT+2 | 7 | def | 114.29 |
+| Ranger-Staubmantel | body | 720 | PER+2 AGI+2 END+3 | 7 | def | 102.86 |
 | Lederrüstung | body | 150 | END+2 AGI+2 | 4 | def | 37.50 |
+| Gepanzerter Vault-Anzug | body | 220 | END+2 INT+2 RAD_RESIST+10 | 4 | def | 55.00 |
 | Metallrüstung | body | 300 | END+5 AGI-2 | 3 | def | 100.00 |
 | Raider-Rüstung | body | 80 | END+1 STR+1 | 2 | def | 40.00 |
 | Vault-Anzug | body | 0 | END+1 INT+1 | 2 | def | 0.00 |
 | Mantel des Oasen-Hüters ★ | body | 980 | RAD_RESIST+30 END+1 PER+1 | 2 | def | 490.00 |
 | Kampfstiefel | feet | 150 | AGI+1 END+1 | 2 | def | 75.00 |
+| Ranger-Stiefel | feet | 210 | AGI+2 | 2 | def | 105.00 |
+| T-51b Stahlschuhe | feet | 650 | END+2 RAD_RESIST+15 | 2 | def | 325.00 |
 | Lederstiefel | feet | 70 | AGI+1 | 1 | def | 70.00 |
 | Alte Stiefel | feet | 20 |  | 0 | def | — |
 | Gasmaske | head | 120 | RAD+20 | 20 | def | 6.00 |
+| T-51b Power-Helm | head | 1200 | END+3 PER+2 RAD_RESIST+40 | 5 | def | 240.00 |
 | Kampfhelm | head | 300 | END+2 PER+1 | 3 | def | 100.00 |
 | Synth-Feldhelm | head | 400 | PER+2 INT+1 | 3 | def | 133.33 |
+| Ranger-Helm | head | 360 | PER+3 RAD_RESIST+15 | 3 | def | 120.00 |
 | Späher-Helm MK-II ★ | head | 760 | PER+2 RAD_RESIST+15 | 2 | def | 380.00 |
 | Lederkappe | head | 60 | PER+1 | 1 | def | 60.00 |
 | Metallhelm | head | 150 | END+2 PER-1 | 1 | def | 150.00 |
 | Baseballkappe | head | 20 | PER+1 | 1 | def | 20.00 |
 | Minenhelm | head | 50 | END+1 | 1 | def | 50.00 |
 | Sackgassen-Helm | head | 40 | PER-1 END+1 | 0 | def | — |
+| T-51b Servo-Beine | legs | 950 | END+3 DEF+2 | 5 | def | 190.00 |
 | Kampfbeinschützer | legs | 280 | END+2 AGI+1 | 3 | def | 93.33 |
+| Synth-Beinschienen | legs | 360 | INT+1 AGI+1 | 2 | def | 180.00 |
 | Raider-Beinschutz | legs | 35 | END+1 | 1 | def | 35.00 |
 | Lederhose | legs | 100 | AGI+1 | 1 | def | 100.00 |
 | Metallbeinschienen | legs | 140 | END+2 AGI-1 | 1 | def | 140.00 |
 | Jeans | legs | 30 | AGI+1 | 1 | def | 30.00 |
 
-**Schutzfeld:** 30 von 35 Rüstungsteilen haben `def` oder `DR`.
+**Schutzfeld:** 42 von 48 Rüstungsteilen haben `def` oder `DR`.
 
 Der Kampf rechnet über `Game.equipDef()` mit `Math.max(1, Schaden - Math.floor(armor / 2))`
 und summiert die `def`-Werte aller fünf Rüstungsslots (`head`, `body`, `arms`, `legs`, `feet`).
@@ -127,13 +154,13 @@ Alle 14 Perks werden im Code gelesen.
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:763`<br>`src/ui/ui_view_town.js:1456` | 2 | 11 |
-| PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:679`<br>`src/game/game_combat.js:928`<br>`src/ui/ui_render_views.js:1084` | 6 | 6 |
-| END | `src/game/game_core.js:229`<br>`src/game/game_world_logic.js:749` | 2 | 45 |
+| STR | `src/game/game_combat.js:801`<br>`src/ui/ui_view_town.js:1493` | 2 | 19 |
+| PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:716`<br>`src/game/game_combat.js:966`<br>`src/ui/ui_render_views.js:1088` | 6 | 16 |
+| END | `src/game/game_core.js:236`<br>`src/game/game_world_logic.js:749` | 2 | 76 |
 | CHA | `src/game/game_world_logic.js:842`<br>`src/game/world_air.js:447` | 2 | 0 |
-| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703` | 3 | 4 |
-| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1032`<br>`src/ui/ui_view_town.js:1457` | 3 | -2 |
-| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:1296`<br>`src/game/game_core.js:235`<br>`src/ui/ui_render_minigames.js:341` | 5 | 0 |
+| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703` | 3 | 8 |
+| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1070`<br>`src/ui/ui_view_town.js:1494` | 3 | 2 |
+| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:1334`<br>`src/game/game_core.js:242`<br>`src/ui/ui_render_minigames.js:341` | 5 | 0 |
 
 ## 5. Verbrauchsgüter
 
@@ -235,16 +262,16 @@ kommt mit rund 16 RAD durch - etwa ein halbes RadAway.
 
 ## 9. Wirtschaft
 
-- Waffenpreise: 0 bis 3000 KK (Median 230)
+- Waffenpreise: 0 bis 3000 KK (Median 350)
 - Startkapital: 50 KK (Harter Ödland-Modus: 25 KK)
 - Höchste Beute pro Kampf: 85 KK
-- Durchschnittliche Munitionskosten pro Schuss (Fernkampf): 4.79 KK
+- Durchschnittliche Munitionskosten pro Schuss (Fernkampf): 5.86 KK
 - Kämpfe bis zur teuersten Waffe (nur Beute, ohne Verkäufe): **36**
 - Händlerbudget skaliert mit Spieler-Level (700–1500 KK auf Stufe 1 bis zu ~5100 KK im Endgame)
 
 ## 10. Fazit
 
-Das Spiel hat 37 Waffen, 35 Rüstungsteile, 14 Perks,
+Das Spiel hat 51 Waffen, 48 Rüstungsteile, 14 Perks,
 19 Verbrauchsgüter und 19 Monster.
 
 - ✓ Rüstung mindert Schaden

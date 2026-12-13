@@ -282,27 +282,41 @@ Object.assign(UI, {
 
         let statsText = "";
         let displayName = (invItem.props && invItem.props.name) ? invItem.props.name : item.name;
-        
-        if(invItem.props) {
-            if(invItem.props.modDmgMult) {
+        const upgLvl = Number(invItem.upgradeLevel || (invItem.props && invItem.props.upgradeLevel) || 0);
+        const upgSummary = (window.EquipmentUpgrade && upgLvl > 0) ? window.EquipmentUpgrade.getBonusSummary(invItem, upgLvl) : '';
+
+        if (invItem.props && (invItem.props.modDmgMult || invItem.props.upgradeDmgMult || invItem.props.dmgMult)) {
+            if (item.type === 'weapon') {
                 const base = item.dmg || item.baseDmg || 2;
-                statsText = `Schaden: ${Math.floor(base * (invItem.props.dmgMult || 1) * invItem.props.modDmgMult)} (${invItem.props.modCount || 0} Mod(s))`;
-            } else if(invItem.props.dmgMult) {
-                statsText = `Schaden: ${Math.floor(item.baseDmg * invItem.props.dmgMult)} (Mod)`;
+                const dmgVal = Math.floor(base * (invItem.props.dmgMult || 1) * (invItem.props.modDmgMult || 1) * (invItem.props.upgradeDmgMult || 1));
+                const tags = [];
+                if (invItem.props.modCount) tags.push(`${invItem.props.modCount} Mod(s)`);
+                if (upgLvl > 0) tags.push(`Stufe +${upgLvl}`);
+                statsText = `Schaden: ${dmgVal}${tags.length ? ` (${tags.join(', ')})` : ''}`;
+            } else if (['head', 'body', 'arms', 'legs', 'feet', 'back'].includes(item.type)) {
+                const totalDef = (item.def || 0) + ((invItem.props && invItem.props.modDef) || 0) + ((invItem.props && invItem.props.upgradeDef) || 0);
+                statsText = item.type === 'back'
+                    ? `Plätze: +${((item.bonus && item.bonus.slots) || 0) + ((invItem.props && invItem.props.bonus && invItem.props.bonus.slots) || 0) + ((invItem.props && invItem.props.upgradeBonus && invItem.props.upgradeBonus.slots) || 0)}${upgSummary ? ` · ${upgSummary}` : ''}`
+                    : `DEF: ${totalDef}${upgSummary ? ` · ${upgSummary}` : ''}`;
             }
         } else {
             if(item.raw) statsText = `Roh essbar: +${item.raw.heal} HP, +${item.raw.rad} RAD`;
             else if(item.type === 'consumable') statsText = `Effekt: ${item.effect} (${item.val})`;
             else if(item.type === 'weapon') statsText = `Schaden: ${item.baseDmg}`;
-            else if(item.type === 'body') statsText = `Rüstung: +${item.bonus ? item.bonus.END : 0} END`;
+            else if(['head', 'body', 'arms', 'legs', 'feet'].includes(item.type)) statsText = `Schutz: +${item.def || 0} DEF${item.bonus ? ' (' + Object.entries(item.bonus).map(([k, v]) => `${k}+${v}`).join(', ') + ')' : ''}`;
+            else if(item.type === 'back') statsText = `Trageplätze: +${(item.bonus && item.bonus.slots) || 0}`;
             else if(item.type === 'weapon_mod') statsText = item.desc || "Waffen-Modifikation";
-            else if(item.type === 'junk' || item.type === 'component') statsText = "Material / Schrott";
+            else if(item.type === 'armor_mod') statsText = item.desc || "Rüstungs-Modifikation";
+            else if(item.type === 'junk' || item.type === 'component' || item.type === 'rare') statsText = item.desc || "Material / Schrott";
             else statsText = item.desc || "Item";
+        }
+        if (upgLvl > 0 && upgSummary && !statsText.includes(upgSummary)) {
+            statsText += ` · Stufe +${upgLvl} (${upgSummary})`;
         }
 
         // Rohfleisch ist ein Bauteil, aber essbar - sonst waere das neue
         // raw-Feld im Inventar unsichtbar.
-        const isUsable = !!item.raw || !['junk', 'component', 'misc', 'rare', 'ammo', 'weapon_mod'].includes(item.type);
+        const isUsable = !!item.raw || !['junk', 'component', 'misc', 'rare', 'ammo', 'weapon_mod', 'armor_mod'].includes(item.type);
 
         // Das Bild ist hier die Hauptsache: der Dialog ist die einzige Ansicht,
         // in der man das Motiv in Ruhe ansieht. 128 px sind die Originalgroesse,
@@ -312,29 +326,27 @@ Object.assign(UI, {
         if (Game.state && Game.state.equip) {
             if (item.type === 'weapon') {
                 const eqW = Game.state.equip.weapon;
-                const newDmg = (invItem.props && invItem.props.modDmgMult)
-                    ? Math.floor((item.baseDmg || 2) * (invItem.props.dmgMult || 1) * invItem.props.modDmgMult)
-                    : Math.floor((item.baseDmg || 2) * ((invItem.props && invItem.props.dmgMult) || 1));
+                const newDmg = Math.floor((item.baseDmg || 2) * ((invItem.props && invItem.props.dmgMult) || 1) * ((invItem.props && invItem.props.modDmgMult) || 1) * ((invItem.props && invItem.props.upgradeDmgMult) || 1));
                 const curDef = eqW ? (Game.items[eqW.id] || eqW) : null;
-                const curDmg = eqW ? Math.floor((curDef.baseDmg || 2) * ((eqW.props && eqW.props.dmgMult) || 1) * ((eqW.props && eqW.props.modDmgMult) || 1)) : 2;
+                const curDmg = eqW ? Math.floor((curDef.baseDmg || 2) * ((eqW.props && eqW.props.dmgMult) || 1) * ((eqW.props && eqW.props.modDmgMult) || 1) * ((eqW.props && eqW.props.upgradeDmgMult) || 1)) : 2;
                 const diff = newDmg - curDmg;
                 const cls = diff > 0 ? 'text-[#39ff14]' : (diff < 0 ? 'text-red-400' : 'text-gray-400');
                 const arrow = diff > 0 ? '▲' : (diff < 0 ? '▼' : '=');
                 compareHtml = `<div class="text-xs font-mono ${cls} mt-1">VERGLEICH VS. AKTIV: ${diff >= 0 ? '+' : ''}${diff} DMG ${arrow}</div>`;
             } else if (armorSlotTypes.includes(item.type)) {
                 const eqA = Game.state.equip[item.type];
-                const newDef = (item.def || 0) + ((item.bonus && item.bonus.DEF) || 0);
+                const newDef = (item.def || 0) + ((item.bonus && item.bonus.DEF) || 0) + ((invItem.props && invItem.props.modDef) || 0) + ((invItem.props && invItem.props.upgradeDef) || 0);
                 const eqDefObj = eqA ? (Game.items[eqA.id] || eqA) : null;
-                const curDef = eqDefObj ? ((eqDefObj.def || 0) + ((eqDefObj.bonus && eqDefObj.bonus.DEF) || 0)) : 0;
+                const curDef = eqDefObj ? ((eqDefObj.def || 0) + ((eqDefObj.bonus && eqDefObj.bonus.DEF) || 0) + ((eqA.props && eqA.props.modDef) || 0) + ((eqA.props && eqA.props.upgradeDef) || 0)) : 0;
                 const diff = newDef - curDef;
                 const cls = diff > 0 ? 'text-[#39ff14]' : (diff < 0 ? 'text-red-400' : 'text-gray-400');
                 const arrow = diff > 0 ? '▲' : (diff < 0 ? '▼' : '=');
                 compareHtml = `<div class="text-xs font-mono ${cls} mt-1">VERGLEICH VS. AKTIV: ${diff >= 0 ? '+' : ''}${diff} DEF ${arrow}</div>`;
             } else if (item.type === 'back') {
                 const eqB = Game.state.equip.back;
-                const newSlots = (item.bonus && item.bonus.slots) || 0;
+                const newSlots = ((item.bonus && item.bonus.slots) || 0) + ((invItem.props && invItem.props.bonus && invItem.props.bonus.slots) || 0) + ((invItem.props && invItem.props.upgradeBonus && invItem.props.upgradeBonus.slots) || 0);
                 const eqBDef = eqB ? (Game.items[eqB.id] || eqB) : null;
-                const curSlots = eqBDef ? ((eqBDef.bonus && eqBDef.bonus.slots) || 0) : 0;
+                const curSlots = eqBDef ? (((eqBDef.bonus && eqBDef.bonus.slots) || 0) + ((eqB.props && eqB.props.bonus && eqB.props.bonus.slots) || 0) + ((eqB.props && eqB.props.upgradeBonus && eqB.props.upgradeBonus.slots) || 0)) : 0;
                 const diff = newSlots - curSlots;
                 const cls = diff > 0 ? 'text-[#39ff14]' : (diff < 0 ? 'text-red-400' : 'text-gray-400');
                 const arrow = diff > 0 ? '▲' : (diff < 0 ? '▼' : '=');
@@ -342,13 +354,19 @@ Object.assign(UI, {
             }
         }
 
+        const modHint = item.type === 'weapon_mod'
+            ? "AN DER WAFFEN-WERKBANK (STADT -> WERKBANK -> MODDEN) EINBAUBAR."
+            : (item.type === 'armor_mod'
+                ? "AN DER WERKBANK (STADT -> WERKBANK -> MODDEN) AN RÜSTUNG/RUCKSACK MONTIERBAR."
+                : (isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN, AUFRÜSTEN ODER CRAFTEN GEEIGNET."));
+
         box.innerHTML = `
             <div class="flex justify-center mb-3">${UI.itemSymbol(invItem.id, item.type, 'voll')}</div>
             <h2 class="text-2xl font-bold text-green-400 mb-2 tracking-wider">${displayName}</h2>
             <div class="text-sm text-green-200 mb-4 border-t border-b border-green-900 py-2 uppercase">
                 TYP: ${item.type.toUpperCase()}<br>WERT: ${item.cost} KK<br><span class="text-yellow-400">${statsText}</span>${compareHtml}
             </div>
-            <p class="text-green-300 mb-4 text-sm leading-snug">${item.type === 'weapon_mod' ? "AN DER WAFFEN-WERKBANK (RUSTY SPRINGS -> MODDEN) ANBRINGBAR." : (isUsable ? "GEGENSTAND BENUTZEN ODER WEGWERFEN?" : "NUR ZUM VERKAUFEN ODER CRAFTEN GEEIGNET.")}</p>
+            <p class="text-green-300 mb-4 text-sm leading-snug">${modHint}</p>
         `;
         
         const btnContainer = document.createElement('div');
@@ -411,12 +429,18 @@ Object.assign(UI, {
         box.className = "bg-black border-2 border-yellow-500 p-4 shadow-[0_0_15px_#aa0] max-w-sm text-center mb-4 w-full pointer-events-auto";
         box.onclick = (e) => e.stopPropagation();
 
+        const upgLvl = Number(item.upgradeLevel || (item.props && item.props.upgradeLevel) || 0);
+        const upgInfo = (window.EquipmentUpgrade && upgLvl > 0)
+            ? `<div class="text-xs font-mono text-cyan-300 mb-3">STUFEN-UPGRADE: +${upgLvl} (${window.EquipmentUpgrade.getBonusSummary(item, upgLvl)})</div>`
+            : '';
+
         // Wie im Item-Dialog: das Bild in Originalgroesse, Buttons ueber
         // .action-button (Schrift und Rahmen kommen aus dem Stylesheet).
         box.innerHTML = `
             <div class="text-xs text-yellow-600 font-bold tracking-widest mb-1">SLOT: ${slot.toUpperCase()}</div>
             <div class="flex justify-center mb-3">${UI.itemSymbol(bildId, def.type || item.type, 'voll')}</div>
-            <h2 class="text-2xl font-bold text-yellow-400 mb-4 border-b border-yellow-500 pb-2 tracking-wider">${name}</h2>
+            <h2 class="text-2xl font-bold text-yellow-400 mb-2 border-b border-yellow-500 pb-2 tracking-wider">${name}</h2>
+            ${upgInfo}
             <div class="flex flex-col gap-2 w-full">
                 <button id="btn-unequip" class="action-button w-full border-yellow-500 text-yellow-400 py-3 font-bold text-lg">
                     ABLEGEN (INS INVENTAR)

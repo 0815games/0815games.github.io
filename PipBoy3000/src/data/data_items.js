@@ -49,6 +49,14 @@ Object.assign(window.GameData.items, {
         desc: "Ein gigantischer Aufbau. Du bist ein Packesel. (+22 Slots, -2 AGI)" 
     },
 
+    // Tier 4: Expedition (Endgame)
+    backpack_expedition: {
+        name: "Expeditions-Rucksack",
+        type: "back", slot: "back", cost: 1100,
+        bonus: { slots: 20, END: 2, PER: 1, RAD_RESIST: 15 },
+        desc: "Gepanzertes Langstrecken-Pack (+20 Slots, +2 END, +1 PER, +15 RAD-Schutz)."
+    },
+
     // --- CAMP & TOOLS ---
     camp_kit: { name: "Zelt-Bausatz", type: "tool", cost: 150, desc: "Errichtet ein Lager im Ödland.", weight: 5 },
     lockpick: { name: "Haarklammer", type: "tool", cost: 5, desc: "Zum Knacken von Schlössern." },
@@ -102,6 +110,12 @@ Object.assign(window.GameData.items, {
     adhesive: { name: "Kleber", type: "component", cost: 15, desc: "Wunderkleber." },
     oil: { name: "Öl", type: "component", cost: 8, desc: "Schmiermittel." },
     springs: { name: "Federn", type: "component", cost: 10, desc: "Spannung!" },
+    aluminum: { name: "Aluminium", type: "component", cost: 18, desc: "Leichtmetall für moderne Läufe und Rahmen." },
+    copper: { name: "Kupfer", type: "component", cost: 16, desc: "Leitfähiges Material für Spulen und Optik." },
+    ceramic: { name: "Keramik", type: "component", cost: 22, desc: "Hitzefeste Verbund-Kacheln für Rüstungen." },
+    ballistic_fiber: { name: "Ballistikfaser", type: "component", cost: 45, desc: "Hochfestes Gewebe für schwere Panzerungen." },
+    gold_circuit: { name: "Goldplatine", type: "rare", cost: 95, desc: "Militärische Mikroelektronik für High-End-Upgrades." },
+    ultracite: { name: "Ultracit", type: "rare", cost: 180, desc: "Kristallines Ultradicht-Mineral für Meister-Upgrades." },
     nuclear_mat: { name: "Nukleares Material", type: "rare", cost: 50, desc: "Strahlend." },
     legendary_part: { name: "Legendäres Modul", type: "rare", cost: 500, desc: "Unbekannte Technologie." },
 
@@ -113,15 +127,20 @@ Object.assign(window.GameData.items, {
     switchblade: { name: "Springmesser", type: "weapon", slot: "weapon", baseDmg: 5, cost: 15, desc: "Schnell.", usesAmmo: false },
     rolling_pin: { name: "Nudelholz", type: "weapon", slot: "weapon", baseDmg: 3, cost: 5, desc: "Omas Waffe.", usesAmmo: false },
     pipe_wrench: { name: "Rohrzange", type: "weapon", slot: "weapon", baseDmg: 6, cost: 30, desc: "Schweres Werkzeug.", usesAmmo: false },
+    tire_iron: { name: "Reifenheber", type: "weapon", slot: "weapon", baseDmg: 8, cost: 35, desc: "Gebogener Stahl, bricht Schlösser und Knochen.", usesAmmo: false },
     police_baton: { name: "Schlagstock", type: "weapon", slot: "weapon", baseDmg: 7, cost: 40, desc: "Polizei-Ausgabe.", usesAmmo: false },
     knife: { name: "Kampfmesser", type: "weapon", slot: "weapon", baseDmg: 8, cost: 50, desc: "Scharf und tödlich.", usesAmmo: false },
     machete: { name: "Machete", type: "weapon", slot: "weapon", baseDmg: 12, cost: 80, desc: "Hackt gut.", usesAmmo: false },
     baseball_bat: { name: "Baseballschläger", type: "weapon", slot: "weapon", baseDmg: 10, cost: 60, desc: "Aus Holz.", usesAmmo: false },
     bat_alum: { name: "Alu-Schläger", type: "weapon", slot: "weapon", baseDmg: 13, cost: 120, desc: "Leichter und härter.", usesAmmo: false },
     bat_spiked: { name: "Nagelschläger", type: "weapon", slot: "weapon", baseDmg: 16, cost: 150, desc: "Böse Wunden.", usesAmmo: false },
+    combat_axe: { name: "Kampf-Axt", type: "weapon", slot: "weapon", baseDmg: 22, cost: 190, desc: "Schwere Doppelklinge aus gehärtetem Stahl.", usesAmmo: false },
     sledgehammer: { name: "Vorschlaghammer", type: "weapon", slot: "weapon", baseDmg: 25, cost: 180, desc: "Sehr langsam, sehr schwer.", usesAmmo: false },
     power_fist: { name: "Powerfaust", type: "weapon", slot: "weapon", baseDmg: 30, cost: 450, desc: "Pneumatischer Schlag.", usesAmmo: false },
+    shishkebab: { name: "Shishkebab", type: "weapon", slot: "weapon", baseDmg: 34, cost: 560, desc: "Brennendes Katana mit Gasbrenner.", usesAmmo: false },
+    plasma_blade: { name: "Plasmaklinge", type: "weapon", slot: "weapon", baseDmg: 38, cost: 680, desc: "Superheißes Plasmafeld auf einer Monoklinge.", usesAmmo: false },
     super_sledge: { name: "Superhammer", type: "weapon", slot: "weapon", baseDmg: 45, cost: 700, desc: "Raketengetrieben.", usesAmmo: false },
+    chainsaw: { name: "Kettensäge", type: "weapon", slot: "weapon", baseDmg: 48, cost: 860, desc: "Brummende Sägezähne für gnadenlosen Nahkampf.", usesAmmo: false },
     ripper: { name: "Ripper", type: "weapon", slot: "weapon", baseDmg: 18, cost: 420, desc: "Kettensägen-Messer.", usesAmmo: false },
     deathclaw_gauntlet: { name: "Todeskralle", type: "weapon", slot: "weapon", baseDmg: 50, cost: 1000, desc: "Die Klaue einer Bestie.", usesAmmo: false },
 
@@ -146,20 +165,29 @@ Object.assign(window.GameData.items, {
 
     // Conventional
     pistol_10mm: { name: "10mm Pistole", type: "weapon", slot: "weapon", baseDmg: 12, cost: 150, desc: "Verlässlich.", usesAmmo: true, ammoType: 'ammo_10mm', ammoCost: 1 },
+    carbine_10mm: { name: "10mm Karabiner", type: "weapon", slot: "weapon", baseDmg: 16, cost: 195, desc: "Kompakter Karabiner mit Schulterstütze.", usesAmmo: true, ammoType: 'ammo_10mm', ammoCost: 2 },
     revolver_44: { name: ".44 Revolver", type: "weapon", slot: "weapon", baseDmg: 25, cost: 250, desc: "Dirty Harry Style. Nutzt .308-Munition.", usesAmmo: true, ammoType: 'ammo_308', ammoCost: 1 },
+    lever_rifle: { name: "Unterhebel-Gewehr", type: "weapon", slot: "weapon", baseDmg: 28, cost: 320, desc: "Klassischer Repetierer für .308-Munition.", usesAmmo: true, ammoType: 'ammo_308', ammoCost: 1 },
     smg: { name: "Maschinenpistole", type: "weapon", slot: "weapon", baseDmg: 10, cost: 55, desc: "Schnellfeuer.", usesAmmo: true, ammoType: 'ammo_10mm', ammoCost: 3 },
     hunting_rifle: { name: "Jagdgewehr", type: "weapon", slot: "weapon", baseDmg: 20, cost: 230, desc: "Präzise.", usesAmmo: true, ammoType: 'ammo_308', ammoCost: 1 },
     sniper_rifle: { name: "Scharfschützengewehr", type: "weapon", slot: "weapon", baseDmg: 45, cost: 1150, desc: "Tödlich auf Distanz.", usesAmmo: true, ammoType: 'ammo_308', ammoCost: 1 },
     shotgun: { name: "Doppelflinte", type: "weapon", slot: "weapon", baseDmg: 30, cost: 350, desc: "Zwei Läufe.", usesAmmo: true, ammoType: 'ammo_shell', ammoCost: 2 },
     combat_shotgun: { name: "Kampfflinte", type: "weapon", slot: "weapon", baseDmg: 38, cost: 600, desc: "Magazin-geladen.", usesAmmo: true, ammoType: 'ammo_shell', ammoCost: 2 },
+    riot_shotgun: { name: "Riot-Schrotflinte", type: "weapon", slot: "weapon", baseDmg: 40, cost: 760, desc: "Schnellfeuer-Trommelmagazin für Schrot.", usesAmmo: true, ammoType: 'ammo_shell', ammoCost: 3 },
     assault_rifle: { name: "Sturmgewehr", type: "weapon", slot: "weapon", baseDmg: 45, cost: 1150, desc: "Militärstandard.", usesAmmo: true, ammoType: 'ammo_308', ammoCost: 2 },
+    lmg_308: { name: ".308er LMG", type: "weapon", slot: "weapon", baseDmg: 52, cost: 1850, desc: "Schweres Unterstützungs-MG mit hoher Feuerkraft.", usesAmmo: true, ammoType: 'ammo_308', ammoCost: 3 },
     minigun: { name: "Minigun", type: "weapon", slot: "weapon", baseDmg: 48, cost: 1700, desc: "Extremes Schnellfeuer (Mehrfach-Treffer).", usesAmmo: true, ammoType: 'ammo_micro', ammoCost: 4 },
 
     // Energy
     laser_pistol: { name: "Laserpistole", type: "weapon", slot: "weapon", baseDmg: 22, cost: 240, desc: "Vorsicht, heiß.", usesAmmo: true, ammoType: 'ammo_cell', ammoCost: 2 },
+    laser_scatter: { name: "Laser-Streugewehr", type: "weapon", slot: "weapon", baseDmg: 32, cost: 420, desc: "Mehrfach-Prisma verteilt gleißende Laserstrahlen.", usesAmmo: true, ammoType: 'ammo_cell', ammoCost: 2 },
+    cryo_pistol: { name: "Kryo-Pistole", type: "weapon", slot: "weapon", baseDmg: 36, cost: 540, desc: "Vereist Gegner mit komprimierten Kryozellen.", usesAmmo: true, ammoType: 'ammo_cell', ammoCost: 2 },
     laser_rifle: { name: "Lasergewehr", type: "weapon", slot: "weapon", baseDmg: 48, cost: 1250, desc: "Lange Reichweite.", usesAmmo: true, ammoType: 'ammo_cell', ammoCost: 2 },
     plasma_pistol: { name: "Plasmapistole", type: "weapon", slot: "weapon", baseDmg: 40, cost: 880, desc: "Grüner Schleim.", usesAmmo: true, ammoType: 'ammo_cell', ammoCost: 2 },
     plasma_rifle: { name: "Plasmagewehr", type: "weapon", slot: "weapon", baseDmg: 45, cost: 900, desc: "Schmilzt Rüstung.", usesAmmo: true, ammoType: 'ammo_cell', ammoCost: 2 },
+    plasma_caster: { name: "Plasmakanone", type: "weapon", slot: "weapon", baseDmg: 58, cost: 2200, desc: "Schwerer Vor-Kriegs-Plasmabeschleuniger.", usesAmmo: true, ammoType: 'ammo_cell', ammoCost: 3 },
+    gatling_laser: { name: "Gatling-Laser", type: "weapon", slot: "weapon", baseDmg: 62, cost: 2400, desc: "Rotierender Sechsfach-Laserlauf.", usesAmmo: true, ammoType: 'ammo_cell', ammoCost: 3 },
+    gauss_rifle: { name: "Gauss-Gewehr", type: "weapon", slot: "weapon", baseDmg: 68, cost: 2650, desc: "Elektromagnetischer Rail-Beschleuniger.", usesAmmo: true, ammoType: 'ammo_cell', ammoCost: 2 },
     alien_blaster: { name: "Alien Blaster", type: "weapon", slot: "weapon", baseDmg: 80, cost: 3000, desc: "Extraterrestrisch.", usesAmmo: false },
 
     // ======================================
@@ -190,9 +218,22 @@ Object.assign(window.GameData.items, {
 
     synth_armor: { name: "Synth-Rüstung", type: "body", slot: "body", def: 15, cost: 800, bonus: {END: 5, INT: 2}, desc: "Institut-Technologie." },
     synth_helmet: { name: "Synth-Feldhelm", type: "head", slot: "head", def: 6, cost: 400, bonus: {PER: 2, INT: 1}, desc: "Volle Abdeckung." },
+    synth_arms: { name: "Synth-Armschienen", type: "arms", slot: "arms", def: 6, cost: 340, bonus: {INT: 1, PER: 1}, desc: "Leichtes Polymer-Komposit." },
+    synth_legs: { name: "Synth-Beinschienen", type: "legs", slot: "legs", def: 6, cost: 360, bonus: {INT: 1, AGI: 1}, desc: "Präzise Gelenkdämpfung." },
+
+    ranger_coat: { name: "Ranger-Staubmantel", type: "body", slot: "body", def: 14, cost: 720, bonus: {PER: 2, AGI: 2, END: 3}, desc: "Verstärkter Wüsten-Ranger-Mantel mit Ballistik-Einlage." },
+    ranger_helmet: { name: "Ranger-Helm", type: "head", slot: "head", def: 6, cost: 360, bonus: {PER: 3, RAD_RESIST: 15}, desc: "Nachtsicht-Visier und Atemfilter." },
+    ranger_gloves: { name: "Ranger-Armschienen", type: "arms", slot: "arms", def: 5, cost: 240, bonus: {PER: 1, AGI: 1}, desc: "Gefütterte Scharfschützen-Stulpen." },
+    ranger_boots: { name: "Ranger-Stiefel", type: "feet", slot: "feet", def: 4, cost: 210, bonus: {AGI: 2}, desc: "Leise Ödland-Laufstiefel." },
 
     vault_suit: { name: "Vault-Anzug", type: "body", slot: "body", def: 1, cost: 0, bonus: {END: 1, INT: 1}, desc: "Blau und eng." },
+    vault_armored_suit: { name: "Gepanzerter Vault-Anzug", type: "body", slot: "body", def: 6, cost: 220, bonus: {END: 2, INT: 2, RAD_RESIST: 10}, desc: "Vault-Anzug mit vernieteten Leder- & Keramikplatten." },
     power_armor: { name: "Power Rüstung T-45", type: "body", slot: "body", def: 25, cost: 2500, bonus: {END: 12, STR: 4, RAD: 100, AGI: -3}, desc: "Ein Panzer zum Anziehen." },
+    power_armor_t51: { name: "Power Rüstung T-51b", type: "body", slot: "body", def: 32, cost: 3400, bonus: {END: 14, STR: 5, RAD_RESIST: 140, AGI: -2}, desc: "Vor-Kriegs-Meisterwerk mit Verbundkeramik." },
+    power_helm_t51: { name: "T-51b Power-Helm", type: "head", slot: "head", def: 10, cost: 1200, bonus: {END: 3, PER: 2, RAD_RESIST: 40}, desc: "Druckversiegelter Helm mit HUD-Visier." },
+    power_arms_t51: { name: "T-51b Servo-Arme", type: "arms", slot: "arms", def: 8, cost: 900, bonus: {STR: 3, END: 2}, desc: "Hydraulisch verstärkte Armpanzerung." },
+    power_legs_t51: { name: "T-51b Servo-Beine", type: "legs", slot: "legs", def: 8, cost: 950, bonus: {END: 3, DEF: 2}, desc: "Stoßdämpfende Beinservos." },
+    power_boots_t51: { name: "T-51b Stahlschuhe", type: "feet", slot: "feet", def: 6, cost: 650, bonus: {END: 2, RAD_RESIST: 15}, desc: "Schwere Magnetstiefel der T-51b-Reihe." },
     hazmat_suit: { name: "Strahlenschutzanzug", type: "body", slot: "body", def: 2, cost: 400, bonus: {RAD: 1000, END: -2}, desc: "Perfekt für das Leuchtende Meer." },
     
     cap_baseball: { name: "Baseballkappe", type: "head", slot: "head", def: 1, cost: 20, bonus: {PER: 1}, desc: "Schützt vor Sonne." },
@@ -277,6 +318,41 @@ Object.assign(window.GameData.items, {
         vatsAbility: "KRÜPPEL-SCHLAG (+50% Verkrüppelung & +10% Gliedmaßen-Krit)",
         desc: "Ausbalancierter Griff für jede Waffe (+15% DMG, +15% Treffer, stärkere Verkrüppelung)."
     },
+    mod_bayonet: {
+        name: "Mod: Kampf-Bajonett", type: "weapon_mod", cost: 175,
+        modSlot: "bayonet", modCategory: "all",
+        modBonus: { dmgMult: 0.20, critBonus: 8, valMult: 0.30 },
+        vatsAbility: "BAJONETT-STOSS (+20% DMG & Blutung bei geringem Rüstungsschutz)",
+        desc: "Stahlklinge für Lauf oder Griff (+20% DMG, +8% Krit, löst Blutung aus)."
+    },
+    mod_hair_trigger: {
+        name: "Mod: Feinabzug", type: "weapon_mod", cost: 240,
+        modSlot: "trigger", modCategory: "ranged",
+        modBonus: { dmgMult: 0.15, hitBonus: 12, critBonus: 8, valMult: 0.35 },
+        vatsAbility: "FEINABZUG (+12% Treffer, +8% Krit & +15% Schwachstellen-DMG)",
+        desc: "Reaktionsschneller Match-Abzug für Schusswaffen (+15% DMG, +12% Treffer, +8% Krit)."
+    },
+    mod_ultracite_receiver: {
+        name: "Mod: Ultracit-Verschluss", type: "weapon_mod", cost: 480,
+        modSlot: "receiver", modCategory: "ballistic",
+        modBonus: { dmgMult: 0.48, critBonus: 10, valMult: 0.65 },
+        vatsAbility: "ULTRACIT-BRECHER (75% Rüstungsdurchschlag & +35% vs. Mutanten/Ghule)",
+        desc: "Ultracit-beschichteter Verschluss (+48% DMG, +10% Krit, +35% gegen verstrahlte Wesen)."
+    },
+    mod_beam_splitter: {
+        name: "Mod: Strahl-Teiler", type: "weapon_mod", cost: 360,
+        modSlot: "optic", modCategory: "energy",
+        modBonus: { dmgMult: 0.30, hitBonus: 12, critBonus: 6, valMult: 0.50 },
+        vatsAbility: "PRISMA-STREUUNG (+15% Torso-/Gliedmaßen-DMG & Blendung)",
+        desc: "Optischer Strahlteiler für Energiewaffen (+30% DMG, +12% Treffer, +6% Krit)."
+    },
+    mod_kinetic_core: {
+        name: "Mod: Kinetik-Kern", type: "weapon_mod", cost: 340,
+        modSlot: "grip", modCategory: "melee",
+        modBonus: { dmgMult: 0.40, critBonus: 15, valMult: 0.50 },
+        vatsAbility: "SCHOCKWELLE (+60% Verkrüppelung & 30% Betäubung)",
+        desc: "Kinetischer Impulskern für Nahkampfwaffen (+40% DMG, +15% Krit, betäubt Gegner)."
+    },
 
     // --- RÜSTUNGS-MODS ---
     armor_mod_lead: {
@@ -314,6 +390,30 @@ Object.assign(window.GameData.items, {
         modSlot: "utility", modCategory: "back",
         modBonus: { slots: 8, STR: 1, valMult: 0.45 },
         desc: "Leichtbau-Rucksackgestell (+8 Inventar-Slots, +1 STR nur für Rucksäcke)."
+    },
+    armor_mod_ballistic: {
+        name: "Mod: Ballistik-Gewebe", type: "armor_mod", cost: 340,
+        modSlot: "lining", modCategory: "armor",
+        modBonus: { def: 5, AGI: 1, valMult: 0.50 },
+        desc: "Mehrlagiges Ballistikfaser-Futter (+5 DEF, +1 AGI)."
+    },
+    armor_mod_rad_scrubber: {
+        name: "Mod: RAD-Wäscher", type: "armor_mod", cost: 360,
+        modSlot: "core", modCategory: "all",
+        modBonus: { def: 2, RAD_RESIST: 45, valMult: 0.50 },
+        desc: "Aktiver Strahlungsfilter (+45 RAD-Resistenz, +2 DEF)."
+    },
+    armor_mod_jet_thruster: {
+        name: "Mod: Sprint-Düsen", type: "armor_mod", cost: 420,
+        modSlot: "frame", modCategory: "armor",
+        modBonus: { def: 3, AGI: 2, PER: 1, valMult: 0.55 },
+        desc: "Leichte Schubdüsen für Rüstungen (+3 DEF, +2 AGI, +1 PER)."
+    },
+    armor_mod_ultracite_plate: {
+        name: "Mod: Ultracit-Panzerplatte", type: "armor_mod", cost: 520,
+        modSlot: "plating", modCategory: "armor",
+        modBonus: { def: 8, RAD_RESIST: 20, valMult: 0.65 },
+        desc: "Kristallverstärkte Verbundplatte (+8 DEF, +20 RAD-Schutz)."
     },
 
     // --- TAKTIK-GRANATEN (V.A.T.S.-Kampf) ---

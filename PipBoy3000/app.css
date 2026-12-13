@@ -1762,6 +1762,10 @@
 .bg-\[\#021202\]\/95 {
     background-color: rgb(2 18 2 / 0.95)
 }
+.bg-\[\#021210\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(2 18 16 / var(--tw-bg-opacity, 1))
+}
 .bg-\[\#021216\] {
     --tw-bg-opacity: 1;
     background-color: rgb(2 18 22 / var(--tw-bg-opacity, 1))
@@ -2557,6 +2561,9 @@
 .text-black {
     --tw-text-opacity: 1;
     color: rgb(0 0 0 / var(--tw-text-opacity, 1))
+}
+.text-black\/80 {
+    color: rgb(0 0 0 / 0.8)
 }
 .text-blue-300 {
     --tw-text-opacity: 1;
@@ -3701,6 +3708,9 @@
     }
     .sm\:block {
         display: block
+    }
+    .sm\:inline {
+        display: inline
     }
     .sm\:h-16 {
         height: 4rem

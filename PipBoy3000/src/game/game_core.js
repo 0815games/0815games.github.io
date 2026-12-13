@@ -67,7 +67,11 @@ window.Game = {
         if (!this._canvasResizeBound) {
             this._canvasResizeBound = true;
             const scheduleResize = () => {
-                if (!this.state || this.state.view !== 'map') return;
+                if (!this.state || this.state.view !== 'map') {
+                    if (this._resizeRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this._resizeRaf);
+                    this._resizeRaf = null;
+                    return;
+                }
                 if (this._resizeRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this._resizeRaf);
                 const run = () => {
                     this._resizeRaf = null;
@@ -77,7 +81,10 @@ window.Game = {
                     }
                 };
                 if (typeof requestAnimationFrame === 'function') this._resizeRaf = requestAnimationFrame(run);
-                else setTimeout(run, 16);
+                else {
+                    if (this._resizeTimer) clearTimeout(this._resizeTimer);
+                    this._resizeTimer = setTimeout(() => { this._resizeTimer = null; run(); }, 16);
+                }
             };
             if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
                 window.addEventListener('resize', scheduleResize);
@@ -315,6 +322,9 @@ window.Game = {
             if (teil.props && teil.props.bonus && typeof teil.props.bonus[key] === 'number') {
                 summe += teil.props.bonus[key];
             }
+            if (teil.props && teil.props.upgradeBonus && typeof teil.props.upgradeBonus[key] === 'number') {
+                summe += teil.props.upgradeBonus[key];
+            }
             if (teil.props && teil.props.legendaryBonus && typeof teil.props.legendaryBonus[key] === 'number') {
                 summe += teil.props.legendaryBonus[key];
             }
@@ -345,6 +355,9 @@ window.Game = {
             if (teil.props && typeof teil.props.modDef === 'number') {
                 summe += teil.props.modDef;
             }
+            if (teil.props && typeof teil.props.upgradeDef === 'number') {
+                summe += teil.props.upgradeDef;
+            }
             if (teil.props && typeof teil.props.legendaryDef === 'number') {
                 summe += teil.props.legendaryDef;
             }
@@ -366,6 +379,7 @@ window.Game = {
             const quelle = (i.bonus || !(katalog && katalog.isUnique)) ? i : katalog;
             if (quelle.bonus && quelle.bonus[key]) v += quelle.bonus[key];
             if (i.props && i.props.bonus && i.props.bonus[key]) v += i.props.bonus[key];
+            if (i.props && i.props.upgradeBonus && i.props.upgradeBonus[key]) v += i.props.upgradeBonus[key];
             if (i.props && i.props.legendaryBonus && i.props.legendaryBonus[key]) v += i.props.legendaryBonus[key];
         });
         if (window.ArmorSets && typeof window.ArmorSets.getTotalBonus === 'function') {
@@ -477,7 +491,7 @@ window.Game = {
                         if (inInv > 0) newQuest.progress = Math.min(inInv, newQuest.max || inInv);
                     }
                     if(def.id === 'q_backpack') {
-                        const bpIds = ['backpack_frame', 'backpack_leather', 'backpack_metal', 'backpack_military', 'backpack_cargo'];
+                        const bpIds = ['backpack_frame', 'backpack_leather', 'backpack_metal', 'backpack_military', 'backpack_cargo', 'backpack_expedition'];
                         const hasBp = (this.state.equip && this.state.equip.back && bpIds.includes(this.state.equip.back.id))
                             || (Array.isArray(this.state.inventory) && this.state.inventory.some(i => i && bpIds.includes(i.id)));
                         if (hasBp) newQuest.progress = newQuest.max || 1;
@@ -651,12 +665,12 @@ window.Game = {
             };
             stock['camp_kit'] = 1;
             // Ausbau- und Werkbankmaterial: verlaessliche Alternative zu Zufallsbeute.
-            for (const id of ['junk_metal', 'cloth', 'duct_tape', 'screws', 'gears', 'adhesive', 'springs', 'circuit', 'nuclear_mat']) stock[id] = 10;
+            for (const id of ['junk_metal', 'cloth', 'duct_tape', 'screws', 'gears', 'adhesive', 'springs', 'circuit', 'nuclear_mat', 'aluminum', 'copper', 'ceramic', 'ballistic_fiber']) stock[id] = 10;
             // Waffen- & Rüstungs-Mods im Laden (zufällige Auswahl je Restock)
             const allMods = Object.keys(this.items || {}).filter(k => this.items[k] && this.items[k].type === 'weapon_mod');
-            allMods.sort(() => Math.random() - 0.5).slice(0, 3).forEach(mId => { stock[mId] = 1; });
+            allMods.sort(() => Math.random() - 0.5).slice(0, 4).forEach(mId => { stock[mId] = 1; });
             const armorMods = Object.keys(this.items || {}).filter(k => this.items[k] && this.items[k].type === 'armor_mod');
-            armorMods.sort(() => Math.random() - 0.5).slice(0, 2).forEach(mId => { stock[mId] = 1; });
+            armorMods.sort(() => Math.random() - 0.5).slice(0, 3).forEach(mId => { stock[mId] = 1; });
             stock['frag_grenade'] = 2 + Math.floor(Math.random() * 3);
             stock['flash_grenade'] = 2 + Math.floor(Math.random() * 2);
             stock['emp_grenade'] = 1 + Math.floor(Math.random() * 2);
@@ -667,7 +681,7 @@ window.Game = {
         }
         // Alte Händlerbestände einmalig um die neuen Waren ergänzen, ohne ausverkaufte Ware aufzufüllen.
         const stock = this.state.shop.stock || (this.state.shop.stock = {});
-        for (const id of ['camp_kit', 'junk_metal', 'cloth', 'duct_tape', 'screws', 'gears', 'adhesive', 'springs', 'circuit', 'nuclear_mat']) {
+        for (const id of ['camp_kit', 'junk_metal', 'cloth', 'duct_tape', 'screws', 'gears', 'adhesive', 'springs', 'circuit', 'nuclear_mat', 'aluminum', 'copper', 'ceramic', 'ballistic_fiber']) {
             if (stock[id] === undefined) stock[id] = id === 'camp_kit' ? 1 : 10;
         }
     },

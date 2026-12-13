@@ -61,13 +61,15 @@ test('die Patch-Notizen nennen die laufende Version ganz oben', () => {
 });
 
 test('eine Versionsnummer darf nicht rueckwaerts laufen', () => {
-  const plan = planBump({root: ROOT, from: '14.0.13', to: '14.0.12'});
-  assert.ok(plan.problems.some(p => /vor 14\.0\.13/.test(p)), plan.problems.join(' | '));
+  const plan = planBump({root: ROOT, from: '15.01', to: '15.00'});
+  assert.ok(plan.problems.some(p => /vor 15\.01/.test(p)), plan.problems.join(' | '));
 });
 
-test('nextVersion zaehlt die letzte Stelle hoch', () => {
+test('nextVersion zaehlt die letzte Stelle hoch (4-stelliges Schema XX.YY)', () => {
+  assert.equal(nextVersion('15.00'), '15.01');
+  assert.equal(nextVersion('15.09'), '15.10');
+  assert.equal(nextVersion('15.99'), '16.00');
   assert.equal(nextVersion('14.0.13'), '14.0.14');
-  assert.equal(nextVersion('14.9.9'), '14.9.10');
 });
 
 test('bump ohne --apply schreibt nichts', () => {
