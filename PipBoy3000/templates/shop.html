@@ -1,39 +1,15 @@
-<div class="absolute inset-0 w-full h-full flex flex-col bg-black overflow-hidden z-10">
-    
-    <div class="flex-1 overflow-y-auto overflow-x-hidden custom-scroll p-4 pb-24">
-        
-        <div class="pip-header flex flex-col items-center">
-            <img src="assets/town-trader.jpg" alt="Handelsposten" class="w-48 h-24 object-cover mb-2 artwork-soft-banner">
-            <h1 class="pip-title">HANDELSPOSTEN</h1>
-        </div>
-        
-        <div class="pip-subpanel w-full flex justify-between mb-4 text-sm">
-            <span class="text-[#39ff14]">ANGEBOT DES TAGES</span>
-            <span>KK: <span id="shop-caps" class="text-yellow-400 font-bold">0</span></span>
-        </div>
-
-        <button class="action-button w-full mb-6 border-yellow-400 text-yellow-400 whitespace-normal break-words shadow-[0_0_10px_#b8860b]" onclick="Game.buyAmmo()">
-            MUNITION KAUFEN (10 STK / 10 KK)
-        </button>
-
-        <div id="shop-list" class="w-full space-y-2">
+<div class="pip-window relative" data-shop-shell>
+    <div class="pip-header text-left">
+        <div class="flex justify-between items-center gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <img src="assets/town-trader.jpg" alt="Handelsposten" class="w-10 h-10 object-contain shrink-0 hidden sm:block artwork-soft">
+                <div class="min-w-0">
+                    <h2 class="pip-title leading-none">HANDELSPOSTEN</h2>
+                    <div class="text-xs text-green-500 font-mono mt-0.5">Lade Händlerbestand…</div>
+                </div>
             </div>
-        
+            <button type="button" class="action-button pip-back-btn" onclick="UI.switchView('city')">ZURÜCK</button>
+        </div>
     </div>
-
-    <div class="absolute bottom-0 left-0 w-full p-4 bg-black border-t-2 border-green-900 z-50 shadow-[0_-5px_20px_rgba(0,0,0,1)]">
-        <button class="action-button w-full bg-black hover:bg-green-900" onclick="UI.switchView('city')">ZURÜCK ZUR STADT</button>
-    </div>
-
+    <div id="shop-list" class="pip-scroll-body space-y-2 p-2"></div>
 </div>
-
-<script>
-    if(Game.state) {
-        const capsEl = document.getElementById('shop-caps');
-        if(capsEl) capsEl.textContent = Game.state.caps;
-        
-        if(typeof UI.renderShop === 'function') {
-            UI.renderShop(document.getElementById('shop-list'));
-        }
-    }
-</script>

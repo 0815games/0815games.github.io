@@ -6,7 +6,7 @@ window.GameData.recipes = [
     // --- BASIC SURVIVAL ---
     // Schrott-Munition bleibt das Einstiegsrezept. Die übrigen Sorten brauchen
     // passende Zutaten und etwas mehr Level, damit Munition nicht beliebig ist.
-    { id: 'craft_ammo', type: 'ammo', out: 'AMMO', count: 10, req: { 'junk_metal': 2 }, lvl: 1 },
+    { id: 'craft_ammo', type: 'ammo', out: 'ammo', count: 10, req: { 'junk_metal': 2 }, lvl: 1 },
     { id: 'craft_ammo_10mm', type: 'ammo', out: 'ammo_10mm', count: 10, req: { 'junk_metal': 2, 'gunpowder': 1 }, lvl: 2 },
     { id: 'craft_ammo_308', type: 'ammo', out: 'ammo_308', count: 10, req: { 'junk_metal': 3, 'gunpowder': 2 }, lvl: 3 },
     { id: 'craft_ammo_shell', type: 'ammo', out: 'ammo_shell', count: 10, req: { 'junk_metal': 3, 'gunpowder': 1, 'cloth': 1 }, lvl: 3 },

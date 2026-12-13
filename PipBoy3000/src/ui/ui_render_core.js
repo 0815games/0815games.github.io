@@ -423,7 +423,7 @@ Object.assign(UI, {
             if (name === 'quests') this.renderQuests();
             if (name === 'friends') this.renderFriends();
             if (name === 'crafting') this.renderCrafting();
-            if (name === 'shop') this.renderShop(document.getElementById('shop-list'));
+            if (name === 'shop') this.renderShop('buy');
             if (name === 'clinic') this.renderClinic();
             
             if (name === 'camp') {

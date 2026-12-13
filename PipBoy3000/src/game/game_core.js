@@ -1048,8 +1048,10 @@ window.Game = {
                 if(!this.state.activeQuests) this.state.activeQuests = [];
                 if(!this.state.completedQuests) this.state.completedQuests = [];
                 if(!this.state.quests) this.state.quests = [];
+                if(!this.state.stats) this.state.stats = { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 };
+                if(typeof this.state.stats.CHA !== 'number') this.state.stats.CHA = 5;
                 if(!this.state.knownRecipes) this.state.knownRecipes = [];
-                ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo'].forEach(r=>{if(!this.state.knownRecipes.includes(r))this.state.knownRecipes.push(r)});
+                ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo', 'craft_bp_expedition'].forEach(r=>{if(!this.state.knownRecipes.includes(r))this.state.knownRecipes.push(r)});
                 if(!this.state.perks) this.state.perks = {}; 
                 if(!this.state.minigameTrained) this.state.minigameTrained = {};
                 if(!this.state.shop) this.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1000 };
@@ -1084,12 +1086,12 @@ window.Game = {
                     hardcoreMode: hardcoreMode,
                     sector: startSector, startSector: startSector, worldPOIs: defaultPOIs,
                     player: {x: 25, y: 25, rot: 0},
-                    stats: { STR: 5, PER: 5, END: 5, INT: 5, AGI: 5, LUC: 5 }, 
+                    stats: { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 }, 
                     equip: { weapon: startWeapon, body: startBody }, 
                     inventory: [], hp: 100, maxHp: 100, xp: 0, lvl: 1, caps: hardcoreMode ? 25 : 50, ammo: 0, statPoints: 0, perkPoints: 0, perks: {}, 
                     camp: null, zeltStarthilfeErhalten: true, rads: 0, kills: 0, view: 'map', zone: 'Ödland', inDialog: false, isGameOver: false,
                     explored: {}, visitedSectors: [`${startSector.x},${startSector.y}`], discoveredPOIs: {}, notebook: [], triggeredEvents: {},
-                    activeQuests: [], completedQuests: [], knownRecipes: ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo'],
+                    activeQuests: [], completedQuests: [], knownRecipes: ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo', 'craft_bp_expedition'],
                     hiddenItems: {}, shop: { nextRestock: 0, stock: {}, merchantCaps: 1000 }, minigameTrained: {}, startTime: Date.now()
                 };
                 this.state.inventory.push({id: 'camp_kit', count: 1, isNew: true});

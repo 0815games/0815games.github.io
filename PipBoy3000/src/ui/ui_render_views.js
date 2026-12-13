@@ -562,9 +562,9 @@ Object.assign(UI, {
     },
 
     renderSpecialStats: function(container) {
-        const stats = Game.state.stats || { STR:5, PER:5, END:5, INT:5, AGI:5, LUC:5 };
+        const stats = Game.state.stats || { STR:5, PER:5, END:5, CHA:5, INT:5, AGI:5, LUC:5 };
         const points = Game.state.statPoints || 0;
-        const labels = window.GameData.statLabels || { STR: "STÄRKE", PER: "WAHRNEHMUNG", END: "AUSDAUER", INT: "INTELLIGENZ", AGI: "BEWEGLICHKEIT", LUC: "GLÜCK" };
+        const labels = window.GameData.statLabels || { STR: "STÄRKE", PER: "WAHRNEHMUNG", END: "AUSDAUER", CHA: "CHARISMA", INT: "INTELLIGENZ", AGI: "BEWEGLICHKEIT", LUC: "GLÜCK" };
         let html = `<div class="text-center mb-6 border border-green-800 bg-[#001100]/60 py-3">
             <div class="text-[10px] tracking-[0.3em] text-green-700 uppercase mb-1">Verfügbare Punkte</div>
             <div class="text-5xl font-bold leading-none ${points > 0 ? 'text-yellow-400' : 'text-green-900'}">${points}</div>

@@ -1222,9 +1222,6 @@
     text-overflow: ellipsis;
     white-space: nowrap
 }
-.whitespace-normal {
-    white-space: normal
-}
 .whitespace-nowrap {
     white-space: nowrap
 }
@@ -2366,9 +2363,6 @@
 .pb-2 {
     padding-bottom: 0.5rem
 }
-.pb-24 {
-    padding-bottom: 6rem
-}
 .pb-3 {
     padding-bottom: 0.75rem
 }
@@ -2930,11 +2924,6 @@
     --tw-shadow-colored: 0 -5px 20px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
-.shadow-\[0_-5px_20px_rgba\(0\2c 0\2c 0\2c 1\)\] {
-    --tw-shadow: 0 -5px 20px rgba(0,0,0,1);
-    --tw-shadow-colored: 0 -5px 20px var(--tw-shadow-color);
-    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
-}
 .shadow-\[0_0_10px_\#0f0\] {
     --tw-shadow: 0 0 10px #0f0;
     --tw-shadow-colored: 0 0 10px var(--tw-shadow-color);
@@ -2942,11 +2931,6 @@
 }
 .shadow-\[0_0_10px_\#39ff14\] {
     --tw-shadow: 0 0 10px #39ff14;
-    --tw-shadow-colored: 0 0 10px var(--tw-shadow-color);
-    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
-}
-.shadow-\[0_0_10px_\#b8860b\] {
-    --tw-shadow: 0 0 10px #b8860b;
     --tw-shadow-colored: 0 0 10px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
