@@ -255,9 +255,13 @@ Object.assign(UI, {
             };
 
             const entries = [];
+            let lockedBlueprintCount = 0;
             recipes.forEach(recipe => {
                 if(recipe.type === 'cooking') return; 
-                if(!known.includes(recipe.id) && recipe.lvl > 1) return; 
+                if(!known.includes(recipe.id) && recipe.lvl > 1) {
+                    lockedBlueprintCount++;
+                    return;
+                }
                 if(!matchFilter(recipe)) return;
 
                 // Zelt-Rezept ausblenden, wenn schon vorhanden (da permanent)
@@ -321,6 +325,12 @@ Object.assign(UI, {
                 listContent.appendChild(div);
             });
             if(entries.length === 0) listContent.innerHTML += '<div class="text-green-700 italic mt-10 text-center">Keine passenden Baupläne in dieser Kategorie.</div>';
+            if (lockedBlueprintCount > 0) {
+                const lockHint = document.createElement('div');
+                lockHint.className = 'text-[11px] font-mono text-amber-300/85 border border-amber-900/60 bg-[#0b0800] px-3 py-2 mt-2';
+                lockHint.textContent = `🔒 ${lockedBlueprintCount} weitere Spezial-Baupläne lassen sich über das Schwarze Brett (Boss-Kopfgelder) & Bauplan-Funde freischalten.`;
+                listContent.appendChild(lockHint);
+            }
         } else if (tab === 'mod') {
             const modsInInv = [];
             const armorModsInInv = [];
@@ -625,7 +635,17 @@ Object.assign(UI, {
                 scrappables.forEach(entry => {
                     const isLeg = Boolean(entry.item.isLegendary || (entry.item.props && entry.item.props.legendaryAffix));
                     const hasMods = Boolean(entry.item.mods && Object.values(entry.item.mods).some(Boolean));
+                    let estValue = entry.def.cost || 10;
+                    if (isLeg) estValue *= 2;
+                    const perkLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('scrapper') : 0;
+                    const mcLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('master_crafter') : 0;
+                    const estScrap = Math.max(1, Math.floor(estValue / 10)) + perkLvl + mcLvl;
+                    const isComplex = ['weapon', 'junk', 'tool'].includes(entry.def.type);
+                    const yieldParts = [`~${estScrap}× Schrottmetall`];
+                    if (isComplex) yieldParts.push(mcLvl >= 2 ? '1+ Schrauben' : 'Chance auf Schrauben');
+                    if (estValue >= 100) yieldParts.push('Chance auf Plastik');
                     const bonusBadges = [
+                        `<span class="text-[10px] font-mono px-1.5 py-0.5 border border-green-800 text-green-300 bg-black/50">Ertrag: ${yieldParts.join(' · ')}</span>`,
                         isLeg ? '<span class="text-[10px] font-mono px-1.5 py-0.5 border border-yellow-500 text-yellow-300 bg-yellow-950/30">★ +1× LEGENDÄRES MODUL</span>' : '',
                         hasMods ? '<span class="text-[10px] font-mono px-1.5 py-0.5 border border-cyan-600 text-cyan-300 bg-cyan-950/30">🔧 RETTET VERBAUTE MODS</span>' : ''
                     ].filter(Boolean).join(' ');
@@ -634,7 +654,7 @@ Object.assign(UI, {
                     div.innerHTML = `
                         <div class="min-w-0 flex-1">
                             ${UI.itemReihe(entry.item, entry.def, isLeg ? 'text-yellow-300' : 'text-yellow-400', 'mittel')}
-                            ${bonusBadges ? `<div class="flex flex-wrap gap-1 mt-1">${bonusBadges}</div>` : ''}
+                            <div class="flex flex-wrap gap-1 mt-1">${bonusBadges}</div>
                         </div>
                         <button type="button" class="action-button px-3 py-1 text-sm font-bold border-yellow-500 text-yellow-400 shrink-0" onclick="Game.scrapItem(${entry.idx})">ZERLEGEN</button>
                     `;

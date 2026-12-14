@@ -107,7 +107,10 @@ window.CaravanTrader = {
         const chemFoodPool = existing(['jet', 'buffout', 'nuka_cola', 'nuka_quantum', 'stealth_boy']);
         const tacticalPool = existing(['frag_grenade', 'emp_grenade', 'flash_grenade', 'lockpick']);
         const matPool = existing(['screws', 'springs', 'circuit', 'adhesive', 'gears', 'titanium', 'nuclear_mat']);
-        const bpPool = existing(['bp_ammo', 'bp_stimpack']);
+        const bpPool = existing(['bp_stimpack']).filter(id => {
+            const rId = Game.items[id] && Game.items[id].recipeId;
+            return !rId || !(Game.state && Array.isArray(Game.state.knownRecipes) && Game.state.knownRecipes.includes(rId));
+        });
 
         const chosen = [];
         const usedIds = new Set();

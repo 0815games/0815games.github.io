@@ -1369,6 +1369,9 @@
 .border-amber-900\/50 {
     border-color: rgb(120 53 15 / 0.5)
 }
+.border-amber-900\/60 {
+    border-color: rgb(120 53 15 / 0.6)
+}
 .border-amber-900\/70 {
     border-color: rgb(120 53 15 / 0.7)
 }
@@ -1834,6 +1837,10 @@
 .bg-\[\#090202\] {
     --tw-bg-opacity: 1;
     background-color: rgb(9 2 2 / var(--tw-bg-opacity, 1))
+}
+.bg-\[\#0b0800\] {
+    --tw-bg-opacity: 1;
+    background-color: rgb(11 8 0 / var(--tw-bg-opacity, 1))
 }
 .bg-\[\#0d0414\] {
     --tw-bg-opacity: 1;
@@ -2581,6 +2588,9 @@
 .text-amber-300 {
     --tw-text-opacity: 1;
     color: rgb(252 211 77 / var(--tw-text-opacity, 1))
+}
+.text-amber-300\/85 {
+    color: rgb(252 211 77 / 0.85)
 }
 .text-amber-400 {
     --tw-text-opacity: 1;

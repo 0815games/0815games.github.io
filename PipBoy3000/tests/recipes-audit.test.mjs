@@ -118,6 +118,25 @@ test('Werkbank zeigt Kategorien, Mengen und auch zukünftige Level-Rezepte saube
     assert.match(html, /20× 10mm-Munition/);
     assert.match(html, /Power Rüstung T-51b/);
     assert.match(html, /Ab Level 10/);
+    assert.match(html, /7 weitere Spezial-Baupläne/);
+
+    w.Game.addToInventory('pipe_pistol', 1);
+    w.UI.renderCrafting('scrap');
+    const scrapHtml = w.document.getElementById('crafting-list')?.innerHTML || '';
+    assert.match(scrapHtml, /Ertrag: ~\d+× Schrottmetall/);
+  } finally {
+    close();
+  }
+});
+
+test('Karawanen-Händler verkauft weder doppelte Baupläne noch bp_ammo', () => {
+  const { w, game, close } = setup(4);
+  try {
+    game.state.knownRecipes.push('craft_stimpack');
+    for (let rot = 0; rot < 20; rot++) {
+      const stock = w.CaravanTrader._buildInventory({ x: 2, y: 3 }, rot);
+      assert.equal(stock.some(s => s.id === 'bp_ammo' || s.id === 'bp_stimpack'), false);
+    }
   } finally {
     close();
   }
