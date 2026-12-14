@@ -1194,6 +1194,8 @@ Object.assign(Game, {
         
         // Zuerst virtuell verbrauchen: Zutaten können über mehrere Stapel
         // verteilt sein. Gleichzeitig den Platz für das gesamte Ergebnis prüfen.
+        let equippedUpgradeSlot = null;
+        let equippedUpgradeReqId = null;
         const danach = this.state.inventory.map(item => ({...item}));
         for (const [reqId, needed] of Object.entries(recipe.req)) {
             let rest = needed;
@@ -1203,6 +1205,16 @@ Object.assign(Game, {
                 const take = Math.min(item.count, rest);
                 item.count -= take; rest -= take;
                 if (item.count <= 0) { danach.splice(i, 1); i--; }
+            }
+            const reqDef = this.items[reqId];
+            if (rest === 1 && !equippedUpgradeSlot && outDef && reqDef && (outDef.type === 'weapon' || outDef.type === 'body') && outDef.type === reqDef.type) {
+                const slot = outDef.type === 'weapon' ? 'weapon' : 'body';
+                const eqItem = this.state.equip && this.state.equip[slot];
+                if (eqItem && eqItem.id === reqId) {
+                    equippedUpgradeSlot = slot;
+                    equippedUpgradeReqId = reqId;
+                    rest = 0;
+                }
             }
             if (rest > 0) {
                 UI.log(`Material fehlt: ${(this.items[reqId] || {}).name || reqId}`, 'text-red-500'); return;
@@ -1215,12 +1227,20 @@ Object.assign(Game, {
         const frei = danach.filter(i => i.id === outputId && this.istEinfacherStapel(i))
             .reduce((n, i) => n + Math.max(0, limit - i.count), 0);
         const slots = Math.max(0, this.getMaxSlots() - danach.length);
-        if (outCount > frei + slots * limit ||
-            (outputId === 'camp_kit' && danach.some(i => i.id === 'camp_kit'))) {
+        const directEquipOut = Boolean(equippedUpgradeSlot && outCount === 1);
+        if (!directEquipOut && (outCount > frei + slots * limit ||
+            (outputId === 'camp_kit' && danach.some(i => i.id === 'camp_kit')))) {
             UI.log('Nicht genug Platz für das hergestellte Item.', 'text-red-500'); return;
         }
-        for (const [reqId, needed] of Object.entries(recipe.req)) this.removeFromInventory(reqId, needed);
-        if (carrySourceBp && outDef && outDef.type === 'back' && window.BackpackSystem && outCount === 1) {
+        for (const [reqId, needed] of Object.entries(recipe.req)) {
+            const takeInv = (reqId === equippedUpgradeReqId) ? needed - 1 : needed;
+            if (takeInv > 0) this.removeFromInventory(reqId, takeInv);
+        }
+        if (directEquipOut) {
+            this.state.equip[equippedUpgradeSlot] = { ...outDef, id: outputId, count: 1 };
+            if (typeof this.recalcStats === 'function') this.recalcStats();
+            if (typeof this.syncAmmo === 'function') this.syncAmmo();
+        } else if (carrySourceBp && outDef && outDef.type === 'back' && window.BackpackSystem && outCount === 1) {
             const evolved = window.BackpackSystem.buildTargetBackpack(outputId, carrySourceBp);
             this.addToInventory(evolved, 1);
         } else {
@@ -1230,7 +1250,7 @@ Object.assign(Game, {
         const bonusText = bonusCount > 0 ? ` (+${bonusCount} Meister-Tüftler)` : '';
         const carryText = carrySourceBp && (carrySourceBp.upgradeLevel || (carrySourceBp.mods && Object.values(carrySourceBp.mods).some(Boolean)))
             ? ' (Upgrades & Mods übernommen!)'
-            : '';
+            : (directEquipOut ? ' (direkt ausgerüstet!)' : '');
         UI.log(`Hergestellt: ${outCount}x ${recipe.out === "AMMO" ? "Munition" : this.items[recipe.out].name}${bonusText}${carryText}`, "text-green-400 font-bold");
 
         if(typeof Game.updateQuestProgress === 'function' && recipe.out !== "AMMO") {

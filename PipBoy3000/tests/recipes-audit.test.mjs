@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { loadBundle } from './helpers/load-bundle.mjs';
+
+const ROOT = join(import.meta.dirname, '..');
+
+function setup(lvl = 1) {
+  const { window: w } = loadBundle(join(ROOT, 'app.js'));
+  w.localStorage.clear();
+  w.Game.init(null, null, 0, 'Prüfer');
+  w.Game.state.lvl = lvl;
+  w.UI.log = () => {};
+  w.UI.error = () => {};
+  w.UI.update = () => {};
+  w.Game.saveGame = () => {};
+  return { w, game: w.Game, close: () => w.close?.() };
+}
+
+test('Alle 77 Rezepte haben gültige Items und keinen Material-Wertverlust', () => {
+  const { game, close } = setup(10);
+  try {
+    assert.equal(game.recipes.length, 77);
+    for (const r of game.recipes) {
+      const outId = r.out === 'AMMO' ? 'ammo' : r.out;
+      const outDef = game.items[outId];
+      assert.ok(outDef, `Output fehlt: ${r.id} -> ${outId}`);
+      const outVal = (outDef.cost || 0) * (r.count || 1);
+      let inVal = 0;
+      for (const [reqId, qty] of Object.entries(r.req || {})) {
+        const reqDef = game.items[reqId];
+        assert.ok(reqDef, `Zutat fehlt: ${r.id} -> ${reqId}`);
+        assert.notEqual(reqDef.type, 'quest', `Rezept ${r.id} darf kein Quest-Item (${reqId}) verbrauchen`);
+        inVal += (reqDef.cost || 0) * qty;
+      }
+      assert.ok(outVal >= inVal, `Verlust-Rezept ${r.id}: Output ${outVal} KK < Input ${inVal} KK`);
+    }
+  } finally {
+    close();
+  }
+});
+
+test('Kein lvl>1 Werkbank-Rezept ist dauerhaft unerreichbar (Starter, Bauplan oder Kopfgeld)', () => {
+  const { w, game, close } = setup(1);
+  try {
+    const known = new Set(game.state.knownRecipes || []);
+    const bpUnlocks = new Set(
+      Object.values(game.items || {})
+        .filter(i => i && i.type === 'blueprint' && i.recipeId)
+        .map(i => i.recipeId)
+    );
+    const bountyUnlocks = new Set(
+      (w.BountyBoard?.BOSS_POOL || [])
+        .filter(b => b && b.recipeId)
+        .map(b => b.recipeId)
+    );
+
+    const unreachable = [];
+    for (const r of game.recipes) {
+      if (r.type === 'cooking' || (r.lvl || 1) <= 1) continue;
+      if (!known.has(r.id) && !bpUnlocks.has(r.id) && !bountyUnlocks.has(r.id)) {
+        unreachable.push(r.id);
+      }
+    }
+    assert.deepEqual(unreachable, [], `Unerreichbare Rezepte: ${unreachable.join(', ')}`);
+  } finally {
+    close();
+  }
+});
+
+test('Alle Koch- und Werkbank-Zutaten sind im Spiel beziehbar (Shop, Drops oder Craft)', () => {
+  const { game, close } = setup(5);
+  try {
+    game.checkShopRestock();
+    const shopIds = new Set(Object.keys(game.state.shop?.stock || {}));
+    const dropIds = new Set();
+    for (const m of Object.values(game.monsters || {})) {
+      for (const d of (m.drops || [])) dropIds.add(d.id);
+    }
+    const craftedIds = new Set(game.recipes.map(r => (r.out === 'AMMO' ? 'ammo' : r.out)));
+    const starterEquipIds = new Set(['vault_suit']);
+
+    for (const r of game.recipes) {
+      for (const reqId of Object.keys(r.req || {})) {
+        const obtainable = shopIds.has(reqId) || dropIds.has(reqId) || craftedIds.has(reqId) || starterEquipIds.has(reqId);
+        assert.equal(obtainable, true, `Zutat ${reqId} (Rezept ${r.id}) hat keine Quelle im Spiel`);
+      }
+    }
+  } finally {
+    close();
+  }
+});
+
+test('craftItem rüstet angelegte Basis-Ausrüstung (vault_suit -> vault_armored_suit) direkt auf', () => {
+  const { game, close } = setup(4);
+  try {
+    assert.equal(game.state.equip.body.id, 'vault_suit');
+    game.addToInventory('leather', 4);
+    game.addToInventory('ceramic', 2);
+    game.addToInventory('adhesive', 2);
+
+    game.craftItem('craft_vault_armored_suit');
+    assert.equal(game.state.equip.body.id, 'vault_armored_suit');
+  } finally {
+    close();
+  }
+});
+
+test('Werkbank zeigt Kategorien, Mengen und auch zukünftige Level-Rezepte sauber an', () => {
+  const { w, close } = setup(1);
+  try {
+    const view = w.document.createElement('div');
+    view.id = 'view-container';
+    w.document.body.appendChild(view);
+    w.UI.renderCrafting('create');
+    const html = w.document.getElementById('crafting-list')?.innerHTML || '';
+    assert.match(html, /data-craft-filter="mods"/);
+    assert.match(html, /20× 10mm-Munition/);
+    assert.match(html, /Power Rüstung T-51b/);
+    assert.match(html, /Ab Level 10/);
+  } finally {
+    close();
+  }
+});

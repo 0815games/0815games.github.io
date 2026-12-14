@@ -125,7 +125,7 @@ Object.assign(window.GameData.items, {
     copper: { name: "Kupfer", type: "component", cost: 16, desc: "Leitfähiges Material für Spulen und Optik." },
     ceramic: { name: "Keramik", type: "component", cost: 22, desc: "Hitzefeste Verbund-Kacheln für Rüstungen." },
     ballistic_fiber: { name: "Ballistikfaser", type: "component", cost: 45, desc: "Hochfestes Gewebe für schwere Panzerungen." },
-    gold_circuit: { name: "Goldplatine", type: "rare", cost: 95, desc: "Militärische Mikroelektronik für High-End-Upgrades." },
+    gold_circuit: { name: "Goldplatine", type: "rare", cost: 130, desc: "Militärische Mikroelektronik für High-End-Upgrades." },
     ultracite: { name: "Ultracit", type: "rare", cost: 180, desc: "Kristallines Ultradicht-Mineral für Meister-Upgrades." },
     nuclear_mat: { name: "Nukleares Material", type: "rare", cost: 50, desc: "Strahlend." },
     legendary_part: { name: "Legendäres Modul", type: "rare", cost: 500, desc: "Unbekannte Technologie." },
@@ -176,7 +176,7 @@ Object.assign(window.GameData.items, {
 
     // Conventional
     pistol_10mm: { name: "10mm Pistole", type: "weapon", slot: "weapon", baseDmg: 12, cost: 150, desc: "Verlässlich.", usesAmmo: true, ammoType: 'ammo_10mm', ammoCost: 1 },
-    carbine_10mm: { name: "10mm Karabiner", type: "weapon", slot: "weapon", baseDmg: 16, cost: 195, desc: "Kompakter Karabiner mit Schulterstütze.", usesAmmo: true, ammoType: 'ammo_10mm', ammoCost: 2 },
+    carbine_10mm: { name: "10mm Karabiner", type: "weapon", slot: "weapon", baseDmg: 16, cost: 220, desc: "Kompakter Karabiner mit Schulterstütze.", usesAmmo: true, ammoType: 'ammo_10mm', ammoCost: 2 },
     revolver_44: { name: ".44 Revolver", type: "weapon", slot: "weapon", baseDmg: 25, cost: 250, desc: "Dirty Harry Style. Nutzt .308-Munition.", usesAmmo: true, ammoType: 'ammo_308', ammoCost: 1 },
     lever_rifle: { name: "Unterhebel-Gewehr", type: "weapon", slot: "weapon", baseDmg: 28, cost: 320, desc: "Klassischer Repetierer für .308-Munition.", usesAmmo: true, ammoType: 'ammo_308', ammoCost: 1 },
     smg: { name: "Maschinenpistole", type: "weapon", slot: "weapon", baseDmg: 10, cost: 55, desc: "Schnellfeuer.", usesAmmo: true, ammoType: 'ammo_10mm', ammoCost: 3 },
@@ -344,7 +344,7 @@ Object.assign(window.GameData.items, {
         desc: "Reaktionsschneller Match-Abzug für Schusswaffen (+15% DMG, +12% Treffer, +8% Krit)."
     },
     mod_ultracite_receiver: {
-        name: "Mod: Ultracit-Verschluss", type: "weapon_mod", cost: 480,
+        name: "Mod: Ultracit-Verschluss", type: "weapon_mod", cost: 980,
         modSlot: "receiver", modCategory: "ballistic",
         modBonus: { dmgMult: 0.48, critBonus: 10, valMult: 0.65 },
         vatsAbility: "ULTRACIT-BRECHER (75% Rüstungsdurchschlag & +35% vs. Mutanten/Ghule)",
@@ -379,7 +379,7 @@ Object.assign(window.GameData.items, {
         desc: "Zusätzliche Trageschlaufen (+4 Inventar-Slots auf Rüstung oder Rucksack)."
     },
     armor_mod_titanium: {
-        name: "Mod: Titan-Verstärkung", type: "armor_mod", cost: 220,
+        name: "Mod: Titan-Verstärkung", type: "armor_mod", cost: 460,
         modSlot: "plating", modCategory: "armor",
         modBonus: { def: 4, valMult: 0.40 },
         desc: "Aufgeschraubte Titanplatten (+4 DEF auf Kopf, Brust, Arme, Beine oder Stiefel)."
@@ -421,7 +421,7 @@ Object.assign(window.GameData.items, {
         desc: "Leichte Schubdüsen für Rüstungen (+3 DEF, +2 AGI, +1 PER)."
     },
     armor_mod_ultracite_plate: {
-        name: "Mod: Ultracit-Panzerplatte", type: "armor_mod", cost: 520,
+        name: "Mod: Ultracit-Panzerplatte", type: "armor_mod", cost: 960,
         modSlot: "plating", modCategory: "armor",
         modBonus: { def: 8, RAD_RESIST: 20, valMult: 0.65 },
         desc: "Kristallverstärkte Verbundplatte (+8 DEF, +20 RAD-Schutz)."

@@ -223,11 +223,42 @@ Object.assign(UI, {
         if (tab === 'create') {
             const recipes = Game.recipes || [];
             const known = Game.state.knownRecipes || [];
-            let knownCount = 0; 
+            const activeFilter = UI.craftFilter || 'all';
+            const filterDefs = [
+                { id: 'all', label: 'ALLE' },
+                { id: 'ammo', label: 'MUNITION & GRANATEN' },
+                { id: 'med', label: 'MED & TAKTIK' },
+                { id: 'gear', label: 'GEAR & WAFFEN' },
+                { id: 'mods', label: 'MODS' }
+            ];
+            const filterBar = document.createElement('div');
+            filterBar.className = 'flex flex-wrap gap-1.5 pb-1';
+            filterBar.innerHTML = filterDefs.map(f => {
+                const isActive = activeFilter === f.id;
+                return `<button type="button" data-craft-filter="${f.id}" class="text-[11px] font-mono px-2.5 py-1 border ${isActive ? 'border-[#39ff14] bg-green-900/50 text-[#39ff14] font-bold' : 'border-green-900/70 bg-black/60 text-green-500 hover:border-green-600'}">${f.label}</button>`;
+            }).join('');
+            filterBar.querySelectorAll('button[data-craft-filter]').forEach(btn => {
+                btn.onclick = () => {
+                    UI.craftFilter = btn.getAttribute('data-craft-filter');
+                    UI.renderCrafting('create');
+                };
+            });
+            listContent.appendChild(filterBar);
 
+            const matchFilter = (r) => {
+                if (activeFilter === 'all') return true;
+                if (activeFilter === 'ammo') return r.type === 'ammo';
+                if (activeFilter === 'med') return r.type === 'med' || r.type === 'tool';
+                if (activeFilter === 'gear') return r.type === 'gear' || r.type === 'weapon';
+                if (activeFilter === 'mods') return r.type === 'weapon_mod' || r.type === 'armor_mod';
+                return true;
+            };
+
+            const entries = [];
             recipes.forEach(recipe => {
                 if(recipe.type === 'cooking') return; 
                 if(!known.includes(recipe.id) && recipe.lvl > 1) return; 
+                if(!matchFilter(recipe)) return;
 
                 // Zelt-Rezept ausblenden, wenn schon vorhanden (da permanent)
                 if (recipe.out === 'camp_kit') {
@@ -236,9 +267,8 @@ Object.assign(UI, {
                     if (hasKit || hasBuilt) return;
                 }
 
-                knownCount++;
-
-                const outItem = (recipe.out === 'AMMO' ? {name: "10x Munition"} : Game.items[recipe.out]) || {name: "Unbekanntes Item"};
+                const outId = recipe.out === 'AMMO' ? 'ammo' : recipe.out;
+                const outItem = (recipe.out === 'AMMO' ? (Game.items['ammo'] || {name: "Munition"}) : Game.items[recipe.out]) || {name: "Unbekanntes Item"};
                 let reqHtml = '';
                 let canCraft = true;
                 
@@ -247,22 +277,42 @@ Object.assign(UI, {
                     const invHave = Game.state.inventory.reduce((n, i) => n + (i.id === reqId ? i.count : 0), 0);
                     const reqDef = Game.items[reqId];
                     const fromEquippedBp = Boolean(outItem.type === 'back' && reqDef && reqDef.type === 'back' && invHave < countNeeded && Game.state.equip && Game.state.equip.back && Game.state.equip.back.id === reqId);
-                    const countHave = fromEquippedBp ? countNeeded : invHave;
+                    const eqSlot = reqDef && (reqDef.type === 'weapon' ? 'weapon' : (reqDef.type === 'body' ? 'body' : null));
+                    const fromEquippedGear = Boolean(!fromEquippedBp && eqSlot && countNeeded === 1 && invHave === 0 && outItem.type === reqDef.type && Game.state.equip && Game.state.equip[eqSlot] && Game.state.equip[eqSlot].id === reqId);
+                    const countHave = (fromEquippedBp || fromEquippedGear) ? countNeeded : invHave;
                     const reqName = reqDef ? reqDef.name : reqId;
                     let color = "text-green-400";
                     if (countHave < countNeeded) { canCraft = false; color = "text-red-400 font-bold"; }
-                    reqHtml += `<div class="${color} text-xs uppercase">• ${reqName}: ${countHave}/${countNeeded}${fromEquippedBp ? ' (ANGELEGT)' : ''}</div>`;
+                    reqHtml += `<div class="${color} text-xs uppercase">• ${reqName}: ${countHave}/${countNeeded}${(fromEquippedBp || fromEquippedGear) ? ' (ANGELEGT)' : ''}</div>`;
                 }
                 
-                if(Game.state.lvl < recipe.lvl) { canCraft = false; reqHtml += `<div class="text-red-400 text-xs mt-1 font-bold">Benötigt Level ${recipe.lvl}</div>`; }
+                const lvlOk = (Game.state.lvl || 1) >= recipe.lvl;
+                if(!lvlOk) { canCraft = false; reqHtml += `<div class="text-amber-400 text-xs mt-1 font-bold">🔒 Ab Level ${recipe.lvl}</div>`; }
+                entries.push({ recipe, outId, outItem, reqHtml, canCraft, lvlOk });
+            });
+
+            entries.sort((a, b) => {
+                if (a.canCraft !== b.canCraft) return a.canCraft ? -1 : 1;
+                if (a.lvlOk !== b.lvlOk) return a.lvlOk ? -1 : 1;
+                return (a.recipe.lvl || 1) - (b.recipe.lvl || 1);
+            });
+
+            entries.forEach(({ recipe, outId, outItem, reqHtml, canCraft }) => {
+                const countLabel = (recipe.count || 1) > 1 ? `${recipe.count}× ` : (recipe.out === 'AMMO' ? '10× ' : '');
+                const statBits = [];
+                if (outItem.baseDmg) statBits.push(`${outItem.baseDmg} DMG`);
+                if (outItem.def) statBits.push(`${outItem.def} DEF`);
+                if (outItem.slots) statBits.push(`+${outItem.slots} Slots`);
+                if (outItem.cost) statBits.push(`${outItem.cost * (recipe.count || 1)} KK`);
+                const metaHtml = statBits.length ? `<span class="text-[11px] font-mono text-green-400/80 ml-1">(${statBits.join(' · ')})</span>` : '';
 
                 const div = document.createElement('div');
                 div.className = `border ${canCraft ? 'border-green-600 bg-[#020d02]' : 'border-green-900/50 bg-[#010601] opacity-60'} p-3 flex justify-between items-center gap-3`;
                 div.innerHTML = `
                     <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                            ${UI.itemSymbol(recipe.out, outItem.type, 'mittel')}
-                            <div class="font-bold ${canCraft ? 'text-yellow-400' : 'text-green-700'} text-lg truncate">${outItem.name}</div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            ${UI.itemSymbol(outId, outItem.type, 'mittel')}
+                            <div class="font-bold ${canCraft ? 'text-yellow-400' : 'text-green-700'} text-lg truncate">${countLabel}${outItem.name}${metaHtml}</div>
                         </div>
                         <div class="grid grid-cols-2 gap-x-4 mt-1 border-l-2 border-green-800 pl-2">${reqHtml}</div>
                     </div>
@@ -270,7 +320,7 @@ Object.assign(UI, {
                 `;
                 listContent.appendChild(div);
             });
-            if(knownCount === 0) listContent.innerHTML = '<div class="text-green-700 italic mt-10 text-center">Keine bekannten Baupläne.</div>';
+            if(entries.length === 0) listContent.innerHTML += '<div class="text-green-700 italic mt-10 text-center">Keine passenden Baupläne in dieser Kategorie.</div>';
         } else if (tab === 'mod') {
             const modsInInv = [];
             const armorModsInInv = [];

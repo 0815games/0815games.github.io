@@ -480,26 +480,30 @@ Object.assign(UI, {
                     </div>`;
                 const list = [...Game.recipes].sort((a,b) => a.lvl - b.lvl);
                 list.forEach(r => {
-                    const isKnown = (Game.state.knownRecipes && Game.state.knownRecipes.includes(r.id)) || r.lvl <= 1;
-                    const item = Game.items[r.out];
-                    const outName = r.out === "AMMO" ? "Munition x10" : (item ? item.name : r.out);
+                    const isKnown = (Game.state.knownRecipes && Game.state.knownRecipes.includes(r.id)) || r.lvl <= 1 || r.type === 'cooking';
+                    const outId = r.out === 'AMMO' ? 'ammo' : r.out;
+                    const item = Game.items[outId];
+                    const qty = (r.count || 1) > 1 ? `${r.count}× ` : (r.out === 'AMMO' ? '10× ' : '');
+                    const outName = r.out === "AMMO" ? "10× Munition" : `${qty}${item ? item.name : r.out}`;
+                    const stationTag = r.type === 'cooking' ? 'LAGERFEUER' : 'WERKBANK';
                     let reqs = Object.entries(r.req).map(([id, count]) => {
                         const iName = Game.items[id] ? Game.items[id].name : id;
-                        return `${count}x ${iName}`;
+                        return `${count}× ${iName}`;
                     }).join(', ');
-                    const searchStr = `${outName} ${reqs}`.toLowerCase().replace(/"/g, '&quot;');
+                    const searchStr = `${outName} ${reqs} ${stationTag}`.toLowerCase().replace(/"/g, '&quot;');
                     html += `
                         <div data-wiki-recipe="true" data-search="${searchStr}" class="border border-green-800 p-3 mb-2 bg-black flex justify-between items-center ${isKnown ? '' : 'opacity-50 grayscale'}">
                             <div class="min-w-0">
-                                <div class="flex items-center gap-2">
-                                    ${r.out === 'AMMO' ? UI.itemSymbol('ammo', 'ammo', 'mittel') : UI.itemSymbol(r.out, item ? item.type : null, 'mittel')}
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    ${UI.itemSymbol(outId, item ? item.type : null, 'mittel')}
                                     <div class="font-bold text-lg ${isKnown ? 'text-yellow-400' : 'text-gray-500'}">${outName}</div>
+                                    <span class="text-[10px] font-mono px-1.5 py-0.5 border ${r.type === 'cooking' ? 'border-amber-700 text-amber-300' : 'border-green-800 text-green-400'}">${stationTag}</span>
                                 </div>
                                 <div class="text-xs text-green-400 font-mono italic mt-1">Benötigt: ${reqs}</div>
                             </div>
-                            <div class="flex flex-col items-end">
+                            <div class="flex flex-col items-end shrink-0 ml-2">
                                 <span class="text-xs border border-green-700 px-2 py-0.5 text-green-200">LVL ${r.lvl}</span>
-                                ${!isKnown ? '<span class="text-[10px] text-red-400 font-bold mt-1">LOCKED</span>' : ''}
+                                ${!isKnown ? '<span class="text-[10px] text-amber-400 font-bold mt-1">BAUPLAN / KOPFGELD</span>' : ''}
                             </div>
                         </div>`;
                 });

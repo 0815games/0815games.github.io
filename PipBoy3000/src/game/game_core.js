@@ -808,7 +808,8 @@ window.Game = {
             };
             stock['camp_kit'] = 1;
             // Ausbau- und Werkbankmaterial: verlaessliche Alternative zu Zufallsbeute.
-            for (const id of ['junk_metal', 'cloth', 'duct_tape', 'screws', 'gears', 'adhesive', 'springs', 'circuit', 'nuclear_mat', 'aluminum', 'copper', 'ceramic', 'ballistic_fiber']) stock[id] = 10;
+            for (const id of ['junk_metal', 'cloth', 'duct_tape', 'screws', 'gears', 'adhesive', 'springs', 'circuit', 'nuclear_mat', 'aluminum', 'copper', 'ceramic', 'ballistic_fiber', 'plastic', 'tin_can']) stock[id] = 10;
+            stock['pistol_10mm'] = 1;
             // Waffen- & Rüstungs-Mods im Laden (zufällige Auswahl je Restock)
             const allMods = Object.keys(this.items || {}).filter(k => this.items[k] && this.items[k].type === 'weapon_mod');
             allMods.sort(() => Math.random() - 0.5).slice(0, 4).forEach(mId => { stock[mId] = 1; });
@@ -824,7 +825,7 @@ window.Game = {
         }
         // Alte Händlerbestände einmalig um die neuen Waren ergänzen, ohne ausverkaufte Ware aufzufüllen.
         const stock = this.state.shop.stock || (this.state.shop.stock = {});
-        for (const id of ['camp_kit', 'junk_metal', 'cloth', 'duct_tape', 'screws', 'gears', 'adhesive', 'springs', 'circuit', 'nuclear_mat', 'aluminum', 'copper', 'ceramic', 'ballistic_fiber']) {
+        for (const id of ['camp_kit', 'junk_metal', 'cloth', 'duct_tape', 'screws', 'gears', 'adhesive', 'springs', 'circuit', 'nuclear_mat', 'aluminum', 'copper', 'ceramic', 'ballistic_fiber', 'plastic', 'tin_can']) {
             if (stock[id] === undefined) stock[id] = id === 'camp_kit' ? 1 : 10;
         }
     },
@@ -1039,7 +1040,16 @@ window.Game = {
                 if(!this.state.stats) this.state.stats = { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 };
                 if(typeof this.state.stats.CHA !== 'number') this.state.stats.CHA = 5;
                 if(!this.state.knownRecipes) this.state.knownRecipes = [];
-                ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo', 'craft_bp_expedition'].forEach(r=>{if(!this.state.knownRecipes.includes(r))this.state.knownRecipes.push(r)});
+                [
+                    'craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell',
+                    'craft_stimpack_simple', 'craft_radaway', 'craft_gunpowder', 'craft_super_stimpack', 'craft_stealth_boy', 'craft_emp_grenade',
+                    'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo', 'craft_bp_expedition',
+                    'craft_aluminum', 'craft_ballistic_fiber', 'craft_gold_circuit', 'craft_leather_from_hide',
+                    'craft_machete', 'craft_combat_axe', 'craft_carbine_10mm', 'craft_shishkebab', 'craft_plasma_blade', 'craft_gauss_rifle', 'craft_deathclaw_gauntlet',
+                    'craft_vault_armored_suit', 'craft_combat_armor', 'craft_ranger_coat', 'craft_power_armor_t51',
+                    'craft_mod_bayonet', 'craft_mod_hair_trigger', 'craft_mod_ext_mag', 'craft_mod_suppressor', 'craft_mod_cryo_coil', 'craft_mod_beam_splitter', 'craft_mod_kinetic_core', 'craft_mod_ultracite_receiver',
+                    'craft_armor_mod_titanium', 'craft_armor_mod_servo', 'craft_armor_mod_ceramic', 'craft_armor_mod_exo_pack', 'craft_armor_mod_ballistic', 'craft_armor_mod_rad_scrubber', 'craft_armor_mod_jet_thruster', 'craft_armor_mod_ultracite_plate'
+                ].forEach(r=>{if(!this.state.knownRecipes.includes(r))this.state.knownRecipes.push(r)});
                 if(!this.state.perks) this.state.perks = {}; 
                 if(!this.state.minigameTrained) this.state.minigameTrained = {};
                 if(!this.state.shop) this.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1000 };
@@ -1079,7 +1089,16 @@ window.Game = {
                     inventory: [], hp: 100, maxHp: 100, xp: 0, lvl: 1, caps: hardcoreMode ? 25 : 50, ammo: 0, statPoints: 0, perkPoints: 0, perks: {}, 
                     camp: null, zeltStarthilfeErhalten: true, rads: 0, kills: 0, view: 'map', zone: 'Ödland', inDialog: false, isGameOver: false,
                     explored: {}, visitedSectors: [`${startSector.x},${startSector.y}`], discoveredPOIs: {}, notebook: [], triggeredEvents: {},
-                    activeQuests: [], completedQuests: [], knownRecipes: ['craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell', 'craft_stimpack_simple', 'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo', 'craft_bp_expedition'],
+                    activeQuests: [], completedQuests: [], knownRecipes: [
+                        'craft_ammo', 'craft_ammo_10mm', 'craft_ammo_308', 'craft_ammo_shell', 'craft_ammo_micro', 'craft_ammo_cell',
+                        'craft_stimpack_simple', 'craft_radaway', 'craft_gunpowder', 'craft_super_stimpack', 'craft_stealth_boy', 'craft_emp_grenade',
+                        'rcp_camp', 'craft_bp_frame', 'craft_bp_leather', 'craft_bp_metal', 'craft_bp_military', 'craft_bp_cargo', 'craft_bp_expedition',
+                        'craft_aluminum', 'craft_ballistic_fiber', 'craft_gold_circuit', 'craft_leather_from_hide',
+                        'craft_machete', 'craft_combat_axe', 'craft_carbine_10mm', 'craft_shishkebab', 'craft_plasma_blade', 'craft_gauss_rifle', 'craft_deathclaw_gauntlet',
+                        'craft_vault_armored_suit', 'craft_combat_armor', 'craft_ranger_coat', 'craft_power_armor_t51',
+                        'craft_mod_bayonet', 'craft_mod_hair_trigger', 'craft_mod_ext_mag', 'craft_mod_suppressor', 'craft_mod_cryo_coil', 'craft_mod_beam_splitter', 'craft_mod_kinetic_core', 'craft_mod_ultracite_receiver',
+                        'craft_armor_mod_titanium', 'craft_armor_mod_servo', 'craft_armor_mod_ceramic', 'craft_armor_mod_exo_pack', 'craft_armor_mod_ballistic', 'craft_armor_mod_rad_scrubber', 'craft_armor_mod_jet_thruster', 'craft_armor_mod_ultracite_plate'
+                    ],
                     hiddenItems: {}, shop: { nextRestock: 0, stock: {}, merchantCaps: 1000 }, minigameTrained: {}, startTime: Date.now()
                 };
                 this.state.inventory.push({id: 'camp_kit', count: 1, isNew: true});
