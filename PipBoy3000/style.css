@@ -2723,6 +2723,93 @@ body.reduced-fx .vats-vfx-burst {
     animation: none !important;
 }
 
+/* --- Lagerfeuer-Koch-Ritual & Verschmoren --- */
+@keyframes pip-cook-flame-pulse {
+    0%, 100% { transform: scale(1); filter: brightness(0.95) drop-shadow(0 0 10px rgba(57, 255, 20, 0.35)); }
+    50% { transform: scale(1.025); filter: brightness(1.16) drop-shadow(0 0 22px rgba(57, 255, 20, 0.72)); }
+}
+@keyframes pip-cook-ember-rise {
+    0% { transform: translateY(10px) translateX(0) scale(0.8); opacity: 0; }
+    25% { opacity: 0.95; }
+    100% { transform: translateY(-64px) translateX(var(--ember-dx, 10px)) scale(0.35); opacity: 0; }
+}
+@keyframes pip-cook-steam-curl {
+    0% { transform: translateY(8px) scaleX(0.92); opacity: 0; }
+    35% { opacity: 0.65; }
+    100% { transform: translateY(-48px) scaleX(1.2); opacity: 0; }
+}
+@keyframes pip-cook-success-pop {
+    0% { transform: scale(0.84); opacity: 0; box-shadow: 0 0 0 rgba(57, 255, 20, 0); }
+    60% { transform: scale(1.03); opacity: 1; box-shadow: 0 0 36px rgba(57, 255, 20, 0.55); }
+    100% { transform: scale(1); opacity: 1; box-shadow: 0 0 22px rgba(57, 255, 20, 0.35); }
+}
+@keyframes pip-cook-burnt-shake {
+    0% { transform: translateX(0); }
+    16% { transform: translateX(-7px) rotate(-1deg); }
+    32% { transform: translateX(7px) rotate(1deg); }
+    48% { transform: translateX(-5px); }
+    64% { transform: translateX(4px); }
+    80% { transform: translateX(-2px); }
+    100% { transform: translateX(0); }
+}
+.pip-cook-stage-card {
+    background: radial-gradient(circle at 50% 38%, rgba(16, 48, 16, 0.45), rgba(1, 7, 1, 0.97) 75%);
+    border: 2px solid rgba(57, 255, 20, 0.65);
+    box-shadow: 0 0 28px rgba(57, 255, 20, 0.22), inset 0 0 24px rgba(0, 0, 0, 0.85);
+}
+.pip-cook-stage-card.is-burnt {
+    background: radial-gradient(circle at 50% 38%, rgba(68, 24, 6, 0.55), rgba(10, 4, 2, 0.97) 75%);
+    border-color: rgba(245, 158, 11, 0.85);
+    box-shadow: 0 0 30px rgba(245, 158, 11, 0.28), inset 0 0 24px rgba(0, 0, 0, 0.9);
+}
+.pip-cook-art-active {
+    animation: pip-cook-flame-pulse 0.85s ease-in-out infinite;
+}
+.pip-cook-art-success {
+    animation: pip-cook-success-pop 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.pip-cook-art-burnt {
+    animation: pip-cook-burnt-shake 0.48s ease-out 1;
+    filter: sepia(0.55) hue-rotate(-35deg) saturate(1.4) contrast(1.1);
+}
+.pip-cook-ember {
+    position: absolute;
+    bottom: 14%;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: #39ff14;
+    box-shadow: 0 0 8px #39ff14;
+    pointer-events: none;
+    animation: pip-cook-ember-rise 1.05s ease-out infinite;
+}
+.pip-cook-ember.is-smoke {
+    width: 16px;
+    height: 16px;
+    background: radial-gradient(circle, rgba(245, 158, 11, 0.55), rgba(120, 53, 15, 0.05));
+    box-shadow: none;
+    animation: pip-cook-steam-curl 1.35s ease-out infinite;
+}
+.pip-cook-progress-fill {
+    transition: width 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+    .pip-cook-art-active,
+    .pip-cook-art-success,
+    .pip-cook-art-burnt,
+    .pip-cook-ember {
+        animation: none !important;
+    }
+    .pip-cook-progress-fill { transition: none !important; }
+}
+body.reduced-fx .pip-cook-art-active,
+body.reduced-fx .pip-cook-art-success,
+body.reduced-fx .pip-cook-art-burnt,
+body.reduced-fx .pip-cook-ember {
+    animation: none !important;
+}
+
+
 
 
 

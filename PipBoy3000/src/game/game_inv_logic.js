@@ -1251,6 +1251,98 @@ Object.assign(Game, {
         }
     },
 
+    getCookingBurnChance: function(recipe) {
+        if (!recipe || recipe.type !== 'cooking') return 0;
+        const method = recipe.method || 'grill';
+        const baseByMethod = { grill: 0.10, stew: 0.18, boil: 0.08 };
+        const base = baseByMethod[method] ?? 0.10;
+        const campLevel = Math.max(1, Number(this.state?.camp?.level || 1));
+        const masterCraftLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('master_crafter') : 0;
+        const intStat = typeof this.getStat === 'function' ? this.getStat('INT') : Number(this.state?.stats?.INT || 5);
+        const reduction = ((campLevel - 1) * 0.012) + (masterCraftLvl * 0.03) + (Math.max(0, intStat - 5) * 0.008);
+        return Math.max(0.02, Math.min(0.25, Math.round((base - reduction) * 1000) / 1000));
+    },
+
+    cookRecipe: function(recipeId, opts = {}) {
+        if (window.CoopWalkActionGuard?.isBlocked()) return { ok: false, reason: 'blocked' };
+        const recipe = (this.recipes || []).find(r => r.id === recipeId && r.type === 'cooking');
+        if (!recipe) return { ok: false, reason: 'missing_recipe' };
+        if ((this.state?.lvl || 1) < (recipe.lvl || 1)) {
+            UI.log(`Benötigt Level ${recipe.lvl}!`, "text-red-500");
+            return { ok: false, reason: 'level' };
+        }
+
+        const danach = (this.state.inventory || []).map(item => ({ ...item }));
+        for (const [reqId, needed] of Object.entries(recipe.req || {})) {
+            let rest = needed;
+            for (let i = 0; i < danach.length && rest > 0; i++) {
+                const item = danach[i];
+                if (item.id !== reqId) continue;
+                const take = Math.min(item.count, rest);
+                item.count -= take;
+                rest -= take;
+                if (item.count <= 0) { danach.splice(i, 1); i--; }
+            }
+            if (rest > 0) {
+                UI.log(`Material fehlt: ${(this.items[reqId] || {}).name || reqId}`, 'text-red-500');
+                return { ok: false, reason: 'ingredients' };
+            }
+        }
+
+        const burnChance = opts.safe ? 0 : this.getCookingBurnChance(recipe);
+        const roll = typeof opts.roll === 'number' ? opts.roll : Math.random();
+        const burnt = roll < burnChance && !!(this.items && this.items.burnt_meat);
+        const masterCraftLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('master_crafter') : 0;
+        const bonusCount = (!burnt && masterCraftLvl > 0) ? masterCraftLvl : 0;
+        const outId = burnt ? 'burnt_meat' : recipe.out;
+        const outCount = burnt ? 1 : ((recipe.count || 1) + bonusCount);
+
+        const limit = this.getStackLimit(outId);
+        const frei = danach.filter(i => i.id === outId && this.istEinfacherStapel(i))
+            .reduce((n, i) => n + Math.max(0, limit - i.count), 0);
+        const slots = Math.max(0, this.getMaxSlots() - danach.length);
+        if (outCount > frei + slots * limit) {
+            UI.log('Nicht genug Platz für das zubereitete Gericht.', 'text-red-500');
+            return { ok: false, reason: 'space' };
+        }
+
+        for (const [reqId, needed] of Object.entries(recipe.req || {})) this.removeFromInventory(reqId, needed);
+        this.addToInventory(outId, outCount);
+
+        const outDef = this.items[outId] || {};
+        if (burnt) {
+            UI.log(`🔥 Mist! ${this.items[recipe.out]?.name || recipe.out} ist am Lagerfeuer verschmort → ${outDef.name || 'Verschmortes Gericht'}`, 'text-amber-400 font-bold');
+        } else {
+            const bonusText = bonusCount > 0 ? ` (+${bonusCount} Meister-Tüftler)` : '';
+            UI.log(`Zubereitet: ${outCount}x ${outDef.name || outId}${bonusText}`, 'text-green-400 font-bold');
+            if (typeof Game.updateQuestProgress === 'function') {
+                Game.updateQuestProgress('collect', outId, outCount);
+            }
+        }
+        if (typeof Game.updateQuestProgress === 'function') {
+            Game.updateQuestProgress('cook', 'any', 1);
+        }
+
+        this.updateWeight();
+        this.saveGame();
+        if (typeof UI.update === 'function') UI.update();
+        if (!opts.deferRender && typeof UI.renderCampCooking === 'function') {
+            UI.renderCampCooking(false);
+        }
+
+        return {
+            ok: true,
+            burnt,
+            recipeId,
+            method: recipe.method || 'grill',
+            outId,
+            targetId: recipe.out,
+            count: outCount,
+            bonusCount,
+            burnChance
+        };
+    },
+
     unequipItem: function(slot) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state.equip[slot]) return;
         const item = this.state.equip[slot];

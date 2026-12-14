@@ -34,7 +34,8 @@ Object.assign(UI, {
     FOOD_IDS: new Set([
         'nuka_cola', 'nuka_quantum', 'nuka_boost', 'purified_water', 'dirty_water',
         'brahmin_steak', 'rad_meat_cooked', 'mirelurk_cake', 'wasteland_stew',
-        'deathclaw_roast', 'glowing_skewer', 'rad_antidote_broth', 'dog_food'
+        'deathclaw_roast', 'glowing_skewer', 'rad_antidote_broth', 'dog_food',
+        'burnt_meat'
     ]),
 
     getInvCategory: function(itemDef, itemId) {
@@ -49,7 +50,7 @@ Object.assign(UI, {
         if (itemDef.raw) return 'food';
         if (t === 'component' || t === 'rare') return 'materials';
         if (t === 'consumable') {
-            if (this.FOOD_IDS.has(id)) return 'food';
+            if (this.FOOD_IDS.has(id) || id.startsWith('cooked_') || id.startsWith('burnt_')) return 'food';
             return 'meds';
         }
         if (t === 'tool' || t === 'blueprint' || t === 'grenade') return 'tools';
