@@ -649,7 +649,9 @@ test('echtes DOM: Weltkarte -> ZIEL setzt per Enter das Ziel und zeigt Pfeil im 
     assert.equal(document.getElementById('btn-navigation'), null);
     document.getElementById('btn-menu-toggle').click();
     document.getElementById('btn-map').click();
-    await new Promise(r => setTimeout(r, 100));
+    for (let i = 0; i < 40 && !document.getElementById('worldmap-nav-eingabe'); i++) {
+      await new Promise(r => setTimeout(r, 25));
+    }
     document.getElementById('worldmap-nav-eingabe').click();
 
     const eingabe = document.getElementById('nav-eingabe');

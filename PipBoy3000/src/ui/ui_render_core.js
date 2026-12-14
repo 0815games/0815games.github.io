@@ -1,6 +1,61 @@
 // [2026-01-13 18:00:00] ui_render_core.js - Added AFK Check (Fix for Char Select)
 
+(() => {
+const _templateCache = new Map();
+const _templateInflight = new Map();
+
 Object.assign(UI, {
+
+    clearTemplateCache: function() {
+        _templateCache.clear();
+        _templateInflight.clear();
+    },
+
+    getCachedTemplate: function(name, ver) {
+        if (!name) return null;
+        if (ver !== undefined && ver !== null) {
+            return _templateCache.get(`${name}:${ver}`) || null;
+        }
+        for (const [k, v] of _templateCache.entries()) {
+            if (k.startsWith(`${name}:`)) return v;
+        }
+        return null;
+    },
+
+    mountMapView: function(container) {
+        if (!container) return;
+        container.innerHTML = `
+            <div id="map-view" class="w-full h-full flex justify-center items-center bg-black relative">
+                <canvas id="game-canvas" class="w-full h-full object-contain" style="image-rendering: pixelated;"></canvas>
+                <!-- Sektor-Anzeige mit Navigationspfeil. Der Pfeil sitzt
+                     rechts daneben, in derselben Zeile: er gehoert zur
+                     Sektor-Anzeige, nicht zur Karte. Versteckt, solange
+                     kein Ziel gesetzt ist (Navigation.aktualisiere()). -->
+                <div class="sector-hud-top absolute top-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 z-20">
+                    <div id="val-sector-display" onclick="UI.switchView('worldmap')" class="bg-black/80 border border-green-500 text-green-500 px-3 py-1 text-sm font-bold tracking-widest whitespace-nowrap shadow-[0_0_10px_#39ff14] cursor-pointer hover:text-yellow-400 hover:border-yellow-500 transition-all active:scale-95 group rounded">🌍 SEKTOR [?,?]</div>
+                    <button id="nav-pfeil" onclick="UI.oeffneNavigation()" class="hidden shrink-0 bg-black/85 border border-[#39ff14] rounded px-1.5 py-1 items-center gap-1 shadow-[0_0_10px_rgba(57,255,20,0.5)] cursor-pointer hover:border-yellow-400" title="Navigation" style="display: none;">
+                        <canvas width="26" height="26" class="block"></canvas>
+                        <span data-nav-text class="text-[11px] font-bold text-[#39ff14] tracking-wider leading-none whitespace-nowrap"></span>
+                    </button>
+                </div>
+                <div class="sector-hud-stack absolute inset-3 flex flex-col justify-between items-start gap-2 z-20 pointer-events-none">
+                    <button id="btn-camp-overlay" type="button" class="hidden pointer-events-auto bg-black/90 border-2 border-green-500 text-green-500 px-2.5 py-1.5 hover:bg-green-900 transition-all shadow-[0_0_15px_rgba(57,255,20,0.4)] cursor-pointer flex flex-col items-center">
+                        <span class="text-xl leading-none">⛺</span>
+                        <span class="text-xs font-bold leading-tight">BAUEN</span>
+                    </button>
+                    <div id="hud-mission-tracker" role="button" tabindex="0" class="hidden mt-auto" onclick="UI.toggleView('quests')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.toggleView('quests');}" title="Missionen öffnen"></div>
+                </div>
+                <div id="hud-quickbar" class="no-joystick absolute bottom-3 left-3 sm:left-1/2 sm:-translate-x-1/2 z-20 flex flex-wrap items-center gap-1 pointer-events-auto"></div>
+                <div id="map-zoom-hud" class="no-joystick absolute bottom-3 right-3 z-20 flex flex-col items-end gap-1 pointer-events-none">
+                    <div id="map-tile-tooltip" class="hidden px-2 py-0.5 bg-black/90 border border-green-700 text-[#39ff14] font-mono text-xs rounded shadow-[0_0_8px_rgba(57,255,20,0.3)] whitespace-nowrap"></div>
+                    <div class="flex items-center gap-1 pointer-events-auto bg-black/85 border border-green-700/80 rounded px-1 py-0.5 shadow-[0_0_10px_rgba(0,0,0,0.6)]">
+                        <button type="button" onclick="UI.zoomSectorMap(-0.15)" class="map-zoom-btn px-1.5 py-0.5 text-sm font-bold text-[#39ff14] hover:bg-green-900/60 rounded" title="Herauszoomen (-)" aria-label="Karte herauszoomen">−</button>
+                        <button type="button" id="btn-map-zoom-reset" onclick="UI.resetSectorMapZoom()" class="map-zoom-btn px-1 py-0.5 text-xs font-mono font-bold text-green-300 hover:bg-green-900/60 rounded" title="Zoom zurücksetzen (0)" aria-label="Zoom zurücksetzen">1.0×</button>
+                        <button type="button" onclick="UI.zoomSectorMap(0.15)" class="map-zoom-btn px-1.5 py-0.5 text-sm font-bold text-[#39ff14] hover:bg-green-900/60 rounded" title="Hineinzoomen (+)" aria-label="Karte hineinzoomen">+</button>
+                    </div>
+                </div>
+            </div>`;
+    },
     
     update: function(force) {
         // --- AFK-SCHUTZ (muss VOR dem Game.state-Check stehen) ---
@@ -218,15 +273,6 @@ Object.assign(UI, {
             if(Game.state.buffEndTime && Date.now() < Game.state.buffEndTime) this.els.lvl.classList.add('blink-red');
             else this.els.lvl.classList.remove('blink-red');
         }
-        
-        if(typeof Network !== 'undefined' && Network.active) {
-            const count = Object.keys(Network.otherPlayers).length + 1;
-            const onlineBadge = document.getElementById('online-badge');
-            if(onlineBadge) {
-                onlineBadge.innerHTML = `● ${count} ONLINE`;
-                onlineBadge.className = "absolute top-2 right-2 text-[10px] font-mono border border-green-900 bg-black/80 px-1 rounded " + (count > 1 ? "text-green-400" : "text-gray-600");
-            }
-        }
 
         if (typeof this.updateQuickbar === 'function') {
             this.updateQuickbar();
@@ -325,6 +371,7 @@ Object.assign(UI, {
             Combat.ended = false;
         }
         if (typeof this.stopFriendsRefresh === 'function') this.stopFriendsRefresh();
+        if (typeof this.cancelSectorAutoWalk === 'function') this.cancelSectorAutoWalk();
         this.stopJoystick();
         this.focusIndex = -1;
 
@@ -339,31 +386,14 @@ Object.assign(UI, {
         }
 
         const verDisplay = document.getElementById('version-display');
-        const ver = verDisplay ? verDisplay.textContent.trim() : Date.now();
-        
+        const rawVer = verDisplay ? verDisplay.textContent.trim() : '';
+        const metaVer = (typeof document !== 'undefined' && document.querySelector)
+            ? (document.querySelector('meta[name="pipboy-build"]')?.getAttribute('content') || '')
+            : '';
+        const ver = (rawVer && rawVer !== '...' && rawVer !== 'UNBEKANNT') ? rawVer : (metaVer || 'local');
+
         if (name === 'map') {
-            this.els.view.innerHTML = `
-                <div id="map-view" class="w-full h-full flex justify-center items-center bg-black relative">
-                    <canvas id="game-canvas" class="w-full h-full object-contain" style="image-rendering: pixelated;"></canvas>
-                    <!-- Sektor-Anzeige mit Navigationspfeil. Der Pfeil sitzt
-                         rechts daneben, in derselben Zeile: er gehoert zur
-                         Sektor-Anzeige, nicht zur Karte. Versteckt, solange
-                         kein Ziel gesetzt ist (Navigation.aktualisiere()). -->
-                    <div class="sector-hud-top absolute top-4 left-1/2 transform -translate-x-1/2 flex items-center gap-2 z-20">
-                        <div id="val-sector-display" onclick="UI.switchView('worldmap')" class="bg-black/80 border border-green-500 text-green-500 px-3 py-1 text-sm font-bold tracking-widest whitespace-nowrap shadow-[0_0_10px_#39ff14] cursor-pointer hover:text-yellow-400 hover:border-yellow-500 transition-all active:scale-95 group rounded">🌍 SEKTOR [?,?]</div>
-                        <button id="nav-pfeil" onclick="UI.oeffneNavigation()" class="hidden shrink-0 bg-black/85 border border-[#39ff14] rounded px-1.5 py-1 items-center gap-1 shadow-[0_0_10px_rgba(57,255,20,0.5)] cursor-pointer hover:border-yellow-400" title="Navigation" style="display: none;">
-                            <canvas width="26" height="26" class="block"></canvas>
-                            <span data-nav-text class="text-[11px] font-bold text-[#39ff14] tracking-wider leading-none whitespace-nowrap"></span>
-                        </button>
-                    </div>
-                    <div class="sector-hud-stack absolute inset-3 flex flex-col justify-between items-start gap-2 z-20 pointer-events-none">
-                        <button id="btn-camp-overlay" type="button" class="hidden pointer-events-auto bg-black/90 border-2 border-green-500 text-green-500 px-2.5 py-1.5 hover:bg-green-900 transition-all shadow-[0_0_15px_rgba(57,255,20,0.4)] cursor-pointer flex flex-col items-center">
-                            <span class="text-xl leading-none">⛺</span>
-                            <span class="text-xs font-bold leading-tight">BAUEN</span>
-                        </button>
-                        <div id="hud-mission-tracker" role="button" tabindex="0" class="hidden mt-auto" onclick="UI.toggleView('quests')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.toggleView('quests');}" title="Missionen öffnen"></div>
-                    </div>
-                </div>`;
+            this.mountMapView(this.els.view);
             Game.state.view = name;
             if(Game.state) Game.state.inDialog = false;
             if(document.activeElement) document.activeElement.blur();
@@ -371,6 +401,8 @@ Object.assign(UI, {
             // zaehlte die Zeit der Charakterwahl als Stille mit.
             if (typeof UI !== 'undefined' && UI.starteAfkSchutz) UI.starteAfkSchutz();
             Game.initCanvas();
+            if (typeof this.bindSectorMapControls === 'function') this.bindSectorMapControls();
+            if (typeof this.syncSectorMapZoomLabel === 'function') this.syncSectorMapZoomLabel();
             this.restoreOverlay();
             this.toggleControls(true);
             this.updateButtonStates(name);
@@ -395,12 +427,27 @@ Object.assign(UI, {
             return;
         }
 
-        const path = `templates/${name}.html?v=${ver}`;
+        const cacheKey = `${name}:${ver}`;
+        const path = `templates/${name}.html?v=${encodeURIComponent(ver)}`;
         try {
-            const res = await fetch(path);
-            if (!walkCurrent()) return;
-            if (!res.ok) throw new Error(`View '${name}' not found`);
-            const html = await res.text();
+            let html = _templateCache.get(cacheKey);
+            if (typeof html !== 'string') {
+                let pending = _templateInflight.get(cacheKey);
+                if (!pending) {
+                    pending = fetch(path).then(async (res) => {
+                        if (!res || !res.ok) throw new Error(`View '${name}' not found`);
+                        const txt = await res.text();
+                        if (typeof txt === 'string' && txt.length > 0) {
+                            _templateCache.set(cacheKey, txt);
+                        }
+                        return txt;
+                    }).finally(() => {
+                        _templateInflight.delete(cacheKey);
+                    });
+                    _templateInflight.set(cacheKey, pending);
+                }
+                html = await pending;
+            }
             if (!walkCurrent()) return;
             this.els.view.innerHTML = html;
             Game.state.view = name;
@@ -440,7 +487,11 @@ Object.assign(UI, {
                 this.refreshSocialNoticeNow();
             }
             
-            setTimeout(() => this.refreshFocusables(), 100);
+            setTimeout(() => {
+                if (typeof document !== 'undefined' && document && typeof this.refreshFocusables === 'function') {
+                    this.refreshFocusables();
+                }
+            }, 100);
 
         } catch (e) { if (walkCurrent()) this.error(`Ladefehler: ${e.message}`); }
     },
@@ -512,3 +563,4 @@ Object.assign(UI, {
         }
     }
 });
+})();

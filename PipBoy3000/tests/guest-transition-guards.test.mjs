@@ -11,7 +11,7 @@ const home=()=>({view:'map',saveSlot:0,playerName:'Ada',worldSeed:1,sector:{x:1,
 function setup({autoBridge=false}={}) {
  const dom=new JSDOM('<!doctype html><body><button id="x">Aktion</button></body>',{url:'https://example.test',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window, writes=[]; w.UI={log(){}}; w.CoopGuestProjection=projection;
- w.eval(read('coop-input-guard.js')); w.eval(read('coop-reload-barrier.js')); w.eval(read('network.js')); w.eval(read('coop-guest-save-bridge.js'));
+ w.eval(read('coop/coop_guards.js')); w.eval(read('network.js'));
  w.eval(read('game/game_core.js')); w.Game.state=home(); const n=w.Network;
  Object.assign(n,{active:true,myId:'a',sessionId:'s',auth:{currentUser:{uid:'a'}},db:{ref:path=>({set:async data=>writes.push({path,data:structuredClone(data)})})}});
  const guards=createGuestTransitionGuards(w.CoopInputGuard,w.CoopSaveGuard);

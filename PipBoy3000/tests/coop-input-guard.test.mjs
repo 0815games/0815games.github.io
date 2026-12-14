@@ -7,7 +7,7 @@ function setup() {
  const dom=new JSDOM('<!doctype html><body><button id="control">Karte</button><div id="touch"></div></body>',{url:'https://example.test',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window; w.Game={state:{view:'map',player:{x:1,y:1},currentMap:[['.','.','.'],['.','.','.'],['.','.','.']]},MAP_W:3,MAP_H:3};
  w.UI={touchState:{active:false,timer:null,moveDir:{x:0,y:0}},stopJoystick(){this.touchState.active=false;this.touchState.timer=null;this.touchState.moveDir={x:0,y:0};}};
- w.eval(read('coop-input-guard.js')); w.eval(read('game/game_map.js'));
+ w.eval(read('coop/coop_guards.js')); w.eval(read('game/game_map.js'));
  return {dom,w,g:w.Game,guard:w.CoopInputGuard,button:w.document.getElementById('control')};
 }
 test('Eingaben werden nur während Übergang blockiert, Fokus und Bildschirmhinweis zurückgesetzt',()=>{

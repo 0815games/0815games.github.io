@@ -2,23 +2,23 @@
 // Verbindet UI (Freunde, Karte, Sektorwechsel, Gemeinsamer Kampf) direkt
 // über Firebase Realtime Database (`window.Network.db` / `coopDirect/*`) —
 // komplett ohne Vercel oder eigenen Backend-Server für GitHub Pages.
-import {createFirebaseCoopClient} from './multiplayer/firebase-coop-client.mjs';
-import {createGuestSlotGameRuntime, createGuestSlotRecoveryRuntime} from './multiplayer/guest-slot-game-runtime.mjs';
-import {createGuestSlotJournalStore} from './multiplayer/guest-slot-journal.mjs';
-import {createTeamWorldRuntime} from './multiplayer/team-world-runtime.mjs';
-import {createTeamWalkRuntime} from './multiplayer/team-walk-runtime.mjs';
-import {createTeamWalkOnly} from './multiplayer/team-walk-only.mjs';
-import {createWalkJoystickStopper} from './multiplayer/team-walk-input.mjs';
-import {createAuthorityPositionClient} from './multiplayer/team-authority-position-client.mjs';
-import {createTeamPositionTracker} from './multiplayer/team-position-client.mjs';
-import {createAuthoritySectorClient} from './multiplayer/team-authority-sector-client.mjs';
-import {fingerprintTeamTarget} from './multiplayer/team-sector-target-client.mjs';
-import {createTeamSectorGameAdapter, prepareTeamTargetSector} from './multiplayer/team-sector-game-adapter.mjs';
-import {createTeamSectorHandoff} from './multiplayer/team-sector-handoff.mjs';
-import {createSharedCombatGameRuntime} from './multiplayer/shared-combat-game-runtime.mjs';
-import {createCombatLootPolicy} from './multiplayer/shared-combat-loot.mjs';
-import {fingerprintSlotSnapshotWeb} from './multiplayer/slot-snapshot-fingerprint.mjs';
-import {captureHome} from './multiplayer/guest-save.mjs';
+import {createFirebaseCoopClient} from '../multiplayer/firebase-coop-client.mjs';
+import {createGuestSlotGameRuntime, createGuestSlotRecoveryRuntime} from '../multiplayer/guest-slot-game-runtime.mjs';
+import {createGuestSlotJournalStore} from '../multiplayer/guest-slot-journal.mjs';
+import {createTeamWorldRuntime} from '../multiplayer/team-world-runtime.mjs';
+import {createTeamWalkRuntime} from '../multiplayer/team-walk-runtime.mjs';
+import {createTeamWalkOnly} from '../multiplayer/team-walk-only.mjs';
+import {createWalkJoystickStopper} from '../multiplayer/team-walk-input.mjs';
+import {createAuthorityPositionClient} from '../multiplayer/team-authority-position-client.mjs';
+import {createTeamPositionTracker} from '../multiplayer/team-position-client.mjs';
+import {createAuthoritySectorClient} from '../multiplayer/team-authority-sector-client.mjs';
+import {fingerprintTeamTarget} from '../multiplayer/team-sector-target-client.mjs';
+import {createTeamSectorGameAdapter, prepareTeamTargetSector} from '../multiplayer/team-sector-game-adapter.mjs';
+import {createTeamSectorHandoff} from '../multiplayer/team-sector-handoff.mjs';
+import {createSharedCombatGameRuntime} from '../multiplayer/shared-combat-game-runtime.mjs';
+import {createCombatLootPolicy} from '../multiplayer/shared-combat-loot.mjs';
+import {fingerprintSlotSnapshotWeb} from '../multiplayer/slot-snapshot-fingerprint.mjs';
+import {captureHome} from '../multiplayer/guest-save.mjs';
 
 const HEX_ID = /^[a-f0-9]{32}$/;
 const BOOT_FENCE_KEY = 'pipboy.coop.guest-recovery.v1';

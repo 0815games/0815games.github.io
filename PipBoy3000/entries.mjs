@@ -22,15 +22,12 @@ export const ORDER = [
   'src/data/data_recipes.js',
   'src/data/data_monsters.js',
   'src/data/data_minigames.js',
-  'src/guest-projection.js',
-  'src/coop-input-guard.js',
-  'src/coop-walk-action-guard.js',
-  'src/coop-guest-save-bridge.js',
-  'src/coop-reload-barrier.js',
+  'src/coop/guest_projection.js',
+  'src/coop/coop_guards.js',
   'src/firebase-sdk.js',
   'src/network.js',
   'src/social.js',
-  'src/coop-session.js',
+  'src/coop/coop_session.js',
   'src/ui/ui_core.js',
   'src/ui/ui_bug_report.js',
   'src/ui/ui_coop_combat.js',
@@ -45,7 +42,6 @@ export const ORDER = [
   'src/game/game_world_logic.js',
   'src/game/game_char_logic.js',
   'src/game/game_combat.js',
-  'src/ui/ui_combat.js',
   'src/ui/ui_input.js',
   'src/ui/ui_view_inv.js',
   'src/ui/ui_view_world.js',
@@ -55,8 +51,10 @@ export const ORDER = [
   'src/ui/ui_friends.js',
   'src/ui/ui_render_core.js',
   'src/ui/ui_render_views.js',
+  'src/ui/ui_view_combat.js',
   'src/ui/ui_render_minigames.js',
   'src/ui/ui_render_overlays.js',
+  'src/ui/ui_overlay_scenes.js',
   'src/ui/ui_desktop_dock.js',
   'src/ui/ui_settings.js',
   // Patch-Notizen und Update-Pruefung. Beide nur Darstellung, aber sie
@@ -79,11 +77,7 @@ export const ORDER = [
 // Bewusste Überschreibungen. Jede Zeile ist eine Entscheidung, keine Zufallslage:
 // die spätere Datei gewinnt. Wer hier etwas einträgt, muss begründen, warum die
 // ältere Fassung entbehrlich ist. Ziel ist eine leere Liste.
-export const KNOWN_OVERRIDES = [
-  // ui_render_views.js ersetzt die V.A.T.S.-Ansicht aus ui_combat.js.
-  // ui_combat.js bleibt geladen, weil es Combat.render aufruft.
-  'UI.renderCombat',
-];
+export const KNOWN_OVERRIDES = [];
 
 // Zweiter Einstiegspunkt: die Verwaltungsseite admin.html. Sie teilt sich
 // network.js mit dem Spiel, lädt aber keine Spiellogik.

@@ -8,11 +8,11 @@ import {GuestSaveSession} from '../src/multiplayer/guest-session.mjs';
 const source = name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8');
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject};};
 function setup() {
- const window={}, writes=[], local=[], timers=[], log=[];
+ const window={localStorage:{getItem:()=>null}}, writes=[], local=[], timers=[], log=[];
  const context=vm.createContext({window,console,JSON,Date,setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout(){},
   localStorage:{setItem:(...x)=>local.push(['set',...x]),removeItem:(...x)=>local.push(['remove',...x])},
   location:{reload:()=>log.push('reload')},UI:{log(){},update(){},showGameOver(){log.push('gameover');}},document:{getElementById:()=>null}});
- vm.runInContext(source('network.js'),context); vm.runInContext(source('coop-guest-save-bridge.js'),context); vm.runInContext(source('game/game_core.js'),context);
+ vm.runInContext(source('network.js'),context); vm.runInContext(source('coop/coop_guards.js'),context); vm.runInContext(source('game/game_core.js'),context);
  context.Game=window.Game; context.Network=window.Network; vm.runInContext(source('game/game_combat.js'),context);
  const n=window.Network,g=window.Game;
  Object.assign(n,{active:true,myId:'a',sessionId:'s',auth:{currentUser:{uid:'a'}},db:{ref:path=>({set:async value=>writes.push([path,value]),
@@ -32,7 +32,7 @@ test('Normalspeicherung läuft; Sperre blockiert Cloud, Highscore und lokalen Sa
 });
 test('Save-Timer, Slotlöschung, Reset und Gegnerzug bleiben während Sperre ohne Wirkung',async()=>{
  const x=setup(); x.g.saveGame(); const token=x.guard.lock(); x.timers[0]();
- await assert.rejects(x.n.deleteSlot(0),/Speicherschutz/); x.g.deleteSave(0); x.g.hardReset();
+ await assert.rejects(x.n.deleteSlot(0),/Speicherschutz/); x.g.deleteSave(0);
  x.combat.enemy={hp:1,dmg:100}; x.combat.enemyTurn();
  assert.equal(x.g.state.hp,1); assert.equal(x.g.isDirty,true); assert.equal(x.writes.length,0); assert.equal(x.local.length,0); assert.deepEqual(x.log,[]);
  x.guard.unlock(token); await x.n.deleteSlot(0); assert.equal(x.writes[0][1]._deleted,true);

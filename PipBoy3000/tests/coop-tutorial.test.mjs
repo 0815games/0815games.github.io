@@ -186,7 +186,7 @@ test('Einstiegspunkte im Wiki, Aufgaben-Tab, Koop-Drawer und Klick-Schutz sind v
     assert.equal(w.CoopTutorial.isOpen(), true);
 
     // Koop-Drawer & Klick-Ausnahme in Quellcodes prüfen
-    const coopSrc = read('src', 'coop-session.js');
+    const coopSrc = read('src', 'coop', 'coop_session.js');
     assert.match(coopSrc, /id\s*=\s*'coop-drawer-help'/, 'Hilfe-Knopf im Koop-Drawer fehlt');
     assert.match(coopSrc, /#coop-tutorial-overlay/, 'Koop-Eingabe-Allowlist fehlt #coop-tutorial-overlay');
     const inputSrc = read('src/ui', 'ui_input.js');

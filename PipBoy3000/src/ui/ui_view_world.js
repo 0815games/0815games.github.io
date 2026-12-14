@@ -979,8 +979,6 @@ Object.assign(UI, {
         if(Game.state.view === 'worldmap') requestAnimationFrame(() => this.renderWorldMap());
     },
 
-    drawBackgroundGrid: function(ctx, w, h) { },
-
     drawCompass: function(ctx, w, h) {
         const compact = h < 340 || w < 380;
         const r = compact ? 23 : 34;

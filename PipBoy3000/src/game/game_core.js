@@ -111,25 +111,6 @@ window.Game = {
         this.drawLoop(); 
     },
 
-    drawText: function(ctx, text, x, y, size, color, align="center", shadow=false) {
-        if(!ctx) return;
-        ctx.save();
-        ctx.translate(x, y);
-        const scale = 0.25; 
-        ctx.scale(scale, scale); 
-        ctx.font = "bold " + (size / scale) + "px VT323, monospace";
-        ctx.fillStyle = color;
-        ctx.textAlign = align;
-        ctx.textBaseline = "middle"; 
-        ctx.imageSmoothingEnabled = true; 
-        if(shadow) {
-            ctx.shadowColor = "black";
-            ctx.shadowBlur = 4 / scale;
-        }
-        ctx.fillText(text, 0, 0);
-        ctx.restore();
-    },
-
     drawLoop: function() { 
         if(this.state && this.state.view === 'map' && !this.state.isGameOver) {
             const isHidden = typeof document !== 'undefined' && document.hidden;
@@ -140,7 +121,12 @@ window.Game = {
                 const py = this.state.player ? this.state.player.y : 0;
                 const camX = this.camera ? Math.round(this.camera.x) : 0;
                 const camY = this.camera ? Math.round(this.camera.y) : 0;
-                const hasDynamic = (Array.isArray(this.particles) && this.particles.length > 0) ||
+                const hasTween = typeof window !== 'undefined' && (
+                    (window.__pipMapAnimUntil && Date.now() < window.__pipMapAnimUntil) ||
+                    (Array.isArray(window.__pipMapPath) && window.__pipMapPath.length > 0)
+                );
+                const hasDynamic = hasTween ||
+                    (Array.isArray(this.particles) && this.particles.length > 0) ||
                     (Array.isArray(this.state._departingNPCs) && this.state._departingNPCs.length > 0) ||
                     _drawPx !== px || _drawPy !== py ||
                     _drawCamX !== camX || _drawCamY !== camY ||
@@ -257,8 +243,6 @@ window.Game = {
         this.state = null;
     },
 
-    hardReset: function() { if (window.CoopWalkActionGuard?.isBlocked()) return; if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return; if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return; if(typeof Network !== 'undefined') Network.deleteSave(); this.state = null; location.reload(); },
-
     getPerkLevel: function(perkId) {
         if (!this.state || !this.state.perks) return 0;
         return this.state.perks[perkId] || 0;
@@ -266,6 +250,7 @@ window.Game = {
 
     recalcStats: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state) return;
+        if (typeof this.pruneBuffs === 'function') this.pruneBuffs();
         let end = this.getStat('END');
         let baseHp = 50 + (end * 10) + (this.state.lvl * 5);
         const toughnessLvl = this.getPerkLevel('toughness');
@@ -423,6 +408,9 @@ window.Game = {
         }
         // Laufende Buffs (Buffout, Jet, Stealth Boy). Vorher gab es sie nicht
         // (docs/BALANCE_BEFUNDE.md, B3).
+        if (!window.CoopWalkActionGuard?.isBlocked() && typeof this.pruneBuffs === 'function') {
+            this.pruneBuffs();
+        }
         if (typeof this.buffBonus === 'function') v += this.buffBonus(key);
         return v;
     },

@@ -354,7 +354,6 @@ Object.assign(Game, {
             this.leaveCity();
             return;
         }
-        if (t === '?') { this.testMinigames(); return; } 
 
         if (t === 'M') {
             this.state.currentMap[ny][nx] = '.';
@@ -990,8 +989,6 @@ Object.assign(Game, {
         }
         if (anyChanged && this.renderStaticMap) this.renderStaticMap();
     },
-    
-    testMinigames: function(){if(UI.els.dialog){UI.els.dialog.style.display='flex';UI.els.dialog.innerHTML='<div class="pip-modal-box text-green-300 p-4 border border-green-500 flex flex-wrap gap-2"><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'hacking\')">HACK</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'lockpicking\')">LOCK</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'defusal\')">DEFUSE</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'memory\')">MEMORY</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'wiring\')">WIRING</button><button type="button" class="action-button" onclick="UI.els.dialog.style.display=\'none\';UI.startMinigame(\'safecracker\')">SAFE</button><button type="button" class="action-button border-red-500 text-red-400" onclick="UI.els.dialog.style.display=\'none\'">X</button></div>';}},
 
     // ==========================================
     // NEU: SCALING CHESTS & MINIGAMES LOGIK

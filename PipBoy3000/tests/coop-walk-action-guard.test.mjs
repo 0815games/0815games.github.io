@@ -16,10 +16,10 @@ function setup(){
 }
 const gameMethods=['reveal','move','changeSector','ensureWalkableSpawn','loadSector','tryEnterDungeon','enterDungeon','descendDungeon',
  'openChest','forceOpenChest','leaveCity','enterCity','interactWithChest','safeGiveItem','deployCamp','packCamp','upgradeCamp',
- 'getCampStorage','storeInCamp','takeFromCamp','trinkWasser','restInCamp','rest','strahlungsDosis','addRadiation','heal','buyAmmo',
+ 'getCampStorage','storeInCamp','takeFromCamp','trinkWasser','restInCamp','rest','strahlungsDosis','addRadiation','heal',
  'addAmmoStock','buyItem','sellItem','addToInventory','addItem','removeFromInventory','destroyItem','scrapItem','craftItem','unequipItem',
  'useItem','switchToBestMelee','applyBuff','pruneBuffs','updateWeight','upgradeStat','choosePerk','startCombat','gambleLegendaryLoot',
- 'deleteSave','hardReset','recalcStats','ordneInventarStapel','syncAmmo','gainExp','checkNewQuests','updateQuestProgress',
+ 'deleteSave','recalcStats','ordneInventarStapel','syncAmmo','gainExp','checkNewQuests','updateQuestProgress',
  'completeQuest','checkShopRestock','heileInventarUndLager','heileAusruestung','nachruestenZelt','init','baueRadWolken','_neueRadWolke',
  'bewegeRadWolken','tickRadWolken','trackQuest'];
 const combatMethods=['repairState','start','moveSelection','selectPart','confirmSelection','getSafeWeapon','playerAttack','useCombatItem','enemyTurn','win','flee'];

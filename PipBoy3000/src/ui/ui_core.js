@@ -390,7 +390,6 @@ const UI = {
             version: document.getElementById('version-display'),
             joyBase: null, joyStick: null,
             dialog: document.getElementById('dialog-overlay'),
-            btnNew: document.getElementById('btn-new'),
             btnInv: document.getElementById('btn-inv'),
             btnWiki: document.getElementById('btn-wiki'),
             btnMap: document.getElementById('btn-map'),
@@ -399,7 +398,6 @@ const UI = {
             btnBugReport: document.getElementById('btn-bug-report'),
             btnMenuSave: document.getElementById('btn-menu-save'),
             btnLogout: document.getElementById('btn-logout'),
-            btnReset: document.getElementById('btn-reset'),
             btnMenu: document.getElementById('btn-menu-toggle'),
             navMenu: document.getElementById('main-nav'),
             playerCount: document.getElementById('val-players'),
@@ -409,7 +407,6 @@ const UI = {
             loginStatus: document.getElementById('login-status'),
             inputEmail: document.getElementById('login-email'),
             inputPass: document.getElementById('login-pass'),
-            inputName: document.getElementById('login-name'), // Ist null, da entfernt
             btnLogin: document.getElementById('btn-login'),
             btnToggleRegister: document.getElementById('btn-toggle-register'),
             loginTitle: document.getElementById('login-title'),
@@ -430,9 +427,6 @@ const UI = {
             spawnMsg: document.getElementById('spawn-msg'),
             spawnList: document.getElementById('spawn-list'),
             btnSpawnRandom: document.getElementById('btn-spawn-random'),
-            resetOverlay: document.getElementById('reset-overlay'),
-            btnConfirmReset: document.getElementById('btn-confirm-reset'),
-            btnCancelReset: document.getElementById('btn-cancel-reset'),
             gameScreen: document.getElementById('game-screen'),
             gameOver: document.getElementById('game-over-screen')
         };
@@ -697,23 +691,15 @@ const UI = {
             return;
         }
         Game.saveGame(true);
-        [this.els.btnSave, this.els.btnMenuSave].forEach(btn => {
-            if(!btn) return;
+        const btn = this.els.btnMenuSave;
+        if (btn) {
             const originalText = btn.textContent;
             const originalClass = btn.className;
             btn.textContent = "SAVED!";
             btn.className = "header-btn bg-[#39ff14] text-black border-[#39ff14] w-full text-left";
             setTimeout(() => { btn.textContent = originalText; btn.className = originalClass; }, 1000);
-        });
+        }
     },
-
-    handleReset: function() {
-        if(this.els.navMenu) { this.els.navMenu.classList.add('hidden'); this.els.navMenu.style.display = 'none'; }
-        if(this.els.resetOverlay) this.els.resetOverlay.style.display = 'flex';
-    },
-    
-    confirmReset: function() { if(typeof Game !== 'undefined') Game.hardReset(); },
-    cancelReset: function() { if(this.els.resetOverlay) this.els.resetOverlay.style.display = 'none'; },
 
     selectSpawn: function(mode) {
         this.els.spawnScreen.style.display = 'none';

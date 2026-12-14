@@ -112,7 +112,6 @@ Object.assign(UI, {
         }
 
         // --- CHARAKTER AUSWAHL & LÖSCHEN ---
-        if (this.els.btnCharSelectAction) this.els.btnCharSelectAction.onclick = () => this.triggerCharSlot();
         if (this.els.btnCharDeleteAction) this.els.btnCharDeleteAction.onclick = () => this.triggerDeleteSlot();
         if (this.els.btnCharBack) this.els.btnCharBack.onclick = () => this.logout("ZURÜCK ZUM LOGIN");
         
@@ -163,12 +162,8 @@ Object.assign(UI, {
         }
 
         // --- ALLGEMEINE CONTROLS ---
-        if(this.els.btnSave) this.els.btnSave.onclick = () => this.handleSaveClick();
         if(this.els.btnMenuSave) this.els.btnMenuSave.onclick = () => this.handleSaveClick();
         if(this.els.btnLogout) this.els.btnLogout.onclick = () => this.logout('MANUELL AUSGELOGGT');
-        if(this.els.btnReset) this.els.btnReset.onclick = () => this.handleReset();
-        if(this.els.btnConfirmReset) this.els.btnConfirmReset.onclick = () => this.confirmReset();
-        if(this.els.btnCancelReset) this.els.btnCancelReset.onclick = () => this.cancelReset();
 
         if(this.els.btnMenu) {
             this.els.btnMenu.onclick = (e) => {
@@ -255,12 +250,6 @@ Object.assign(UI, {
         if(this.els.btnChar) this.els.btnChar.onclick = () => { this.charTab = 'status'; this.toggleView('char'); };
         if(this.els.btnQuests) this.els.btnQuests.onclick = () => this.toggleView('quests');
         if(this.els.btnSpawnRandom) this.els.btnSpawnRandom.onclick = () => this.selectSpawn(null);
-
-        const btnDpad = document.getElementById('btn-toggle-dpad');
-        if(btnDpad) btnDpad.onclick = () => {
-            const dpad = document.getElementById('dpad-overlay');
-            if(dpad) dpad.classList.toggle('hidden');
-        };
 
         // --- TOUCH & MOUSE EVENTS ---
         if(this.els.touchArea) {
@@ -494,10 +483,13 @@ Object.assign(UI, {
         if (Game.state.view === 'map') {
             const coopWalking = window.CoopSession && typeof window.CoopSession.isWalking === 'function' && window.CoopSession.isWalking();
             const moveFn = coopWalking ? (dx, dy) => window.CoopSession.move(dx, dy) : (dx, dy) => Game.move(dx, dy);
-            if(['w', 'ArrowUp'].includes(e.key)) moveFn(0, -1);
-            else if(['s', 'ArrowDown'].includes(e.key)) moveFn(0, 1);
-            else if(['a', 'ArrowLeft'].includes(e.key)) moveFn(-1, 0);
-            else if(['d', 'ArrowRight'].includes(e.key)) moveFn(1, 0);
+            if(['w', 'ArrowUp'].includes(e.key)) { this.cancelSectorAutoWalk(); moveFn(0, -1); return; }
+            else if(['s', 'ArrowDown'].includes(e.key)) { this.cancelSectorAutoWalk(); moveFn(0, 1); return; }
+            else if(['a', 'ArrowLeft'].includes(e.key)) { this.cancelSectorAutoWalk(); moveFn(-1, 0); return; }
+            else if(['d', 'ArrowRight'].includes(e.key)) { this.cancelSectorAutoWalk(); moveFn(1, 0); return; }
+            else if (e.key === '+' || e.key === '=') { this.zoomSectorMap(0.15); return; }
+            else if (e.key === '-') { this.zoomSectorMap(-0.15); return; }
+            else if (e.key === '0') { this.resetSectorMapZoom(); return; }
             if (coopWalking) return;
             
             const k = e.key.toLowerCase();
@@ -506,6 +498,277 @@ Object.assign(UI, {
             else if(k === 'm') this.switchView('map');
             else if(k === 'j') this.switchView('quests');
         }
+    },
+
+    // --- SEKTORKARTEN-ZOOM, HOVER & KLICK-/TAP-TO-MOVE ---
+    zoomSectorMap: function(delta) {
+        const cur = (typeof window !== 'undefined' && typeof window.__pipMapZoom === 'number') ? window.__pipMapZoom : 1.0;
+        const next = Math.round(Math.max(0.75, Math.min(1.65, cur + (Number(delta) || 0))) * 100) / 100;
+        if (typeof window !== 'undefined') window.__pipMapZoom = next;
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem('pipboy_map_zoom', String(next)); } catch (_) {}
+        this.syncSectorMapZoomLabel();
+        if (typeof Game !== 'undefined' && Game.state && Game.state.view === 'map' && typeof Game.draw === 'function') {
+            Game.draw();
+        }
+        return next;
+    },
+
+    resetSectorMapZoom: function() {
+        if (typeof window !== 'undefined') window.__pipMapZoom = 1.0;
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem('pipboy_map_zoom', '1'); } catch (_) {}
+        this.syncSectorMapZoomLabel();
+        if (typeof Game !== 'undefined' && Game.state && Game.state.view === 'map' && typeof Game.draw === 'function') {
+            Game.draw();
+        }
+        return 1.0;
+    },
+
+    syncSectorMapZoomLabel: function() {
+        const btn = document.getElementById('btn-map-zoom-reset');
+        if (!btn) return;
+        const z = (typeof window !== 'undefined' && typeof window.__pipMapZoom === 'number') ? window.__pipMapZoom : 1.0;
+        btn.textContent = `${z.toFixed(1)}×`;
+    },
+
+    cancelSectorAutoWalk: function() {
+        if (this._autoWalkTimer) {
+            clearInterval(this._autoWalkTimer);
+            this._autoWalkTimer = null;
+        }
+        if (typeof window !== 'undefined') {
+            window.__pipMapPath = null;
+        }
+    },
+
+    _clientToMapTile: function(clientX, clientY) {
+        const cvs = document.getElementById('game-canvas');
+        if (!cvs || typeof Game === 'undefined' || !Game.state || !Game.state.currentMap) return null;
+        const rect = typeof cvs.getBoundingClientRect === 'function' ? cvs.getBoundingClientRect() : null;
+        if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+        const zoom = (typeof window !== 'undefined' && typeof window.__pipMapZoom === 'number') ? window.__pipMapZoom : 1.0;
+        const camX = (Game.camera && typeof Game.camera.x === 'number') ? Game.camera.x : 0;
+        const camY = (Game.camera && typeof Game.camera.y === 'number') ? Game.camera.y : 0;
+        const ts = Game.TILE || 30;
+        const wx = ((clientX - rect.left) / zoom) + Math.floor(camX);
+        const wy = ((clientY - rect.top) / zoom) + Math.floor(camY);
+        const tx = Math.floor(wx / ts);
+        const ty = Math.floor(wy / ts);
+        const mw = Game.MAP_W || 50;
+        const mh = Game.MAP_H || 50;
+        if (tx < 0 || tx >= mw || ty < 0 || ty >= mh) return null;
+        return { x: tx, y: ty };
+    },
+
+    _describeMapTile: function(tx, ty) {
+        if (typeof Game === 'undefined' || !Game.state || !Game.state.currentMap) return null;
+        const map = Game.state.currentMap;
+        const t = map[ty] && map[ty][tx];
+        if (!t) return null;
+        const px = Game.state.player ? Game.state.player.x : 0;
+        const py = Game.state.player ? Game.state.player.y : 0;
+        const dist = Math.hypot(tx - px, ty - py);
+        if (dist > 10 || (typeof Game.checkLineOfSight === 'function' && !Game.checkLineOfSight(px, py, tx, ty))) {
+            return null;
+        }
+        if (Game.state.camp && Game.state.camp.sector && Game.state.sector &&
+            Game.state.camp.sector.x === Game.state.sector.x &&
+            Game.state.camp.sector.y === Game.state.sector.y &&
+            Game.state.camp.x === tx && Game.state.camp.y === ty) {
+            return { label: '⛺ Eigenes Lager', interactive: true };
+        }
+        const labels = {
+            V: '☢️ Vault 101',
+            C: '🏙️ Stadt / Siedlung',
+            O: '🌴 Oase Neu-Arroyo',
+            Z: '🛡️ Stahl-Zitadelle',
+            G: '🏚️ Geisterstadt',
+            S: '🛒 Supermarkt (Dungeon)',
+            H: '🕳️ Höhle (Dungeon)',
+            A: '🎖️ Militärbunker (Dungeon)',
+            R: '💀 Raider-Lager (Dungeon)',
+            K: '📡 Funkturm (Dungeon)',
+            N: '🐪 Karawane',
+            X: '📦 Truhe',
+            M: '⚠️ Gegner',
+            W: '🧭 Ödland-Wanderer',
+            '!': '✨ Ödland-Ereignis',
+            v: '⬇️ Tiefer (Dungeon)',
+            E: '🚪 Ausgang',
+            b: '💧 Brunnen',
+            p: '💧 Pfütze'
+        };
+        if (labels[t]) return { label: labels[t], interactive: true };
+        return { label: null, interactive: false };
+    },
+
+    _findSectorPath: function(sx, sy, tx, ty, maxSteps = 38) {
+        if (typeof Game === 'undefined' || !Game.state || !Game.state.currentMap) return null;
+        const map = Game.state.currentMap;
+        const mw = Game.MAP_W || 50;
+        const mh = Game.MAP_H || 50;
+        if (tx < 0 || tx >= mw || ty < 0 || ty >= mh) return null;
+        if (sx === tx && sy === ty) return null;
+        const blocked = new Set(['#', '^', 'Y', 't', '~']);
+        const stopOnTile = new Set(['X', 'M', 'W', 'V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'v', 'E', 'b', 'p', '!']);
+        const targetTile = map[ty] && map[ty][tx];
+        if (blocked.has(targetTile)) return null;
+
+        const key = (x, y) => y * mw + x;
+        const visited = new Uint8Array(mw * mh);
+        const parent = new Int32Array(mw * mh).fill(-1);
+        const dist = new Int16Array(mw * mh).fill(-1);
+        const startK = key(sx, sy);
+        const targetK = key(tx, ty);
+        const queue = [startK];
+        visited[startK] = 1;
+        dist[startK] = 0;
+
+        const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+        let head = 0;
+        let found = false;
+        while (head < queue.length) {
+            const cur = queue[head++];
+            if (cur === targetK) { found = true; break; }
+            const d = dist[cur];
+            if (d >= maxSteps) continue;
+            const cx = cur % mw;
+            const cy = (cur - cx) / mw;
+            for (let i = 0; i < 4; i++) {
+                const nx = cx + dirs[i][0];
+                const ny = cy + dirs[i][1];
+                if (nx < 0 || nx >= mw || ny < 0 || ny >= mh) continue;
+                const nk = key(nx, ny);
+                if (visited[nk]) continue;
+                const t = map[ny] && map[ny][nx];
+                if (blocked.has(t)) continue;
+                if (nk !== targetK && stopOnTile.has(t)) continue;
+                visited[nk] = 1;
+                parent[nk] = cur;
+                dist[nk] = d + 1;
+                queue.push(nk);
+            }
+        }
+        if (!found) return null;
+        const path = [];
+        let cur = targetK;
+        while (cur !== -1 && cur !== startK) {
+            const cx = cur % mw;
+            const cy = (cur - cx) / mw;
+            path.push({ x: cx, y: cy });
+            cur = parent[cur];
+        }
+        path.reverse();
+        return path.length ? path : null;
+    },
+
+    _startSectorAutoWalk: function(tx, ty) {
+        if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) return false;
+        if (!Game || !Game.state || Game.state.view !== 'map' || Game.state.inDialog || Game.state.isGameOver) return false;
+        if (typeof this.istBlockierendesOverlayOffen === 'function' && this.istBlockierendesOverlayOffen()) return false;
+        const px = Game.state.player ? Game.state.player.x : 0;
+        const py = Game.state.player ? Game.state.player.y : 0;
+        const path = this._findSectorPath(px, py, tx, ty);
+        if (!path || !path.length) return false;
+
+        this.cancelSectorAutoWalk();
+        if (typeof window !== 'undefined') window.__pipMapPath = path.slice();
+
+        const stepOnce = () => {
+            if (window.CoopInputGuard && window.CoopInputGuard.isLocked()) { this.cancelSectorAutoWalk(); return; }
+            if (!Game || !Game.state || Game.state.view !== 'map' || Game.state.inDialog || Game.state.isGameOver) { this.cancelSectorAutoWalk(); return; }
+            if (typeof this.istBlockierendesOverlayOffen === 'function' && this.istBlockierendesOverlayOffen()) { this.cancelSectorAutoWalk(); return; }
+            const activePath = typeof window !== 'undefined' ? window.__pipMapPath : null;
+            if (!Array.isArray(activePath) || !activePath.length) { this.cancelSectorAutoWalk(); return; }
+
+            const next = activePath[0];
+            const curX = Game.state.player.x;
+            const curY = Game.state.player.y;
+            const dx = next.x - curX;
+            const dy = next.y - curY;
+            if (Math.abs(dx) + Math.abs(dy) !== 1) {
+                this.cancelSectorAutoWalk();
+                return;
+            }
+            const prevSec = Game.state.sector ? `${Game.state.sector.x},${Game.state.sector.y}` : '';
+            const prevDl = Game.state.dungeonLevel || 0;
+            const coopWalking = window.CoopSession && typeof window.CoopSession.isWalking === 'function' && window.CoopSession.isWalking();
+            if (coopWalking) window.CoopSession.move(dx, dy);
+            else Game.move(dx, dy);
+
+            const moved = Game.state.player.x === next.x && Game.state.player.y === next.y;
+            const stillMap = Game.state.view === 'map' && !Game.state.inDialog &&
+                (Game.state.sector ? `${Game.state.sector.x},${Game.state.sector.y}` : '') === prevSec &&
+                (Game.state.dungeonLevel || 0) === prevDl;
+
+            if (!stillMap || !moved) {
+                this.cancelSectorAutoWalk();
+                return;
+            }
+            activePath.shift();
+            if (!activePath.length) this.cancelSectorAutoWalk();
+        };
+
+        stepOnce();
+        if (typeof window !== 'undefined' && Array.isArray(window.__pipMapPath) && window.__pipMapPath.length > 0) {
+            this._autoWalkTimer = setInterval(stepOnce, 115);
+        }
+        return true;
+    },
+
+    bindSectorMapControls: function() {
+        const cvs = document.getElementById('game-canvas');
+        if (!cvs || cvs.dataset.mapControlsBound === '1') return;
+        cvs.dataset.mapControlsBound = '1';
+
+        cvs.addEventListener('wheel', (e) => {
+            if (!Game || !Game.state || Game.state.view !== 'map') return;
+            e.preventDefault();
+            const step = e.deltaY < 0 ? 0.12 : -0.12;
+            this.zoomSectorMap(step);
+        }, { passive: false });
+
+        cvs.addEventListener('mousemove', (e) => {
+            if (!Game || !Game.state || Game.state.view !== 'map') return;
+            const tile = this._clientToMapTile(e.clientX, e.clientY);
+            const tipEl = document.getElementById('map-tile-tooltip');
+            if (!tile) {
+                if (typeof window !== 'undefined') window.__pipMapHover = null;
+                if (tipEl) tipEl.classList.add('hidden');
+                cvs.style.cursor = 'default';
+                return;
+            }
+            const info = this._describeMapTile(tile.x, tile.y);
+            if (typeof window !== 'undefined') {
+                window.__pipMapHover = info ? { x: tile.x, y: tile.y, interactive: info.interactive } : null;
+            }
+            if (info && info.label) {
+                if (tipEl) {
+                    tipEl.textContent = info.label;
+                    tipEl.classList.remove('hidden');
+                }
+                cvs.style.cursor = 'pointer';
+            } else {
+                if (tipEl) tipEl.classList.add('hidden');
+                cvs.style.cursor = info ? 'crosshair' : 'default';
+            }
+        });
+
+        cvs.addEventListener('mouseleave', () => {
+            if (typeof window !== 'undefined') window.__pipMapHover = null;
+            const tipEl = document.getElementById('map-tile-tooltip');
+            if (tipEl) tipEl.classList.add('hidden');
+            cvs.style.cursor = 'default';
+        });
+
+        cvs.addEventListener('click', (e) => {
+            if (!Game || !Game.state || Game.state.view !== 'map') return;
+            if (this._skipNextCanvasClick) {
+                this._skipNextCanvasClick = false;
+                return;
+            }
+            const tile = this._clientToMapTile(e.clientX, e.clientY);
+            if (tile) this._startSectorAutoWalk(tile.x, tile.y);
+        });
     },
     
     // --- TOUCH JOYSTICK ---
@@ -517,7 +780,8 @@ Object.assign(UI, {
         const touch = e.changedTouches[0];
         Object.assign(this.touchState, {
             active: true, id: touch.identifier, startX: touch.clientX, startY: touch.clientY,
-            currentX: touch.clientX, currentY: touch.clientY, moveDir: {x:0, y:0}
+            currentX: touch.clientX, currentY: touch.clientY, moveDir: {x:0, y:0},
+            startTime: Date.now(), maxMove: 0, movedStep: false, targetId: e.target ? e.target.id : ''
         });
         this.showJoystick(touch.clientX, touch.clientY);
         if(this.touchState.timer) clearInterval(this.touchState.timer);
@@ -537,21 +801,31 @@ Object.assign(UI, {
         e.preventDefault();
         this.touchState.currentX = touch.clientX;
         this.touchState.currentY = touch.clientY;
+        const dragDist = Math.hypot(touch.clientX - this.touchState.startX, touch.clientY - this.touchState.startY);
+        if (dragDist > (this.touchState.maxMove || 0)) this.touchState.maxMove = dragDist;
         this.updateJoystickVisuals();
         this.calculateDirection();
     },
 
     handleTouchEnd: function(e) {
         if(!this.touchState.active) return;
-        let found = false;
+        let touch = null;
         for(let i=0; i<e.changedTouches.length; i++) {
             if(e.changedTouches[i].identifier === this.touchState.id) {
-                found = true;
+                touch = e.changedTouches[i];
                 break;
             }
         }
-        if(!found) return;
+        if(!touch) return;
+        const elapsed = Date.now() - (this.touchState.startTime || 0);
+        const isQuickCanvasTap = elapsed < 220 && (this.touchState.maxMove || 0) < 12 &&
+            !this.touchState.movedStep && this.touchState.targetId === 'game-canvas';
         this.stopJoystick();
+        if (isQuickCanvasTap) {
+            this._skipNextCanvasClick = true;
+            const tile = this._clientToMapTile(touch.clientX, touch.clientY);
+            if (tile) this._startSectorAutoWalk(tile.x, tile.y);
+        }
     },
 
     stopJoystick: function() {
@@ -588,6 +862,8 @@ Object.assign(UI, {
         }
         const d = this.touchState.moveDir;
         if(d.x !== 0 || d.y !== 0) {
+            this.touchState.movedStep = true;
+            this.cancelSectorAutoWalk();
             if (window.CoopSession && typeof window.CoopSession.isWalking === 'function' && window.CoopSession.isWalking()) {
                 window.CoopSession.move(d.x, d.y);
             } else {
@@ -681,7 +957,6 @@ Object.assign(UI, {
             'worldmap-poi-overlay',
             'manual-overlay',
             'patch-notes-overlay',
-            'changelog-overlay',
             'player-list-overlay'
         ];
         for (const id of overlayIds) {

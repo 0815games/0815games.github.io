@@ -138,26 +138,21 @@ Object.assign(UI, {
         }
     },
 
-    renderMinigame: function() {
-       if (typeof MiniGames === 'undefined' || !MiniGames.active) return;
-
-       if (MiniGames.active === 'hacking') UI.renderHacking();
-       if (MiniGames.active === 'lockpicking') UI.renderLockpicking();
-       if (MiniGames.active === 'defusal') UI.renderDefusal();
-       if (MiniGames.active === 'memory') UI.renderMemory();
-       if (MiniGames.active === 'wiring') UI.renderWiring();
-       if (MiniGames.active === 'safecracker') UI.renderSafecracker();
-
-       if (MiniGames.practiceMode && this.els && this.els.view && !document.getElementById('minigame-practice-banner')) {
-           const root = this.els.view.firstElementChild;
-           if (root) {
-               const banner = document.createElement('div');
-               banner.id = 'minigame-practice-banner';
-               banner.className = 'w-full text-center text-[11px] font-mono font-bold tracking-widest bg-cyan-950/80 border border-cyan-500 text-cyan-200 px-2 py-1 mb-2 shrink-0';
-               banner.textContent = '🎓 TRAININGS-SIMULATOR · KEIN SCHADEN & KEIN ITEM-VERBRAUCH';
-               root.insertBefore(banner, root.firstChild);
-           }
-       }
+    syncPracticeBanner: function() {
+        const existing = document.getElementById('minigame-practice-banner');
+        const activePractice = typeof MiniGames !== 'undefined' && Boolean(MiniGames.practiceMode);
+        if (!activePractice) {
+            if (existing) existing.remove();
+            return;
+        }
+        if (existing || !this.els || !this.els.view) return;
+        const root = this.els.view.firstElementChild;
+        if (!root) return;
+        const banner = document.createElement('div');
+        banner.id = 'minigame-practice-banner';
+        banner.className = 'w-full text-center text-[11px] font-mono font-bold tracking-widest bg-cyan-950/80 border border-cyan-500 text-cyan-200 px-2 py-1 mb-2 shrink-0';
+        banner.textContent = '🎓 TRAININGS-SIMULATOR · KEIN SCHADEN & KEIN ITEM-VERBRAUCH';
+        root.insertBefore(banner, root.firstChild);
     },
 
     // --- HACKING ---
@@ -213,6 +208,7 @@ Object.assign(UI, {
                 wordContainer.appendChild(btn);
             });
         }
+        this.syncPracticeBanner();
     },
 
     // --- LOCKPICKING ---
@@ -321,6 +317,7 @@ Object.assign(UI, {
         if(hpText) hpText.textContent = `${Math.max(0, lp.health)}%`;
         if(spareCount && typeof lp.getSpareCount === 'function') spareCount.textContent = String(lp.getSpareCount());
         if(spareNotice) spareNotice.textContent = lp.lastSpareNotice || '';
+        this.syncPracticeBanner();
     },
 
     // --- DICE ---
@@ -444,6 +441,7 @@ Object.assign(UI, {
                 lightsContainer.innerHTML = lightsHtml;
             }
         }
+        this.syncPracticeBanner();
     },
 
     // --- MEMORY UI ---
@@ -499,6 +497,7 @@ Object.assign(UI, {
                 }
             }
         }
+        this.syncPracticeBanner();
     },
 
     // --- WIRING UI ---
@@ -587,6 +586,7 @@ Object.assign(UI, {
                 `;
             }).join('')).join('');
         }
+        this.syncPracticeBanner();
     },
 
     // --- SAFECRACKER UI ---
@@ -675,6 +675,7 @@ Object.assign(UI, {
                 }).join('');
             }
         }
+        this.syncPracticeBanner();
     },
 
     showMiniGameHelp: function(type) {

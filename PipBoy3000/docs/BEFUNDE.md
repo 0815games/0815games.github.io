@@ -1,5 +1,8 @@
 # Weitere Befunde — 24.11.2026
 
+> **Historisches Archivdokument (v14.0.x):** Dokumentiert die Befunde direkt
+> nach dem Umbau; aktuelle Änderungen stehen in `docs/change.log`.
+
 Ergänzung zu [ANALYSE.md](ANALYSE.md), entstanden bei der Durchsicht **nach** dem
 Umbau. Gefragt war: was ist sonst noch offen, unlogisch oder kaputt? Die Liste
 ist nach Wirkung sortiert, nicht nach Aufwand.

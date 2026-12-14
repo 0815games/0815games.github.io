@@ -148,6 +148,7 @@ test('Weltkarten-POI-Fenster listet entdeckte Orte, setzt Navigationsziel und sc
   w.eval(read('src/ui', 'ui_core.js'));
   w.eval(read('src/ui', 'ui_navigation.js'));
   w.eval(read('src/ui', 'ui_render_overlays.js'));
+  w.eval(read('src/ui', 'ui_overlay_scenes.js'));
   w.eval(read('src/ui', 'ui_view_world.js'));
   w.eval(read('src/ui', 'ui_input.js'));
 

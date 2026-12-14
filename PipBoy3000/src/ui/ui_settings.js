@@ -10,6 +10,8 @@
         combatLog: false,
         sound: true,
         soundVolume: 0.5,
+        radioVolume: 0.4,
+        radioTrack: 0,
         haptics: true,
         particles: true,
         crtEffects: true,
@@ -35,6 +37,12 @@
         }
         if (typeof raw.soundVolume === 'number' && Number.isFinite(raw.soundVolume)) {
             out.soundVolume = Math.max(0, Math.min(1, raw.soundVolume));
+        }
+        if (typeof raw.radioVolume === 'number' && Number.isFinite(raw.radioVolume)) {
+            out.radioVolume = Math.max(0, Math.min(1, raw.radioVolume));
+        }
+        if (typeof raw.radioTrack === 'number' && Number.isFinite(raw.radioTrack)) {
+            out.radioTrack = Math.max(0, Math.min(3, Math.floor(raw.radioTrack)));
         }
         return out;
     }
@@ -108,6 +116,7 @@
 
     window.PipAudio = {
         _ctx: null,
+        _noiseBuffer: null,
         _ensureCtx: function() {
             if (typeof window === 'undefined') return null;
             const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -120,15 +129,36 @@
             }
             return this._ctx;
         },
-        _tone: function(freq, duration, type = 'square', gainPeak = 0.08, delay = 0, endFreq = null) {
-            if (!window.PipSettings || !window.PipSettings.get('sound')) return;
-            const vol = window.PipSettings.get('soundVolume');
-            if (!vol || vol <= 0) return;
+        _getNoiseBuffer: function(ctx) {
+            if (!ctx || typeof ctx.createBuffer !== 'function') return null;
+            if (this._noiseBuffer && this._noiseBufferCtx === ctx) return this._noiseBuffer;
+            try {
+                const sampleRate = ctx.sampleRate || 44100;
+                const length = Math.max(1024, Math.floor(sampleRate * 1.0));
+                const buf = ctx.createBuffer(1, length, sampleRate);
+                const data = buf.getChannelData(0);
+                for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+                this._noiseBuffer = buf;
+                this._noiseBufferCtx = ctx;
+                return buf;
+            } catch (e) {
+                return null;
+            }
+        },
+        _getVol: function(channel = 'sfx') {
+            if (!window.PipSettings || !window.PipSettings.get('sound')) return 0;
+            const key = channel === 'radio' ? 'radioVolume' : 'soundVolume';
+            const vol = window.PipSettings.get(key);
+            return (typeof vol === 'number' && Number.isFinite(vol) && vol > 0) ? vol : 0;
+        },
+        _tone: function(freq, duration, type = 'square', gainPeak = 0.08, delay = 0, endFreq = null, channel = 'sfx') {
+            const vol = this._getVol(channel);
+            if (!vol) return;
             const ctx = this._ensureCtx();
             if (!ctx) return;
 
             try {
-                const start = ctx.currentTime + delay;
+                const start = (ctx.currentTime || 0) + delay;
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
                 osc.type = type;
@@ -145,6 +175,42 @@
                 osc.start(start);
                 osc.stop(start + duration + 0.02);
             } catch (e) { /* AudioContext-Fehler im Hintergrund abfangen */ }
+        },
+        _noise: function(duration, filterType = 'lowpass', freq = 1000, gainPeak = 0.08, delay = 0, endFreq = null, q = 1, channel = 'sfx') {
+            const vol = this._getVol(channel);
+            if (!vol) return;
+            const ctx = this._ensureCtx();
+            const buf = this._getNoiseBuffer(ctx);
+            if (!ctx || !buf || typeof ctx.createBufferSource !== 'function') return;
+
+            try {
+                const start = (ctx.currentTime || 0) + delay;
+                const src = ctx.createBufferSource();
+                src.buffer = buf;
+                src.loop = duration > 0.9;
+                const gain = ctx.createGain();
+                const peak = Math.max(0.001, gainPeak * vol);
+                gain.gain.setValueAtTime(0.0001, start);
+                gain.gain.linearRampToValueAtTime(peak, start + Math.min(0.012, duration * 0.25));
+                gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+                if (typeof ctx.createBiquadFilter === 'function') {
+                    const filter = ctx.createBiquadFilter();
+                    filter.type = filterType;
+                    filter.frequency.setValueAtTime(Math.max(40, freq), start);
+                    if (endFreq !== null && typeof filter.frequency.exponentialRampToValueAtTime === 'function') {
+                        filter.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), start + duration);
+                    }
+                    if (filter.Q) filter.Q.value = q;
+                    src.connect(filter);
+                    filter.connect(gain);
+                } else {
+                    src.connect(gain);
+                }
+                gain.connect(ctx.destination);
+                src.start(start);
+                src.stop(start + duration + 0.02);
+            } catch (e) { /* Noise-Audio-Fehler abfangen */ }
         },
         vibrate: function(pattern) {
             if (!window.PipSettings || !window.PipSettings.get('haptics')) return;
@@ -169,32 +235,49 @@
                 case 'shot_laser':
                     this._tone(1320, 0.09, 'sawtooth', 0.075, 0, 320);
                     this._tone(960, 0.07, 'sine', 0.04, 0.02, 240);
+                    this._noise(0.06, 'highpass', 2600, 0.04, 0, 900, 1.8);
                     break;
                 case 'shot_plasma':
                     this._tone(420, 0.12, 'sawtooth', 0.08, 0, 180);
                     this._tone(840, 0.09, 'triangle', 0.06, 0.03, 520);
+                    this._noise(0.11, 'bandpass', 1800, 0.05, 0.01, 520, 2.5);
                     break;
                 case 'shot_gun':
-                    this._tone(180, 0.08, 'sawtooth', 0.09, 0, 58);
-                    this._tone(110, 0.11, 'square', 0.06, 0.01, 45);
+                    this._noise(0.11, 'lowpass', 1250, 0.14, 0, 180, 0.8);
+                    this._tone(160, 0.09, 'triangle', 0.09, 0, 48);
                     break;
                 case 'shot_melee':
-                    this._tone(310, 0.07, 'triangle', 0.065, 0, 110);
+                    this._noise(0.08, 'bandpass', 1100, 0.075, 0, 340, 1.4);
+                    this._tone(310, 0.07, 'triangle', 0.055, 0, 110);
+                    break;
+                case 'explosion':
+                    this._noise(0.38, 'lowpass', 920, 0.18, 0, 95, 0.7);
+                    this._tone(115, 0.34, 'sine', 0.14, 0, 28);
+                    this.vibrate([30, 20, 45]);
+                    break;
+                case 'emp':
+                    this._noise(0.22, 'bandpass', 2600, 0.11, 0, 380, 3.0);
+                    this._tone(1560, 0.18, 'sawtooth', 0.08, 0, 190);
+                    this.vibrate([18, 18, 28]);
                     break;
                 case 'hit':
-                    this._tone(210, 0.09, 'sawtooth', 0.09, 0, 95);
+                    this._noise(0.07, 'lowpass', 720, 0.085, 0, 180);
+                    this._tone(210, 0.09, 'sawtooth', 0.08, 0, 95);
                     this.vibrate(18);
                     break;
                 case 'crit':
+                    this._noise(0.12, 'bandpass', 1400, 0.09, 0, 420);
                     this._tone(340, 0.08, 'sawtooth', 0.10, 0, 680);
                     this._tone(740, 0.14, 'square', 0.09, 0.07, 440);
                     this.vibrate([22, 28, 42]);
                     break;
                 case 'miss':
-                    this._tone(280, 0.10, 'sine', 0.05, 0, 140);
+                    this._noise(0.06, 'highpass', 1400, 0.03, 0, 600);
+                    this._tone(280, 0.10, 'sine', 0.045, 0, 140);
                     break;
                 case 'damage':
-                    this._tone(140, 0.14, 'sawtooth', 0.10, 0, 65);
+                    this._noise(0.12, 'lowpass', 580, 0.11, 0, 120);
+                    this._tone(140, 0.14, 'sawtooth', 0.09, 0, 65);
                     this.vibrate(38);
                     break;
                 case 'ping':
@@ -205,7 +288,6 @@
                 case 'trade':
                     this._tone(587, 0.08, 'triangle', 0.07, 0);
                     this._tone(880, 0.12, 'triangle', 0.07, 0.07);
-                    break;
                     break;
                 case 'quest':
                     this._tone(523, 0.11, 'triangle', 0.08, 0);
@@ -220,22 +302,33 @@
                     this.vibrate([20, 35, 20, 35]);
                     break;
                 case 'gate':
+                    this._noise(0.42, 'lowpass', 340, 0.085, 0, 90);
                     this._tone(95, 0.45, 'sawtooth', 0.08, 0, 58);
                     this._tone(160, 0.25, 'triangle', 0.05, 0.22, 120);
                     break;
                 case 'geiger':
-                    this._tone(1800, 0.015, 'square', 0.04, 0);
-                    this._tone(2400, 0.012, 'square', 0.03, 0.05);
-                    this._tone(1500, 0.015, 'square', 0.04, 0.11);
+                    this._noise(0.012, 'highpass', 3200, 0.06, 0);
+                    this._noise(0.010, 'highpass', 3800, 0.05, 0.038);
+                    this._noise(0.014, 'highpass', 2900, 0.065, 0.095);
+                    this._noise(0.011, 'highpass', 3500, 0.045, 0.142);
+                    break;
+                case 'weather_rain':
+                    this._noise(0.45, 'bandpass', 1600, 0.035, 0, 1200, 0.7);
+                    break;
+                case 'weather_radstorm':
+                    this._noise(0.55, 'lowpass', 520, 0.07, 0, 180, 1.1);
+                    this._tone(72, 0.50, 'sine', 0.05, 0, 54);
                     break;
                 case 'loot':
                     this._tone(660, 0.07, 'triangle', 0.07, 0);
                     this._tone(990, 0.12, 'triangle', 0.07, 0.06);
                     break;
                 case 'campfire':
+                    this._noise(0.09, 'bandpass', 2400, 0.025, 0, 1600, 2.0);
                     this._tone(320, 0.08, 'sine', 0.04, 0, 480);
                     break;
                 case 'craft':
+                    this._noise(0.06, 'bandpass', 1800, 0.05, 0, 900);
                     this._tone(420, 0.06, 'triangle', 0.07, 0, 560);
                     this._tone(680, 0.09, 'square', 0.06, 0.07, 880);
                     break;
@@ -248,7 +341,84 @@
         },
         _radioTimer: null,
         _radioStep: 0,
-        _radioNotes: [220, 261.63, 329.63, 293.66, 220, 246.94, 329.63, 196],
+        _radioTracks: [
+            {
+                id: 'wasteland_blues',
+                name: 'Ödland-Blues (92.4 FM)',
+                tempoMs: 680,
+                wave: 'triangle',
+                notes: [220, 261.63, 329.63, 293.66, 220, 246.94, 329.63, 196, 174.61, 220, 261.63, 246.94]
+            },
+            {
+                id: 'mojave_night',
+                name: 'Mojave-Nacht (Sternenlicht AM)',
+                tempoMs: 760,
+                wave: 'sine',
+                notes: [146.83, 220, 261.63, 293.66, 329.63, 293.66, 220, 196, 174.61, 196, 220, 146.83]
+            },
+            {
+                id: 'bunker_echo',
+                name: 'Bunker-Echo (Enklave-Relais)',
+                tempoMs: 840,
+                wave: 'sine',
+                notes: [130.81, 196, 233.08, 196, 155.56, 233.08, 261.63, 196, 130.81, 174.61, 196, 155.56]
+            },
+            {
+                id: 'sector_silence',
+                name: 'Sektor-Stille (Geiger-Ambient)',
+                tempoMs: 920,
+                wave: 'triangle',
+                notes: [110, 0, 164.81, 0, 196, 164.81, 0, 130.81, 0, 146.83, 0, 110]
+            }
+        ],
+        getRadioTracks: function() {
+            return this._radioTracks.map((t, idx) => ({ index: idx, id: t.id, name: t.name }));
+        },
+        getRadioTrack: function() {
+            const idx = window.PipSettings ? Number(window.PipSettings.get('radioTrack') || 0) : 0;
+            return this._radioTracks[((idx % this._radioTracks.length) + this._radioTracks.length) % this._radioTracks.length];
+        },
+        setRadioTrack: function(index) {
+            const len = this._radioTracks.length;
+            const norm = ((Math.floor(Number(index) || 0) % len) + len) % len;
+            if (window.PipSettings) window.PipSettings.set('radioTrack', norm);
+            this._radioStep = 0;
+            if (this._radioTimer) {
+                clearInterval(this._radioTimer);
+                this._radioTimer = null;
+                this._startRadioLoop();
+            }
+            return this.getRadioTrack();
+        },
+        nextRadioTrack: function() {
+            const cur = window.PipSettings ? Number(window.PipSettings.get('radioTrack') || 0) : 0;
+            return this.setRadioTrack(cur + 1);
+        },
+        _startRadioLoop: function() {
+            const track = this.getRadioTrack();
+            this._radioStep = 0;
+            this._noise(0.16, 'bandpass', 1900, 0.035, 0, 1100, 1.5, 'radio');
+            this._radioTimer = setInterval(() => {
+                if (!window.PipSettings || !window.PipSettings.get('sound')) {
+                    clearInterval(this._radioTimer);
+                    this._radioTimer = null;
+                    return;
+                }
+                const active = this.getRadioTrack();
+                const note = active.notes[this._radioStep % active.notes.length];
+                if (note > 0) {
+                    this._tone(note, 0.56, active.wave || 'triangle', 0.032, 0, null, 'radio');
+                }
+                if (this._radioStep % 4 === 0) {
+                    const bass = (note > 0 ? note : 146.83) * 0.5;
+                    this._tone(bass, 0.72, 'sine', 0.025, 0.02, null, 'radio');
+                    if (active.id === 'sector_silence') {
+                        this._noise(0.18, 'bandpass', 1400, 0.015, 0.05, 800, 1.0, 'radio');
+                    }
+                }
+                this._radioStep++;
+            }, track.tempoMs || 680);
+        },
         isRadioOn: function() {
             return !!this._radioTimer;
         },
@@ -263,18 +433,7 @@
                 if (typeof UI !== 'undefined' && UI.log) UI.log('Aktiviere zuerst Pip-Boy Töne in den Einstellungen.', 'text-yellow-400');
                 return false;
             }
-            this._radioStep = 0;
-            this._radioTimer = setInterval(() => {
-                if (!window.PipSettings || !window.PipSettings.get('sound')) {
-                    clearInterval(this._radioTimer);
-                    this._radioTimer = null;
-                    return;
-                }
-                const note = this._radioNotes[this._radioStep % this._radioNotes.length];
-                this._tone(note, 0.48, 'triangle', 0.025, 0);
-                if (this._radioStep % 4 === 0) this._tone(note * 0.5, 0.65, 'sine', 0.02, 0.02);
-                this._radioStep++;
-            }, 680);
+            this._startRadioLoop();
             this.play('open');
             if (typeof window !== 'undefined' && window.WastelandRadio && typeof Game !== 'undefined' && Game.state) {
                 window.WastelandRadio.broadcast(Game.state, true);
@@ -429,6 +588,10 @@ Object.assign(UI, {
         const renderBody = () => {
             const s = window.PipSettings.getAll();
             const volPct = Math.round(s.soundVolume * 100);
+            const radioPct = Math.round((typeof s.radioVolume === 'number' ? s.radioVolume : 0.4) * 100);
+            const curTrack = (window.PipAudio && typeof window.PipAudio.getRadioTrack === 'function')
+                ? window.PipAudio.getRadioTrack()
+                : { name: 'Ödland-Blues (92.4 FM)' };
             const row = (key, label, desc, val) => `
                 <div class="pip-card flex items-center justify-between gap-3 p-3">
                     <div class="min-w-0">
@@ -460,12 +623,20 @@ Object.assign(UI, {
                             ${row('haptics', 'VIBRATION / HAPTIK', 'Kurzes Vibrieren bei Treffern, Krits & Pings (Mobil).', s.haptics)}
                             <div class="pip-card flex flex-col gap-2 p-3">
                                 <div class="flex justify-between items-center text-sm">
-                                    <span class="text-green-300 font-bold">LAUTSTÄRKE</span>
+                                    <span class="text-green-300 font-bold">SFX-LAUTSTÄRKE</span>
                                     <span id="settings-vol-label" class="text-yellow-400 font-mono font-bold">${volPct}%</span>
                                 </div>
                                 <div class="flex items-center gap-3">
                                     <input id="settings-vol-range" type="range" min="0" max="100" step="5" value="${volPct}" class="w-full accent-[#39ff14] cursor-pointer" ${s.sound ? '' : 'disabled'}>
                                     <button type="button" id="btn-settings-test-sound" class="action-button shrink-0 text-xs px-2 py-1" ${s.sound ? '' : 'disabled'}>TEST</button>
+                                </div>
+                                <div class="flex justify-between items-center text-sm pt-1 border-t border-green-900/50">
+                                    <span class="text-green-300 font-bold">RADIO-LAUTSTÄRKE</span>
+                                    <span id="settings-radio-vol-label" class="text-cyan-300 font-mono font-bold">${radioPct}%</span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <input id="settings-radio-vol-range" type="range" min="0" max="100" step="5" value="${radioPct}" class="w-full accent-[#39ff14] cursor-pointer" ${s.sound ? '' : 'disabled'}>
+                                    <button type="button" id="btn-settings-radio-track" class="action-button shrink-0 text-xs px-2 py-1 border-cyan-500 text-cyan-300 max-w-[155px] truncate" title="${curTrack.name}" ${s.sound ? '' : 'disabled'}>📻 ${curTrack.name}</button>
                                 </div>
                             </div>
                         </div>
@@ -580,6 +751,27 @@ Object.assign(UI, {
                     const v = Number(range.value) / 100;
                     if (volLabel) volLabel.textContent = `${range.value}%`;
                     window.PipSettings.set('soundVolume', v);
+                };
+            }
+
+            const radioRange = box.querySelector('#settings-radio-vol-range');
+            const radioVolLabel = box.querySelector('#settings-radio-vol-label');
+            if (radioRange) {
+                radioRange.oninput = () => {
+                    const v = Number(radioRange.value) / 100;
+                    if (radioVolLabel) radioVolLabel.textContent = `${radioRange.value}%`;
+                    window.PipSettings.set('radioVolume', v);
+                };
+            }
+
+            const trackBtn = box.querySelector('#btn-settings-radio-track');
+            if (trackBtn) {
+                trackBtn.onclick = () => {
+                    if (window.PipAudio && typeof window.PipAudio.nextRadioTrack === 'function') {
+                        window.PipAudio.nextRadioTrack();
+                        window.PipAudio.play('click');
+                        renderBody();
+                    }
                 };
             }
 

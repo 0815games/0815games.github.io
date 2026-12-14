@@ -7,7 +7,7 @@ const read=n=>readFileSync(new URL('../src/'+n,import.meta.url),'utf8');
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 function fixture(){
  const dom=new JSDOM('<body><div id="char"></div><div id="game"></div><div id="status"></div></body>',{url:'https://example.test',runScripts:'outside-only'}),w=dom.window;
- w.console={log(){},error(){}};w.eval(read('coop-reload-barrier.js'));w.eval(read('network.js'));w.eval(read('game/game_core.js'));w.eval(read('ui/ui_core.js'));
+ w.console={log(){},error(){}};w.eval(read('coop/coop_guards.js'));w.eval(read('network.js'));w.eval(read('game/game_core.js'));w.eval(read('ui/ui_core.js'));
  const marker=createGuestReloadMarker(w.localStorage,()=> 'abc'),ui=w.UI,g=w.Game,n=w.Network,writes=[];
  ui.els={charSelectScreen:w.document.getElementById('char'),gameScreen:w.document.getElementById('game'),loginStatus:w.document.getElementById('status')};ui.log=()=>{};
  g.state={saveSlot:0,playerName:'Ada',worldSeed:202,xp:4};g.isDirty=true;
@@ -20,7 +20,7 @@ test('Lokaler Gastmarker sperrt normalen Online-/Offline-Spielstart und direkte 
  f.g.init(null,null,0,'Bob');assert.equal(f.g.state,state);assert.equal(loading,0);
  f.g.performSave();assert.equal(f.g.isDirty,true);assert.equal(f.w.localStorage.getItem('pipboy_save'),null);assert.equal(f.writes.length,0);
  assert.throws(()=>f.n.saveToSlot(0,state),/Wiederherstellung/);await assert.rejects(f.n.deleteSlot(0),/Wiederherstellung/);
- f.g.deleteSave(0);f.g.hardReset();assert.equal(f.g.state,state);assert.equal(f.writes.length,0);f.dom.window.close();
+ f.g.deleteSave(0);assert.equal(f.g.state,state);assert.equal(f.writes.length,0);f.dom.window.close();
 });
 test('Marker, der während einer Ladeanimation entsteht, bricht verspäteten Start ab',async()=>{
  const f=fixture(),state=f.g.state,delay=deferred();f.ui.showLoadingSequence=()=>delay.promise;
