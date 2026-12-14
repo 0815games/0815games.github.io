@@ -70,11 +70,17 @@ Object.assign(window.GameData.items, {
     meat_yao: { name: "Yao Guai Rippchen", type: "component", cost: 35, desc: "Sehr nahrhaft - roh aber stark verstrahlt.", raw: { heal: 30, rad: 16 } },
     hide_yao: { name: "Yao Guai Leder", type: "component", cost: 40, desc: "Robustes Fell." },
     meat_lurk: { name: "Mirelurk-Fleisch", type: "component", cost: 15, desc: "Weiches Schalentier-Fleisch." , raw: { heal: 18, rad: 12 } },
+    meat_gecko: { name: "Gecko-Filet", type: "component", cost: 12, desc: "Warmes Echsenfleisch – roh leicht reizend.", raw: { heal: 13, rad: 8 } },
+    meat_cazador: { name: "Cazador-Flügelstück", type: "component", cost: 18, desc: "Leicht giftiges Insektenfleisch – unbedingt abkochen.", raw: { heal: 14, rad: 12 } },
+    meat_nightstalker: { name: "Nachtpirscher-Filet", type: "component", cost: 24, desc: "Zähes Raubtierfleisch – muss lange geschmort werden.", raw: { heal: 18, rad: 13 } },
+    meat_gulper: { name: "Schlinger-Fleisch", type: "component", cost: 28, desc: "Säurehaltiges Fleisch aus den Sümpfen – nur geschmort bekömmlich.", raw: { heal: 22, rad: 15 } },
+    meat_deathclaw: { name: "Todeskrallen-Lende", type: "component", cost: 55, desc: "Seltene Delikatesse vom Apex-Raubtier.", raw: { heal: 28, rad: 18 } },
     
     // Cooked
     cooked_roach: { name: "Gegrillte Kakerlake", type: "consumable", effect: "heal_rad", val: 15, rad: 2, cost: 10, desc: "+15 HP, +2 RAD" },
     cooked_mole: { name: "Ratten-Steak", type: "consumable", effect: "heal_rad", val: 25, rad: 3, cost: 20, desc: "+25 HP, +3 RAD" },
     cooked_fly: { name: "Gegrillte Fliege", type: "consumable", effect: "heal_rad", val: 15, rad: 2, cost: 10, desc: "+15 HP, +2 RAD" },
+    cooked_gecko: { name: "Gecko-Steak", type: "consumable", effect: "heal_rad", val: 24, rad: 2, cost: 24, desc: "Knusprig gegrilltes Echsenfilet. +24 HP, +2 RAD" },
     cooked_scorp: { name: "Skorpion-Überraschung", type: "consumable", effect: "heal_rad", val: 45, rad: 5, cost: 40, desc: "+45 HP, +5 RAD" },
     cooked_lurk: { name: "Mirelurk-Happen", type: "consumable", effect: "heal_rad", val: 35, rad: 4, cost: 30, desc: "+35 HP, +4 RAD" },
     // Hundefleisch und Yao-Guai-Rippchen hatten bisher kein Rezept: roh
@@ -83,6 +89,11 @@ Object.assign(window.GameData.items, {
     // sonst gibt es keine Wahl zwischen den beiden.
     cooked_dog: { name: "Hunde-Steak", type: "consumable", effect: "heal_rad", val: 28, rad: 3, cost: 22, desc: "+28 HP, +3 RAD" },
     cooked_yao: { name: "Yao Guai Steak", type: "consumable", effect: "heal_rad", val: 50, rad: 6, cost: 55, desc: "+50 HP, +6 RAD" },
+    cooked_cazador: { name: "Cazador-Sud", type: "consumable", effect: "heal_rad", val: 38, rad: -8, cost: 42, desc: "Entgiftend aufgekochte Brühe. +38 HP, -8 RAD" },
+    cooked_nightstalker: { name: "Pirscher-Schmorragout", type: "consumable", effect: "buff", val: 45, bonus: { PER: 1, AP: 12 }, duration: 45, cost: 52, desc: "Zart geschmortes Ragout. +45 HP, +1 PER & +12 AP (45s)" },
+    cooked_gulper: { name: "Schlinger-Schmortopf", type: "consumable", effect: "heal_rad", val: 58, rad: 4, cost: 60, desc: "Säurefrei im Topf geschmort. +58 HP, +4 RAD" },
+    cooked_deathclaw: { name: "Todeskrallen-Braten", type: "consumable", effect: "buff", val: 90, bonus: { STR: 2 }, duration: 60, cost: 120, desc: "Legendärer Ödland-Braten. +90 HP & +2 STR (60s)" },
+    burnt_meat: { name: "Verschmortes Gericht", type: "consumable", effect: "heal_rad", val: 8, rad: 7, cost: 3, desc: "Am Lagerfeuer angebrannt. Schmeckt nach Asche. +8 HP, +7 RAD" },
     wasteland_stew: { name: "Ödland-Eintopf", type: "consumable", effect: "heal_rad", val: 70, rad: 3, cost: 65, desc: "Herzhafter Eintopf vom Lagerfeuer. +70 HP, +3 RAD" },
     rad_antidote_broth: { name: "Oasen-Kräutertee", type: "consumable", effect: "heal_rad", val: 25, rad: -25, cost: 55, desc: "Reinigt Körper & Blut. +25 HP, -25 RAD" },
     nuka_boost: { name: "Nuka-Boost", type: "consumable", effect: "buff", val: 40, bonus: { AP: 15, STR: 1 }, duration: 45, cost: 75, desc: "Feuriger Nuka-Sud. +40 HP, +15 AP & +1 STR (45s)" },

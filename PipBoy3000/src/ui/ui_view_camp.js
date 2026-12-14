@@ -3,7 +3,16 @@
 Object.assign(UI, {
 
     // Status-Speicher: 'main' oder 'cooking'
-    campMode: 'main', 
+    campMode: 'main',
+    cookingMethodFilter: 'all',
+    _cookRitualTimer: null,
+    _cookRitualActive: false,
+
+    COOKING_METHODS: {
+        grill: { label: 'GRILLEN', badge: '🔥 GRILLEN', verb: 'Wird über offenen Flammen gegrillt…', art: 'assets/cook-grill.jpg' },
+        stew:  { label: 'SCHMOREN', badge: '🍲 SCHMOREN', verb: 'Schmort langsam im schweren Gusstopf…', art: 'assets/cook-stew.jpg' },
+        boil:  { label: 'KOCHEN', badge: '🧪 KOCHEN', verb: 'Kocht & entgiftet im Lagerkessel…', art: 'assets/cook-boil.jpg' }
+    },
 
     // Helper für das Info-Popup
     showCampInfo: function() {
@@ -89,6 +98,10 @@ Object.assign(UI, {
     renderCamp: function(resetToMain = false) {
         if(resetToMain) {
             this.campMode = 'main';
+            this._clearCookRitualTimer();
+            this._cookRitualActive = false;
+            const stage = document.getElementById('camp-cook-stage');
+            if (stage) stage.classList.add('hidden');
         }
 
         const cookingView = document.getElementById('camp-cooking-view');
@@ -310,34 +323,65 @@ Object.assign(UI, {
         const scrollPos = list.scrollTop;
         list.innerHTML = '';
 
+        const campLevel = Math.max(1, Number(Game.state?.camp?.level || 1));
+        const masterCraftLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('master_crafter') : 0;
+        const playerLvl = Number(Game.state?.lvl || 1);
+        const statusBar = document.getElementById('cooking-status-bar');
+        if (statusBar) {
+            const perkTxt = masterCraftLvl > 0 ? ` · Meister-Tüftler St.${masterCraftLvl} (+${masterCraftLvl} Portion, -${masterCraftLvl * 3}% Risiko)` : '';
+            statusBar.innerHTML = `Lager-Stufe <span class="text-yellow-400 font-bold">${campLevel}</span> · Besserer Ausbau & INT senken das Anbrenn-Risiko${perkTxt}`;
+        }
+
+        const tabsEl = document.getElementById('cooking-method-tabs');
+        if (tabsEl) {
+            const tabDefs = [
+                { id: 'all', label: 'ALLE' },
+                { id: 'grill', label: '🔥 GRILLEN' },
+                { id: 'stew', label: '🍲 SCHMOREN' },
+                { id: 'boil', label: '🧪 KOCHEN' }
+            ];
+            tabsEl.innerHTML = tabDefs.map(t => {
+                const active = this.cookingMethodFilter === t.id;
+                const cls = active
+                    ? 'border-yellow-400 bg-green-900/55 text-yellow-300 font-bold'
+                    : 'border-green-800 bg-[#020d02] text-green-400/80 hover:border-green-500';
+                return `<button type="button" data-cook-filter="${t.id}" onclick="UI.setCookingFilter('${t.id}')" class="flex-1 min-w-[78px] py-1 px-2 border text-xs font-mono tracking-wider ${cls}">${t.label}</button>`;
+            }).join('');
+        }
+
         const recipes = Game.recipes || [];
-        const cookingRecipes = recipes.filter(r => r.type === 'cooking');
+        const allCooking = recipes.filter(r => r.type === 'cooking');
+        const cookingRecipes = this.cookingMethodFilter === 'all'
+            ? allCooking
+            : allCooking.filter(r => (r.method || 'grill') === this.cookingMethodFilter);
 
         if(cookingRecipes.length === 0) {
-            list.innerHTML = '<div class="text-green-600 italic text-center mt-10">Du kennst noch keine Rezepte.</div>';
+            list.innerHTML = '<div class="text-green-600 italic text-center mt-10">Keine passenden Rezepte in dieser Kategorie.</div>';
             return;
         }
 
         cookingRecipes.forEach(recipe => {
-            // --- CRASH FIX: Prüfen ob das Output-Item existiert ---
             const outItem = Game.items[recipe.out];
             if (!outItem) {
                 console.warn("Überspringe fehlerhaftes Rezept (Output fehlt):", recipe.out);
                 return;
             }
 
+            const methodKey = recipe.method || 'grill';
+            const methodMeta = this.COOKING_METHODS[methodKey] || this.COOKING_METHODS.grill;
+            const reqLvl = recipe.lvl || 1;
+            const hasLevel = playerLvl >= reqLvl;
+
             const div = document.createElement('div');
             div.className = "border border-green-700 bg-[#020d02] p-3 mb-2 flex justify-between items-center relative gap-3";
             div.onclick = (e) => e.stopPropagation();
 
             let reqHtml = '';
-            let canCraft = true;
+            let canCraft = hasLevel;
 
             for(let reqId in recipe.req) {
                 const countNeeded = recipe.req[reqId];
-
-                // [FIX] Auch beim Kochen alle Stacks zählen
-                const countHave = Game.state.inventory.reduce((sum, i) => {
+                const countHave = (Game.state.inventory || []).reduce((sum, i) => {
                     return (i.id === reqId) ? sum + i.count : sum;
                 }, 0);
 
@@ -347,36 +391,273 @@ Object.assign(UI, {
                     color = "text-red-400 font-bold";
                 }
 
-                // --- CRASH FIX: Prüfen ob Zutat existiert ---
                 const ingItem = Game.items[reqId];
                 const ingredientName = ingItem ? ingItem.name : `UNKNOWN (${reqId})`;
-
                 reqHtml += `<span class="${color} text-xs mr-2 block">• ${ingredientName}: ${countHave}/${countNeeded}</span>`;
             }
 
+            const burnPct = typeof Game.getCookingBurnChance === 'function'
+                ? Math.round(Game.getCookingBurnChance(recipe) * 100)
+                : 10;
+            const burnColor = burnPct >= 15 ? 'text-amber-400' : (burnPct <= 5 ? 'text-green-400' : 'text-yellow-300/90');
+            const lvlBadge = `<span class="text-[10px] px-1.5 py-0.5 border ${hasLevel ? 'border-green-800 text-green-400' : 'border-red-700 text-red-400 font-bold'}">Lvl ${reqLvl}</span>`;
+            const methodBadge = `<span class="text-[10px] px-1.5 py-0.5 border border-green-700/80 bg-black/70 text-green-300">${methodMeta.badge}</span>`;
+
             const hasImg = typeof window !== 'undefined' && Array.isArray(window.GameData?.itemBilder) && window.GameData.itemBilder.includes(recipe.out);
             const iconHtml = hasImg
-                ? `<img src="img/items/${recipe.out}.png" alt="" class="w-10 h-10 object-contain shrink-0 border border-green-900/70 bg-black p-0.5">`
+                ? `<img src="img/items/${recipe.out}.png" alt="" class="w-11 h-11 object-contain shrink-0 border border-green-900/70 bg-black p-0.5">`
                 : '';
-            const actionLabel = ['wasteland_stew', 'rad_antidote_broth', 'nuka_boost'].includes(recipe.out) ? 'KOCHEN' : 'BRATEN';
 
             div.innerHTML = `
                 <div class="flex items-start gap-2.5 min-w-0">
                     ${iconHtml}
                     <div class="flex flex-col min-w-0">
-                        <span class="font-bold text-yellow-400 text-lg truncate">${outItem.name}</span>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="font-bold text-yellow-400 text-lg truncate">${outItem.name}</span>
+                            ${methodBadge}
+                            ${lvlBadge}
+                        </div>
                         <span class="text-xs text-green-500/80 italic">${outItem.desc || ''}</span>
+                        <span class="text-[11px] font-mono ${burnColor} mt-0.5">🔥 Verschmor-Risiko: ${burnPct}%</span>
                         <div class="mt-1 bg-black/70 border border-green-900/60 p-1.5">${reqHtml}</div>
                     </div>
                 </div>
-                <button type="button" class="action-button px-4 py-2 font-bold shrink-0"
-                    onclick="event.stopPropagation(); Game.craftItem('${recipe.id}'); setTimeout(() => UI.renderCampCooking(false), 50)" ${canCraft ? '' : 'disabled'}>
-                    ${actionLabel}
+                <button type="button" class="action-button px-4 py-2 font-bold shrink-0" data-cook-recipe="${recipe.id}"
+                    onclick="event.stopPropagation(); UI.startCookingRitual('${recipe.id}')" ${canCraft ? '' : 'disabled'}>
+                    ${methodMeta.label}
                 </button>
             `;
             list.appendChild(div);
         });
 
         if(scrollPos > 0) list.scrollTop = scrollPos;
+    },
+
+    setCookingFilter: function(filterId) {
+        this.cookingMethodFilter = ['all', 'grill', 'stew', 'boil'].includes(filterId) ? filterId : 'all';
+        this.renderCampCooking(false);
+    },
+
+    closeCampCooking: function() {
+        this._clearCookRitualTimer();
+        const stage = document.getElementById('camp-cook-stage');
+        if (stage) stage.classList.add('hidden');
+        this._cookRitualActive = false;
+        this.renderCamp(true);
+    },
+
+    _clearCookRitualTimer: function() {
+        if (this._cookRitualTimer) {
+            clearTimeout(this._cookRitualTimer);
+            this._cookRitualTimer = null;
+        }
+    },
+
+    _renderCookParticles: function(mode) {
+        const host = document.getElementById('camp-cook-particles');
+        if (!host) return;
+        const count = mode === 'burnt' ? 6 : 7;
+        const cls = mode === 'burnt' ? 'pip-cook-ember is-smoke' : 'pip-cook-ember';
+        const items = [];
+        for (let i = 0; i < count; i++) {
+            const left = 22 + Math.round((i / Math.max(1, count - 1)) * 56);
+            const delay = (i * 0.14).toFixed(2);
+            const dx = ((i % 2 === 0 ? 1 : -1) * (6 + (i % 3) * 5)) + 'px';
+            items.push(`<span class="${cls}" style="left:${left}%; animation-delay:${delay}s; --ember-dx:${dx};"></span>`);
+        }
+        host.innerHTML = items.join('');
+    },
+
+    startCookingRitual: function(recipeId, opts = {}) {
+        const recipe = (Game.recipes || []).find(r => r.id === recipeId && r.type === 'cooking');
+        if (!recipe || typeof Game.cookRecipe !== 'function') return;
+
+        // Vorab pruefen (Level / Zutaten), damit wir bei fehlendem Material sofort Feedback geben
+        if ((Game.state?.lvl || 1) < (recipe.lvl || 1)) {
+            UI.log(`Benötigt Level ${recipe.lvl}!`, 'text-red-500');
+            return;
+        }
+        for (const [reqId, needed] of Object.entries(recipe.req || {})) {
+            const have = (Game.state?.inventory || []).reduce((s, i) => i.id === reqId ? s + i.count : s, 0);
+            if (have < needed) {
+                UI.log(`Material fehlt: ${(Game.items[reqId] || {}).name || reqId}`, 'text-red-500');
+                return;
+            }
+        }
+
+        const stage = document.getElementById('camp-cook-stage');
+        const card = document.getElementById('camp-cook-stage-card');
+        const badge = document.getElementById('camp-cook-badge');
+        const art = document.getElementById('camp-cook-art');
+        const itemIcon = document.getElementById('camp-cook-item-icon');
+        const title = document.getElementById('camp-cook-title');
+        const subtitle = document.getElementById('camp-cook-subtitle');
+        const fill = document.getElementById('camp-cook-progress-fill');
+        const actions = document.getElementById('camp-cook-actions');
+
+        const methodKey = recipe.method || 'grill';
+        const meta = this.COOKING_METHODS[methodKey] || this.COOKING_METHODS.grill;
+        const targetItem = Game.items[recipe.out] || {};
+        const burnPct = Math.round(Game.getCookingBurnChance(recipe) * 100);
+
+        const reducedMotion = typeof document !== 'undefined' && (
+            document.body?.classList?.contains('reduced-fx') ||
+            (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        );
+        const durationMs = typeof opts.durationMs === 'number'
+            ? opts.durationMs
+            : (reducedMotion ? 80 : 1150);
+
+        if (!stage) {
+            return Game.cookRecipe(recipeId, opts);
+        }
+
+        this._clearCookRitualTimer();
+        this._cookRitualActive = true;
+
+        stage.classList.remove('hidden');
+        if (card) card.classList.remove('is-burnt');
+        if (badge) badge.textContent = `${meta.badge} · ANBRENN-RISIKO ${burnPct}%`;
+        if (art) {
+            art.src = meta.art;
+            art.className = 'w-40 h-40 object-contain artwork-soft pip-cook-art-active';
+        }
+        if (itemIcon) itemIcon.classList.add('hidden');
+        if (title) {
+            title.textContent = targetItem.name || recipe.out;
+            title.className = 'font-vt323 text-2xl tracking-wider text-yellow-400';
+        }
+        if (subtitle) subtitle.textContent = meta.verb;
+        this._renderCookParticles('active');
+
+        if (fill) {
+            fill.className = 'pip-cook-progress-fill h-full bg-green-400';
+            fill.style.width = '0%';
+            requestAnimationFrame(() => {
+                if (this._cookRitualActive && fill) fill.style.width = '100%';
+            });
+        }
+
+        if (actions) {
+            actions.innerHTML = `<button type="button" id="camp-cook-skip-btn" class="action-button px-4 py-1.5 text-sm">SOFORT FERTIGSTELLEN</button>`;
+            const skipBtn = document.getElementById('camp-cook-skip-btn');
+            if (skipBtn) skipBtn.onclick = () => this.finishCookingRitual(recipeId, opts);
+        }
+
+        if (window.PipAudio && typeof window.PipAudio.play === 'function') {
+            window.PipAudio.play('cook_sizzle');
+        }
+
+        this._cookRitualTimer = setTimeout(() => {
+            this.finishCookingRitual(recipeId, opts);
+        }, durationMs);
+    },
+
+    finishCookingRitual: function(recipeId, opts = {}) {
+        if (!this._cookRitualActive) return;
+        this._clearCookRitualTimer();
+        this._cookRitualActive = false;
+
+        const res = Game.cookRecipe(recipeId, { ...opts, deferRender: true });
+        this.renderCampCooking(false);
+
+        const stage = document.getElementById('camp-cook-stage');
+        if (!res || !res.ok) {
+            if (stage) stage.classList.add('hidden');
+            return res;
+        }
+
+        const card = document.getElementById('camp-cook-stage-card');
+        const badge = document.getElementById('camp-cook-badge');
+        const art = document.getElementById('camp-cook-art');
+        const itemIcon = document.getElementById('camp-cook-item-icon');
+        const title = document.getElementById('camp-cook-title');
+        const subtitle = document.getElementById('camp-cook-subtitle');
+        const fill = document.getElementById('camp-cook-progress-fill');
+        const actions = document.getElementById('camp-cook-actions');
+
+        const outDef = Game.items[res.outId] || {};
+        const hasImg = typeof window !== 'undefined' && Array.isArray(window.GameData?.itemBilder) && window.GameData.itemBilder.includes(res.outId);
+
+        if (itemIcon) {
+            if (hasImg) {
+                itemIcon.src = `img/items/${res.outId}.png`;
+                itemIcon.classList.remove('hidden');
+            } else {
+                itemIcon.classList.add('hidden');
+            }
+        }
+
+        if (res.burnt) {
+            if (card) card.classList.add('is-burnt');
+            if (badge) {
+                badge.textContent = '🔥 ANGEBRANNT · MISSGESCHICK';
+                badge.className = 'text-[11px] font-mono uppercase tracking-widest px-2.5 py-0.5 border border-amber-500/80 bg-amber-950/60 text-amber-300';
+            }
+            if (art) {
+                art.src = 'assets/cook-burnt.jpg';
+                art.className = 'w-40 h-40 object-contain artwork-soft pip-cook-art-burnt';
+            }
+            if (title) {
+                title.textContent = `VERSCHMORT: ${outDef.name || 'Verschmortes Gericht'}`;
+                title.className = 'font-vt323 text-2xl tracking-wider text-amber-400';
+            }
+            if (subtitle) {
+                subtitle.textContent = `Zu lange auf der Glut! ${outDef.desc || '+8 HP, +7 RAD'} — Lager-Ausbau & Meister-Tüftler senken das Risiko.`;
+            }
+            if (fill) {
+                fill.className = 'pip-cook-progress-fill h-full bg-amber-500';
+                fill.style.width = '100%';
+            }
+            this._renderCookParticles('burnt');
+            if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('cook_burnt');
+        } else {
+            if (card) card.classList.remove('is-burnt');
+            const bonusNote = res.bonusCount > 0 ? ` (+${res.bonusCount} Meister-Tüftler)` : '';
+            if (badge) {
+                badge.textContent = `✅ ZUBEREITUNG GELUNGEN${bonusNote.toUpperCase()}`;
+                badge.className = 'text-[11px] font-mono uppercase tracking-widest px-2.5 py-0.5 border border-green-500/80 bg-green-950/70 text-green-300';
+            }
+            if (art) {
+                art.src = 'assets/cook-success.jpg';
+                art.className = 'w-40 h-40 object-contain artwork-soft pip-cook-art-success';
+            }
+            if (title) {
+                title.textContent = `${res.count}x ${outDef.name || res.outId}`;
+                title.className = 'font-vt323 text-2xl tracking-wider text-[#39ff14]';
+            }
+            if (subtitle) {
+                subtitle.textContent = outDef.desc || 'Frisch zubereitet und sauber verstaut.';
+            }
+            if (fill) {
+                fill.className = 'pip-cook-progress-fill h-full bg-green-400';
+                fill.style.width = '100%';
+            }
+            const host = document.getElementById('camp-cook-particles');
+            if (host) host.innerHTML = '';
+            if (window.PipAudio && typeof window.PipAudio.play === 'function') window.PipAudio.play('craft');
+        }
+
+        if (actions) {
+            const recipe = (Game.recipes || []).find(r => r.id === recipeId);
+            let canAgain = !!recipe && (Game.state?.lvl || 1) >= (recipe.lvl || 1);
+            if (canAgain) {
+                for (const [reqId, needed] of Object.entries(recipe.req || {})) {
+                    const have = (Game.state?.inventory || []).reduce((s, i) => i.id === reqId ? s + i.count : s, 0);
+                    if (have < needed) { canAgain = false; break; }
+                }
+            }
+            actions.innerHTML = `
+                ${canAgain ? `<button type="button" id="camp-cook-again-btn" class="action-button px-4 py-1.5 text-sm font-bold">NOCHMAL</button>` : ''}
+                <button type="button" id="camp-cook-close-btn" class="action-button px-4 py-1.5 text-sm">WEITER KOCHEN</button>
+            `;
+            const againBtn = document.getElementById('camp-cook-again-btn');
+            if (againBtn) againBtn.onclick = () => this.startCookingRitual(recipeId);
+            const closeBtn = document.getElementById('camp-cook-close-btn');
+            if (closeBtn) closeBtn.onclick = () => {
+                if (stage) stage.classList.add('hidden');
+            };
+        }
+        return res;
     }
 });

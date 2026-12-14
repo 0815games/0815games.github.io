@@ -756,7 +756,8 @@
     "req": {
       "meat_roach": 1
     },
-    "lvl": 1
+    "lvl": 1,
+    "method": "grill"
   },
   {
     "id": "cook_fly",
@@ -766,7 +767,8 @@
     "req": {
       "meat_fly": 1
     },
-    "lvl": 1
+    "lvl": 1,
+    "method": "grill"
   },
   {
     "id": "cook_mole",
@@ -776,7 +778,8 @@
     "req": {
       "meat_mole": 1
     },
-    "lvl": 1
+    "lvl": 1,
+    "method": "grill"
   },
   {
     "id": "cook_lurk",
@@ -786,7 +789,8 @@
     "req": {
       "meat_lurk": 1
     },
-    "lvl": 2
+    "lvl": 2,
+    "method": "stew"
   },
   {
     "id": "cook_scorp",
@@ -796,7 +800,8 @@
     "req": {
       "meat_scorp": 1
     },
-    "lvl": 3
+    "lvl": 3,
+    "method": "stew"
   },
   {
     "id": "cook_dog",
@@ -806,7 +811,8 @@
     "req": {
       "meat_dog": 1
     },
-    "lvl": 2
+    "lvl": 2,
+    "method": "grill"
   },
   {
     "id": "cook_yao",
@@ -816,7 +822,8 @@
     "req": {
       "meat_yao": 1
     },
-    "lvl": 4
+    "lvl": 4,
+    "method": "stew"
   },
   {
     "id": "cook_wasteland_stew",
@@ -828,7 +835,8 @@
       "meat_lurk": 1,
       "tin_can": 1
     },
-    "lvl": 2
+    "lvl": 2,
+    "method": "stew"
   },
   {
     "id": "cook_rad_antidote_broth",
@@ -840,7 +848,8 @@
       "acid": 1,
       "cloth": 1
     },
-    "lvl": 2
+    "lvl": 2,
+    "method": "boil"
   },
   {
     "id": "cook_nuka_boost",
@@ -851,6 +860,66 @@
       "nuka_cola": 1,
       "meat_scorp": 1
     },
-    "lvl": 3
+    "lvl": 3,
+    "method": "boil"
+  },
+  {
+    "id": "cook_gecko",
+    "type": "cooking",
+    "method": "grill",
+    "out": "cooked_gecko",
+    "count": 1,
+    "req": {
+      "meat_gecko": 1
+    },
+    "lvl": 1
+  },
+  {
+    "id": "cook_cazador",
+    "type": "cooking",
+    "method": "boil",
+    "out": "cooked_cazador",
+    "count": 1,
+    "req": {
+      "meat_cazador": 1,
+      "cloth": 1
+    },
+    "lvl": 4
+  },
+  {
+    "id": "cook_nightstalker",
+    "type": "cooking",
+    "method": "stew",
+    "out": "cooked_nightstalker",
+    "count": 1,
+    "req": {
+      "meat_nightstalker": 1,
+      "bone": 1
+    },
+    "lvl": 5
+  },
+  {
+    "id": "cook_gulper",
+    "type": "cooking",
+    "method": "stew",
+    "out": "cooked_gulper",
+    "count": 1,
+    "req": {
+      "meat_gulper": 1,
+      "tin_can": 1
+    },
+    "lvl": 5
+  },
+  {
+    "id": "cook_deathclaw",
+    "type": "cooking",
+    "method": "stew",
+    "out": "cooked_deathclaw",
+    "count": 1,
+    "req": {
+      "meat_deathclaw": 1,
+      "nuka_cola": 1
+    },
+    "lvl": 8
   }
 ]

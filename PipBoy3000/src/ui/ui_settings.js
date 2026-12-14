@@ -327,6 +327,16 @@
                     this._noise(0.09, 'bandpass', 2400, 0.025, 0, 1600, 2.0);
                     this._tone(320, 0.08, 'sine', 0.04, 0, 480);
                     break;
+                case 'cook_sizzle':
+                    this._noise(0.26, 'bandpass', 3200, 0.04, 0, 2100, 1.8);
+                    this._noise(0.18, 'bandpass', 4200, 0.03, 0.22, 2600, 2.2);
+                    this._tone(240, 0.14, 'sine', 0.035, 0.04, 340);
+                    break;
+                case 'cook_burnt':
+                    this._noise(0.28, 'lowpass', 1800, 0.06, 0, 420, 1.2);
+                    this._tone(260, 0.14, 'sawtooth', 0.065, 0, 140);
+                    this._tone(145, 0.22, 'square', 0.055, 0.12, 92);
+                    break;
                 case 'craft':
                     this._noise(0.06, 'bandpass', 1800, 0.05, 0, 900);
                     this._tone(420, 0.06, 'triangle', 0.07, 0, 560);

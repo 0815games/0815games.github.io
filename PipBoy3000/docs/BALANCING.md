@@ -158,7 +158,7 @@ Alle 14 Perks werden im Code gelesen.
 | PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:733`<br>`src/game/game_combat.js:983`<br>`src/ui/ui_view_combat.js:82` | 6 | 16 |
 | END | `src/game/game_core.js:254`<br>`src/game/game_world_logic.js:749` | 2 | 76 |
 | CHA | `src/game/game_world_logic.js:840`<br>`src/game/world_air.js:447` | 2 | 3 |
-| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703` | 3 | 8 |
+| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_inv_logic.js:1261` | 4 | 8 |
 | AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1090`<br>`src/ui/ui_view_town.js:1496` | 3 | 2 |
 | LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:1354`<br>`src/game/game_core.js:260`<br>`src/ui/ui_render_minigames.js:338` | 5 | 2 |
 
@@ -166,6 +166,7 @@ Alle 14 Perks werden im Code gelesen.
 
 | Item | Effekt | Wert | Strahlung | Preis | HP pro KK |
 |---|---|---:|---:|---:|---:|
+| Verschmortes Gericht | heal_rad | 8 | 7 | 3 | 2.67 |
 | Gegrillte Kakerlake | heal_rad | 15 | 2 | 10 | 1.50 |
 | Gegrillte Fliege | heal_rad | 15 | 2 | 10 | 1.50 |
 | Nuka Cola | heal | 15 | 0 | 10 | 1.50 |
@@ -174,11 +175,16 @@ Alle 14 Perks werden im Code gelesen.
 | Mirelurk-Happen | heal_rad | 35 | 4 | 30 | 1.17 |
 | Skorpion-Überraschung | heal_rad | 45 | 5 | 40 | 1.13 |
 | Ödland-Eintopf | heal_rad | 70 | 3 | 65 | 1.08 |
+| Gecko-Steak | heal_rad | 24 | 2 | 24 | 1.00 |
 | Nuka Quantum | heal | 100 | 0 | 100 | 1.00 |
+| Schlinger-Schmortopf | heal_rad | 58 | 4 | 60 | 0.97 |
 | Yao Guai Steak | heal_rad | 50 | 6 | 55 | 0.91 |
+| Cazador-Sud | heal_rad | 38 | -8 | 42 | 0.90 |
 | Super-Stimpack | heal | 100 | 0 | 120 | 0.83 |
 | Stimpack | heal | 40 | 0 | 50 | 0.80 |
 | Oasen-Kräutertee | heal_rad | 25 | -25 | 55 | 0.45 |
+| Pirscher-Schmorragout | buff {"PER":1,"AP":12} | 45 | 0 | 52 | — |
+| Todeskrallen-Braten | buff {"STR":2} | 90 | 0 | 120 | — |
 | Nuka-Boost | buff {"AP":15,"STR":1} | 40 | 0 | 75 | — |
 | Stealth Boy | buff {"AGI":10} | — | 0 | 200 | — |
 | RadAway | rad | -50 | 0 | 40 | — |
@@ -188,8 +194,8 @@ Alle 14 Perks werden im Code gelesen.
 
 ### Wirken die Effekte?
 
-- **Heilung** (`heal`, `heal_rad`): wirkt. 13 Items heilen, der Sanitäter-Perk verstärkt sie.
-- **Buffs** (`buff`, 5 Items: Nuka-Boost, Stealth Boy, Rad-X, Jet, Buffout): werden angewandt, mit Ablaufzeit.
+- **Heilung** (`heal`, `heal_rad`): wirkt. 17 Items heilen, der Sanitäter-Perk verstärkt sie.
+- **Buffs** (`buff`, 7 Items: Pirscher-Schmorragout, Todeskrallen-Braten, Nuka-Boost, Stealth Boy, Rad-X, Jet, Buffout): werden angewandt, mit Ablaufzeit.
 - **Strahlungsresistenz** (`RAD_RESIST` aus Rad-X und Strahlenschutzanzug): wird gelesen.
 
 ### Roh oder gebraten
@@ -198,11 +204,16 @@ Alle 14 Perks werden im Code gelesen.
 |---|---:|---:|---|---:|---:|
 | Kakerlakenfleisch | 8 | 6 | Gegrillte Kakerlake | 15 | 2 |
 | Fliegenfleisch | 8 | 6 | Gegrillte Fliege | 15 | 2 |
+| Gecko-Filet | 13 | 8 | Gecko-Steak | 24 | 2 |
 | Rattenfleisch | 12 | 9 | Ratten-Steak | 25 | 3 |
 | Hundefleisch | 15 | 10 | Hunde-Steak | 28 | 3 |
 | Mirelurk-Fleisch | 18 | 12 | Mirelurk-Happen | 35 | 4 |
+| Cazador-Flügelstück | 14 | 12 | Cazador-Sud | 38 | -8 |
+| Nachtpirscher-Filet | 18 | 13 | Pirscher-Schmorragout | 45 | 0 |
 | Skorpiondrüse | 22 | 14 | Skorpion-Überraschung | 45 | 5 |
+| Schlinger-Fleisch | 22 | 15 | Schlinger-Schmortopf | 58 | 4 |
 | Yao Guai Rippchen | 30 | 16 | Yao Guai Steak | 50 | 6 |
+| Todeskrallen-Lende | 28 | 18 | Todeskrallen-Braten | 90 | 0 |
 
 Roh essen heilt weniger und verstrahlt mehr — das ist die Entscheidung zwischen „jetzt essen" und „erst am Lagerfeuer braten".
 
@@ -272,7 +283,7 @@ kommt mit rund 16 RAD durch - etwa ein halbes RadAway.
 ## 10. Fazit
 
 Das Spiel hat 51 Waffen, 48 Rüstungsteile, 14 Perks,
-19 Verbrauchsgüter und 19 Monster.
+25 Verbrauchsgüter und 19 Monster.
 
 - ✓ Rüstung mindert Schaden
 - ✓ Buffs wirken
