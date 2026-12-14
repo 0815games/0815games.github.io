@@ -134,7 +134,7 @@ test('jede per switchView und Navigation angesteuerte View hat ein Template', ()
   const sources = [
     read('src', 'ui', 'ui_render_core.js'),
     read('src', 'ui', 'ui_input.js'),
-    read('src', 'ui', 'ui_combat.js')
+    read('src', 'ui', 'ui_render_views.js')
   ].join('\n');
   const targets = new Set(
     [...sources.matchAll(/switchView\(\s*'([a-z]+)'/g)].map(m => m[1])

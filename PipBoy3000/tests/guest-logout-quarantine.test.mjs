@@ -6,7 +6,7 @@ const source=n=>readFileSync(new URL('../src/'+n,import.meta.url),'utf8');
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 function setup(){
  const dom=new JSDOM('<!doctype html><body><div id="char"></div><div id="game"></div></body>',{url:'https://example.test',runScripts:'outside-only'}),w=dom.window;
- w.console={log(){},error(){}};w.eval(source('coop-input-guard.js'));w.eval(source('network.js'));w.eval(source('game/game_core.js'));w.eval(source('ui/ui_core.js'));
+ w.console={log(){},error(){}};w.eval(source('coop/coop_guards.js'));w.eval(source('network.js'));w.eval(source('game/game_core.js'));w.eval(source('ui/ui_core.js'));
  const ui=w.UI,g=w.Game;g.state={saveSlot:0,playerName:'Ada',worldSeed:202,view:'map',player:{x:1,y:1},xp:42};g.isDirty=true;
  ui.log=()=>{};ui.els={charSelectScreen:w.document.getElementById('char'),gameScreen:w.document.getElementById('game')};
  return {dom,w,ui,g,guard:w.CoopSaveGuard};

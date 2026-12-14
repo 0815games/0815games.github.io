@@ -232,10 +232,63 @@
             this.render(true);
         },
 
+        openCharTab: function(tab) {
+            const target = ['stats', 'special', 'perks'].includes(tab) ? tab : 'stats';
+            if (typeof Game !== 'undefined' && Game.state) {
+                Game.state.charTab = target;
+            }
+            if (typeof UI === 'undefined') return;
+            if (typeof Game !== 'undefined' && Game.state && Game.state.view === 'char' && typeof UI.renderStats === 'function') {
+                UI.renderStats(target);
+                return;
+            }
+            if (typeof UI.switchView === 'function') {
+                return Promise.resolve(UI.switchView('char')).then(() => {
+                    if (typeof UI.renderStats === 'function') UI.renderStats(target);
+                }).catch(() => {});
+            } else if (typeof UI.renderStats === 'function') {
+                UI.renderStats(target);
+            }
+        },
+
+        _getCombatSummary: function(st) {
+            const eq = (st && st.equip) || {};
+            const wpn = eq.weapon || { id: 'fists', name: 'Fäuste', baseDmg: 2 };
+            let dmg = 2;
+            if (typeof Combat !== 'undefined' && typeof Combat.getWeaponStats === 'function') {
+                const ws = Combat.getWeaponStats(wpn);
+                dmg = Number(ws && ws.dmg) || 2;
+                const isRanged = Boolean(
+                    (window.VatsSystem && typeof window.VatsSystem.getWeaponClass === 'function' && window.VatsSystem.getWeaponClass(wpn).isRanged) ||
+                    (ws && ws.ammoType)
+                );
+                if (!isRanged && typeof Game !== 'undefined' && typeof Game.getStat === 'function') {
+                    dmg += Math.floor((Game.getStat('STR') || 5) / 2);
+                }
+            } else {
+                const def = (typeof Game !== 'undefined' && Game.items && wpn.id && Game.items[wpn.id]) || {};
+                dmg = Number(wpn.dmg ?? wpn.props?.dmg ?? def.baseDmg ?? wpn.baseDmg ?? 2) || 2;
+            }
+            const defVal = (typeof Game !== 'undefined' && typeof Game.getStat === 'function') ? Number(Game.getStat('DEF') || 0) : 0;
+            const crit = Number((st && st.critChance) ?? 5);
+            return { dmg, def: defVal, crit };
+        },
+
+        _getCapacitySummary: function(st) {
+            const inv = Array.isArray(st && st.inventory) ? st.inventory : [];
+            const used = (typeof Game !== 'undefined' && typeof Game.getUsedSlots === 'function')
+                ? Number(Game.getUsedSlots() || 0)
+                : inv.length;
+            const max = (typeof Game !== 'undefined' && typeof Game.getMaxSlots === 'function')
+                ? Number(Game.getMaxSlots() || 20)
+                : 20;
+            return { used, max };
+        },
+
         _renderCharHtml: function() {
             const st = Game.state;
             const eq = st.equip || {};
-            const stats = typeof Game.getPlayerStats === 'function' ? Game.getPlayerStats() : { dmg: 0, def: 0, crit: 0, maxWeight: 150 };
+            const stats = this._getCombatSummary(st);
             const slots = [
                 ['head', 'KOPF'], ['weapon', 'WAFFE'], ['body', 'RÜSTUNG'],
                 ['arms', 'ARME'], ['legs', 'BEINE'], ['feet', 'STIEFEL'], ['back', 'RUCKSACK']
@@ -253,8 +306,8 @@
 
             const ptsBanner = ((st.statPoints || 0) > 0 || (st.perkPoints || 0) > 0) ? `
                 <div class="flex gap-1.5">
-                    ${(st.statPoints || 0) > 0 ? `<button type="button" onclick="UI.showSpecialAllocOverlay()" class="flex-1 text-[11px] font-bold border border-yellow-400 bg-yellow-950/50 text-yellow-300 py-1 rounded animate-pulse">+${st.statPoints} S.P.E.C.I.A.L.</button>` : ''}
-                    ${(st.perkPoints || 0) > 0 ? `<button type="button" onclick="UI.showPerkAllocOverlay()" class="flex-1 text-[11px] font-bold border border-cyan-400 bg-cyan-950/50 text-cyan-300 py-1 rounded animate-pulse">+${st.perkPoints} PERK</button>` : ''}
+                    ${(st.statPoints || 0) > 0 ? `<button type="button" onclick="UI.DesktopDock.openCharTab('special')" class="flex-1 text-[11px] font-bold border border-yellow-400 bg-yellow-950/50 text-yellow-300 py-1 rounded animate-pulse">+${st.statPoints} S.P.E.C.I.A.L.</button>` : ''}
+                    ${(st.perkPoints || 0) > 0 ? `<button type="button" onclick="UI.DesktopDock.openCharTab('perks')" class="flex-1 text-[11px] font-bold border border-cyan-400 bg-cyan-950/50 text-cyan-300 py-1 rounded animate-pulse">+${st.perkPoints} PERK</button>` : ''}
                 </div>
             ` : '';
 
@@ -279,9 +332,7 @@
         _renderInvHtml: function() {
             const st = Game.state;
             const inv = Array.isArray(st.inventory) ? st.inventory : [];
-            const weight = typeof Game.getCurrentWeight === 'function' ? Game.getCurrentWeight() : 0;
-            const stats = typeof Game.getPlayerStats === 'function' ? Game.getPlayerStats() : { maxWeight: 150 };
-            const maxW = stats.maxWeight || 150;
+            const { used: usedSlots, max: maxSlots } = this._getCapacitySummary(st);
 
             const filters = [
                 ['all', 'ALLE'],
@@ -312,12 +363,13 @@
                 const t = it.type || def.type || 'misc';
                 if (this.invFilter === 'all') return true;
                 if (this.invFilter === 'weapon') return t === 'weapon';
-                if (this.invFilter === 'aid') return t === 'aid' || t === 'consumable' || t === 'food' || t === 'drink';
-                if (this.invFilter === 'armor') return ['armor', 'head', 'body', 'arms', 'legs', 'feet', 'back'].includes(t);
+                if (this.invFilter === 'aid') return t === 'consumable' && def.effect !== 'food';
+                if (this.invFilter === 'food') return t === 'consumable' && def.effect === 'food';
+                if (this.invFilter === 'armor') return ['head', 'body', 'arms', 'legs', 'feet', 'back'].includes(t);
                 if (this.invFilter === 'ammo') return t === 'ammo';
                 if (this.invFilter === 'mods') return t === 'weapon_mod' || t === 'armor_mod';
                 if (this.invFilter === 'materials') return t === 'component' || t === 'rare';
-                return !['weapon', 'aid', 'consumable', 'food', 'drink', 'armor', 'head', 'body', 'arms', 'legs', 'feet', 'back', 'ammo', 'weapon_mod', 'armor_mod', 'component', 'rare'].includes(t);
+                return !['weapon', 'consumable', 'head', 'body', 'arms', 'legs', 'feet', 'back', 'ammo', 'weapon_mod', 'armor_mod', 'component', 'rare'].includes(t);
             };
 
             const eqUids = new Set(Object.values(st.equip || {}).filter(Boolean).map(e => e.uid || e.id));
@@ -329,8 +381,8 @@
                 const t = it.type || def.type || 'misc';
                 const cnt = Number(it.count || 1);
                 const isEquipped = eqUids.has(it.uid || it.id);
-                const canUse = ['aid', 'consumable', 'food', 'drink', 'book', 'magazine'].includes(t) || typeof def.use === 'function';
-                const canEquip = ['weapon', 'armor', 'head', 'body', 'arms', 'legs', 'feet', 'back'].includes(t);
+                const canUse = ['consumable', 'blueprint', 'tool'].includes(t);
+                const canEquip = ['weapon', 'head', 'body', 'arms', 'legs', 'feet', 'back'].includes(t);
                 const actionLabel = isEquipped ? 'ANGELEGT' : (canEquip ? 'ANLEGEN' : (canUse ? 'NUTZEN' : ''));
                 const uidArg = escapeHtml(String(it.uid || it.id || ''));
 
@@ -352,7 +404,7 @@
             return `
                 <div class="flex flex-col gap-2">
                     <div class="flex items-center justify-between text-[11px] font-mono text-green-500 border-b border-green-900/80 pb-1.5">
-                        <span>GEWICHT: <strong class="${weight > maxW ? 'text-red-400' : 'text-[#39ff14]'}">${Math.round(weight * 10) / 10}</strong>/${maxW} kg</span>
+                        <span>PLÄTZE: <strong class="${usedSlots > maxSlots ? 'text-red-400' : 'text-[#39ff14]'}">${usedSlots}</strong>/${maxSlots}</span>
                         <button type="button" onclick="UI.switchView('inventory')" class="text-[10px] border border-green-700 text-green-300 px-2 py-0.5 rounded hover:border-[#39ff14]">VOLLANSICHT ▶</button>
                     </div>
                     <div class="flex flex-wrap gap-1">
@@ -369,14 +421,13 @@
             if (typeof Game === 'undefined' || !Game.state) return;
             const idx = (Game.state.inventory || []).findIndex(it => String(it.uid || it.id) === String(uidOrId));
             if (idx === -1) return;
-            const it = Game.state.inventory[idx];
             if (typeof Game.useItem === 'function') {
-                Game.useItem(idx, it);
+                Game.useItem(idx);
             }
             if (typeof UI.update === 'function') UI.update();
             if (Game.state.view === 'inventory' && typeof UI.renderInventory === 'function') UI.renderInventory();
-            if (Game.state.view === 'char' && typeof UI.renderCharacterVisuals === 'function') {
-                UI.renderCharacterVisuals(document.getElementById('view-container'));
+            if (Game.state.view === 'char' && typeof UI.renderStats === 'function') {
+                UI.renderStats(Game.state.charTab || 'stats');
             }
             this.render(true);
         }

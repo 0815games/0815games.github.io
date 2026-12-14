@@ -7,7 +7,7 @@ import sharp from 'sharp';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SHELL = join(ROOT, 'shell');
-const source = await readFile(join(ROOT, 'assets/app-icon-artwork.png'));
+const source = await readFile(join(ROOT, 'tools/assets/app-icon-artwork.png'));
 const metadata = await sharp(source).metadata();
 if (!metadata.width || metadata.width !== metadata.height) throw new Error('Artwork muss quadratisch sein');
 // Dunkler, deckender Hintergrund statt Transparenz; die Plattform rundet selbst.

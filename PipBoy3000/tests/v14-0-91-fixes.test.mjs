@@ -114,7 +114,7 @@ test('81cc/8145: Bug-Report im Koop verändert inDialog nicht und rebindWalker e
   ]);
 
   // Coop-Session-Quelltext erlaubt Sektorrand-Vorschlag für Host und Gast & Hydratation besuchter Sektoren
-  const coopSrc = readFileSync(join(root, 'src/coop-session.js'), 'utf8');
+  const coopSrc = readFileSync(join(root, 'src/coop/coop_session.js'), 'utf8');
   assert.match(coopSrc, /hydrateVisitedSectorForHost/);
   assert.match(coopSrc, /walkRuntime\.rebindWalker/);
   assert.ok(!/if\s*\(\s*!state\.connected\s*\|\|\s*role\s*!==\s*'host'\s*\)\s*return;\s*\n\s*if\s*\(\s*!isAtSectorBoundary/.test(coopSrc));

@@ -113,7 +113,7 @@ test('Nach Markerwechsel oder unbekanntem Heimatstand keine scheinbar erfolgreic
 test('Labor-Recovery installiert in echtem Game-Objekt, Bootmarker blockiert weiter Saves und Start',async()=>{
  const f=fixture(),dom=new JSDOM('<body><div id="char"></div><div id="game"></div><div id="status"></div></body>',{url:'https://example.test',runScripts:'outside-only'}),w=dom.window;
  w.console={log(){},error(){}};
- for(const path of ['coop-reload-barrier.js','network.js','game/game_core.js','ui/ui_core.js'])w.eval(readFileSync(new URL('../src/'+path,import.meta.url),'utf8'));
+ for(const path of ['coop/coop_guards.js','network.js','game/game_core.js','ui/ui_core.js'])w.eval(readFileSync(new URL('../src/'+path,import.meta.url),'utf8'));
  w.UI.els={charSelectScreen:w.document.getElementById('char'),gameScreen:w.document.getElementById('game'),loginStatus:w.document.getElementById('status')};w.UI.log=()=>{};
  w.Game.state=structuredClone(guest);w.Game.isDirty=true;let writes=0;
  Object.assign(w.Network,{active:true,myId:'alice',sessionId:'S',auth:{currentUser:{uid:'alice'}},db:{ref:()=>({set:async()=>writes++})}});

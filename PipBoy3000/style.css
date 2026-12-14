@@ -426,9 +426,6 @@ body.no-crt .crt-glass-sheen { display: none; }
     width: 14rem;               /* Entspricht w-56, erzwingt feste Breite */
 }
 
-/* --- LEICHEN IM KELLER (Old Layout entfernen) --- */
-#log-panel, #layout-split, #log-area { display: none !important; }
-
 /* --- VARIABLES & BASE --- */
 :root { --pip-green: #1aff1a; --pip-glow: #2bff2b; --pip-dim: #0d330d; --pip-bg: #051105; }
 
@@ -601,20 +598,6 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: bloc
     margin-bottom: 0.5rem;
     text-align: left;
     box-shadow: 0 4px 12px -8px rgba(57, 255, 20, 0.35);
-}
-.pip-header--floating {
-    position: absolute;
-    top: 0.5rem;
-    left: 0.5rem;
-    right: 0.5rem;
-    width: auto;
-    z-index: 25;
-    margin-bottom: 0;
-    padding: 0.28rem 0.5rem;
-    border: 1px solid rgba(57, 255, 20, 0.55);
-    background: rgba(2, 10, 2, 0.86);
-    backdrop-filter: blur(4px);
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.85), 0 0 12px rgba(57, 255, 20, 0.16);
 }
 .pip-title {
     font-size: 1.4rem;
@@ -911,13 +894,6 @@ body.fenster-offen #game-screen * {
 }
 
 /* --- ANIMATIONS & EFFECTS --- */
-@keyframes fireFlicker {
-    0% { opacity: 0.8; transform: scale(1); text-shadow: 0 0 4px red; }
-    50% { opacity: 1; transform: scale(1.1); text-shadow: 0 0 10px orange; }
-    100% { opacity: 0.8; transform: scale(1); text-shadow: 0 0 4px red; }
-}
-.fire-anim { display: inline-block; animation: fireFlicker 0.8s infinite alternate ease-in-out; }
-
 .scanline {
     width: 100%; height: 100px; z-index: 10;
     background: linear-gradient(0deg, rgba(0,0,0,0) 0%, rgba(26, 255, 26, 0.04) 50%, rgba(0,0,0,0) 100%);
@@ -1002,9 +978,6 @@ body[data-pip-theme="cyan"] .action-button:focus-visible {
 .header-btn { padding: 5px 15px; font-size: 1.25rem; display: flex; align-items: center; justify-content: center; border: 2px solid var(--pip-green); background: rgba(0, 20, 0, 0.8); color: var(--pip-green); text-transform: uppercase; font-weight: bold; min-width: 100px; transition: all 0.2s; }
 .header-btn:hover { background-color: var(--pip-green); color: black; }
 
-.alert-glow-red { animation: pulse-red-intense 1.5s infinite !important; border-width: 2px !important; font-weight: bold !important; }
-@keyframes pulse-red-intense { 0% { box-shadow: 0 0 5px red; border-color: #800000; color: #ffcccc; } 50% { box-shadow: 0 0 25px red; border-color: red; color: white; background-color: rgba(255, 0, 0, 0.2); } 100% { box-shadow: 0 0 5px red; border-color: #800000; color: #ffcccc; } }
-
 .alert-glow-yellow, .lvl-ready-glow { animation: pulse-yellow-intense 1.5s infinite !important; border: 2px solid #ffd700 !important; font-weight: bold !important; }
 .social-alert-glow, #game-header #btn-menu-toggle.social-alert-glow, #main-nav #btn-friends.social-alert-glow {
     animation: pulse-yellow-intense 1.4s infinite !important;
@@ -1056,18 +1029,6 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
 
 .boot-line { margin-bottom: 2px; white-space: nowrap; overflow: hidden; opacity: 0; animation: type-line 0.1s forwards; text-align: left; width: 100%; padding-left: 20px; font-size: 0.9rem; }
 @keyframes type-line { to { opacity: 1; } }
-
-/* CITY & TRADING FIX */
-.city-grid { 
-    display: grid; 
-    grid-template-columns: 1fr; 
-    gap: 15px; 
-    padding: 15px; 
-    /* WICHTIG: Keine eigene Scrollbar, Container scrollt! */
-    height: auto !important; 
-    overflow: visible !important;
-}
-@media (min-width: 768px) { .city-grid { grid-template-columns: 1fr 1fr; } .city-card.trader { grid-column: span 2; } }
 
 .city-card {
     border: 2px solid #166534;
@@ -1273,26 +1234,6 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
     border: 1px solid #1a441a;
 }
 
-/* --- NEUER V.A.T.S. HINTERGRUND STIL --- */
-.vats-digital-skyline-bg {
-    position: relative;
-    overflow: hidden;
-    /* Tiefschwarzer/Grüner Grund */
-    background-color: #010501 !important;
-    background-image: 
-        /* Ebene 1: Feine Scanlines (wie im Original) */
-        repeating-linear-gradient(transparent 0px, transparent 2px, rgba(0, 20, 0, 0.8) 3px),
-        /* Ebene 2: Der blockige "Skyline" Stil von oben, jetzt überall verteilt */
-        linear-gradient(90deg, rgba(57,255,20,0.15) 0%, transparent 15%, transparent 30%, rgba(57,255,20,0.15) 30%, rgba(57,255,20,0.15) 32%, transparent 32%),
-        /* Ebene 3: Horizontale Unterbrechungslinien (der Look aus deinem Screenshot) */
-        linear-gradient(0deg, transparent 45%, rgba(57,255,20,0.4) 45%, rgba(57,255,20,0.4) 46%, transparent 46%, transparent 70%, rgba(57,255,20,0.4) 70%, rgba(57,255,20,0.4) 71%, transparent 71%)
-        !important;
-    background-size: 100% 4px, 200px 100%, 100% 150px !important;
-    background-blend-mode: screen;
-    border: 2px solid #39ff14 !important;
-    box-shadow: inset 0 0 50px rgba(0,0,0,0.8), 0 0 20px rgba(57,255,20,0.3) !important;
-}
-
 /* --- Vault 101: illustrierter Einzug und Terminal ----------------------- */
 .vault-cinematic {
     position: fixed;
@@ -1321,6 +1262,7 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
     width: min(88vw, 88vh);
     height: min(88vw, 88vh);
     background: url('assets/vault-tuer.png') center / contain no-repeat;
+    background-image: image-set(url('assets/vault-tuer.webp') type('image/webp'), url('assets/vault-tuer.png') type('image/png'));
     filter: drop-shadow(0 12px 24px #000);
     animation: vault-rollen 5s cubic-bezier(.45,0,.3,1) both;
     pointer-events: none;
@@ -1448,7 +1390,6 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
     color: #f87171 !important;
 }
 @media (max-width: 540px) {
-    .worldmap-kopf { padding-left: .5rem; padding-right: .5rem; gap: .5rem; }
     .worldmap-hud-btn { padding: .16rem .42rem; min-width: 1.75rem; min-height: 1.75rem; font-size: .85rem; }
     .char-tab { font-size: clamp(.9rem, 4vw, 1.5rem); letter-spacing: .04em; }
 }
@@ -2538,5 +2479,250 @@ body.high-contrast .text-green-500 {
     .pip-modal-box {
         padding: 0.5rem 0.75rem;
     }
+    #map-view #map-zoom-hud {
+        bottom: 0.35rem;
+        right: 0.35rem;
+    }
+    #map-view #map-zoom-hud .map-zoom-btn {
+        font-size: 0.75rem;
+        padding: 0.05rem 0.3rem;
+    }
+    #map-view #hud-quickbar .hud-quickbar-badge,
+    #map-view #hud-quickbar .hud-quickbar-btn {
+        font-size: 0.72rem;
+        padding: 0.12rem 0.4rem;
+    }
 }
+
+/* Sektorkarten-Quickbar (Sektor-Gefahr, Stimpack, RadAway, Radio) */
+#map-view #hud-quickbar {
+    max-width: calc(100% - 7.5rem);
+}
+#map-view #hud-quickbar .hud-quickbar-badge,
+#map-view #hud-quickbar .hud-quickbar-btn {
+    font-family: 'VT323', monospace;
+    letter-spacing: 0.04em;
+    line-height: 1.15;
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.7);
+}
+@media (min-width: 640px) {
+    #map-view #hud-quickbar {
+        bottom: 0.75rem;
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: calc(100% - 22rem);
+        flex-wrap: nowrap;
+        justify-content: center;
+    }
+}
+@media (max-width: 639px) {
+    #map-view:has(#hud-mission-tracker:not(.hidden)) #hud-quickbar {
+        bottom: 2.85rem;
+    }
+    #map-view #hud-quickbar .hud-quickbar-badge,
+    #map-view #hud-quickbar .hud-quickbar-btn {
+        font-size: 0.78rem;
+        padding: 0.18rem 0.42rem;
+    }
+}
+body[data-pip-theme="amber"] #map-view #hud-quickbar .hud-quickbar-btn:not(:disabled) {
+    border-color: #d97706;
+    color: #fbbf24;
+}
+body[data-pip-theme="cyan"] #map-view #hud-quickbar .hud-quickbar-btn:not(:disabled) {
+    border-color: #0284c7;
+    color: #7dd3fc;
+}
+
+/* Sektorkarten-Zoom & Kachel-Tooltip */
+#map-view #map-zoom-hud .map-zoom-btn {
+    min-width: 1.55rem;
+    min-height: 1.45rem;
+    line-height: 1;
+    font-family: 'VT323', monospace;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+body[data-pip-theme="amber"] #map-view #map-tile-tooltip,
+body[data-pip-theme="amber"] #map-view #map-zoom-hud > div:last-child {
+    border-color: #b45309;
+    color: #fbbf24;
+}
+body[data-pip-theme="amber"] #map-view #map-zoom-hud .map-zoom-btn {
+    color: #fbbf24;
+}
+body[data-pip-theme="cyan"] #map-view #map-tile-tooltip,
+body[data-pip-theme="cyan"] #map-view #map-zoom-hud > div:last-child {
+    border-color: #0284c7;
+    color: #7dd3fc;
+}
+body[data-pip-theme="cyan"] #map-view #map-zoom-hud .map-zoom-btn {
+    color: #7dd3fc;
+}
+
+/* --- PATCH 3: V.A.T.S. WAFFEN-/TREFFER-VFX & STATUS-OVERLAYS --- */
+.vats-monster-frame.vats-status-bleed {
+    box-shadow: inset 0 0 18px rgba(239, 68, 68, 0.36);
+}
+.vats-monster-frame.vats-status-stun {
+    box-shadow: inset 0 0 18px rgba(34, 211, 238, 0.42);
+}
+.vats-monster-frame.vats-status-crippled {
+    filter: drop-shadow(0 0 4px rgba(250, 204, 21, 0.25));
+}
+.vats-monster-frame.vats-status-lowhp {
+    box-shadow: inset 0 0 22px rgba(220, 38, 38, 0.48);
+}
+
+@keyframes vatsFrameRecoil {
+    0% { transform: translate(0, 0) scale(1); }
+    20% { transform: translate(-4px, 3px) scale(0.97); }
+    50% { transform: translate(3px, -2px) scale(1.01); }
+    100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes vatsFrameRecoilCrit {
+    0% { transform: translate(0, 0) scale(1); filter: brightness(1); }
+    18% { transform: translate(-6px, 4px) scale(0.94) rotate(-1.5deg); filter: brightness(1.85) drop-shadow(0 0 12px #facc15); }
+    45% { transform: translate(5px, -3px) scale(1.03) rotate(1deg); filter: brightness(1.35); }
+    100% { transform: translate(0, 0) scale(1) rotate(0deg); filter: brightness(1); }
+}
+@keyframes vatsFrameMiss {
+    0%, 100% { transform: translateX(0); }
+    30% { transform: translateX(4px); }
+    65% { transform: translateX(-3px); }
+}
+@keyframes vatsPlayerHitVignette {
+    0% { box-shadow: inset 0 0 0 rgba(239, 68, 68, 0); }
+    25% { box-shadow: inset 0 0 54px rgba(239, 68, 68, 0.65); }
+    100% { box-shadow: inset 0 0 0 rgba(239, 68, 68, 0); }
+}
+.vats-frame-recoil { animation: vatsFrameRecoil 0.24s ease-out; }
+.vats-frame-recoil-crit { animation: vatsFrameRecoilCrit 0.30s ease-out; }
+.vats-frame-miss { animation: vatsFrameMiss 0.20s ease-out; }
+.vats-player-hit-vignette { animation: vatsPlayerHitVignette 0.34s ease-out; }
+
+.vats-vfx {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+.vats-vfx-beam,
+.vats-vfx-burst {
+    position: absolute;
+    pointer-events: none;
+    display: block;
+}
+.vats-vfx-burst {
+    width: 44px;
+    height: 44px;
+    border-radius: 9999px;
+    transform: translate(-50%, -50%) scale(0.25);
+    opacity: 0;
+    animation: vatsVfxBurst 0.34s ease-out forwards;
+}
+@keyframes vatsVfxBurst {
+    0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0.95; }
+    55% { transform: translate(-50%, -50%) scale(1.1); opacity: 0.85; }
+    100% { transform: translate(-50%, -50%) scale(1.55); opacity: 0; }
+}
+@keyframes vatsVfxBeamSweep {
+    0% { opacity: 0.95; transform: scaleX(0.2); }
+    45% { opacity: 1; transform: scaleX(1.05); }
+    100% { opacity: 0; transform: scaleX(1.1); }
+}
+
+.vats-vfx-gun .vats-vfx-beam {
+    left: 6%;
+    top: var(--vats-ty, 50%);
+    width: 82%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent 0%, #fef08a 45%, #ffffff 100%);
+    box-shadow: 0 0 8px #facc15;
+    transform-origin: left center;
+    animation: vatsVfxBeamSweep 0.22s ease-out forwards;
+}
+.vats-vfx-gun .vats-vfx-burst {
+    background: radial-gradient(circle, rgba(254, 240, 138, 0.92) 0%, rgba(249, 115, 22, 0.5) 48%, transparent 72%);
+}
+
+.vats-vfx-laser .vats-vfx-beam {
+    left: 0;
+    top: var(--vats-ty, 50%);
+    width: 100%;
+    height: 3px;
+    background: linear-gradient(90deg, rgba(239, 68, 68, 0.1) 0%, #ef4444 45%, #fef2f2 100%);
+    box-shadow: 0 0 12px #ef4444, 0 0 4px #ffffff;
+    transform-origin: left center;
+    animation: vatsVfxBeamSweep 0.26s ease-out forwards;
+}
+.vats-vfx-laser .vats-vfx-burst {
+    background: radial-gradient(circle, rgba(254, 202, 202, 0.95) 0%, rgba(239, 68, 68, 0.6) 45%, transparent 72%);
+}
+
+.vats-vfx-plasma .vats-vfx-beam {
+    left: 4%;
+    top: var(--vats-ty, 50%);
+    width: 86%;
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(57, 255, 20, 0.15) 0%, #39ff14 50%, #67e8f9 100%);
+    box-shadow: 0 0 14px #39ff14;
+    transform-origin: left center;
+    animation: vatsVfxBeamSweep 0.28s ease-out forwards;
+}
+.vats-vfx-plasma .vats-vfx-burst {
+    background: radial-gradient(circle, rgba(165, 243, 252, 0.95) 0%, rgba(57, 255, 20, 0.65) 48%, transparent 74%);
+}
+
+.vats-vfx-melee .vats-vfx-beam {
+    left: 16%;
+    top: var(--vats-ty, 50%);
+    width: 68%;
+    height: 3px;
+    background: linear-gradient(90deg, transparent 0%, #e5e7eb 50%, transparent 100%);
+    box-shadow: 0 0 8px #ffffff;
+    transform: rotate(-28deg);
+    animation: vatsVfxBeamSweep 0.22s ease-out forwards;
+}
+.vats-vfx-melee .vats-vfx-burst {
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.85) 0%, rgba(156, 163, 175, 0.4) 45%, transparent 70%);
+}
+
+.vats-vfx-emp .vats-vfx-burst {
+    width: 110px;
+    height: 110px;
+    border: 2px solid #22d3ee;
+    background: radial-gradient(circle, rgba(165, 243, 252, 0.75) 0%, rgba(6, 182, 212, 0.35) 55%, transparent 75%);
+}
+.vats-vfx-blast .vats-vfx-burst {
+    width: 115px;
+    height: 115px;
+    border: 2px solid #facc15;
+    background: radial-gradient(circle, rgba(254, 249, 195, 0.9) 0%, rgba(249, 115, 22, 0.55) 50%, transparent 76%);
+}
+
+.vats-vfx-crit .vats-vfx-burst {
+    width: 68px;
+    height: 68px;
+    border: 2px solid #facc15;
+    box-shadow: 0 0 16px #facc15;
+}
+.vats-vfx-miss .vats-vfx-beam {
+    opacity: 0.4;
+    filter: grayscale(0.75);
+}
+.vats-vfx-miss .vats-vfx-burst {
+    display: none;
+}
+
+body.reduced-fx .vats-frame-recoil,
+body.reduced-fx .vats-frame-recoil-crit,
+body.reduced-fx .vats-frame-miss,
+body.reduced-fx .vats-player-hit-vignette,
+body.reduced-fx .vats-vfx-beam,
+body.reduced-fx .vats-vfx-burst {
+    animation: none !important;
+}
+
+
+
 

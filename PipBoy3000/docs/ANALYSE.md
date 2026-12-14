@@ -1,6 +1,8 @@
 # Pip-Boy 3003 — Analyse und Umbau
 
-Stand: 24.11.2026 (aktualisiert zu v14.0.65 auf Branch `arena/d5b56b51-0815games-github-io`)
+> **Historisches Archivdokument (Stand v14.0.65, 24.11.2026):** Dokumentiert den
+> damaligen Umbau; der aktuelle Code- und Versionsstand (`v15.06+`) liegt in
+> `shell/Version`, `docs/change.log` und `docs/BALANCING.md`.
 
 Dieses Dokument beantwortet die Ausgangsfrage „ist der Aufbau, die Mechanik und
 alles veraltet?" mit Belegen aus dem Quellcode und beschreibt, was daraus

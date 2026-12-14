@@ -815,8 +815,6 @@ Object.assign(Game, {
         } else { UI.log(`Zu wenig Kronkorken (${clinicCost} KK nötig).`, "text-red-500"); }
     },
 
-    buyAmmo: function(qty) { if (window.CoopWalkActionGuard?.isBlocked()) return; this.buyItem('ammo', qty); },
-
     // Munition lagert je Sorte. 'ammoStock' bleibt als alter Schluessel
     // bestehen, damit vorhandene Spielstaende nicht leer dastehen.
     ammoStockOf: function(id) {

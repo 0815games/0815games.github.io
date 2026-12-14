@@ -48,7 +48,7 @@ function bootTestGame() {
 test('Schwerpunkt 1: Minifizierung, SW-Precache aller Templates und minimale KNOWN_OVERRIDES', () => {
     const buildSrc = readFileSync(join(ROOT, 'build.mjs'), 'utf8');
     assert.match(buildSrc, /minify:\s*true/);
-    assert.deepEqual(KNOWN_OVERRIDES, ['UI.renderCombat']);
+    assert.deepEqual(KNOWN_OVERRIDES, []);
 
     const swSrc = readFileSync(join(ROOT, 'shell/sw.js'), 'utf8');
     const templates = readdirSync(join(ROOT, 'templates')).filter(f => f.endsWith('.html'));

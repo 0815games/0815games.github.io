@@ -6,7 +6,7 @@ import {IDBFactory} from 'fake-indexeddb';
 import {createGuestSlotJournal,createGuestSlotJournalStore} from '../src/multiplayer/guest-slot-journal.mjs';
 import {createGuestSlotBootFence} from '../src/multiplayer/guest-slot-boot-fence.mjs';
 import {webcrypto} from 'node:crypto';
-const barrier=readFileSync(new URL('../src/coop-reload-barrier.js',import.meta.url),'utf8'),key='pipboy.coop.guest-recovery.v1',hash='f'.repeat(64);
+const barrier=readFileSync(new URL('../src/coop/coop_guards.js',import.meta.url),'utf8'),key='pipboy.coop.guest-recovery.v1',hash='f'.repeat(64);
 function fixture(){
  const dom=new JSDOM('',{url:'https://example.test',runScripts:'outside-only'});dom.window.eval(barrier);
  const store=createGuestSlotJournalStore(new IDBFactory()),journal=createGuestSlotJournal({store,getIdentity:()=>({account:'alice',session:'S',sessionTag:hash}),

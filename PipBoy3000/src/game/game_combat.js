@@ -575,6 +575,15 @@ window.Combat = {
         if (typeof UI !== 'undefined') UI._combatFocusEl = null;
         if (typeof document !== 'undefined') {
             document.querySelectorAll('.key-focus').forEach(el => el.classList.remove('key-focus'));
+            document.querySelectorAll('#vats-reticle-overlay [data-vats-node]').forEach(n => {
+                const on = Number(n.getAttribute('data-vats-node')) === this.selectedPart;
+                n.classList.toggle('border-yellow-400', on);
+                n.classList.toggle('text-yellow-300', on);
+                n.classList.toggle('bg-yellow-950/80', on);
+                n.classList.toggle('border-green-500/70', !on);
+                n.classList.toggle('text-[#39ff14]', !on);
+                n.classList.toggle('bg-black/75', !on);
+            });
         }
 
         for(let i=0; i<len; i++) {
@@ -606,9 +615,17 @@ window.Combat = {
         }
     },
 
-    triggerFeedback: function(type, value) {
+    triggerFeedback: function(type, value, vfxKind) {
         if (typeof window !== 'undefined' && window.PipAudio) {
             window.PipAudio.play(type === 'crit' ? 'crit' : (type === 'hit' ? 'hit' : (type === 'damage' ? 'damage' : 'miss')));
+        }
+        if (typeof UI !== 'undefined' && typeof UI.spawnVatsWeaponVfx === 'function') {
+            if (type === 'hit' || type === 'crit' || type === 'miss' || type === 'damage') {
+                const resolvedKind = vfxKind || (typeof UI.resolveWeaponVfxKind === 'function'
+                    ? UI.resolveWeaponVfxKind(typeof this.getSafeWeapon === 'function' ? this.getSafeWeapon() : null)
+                    : 'gun');
+                UI.spawnVatsWeaponVfx(resolvedKind, type, this.selectedPart);
+            }
         }
         const layer = document.getElementById('combat-feedback-layer');
         if(!layer) return;
@@ -974,21 +991,24 @@ window.Combat = {
                 debuffs.bleedDmg = Math.max(debuffs.bleedDmg || 0, 6);
                 debuffs.bleedTurns = Math.max(debuffs.bleedTurns || 0, 2);
                 this.enemy.hp -= dmg;
+                if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('explosion');
                 this.log(`💣 SPLITTERGRANATE! -${dmg} panzerbrechender DMG + Blutung!`, 'text-yellow-300 font-bold');
-                this.triggerFeedback('crit', dmg);
+                this.triggerFeedback('crit', dmg, 'blast');
             } else if (itemDef.grenadeKind === 'emp') {
                 if (isRobot) dmg = Math.floor(dmg * 2.5);
                 this.enemy.hp -= dmg;
                 debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + 30);
                 debuffs.stunnedTurns = Math.max(debuffs.stunnedTurns || 0, 1);
+                if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('emp');
                 this.log(`⚡ EMP-GRANATE! -${dmg} DMG${isRobot ? ' (2.5× gegen Roboter!)' : ''} & BETÄUBT!`, 'text-cyan-300 font-bold');
-                this.triggerFeedback(isRobot ? 'crit' : 'hit', dmg);
+                this.triggerFeedback(isRobot ? 'crit' : 'hit', dmg, 'emp');
             } else if (itemDef.grenadeKind === 'flash') {
                 this.enemy.hp -= dmg;
                 debuffs.hitPenalty = Math.min(45, (debuffs.hitPenalty || 0) + 35);
                 debuffs.guaranteedFlee = true;
+                if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('explosion');
                 this.log(`💥 BLENDGRANATE! -${dmg} DMG, Feind geblendet (-35% Treffer, sichere Flucht)!`, 'text-yellow-200 font-bold');
-                this.triggerFeedback('hit', dmg);
+                this.triggerFeedback('hit', dmg, 'blast');
             }
 
             if (this.enemy.hp <= 0) {

@@ -33,12 +33,15 @@ test('jede .js-Datei in src/ wird von einer Ladereihenfolge erreicht', async () 
   const {ORDER, ADMIN_ORDER} = await import('../entries.mjs');
   const reached = new Set([...ORDER, ...ADMIN_ORDER]);
   const present = [];
-  for (const dir of ['data', 'game', 'ui']) {
+  for (const dir of ['coop', 'data', 'game', 'ui']) {
     for (const name of readdirSync(join(ROOT, 'src', dir))) {
-      present.push(`src/${dir}/${name}`);
+      if (name.endsWith('.js')) present.push(`src/${dir}/${name}`);
+      else if (name.endsWith('.json')) JSON.parse(readFileSync(join(ROOT, 'src', dir, name), 'utf8'));
     }
   }
-  present.push('src/firebase-sdk.js', 'src/network.js', 'src/admin.js');
+  for (const name of readdirSync(join(ROOT, 'src'))) {
+    if (name.endsWith('.js')) present.push(`src/${name}`);
+  }
   const orphaned = present.filter(file => !reached.has(file));
   assert.deepEqual(orphaned, [], `nicht geladene Dateien: ${orphaned.join(', ')}`);
 });

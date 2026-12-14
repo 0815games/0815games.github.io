@@ -676,7 +676,6 @@ const WorldGen = window.WorldGen = {
             if(ny>=0 && ny<h && nx>=0 && nx<w) { if(['^', 'Y', 't', '#'].includes(map[ny][nx])) map[ny][nx] = '.'; }
         }
     },
-    generateCityLayout: function(w, h) { return this._genBox(w,h,'='); },
     generateDungeonLayout: function(w, h, type = 'cave', level = 1, seed = null, maxLevel = 3) {
         const wallChar = (type === 'cave') ? '^' : '#';
         let s = Math.abs(Math.floor(seed !== null ? seed : ((this._seed || 1) + level * 7919))) % 2147483647;

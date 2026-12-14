@@ -614,8 +614,10 @@ window.WorldWeather = {
                 if (prevKind !== w.kind && typeof UI !== 'undefined' && UI.log) {
                     const info = this.KINDS[w.kind];
                     if (w.kind === 'radstorm') {
+                        if (typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('weather_radstorm');
                         UI.log('☢️ WARNUNG: EIN RAD-STURM ZIEHT AUF! Suche Schutz (Zelt/Stadt/Vault) oder nutze Gasmaske/Bleischutz!', 'text-lime-400 font-bold animate-pulse');
                     } else {
+                        if (w.kind === 'rain' && typeof window !== 'undefined' && window.PipAudio) window.PipAudio.play('weather_rain');
                         UI.log(`${info.icon} Wetterumschwung: ${info.label}.`, info.color);
                     }
                 }

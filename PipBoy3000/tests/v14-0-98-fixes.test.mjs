@@ -110,6 +110,8 @@ test('v14.0.98 Desktop-Dock: Umschalten, Tab-Wechsel, Item-Aktion und Karten-Res
 
   let usedIdx = -1;
   let canvasInits = 0;
+  let switchedTo = null;
+  let renderedCharTab = null;
   w.Game = {
     state: {
       view: 'map',
@@ -120,19 +122,32 @@ test('v14.0.98 Desktop-Dock: Umschalten, Tab-Wechsel, Item-Aktion und Karten-Res
       rads: 10,
       caps: 250,
       xp: 40,
-      inventory: [{id: 'stimpack', uid: 'stim-1', name: 'Stimpack', type: 'aid', count: 2}],
+      critChance: 9,
+      statPoints: 2,
+      perkPoints: 1,
+      inventory: [{id: 'stimpack', uid: 'stim-1', name: 'Stimpack', type: 'consumable', count: 2}],
       equip: {weapon: {id: 'pistol_10mm', name: '10mm Pistole'}},
       quests: [{id: 'q-dock', title: 'Signal prüfen', desc: 'Finde Sektor 2,3', progress: 1, reqCount: 2, rewardCaps: 50, rewardXp: 40, completed: false}],
     },
-    items: {stimpack: {name: 'Stimpack', type: 'aid'}},
-    getPlayerStats: () => ({dmg: 18, def: 12, crit: 9, maxWeight: 150}),
-    getCurrentWeight: () => 24.5,
+    items: {stimpack: {name: 'Stimpack', type: 'consumable'}, pistol_10mm: {name: '10mm Pistole', type: 'weapon', baseDmg: 18}},
+    getStat: (k) => (k === 'DEF' ? 12 : 5),
+    getUsedSlots: () => 1,
+    getMaxSlots: () => 25,
     useItem: (idx) => { usedIdx = idx; },
     saveGame: () => {},
     initCanvas: () => { canvasInits += 1; },
     draw: () => {},
   };
-  w.UI = {update: () => {}, updateQuestTracker: () => {}, switchView: () => {}, openEquipMenu: () => {}};
+  w.Combat = {
+    getWeaponStats: () => ({dmg: 18, ammoType: 'ammo_10mm', ammoCost: 1}),
+  };
+  w.UI = {
+    update: () => {},
+    updateQuestTracker: () => {},
+    switchView: (v) => { switchedTo = v; return Promise.resolve(); },
+    renderStats: (tab) => { renderedCharTab = tab; },
+    openEquipMenu: () => {},
+  };
   w.eval(fs.readFileSync(path.join(ROOT, 'src/ui/ui_desktop_dock.js'), 'utf8'));
 
   w.UI.DesktopDock.init();
@@ -141,9 +156,18 @@ test('v14.0.98 Desktop-Dock: Umschalten, Tab-Wechsel, Item-Aktion und Karten-Res
 
   w.UI.DesktopDock.setTab('char');
   assert.match(body.innerHTML, /10mm Pistole/, 'Char-Tab zeigt ausgerüstete Waffe');
+  assert.match(body.innerHTML, />18</, 'Char-Tab zeigt echten Waffenschaden');
+  assert.match(body.innerHTML, />12</, 'Char-Tab zeigt echten DEF-Wert');
+  assert.match(body.innerHTML, />9%</, 'Char-Tab zeigt echte Krit-Chance');
+  assert.doesNotMatch(body.innerHTML, /showSpecialAllocOverlay|showPerkAllocOverlay/, 'Dock nutzt keine fehlenden Overlay-Handler');
+
+  await w.UI.DesktopDock.openCharTab('special');
+  assert.equal(switchedTo, 'char', 'openCharTab wechselt auf Char-Ansicht');
+  assert.equal(renderedCharTab, 'special', 'openCharTab öffnet gewünschten S.P.E.C.I.A.L.-Tab');
 
   w.UI.DesktopDock.setTab('inv');
   assert.match(body.innerHTML, /Stimpack/, 'Inventar-Tab zeigt Stimpack');
+  assert.match(body.innerHTML, /PLÄTZE:.*1.*\/25/, 'Inventar-Tab zeigt echte Slot-Kapazität');
   assert.equal(w.document.querySelectorAll('#inv-list').length, 0, 'Dock nutzt keine kollidierenden View-IDs');
 
   w.UI.DesktopDock.actItem('stim-1');

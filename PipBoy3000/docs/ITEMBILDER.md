@@ -1,7 +1,7 @@
 # Item-Bilder — Pflege
 
-**Stand: alle 126 Items haben ein Bild.** 128 × 128 px, **transparent**,
-Ø 4,7 kB, 594 kB gesamt.
+**Stand: alle 194 Items haben ein Bild.** 128 × 128 px, **transparent**,
+ca. 1,4 MB gesamt in `img/items/`.
 
 Gezeigt werden sie ueber `UI.itemSymbol()` aus `src/ui/ui_item_symbol.js` — eine
 Quelle fuer alle Ansichten (Inventar, Detail, Ausruesten, Schmiede, Zerlegen,

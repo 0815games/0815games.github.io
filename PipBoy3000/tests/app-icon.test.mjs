@@ -145,7 +145,7 @@ test('der Build liefert die Icons mit aus', () => {
 // Das neue Artwork muss in allen ausgelieferten Groessen wiederzufinden sein.
 test('Artwork, App-Icon und SVG zeigen dasselbe Motiv', async () => {
   const {default: sharp} = await import('sharp');
-  const source = await sharp(join(ROOT, 'assets/app-icon-artwork.png'))
+  const source = await sharp(join(ROOT, 'tools/assets/app-icon-artwork.png'))
     .flatten({background: '#000000'})
     .resize(32, 32).removeAlpha().raw().toBuffer();
   const icon = await sharp(join(ROOT, 'icon-512.png'))

@@ -3,12 +3,11 @@
 Ödland-RPG im Browser. Kein Build nötig, um es zu spielen — die Seite wird als
 fertiger Stand ausgeliefert. Dieses Dokument beschreibt die Entwicklung.
 
-- **Spielerhandbuch:** [docs/README.md](docs/README.md) *(die frühere readme.md,
-  inhaltlich unverändert)*
-- **Analyse und Umbau:** [docs/ANALYSE.md](docs/ANALYSE.md)
-- **Weitere Befunde:** [docs/BEFUNDE.md](docs/BEFUNDE.md)
+- **Spielerhandbuch:** [docs/README.md](docs/README.md)
+- **Analyse und Umbau (historisch, v14.0.65):** [docs/ANALYSE.md](docs/ANALYSE.md)
+- **Weitere Befunde (historisch, v14.0.x):** [docs/BEFUNDE.md](docs/BEFUNDE.md)
 - **Änderungen:** [docs/change.log](docs/change.log)
-- **Offene Punkte:** [docs/to_do.log](docs/to_do.log)
+- **Offene Punkte (historisch, v14.0.72):** [docs/to_do.log](docs/to_do.log)
 
 ## Aufbau
 
@@ -20,7 +19,7 @@ src/network.js Firebase     — Auth, Spielstände, Bestenliste
 src/admin.js   Verwaltung   — eigene Seite (admin.html)
 
 shell/         Quellen der Hüllseiten: index.html, admin.html, style.css, Version
-templates/     13 HTML-Templates, die zur Laufzeit per fetch geladen werden
+templates/     12 HTML-Templates, die zur Laufzeit per fetch geladen werden
 tests/         Bündel-, Daten-, Seiten- und Hygiene-Tests
 entries.mjs    Ladereihenfolge und erlaubte Überschreibungen
 build.mjs      Build direkt in den Spielordner

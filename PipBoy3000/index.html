@@ -79,10 +79,10 @@
     <title>Pip-Boy 3003</title>
     
     <!-- Versionierte Icon-URLs vermeiden alte Browser-Caches. -->
-    <link rel="icon" href="icon.svg?v=14.0.26" type="image/svg+xml">
-    <link rel="icon" href="favicon.ico?v=14.0.26" sizes="16x16 32x32 48x48">
-    <link rel="apple-touch-icon" href="apple-touch-icon.png?v=14.0.26">
-    <link rel="manifest" href="manifest.webmanifest?v=14.0.26">
+    <link rel="icon" href="icon.svg?v=15.06" type="image/svg+xml">
+    <link rel="icon" href="favicon.ico?v=15.06" sizes="16x16 32x32 48x48">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png?v=15.06">
+    <link rel="manifest" href="manifest.webmanifest?v=15.06">
     <meta name="theme-color" content="#39ff14">
     <meta name="application-name" content="Pip-Boy 3003">
 
@@ -319,6 +319,7 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
                 
                 <div class="text-xl font-bold text-yellow-400 mb-2 animate-pulse tracking-widest text-center">SYSTEM BOOT</div>
                 <div id="boot-log" class="w-full text-left pl-4 border-l-2 border-green-800 mt-2 h-32 overflow-hidden flex flex-col justify-end bg-black/40 p-2 font-mono text-xs md:text-sm transition-all duration-300"></div>
+                <div id="boot-skip-hint" class="text-[11px] text-green-600/80 mt-2 tracking-widest text-center cursor-pointer select-none">[KLICK / TASTE ZUM ÜBERSPRINGEN]</div>
             </div>
 
             <div id="login-content" class="hidden w-full flex-col items-center">
@@ -413,15 +414,6 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
         </div>
     </div>
 
-    <div id="changelog-overlay" class="unter-header-fenster hidden" style="display: none;">
-        <div class="border-2 border-[#39ff14] w-full max-w-2xl h-full max-h-full bg-[#020a02] flex flex-col p-4 shadow-[0_0_28px_rgba(57,255,20,0.3)]">
-            <div class="pip-header">
-                <h2 class="pip-title">PATCH NOTES</h2>
-            </div>
-            <div id="changelog-content" class="flex-grow overflow-y-auto text-green-300 font-mono text-sm leading-relaxed whitespace-pre-wrap pr-2 custom-scrollbar min-h-0"></div>
-            <button class="action-button w-full mt-3 shrink-0" onclick="document.getElementById('changelog-overlay').classList.add('hidden'); document.getElementById('changelog-overlay').style.display='none';">SCHLIESSEN</button>
-        </div>
-    </div>
     <div id="spawn-screen" class="hex-bg" style="display: none;">
         <div class="login-box crt-effect-container justify-between">
             <div class="pip-header">
@@ -432,16 +424,6 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
             <div class="flex flex-col gap-2 w-full">
                 <button id="btn-spawn-random" class="action-button w-full font-bold">ZUFALLS-START</button>
                 <button class="action-button w-full border-red-500 text-red-400" onclick="location.reload()">ABBRUCH</button>
-            </div>
-        </div>
-    </div>
-    <div id="reset-overlay" style="display: none;">
-        <div class="login-box crt-effect-container border-red-500" style="box-shadow: 0 0 28px rgba(239, 68, 68, 0.35);">
-            <h1 class="text-4xl font-bold text-red-500 mb-4 animate-pulse border-b-2 border-red-700 pb-2 w-full uppercase tracking-widest">ACHTUNG!</h1>
-            <div class="text-lg mb-8 text-red-300 font-bold">CHARAKTER LÖSCHEN?<br>ALLES GEHT VERLOREN!</div>
-            <div class="flex flex-col gap-2 w-full">
-                <button id="btn-confirm-reset" class="action-button w-full border-red-500 text-red-400 font-bold">JA, LÖSCHEN</button>
-                <button id="btn-cancel-reset" class="action-button w-full border-green-500 text-green-400">ABBRECHEN</button>
             </div>
         </div>
     </div>
@@ -553,8 +535,6 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
 
             <div id="main-panel">
                 <div id="view-container" class="crt-effect-container w-full h-full relative">
-                    <button id="btn-toggle-dpad" class="hidden">🎮</button>
-                    <div id="overlay-controls"></div>
                     <div id="dialog-overlay"></div>
                     <div id="dice-overlay" class="hidden"></div>
                 </div>
@@ -654,7 +634,9 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     window.bekannteVersion = null;
 
     function addBootLine(text, color = "boot-line") {
+        if (typeof document === 'undefined' || !document) return;
         const log = document.getElementById('boot-log');
+        if (!log) return;
         const div = document.createElement('div');
         div.className = color;
         div.textContent = "> " + String(text).replace('@@VER@@', window.bekannteVersion || 'DETECTING...');
@@ -662,78 +644,124 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     }
 
     async function runBootSequence(ver) {
-        const log = document.getElementById('boot-log');
         const bootSeq = document.getElementById('boot-sequence');
         const loginContent = document.getElementById('login-content');
-        
-        const initialLines = [
-            "ROBCO INDUSTRIES UNIFIED OPERATING SYSTEM",
-            "COPYRIGHT 2075-2077 ROBCO INDUSTRIES",
-            "SERVER: ONLINE",
-            // @@VER@@ wird beim Zeichnen ersetzt, damit die Nummer auch dann
-            // erscheint, wenn sie erst waehrend der Sequenz eintrifft.
-            `LOADING SYSTEM VERSION @@VER@@`,
-            "MEMORY: 64KB OK"
-        ];
 
-        for (let line of initialLines) {
-            addBootLine(line);
-            await new Promise(r => setTimeout(r, 200)); // Schnellerer Boot
+        let bootBeendet = false;
+        let skipRequested = false;
+        let checkReady = null;
+        let hardTimeout = null;
+
+        try {
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                skipRequested = true;
+            }
+            if (window.localStorage && window.localStorage.getItem('pipboy_boot_seen') === '1') {
+                skipRequested = true;
+            }
+        } catch (e) {}
+
+        function cleanupSkipListeners() {
+            if (bootSeq && bootSeq._bootSkipClick) {
+                bootSeq.removeEventListener('click', bootSeq._bootSkipClick);
+                delete bootSeq._bootSkipClick;
+            }
+            if (typeof document !== 'undefined' && document._bootSkipKey) {
+                document.removeEventListener('keydown', document._bootSkipKey);
+                delete document._bootSkipKey;
+            }
         }
 
-        addBootLine("INITIALIZING PIP-BOY 3003 INTERFACE...");
-
-        // Auf das gebuendelte app.js warten. Das Skript steht am Ende der
-        // Seite, laeuft also nach diesem Block - ohne die Warteschleife
-        // startet runBootSequence, bevor `UI` existiert.
-        //
-        // Vorher lief das ueber setInterval auf ein Flag, das erst im
-        // onload-Handler gesetzt wurde. Schlug der Versionsabruf fehl
-        // (schlechtes Netz, wie auf dem Handy), wurde das Flag nie gesetzt:
-        // die Warteschleife lief endlos, der Login blieb unsichtbar.
-        // Jetzt wird das Flag VOR dem fetch gesetzt und zusaetzlich nach
-        // 15 Sekunden hart abgeschlossen. Der Boot darf nie haengen.
-        let bootBeendet = false;
-
-        function finishBoot() {
+        function finishBoot(instant = false) {
             if (bootBeendet) return;
             bootBeendet = true;
+            if (checkReady) { clearInterval(checkReady); checkReady = null; }
+            if (hardTimeout) { clearTimeout(hardTimeout); hardTimeout = null; }
+            cleanupSkipListeners();
+            try {
+                if (window.localStorage) window.localStorage.setItem('pipboy_boot_seen', '1');
+            } catch (e) {}
+
+            const showLoginNow = () => {
+                if (bootSeq) bootSeq.style.display = 'none';
+                if (loginContent) {
+                    loginContent.classList.remove('hidden');
+                    loginContent.classList.add('flex');
+                }
+                if (typeof UI !== 'undefined') {
+                    UI.isSystemReady = true;
+                }
+            };
+
+            if (instant) {
+                showLoginNow();
+                return;
+            }
 
             const log = document.getElementById('boot-log');
             if (log) log.innerHTML = '';
 
             setTimeout(() => {
-                addBootLine("SYSTEM READY.", "text-green-400 font-bold animate-pulse text-lg");
-
-                setTimeout(() => {
-                    if (bootSeq) bootSeq.style.display = 'none';
-                    if (loginContent) {
-                        loginContent.classList.remove('hidden');
-                        loginContent.classList.add('flex');
-                    }
-
-                    if (typeof UI !== 'undefined') {
-                        UI.isSystemReady = true;
-                    }
-                }, 1000);
-            }, 300);
+                if (log) addBootLine("SYSTEM READY.", "text-green-400 font-bold animate-pulse text-lg");
+                setTimeout(showLoginNow, 220);
+            }, 80);
         }
 
-        const checkReady = setInterval(() => {
-            if (scriptsLoaded) {
-                clearInterval(checkReady);
-                finishBoot();
+        function requestSkip() {
+            skipRequested = true;
+            if (scriptsLoaded) finishBoot(true);
+        }
+
+        if (bootSeq) {
+            bootSeq.style.cursor = 'pointer';
+            bootSeq._bootSkipClick = requestSkip;
+            bootSeq.addEventListener('click', requestSkip);
+        }
+        if (typeof document !== 'undefined') {
+            document._bootSkipKey = (e) => {
+                if (!e || e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+                    requestSkip();
+                }
+            };
+            document.addEventListener('keydown', document._bootSkipKey);
+        }
+
+        const initialLines = [
+            "ROBCO INDUSTRIES UNIFIED OPERATING SYSTEM",
+            "COPYRIGHT 2075-2077 ROBCO INDUSTRIES",
+            "SERVER: ONLINE",
+            `LOADING SYSTEM VERSION @@VER@@`,
+            "MEMORY: 64KB OK"
+        ];
+
+        if (!skipRequested) {
+            for (const line of initialLines) {
+                if (skipRequested || bootBeendet) break;
+                addBootLine(line);
+                await new Promise(r => setTimeout(r, 45));
             }
-        }, 500);
+            if (!skipRequested && !bootBeendet) {
+                addBootLine("INITIALIZING PIP-BOY 3003 INTERFACE...");
+            }
+        }
+
+        if (scriptsLoaded) {
+            finishBoot(skipRequested);
+            return;
+        }
+
+        checkReady = setInterval(() => {
+            if (scriptsLoaded) {
+                finishBoot(skipRequested);
+            }
+        }, 50);
 
         // Notausstieg: falls app.js gar nicht ankommt (Abbruch, Proxy,
-        // Firewall), wird der Login trotzdem gezeigt. Die Fehlermeldung
-        // erscheint dann beim Anmeldeversuch, nicht als eingefrorener Bildschirm.
-        setTimeout(() => {
+        // Firewall), wird der Login trotzdem gezeigt.
+        hardTimeout = setTimeout(() => {
             if (!bootBeendet) {
-                clearInterval(checkReady);
                 console.warn("app.js nicht bereit - Boot wird hart abgeschlossen.");
-                finishBoot();
+                finishBoot(true);
             }
         }, 15000);
     }
@@ -800,7 +828,8 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     // noch, wird die vorhandene Zeile ergaenzt; sonst bleibt es bei
     // "DETECTING..." - das ist harmlos.
     function aktualisiereBootZeilen(ver) {
-        if(ver) window.bekannteVersion = ver;
+        if(ver && typeof window !== 'undefined') window.bekannteVersion = ver;
+        if(typeof document === 'undefined' || !document) return;
         const log = document.getElementById('boot-log');
         if(!log || !ver) return;
         for(const zeile of log.children) {

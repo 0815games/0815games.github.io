@@ -238,7 +238,7 @@ async function renderShell(file, version, {game}) {
 
   html = html.replace(/[ \t]*<script src="https:\/\/cdn\.tailwindcss\.com"><\/script>\n/, '');
   html = html.replace(
-    /[ \t]*<script>document\.write\('<link rel="stylesheet" href="style\.css\?v=' \+ Date\.now\(\) \+ '">'\);<\/script>\n/,
+    /[ \t]*(?:<script>document\.write\('<link rel="stylesheet" href="style\.css\?v=' \+ Date\.now\(\) \+ '">'\);<\/script>|<link rel="stylesheet" href="style\.css">)\n/,
     `    <link rel="stylesheet" href="app.css?v=${version}">\n    <link rel="stylesheet" href="style.css?v=${version}">\n`
   );
 
