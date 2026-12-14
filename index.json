@@ -1,3 +1,27 @@
 {
-  "bugs": []
+  "bugs": [
+    {
+      "id": "4361a3df-19d0-81c8-bf07-d1d1c5bc6728",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.06 · combat] Also ich mag ja grundlegend unser Kampfsystem schon, aber das Bild des Gegners ist arg klein. Was wäre denn mit einer…",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-06-combat-Also-ich-mag-ja-grundlegend-unser-Kampfsystem-schon-aber-das-Bild-des-Gegners-ist--4361a3df19d081c8bf07d1d1c5bc6728",
+      "createdTime": "2026-12-14T08:56:00.000Z",
+      "lastEditedTime": "2026-12-14T08:56:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/4361a3df-19d0-81c8-bf07-d1d1c5bc6728/01-bug-2026-12-14t08-56-23.png",
+          "source": "property",
+          "sha256": "45843383cdff97a9",
+          "bytes": 254412
+        },
+        {
+          "path": "screenshots/4361a3df-19d0-81c8-bf07-d1d1c5bc6728/02-block-4361a3df-19d0-8128-8da3-e96df99ba535.png",
+          "source": "block",
+          "sha256": "45843383cdff97a9",
+          "bytes": 254412
+        }
+      ]
+    }
+  ]
 }
