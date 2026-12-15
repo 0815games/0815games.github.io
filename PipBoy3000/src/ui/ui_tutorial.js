@@ -95,7 +95,7 @@ const SCHRITTE = [
   {
     id: 'aufgaben',
     titel: 'AUFGABEN, WANDERER & NOTIZBUCH',
-    text: 'Unter 📋 AUFGABEN stehen deine über 40 Einstiegs-, Story-, Modding- & Begleiter-Missionen (mit 📌 für Kompass & HUD fixieren). Direkt daneben liegt dein 📓 NOTIZBUCH: Dort landen eigene Notizen sowie einmalige Orts-Hinweise von Ödland-Wanderern, Siedlern & Spähern — samt 🎯 ANPEILEN-Knopf. Zurück am Desktop mit ESC, mobil mit ZURÜCK.',
+    text: 'Unter 📋 AUFGABEN stehen deine 50 Einstiegs-, Story-, Modding-, Unikat- & Begleiter-Missionen (mit 📌 für Kompass & HUD fixieren). Direkt daneben liegt dein 📓 NOTIZBUCH: Dort landen eigene Notizen sowie einmalige Orts-Hinweise von Ödland-Wanderern, Siedlern & Spähern — samt 🎯 ANPEILEN-Knopf. Zurück am Desktop mit ESC, mobil mit ZURÜCK.',
     ziel: '#btn-quests',
     weiter: 'AUFGABEN ÖFFNEN',
     oeffnet: 'switchView',
