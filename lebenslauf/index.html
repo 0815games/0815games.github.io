@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f4f0">
+  <meta name="description" content="Dein privates Lebenslauf-Studio: frei gestalten, Varianten anlegen und direkt als PDF speichern. Alles bleibt auf deinem Gerät.">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Forma — Lebenslauf Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%232b3731'/%3E%3Cpath d='M19 17h9v12c2-4 6-6 11-6 9 0 15 7 15 17S48 57 39 57c-5 0-9-2-12-6v5h-8V17Zm18 32c5 0 8-4 8-9s-3-9-8-9-9 4-9 9 4 9 9 9Z' fill='%23e5efcf'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="app.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Forma Lebenslauf Studio">
+        <span class="brand-mark" aria-hidden="true"><span>f</span></span>
+        <span class="brand-copy"><strong>forma</strong><small>LEBENSLAUF STUDIO</small></span>
+      </a>
+
+      <div class="variant-control">
+        <label for="variant-select">AKTIVER LEBENSLAUF</label>
+        <div class="variant-select-wrap">
+          <select id="variant-select" aria-label="Lebenslauf-Variante auswählen"></select>
+          <button class="icon-button rename-button" type="button" data-action="rename-variant" aria-label="Aktuelle Variante umbenennen" title="Umbenennen">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="save-state" id="save-state" role="status" aria-live="polite">
+          <span class="save-dot" aria-hidden="true"></span><span id="save-label">Lokal gespeichert</span>
+        </div>
+        <button class="button button-primary pdf-button" type="button" data-action="print-current" title="Druckdialog öffnen und dort „Als PDF speichern“ wählen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/><path d="M17 12h.01"/></svg>
+          <span>PDF erstellen</span><span class="button-arrow" aria-hidden="true">↗</span>
+        </button>
+        <details class="more-menu" id="more-menu">
+          <summary aria-label="Weitere Aktionen" title="Weitere Aktionen"><span class="sr-only">Weitere Aktionen</span><i></i><i></i><i></i></summary>
+          <div class="more-menu-popover">
+            <p class="menu-label">VARIANTEN</p>
+            <button type="button" data-action="new-variant"><span class="menu-icon">＋</span> Neue Variante anlegen</button>
+            <button type="button" data-action="duplicate-variant"><span class="menu-icon">▣</span> Variante duplizieren</button>
+            <button type="button" data-action="print-all"><span class="menu-icon">▤</span> Alle Varianten als PDF</button>
+            <button type="button" data-action="delete-variant" class="menu-danger"><span class="menu-icon">−</span> Diese Variante löschen</button>
+            <hr>
+            <p class="menu-label">DATEI &amp; DATEN</p>
+            <button type="button" data-action="export-json"><span class="menu-icon">↓</span> Alle Daten sichern (.json)</button>
+            <button type="button" data-action="import-json"><span class="menu-icon">↑</span> Sicherung importieren</button>
+            <button type="button" data-action="reset-demo"><span class="menu-icon">↺</span> Beispieldaten neu laden</button>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <main class="workspace" id="workspace" data-mobile-view="edit">
+      <aside class="editor-nav" aria-label="Lebenslauf-Bereiche">
+        <div class="nav-heading">
+          <span class="eyebrow">DEIN WORKSPACE</span>
+          <p>Inhalte</p>
+        </div>
+        <nav class="section-nav" aria-label="Bearbeitungsbereiche">
+          <button type="button" class="nav-item is-active" data-tab="profile" aria-current="page"><span class="nav-index">01</span><span>Profil</span><span class="nav-status" data-status-for="profile"></span></button>
+          <button type="button" class="nav-item" data-tab="experience"><span class="nav-index">02</span><span>Erfahrung</span><span class="nav-count" data-count-for="experiences"></span></button>
+          <button type="button" class="nav-item" data-tab="education"><span class="nav-index">03</span><span>Ausbildung</span><span class="nav-count" data-count-for="education"></span></button>
+          <button type="button" class="nav-item" data-tab="skills"><span class="nav-index">04</span><span>Kompetenzen</span><span class="nav-count" data-count-for="skills"></span></button>
+          <button type="button" class="nav-item" data-tab="languages"><span class="nav-index">05</span><span>Sprachen</span><span class="nav-count" data-count-for="languages"></span></button>
+          <button type="button" class="nav-item" data-tab="extras"><span class="nav-index">06</span><span>Projekte &amp; Extras</span><span class="nav-count" data-count-for="extras"></span></button>
+          <button type="button" class="nav-item nav-design" data-tab="design"><span class="nav-index">✳</span><span>Design &amp; Aufbau</span></button>
+        </nav>
+
+        <div class="nav-bottom">
+          <div class="privacy-card">
+            <span class="privacy-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></span>
+            <strong>Deine Daten. Dein Gerät.</strong>
+            <p>Kein Konto, kein Upload. Alles bleibt in diesem Browser.</p>
+          </div>
+          <span class="nav-version">FORMA STUDIO <span>·</span> 1.0</span>
+        </div>
+      </aside>
+
+      <section class="editor-area" aria-label="Lebenslauf bearbeiten">
+        <div class="mobile-view-switch" role="tablist" aria-label="Ansicht wählen">
+          <button class="is-active" type="button" role="tab" aria-selected="true" data-mobile-target="edit">Bearbeiten</button>
+          <button type="button" role="tab" aria-selected="false" data-mobile-target="preview">Vorschau <span class="switch-live-dot"></span></button>
+        </div>
+        <div id="editor-content" class="editor-content"></div>
+      </section>
+
+      <section class="preview-area" aria-label="Live-Vorschau des Lebenslaufs">
+        <div class="mobile-view-switch preview-switch" role="tablist" aria-label="Ansicht wählen">
+          <button type="button" role="tab" aria-selected="false" data-mobile-target="edit">Bearbeiten</button>
+          <button class="is-active" type="button" role="tab" aria-selected="true" data-mobile-target="preview">Vorschau <span class="switch-live-dot"></span></button>
+        </div>
+        <header class="preview-toolbar">
+          <div class="preview-heading"><span class="eyebrow"><i class="live-dot" aria-hidden="true"></i> LIVE-VORSCHAU</span><strong id="preview-name">Dein Lebenslauf</strong></div>
+          <div class="preview-meta"><span id="paper-label">A4</span><span class="preview-scale" aria-label="Vorschau, automatisch skaliert">100 %</span></div>
+        </header>
+        <div class="preview-stage" id="preview-stage">
+          <div class="paper-frame" id="paper-frame"><div id="resume-preview"></div></div>
+        </div>
+        <footer class="preview-footer"><span><i class="tiny-check" aria-hidden="true">✓</i> Änderungen erscheinen sofort</span><span>PDF: <b>Druckdialog → Als PDF speichern</b></span></footer>
+      </section>
+    </main>
+  </div>
+
+  <div class="print-root" id="print-root" aria-hidden="true"></div>
+  <input class="visually-hidden" type="file" id="json-import-input" accept="application/json,.json" tabindex="-1">
+  <input class="visually-hidden" type="file" id="photo-input" accept="image/png,image/jpeg,image/webp" tabindex="-1">
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog class="app-dialog" id="variant-dialog" aria-labelledby="variant-dialog-title">
+    <form id="variant-form">
+      <button type="button" class="dialog-close" data-close-dialog="variant-dialog" aria-label="Schließen">×</button>
+      <span class="eyebrow">NEUER ENTWURF</span>
+      <h2 id="variant-dialog-title">Eine Variante. Ein Ziel.</h2>
+      <p>Starte mit einer Kopie deines aktuellen Lebenslaufs oder ganz von vorn.</p>
+      <label class="field-label" for="variant-name-input">Name der Variante</label>
+      <input class="text-input" id="variant-name-input" name="name" maxlength="80" placeholder="z. B. Produktdesign · Start-up" required>
+      <label class="field-label" for="variant-source-select">Inhalte übernehmen</label>
+      <select class="text-input" id="variant-source-select" name="source">
+        <option value="current">Aktuellen Lebenslauf duplizieren</option>
+        <option value="sample">Mit Beispieldaten starten</option>
+        <option value="blank">Leeres Dokument erstellen</option>
+      </select>
+      <div class="dialog-actions"><button class="button button-quiet" type="button" data-close-dialog="variant-dialog">Abbrechen</button><button class="button button-primary" type="submit">Variante erstellen <span aria-hidden="true">↗</span></button></div>
+    </form>
+  </dialog>
+
+  <dialog class="app-dialog" id="rename-dialog" aria-labelledby="rename-dialog-title">
+    <form id="rename-form">
+      <button type="button" class="dialog-close" data-close-dialog="rename-dialog" aria-label="Schließen">×</button>
+      <span class="eyebrow">VARIANTE BENENNEN</span>
+      <h2 id="rename-dialog-title">Wie soll sie heißen?</h2>
+      <p>Der Name hilft dir, deine Bewerbungsziele auseinanderzuhalten.</p>
+      <label class="field-label" for="rename-input">Name</label>
+      <input class="text-input" id="rename-input" name="name" maxlength="80" required>
+      <div class="dialog-actions"><button class="button button-quiet" type="button" data-close-dialog="rename-dialog">Abbrechen</button><button class="button button-primary" type="submit">Speichern</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="app-dialog" id="custom-section-dialog" aria-labelledby="custom-section-title">
+    <form id="custom-section-form">
+      <button type="button" class="dialog-close" data-close-dialog="custom-section-dialog" aria-label="Schließen">×</button>
+      <span class="eyebrow">FREI ERWEITERBAR</span>
+      <h2 id="custom-section-title">Was soll noch hinein?</h2>
+      <p>Ergänze alles, was zu deinem Profil gehört — zum Beispiel Ehrenamt, Publikationen oder Auszeichnungen.</p>
+      <label class="field-label" for="custom-section-input">Name des Abschnitts</label>
+      <input class="text-input" id="custom-section-input" name="title" maxlength="80" placeholder="z. B. Ehrenamt" required>
+      <div class="dialog-actions"><button class="button button-quiet" type="button" data-close-dialog="custom-section-dialog">Abbrechen</button><button class="button button-primary" type="submit">Abschnitt hinzufügen</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="app-dialog confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+    <form id="confirm-form">
+      <span class="confirm-mark" aria-hidden="true">!</span>
+      <span class="eyebrow">BITTE BESTÄTIGEN</span>
+      <h2 id="confirm-title">Bist du sicher?</h2>
+      <p id="confirm-copy">Diese Aktion kann nicht rückgängig gemacht werden.</p>
+      <div class="dialog-actions"><button class="button button-quiet" type="button" data-close-dialog="confirm-dialog">Abbrechen</button><button class="button button-danger" id="confirm-accept" type="submit">Bestätigen</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
