@@ -20,7 +20,8 @@
 
 # CHANGELOG
 
-## v15.08 (V.A.T.S.-Waffenarchetypen, RAD-Sturm-Schutz, Hologramm & Arcade-Portal, 2026-11-24)
+## v15.08 (POI-Ausbau auf der Karte, V.A.T.S.-Archetypen, RAD-Sturm-Schutz & Arcade-Portal, 2026-11-24)
+- **Optischer POI-Ausbau (`src/game/game_render.js`, `src/ui/ui_view_world.js`)**: Alle 10 Hauptorte (`Vault 101`, `Rusty Springs`, `Oase Neu-Arroyo`, `Stahl-Zitadelle`, `Geisterstadt`, `Super-Duper-Mart`, `Verstrahlte Höhle`, `Militärbunker`, `Raider-Lager`, `Funkturm`) sowie `Karawane`, `Lagerzelt`, `Brunnen`/`Wasserstellen` und `Truhen` wurden auf der Sektorkarte mit Diorama-Details, einheitlichen CRT-Plaketten, Live-Türstatus-LEDs und Nacht-Scheinlichtern aufgewertet; die Weltkarte unterscheidet Städte/Vault (Achteck), Dungeons (Raute) und Geisterstadt (gestrichelter Nebelring).
 - **V.A.T.S.-Waffenarchetypen vervollständigt (`src/game/game_combat.js`)**: Alle 51 Waffen (inkl. `sniper_rifle`, `pipe_sniper`, `pipe_rifle`, `revolver_44`, `pipe_revolver`, `smg`, `unique_citadel_fist`, `sledgehammer`, `deathclaw_gauntlet`, `ripper`, `knuckles`, `rolling_pin`, `pipe_wrench`, `police_baton`) besitzen jetzt einen spezifischen V.A.T.S.-Archetyp samt Durchschlag und Treffer-/Krit-Boni.
 - **RAD-Sturm-Schutz & Stadt-Unterschlupf (`src/game/world_air.js`)**: `WorldWeather._isSheltered` erkennt neben Vault 101 und Rusty Springs nun auch *Oase Neu-Arroyo*, *Stahl-Zitadelle* und alle Stadt-Views; `getStormProtection` berücksichtigt jetzt auch `power_armor_t51` sowie `RAD_RESIST >= 80`.
 - **Hologramm, Start-Build-Landscape & Arcade-Portal (`src/ui/ui_render_views.js`, `shell/index.html`, `/index.html`, `/arcade/games.json`, `/arcade/tests/portals.test.cjs`)**: `T-51b` und `Synth` erscheinen mit schwerer Schulterpanzerung im Biometrie-Hologramm, `#new-char-special-rows` ordnet sich ab `sm` zweispaltig an und das Arcade-Portal verweist aktuell auf `V15.08` (`tests/combat-companion-endgame-audit.test.mjs`).

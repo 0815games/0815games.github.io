@@ -177,3 +177,52 @@ test('Start-Build-Grid nutzt 2-Spalten-Landscape und Hologramm unterstützt T-51
   const viewsJs = readFileSync(join(ROOT, 'src', 'ui', 'ui_render_views.js'), 'utf8');
   assert.match(viewsJs, /power_armor_t51.*synth_armor|synth_armor.*power_armor_t51/);
 });
+
+test('Alle Sektorkarten-POIs und Tile-Symbole rendern fehlerfrei inkl. CRT-Plaketten & Türstatus', () => {
+  const { game, w, close } = setup(1);
+  try {
+    const texts = [];
+    const mockCtx = {
+      fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: '', textBaseline: '',
+      shadowBlur: 0, shadowColor: '', globalAlpha: 1,
+      save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+      beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {},
+      arc() {}, ellipse() {}, roundRect() {}, rect() {}, fill() {}, stroke() {},
+      fillRect() {}, strokeRect() {}, setLineDash() {},
+      measureText(t) { return { width: String(t || '').length * 6 }; },
+      fillText(t) { texts.push(String(t)); },
+      createRadialGradient() { return { addColorStop() {} }; }
+    };
+
+    const methods = [
+      'drawVault', 'drawCity', 'drawOasis', 'drawCitadel', 'drawGhostTown',
+      'drawMarket', 'drawCave', 'drawMilitary', 'drawRaider', 'drawTower', 'drawCaravan'
+    ];
+    for (const m of methods) {
+      game[m](mockCtx, 10, 10, 1234);
+    }
+
+    // Tür-Status-Wechsel für gesicherte POIs prüfen (verschlossen vs. geöffnet)
+    w.DoorSecurity.markUnlocked(game.state, 'market', false);
+    w.DoorSecurity.markUnlocked(game.state, 'military', false);
+    w.DoorSecurity.markUnlocked(game.state, 'raider', false);
+    w.DoorSecurity.markUnlocked(game.state, 'tower', false);
+    game.drawMarket(mockCtx, 12, 12, 5678);
+    game.drawMilitary(mockCtx, 14, 14, 5678);
+    game.drawRaider(mockCtx, 16, 16, 5678);
+    game.drawTower(mockCtx, 18, 18, 5678);
+
+    // Wasserquellen & interaktive Kacheln
+    game.drawWaterSource(mockCtx, 5, 5, 'b');
+    game.drawWaterSource(mockCtx, 6, 6, 'p');
+    for (const tile of ['X', 'B', 'v', 'E', '!', 'P', 'R', 'S', 'H']) {
+      game.drawTile(mockCtx, 8, 8, tile);
+    }
+
+    for (const label of ['VAULT 101', 'RUSTY SPRINGS', 'OASE NEU-ARROYO', 'STAHL-ZITADELLE', 'GEISTERSTADT', 'SUPER DUPER', 'HÖHLE', 'BUNKER', 'RAIDER', 'FUNKTURM', 'KARAWANE']) {
+      assert.ok(texts.includes(label), `POI-Plakette "${label}" muss gezeichnet werden`);
+    }
+  } finally {
+    close();
+  }
+});
