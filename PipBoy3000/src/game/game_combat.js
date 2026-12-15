@@ -748,6 +748,10 @@ window.Combat = {
                 chance += window.CompanionSystem.getStage3PerkBonus('headshot_hit', Game.state);
             }
         }
+        if (part.key === 'head' && typeof Game.getPerkLevel === 'function') {
+            const sniperLvl = Game.getPerkLevel('sniper');
+            if (sniperLvl > 0) chance += sniperLvl * 4;
+        }
         if (window.VatsSystem) {
             const pMod = window.VatsSystem.getPartModifiers(wpn, part, this.enemy);
             chance += pMod.hitBonus;
@@ -828,6 +832,10 @@ window.Combat = {
                 : { critBonus: 0, effectiveArmor: 0, dmgMultExtra: 1, vsRobotMult: 1, bleedOnHit: false, followUpChance: 0, crippleScale: 1 };
 
             dmg *= part.dmgMod;
+            if (part.key === 'head' && typeof Game.getPerkLevel === 'function') {
+                const sniperLvl = Game.getPerkLevel('sniper');
+                if (sniperLvl > 0) dmg *= (1 + sniperLvl * 0.10);
+            }
             if (pMod.effectiveArmor > 0) dmg *= (1 - pMod.effectiveArmor);
             if (pMod.dmgMultExtra && pMod.dmgMultExtra !== 1) dmg *= pMod.dmgMultExtra;
             if (pMod.vsRobotMult && pMod.vsRobotMult !== 1) dmg *= pMod.vsRobotMult;
@@ -1390,7 +1398,9 @@ window.Combat = {
         if (this.ended || !this.enemy || this.turn !== 'player') return;
         this.repairState(); // Auch bei der Flucht aufräumen
         const guaranteed = Boolean(this.enemy._vatsDebuffs && this.enemy._vatsDebuffs.guaranteedFlee);
-        if(guaranteed || Math.random() < 0.5) {
+        const agiStat = (typeof Game.getStat === 'function') ? Game.getStat('AGI') : 5;
+        const fleeChance = Math.max(0.35, Math.min(0.90, 0.50 + ((agiStat - 5) * 0.03)));
+        if(guaranteed || Math.random() < fleeChance) {
             this.ended = true;
             this.turn = 'ended';
             if (this._enemyTurnTimer) { clearTimeout(this._enemyTurnTimer); this._enemyTurnTimer = null; }

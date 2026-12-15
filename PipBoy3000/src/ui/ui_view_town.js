@@ -17,6 +17,7 @@ Object.assign(UI, {
 
         const cid = Game.state.currentCityId || 'rusty_springs';
         const clinicCost = Game.state.hardcoreMode ? 40 : 25;
+        const respecCost = typeof Game.getRespecCost === 'function' ? Game.getRespecCost() : 100;
         const clinicMeta = cid === 'new_arroyo'
             ? { title: 'KRÄUTER-KLINIK', sub: 'OASE NEU-ARROYO · DR. ZIMMERMANN & FELDMEDIZIN' }
             : (cid === 'steel_citadel'
@@ -35,7 +36,7 @@ Object.assign(UI, {
                 <button type="button" class="action-button pip-back-btn" onclick="UI.renderCity()">ZURÜCK</button>
             </div>
             
-            <div class="flex flex-col items-center justify-center gap-4 text-center pb-4 my-auto">
+            <div class="flex-1 overflow-y-auto custom-scroll flex flex-col items-center justify-center gap-3.5 text-center pb-4">
                 <img src="assets/town-clinic.jpg" alt="Klinik" class="w-24 h-24 object-contain artwork-soft">
                 
                 <div class="pip-subpanel p-4 w-full max-w-md border-2 border-green-700">
@@ -57,9 +58,53 @@ Object.assign(UI, {
                 <button type="button" onclick="Game.heal()" class="action-button w-full max-w-md py-3 text-xl border-2 border-[#39ff14] text-[#39ff14] font-bold" ${Game.state.caps < clinicCost ? 'disabled' : ''}>
                     KOMPLETTBEHANDLUNG (${clinicCost} KK${Game.state.hardcoreMode ? ' · HARTER MODUS' : ''})
                 </button>
+
+                <div class="w-full max-w-md border border-cyan-800/80 bg-[#021010]/80 p-3 text-left space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-cyan-300 tracking-widest uppercase">🧬 NEURAL-RESPEC (NEUVERTEILUNG)</span>
+                        <span class="text-xs font-mono text-yellow-300">${respecCost} KK</span>
+                    </div>
+                    <div class="text-[11px] font-mono text-green-300/85 leading-snug">
+                        Setzt alle vergebenen <b class="text-[#39ff14]">S.P.E.C.I.A.L.-Attribute</b> &amp; <b class="text-yellow-300">Perks</b> komplett zurück, damit du deinen Build neu ausrichten kannst.
+                    </div>
+                    <button type="button" id="btn-clinic-respec-open" class="action-button w-full py-2 text-sm border-cyan-500 text-cyan-300 font-bold" ${Game.state.caps < respecCost ? 'disabled' : ''}>
+                        🧬 S.P.E.C.I.A.L. &amp; PERKS NEU VERTEILEN (${respecCost} KK)
+                    </button>
+                    <div id="clinic-respec-confirm" class="hidden border border-yellow-500/80 bg-black/80 p-2.5 space-y-2">
+                        <div class="text-xs font-mono text-yellow-300">Alle S.P.E.C.I.A.L.-Punkte (Basis auf 1) &amp; Perks für <b>${respecCost} KK</b> zurücksetzen?</div>
+                        <div class="flex gap-2">
+                            <button type="button" id="btn-clinic-respec-confirm" class="action-button flex-1 py-1.5 text-xs border-yellow-400 text-yellow-300 font-bold">✓ BESTÄTIGEN</button>
+                            <button type="button" id="btn-clinic-respec-cancel" class="action-button flex-1 py-1.5 text-xs border-green-800 text-green-400">ABBRECHEN</button>
+                        </div>
+                    </div>
+                </div>
             </div>
         `;
         view.appendChild(wrapper);
+
+        const openBtn = wrapper.querySelector('#btn-clinic-respec-open');
+        const confirmBox = wrapper.querySelector('#clinic-respec-confirm');
+        const confirmBtn = wrapper.querySelector('#btn-clinic-respec-confirm');
+        const cancelBtn = wrapper.querySelector('#btn-clinic-respec-cancel');
+        if (openBtn && confirmBox) {
+            openBtn.onclick = () => {
+                confirmBox.classList.remove('hidden');
+                openBtn.classList.add('hidden');
+            };
+        }
+        if (cancelBtn && confirmBox && openBtn) {
+            cancelBtn.onclick = () => {
+                confirmBox.classList.add('hidden');
+                openBtn.classList.remove('hidden');
+            };
+        }
+        if (confirmBtn) {
+            confirmBtn.onclick = () => {
+                if (typeof Game.respecCharacter === 'function' && Game.respecCharacter()) {
+                    if (typeof UI.renderStats === 'function') UI.renderStats('special');
+                }
+            };
+        }
     },
 
   // ==========================================

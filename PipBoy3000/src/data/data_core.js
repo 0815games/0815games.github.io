@@ -84,20 +84,23 @@ window.GameData.companions = {
 
 // --- PERKS ---
 window.GameData.perks = [
-    { id: 'toughness', name: 'Zähigkeit', desc: '+10 Max HP pro Stufe.', icon: '🛡️', max: 5 },
-    { id: 'medic', name: 'Sanitäter', desc: '+20% Heilung durch Stimpacks pro Stufe.', icon: '💉', max: 5 },
-    { id: 'rad_resistant', name: 'Rad-Resistenz', desc: '-10% Strahlungsaufnahme pro Stufe.', icon: '☢️', max: 5 },
-    { id: 'strong_back', name: 'Starker Rücken', desc: '+2 Inventar-Slots pro Stufe.', icon: '🎒', max: 5 },
-    { id: 'fortune_finder', name: 'Schatzsucher', desc: '+10% mehr Kronkorken finden pro Stufe.', icon: '💰', max: 5 },
-    { id: 'scrapper', name: 'Wiederverwerter', desc: 'Höhere Chance auf seltene Teile beim Zerlegen.', icon: '⚙️', max: 3 },
-    { id: 'swift_learner', name: 'Heller Kopf', desc: '+5% Erfahrungspunkte (XP) pro Stufe.', icon: '🧠', max: 5 },
-    { id: 'mysterious_stranger', name: 'Mysteriöser Fremder', desc: '+2% Krit-Chance im V.A.T.S. pro Stufe.', icon: '🕵️', max: 5 },
-    { id: 'gunslinger', name: 'Revolverheld', desc: '+10% Schaden mit Schusswaffen pro Stufe.', icon: '🔫', max: 5 },
-    { id: 'slugger', name: 'Schläger', desc: '+10% Schaden im Nahkampf pro Stufe.', icon: '🏏', max: 5 },
-    { id: 'master_crafter', name: 'Meister-Tüftler', desc: '+1 Bonus-Ausbeute beim Munitions-, Chem- & Koch-Craften sowie +1 Schrott (und ab Stufe 2 +1 Schraube) beim Zerlegen pro Stufe.', icon: '🔧', max: 3 },
-    { id: 'demolition_expert', name: 'Sprengmeister', desc: '+25% Granatenschaden (Splitter, EMP, Blend) pro Stufe im V.A.T.S.', icon: '💣', max: 3 },
-    { id: 'night_stalker', name: 'Nachtpirscher', desc: '+10% V.A.T.S.-Schaden & +4% Krit-Chance bei Nacht (20:00–06:00) pro Stufe.', icon: '🌙', max: 3 },
-    { id: 'caravan_favorite', name: 'Karawanen-Liebling', desc: '-5% Einkaufspreise & +10% Verkaufspreise bei Händlern pro Stufe.', icon: '🐪', max: 3 }
+    { id: 'toughness', name: 'Zähigkeit', cat: 'survival', desc: '+10 Max HP pro Stufe.', icon: '🛡️', max: 5 },
+    { id: 'medic', name: 'Sanitäter', cat: 'survival', desc: '+20% Heilung durch Stimpacks pro Stufe.', icon: '💉', max: 5 },
+    { id: 'rad_resistant', name: 'Rad-Resistenz', cat: 'survival', desc: '-10% Strahlungsaufnahme pro Stufe.', icon: '☢️', max: 5 },
+    { id: 'strong_back', name: 'Starker Rücken', cat: 'survival', desc: '+5 Inventar-Slots pro Stufe.', icon: '🎒', max: 5 },
+    { id: 'iron_belly', name: 'Eiserner Magen', cat: 'survival', desc: '-20% Strahlung durch rohe Nahrung, Getränke & Wasserstellen pro Stufe.', icon: '🥣', max: 3 },
+    { id: 'fortune_finder', name: 'Schatzsucher', cat: 'craft', desc: '+10% mehr Kronkorken finden pro Stufe.', icon: '💰', max: 5 },
+    { id: 'scrapper', name: 'Wiederverwerter', cat: 'craft', desc: 'Höhere Chance auf seltene Teile beim Zerlegen.', icon: '⚙️', max: 3 },
+    { id: 'swift_learner', name: 'Heller Kopf', cat: 'survival', desc: '+5% Erfahrungspunkte (XP) pro Stufe.', icon: '🧠', max: 5 },
+    { id: 'mysterious_stranger', name: 'Mysteriöser Fremder', cat: 'combat', desc: '+2% Krit-Chance im V.A.T.S. pro Stufe.', icon: '🕵️', max: 5 },
+    { id: 'gunslinger', name: 'Revolverheld', cat: 'combat', desc: '+10% Schaden mit Schusswaffen pro Stufe.', icon: '🔫', max: 5 },
+    { id: 'slugger', name: 'Schläger', cat: 'combat', desc: '+10% Schaden im Nahkampf pro Stufe.', icon: '🏏', max: 5 },
+    { id: 'sniper', name: 'Präzisionsschütze', cat: 'combat', desc: '+10% Kopfschuss-Schaden & +4% Kopfschuss-Trefferchance im V.A.T.S. pro Stufe.', icon: '🎯', max: 3 },
+    { id: 'master_crafter', name: 'Meister-Tüftler', cat: 'craft', desc: '+1 Bonus-Ausbeute beim Munitions-, Chem- & Koch-Craften sowie +1 Schrott (und ab Stufe 2 +1 Schraube) beim Zerlegen pro Stufe.', icon: '🔧', max: 3 },
+    { id: 'master_chef', name: 'Ödland-Sternekoch', cat: 'craft', desc: '-4% Verschmor-Risiko beim Kochen & +20% Heilung durch gekochte Gerichte pro Stufe.', icon: '🍳', max: 3 },
+    { id: 'demolition_expert', name: 'Sprengmeister', cat: 'combat', desc: '+25% Granatenschaden (Splitter, EMP, Blend) pro Stufe im V.A.T.S.', icon: '💣', max: 3 },
+    { id: 'night_stalker', name: 'Nachtpirscher', cat: 'combat', desc: '+10% V.A.T.S.-Schaden & +4% Krit-Chance bei Nacht (20:00–06:00) pro Stufe.', icon: '🌙', max: 3 },
+    { id: 'caravan_favorite', name: 'Karawanen-Liebling', cat: 'craft', desc: '-5% Einkaufspreise & +10% Verkaufspreise bei Händlern pro Stufe.', icon: '🐪', max: 3 }
 ];
 
 // --- QUESTS ---

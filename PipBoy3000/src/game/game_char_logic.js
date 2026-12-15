@@ -2,36 +2,39 @@
 
 Object.assign(Game, {
 
-    upgradeStat: function(key, e) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+    upgradeStat: function(key, e, steps = 1) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(e) e.stopPropagation(); 
         
-        const currentVal = this.state.stats[key] || 1;
+        const count = Math.max(1, Math.min(10, Math.floor(Number(steps) || 1)));
         const maxLimit = 20; // Neues Hard-Cap
         const softCap = 10;  // Ab hier kostet es mehr
+        let upgraded = 0;
 
-        if (currentVal >= maxLimit) {
-            UI.log(`${key} ist bereits auf dem absoluten Maximum!`, "text-yellow-500");
-            return;
+        for (let s = 0; s < count; s++) {
+            const currentVal = this.state.stats[key] || 1;
+            if (currentVal >= maxLimit) {
+                if (upgraded === 0) UI.log(`${key} ist bereits auf dem absoluten Maximum!`, "text-yellow-500");
+                break;
+            }
+            const cost = (currentVal >= softCap) ? 2 : 1;
+            if (this.state.statPoints >= cost) {
+                this.state.stats[key] = currentVal + 1;
+                this.state.statPoints -= cost;
+                upgraded++;
+            } else {
+                if (upgraded === 0) UI.log(`Nicht genügend Punkte! (Benötigt: ${cost} ab Level 10)`, "text-red-500");
+                break;
+            }
         }
 
-        // Kostenberechnung: Ab SoftCap kostet ein Punkt 2, sonst 1
-        const cost = (currentVal >= softCap) ? 2 : 1;
-
-        if(this.state.statPoints >= cost) { 
-            this.state.stats[key]++; 
-            this.state.statPoints -= cost; 
+        if (upgraded > 0) {
             this.recalcStats();
-            
-            // [FIX] Sofortiges Neuladen des aktuellen Tabs
             if(typeof UI.renderStats === 'function') {
                 UI.renderStats(Game.state.charTab || 'special');
             }
-            
             UI.log(`${key} erhöht auf ${this.state.stats[key]}!`, "text-green-400 font-bold");
             UI.update(); 
             this.saveGame(); 
-        } else {
-             UI.log(`Nicht genügend Punkte! (Benötigt: ${cost} ab Level 10)`, "text-red-500");
         }
     },
 
@@ -71,6 +74,71 @@ Object.assign(Game, {
             UI.renderStats('perks');
         }
         if(typeof UI.update === 'function') UI.update();
+    },
+
+    getRespecCost: function() {
+        const lvl = Math.max(1, Number(this.state?.lvl || 1));
+        const base = Math.min(500, 100 + (lvl - 1) * 25);
+        return (this.state && this.state.hardcoreMode) ? Math.round(base * 1.25) : base;
+    },
+
+    respecCharacter: function() {
+        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!this.state) return false;
+        const cost = this.getRespecCost();
+        if ((this.state.caps || 0) < cost) {
+            if (typeof UI !== 'undefined' && UI.log) UI.log(`Zu wenig Kronkorken für Neural-Respec (${cost} KK nötig).`, "text-red-500");
+            return false;
+        }
+
+        const keys = ['STR', 'PER', 'END', 'CHA', 'INT', 'AGI', 'LUC'];
+        const initStats = this.state.initialStats || { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 };
+        const curStats = this.state.stats || {};
+
+        let refundedStats = 0;
+        let allAtOrAboveInit = true;
+        for (const k of keys) {
+            const cur = Math.max(1, Number(curStats[k] ?? 5));
+            const init = Math.max(1, Number(initStats[k] ?? 5));
+            if (cur < init) { allAtOrAboveInit = false; break; }
+            let spent = 0;
+            for (let v = init; v < cur; v++) {
+                spent += (v >= 10) ? 2 : 1;
+            }
+            refundedStats += (init - 1) + spent;
+        }
+        if (!allAtOrAboveInit) {
+            refundedStats = 0;
+            for (const k of keys) {
+                const cur = Math.max(1, Number(curStats[k] ?? 5));
+                for (let v = 1; v < cur; v++) {
+                    refundedStats += (v >= 10) ? 2 : 1;
+                }
+            }
+        }
+
+        const myPerks = (this.state.perks && !Array.isArray(this.state.perks)) ? this.state.perks : {};
+        let refundedPerks = 0;
+        for (const lvlVal of Object.values(myPerks)) {
+            refundedPerks += Math.max(0, Number(lvlVal) || 0);
+        }
+
+        this.state.caps -= cost;
+        const resetBase = { STR: 1, PER: 1, END: 1, CHA: 1, INT: 1, AGI: 1, LUC: 1 };
+        this.state.stats = { ...resetBase };
+        this.state.initialStats = { ...resetBase };
+        this.state.statPoints = Math.max(0, Number(this.state.statPoints || 0)) + refundedStats;
+        this.state.perks = {};
+        this.state.perkPoints = Math.max(0, Number(this.state.perkPoints || 0)) + refundedPerks;
+
+        this.recalcStats();
+        if (typeof this.updateWeight === 'function') this.updateWeight();
+        if (typeof UI !== 'undefined') {
+            if (UI.log) UI.log(`🧬 Neural-Respec abgeschlossen! ${this.state.statPoints} S.P.E.C.I.A.L.- & ${this.state.perkPoints} Perk-Punkte bereit.`, "text-cyan-300 font-bold");
+            if (UI.update) UI.update();
+        }
+        this.saveGame(true);
+        return true;
     },
 
     startCombat: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;

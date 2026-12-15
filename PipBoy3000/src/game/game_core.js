@@ -442,8 +442,10 @@ window.Game = {
     
     gainExp: function(amount) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         const perkLvl = this.getPerkLevel('swift_learner');
+        const intStat = typeof this.getStat === 'function' ? this.getStat('INT') : Number(this.state?.stats?.INT || 5);
+        const intBonus = Math.max(0, intStat - 6) * 0.02;
         const hardcoreMult = (this.state && this.state.hardcoreMode) ? 1.25 : 1;
-        const multi = 1 + (perkLvl * 0.05);
+        const multi = 1 + (perkLvl * 0.05) + intBonus;
         const finalAmount = Math.floor(amount * multi * hardcoreMult);
         this.state.xp += finalAmount;
         if(finalAmount > amount) {
@@ -463,7 +465,7 @@ window.Game = {
             this.state.statPoints = (this.state.statPoints || 0) + 1;
             levelsGained++;
             statPointsGained++;
-            if(this.state.lvl % 3 === 0) {
+            if(this.state.lvl % 2 === 0) {
                 this.state.perkPoints = (this.state.perkPoints || 0) + 1;
                 perkPointsGained++;
                 UI.log("🌟 NEUER PERK PUNKT VERFÜGBAR! 🌟", "text-yellow-400 font-bold animate-pulse text-lg");
@@ -1051,6 +1053,14 @@ window.Game = {
                     'craft_armor_mod_titanium', 'craft_armor_mod_servo', 'craft_armor_mod_ceramic', 'craft_armor_mod_exo_pack', 'craft_armor_mod_ballistic', 'craft_armor_mod_rad_scrubber', 'craft_armor_mod_jet_thruster', 'craft_armor_mod_ultracite_plate'
                 ].forEach(r=>{if(!this.state.knownRecipes.includes(r))this.state.knownRecipes.push(r)});
                 if(!this.state.perks) this.state.perks = {}; 
+                if (!this.state._perkCadenceV2) {
+                    const curLvl = Math.max(1, Number(this.state.lvl) || 1);
+                    const extraPerks = Math.max(0, Math.floor(curLvl / 2) - Math.floor(curLvl / 3));
+                    if (extraPerks > 0) {
+                        this.state.perkPoints = (this.state.perkPoints || 0) + extraPerks;
+                    }
+                    this.state._perkCadenceV2 = true;
+                }
                 if(!this.state.minigameTrained) this.state.minigameTrained = {};
                 if(!this.state.shop) this.state.shop = { nextRestock: 0, stock: {}, merchantCaps: 1000 };
                 if(!this.state.equip) this.state.equip = { weapon: null, body: null };
@@ -1079,14 +1089,30 @@ window.Game = {
                 const startBody = this.items['vault_suit'] ? { ...this.items['vault_suit'] } : { id: 'vault_suit', name: 'Vault-Anzug', def: 1, type: 'body' };
 
                 const hardcoreMode = Boolean(options && options.hardcoreMode);
+                const specialKeys = ['STR', 'PER', 'END', 'CHA', 'INT', 'AGI', 'LUC'];
+                const defaultStats = { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 };
+                let initialStats = { ...defaultStats };
+                if (options && options.stats && typeof options.stats === 'object') {
+                    const cand = {};
+                    let sum = 0;
+                    let valid = true;
+                    for (const k of specialKeys) {
+                        const val = Number(options.stats[k]);
+                        if (!Number.isInteger(val) || val < 1 || val > 10) { valid = false; break; }
+                        cand[k] = val;
+                        sum += val;
+                    }
+                    if (valid && sum === 35) initialStats = cand;
+                }
                 this.state = {
                     saveSlot: slotIndex, worldSeed: seed, playerName: newName || "SURVIVOR",
                     hardcoreMode: hardcoreMode,
                     sector: startSector, startSector: startSector, worldPOIs: defaultPOIs,
                     player: {x: 25, y: 25, rot: 0},
-                    stats: { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 }, 
+                    stats: { ...initialStats },
+                    initialStats: { ...initialStats },
                     equip: { weapon: startWeapon, body: startBody }, 
-                    inventory: [], hp: 100, maxHp: 100, xp: 0, lvl: 1, caps: hardcoreMode ? 25 : 50, ammo: 0, statPoints: 0, perkPoints: 0, perks: {}, 
+                    inventory: [], hp: 100, maxHp: 100, xp: 0, lvl: 1, caps: hardcoreMode ? 25 : 50, ammo: 0, statPoints: 0, perkPoints: 0, perks: {}, _perkCadenceV2: true,
                     camp: null, zeltStarthilfeErhalten: true, rads: 0, kills: 0, view: 'map', zone: 'Ödland', inDialog: false, isGameOver: false,
                     explored: {}, visitedSectors: [`${startSector.x},${startSector.y}`], discoveredPOIs: {}, notebook: [], triggeredEvents: {},
                     activeQuests: [], completedQuests: [], knownRecipes: [

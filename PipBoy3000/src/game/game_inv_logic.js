@@ -1278,8 +1278,9 @@ Object.assign(Game, {
         const base = baseByMethod[method] ?? 0.10;
         const campLevel = Math.max(1, Number(this.state?.camp?.level || 1));
         const masterCraftLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('master_crafter') : 0;
+        const masterChefLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('master_chef') : 0;
         const intStat = typeof this.getStat === 'function' ? this.getStat('INT') : Number(this.state?.stats?.INT || 5);
-        const reduction = ((campLevel - 1) * 0.012) + (masterCraftLvl * 0.03) + (Math.max(0, intStat - 5) * 0.008);
+        const reduction = ((campLevel - 1) * 0.012) + (masterCraftLvl * 0.03) + (masterChefLvl * 0.04) + (Math.max(0, intStat - 5) * 0.008);
         return Math.max(0.02, Math.min(0.25, Math.round((base - reduction) * 1000) / 1000));
     },
 
@@ -1474,7 +1475,11 @@ Object.assign(Game, {
         if(itemDef.raw) {
             let healAmt = itemDef.raw.heal || 0;
             if (this.state && this.state.hardcoreMode && healAmt > 0) healAmt = Math.max(1, Math.floor(healAmt * 0.75));
-            const radAmt = itemDef.raw.rad || 0;
+            const ironBellyLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('iron_belly') : 0;
+            const rawRadAmt = itemDef.raw.rad || 0;
+            const radAmt = (rawRadAmt > 0 && ironBellyLvl > 0)
+                ? Math.max(1, Math.round(rawRadAmt * Math.max(0.25, 1 - ironBellyLvl * 0.20)))
+                : rawRadAmt;
             const effectiveMax = this.state.maxHp - (this.state.rads || 0);
 
             if(this.state.hp >= effectiveMax && radAmt > 0) {
@@ -1499,7 +1504,9 @@ Object.assign(Game, {
             if (this.state && this.state.hardcoreMode) colaHeal = Math.max(1, Math.floor(colaHeal * 0.75));
             this.state.hp = Math.min(this.state.hp + colaHeal, effectiveMax);
             this.state.caps += 1;
-            this.addRadiation(5);
+            const ironBellyLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('iron_belly') : 0;
+            const colaRad = ironBellyLvl > 0 ? Math.max(1, Math.round(5 * Math.max(0.25, 1 - ironBellyLvl * 0.20))) : 5;
+            this.addRadiation(colaRad);
             UI.log("Nuka Cola: Erfrischend... und strahlend.", "text-blue-400");
             this.removeFromInventory('nuka_cola', 1);
             UI.update();
@@ -1534,6 +1541,12 @@ Object.assign(Game, {
                     const bonus = 1 + (medicLvl * 0.2); 
                     healAmt = Math.floor(healAmt * bonus);
                 }
+                const isCookedDish = String(invItem.id || '').startsWith('cooked_')
+                    || (Array.isArray(this.recipes) && this.recipes.some(r => r && r.type === 'cooking' && r.out === invItem.id));
+                const masterChefLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('master_chef') : 0;
+                if (isCookedDish && masterChefLvl > 0 && healAmt > 0) {
+                    healAmt = Math.floor(healAmt * (1 + masterChefLvl * 0.20));
+                }
                 if (this.state && this.state.hardcoreMode && healAmt > 0) {
                     healAmt = Math.max(1, Math.floor(healAmt * 0.75));
                 }
@@ -1558,7 +1571,12 @@ Object.assign(Game, {
                     if(totalHeal > 0) this.state.hp = Math.min(effectiveMax, this.state.hp + totalHeal); 
                     
                     if(itemDef.effect === 'heal_rad' && itemDef.rad) {
-                        this.addRadiation(itemDef.rad * countToUse);
+                        let perUnitRad = itemDef.rad;
+                        const ironBellyLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('iron_belly') : 0;
+                        if (perUnitRad > 0 && ironBellyLvl > 0) {
+                            perUnitRad = Math.max(1, Math.round(perUnitRad * Math.max(0.25, 1 - ironBellyLvl * 0.20)));
+                        }
+                        this.addRadiation(perUnitRad * countToUse);
                     }
                     if(itemDef.effect === 'buff') {
                         this.applyBuff(itemDef);

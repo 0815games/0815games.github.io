@@ -114,7 +114,7 @@ const SCHRITTE = [
   {
     id: 'charakter',
     titel: 'CHARAKTER, S.P.E.C.I.A.L. & LOADOUTS',
-    text: 'Im Charakter-Fenster verwaltest du unter STATUS deine 7 Slots, 2 speicherbare Ausrüstungs-Loadouts (⚔️ KAMPF & ☢️ ÖDLAND), Begleiter, 12 Ödland-Abzeichen & Chronik. Unter S.P.E.C.I.A.L. (bis 20, ab 10 Soft-Cap mit 2 Punkten) & PERKS (14 Spezialtalente) verbesserst du deinen Überlebenden.',
+    text: 'Im Charakter-Fenster verwaltest du unter STATUS deine 7 Slots, alle Kampf-/Überlebenswerte, 2 speicherbare Ausrüstungs-Loadouts (⚔️ KAMPF & ☢️ ÖDLAND), Begleiter, 12 Ödland-Abzeichen & Chronik. Unter S.P.E.C.I.A.L. (Start-Build wählbar, bis 20 mit Soft-Cap ab 10, Live-Effekte inkl. Boni & Klinik-Respec) sowie PERKS (alle 2 Level 1 Punkt, 17 Spezialtalente in 3 Kategorien) formst du deinen Build.',
     ziel: '#btn-char',
     weiter: 'CHARAKTER ÖFFNEN',
     oeffnet: 'switchView',

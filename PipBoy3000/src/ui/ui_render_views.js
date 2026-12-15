@@ -336,12 +336,36 @@ Object.assign(UI, {
                 <!-- Datenblock: Beschriftung in Versalien und gedeckt, Wert in
                      Leuchtgruen. Das ist das Pip-Boy-Muster - Vorher standen
                      hier gemischte Groessen ohne System. -->
-                <div class="grid grid-cols-2 gap-x-4 gap-y-1 w-full text-base bg-[#001100]/60 p-3 border border-green-800 mt-2 z-10">
-                    <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">TP</span><span class="text-[#39ff14] font-bold">${Math.round(p.hp)}/${p.maxHp}</span></div>
-                    <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">DEF</span><span class="text-[#39ff14] font-bold">${(typeof Game.getStat === 'function') ? Game.getStat('DEF') : 0}</span></div>
-                    <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">KRIT</span><span class="text-[#39ff14] font-bold">${p.critChance || 5}%</span></div>
-                    <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">LOAD</span><span class="text-[#39ff14] font-bold">${p.inventory?.length || 0}/${(typeof Game.getMaxSlots === 'function') ? Game.getMaxSlots() : 20}</span></div>
-                </div>
+                ${(() => {
+                    const effStr = (typeof Game.getStat === 'function') ? Game.getStat('STR') : (p.stats?.STR || 5);
+                    const effInt = (typeof Game.getStat === 'function') ? Game.getStat('INT') : (p.stats?.INT || 5);
+                    const effAgi = (typeof Game.getStat === 'function') ? Game.getStat('AGI') : (p.stats?.AGI || 5);
+                    const effEnd = (typeof Game.getStat === 'function') ? Game.getStat('END') : (p.stats?.END || 5);
+                    const effCha = (typeof Game.getStat === 'function') ? Game.getStat('CHA') : (p.stats?.CHA || 5);
+                    const radProtRaw = (typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('rad_resistant') * 10 : 0)
+                        + (effEnd > 5 ? Math.min(20, (effEnd - 5) * 3) : 0)
+                        + (typeof Game.equipBonus === 'function' ? Game.equipBonus('RAD_RESIST') + Game.equipBonus('RAD') : 0)
+                        + (typeof Game.buffBonus === 'function' ? Game.buffBonus('RAD_RESIST') : 0);
+                    const radProtPct = Math.min(90, Math.round(radProtRaw));
+                    const chaStep = Math.max(-5, Math.min(25, effCha - 1));
+                    const swiftPct = (typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('swift_learner') : 0) * 5;
+                    const intXpPct = Math.max(0, effInt - 6) * 2;
+                    const hcXpPct = p.hardcoreMode ? 25 : 0;
+                    const totalXpPct = swiftPct + intXpPct + hcXpPct;
+                    const dodgePct = Math.min(70, Math.max(0, effAgi * 3));
+                    return `<div class="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1 w-full text-base bg-[#001100]/60 p-3 border border-green-800 mt-2 z-10">
+                        <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">TP</span><span class="text-[#39ff14] font-bold">${Math.round(p.hp)}/${p.maxHp}</span></div>
+                        <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">DEF</span><span class="text-[#39ff14] font-bold">${(typeof Game.getStat === 'function') ? Game.getStat('DEF') : 0}</span></div>
+                        <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">KRIT</span><span class="text-[#39ff14] font-bold">${p.critChance || 5}%</span></div>
+                        <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">LOAD</span><span class="text-[#39ff14] font-bold">${p.inventory?.length || 0}/${(typeof Game.getMaxSlots === 'function') ? Game.getMaxSlots() : 20}</span></div>
+                        <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">RAD</span><span class="${(p.rads || 0) > 0 ? 'text-yellow-400 font-bold' : 'text-[#39ff14] font-bold'}">${Math.round(p.rads || 0)}</span></div>
+                        <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">RAD-SCHUTZ</span><span class="text-cyan-300 font-bold">${radProtPct}%</span></div>
+                        <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">NAH-DMG</span><span class="text-[#39ff14] font-bold">+${Math.floor(effStr / 2)}</span></div>
+                        <div class="flex justify-between border-b border-green-900/60 py-0.5"><span class="text-green-700 text-sm tracking-wider">AUSWEICH</span><span class="text-[#39ff14] font-bold">${dodgePct}%</span></div>
+                        <div class="flex justify-between border-b border-green-900/60 py-0.5 sm:col-span-2"><span class="text-green-700 text-sm tracking-wider">HANDEL (CHA)</span><span class="text-amber-300 font-bold">${chaStep >= 0 ? `-${chaStep}% Kauf / +${chaStep}% Verk.` : `+${Math.abs(chaStep)}% Aufschlag`}</span></div>
+                        <div class="flex justify-between border-b border-green-900/60 py-0.5 sm:col-span-2"><span class="text-green-700 text-sm tracking-wider">XP-MOD</span><span class="text-yellow-300 font-bold">+${totalXpPct}%</span></div>
+                    </div>`;
+                })()}
                 ${(() => {
                     if (!window.EquipLoadouts) return '';
                     const loadouts = window.EquipLoadouts.ensureState(p);
@@ -509,29 +533,73 @@ Object.assign(UI, {
         const stats = Game.state.stats || { STR:5, PER:5, END:5, CHA:5, INT:5, AGI:5, LUC:5 };
         const points = Game.state.statPoints || 0;
         const labels = window.GameData.statLabels || { STR: "STÄRKE", PER: "WAHRNEHMUNG", END: "AUSDAUER", CHA: "CHARISMA", INT: "INTELLIGENZ", AGI: "BEWEGLICHKEIT", LUC: "GLÜCK" };
-        let html = `<div class="text-center mb-6 border border-green-800 bg-[#001100]/60 py-3">
-            <div class="text-[10px] tracking-[0.3em] text-green-700 uppercase mb-1">Verfügbare Punkte</div>
+        const eff = (k) => (typeof Game.getStat === 'function') ? Game.getStat(k) : (stats[k] || 5);
+        const describeStat = (k, baseVal, effVal) => {
+            if (k === 'STR') return `+${Math.floor(effVal / 2)} Nahkampf-DMG (Eff.) · +${baseVal} Slots (Basis) · Kraft-Türen`;
+            if (k === 'PER') return `+${effVal * 5}% V.A.T.S.-Trefferbasis · Hinterhalt-Schutz · Entschärfen`;
+            if (k === 'END') {
+                const radRed = effVal > 5 ? Math.min(20, (effVal - 5) * 3) : 0;
+                return `+${effVal * 10} Max-HP · -${radRed}% RAD-Dosis · Ausdauer`;
+            }
+            if (k === 'CHA') {
+                const step = Math.max(-5, Math.min(25, effVal - 1));
+                const compPct = effVal > 5 ? Math.min(60, (effVal - 5) * 4) : 0;
+                return `Preise ${step >= 0 ? `-${step}%/+${step}%` : `+${Math.abs(step)}%`} · +${compPct}% Begleiter-DMG`;
+            }
+            if (k === 'INT') {
+                const xpPct = Math.max(0, effVal - 6) * 2;
+                const cookPct = (Math.max(0, effVal - 5) * 0.8).toFixed(1).replace(/\.0$/, '');
+                return `+${xpPct}% Bonus-XP (ab INT 7) · -${cookPct}% Koch-Verschmoren · Hacking`;
+            }
+            if (k === 'AGI') {
+                const dodgePct = Math.min(70, Math.max(0, effVal * 3));
+                const fleePct = Math.round(Math.max(0.35, Math.min(0.90, 0.50 + (effVal - 5) * 0.03)) * 100);
+                return `Feind-Treffer -${dodgePct}% · ${fleePct}% Fluchtchance · Sprint`;
+            }
+            if (k === 'LUC') return `+${effVal}% Basis-Krit · Würfelspiel & Beute-Chancen`;
+            return '';
+        };
+
+        let html = `<div class="text-center mb-4 border border-green-800 bg-[#001100]/60 py-3 px-3">
+            <div class="text-[10px] tracking-[0.3em] text-green-700 uppercase mb-1">Verfügbare S.P.E.C.I.A.L.-Punkte</div>
             <div class="text-5xl font-bold leading-none ${points > 0 ? 'text-yellow-400' : 'text-green-900'}">${points}</div>
+            <div class="text-[11px] font-mono text-green-500/90 mt-1.5">Soft-Cap ab 10 (2 Pkt pro Stufe · Max 20) · Neuverteilung in jeder Klinik</div>
         </div><div class="space-y-2">`;
         for (let key in labels) {
             const val = stats[key] || 1;
+            const effVal = eff(key);
+            const bonus = effVal - val;
             const cost = (val >= 10) ? 2 : 1;
             const canAfford = points >= cost;
             const isMaxed = val >= 20;
+            const canBulk5 = !isMaxed && val <= 5 && points >= 5;
             let btnHtml = '';
-            if (!isMaxed && canAfford) {
-                 btnHtml = `<button onclick="Game.upgradeStat('${key}', event)" class="w-10 h-10 bg-green-900 text-green-400 border border-green-500 font-bold text-xl rounded hover:bg-green-500 hover:text-black">+</button>`;
-            } else if (!isMaxed && !canAfford && points > 0) {
-                 btnHtml = `<div class="w-10 h-10 flex items-center justify-center border border-red-900 text-red-700 font-bold bg-black opacity-50 cursor-not-allowed" title="Benötigt ${cost} Punkte">+</div>`;
+            if (canBulk5) {
+                btnHtml += `<button type="button" onclick="Game.upgradeStat('${key}', event, 5)" title="+5 Punkte verteilen" class="px-2 h-10 bg-green-950 text-cyan-300 border border-cyan-600 font-bold text-xs rounded hover:bg-cyan-500 hover:text-black">+5</button>`;
             }
-            // Wert in Leuchtgruen statt weiss: weiss kommt im Entwurf nicht vor
-            // (Rueckmeldung: "aktuell falsche Schrift und weiss?").
-            html += `<div class="flex items-center justify-between bg-[#001100]/60 px-3 py-2 border border-green-800">
-                <div class="flex items-baseline gap-2 min-w-0">
-                    <span class="text-3xl font-bold text-[#39ff14] leading-none">${key}</span>
-                    <span class="text-sm text-green-700 tracking-widest uppercase truncate">${labels[key]}</span>
+            if (!isMaxed && canAfford) {
+                 btnHtml += `<button type="button" onclick="Game.upgradeStat('${key}', event)" title="Kosten: ${cost} Punkt${cost > 1 ? 'e' : ''}" class="px-2.5 min-w-[2.5rem] h-10 bg-green-900 text-green-400 border border-green-500 font-bold text-base rounded hover:bg-green-500 hover:text-black">${cost > 1 ? '+1 <span class="text-[10px]">(2)</span>' : '+'}</button>`;
+            } else if (!isMaxed && !canAfford && points > 0) {
+                 btnHtml += `<div class="px-2 min-w-[2.5rem] h-10 flex items-center justify-center border border-red-900 text-red-700 font-bold bg-black opacity-50 cursor-not-allowed text-xs" title="Benötigt ${cost} Punkte">${cost} Pkt</div>`;
+            } else if (isMaxed) {
+                 btnHtml += `<span class="text-[10px] font-mono border border-yellow-700 text-yellow-400 px-1.5 py-0.5">MAX</span>`;
+            }
+            const bonusBadge = bonus !== 0
+                ? `<span class="text-xs font-mono ${bonus > 0 ? 'text-cyan-300' : 'text-red-400'}">(${bonus > 0 ? '+' : ''}${bonus} = <b>${effVal}</b>)</span>`
+                : '';
+            html += `<div class="bg-[#001100]/60 px-3 py-2 border border-green-800 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-baseline gap-2 min-w-0">
+                        <span class="text-3xl font-bold text-[#39ff14] leading-none">${key}</span>
+                        <span class="text-sm text-green-600 tracking-widest uppercase truncate">${labels[key]}</span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        ${bonusBadge}
+                        <span class="text-3xl font-bold text-[#39ff14] leading-none">${val}</span>
+                        ${btnHtml}
+                    </div>
                 </div>
-                <div class="flex items-center gap-4"><span class="text-3xl font-bold text-[#39ff14] leading-none">${val}</span>${btnHtml}</div>
+                <div class="text-[11px] font-mono text-green-300/85 pl-1 border-l-2 border-green-800/80">${describeStat(key, val, effVal)}</div>
             </div>`;
         }
         container.innerHTML = html + '</div>';
@@ -541,25 +609,61 @@ Object.assign(UI, {
         const perks = window.GameData.perks || [];
         const myPerks = Game.state.perks || {};
         const points = Game.state.perkPoints || 0;
-        let html = `<div class="text-center mb-4 border border-green-800 bg-[#020d02] py-3"><div class="text-[10px] tracking-[0.3em] text-green-600 uppercase mb-1">Perk-Punkte</div><div class="text-5xl font-bold leading-none ${points > 0 ? 'text-yellow-400' : 'text-green-900'}">${points}</div></div><div class="space-y-2">`;
+        const activeFilter = this._perkFilter || 'all';
+        const counts = {
+            all: perks.length,
+            combat: perks.filter(p => p.cat === 'combat').length,
+            survival: perks.filter(p => p.cat === 'survival').length,
+            craft: perks.filter(p => p.cat === 'craft').length
+        };
+        const filterBtns = [
+            { id: 'all', label: `ALLE (${counts.all})` },
+            { id: 'combat', label: `⚔️ KAMPF (${counts.combat})` },
+            { id: 'survival', label: `🛡️ ÜBERLEBEN (${counts.survival})` },
+            { id: 'craft', label: `🔧 HANDWERK & BEUTE (${counts.craft})` }
+        ];
+        const catLabels = { combat: '⚔️ KAMPF', survival: '🛡️ ÜBERLEBEN', craft: '🔧 HANDWERK' };
+
+        let html = `<div class="text-center mb-3 border border-green-800 bg-[#020d02] py-3 px-3">
+            <div class="text-[10px] tracking-[0.3em] text-green-600 uppercase mb-1">Verfügbare Perk-Punkte</div>
+            <div class="text-5xl font-bold leading-none ${points > 0 ? 'text-yellow-400' : 'text-green-900'}">${points}</div>
+            <div class="text-[11px] font-mono text-green-500/90 mt-1.5">1 Perk-Punkt alle 2 Level (Stufe 2, 4, 6, …) · Neuverteilung in jeder Klinik</div>
+        </div>
+        <div class="flex flex-wrap gap-1.5 mb-3 text-[11px] font-mono">
+            ${filterBtns.map(b => `<button type="button" data-perk-filter="${b.id}" class="px-2 py-1 border ${activeFilter === b.id ? 'border-[#39ff14] bg-[#39ff14] text-black font-bold' : 'border-green-800 text-green-400 hover:border-[#39ff14]'}">${b.label}</button>`).join('')}
+        </div>
+        <div class="space-y-2">`;
+
         perks.forEach(p => {
             const cur = myPerks[p.id] || 0;
             const maxLvl = p.max || 5;
             const canBuy = points > 0 && cur < maxLvl && Game.state.lvl >= (p.minLvl || 1);
-            html += `<div class="p-3 border ${cur > 0 ? 'border-green-600 bg-[#020d02]' : 'border-green-900/50 bg-[#010701]'}">
+            const hide = activeFilter !== 'all' && p.cat !== activeFilter;
+            const catTag = catLabels[p.cat] || '';
+            html += `<div data-perk-card="${p.cat || 'all'}" class="p-3 border ${cur > 0 ? 'border-green-600 bg-[#020d02]' : 'border-green-900/50 bg-[#010701]'} ${hide ? 'hidden' : ''}">
                 <div class="flex justify-between items-start gap-2">
-                    <div>
-                        <div class="font-bold text-yellow-400 text-lg">${p.icon || ''} ${p.name}</div>
-                        <div class="text-xs text-green-500">Rang: ${cur}/${maxLvl}</div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-bold text-yellow-400 text-lg">${p.icon || ''} ${p.name}</span>
+                            ${catTag ? `<span class="text-[10px] font-mono border border-green-800 px-1.5 py-0.5 text-green-400">${catTag}</span>` : ''}
+                        </div>
+                        <div class="text-xs ${cur > 0 ? 'text-[#39ff14] font-bold' : 'text-green-600'}">Rang: ${cur}/${maxLvl}</div>
                     </div>
-                    <button type="button" class="action-button px-3 py-1 text-xs font-bold ${canBuy ? 'border-yellow-500 text-yellow-400' : 'border-green-900 text-green-800'}" style="min-height: 2rem; margin: 0;" ${canBuy ? `onclick="Game.choosePerk('${p.id}')"` : 'disabled'}>
+                    <button type="button" class="action-button px-3 py-1 text-xs font-bold shrink-0 ${canBuy ? 'border-yellow-500 text-yellow-400' : 'border-green-900 text-green-800'}" style="min-height: 2rem; margin: 0;" ${canBuy ? `onclick="Game.choosePerk('${p.id}')"` : 'disabled'}>
                         ${cur >= maxLvl ? 'MAX' : 'LERNEN'}
                     </button>
                 </div>
-                <div class="text-xs text-green-300/80 mt-1">${p.desc}</div>
+                <div class="text-xs text-green-300/85 mt-1">${p.desc}</div>
             </div>`;
         });
         container.innerHTML = html + '</div>';
+
+        container.querySelectorAll('[data-perk-filter]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                this._perkFilter = btn.dataset.perkFilter || 'all';
+                this.renderPerksList(container);
+            });
+        });
     },
 
     drawVaultBoy: function(canvasId) {
