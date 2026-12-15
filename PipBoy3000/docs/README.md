@@ -1,4 +1,4 @@
-# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v15.06)
+# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v15.07)
 **Herausgeber:** Vault-Tec Publikationen (Post-War Edition) · **Status:** Genehmigt für Vault-101-Bewohner
 
 Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 2.0, Waffen-Modding, Notizbuch & Weltkarte, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
@@ -43,7 +43,7 @@ An der Werkbank in **Rusty Springs**, **Oase Neu-Arroyo** und **Stahl-Zitadelle*
 - **Mod-Set-Synergie:** Ab **2 Waffen-Mods** greift **`ABGESTIMMT (2/4)`** (+5 % DMG, +5 % Treffer), ab **3 Mods** **`FEINABGESTIMMT (3/4)`** (+10 % DMG, +5 % Treffer) und bei **4 Mods** **`MEISTERWERK (4/4)`** (+15 % DMG, +5 % Treffer).
 - **Benannte Unikate (`★`):** Besondere Funde wie *Grüner Zorn ★*, *Späher-Helm MK-II ★* (Geisterstadt) sowie die Ehrenbürger-Unikate *Staubläufer-Karabiner ★*, *Mantel des Oasen-Hüters ★* und *Stahlbrecher ★* besitzen einzigartige Effekte und lassen sich ebenfalls modden.
 - **Legendäre Veredelung (`★ VEREDELN`) & Zerlegen mit Ertrags-Vorschau:** Im Tab `MODDEN` kannst du für **1× Legendäres Modul (`legendary_part`) + 200 KK** jede Waffe und jedes Rüstungsteil dauerhaft veredeln (oder neu rollen) – z. B. *Brutal* (+25 % DMG), *Vampir* (+6 TP/Treffer), *Panzerbrechend* (+25 % AP), *Bastion* (+3 DEF) oder *Raumwunder* (+2 Slots). Verbaute Mods bleiben erhalten! Im Tab **`ZERLEGEN`** siehst du vorab den geschätzten Ertrag (`Schrottmetall`, mögliche `Schrauben` & `Plastik`); überzählige legendäre Items geben garantiert **1× Legendäres Modul**, und verbaute Mods werden automatisch gerettet.
-- **Ausbau, Loadouts & Rüstungs-Sets:** Verbaute Mods lassen sich verlustfrei **`AUSBAUEN`** und wiederverwenden; überzählige Mods können im Tab `MODDEN` zu `Schrauben`, `Federn` und `Schaltkreisen` **`ZERLEGT`** werden. Im Status-Tab speicherst und wechselst du per Klick **2 Ausrüstungs-Loadouts** (`⚔️ KAMPF` & `☢️ ÖDLAND`) über **8 Rüstungs-Sets** (*Raider*, *Leder*, *Metall*, *Kampf*, *Ranger*, *Synth*, *T-51b Power Armor*, *Strahlenläufer* & *Ödland-Streuner*).
+- **Ausbau, Loadouts & Rüstungs-Sets:** Verbaute Mods lassen sich verlustfrei **`AUSBAUEN`** und wiederverwenden; überzählige Mods können im Tab `MODDEN` zu `Schrauben`, `Federn` und `Schaltkreisen` **`ZERLEGT`** werden. Im Status-Tab speicherst und wechselst du per Klick **2 Ausrüstungs-Loadouts** (`⚔️ KAMPF` & `☢️ ÖDLAND`) über **9 Rüstungs-Sets** (*Raider*, *Leder*, *Metall*, *Kampf*, *Ranger*, *Synth*, *T-51b Power Armor*, *Strahlenläufer* & *Ödland-Streuner*).
 
 ---
 
@@ -80,7 +80,7 @@ Im Ödland warten **5 Dungeon-Typen** mit je **3 Ebenen**:
 ## 🌍 8. Weltkarte, Biome & Quests
 - Die Welt umfasst **10×10 Sektoren** mit Flüssen, Straßen, Ruinen und **7 Biomen**: Ödland, Verstrahlter Wald, Todes-Sümpfe, Die Glühende See (Wüste), Felsengebirge, Zerfallene Stadt und Überwucherter Dschungel.
 - **Dynamische Sektor-Events (`SectorEvents`) & Ödland-Ereignisse (`[!]`):** Auf der `10×10`-Weltkarte erscheinen bis zu 2 zeitlich begrenzte Welt-Ereignisse (*Abgestürzter Vertibird*, *Karawanen-Hilferuf*, *EMP-Anomalie*) mit *Three-Volt*-Funkspruch, Puls-Ring und Eintrag in `ORTE`; auf einzelnen Sektorkarten stehen zudem sichtbare **`[!]`-Ereignisfelder** bereit, die du gezielt betreten kannst.
-- **Haupt- & Nebenquests:** Über **40 Quests** (44 Aufträge) führen dich von den ersten Schritten (`Überleben 101` → `Rusty Springs` → `Der Packesel`, `Erste Jagd`, `Überlebenstraining: Feuer & Zelt`) über das Waffen-Modding (`Meisterbüchsenmacher`, `Präzisionsoptik`, `Voll ausgestattetes Arsenal`, `Meisterschmied des Ödlands`), alle 3 Städte (`Die grüne Oase`, `Bastion aus Stahl`), Begleiter-Meisterquests und Dungeon-Endbosse (`Wächter der Tiefe`) bis zur Geisterstadt und den Apex-Weltbossen (`Ödland-Legende`).
+- **Haupt- & Nebenquests:** Insgesamt **50 Quests** führen dich von den ersten Schritten (`Überleben 101` → `Rusty Springs` → `Der Packesel`, `Erste Jagd`, `Überlebenstraining: Feuer & Zelt`) über das Waffen-Modding (`Meisterbüchsenmacher`, `Präzisionsoptik`, `Voll ausgestattetes Arsenal`, `Meisterschmied des Ödlands`), alle 3 Städte (`Die grüne Oase`, `Bastion aus Stahl`), Begleiter-Meisterquests und Dungeon-Endbosse (`Wächter der Tiefe`) bis zur Geisterstadt, den Apex-Weltbossen (`Ödland-Legende`) und den 5 Unikat-Prüfungen (`WIKI → QUESTS` mit Suche & Status-Filtern).
 
 ---
 

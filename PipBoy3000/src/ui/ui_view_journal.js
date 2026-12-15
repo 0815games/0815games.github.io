@@ -226,9 +226,12 @@ Object.assign(UI, {
 
                     const dropsHtml = (dropsArr && dropsArr.length > 0)
                         ? dropsArr.map(d => {
+                            const isCaps = d.id === 'caps';
                             const item = Game.items && Game.items[d.id];
-                            const name = item ? item.name : d.id;
-                            const icon = typeof UI.itemSymbol === 'function' ? UI.itemSymbol(d.id, item ? item.type : null, 'klein') : '';
+                            const name = isCaps ? 'Kronkorken' : (item ? item.name : d.id);
+                            const icon = isCaps
+                                ? '<span aria-hidden="true">💰</span>'
+                                : (typeof UI.itemSymbol === 'function' ? UI.itemSymbol(d.id, item ? item.type : null, 'klein') : '');
                             const pctText = killsCount > 0 ? `${Math.round((d.c || 0) * 100)}%` : '??%';
                             const pctCls = killsCount > 0 ? 'text-yellow-400' : 'text-gray-400';
                             return `<span class="inline-flex items-center gap-1 border border-green-900/80 bg-black/70 px-1.5 py-0.5 text-[11px] text-green-200">${icon}<span>${name}</span><span class="${pctCls} font-mono">${pctText}</span></span>`;
@@ -585,25 +588,60 @@ Object.assign(UI, {
         }
         else if (category === 'quests') {
             if(Game.questDefs) {
+                const completedSet = new Set((Game.state && Array.isArray(Game.state.completedQuests)) ? Game.state.completedQuests : []);
+                const activeSet = new Set((Game.state && Array.isArray(Game.state.activeQuests)) ? Game.state.activeQuests.map(aq => aq && aq.id).filter(Boolean) : []);
+                const totalQ = Game.questDefs.length;
+                const activeCount = Game.questDefs.filter(q => activeSet.has(q.id)).length;
+                const doneCount = Game.questDefs.filter(q => completedSet.has(q.id)).length;
+                const uniqueCount = Game.questDefs.filter(q => q.isSpecialUnique || (q.reward && q.reward.uniqueItem)).length;
+                html += `
+                    <div class="border border-green-700 bg-black/85 p-2.5 mb-3 sticky top-0 z-10 space-y-2">
+                        <input id="wiki-quests-search" type="search" placeholder="QUESTS DURCHSUCHEN (TITEL, ZIEL, BELOHNUNG)..." class="w-full bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
+                        <div class="flex flex-wrap gap-1.5 text-[11px] font-mono">
+                            <button type="button" data-wiki-quest-filter="all" class="px-2 py-0.5 border border-[#39ff14] bg-[#39ff14] text-black font-bold">ALLE (${totalQ})</button>
+                            <button type="button" data-wiki-quest-filter="active" class="px-2 py-0.5 border border-cyan-700 text-cyan-300 hover:border-cyan-400">● AKTIV (${activeCount})</button>
+                            <button type="button" data-wiki-quest-filter="done" class="px-2 py-0.5 border border-green-700 text-green-300 hover:border-green-400">✓ ERLEDIGT (${doneCount})</button>
+                            <button type="button" data-wiki-quest-filter="unique" class="px-2 py-0.5 border border-yellow-700 text-yellow-300 hover:border-yellow-400">★ UNIKATE (${uniqueCount})</button>
+                        </div>
+                    </div>`;
                 Game.questDefs.forEach(q => {
+                    const isDone = completedSet.has(q.id);
+                    const isActive = !isDone && activeSet.has(q.id);
+                    const isUnique = Boolean(q.isSpecialUnique || (q.reward && q.reward.uniqueItem));
                     const zielLabel = q.type === 'multi_trial' && Array.isArray(q.steps)
                         ? q.steps.map(s => `${s.max}× ${s.label}`).join(' · ')
                         : (q.target || (q.reqItems ? Object.entries(q.reqItems).map(([id, n]) => `${n}x ${Game.items?.[id]?.name || id}`).join(', ') : '—'));
                     const uniqueBadge = q.reward?.uniqueItem
                         ? `<span class="text-[10px] bg-yellow-950 text-yellow-300 border border-yellow-600 px-2 py-0.5 rounded font-bold">★ ${Game.items?.[q.reward.uniqueItem]?.name || q.reward.uniqueItem}</span>`
                         : '';
+                    const statusBadge = isDone
+                        ? '<span class="text-[10px] bg-[#39ff14] text-black px-1.5 py-0.5 rounded font-bold font-mono">✓ ERLEDIGT</span>'
+                        : (isActive
+                            ? '<span class="text-[10px] border border-cyan-500 text-cyan-300 px-1.5 py-0.5 rounded font-bold font-mono">● AKTIV</span>'
+                            : '');
+                    const rewParts = [];
+                    if (q.reward?.xp) rewParts.push(`${q.reward.xp} XP`);
+                    if (q.reward?.caps) rewParts.push(`${q.reward.caps} KK`);
+                    if (Array.isArray(q.reward?.items)) {
+                        q.reward.items.forEach(it => rewParts.push(`${it.c || 1}× ${Game.items?.[it.id]?.name || it.id}`));
+                    }
+                    if (q.unlockCompanion) rewParts.push(`Begleiter: ${q.unlockCompanion.toUpperCase()}`);
+                    const rewText = rewParts.length ? rewParts.join(' · ') : '—';
+                    const searchStr = `${q.title} ${q.desc} ${zielLabel} ${rewText} ${q.type}`.toLowerCase().replace(/"/g, '&quot;');
                     html += `
-                        <div class="border ${q.isSpecialUnique ? 'border-yellow-700' : 'border-green-800'} p-3 mb-2 bg-black/60">
-                            <div class="flex justify-between items-center gap-2 mb-1">
-                                <span class="font-bold text-yellow-400 text-base">${q.title}</span>
-                                <div class="flex items-center gap-1.5 shrink-0">
+                        <div data-wiki-quest="true" data-quest-status="${isDone ? 'done' : (isActive ? 'active' : 'open')}" data-quest-unique="${isUnique ? '1' : '0'}" data-search="${searchStr}" class="border ${isDone ? 'border-green-700/70 bg-green-950/15' : (q.isSpecialUnique ? 'border-yellow-700 bg-black/60' : 'border-green-800 bg-black/60')} p-3 mb-2">
+                            <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
+                                <span class="font-bold ${isDone ? 'text-[#39ff14]' : 'text-yellow-400'} text-base">${q.title}</span>
+                                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                    ${statusBadge}
                                     ${uniqueBadge}
-                                    <span class="text-[10px] bg-green-900 text-green-100 px-2 py-0.5 rounded">Min-Lvl: ${q.minLvl}</span>
+                                    <span class="text-[10px] bg-green-900 text-green-100 px-2 py-0.5 rounded font-mono">Min-Lvl: ${q.minLvl}</span>
                                 </div>
                             </div>
                             <div class="text-sm text-green-100 italic mb-2">${q.desc}</div>
-                            <div class="text-xs text-gray-400 font-mono">
-                                Typ: ${q.type.toUpperCase()} | Ziel: ${zielLabel}
+                            <div class="text-xs text-gray-400 font-mono space-y-0.5">
+                                <div>Typ: ${q.type.toUpperCase()} | Ziel: ${zielLabel}</div>
+                                <div class="text-cyan-300/90">Belohnung: ${rewText}</div>
                             </div>
                         </div>
                     `;
@@ -733,6 +771,33 @@ Object.assign(UI, {
                     });
                 });
             });
+        } else if (category === 'quests') {
+            const searchEl = content.querySelector('#wiki-quests-search');
+            const filterBtns = content.querySelectorAll('[data-wiki-quest-filter]');
+            let activeQFilter = 'all';
+            const applyQuestFilter = () => {
+                const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+                content.querySelectorAll('[data-wiki-quest]').forEach(card => {
+                    const matchSearch = !q || (card.dataset.search || '').includes(q);
+                    const matchFilter = activeQFilter === 'all'
+                        || (activeQFilter === 'unique' && card.dataset.questUnique === '1')
+                        || card.dataset.questStatus === activeQFilter;
+                    card.classList.toggle('hidden', !(matchSearch && matchFilter));
+                });
+            };
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    activeQFilter = btn.dataset.wikiQuestFilter || 'all';
+                    filterBtns.forEach(b => {
+                        const on = b === btn;
+                        b.classList.toggle('bg-[#39ff14]', on);
+                        b.classList.toggle('text-black', on);
+                        b.classList.toggle('font-bold', on);
+                    });
+                    applyQuestFilter();
+                });
+            });
+            if (searchEl) searchEl.addEventListener('input', applyQuestFilter);
         }
     },
 

@@ -218,6 +218,15 @@ test('Klinik Neural-Respec erstattet exakt alle S.P.E.C.I.A.L.- & Perk-Punkte oh
     assert.match(wikiBox.innerHTML, /Präzisionsschütze/);
     assert.match(wikiBox.innerHTML, /Neural-Respec/);
     assert.match(wikiBox.innerHTML, /data-wiki-perk-filter="combat"/);
+
+    ui.renderWiki('quests');
+    assert.match(wikiBox.innerHTML, /id="wiki-quests-search"/);
+    assert.match(wikiBox.innerHTML, /data-wiki-quest-filter="unique"/);
+    assert.match(wikiBox.innerHTML, /Belohnung:/);
+
+    ui.renderWiki('monsters');
+    assert.match(wikiBox.innerHTML, /Kronkorken/);
+    assert.doesNotMatch(wikiBox.innerHTML, />caps<\/span>/);
   } finally {
     close();
   }

@@ -32,6 +32,18 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.07',
+    datum: '2026-11-24',
+    title: 'S.P.E.C.I.A.L., Perks 2.0, Klinik-Respec, Rezepte-Audit & Wiki-Ausbau',
+    punkte: [
+      'S.P.E.C.I.A.L.-Start-Build & Klinik-Respec (`shell/index.html`, `src/ui/ui_input.js`, `src/game/game_core.js`, `src/game/game_char_logic.js`, `src/ui/ui_view_town.js`): Im Charakter-Erstellungsfenster stehen 5 Archetyp-Presets (*Allrounder*, *Schütze*, *Schläger*, *Tüftler*, *Händler*) sowie eine freie `35`-Punkte-Verteilung (`1..10`) bereit. In jeder Stadt-Klinik setzt `🧬 NEURAL-RESPEC` Attribute und Perks gegen Kronkorken vollständig zurück.',
+      'Transparenter S.P.E.C.I.A.L.-, Status- & Perk-Ausbau (`src/ui/ui_render_views.js`, `src/game/game_combat.js`, `src/data/data_core.js`): `S.P.E.C.I.A.L.` zeigt Basis + Ausrüstungsbonus = Effektivwert, Live-Wirkungen, Soft-Cap (`2 Pkt ab 10`) und `+5`-Schaltfläche; `STATUS` ergänzt abgeleitete Werte (`RAD-SCHUTZ`, `NAH-BONUS`, `AUSWEICHEN`, `HANDEL`, `XP-MOD`); `INT` gewährt `+2 %` XP ab Wert `7`, `AGI` skaliert die Fluchtchance (`35 %–90 %`) und `strong_back` korrigiert seinen Text auf `+5` Slots/Stufe.',
+      'Perk-Kadenz & 3 neue Perks (`src/data/data_core.js`, `src/game/game_core.js`, `src/game/game_combat.js`, `src/game/game_inv_logic.js`, `src/game/game_world_logic.js`): Perk-Punkte erscheinen nun alle `2` Level (inkl. automatischer Altstand-Migration `_perkCadenceV2`); `Präzisionsschütze` (`sniper`), `Ödland-Sternekoch` (`master_chef`) und `Eiserner Magen` (`iron_belly`) erweitern die Perk-Auswahl auf `17` Talente in `3` filterbaren Kategorien.',
+      'Rezepte-Audit, Werkbank-Vorschau & Karawane (`src/data/recipes.json`, `src/game/game_inv_logic.js`, `src/ui/ui_view_town.js`, `src/game/game_world_logic.js`): Alle `77` Rezepte (`62` Werkbank + `15` Lagerfeuer) und Materialquellen abgeglichen, Werkbank-`ZERLEGEN` um Ertrags-Vorschau ergänzt, Bauplan-Hinweise geschärft und doppelte Baupläne bei Händlern/Karawanen ausgeschlossen.',
+      'In-Game-Wiki, Bestiarium, Handbuch & Tutorial (`src/ui/ui_view_journal.js`, `src/ui/ui_tutorial.js`, `docs/README.md`): `WIKI → PERKS` und `WIKI → QUESTS` bieten Kategorie-/Status-Filter, Suchleiste, Belohnungszeilen sowie Respec-Infos; im Bestiarium wird der Supermutanten-Drop sauber als `💰 Kronkorken` dargestellt und Handbuch/Tutorial zählen einheitlich alle `50` Quests und `9` Rüstungs-Sets.'
+    ]
+  },
+  {
     version: '15.06',
     datum: '2026-11-24',
     title: 'Performance & Offline-PWA, S.P.E.C.I.A.L.- & Item-Balancing, Mobile-Landscape, Save-Backup & Barrierefreiheit',
