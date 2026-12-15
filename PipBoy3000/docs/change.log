@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v15.08 (V.A.T.S.-Waffenarchetypen, RAD-Sturm-Schutz, Hologramm & Arcade-Portal, 2026-11-24)
+- **V.A.T.S.-Waffenarchetypen vervollständigt (`src/game/game_combat.js`)**: Alle 51 Waffen (inkl. `sniper_rifle`, `pipe_sniper`, `pipe_rifle`, `revolver_44`, `pipe_revolver`, `smg`, `unique_citadel_fist`, `sledgehammer`, `deathclaw_gauntlet`, `ripper`, `knuckles`, `rolling_pin`, `pipe_wrench`, `police_baton`) besitzen jetzt einen spezifischen V.A.T.S.-Archetyp samt Durchschlag und Treffer-/Krit-Boni.
+- **RAD-Sturm-Schutz & Stadt-Unterschlupf (`src/game/world_air.js`)**: `WorldWeather._isSheltered` erkennt neben Vault 101 und Rusty Springs nun auch *Oase Neu-Arroyo*, *Stahl-Zitadelle* und alle Stadt-Views; `getStormProtection` berücksichtigt jetzt auch `power_armor_t51` sowie `RAD_RESIST >= 80`.
+- **Hologramm, Start-Build-Landscape & Arcade-Portal (`src/ui/ui_render_views.js`, `shell/index.html`, `/index.html`, `/arcade/games.json`, `/arcade/tests/portals.test.cjs`)**: `T-51b` und `Synth` erscheinen mit schwerer Schulterpanzerung im Biometrie-Hologramm, `#new-char-special-rows` ordnet sich ab `sm` zweispaltig an und das Arcade-Portal verweist aktuell auf `V15.08` (`tests/combat-companion-endgame-audit.test.mjs`).
+
 ## v15.07 (S.P.E.C.I.A.L., Perks 2.0, Klinik-Respec, Rezepte-Audit & Wiki-Ausbau, 2026-11-24)
 - **Start-Build & Klinik-Respec (`shell/index.html`, `src/ui/ui_input.js`, `src/game/game_core.js`, `src/game/game_char_logic.js`, `src/ui/ui_view_town.js`)**: `#new-char-overlay` bietet 5 Start-Presets (*Allrounder*, *Schütze*, *Schläger*, *Tüftler*, *Händler*) sowie freie `-`/`+`-Verteilung (`1..10`, Summe `35`); `Game.respecCharacter()` / `UI.renderClinic()` ermöglicht den `🧬 NEURAL-RESPEC` in allen 3 Stadt-Kliniken (`CoopWalkActionGuard`-geschützt).
 - **S.P.E.C.I.A.L.-, Status- & Perk-Tiefe (`src/ui/ui_render_views.js`, `src/game/game_combat.js`, `src/data/data_core.js`)**: `S.P.E.C.I.A.L.` zeigt Basis + Bonus = Effektivwert, Live-Wirkungen, Soft-Cap (`2 Pkt ab 10`) und `+5`-Upgrade; `STATUS` ergänzt abgeleitete Werte; `INT` gewährt `+2 %` Bonus-XP ab Wert `7`, `AGI` steuert die Fluchtchance (`35 %–90 %`) und `strong_back` nennt korrekt `+5` Inventar-Slots/Stufe.

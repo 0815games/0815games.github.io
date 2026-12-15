@@ -232,8 +232,9 @@ window.VatsSystem = {
                 .some(k => wId.includes(k))
         );
         if (wId === 'fists') return { id: wId, archetype: 'fists', label: 'FÄUSTE', isRanged: false, baseArmorPierce: 0 };
-        if (wId === 'hunting_rifle' || wId === 'laser_rifle' || wId === 'unique_rusty_carbine' || wId === 'lever_rifle' || wId === 'gauss_rifle') {
-            return { id: wId, archetype: 'sniper', label: wId === 'gauss_rifle' ? 'GAUSS/AP' : 'PRÄZISION', isRanged: true, baseArmorPierce: wId === 'gauss_rifle' ? 0.50 : (wId === 'laser_rifle' ? 0.15 : 0.10) };
+        if (['hunting_rifle', 'laser_rifle', 'unique_rusty_carbine', 'lever_rifle', 'gauss_rifle', 'sniper_rifle', 'pipe_sniper', 'pipe_rifle'].includes(wId)) {
+            const pierceMap = { gauss_rifle: 0.50, sniper_rifle: 0.25, laser_rifle: 0.15, pipe_sniper: 0.10, pipe_rifle: 0.08 };
+            return { id: wId, archetype: 'sniper', label: wId === 'gauss_rifle' ? 'GAUSS/AP' : 'PRÄZISION', isRanged: true, baseArmorPierce: pierceMap[wId] ?? 0.10 };
         }
         if (wId === 'unique_reaktor_plasma') {
             return { id: wId, archetype: 'laser', label: 'ENERGIE', isRanged: true, baseArmorPierce: 0.20 };
@@ -247,20 +248,24 @@ window.VatsSystem = {
         if (wId === 'laser_pistol' || wId === 'cryo_pistol') {
             return { id: wId, archetype: 'laser', label: wId === 'cryo_pistol' ? 'KRYO-OPTIK' : 'OPTIK-LASER', isRanged: true, baseArmorPierce: 0.12 };
         }
-        if (wId === 'assault_rifle' || wId === 'minigun' || wId === 'carbine_10mm' || wId === 'lmg_308' || wId === 'gatling_laser') {
-            return { id: wId, archetype: 'auto', label: 'SCHNELLFEUER', isRanged: true, baseArmorPierce: (wId === 'minigun' || wId === 'lmg_308' || wId === 'gatling_laser') ? 0.22 : 0.10 };
+        if (['assault_rifle', 'minigun', 'carbine_10mm', 'lmg_308', 'gatling_laser', 'smg'].includes(wId)) {
+            const autoPierce = (wId === 'minigun' || wId === 'lmg_308' || wId === 'gatling_laser') ? 0.22 : (wId === 'smg' ? 0.08 : 0.10);
+            return { id: wId, archetype: 'auto', label: 'SCHNELLFEUER', isRanged: true, baseArmorPierce: autoPierce };
         }
-        if (wId === 'pipe_pistol' || wId === 'pistol_10mm' || wId === 'revolver') {
-            return { id: wId, archetype: 'pistol', label: 'FLINK-FEUER', isRanged: true, baseArmorPierce: 0.05 };
+        if (['pipe_pistol', 'pistol_10mm', 'revolver', 'pipe_revolver', 'revolver_44'].includes(wId)) {
+            return { id: wId, archetype: 'pistol', label: 'FLINK-FEUER', isRanged: true, baseArmorPierce: wId === 'revolver_44' ? 0.12 : 0.05 };
         }
-        if (wId === 'super_sledge' || wId === 'power_fist' || wId === 'combat_axe' || wId === 'chainsaw') {
-            return { id: wId, archetype: 'heavy_melee', label: 'WUCHT-AP', isRanged: false, baseArmorPierce: 0.60 };
+        if (['super_sledge', 'power_fist', 'combat_axe', 'chainsaw', 'sledgehammer', 'unique_citadel_fist'].includes(wId)) {
+            const heavyPierce = wId === 'unique_citadel_fist' ? 0.65 : (wId === 'sledgehammer' ? 0.50 : 0.60);
+            return { id: wId, archetype: 'heavy_melee', label: 'WUCHT-AP', isRanged: false, baseArmorPierce: heavyPierce };
         }
-        if (wId === 'baseball_bat' || wId === 'bat_alum' || wId === 'bat_spiked' || wId === 'tire_iron') {
-            return { id: wId, archetype: 'blunt', label: 'KRÜPPEL-SCHLAG', isRanged: false, baseArmorPierce: 0.35 };
+        if (['baseball_bat', 'bat_alum', 'bat_spiked', 'tire_iron', 'knuckles', 'rolling_pin', 'pipe_wrench', 'police_baton'].includes(wId)) {
+            const bluntPierce = ['knuckles', 'rolling_pin', 'pipe_wrench', 'police_baton'].includes(wId) ? 0.20 : 0.35;
+            return { id: wId, archetype: 'blunt', label: 'KRÜPPEL-SCHLAG', isRanged: false, baseArmorPierce: bluntPierce };
         }
-        if (wId === 'knife' || wId === 'switchblade' || wId === 'machete' || wId === 'shishkebab' || wId === 'plasma_blade') {
-            return { id: wId, archetype: 'blade', label: 'KLINGEN-KRIT', isRanged: false, baseArmorPierce: wId === 'plasma_blade' ? 0.35 : 0.12 };
+        if (['knife', 'switchblade', 'machete', 'shishkebab', 'plasma_blade', 'ripper', 'deathclaw_gauntlet'].includes(wId)) {
+            const bladePierce = wId === 'deathclaw_gauntlet' ? 0.45 : (wId === 'plasma_blade' ? 0.35 : (wId === 'ripper' ? 0.20 : 0.12));
+            return { id: wId, archetype: 'blade', label: 'KLINGEN-KRIT', isRanged: false, baseArmorPierce: bladePierce };
         }
         return { id: wId, archetype: isRanged ? 'ranged' : 'melee', label: isRanged ? 'FERNKAMPF' : 'NAHKAMPF', isRanged, baseArmorPierce: 0 };
     },

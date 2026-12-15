@@ -748,7 +748,7 @@ Object.assign(UI, {
         ctx.shadowColor = 'rgba(57, 255, 20, 0.45)';
         ctx.shadowBlur = 8;
 
-        const isHeavy = Boolean(eq.body && (eq.body.id === 'power_armor' || eq.body.id === 'combat_armor' || eq.body.id === 'metal_armor'));
+        const isHeavy = Boolean(eq.body && ['power_armor', 'power_armor_t51', 'combat_armor', 'metal_armor', 'synth_armor'].includes(eq.body.id));
         const hasBody = Boolean(eq.body && eq.body.id);
 
         // 1. Rucksack / Versorgungs-Pack hinter dem Oberkörper

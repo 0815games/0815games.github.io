@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.08',
+    datum: '2026-11-24',
+    title: 'V.A.T.S.-Waffenarchetypen (51/51), RAD-Sturm-Schutz, Hologramm & Arcade-Portal',
+    punkte: [
+      'V.A.T.S.-Waffenarchetypen für alle 51 Waffen (`src/game/game_combat.js`): `sniper_rifle`, `pipe_sniper`, `pipe_rifle`, `revolver_44`, `pipe_revolver`, `smg`, `unique_citadel_fist`, `sledgehammer`, `deathclaw_gauntlet`, `ripper`, `knuckles`, `rolling_pin`, `pipe_wrench` und `police_baton` nutzen jetzt ihre echten V.A.T.S.-Klassen (`sniper`, `pistol`, `auto`, `heavy_melee`, `blade`, `blunt`) statt des generischen `0`-AP-Fallbacks.',
+      'RAD-Sturm-Schutz in allen 3 Städten & T-51b Power Armor (`src/game/world_air.js`): `WorldWeather._isSheltered` schützt nun auch in *Oase Neu-Arroyo*, *Stahl-Zitadelle* sowie allen Stadt-Ansichten; `getStormProtection` erkennt zusätzlich `power_armor_t51` und hohe `RAD_RESIST`-Ausrüstung (`>= 80`).',
+      'Endgame-Hologramm & Mobile-Landscape-Build (`src/ui/ui_render_views.js`, `shell/index.html`): `drawCharSilhouette` zeichnet auch `T-51b Power Armor` und `Synth-Rüstung` mit schwerer Schulterpanzerung; `#new-char-special-rows` nutzt auf Querformat-/Desktop-Breite ein kompaktes 2-Spalten-Raster.',
+      'Arcade-Launcher-Abgleich (`/index.html`, `/arcade/games.json`, `/arcade/tests/portals.test.cjs`): Spielkarte und Metadaten für *Pip-Boy 3003* auf `V15.08` aktualisiert.'
+    ]
+  },
+  {
     version: '15.07',
     datum: '2026-11-24',
     title: 'S.P.E.C.I.A.L., Perks 2.0, Klinik-Respec, Rezepte-Audit & Wiki-Ausbau',
