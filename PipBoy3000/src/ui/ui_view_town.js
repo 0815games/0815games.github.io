@@ -1255,7 +1255,7 @@ Object.assign(UI, {
                     id: 'tark', icon: '⚒️', name: 'Meisterschmied Tark', role: 'WAFFENMEISTER',
                     line: comp && comp.id === 'ede'
                         ? '„Ein echter Enklave-Augenbot?! ED-E summt ja wie am ersten Tag!“'
-                        : '„An unserer Panzer-Werkbank kombinierst du bis zu 3 Waffen-Mods, 2 Rüstungs-Mods und Legendäre Veredelung (★).“',
+                        : '„An unserer Panzer-Werkbank kombinierst du bis zu 4 Waffen-Mods, 3 Rüstungs-Mods, +0 bis +5 Upgrades und Legendäre Veredelung (★).“',
                     tip: 'Seltene Mods & Legendäre Module findest du in Dungeons (Ebene 3) oder über das Modding-Tutorial (❓) an der Werkbank.',
                     gift: { item: 'junk_metal', count: 3, label: '3× Schrottmetall' }
                 },

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadBundle } from './helpers/load-bundle.mjs';
 
@@ -137,6 +138,50 @@ test('Karawanen-Händler verkauft weder doppelte Baupläne noch bp_ammo', () => 
       const stock = w.CaravanTrader._buildInventory({ x: 2, y: 3 }, rot);
       assert.equal(stock.some(s => s.id === 'bp_ammo' || s.id === 'bp_stimpack'), false);
     }
+  } finally {
+    close();
+  }
+});
+
+test('Wiki, Handbuch und Tutorials bilden Kochen, 4/3-Modding, +0..+5 Upgrades und Werkbank-Filter aktuell ab', () => {
+  const readme = readFileSync(join(ROOT, 'docs', 'README.md'), 'utf8');
+  assert.match(readme, /4 Mods/);
+  assert.match(readme, /3 Mods/);
+  assert.match(readme, /MEISTERWERK \(4\/4\)/);
+  assert.match(readme, /15 Rezepte/);
+  assert.match(readme, /Verkohltem Fleisch/);
+  assert.match(readme, /Ertrags-Vorschau/);
+
+  const tutorial = readFileSync(join(ROOT, 'src', 'ui', 'ui_tutorial.js'), 'utf8');
+  assert.match(tutorial, /4 Waffen-\/3 Rüstungs-Slots/);
+  assert.match(tutorial, /MEISTERWERK 4\/4/);
+  assert.match(tutorial, /3 Methoden/);
+  assert.match(tutorial, /verkohltem Fleisch/);
+
+  const townUi = readFileSync(join(ROOT, 'src', 'ui', 'ui_view_town.js'), 'utf8');
+  assert.doesNotMatch(townUi, /3 Waffen-Mods, 2 Rüstungs-Mods/);
+  assert.match(townUi, /4 Waffen-Mods, 3 Rüstungs-Mods/);
+
+  const { w, close } = setup(1);
+  try {
+    let wikiEl = w.document.getElementById('wiki-content');
+    if (!wikiEl) {
+      wikiEl = w.document.createElement('div');
+      wikiEl.id = 'wiki-content';
+      w.document.body.appendChild(wikiEl);
+    }
+    w.UI.renderWiki('crafting');
+    const wikiHtml = wikiEl.innerHTML || '';
+    assert.match(wikiHtml, /data-crafting-filter="workbench"/);
+    assert.match(wikiHtml, /data-crafting-filter="cooking"/);
+    assert.match(wikiHtml, /🔥 BRATEN/);
+    assert.match(wikiHtml, /🍲 EINTOPF/);
+    assert.match(wikiHtml, /🧪 KOCHEN/);
+
+    const cookBtn = wikiEl.querySelector('[data-crafting-filter="cooking"]');
+    cookBtn.click();
+    const visibleCooking = Array.from(wikiEl.querySelectorAll('[data-wiki-recipe]')).filter(c => !c.classList.contains('hidden'));
+    assert.equal(visibleCooking.length, 15);
   } finally {
     close();
   }

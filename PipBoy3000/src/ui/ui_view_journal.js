@@ -453,6 +453,8 @@ Object.assign(UI, {
                         let stats = [];
                         if(item.cost) stats.push(`<span class="text-yellow-400">${item.cost} KK</span>`);
                         if(item.baseDmg) stats.push(`<span class="text-red-400">DMG ${item.baseDmg}</span>`);
+                        if(item.def) stats.push(`<span class="text-green-400">DEF ${item.def}</span>`);
+                        if(item.slots) stats.push(`<span class="text-amber-300">+${item.slots} SLOTS</span>`);
                         if(item.val && item.effect) stats.push(`<span class="text-blue-300">${item.effect.toUpperCase()} ${item.val > 0 ? '+' : ''}${item.val}</span>`);
                         if(item.bonus) stats.push(`<span class="text-cyan-300">${JSON.stringify(item.bonus).replace(/["{}]/g, '').replace(/:/g, '+')}</span>`);
                         const searchStr = `${item.name} ${item.type} ${item.desc || ''}`.toLowerCase().replace(/"/g, '&quot;');
@@ -474,10 +476,20 @@ Object.assign(UI, {
         } 
         else if (category === 'crafting') {
             if (Game.recipes && Game.recipes.length > 0) {
+                const wbCount = Game.recipes.filter(r => r.type !== 'cooking').length;
+                const cookCount = Game.recipes.filter(r => r.type === 'cooking').length;
+                const bpCount = Game.recipes.filter(r => r.type !== 'cooking' && r.lvl > 1 && !(Game.state.knownRecipes && Game.state.knownRecipes.includes(r.id))).length;
                 html += `
-                    <div class="border border-green-700 bg-black/85 p-2.5 mb-3 sticky top-0 z-10">
+                    <div class="border border-green-700 bg-black/85 p-2.5 mb-3 sticky top-0 z-10 space-y-2">
                         <input id="wiki-crafting-search" type="search" placeholder="BAUPLÄNE DURCHSUCHEN (PRODUKT ODER ZUTATEN)..." class="w-full bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
+                        <div class="flex flex-wrap gap-1.5 text-[11px] font-mono">
+                            <button type="button" data-crafting-filter="all" class="px-2 py-0.5 border border-[#39ff14] bg-[#39ff14] text-black font-bold">ALLE (${Game.recipes.length})</button>
+                            <button type="button" data-crafting-filter="workbench" class="px-2 py-0.5 border border-green-700 text-green-300 hover:border-[#39ff14]">🔧 WERKBANK (${wbCount})</button>
+                            <button type="button" data-crafting-filter="cooking" class="px-2 py-0.5 border border-amber-700 text-amber-300 hover:border-amber-400">🔥 LAGERFEUER (${cookCount})</button>
+                            ${bpCount > 0 ? `<button type="button" data-crafting-filter="locked" class="px-2 py-0.5 border border-yellow-700 text-yellow-300 hover:border-yellow-400">📜 UNBEKANNT (${bpCount})</button>` : ''}
+                        </div>
                     </div>`;
+                const methodMap = { roast: '🔥 BRATEN', stew: '🍲 EINTOPF', boil: '🧪 KOCHEN' };
                 const list = [...Game.recipes].sort((a,b) => a.lvl - b.lvl);
                 list.forEach(r => {
                     const isKnown = (Game.state.knownRecipes && Game.state.knownRecipes.includes(r.id)) || r.lvl <= 1 || r.type === 'cooking';
@@ -485,19 +497,22 @@ Object.assign(UI, {
                     const item = Game.items[outId];
                     const qty = (r.count || 1) > 1 ? `${r.count}× ` : (r.out === 'AMMO' ? '10× ' : '');
                     const outName = r.out === "AMMO" ? "10× Munition" : `${qty}${item ? item.name : r.out}`;
-                    const stationTag = r.type === 'cooking' ? 'LAGERFEUER' : 'WERKBANK';
+                    const isCook = r.type === 'cooking';
+                    const stationTag = isCook ? 'LAGERFEUER' : 'WERKBANK';
+                    const methodLabel = isCook ? (methodMap[r.method] || '🔥 BRATEN') : '';
                     let reqs = Object.entries(r.req).map(([id, count]) => {
                         const iName = Game.items[id] ? Game.items[id].name : id;
                         return `${count}× ${iName}`;
                     }).join(', ');
-                    const searchStr = `${outName} ${reqs} ${stationTag}`.toLowerCase().replace(/"/g, '&quot;');
+                    const searchStr = `${outName} ${reqs} ${stationTag} ${methodLabel}`.toLowerCase().replace(/"/g, '&quot;');
                     html += `
-                        <div data-wiki-recipe="true" data-search="${searchStr}" class="border border-green-800 p-3 mb-2 bg-black flex justify-between items-center ${isKnown ? '' : 'opacity-50 grayscale'}">
+                        <div data-wiki-recipe="true" data-station="${isCook ? 'cooking' : 'workbench'}" data-known="${isKnown ? '1' : '0'}" data-search="${searchStr}" class="border border-green-800 p-3 mb-2 bg-black flex justify-between items-center ${isKnown ? '' : 'opacity-50 grayscale'}">
                             <div class="min-w-0">
                                 <div class="flex items-center gap-2 flex-wrap">
                                     ${UI.itemSymbol(outId, item ? item.type : null, 'mittel')}
                                     <div class="font-bold text-lg ${isKnown ? 'text-yellow-400' : 'text-gray-500'}">${outName}</div>
-                                    <span class="text-[10px] font-mono px-1.5 py-0.5 border ${r.type === 'cooking' ? 'border-amber-700 text-amber-300' : 'border-green-800 text-green-400'}">${stationTag}</span>
+                                    <span class="text-[10px] font-mono px-1.5 py-0.5 border ${isCook ? 'border-amber-700 text-amber-300' : 'border-green-800 text-green-400'}">${stationTag}</span>
+                                    ${methodLabel ? `<span class="text-[10px] font-mono px-1.5 py-0.5 border border-orange-700 text-orange-300">${methodLabel}</span>` : ''}
                                 </div>
                                 <div class="text-xs text-green-400 font-mono italic mt-1">Benötigt: ${reqs}</div>
                             </div>
@@ -657,15 +672,31 @@ Object.assign(UI, {
             }
         } else if (category === 'crafting') {
             const searchEl = content.querySelector('#wiki-crafting-search');
-            if (searchEl) {
-                searchEl.addEventListener('input', () => {
-                    const q = searchEl.value.trim().toLowerCase();
-                    content.querySelectorAll('[data-wiki-recipe]').forEach(card => {
-                        const show = !q || (card.dataset.search || '').includes(q);
-                        card.classList.toggle('hidden', !show);
-                    });
+            const filterBtns = content.querySelectorAll('[data-crafting-filter]');
+            let activeStationFilter = 'all';
+            const applyCraftingFilter = () => {
+                const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+                content.querySelectorAll('[data-wiki-recipe]').forEach(card => {
+                    const matchSearch = !q || (card.dataset.search || '').includes(q);
+                    const matchFilter = activeStationFilter === 'all'
+                        || (activeStationFilter === 'locked' && card.dataset.known === '0')
+                        || card.dataset.station === activeStationFilter;
+                    card.classList.toggle('hidden', !(matchSearch && matchFilter));
                 });
-            }
+            };
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    activeStationFilter = btn.dataset.craftingFilter || 'all';
+                    filterBtns.forEach(b => {
+                        const on = b === btn;
+                        b.classList.toggle('bg-[#39ff14]', on);
+                        b.classList.toggle('text-black', on);
+                        b.classList.toggle('font-bold', on);
+                    });
+                    applyCraftingFilter();
+                });
+            });
+            if (searchEl) searchEl.addEventListener('input', applyCraftingFilter);
         }
     },
 

@@ -1549,6 +1549,10 @@
 .border-green-950\/70 {
     border-color: rgb(5 46 22 / 0.7)
 }
+.border-orange-700 {
+    --tw-border-opacity: 1;
+    border-color: rgb(194 65 12 / var(--tw-border-opacity, 1))
+}
 .border-pink-500 {
     --tw-border-opacity: 1;
     border-color: rgb(236 72 153 / var(--tw-border-opacity, 1))
