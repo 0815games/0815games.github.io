@@ -107,7 +107,10 @@ window.CaravanTrader = {
         const chemFoodPool = existing(['jet', 'buffout', 'nuka_cola', 'nuka_quantum', 'stealth_boy']);
         const tacticalPool = existing(['frag_grenade', 'emp_grenade', 'flash_grenade', 'lockpick']);
         const matPool = existing(['screws', 'springs', 'circuit', 'adhesive', 'gears', 'titanium', 'nuclear_mat']);
-        const bpPool = existing(['bp_ammo', 'bp_stimpack']);
+        const bpPool = existing(['bp_stimpack']).filter(id => {
+            const rId = Game.items[id] && Game.items[id].recipeId;
+            return !rId || !(Game.state && Array.isArray(Game.state.knownRecipes) && Game.state.knownRecipes.includes(rId));
+        });
 
         const chosen = [];
         const usedIds = new Set();
@@ -662,7 +665,11 @@ Object.assign(Game, {
 
     trinkWasser: function(type) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state || this.state.isGameOver || !['b', 'p'].includes(type)) return false;
-        const dosis = type === 'b' ? 5 : 10;
+        const baseDosis = type === 'b' ? 5 : 10;
+        const ironBellyLvl = typeof this.getPerkLevel === 'function' ? this.getPerkLevel('iron_belly') : 0;
+        const dosis = ironBellyLvl > 0
+            ? Math.max(1, Math.round(baseDosis * Math.max(0.25, 1 - ironBellyLvl * 0.20)))
+            : baseDosis;
         // Erst Strahlung, dann Heilung bis zum neuen effektiven Maximum.
         this.addRadiation(dosis);
         if(!this.state.isGameOver) {

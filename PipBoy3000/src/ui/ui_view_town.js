@@ -17,6 +17,7 @@ Object.assign(UI, {
 
         const cid = Game.state.currentCityId || 'rusty_springs';
         const clinicCost = Game.state.hardcoreMode ? 40 : 25;
+        const respecCost = typeof Game.getRespecCost === 'function' ? Game.getRespecCost() : 100;
         const clinicMeta = cid === 'new_arroyo'
             ? { title: 'KRÄUTER-KLINIK', sub: 'OASE NEU-ARROYO · DR. ZIMMERMANN & FELDMEDIZIN' }
             : (cid === 'steel_citadel'
@@ -35,7 +36,7 @@ Object.assign(UI, {
                 <button type="button" class="action-button pip-back-btn" onclick="UI.renderCity()">ZURÜCK</button>
             </div>
             
-            <div class="flex flex-col items-center justify-center gap-4 text-center pb-4 my-auto">
+            <div class="flex-1 overflow-y-auto custom-scroll flex flex-col items-center justify-center gap-3.5 text-center pb-4">
                 <img src="assets/town-clinic.jpg" alt="Klinik" class="w-24 h-24 object-contain artwork-soft">
                 
                 <div class="pip-subpanel p-4 w-full max-w-md border-2 border-green-700">
@@ -57,9 +58,53 @@ Object.assign(UI, {
                 <button type="button" onclick="Game.heal()" class="action-button w-full max-w-md py-3 text-xl border-2 border-[#39ff14] text-[#39ff14] font-bold" ${Game.state.caps < clinicCost ? 'disabled' : ''}>
                     KOMPLETTBEHANDLUNG (${clinicCost} KK${Game.state.hardcoreMode ? ' · HARTER MODUS' : ''})
                 </button>
+
+                <div class="w-full max-w-md border border-cyan-800/80 bg-[#021010]/80 p-3 text-left space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-cyan-300 tracking-widest uppercase">🧬 NEURAL-RESPEC (NEUVERTEILUNG)</span>
+                        <span class="text-xs font-mono text-yellow-300">${respecCost} KK</span>
+                    </div>
+                    <div class="text-[11px] font-mono text-green-300/85 leading-snug">
+                        Setzt alle vergebenen <b class="text-[#39ff14]">S.P.E.C.I.A.L.-Attribute</b> &amp; <b class="text-yellow-300">Perks</b> komplett zurück, damit du deinen Build neu ausrichten kannst.
+                    </div>
+                    <button type="button" id="btn-clinic-respec-open" class="action-button w-full py-2 text-sm border-cyan-500 text-cyan-300 font-bold" ${Game.state.caps < respecCost ? 'disabled' : ''}>
+                        🧬 S.P.E.C.I.A.L. &amp; PERKS NEU VERTEILEN (${respecCost} KK)
+                    </button>
+                    <div id="clinic-respec-confirm" class="hidden border border-yellow-500/80 bg-black/80 p-2.5 space-y-2">
+                        <div class="text-xs font-mono text-yellow-300">Alle S.P.E.C.I.A.L.-Punkte (Basis auf 1) &amp; Perks für <b>${respecCost} KK</b> zurücksetzen?</div>
+                        <div class="flex gap-2">
+                            <button type="button" id="btn-clinic-respec-confirm" class="action-button flex-1 py-1.5 text-xs border-yellow-400 text-yellow-300 font-bold">✓ BESTÄTIGEN</button>
+                            <button type="button" id="btn-clinic-respec-cancel" class="action-button flex-1 py-1.5 text-xs border-green-800 text-green-400">ABBRECHEN</button>
+                        </div>
+                    </div>
+                </div>
             </div>
         `;
         view.appendChild(wrapper);
+
+        const openBtn = wrapper.querySelector('#btn-clinic-respec-open');
+        const confirmBox = wrapper.querySelector('#clinic-respec-confirm');
+        const confirmBtn = wrapper.querySelector('#btn-clinic-respec-confirm');
+        const cancelBtn = wrapper.querySelector('#btn-clinic-respec-cancel');
+        if (openBtn && confirmBox) {
+            openBtn.onclick = () => {
+                confirmBox.classList.remove('hidden');
+                openBtn.classList.add('hidden');
+            };
+        }
+        if (cancelBtn && confirmBox && openBtn) {
+            cancelBtn.onclick = () => {
+                confirmBox.classList.add('hidden');
+                openBtn.classList.remove('hidden');
+            };
+        }
+        if (confirmBtn) {
+            confirmBtn.onclick = () => {
+                if (typeof Game.respecCharacter === 'function' && Game.respecCharacter()) {
+                    if (typeof UI.renderStats === 'function') UI.renderStats('special');
+                }
+            };
+        }
     },
 
   // ==========================================
@@ -223,11 +268,46 @@ Object.assign(UI, {
         if (tab === 'create') {
             const recipes = Game.recipes || [];
             const known = Game.state.knownRecipes || [];
-            let knownCount = 0; 
+            const activeFilter = UI.craftFilter || 'all';
+            const filterDefs = [
+                { id: 'all', label: 'ALLE' },
+                { id: 'ammo', label: 'MUNITION & GRANATEN' },
+                { id: 'med', label: 'MED & TAKTIK' },
+                { id: 'gear', label: 'GEAR & WAFFEN' },
+                { id: 'mods', label: 'MODS' }
+            ];
+            const filterBar = document.createElement('div');
+            filterBar.className = 'flex flex-wrap gap-1.5 pb-1';
+            filterBar.innerHTML = filterDefs.map(f => {
+                const isActive = activeFilter === f.id;
+                return `<button type="button" data-craft-filter="${f.id}" class="text-[11px] font-mono px-2.5 py-1 border ${isActive ? 'border-[#39ff14] bg-green-900/50 text-[#39ff14] font-bold' : 'border-green-900/70 bg-black/60 text-green-500 hover:border-green-600'}">${f.label}</button>`;
+            }).join('');
+            filterBar.querySelectorAll('button[data-craft-filter]').forEach(btn => {
+                btn.onclick = () => {
+                    UI.craftFilter = btn.getAttribute('data-craft-filter');
+                    UI.renderCrafting('create');
+                };
+            });
+            listContent.appendChild(filterBar);
 
+            const matchFilter = (r) => {
+                if (activeFilter === 'all') return true;
+                if (activeFilter === 'ammo') return r.type === 'ammo';
+                if (activeFilter === 'med') return r.type === 'med' || r.type === 'tool';
+                if (activeFilter === 'gear') return r.type === 'gear' || r.type === 'weapon';
+                if (activeFilter === 'mods') return r.type === 'weapon_mod' || r.type === 'armor_mod';
+                return true;
+            };
+
+            const entries = [];
+            let lockedBlueprintCount = 0;
             recipes.forEach(recipe => {
                 if(recipe.type === 'cooking') return; 
-                if(!known.includes(recipe.id) && recipe.lvl > 1) return; 
+                if(!known.includes(recipe.id) && recipe.lvl > 1) {
+                    lockedBlueprintCount++;
+                    return;
+                }
+                if(!matchFilter(recipe)) return;
 
                 // Zelt-Rezept ausblenden, wenn schon vorhanden (da permanent)
                 if (recipe.out === 'camp_kit') {
@@ -236,9 +316,8 @@ Object.assign(UI, {
                     if (hasKit || hasBuilt) return;
                 }
 
-                knownCount++;
-
-                const outItem = (recipe.out === 'AMMO' ? {name: "10x Munition"} : Game.items[recipe.out]) || {name: "Unbekanntes Item"};
+                const outId = recipe.out === 'AMMO' ? 'ammo' : recipe.out;
+                const outItem = (recipe.out === 'AMMO' ? (Game.items['ammo'] || {name: "Munition"}) : Game.items[recipe.out]) || {name: "Unbekanntes Item"};
                 let reqHtml = '';
                 let canCraft = true;
                 
@@ -247,22 +326,42 @@ Object.assign(UI, {
                     const invHave = Game.state.inventory.reduce((n, i) => n + (i.id === reqId ? i.count : 0), 0);
                     const reqDef = Game.items[reqId];
                     const fromEquippedBp = Boolean(outItem.type === 'back' && reqDef && reqDef.type === 'back' && invHave < countNeeded && Game.state.equip && Game.state.equip.back && Game.state.equip.back.id === reqId);
-                    const countHave = fromEquippedBp ? countNeeded : invHave;
+                    const eqSlot = reqDef && (reqDef.type === 'weapon' ? 'weapon' : (reqDef.type === 'body' ? 'body' : null));
+                    const fromEquippedGear = Boolean(!fromEquippedBp && eqSlot && countNeeded === 1 && invHave === 0 && outItem.type === reqDef.type && Game.state.equip && Game.state.equip[eqSlot] && Game.state.equip[eqSlot].id === reqId);
+                    const countHave = (fromEquippedBp || fromEquippedGear) ? countNeeded : invHave;
                     const reqName = reqDef ? reqDef.name : reqId;
                     let color = "text-green-400";
                     if (countHave < countNeeded) { canCraft = false; color = "text-red-400 font-bold"; }
-                    reqHtml += `<div class="${color} text-xs uppercase">• ${reqName}: ${countHave}/${countNeeded}${fromEquippedBp ? ' (ANGELEGT)' : ''}</div>`;
+                    reqHtml += `<div class="${color} text-xs uppercase">• ${reqName}: ${countHave}/${countNeeded}${(fromEquippedBp || fromEquippedGear) ? ' (ANGELEGT)' : ''}</div>`;
                 }
                 
-                if(Game.state.lvl < recipe.lvl) { canCraft = false; reqHtml += `<div class="text-red-400 text-xs mt-1 font-bold">Benötigt Level ${recipe.lvl}</div>`; }
+                const lvlOk = (Game.state.lvl || 1) >= recipe.lvl;
+                if(!lvlOk) { canCraft = false; reqHtml += `<div class="text-amber-400 text-xs mt-1 font-bold">🔒 Ab Level ${recipe.lvl}</div>`; }
+                entries.push({ recipe, outId, outItem, reqHtml, canCraft, lvlOk });
+            });
+
+            entries.sort((a, b) => {
+                if (a.canCraft !== b.canCraft) return a.canCraft ? -1 : 1;
+                if (a.lvlOk !== b.lvlOk) return a.lvlOk ? -1 : 1;
+                return (a.recipe.lvl || 1) - (b.recipe.lvl || 1);
+            });
+
+            entries.forEach(({ recipe, outId, outItem, reqHtml, canCraft }) => {
+                const countLabel = (recipe.count || 1) > 1 ? `${recipe.count}× ` : (recipe.out === 'AMMO' ? '10× ' : '');
+                const statBits = [];
+                if (outItem.baseDmg) statBits.push(`${outItem.baseDmg} DMG`);
+                if (outItem.def) statBits.push(`${outItem.def} DEF`);
+                if (outItem.slots) statBits.push(`+${outItem.slots} Slots`);
+                if (outItem.cost) statBits.push(`${outItem.cost * (recipe.count || 1)} KK`);
+                const metaHtml = statBits.length ? `<span class="text-[11px] font-mono text-green-400/80 ml-1">(${statBits.join(' · ')})</span>` : '';
 
                 const div = document.createElement('div');
                 div.className = `border ${canCraft ? 'border-green-600 bg-[#020d02]' : 'border-green-900/50 bg-[#010601] opacity-60'} p-3 flex justify-between items-center gap-3`;
                 div.innerHTML = `
                     <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                            ${UI.itemSymbol(recipe.out, outItem.type, 'mittel')}
-                            <div class="font-bold ${canCraft ? 'text-yellow-400' : 'text-green-700'} text-lg truncate">${outItem.name}</div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            ${UI.itemSymbol(outId, outItem.type, 'mittel')}
+                            <div class="font-bold ${canCraft ? 'text-yellow-400' : 'text-green-700'} text-lg truncate">${countLabel}${outItem.name}${metaHtml}</div>
                         </div>
                         <div class="grid grid-cols-2 gap-x-4 mt-1 border-l-2 border-green-800 pl-2">${reqHtml}</div>
                     </div>
@@ -270,7 +369,13 @@ Object.assign(UI, {
                 `;
                 listContent.appendChild(div);
             });
-            if(knownCount === 0) listContent.innerHTML = '<div class="text-green-700 italic mt-10 text-center">Keine bekannten Baupläne.</div>';
+            if(entries.length === 0) listContent.innerHTML += '<div class="text-green-700 italic mt-10 text-center">Keine passenden Baupläne in dieser Kategorie.</div>';
+            if (lockedBlueprintCount > 0) {
+                const lockHint = document.createElement('div');
+                lockHint.className = 'text-[11px] font-mono text-amber-300/85 border border-amber-900/60 bg-[#0b0800] px-3 py-2 mt-2';
+                lockHint.textContent = `🔒 ${lockedBlueprintCount} weitere Spezial-Baupläne lassen sich über das Schwarze Brett (Boss-Kopfgelder) & Bauplan-Funde freischalten.`;
+                listContent.appendChild(lockHint);
+            }
         } else if (tab === 'mod') {
             const modsInInv = [];
             const armorModsInInv = [];
@@ -575,7 +680,17 @@ Object.assign(UI, {
                 scrappables.forEach(entry => {
                     const isLeg = Boolean(entry.item.isLegendary || (entry.item.props && entry.item.props.legendaryAffix));
                     const hasMods = Boolean(entry.item.mods && Object.values(entry.item.mods).some(Boolean));
+                    let estValue = entry.def.cost || 10;
+                    if (isLeg) estValue *= 2;
+                    const perkLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('scrapper') : 0;
+                    const mcLvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel('master_crafter') : 0;
+                    const estScrap = Math.max(1, Math.floor(estValue / 10)) + perkLvl + mcLvl;
+                    const isComplex = ['weapon', 'junk', 'tool'].includes(entry.def.type);
+                    const yieldParts = [`~${estScrap}× Schrottmetall`];
+                    if (isComplex) yieldParts.push(mcLvl >= 2 ? '1+ Schrauben' : 'Chance auf Schrauben');
+                    if (estValue >= 100) yieldParts.push('Chance auf Plastik');
                     const bonusBadges = [
+                        `<span class="text-[10px] font-mono px-1.5 py-0.5 border border-green-800 text-green-300 bg-black/50">Ertrag: ${yieldParts.join(' · ')}</span>`,
                         isLeg ? '<span class="text-[10px] font-mono px-1.5 py-0.5 border border-yellow-500 text-yellow-300 bg-yellow-950/30">★ +1× LEGENDÄRES MODUL</span>' : '',
                         hasMods ? '<span class="text-[10px] font-mono px-1.5 py-0.5 border border-cyan-600 text-cyan-300 bg-cyan-950/30">🔧 RETTET VERBAUTE MODS</span>' : ''
                     ].filter(Boolean).join(' ');
@@ -584,7 +699,7 @@ Object.assign(UI, {
                     div.innerHTML = `
                         <div class="min-w-0 flex-1">
                             ${UI.itemReihe(entry.item, entry.def, isLeg ? 'text-yellow-300' : 'text-yellow-400', 'mittel')}
-                            ${bonusBadges ? `<div class="flex flex-wrap gap-1 mt-1">${bonusBadges}</div>` : ''}
+                            <div class="flex flex-wrap gap-1 mt-1">${bonusBadges}</div>
                         </div>
                         <button type="button" class="action-button px-3 py-1 text-sm font-bold border-yellow-500 text-yellow-400 shrink-0" onclick="Game.scrapItem(${entry.idx})">ZERLEGEN</button>
                     `;
@@ -1185,7 +1300,7 @@ Object.assign(UI, {
                     id: 'tark', icon: '⚒️', name: 'Meisterschmied Tark', role: 'WAFFENMEISTER',
                     line: comp && comp.id === 'ede'
                         ? '„Ein echter Enklave-Augenbot?! ED-E summt ja wie am ersten Tag!“'
-                        : '„An unserer Panzer-Werkbank kombinierst du bis zu 3 Waffen-Mods, 2 Rüstungs-Mods und Legendäre Veredelung (★).“',
+                        : '„An unserer Panzer-Werkbank kombinierst du bis zu 4 Waffen-Mods, 3 Rüstungs-Mods, +0 bis +5 Upgrades und Legendäre Veredelung (★).“',
                     tip: 'Seltene Mods & Legendäre Module findest du in Dungeons (Ebene 3) oder über das Modding-Tutorial (❓) an der Werkbank.',
                     gift: { item: 'junk_metal', count: 3, label: '3× Schrottmetall' }
                 },

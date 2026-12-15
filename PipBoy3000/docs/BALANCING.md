@@ -42,7 +42,7 @@ Stand: Version 15.06
 | Jagdgewehr | 20 | 20 | .308-Munition | 1 | 3.00 KK | 230 | 11.50 |
 | Ripper | 18 | 18 | — | 1 | 0.00 KK | 420 | 23.33 |
 | Nagelschläger | 16 | 16 | — | 1 | 0.00 KK | 150 | 9.38 |
-| 10mm Karabiner | 16 | 16 | 10mm-Munition | 2 | 4.00 KK | 195 | 12.19 |
+| 10mm Karabiner | 16 | 16 | 10mm-Munition | 2 | 4.00 KK | 220 | 13.75 |
 | Alu-Schläger | 13 | 13 | — | 1 | 0.00 KK | 120 | 9.23 |
 | Machete | 12 | 12 | — | 1 | 0.00 KK | 80 | 6.67 |
 | Rohr-Sniper | 12 | 12 | Schrott-Munition (.38) | 2 | 2.00 KK | 60 | 5.00 |
@@ -66,7 +66,7 @@ Katalog- und Kampfwert stimmen bei 51 von 51 Waffen überein.
 Günstigste Leistung: **Nudelholz** (1.67 KK pro Schadenspunkt).
 Teuerste Leistung: **Gauss-Gewehr** (38.97 KK pro Schadenspunkt).
 
-Preis gegen Schaden: Steigung 36.45 KK pro Schadenspunkt, Korrelation r = 0.92.
+Preis gegen Schaden: Steigung 36.43 KK pro Schadenspunkt, Korrelation r = 0.92.
 Der Preis folgt dem Schaden fast linear — es gibt keine Waffe, die ihr Geld nicht wert ist.
 
 ## 2. Rüstung
@@ -136,31 +136,34 @@ Die END- und AGI-Boni wirken trotzdem: END erhöht die Maximal-HP, AGI senkt die
 | Zähigkeit | 5 | +10 Max HP pro Stufe. | ja |
 | Sanitäter | 5 | +20% Heilung durch Stimpacks pro Stufe. | ja |
 | Rad-Resistenz | 5 | -10% Strahlungsaufnahme pro Stufe. | ja |
-| Starker Rücken | 5 | +2 Inventar-Slots pro Stufe. | ja |
+| Starker Rücken | 5 | +5 Inventar-Slots pro Stufe. | ja |
+| Eiserner Magen | 3 | -20% Strahlung durch rohe Nahrung, Getränke & Wasserstellen pro Stufe. | ja |
 | Schatzsucher | 5 | +10% mehr Kronkorken finden pro Stufe. | ja |
 | Wiederverwerter | 3 | Höhere Chance auf seltene Teile beim Zerlegen. | ja |
 | Heller Kopf | 5 | +5% Erfahrungspunkte (XP) pro Stufe. | ja |
 | Mysteriöser Fremder | 5 | +2% Krit-Chance im V.A.T.S. pro Stufe. | ja |
 | Revolverheld | 5 | +10% Schaden mit Schusswaffen pro Stufe. | ja |
 | Schläger | 5 | +10% Schaden im Nahkampf pro Stufe. | ja |
+| Präzisionsschütze | 3 | +10% Kopfschuss-Schaden & +4% Kopfschuss-Trefferchance im V.A.T.S. pro Stufe. | ja |
 | Meister-Tüftler | 3 | +1 Bonus-Ausbeute beim Munitions-, Chem- & Koch-Craften sowie +1 Schrott (und ab Stufe 2 +1 Schraube) beim Zerlegen pro Stufe. | ja |
+| Ödland-Sternekoch | 3 | -4% Verschmor-Risiko beim Kochen & +20% Heilung durch gekochte Gerichte pro Stufe. | ja |
 | Sprengmeister | 3 | +25% Granatenschaden (Splitter, EMP, Blend) pro Stufe im V.A.T.S. | ja |
 | Nachtpirscher | 3 | +10% V.A.T.S.-Schaden & +4% Krit-Chance bei Nacht (20:00–06:00) pro Stufe. | ja |
 | Karawanen-Liebling | 3 | -5% Einkaufspreise & +10% Verkaufspreise bei Händlern pro Stufe. | ja |
 
-Alle 14 Perks werden im Code gelesen.
+Alle 17 Perks werden im Code gelesen.
 
 ## 4. SPECIAL
 
 | Wert | gelesen an | Anzahl | Boni aus Rüstung |
 |---|---|---:|---:|
-| STR | `src/game/game_combat.js:818`<br>`src/ui/ui_desktop_dock.js:266`<br>`src/ui/ui_view_town.js:1495` | 3 | 19 |
-| PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:733`<br>`src/game/game_combat.js:983`<br>`src/ui/ui_view_combat.js:82` | 6 | 16 |
-| END | `src/game/game_core.js:254`<br>`src/game/game_world_logic.js:749` | 2 | 76 |
-| CHA | `src/game/game_world_logic.js:840`<br>`src/game/world_air.js:447` | 2 | 3 |
-| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_inv_logic.js:1261` | 4 | 8 |
-| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1090`<br>`src/ui/ui_view_town.js:1496` | 3 | 2 |
-| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:1354`<br>`src/game/game_core.js:260`<br>`src/ui/ui_render_minigames.js:338` | 5 | 2 |
+| STR | `src/game/game_combat.js:822`<br>`src/ui/ui_desktop_dock.js:266`<br>`src/ui/ui_render_views.js:340`<br>`src/ui/ui_view_town.js:1610` | 4 | 19 |
+| PER | `src/data/data_minigames.js:222`<br>`src/data/data_minigames.js:423`<br>`src/data/data_minigames.js:883`<br>`src/game/game_combat.js:733`<br>`src/game/game_combat.js:991`<br>`src/ui/ui_view_combat.js:82` | 6 | 16 |
+| END | `src/game/game_core.js:254`<br>`src/game/game_world_logic.js:756`<br>`src/ui/ui_render_views.js:343` | 3 | 76 |
+| CHA | `src/game/game_world_logic.js:847`<br>`src/game/world_air.js:447`<br>`src/ui/ui_render_views.js:344` | 3 | 3 |
+| INT | `src/data/data_minigames.js:106`<br>`src/data/data_minigames.js:528`<br>`src/data/data_minigames.js:703`<br>`src/game/game_core.js:445`<br>`src/game/game_inv_logic.js:1282`<br>`src/ui/ui_render_views.js:341` | 6 | 8 |
+| AGI | `src/data/data_minigames.js:422`<br>`src/game/game_combat.js:1098`<br>`src/game/game_combat.js:1401`<br>`src/ui/ui_render_views.js:342`<br>`src/ui/ui_view_town.js:1611` | 5 | 2 |
+| LUC | `src/data/data_minigames.js:349`<br>`src/data/data_minigames.js:884`<br>`src/game/game_combat.js:1362`<br>`src/game/game_core.js:260`<br>`src/ui/ui_render_minigames.js:338` | 5 | 2 |
 
 ## 5. Verbrauchsgüter
 
@@ -282,7 +285,7 @@ kommt mit rund 16 RAD durch - etwa ein halbes RadAway.
 
 ## 10. Fazit
 
-Das Spiel hat 51 Waffen, 48 Rüstungsteile, 14 Perks,
+Das Spiel hat 51 Waffen, 48 Rüstungsteile, 17 Perks,
 25 Verbrauchsgüter und 19 Monster.
 
 - ✓ Rüstung mindert Schaden

@@ -6,6 +6,83 @@ Object.assign(UI, {
         active: false, id: null, startX: 0, startY: 0, currentX: 0, currentY: 0, moveDir: { x: 0, y: 0 }, timer: null
     },
 
+    _newCharSpecialDraft: { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 },
+
+    resetNewCharSpecial: function(preset = 'balanced') {
+        const presets = {
+            balanced: { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 },
+            sniper:   { STR: 3, PER: 8, END: 4, CHA: 3, INT: 5, AGI: 7, LUC: 5 },
+            brawler:  { STR: 8, PER: 4, END: 7, CHA: 3, INT: 4, AGI: 5, LUC: 4 },
+            crafter:  { STR: 4, PER: 5, END: 4, CHA: 5, INT: 8, AGI: 4, LUC: 5 },
+            trader:   { STR: 4, PER: 4, END: 4, CHA: 8, INT: 5, AGI: 4, LUC: 6 }
+        };
+        const chosen = presets[preset] || presets.balanced;
+        this._newCharSpecialDraft = { ...chosen };
+        this._newCharSpecialPreset = preset;
+        this.renderNewCharSpecial();
+    },
+
+    adjustNewCharSpecial: function(key, delta) {
+        const draft = this._newCharSpecialDraft || (this._newCharSpecialDraft = { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 });
+        const cur = Number(draft[key] || 5);
+        const totalUsed = Object.values(draft).reduce((s, v) => s + Number(v || 0), 0);
+        const rem = 35 - totalUsed;
+        if (delta > 0 && (cur >= 10 || rem <= 0)) return;
+        if (delta < 0 && cur <= 1) return;
+        draft[key] = cur + delta;
+        this._newCharSpecialPreset = 'custom';
+        this.renderNewCharSpecial();
+    },
+
+    renderNewCharSpecial: function() {
+        const rowsEl = document.getElementById('new-char-special-rows');
+        const poolEl = document.getElementById('new-char-special-pool');
+        if (!rowsEl || !poolEl) return;
+        const draft = this._newCharSpecialDraft || { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 };
+        const totalUsed = Object.values(draft).reduce((s, v) => s + Number(v || 0), 0);
+        const rem = 35 - totalUsed;
+        poolEl.textContent = `REST: ${rem} PKT`;
+        poolEl.className = `text-xs font-mono font-bold ${rem > 0 ? 'text-yellow-400 animate-pulse' : 'text-green-400'}`;
+
+        document.querySelectorAll('[data-special-preset]').forEach(btn => {
+            const on = btn.dataset.specialPreset === this._newCharSpecialPreset;
+            btn.classList.toggle('bg-[#39ff14]', on);
+            btn.classList.toggle('text-black', on);
+            btn.classList.toggle('font-bold', on);
+            btn.classList.toggle('text-green-300', !on);
+        });
+
+        const shortInfo = {
+            STR: 'Nahkampf + Slots',
+            PER: 'V.A.T.S.-Treffer',
+            END: 'Max-HP + RAD-Schutz',
+            CHA: 'Preise + Begleiter',
+            INT: '+XP + Kochen + Hack',
+            AGI: 'Ausweichen + Flucht',
+            LUC: 'Krit + Würfelspiel'
+        };
+        rowsEl.innerHTML = Object.keys(shortInfo).map(k => {
+            const val = Number(draft[k] || 5);
+            return `<div class="flex items-center justify-between gap-2 border-b border-green-900/40 py-0.5">
+                <div class="flex items-baseline gap-1.5 min-w-0">
+                    <span class="text-[#39ff14] font-bold w-8">${k}</span>
+                    <span class="text-[10px] text-green-500 truncate">${shortInfo[k]}</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" data-special-step="${k}:-1" class="w-6 h-5 border border-green-700 text-green-300 hover:bg-green-900/60 font-bold leading-none" ${val <= 1 ? 'disabled' : ''}>-</button>
+                    <span class="w-5 text-center text-yellow-300 font-bold">${val}</span>
+                    <button type="button" data-special-step="${k}:1" class="w-6 h-5 border border-green-700 text-green-300 hover:bg-green-900/60 font-bold leading-none" ${val >= 10 || rem <= 0 ? 'disabled' : ''}>+</button>
+                </div>
+            </div>`;
+        }).join('');
+        rowsEl.querySelectorAll('[data-special-step]').forEach(btn => {
+            btn.onclick = () => {
+                const [k, d] = btn.dataset.specialStep.split(':');
+                this.adjustNewCharSpecial(k, Number(d));
+            };
+        });
+    },
+
     initInput: function() {
         // --- AUTHENTIFIZIERUNG ---
         if(this.els.btnLogin) this.els.btnLogin.onclick = () => this.attemptLogin();
@@ -39,6 +116,13 @@ Object.assign(UI, {
         });
         
         // --- CHARAKTER ERSTELLUNG ---
+        document.querySelectorAll('[data-special-preset]').forEach(btn => {
+            btn.addEventListener('click', () => this.resetNewCharSpecial(btn.dataset.specialPreset));
+        });
+        if (document.getElementById('new-char-special-rows')) {
+            this.resetNewCharSpecial('balanced');
+        }
+
         if(this.els.inputNewCharName) {
             this.els.inputNewCharName.addEventListener("keydown", (e) => {
                 e.stopPropagation(); 
@@ -92,9 +176,18 @@ Object.assign(UI, {
                     }
 
                     // 4. Alles OK -> Spiel starten
+                    const draftStats = this._newCharSpecialDraft || { STR: 5, PER: 5, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 };
+                    const totalDraft = Object.values(draftStats).reduce((s, v) => s + Number(v || 0), 0);
+                    if (totalDraft !== 35) {
+                        UI.showInfoDialog("S.P.E.C.I.A.L. UNVOLLSTÄNDIG", `Bitte verteile alle <b>${35 - totalDraft}</b> verbleibenden Startpunkte auf deine Attribute.`);
+                        btn.textContent = originalText;
+                        btn.disabled = false;
+                        btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                        return;
+                    }
                     const hardcoreMode = Boolean(this.els.chkHardcoreMode && this.els.chkHardcoreMode.checked);
                     this.els.newCharOverlay.classList.add('hidden');
-                    this.startGame(null, this.selectedSlot, name, { hardcoreMode });
+                    this.startGame(null, this.selectedSlot, name, { hardcoreMode, stats: { ...draftStats } });
                     
                     // Cleanup
                     btn.textContent = originalText;

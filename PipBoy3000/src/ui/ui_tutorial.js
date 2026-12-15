@@ -114,7 +114,7 @@ const SCHRITTE = [
   {
     id: 'charakter',
     titel: 'CHARAKTER, S.P.E.C.I.A.L. & LOADOUTS',
-    text: 'Im Charakter-Fenster verwaltest du unter STATUS deine 7 Slots, 2 speicherbare Ausrüstungs-Loadouts (⚔️ KAMPF & ☢️ ÖDLAND), Begleiter, 12 Ödland-Abzeichen & Chronik. Unter S.P.E.C.I.A.L. (bis 20, ab 10 Soft-Cap mit 2 Punkten) & PERKS (14 Spezialtalente) verbesserst du deinen Überlebenden.',
+    text: 'Im Charakter-Fenster verwaltest du unter STATUS deine 7 Slots, alle Kampf-/Überlebenswerte, 2 speicherbare Ausrüstungs-Loadouts (⚔️ KAMPF & ☢️ ÖDLAND), Begleiter, 12 Ödland-Abzeichen & Chronik. Unter S.P.E.C.I.A.L. (Start-Build wählbar, bis 20 mit Soft-Cap ab 10, Live-Effekte inkl. Boni & Klinik-Respec) sowie PERKS (alle 2 Level 1 Punkt, 17 Spezialtalente in 3 Kategorien) formst du deinen Build.',
     ziel: '#btn-char',
     weiter: 'CHARAKTER ÖFFNEN',
     oeffnet: 'switchView',
@@ -135,8 +135,8 @@ const SCHRITTE = [
   },
   {
     id: 'lager',
-    titel: 'ZELT-LAGER, EREIGNISSE & RAD-WOLKEN',
-    text: 'Im freien Ödland schlägst du über das Zelt-Symbol deinen wiederverwendbaren Zelt-Bausatz (C.A.M.P.) auf: Brate Fleisch, koche Rezepte (Ödland-Eintopf, Nuka-Boost), schlafe mit RAD-Vorschau und nutze die Lagertruhe — Ausbaustufe (bis Lvl 10) und Truheninhalt reisen beim Abbau mit! Achte unterwegs auf sichtbare [!]-Ereignisfelder sowie wandernde RAD-Wolken (Gasmaske schützt!).',
+    titel: 'ZELT-LAGER, MONSTER-KÜCHE & RAD-WOLKEN',
+    text: 'Im freien Ödland schlägst du über das Zelt-Symbol deinen wiederverwendbaren Zelt-Bausatz (C.A.M.P.) auf: Koche 15 Gerichte in 3 Methoden (🔥 Braten, 🍲 Eintopf, 🧪 Kochen — inkl. Gecko, Cazador, Nachtpirscher, Schlinger & Todeskralle!), schlafe mit RAD-Vorschau und nutze die Lagertruhe (Stufe bis Lvl 10 & Truhe reisen mit!). Achtung: Beim Kochen kann ab und an etwas zu verkohltem Fleisch verschmoren — Lager-Ausbau, INT & Meister-Tüftler senken das Risiko! Achte unterwegs zudem auf [!]-Ereignisfelder & RAD-Wolken.',
     ziel: null,
     weiter: 'VERSTANDEN',
     pruefung: null
@@ -155,7 +155,7 @@ const SCHRITTE = [
   {
     id: 'staedte_modding',
     titel: '3 STÄDTE, WERKBANK & ENDGAME',
-    text: 'Besuche Rusty Springs (C), Oase Neu-Arroyo (O) & Stahl-Zitadelle (Z) für Läden, Kliniken, Schwarzes Brett (inkl. ⭐ Tages-Herausforderung), Begleiter (Rex, ED-E, Boone) & Stadtruf (Rabatte + Gratis-Karawanen-Schnellreise ab Verbündeter). An der Werkbank nutzt du HERSTELLEN, MODDEN (3 Waffen-/2 Rüstungs-Slots, Synergien 2/3 & 3/3, Legendäre Veredelung ★ & eigenes Modding-Tutorial) sowie ZERLEGEN. Fahrende Karawanen (N) bieten seltene Mods; 5 Dungeons (3 Ebenen + Endbosse, Endgame bis Ebene 5), Geisterstadt (G) & Apex-Weltbosse (Lvl 8+) warten!',
+    text: 'Besuche Rusty Springs (C), Oase Neu-Arroyo (O) & Stahl-Zitadelle (Z) für Läden, Kliniken (Heilung & 🧬 Neural-Respec für S.P.E.C.I.A.L./Perks), Schwarzes Brett (inkl. ⭐ Tages-Herausforderung & Spezial-Bauplänen), Begleiter (Rex, ED-E, Boone) & Stadtruf (Rabatte + Gratis-Karawanen-Schnellreise ab Verbündeter). An der Werkbank nutzt du HERSTELLEN (mit Kategorie-Filtern & Direkt-Upgrade angelegter Ausrüstung), MODDEN (4 Waffen-/3 Rüstungs-Slots, Synergien bis MEISTERWERK 4/4, +0..+5 Upgrades, Legendäre Veredelung ★ & Modding-Tutorial) sowie ZERLEGEN (mit Ertrags-Vorschau). Karawanen (N), 5 Dungeons (bis Ebene 5), Geisterstadt (G) & Apex-Weltbosse (Lvl 8+) warten!',
     ziel: null,
     weiter: 'WEITER',
     pruefung: null

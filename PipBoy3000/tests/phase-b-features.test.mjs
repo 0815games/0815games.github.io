@@ -1262,7 +1262,7 @@ test('19. Welle 4: Späte Mods (Schalldämpfer/Kryo/Keramik/Exo), 4 neue Perks &
   assert.equal(Game.getMaxSlots(), slotsBeforeExo + 8, 'Exo-Tragegestell gibt +8 Inventar-Slots');
 
   // 2. Alle 14 Perks vorhanden & aktiv
-  assert.equal(GameData.perks.length, 14);
+  assert.equal(GameData.perks.length, 17);
   // Meister-Tüftler: +2 Bonus bei Munition/Granaten-Crafting & +2 Schrott (+1 Schraube) beim Zerlegen
   const fragBefore = Game.state.inventory.filter(i => i.id === 'frag_grenade').reduce((s, i) => s + i.count, 0);
   Game.craftItem('craft_frag_grenade');

@@ -453,6 +453,8 @@ Object.assign(UI, {
                         let stats = [];
                         if(item.cost) stats.push(`<span class="text-yellow-400">${item.cost} KK</span>`);
                         if(item.baseDmg) stats.push(`<span class="text-red-400">DMG ${item.baseDmg}</span>`);
+                        if(item.def) stats.push(`<span class="text-green-400">DEF ${item.def}</span>`);
+                        if(item.slots) stats.push(`<span class="text-amber-300">+${item.slots} SLOTS</span>`);
                         if(item.val && item.effect) stats.push(`<span class="text-blue-300">${item.effect.toUpperCase()} ${item.val > 0 ? '+' : ''}${item.val}</span>`);
                         if(item.bonus) stats.push(`<span class="text-cyan-300">${JSON.stringify(item.bonus).replace(/["{}]/g, '').replace(/:/g, '+')}</span>`);
                         const searchStr = `${item.name} ${item.type} ${item.desc || ''}`.toLowerCase().replace(/"/g, '&quot;');
@@ -474,32 +476,49 @@ Object.assign(UI, {
         } 
         else if (category === 'crafting') {
             if (Game.recipes && Game.recipes.length > 0) {
+                const wbCount = Game.recipes.filter(r => r.type !== 'cooking').length;
+                const cookCount = Game.recipes.filter(r => r.type === 'cooking').length;
+                const bpCount = Game.recipes.filter(r => r.type !== 'cooking' && r.lvl > 1 && !(Game.state.knownRecipes && Game.state.knownRecipes.includes(r.id))).length;
                 html += `
-                    <div class="border border-green-700 bg-black/85 p-2.5 mb-3 sticky top-0 z-10">
+                    <div class="border border-green-700 bg-black/85 p-2.5 mb-3 sticky top-0 z-10 space-y-2">
                         <input id="wiki-crafting-search" type="search" placeholder="BAUPLÄNE DURCHSUCHEN (PRODUKT ODER ZUTATEN)..." class="w-full bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
+                        <div class="flex flex-wrap gap-1.5 text-[11px] font-mono">
+                            <button type="button" data-crafting-filter="all" class="px-2 py-0.5 border border-[#39ff14] bg-[#39ff14] text-black font-bold">ALLE (${Game.recipes.length})</button>
+                            <button type="button" data-crafting-filter="workbench" class="px-2 py-0.5 border border-green-700 text-green-300 hover:border-[#39ff14]">🔧 WERKBANK (${wbCount})</button>
+                            <button type="button" data-crafting-filter="cooking" class="px-2 py-0.5 border border-amber-700 text-amber-300 hover:border-amber-400">🔥 LAGERFEUER (${cookCount})</button>
+                            ${bpCount > 0 ? `<button type="button" data-crafting-filter="locked" class="px-2 py-0.5 border border-yellow-700 text-yellow-300 hover:border-yellow-400">📜 UNBEKANNT (${bpCount})</button>` : ''}
+                        </div>
                     </div>`;
+                const methodMap = { roast: '🔥 BRATEN', stew: '🍲 EINTOPF', boil: '🧪 KOCHEN' };
                 const list = [...Game.recipes].sort((a,b) => a.lvl - b.lvl);
                 list.forEach(r => {
-                    const isKnown = (Game.state.knownRecipes && Game.state.knownRecipes.includes(r.id)) || r.lvl <= 1;
-                    const item = Game.items[r.out];
-                    const outName = r.out === "AMMO" ? "Munition x10" : (item ? item.name : r.out);
+                    const isKnown = (Game.state.knownRecipes && Game.state.knownRecipes.includes(r.id)) || r.lvl <= 1 || r.type === 'cooking';
+                    const outId = r.out === 'AMMO' ? 'ammo' : r.out;
+                    const item = Game.items[outId];
+                    const qty = (r.count || 1) > 1 ? `${r.count}× ` : (r.out === 'AMMO' ? '10× ' : '');
+                    const outName = r.out === "AMMO" ? "10× Munition" : `${qty}${item ? item.name : r.out}`;
+                    const isCook = r.type === 'cooking';
+                    const stationTag = isCook ? 'LAGERFEUER' : 'WERKBANK';
+                    const methodLabel = isCook ? (methodMap[r.method] || '🔥 BRATEN') : '';
                     let reqs = Object.entries(r.req).map(([id, count]) => {
                         const iName = Game.items[id] ? Game.items[id].name : id;
-                        return `${count}x ${iName}`;
+                        return `${count}× ${iName}`;
                     }).join(', ');
-                    const searchStr = `${outName} ${reqs}`.toLowerCase().replace(/"/g, '&quot;');
+                    const searchStr = `${outName} ${reqs} ${stationTag} ${methodLabel}`.toLowerCase().replace(/"/g, '&quot;');
                     html += `
-                        <div data-wiki-recipe="true" data-search="${searchStr}" class="border border-green-800 p-3 mb-2 bg-black flex justify-between items-center ${isKnown ? '' : 'opacity-50 grayscale'}">
+                        <div data-wiki-recipe="true" data-station="${isCook ? 'cooking' : 'workbench'}" data-known="${isKnown ? '1' : '0'}" data-search="${searchStr}" class="border border-green-800 p-3 mb-2 bg-black flex justify-between items-center ${isKnown ? '' : 'opacity-50 grayscale'}">
                             <div class="min-w-0">
-                                <div class="flex items-center gap-2">
-                                    ${r.out === 'AMMO' ? UI.itemSymbol('ammo', 'ammo', 'mittel') : UI.itemSymbol(r.out, item ? item.type : null, 'mittel')}
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    ${UI.itemSymbol(outId, item ? item.type : null, 'mittel')}
                                     <div class="font-bold text-lg ${isKnown ? 'text-yellow-400' : 'text-gray-500'}">${outName}</div>
+                                    <span class="text-[10px] font-mono px-1.5 py-0.5 border ${isCook ? 'border-amber-700 text-amber-300' : 'border-green-800 text-green-400'}">${stationTag}</span>
+                                    ${methodLabel ? `<span class="text-[10px] font-mono px-1.5 py-0.5 border border-orange-700 text-orange-300">${methodLabel}</span>` : ''}
                                 </div>
                                 <div class="text-xs text-green-400 font-mono italic mt-1">Benötigt: ${reqs}</div>
                             </div>
-                            <div class="flex flex-col items-end">
+                            <div class="flex flex-col items-end shrink-0 ml-2">
                                 <span class="text-xs border border-green-700 px-2 py-0.5 text-green-200">LVL ${r.lvl}</span>
-                                ${!isKnown ? '<span class="text-[10px] text-red-400 font-bold mt-1">LOCKED</span>' : ''}
+                                ${!isKnown ? '<span class="text-[10px] text-amber-400 font-bold mt-1">BAUPLAN / KOPFGELD</span>' : ''}
                             </div>
                         </div>`;
                 });
@@ -509,15 +528,35 @@ Object.assign(UI, {
         } 
         else if (category === 'perks') {
             if(Game.perkDefs) {
+                const catNames = { combat: '⚔️ KAMPF', survival: '🛡️ ÜBERLEBEN', craft: '🔧 HANDWERK' };
+                const cntAll = Game.perkDefs.length;
+                const cntCombat = Game.perkDefs.filter(p => p.cat === 'combat').length;
+                const cntSurv = Game.perkDefs.filter(p => p.cat === 'survival').length;
+                const cntCraft = Game.perkDefs.filter(p => p.cat === 'craft').length;
+                html += `
+                    <div class="border border-green-700 bg-black/85 p-3 mb-3 space-y-2">
+                        <div class="text-xs font-mono text-green-300 leading-relaxed">
+                            <b class="text-[#39ff14]">S.P.E.C.I.A.L. &amp; PERKS:</b> Start-Build mit 5 Presets oder freier <b class="text-yellow-300">35-Punkte</b>-Verteilung (Soft-Cap ab 10 = 2 Pkt/Stufe · Max 20). <b class="text-cyan-300">INT</b> gibt +2 % Bonus-XP ab Wert 7, <b class="text-cyan-300">AGI</b> stärkt Ausweichen &amp; Fluchtchance (35–90 %), <b class="text-cyan-300">Basis-STR</b> erweitert Slots, <b class="text-cyan-300">Effektiv-STR</b> stärkt Nahkampf. Alle <b class="text-yellow-300">2 Level</b> gibt es <b class="text-yellow-300">1 Perk-Punkt</b> für 17 Talente — jederzeit neu verteilbar per <b class="text-amber-300">🧬 Neural-Respec</b> in jeder Stadt-Klinik.
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 text-[11px] font-mono">
+                            <button type="button" data-wiki-perk-filter="all" class="px-2 py-0.5 border border-[#39ff14] bg-[#39ff14] text-black font-bold">ALLE (${cntAll})</button>
+                            <button type="button" data-wiki-perk-filter="combat" class="px-2 py-0.5 border border-red-700 text-red-300 hover:border-red-400">⚔️ KAMPF (${cntCombat})</button>
+                            <button type="button" data-wiki-perk-filter="survival" class="px-2 py-0.5 border border-cyan-700 text-cyan-300 hover:border-cyan-400">🛡️ ÜBERLEBEN (${cntSurv})</button>
+                            <button type="button" data-wiki-perk-filter="craft" class="px-2 py-0.5 border border-amber-700 text-amber-300 hover:border-amber-400">🔧 HANDWERK (${cntCraft})</button>
+                        </div>
+                    </div>`;
                 Game.perkDefs.forEach(p => {
                     const lvl = Game.getPerkLevel(p.id);
                     const has = lvl > 0;
+                    const cat = p.cat || 'survival';
                     html += `
-                        <div class="flex gap-3 border ${has ? 'border-yellow-500 bg-yellow-900/20' : 'border-green-800/50 bg-black'} p-4 mb-2 items-center">
+                        <div data-wiki-perk="true" data-perk-cat="${cat}" class="flex gap-3 border ${has ? 'border-yellow-500 bg-yellow-900/20' : 'border-green-800/50 bg-black'} p-4 mb-2 items-center">
                             <div class="text-4xl filter drop-shadow-[0_0_5px_rgba(0,255,0,0.5)]">${p.icon || '🌟'}</div>
-                            <div>
-                                <div class="font-bold ${has ? 'text-yellow-400' : 'text-green-300'} text-lg flex items-center gap-2">
-                                    ${p.name} ${has ? `<span class="text-[10px] bg-yellow-500 text-black px-1 rounded font-bold">STUFE ${lvl}</span>` : ''}
+                            <div class="min-w-0 flex-1">
+                                <div class="font-bold ${has ? 'text-yellow-400' : 'text-green-300'} text-lg flex flex-wrap items-center gap-2">
+                                    <span>${p.name}</span>
+                                    <span class="text-[10px] font-mono border border-green-800 text-green-400 px-1.5 py-0.5">${catNames[cat] || cat}</span>
+                                    <span class="text-[10px] ${has ? 'bg-yellow-500 text-black' : 'border border-green-800 text-green-500'} px-1.5 py-0.5 rounded font-bold font-mono">STUFE ${lvl}/${p.max}</span>
                                 </div>
                                 <div class="text-sm text-green-100 mt-1 leading-snug">${p.desc}</div>
                             </div>
@@ -653,15 +692,47 @@ Object.assign(UI, {
             }
         } else if (category === 'crafting') {
             const searchEl = content.querySelector('#wiki-crafting-search');
-            if (searchEl) {
-                searchEl.addEventListener('input', () => {
-                    const q = searchEl.value.trim().toLowerCase();
-                    content.querySelectorAll('[data-wiki-recipe]').forEach(card => {
-                        const show = !q || (card.dataset.search || '').includes(q);
-                        card.classList.toggle('hidden', !show);
+            const filterBtns = content.querySelectorAll('[data-crafting-filter]');
+            let activeStationFilter = 'all';
+            const applyCraftingFilter = () => {
+                const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+                content.querySelectorAll('[data-wiki-recipe]').forEach(card => {
+                    const matchSearch = !q || (card.dataset.search || '').includes(q);
+                    const matchFilter = activeStationFilter === 'all'
+                        || (activeStationFilter === 'locked' && card.dataset.known === '0')
+                        || card.dataset.station === activeStationFilter;
+                    card.classList.toggle('hidden', !(matchSearch && matchFilter));
+                });
+            };
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    activeStationFilter = btn.dataset.craftingFilter || 'all';
+                    filterBtns.forEach(b => {
+                        const on = b === btn;
+                        b.classList.toggle('bg-[#39ff14]', on);
+                        b.classList.toggle('text-black', on);
+                        b.classList.toggle('font-bold', on);
+                    });
+                    applyCraftingFilter();
+                });
+            });
+            if (searchEl) searchEl.addEventListener('input', applyCraftingFilter);
+        } else if (category === 'perks') {
+            const perkBtns = content.querySelectorAll('[data-wiki-perk-filter]');
+            perkBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const f = btn.dataset.wikiPerkFilter || 'all';
+                    perkBtns.forEach(b => {
+                        const on = b === btn;
+                        b.classList.toggle('bg-[#39ff14]', on);
+                        b.classList.toggle('text-black', on);
+                        b.classList.toggle('font-bold', on);
+                    });
+                    content.querySelectorAll('[data-wiki-perk]').forEach(card => {
+                        card.classList.toggle('hidden', f !== 'all' && card.dataset.perkCat !== f);
                     });
                 });
-            }
+            });
         }
     },
 

@@ -13,7 +13,7 @@
     "id": "craft_ammo_10mm",
     "type": "ammo",
     "out": "ammo_10mm",
-    "count": 10,
+    "count": 20,
     "req": {
       "junk_metal": 2,
       "gunpowder": 1
@@ -24,10 +24,10 @@
     "id": "craft_ammo_308",
     "type": "ammo",
     "out": "ammo_308",
-    "count": 10,
+    "count": 15,
     "req": {
       "junk_metal": 3,
-      "gunpowder": 2
+      "gunpowder": 1
     },
     "lvl": 3
   },
@@ -35,7 +35,7 @@
     "id": "craft_ammo_shell",
     "type": "ammo",
     "out": "ammo_shell",
-    "count": 10,
+    "count": 16,
     "req": {
       "junk_metal": 3,
       "gunpowder": 1,
@@ -58,7 +58,7 @@
     "id": "craft_ammo_cell",
     "type": "ammo",
     "out": "ammo_cell",
-    "count": 12,
+    "count": 22,
     "req": {
       "circuit": 1,
       "nuclear_mat": 1
@@ -95,7 +95,7 @@
     "count": 1,
     "req": {
       "acid": 1,
-      "plastic": 2,
+      "plastic": 1,
       "cloth": 2
     },
     "lvl": 2
@@ -129,9 +129,10 @@
     "out": "stealth_boy",
     "count": 1,
     "req": {
-      "radio_part": 1,
       "circuit": 2,
-      "adhesive": 2
+      "copper": 2,
+      "adhesive": 2,
+      "nuclear_mat": 1
     },
     "lvl": 5
   },
@@ -240,8 +241,8 @@
     "count": 1,
     "req": {
       "cloth": 4,
-      "adhesive": 2,
-      "plastic": 2
+      "adhesive": 1,
+      "plastic": 1
     },
     "lvl": 4
   },
@@ -251,8 +252,8 @@
     "out": "gold_circuit",
     "count": 1,
     "req": {
-      "circuit": 2,
-      "copper": 3,
+      "circuit": 1,
+      "copper": 2,
       "nuclear_mat": 1
     },
     "lvl": 6
@@ -275,9 +276,8 @@
     "out": "pipe_pistol",
     "count": 1,
     "req": {
-      "junk_metal": 6,
-      "screws": 2,
-      "gears": 1
+      "junk_metal": 3,
+      "screws": 1
     },
     "lvl": 1
   },
@@ -301,9 +301,8 @@
     "count": 1,
     "req": {
       "pistol_10mm": 1,
-      "aluminum": 3,
-      "screws": 4,
-      "springs": 2
+      "aluminum": 2,
+      "screws": 2
     },
     "lvl": 4
   },
@@ -350,7 +349,7 @@
     "id": "craft_leather_from_hide",
     "type": "gear",
     "out": "leather",
-    "count": 4,
+    "count": 10,
     "req": {
       "hide_yao": 1
     },
@@ -375,10 +374,10 @@
     "out": "combat_armor",
     "count": 1,
     "req": {
-      "titanium": 2,
+      "titanium": 1,
+      "ballistic_fiber": 2,
       "leather": 4,
-      "adhesive": 4,
-      "cloth": 4
+      "adhesive": 4
     },
     "lvl": 6
   },
@@ -511,7 +510,7 @@
     "out": "mod_receiver_hardened",
     "count": 1,
     "req": {
-      "titanium": 1,
+      "aluminum": 4,
       "gears": 4,
       "screws": 5,
       "oil": 2
@@ -536,7 +535,7 @@
     "out": "mod_suppressor",
     "count": 1,
     "req": {
-      "titanium": 1,
+      "aluminum": 4,
       "adhesive": 3,
       "springs": 3,
       "cloth": 2
@@ -551,7 +550,7 @@
     "req": {
       "circuit": 3,
       "nuclear_mat": 2,
-      "titanium": 1,
+      "copper": 3,
       "adhesive": 2
     },
     "lvl": 6
@@ -574,9 +573,10 @@
     "out": "mod_kinetic_core",
     "count": 1,
     "req": {
-      "titanium": 2,
+      "aluminum": 4,
       "copper": 3,
-      "springs": 4
+      "springs": 4,
+      "gold_circuit": 1
     },
     "lvl": 6
   },
@@ -587,7 +587,7 @@
     "count": 1,
     "req": {
       "ultracite": 2,
-      "titanium": 2,
+      "titanium": 1,
       "gold_circuit": 1
     },
     "lvl": 8
@@ -645,7 +645,7 @@
     "out": "armor_mod_ceramic",
     "count": 1,
     "req": {
-      "titanium": 2,
+      "ceramic": 4,
       "adhesive": 3,
       "plastic": 4
     },
@@ -657,7 +657,7 @@
     "out": "armor_mod_exo_pack",
     "count": 1,
     "req": {
-      "titanium": 1,
+      "aluminum": 4,
       "springs": 4,
       "gears": 3,
       "duct_tape": 2
@@ -708,7 +708,7 @@
     "req": {
       "ultracite": 2,
       "ballistic_fiber": 2,
-      "titanium": 2
+      "titanium": 1
     },
     "lvl": 8
   },

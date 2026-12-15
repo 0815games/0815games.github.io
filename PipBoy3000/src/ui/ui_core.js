@@ -741,6 +741,7 @@ const UI = {
             this.els.newCharOverlay.classList.remove('hidden');
             this.els.inputNewCharName.value = "";
             if (this.els.chkHardcoreMode) this.els.chkHardcoreMode.checked = false;
+            if (typeof this.resetNewCharSpecial === 'function') this.resetNewCharSpecial('balanced');
             this.els.inputNewCharName.focus();
         }
     },

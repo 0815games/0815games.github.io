@@ -1129,6 +1129,8 @@ Object.assign(Game, {
                 loot.push({ id: randomEquip.id, count: 1 });
             } else if (Math.random() < 0.2) {
                 loot.push({ id: 'clipboard', count: 1 });
+            } else if (Math.random() < 0.25) {
+                loot.push({ id: Math.random() < 0.5 ? 'tin_can' : 'plastic', count: Math.floor(Math.random() * 2) + 1 });
             } else if (Math.random() > 0.2) {
                 loot.push({ id: 'junk_metal', count: Math.floor(Math.random() * 4) + 1 });
             }
