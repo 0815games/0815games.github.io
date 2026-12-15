@@ -210,6 +210,14 @@ test('Klinik Neural-Respec erstattet exakt alle S.P.E.C.I.A.L.- & Perk-Punkte oh
     assert.match(perksHtml, /Präzisionsschütze/);
     assert.match(perksHtml, /Ödland-Sternekoch/);
     assert.match(perksHtml, /Eiserner Magen/);
+
+    const wikiBox = w.document.createElement('div');
+    wikiBox.id = 'wiki-content';
+    w.document.body.appendChild(wikiBox);
+    ui.renderWiki('perks');
+    assert.match(wikiBox.innerHTML, /Präzisionsschütze/);
+    assert.match(wikiBox.innerHTML, /Neural-Respec/);
+    assert.match(wikiBox.innerHTML, /data-wiki-perk-filter="combat"/);
   } finally {
     close();
   }

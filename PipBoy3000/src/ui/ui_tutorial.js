@@ -155,7 +155,7 @@ const SCHRITTE = [
   {
     id: 'staedte_modding',
     titel: '3 STÄDTE, WERKBANK & ENDGAME',
-    text: 'Besuche Rusty Springs (C), Oase Neu-Arroyo (O) & Stahl-Zitadelle (Z) für Läden, Kliniken, Schwarzes Brett (inkl. ⭐ Tages-Herausforderung & Spezial-Bauplänen), Begleiter (Rex, ED-E, Boone) & Stadtruf (Rabatte + Gratis-Karawanen-Schnellreise ab Verbündeter). An der Werkbank nutzt du HERSTELLEN (mit Kategorie-Filtern & Direkt-Upgrade angelegter Ausrüstung), MODDEN (4 Waffen-/3 Rüstungs-Slots, Synergien bis MEISTERWERK 4/4, +0..+5 Upgrades, Legendäre Veredelung ★ & Modding-Tutorial) sowie ZERLEGEN (mit Ertrags-Vorschau). Karawanen (N), 5 Dungeons (bis Ebene 5), Geisterstadt (G) & Apex-Weltbosse (Lvl 8+) warten!',
+    text: 'Besuche Rusty Springs (C), Oase Neu-Arroyo (O) & Stahl-Zitadelle (Z) für Läden, Kliniken (Heilung & 🧬 Neural-Respec für S.P.E.C.I.A.L./Perks), Schwarzes Brett (inkl. ⭐ Tages-Herausforderung & Spezial-Bauplänen), Begleiter (Rex, ED-E, Boone) & Stadtruf (Rabatte + Gratis-Karawanen-Schnellreise ab Verbündeter). An der Werkbank nutzt du HERSTELLEN (mit Kategorie-Filtern & Direkt-Upgrade angelegter Ausrüstung), MODDEN (4 Waffen-/3 Rüstungs-Slots, Synergien bis MEISTERWERK 4/4, +0..+5 Upgrades, Legendäre Veredelung ★ & Modding-Tutorial) sowie ZERLEGEN (mit Ertrags-Vorschau). Karawanen (N), 5 Dungeons (bis Ebene 5), Geisterstadt (G) & Apex-Weltbosse (Lvl 8+) warten!',
     ziel: null,
     weiter: 'WEITER',
     pruefung: null
