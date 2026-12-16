@@ -554,19 +554,59 @@ Object.assign(Game, {
             ctx.lineWidth = 1;
             ctx.strokeRect(px + 0.5, py + 0.5, ts - 1, ts - 1);
             if (rand > 0.72) {
-                ctx.fillStyle = "rgba(120,90,60,0.22)";
-                ctx.fillRect(px + rand2 * (ts - 8), py + rand * (ts - 8), 6, 4);
+                ctx.fillStyle = "rgba(120,90,60,0.28)";
+                ctx.fillRect(px + rand2 * (ts - 9), py + rand * (ts - 8), 7, 5);
+                ctx.fillStyle = "rgba(217, 165, 32, 0.25)";
+                ctx.fillRect(px + rand2 * (ts - 9) + 1, py + rand * (ts - 8) + 1, 5, 1.5);
+            } else if (rand < 0.16) {
+                ctx.strokeStyle = "rgba(255,255,255,0.08)";
+                ctx.beginPath(); ctx.moveTo(px + 3, py + ts * 0.5); ctx.lineTo(px + ts - 3, py + ts * 0.5); ctx.stroke();
             }
             return;
         }
         if (dt === 'military' || dt === 'tower') {
-            ctx.strokeStyle = dt === 'tower' ? "rgba(57,255,20,0.08)" : "rgba(140,180,140,0.1)";
+            ctx.strokeStyle = dt === 'tower' ? "rgba(57,255,20,0.10)" : "rgba(140,180,140,0.12)";
             ctx.lineWidth = 1;
             ctx.strokeRect(px + 1, py + 1, ts - 2, ts - 2);
             if (rand > 0.65) {
-                ctx.fillStyle = dt === 'tower' ? "rgba(57,255,20,0.18)" : "rgba(120,150,120,0.2)";
+                ctx.fillStyle = dt === 'tower' ? "rgba(57,255,20,0.22)" : "rgba(120,150,120,0.24)";
                 ctx.fillRect(px + 3, py + 3, 2, 2);
                 ctx.fillRect(px + ts - 5, py + ts - 5, 2, 2);
+            }
+            if (dt === 'military' && rand2 > 0.84) {
+                ctx.fillStyle = "rgba(234, 179, 8, 0.22)";
+                ctx.fillRect(px + 2, py + ts - 4, ts * 0.4, 2);
+                ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
+                ctx.fillRect(px + ts * 0.5, py + ts - 4, ts * 0.35, 2);
+            } else if (dt === 'tower' && rand2 > 0.78) {
+                ctx.strokeStyle = "rgba(34, 211, 238, 0.22)";
+                ctx.beginPath(); ctx.moveTo(px + 4, py + ts * 0.3); ctx.lineTo(px + ts * 0.6, py + ts * 0.3); ctx.lineTo(px + ts * 0.6, py + ts - 4); ctx.stroke();
+            }
+            return;
+        }
+        if (dt === 'raider') {
+            if (rand > 0.62) {
+                ctx.fillStyle = "rgba(120, 62, 32, 0.28)";
+                ctx.fillRect(px + rand2 * (ts - 8), py + rand * (ts - 8), 6, 5);
+            }
+            if (rand2 > 0.80) {
+                ctx.fillStyle = "rgba(12, 10, 9, 0.55)";
+                if (typeof ctx.ellipse === 'function') {
+                    ctx.beginPath(); ctx.ellipse(px + ts * 0.5, py + ts * 0.55, 5, 3, rand, 0, Math.PI * 2); ctx.fill();
+                } else {
+                    ctx.fillRect(px + ts * 0.35, py + ts * 0.42, 8, 5);
+                }
+            }
+            return;
+        }
+        if (dt === 'cave') {
+            if (rand > 0.74) {
+                ctx.fillStyle = "rgba(34, 211, 238, 0.24)";
+                ctx.fillRect(px + rand2 * (ts - 6), py + rand * (ts - 6), 2.5, 2.5);
+            } else if (rand2 > 0.68) {
+                ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
+                ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(px + 4, py + ts * 0.35); ctx.lineTo(px + ts * 0.72, py + ts * 0.68); ctx.stroke();
             }
             return;
         }
@@ -691,6 +731,7 @@ Object.assign(Game, {
     drawRoad: function(ctx, x, y) {
         const ts = this.TILE; const px = x * ts; const py = y * ts;
         const rand = this.pseudoRand(x, y);
+        const rand2 = this.pseudoRand(x * 7 + 3, y * 5 + 1);
         ctx.fillStyle = "#37393b"; ctx.fillRect(px, py, ts, ts);
         ctx.fillStyle = "#4b4e52"; ctx.fillRect(px, py, ts, 2); ctx.fillRect(px, py + ts - 2, ts, 2);
         if (rand > 0.45) {
@@ -700,6 +741,22 @@ Object.assign(Game, {
         if (rand < 0.35) {
             ctx.fillStyle = "#222426";
             ctx.fillRect(px + ts * 0.25, py + ts * 0.22, 5, 3);
+        }
+        if (rand2 > 0.58) {
+            ctx.strokeStyle = "rgba(20, 22, 24, 0.55)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(px + ts * 0.18, py + ts * 0.72);
+            ctx.lineTo(px + ts * 0.42, py + ts * 0.58);
+            ctx.lineTo(px + ts * 0.65, py + ts * 0.78);
+            ctx.stroke();
+        }
+        if (rand > 0.92) {
+            // Kleiner Straßenrand-Schrott (Autoreifen / verrostetes Fassstück)
+            ctx.fillStyle = "#18181b";
+            ctx.beginPath(); ctx.arc(px + ts * 0.8, py + ts * 0.22, 3.2, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#52525b";
+            ctx.beginPath(); ctx.arc(px + ts * 0.8, py + ts * 0.22, 1.4, 0, Math.PI * 2); ctx.fill();
         }
     },
 
@@ -743,6 +800,26 @@ Object.assign(Game, {
             ctx.fillStyle = '#0f1817'; ctx.fillRect(px + 2, py + 2, ts - 4, ts - 4);
             if (!n) { ctx.fillStyle = '#2c4743'; ctx.fillRect(px, py, ts, 3); }
             if (rand > 0.55) { ctx.fillStyle = '#22c55e'; ctx.fillRect(px + 4, py + ts * 0.4, ts - 8, 2); }
+            return;
+        }
+        if (dType === 'raider') {
+            ctx.fillStyle = '#42261c'; ctx.fillRect(px, py, ts, ts);
+            ctx.fillStyle = '#7c3f23'; ctx.fillRect(px + 2, py + 3, ts - 4, 4);
+            ctx.fillStyle = '#573123'; ctx.fillRect(px + 2, py + ts * 0.52, ts - 4, 4);
+            if (!n) { ctx.fillStyle = '#9ca3af'; ctx.fillRect(px + 3, py, 2, 3); ctx.fillRect(px + ts - 6, py, 2, 3); }
+            if (!s) { ctx.fillStyle = 'rgba(0,0,0,0.48)'; ctx.fillRect(px, py + ts - 5, ts, 5); }
+            return;
+        }
+        if (dType === 'cave') {
+            const cTone = Math.floor(42 + rand * 18);
+            ctx.fillStyle = `rgb(${cTone + 6},${cTone},${cTone - 4})`; ctx.fillRect(px, py, ts, ts);
+            ctx.fillStyle = `rgb(${cTone + 18},${cTone + 12},${cTone + 6})`;
+            ctx.fillRect(px + 3, py + 3, ts - 8, ts * 0.35);
+            if (rand > 0.72) {
+                ctx.fillStyle = '#22d3ee';
+                ctx.fillRect(px + ts * 0.25, py + ts * 0.55, 3, 3);
+            }
+            if (!s) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(px, py + ts - 5, ts, 5); }
             return;
         }
         const shade = Math.floor(68 + rand * 24);
@@ -1627,7 +1704,10 @@ Object.assign(Game, {
         const endX = Math.min(this.MAP_W, Math.floor((this.camera.x + effW) / this.TILE) + 2); 
         const endY = Math.min(this.MAP_H, Math.floor((this.camera.y + effH) / this.TILE) + 2); 
 
-        const losRadius = 10;
+        const wxEffects = (window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
+            ? window.WorldWeather.getTacticalEffects(this.state)
+            : { losRadiusMod: 0 };
+        const losRadius = Math.max(5, Math.min(12, 10 + (wxEffects.losRadiusMod || 0)));
         const losSpan = losRadius * 2 + 1;
         const losMask = _getLosMask(this, pxInt, pyInt, losRadius);
         const exploredGrid = _getExploredGrid(this);

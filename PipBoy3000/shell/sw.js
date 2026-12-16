@@ -6,6 +6,7 @@ const APP_SHELL = [
     './',
     './index.html',
     './app.js',
+    './patch_notes_archive.js',
     './app.css',
     './style.css',
     './fonts/vt323-latin-400-normal.woff2',

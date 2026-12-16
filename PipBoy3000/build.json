@@ -1,16 +1,18 @@
 {
-  "version": "15.08",
+  "version": "15.09",
   "scripts": 47,
   "bytes": {
-    "js": 1787959,
+    "js": 1712306,
     "admin": 480045,
-    "css": 97322,
+    "patchArchive": 87204,
+    "css": 97900,
     "styleCss": 97654,
-    "html": 53260
+    "html": 53367
   },
   "sha256": {
-    "js": "301bee1b9951a305",
-    "css": "38dfcbaa86b5bcf1",
+    "js": "cd57802a9a97d08a",
+    "patchArchive": "4a1b8407c8a4f036",
+    "css": "5609394f128bb77f",
     "styleCss": "62badc545d029e83"
   }
 }

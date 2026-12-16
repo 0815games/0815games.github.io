@@ -54,7 +54,94 @@
     window.setTimeout(() => window.location.assign(world.href), reducedMotion.matches ? 0 : 350);
   }
 
+  function formatSaveText(label) {
+    return String(label || '').trim().slice(0, 26).toUpperCase();
+  }
+
+  function readSavePreview(worldId) {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      if (worldId === 'pipboy') {
+        const raw = localStorage.getItem('pipboy_save');
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (!data || typeof data !== 'object') return null;
+        const lvl = Number.isFinite(Number(data.lvl)) ? `LVL ${Number(data.lvl)}` : null;
+        const name = data.name ? formatSaveText(data.name) : null;
+        return [lvl, name].filter(Boolean).join(' · ') || 'SPIELSTAND AKTIV';
+      }
+      if (worldId === 'towns') {
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const k = localStorage.key(i);
+          if (!k || !k.startsWith('ttt.save.v1.')) continue;
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          const data = JSON.parse(raw);
+          const town = data && (data.townName || data.cityName || data.name);
+          return town ? `STADT: ${formatSaveText(town)}` : 'STADT GESPEICHERT';
+        }
+        return null;
+      }
+      if (worldId === 'iron') {
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const k = localStorage.key(i);
+          if (k && (k === 'ironpath:avatar' || k.startsWith('ironpath:training:v2:'))) {
+            return 'KOMMANDO BEREIT';
+          }
+        }
+        return null;
+      }
+      if (worldId === 'crypt') {
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('schattengruft')) return 'CHRONIK AKTIV';
+        }
+        return null;
+      }
+      if (worldId === 'steel') {
+        const raw = localStorage.getItem('stein-stahl.save.v1');
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        const day = data && Number.isFinite(Number(data.day || data.wave)) ? `TAG ${Number(data.day || data.wave)}` : null;
+        return day ? `SIEDLUNG · ${day}` : 'SIEDLUNG GESPEICHERT';
+      }
+    } catch {}
+    return null;
+  }
+
+  function applyWorldSaveMeta() {
+    worlds.forEach(world => {
+      const metaEl = world.querySelector('.world-meta');
+      if (!metaEl) return;
+      if (!metaEl.dataset.baseMeta) metaEl.dataset.baseMeta = metaEl.textContent.trim();
+      const preview = readSavePreview(world.dataset.world);
+      if (preview) {
+        metaEl.textContent = `${metaEl.dataset.baseMeta.split('·')[0].trim()} · ${preview}`;
+      }
+    });
+  }
+
+  function syncLivePipboyVersion() {
+    if (typeof fetch !== 'function') return;
+    fetch('./PipBoy3000/Version', {cache: 'no-cache'})
+      .then(res => (res && res.ok ? res.text() : null))
+      .then(ver => {
+        const clean = String(ver || '').trim();
+        if (!/^\d+\.\d{2}(?:\.\d+)?$/.test(clean)) return;
+        const pipMeta = board.querySelector('.world-pipboy .world-meta');
+        if (!pipMeta) return;
+        const nextText = pipMeta.textContent.replace(/V\d+\.\d{2}(?:\.\d+)?/, `V${clean}`);
+        pipMeta.textContent = nextText;
+        if (pipMeta.dataset.baseMeta) {
+          pipMeta.dataset.baseMeta = pipMeta.dataset.baseMeta.replace(/V\d+\.\d{2}(?:\.\d+)?/, `V${clean}`);
+        }
+      })
+      .catch(() => {});
+  }
+
   updateWorldSelection(activeIndex, false);
+  applyWorldSaveMeta();
+  syncLivePipboyVersion();
   showHelp(true);
 
   document.querySelector('[data-open-theme-help]')?.addEventListener('click', () => showHelp());

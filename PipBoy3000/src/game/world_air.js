@@ -155,14 +155,23 @@ Object.assign(Game, {
         if(w) {
             // addRadiation rechnet Ruestung, Perk und Buffs ein und deckelt bei
             // 90 Prozent - dieselbe Mechanik wie beim Schlafen und beim Essen.
-            this.addRadiation(this.RAD_PRO_FELD);
+            const wxEffects = (window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
+                ? window.WorldWeather.getTacticalEffects(this.state)
+                : { radCloudDampen: 1 };
+            const dosis = Math.max(1, Math.round(this.RAD_PRO_FELD * (wxEffects.radCloudDampen || 1)));
+            this.addRadiation(dosis);
             const nowMs = Date.now();
             if (typeof window !== 'undefined' && window.PipAudio && (!this._lastGeigerMs || nowMs - this._lastGeigerMs > 1800)) {
                 this._lastGeigerMs = nowMs;
                 window.PipAudio.play('geiger');
             }
             if(typeof UI !== 'undefined' && UI.log && !this._radWolkenMeldung) {
-                UI.log("Du stehst in einer Strahlungswolke!", "text-green-400 font-bold");
+                UI.log(
+                    (wxEffects.radCloudDampen && wxEffects.radCloudDampen < 1)
+                        ? "Du stehst in einer Strahlungswolke (Schauer dämpft RAD-Dosis)!"
+                        : "Du stehst in einer Strahlungswolke!",
+                    "text-green-400 font-bold"
+                );
                 this._radWolkenMeldung = true;
             }
         } else {
@@ -177,7 +186,10 @@ Object.assign(Game, {
     radWolkenWertAufFeld: function(fx, fy) {
         const w = this.radWolkeAufFeld(fx, fy);
         if(!w) return 0;
-        return Math.ceil(this.RAD_PRO_FELD * (w.dichte || 1));
+        const wxEffects = (window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
+            ? window.WorldWeather.getTacticalEffects(this.state)
+            : { radCloudDampen: 1 };
+        return Math.ceil(this.RAD_PRO_FELD * (w.dichte || 1) * (wxEffects.radCloudDampen || 1));
     }
 });
 
@@ -533,6 +545,24 @@ window.WorldWeather = {
             timeText: clock.formatted,
             phase: clock.phase
         };
+    },
+
+    getTacticalEffects: function(state) {
+        const s = state || (typeof Game !== 'undefined' ? Game.state : null);
+        const status = this.getStatus(s);
+        if (!s || (s.dungeonLevel || 0) > 0 || this._isSheltered(s)) {
+            return { kind: status.kind, losRadiusMod: 0, hitMod: 0, radCloudDampen: 1, label: null };
+        }
+        if (status.kind === 'dust') {
+            return { kind: 'dust', losRadiusMod: -2, hitMod: -5, radCloudDampen: 1, label: 'Staubwind (-2 Sicht, -5% Treffer)' };
+        }
+        if (status.kind === 'rain') {
+            return { kind: 'rain', losRadiusMod: -1, hitMod: 0, radCloudDampen: 0.65, label: 'Schauer (-1 Sicht, -35% RAD-Wolken)' };
+        }
+        if (status.kind === 'radstorm') {
+            return { kind: 'radstorm', losRadiusMod: -3, hitMod: -5, radCloudDampen: 1, label: 'RAD-Sturm (-3 Sicht, -5% Treffer)' };
+        }
+        return { kind: 'clear', losRadiusMod: 0, hitMod: 0, radCloudDampen: 1, label: null };
     },
 
     _isSheltered: function(state) {

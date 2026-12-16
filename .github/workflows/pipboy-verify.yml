@@ -82,3 +82,27 @@ jobs:
 
       - name: Portalseite des Dashboards
         run: node arcade/tests/portals.test.cjs
+
+  viewport-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: PipBoy3000/package-lock.json
+
+      - name: Abhängigkeiten & Playwright-Chromium installieren
+        working-directory: PipBoy3000
+        run: |
+          npm ci
+          npm install --no-save playwright@1.51.0
+          npx playwright install chromium --with-deps
+
+      - name: Viewport-Checks (Desktop, Mobile Portrait & Landscape)
+        working-directory: PipBoy3000
+        run: node tools/viewport-check.mjs

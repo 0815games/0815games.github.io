@@ -175,7 +175,7 @@ Object.assign(UI, {
 
         // 5b. V.A.T.S. GEGNER-SCANNERBILD + WAFFEN-/MOD-LEISTE
         const monsterImgPath = this.monsterArtworkPath(enemy);
-        root.querySelectorAll('.vats-monster-frame, #vats-weapon-mods-bar, #vats-debuffs-bar').forEach(e => e.remove());
+        root.querySelectorAll('.vats-monster-frame, #vats-weapon-mods-bar, #vats-debuffs-bar, #vats-boss-telegraph').forEach(e => e.remove());
         const scannerSlot = root.querySelector('.vats-scanner-slot');
         const infoSlot = root.querySelector('.vats-info-slot');
         const headerWrap = nameEl.parentElement;
@@ -224,6 +224,11 @@ Object.assign(UI, {
             debuffsBar.id = 'vats-debuffs-bar';
             debuffsBar.className = 'w-full px-1 flex flex-wrap items-center justify-center md:justify-start gap-1 z-[10] relative empty:hidden';
             appendInfo(debuffsBar);
+
+            const telegraphBar = document.createElement('div');
+            telegraphBar.id = 'vats-boss-telegraph';
+            telegraphBar.className = 'w-full px-1 z-[10] relative empty:hidden';
+            appendInfo(telegraphBar);
         }
 
         // 6. HP BAR MIT INTEGRIERTEN ZAHLEN
@@ -341,6 +346,18 @@ Object.assign(UI, {
             if (d.stealthCrit) tags.push(`<span class="text-[10px] border border-cyan-400 bg-black/80 text-cyan-300 px-1.5 py-0.5">👻 +25% KRIT</span>`);
             debuffsBar.innerHTML = tags.join('');
         }
+        const telegraphBar = document.getElementById('vats-boss-telegraph');
+        if (telegraphBar) {
+            const tg = enemy && enemy._bossTelegraph;
+            if (tg) {
+                telegraphBar.innerHTML = `<div class="border border-red-500 bg-red-950/70 px-2 py-1 text-[11px] font-mono text-amber-200 animate-pulse shadow-[0_0_10px_rgba(239,68,68,0.35)]">
+                    <div class="font-bold text-red-300">⚠️ ${tg.icon} ${tg.title} (${tg.mult}× DMG nächster Zug!)</div>
+                    <div class="text-[10px] text-cyan-300">🛡️ ${tg.counterHint}</div>
+                </div>`;
+            } else {
+                telegraphBar.innerHTML = '';
+            }
+        }
         const scopeFrame = document.querySelector('.vats-monster-frame');
         if (scopeFrame && enemy) {
             const d = enemy._vatsDebuffs || {};
@@ -434,6 +451,7 @@ Object.assign(UI, {
             const chance = (typeof Combat.calculateHitChance === 'function') ? Combat.calculateHitChance(index) : 0;
             const pMod = window.VatsSystem ? window.VatsSystem.getPartModifiers(wpn, part, enemy) : { effectiveDmgMult: part.dmgMod || 1, effectiveArmor: part.armor || 0, armorPierce: 0 };
             const isCrippled = Boolean(enemy && enemy._vatsDebuffs && Array.isArray(enemy._vatsDebuffs.crippledParts) && enemy._vatsDebuffs.crippledParts.includes(part.key));
+            const isCounterPart = Boolean(enemy && enemy._bossTelegraph && window.BossTelegraph && window.BossTelegraph.isPartCounter(enemy._bossTelegraph, part.key));
 
             let textColor = chance > 65 ? 'text-[#39ff14]' : (chance > 35 ? 'text-yellow-400' : 'text-red-500');
             let barColor = chance > 65 ? 'bg-[#39ff14]' : (chance > 35 ? 'bg-yellow-500' : 'bg-red-500');
@@ -485,6 +503,7 @@ Object.assign(UI, {
                     <div class="flex flex-col text-left min-w-0 flex-1">
                         <div class="flex items-center gap-2 min-w-0">
                             <span class="vats-part-name text-base sm:text-lg md:text-xl font-bold text-green-400 uppercase tracking-wider group-hover:text-[#39ff14] transition-colors truncate">${part.name}</span>
+                            ${isCounterPart ? '<span class="text-[10px] border border-cyan-400 bg-cyan-950/75 text-cyan-200 px-1 shrink-0 animate-pulse">🛡️ KONTER!</span>' : ''}
                             ${isCrippled ? '<span class="text-[10px] border border-yellow-500 text-yellow-300 px-1 shrink-0">GETROFFEN</span>' : ''}
                         </div>
                         <div class="vats-part-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono text-green-500/90">
