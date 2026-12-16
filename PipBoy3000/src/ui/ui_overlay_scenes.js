@@ -204,6 +204,10 @@ Object.assign(UI, {
     },
 
     showManualOverlay: async function() {
+        if (typeof UI.isCombatActive === 'function' && UI.isCombatActive()) {
+            if (typeof UI.notifyCombatLocked === 'function') UI.notifyCombatLocked();
+            return;
+        }
         const overlay = document.getElementById('manual-overlay');
         const content = document.getElementById('manual-content');
         // UI. statt this.: auch ungebundene Aufrufe muessen das Fenster

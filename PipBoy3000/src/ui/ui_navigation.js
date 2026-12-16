@@ -640,6 +640,10 @@ window.Navigation = {
 window.UI = window.UI || {};
 
 window.UI.oeffneNavigation = function() {
+    if (typeof UI.isCombatActive === 'function' && UI.isCombatActive()) {
+        if (typeof UI.notifyCombatLocked === 'function') UI.notifyCombatLocked();
+        return;
+    }
     const feld = document.getElementById('nav-eingabe');
     if (!feld) return;
     if (typeof this.schliesseMenueUndUnterfenster === 'function') {

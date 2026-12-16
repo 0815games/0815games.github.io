@@ -617,6 +617,7 @@ window.Combat = {
     },
 
     renderLogs: function() {
+        if (typeof document === 'undefined' || !document) return;
         const el = document.getElementById('combat-log');
         if(!el) return;
         el.innerHTML = this.logData.map(l => `<div class="${l.c}">${l.t}</div>`).join('');
@@ -636,33 +637,49 @@ window.Combat = {
         if (this.selectedPart >= len) this.selectedPart = 0;
 
         if (typeof UI !== 'undefined') UI._combatFocusEl = null;
-        if (typeof document !== 'undefined') {
+        if (typeof document !== 'undefined' && document) {
             document.querySelectorAll('.key-focus').forEach(el => el.classList.remove('key-focus'));
             document.querySelectorAll('#vats-reticle-overlay [data-vats-node]').forEach(n => {
                 const on = Number(n.getAttribute('data-vats-node')) === this.selectedPart;
+                n.classList.toggle('vats-node-selected', on);
                 n.classList.toggle('border-yellow-400', on);
                 n.classList.toggle('text-yellow-300', on);
-                n.classList.toggle('bg-yellow-950/80', on);
-                n.classList.toggle('border-green-500/70', !on);
-                n.classList.toggle('text-[#39ff14]', !on);
-                n.classList.toggle('bg-black/75', !on);
             });
-        }
+            document.querySelectorAll('#vats-reticle-overlay [data-vats-anchor]').forEach(a => {
+                const on = Number(a.getAttribute('data-vats-anchor')) === this.selectedPart;
+                a.classList.toggle('vats-anchor-selected', on);
+            });
+            document.querySelectorAll('#vats-targets-container [data-vats-chip]').forEach(c => {
+                const on = Number(c.getAttribute('data-vats-chip')) === this.selectedPart;
+                c.classList.toggle('vats-chip-selected', on);
+            });
 
-        for(let i=0; i<len; i++) {
-            const btn = document.getElementById(`btn-vats-${i}`);
-            if(btn) {
-                btn.classList.remove('border-yellow-400', 'text-yellow-400', 'bg-yellow-900/40', 'key-focus');
-                if(i === this.selectedPart) {
-                    btn.classList.add('border-yellow-400', 'text-yellow-400', 'bg-yellow-900/40');
-                    if (typeof UI !== 'undefined' && UI.inputMethod === 'key') {
-                        btn.classList.add('key-focus');
-                        if (typeof btn.scrollIntoView === 'function') {
-                            try { btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' }); } catch (_) {}
+            for(let i=0; i<len; i++) {
+                const btn = document.getElementById(`btn-vats-${i}`);
+                if(btn) {
+                    const isCallout = btn.classList.contains('vats-node-callout');
+                    btn.classList.remove('key-focus', 'vats-node-selected');
+                    if (!isCallout) {
+                        btn.classList.remove('border-yellow-400', 'text-yellow-400', 'bg-yellow-900/40');
+                    }
+                    if(i === this.selectedPart) {
+                        if (isCallout) {
+                            btn.classList.add('vats-node-selected');
+                        } else {
+                            btn.classList.add('border-yellow-400', 'text-yellow-400', 'bg-yellow-900/40');
+                        }
+                        if (typeof UI !== 'undefined' && UI.inputMethod === 'key') {
+                            btn.classList.add('key-focus');
+                            if (!isCallout && typeof btn.scrollIntoView === 'function') {
+                                try { btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' }); } catch (_) {}
+                            }
                         }
                     }
                 }
             }
+        }
+        if (typeof UI !== 'undefined' && typeof UI.updateVatsTargetInspector === 'function') {
+            UI.updateVatsTargetInspector(this.enemy);
         }
     },
     

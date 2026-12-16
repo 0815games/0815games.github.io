@@ -106,7 +106,8 @@ const SCHREIB_DATEIEN = new Set([
 // Erzeugt oder Protokoll. Wird beim Bump uebersprungen.
 const ERZEUGT = new Set([
   'app.js', 'admin.js', 'patch_notes_archive.js', 'app.css', 'style.css', 'index.html', 'admin.html',
-  'build.json', 'Version', 'sw.js', 'docs/BALANCING.md', 'docs/README.md'
+  'build.json', 'Version', 'sw.js', 'docs/BALANCING.md', 'docs/README.md',
+  'firebase/rules-test/package-lock.json'
 ]);
 
 const CODE_FILE = /\.(?:mjs|js|cjs|json|html|css|md|log)$/;

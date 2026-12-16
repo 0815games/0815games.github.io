@@ -256,7 +256,13 @@ Object.assign(UI, {
 
         // --- ALLGEMEINE CONTROLS ---
         if(this.els.btnMenuSave) this.els.btnMenuSave.onclick = () => this.handleSaveClick();
-        if(this.els.btnLogout) this.els.btnLogout.onclick = () => this.logout('MANUELL AUSGELOGGT');
+        if(this.els.btnLogout) this.els.btnLogout.onclick = () => {
+            if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
+                if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+                return;
+            }
+            this.logout('MANUELL AUSGELOGGT');
+        };
 
         if(this.els.btnMenu) {
             this.els.btnMenu.onclick = (e) => {
@@ -273,6 +279,10 @@ Object.assign(UI, {
         const btnCharHeader = document.getElementById('header-char-info');
         if(btnCharHeader) {
             btnCharHeader.onclick = () => {
+                if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
+                    if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+                    return;
+                }
                 if (Game.state.statPoints > 0) this.charTab = 'stats';
                 else if (Game.state.perkPoints > 0) this.charTab = 'perks';
                 else this.charTab = 'status'; 
@@ -290,7 +300,11 @@ Object.assign(UI, {
 
         for (const [id, view] of Object.entries(navMap)) {
             const el = document.getElementById(id);
-            if(el) el.onclick = () => { 
+            if(el) el.onclick = () => {
+                if (typeof this.isCombatLocked === 'function' && this.isCombatLocked(view)) {
+                    if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+                    return;
+                }
                 if(view === 'char') this.charTab = 'status'; 
                 // switchView schließt das Menü bereits über schliesseMenueUndUnterfenster.
                 this.switchView(view);

@@ -23,6 +23,10 @@ Object.assign(UI, {
 
     openEquipMenu: function(slot) {
         if(!Game.state) return;
+        if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
+            if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+            return;
+        }
         const item = Game.state.equip ? Game.state.equip[slot] : null;
         if(item) {
             if(typeof this.showEquippedDialog === 'function') this.showEquippedDialog(slot);
@@ -33,6 +37,10 @@ Object.assign(UI, {
 
     handleHeaderClick: function() {
         if(!Game.state) return;
+        if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
+            if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+            return;
+        }
         const sPoints = Number(Game.state.statPoints || 0);
         const pPoints = Number(Game.state.perkPoints || 0);
         if (sPoints > 0) this.renderStats('special'); 

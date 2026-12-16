@@ -779,6 +779,10 @@ Object.assign(UI, {
     },
 
     showHighscoreBoard: async function() {
+        if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
+            if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+            return;
+        }
         if (typeof this.schliesseMenueUndUnterfenster === 'function') {
             this.schliesseMenueUndUnterfenster('ui-dialog-overlay');
         }
