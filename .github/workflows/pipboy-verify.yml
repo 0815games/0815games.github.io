@@ -93,16 +93,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: PipBoy3000/package-lock.json
 
-      - name: Abhängigkeiten & Playwright-Chromium installieren
-        working-directory: PipBoy3000
+      - name: Playwright & Chromium installieren
         run: |
-          npm ci
-          npm install --no-save playwright@1.51.0
-          npx playwright install chromium --with-deps
+          mkdir -p /tmp/pw
+          npm install --prefix /tmp/pw --no-save --no-audit --no-fund playwright@1.51.0
+          /tmp/pw/node_modules/.bin/playwright install chromium --with-deps
 
       - name: Viewport-Checks (Desktop, Mobile Portrait & Landscape)
         working-directory: PipBoy3000
+        env:
+          PLAYWRIGHT_PATH: /tmp/pw/node_modules/playwright/index.mjs
         run: node tools/viewport-check.mjs

@@ -63,7 +63,7 @@ function createStaticServer(rootDir) {
 async function runChecks() {
   let playwrightMod;
   try {
-    playwrightMod = await import('playwright');
+    playwrightMod = await import(process.env.PLAYWRIGHT_PATH || 'playwright');
   } catch {
     console.error('Playwright ist nicht installiert. Für den lokalen Lauf: npm install --no-save playwright && npx playwright install chromium');
     process.exit(1);
