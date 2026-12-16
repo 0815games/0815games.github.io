@@ -889,15 +889,61 @@ Object.assign(UI, {
                     ctx.moveTo(px, py + tickIn); ctx.lineTo(px, py + tickOut);
                     ctx.stroke();
                 }
-                ctx.fillStyle = 'rgba(2, 14, 4, 0.88)';
+                ctx.fillStyle = 'rgba(2, 14, 4, 0.90)';
                 ctx.strokeStyle = istAktivesZiel ? '#39ff14' : col;
-                ctx.lineWidth = istAktivesZiel ? 2.2 : 1.6;
+                ctx.lineWidth = istAktivesZiel ? 2.2 : 1.7;
                 ctx.shadowColor = istAktivesZiel ? '#39ff14' : col;
-                ctx.shadowBlur = istAktivesZiel ? 10 : 6;
-                ctx.beginPath();
-                ctx.arc(px, py, badgeR, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.stroke();
+                ctx.shadowBlur = istAktivesZiel ? 11 : 7;
+
+                const isSettlement = ['V', 'C', 'O', 'Z'].includes(poi.type);
+                const isDungeon = ['S', 'H', 'A', 'R', 'K'].includes(poi.type);
+                const isGhost = poi.type === 'G';
+
+                if (isDungeon) {
+                    const dr = badgeR + 2;
+                    ctx.beginPath();
+                    ctx.moveTo(px, py - dr);
+                    ctx.lineTo(px + dr, py);
+                    ctx.lineTo(px, py + dr);
+                    ctx.lineTo(px - dr, py);
+                    ctx.lineTo(px, py - dr);
+                    if (typeof ctx.closePath === 'function') ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (isSettlement) {
+                    const rOut = badgeR + 1.5;
+                    ctx.beginPath();
+                    let firstVx = px, firstVy = py;
+                    for (let i = 0; i < 8; i++) {
+                        const a = (i * Math.PI) / 4 + Math.PI / 8;
+                        const vx = px + Math.cos(a) * rOut;
+                        const vy = py + Math.sin(a) * rOut;
+                        if (i === 0) {
+                            firstVx = vx;
+                            firstVy = vy;
+                            ctx.moveTo(vx, vy);
+                        } else {
+                            ctx.lineTo(vx, vy);
+                        }
+                    }
+                    ctx.lineTo(firstVx, firstVy);
+                    if (typeof ctx.closePath === 'function') ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.arc(px, py, badgeR - 2.5, 0, Math.PI * 2);
+                    ctx.stroke();
+                } else {
+                    if (isGhost && typeof ctx.setLineDash === 'function') ctx.setLineDash([3, 2]);
+                    ctx.beginPath();
+                    ctx.arc(px, py, badgeR, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    if (isGhost && typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+                }
                 ctx.shadowBlur = 0;
 
                 ctx.font = `bold ${Math.max(11, Math.min(18, 14 * (s/3)))}px VT323, monospace`;

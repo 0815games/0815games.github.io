@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.08',
+    datum: '2026-11-24',
+    title: 'POI-Ausbau auf der Karte, V.A.T.S.-Archetypen (51/51), RAD-Sturm-Schutz & Arcade-Portal',
+    punkte: [
+      'Optischer Ausbau aller Karten-POIs (`src/game/game_render.js`, `src/ui/ui_view_world.js`): Alle 10 Hauptorte (`Vault 101` im Vault-Tec-Blau/Gold-Design, `Rusty Springs` mit Wasserturm/Laden/Klinik/Feuertonne, `Oase Neu-Arroyo` mit Palmenwedeln & Holzsteg, `Stahl-Zitadelle` mit Radar & Warnbaken, `Geisterstadt`, `Super-Duper-Mart`, `Verstrahlte Höhle`, `Militärbunker`, `Raider-Lager`, `Funkturm` mit Funkwellen) sowie `Karawane`, `Lagerzelt`, `Brunnen`/`Wasserstellen` und `Truhen` erhielten einheitliche CRT-Plaketten, Live-Türstatus-LEDs (`DoorSecurity`), Nacht-Scheinlichter sowie unterschiedliche Taktik-Rahmen auf der Weltkarte (Achteck für Städte/Vault, Raute für Dungeons).',
+      'V.A.T.S.-Waffenarchetypen für alle 51 Waffen (`src/game/game_combat.js`): `sniper_rifle`, `pipe_sniper`, `pipe_rifle`, `revolver_44`, `pipe_revolver`, `smg`, `unique_citadel_fist`, `sledgehammer`, `deathclaw_gauntlet`, `ripper`, `knuckles`, `rolling_pin`, `pipe_wrench` und `police_baton` nutzen jetzt ihre echten V.A.T.S.-Klassen (`sniper`, `pistol`, `auto`, `heavy_melee`, `blade`, `blunt`) statt des generischen `0`-AP-Fallbacks.',
+      'RAD-Sturm-Schutz in allen 3 Städten & T-51b Power Armor (`src/game/world_air.js`): `WorldWeather._isSheltered` schützt nun auch in *Oase Neu-Arroyo*, *Stahl-Zitadelle* sowie allen Stadt-Ansichten; `getStormProtection` erkennt zusätzlich `power_armor_t51` und hohe `RAD_RESIST`-Ausrüstung (`>= 80`).',
+      'Endgame-Hologramm, Mobile-Landscape & Arcade-Launcher (`src/ui/ui_render_views.js`, `shell/index.html`, `/index.html`, `/arcade/games.json`): `drawCharSilhouette` zeichnet auch `T-51b Power Armor` und `Synth-Rüstung` mit schwerer Schulterpanzerung, `#new-char-special-rows` nutzt ab `sm` ein 2-Spalten-Raster und die Pip-Boy-Karte im Arcade-Portal steht auf `V15.08`.'
+    ]
+  },
+  {
     version: '15.07',
     datum: '2026-11-24',
     title: 'S.P.E.C.I.A.L., Perks 2.0, Klinik-Respec, Rezepte-Audit & Wiki-Ausbau',

@@ -26,7 +26,7 @@
          externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
          Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter.
          VT323 wird lokal über shell/fonts/ + style.css ausgeliefert. -->
-    <meta name="pipboy-build" content="15.07">
+    <meta name="pipboy-build" content="15.08">
     
     <link rel="stylesheet" href="style.css">
     
@@ -339,7 +339,7 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
                     <button type="button" data-special-preset="crafter" class="px-1.5 py-0.5 border border-green-700 text-green-300 hover:border-[#39ff14]">🔧 TÜFTLER</button>
                     <button type="button" data-special-preset="trader" class="px-1.5 py-0.5 border border-green-700 text-green-300 hover:border-[#39ff14]">🎲 HÄNDLER</button>
                 </div>
-                <div id="new-char-special-rows" class="grid grid-cols-1 gap-1 text-xs font-mono"></div>
+                <div id="new-char-special-rows" class="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs font-mono"></div>
             </div>
             <label id="hardcore-mode-toggle" class="w-full mb-3 p-2.5 border border-amber-700/80 bg-[#140900]/70 hover:border-amber-400 cursor-pointer flex items-start gap-3 text-left select-none">
                 <input type="checkbox" id="new-char-hardcore" class="mt-1 accent-amber-400 w-4 h-4 shrink-0">

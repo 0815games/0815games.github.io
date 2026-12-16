@@ -58,6 +58,57 @@ function getBiomeBlendAtTile(game, x, y, biomeCtx) {
 
 // Modul-lokaler Engine-Status (haelt Object.keys(Game) fuer Coop-Guards unveraendert).
 const _FOG_STATIC_TILES = new Set(['V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'X', 'v', 'E', 'B']);
+
+function _roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, w, h, r);
+    } else {
+        ctx.rect(x, y, w, h);
+    }
+}
+
+function _drawPoiPlaque(ctx, text, x, y, accent, bg = 'rgba(2, 12, 5, 0.88)', fontSize = 9) {
+    ctx.save();
+    ctx.font = `bold ${fontSize}px VT323, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const tw = (typeof ctx.measureText === 'function' ? ctx.measureText(text).width : text.length * 5.2) + 8;
+    const th = fontSize + 3;
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1;
+    _roundRectPath(ctx, x - tw / 2, y - th / 2, tw, th, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = accent;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 4;
+    ctx.fillText(text, x, y + 0.5);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+}
+
+function _isPoiDoorUnlocked(game, dungeonType) {
+    if (typeof window !== 'undefined' && window.DoorSecurity && typeof window.DoorSecurity.isUnlocked === 'function') {
+        return window.DoorSecurity.isUnlocked(game && game.state, dungeonType);
+    }
+    return false;
+}
+
+const _POI_NIGHT_GLOWS = {
+    V: { rgb: '59, 130, 246', rad: 115, alpha: 0.36 },
+    C: { rgb: '251, 191, 36', rad: 135, alpha: 0.40 },
+    O: { rgb: '34, 211, 238', rad: 135, alpha: 0.38 },
+    Z: { rgb: '250, 204, 21', rad: 140, alpha: 0.40 },
+    G: { rgb: '192, 132, 252', rad: 115, alpha: 0.30 },
+    S: { rgb: '57, 255, 20', rad: 95, alpha: 0.28 },
+    H: { rgb: '34, 211, 238', rad: 95, alpha: 0.30 },
+    A: { rgb: '248, 113, 113', rad: 95, alpha: 0.28 },
+    R: { rgb: '249, 115, 22', rad: 105, alpha: 0.38 },
+    K: { rgb: '57, 255, 20', rad: 105, alpha: 0.32 },
+    N: { rgb: '250, 204, 21', rad: 85, alpha: 0.36 }
+};
 const _LOS_BLOCKERS = new Set(['#', '^', 'Y', 't']);
 const _DUST_TILES = new Set(['.', '_', '=', ',', ';']);
 
@@ -596,15 +647,43 @@ Object.assign(Game, {
     drawWaterSource: function(ctx, x, y, type) {
         const ts = this.TILE, px = x * ts, py = y * ts;
         ctx.save();
-        if(type === 'b') {
-            ctx.fillStyle = '#657c6b'; ctx.fillRect(px+ts*.16, py+ts*.38, ts*.68, ts*.42);
-            ctx.strokeStyle = '#b6d2a1'; ctx.lineWidth = 2; ctx.strokeRect(px+ts*.16, py+ts*.38, ts*.68, ts*.42);
-            ctx.fillStyle = '#63c79d'; ctx.fillRect(px+ts*.25, py+ts*.46, ts*.5, ts*.15);
-            ctx.fillStyle = '#bdd9b0'; ctx.fillRect(px+ts*.22, py+ts*.08, ts*.09, ts*.34); ctx.fillRect(px+ts*.69, py+ts*.08, ts*.09, ts*.34); ctx.fillRect(px+ts*.22, py+ts*.08, ts*.56, ts*.08);
+        if (type === 'b') {
+            // Steinbrunnen mit Querbalken, Seilwinde & klarem Wasser
+            ctx.fillStyle = 'rgba(0,0,0,0.42)';
+            ctx.fillRect(px + ts * 0.14, py + ts * 0.72, ts * 0.74, ts * 0.14);
+            ctx.fillStyle = '#4b5563';
+            ctx.fillRect(px + ts * 0.16, py + ts * 0.40, ts * 0.68, ts * 0.40);
+            ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.6;
+            ctx.strokeRect(px + ts * 0.16, py + ts * 0.40, ts * 0.68, ts * 0.40);
+            ctx.fillStyle = '#0ea5e9';
+            ctx.fillRect(px + ts * 0.25, py + ts * 0.47, ts * 0.50, ts * 0.16);
+            ctx.fillStyle = '#bae6fd';
+            ctx.fillRect(px + ts * 0.30, py + ts * 0.50, ts * 0.22, ts * 0.05);
+            // Holzgerüst & Dachgiebel
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(px + ts * 0.21, py + ts * 0.10, ts * 0.09, ts * 0.32);
+            ctx.fillRect(px + ts * 0.70, py + ts * 0.10, ts * 0.09, ts * 0.32);
+            ctx.fillStyle = '#92400e';
+            ctx.beginPath();
+            ctx.moveTo(px + ts * 0.12, py + ts * 0.16);
+            ctx.lineTo(px + ts * 0.50, py + ts * 0.02);
+            ctx.lineTo(px + ts * 0.88, py + ts * 0.16);
+            ctx.closePath(); ctx.fill();
         } else {
-            ctx.fillStyle = '#306d59'; ctx.beginPath(); ctx.ellipse(px+ts*.5, py+ts*.6, ts*.4, ts*.22, 0, 0, Math.PI*2); ctx.fill();
-            ctx.strokeStyle = '#85d7a7'; ctx.lineWidth = 2; ctx.stroke();
-            ctx.fillStyle = '#c1f4cd'; ctx.fillRect(px+ts*.35, py+ts*.53, ts*.25, ts*.05);
+            // Verstrahlte/klare Wasserpfütze mit Steinrand
+            ctx.fillStyle = '#1e3a2f';
+            if (typeof ctx.ellipse === 'function') {
+                ctx.beginPath(); ctx.ellipse(px + ts * 0.5, py + ts * 0.58, ts * 0.43, ts * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+            } else {
+                ctx.fillRect(px + ts * 0.1, py + ts * 0.36, ts * 0.8, ts * 0.44);
+            }
+            ctx.fillStyle = '#256d66';
+            if (typeof ctx.ellipse === 'function') {
+                ctx.beginPath(); ctx.ellipse(px + ts * 0.5, py + ts * 0.58, ts * 0.37, ts * 0.19, 0, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.strokeStyle = '#6ee7b7'; ctx.lineWidth = 1.6; ctx.stroke();
+            ctx.fillStyle = '#a7f3d0';
+            ctx.fillRect(px + ts * 0.34, py + ts * 0.52, ts * 0.24, ts * 0.05);
         }
         ctx.restore();
     },
@@ -783,41 +862,73 @@ Object.assign(Game, {
         const ts = this.TILE;
         const px = x * ts + ts / 2;
         const py = y * ts + ts / 2;
+        const t = time || 0;
 
         ctx.save();
         ctx.translate(px, py);
 
-        ctx.fillStyle = "#1a1a1a";
-        ctx.beginPath(); ctx.ellipse(0, 0, ts*2.5, ts*2, 0, 0, Math.PI*2); ctx.fill();
+        // Verdichteter Stadtplatz & Wellblech-Schutzring
+        ctx.fillStyle = "rgba(18, 16, 14, 0.92)";
+        if (typeof ctx.ellipse === 'function') {
+            ctx.beginPath(); ctx.ellipse(0, ts * 0.08, ts * 2.65, ts * 2.05, 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+            ctx.fillRect(-ts * 2.5, -ts * 1.9, ts * 5.0, ts * 3.8);
+        }
+        ctx.strokeStyle = "#78716c"; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, ts * 0.05, ts * 2.25, Math.PI * 0.65, Math.PI * 2.35);
+        ctx.stroke();
 
-        ctx.fillStyle = "#2d2d2d"; ctx.fillRect(-ts*1.8, -ts*1.5, ts*0.8, ts*2);
-        ctx.fillStyle = "#444"; ctx.fillRect(-ts*1.9, -ts*1.5, ts*1.0, ts*0.3); 
-        ctx.fillStyle = "#ffeb3b"; ctx.fillRect(-ts*1.5, -ts*1.2, ts*0.2, ts*0.2); 
+        // Links: genieteter Wasserturm auf Stahlstelzen
+        ctx.strokeStyle = "#64748b"; ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-ts * 1.75, ts * 0.55); ctx.lineTo(-ts * 1.5, -ts * 0.65);
+        ctx.moveTo(-ts * 1.15, ts * 0.55); ctx.lineTo(-ts * 1.4, -ts * 0.65);
+        ctx.moveTo(-ts * 1.65, 0); ctx.lineTo(-ts * 1.25, 0);
+        ctx.stroke();
+        ctx.fillStyle = "#334155"; ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1.2;
+        _roundRectPath(ctx, -ts * 1.85, -ts * 1.55, ts * 0.85, ts * 0.95, 3);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#0ea5e9"; ctx.fillRect(-ts * 1.80, -ts * 1.18, ts * 0.75, ts * 0.14);
 
-        ctx.fillStyle = "#5d4037"; ctx.fillRect(ts*0.8, -ts*0.8, ts*1.5, ts*1.2);
-        ctx.fillStyle = "#3e2723"; ctx.fillRect(ts*0.7, -ts*0.9, ts*1.7, ts*0.3); 
-        ctx.fillStyle = "#000"; ctx.fillRect(ts*1.2, -ts*0.2, ts*0.4, ts*0.6); 
+        // Rechts oben: Moiras Laden mit gestreifter Markise & warmem Schaufenster
+        ctx.fillStyle = "#5d4037"; ctx.fillRect(ts * 0.75, -ts * 1.05, ts * 1.45, ts * 1.15);
+        ctx.fillStyle = "#3e2723"; ctx.fillRect(ts * 0.68, -ts * 1.15, ts * 1.60, ts * 0.25);
+        for (let i = 0; i < 4; i++) {
+            ctx.fillStyle = (i % 2 === 0) ? "#b45309" : "#e2e8f0";
+            ctx.fillRect(ts * (0.76 + i * 0.35), -ts * 0.90, ts * 0.35, ts * 0.20);
+        }
+        ctx.fillStyle = "#fde047"; ctx.fillRect(ts * 0.92, -ts * 0.45, ts * 0.42, ts * 0.32);
+        ctx.fillStyle = "#0f172a"; ctx.fillRect(ts * 1.52, -ts * 0.50, ts * 0.38, ts * 0.60);
 
-        const glow = Math.sin(time/200)*0.3 + 0.5;
-        ctx.fillStyle = "#1b5e20"; ctx.fillRect(ts*1.5, ts*0.5, ts*0.4, ts*0.6);
-        ctx.fillStyle = `rgba(57, 255, 20, ${glow})`;
-        ctx.beginPath(); ctx.arc(ts*1.7, ts*0.5, ts*0.3, 0, Math.PI*2); ctx.fill();
+        // Rechts unten: Klinik-Schild (+) & leuchtendes Nuka-Fass
+        ctx.fillStyle = "#1e293b"; ctx.fillRect(ts * 0.85, ts * 0.30, ts * 0.75, ts * 0.65);
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(ts * 1.17, ts * 0.40, ts * 0.12, ts * 0.45);
+        ctx.fillRect(ts * 1.00, ts * 0.56, ts * 0.46, ts * 0.12);
+        const radGlow = 0.5 + Math.sin(t / 200) * 0.3;
+        ctx.fillStyle = "#166534"; ctx.fillRect(ts * 1.72, ts * 0.48, ts * 0.36, ts * 0.52);
+        ctx.fillStyle = `rgba(57, 255, 20, ${radGlow})`;
+        ctx.beginPath(); ctx.arc(ts * 1.90, ts * 0.48, ts * 0.28, 0, Math.PI * 2); ctx.fill();
 
-        ctx.fillStyle = "#3e2723"; 
-        ctx.fillRect(-ts*0.8, -ts*1.2, ts*0.4, ts*1.5); 
-        ctx.fillRect(ts*0.4, -ts*1.2, ts*0.4, ts*1.5);  
-        
-        ctx.fillStyle = "#2d1a11";
-        ctx.fillRect(-ts*1.0, -ts*1.0, ts*2.0, ts*0.5); 
+        // Zentrum: Eingangstor & Feuertonne
+        ctx.fillStyle = "#44403c";
+        ctx.fillRect(-ts * 0.72, -ts * 0.95, ts * 0.28, ts * 1.35);
+        ctx.fillRect(ts * 0.44, -ts * 0.95, ts * 0.28, ts * 1.35);
+        ctx.fillStyle = "#292524"; ctx.fillRect(-ts * 0.88, -ts * 0.95, ts * 1.76, ts * 0.38);
 
-        const flicker = Math.sin(time/150)*0.2 + 0.8;
-        ctx.fillStyle = `rgba(0, 255, 255, ${flicker})`;
-        ctx.shadowBlur = 10; ctx.shadowColor = "#0ff";
-        ctx.font = `bold ${ts*0.25}px VT323, monospace`;
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("RUSTY SPRINGS", 0, -ts*0.75);
-        ctx.shadowBlur = 0;
+        // Tor-Laternen + Feuerfass
+        const lamp = 0.7 + Math.sin(t / 170) * 0.25;
+        ctx.fillStyle = `rgba(251, 191, 36, ${lamp})`;
+        ctx.beginPath(); ctx.arc(-ts * 0.58, -ts * 0.40, 2.8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(ts * 0.58, -ts * 0.40, 2.8, 0, Math.PI * 2); ctx.fill();
 
+        const fireCol = ["#ef4444", "#f97316", "#facc15"][Math.floor((t / 110) % 3)];
+        ctx.fillStyle = "#27272a"; ctx.fillRect(-ts * 0.16, ts * 0.55, ts * 0.32, ts * 0.36);
+        ctx.fillStyle = fireCol;
+        ctx.beginPath(); ctx.arc(0, ts * 0.50 + Math.sin(t / 70) * 1.2, 3.8, 0, Math.PI * 2); ctx.fill();
+
+        _drawPoiPlaque(ctx, "RUSTY SPRINGS", 0, -ts * 1.75, "#fb923c", "rgba(18, 9, 4, 0.9)");
         ctx.restore();
     },
 
@@ -825,42 +936,68 @@ Object.assign(Game, {
         const ts = this.TILE;
         const px = x * ts + ts / 2;
         const py = y * ts + ts / 2;
+        const t = time || 0;
 
         ctx.save();
         ctx.translate(px, py);
 
-        // Shimmering oasis water pool
-        const ripple = Math.sin((time || 0) / 360) * 1.5;
-        ctx.fillStyle = "rgba(8, 145, 178, 0.45)";
-        ctx.beginPath(); ctx.ellipse(0, ts * 0.25, ts * 2.4 + ripple, ts * 1.7 + ripple * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+        // Schimmerndes Oasenbecken mit konzentrischen Wasserwellen
+        const ripple = Math.sin(t / 360) * 1.6;
+        ctx.fillStyle = "rgba(6, 95, 118, 0.55)";
+        if (typeof ctx.ellipse === 'function') {
+            ctx.beginPath(); ctx.ellipse(0, ts * 0.28, ts * 2.55 + ripple, ts * 1.78 + ripple * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "rgba(103, 232, 249, 0.45)"; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.ellipse(0, ts * 0.32, ts * 2.1 - ripple * 0.5, ts * 1.35, 0, 0, Math.PI * 2); ctx.stroke();
+        } else {
+            ctx.fillRect(-ts * 2.4, -ts * 1.2, ts * 4.8, ts * 2.9);
+        }
 
-        // Hydroponic geodesic dome
-        ctx.fillStyle = "rgba(16, 185, 129, 0.28)";
+        // Holzsteg am Ufer
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(-ts * 0.32, ts * 0.72, ts * 0.64, ts * 0.95);
+        ctx.fillStyle = "#92400e";
+        ctx.fillRect(-ts * 0.36, ts * 0.92, ts * 0.72, 2);
+        ctx.fillRect(-ts * 0.36, ts * 1.26, ts * 0.72, 2);
+
+        // Hydroponik-Gewächshauskuppel mit warmem Wachstumslicht
+        ctx.fillStyle = "rgba(16, 185, 129, 0.34)";
         ctx.strokeStyle = "#22d3ee";
         ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(0, -ts * 0.2, ts * 1.45, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -ts * 0.15, ts * 1.48, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
 
-        // Dome lattice ribs
-        ctx.strokeStyle = "rgba(165, 243, 252, 0.55)";
-        ctx.lineWidth = 1;
+        const growPulse = 0.28 + Math.sin(t / 400) * 0.10;
+        ctx.fillStyle = `rgba(163, 230, 53, ${growPulse})`;
+        ctx.beginPath(); ctx.arc(0, -ts * 0.15, ts * 0.95, Math.PI, 0); ctx.fill();
+
+        // Kuppel-Gitterrippen & Schleuse
+        ctx.strokeStyle = "rgba(165, 243, 252, 0.62)";
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.ellipse(0, -ts * 0.2, ts * 0.65, ts * 1.45, 0, Math.PI, 0);
-        ctx.moveTo(-ts * 1.45, -ts * 0.2); ctx.lineTo(ts * 1.45, -ts * 0.2);
+        if (typeof ctx.ellipse === 'function') {
+            ctx.ellipse(0, -ts * 0.15, ts * 0.68, ts * 1.48, 0, Math.PI, 0);
+        }
+        ctx.moveTo(-ts * 1.48, -ts * 0.15); ctx.lineTo(ts * 1.48, -ts * 0.15);
         ctx.stroke();
+        ctx.fillStyle = "#083344"; ctx.fillRect(-ts * 0.30, -ts * 0.55, ts * 0.60, ts * 0.42);
 
-        // Palm / greenery silhouettes
-        ctx.fillStyle = "#22c55e";
-        ctx.beginPath(); ctx.arc(-ts * 1.65, ts * 0.3, ts * 0.45, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(ts * 1.65, ts * 0.2, ts * 0.45, 0, Math.PI * 2); ctx.fill();
+        // Detaillierte Palmen links & rechts mit schwingenden Wedeln
+        const palmSway = Math.sin(t / 700) * 2;
+        for (const [bx, by, dir] of [[-ts * 1.75, ts * 0.75, -1], [ts * 1.75, ts * 0.68, 1]]) {
+            ctx.strokeStyle = "#78350f"; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + dir * 4, by - ts * 0.45, bx + dir * 6 + palmSway, by - ts * 0.95); ctx.stroke();
+            const topX = bx + dir * 6 + palmSway;
+            const topY = by - ts * 0.95;
+            ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 2.2;
+            for (let a = 0; a < 5; a++) {
+                const ang = -Math.PI * 0.9 + (a * Math.PI * 0.45);
+                ctx.beginPath();
+                ctx.moveTo(topX, topY);
+                ctx.quadraticCurveTo(topX + Math.cos(ang) * ts * 0.35, topY + Math.sin(ang) * ts * 0.25 - 3, topX + Math.cos(ang) * ts * 0.62, topY + Math.sin(ang) * ts * 0.55 + 3);
+                ctx.stroke();
+            }
+        }
 
-        const glow = Math.sin((time || 0) / 220) * 0.2 + 0.8;
-        ctx.fillStyle = `rgba(34, 211, 238, ${glow})`;
-        ctx.shadowBlur = 10; ctx.shadowColor = "#22d3ee";
-        ctx.font = `bold ${ts * 0.25}px VT323, monospace`;
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("OASE NEU-ARROYO", 0, -ts * 1.9);
-        ctx.shadowBlur = 0;
-
+        _drawPoiPlaque(ctx, "OASE NEU-ARROYO", 0, -ts * 1.92, "#22d3ee", "rgba(4, 24, 34, 0.9)");
         ctx.restore();
     },
 
@@ -868,51 +1005,55 @@ Object.assign(Game, {
         const ts = this.TILE;
         const px = x * ts + ts / 2;
         const py = y * ts + ts / 2;
+        const t = time || 0;
 
         ctx.save();
         ctx.translate(px, py);
 
-        // Armored steel platform
+        // Gepanzerte Beton- & Stahlplattform mit abgeschrägter Bastion
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        ctx.fillRect(-ts * 2.25, -ts * 1.45, ts * 4.5, ts * 3.15);
         ctx.fillStyle = "#1f2937";
         ctx.strokeStyle = "#facc15";
         ctx.lineWidth = 2;
-        ctx.fillRect(-ts * 2.1, -ts * 1.6, ts * 4.2, ts * 3.0);
-        ctx.strokeRect(-ts * 2.1, -ts * 1.6, ts * 4.2, ts * 3.0);
+        ctx.fillRect(-ts * 2.15, -ts * 1.6, ts * 4.3, ts * 3.0);
+        ctx.strokeRect(-ts * 2.15, -ts * 1.6, ts * 4.3, ts * 3.0);
 
-        // Bastion corner towers
-        ctx.fillStyle = "#374151";
-        ctx.fillRect(-ts * 2.3, -ts * 1.8, ts * 0.9, ts * 0.9);
-        ctx.fillRect(ts * 1.4, -ts * 1.8, ts * 0.9, ts * 0.9);
-        ctx.fillRect(-ts * 2.3, ts * 0.7, ts * 0.9, ts * 0.9);
-        ctx.fillRect(ts * 1.4, ts * 0.7, ts * 0.9, ts * 0.9);
+        // Warnstreifen am Südtor
+        for (let i = -2; i < 2; i++) {
+            ctx.fillStyle = (i % 2 === 0) ? "#eab308" : "#111827";
+            ctx.fillRect(i * ts * 0.35, ts * 1.15, ts * 0.35, ts * 0.22);
+        }
 
-        // Gate & inner keep
-        ctx.fillStyle = "#4b5563";
-        ctx.fillRect(-ts * 1.1, -ts * 1.0, ts * 2.2, ts * 1.8);
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(-ts * 0.45, ts * 0.1, ts * 0.9, ts * 0.7);
+        // Vier Eck-Geschütztürme mit Nieten
+        ctx.fillStyle = "#374151"; ctx.strokeStyle = "#9ca3af"; ctx.lineWidth = 1;
+        for (const [tx, ty] of [[-ts * 2.35, -ts * 1.8], [ts * 1.45, -ts * 1.8], [-ts * 2.35, ts * 0.7], [ts * 1.45, ts * 0.7]]) {
+            ctx.fillRect(tx, ty, ts * 0.9, ts * 0.9);
+            ctx.strokeRect(tx, ty, ts * 0.9, ts * 0.9);
+        }
 
-        // Rotating radar sweep on roof
-        const sweep = ((time || 0) / 700) % (Math.PI * 2);
-        ctx.strokeStyle = "#fde047";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.arc(0, -ts * 0.35, ts * 0.45, sweep, sweep + 1.1);
-        ctx.stroke();
+        // Inneres Bollwerk, Panzertor & Zitadellen-Zahnrad-Emblem
+        ctx.fillStyle = "#4b5563"; ctx.fillRect(-ts * 1.15, -ts * 1.05, ts * 2.3, ts * 1.85);
+        ctx.strokeStyle = "#6b7280"; ctx.lineWidth = 1.5; ctx.strokeRect(-ts * 1.15, -ts * 1.05, ts * 2.3, ts * 1.85);
+        ctx.fillStyle = "#0f172a"; ctx.fillRect(-ts * 0.48, ts * 0.08, ts * 0.96, ts * 0.72);
+        ctx.strokeStyle = "#facc15"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(0, -ts * 0.35, ts * 0.34, 0, Math.PI * 2); ctx.stroke();
 
-        // Amber beacon pulse
-        const beacon = Math.sin((time || 0) / 180) * 0.35 + 0.65;
+        // Rotierender Taktik-Radarstrahl
+        const sweep = (t / 700) % (Math.PI * 2);
+        ctx.fillStyle = "rgba(250, 204, 21, 0.22)";
+        ctx.beginPath(); ctx.moveTo(0, -ts * 0.35); ctx.arc(0, -ts * 0.35, ts * 0.85, sweep, sweep + 0.8); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "#fde047"; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(0, -ts * 0.35, ts * 0.55, sweep, sweep + 1.0); ctx.stroke();
+
+        // Pulsierende Eck-Baken
+        const beacon = Math.sin(t / 180) * 0.35 + 0.65;
         ctx.fillStyle = `rgba(250, 204, 21, ${beacon})`;
-        ctx.beginPath(); ctx.arc(-ts * 1.85, -ts * 1.35, ts * 0.18, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(ts * 1.85, -ts * 1.35, ts * 0.18, 0, Math.PI * 2); ctx.fill();
+        for (const [bx, by] of [[-ts * 1.90, -ts * 1.35], [ts * 1.90, -ts * 1.35], [-ts * 1.90, ts * 1.15], [ts * 1.90, ts * 1.15]]) {
+            ctx.beginPath(); ctx.arc(bx, by, ts * 0.16, 0, Math.PI * 2); ctx.fill();
+        }
 
-        ctx.fillStyle = `rgba(253, 224, 71, ${beacon})`;
-        ctx.shadowBlur = 10; ctx.shadowColor = "#facc15";
-        ctx.font = `bold ${ts * 0.25}px VT323, monospace`;
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("STAHL-ZITADELLE", 0, -ts * 2.05);
-        ctx.shadowBlur = 0;
-
+        _drawPoiPlaque(ctx, "STAHL-ZITADELLE", 0, -ts * 2.08, "#facc15", "rgba(20, 16, 4, 0.92)");
         ctx.restore();
     },
 
@@ -920,69 +1061,87 @@ Object.assign(Game, {
         const ts = this.TILE;
         const px = x * ts + ts / 2;
         const py = y * ts + ts / 2;
+        const t = time || 0;
 
         ctx.save();
         ctx.translate(px, py);
 
-        ctx.fillStyle = "#3e3a35";
-        ctx.beginPath(); ctx.ellipse(0, 0, ts*2.8, ts*2.2, 0, 0, Math.PI*2); ctx.fill();
+        // Staubiger Kraterboden + geisterhafter Nebelschimmer
+        ctx.fillStyle = "#332e29";
+        if (typeof ctx.ellipse === 'function') {
+            ctx.beginPath(); ctx.ellipse(0, 0, ts * 2.8, ts * 2.15, 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+            ctx.fillRect(-ts * 2.6, -ts * 2.0, ts * 5.2, ts * 4.0);
+        }
+        const mistAlpha = 0.16 + Math.sin(t / 600) * 0.08;
+        ctx.fillStyle = `rgba(168, 85, 247, ${mistAlpha})`;
+        if (typeof ctx.ellipse === 'function') {
+            ctx.beginPath(); ctx.ellipse(Math.sin(t / 1100) * 8, ts * 0.3, ts * 2.3, ts * 1.2, 0, 0, Math.PI * 2); ctx.fill();
+        }
 
-        ctx.save(); 
-        ctx.translate(-ts*1.8, -ts*1.2);
-        ctx.strokeStyle = "#2a1e18"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(-10, 25); ctx.lineTo(0, -25); ctx.lineTo(10, 25); ctx.stroke();
-        ctx.translate(0, -25);
-        ctx.rotate(time / 1000); 
-        ctx.fillStyle = "#1a120e";
-        ctx.fillRect(-2, -20, 4, 40);
-        ctx.fillRect(-20, -2, 40, 4);
+        // Klapprige Windmühle links
+        ctx.save();
+        ctx.translate(-ts * 1.8, -ts * 1.15);
+        ctx.strokeStyle = "#3b2c23"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-9, 24); ctx.lineTo(0, -24); ctx.lineTo(9, 24); ctx.stroke();
+        ctx.translate(0, -24);
+        ctx.rotate(t / 1000);
+        ctx.fillStyle = "#1c130e";
+        ctx.fillRect(-2, -18, 4, 36);
+        ctx.fillRect(-18, -2, 36, 4);
         ctx.restore();
 
-        ctx.save(); 
-        ctx.translate(ts*1.5, -ts*0.8);
-        ctx.fillStyle = "#2d1f18"; ctx.fillRect(-ts*0.8, -ts*0.8, ts*1.6, ts*1.2);
+        // Eingestürzte Holzhütte rechts & schiefe Grabkreuze
+        ctx.save();
+        ctx.translate(ts * 1.5, -ts * 0.8);
+        ctx.fillStyle = "#2d1f18"; ctx.fillRect(-ts * 0.8, -ts * 0.8, ts * 1.6, ts * 1.2);
         ctx.fillStyle = "#150d09";
-        ctx.beginPath(); ctx.moveTo(-ts, -ts*0.8); ctx.lineTo(-ts*0.2, -ts*1.5); ctx.lineTo(ts*0.8, -ts*0.6); ctx.fill();
-        ctx.fillStyle = "#000"; ctx.fillRect(-ts*0.4, -ts*0.2, ts*0.4, ts*0.6); 
+        ctx.beginPath(); ctx.moveTo(-ts, -ts * 0.8); ctx.lineTo(-ts * 0.2, -ts * 1.5); ctx.lineTo(ts * 0.8, -ts * 0.6); ctx.fill();
+        ctx.fillStyle = "#000"; ctx.fillRect(-ts * 0.4, -ts * 0.2, ts * 0.4, ts * 0.6);
         ctx.restore();
 
-        ctx.fillStyle = "#2a1e18";
-        ctx.fillRect(ts*1.2, ts*0.8, 3, 12);
-        ctx.fillRect(ts*1.0, ts*1.0, 7, 3); 
-        ctx.fillRect(ts*1.8, ts*1.2, 3, 10);
-        ctx.fillRect(ts*1.6, ts*1.4, 7, 3); 
+        ctx.fillStyle = "#44342b";
+        ctx.fillRect(ts * 1.2, ts * 0.8, 3, 12); ctx.fillRect(ts * 1.0, ts * 1.0, 7, 3);
+        ctx.fillRect(ts * 1.8, ts * 1.2, 3, 10); ctx.fillRect(ts * 1.6, ts * 1.4, 7, 3);
 
-        ctx.fillStyle = "#2a1e18";
-        ctx.fillRect(-ts*0.9, -ts*0.8, ts*1.8, ts*1.2);
+        // Alter Saloon im Zentrum mit schrägem "HOPELESS"-Schild & Geisterlaterne
+        ctx.fillStyle = "#2a1e18"; ctx.fillRect(-ts * 0.9, -ts * 0.8, ts * 1.8, ts * 1.2);
         ctx.fillStyle = "#1a120e";
-        ctx.beginPath(); ctx.moveTo(-ts*1.1, -ts*0.8); ctx.lineTo(0, -ts*1.4); ctx.lineTo(ts*1.1, -ts*0.8); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-ts * 1.1, -ts * 0.8); ctx.lineTo(0, -ts * 1.4); ctx.lineTo(ts * 1.1, -ts * 0.8); ctx.fill();
+        ctx.fillStyle = "#050505";
+        ctx.fillRect(-ts * 0.6, -ts * 0.2, ts * 0.3, ts * 0.4);
+        ctx.fillRect(ts * 0.3, -ts * 0.2, ts * 0.3, ts * 0.4);
+        ctx.fillRect(-ts * 0.25, ts * 0.1, ts * 0.5, ts * 0.3);
 
-        ctx.fillStyle = "#000";
-        ctx.fillRect(-ts*0.6, -ts*0.2, ts*0.3, ts*0.4); 
-        ctx.fillRect(ts*0.3, -ts*0.2, ts*0.3, ts*0.4);  
-        ctx.fillRect(-ts*0.25, ts*0.1, ts*0.5, ts*0.3); 
+        const lantern = 0.5 + Math.sin(t / 240) * 0.35;
+        ctx.fillStyle = `rgba(192, 132, 252, ${lantern})`;
+        ctx.beginPath(); ctx.arc(-ts * 0.95, ts * 0.2, 3.2, 0, Math.PI * 2); ctx.fill();
 
         ctx.save();
-        ctx.translate(0, -ts*0.6);
+        ctx.translate(0, -ts * 0.6);
         ctx.rotate(0.15);
-        ctx.fillStyle = "#111";
-        ctx.fillRect(-ts*0.7, -ts*0.2, ts*1.4, ts*0.4);
-        ctx.fillStyle = "#555";
-        ctx.font = `bold ${ts*0.25}px VT323, monospace`;
+        ctx.fillStyle = "#111"; ctx.fillRect(-ts * 0.7, -ts * 0.2, ts * 1.4, ts * 0.4);
+        ctx.fillStyle = "#a855f7";
+        ctx.font = `bold ${ts * 0.23}px VT323, monospace`;
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText("HOPELESS", 0, 0);
         ctx.restore();
 
-        const tX = ((time / 20) % (ts * 8)) - ts * 4;
-        const bounce = Math.abs(Math.sin(time / 150)) * 10;
+        // Rollender Tumbleweed
+        const tX = ((t / 20) % (ts * 8)) - ts * 4;
+        const bounce = Math.abs(Math.sin(t / 150)) * 9;
         ctx.save();
-        ctx.translate(tX, ts*0.8 - bounce);
-        ctx.rotate(time / 80);
+        ctx.translate(tX, ts * 0.85 - bounce);
+        ctx.rotate(t / 80);
         ctx.strokeStyle = "#8b7355"; ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        for(let i=0; i<4; i++) { ctx.rotate(Math.PI/2); ctx.ellipse(0,0, ts*0.25, ts*0.18, 0,0, Math.PI*2); ctx.stroke(); }
+        if (typeof ctx.ellipse === 'function') {
+            ctx.beginPath();
+            for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.ellipse(0, 0, ts * 0.24, ts * 0.17, 0, 0, Math.PI * 2); }
+            ctx.stroke();
+        }
         ctx.restore();
 
+        _drawPoiPlaque(ctx, "GEISTERSTADT", 0, -ts * 1.85, "#c084fc", "rgba(18, 6, 28, 0.9)");
         ctx.restore();
     },
 
@@ -990,182 +1149,324 @@ Object.assign(Game, {
         const ts = this.TILE;
         const px = x * ts + ts / 2;
         const py = y * ts + ts / 2;
+        const t = time || 0;
 
         ctx.save();
         ctx.translate(px, py);
 
-        // Gepflasterte Betonplattform & Warnschraffur
-        ctx.fillStyle = "rgba(30, 41, 59, 0.72)";
-        ctx.fillRect(-ts * 1.35, -ts * 1.1, ts * 2.7, ts * 2.2);
-        ctx.strokeStyle = "rgba(234, 179, 8, 0.45)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.rect(-ts * 1.35, -ts * 1.1, ts * 2.7, ts * 2.2); ctx.stroke();
+        // Beton-Bunkerrampe mit schwarz-gelben Warnmarkierungen
+        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+        ctx.fillRect(-ts * 1.45, -ts * 1.15, ts * 2.9, ts * 2.3);
+        ctx.strokeStyle = "#eab308"; ctx.lineWidth = 1.6;
+        ctx.strokeRect(-ts * 1.45, -ts * 1.15, ts * 2.9, ts * 2.3);
+        // Seiten-Flutlichter
+        ctx.fillStyle = "rgba(250, 204, 21, 0.35)";
+        ctx.fillRect(-ts * 1.38, -ts * 0.25, ts * 0.20, ts * 0.50);
+        ctx.fillRect(ts * 1.18, -ts * 0.25, ts * 0.20, ts * 0.50);
 
-        ctx.fillStyle = "#111";
-        ctx.beginPath();
-        ctx.arc(0, 0, ts * 0.95, 0, Math.PI*2);
-        ctx.fill();
-        
+        // Schwarzer Schleusenschacht & Warnring
+        ctx.fillStyle = "#090d16";
+        ctx.beginPath(); ctx.arc(0, 0, ts * 0.98, 0, Math.PI * 2); ctx.fill();
         ctx.lineWidth = 3;
-        for(let i=0; i<12; i++) {
-            ctx.strokeStyle = (i%2 === 0) ? "#eab308" : "#000";
-            ctx.beginPath();
-            ctx.arc(0, 0, ts * 0.85, (i*Math.PI)/6, ((i+1)*Math.PI)/6);
-            ctx.stroke();
+        for (let i = 0; i < 12; i++) {
+            ctx.strokeStyle = (i % 2 === 0) ? "#eab308" : "#111827";
+            ctx.beginPath(); ctx.arc(0, 0, ts * 0.88, (i * Math.PI) / 6, ((i + 1) * Math.PI) / 6); ctx.stroke();
         }
 
-        const rot = Math.sin(time / 2000) * 0.5; 
+        // Rotierende Vault-Tec Zahnradtür (Blau + Gold)
+        ctx.save();
+        const rot = Math.sin(t / 2000) * 0.45;
         ctx.rotate(rot);
-
-        ctx.fillStyle = "#4a5568";
-        ctx.beginPath();
-        ctx.arc(0, 0, ts * 0.7, 0, Math.PI * 2);
-        ctx.fill();
-        
-        ctx.fillStyle = "#4a5568";
-        for(let i=0; i<8; i++) {
+        ctx.fillStyle = "#1d4ed8";
+        for (let i = 0; i < 8; i++) {
             ctx.save();
-            ctx.rotate(i * Math.PI / 4);
-            ctx.fillRect(-ts*0.15, -ts*0.85, ts*0.3, ts*0.2);
+            ctx.rotate((i * Math.PI) / 4);
+            ctx.fillRect(-ts * 0.14, -ts * 0.84, ts * 0.28, ts * 0.22);
             ctx.restore();
         }
+        ctx.beginPath(); ctx.arc(0, 0, ts * 0.70, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = "#1e3a8a";
+        ctx.beginPath(); ctx.arc(0, 0, ts * 0.48, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
 
-        ctx.fillStyle = "#2d3748";
-        ctx.beginPath();
-        ctx.arc(0, 0, ts * 0.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        const pulse = (Math.sin(time / 300) + 1) / 2; 
-        ctx.shadowBlur = 10 + pulse * 15;
-        ctx.shadowColor = "#eab308";
+        const pulse = (Math.sin(t / 300) + 1) / 2;
+        ctx.shadowBlur = 8 + pulse * 12; ctx.shadowColor = "#eab308";
         ctx.fillStyle = "#facc15";
-        ctx.font = `bold ${ts*0.35}px VT323, monospace`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("101", 0, 0);
+        ctx.font = `bold ${ts * 0.36}px VT323, monospace`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("101", 0, 0.5);
+        ctx.shadowBlur = 0;
 
+        _drawPoiPlaque(ctx, "VAULT 101", 0, -ts * 1.48, "#facc15", "rgba(10, 22, 54, 0.92)");
         ctx.restore();
     },
 
     drawMarket: function(ctx, x, y, time) {
-        const ts = this.TILE; const px = x * ts + ts/2; const py = y * ts + ts/2;
+        const ts = this.TILE; const px = x * ts + ts / 2; const py = y * ts + ts / 2;
+        const t = time || 0;
+        const unlocked = _isPoiDoorUnlocked(this, 'market');
         ctx.save(); ctx.translate(px, py);
-        // Vorplatz mit verblichenen Parkplatz-Linien
-        ctx.fillStyle = "#1a1f1b"; ctx.fillRect(-ts*1.25, -ts*1.05, ts*2.5, ts*2.1);
-        ctx.strokeStyle = "rgba(250, 204, 21, 0.25)"; ctx.lineWidth = 1;
+
+        // Asphalt-Vorplatz mit verblichenen Parkplatzlinien & rostigem Einkaufswagen
+        ctx.fillStyle = "#181d1a"; ctx.fillRect(-ts * 1.45, -ts * 1.15, ts * 2.9, ts * 2.3);
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.28)"; ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(-ts*0.9, ts*0.7); ctx.lineTo(-ts*0.9, ts*1.0);
-        ctx.moveTo(-ts*0.45, ts*0.7); ctx.lineTo(-ts*0.45, ts*1.0);
-        ctx.moveTo(ts*0.45, ts*0.7); ctx.lineTo(ts*0.45, ts*1.0);
-        ctx.moveTo(ts*0.9, ts*0.7); ctx.lineTo(ts*0.9, ts*1.0);
+        for (const lx of [-ts * 1.05, -ts * 0.55, ts * 0.55, ts * 1.05]) {
+            ctx.moveTo(lx, ts * 0.65); ctx.lineTo(lx, ts * 1.05);
+        }
         ctx.stroke();
 
-        ctx.fillStyle = "#3b3b3b"; ctx.fillRect(-ts*0.9, -ts*0.8, ts*1.8, ts*1.4);
-        ctx.fillStyle = "#222"; ctx.fillRect(-ts*0.9, -ts*0.8, ts*1.8, ts*0.2); 
-        // Dachluefter
-        ctx.fillStyle = "#52525b"; ctx.fillRect(-ts*0.7, -ts*0.15, ts*0.3, ts*0.25); ctx.fillRect(ts*0.4, -ts*0.15, ts*0.3, ts*0.25);
-        ctx.fillStyle = "#0a0a0a"; 
-        ctx.fillRect(-ts*0.7, -ts*0.2, ts*0.5, ts*0.6);
-        ctx.fillRect(ts*0.2, -ts*0.2, ts*0.5, ts*0.6);
-        ctx.fillStyle = "#111"; ctx.fillRect(-ts*0.8, -ts*0.6, ts*1.6, ts*0.3);
-        const flicker = Math.sin(time/120) > 0 ? "#10b981" : "#064e3b";
-        ctx.fillStyle = flicker;
-        ctx.font = `bold ${ts*0.2}px VT323, monospace`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("SUPER DUPER", 0, -ts*0.45);
+        // Verrostetes Autowrack am Rand
+        ctx.fillStyle = "#7c2d12"; ctx.fillRect(-ts * 1.32, ts * 0.35, ts * 0.42, ts * 0.24);
+        ctx.fillStyle = "#451a03"; ctx.fillRect(-ts * 1.24, ts * 0.28, ts * 0.24, ts * 0.10);
+
+        // Hauptgebäude mit gestreifter Markise & drehenden Dachlüftern
+        ctx.fillStyle = "#334155"; ctx.fillRect(-ts * 1.05, -ts * 0.85, ts * 2.1, ts * 1.45);
+        ctx.fillStyle = "#1e293b"; ctx.fillRect(-ts * 1.05, -ts * 0.85, ts * 2.1, ts * 0.22);
+        for (let i = 0; i < 6; i++) {
+            ctx.fillStyle = (i % 2 === 0) ? "#0f766e" : "#991b1b";
+            ctx.fillRect(-ts * 1.02 + i * ts * 0.34, -ts * 0.30, ts * 0.34, ts * 0.16);
+        }
+
+        // Dachlüfter mit rotierenden Blättern
+        for (const fx of [-ts * 0.68, ts * 0.68]) {
+            ctx.fillStyle = "#475569"; ctx.fillRect(fx - ts * 0.16, -ts * 0.60, ts * 0.32, ts * 0.24);
+            ctx.save(); ctx.translate(fx, -ts * 0.48); ctx.rotate(t / 180);
+            ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(3, 0); ctx.moveTo(0, -3); ctx.lineTo(0, 3); ctx.stroke();
+            ctx.restore();
+        }
+
+        // Schaufenster & Rolltor (Statusanzeige offen/gesichert)
+        ctx.fillStyle = "#090d0b";
+        ctx.fillRect(-ts * 0.85, -ts * 0.08, ts * 0.45, ts * 0.56);
+        ctx.fillRect(ts * 0.40, -ts * 0.08, ts * 0.45, ts * 0.56);
+        ctx.fillStyle = unlocked ? "#020617" : "#475569";
+        ctx.fillRect(-ts * 0.30, -ts * 0.10, ts * 0.60, ts * 0.68);
+        if (!unlocked) {
+            ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
+            for (let ry = 0; ry < 4; ry++) {
+                ctx.beginPath(); ctx.moveTo(-ts * 0.28, ry * 4); ctx.lineTo(ts * 0.28, ry * 4); ctx.stroke();
+            }
+        }
+        ctx.fillStyle = unlocked ? "#39ff14" : "#38bdf8";
+        ctx.beginPath(); ctx.arc(ts * 0.38, -ts * 0.06, 2.3, 0, Math.PI * 2); ctx.fill();
+
+        const flicker = Math.sin(t / 120) > -0.3 ? "#38bdf8" : "#075985";
+        _drawPoiPlaque(ctx, "SUPER DUPER", 0, -ts * 1.15, flicker, "rgba(4, 18, 28, 0.90)", 8);
         ctx.restore();
     },
 
     drawCave: function(ctx, x, y, time) {
-        const ts = this.TILE; const px = x * ts + ts/2; const py = y * ts + ts/2;
+        const ts = this.TILE; const px = x * ts + ts / 2; const py = y * ts + ts / 2;
+        const t = time || 0;
         ctx.save(); ctx.translate(px, py);
-        ctx.fillStyle = "#4a4a4a"; ctx.beginPath(); ctx.arc(0, ts*0.4, ts, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = "#333"; ctx.beginPath(); ctx.arc(ts*0.2, ts*0.4, ts*0.8, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(0, ts*0.4, ts*0.4, Math.PI, 0); ctx.fill();
-        const glow = Math.sin(time/300)*0.5 + 0.5;
-        ctx.fillStyle = `rgba(0, 255, 255, ${glow})`;
-        ctx.beginPath(); ctx.arc(-ts*0.6, 0, 3, 0, Math.PI*2); ctx.fill();
-        ctx.beginPath(); ctx.arc(ts*0.5, ts*0.2, 2, 0, Math.PI*2); ctx.fill();
+
+        // Schroffe Fels-Schichten & Schattenbasis
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        if (typeof ctx.ellipse === 'function') {
+            ctx.beginPath(); ctx.ellipse(0, ts * 0.48, ts * 1.35, ts * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = "#3f3f46";
+        ctx.beginPath(); ctx.arc(0, ts * 0.36, ts * 1.12, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = "#52525b";
+        ctx.beginPath(); ctx.arc(-ts * 0.25, ts * 0.36, ts * 0.85, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = "#27272a";
+        ctx.beginPath(); ctx.arc(ts * 0.22, ts * 0.36, ts * 0.78, Math.PI, 0); ctx.fill();
+
+        // Tiefe Höhlenöffnung + hängende Stalaktiten
+        ctx.fillStyle = "#050507";
+        ctx.beginPath(); ctx.arc(0, ts * 0.40, ts * 0.50, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = "#3f3f46";
+        ctx.beginPath();
+        ctx.moveTo(-ts * 0.26, ts * 0.02); ctx.lineTo(-ts * 0.16, ts * 0.22); ctx.lineTo(-ts * 0.06, ts * 0.0);
+        ctx.moveTo(ts * 0.08, ts * 0.0); ctx.lineTo(ts * 0.18, ts * 0.20); ctx.lineTo(ts * 0.28, ts * 0.04);
+        ctx.fill();
+
+        // Verrostete Loren-Schiene & Warnpfosten
+        ctx.strokeStyle = "#78350f"; ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-ts * 0.18, ts * 0.40); ctx.lineTo(-ts * 0.32, ts * 0.92);
+        ctx.moveTo(ts * 0.18, ts * 0.40); ctx.lineTo(ts * 0.32, ts * 0.92);
+        ctx.stroke();
+
+        // Pulsierende strahlende Kristallcluster (Cyan & Violett)
+        const glow = 0.55 + Math.sin(t / 300) * 0.4;
+        ctx.fillStyle = `rgba(34, 211, 238, ${glow})`;
+        ctx.beginPath(); ctx.moveTo(-ts * 0.75, ts * 0.32); ctx.lineTo(-ts * 0.62, -ts * 0.08); ctx.lineTo(-ts * 0.48, ts * 0.32); ctx.fill();
+        ctx.fillStyle = `rgba(168, 85, 247, ${glow})`;
+        ctx.beginPath(); ctx.moveTo(ts * 0.52, ts * 0.34); ctx.lineTo(ts * 0.68, -ts * 0.04); ctx.lineTo(ts * 0.80, ts * 0.34); ctx.fill();
+        ctx.fillStyle = `rgba(57, 255, 20, ${(glow * 0.65).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(0, ts * 0.26, 3.2, 0, Math.PI * 2); ctx.fill();
+
+        _drawPoiPlaque(ctx, "HÖHLE", 0, -ts * 0.98, "#a855f7", "rgba(18, 6, 28, 0.90)", 8);
         ctx.restore();
     },
 
     drawMilitary: function(ctx, x, y, time) {
-        const ts = this.TILE; const px = x * ts + ts/2; const py = y * ts + ts/2;
+        const ts = this.TILE; const px = x * ts + ts / 2; const py = y * ts + ts / 2;
+        const t = time || 0;
+        const unlocked = _isPoiDoorUnlocked(this, 'military');
         ctx.save(); ctx.translate(px, py);
-        ctx.fillStyle = "#4b5320"; ctx.fillRect(-ts*0.9, -ts*0.8, ts*1.8, ts*1.4); 
-        ctx.fillStyle = "#333"; ctx.fillRect(-ts*0.9, -ts*0.8, ts*1.8, ts*0.3); 
-        ctx.fillStyle = "#1a1a1a"; ctx.fillRect(-ts*0.3, -ts*0.1, ts*0.6, ts*0.7);
-        ctx.fillStyle = "#555"; ctx.fillRect(-ts*0.25, 0, ts*0.2, ts*0.6); 
-        ctx.fillRect(ts*0.05, 0, ts*0.2, ts*0.6); 
+
+        // Verstärkte Betonbasis & Sandsack-Wall
+        ctx.fillStyle = "#1c1f1a"; ctx.fillRect(-ts * 1.38, -ts * 1.05, ts * 2.76, ts * 2.15);
+        ctx.fillStyle = "#78716c";
+        for (let i = -3; i <= 3; i++) {
+            ctx.fillRect(i * ts * 0.36 - 4, ts * 0.82, 9, 4);
+        }
+
+        // Olivgrüner Panzerbunker & Dachkante
+        ctx.fillStyle = "#3f4d28"; ctx.fillRect(-ts * 1.05, -ts * 0.85, ts * 2.1, ts * 1.55);
+        ctx.fillStyle = "#262b1b"; ctx.fillRect(-ts * 1.05, -ts * 0.85, ts * 2.1, ts * 0.28);
+        ctx.strokeStyle = "#65a30d"; ctx.lineWidth = 1.2; ctx.strokeRect(-ts * 1.05, -ts * 0.85, ts * 2.1, ts * 1.55);
+
+        // Militär-Stern-Emblem & Schießscharten
+        ctx.fillStyle = "#eab308";
+        ctx.beginPath(); ctx.arc(-ts * 0.65, -ts * 0.32, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#090d0a";
+        ctx.fillRect(ts * 0.45, -ts * 0.36, ts * 0.42, ts * 0.12);
+
+        // Gepanzerte Schleusentür (offen vs. verriegelt)
+        ctx.fillStyle = unlocked ? "#020617" : "#374151";
+        ctx.fillRect(-ts * 0.34, -ts * 0.08, ts * 0.68, ts * 0.78);
+        if (!unlocked) {
+            ctx.fillStyle = "#6b7280";
+            ctx.fillRect(-ts * 0.28, 0, ts * 0.24, ts * 0.66);
+            ctx.fillRect(ts * 0.04, 0, ts * 0.24, ts * 0.66);
+        }
+        ctx.fillStyle = unlocked ? "#39ff14" : "#ef4444";
+        ctx.beginPath(); ctx.arc(ts * 0.44, -ts * 0.04, 2.5, 0, Math.PI * 2); ctx.fill();
+
+        // Rotierender Militär-Radar auf dem Dach
         ctx.save();
-        ctx.translate(0, -ts*0.9);
-        ctx.rotate(time/200);
-        ctx.fillStyle = "rgba(255, 0, 0, 0.6)";
-        ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0, 0, ts, 0, Math.PI/4); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0, 0, ts, Math.PI, Math.PI + Math.PI/4); ctx.fill();
-        ctx.fillStyle = "#f00"; ctx.beginPath(); ctx.arc(0,0, 4, 0, Math.PI*2); ctx.fill();
+        ctx.translate(0, -ts * 0.96);
+        ctx.rotate(t / 240);
+        ctx.fillStyle = "rgba(239, 68, 68, 0.55)";
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, ts * 0.92, 0, Math.PI / 4); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, ts * 0.92, Math.PI, Math.PI + Math.PI / 4); ctx.fill();
+        ctx.fillStyle = "#ef4444"; ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
+
+        _drawPoiPlaque(ctx, "BUNKER", 0, -ts * 1.32, "#f87171", "rgba(28, 8, 8, 0.90)", 8);
         ctx.restore();
     },
 
     drawRaider: function(ctx, x, y, time) {
-        const ts = this.TILE; const px = x * ts + ts/2; const py = y * ts + ts/2;
+        const ts = this.TILE; const px = x * ts + ts / 2; const py = y * ts + ts / 2;
+        const t = time || 0;
+        const unlocked = _isPoiDoorUnlocked(this, 'raider');
         ctx.save(); ctx.translate(px, py);
-        ctx.fillStyle = "#3e2723"; ctx.fillRect(-ts*0.8, -ts*0.6, ts*1.6, ts);
-        ctx.fillStyle = "#5d4037"; 
-        ctx.beginPath(); ctx.moveTo(-ts*0.8, -ts*0.6); ctx.lineTo(-ts*0.5, -ts); ctx.lineTo(-ts*0.2, -ts*0.6); ctx.fill();
-        ctx.strokeStyle = "#4e342e"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(-ts*0.9, ts*0.4); ctx.lineTo(-ts*1.2, -ts*0.2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(ts*0.9, ts*0.4); ctx.lineTo(ts*1.2, -ts*0.2); ctx.stroke();
-        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, -ts*0.2, 4, 0, Math.PI*2); ctx.fill();
-        ctx.fillStyle = "#111"; ctx.fillRect(ts*0.4, 0, ts*0.3, ts*0.4);
-        const fireColors = ["#ef4444", "#f59e0b", "#eab308"];
-        ctx.fillStyle = fireColors[Math.floor((time/100) % 3)];
-        ctx.beginPath(); ctx.arc(ts*0.55, -2 + Math.sin(time/50)*2, 4, 0, Math.PI*2); ctx.fill();
+
+        // Schrottplatz-Boden & Stacheldraht-Pfähle
+        ctx.fillStyle = "#261a14"; ctx.fillRect(-ts * 1.35, -ts * 0.95, ts * 2.7, ts * 1.9);
+        ctx.strokeStyle = "#78350f"; ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-ts * 1.0, ts * 0.55); ctx.lineTo(-ts * 1.38, -ts * 0.25);
+        ctx.moveTo(-ts * 1.35, ts * 0.40); ctx.lineTo(-ts * 0.92, -ts * 0.15);
+        ctx.moveTo(ts * 1.0, ts * 0.55); ctx.lineTo(ts * 1.38, -ts * 0.25);
+        ctx.moveTo(ts * 1.35, ts * 0.40); ctx.lineTo(ts * 0.92, -ts * 0.15);
+        ctx.stroke();
+
+        // Geflicktes Kriegszelt / Wellblechfestung
+        ctx.fillStyle = "#451a03"; ctx.fillRect(-ts * 0.88, -ts * 0.65, ts * 1.76, ts * 1.05);
+        ctx.fillStyle = "#7c2d12";
+        ctx.beginPath(); ctx.moveTo(-ts * 0.96, -ts * 0.65); ctx.lineTo(-ts * 0.50, -ts * 1.05); ctx.lineTo(-ts * 0.10, -ts * 0.65); ctx.fill();
+        ctx.fillStyle = "#991b1b"; ctx.fillRect(-ts * 0.35, -ts * 0.60, ts * 0.70, ts * 0.24);
+
+        // Schädel-Totem & Fallen-Status-LED
+        ctx.fillStyle = "#f5f5f4"; ctx.beginPath(); ctx.arc(0, -ts * 0.20, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#000"; ctx.fillRect(-2, -ts * 0.20 - 1, 1.5, 1.5); ctx.fillRect(0.5, -ts * 0.20 - 1, 1.5, 1.5);
+        ctx.fillStyle = unlocked ? "#39ff14" : "#f97316";
+        ctx.beginPath(); ctx.arc(-ts * 0.55, ts * 0.22, 2.3, 0, Math.PI * 2); ctx.fill();
+
+        // Brennendes Ölfass mit animierter Flamme
+        ctx.fillStyle = "#18181b"; ctx.fillRect(ts * 0.42, ts * 0.04, ts * 0.34, ts * 0.44);
+        const fireColors = ["#ef4444", "#f97316", "#facc15"];
+        ctx.fillStyle = fireColors[Math.floor((t / 100) % 3)];
+        ctx.beginPath(); ctx.arc(ts * 0.59, -1 + Math.sin(t / 50) * 2.2, 4.5, 0, Math.PI * 2); ctx.fill();
+
+        _drawPoiPlaque(ctx, "RAIDER", 0, -ts * 1.32, "#fb923c", "rgba(28, 12, 4, 0.90)", 8);
         ctx.restore();
     },
 
     drawTower: function(ctx, x, y, time) {
-        const ts = this.TILE; const px = x * ts + ts/2; const py = y * ts + ts/2;
+        const ts = this.TILE; const px = x * ts + ts / 2; const py = y * ts + ts / 2;
+        const t = time || 0;
+        const unlocked = _isPoiDoorUnlocked(this, 'tower');
         ctx.save(); ctx.translate(px, py);
-        ctx.fillStyle = "#1f2937"; ctx.fillRect(-ts*0.65, -ts*0.1, ts*1.3, ts*0.7);
-        ctx.strokeStyle = "#6b7280"; ctx.lineWidth = 2;
+
+        // Beton-Relaisstation & Server-Schränke
+        ctx.fillStyle = "#111827"; ctx.fillRect(-ts * 1.05, -ts * 0.25, ts * 2.1, ts * 1.0);
+        ctx.strokeStyle = "#374151"; ctx.lineWidth = 1.2; ctx.strokeRect(-ts * 1.05, -ts * 0.25, ts * 2.1, ts * 1.0);
+        ctx.fillStyle = "#1f2937"; ctx.fillRect(-ts * 0.78, -ts * 0.10, ts * 1.56, ts * 0.72);
+        ctx.fillStyle = unlocked ? "#39ff14" : "#eab308";
+        ctx.fillRect(-ts * 0.60, ts * 0.14, 3, 3);
+        ctx.fillStyle = "#22d3ee";
+        ctx.fillRect(ts * 0.45, ts * 0.14, 3, 3);
+
+        // Gittermast mit Kreuzstreben & Richtfunk-Schüsseln
+        ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.moveTo(-ts*0.35, ts*0.2); ctx.lineTo(0, -ts*0.95); ctx.lineTo(ts*0.35, ts*0.2);
-        ctx.moveTo(-ts*0.25, -ts*0.2); ctx.lineTo(ts*0.25, -ts*0.2);
-        ctx.moveTo(-ts*0.15, -ts*0.55); ctx.lineTo(ts*0.15, -ts*0.55);
+        ctx.moveTo(-ts * 0.42, ts * 0.25); ctx.lineTo(0, -ts * 1.10); ctx.lineTo(ts * 0.42, ts * 0.25);
+        ctx.moveTo(-ts * 0.30, -ts * 0.15); ctx.lineTo(ts * 0.30, -ts * 0.15);
+        ctx.moveTo(-ts * 0.20, -ts * 0.55); ctx.lineTo(ts * 0.20, -ts * 0.55);
+        ctx.moveTo(-ts * 0.28, -ts * 0.15); ctx.lineTo(ts * 0.18, -ts * 0.55);
+        ctx.moveTo(ts * 0.28, -ts * 0.15); ctx.lineTo(-ts * 0.18, -ts * 0.55);
         ctx.stroke();
-        const blink = Math.sin(time/240) > 0;
+
+        // Ausbreitende Funkwellen-Ringe
+        const wave = ((t % 1600) / 1600);
+        ctx.strokeStyle = `rgba(57, 255, 20, ${(0.75 * (1 - wave)).toFixed(2)})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(0, -ts * 1.10, 5 + wave * ts * 0.95, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+
+        // Blinkendes Mast-Signal
+        const blink = Math.sin(t / 240) > 0;
         ctx.fillStyle = blink ? "#39ff14" : "#065f46";
         ctx.shadowBlur = blink ? 12 : 0; ctx.shadowColor = "#39ff14";
-        ctx.beginPath(); ctx.arc(0, -ts*0.95, 4, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -ts * 1.10, 4, 0, Math.PI * 2); ctx.fill();
         ctx.shadowBlur = 0;
+
+        _drawPoiPlaque(ctx, "FUNKTURM", 0, -ts * 1.52, "#39ff14", "rgba(2, 18, 8, 0.90)", 8);
         ctx.restore();
     },
 
     drawCaravan: function(ctx, x, y, time) {
-        const ts = this.TILE; const px = x * ts + ts/2; const py = y * ts + ts/2;
+        const ts = this.TILE; const px = x * ts + ts / 2; const py = y * ts + ts / 2;
+        const t = time || 0;
         ctx.save(); ctx.translate(px, py);
-        // Wagenkasten & Planendach
-        ctx.fillStyle = "#78350f"; ctx.fillRect(-ts*0.48, -ts*0.15, ts*0.96, ts*0.45);
-        ctx.fillStyle = "#d97706";
-        ctx.beginPath();
-        ctx.arc(0, -ts*0.15, ts*0.45, Math.PI, 0);
-        ctx.fill();
-        // Räder
-        ctx.fillStyle = "#111"; ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 1.5;
-        for (const wx of [-ts*0.3, ts*0.3]) {
-            ctx.beginPath(); ctx.arc(wx, ts*0.34, ts*0.14, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+
+        // Schatten & Vorratskiste neben dem Wagen
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        if (typeof ctx.ellipse === 'function') {
+            ctx.beginPath(); ctx.ellipse(0, ts * 0.34, ts * 0.72, ts * 0.22, 0, 0, Math.PI * 2); ctx.fill();
         }
+        ctx.fillStyle = "#92400e"; ctx.fillRect(-ts * 0.80, ts * 0.08, ts * 0.26, ts * 0.26);
+        ctx.strokeStyle = "#d97706"; ctx.lineWidth = 1; ctx.strokeRect(-ts * 0.80, ts * 0.08, ts * 0.26, ts * 0.26);
+
+        // Wagenkasten & geripptes Planendach
+        ctx.fillStyle = "#78350f"; ctx.fillRect(-ts * 0.50, -ts * 0.16, ts * 1.00, ts * 0.46);
+        ctx.fillStyle = "#d97706";
+        ctx.beginPath(); ctx.arc(0, -ts * 0.16, ts * 0.46, Math.PI, 0); ctx.fill();
+        ctx.strokeStyle = "#fef3c7"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(-ts * 0.15, -ts * 0.16, ts * 0.43, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+
+        // Speichenräder
+        ctx.fillStyle = "#111"; ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 1.5;
+        for (const wx of [-ts * 0.30, ts * 0.30]) {
+            ctx.beginPath(); ctx.arc(wx, ts * 0.34, ts * 0.14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+
         // Schwingende Karawanen-Laterne
-        const glow = 0.7 + 0.3 * Math.sin(time / 220);
+        const glow = 0.7 + 0.3 * Math.sin(t / 220);
         ctx.fillStyle = `rgba(250, 204, 21, ${glow})`;
         ctx.shadowBlur = 10; ctx.shadowColor = "#facc15";
-        ctx.beginPath(); ctx.arc(ts*0.52, -ts*0.05, 3.5, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(ts * 0.54, -ts * 0.05, 3.5, 0, Math.PI * 2); ctx.fill();
         ctx.shadowBlur = 0;
-        ctx.font = "bold 9px VT323, monospace";
-        ctx.fillStyle = "#fde047";
-        ctx.textAlign = "center";
-        ctx.fillText("KARAWANE", 0, -ts*0.72);
+
+        _drawPoiPlaque(ctx, "KARAWANE", 0, -ts * 0.82, "#fde047", "rgba(24, 16, 4, 0.90)", 8);
         ctx.restore();
     },
 
@@ -1611,7 +1912,22 @@ Object.assign(Game, {
             
             ctx.restore();
 
-            // Warmes Scheinlicht an Lager/Staedten/Karawanen bei Nacht
+            // Warmes Scheinlicht an Lager/Städten/Karawanen/POIs bei Nacht
+            for (let i = 0; i < visibleTiles.length; i++) {
+                const vt = visibleTiles[i];
+                const gSpec = _POI_NIGHT_GLOWS[vt.t];
+                if (!gSpec) continue;
+                const lpx = ((vt.x * this.TILE + this.TILE / 2) - Math.floor(this.camera.x)) * zoom;
+                const lpy = ((vt.y * this.TILE + this.TILE / 2) - Math.floor(this.camera.y)) * zoom;
+                if (lpx > -160 && lpx < viewW + 160 && lpy > -160 && lpy < viewH + 160) {
+                    const pRad = (gSpec.rad + Math.sin(time / 240 + vt.x) * 5) * zoom;
+                    const pg = ctx.createRadialGradient(lpx, lpy, 6 * zoom, lpx, lpy, pRad);
+                    pg.addColorStop(0, `rgba(${gSpec.rgb}, ${(darkness * gSpec.alpha).toFixed(3)})`);
+                    pg.addColorStop(1, `rgba(${gSpec.rgb}, 0)`);
+                    ctx.fillStyle = pg;
+                    ctx.beginPath(); ctx.arc(lpx, lpy, pRad, 0, Math.PI * 2); ctx.fill();
+                }
+            }
             if (this.state.camp && this.state.camp.sector && this.state.camp.sector.x === this.state.sector.x && this.state.camp.sector.y === this.state.sector.y) {
                 const lcx = ((this.state.camp.x * this.TILE + this.TILE / 2) - Math.floor(this.camera.x)) * zoom;
                 const lcy = ((this.state.camp.y * this.TILE + this.TILE / 2) - Math.floor(this.camera.y)) * zoom;
@@ -2311,18 +2627,20 @@ Object.assign(Game, {
                 break;
             case 'X':
                 ctx.save();
-                ctx.fillStyle="rgba(0,0,0,0.5)"; ctx.fillRect(cx-8,cy+5,18,4);
-                ctx.fillStyle="#7c3a0f"; ctx.fillRect(cx-10,cy-7,20,13);
-                ctx.fillStyle="#9a4b16"; ctx.fillRect(cx-10,cy-7,20,5);
-                ctx.strokeStyle="#ffd700"; ctx.lineWidth=1.5; ctx.strokeRect(cx-10,cy-7,20,13);
-                ctx.fillStyle="#fde047"; ctx.fillRect(cx-2.5,cy-2,5,4);
+                ctx.fillStyle="rgba(0,0,0,0.52)"; ctx.fillRect(cx-9,cy+5,18,4);
+                ctx.fillStyle="#78350f"; ctx.fillRect(cx-10,cy-7,20,13);
+                ctx.fillStyle="#b45309"; ctx.fillRect(cx-10,cy-7,20,5);
+                ctx.strokeStyle="#facc15"; ctx.lineWidth=1.5; ctx.strokeRect(cx-10,cy-7,20,13);
+                ctx.fillStyle="#d97706"; ctx.fillRect(cx-9,cy-6,2,2); ctx.fillRect(cx+7,cy-6,2,2);
+                ctx.fillStyle="#fde047"; ctx.fillRect(cx-3,cy-2.5,6,5);
+                ctx.fillStyle="#111827"; ctx.fillRect(cx-1,cy-1,2,2.5);
                 ctx.restore();
                 break;
             case 'B':
                 ctx.save();
-                ctx.fillStyle="rgba(0,0,0,0.45)"; ctx.fillRect(cx-8,cy+5,18,4);
-                ctx.fillStyle="#18311b"; ctx.fillRect(cx-9,cy-6,18,12);
-                ctx.strokeStyle="#39ff14"; ctx.lineWidth=1.5; ctx.strokeRect(cx-9,cy-6,18,12);
+                ctx.fillStyle="rgba(0,0,0,0.45)"; ctx.fillRect(cx-9,cy+5,18,4);
+                ctx.fillStyle="#0f291e"; _roundRectPath(ctx, cx-10, cy-7, 20, 14, 2); ctx.fill();
+                ctx.strokeStyle="#39ff14"; ctx.lineWidth=1.5; ctx.stroke();
                 ctx.fillStyle="#39ff14"; ctx.fillRect(cx-5,cy-1.5,10,3);
                 ctx.fillRect(cx-1.5,cy-4.5,3,9);
                 ctx.restore();
@@ -2330,8 +2648,10 @@ Object.assign(Game, {
             case 'v':
                 ctx.save();
                 ctx.fillStyle="#052312"; ctx.fillRect(cx-10,cy-10,20,20);
+                ctx.fillStyle="#0f3d21"; ctx.fillRect(cx-8,cy-7,16,3);
+                ctx.fillStyle="#166534"; ctx.fillRect(cx-8,cy-2,16,3);
                 ctx.strokeStyle="#facc15"; ctx.lineWidth=2; ctx.strokeRect(cx-10,cy-10,20,20);
-                dI("▼","#facc15",17);
+                dI("▼","#facc15",15);
                 ctx.restore();
                 break;
             case 'S':
@@ -2353,8 +2673,8 @@ Object.assign(Game, {
                 break;
             case 'E':
                 ctx.save();
-                ctx.fillStyle="#041d1d"; ctx.fillRect(cx-12,cy-8,24,16);
-                ctx.strokeStyle="#22d3ee"; ctx.lineWidth=1.8; ctx.strokeRect(cx-12,cy-8,24,16);
+                ctx.fillStyle="#041d1d"; _roundRectPath(ctx, cx-12, cy-8, 24, 16, 2); ctx.fill();
+                ctx.strokeStyle="#22d3ee"; ctx.lineWidth=1.8; ctx.stroke();
                 dI("EXIT","#67e8f9",11);
                 ctx.restore();
                 break;
@@ -2369,7 +2689,7 @@ Object.assign(Game, {
                 ctx.save();
                 ctx.fillStyle='rgba(120, 53, 15, 0.55)';
                 ctx.strokeStyle='rgba(250, 204, 21, 0.95)'; ctx.lineWidth=1.8;
-                ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px+5, py+5, ts-10, ts-10, 4) : ctx.rect(px+5, py+5, ts-10, ts-10);
+                _roundRectPath(ctx, px+5, py+5, ts-10, ts-10, 4);
                 ctx.fill(); ctx.stroke();
                 dI('!','#fde047',18);
                 ctx.restore();
@@ -2381,39 +2701,51 @@ Object.assign(Game, {
 function drawCampTile(ctx, ts, x, y, time) {
     const px = x * ts + ts / 2;
     const py = y * ts + ts / 2;
-    const glow = 0.65 + Math.sin(time / 220) * 0.25;
+    const t = time || 0;
+    const glow = 0.65 + Math.sin(t / 220) * 0.25;
 
     ctx.save();
     ctx.translate(px, py);
 
-    ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+    // Bodenschatten & Abspannleinen
+    ctx.fillStyle = "rgba(0, 0, 0, 0.52)";
+    if (typeof ctx.ellipse === 'function') {
+        ctx.beginPath(); ctx.ellipse(0, ts * 0.25, ts * 0.52, ts * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+    } else {
+        ctx.fillRect(-ts * 0.45, ts * 0.08, ts * 0.9, ts * 0.34);
+    }
+    ctx.strokeStyle = "#a16207"; ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.ellipse(0, ts * 0.25, ts * 0.48, ts * 0.22, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(-ts * 0.42, ts * 0.28); ctx.lineTo(-ts * 0.54, ts * 0.36);
+    ctx.moveTo(ts * 0.42, ts * 0.28); ctx.lineTo(ts * 0.54, ts * 0.36);
+    ctx.stroke();
 
-    ctx.fillStyle = "#4d7c0f";
+    // Taktisches Ödland-Zelt
+    ctx.fillStyle = "#3f6212";
     ctx.strokeStyle = "#facc15";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.moveTo(0, -ts * 0.42);
-    ctx.lineTo(ts * 0.42, ts * 0.28);
-    ctx.lineTo(-ts * 0.42, ts * 0.28);
+    ctx.moveTo(0, -ts * 0.44);
+    ctx.lineTo(ts * 0.44, ts * 0.28);
+    ctx.lineTo(-ts * 0.44, ts * 0.28);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = "#090f05";
     ctx.beginPath();
-    ctx.moveTo(0, -ts * 0.08);
+    ctx.moveTo(0, -ts * 0.10);
     ctx.lineTo(ts * 0.14, ts * 0.28);
     ctx.lineTo(-ts * 0.14, ts * 0.28);
     ctx.closePath();
     ctx.fill();
 
+    // Vorratskiste links & Lagerfeuer mit Steinkreis rechts
+    ctx.fillStyle = "#78350f"; ctx.fillRect(-ts * 0.46, ts * 0.12, ts * 0.22, ts * 0.20);
+    ctx.fillStyle = "#57534e";
+    ctx.beginPath(); ctx.arc(ts * 0.42, ts * 0.28, 4.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = `rgba(255, 165, 0, ${glow})`;
-    ctx.beginPath();
-    ctx.arc(ts * 0.42, ts * 0.26, 3.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(ts * 0.42, ts * 0.24 + Math.sin(t / 90) * 1.2, 3.2, 0, Math.PI * 2); ctx.fill();
 
     ctx.restore();
 }

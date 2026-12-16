@@ -539,9 +539,10 @@ window.WorldWeather = {
         const s = state || (typeof Game !== 'undefined' ? Game.state : null);
         if (!s) return true;
         if ((s.dungeonLevel || 0) > 0) return true;
-        if (['city', 'clinic', 'shop', 'crafting', 'bounties', 'vault'].includes(s.view)) return true;
+        if (s.inCity) return true;
+        if (['city', 'clinic', 'shop', 'crafting', 'bounties', 'vault', 'companions', 'townsquare'].includes(s.view)) return true;
         const zone = String(s.zone || '');
-        if (zone.includes('Vault') || zone.includes('Rusty') || zone.includes('C.A.M.P')) return true;
+        if (zone.includes('Vault') || zone.includes('Rusty') || zone.includes('Arroyo') || zone.includes('Zitadelle') || zone.includes('C.A.M.P')) return true;
         // Aufgeschlagenes Zelt im aktuellen Sektor innerhalb von 2 Feldern schützt
         if (s.camp && s.camp.sector && s.sector && s.player &&
             s.camp.sector.x === s.sector.x && s.camp.sector.y === s.sector.y) {
@@ -556,12 +557,15 @@ window.WorldWeather = {
         if (!s) return { protected: true, reason: 'Unbekannt', reduction: 1 };
         if (this._isSheltered(s)) return { protected: true, reason: 'Unterschlupf (Zelt/Stadt/Vault/Dungeon)', reduction: 1 };
         const eq = s.equip || {};
-        if (eq.body && (eq.body.id === 'hazmat_suit' || eq.body.id === 'power_armor')) {
+        if (eq.body && (eq.body.id === 'hazmat_suit' || eq.body.id === 'power_armor' || eq.body.id === 'power_armor_t51')) {
             return { protected: true, reason: eq.body.name || 'Schutzanzug', reduction: 1 };
         }
         const hasMask = eq.head && eq.head.id === 'gas_mask';
         const radResist = (typeof Game !== 'undefined' && typeof Game.equipBonus === 'function')
             ? (Game.equipBonus('RAD_RESIST') + Game.equipBonus('RAD')) : 0;
+        if (radResist >= 80) {
+            return { protected: true, reason: 'Hoher Strahlenschutz', reduction: 1 };
+        }
         if (hasMask && radResist >= 50) {
             return { protected: true, reason: 'Gasmaske + Strahlenschutz', reduction: 0.9 };
         }
