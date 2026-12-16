@@ -47,6 +47,7 @@
             <button type="button" data-action="delete-variant" class="menu-danger"><span class="menu-icon">−</span> Diese Variante löschen</button>
             <hr>
             <p class="menu-label">DATEI &amp; DATEN</p>
+            <button type="button" data-action="go-tab" data-go-tab="import"><span class="menu-icon">↥</span> PDF/TXT-Lebenslauf neu gestalten</button>
             <button type="button" data-action="export-json"><span class="menu-icon">↓</span> Alle Daten sichern (.json)</button>
             <button type="button" data-action="import-json"><span class="menu-icon">↑</span> Sicherung importieren</button>
             <button type="button" data-action="reset-demo"><span class="menu-icon">↺</span> Beispieldaten neu laden</button>
@@ -62,6 +63,8 @@
           <p>Inhalte</p>
         </div>
         <nav class="section-nav" aria-label="Bearbeitungsbereiche">
+          <button type="button" class="nav-item nav-guide" data-tab="guide"><span class="nav-index">✦</span><span>Schritt für Schritt</span><span class="nav-count" data-guide-progress></span></button>
+          <button type="button" class="nav-item nav-import" data-tab="import"><span class="nav-index">↥</span><span>PDF neu gestalten</span></button>
           <button type="button" class="nav-item is-active" data-tab="profile" aria-current="page"><span class="nav-index">01</span><span>Profil</span><span class="nav-status" data-status-for="profile"></span></button>
           <button type="button" class="nav-item" data-tab="experience"><span class="nav-index">02</span><span>Erfahrung</span><span class="nav-count" data-count-for="experiences"></span></button>
           <button type="button" class="nav-item" data-tab="education"><span class="nav-index">03</span><span>Ausbildung</span><span class="nav-count" data-count-for="education"></span></button>
@@ -69,6 +72,7 @@
           <button type="button" class="nav-item" data-tab="languages"><span class="nav-index">05</span><span>Sprachen</span><span class="nav-count" data-count-for="languages"></span></button>
           <button type="button" class="nav-item" data-tab="extras"><span class="nav-index">06</span><span>Projekte &amp; Extras</span><span class="nav-count" data-count-for="extras"></span></button>
           <button type="button" class="nav-item nav-design" data-tab="design"><span class="nav-index">✳</span><span>Design &amp; Aufbau</span></button>
+          <button type="button" class="nav-item nav-check" data-tab="check"><span class="nav-index">08</span><span>Bewerbungs-Check</span><span class="nav-count" data-check-score></span></button>
         </nav>
 
         <div class="nav-bottom">

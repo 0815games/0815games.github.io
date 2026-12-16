@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  SCHEMA_VERSION,
   SECTION_INFO,
   cloneResumeData,
   createBlankResumeData,
@@ -14,6 +15,8 @@ import {
 test('the first workspace opens with editable German sample content', () => {
   const workspace = createInitialWorkspace();
   assert.equal(workspace.demoMode, true);
+  assert.equal(workspace.schemaVersion, SCHEMA_VERSION);
+  assert.deepEqual(workspace.variants[0]?.data.target, { role: '', company: '', jobDescription: '' });
   assert.equal(workspace.variants.length, 1);
   assert.equal(workspace.activeVariantId, workspace.variants[0].id);
   assert.equal(workspace.variants[0].data.profile.fullName, 'Mara Winter');

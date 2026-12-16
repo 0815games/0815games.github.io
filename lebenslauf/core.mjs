@@ -1,5 +1,5 @@
 export const STORAGE_KEY = 'forma-cv-studio-v1';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const SECTION_INFO = Object.freeze([
   { id: 'summary', title: 'Kurzprofil' },
@@ -29,6 +29,7 @@ export function createId() {
 export function createBlankResumeData() {
   const defaultTitles = Object.fromEntries(SECTION_INFO.map(section => [section.id, section.title]));
   return {
+    target: { role: '', company: '', jobDescription: '' },
     profile: {
       fullName: '',
       headline: '',
@@ -205,9 +206,15 @@ export function sanitizeResumeData(raw) {
   const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const blank = createBlankResumeData();
   const profile = source.profile && typeof source.profile === 'object' && !Array.isArray(source.profile) ? source.profile : {};
+  const target = source.target && typeof source.target === 'object' && !Array.isArray(source.target) ? source.target : {};
   const design = source.design && typeof source.design === 'object' && !Array.isArray(source.design) ? source.design : {};
   const usedIds = new Set();
   const result = {
+    target: {
+      role: text(target.role, 180),
+      company: text(target.company, 180),
+      jobDescription: text(target.jobDescription, 20_000),
+    },
     profile: {
       fullName: text(profile.fullName, 160),
       headline: text(profile.headline, 180),

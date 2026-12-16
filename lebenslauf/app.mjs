@@ -1,5 +1,6 @@
 import {
   SECTION_INFO,
+  SCHEMA_VERSION,
   STORAGE_KEY,
   cloneResumeData,
   createBlankResumeData,
@@ -10,6 +11,9 @@ import {
   getSectionTitle,
   sanitizeWorkspace,
 } from './core.mjs';
+import { auditResume, compareJobKeywords } from './review.mjs';
+import { MAX_IMPORT_TEXT_LENGTH, parseResumeText } from './importer.mjs';
+import { extractPageText } from './pdf-text.mjs';
 
 const $ = (selector, scope = document) => scope.querySelector(selector);
 const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
@@ -31,7 +35,9 @@ const TAB_INFO = {
   skills: { step: '04', label: 'DEINE STÄRKEN', title: 'Worin du richtig gut bist.', intro: 'Wähle Fähigkeiten, die zur Zielposition passen. Reihenfolge und Darstellung legst du unter Design & Aufbau fest.' },
   languages: { step: '05', label: 'SPRACHEN', title: 'In jeder Sprache zuhause.', intro: 'Nenne dein Niveau so, wie es in der Branche üblich ist — zum Beispiel B2, fließend oder Muttersprache.' },
   extras: { step: '06', label: 'PROFIL ERWEITERN', title: 'Mehr von dir.', intro: 'Projekte, Zertifikate und eigene Abschnitte geben deinem Lebenslauf genau den Raum, den er braucht.' },
-  design: { step: '✳', label: 'DEIN AUFTRITT', title: 'Mach ihn zu deinem.', intro: 'Ein ruhiges Layout, klare Schwerpunkte und genug Luft. Dein Design lässt sich jederzeit ändern — ohne Inhalte zu verlieren.' },
+  design: { step: '07', label: 'DEIN AUFTRITT', title: 'Mach ihn zu deinem.', intro: 'Ein ruhiges Layout, klare Schwerpunkte und genug Luft. Dein Design lässt sich jederzeit ändern — ohne Inhalte zu verlieren.' },
+  check: { step: '08', label: 'VOR DEM PDF', title: 'Einmal kurz gegenchecken.', intro: 'Ein ruhiger Check für die wichtigsten Basics — plus ein lokaler Abgleich mit der Stellenanzeige. Kein KI-Urteil, sondern hilfreiche Hinweise, die du selbst bewertest.' },
+  import: { step: '↥', label: 'PDF NEU GESTALTEN', title: 'Aus deinem PDF wird ein frischer Entwurf.', intro: 'Importiere einen textbasierten Lebenslauf aus Indeed oder einer anderen Quelle. Der Inhalt wird lokal erkannt und als neue Variante angelegt.' },
 };
 
 const TEMPLATE_INFO = {
@@ -49,13 +55,57 @@ const LIST_TO_COLLECTION = {
   projects: 'projects',
   certificates: 'certificates',
 };
+const GUIDE_SEEN_KEY = 'forma-cv-guide-seen-v1';
+const GUIDE_PROGRESS_KEY = 'forma-cv-guide-progress-v1';
+const GUIDE_STEPS = Object.freeze([
+  { tab: 'profile', short: 'Profil', title: 'Wer bist du — und wohin möchtest du?', help: 'Name, Zielposition und erreichbare Kontaktdaten zuerst. Das Kurzprofil darf knapp sein; alles lässt sich später ändern.' },
+  { tab: 'experience', short: 'Erfahrung', title: 'Was hast du schon bewegt?', help: 'Ergänze passende Stationen. Ein bis drei konkrete Ergebnisse sind oft hilfreicher als eine lange Aufgabenliste.' },
+  { tab: 'education', short: 'Ausbildung', title: 'Was hast du gelernt?', help: 'Studium, Ausbildung oder Weiterbildung — nimm nur auf, was für dein Ziel relevant ist.' },
+  { tab: 'skills', short: 'Stärken', title: 'Welche Fähigkeiten passen zur Stelle?', help: 'Wähle konkrete Kenntnisse und Werkzeuge. Drei bis acht passende Kompetenzen sind ein guter Anfang.' },
+  { tab: 'extras', short: 'Extras', title: 'Gibt es noch etwas, das dich auszeichnet?', help: 'Projekte, Zertifikate und eigene Abschnitte sind optional. Wenn nichts passt, geh einfach weiter.' },
+  { tab: 'design', short: 'Design', title: 'Gib dem Ganzen deinen Stil.', help: 'Vorlage, Ein- oder Zwei-Spalten-Aufbau und Abstände ändern nur das Aussehen — nicht deine Inhalte.' },
+  { tab: 'check', short: 'Prüfen & PDF', title: 'Einmal durchsehen — dann als PDF speichern.', help: 'Der Check gibt dir letzte Hinweise. Wenn alles passt, erstelle dein PDF über den Knopf oben rechts.' },
+]);
+const MAX_IMPORT_FILE_BYTES = 15 * 1024 * 1024;
+const MAX_IMPORT_PDF_PAGES = 40;
+let importText = '';
+let importFileName = '';
+let importDraft = null;
+let importStatus = { kind: 'info', message: 'Nur der Text wird verarbeitet. Das PDF wird nicht hochgeladen oder gespeichert.' };
 
+function readGuideProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GUIDE_PROGRESS_KEY) || 'null');
+    return Number.isInteger(saved?.step) && saved.step >= 0 && saved.step < GUIDE_STEPS.length ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function hasSeenGuide() {
+  try { return localStorage.getItem(GUIDE_SEEN_KEY) === 'yes'; } catch { return false; }
+}
+
+const savedGuideProgress = readGuideProgress();
 let state = loadWorkspace();
-let activeTab = 'profile';
+let activeTab = savedGuideProgress ? GUIDE_STEPS[savedGuideProgress.step].tab : hasSeenGuide() ? 'profile' : 'guide';
+let guidedMode = Boolean(savedGuideProgress);
+let guidedStep = savedGuideProgress?.step ?? 0;
 let pendingConfirm = null;
 let printMode = 'current';
 let saveTimer = 0;
 let toastTimer = 0;
+
+function persistGuideProgress() {
+  try { localStorage.setItem(GUIDE_PROGRESS_KEY, JSON.stringify({ step: guidedStep })); } catch {}
+}
+
+function rememberGuideSeen() {
+  try {
+    localStorage.setItem(GUIDE_SEEN_KEY, 'yes');
+    localStorage.removeItem(GUIDE_PROGRESS_KEY);
+  } catch {}
+}
 
 function loadWorkspace() {
   let saved;
@@ -188,9 +238,10 @@ function selectField({ label, value = '', bind, list, id, sectionId, options, fu
 
 function pageShell(tab, body) {
   const info = TAB_INFO[tab];
-  const tabNames = Object.keys(TAB_INFO);
+  const totalSteps = String(Object.keys(TAB_INFO).filter(key => key !== 'import').length).padStart(2, '0');
+  const stepLabel = tab === 'import' ? 'LOKALER IMPORT' : `${info.step} / ${totalSteps}`;
   return `<div class="editor-page page-${tab}">
-    <div class="page-kicker"><span>${escapeHTML(info.label)}</span><span class="page-step">${escapeHTML(info.step)} / 07</span></div>
+    <div class="page-kicker"><span>${escapeHTML(info.label)}</span><span class="page-step">${escapeHTML(stepLabel)}</span></div>
     <h1>${escapeHTML(info.title)}</h1>
     <p class="page-intro">${escapeHTML(info.intro)}</p>
     ${body}
@@ -467,10 +518,160 @@ function renderDesign(data) {
   return pageShell('design', body);
 }
 
+function auditRow(item, type = 'check') {
+  const statusLabels = { good: 'Passt', warning: 'Prüfen', missing: 'Offen', optional: 'Optional', tip: 'Tipp' };
+  const symbols = { good: '✓', warning: '!', missing: '×', optional: '·', tip: '↗' };
+  return `<article class="review-row status-${escapeHTML(item.status)}">
+    <span class="review-symbol" aria-hidden="true">${symbols[item.status] || '·'}</span>
+    <div class="review-copy"><div class="review-title-row"><strong>${escapeHTML(item.title)}</strong><span class="review-status">${statusLabels[item.status] || 'Hinweis'}</span></div><p>${escapeHTML(item.detail)}</p></div>
+    <button class="small-button review-jump" type="button" data-action="go-tab" data-go-tab="${escapeHTML(item.tab)}" aria-label="${escapeHTML(item.title)} bearbeiten">Ansehen</button>
+  </article>`;
+}
+
+function renderKeywordResults(data) {
+  const result = compareJobKeywords(data);
+  if (!data.target.jobDescription.trim()) {
+    return `<div class="keyword-empty"><span aria-hidden="true">⌕</span><div><strong>Noch keine Stellenanzeige eingefügt.</strong><p>Die wichtigsten Begriffe daraus werden mit deinen echten CV-Inhalten verglichen. Die Anzeige selbst wird nie ins PDF übernommen.</p></div></div>`;
+  }
+  if (!result.terms.length) {
+    return `<div class="keyword-empty"><span aria-hidden="true">⌕</span><div><strong>Keine passenden Suchbegriffe erkannt.</strong><p>Füge etwas mehr Text ein. Sehr kurze oder häufige Wörter werden ignoriert.</p></div></div>`;
+  }
+  const chips = items => items.length
+    ? `<div class="keyword-chips">${items.map(item => `<span class="keyword-chip"><span>${escapeHTML(item.term)}</span>${item.count > 1 ? `<small>×${item.count}</small>` : ''}</span>`).join('')}</div>`
+    : `<p class="keyword-none">Keine in den häufigsten Begriffen.</p>`;
+  return `<div class="keyword-overview"><div class="keyword-stat"><strong>${result.present.length}</strong><span>bereits im Lebenslauf</span></div><div class="keyword-stat keyword-stat-open"><strong>${result.missing.length}</strong><span>nicht gefunden</span></div><span class="keyword-words">${result.wordCount} Wörter geprüft</span></div>
+    <div class="keyword-columns"><section><h3>Schon sichtbar</h3>${chips(result.present)}</section><section><h3>Noch nicht gefunden</h3>${chips(result.missing)}</section></div>
+    <p class="keyword-caution">Ein fehlender Begriff ist kein To-do, wenn er nicht zu deiner echten Erfahrung passt. Kein Text wird automatisch in deinen Lebenslauf geschrieben.</p>`;
+}
+
+function renderCheck(data) {
+  const review = auditResume(data);
+  const completeText = review.score === 100
+    ? 'Die wichtigsten Grundlagen sind da. Lies den Lebenslauf trotzdem einmal laut und prüfe, ob er zur Stelle passt.'
+    : `${review.ready} von ${review.total} Grundlagen sind abgehakt. Die offenen Punkte sind Hinweise, keine Bewertung deiner Person.`;
+  const body = `<section class="review-score-card">
+      <div class="review-score-gauge" style="--score:${review.score}%" role="img" aria-label="${review.score} Prozent der Basis-Punkte abgehakt"><span>${review.score}<small>%</small></span></div>
+      <div class="review-score-copy"><span class="eyebrow">DEIN BASIS-CHECK</span><h2>${review.ready} / ${review.total} Punkte abgehakt</h2><p>${escapeHTML(completeText)}</p></div>
+    </section>
+    <div class="review-disclaimer"><span aria-hidden="true">ⓘ</span>Ein lokaler Plausibilitäts-Check, keine automatische Qualitätsnote und keine Rechts- oder Karriereberatung.</div>
+    <section class="review-section"><div class="review-section-head"><div><h2>Die Grundlagen</h2><p>Mit einem Klick springst du direkt zum passenden Bereich.</p></div><span class="review-section-count">${review.total} PUNKTE</span></div><div class="review-list">${review.checks.map(item => auditRow(item)).join('')}</div></section>
+    <section class="review-section"><div class="review-section-head"><div><h2>Der letzte Feinschliff</h2><p>Optionale Hinweise — nur verwenden, wenn sie wirklich passen.</p></div></div><div class="review-list">${review.tips.map(item => auditRow(item, 'tip')).join('')}</div></section>
+    <section class="review-panel ats-panel">
+      <div class="review-panel-heading"><span class="review-panel-icon" aria-hidden="true">A</span><div><span class="eyebrow">OPTIONALER PRESET</span><h2>Einfaches Layout für Bewerbungsportale</h2><p>Einspaltig, klare Überschriften, keine Kompetenzbalken. Das kann die maschinelle Erkennung erleichtern — garantiert aber kein bestimmtes ATS-Ergebnis.</p></div></div>
+      <button class="button button-quiet ats-button" type="button" data-action="apply-ats">${data.design.layout === 'single' && data.design.skillDisplay !== 'bars' && !(data.design.showPhoto && data.profile.photo) ? 'Preset erneut anwenden' : 'Einfaches Layout anwenden'} <span aria-hidden="true">↗</span></button>
+    </section>
+    <section class="review-panel job-match-panel">
+      <div class="review-panel-heading"><span class="review-panel-icon" aria-hidden="true">⌕</span><div><span class="eyebrow">LOKALER TEXTABGLEICH</span><h2>Stellenanzeige mitdenken</h2><p>Vergleiche häufige Begriffe der Anzeige mit deinen CV-Inhalten, bevor du diese Variante anpasst.</p></div></div>
+      <div class="field-grid target-fields">
+        ${field({ label: 'Zielrolle · nur für dich', value: data.target.role, bind: 'target.role', placeholder: 'z. B. Product Designerin', maxLength: 180 })}
+        ${field({ label: 'Unternehmen · nur für dich', value: data.target.company, bind: 'target.company', placeholder: 'Unternehmen', maxLength: 180 })}
+        ${field({ label: 'Stellenanzeige einfügen', value: data.target.jobDescription, bind: 'target.jobDescription', placeholder: 'Text hier einfügen. Die Anzeige bleibt lokal und wird nicht gedruckt.', rows: 7, full: true, maxLength: 20_000, hint: 'Bis zu 20.000 Zeichen. Kein Upload, keine externe Analyse.' })}
+      </div>
+      <div class="keyword-actions"><span>Nur Wortvergleich · keine KI · keine automatische Übernahme</span><button class="small-button" type="button" data-action="clear-job-description">Anzeige leeren</button></div>
+      <div id="keyword-results" aria-live="polite">${renderKeywordResults(data)}</div>
+    </section>`;
+  return pageShell('check', body);
+}
+
+function renderImportAnalysis() {
+  if (!importDraft) return '';
+  const { stats, warnings } = importDraft;
+  const countCards = [
+    { label: 'Berufserfahrung', value: stats.experiences },
+    { label: 'Ausbildung', value: stats.education },
+    { label: 'Kompetenzen', value: stats.skills },
+    { label: 'Sprachen', value: stats.languages },
+    { label: 'Projekte & Zertifikate', value: stats.projects + stats.certificates },
+  ];
+  const data = importDraft.data;
+  const previewRows = [
+    ['Berufsbezeichnung', data.profile.headline],
+    ['Kurzprofil', data.profile.summary],
+    ['Letzte Station', data.experiences[0] ? [data.experiences[0].role, data.experiences[0].employer].filter(Boolean).join(' · ') : ''],
+    ['Ausbildung', data.education[0] ? [data.education[0].degree, data.education[0].school].filter(Boolean).join(' · ') : ''],
+    ['Kompetenzen', data.skills.slice(0, 6).map(item => item.name).join(' · ')],
+  ].filter(([, value]) => value).map(([label, value]) => `<div class="import-preview-row"><span>${escapeHTML(label)}</span><strong>${escapeHTML(String(value).slice(0, 260))}</strong></div>`).join('');
+  const warningsMarkup = warnings.length
+    ? `<ul class="import-warnings">${warnings.map(warning => `<li>${escapeHTML(warning)}</li>`).join('')}</ul>`
+    : '<p class="import-success-note">Die wichtigsten Bereiche wurden erkannt. Schau den Text bitte trotzdem durch — der Import ist eine erste Sortierung, keine perfekte automatische Übernahme.</p>';
+  return `<section class="import-analysis" id="import-analysis" aria-live="polite">
+    <div class="import-analysis-head"><span class="import-analysis-icon" aria-hidden="true">✦</span><div><span class="eyebrow">VORSCHAU · NOCH NICHT GESPEICHERT</span><h2>Das haben wir erkannt</h2><p>${stats.hasName ? `Profil für ${escapeHTML(importDraft.data.profile.fullName)}.` : 'Einige Angaben brauchen nach dem Import noch deinen Blick.'} ${stats.hasContact ? 'Mindestens ein Kontaktweg wurde gefunden.' : 'Kontaktdaten wurden nicht sicher erkannt.'}</p></div></div>
+    <div class="import-count-grid">${countCards.map(card => `<div class="import-count-card"><strong>${card.value}</strong><span>${escapeHTML(card.label)}</span></div>`).join('')}</div>
+    ${previewRows ? `<div class="import-preview-list" aria-label="Beispiele der erkannten Inhalte">${previewRows}</div>` : ''}
+    ${warningsMarkup}
+    <div class="import-analysis-foot"><p>Es entsteht eine <strong>neue Variante</strong>. Bestehende Lebensläufe werden nicht verändert. Das ursprüngliche PDF wird nicht gespeichert.</p><button class="button button-primary" type="button" data-action="create-imported-variant"${stats.hasContent ? '' : ' disabled'}>Als neuen Lebenslauf übernehmen <span aria-hidden="true">↗</span></button></div>
+  </section>`;
+}
+
+function renderImportPage() {
+  const statusMarkup = importStatus.message
+    ? `<div class="import-status is-${escapeHTML(importStatus.kind)}" id="import-status" role="status" aria-live="polite"><span aria-hidden="true">${importStatus.kind === 'error' ? '!' : importStatus.kind === 'success' ? '✓' : 'ⓘ'}</span><p>${escapeHTML(importStatus.message)}</p></div>`
+    : '<div id="import-status" role="status" aria-live="polite"></div>';
+  const fileMarkup = importFileName
+    ? `<p class="import-file-name"><span aria-hidden="true">▤</span>${escapeHTML(importFileName)}</p>`
+    : '';
+  const body = `<section class="import-start-card"><div class="import-start-icon" aria-hidden="true">↥</div><div><span class="eyebrow">DEIN PDF BLEIBT DEINS</span><h2>Inhalte behalten. Auftritt erneuern.</h2><p>Indeed-PDF oder anderen textbasierten Lebenslauf einlesen, kurz prüfen und daraus eine neue, gestaltbare Variante machen. Danach kannst du sie mit einer von vier Vorlagen auffrischen.</p></div></section>
+    <section class="import-upload-card">
+      <div class="import-upload-heading"><div><h2>1. Datei auswählen</h2><p>Unterstützt textbasierte PDF-Dateien und einfache TXT-Dateien bis 15 MB.</p></div><span class="import-upload-mark" aria-hidden="true">PDF</span></div>
+      <div class="import-upload-actions"><button class="button button-quiet" type="button" data-action="choose-resume-import">PDF oder TXT auswählen <span aria-hidden="true">↗</span></button>${fileMarkup}</div>
+      <input class="visually-hidden" type="file" id="resume-import-file" accept="application/pdf,.pdf,text/plain,.txt" tabindex="-1">
+      <p class="import-privacy-note"><strong>Nur lokal.</strong> Es wird nichts hochgeladen. Das Original-PDF bleibt außerhalb des Lebenslauf-Speichers; übernommen werden erst die Angaben, die du bestätigst.</p>
+    </section>
+    <div class="import-or-divider"><span>ODER</span></div>
+    <section class="import-text-card">
+      <div class="import-upload-heading"><div><h2>2. Text prüfen und sortieren</h2><p>Du kannst den erkannten Inhalt vor der Übernahme korrigieren — oder Text aus einer PDF hier einfügen.</p></div></div>
+      ${statusMarkup}
+      <label class="field"><span class="field-label" for="resume-import-text">Erkannter oder eingefügter Lebenslauftext</span><textarea class="field-input import-textarea" id="resume-import-text" maxlength="${MAX_IMPORT_TEXT_LENGTH}" rows="12" placeholder="Nach der Dateiauswahl erscheint der Text hier. Du kannst ihn auch aus einem PDF kopieren und einfügen.">${escapeHTML(importText)}</textarea><span class="field-hint">Bis zu ${MAX_IMPORT_TEXT_LENGTH.toLocaleString('de-DE')} Zeichen. Überschriften wie „Berufserfahrung“, „Ausbildung“ und „Kenntnisse“ helfen beim Sortieren.</span></label>
+      <div class="import-text-actions"><span>Text-PDF: Inhalte werden auslesbar · Scan-PDF: bitte Text kopieren oder eine TXT-Datei nutzen</span><button class="button button-primary" type="button" data-action="analyze-import-text">Inhalte erkennen <span aria-hidden="true">→</span></button></div>
+    </section>
+    ${renderImportAnalysis()}`;
+  return pageShell('import', body);
+}
+
+function renderGuideHome() {
+  const current = activeVariant();
+  const sampleCopy = state.demoMode
+    ? 'Das Beispiel ist nur zum Anschauen da. Du kannst es ersetzen oder mit einem leeren Dokument anfangen.'
+    : `Du arbeitest gerade an „${current?.name || 'deiner Variante'}“. Deine vorhandenen Inhalte bleiben erhalten.`;
+  const primaryAction = guidedMode ? 'guide-resume' : 'guide-use-current';
+  const primaryTitle = guidedMode
+    ? `Weiter: ${GUIDE_STEPS[guidedStep].short}`
+    : state.demoMode ? 'Mit dem Beispiel loslegen' : 'Mit dieser Variante weitermachen';
+  const primaryDetail = guidedMode
+    ? `Du bist bei Schritt ${guidedStep + 1} von ${GUIDE_STEPS.length}. Deine bisherigen Eingaben bleiben erhalten.`
+    : state.demoMode ? 'Du kannst Mara Winter direkt mit deinen eigenen Angaben überschreiben.' : 'Wir gehen deine aktuelle Variante gemeinsam durch.';
+  return `<div class="editor-page page-guide">
+    <div class="page-kicker"><span>DEIN EINFACHER START</span><span class="page-step">7 SCHRITTE · IN DEINEM TEMPO</span></div>
+    <h1>Wir machen das zusammen.</h1>
+    <p class="page-intro">Ich führe dich vom Profil bis zum PDF. Du kannst jeden Schritt überspringen, später weitermachen oder jederzeit frei bearbeiten.</p>
+    <div class="guide-welcome-card"><div class="guide-welcome-mark" aria-hidden="true">✦</div><div><span class="eyebrow">KEIN PERFEKTIONSDRUCK</span><h2>Erst ein guter Entwurf. Dann der Feinschliff.</h2><p>${escapeHTML(sampleCopy)} Deine Daten bleiben auf diesem Gerät.</p></div></div>
+    <div class="guide-start-options">
+      <button class="guide-start-option guide-start-primary" type="button" data-action="${primaryAction}"><span class="guide-option-index">01</span><span class="guide-option-copy"><strong>${escapeHTML(primaryTitle)}</strong><small>${escapeHTML(primaryDetail)}</small></span><span class="guide-option-arrow" aria-hidden="true">→</span></button>
+      <button class="guide-start-option" type="button" data-action="guide-new-blank"><span class="guide-option-index">＋</span><span class="guide-option-copy"><strong>Ganz leer anfangen</strong><small>Legt eine neue Variante an. Deine bestehenden Lebensläufe bleiben unangetastet.</small></span><span class="guide-option-arrow" aria-hidden="true">→</span></button>
+    </div>
+    <button class="guide-skip-link" type="button" data-action="guide-free">Ich kenne mich aus — direkt frei bearbeiten</button>
+    <button class="guide-import-link" type="button" data-action="go-tab" data-go-tab="import">Schon einen Lebenslauf als PDF? Inhalte übernehmen und neu gestalten →</button>
+    <div class="guide-privacy-note"><span aria-hidden="true">⌑</span><span><strong>Dein Tempo, deine Daten.</strong> Es gibt keine Pflichtfelder und keinen Upload. Du kannst jeden Schritt überspringen.</span></div>
+  </div>`;
+}
+
+function renderGuidedBanner() {
+  const step = GUIDE_STEPS[guidedStep] || GUIDE_STEPS[0];
+  const isFirst = guidedStep === 0;
+  const isLast = guidedStep === GUIDE_STEPS.length - 1;
+  const progress = Math.round((guidedStep + 1) / GUIDE_STEPS.length * 100);
+  return `<section class="guided-banner" aria-label="Geführter Ablauf">
+    <div class="guided-banner-top"><span class="guided-step-tag">SCHRITT ${guidedStep + 1} VON ${GUIDE_STEPS.length}</span><button class="guide-exit-button" type="button" data-action="guide-exit">Assistent beenden <span aria-hidden="true">×</span></button></div>
+    <div class="guided-progress" role="progressbar" aria-label="Fortschritt im geführten Ablauf" aria-valuemin="0" aria-valuemax="${GUIDE_STEPS.length}" aria-valuenow="${guidedStep + 1}"><span style="width:${progress}%"></span></div>
+    <h2>${escapeHTML(step.title)}</h2><p>${escapeHTML(step.help)}</p>
+    <div class="guided-banner-actions"><button class="small-button" type="button" data-action="guide-previous"${isFirst ? ' disabled' : ''}>← Zurück</button><span>Felder sind optional — du kannst einfach weitergehen.</span><button class="button button-primary guided-next" type="button" data-action="${isLast ? 'guide-finish' : 'guide-next'}">${isLast ? 'Fertig — zum PDF' : `Weiter: ${escapeHTML(GUIDE_STEPS[guidedStep + 1].short)} →`}</button></div>
+  </section>`;
+}
+
 function renderEditor() {
   const data = activeData();
   if (!data) return;
-  const page = {
+  const page = activeTab === 'guide' ? renderGuideHome() : ({
     profile: () => renderProfile(data),
     experience: () => renderExperience(data),
     education: () => renderEducation(data),
@@ -478,11 +679,15 @@ function renderEditor() {
     languages: () => renderLanguages(data),
     extras: () => renderExtras(data),
     design: () => renderDesign(data),
-  }[activeTab]?.() || renderProfile(data);
-  editorContent.innerHTML = page;
+    check: () => renderCheck(data),
+    import: () => renderImportPage(),
+  }[activeTab]?.() || renderProfile(data));
+  const isCurrentGuideStep = activeTab === GUIDE_STEPS[guidedStep]?.tab;
+  editorContent.innerHTML = `${guidedMode && isCurrentGuideStep ? renderGuidedBanner() : ''}${page}`;
   $$('.nav-item', document).forEach(button => {
     const active = button.dataset.tab === activeTab;
     button.classList.toggle('is-active', active);
+    button.classList.toggle('is-guiding', button.dataset.tab === 'guide' && guidedMode);
     if (active) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
@@ -524,6 +729,10 @@ function refreshEditorIndicators() {
     const count = counts[element.dataset.countFor] || 0;
     element.textContent = count ? String(count) : '';
   });
+  const checkScore = $('[data-check-score]');
+  if (checkScore) checkScore.textContent = `${auditResume(data).score}%`;
+  const guideProgress = $('[data-guide-progress]');
+  if (guideProgress) guideProgress.textContent = guidedMode ? `${guidedStep + 1}/${GUIDE_STEPS.length}` : '';
 }
 
 function safeContactItems(profile) {
@@ -752,7 +961,7 @@ function updateBinding(element) {
   const rawValue = element.type === 'checkbox' ? element.checked : element.value;
   if (element.dataset.bind) {
     const [group, key] = element.dataset.bind.split('.');
-    if (!['profile', 'design'].includes(group) || !key || !Object.hasOwn(data[group], key)) return false;
+    if (!['profile', 'design', 'target'].includes(group) || !key || !Object.hasOwn(data[group], key)) return false;
     data[group][key] = group === 'design' && key === 'accent' ? String(rawValue).toLowerCase() : rawValue;
     return true;
   }
@@ -867,6 +1076,61 @@ function renderDesignPageKeepScroll() {
   $('.editor-area').scrollTop = scrollTop;
 }
 
+function startGuidedFlow({ blank = false } = {}) {
+  if (blank) {
+    if (state.variants.length >= 50) {
+      showToast('Du hast die Höchstzahl von 50 Varianten erreicht.', 'error');
+      return;
+    }
+    const variant = {
+      id: createId(),
+      name: uniqueVariantName('Neuer Lebenslauf'),
+      data: createBlankResumeData(),
+      updatedAt: new Date().toISOString(),
+    };
+    state.variants.push(variant);
+    state.activeVariantId = variant.id;
+    state.demoMode = false;
+    markChanged({ render: false, updateDemo: false });
+  }
+  guidedMode = true;
+  guidedStep = 0;
+  activeTab = GUIDE_STEPS[0].tab;
+  rememberGuideSeen();
+  persistGuideProgress();
+  renderAll();
+  if (blank) showToast('Leerer Lebenslauf angelegt — wir starten mit deinem Profil.');
+}
+
+function changeGuidedStep(nextStep) {
+  const safeStep = Math.max(0, Math.min(GUIDE_STEPS.length - 1, nextStep));
+  guidedMode = true;
+  guidedStep = safeStep;
+  activeTab = GUIDE_STEPS[safeStep].tab;
+  rememberGuideSeen();
+  persistGuideProgress();
+  renderEditor();
+  $('.editor-area').scrollTop = 0;
+}
+
+function resumeGuidedFlow() {
+  if (!guidedMode) {
+    startGuidedFlow();
+    return;
+  }
+  activeTab = GUIDE_STEPS[guidedStep].tab;
+  renderEditor();
+  $('.editor-area').scrollTop = 0;
+}
+
+function exitGuidedFlow({ finish = false } = {}) {
+  guidedMode = false;
+  if (activeTab === 'guide') activeTab = finish ? 'check' : 'profile';
+  rememberGuideSeen();
+  renderAll();
+  showToast(finish ? 'Der geführte Ablauf ist abgeschlossen. Mit „PDF erstellen“ kannst du exportieren.' : 'Du kannst jederzeit frei weiterbearbeiten.');
+}
+
 function openVariantDialog({ name, source } = {}) {
   if (state.variants.length >= 50) {
     showToast('Du hast die Höchstzahl von 50 Varianten erreicht.', 'error');
@@ -901,7 +1165,12 @@ $('#variant-form').addEventListener('submit', event => {
   if (source !== 'sample') state.demoMode = false;
   markChanged({ render: false, updateDemo: false });
   closeDialog('variant-dialog');
-  activeTab = 'profile';
+  if (guidedMode) {
+    guidedStep = 0;
+    activeTab = GUIDE_STEPS[0].tab;
+    rememberGuideSeen();
+    persistGuideProgress();
+  } else activeTab = 'profile';
   renderAll();
   showToast(`„${variant.name}“ ist startklar. Jede Variante lässt sich unabhängig bearbeiten.`);
 });
@@ -943,13 +1212,153 @@ function resetDemo() {
   requestConfirm({ type: 'reset-demo', title: 'Alles durch die Demo ersetzen?', copy: 'Alle Varianten und Inhalte in diesem Browser werden durch einen neuen Beispiel-Lebenslauf ersetzt. Lade vorher eine JSON-Sicherung herunter, wenn du etwas behalten möchtest.', accept: 'Beispiel neu laden' });
 }
 
+function setImportStatus(kind, message) {
+  importStatus = { kind, message };
+  const status = $('#import-status', editorContent);
+  if (!status) return;
+  status.className = `import-status is-${kind}`;
+  const icon = $('span', status);
+  const copy = $('p', status);
+  if (icon) icon.textContent = kind === 'error' ? '!' : kind === 'success' ? '✓' : 'ⓘ';
+  if (copy) copy.textContent = message;
+}
+
+function analyzeResumeImportText() {
+  const field = $('#resume-import-text', editorContent);
+  importText = String(field?.value || '').slice(0, MAX_IMPORT_TEXT_LENGTH);
+  importDraft = parseResumeText(importText);
+  if (importDraft.stats.hasContent) {
+    setImportStatus('success', 'Text wurde lokal sortiert. Prüfe die erkannte Vorschau, bevor du eine neue Variante erstellst.');
+  } else {
+    setImportStatus('error', 'Es wurden noch keine verwertbaren Angaben erkannt. Füge Text ein oder wähle eine Text-PDF/TXT-Datei.');
+  }
+  renderEditor();
+}
+
+async function extractPdfText(file) {
+  const signature = new TextDecoder('latin1').decode(await file.slice(0, 1024).arrayBuffer());
+  if (!signature.includes('%PDF-')) throw new Error('Die Datei hat keinen gültigen PDF-Dateikopf.');
+  const pdfjs = await import('./vendor/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs', import.meta.url).href;
+  const loadingTask = pdfjs.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    useSystemFonts: true,
+    isEvalSupported: false,
+    enableXfa: false,
+  });
+  let pdf;
+  try {
+    pdf = await loadingTask.promise;
+    if (pdf.numPages > MAX_IMPORT_PDF_PAGES) throw new Error(`Das PDF hat mehr als ${MAX_IMPORT_PDF_PAGES} Seiten. Bitte exportiere nur deinen Lebenslauf.`);
+    let text = '';
+    for (let pageNumber = 1; pageNumber <= pdf.numPages && text.length < MAX_IMPORT_TEXT_LENGTH; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const pageWidth = page.view?.[2] - page.view?.[0];
+      const pageText = extractPageText(content.items, pageWidth);
+      text += `${text ? '\n\n' : ''}${pageText}`;
+      page.cleanup();
+    }
+    return { text: text.slice(0, MAX_IMPORT_TEXT_LENGTH), pages: pdf.numPages, truncated: text.length > MAX_IMPORT_TEXT_LENGTH };
+  } finally {
+    if (pdf) await pdf.destroy();
+    else await loadingTask.destroy();
+  }
+}
+
+async function processResumeImportFile(file) {
+  if (!file) return;
+  importDraft = null;
+  importText = '';
+  importFileName = file.name || 'Lebenslauf-Datei';
+  setImportStatus('info', 'Datei wird ausschließlich auf diesem Gerät gelesen …');
+  if (activeTab === 'import') renderEditor();
+  if (file.size > MAX_IMPORT_FILE_BYTES) {
+    setImportStatus('error', 'Die Datei ist größer als 15 MB. Bitte exportiere eine kleinere PDF- oder TXT-Datei.');
+    if (activeTab === 'import') renderEditor();
+    return;
+  }
+  try {
+    let extracted;
+    const extension = file.name?.split('.').pop()?.toLocaleLowerCase('de');
+    if (extension === 'txt' || file.type === 'text/plain') {
+      extracted = { text: await file.text(), pages: 0, truncated: false };
+    } else if (extension === 'pdf' || file.type === 'application/pdf' || file.type === 'application/x-pdf') {
+      setImportStatus('info', 'PDF wird auf diesem Gerät gelesen …');
+      extracted = await extractPdfText(file);
+    } else {
+      throw new Error('Bitte wähle eine PDF- oder TXT-Datei aus.');
+    }
+    const source = String(extracted.text || '');
+    importText = source.slice(0, MAX_IMPORT_TEXT_LENGTH);
+    importDraft = parseResumeText(importText);
+    if (!source.trim()) {
+      setImportStatus('warning', 'In dieser PDF wurde kein auswählbarer Text gefunden. Sie ist möglicherweise ein Scan. Kopiere Text aus dem PDF hier hinein oder nutze eine TXT-Datei.');
+    } else if (!importDraft.stats.hasContent) {
+      setImportStatus('warning', 'Der Text konnte nicht sicher sortiert werden. Du kannst ihn unten korrigieren und erneut erkennen lassen.');
+    } else if (extracted.truncated || source.length > MAX_IMPORT_TEXT_LENGTH) {
+      setImportStatus('warning', `Text lokal extrahiert, auf ${MAX_IMPORT_TEXT_LENGTH.toLocaleString('de-DE')} Zeichen begrenzt. Prüfe den Ausschnitt vor der Übernahme.`);
+    } else {
+      const sourceLabel = extracted.pages ? `${extracted.pages} PDF-Seite${extracted.pages === 1 ? '' : 'n'}` : 'TXT-Datei';
+      setImportStatus('success', `${sourceLabel} lokal ausgelesen. Prüfe den Text und die erkannte Vorschau, bevor du eine neue Variante erstellst.`);
+    }
+    if (activeTab === 'import') renderEditor();
+  } catch (error) {
+    console.warn('Lebenslauf-Datei konnte nicht gelesen werden.', error);
+    importText = '';
+    importDraft = null;
+    const message = error?.message?.includes('15 MB') || error?.message?.includes(`${MAX_IMPORT_PDF_PAGES} Seiten`) || error?.message?.includes('gültigen PDF') || error?.message?.includes('Bitte wähle')
+      ? error.message
+      : /password|encrypted/iu.test(error?.message || '')
+        ? 'Das PDF ist geschützt. Entferne den Passwortschutz und versuche es erneut.'
+        : 'Die Datei konnte nicht gelesen werden. Prüfe, ob sie beschädigt oder passwortgeschützt ist.';
+    setImportStatus('error', message);
+    if (activeTab === 'import') renderEditor();
+  }
+}
+
+function createImportedVariant() {
+  if (!importDraft?.stats.hasContent) {
+    showToast('Erkenne zuerst verwertbare Inhalte aus einer PDF, TXT-Datei oder eingefügtem Text.', 'error');
+    return;
+  }
+  if (state.variants.length >= 50) {
+    showToast('Du hast die Höchstzahl von 50 Varianten erreicht.', 'error');
+    return;
+  }
+  const data = importDraft.data;
+  data.design.template = 'modern';
+  data.design.layout = 'sidebar';
+  const nameStart = data.profile.fullName ? `${data.profile.fullName.slice(0, 49)} · neu gestaltet` : 'PDF-Entwurf';
+  const variant = { id: createId(), name: uniqueVariantName(nameStart.slice(0, 80)), data, updatedAt: new Date().toISOString() };
+  state.variants.push(variant);
+  state.activeVariantId = variant.id;
+  state.demoMode = false;
+  importText = '';
+  importFileName = '';
+  importDraft = null;
+  importStatus = { kind: 'info', message: 'Nur der Text wird verarbeitet. Das PDF wird nicht hochgeladen oder gespeichert.' };
+  if (guidedMode) {
+    guidedStep = 0;
+    activeTab = GUIDE_STEPS[0].tab;
+    rememberGuideSeen();
+    persistGuideProgress();
+  } else activeTab = 'design';
+  saveNow(false);
+  renderAll();
+  $('.editor-area').scrollTop = 0;
+  showToast(guidedMode
+    ? `„${variant.name}“ ist als neue Variante angelegt. Wir starten mit dem Profil.`
+    : `„${variant.name}“ ist als neue Variante angelegt. Wähle unter Design & Aufbau eine der vier Vorlagen.`);
+}
+
 function importJSON() {
   $('#json-import-input').click();
 }
 
 function exportJSON() {
   saveNow(false);
-  const payload = { app: 'Forma Lebenslauf Studio', schemaVersion: 1, exportedAt: new Date().toISOString(), workspace: state };
+  const payload = { app: 'Forma Lebenslauf Studio', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), workspace: state };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
@@ -990,7 +1399,12 @@ function handleFieldChange(event) {
   }
   const changed = updateBinding(target);
   if (!changed) return;
-  markChanged();
+  const isPrivateTargetField = target.dataset.bind?.startsWith('target.');
+  markChanged({ render: !isPrivateTargetField });
+  if (target.dataset.bind === 'target.jobDescription') {
+    const keywordResults = $('#keyword-results');
+    if (keywordResults) keywordResults.innerHTML = renderKeywordResults(activeData());
+  }
   if (target.dataset.customTitle) {
     const section = activeData().customSections.find(item => item.id === target.dataset.customTitle);
     const heading = target.closest('.extra-section')?.querySelector('.extra-section-head h2');
@@ -1027,14 +1441,37 @@ function getEntryTitle(list, item) {
 
 editorContent.addEventListener('input', handleFieldChange);
 editorContent.addEventListener('change', handleFieldChange);
+editorContent.addEventListener('input', event => {
+  if (event.target.id !== 'resume-import-text') return;
+  importText = event.target.value.slice(0, MAX_IMPORT_TEXT_LENGTH);
+  importDraft = null;
+  setImportStatus('info', 'Text geändert. Lass die Inhalte erneut erkennen, damit die Vorschau aktuell bleibt.');
+  const analysis = $('#import-analysis', editorContent);
+  if (analysis) analysis.hidden = true;
+});
+editorContent.addEventListener('change', event => {
+  if (event.target.id === 'resume-import-file') processResumeImportFile(event.target.files?.[0]);
+});
 
 function handleClick(event) {
   const target = event.target.closest('button, [data-template], [data-layout], [data-color]');
   if (!target) return;
 
   if (target.matches('[data-tab]')) {
-    activeTab = target.dataset.tab;
+    const requestedTab = target.dataset.tab;
+    if (requestedTab === 'guide') {
+      activeTab = 'guide';
+    } else {
+      if (activeTab === 'guide' && !guidedMode) rememberGuideSeen();
+      activeTab = requestedTab;
+      const matchingStep = GUIDE_STEPS.findIndex(step => step.tab === requestedTab);
+      if (guidedMode && matchingStep >= 0) {
+        guidedStep = matchingStep;
+        persistGuideProgress();
+      }
+    }
     renderEditor();
+    $('.editor-area').scrollTop = 0;
     if (window.innerWidth <= 800) workspaceElement.dataset.mobileView = 'edit';
     return;
   }
@@ -1074,6 +1511,33 @@ function handleClick(event) {
   const action = target.dataset.action;
   if (!action) return;
   switch (action) {
+    case 'guide-use-current':
+      startGuidedFlow();
+      break;
+    case 'guide-resume':
+      resumeGuidedFlow();
+      break;
+    case 'guide-new-blank':
+      startGuidedFlow({ blank: true });
+      break;
+    case 'guide-free':
+      guidedMode = false;
+      activeTab = 'profile';
+      rememberGuideSeen();
+      renderAll();
+      break;
+    case 'guide-next':
+      changeGuidedStep(guidedStep + 1);
+      break;
+    case 'guide-previous':
+      changeGuidedStep(guidedStep - 1);
+      break;
+    case 'guide-exit':
+      exitGuidedFlow();
+      break;
+    case 'guide-finish':
+      exitGuidedFlow({ finish: true });
+      break;
     case 'new-variant':
       closeMoreMenu();
       openVariantDialog();
@@ -1106,6 +1570,15 @@ function handleClick(event) {
       closeMoreMenu();
       importJSON();
       break;
+    case 'choose-resume-import':
+      $('#resume-import-file')?.click();
+      break;
+    case 'analyze-import-text':
+      analyzeResumeImportText();
+      break;
+    case 'create-imported-variant':
+      createImportedVariant();
+      break;
     case 'reset-demo':
       closeMoreMenu();
       resetDemo();
@@ -1132,6 +1605,45 @@ function handleClick(event) {
     case 'move-section':
       moveSection(target.dataset.key, target.dataset.dir);
       break;
+    case 'go-tab': {
+      const nextTab = target.dataset.goTab;
+      if (TAB_INFO[nextTab]) {
+        closeMoreMenu();
+        if (activeTab === 'guide' && !guidedMode) rememberGuideSeen();
+        activeTab = nextTab;
+        const matchingStep = GUIDE_STEPS.findIndex(step => step.tab === nextTab);
+        if (guidedMode && matchingStep >= 0) {
+          guidedStep = matchingStep;
+          persistGuideProgress();
+        }
+        renderEditor();
+        $('.editor-area').scrollTop = 0;
+        if (window.innerWidth <= 800) workspaceElement.dataset.mobileView = 'edit';
+      }
+      break;
+    }
+    case 'apply-ats': {
+      const design = activeData().design;
+      design.template = 'minimal';
+      design.layout = 'single';
+      design.font = 'sans';
+      design.skillDisplay = 'plain';
+      design.showPhoto = false;
+      markChanged({ render: false });
+      renderAll();
+      showToast('Einfaches Layout angewendet. Deine Inhalte und das Foto bleiben gespeichert.');
+      break;
+    }
+    case 'clear-job-description': {
+      activeData().target.jobDescription = '';
+      const jobDescription = $('[data-bind="target.jobDescription"]', editorContent);
+      if (jobDescription) jobDescription.value = '';
+      markChanged({ render: false });
+      const keywordResults = $('#keyword-results');
+      if (keywordResults) keywordResults.innerHTML = renderKeywordResults(activeData());
+      showToast('Stellenanzeige aus dieser Variante entfernt.');
+      break;
+    }
     case 'choose-photo':
       $('#photo-input').click();
       break;
@@ -1159,7 +1671,11 @@ document.addEventListener('click', event => {
 
 variantSelect.addEventListener('change', () => {
   state.activeVariantId = variantSelect.value;
-  activeTab = 'profile';
+  if (guidedMode) activeTab = GUIDE_STEPS[guidedStep].tab;
+  else {
+    if (activeTab === 'guide') rememberGuideSeen();
+    activeTab = 'profile';
+  }
   saveNow(false);
   renderAll();
   if (window.innerWidth <= 800) workspaceElement.dataset.mobileView = 'edit';
@@ -1193,12 +1709,14 @@ confirmForm.addEventListener('submit', event => {
     state.activeVariantId = state.variants[0].id;
     state.demoMode = false;
     markChanged({ render: false });
-    activeTab = 'profile';
+    if (guidedMode) { guidedStep = 0; activeTab = GUIDE_STEPS[0].tab; persistGuideProgress(); }
+    else activeTab = 'profile';
     renderAll();
     showToast(`„${oldName}“ wurde gelöscht.`);
   } else if (action.type === 'reset-demo') {
     state = createInitialWorkspace();
-    activeTab = 'profile';
+    if (guidedMode) { guidedStep = 0; activeTab = GUIDE_STEPS[0].tab; persistGuideProgress(); }
+    else activeTab = 'profile';
     saveNow(false);
     renderAll();
     showToast('Beispieldaten wurden neu geladen.');
@@ -1214,7 +1732,8 @@ confirmForm.addEventListener('submit', event => {
     showToast('Eigener Abschnitt entfernt.');
   } else if (action.type === 'import') {
     state = action.payload;
-    activeTab = 'profile';
+    if (guidedMode) { guidedStep = 0; activeTab = GUIDE_STEPS[0].tab; persistGuideProgress(); }
+    else activeTab = 'profile';
     saveNow(false);
     renderAll();
     showToast('Sicherung importiert — deine Varianten sind wieder da.');
