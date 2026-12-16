@@ -22,6 +22,75 @@
           "bytes": 254412
         }
       ]
+    },
+    {
+      "id": "4381a3df-19d0-8151-beb6-f80037193d4b",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.09 · combat] Schriften auf Laptop teilweise schlecht lesbar",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-09-combat-Schriften-auf-Laptop-teilweise-schlecht-lesbar-4381a3df19d08151beb6f80037193d4b",
+      "createdTime": "2026-12-16T09:58:00.000Z",
+      "lastEditedTime": "2026-12-16T09:58:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/4381a3df-19d0-8151-beb6-f80037193d4b/01-bug-2026-12-16t09-58-10.png",
+          "source": "property",
+          "sha256": "e1d5cc3f234950e8",
+          "bytes": 393332
+        },
+        {
+          "path": "screenshots/4381a3df-19d0-8151-beb6-f80037193d4b/02-block-4381a3df-19d0-8135-9b31-cbf6922f84c3.png",
+          "source": "block",
+          "sha256": "e1d5cc3f234950e8",
+          "bytes": 393332
+        }
+      ]
+    },
+    {
+      "id": "4381a3df-19d0-8173-8e99-d574163a3074",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.09 · combat] Stimpak und Rad awway unten schlecht erkennbar und Schrift abgeschnitten. Bei kleinen Fenster nur Symbole anzeigen…",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-09-combat-Stimpak-und-Rad-awway-unten-schlecht-erkennbar-und-Schrift-abgeschnitten-Bei-klein-4381a3df19d081738e99d574163a3074",
+      "createdTime": "2026-12-16T09:58:00.000Z",
+      "lastEditedTime": "2026-12-16T09:58:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/4381a3df-19d0-8173-8e99-d574163a3074/01-bug-2026-12-16t09-58-55.png",
+          "source": "property",
+          "sha256": "c40d7c2d0bf5d345",
+          "bytes": 353922
+        },
+        {
+          "path": "screenshots/4381a3df-19d0-8173-8e99-d574163a3074/02-block-4381a3df-19d0-8137-a0ab-c429705d315d.png",
+          "source": "block",
+          "sha256": "c40d7c2d0bf5d345",
+          "bytes": 353922
+        }
+      ]
+    },
+    {
+      "id": "4381a3df-19d0-814d-aca4-f6685a10b19b",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.09 · map] Im Kampf kann man durch Drücken auf das Level und Char name button oben in das Menü vom Char kommen und aus dem Kampf…",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-09-map-Im-Kampf-kann-man-durch-Dr-cken-auf-das-Level-und-Char-name-button-oben-in-das-Men-vo-4381a3df19d0814daca4f6685a10b19b",
+      "createdTime": "2026-12-16T10:00:00.000Z",
+      "lastEditedTime": "2026-12-16T10:00:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/4381a3df-19d0-814d-aca4-f6685a10b19b/01-bug-2026-12-16t10-00-01.png",
+          "source": "property",
+          "sha256": "aa654f0775e155b7",
+          "bytes": 496042
+        },
+        {
+          "path": "screenshots/4381a3df-19d0-814d-aca4-f6685a10b19b/02-block-4381a3df-19d0-8128-92c6-f26806c1acf3.png",
+          "source": "block",
+          "sha256": "aa654f0775e155b7",
+          "bytes": 496042
+        }
+      ]
     }
   ]
 }
