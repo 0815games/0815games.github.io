@@ -73,7 +73,12 @@ async function runChecks() {
   await new Promise(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
   const {port} = server.address();
   const baseUrl = `http://127.0.0.1:${port}`;
-  const browser = await chromium.launch({headless: true});
+  let browser;
+  try {
+    browser = await chromium.launch({headless: true});
+  } catch {
+    browser = await chromium.launch({headless: true, channel: 'chrome'});
+  }
   const errors = [];
 
   try {

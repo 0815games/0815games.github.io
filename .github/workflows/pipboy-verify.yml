@@ -97,11 +97,19 @@ jobs:
       - name: Playwright & Chromium installieren
         run: |
           mkdir -p /tmp/pw
-          npm install --prefix /tmp/pw --no-save --no-audit --no-fund playwright@1.51.0
-          /tmp/pw/node_modules/.bin/playwright install chromium --with-deps
+          npm install --prefix /tmp/pw --no-save --no-audit --no-fund playwright
+          /tmp/pw/node_modules/.bin/playwright install chromium
 
       - name: Viewport-Checks (Desktop, Mobile Portrait & Landscape)
         working-directory: PipBoy3000
         env:
           PLAYWRIGHT_PATH: /tmp/pw/node_modules/playwright/index.mjs
-        run: node tools/viewport-check.mjs
+        shell: bash
+        run: |
+          if node tools/viewport-check.mjs > /tmp/pw-viewport.log 2>&1; then
+            cat /tmp/pw-viewport.log
+          else
+            cat /tmp/pw-viewport.log
+            python3 -c "from pathlib import Path; s=Path('/tmp/pw-viewport.log').read_text()[-3000:]; print('::error title=Viewport check::'+s.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))"
+            exit 1
+          fi

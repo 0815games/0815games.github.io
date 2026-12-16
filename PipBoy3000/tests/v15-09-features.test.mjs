@@ -74,13 +74,13 @@ test('BossTelegraph: erkennt Boss-Profile und erlaubt V.A.T.S.-Körperteil- & It
   c.enemy._bossTelegraph = tg.pickForEnemy(c.enemy);
   const legIdx = c.bodyParts.findIndex(p => p.key === 'legs');
   assert.ok(legIdx >= 0, 'Beast-Boss besitzt Beine als Zielzone');
-  const origRand = Math.random;
-  Math.random = () => 0.01;
+  const origRand = w.Math.random;
+  w.Math.random = () => 0.01;
   try {
     c.turn = 'player';
     c.playerAttack(legIdx);
   } finally {
-    Math.random = origRand;
+    w.Math.random = origRand;
   }
   assert.equal(c.enemy._bossTelegraph, null, 'Beintreffer kontert Sprung-Raserei');
 
