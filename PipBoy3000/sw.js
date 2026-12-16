@@ -1,11 +1,12 @@
 // Pip-Boy 3003 Service Worker — App-Shell-Caching für Offline-Spielbetrieb.
-// Quelle: shell/sw.js (Build ersetzt 15.08 und liefert als sw.js aus).
+// Quelle: shell/sw.js (Build ersetzt 15.09 und liefert als sw.js aus).
 
-const CACHE_NAME = 'pipboy3000-15.08';
+const CACHE_NAME = 'pipboy3000-15.09';
 const APP_SHELL = [
     './',
     './index.html',
     './app.js',
+    './patch_notes_archive.js',
     './app.css',
     './style.css',
     './fonts/vt323-latin-400-normal.woff2',

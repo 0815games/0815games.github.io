@@ -93,9 +93,13 @@ export const ADMIN_ORDER = [
   'src/admin.js'
 ];
 
-// Beide Einstiegspunkte als benannte Bündel. Jedes wird für sich geprüft:
-// network.js steckt in beiden, ist aber pro Bündel genau einmal geladen.
-export const BUNDLES = {game: ORDER, admin: ADMIN_ORDER};
+export const LAZY_ORDER = [
+  'src/ui/ui_patch_notes_archive.js'
+];
+
+// Alle Einstiegspunkte als benannte Bündel. Jedes wird für sich geprüft:
+// network.js steckt in game & admin, ist aber pro Bündel genau einmal geladen.
+export const BUNDLES = {game: ORDER, admin: ADMIN_ORDER, patchArchive: LAZY_ORDER};
 
 export function files(order = ORDER) {
   return order.map(rel => ({rel, code: readFileSync(join(DIR, rel), 'utf8')}));
