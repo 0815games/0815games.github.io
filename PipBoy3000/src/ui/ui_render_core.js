@@ -266,8 +266,37 @@ Object.assign(UI, {
             else this.els.btnMenu.classList.remove('alert-glow-yellow');
         }
 
-        const inCombat = Game.state.view === 'combat';
-        [this.els.btnWiki, this.els.btnMap, this.els.btnChar, this.els.btnQuests, this.els.btnLogout, this.els.btnInv].forEach(btn => { if(btn) btn.disabled = inCombat; });
+        const inCombat = this.isCombatActive();
+        [
+            this.els.btnWiki, this.els.btnMap, this.els.btnChar, this.els.btnQuests,
+            this.els.btnLogout, this.els.btnInv,
+            typeof document !== 'undefined' ? document.getElementById('btn-friends') : null,
+            typeof document !== 'undefined' ? document.getElementById('btn-menu-save') : null,
+            typeof document !== 'undefined' ? document.getElementById('btn-highscores-game') : null,
+            typeof document !== 'undefined' ? document.getElementById('btn-patch-notes') : null
+        ].forEach(btn => {
+            if (!btn) return;
+            btn.disabled = inCombat;
+            btn.classList.toggle('combat-locked', inCombat);
+            if (inCombat) btn.setAttribute('aria-disabled', 'true');
+            else btn.removeAttribute('aria-disabled');
+        });
+        if (this.els.headerCharInfo) {
+            this.els.headerCharInfo.classList.toggle('combat-locked', inCombat);
+            if (inCombat) {
+                this.els.headerCharInfo.setAttribute('aria-disabled', 'true');
+                this.els.headerCharInfo.title = 'Im Kampf gesperrt';
+            } else {
+                this.els.headerCharInfo.removeAttribute('aria-disabled');
+                this.els.headerCharInfo.title = 'Charakter öffnen';
+            }
+        }
+        const valPlayers = typeof document !== 'undefined' ? document.getElementById('val-players') : null;
+        if (valPlayers) {
+            valPlayers.classList.toggle('combat-locked', inCombat);
+            if (inCombat) valPlayers.setAttribute('aria-disabled', 'true');
+            else valPlayers.removeAttribute('aria-disabled');
+        }
         
         if(this.els.lvl) {
             if(Game.state.buffEndTime && Date.now() < Game.state.buffEndTime) this.els.lvl.classList.add('blink-red');
@@ -349,11 +378,40 @@ Object.assign(UI, {
         }
     },
 
+    isCombatActive: function() {
+        if (typeof Game === 'undefined' || !Game.state) return false;
+        if (Game.state.view !== 'combat') return false;
+        const hasStateEnemy = Boolean(Game.state.enemy && !Game.state.enemy._defeated);
+        const hasCombatEnemy = Boolean(typeof Combat !== 'undefined' && Combat && Combat.enemy && !Combat.enemy._defeated);
+        return hasStateEnemy || hasCombatEnemy;
+    },
+
+    isCombatLocked: function(targetView) {
+        if (!this.isCombatActive()) return false;
+        if (targetView === 'combat' || targetView === 'dead') return false;
+        return true;
+    },
+
+    notifyCombatLocked: function() {
+        if (typeof Combat !== 'undefined' && typeof Combat.log === 'function') {
+            Combat.log('⛔ Im Kampf gesperrt — erst besiegen oder [ESC] Flucht!', 'text-yellow-400');
+        }
+        if (typeof this.log === 'function') {
+            this.log('⛔ Im Kampf gesperrt — erst besiegen oder [ESC] Flucht!', 'text-yellow-400');
+        }
+        if (typeof this.schliesseMenue === 'function') this.schliesseMenue();
+    },
+
     toggleView: function(name) {
+        const target = (Game.state && Game.state.view === name) ? 'map' : name;
+        if (this.isCombatLocked(target)) {
+            this.notifyCombatLocked();
+            return false;
+        }
         if(Game.state.view === name) {
-            this.switchView('map');
+            return this.switchView('map');
         } else {
-            this.switchView(name);
+            return this.switchView(name);
         }
     },
 
@@ -361,6 +419,10 @@ Object.assign(UI, {
         if (typeof document === 'undefined' || !document) return;
         if (!this.els || !this.els.view) return;
         if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (this.isCombatLocked(name)) {
+            this.notifyCombatLocked();
+            return false;
+        }
         const walkGeneration=window.CoopWalkActionGuard?.generation();
         const walkCurrent=()=>!window.CoopWalkActionGuard?.isBlocked() && window.CoopWalkActionGuard?.generation()===walkGeneration;
         const socialPopup = document.getElementById('social-popup');
@@ -502,6 +564,37 @@ Object.assign(UI, {
         if(this.els.btnChar) this.els.btnChar.classList.toggle('active', activeName === 'char');
         if(this.els.btnInv) this.els.btnInv.classList.toggle('active', activeName === 'inventory');
         if(this.els.btnQuests) this.els.btnQuests.classList.toggle('active', activeName === 'quests');
+        const inCombat = this.isCombatActive();
+        [
+            this.els.btnWiki, this.els.btnMap, this.els.btnChar, this.els.btnQuests,
+            this.els.btnLogout, this.els.btnInv,
+            typeof document !== 'undefined' ? document.getElementById('btn-friends') : null,
+            typeof document !== 'undefined' ? document.getElementById('btn-menu-save') : null,
+            typeof document !== 'undefined' ? document.getElementById('btn-highscores-game') : null,
+            typeof document !== 'undefined' ? document.getElementById('btn-patch-notes') : null
+        ].forEach(btn => {
+            if (!btn) return;
+            btn.disabled = inCombat;
+            btn.classList.toggle('combat-locked', inCombat);
+            if (inCombat) btn.setAttribute('aria-disabled', 'true');
+            else btn.removeAttribute('aria-disabled');
+        });
+        if (this.els.headerCharInfo) {
+            this.els.headerCharInfo.classList.toggle('combat-locked', inCombat);
+            if (inCombat) {
+                this.els.headerCharInfo.setAttribute('aria-disabled', 'true');
+                this.els.headerCharInfo.title = 'Im Kampf gesperrt';
+            } else {
+                this.els.headerCharInfo.removeAttribute('aria-disabled');
+                this.els.headerCharInfo.title = 'Charakter öffnen';
+            }
+        }
+        const valPlayers = typeof document !== 'undefined' ? document.getElementById('val-players') : null;
+        if (valPlayers) {
+            valPlayers.classList.toggle('combat-locked', inCombat);
+            if (inCombat) valPlayers.setAttribute('aria-disabled', 'true');
+            else valPlayers.removeAttribute('aria-disabled');
+        }
     },
 
     toggleControls: function(show) { if (!show && this.els.dialog) this.els.dialog.innerHTML = ''; },
@@ -544,6 +637,10 @@ Object.assign(UI, {
     },
     
     togglePlayerList: function() {
+        if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
+            if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+            return;
+        }
         if(!this.els.playerList) return;
         const offen = !this.els.playerList.classList.contains('hidden') && this.els.playerList.style.display === 'flex';
         if (offen) {

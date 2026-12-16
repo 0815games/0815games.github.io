@@ -436,7 +436,13 @@ const UI = {
             else this.openBugModal();
         });
         if(this.els.btnInv) this.els.btnInv.addEventListener('click', () => this.resetInventoryAlert());
-        if(this.els.headerCharInfo) this.els.headerCharInfo.addEventListener('click', () => { this.switchView('char'); });
+        if(this.els.headerCharInfo) this.els.headerCharInfo.addEventListener('click', () => {
+            if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
+                if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+                return;
+            }
+            this.switchView('char');
+        });
 
         // [FIX] Button Listener für Register Toggle (ohne Name Input)
         if(this.els.btnToggleRegister) {
@@ -683,6 +689,10 @@ const UI = {
     },
 
     handleSaveClick: function() {
+        if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
+            if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+            return;
+        }
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) {
             const pending=Game.saveGame(true);
             if (pending && typeof pending.then==='function') {

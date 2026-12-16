@@ -1,7 +1,7 @@
-# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v15.09)
+# 📖 ÖDLAND-ÜBERLEBENSHANDBUCH (Ausgabe 3003 · v15.10)
 **Herausgeber:** Vault-Tec Publikationen (Post-War Edition) · **Status:** Genehmigt für Vault-101-Bewohner
 
-Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 2.0, Waffen-Modding, Notizbuch & Weltkarte, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
+Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zeigt dir alles, was du über Kämpfe, V.A.T.S. 3.0, Waffen-Modding, Notizbuch & Weltkarte, Dungeons, Karawanen, das Ödland-Lager und den Koop-Modus wissen musst.
 
 ---
 
@@ -24,8 +24,9 @@ Willkommen an der Oberfläche! Die Welt hat sich verändert. Dieses Handbuch zei
 
 ---
 
-## ⚔️ 3. Kampf & V.A.T.S. 2.0
-Triffst du auf einen Gegner (Zufallsbegegnung oder rotes `M` im Dungeon), startet das **V.A.T.S.-Kampfsystem**:
+## ⚔️ 3. Kampf & V.A.T.S. 3.0
+Triffst du auf einen Gegner (Zufallsbegegnung oder rotes `M` im Dungeon), startet das **V.A.T.S. 3.0-Kampfsystem**:
+- **Direktes Zielen auf dem Gegner:** Auf dem vergrößerten Gegner-Scanbild klickst oder tippst du die markierten Körperteile direkt am Zielpunkt an; der **Ziel-Telemetrie-Inspektor** blendet Live-Trefferchance, erwarteten Schaden, Kritchance, Panzerungsdurchschlag und Boss-Konter (`🛡️ KONTER!`) ein.
 - **Individuelle Anatomien:** Alle **19 Kreaturen** besitzen **4–5 eigene Körperteile** mit individuellen Trefferchancen, Schadensmultiplikatoren, Panzerungswerten und Spezialeffekten (z. B. *Munitionsgurt*, *Fusionskern*, *Giftstachel*, *Flügel*).
 - **Taktische Effekte:** Bein-/Flügeltreffer senken die gegnerische Trefferchance, Arm-/Klaustreffer verringern den Feindschaden, Sensortreffer blenden Roboter und Blutung/EMP ticken über mehrere Runden.
 - **Waffenklassen & Munition:** Es gibt **6 Munitionsarten** (`.38`, `10mm`, `.308`, `Schrot`, `5mm`, `Energiezellen`). Ist dein Magazin leer, meldet die Waffe `* KLICK *` und wechselt automatisch auf deine beste Nahkampfwaffe.

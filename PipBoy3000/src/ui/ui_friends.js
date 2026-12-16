@@ -135,6 +135,10 @@ Object.assign(UI, {
             }, 1000);
         };
         if (open) open.onclick = () => {
+            if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
+                if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+                return;
+            }
             dismissed = currentSignature;
             if (popup) popup.hidden = true;
             if (valid() && !Game.state.inDialog) {
@@ -189,6 +193,10 @@ Object.assign(UI, {
         if (accept) accept.onclick = () => decide('accepted');
         if (reject) reject.onclick = () => decide('declined');
         if (coopJoin) coopJoin.onclick = async () => {
+            if (typeof this.isCombatActive === 'function' && this.isCombatActive()) {
+                if (typeof this.notifyCombatLocked === 'function') this.notifyCombatLocked();
+                return;
+            }
             if (actionBusy || !currentCoopInvite || !valid() || !window.CoopSession || typeof window.CoopSession.joinAsGuest !== 'function') return;
             const team = currentCoopInvite;
             actionBusy = true;

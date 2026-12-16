@@ -2058,8 +2058,12 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
         line-height: 1.1;
     }
     [data-vats-root="1"] .vats-monster-frame {
-        max-width: 138px !important;
+        max-width: 215px !important;
         margin-bottom: 0 !important;
+    }
+    [data-vats-root="1"] .vats-node-callout {
+        font-size: 0.72rem !important;
+        padding: 1px 5px !important;
     }
     [data-vats-root="1"] .vats-reticle-node {
         font-size: 9px !important;
@@ -2071,7 +2075,7 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
         max-height: 2.4rem;
         overflow-y: auto;
     }
-    [data-vats-root="1"] .vats-target-btn {
+    [data-vats-root="1"] .vats-target-btn:not(.vats-node-callout) {
         padding: 0.24rem 0.45rem !important;
         margin: 0 !important;
     }
@@ -2088,7 +2092,7 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
     }
     [data-vats-root="1"] #combat-log {
         max-height: 3rem !important;
-        font-size: 10px !important;
+        font-size: 11px !important;
     }
     [data-vats-root="1"] #combat-companion-stance,
     [data-vats-root="1"] #vats-tactical-bar {
@@ -2097,9 +2101,12 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
     }
     [data-vats-root="1"] #combat-companion-stance button,
     [data-vats-root="1"] #vats-tactical-bar button {
-        padding: 0.12rem 0.38rem !important;
-        font-size: 11px !important;
+        padding: 0.16rem 0.42rem !important;
+        font-size: 0.85rem !important;
         min-height: 0;
+    }
+    [data-vats-root="1"] #vats-tactical-bar .vats-tac-label {
+        display: none !important;
     }
     [data-vats-root="1"] .vats-footer-bar {
         padding-top: 0.12rem !important;
@@ -2113,7 +2120,7 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
         font-size: 0.85rem !important;
     }
     [data-vats-root="1"] .vats-status-meta {
-        font-size: 11px !important;
+        font-size: 12px !important;
         line-height: 1.1;
     }
 }
@@ -2140,7 +2147,7 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
     }
     [data-vats-root="1"] .vats-main-grid {
         display: grid !important;
-        grid-template-columns: minmax(118px, 155px) minmax(0, 1fr) !important;
+        grid-template-columns: minmax(185px, 230px) minmax(0, 1fr) !important;
         gap: 0.45rem !important;
         align-items: stretch !important;
         flex: 1 1 auto;
@@ -2165,6 +2172,10 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
         align-content: start;
         padding: 0.1rem !important;
         max-width: none !important;
+    }
+    [data-vats-root="1"] #vats-targets-container > .vats-chip-strip,
+    [data-vats-root="1"] #vats-targets-container > .vats-inspector-card {
+        grid-column: 1 / -1;
     }
     [data-vats-root="1"] .vats-target-btn {
         max-width: none !important;
@@ -2808,6 +2819,162 @@ body.reduced-fx .pip-cook-art-burnt,
 body.reduced-fx .pip-cook-ember {
     animation: none !important;
 }
+
+/* --- Combat-Lock, V.A.T.S. 3.0 Stage, Taktik-Leiste & Laptop-Lesbarkeit --- */
+.combat-locked {
+    opacity: 0.45 !important;
+    cursor: not-allowed !important;
+    filter: saturate(0.45);
+}
+
+[data-vats-root="1"].vats-ui {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+[data-vats-root="1"] .vats-bg-grid {
+    /* Optionaler Sub-Layer fuer V.A.T.S.-Container */
+    pointer-events: none;
+}
+
+[data-vats-root="1"] .vats-reticle-svg {
+    pointer-events: none;
+}
+[data-vats-root="1"] .vats-anchor-selected {
+    filter: drop-shadow(0 0 4px #facc15);
+}
+
+[data-vats-root="1"] .vats-node-callout {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    white-space: nowrap;
+    line-height: 1.1;
+    font-size: 0.85rem;
+    padding: 0.2rem 0.48rem;
+    backdrop-filter: blur(2px);
+    text-shadow: 0 1px 2px #000;
+}
+[data-vats-root="1"] .vats-node-callout .vats-node-label {
+    letter-spacing: 0.04em;
+}
+[data-vats-root="1"] .vats-node-callout .vats-node-pct {
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+[data-vats-root="1"] .vats-node-callout.vats-node-selected {
+    border-color: #facc15 !important;
+    background: rgba(34, 24, 2, 0.94) !important;
+    color: #fef08a !important;
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.45);
+    z-index: 35;
+}
+
+[data-vats-root="1"] .vats-chip-strip {
+    margin-bottom: 0.15rem;
+}
+[data-vats-root="1"] .vats-part-chip,
+[data-vats-root="1"] .vats-cycle-btn,
+[data-vats-root="1"] .vats-stance-btn {
+    line-height: 1.15;
+}
+[data-vats-root="1"] .vats-part-chip.vats-chip-selected {
+    box-shadow: 0 0 10px rgba(250, 204, 21, 0.3);
+}
+[data-vats-root="1"] .vats-inspector-card {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+[data-vats-root="1"] .vats-chip-badge {
+    font-size: 0.85rem;
+    line-height: 1.15;
+    text-shadow: 0 1px 2px #000;
+}
+
+/* Taktik-Leiste: kompakt (nur Symbole + Zähler) auf kleinen Displays, volle Schrift auf Desktop */
+[data-vats-root="1"] #vats-tactical-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+}
+[data-vats-root="1"] .vats-tac-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0.28rem 0.55rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+    border-radius: 0.2rem;
+    text-shadow: 0 1px 2px #000;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+[data-vats-root="1"] .vats-tac-icon {
+    font-size: 1.08rem;
+    line-height: 1;
+}
+[data-vats-root="1"] .vats-tac-count {
+    opacity: 0.95;
+}
+
+@media (max-width: 639px) {
+    [data-vats-root="1"] .vats-tac-btn {
+        padding: 0.28rem 0.52rem;
+        min-width: 2.85rem;
+    }
+    [data-vats-root="1"] .vats-tac-label {
+        display: none;
+    }
+    [data-vats-root="1"] .vats-tac-icon {
+        font-size: 1.15rem;
+    }
+    [data-vats-root="1"] .vats-node-callout {
+        font-size: 0.78rem;
+        padding: 0.14rem 0.38rem;
+    }
+}
+
+/* Laptop / Desktop Lesbarkeit & V.A.T.S. 3.0 Stage-Proportionen */
+@media (min-width: 768px) and (min-height: 541px) {
+    [data-vats-root="1"] .vats-monster-frame {
+        max-width: min(420px, 46dvh);
+    }
+    [data-vats-root="1"] .vats-node-callout {
+        font-size: 1rem;
+        padding: 0.24rem 0.58rem;
+    }
+    [data-vats-root="1"] .vats-node-callout .vats-node-pct {
+        font-size: 1.08rem;
+    }
+    [data-vats-root="1"] .vats-chip-badge {
+        font-size: 0.96rem;
+        padding: 0.18rem 0.48rem;
+    }
+    [data-vats-root="1"] .vats-tac-btn {
+        padding: 0.32rem 0.68rem;
+        font-size: 1.04rem;
+    }
+    [data-vats-root="1"] .vats-status-meta,
+    [data-vats-root="1"] .vats-controls-hint {
+        font-size: 0.96rem !important;
+        color: #bbf7d0 !important;
+        text-shadow: 0 1px 2px #000;
+    }
+    [data-vats-root="1"] #combat-log {
+        font-size: 1rem !important;
+        line-height: 1.35;
+    }
+    body {
+        -webkit-font-smoothing: antialiased;
+    }
+    .pip-dock-badge {
+        font-size: 0.95rem;
+    }
+}
+
 
 
 

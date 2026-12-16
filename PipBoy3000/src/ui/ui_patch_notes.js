@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.10',
+    datum: '2026-11-24',
+    title: 'V.A.T.S. 3.0 Direkt-Zielsystem, Kampf-Ausbruchsschutz, Taktik-Leiste & Laptop-Lesbarkeit',
+    punkte: [
+      'V.A.T.S. 3.0 mit großem interaktivem Gegner-Diorama (`templates/combat.html`, `src/ui/ui_view_combat.js`, `src/game/game_combat.js`, `shell/style.css`): Deutlich vergrößertes Gegnerbild (`max-w-[min(86vw,340px)]` / Desktop bis `420px`) mit direkt anklickbaren Körperteil-Callouts samt SVG-Führungslinien, Live-Ziel-Telemetrie (Trefferchance, `~Min–Max DMG`, `% KRIT`, Panzerung, `🛡️ KONTER!`) sowie waffenspezifischen Treffer-VFX exakt auf der getroffenen Stelle.',
+      'Vollständiger Kampf-Ausbruchsschutz (`src/ui/ui_render_core.js`, `src/ui/ui_core.js`, `src/ui/ui_desktop_dock.js`, `src/ui/ui_friends.js`, `src/ui/ui_render_views.js`, `src/ui/ui_render_overlays.js`, `src/ui/ui_input.js`): Während eines aktiven Kampfes blockieren `UI.isCombatActive()` / `UI.isCombatLocked()` jede Kampf-Umgehung über Charakter-Header (`#header-char-info`), Navigationsbuttons, Menü-/Overlay-Aufrufe, Side-Dock-Tabs/Items sowie Coop-Beitrittspopups und markieren gesperrte Schaltflächen klar mit `.combat-locked`.',
+      'Responsive Taktik-Leiste (`#vats-tactical-bar` in `src/ui/ui_view_combat.js`, `shell/style.css`): Auf großen Bildschirmen erscheinen wieder ungekürzte Bezeichnungen (`STIMPAK`, `SUPER-STIM`, `RADAWAY`, `SPLITTER`, `EMP`, `BLITZ`, `STEALTH`, `JET`, `BUFFOUT`); auf kleinen Displays und im Smartphone-Landscape blendet die Leiste sauber auf kompakte Symbole + Zähler um.',
+      'Laptop-Lesbarkeit & Arcade-Sync (`shell/style.css`, `templates/combat.html`, `src/ui/ui_desktop_dock.js`, `/index.html`, `/arcade/games.json`): Gedämpfte Scanlines (`opacity-[0.06]`), stärkere Kontraste, Textschatten und vergrößerte Schriften für Badges, Statuszeilen, Side-Dock und Kampf-Log auf Laptop-Displays (`1388×871`) sowie Versions-Sync auf `V15.10`.'
+    ]
+  },
+  {
     version: '15.09',
     datum: '2026-11-24',
     title: 'Boss-Telegraphen & V.A.T.S.-Konter, Dungeon-Props, Taktik-Wetter, Lazy-Chunk & Arcade-Sync',
@@ -184,6 +195,10 @@ window.UI.loadOlderPatchNotes = function() {
 };
 
 window.UI.showPatchNotes = function(reiter) {
+    if (typeof UI.isCombatActive === 'function' && UI.isCombatActive()) {
+        if (typeof UI.notifyCombatLocked === 'function') UI.notifyCombatLocked();
+        return;
+    }
     const overlay = document.getElementById('patch-notes-overlay');
     const inhalt = document.getElementById('patch-notes-content');
     if (!overlay || !inhalt) return;

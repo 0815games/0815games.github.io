@@ -161,12 +161,17 @@
             const body = document.getElementById('dock-body');
             if (!body) return;
 
-            if (this.activeTab === 'quests') body.innerHTML = this._renderQuestsHtml();
-            else if (this.activeTab === 'char') body.innerHTML = this._renderCharHtml();
-            else body.innerHTML = this._renderInvHtml();
+            const inCombat = typeof UI !== 'undefined' && typeof UI.isCombatActive === 'function' && UI.isCombatActive();
+            const combatBanner = inCombat
+                ? `<div class="border border-yellow-500/80 bg-yellow-950/50 text-yellow-300 text-sm font-mono font-bold px-2.5 py-1.5 rounded mb-2 text-center">⚔️ KAMPF AKTIV — Aktionen gesperrt</div>`
+                : '';
+
+            if (this.activeTab === 'quests') body.innerHTML = combatBanner + this._renderQuestsHtml(inCombat);
+            else if (this.activeTab === 'char') body.innerHTML = combatBanner + this._renderCharHtml(inCombat);
+            else body.innerHTML = combatBanner + this._renderInvHtml(inCombat);
         },
 
-        _renderQuestsHtml: function() {
+        _renderQuestsHtml: function(inCombat = false) {
             const st = Game.state;
             const hasRealActive = Array.isArray(st.activeQuests) && st.activeQuests.length > 0;
             const legacyList = Array.isArray(st.quests) ? st.quests : [];
@@ -177,6 +182,8 @@
             const defs = Array.isArray(Game.questDefs) ? Game.questDefs : [];
             const trackedId = st.trackedQuestId || null;
             const pinnedIds = Array.isArray(st.pinnedQuestIds) ? st.pinnedQuestIds : (trackedId ? [trackedId] : []);
+            const disAttr = inCombat ? 'disabled aria-disabled="true"' : '';
+            const disCls = inCombat ? 'opacity-50 cursor-not-allowed' : '';
 
             const cards = active.length ? active.map((q) => {
                 const def = defs.find(d => d && d.id === q.id) || {};
@@ -192,13 +199,13 @@
                 return `
                     <div class="border ${isTracked ? 'border-[#39ff14] bg-green-950/35' : (isPinned ? 'border-cyan-500/70 bg-cyan-950/20' : 'border-green-900/80 bg-black/60')} rounded p-2 flex flex-col gap-1">
                         <div class="flex items-start justify-between gap-1.5">
-                            <div class="text-xs font-bold ${isTracked ? 'text-[#39ff14]' : 'text-green-300'} leading-snug">${escapeHtml(title)}</div>
-                            <button type="button" onclick="UI.DesktopDock.toggleTrack('${escapeHtml(q.id)}')" class="text-[10px] px-1.5 py-0.5 border rounded shrink-0 ${isTracked ? 'border-yellow-400 text-yellow-300 bg-yellow-950/40' : (isPinned ? 'border-cyan-400 text-cyan-300 bg-cyan-950/30' : 'border-green-800 text-green-500 hover:border-green-400')}" title="Im HUD anpinnen">
+                            <div class="text-sm font-bold ${isTracked ? 'text-[#39ff14]' : 'text-green-200'} leading-snug">${escapeHtml(title)}</div>
+                            <button type="button" ${disAttr} onclick="UI.DesktopDock.toggleTrack('${escapeHtml(q.id)}')" class="text-xs px-1.5 py-0.5 border rounded shrink-0 ${disCls} ${isTracked ? 'border-yellow-400 text-yellow-300 bg-yellow-950/40' : (isPinned ? 'border-cyan-400 text-cyan-300 bg-cyan-950/30' : 'border-green-700 text-green-300 hover:border-green-400')}" title="Im HUD anpinnen">
                                 ${isTracked ? '📌 FOKUS' : (isPinned ? '📌 PIN' : '☆ PIN')}
                             </button>
                         </div>
-                        ${desc ? `<div class="text-[11px] text-green-500/90 leading-snug">${escapeHtml(desc)}</div>` : ''}
-                        <div class="flex items-center justify-between text-[10px] font-mono text-yellow-400/90 mt-0.5">
+                        ${desc ? `<div class="text-xs text-green-300/90 leading-snug">${escapeHtml(desc)}</div>` : ''}
+                        <div class="flex items-center justify-between text-xs font-mono text-yellow-300 mt-0.5">
                             <span>${cur} / ${max}</span>
                             <span>${rCaps} KK · ${rXp} XP</span>
                         </div>
@@ -207,13 +214,13 @@
                         </div>
                     </div>
                 `;
-            }).join('') : `<div class="text-xs text-green-700 font-mono border border-green-900/60 bg-black/40 p-3 rounded text-center">Keine aktiven Aufträge. Rede in Städten mit NPCs oder schau am Auftragsbrett vorbei.</div>`;
+            }).join('') : `<div class="text-sm text-green-400 font-mono border border-green-900/60 bg-black/40 p-3 rounded text-center">Keine aktiven Aufträge. Rede in Städten mit NPCs oder schau am Auftragsbrett vorbei.</div>`;
 
             return `
                 <div class="flex flex-col gap-2">
-                    <div class="flex items-center justify-between text-[11px] font-mono text-green-500 border-b border-green-900/80 pb-1.5">
+                    <div class="flex items-center justify-between text-xs font-mono text-green-300 border-b border-green-900/80 pb-1.5">
                         <span>AKTIV: <strong class="text-[#39ff14]">${active.length}</strong> · ERLEDIGT: <strong>${doneCount}</strong></span>
-                        <button type="button" onclick="UI.switchView('quests')" class="text-[10px] border border-green-700 text-green-300 px-2 py-0.5 rounded hover:border-[#39ff14]">ALLE ▶</button>
+                        <button type="button" ${disAttr} onclick="UI.switchView('quests')" class="text-xs border border-green-700 text-green-300 px-2 py-0.5 rounded hover:border-[#39ff14] ${disCls}">ALLE ▶</button>
                     </div>
                     ${cards}
                 </div>
@@ -222,6 +229,10 @@
 
         toggleTrack: function(questId) {
             if (!Game.state) return;
+            if (typeof UI !== 'undefined' && typeof UI.isCombatActive === 'function' && UI.isCombatActive()) {
+                if (typeof UI.notifyCombatLocked === 'function') UI.notifyCombatLocked();
+                return;
+            }
             if (typeof Game.trackQuest === 'function') {
                 Game.trackQuest(questId);
             } else {
@@ -233,6 +244,10 @@
         },
 
         openCharTab: function(tab) {
+            if (typeof UI !== 'undefined' && typeof UI.isCombatActive === 'function' && UI.isCombatActive()) {
+                if (typeof UI.notifyCombatLocked === 'function') UI.notifyCombatLocked();
+                return;
+            }
             const target = ['stats', 'special', 'perks'].includes(tab) ? tab : 'stats';
             if (typeof Game !== 'undefined' && Game.state) {
                 Game.state.charTab = target;
@@ -285,10 +300,12 @@
             return { used, max };
         },
 
-        _renderCharHtml: function() {
+        _renderCharHtml: function(inCombat = false) {
             const st = Game.state;
             const eq = st.equip || {};
             const stats = this._getCombatSummary(st);
+            const disAttr = inCombat ? 'disabled aria-disabled="true"' : '';
+            const disCls = inCombat ? 'opacity-50 cursor-not-allowed' : '';
             const slots = [
                 ['head', 'KOPF'], ['weapon', 'WAFFE'], ['body', 'RÜSTUNG'],
                 ['arms', 'ARME'], ['legs', 'BEINE'], ['feet', 'STIEFEL'], ['back', 'RUCKSACK']
@@ -297,42 +314,44 @@
                 const it = eq[k];
                 const name = it ? (it.props?.name || it.name) : '— LEER —';
                 return `
-                    <button type="button" onclick="UI.openEquipMenu('${k}')" class="w-full flex items-center justify-between px-2 py-1.5 border ${it ? 'border-green-700/80 bg-green-950/25 text-green-200' : 'border-green-900/50 bg-black/50 text-green-800'} rounded text-left hover:border-[#39ff14] transition-colors">
-                        <span class="text-[10px] font-mono tracking-wider text-green-500">${lbl}</span>
-                        <span class="text-xs font-bold truncate max-w-[175px]">${escapeHtml(name)}</span>
+                    <button type="button" ${disAttr} onclick="UI.openEquipMenu('${k}')" class="w-full flex items-center justify-between px-2 py-1.5 border ${it ? 'border-green-700/80 bg-green-950/25 text-green-200' : 'border-green-900/50 bg-black/50 text-green-500'} rounded text-left ${disCls} ${inCombat ? '' : 'hover:border-[#39ff14]'} transition-colors">
+                        <span class="text-xs font-mono tracking-wider text-green-400">${lbl}</span>
+                        <span class="text-sm font-bold truncate max-w-[175px]">${escapeHtml(name)}</span>
                     </button>
                 `;
             }).join('');
 
             const ptsBanner = ((st.statPoints || 0) > 0 || (st.perkPoints || 0) > 0) ? `
                 <div class="flex gap-1.5">
-                    ${(st.statPoints || 0) > 0 ? `<button type="button" onclick="UI.DesktopDock.openCharTab('special')" class="flex-1 text-[11px] font-bold border border-yellow-400 bg-yellow-950/50 text-yellow-300 py-1 rounded animate-pulse">+${st.statPoints} S.P.E.C.I.A.L.</button>` : ''}
-                    ${(st.perkPoints || 0) > 0 ? `<button type="button" onclick="UI.DesktopDock.openCharTab('perks')" class="flex-1 text-[11px] font-bold border border-cyan-400 bg-cyan-950/50 text-cyan-300 py-1 rounded animate-pulse">+${st.perkPoints} PERK</button>` : ''}
+                    ${(st.statPoints || 0) > 0 ? `<button type="button" ${disAttr} onclick="UI.DesktopDock.openCharTab('special')" class="flex-1 text-xs font-bold border border-yellow-400 bg-yellow-950/50 text-yellow-300 py-1 rounded ${disCls} ${inCombat ? '' : 'animate-pulse'}">+${st.statPoints} S.P.E.C.I.A.L.</button>` : ''}
+                    ${(st.perkPoints || 0) > 0 ? `<button type="button" ${disAttr} onclick="UI.DesktopDock.openCharTab('perks')" class="flex-1 text-xs font-bold border border-cyan-400 bg-cyan-950/50 text-cyan-300 py-1 rounded ${disCls} ${inCombat ? '' : 'animate-pulse'}">+${st.perkPoints} PERK</button>` : ''}
                 </div>
             ` : '';
 
             return `
                 <div class="flex flex-col gap-2.5">
-                    <div class="flex items-center justify-between text-[11px] font-mono text-green-500 border-b border-green-900/80 pb-1.5">
+                    <div class="flex items-center justify-between text-xs font-mono text-green-300 border-b border-green-900/80 pb-1.5">
                         <span>${escapeHtml(st.playerName || 'SURVIVOR')} · LVL <strong class="text-yellow-400">${st.lvl}</strong></span>
-                        <button type="button" onclick="UI.switchView('char')" class="text-[10px] border border-green-700 text-green-300 px-2 py-0.5 rounded hover:border-[#39ff14]">VOLLANSICHT ▶</button>
+                        <button type="button" ${disAttr} onclick="UI.switchView('char')" class="text-xs border border-green-700 text-green-300 px-2 py-0.5 rounded hover:border-[#39ff14] ${disCls}">VOLLANSICHT ▶</button>
                     </div>
                     ${ptsBanner}
                     <div class="grid grid-cols-3 gap-1.5 text-center font-mono">
-                        <div class="border border-green-900/80 bg-black/60 rounded p-1.5"><div class="text-[9px] text-green-600">SCHADEN</div><div class="text-sm font-bold text-yellow-400">${stats.dmg || 0}</div></div>
-                        <div class="border border-green-900/80 bg-black/60 rounded p-1.5"><div class="text-[9px] text-green-600">RÜSTUNG</div><div class="text-sm font-bold text-[#39ff14]">${stats.def || 0}</div></div>
-                        <div class="border border-green-900/80 bg-black/60 rounded p-1.5"><div class="text-[9px] text-green-600">KRIT</div><div class="text-sm font-bold text-cyan-300">${stats.crit || 0}%</div></div>
+                        <div class="border border-green-900/80 bg-black/60 rounded p-1.5"><div class="text-xs text-green-400">SCHADEN</div><div class="text-base font-bold text-yellow-400">${stats.dmg || 0}</div></div>
+                        <div class="border border-green-900/80 bg-black/60 rounded p-1.5"><div class="text-xs text-green-400">RÜSTUNG</div><div class="text-base font-bold text-[#39ff14]">${stats.def || 0}</div></div>
+                        <div class="border border-green-900/80 bg-black/60 rounded p-1.5"><div class="text-xs text-green-400">KRIT</div><div class="text-base font-bold text-cyan-300">${stats.crit || 0}%</div></div>
                     </div>
-                    <div class="text-[10px] font-mono tracking-widest text-green-600 uppercase mt-0.5">AUSRÜSTUNG (KLICK ZUM WECHSELN)</div>
+                    <div class="text-xs font-mono tracking-widest text-green-400 uppercase mt-0.5">AUSRÜSTUNG (${inCombat ? 'IM KAMPF GESPERRT' : 'KLICK ZUM WECHSELN'})</div>
                     <div class="flex flex-col gap-1.5">${slotHtml}</div>
                 </div>
             `;
         },
 
-        _renderInvHtml: function() {
+        _renderInvHtml: function(inCombat = false) {
             const st = Game.state;
             const inv = Array.isArray(st.inventory) ? st.inventory : [];
             const { used: usedSlots, max: maxSlots } = this._getCapacitySummary(st);
+            const disAttr = inCombat ? 'disabled aria-disabled="true"' : '';
+            const disCls = inCombat ? 'opacity-50 cursor-not-allowed' : '';
 
             const filters = [
                 ['all', 'ALLE'],
@@ -389,27 +408,27 @@
                 return `
                     <div class="flex items-center justify-between gap-1.5 px-2 py-1.5 border ${isEquipped ? 'border-yellow-500/80 bg-yellow-950/20' : 'border-green-900/70 bg-black/55'} rounded">
                         <div class="min-w-0 flex-1">
-                            <div class="text-xs font-bold ${isEquipped ? 'text-yellow-300' : 'text-green-200'} truncate">${escapeHtml(name)} ${cnt > 1 ? `<span class="text-green-500 font-mono">×${cnt}</span>` : ''}</div>
-                            <div class="text-[10px] font-mono text-green-600 uppercase">${escapeHtml(t)}</div>
+                            <div class="text-sm font-bold ${isEquipped ? 'text-yellow-300' : 'text-green-200'} truncate">${escapeHtml(name)} ${cnt > 1 ? `<span class="text-green-400 font-mono">×${cnt}</span>` : ''}</div>
+                            <div class="text-xs font-mono text-green-400 uppercase">${escapeHtml(t)}</div>
                         </div>
                         ${actionLabel && !isEquipped ? `
-                            <button type="button" onclick="UI.DesktopDock.actItem('${uidArg}')" class="text-[10px] px-1.5 py-0.5 border border-green-600 text-[#39ff14] hover:bg-[#39ff14] hover:text-black rounded shrink-0 font-bold">
+                            <button type="button" ${disAttr} onclick="UI.DesktopDock.actItem('${uidArg}')" class="text-xs px-2 py-0.5 border border-green-600 text-[#39ff14] ${inCombat ? disCls : 'hover:bg-[#39ff14] hover:text-black'} rounded shrink-0 font-bold">
                                 ${actionLabel}
                             </button>
-                        ` : (isEquipped ? `<span class="text-[9px] text-yellow-400 font-mono shrink-0">AKTIV</span>` : '')}
+                        ` : (isEquipped ? `<span class="text-xs text-yellow-400 font-mono shrink-0">AKTIV</span>` : '')}
                     </div>
                 `;
-            }).join('') : `<div class="text-xs text-green-700 font-mono text-center p-3 border border-green-900/50 rounded">Keine Gegenstände in dieser Kategorie.</div>`;
+            }).join('') : `<div class="text-sm text-green-400 font-mono text-center p-3 border border-green-900/50 rounded">Keine Gegenstände in dieser Kategorie.</div>`;
 
             return `
                 <div class="flex flex-col gap-2">
-                    <div class="flex items-center justify-between text-[11px] font-mono text-green-500 border-b border-green-900/80 pb-1.5">
+                    <div class="flex items-center justify-between text-xs font-mono text-green-300 border-b border-green-900/80 pb-1.5">
                         <span>PLÄTZE: <strong class="${usedSlots > maxSlots ? 'text-red-400' : 'text-[#39ff14]'}">${usedSlots}</strong>/${maxSlots}</span>
-                        <button type="button" onclick="UI.switchView('inventory')" class="text-[10px] border border-green-700 text-green-300 px-2 py-0.5 rounded hover:border-[#39ff14]">VOLLANSICHT ▶</button>
+                        <button type="button" ${disAttr} onclick="UI.switchView('inventory')" class="text-xs border border-green-700 text-green-300 px-2 py-0.5 rounded hover:border-[#39ff14] ${disCls}">VOLLANSICHT ▶</button>
                     </div>
                     <div class="flex flex-wrap gap-1">
                         ${filters.map(([k, lbl]) => `
-                            <button type="button" onclick="UI.DesktopDock.setInvFilter('${k}')" class="text-[10px] px-1.5 py-0.5 border rounded ${this.invFilter === k ? 'border-[#39ff14] bg-[#39ff14] text-black font-bold' : 'border-green-900 text-green-500 hover:border-green-500'}">${lbl}</button>
+                            <button type="button" onclick="UI.DesktopDock.setInvFilter('${k}')" class="text-xs px-1.5 py-0.5 border rounded ${this.invFilter === k ? 'border-[#39ff14] bg-[#39ff14] text-black font-bold' : 'border-green-800 text-green-300 hover:border-green-500'}">${lbl}</button>
                         `).join('')}
                     </div>
                     <div class="flex flex-col gap-1.5">${rows}</div>
@@ -419,6 +438,10 @@
 
         actItem: function(uidOrId) {
             if (typeof Game === 'undefined' || !Game.state) return;
+            if (typeof UI !== 'undefined' && typeof UI.isCombatActive === 'function' && UI.isCombatActive()) {
+                if (typeof UI.notifyCombatLocked === 'function') UI.notifyCombatLocked();
+                return;
+            }
             const idx = (Game.state.inventory || []).findIndex(it => String(it.uid || it.id) === String(uidOrId));
             if (idx === -1) return;
             if (typeof Game.useItem === 'function') {
