@@ -2100,9 +2100,9 @@ Object.assign(Game, {
         const wTag = weatherStatus ? ` · ${weatherStatus.label}` : '';
         
         ctx.fillStyle = (weatherStatus && weatherStatus.kind === 'radstorm') ? "#bef264" : "#39ff14";
-        ctx.font = "bold 14px VT323, monospace";
+        ctx.font = viewW < 640 ? "bold 12px VT323, monospace" : "bold 14px VT323, monospace";
         ctx.textAlign = "right";
-        ctx.fillText(`ZEIT: ${hours}:${mins}${wTag}`, viewW - 15, 25);
+        ctx.fillText(`ZEIT: ${hours}:${mins}${wTag}`, viewW < 640 ? viewW - 12 : viewW - 15, viewW < 640 ? 21 : 25);
 
         this.drawSectorRadar(ctx, viewW, viewH, time);
 
@@ -2522,10 +2522,15 @@ Object.assign(Game, {
     drawSectorRadar: function(ctx, viewW, viewH, time) {
         const mapGrid = this.state && this.state.currentMap;
         if (!mapGrid || !mapGrid.length || !this.state || !this.state.player || viewW < 300) return;
-        if (this.state.inDialog || this.state.showRadar === false) return;
-        const size = 76;
-        const rx = viewW - size - 14;
-        const ry = 36;
+        if (this.state.inDialog || this.state.showRadar === false) {
+            this._lastRadarRect = null;
+            return;
+        }
+        const compact = viewW < 640;
+        const size = compact ? 64 : 76;
+        const rx = viewW - size - (compact ? 12 : 14);
+        const ry = compact ? 28 : 36;
+        this._lastRadarRect = { x: rx, y: ry, size, viewW, viewH };
         const rcx = rx + size / 2;
         const rcy = ry + size / 2;
         const mw = this.MAP_W || (mapGrid[0] && mapGrid[0].length) || 50;
@@ -2678,9 +2683,12 @@ Object.assign(Game, {
         ctx.arc(rx + this.state.player.x * sx, ry + this.state.player.y * sy, pPulse, 0, Math.PI * 2);
         ctx.fill();
 
-        // N-Anzeige oben & Danger-Tag unten
-        ctx.fillStyle = 'rgba(57, 255, 20, 0.65)';
+        // N-Anzeige oben, MAP-Hinweis oben links & Danger-Tag unten
+        ctx.fillStyle = 'rgba(57, 255, 20, 0.72)';
         ctx.font = 'bold 9px VT323, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('MAP', rx + 3, ry + 8);
+        ctx.fillStyle = 'rgba(57, 255, 20, 0.65)';
         ctx.textAlign = 'center';
         ctx.fillText('N', rcx, ry + 8);
 

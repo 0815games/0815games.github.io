@@ -946,7 +946,9 @@ button, .action-button, .header-btn, .shop-item-row { position: relative; z-inde
    border-red-500 am WEGWERFEN-Button) erhalten bleibt und nicht beim
    Darueberfahren auf Gruen umspringt. */
 .action-button[hidden],
-.popup-knoepfe .action-button[hidden] { display: none; }
+.action-button.hidden,
+.popup-knoepfe .action-button[hidden],
+.popup-knoepfe .action-button.hidden { display: none !important; }
 /* Header bleibt ueber allen Ingame-Overlays/Masken, damit .hud-xp (1s Bug-Report) nie verdeckt wird */
 #game-header { position: relative; z-index: 4500 !important; }
 .artwork-soft {
@@ -1389,9 +1391,41 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
     border-color: rgba(239, 68, 68, 0.75) !important;
     color: #f87171 !important;
 }
+.worldmap-confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0.45rem;
+}
+.worldmap-confirm-actions .action-button {
+    margin: 0;
+    min-height: 2.3rem;
+    padding: 0.3rem 0.65rem;
+    font-size: 1.05rem;
+    flex: 1 1 auto;
+}
 @media (max-width: 540px) {
     .worldmap-hud-btn { padding: .16rem .42rem; min-width: 1.75rem; min-height: 1.75rem; font-size: .85rem; }
     .char-tab { font-size: clamp(.9rem, 4vw, 1.5rem); letter-spacing: .04em; }
+    .pip-window--map #worldmap-active-target {
+        top: 2.55rem;
+        left: 0.5rem;
+        transform: none;
+        max-width: calc(100% - 1rem);
+    }
+    .pip-window--map .worldmap-gps-card {
+        max-width: calc(100% - 6.25rem);
+    }
+    .pip-window--map #nav-bestaetigung {
+        bottom: 4.25rem;
+    }
+    .pip-window--map #nav-bestaetigung .pip-modal-box {
+        padding: 0.75rem 0.85rem;
+    }
+    .worldmap-confirm-actions .action-button {
+        font-size: 0.98rem;
+        padding: 0.28rem 0.5rem;
+    }
 }
 @media (prefers-reduced-motion: reduce) { .char-tab-punkte { animation: none; } }
 
@@ -1947,7 +1981,10 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
 
     /* Sektorkarte: kompaktere HUD-Ecken lassen mehr vom Spielfeld frei */
     #map-view .sector-hud-top {
-        top: 0.35rem;
+        top: 114px;
+        right: 0.75rem;
+        left: auto;
+        transform: none;
         gap: 0.35rem;
     }
     #map-view .sector-hud-top #val-sector-display {
@@ -2526,14 +2563,47 @@ body.high-contrast .text-green-500 {
         justify-content: center;
     }
 }
+#map-view #hud-quickbar .hud-qb-icon {
+    line-height: 1;
+}
+#map-view #hud-quickbar .hud-qb-label {
+    letter-spacing: 0.04em;
+}
 @media (max-width: 639px) {
+    #map-view .sector-hud-top {
+        top: 98px;
+        right: 0.75rem;
+        left: auto;
+        transform: none;
+    }
+    #map-view .sector-hud-top #val-sector-display {
+        font-size: 0.76rem;
+        padding: 0.14rem 0.45rem;
+    }
+    #map-view .sector-hud-top #nav-pfeil {
+        padding: 0.1rem 0.35rem;
+    }
+    #map-view #hud-mission-tracker {
+        max-width: calc(100% - 7rem);
+        font-size: 0.75rem;
+        padding: 0.18rem 0.45rem;
+        background: rgba(0, 0, 0, 0.78);
+    }
     #map-view:has(#hud-mission-tracker:not(.hidden)) #hud-quickbar {
-        bottom: 2.85rem;
+        bottom: 2.3rem;
+    }
+    #map-view #hud-quickbar {
+        gap: 0.25rem;
+        max-width: calc(100% - 6.75rem);
+    }
+    #map-view #hud-quickbar .hud-qb-label {
+        display: none;
     }
     #map-view #hud-quickbar .hud-quickbar-badge,
     #map-view #hud-quickbar .hud-quickbar-btn {
         font-size: 0.78rem;
-        padding: 0.18rem 0.42rem;
+        padding: 0.16rem 0.38rem;
+        background: rgba(0, 0, 0, 0.78);
     }
 }
 body[data-pip-theme="amber"] #map-view #hud-quickbar .hud-quickbar-btn:not(:disabled) {
@@ -2921,9 +2991,42 @@ body.reduced-fx .pip-cook-ember {
 }
 
 @media (max-width: 639px) {
+    [data-vats-root="1"].vats-ui {
+        padding: 0.35rem 0.45rem !important;
+        gap: 0.2rem;
+    }
+    [data-vats-root="1"] .vats-header {
+        margin-bottom: 0.15rem;
+    }
+    [data-vats-root="1"] #enemy-name {
+        font-size: 1.28rem !important;
+        padding-bottom: 0.15rem;
+    }
+    [data-vats-root="1"] .vats-hp-wrap {
+        height: 1.45rem;
+        margin-bottom: 0.1rem;
+    }
+    [data-vats-root="1"] #vats-turn-status {
+        font-size: 0.92rem;
+    }
+    [data-vats-root="1"] .vats-monster-frame {
+        max-width: min(56vw, 210px) !important;
+        max-height: 28dvh;
+    }
+    [data-vats-root="1"] .vats-chip-strip {
+        display: none;
+    }
+    [data-vats-root="1"] .vats-inspector-card {
+        padding: 0.48rem 0.6rem;
+    }
+    [data-vats-root="1"] .vats-chip-badge {
+        font-size: 0.9rem;
+        padding: 0.12rem 0.38rem;
+    }
     [data-vats-root="1"] .vats-tac-btn {
         padding: 0.28rem 0.52rem;
         min-width: 2.85rem;
+        font-size: 0.96rem;
     }
     [data-vats-root="1"] .vats-tac-label {
         display: none;
@@ -2932,8 +3035,22 @@ body.reduced-fx .pip-cook-ember {
         font-size: 1.15rem;
     }
     [data-vats-root="1"] .vats-node-callout {
-        font-size: 0.78rem;
-        padding: 0.14rem 0.38rem;
+        font-size: 0.88rem;
+        padding: 0.16rem 0.4rem;
+        background: rgba(2, 10, 2, 0.94);
+    }
+    [data-vats-root="1"] .vats-status-meta {
+        font-size: 0.92rem !important;
+        color: #bbf7d0 !important;
+    }
+    [data-vats-root="1"] #btn-combat-flee,
+    [data-vats-root="1"] #btn-combat-log-toggle {
+        font-size: 0.95rem;
+        padding: 0.25rem 0.55rem;
+    }
+    [data-vats-root="1"] #combat-log {
+        font-size: 0.94rem !important;
+        line-height: 1.3;
     }
 }
 

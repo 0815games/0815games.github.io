@@ -42,11 +42,11 @@
                     <span class="text-2xl font-bold text-yellow-400" id="nav-bestaetigung-ziel">[0, 0]</span>
                     <span class="text-sm text-green-400 text-right" id="nav-bestaetigung-weg">N · 0 Felder</span>
                 </div>
-                <div class="flex gap-2 mt-1">
-                    <button id="nav-bestaetigung-ok" type="button" onclick="Navigation.bestaetigen()" class="action-button flex-1 border-[#39ff14] text-[#39ff14] py-2 font-bold">ZIEL SETZEN</button>
-                    <button id="nav-bestaetigung-clear" type="button" onclick="UI.clearWorldNavFromPrompt()" class="hidden action-button px-3 border-red-600 text-red-400 py-2 font-bold">AUFHEBEN</button>
-                    <button id="nav-bestaetigung-cancel" type="button" onclick="Navigation.verwerfen()" class="action-button px-3 border-green-800 text-green-500 py-2">VERWERFEN</button>
-                </div>
+            <div class="worldmap-confirm-actions flex flex-wrap gap-2 mt-1">
+                <button id="nav-bestaetigung-ok" type="button" onclick="Navigation.bestaetigen()" class="action-button flex-1 border-[#39ff14] text-[#39ff14] py-2 font-bold">ZIEL SETZEN</button>
+                <button id="nav-bestaetigung-clear" type="button" onclick="UI.clearWorldNavFromPrompt()" class="hidden action-button px-3 border-red-600 text-red-400 py-2 font-bold">AUFHEBEN</button>
+                <button id="nav-bestaetigung-cancel" type="button" onclick="Navigation.verwerfen()" class="action-button px-3 border-green-800 text-green-500 py-2">VERWERFEN</button>
+            </div>
             </div>
         </div>
     </div>

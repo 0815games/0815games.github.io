@@ -123,7 +123,8 @@ window.Game = {
                 const camY = this.camera ? Math.round(this.camera.y) : 0;
                 const hasTween = typeof window !== 'undefined' && (
                     (window.__pipMapAnimUntil && Date.now() < window.__pipMapAnimUntil) ||
-                    (Array.isArray(window.__pipMapPath) && window.__pipMapPath.length > 0)
+                    (Array.isArray(window.__pipMapPath) && window.__pipMapPath.length > 0) ||
+                    Boolean(window.UI && window.UI._autoWalkTimer)
                 );
                 const hasDynamic = hasTween ||
                     (Array.isArray(this.particles) && this.particles.length > 0) ||
@@ -141,12 +142,10 @@ window.Game = {
                 const idleMs = now - _drawActivityAt;
                 const particlesEnabled = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('particles'));
                 const animationsEnabled = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations'));
-                const highDpr = typeof window !== 'undefined' && (window.devicePixelRatio || 1) > 1.5;
 
-                let minInterval = (inCoop || highDpr) ? 32 : 16;
-                if (!hasDynamic && !inCoop && idleMs > 1200) {
-                    if (!particlesEnabled && !animationsEnabled) minInterval = 450;
-                    else if (highDpr) minInterval = 66;
+                let minInterval = inCoop ? 24 : 16;
+                if (!hasDynamic && !inCoop && idleMs > 2000) {
+                    if (!particlesEnabled && !animationsEnabled) minInterval = 350;
                     else minInterval = 33;
                 }
                 if (!this._lastDrawAt || now - this._lastDrawAt >= minInterval) {

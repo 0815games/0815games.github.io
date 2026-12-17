@@ -32,6 +32,17 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.11',
+    datum: '2026-11-24',
+    title: 'Aufgeräumtes Karten-HUD, Radar-Weltkarte, 60-FPS-Schleife, Mobil-V.A.T.S. & Perk-Scrollschutz',
+    punkte: [
+      'Sektor-HUD am Radar & Radar-Tap öffnet Weltkarte (`src/ui/ui_render_core.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `shell/style.css`): Sektor-Anzeige (`#val-sector-display`) und Navigationspfeil (`#nav-pfeil`) wandern aus der oberen Mitte direkt unter das kompakte Radar oben rechts; Tippen/Klicken auf das Radar öffnet direkt die Weltkarte.',
+      'Entschlackte Karten-Quickbar (`src/ui/ui_render_views.js`, `shell/style.css`): Auf kleinen Displays (`< 640px`) kürzt `#hud-quickbar` lange Wortlabels zugunsten kompakter Symbole + Zähler ein, während der obere Mittelbereich vollständig frei bleibt.',
+      'Flüssige 60-FPS-Render-Schleife (`src/game/game_core.js`): Die pauschale 30/15-FPS-Drosselung für High-DPR-Displays (`devicePixelRatio > 1.5`) wurde aufgehoben — während Bewegung und Animationen rendert die Karte wieder mit bis zu 60 FPS.',
+      'Mobil-V.A.T.S., Perk-Scrollschutz & Weltkarten-Buttons (`shell/style.css`, `src/ui/ui_render_views.js`, `templates/worldmap.html`): Im schmalen Hochformat (`< 640px`) nutzt V.A.T.S. ein kompakteres Monster-Feld ohne doppelte Chip-Leiste und größere, kontrastreichere Schriften; `UI.renderStats()` bewahrt die Scroll-Position beim Vergeben von Perks/S.P.E.C.I.A.L., und `.action-button.hidden` sowie `.worldmap-confirm-actions` korrigieren verschobene untere Weltkarten-Schaltflächen.'
+    ]
+  },
+  {
     version: '15.10',
     datum: '2026-11-24',
     title: 'V.A.T.S. 3.0 Direkt-Zielsystem, Kampf-Ausbruchsschutz, Taktik-Leiste & Laptop-Lesbarkeit',
