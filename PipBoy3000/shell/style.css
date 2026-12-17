@@ -49,13 +49,21 @@
     flex-direction: column;
     position: relative;
     overflow: hidden !important; /* Kein Scrollen am Gehäuse selbst */
+    --crt-top: max(12px, env(safe-area-inset-top, 0px));
+    --crt-right: max(12px, env(safe-area-inset-right, 0px));
+    --crt-bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 28px);
+    --crt-left: max(12px, env(safe-area-inset-left, 0px));
 }
 
 @media (min-width: 768px) and (min-height: 541px) {
     #pipboy-case {
         height: 96vh !important;
         border-radius: 24px;
-        padding: 12px 16px;
+        padding: 8px 16px 10px;
+        --crt-top: 30px;
+        --crt-right: 16px;
+        --crt-bottom: 40px;
+        --crt-left: 16px;
     }
 }
 
@@ -271,26 +279,59 @@
     #game-header #btn-menu-toggle { width: 2.65rem; height: 2.55rem; }
 }
 
-/* 2. Game Screen: Der innere Monitor mit CRT-Bezel-Tiefe */
+/* 2. Innerer Roehrenmonitor mit CRT-Bezel-Tiefe (geteilt von Boot, Login, Char-Wahl, Spawn & Spiel) */
+.pip-crt-monitor,
+#login-screen,
+#char-select-screen,
+#spawn-screen,
 #game-screen {
-    background-color: var(--pip-bg);
+    background-color: var(--pip-bg, #010401);
     border: 2px solid #1b4d1b;
     border-radius: 12px;
     box-shadow:
         inset 0 0 28px rgba(0, 0, 0, 0.92),
         inset 0 0 8px rgba(57, 255, 20, 0.14),
         0 0 0 2px #050805;
-    flex: 1; /* Füllt den Rest des Case aus */
+    flex: 1; /* Füllt den Rest des Case oberhalb der Hardware-Bar aus */
     display: flex;
     flex-direction: column;
     position: relative;
     overflow: hidden !important;
     width: 100%;
-    min-height: 0; /* WICHTIG: Damit Flex-Kinder scrollen können */
+    min-height: 0; /* WICHTIG: Damit Flex-Kinder ohne Case-Overflow passen */
 }
 #game-screen.hidden,
-#game-screen[hidden] {
+#game-screen[hidden],
+#login-screen.hidden,
+#char-select-screen.hidden,
+#spawn-screen.hidden {
     display: none !important;
+}
+
+.crt-vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 30;
+    border-radius: 10px;
+    background: radial-gradient(ellipse at center, transparent 62%, rgba(0, 10, 2, 0.5) 100%);
+}
+.crt-flicker-tint {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 29;
+    border-radius: 10px;
+    background: rgba(0, 255, 0, 0.018);
+    animation: flicker 0.15s infinite;
+}
+body.reduced-fx .crt-flicker-tint {
+    animation: none;
+}
+body.no-crt .crt-vignette,
+body.no-crt .crt-flicker-tint,
+body.no-crt .scanline {
+    display: none;
 }
 
 #main-content {
@@ -341,6 +382,53 @@ body.no-crt .crt-glass-sheen { display: none; }
         linear-gradient(135deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.01) 18%, transparent 42%),
         radial-gradient(ellipse at 20% 10%, rgba(167, 255, 150, 0.04) 0%, transparent 55%);
     border-radius: 10px;
+}
+
+/* Hardware-Bezel-Leiste am oberen Gehaeuserand (Desktop / Tablet) */
+.pip-hardware-top {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0 0.65rem 0.22rem;
+    font-family: 'VT323', ui-monospace, monospace;
+    font-size: 0.74rem;
+    letter-spacing: 0.16em;
+    color: rgba(160, 185, 148, 0.62);
+    user-select: none;
+    flex-shrink: 0;
+}
+@media (min-width: 768px) and (min-height: 541px) {
+    .pip-hardware-top {
+        display: flex;
+    }
+}
+.pip-hw-vents {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+.pip-hw-vents span {
+    display: inline-block;
+    width: 12px;
+    height: 4px;
+    border-radius: 2px;
+    background: #070a06;
+    border: 1px solid #2b3526;
+    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.9);
+}
+.pip-hw-top-title {
+    opacity: 0.72;
+}
+.pip-hw-top-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.pip-led--crt {
+    background: #39ff14;
+    box-shadow: 0 0 6px #39ff14;
+    opacity: 0.85;
 }
 
 /* Hardware-Bezel-Leiste am unteren Gehaeuserand */
@@ -843,21 +931,112 @@ body.fenster-offen #game-screen * {
     .popup-mitte, .popup-feld, .popup-feld::after { animation: none; }
 }
 
-/* Spezieller Fix für Boot-Sequenz, damit sie nicht oben klebt */
+/* Spezieller Fix für Boot-Sequenz, damit sie mittig im Röhrenmonitor sitzt */
 #boot-sequence {
-    flex-grow: 1;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: clamp(0.65rem, 2.2dvh, 1.8rem) clamp(0.75rem, 2.5vw, 1.5rem);
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
+    overflow-y: auto;
 }
 
-#login-screen, #spawn-screen, #reset-overlay, #changelog-overlay, #char-select-screen, #delete-confirm-overlay {
-    position: absolute; inset: 0; z-index: 999;
-    background: #000;
-    display: flex; flex-direction: column;
-    justify-content: center; align-items: center;
-    width: 100%; height: 100%;
+/* Overlays im inneren CRT-Monitor: Gehaeuse, Schrauben & Hardware-Leiste bleiben sichtbar */
+.pip-crt-overlay,
+#reset-overlay,
+#changelog-overlay,
+#delete-confirm-overlay {
+    position: absolute;
+    top: var(--crt-top, 12px);
+    right: var(--crt-right, 12px);
+    bottom: var(--crt-bottom, 40px);
+    left: var(--crt-left, 12px);
+    z-index: 999;
+    background: rgba(1, 5, 1, 0.94);
+    border: 2px solid #1b4d1b;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+}
+.pip-crt-overlay.hidden,
+#delete-confirm-overlay.hidden,
+#new-char-overlay.hidden,
+#game-over-screen.hidden,
+#crash-overlay.hidden {
+    display: none;
+}
+
+/* Terminal-Kopfzeile & volle Monitor-Ansicht fuer Boot + Login */
+.pip-terminal-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.38rem clamp(0.65rem, 2vw, 1.25rem);
+    border-bottom: 1px solid rgba(57, 255, 20, 0.28);
+    background: linear-gradient(180deg, rgba(8, 30, 10, 0.92) 0%, rgba(2, 12, 3, 0.98) 100%);
+    font-family: 'VT323', ui-monospace, monospace;
+    font-size: clamp(0.72rem, 1.5vw, 0.92rem);
+    letter-spacing: 0.14em;
+    color: rgba(134, 239, 172, 0.85);
+    flex-shrink: 0;
+    z-index: 25;
+}
+.pip-terminal-badge {
+    padding: 0.05rem 0.45rem;
+    border: 1px solid rgba(57, 255, 20, 0.42);
+    background: rgba(2, 22, 4, 0.85);
+    color: #39ff14;
+    font-size: 0.78em;
+    white-space: nowrap;
+}
+.login-box.pip-terminal-frame {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+    border: none;
+    box-shadow: none;
+    background: transparent;
+    padding: 0;
+    justify-content: flex-start;
+    overflow: hidden;
+}
+#login-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    max-width: 58rem;
+    margin: 0 auto;
+    padding: clamp(0.6rem, 2dvh, 1.4rem) clamp(0.75rem, 2.5vw, 1.6rem);
+    overflow-y: auto;
+    justify-content: center;
+    position: relative;
+    z-index: 20;
+}
+#login-content .login-form-col {
+    max-width: 28rem;
+}
+@media (min-width: 768px) and (min-height: 541px) {
+    #login-content:not(.hidden) {
+        display: grid !important;
+        grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+        column-gap: clamp(1.25rem, 3vw, 2.5rem);
+        align-items: center;
+    }
+    #login-content .login-form-col {
+        max-width: none;
+    }
 }
 
 /* --- Fenster aus dem Burger-Menue (unter dem oberen Header) --------------
@@ -865,8 +1044,7 @@ body.fenster-offen #game-screen * {
    Bug-Melden und Signale in #main-content - also exakt im Kartenbereich
    unterhalb von #game-header (TP, KK, MUN und Burger-Knopf bleiben frei).
    Auf dem Login-Schirm gibt es noch keinen Header; dort haengen Handbuch
-   und Patch-Notizen in #pipboy-case und fuellen das Gehaeuse (z-index 1000
-   ueber #login-screen). */
+   und Patch-Notizen in #pipboy-case und fuellen genau den CRT-Monitor (z-index 1000). */
 .unter-header-fenster {
     position: absolute;
     top: 0;
@@ -886,6 +1064,14 @@ body.fenster-offen #game-screen * {
     overflow: hidden;
 }
 #pipboy-case > .unter-header-fenster {
+    top: var(--crt-top, 12px);
+    right: var(--crt-right, 12px);
+    bottom: var(--crt-bottom, 40px);
+    left: var(--crt-left, 12px);
+    width: auto;
+    height: auto;
+    border-radius: 12px;
+    border: 2px solid #1b4d1b;
     z-index: 1000;
 }
 .unter-header-fenster.hidden,
@@ -1022,18 +1208,42 @@ body.reduced-fx .levelup-shine-sweep { display: none; }
 
 /* --- CHAR SLOTS --- */
 .login-box.char-select-box {
-    width: min(94%, 36rem);
-    max-height: min(92dvh, 760px);
-    padding: 16px;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    border: none;
+    box-shadow: none;
+    background: transparent;
+    padding: clamp(0.45rem, 1.3dvh, 0.95rem) clamp(0.65rem, 2vw, 1.5rem);
+    overflow: hidden;
+}
+.char-select-inner {
+    max-width: 60rem;
+    margin: 0 auto;
+}
+.login-box.char-select-box .pip-header {
+    padding-bottom: clamp(0.25rem, 0.7dvh, 0.48rem);
+    margin-bottom: clamp(0.35rem, 0.9dvh, 0.65rem);
+}
+#char-slots-list {
+    gap: clamp(0.3rem, 0.85dvh, 0.6rem);
+    align-content: flex-start;
 }
 .char-slot {
     border: 1px solid var(--pip-dim);
     background: linear-gradient(180deg, rgba(6, 26, 6, 0.88) 0%, rgba(2, 12, 2, 0.94) 100%);
-    padding: 9px 11px;
+    padding: clamp(6px, 1.05dvh, 10px) clamp(9px, 1.5vw, 13px);
     margin-bottom: 0;
     cursor: pointer;
     transition: border-color 0.18s, background 0.18s, box-shadow 0.18s, transform 0.12s;
     border-radius: 3px;
+}
+.char-lvl-badge {
+    width: clamp(2.1rem, 4.2dvh, 2.55rem);
+    height: clamp(2.1rem, 4.2dvh, 2.55rem);
 }
 @media (hover: hover) {
     .char-slot:hover {
@@ -1049,9 +1259,9 @@ body.reduced-fx .levelup-shine-sweep { display: none; }
 .char-slot-details {
     display: none;
     flex-direction: column;
-    gap: 0.5rem;
-    margin-top: 0.5rem;
-    padding-top: 0.5rem;
+    gap: clamp(0.32rem, 0.75dvh, 0.5rem);
+    margin-top: clamp(0.32rem, 0.75dvh, 0.5rem);
+    padding-top: clamp(0.32rem, 0.75dvh, 0.5rem);
     border-top: 1px solid rgba(57, 255, 20, 0.22);
 }
 .char-slot.is-expanded .char-slot-details {
@@ -1091,7 +1301,31 @@ body.reduced-fx .levelup-shine-sweep { display: none; }
 .char-slot-empty-compact {
     border: 1px dashed rgba(34, 197, 94, 0.35);
     background: rgba(1, 10, 2, 0.45);
-    padding: 8px 11px;
+    padding: clamp(5px, 0.95dvh, 9px) clamp(9px, 1.5vw, 13px);
+}
+/* Breite & flache Fenster (Laptop-Splitscreen / Querformat): 2-Spalten-Raster verhindert Scrollen */
+@media (max-height: 620px) and (min-width: 640px) {
+    #char-slots-list {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.4rem;
+        align-content: start;
+    }
+    #char-slots-list > .char-slot.is-expanded {
+        grid-column: 1 / -1;
+    }
+    .char-slot.is-expanded .char-slot-details {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
+        align-items: center;
+        column-gap: 0.75rem;
+        row-gap: 0.35rem;
+    }
+    .char-slot.is-expanded .char-slot-actions {
+        grid-column: 2;
+        grid-row: 1 / span 3;
+        padding-top: 0;
+    }
 }
 .char-bar-track {
     height: 6px;
@@ -1979,6 +2213,13 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
         max-height: 100dvh !important;
         border-radius: 14px;
         padding: max(8px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+        --crt-top: max(8px, env(safe-area-inset-top, 0px));
+        --crt-right: max(12px, env(safe-area-inset-right, 0px));
+        --crt-bottom: max(4px, env(safe-area-inset-bottom, 0px));
+        --crt-left: max(12px, env(safe-area-inset-left, 0px));
+    }
+    .pip-hardware-top {
+        display: none;
     }
     .pip-hardware-bar {
         display: none;
@@ -2016,9 +2257,37 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
         padding: 0.65rem 0.9rem !important;
         width: min(96%, 38rem);
     }
+    .login-box.pip-terminal-frame {
+        width: 100% !important;
+        max-width: none !important;
+        height: 100% !important;
+        max-height: none !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+    }
+    .login-box.char-select-box {
+        width: 100% !important;
+        max-width: none !important;
+        height: auto !important;
+        max-height: none !important;
+        padding: 0.35rem 0.65rem !important;
+        overflow: hidden !important;
+    }
+    .char-select-hint {
+        display: none;
+    }
+    .char-select-footer {
+        padding-top: 0.3rem !important;
+        margin-top: 0.3rem !important;
+    }
     .login-box > #boot-sequence {
         width: 100%;
-        padding: 0.25rem 0;
+        padding: 0.35rem 0.75rem;
+    }
+    #boot-sequence .boot-reactor {
+        width: 4.5rem;
+        height: 4.5rem;
+        margin-bottom: 0.5rem;
     }
     #boot-sequence #boot-log {
         height: 5.5rem;
@@ -2304,11 +2573,23 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
     .login-box {
         width: min(96%, 46rem);
     }
+    .login-box.pip-terminal-frame,
+    .login-box.char-select-box {
+        width: 100% !important;
+    }
+    .pip-terminal-topbar {
+        padding: 0.22rem 0.75rem;
+        font-size: 0.72rem;
+    }
     #login-content.flex {
         display: grid !important;
         grid-template-columns: 0.88fr 1.12fr;
         column-gap: 1.15rem;
         align-items: center;
+        padding: 0.4rem 0.9rem;
+    }
+    #login-content .login-form-col {
+        padding: 0.55rem 0.75rem !important;
     }
     #login-content .login-emblem {
         width: 3.5rem;

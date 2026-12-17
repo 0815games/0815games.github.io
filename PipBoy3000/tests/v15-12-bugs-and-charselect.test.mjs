@@ -383,3 +383,45 @@ test('Charakterwahl: Nach Tod/Lücke rücken Charaktere nach oben und Dossier ze
     assert.equal(window.UI.currentSaves[2].playerName, 'GAST');
     assert.equal(compactedLog.length, 0);
 });
+
+test('Boot, Login, Charakterwahl & Lade-Overlay teilen sich denselben CRT-Röhrenmonitor samt Hardware-Rahmen', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'shell', 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(ROOT, 'shell', 'style.css'), 'utf8');
+
+    // Hardware-Leisten oben & unten im #pipboy-case vorhanden
+    assert.match(html, /class="pip-hardware-top"/);
+    assert.match(html, /class="pip-hardware-bar"/);
+
+    // Pre-Game-Screens nutzen die gemeinsame Röhrenmonitor-Klasse inkl. CRT-Glas & Scanlines
+    for (const id of ['login-screen', 'char-select-screen', 'spawn-screen']) {
+        const re = new RegExp(`id="${id}"[^>]*class="[^"]*pip-crt-monitor`);
+        assert.match(html, re, `${id} muss die Klasse pip-crt-monitor tragen`);
+    }
+    assert.ok((html.match(/class="crt-glass-sheen"/g) || []).length >= 4, 'CRT-Glasschimmer fehlt auf Pre-Game-Screens');
+    assert.ok((html.match(/class="crt-vignette"/g) || []).length >= 3, 'CRT-Vignette fehlt auf Pre-Game-Screens');
+    assert.match(html, /class="pip-terminal-topbar"/);
+
+    // Overlays bleiben innerhalb des CRT-Monitors statt die Hardware-Leiste zu verdecken
+    for (const id of ['crash-overlay', 'delete-confirm-overlay', 'new-char-overlay', 'game-over-screen']) {
+        const re = new RegExp(`id="${id}"[^>]*class="[^"]*pip-crt-overlay`);
+        assert.match(html, re, `${id} muss .pip-crt-overlay nutzen`);
+    }
+
+    // CSS hält alle CRT-Screens im Flex-Flow und passt Charakterwahl dynamisch ohne Scrollen an
+    assert.match(css, /\.pip-crt-monitor,\s*#login-screen,\s*#char-select-screen,\s*#spawn-screen,\s*#game-screen\s*\{[\s\S]*flex:\s*1;/);
+    assert.match(css, /\.pip-crt-overlay[\s\S]*top:\s*var\(--crt-top/);
+    assert.match(css, /\.login-box\.char-select-box\s*\{[\s\S]*max-width:\s*none;/);
+    assert.match(css, /\.char-slot\s*\{[\s\S]*padding:\s*clamp\(/);
+    assert.match(css, /@media\s*\(max-height:\s*620px\)\s*and\s*\(min-width:\s*640px\)\s*\{[\s\S]*#char-slots-list\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,/);
+
+    // showLoadingSequence hängt sich in #pipboy-case als pip-crt-overlay ein, wenn vorhanden
+    const { window } = loadScripts(['src/ui/ui_core.js']);
+    const doc = window.document;
+    const pipCase = doc.createElement('div');
+    pipCase.id = 'pipboy-case';
+    doc.body.appendChild(pipCase);
+    window.UI.showLoadingSequence();
+    const loadingEl = pipCase.querySelector('.pip-crt-overlay');
+    assert.ok(loadingEl, 'PLEASE STAND BY muss als .pip-crt-overlay innerhalb #pipboy-case liegen');
+    assert.match(loadingEl.textContent, /PLEASE STAND BY/);
+});

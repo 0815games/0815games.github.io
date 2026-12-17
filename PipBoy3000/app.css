@@ -444,6 +444,9 @@
 .m-1 {
     margin: 0.25rem
 }
+.m-auto {
+    margin: auto
+}
 .mx-1 {
     margin-left: 0.25rem;
     margin-right: 0.25rem
@@ -745,8 +748,8 @@
 .min-h-\[1\.1rem\] {
     min-height: 1.1rem
 }
-.min-h-\[1\.5em\] {
-    min-height: 1.5em
+.min-h-\[1\.3em\] {
+    min-height: 1.3em
 }
 .min-h-\[104px\] {
     min-height: 104px
@@ -810,6 +813,9 @@
 }
 .w-24 {
     width: 6rem
+}
+.w-28 {
+    width: 7rem
 }
 .w-3 {
     width: 0.75rem
@@ -931,8 +937,14 @@
 .max-w-\[200px\] {
     max-width: 200px
 }
+.max-w-\[21rem\] {
+    max-width: 21rem
+}
 .max-w-\[260px\] {
     max-width: 260px
+}
+.max-w-\[38rem\] {
+    max-width: 38rem
 }
 .max-w-\[90\%\] {
     max-width: 90%
@@ -2331,9 +2343,6 @@
 .bg-opacity-90 {
     --tw-bg-opacity: 0.9
 }
-.bg-\[linear-gradient\(rgba\(18\2c 16\2c 16\2c 0\)_50\%\2c rgba\(0\2c 0\2c 0\2c 0\.25\)_50\%\)\2c linear-gradient\(90deg\2c rgba\(255\2c 0\2c 0\2c 0\.06\)\2c rgba\(0\2c 255\2c 0\2c 0\.02\)\2c rgba\(0\2c 0\2c 255\2c 0\.06\)\)\] {
-    background-image: linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,0.25) 50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))
-}
 .bg-\[linear-gradient\(rgba\(255\2c 0\2c 0\2c 0\.1\)_50\%\2c rgba\(0\2c 0\2c 0\2c 0\.5\)_50\%\)\] {
     background-image: linear-gradient(rgba(255,0,0,0.1) 50%,rgba(0,0,0,0.5) 50%)
 }
@@ -2363,9 +2372,6 @@
 }
 .to-yellow-300 {
     --tw-gradient-to: #fde047 var(--tw-gradient-to-position)
-}
-.bg-\[length\:100\%_4px\2c 3px_100\%\] {
-    background-size: 100% 4px,3px 100%
 }
 .bg-\[length\:100\%_4px\] {
     background-size: 100% 4px
@@ -2978,9 +2984,6 @@
 }
 .opacity-100 {
     opacity: 1
-}
-.opacity-20 {
-    opacity: 0.2
 }
 .opacity-25 {
     opacity: 0.25
@@ -4000,6 +4003,9 @@
     .md\:block {
         display: block
     }
+    .md\:flex {
+        display: flex
+    }
     .md\:table-cell {
         display: table-cell
     }
@@ -4008,6 +4014,15 @@
     }
     .md\:hidden {
         display: none
+    }
+    .md\:h-16 {
+        height: 4rem
+    }
+    .md\:h-32 {
+        height: 8rem
+    }
+    .md\:h-8 {
+        height: 2rem
     }
     .md\:max-h-\[44dvh\] {
         max-height: 44dvh
@@ -4023,6 +4038,12 @@
     }
     .md\:w-20 {
         width: 5rem
+    }
+    .md\:w-32 {
+        width: 8rem
+    }
+    .md\:w-8 {
+        width: 2rem
     }
     .md\:w-96 {
         width: 24rem

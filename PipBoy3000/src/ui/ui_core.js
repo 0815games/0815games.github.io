@@ -120,11 +120,15 @@ const UI = {
 
     showLoadingSequence: function() {
         return new Promise(resolve => {
+            const pipboyCase = document.getElementById('pipboy-case');
             const overlay = document.createElement('div');
-            overlay.className = "fixed inset-0 z-[9999] bg-black flex flex-col items-center justify-center font-vt323 text-green-500 cursor-wait select-none";
+            overlay.className = (pipboyCase ? "pip-crt-overlay crt-effect-container " : "fixed inset-0 ") +
+                "z-[9999] bg-black flex flex-col items-center justify-center font-vt323 text-green-500 cursor-wait select-none";
             overlay.innerHTML = `
-                <div class="w-72 max-w-[90%] relative">
-                    <div class="absolute inset-0 pointer-events-none bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] bg-[length:100%_4px,3px_100%] z-20 opacity-20"></div>
+                <div class="scanline"></div>
+                <div class="crt-glass-sheen" aria-hidden="true"></div>
+                <div class="crt-vignette" aria-hidden="true"></div>
+                <div class="w-72 max-w-[90%] relative z-20">
                     <div class="text-center text-3xl mb-6 font-bold text-green-400 tracking-widest animate-pulse">PLEASE STAND BY</div>
                     <div class="h-6 border-2 border-green-700 p-1 rounded relative bg-[#001100] shadow-[0_0_15px_#003300]">
                         <div id="load-bar-fill" class="h-full bg-green-500 w-0 shadow-[0_0_10px_#0f0] transition-all duration-300 ease-out"></div>
@@ -136,7 +140,7 @@ const UI = {
                     <div class="mt-8 flex justify-center opacity-50"><span class="animate-spin text-4xl">⚙️</span></div>
                 </div>
             `;
-            document.body.appendChild(overlay);
+            (pipboyCase || document.body).appendChild(overlay);
 
             const steps = [
                 { t: "LOADING ASSETS...", p: 15 },
@@ -745,6 +749,9 @@ const UI = {
                 slots[i].setAttribute('aria-expanded', isTarget ? 'true' : 'false');
                 const toggleBtn = slots[i].querySelector && slots[i].querySelector('.char-slot-toggle');
                 if (toggleBtn) toggleBtn.textContent = isTarget ? '▾' : '▸';
+            }
+            if (slots[index] && typeof slots[index].scrollIntoView === 'function') {
+                slots[index].scrollIntoView({ block: 'nearest' });
             }
         }
         const save = this.currentSaves ? this.currentSaves[index] : null;
