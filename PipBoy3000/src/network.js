@@ -723,6 +723,45 @@ const Network = window.Network = {
         return operation;
     },
 
+    compactSlots: function(compactedSaves, movedFromSlots) {
+        if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return Promise.resolve(false);
+        if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return Promise.resolve(false);
+        if (!this.active || !this.myId || !this.sessionId || !this.auth || !this.auth.currentUser || this.auth.currentUser.uid !== this.myId || !this.db) {
+            return Promise.resolve(false);
+        }
+        const uid = this.myId, session = this.sessionId;
+        const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
+        const op = (async () => {
+            for (const key of Object.keys(compactedSaves || {})) {
+                const slot = Number(key);
+                const save = compactedSaves[key];
+                if (!Number.isInteger(slot) || slot < 0 || slot > 4 || !save) continue;
+                if ((window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) ||
+                    (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration))) {
+                    return false;
+                }
+                const cleanSave = JSON.parse(JSON.stringify(save));
+                cleanSave.saveSlot = slot;
+                cleanSave._session = session;
+                delete cleanSave._deleted;
+                await this.db.ref(`saves/${uid}/${slot}`).set(cleanSave);
+            }
+            for (const oldSlot of (movedFromSlots || [])) {
+                if (!Number.isInteger(oldSlot) || oldSlot < 0 || oldSlot > 4) continue;
+                if (compactedSaves && compactedSaves[oldSlot]) continue;
+                if ((window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) ||
+                    (window.CoopSaveGuard && (window.CoopSaveGuard.isLocked() || window.CoopSaveGuard.generation() !== guardGeneration))) {
+                    return false;
+                }
+                await this.db.ref(`saves/${uid}/${oldSlot}`).set({ _deleted: true, _session: session });
+            }
+            return true;
+        })();
+        this.pendingSaves.add(op);
+        op.finally(() => { this.pendingSaves.delete(op); });
+        return op;
+    },
+
     save: function(gameState) {
         if (typeof Game !== 'undefined' && Game.state && Game.state.saveSlot !== undefined) {
             return this.saveToSlot(Game.state.saveSlot, gameState);

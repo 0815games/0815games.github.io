@@ -1,5 +1,159 @@
 // [2026-02-21 13:05:00] game_world_gen.js - POI Offset Spawns
 
+const _SECTOR_PASSABLE_TILES = new Set([
+    '.', ',', '_', ';', '"', 'h', '=', '+', 'r', 'v', 'E', 'B',
+    '!', 'b', 'p', 'N', 'W', 'V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K'
+]);
+
+function _ensureReachableChests(map, width, height) {
+    if (!Array.isArray(map) || height <= 0 || width <= 0) return;
+    const chests = [];
+    for (let y = 0; y < height; y++) {
+        const row = map[y];
+        if (!row) continue;
+        for (let x = 0; x < width; x++) {
+            if (row[x] === 'X') chests.push({ x, y });
+        }
+    }
+    if (chests.length === 0) return;
+
+    const size = width * height;
+    const idx = (x, y) => y * width + x;
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+    // Startpunkt nahe der Sektor-Mitte (25,25) wählen
+    let sx = Math.min(width - 1, Math.max(0, Math.floor(width / 2)));
+    let sy = Math.min(height - 1, Math.max(0, Math.floor(height / 2)));
+    if (!_SECTOR_PASSABLE_TILES.has(map[sy]?.[sx])) {
+        let foundStart = false;
+        for (let r = 1; r < Math.max(width, height) && !foundStart; r++) {
+            for (let dy = -r; dy <= r && !foundStart; dy++) {
+                for (let dx = -r; dx <= r && !foundStart; dx++) {
+                    const nx = sx + dx, ny = sy + dy;
+                    if (nx >= 0 && nx < width && ny >= 0 && ny < height && _SECTOR_PASSABLE_TILES.has(map[ny]?.[nx])) {
+                        sx = nx; sy = ny; foundStart = true;
+                    }
+                }
+            }
+        }
+        if (!foundStart) return;
+    }
+
+    const reachable = new Uint8Array(size);
+    const bfsFrom = (seeds) => {
+        const q = [];
+        for (let i = 0; i < seeds.length; i++) {
+            const k = seeds[i];
+            if (!reachable[k]) {
+                reachable[k] = 1;
+                q.push(k);
+            }
+        }
+        for (let head = 0; head < q.length; head++) {
+            const cur = q[head];
+            const cx = cur % width;
+            const cy = (cur - cx) / width;
+            for (let d = 0; d < 4; d++) {
+                const nx = cx + dirs[d][0];
+                const ny = cy + dirs[d][1];
+                if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+                const nk = idx(nx, ny);
+                if (reachable[nk]) continue;
+                if (!_SECTOR_PASSABLE_TILES.has(map[ny]?.[nx])) continue;
+                reachable[nk] = 1;
+                q.push(nk);
+            }
+        }
+    };
+
+    bfsFrom([idx(sx, sy)]);
+
+    const isChestReachable = (c) => dirs.some(([dx, dy]) => {
+        const nx = c.x + dx, ny = c.y + dy;
+        return nx >= 0 && nx < width && ny >= 0 && ny < height && reachable[idx(nx, ny)] === 1;
+    });
+
+    const tileCost = (t) => {
+        if (_SECTOR_PASSABLE_TILES.has(t)) return 0;
+        if (t === '#' || t === 't') return 1;
+        if (t === '^') return 4;
+        if (t === 'Y') return 8;
+        if (t === '~') return 12;
+        if (t === 'X') return 9999;
+        return 2;
+    };
+
+    for (const chest of chests) {
+        if (isChestReachable(chest)) continue;
+
+        // Kürzesten Durchbruch von einer Nachbarzelle der Kiste zum erreichbaren Bereich suchen (Dijkstra mit kleinem Grid)
+        const dist = new Int32Array(size).fill(1e9);
+        const parent = new Int32Array(size).fill(-1);
+        const pq = [];
+        for (const [dx, dy] of dirs) {
+            const nx = chest.x + dx, ny = chest.y + dy;
+            if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+            const t = map[ny]?.[nx];
+            if (t === 'X') continue;
+            const k = idx(nx, ny);
+            const c = tileCost(t);
+            if (c < dist[k]) {
+                dist[k] = c;
+                pq.push(k);
+            }
+        }
+
+        let targetK = -1;
+        while (pq.length > 0) {
+            // Minimal-Element (bei maximal ~2500 Tiles sehr schnell)
+            let bestPos = 0;
+            for (let i = 1; i < pq.length; i++) {
+                if (dist[pq[i]] < dist[pq[bestPos]]) bestPos = i;
+            }
+            const cur = pq[bestPos];
+            pq[bestPos] = pq[pq.length - 1];
+            pq.pop();
+
+            if (reachable[cur]) {
+                targetK = cur;
+                break;
+            }
+
+            const cx = cur % width;
+            const cy = (cur - cx) / width;
+            for (const [dx, dy] of dirs) {
+                const nx = cx + dx, ny = cy + dy;
+                if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+                const nk = idx(nx, ny);
+                const t = map[ny]?.[nx];
+                if (t === 'X') continue;
+                const nd = dist[cur] + tileCost(t);
+                if (nd < dist[nk]) {
+                    dist[nk] = nd;
+                    parent[nk] = cur;
+                    pq.push(nk);
+                }
+            }
+        }
+
+        if (targetK !== -1) {
+            const opened = [];
+            let cur = targetK;
+            while (cur !== -1) {
+                const cx = cur % width;
+                const cy = (cur - cx) / width;
+                const t = map[cy]?.[cx];
+                if (!_SECTOR_PASSABLE_TILES.has(t) && t !== 'X') {
+                    map[cy][cx] = t === '~' ? '+' : '.';
+                }
+                opened.push(cur);
+                cur = parent[cur];
+            }
+            bfsFrom(opened);
+        }
+    }
+}
+
 const WorldGen = window.WorldGen = {
     _seed: 12345,
     _worldFeaturesSeed: null,
@@ -485,10 +639,14 @@ const WorldGen = window.WorldGen = {
                     map[y][x] = 'r';
                 } else if (crater && crater.norm >= 0.80 && crater.norm <= 1.06 && r1 > 0.35) {
                     map[y][x] = r2 > 0.68 ? 'Y' : '^';
-                } else if (elevation > 0.90 || (tileBiome === 'mountain' && elevation > 0.82)) {
+                } else if (crater && crater.norm >= 0.70 && crater.norm < 0.80 && r1 > 0.25) {
+                    map[y][x] = 'h';
+                } else if (elevation > 0.87 || (tileBiome === 'mountain' && elevation > 0.79)) {
                     map[y][x] = 'Y';
-                } else if (elevation > 0.78 || (tileBiome === 'mountain' && elevation > 0.70)) {
+                } else if (elevation > 0.74 || (tileBiome === 'mountain' && elevation > 0.65)) {
                     map[y][x] = '^';
+                } else if (elevation > 0.58 || (tileBiome === 'mountain' && elevation > 0.49)) {
+                    map[y][x] = 'h';
                 } else if (detail < treeThresh) {
                     map[y][x] = 't';
                 }
@@ -695,6 +853,9 @@ const WorldGen = window.WorldGen = {
         // Sichtbare Ödland-Ereignisse ('!') statt blinder Zufalls-Popups beim Laufen
         this.placeWastelandEvents(map, sx, sy);
 
+        // Garantieren, dass jede Truhe ('X') vom begehbaren Sektor-Kern aus erreichbar ist
+        _ensureReachableChests(map, width, height);
+
         return map;
         } finally {
             this._seed = worldSeed;
@@ -712,7 +873,7 @@ const WorldGen = window.WorldGen = {
         const seed = Math.abs((sx + 19) * 31337 ^ (sy + 41) * 65521 ^ (this._seed || 12345));
         if ((seed % 100) >= 42) return null;
 
-        const walkable = ['.', '"', '_', ';', ','];
+        const walkable = ['.', '"', '_', ';', ',', 'h'];
         const candidates = [];
         for (let y = 8; y <= 41; y++) {
             for (let x = 8; x <= 41; x++) {
@@ -738,7 +899,7 @@ const WorldGen = window.WorldGen = {
         const hasRoad = Array.isArray(gates) && gates.length > 0;
         if (!hasRoad && (seed % 10) >= 3) return null;
 
-        const walkable = ['.', '"', '_', ';', ',', '='];
+        const walkable = ['.', '"', '_', ';', ',', 'h', '='];
         const candidates = [];
         for (let y = 10; y <= 40; y++) {
             for (let x = 10; x <= 40; x++) {
@@ -778,7 +939,7 @@ const WorldGen = window.WorldGen = {
         if (!isSettlement && hasRoad && (seed % 10) >= 5) return [];
 
         const targetCount = 1;
-        const walkable = ['.', '"', '_', ';', ',', '='];
+        const walkable = ['.', '"', '_', ';', ',', 'h', '='];
         const placed = [];
         for (let n = 0; n < targetCount; n++) {
             const subSeed = Math.abs(seed + (n + 1) * 7919);
@@ -831,7 +992,7 @@ const WorldGen = window.WorldGen = {
         if(zufall(1) >= 0.22) return;
         const type = zufall(2) < 0.5 ? 'b' : 'p';
         // Erreichbar vom Startbereich: nicht in eine abgeschlossene Ruine.
-        const frei = t => ['.', ',', '_', ';', '"', '=', '+'].includes(t);
+        const frei = t => ['.', ',', '_', ';', '"', 'h', '=', '+'].includes(t);
         const startX = Math.min(w - 1, 25), startY = Math.min(h - 1, 25);
         const queue = [[startX, startY]], erreichbar = new Set([`${startX},${startY}`]);
         for(let j = 0; j < queue.length; j++) {
@@ -846,7 +1007,7 @@ const WorldGen = window.WorldGen = {
             const x = 3 + Math.floor(zufall(3+i*2) * (w - 6));
             const y = 3 + Math.floor(zufall(4+i*2) * (h - 6));
             if(Math.abs(x - 25) + Math.abs(y - 25) < 5) continue;
-            if(!['.', ',', '_', ';', '"'].includes(map[y][x])) continue;
+            if(!['.', ',', '_', ';', '"', 'h'].includes(map[y][x])) continue;
             if(![[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => erreichbar.has(`${x+dx},${y+dy}`))) continue;
             map[y][x] = type;
             return;
@@ -861,10 +1022,22 @@ const WorldGen = window.WorldGen = {
         for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) {
             if (['~', '^', 'Y', 'V', 'C', 'G', 'O', 'Z', '='].includes(map[y + dy][x + dx])) return;
         }
+        const doorChoices = [
+            { dx: Math.floor(w / 2), dy: h - 1 },
+            { dx: Math.floor(w / 2), dy: 0 },
+            { dx: 0, dy: Math.floor(h / 2) },
+            { dx: w - 1, dy: Math.floor(h / 2) }
+        ];
+        const guaranteedDoor = doorChoices[Math.floor(rnd() * doorChoices.length) % doorChoices.length];
         for (let dy = 0; dy < h; dy++) {
             for (let dx = 0; dx < w; dx++) {
+                const isDoor = dx === guaranteedDoor.dx && dy === guaranteedDoor.dy;
                 if (dy === 0 || dy === h - 1 || dx === 0 || dx === w - 1) {
-                    if (rnd() > 0.22) map[y + dy][x + dx] = '#';
+                    if (isDoor) {
+                        map[y + dy][x + dx] = '.';
+                    } else if (rnd() > 0.22) {
+                        map[y + dy][x + dx] = '#';
+                    }
                 } else {
                     map[y + dy][x + dx] = '.';
                 }

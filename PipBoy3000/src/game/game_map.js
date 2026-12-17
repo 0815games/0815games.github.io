@@ -1054,6 +1054,8 @@ Object.assign(Game, {
                     UI.showInfoDialog("💥 BOOOM! 💥", `Du hast den Zünder ausgelöst! Die Kiste ist explodiert und der Loot vernichtet.<br><br>Du verlierst <span class="text-red-500 font-bold">${dmg} TP</span>.`);
                 }
                 if(this.state.hp <= 0) {
+                    this.state.hp = 0;
+                    this.state.isGameOver = true;
                     this.state.deathCause = 'Fallen-Explosion an Truhe';
                     if (window.WastelandChronicle) window.WastelandChronicle.record(this.state, '💀', this.state.deathCause);
                     if(typeof UI !== 'undefined' && UI.showGameOver) UI.showGameOver(this.state.deathCause);

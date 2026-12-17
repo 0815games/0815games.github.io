@@ -1070,74 +1070,248 @@ Object.assign(UI, {
     },
 
     renderCharacterSelection: function(saves) {
-        this.charSelectMode = true; this.currentSaves = saves;
+        this.charSelectMode = true;
+        this.selectedSlot = -1;
+        const sourceSaves = saves && typeof saves === 'object' ? saves : {};
+        const coopBlocked = Boolean(
+            (typeof window !== 'undefined' && window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) ||
+            (typeof window !== 'undefined' && window.CoopSaveGuard && window.CoopSaveGuard.isLocked())
+        );
+
+        let displaySaves = {};
+        if (coopBlocked) {
+            for (let i = 0; i < 5; i++) {
+                if (sourceSaves[i]) displaySaves[i] = sourceSaves[i];
+            }
+        } else {
+            const alive = [];
+            const dead = [];
+            for (let i = 0; i < 5; i++) {
+                const s = sourceSaves[i];
+                if (!s || s._deleted) continue;
+                const isDead = (s.hp !== undefined && s.hp <= 0) || s.isGameOver === true;
+                if (isDead) dead.push({ from: i, save: s });
+                else alive.push({ from: i, save: s });
+            }
+            const ordered = alive.concat(dead);
+            const movedFromSlots = [];
+            let hasMoved = false;
+            ordered.forEach((entry, targetIdx) => {
+                if (targetIdx >= 5) return;
+                if (entry.from !== targetIdx) {
+                    hasMoved = true;
+                    movedFromSlots.push(entry.from);
+                }
+                entry.save.saveSlot = targetIdx;
+                displaySaves[targetIdx] = entry.save;
+            });
+            if (hasMoved && typeof Network !== 'undefined' && Network.active && Network.myId && Network.sessionId && Network.db && typeof Network.compactSlots === 'function') {
+                Network.compactSlots(displaySaves, movedFromSlots).catch(() => {});
+            }
+        }
+
+        this.currentSaves = displaySaves;
         if(this.els?.loginScreen) this.els.loginScreen.style.display = 'none';
         // Hier ist noch niemand im Spiel - der AFK-Schutz darf nicht laufen,
         // sonst loggt er waehrend der Charakterwahl aus.
         if (typeof UI !== 'undefined' && UI.stoppeAfkSchutz) UI.stoppeAfkSchutz();
         if(this.els?.charSelectScreen) this.els.charSelectScreen.style.display = 'flex';
         if(this.els?.charSlotsList) this.els.charSlotsList.innerHTML = '';
-        if(typeof this.syncCharCoopRecoveryBanner === 'function') this.syncCharCoopRecoveryBanner(saves);
-        
+        if(typeof this.syncCharCoopRecoveryBanner === 'function') this.syncCharCoopRecoveryBanner(displaySaves);
+
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
         if (!this.deleteSaveSlot) {
             this.deleteSaveSlot = async function(index) {
                 if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
                 if (typeof Network !== 'undefined' && Network.active && Network.myId) {
                     try { await Network.deleteSlot(index); }
-                    catch (e) { this.els.loginStatus.textContent = 'LÖSCHEN FEHLGESCHLAGEN: ' + e.message; return; }
-                } else if (typeof Game.deleteSave === 'function') Game.deleteSave(index);
-                else {
+                    catch (e) { if (this.els?.loginStatus) this.els.loginStatus.textContent = 'LÖSCHEN FEHLGESCHLAGEN: ' + e.message; return; }
+                    if (Network.db && Network.myId) {
+                        try {
+                            const snap = await Network.db.ref('saves/' + Network.myId).once('value');
+                            const fresh = snap.val() || {};
+                            for (const k of Object.keys(fresh)) if (fresh[k] && fresh[k]._deleted) delete fresh[k];
+                            this.selectedSlot = -1;
+                            this.renderCharacterSelection(fresh);
+                            return;
+                        } catch (_err) { /* Fallback unten */ }
+                    }
+                } else if (typeof Game.deleteSave === 'function') {
+                    Game.deleteSave(index);
+                } else {
                     localStorage.removeItem('save_' + index);
                     localStorage.removeItem('slot_' + index);
                     localStorage.removeItem('wasteland_save_' + index);
                     localStorage.removeItem('vault_save_' + index);
                 }
-                window.location.reload(); 
+                const remaining = { ...(this.currentSaves || {}) };
+                delete remaining[index];
+                this.selectedSlot = -1;
+                this.renderCharacterSelection(remaining);
             };
         }
 
+        let activeCount = 0;
+        let firstEmptyRendered = false;
+        const biomeLabels = {
+            wasteland: 'Ödland',
+            desert: 'Wüste',
+            forest: 'Wald',
+            jungle: 'Dschungel',
+            swamp: 'Sumpf',
+            mountain: 'Gebirge',
+            city: 'Ruinenstadt'
+        };
+        const dungeonLabels = {
+            market: 'Supermarkt',
+            cave: 'Höhle',
+            military: 'Militärbunker',
+            raider: 'Raider-Lager',
+            tower: 'Funkturm'
+        };
+
         for (let i = 0; i < 5; i++) {
             const slot = document.createElement('div');
-            slot.className = "char-slot border-2 border-green-800 bg-[#020d02] p-3 relative";
-            const save = saves[i];
+            const save = displaySaves[i];
             
             if (save) {
                 const isDead = (save.hp !== undefined && save.hp <= 0) || save.isGameOver === true;
+                if (!isDead) activeCount++;
                 
                 if (isDead) {
                     slot.className = "char-slot border-2 border-red-800 bg-[#120404] p-3 relative";
                     slot.innerHTML = `
                         <div class="flex justify-between items-center w-full gap-2">
                             <div class="flex flex-col z-10 min-w-0">
-                                <span class="text-xl text-red-400 font-bold truncate">☠️ ${save.playerName}${save.hardcoreMode ? ' <span class="text-xs text-amber-300 font-mono">[💀 HART]</span>' : ''}</span>
-                                <span class="text-xs text-red-300/80 font-mono">VERSTORBEN (Level ${save.lvl})</span>
+                                <span class="text-lg text-red-400 font-bold truncate">☠️ ${esc(save.playerName || 'UNBEKANNT')}${save.hardcoreMode ? ' <span class="text-xs text-amber-300 font-mono">[💀 HART]</span>' : ''}</span>
+                                <span class="text-xs text-red-300/80 font-mono">VERSTORBEN · Level ${Number(save.lvl || 1)}</span>
                             </div>
-                            <button type="button" onclick="event.stopPropagation(); UI.deleteSaveSlot(${i})" class="action-button border-red-500 text-red-400 font-bold px-3 text-sm shrink-0" style="min-height: 2.2rem;">
+                            <button type="button" onclick="event.stopPropagation(); UI.deleteSaveSlot(${i})" class="action-button border-red-500 text-red-400 font-bold px-3 text-xs shrink-0" style="min-height: 2.1rem;">
                                 LÖSCHEN
                             </button>
                         </div>
                     `;
                 } else {
-                    slot.className += " cursor-pointer hover:border-[#39ff14] flex justify-between items-center group gap-2";
+                    const lvl = Math.max(1, Number(save.lvl || 1));
+                    const xp = Math.max(0, Number(save.xp || 0));
+                    const nextXp = (typeof Game !== 'undefined' && typeof Game.expToNextLevel === 'function')
+                        ? Game.expToNextLevel(lvl)
+                        : (lvl * 100);
+                    const xpPct = Math.max(0, Math.min(100, Math.round((xp / Math.max(1, nextXp)) * 100)));
+                    const maxHp = Math.max(1, Number(save.maxHp || save.hp || 100));
+                    const hp = Math.max(0, Math.min(maxHp, Number(save.hp !== undefined ? save.hp : maxHp)));
+                    const hpPct = Math.max(0, Math.min(100, Math.round((hp / maxHp) * 100)));
+                    const rads = Math.max(0, Number(save.rads || 0));
+                    const hpBarColor = hpPct > 55 ? '#39ff14' : (hpPct > 25 ? '#eab308' : '#ef4444');
+
+                    const hasSector = save.sector && Number.isFinite(Number(save.sector.x)) && Number.isFinite(Number(save.sector.y));
+                    const sx = hasSector ? Number(save.sector.x) : null;
+                    const sy = hasSector ? Number(save.sector.y) : null;
+                    const secTag = hasSector ? `Sektor [${sx},${sy}]` : 'Sektor [?]';
+                    const isDungeon = Number(save.dungeonLevel || 0) > 0;
+                    let locIcon = '📍';
+                    let locLabel = secTag;
+                    if (isDungeon) {
+                        locIcon = '🕳️';
+                        const dName = dungeonLabels[save.dungeonType] || 'Dungeon';
+                        locLabel = `${dName} Eb.${Number(save.dungeonLevel)} · ${secTag}`;
+                    } else {
+                        const zoneName = String(save.zone || '').trim();
+                        const biomeName = biomeLabels[save.currentBiome] || 'Ödland';
+                        const area = (zoneName && zoneName !== 'Ödland') ? zoneName : biomeName;
+                        locLabel = `${area} · ${secTag}`;
+                        if (save.camp && save.camp.sector && hasSector &&
+                            Number(save.camp.sector.x) === sx && Number(save.camp.sector.y) === sy) {
+                            locIcon = '⛺';
+                        }
+                    }
+
+                    const caps = Math.max(0, Number(save.caps || 0)).toLocaleString('de-DE');
+                    const wpnName = (save.equip && save.equip.weapon && ((save.equip.weapon.props && save.equip.weapon.props.name) || save.equip.weapon.name)) || 'Fäuste';
+                    const bodyName = (save.equip && save.equip.body && ((save.equip.body.props && save.equip.body.props.name) || save.equip.body.name)) || '';
+                    const kills = Math.max(0, Number(save.kills || 0));
+                    const openPts = Math.max(0, Number(save.statPoints || 0)) + Math.max(0, Number(save.perkPoints || 0));
+                    const compId = save.companion && save.companion.id;
+                    const compDef = (compId && typeof window !== 'undefined' && window.CompanionSystem && typeof window.CompanionSystem.getDef === 'function')
+                        ? window.CompanionSystem.getDef(compId)
+                        : null;
+
+                    slot.className = "char-slot flex flex-col gap-2 w-full text-left";
                     slot.innerHTML = `
-                        <div class="flex flex-col z-10 min-w-0">
-                            <span class="text-xl text-yellow-400 font-bold truncate">👤 ${save.playerName}${save.hardcoreMode ? ' <span class="text-xs text-amber-300 font-mono">[💀 HART]</span>' : ''}</span>
-                            <span class="text-xs text-green-400 font-mono">Level ${save.lvl}${save.hardcoreMode ? ' · +25% XP' : ''}</span>
+                        <div class="flex items-start justify-between gap-2 w-full">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="w-10 h-10 shrink-0 rounded-sm border border-green-500/80 bg-black/80 flex flex-col items-center justify-center leading-none shadow-[inset_0_0_8px_rgba(57,255,20,0.2)]">
+                                    <span class="text-[9px] font-mono text-green-400 tracking-wider">LVL</span>
+                                    <span class="text-base font-bold text-[#39ff14]">${lvl}</span>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-lg sm:text-xl text-yellow-300 font-bold tracking-wide truncate">${esc(save.playerName || 'BEWOHNER')}</span>
+                                        ${save.hardcoreMode ? '<span class="px-1.5 py-0.5 text-[10px] font-mono font-bold border border-amber-500/80 bg-amber-950/60 text-amber-300 rounded-sm">💀 HART</span>' : ''}
+                                        ${openPts > 0 ? `<span class="px-1.5 py-0.5 text-[10px] font-mono font-bold border border-yellow-400/80 bg-yellow-950/60 text-yellow-200 rounded-sm animate-pulse">⭐ +${openPts} PKT</span>` : ''}
+                                    </div>
+                                    <div class="text-xs font-mono text-green-300/90 truncate">${locIcon} ${esc(locLabel)}</div>
+                                </div>
+                            </div>
+                            <button type="button" class="action-button px-3 text-xs sm:text-sm font-bold border-[#39ff14] text-[#39ff14] shrink-0" style="min-height: 2.2rem;" onclick="event.stopPropagation(); UI.selectedSlot = ${i}; UI.triggerCharSlot();">START ▶</button>
                         </div>
-                        <button type="button" class="action-button px-3 text-sm font-bold shrink-0" style="min-height: 2.2rem;">START ▶</button>
+                        <div class="grid grid-cols-2 gap-2 w-full text-[11px] font-mono">
+                            <div>
+                                <div class="flex justify-between text-green-300/90 mb-0.5">
+                                    <span>TP ${hp}/${maxHp}</span>
+                                    ${rads > 0 ? `<span class="text-amber-300">☢️ ${rads}</span>` : `<span class="text-green-500">${hpPct}%</span>`}
+                                </div>
+                                <div class="char-bar-track"><div class="char-bar-fill" style="width:${hpPct}%; background:${hpBarColor};"></div></div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-yellow-200/90 mb-0.5">
+                                    <span>EXP ${xp.toLocaleString('de-DE')}/${nextXp.toLocaleString('de-DE')}</span>
+                                    <span class="text-yellow-400">${xpPct}%</span>
+                                </div>
+                                <div class="char-bar-track"><div class="char-bar-fill" style="width:${xpPct}%; background:linear-gradient(90deg,#16a34a,#facc15);"></div></div>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 text-[11px] font-mono text-green-200/90">
+                            <span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm">🪙 ${caps} KK</span>
+                            <span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm truncate max-w-[12rem]">⚔️ ${esc(wpnName)}</span>
+                            ${bodyName ? `<span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm truncate max-w-[10rem]">🛡️ ${esc(bodyName)}</span>` : ''}
+                            ${kills > 0 ? `<span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm">💀 ${kills}</span>` : ''}
+                            ${compDef ? `<span class="px-1.5 py-0.5 border border-cyan-700/70 bg-cyan-950/40 text-cyan-200 rounded-sm">${esc(compDef.icon || '🐾')} ${esc(compDef.name.split(' ')[0])}</span>` : ''}
+                        </div>
                     `;
                     slot.onclick = () => { if(typeof this.selectSlot === 'function') this.selectSlot(i); };
                 }
             } else {
-                slot.className += " cursor-pointer hover:border-[#39ff14] flex justify-center items-center group py-4";
-                slot.innerHTML = `<div class="text-green-600 font-bold group-hover:text-yellow-400">+ NEUEN CHARAKTER</div>`;
+                if (!firstEmptyRendered) {
+                    firstEmptyRendered = true;
+                    slot.className = "char-slot char-slot-empty-primary flex items-center justify-between gap-2 group py-3";
+                    slot.innerHTML = `
+                        <div class="flex flex-col text-left">
+                            <span class="text-sm sm:text-base font-bold text-[#39ff14] group-hover:text-yellow-300">+ NEUEN CHARAKTER ERSTELLEN</span>
+                            <span class="text-[11px] font-mono text-green-400/75">Slot ${i + 1} von 5 · Name, S.P.E.C.I.A.L. &amp; Modus wählen</span>
+                        </div>
+                        <span class="text-xs font-mono border border-green-600 text-green-300 px-2 py-1 group-hover:border-yellow-400 group-hover:text-yellow-300 shrink-0">ANLEGEN ＋</span>
+                    `;
+                } else {
+                    slot.className = "char-slot char-slot-empty-compact flex items-center justify-between gap-2 group";
+                    slot.innerHTML = `
+                        <span class="text-xs font-mono text-green-500/80 group-hover:text-yellow-300">+ FREIE AKTE · SLOT ${i + 1}/5</span>
+                        <span class="text-[11px] font-mono text-green-600 group-hover:text-yellow-300">ERSTELLEN</span>
+                    `;
+                }
                 slot.onclick = () => { if(typeof this.selectSlot === 'function') this.selectSlot(i); };
             }
             if(this.els.charSlotsList) this.els.charSlotsList.appendChild(slot);
         }
+
+        const counterEl = typeof document !== 'undefined' ? document.getElementById('char-slot-counter') : null;
+        if (counterEl) {
+            counterEl.textContent = `${activeCount} / 5 AKTEN`;
+        }
         
         if(typeof this.selectSlot === 'function') {
-            if (saves[0] && ((saves[0].hp !== undefined && saves[0].hp <= 0) || saves[0].isGameOver)) {
+            if (displaySaves[0] && ((displaySaves[0].hp !== undefined && displaySaves[0].hp <= 0) || displaySaves[0].isGameOver)) {
                 // Do nothing
             } else {
                 this.selectSlot(0);
