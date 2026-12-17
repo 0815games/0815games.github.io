@@ -1251,7 +1251,7 @@ Object.assign(UI, {
                     slot.innerHTML = `
                         <div class="flex items-center justify-between gap-2 w-full">
                             <div class="flex items-center gap-2.5 min-w-0">
-                                <div class="w-10 h-10 shrink-0 rounded-sm border border-green-500/80 bg-black/80 flex flex-col items-center justify-center leading-none shadow-[inset_0_0_8px_rgba(57,255,20,0.2)]">
+                                <div class="char-lvl-badge w-10 h-10 shrink-0 rounded-sm border border-green-500/80 bg-black/80 flex flex-col items-center justify-center leading-none shadow-[inset_0_0_8px_rgba(57,255,20,0.2)]">
                                     <span class="text-[9px] font-mono text-green-400 tracking-wider">LVL</span>
                                     <span class="text-base font-bold text-[#39ff14]">${lvl}</span>
                                 </div>
