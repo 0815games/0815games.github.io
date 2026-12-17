@@ -229,6 +229,10 @@ Object.assign(UI, {
     },
 
     renderCombat: function() {
+        if (typeof Game === 'undefined' || !Game.state || Game.state.isGameOver) {
+            this._isAttacking = false;
+            return;
+        }
         if (typeof Combat === 'undefined' || Combat.turn !== 'enemy') {
             this._isAttacking = false;
         }
@@ -256,7 +260,8 @@ Object.assign(UI, {
     // --- V.A.T.S. 3.0: GROSSES GEGNER-DIORAMA MIT DIREKT ANKLICKBAREN KÖRPERTEILEN ---
     applyVatsStyle: function() {
         if (typeof document === 'undefined' || !document) return;
-        const enemy = (typeof Game !== 'undefined' && Game.state && Game.state.enemy)
+        if (typeof Game === 'undefined' || !Game.state || Game.state.isGameOver) return;
+        const enemy = (Game.state && Game.state.enemy)
             ? Game.state.enemy
             : (typeof Combat !== 'undefined' ? Combat.enemy : null);
         if(!enemy) return;
@@ -482,6 +487,7 @@ Object.assign(UI, {
 
     updateVatsStatusBars: function(enemy) {
         if (typeof document === 'undefined' || !document) return;
+        if (typeof Game === 'undefined' || !Game.state || Game.state.isGameOver) return;
         const modsBar = document.getElementById('vats-weapon-mods-bar');
         if (modsBar && typeof Combat !== 'undefined' && Combat.getSafeWeapon) {
             const wpn = Combat.getSafeWeapon() || { id: 'fists', name: 'Fäuste', baseDmg: 2 };

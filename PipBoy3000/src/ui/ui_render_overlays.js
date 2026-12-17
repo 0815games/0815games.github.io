@@ -1487,7 +1487,7 @@ Object.assign(UI, {
 
     showGameOver: function(cause) {
         if (window.CoopSaveGuard && window.CoopSaveGuard.isLocked()) return;
-        const goEl = this.els.gameOver || document.getElementById('game-over-screen');
+        const goEl = (this.els && this.els.gameOver) || document.getElementById('game-over-screen');
         if(goEl) {
             goEl.classList.remove('hidden');
             const box = goEl.querySelector('.login-box');
@@ -1520,20 +1520,25 @@ Object.assign(UI, {
             }
         }
         if(typeof Network !== 'undefined' && Game && Game.state) Network.registerDeath(Game.state);
-        this.toggleControls(false);
+        if (typeof this.toggleControls === 'function') this.toggleControls(false);
 
         if (Game && Game.state) {
             Game.state.hp = 0;
             Game.state.isGameOver = true;
-            
-            if (typeof Game.deleteSave === 'function') {
-                Game.deleteSave(UI.selectedSlot || 0);
-            } else if (window.localStorage) {
-                const slot = UI.selectedSlot !== undefined ? UI.selectedSlot : 0;
-                localStorage.removeItem('save_' + slot);
-                localStorage.removeItem('slot_' + slot);
-                localStorage.removeItem('wasteland_save_' + slot);
-                localStorage.removeItem('vault_save_' + slot);
+
+            const slotToDelete = (typeof Game.state.saveSlot === 'number')
+                ? Game.state.saveSlot
+                : (typeof UI.selectedSlot === 'number' ? UI.selectedSlot : -1);
+
+            if (slotToDelete !== -1) {
+                if (typeof Game.deleteSave === 'function') {
+                    Game.deleteSave(slotToDelete);
+                } else if (window.localStorage) {
+                    localStorage.removeItem('save_' + slotToDelete);
+                    localStorage.removeItem('slot_' + slotToDelete);
+                    localStorage.removeItem('wasteland_save_' + slotToDelete);
+                    localStorage.removeItem('vault_save_' + slotToDelete);
+                }
             }
             
             if(typeof UI.log === 'function') {

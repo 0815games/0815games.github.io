@@ -361,10 +361,13 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
     </div>
 
     <div id="char-select-screen" class="hex-bg" style="display: none;">
-        <div class="login-box crt-effect-container justify-between text-left">
-            <div class="pip-header">
-                <h1 class="pip-title">CHARAKTER WAHL</h1>
-                <div class="text-xs text-green-500 font-mono leading-tight mt-1">Tippe auf einen Slot zum Starten / Erstellen.</div>
+        <div class="login-box char-select-box crt-effect-container justify-between text-left">
+            <div class="pip-header w-full">
+                <div class="flex items-center justify-between gap-2 w-full">
+                    <h1 class="pip-title">CHARAKTER WAHL</h1>
+                    <span id="char-slot-counter" class="text-[11px] font-mono font-bold px-2 py-0.5 border border-green-700 bg-green-950/60 text-green-300 tracking-wider shrink-0">0 / 5 AKTEN</span>
+                </div>
+                <div class="text-xs text-green-400/85 font-mono leading-tight mt-1">Akte antippen zum Auswählen · <span class="text-yellow-300">START ▶</span> betritt das Ödland.</div>
             </div>
             <div id="char-coop-recovery-banner" class="hidden border-2 border-yellow-500 bg-yellow-950/50 p-2.5 mb-2 flex flex-col gap-1.5 text-left shrink-0">
                 <div class="text-yellow-300 font-bold text-sm tracking-wider">⚠ GAST-WIEDERHERSTELLUNG ERFORDERLICH</div>
@@ -374,7 +377,7 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
                 </div>
             </div>
             <div id="char-slots-list" class="flex-1 w-full overflow-y-auto custom-scroll flex flex-col gap-2 pr-1 min-h-0"></div>
-            <div class="flex-shrink-0 pt-3 mt-3 border-t border-green-900 w-full">
+            <div class="flex-shrink-0 pt-3 mt-2 border-t border-green-900 w-full">
                 <div class="flex gap-2 w-full">
                     <button id="btn-char-delete-action" class="action-button flex-1 font-bold border-red-500 text-red-400" disabled>LÖSCHEN</button>
                     <button id="btn-char-back" class="action-button flex-1 border-green-700 text-green-400">ZURÜCK</button>

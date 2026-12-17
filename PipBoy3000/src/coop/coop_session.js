@@ -3195,7 +3195,17 @@ function renderCoopHud(sessionState, actions) {
                 const blocked = Boolean(window.CoopReloadBarrier?.isBlocked?.());
                 const idb = window.indexedDB && typeof window.indexedDB.open === 'function' ? window.indexedDB : null;
                 const store = idb ? createGuestSlotJournalStore(idb) : null;
-                const journalState = store ? await store.read().catch(() => null) : null;
+                let journalState = null;
+                if (store) {
+                    try {
+                        journalState = await store.read();
+                    } catch (readErr) {
+                        return {
+                            status: 'manual-required',
+                            reason: (readErr && readErr.message) || 'Slot-Journal konnte nicht gelesen werden — manuelle Freigabe erforderlich.',
+                        };
+                    }
+                }
                 const marker = journalState?.marker || null;
 
                 if (!blocked && !marker) return {status: 'clean'};

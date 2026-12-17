@@ -388,7 +388,7 @@ Object.assign(UI, {
 
         const colors = {
             '.': '#52473c', ',': '#747982', '_': '#c49248', '"': '#28661b',
-            ';': '#335527', '~': '#1e48b8', '^': '#887863', 'Y': '#4b5058',
+            ';': '#335527', '~': '#1e48b8', 'h': '#7c7856', '^': '#968874', 'Y': '#c5ced6',
             '#': '#2b2d30', '=': '#686c73', '+': '#8b5e34', 't': '#184a10',
             'V': '#ffcc00', 'C': '#ff4400', 'O': '#22d3ee', 'Z': '#facc15', 'G': '#cccccc', 'X': '#8B4513',
             'S': '#00e5ff', 'H': '#a855f7', 'A': '#ef4444', 'R': '#f97316', 'K': '#39ff14'
@@ -399,7 +399,10 @@ Object.assign(UI, {
             ctx.fillRect(gx, gy, 1, 1);
             // 2.5D-Relief-Schattierung für erhabene Strukturen auf der Weltkarte
             if (ch === 'Y' || ch === '^' || ch === '#' || ch === 't') {
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+                ctx.fillRect(gx, gy + 1, 1, 1);
+            } else if (ch === 'h') {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
                 ctx.fillRect(gx, gy + 1, 1, 1);
             }
         };

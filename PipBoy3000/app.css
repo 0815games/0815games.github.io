@@ -910,6 +910,12 @@
 .max-w-5xl {
     max-width: 64rem
 }
+.max-w-\[10rem\] {
+    max-width: 10rem
+}
+.max-w-\[12rem\] {
+    max-width: 12rem
+}
 .max-w-\[155px\] {
     max-width: 155px
 }
@@ -1683,6 +1689,9 @@
 .border-yellow-400 {
     --tw-border-opacity: 1;
     border-color: rgb(250 204 21 / var(--tw-border-opacity, 1))
+}
+.border-yellow-400\/80 {
+    border-color: rgb(250 204 21 / 0.8)
 }
 .border-yellow-500 {
     --tw-border-opacity: 1;
@@ -2772,6 +2781,9 @@
     --tw-text-opacity: 1;
     color: rgb(74 222 128 / var(--tw-text-opacity, 1))
 }
+.text-green-400\/75 {
+    color: rgb(74 222 128 / 0.75)
+}
 .text-green-400\/80 {
     color: rgb(74 222 128 / 0.8)
 }
@@ -3311,6 +3323,11 @@
     --tw-shadow-colored: inset 0 0 24px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
 }
+.shadow-\[inset_0_0_8px_rgba\(57\2c 255\2c 20\2c 0\.2\)\] {
+    --tw-shadow: inset 0 0 8px rgba(57,255,20,0.2);
+    --tw-shadow-colored: inset 0 0 8px var(--tw-shadow-color);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
 .shadow-\[inset_0_1px_0_rgba\(57\2c 255\2c 20\2c 0\.12\)\] {
     --tw-shadow: inset 0 1px 0 rgba(57,255,20,0.12);
     --tw-shadow-colored: inset 0 1px 0 var(--tw-shadow-color);
@@ -3775,6 +3792,10 @@
     --tw-translate-x: 0.25rem;
     transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))
 }
+.group:hover .group-hover\:border-yellow-400 {
+    --tw-border-opacity: 1;
+    border-color: rgb(250 204 21 / var(--tw-border-opacity, 1))
+}
 .group:hover .group-hover\:text-\[\#39ff14\] {
     --tw-text-opacity: 1;
     color: rgb(57 255 20 / var(--tw-text-opacity, 1))
@@ -3786,6 +3807,10 @@
 .group:hover .group-hover\:text-white {
     --tw-text-opacity: 1;
     color: rgb(255 255 255 / var(--tw-text-opacity, 1))
+}
+.group:hover .group-hover\:text-yellow-300 {
+    --tw-text-opacity: 1;
+    color: rgb(253 224 71 / var(--tw-text-opacity, 1))
 }
 .group:hover .group-hover\:text-yellow-400 {
     --tw-text-opacity: 1;

@@ -680,6 +680,7 @@ Object.assign(Game, {
             else if (type === '_') base = [Math.round(base[0] * 0.65 + 88 * 0.35), Math.round(base[1] * 0.65 + 69 * 0.35), Math.round(base[2] * 0.65 + 36 * 0.35)];
             else if (type === ';') base = [Math.round(base[0] * 0.7 + 30 * 0.3), Math.round(base[1] * 0.7 + 44 * 0.3), Math.round(base[2] * 0.7 + 24 * 0.3)];
             else if (type === ',') base = [Math.round(base[0] * 0.75 + 48 * 0.25), Math.round(base[1] * 0.75 + 48 * 0.25), Math.round(base[2] * 0.75 + 52 * 0.25)];
+            else if (type === 'h') base = [Math.min(180, base[0] + 18), Math.min(180, base[1] + 18), Math.min(180, base[2] + 14)];
             else if (type === 't') base = [Math.max(12, base[0] - 6), Math.min(90, base[1] + 6), Math.max(10, base[2] - 4)];
             else if (type === '^' || type === 'Y') base = [34, 36, 39];
             const jitterTone = rand > 0.5 ? 4 : -3;
@@ -753,7 +754,36 @@ Object.assign(Game, {
         }
 
         // Organische, biomspezifische Terrain-Texturen
-        if (type === '"' || dominantBiome === 'forest' || dominantBiome === 'jungle') {
+        if (type === 'h') {
+            // Begehbare 2.5D-Hügelanhöhe mit NW-Lichtkante und Süd-Böschungsschatten
+            ctx.fillStyle = "rgba(0, 0, 0, 0.26)";
+            ctx.fillRect(px + 1, py + ts - 4, ts - 2, 4);
+            ctx.fillStyle = "rgba(255, 255, 255, 0.11)";
+            ctx.fillRect(px + 2, py + 2, ts - 4, 2);
+            if (typeof ctx.ellipse === 'function') {
+                ctx.fillStyle = dominantBiome === 'desert' ? "rgba(196, 158, 92, 0.34)"
+                    : (dominantBiome === 'forest' || dominantBiome === 'jungle') ? "rgba(62, 128, 52, 0.30)"
+                    : "rgba(130, 126, 112, 0.30)";
+                ctx.beginPath();
+                ctx.ellipse(px + ts * 0.5, py + ts * 0.48, ts * 0.38, ts * 0.22, (rand - 0.5) * 0.4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(px + 4, py + ts * 0.45);
+            if (typeof ctx.quadraticCurveTo === 'function') {
+                ctx.quadraticCurveTo(px + ts * 0.5, py + ts * (0.16 + rand * 0.10), px + ts - 4, py + ts * 0.45);
+            } else {
+                ctx.lineTo(px + ts - 4, py + ts * 0.45);
+            }
+            ctx.stroke();
+            ctx.strokeStyle = "rgba(0, 0, 0, 0.35)";
+            ctx.beginPath();
+            ctx.moveTo(px + 3, py + ts * 0.72);
+            ctx.lineTo(px + ts - 3, py + ts * 0.72);
+            ctx.stroke();
+        } else if (type === '"' || dominantBiome === 'forest' || dominantBiome === 'jungle') {
             ctx.fillStyle = dominantBiome === 'jungle' ? "#1e6b43" : "#2f6b29";
             ctx.fillRect(px + rand * (ts - 6), py + rand2 * (ts - 6), 3, 2);
             if (rand2 > 0.55) {
@@ -2902,6 +2932,12 @@ Object.assign(Game, {
                             if (t === '#' || t === 'H') {
                                 rctx.fillStyle = 'rgba(57, 255, 20, 0.25)';
                                 rctx.fillRect(x * sx, y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
+                            } else if (t === 'h') {
+                                rctx.fillStyle = 'rgba(57, 255, 20, 0.16)';
+                                rctx.fillRect(x * sx, y * sy, Math.max(1, sx), Math.max(1, sy));
+                            } else if (t === '^' || t === 'Y') {
+                                rctx.fillStyle = 'rgba(148, 163, 184, 0.30)';
+                                rctx.fillRect(x * sx, y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
                             } else {
                                 rctx.fillStyle = 'rgba(57, 255, 20, 0.08)';
                                 rctx.fillRect(x * sx, y * sy, Math.max(1, sx), Math.max(1, sy));
@@ -2939,6 +2975,12 @@ Object.assign(Game, {
                     if (!isKnown) continue;
                     if (t === '#' || t === 'H') {
                         ctx.fillStyle = 'rgba(57, 255, 20, 0.25)';
+                        ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
+                    } else if (t === 'h') {
+                        ctx.fillStyle = 'rgba(57, 255, 20, 0.16)';
+                        ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1, sx), Math.max(1, sy));
+                    } else if (t === '^' || t === 'Y') {
+                        ctx.fillStyle = 'rgba(148, 163, 184, 0.30)';
                         ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
                     } else {
                         ctx.fillStyle = 'rgba(57, 255, 20, 0.08)';

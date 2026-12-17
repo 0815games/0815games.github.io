@@ -756,6 +756,7 @@ window.Combat = {
     },
 
     getSafeWeapon: function() { if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (!Game || !Game.state || !Game.state.equip) return { id: 'fists', name: 'Fäuste', baseDmg: 2 };
         let wpn = Game.state.equip.weapon;
         if (!wpn) return { id: 'fists', name: 'Fäuste', baseDmg: 2 };
 
@@ -1247,6 +1248,8 @@ window.Combat = {
                 if(Game.state.hp <= 0) {
                     Game.state.hp = 0;
                     Game.state.isGameOver = true;
+                    this.ended = true;
+                    if (this._enemyTurnTimer) { clearTimeout(this._enemyTurnTimer); this._enemyTurnTimer = null; }
                     
                     console.log("☠️ PERMADEATH: Player died. Initiating deletion...");
                     Game.state.deathCause = `Erschlagen von ${(this.enemy && this.enemy.name) || 'Ödland-Gegner'}`;
@@ -1254,23 +1257,25 @@ window.Combat = {
                         window.WastelandChronicle.record(Game.state, '💀', Game.state.deathCause);
                     }
 
-                    const slotToDelete = Game.state.saveSlot;
+                    const slotToDelete = (Game.state.saveSlot !== undefined && Game.state.saveSlot !== null)
+                        ? Game.state.saveSlot
+                        : -1;
                     
                     if(typeof Network !== 'undefined' && Network.active) {
                         Network.registerDeath(Game.state);
                     }
                     
-                    if (typeof Network !== 'undefined' && slotToDelete !== undefined && slotToDelete !== null && slotToDelete !== -1) {
+                    if (typeof Network !== 'undefined' && typeof Network.deleteSlot === 'function' && slotToDelete !== -1) {
                         Network.deleteSlot(slotToDelete)
                             .then(() => console.log(`✅ Slot ${slotToDelete} permanent entfernt.`))
                             .catch(err => console.error("❌ Firebase Delete Error:", err));
                     }
-                    
+
+                    Game.state.saveSlot = -1;
                     if(typeof UI !== 'undefined' && UI.showGameOver) {
                         UI.showGameOver();
                     }
-                    
-                    Game.state.saveSlot = -1;
+
                     const guardGeneration = window.CoopSaveGuard && window.CoopSaveGuard.generation();
                     setTimeout(() => {
                         if (window.CoopReloadBarrier && window.CoopReloadBarrier.isBlocked()) return;
