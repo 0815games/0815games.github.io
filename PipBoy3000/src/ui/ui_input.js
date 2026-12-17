@@ -647,6 +647,32 @@ Object.assign(UI, {
         }
     },
 
+    _isClientInRadar: function(clientX, clientY) {
+        if (typeof Game === 'undefined' || !Game.state || Game.state.view !== 'map') return false;
+        if (Game.state.inDialog || Game.state.showRadar === false) return false;
+        const cvs = document.getElementById('game-canvas');
+        if (!cvs || typeof cvs.getBoundingClientRect !== 'function') return false;
+        const rect = cvs.getBoundingClientRect();
+        if (!rect || rect.width < 300 || rect.height <= 0) return false;
+        const r = Game._lastRadarRect && Game._lastRadarRect.viewW > 0
+            ? Game._lastRadarRect
+            : (() => {
+                const compact = rect.width < 640;
+                const size = compact ? 64 : 76;
+                return {
+                    x: rect.width - size - (compact ? 12 : 14),
+                    y: compact ? 28 : 36,
+                    size,
+                    viewW: rect.width,
+                    viewH: rect.height
+                };
+            })();
+        const px = (clientX - rect.left) * ((r.viewW || rect.width) / rect.width);
+        const py = (clientY - rect.top) * ((r.viewH || rect.height) / rect.height);
+        const pad = 6;
+        return px >= (r.x - pad) && px <= (r.x + r.size + pad) && py >= (r.y - pad) && py <= (r.y + r.size + pad);
+    },
+
     _clientToMapTile: function(clientX, clientY) {
         const cvs = document.getElementById('game-canvas');
         if (!cvs || typeof Game === 'undefined' || !Game.state || !Game.state.currentMap) return null;
@@ -836,8 +862,17 @@ Object.assign(UI, {
 
         cvs.addEventListener('mousemove', (e) => {
             if (!Game || !Game.state || Game.state.view !== 'map') return;
-            const tile = this._clientToMapTile(e.clientX, e.clientY);
             const tipEl = document.getElementById('map-tile-tooltip');
+            if (this._isClientInRadar(e.clientX, e.clientY)) {
+                if (typeof window !== 'undefined') window.__pipMapHover = null;
+                if (tipEl) {
+                    tipEl.textContent = '🗺️ Weltkarte öffnen';
+                    tipEl.classList.remove('hidden');
+                }
+                cvs.style.cursor = 'pointer';
+                return;
+            }
+            const tile = this._clientToMapTile(e.clientX, e.clientY);
             if (!tile) {
                 if (typeof window !== 'undefined') window.__pipMapHover = null;
                 if (tipEl) tipEl.classList.add('hidden');
@@ -873,6 +908,10 @@ Object.assign(UI, {
                 this._skipNextCanvasClick = false;
                 return;
             }
+            if (this._isClientInRadar(e.clientX, e.clientY)) {
+                if (typeof this.switchView === 'function') this.switchView('worldmap');
+                return;
+            }
             const tile = this._clientToMapTile(e.clientX, e.clientY);
             if (tile) this._startSectorAutoWalk(tile.x, tile.y);
         });
@@ -885,6 +924,10 @@ Object.assign(UI, {
         if(!Game.state || Game.state.view !== 'map' || Game.state.inDialog || this.touchState.active) return;
         if (typeof this.istBlockierendesOverlayOffen === 'function' && this.istBlockierendesOverlayOffen()) return;
         const touch = e.changedTouches[0];
+        if (e.target && e.target.id === 'game-canvas' && touch && this._isClientInRadar(touch.clientX, touch.clientY)) {
+            this._pendingRadarTap = { id: touch.identifier, x: touch.clientX, y: touch.clientY, at: Date.now() };
+            return;
+        }
         Object.assign(this.touchState, {
             active: true, id: touch.identifier, startX: touch.clientX, startY: touch.clientY,
             currentX: touch.clientX, currentY: touch.clientY, moveDir: {x:0, y:0},
@@ -896,6 +939,17 @@ Object.assign(UI, {
     },
 
     handleTouchMove: function(e) {
+        if (this._pendingRadarTap) {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                if (t.identifier === this._pendingRadarTap.id) {
+                    if (Math.hypot(t.clientX - this._pendingRadarTap.x, t.clientY - this._pendingRadarTap.y) > 16) {
+                        this._pendingRadarTap = null;
+                    }
+                    break;
+                }
+            }
+        }
         if(!this.touchState.active) return;
         let touch = null;
         for(let i=0; i<e.changedTouches.length; i++) {
@@ -915,6 +969,21 @@ Object.assign(UI, {
     },
 
     handleTouchEnd: function(e) {
+        if (this._pendingRadarTap) {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const t = e.changedTouches[i];
+                if (t.identifier === this._pendingRadarTap.id) {
+                    const tap = this._pendingRadarTap;
+                    this._pendingRadarTap = null;
+                    const dist = Math.hypot(t.clientX - tap.x, t.clientY - tap.y);
+                    if (dist < 18 && Date.now() - tap.at < 360) {
+                        this._skipNextCanvasClick = true;
+                        if (typeof this.switchView === 'function') this.switchView('worldmap');
+                    }
+                    return;
+                }
+            }
+        }
         if(!this.touchState.active) return;
         let touch = null;
         for(let i=0; i<e.changedTouches.length; i++) {

@@ -87,23 +87,26 @@ Object.assign(UI, {
                 : { shortLabel: 'LVL 1-2', label: 'NIEDRIG (LVL 1–2)', color: '#39ff14', textClass: 'text-[#39ff14]' });
 
         bar.innerHTML = `
-            <span class="hud-quickbar-badge px-2 py-1 text-xs font-mono font-bold border bg-black/90 rounded ${sectorDanger.textClass || 'text-[#39ff14]'}" style="border-color:${sectorDanger.color || '#39ff14'};" title="Gegner-Level in diesem Sektor: ${sectorDanger.label || sectorDanger.shortLabel}">
+            <span class="hud-quickbar-badge px-2 py-1 text-xs font-mono font-bold border bg-black/85 rounded ${sectorDanger.textClass || 'text-[#39ff14]'}" style="border-color:${sectorDanger.color || '#39ff14'};" title="Gegner-Level in diesem Sektor: ${sectorDanger.label || sectorDanger.shortLabel}">
                 ☠ ${sectorDanger.shortLabel || 'LVL 1-2'}
             </span>
             <button type="button" data-quickbar-item="${stimId}" ${stimCnt > 0 ? '' : 'disabled'}
                 onclick="UI.quickUseItem('${stimId}')"
+                title="${stimId === 'super_stimpack' ? 'Super-Stimpack' : 'Stimpack'} (${stimCnt})"
                 class="hud-quickbar-btn px-2 py-1 text-xs font-mono font-bold border rounded bg-black/85 transition-colors ${stimCnt > 0 ? 'border-green-500 text-[#39ff14] hover:bg-green-950/80' : 'border-green-900/50 text-green-800 opacity-50 cursor-not-allowed'}">
-                +${stimId === 'super_stimpack' ? 'S-STIM' : 'STIM'} (${stimCnt})
+                <span class="hud-qb-icon" aria-hidden="true">💉</span><span class="hud-qb-label">+${stimId === 'super_stimpack' ? 'S-STIM' : 'STIM'}</span> (${stimCnt})
             </button>
             <button type="button" data-quickbar-item="radaway" ${radCnt > 0 ? '' : 'disabled'}
                 onclick="UI.quickUseItem('radaway')"
+                title="RadAway (${radCnt})"
                 class="hud-quickbar-btn px-2 py-1 text-xs font-mono font-bold border rounded bg-black/85 transition-colors ${radCnt > 0 ? 'border-yellow-600 text-yellow-300 hover:bg-yellow-950/70' : 'border-green-900/50 text-green-800 opacity-50 cursor-not-allowed'}">
-                RAD-AW (${radCnt})
+                <span class="hud-qb-icon" aria-hidden="true">☢️</span><span class="hud-qb-label">RAD-AW</span> (${radCnt})
             </button>
             <button type="button" data-quickbar-radio="1"
                 onclick="if(window.PipAudio){window.PipAudio.toggleRadio(); UI.updateQuickbar();}"
+                title="${radioOn ? 'Radio ausschalten' : 'Radio einschalten'}"
                 class="hud-quickbar-btn px-2 py-1 text-xs font-mono font-bold border rounded bg-black/85 transition-colors ${radioOn ? 'border-cyan-400 text-cyan-300' : 'border-green-800 text-green-500 hover:border-green-500'}">
-                ${radioOn ? '♪ RADIO EIN' : '♪ RADIO'}
+                ♪<span class="hud-qb-label">${radioOn ? ' RADIO EIN' : ' RADIO'}</span>
             </button>
         `;
     },
@@ -154,7 +157,7 @@ Object.assign(UI, {
                                 <span class="text-2xl font-bold text-yellow-400" id="nav-bestaetigung-ziel">[0, 0]</span>
                                 <span class="text-sm text-green-400 text-right" id="nav-bestaetigung-weg">N · 0 Felder</span>
                             </div>
-                            <div class="flex gap-2 mt-1">
+                            <div class="worldmap-confirm-actions flex flex-wrap gap-2 mt-1">
                                 <button id="nav-bestaetigung-ok" type="button" onclick="Navigation.bestaetigen()" class="action-button flex-1 border-[#39ff14] text-[#39ff14] py-2 font-bold">ZIEL SETZEN</button>
                                 <button id="nav-bestaetigung-clear" type="button" onclick="UI.clearWorldNavFromPrompt()" class="hidden action-button px-3 border-red-600 text-red-400 py-2 font-bold">AUFHEBEN</button>
                                 <button id="nav-bestaetigung-cancel" type="button" onclick="Navigation.verwerfen()" class="action-button px-3 border-green-800 text-green-500 py-2">VERWERFEN</button>
@@ -205,9 +208,16 @@ Object.assign(UI, {
 
     renderStats: function(tab = 'stats', event = null) {
         if (event) { event.stopPropagation(); event.preventDefault(); }
+        const view = document.getElementById('view-container'); if(!view) return;
+        const sameTab = Game.state.view === 'char' && Game.state.charTab === tab;
+        const prevWrapper = sameTab ? view.querySelector('.pip-window') : null;
+        const prevScrollBox = sameTab ? view.querySelector('#char-scroll-content') : null;
+        const savedViewScroll = sameTab ? (view.scrollTop || 0) : 0;
+        const savedWrapperScroll = prevWrapper ? (prevWrapper.scrollTop || 0) : 0;
+        const savedInnerScroll = prevScrollBox ? (prevScrollBox.scrollTop || 0) : 0;
+
         Game.state.view = 'char';
         Game.state.charTab = tab;
-        const view = document.getElementById('view-container'); if(!view) return;
         
         view.innerHTML = ''; 
         const wrapper = document.createElement('div');
@@ -252,6 +262,19 @@ Object.assign(UI, {
 
         view.appendChild(wrapper);
         this.aktualisiereCharPunkte();
+
+        if (sameTab) {
+            const restoreScroll = () => {
+                if (savedViewScroll) view.scrollTop = savedViewScroll;
+                if (savedWrapperScroll) wrapper.scrollTop = savedWrapperScroll;
+                if (savedInnerScroll) scrollContainer.scrollTop = savedInnerScroll;
+            };
+            restoreScroll();
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(restoreScroll);
+        } else {
+            view.scrollTop = 0;
+            wrapper.scrollTop = 0;
+        }
 
         if (tab === 'stats') setTimeout(() => UI.drawVaultBoy('char-silhouette-canvas'), 100);
     },
