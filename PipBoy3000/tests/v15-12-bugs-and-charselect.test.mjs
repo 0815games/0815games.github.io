@@ -8,7 +8,7 @@ import { JSDOM } from 'jsdom';
 const ROOT = path.resolve(import.meta.dirname, '..');
 
 function loadScripts(files, extraGlobals = {}) {
-    const dom = new JSDOM('<!doctype html><html><body><div id="char-select-screen"><span id="char-slot-counter"></span><div id="char-coop-recovery-banner" class="hidden"><div id="char-coop-recovery-text"></div><button id="btn-char-coop-recover"></button></div><div id="char-slots-list"></div><button id="btn-char-delete-action"></button></div><div id="combat-log"></div><div id="vats-weapon-mods-bar"></div><div id="vats-debuffs-bar"></div><div id="vats-boss-telegraph"></div></body></html>', {
+    const dom = new JSDOM('<!doctype html><html><body><div id="char-select-screen"><span id="char-slot-counter"></span><div id="char-coop-recovery-banner" class="hidden"><div id="char-coop-recovery-text"></div><button id="btn-char-coop-recover"></button></div><div id="char-slots-list"></div></div><div id="new-char-overlay" class="hidden"><input id="new-char-name" /><input id="new-char-hardcore" type="checkbox" /></div><div id="combat-log"></div><div id="vats-weapon-mods-bar"></div><div id="vats-debuffs-bar"></div><div id="vats-boss-telegraph"></div></body></html>', {
         url: 'http://localhost/'
     });
     const { window } = dom;
@@ -256,8 +256,12 @@ test('Charakterwahl: Nach Tod/Lücke rücken Charaktere nach oben und Dossier ze
         charSlotsList: document.getElementById('char-slots-list'),
         charCoopRecoveryBanner: document.getElementById('char-coop-recovery-banner'),
         charCoopRecoveryText: document.getElementById('char-coop-recovery-text'),
-        btnCharDeleteAction: document.getElementById('btn-char-delete-action')
+        newCharOverlay: document.getElementById('new-char-overlay'),
+        inputNewCharName: document.getElementById('new-char-name'),
+        chkHardcoreMode: document.getElementById('new-char-hardcore')
     };
+    const startedGames = [];
+    window.UI.startGame = (save, slot) => { startedGames.push({ save, slot }); };
     window.Game.expToNextLevel = (lvl) => lvl * 100;
     Object.assign(window.Network, {
         active: true,
@@ -322,10 +326,55 @@ test('Charakterwahl: Nach Tod/Lücke rücken Charaktere nach oben und Dossier ze
     assert.match(slotsHtml, /Gebirge · Sektor \[7,3\]/);
     assert.equal(document.getElementById('char-slot-counter').textContent, '2 / 5 AKTEN');
 
-    // Erster Kindknoten ist HUGO (kein '+ NEUEN CHARAKTER' ganz oben!)
-    const firstSlotText = document.getElementById('char-slots-list').children[0].textContent;
+    // Erster Kindknoten ist HUGO (kein '+ FREIER PLATZ' ganz oben!)
+    const listChildren = document.getElementById('char-slots-list').children;
+    const firstSlotText = listChildren[0].textContent;
     assert.match(firstSlotText, /HUGO/);
-    assert.doesNotMatch(firstSlotText, /NEUEN CHARAKTER/);
+    assert.doesNotMatch(firstSlotText, /FREIER PLATZ/);
+
+    // Initial sind ALLE Charakterkarten eingeklappt (kein auto-select auf Slot 0)
+    assert.equal(window.UI.selectedSlot, -1);
+    for (let i = 0; i < 5; i++) {
+        assert.equal(listChildren[i].classList.contains('is-expanded'), false);
+        assert.equal(listChildren[i].classList.contains('active-slot'), false);
+        assert.equal(listChildren[i].getAttribute('aria-expanded'), 'false');
+    }
+
+    // 1. Klick auf Slot 0 klappt exakt Slot 0 auf, ohne zu starten (START & LÖSCHEN liegen in den Details)
+    listChildren[0].onclick();
+    assert.equal(window.UI.selectedSlot, 0);
+    assert.equal(listChildren[0].classList.contains('is-expanded'), true);
+    assert.equal(listChildren[0].getAttribute('aria-expanded'), 'true');
+    assert.equal(listChildren[1].classList.contains('is-expanded'), false);
+    assert.equal(startedGames.length, 0);
+    const slot0DetailsHtml = listChildren[0].querySelector('.char-slot-details').innerHTML;
+    assert.match(slot0DetailsHtml, /START ▶/);
+    assert.match(slot0DetailsHtml, /LÖSCHEN/);
+
+    // Toggle-Button klappt offene Karte wieder zu, ohne zu starten
+    window.UI.toggleCharSlot(0, { stopPropagation() {} });
+    assert.equal(window.UI.selectedSlot, -1);
+    assert.equal(listChildren[0].classList.contains('is-expanded'), false);
+    assert.equal(startedGames.length, 0);
+
+    // Erneutes Öffnen + 2. Klick auf dieselbe offene Karte startet das Spiel (Option B)
+    listChildren[0].onclick();
+    assert.equal(startedGames.length, 0);
+    listChildren[0].onclick();
+    assert.equal(startedGames.length, 1);
+    assert.equal(startedGames[0].slot, 0);
+    assert.equal(startedGames[0].save.playerName, 'HUGO');
+
+    // Klick auf den nächstfreien Platz (Slot 2) klappt ihn auf und zeigt ERSTELLEN ＋ in den Details
+    listChildren[2].onclick();
+    assert.equal(window.UI.selectedSlot, 2);
+    assert.equal(listChildren[0].classList.contains('is-expanded'), false);
+    assert.equal(listChildren[2].classList.contains('is-expanded'), true);
+    assert.match(listChildren[2].querySelector('.char-slot-details').innerHTML, /ERSTELLEN ＋/);
+    // 2. Klick auf den aufgeklappten freien Platz öffnet die Charaktererstellung
+    assert.equal(document.getElementById('new-char-overlay').classList.contains('hidden'), true);
+    listChildren[2].onclick();
+    assert.equal(document.getElementById('new-char-overlay').classList.contains('hidden'), false);
 
     // Koop-Recovery-Sperre: Slots dürfen NICHT verschoben werden
     compactedLog.length = 0;
