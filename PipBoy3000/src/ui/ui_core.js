@@ -717,15 +717,38 @@ const UI = {
     },
     
     selectSlot: function(index) {
-        if(this.selectedSlot === index) { this.triggerCharSlot(); return; }
+        if (typeof index !== 'number' || index < 0 || index > 4) {
+            this.selectedSlot = -1;
+            if (this.els?.charSlotsList && this.els.charSlotsList.children) {
+                const slots = this.els.charSlotsList.children;
+                for (let i = 0; i < slots.length; i++) {
+                    slots[i].classList.remove('active-slot', 'is-expanded');
+                    slots[i].setAttribute('aria-expanded', 'false');
+                    const toggleBtn = slots[i].querySelector && slots[i].querySelector('.char-slot-toggle');
+                    if (toggleBtn) toggleBtn.textContent = '▸';
+                }
+            }
+            if (this.els?.btnCharDeleteAction) {
+                this.els.btnCharDeleteAction.disabled = true;
+                this.els.btnCharDeleteAction.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+            return;
+        }
+        if (this.selectedSlot === index) { this.triggerCharSlot(); return; }
         this.selectedSlot = index;
-        if(this.els.charSlotsList && this.els.charSlotsList.children) {
+        if (this.els?.charSlotsList && this.els.charSlotsList.children) {
             const slots = this.els.charSlotsList.children;
-            for(let i=0; i<slots.length; i++) { slots[i].classList.remove('active-slot'); }
-            if(slots[index]) slots[index].classList.add('active-slot');
+            for (let i = 0; i < slots.length; i++) {
+                const isTarget = i === index;
+                slots[i].classList.toggle('active-slot', isTarget);
+                slots[i].classList.toggle('is-expanded', isTarget);
+                slots[i].setAttribute('aria-expanded', isTarget ? 'true' : 'false');
+                const toggleBtn = slots[i].querySelector && slots[i].querySelector('.char-slot-toggle');
+                if (toggleBtn) toggleBtn.textContent = isTarget ? '▾' : '▸';
+            }
         }
         const save = this.currentSaves ? this.currentSaves[index] : null;
-        if (this.els.btnCharDeleteAction) {
+        if (this.els?.btnCharDeleteAction) {
             if (save) {
                 this.els.btnCharDeleteAction.disabled = false;
                 this.els.btnCharDeleteAction.classList.remove('opacity-50', 'cursor-not-allowed');
@@ -736,18 +759,31 @@ const UI = {
         }
     },
 
+    toggleCharSlot: function(index, event) {
+        if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+        if (this.selectedSlot === index) {
+            this.selectSlot(-1);
+        } else {
+            this.selectSlot(index);
+        }
+    },
+
     navigateCharSlot: function(delta) {
-        let newIndex = this.selectedSlot + delta;
-        if(newIndex < 0) newIndex = 4;
-        if(newIndex > 4) newIndex = 0;
+        let newIndex = this.selectedSlot === -1
+            ? (delta < 0 ? 4 : 0)
+            : (this.selectedSlot + delta);
+        if (newIndex < 0) newIndex = 4;
+        if (newIndex > 4) newIndex = 0;
         this.selectSlot(newIndex);
     },
 
     triggerCharSlot: function() {
-        if(this.selectedSlot === -1) return;
+        if (this.selectedSlot === -1) return;
         const save = this.currentSaves[this.selectedSlot];
-        if(save) { this.startGame(save, this.selectedSlot); } 
-        else {
+        if (save) {
+            if ((save.hp !== undefined && save.hp <= 0) || save.isGameOver === true) return;
+            this.startGame(save, this.selectedSlot);
+        } else {
             this.els.newCharOverlay.classList.remove('hidden');
             this.els.inputNewCharName.value = "";
             if (this.els.chkHardcoreMode) this.els.chkHardcoreMode.checked = false;

@@ -1171,8 +1171,11 @@ Object.assign(UI, {
             tower: 'Funkturm'
         };
 
+        const isSaveLocked = Boolean(typeof window !== 'undefined' && window.CoopSaveGuard && window.CoopSaveGuard.isLocked());
+
         for (let i = 0; i < 5; i++) {
             const slot = document.createElement('div');
+            slot.setAttribute('aria-expanded', 'false');
             const save = displaySaves[i];
             
             if (save) {
@@ -1180,18 +1183,25 @@ Object.assign(UI, {
                 if (!isDead) activeCount++;
                 
                 if (isDead) {
-                    slot.className = "char-slot border-2 border-red-800 bg-[#120404] p-3 relative";
+                    slot.className = "char-slot flex flex-col w-full text-left border-2 border-red-800 bg-[#120404] relative";
                     slot.innerHTML = `
                         <div class="flex justify-between items-center w-full gap-2">
                             <div class="flex flex-col z-10 min-w-0">
                                 <span class="text-lg text-red-400 font-bold truncate">☠️ ${esc(save.playerName || 'UNBEKANNT')}${save.hardcoreMode ? ' <span class="text-xs text-amber-300 font-mono">[💀 HART]</span>' : ''}</span>
                                 <span class="text-xs text-red-300/80 font-mono">VERSTORBEN · Level ${Number(save.lvl || 1)}</span>
                             </div>
-                            <button type="button" onclick="event.stopPropagation(); UI.deleteSaveSlot(${i})" class="action-button border-red-500 text-red-400 font-bold px-3 text-xs shrink-0" style="min-height: 2.1rem;">
-                                LÖSCHEN
-                            </button>
+                            <button type="button" class="char-slot-toggle" aria-label="Details ein-/ausblenden" onclick="UI.toggleCharSlot(${i}, event)">▸</button>
+                        </div>
+                        <div class="char-slot-details">
+                            <div class="text-[11px] font-mono text-red-300/80">Diese Akte ist gefallen. Platz kann freigegeben werden.</div>
+                            <div class="char-slot-actions">
+                                <button type="button" onclick="event.stopPropagation(); UI.deleteSaveSlot(${i})" ${isSaveLocked ? 'disabled' : ''} class="action-button flex-1 border-red-500 text-red-400 font-bold px-3 text-xs" style="min-height: 2.1rem;">
+                                    LÖSCHEN
+                                </button>
+                            </div>
                         </div>
                     `;
+                    slot.onclick = () => { if(typeof this.selectSlot === 'function') this.selectSlot(i); };
                 } else {
                     const lvl = Math.max(1, Number(save.lvl || 1));
                     const xp = Math.max(0, Number(save.xp || 0));
@@ -1237,9 +1247,9 @@ Object.assign(UI, {
                         ? window.CompanionSystem.getDef(compId)
                         : null;
 
-                    slot.className = "char-slot flex flex-col gap-2 w-full text-left";
+                    slot.className = "char-slot flex flex-col w-full text-left";
                     slot.innerHTML = `
-                        <div class="flex items-start justify-between gap-2 w-full">
+                        <div class="flex items-center justify-between gap-2 w-full">
                             <div class="flex items-center gap-2.5 min-w-0">
                                 <div class="w-10 h-10 shrink-0 rounded-sm border border-green-500/80 bg-black/80 flex flex-col items-center justify-center leading-none shadow-[inset_0_0_8px_rgba(57,255,20,0.2)]">
                                     <span class="text-[9px] font-mono text-green-400 tracking-wider">LVL</span>
@@ -1254,30 +1264,36 @@ Object.assign(UI, {
                                     <div class="text-xs font-mono text-green-300/90 truncate">${locIcon} ${esc(locLabel)}</div>
                                 </div>
                             </div>
-                            <button type="button" class="action-button px-3 text-xs sm:text-sm font-bold border-[#39ff14] text-[#39ff14] shrink-0" style="min-height: 2.2rem;" onclick="event.stopPropagation(); UI.selectedSlot = ${i}; UI.triggerCharSlot();">START ▶</button>
+                            <button type="button" class="char-slot-toggle" aria-label="Details ein-/ausblenden" onclick="UI.toggleCharSlot(${i}, event)">▸</button>
                         </div>
-                        <div class="grid grid-cols-2 gap-2 w-full text-[11px] font-mono">
-                            <div>
-                                <div class="flex justify-between text-green-300/90 mb-0.5">
-                                    <span>TP ${hp}/${maxHp}</span>
-                                    ${rads > 0 ? `<span class="text-amber-300">☢️ ${rads}</span>` : `<span class="text-green-500">${hpPct}%</span>`}
+                        <div class="char-slot-details">
+                            <div class="grid grid-cols-2 gap-2 w-full text-[11px] font-mono">
+                                <div>
+                                    <div class="flex justify-between text-green-300/90 mb-0.5">
+                                        <span>TP ${hp}/${maxHp}</span>
+                                        ${rads > 0 ? `<span class="text-amber-300">☢️ ${rads}</span>` : `<span class="text-green-500">${hpPct}%</span>`}
+                                    </div>
+                                    <div class="char-bar-track"><div class="char-bar-fill" style="width:${hpPct}%; background:${hpBarColor};"></div></div>
                                 </div>
-                                <div class="char-bar-track"><div class="char-bar-fill" style="width:${hpPct}%; background:${hpBarColor};"></div></div>
-                            </div>
-                            <div>
-                                <div class="flex justify-between text-yellow-200/90 mb-0.5">
-                                    <span>EXP ${xp.toLocaleString('de-DE')}/${nextXp.toLocaleString('de-DE')}</span>
-                                    <span class="text-yellow-400">${xpPct}%</span>
+                                <div>
+                                    <div class="flex justify-between text-yellow-200/90 mb-0.5">
+                                        <span>EXP ${xp.toLocaleString('de-DE')}/${nextXp.toLocaleString('de-DE')}</span>
+                                        <span class="text-yellow-400">${xpPct}%</span>
+                                    </div>
+                                    <div class="char-bar-track"><div class="char-bar-fill" style="width:${xpPct}%; background:linear-gradient(90deg,#16a34a,#facc15);"></div></div>
                                 </div>
-                                <div class="char-bar-track"><div class="char-bar-fill" style="width:${xpPct}%; background:linear-gradient(90deg,#16a34a,#facc15);"></div></div>
                             </div>
-                        </div>
-                        <div class="flex flex-wrap gap-1.5 text-[11px] font-mono text-green-200/90">
-                            <span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm">🪙 ${caps} KK</span>
-                            <span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm truncate max-w-[12rem]">⚔️ ${esc(wpnName)}</span>
-                            ${bodyName ? `<span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm truncate max-w-[10rem]">🛡️ ${esc(bodyName)}</span>` : ''}
-                            ${kills > 0 ? `<span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm">💀 ${kills}</span>` : ''}
-                            ${compDef ? `<span class="px-1.5 py-0.5 border border-cyan-700/70 bg-cyan-950/40 text-cyan-200 rounded-sm">${esc(compDef.icon || '🐾')} ${esc(compDef.name.split(' ')[0])}</span>` : ''}
+                            <div class="flex flex-wrap gap-1.5 text-[11px] font-mono text-green-200/90">
+                                <span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm">🪙 ${caps} KK</span>
+                                <span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm truncate max-w-[12rem]">⚔️ ${esc(wpnName)}</span>
+                                ${bodyName ? `<span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm truncate max-w-[10rem]">🛡️ ${esc(bodyName)}</span>` : ''}
+                                ${kills > 0 ? `<span class="px-1.5 py-0.5 border border-green-800/80 bg-black/70 rounded-sm">💀 ${kills}</span>` : ''}
+                                ${compDef ? `<span class="px-1.5 py-0.5 border border-cyan-700/70 bg-cyan-950/40 text-cyan-200 rounded-sm">${esc(compDef.icon || '🐾')} ${esc(compDef.name.split(' ')[0])}</span>` : ''}
+                            </div>
+                            <div class="char-slot-actions">
+                                <button type="button" class="action-button flex-1 px-3 text-xs sm:text-sm font-bold border-[#39ff14] text-[#39ff14]" style="min-height: 2.2rem;" onclick="event.stopPropagation(); UI.selectedSlot = ${i}; UI.triggerCharSlot();">START ▶</button>
+                                <button type="button" class="action-button px-3 text-xs font-bold border-red-500 text-red-400 shrink-0" style="min-height: 2.2rem;" ${isSaveLocked ? 'disabled' : ''} onclick="event.stopPropagation(); UI.selectedSlot = ${i}; UI.triggerDeleteSlot();">LÖSCHEN</button>
+                            </div>
                         </div>
                     `;
                     slot.onclick = () => { if(typeof this.selectSlot === 'function') this.selectSlot(i); };
@@ -1285,19 +1301,35 @@ Object.assign(UI, {
             } else {
                 if (!firstEmptyRendered) {
                     firstEmptyRendered = true;
-                    slot.className = "char-slot char-slot-empty-primary flex items-center justify-between gap-2 group py-3";
+                    slot.className = "char-slot char-slot-empty-primary flex flex-col w-full text-left group";
                     slot.innerHTML = `
-                        <div class="flex flex-col text-left">
-                            <span class="text-sm sm:text-base font-bold text-[#39ff14] group-hover:text-yellow-300">+ NEUEN CHARAKTER ERSTELLEN</span>
-                            <span class="text-[11px] font-mono text-green-400/75">Slot ${i + 1} von 5 · Name, S.P.E.C.I.A.L. &amp; Modus wählen</span>
+                        <div class="flex items-center justify-between gap-2 w-full">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="text-sm sm:text-base font-bold text-[#39ff14] group-hover:text-yellow-300 truncate">+ FREIER PLATZ · NEU</span>
+                                <span class="text-[11px] font-mono text-green-400/75 shrink-0">SLOT ${i + 1}/5</span>
+                            </div>
+                            <button type="button" class="char-slot-toggle" aria-label="Erstellen ein-/ausblenden" onclick="UI.toggleCharSlot(${i}, event)">▸</button>
                         </div>
-                        <span class="text-xs font-mono border border-green-600 text-green-300 px-2 py-1 group-hover:border-yellow-400 group-hover:text-yellow-300 shrink-0">ANLEGEN ＋</span>
+                        <div class="char-slot-details">
+                            <span class="text-[11px] font-mono text-green-400/80">Slot ${i + 1} von 5 · Name, S.P.E.C.I.A.L. &amp; Modus wählen</span>
+                            <div class="char-slot-actions">
+                                <button type="button" class="action-button flex-1 px-3 text-xs sm:text-sm font-bold border-[#39ff14] text-[#39ff14]" style="min-height: 2.2rem;" onclick="event.stopPropagation(); UI.selectedSlot = ${i}; UI.triggerCharSlot();">ERSTELLEN ＋</button>
+                            </div>
+                        </div>
                     `;
                 } else {
-                    slot.className = "char-slot char-slot-empty-compact flex items-center justify-between gap-2 group";
+                    slot.className = "char-slot char-slot-empty-compact flex flex-col w-full text-left group";
                     slot.innerHTML = `
-                        <span class="text-xs font-mono text-green-500/80 group-hover:text-yellow-300">+ FREIE AKTE · SLOT ${i + 1}/5</span>
-                        <span class="text-[11px] font-mono text-green-600 group-hover:text-yellow-300">ERSTELLEN</span>
+                        <div class="flex items-center justify-between gap-2 w-full">
+                            <span class="text-xs font-mono text-green-500/80 group-hover:text-yellow-300">+ FREIER PLATZ · SLOT ${i + 1}/5</span>
+                            <button type="button" class="char-slot-toggle" aria-label="Erstellen ein-/ausblenden" onclick="UI.toggleCharSlot(${i}, event)">▸</button>
+                        </div>
+                        <div class="char-slot-details">
+                            <span class="text-[11px] font-mono text-green-400/80">Slot ${i + 1} von 5 · Name, S.P.E.C.I.A.L. &amp; Modus wählen</span>
+                            <div class="char-slot-actions">
+                                <button type="button" class="action-button flex-1 px-3 text-xs sm:text-sm font-bold border-[#39ff14] text-[#39ff14]" style="min-height: 2.2rem;" onclick="event.stopPropagation(); UI.selectedSlot = ${i}; UI.triggerCharSlot();">ERSTELLEN ＋</button>
+                            </div>
+                        </div>
                     `;
                 }
                 slot.onclick = () => { if(typeof this.selectSlot === 'function') this.selectSlot(i); };
@@ -1309,13 +1341,9 @@ Object.assign(UI, {
         if (counterEl) {
             counterEl.textContent = `${activeCount} / 5 AKTEN`;
         }
-        
-        if(typeof this.selectSlot === 'function') {
-            if (displaySaves[0] && ((displaySaves[0].hp !== undefined && displaySaves[0].hp <= 0) || displaySaves[0].isGameOver)) {
-                // Do nothing
-            } else {
-                this.selectSlot(0);
-            }
+        if (this.els?.btnCharDeleteAction) {
+            this.els.btnCharDeleteAction.disabled = true;
+            this.els.btnCharDeleteAction.classList.add('opacity-50', 'cursor-not-allowed');
         }
     },
 
