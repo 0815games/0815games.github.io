@@ -206,18 +206,21 @@ Object.assign(UI, {
             };
         });
 
-        // Kollisionsvermeidung damit keine zwei Badges übereinander liegen
-        for (let pass = 0; pass < 3; pass++) {
+        // Kollisionsvermeidung damit keine zwei Badges übereinander liegen (besonders auf schmalen Handy-Frames)
+        for (let pass = 0; pass < 4; pass++) {
             for (let i = 0; i < nodes.length; i++) {
                 for (let j = i + 1; j < nodes.length; j++) {
                     const a = nodes[i];
                     const b = nodes[j];
-                    const dx = b.bx - a.bx;
+                    const zoneA = a.bx <= 32 ? 'L' : (a.bx >= 68 ? 'R' : 'C');
+                    const zoneB = b.bx <= 32 ? 'L' : (b.bx >= 68 ? 'R' : 'C');
+                    const sameZone = zoneA === zoneB;
+                    const dx = Math.abs(b.bx - a.bx);
                     const dy = b.by - a.by;
-                    if (Math.abs(dx) < 22 && Math.abs(dy) < 14) {
-                        const pushY = (dy >= 0 ? 1 : -1) * 8;
-                        a.by = Math.max(11, Math.min(88, a.by - pushY));
-                        b.by = Math.max(11, Math.min(88, b.by + pushY));
+                    if ((sameZone || dx < 28) && Math.abs(dy) < 17) {
+                        const pushY = (dy >= 0 ? 1 : -1) * 9;
+                        a.by = Math.max(11, Math.min(89, a.by - pushY));
+                        b.by = Math.max(11, Math.min(89, b.by + pushY));
                     }
                 }
             }
@@ -585,7 +588,7 @@ Object.assign(UI, {
                 { id: 'emp_grenade', icon: '⚡', label: 'EMP', cls: 'border-cyan-400 text-cyan-200' },
                 { id: 'flash_grenade', icon: '💥', label: 'BLITZ', cls: 'border-yellow-400 text-yellow-200' },
                 { id: 'stimpack', icon: '💉', label: 'STIMPAK', cls: 'border-green-400 text-[#39ff14]' },
-                { id: 'super_stimpack', icon: '💉', label: 'SUPER-STIM', cls: 'border-green-300 text-[#39ff14]' },
+                { id: 'super_stimpack', icon: '💉+', label: 'SUPER-STIM', cls: 'border-emerald-300 text-emerald-200' },
                 { id: 'radaway', icon: '☢️', label: 'RADAWAY', cls: 'border-amber-400 text-amber-200' },
                 { id: 'stealth_boy', icon: '👻', label: 'STEALTH', cls: 'border-cyan-400 text-cyan-200' },
                 { id: 'jet', icon: '💊', label: 'JET', cls: 'border-pink-400 text-pink-200' },
@@ -729,31 +732,31 @@ Object.assign(UI, {
         const critEstTxt = preview ? `${preview.critChance}% KRIT` : '';
 
         inspector.innerHTML = `
-            <div class="flex items-center justify-between gap-2 border-b border-green-700/80 pb-1.5">
+            <div class="flex items-center justify-between gap-2 border-b border-green-700/80 pb-1 sm:pb-1.5">
                 <div class="flex items-center gap-1.5 min-w-0">
                     <button type="button" ${turnLocked ? 'disabled' : ''} onclick="Combat.moveSelection(-1)" class="vats-cycle-btn px-2 py-0.5 border border-green-600 text-green-200 hover:border-[#39ff14] rounded font-bold" aria-label="Vorheriges Körperteil">◀</button>
                     <div class="min-w-0">
-                        <div class="text-[11px] sm:text-xs font-mono text-green-300 uppercase tracking-wider">ZIEL-TELEMETRIE</div>
-                        <div class="text-lg sm:text-xl font-bold text-[#39ff14] uppercase tracking-wider truncate leading-tight">${part.name}</div>
+                        <div class="hidden sm:block text-xs font-mono text-green-300 uppercase tracking-wider">ZIEL-TELEMETRIE</div>
+                        <div class="text-base sm:text-xl font-bold text-[#39ff14] uppercase tracking-wider truncate leading-tight">${part.name}</div>
                     </div>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <div class="font-mono font-bold ${textColor} text-2xl sm:text-3xl leading-none">${chance}%</div>
+                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <div class="font-mono font-bold ${textColor} text-xl sm:text-3xl leading-none">${chance}%</div>
                     <button type="button" ${turnLocked ? 'disabled' : ''} onclick="Combat.moveSelection(1)" class="vats-cycle-btn px-2 py-0.5 border border-green-600 text-green-200 hover:border-[#39ff14] rounded font-bold" aria-label="Nächstes Körperteil">▶</button>
                 </div>
             </div>
-            <div class="w-full h-2 bg-green-950/90 border border-green-700/80 rounded-sm overflow-hidden my-1.5">
+            <div class="w-full h-1.5 sm:h-2 bg-green-950/90 border border-green-700/80 rounded-sm overflow-hidden my-1 sm:my-1.5">
                 <div class="h-full ${barColor} transition-all duration-200" style="width: ${chance}%"></div>
             </div>
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:text-base font-mono text-green-200">
+            <div class="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-0.5 text-xs sm:text-base font-mono text-green-200">
                 <span class="text-yellow-300 font-bold">${pMod.effectiveDmgMult}× (${dmgEstTxt})</span>
                 ${critEstTxt ? `<span class="text-cyan-300 font-bold">${critEstTxt}</span>` : ''}
                 ${armorNote}
                 ${isCounterPart ? '<span class="border border-cyan-400 bg-cyan-950/80 text-cyan-200 px-1.5 py-0.5 text-xs sm:text-sm font-bold animate-pulse">🛡️ KONTER! +15% DMG</span>' : ''}
                 ${isCrippled ? '<span class="border border-yellow-400 bg-yellow-950/60 text-yellow-200 px-1.5 py-0.5 text-xs sm:text-sm font-bold">GETROFFEN</span>' : ''}
             </div>
-            ${part.tag ? `<div class="text-xs sm:text-sm font-mono text-green-300 mt-1">${part.tag}</div>` : ''}
-            <button type="button" ${turnLocked ? 'disabled' : ''} onclick="UI.triggerVatsAttack(${selIdx}, ${chance})" class="mt-2 w-full py-1.5 px-3 border-2 ${turnLocked ? 'border-green-900 text-green-700 opacity-55 cursor-not-allowed' : 'border-[#39ff14] bg-green-950/65 text-[#39ff14] hover:bg-[#39ff14] hover:text-black'} font-bold text-base sm:text-lg tracking-wider uppercase transition-colors rounded-sm">
+            ${part.tag ? `<div class="text-xs sm:text-sm font-mono text-green-300 mt-0.5 sm:mt-1">${part.tag}</div>` : ''}
+            <button type="button" ${turnLocked ? 'disabled' : ''} onclick="UI.triggerVatsAttack(${selIdx}, ${chance})" class="vats-fire-btn mt-1.5 sm:mt-2 w-full py-1.5 px-3 border-2 ${turnLocked ? 'border-green-900 text-green-700 opacity-55 cursor-not-allowed' : 'border-[#39ff14] bg-green-950/65 text-[#39ff14] hover:bg-[#39ff14] hover:text-black'} font-bold text-base sm:text-lg tracking-wider uppercase transition-colors rounded-sm">
                 🎯 FEUERN: ${this._shortPartLabel(part)} (${chance}%)
             </button>
         `;
@@ -781,8 +784,9 @@ Object.assign(UI, {
 
             const svgLines = layout.map((pos, idx) => {
                 const isSelected = idx === selectedIdx;
+                const lineX = pos.bx <= 32 ? 12 : (pos.bx >= 68 ? 88 : pos.bx);
                 return `
-                    <line x1="${pos.ax}" y1="${pos.ay}" x2="${pos.bx}" y2="${pos.by}" stroke="${isSelected ? '#facc15' : '#39ff14'}" stroke-opacity="${isSelected ? '0.92' : '0.55'}" stroke-width="${isSelected ? '1.1' : '0.7'}" stroke-dasharray="${isSelected ? '0' : '2 1.5'}"/>
+                    <line x1="${pos.ax}" y1="${pos.ay}" x2="${lineX}" y2="${pos.by}" stroke="${isSelected ? '#facc15' : '#39ff14'}" stroke-opacity="${isSelected ? '0.92' : '0.55'}" stroke-width="${isSelected ? '1.1' : '0.7'}" stroke-dasharray="${isSelected ? '0' : '2 1.5'}"/>
                     <circle data-vats-anchor="${idx}" cx="${pos.ax}" cy="${pos.ay}" r="${isSelected ? '2.4' : '1.7'}" fill="${isSelected ? '#facc15' : '#39ff14'}" stroke="#020802" stroke-width="0.6" class="${isSelected ? 'vats-anchor-selected' : ''}"/>
                 `;
             }).join('');
@@ -808,8 +812,22 @@ Object.assign(UI, {
                 btn.disabled = turnLocked;
                 btn.setAttribute('data-vats-node', String(index));
                 btn.style.top = `${pos.by}%`;
-                btn.style.left = `${pos.bx}%`;
-                btn.style.transform = 'translate(-50%, -50%)';
+                if (pos.bx <= 32) {
+                    btn.style.left = '2.5%';
+                    btn.style.right = 'auto';
+                    btn.style.transform = 'translate(0, -50%)';
+                    btn.setAttribute('data-vats-align', 'left');
+                } else if (pos.bx >= 68) {
+                    btn.style.left = 'auto';
+                    btn.style.right = '2.5%';
+                    btn.style.transform = 'translate(0, -50%)';
+                    btn.setAttribute('data-vats-align', 'right');
+                } else {
+                    btn.style.left = `${pos.bx}%`;
+                    btn.style.right = 'auto';
+                    btn.style.transform = 'translate(-50%, -50%)';
+                    btn.setAttribute('data-vats-align', 'center');
+                }
                 btn.title = `${part.name} · ${chance}% · ${pMod.effectiveDmgMult}× DMG`;
                 btn.setAttribute('aria-label', `${part.name}: ${chance}% Trefferchance`);
                 btn.onclick = (e) => {
