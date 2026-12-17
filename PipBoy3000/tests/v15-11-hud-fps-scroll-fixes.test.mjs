@@ -68,8 +68,8 @@ test('v15.11: Quickbar-Labels sind auf Mobile einklappbar & Worldmap-Confirm-But
     'worldmap.html nutzt .worldmap-confirm-actions');
   assert.match(styleCss, /@media\s*\(max-width:\s*639px\)[\s\S]*#map-view #hud-quickbar \.hud-qb-label\s*\{\s*display:\s*none/,
     'Mobile Map blendet lange Quickbar-Wörter zugunsten kompakter Icons aus');
-  assert.match(styleCss, /@media\s*\(max-width:\s*639px\)[\s\S]*\[data-vats-root="1"\]\s+\.vats-monster-frame[\s\S]*\[data-vats-root="1"\]\s+\.vats-chip-strip\s*\{\s*display:\s*none/,
-    'Mobile Combat komprimiert Monster-Frame und blendet doppelte Chip-Leiste aus');
+  assert.match(styleCss, /@media\s*\(max-width:\s*639px\)[\s\S]*\[data-vats-root="1"\]\s+\.vats-monster-frame[\s\S]*\[data-vats-root="1"\]\s+\.vats-chip-strip\s*\{\s*display:\s*flex/,
+    'Mobile Combat dimensioniert Monster-Frame ausgewogen und hält kompakte Chip-Leiste sichtbar');
 });
 
 test('v15.11: Perks-Vergabe bewahrt Scroll-Position im Charakterfenster', () => {

@@ -2,17 +2,17 @@
   "version": "15.11",
   "scripts": 47,
   "bytes": {
-    "js": 1757261,
+    "js": 1757789,
     "admin": 485939,
     "patchArchive": 87204,
-    "css": 99764,
-    "styleCss": 105327,
+    "css": 100508,
+    "styleCss": 106508,
     "html": 53367
   },
   "sha256": {
-    "js": "88f41a356b43898d",
+    "js": "abc7dbfb90ab17ae",
     "patchArchive": "4a1b8407c8a4f036",
-    "css": "7f5b63c7cbb2d53b",
-    "styleCss": "55c34b97a9253149"
+    "css": "b8135f5de45d3f50",
+    "styleCss": "ea252c378fd97e98"
   }
 }
