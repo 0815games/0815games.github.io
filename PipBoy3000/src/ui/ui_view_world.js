@@ -1,5 +1,23 @@
 // [2026-02-21 06:30:00] ui_view_world.js - Dynamic POIs Fix
 
+let _wmIdleTimer = null;
+function _wmWakeRender(uiObj) {
+    if (_wmIdleTimer !== null) {
+        clearTimeout(_wmIdleTimer);
+        _wmIdleTimer = null;
+        if (uiObj && uiObj.mapState) uiObj.mapState.rafScheduled = false;
+    }
+    if (uiObj && uiObj.mapState && !uiObj.mapState.rafScheduled && typeof requestAnimationFrame === 'function') {
+        uiObj.mapState.rafScheduled = true;
+        requestAnimationFrame(() => {
+            if (uiObj.mapState) uiObj.mapState.rafScheduled = false;
+            if (typeof Game !== 'undefined' && Game && Game.state && Game.state.view === 'worldmap') {
+                uiObj.renderWorldMap();
+            }
+        });
+    }
+}
+
 Object.assign(UI, {
     mapState: {
         offsetX: 0, offsetY: 0,
@@ -9,7 +27,11 @@ Object.assign(UI, {
         pinchStartDist: 0, pinchStartScale: 3,
         needsRender: true,
         centeredOnce: false,
-        worldBuffer: null, 
+        worldBuffer: null,
+        topoBuffer: null,
+        topoSeed: null,
+        lastRenderTime: 0,
+        rafScheduled: false,
         lastExploredCount: 0,
         lastExploredSig: ''
     },
@@ -70,6 +92,7 @@ Object.assign(UI, {
                 const dist = Math.hypot(e.clientX - (karte.downX ?? e.clientX), e.clientY - (karte.downY ?? e.clientY));
                 if (dist > (karte.maxBewegt || 0)) karte.maxBewegt = dist;
                 karte.needsRender = true;
+                _wmWakeRender(this);
             }
         };
 
@@ -119,6 +142,7 @@ Object.assign(UI, {
             karte.offsetY = my - ((my - karte.offsetY) / karte.scale) * newScale;
             karte.scale = newScale;
             karte.needsRender = true;
+            _wmWakeRender(this);
         };
 
         cvs.ontouchstart = (e) => {
@@ -160,6 +184,7 @@ Object.assign(UI, {
                 );
                 if (dist > (karte.maxBewegt || 0)) karte.maxBewegt = dist;
                 karte.needsRender = true;
+                _wmWakeRender(this);
             } else if(karte.isPinching && e.touches.length === 2) {
                 const newDist = this.getTouchDistance(e.touches[0], e.touches[1]);
                 const scaleRatio = newDist / karte.pinchStartDist;
@@ -172,6 +197,7 @@ Object.assign(UI, {
                 karte.offsetY = my - ((my - karte.offsetY) / karte.scale) * newScale;
                 karte.scale = newScale;
                 karte.needsRender = true;
+                _wmWakeRender(this);
             }
         };
         
@@ -219,16 +245,129 @@ Object.assign(UI, {
 
         const mapW = Game.MAP_W || 50;
         const mapH = Game.MAP_H || 50;
-        const totalW = (Game.WORLD_W || 1) * mapW; 
-        const totalH = (Game.WORLD_H || 1) * mapH;
+        const totalW = (Game.WORLD_W || 10) * mapW;
+        const totalH = (Game.WORLD_H || 10) * mapH;
+        const worldSeed = (typeof WorldGen !== 'undefined' && Number.isFinite(Number(WorldGen._seed)))
+            ? Number(WorldGen._seed)
+            : (Game.state.worldSeed || 12345);
+
+        // Vorkriegs-Höhenlinien-/Topo-Scan einmalig pro Seed erzeugen (unterhalb des Nebels)
+        if (!this.mapState.topoBuffer || this.mapState.topoSeed !== worldSeed ||
+            this.mapState.topoBuffer.width !== totalW || this.mapState.topoBuffer.height !== totalH) {
+            const tb = this.mapState.topoBuffer || document.createElement('canvas');
+            tb.width = totalW;
+            tb.height = totalH;
+            const tctx = tb.getContext('2d');
+            if (tctx) {
+                tctx.fillStyle = '#030804';
+                tctx.fillRect(0, 0, totalW, totalH);
+                const wg = typeof WorldGen !== 'undefined' ? WorldGen : null;
+                if (wg && typeof wg.getElevationAtGlobal === 'function' && typeof tctx.createImageData === 'function') {
+                    const img = tctx.createImageData(totalW, totalH);
+                    const data = img.data;
+                    // Vorab Elevation-Gitter mit 2px-Schritt berechnen und bilinear interpolieren für sofortigen Aufbau
+                    const step = 2;
+                    const gw = Math.ceil(totalW / step) + 2;
+                    const gh = Math.ceil(totalH / step) + 2;
+                    const elevGrid = new Float32Array(gw * gh);
+                    for (let gy = 0; gy < gh; gy++) {
+                        for (let gx = 0; gx < gw; gx++) {
+                            elevGrid[gy * gw + gx] = wg.getElevationAtGlobal(gx * step, gy * step);
+                        }
+                    }
+                    const sampleElev = (x, y) => {
+                        const fx = x / step;
+                        const fy = y / step;
+                        const ix = Math.floor(fx);
+                        const iy = Math.floor(fy);
+                        const tx = fx - ix;
+                        const ty = fy - iy;
+                        const a = elevGrid[iy * gw + ix];
+                        const b = elevGrid[iy * gw + ix + 1];
+                        const c = elevGrid[(iy + 1) * gw + ix];
+                        const d = elevGrid[(iy + 1) * gw + ix + 1];
+                        return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+                    };
+                    for (let y = 0; y < totalH; y++) {
+                        for (let x = 0; x < totalW; x++) {
+                            const e = sampleElev(x, y);
+                            const eW = x > 0 ? sampleElev(x - 1, y) : e;
+                            const eN = y > 0 ? sampleElev(x, y - 1) : e;
+                            // NW-Schräglicht-Hillshade + Iso-Höhenlinien
+                            const slope = (e - eW) * 8.0 + (e - eN) * 8.0;
+                            const shade = Math.max(-14, Math.min(20, slope * 14));
+                            const band = Math.floor(e * 13);
+                            const isContour = (x > 0 && Math.floor(eW * 13) !== band) || (y > 0 && Math.floor(eN * 13) !== band);
+                            const isRiver = wg.isGlobalRiver ? wg.isGlobalRiver(x, y) : false;
+                            const idx = (y * totalW + x) * 4;
+                            if (isRiver) {
+                                data[idx] = 10;
+                                data[idx + 1] = 48;
+                                data[idx + 2] = 52;
+                                data[idx + 3] = 255;
+                            } else if (isContour) {
+                                data[idx] = 18;
+                                data[idx + 1] = Math.min(130, Math.round(72 + e * 48));
+                                data[idx + 2] = 26;
+                                data[idx + 3] = 255;
+                            } else {
+                                const baseG = Math.round(12 + e * 24 + shade);
+                                data[idx] = Math.max(2, Math.round(baseG * 0.25));
+                                data[idx + 1] = Math.max(8, Math.min(68, baseG));
+                                data[idx + 2] = Math.max(4, Math.round(baseG * 0.35));
+                                data[idx + 3] = 255;
+                            }
+                        }
+                    }
+                    tctx.putImageData(img, 0, 0);
+
+                    // Krater-Messringe als schwache Vorkriegs-Gefahrenkreise im Nebel
+                    if (Array.isArray(wg._craters)) {
+                        tctx.save();
+                        tctx.strokeStyle = 'rgba(234, 179, 8, 0.28)';
+                        tctx.lineWidth = 1;
+                        if (typeof tctx.setLineDash === 'function') tctx.setLineDash([3, 3]);
+                        for (const c of wg._craters) {
+                            tctx.beginPath();
+                            tctx.arc(c.cx, c.cy, c.radius, 0, Math.PI * 2);
+                            tctx.stroke();
+                        }
+                        if (typeof tctx.setLineDash === 'function') tctx.setLineDash([]);
+                        tctx.restore();
+                    }
+
+                    // Vorkriegs-Überlandstraßen-Spur (gestrichelt, dunkelgrün)
+                    if (wg.sectorRoads && typeof wg.sectorRoads === 'object') {
+                        tctx.save();
+                        tctx.strokeStyle = 'rgba(57, 255, 20, 0.20)';
+                        tctx.lineWidth = 1.2;
+                        if (typeof tctx.setLineDash === 'function') tctx.setLineDash([4, 4]);
+                        tctx.beginPath();
+                        for (const [k, dirs] of Object.entries(wg.sectorRoads)) {
+                            const [rx, ry] = k.split(',').map(Number);
+                            if (!Array.isArray(dirs) || !Number.isFinite(rx) || !Number.isFinite(ry)) continue;
+                            const cx = rx * mapW + mapW / 2;
+                            const cy = ry * mapH + mapH / 2;
+                            if (dirs.includes('E')) { tctx.moveTo(cx, cy); tctx.lineTo((rx + 1) * mapW + mapW / 2, cy); }
+                            if (dirs.includes('S')) { tctx.moveTo(cx, cy); tctx.lineTo(cx, (ry + 1) * mapH + mapH / 2); }
+                        }
+                        tctx.stroke();
+                        if (typeof tctx.setLineDash === 'function') tctx.setLineDash([]);
+                        tctx.restore();
+                    }
+                }
+            }
+            this.mapState.topoBuffer = tb;
+            this.mapState.topoSeed = worldSeed;
+            this.mapState.needsRender = true;
+        }
 
         if(!this.mapState.worldBuffer) {
             this.mapState.worldBuffer = document.createElement('canvas');
             this.mapState.worldBuffer.width = totalW;
             this.mapState.worldBuffer.height = totalH;
             const ctx = this.mapState.worldBuffer.getContext('2d');
-            ctx.fillStyle = "#000000"; 
-            ctx.fillRect(0, 0, totalW, totalH);
+            if (ctx && typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, totalW, totalH);
             this.mapState.lastExploredCount = 0;
             this.mapState.lastExploredSig = '';
         }
@@ -242,14 +381,27 @@ Object.assign(UI, {
         }
         const rev = (typeof window !== 'undefined' && window.ExploredCodec) ? window.ExploredCodec.rev : 0;
         const sig = `${rev}:${keys.length}:${lenSum}`;
-        if (sig === this.mapState.lastExploredSig) return;
+        if (sig === this.mapState.lastExploredSig && (!this.mapState.worldSeedPainted || this.mapState.worldSeedPainted === worldSeed)) return;
+
+        // Bei Seedwechsel / Zurücksetzen sauber neu aufbauen
+        if (typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, totalW, totalH);
 
         const colors = {
-            '.': '#4a4036', ',': '#6b7078', '_': '#b38440', '"': '#235917', 
-            ';': '#2d4a22', '~': '#2244aa', '^': '#7a6c5a', 'Y': '#3d4147', 
-            '#': '#222222', '=': '#5a5d62', '+': '#654321', 't': '#12380c', 
+            '.': '#52473c', ',': '#747982', '_': '#c49248', '"': '#28661b',
+            ';': '#335527', '~': '#1e48b8', '^': '#887863', 'Y': '#4b5058',
+            '#': '#2b2d30', '=': '#686c73', '+': '#8b5e34', 't': '#184a10',
             'V': '#ffcc00', 'C': '#ff4400', 'O': '#22d3ee', 'Z': '#facc15', 'G': '#cccccc', 'X': '#8B4513',
             'S': '#00e5ff', 'H': '#a855f7', 'A': '#ef4444', 'R': '#f97316', 'K': '#39ff14'
+        };
+
+        const paintPixel = (gx, gy, ch) => {
+            ctx.fillStyle = colors[ch] || '#52473c';
+            ctx.fillRect(gx, gy, 1, 1);
+            // 2.5D-Relief-Schattierung für erhabene Strukturen auf der Weltkarte
+            if (ch === 'Y' || ch === '^' || ch === '#' || ch === 't') {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+                ctx.fillRect(gx, gy + 1, 1, 1);
+            }
         };
 
         keys.forEach(key => {
@@ -266,8 +418,7 @@ Object.assign(UI, {
                     if (ch === ' ') continue;
                     const lx = idx % mapW;
                     const ly = Math.floor(idx / mapW);
-                    ctx.fillStyle = colors[ch] || '#4a4036';
-                    ctx.fillRect(sx * mapW + lx, sy * mapH + ly, 1, 1);
+                    paintPixel(sx * mapW + lx, sy * mapH + ly, ch);
                 }
                 return;
             }
@@ -279,16 +430,12 @@ Object.assign(UI, {
             if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(lx) || !Number.isFinite(ly)) return;
             
             const tileChar = Game.state.explored[key];
-            
-            const gx = sx * mapW + lx;
-            const gy = sy * mapH + ly;
-            
-            ctx.fillStyle = colors[tileChar] || '#4a4036'; 
-            ctx.fillRect(gx, gy, 1, 1);
+            paintPixel(sx * mapW + lx, sy * mapH + ly, tileChar);
         });
 
         this.mapState.lastExploredCount = keys.length;
         this.mapState.lastExploredSig = sig;
+        this.mapState.worldSeedPainted = worldSeed;
         this.mapState.needsRender = true;
     },
 
@@ -687,16 +834,32 @@ Object.assign(UI, {
         }
 
         this.updateWorldBuffer();
+        const now = Date.now();
+        this.mapState.lastRenderTime = now;
+        this.mapState.needsRender = false;
 
         // 1. Background
-        ctx.fillStyle = "#050a05"; 
+        ctx.fillStyle = "#030704"; 
         ctx.fillRect(0, 0, rect.width, rect.height);
 
         const s = this.mapState.scale;
         const ox = this.mapState.offsetX;
         const oy = this.mapState.offsetY;
+        const worldW = (Game.WORLD_W || 10) * (Game.MAP_W || 50) * s;
+        const worldH = (Game.WORLD_H || 10) * (Game.MAP_H || 50) * s;
 
-        // 2. Buffer zeichnen
+        // 2a. Vorkriegs-Topo-Scan im unerkundeten Nebel (pro Seed einzigartig)
+        if (this.mapState.topoBuffer) {
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(
+                this.mapState.topoBuffer,
+                ox, oy,
+                this.mapState.topoBuffer.width * s,
+                this.mapState.topoBuffer.height * s
+            );
+        }
+
+        // 2b. Erkundete Gebiete vollfarbig mit 2.5D-Relief überlagern
         if (this.mapState.worldBuffer) {
             ctx.imageSmoothingEnabled = false;
             ctx.drawImage(
@@ -705,6 +868,105 @@ Object.assign(UI, {
                 this.mapState.worldBuffer.width * s, 
                 this.mapState.worldBuffer.height * s
             );
+        }
+
+        // 2c. Live-Karawanenroute & aktiver Handelszug-Marker
+        if (typeof WorldGen !== 'undefined' && typeof WorldGen.getCaravanRoute === 'function') {
+            const route = WorldGen.getCaravanRoute();
+            const mapW = Game.MAP_W || 50;
+            const mapH = Game.MAP_H || 50;
+            if (Array.isArray(route) && route.length > 1) {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(250, 204, 21, 0.34)';
+                ctx.lineWidth = Math.max(1.2, s * 0.45);
+                if (typeof ctx.setLineDash === 'function') {
+                    ctx.setLineDash([6, 5]);
+                    ctx.lineDashOffset = -(now / 90);
+                }
+                ctx.beginPath();
+                route.forEach((pt, idx) => {
+                    const rx = (pt.x * mapW + mapW / 2) * s + ox;
+                    const ry = (pt.y * mapH + mapH / 2) * s + oy;
+                    if (idx === 0) ctx.moveTo(rx, ry);
+                    else ctx.lineTo(rx, ry);
+                });
+                ctx.stroke();
+                if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+                ctx.restore();
+            }
+            if (typeof WorldGen.getActiveCaravanSector === 'function') {
+                const car = WorldGen.getActiveCaravanSector(Game.state.worldMinutes || 0);
+                if (car) {
+                    const cx = (car.x * mapW + mapW * 0.5) * s + ox;
+                    const cy = (car.y * mapH + mapH * 0.5) * s + oy;
+                    if (cx > -40 && cx < rect.width + 40 && cy > -40 && cy < rect.height + 40) {
+                        const cPulse = 7 + Math.sin(now / 260) * 2;
+                        ctx.save();
+                        ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+                        ctx.beginPath(); ctx.arc(cx, cy, cPulse + 3, 0, Math.PI * 2); ctx.fill();
+                        ctx.fillStyle = 'rgba(24, 16, 4, 0.92)';
+                        ctx.strokeStyle = '#fde047';
+                        ctx.lineWidth = 1.4;
+                        ctx.beginPath();
+                        ctx.moveTo(cx, cy - cPulse);
+                        ctx.lineTo(cx + cPulse, cy);
+                        ctx.lineTo(cx, cy + cPulse);
+                        ctx.lineTo(cx - cPulse, cy);
+                        ctx.lineTo(cx, cy - cPulse);
+                        if (typeof ctx.closePath === 'function') ctx.closePath();
+                        ctx.fill();
+                        ctx.stroke();
+                        ctx.font = 'bold 10px VT323, monospace';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillStyle = '#fde047';
+                        ctx.fillText('🐫', cx, cy + 0.5);
+                        ctx.restore();
+                    }
+                }
+            }
+        }
+
+        // 2d. Aktive Wetterfronten & treibende RAD-Wolken über der Weltkarte
+        const wxStatus = (typeof window !== 'undefined' && window.WorldWeather && typeof window.WorldWeather.getStatus === 'function')
+            ? window.WorldWeather.getStatus(Game.state)
+            : null;
+        if (wxStatus && wxStatus.kind !== 'clear' && typeof ctx.rect === 'function' && typeof ctx.clip === 'function') {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(ox, oy, worldW, worldH);
+            ctx.clip();
+            const bandColor = wxStatus.kind === 'radstorm'
+                ? 'rgba(132, 204, 22, 0.14)'
+                : (wxStatus.kind === 'rain' ? 'rgba(56, 189, 248, 0.12)' : 'rgba(217, 119, 6, 0.12)');
+            const drift = ((now / 70) % (worldW + worldH));
+            ctx.fillStyle = bandColor;
+            for (let b = -2; b < 5; b++) {
+                const bx = ox + ((drift + b * (worldW * 0.36)) % (worldW + 180)) - 120;
+                ctx.beginPath();
+                if (typeof ctx.ellipse === 'function') {
+                    ctx.ellipse(bx, oy + worldH * (0.22 + (b % 3) * 0.28), Math.max(40, worldW * 0.22), Math.max(18, worldH * 0.10), -0.32, 0, Math.PI * 2);
+                } else {
+                    ctx.rect(bx - 50, oy + worldH * 0.25, 100, 40);
+                }
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+        if (Array.isArray(Game.state.radClouds) && Game.state.radClouds.length > 0) {
+            const mapW = Game.MAP_W || 50;
+            const mapH = Game.MAP_H || 50;
+            ctx.save();
+            for (const w of Game.state.radClouds) {
+                if (!w || !w.sektor) continue;
+                const wx = (w.sektor.x * mapW + w.x) * s + ox;
+                const wy = (w.sektor.y * mapH + w.y) * s + oy;
+                if (wx < -20 || wx > rect.width + 20 || wy < -20 || wy > rect.height + 20) continue;
+                const rr = Math.max(3, (w.radius || 2) * s * 1.15 + Math.sin(now / 500 + w.x) * 1.2);
+                ctx.fillStyle = 'rgba(132, 255, 70, 0.24)';
+                ctx.beginPath(); ctx.arc(wx, wy, rr, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
         }
 
         // 3. Grid & Sektor-Rahmen
@@ -722,8 +984,6 @@ Object.assign(UI, {
         ctx.stroke();
 
         // Weltgrenzen hervorheben
-        const worldW = (Game.WORLD_W || 10) * (Game.MAP_W || 50) * s;
-        const worldH = (Game.WORLD_H || 10) * (Game.MAP_H || 50) * s;
         ctx.strokeStyle = "rgba(57, 255, 20, 0.45)";
         ctx.lineWidth = 2;
         if (typeof ctx.strokeRect === 'function') ctx.strokeRect(ox, oy, worldW, worldH);
@@ -1017,12 +1277,34 @@ Object.assign(UI, {
             }
         }
 
+        // 5c. Dezente CRT-Scanline & Pip-Boy-Raster-Sweep über der Weltkarte
+        const sweepY = ((now / 28) % (rect.height + 40)) - 20;
+        ctx.fillStyle = 'rgba(57, 255, 20, 0.04)';
+        ctx.fillRect(0, sweepY, rect.width, 14);
+
         // 6. Compass & Text
         this.drawCompass(ctx, rect.width, rect.height);
         this.updateLocationText();
         if (typeof this.updateActiveWorldTargetBanner === 'function') this.updateActiveWorldTargetBanner();
 
-        if(Game.state.view === 'worldmap') requestAnimationFrame(() => this.renderWorldMap());
+        if (Game.state.view === 'worldmap' && !this.mapState.rafScheduled) {
+            this.mapState.rafScheduled = true;
+            const scheduleNext = () => {
+                _wmIdleTimer = null;
+                this.mapState.rafScheduled = false;
+                if (Game && Game.state && Game.state.view === 'worldmap') {
+                    this.renderWorldMap();
+                }
+            };
+            if (this.mapState.isDragging || this.mapState.isPinching || this.mapState.needsRender) {
+                requestAnimationFrame(scheduleNext);
+            } else {
+                _wmIdleTimer = setTimeout(() => {
+                    _wmIdleTimer = null;
+                    requestAnimationFrame(scheduleNext);
+                }, 45);
+            }
+        }
     },
 
     drawCompass: function(ctx, w, h) {

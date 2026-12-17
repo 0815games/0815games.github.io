@@ -58,6 +58,133 @@ function getBiomeBlendAtTile(game, x, y, biomeCtx) {
 
 // Modul-lokaler Engine-Status (haelt Object.keys(Game) fuer Coop-Guards unveraendert).
 const _FOG_STATIC_TILES = new Set(['V', 'C', 'O', 'Z', 'G', 'S', 'H', 'A', 'R', 'K', 'N', 'X', 'v', 'E', 'B']);
+let _cacheDpr = 1;
+
+function _getSectorBiomeCtx(game) {
+    const dLvl = game && game.state ? (game.state.dungeonLevel || 0) : 0;
+    if (dLvl > 0 || !game || !game.state || !game.state.sector) return null;
+    const sx = Number(game.state.sector.x || 0);
+    const sy = Number(game.state.sector.y || 0);
+    const wg = typeof WorldGen !== 'undefined' ? WorldGen : null;
+    const center = game.state.currentBiome || (wg && wg.getSectorBiome ? wg.getSectorBiome(sx, sy) : 'wasteland');
+    return {
+        center,
+        west: (wg && wg.getSectorBiome && sx > 0) ? wg.getSectorBiome(sx - 1, sy) : center,
+        east: (wg && wg.getSectorBiome && sx < 9) ? wg.getSectorBiome(sx + 1, sy) : center,
+        north: (wg && wg.getSectorBiome && sy > 0) ? wg.getSectorBiome(sx, sy - 1) : center,
+        south: (wg && wg.getSectorBiome && sy < 9) ? wg.getSectorBiome(sx, sy + 1) : center
+    };
+}
+
+function _drawObliqueShoreline(ctx, x, y, map, ts, mw, mh, biomeCtx, game) {
+    const px = x * ts;
+    const py = y * ts;
+    const isWaterOrBridge = (tx, ty) => {
+        if (tx < 0 || ty < 0 || tx >= mw || ty >= mh) return true;
+        const ch = map[ty][tx];
+        return ch === '~' || ch === '+';
+    };
+    const nWater = isWaterOrBridge(x, y - 1);
+    const sWater = isWaterOrBridge(x, y + 1);
+    const wWater = isWaterOrBridge(x - 1, y);
+    const eWater = isWaterOrBridge(x + 1, y);
+
+    const dominant = biomeCtx ? getBiomeBlendAtTile(game, x, y, biomeCtx).dominant : (game?.state?.currentBiome || 'wasteland');
+    const bankTop = dominant === 'desert' ? '#9c7d48' : (dominant === 'swamp' ? '#364a2b' : '#584b3a');
+    const bankShade = dominant === 'desert' ? '#6b532d' : '#2a2219';
+
+    if (!nWater) {
+        // 2.5D-Nordböschung: Erdkante + dunkler Uferschatten ins Wasser
+        ctx.fillStyle = bankTop;
+        ctx.fillRect(px, py, ts, 4);
+        ctx.fillStyle = bankShade;
+        ctx.fillRect(px, py + 4, ts, 3);
+        ctx.fillStyle = 'rgba(0, 10, 28, 0.42)';
+        ctx.fillRect(px, py + 7, ts, 4);
+    }
+    if (!sWater) {
+        ctx.fillStyle = bankTop;
+        ctx.fillRect(px, py + ts - 4, ts, 4);
+        ctx.fillStyle = 'rgba(155, 220, 255, 0.16)';
+        ctx.fillRect(px, py + ts - 6, ts, 2);
+    }
+    if (!wWater) {
+        ctx.fillStyle = bankTop;
+        ctx.fillRect(px, py, 3.5, ts);
+        ctx.fillStyle = 'rgba(0, 10, 28, 0.25)';
+        ctx.fillRect(px + 3.5, py, 2.5, ts);
+    }
+    if (!eWater) {
+        ctx.fillStyle = bankTop;
+        ctx.fillRect(px + ts - 3.5, py, 3.5, ts);
+    }
+}
+
+function _drawTerrainCastShadow(ctx, x, y, map, ts, mw, mh) {
+    const px = x * ts;
+    const py = y * ts;
+    const cur = map[y]?.[x];
+    if (!cur || cur === '#' || cur === '^' || cur === 'Y') return;
+    const nTile = y > 0 ? map[y - 1]?.[x] : null;
+    const wTile = x > 0 ? map[y]?.[x - 1] : null;
+    const nwTile = (x > 0 && y > 0) ? map[y - 1]?.[x - 1] : null;
+
+    const tall = t => t === '#' || t === '^' || t === 'Y';
+    if (tall(nTile)) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+        ctx.fillRect(px, py, ts, 7);
+    }
+    if (tall(wTile)) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        ctx.fillRect(px, py, 6, ts);
+    }
+    if (tall(nwTile) && !tall(nTile) && !tall(wTile)) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+        ctx.fillRect(px, py, 5, 5);
+    }
+}
+
+function _drawSectorEdgeHints(ctx, game, startX, startY, endX, endY, time) {
+    if (!game || !game.state || (game.state.dungeonLevel || 0) > 0 || !game.state.player) return;
+    const ts = game.TILE;
+    const mw = game.MAP_W || 50;
+    const mh = game.MAP_H || 50;
+    const p = game.state.player;
+    const pulse = 0.28 + Math.abs(Math.sin((time || 0) / 360)) * 0.35;
+
+    ctx.save();
+    if (p.x <= 4 && startX <= 1) {
+        const g = ctx.createLinearGradient(0, 0, ts * 1.4, 0);
+        g.addColorStop(0, `rgba(57, 255, 20, ${(pulse * 0.45).toFixed(2)})`);
+        g.addColorStop(1, 'rgba(57, 255, 20, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, startY * ts, ts * 1.4, (endY - startY) * ts);
+    }
+    if (p.x >= mw - 5 && endX >= mw - 1) {
+        const rx = mw * ts;
+        const g = ctx.createLinearGradient(rx, 0, rx - ts * 1.4, 0);
+        g.addColorStop(0, `rgba(57, 255, 20, ${(pulse * 0.45).toFixed(2)})`);
+        g.addColorStop(1, 'rgba(57, 255, 20, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(rx - ts * 1.4, startY * ts, ts * 1.4, (endY - startY) * ts);
+    }
+    if (p.y <= 4 && startY <= 1) {
+        const g = ctx.createLinearGradient(0, 0, 0, ts * 1.4);
+        g.addColorStop(0, `rgba(57, 255, 20, ${(pulse * 0.45).toFixed(2)})`);
+        g.addColorStop(1, 'rgba(57, 255, 20, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(startX * ts, 0, (endX - startX) * ts, ts * 1.4);
+    }
+    if (p.y >= mh - 5 && endY >= mh - 1) {
+        const by = mh * ts;
+        const g = ctx.createLinearGradient(0, by, 0, by - ts * 1.4);
+        g.addColorStop(0, `rgba(57, 255, 20, ${(pulse * 0.45).toFixed(2)})`);
+        g.addColorStop(1, 'rgba(57, 255, 20, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(startX * ts, by - ts * 1.4, (endX - startX) * ts, ts * 1.4);
+    }
+    ctx.restore();
+}
 
 function _roundRectPath(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -417,10 +544,14 @@ Object.assign(Game, {
     weatherParticles: [], 
 
     initCache: function() {
+        const dpr = (typeof window !== 'undefined' && window.devicePixelRatio)
+            ? Math.min(2, Math.max(1, window.devicePixelRatio))
+            : 1;
+        _cacheDpr = dpr;
         this.cacheCanvas = document.createElement('canvas');
-        this.cacheCanvas.width = this.MAP_W * this.TILE;
-        this.cacheCanvas.height = this.MAP_H * this.TILE;
-        this.cacheCtx = this.cacheCanvas.getContext('2d'); 
+        this.cacheCanvas.width = Math.round(this.MAP_W * this.TILE * dpr);
+        this.cacheCanvas.height = Math.round(this.MAP_H * this.TILE * dpr);
+        this.cacheCtx = this.cacheCanvas.getContext('2d');
     },
 
     pseudoRand: function(x, y) {
@@ -471,45 +602,55 @@ Object.assign(Game, {
         const ctx = this.cacheCtx; 
         if(!ctx) return;
         const map = this.state.currentMap;
-        
-        ctx.fillStyle = "#0d0d0d"; 
-        ctx.fillRect(0, 0, this.cacheCanvas.width, this.cacheCanvas.height); 
-        
-        if(!map) return;
+        const cacheScale = (this.cacheCanvas && this.MAP_W && this.TILE)
+            ? Math.max(1, this.cacheCanvas.width / (this.MAP_W * this.TILE))
+            : 1;
+        _cacheDpr = cacheScale;
 
-        const dLvl = this.state?.dungeonLevel || 0;
-        let biomeCtx = null;
-        if (dLvl <= 0 && this.state?.sector) {
-            const sx = Number(this.state.sector.x || 0);
-            const sy = Number(this.state.sector.y || 0);
-            const wg = typeof WorldGen !== 'undefined' ? WorldGen : null;
-            const center = this.state.currentBiome || (wg && wg.getSectorBiome ? wg.getSectorBiome(sx, sy) : 'wasteland');
-            biomeCtx = {
-                center,
-                west: (wg && wg.getSectorBiome && sx > 0) ? wg.getSectorBiome(sx - 1, sy) : center,
-                east: (wg && wg.getSectorBiome && sx < 9) ? wg.getSectorBiome(sx + 1, sy) : center,
-                north: (wg && wg.getSectorBiome && sy > 0) ? wg.getSectorBiome(sx, sy - 1) : center,
-                south: (wg && wg.getSectorBiome && sy < 9) ? wg.getSectorBiome(sx, sy + 1) : center
-            };
+        ctx.save();
+        if (typeof ctx.setTransform === 'function') ctx.setTransform(cacheScale, 0, 0, cacheScale, 0, 0);
+        ctx.fillStyle = "#0d0d0d";
+        ctx.fillRect(0, 0, this.MAP_W * this.TILE, this.MAP_H * this.TILE);
+        
+        if(!map) {
+            ctx.restore();
+            return;
         }
 
-        for(let y=0; y<this.MAP_H; y++) {
-            for(let x=0; x<this.MAP_W; x++) {
+        const dLvl = this.state?.dungeonLevel || 0;
+        const dType = dLvl > 0 ? this.state.dungeonType : null;
+        const biomeCtx = _getSectorBiomeCtx(this);
+
+        // Pass 1: Boden-Tiles, 2.5D-Schlagschatten auf dem Boden & Uferböschungen
+        for (let y = 0; y < this.MAP_H; y++) {
+            for (let x = 0; x < this.MAP_W; x++) {
                 const t = map[y][x];
                 this.drawFloorDetail(ctx, x, y, t, biomeCtx);
-
-                if(t === '#') this.drawConnectedWall(ctx, x, y, map);
-                else if(t === '^') this.drawMountain(ctx, x, y); 
-                else if(t === 'Y') this.drawHighMountain(ctx, x, y); 
-                else if(t === '=') this.drawRoad(ctx, x, y); 
-                else if(t === '+') this.drawBridge(ctx, x, y); 
-                else if(t === 'b' || t === 'p') this.drawWaterSource(ctx, x, y, t);
-                else if(t === '~') { 
-                    ctx.fillStyle = "#0d47a1"; 
-                    ctx.fillRect(x*this.TILE, y*this.TILE, this.TILE, this.TILE); 
+                if (t === '~') {
+                    ctx.fillStyle = "#0b3c82";
+                    ctx.fillRect(x * this.TILE, y * this.TILE, this.TILE, this.TILE);
+                    _drawObliqueShoreline(ctx, x, y, map, this.TILE, this.MAP_W, this.MAP_H, biomeCtx, this);
+                } else {
+                    _drawTerrainCastShadow(ctx, x, y, map, this.TILE, this.MAP_W, this.MAP_H);
                 }
             }
         }
+
+        // Pass 2: Erhöhte 2.5D-Architektur, Straßen, Brücken & Gebirge von Nord nach Süd
+        for (let y = 0; y < this.MAP_H; y++) {
+            for (let x = 0; x < this.MAP_W; x++) {
+                const t = map[y][x];
+                if (t === '#') this.drawConnectedWall(ctx, x, y, map);
+                else if (t === '^') {
+                    if (dType === 'cave') this.drawConnectedWall(ctx, x, y, map);
+                    else this.drawMountain(ctx, x, y);
+                } else if (t === 'Y') this.drawHighMountain(ctx, x, y);
+                else if (t === '=') this.drawRoad(ctx, x, y);
+                else if (t === '+') this.drawBridge(ctx, x, y);
+                else if (t === 'b' || t === 'p') this.drawWaterSource(ctx, x, y, t);
+            }
+        }
+        ctx.restore();
     },
 
     drawFloorDetail: function(ctx, x, y, type, biomeCtx) {
@@ -625,7 +766,11 @@ Object.assign(Game, {
                 ctx.lineWidth = 1;
                 ctx.beginPath();
                 ctx.moveTo(px + 2, py + ts * (0.3 + rand * 0.4));
-                ctx.quadraticCurveTo(px + ts * 0.5, py + ts * (0.2 + rand2 * 0.3), px + ts - 2, py + ts * (0.35 + rand * 0.4));
+                if (typeof ctx.quadraticCurveTo === 'function') {
+                    ctx.quadraticCurveTo(px + ts * 0.5, py + ts * (0.2 + rand2 * 0.3), px + ts - 2, py + ts * (0.35 + rand * 0.4));
+                } else {
+                    ctx.lineTo(px + ts - 2, py + ts * (0.35 + rand * 0.4));
+                }
                 ctx.stroke();
             }
             if (rand2 > 0.72) {
@@ -762,120 +907,192 @@ Object.assign(Game, {
 
     drawBridge: function(ctx, x, y) {
         const ts = this.TILE; const px = x * ts; const py = y * ts;
-        ctx.fillStyle = "#0d47a1"; ctx.fillRect(px, py, ts, ts); 
-        ctx.fillStyle = "#5d4037"; ctx.fillRect(px + 4, py, ts - 8, ts); 
-        ctx.fillStyle = "#3e2723"; 
-        for(let i=0; i<ts; i+=5) ctx.fillRect(px+4, py+i, ts-8, 1);
-        ctx.fillStyle = "#8d6e63"; 
-        ctx.fillRect(px+2, py, 2, ts); ctx.fillRect(px+ts-4, py, 2, ts); 
+        // Wasserbasis + Holzpfosten im Fluss
+        ctx.fillStyle = "#0b3c82"; ctx.fillRect(px, py, ts, ts);
+        ctx.fillStyle = "rgba(0, 8, 24, 0.45)";
+        ctx.fillRect(px + 2, py + ts - 4, ts - 4, 4);
+        ctx.fillStyle = "#3e2723";
+        ctx.fillRect(px + 3, py + ts - 6, 3, 6);
+        ctx.fillRect(px + ts - 6, py + ts - 6, 3, 6);
+        // 2.5D-Brückendeck mit Planken & Geländer
+        ctx.fillStyle = "#6d4c41"; ctx.fillRect(px + 3, py, ts - 6, ts - 2);
+        ctx.fillStyle = "#4e342e";
+        for (let i = 2; i < ts - 3; i += 5) ctx.fillRect(px + 4, py + i, ts - 8, 1.4);
+        ctx.fillStyle = "#a1887f";
+        ctx.fillRect(px + 2, py, 2.5, ts - 1);
+        ctx.fillRect(px + ts - 4.5, py, 2.5, ts - 1);
     },
 
     drawConnectedWall: function(ctx, x, y, map) {
         const ts = this.TILE; const px = x * ts; const py = y * ts;
         const rand = this.pseudoRand(x, y);
-        const n = (y > 0) && map[y-1][x] === '#';
-        const s = (y < this.MAP_H - 1) && map[y+1][x] === '#';
-        const w = (x > 0) && map[y][x-1] === '#';
-        const e = (x < this.MAP_W - 1) && map[y][x+1] === '#';
         const dType = (this.state?.dungeonLevel || 0) > 0 ? this.state.dungeonType : null;
+        const wallChar = dType === 'cave' ? '^' : '#';
+        const isWall = (tx, ty) => {
+            if (tx < 0 || ty < 0 || tx >= this.MAP_W || ty >= this.MAP_H) return false;
+            return map[ty]?.[tx] === wallChar;
+        };
+        const n = isWall(x, y - 1);
+        const s = isWall(x, y + 1);
+        const w = isWall(x - 1, y);
+        const e = isWall(x + 1, y);
+        const roofH = s ? ts : Math.round(ts * 0.58);
+        const frontH = ts - roofH;
+
         if (dType === 'market') {
-            ctx.fillStyle = '#3b2d26'; ctx.fillRect(px, py, ts, ts);
-            ctx.fillStyle = '#6b4c3b'; ctx.fillRect(px + 2, py + 2, ts - 4, 4);
-            ctx.fillStyle = '#523b2e'; ctx.fillRect(px + 2, py + ts * 0.45, ts - 4, 4);
-            ctx.fillStyle = rand > 0.5 ? '#2d7a4f' : '#9b4a2b';
-            ctx.fillRect(px + 4, py + 6, 5, 6);
-            ctx.fillRect(px + ts - 10, py + ts * 0.55, 6, 5);
-            if (!s) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(px, py + ts - 4, ts, 4); }
+            ctx.fillStyle = '#4a382e'; ctx.fillRect(px, py, ts, roofH);
+            ctx.fillStyle = '#6b4c3b'; ctx.fillRect(px + 2, py + 2, ts - 4, Math.max(4, roofH - 4));
+            if (!n) { ctx.fillStyle = '#8d6e63'; ctx.fillRect(px, py, ts, 2.5); }
+            if (!s) {
+                ctx.fillStyle = '#2d201a'; ctx.fillRect(px, py + roofH, ts, frontH);
+                ctx.fillStyle = rand > 0.5 ? '#2d7a4f' : '#9b4a2b';
+                ctx.fillRect(px + 3, py + roofH + 2, 7, frontH - 4);
+                ctx.fillRect(px + ts - 11, py + roofH + 2, 7, frontH - 4);
+                ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(px, py + ts - 2, ts, 2);
+            }
             return;
         }
         if (dType === 'military') {
-            ctx.fillStyle = '#2d3b2e'; ctx.fillRect(px, py, ts, ts);
-            ctx.fillStyle = '#1b251c'; ctx.fillRect(px, py + ts - 6, ts, 6);
-            ctx.fillStyle = '#567058'; if (!n) ctx.fillRect(px, py, ts, 4);
-            ctx.fillStyle = '#6d8a6f'; ctx.fillRect(px + 3, py + 5, 2, 2); ctx.fillRect(px + ts - 5, py + 5, 2, 2);
+            ctx.fillStyle = '#364738'; ctx.fillRect(px, py, ts, roofH);
+            if (!n) { ctx.fillStyle = '#658068'; ctx.fillRect(px, py, ts, 3); }
+            if (!w) { ctx.fillStyle = '#567058'; ctx.fillRect(px, py, 2.5, roofH); }
+            ctx.fillStyle = '#6d8a6f'; ctx.fillRect(px + 4, py + 5, 2, 2); ctx.fillRect(px + ts - 6, py + 5, 2, 2);
+            if (!s) {
+                ctx.fillStyle = '#1b261c'; ctx.fillRect(px, py + roofH, ts, frontH);
+                ctx.fillStyle = '#4f6351'; ctx.fillRect(px + 2, py + roofH + 1, ts - 4, 2);
+                ctx.fillStyle = 'rgba(234, 179, 8, 0.35)';
+                ctx.fillRect(px + 3, py + ts - 4, 6, 2);
+                ctx.fillRect(px + ts - 9, py + ts - 4, 6, 2);
+            }
             return;
         }
         if (dType === 'tower') {
-            ctx.fillStyle = '#1a2927'; ctx.fillRect(px, py, ts, ts);
-            ctx.fillStyle = '#0f1817'; ctx.fillRect(px + 2, py + 2, ts - 4, ts - 4);
+            ctx.fillStyle = '#1d2f2c'; ctx.fillRect(px, py, ts, roofH);
+            ctx.fillStyle = '#0f1817'; ctx.fillRect(px + 2, py + 2, ts - 4, Math.max(4, roofH - 4));
             if (!n) { ctx.fillStyle = '#2c4743'; ctx.fillRect(px, py, ts, 3); }
-            if (rand > 0.55) { ctx.fillStyle = '#22c55e'; ctx.fillRect(px + 4, py + ts * 0.4, ts - 8, 2); }
+            if (!s) {
+                ctx.fillStyle = '#091211'; ctx.fillRect(px, py + roofH, ts, frontH);
+                if (rand > 0.45) {
+                    ctx.fillStyle = rand > 0.72 ? '#22d3ee' : '#22c55e';
+                    ctx.fillRect(px + 5, py + roofH + 3, ts - 10, 2);
+                }
+            }
             return;
         }
         if (dType === 'raider') {
-            ctx.fillStyle = '#42261c'; ctx.fillRect(px, py, ts, ts);
+            ctx.fillStyle = '#4f2d20'; ctx.fillRect(px, py, ts, roofH);
             ctx.fillStyle = '#7c3f23'; ctx.fillRect(px + 2, py + 3, ts - 4, 4);
-            ctx.fillStyle = '#573123'; ctx.fillRect(px + 2, py + ts * 0.52, ts - 4, 4);
             if (!n) { ctx.fillStyle = '#9ca3af'; ctx.fillRect(px + 3, py, 2, 3); ctx.fillRect(px + ts - 6, py, 2, 3); }
-            if (!s) { ctx.fillStyle = 'rgba(0,0,0,0.48)'; ctx.fillRect(px, py + ts - 5, ts, 5); }
+            if (!s) {
+                ctx.fillStyle = '#2b160f'; ctx.fillRect(px, py + roofH, ts, frontH);
+                ctx.fillStyle = '#573123'; ctx.fillRect(px + 2, py + roofH + 2, ts - 4, 4);
+                ctx.fillStyle = 'rgba(0,0,0,0.48)'; ctx.fillRect(px, py + ts - 2, ts, 2);
+            }
             return;
         }
         if (dType === 'cave') {
-            const cTone = Math.floor(42 + rand * 18);
-            ctx.fillStyle = `rgb(${cTone + 6},${cTone},${cTone - 4})`; ctx.fillRect(px, py, ts, ts);
-            ctx.fillStyle = `rgb(${cTone + 18},${cTone + 12},${cTone + 6})`;
-            ctx.fillRect(px + 3, py + 3, ts - 8, ts * 0.35);
-            if (rand > 0.72) {
-                ctx.fillStyle = '#22d3ee';
-                ctx.fillRect(px + ts * 0.25, py + ts * 0.55, 3, 3);
+            const cTone = Math.floor(46 + rand * 16);
+            ctx.fillStyle = `rgb(${cTone + 10},${cTone + 4},${cTone - 2})`;
+            ctx.fillRect(px, py, ts, roofH);
+            if (!n) {
+                ctx.fillStyle = `rgb(${cTone + 26},${cTone + 20},${cTone + 14})`;
+                ctx.fillRect(px, py, ts, 3);
             }
-            if (!s) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(px, py + ts - 5, ts, 5); }
+            if (!w) {
+                ctx.fillStyle = `rgb(${cTone + 18},${cTone + 12},${cTone + 6})`;
+                ctx.fillRect(px, py, 2.5, roofH);
+            }
+            if (!s) {
+                ctx.fillStyle = `rgb(${cTone - 12},${cTone - 16},${cTone - 18})`;
+                ctx.fillRect(px, py + roofH, ts, frontH);
+                ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(px + 4, py + roofH + 2); ctx.lineTo(px + ts * 0.45, py + ts - 2);
+                ctx.moveTo(px + ts * 0.65, py + roofH + 1); ctx.lineTo(px + ts - 4, py + ts - 3);
+                ctx.stroke();
+            }
+            if (rand > 0.72) {
+                ctx.fillStyle = rand > 0.86 ? '#a855f7' : '#22d3ee';
+                ctx.fillRect(px + ts * 0.25, py + ts * 0.35, 3, 3);
+            }
             return;
         }
-        const shade = Math.floor(68 + rand * 24);
-        ctx.fillStyle = `rgb(${shade},${shade - 2},${shade - 4})`; ctx.fillRect(px, py, ts, ts);
-        if (!s) { ctx.fillStyle = "#262626"; ctx.fillRect(px, py + ts - 7, ts, 7); }
-        if (!n) { ctx.fillStyle = "#8a8a86"; ctx.fillRect(px, py, ts, 3); }
-        if (!w) { ctx.fillStyle = "#72726e"; ctx.fillRect(px, py, 2, ts); }
-        if (!e) { ctx.fillStyle = "#3a3a38"; ctx.fillRect(px + ts - 2, py, 2, ts); }
-        ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(px, py + ts * 0.5); ctx.lineTo(px + ts, py + ts * 0.5); ctx.stroke();
-        if (rand > 0.4) {
-            ctx.strokeStyle = "#181818"; ctx.beginPath(); ctx.moveTo(px + ts * rand, py + ts * 0.2); ctx.lineTo(px + ts * rand + 3, py + ts * 0.65); ctx.stroke();
+
+        // Outdoor 2.5D-Oblique-Mauerwerk: Dachkrone + hervortretende Südfassade
+        const shade = Math.floor(76 + rand * 22);
+        ctx.fillStyle = `rgb(${shade},${shade - 3},${shade - 6})`;
+        ctx.fillRect(px, py, ts, roofH);
+        if (!n) { ctx.fillStyle = "#9ca39c"; ctx.fillRect(px, py, ts, 3); }
+        if (!w) { ctx.fillStyle = "#85857f"; ctx.fillRect(px, py, 2.5, roofH); }
+        if (!e) { ctx.fillStyle = "#484844"; ctx.fillRect(px + ts - 2.5, py, 2.5, roofH); }
+        if (!s) {
+            ctx.fillStyle = "#343230";
+            ctx.fillRect(px, py + roofH, ts, frontH);
+            ctx.fillStyle = "#56534e";
+            ctx.fillRect(px, py + roofH, ts, 2);
+            ctx.strokeStyle = "rgba(0,0,0,0.45)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(px + ts * 0.5, py + roofH + 2); ctx.lineTo(px + ts * 0.5, py + ts);
+            ctx.moveTo(px, py + ts - 2); ctx.lineTo(px + ts, py + ts - 2);
+            ctx.stroke();
+        } else {
+            ctx.strokeStyle = "rgba(0,0,0,0.26)"; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(px, py + ts * 0.5); ctx.lineTo(px + ts, py + ts * 0.5); ctx.stroke();
+        }
+        if (rand > 0.45) {
+            ctx.strokeStyle = "#1c1c1a"; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(px + ts * rand, py + ts * 0.16); ctx.lineTo(px + ts * rand + 3, py + ts * 0.48); ctx.stroke();
         }
     },
 
     drawHighMountain: function(ctx, x, y) {
         const ts = this.TILE; const px = x * ts; const py = y * ts;
-        ctx.fillStyle = "rgba(0,0,0,0.45)";
-        ctx.beginPath(); ctx.ellipse(px + ts * 0.52, py + ts * 0.92, ts * 0.48, ts * 0.16, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#27292b"; ctx.beginPath(); ctx.moveTo(px - 1, py + ts); ctx.lineTo(px + ts / 2, py - ts * 0.24); ctx.lineTo(px + ts + 1, py + ts); ctx.fill();
-        ctx.fillStyle = "#45494d"; ctx.beginPath(); ctx.moveTo(px + ts * 0.18, py + ts); ctx.lineTo(px + ts / 2, py - ts * 0.24); ctx.lineTo(px + ts / 2, py + ts); ctx.fill();
-        ctx.fillStyle = "#62676b"; ctx.beginPath(); ctx.moveTo(px + ts / 2, py - ts * 0.24); ctx.lineTo(px + ts * 0.68, py + ts * 0.45); ctx.lineTo(px + ts / 2, py + ts * 0.6); ctx.fill();
-        ctx.fillStyle = "#d9e4e8"; ctx.beginPath(); ctx.moveTo(px + ts * 0.37, py + ts * 0.18); ctx.lineTo(px + ts / 2, py - ts * 0.24); ctx.lineTo(px + ts * 0.63, py + ts * 0.18); ctx.lineTo(px + ts * 0.54, py + ts * 0.28); ctx.lineTo(px + ts * 0.45, py + ts * 0.23); ctx.fill();
+        ctx.fillStyle = "rgba(0,0,0,0.46)";
+        ctx.beginPath(); ctx.ellipse(px + ts * 0.56, py + ts * 0.92, ts * 0.50, ts * 0.17, 0, 0, Math.PI * 2); ctx.fill();
+        // Basis-Fels & 2.5D-Felswand nach Süden
+        ctx.fillStyle = "#26282b"; ctx.beginPath(); ctx.moveTo(px - 2, py + ts); ctx.lineTo(px + ts * 0.5, py - ts * 0.28); ctx.lineTo(px + ts + 2, py + ts); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#484d52"; ctx.beginPath(); ctx.moveTo(px + ts * 0.12, py + ts); ctx.lineTo(px + ts * 0.5, py - ts * 0.28); ctx.lineTo(px + ts * 0.52, py + ts); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#666c72"; ctx.beginPath(); ctx.moveTo(px + ts * 0.5, py - ts * 0.28); ctx.lineTo(px + ts * 0.68, py + ts * 0.44); ctx.lineTo(px + ts * 0.52, py + ts * 0.62); ctx.closePath(); ctx.fill();
+        // Geröllfuß & Schneekappe
+        ctx.fillStyle = "#1c1e21"; ctx.fillRect(px + 2, py + ts - 4, ts - 4, 4);
+        ctx.fillStyle = "#dce6ea"; ctx.beginPath(); ctx.moveTo(px + ts * 0.36, py + ts * 0.16); ctx.lineTo(px + ts * 0.5, py - ts * 0.28); ctx.lineTo(px + ts * 0.64, py + ts * 0.16); ctx.lineTo(px + ts * 0.54, py + ts * 0.27); ctx.lineTo(px + ts * 0.45, py + ts * 0.22); ctx.closePath(); ctx.fill();
     },
 
     drawMountain: function(ctx, x, y) {
         const ts = this.TILE; const px = x * ts; const py = y * ts;
         const rand = this.pseudoRand(x, y);
-        ctx.fillStyle = "rgba(0,0,0,0.4)";
-        ctx.beginPath(); ctx.ellipse(px + ts * 0.5, py + ts * 0.92, ts * 0.46, ts * 0.14, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#2d2a27"; ctx.beginPath(); ctx.moveTo(px, py + ts); ctx.lineTo(px + ts / 2, py + ts * 0.08); ctx.lineTo(px + ts, py + ts); ctx.fill();
-        ctx.fillStyle = "#4b453f"; ctx.beginPath(); ctx.moveTo(px + ts * 0.24, py + ts); ctx.lineTo(px + ts / 2, py + ts * 0.08); ctx.lineTo(px + ts * 0.55, py + ts); ctx.fill();
-        ctx.fillStyle = (rand > 0.7) ? "#746b62" : "#625a52"; ctx.beginPath(); ctx.moveTo(px + ts / 2, py + ts * 0.08); ctx.lineTo(px + ts * 0.35, py + ts * 0.42); ctx.lineTo(px + ts * 0.65, py + ts * 0.38); ctx.fill();
+        ctx.fillStyle = "rgba(0,0,0,0.40)";
+        ctx.beginPath(); ctx.ellipse(px + ts * 0.54, py + ts * 0.92, ts * 0.46, ts * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#2d2a27"; ctx.beginPath(); ctx.moveTo(px - 1, py + ts); ctx.lineTo(px + ts * 0.5, py + ts * 0.04); ctx.lineTo(px + ts + 1, py + ts); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#4d4740"; ctx.beginPath(); ctx.moveTo(px + ts * 0.18, py + ts); ctx.lineTo(px + ts * 0.5, py + ts * 0.04); ctx.lineTo(px + ts * 0.54, py + ts); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = (rand > 0.7) ? "#786e64" : "#645b52"; ctx.beginPath(); ctx.moveTo(px + ts * 0.5, py + ts * 0.04); ctx.lineTo(px + ts * 0.34, py + ts * 0.42); ctx.lineTo(px + ts * 0.64, py + ts * 0.38); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#1f1d1b"; ctx.fillRect(px + 3, py + ts - 3, ts - 6, 3);
     },
 
-    drawTree: function(ctx, x, y, time) {
+    drawTree: function(ctx, x, y, time, biomeOverride = null) {
         const ts = this.TILE; const px = x * ts; const py = y * ts;
         const rand = this.pseudoRand(x, y);
         const sway = Math.sin(time / 1000 + x) * 2;
-        const biome = this.state?.currentBiome || 'wasteland';
+        const biome = biomeOverride || this.state?.currentBiome || 'wasteland';
         const isOasis = !!(this.state?.zone && this.state.zone.includes('Arroyo'));
 
         if (biome === 'desert') {
-            // Wüsten-Kaktus / Dornengestrüpp
-            ctx.fillStyle = "rgba(0,0,0,0.35)";
-            ctx.beginPath(); ctx.ellipse(px + ts / 2, py + ts - 4, ts / 3.5, ts / 7, 0, 0, Math.PI * 2); ctx.fill();
+            // Wüsten-Kaktus / Dornengestrüpp mit 2.5D-Schlagschatten
+            ctx.fillStyle = "rgba(0,0,0,0.38)";
+            ctx.beginPath(); ctx.ellipse(px + ts * 0.55, py + ts - 3, ts / 3.2, ts / 7, 0, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = rand > 0.5 ? "#3f6b2e" : "#4d7c36";
-            ctx.fillRect(px + ts * 0.44, py + ts * 0.25, ts * 0.14, ts * 0.65);
-            ctx.fillRect(px + ts * 0.24, py + ts * 0.42, ts * 0.2, ts * 0.11);
-            ctx.fillRect(px + ts * 0.24, py + ts * 0.30, ts * 0.10, ts * 0.18);
-            ctx.fillRect(px + ts * 0.58, py + ts * 0.50, ts * 0.18, ts * 0.10);
-            ctx.fillRect(px + ts * 0.66, py + ts * 0.36, ts * 0.10, ts * 0.20);
+            ctx.fillRect(px + ts * 0.44, py + ts * 0.22, ts * 0.14, ts * 0.68);
+            ctx.fillRect(px + ts * 0.24, py + ts * 0.40, ts * 0.2, ts * 0.11);
+            ctx.fillRect(px + ts * 0.24, py + ts * 0.28, ts * 0.10, ts * 0.18);
+            ctx.fillRect(px + ts * 0.58, py + ts * 0.48, ts * 0.18, ts * 0.10);
+            ctx.fillRect(px + ts * 0.66, py + ts * 0.34, ts * 0.10, ts * 0.20);
+            ctx.fillStyle = "#6ca34f";
+            ctx.fillRect(px + ts * 0.46, py + ts * 0.24, ts * 0.05, ts * 0.62);
             return;
         }
 
-        ctx.fillStyle = "rgba(0,0,0,0.42)"; ctx.beginPath(); ctx.ellipse(px + ts / 2, py + ts - 4, ts / 2.8, ts / 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(0,0,0,0.44)"; ctx.beginPath(); ctx.ellipse(px + ts * 0.55, py + ts - 3, ts / 2.6, ts / 5.8, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = biome === 'swamp' ? "#2f2a22" : "#4e342e"; ctx.fillRect(px + ts / 2 - 2.5, py + ts * 0.48, 5, ts * 0.5);
         ctx.fillStyle = "#3e2723"; ctx.fillRect(px + ts / 2 - 1, py + ts * 0.52, 2, ts * 0.44);
 
@@ -900,32 +1117,34 @@ Object.assign(Game, {
             hi = "#717762";
         }
         ctx.fillStyle = outer;
-        ctx.beginPath(); ctx.arc(px + ts / 2 + sway, py + ts * 0.5, ts / 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px + ts / 2 + sway, py + ts * 0.46, ts / 2.4, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = mid;
-        ctx.beginPath(); ctx.arc(px + ts * 0.42 + sway * 1.2, py + ts * 0.42, ts / 3.4, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(px + ts * 0.62 + sway * 1.1, py + ts * 0.44, ts / 3.6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px + ts * 0.42 + sway * 1.2, py + ts * 0.38, ts / 3.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px + ts * 0.62 + sway * 1.1, py + ts * 0.40, ts / 3.5, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = hi;
-        ctx.beginPath(); ctx.arc(px + ts / 2 + sway * 1.5, py + ts * 0.3, ts / 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px + ts / 2 + sway * 1.5, py + ts * 0.26, ts / 4.1, 0, Math.PI * 2); ctx.fill();
     },
 
     drawWater: function(ctx, x, y, time) {
         const ts = this.TILE; const px = x * ts; const py = y * ts;
-        ctx.fillStyle = "#0b3c82"; ctx.fillRect(px, py, ts, ts);
-        ctx.fillStyle = "#0f4ea8"; ctx.fillRect(px + 2, py + 2, ts - 4, ts - 4);
-        ctx.strokeStyle = "rgba(120, 225, 255, 0.48)"; ctx.lineWidth = 1.2;
-        const offset = (time / 120 + x * 9 + y * 5) % ts;
-        ctx.beginPath(); ctx.moveTo(px + 2, py + offset); ctx.quadraticCurveTo(px + ts * 0.5, py + offset + 2.5, px + ts - 2, py + offset); ctx.stroke();
-        const offset2 = (offset + ts * 0.5) % ts;
+        ctx.fillStyle = "rgba(15, 78, 168, 0.52)"; ctx.fillRect(px + 3, py + 4, ts - 6, ts - 7);
+        ctx.strokeStyle = "rgba(120, 225, 255, 0.50)"; ctx.lineWidth = 1.2;
+        const offset = 3 + ((time / 120 + x * 9 + y * 5) % (ts - 6));
+        ctx.beginPath(); ctx.moveTo(px + 3, py + offset);
+        if (typeof ctx.quadraticCurveTo === 'function') ctx.quadraticCurveTo(px + ts * 0.5, py + offset + 2.2, px + ts - 3, py + offset);
+        else ctx.lineTo(px + ts - 3, py + offset);
+        ctx.stroke();
+        const offset2 = 3 + ((offset + ts * 0.45) % (ts - 6));
         ctx.strokeStyle = "rgba(180, 240, 255, 0.25)";
         ctx.beginPath(); ctx.moveTo(px + 5, py + offset2); ctx.lineTo(px + ts - 5, py + offset2); ctx.stroke();
     },
 
-    drawGrass: function(ctx, x, y, time) {
+    drawGrass: function(ctx, x, y, time, biomeOverride = null) {
         const ts = this.TILE; const px = x * ts; const py = y * ts;
         const rand = this.pseudoRand(x, y);
         if(rand < 0.6) return;
         const sway = Math.sin(time / 500 + x * y) * 3;
-        const biome = this.state?.currentBiome || 'wasteland';
+        const biome = biomeOverride || this.state?.currentBiome || 'wasteland';
         if (biome === 'desert') ctx.strokeStyle = (rand > 0.8) ? "#c2a35d" : "#9c7e42";
         else if (biome === 'jungle') ctx.strokeStyle = (rand > 0.8) ? "#34d399" : "#10b981";
         else if (biome === 'swamp') ctx.strokeStyle = (rand > 0.8) ? "#84a955" : "#5e7a3b";
@@ -1608,10 +1827,13 @@ Object.assign(Game, {
     drawAmbientLife: function(ctx, time) {
         if (!this.state || !this.state.player || (this.state.dungeonLevel || 0) > 0) return;
         const ts = this.TILE;
-        const biome = this.state.currentBiome || 'wasteland';
+        const pxInt = Math.floor(Number(this.state.player.x) || 0);
+        const pyInt = Math.floor(Number(this.state.player.y) || 0);
+        const bCtx = _getSectorBiomeCtx(this);
+        const biome = bCtx ? getBiomeBlendAtTile(this, pxInt, pyInt, bCtx).dominant : (this.state.currentBiome || 'wasteland');
         const px = this.state.player.x * ts;
         const py = this.state.player.y * ts;
-        const isGreen = biome === 'forest' || biome === 'jungle' || (this.state.zone && this.state.zone.includes('Arroyo'));
+        const isGreen = biome === 'forest' || biome === 'jungle' || biome === 'swamp' || (this.state.zone && this.state.zone.includes('Arroyo'));
         const isCitadel = this.state.zone && this.state.zone.includes('Zitadelle');
         const isGhost = this.state.zone && this.state.zone.includes('Geisterstadt');
         const col = isGhost ? 'rgba(192, 132, 252,' : (isGreen ? 'rgba(57, 255, 20,' : (isCitadel ? 'rgba(250, 204, 21,' : 'rgba(214, 211, 209,'));
@@ -1704,6 +1926,26 @@ Object.assign(Game, {
         const endX = Math.min(this.MAP_W, Math.floor((this.camera.x + effW) / this.TILE) + 2); 
         const endY = Math.min(this.MAP_H, Math.floor((this.camera.y + effH) / this.TILE) + 2); 
 
+        // Single-Blit der vorgerenderten Hi-DPI-Karte für den sichtbaren Ausschnitt
+        const cacheScale = (this.cacheCanvas.width && this.MAP_W && this.TILE)
+            ? Math.max(1, this.cacheCanvas.width / (this.MAP_W * this.TILE))
+            : 1;
+        const spanW = (endX - startX) * this.TILE;
+        const spanH = (endY - startY) * this.TILE;
+        if (spanW > 0 && spanH > 0) {
+            ctx.drawImage(
+                this.cacheCanvas,
+                startX * this.TILE * cacheScale,
+                startY * this.TILE * cacheScale,
+                spanW * cacheScale,
+                spanH * cacheScale,
+                startX * this.TILE,
+                startY * this.TILE,
+                spanW,
+                spanH
+            );
+        }
+
         const wxEffects = (window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
             ? window.WorldWeather.getTacticalEffects(this.state)
             : { losRadiusMod: 0 };
@@ -1711,16 +1953,18 @@ Object.assign(Game, {
         const losSpan = losRadius * 2 + 1;
         const losMask = _getLosMask(this, pxInt, pyInt, losRadius);
         const exploredGrid = _getExploredGrid(this);
+        const biomeCtx = _getSectorBiomeCtx(this);
         const mapW = this.MAP_W || 50;
         const visibleTiles = [];
         const fogTiles = [];
+        const unexploredTiles = [];
 
-        for(let y=startY; y<endY; y++) { 
+        for (let y = startY; y < endY; y++) {
             const row = this.state.currentMap[y];
             if (!row) continue;
             const dy = y - pyInt;
-            for(let x=startX; x<endX; x++) { 
-                if(y>=0 && y<this.MAP_H && x>=0 && x<this.MAP_W) { 
+            for (let x = startX; x < endX; x++) {
+                if (y >= 0 && y < this.MAP_H && x >= 0 && x < this.MAP_W) {
                     const dx = x - pxInt;
                     const distSq = dx * dx + dy * dy;
                     const inLos = distSq <= losRadius * losRadius &&
@@ -1729,73 +1973,50 @@ Object.assign(Game, {
 
                     if (!inLos) {
                         if (exploredGrid && exploredGrid[y * mapW + x] && exploredGrid[y * mapW + x] !== ' ') {
-                            fogTiles.push({x, y, t});
-                            ctx.drawImage(this.cacheCanvas, x*this.TILE, y*this.TILE, this.TILE, this.TILE, x*this.TILE, y*this.TILE, this.TILE, this.TILE);
+                            fogTiles.push({ x, y, t });
+                        } else {
+                            unexploredTiles.push({ x, y });
                         }
                         continue;
                     }
 
                     const dist = Math.sqrt(distSq);
-                    visibleTiles.push({x, y, dist, t});
+                    const tileBiome = biomeCtx ? getBiomeBlendAtTile(this, x, y, biomeCtx).dominant : (this.state?.currentBiome || 'wasteland');
+                    visibleTiles.push({ x, y, dist, t, tileBiome });
 
-                    ctx.drawImage(this.cacheCanvas, x*this.TILE, y*this.TILE, this.TILE, this.TILE, x*this.TILE, y*this.TILE, this.TILE, this.TILE);
-                    
-                    if(t === '~') this.drawWater(ctx, x, y, time);
-                    else if(t === 't') this.drawTree(ctx, x, y, time);
-                    else if(t === '"') this.drawGrass(ctx, x, y, time);
-                    else if(t === '.') this.drawGrass(ctx, x, y, time);
-                } 
-            } 
-        } 
+                    if (t === '~') this.drawWater(ctx, x, y, time);
+                    else if (t === '"') this.drawGrass(ctx, x, y, time, tileBiome);
+                }
+            }
+        }
 
+        // Unbekannte Felder vollständig verbergen; erkundete Felder außerhalb der Sicht abdimmen
+        if (unexploredTiles.length > 0) {
+            ctx.fillStyle = '#000000';
+            for (const tile of unexploredTiles) {
+                ctx.fillRect(tile.x * this.TILE, tile.y * this.TILE, this.TILE, this.TILE);
+            }
+        }
         if (fogTiles.length > 0) {
             fogTiles.forEach(tile => {
                 if (!_FOG_STATIC_TILES.has(tile.t)) return;
-                if(tile.t === 'V') this.drawVault(ctx, tile.x, tile.y, time);
-                else if(tile.t === 'C') this.drawCity(ctx, tile.x, tile.y, time);
-                else if(tile.t === 'O') this.drawOasis(ctx, tile.x, tile.y, time);
-                else if(tile.t === 'Z') this.drawCitadel(ctx, tile.x, tile.y, time);
-                else if(tile.t === 'G') this.drawGhostTown(ctx, tile.x, tile.y, time);
-                else if(tile.t === 'S') this.drawMarket(ctx, tile.x, tile.y, time);
-                else if(tile.t === 'H') this.drawCave(ctx, tile.x, tile.y, time);
-                else if(tile.t === 'A') this.drawMilitary(ctx, tile.x, tile.y, time);
-                else if(tile.t === 'R') this.drawRaider(ctx, tile.x, tile.y, time);
-                else if(tile.t === 'K') this.drawTower(ctx, tile.x, tile.y, time);
-                else if(tile.t === 'N') this.drawCaravan(ctx, tile.x, tile.y, time);
-                else if(['X', 'v', 'E', 'B'].includes(tile.t)) this.drawTile(ctx, tile.x, tile.y, tile.t);
+                if (tile.t === 'V') this.drawVault(ctx, tile.x, tile.y, time);
+                else if (tile.t === 'C') this.drawCity(ctx, tile.x, tile.y, time);
+                else if (tile.t === 'O') this.drawOasis(ctx, tile.x, tile.y, time);
+                else if (tile.t === 'Z') this.drawCitadel(ctx, tile.x, tile.y, time);
+                else if (tile.t === 'G') this.drawGhostTown(ctx, tile.x, tile.y, time);
+                else if (tile.t === 'S') this.drawMarket(ctx, tile.x, tile.y, time);
+                else if (tile.t === 'H') this.drawCave(ctx, tile.x, tile.y, time);
+                else if (tile.t === 'A') this.drawMilitary(ctx, tile.x, tile.y, time);
+                else if (tile.t === 'R') this.drawRaider(ctx, tile.x, tile.y, time);
+                else if (tile.t === 'K') this.drawTower(ctx, tile.x, tile.y, time);
+                else if (tile.t === 'N') this.drawCaravan(ctx, tile.x, tile.y, time);
+                else if (['X', 'v', 'E', 'B'].includes(tile.t)) this.drawTile(ctx, tile.x, tile.y, tile.t);
             });
             ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
             for (const tile of fogTiles) {
                 ctx.fillRect(tile.x * this.TILE, tile.y * this.TILE, this.TILE, this.TILE);
             }
-        }
-
-        visibleTiles.forEach(tile => {
-            if(tile.t === 'V') this.drawVault(ctx, tile.x, tile.y, time);
-            if(tile.t === 'C') this.drawCity(ctx, tile.x, tile.y, time);
-            if(tile.t === 'O') this.drawOasis(ctx, tile.x, tile.y, time);
-            if(tile.t === 'Z') this.drawCitadel(ctx, tile.x, tile.y, time);
-            if(tile.t === 'G') this.drawGhostTown(ctx, tile.x, tile.y, time);
-            if(tile.t === 'S') this.drawMarket(ctx, tile.x, tile.y, time);
-            if(tile.t === 'H') this.drawCave(ctx, tile.x, tile.y, time);
-            if(tile.t === 'A') this.drawMilitary(ctx, tile.x, tile.y, time);
-            if(tile.t === 'R') this.drawRaider(ctx, tile.x, tile.y, time);
-            if(tile.t === 'K') this.drawTower(ctx, tile.x, tile.y, time);
-            if(tile.t === 'N') this.drawCaravan(ctx, tile.x, tile.y, time);
-            if(['X', '!', 'v', 'E', 'B'].includes(tile.t)) this.drawTile(ctx, tile.x, tile.y, tile.t);
-        });
-
-        visibleTiles.forEach(tile => {
-            if(tile.t === 'M') this.drawMonster(ctx, tile.x, tile.y, time); 
-            if(tile.t === 'W') this.drawWanderer(ctx, tile.x, tile.y, time);
-        });
-
-        // Aufgebautes Zelt im aktuellen Sektor auf der Sektorkarte zeichnen
-        const campImSektor = this.state.camp && this.state.camp.sector &&
-            this.state.camp.sector.x === this.state.sector.x &&
-            this.state.camp.sector.y === this.state.sector.y;
-        if (campImSektor) {
-            drawCampTile(ctx, this.TILE, this.state.camp.x, this.state.camp.y, time);
         }
 
         // Click-/Tap-to-Move Zielpfad & Desktop-Hover-Markierung
@@ -1831,25 +2052,95 @@ Object.assign(Game, {
             }
         }
 
-        // Wolken unter den Spieler legen: er soll sichtbar bleiben, auch
-        // wenn er drinsteht.
+        // Wolken unter die Y-sortierte Vordergrund-Ebene legen
         this.drawRadClouds(ctx, time);
-        if (typeof this.drawAmbientLife === 'function') this.drawAmbientLife(ctx, time);
 
-        this.drawPlayer(ctx, visualPos); 
-        this.drawCompanionOnMap(ctx, time, visualPos);
-        this.drawOtherPlayers(ctx, time);
+        // 2.5D-Oblique Y-Sortierung für Bäume, POIs, Gegenstände, Lager & Akteure
+        const yDrawables = [];
+        for (const tile of visibleTiles) {
+            const t = tile.t;
+            if (t === 't') {
+                const occludesPlayer = tile.y === pyInt + 1 && Math.abs(tile.x - pxInt) <= 1;
+                yDrawables.push({
+                    sortY: tile.y + 0.55,
+                    fn: () => {
+                        if (occludesPlayer) {
+                            ctx.save();
+                            ctx.globalAlpha = 0.45;
+                            this.drawTree(ctx, tile.x, tile.y, time, tile.tileBiome);
+                            ctx.restore();
+                        } else {
+                            this.drawTree(ctx, tile.x, tile.y, time, tile.tileBiome);
+                        }
+                    }
+                });
+            } else if (t === 'V') yDrawables.push({ sortY: tile.y + 0.35, fn: () => this.drawVault(ctx, tile.x, tile.y, time) });
+            else if (t === 'C') yDrawables.push({ sortY: tile.y + 0.35, fn: () => this.drawCity(ctx, tile.x, tile.y, time) });
+            else if (t === 'O') yDrawables.push({ sortY: tile.y + 0.35, fn: () => this.drawOasis(ctx, tile.x, tile.y, time) });
+            else if (t === 'Z') yDrawables.push({ sortY: tile.y + 0.35, fn: () => this.drawCitadel(ctx, tile.x, tile.y, time) });
+            else if (t === 'G') yDrawables.push({ sortY: tile.y + 0.35, fn: () => this.drawGhostTown(ctx, tile.x, tile.y, time) });
+            else if (t === 'S') yDrawables.push({ sortY: tile.y + 0.35, fn: () => this.drawMarket(ctx, tile.x, tile.y, time) });
+            else if (t === 'H') yDrawables.push({ sortY: tile.y + 0.35, fn: () => this.drawCave(ctx, tile.x, tile.y, time) });
+            else if (t === 'A') yDrawables.push({ sortY: tile.y + 0.35, fn: () => this.drawMilitary(ctx, tile.x, tile.y, time) });
+            else if (t === 'R') yDrawables.push({ sortY: tile.y + 0.35, fn: () => this.drawRaider(ctx, tile.x, tile.y, time) });
+            else if (t === 'K') yDrawables.push({ sortY: tile.y + 0.35, fn: () => this.drawTower(ctx, tile.x, tile.y, time) });
+            else if (t === 'N') yDrawables.push({ sortY: tile.y + 0.48, fn: () => this.drawCaravan(ctx, tile.x, tile.y, time) });
+            else if (['X', '!', 'v', 'E', 'B'].includes(t)) yDrawables.push({ sortY: tile.y + 0.30, fn: () => this.drawTile(ctx, tile.x, tile.y, t) });
+            else if (t === 'M') yDrawables.push({ sortY: tile.y + 0.50, fn: () => this.drawMonster(ctx, tile.x, tile.y, time) });
+            else if (t === 'W') yDrawables.push({ sortY: tile.y + 0.50, fn: () => this.drawWanderer(ctx, tile.x, tile.y, time) });
+        }
 
-        this.updateParticles(dtScale); 
-        this.drawParticles(ctx);
+        const campImSektor = this.state.camp && this.state.camp.sector &&
+            this.state.camp.sector.x === this.state.sector.x &&
+            this.state.camp.sector.y === this.state.sector.y;
+        if (campImSektor) {
+            yDrawables.push({
+                sortY: this.state.camp.y + 0.42,
+                fn: () => drawCampTile(ctx, this.TILE, this.state.camp.x, this.state.camp.y, time)
+            });
+        }
 
-        visibleTiles.forEach(tile => {
-            const opacity = Math.max(0, (tile.dist - 4) / (10 - 4));
-            if(opacity > 0) { 
-                ctx.fillStyle = `rgba(0,0,0,${opacity})`; 
-                ctx.fillRect(tile.x*this.TILE, tile.y*this.TILE, this.TILE, this.TILE); 
+        yDrawables.push({
+            sortY: visualPos.y + 0.50,
+            fn: () => {
+                this.drawPlayer(ctx, visualPos);
+                this.drawCompanionOnMap(ctx, time, visualPos);
+                this.drawOtherPlayers(ctx, time);
             }
         });
+
+        yDrawables.sort((a, b) => a.sortY - b.sortY);
+        for (let i = 0; i < yDrawables.length; i++) yDrawables[i].fn();
+
+        // Durchscheinen-Signalring, falls Spieler unmittelbar nördlich hinter einer Wand/Fels steht
+        const southTile = this.state.currentMap[pyInt + 1]?.[pxInt];
+        if (southTile && ['#', '^', 'Y'].includes(southTile)) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(57, 255, 20, 0.48)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(visualPos.x * this.TILE + this.TILE / 2, visualPos.y * this.TILE + this.TILE / 2, 12.5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        if (typeof this.drawAmbientLife === 'function') this.drawAmbientLife(ctx, time);
+        this.updateParticles(dtScale);
+        this.drawParticles(ctx);
+
+        // Weicher radialer LOS-Übergang statt harter 30x30-Blöcke
+        const losPx = visualPos.x * this.TILE + this.TILE / 2;
+        const losPy = visualPos.y * this.TILE + this.TILE / 2;
+        const innerR = Math.max(this.TILE * 3.6, (losRadius - 5.2) * this.TILE);
+        const outerR = (losRadius + 0.6) * this.TILE;
+        const losVig = ctx.createRadialGradient(losPx, losPy, innerR, losPx, losPy, outerR);
+        losVig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        losVig.addColorStop(0.65, 'rgba(0, 0, 0, 0.24)');
+        losVig.addColorStop(1, 'rgba(0, 0, 0, 0.66)');
+        ctx.fillStyle = losVig;
+        ctx.fillRect(startX * this.TILE, startY * this.TILE, spanW, spanH);
+
+        _drawSectorEdgeHints(ctx, this, startX, startY, endX, endY, time);
 
         // WETTER SYSTEM
         if (!this.weatherParticles) this.weatherParticles = [];
