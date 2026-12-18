@@ -121,7 +121,7 @@
     };
 
     Object.assign(UI, {
-        renderWiki: function(category = 'monsters', options = {}) {
+        renderWiki: function(category = 'manual', options = {}) {
             const content = document.getElementById('wiki-content');
             if (!content) return;
 
@@ -131,7 +131,7 @@
                     const btn = document.createElement('button');
                     btn.id = id;
                     btn.type = 'button';
-                    btn.className = 'wiki-tab-btn border border-green-500 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500 shrink-0';
+                    btn.className = 'wiki-tab-btn text-green-400 shrink-0';
                     btn.textContent = label;
                     btn.onclick = () => UI.renderWiki(catName);
                     btnContainer.appendChild(btn);
@@ -149,12 +149,12 @@
                 const btn = document.getElementById(`wiki-btn-${cat}`);
                 if (!btn) return;
                 if (cat === category) {
-                    btn.classList.add('bg-green-500', 'text-black', 'wiki-tab-active');
-                    btn.classList.remove('text-green-500');
+                    btn.classList.add('bg-green-500', 'text-black', 'font-bold', 'wiki-tab-active');
+                    btn.classList.remove('text-green-500', 'text-green-400');
                     btn.setAttribute('aria-selected', 'true');
                 } else {
-                    btn.classList.remove('bg-green-500', 'text-black', 'wiki-tab-active');
-                    btn.classList.add('text-green-500');
+                    btn.classList.remove('bg-green-500', 'text-black', 'font-bold', 'wiki-tab-active');
+                    btn.classList.add('text-green-400');
                     btn.setAttribute('aria-selected', 'false');
                 }
             });
@@ -193,7 +193,7 @@
 
                 const ziel = content.querySelector('#wiki-handbuch-text');
                 UI.ladeHandbuch().then(html => {
-                    if (document.getElementById('wiki-handbuch-text') === ziel && content.dataset.wikiCategory === 'manual') {
+                    if (typeof document !== 'undefined' && document && document.getElementById('wiki-handbuch-text') === ziel && content.dataset.wikiCategory === 'manual') {
                         const autoChapters = (typeof window !== 'undefined' && window.WikiManual && typeof window.WikiManual.buildAutoChaptersHtml === 'function')
                             ? window.WikiManual.buildAutoChaptersHtml()
                             : '';
@@ -201,7 +201,7 @@
                         if (typeof UI.aktiviereHandbuchInteraktion === 'function') UI.aktiviereHandbuchInteraktion(ziel);
                     }
                 }).catch(() => {
-                    if (document.getElementById('wiki-handbuch-text') === ziel && content.dataset.wikiCategory === 'manual') {
+                    if (typeof document !== 'undefined' && document && document.getElementById('wiki-handbuch-text') === ziel && content.dataset.wikiCategory === 'manual') {
                         const autoChapters = (typeof window !== 'undefined' && window.WikiManual && typeof window.WikiManual.buildAutoChaptersHtml === 'function')
                             ? window.WikiManual.buildAutoChaptersHtml()
                             : '';
@@ -337,7 +337,8 @@
                                 ${apexBosses.length > 0 ? `<button type="button" data-bestiary-filter="apex" class="bestiary-filter-btn text-[11px] font-mono border border-amber-500 text-amber-300 hover:bg-amber-900/40 px-2 py-1">👑 APEX-BOSSE (${apexBosses.length})</button>` : ''}
                             </div>
                         </div>
-                        <div id="bestiary-empty" class="hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 p-4 text-sm font-mono">Keine Kreatur passt zu diesem Filter.</div>
+                        <div id="bestiary-empty" class="hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 p-4 text-sm font-mono rounded-md">Keine Kreatur passt zu diesem Filter.</div>
+                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
                     `;
 
                     entries.forEach(([id, m]) => {
@@ -367,7 +368,7 @@
                         const searchIndex = `${m.name} ${id} ${meta.habitat} ${meta.taktik} ${parts.map(p => p.name + ' ' + (p.tag || '')).join(' ')} ${dropNames}`.toLowerCase();
 
                         html += `
-                            <article data-monster-card="true" data-tier="${tier}" data-search="${escAttr(searchIndex)}" class="wiki-card border ${cardBorder} bg-black/85 p-3 mb-2.5 flex flex-col gap-2 transition-colors">
+                            <article data-monster-card="true" data-tier="${tier}" data-search="${escAttr(searchIndex)}" class="wiki-card rounded-md border ${cardBorder} p-3 flex flex-col justify-between gap-2 transition-colors">
                                 <div class="flex gap-3 items-start">
                                     <div class="relative w-24 h-20 sm:w-28 sm:h-24 border border-green-700 bg-black shrink-0 overflow-hidden flex items-center justify-center">
                                         <img src="assets/monsters/${id}.jpg" alt="${escAttr(m.name)}" loading="lazy" class="w-full h-full object-cover opacity-90 artwork-soft" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
@@ -402,11 +403,13 @@
                             </article>`;
                     });
 
+                    html += `</div>`;
                     if (bossConfigs.length > 0) {
-                        html += `<div id="bestiary-boss-header" class="text-sm font-bold text-red-400 border-b border-red-700 pb-1 pt-2 mb-2 tracking-wider uppercase flex items-center justify-between">
+                        html += `<div id="bestiary-boss-header" class="text-sm font-bold text-red-400 border-b border-red-700 pb-1.5 pt-3 mb-2.5 tracking-wider uppercase flex flex-wrap items-center justify-between gap-2">
                             <span>☠️ DUNGEON-ENDBOSSE (EBENE 3 TRESORWÄCHTER)</span>
                             <span class="text-[11px] font-mono text-yellow-400">GARANTIERTER MOD + LEGENDÄRES MODUL</span>
-                        </div>`;
+                        </div>
+                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">`;
                         bossConfigs.forEach(([dType, cfg]) => {
                             const base = (Game.monsters && Game.monsters[cfg.baseId]) || { hp: 80, dmg: 15, xp: [40, 60], loot: 30, minLvl: 3, drops: [] };
                             const baseHp = Math.max(40, Math.floor(base.hp * cfg.hpMult));
@@ -424,7 +427,7 @@
                             const baseKills = Number(killsMap[cfg.baseId] || 0);
 
                             html += `
-                                <article data-monster-card="true" data-boss-card="true" data-tier="boss" data-search="${escAttr(bossSearch)}" class="wiki-card border border-red-600 bg-red-950/15 p-3 mb-2.5 flex flex-col gap-2">
+                                <article data-monster-card="true" data-boss-card="true" data-tier="boss" data-search="${escAttr(bossSearch)}" class="wiki-card rounded-md border border-red-600/90 bg-red-950/15 p-3 flex flex-col justify-between gap-2">
                                     <div class="flex gap-3 items-start">
                                         <div class="relative w-24 h-20 sm:w-28 sm:h-24 border border-red-500 bg-black shrink-0 overflow-hidden flex items-center justify-center">
                                             <img src="assets/monsters/${cfg.baseId}.jpg" alt="${escAttr(cfg.name)}" loading="lazy" class="w-full h-full object-cover opacity-95 artwork-soft" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
@@ -448,13 +451,15 @@
                                     ${renderVatsBlock(cfg.baseId, cfg.name, `Bewacht die Tresor-Truhe im ${dLabel}. Erst nach dem Sieg öffnet sich die Truhe!`, bossDrops, Math.max(1, baseKills))}
                                 </article>`;
                         });
+                        html += `</div>`;
                     }
 
                     if (apexBosses.length > 0) {
-                        html += `<div id="bestiary-apex-header" class="text-sm font-bold text-amber-300 border-b border-amber-600 pb-1 pt-2 mb-2 tracking-wider uppercase flex items-center justify-between">
+                        html += `<div id="bestiary-apex-header" class="text-sm font-bold text-amber-300 border-b border-amber-600 pb-1.5 pt-3 mb-2.5 tracking-wider uppercase flex flex-wrap items-center justify-between gap-2">
                             <span>👑 APEX-WELTBOSSE (ENDGAME · AB LVL 8 IN STAHL-ZITADELLE / BRETT)</span>
                             <span class="text-[11px] font-mono text-yellow-400">2× LEGENDÄRES MODUL + GARANTIE-UNIKAT/MOD</span>
-                        </div>`;
+                        </div>
+                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">`;
                         apexBosses.forEach(ab => {
                             const base = (Game.monsters && Game.monsters[ab.baseMonsterId]) || { name: ab.baseMonsterId, drops: [] };
                             const apexXp = Array.isArray(ab.xp) ? `${ab.xp[0]}–${ab.xp[1]}` : ab.xp;
@@ -466,7 +471,7 @@
                             const apexSearch = `${ab.name} ${ab.badge || ''} ${ab.desc || ''} ${base.name || ab.baseMonsterId} apex weltboss stahl-zitadelle`.toLowerCase();
                             const baseKills = Number(killsMap[ab.baseMonsterId] || 0);
                             html += `
-                                <article data-apex-card="true" data-tier="apex" data-search="${escAttr(apexSearch)}" class="wiki-card border border-amber-500 bg-amber-950/15 p-3 mb-2.5 flex flex-col gap-2">
+                                <article data-apex-card="true" data-tier="apex" data-search="${escAttr(apexSearch)}" class="wiki-card rounded-md border border-amber-500/90 bg-amber-950/15 p-3 flex flex-col justify-between gap-2">
                                     <div class="flex gap-3 items-start">
                                         <div class="relative w-24 h-20 sm:w-28 sm:h-24 border border-amber-500 bg-black shrink-0 overflow-hidden flex items-center justify-center">
                                             <img src="assets/monsters/${ab.baseMonsterId}.jpg" alt="${escAttr(ab.name)}" loading="lazy" class="w-full h-full object-cover opacity-95 artwork-soft" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
@@ -490,6 +495,7 @@
                                     ${renderVatsBlock(ab.baseMonsterId, ab.name, `${ab.desc} Aufspürbar über das Schwarze Brett oder die Stahl-Zitadelle ab Level ${ab.minLvl}.`, apexDrops, Math.max(1, baseKills))}
                                 </article>`;
                         });
+                        html += `</div>`;
                     }
                 }
             } else if (category === 'items') {
@@ -514,28 +520,28 @@
                     const totalItems = Object.keys(Game.items).length;
 
                     html += `
-                        <div class="wiki-sticky-bar border border-green-700 bg-black/90 p-3 mb-3 sticky top-0 z-10 space-y-2">
+                        <div class="wiki-sticky-bar rounded-md border border-green-700 p-3 mb-3 sticky top-0 z-10 space-y-2">
                             <div class="flex flex-col sm:flex-row gap-2 sm:items-center">
-                                <input id="wiki-items-search" type="search" value="${escAttr(options.searchTerm || '')}" placeholder="ITEMS DURCHSUCHEN (NAME, TYP, EFFEKT, BESCHREIBUNG)..." class="w-full sm:flex-1 bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
-                                <span id="wiki-items-count" class="text-[11px] font-mono text-yellow-300 border border-green-800 bg-green-950/40 px-2 py-1 shrink-0">${totalItems} EINTRÄGE</span>
+                                <input id="wiki-items-search" type="search" value="${escAttr(options.searchTerm || '')}" placeholder="ITEMS DURCHSUCHEN (NAME, TYP, EFFEKT, BESCHREIBUNG)..." class="w-full sm:flex-1 bg-black/90 border border-green-600 rounded px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
+                                <span id="wiki-items-count" class="text-[11px] font-mono text-yellow-300 border border-green-800 rounded bg-green-950/40 px-2.5 py-1 shrink-0">${totalItems} EINTRÄGE</span>
                             </div>
                             <div class="flex flex-wrap gap-1.5 text-[11px] font-mono">
                                 ${ITEM_FILTER_CHIPS.map((c, idx) => `
-                                    <button type="button" data-wiki-item-filter="${c.key}" class="px-2 py-0.5 border ${idx === 0 ? 'border-[#39ff14] bg-[#39ff14] text-black font-bold' : 'border-green-700 text-green-300 hover:border-[#39ff14]'}">${c.label}</button>
+                                    <button type="button" data-wiki-item-filter="${c.key}" class="px-2 py-0.5 rounded border ${idx === 0 ? 'border-[#39ff14] bg-[#39ff14] text-black font-bold' : 'border-green-700 text-green-300 hover:border-[#39ff14]'}">${c.label}</button>
                                 `).join('')}
                             </div>
                         </div>
-                        <div id="wiki-items-empty" class="hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 p-4 text-sm font-mono">Keine Items passen zu diesem Filter.</div>`;
+                        <div id="wiki-items-empty" class="hidden text-center text-yellow-400 border border-yellow-700/70 bg-black/70 rounded-md p-4 text-sm font-mono">Keine Items passen zu diesem Filter.</div>`;
 
                     sortedKeys.forEach(type => {
                         const groupCat = window.WikiRegistry ? window.WikiRegistry.getItemGroupKey(type) : 'materials';
                         const groupLabel = ITEM_GROUP_TITLES[type] || type;
                         html += `<section data-item-group="${escAttr(type)}" data-item-cat="${groupCat}" class="mb-4">
-                            <h3 class="text-sm sm:text-base font-bold bg-green-950/90 text-[#39ff14] px-2.5 py-1.5 mt-3 mb-2 uppercase tracking-widest flex items-center justify-between gap-2 border-l-4 border-[#39ff14] border-y border-r border-green-800/80">
+                            <h3 class="wiki-section-header text-sm sm:text-base font-bold text-[#39ff14] px-3 py-1.5 mt-3 mb-2 uppercase tracking-widest flex items-center justify-between gap-2 rounded-r border-l-4 border-[#39ff14] border-y border-r border-green-800/80">
                                 <span class="flex items-center gap-2">${getIcon(type)} ${escHtml(groupLabel)}</span>
                                 <span class="text-[11px] font-mono text-green-300/80">${groups[type].length}</span>
                             </h3>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">`;
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">`;
 
                         groups[type].sort((a, b) => a.name.localeCompare(b.name)).forEach(item => {
                             const stats = [];
@@ -563,7 +569,7 @@
 
                             const searchStr = `${item.name} ${item.id} ${item.type} ${groupLabel} ${item.desc || ''}`.toLowerCase();
                             html += `
-                                <article data-wiki-item="true" data-item-cat="${groupCat}" data-search="${escAttr(searchStr)}" class="wiki-card border border-green-800/80 hover:border-[#39ff14]/80 bg-black/80 p-2.5 flex flex-col justify-between gap-2 transition-colors">
+                                <article data-wiki-item="true" data-item-cat="${groupCat}" data-search="${escAttr(searchStr)}" class="wiki-card rounded-md border border-green-800/80 hover:border-[#39ff14]/80 p-3 flex flex-col justify-between gap-2 transition-colors">
                                     <div>
                                         <div class="flex justify-between items-start gap-2">
                                             <div class="flex items-center gap-2 min-w-0">
@@ -590,15 +596,16 @@
                     const cookCount = Game.recipes.filter(r => r.type === 'cooking').length;
                     const bpCount = Game.recipes.filter(r => r.type !== 'cooking' && r.lvl > 1 && !(Game.state.knownRecipes && Game.state.knownRecipes.includes(r.id))).length;
                     html += `
-                        <div class="wiki-sticky-bar border border-green-700 bg-black/90 p-3 mb-3 sticky top-0 z-10 space-y-2">
-                            <input id="wiki-crafting-search" type="search" value="${escAttr(options.searchTerm || '')}" placeholder="BAUPLÄNE DURCHSUCHEN (PRODUKT ODER ZUTATEN)..." class="w-full bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
+                        <div class="wiki-sticky-bar rounded-md border border-green-700 p-3 mb-3 sticky top-0 z-10 space-y-2">
+                            <input id="wiki-crafting-search" type="search" value="${escAttr(options.searchTerm || '')}" placeholder="BAUPLÄNE DURCHSUCHEN (PRODUKT ODER ZUTATEN)..." class="w-full bg-black/90 border border-green-600 rounded px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
                             <div class="flex flex-wrap gap-1.5 text-[11px] font-mono">
-                                <button type="button" data-crafting-filter="all" class="px-2 py-0.5 border border-[#39ff14] bg-[#39ff14] text-black font-bold">ALLE (${Game.recipes.length})</button>
-                                <button type="button" data-crafting-filter="workbench" class="px-2 py-0.5 border border-green-700 text-green-300 hover:border-[#39ff14]">🔧 WERKBANK (${wbCount})</button>
-                                <button type="button" data-crafting-filter="cooking" class="px-2 py-0.5 border border-amber-700 text-amber-300 hover:border-amber-400">🔥 LAGERFEUER (${cookCount})</button>
-                                ${bpCount > 0 ? `<button type="button" data-crafting-filter="locked" class="px-2 py-0.5 border border-yellow-700 text-yellow-300 hover:border-yellow-400">📜 UNBEKANNT (${bpCount})</button>` : ''}
+                                <button type="button" data-crafting-filter="all" class="px-2 py-0.5 rounded border border-[#39ff14] bg-[#39ff14] text-black font-bold">ALLE (${Game.recipes.length})</button>
+                                <button type="button" data-crafting-filter="workbench" class="px-2 py-0.5 rounded border border-green-700 text-green-300 hover:border-[#39ff14]">🔧 WERKBANK (${wbCount})</button>
+                                <button type="button" data-crafting-filter="cooking" class="px-2 py-0.5 rounded border border-amber-700 text-amber-300 hover:border-amber-400">🔥 LAGERFEUER (${cookCount})</button>
+                                ${bpCount > 0 ? `<button type="button" data-crafting-filter="locked" class="px-2 py-0.5 rounded border border-yellow-700 text-yellow-300 hover:border-yellow-400">📜 UNBEKANNT (${bpCount})</button>` : ''}
                             </div>
-                        </div>`;
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">`;
                     const methodMap = { roast: '🔥 BRATEN', stew: '🍲 EINTOPF', boil: '🧪 KOCHEN' };
                     const list = [...Game.recipes].sort((a, b) => a.lvl - b.lvl);
                     list.forEach(r => {
@@ -616,31 +623,34 @@
                             const have = invCounts[id] || 0;
                             if (have < need) canBuild = false;
                             const cls = have >= need ? 'border-green-700 text-green-300 bg-green-950/35' : 'border-red-900/70 text-gray-300 bg-black/70';
-                            return `<span class="inline-flex items-center gap-1 border ${cls} px-1.5 py-0.5 text-[11px] font-mono">${need}× ${escHtml(iName)} <span class="${have >= need ? 'text-[#39ff14]' : 'text-red-400'}">(${have}/${need})</span></span>`;
+                            return `<span class="inline-flex items-center gap-1 rounded border ${cls} px-1.5 py-0.5 text-[11px] font-mono">${need}× ${escHtml(iName)} <span class="${have >= need ? 'text-[#39ff14]' : 'text-red-400'}">(${have}/${need})</span></span>`;
                         });
                         const reqPlain = Object.entries(r.req || {}).map(([id, n]) => `${n}× ${(Game.items && Game.items[id]) ? Game.items[id].name : id}`).join(', ');
                         const searchStr = `${outName} ${reqPlain} ${stationTag} ${methodLabel}`.toLowerCase();
                         html += `
-                            <article data-wiki-recipe="true" data-station="${isCook ? 'cooking' : 'workbench'}" data-known="${isKnown ? '1' : '0'}" data-search="${escAttr(searchStr)}" class="wiki-card border ${canBuild && isKnown ? 'border-[#39ff14]/80 bg-green-950/15' : 'border-green-800 bg-black/85'} p-3 mb-2 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 ${isKnown ? '' : 'opacity-65'}">
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-2 flex-wrap">
-                                        ${UI.itemSymbol(outId, item ? item.type : null, 'mittel')}
-                                        <div class="font-bold text-base sm:text-lg ${isKnown ? 'text-yellow-400' : 'text-gray-400'}">${escHtml(outName)}</div>
-                                        <span class="text-[10px] font-mono px-1.5 py-0.5 border ${isCook ? 'border-amber-700 text-amber-300' : 'border-green-800 text-green-400'}">${stationTag}</span>
-                                        ${methodLabel ? `<span class="text-[10px] font-mono px-1.5 py-0.5 border border-orange-700 text-orange-300">${methodLabel}</span>` : ''}
-                                        ${canBuild && isKnown ? '<span class="text-[10px] font-mono px-1.5 py-0.5 border border-[#39ff14] bg-green-950 text-[#39ff14] font-bold">✓ BEREIT</span>' : ''}
+                            <article data-wiki-recipe="true" data-station="${isCook ? 'cooking' : 'workbench'}" data-known="${isKnown ? '1' : '0'}" data-search="${escAttr(searchStr)}" class="wiki-card rounded-md border ${canBuild && isKnown ? 'border-[#39ff14]/80' : 'border-green-800'} p-3 flex flex-col justify-between gap-2 ${isKnown ? '' : 'opacity-65'}">
+                                <div class="min-w-0">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="flex items-center gap-2 flex-wrap min-w-0">
+                                            ${UI.itemSymbol(outId, item ? item.type : null, 'mittel')}
+                                            <div class="font-bold text-base sm:text-lg ${isKnown ? 'text-yellow-400' : 'text-gray-400'}">${escHtml(outName)}</div>
+                                        </div>
+                                        <span class="text-xs border border-green-700 rounded px-2 py-0.5 text-green-200 font-mono shrink-0">LVL ${r.lvl}</span>
                                     </div>
-                                    <div class="flex flex-wrap gap-1.5 mt-2">
-                                        <span class="text-[11px] font-mono text-green-400 self-center mr-1">Benötigt:</span>
-                                        ${reqChips.join('')}
+                                    <div class="flex flex-wrap gap-1.5 mt-1.5">
+                                        <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border ${isCook ? 'border-amber-700 text-amber-300' : 'border-green-800 text-green-400'}">${stationTag}</span>
+                                        ${methodLabel ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded border border-orange-700 text-orange-300">${methodLabel}</span>` : ''}
+                                        ${canBuild && isKnown ? '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded border border-[#39ff14] bg-green-950 text-[#39ff14] font-bold">✓ BEREIT</span>' : ''}
+                                        ${!isKnown ? '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded border border-amber-700 text-amber-400 font-bold">BAUPLAN / KOPFGELD</span>' : ''}
                                     </div>
                                 </div>
-                                <div class="flex sm:flex-col items-center sm:items-end justify-between shrink-0 gap-1">
-                                    <span class="text-xs border border-green-700 px-2 py-0.5 text-green-200 font-mono">LVL ${r.lvl}</span>
-                                    ${!isKnown ? '<span class="text-[10px] text-amber-400 font-bold">BAUPLAN / KOPFGELD</span>' : ''}
+                                <div class="flex flex-wrap gap-1.5 pt-2 border-t border-green-950/80">
+                                    <span class="text-[11px] font-mono text-green-400 self-center mr-1">Benötigt:</span>
+                                    ${reqChips.join('')}
                                 </div>
                             </article>`;
                     });
+                    html += `</div>`;
                 } else {
                     html = '<div class="text-center text-gray-400 mt-10">Keine Baupläne in Datenbank.</div>';
                 }
@@ -658,32 +668,33 @@
                            </div>`
                         : '';
                     html += `
-                        <div class="wiki-sticky-bar border border-green-700 bg-black/90 p-3 mb-3 space-y-2">
+                        <div class="wiki-sticky-bar rounded-md border border-green-700 p-3 mb-3 space-y-2">
                             <div class="text-xs font-mono text-green-300 leading-relaxed">
                                 <b class="text-[#39ff14]">S.P.E.C.I.A.L. &amp; PERKS:</b> Start-Build mit 5 Presets oder freier <b class="text-yellow-300">35-Punkte</b>-Verteilung (Soft-Cap ab 10 = 2 Pkt/Stufe · Max 20). <b class="text-cyan-300">INT</b> gibt +2 % Bonus-XP ab Wert 7, <b class="text-cyan-300">AGI</b> stärkt Ausweichen &amp; Fluchtchance (35–90 %), <b class="text-cyan-300">Basis-STR</b> erweitert Slots, <b class="text-cyan-300">Effektiv-STR</b> stärkt Nahkampf. Alle <b class="text-yellow-300">2 Level</b> gibt es <b class="text-yellow-300">1 Perk-Punkt</b> für ${cntAll} Talente — jederzeit neu verteilbar per <b class="text-amber-300">🧬 Neural-Respec</b> in jeder Stadt-Klinik.
                             </div>
                             ${specRow}
                             <div class="flex flex-wrap gap-1.5 text-[11px] font-mono">
-                                <button type="button" data-wiki-perk-filter="all" class="px-2 py-0.5 border border-[#39ff14] bg-[#39ff14] text-black font-bold">ALLE (${cntAll})</button>
-                                <button type="button" data-wiki-perk-filter="combat" class="px-2 py-0.5 border border-red-700 text-red-300 hover:border-red-400">⚔️ KAMPF (${cntCombat})</button>
-                                <button type="button" data-wiki-perk-filter="survival" class="px-2 py-0.5 border border-cyan-700 text-cyan-300 hover:border-cyan-400">🛡️ ÜBERLEBEN (${cntSurv})</button>
-                                <button type="button" data-wiki-perk-filter="craft" class="px-2 py-0.5 border border-amber-700 text-amber-300 hover:border-amber-400">🔧 HANDWERK (${cntCraft})</button>
+                                <button type="button" data-wiki-perk-filter="all" class="px-2 py-0.5 rounded border border-[#39ff14] bg-[#39ff14] text-black font-bold">ALLE (${cntAll})</button>
+                                <button type="button" data-wiki-perk-filter="combat" class="px-2 py-0.5 rounded border border-red-700 text-red-300 hover:border-red-400">⚔️ KAMPF (${cntCombat})</button>
+                                <button type="button" data-wiki-perk-filter="survival" class="px-2 py-0.5 rounded border border-cyan-700 text-cyan-300 hover:border-cyan-400">🛡️ ÜBERLEBEN (${cntSurv})</button>
+                                <button type="button" data-wiki-perk-filter="craft" class="px-2 py-0.5 rounded border border-amber-700 text-amber-300 hover:border-amber-400">🔧 HANDWERK (${cntCraft})</button>
                             </div>
-                        </div>`;
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">`;
                     Game.perkDefs.forEach(p => {
                         const lvl = typeof Game.getPerkLevel === 'function' ? Game.getPerkLevel(p.id) : 0;
                         const has = lvl > 0;
                         const cat = p.cat || 'survival';
                         const pips = Array.from({ length: p.max || 1 }, (_, idx) =>
-                            `<span class="inline-block w-2.5 h-2 border ${idx < lvl ? 'bg-[#39ff14] border-[#39ff14]' : 'border-green-800 bg-black'}" aria-hidden="true"></span>`
+                            `<span class="inline-block w-2.5 h-2 rounded-sm border ${idx < lvl ? 'bg-[#39ff14] border-[#39ff14]' : 'border-green-800 bg-black'}" aria-hidden="true"></span>`
                         ).join('');
                         html += `
-                            <article data-wiki-perk="true" data-perk-cat="${cat}" class="wiki-card flex gap-3 border ${has ? 'border-yellow-500 bg-yellow-950/20' : 'border-green-800/70 bg-black/85'} p-3.5 mb-2 items-center">
+                            <article data-wiki-perk="true" data-perk-cat="${cat}" class="wiki-card rounded-md flex gap-3 border ${has ? 'border-yellow-500 bg-yellow-950/20' : 'border-green-800/70'} p-3.5 items-center">
                                 <div class="text-3xl sm:text-4xl filter drop-shadow-[0_0_5px_rgba(0,255,0,0.5)] shrink-0">${p.icon || '🌟'}</div>
                                 <div class="min-w-0 flex-1">
                                     <div class="font-bold ${has ? 'text-yellow-400' : 'text-green-300'} text-base sm:text-lg flex flex-wrap items-center gap-2">
                                         <span>${escHtml(p.name)}</span>
-                                        <span class="text-[10px] font-mono border border-green-800 text-green-400 px-1.5 py-0.5">${catNames[cat] || cat}</span>
+                                        <span class="text-[10px] font-mono border border-green-800 rounded text-green-400 px-1.5 py-0.5">${catNames[cat] || cat}</span>
                                         <span class="text-[10px] ${has ? 'bg-yellow-500 text-black' : 'border border-green-800 text-green-500'} px-1.5 py-0.5 rounded font-bold font-mono">STUFE ${lvl}/${p.max}</span>
                                         <span class="inline-flex items-center gap-0.5">${pips}</span>
                                     </div>
@@ -691,6 +702,7 @@
                                 </div>
                             </article>`;
                     });
+                    html += `</div>`;
                 } else {
                     html = '<div class="text-center text-gray-400 p-4">Keine Perks gefunden.</div>';
                 }
@@ -704,27 +716,31 @@
                     html = '<div class="text-center text-gray-400 mt-10">Keine Ortsdaten gefunden.</div>';
                 } else {
                     html += `
-                        <div class="wiki-sticky-bar border border-green-700 bg-black/90 p-2.5 mb-3 sticky top-0 z-10">
-                            <input id="wiki-locs-search" type="search" value="${escAttr(options.searchTerm || '')}" placeholder="ORTE & DUNGEONS DURCHSUCHEN (NAME, KOORDINATEN, BOSS)..." class="w-full bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
-                        </div>`;
+                        <div class="wiki-sticky-bar rounded-md border border-green-700 p-2.5 mb-3 sticky top-0 z-10">
+                            <input id="wiki-locs-search" type="search" value="${escAttr(options.searchTerm || '')}" placeholder="ORTE & DUNGEONS DURCHSUCHEN (NAME, KOORDINATEN, BOSS)..." class="w-full bg-black/90 border border-green-600 rounded px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">`;
                     locs.forEach(l => {
                         const coordText = l.coord || '';
                         const isFound = Boolean(discovered[l.id] || discovered[l.name]);
                         const bossHint = Object.entries(bossConfigs).find(([k]) => (l.name || '').toLowerCase().includes(k) || (l.desc || '').toLowerCase().includes(DUNGEON_NAMES[k]?.split(' ')[0]?.toLowerCase() || k));
                         const searchStr = `${l.name || ''} ${coordText} ${l.desc || ''} ${bossHint ? bossHint[1].name : ''}`.toLowerCase();
                         html += `
-                            <article data-wiki-loc="true" data-search="${escAttr(searchStr)}" class="wiki-card mb-2.5 border border-green-800/80 border-l-4 border-l-[#39ff14] p-3 bg-black/80">
-                                <div class="flex flex-wrap justify-between items-center gap-2 mb-1.5">
-                                    <span class="font-bold text-cyan-300 text-base sm:text-lg tracking-wider">${escHtml(l.name)}</span>
-                                    <div class="flex items-center gap-1.5 font-mono text-xs">
-                                        ${isFound ? '<span class="border border-[#39ff14] text-[#39ff14] px-1.5 py-0.5 text-[10px]">✓ ENTDECKT</span>' : ''}
-                                        <span class="text-yellow-400 bg-black px-2 py-0.5 border border-yellow-800">${escHtml(coordText)}</span>
+                            <article data-wiki-loc="true" data-search="${escAttr(searchStr)}" class="wiki-card rounded-md border border-green-800/80 border-l-4 border-l-[#39ff14] p-3 flex flex-col justify-between gap-2">
+                                <div>
+                                    <div class="flex flex-wrap justify-between items-center gap-2 mb-1.5">
+                                        <span class="font-bold text-cyan-300 text-base sm:text-lg tracking-wider">${escHtml(l.name)}</span>
+                                        <div class="flex items-center gap-1.5 font-mono text-xs">
+                                            ${isFound ? '<span class="rounded border border-[#39ff14] text-[#39ff14] px-1.5 py-0.5 text-[10px]">✓ ENTDECKT</span>' : ''}
+                                            <span class="text-yellow-400 bg-black/80 rounded px-2 py-0.5 border border-yellow-800">${escHtml(coordText)}</span>
+                                        </div>
                                     </div>
+                                    <div class="text-sm text-green-100 leading-relaxed">${escHtml(l.desc)}</div>
                                 </div>
-                                <div class="text-sm text-green-100 leading-relaxed">${escHtml(l.desc)}</div>
-                                ${bossHint ? `<div class="mt-2 text-[11px] font-mono text-red-300 border-t border-green-950 pt-1">☠️ Ebene-3-Boss: <b>${escHtml(bossHint[1].name)}</b></div>` : ''}
+                                ${bossHint ? `<div class="text-[11px] font-mono text-red-300 border-t border-green-950 pt-1.5">☠️ Ebene-3-Boss: <b>${escHtml(bossHint[1].name)}</b></div>` : ''}
                             </article>`;
                     });
+                    html += `</div>`;
                 }
             } else if (category === 'quests') {
                 if (Game.questDefs) {
@@ -736,15 +752,16 @@
                     const doneCount = Game.questDefs.filter(q => completedSet.has(q.id)).length;
                     const uniqueCount = Game.questDefs.filter(q => q.isSpecialUnique || (q.reward && q.reward.uniqueItem)).length;
                     html += `
-                        <div class="wiki-sticky-bar border border-green-700 bg-black/90 p-3 mb-3 sticky top-0 z-10 space-y-2">
-                            <input id="wiki-quests-search" type="search" value="${escAttr(options.searchTerm || '')}" placeholder="QUESTS DURCHSUCHEN (TITEL, ZIEL, BELOHNUNG)..." class="w-full bg-black border border-green-600 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
+                        <div class="wiki-sticky-bar rounded-md border border-green-700 p-3 mb-3 sticky top-0 z-10 space-y-2">
+                            <input id="wiki-quests-search" type="search" value="${escAttr(options.searchTerm || '')}" placeholder="QUESTS DURCHSUCHEN (TITEL, ZIEL, BELOHNUNG)..." class="w-full bg-black/90 border border-green-600 rounded px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
                             <div class="flex flex-wrap gap-1.5 text-[11px] font-mono">
-                                <button type="button" data-wiki-quest-filter="all" class="px-2 py-0.5 border border-[#39ff14] bg-[#39ff14] text-black font-bold">ALLE (${totalQ})</button>
-                                <button type="button" data-wiki-quest-filter="active" class="px-2 py-0.5 border border-cyan-700 text-cyan-300 hover:border-cyan-400">● AKTIV (${activeCount})</button>
-                                <button type="button" data-wiki-quest-filter="done" class="px-2 py-0.5 border border-green-700 text-green-300 hover:border-green-400">✓ ERLEDIGT (${doneCount})</button>
-                                <button type="button" data-wiki-quest-filter="unique" class="px-2 py-0.5 border border-yellow-700 text-yellow-300 hover:border-yellow-400">★ UNIKATE (${uniqueCount})</button>
+                                <button type="button" data-wiki-quest-filter="all" class="px-2 py-0.5 rounded border border-[#39ff14] bg-[#39ff14] text-black font-bold">ALLE (${totalQ})</button>
+                                <button type="button" data-wiki-quest-filter="active" class="px-2 py-0.5 rounded border border-cyan-700 text-cyan-300 hover:border-cyan-400">● AKTIV (${activeCount})</button>
+                                <button type="button" data-wiki-quest-filter="done" class="px-2 py-0.5 rounded border border-green-700 text-green-300 hover:border-green-400">✓ ERLEDIGT (${doneCount})</button>
+                                <button type="button" data-wiki-quest-filter="unique" class="px-2 py-0.5 rounded border border-yellow-700 text-yellow-300 hover:border-yellow-400">★ UNIKATE (${uniqueCount})</button>
                             </div>
-                        </div>`;
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">`;
                     Game.questDefs.forEach(q => {
                         const isDone = completedSet.has(q.id);
                         const activeObj = !isDone ? activeMap.get(q.id) : null;
@@ -773,27 +790,30 @@
                         const pct = (isActive && activeObj.max > 0) ? Math.min(100, Math.round((Number(activeObj.progress || 0) / activeObj.max) * 100)) : 0;
 
                         html += `
-                            <article data-wiki-quest="true" data-quest-status="${isDone ? 'done' : (isActive ? 'active' : 'open')}" data-quest-unique="${isUnique ? '1' : '0'}" data-search="${escAttr(searchStr)}" class="wiki-card border ${isDone ? 'border-green-700/70 bg-green-950/15' : (q.isSpecialUnique ? 'border-yellow-700 bg-black/80' : 'border-green-800 bg-black/80')} p-3 mb-2">
-                                <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
-                                    <span class="font-bold ${isDone ? 'text-[#39ff14]' : 'text-yellow-400'} text-base">${escHtml(q.title)}</span>
-                                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                                        ${statusBadge}
-                                        ${uniqueBadge}
-                                        <span class="text-[10px] bg-green-900 text-green-100 px-2 py-0.5 rounded font-mono">Min-Lvl: ${q.minLvl}</span>
+                            <article data-wiki-quest="true" data-quest-status="${isDone ? 'done' : (isActive ? 'active' : 'open')}" data-quest-unique="${isUnique ? '1' : '0'}" data-search="${escAttr(searchStr)}" class="wiki-card rounded-md border ${isDone ? 'border-green-700/70' : (q.isSpecialUnique ? 'border-yellow-700' : 'border-green-800')} p-3 flex flex-col justify-between gap-2">
+                                <div>
+                                    <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
+                                        <span class="font-bold ${isDone ? 'text-[#39ff14]' : 'text-yellow-400'} text-base">${escHtml(q.title)}</span>
+                                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                            ${statusBadge}
+                                            ${uniqueBadge}
+                                            <span class="text-[10px] bg-green-900 text-green-100 px-2 py-0.5 rounded font-mono">Min-Lvl: ${q.minLvl}</span>
+                                        </div>
                                     </div>
+                                    <div class="text-sm text-green-100 italic mb-2">${escHtml(q.desc)}</div>
+                                    ${isActive && activeObj.max ? `
+                                        <div class="mb-2">
+                                            <div class="flex justify-between text-[10px] font-mono text-cyan-300 mb-0.5"><span>FORTSCHRITT</span><span>${activeObj.progress || 0}/${activeObj.max}</span></div>
+                                            <div class="w-full h-1.5 bg-green-950 border border-cyan-800 rounded-full overflow-hidden"><div class="h-full bg-cyan-400" style="width:${pct}%"></div></div>
+                                        </div>` : ''}
                                 </div>
-                                <div class="text-sm text-green-100 italic mb-2">${escHtml(q.desc)}</div>
-                                ${isActive && activeObj.max ? `
-                                    <div class="mb-2">
-                                        <div class="flex justify-between text-[10px] font-mono text-cyan-300 mb-0.5"><span>FORTSCHRITT</span><span>${activeObj.progress || 0}/${activeObj.max}</span></div>
-                                        <div class="w-full h-1.5 bg-green-950 border border-cyan-800"><div class="h-full bg-cyan-400" style="width:${pct}%"></div></div>
-                                    </div>` : ''}
-                                <div class="text-xs text-gray-300 font-mono space-y-0.5">
+                                <div class="text-xs text-gray-300 font-mono space-y-0.5 pt-2 border-t border-green-950/80">
                                     <div>Typ: ${escHtml(q.type.toUpperCase())} | Ziel: ${escHtml(zielLabel)}</div>
                                     <div class="text-cyan-300/90">Belohnung: ${escHtml(rewText)}</div>
                                 </div>
                             </article>`;
                     });
+                    html += `</div>`;
                 } else {
                     html = '<div class="text-center text-gray-400 p-4">Keine Quests in Datenbank.</div>';
                 }

@@ -217,24 +217,30 @@ Object.assign(UI, {
                 Number(navObj.y) === Number(Game.state.camp.sector.y) &&
                 navObj.type === 'CAMP'
             );
-
-            if (campDeployed) {
-                campBtn.classList.remove('hidden');
-                campBtn.className = campNavActive
-                    ? "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_15px_rgba(57,255,20,0.45)] cursor-pointer bg-black/90 border-[#39ff14] text-[#39ff14] hover:bg-green-950 transition-colors"
-                    : "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_15px_rgba(250,204,21,0.45)] cursor-pointer bg-black/90 border-yellow-400 text-yellow-400 hover:bg-yellow-950/60 transition-colors";
-                campBtn.innerHTML = campNavActive
-                    ? '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">NAVI AKTIV</span>'
-                    : '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">LAGER</span>';
-                campBtn.title = `Schnell-Navigation zum Zelt [${Game.state.camp.sector.x}, ${Game.state.camp.sector.y}] setzen`;
-                campBtn.onclick = () => {
-                    if (typeof UI !== 'undefined' && typeof UI.navigateToCamp === 'function') {
-                        UI.navigateToCamp();
-                    }
-                };
-            } else {
-                const campBlocked = window.GameCampRules && window.GameCampRules.blockReason(Game.state);
-                if (hasCampKit && !campBlocked) {
+            const campBlocked = !campDeployed && window.GameCampRules && window.GameCampRules.blockReason(Game.state);
+            const campMode = campDeployed
+                ? (campNavActive ? 'nav-on' : 'nav-off')
+                : ((hasCampKit && !campBlocked) ? 'build' : 'hidden');
+            const campBtnSig = campDeployed
+                ? `${campMode}:${Game.state.camp.sector.x},${Game.state.camp.sector.y}`
+                : campMode;
+            if (this._lastCampBtnSig !== campBtnSig) {
+                this._lastCampBtnSig = campBtnSig;
+                if (campDeployed) {
+                    campBtn.classList.remove('hidden');
+                    campBtn.className = campNavActive
+                        ? "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_15px_rgba(57,255,20,0.45)] cursor-pointer bg-black/90 border-[#39ff14] text-[#39ff14] hover:bg-green-950 transition-colors"
+                        : "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_15px_rgba(250,204,21,0.45)] cursor-pointer bg-black/90 border-yellow-400 text-yellow-400 hover:bg-yellow-950/60 transition-colors";
+                    campBtn.innerHTML = campNavActive
+                        ? '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">NAVI AKTIV</span>'
+                        : '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">LAGER</span>';
+                    campBtn.title = `Schnell-Navigation zum Zelt [${Game.state.camp.sector.x}, ${Game.state.camp.sector.y}] setzen`;
+                    campBtn.onclick = () => {
+                        if (typeof UI !== 'undefined' && typeof UI.navigateToCamp === 'function') {
+                            UI.navigateToCamp();
+                        }
+                    };
+                } else if (hasCampKit && !campBlocked) {
                     campBtn.classList.remove('hidden');
                     campBtn.className = "pointer-events-auto flex flex-col items-center justify-center px-2.5 py-1.5 border-2 z-20 shadow-[0_0_10px_rgba(57,255,20,0.4)] cursor-pointer bg-black/90 border-green-500 text-green-500 hover:bg-green-900 transition-colors";
                     campBtn.innerHTML = '<span class="text-xl leading-none">⛺</span><span class="text-xs font-bold leading-tight">BAUEN</span>';
@@ -264,35 +270,38 @@ Object.assign(UI, {
         }
 
         const inCombat = this.isCombatActive();
-        [
-            this.els.btnWiki, this.els.btnMap, this.els.btnChar, this.els.btnQuests,
-            this.els.btnLogout, this.els.btnInv,
-            typeof document !== 'undefined' ? document.getElementById('btn-friends') : null,
-            typeof document !== 'undefined' ? document.getElementById('btn-menu-save') : null,
-            typeof document !== 'undefined' ? document.getElementById('btn-highscores-game') : null,
-            typeof document !== 'undefined' ? document.getElementById('btn-patch-notes') : null
-        ].forEach(btn => {
-            if (!btn) return;
-            btn.disabled = inCombat;
-            btn.classList.toggle('combat-locked', inCombat);
-            if (inCombat) btn.setAttribute('aria-disabled', 'true');
-            else btn.removeAttribute('aria-disabled');
-        });
-        if (this.els.headerCharInfo) {
-            this.els.headerCharInfo.classList.toggle('combat-locked', inCombat);
-            if (inCombat) {
-                this.els.headerCharInfo.setAttribute('aria-disabled', 'true');
-                this.els.headerCharInfo.title = 'Im Kampf gesperrt';
-            } else {
-                this.els.headerCharInfo.removeAttribute('aria-disabled');
-                this.els.headerCharInfo.title = 'Charakter öffnen';
+        if (this._lastCombatLockSig !== inCombat) {
+            this._lastCombatLockSig = inCombat;
+            [
+                this.els.btnWiki, this.els.btnMap, this.els.btnChar, this.els.btnQuests,
+                this.els.btnLogout, this.els.btnInv,
+                typeof document !== 'undefined' ? document.getElementById('btn-friends') : null,
+                typeof document !== 'undefined' ? document.getElementById('btn-menu-save') : null,
+                typeof document !== 'undefined' ? document.getElementById('btn-highscores-game') : null,
+                typeof document !== 'undefined' ? document.getElementById('btn-patch-notes') : null
+            ].forEach(btn => {
+                if (!btn) return;
+                btn.disabled = inCombat;
+                btn.classList.toggle('combat-locked', inCombat);
+                if (inCombat) btn.setAttribute('aria-disabled', 'true');
+                else btn.removeAttribute('aria-disabled');
+            });
+            if (this.els.headerCharInfo) {
+                this.els.headerCharInfo.classList.toggle('combat-locked', inCombat);
+                if (inCombat) {
+                    this.els.headerCharInfo.setAttribute('aria-disabled', 'true');
+                    this.els.headerCharInfo.title = 'Im Kampf gesperrt';
+                } else {
+                    this.els.headerCharInfo.removeAttribute('aria-disabled');
+                    this.els.headerCharInfo.title = 'Charakter öffnen';
+                }
             }
-        }
-        const valPlayers = typeof document !== 'undefined' ? document.getElementById('val-players') : null;
-        if (valPlayers) {
-            valPlayers.classList.toggle('combat-locked', inCombat);
-            if (inCombat) valPlayers.setAttribute('aria-disabled', 'true');
-            else valPlayers.removeAttribute('aria-disabled');
+            const valPlayers = typeof document !== 'undefined' ? document.getElementById('val-players') : null;
+            if (valPlayers) {
+                valPlayers.classList.toggle('combat-locked', inCombat);
+                if (inCombat) valPlayers.setAttribute('aria-disabled', 'true');
+                else valPlayers.removeAttribute('aria-disabled');
+            }
         }
         
         if(this.els.lvl) {

@@ -10,13 +10,16 @@
             const stats = window.WikiRegistry ? window.WikiRegistry.getStats() : null;
             if (!stats) return '';
 
+            const pctOf = (num, den) => (den > 0 ? Math.max(0, Math.min(100, Math.round((num / den) * 100))) : 0);
             const cards = [
                 {
                     cat: 'monsters',
                     icon: '👾',
                     title: 'BESTIARIUM',
                     metric: `${stats.monstersCount} Arten · ${stats.bossesCount + stats.apexCount} Bosse`,
-                    sub: `${stats.slainSpecies}/${stats.monstersCount} erlegt`,
+                    sub: `${stats.slainSpecies}/${stats.monstersCount} Arten erlegt`,
+                    pct: pctOf(stats.slainSpecies, stats.monstersCount),
+                    barColor: 'bg-red-400',
                     accent: 'border-red-700/80 hover:border-red-400 text-red-300'
                 },
                 {
@@ -25,6 +28,8 @@
                     title: 'ARSENAL & ITEMS',
                     metric: `${stats.weaponsCount} Waffen · ${stats.armorCount} Rüstungen`,
                     sub: `${stats.itemsTotal} Einträge · ${stats.modsCount} Mods`,
+                    pct: 100,
+                    barColor: 'bg-[#39ff14]',
                     accent: 'border-green-700/80 hover:border-[#39ff14] text-[#39ff14]'
                 },
                 {
@@ -32,7 +37,9 @@
                     icon: '🔧',
                     title: 'BAUPLÄNE & KOCHEN',
                     metric: `${stats.workbenchRecipes} Werkbank · ${stats.cookingRecipes} Feuer`,
-                    sub: `${stats.knownRecipesCount}/${stats.recipesTotal} bekannt`,
+                    sub: `${stats.knownRecipesCount}/${stats.recipesTotal} Baupläne bekannt`,
+                    pct: pctOf(stats.knownRecipesCount, stats.recipesTotal),
+                    barColor: 'bg-amber-400',
                     accent: 'border-amber-700/80 hover:border-amber-400 text-amber-300'
                 },
                 {
@@ -40,7 +47,9 @@
                     icon: '🗺️',
                     title: 'ORTE & DUNGEONS',
                     metric: `${stats.locsTotal} Landmarken · 10×10 Welt`,
-                    sub: `${stats.discoveredCount} Sektor-Funde`,
+                    sub: `${stats.discoveredCount} Sektor-Funde erfasst`,
+                    pct: pctOf(stats.discoveredCount, Math.max(stats.locsTotal, 1)),
+                    barColor: 'bg-cyan-400',
                     accent: 'border-cyan-700/80 hover:border-cyan-400 text-cyan-300'
                 },
                 {
@@ -48,7 +57,9 @@
                     icon: '⭐',
                     title: 'S.P.E.C.I.A.L. & PERKS',
                     metric: `${stats.perksCount} Talente · 3 Zweige`,
-                    sub: `${stats.activePerksCount} aktiv beim Helden`,
+                    sub: `${stats.activePerksCount}/${stats.perksCount} beim Helden aktiv`,
+                    pct: pctOf(stats.activePerksCount, stats.perksCount),
+                    barColor: 'bg-yellow-400',
                     accent: 'border-yellow-700/80 hover:border-yellow-400 text-yellow-300'
                 },
                 {
@@ -57,29 +68,42 @@
                     title: 'MISSIONEN & UNIKATE',
                     metric: `${stats.questsTotal} Quests im Katalog`,
                     sub: `${stats.completedQuestsCount}/${stats.questsTotal} erledigt`,
+                    pct: pctOf(stats.completedQuestsCount, stats.questsTotal),
+                    barColor: 'bg-emerald-400',
                     accent: 'border-emerald-700/80 hover:border-emerald-400 text-emerald-300'
                 }
             ];
 
             return `
-                <section class="wiki-live-dashboard border border-green-700/80 bg-[#031103]/90 p-3 mb-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 border-b border-green-900/80 pb-1.5">
-                        <div class="text-xs sm:text-sm font-mono font-bold text-[#39ff14] tracking-wider">
-                            📡 LIVE-DATENBANK · VAULT-TEC STAND v${esc(stats.version)}
+                <section class="wiki-live-dashboard rounded-md border border-green-700/80 p-3.5 mb-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 border-b border-green-900/80 pb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="wiki-status-dot" aria-hidden="true"></span>
+                            <span class="text-xs sm:text-sm font-mono font-bold text-[#39ff14] tracking-wider">
+                                LIVE-ENZYKLOPÄDIE · VAULT-TEC STAND v${esc(stats.version)}
+                            </span>
                         </div>
-                        <span class="text-[10px] font-mono text-green-400/90 border border-green-800 px-1.5 py-0.5 bg-black/70">
-                            AUTO-SYNC AUS SPIELCODE
+                        <span class="text-[10px] font-mono text-green-300 border border-green-800 rounded px-2 py-0.5 bg-black/70">
+                            AUTO-SYNC · KLICK ZUR KATEGORIE
                         </span>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                         ${cards.map(c => `
-                            <button type="button" data-wiki-jump-cat="${c.cat}" class="text-left border ${c.accent} bg-black/75 p-2.5 transition-all hover:bg-green-950/35 active:scale-[0.99] flex items-start gap-2.5">
-                                <span class="text-2xl leading-none shrink-0 mt-0.5" aria-hidden="true">${c.icon}</span>
-                                <span class="min-w-0 flex-1">
-                                    <span class="block text-xs font-mono font-bold tracking-wider">${c.title} →</span>
-                                    <span class="block text-sm font-bold text-green-100 mt-0.5 truncate">${esc(c.metric)}</span>
-                                    <span class="block text-[11px] font-mono text-gray-400 mt-0.5">${esc(c.sub)}</span>
-                                </span>
+                            <button type="button" data-wiki-jump-cat="${c.cat}" class="wiki-hub-card text-left rounded-md border ${c.accent} p-3 transition-all active:scale-[0.99] flex flex-col justify-between gap-2">
+                                <div class="flex items-start gap-2.5 w-full">
+                                    <span class="wiki-hub-icon" aria-hidden="true">${c.icon}</span>
+                                    <span class="min-w-0 flex-1">
+                                        <span class="flex items-center justify-between gap-1 text-xs font-mono font-bold tracking-wider">
+                                            <span>${c.title}</span>
+                                            <span aria-hidden="true">→</span>
+                                        </span>
+                                        <span class="block text-sm font-bold text-green-100 mt-0.5 truncate">${esc(c.metric)}</span>
+                                        <span class="block text-[11px] font-mono text-gray-300/85 mt-0.5">${esc(c.sub)}</span>
+                                    </span>
+                                </div>
+                                <div class="w-full h-1.5 bg-black/80 border border-green-950 rounded-full overflow-hidden" aria-hidden="true">
+                                    <div class="h-full ${c.barColor} transition-all" style="width:${c.pct}%"></div>
+                                </div>
                             </button>
                         `).join('')}
                     </div>
