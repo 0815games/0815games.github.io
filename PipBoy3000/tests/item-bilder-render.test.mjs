@@ -145,8 +145,8 @@ test('keine Ansicht bringt eine eigene Emoji-Tabelle mit', () => {
   // hat, laeuft sie beim naechsten Umbau wieder aus dem Ruder. Die Tabelle
   // steht in ui_item_symbol.js, alles andere ruft sie auf.
   const dateien = ['src/ui/ui_view_inv.js', 'src/ui/ui_view_town.js',
-                   'src/ui/ui_view_journal.js', 'src/ui/ui_render_views.js',
-                   'src/ui/ui_render_overlays.js'];
+                   'src/ui/ui_view_journal.js', 'src/wiki/wiki_render.js',
+                   'src/ui/ui_render_views.js', 'src/ui/ui_render_overlays.js'];
   for (const datei of dateien) {
     const quelle = readFileSync(join(ROOT, datei), 'utf8');
     const tabellen = [...quelle.matchAll(/case 'weapon':\s*return\s*'🔫'|'weapon':\s*'🔫'/g)];

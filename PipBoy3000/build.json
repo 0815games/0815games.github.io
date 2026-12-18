@@ -1,18 +1,18 @@
 {
-  "version": "15.12",
-  "scripts": 47,
+  "version": "15.13",
+  "scripts": 50,
   "bytes": {
-    "js": 1777282,
+    "js": 1808252,
     "admin": 489321,
     "patchArchive": 87204,
-    "css": 101017,
-    "styleCss": 116139,
+    "css": 102450,
+    "styleCss": 117149,
     "html": 55779
   },
   "sha256": {
-    "js": "6d904e9b855c7310",
+    "js": "f7e1162880af40c0",
     "patchArchive": "4a1b8407c8a4f036",
-    "css": "1d16435a50ea46fa",
-    "styleCss": "38b2c305dec89ed0"
+    "css": "ce5f4ff085d58e8d",
+    "styleCss": "a2732090835282a3"
   }
 }
