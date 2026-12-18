@@ -592,6 +592,7 @@ window.Combat = {
 
         this.enemy = Game.state.enemy;
         this.bodyParts = window.VatsSystem.getBodyParts(this.enemy);
+        const prevView = Game.state.view || 'map';
         Game.state.view = 'combat';
         
         this.logData = [];
@@ -604,7 +605,19 @@ window.Combat = {
         if (mastery && mastery.tier) {
             this.log(`🏆 ${mastery.tier}: +${mastery.dmgPct}% DMG${mastery.critPct ? `, +${mastery.critPct}% KRIT` : ''}`, 'text-cyan-300 text-xs');
         }
-        UI.switchView('combat').then(() => {
+        UI.switchView('combat').then((switched) => {
+            if (switched === false) {
+                const hasCombatDom = typeof document !== 'undefined' && document && Boolean(document.getElementById('enemy-name'));
+                if (!hasCombatDom) {
+                    if (Game.state && Game.state.view === 'combat') {
+                        Game.state.view = prevView === 'combat' ? 'map' : prevView;
+                        Game.state.enemy = null;
+                    }
+                    this.enemy = null;
+                    this.ended = false;
+                    return;
+                }
+            }
             this.render();
             this.moveSelection(0); 
         });

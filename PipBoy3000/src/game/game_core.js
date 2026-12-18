@@ -1146,17 +1146,68 @@ window.Game = {
             else { 
                 if(typeof this.loadSector === 'function') this.loadSector(this.state.sector.x, this.state.sector.y); 
             }
+            const hasResumableCombat = Boolean(
+                !isNewGame &&
+                this.state &&
+                this.state.view === 'combat' &&
+                this.state.enemy &&
+                !this.state.enemy._defeated &&
+                Number(this.state.enemy.hp) > 0 &&
+                !this.state.isGameOver &&
+                typeof Combat !== 'undefined'
+            );
+            if (hasResumableCombat) {
+                if (typeof Combat.repairState === 'function') Combat.repairState();
+                Combat.enemy = this.state.enemy;
+                Combat.ended = false;
+                if (!Combat.turn || Combat.turn === 'ended') Combat.turn = 'player';
+                if (window.VatsSystem && typeof window.VatsSystem.getBodyParts === 'function') {
+                    Combat.bodyParts = window.VatsSystem.getBodyParts(Combat.enemy);
+                }
+                const partLen = (Combat.bodyParts && Combat.bodyParts.length) ? Combat.bodyParts.length : 3;
+                Combat.selectedPart = Math.min(1, Math.max(0, partLen - 1));
+                if (typeof UI !== 'undefined') UI._isAttacking = false;
+            } else if (this.state) {
+                // Verhindert, dass ein veraltetes view='combat' (ohne lebenden Gegner)
+                // oder eine andere Unteransicht beim Laden durch isCombatLocked('map')
+                // zu einem komplett schwarzen #view-container fuehrt.
+                this.state.view = 'map';
+                this.state.enemy = null;
+                if (typeof Combat !== 'undefined' && Combat) {
+                    Combat.enemy = null;
+                    Combat.ended = false;
+                }
+            }
             if(typeof UI !== 'undefined') {
-                UI.switchView('map').then(() => { 
-                    if(UI.els.gameOver) UI.els.gameOver.classList.add('hidden'); 
-                    // Neuer Charakter: erst die Permadeath-Warnung. Das Tutorial
-                    // startet danach - leaveDialog() in ui_render_overlays.js
-                    // gibt es frei. Gleichzeitig waeren es zwei Fenster, und
-                    // die Warnung ist die wichtigere Information.
-                    if(isNewGame) setTimeout(() => UI.showPermadeathWarning(), 500);
-                    else if (Game.state && Game.state.tutorial === 'laeuft') {
-                        // Mitten im Tutorial abgebrochen: dort weitermachen.
-                        setTimeout(() => { if (UI.tutorialVielleicht) UI.tutorialVielleicht(); }, 700);
+                const startView = hasResumableCombat ? 'combat' : 'map';
+                UI.switchView(startView).then((switched) => {
+                    if (hasResumableCombat && switched === false) {
+                        const hasCombatDom = typeof document !== 'undefined' && document && Boolean(document.getElementById('enemy-name'));
+                        if (!hasCombatDom && this.state) {
+                            this.state.view = 'map';
+                            this.state.enemy = null;
+                            if (typeof Combat !== 'undefined' && Combat) {
+                                Combat.enemy = null;
+                                Combat.ended = false;
+                            }
+                            UI.switchView('map');
+                            return;
+                        }
+                    }
+                    if(UI.els && UI.els.gameOver) UI.els.gameOver.classList.add('hidden');
+                    if (hasResumableCombat) {
+                        if (typeof Combat !== 'undefined' && typeof Combat.render === 'function') Combat.render();
+                        if (typeof Combat !== 'undefined' && typeof Combat.moveSelection === 'function') Combat.moveSelection(0);
+                    } else {
+                        // Neuer Charakter: erst die Permadeath-Warnung. Das Tutorial
+                        // startet danach - leaveDialog() in ui_render_overlays.js
+                        // gibt es frei. Gleichzeitig waeren es zwei Fenster, und
+                        // die Warnung ist die wichtigere Information.
+                        if(isNewGame) setTimeout(() => UI.showPermadeathWarning(), 500);
+                        else if (Game.state && Game.state.tutorial === 'laeuft') {
+                            // Mitten im Tutorial abgebrochen: dort weitermachen.
+                            setTimeout(() => { if (UI.tutorialVielleicht) UI.tutorialVielleicht(); }, 700);
+                        }
                     }
                     if (!isNewGame && window.CoopSession && typeof window.CoopSession.recoverIfNeeded === 'function') {
                         setTimeout(() => window.CoopSession.recoverIfNeeded().catch(() => {}), 300);
