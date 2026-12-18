@@ -1107,6 +1107,8 @@ Object.assign(UI, {
         if (!el || el.disabled) return false;
         if (el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
         if (el.closest('[hidden], .hidden')) return false;
+        const closedDetails = el.closest('details:not([open])');
+        if (closedDetails && !el.closest('summary')) return false;
         if (el.style && (el.style.display === 'none' || el.style.visibility === 'hidden')) return false;
         if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
             const st = window.getComputedStyle(el);

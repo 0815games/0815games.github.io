@@ -552,7 +552,9 @@ Object.assign(UI, {
                 this.refreshSocialNoticeNow();
             }
             
-            setTimeout(() => {
+            if (this._focusRefreshTimer) clearTimeout(this._focusRefreshTimer);
+            this._focusRefreshTimer = setTimeout(() => {
+                this._focusRefreshTimer = null;
                 if (typeof document !== 'undefined' && document && typeof this.refreshFocusables === 'function') {
                     this.refreshFocusables();
                 }
