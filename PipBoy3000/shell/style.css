@@ -2348,7 +2348,7 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
         inset: 0.35rem !important;
         gap: 0.25rem;
     }
-    #map-view:has(#hud-mission-tracker:not(.hidden)):has(#hud-quickbar:not(.hidden):not(:empty)) .sector-hud-stack {
+    #map-view.has-mission-tracker.has-quickbar .sector-hud-stack {
         padding-bottom: var(--quickbar-clearance, 2.3rem) !important;
     }
     #map-view #btn-camp-overlay {
@@ -2932,7 +2932,7 @@ body.high-contrast .text-green-500 {
     }
 }
 @media (min-width: 640px) and (max-width: 959px) {
-    #map-view:has(#hud-mission-tracker:not(.hidden)):has(#hud-quickbar:not(.hidden):not(:empty)) .sector-hud-stack {
+    #map-view.has-mission-tracker.has-quickbar .sector-hud-stack {
         padding-bottom: var(--quickbar-clearance, 2.5rem);
     }
     #map-view #hud-quickbar {
@@ -2960,7 +2960,7 @@ body.high-contrast .text-green-500 {
     #map-view .sector-hud-top #nav-pfeil {
         padding: 0.1rem 0.35rem;
     }
-    #map-view:has(#hud-quickbar:not(.hidden):not(:empty)) .sector-hud-stack {
+    #map-view.has-quickbar .sector-hud-stack {
         padding-bottom: var(--quickbar-clearance, 2.5rem);
     }
     #map-view #hud-mission-tracker {

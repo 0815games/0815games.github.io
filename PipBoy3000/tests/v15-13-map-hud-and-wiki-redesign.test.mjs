@@ -85,14 +85,15 @@ test('Map-HUD: #nav-pfeil ist rechts unter dem Radar vertikal gestapelt und Trac
     };
     w.UI.updateQuickbar();
     const mapView = vc.querySelector('#map-view');
+    assert.ok(mapView.classList.contains('has-quickbar'), 'updateQuickbar muss .has-quickbar am #map-view setzen');
     assert.ok(mapView.style.getPropertyValue('--quickbar-clearance'),
       'updateQuickbar muss --quickbar-clearance am #map-view setzen');
 
     const css = readFileSync(join(ROOT, 'shell', 'style.css'), 'utf8');
-    assert.match(css, /#map-view:has\(#hud-quickbar:not\(\.hidden\):not\(:empty\)\)\s+\.sector-hud-stack/,
+    assert.match(css, /#map-view\.has-quickbar\s+\.sector-hud-stack/,
       'CSS muss .sector-hud-stack auf Mobilgeräten oberhalb von #hud-quickbar frei halten');
-    assert.doesNotMatch(css, /#map-view:has\(#hud-mission-tracker:not\(\.hidden\)\)\s+#hud-quickbar\s*\{\s*bottom:\s*2\.3rem/s,
-      'Veralteter, zu knapper bottom: 2.3rem Hack auf #hud-quickbar muss entfernt sein');
+    assert.doesNotMatch(css, /:has\(/,
+      'CSS sollte schnelle Klassen (.has-quickbar/.has-mission-tracker) statt langsamer :has()-Selektoren verwenden');
   } finally {
     dom.window.close();
   }

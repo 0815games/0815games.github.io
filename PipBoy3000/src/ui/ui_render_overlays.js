@@ -114,9 +114,11 @@ Object.assign(UI, {
     updateQuestTracker: function() { 
         const el = document.getElementById('hud-mission-tracker');
         if (!el) return;
+        const mapView = el.closest ? el.closest('#map-view') : document.getElementById('map-view');
         if (!Game || !Game.state || !Game.state.trackedQuestId || Game.state.view !== 'map' || Game.state.inDialog) {
             el.classList.add('hidden');
             el.textContent = '';
+            if (mapView && mapView.classList) mapView.classList.remove('has-mission-tracker');
             return;
         }
         const qId = Game.state.trackedQuestId;
@@ -132,6 +134,7 @@ Object.assign(UI, {
         if (!qData && !def) {
             el.classList.add('hidden');
             el.textContent = '';
+            if (mapView && mapView.classList) mapView.classList.remove('has-mission-tracker');
             return;
         }
         const title = def ? def.title : 'Unbekannt';
@@ -190,6 +193,7 @@ Object.assign(UI, {
             ${safeSub ? `<div class="text-[11px] text-green-300/90 truncate mt-0.5">${safeSub}</div>` : ''}
         `;
         el.classList.remove('hidden');
+        if (mapView && mapView.classList) mapView.classList.add('has-mission-tracker');
     },
 
     showInfoDialog: function(title, htmlContent) {

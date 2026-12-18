@@ -254,10 +254,12 @@
                     html = '<div class="text-gray-400 text-center mt-10">Keine Bestiarium-Daten verfügbar.</div>';
                 } else {
                     const killsMap = (Game.state && Game.state.bestiary && typeof Game.state.bestiary === 'object') ? Game.state.bestiary : {};
-                    const renderVatsBlock = (enemyId, enemyName, taktikText, dropsArr, killsCount = 0) => {
-                        const parts = (typeof window !== 'undefined' && window.VatsSystem && typeof window.VatsSystem.getBodyParts === 'function')
-                            ? window.VatsSystem.getBodyParts({ id: enemyId, name: enemyName })
-                            : [];
+                    const renderVatsBlock = (enemyId, enemyName, taktikText, dropsArr, killsCount = 0, precomputedParts = null) => {
+                        const parts = Array.isArray(precomputedParts)
+                            ? precomputedParts
+                            : ((typeof window !== 'undefined' && window.VatsSystem && typeof window.VatsSystem.getBodyParts === 'function')
+                                ? window.VatsSystem.getBodyParts({ id: enemyId, name: enemyName })
+                                : []);
                         const partsHtml = parts.map(p => {
                             const armorPct = Math.round((p.armor || 0) * 100);
                             const dmgMult = Number(p.dmgMod || p.dmgMult || 1).toFixed(2).replace(/\.00$/, '.0');
@@ -396,7 +398,7 @@
                                         </div>
                                     </div>
                                 </div>
-                                ${renderVatsBlock(id, m.name, meta.taktik, m.drops, kills)}
+                                ${renderVatsBlock(id, m.name, meta.taktik, m.drops, kills, parts)}
                             </article>`;
                     });
 
