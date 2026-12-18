@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.17',
+    datum: '2026-11-24',
+    title: 'RobCo-Computer-Terminal-Boot',
+    punkte: [
+      'Neues ROBCO-OS-Terminal-Design für den Start (`shell/index.html`, `shell/style.css`): Zeigt Status-LED, aktuelle Boot-Phase (`POST` bis `READY`), Zielkreuz-/Radar-Telemetrie, segmentierten Fortschrittsbalken, Shell-Promptbar mit blinkendem Cursor und einen klaren `[ENTER]`-Überspringen-Button (bei `pipboy_boot_seen` und `prefers-reduced-motion` weiter sofort überspringbar).',
+      'Passendes Uplink-Ladefenster (`src/ui/ui_core.js`): Das `PLEASE STAND BY`-Overlay nutzt nun ebenfalls die aktualisierte CRT-Terminal-Box mit Live-Log (`#load-term-log`) und Segmentbalken.'
+    ]
+  },
+  {
     version: '15.16',
     datum: '2026-11-24',
     title: 'Mobile GPU-Entlastung, Tab-Schonung & Sektor-Radar-Modul',
@@ -77,7 +86,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.16`, `app.css?v=15.16`, `app.js?v=15.16` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.17`, `app.css?v=15.17`, `app.js?v=15.17` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {
