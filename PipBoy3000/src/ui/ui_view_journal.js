@@ -468,61 +468,80 @@ Object.assign(UI, {
             `;
         };
 
+        const activeIdSet = new Set((Game.state.activeQuests || []).map(q => q && q.id).filter(Boolean));
+        const completedIdSet = new Set(Array.isArray(Game.state.completedQuests) ? Game.state.completedQuests : []);
+
         if(chains.length > 0) {
-            list.insertAdjacentHTML('beforeend', `<h3 class="text-yellow-500 font-bold text-sm tracking-[0.2em] border-b-2 border-yellow-800 mb-4 pb-1 uppercase">Missionsketten &amp; Geschichte</h3>`);
-            const chainLabels = {
-                q_start: 'HAUPT-GESCHICHTE',
-                q_first_aid: 'EINSTIEG & ÜBERLEBEN',
-                q_weapon_mod: 'WAFFEN-WERKSTATT',
-                q_companion_dog: 'BEGLEITER-PFAD'
-            };
-            chains.forEach((chain) => {
-                const chainContainer = document.createElement('div');
-                chainContainer.className = "mb-8 bg-black/40 p-3 rounded border border-green-900"; 
-                const isComplete = chain.every(q => Game.state.completedQuests.includes(q.id));
-                const isActive = chain.some(q => Game.state.activeQuests.find(aq => aq.id === q.id));
-                let headerColor = isComplete ? "text-green-600" : (isActive ? "text-green-300" : "text-gray-500");
-                const prefix = chainLabels[chain[0].id] || 'GESCHICHTE';
-                chainContainer.innerHTML = `<div class="font-bold ${headerColor} mb-4 text-base uppercase tracking-wider flex items-center gap-3 border-b border-gray-800 pb-2"><span class="text-2xl">${isActive ? '📖' : (isComplete ? '✅' : '🔒')}</span> <span>${prefix}: ${chain[0].title}</span></div>`;
-                let lineHtml = `<div class="flex flex-col gap-1 border-l-2 border-gray-800 ml-3 pl-4">`;
-                let lockedFound = false;
-                chain.forEach(q => {
-                    const isDone = Game.state.completedQuests.includes(q.id);
-                    const isActiveQ = Game.state.activeQuests.find(aq => aq.id === q.id);
-                    if(isDone) lineHtml += renderQuestCard(q, 'done', true); 
-                    else if (isActiveQ) lineHtml += renderQuestCard(q, 'active');
-                    else if(!lockedFound) { lineHtml += renderQuestCard(q, 'locked'); lockedFound = true; }
+            const activeChains = chains.filter(chain => chain.some(q => activeIdSet.has(q.id)));
+            if (activeChains.length > 0) {
+                list.insertAdjacentHTML('beforeend', `<h3 class="text-yellow-500 font-bold text-sm tracking-[0.2em] border-b-2 border-yellow-800 mb-4 pb-1 uppercase">Missionsketten &amp; Geschichte</h3>`);
+                const chainLabels = {
+                    q_start: 'HAUPT-GESCHICHTE',
+                    q_first_aid: 'EINSTIEG & ÜBERLEBEN',
+                    q_weapon_mod: 'WAFFEN-WERKSTATT',
+                    q_companion_dog: 'BEGLEITER-PFAD'
+                };
+                activeChains.forEach((chain) => {
+                    const activeInChain = chain.filter(q => activeIdSet.has(q.id));
+                    const chainContainer = document.createElement('div');
+                    chainContainer.className = "mb-6 bg-black/40 p-3 rounded border border-green-900";
+                    const prefix = chainLabels[chain[0].id] || 'GESCHICHTE';
+                    chainContainer.innerHTML = `<div class="font-bold text-green-300 mb-3 text-base uppercase tracking-wider flex items-center gap-3 border-b border-gray-800 pb-2"><span class="text-2xl">📖</span> <span>${prefix}: ${chain[0].title}</span></div>`;
+                    let lineHtml = `<div class="flex flex-col gap-1 border-l-2 border-gray-800 ml-3 pl-4">`;
+                    activeInChain.forEach(q => {
+                        lineHtml += renderQuestCard(q, 'active');
+                    });
+                    lineHtml += `</div>`;
+                    chainContainer.innerHTML += lineHtml;
+                    list.appendChild(chainContainer);
                 });
-                lineHtml += `</div>`;
-                chainContainer.innerHTML += lineHtml;
-                list.appendChild(chainContainer);
-            });
+            }
         }
 
         if(specialUniqueQuests.length > 0) {
-            const specContainer = document.createElement('div');
-            specContainer.className = "mb-8";
-            specContainer.innerHTML = `<h3 class="text-amber-300 font-bold text-sm tracking-[0.2em] border-b-2 border-amber-700 mb-4 pb-1 uppercase">Spezial-Aufträge: Unikat-Prüfungen (★)</h3>`;
-            specialUniqueQuests.forEach(q => {
-                const isDone = Game.state.completedQuests.includes(q.id);
-                const isActive = Game.state.activeQuests.find(aq => aq.id === q.id);
-                specContainer.innerHTML += renderQuestCard(q, isDone ? 'done' : (isActive ? 'active' : 'locked'), isDone);
-            });
-            list.appendChild(specContainer);
+            const activeSpecial = specialUniqueQuests.filter(q => activeIdSet.has(q.id));
+            if (activeSpecial.length > 0) {
+                const specContainer = document.createElement('div');
+                specContainer.className = "mb-6";
+                specContainer.innerHTML = `<h3 class="text-amber-300 font-bold text-sm tracking-[0.2em] border-b-2 border-amber-700 mb-4 pb-1 uppercase">Spezial-Aufträge: Unikat-Prüfungen (★)</h3>`;
+                activeSpecial.forEach(q => {
+                    specContainer.innerHTML += renderQuestCard(q, 'active', false);
+                });
+                list.appendChild(specContainer);
+            }
         }
 
         if(sideQuests.length > 0) {
-            const visibleSide = sideQuests.filter(q => Game.state.activeQuests.find(aq => aq.id === q.id) || Game.state.completedQuests.includes(q.id));
-            if(visibleSide.length > 0) {
+            const activeSide = sideQuests.filter(q => activeIdSet.has(q.id));
+            if(activeSide.length > 0) {
                 const sideContainer = document.createElement('div');
-                sideContainer.innerHTML = `<h3 class="text-green-400 font-bold text-sm tracking-[0.2em] border-b-2 border-green-800 mb-4 pb-1 mt-8 uppercase">Neben-Missionen</h3>`;
-                visibleSide.forEach(q => {
-                    const isDone = Game.state.completedQuests.includes(q.id);
-                    sideContainer.innerHTML += renderQuestCard(q, isDone ? 'done' : 'active', isDone);
+                sideContainer.className = "mb-6";
+                sideContainer.innerHTML = `<h3 class="text-green-400 font-bold text-sm tracking-[0.2em] border-b-2 border-green-800 mb-4 pb-1 uppercase">Neben-Missionen</h3>`;
+                activeSide.forEach(q => {
+                    sideContainer.innerHTML += renderQuestCard(q, 'active', false);
                 });
                 list.appendChild(sideContainer);
             }
         }
-        if(!tut && chains.length === 0 && sideQuests.length === 0) { list.innerHTML = '<div class="text-center text-gray-400 italic mt-10 text-lg">Keine Aufzeichnungen vorhanden.</div>'; }
+
+        const totalActiveVisible = allDefs.filter(q => q && activeIdSet.has(q.id)).length;
+        if (totalActiveVisible === 0) {
+            list.insertAdjacentHTML('beforeend', '<div class="border border-green-900/70 bg-black/50 p-4 text-center text-green-300/90 text-sm font-mono mb-4">Aktuell keine offenen Aufträge. Erkunde das Ödland oder steige im Level auf, um neue Aufträge freizuschalten.</div>');
+        }
+
+        const completedDefs = allDefs.filter(q => q && completedIdSet.has(q.id));
+        if (completedDefs.length > 0) {
+            const doneDetails = document.createElement('details');
+            doneDetails.id = 'quests-completed-section';
+            doneDetails.className = 'mt-4 border border-green-900/80 bg-black/50 p-3';
+            doneDetails.innerHTML = `
+                <summary class="cursor-pointer select-none text-xs font-bold tracking-[0.16em] text-green-400 uppercase flex items-center justify-between">
+                    <span>✔ ABGESCHLOSSENE AUFGABEN (${completedDefs.length})</span>
+                    <span class="text-[11px] font-mono text-green-600">ANZEIGEN ▾</span>
+                </summary>
+                <div class="mt-3 pt-2 border-t border-green-900/60 flex flex-col gap-1">${completedDefs.map(q => renderQuestCard(q, 'done', true)).join('')}</div>
+            `;
+            list.appendChild(doneDetails);
+        }
     }
 });

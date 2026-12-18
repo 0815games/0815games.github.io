@@ -2679,6 +2679,9 @@
 .leading-tight {
     line-height: 1.25
 }
+.tracking-\[0\.16em\] {
+    letter-spacing: 0.16em
+}
 .tracking-\[0\.18em\] {
     letter-spacing: 0.18em
 }

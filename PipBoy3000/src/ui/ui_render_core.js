@@ -27,9 +27,8 @@ Object.assign(UI, {
         container.innerHTML = `
             <div id="map-view" class="w-full h-full flex justify-center items-center bg-black relative">
                 <canvas id="game-canvas" class="w-full h-full object-contain" style="image-rendering: pixelated;"></canvas>
-                <!-- Sektor-Anzeige + Navigationspfeil direkt unter dem Radar oben rechts (vertikal gestapelt) -->
+                <!-- Navigationspfeil direkt unter dem Radar oben rechts (ohne redundante Weltkugel-/Koordinaten-Pill) -->
                 <div class="sector-hud-top no-joystick absolute top-[98px] sm:top-[118px] right-3 flex flex-col items-end gap-1 z-20">
-                    <div id="val-sector-display" onclick="UI.switchView('worldmap')" class="bg-black/85 border border-green-500/85 text-green-400 px-2 sm:px-2.5 py-0.5 sm:py-1 text-xs sm:text-sm font-bold tracking-wider whitespace-nowrap shadow-[0_0_8px_rgba(57,255,20,0.45)] cursor-pointer hover:text-yellow-400 hover:border-yellow-500 transition-all active:scale-95 group rounded">🌍 SEKTOR [?,?]</div>
                     <button id="nav-pfeil" onclick="UI.oeffneNavigation()" class="hidden shrink-0 bg-black/85 border border-[#39ff14] rounded px-1.5 py-0.5 sm:py-1 items-center gap-1 shadow-[0_0_8px_rgba(57,255,20,0.45)] cursor-pointer hover:border-yellow-400" title="Navigation" style="display: none;">
                         <canvas width="26" height="26" class="block"></canvas>
                         <span data-nav-text class="text-[11px] font-bold text-[#39ff14] tracking-wider leading-none whitespace-nowrap"></span>

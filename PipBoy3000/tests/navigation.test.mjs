@@ -671,13 +671,15 @@ test('echtes DOM: Weltkarte -> ZIEL setzt per Enter das Ziel und zeigt Pfeil im 
     assert.equal(window.getComputedStyle(eingabe).display, 'none', 'Enter muss #nav-eingabe schliessen');
     assert.deepEqual({x: window.Game.state.nav.x, y: window.Game.state.nav.y}, {x: 7, y: 2});
 
-    // Zurueck zur Sektorkarte; der HUD-Pfeil bleibt zugaenglich.
+    // Zurueck zur Sektorkarte; der HUD-Pfeil bleibt zugaenglich, waehrend die
+    // redundante Weltkugel-/Koordinaten-Pill nicht mehr auf der Karte liegt.
     await window.UI.switchView('map');
-    // HUD-Pfeil und Sektor-Anzeige sind im echten CSS sichtbar und gefuellt.
     const pfeil = document.getElementById('nav-pfeil');
     assert.equal(window.getComputedStyle(pfeil).display, 'flex', '#nav-pfeil muss sichtbar sein');
     assert.match(pfeil.querySelector('[data-nav-text]').textContent, /^NO\s+3\.\d$/);
-    assert.match(document.getElementById('val-sector-display').textContent, /\[4,4\].*\[7,2\]/);
+    assert.equal(document.getElementById('val-sector-display'), null,
+      '#val-sector-display darf nicht mehr auf der Sektorkarte erscheinen');
+    assert.match(pfeil.title, /\[7,\s*2\]/);
 
     // Und auf der Sektorkarte (#game-canvas) wird der Richtungspfeil am Spieler gezeichnet.
     const gameCvs = document.getElementById('game-canvas');
