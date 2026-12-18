@@ -1,117 +1,48 @@
 {
   "bugs": [
     {
-      "id": "4391a3df-19d0-81b9-841d-c8975a88bdc5",
+      "id": "43a1a3df-19d0-815a-9894-ecf91f9ee4d5",
       "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
-      "title": "[v15.11 · combat] ? Was da los keine map sichtbar",
+      "title": "[v15.14 · map] Weltkugel rechts und Koordination? Müssen die noch da sein?",
       "status": "Offen",
-      "url": "https://app.notion.com/p/v15-11-combat-Was-da-los-keine-map-sichtbar-4391a3df19d081b9841dc8975a88bdc5",
-      "createdTime": "2026-12-17T22:18:00.000Z",
-      "lastEditedTime": "2026-12-17T22:18:00.000Z",
+      "url": "https://app.notion.com/p/v15-14-map-Weltkugel-rechts-und-Koordination-M-ssen-die-noch-da-sein-43a1a3df19d0815a9894ecf91f9ee4d5",
+      "createdTime": "2026-12-18T11:32:00.000Z",
+      "lastEditedTime": "2026-12-18T11:32:00.000Z",
       "files": [
         {
-          "path": "screenshots/4391a3df-19d0-81b9-841d-c8975a88bdc5/01-bug-2026-12-17t22-18-15.png",
+          "path": "screenshots/43a1a3df-19d0-815a-9894-ecf91f9ee4d5/01-bug-2026-12-18t11-32-07.png",
           "source": "property",
-          "sha256": "86f807ae88be465f",
-          "bytes": 123195
+          "sha256": "e946ee3bada06b0a",
+          "bytes": 288247
         },
         {
-          "path": "screenshots/4391a3df-19d0-81b9-841d-c8975a88bdc5/02-block-4391a3df-19d0-81ad-b6e1-eaf99e21899b.png",
+          "path": "screenshots/43a1a3df-19d0-815a-9894-ecf91f9ee4d5/02-block-43a1a3df-19d0-8125-aa3f-d23b259b4aa3.png",
           "source": "block",
-          "sha256": "86f807ae88be465f",
-          "bytes": 123195
+          "sha256": "e946ee3bada06b0a",
+          "bytes": 288247
         }
       ]
     },
     {
-      "id": "4391a3df-19d0-8132-b0b2-c15fe6cbc04d",
+      "id": "43a1a3df-19d0-81b0-98a8-c2d48536af78",
       "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
-      "title": "[v15.11 · combat] Keine Beschreibung",
+      "title": "[v15.14 · quests] Wieso sind alle Aufträge sichtbar? Sollten nicht nur immer nur die aktiven bzw. Verfügbaren Aufträge sichtbar sein und…",
       "status": "Offen",
-      "url": "https://app.notion.com/p/v15-11-combat-Keine-Beschreibung-4391a3df19d08132b0b2c15fe6cbc04d",
-      "createdTime": "2026-12-17T22:19:00.000Z",
-      "lastEditedTime": "2026-12-17T22:19:00.000Z",
+      "url": "https://app.notion.com/p/v15-14-quests-Wieso-sind-alle-Auftr-ge-sichtbar-Sollten-nicht-nur-immer-nur-die-aktiven-bzw-Ver-43a1a3df19d081b098a8c2d48536af78",
+      "createdTime": "2026-12-18T11:33:00.000Z",
+      "lastEditedTime": "2026-12-18T11:33:00.000Z",
       "files": [
         {
-          "path": "screenshots/4391a3df-19d0-8132-b0b2-c15fe6cbc04d/01-bug-2026-12-17t22-19-25.png",
+          "path": "screenshots/43a1a3df-19d0-81b0-98a8-c2d48536af78/01-bug-2026-12-18t11-33-32.png",
           "source": "property",
-          "sha256": "1a053484abed4736",
-          "bytes": 130002
+          "sha256": "10cc450788af2bb6",
+          "bytes": 235429
         },
         {
-          "path": "screenshots/4391a3df-19d0-8132-b0b2-c15fe6cbc04d/02-block-4391a3df-19d0-81e7-a178-fc8ddec0b477.png",
+          "path": "screenshots/43a1a3df-19d0-81b0-98a8-c2d48536af78/02-block-43a1a3df-19d0-814d-8a96-f03dfcc1f52f.png",
           "source": "block",
-          "sha256": "1a053484abed4736",
-          "bytes": 130002
-        }
-      ]
-    },
-    {
-      "id": "43a1a3df-19d0-8185-a0e7-c3202bf53da9",
-      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
-      "title": "[v15.12 · map] Overlay Überlappung, ganz unten mit Zielführung umsonst eben",
-      "status": "Offen",
-      "url": "https://app.notion.com/p/v15-12-map-Overlay-berlappung-ganz-unten-mit-Zielf-hrung-umsonst-eben-43a1a3df19d08185a0e7c3202bf53da9",
-      "createdTime": "2026-12-18T04:35:00.000Z",
-      "lastEditedTime": "2026-12-18T04:35:00.000Z",
-      "files": [
-        {
-          "path": "screenshots/43a1a3df-19d0-8185-a0e7-c3202bf53da9/01-bug-2026-12-18t04-35-50.png",
-          "source": "property",
-          "sha256": "06b36ce549b0fb72",
-          "bytes": 300202
-        },
-        {
-          "path": "screenshots/43a1a3df-19d0-8185-a0e7-c3202bf53da9/02-block-43a1a3df-19d0-81b3-a929-e7bfbd0af7ed.png",
-          "source": "block",
-          "sha256": "06b36ce549b0fb72",
-          "bytes": 300202
-        }
-      ]
-    },
-    {
-      "id": "43a1a3df-19d0-813f-880a-efb8c1539668",
-      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
-      "title": "[v15.12 · map] Der Ziel Button oben ist irgendwie auch völlig fehl am Platz, mittig im Bildschirm",
-      "status": "Offen",
-      "url": "https://app.notion.com/p/v15-12-map-Der-Ziel-Button-oben-ist-irgendwie-auch-v-llig-fehl-am-Platz-mittig-im-Bildschirm-43a1a3df19d0813f880aefb8c1539668",
-      "createdTime": "2026-12-18T04:36:00.000Z",
-      "lastEditedTime": "2026-12-18T04:36:00.000Z",
-      "files": [
-        {
-          "path": "screenshots/43a1a3df-19d0-813f-880a-efb8c1539668/01-bug-2026-12-18t04-36-14.png",
-          "source": "property",
-          "sha256": "c2bc67bc03bb3213",
-          "bytes": 299877
-        },
-        {
-          "path": "screenshots/43a1a3df-19d0-813f-880a-efb8c1539668/02-block-43a1a3df-19d0-8135-8267-f885f46ffe53.png",
-          "source": "block",
-          "sha256": "c2bc67bc03bb3213",
-          "bytes": 299877
-        }
-      ]
-    },
-    {
-      "id": "43a1a3df-19d0-818d-8806-fa6defc0164f",
-      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
-      "title": "[v15.12 · wiki] Schau mal, das ist Wikipedia sich immer selber aktuell hält, dass wir die Ordnerstruktur alles so haben, dass es immer…",
-      "status": "Offen",
-      "url": "https://app.notion.com/p/v15-12-wiki-Schau-mal-das-ist-Wikipedia-sich-immer-selber-aktuell-h-lt-dass-wir-die-Ordnerstruk-43a1a3df19d0818d8806fa6defc0164f",
-      "createdTime": "2026-12-18T04:37:00.000Z",
-      "lastEditedTime": "2026-12-18T04:37:00.000Z",
-      "files": [
-        {
-          "path": "screenshots/43a1a3df-19d0-818d-8806-fa6defc0164f/01-bug-2026-12-18t04-37-02.png",
-          "source": "property",
-          "sha256": "79a9ae1c24eacbe1",
-          "bytes": 275864
-        },
-        {
-          "path": "screenshots/43a1a3df-19d0-818d-8806-fa6defc0164f/02-block-43a1a3df-19d0-812f-be65-eede937cf4ec.png",
-          "source": "block",
-          "sha256": "79a9ae1c24eacbe1",
-          "bytes": 275864
+          "sha256": "10cc450788af2bb6",
+          "bytes": 235429
         }
       ]
     }
