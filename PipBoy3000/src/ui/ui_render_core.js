@@ -413,10 +413,16 @@ Object.assign(UI, {
     },
 
     switchView: async function(name) {
-        if (typeof document === 'undefined' || !document) return;
-        if (!this.els || !this.els.view) return;
-        if (window.CoopWalkActionGuard?.isBlocked()) return;
+        if (typeof document === 'undefined' || !document) return false;
+        if (!this.els || !this.els.view) return false;
+        if (window.CoopWalkActionGuard?.isBlocked()) return false;
         if (this.isCombatLocked(name)) {
+            const hasRenderedContent = Boolean(
+                this.els.view.querySelector('#map-view, [data-vats-root], .pip-window, #enemy-name, canvas, button')
+            );
+            if (!hasRenderedContent) {
+                return this.switchView('combat');
+            }
             this.notifyCombatLocked();
             return false;
         }
@@ -507,7 +513,7 @@ Object.assign(UI, {
                 }
                 html = await pending;
             }
-            if (!walkCurrent()) return;
+            if (!walkCurrent()) return false;
             this.els.view.innerHTML = html;
             Game.state.view = name;
             
@@ -551,8 +557,12 @@ Object.assign(UI, {
                     this.refreshFocusables();
                 }
             }, 100);
+            return true;
 
-        } catch (e) { if (walkCurrent()) this.error(`Ladefehler: ${e.message}`); }
+        } catch (e) {
+            if (walkCurrent()) this.error(`Ladefehler: ${e.message}`);
+            return false;
+        }
     },
 
     updateButtonStates: function(activeName) {

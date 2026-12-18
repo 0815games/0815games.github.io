@@ -39,6 +39,8 @@ function loadScripts(files, extraGlobals = {}) {
         Promise,
         setTimeout: extraGlobals.setTimeout || setTimeout,
         clearTimeout: extraGlobals.clearTimeout || clearTimeout,
+        setInterval: extraGlobals.setInterval || setInterval,
+        clearInterval: extraGlobals.clearInterval || clearInterval,
         MutationObserver: window.MutationObserver,
         localStorage: window.localStorage,
         location: window.location,
@@ -415,7 +417,12 @@ test('Boot, Login, Charakterwahl & Lade-Overlay teilen sich denselben CRT-Röhre
     assert.match(css, /@media\s*\(max-height:\s*620px\)\s*and\s*\(min-width:\s*640px\)\s*\{[\s\S]*#char-slots-list\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,/);
 
     // showLoadingSequence hängt sich in #pipboy-case als pip-crt-overlay ein, wenn vorhanden
-    const { window } = loadScripts(['src/ui/ui_core.js']);
+    const { window } = loadScripts(['src/ui/ui_core.js'], {
+        setTimeout: () => 0,
+        clearTimeout: () => {},
+        setInterval: () => 0,
+        clearInterval: () => {}
+    });
     const doc = window.document;
     const pipCase = doc.createElement('div');
     pipCase.id = 'pipboy-case';
@@ -425,3 +432,141 @@ test('Boot, Login, Charakterwahl & Lade-Overlay teilen sich denselben CRT-Röhre
     assert.ok(loadingEl, 'PLEASE STAND BY muss als .pip-crt-overlay innerhalb #pipboy-case liegen');
     assert.match(loadingEl.textContent, /PLEASE STAND BY/);
 });
+
+test('Kampf-Reload (v15.11 Schwarzbild-Bug) & guest-save-integration-Pfad: kein leerer #view-container bei gespeichertem Kampf', async () => {
+    const combatTpl = fs.readFileSync(path.join(ROOT, 'templates', 'combat.html'), 'utf8');
+    const dom = new JSDOM('<!doctype html><html><body><div id="main-content"><div id="view-container"></div></div></body></html>', {
+        url: 'http://localhost/'
+    });
+    const { window } = dom;
+    window.console = console;
+    window.UI = {};
+    window.Game = { state: null };
+    window.Network = { active: false };
+    window.Combat = {};
+    window.fetch = async (url) => {
+        if (String(url).includes('templates/combat.html')) {
+            return { ok: true, text: async () => combatTpl };
+        }
+        return { ok: false, text: async () => '' };
+    };
+    const ctx = vm.createContext({
+        window,
+        document: window.document,
+        console,
+        Math,
+        Date,
+        JSON,
+        Number,
+        String,
+        Boolean,
+        Array,
+        Object,
+        Set,
+        Map,
+        Uint8Array,
+        Int32Array,
+        Float32Array,
+        Promise,
+        setTimeout,
+        clearTimeout,
+        fetch: window.fetch,
+        localStorage: window.localStorage,
+        location: window.location,
+        UI: window.UI,
+        Game: window.Game,
+        Network: window.Network,
+        Combat: window.Combat
+    });
+    for (const rel of [
+        'src/game/game_core.js',
+        'src/game/game_combat.js',
+        'src/ui/ui_render_core.js',
+        'src/ui/ui_render_overlays.js',
+        'src/ui/ui_view_combat.js'
+    ]) {
+        vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), ctx, { filename: rel });
+        ctx.Game = window.Game;
+        ctx.Combat = window.Combat;
+        ctx.UI = window.UI;
+        ctx.Network = window.Network;
+    }
+    window.Game.initCanvas = () => {};
+    window.Game.initCache = () => {};
+    window.Game.loadSector = () => {};
+    window.Game.saveGame = () => {};
+    window.UI.els = {
+        view: window.document.getElementById('view-container'),
+        gameOver: null
+    };
+    window.UI.log = () => {};
+    window.UI.error = () => {};
+    window.UI.update = () => {};
+    window.UI.stopJoystick = () => {};
+    window.UI.updateButtonStates = () => {};
+    window.UI.refreshSocialNoticeNow = () => {};
+    window.UI.flushPendingLevelUp = () => {};
+
+    // Fall 1: Save mit laufendem Kampf (view='combat' + lebender enemy) setzt V.A.T.S.-UI sauber fort
+    const saveWithCombat = {
+        saveSlot: 0,
+        playerName: 'HUGO',
+        worldSeed: 42,
+        sector: { x: 2, y: 3 },
+        player: { x: 25, y: 25, rot: 0 },
+        stats: { STR: 5, PER: 6, END: 5, CHA: 5, INT: 5, AGI: 5, LUC: 5 },
+        equip: { weapon: { id: 'fists', name: 'Fäuste', baseDmg: 2 }, body: null },
+        inventory: [],
+        hp: 526,
+        maxHp: 555,
+        lvl: 47,
+        caps: 108205,
+        view: 'combat',
+        enemy: { id: 'raider', name: 'Raider-Plünderer', hp: 55, maxHp: 60, dmg: 12, xp: [15, 25] },
+        isGameOver: false
+    };
+    window.Game.init(saveWithCombat, null, 0);
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(window.Game.state.view, 'combat');
+    assert.ok(window.document.getElementById('enemy-name'), 'Kampfansicht muss nach Reload sichtbar sein (kein schwarzer Schirm)');
+    assert.match(window.document.getElementById('enemy-name').textContent, /RAIDER-PLÜNDERER/);
+
+    // Fall 2: Save mit veraltetem view='combat' ohne lebenden Gegner fällt sauber auf 'map' zurück
+    window.UI.els.view.innerHTML = '';
+    window.Game.init({ ...saveWithCombat, view: 'combat', enemy: { id: 'raider', name: 'Tot', hp: 0, _defeated: true } }, null, 0);
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(window.Game.state.view, 'map');
+    assert.ok(window.document.getElementById('map-view'), '#map-view muss gerendert sein');
+
+    // Fall 3: UI.switchView('map') bei leerem #view-container + aktivem Kampf rettet in 'combat'
+    window.UI.els.view.innerHTML = '';
+    window.Game.state.view = 'combat';
+    window.Game.state.enemy = { id: 'raider', name: 'Raider', hp: 40, maxHp: 40, dmg: 8, xp: [10, 20] };
+    window.Combat.enemy = window.Game.state.enemy;
+    const rescued = await window.UI.switchView('map');
+    assert.equal(rescued, true);
+    assert.ok(window.document.getElementById('enemy-name'), 'Leerer Container darf im Kampf nie schwarz bleiben');
+
+    // Fall 4: Combat.start() bei fehlgeschlagenem combat.html-Fetch lässt kein totes view='combat' zurück
+    window.UI.clearTemplateCache();
+    window.UI.els.view.innerHTML = '<div id="map-view"></div>';
+    window.Game.state.view = 'map';
+    window.Game.state.enemy = null;
+    window.Combat.enemy = null;
+    window.fetch = async () => ({ ok: false, status: 503, text: async () => '' });
+    ctx.fetch = window.fetch;
+    window.Combat.start({ id: 'raider', name: 'Netz-Raider', hp: 30, maxHp: 30, dmg: 5, xp: 10 });
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(window.Game.state.view, 'map');
+    assert.equal(window.Game.state.enemy, null);
+
+    // Fall 5: guest-save-integration.test.mjs verweist auf existierendes src/coop/coop_guards.js
+    const rulesTestPath = path.join(ROOT, 'firebase', 'rules-test', 'guest-save-integration.test.mjs');
+    const rulesTestSrc = fs.readFileSync(rulesTestPath, 'utf8');
+    assert.ok(!rulesTestSrc.includes('coop-guest-save-bridge.js'), 'veralteter Pfad coop-guest-save-bridge.js entfernt');
+    assert.match(rulesTestSrc, /\.\.\/\.\.\/src\/coop\/coop_guards\.js/);
+    assert.equal(fs.existsSync(path.join(ROOT, 'src', 'coop', 'coop_guards.js')), true);
+
+    dom.window.close();
+});
+

@@ -31,10 +31,10 @@ test('Heimatstand und Fortschritt Ã¼berleben Neuladen; alte Sitzung darf nicht Ã
     await limit(b.auth.signInWithEmailAndPassword(email,pass));
     await limit(a.db.ref(`sessions/${uid}`).set({id:'A',lastSeen:1}));
     const source=await readFile(new URL('../../src/network.js',import.meta.url),'utf8');
-    const window={};
+    const window={localStorage:{getItem:()=>null}};
     const context=vm.createContext({window,console,UI:{log(){}},setTimeout,clearTimeout,setInterval,clearInterval});
     vm.runInContext(source,context);
-    vm.runInContext(await readFile(new URL('../../src/coop-guest-save-bridge.js',import.meta.url),'utf8'),context);
+    vm.runInContext(await readFile(new URL('../../src/coop/coop_guards.js',import.meta.url),'utf8'),context);
     vm.runInContext(await readFile(new URL('../../src/game/game_core.js',import.meta.url),'utf8'),context);
     context.Game=window.Game;
     const network=window.Network;

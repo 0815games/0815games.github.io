@@ -1,8 +1,8 @@
 {
-  "version": "15.11",
+  "version": "15.12",
   "scripts": 47,
   "bytes": {
-    "js": 1774485,
+    "js": 1777282,
     "admin": 489321,
     "patchArchive": 87204,
     "css": 101017,
@@ -10,7 +10,7 @@
     "html": 55779
   },
   "sha256": {
-    "js": "fa3005a5c1208548",
+    "js": "6d904e9b855c7310",
     "patchArchive": "4a1b8407c8a4f036",
     "css": "1d16435a50ea46fa",
     "styleCss": "38b2c305dec89ed0"
