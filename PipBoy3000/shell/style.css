@@ -2556,10 +2556,6 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
         transform: none;
         gap: 0.25rem;
     }
-    #map-view .sector-hud-top #val-sector-display {
-        padding: 0.12rem 0.5rem;
-        font-size: 0.78rem;
-    }
     #map-view .sector-hud-stack {
         inset: 0.35rem !important;
         gap: 0.25rem;
@@ -3100,10 +3096,6 @@ body.high-contrast .text-green-500 {
         min-height: 2rem;
         padding: 0.1rem 0.4rem;
     }
-    #map-view .sector-hud-top #val-sector-display {
-        font-size: 0.72rem;
-        padding: 0.08rem 0.4rem;
-    }
     #map-view #hud-mission-tracker {
         max-width: 12.5rem;
         font-size: 0.7rem;
@@ -3168,10 +3160,6 @@ body.high-contrast .text-green-500 {
         left: auto;
         transform: none;
         gap: 0.25rem;
-    }
-    #map-view .sector-hud-top #val-sector-display {
-        font-size: 0.76rem;
-        padding: 0.14rem 0.45rem;
     }
     #map-view .sector-hud-top #nav-pfeil {
         padding: 0.1rem 0.35rem;

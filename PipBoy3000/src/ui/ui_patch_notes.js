@@ -32,6 +32,15 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.15',
+    datum: '2026-11-24',
+    title: 'Aufgabenliste auf aktive Aufträge fokussiert & aufgeräumtes Karten-HUD',
+    punkte: [
+      'Nur aktive & verfügbare Aufträge sichtbar (`src/ui/ui_view_journal.js`): Die Aufgabenliste zeigt in `AUFGABEN` keine gesperrten Zukunfts-Ketten (`??? Wird später freigeschaltet`) und keine gesperrten `AB LVL …`-Unikat-Prüfungen mehr an. Erledigte Aufträge wandern kompakt in einen standardmäßig eingeklappten Abschnitt `✔ ABGESCHLOSSENE AUFGABEN`.',
+      'Karten-HUD ohne doppelte Weltkugel & Koordinaten (`src/ui/ui_render_core.js`, `shell/style.css`): Die redundante `🌍 SEKTOR [x,y]`-Pill (`#val-sector-display`) unter dem Radar ist entfernt — das klickbare Radar oben rechts übernimmt den direkten Sprung auf die Weltkarte, während `#nav-pfeil` nur bei aktivem Navigationsziel kompakt darunter erscheint.'
+    ]
+  },
+  {
     version: '15.14',
     datum: '2026-11-24',
     title: 'Toasts unter der Header-Leiste, flüssigeres Rendering & Survival-Guide-Redesign',
@@ -58,7 +67,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.14`, `app.css?v=15.14`, `app.js?v=15.14` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.15`, `app.css?v=15.15`, `app.js?v=15.15` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {
