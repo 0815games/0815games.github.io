@@ -6,7 +6,7 @@ import {
 } from './engine.js';
 import {
   UNITS, BUILDINGS, TECHS, NODE_TYPES, AGES, AGE_UP, RESOURCES,
-  DIFFICULTIES, START_POP_CAP, canAfford, costText, formatClock,
+  DIFFICULTIES, MAP_TYPES, START_POP_CAP, canAfford, costText, formatClock,
 } from './config.js';
 import {
   makeCanvas, createGroundTiles, createMacroCanvas, drawDirtTile, drawWaterTile, drawRockTile,
@@ -21,10 +21,9 @@ import { dayPhaseLabel, dayTime } from './daycycle.js';
 import { loadSettings, saveSettings as persistSettings, resetSettings } from './settings.js';
 import { settingsHtml, bindSettings, syncSettings } from './settingsui.js';
 import { music } from './music.js';
-import { paintKeyArt } from './intro.js';
 import { paintMenuBackdrop } from './menuscene.js';
 import { retroize, retroPass } from './retro.js';
-import { drawLogo, paintLogo, LOGO_DURATION } from './logo.js';
+import { drawLogo, drawWord, measureWord, paintLogo, LOGO_DURATION } from './logo.js';
 import { createIntro } from './introplayer.js';
 import {
   APP_VERSION, APP_VERSION_NAME, CHANGELOG, hasUnseenVersion, unseenCount, markVersionSeen, currentRelease, seenVersion,
@@ -34,13 +33,17 @@ import {
 
 const TILE = 64;
 // ---------------------------------------------------------------- Isometrie
-// Echte 2:1-Perspektive wie in Age of Empires: eine Kachel ist eine Raute, die
-// doppelt so breit wie hoch ist. Halbe Breite und halbe Höhe der Raute legen
+// Perspektive: eine Kachel ist eine Raute. Halbe Breite und halbe Höhe legen
 // die Projektion fest; alles andere (Kamera, Klick, Auswahl) rechnet damit.
-// Eine Kachel ist 128 × 64 Bildpunkte groß (2:1). Das entspricht der
-// Blickdichte von Age of Empires: rund 30 Kacheln über die Bildschirmbreite.
-const ISO_HW = TILE;       // halbe Rautenbreite
-const ISO_HH = TILE / 2;   // halbe Rautenhöhe — genau die Hälfte: 2:1
+//
+// Die Raute war genau 2:1 (halbe Höhe = halbe Breite). Bei 2:1 kippt der Blick
+// aber sehr steil nach unten — die Karte liest sich wie eine schräge Fläche,
+// und beim Ziehen wandert der Boden schneller als die Figuren. Age of Empires
+// ist flacher (etwa 1:0,41). Deshalb hier ein eigener Faktor statt der festen
+// Hälfte: flacher Blick, ruhigeres Bild, gleiche Bedienung.
+const ISO_HW = TILE;                       // halbe Rautenbreite
+const ISO_FORESHORTEN = 0.42;              // Höhe/Breite der Raute (vorher 0,5)
+const ISO_HH = TILE * ISO_FORESHORTEN;     // halbe Rautenhöhe
 // Wie weit die Kamera über die Kartenkante hinaus darf (in Kacheln).
 const VIEW_SLACK = 9;
 // Farbe, mit der Gebäude/Einheiten in den UI-Icons eingefärbt werden.
@@ -306,6 +309,38 @@ function panBy(dxScreen, dyScreen, zoom = ui.camera.zoom) {
   return Math.abs(ui.camera.x - wantX) > 0.001 || Math.abs(ui.camera.y - wantY) > 0.001;
 }
 
+/**
+ * Startzoom: so weit heraus, dass das eigene Dorf ganz ins Bild passt.
+ *
+ * Auf dem Handy im Hochformat ist das Bild nur 390 Punkte breit, bei Zoom 1
+ * deckt die Raute dort keine vier Kacheln ab — das 4×4 große Dorfzentrum ragte
+ * deshalb über den Bildrand (gemeldet als „Haus abgeschnitten"). Der Zoom wird
+ * darum aus der Bildbreite gerechnet: das Dorf soll höchstens 70 % davon
+ * füllen, mehr als 1:1 wird aber nicht hineingezoomt.
+ */
+const START_VILLAGE = 4;   // Kantenlänge des Dorfzentrums in Kacheln
+function startupZoom(w = screenW()) {
+  const villageW = START_VILLAGE * 2 * ISO_HW;   // Rautenbreite bei Zoom 1
+  return Math.max(0.5, Math.min(1, (w * 0.7) / villageW));
+}
+
+/**
+ * Blick auf das eigene Dorf setzen: passender Zoom, und der Mittelpunkt wird um
+ * den Streifen angehoben, den Kopfzeile und Bauleiste am Handy verdecken.
+ */
+function frameStartVillage(tx, ty) {
+  const zoom = startupZoom();
+  ui.camera.zoom = zoom;
+  const topH = document.querySelector('.topbar')?.getBoundingClientRect().height || 0;
+  // Im Hochformat deckt die Bauleiste unten rund ein Drittel ab. Solange sie
+  // nicht offen ist, bleibt der Streifen trotzdem frei — sonst springt die
+  // Karte, sobald man das erste Gebäude auswählt.
+  const barH = screenW() <= 760 && screenH() > screenW() ? screenH() * 0.30 : 0;
+  const lift = Math.max(0, (barH - topH) / 2);
+  const d = lift / (2 * ISO_HH * zoom);
+  centerOn(tx + d, ty + d, true);
+}
+
 function centerOn(x, y, instant = false) {
   ui.camera.x = x;
   ui.camera.y = y;
@@ -345,6 +380,16 @@ const SCATTER = {
 // Kachel: volle Kachelgröße heißt scharf, auf kleinen Bildschirmen reicht die
 // halbe Auflösung (spart Speicher und Backzeit).
 const CHUNK_TS = 64;
+// Auf großen Karten liegen bis zu 18×18 Blöcke im Speicher. Bei 64 px je
+// Kachel sind das über 300 MB nur für den Boden — auf dem Handy zu viel.
+// Deshalb wird die Blockauflösung mit der Kartengröße kleiner; auf normalen
+// Bildschirmen sieht man davon nichts, weil die Kachel ohnehin kleiner
+// gezeichnet wird als sie gemalt ist.
+function chunkResolution(size) {
+  if (size >= 140) return 32;
+  if (size >= 110) return 44;
+  return 64;
+}
 // Kacheln je Geländeblock. In der Raute deckt ein Block 16×16 Kacheln ab:
 // 1024 Bildpunkte breit und 512 hoch — groß genug für wenige Zeichenaufrufe,
 // klein genug, dass ein Block in einem Frame gebacken ist.
@@ -473,6 +518,7 @@ function buildTerrainCache() {
   for (let by = 0; by < count; by++) {
     for (let bx = 0; bx < count; bx++) blocks.set(`${bx}:${by}`, makeCanvas(bw + BLOCK_PAD * 2, bh + BLOCK_PAD * 2));
   }
+  ui.chunkTs = chunkResolution(size);
   ui.terrain = { blocks, count, bw, bh, size, cursor: 0, macroDone: false, painted: new Set() };
   bakeNextBlocks(g, 2);
   buildMinimapBase();
@@ -660,10 +706,17 @@ function drawScatterAt(c, lx, ly, tile, ts, tileAt, blocked) {
   for (const entry of table) {
     acc += entry.p;
     if (roll < acc) {
-      c.save();
-      c.translate(lx * ts, ly * ts);
-      drawScenery(c, entry.kind, Math.floor(r() * 97), ts, 1);
-      c.restore();
+      // Streudetails werden einmal je Art und Variante gerastert und danach
+      // nur kopiert. Vorher zeichnete jede Kachel ihre Büsche neu — auf einer
+      // 144er-Karte sind das mehrere zehntausend Aufrufe beim Backen.
+      const variant = Math.floor(r() * 8);
+      const spr = cachedSprite(`scatter:${entry.kind}:${variant}:${Math.round(ts)}`, ts * 0.8, ts * 0.8, (c2, w2) => {
+        c2.save();
+        c2.translate(w2 * 0.1, w2 * 0.78);
+        drawScenery(c2, entry.kind, variant * 13 + 1, ts, 1);
+        c2.restore();
+      });
+      c.drawImage(spr, lx * ts - ts * 0.1, ly * ts - ts * 0.78 + ts * 0.32);
       break;
     }
   }
@@ -683,7 +736,7 @@ function bakeNextBlocks(g, n = 1, budgetMs = 0) {
     if (cv) {
       const c = cv.getContext('2d');
       c.clearRect(0, 0, cv.width, cv.height);
-      paintBlock(c, bx, by, CHUNK_TS, g);
+      paintBlock(c, bx, by, ui.chunkTs || CHUNK_TS, g);
       t.painted.add(t.cursor);
     }
     t.cursor++;
@@ -701,7 +754,9 @@ function applyTerrainMacro() {
     const [bx, by] = key.split(':').map(Number);
     const c = cv.getContext('2d');
     c.save();
-    c.globalAlpha = 0.3;
+    // Schwach halten: über Wasser las eine starke Makro-Schicht wie Nebel-
+    // wolken auf dem See.
+    c.globalAlpha = 0.16;
     // Nur die gemalten Rauten einfärben — 'overlay' würde die transparenten
     // Ecken des Blocks mitfüllen und als große farbige Flächen zeigen.
     c.globalCompositeOperation = 'source-atop';
@@ -711,7 +766,19 @@ function applyTerrainMacro() {
     const my = ((by * t.bh) / (g.size * TILE)) * ui.macro.height;
     const mw = (t.bw / (g.size * TILE * 2)) * ui.macro.width;
     const mh = (t.bh / (g.size * TILE)) * ui.macro.height;
-    c.drawImage(ui.macro, mx, my, mw, mh, 0, 0, t.bw + BLOCK_PAD * 2, t.bh + BLOCK_PAD * 2);
+    // Der Block ist um BLOCK_PAD größer als sein Ausschnitt. Vorher wurde der
+    // Ausschnitt auf die gepolsterte Fläche gestreckt: damit war jeder Block
+    // ein paar Prozent anders skaliert, und an den Blockgrenzen standen
+    // sichtbare Keile und Kanten in der Landschaft. Jetzt gilt überall
+    // derselbe Maßstab, der Rand wird aus dem Makro mitgelesen.
+    const sx = mw / t.bw, sy = mh / t.bh;
+    c.drawImage(
+      ui.macro,
+      mx - BLOCK_PAD * sx, my - BLOCK_PAD * sy,
+      mw + BLOCK_PAD * 2 * sx, mh + BLOCK_PAD * 2 * sy,
+      -BLOCK_PAD, -BLOCK_PAD,
+      t.bw + BLOCK_PAD * 2, t.bh + BLOCK_PAD * 2,
+    );
     c.restore();
   }
   t.macroDone = true;
@@ -1037,7 +1104,7 @@ function render(now) {
         if (!t.painted.has(idx) && !bakedOne) {
           const cv = t.blocks.get(`${bx}:${by}`);
           if (cv) {
-            paintBlock(cv.getContext('2d'), bx, by, CHUNK_TS, g);
+            paintBlock(cv.getContext('2d'), bx, by, ui.chunkTs || CHUNK_TS, g);
             t.painted.add(idx);
             bakedOne = true;
           }
@@ -1081,8 +1148,9 @@ function render(now) {
         c.save();
         c.translate(s2 / 2, s2 / 2 + s2 * 0.12);
         const grow = node.kind === 'tree' ? 1.24 : 1.1;
-        // In der 2:1-Ansicht stehen Bäume schmaler und gedrungener da.
-        c.scale(step * grow * 0.82, step * grow * 0.94);
+        // Bäume stehen schmaler und eine Spur gedrungener da; seit die Karte
+        // flacher liegt, weniger stark als vorher.
+        c.scale(step * grow * 0.9, step * grow * 0.98);
         c.translate(-ts / 2, -ts / 2);
         // Umriss wie bei den Einheiten: der Baum wird versetzt nachgezeichnet
         // und auf Silhouette eingefärbt, dann kommt die Farbfassung darüber.
@@ -1505,10 +1573,15 @@ function drawCritters(now, x0, y0, x1, y1, ts) {
 
 function drawCloudShadows(now, x0, y0, x1, y1, ts) {
   const t = now / 1000;
+  // Vier kleinere Wolken statt drei riesiger. Eine einzelne Wolke mit 9–12
+  // Kacheln Radius deckte ein Drittel des Bildes ab; ihre gerade Kante las sich
+  // wie eine schiefe Fläche über der ganzen Karte — genau der Eindruck, der
+  // das Bild „schief" wirken ließ.
   const blobs = [
-    { x: 0.18, y: 0.22, r: 9, speed: 0.04, seed: 1 },
-    { x: 0.62, y: 0.48, r: 12, speed: 0.03, seed: 2 },
-    { x: 0.35, y: 0.78, r: 8, speed: 0.05, seed: 3 },
+    { x: 0.18, y: 0.24, r: 4.4, speed: 0.04, seed: 1 },
+    { x: 0.58, y: 0.42, r: 5.2, speed: 0.03, seed: 2 },
+    { x: 0.34, y: 0.72, r: 3.8, speed: 0.05, seed: 3 },
+    { x: 0.78, y: 0.14, r: 4.0, speed: 0.035, seed: 4 },
   ];
   ctx.save();
   for (const b of blobs) {
@@ -1516,26 +1589,25 @@ function drawCloudShadows(now, x0, y0, x1, y1, ts) {
     const span = (x1 - x0) + size * 2;
     const cx = x0 + ((b.x * span + t * b.speed * ts * 10) % span) - size;
     const cy = y0 + b.y * ((y1 - y0) + size * 2) - size;
-    // Wolkenschatten als abgegrenzte, leicht ausgefranste Fläche mit einer
-    // Stufe — kein weicher Lichtkegel. Weiche Schatten waren einer der
-    // deutlichsten Unterschiede zu den Originalen.
+    // Wolkenumriss aus vielen kleinen Bögen: dadurch franst die Kante aus und
+    // steht nicht mehr als gerade Linie im Gras. Der Schatten bleibt eine
+    // Fläche in einer Tonstufe (kein weicher Verlauf) — nur eben nicht mehr
+    // ein Vieleck mit zwölf Ecken.
+    const edge = 22;
     const pts = [];
-    const edge = 14;
     for (let i = 0; i < edge; i++) {
       const a = (i / edge) * Math.PI * 2;
-      const jitter = 0.82 + ((Math.sin(i * 7.3 + b.seed) + 1) / 2) * 0.3;
-      pts.push([cx + Math.cos(a) * size * jitter, cy + Math.sin(a) * size * 0.62 * jitter]);
+      const lump = 0.86 + Math.sin(i * 2.7 + b.seed) * 0.06 + Math.sin(i * 5.1 + b.seed * 3) * 0.04;
+      pts.push([Math.cos(a) * size * lump, Math.sin(a) * size * 0.55 * lump]);
     }
-    ctx.fillStyle = 'rgba(18, 30, 16, .07)';
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (const [x2, y2] of pts.slice(1)) ctx.lineTo(x2, y2);
-    ctx.closePath();
-    ctx.fill();
     ctx.fillStyle = 'rgba(18, 30, 16, .05)';
     ctx.beginPath();
-    ctx.moveTo(pts[0][0] + size * 0.12, pts[0][1] - size * 0.05);
-    for (const [x2, y2] of pts.slice(1)) ctx.lineTo(x2 + size * 0.12, y2 - size * 0.05);
+    pts.forEach(([px, py], i) => {
+      const q = pts[(i + 1) % pts.length];
+      const mx = (px + q[0]) / 2, my = (py + q[1]) / 2;
+      if (i === 0) ctx.moveTo(mx, my);
+      else ctx.quadraticCurveTo(px, py, mx, my);
+    });
     ctx.closePath();
     ctx.fill();
   }
@@ -1711,9 +1783,11 @@ function drawUnitIcon(u, depth) {
         state: moving ? 'moving' : attacking ? 'attacking' : working ? 'working' : 'idle',
       };
       const animTime = phase === 0 ? 0 : phase / 3 * 0.26;
-      // 2:1-Perspektive: die Figur ist schmaler und eine Spur gedrungener,
-      // weil die Kamera schräg von oben schaut.
-      const persp = { sx: 0.8, sy: 0.9 };
+      // Perspektive: die Figur ist schmaler und eine Spur gedrungener, weil
+      // die Kamera schräg von oben schaut. Nach dem Abflachen der Karte
+      // (ISO_FORESHORTEN) fällt die Stauchung milder aus — sonst wirken die
+      // Leute wie gestauchte Zwerge auf einer flachen Wiese.
+      const persp = { sx: 0.84, sy: 0.95 };
       c.save();
       c.setTransform(kk, 0, 0, kk, w / 2, w * 0.86);
       if (u.carrying > 0.05) drawCarried({ ...u, facing }, 1);
@@ -1854,6 +1928,14 @@ function drawOrders(g, ts) {
 // Unter dem Startmenü liegt eine gezeichnete Kulisse: Siedlung am Fluss,
 // Hügel, Wald, Sonnenaufgang. Sie wird einmalig gerendert und leicht
 // parallax verschoben, wenn die Maus wandert.
+/**
+ * Kulisse hinter dem Menü: das gemalte Tal (assets/art/menu.jpg).
+ *
+ * Vorher stand hier eine im Code gezeichnete Gasse. Die war ordentlich, aber
+ * flach — gemaltes Artwork trägt ein Titelbild. Der Canvas bleibt als
+ * Rückfall, falls das Bild fehlt.
+ */
+let menuArtState = 'idle';
 function renderMenuScene() {
   const canvas = document.getElementById('menu-scene');
   if (!canvas) return;
@@ -1865,15 +1947,22 @@ function renderMenuScene() {
   const c = canvas.getContext('2d');
   if (!c) return;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // Die gemalte Gasse trägt das Menü: Marktstände links, Fachwerk mit offener
-  // Werkstatt rechts, Wimpelkette darüber — wie eine Titelszene im Vorbild.
-  try {
-    paintMenuBackdrop(c, w, h);
-    // Die Gasse auf die alte Palette bringen: harte Kanten, gesättigte Farben,
-    // sichtbare Körnung. Ohne diesen Schritt blieb das Menü weich und „modern",
-    // obwohl die Tafel darüber schon aus Holz war.
-    retroPass(c, w * dpr, h * dpr, { sharpen: 0.35, steps: 7, dither: 0.7 });
-  } catch (err) { console.warn('Menükulisse', err); }
+  const fallback = () => {
+    try { paintMenuBackdrop(c, w, h); } catch (err) { console.warn('Menükulisse', err); }
+  };
+  if (menuArtState === 'fail') { fallback(); return; }
+  if (menuArtState === 'ok') return;
+  const img = new Image();
+  img.onload = () => {
+    menuArtState = 'ok';
+    // Bild flächendeckend einsetzen und mittig beschneiden.
+    const scale = Math.max(w / img.width, h / img.height);
+    const dw = img.width * scale, dh = img.height * scale;
+    c.clearRect(0, 0, w, h);
+    c.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  };
+  img.onerror = () => { menuArtState = 'fail'; fallback(); };
+  img.src = new URL('assets/art/menu.jpg', document.baseURI).href;
 }
 
 /** Alte Startszene (Siedlung am Fluss) — bleibt für Ruhestands-Bildschirme. */
@@ -3985,13 +4074,20 @@ function showMenu(mode = 'start') {
   }
   if (settings.difficulty) ui.lastDifficulty = settings.difficulty;
   const diffKey = settings.difficulty || 'normal';
+  const mapKey = settings.mapType || ui.lastMapType || 'tal';
   const running = ui.game && !ui.game.gameOver;
   const neverBox = introEl?.querySelector('[data-intro-never]');
   if (neverBox) neverBox.checked = !settings.introOn;
   if (mode === 'start') {
     els.menuCard.classList.add('menu-start');
     els.menuCard.innerHTML = `
-      <div class="menu-logo"><canvas id="menu-logo" aria-label="Stein &amp; Stahl"></canvas></div>
+      <div class="menu-logo"><canvas id="menu-logo" aria-label="Sturm über dem Tal"></canvas></div>
+      <!-- Mitte: gemaltes Wappen und ein Bild aus dem Vorspann. Vorher stand
+           dort nach der Wortmarke nur leerer Grund. -->
+      <figure class="menu-hero">
+        <img class="hero-art" src="assets/art/intro-2-felling.jpg" alt="" aria-hidden="true" decoding="async">
+        <canvas id="menu-emblem" class="menu-emblem" aria-hidden="true"></canvas>
+      </figure>
       <p class="kicker"><span class="kick-name">${APP_VERSION_NAME}</span><span class="kick-kind">· Echtzeit-Strategie</span></p>
       <p class="tagline">Baue deine Siedlung, sammle Rohstoffe, bilde ein Heer und schlage den Feind, bevor er dich findet.</p>
 
@@ -4004,14 +4100,21 @@ function showMenu(mode = 'start') {
         <button type="button" class="hall" data-journal-menu><i class="hall-ico" aria-hidden="true"></i><span><b>Tagebuch</b><small>Chronik und Patchnotes</small></span></button>
       </nav>
 
+      <p class="menu-tip"><b>Tipp</b> Erst Dorfbewohner auf Holz und Beeren schicken, dann Häuser bauen.</p>
+
       <div class="menu-load" aria-hidden="true"><b>Lade Siedlung</b><i data-load-bar></i></div>
 
       <section class="menu-shield" aria-label="Schwierigkeit und Tipp">
-        <canvas class="menu-emblem" id="menu-emblem" aria-hidden="true"></canvas>
         <div class="shield-plate">
           <p class="shield-title">Schwierigkeit</p>
           <div class="diff-row" role="radiogroup" aria-label="Schwierigkeit">
             ${Object.values(DIFFICULTIES).map(d => `<button type="button" class="${d.id === diffKey ? 'on' : ''}" data-diff="${d.id}" role="radio" aria-checked="${d.id === diffKey}"><b>${d.name}</b><small>${d.desc}</small></button>`).join('')}
+          </div>
+        </div>
+        <div class="shield-plate map-plate">
+          <p class="shield-title">Karte</p>
+          <div class="diff-row map-row" role="radiogroup" aria-label="Karte">
+            ${Object.values(MAP_TYPES).map(m => `<button type="button" class="${m.id === mapKey ? 'on' : ''}" data-map="${m.id}" role="radio" aria-checked="${m.id === mapKey}"><b>${m.name}</b><small>${m.size}×${m.size} · ${m.players} Völker</small></button>`).join('')}
           </div>
         </div>
         <p class="shield-tip"><b>Tipp</b> Erst Dorfbewohner auf Holz und Beeren schicken, dann Häuser bauen.</p>
@@ -4060,7 +4163,7 @@ function showMenu(mode = 'start') {
     // Ohne Partie gibt es nichts zu feiern — dann zurück zum Startbildschirm.
     if (!ui.game) { showMenu('start'); return; }
     els.menuCard.innerHTML = `
-      <div class="menu-art-wide"><canvas id="menu-keyart" aria-hidden="true"></canvas><span class="menu-badge">${win ? 'Sieg' : 'Niederlage'}</span></div>
+      <div class="menu-art-wide"><img id="menu-keyart" class="keyart" alt="" aria-hidden="true"><span class="menu-badge">${win ? 'Sieg' : 'Niederlage'}</span></div>
       <div class="menu-logo small"><canvas id="menu-logo" aria-label="Stein &amp; Stahl"></canvas></div>
       <p class="kicker">${win ? 'SIEG' : 'NIEDERLAGE'}</p>
       <h1>${win ? 'Die Front hält!' : 'Das Dorf ist gefallen'}</h1>
@@ -4095,22 +4198,41 @@ function paintMenuLogo(animate = false) {
   // Der Puffer ist absichtlich höher als die Anzeigefläche: die Anzeige
   // beschneidet nichts, die Schrift darf unten etwas Luft haben, ohne
   // abgeschnitten zu werden.
-  const h = Math.max(90, Math.round(w * 0.36));
-  const shown = cv.clientHeight || h;
+  const shown = cv.clientHeight || Math.max(90, Math.round(w * 0.36));
+  // Zeichenfläche MUSS die angezeigte Höhe haben. Vorher war sie 1,26-mal
+  // höher als das Feld; der Browser hat das Bild dadurch zusammengedrückt und
+  // die Wortmarke plattgedrückt („ausgewaschen" auf dem Foto).
+  const h = Math.round(shown);
   cv.width = Math.floor(w * dpr);
   cv.height = Math.floor(h * dpr);
   const c = cv.getContext('2d');
   if (!c) return;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // Das Wappen zeichnet paintMenuEmblem selbst — hier nur die Wortmarke, damit
-  // sie nicht doppelt (und halb zerschnitten) im Bild steht.
+  // Zwei Textzeilen statt drawLogo: der volle Titel würde in einem Feld von
+  // 92 Punkten Höhe auf Briefmarkengröße schrumpfen. Hier bekommt jede Zeile
+  // ihre eigene Versalhöhe — groß, ruhig, mittig wie auf einer Titeltafel.
+  const zeilen = ['STURM ÜBER', 'DEM TAL'];
   const draw = (t) => {
     c.clearRect(0, 0, w, h);
     try {
-      drawLogo(c, { x: w * 0.04, y: sh * 0.02, width: w * 0.92, height: sh * 0.96, t, layout: 'row', emblem: false });
+      const k = !Number.isFinite(t) || t >= LOGO_DURATION ? 1 : Math.min(1, t / 1100);
+      c.globalAlpha = 0.25 + 0.75 * k;
+      // Beide Zeilen zusammen müssen in die Höhe passen, sonst schneidet das
+      // Canvas die zweite Zeile an (auf dem Handy ragte „DEM TAL" in die
+      // Zeile darunter).
+      const capGross = Math.min(h * 0.40, w * 0.115);
+      const capKlein = capGross * 0.78;
+      const tracking = 0.16;
+      // Zeile 1 groß in Gold, Zeile 2 etwas kleiner — liest sich wie ein
+      // Buchtitel und bleibt auch auf dem Handy lesbar.
+      const z1 = zeilen[0], z2 = zeilen[1];
+      const w1 = measureWord(z1, capGross, tracking);
+      drawWord(c, z1, (w - w1) / 2, h * 0.04, capGross, { tracking });
+      const w2 = measureWord(z2, capKlein, tracking);
+      drawWord(c, z2, (w - w2) / 2, h * 0.04 + capGross * 1.30, capKlein, { tracking });
+      c.globalAlpha = 1;
     } catch (err) { console.warn('Logo', err); }
   };
-  const sh = Math.max(90, shown);
   if (menuLogoAnim) { cancelAnimationFrame(menuLogoAnim); menuLogoAnim = 0; }
   if (!animate && menuLogoStarted) { draw(Infinity); return; }
   menuLogoStarted = true;
@@ -4132,104 +4254,69 @@ function paintMenuLogo(animate = false) {
  * Wappen neben der Wortmarke: ein Schild mit Amboss und gekreuztem Hammer —
  * das Zeichen des Spiels, größer und in Metalloptik.
  */
+/**
+ * Wappen im Menü: das gemalte Schild aus assets/art/emblem-512.png.
+ *
+ * Vorher zeichnete diese Stelle ein Canvas-Schild mit Hammer und Amboss —
+ * sauber, aber ohne Leben. Jetzt steht dort das gemalte Wappen; der Canvas
+ * bleibt als Rückfall, falls das Bild nicht lädt (Offline, alter Stand).
+ */
+let emblemState = 'idle';   // 'idle' | 'ok' | 'fail'
 function paintMenuEmblem() {
   const cv = document.getElementById('menu-emblem');
   if (!cv) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = Math.max(64, cv.clientWidth || 120);
   const h = Math.max(80, cv.clientHeight || 150);
-  cv.width = Math.floor(w * dpr);
-  cv.height = Math.floor(h * dpr);
+  if (!cv.width || Math.abs(cv.width - w * dpr) > 1) {
+    cv.width = Math.floor(w * dpr);
+    cv.height = Math.floor(h * dpr);
+  }
   const c = cv.getContext('2d');
   if (!c) return;
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.clearRect(0, 0, w, h);
-  const cx = w / 2;
-  // Schildform
-  const shield = () => {
+  const drawFallback = () => {
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = '#3a2614';
     c.beginPath();
-    c.moveTo(cx - w * 0.42, h * 0.1);
-    c.lineTo(cx + w * 0.42, h * 0.1);
-    c.lineTo(cx + w * 0.42, h * 0.52);
-    c.quadraticCurveTo(cx + w * 0.4, h * 0.84, cx, h * 0.97);
-    c.quadraticCurveTo(cx - w * 0.4, h * 0.84, cx - w * 0.42, h * 0.52);
-    c.closePath();
+    c.moveTo(w * 0.5, h * 0.04);
+    c.bezierCurveTo(w * 0.9, h * 0.1, w * 0.96, h * 0.5, w * 0.5, h * 0.98);
+    c.bezierCurveTo(w * 0.04, h * 0.5, w * 0.1, h * 0.1, w * 0.5, h * 0.04);
+    c.fill();
+    c.strokeStyle = '#c9a04a';
+    c.lineWidth = Math.max(2, w * 0.04);
+    c.stroke();
+    c.fillStyle = '#f0d38a';
+    c.fillRect(w * 0.42, h * 0.3, w * 0.16, h * 0.34);
+    c.fillRect(w * 0.3, h * 0.58, w * 0.4, h * 0.1);
   };
-  // Metall
-  const metal = c.createLinearGradient(cx - w * 0.4, 0, cx + w * 0.4, h);
-  metal.addColorStop(0, '#e9eef2');
-  metal.addColorStop(0.35, '#b8c2c9');
-  metal.addColorStop(0.6, '#8e9aa2');
-  metal.addColorStop(1, '#5d686f');
-  shield();
-  c.fillStyle = metal;
-  c.fill();
-  c.strokeStyle = '#3b444a';
-  c.lineWidth = Math.max(2, w * 0.03);
-  c.stroke();
-  // Zierband
-  shield();
-  c.save();
-  c.clip();
-  c.fillStyle = 'rgba(240, 193, 74, .9)';
-  c.fillRect(0, h * 0.12, w, h * 0.035);
-  c.fillStyle = 'rgba(40, 50, 56, .18)';
-  c.fillRect(0, h * 0.55, w, h * 0.02);
-  c.restore();
-  // Hammer und Amboss
-  c.save();
-  c.translate(cx, h * 0.52);
-  // Amboss
-  c.fillStyle = '#2f383d';
-  c.beginPath();
-  c.moveTo(-w * 0.2, h * 0.06);
-  c.lineTo(w * 0.2, h * 0.06);
-  c.lineTo(w * 0.14, h * 0.02);
-  c.lineTo(w * 0.1, h * 0.02);
-  c.lineTo(w * 0.12, -h * 0.06);
-  c.lineTo(-w * 0.12, -h * 0.06);
-  c.lineTo(-w * 0.1, h * 0.02);
-  c.lineTo(-w * 0.14, h * 0.02);
-  c.closePath();
-  c.fill();
-  c.fillStyle = '#465157';
-  c.fillRect(-w * 0.16, -h * 0.05, w * 0.32, h * 0.018);
-  // Hammer, schräg darüber
-  c.rotate(-0.5);
-  c.fillStyle = '#6b4a2a';
-  c.fillRect(-w * 0.02, -h * 0.34, w * 0.055, h * 0.34);
-  c.fillStyle = '#3a4247';
-  c.beginPath();
-  c.roundRect(-w * 0.12, -h * 0.4, w * 0.26, h * 0.09, w * 0.02);
-  c.fill();
-  c.fillStyle = 'rgba(255, 255, 255, .28)';
-  c.fillRect(-w * 0.1, -h * 0.39, w * 0.2, h * 0.015);
-  c.restore();
-  // Glanzkante
-  c.save();
-  shield();
-  c.clip();
-  const shine = c.createLinearGradient(0, 0, w * 0.7, h * 0.8);
-  shine.addColorStop(0, 'rgba(255, 255, 255, .34)');
-  shine.addColorStop(0.4, 'rgba(255, 255, 255, 0)');
-  c.fillStyle = shine;
-  c.fillRect(0, 0, w, h);
-  c.restore();
+  if (emblemState === 'fail') { drawFallback(); return; }
+  if (emblemState === 'ok') return;
+  const img = new Image();
+  img.onload = () => {
+    emblemState = 'ok';
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    // Quadratisch einpassen: die CSS-Maske rundet die Ecken aus, ein
+    // verzerrtes Bild bleibt aber verzerrt.
+    const side = Math.max(w, h);
+    c.drawImage(img, (w - side) / 2, (h - side) / 2, side, side);
+  };
+  img.onerror = () => { emblemState = 'fail'; drawFallback(); };
+  // Kleine Fassung: die 3,4 MB große Originaldatei wäre auf dem Handy
+  // unnötiger Ballast für ein 120 px großes Bild.
+  img.src = new URL('assets/art/emblem-512.png', document.baseURI).href;
 }
 
-/** Titelfläche im Startbildschirm malen — groß, gemalt, ohne Bilddatei. */
-function paintMenuKeyArt(variant = 'title') {
-  const cv = document.getElementById('menu-keyart');
-  if (!cv) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const w = Math.max(320, cv.clientWidth || 720);
-  const h = Math.max(140, cv.clientHeight || Math.round(w * 0.44));
-  cv.width = Math.floor(w * dpr);
-  cv.height = Math.floor(h * dpr);
-  const c = cv.getContext('2d');
-  if (!c) return;
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  try { paintKeyArt(c, w, h, variant); } catch (err) { console.warn('Titelbild', err); }
+/**
+ * Bild im Ergebnis-Fenster (Sieg oder Niederlage). Gemaltes Artwork statt
+ * Canvas: die Titelfläche ist der erste Eindruck nach der Partie.
+ */
+function paintMenuKeyArt(variant = 'victory') {
+  const img = document.getElementById('menu-keyart');
+  if (!img) return;
+  const file = variant === 'defeat' ? 'assets/art/intro-3-smoke.jpg' : 'assets/art/intro-4-banner.jpg';
+  img.src = new URL(file, document.baseURI).href;
 }
 
 // Kleine Ladeanzeige: das Gelände der nächsten Partie wird vorbereitet.
@@ -4279,6 +4366,14 @@ function bindMenuEvents() {
       b.setAttribute('aria-checked', b === btn ? 'true' : 'false');
     });
     saveSettings({ difficulty: btn.dataset.diff });
+  }));
+  card.querySelectorAll('[data-map]').forEach(btn => btn.addEventListener('click', () => {
+    ui.lastMapType = btn.dataset.map;
+    card.querySelectorAll('[data-map]').forEach(b => {
+      b.classList.toggle('on', b === btn);
+      b.setAttribute('aria-checked', b === btn ? 'true' : 'false');
+    });
+    saveSettings({ mapType: btn.dataset.map });
   }));
   card.querySelector('[data-new]')?.addEventListener('click', () => {
     if (ui.game && !ui.game.gameOver && !confirm('Laufende Partie verwerfen und neu starten?')) return;
@@ -4343,7 +4438,7 @@ function saveGame() {
   if (!g || g.gameOver) return;
   try {
     const data = {
-      v: 1, time: g.time, seed: g.seed, difficulty: g.difficultyId,
+      v: 1, time: g.time, seed: g.seed, difficulty: g.difficultyId, mapType: g.mapType,
       res: g.human.res, age: g.human.age, techs: [...g.human.techs], popCap: g.human.popCap,
       units: g.units.map(u => ({ id: u.id, type: u.type, player: u.player, x: u.x, y: u.y, hp: u.hp })),
       buildings: g.buildings.map(b => ({ id: b.id, type: b.type, player: b.player, tx: b.tx, ty: b.ty, hp: b.hp, built: b.built, progress: b.progress, queue: b.queue })),
@@ -4387,7 +4482,10 @@ function focusHomeVillage(instant = true) {
   if (!tc) return;
   const x = tc.tx + (tc.w || 3) / 2;
   const y = tc.ty + (tc.h || 3) / 2;
-  centerOn(x, y, instant);
+  // Mit demselben Blick wie beim Start: sonst landet man auf dem Handy wieder
+  // mitten im Dach des Dorfzentrums.
+  frameStartVillage(x, y);
+  if (!instant) clampCamera();
 }
 
 async function beginNewGame(difficulty = 'normal', restore = null) {
@@ -4472,7 +4570,9 @@ function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
   ui.lastDifficulty = difficulty;
   saveSettings();
   const seed = restore ? restore.seed : Math.floor(Math.random() * 99999);
-  const game = new Game({ seed, difficulty });
+  const mapType = restore ? (restore.mapType || 'tal') : (opts.mapType || ui.lastMapType || settings.mapType || 'tal');
+  const game = new Game({ seed, difficulty, mapType });
+  ui.lastMapType = mapType;
   ui.game = game;
   loadSquads();
   renderSquads();
@@ -4496,9 +4596,10 @@ function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
       }
     }
   };
-  ui.groundTiles = createGroundTiles(CHUNK_TS);
-  ui.tileVariants = createTileVariants(CHUNK_TS);
-  ui.patterns = createTerrainPatterns(CHUNK_TS, ui.tileVariants, ui.groundTiles);
+  const chunkTs = chunkResolution(game.size);
+  ui.groundTiles = createGroundTiles(chunkTs);
+  ui.tileVariants = createTileVariants(chunkTs);
+  ui.patterns = createTerrainPatterns(chunkTs, ui.tileVariants, ui.groundTiles);
   // Figuren und Vorkommen einmal vorrastern: der erste Bildaufbau nach dem
   // Start soll nicht ruckeln, weil 40 Varianten gleichzeitig entstehen.
   primeSprites(game);
@@ -4517,14 +4618,16 @@ function startNewGame(difficulty = 'normal', restore = null, opts = {}) {
   ui.paused = false;
   const tc = game.townCenter(0);
   const tcX = tc ? tc.tx + tc.w / 2 : 10, tcY = tc ? tc.ty + tc.h / 2 : 10;
-  centerOn(tcX, tcY, true);
+  // Auf kleinen Bildschirmen erst den passenden Zoom setzen, dann blicken.
+  frameStartVillage(tcX, tcY);
   resize();
   if (opts.fly) {
     // Kameraflug: weit weg anfangen und zum Dorfzentrum gleiten.
-    ui.camera.zoom = 0.62;
+    const ziel = startupZoom();
+    ui.camera.zoom = ziel * 0.62;
     ui.camera.x = tcX + 6;
     ui.camera.y = tcY + 5;
-    ui.flyTo = { x: tcX, y: tcY, zoom: 1, t: 0, dur: 1.6 };
+    ui.flyTo = { x: ui.camera.x, y: ui.camera.y, zoom: ziel, t: 0, dur: 1.6 };
   } else {
     ui.flyTo = null;
   }

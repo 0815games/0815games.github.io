@@ -3,7 +3,7 @@
 // Koordinaten sind Kachel-Einheiten (1 Kachel = 1 Einheit), y wächst nach unten.
 
 import {
-  MAP_SIZE, MAX_POP, START_RESOURCES, START_POP_CAP, UNITS, BUILDINGS, TECHS,
+  MAP_SIZE, MAP_TYPES, MAX_POP, START_RESOURCES, START_POP_CAP, UNITS, BUILDINGS, TECHS,
   NODE_TYPES, AGES, AGE_UP, PLAYER_COLORS, DIFFICULTIES,
   canAfford, payCost, refundCost,
 } from './config.js';
@@ -20,7 +20,8 @@ export class Game {
     this.seed = options.seed ?? 1;
     this.difficultyId = DIFFICULTIES[options.difficulty] ? options.difficulty : 'normal';
     this.rng = new Rng(this.seed * 7919 + 13);
-    this.map = createMap(this.seed);
+    this.mapType = MAP_TYPES[options.mapType] ? options.mapType : 'tal';
+    this.map = createMap(this.seed, this.mapType);
     this.grid = new PathGrid(this.map, this.map.size);
     this.size = this.map.size;
     this.time = 0;
@@ -31,10 +32,13 @@ export class Game {
     this.buildings = [];
     this.projectiles = [];
     this.effects = [];
-    this.players = [
-      this.createPlayer(0, 'Mensch', false),
-      this.createPlayer(1, 'Feind', true),
-    ];
+    // Ein Mensch, der Rest sind Rechner-Völker. Die Zahl kommt vom Kartentyp:
+    // 2, 3 oder 4 Völker je Karte.
+    const enemyNames = ['Feind', 'Nordvolk', 'Bergstamm'];
+    this.players = [this.createPlayer(0, 'Mensch', false)];
+    for (let i = 1; i < this.map.starts.length; i++) {
+      this.players.push(this.createPlayer(i, enemyNames[i - 1] || `Volk ${i + 1}`, true));
+    }
     this.winner = null;
     this.gameOver = false;
     this.stats = { killed: 0, lost: 0, built: 0, trained: 0, gathered: 0 };
@@ -73,24 +77,24 @@ export class Game {
   }
 
   get human() { return this.players[0]; }
+  /** Alle Rechnervölker (Index ≥ 1). */
+  get aiPlayers() { return this.players.slice(1); }
   get aiPlayer() { return this.players[1].ai; }
 
   setupStart() {
-    const human = new BattleStart(this, this.players[0], this.map.starts[0], 0);
-    const enemy = new BattleStart(this, this.players[1], this.map.starts[1], 1);
-    human.place();
-    enemy.place();
-    // Starttrupps
-    for (let i = 0; i < 5; i++) {
-      this.spawnUnit('villager', 0, human.center.x + Math.cos(i * 1.3) * 2.6, human.center.y + Math.sin(i * 1.3) * 2.6);
-    }
-    this.spawnUnit('spearman', 0, human.center.x + 2.4, human.center.y + 3.2);
-    this.spawnUnit('spearman', 0, human.center.x - 2.2, human.center.y + 3.4);
-    for (let i = 0; i < 4; i++) {
-      this.spawnUnit('villager', 1, enemy.center.x + Math.cos(i * 1.7) * 2.6, enemy.center.y + Math.sin(i * 1.7) * 2.6);
-    }
-    this.spawnUnit('spearman', 1, enemy.center.x - 2.4, enemy.center.y - 3.2);
-    this.spawnUnit('spearman', 1, enemy.center.x + 2.2, enemy.center.y - 3.4);
+    this.players.forEach((player, i) => {
+      const start = new BattleStart(this, player, this.map.starts[i], i);
+      start.place();
+    });
+    // Starttrupps je Volk — gleiche Zahl, sonst wäre die Partie unfair.
+    this.players.forEach((player, i) => {
+      const c = { x: this.map.starts[i].x, y: this.map.starts[i].y };
+      for (let k = 0; k < 5; k++) {
+        this.spawnUnit('villager', i, c.x + Math.cos(k * 1.3) * 2.6, c.y + Math.sin(k * 1.3) * 2.6);
+      }
+      this.spawnUnit('spearman', i, c.x + 2.4, c.y + 3.2);
+      this.spawnUnit('spearman', i, c.x - 2.2, c.y + 3.4);
+    });
     this.events_log('age', 'Zeitalter der Stämme beginnt.');
   }
 
@@ -543,7 +547,8 @@ export class Game {
     if (b.queue.length) {
       const item = b.queue[0];
       const player = this.players[b.player];
-      const speed = b.player === 1 && this.aiPlayer ? this.aiPlayer.difficulty.trainSpeed : 1;
+      const aiP = this.players[b.player] && this.players[b.player].ai;
+      const speed = aiP ? aiP.difficulty.trainSpeed : 1;
       item.progress += dt * speed;
       if (item.progress >= item.time) {
         b.queue.shift();
@@ -784,7 +789,8 @@ export class Game {
       u.state = 'working';
       u.path = [];
       u.carryType = 'food';
-      const rate = 0.52 * (u.player === 1 && this.aiPlayer ? this.aiPlayer.difficulty.eco : 1);
+      const aiP = this.players[u.player] && this.players[u.player].ai;
+      const rate = 0.52 * (aiP ? aiP.difficulty.eco : 1);
       u.carrying = Math.min(carryMax, u.carrying + rate * dt);
       return;
     }
@@ -828,7 +834,8 @@ export class Game {
     u.state = 'working';
     u.path = [];
     if (u.carryType !== order.resource) { u.carrying = 0; u.carryType = order.resource; }
-    const rate = def.gather * (u.player === 1 && this.aiPlayer ? this.aiPlayer.difficulty.eco : 1);
+    const aiP = this.players[u.player] && this.players[u.player].ai;
+    const rate = def.gather * (aiP ? aiP.difficulty.eco : 1);
     const amount = Math.min(rate * dt, node.amount, carryMax - u.carrying);
     u.carrying += amount;
     node.amount -= amount;
@@ -1035,19 +1042,29 @@ export class Game {
 
   // ----------------------------------------------------------------------- KI
 
+  /** Alle Rechnervölker durchgehen — jedes denkt für sich. */
   updateAI(dt) {
-    const ai = this.aiPlayer;
-    const player = this.players[1];
+    for (let i = 1; i < this.players.length; i++) {
+      if (this.buildings.some(b => b.player === i) || this.units.some(u => u.player === i)) {
+        this.updateAiPlayer(i, dt);
+      }
+    }
+  }
+
+  updateAiPlayer(index, dt) {
+    const player = this.players[index];
+    const ai = player.ai;
+    if (!ai) return;
     const diff = ai.difficulty;
     ai.thinkTimer = (ai.thinkTimer || 0) + dt;
     if (ai.thinkTimer < 0.4) return;
     ai.thinkTimer = 0;
 
-    const tcs = this.findBuildings(1, 'townCenter');
+    const tcs = this.findBuildings(index, 'townCenter');
     const tc = tcs[0];
     if (!tc) return;
-    const villagers = this.units.filter(u => u.player === 1 && u.type === 'villager');
-    const army = this.units.filter(u => u.player === 1 && u.type !== 'villager');
+    const villagers = this.units.filter(u => u.player === index && u.type === 'villager');
+    const army = this.units.filter(u => u.player === index && u.type !== 'villager');
 
     // Sparen für den Zeitalteraufstieg, damit die KI nicht alles sofort ausgibt.
     const nextAge = AGE_UP[player.age + 1];
@@ -1055,7 +1072,7 @@ export class Game {
     const armyCap = 5 + player.age * 4 + ai.wave * 2;
     const savingForAge = !!nextAge && !player.ageUp && player.age < 3 &&
       villagers.length >= wantedVillagers && army.length >= Math.min(armyCap, 6) &&
-      nextAge.requires.every(req => this.findBuilding(1, req));
+      nextAge.requires.every(req => this.findBuilding(index, req));
 
     // 1. Dorfbewohner ausbilden
     if (!savingForAge && villagers.length < diff.villagerTarget && tc.queue.length < 2) {
@@ -1063,22 +1080,22 @@ export class Game {
     }
     // 2. Idle- und Neue Dorfbewohner zuweisen
     for (const v of villagers) {
-      if (!v.order) this.assignAiWorker(v, player);
+      if (!v.order) this.assignAiWorker(v, player, null, index);
     }
     // Rebalancieren: Sollverteilung der Sammler herstellen.
     ai.workerTimer = (ai.workerTimer || 0) + 0.4;
     if (ai.workerTimer > 5) {
       ai.workerTimer = 0;
-      this.rebalanceAiWorkers(player);
+      this.rebalanceAiWorkers(player, index);
     }
     // 3. Bauen
     const houses = this.findBuildings(1, 'house').length;
     const myPop = this.population(1);
     if (player.popCap - myPop <= 3 && this.time > ai.lastBuild + 4) {
-      if (this.aiBuild('house', diff)) ai.lastBuild = this.time;
+      if (this.aiBuild('house', diff, index)) ai.lastBuild = this.time;
     }
     if (this.time > ai.lastBuild + 5) {
-      const have = type => this.buildings.filter(b => b.player === 1 && b.type === type).length;
+      const have = type => this.buildings.filter(b => b.player === index && b.type === type).length;
       // Wirtschaftliche Reihenfolge; die Schmiede (Eisenzeit-Voraussetzung) zuerst.
       const wants = [];
       const push = (type, count) => {
@@ -1101,12 +1118,12 @@ export class Game {
         if (!canAfford(player.res, BUILDINGS[type].cost)) continue;
         // Beim Sparen für das nächste Zeitalter keine teuren Extras bauen.
         if (savingForAge && !['farm', 'house', 'blacksmith'].includes(type)) continue;
-        if (this.aiBuild(type, diff)) { ai.lastBuild = this.time; break; }
+        if (this.aiBuild(type, diff, index)) { ai.lastBuild = this.time; break; }
       }
     }
     // 4. Forschen
     if (this.time > 40 && !savingForAge) {
-      const smith = this.findBuilding(1, 'blacksmith');
+      const smith = this.findBuilding(index, 'blacksmith');
       if (smith && !smith.research) {
         for (const tech of ['forging', 'fletching', 'scaleArmor']) {
           if (!player.techs.has(tech) && canAfford(player.res, TECHS[tech].cost) && TECHS[tech].age <= player.age) {
@@ -1128,12 +1145,12 @@ export class Game {
     if (savingForAge && canAfford(player.res, nextAge)) {
       payCost(player.res, nextAge);
       player.ageUp = { to: player.age + 1, progress: 0, time: nextAge.time };
-      this.events_log('age', `${player.name} steigt auf: ${AGES[player.age + 1 - 1].name}.`, { player: 1 });
+      this.events_log('age', `${player.name} steigt auf: ${AGES[player.age + 1 - 1].name}.`, { player: index });
     }
     // 7. Angriff
     const group = diff.armyGroup + ai.wave * 2;
     if (this.time >= ai.nextAttack && army.length >= Math.max(3, group)) {
-      this.launchAiAttack(army, diff);
+      this.launchAiAttack(army, diff, index);
       ai.nextAttack = this.time + Math.max(55, 120 - ai.wave * 6);
       ai.wave++;
     }
@@ -1157,11 +1174,11 @@ export class Game {
     // Bogenschützen erst ab Bronze usw. (queueUnit prüft selbst)
   }
 
-  launchAiAttack(army, diff) {
+  launchAiAttack(army, diff, index) {
     const tc = this.townCenter(0) || this.buildings.find(b => b.player === 0);
     const humanUnits = this.units.filter(u => u.player === 0);
     const target = humanUnits.length
-      ? this.nearestEnemy(army[0].x, army[0].y, 999, 1)
+      ? this.nearestEnemy(army[0].x, army[0].y, 999, index)
       : tc || this.buildings.find(b => b.player === 0);
     if (!target) return;
     this.events_log('attack', `Feindlicher Angriff! ${army.length} Einheiten rücken vor.`, { count: army.length });
@@ -1170,12 +1187,12 @@ export class Game {
     }
   }
 
-  assignAiWorker(v, player, forced = null) {
-    const need = forced || this.aiPickResource();
+  assignAiWorker(v, player, forced = null, index = v.player) {
+    const need = forced || this.aiPickResource(index);
     if (need === 'food') {
       // Farm bevorzugen, solange Plätze frei sind.
       const farms = this.findBuildings(1, 'farm');
-      const farmWorkers = this.units.filter(u => u.player === 1 && u.type === 'villager' && u.order && u.order.farmId).length;
+      const farmWorkers = this.units.filter(u => u.player === index && u.type === 'villager' && u.order && u.order.farmId).length;
       if (farms.length && farmWorkers < farms.length * 3) {
         this.setFarmWork(v, farms[farmWorkers % farms.length]);
         return;
@@ -1196,10 +1213,10 @@ export class Game {
     if (any) this.issueGather([v.id], any.id);
   }
 
-  rebalanceAiWorkers(player) {
-    const villagers = this.units.filter(u => u.player === 1 && u.type === 'villager' && u.order && u.order.type === 'gather');
+  rebalanceAiWorkers(player, index = 1) {
+    const villagers = this.units.filter(u => u.player === index && u.type === 'villager' && u.order && u.order.type === 'gather');
     if (villagers.length < 4) return;
-    const farms = this.findBuildings(1, 'farm');
+    const farms = this.findBuildings(index, 'farm');
     const maxFarmWorkers = farms.length * 3;
     const counts = { wood: 0, food: 0, gold: 0, stone: 0 };
     const byRes = { wood: [], food: [], gold: [], stone: [] };
@@ -1240,7 +1257,7 @@ export class Game {
       if (deficitKey === 'food' && farmWorkers < maxFarmWorkers) {
         this.setFarmWork(mover, farms[farmWorkers % farms.length]);
       } else {
-        this.assignAiWorker(mover, player, deficitKey);
+        this.assignAiWorker(mover, player, deficitKey, index);
       }
     }
   }
@@ -1263,8 +1280,8 @@ export class Game {
     });
   }
 
-  aiPickResource() {
-    const p = this.players[1];
+  aiPickResource(index = 1) {
+    const p = this.players[index];
     const weights = [
       ['food', p.res.food < 200 ? 3 : 1],
       ['wood', p.res.wood < 250 ? 2.5 : 1],
@@ -1277,11 +1294,11 @@ export class Game {
     return 'wood';
   }
 
-  aiBuild(type, diff) {
+  aiBuild(type, diff, index = 1) {
     const def = BUILDINGS[type];
-    const tc = this.townCenter(1);
+    const tc = this.townCenter(index);
     if (!tc) return false;
-    const player = this.players[1];
+    const player = this.players[index];
     if (!canAfford(player.res, def.cost)) return false;
     // Bauplatz suchen
     let best = null, bestScore = -Infinity;
@@ -1291,16 +1308,16 @@ export class Game {
       const r = 2.5 + Math.sqrt(rng.next()) * 10;
       const tx = Math.round(tc.x + Math.cos(a) * r - def.w / 2);
       const ty = Math.round(tc.y + Math.sin(a) * r - def.h / 2);
-      const s = this.placementScore(type, tx, ty, 1);
+      const s = this.placementScore(type, tx, ty, index);
       if (s !== null && s > bestScore) { bestScore = s; best = { tx, ty }; }
     }
     if (!best) return false;
-    if (!this.canReachBlueprint(1, best.tx, best.ty, def)) return false;
+    if (!this.canReachBlueprint(index, best.tx, best.ty, def)) return false;
     payCost(player.res, def.cost);
-    const site = this.placeBuilding(type, 1, best.tx, best.ty, { complete: false });
+    const site = this.placeBuilding(type, index, best.tx, best.ty, { complete: false });
     if (!site) { refundCost(player.res, def.cost); return false; }
     // Ein paar Dorfbewohner zum Bauen schicken
-    const villagers = this.units.filter(u => u.player === 1 && u.type === 'villager');
+    const villagers = this.units.filter(u => u.player === index && u.type === 'villager');
     const builders = villagers.sort((a, b) => dist(a.x, a.y, site.x, site.y) - dist(b.x, b.y, site.x, site.y)).slice(0, 2);
     for (const v of builders) this.setOrder(v, { type: 'build', buildingId: site.id });
     // Falls niemand in der Nähe ist, den Baumeister automatisch erledigen lassen
@@ -1314,11 +1331,12 @@ export class Game {
     // Regel: Wer keine Gebäude mehr hat, hat verloren. Übrig gebliebene
     // Einheiten können keine Siedlung mehr aufbauen.
     const humanAlive = this.buildings.some(b => b.player === 0);
-    const aiAlive = this.buildings.some(b => b.player === 1);
+    // Sieg erst, wenn ALLE feindlichen Völker keine Siedlung mehr haben.
+    const aiAlive = this.buildings.some(b => b.player !== 0);
     if (!aiAlive) {
       this.winner = 0;
       this.gameOver = true;
-      this.events_log('victory', 'Sieg! Die feindliche Siedlung ist gefallen.');
+      this.events_log('victory', 'Sieg! Alle feindlichen Siedlungen sind gefallen.');
     } else if (!humanAlive) {
       this.winner = 1;
       this.gameOver = true;

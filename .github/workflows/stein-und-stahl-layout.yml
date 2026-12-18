@@ -45,6 +45,9 @@ jobs:
         run: |
           set -o pipefail
           node stein-und-stahl/tools/layout-check.mjs --shots layout-shots 2>&1 | tee layout.log
+      - name: Sprite-Blatt (Gebäude, Figuren, Natur)
+        if: always()
+        run: node stein-und-stahl/tools/sprite-sheet.mjs sprite-shots || true
       - name: Befund als Kommentar (nur PR, nur bei Fehler)
         if: failure() && github.event_name == 'pull_request'
         env:
@@ -62,5 +65,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: layout-shots
-          path: layout-shots
+          path: |
+            layout-shots
+            sprite-shots
           if-no-files-found: ignore

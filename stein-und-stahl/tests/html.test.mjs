@@ -12,6 +12,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const html = await readFile(resolve(root, 'index.html'), 'utf8');
 const css = await readFile(resolve(root, 'style.css'), 'utf8');
 const mainSrc = await readFile(resolve(root, 'src/main.js'), 'utf8');
+const spriteSrc = await readFile(resolve(root, 'src/sprites.js'), 'utf8');
 
 const exists = path => access(path).then(() => true, () => false);
 
@@ -220,8 +221,10 @@ test('Vorspann: gemalte Bilder, überspringbar, merkt sich das Überspringen', (
   assert.match(html, /data-intro-skip/, 'Überspringen-Knopf fehlt');
   assert.match(html, /data-intro-never/, '„Nicht mehr zeigen“ fehlt');
   assert.match(introSrc, /export const INTRO_SCENES/);
-  assert.match(introSrc, /export function paintIntroScene/);
-  assert.match(introSrc, /export function paintKeyArt/);
+  // Artwork als echte Bilddateien: kein Canvas-Gemälde mehr, das bei jedem
+  // Takt neu gezeichnet werden musste.
+  assert.match(introSrc, /export function preloadIntroArt/);
+  assert.match(introSrc, /assets\/art\/intro-1-arrival\.jpg/, 'Vorspann-Bild fehlt');
   for (const id of ['arrival', 'felling', 'smoke', 'banner']) {
     assert.match(introSrc, new RegExp(`id: '${id}'`), `Vorspann-Bild fehlt: ${id}`);
   }
@@ -229,14 +232,14 @@ test('Vorspann: gemalte Bilder, überspringbar, merkt sich das Überspringen', (
   assert.match(introPlayerSrc, /Escape/, 'Vorspann lässt sich nicht mit Esc beenden');
   assert.match(mainSrc, /beginNewGame/, 'Neue Partie geht nicht über den Vorspann');
   assert.match(mainSrc, /settings\.introOn/, 'Vorspann-Schalter wird nicht gelesen');
-  // Kein Video, keine Bilddatei.
-  assert.ok(!/\.(?:png|jpe?g|webp|mp4|webm)['"]/.test(introSrc + introPlayerSrc), 'Vorspann lädt Bilddateien');
+  // Kein Video — nur gemalte Standbilder.
+  assert.ok(!/\.(?:mp4|webm)['"]/.test(introSrc + introPlayerSrc), 'Vorspann lädt ein Video');
 });
 
 test('Startbildschirm: Artwork, Fassung, Ladebalken und alle Wege ins Spiel', () => {
   assert.match(mainSrc, /menu-art-wide/, 'Artwork-Fläche fehlt');
-  assert.match(mainSrc, /paintKeyArt/, 'Artwork wird nicht gemalt');
-  assert.match(mainSrc, /menu-keyart/, 'Canvas für das Artwork fehlt');
+  assert.match(mainSrc, /menu-keyart/, 'Bildfläche für das Artwork fehlt');
+  assert.match(mainSrc, /assets\/art\//, 'Artwork-Datei wird nicht geladen');
   assert.match(mainSrc, /menu-load/, 'Ladebalken fehlt');
   assert.match(css, /\.menu-art-wide/, 'Stylesheet für das Artwork fehlt');
   assert.match(css, /\.menu-load/, 'Stylesheet für den Ladebalken fehlt');
@@ -294,11 +297,16 @@ test('Vorspann spielt erst das Logo, dann die Bilder', () => {
     assert.match(html, new RegExp(sel), `Vorspann-Element fehlt: ${sel}`);
   }
   assert.match(html, /id="intro-logo"/, 'Logo-Leinwand im Vorspann fehlt');
-  assert.match(html, /id="intro-canvas"/, 'Bilder-Leinwand im Vorspann fehlt');
+  assert.match(html, /id="intro-art"/, 'Bildfläche im Vorspann fehlt');
   assert.match(introPlayerSrc, /drawLogo/, 'Vorspann zeichnet das Logo nicht');
-  assert.match(introPlayerSrc, /paintIntroScene/, 'Vorspann zeichnet die Bilder nicht');
+  assert.match(introPlayerSrc, /showScene/, 'Vorspann zeigt keine Bilder');
+  // Ken Burns läuft als CSS-Animation, nicht als Neuzeichnen je Takt.
+  assert.match(css, /@keyframes kenburns/, 'Keine Bildfahrt im Stylesheet');
+  assert.match(css, /\.intro-pic\.kb/, 'Bildfahrt wird nicht angewendet');
   assert.match(introPlayerSrc, /LOGO_MS/, 'Vorspann kennt keine Logo-Phase');
-  assert.match(introPlayerSrc, /sfx\.anvil/, 'Hammerschlag ist nicht zu hören');
+  assert.match(introPlayerSrc, /preloadIntroArt/, 'Bilder werden nicht vorgeladen');
+  // Kein Zeichentakt mehr: der alte Abspieler malte 14-mal je Sekunde neu.
+  assert.equal(/PAINT_MS/.test(introPlayerSrc), false, 'Vorspann zeichnet wieder im Takt');
   assert.match(css, /\.intro-logo/, 'Stylesheet für das Logo fehlt');
   assert.match(css, /\.intro-stage/, 'Stylesheet für die Logo-Bühne fehlt');
 });
@@ -320,7 +328,9 @@ test('HUD zeigt Zuwachs, müßige Dorfbewohner und rüttelt bei Einschlägen', (
 test('Startbildschirm zeigt die Wortmarke in beiden Anordnungen', () => {
   assert.match(logoSrc, /layout === 'row'/);
   assert.match(logoSrc, /Siegel über der Wortmarke/, 'gestapelte Anordnung fehlt im Logo');
-  assert.match(mainSrc, /layout/, 'main.js wählt keine Anordnung für das Logo');
+  // Das Startmenü setzt den Titel zweizeilig („STURM ÜBER" / „DEM TAL") —
+  // einzeilig wäre er in dem flachen Feld auf Briefmarkengröße geschrumpft.
+  assert.match(mainSrc, /'STURM ÜBER', 'DEM TAL'/, 'Startmenü setzt den Titel nicht zweizeilig');
   assert.match(css, /clamp\(90px, 15vw, 132px\)/, 'Logo-Fläche hat keine Größe');
 });
 
@@ -443,7 +453,9 @@ test('Look der Originale: feste Palette statt Verläufe', async () => {
   // Gebäude brauchen wie die Einheiten eine dunkle Umrisslinie, sonst
   // verschwimmen sie mit dem Boden.
   assert.match(mainSrc, /const dark = makeCanvas\(sw, sh\)/, 'Gebäude ohne dunklen Umriss');
-  assert.match(mainSrc, /retroPass\(c, w \* dpr, h \* dpr/, 'Menükulisse ohne Palettenfilter');
+  // Die Menükulisse ist jetzt gemaltes Artwork — kein Palettenfilter nötig;
+  // die Rückfall-Zeichnung bleibt aber erhalten.
+  assert.match(mainSrc, /paintMenuBackdrop\(c, w, h\)/, 'Rückfall-Kulisse fehlt');
   // Kein weicher Lichtverlauf über den Gebäuden mehr.
   assert.equal(/const shadeG = c\.createLinearGradient/.test(mainSrc), false,
     'Gebäude bekommen wieder einen weichen Verlauf');
@@ -547,9 +559,17 @@ test('HUD-Maße werden gemessen statt geraten', async () => {
 });
 
 test('Karte ist isometrisch und die Projektion ist umkehrbar', () => {
-  // 2:1-Raute: halbe Breite ist die Kachel, halbe Höhe genau die Hälfte.
-  assert.match(mainSrc, /const ISO_HW = TILE;/, 'Rautenbreite ist nicht auf 2:1 gesetzt');
-  assert.match(mainSrc, /const ISO_HH = TILE \/ 2;/, 'Rautenhöhe ist nicht die Hälfte der Breite');
+  // Rautenbreite ist die Kachel, die Höhe ein fester Bruchteil davon.
+  // Vorher war es genau die Hälfte (2:1) — dieser Blick kippte so steil nach
+  // unten, dass sich die Karte beim Spielen wie eine schräge Fläche anfühlte.
+  assert.match(mainSrc, /const ISO_HW = TILE;/, 'Rautenbreite ist nicht gesetzt');
+  assert.match(mainSrc, /const ISO_FORESHORTEN = 0\.\d+;/, 'Stauchung der Raute fehlt');
+  assert.match(mainSrc, /const ISO_HH = TILE \* ISO_FORESHORTEN;/,
+    'Rautenhöhe folgt nicht der Stauchung');
+  // Flacher als 2:1, aber deutlich isometrisch: zwischen 0,35 und 0,48.
+  const m = mainSrc.match(/const ISO_FORESHORTEN = (0\.\d+);/);
+  const f = m ? Number(m[1]) : 0.5;
+  assert.ok(f >= 0.35 && f <= 0.48, `Stauchung ${f} liegt außerhalb des spielbaren Bereichs`);
   // Hinweg
   assert.match(mainSrc, /\(dx - dy\) \* ISO_HW \* z/, 'Projektion rechnet nicht isometrisch');
   // Rückweg: dx = u/(2HW) + v/(2HH), dy = v/(2HH) − u/(2HW) — ohne diese
@@ -603,6 +623,7 @@ test('Jeder Gebäudetyp hat eine eigene Silhouette', async () => {
 test('Figuren und Bäume stehen in der Perspektive', async () => {
   const spritesSrc = await readFile(resolve(root, 'src/sprites.js'), 'utf8');
   const mainSrc = await readFile(resolve(root, 'src/main.js'), 'utf8');
+const spriteSrc = await readFile(resolve(root, 'src/sprites.js'), 'utf8');
   assert.match(spritesSrc, /export function drawUnit\(ctx, unit, def, time, tsSec = 1, persp = null\)/,
     'drawUnit nimmt keine Perspektive an');
   assert.match(spritesSrc, /if \(persp\) \{\s*ctx\.save\(\);\s*ctx\.scale\(/,
@@ -676,5 +697,218 @@ test('Neue Partie schließt das Menü und startet die Uhr', () => {
   assert.match(body, /els\.overlay\.hidden = true/, 'Menü bleibt nach Partiestart offen');
   assert.match(body, /ui\.paused = false/, 'Partie bleibt nach dem Start auf Pause');
   assert.match(mainSrc, /const tc = game\.townCenter\(0\);/, 'eigenes Dorfzentrum wird nicht gesucht');
-  assert.match(mainSrc, /centerOn\(tcX, tcY, true\)/, 'Kamera steht nicht beim eigenen Dorf');
+  assert.match(mainSrc, /frameStartVillage\(tcX, tcY\)/, 'Kamera steht nicht beim eigenen Dorf');
+});
+
+test('Startblick zeigt das ganze Dorfzentrum (Hochformat-Fehler)', () => {
+  // Auf 390 × 844 Punkten ragte das Dorfzentrum über den Bildrand: bei Zoom 1
+  // deckt die Raute nur gut drei Kacheln Breite ab. Der Startzoom muss deshalb
+  // aus der Bildbreite kommen, nicht fest 1 sein.
+  const start = mainSrc.indexOf('function startupZoom(');
+  assert.ok(start > 0, 'Startzoom wird nicht berechnet');
+  const body = mainSrc.slice(start, start + 600);
+  assert.match(body, /START_VILLAGE \* 2 \* ISO_HW/, 'Startzoom kennt die Dorfbreite nicht');
+  assert.match(body, /w \* 0\.7/, 'Dorf darf wieder die ganze Breite füllen und wird abgeschnitten');
+  assert.match(body, /Math\.max\(0\.5, Math\.min\(1,/, 'Startzoom ist nach oben oder unten offen');
+  // Der Blick setzt denselben Zoom wie der Start — „H zum Dorf“ springt sonst
+  // wieder in die Nahansicht.
+  const home = mainSrc.slice(mainSrc.indexOf('function focusHomeVillage('));
+  assert.match(home.slice(0, 600), /frameStartVillage\(x, y\)/, 'Dorfsprung nutzt nicht den Startblick');
+});
+
+test('Titelbild zeigt das gemalte Wappen statt eines Canvas-Ambosses', async () => {
+  // Der flache Canvas-Amboss neben der Wortmarke war der schwächste Teil des
+  // Vorspanns. Jetzt steht dort das gemalte Schild; logo.js zeichnet nur noch
+  // die Wortmarke (emblem: false), damit sie nicht doppelt erscheint.
+  assert.match(html, /id="intro-emblem"[^>]+emblem-512\.png/, 'gemaltes Wappen fehlt im Vorspann');
+  const introSrc = await readFile(resolve(root, 'src/introplayer.js'), 'utf8');
+  assert.match(introSrc, /emblem: false/, 'Wortmarke zeichnet das Zeichen doppelt');
+  // Das Wappen im Menü nutzt dieselbe kleine Fassung — 3,4 MB sind für ein
+  // 120-px-Bild zu viel Last auf dem Handy.
+  assert.match(mainSrc, /assets\/art\/emblem-512\.png/, 'Menü lädt noch das große Wappen');
+  assert.equal(/assets\/art\/emblem\.png/.test(mainSrc), false, 'großes Wappen hängt noch im Code');
+  assert.equal(/assets\/art\/emblem\.png/.test(html), false, 'großes Wappen hängt noch im HTML');
+});
+
+test('Menü: Wortmarke wird nicht gestaucht, Wappen steht in der Mitte', () => {
+  // Auf dem Foto war die Wortmarke plattgedrückt und das Wappen ein kleiner
+  // schwarzer Kasten in der Ecke. Beides lag am Skript bzw. am Rasterfeld.
+  const body = mainSrc.slice(mainSrc.indexOf('function paintMenuLogo('));
+  const head = body.slice(0, 2200);
+  // Zeichenfläche = angezeigte Höhe, sonst drückt der Browser das Bild zusammen.
+  assert.match(head, /const shown = cv\.clientHeight/, 'Anzeigehöhe wird nicht gelesen');
+  assert.match(head, /const h = Math\.round\(shown\)/, 'Zeichenfläche weicht von der Anzeigehöhe ab');
+  assert.equal(/const sh = Math\.max/.test(head), false, 'alte gestauchte Höhe steckt noch drin');
+  // Das Wappen gehört in die Mitte des Menüs, nicht in die Schwierigkeitsleiste.
+  assert.match(mainSrc, /class="menu-hero"/, 'Mitte des Menüs fehlt');
+  assert.match(mainSrc, /class="menu-hero"[\s\S]{0,400}class="menu-emblem"/, 'Wappen steht nicht in der Mitte');
+  assert.match(css, /\.menu-hero \.menu-emblem \{[^}]*position: absolute/, 'Wappen wird nicht über dem Bild platziert');
+});
+
+test('Wortmarke ist lesbar: D hat ein Loch, M ein Tal', async () => {
+  // Auf den Fotos stand „STURM ÜBER AEM TAL": das D war ein Ring, das M ein Λ.
+  // Deshalb werden die Formen jetzt gerastert und ihre Innenflächen geprüft.
+  const { rasterize } = await import('../tools/glyph-preview.mjs');
+  const cap = 90, pad = 18;
+  const r = rasterize('DM', cap);
+  const W = (g) => g.w * cap;
+  const glyph = await import('../src/logo.js');
+  const dW = glyph.GLYPH_TABLE.D.w * cap;
+  const gap = cap * 0.18;
+  const midY = pad + cap * 0.5;
+  // D: Mitte des Buchstabens muss offen sein (Gegenlicht), linke Wand gefüllt.
+  assert.equal(r.at(pad + dW * 0.5, midY), false, 'D ist innen gefüllt — kein Loch');
+  assert.equal(r.at(pad + dW * 0.5, pad + cap * 0.05), true, 'D hat keine obere Wand');
+  assert.equal(r.at(pad + dW * 0.5, pad + cap * 0.95), true, 'D hat keine untere Wand');
+  // M: zwischen den Stämmen liegt unten eine Lücke, oben ein Berg.
+  const mx = pad + dW + gap;
+  const mw = W(glyph.GLYPH_TABLE.M);
+  // Beim Block-M öffnet sich oben das V und läuft unten in der Mitte zu.
+  assert.equal(r.at(mx + mw * 0.5, pad + cap * 0.12), false, 'M ist oben zu — sieht wie ein Π aus');
+  assert.equal(r.at(mx + mw * 0.5, pad + cap * 0.93), true, 'M läuft unten nicht zu — sieht wie ein Λ aus');
+});
+
+test('Wortmarke hat für jedes Zeichen eine Form', async () => {
+  // Das D fehlte in der Glyphentabelle — im Menü stand „STURM ÜBER EM TAL“.
+  const logo = await import('../src/logo.js');
+  for (const ch of logo.GAME_TITLE) {
+    if (ch === ' ') continue;
+    assert.ok(logo.hasGlyph(ch), `Für „${ch}“ gibt es keine Form`);
+  }
+  for (const ch of logo.GAME_SUBTITLE) {
+    if (ch === ' ') continue;
+    assert.ok(logo.hasGlyph(ch), `Für „${ch}“ gibt es keine Form`);
+  }
+});
+
+test('Gebäude haben eigene Formen, nicht alle dasselbe Walmdach', () => {
+  // Auf dem Sprite-Blatt waren Kaserne, Stall, Schmiede und Werkstatt nur an
+  // der Dachfarbe zu unterscheiden — überall dasselbe Fachwerkhaus.
+  assert.match(spriteSrc, /shape = 'hip'/, 'Dachform ist nicht wählbar');
+  assert.match(spriteSrc, /if \(shape === 'gable'\)/, 'Satteldach fehlt');
+  assert.match(spriteSrc, /stone = false/, 'Mauerwerk ist nicht wählbar');
+  assert.match(spriteSrc, /if \(stone\) \{/, 'Steinmauerwerk fehlt');
+  // Die Gebäude, die anders aussehen müssen als ein Wohnhaus:
+  // Nur im Iso-Renderer suchen: drawBuilding (frontal) ist Altbestand und
+  // enthält dieselben Gebäudenamen weiter oben in der Datei.
+  const iso = spriteSrc.slice(spriteSrc.indexOf('export function drawBuildingIso'));
+  for (const t of ['barracks', 'blacksmith', 'siegeWorkshop', 'stable']) {
+    const start = iso.indexOf(`case '${t}': {`);
+    assert.ok(start > 0, `${t} fehlt im Iso-Renderer`);
+    const block = iso.slice(start, iso.indexOf('break;', start));
+    assert.match(block, /shape: 'gable'/, `${t} hat kein Satteldach`);
+  }
+  for (const t of ['barracks', 'blacksmith', 'siegeWorkshop']) {
+    const start = iso.indexOf(`case '${t}': {`);
+    const block = iso.slice(start, iso.indexOf('break;', start));
+    assert.match(block, /stone: true/, `${t} ist kein Steinbau`);
+  }
+  // Der Acker ist ein Feld, kein Haus mit Feldfläche.
+  const farmStart = spriteSrc.indexOf("case 'farm': {", spriteSrc.indexOf('export function drawBuildingIso'));
+  const farm = spriteSrc.slice(farmStart, spriteSrc.indexOf('break;', farmStart));
+  assert.equal(/isoHouse\(/.test(farm), false, 'Acker zeichnet wieder ein Haus');
+  assert.match(farm, /Furchen|Getreidebüschel/, 'Acker hat kein Feld');
+});
+
+test('Figuren: Gesicht frei, harte Farbstufen, dunkler Umriss', () => {
+  // Der Haar-Bogen lief quer durchs Gesicht (sah wie eine Augenbinde aus),
+  // die Tunika hatte einen weichen Verlauf und die Figur keinen Umriss.
+  const start = spriteSrc.indexOf('export function drawUnit');
+  const unit = spriteSrc.slice(start, spriteSrc.indexOf('function drawHorseman', start));
+  assert.equal(/const torso = ctx\.createLinearGradient/.test(unit), false,
+    'Tunika hat wieder einen Verlauf');
+  assert.match(unit, /tunikaHell|tunikaMittel/, 'Tunika ohne harte Tonstufen');
+  assert.match(unit, /Dunkler Umriss um Kopf und Rumpf/, 'Figuren ohne Umriss');
+  // Der Haaransatz muss über den Augen liegen (headY - 1.6), nicht darauf.
+  assert.match(unit, /ctx\.ellipse\(0, headY - 1\.6, 4\.9, 4\.2, 0, Math\.PI, Math\.PI \* 2\)/,
+    'Haar liegt wieder quer im Gesicht');
+});
+
+test('Birken haben keinen weißen Stamm mehr', () => {
+  // Auf der Karte standen weiße Pfosten mit Krone: der Birkenstamm war cremeweiß.
+  assert.equal(/'#d8d2c0'/.test(spriteSrc), false, 'weißer Birkenstamm ist zurück');
+  const start = spriteSrc.indexOf('// Birke:');
+  const birch = spriteSrc.slice(start, start + 900);
+  assert.match(birch, /Rindenringe|#3f3a33/, 'Birke ohne dunkle Rinde');
+});
+
+test('Bäume sind eine Krone, keine Blasenwolke', () => {
+  // Jeder Ballen hatte drei eigene Kreise mit Lichtsichel — am Ende sah der
+  // Baum aus wie ein Stapel Kugeln. Jetzt wird die Krone in einer Bahn
+  // gefüllt und die Lichtseite folgt dem Rand.
+  assert.match(spriteSrc, /function crownMass\(/, 'Kronenmasse fehlt');
+  const crown = spriteSrc.slice(spriteSrc.indexOf('function crownMass('), spriteSrc.indexOf('function drawTree('));
+  assert.match(crown, /path\(-s \* 0\.05, -s \* 0\.06\)/, 'Lichtseite folgt dem Laubrand nicht');
+  // Laub- und Birkenkrone müssen die gemeinsame Masse nutzen, nicht eigene Kreise.
+  const laub = spriteSrc.slice(spriteSrc.indexOf("} else if (type === 1) {"), spriteSrc.indexOf('  ctx.restore();\n}\n', spriteSrc.indexOf("} else if (type === 1) {")));
+  assert.match(laub, /crownMass\(ctx, s, \[/, 'Laubbaum ohne Kronenmasse');
+  assert.equal(/createRadialGradient/.test(laub), false, 'Laubbaum mit weichem Verlauf');
+});
+
+test('Bergwerk ist ein Felshang mit Stollen, kein Pilz', () => {
+  const iso = spriteSrc.slice(spriteSrc.indexOf('export function drawBuildingIso'));
+  const start = iso.indexOf("case 'miningCamp': {");
+  const mine = iso.slice(start, iso.indexOf('break;', start));
+  assert.match(mine, /Stollen/, 'Mine ohne Stollen');
+  assert.equal(/createLinearGradient/.test(mine), false, 'Mine mit weichem Verlauf');
+  // Der Fels hat zwei sichtbare Wände und ein Plateau, keine Kuppe auf Schacht.
+  assert.match(mine, /Südost-Wand/, 'Felswand fehlt');
+  assert.match(mine, /Deckfläche/, 'Felsplateau fehlt');
+});
+
+test('Holzfällerlager: das Dach liegt auf den Pfosten', () => {
+  const iso = spriteSrc.slice(spriteSrc.indexOf('export function drawBuildingIso'));
+  const start = iso.indexOf("case 'lumberCamp': {");
+  const camp = iso.slice(start, iso.indexOf('break;', start));
+  // Ein flaches Brett in der Luft war der alte Zustand: Dachhöhe pro Ecke.
+  assert.match(camp, /const hOf = \(pt\)/, 'Dachhöhe hängt nicht an den Ecken');
+  assert.match(camp, /post\(N\); post\(W\); post\(E\);/, 'Pfosten stehen nicht auf den Ecken');
+});
+
+test('Boden kachelt nicht: ein Grundton, Flecken nur über die Makro-Textur', () => {
+  const ground = spriteSrc.slice(spriteSrc.indexOf('function drawGroundTile('),
+    spriteSrc.indexOf('export function createMacroCanvas('));
+  // Jede Kachelvariante hatte einen eigenen Grundton. Da die Kacheln ihre
+  // Variante auswürfeln, lag über der Karte ein Schachbrett aus Quadraten.
+  const tones = ground.match(/const baseTone = \[[^\]]*\]/);
+  assert.equal(tones, null, 'Kacheln haben wieder eigene Grundtöne');
+  assert.match(ground, /ctx\.fillStyle = '#74953e';/, 'kein gemeinsamer Grundton');
+  // Alles, was über den Rand ragt, muss umgebrochen gezeichnet werden, sonst
+  // bleibt die Kachelkante als Gitter sichtbar.
+  assert.match(ground, /const wrapped = \(draw\)/, 'Kachel zeichnet nicht umgebrochen');
+  // Kein Verlauf im Boden.
+  assert.equal(/createLinearGradient|createRadialGradient/.test(ground), false,
+    'Boden mit weichem Verlauf');
+});
+
+test('Erde und Fels ohne durchlaufende Linien und Verläufe', () => {
+  const dirt = spriteSrc.slice(spriteSrc.indexOf('export function drawDirtTile('),
+    spriteSrc.indexOf('export function drawWaterTile('));
+  assert.equal(/createLinearGradient/.test(dirt), false, 'Erde mit Verlauf');
+  // Die alten Rillen liefen von Rand zu Rand und zogen sich als Bänder durch
+  // die ganze Karte.
+  assert.equal(/moveTo\(-ts \* 0\.05/.test(dirt), false, 'Erdrille läuft über die ganze Kachel');
+  const rock = spriteSrc.slice(spriteSrc.indexOf('export function drawRockTile('),
+    spriteSrc.indexOf('export function drawResource('));
+  assert.equal(/createLinearGradient/.test(rock), false, 'Fels mit Verlauf');
+  assert.match(rock, /Gesteinsplatten/, 'Fels ohne Platten');
+});
+
+test('Makro-Textur ist neutral und wird schwach aufgetragen', () => {
+  // Die Flecken lagen über Gras UND Erde; rein grüne Töne zogen braune Wege
+  // ins Grünliche. Und mit 0,3 Deckkraft las die Schicht über Wasser wie Nebel.
+  assert.match(spriteSrc, /rgba\(255, 255, 255, \.13\)/, 'Makro ohne neutrale Flecken');
+  assert.equal(/rgba\(190, 208, 116, \.34\)/.test(spriteSrc), false, 'alte grüne Makro-Flecken sind zurück');
+  assert.match(mainSrc, /globalAlpha = 0\.16;/, 'Makro wird zu stark aufgetragen');
+});
+
+test('Wolkenschatten sind klein und ausgefranst, keine schiefe Fläche', () => {
+  // Eine Wolke mit 9–12 Kacheln Radius deckte ein Drittel des Bildes ab; ihre
+  // gerade Kante las sich wie eine schiefe Fläche über der Karte.
+  const body = mainSrc.slice(mainSrc.indexOf('function drawCloudShadows('),
+    mainSrc.indexOf('function drawResourceNode('));
+  const radii = [...body.matchAll(/r: ([\d.]+)/g)].map((m) => Number(m[1]));
+  assert.ok(radii.length >= 3, 'Wolkenliste fehlt');
+  assert.ok(Math.max(...radii) <= 6, `Wolke mit Radius ${Math.max(...radii)} Kacheln ist zu groß`);
+  assert.match(body, /quadraticCurveTo\(px, py, mx, my\)/, 'Wolkenrand ist nicht ausgefranst');
 });

@@ -24,6 +24,7 @@ export const DEFAULTS = {
   cloudShadows: true,
   // Spiel
   difficulty: 'normal',
+  mapType: 'tal',
   autosaveSeconds: 60,
   afkCapMinutes: 10,
   tutorialHints: true,
@@ -103,7 +104,7 @@ export function loadSettings() {
     const old = JSON.parse(ls.getItem(OLD_KEY) || '{}');
     const data = raw ? JSON.parse(raw) : {};
     // Alte Fassung übernehmen, damit niemand seine Tonwahl verliert.
-    const merged = { ...DEFAULTS, ...(old.soundOn != null ? { soundOn: !!old.soundOn } : {}), ...(old.difficulty ? { difficulty: old.difficulty } : {}) };
+    const merged = { ...DEFAULTS, ...(old.soundOn != null ? { soundOn: !!old.soundOn } : {}), ...(old.difficulty ? { difficulty: old.difficulty } : {}), ...(old.mapType ? { mapType: old.mapType } : {}) };
     return sanitize({ ...merged, ...data });
   } catch {
     return { ...DEFAULTS };

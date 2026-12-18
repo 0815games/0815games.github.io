@@ -1,7 +1,10 @@
 // Stein & Stahl — zentrale Spielwerte.
 // Reine Daten, damit Tests und Simulation ohne DOM laufen.
 
-export const MAP_SIZE = 72;
+// Kartengröße. Die Partien laufen auf 128×128 Kacheln statt 72×72: doppelt so
+// viel Fläche für Aufbau und Wegstrecken. (Der Wert bleibt als Vorgabe
+// bestehen; die Kartentypen in mapgen.js bringen eigene Größen mit.)
+export const MAP_SIZE = 128;
 export const TICK_RATE = 20;              // Simulationsschritte pro Sekunde
 export const GAME_SPEED = 1;              // Grundtempo
 export const MAX_POP = 100;
@@ -174,7 +177,30 @@ export const DIFFICULTIES = {
 export const PLAYER_COLORS = [
   { id: 0, name: 'Blau', main: '#3c74a8', dark: '#204a6e', light: '#7fa8cc' },
   { id: 1, name: 'Rot', main: '#b8462f', dark: '#7c2a1b', light: '#d98a6e' },
+  { id: 2, name: 'Grün', main: '#4a7c3f', dark: '#2b4d24', light: '#8cb37a' },
+  { id: 3, name: 'Gelb', main: '#b8912f', dark: '#7c5f18', light: '#dcc177' },
 ];
+
+// Kartentypen. Jeder Typ bringt Größe, Startzahl und Geländeform mit; die
+// Gegner sitzen auf den übrigen Startplätzen.
+export const MAP_TYPES = {
+  tal: {
+    id: 'tal', name: 'Das Tal', size: 112, players: 2,
+    desc: 'Fluss in der Mitte, Berge an den Rändern. Zwei Völker.',
+  },
+  delta: {
+    id: 'delta', name: 'Flussdelta', size: 128, players: 3,
+    desc: 'Wasserwege teilen das Land in drei Stücke. Drei Völker.',
+  },
+  insel: {
+    id: 'insel', name: 'Inselkette', size: 128, players: 3,
+    desc: 'Landzungen an einer weiten Bucht, kaum Deckung. Drei Völker.',
+  },
+  gebirge: {
+    id: 'gebirge', name: 'Hochland', size: 144, players: 4,
+    desc: 'Fels und enge Pässe, vier Völker. Lange Wege, harte Kämpfe.',
+  },
+};
 
 export function unitCost(type) { return { ...UNITS[type].cost }; }
 export function buildingCost(type) { return { ...BUILDINGS[type].cost }; }

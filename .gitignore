@@ -16,3 +16,7 @@ IronPath/tests/balance-report-latest.json
 # freigestellten Endprodukte unter den Altdatei-Namen in IronPath/assets
 # abgelegt sind.
 IronPath/preview-sprites/
+
+# Bildbelege aus temporären Läufen (der Echt-Browser-Lauf legt sie als
+# Workflow-Artefakt ab, nicht im Repo).
+bilder/

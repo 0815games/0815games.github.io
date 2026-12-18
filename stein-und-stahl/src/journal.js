@@ -7,8 +7,8 @@ const KEY_BUGS = 'stein-stahl.bugs.v1';
 const KEY_AFK = 'stein-stahl.afk.v1';
 const KEY_SEEN = 'stein-stahl.seen.v1';
 
-export const APP_VERSION = '1.12.0';
-export const APP_VERSION_NAME = 'Look der Originale';
+export const APP_VERSION = '1.16.0';
+export const APP_VERSION_NAME = 'Flacherer Blick';
 
 // -------------------------------------------------- Was ist neu?
 // Merkt sich, welche Fassung der Spieler zuletzt gesehen hat. Solange das
@@ -74,6 +74,60 @@ export function clearLog() {
 // ---------------------------------------------------------------- Patchnotes
 
 export const CHANGELOG = [
+  {
+    version: '1.16.0',
+    name: 'Flacherer Blick',
+    date: '2026-12-15',
+    entries: [
+      ['besser', 'Die Karte war genau 2:1 gestaucht, also ein sehr steiler Blick von oben. Beim Spielen wirkte das Feld dadurch wie eine schräge Fläche, auf der die Figuren verrutschen. Die Raute ist jetzt flacher (etwa 1:0,42 wie in den Originalen), und alles rechnet weiter mit derselben Projektion — Ziehen, Tasten, Klicks und Zoom bleiben unverändert.'],
+      ['besser', 'Figuren und Bäume waren für den steilen Blick zusätzlich gestaucht; auf der flacheren Karte stehen sie jetzt aufrechter und wirken nicht mehr wie Zwerge.'],
+      ['fix', 'Die Wolkenschatten waren bis zu zwölf Kacheln groß. Ihre gerade Kante lief als heller/dunkler Keil über ein Drittel des Bildes und machte den schiefen Eindruck schlimmer. Jetzt vier kleinere Wolken mit ausgefranstem Rand.'],
+      ['neu', 'Zwei Tests sichern das: die Rautenstauchung muss im spielbaren Bereich liegen, und keine Wolke darf größer als sechs Kacheln sein.'],
+    ],
+  },
+  {
+    version: '1.15.0',
+    name: 'Der Boden',
+    date: '2026-12-14',
+    entries: [
+      ['fix', 'Der Boden lag in großen Quadraten: jede der vier Kachelvarianten hatte einen eigenen Grundton, und weil die Kacheln sich abwechseln, war über der ganzen Karte ein Schachbrett aus hellen und dunklen Feldern zu sehen. Alle Varianten haben jetzt denselben Ton.'],
+      ['besser', 'Gras hat Struktur: echte Halme in Büscheln, helle und dunkle, dazu einzelne Striche und Sandkörner. Vorher war es ein feiner Sprenkelteppich, der aus der Spielhöhe wie glatter Rasen aussah.'],
+      ['fix', 'Alles, was über den Kachelrand ragt, wird jetzt auch umgebrochen gezeichnet. Vorher häuften sich Halme und Steine am Rand, und die Kachelkanten blieben als Gitter sichtbar.'],
+      ['fix', 'Erde und Fels hatten Linien, die von Rand zu Rand liefen — auf der Karte zogen sich daraus lange Bänder. Jetzt sind es kurze Rillen und Risse; Fels besteht aus kantigen Platten und Geröll statt aus Farbtupfern im Verlauf.'],
+      ['fix', 'Wasser war ein Tarnmuster aus kantigen Flecken in mehreren Blautönen. Jetzt ein ruhiger Grundton, zwei kaum abgesetzte Bahnen, kurze Wellenstriche.'],
+      ['fix', 'Die großflächige Farbflecken-Schicht über der Karte lag auch über Wegen und Seen und zog braune Erde ins Grünliche sowie Wolken über das Wasser. Sie ist jetzt fast neutral und wird nur noch halb so kräftig aufgetragen.'],
+      ['neu', 'Drei neue Tests sichern das: gemeinsamer Grundton ohne Verlauf, kurze statt durchlaufende Linien in Erde und Fels, neutrale Makro-Flecken.'],
+    ],
+  },
+  {
+    version: '1.14.0',
+    name: 'Häuser und Leute',
+    date: '2026-12-13',
+    entries: [
+      ['besser', 'Gebäude sind jetzt an ihrer Form zu erkennen, nicht an der Dachfarbe. Kaserne, Schmiede und Belagerungswerkstatt sind Steinbauten mit Satteldach und sichtbarem Giebel; der Stall ist eine langgestreckte Scheune mit Heu davor; das Wohnhaus behält sein Walmdach und bekommt einen Holzstoß in den Hof.'],
+      ['besser', 'Der Acker ist ein bestelltes Feld: Furchen, Getreidebüschel und ein Feldrand aus Steinen. Vorher stand dort ein winziges Wohnhaus auf einer Ackerfläche.'],
+      ['fix', 'Figuren: Der Haaransatz lief als dunkler Bogen quer durchs Gesicht und sah wie eine Augenbinde aus. Kopf und Tunika haben jetzt harte Farbstufen statt weicher Verläufe und eine dunkle Umrisslinie — ohne die verschwanden die Leute auf dem Gras.'],
+      ['fix', 'Birken hatten einen cremeweißen Stamm, der auf der Karte wie ein weißer Pfosten ohne Baum aussah. Jetzt ist die Rinde hellgrau mit dunklen Ringen.'],
+      ['besser', 'Bäume hatten auf der Karte lange helle Stiele, die Krone schwebte darüber. Stämme sind jetzt kurz und dunkel, die Krone sitzt auf. Sie ist außerdem eine geschlossene Masse statt einer Wolke aus schattierten Kugeln: Laub und Birke teilen sich jetzt dieselbe Kronenform, die Lichtseite folgt dem Laubrand. Die Nadelbäume bleiben gestapelte Ringe.'],
+      ['besser', 'Bergwerkslager: statt einer grauen Kuppe auf einem Schacht steht dort ein Felsplateau mit zwei sichtbaren Wänden, in die ein gemauerter Stollen mit Holzrahmen geschlagen ist. Das Holzfällerlager hat ein richtig schiefes Pultdach, das auf vier Pfosten an den Ecken liegt (vorher hing ein flaches Brett in der Luft).'],
+      ['neu', 'Damit die Formen nicht wieder zusammenrutschen, prüfen sechs neue Tests: dass Kaserne, Schmiede, Werkstatt und Stall ein Satteldach haben, dass der Acker kein Haus zeichnet und dass der Haaransatz über den Augen liegt; außerdem, dass die Krone eine zusammenhängende Masse ist, das Bergwerk einen Stollen hat und das Unterdach auf seinen Pfosten liegt.'],
+    ],
+  },
+  {
+    version: '1.13.0',
+    name: 'Sturm über dem Tal',
+    date: '2026-12-12',
+    entries: [
+      ['neu', 'Das Spiel heißt jetzt <b>Sturm über dem Tal</b>. Neuer Name, neue Wortmarke: gemeißelte Blocklettern, zweizeilig gesetzt, gold auf dunklem Grund — im Vorspann, im Menü und auf dem Titelbild dieselbe Schrift.'],
+      ['neu', 'Gemaltes Artwork statt gezeichneter Flächen: Marktplatz-Kulisse hinter dem Menü, ein Wappen aus Holz und Messing, vier Vorspannbilder (Ankunft, erster Baum, Rauch am Horizont, Siegesbanner) und ein Bild für Sieg und Niederlage. Der Vorspann ist ein Bildwechsler mit langsamer Fahrt (Ken Burns) — kein Zeichentakt mehr, der auf schwachen Geräten hängen blieb.'],
+      ['neu', 'Vier Kartentypen mit eigener Form und Größe: <b>Das Tal</b> (112×112, zwei Völker), <b>Flussdelta</b> (128×128, drei), <b>Inselkette</b> (128×128, drei), <b>Hochland</b> (144×144, vier). Die Wahl steht im Menü unter „Karte" und wird gespeichert.'],
+      ['fix', 'Hochformat: Auf dem Handy war das eigene Dorfzentrum angeschnitten — der Startzoom war fest 1, das Bild aber nur vier Kacheln breit. Jetzt richtet sich der Zoom nach der Bildbreite (das Dorf füllt höchstens 70 %), und „H" springt mit demselben Blick zum Dorf. Ein Test misst im echten Browser nach, ob das Gebäude ganz im Bild liegt.'],
+      ['fix', 'Das D fehlte in der Wortmarke („STURM ÜBER EM TAL"), das M sah wie ein Λ aus. Beide Zeichen sind neu gezeichnet; ein Rastertest prüft jetzt, dass das D ein Loch und das M ein offenes Tal hat.'],
+      ['fix', 'Menü: Die Wortmarke wurde gestaucht, weil die Zeichenfläche höher war als das Feld; das Wappen stand als kleiner schwarzer Kasten in der Ecke, die Mitte blieb leer und auf dem Handy lief die Karte unten heraus. Alles neu gesetzt: Titel zweizeilig, großes Wappen über einem Bild aus dem Vorspann, rechte Spalte über die volle Höhe.'],
+      ['besser', 'Lesbarkeit geprüft: 14 Farbpaare der Oberfläche (Tagebuch, Knöpfe, HUD, Vorspann, gedämpfte Töne) erreichen mindestens 4,5:1 Kontrast; ein Test hält das fest.'],
+      ['besser', 'Große Karten laufen flüssiger: Die Geländekacheln werden je nach Kartengröße kleiner vorgerendert (32 statt 64 Punkte bei 144×144), statt über 300 MB Speicher zu belegen. Streudetails kommen aus dem Bildspeicher.'],
+    ],
+  },
   {
     version: '1.12.0',
     name: 'Look der Originale',

@@ -251,6 +251,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   pointer-events: none;
 }
 .toast {
+  position: relative;
   padding: 8px 16px;
   border: 1px solid #d6c48c66;
   border-radius: 999px;
@@ -261,6 +262,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
   animation: toast-in .22s ease-out both;
 }
 .toast.out { opacity: 0; transition: opacity .5s; }
+/* Auf dem Handy im Hochformat liegt unten die Bauleiste. Letzte Meldungen
+   werden deshalb nach oben zwischen Kopfzeile und Minimap geschoben — als
+   schmales Band, nicht als Sprechblase quer über dem Menü. */
+@media (max-width: 760px) and (orientation: portrait) {
+  .alerts { width: calc(100vw - 16px); gap: 4px; }
+  .toast {
+    max-width: 68vw;
+    align-self: flex-start;
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-size: 12px;
+    text-align: left;
+  }
+}
 @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
 
 /* --------------------------------------------------- Tastenhilfe */
@@ -976,7 +991,7 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   overflow: hidden;
   background: #0f1612;
 }
-.menu-art-wide canvas { display: block; width: 100%; height: 100%; }
+.menu-art-wide canvas, .menu-art-wide .keyart { display: block; width: 100%; height: 100%; object-fit: cover; }
 .menu-art-wide .menu-badge {
   position: absolute;
   right: 14px;
@@ -1044,16 +1059,47 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
 .intro-stage {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.6vh, 20px);
   opacity: 1;
   transition: opacity .45s ease, transform .55s ease;
 }
+/* Hinter dem Titelbild liegt dasselbe gemalte Tal wie hinter dem Menü, stark
+   abgedunkelt. Das füllt die leere Fläche, ohne mit der Wortmarke zu ringen. */
+.intro-title-art {
+  position: absolute;
+  inset: 0;
+  background: url("assets/art/menu.jpg") center / cover no-repeat;
+  opacity: .5;
+  filter: brightness(.55) saturate(.85);
+}
+.intro-stage > *:not(.intro-title-art) { position: relative; z-index: 1; }
 .intro-stage.out { opacity: 0; transform: scale(1.04); }
 .intro-stage[hidden] { display: none; }
+/* Das gemalte Wappen trägt das Titelbild; es erscheint mit einem kurzen
+   Aufziehen, damit der Vorspann nicht kalt beginnt. */
+.intro-emblem {
+  width: clamp(130px, 27vh, 300px);
+  height: auto;
+  display: block;
+  /* Das Wappen ist ein Rechteck mit fast schwarzen Ecken; auf dem braunen
+     Grund stand es dadurch als Kasten im Bild. Die Maske blendet die Ränder
+     weich aus, das Schild selbst bleibt vollständig. */
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 52%, transparent 76%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 52%, transparent 76%);
+  filter: drop-shadow(0 10px 22px #000a);
+  animation: emblem-in .9s cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes emblem-in {
+  from { opacity: 0; transform: scale(.9) translateY(10px); }
+}
+@media (prefers-reduced-motion: reduce) { .intro-emblem { animation: none; } }
 .intro-logo {
   width: min(94vw, 980px);
-  height: min(72vh, 620px);
+  height: min(30vh, 260px);
   display: block;
 }
 .intro-loading {
@@ -1093,7 +1139,18 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   background: #0a0d09;
   box-shadow: inset 0 0 0 1px #ffffff12;
 }
-.intro-art canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.intro-art canvas, .intro-art .intro-pic { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+/* Ken Burns: langsame Fahrt über das gemalte Bild. Läuft im Compositor,
+   deshalb kein Ruckeln — anders als das frühere Neuzeichnen je Takt. */
+.intro-art .intro-pic { object-fit: cover; transform-origin: 55% 45%; }
+.intro-art .intro-pic.kb { animation: kenburns 9s ease-out both; }
+@keyframes kenburns {
+  from { transform: scale(1.02) translate3d(0, 0, 0); }
+  to   { transform: scale(1.10) translate3d(-1.2%, -0.8%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-art .intro-pic.kb { animation: none; }
+}
 .intro-caption {
   position: absolute;
   left: 0;
@@ -1558,11 +1615,15 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   grid-template-columns: minmax(250px, 0.9fr) minmax(240px, 1.15fr) minmax(180px, 0.62fr);
   grid-template-areas:
     "hall logo   shield"
-    "hall kick   shield"
+    "hall hero   shield"
     "hall tag    shield"
+    "hall tip    shield"
     "hall load   shield"
     "hall corner shield";
-  align-items: start;
+  /* Die mittlere Spalte füllt die Höhe: das Bild wächst mit, statt dass
+     unten eine leere Fläche bleibt. */
+  grid-template-rows: auto minmax(170px, 1fr) auto auto auto auto;
+  align-items: stretch;
   gap: 10px 22px;
   padding: 20px 24px;
   border-radius: 22px;
@@ -1580,6 +1641,45 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   align-self: end;
   margin: 0;
   padding-top: 6px;
+  /* Das Feld ist 3,5:1 breit — die Zeichenfläche im Skript rechnet mit
+     derselben Höhe, sonst wird die Wortmarke gestaucht. */
+  /* Platz für zwei Zeilen: „STURM ÜBER" / „DEM TAL". */
+  height: clamp(74px, 8vw, 112px);
+}
+.menu-start .menu-logo canvas { height: 100%; aspect-ratio: auto; min-height: 0; }
+
+/* Mitte: gemaltes Wappen vor einem Bild aus dem Vorspann. */
+.menu-hero {
+  grid-area: hero;
+  position: relative;
+  margin: 0;
+  align-self: stretch;
+  min-height: 170px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(214, 196, 140, .22);
+  background: #0d0b07;
+}
+.menu-hero .hero-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .5;
+  filter: saturate(.9) brightness(.8);
+}
+.menu-hero .menu-emblem {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(58%, 230px);
+  height: auto;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  /* Die Datei hat fast schwarze Ecken; ohne Maske stand ein Kasten im Bild. */
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 54%, transparent 74%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 54%, transparent 74%);
+  filter: drop-shadow(0 8px 16px #000a);
 }
 .menu-start .menu-logo canvas {
   width: 100%;
@@ -1684,17 +1784,20 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   grid-area: shield;
   display: grid;
   justify-items: center;
+  align-content: start;
   gap: 12px;
   padding-top: 4px;
+  /* Die rechte Spalte nimmt die Höhe der Karte ein. Ein starres Raster hat
+     die Kartentafel über den Rand gedrückt; jetzt wächst nur der Abstand
+     zwischen den Tafeln, die Knöpfe behalten ihre Größe. */
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
+.menu-shield .map-plate { flex: 1; }
 .menu-emblem {
-  /* Wappen über der Schwierigkeitstafel, nicht darübergelegt: vorher verdeckte
-     es die Überschrift „Schwierigkeit". */
-  justify-self: center;
-  width: clamp(52px, 6vw, 74px);
-  height: clamp(64px, 7.4vw, 92px);
-  margin: 0 auto -2px;
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .6));
+  /* Das Wappen steht jetzt in der Mitte über dem Bild (siehe .menu-hero);
+     seine Größe regelt dort die Regel .menu-hero .menu-emblem. */
   pointer-events: none;
 }
 .shield-plate {
@@ -1750,6 +1853,8 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
       "kick"
       "tag"
       "hall"
+      "hero"
+      "tip"
       "shield"
       "load"
       "corner";
@@ -1766,7 +1871,8 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   .menu-hall .hall b { font-size: 13px; }
   .menu-hall .hall small { display: none; }
   .menu-hall .hall-ico { width: 26px; height: 26px; }
-  .menu-emblem { width: 46px; height: 56px; margin-bottom: -6px; }
+  .menu-hero { min-height: 120px; }
+  .menu-hero .menu-emblem { width: min(34%, 120px); }
   .menu-shield .diff-row { grid-template-columns: repeat(3, 1fr); }
   .menu-shield .diff-row button { text-align: center; }
   .menu-shield .diff-row small { display: none; }
@@ -1950,4 +2056,49 @@ body.focus-mode .keys-sheet { opacity: 0; pointer-events: none; transition: opac
   .menu-card.menu-start { padding: 8px 12px; gap: 4px 12px; }
   .menu-start .kicker { font-size: 9px; }
   .menu-start .menu-foot { font-size: 10px; }
+}
+
+/* Tipp im Menü: steht in der mittleren Spalte unter der Wortmarke. Vorher
+   hing er in der rechten Spalte, wo auf breiten Fenstern eine leere Fläche
+   blieb, während die Mitte halb leer war. */
+.menu-tip {
+  grid-area: tip;
+  margin: 4px 0 0;
+  max-width: none;
+  color: #c8bda2;
+  font-size: 12px;
+  line-height: 1.5;
+  border-top: 1px solid rgba(226, 206, 160, .18);
+  padding-top: 8px;
+}
+.menu-tip b { color: var(--gold); display: block; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; margin-bottom: 2px; }
+@media (max-height: 900px) { .menu-tip { display: none; } }
+
+/* --------------------------------------------------- Menü auf dem Handy
+   Auf 390 × 844 stand „LOOK DER ORIGINALE" mitten in der zweiten Titelzeile,
+   und die Karte lief unten aus dem Bild. Hier bekommt jede Zeile ihren Platz:
+   erst der Titel, dann eine Zeile Text, dann die Knöpfe, zuletzt Bild und
+   Auswahl. */
+@media (max-width: 780px) {
+  .menu-card.menu-start {
+    grid-template-rows: auto auto auto auto auto auto auto;
+    gap: 8px;
+    padding: 14px;
+  }
+  .menu-start .menu-logo {
+    height: clamp(64px, 17vw, 96px);
+    padding-top: 2px;
+  }
+  .menu-start .menu-logo canvas { aspect-ratio: auto; min-height: 0; height: 100%; }
+  .menu-start .kicker { margin: 2px 0 0; line-height: 1.35; }
+  .menu-start .kicker .kick-kind { display: inline; margin-left: .35em; }
+  .menu-hero { min-height: 84px; }
+  .menu-hero .menu-emblem { width: min(30%, 96px); }
+  .menu-hall { gap: 7px; padding-top: 2px; }
+  .menu-hall .hall { padding: 8px 12px; }
+  .menu-hall .hall small { display: none; }
+  .menu-start .menu-load { margin-top: 4px; }
+  .menu-shield { gap: 8px; }
+  /* Vier Kartentypen: 2×2 statt drei plus eine einsame Zeile. */
+  .menu-shield .map-row { grid-template-columns: 1fr 1fr; }
 }

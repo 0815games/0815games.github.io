@@ -61,6 +61,8 @@ try {
 const SIZES = [
   { name: 'handy-klein', w: 360, h: 640, mobile: true },
   { name: 'handy', w: 390, h: 844, mobile: true },
+  // Genau das Format des gemeldeten Fotos: 1320 × 2868 Gerätepunkte bei DPR 3.
+  { name: 'handy-gross', w: 440, h: 956, mobile: true },
   { name: 'handy-quer', w: 844, h: 390, mobile: true },
   { name: 'tablet', w: 768, h: 1024, mobile: true },
   { name: 'laptop', w: 1280, h: 800, mobile: false },
@@ -112,6 +114,43 @@ for (const s of SIZES) {
   });
   await new Promise(r => setTimeout(r, 250));
   if (shotDir) await page.screenshot({ path: join(shotDir, `${s.name}-game.png`) });
+
+  // Steht das eigene Dorf ganz im Bild? Bei Zoom 1 ragte das Dorfzentrum im
+  // Hochformat über den Rand („Haus abgeschnitten"). Gemessen werden die vier
+  // Ecken des Gebäudes, nicht nur sein Mittelpunkt.
+  await page.evaluate(() => window.__steinUndStahl?.focusHomeVillage?.(true));
+  await new Promise(r => setTimeout(r, 200));
+  const dorf = await page.evaluate(() => {
+    const S = window.__steinUndStahl;
+    const tc = S.ui.game.townCenter(0);
+    if (!tc) return { fehler: 'kein Dorfzentrum' };
+    // Grundfläche in Kachelkoordinaten; worldToScreen projiziert echte Ecken.
+    const pt = (x, y) => S.worldToScreen(x, y);
+    const ecken = [pt(tc.tx, tc.ty), pt(tc.tx + tc.w, tc.ty), pt(tc.tx, tc.ty + tc.h), pt(tc.tx + tc.w, tc.ty + tc.h)];
+    const xs = ecken.map(p => p.x), ys = ecken.map(p => p.y);
+    return {
+      zoom: Math.round(S.ui.camera.zoom * 100) / 100,
+      breite: Math.round(Math.max(...xs) - Math.min(...xs)),
+      bild: innerWidth,
+      links: Math.round(Math.min(...xs)), rechts: Math.round(Math.max(...xs)),
+      oben: Math.round(Math.min(...ys)), unten: Math.round(Math.max(...ys)),
+      hoehe: innerHeight,
+    };
+  });
+  if (dorf.fehler) {
+    failures++;
+    console.log(`✗ ${s.name}: ${dorf.fehler}`);
+  } else if (dorf.links < -1 || dorf.rechts > dorf.bild + 1 || dorf.oben < -1 || dorf.unten > dorf.hoehe + 1) {
+    failures++;
+    const msg = `Dorf ragt aus dem Bild [${dorf.links}…${dorf.rechts} × ${dorf.oben}…${dorf.unten}]`
+      + ` bei ${dorf.bild}×${dorf.hoehe}, Zoom ${dorf.zoom}`;
+    console.log(`::error title=${s.name} Dorfblick::${msg}`);
+    console.log(`✗ ${s.name}: ${msg}`);
+    report.push(`- **${s.name} ${s.w}×${s.h}**: ${msg}`);
+  } else {
+    console.log(`  Dorf ganz im Bild: ${dorf.breite}/${dorf.bild} px breit, Zoom ${dorf.zoom}`);
+    if (shotDir) await page.screenshot({ path: join(shotDir, `${s.name}-dorf.png`) });
+  }
 
   // Dieselbe Messung für geöffnete Fenster: Tagebuch und Neuerungs-Karte sind
   // eigene Dialoge und können unabhängig vom HUD überlaufen.
