@@ -91,6 +91,16 @@ test('Boot-Sequenz meldet SYSTEM READY', () => {
   assert.match(log.textContent, /SYSTEM READY/i, `Boot-Log endet mit: ${log.textContent.trim().slice(-120)}`);
 });
 
+test('Terminal-Boot-UI zeigt Fortschritt, Phase, Cursor und Skip-Button', () => {
+  const doc = window.document;
+  assert.ok(doc.querySelector('.boot-terminal-box'), '.boot-terminal-box fehlt');
+  assert.ok(doc.querySelector('.boot-cursor'), '.boot-cursor fehlt');
+  assert.ok(doc.getElementById('btn-boot-skip'), '#btn-boot-skip fehlt');
+  assert.equal(doc.getElementById('boot-progress-pct')?.textContent.trim(), '100%');
+  assert.equal(doc.getElementById('boot-phase-label')?.textContent.trim(), 'READY');
+  assert.equal(doc.getElementById('boot-progress-fill')?.style.width, '100%');
+});
+
 test('Version wird angezeigt', () => {
   const display = window.document.getElementById('version-display');
   assert.ok(display, '#version-display fehlt');
