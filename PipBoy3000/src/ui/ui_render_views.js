@@ -109,6 +109,16 @@ Object.assign(UI, {
                 ♪<span class="hud-qb-label">${radioOn ? ' RADIO EIN' : ' RADIO'}</span>
             </button>
         `;
+        const mapView = bar.closest ? bar.closest('#map-view') : document.getElementById('map-view');
+        if (mapView) {
+            if (mapView.classList) {
+                mapView.classList.toggle('has-quickbar', bar.childElementCount > 0 && !bar.classList.contains('hidden'));
+            }
+            if (mapView.style) {
+                const h = bar.offsetHeight || 0;
+                mapView.style.setProperty('--quickbar-clearance', h > 0 ? `${h + 8}px` : '2.45rem');
+            }
+        }
     },
 
     renderFullscreenWorldMap: function(container) {

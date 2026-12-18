@@ -1755,6 +1755,9 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
 .wiki-tutorial-box p { color: #8bcf98; font-size: 1rem; line-height: 1.25; }
 .wiki-tutorial-box .action-button { font-size: 1rem; flex-shrink: 0; }
 .wiki-handbuch { color: #c4e8c4; line-height: 1.45; }
+.wiki-card { box-shadow: inset 0 0 18px rgba(0, 20, 0, 0.55); }
+.wiki-sticky-bar { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.85); }
+.wiki-live-dashboard { box-shadow: 0 0 18px rgba(57, 255, 20, 0.12), inset 0 0 24px rgba(0, 24, 0, 0.6); }
 @media (max-width: 540px) { .wiki-tutorial-box { flex-direction: column; align-items: stretch; } }
 
 /* Einheitliche Systemfenster: auch Login, Verwaltung und Crash-Bericht. */
@@ -2331,11 +2334,11 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
 
     /* Sektorkarte: kompaktere HUD-Ecken lassen mehr vom Spielfeld frei */
     #map-view .sector-hud-top {
-        top: 114px;
+        top: 110px;
         right: 0.75rem;
         left: auto;
         transform: none;
-        gap: 0.35rem;
+        gap: 0.25rem;
     }
     #map-view .sector-hud-top #val-sector-display {
         padding: 0.12rem 0.5rem;
@@ -2344,6 +2347,9 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
     #map-view .sector-hud-stack {
         inset: 0.35rem !important;
         gap: 0.25rem;
+    }
+    #map-view.has-mission-tracker.has-quickbar .sector-hud-stack {
+        padding-bottom: var(--quickbar-clearance, 2.3rem) !important;
     }
     #map-view #btn-camp-overlay {
         padding: 0.22rem 0.45rem;
@@ -2925,6 +2931,14 @@ body.high-contrast .text-green-500 {
         justify-content: center;
     }
 }
+@media (min-width: 640px) and (max-width: 959px) {
+    #map-view.has-mission-tracker.has-quickbar .sector-hud-stack {
+        padding-bottom: var(--quickbar-clearance, 2.5rem);
+    }
+    #map-view #hud-quickbar {
+        max-width: calc(100% - 9rem);
+    }
+}
 #map-view #hud-quickbar .hud-qb-icon {
     line-height: 1;
 }
@@ -2937,6 +2951,7 @@ body.high-contrast .text-green-500 {
         right: 0.75rem;
         left: auto;
         transform: none;
+        gap: 0.25rem;
     }
     #map-view .sector-hud-top #val-sector-display {
         font-size: 0.76rem;
@@ -2945,18 +2960,21 @@ body.high-contrast .text-green-500 {
     #map-view .sector-hud-top #nav-pfeil {
         padding: 0.1rem 0.35rem;
     }
+    #map-view.has-quickbar .sector-hud-stack {
+        padding-bottom: var(--quickbar-clearance, 2.5rem);
+    }
     #map-view #hud-mission-tracker {
-        max-width: calc(100% - 7rem);
+        max-width: calc(100% - 6.75rem);
         font-size: 0.75rem;
         padding: 0.18rem 0.45rem;
         background: rgba(0, 0, 0, 0.78);
     }
-    #map-view:has(#hud-mission-tracker:not(.hidden)) #hud-quickbar {
-        bottom: 2.3rem;
-    }
     #map-view #hud-quickbar {
+        bottom: 0.65rem;
+        left: 0.65rem;
         gap: 0.25rem;
-        max-width: calc(100% - 6.75rem);
+        flex-wrap: nowrap;
+        max-width: calc(100% - 7.25rem);
     }
     #map-view #hud-quickbar .hud-qb-label {
         display: none;
@@ -2966,6 +2984,11 @@ body.high-contrast .text-green-500 {
         font-size: 0.78rem;
         padding: 0.16rem 0.38rem;
         background: rgba(0, 0, 0, 0.78);
+    }
+}
+@media (min-width: 541px) and (max-width: 900px) {
+    .pip-window--map #worldmap-active-target {
+        top: 2.75rem;
     }
 }
 body[data-pip-theme="amber"] #map-view #hud-quickbar .hud-quickbar-btn:not(:disabled) {

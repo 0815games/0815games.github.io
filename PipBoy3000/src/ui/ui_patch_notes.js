@@ -32,13 +32,23 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.13',
+    datum: '2026-11-24',
+    title: 'Kollisionsfreies Karten-HUD, Rechtsbündiger Ziel-Kompass & Survival-Guide-Redesign',
+    punkte: [
+      'Karten-HUD & Ziel-Kompass oben rechts (`src/ui/ui_render_core.js`, `src/ui/ui_render_views.js`, `shell/style.css`): `.sector-hud-top` stapelt Sektor-Anzeige und `#nav-pfeil` jetzt vertikal rechtsbündig direkt unter dem Radar, sodass der Ziel-Button auf Smartphones nicht mehr in die obere Bildschirmmitte ragt; `#hud-mission-tracker` sitzt per dynamischem `--quickbar-clearance`-Abstand sauber oberhalb der Quickbar und kollidiert weder im Hoch- noch im Querformat.',
+      'Neuer Survival Guide & Selbst-aktualisierende Wiki-Architektur (`src/wiki/wiki_registry.js`, `src/wiki/wiki_manual.js`, `src/wiki/wiki_render.js`, `templates/wiki.html`): Ausgelagert aus `ui_view_journal.js` in eigene Module mit globaler Enzyklopädie-Schnellsuche über alle 7 Tabs, Live-Datenbank-Kacheln im Handbuch, Item-Kategoriefiltern mit automatischen Drop-/Rezept-Querverweisen, Inventar-Vorratscheck bei Bauplänen, S.P.E.C.I.A.L.-Liveleiste & Rang-Balken bei Perks sowie Orts-Suche.',
+      'Automatisierter Handbuch-Sync (`tools/wiki-docs.mjs`, `docs/README.md`): Synchronisiert Handbuch-Version und Live-Katalog-Statistiken direkt aus `app.js` und prüft die Aktualität automatisch per `--check`.'
+    ]
+  },
+  {
     version: '15.12',
     datum: '2026-11-24',
     title: 'Kampf-Reload-Rettung (Schwarzbild-Fix), Cache-Busting & CRT-Monitor-Politur',
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.12`, `app.css?v=15.12`, `app.js?v=15.12` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.13`, `app.css?v=15.13`, `app.js?v=15.13` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {

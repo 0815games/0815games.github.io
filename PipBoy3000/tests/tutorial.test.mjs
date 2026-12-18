@@ -54,6 +54,9 @@ function mitTutorial() {
     };`);
   w.eval(read('src/ui', 'ui_tutorial.js'));
   w.eval(read('src/ui', 'ui_view_journal.js'));
+  w.eval(read('src/wiki', 'wiki_registry.js'));
+  w.eval(read('src/wiki', 'wiki_manual.js'));
+  w.eval(read('src/wiki', 'wiki_render.js'));
   const feld = () => w.document.getElementById('tutorial-feld');
   return {
     dom, w, document: w.document, feld,
@@ -449,9 +452,10 @@ test('das Modul ist im Buendel registriert', () => {
   assert.match(entry, /ui_tutorial\.js/, 'ui_tutorial.js fehlt in entry.js');
   assert.match(entry, /ui_coop_tutorial\.js/, 'ui_coop_tutorial.js fehlt in entry.js');
   // Tutorial ist im Wiki-Handbuch und als Mission erreichbar.
-  const wiki = read('src/ui', 'ui_view_journal.js');
+  const wiki = read('src/wiki', 'wiki_render.js');
+  const journal = read('src/ui', 'ui_view_journal.js');
   assert.match(wiki, /id="wiki-tutorial-start"/, 'Der Tutorial-Zugang im Wiki fehlt');
   assert.match(wiki, /id="wiki-coop-tutorial"/, 'Der Koop-Tutorial-Zugang im Wiki fehlt');
-  assert.match(wiki, /data-tutorial-fortsetzen/, 'Der Tutorial-Zugang in den Aufgaben fehlt');
-  assert.match(wiki, /data-tutorial-coop/, 'Der Koop-Tutorial-Zugang in den Aufgaben fehlt');
+  assert.match(journal, /data-tutorial-fortsetzen/, 'Der Tutorial-Zugang in den Aufgaben fehlt');
+  assert.match(journal, /data-tutorial-coop/, 'Der Koop-Tutorial-Zugang in den Aufgaben fehlt');
 });
