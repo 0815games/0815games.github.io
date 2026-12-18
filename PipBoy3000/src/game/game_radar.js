@@ -1,0 +1,246 @@
+// Sektor-Radar (Canvas-Minimap oben rechts, ausgelagert aus game_render.js).
+const _radarExploredCache = { expRef: null, sk: null, rawVal: undefined, w: 0, h: 0, grid: null };
+
+function _getRadarExploredGrid(game) {
+    const st = game && game.state;
+    const exp = st && st.explored;
+    if (!exp || typeof exp !== 'object') return null;
+    const w = game.MAP_W || 50;
+    const h = game.MAP_H || 50;
+    const sx = st.sector ? st.sector.x : 0;
+    const sy = st.sector ? st.sector.y : 0;
+    const sk = `${sx},${sy}`;
+    const rawVal = exp[`s:${sk}`];
+    if (_radarExploredCache.expRef === exp &&
+        _radarExploredCache.sk === sk &&
+        _radarExploredCache.rawVal === rawVal &&
+        _radarExploredCache.w === w &&
+        _radarExploredCache.h === h &&
+        _radarExploredCache.grid) {
+        return _radarExploredCache.grid;
+    }
+    let grid = null;
+    if (typeof window !== 'undefined' && window.ExploredCodec && typeof window.ExploredCodec.decodeGrid === 'function') {
+        grid = window.ExploredCodec.decodeGrid(rawVal, w * h);
+    } else {
+        grid = new Array(w * h).fill(' ');
+    }
+    const prefix = `${sk}_`;
+    for (const k of Object.keys(exp)) {
+        if (!k.startsWith(prefix)) continue;
+        const parts = k.slice(prefix.length).split(',');
+        if (parts.length === 2) {
+            const lx = parseInt(parts[0], 10);
+            const ly = parseInt(parts[1], 10);
+            if (lx >= 0 && lx < w && ly >= 0 && ly < h) {
+                const idx = ly * w + lx;
+                if (grid[idx] === ' ' && typeof exp[k] === 'string' && exp[k].length > 0) {
+                    grid[idx] = exp[k][0];
+                }
+            }
+        }
+    }
+    _radarExploredCache.expRef = exp;
+    _radarExploredCache.sk = sk;
+    _radarExploredCache.rawVal = rawVal;
+    _radarExploredCache.w = w;
+    _radarExploredCache.h = h;
+    _radarExploredCache.grid = grid;
+    return grid;
+}
+
+Object.assign(Game, {
+    drawSectorRadar: function(ctx, viewW, viewH, time) {
+        const mapGrid = this.state && this.state.currentMap;
+        if (!mapGrid || !mapGrid.length || !this.state || !this.state.player || viewW < 300) return;
+        if (this.state.inDialog || this.state.showRadar === false) {
+            this._lastRadarRect = null;
+            return;
+        }
+        const compact = viewW < 640;
+        const size = compact ? 64 : 76;
+        const rx = viewW - size - (compact ? 12 : 14);
+        const ry = compact ? 28 : 36;
+        this._lastRadarRect = { x: rx, y: ry, size, viewW, viewH };
+        const rcx = rx + size / 2;
+        const rcy = ry + size / 2;
+        const mw = this.MAP_W || (mapGrid[0] && mapGrid[0].length) || 50;
+        const mh = this.MAP_H || mapGrid.length || 50;
+        const sx = size / mw;
+        const sy = size / mh;
+
+        const danger = (this.state && this.state.sectorDanger)
+            || ((typeof WorldGen !== 'undefined' && typeof WorldGen.getSectorDanger === 'function' && this.state.sector)
+                ? WorldGen.getSectorDanger(this.state.sector.x, this.state.sector.y)
+                : { shortLabel: 'LVL 1-2', color: '#39ff14' });
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 14, 2, 0.88)';
+        ctx.fillRect(rx, ry, size, size);
+
+        // Taktische Radar-Ringe & Fadenkreuz
+        ctx.strokeStyle = 'rgba(57, 255, 20, 0.16)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(rcx, rcy, size * 0.23, 0, Math.PI * 2);
+        ctx.arc(rcx, rcy, size * 0.44, 0, Math.PI * 2);
+        ctx.moveTo(rx, rcy); ctx.lineTo(rx + size, rcy);
+        ctx.moveTo(rcx, ry); ctx.lineTo(rcx, ry + size);
+        ctx.stroke();
+
+        // Umlaufender Sonar-Sweep
+        const sweepAngle = ((time || 0) / 1400) % (Math.PI * 2);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(rx, ry, size, size);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(57, 255, 20, 0.12)';
+        ctx.beginPath();
+        ctx.moveTo(rcx, rcy);
+        ctx.arc(rcx, rcy, size * 0.68, sweepAngle - 0.5, sweepAngle);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        ctx.strokeStyle = danger.color || 'rgba(57, 255, 20, 0.72)';
+        ctx.lineWidth = 1.8;
+        if (typeof ctx.strokeRect === 'function') {
+            ctx.strokeRect(rx, ry, size, size);
+        } else {
+            ctx.beginPath();
+            ctx.rect(rx, ry, size, size);
+            ctx.stroke();
+        }
+
+        const exp = this.state.explored || {};
+        const expGrid = _getRadarExploredGrid(this);
+        const secKey = this.state.sector ? `${this.state.sector.x},${this.state.sector.y}` : '';
+        const secPre = secKey ? `${secKey},` : '';
+        const compactVal = exp[`s:${secKey}`];
+        const expRev = (typeof window !== 'undefined' && window.ExploredCodec) ? window.ExploredCodec.rev : 0;
+        const radarSig = `${secPre}|${mw}x${mh}|${expRev}|${typeof compactVal === 'string' ? compactVal.length : Object.keys(exp).length}`;
+        const nowMs = time || Date.now();
+        let drewCachedRadar = false;
+        if (typeof document !== 'undefined') {
+            if (!this._radarCanvas || this._radarCanvas.width !== size || this._radarCanvas.height !== size) {
+                this._radarCanvas = document.createElement('canvas');
+                this._radarCanvas.width = size;
+                this._radarCanvas.height = size;
+                this._radarSig = null;
+            }
+            const rctx = this._radarCanvas.getContext && this._radarCanvas.getContext('2d');
+            if (rctx) {
+                if (this._radarSig !== radarSig || this._radarMapRef !== mapGrid || nowMs - (this._radarBuiltAt || 0) > 600) {
+                    rctx.clearRect(0, 0, size, size);
+                    for (let y = 0; y < mh; y++) {
+                        const row = mapGrid[y];
+                        if (!row) continue;
+                        for (let x = 0; x < mw; x++) {
+                            const t = row[x];
+                            const isKnown = (expGrid && expGrid[y * mw + x] && expGrid[y * mw + x] !== ' ') || exp[secPre + x + ',' + y] || exp[x + ',' + y];
+                            if (!isKnown) continue;
+                            if (t === '#' || t === 'H') {
+                                rctx.fillStyle = 'rgba(57, 255, 20, 0.25)';
+                                rctx.fillRect(x * sx, y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
+                            } else if (t === 'h') {
+                                rctx.fillStyle = 'rgba(57, 255, 20, 0.16)';
+                                rctx.fillRect(x * sx, y * sy, Math.max(1, sx), Math.max(1, sy));
+                            } else if (t === '^' || t === 'Y') {
+                                rctx.fillStyle = 'rgba(148, 163, 184, 0.30)';
+                                rctx.fillRect(x * sx, y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
+                            } else {
+                                rctx.fillStyle = 'rgba(57, 255, 20, 0.08)';
+                                rctx.fillRect(x * sx, y * sy, Math.max(1, sx), Math.max(1, sy));
+                            }
+                            if (t === 'E' || t === 'O') {
+                                rctx.fillStyle = '#22d3ee';
+                                rctx.fillRect(x * sx - 1, y * sy - 1, 3, 3);
+                            } else if (t === 'C' || t === 'V' || t === 'Z' || t === 'S' || t === 'N') {
+                                rctx.fillStyle = '#eab308';
+                                rctx.fillRect(x * sx - 1, y * sy - 1, 3, 3);
+                            } else if (t === 'W') {
+                                rctx.fillStyle = '#4fc3f7';
+                                rctx.fillRect(x * sx, y * sy, 2.2, 2.2);
+                            } else if (t === 'X' || t === 'B') {
+                                rctx.fillStyle = '#f472b6';
+                                rctx.fillRect(x * sx, y * sy, 2, 2);
+                            }
+                        }
+                    }
+                    this._radarSig = radarSig;
+                    this._radarMapRef = mapGrid;
+                    this._radarBuiltAt = nowMs;
+                }
+                ctx.drawImage(this._radarCanvas, rx, ry);
+                drewCachedRadar = true;
+            }
+        }
+        if (!drewCachedRadar) {
+            for (let y = 0; y < mh; y++) {
+                const row = mapGrid[y];
+                if (!row) continue;
+                for (let x = 0; x < mw; x++) {
+                    const t = row[x];
+                    const isKnown = (expGrid && expGrid[y * mw + x] && expGrid[y * mw + x] !== ' ') || exp[secPre + x + ',' + y] || exp[x + ',' + y];
+                    if (!isKnown) continue;
+                    if (t === '#' || t === 'H') {
+                        ctx.fillStyle = 'rgba(57, 255, 20, 0.25)';
+                        ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
+                    } else if (t === 'h') {
+                        ctx.fillStyle = 'rgba(57, 255, 20, 0.16)';
+                        ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1, sx), Math.max(1, sy));
+                    } else if (t === '^' || t === 'Y') {
+                        ctx.fillStyle = 'rgba(148, 163, 184, 0.30)';
+                        ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1.2, sx), Math.max(1.2, sy));
+                    } else {
+                        ctx.fillStyle = 'rgba(57, 255, 20, 0.08)';
+                        ctx.fillRect(rx + x * sx, ry + y * sy, Math.max(1, sx), Math.max(1, sy));
+                    }
+                    if (t === 'E' || t === 'O') {
+                        ctx.fillStyle = '#22d3ee';
+                        ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
+                    } else if (t === 'C' || t === 'V' || t === 'Z' || t === 'S' || t === 'N') {
+                        ctx.fillStyle = '#eab308';
+                        ctx.fillRect(rx + x * sx - 1, ry + y * sy - 1, 3, 3);
+                    } else if (t === 'W') {
+                        ctx.fillStyle = '#4fc3f7';
+                        ctx.fillRect(rx + x * sx, ry + y * sy, 2.2, 2.2);
+                    } else if (t === 'X' || t === 'B') {
+                        ctx.fillStyle = '#f472b6';
+                        ctx.fillRect(rx + x * sx, ry + y * sy, 2, 2);
+                    }
+                }
+            }
+        }
+
+        if (this.state.camp && this.state.camp.sector && this.state.sector &&
+            this.state.camp.sector.x === this.state.sector.x &&
+            this.state.camp.sector.y === this.state.sector.y) {
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(rx + this.state.camp.x * sx - 1.5, ry + this.state.camp.y * sy - 1.5, 3.5, 3.5);
+        }
+
+        const pPulse = 2.2 + Math.sin((time || 0) / 220) * 0.6;
+        ctx.fillStyle = '#39ff14';
+        ctx.beginPath();
+        ctx.arc(rx + this.state.player.x * sx, ry + this.state.player.y * sy, pPulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // N-Anzeige oben, MAP-Hinweis oben links & Danger-Tag unten
+        ctx.fillStyle = 'rgba(57, 255, 20, 0.72)';
+        ctx.font = 'bold 9px VT323, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('MAP', rx + 3, ry + 8);
+        ctx.fillStyle = 'rgba(57, 255, 20, 0.65)';
+        ctx.textAlign = 'center';
+        ctx.fillText('N', rcx, ry + 8);
+
+        ctx.fillStyle = 'rgba(0,0,0,0.65)';
+        ctx.fillRect(rx + 1, ry + size - 11, size - 2, 10);
+        ctx.fillStyle = danger.color || 'rgba(57, 255, 20, 0.85)';
+        ctx.font = 'bold 10px VT323, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(danger.shortLabel || 'RADAR', rx + 3, ry + size - 2);
+        ctx.restore();
+    }
+});

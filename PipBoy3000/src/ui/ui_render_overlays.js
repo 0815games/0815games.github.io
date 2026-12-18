@@ -33,7 +33,7 @@ Object.assign(UI, {
         if(!overlay) {
             overlay = document.createElement('div');
             overlay.id = 'ui-dialog-overlay';
-            overlay.className = "unter-header-fenster bg-black/80 backdrop-blur-sm pointer-events-auto";
+            overlay.className = "unter-header-fenster bg-black/88 pointer-events-auto";
             overlay.style.display = 'none';
             ziel.appendChild(overlay);
             this.els.dialog = overlay;
@@ -200,7 +200,7 @@ Object.assign(UI, {
         if(Game.state) Game.state.inDialog = true;
 
         const infoOverlay = document.createElement('div');
-        infoOverlay.className = "absolute inset-0 z-[90] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 animate-fadeIn pointer-events-auto";
+        infoOverlay.className = "absolute inset-0 z-[90] flex items-center justify-center bg-black/88 p-2 animate-fadeIn pointer-events-auto";
         
         const box = document.createElement('div');
         box.className = "pip-modal-box relative animate-float-in pointer-events-auto mx-4";
