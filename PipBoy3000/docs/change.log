@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v15.16 (Mobile GPU-Entlastung, Tab-Schonung & Sektor-Radar-Modul, 2026-11-24)
+- **GPU-Entlastung auf Mobile (`templates/worldmap.html`, `src/ui/ui_render_views.js`, `src/ui/ui_render_overlays.js`, `src/ui/ui_render_core.js`)**: `backdrop-blur-sm` auf Weltkarten-HUD und Dialog-Overlays durch deckende dunkle CRT-Flächen ersetzt.
+- **Hintergrund-Tab-Schonung (`src/ui/ui_core.js`, `src/network.js`)**: 1s-HUD-Update-Intervall und 5s-Heartbeat pausieren bei `document.hidden` und holen beim Tab-Fokus sofort nach.
+- **Modularisierung & Dock-Feinschliff (`src/game/game_radar.js`, `src/game/game_render.js`, `src/ui/ui_desktop_dock.js`)**: `drawSectorRadar` nach `src/game/game_radar.js` ausgelagert; Desktop-Dock-Button heißt jetzt `AUFGABEN ▶`.
+
 ## v15.15 (Aufgabenliste auf aktive Aufträge fokussiert & aufgeräumtes Karten-HUD, 2026-11-24)
 - **Nur aktive & verfügbare Aufträge in `AUFGABEN` (`src/ui/ui_view_journal.js`)**: Gesperrte Zukunfts-Ketten (`??? Wird später freigeschaltet`) und nicht freigeschaltete `AB LVL …` Unikat-Prüfungen werden nicht mehr angezeigt; abgeschlossene Aufträge liegen kompakt in einem eingeklappten `<details id="quests-completed-section">` Bereich.
 - **Karten-HUD oben rechts aufgeräumt (`src/ui/ui_render_core.js`, `shell/style.css`)**: Die redundante `🌍 SEKTOR [x,y]`-Pill (`#val-sector-display`) unter dem klickbaren Radar ist entfernt; bei aktivem Navigationsziel bleibt nur der kompakte Kompass `#nav-pfeil` rechts unter dem Radar sichtbar.
@@ -36,7 +41,7 @@
 ## v15.12 (Kampf-Reload-Rettung, Cache-Busting & CRT-Monitor-Politur, 2026-11-24)
 - **Kampf-Reload-Schwarzbild behoben (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`)**: `Game.init()` prüft beim Laden gespeicherte aktive Kämpfe (`view === 'combat'` mit lebendem Gegner) und stellt die Kampfansicht samt V.A.T.S.-Zustand wieder her, statt `UI.switchView('map')` in `UI.isCombatLocked('map')` mit leerem/schwarzem `#view-container` zu blockieren; verwaiste oder fehlgeschlagene Kampf-Saves setzen sauber auf `'map'` zurück.
 - **`UI.switchView` & `Combat.start` abgesichert**: Bei leerem `#view-container` während aktiver Kampfsperre lenkt `UI.switchView` auf `'combat'` um und liefert explizite `true`/`false`-Rückgaben; `Combat.start` räumt bei fehlgeschlagenem View-Wechsel `Game.state.view`/`enemy` sowie `Combat.enemy` wieder auf.
-- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.15`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
+- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.16`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
 
 ## v15.11 (Aufgeräumtes Karten-HUD, Radar-Weltkarte, 60-FPS-Schleife, Mobil-V.A.T.S., Weltkarten-Buttons & Perk-Scrollschutz, 2026-11-24)
 - **Sektor-HUD rechts am Radar & Radar-Tap (`src/ui/ui_render_core.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `shell/style.css`)**: `.sector-hud-top` (`#val-sector-display` + `#nav-pfeil`) sitzt kompakt unter dem Sektor-Radar oben rechts und gibt die obere Bildschirmmitte frei; ein Klick/Tap aufs Radar (`UI._isClientInRadar`) öffnet direkt die Weltkarte (`UI.switchView('worldmap')`).

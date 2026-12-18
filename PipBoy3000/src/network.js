@@ -462,7 +462,10 @@ const Network = window.Network = {
         };
         ref.on('value', this.sessionListener);
         if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
-        this.heartbeatInterval = setInterval(() => this.sendHeartbeat(true), 5000);
+        this.heartbeatInterval = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            this.sendHeartbeat(true);
+        }, 5000);
     },
 
     login: async function(email, password) {

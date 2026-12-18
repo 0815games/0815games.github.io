@@ -482,7 +482,16 @@ const UI = {
 
         if(this.initInput) this.initInput();
         if(typeof this.initBugReportTriggers === 'function') this.initBugReportTriggers();
-        setInterval(() => { if(this.update) this.update(); }, 1000);
+        if (!this._visibilityUpdateBound && typeof document !== 'undefined') {
+            this._visibilityUpdateBound = true;
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && this.update) this.update(true);
+            });
+        }
+        setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            if (this.update) this.update();
+        }, 1000);
     },
 
     isMobile: function() {

@@ -143,7 +143,7 @@ Object.assign(UI, {
                     </div>
 
                     <div id="worldmap-active-target" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-auto max-w-[calc(100%-1.5rem)]" style="display: none;">
-                        <div class="bg-[#021202]/95 border border-[#39ff14] px-2.5 py-0.5 shadow-[0_0_14px_rgba(57,255,20,0.35)] flex items-center gap-2 text-xs font-mono backdrop-blur-sm">
+                        <div class="bg-[#021202]/95 border border-[#39ff14] px-2.5 py-0.5 shadow-[0_0_14px_rgba(57,255,20,0.35)] flex items-center gap-2 text-xs font-mono">
                             <span id="worldmap-active-target-text" class="text-[#39ff14] font-bold truncate"></span>
                             <button id="worldmap-active-target-focus" type="button" onclick="UI.focusActiveNavTarget()" class="px-1.5 py-0.5 border border-green-700 text-green-300 hover:bg-green-950 text-[10px] font-bold shrink-0">ZEIGEN</button>
                             <button id="worldmap-active-target-clear" type="button" onclick="UI.loescheNavigation()" class="px-1.5 py-0.5 border border-red-700 text-red-400 hover:bg-red-950 text-[10px] font-bold shrink-0" aria-label="Navigationsziel aufheben" title="Ziel aufheben">✕</button>
@@ -151,7 +151,7 @@ Object.assign(UI, {
                     </div>
 
                     <div class="worldmap-gps-bar absolute bottom-2 left-0 w-full flex justify-start pointer-events-none z-20 px-2.5">
-                        <div class="worldmap-gps-card bg-[#020a02]/88 border border-green-600/80 px-3 py-1 shadow-[0_0_16px_rgba(0,0,0,0.85)] text-left pointer-events-auto max-w-[calc(100%-5.5rem)] backdrop-blur-sm">
+                        <div class="worldmap-gps-card bg-[#020a02]/94 border border-green-600/80 px-3 py-1 shadow-[0_0_16px_rgba(0,0,0,0.85)] text-left pointer-events-auto max-w-[calc(100%-5.5rem)]">
                             <div class="worldmap-gps-title text-[10px] text-green-500 tracking-widest uppercase border-b border-green-900 pb-0.5 mb-0.5">PIP-OS V7.1.0 // GPS MODULE</div>
                             <div id="world-location-text" class="text-[#39ff14] font-mono font-bold text-sm animate-pulse truncate">
                                 STANDORT WIRD BERECHNET...

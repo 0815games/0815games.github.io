@@ -220,7 +220,7 @@
                 <div class="flex flex-col gap-2">
                     <div class="flex items-center justify-between text-xs font-mono text-green-300 border-b border-green-900/80 pb-1.5">
                         <span>AKTIV: <strong class="text-[#39ff14]">${active.length}</strong> · ERLEDIGT: <strong>${doneCount}</strong></span>
-                        <button type="button" ${disAttr} onclick="UI.switchView('quests')" class="text-xs border border-green-700 text-green-300 px-2 py-0.5 rounded hover:border-[#39ff14] ${disCls}">ALLE ▶</button>
+                        <button type="button" ${disAttr} onclick="UI.switchView('quests')" class="text-xs border border-green-700 text-green-300 px-2 py-0.5 rounded hover:border-[#39ff14] ${disCls}">AUFGABEN ▶</button>
                     </div>
                     ${cards}
                 </div>
