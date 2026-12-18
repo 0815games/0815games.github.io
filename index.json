@@ -45,6 +45,75 @@
           "bytes": 130002
         }
       ]
+    },
+    {
+      "id": "43a1a3df-19d0-8185-a0e7-c3202bf53da9",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.12 · map] Overlay Überlappung, ganz unten mit Zielführung umsonst eben",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-12-map-Overlay-berlappung-ganz-unten-mit-Zielf-hrung-umsonst-eben-43a1a3df19d08185a0e7c3202bf53da9",
+      "createdTime": "2026-12-18T04:35:00.000Z",
+      "lastEditedTime": "2026-12-18T04:35:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/43a1a3df-19d0-8185-a0e7-c3202bf53da9/01-bug-2026-12-18t04-35-50.png",
+          "source": "property",
+          "sha256": "06b36ce549b0fb72",
+          "bytes": 300202
+        },
+        {
+          "path": "screenshots/43a1a3df-19d0-8185-a0e7-c3202bf53da9/02-block-43a1a3df-19d0-81b3-a929-e7bfbd0af7ed.png",
+          "source": "block",
+          "sha256": "06b36ce549b0fb72",
+          "bytes": 300202
+        }
+      ]
+    },
+    {
+      "id": "43a1a3df-19d0-813f-880a-efb8c1539668",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.12 · map] Der Ziel Button oben ist irgendwie auch völlig fehl am Platz, mittig im Bildschirm",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-12-map-Der-Ziel-Button-oben-ist-irgendwie-auch-v-llig-fehl-am-Platz-mittig-im-Bildschirm-43a1a3df19d0813f880aefb8c1539668",
+      "createdTime": "2026-12-18T04:36:00.000Z",
+      "lastEditedTime": "2026-12-18T04:36:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/43a1a3df-19d0-813f-880a-efb8c1539668/01-bug-2026-12-18t04-36-14.png",
+          "source": "property",
+          "sha256": "c2bc67bc03bb3213",
+          "bytes": 299877
+        },
+        {
+          "path": "screenshots/43a1a3df-19d0-813f-880a-efb8c1539668/02-block-43a1a3df-19d0-8135-8267-f885f46ffe53.png",
+          "source": "block",
+          "sha256": "c2bc67bc03bb3213",
+          "bytes": 299877
+        }
+      ]
+    },
+    {
+      "id": "43a1a3df-19d0-818d-8806-fa6defc0164f",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.12 · wiki] Schau mal, das ist Wikipedia sich immer selber aktuell hält, dass wir die Ordnerstruktur alles so haben, dass es immer…",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-12-wiki-Schau-mal-das-ist-Wikipedia-sich-immer-selber-aktuell-h-lt-dass-wir-die-Ordnerstruk-43a1a3df19d0818d8806fa6defc0164f",
+      "createdTime": "2026-12-18T04:37:00.000Z",
+      "lastEditedTime": "2026-12-18T04:37:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/43a1a3df-19d0-818d-8806-fa6defc0164f/01-bug-2026-12-18t04-37-02.png",
+          "source": "property",
+          "sha256": "79a9ae1c24eacbe1",
+          "bytes": 275864
+        },
+        {
+          "path": "screenshots/43a1a3df-19d0-818d-8806-fa6defc0164f/02-block-43a1a3df-19d0-812f-be65-eede937cf4ec.png",
+          "source": "block",
+          "sha256": "79a9ae1c24eacbe1",
+          "bytes": 275864
+        }
+      ]
     }
   ]
 }
