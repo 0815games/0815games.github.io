@@ -865,6 +865,8 @@ Object.assign(UI, {
             if (!Game || !Game.state || Game.state.view !== 'map') return;
             const tipEl = document.getElementById('map-tile-tooltip');
             if (this._isClientInRadar(e.clientX, e.clientY)) {
+                if (this._lastMapHoverKey === 'radar') return;
+                this._lastMapHoverKey = 'radar';
                 if (typeof window !== 'undefined') window.__pipMapHover = null;
                 if (tipEl) {
                     tipEl.textContent = '🗺️ Weltkarte öffnen';
@@ -875,11 +877,16 @@ Object.assign(UI, {
             }
             const tile = this._clientToMapTile(e.clientX, e.clientY);
             if (!tile) {
+                if (this._lastMapHoverKey === 'none') return;
+                this._lastMapHoverKey = 'none';
                 if (typeof window !== 'undefined') window.__pipMapHover = null;
                 if (tipEl) tipEl.classList.add('hidden');
                 cvs.style.cursor = 'default';
                 return;
             }
+            const hoverKey = `${tile.x},${tile.y}`;
+            if (this._lastMapHoverKey === hoverKey) return;
+            this._lastMapHoverKey = hoverKey;
             const info = this._describeMapTile(tile.x, tile.y);
             if (typeof window !== 'undefined') {
                 window.__pipMapHover = info ? { x: tile.x, y: tile.y, interactive: info.interactive } : null;
@@ -897,6 +904,7 @@ Object.assign(UI, {
         });
 
         cvs.addEventListener('mouseleave', () => {
+            this._lastMapHoverKey = null;
             if (typeof window !== 'undefined') window.__pipMapHover = null;
             const tipEl = document.getElementById('map-tile-tooltip');
             if (tipEl) tipEl.classList.add('hidden');

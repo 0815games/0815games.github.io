@@ -1987,12 +1987,13 @@ Object.assign(Game, {
         const mapW = this.MAP_W || 50;
         const visibleTiles = [];
         const fogTiles = [];
-        const unexploredTiles = [];
+        const unexploredSpans = [];
 
         for (let y = startY; y < endY; y++) {
             const row = this.state.currentMap[y];
             if (!row) continue;
             const dy = y - pyInt;
+            let unexpStart = -1;
             for (let x = startX; x < endX; x++) {
                 if (y >= 0 && y < this.MAP_H && x >= 0 && x < this.MAP_W) {
                     const dx = x - pxInt;
@@ -2003,28 +2004,49 @@ Object.assign(Game, {
 
                     if (!inLos) {
                         if (exploredGrid && exploredGrid[y * mapW + x] && exploredGrid[y * mapW + x] !== ' ') {
+                            if (unexpStart !== -1) {
+                                unexploredSpans.push(unexpStart, y, x - unexpStart);
+                                unexpStart = -1;
+                            }
                             fogTiles.push({ x, y, t });
-                        } else {
-                            unexploredTiles.push({ x, y });
+                        } else if (unexpStart === -1) {
+                            unexpStart = x;
                         }
                         continue;
                     }
+                    if (unexpStart !== -1) {
+                        unexploredSpans.push(unexpStart, y, x - unexpStart);
+                        unexpStart = -1;
+                    }
 
                     const dist = Math.sqrt(distSq);
-                    const tileBiome = biomeCtx ? getBiomeBlendAtTile(this, x, y, biomeCtx).dominant : (this.state?.currentBiome || 'wasteland');
+                    const tileBiome = (t === '"' || t === 't')
+                        ? (biomeCtx ? getBiomeBlendAtTile(this, x, y, biomeCtx).dominant : (this.state?.currentBiome || 'wasteland'))
+                        : null;
                     visibleTiles.push({ x, y, dist, t, tileBiome });
 
                     if (t === '~') this.drawWater(ctx, x, y, time);
                     else if (t === '"') this.drawGrass(ctx, x, y, time, tileBiome);
+                } else if (unexpStart !== -1) {
+                    unexploredSpans.push(unexpStart, y, x - unexpStart);
+                    unexpStart = -1;
                 }
+            }
+            if (unexpStart !== -1) {
+                unexploredSpans.push(unexpStart, y, endX - unexpStart);
             }
         }
 
         // Unbekannte Felder vollständig verbergen; erkundete Felder außerhalb der Sicht abdimmen
-        if (unexploredTiles.length > 0) {
+        if (unexploredSpans.length > 0) {
             ctx.fillStyle = '#000000';
-            for (const tile of unexploredTiles) {
-                ctx.fillRect(tile.x * this.TILE, tile.y * this.TILE, this.TILE, this.TILE);
+            for (let i = 0; i < unexploredSpans.length; i += 3) {
+                ctx.fillRect(
+                    unexploredSpans[i] * this.TILE,
+                    unexploredSpans[i + 1] * this.TILE,
+                    unexploredSpans[i + 2] * this.TILE,
+                    this.TILE
+                );
             }
         }
         if (fogTiles.length > 0) {
@@ -3036,7 +3058,7 @@ Object.assign(Game, {
 
     drawTile: function(ctx,x,y,type) {
         const ts=this.TILE; const px=x*ts; const py=y*ts; const cx=px+ts/2; const cy=py+ts/2;
-        const dI=(c,cl,s=20)=>{ctx.font=`bold ${s}px VT323, monospace`;ctx.fillStyle=cl;ctx.textAlign="center";ctx.textBaseline="middle";ctx.shadowColor=cl;ctx.shadowBlur=5;ctx.fillText(c,cx,cy);ctx.shadowBlur=0;};
+        const dI=(c,cl,s=20)=>{ctx.font=`bold ${s}px VT323, monospace`;ctx.fillStyle=cl;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(c,cx,cy);};
         switch(type){
             case 'R':
                 ctx.save();

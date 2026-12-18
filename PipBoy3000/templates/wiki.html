@@ -1,29 +1,38 @@
-<!-- Survival Guide -->
-<div class="pip-window">
-    <div class="pip-header flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-            <h1 class="pip-title truncate">SURVIVAL GUIDE</h1>
-            <span id="wiki-version-badge" class="text-[10px] font-mono border border-green-700 bg-green-950/50 text-[#39ff14] px-1.5 py-0.5 shrink-0">LIVE</span>
+<!-- Survival Guide (Vault-Tec Field Terminal Redesign) -->
+<div class="pip-window wiki-shell">
+    <div class="wiki-hero">
+        <div class="wiki-hero-main">
+            <div class="wiki-hero-emblem" aria-hidden="true">📘</div>
+            <div class="min-w-0">
+                <div class="wiki-hero-kicker">VAULT-TEC ÖDLAND-ARCHIV · FELDREFERENZ</div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h1 class="pip-title wiki-hero-title truncate">SURVIVAL GUIDE</h1>
+                    <span id="wiki-version-badge" class="wiki-version-pill">LIVE</span>
+                </div>
+            </div>
         </div>
-        <button type="button" class="action-button pip-back-btn" onclick="UI.switchView('map')">ZURÜCK</button>
+        <button type="button" class="action-button pip-back-btn shrink-0" onclick="UI.switchView('map')">ZURÜCK</button>
     </div>
 
-    <div class="border border-green-800/90 bg-black/80 p-2 mb-2 shrink-0 space-y-1.5">
-        <input id="wiki-global-search" type="search" placeholder="ENZYKLOPÄDIE DURCHSUCHEN (WAFFEN, MONSTER, REZEPTE, PERKS, ORTE, QUESTS)..." class="w-full bg-[#021202] border border-green-700 px-2.5 py-1.5 text-xs sm:text-sm text-[#39ff14] placeholder-green-700 font-mono focus:outline-none focus:border-yellow-400">
-        <div id="wiki-global-results" class="hidden border border-green-700/80 bg-[#020c02]/95"></div>
+    <div class="wiki-search-panel">
+        <div class="wiki-search-input-wrap">
+            <span class="wiki-search-icon" aria-hidden="true">🔎</span>
+            <input id="wiki-global-search" type="search" placeholder="ENZYKLOPÄDIE DURCHSUCHEN (WAFFEN, MONSTER, REZEPTE, PERKS, ORTE, QUESTS)..." class="wiki-search-input">
+        </div>
+        <div id="wiki-global-results" class="hidden wiki-global-results"></div>
     </div>
 
-    <div class="flex gap-1.5 mb-2 flex-nowrap pb-1.5 border-b border-green-800 overflow-x-auto custom-scroll w-full shrink-0" role="tablist" aria-label="Wiki-Kategorien">
-        <button type="button" id="wiki-btn-manual" role="tab" class="wiki-tab-btn border border-green-500 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500 shrink-0" onclick="UI.renderWiki('manual')">HANDBUCH</button>
-        <button type="button" id="wiki-btn-monsters" role="tab" class="wiki-tab-btn border border-green-500 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors bg-green-500 text-black shrink-0" onclick="UI.renderWiki('monsters')">BESTIARIUM</button>
-        <button type="button" id="wiki-btn-items" role="tab" class="wiki-tab-btn border border-green-500 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500 shrink-0" onclick="UI.renderWiki('items')">ITEMS</button>
-        <button type="button" id="wiki-btn-crafting" role="tab" class="wiki-tab-btn border border-green-500 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500 shrink-0" onclick="UI.renderWiki('crafting')">BAUPLÄNE</button>
-        <button type="button" id="wiki-btn-locs" role="tab" class="wiki-tab-btn border border-green-500 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500 shrink-0" onclick="UI.renderWiki('locs')">ORTE</button>
-        <button type="button" id="wiki-btn-perks" role="tab" class="wiki-tab-btn border border-green-500 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500 shrink-0" onclick="UI.renderWiki('perks')">PERKS</button>
-        <button type="button" id="wiki-btn-quests" role="tab" class="wiki-tab-btn border border-green-500 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap hover:bg-green-500 hover:text-black transition-colors text-green-500 shrink-0" onclick="UI.renderWiki('quests')">QUESTS</button>
+    <div class="wiki-tabs-bar custom-scroll" role="tablist" aria-label="Wiki-Kategorien">
+        <button type="button" id="wiki-btn-manual" role="tab" class="wiki-tab-btn bg-green-500 text-black font-bold shrink-0" onclick="UI.renderWiki('manual')"><span class="wiki-tab-ico" aria-hidden="true">📖</span><span>HANDBUCH</span></button>
+        <button type="button" id="wiki-btn-monsters" role="tab" class="wiki-tab-btn text-green-400 shrink-0" onclick="UI.renderWiki('monsters')"><span class="wiki-tab-ico" aria-hidden="true">👾</span><span>BESTIARIUM</span></button>
+        <button type="button" id="wiki-btn-items" role="tab" class="wiki-tab-btn text-green-400 shrink-0" onclick="UI.renderWiki('items')"><span class="wiki-tab-ico" aria-hidden="true">🎒</span><span>ITEMS</span></button>
+        <button type="button" id="wiki-btn-crafting" role="tab" class="wiki-tab-btn text-green-400 shrink-0" onclick="UI.renderWiki('crafting')"><span class="wiki-tab-ico" aria-hidden="true">🔧</span><span>BAUPLÄNE</span></button>
+        <button type="button" id="wiki-btn-locs" role="tab" class="wiki-tab-btn text-green-400 shrink-0" onclick="UI.renderWiki('locs')"><span class="wiki-tab-ico" aria-hidden="true">🗺️</span><span>ORTE</span></button>
+        <button type="button" id="wiki-btn-perks" role="tab" class="wiki-tab-btn text-green-400 shrink-0" onclick="UI.renderWiki('perks')"><span class="wiki-tab-ico" aria-hidden="true">⭐</span><span>PERKS</span></button>
+        <button type="button" id="wiki-btn-quests" role="tab" class="wiki-tab-btn text-green-400 shrink-0" onclick="UI.renderWiki('quests')"><span class="wiki-tab-ico" aria-hidden="true">📜</span><span>QUESTS</span></button>
     </div>
 
-    <div id="wiki-content" class="w-full space-y-2 pb-4">
+    <div id="wiki-content" class="wiki-content-body w-full space-y-3 pb-5">
         <div class="text-center animate-pulse mt-10">Lade Datenbank...</div>
     </div>
 </div>

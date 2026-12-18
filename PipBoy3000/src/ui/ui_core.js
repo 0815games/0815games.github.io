@@ -43,6 +43,15 @@ const UI = {
 
         const container = this.els.toastContainer || document.getElementById('game-toast-container');
         if(!container) return;
+        const gameScreen = document.getElementById('game-screen');
+        const mainPanel = document.getElementById('main-panel');
+        const pipboyCase = document.getElementById('pipboy-case');
+        const gameVisible = Boolean(gameScreen && !gameScreen.classList.contains('hidden') && gameScreen.style.display !== 'none');
+        if (gameVisible && mainPanel && container.parentElement !== mainPanel) {
+            mainPanel.appendChild(container);
+        } else if (!gameVisible && pipboyCase && container.parentElement !== pipboyCase) {
+            pipboyCase.appendChild(container);
+        }
 
         this.isToastShowing = true;
         const item = this.toastQueue.shift(); 
@@ -62,7 +71,7 @@ const UI = {
             pointer-events-auto bg-black/95 border-l-4 ${borderColor} p-3 
             shadow-[0_0_15px_rgba(0,0,0,0.8)] animate-slide-in 
             flex items-start justify-between gap-4 transition-all duration-300 ease-out 
-            mb-1 backdrop-blur-sm w-fit max-w-[90vw] md:max-w-md self-start rounded-r
+            mb-1 w-fit max-w-[90vw] md:max-w-md self-start rounded-r
         `;
 
         const bugBtnHtml = (isErrorToast && !item.noBugButton)
@@ -368,8 +377,8 @@ const UI = {
     init: function() {
         const toastCont = document.getElementById('game-toast-container');
         if(toastCont) {
-            toastCont.classList.remove('w-72', 'md:w-96', 'items-end', 'top-24', 'right-4'); 
-            toastCont.classList.add('w-auto', 'items-start', 'top-20', 'left-3', 'max-w-[calc(100%-1.5rem)]', 'md:max-w-[400px]'); 
+            toastCont.classList.remove('w-72', 'md:w-96', 'items-end', 'top-24', 'top-20', 'right-4'); 
+            toastCont.classList.add('w-auto', 'items-start', 'top-3', 'left-3', 'max-w-[calc(100%-1.5rem)]', 'md:max-w-[400px]'); 
         }
 
         // Versionspruefung anwerfen, sobald die Oberflaeche steht. Sie laeuft
@@ -520,6 +529,11 @@ const UI = {
                     mainContent.appendChild(fenster);
                 }
             }
+        }
+        const mainPanel = document.getElementById('main-panel');
+        const toastCont = document.getElementById('game-toast-container');
+        if (mainPanel && toastCont && toastCont.parentElement !== mainPanel) {
+            mainPanel.appendChild(toastCont);
         }
         
         const isNewGame = !saveData;

@@ -322,8 +322,7 @@
     pointer-events: none;
     z-index: 29;
     border-radius: 10px;
-    background: rgba(0, 255, 0, 0.018);
-    animation: flicker 0.15s infinite;
+    background: rgba(0, 255, 0, 0.016);
 }
 body.reduced-fx .crt-flicker-tint {
     animation: none;
@@ -344,6 +343,7 @@ body.no-crt .scanline {
 }
 
 #main-panel {
+    position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -1362,13 +1362,18 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
 .city-card .label { font-size: 1.2rem; font-weight: bold; color: #39ff14; text-transform: uppercase; margin-bottom: 5px; }
 
 /* TOASTS */
-/* Links unterhalb des Headers platzieren, damit #social-popup / #main-nav / #coop-hud oben rechts nie ueberdeckt werden */
+/* Direkt in #main-panel unterhalb von #game-header platzieren, damit kein Toast
+   mehr hinter der Header-Leiste abgeschnitten wird; auf dem Login-Schirm liegt er in #pipboy-case. */
 #game-toast-container {
     z-index: 4400 !important;
-    top: max(4.9rem, calc(env(safe-area-inset-top, 0px) + 4.6rem)) !important;
+    top: 0.65rem !important;
     left: 0.75rem !important;
     right: auto !important;
     align-items: flex-start !important;
+}
+#pipboy-case > #game-toast-container {
+    top: max(1rem, calc(env(safe-area-inset-top, 0px) + 0.75rem)) !important;
+    z-index: 4600 !important;
 }
 
 @keyframes slideInLeft { from { opacity: 0; transform: translateX(-100%); } to { opacity: 1; transform: translateX(0); } }
@@ -1750,15 +1755,223 @@ input.login-input { background: #000; border: 2px solid var(--pip-green); color:
 .menu-kopf { padding: .2rem .35rem; color: #6dcf83; border-bottom: 1px solid #14532d; font-size: .8rem; letter-spacing: .14em; }
 #main-nav .menu-seite .action-button { justify-content: flex-start; margin: 0; min-height: 2.25rem; padding: .3rem .65rem; text-align: left; font-size: 1.1rem; }
 
-.wiki-tutorial-box { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem; margin-bottom: 1rem; border: 1px solid #2b9d45; background: #071b0a; }
+/* Survival Guide — Vault-Tec Field Terminal Redesign */
+.wiki-shell {
+    gap: .55rem;
+}
+.wiki-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .85rem;
+    padding: .75rem .9rem;
+    border-radius: 6px;
+    border: 1px solid rgba(57, 255, 20, .38);
+    border-left: 4px solid var(--pip-accent, #39ff14);
+    background: linear-gradient(135deg, rgba(8, 34, 12, .94) 0%, rgba(2, 12, 4, .96) 100%);
+    box-shadow: inset 0 0 24px rgba(0, 32, 0, .55), 0 4px 16px rgba(0, 0, 0, .65);
+    flex-shrink: 0;
+}
+.wiki-hero-main {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    min-width: 0;
+}
+.wiki-hero-emblem {
+    width: 2.55rem;
+    height: 2.55rem;
+    border-radius: 6px;
+    border: 1px solid rgba(57, 255, 20, .45);
+    background: radial-gradient(circle at 30% 30%, rgba(57, 255, 20, .2), rgba(2, 18, 5, .95));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    flex-shrink: 0;
+    box-shadow: 0 0 12px rgba(57, 255, 20, .15);
+}
+.wiki-hero-kicker {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .68rem;
+    letter-spacing: .14em;
+    color: #7ee88f;
+    text-transform: uppercase;
+}
+.wiki-hero-title {
+    margin: 0;
+    line-height: 1.08;
+}
+.wiki-version-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .68rem;
+    font-weight: 700;
+    color: var(--pip-accent, #39ff14);
+    background: rgba(3, 24, 6, .9);
+    border: 1px solid rgba(57, 255, 20, .42);
+    border-radius: 4px;
+    padding: .1rem .45rem;
+}
+.wiki-search-panel {
+    border: 1px solid rgba(34, 197, 94, .4);
+    border-radius: 6px;
+    background: rgba(2, 14, 4, .9);
+    padding: .45rem .55rem;
+    flex-shrink: 0;
+}
+.wiki-search-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    background: rgba(0, 8, 1, .92);
+    border: 1px solid rgba(34, 197, 94, .5);
+    border-radius: 5px;
+    padding: .25rem .55rem;
+}
+.wiki-search-input-wrap:focus-within {
+    border-color: #facc15;
+    box-shadow: 0 0 0 1px rgba(250, 204, 21, .25);
+}
+.wiki-search-icon {
+    font-size: .95rem;
+    opacity: .85;
+    flex-shrink: 0;
+}
+.wiki-search-input {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    color: var(--pip-accent, #39ff14);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .82rem;
+    padding: .2rem 0;
+    outline: none;
+}
+.wiki-search-input::placeholder {
+    color: #3f8a4c;
+}
+.wiki-global-results {
+    margin-top: .45rem;
+    border: 1px solid rgba(34, 197, 94, .45);
+    border-radius: 5px;
+    background: rgba(2, 12, 3, .97);
+}
+.wiki-tabs-bar {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: .4rem;
+    padding: .35rem;
+    border-radius: 6px;
+    border: 1px solid rgba(34, 197, 94, .32);
+    background: rgba(2, 12, 4, .88);
+    overflow-x: auto;
+    flex-shrink: 0;
+}
+.wiki-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    border: 1px solid rgba(34, 197, 94, .42);
+    border-radius: 5px;
+    background: rgba(0, 14, 3, .85);
+    padding: .35rem .7rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .05em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .1s ease;
+}
+.wiki-tab-btn:hover {
+    border-color: var(--pip-accent, #39ff14);
+    background: rgba(22, 101, 52, .38);
+}
+.wiki-tab-btn.wiki-tab-active,
+.wiki-tab-btn.bg-green-500 {
+    border-color: var(--pip-accent, #39ff14);
+    box-shadow: 0 0 12px rgba(57, 255, 20, .28);
+}
+.wiki-tab-ico {
+    font-size: .9rem;
+    line-height: 1;
+}
+.wiki-tutorial-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .85rem;
+    padding: .85rem 1rem;
+    margin-bottom: .75rem;
+    border-radius: 6px;
+    border: 1px solid rgba(57, 255, 20, .42);
+    border-left: 4px solid var(--pip-accent, #39ff14);
+    background: linear-gradient(135deg, rgba(8, 36, 13, .92), rgba(3, 15, 6, .95));
+    box-shadow: inset 0 0 18px rgba(0, 28, 0, .5);
+}
 .wiki-tutorial-box strong { color: #8cfb9d; letter-spacing: .12em; }
-.wiki-tutorial-box p { color: #8bcf98; font-size: 1rem; line-height: 1.25; }
-.wiki-tutorial-box .action-button { font-size: 1rem; flex-shrink: 0; }
+.wiki-tutorial-box p { color: #9be0a8; font-size: .95rem; line-height: 1.3; }
+.wiki-tutorial-box .action-button { font-size: .95rem; flex-shrink: 0; }
 .wiki-handbuch { color: #c4e8c4; line-height: 1.45; }
-.wiki-card { box-shadow: inset 0 0 18px rgba(0, 20, 0, 0.55); }
-.wiki-sticky-bar { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.85); }
-.wiki-live-dashboard { box-shadow: 0 0 18px rgba(57, 255, 20, 0.12), inset 0 0 24px rgba(0, 24, 0, 0.6); }
-@media (max-width: 540px) { .wiki-tutorial-box { flex-direction: column; align-items: stretch; } }
+.wiki-handbuch details.handbuch-kapitel {
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(6, 22, 8, .9), rgba(2, 10, 3, .95));
+    border-color: rgba(34, 197, 94, .42);
+    transition: border-color .15s ease;
+}
+.wiki-handbuch details.handbuch-kapitel[open] {
+    border-color: rgba(57, 255, 20, .65);
+    box-shadow: 0 0 14px rgba(57, 255, 20, .1);
+}
+.wiki-card {
+    background: linear-gradient(180deg, rgba(7, 23, 9, .93) 0%, rgba(2, 10, 3, .97) 100%);
+    box-shadow: inset 0 0 18px rgba(0, 24, 0, .55), 0 2px 8px rgba(0, 0, 0, .45);
+}
+.wiki-section-header {
+    background: linear-gradient(90deg, rgba(10, 40, 16, .95) 0%, rgba(3, 15, 6, .9) 100%);
+}
+.wiki-sticky-bar {
+    background: rgba(3, 14, 5, .96);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .82);
+}
+.wiki-live-dashboard {
+    background: linear-gradient(180deg, rgba(5, 24, 8, .94) 0%, rgba(2, 11, 3, .97) 100%);
+    box-shadow: 0 0 22px rgba(57, 255, 20, .14), inset 0 0 26px rgba(0, 28, 0, .6);
+}
+.wiki-status-dot {
+    width: .55rem;
+    height: .55rem;
+    border-radius: 999px;
+    background: var(--pip-accent, #39ff14);
+    box-shadow: 0 0 8px var(--pip-accent, #39ff14);
+    flex-shrink: 0;
+}
+.wiki-hub-card {
+    background: linear-gradient(180deg, rgba(5, 19, 7, .92) 0%, rgba(2, 9, 3, .96) 100%);
+    box-shadow: inset 0 0 14px rgba(0, 22, 0, .5);
+}
+.wiki-hub-card:hover {
+    background: linear-gradient(180deg, rgba(10, 36, 14, .95) 0%, rgba(4, 16, 6, .98) 100%);
+    box-shadow: 0 0 14px rgba(57, 255, 20, .18), inset 0 0 14px rgba(0, 32, 0, .55);
+}
+.wiki-hub-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 6px;
+    border: 1px solid rgba(57, 255, 20, .28);
+    background: rgba(0, 14, 3, .85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    line-height: 1;
+    flex-shrink: 0;
+}
+@media (max-width: 540px) {
+    .wiki-hero { padding: .6rem .7rem; }
+    .wiki-hero-emblem { width: 2.15rem; height: 2.15rem; font-size: 1.15rem; }
+    .wiki-tutorial-box { flex-direction: column; align-items: stretch; }
+}
 
 /* Einheitliche Systemfenster: auch Login, Verwaltung und Crash-Bericht. */
 .pip-system-dialog-layer {
@@ -2250,7 +2463,10 @@ body[data-pip-theme="cyan"] .text-shadow-glow { text-shadow: 0 0 4px rgba(56, 18
         font-size: 1.45rem;
     }
     #game-toast-container {
-        top: max(3.6rem, calc(env(safe-area-inset-top, 0px) + 3.4rem)) !important;
+        top: 0.45rem !important;
+    }
+    #pipboy-case > #game-toast-container {
+        top: max(0.75rem, calc(env(safe-area-inset-top, 0px) + 0.5rem)) !important;
     }
     .login-box {
         min-height: 0 !important;

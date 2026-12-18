@@ -2196,6 +2196,14 @@ window.SectorEvents = {
         const curY = state.sector ? Number(state.sector.y) : 5;
         const usedKeys = new Set(active.map(e => `${e.x},${e.y}`));
         usedKeys.add(`${curX},${curY}`);
+        const wg = (typeof window !== 'undefined' && window.WorldGen) ? window.WorldGen : (typeof WorldGen !== 'undefined' ? WorldGen : null);
+        if (wg && wg.locations) {
+            Object.values(wg.locations).forEach(loc => {
+                if (loc && Number.isFinite(Number(loc.x)) && Number.isFinite(Number(loc.y))) {
+                    usedKeys.add(`${loc.x},${loc.y}`);
+                }
+            });
+        }
 
         let tx = null, ty = null;
         for (let tries = 0; tries < 25; tries++) {

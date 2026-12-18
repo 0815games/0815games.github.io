@@ -4,6 +4,7 @@ import {readFileSync, existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {JSDOM} from 'jsdom';
 import {loadBundle} from './helpers/load-bundle.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -176,4 +177,38 @@ test('Wiki-Tabs: Manual-Dashboard, Items-Filter & Cross-Links, Crafting-Vorrat, 
 
 test('docs/README.md ist synchron mit app.js und shell/Version (tools/wiki-docs.mjs --check)', () => {
   execFileSync(process.execPath, [join(ROOT, 'tools', 'wiki-docs.mjs'), '--check'], {cwd: ROOT});
+});
+
+test('Toast-Container liegt in #main-panel unter dem Header, Wiki startet auf Handbuch-Hub und CRT-Flackerloop entfernt', () => {
+  const indexHtml = readFileSync(join(ROOT, 'shell/index.html'), 'utf8');
+  const styleCss = readFileSync(join(ROOT, 'shell/style.css'), 'utf8');
+  const netJs = readFileSync(join(ROOT, 'src/network.js'), 'utf8');
+  const coreJs = readFileSync(join(ROOT, 'src/game/game_core.js'), 'utf8');
+  const indexDom = new JSDOM(indexHtml);
+  try {
+    const d = indexDom.window.document;
+    const toast = d.getElementById('game-toast-container');
+    const mainPanel = d.getElementById('main-panel');
+    assert.ok(toast && mainPanel, '#game-toast-container und #main-panel müssen existieren');
+    assert.equal(toast.parentElement, mainPanel, '#game-toast-container muss direkt in #main-panel statt #pipboy-case liegen');
+    assert.ok(!toast.className.includes('top-[4.75rem]'), 'Veralteter top-[4.75rem]-Offset würde überlappen');
+  } finally {
+    indexDom.window.close();
+  }
+
+  assert.doesNotMatch(styleCss, /\.crt-flicker-tint\s*\{[^}]*animation:\s*flicker/i, 'Dauer-Flicker-Animation darf den CRT-Screen nicht permanent neu zeichnen');
+  assert.match(netJs, /sendHeartbeat:\s*function\(force = false\)/, 'sendHeartbeat braucht force-Throttle gegen Schritt-Spam');
+  assert.match(coreJs, /if\s*\(this\.state\.inDialog\)\s*minInterval\s*=\s*280/, 'drawLoop muss im Dialog-Leerlauf gedrosselt sein');
+
+  const {w, dom, doc} = setupWithWikiTemplate();
+  try {
+    assert.ok(doc.querySelector('.wiki-hero'), 'Neues Wiki-Hero-Banner muss vorhanden sein');
+    assert.ok(doc.querySelector('.wiki-tabs-bar'), 'Neue Wiki-Tab-Leiste muss vorhanden sein');
+    w.UI.ladeHandbuch = async () => '<h2 class="handbuch-kapitel-titel">1. GRUNDLAGEN</h2><p>Test</p>';
+    w.UI.renderWiki();
+    assert.equal(doc.getElementById('wiki-content').dataset.wikiCategory, 'manual', 'Standard-Tab im Wiki muss manual (Handbuch-Hub) sein');
+    assert.ok(doc.getElementById('wiki-btn-manual').classList.contains('bg-green-500'), '#wiki-btn-manual muss beim Öffnen aktiv sein');
+  } finally {
+    dom.window.close();
+  }
 });

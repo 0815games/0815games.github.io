@@ -26,7 +26,7 @@
          externes CDN-Skript, kein CORS-"Script error.", und offline laeuft das
          Spiel trotzdem ueber window.pruefeNetzwerk / startOffline weiter.
          VT323 wird lokal über shell/fonts/ + style.css ausgeliefert. -->
-    <meta name="pipboy-build" content="15.13">
+    <meta name="pipboy-build" content="15.14">
     
     <link rel="preload" href="fonts/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="style.css">
@@ -513,6 +513,7 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
                     <div id="dialog-overlay"></div>
                     <div id="dice-overlay" class="hidden"></div>
                 </div>
+                <div id="game-toast-container" aria-live="polite" aria-atomic="true" class="absolute top-3 left-3 z-[4400] flex flex-col gap-2 pointer-events-none w-auto items-start max-w-[calc(100%-1.5rem)] md:max-w-[400px]"></div>
             </div>
 
             <aside id="desktop-side-dock" aria-label="Schnell-Dock" aria-expanded="true">
@@ -585,8 +586,6 @@ ${window.logBuffer.slice(-10).join('\n') || '(leer - Fehler trat vor dem ersten 
             </div>
         </div>
     </div>
-
-    <div id="game-toast-container" aria-live="polite" aria-atomic="true" class="absolute top-20 left-3 z-[4400] flex flex-col gap-2 pointer-events-none w-auto items-start max-w-[calc(100%-1.5rem)] md:max-w-[400px]"></div>
 
     <div class="pip-hardware-bar" aria-hidden="true">
         <span class="pip-hw-leds">

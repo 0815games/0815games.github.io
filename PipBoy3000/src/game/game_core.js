@@ -130,8 +130,7 @@ window.Game = {
                     (Array.isArray(this.particles) && this.particles.length > 0) ||
                     (Array.isArray(this.state._departingNPCs) && this.state._departingNPCs.length > 0) ||
                     _drawPx !== px || _drawPy !== py ||
-                    _drawCamX !== camX || _drawCamY !== camY ||
-                    Boolean(this.state.inDialog);
+                    _drawCamX !== camX || _drawCamY !== camY;
                 if (hasDynamic) {
                     _drawPx = px;
                     _drawPy = py;
@@ -144,9 +143,11 @@ window.Game = {
                 const animationsEnabled = !(typeof window !== 'undefined' && window.PipSettings && !window.PipSettings.get('animations'));
 
                 let minInterval = inCoop ? 24 : 16;
-                if (!hasDynamic && !inCoop && idleMs > 2000) {
-                    if (!particlesEnabled && !animationsEnabled) minInterval = 350;
-                    else minInterval = 33;
+                if (!hasDynamic && !inCoop) {
+                    if (this.state.inDialog) minInterval = 280;
+                    else if (idleMs > 1800) {
+                        minInterval = (!particlesEnabled && !animationsEnabled) ? 350 : 160;
+                    }
                 }
                 if (!this._lastDrawAt || now - this._lastDrawAt >= minInterval) {
                     this._lastDrawAt = now;

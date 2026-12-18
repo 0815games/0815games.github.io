@@ -462,7 +462,7 @@ const Network = window.Network = {
         };
         ref.on('value', this.sessionListener);
         if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
-        this.heartbeatInterval = setInterval(() => this.sendHeartbeat(), 5000);
+        this.heartbeatInterval = setInterval(() => this.sendHeartbeat(true), 5000);
     },
 
     login: async function(email, password) {
@@ -839,8 +839,13 @@ const Network = window.Network = {
         this.active = false; this.myId = null;
     },
 
-    sendHeartbeat: function() {
+    sendHeartbeat: function(force = false) {
         if (!this.active || !this.myId || !this.sessionId || !this.auth?.currentUser) return Promise.resolve();
+        const nowMs = Date.now();
+        if (this._heartbeatInFlight) return this._heartbeatInFlight;
+        if (!force && this._lastHeartbeatAt && (nowMs - this._lastHeartbeatAt) < 2500) {
+            return Promise.resolve();
+        }
         const id = this.sessionId;
         const now = this.serverNow();
         const ops = [];
@@ -869,9 +874,10 @@ const Network = window.Network = {
             );
         }
         if (!ops.length) return Promise.resolve();
+        this._lastHeartbeatAt = nowMs;
         let timer = null;
         const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Heartbeat timeout')), 8000); });
-        return Promise.race([Promise.all(ops), timeout]).then(() => {
+        const req = Promise.race([Promise.all(ops), timeout]).then(() => {
             this.consecutiveHeartbeatFails = 0;
             this.connectionOnline = true;
             if (typeof UI !== 'undefined' && UI.setConnectionState && this.active) UI.setConnectionState('online');
@@ -890,7 +896,10 @@ const Network = window.Network = {
             console.error('Heartbeat:', e);
         }).finally(() => {
             if (timer) clearTimeout(timer);
+            if (this._heartbeatInFlight === req) this._heartbeatInFlight = null;
         });
+        this._heartbeatInFlight = req;
+        return req;
     },
 
     sendBugReport: async function(reportData) {

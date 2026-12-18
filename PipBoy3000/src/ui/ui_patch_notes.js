@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.14',
+    datum: '2026-11-24',
+    title: 'Toasts unter der Header-Leiste, flüssigeres Rendering & Survival-Guide-Redesign',
+    punkte: [
+      'Toasts ohne Header-Überlappung (`shell/index.html`, `src/ui/ui_core.js`, `shell/style.css`): `#game-toast-container` sitzt im aktiven Spiel jetzt innerhalb von `#main-panel` direkt unterhalb von `#game-header` statt auf Höhe des Headers — Toasts werden nie mehr oben abgeschnitten und wechseln beim Ausloggen sauber in `#pipboy-case`.',
+      'Performance gegen Mikroruckler (`src/network.js`, `src/game/game_core.js`, `src/game/game_render.js`, `src/ui/ui_render_core.js`, `src/ui/ui_input.js`, `shell/style.css`): `Network.sendHeartbeat(false)` drosselt Schritt-Spams, `drawLoop()` taktet im Leerlauf & Dialogen herunter, unerforschte Felder werden als Zeilen-Spans gezeichnet, Biome-Blending läuft nur noch für Gras/Bäume, die permanente Fullscreen-`.crt-flicker-tint`-Animation & teurer Toast-Blur sind entfernt und `UI.update()`/`mousemove` cachen ihre DOM-Zustände.',
+      'Neues Survival-Guide-Design (`templates/wiki.html`, `src/wiki/wiki_render.js`, `src/wiki/wiki_manual.js`, `shell/style.css`): Das Wiki startet direkt im neuen Live-Hub (`manual`) mit Fortschrittsbalken, modernem Vault-Tec-Kopfbereich, Icon-Tab-Leiste und übersichtlichem 2-Spalten-Kartenraster auf Desktop-Bildschirmen.'
+    ]
+  },
+  {
     version: '15.13',
     datum: '2026-11-24',
     title: 'Kollisionsfreies Karten-HUD, Rechtsbündiger Ziel-Kompass & Survival-Guide-Redesign',
@@ -48,7 +58,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.13`, `app.css?v=15.13`, `app.js?v=15.13` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.14`, `app.css?v=15.14`, `app.js?v=15.14` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {
