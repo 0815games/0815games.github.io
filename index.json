@@ -1,3 +1,73 @@
 {
-  "bugs": []
+  "bugs": [
+    {
+      "id": "43b1a3df-19d0-81a6-8084-ccfdee12d36c",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.19 · map] Wie komm ich hier raus???",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-19-map-Wie-komm-ich-hier-raus-43b1a3df19d081a68084ccfdee12d36c",
+      "createdTime": "2026-12-19T16:35:00.000Z",
+      "lastEditedTime": "2026-12-19T16:35:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/43b1a3df-19d0-81a6-8084-ccfdee12d36c/01-bug-2026-12-19t16-35-29.png",
+          "source": "property",
+          "sha256": "0a21a7a8c9a0e2f7",
+          "bytes": 111300
+        },
+        {
+          "path": "screenshots/43b1a3df-19d0-81a6-8084-ccfdee12d36c/02-block-43b1a3df-19d0-81b0-ba6b-d0ba346282da.png",
+          "source": "block",
+          "sha256": "0a21a7a8c9a0e2f7",
+          "bytes": 111300
+        }
+      ]
+    },
+    {
+      "id": "43b1a3df-19d0-819d-8323-c348deaf7aa9",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.19 · map] Kein Live Bildchen ? Was da los",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-19-map-Kein-Live-Bildchen-Was-da-los-43b1a3df19d0819d8323c348deaf7aa9",
+      "createdTime": "2026-12-19T16:36:00.000Z",
+      "lastEditedTime": "2026-12-19T16:36:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/43b1a3df-19d0-819d-8323-c348deaf7aa9/01-bug-2026-12-19t16-36-12.png",
+          "source": "property",
+          "sha256": "221bfa513a960cb9",
+          "bytes": 111330
+        },
+        {
+          "path": "screenshots/43b1a3df-19d0-819d-8323-c348deaf7aa9/02-block-43b1a3df-19d0-8128-87d8-d1452591c612.png",
+          "source": "block",
+          "sha256": "221bfa513a960cb9",
+          "bytes": 111330
+        }
+      ]
+    },
+    {
+      "id": "43b1a3df-19d0-81bd-91cb-c60276e62afb",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.19 · combat] Dann vats und co in 3d",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-19-combat-Dann-vats-und-co-in-3d-43b1a3df19d081bd91cbc60276e62afb",
+      "createdTime": "2026-12-19T16:37:00.000Z",
+      "lastEditedTime": "2026-12-19T16:37:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/43b1a3df-19d0-81bd-91cb-c60276e62afb/01-bug-2026-12-19t16-37-14.png",
+          "source": "property",
+          "sha256": "c9970b8d9fb9b15d",
+          "bytes": 359036
+        },
+        {
+          "path": "screenshots/43b1a3df-19d0-81bd-91cb-c60276e62afb/02-block-43b1a3df-19d0-813e-b8e6-ff70d25cda1f.png",
+          "source": "block",
+          "sha256": "c9970b8d9fb9b15d",
+          "bytes": 359036
+        }
+      ]
+    }
+  ]
 }
