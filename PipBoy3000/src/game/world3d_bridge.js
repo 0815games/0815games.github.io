@@ -10,6 +10,7 @@
     let _webglSupported = null;
     let _loading = false;
     let _holoEnabled = false;
+    let _vats3dOverride = null;
 
     try {
         if (typeof localStorage !== 'undefined') {
@@ -127,6 +128,16 @@
             holoBtn.classList.toggle('border-cyan-400', _holoEnabled);
             holoBtn.classList.toggle('text-cyan-300', _holoEnabled);
             holoBtn.classList.toggle('bg-cyan-950/60', _holoEnabled);
+        }
+
+        const vatsBtn = document.getElementById('btn-vats-3d-toggle');
+        if (vatsBtn) {
+            const vOn = window.World3D.isVats3dEnabled();
+            vatsBtn.textContent = vOn ? '2D' : '3D';
+            vatsBtn.setAttribute('aria-pressed', vOn ? 'true' : 'false');
+            vatsBtn.classList.toggle('border-cyan-400', vOn);
+            vatsBtn.classList.toggle('text-cyan-300', vOn);
+            vatsBtn.classList.toggle('bg-cyan-950/75', vOn);
         }
 
         document.querySelectorAll('[data-render-mode-choice]').forEach((btn) => {
@@ -419,6 +430,99 @@
         unmountWorldMap: function() {
             if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.unmountWorldMap === 'function') {
                 window.World3DEngine.unmountWorldMap();
+            }
+        },
+
+        isVats3dEnabled: function() {
+            if (typeof _vats3dOverride === 'boolean') return _vats3dOverride;
+            return this.isEnabled();
+        },
+
+        setVats3d: async function(enabled, opts = {}) {
+            const want = Boolean(enabled);
+            if (!want) {
+                _vats3dOverride = false;
+                this.unmountVats();
+                updateUiIndicators();
+                return false;
+            }
+            if (!detectWebGL()) {
+                _vats3dOverride = false;
+                this.unmountVats();
+                updateUiIndicators();
+                if (!opts.silent && typeof UI !== 'undefined' && typeof UI.log === 'function') {
+                    UI.log('ℹ️ 3D-V.A.T.S. benötigt WebGL — bleibe bei 2D-Scanner.', 'text-yellow-400');
+                }
+                return false;
+            }
+            _vats3dOverride = true;
+            updateUiIndicators();
+            try {
+                const engine = await loadEngineScript();
+                updateUiIndicators();
+                const enemy = (typeof Game !== 'undefined' && Game.state && Game.state.enemy) || (typeof Combat !== 'undefined' && Combat.enemy);
+                if (this.isVats3dEnabled() && typeof Game !== 'undefined' && Game.state && Game.state.view === 'combat' && enemy) {
+                    if (engine && typeof engine.mountVats === 'function') engine.mountVats(enemy);
+                }
+                return true;
+            } catch (_) {
+                _vats3dOverride = false;
+                this.unmountVats();
+                updateUiIndicators();
+                return false;
+            }
+        },
+
+        toggleVats3d: function() {
+            return this.setVats3d(!this.isVats3dEnabled());
+        },
+
+        ensureReadyForVats: function(enemy) {
+            updateUiIndicators();
+            if (!this.isVats3dEnabled()) {
+                this.unmountVats();
+                return;
+            }
+            if (!detectWebGL()) {
+                _vats3dOverride = false;
+                this.unmountVats();
+                updateUiIndicators();
+                return;
+            }
+            if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.mountVats === 'function') {
+                window.World3DEngine.mountVats(enemy);
+                return;
+            }
+            loadEngineScript()
+                .then((engine) => {
+                    updateUiIndicators();
+                    const curEnemy = enemy || (typeof Game !== 'undefined' && Game.state && Game.state.enemy) || (typeof Combat !== 'undefined' && Combat.enemy);
+                    if (this.isVats3dEnabled() && typeof Game !== 'undefined' && Game.state && Game.state.view === 'combat' && curEnemy) {
+                        if (engine && typeof engine.mountVats === 'function') engine.mountVats(curEnemy);
+                    }
+                })
+                .catch(() => {
+                    _vats3dOverride = false;
+                    this.unmountVats();
+                    updateUiIndicators();
+                });
+        },
+
+        setVatsPartFocus: function(partKey) {
+            if (this.isVats3dEnabled() && typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.setVatsPartFocus === 'function') {
+                window.World3DEngine.setVatsPartFocus(partKey);
+            }
+        },
+
+        triggerVatsHit: function(kind, outcome, partKey) {
+            if (this.isVats3dEnabled() && typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.triggerVatsHit === 'function') {
+                window.World3DEngine.triggerVatsHit(kind, outcome, partKey);
+            }
+        },
+
+        unmountVats: function() {
+            if (typeof window !== 'undefined' && window.World3DEngine && typeof window.World3DEngine.unmountVats === 'function') {
+                window.World3DEngine.unmountVats();
             }
         }
     };

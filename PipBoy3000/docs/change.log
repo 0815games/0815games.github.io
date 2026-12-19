@@ -20,6 +20,11 @@
 
 # CHANGELOG
 
+## v15.20 (3D-V.A.T.S.-Kampfbühne, mehr 3D-Details, Ödland-Bugs & 3D-Bugfixes, 2026-12-19)
+- **Optionale 3D-V.A.T.S.-Kampfbühne (`src/ui/ui_view_combat.js`, `src/game/world3d_bridge.js`, `src/game/world3d_engine.js`)**: Umschaltbar über `#btn-vats-3d-toggle` im Scanner (oder automatisch bei aktivem 3D-Modus); zeigt alle 19 Kreaturen als drehbare 3D-Modelle (inkl. animierter Insekten-Bugs wie Kakerlaken, Blähfliegen, Cazadoren, Skorpionen und Mirelurks) mit gelbem Körperteil-Highlight beim Anvisieren und 3D-Trefferstrahl/-Rückstoß.
+- **Mehr 3D-Details & lebendige Ödland-Bugs (`src/game/world3d_engine.js`)**: Flackerndes `PointLight` am eigenen Lager, beleuchtete Gebäude-Fenster, Dungeon-Beleuchtung, Laufstaub-Partikel sowie kleine krabbelnde 3D-Käfer und schwirrende Glüh-Insekten auf erkundeten Flächen.
+- **3D-Bugfixes (`src/game/world3d_engine.js`)**: Direktes Mesh-Raycasting auf `hillMesh`/`floorMesh` (behebt Klickversatz auf Hügeln `h`), Zeilen-Hash in `_computeStaticSignature`, Multi-Touch-Pinch-to-Zoom-Absicherung und Sektor-Hover-Tooltip `#worldmap-holo-tooltip` im 3D-Weltkarten-Hologramm.
+
 ## v15.19 (Optionaler Low-Poly-3D-Diorama- & Weltkarten-Hologramm-Modus mit 2D-Standard, 2026-12-19)
 - **Original bleibt Standard (`src/game/world3d_bridge.js`, `src/ui/ui_settings.js`, `shell/index.html`, `src/ui/ui_render_core.js`)**: Die klassische 2D-Pip-Boy-Ansicht bleibt unverändert Standard; Three.js wird erst bei aktiver Wahl als eigenes Lazy-Bundle (`world3d.js`, offline in `sw.js`) nachgeladen. Fehlt WebGL, fällt das Spiel nahtlos auf 2D zurück.
 - **Auswahl genau dort, wo sie passt (`shell/index.html`, `src/ui/ui_render_views.js`, `src/ui/ui_render_core.js`, `src/ui/ui_settings.js`, `templates/worldmap.html`)**: Umschaltbar direkt auf dem Charakter-Auswahlbildschirm vor Spielbeginn, jederzeit live über den `3D`/`2D`-Knopf unten rechts auf der Karte, über `3D HOLO` auf der Weltkarte sowie im Einstellungsmenü.
@@ -55,7 +60,7 @@
 ## v15.12 (Kampf-Reload-Rettung, Cache-Busting & CRT-Monitor-Politur, 2026-11-24)
 - **Kampf-Reload-Schwarzbild behoben (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`)**: `Game.init()` prüft beim Laden gespeicherte aktive Kämpfe (`view === 'combat'` mit lebendem Gegner) und stellt die Kampfansicht samt V.A.T.S.-Zustand wieder her, statt `UI.switchView('map')` in `UI.isCombatLocked('map')` mit leerem/schwarzem `#view-container` zu blockieren; verwaiste oder fehlgeschlagene Kampf-Saves setzen sauber auf `'map'` zurück.
 - **`UI.switchView` & `Combat.start` abgesichert**: Bei leerem `#view-container` während aktiver Kampfsperre lenkt `UI.switchView` auf `'combat'` um und liefert explizite `true`/`false`-Rückgaben; `Combat.start` räumt bei fehlgeschlagenem View-Wechsel `Game.state.view`/`enemy` sowie `Combat.enemy` wieder auf.
-- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.19`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
+- **Cache-Busting (`15.12`) & Firebase-Rules-Test-Pfad**: Version `15.12` erzwingt frische `style.css?v=15.20`/`sw.js`-Caches (Behebung von gestylten CRT-Header-Restcaches auf iOS Safari) und `firebase/rules-test/guest-save-integration.test.mjs` verweist korrigiert auf `../../src/coop/coop_guards.js`.
 
 ## v15.11 (Aufgeräumtes Karten-HUD, Radar-Weltkarte, 60-FPS-Schleife, Mobil-V.A.T.S., Weltkarten-Buttons & Perk-Scrollschutz, 2026-11-24)
 - **Sektor-HUD rechts am Radar & Radar-Tap (`src/ui/ui_render_core.js`, `src/game/game_render.js`, `src/ui/ui_input.js`, `shell/style.css`)**: `.sector-hud-top` (`#val-sector-display` + `#nav-pfeil`) sitzt kompakt unter dem Sektor-Radar oben rechts und gibt die obere Bildschirmmitte frei; ein Klick/Tap aufs Radar (`UI._isClientInRadar`) öffnet direkt die Weltkarte (`UI.switchView('worldmap')`).

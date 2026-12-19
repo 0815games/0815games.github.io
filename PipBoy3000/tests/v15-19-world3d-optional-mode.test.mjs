@@ -194,3 +194,63 @@ test('v15.19: Weltkarten-3D-Hologramm besitzt 2D-Standard, Umschalter und Höhen
   assert.ok(maxY - minY > 0.5, 'Berge und Flusstäler müssen spürbare 3D-Höhenunterschiede im Relief erzeugen');
   assert.ok(engine.holo.markerGroup.children.length >= 2, 'Spieler-Beacon & Routen-Marker müssen auf dem 3D-Relief stehen');
 });
+
+test('v15.20: 3D-V.A.T.S.-Kampfbühne, lebende Ödland-Bugs, Map-Hash & WebGL-Fallback', async () => {
+  const { window } = loadBundle(APP_PATH);
+  const { document, UI, Game, World3D } = window;
+  const world3dCode = readFileSync(WORLD3D_PATH, 'utf8');
+  window.eval(world3dCode);
+
+  const engine = window.World3DEngine;
+  assert.equal(World3D.isVats3dEnabled(), false, 'V.A.T.S. 3D startet im 2D-Standard');
+  const vatsFallback = await World3D.setVats3d(true, { silent: true });
+  assert.equal(vatsFallback, false, 'Fehlendes WebGL fällt bei V.A.T.S. 3D sicher auf 2D zurück');
+
+  // Statische Signatur reagiert auf jede Map-Änderung (Bug-Fix 2)
+  Game.state = {
+    view: 'combat',
+    sector: { x: 4, y: 4 },
+    dungeonLevel: 0,
+    currentBiome: 'wasteland',
+    currentMap: ['....', '....', '....', '....'],
+    explored: { 's:4,4': '16:.' },
+    enemy: { id: 'radScorpion', name: 'Rad-Skorpion', hp: 40, maxHp: 40 }
+  };
+  const sigA = engine._computeStaticSignature(Game);
+  Game.state.currentMap[1] = '..X.';
+  const sigB = engine._computeStaticSignature(Game);
+  assert.notEqual(sigA, sigB, 'Map-Änderungen müssen immer eine neue Terrain-Signatur erzeugen');
+
+  // 3D-V.A.T.S.-Kampfbühne mit Insekten-Bug-Modell + Ziel-Highlight + Treffer-Beam prüfen
+  const fakeGroup = () => {
+    const ch = [];
+    return { children: ch, add(o) { ch.push(o); }, remove(o) { const i = ch.indexOf(o); if (i >= 0) ch.splice(i, 1); } };
+  };
+  let vatsRendered = 0;
+  engine.vats.mounted = true;
+  engine.vats.container = document.body;
+  engine.vats.renderer = { render() { vatsRendered++; }, setSize() {}, dispose() {} };
+  engine.vats.scene = {};
+  engine.vats.camera = { position: { set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, lookAt() {} };
+  engine.vats.stageGroup = fakeGroup();
+  engine.vats.beamGroup = fakeGroup();
+
+  assert.equal(engine.syncVatsEnemy(Game.state.enemy), true);
+  assert.ok(engine.vats.enemyGroup, '3D-Gegnermodell muss aufgebaut werden');
+  assert.ok(engine.vats.partMap.has('stinger'), 'Rad-Skorpion muss im 3D-Modell einen anvisierbaren Giftstachel besitzen');
+
+  engine.setVatsPartFocus('stinger');
+  const stingerMesh = engine.vats.partMap.get('stinger')[0];
+  assert.equal(stingerMesh.material.emissive.getHex(), 0xfacc15, 'Anvisiertes 3D-Körperteil muss gelb leuchten');
+
+  assert.equal(engine.triggerVatsHit('laser', 'crit', 'stinger'), true);
+  assert.ok(engine.vats.hitShake > 0, 'Kritischer Treffer muss 3D-Rückstoß auslösen');
+  assert.equal(engine.renderVatsFrame(), true);
+  assert.equal(vatsRendered, 1);
+  engine.unmountVats();
+
+  // V.A.T.S. HTML-Button bleibt im Combat-View verankert
+  document.body.innerHTML = '<div data-vats-root="1"><h2 id="enemy-name"></h2><div class="vats-scanner-slot"></div><div class="vats-info-slot"></div><div id="enemy-hp-bar"></div></div>';
+  UI.applyVatsStyle();
+  assert.ok(document.getElementById('btn-vats-3d-toggle'), 'V.A.T.S.-Scanner muss #btn-vats-3d-toggle anbieten');
+});

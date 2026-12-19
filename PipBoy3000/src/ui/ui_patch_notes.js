@@ -32,6 +32,16 @@ window.GameData.offenePunkte = [
 // nicht mit dem, was geplant war.
 window.GameData.RELEASED_PATCHES = [
   {
+    version: '15.20',
+    datum: '2026-12-19',
+    title: '3D-V.A.T.S.-Kampfbühne, mehr 3D-Details, Ödland-Bugs & 3D-Bugfixes',
+    punkte: [
+      'Optionale 3D-V.A.T.S.-Kampfbühne (`src/ui/ui_view_combat.js`, `src/game/world3d_bridge.js`, `src/game/world3d_engine.js`): Über den `3D`/`2D`-Knopf im V.A.T.S.-Scanner oder automatisch bei aktivem 3D-Modus erscheint der Gegner als drehbares Low-Poly-3D-Hologramm samt leuchtendem Körperteil-Highlight beim Zielen, animierten Flügeln/Gliedern und 3D-Treffer-Effekten.',
+      'Mehr 3D-Atmosphäre & lebende Ödland-Bugs (`src/game/world3d_engine.js`): Warm flackerndes Lagerfeuer-Licht, beleuchtete Stadtruinen-Fenster, Dungeon-Stirnlampen-Kontrast, Lauf-Staubpartikel sowie krabbelnde 3D-Rad-Käfer und schwirrende Glüh-Insekten auf der Insel.',
+      '3D-Bugfixes (`src/game/world3d_engine.js`): Präzises Hügel-Raycasting beim Klick auf Anhöhen (`h`), kompletter Map-Hash gegen veraltete Sektor-/Dungeon-Meshes, 2-Finger-Pinch-to-Zoom ohne Fehlklicks sowie Sektor-/Höhen-Hover-Tooltip im 3D-Weltkarten-Hologramm.'
+    ]
+  },
+  {
     version: '15.19',
     datum: '2026-12-19',
     title: 'Optionaler Low-Poly-3D-Diorama-Modus (2D bleibt Standard)',
@@ -106,7 +116,7 @@ window.GameData.RELEASED_PATCHES = [
     punkte: [
       'Kein Schwarzbild mehr nach Kampf-Reload (`src/game/game_core.js`, `src/ui/ui_render_core.js`, `src/game/game_combat.js`): Lädt ein Spielstand mit aktivem Kampf (`view === \'combat\'` und lebendem Gegner), stellt `Game.init()` den Kampf direkt im `#view-container` wieder her statt in `UI.isCombatLocked(\'map\')` hängen zu bleiben; defekte Kampfstände ohne Gegner oder bei gescheitertem Template-Load fallen sauber auf die Karte zurück.',
       'Leer-Container-Schutz in `UI.switchView` & Abbruch-Cleanup in `Combat.start`: Blockiert ein laufender Kampf den Wechsel zu einer anderen Ansicht bei leerem `#view-container`, wird automatisch die Kampf-Ansicht nachgeladen; schlägt der Kampf-Template-Aufruf fehl, wird der Kampf-Lock wieder zurückgesetzt.',
-      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.19`, `app.css?v=15.19`, `app.js?v=15.19` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
+      'Cache-Busting für iOS Safari & Service Worker (`shell/Version`, `sw.js`, `index.html`): Versionssprung auf `15.12` erneuert `style.css?v=15.20`, `app.css?v=15.20`, `app.js?v=15.20` und den Service-Worker-Cache `pipboy3000-15.12`, damit das CRT-Monitor-Design von Boot, Login & Charakterwahl auch nach Updates zuverlässig greift.'
     ]
   },
   {
