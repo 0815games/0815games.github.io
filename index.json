@@ -68,6 +68,75 @@
           "bytes": 359036
         }
       ]
+    },
+    {
+      "id": "43b1a3df-19d0-81a3-97b8-c3ed6c1258cd",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.20 · combat] Optisch schäbig. Detailtreue",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-20-combat-Optisch-sch-big-Detailtreue-43b1a3df19d081a397b8c3ed6c1258cd",
+      "createdTime": "2026-12-19T19:13:00.000Z",
+      "lastEditedTime": "2026-12-19T19:13:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/43b1a3df-19d0-81a3-97b8-c3ed6c1258cd/01-bug-2026-12-19t19-13-09.png",
+          "source": "property",
+          "sha256": "f18f2bda623f404e",
+          "bytes": 211030
+        },
+        {
+          "path": "screenshots/43b1a3df-19d0-81a3-97b8-c3ed6c1258cd/02-block-43b1a3df-19d0-81e2-b940-f953737d26b4.png",
+          "source": "block",
+          "sha256": "f18f2bda623f404e",
+          "bytes": 211030
+        }
+      ]
+    },
+    {
+      "id": "43b1a3df-19d0-8150-b853-f8b6530568f8",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.20 · map] Komm immer noch nicht raus. Was da los.",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-20-map-Komm-immer-noch-nicht-raus-Was-da-los-43b1a3df19d08150b853f8b6530568f8",
+      "createdTime": "2026-12-19T19:16:00.000Z",
+      "lastEditedTime": "2026-12-19T19:16:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/43b1a3df-19d0-8150-b853-f8b6530568f8/01-bug-2026-12-19t19-16-08.png",
+          "source": "property",
+          "sha256": "47e0cd73522b0ff9",
+          "bytes": 304754
+        },
+        {
+          "path": "screenshots/43b1a3df-19d0-8150-b853-f8b6530568f8/02-block-43b1a3df-19d0-8197-ad45-fe212c01a892.png",
+          "source": "block",
+          "sha256": "47e0cd73522b0ff9",
+          "bytes": 304754
+        }
+      ]
+    },
+    {
+      "id": "43b1a3df-19d0-81f3-a66b-fa0c850882d4",
+      "databaseId": "42f1a3df-19d0-81a9-9ea4-c06db58c8916",
+      "title": "[v15.20 · map] Karte muss sich mit Kamera drehen und Pfeil Richtung für Navigation such bei 3d",
+      "status": "Offen",
+      "url": "https://app.notion.com/p/v15-20-map-Karte-muss-sich-mit-Kamera-drehen-und-Pfeil-Richtung-f-r-Navigation-such-bei-3d-43b1a3df19d081f3a66bfa0c850882d4",
+      "createdTime": "2026-12-19T19:16:00.000Z",
+      "lastEditedTime": "2026-12-19T19:16:00.000Z",
+      "files": [
+        {
+          "path": "screenshots/43b1a3df-19d0-81f3-a66b-fa0c850882d4/01-bug-2026-12-19t19-16-45.png",
+          "source": "property",
+          "sha256": "ae36fd67601a5e54",
+          "bytes": 304725
+        },
+        {
+          "path": "screenshots/43b1a3df-19d0-81f3-a66b-fa0c850882d4/02-block-43b1a3df-19d0-81d9-9940-f65f657e871c.png",
+          "source": "block",
+          "sha256": "ae36fd67601a5e54",
+          "bytes": 304725
+        }
+      ]
     }
   ]
 }
