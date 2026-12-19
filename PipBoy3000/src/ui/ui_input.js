@@ -700,9 +700,22 @@ Object.assign(UI, {
         if (!t) return null;
         const px = Game.state.player ? Game.state.player.x : 0;
         const py = Game.state.player ? Game.state.player.y : 0;
+        const elev = (typeof window !== 'undefined' && window.TerrainSystem)
+            ? window.TerrainSystem.getTacticalElevation(Game.state, px, py)
+            : { losBonus: 0 };
+        const maxSight = 10 + (elev.losBonus || 0);
         const dist = Math.hypot(tx - px, ty - py);
-        if (dist > 10 || (typeof Game.checkLineOfSight === 'function' && !Game.checkLineOfSight(px, py, tx, ty))) {
+        if (dist > maxSight || (typeof Game.checkLineOfSight === 'function' && !Game.checkLineOfSight(px, py, tx, ty))) {
             return null;
+        }
+        if (typeof window !== 'undefined' && window.TerrainSystem && !(Game.state.dungeonLevel > 0)) {
+            const tev = window.TerrainSystem.getEventAt(Game.state, tx, ty);
+            if (tev) {
+                return {
+                    label: tev.type === 'radio_tower' ? '📡 Funkmast (Radarscan)' : '⛏️ Bergfuß-Versteck',
+                    interactive: true
+                };
+            }
         }
         if (Game.state.camp && Game.state.camp.sector && Game.state.sector &&
             Game.state.camp.sector.x === Game.state.sector.x &&
@@ -732,6 +745,9 @@ Object.assign(UI, {
             p: '💧 Pfütze'
         };
         if (labels[t]) return { label: labels[t], interactive: true };
+        if (t === 'h' && !(Game.state.dungeonLevel > 0)) {
+            return { label: '▲ Anhöhe (+2 Sicht · +10% V.A.T.S.)', interactive: false };
+        }
         return { label: null, interactive: false };
     },
 

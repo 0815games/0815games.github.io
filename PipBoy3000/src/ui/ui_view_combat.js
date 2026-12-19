@@ -332,16 +332,24 @@ Object.assign(UI, {
             el.style.backgroundColor = "transparent";
         });
 
+        const horizonSpec = (typeof window !== 'undefined' && window.TerrainSystem && typeof Game !== 'undefined' && Game.state)
+            ? window.TerrainSystem.getVatsHorizonSpec(Game.state)
+            : {
+                badge: 'ÖDLAND',
+                accent: '#39ff14',
+                pathD: 'M0,500 L0,300 L50,300 L50,150 L80,150 L80,220 L150,220 L150,100 L200,100 L200,180 L250,180 L250,50 L300,50 L300,190 L380,190 L380,260 L450,260 L450,80 L520,80 L520,230 L600,230 L600,120 L680,120 L680,270 L750,270 L750,160 L850,160 L850,310 L950,310 L950,200 L1000,200 L1000,500 Z'
+            };
+
         const fxBg = document.createElement('div');
         fxBg.className = "vats-fx-layer absolute inset-0 pointer-events-none flex flex-col justify-end overflow-hidden z-[0]";
         fxBg.innerHTML = `
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMax slice" class="w-full h-full opacity-35">
                 <rect width="1000" height="500" fill="url(#skylineGlow)" />
-                <path d="M0,500 L0,300 L50,300 L50,150 L80,150 L80,220 L150,220 L150,100 L200,100 L200,180 L250,180 L250,50 L300,50 L300,190 L380,190 L380,260 L450,260 L450,80 L520,80 L520,230 L600,230 L600,120 L680,120 L680,270 L750,270 L750,160 L850,160 L850,310 L950,310 L950,200 L1000,200 L1000,500 Z" fill="#041204" stroke="#39ff14" stroke-width="2"/>
-                <rect x="160" y="150" width="12" height="20" fill="#39ff14" class="animate-pulse" />
-                <rect x="260" y="100" width="10" height="15" fill="#39ff14" opacity="0.5" />
+                <path d="${horizonSpec.pathD}" fill="#041204" stroke="${horizonSpec.accent}" stroke-width="2"/>
+                <rect x="160" y="150" width="12" height="20" fill="${horizonSpec.accent}" class="animate-pulse" />
+                <rect x="260" y="100" width="10" height="15" fill="${horizonSpec.accent}" opacity="0.5" />
                 <rect x="470" y="130" width="15" height="25" fill="#eab308" class="animate-pulse" />
-                <rect x="700" y="190" width="18" height="12" fill="#39ff14" />
+                <rect x="700" y="190" width="18" height="12" fill="${horizonSpec.accent}" />
                 <defs>
                     <linearGradient id="skylineGlow" x1="0" x2="0" y1="0" y2="1">
                         <stop offset="0%" stop-color="transparent"/>
@@ -360,7 +368,7 @@ Object.assign(UI, {
 
         // 5b. V.A.T.S. 3.0 GROSSE GEGNER-BÜHNE + WAFFEN-/MOD-LEISTE
         const monsterImgPath = this.monsterArtworkPath(enemy);
-        root.querySelectorAll('.vats-monster-frame, #vats-weapon-mods-bar, #vats-debuffs-bar, #vats-boss-telegraph').forEach(e => e.remove());
+        root.querySelectorAll('.vats-monster-frame, #vats-weapon-mods-bar, #vats-debuffs-bar, #vats-boss-telegraph, #vats-terrain-badge').forEach(e => e.remove());
         const scannerSlot = root.querySelector('.vats-scanner-slot');
         const infoSlot = root.querySelector('.vats-info-slot');
         const headerWrap = nameEl.parentElement;
@@ -399,6 +407,13 @@ Object.assign(UI, {
                 `;
                 appendScanner(frame);
             }
+
+            const terrainBar = document.createElement('div');
+            terrainBar.id = 'vats-terrain-badge';
+            terrainBar.className = 'w-full px-1 flex flex-wrap items-center justify-center md:justify-start gap-1.5 z-[10] relative';
+            const highGroundOn = Boolean(horizonSpec.elev && horizonSpec.elev.isHighGround);
+            terrainBar.innerHTML = `<span class="px-2 py-0.5 text-[11px] sm:text-xs font-mono border rounded ${highGroundOn ? 'border-yellow-400 bg-yellow-950/60 text-yellow-300 font-bold' : 'border-green-700/80 bg-black/80 text-green-300'}">${horizonSpec.badge}</span>`;
+            appendInfo(terrainBar);
 
             const modsBar = document.createElement('div');
             modsBar.id = 'vats-weapon-mods-bar';

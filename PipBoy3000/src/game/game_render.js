@@ -120,6 +120,150 @@ function _drawObliqueShoreline(ctx, x, y, map, ts, mw, mh, biomeCtx, game) {
     }
 }
 
+function _isHighElevationTile(t) {
+    return t === 'h' || t === '^' || t === 'Y';
+}
+
+function _getHillLiftPx(game, tx, ty) {
+    if (!game || !game.state || (game.state.dungeonLevel || 0) > 0 || !Array.isArray(game.state.currentMap)) return 0;
+    const x = Math.round(Number(tx));
+    const y = Math.round(Number(ty));
+    const row = game.state.currentMap[y];
+    if (!row) return 0;
+    return row[x] === 'h' ? -4 : 0;
+}
+
+function _drawHillPlateauEdges(ctx, x, y, map, ts, mw, mh, biomeCtx, game) {
+    if (!map || !map[y] || map[y][x] !== 'h') return;
+    const px = x * ts;
+    const py = y * ts;
+    const isHigh = (tx, ty) => {
+        if (tx < 0 || ty < 0 || tx >= mw || ty >= mh) return false;
+        return _isHighElevationTile(map[ty]?.[tx]);
+    };
+    const nHigh = isHigh(x, y - 1);
+    const sHigh = isHigh(x, y + 1);
+    const wHigh = isHigh(x - 1, y);
+    const eHigh = isHigh(x + 1, y);
+
+    const dominant = biomeCtx ? getBiomeBlendAtTile(game, x, y, biomeCtx).dominant : (game?.state?.currentBiome || 'wasteland');
+    const sunRim = dominant === 'desert' ? 'rgba(246, 214, 152, 0.42)'
+        : (dominant === 'forest' || dominant === 'jungle') ? 'rgba(134, 214, 118, 0.30)'
+        : 'rgba(220, 218, 206, 0.30)';
+    const slopeMid = dominant === 'desert' ? '#6d552d'
+        : (dominant === 'swamp') ? '#283622'
+        : '#3c3833';
+    const slopeDark = dominant === 'desert' ? '#46351a' : '#211f1c';
+
+    // Nordkante (wenn Norden tiefer liegt): Sonnenkante + feiner Konturstrich
+    if (!nHigh) {
+        ctx.fillStyle = sunRim;
+        ctx.fillRect(px, py, ts, 2.5);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+        ctx.fillRect(px, py + 2.5, ts, 1);
+    }
+
+    // Südkante (wenn Süden tiefer liegt): echte 2.5D-Fels-/Erdböschung + Bodenschatten
+    if (!sHigh) {
+        ctx.fillStyle = sunRim;
+        ctx.fillRect(px, py + ts - 7.5, ts, 1.5);
+        ctx.fillStyle = slopeMid;
+        ctx.fillRect(px, py + ts - 6, ts, 4);
+        ctx.fillStyle = slopeDark;
+        ctx.fillRect(px, py + ts - 2, ts, 2);
+        // Kleine Felsrippen auf der Böschung
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.fillRect(px + 4, py + ts - 5, 2, 3);
+        ctx.fillRect(px + Math.round(ts * 0.48), py + ts - 5, 2, 3);
+        ctx.fillRect(px + ts - 7, py + ts - 5, 2, 3);
+    }
+
+    // Westkante (leicht sonnig)
+    if (!wHigh) {
+        ctx.fillStyle = sunRim;
+        ctx.fillRect(px, py + (nHigh ? 0 : 2), 2.5, ts - (nHigh ? 0 : 2) - (sHigh ? 0 : 5));
+    }
+
+    // Ostkante (schattige Flanke)
+    if (!eHigh) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+        ctx.fillRect(px + ts - 2.5, py + (nHigh ? 0 : 1), 2.5, ts - (nHigh ? 0 : 1) - (sHigh ? 0 : 2));
+    }
+
+    // Dezente innere Höhenschicht-Linien für zusammenhängende Plateaus
+    if (nHigh && sHigh && wHigh && eHigh) {
+        const r = game.pseudoRand(x * 3 + 1, y * 5 + 7);
+        if (r > 0.62) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(px + 4, py + ts * 0.48);
+            ctx.lineTo(px + ts - 4, py + ts * 0.44);
+            ctx.stroke();
+        }
+    }
+}
+
+function _drawTerrainEventSprite(ctx, ev, ts, time, liftPx = 0) {
+    if (!ev) return;
+    const cx = ev.x * ts + ts / 2;
+    const cy = ev.y * ts + ts / 2 + liftPx;
+    ctx.save();
+    if (ev.type === 'radio_tower') {
+        // Bodenschatten
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+        ctx.beginPath();
+        ctx.ellipse(cx + 2, ev.y * ts + ts * 0.84, 10, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Stahl-Gittermast auf Hügel
+        ctx.strokeStyle = ev.triggered ? '#38bdf8' : '#94a3b8';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx - 6, cy + 10);
+        ctx.lineTo(cx, cy - 16);
+        ctx.lineTo(cx + 6, cy + 10);
+        ctx.moveTo(cx - 4, cy + 3);
+        ctx.lineTo(cx + 4, cy + 3);
+        ctx.moveTo(cx - 2.5, cy - 5);
+        ctx.lineTo(cx + 2.5, cy - 5);
+        ctx.moveTo(cx - 6, cy - 10);
+        ctx.lineTo(cx + 6, cy - 10);
+        ctx.stroke();
+        // Blinkende Warn-LED an der Mastspitze
+        const blink = ev.triggered ? 0.9 : (0.35 + Math.abs(Math.sin((time || 0) / 260)) * 0.65);
+        ctx.fillStyle = ev.triggered ? `rgba(57, 255, 20, ${blink.toFixed(2)})` : `rgba(34, 211, 238, ${blink.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(cx, cy - 17, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        if (!ev.triggered) {
+            const ringR = 5 + ((Math.floor((time || 0) / 80) % 10));
+            ctx.strokeStyle = `rgba(34, 211, 238, ${Math.max(0.1, 0.65 - ringR * 0.04).toFixed(2)})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(cx, cy - 17, ringR, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+    } else if (ev.type === 'buried_cache') {
+        // Halb im Geröll vergrabene Vorratskiste am Bergfuß
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.fillRect(cx - 9, ev.y * ts + ts * 0.72, 18, 4);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(cx - 8, cy - 3, 16, 9);
+        ctx.fillStyle = '#57534e';
+        ctx.fillRect(cx - 10, cy + 3, 7, 4);
+        ctx.fillRect(cx + 4, cy + 4, 6, 3);
+        ctx.strokeStyle = ev.triggered ? '#64748b' : '#facc15';
+        ctx.lineWidth = 1.3;
+        ctx.strokeRect(cx - 8, cy - 3, 16, 9);
+        if (!ev.triggered) {
+            const glint = 0.45 + Math.abs(Math.sin((time || 0) / 340 + ev.x)) * 0.55;
+            ctx.fillStyle = `rgba(250, 204, 21, ${glint.toFixed(2)})`;
+            ctx.fillRect(cx - 2, cy - 1, 4, 3);
+        }
+    }
+    ctx.restore();
+}
+
 function _drawTerrainCastShadow(ctx, x, y, map, ts, mw, mh) {
     const px = x * ts;
     const py = y * ts;
@@ -133,10 +277,17 @@ function _drawTerrainCastShadow(ctx, x, y, map, ts, mw, mh) {
     if (tall(nTile)) {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
         ctx.fillRect(px, py, ts, 7);
+    } else if (cur !== 'h' && nTile === 'h') {
+        // Bodenschatten unter einer nach Süden abfallenden Hügelböschung
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+        ctx.fillRect(px, py, ts, 4);
     }
     if (tall(wTile)) {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
         ctx.fillRect(px, py, 6, ts);
+    } else if (cur !== 'h' && wTile === 'h') {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+        ctx.fillRect(px, py, 3, ts);
     }
     if (tall(nwTile) && !tall(nTile) && !tall(wTile)) {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
@@ -631,6 +782,9 @@ Object.assign(Game, {
                     ctx.fillRect(x * this.TILE, y * this.TILE, this.TILE, this.TILE);
                     _drawObliqueShoreline(ctx, x, y, map, this.TILE, this.MAP_W, this.MAP_H, biomeCtx, this);
                 } else {
+                    if (t === 'h') {
+                        _drawHillPlateauEdges(ctx, x, y, map, this.TILE, this.MAP_W, this.MAP_H, biomeCtx, this);
+                    }
                     _drawTerrainCastShadow(ctx, x, y, map, this.TILE, this.MAP_W, this.MAP_H);
                 }
             }
@@ -755,34 +909,23 @@ Object.assign(Game, {
 
         // Organische, biomspezifische Terrain-Texturen
         if (type === 'h') {
-            // Begehbare 2.5D-Hügelanhöhe mit NW-Lichtkante und Süd-Böschungsschatten
-            ctx.fillStyle = "rgba(0, 0, 0, 0.26)";
-            ctx.fillRect(px + 1, py + ts - 4, ts - 2, 4);
-            ctx.fillStyle = "rgba(255, 255, 255, 0.11)";
-            ctx.fillRect(px + 2, py + 2, ts - 4, 2);
-            if (typeof ctx.ellipse === 'function') {
-                ctx.fillStyle = dominantBiome === 'desert' ? "rgba(196, 158, 92, 0.34)"
-                    : (dominantBiome === 'forest' || dominantBiome === 'jungle') ? "rgba(62, 128, 52, 0.30)"
-                    : "rgba(130, 126, 112, 0.30)";
+            // Grundtextur für begehbare 2.5D-Hügelanhöhe (Ränder & Böschungen folgen via _drawHillPlateauEdges)
+            ctx.fillStyle = "rgba(255, 250, 220, 0.08)";
+            ctx.fillRect(px + 2, py + 2, ts - 6, 2);
+            ctx.fillStyle = dominantBiome === 'desert' ? "rgba(196, 158, 92, 0.24)"
+                : (dominantBiome === 'forest' || dominantBiome === 'jungle') ? "rgba(62, 128, 52, 0.22)"
+                : "rgba(130, 126, 112, 0.22)";
+            ctx.fillRect(px + 4 + rand2 * (ts - 14), py + 6 + rand * (ts - 16), 7, 3);
+            ctx.fillStyle = "rgba(38, 34, 30, 0.42)";
+            ctx.fillRect(px + 3 + rand * (ts - 9), py + 4 + rand2 * (ts - 10), 3, 2);
+            if (typeof ctx.ellipse === 'function' && rand > 0.35) {
+                ctx.fillStyle = dominantBiome === 'desert' ? "rgba(196, 158, 92, 0.16)"
+                    : (dominantBiome === 'forest' || dominantBiome === 'jungle') ? "rgba(62, 128, 52, 0.16)"
+                    : "rgba(130, 126, 112, 0.16)";
                 ctx.beginPath();
-                ctx.ellipse(px + ts * 0.5, py + ts * 0.48, ts * 0.38, ts * 0.22, (rand - 0.5) * 0.4, 0, Math.PI * 2);
+                ctx.ellipse(px + ts * (0.35 + rand2 * 0.3), py + ts * (0.38 + rand * 0.25), ts * 0.24, ts * 0.13, (rand - 0.5) * 0.5, 0, Math.PI * 2);
                 ctx.fill();
             }
-            ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(px + 4, py + ts * 0.45);
-            if (typeof ctx.quadraticCurveTo === 'function') {
-                ctx.quadraticCurveTo(px + ts * 0.5, py + ts * (0.16 + rand * 0.10), px + ts - 4, py + ts * 0.45);
-            } else {
-                ctx.lineTo(px + ts - 4, py + ts * 0.45);
-            }
-            ctx.stroke();
-            ctx.strokeStyle = "rgba(0, 0, 0, 0.35)";
-            ctx.beginPath();
-            ctx.moveTo(px + 3, py + ts * 0.72);
-            ctx.lineTo(px + ts - 3, py + ts * 0.72);
-            ctx.stroke();
         } else if (type === '"' || dominantBiome === 'forest' || dominantBiome === 'jungle') {
             ctx.fillStyle = dominantBiome === 'jungle' ? "#1e6b43" : "#2f6b29";
             ctx.fillRect(px + rand * (ts - 6), py + rand2 * (ts - 6), 3, 2);
@@ -933,6 +1076,14 @@ Object.assign(Game, {
             ctx.fillStyle = "#52525b";
             ctx.beginPath(); ctx.arc(px + ts * 0.8, py + ts * 0.22, 1.4, 0, Math.PI * 2); ctx.fill();
         }
+        const biome = this.state?.currentBiome || 'wasteland';
+        if (biome === 'desert' && rand > 0.56) {
+            ctx.fillStyle = "rgba(180, 142, 78, 0.34)";
+            ctx.fillRect(px + 2, py + ts * 0.68, ts * 0.45, 3);
+        } else if ((biome === 'forest' || biome === 'jungle' || biome === 'swamp') && rand2 > 0.62) {
+            ctx.fillStyle = "rgba(56, 118, 52, 0.36)";
+            ctx.fillRect(px + ts * 0.55, py + 3, 5, 2.5);
+        }
     },
 
     drawBridge: function(ctx, x, y) {
@@ -1078,6 +1229,36 @@ Object.assign(Game, {
 
     drawHighMountain: function(ctx, x, y) {
         const ts = this.TILE; const px = x * ts; const py = y * ts;
+        const map = this.state && Array.isArray(this.state.currentMap) ? this.state.currentMap : null;
+        const isMtn = (tx, ty) => !!(map && map[ty] && (map[ty][tx] === '^' || map[ty][tx] === 'Y'));
+        const wMtn = isMtn(x - 1, y);
+        const eMtn = isMtn(x + 1, y);
+        const nMtn = isMtn(x, y - 1);
+
+        // Verbindende Berggrat-Sättel zu benachbarten Bergen
+        if (wMtn) {
+            ctx.fillStyle = "#35393e";
+            ctx.beginPath();
+            ctx.moveTo(px - 2, py + ts);
+            ctx.lineTo(px - 2, py + ts * 0.34);
+            ctx.lineTo(px + ts * 0.5, py + ts * 0.14);
+            ctx.lineTo(px + ts * 0.5, py + ts);
+            ctx.closePath(); ctx.fill();
+        }
+        if (eMtn) {
+            ctx.fillStyle = "#26282b";
+            ctx.beginPath();
+            ctx.moveTo(px + ts * 0.5, py + ts);
+            ctx.lineTo(px + ts * 0.5, py + ts * 0.14);
+            ctx.lineTo(px + ts + 2, py + ts * 0.34);
+            ctx.lineTo(px + ts + 2, py + ts);
+            ctx.closePath(); ctx.fill();
+        }
+        if (nMtn) {
+            ctx.fillStyle = "#31353a";
+            ctx.fillRect(px + ts * 0.16, py - 2, ts * 0.68, ts * 0.5);
+        }
+
         ctx.fillStyle = "rgba(0,0,0,0.46)";
         ctx.beginPath(); ctx.ellipse(px + ts * 0.56, py + ts * 0.92, ts * 0.50, ts * 0.17, 0, 0, Math.PI * 2); ctx.fill();
         // Basis-Fels & 2.5D-Felswand nach Süden
@@ -1092,6 +1273,35 @@ Object.assign(Game, {
     drawMountain: function(ctx, x, y) {
         const ts = this.TILE; const px = x * ts; const py = y * ts;
         const rand = this.pseudoRand(x, y);
+        const map = this.state && Array.isArray(this.state.currentMap) ? this.state.currentMap : null;
+        const isMtn = (tx, ty) => !!(map && map[ty] && (map[ty][tx] === '^' || map[ty][tx] === 'Y'));
+        const wMtn = isMtn(x - 1, y);
+        const eMtn = isMtn(x + 1, y);
+        const nMtn = isMtn(x, y - 1);
+
+        if (wMtn) {
+            ctx.fillStyle = "#3f3a34";
+            ctx.beginPath();
+            ctx.moveTo(px - 1, py + ts);
+            ctx.lineTo(px - 1, py + ts * 0.46);
+            ctx.lineTo(px + ts * 0.5, py + ts * 0.26);
+            ctx.lineTo(px + ts * 0.5, py + ts);
+            ctx.closePath(); ctx.fill();
+        }
+        if (eMtn) {
+            ctx.fillStyle = "#2d2a27";
+            ctx.beginPath();
+            ctx.moveTo(px + ts * 0.5, py + ts);
+            ctx.lineTo(px + ts * 0.5, py + ts * 0.26);
+            ctx.lineTo(px + ts + 1, py + ts * 0.46);
+            ctx.lineTo(px + ts + 1, py + ts);
+            ctx.closePath(); ctx.fill();
+        }
+        if (nMtn) {
+            ctx.fillStyle = "#38342f";
+            ctx.fillRect(px + ts * 0.18, py - 1, ts * 0.64, ts * 0.45);
+        }
+
         ctx.fillStyle = "rgba(0,0,0,0.40)";
         ctx.beginPath(); ctx.ellipse(px + ts * 0.54, py + ts * 0.92, ts * 0.46, ts * 0.15, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#2d2a27"; ctx.beginPath(); ctx.moveTo(px - 1, py + ts); ctx.lineTo(px + ts * 0.5, py + ts * 0.04); ctx.lineTo(px + ts + 1, py + ts); ctx.closePath(); ctx.fill();
@@ -1979,7 +2189,10 @@ Object.assign(Game, {
         const wxEffects = (window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
             ? window.WorldWeather.getTacticalEffects(this.state)
             : { losRadiusMod: 0 };
-        const losRadius = Math.max(5, Math.min(12, 10 + (wxEffects.losRadiusMod || 0)));
+        const elevInfo = (typeof window !== 'undefined' && window.TerrainSystem)
+            ? window.TerrainSystem.getTacticalElevation(this.state, pxInt, pyInt)
+            : { losBonus: 0, isHighGround: false };
+        const losRadius = Math.max(5, Math.min(14, 10 + (wxEffects.losRadiusMod || 0) + (elevInfo.losBonus || 0)));
         const losSpan = losRadius * 2 + 1;
         const losMask = _getLosMask(this, pxInt, pyInt, losRadius);
         const exploredGrid = _getExploredGrid(this);
@@ -2104,26 +2317,56 @@ Object.assign(Game, {
             }
         }
 
+        // Animierte Fluss-Glanzwellen auf sichtbaren Wasserfeldern
+        if (_animationsEnabled()) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(186, 230, 253, 0.24)';
+            for (let i = 0; i < visibleTiles.length; i++) {
+                const vt = visibleTiles[i];
+                if (vt.t !== '~') continue;
+                const phase = ((time / 700 + vt.x * 0.65 + vt.y * 0.35) % 1);
+                const wx = vt.x * this.TILE + 4 + phase * (this.TILE - 14);
+                const wy = vt.y * this.TILE + 7 + ((vt.x + vt.y) % 3) * 6;
+                ctx.fillRect(wx, wy, 7, 1.5);
+            }
+            ctx.restore();
+        }
+
         // Wolken unter die Y-sortierte Vordergrund-Ebene legen
         this.drawRadClouds(ctx, time);
 
-        // 2.5D-Oblique Y-Sortierung für Bäume, POIs, Gegenstände, Lager & Akteure
+        // 2.5D-Oblique Y-Sortierung für Bäume, POIs, Gegenstände, Lager, Terrain-Ereignisse & Akteure
         const yDrawables = [];
+        const terrainEventLookup = new Map();
+        if (typeof window !== 'undefined' && window.TerrainSystem && !(this.state.dungeonLevel > 0)) {
+            const evList = window.TerrainSystem.getSectorEvents(this.state);
+            for (let i = 0; i < evList.length; i++) {
+                const ev = evList[i];
+                if (ev) terrainEventLookup.set(`${ev.x},${ev.y}`, ev);
+            }
+        }
+        const playerLiftPx = _getHillLiftPx(this, visualPos.x, visualPos.y);
+
         for (const tile of visibleTiles) {
             const t = tile.t;
+            const tileLift = _getHillLiftPx(this, tile.x, tile.y);
+            const evOnTile = terrainEventLookup.get(`${tile.x},${tile.y}`);
+            if (evOnTile) {
+                yDrawables.push({
+                    sortY: tile.y + 0.44,
+                    fn: () => _drawTerrainEventSprite(ctx, evOnTile, this.TILE, time, tileLift)
+                });
+            }
             if (t === 't') {
                 const occludesPlayer = tile.y === pyInt + 1 && Math.abs(tile.x - pxInt) <= 1;
                 yDrawables.push({
                     sortY: tile.y + 0.55,
                     fn: () => {
-                        if (occludesPlayer) {
-                            ctx.save();
-                            ctx.globalAlpha = 0.45;
-                            this.drawTree(ctx, tile.x, tile.y, time, tile.tileBiome);
-                            ctx.restore();
-                        } else {
-                            this.drawTree(ctx, tile.x, tile.y, time, tile.tileBiome);
-                        }
+                        ctx.save();
+                        if (tileLift) ctx.translate(0, tileLift);
+                        if (occludesPlayer) ctx.globalAlpha = 0.45;
+                        this.drawTree(ctx, tile.x, tile.y, time, tile.tileBiome);
+                        ctx.restore();
                     }
                 });
             } else if (t === 'V') yDrawables.push({ sortY: tile.y + 0.35, fn: () => this.drawVault(ctx, tile.x, tile.y, time) });
@@ -2137,26 +2380,60 @@ Object.assign(Game, {
             else if (t === 'R') yDrawables.push({ sortY: tile.y + 0.35, fn: () => this.drawRaider(ctx, tile.x, tile.y, time) });
             else if (t === 'K') yDrawables.push({ sortY: tile.y + 0.35, fn: () => this.drawTower(ctx, tile.x, tile.y, time) });
             else if (t === 'N') yDrawables.push({ sortY: tile.y + 0.48, fn: () => this.drawCaravan(ctx, tile.x, tile.y, time) });
-            else if (['X', '!', 'v', 'E', 'B'].includes(t)) yDrawables.push({ sortY: tile.y + 0.30, fn: () => this.drawTile(ctx, tile.x, tile.y, t) });
-            else if (t === 'M') yDrawables.push({ sortY: tile.y + 0.50, fn: () => this.drawMonster(ctx, tile.x, tile.y, time) });
-            else if (t === 'W') yDrawables.push({ sortY: tile.y + 0.50, fn: () => this.drawWanderer(ctx, tile.x, tile.y, time) });
+            else if (['X', '!', 'v', 'E', 'B'].includes(t)) yDrawables.push({
+                sortY: tile.y + 0.30,
+                fn: () => {
+                    if (!tileLift) { this.drawTile(ctx, tile.x, tile.y, t); return; }
+                    ctx.save(); ctx.translate(0, tileLift); this.drawTile(ctx, tile.x, tile.y, t); ctx.restore();
+                }
+            });
+            else if (t === 'M') yDrawables.push({
+                sortY: tile.y + 0.50,
+                fn: () => {
+                    if (!tileLift) { this.drawMonster(ctx, tile.x, tile.y, time); return; }
+                    ctx.save(); ctx.translate(0, tileLift); this.drawMonster(ctx, tile.x, tile.y, time); ctx.restore();
+                }
+            });
+            else if (t === 'W') yDrawables.push({
+                sortY: tile.y + 0.50,
+                fn: () => {
+                    if (!tileLift) { this.drawWanderer(ctx, tile.x, tile.y, time); return; }
+                    ctx.save(); ctx.translate(0, tileLift); this.drawWanderer(ctx, tile.x, tile.y, time); ctx.restore();
+                }
+            });
         }
 
         const campImSektor = this.state.camp && this.state.camp.sector &&
             this.state.camp.sector.x === this.state.sector.x &&
             this.state.camp.sector.y === this.state.sector.y;
         if (campImSektor) {
+            const campLift = _getHillLiftPx(this, this.state.camp.x, this.state.camp.y);
             yDrawables.push({
                 sortY: this.state.camp.y + 0.42,
-                fn: () => drawCampTile(ctx, this.TILE, this.state.camp.x, this.state.camp.y, time)
+                fn: () => {
+                    if (!campLift) { drawCampTile(ctx, this.TILE, this.state.camp.x, this.state.camp.y, time); return; }
+                    ctx.save(); ctx.translate(0, campLift); drawCampTile(ctx, this.TILE, this.state.camp.x, this.state.camp.y, time); ctx.restore();
+                }
             });
         }
 
         yDrawables.push({
             sortY: visualPos.y + 0.50,
             fn: () => {
-                this.drawPlayer(ctx, visualPos);
-                this.drawCompanionOnMap(ctx, time, visualPos);
+                if (playerLiftPx) {
+                    ctx.save();
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+                    ctx.beginPath();
+                    ctx.ellipse(visualPos.x * this.TILE + this.TILE / 2, visualPos.y * this.TILE + this.TILE * 0.72, 9, 4, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.translate(0, playerLiftPx);
+                    this.drawPlayer(ctx, visualPos);
+                    this.drawCompanionOnMap(ctx, time, visualPos);
+                    ctx.restore();
+                } else {
+                    this.drawPlayer(ctx, visualPos);
+                    this.drawCompanionOnMap(ctx, time, visualPos);
+                }
                 this.drawOtherPlayers(ctx, time);
             }
         });
@@ -2361,6 +2638,24 @@ Object.assign(Game, {
                     fg.addColorStop(1, 'rgba(251, 146, 60, 0)');
                     ctx.fillStyle = fg;
                     ctx.beginPath(); ctx.arc(lcx, lcy, fRad, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+            if (typeof window !== 'undefined' && window.TerrainSystem && !(this.state.dungeonLevel > 0)) {
+                const evs = window.TerrainSystem.getSectorEvents(this.state);
+                for (let i = 0; i < evs.length; i++) {
+                    const ev = evs[i];
+                    if (!ev || ev.type !== 'radio_tower') continue;
+                    const ltx = ((ev.x * this.TILE + this.TILE / 2) - Math.floor(this.camera.x)) * zoom;
+                    const lty = ((ev.y * this.TILE + this.TILE / 2) - Math.floor(this.camera.y)) * zoom;
+                    if (ltx > -120 && ltx < viewW + 120 && lty > -120 && lty < viewH + 120) {
+                        const rRad = (62 + Math.sin(time / 200) * 8) * zoom;
+                        const rg = ctx.createRadialGradient(ltx, lty, 3 * zoom, ltx, lty, rRad);
+                        const col = ev.triggered ? '57, 255, 20' : '34, 211, 238';
+                        rg.addColorStop(0, `rgba(${col}, ${(darkness * 0.34).toFixed(3)})`);
+                        rg.addColorStop(1, `rgba(${col}, 0)`);
+                        ctx.fillStyle = rg;
+                        ctx.beginPath(); ctx.arc(ltx, lty, rRad, 0, Math.PI * 2); ctx.fill();
+                    }
                 }
             }
         }

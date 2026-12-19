@@ -158,7 +158,10 @@ Object.assign(Game, {
             const wxEffects = (window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
                 ? window.WorldWeather.getTacticalEffects(this.state)
                 : { radCloudDampen: 1 };
-            const dosis = Math.max(1, Math.round(this.RAD_PRO_FELD * (wxEffects.radCloudDampen || 1)));
+            const elevFx = (typeof window !== 'undefined' && window.TerrainSystem)
+                ? window.TerrainSystem.getTacticalElevation(this.state)
+                : { isHighGround: false, radCloudDampen: 1 };
+            const dosis = Math.max(1, Math.round(this.RAD_PRO_FELD * (wxEffects.radCloudDampen || 1) * (elevFx.radCloudDampen || 1)));
             this.addRadiation(dosis);
             const nowMs = Date.now();
             if (typeof window !== 'undefined' && window.PipAudio && (!this._lastGeigerMs || nowMs - this._lastGeigerMs > 1800)) {
@@ -166,12 +169,15 @@ Object.assign(Game, {
                 window.PipAudio.play('geiger');
             }
             if(typeof UI !== 'undefined' && UI.log && !this._radWolkenMeldung) {
-                UI.log(
-                    (wxEffects.radCloudDampen && wxEffects.radCloudDampen < 1)
-                        ? "Du stehst in einer Strahlungswolke (Schauer dämpft RAD-Dosis)!"
-                        : "Du stehst in einer Strahlungswolke!",
-                    "text-green-400 font-bold"
-                );
+                let radMsg = "Du stehst in einer Strahlungswolke!";
+                if (elevFx.isHighGround && wxEffects.radCloudDampen && wxEffects.radCloudDampen < 1) {
+                    radMsg = "Du stehst in einer Strahlungswolke (Anhöhe & Schauer dämpfen RAD-Dosis)!";
+                } else if (elevFx.isHighGround) {
+                    radMsg = "Du stehst in einer Strahlungswolke (Anhöhe dämpft RAD-Dosis)!";
+                } else if (wxEffects.radCloudDampen && wxEffects.radCloudDampen < 1) {
+                    radMsg = "Du stehst in einer Strahlungswolke (Schauer dämpft RAD-Dosis)!";
+                }
+                UI.log(radMsg, "text-green-400 font-bold");
                 this._radWolkenMeldung = true;
             }
         } else {
@@ -189,7 +195,10 @@ Object.assign(Game, {
         const wxEffects = (window.WorldWeather && typeof window.WorldWeather.getTacticalEffects === 'function')
             ? window.WorldWeather.getTacticalEffects(this.state)
             : { radCloudDampen: 1 };
-        return Math.ceil(this.RAD_PRO_FELD * (w.dichte || 1) * (wxEffects.radCloudDampen || 1));
+        const elevFx = (typeof window !== 'undefined' && window.TerrainSystem)
+            ? window.TerrainSystem.getTacticalElevation(this.state, fx, fy)
+            : { radCloudDampen: 1 };
+        return Math.ceil(this.RAD_PRO_FELD * (w.dichte || 1) * (wxEffects.radCloudDampen || 1) * (elevFx.radCloudDampen || 1));
     }
 });
 
@@ -417,7 +426,8 @@ window.CompanionSystem = {
         if (!s || !active || !s.player || typeof Game.radWolkenImSektor !== 'function') return null;
         const clouds = Game.radWolkenImSektor();
         const px = s.player.x, py = s.player.y;
-        const warnRadius = (active.radWarnRadius || 4) + 2;
+        const elevBonus = (typeof window !== 'undefined' && window.TerrainSystem && window.TerrainSystem.getTacticalElevation(s).isHighGround) ? 2 : 0;
+        const warnRadius = (active.radWarnRadius || 4) + 2 + elevBonus;
         let nearest = null;
         let minDist = Infinity;
         for (const w of clouds) {

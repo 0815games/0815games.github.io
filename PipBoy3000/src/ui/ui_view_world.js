@@ -294,27 +294,27 @@ Object.assign(UI, {
                             const eW = x > 0 ? sampleElev(x - 1, y) : e;
                             const eN = y > 0 ? sampleElev(x, y - 1) : e;
                             // NW-Schräglicht-Hillshade + Iso-Höhenlinien
-                            const slope = (e - eW) * 8.0 + (e - eN) * 8.0;
-                            const shade = Math.max(-14, Math.min(20, slope * 14));
-                            const band = Math.floor(e * 13);
-                            const isContour = (x > 0 && Math.floor(eW * 13) !== band) || (y > 0 && Math.floor(eN * 13) !== band);
+                            const slope = (e - eW) * 10.5 + (e - eN) * 10.5;
+                            const shade = Math.max(-18, Math.min(28, slope * 20));
+                            const band = Math.floor(e * 14);
+                            const isContour = (x > 0 && Math.floor(eW * 14) !== band) || (y > 0 && Math.floor(eN * 14) !== band);
                             const isRiver = wg.isGlobalRiver ? wg.isGlobalRiver(x, y) : false;
                             const idx = (y * totalW + x) * 4;
                             if (isRiver) {
-                                data[idx] = 10;
-                                data[idx + 1] = 48;
-                                data[idx + 2] = 52;
+                                data[idx] = 12;
+                                data[idx + 1] = 56;
+                                data[idx + 2] = 68;
                                 data[idx + 3] = 255;
                             } else if (isContour) {
-                                data[idx] = 18;
-                                data[idx + 1] = Math.min(130, Math.round(72 + e * 48));
-                                data[idx + 2] = 26;
+                                data[idx] = 22;
+                                data[idx + 1] = Math.min(155, Math.round(78 + e * 58));
+                                data[idx + 2] = 30;
                                 data[idx + 3] = 255;
                             } else {
-                                const baseG = Math.round(12 + e * 24 + shade);
-                                data[idx] = Math.max(2, Math.round(baseG * 0.25));
-                                data[idx + 1] = Math.max(8, Math.min(68, baseG));
-                                data[idx + 2] = Math.max(4, Math.round(baseG * 0.35));
+                                const baseG = Math.round(14 + e * 28 + shade);
+                                data[idx] = Math.max(2, Math.round(baseG * 0.28));
+                                data[idx + 1] = Math.max(8, Math.min(82, baseG));
+                                data[idx + 2] = Math.max(4, Math.round(baseG * 0.36));
                                 data[idx + 3] = 255;
                             }
                         }
@@ -399,10 +399,12 @@ Object.assign(UI, {
             ctx.fillRect(gx, gy, 1, 1);
             // 2.5D-Relief-Schattierung für erhabene Strukturen auf der Weltkarte
             if (ch === 'Y' || ch === '^' || ch === '#' || ch === 't') {
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
                 ctx.fillRect(gx, gy + 1, 1, 1);
             } else if (ch === 'h') {
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+                ctx.fillStyle = 'rgba(255, 255, 230, 0.16)';
+                ctx.fillRect(gx, Math.max(0, gy - 1), 1, 1);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
                 ctx.fillRect(gx, gy + 1, 1, 1);
             }
         };

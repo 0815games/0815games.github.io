@@ -22,6 +22,7 @@ import './src/ui/ui_coop_combat.js';
 import './src/ui/ui_coop_sector.js';
 import './src/ui/ui_item_symbol.js';
 import './src/game/game_core.js';
+import './src/game/game_terrain.js';
 import './src/game/game_map.js';
 import './src/game/world_air.js';
 import './src/game/game_render.js';

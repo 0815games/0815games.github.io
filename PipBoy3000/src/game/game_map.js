@@ -241,14 +241,19 @@ window.DoorSecurity = {
 };
 
 Object.assign(Game, {
-    reveal: function(px, py) { if (window.CoopWalkActionGuard?.isBlocked()) return;
+    reveal: function(px, py, radiusOverride = null) { if (window.CoopWalkActionGuard?.isBlocked()) return;
         if(!this.state) return; 
         if(!this.state.explored) this.state.explored = {}; 
         
         // Tracker für entdeckte Orte auf der Weltkarte
         if(!this.state.discoveredPOIs) this.state.discoveredPOIs = {};
         
-        const r = 3; 
+        const elev = (typeof window !== 'undefined' && window.TerrainSystem)
+            ? window.TerrainSystem.getTacticalElevation(this.state, px, py)
+            : { losBonus: 0 };
+        const r = (typeof radiusOverride === 'number' && Number.isFinite(radiusOverride) && radiusOverride > 0)
+            ? Math.min(24, Math.floor(radiusOverride))
+            : (3 + (elev.losBonus || 0)); 
         const sx = this.state.sector.x;
         const sy = this.state.sector.y;
         const sk = `${sx},${sy}`; 
@@ -386,6 +391,9 @@ Object.assign(Game, {
         if(dy===1) this.state.player.rot=Math.PI; if(dy===-1) this.state.player.rot=0;
 
         this.reveal(nx, ny);
+        if (typeof window !== 'undefined' && window.TerrainSystem && !(this.state.dungeonLevel > 0)) {
+            window.TerrainSystem.triggerEventAt(this, nx, ny);
+        }
 
         // Wandernde RAD-Wolken: ziehen und pruefen, ob der Spieler drinsteht
         // (world_air.js). Bewusst hier und nicht im Renderer - sonst haenge
@@ -626,6 +634,10 @@ Object.assign(Game, {
             : { minLvl: 1, maxLvl: 2, tier: 'NIEDRIG', shortLabel: 'LVL 1-2', label: 'NIEDRIG (LVL 1–2)', color: '#39ff14', textClass: 'text-[#39ff14]' };
         
         this.ensureWalkableSpawn(); 
+
+        if (typeof window !== 'undefined' && window.TerrainSystem) {
+            window.TerrainSystem.ensureSectorEvents(this.state);
+        }
 
         // RAD-Wolken dieses Sektors aufbauen (world_air.js). Vorhandene
         // bleiben stehen, damit ein Wechsel hin und zurueck sie nicht neu
